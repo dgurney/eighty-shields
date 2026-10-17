@@ -576,6 +576,13 @@ inline void fsincos(Cpu& c) {
 	fpush(c, std::cos(v));
 }
 
+// pow() matches the x87 in the CRT's exp() (f2xm1; fld1; faddp) more often
+// than exp2() does. Some libms (musl) return a new NaN for pow(2, NaN).
+inline void f2xm1(Cpu& c) {
+	const double v = FST(0);
+	FST(0) = std::isnan(v) ? fquiet(v) : std::pow(2.0, v) - 1.0;
+}
+
 inline void fscale(Cpu& c) {
 	if (std::isunordered(FST(0), FST(1))) {
 		FST(0) = fnan(FST(0), FST(1));

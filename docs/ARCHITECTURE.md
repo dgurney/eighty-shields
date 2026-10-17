@@ -74,8 +74,10 @@ after checking that they are exactly the translated files.
   NaNs otherwise follow the x87, on every host: loads quiet signalling
   NaNs, and between two NaN operands the larger significand wins, then the
   positive one (`rc::fnan`; host arithmetic would pick by operand position,
-  and the compiler may swap operands). `docs/recomp-verification.md` has the
-  measured differences.
+  and the compiler may swap operands). `fsin`, `fcos`, `fptan` and
+  `fsincos` rely on the host libm returning a NaN operand unchanged, as
+  glibc and musl do. `docs/recomp-verification.md` has the measured
+  differences.
 - **Host CPU.** x86-64 and ARM64; `CMakeLists.txt` refuses other hosts.
   `rc/guest.h` handles where ARM64 differs (`RC_HOST_*` there):
   - The model computes with host doubles, so an invalid operation (0/0,
@@ -94,12 +96,14 @@ after checking that they are exactly the translated files.
     calls use aligned counters.
 
   What remains for ARM64: it is compile-checked (clang
-  `--target=aarch64-linux-gnu`) and its code paths are tested on x86-64
-  (`guest_test_arm64_paths`, and the difftest's `--define`), but it has not
-  run on ARM64 hardware yet. The recompiler's x86 decoder, iced-x86 1.21.0
-  (pinned in `tools/uv.lock`), has no ARM64 wheels, so `uv sync` builds it
-  from its source package, which needs a Rust toolchain (`cargo`). That
-  source build works on x86-64 (Rust 1.98) but has not been tried on ARM64.
+  `--target=aarch64-linux-gnu`), its code paths are tested on x86-64
+  (`guest_test_arm64_paths`, and the difftest's `--define`), and
+  `guest_test` passes as an aarch64-linux-musl binary under
+  `qemu-aarch64-static`, but the game has not run on ARM64 yet. The
+  recompiler's x86 decoder, iced-x86 1.21.0 (pinned in `tools/uv.lock`),
+  has no ARM64 wheels, so `uv sync` builds it from its source package,
+  which needs a Rust toolchain (`cargo`). That source build works on
+  x86-64 (Rust 1.98) but has not been tried on ARM64.
   The recompiler's difftest needs an x86 host (it runs x87 instructions on
   the host CPU as a reference). Guest memory is accessed with plain loads
   and stores, so guest threads that synchronised through x86's strongly

@@ -117,6 +117,14 @@ void nans() {
 		CHECK_EQ(c.fpu.sw & 0x4700, (v & kSign) ? 0x0300 : 0x0100);
 	}
 
+	// f2xm1 keeps a NaN operand's sign and payload.
+	for (uint64_t v : {uint64_t{0x7FF8000000000123}, uint64_t{0xFFF8000000000123}}) {
+		rc::Cpu c;
+		rc::fpush(c, fld(v));
+		rc::f2xm1(c);
+		CHECK_EQ(fst(FST(0)), v);
+	}
+
 	// Two NaNs: the larger significand, then the positive one; a signalling
 	// memory operand loses to a quiet NaN.
 	const double q1 = fld(0x7FF8000000000001ull), q2 = fld(0x7FF8000000000002ull);

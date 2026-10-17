@@ -1440,9 +1440,7 @@ class FunctionLifter:
             "fchs": "FST(0) = -FST(0);", "fabs": "FST(0) = rc::fabs_x87(FST(0));",
             "fsqrt": "FST(0) = rc::fprec(c, std::sqrt(FST(0)));", "fsin": "rc::fsin(c);",
             "fcos": "rc::fcos(c);", "frndint": "FST(0) = rc::fround(c, FST(0));",
-            # pow() matches the x87 in the CRT's exp() (f2xm1; fld1; faddp) more
-            # often than exp2() does.
-            "f2xm1": "FST(0) = std::pow(2.0, FST(0)) - 1.0;",
+            "f2xm1": "rc::f2xm1(c);",
             "fld1": "rc::fpush(c, 1.0);", "fldz": "rc::fpush(c, 0.0);",
             "fldpi": "rc::fpush(c, 3.141592653589793238);",
             "fldl2e": "rc::fpush(c, 1.4426950408889634074);",
