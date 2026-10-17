@@ -208,7 +208,11 @@ class Test:
     sw_mask: int = 0  # x87 status word bits compared
     traps: bool = False  # every state traps (#DE): states that trap the same way on both sides count as compared
     reserve: int = 0  # further states, run only while no state has been compared
+    reserve_gen: StateGen | None = None  # makes the reserve states instead of `gen`
     known: "Known | None" = None  # the known difference this test may show (known.match)
+    # Whole functions: the label of the return address the function must
+    # return to (a state that returns elsewhere in Unicorn is inconclusive).
+    ret_label: str = ""
     tid: int = -1
 
 
@@ -304,6 +308,7 @@ class Build:
             # A callee snippet's entry is its named label (which need not be
             # its first byte).
             s.entry = addr[s.name] if s.name else addr[s.label]
+        self.symbols = addr
         return open(binf, "rb").read()
 
     # -- lifting
@@ -409,7 +414,8 @@ class Build:
         return " ".join(parts)
 
     def write_spec(self, path: str, tests: list[Test], nstates: int, seed: int):
-        from .known import spec_lines  # known imports this module
+        from . import templates as T  # these import this module
+        from .known import spec_lines
 
         with open(path, "w") as f:
             f.write(self.layout_line() + "\n")
@@ -425,13 +431,17 @@ class Build:
                     f.write(f"N {t.native.hex()}\n")
                 if t.sw_mask:
                     f.write(f"C {t.sw_mask:x}\n")
+                if t.ret_label:
+                    # After popfd and the shifted stack (templates.save_esp), the
+                    # call pushes the return address at ESP0 - ESP_SHIFT.
+                    f.write(f"Y {self.symbols[t.ret_label]:x} {ESP0 - T.ESP_SHIFT:x}\n")
                 if t.known:
                     f.write("".join(line + "\n" for line in spec_lines(t.known.allow)))
                 n = t.nstates or nstates
                 for k in range(n + t.reserve):
                     if k == n:
                         f.write("V\n")
-                    st = t.gen.make(rng)
+                    st = (t.reserve_gen if k >= n and t.reserve_gen else t.gen).make(rng)
                     vals = [st.seed] + st.regs + [st.eflags]
                     f.write("S " + " ".join(f"{v & 0xFFFFFFFFFFFFFFFF:x}" for v in vals) + "\n")
                     if st.x87 is not None:

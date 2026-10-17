@@ -21,8 +21,8 @@ import iced_x86 as ix
 from . import templates as T
 from .assumptions import Checker
 from .gen_forms import EXCLUDED, game_programs, relocate_absolute
-from .harness import (ABS, DATA, DATA_SIZE, ESP, OPT_FP_FILL, OPT_FUNC, OPT_NAN_ANY, OPT_SMALL_FILL, OPT_X87, Snippet,
-                      StateGen, Test, byte_line)
+from .harness import (ABS, DATA, DATA_SIZE, ECX, ESP, ESP0, OPT_FP_FILL, OPT_FUNC, OPT_NAN_ANY, OPT_SMALL_FILL, OPT_X87,
+                      Snippet, StateGen, Test, byte_line)
 from .isa import mem_op, mnemonic
 from .values import x87_state
 
@@ -52,13 +52,75 @@ def simple(fn) -> bool:
 
 
 # Functions that no random initial state runs to completion, so their tests
-# would compare nothing: loops over [begin, end) ranges of 0x348-byte
-# (004b2300 and the copies 004b2370, 004b2480, 004b25c0), 12-byte (004f6d40)
-# or 4-byte (004f9e40) elements whose bounds are arguments, a recursion over a
-# table of child indices (004450d0), and a loop through word tables reached
-# from its arguments (00667790).
-NEEDS_RELATED_INPUTS = {("Civ3Conquests.exe", va) for va in (
-    0x004450d0, 0x004b2300, 0x004b2370, 0x004b2480, 0x004b25c0, 0x004f6d40, 0x004f9e40, 0x00667790)}
+# would compare nothing: a recursion over a table of child indices
+# (004450d0), and a loop through word tables reached from its arguments
+# (00667790).
+NEEDS_RELATED_INPUTS = {("Civ3Conquests.exe", 0x004450d0), ("Civ3Conquests.exe", 0x00667790)}
+
+
+def arg_addr(k: int) -> int:
+    """Stack argument k (from 1) at the called function's entry."""
+    return ESP0 - T.ESP_SHIFT + 4 * k
+
+
+def element_range(step: int, first: int, last: int, end: int | None = None, dest: int | None = None):
+    """Arguments that delimit [first, last) and [last, end) ranges of up to 7
+    `step`-byte elements in DATA: `first` and `last` are stack arguments,
+    `end` a field of the object in ecx; `dest` a stack argument for a copy's
+    destination or a fill's value (sometimes 0, which the copies skip). Up
+    to RANGE_STEP, the object lies above the ranges and the copy."""
+    def f(rng, st):
+        a = DATA + rng.randrange(0x400, 0x4000, 4)
+        b = a + step * rng.randrange(0, 8)
+        writes = {arg_addr(first): a, arg_addr(last): b}
+        if end is not None:
+            st.regs[ECX] = DATA + rng.randrange(0xC000, DATA_SIZE - 0x400, 4)
+            writes[st.regs[ECX] + end] = b + step * rng.randrange(0, 8)
+        if dest is not None:
+            writes[arg_addr(dest)] = 0 if rng.random() < 0.125 else DATA + rng.randrange(0x400, 0x4000, 4)
+        for addr, v in writes.items():
+            st.write(addr, v.to_bytes(4, "little"))
+    return f
+
+
+def small_values(array: int, count: int, below: int):
+    """Stack arguments `array` and `count` for 1 to 319 words in DATA, each
+    below `below` (Huffman code lengths, which index a table)."""
+    def f(rng, st):
+        a = DATA + rng.randrange(0x400, 0x4000, 4)
+        n = rng.randrange(1, 320)
+        st.write(arg_addr(array), a.to_bytes(4, "little"))
+        st.write(arg_addr(count), n.to_bytes(4, "little"))
+        st.write(a, b"".join(rng.randrange(below).to_bytes(4, "little") for _ in range(n)))
+    return f
+
+
+# A multiple of the element sizes 1 to 8, 10, 12, 14, 16 and 0x348 (840).
+RANGE_STEP = 1680
+
+# Functions whose loops end only for related arguments: random states would
+# almost never compare more than an empty loop, and with many seeds not even
+# that. Most loop over element ranges (std::vector's erase, and copies and
+# fills of ranges, whose third argument is the destination, its end for
+# backward copies, or the value); jgl's Huffman table builder counts code
+# lengths into a table of 16.
+EXE = "Civ3Conquests.exe"
+RELATED_INPUTS = {
+    (EXE, 0x004280c0): element_range(8, 1, 2, end=8),
+    (EXE, 0x004b2300): element_range(0x348, 1, 2, dest=3),
+    (EXE, 0x004b2370): element_range(0x348, 1, 2, dest=3),
+    (EXE, 0x004b2480): element_range(0x348, 1, 2, dest=3),
+    (EXE, 0x004b25c0): element_range(0x348, 1, 2, dest=3),
+    (EXE, 0x004f62b0): element_range(4, 1, 2),
+    (EXE, 0x004f6ac0): element_range(12, 1, 2, end=8),
+    (EXE, 0x004f6c00): element_range(12, 1, 2, dest=3),
+    (EXE, 0x004f6d40): element_range(12, 1, 2, dest=3),
+    (EXE, 0x004f6d80): element_range(12, 1, 2, dest=3),
+    (EXE, 0x004f9df0): element_range(4, 1, 2, end=8),
+    (EXE, 0x004f9e40): element_range(4, 1, 2, dest=3),
+    (EXE, 0x00599760): element_range(8, 1, 2, dest=3),
+    ("jgl.dll", 0x10063a88): small_values(1, 2, 16),
+}
 
 
 def entry_problem(fn, ch: Checker) -> str | None:
@@ -227,7 +289,8 @@ def generate(game_dir: str, rng: random.Random, n: int) -> tuple[list[Test], Cou
             deps.append(copies[k])
         has_x87 = any(funcs[k][3] for k in cl)
         exe, va = key
-        lines = ["popfd"] + T.save_esp(True) + [f"call {label(exe, va)}"] + T.restore_esp(True) + ["ret"]
+        ret = f"R_{label(exe, va)}"
+        lines = ["popfd"] + T.save_esp(True) + [f"call {label(exe, va)}", f"{ret}:"] + T.restore_esp(True) + ["ret"]
         snip = Snippet(lines)
         snip.deps = deps
         opts = OPT_FUNC | OPT_SMALL_FILL | (OPT_X87 | OPT_NAN_ANY | OPT_FP_FILL if has_x87 else 0)
@@ -237,7 +300,14 @@ def generate(game_dir: str, rng: random.Random, n: int) -> tuple[list[Test], Cou
         # x87 arguments: a few registers may be in use on entry.
         # C1 starts clear: QEMU's compares leave it alone, the x87's clear it.
         x87 = x87_state(0, 3, c1=False) if has_x87 else None
-        gen = StateGen([pointer_regs, globals_init(init)], x87=x87, df=False)
+        related = [RELATED_INPUTS[key]] if key in RELATED_INPUTS else []
+        gen = StateGen([pointer_regs, globals_init(init)] + related, x87=x87, df=False)
+        # Most functions that random states do not end loop over element
+        # ranges like those of RELATED_INPUTS, which the reserve states
+        # (run only while no state has been compared) make for any element
+        # size that divides RANGE_STEP.
+        reserve = gen if related else StateGen([pointer_regs, globals_init(init),
+                                                element_range(RANGE_STEP, 1, 2, end=8, dest=3)], x87=x87, df=False)
         tests.append(Test(snip, "funcs", f"function {exe}:{va:08x}", f"call {exe}:{va:08x} ({len(cl)} functions)",
-                          gen, {}, {}, opts, 24, reserve=72))
+                          gen, {}, {}, opts, 24, reserve=72, reserve_gen=reserve, ret_label=ret))
     return tests, skipped

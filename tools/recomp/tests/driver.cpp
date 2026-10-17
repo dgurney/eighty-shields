@@ -16,6 +16,7 @@
 //   W <addr> <hex bytes>                                  memory override
 //   N <hex bytes>                                         x87 instruction for the native oracle
 //   C <mask>                                              x87 status word bits to compare
+//   Y <addr> <slot>                                       a whole function's return address, and where the call pushes it
 //   A <kinds> <fsw bits>                                  differences allowed as known (tests/known.py)
 //   P <st> <mode> <ulps>                                  tolerance on ST(st) after the run (Tol)
 //   Q <addr> <ulps>                                       tolerance on a float in memory
@@ -151,6 +152,7 @@ struct Test {
 	uint16_t sw_mask = 0; // status word bits compared (condition codes the instruction defines)
 	std::vector<std::pair<uint32_t, uint32_t>> masks; // memory dword address -> compared bits
 	uint32_t gpr_mask[8] = {~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u};
+	uint32_t ret_addr = 0, ret_slot = 0; // Y line
 	std::vector<State> states;
 	size_t reserve = SIZE_MAX; // index of the first reserve state
 };
@@ -167,6 +169,7 @@ uint8_t* g_lmem = nullptr; // guest memory seen by the lifted code
 uint8_t* g_umem = nullptr; // guest memory seen by Unicorn
 uc_engine* g_uc = nullptr;
 uc_context* g_uc_clean = nullptr; // CPU state after setup, restored before every run
+uint64_t g_gdt[kSelFs / 8 + 1] = {}; // at kGdt (open_unicorn)
 void open_unicorn();
 
 // ------------------------------------------------------------ helpers
@@ -394,6 +397,7 @@ struct Final {
 	bool fault_read = false; // Unicorn only: the fault was a data read
 	uint32_t eip = 0;        // Unicorn only: where it stopped
 	std::vector<FpStore> fp_stores; // Unicorn only (uc_on_write): float stores no later write overlapped
+	bool bad_return = false;         // Unicorn only (Y line): the function returned elsewhere
 };
 
 void release_unicorn_pages() {
@@ -482,6 +486,8 @@ struct UcHookState {
 	uint64_t blocks = 0;
 	bool limit = false; // stopped after kUnicornBlocks
 	std::vector<FpStore> fp_stores;
+	uint32_t ret_addr = 0, ret_slot = 0; // from the test's Y line
+	bool called = false, returned = false, bad_return = false;
 } g_hook;
 
 // With opt_nan_mem or kind_fp_range: records each fst/fstp m32/m64 store
@@ -500,7 +506,19 @@ void uc_on_write(uc_engine* uc, uc_mem_type, uint64_t address, int size, int64_t
 		g_hook.fp_stores.push_back({static_cast<uint32_t>(address), fsize});
 }
 
-void uc_on_block(uc_engine* uc, uint64_t, uint32_t, void*) {
+void uc_on_block(uc_engine* uc, uint64_t address, uint32_t, void*) {
+	// The function returns when its return address is popped: the block
+	// that follows must be the one at that address.
+	if (g_hook.ret_slot && !g_hook.returned) {
+		uint32_t esp = 0;
+		uc_reg_read(uc, UC_X86_REG_ESP, &esp);
+		if (!g_hook.called) {
+			g_hook.called = esp == g_hook.ret_slot;
+		} else if (esp > g_hook.ret_slot) {
+			g_hook.returned = true;
+			g_hook.bad_return = address != g_hook.ret_addr;
+		}
+	}
 	if (++g_hook.blocks > kUnicornBlocks) {
 		g_hook.limit = true;
 		uc_emu_stop(uc);
@@ -564,7 +582,14 @@ Final run_unicorn(const Test& t, const State& s) {
 	// privilege level from SS, which a register write cannot load with a
 	// user-mode selector, so an iretd enters the snippet.
 	const uint32_t frame[5] = {t.entry, kSelCs, 0x202, s.regs[4], kSelData};
+	// Wild pointers reach these pages too: each run starts them afresh, on
+	// both sides, so that a store into the descriptors cannot break later
+	// runs, and diff compares them.
 	for (uint8_t* m : {g_lmem, g_umem}) {
+		std::memset(m + kMagic, 0, kPage);
+		m[kMagic] = 0xF4; // hlt
+		std::memset(m + kGdt, 0, kPage);
+		std::memcpy(m + kGdt, g_gdt, sizeof g_gdt);
 		m[kUserEntry] = 0xCF; // iretd
 		std::memcpy(m + kUserFrame, frame, sizeof frame);
 	}
@@ -583,6 +608,8 @@ Final run_unicorn(const Test& t, const State& s) {
 		uc_reg_write(g_uc, UC_X86_REG_FPTAG, &tag);
 	}
 	g_hook = {};
+	g_hook.ret_addr = t.ret_addr;
+	g_hook.ret_slot = t.ret_slot;
 	if (sigsetjmp(g_uc_jmp, 1)) {
 		// The engine was abandoned in the middle of a helper: replace it.
 		g_in_unicorn = 0;
@@ -620,6 +647,7 @@ Final run_unicorn(const Test& t, const State& s) {
 	}
 	for (int k = 0; k < 8; ++k) uc_reg_read(g_uc, kUcRegs[k], &f.regs[k]);
 	f.fp_stores = std::move(g_hook.fp_stores);
+	f.bad_return = g_hook.bad_return;
 	// EFLAGS (and DF) are not read back: Unicorn's lazily computed flags
 	// are not reliable after uc_emu_start returns. Snippets observe flags
 	// with pushfd instead.
@@ -789,6 +817,8 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 	for (size_t k = 0; k < g_lpages.count; ++k) demand_page(g_upages, g_lpages.pages[k], 2 * kMaxDemandPages);
 	for (size_t k = 0; k < g_upages.count; ++k) demand_page(g_lpages, g_upages.pages[k], 2 * kMaxDemandPages);
 	for (const Region& r : g_regions) compare(r.base, r.size);
+	compare(kMagic, kPage);
+	compare(kGdt, kPage);
 	for (size_t k = 0; k < g_lpages.count; ++k) compare(g_lpages.pages[k], kPage);
 	if (shown > 4) add("mem-words", std::to_string(shown), "", words_ok);
 	for (const MemTol& m : a.mem) {
@@ -856,10 +886,9 @@ void setup(const std::string& layout_line) {
 	std::memcpy(g_lmem + g_code_base, g_code.data(), g_code.size());
 	std::memcpy(g_umem + g_code_base, g_code.data(), g_code.size());
 	// The return address page holds a hlt; Unicorn stops before reaching it.
-	// It and the GDT page exist (identically) on both sides.
+	// It and the GDT page exist (identically, see run_unicorn) on both sides.
 	for (uint8_t* m : {g_lmem, g_umem}) {
 		commit(m, kMagic, 0x1000);
-		m[kMagic] = 0xF4;
 		commit(m, kGdt, 0x1000);
 	}
 	open_unicorn();
@@ -893,15 +922,13 @@ void open_unicorn() {
 		return (limit & 0xFFFF) | (static_cast<uint64_t>(base & 0xFFFFFF) << 16) | (static_cast<uint64_t>(access) << 40) |
 		       (((limit >> 16) & 0xF) << 48) | (0xCull << 52) | (static_cast<uint64_t>(base >> 24) << 56);
 	};
-	uint64_t gdt[kSelFs / 8 + 1] = {};
-	gdt[kSelSs0 / 8] = desc(0, 0x93); // ring-0 data
-	gdt[kSelCs / 8] = desc(0, 0xFB);  // user code
-	gdt[kSelData / 8] = desc(0, 0xF3);
-	gdt[kSelFs / 8] = desc(g_fs_base, 0xF3);
-	std::memcpy(g_umem + kGdt, gdt, sizeof gdt);
-	std::memcpy(g_lmem + kGdt, gdt, sizeof gdt);
+	g_gdt[kSelSs0 / 8] = desc(0, 0x93); // ring-0 data
+	g_gdt[kSelCs / 8] = desc(0, 0xFB);  // user code
+	g_gdt[kSelData / 8] = desc(0, 0xF3);
+	g_gdt[kSelFs / 8] = desc(g_fs_base, 0xF3);
+	std::memcpy(g_umem + kGdt, g_gdt, sizeof g_gdt);
 	if (uc_mem_map_ptr(g_uc, kGdt, 0x1000, UC_PROT_ALL, g_umem + kGdt) != UC_ERR_OK) die("uc_mem_map_ptr failed");
-	uc_x86_mmr gdtr{0, kGdt, sizeof gdt - 1, 0};
+	uc_x86_mmr gdtr{0, kGdt, sizeof g_gdt - 1, 0};
 	uc_reg_write(g_uc, UC_X86_REG_GDTR, &gdtr);
 	// Data segments must be user-mode ones before the iretd, which would
 	// clear them otherwise.
@@ -970,12 +997,13 @@ void run_test(const Test& t, int max_print) {
 		std::string d;
 		bool bad = true;
 		if ((t.opts & opt_func) &&
-		    (u.status == "wild" || (u.status == "fault" && u.fault_read && l.status == "ok") ||
+		    (u.status == "wild" || u.bad_return || (u.status == "fault" && u.fault_read && l.status == "ok") ||
 		     ((t.opts & opt_x87) && (u.sw & 0x40) && !(s.sw & 0x40)))) {
 			// Inconclusive: a whole function returned through a slot that did
 			// not hold its return address (the lifted code returns
-			// structurally); or it ran out of demand pages on a load into a
-			// dead register (the compiler drops such loads, but not stores);
+			// structurally), out of the code or into it; or it ran out of
+			// demand pages on a load into a dead register (the compiler drops
+			// such loads, but not stores);
 			// or the x87 stack under/overflowed (the function expected
 			// different x87 arguments; tags are not modelled).
 			++inconclusive;
@@ -1061,6 +1089,11 @@ int main(int argc, char** argv) {
 			ls >> v, s.sw = static_cast<uint16_t>(hx(v));
 			ls >> v, s.tag = static_cast<uint16_t>(hx(v));
 			for (uint64_t& st : s.st) ls >> v, st = hx(v);
+		} else if (tag == "Y") {
+			std::string a, sl;
+			ls >> a >> sl;
+			t.ret_addr = static_cast<uint32_t>(hx(a));
+			t.ret_slot = static_cast<uint32_t>(hx(sl));
 		} else if (tag == "C") {
 			std::string m;
 			ls >> m;

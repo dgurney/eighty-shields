@@ -133,6 +133,19 @@ at unaligned addresses; the same bug fails 311. Such stores in the subnormal
 range, which the x87 rounds twice, may also differ by one step (a known
 difference of the blocks, which only larger runs show).
 
+Most seeds but 1 failed the funcs suite for reasons of the tester's own: a
+wild store into the page with the descriptors Unicorn enters user mode with
+made every later state #GP in Unicorn (183 to 243 failing tests with seed
+3, depending on how `-j` splits the tests); a function whose stores moved
+its return address to another instruction in the code returned there in
+Unicorn but not in the lifted code; and functions that loop over element
+ranges compared no state when no random state ended their loops. With the
+descriptor page reset for every state, such returns inconclusive and
+related arguments for range loops, funcs runs with seeds 2 to 31 compare a
+state in every test but 0050a670 (a list walk) with seed 30, and fail only
+with seed 10, in 005f19a0, whose x87 products of random memory operands
+exceed the double range.
+
 Besides the default run, two longer campaigns ran with 160 states per test,
 with the first round's lifter and function discovery: seed 2 (forms, edge,
 sweep, x87 and 60,000 sampled blocks: 130,780 tests, 7.35 million states)
@@ -216,11 +229,14 @@ functions whose call trees (callees and tail-jump targets) need no imports,
 switch tables or indirect calls, copied byte for byte with their callees and
 run with their real control flow
 (loops, flags across blocks, x87 code with the globals' real initial values).
-71 of them are only run as callees: 63 cannot be called from the test
+65 of them are only run as callees: 63 cannot be called from the test
 wrapper (they pop their return address, load `esp` from memory or return
 through another stack slot: case labels, epilogues and SEH helpers found by
-the code-pointer scan), and 8 loop over argument ranges or tables that no
-random state ends (`gen_funcs.NEEDS_RELATED_INPUTS`).
+the code-pointer scan), and 2 loop over tables that no random state ends
+(`gen_funcs.NEEDS_RELATED_INPUTS`). 14 whose loops end only for related
+arguments (13 over element ranges, and jgl's Huffman table builder) get
+them in every state (`gen_funcs.RELATED_INPUTS`), and the reserve states of
+the others get arguments in the shape of element ranges.
 
 **Static checks** (`python -m recomp.tests.assumptions`): game code that
 returns through a stack slot other than the one its caller's `call` wrote,

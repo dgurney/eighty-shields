@@ -82,6 +82,17 @@ def nan_test(code: list[str], desc: str, nan_mem: bool) -> Test:
                 StateGen([f], x87=x87_fixed(0, [])), opts=OPT_X87 | (OPT_NAN_MEM if nan_mem else 0), nstates=4)
 
 
+def bad_return_test() -> Test:
+    """A function that returns past its return address, into the wrapper's
+    next instruction; the lifted code returns structurally."""
+    callee = Snippet(["skip_ret:", "add dword ptr [esp], 5", "ret"], name="skip_ret")
+    snip = Snippet(["popfd"] + T.save_esp(True) + ["call skip_ret", "R_skip_ret:", "mov eax, 1"] + T.restore_esp(True)
+                   + ["ret"])
+    snip.deps = [callee]
+    return Test(snip, "self", "return", "function returns past its return address", StateGen(), opts=OPT_FUNC,
+                nstates=4, ret_label="R_skip_ret")
+
+
 def endless(entry: int) -> str:
     """A lifted function that never returns, as a lifter bug could produce."""
     return f"void dt_{entry:08x}(rc::Cpu&) {{\n    for (;;) asm volatile(\"\");\n}}\n"
@@ -143,6 +154,7 @@ def main() -> int:
          (0, 0, 4, 0, 0, 0), True),
         (Test(T.t_plain(code), "self", "trap", "store into the code, a trap is expected", StateGen(), nstates=4,
               traps=True), (0, 0, 4, 0, 0, 0), False),
+        (bad_return_test(), (0, 0, 0, 4, 0, 0), True),
         (Test(T.t_plain(["2:", "jmp 2b"]), "self", "loop", "endless loop in a function: Unicorn's limit", StateGen(),
               opts=OPT_FUNC, nstates=3), (0, 0, 0, 3, 0, 0), True),
         (Test(T.t_plain(["2:", "jmp 2b"]), "self", "loop", "endless loop in a snippet: Unicorn's limit", StateGen(),
@@ -159,11 +171,15 @@ def main() -> int:
               StateGen([first_states_hit_code(0)]), nstates=4, reserve=8), (4, 0, 0, 0, 0, 0), False),
         (Test(T.t_plain(["mov eax, dword ptr [0xfffffffe]"]), "self", "wrap", "load that wraps around 4 GiB",
               StateGen(), nstates=4), (4, 0, 0, 0, 0, 0), False),
+        # driver.cpp's kGdt + kSelCs: Unicorn's user code segment descriptor.
+        (Test(T.t_plain(["mov dword ptr [0x3fffe020], eax"]), "self", "system pages",
+              "store into the descriptors Unicorn enters the snippets with", StateGen(), nstates=4),
+         (4, 0, 0, 0, 0, 0), False),
     ]
     tests = [c[0] for c in cases]
     for k, t in enumerate(tests):
         t.tid = k
-    snippets = list(dict.fromkeys(t.snip for t in tests))
+    snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
     b = Build(ROOT, default_build_dir(ROOT, "difftest-selfcheck"), 1)
     code_bin = b.assemble(snippets)
     funcs = b.lift(code_bin, snippets)

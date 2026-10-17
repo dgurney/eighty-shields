@@ -58,9 +58,10 @@ Each state ends one of three ways, counted separately in the summary:
 - trapped: both sides trapped the same way (#DE, a fault), so only the kind
   of trap was compared;
 - inconclusive: nothing was compared: a whole function ran into Unicorn's
-  limit (below), returned through a slot that did not hold its return
-  address, ran out of demand pages (below) on a load, or over/underflowed
-  the x87 stack.
+  limit (below), returned anywhere but to its caller in Unicorn (through a
+  stack slot that no longer held its return address; the lifted code
+  returns structurally), ran out of demand pages (below) on a load, or
+  over/underflowed the x87 stack.
 
 A test whose states were all trapped or inconclusive fails ("compared no
 state"), unless it expects every state to trap (`Test.traps`, the `#DE`
@@ -81,15 +82,23 @@ pointers read the same values on both sides instead of faulting, and every
 page either side touched is compared. Page 0 is also mapped after 4 GiB on
 the lifted side, which does not wrap addresses. Each side gets up to 256 such
 pages per state; after that, accesses fault. Writes to the code still fault.
+The two pages the driver itself uses (the return address that stops
+Unicorn, and the descriptors it enters user mode with) start every state
+afresh on both sides and are compared too, so a wild store into them
+cannot break later states.
 
 Function tests run 24 states and up to 72 reserve states while none has been
 compared, and in about one state in four fill memory with small values, so
-that loops over counts and lists read from memory end. Functions the wrapper
-cannot call (code that pops its return address, loads `esp` from memory or
-returns through another stack slot, mostly case labels and epilogues found by
-the code-pointer scan), and a few whose loops no random state ends
-(`gen_funcs.NEEDS_RELATED_INPUTS`), are only tested as callees; the summary
-counts them.
+that loops over counts and lists read from memory end. Some loops end only
+for related arguments, mostly over element ranges (`std::vector` erase,
+copies and fills): the functions in `gen_funcs.RELATED_INPUTS` get such
+arguments in every state, and the reserve states of all others give their
+first stack arguments and the object in `ecx` the shape of element ranges,
+with a step that most element sizes divide. Functions the wrapper cannot call (code that pops its
+return address, loads `esp` from memory or returns through another stack
+slot, mostly case labels and epilogues found by the code-pointer scan), and
+two whose loops no random state ends (`gen_funcs.NEEDS_RELATED_INPUTS`), are
+only tested as callees; the summary counts them.
 
 ## Known differences
 
