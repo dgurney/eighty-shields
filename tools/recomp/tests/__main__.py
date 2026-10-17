@@ -70,7 +70,8 @@ def main(argv=None) -> int:
     if "funcs" in suites:
         from . import gen_funcs
 
-        tests += gen_funcs.generate(args.game, _mk(args.build_dir), rng, args.funcs)
+        ft, info["funcs"] = gen_funcs.generate(args.game, _mk(args.build_dir), rng, args.funcs)
+        tests += ft
     if args.filter:
         pat = re.compile(args.filter)
         tests = [t for t in tests if pat.search(t.group) or pat.search(t.desc)]

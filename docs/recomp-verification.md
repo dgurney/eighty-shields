@@ -14,7 +14,10 @@ runs everything in about two minutes on eight cores.
 ## What is compared
 
 - All eight registers, all scratch memory (data, relocated globals, stack,
-  TEB area) and every byte the snippet scaffolding writes.
+  TEB area), every byte the snippet scaffolding writes, and every other page
+  either side touched: memory outside these regions is mapped on demand,
+  filled from the state's seed and the page address, so wild pointers read
+  the same values on both sides instead of faulting.
 - Flags, through several consumers, because the lifter evaluates them in
   several ways: `setcc` on all 16 conditions right after the code (lazy
   expressions, compare fusion in `setcc`), `pushfd` (full materialisation),
@@ -30,33 +33,44 @@ runs everything in about two minutes on eight cores.
   CPU, because QEMU leaves it unchanged where the x87 clears it. Unicorn
   runs with precision control 53 bits (control word 0x027F, Windows'
   default).
-- Status: both sides finish, or both trap the same way (#DE, faults).
+- Status: both sides finish, or both trap the same way (#DE, faults). A
+  state where both trap only compares the kind of trap; one where Unicorn
+  runs into its instruction limit, or a whole function returns through a
+  slot that did not hold its return address or runs out of demand pages on
+  a load (which the compiled code may have dropped), compares nothing.
+  These are counted separately, and a test that compares no state fails
+  unless it expects a trap (`tools/recomp/tests/README.md`).
 
 ## Coverage
 
-| Suite | What | Tests | States |
-|---|---|---|---|
-| forms | every instruction form in the discovered code of both binaries, up to 6 of the game's encodings each | 19,669 | 681,408 |
-| edge | hand-written edge cases | 16,232 | 608,992 |
-| sweep | every lifted integer instruction, all sizes and operand kinds, repeated/overlapping registers | 9,998 | 418,464 |
-| x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 1,973 | 59,072 |
-| blocks | real game basic blocks (4,000 sampled per default run) | 5,384 | 172,288 |
-| funcs | whole game functions with their callees (all 1,751 that qualify) | 1,751 | 42,024 |
-| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,007 | 1,982,248 |
+| Suite | What | Tests | States compared | Not compared |
+|---|---|---|---|---|
+| forms | every instruction form in the discovered code of both binaries, up to 6 of the game's encodings each | 19,669 | 681,265 | 143 |
+| edge | hand-written edge cases | 16,241 | 609,271 | 153 |
+| sweep | every lifted integer instruction, all sizes and operand kinds, repeated/overlapping registers | 9,998 | 417,670 | 794 |
+| x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 1,973 | 59,072 | 0 |
+| blocks | real game basic blocks (4,000 sampled per default run) | 5,384 | 172,255 | 33 |
+| funcs | whole game functions with their callees (1,680 of the 1,751 that qualify; the other 71 only as callees) | 1,680 | 38,676 | 1,857 |
+| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 54,945 | 1,978,209 | 2,980 |
+
+"Not compared" counts states that trapped the same way on both sides
+(2,173, such as the #DE cases) or were inconclusive (807, all in funcs). Every test compares at least one state.
 
 The sweep draws its random registers from the same random stream as the
 forms, so its test count moves slightly when the set of forms changes.
 
-**Limits of these numbers (independent review).** "States" counts states that
-were run, not states that were compared: inconclusive and both-trapped states
-count as passes. In the funcs suite 415 of 1,751 tests compared no state
-(24,076 of 42,024 states not compared); in blocks, 211 of 5,384 tests (27,110
-of 172,288 states). The known-difference list (`report.py`) matches whole
-groups by name, and some entries are broad enough to hide real bugs: planted
-bugs in `fild m64` sign handling, x87 constants, `fxam`, the `fsin`/`fcos`
-range check, `fptan`, `fsincos` and entry-flag publishing at tail jumps all
-passed. Until that is fixed (issues #2 and #3), a clean run is not proof
-for x87 special values or those paths.
+Before demand-mapped memory, wild pointers faulted on both sides and such
+states counted as passes: in funcs 415 of 1,751 tests compared no state
+(24,076 of 42,024 states), in blocks 211 of 5,384 (27,110 of 172,288). A bug
+planted in the runtime's 32-bit loads below 0x10000000 passed that tester
+and fails 1,397 groups of the edge, blocks and funcs suites in this one.
+
+**Limits of these numbers (independent review).** The known-difference list
+(`report.py`) matches whole groups by name, and some entries are broad
+enough to hide real bugs: planted bugs in `fild m64` sign handling, x87
+constants, `fxam`, the `fsin`/`fcos` range check, `fptan`, `fsincos` and
+entry-flag publishing at tail jumps all passed. Until that is fixed (issue
+#2), a clean run is not proof for x87 special values or those paths.
 
 Besides the default run, two longer campaigns ran with 160 states per test,
 with the first round's lifter and function discovery: seed 2 (forms, edge,
@@ -127,10 +141,15 @@ out-of-range trigonometric operands, `fprem` loops; `fldcw`/`fnstcw`/
 **Game code** (`gen_blocks.py`, `gen_funcs.py`): straight-line runs of real
 basic blocks (absolute operands relocated, base registers pointed into
 memory filled with a mix of pointers and random values, the block's own
-conditional branch as the final consumer), and whole functions: all 1,751
+conditional branch as the final consumer), and whole functions: the 1,751
 functions whose call trees need no imports, switch tables or indirect calls,
 copied byte for byte with their callees and run with their real control flow
 (loops, flags across blocks, x87 code with the globals' real initial values).
+71 of them are only run as callees: 63 cannot be called from the test
+wrapper (they pop their return address, load `esp` from memory or return
+through another stack slot: case labels, epilogues and SEH helpers found by
+the code-pointer scan), and 8 loop over argument ranges or tables that no
+random state ends (`gen_funcs.NEEDS_RELATED_INPUTS`).
 
 **Static checks** (`python -m recomp.tests.assumptions`): game code that
 returns through a stack slot other than the one its caller's `call` wrote,

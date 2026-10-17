@@ -44,6 +44,8 @@ OPT_NAN_ANY = 4
 OPT_NATIVE = 32
 OPT_LIMIT = 64
 OPT_FP_FILL = 128
+OPT_SMALL_FILL = 256
+OPT_TRAPS = 512  # set from Test.traps
 
 # x87 status word bits each instruction defines (compared); C0-C3 are
 # undefined after the others.
@@ -191,6 +193,8 @@ class Test:
     nstates: int | None = None
     native: bytes | None = None  # x87 instruction bytes for the native oracle (OPT_NATIVE)
     sw_mask: int = 0  # x87 status word bits compared
+    traps: bool = False  # every state traps (#DE): states that trap the same way on both sides count as compared
+    reserve: int = 0  # further states, run only while no state has been compared
     tid: int = -1
 
 
@@ -384,7 +388,7 @@ class Build:
             f.write(self.layout_line() + "\n")
             for t in tests:
                 rng = random.Random(f"{seed}:{t.suite}:{t.group}:{t.desc}")
-                f.write(f"T {t.tid:x} {t.snip.entry:x} {t.opts:x}\n")
+                f.write(f"T {t.tid:x} {t.snip.entry:x} {t.opts | (OPT_TRAPS if t.traps else 0):x}\n")
                 for a, m in sorted(t.masks.items()):
                     if m != M32:
                         f.write(f"K {a:x} {m:x}\n")
@@ -394,7 +398,10 @@ class Build:
                     f.write(f"N {t.native.hex()}\n")
                 if t.sw_mask:
                     f.write(f"C {t.sw_mask:x}\n")
-                for _ in range(t.nstates or nstates):
+                n = t.nstates or nstates
+                for k in range(n + t.reserve):
+                    if k == n:
+                        f.write("V\n")
                     st = t.gen.make(rng)
                     vals = [st.seed] + st.regs + [st.eflags]
                     f.write("S " + " ".join(f"{v & 0xFFFFFFFFFFFFFFFF:x}" for v in vals) + "\n")

@@ -22,7 +22,47 @@ Needs `g++`, and binutils with 32-bit x86 support (`as --32`, `ld -m elf_i386`,
 `objcopy`). The game is read from `CIV3_DIR` (or `--game`, default `game/`).
 Everything is built in `build/difftest/`; the detailed report is
 `build/difftest/report.txt`. The exit status is 1 if any test fails in a way
-not listed as a known difference (`report.py`, `KNOWN`).
+not listed as a known difference (`report.py`, `KNOWN`), or compares no state.
+
+## What counts as compared
+
+Each state ends one of three ways, counted separately in the summary:
+
+- compared: both sides finished and their final states were compared (or
+  their statuses differed, which fails the state);
+- trapped: both sides trapped the same way (#DE, a fault), so only the kind
+  of trap was compared;
+- inconclusive: nothing was compared: Unicorn hit its instruction limit, or
+  a whole function returned through a slot that did not hold its return
+  address, ran out of demand pages (below) on a load, or over/underflowed
+  the x87 stack.
+
+A test whose states were all trapped or inconclusive fails ("compared no
+state"), unless it expects every state to trap (`Test.traps`, the `#DE`
+cases), where trapped states count as compared.
+
+Memory outside the fixed regions (data, relocated globals, scratch slots,
+stack, code) is mapped on demand: the first access to such a page maps it on
+that side, filled from the state's seed and the page address, so wild
+pointers read the same values on both sides instead of faulting, and every
+page either side touched is compared. Page 0 is also mapped after 4 GiB on
+the lifted side, which does not wrap addresses. Each side gets up to 256 such
+pages per state; after that, accesses fault. Writes to the code still fault.
+
+Function tests run 24 states and up to 72 reserve states while none has been
+compared, and in about one state in four fill memory with small values, so
+that loops over counts and lists read from memory end. Functions the wrapper
+cannot call (code that pops its return address, loads `esp` from memory or
+returns through another stack slot, mostly case labels and epilogues found by
+the code-pointer scan), and a few whose loops no random state ends
+(`gen_funcs.NEEDS_RELATED_INPUTS`), are only tested as callees; the summary
+counts them.
+
+```sh
+.venv/bin/python -m recomp.tests.selfcheck
+```
+
+checks this bookkeeping on tests with known outcomes.
 
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,

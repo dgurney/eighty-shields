@@ -18,14 +18,8 @@ KNOWN: list[tuple[str, str]] = [
      "segment registers: the lifter uses Windows' flat-model selector values and ignores writes"),
     (r"^block .*\benter [0-9A-F]+h,[1-9A-F][0-9A-F]*h", "enter with a nesting level is not translated (lift error, "
                                                          "traps); only in data decoded as code"),
-    (r"^block (0066902c|10059cec) ", "__chkstk's stack probe `test [ecx],eax`: the compiler drops the unused load, so "
-                                     "probing unmapped memory does not fault (guest stacks are fully committed)"),
-    (r"^block 00676f6c ", "`sal byte ptr [eax+eax],0` (data decoded as code): a zero count does not touch memory in "
-                          "the lifted code, the CPU still reads it"),
     (r"^block .*\bpushf[dw]? ; pop [a-z]", "EFLAGS pushed and popped into a register (CPU detection); AF is not "
                                           "modelled"),
-    (r"^block 00672211 ", "`test [eax+esi*4],edx` with edx = 0: the compiler skips the load whose result cannot "
-                          "matter, the CPU faults on the wild address"),
     (r"^block .*\bfld(pi|l2e|l2t|lg2|ln2)\b", "x87 constants have 64-bit precision on the x87, 53 bits in the "
                                              "double model"),
     (r"^(shld|shrd) r16", "shld/shrd with 16-bit operands are not translated (lift error, traps); the game has none"),
@@ -37,8 +31,10 @@ KNOWN: list[tuple[str, str]] = [
                                      "its return address and returns to its caller's caller; the lifted ret returns "
                                      "to the caller (also: results beyond the double exponent range)"),
     (r"^function jgl.dll:100578f0 ", "CRT exp() core: fscale results beyond the double exponent range"),
-    (r"^function jgl.dll:1005cf00 ", "MSVC's Pentium FDIV workaround (_adj_fdiv; inactive on correct CPUs): runs "
-                                     "with 64-bit precision control and takes its operands on the x87 stack"),
+    (r"^function jgl.dll:(1005cf00|1005d6f1) ", "MSVC's Pentium FDIV workaround (_adj_fdiv, and 1005d6f1, which "
+                                               "spills two x87 operands as 80-bit values and calls it; inactive on "
+                                               "correct CPUs): runs with 64-bit precision control and takes its "
+                                               "operands on the x87 stack"),
     # x87 modelled with doubles.
     (r"^(x87 constants|fldpi|fldl2e|fldl2t|fldlg2|fldln2)( |:|$)",
      "x87 constants have 64-bit precision on the x87, 53 bits in the double model (equal once stored to a double)"),
@@ -90,50 +86,75 @@ def state_str(st) -> str:
     return s
 
 
-def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, args, path: str) -> int:
+def compared_nothing(t: Test, r: tuple[int, int, int, int, int]) -> bool:
+    """No state of the test was compared: every one was inconclusive or
+    trapped on both sides (which checks only the kind of trap, unless the
+    test expects one)."""
+    p, f, z, _, _ = r
+    return p + f + (z if t.traps else 0) == 0
+
+
+def parse(out: list[str]):
+    """Driver output: failing-state lines and not-compared-state lines by
+    test, and per test (passed, failed, trapped on both sides, inconclusive,
+    Unicorn disagreed with the CPU)."""
     fails: dict[int, list[str]] = defaultdict(list)
-    ucbad: dict[int, list[str]] = defaultdict(list)
-    res: dict[int, tuple[int, int, int, int]] = {}  # passed, failed, both trapped, Unicorn disagreed with the CPU
+    skipped: dict[int, list[str]] = defaultdict(list)
+    res: dict[int, tuple[int, int, int, int, int]] = {}
     for line in out:
         p = line.split(" ", 3)
         if p[0] == "F":
             fails[int(p[1], 16)].append(line)
-        elif p[0] == "U":
-            ucbad[int(p[1], 16)].append(line)
+        elif p[0] == "Z":
+            skipped[int(p[1], 16)].append(line)
         elif p[0] == "R":
             q = line.split()
-            res[int(q[1], 16)] = tuple(int(v, 16) for v in q[2:6])
+            res[int(q[1], 16)] = tuple(int(v, 16) for v in q[2:7])
+    return fails, skipped, res
+
+
+def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, args, path: str) -> int:
+    fails, skipped, res = parse(out)
     missing = [t for t in tests if t.tid not in res]
 
-    suites = defaultdict(lambda: [0, 0, 0, 0, 0])  # tests, failing tests, states, failing states, both trapped
+    # tests, failing tests, tests that compared nothing, compared states, failing states, trapped, inconclusive
+    suites = defaultdict(lambda: [0] * 7)
     groups_fail: dict[tuple, list[Test]] = defaultdict(list)
+    groups_none: dict[tuple, list[Test]] = defaultdict(list)
     groups_all: dict[tuple, int] = defaultdict(int)
     uc_groups: dict[tuple, int] = defaultdict(int)
     for t in tests:
-        p, f, z, u = res.get(t.tid, (0, 0, 0, 0))
+        r = res.get(t.tid, (0, 0, 0, 0, 0))
+        p, f, z, i, u = r
         s = suites[t.suite]
         s[0] += 1
-        s[2] += p + f
-        s[3] += f
-        s[4] += z
+        s[3] += p + f
+        s[4] += f
+        s[5] += z
+        s[6] += i
         groups_all[(t.suite, t.group)] += 1
         if u:
             uc_groups[(t.suite, t.group)] += u
         if f or t.tid not in res:
             s[1] += 1
             groups_fail[(t.suite, t.group)].append(t)
+        elif compared_nothing(t, r):
+            s[1] += 1
+            s[2] += 1
+            groups_none[(t.suite, t.group)].append(t)
     unexpected = {k: v for k, v in groups_fail.items() if known_reason(v[0]) is None}
     known = {k: v for k, v in groups_fail.items() if known_reason(v[0]) is not None}
 
-    summary = [f"seed {args.seed}, {args.states} random initial states per test (24 or 32 for some variants)", "",
-               f"{'suite':8} {'tests':>8} {'failing':>8} {'states':>10} {'failing':>9} {'both trap':>10}"]
-    tot = [0, 0, 0, 0, 0]
-    for name in sorted(suites):
-        s = suites[name]
-        tot = [a + b for a, b in zip(tot, s)]
-        summary.append(f"{name:8} {s[0]:8} {s[1]:8} {s[2]:10} {s[3]:9} {s[4]:10}")
-    summary.append(f"{'total':8} {tot[0]:8} {tot[1]:8} {tot[2]:10} {tot[3]:9} {tot[4]:10}")
-    summary.append("")
+    summary = [f"seed {args.seed}, {args.states} random initial states per test (24 or 32 for some variants; "
+               "functions: 24, and up to 72 more until one is compared)", "",
+               f"{'':8} {'tests':>26}   {'states':>43}",
+               f"{'suite':8} {'all':>8} {'failing':>8} {'no state':>8}   {'compared':>10} {'failing':>9} "
+               f"{'trapped':>9} {'inconcl.':>12}"]
+    tot = [sum(col) for col in zip(*suites.values())]
+    for name, s in sorted(suites.items()) + [("total", tot)]:
+        summary.append(f"{name:8} {s[0]:8} {s[1]:8} {s[2]:8}   {s[3]:10} {s[4]:9} {s[5]:9} {s[6]:12}")
+    summary += ["", "no state: tests that compared no state (they fail); trapped: states that trapped the same way on "
+                "both sides,", "so only the kind of trap was compared; inconclusive: states that compared nothing", ""]
     forms_lines = []
     if "forms" in info:
         fobj, forms = info["forms"]
@@ -148,9 +169,14 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
             forms_lines.append(f"{reason}:")
             forms_lines.append("    " + ", ".join(f"{g} ({c})" for g, c in sorted(uniq.items(), key=lambda x: -x[1])))
         summary.append("")
+    if info.get("funcs"):
+        summary.append("functions not called from the test wrapper (only tested as callees): " +
+                       ", ".join(f"{why} ({n})" for why, n in sorted(info["funcs"].items())))
+        summary.append("")
     if missing:
         summary.append(f"tests without a result (driver crash?): {len(missing)}")
-    summary.append(f"failing groups: {len(unexpected)} unexpected, {len(known)} known differences")
+    summary.append(f"failing groups: {len(unexpected)} unexpected, {len(known)} known differences, "
+                   f"{len(groups_none)} that compared no state")
 
     lines = ["# Recompiler differential test report", ""] + summary + [""] + forms_lines + [""]
     w = lines.append
@@ -162,32 +188,53 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
         for (suite, g), n in sorted(uc_groups.items()):
             w(f"  [{suite}] {g}: {n}")
         w("")
+
+    def snippet(t: Test):
+        w("    snippet @%08x:" % t.snip.entry)
+        for line in t.snip.lines:
+            w("      " + line)
+
+    def lifted(t: Test):
+        w("    lifted:")
+        for line in funcs.get(t.snip.entry, "").splitlines():
+            w("      " + line)
+        w("")
+
     detail = sorted(unexpected.items(), key=lambda kv: (-len(kv[1]), kv[0]))
     if args.all_failures:
         detail += sorted(known.items())
     for (suite, g), ts in detail:
         w(f"## [{suite}] {g}: {len(ts)}/{groups_all[(suite, g)]} tests fail")
         for t in ts[:3]:
-            p, f, z, u = res.get(t.tid, (0, 0, 0, 0))
+            p, f, _, _, _ = res.get(t.tid, (0, 0, 0, 0, 0))
             w(f"### test {t.tid}: {t.desc}  ({f} of {p + f} states)")
-            w("    snippet @%08x:" % t.snip.entry)
-            for line in t.snip.lines:
-                w("      " + line)
+            snippet(t)
             for fl in fails.get(t.tid, [])[:args.max_print]:
                 q = fl.split(" ", 3)
                 idx = int(q[2], 16)
                 w(f"    state {idx}:{q[3]}")
                 w("      in: " + state_str(regenerate_state(t, idx, args.seed)))
-        w("    lifted:")
-        for line in funcs.get(ts[0].snip.entry, "").splitlines():
-            w("      " + line)
-        w("")
+        lifted(ts[0])
+    none = sorted(groups_none.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    for (suite, g), ts in none:
+        w(f"## [{suite}] {g}: {len(ts)}/{groups_all[(suite, g)]} tests compared no state")
+        for t in ts[:3]:
+            _, _, z, i, _ = res[t.tid]
+            w(f"### test {t.tid}: {t.desc}  ({z} states trapped on both sides, {i} inconclusive)")
+            snippet(t)
+            for zl in skipped.get(t.tid, [])[:args.max_print]:
+                q = zl.split(" ", 3)
+                idx = int(q[2], 16)
+                w(f"    state {idx}: {q[3]}")
+                w("      in: " + state_str(regenerate_state(t, idx, args.seed)))
+        lifted(ts[0])
     with open(path, "w") as f:
         f.write("\n".join(lines) + "\n")
     print("\n".join(summary))
-    for (suite, g), ts in detail[:40]:
-        print(f"  FAIL [{suite}] {g}: {len(ts)}/{groups_all[(suite, g)]} tests")
-    if len(detail) > 40:
-        print(f"  ... {len(detail) - 40} more")
+    shown = [("FAIL", kv) for kv in detail] + [("NONE", kv) for kv in none]
+    for tag, ((suite, g), ts) in shown[:40]:
+        print(f"  {tag} [{suite}] {g}: {len(ts)}/{groups_all[(suite, g)]} tests")
+    if len(shown) > 40:
+        print(f"  ... {len(shown) - 40} more")
     print(f"report: {path}")
-    return 1 if unexpected or missing else 0
+    return 1 if unexpected or groups_none or missing else 0

@@ -25,22 +25,23 @@ class Edge:
         self.tests: list[Test] = []
         self.cc_cursor = 0
 
-    def add(self, snip, group, desc, gen, masks=None, gpr=None, opts=0, nstates=None):
-        self.tests.append(Test(snip, "edge", group, desc, gen, dict(masks or {}), dict(gpr or {}), opts, nstates))
+    def add(self, snip, group, desc, gen, masks=None, gpr=None, opts=0, nstates=None, traps=False):
+        self.tests.append(Test(snip, "edge", group, desc, gen, dict(masks or {}), dict(gpr or {}), opts, nstates,
+                               traps=traps))
 
     def flags(self, group: str, code: list[str], cons=(), undef: set[str] = frozenset(), df=False, gpr=None,
-              all_branches=False, esp=False, nstates=None):
+              all_branches=False, esp=False, nstates=None, traps=False):
         """Flag observation templates around `code`."""
         undef = set(undef)
         gen = StateGen(list(cons), df=df)
         desc = " ; ".join(c.split("#")[0].strip() for c in code)
         snip, masks = T.t_setcc(code, undef, esp)
-        self.add(snip, group, desc + " | setcc", gen, masks, gpr, nstates=nstates)
+        self.add(snip, group, desc + " | setcc", gen, masks, gpr, nstates=nstates, traps=traps)
         snip, masks = T.t_successor(code, undef, esp)
-        self.add(snip, group, desc + " | successor", gen, masks, gpr, nstates=nstates)
+        self.add(snip, group, desc + " | successor", gen, masks, gpr, nstates=nstates, traps=traps)
         if "cf" not in undef:
             for s in T.t_carry(code, esp):
-                self.add(s, group, desc + " | carry", gen, gpr=gpr, nstates=nstates)
+                self.add(s, group, desc + " | carry", gen, gpr=gpr, nstates=nstates, traps=traps)
         if all_branches:
             ccs = CCS
         else:
@@ -49,7 +50,7 @@ class Edge:
         for cc in ccs:
             if CC_FLAGS[cc] & undef:
                 continue
-            self.add(T.t_branch(code, cc, esp), group, desc + f" | j{cc}", gen, gpr=gpr, nstates=24)
+            self.add(T.t_branch(code, cc, esp), group, desc + f" | j{cc}", gen, gpr=gpr, nstates=24, traps=traps)
 
     # ------------------------------------------------------------ cases
 
@@ -119,7 +120,7 @@ class Edge:
                 for n, d in ((1 << (2 * bits - 1), 1 << bits) if op == "div" else (-(1 << (2 * bits - 1)), -1),
                              (5, 0)):
                     self.flags(f"{op} r/m{bits} faults", [f"{op} {reg}"], [self.dividend(bits, n, dreg, d)],
-                               undef=undef, nstates=4)
+                               undef=undef, nstates=4, traps=True)
         # cdq/cbw/cwde/cwd
         for op in ("cdq", "cbw", "cwde", "cwd"):
             self.flags("sign extension", [op], [edge_regs])
@@ -408,9 +409,20 @@ class Edge:
     def generate(self) -> list[Test]:
         for f in (self.shifts, self.double_shifts, self.muldiv, self.bits, self.strings, self.atomics,
                   self.high_bytes, self.extensions, self.lea, self.flag_ops, self.lazy_flags, self.misc,
-                  self.control):
+                  self.control, self.wild_memory):
             f()
         return self.tests
+
+    def wild_memory(self):
+        """Accesses anywhere in the address space: the driver maps such pages
+        on demand on both sides, so these states are compared, not trapped.
+        An access at 0xfffffffe wraps around to page 0."""
+        anywhere = [c_reg(EBX, lambda rng: rng.getrandbits(32)), c_reg(ECX, lambda rng: rng.getrandbits(32))]
+        for code in (["mov eax, dword ptr [ebx]"], ["mov dword ptr [ebx], ecx"], ["add dword ptr [ebx+0x7ffffff0], ecx"],
+                     ["mov eax, dword ptr [ebx+ecx*4]", "mov dword ptr [ecx], eax"], ["mov eax, dword ptr [0]"],
+                     ["mov eax, dword ptr [0xfffffffe]"], ["mov dword ptr [0xfffffffe], ecx"],
+                     ["mov word ptr [0xffffffff], cx"], ["xor eax, eax", "mov ecx, dword ptr [eax+ebx]"]):
+            self.add(T.t_plain(code), "wild memory", " ; ".join(code), StateGen(anywhere))
 
 
 def stub_label(s: Snippet) -> str:

@@ -244,11 +244,30 @@ def c_div(bits: int, signed: bool, divisor_reg: int | None, divisor_shift: int, 
     def sx(v):
         return v - (1 << bits) if v >> (bits - 1) else v
 
+    # The divisor is the dividend's high half (ah, dx, edx).
+    high_half = divisor_reg == EDX if bits > 8 else divisor_reg == EAX and divisor_shift == 8
+
+    def put(st: State, n: int):
+        lo, hi = n & mask, (n >> bits) & mask
+        if bits == 8:
+            st.regs[EAX] = (st.regs[EAX] & ~0xFFFF) | (hi << 8) | lo
+        elif bits == 16:
+            st.regs[EAX] = (st.regs[EAX] & ~0xFFFF) | lo
+            st.regs[EDX] = (st.regs[EDX] & ~0xFFFF) | hi
+        else:
+            st.regs[EAX], st.regs[EDX] = lo, hi
+
     def f(rng: random.Random, st: State):
         if rng.random() < 0.08:
             return  # leave random: usually #DE, which both sides must raise
-        if divisor_reg is not None and (divisor_reg in (EAX, EDX) if bits > 8 else divisor_reg == EAX):
+        if high_half:
+            # Unsigned, the quotient never fits. Signed, only -1 into a
+            # dividend in [-2^(bits-1)+1, -1] does.
+            if signed:
+                put(st, mask << bits | rng.randrange((1 << (bits - 1)) + 1, 1 << bits))
             return
+        if divisor_reg == EAX:
+            return  # the divisor is the dividend's low half: random
         d = rand_divisor(rng, bits, signed)
         if mo is not None:
             st.write(ea(st, mo), d.to_bytes(bits // 8, "little"))
@@ -276,14 +295,7 @@ def c_div(bits: int, signed: bool, divisor_reg: int | None, divisor_shift: int, 
             break
         else:
             return
-        lo, hi = n & mask, (n >> bits) & mask
-        if bits == 8:
-            st.regs[EAX] = (st.regs[EAX] & ~0xFFFF) | (hi << 8) | lo
-        elif bits == 16:
-            st.regs[EAX] = (st.regs[EAX] & ~0xFFFF) | lo
-            st.regs[EDX] = (st.regs[EDX] & ~0xFFFF) | hi
-        else:
-            st.regs[EAX], st.regs[EDX] = lo, hi
+        put(st, n)
 
     return f
 

@@ -11,6 +11,7 @@
 //   K <addr> <mask>                                       compare only these bits of a memory dword
 //   G <reg> <mask>                                        compare only these bits of a register
 //   S <seed> <eax> <ecx> <edx> <ebx> <esp> <ebp> <esi> <edi> <eflags>
+//   V                                                     the states after this run only while none was compared
 //   X <cw> <sw> <tag> <st0> ... <st7>                    x87 state (physical registers, double bits)
 //   W <addr> <hex bytes>                                  memory override
 //   N <hex bytes>                                         x87 instruction for the native oracle
@@ -22,7 +23,13 @@
 //
 //   F <id> <state> <field>=<lifted>/<reference> ...
 //   U <id> <state> <field>=<native>/<unicorn> ...        Unicorn disagrees with the host CPU
-//   R <id> <passed> <failed> <both-faulted> <unicorn-wrong>
+//   Z <id> <state> <trapped|inconclusive> status=<lifted>/<reference> fault=<lifted>/<reference> eip=<reference>
+//                                                         a state not compared, only for tests that compared none
+//   R <id> <passed> <failed> <trapped> <inconclusive> <unicorn-wrong>
+//
+// Passed and failed states are the ones whose final states were compared.
+// Trapped states trapped the same way on both sides, so only the kind of trap
+// was compared; inconclusive states compared nothing.
 
 #include "rc/guest.h"
 
@@ -31,6 +38,7 @@
 #include <algorithm>
 #include <csetjmp>
 #include <csignal>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -39,6 +47,7 @@
 #include <string>
 #include <sys/mman.h>
 #include <sys/time.h>
+#include <unistd.h>
 #include <vector>
 
 struct DifftestFn {
@@ -50,7 +59,7 @@ extern const uint32_t difftest_function_count;
 
 namespace {
 
-constexpr uint64_t kSpace = 0x100000000ull + 0x10000; // 4 GiB plus a guard for accesses that wrap
+constexpr uint64_t kSpace = 0x100000000ull + 0x10000; // 4 GiB plus room for accesses that wrap
 constexpr uint32_t kMagic = 0x3FFFF000;               // return address: stops Unicorn
 constexpr uint32_t kGdt = 0x3FFFE000;                 // Unicorn only: descriptors for FS and SS
 
@@ -60,6 +69,10 @@ enum Opt : uint32_t {
 	opt_native = 32, // x87 reference is the host CPU running the N bytes, not Unicorn
 	opt_limit = 64,  // whole functions: limit Unicorn to 2M instructions and the lifted code to 2 s; see run_test
 	opt_fp_fill = 128, // memory holds many moderate doubles (odd dwords are plausible high halves)
+	// In about one state in four, memory holds small values instead of
+	// random words, so loops over counts and lists read from memory end.
+	opt_small_fill = 256,
+	opt_traps = 512, // every state is expected to trap: one that traps the same way on both sides counts as compared
 };
 
 struct Region {
@@ -84,6 +97,7 @@ struct Test {
 	std::vector<std::pair<uint32_t, uint32_t>> masks; // memory dword address -> compared bits
 	uint32_t gpr_mask[8] = {~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u};
 	std::vector<State> states;
+	size_t reserve = SIZE_MAX; // index of the first reserve state
 };
 
 const char* const kRegNames[8] = {"eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"};
@@ -165,6 +179,93 @@ std::string hex(uint64_t v) {
 	return buf;
 }
 
+// ----------------------------------------------------- demand pages
+//
+// Game code follows pointers it loaded or computed, which random initial
+// states rarely make valid. Instead of faulting, an access to an unmapped
+// page outside the fixed regions maps it on that side, filled from the
+// state's seed and the page address, so both sides see the same contents
+// and the run can still be compared. Pages either side mapped are compared
+// like the fixed regions.
+
+constexpr uint32_t kPage = 0x1000;
+constexpr size_t kMaxDemandPages = 256; // accesses per side and state; beyond, they fault
+
+struct DemandPages {
+	uint8_t* mem = nullptr;
+	int wrap_fd = -1; // lifted side: page 0, also mapped after 4 GiB (see demand_page)
+	uint32_t pages[2 * kMaxDemandPages] = {}; // room for the other side's pages too (see diff)
+	size_t count = 0;
+	uint64_t mapped[(1u << 20) / 64] = {}; // one bit per page
+	bool has(uint32_t page) const { return mapped[page >> 18] >> ((page >> 12) & 63) & 1; }
+};
+DemandPages g_lpages, g_upages;
+uint32_t g_uc_mapped = 0; // g_upages.pages[0..g_uc_mapped) are mapped in g_uc
+uint64_t g_fill_seed = 0;
+uint32_t g_fill_opts = 0;
+bool g_fill_small = false;
+
+// A mix of pointers into the data region, small signed values and random
+// (or, with `small`, small unsigned) words.
+void fill_words(uint32_t* p, uint32_t n, Rng& rng, uint32_t opts, bool small) {
+	const Region& data = g_regions[0];
+	for (uint32_t k = 0; k < n; ++k) {
+		const uint64_t x = rng.next();
+		if ((opts & opt_fp_fill) && (k & 1) && (x & 4)) {
+			// sign, exponent 2^-40..2^40, random mantissa bits
+			p[k] = static_cast<uint32_t>((x >> 63) << 31 | (983 + (x >> 8) % 81) << 20 | ((x >> 24) & 0xFFFFF));
+			continue;
+		}
+		switch (x & 3) {
+		case 0: p[k] = data.base + static_cast<uint32_t>(((x >> 8) % (data.size / 4)) * 4); break;
+		case 1: p[k] = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(x >> 8))); break;
+		default: p[k] = static_cast<uint32_t>(small ? (x >> 32) % 16 : x >> 32); break;
+		}
+	}
+}
+
+bool fixed_page(uint32_t page) {
+	if (page == kMagic || page == kGdt) return true;
+	for (const Region& r : g_regions)
+		if (page >= r.base && page - r.base < r.size) return true;
+	return false;
+}
+
+bool demand_page(DemandPages& d, uint32_t page, size_t limit = kMaxDemandPages) {
+	if (fixed_page(page) || d.has(page) || d.count == limit) return false;
+	// This runs in the SIGSEGV handler: no allocation.
+	if (page == 0 && d.wrap_fd >= 0) {
+		// The lifted code does not wrap addresses at 4 GiB, so the page
+		// after 4 GiB shows page 0 as well.
+		for (uint64_t at : {uint64_t{0}, uint64_t{1} << 32})
+			if (mmap(d.mem + at, kPage, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED, d.wrap_fd, 0) == MAP_FAILED)
+				die("cannot map page 0");
+	} else if (mprotect(d.mem + page, kPage, PROT_READ | PROT_WRITE)) {
+		die("cannot map a demand page");
+	}
+	Rng rng{g_fill_seed ^ (static_cast<uint64_t>(page) * 0xD1B54A32D192ED03ull)};
+	fill_words(reinterpret_cast<uint32_t*>(d.mem + page), kPage / 4, rng, g_fill_opts, g_fill_small);
+	d.pages[d.count++] = page;
+	d.mapped[page >> 18] |= uint64_t{1} << ((page >> 12) & 63);
+	return true;
+}
+
+void release_pages(DemandPages& d) {
+	for (size_t k = 0; k < d.count; ++k) {
+		if (d.pages[k] == 0 && d.wrap_fd >= 0) {
+			for (uint64_t at : {uint64_t{0}, uint64_t{1} << 32})
+				if (mmap(d.mem + at, kPage, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | MAP_NORESERVE, -1, 0) ==
+				    MAP_FAILED)
+					die("cannot release page 0");
+		} else if (mprotect(d.mem + d.pages[k], kPage, PROT_NONE) ||
+		           madvise(d.mem + d.pages[k], kPage, MADV_DONTNEED)) {
+			die("cannot release a demand page");
+		}
+		d.mapped[d.pages[k] >> 18] &= ~(uint64_t{1} << ((d.pages[k] >> 12) & 63));
+	}
+	d.count = 0;
+}
+
 // ------------------------------------------------------- lifted side
 
 sigjmp_buf g_jmp;
@@ -185,6 +286,9 @@ void on_signal(int sig, siginfo_t* si, void*) {
 		return;
 	}
 	g_fault_addr = reinterpret_cast<uint8_t*>(si->si_addr) - g_lmem;
+	if (sig == SIGSEGV && g_fault_addr < (uint64_t{1} << 32) + kPage &&
+	    demand_page(g_lpages, static_cast<uint32_t>(g_fault_addr) & ~(kPage - 1)))
+		return; // retries the access
 	siglongjmp(g_jmp, sig);
 }
 
@@ -224,28 +328,26 @@ struct Final {
 	uint16_t cw = 0, sw = 0, tag = 0;
 	F80 st[8] = {};
 	uint64_t fault = 0;
+	bool fault_read = false; // Unicorn only: the fault was a data read
+	uint32_t eip = 0;        // Unicorn only: where it stopped
 };
 
+void release_unicorn_pages() {
+	for (uint32_t k = 0; k < g_uc_mapped; ++k)
+		if (uc_mem_unmap(g_uc, g_upages.pages[k], kPage) != UC_ERR_OK) die("uc_mem_unmap failed");
+	g_uc_mapped = 0;
+	release_pages(g_upages);
+}
+
 void fill_regions(const Test& t, const State& s) {
+	release_pages(g_lpages);
+	release_unicorn_pages();
+	g_fill_seed = s.seed;
+	g_fill_opts = t.opts;
+	g_fill_small = (t.opts & opt_small_fill) && s.seed % 4 == 0;
 	Rng rng{s.seed};
-	const Region& data = g_regions[0];
-	for (const Region& r : g_regions) {
-		if (r.code) continue;
-		uint32_t* p = reinterpret_cast<uint32_t*>(g_lmem + r.base);
-		for (uint32_t k = 0; k < r.size / 4; ++k) {
-			const uint64_t x = rng.next();
-			if ((t.opts & opt_fp_fill) && (k & 1) && (x & 4)) {
-				// sign, exponent 2^-40..2^40, random mantissa bits
-				p[k] = static_cast<uint32_t>((x >> 63) << 31 | (983 + (x >> 8) % 81) << 20 | ((x >> 24) & 0xFFFFF));
-				continue;
-			}
-			switch (x & 3) {
-			case 0: p[k] = data.base + static_cast<uint32_t>(((x >> 8) % (data.size / 4)) * 4); break;
-			case 1: p[k] = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(x >> 8))); break;
-			default: p[k] = static_cast<uint32_t>(x >> 32); break;
-			}
-		}
-	}
+	for (const Region& r : g_regions)
+		if (!r.code) fill_words(reinterpret_cast<uint32_t*>(g_lmem + r.base), r.size / 4, rng, t.opts, g_fill_small);
 	for (const auto& [addr, bytes] : s.writes) std::memcpy(g_lmem + addr, bytes.data(), bytes.size());
 	const uint32_t esp = s.regs[4];
 	rc::wr32(g_lmem, esp, s.eflags);
@@ -309,6 +411,7 @@ struct UcHookState {
 	uint64_t fault = 0;
 	bool faulted = false;
 	bool fetch = false; // control left the code (a ret to a value that was not a return address)
+	bool read = false;
 } g_hook;
 
 void uc_on_intr(uc_engine* uc, uint32_t intno, void*) {
@@ -325,10 +428,28 @@ void uc_on_code(uc_engine* uc, uint64_t address, uint32_t size, void*) {
 	             static_cast<unsigned long long>(address), size, r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], efl);
 }
 
-bool uc_on_invalid(uc_engine*, uc_mem_type type, uint64_t address, int, int64_t, void*) {
+bool uc_on_invalid(uc_engine* uc, uc_mem_type type, uint64_t address, int size, int64_t, void*) {
+	if (type == UC_MEM_READ_UNMAPPED || type == UC_MEM_WRITE_UNMAPPED) {
+		// The access may start in a mapped page and end in an unmapped one,
+		// or wrap around 4 GiB.
+		const uint64_t end = address + static_cast<uint64_t>(size) - 1;
+		bool mapped = true;
+		for (uint64_t page = address & ~uint64_t{kPage - 1}; mapped && page <= end; page += kPage) {
+			const uint32_t p = static_cast<uint32_t>(page);
+			if (fixed_page(p) || g_upages.has(p)) continue;
+			mapped = demand_page(g_upages, p);
+			if (mapped) {
+				if (uc_mem_map_ptr(uc, p, kPage, UC_PROT_READ | UC_PROT_WRITE, g_umem + p) != UC_ERR_OK)
+					die("uc_mem_map_ptr failed");
+				++g_uc_mapped;
+			}
+		}
+		if (mapped) return true; // retries the access
+	}
 	g_hook.faulted = true;
 	g_hook.fault = address;
 	g_hook.fetch = type == UC_MEM_FETCH_UNMAPPED || type == UC_MEM_FETCH_PROT;
+	g_hook.read = type == UC_MEM_READ_UNMAPPED || type == UC_MEM_READ_PROT;
 	return false;
 }
 
@@ -362,6 +483,8 @@ Final run_unicorn(const Test& t, const State& s) {
 	if (sigsetjmp(g_uc_jmp, 1)) {
 		// The engine was abandoned in the middle of a helper: replace it.
 		g_in_unicorn = 0;
+		g_uc_mapped = 0;
+		release_pages(g_upages);
 		open_unicorn();
 		f.status = "de";
 		return f;
@@ -369,13 +492,14 @@ Final run_unicorn(const Test& t, const State& s) {
 	g_in_unicorn = 1;
 	const uc_err err = uc_emu_start(g_uc, t.entry, kMagic, 0, (t.opts & opt_limit) ? 2000000 : 0);
 	g_in_unicorn = 0;
-	uint32_t eip = 0;
+	uint32_t& eip = f.eip;
 	uc_reg_read(g_uc, UC_X86_REG_EIP, &eip);
 	if (g_hook.intno >= 0) {
 		f.status = g_hook.intno == 0 ? "de" : "int" + std::to_string(g_hook.intno);
 	} else if (g_hook.faulted) {
 		f.status = g_hook.fetch ? "wild" : "fault";
 		f.fault = g_hook.fault;
+		f.fault_read = g_hook.read;
 	} else if (err != UC_ERR_OK) {
 		f.status = std::string("uc:") + uc_strerror(err);
 	} else if (eip != kMagic) {
@@ -452,10 +576,10 @@ void diff(const Test& t, const Final& l, const Final& u, std::string& out) {
 	};
 	for (int k = 0; k < 8; ++k)
 		if ((l.regs[k] ^ u.regs[k]) & t.gpr_mask[k]) add(kRegNames[k], hex(l.regs[k]), hex(u.regs[k]));
-	for (const Region& r : g_regions) {
-		if (std::memcmp(g_lmem + r.base, g_umem + r.base, r.size) == 0) continue;
-		int shown = 0;
-		for (uint32_t a = r.base; a < r.base + r.size; a += 4) {
+	int shown = 0;
+	auto compare = [&](uint32_t base, uint32_t size) {
+		if (std::memcmp(g_lmem + base, g_umem + base, size) == 0) return;
+		for (uint32_t a = base; a < base + size; a += 4) {
 			uint32_t lv = rc::rd32(g_lmem, a), uv = rc::rd32(g_umem, a);
 			if (lv == uv) continue;
 			for (const auto& [ma, mask] : t.masks)
@@ -463,8 +587,14 @@ void diff(const Test& t, const Final& l, const Final& u, std::string& out) {
 			if (lv == uv) continue;
 			if (shown++ < 4) add("[" + hex(a) + "]", hex(lv), hex(uv));
 		}
-		if (shown > 4) add("mem-words", std::to_string(shown), "");
-	}
+	};
+	for (const Region& r : g_regions) compare(r.base, r.size);
+	// A page only one side touched holds its initial contents on the other
+	// (the compiled code may drop a load that the CPU performs).
+	for (size_t k = 0; k < g_lpages.count; ++k) demand_page(g_upages, g_lpages.pages[k], 2 * kMaxDemandPages);
+	for (size_t k = 0; k < g_upages.count; ++k) demand_page(g_lpages, g_upages.pages[k], 2 * kMaxDemandPages);
+	for (size_t k = 0; k < g_lpages.count; ++k) compare(g_lpages.pages[k], kPage);
+	if (shown > 4) add("mem-words", std::to_string(shown), "");
 	if (t.opts & opt_x87) {
 		const uint32_t ltop = (l.sw >> 11) & 7, utop = (u.sw >> 11) & 7;
 		if (ltop != utop) add("top", hex(ltop), hex(utop));
@@ -508,6 +638,10 @@ void setup(const std::string& layout_line) {
 
 	g_lmem = reserve();
 	g_umem = reserve();
+	g_lpages.mem = g_lmem;
+	g_upages.mem = g_umem;
+	g_lpages.wrap_fd = memfd_create("difftest-page0", 0);
+	if (g_lpages.wrap_fd < 0 || ftruncate(g_lpages.wrap_fd, kPage)) die("cannot create the page 0 file");
 	for (const Region& r : g_regions) {
 		commit(g_lmem, r.base, r.size);
 		commit(g_umem, r.base, r.size);
@@ -574,14 +708,32 @@ void open_unicorn() {
 void run_test(const Test& t, int max_print) {
 	rc::HostFn fn = find_fn(t.entry);
 	if (!fn) {
-		std::printf("F %x 0 missing-function=%x/\nR %x 0 1 0\n", t.id, t.entry, t.id);
+		std::printf("F %x 0 missing-function=%x/\nR %x 0 1 0 0 0\n", t.id, t.entry, t.id);
 		return;
 	}
-	int pass = 0, fail = 0, faulted = 0, uc_wrong = 0;
+	int pass = 0, fail = 0, trapped = 0, inconclusive = 0, uc_wrong = 0;
+	auto compared = [&] { return pass + fail + ((t.opts & opt_traps) ? trapped : 0); };
+	// Printed only if no state was compared, to show why.
+	std::vector<std::string> skipped;
+	auto skip = [&](size_t k, const char* why, const Final& l, const Final& u) {
+		if (static_cast<int>(skipped.size()) < max_print)
+			skipped.push_back("Z " + hex(t.id) + " " + hex(k) + " " + why + " status=" + l.status + "/" + u.status +
+			                  " fault=" + hex(l.fault) + "/" + hex(u.fault) + " eip=" + hex(u.eip));
+	};
 	for (size_t k = 0; k < t.states.size(); ++k) {
+		if (k >= t.reserve && compared() > 0) break;
 		const State& s = t.states[k];
 		fill_regions(t, s);
 		Final u = run_unicorn(t, s);
+		if (u.status == "timeout") {
+			// Inconclusive whatever the lifted code does (which may be to
+			// run into its own time limit).
+			Final none;
+			none.status = "-";
+			++inconclusive;
+			skip(k, "inconclusive", none, u);
+			continue;
+		}
 		const Final l = run_lifted(t, s, fn);
 		if ((t.opts & opt_native) && u.status == "ok") {
 			Final nat = u;
@@ -595,17 +747,20 @@ void run_test(const Test& t, int max_print) {
 			u = nat;
 		}
 		std::string d;
-		if (u.status == "timeout" ||
-		    ((t.opts & opt_limit) && (u.status == "wild" || (u.status == "fault" && l.status == "ok") ||
-		                              ((t.opts & opt_x87) && (u.sw & 0x40) && !(s.sw & 0x40))))) {
-			// Inconclusive: Unicorn hit the instruction limit; or a whole
-			// function returned through a slot that did not hold its return
-			// address (the lifted code returns structurally); or it loaded
-			// from unmapped memory into a dead register (the compiler drops
-			// such loads); or the x87 stack under/overflowed (the function
-			// expected different x87 arguments; tags are not modelled).
-			++faulted;
-		} else if (l.status != u.status) {
+		if ((t.opts & opt_limit) &&
+		    (u.status == "wild" || (u.status == "fault" && u.fault_read && l.status == "ok") ||
+		     ((t.opts & opt_x87) && (u.sw & 0x40) && !(s.sw & 0x40)))) {
+			// Inconclusive: a whole function returned through a slot that did
+			// not hold its return address (the lifted code returns
+			// structurally); or it ran out of demand pages on a load into a
+			// dead register (the compiler drops such loads, but not stores);
+			// or the x87 stack under/overflowed (the function expected
+			// different x87 arguments; tags are not modelled).
+			++inconclusive;
+			skip(k, "inconclusive", l, u);
+			continue;
+		}
+		if (l.status != u.status) {
 			d = " status=" + l.status + "/" + u.status;
 			if (l.status == "fault" || u.status == "fault") d += " fault=" + hex(l.fault) + "/" + hex(u.fault);
 		} else if (l.status == "ok") {
@@ -613,7 +768,9 @@ void run_test(const Test& t, int max_print) {
 		} else {
 			// Both trapped the same way. Fault addresses are not compared:
 			// the compiled code may reorder independent loads.
-			++faulted;
+			++trapped;
+			skip(k, "trapped", l, u);
+			continue;
 		}
 		if (d.empty()) {
 			++pass;
@@ -621,7 +778,9 @@ void run_test(const Test& t, int max_print) {
 			if (fail++ < max_print) std::printf("F %x %zx%s\n", t.id, k, d.c_str());
 		}
 	}
-	std::printf("R %x %x %x %x %x\n", t.id, pass, fail, faulted, uc_wrong);
+	if (compared() == 0)
+		for (const std::string& z : skipped) std::printf("%s\n", z.c_str());
+	std::printf("R %x %x %x %x %x %x\n", t.id, pass, fail, trapped, inconclusive, uc_wrong);
 }
 
 } // namespace
@@ -667,6 +826,8 @@ int main(int argc, char** argv) {
 			ls >> v;
 			s.eflags = static_cast<uint32_t>(hx(v));
 			t.states.push_back(std::move(s));
+		} else if (tag == "V") {
+			t.reserve = t.states.size();
 		} else if (tag == "X") {
 			State& s = t.states.back();
 			std::string v;
