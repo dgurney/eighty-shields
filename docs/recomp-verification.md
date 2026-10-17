@@ -40,21 +40,43 @@ runs everything in about two minutes on eight cores.
   a load (which the compiled code may have dropped), compares nothing.
   These are counted separately, and a test that compares no state fails
   unless it expects a trap (`tools/recomp/tests/README.md`).
+- Known differences (`tools/recomp/tests/known.py`): where the double model
+  or the lifter differs by design, the test's entry allows exactly that
+  difference and the driver checks it in every state: one x87 register
+  within a tolerance (the reference rounded to the nearest double for
+  `fild m64` above 2^53 and the constants; 1 or 2 ulps for directed
+  rounding, precision control 64 and `fpatan`/`fyl2x`/`fyl2xp1`; 1 ulp plus
+  `|x| * 2^-64` for `fsin`/`fcos`/`fptan`/`fsincos`, whose argument
+  reduction uses the x87's own pi; 1 ulp plus 1 ulp of 1.0 for `f2xm1`;
+  the reference converted to a double for results outside the double
+  exponent range), a float in memory within 1 ulp (`fst m32` under
+  directed rounding), the `fprem` quotient bits, or a trap on one side
+  (`shld r16`). TOP, the control word, the other status-word bits, the
+  other registers, `fptan`'s 1.0 and all other memory stay exact, and each
+  test is classified on its own: a state that differs otherwise fails it. The number of states with each
+  known difference in the default run is recorded, and a run where it
+  grows (or drops to none) fails.
 
 ## Coverage
 
 | Suite | What | Tests | States compared | Not compared |
 |---|---|---|---|---|
 | forms | every instruction form in the discovered code of both binaries, up to 6 of the game's encodings each | 19,669 | 681,265 | 143 |
-| edge | hand-written edge cases | 16,241 | 609,271 | 153 |
+| edge | hand-written edge cases | 16,255 | 609,719 | 153 |
 | sweep | every lifted integer instruction, all sizes and operand kinds, repeated/overlapping registers | 9,998 | 417,670 | 794 |
-| x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 1,973 | 59,072 | 0 |
+| x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 2,439 | 72,368 | 0 |
 | blocks | real game basic blocks (4,000 sampled per default run) | 5,384 | 172,255 | 33 |
 | funcs | whole game functions with their callees (1,680 of the 1,751 that qualify; the other 71 only as callees) | 1,680 | 38,676 | 1,857 |
-| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 54,945 | 1,978,209 | 2,980 |
+| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,425 | 1,991,953 | 2,980 |
 
 "Not compared" counts states that trapped the same way on both sides
-(2,173, such as the #DE cases) or were inconclusive (807, all in funcs). Every test compares at least one state.
+(2,172, such as the #DE cases) or were inconclusive (808, all in funcs).
+Every test compares at least one state. Of the compared states, 8,389
+differ within a known difference's bound (`known.py`): 6,624 are the
+untranslated `shld`/`shrd r16` in the sweep, 1,715 x87 values held as
+doubles in the x87 and forms suites, and 50 five game functions (the
+Cyrix check, two parts of jgl's CRT `exp()` and the FDIV workaround, see
+below).
 
 The sweep draws its random registers from the same random stream as the
 forms, so its test count moves slightly when the set of forms changes.
@@ -65,12 +87,13 @@ states counted as passes: in funcs 415 of 1,751 tests compared no state
 planted in the runtime's 32-bit loads below 0x10000000 passed that tester
 and fails 1,397 groups of the edge, blocks and funcs suites in this one.
 
-**Limits of these numbers (independent review).** The known-difference list
-(`report.py`) matches whole groups by name, and some entries are broad
-enough to hide real bugs: planted bugs in `fild m64` sign handling, x87
-constants, `fxam`, the `fsin`/`fcos` range check, `fptan`, `fsincos` and
-entry-flag publishing at tail jumps all passed. Until that is fixed (issue
-#2), a clean run is not proof for x87 special values or those paths.
+Before the known differences were bounded, the list matched whole groups
+by name, and bugs planted in `fild m64` sign handling (read as unsigned),
+the constants (`fldl2e`/`fldl2t` swapped), `fxam` (infinity classified as
+NaN), the `fsin`/`fcos` range check, `fptan` (no 1.0 pushed), `fsincos`
+(sin and cos swapped) and entry-flag publishing at tail and conditional
+tail jumps all passed; NaN compares reported as equal and `f2xm1` without
+the -1 failed only by chance. Each of these now fails the run.
 
 Besides the default run, two longer campaigns ran with 160 states per test,
 with the first round's lifter and function discovery: seed 2 (forms, edge,
@@ -119,21 +142,25 @@ consumer; two consumers of one compare in different blocks; `sbb`/`adc`
 idioms; `cmov`; `loop`/`loope`/`loopne`/`jecxz`; direct, register, memory
 and stack-relative indirect calls; `ret n`; a switch table; callees that
 return flags (the `flag_call_sites` mechanism) and callees that read the
-caller's flags.
+caller's flags, also when reached by a tail jump or conditional tail jump.
 
 **x87** (`gen_x87.py`): `fld`/`fst`/`fstp` of m32/m64/m80 (also with
-specials), `fild` m16/m32/m64, `fist`/`fistp` m16/m32/m64 and `frndint` in
-all four rounding modes on ties and range limits, `fst m32` in all modes;
+NaN, infinities and zeros, and with values at the ends of the double
+range), `fild` m16/m32/m64 (m64 also above 2^53), `fist`/`fistp`
+m16/m32/m64 and `frndint` in all four rounding modes on ties and range
+limits, `fst m32` in all modes;
 `fadd`/`fsub`/`fsubr`/`fmul`/`fdiv`/`fdivr` with m32, m64, `st,st(i)`,
 `st(i),st`, popping and implicit forms, and the `fi*` m16/m32 forms;
-arithmetic in directed rounding modes and precision controls 24 and 64;
+arithmetic in directed rounding modes and precision controls 24 and 64, on
+NaN, infinities and zeros, and beyond the double exponent range;
 `fcom`/`fcomp`/`fcompp`/`fucom*`/`ficom*`/`ftst`/`fxam` with equal, ordered
 and unordered operands, followed by `fnstsw ax` + `sahf` or `test ah,`
 0x01/0x05/0x40/0x41/0x44/0x45 or `and ah,`/`cmp ah,` and every branch;
 `fchs`/`fabs`/`fsqrt`/`fxch`/`fld st(i)`/`fstp st(i)`; the constants;
 `fsin`/`fcos`/`fptan`/`fsincos`/`fpatan`/`fyl2x`/`fyl2xp1`/`f2xm1`/
 `fscale`/`fprem`/`fprem1`/`fxtract` (with the host CPU as reference),
-out-of-range trigonometric operands, `fprem` loops; `fldcw`/`fnstcw`/
+out-of-range trigonometric operands, `fprem` with small and large quotients,
+partial remainders and loops; `fldcw`/`fnstcw`/
 `fnstsw`/`fnclex`/`fninit`/`ffree`/`fincstp`/`fdecstp`, `fnstenv`/`fldenv` and
 `fnsave`/`frstor` round trips; compiled sequences (`_ftol`, an expression,
 80-bit spills, the CRT `exp()` core).
@@ -377,8 +404,8 @@ From `python -m recomp.tests.assumptions` and the function tests:
 ## Remaining known differences
 
 All by design (doubles for x87, AF not modelled, flags dead across calls
-except where handled). The test report lists them as "known" (`KNOWN` in
-`tools/recomp/tests/report.py`):
+except where handled). The test report lists them as "known", each bounded
+as `tools/recomp/tests/known.py` says:
 
 - x87 values outside the double exponent range overflow, underflow or lose
   subnormal precision (the x87 has a 15-bit exponent).
@@ -420,7 +447,12 @@ Unicorn 2.1 (QEMU 5.0) was the reference everywhere except where noted:
 differences), `fsin`/`fcos` treat exactly +-2^63 as in range,
 `f2xm1`/`fyl2x` use double-precision libm, `fyl2x` of a negative number
 leaves the stack unchanged, and compares leave C1 unchanged (the x87 clears
-it); these are checked against the host CPU instead.
+it); these are checked against the host CPU instead. Game blocks, which
+only run under Unicorn, end before `fprem`, `fprem1`, `fyl2x` and `fyl2xp1`,
+their x87 registers never start at +-2^63, and NaNs they store compare
+equal to any NaN (QEMU's `fld` of a signalling NaN does not quiet it, and
+of two NaN operands the x87 propagates the larger, the double model the
+first).
 `idiv` of INT64_MIN by -1 raises SIGFPE in the host (the driver recovers and
 counts it as #DE); an exception that stops emulation makes the next one a
 double fault unless the CPU context is restored; EFLAGS cannot be read back

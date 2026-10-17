@@ -21,15 +21,18 @@ uv sync --frozen --extra test                       # once; Unicorn provides lib
 Needs `g++`, and binutils with 32-bit x86 support (`as --32`, `ld -m elf_i386`,
 `objcopy`). The game is read from `CIV3_DIR` (or `--game`, default `game/`).
 Everything is built in `build/difftest/`; the detailed report is
-`build/difftest/report.txt`. The exit status is 1 if any test fails in a way
-not listed as a known difference (`report.py`, `KNOWN`), or compares no state.
+`build/difftest/report.txt`. The exit status is 1 if any test has a state
+that differs beyond its known difference (below), or compares no state, or
+if in the default run a known difference shows up in more states than
+recorded, or in none.
 
 ## What counts as compared
 
 Each state ends one of three ways, counted separately in the summary:
 
 - compared: both sides finished and their final states were compared (or
-  their statuses differed, which fails the state);
+  their statuses differed, which fails the state); a compared state passes,
+  fails, or differs only as its test's known difference allows;
 - trapped: both sides trapped the same way (#DE, a fault), so only the kind
   of trap was compared;
 - inconclusive: nothing was compared: Unicorn hit its instruction limit, or
@@ -58,16 +61,42 @@ the code-pointer scan), and a few whose loops no random state ends
 (`gen_funcs.NEEDS_RELATED_INPUTS`), are only tested as callees; the summary
 counts them.
 
+## Known differences
+
+Where the recompiled code differs from the CPU by design (x87 values as
+doubles, libm transcendentals, untranslated `shld r16`, a few game functions),
+`known.py` says exactly how much: each entry matches tests by group and
+description and allows only certain differences, checked by the driver in
+every state. Most allow one x87 stack register to differ by a tolerance:
+the reference rounded to the nearest double (`fild m64` above 2^53, the
+constants), a number of ulps (rounding and precision control, `fpatan`,
+`fyl2x`), ulps plus `|x| * 2^-64` for the trigonometric instructions, whose
+argument reduction differs, or the reference converted to a double for
+results outside the double exponent range. Others allow a float in memory
+to differ by ulps, the status-word bits of `fprem` quotients, or a trap on
+one side (`shld r16`). TOP, the control word, the other status bits and
+registers, and all other memory stay exact. A state that differs
+otherwise fails its test, whatever its group shows otherwise.
+
+Each entry records how many states show the difference in the default run
+(`python -m recomp.tests` with no options other than `--filter`, `-j` and the
+report options); more fail the run, and so do none, except for entries
+recorded with 0, which only larger runs need. The counts were taken on an
+AMD Zen 5 with glibc's libm: on another CPU or C library the host-CPU and
+libm results can differ, and `--ignore-known-counts` skips the comparison.
+
 ```sh
 .venv/bin/python -m recomp.tests.selfcheck
 ```
 
-checks this bookkeeping on tests with known outcomes.
+checks this bookkeeping, and the known-difference tolerances, on tests with
+known outcomes.
 
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
 `--instances N`, `--filter REGEX` (on test group or description), `-j N`
-(compile and run jobs, default 8).
+(compile and run jobs, default 8), `--all-failures` (also show states with
+known differences in the report), `--ignore-known-counts`.
 
 ## Suites
 
@@ -81,7 +110,8 @@ initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
   overflow and #DE, bit tests with far offsets, string instructions with
   `rep` and DF=1, atomics, high-byte registers, lazy flags whose operands
   change before use, calls, `ret n`, loops, switch tables, flags returned by
-  or passed into callees).
+  or passed into callees, also through tail jumps and conditional tail
+  jumps).
 - `sweep` (`gen_sweep.py`): every integer instruction the lifter translates
   in every operand size and kind, including encodings the game never uses,
   with register operands that repeat or share a register (`xadd eax, eax`,
@@ -90,7 +120,18 @@ initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
   forms, compares feeding `fnstsw`/`sahf`/`test ah`, `fist`/`frndint` in all
   rounding modes, constants, transcendentals, control/environment
   instructions, compiled-code sequences (`_ftol`, the CRT's `exp()` core).
-- `blocks` (`gen_blocks.py`): straight-line runs of real game basic blocks.
+  Special values come in two groups: NaN, infinities and zeros, which the
+  double model handles exactly, and values at the ends of the double range,
+  whose arithmetic results the x87 keeps in its wider exponent range.
+- `blocks` (`gen_blocks.py`): straight-line runs of real game basic blocks,
+  ending before `fprem`, `fprem1`, `fyl2x` and `fyl2xp1`, which QEMU computes
+  in double precision (the forms and x87 suites check them against the host
+  CPU). AF, which is not modelled, is masked where `pushf; pop` moves it into
+  a register, and in the registers, stack slots and PF/ZF it reaches. Floats
+  and doubles in memory that are NaN on both sides compare equal: random
+  memory operands hold NaNs, the double model propagates the first of two
+  NaN operands where the x87 takes the larger, and QEMU does not quiet the
+  signalling NaNs `fld` loads.
 - `funcs` (`gen_funcs.py`): whole game functions (with every function they
   call) that need no imports, switch tables or indirect calls, run with their
   real control flow.

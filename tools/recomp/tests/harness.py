@@ -18,10 +18,14 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from ..cfg import Program
 from ..emit import ModuleInfo, analyze_flags
 from ..pe import Image, Section
+
+if TYPE_CHECKING:
+    from .known import Known
 
 M32 = 0xFFFFFFFF
 
@@ -46,6 +50,7 @@ OPT_LIMIT = 64
 OPT_FP_FILL = 128
 OPT_SMALL_FILL = 256
 OPT_TRAPS = 512  # set from Test.traps
+OPT_NAN_MEM = 1024  # NaNs in memory equal any NaN (driver.cpp)
 
 # x87 status word bits each instruction defines (compared); C0-C3 are
 # undefined after the others.
@@ -195,6 +200,7 @@ class Test:
     sw_mask: int = 0  # x87 status word bits compared
     traps: bool = False  # every state traps (#DE): states that trap the same way on both sides count as compared
     reserve: int = 0  # further states, run only while no state has been compared
+    known: "Known | None" = None  # the known difference this test may show (known.match)
     tid: int = -1
 
 
@@ -384,6 +390,8 @@ class Build:
         return " ".join(parts)
 
     def write_spec(self, path: str, tests: list[Test], nstates: int, seed: int):
+        from .known import spec_lines  # known imports this module
+
         with open(path, "w") as f:
             f.write(self.layout_line() + "\n")
             for t in tests:
@@ -398,6 +406,8 @@ class Build:
                     f.write(f"N {t.native.hex()}\n")
                 if t.sw_mask:
                     f.write(f"C {t.sw_mask:x}\n")
+                if t.known:
+                    f.write("".join(line + "\n" for line in spec_lines(t.known.allow)))
                 n = t.nstates or nstates
                 for k in range(n + t.reserve):
                     if k == n:

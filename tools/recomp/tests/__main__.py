@@ -35,10 +35,16 @@ def main(argv=None) -> int:
     ap.add_argument("--filter", help="only run tests whose group or description matches this regex")
     ap.add_argument("--max-print", type=int, default=3, help="failing states printed per test")
     ap.add_argument("--all-failures", action="store_true", help="also list known differences in detail")
+    ap.add_argument("--ignore-known-counts", action="store_true",
+                    help="do not compare the number of known-difference states with the default run's (known.py)")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
+    # The recorded known-difference counts hold for the default test set
+    # (--filter only removes tests).
+    args.default_run = not args.ignore_known_counts and all(
+        getattr(args, k) == ap.get_default(k) for k in ("suites", "states", "instances", "blocks", "funcs", "seed"))
 
-    from . import report
+    from . import known, report
 
     t0 = time.time()
     rng = random.Random(args.seed)
@@ -80,6 +86,7 @@ def main(argv=None) -> int:
         return 1
     for k, t in enumerate(tests):
         t.tid = k
+        t.known = known.match(t.group, t.desc)
     snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
     print(f"{len(tests)} tests, {len(snippets)} snippets (generation {time.time() - t0:.1f}s)", file=sys.stderr)
 

@@ -16,18 +16,23 @@
 //   W <addr> <hex bytes>                                  memory override
 //   N <hex bytes>                                         x87 instruction for the native oracle
 //   C <mask>                                              x87 status word bits to compare
+//   A <kinds> <fsw bits>                                  differences allowed as known (tests/known.py)
+//   P <st> <mode> <ulps>                                  tolerance on ST(st) after the run (Tol)
+//   Q <addr> <ulps>                                       tolerance on a float in memory
 //   E                                                     end of test
 //
 // All numbers are hexadecimal. Output, one line per failing state (up to a
 // limit per test) and one summary line per test:
 //
 //   F <id> <state> <field>=<lifted>/<reference> ...
+//   D <id> <state> <field>=<lifted>/<reference> ...      a state that differs only as the A/P/Q lines allow
 //   U <id> <state> <field>=<native>/<unicorn> ...        Unicorn disagrees with the host CPU
 //   Z <id> <state> <trapped|inconclusive> status=<lifted>/<reference> fault=<lifted>/<reference> eip=<reference>
 //                                                         a state not compared, only for tests that compared none
-//   R <id> <passed> <failed> <trapped> <inconclusive> <unicorn-wrong>
+//   R <id> <passed> <failed> <trapped> <inconclusive> <unicorn-wrong> <known>
 //
-// Passed and failed states are the ones whose final states were compared.
+// Passed, failed and known states are the ones whose final states were
+// compared.
 // Trapped states trapped the same way on both sides, so only the kind of trap
 // was compared; inconclusive states compared nothing.
 
@@ -36,6 +41,8 @@
 #include <unicorn/unicorn.h>
 
 #include <algorithm>
+#include <cfloat>
+#include <cmath>
 #include <csetjmp>
 #include <csignal>
 #include <cstdint>
@@ -73,6 +80,11 @@ enum Opt : uint32_t {
 	// random words, so loops over counts and lists read from memory end.
 	opt_small_fill = 256,
 	opt_traps = 512, // every state is expected to trap: one that traps the same way on both sides counts as compared
+	// Memory words that are part of a float or double NaN on both sides
+	// compare equal: the double model propagates the first of two NaN
+	// operands, the x87 the larger, and QEMU does not quiet signalling NaNs
+	// that fld loads.
+	opt_nan_mem = 1024,
 };
 
 struct Region {
@@ -90,8 +102,36 @@ struct State {
 	std::vector<std::pair<uint32_t, std::string>> writes;
 };
 
+// Known differences (tests/known.py): what a state may differ in and still
+// count as a known difference instead of a failure.
+enum Kind : uint32_t {
+	kind_regs = 1,
+	kind_mem = 2,
+	kind_status = 4,
+	kind_st = 8,     // any x87 stack value
+	kind_x87ctl = 16, // TOP, control word
+};
+
+struct Tol {
+	enum Mode : uint32_t { nearest, ulps, trig, tan, unit, range } mode = nearest;
+	uint32_t st = 0; // relative to the reference's final TOP
+	uint32_t n = 0;  // ulps
+};
+
+struct MemTol {
+	uint32_t addr = 0, n = 0; // a float at addr, within n ulps
+};
+
+struct Allow {
+	uint32_t kinds = 0;
+	uint16_t fsw = 0;
+	std::vector<Tol> st;
+	std::vector<MemTol> mem;
+};
+
 struct Test {
 	uint32_t id = 0, entry = 0, opts = 0;
+	Allow allow;
 	std::string native; // x87 instruction bytes for the native oracle
 	uint16_t sw_mask = 0; // status word bits compared (condition codes the instruction defines)
 	std::vector<std::pair<uint32_t, uint32_t>> masks; // memory dword address -> compared bits
@@ -164,12 +204,16 @@ F80 to_f80(uint64_t bits) {
 
 bool is_nan(const F80& v) { return (v.se & 0x7FFF) == 0x7FFF && (v.mant << 1) != 0; }
 
-std::string f80_str(const F80& v) {
+long double f80_value(const F80& v) {
 	long double ld = 0;
 	std::memcpy(&ld, &v.mant, 8);
 	std::memcpy(reinterpret_cast<char*>(&ld) + 8, &v.se, 2);
+	return ld;
+}
+
+std::string f80_str(const F80& v) {
 	char buf[96];
-	std::snprintf(buf, sizeof buf, "%04x:%016llx(%.21Lg)", v.se, static_cast<unsigned long long>(v.mant), ld);
+	std::snprintf(buf, sizeof buf, "%04x:%016llx(%.21Lg)", v.se, static_cast<unsigned long long>(v.mant), f80_value(v));
 	return buf;
 }
 
@@ -570,22 +614,85 @@ void run_native(const Test& t, const State& s, Final& f) {
 
 // ----------------------------------------------------------- compare
 
-void diff(const Test& t, const Final& l, const Final& u, std::string& out) {
-	auto add = [&](const std::string& field, const std::string& a, const std::string& b) {
-		out += " " + field + "=" + a + "/" + b;
+// One unit in the last place of r in a format with `bits` of mantissa.
+long double ulp(long double r, int bits, int min_exp) {
+	int e = 0;
+	std::frexp(r, &e);
+	return std::ldexp(1.0L, std::max(e - bits, min_exp));
+}
+
+// The lifted double `l` against the reference `r` (64-bit) under a tolerance;
+// x0 is the initial ST(0), the argument of a trigonometric instruction.
+bool within(const Tol& tol, long double l, long double r, long double x0) {
+	if (tol.mode == Tol::range) {
+		// Outside the double range the double model overflows, underflows or
+		// rounds to a subnormal: the result is the reference converted to a
+		// double, within one subnormal step (rounded twice).
+		const long double ar = std::fabs(r);
+		if (!std::isfinite(r) || (ar <= DBL_MAX && (ar == 0 || ar >= DBL_MIN))) return false;
+		const double d = static_cast<double>(r);
+		return l == d || (std::isfinite(l) && std::fabs(l - d) <= 0x1p-1074L);
+	}
+	// Ulps are counted from the reference rounded to a double.
+	const long double rd = static_cast<double>(r);
+	if (!std::isfinite(l) || !std::isfinite(rd)) return false;
+	if (tol.mode == Tol::nearest) return l == rd;
+	long double bound = tol.n * ulp(rd, 53, -1074);
+	if (tol.mode == Tol::trig) bound += std::fabs(x0) * 0x1p-64L;
+	if (tol.mode == Tol::tan) bound += (1 + std::max(l * l, rd * rd)) * std::fabs(x0) * 0x1p-64L;
+	if (tol.mode == Tol::unit) bound += tol.n * 0x1p-52L;
+	return std::fabs(l - rd) <= bound;
+}
+
+bool mem_within(const MemTol& m, uint32_t lv, uint32_t uv) {
+	float l, r;
+	std::memcpy(&l, &lv, 4), std::memcpy(&r, &uv, 4);
+	return std::isfinite(l) && std::isfinite(r) && std::fabs(l - r) <= m.n * ulp(r, 24, -149);
+}
+
+// Appends the differences between the lifted (l) and the reference (u)
+// final state to `out`; returns whether any of them is not allowed by
+// `allow` (nullptr: none is).
+bool diff(const Test& t, const State& s, const Final& l, const Final& u, const Allow* allow, std::string& out) {
+	static const Allow strict;
+	const Allow& a = allow ? *allow : strict;
+	bool bad = false;
+	auto add = [&](const std::string& field, const std::string& lv, const std::string& rv, bool ok) {
+		out += " " + field + "=" + lv + "/" + rv;
+		bad |= !ok;
 	};
 	for (int k = 0; k < 8; ++k)
-		if ((l.regs[k] ^ u.regs[k]) & t.gpr_mask[k]) add(kRegNames[k], hex(l.regs[k]), hex(u.regs[k]));
+		if ((l.regs[k] ^ u.regs[k]) & t.gpr_mask[k])
+			add(kRegNames[k], hex(l.regs[k]), hex(u.regs[k]), a.kinds & kind_regs);
 	int shown = 0;
+	auto in_mem_tol = [&](uint32_t addr) {
+		for (const MemTol& m : a.mem)
+			if (addr + 3 >= m.addr && addr < m.addr + 4) return true;
+		return false;
+	};
+	// The word at w, or a double in [base, end) containing it, is a NaN on both sides.
+	auto both_nan = [&](uint32_t w, uint32_t base, uint32_t end) {
+		auto f32 = [](uint32_t v) { return (v & 0x7F800000) == 0x7F800000 && (v & 0x7FFFFF); };
+		auto f64 = [](uint64_t v) { return (v & 0x7FF0000000000000) == 0x7FF0000000000000 && (v << 12); };
+		auto rd64 = [](const uint8_t* m, uint32_t a) { return rc::rd32(m, a) | uint64_t{rc::rd32(m, a + 4)} << 32; };
+		if (f32(rc::rd32(g_lmem, w)) && f32(rc::rd32(g_umem, w))) return true;
+		for (uint32_t a : {w - 4, w})
+			if (a >= base && a + 8 <= end && f64(rd64(g_lmem, a)) && f64(rd64(g_umem, a))) return true;
+		return false;
+	};
 	auto compare = [&](uint32_t base, uint32_t size) {
 		if (std::memcmp(g_lmem + base, g_umem + base, size) == 0) return;
-		for (uint32_t a = base; a < base + size; a += 4) {
-			uint32_t lv = rc::rd32(g_lmem, a), uv = rc::rd32(g_umem, a);
-			if (lv == uv) continue;
+		for (uint32_t w = base; w < base + size; w += 4) {
+			uint32_t lv = rc::rd32(g_lmem, w), uv = rc::rd32(g_umem, w);
+			if (lv == uv || in_mem_tol(w) || ((t.opts & opt_nan_mem) && both_nan(w, base, base + size))) continue;
 			for (const auto& [ma, mask] : t.masks)
-				if (ma == a) lv &= mask, uv &= mask;
+				if (ma == w) lv &= mask, uv &= mask;
 			if (lv == uv) continue;
-			if (shown++ < 4) add("[" + hex(a) + "]", hex(lv), hex(uv));
+			if (shown++ < 4) {
+				add("[" + hex(w) + "]", hex(lv), hex(uv), a.kinds & kind_mem);
+			} else {
+				bad |= !(a.kinds & kind_mem);
+			}
 		}
 	};
 	for (const Region& r : g_regions) compare(r.base, r.size);
@@ -594,19 +701,30 @@ void diff(const Test& t, const Final& l, const Final& u, std::string& out) {
 	for (size_t k = 0; k < g_lpages.count; ++k) demand_page(g_upages, g_lpages.pages[k], 2 * kMaxDemandPages);
 	for (size_t k = 0; k < g_upages.count; ++k) demand_page(g_lpages, g_upages.pages[k], 2 * kMaxDemandPages);
 	for (size_t k = 0; k < g_lpages.count; ++k) compare(g_lpages.pages[k], kPage);
-	if (shown > 4) add("mem-words", std::to_string(shown), "");
+	if (shown > 4) add("mem-words", std::to_string(shown), "", a.kinds & kind_mem);
+	for (const MemTol& m : a.mem) {
+		const uint32_t lv = rc::rd32(g_lmem, m.addr), uv = rc::rd32(g_umem, m.addr);
+		if (lv != uv) add("m32[" + hex(m.addr) + "]", hex(lv), hex(uv), mem_within(m, lv, uv));
+	}
 	if (t.opts & opt_x87) {
 		const uint32_t ltop = (l.sw >> 11) & 7, utop = (u.sw >> 11) & 7;
-		if (ltop != utop) add("top", hex(ltop), hex(utop));
-		if ((l.sw ^ u.sw) & t.sw_mask) add("fsw", hex(l.sw), hex(u.sw));
-		if (l.cw != u.cw) add("fcw", hex(l.cw), hex(u.cw));
+		if (ltop != utop) add("top", hex(ltop), hex(utop), a.kinds & kind_x87ctl);
+		if (const uint16_t d = (l.sw ^ u.sw) & t.sw_mask) add("fsw", hex(l.sw), hex(u.sw), !(d & ~a.fsw));
+		if (l.cw != u.cw) add("fcw", hex(l.cw), hex(u.cw), a.kinds & kind_x87ctl);
+		double x0 = 0;
+		std::memcpy(&x0, &s.st[(s.sw >> 11) & 7], 8);
 		for (int k = 0; k < 8; ++k) {
 			if (((u.tag >> (2 * k)) & 3) == 3) continue; // empty in Unicorn
 			if (l.st[k] == u.st[k]) continue;
 			if ((t.opts & opt_nan_any) && is_nan(l.st[k]) && is_nan(u.st[k])) continue;
-			add("st" + std::to_string((k - utop) & 7) + "(p" + std::to_string(k) + ")", f80_str(l.st[k]), f80_str(u.st[k]));
+			const uint32_t rel = (k - utop) & 7;
+			bool ok = a.kinds & kind_st;
+			for (const Tol& tol : a.st)
+				ok |= tol.st == rel && within(tol, f80_value(l.st[k]), f80_value(u.st[k]), x0);
+			add("st" + std::to_string(rel) + "(p" + std::to_string(k) + ")", f80_str(l.st[k]), f80_str(u.st[k]), ok);
 		}
 	}
+	return bad;
 }
 
 // -------------------------------------------------------------- spec
@@ -708,11 +826,11 @@ void open_unicorn() {
 void run_test(const Test& t, int max_print) {
 	rc::HostFn fn = find_fn(t.entry);
 	if (!fn) {
-		std::printf("F %x 0 missing-function=%x/\nR %x 0 1 0 0 0\n", t.id, t.entry, t.id);
+		std::printf("F %x 0 missing-function=%x/\nR %x 0 1 0 0 0 0\n", t.id, t.entry, t.id);
 		return;
 	}
-	int pass = 0, fail = 0, trapped = 0, inconclusive = 0, uc_wrong = 0;
-	auto compared = [&] { return pass + fail + ((t.opts & opt_traps) ? trapped : 0); };
+	int pass = 0, fail = 0, trapped = 0, inconclusive = 0, uc_wrong = 0, known = 0;
+	auto compared = [&] { return pass + fail + known + ((t.opts & opt_traps) ? trapped : 0); };
 	// Printed only if no state was compared, to show why.
 	std::vector<std::string> skipped;
 	auto skip = [&](size_t k, const char* why, const Final& l, const Final& u) {
@@ -739,7 +857,7 @@ void run_test(const Test& t, int max_print) {
 			Final nat = u;
 			run_native(t, s, nat);
 			std::string nd;
-			diff(t, nat, u, nd);
+			diff(t, s, nat, u, nullptr, nd);
 			if (!nd.empty()) {
 				++uc_wrong;
 				if (uc_wrong <= max_print) std::printf("U %x %zx%s\n", t.id, k, nd.c_str());
@@ -747,6 +865,7 @@ void run_test(const Test& t, int max_print) {
 			u = nat;
 		}
 		std::string d;
+		bool bad = true;
 		if ((t.opts & opt_limit) &&
 		    (u.status == "wild" || (u.status == "fault" && u.fault_read && l.status == "ok") ||
 		     ((t.opts & opt_x87) && (u.sw & 0x40) && !(s.sw & 0x40)))) {
@@ -763,8 +882,9 @@ void run_test(const Test& t, int max_print) {
 		if (l.status != u.status) {
 			d = " status=" + l.status + "/" + u.status;
 			if (l.status == "fault" || u.status == "fault") d += " fault=" + hex(l.fault) + "/" + hex(u.fault);
+			bad = !(t.allow.kinds & kind_status);
 		} else if (l.status == "ok") {
-			diff(t, l, u, d);
+			bad = diff(t, s, l, u, &t.allow, d);
 		} else {
 			// Both trapped the same way. Fault addresses are not compared:
 			// the compiled code may reorder independent loads.
@@ -774,13 +894,15 @@ void run_test(const Test& t, int max_print) {
 		}
 		if (d.empty()) {
 			++pass;
+		} else if (!bad) {
+			if (known++ < max_print) std::printf("D %x %zx%s\n", t.id, k, d.c_str());
 		} else {
 			if (fail++ < max_print) std::printf("F %x %zx%s\n", t.id, k, d.c_str());
 		}
 	}
 	if (compared() == 0)
 		for (const std::string& z : skipped) std::printf("%s\n", z.c_str());
-	std::printf("R %x %x %x %x %x %x\n", t.id, pass, fail, trapped, inconclusive, uc_wrong);
+	std::printf("R %x %x %x %x %x %x %x\n", t.id, pass, fail, trapped, inconclusive, uc_wrong, known);
 }
 
 } // namespace
@@ -840,6 +962,19 @@ int main(int argc, char** argv) {
 			std::string m;
 			ls >> m;
 			t.sw_mask = static_cast<uint16_t>(hx(m));
+		} else if (tag == "A") {
+			std::string k, f;
+			ls >> k >> f;
+			t.allow.kinds = static_cast<uint32_t>(hx(k));
+			t.allow.fsw = static_cast<uint16_t>(hx(f));
+		} else if (tag == "P") {
+			std::string r, m, n;
+			ls >> r >> m >> n;
+			t.allow.st.push_back({static_cast<Tol::Mode>(hx(m)), static_cast<uint32_t>(hx(r)), static_cast<uint32_t>(hx(n))});
+		} else if (tag == "Q") {
+			std::string a, n;
+			ls >> a >> n;
+			t.allow.mem.push_back({static_cast<uint32_t>(hx(a)), static_cast<uint32_t>(hx(n))});
 		} else if (tag == "N") {
 			std::string b;
 			ls >> b;

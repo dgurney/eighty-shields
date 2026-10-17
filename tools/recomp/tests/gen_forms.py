@@ -24,8 +24,8 @@ from .harness import (ABS, EAX, EBP, ECX, ESP, ESP0, OPT_NATIVE, OPT_X87, SLOT_A
                       StateGen, Test, byte_line, rand_eflags, stack_ptr)
 from .isa import (ROTATES, SHIFTS, count_ranges, form_key, form_str, full_reg, mem_op, mnemonic, op_bits,
                   shift_count, undefined_flags, undefined_for_range, x87_info)
-from .values import (c_correlate, c_div, c_membytes, c_memval, c_ptr, c_reg, c_reg_part, c_stack_regs, c_string, ea,
-                     x87_state)
+from .values import (c_correlate, c_div, c_membytes, c_memval, c_ptr, c_reg, c_reg_part, c_stack_regs, c_string, dbits,
+                     ea, fprem_operands, x87_operand, x87_state)
 
 GAME_FILES = [("Civ3Conquests.exe", "Civ3Conquests.exe.json"), ("jgl.dll", "jgl.dll.json")]
 
@@ -131,16 +131,20 @@ def x87_mem_kind(mn: str, size: int) -> str | None:
     if mn in ("fldcw",):
         return "cw"
     if mn.startswith("fi"):
-        return f"i{size * 8}"
+        # fild m64 beyond 2^53 is a known difference with its own x87 test.
+        return "i64s" if size == 8 else f"i{size * 8}"
     return {4: "f32", 8: "f64", 10: "f80"}.get(size)
 
 
 def scale_st1(rng: random.Random, st) -> None:
-    from .values import dbits
-
     cw, sw, tag, regs = st.x87
     top = (sw >> 11) & 7
     regs[(top + 1) & 7] = dbits(float(rng.randint(-40, 40)) + rng.choice((0.0, 0.0, 0.5, -0.75)))
+
+
+def st_operand(st, v: float) -> None:
+    cw, sw, tag, regs = st.x87
+    regs[(sw >> 11) & 7] = dbits(v)
 
 
 def cw_value(rng: random.Random) -> bytes:
@@ -357,6 +361,12 @@ class FormTests:
                 # Scale factors the game's exp() produces; huge ones only
                 # test the exponent range (gen_x87).
                 cons.append(scale_st1)
+            elif mn in ("fprem", "fprem1"):
+                # Quotients below 2^50: larger ones are known differences
+                # with their own x87 tests.
+                cons.append(fprem_operands)
+            elif mn in ("fsin", "fcos", "fptan", "fsincos", "fpatan", "fyl2x", "fyl2xp1", "f2xm1"):
+                cons.append(lambda rng, st, mn=mn: st_operand(st, x87_operand(mn, rng)))
             gen = StateGen(cons, x87=x87_state(need, 8 - push, rc=rounding))
             code = [byte_line(raw) + f"  # {i}"]
             opts = OPT_X87

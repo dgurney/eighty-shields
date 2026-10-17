@@ -392,6 +392,18 @@ class Edge:
         snip.deps = [flag_stub, reader]
         self.add(snip, "flags read at callee entry", "call cmp-stub ; call jne-stub", StateGen([equalish]),
                  nstates=32)
+        # The same through a tail jump, and through conditional tail jumps
+        # whose own condition does not read ZF.
+        for prod in ("cmp eax, ebx", "test eax, eax"):
+            snip = Snippet(["popfd", prod, f"jmp {stub_label(reader)}"])
+            snip.deps = [reader]
+            self.add(snip, "flags read at tail-jump target", f"{prod} ; jmp jne-stub", StateGen([equalish]),
+                     nstates=32)
+            for cc in ("b", "ae", "l", "ge", "o", "no"):
+                snip = Snippet(["popfd", prod, f"j{cc} {stub_label(reader)}", "mov ecx, 3", "ret"])
+                snip.deps = [reader]
+                self.add(snip, "flags read at tail-jump target", f"{prod} ; j{cc} jne-stub", StateGen([equalish]),
+                         nstates=32)
         # ret n
         for n in (0, 4, 8, 0x10):
             lines = ["popfd", f"ret {n}"] if n else ["popfd", "ret"]

@@ -1,0 +1,137 @@
+"""Known differences: where the recompiled code differs from the CPU by
+design (see docs/recomp-verification.md), and exactly how much.
+
+Each entry names the tests it covers (a regex on "<group> | <desc>") and
+the differences it allows. The driver checks every state against that
+allowance: a state that differs only within it counts as a known
+difference, any other difference fails the test. TOP, the control word,
+the status-word bits not listed, the other stack registers, registers and
+memory stay exact unless an entry allows them.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from .gen_x87 import M1
+
+# Kinds of differences an entry may allow wholesale.
+REGS = 1  # general registers
+MEM = 2  # any memory word, including the flag observation slots
+STATUS = 4  # how the run ended (a trap on one side only)
+ST = 8  # any value in any x87 stack register
+X87CTL = 16  # TOP and the control word
+
+# Tolerance modes for one x87 stack register (driver.cpp: Tol::Mode). The
+# reference is the x87's 64-bit value, the lifted one a double.
+MODES = {
+    "nearest": 0,  # the lifted value is the reference rounded to the nearest double
+    "ulps": 1,  # within `ulps` ulps of the reference rounded to a double
+    "trig": 2,  # as ulps, plus |x| * 2^-64 for the argument x (the x87's argument reduction)
+    "tan": 3,  # as trig, scaled by the derivative 1 + tan^2
+    "unit": 4,  # as ulps, plus `ulps` ulps of 1.0 (f2xm1 computed as pow(2, x) - 1)
+    "range": 5,  # only for references outside the double range: the reference converted to a double
+}
+
+
+@dataclass(frozen=True)
+class Tol:
+    st: int  # ST(i), relative to the reference's final TOP
+    mode: str
+    ulps: int = 0
+
+
+@dataclass(frozen=True)
+class Allow:
+    kinds: int = 0
+    fsw: int = 0  # x87 status word bits that may differ
+    st: tuple[Tol, ...] = ()
+    mem: tuple[tuple[int, int], ...] = ()  # (address of a float, ulps)
+
+
+@dataclass(frozen=True)
+class Known:
+    pattern: str
+    reason: str
+    allow: Allow
+    # Known-difference states in the default run: more fail it, and so does
+    # none (a stale entry); 0 for entries only larger runs need.
+    states: int
+
+
+def tols(regs, mode: str, ulps: int = 0) -> tuple[Tol, ...]:
+    return tuple(Tol(r, mode, ulps) for r in regs)
+
+
+ANY = Allow(REGS | MEM | STATUS | ST | X87CTL, 0xFFFF)
+TRANSCENDENTAL = ("transcendental functions are computed with libm in double precision; the x87 keeps 64-bit "
+                  "results and reduces large arguments with its own approximation of pi")
+
+KNOWN: list[Known] = [
+    Known(r"^(shld|shrd) r16, r16, imm \|", "shld/shrd with 16-bit operands are not translated (lift error, traps); "
+          "the game has none", Allow(STATUS), 6624),
+    Known(r"^function Civ3Conquests\.exe:00659350 \|",
+          "Cyrix CPU check: reads ZF after div, which is undefined; the lifter's result is the Intel one", ANY, 24),
+    Known(r"^function jgl\.dll:100574c1 \|", "calls jgl's CRT exp() helper 1005760e, which for |x*log2(e)| > 32767.5 "
+          "pops its return address and returns to its caller's caller; the lifted ret returns to the caller (also: "
+          "results beyond the double exponent range)", ANY, 9),
+    Known(r"^function jgl\.dll:100578f0 \|", "CRT exp() core: fscale results beyond the double exponent range",
+          ANY, 4),
+    Known(r"^function jgl\.dll:(1005cf00|1005d6f1) \|", "MSVC's Pentium FDIV workaround (_adj_fdiv, and 1005d6f1, "
+          "which spills two x87 operands as 80-bit values and calls it; inactive on correct CPUs): runs with 64-bit "
+          "precision control and takes its operands on the x87 stack", ANY, 13),
+    Known(r"^block .*\bfld(pi|l2e|l2t|lg2|ln2)\b", "x87 constants have 64-bit precision on the x87, 53 bits in the "
+          "double model (and results outside the double range)",
+          Allow(st=tols(range(8), "ulps", 1) + tols(range(8), "range")), 0),
+    Known(r"^block .*\bf(i?(add|sub|subr|mul|div|divr)p?|scale)\b", "x87 registers have a 15-bit exponent: "
+          "results outside the double range (from random memory operands, or fscale) overflow, underflow or lose "
+          "subnormal bits in the double model", Allow(st=tols(range(8), "range")), 0),
+    # x87 modelled with doubles.
+    Known(r"^(x87 constants|fldpi|fldl2e|fldl2t|fldlg2|fldln2) \|", "x87 constants have 64-bit precision on the x87, "
+          "53 bits in the double model (equal once rounded to a double)", Allow(st=tols([0], "nearest")), 336),
+    Known(r"^fild m64 above 2\^53 \|", "fild m64 of integers above 2^53: exact on the x87, rounded in the double "
+          "model", Allow(st=tols([0], "nearest")), 47),
+    Known(r"^arithmetic under rounding mode [123] \|", "the double model rounds arithmetic results to nearest; the "
+          "game changes the rounding control only around fistp (_ftol) and frndint (floor/ceil)",
+          Allow(st=tols([0], "ulps", 1)), 334),
+    Known(r"^fst m32 rounding mode [123] \|", "the double model rounds float stores to nearest; the game changes "
+          "the rounding control only around fistp (_ftol) and frndint (floor/ceil)", Allow(mem=((M1, 1),)), 46),
+    Known(r"^arithmetic with precision control 64 \|", "64-bit precision control is not modelled (the runtime "
+          "warns); the game sets it only inside floor()/ceil() around exact operations",
+          Allow(st=tols([0], "ulps", 1)), 202),
+    Known(r"^(arithmetic beyond the double exponent range|fscale exponent range) \|", "x87 registers have a 15-bit "
+          "exponent: results outside the double range overflow, underflow or lose subnormal bits in the double "
+          "model", Allow(st=tols([0], "range")), 32),
+    Known(r"^CRT exp\(\) core on the host CPU \|", "f2xm1 is approximated with pow(2, x) - 1 in double precision; "
+          "the x87 result differs in the last bit for about 0.5% of arguments", Allow(st=tols([0], "ulps", 1)), 1),
+    Known(r"^(fsin|fcos)( out of range)? \|", TRANSCENDENTAL, Allow(st=tols([0], "trig", 1)), 210),
+    Known(r"^fptan \|", TRANSCENDENTAL, Allow(st=tols([1], "tan", 1)), 48),
+    Known(r"^fsincos \|", TRANSCENDENTAL, Allow(st=tols([0, 1], "trig", 1)), 48),
+    Known(r"^(fpatan|fyl2x) \|", TRANSCENDENTAL, Allow(st=tols([0], "ulps", 1)), 139),
+    Known(r"^fyl2xp1 \|", TRANSCENDENTAL, Allow(st=tols([0], "ulps", 2)), 47),
+    Known(r"^f2xm1 \|", TRANSCENDENTAL + "; f2xm1 is pow(2, x) - 1, which loses the low bits of small results",
+          Allow(st=tols([0], "unit", 1)), 96),
+    Known(r"^fprem1? large quotients \|", "fprem/fprem1 quotient bits (C0, C3, C1) are exact only while the quotient "
+          "is below 2^52; nothing in the game reads them", Allow(fsw=0x4300), 33),
+    Known(r"^fprem1? partial remainders \|", "fprem/fprem1 always compute the complete remainder; the x87 stops "
+          "after 63 bits of exponent with C2=1, and the CRT loops until C2 clears (see the loop tests)",
+          Allow(ST, 0x4700), 96),
+]
+_COMPILED = [(re.compile(k.pattern), k) for k in KNOWN]
+
+
+def match(group: str, desc: str) -> Known | None:
+    s = f"{group} | {desc}"
+    for pat, k in _COMPILED:
+        if pat.search(s):
+            return k
+    return None
+
+
+def spec_lines(a: Allow) -> list[str]:
+    """The driver's spec lines for an allowance."""
+    out = [f"A {a.kinds:x} {a.fsw:x}"]
+    out += [f"P {t.st:x} {MODES[t.mode]:x} {t.ulps:x}" for t in a.st]
+    out += [f"Q {addr:x} {ulps:x}" for addr, ulps in a.mem]
+    return out
