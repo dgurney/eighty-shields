@@ -98,7 +98,8 @@ after checking that they are exactly the translated files.
   own for huge arguments) is found by the recompiler's stack-depth analysis
   (`tools/recomp/stack.py`) and calls `rc::return_far`, which throws
   `rc::Return` to the running call whose return address it pops; the
-  calls it can leave also run through `rc::run_resumable`.
+  calls it can leave also run through `rc::run_resumable`, as does the
+  function itself when the same `ret` is an ordinary return on other paths.
 - **Flags.** Generated code evaluates flags lazily and assumes they are
   dead across calls. Hand-written CRT code that passes flags into or out of
   a function is detected by the recompiler and handled through `c.rflags`;

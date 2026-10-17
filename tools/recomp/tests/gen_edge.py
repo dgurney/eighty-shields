@@ -601,6 +601,19 @@ class Edge:
         caller = stub_snippet(["mov ebx, 1", f"call {stub_label(helper)}", "mov ebx, 2", "add eax, 5", "ret"])
         self.add(top(caller, [helper]), "far return", "ret to the caller's caller", StateGen([odd]))
 
+        # Both paths reach one ret, the popping one found first or second.
+        helper = stub_snippet([])
+        own = stub_label_next()
+        helper.lines += ["test cl, 1", f"jz {own}", "pop eax", "mov edx, 0x66", f"{own}:", "ret"]
+        caller = stub_snippet(["mov ebx, 1", f"call {stub_label(helper)}", "mov ebx, 2", "add eax, 5", "ret"])
+        self.add(top(caller, [helper]), "far return", "shared ret, own path first", StateGen([odd]))
+        helper = stub_snippet([])
+        own, ret = stub_label_next(), stub_label_next()
+        helper.lines += ["test cl, 1", f"jz {own}", "pop eax", "mov edx, 0x66", f"jmp {ret}", f"{own}:",
+                         "mov edx, 0x22", f"{ret}:", "ret"]
+        caller = stub_snippet(["mov ebx, 1", f"call {stub_label(helper)}", "mov ebx, 2", "add eax, 5", "ret"])
+        self.add(top(caller, [helper]), "far return", "shared ret, popping path first", StateGen([odd]))
+
         helper = stub_snippet(["pop eax", "pop eax", "mov edx, 0x99", "ret"])
         mid = stub_snippet(["mov esi, 3", f"call {stub_label(helper)}", "mov esi, 4", "ret"])
         outer = stub_snippet(["mov edi, 5", f"call {stub_label(mid)}", "mov edi, 6", "ret"])

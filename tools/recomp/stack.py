@@ -10,12 +10,14 @@ uses the depths found here to send such returns to the right running call
 The depth is followed through pushes, pops, constant esp adjustments, frame
 pointer setup and teardown, and calls whose callee pops a known number of
 argument bytes. Anything else makes it unknown, and returns at an unknown
-depth are taken to be ordinary.
+depth are taken to be ordinary. Every path is followed, so a ret reached at
+more than one depth has all of them.
 """
 
 from __future__ import annotations
 
 import re
+from collections import defaultdict
 
 import iced_x86 as ix
 
@@ -28,6 +30,7 @@ _INFO = ix.InstructionInfoFactory()
 _WRITE = {ix.OpAccess.WRITE, ix.OpAccess.READ_WRITE, ix.OpAccess.COND_WRITE, ix.OpAccess.READ_COND_WRITE}
 # __chkstk starts with `push ecx; cmp eax, 1000h`.
 _CHKSTK = bytes.fromhex("513d00100000")
+_MAX_STATES = 8
 
 
 def _full(r: int) -> int:
@@ -132,20 +135,21 @@ class StackDepths:
                 nesp = ebp + _signed(i.memory_displacement)
         return nesp, nebp
 
-    def walk(self, fn: Function) -> tuple[dict[int, int], list[tuple[int, int, int]]]:
-        """({ret address: depth}, [(tail jump address, target, depth)]) for
-        the returns and tail jumps whose depth is known. A block's depth is
-        the one first found on a path to it."""
-        rets: dict[int, int] = {}
-        tails: list[tuple[int, int, int]] = []
-        state = {fn.entry: (0, None)}
-        work = [fn.entry]
+    def walk(self, fn: Function) -> tuple[dict[int, set[int | None]], set[tuple[int, int, int]]]:
+        """({ret address: depths}, {(tail jump address, target, depth)}) over
+        every path through the function. A depth is None where it is unknown
+        on some path. A block reached with more than _MAX_STATES depths (a
+        loop that moves esp) is taken to be at an unknown depth."""
+        rets: dict[int, set[int | None]] = defaultdict(set)
+        tails: set[tuple[int, int, int]] = set()
+        states: dict[int, set[tuple[int | None, int | None]]] = defaultdict(set)
+        states[fn.entry].add((0, None))
+        work = [(fn.entry, 0, None)]
         while work:
-            va = work.pop()
+            va, esp, ebp = work.pop()
             b = fn.blocks.get(va)
             if b is None:  # a switch target that does not decode
                 continue
-            esp, ebp = state[va]
             chkstk_size = None  # eax, when it holds the constant __chkstk allocates
             for ins in b.insns:
                 if ins is b.last and b.kind in ("ret", "tail", "tailcc"):
@@ -161,13 +165,16 @@ class StackDepths:
                     chkstk_size = i.immediate(1)
                 elif any(_full(r.register) == R.EAX and r.access in _WRITE for r in _INFO.info(i).used_registers()):
                     chkstk_size = None
-            if esp is not None:
-                if b.kind == "ret":
-                    rets[b.last.ip] = esp
-                elif b.kind in ("tail", "tailcc"):
-                    tails.append((b.last.ip, b.target, esp))
+            if b.kind == "ret":
+                rets[b.last.ip].add(esp)
+            elif b.kind in ("tail", "tailcc") and esp is not None:
+                tails.add((b.last.ip, b.target, esp))
+            # Once esp is unknown, so is everything derived from ebp.
+            st = (esp, ebp) if esp is not None else (None, None)
             for s in b.succs:
-                if s not in state:
-                    state[s] = (esp, ebp)
-                    work.append(s)
-        return rets, tails
+                seen = states[s]
+                nst = st if st in seen or len(seen) < _MAX_STATES else (None, None)
+                if nst not in seen:
+                    seen.add(nst)
+                    work.append((s, *nst))
+        return dict(rets), tails

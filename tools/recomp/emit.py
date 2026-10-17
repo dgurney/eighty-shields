@@ -98,7 +98,8 @@ def analyze_returns(prog: Program, warnings: list[str]):
     becomes rc::return_far, which returns from the running call whose return
     address it pops; those calls run through rc::run_resumable. A return
     below the function's own slot pops an address the function pushed, and
-    traps.
+    traps. A ret also reached with the function's own slot on top runs in a
+    frame of its own, so that it can tell the two apart and return normally.
 
     Runs after analyze_flags: a call left this way does not publish the
     flags its own returns would."""
@@ -113,33 +114,37 @@ def analyze_returns(prog: Program, warnings: list[str]):
                 jumpers[b.target].add(va)
     for va in sorted(callers.keys() & prog.functions.keys()):  # not calls outside the code, which trap
         rets, _ = depths.walk(prog.functions[va])
-        for ip, d in sorted(rets.items()):
-            if d == 0:
+        for ip, ds in sorted(rets.items()):
+            far = sorted(d for d in ds if d is not None and d != 0)
+            if not far:
                 continue
             prog.far_rets.add((va, ip))
-            if d < 0:
-                warnings.append(f"{va:08x}: {ip:08x}: ret with esp {d:+d} pops an address the function pushed "
-                                f"(traps)")
-                continue
-            # The calls that can own the slot d bytes above the entry esp: a
-            # caller's return address lies at least 4 bytes above its
-            # callee's, a tail-jump source's at least at its target's.
-            frames: set[int] = set()
-            work, seen = [(va, d)], set()
-            while work:
-                f, left = work.pop()
-                if (f, left) in seen:
+            if 0 in ds or None in ds:  # an unknown depth is taken to be ordinary
+                prog.return_frames.add(va)
+            for d in far:
+                if d < 0:
+                    warnings.append(f"{va:08x}: {ip:08x}: ret with esp {d:+d} pops an address the function "
+                                    f"pushed (traps)")
                     continue
-                seen.add((f, left))
-                for u, cost in [(u, 4) for u in callers[f]] + [(u, 0) for u in jumpers[f]]:
-                    if left >= cost:
-                        frames.add(u)
-                        work.append((u, left - cost))
-            prog.return_frames |= frames
-            flagged = sorted(frames & prog.flag_return_funcs)
-            if flagged and va not in prog.flag_return_funcs:
-                raise RecompileError(f"{va:08x}: {ip:08x}: ret with esp {d:+d} can return from {flagged[0]:08x}, "
-                                     f"whose callers read flags it returns")
+                # The calls that can own the slot d bytes above the entry esp:
+                # a caller's return address lies at least 4 bytes above its
+                # callee's, a tail-jump source's at least at its target's.
+                frames: set[int] = set()
+                work, seen = [(va, d)], set()
+                while work:
+                    f, left = work.pop()
+                    if (f, left) in seen:
+                        continue
+                    seen.add((f, left))
+                    for u, cost in [(u, 4) for u in callers[f]] + [(u, 0) for u in jumpers[f]]:
+                        if left >= cost:
+                            frames.add(u)
+                            work.append((u, left - cost))
+                prog.return_frames |= frames
+                flagged = sorted(frames & prog.flag_return_funcs)
+                if flagged and va not in prog.flag_return_funcs:
+                    raise RecompileError(f"{va:08x}: {ip:08x}: ret with esp {d:+d} can return from "
+                                         f"{flagged[0]:08x}, whose callers read flags it returns")
 
 
 def emit_module(prog: Program, prefix: str, out_dir: str, insns_per_file: int = 12000) -> dict:

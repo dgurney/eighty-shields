@@ -14,6 +14,7 @@ import unittest
 from ..cfg import Program, RecompileError
 from ..emit import emit_module
 from ..pe import Image, Import, Section
+from ..stack import StackDepths
 
 BASE = 0x400000
 # Code addresses such as 0x404041 ("A@@") look like text in data.
@@ -289,6 +290,33 @@ class FarReturns(unittest.TestCase):
         self.assertIn(f"rc::return_far(c, esp - 4u, 0x{HELPER + 1:x}u);", code)
         self.assertIn(f"rc::run_resumable(c, ut_{TEXT:08x}_body, nullptr, 0u, false);", code)
         self.assertEqual(prog.warnings, [])
+
+    def test_merged_return(self):
+        # call HELPER; ret. HELPER pops its own return address when cl is odd,
+        # and both paths reach one ret, whichever the depth walk finds first.
+        for name, helper in [
+            # test cl, 1; jz +1; pop eax; ret
+            ("own path first", b"\xf6\xc1\x01\x74\x01\x58\xc3"),
+            # test cl, 1; jz +3; pop eax; jmp +1; nop; ret
+            ("popping path first", b"\xf6\xc1\x01\x74\x03\x58\xeb\x01\x90\xc3"),
+        ]:
+            with self.subTest(name):
+                ret = HELPER + len(helper) - 1
+                prog = Program(image({TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: helper}), metadata())
+                code = emitted(prog)
+                self.assertEqual(prog.far_rets, {(HELPER, ret)})
+                self.assertEqual(prog.return_frames, {TEXT, HELPER})
+                self.assertIn(f"if (esp - 4u != c.frames->entry_esp) rc::return_far(c, esp - 4u, 0x{ret:x}u);",
+                              code)
+                self.assertIn(f"rc::run_resumable(c, ut_{HELPER:08x}_body, nullptr, 0u, false);", code)
+
+    def test_loop_moving_esp(self):
+        # call HELPER; ret. HELPER: push eax; dec ecx; jnz -4; ret: the ret's
+        # depth is a different one after every pass, and ends up unknown.
+        prog = Program(image({TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: b"\x50\x49\x75\xfc\xc3"}), metadata())
+        prog.discover()
+        rets, _ = StackDepths(prog).walk(prog.functions[HELPER])
+        self.assertEqual(rets, {HELPER + 4: {-4 * k for k in range(1, 9)} | {None}})
 
     def test_shared_return(self):
         # call OTHER; call HELPER; ret. OTHER jumps to the ret at OTHER+5,

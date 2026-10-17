@@ -75,8 +75,8 @@ class Checker:
 
     def stack(self, fn):
         rets, tails = self.depths.walk(fn)
-        self.ret_deltas[fn.entry] |= {(d, ip) for ip, d in rets.items()}
-        self.tail_deltas += [(fn.entry, ip, target, d) for ip, target, d in tails]
+        self.ret_deltas[fn.entry] |= {(d, ip) for ip, ds in rets.items() for d in ds if d is not None}
+        self.tail_deltas += [(fn.entry, ip, target, d) for ip, target, d in sorted(tails)]
 
     def returns(self, called: set[int]):
         """A ret must find the return address its caller's call pushed: at

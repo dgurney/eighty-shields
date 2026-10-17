@@ -416,11 +416,11 @@ class FunctionLifter:
     def lift(self) -> str:
         fn = self.fn
         name = self.mod.fname(fn.entry)
-        framed = bool(fn.resumes) or fn.entry in self.prog.return_frames
+        framed = self.framed = bool(fn.resumes) or fn.entry in self.prog.return_frames
         if not framed:
             hdr = [f"// {fn.name}", f"void {name}(rc::Cpu& c) {{", "    RC_LOCALS;"]
         elif not fn.resumes:
-            # Only returned from by a callee's rc::return_far.
+            # Only returned from by rc::return_far.
             hdr = [f"// {fn.name}", f"void {name}_body(rc::Cpu& c, uint32_t) {{", "    RC_LOCALS;"]
         else:
             # Entered again at a resume point after a non-local jump, with the
@@ -543,10 +543,16 @@ class FunctionLifter:
                 self.w("c.rflags = rc::make_eflags(c, cf, pf, zf, sf, of);")
             self.w(f"esp += {4 + n}u;")
             self.w("RC_SYNC_OUT;")
-            if (self.fn.entry, ins.ip) in self.prog.far_rets:
-                self.w(f"rc::return_far(c, esp - {4 + n}u, {hexu(ins.ip)});")
-            else:
+            if (self.fn.entry, ins.ip) not in self.prog.far_rets:
                 self.w("return;")
+            elif self.framed:
+                # c.frames is this call's own: popping its return address is
+                # an ordinary return.
+                self.w(f"if (esp - {4 + n}u != c.frames->entry_esp) rc::return_far(c, esp - {4 + n}u, "
+                       f"{hexu(ins.ip)});")
+                self.w("return;")
+            else:
+                self.w(f"rc::return_far(c, esp - {4 + n}u, {hexu(ins.ip)});")
             return
         if k == "jmpi":
             imp = self.import_slot(i)

@@ -403,6 +403,25 @@ turns without a trap.
     also when a tail jump counts like a call in the search for the calls
     to register; `python -m recomp.tests.unit` covers the analysis.
 
+22. **A `ret` reached at several depths** (`stack.py`, `emit.py`,
+    `lift.py`). The depth analysis of fix 21 kept the depth of the first
+    path it found to each block. When a function pops its own return
+    address on one path and both paths reach the same `ret`, either that
+    `ret` stayed ordinary (own path found first: the popping path returned
+    to the direct caller with esp 4 bytes too high, silently) or it became
+    `rc::return_far` on every path (popping path first: the ordinary return
+    found no running call owning the function's own slot and trapped). The
+    analysis now follows every path, up to 8 depths per block before a
+    block's depth counts as unknown (a loop that moves esp). A `ret` with a
+    depth other than 0 on some path is `rc::return_far` as before; if it is
+    also reached at depth 0 or an unknown one, the function runs in a frame
+    of its own and the `ret` compares the popped slot with that frame's
+    entry esp, returning normally when they match. The generated code, the
+    warnings and the golden-master hashes did not change (no called
+    function in the game has such a `ret` as the recompiler sees it); the
+    unit tests (both path orders, a loop pushing on every pass) and the
+    `gen_edge.py` tests "far return: shared ret" fail without it.
+
 Not a bug, but a measured choice: `f2xm1` is `pow(2, x) - 1`
 (`tools/recomp/lift.py`). Its only use in the game is the CRT's `exp()` core
 (jgl 0x100578f0: `frndint`, `f2xm1`, `fld1; faddp`, `fscale`), where the
@@ -422,7 +441,11 @@ From `python -m recomp.tests.assumptions` and the function tests:
   helper 0x1005760e (called from 0x100574c1) pops its own return address for
   |x * log2(e)| > 32767.5; its two `ret`s there return from 0x100574c1
   through `rc::return_far` (fix 21). No other directly called function
-  returns at another depth than its entry's. Returns of functions entered
+  returns at another depth than its entry's on a path the game can take.
+  The check, which knows the HLE imports' argument bytes, also lists rets
+  of 0x401210, 0x4019d0 and 0x401f70 at -4 and -8: those paths run on
+  after `push 3; call 0x668917`, the CRT's `exit`, which Ghidra does not
+  mark as not returning. Returns of functions entered
   only by tail jumps are not analysed by the recompiler; the check finds
   none at a depth that does not match the jump's.
 - **Other non-local control transfers.** `longjmp`, SEH `__except` blocks
