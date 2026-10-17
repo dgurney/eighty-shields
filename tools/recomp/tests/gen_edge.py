@@ -7,8 +7,8 @@ from __future__ import annotations
 import random
 
 from . import templates as T
-from .harness import (ABS, CCS, CC_FLAGS, DATA, DATA_SIZE, EAX, EBX, ECX, EDX, ESI, ESP0, M32, SLOT_FLAGS,
-                      StateGen, Snippet, Test, hb)
+from .harness import (ABS, AC, AF, CCS, CC_FLAGS, DATA, DATA_SIZE, EAX, EBX, ECX, EDX, ESI, ESP0, ID, IF, IOPL, M32,
+                      NT, SLOT_FLAGS, StateGen, Snippet, Test, hb)
 from .isa import MemOp, undefined_flags
 from .values import c_div, c_ptr, c_reg, c_reg_part, c_string
 
@@ -421,7 +421,7 @@ class Edge:
     def generate(self) -> list[Test]:
         for f in (self.shifts, self.double_shifts, self.muldiv, self.bits, self.strings, self.atomics,
                   self.high_bytes, self.extensions, self.lea, self.flag_ops, self.lazy_flags, self.misc,
-                  self.control, self.wild_memory):
+                  self.control, self.wild_memory, self.system_flags):
             f()
         return self.tests
 
@@ -435,6 +435,30 @@ class Edge:
                      ["mov eax, dword ptr [0xfffffffe]"], ["mov dword ptr [0xfffffffe], ecx"],
                      ["mov word ptr [0xffffffff], cx"], ["xor eax, eax", "mov ecx, dword ptr [eax+ebx]"]):
             self.add(T.t_plain(code), "wild memory", " ; ".join(code), StateGen(anywhere))
+
+    def system_flags(self):
+        """EFLAGS beyond the arithmetic flags, as user mode has them: popfd
+        changes NT, AC and ID but leaves IF set and IOPL 0. The game's CPU
+        probes toggle ID (cpuid present) and AC (486 or later)."""
+        # pushfd leaves EFLAGS, with the unmodelled AF, in the slot below
+        # the shifted stack (templates.save_esp).
+        slot = {ESP0 + 4 - T.ESP_SHIFT - 4: M32 & ~AF}
+        for v in (0x2, IF, IOPL, NT, AC, ID, AC | ID, IF | IOPL | NT | AC | ID, M32 & ~0x100, M32 & ~0x100 & ~IF):
+            # TF (0x100) would single-step.
+            for code in ([f"push {v:#x}", "popfd"], [f"push {v:#x}", "popfd", "add eax, ebx"],
+                         [f"push {v:#x}", "popfd", "cmp eax, ebx", "pushfd", "pop ecx"]):
+                self.system_flag_test(code, slot)
+            self.system_flag_test([f"mov ax, {v & 0xFFFF:#x}", "push ax", "popf"], {})
+        for bit in (ID, AC):
+            probe = ["pushfd", "pop eax", "mov ecx, eax", f"xor eax, {bit:#x}", "push eax", "popfd", "pushfd",
+                     "pop eax", "xor eax, ecx"]
+            self.system_flag_test(probe, slot)
+            self.system_flag_test(probe + ["push ecx", "popfd"], slot)
+
+    def system_flag_test(self, code: list[str], masks: dict[int, int]):
+        snip, m = T.t_setcc(code, set(), True)
+        # Registers that received EFLAGS hold the initial state's random AF.
+        self.add(snip, "system flags", " ; ".join(code), StateGen(), {**m, **masks}, {EAX: M32 & ~AF, ECX: M32 & ~AF})
 
 
 def stub_label(s: Snippet) -> str:

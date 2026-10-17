@@ -29,7 +29,7 @@ struct Fpu {
 struct Cpu {
 	uint32_t eax = 0, ecx = 0, edx = 0, ebx = 0, esp = 0, ebp = 0, esi = 0, edi = 0;
 	uint32_t df = 0; // direction flag
-	uint32_t eflags_extra = 0x200; // IF, plus ID/AC bits as last written by popfd
+	uint32_t eflags_extra = 0x200; // IF, plus NT, AC and ID as last written by popfd
 	uint32_t fs_base = 0; // guest address of this thread's TEB
 	uint32_t rflags = 0; // EFLAGS published by helpers that return results in flags
 	uint8_t* mem = nullptr;
@@ -145,7 +145,8 @@ inline uint32_t make_eflags(const Cpu& c, bool cf, bool pf, bool zf, bool sf, bo
 inline void split_eflags(Cpu& c, uint32_t v, bool& cf, bool& pf, bool& zf, bool& sf, bool& of) {
 	cf = v & 0x1; pf = v & 0x4; zf = v & 0x40; sf = v & 0x80; of = v & 0x800;
 	c.df = (v >> 10) & 1;
-	c.eflags_extra = v & (0x200u | 0x40000u | 0x200000u);
+	// In user mode popfd changes NT, AC and ID, but leaves IF set and IOPL 0.
+	c.eflags_extra = 0x200u | (v & (0x4000u | 0x40000u | 0x200000u));
 }
 
 // ------------------------------------------------------- multiply/divide

@@ -1,6 +1,8 @@
 """Checks the tester's own bookkeeping: which states count as compared,
-that a test that compares nothing fails, and that a known difference
-allows exactly what its entry says.
+that a test that compares nothing fails, that a known difference allows
+exactly what its entry says, which lifter warnings fail a run, that objects
+are rebuilt when a header they include changes, and the static checks of
+assumptions.py.
 
     cd tools && .venv/bin/python -m recomp.tests.selfcheck
 
@@ -11,9 +13,14 @@ from __future__ import annotations
 
 import os
 import sys
+import time
+from collections import defaultdict
 
+from ..cfg import Program
 from . import templates as T
-from .harness import CODE_BASE, DATA, EBX, OPT_FUNC, OPT_X87, Build, StateGen, Test, hb
+from .assumptions import Checker, Precision, flag_lifters
+from .harness import (CODE_BASE, DATA, EBX, OPT_FUNC, OPT_X87, Build, Snippet, StateGen, Test, check_warnings,
+                      default_build_dir, hb)
 from .known import M1, MEM, STATUS, Allow, Known, tols
 from .report import compared_nothing, parse
 from .values import dbits
@@ -120,7 +127,7 @@ def main() -> int:
     for k, t in enumerate(tests):
         t.tid = k
     snippets = list(dict.fromkeys(t.snip for t in tests))
-    b = Build(ROOT, os.path.join(ROOT, "build", "difftest-selfcheck"), 1)
+    b = Build(ROOT, default_build_dir(ROOT, "difftest-selfcheck"), 1)
     code_bin = b.assemble(snippets)
     funcs = b.lift(code_bin, snippets)
     for t in tests:
@@ -134,7 +141,97 @@ def main() -> int:
         ok = got == want and compared_nothing(t, got) == none and all(x in f for x in texts for f in fails[t.tid])
         bad += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {t.desc}: {got} (expected {want}, compared nothing: {none})")
+    bad += check_lift_warnings(b) + check_rebuild(b) + check_assumptions(b)
     return 1 if bad else 0
+
+
+def report(ok: bool, what: str, detail: object = "") -> int:
+    print(f"{'ok  ' if ok else 'FAIL'} {what}" + (f": {detail}" if detail != "" else ""))
+    return int(not ok)
+
+
+def check_lift_warnings(b: Build) -> int:
+    """Flags read after div and lift errors a known difference allows are
+    expected; flags read after an indirect call and other lift errors fail
+    the run."""
+    cases = [
+        ("flags read after div", T.t_setcc(["div ebx"], {"cf", "pf", "zf", "sf", "of"})[0], None, True),
+        ("shld r16, its trap allowed", T.t_plain(["shld ax, bx, 3"]), Known("", "", Allow(STATUS), 0), True),
+        ("shld r16, no allowance", T.t_plain(["shld ax, bx, 3"]), None, False),
+        ("flags read after an indirect call", T.t_plain(["call ebx", "sete al"]), None, False),
+    ]
+    bad = 0
+    for what, snip, kn, ok in cases:
+        t = Test(snip, "self", "warnings", what, StateGen())
+        t.known = kn
+        b.lift(b.assemble([snip]), [snip])
+        expected, unexpected = check_warnings(b.prog, b.lift_warnings, [t])
+        bad += report(bool(expected) and not unexpected if ok else bool(unexpected), f"lifter warnings, {what}",
+                      f"expected {dict(expected)}, unexpected {[w for w, _ in unexpected]}")
+    return bad
+
+
+def check_rebuild(b: Build) -> int:
+    """An object is rebuilt when a header it includes (not only its source)
+    changes, or its flags do."""
+    d = os.path.join(b.dir, "rebuild")
+    os.makedirs(d, exist_ok=True)
+    hdr, src = os.path.join(d, "selfcheck.h"), os.path.join(d, "selfcheck.cpp")
+    with open(hdr, "w") as f:
+        f.write("inline int selfcheck_value() { return 1; }\n")
+    with open(src, "w") as f:
+        f.write('#include "selfcheck.h"\nint selfcheck() { return selfcheck_value(); }\n')
+    flags = ["-std=c++20", "-I", d]
+    steps = [b.compile_object(src, flags)[1], b.compile_object(src, flags)[1]]
+    later = time.time() + 10
+    os.utime(hdr, (later, later))
+    steps += [b.compile_object(src, flags)[1], b.compile_object(src, flags + ["-O1"])[1]]
+    return report(steps == [True, False, True, True], "rebuild when an included header or the flags change",
+                  f"compiled: {steps} (expected [True, False, True, True])")
+
+
+def check_assumptions(b: Build) -> int:
+    """Flags read on entry through a callee (the recompiler's fixed point),
+    and the precision control loaded by computed, constant, saved and
+    argument-dependent control words."""
+    reader = Snippet(["rd:", "jz 2f", "mov eax, 1", "2:", "ret"], name="rd")
+    middle = Snippet(["mid:", "call rd", "ret"], name="mid")
+    top = Snippet(["popfd", "cmp eax, ebx", "call mid", "ret"])
+    # _control87(new, mask): the control word is computed from the arguments.
+    ctl = Snippet(["ctl:", "push ebp", "mov ebp, esp", "push eax", "fnstcw word ptr [ebp-4]",
+                   "mov eax, dword ptr [ebp+8]", "and eax, dword ptr [ebp+12]", "mov ecx, dword ptr [ebp+12]",
+                   "not ecx", "and ecx, dword ptr [ebp-4]", "or eax, ecx", "mov dword ptr [ebp-4], eax",
+                   "fldcw word ptr [ebp-4]", "leave", "ret"], name="ctl")
+    c64 = Snippet(["c64:", "push 0xffff", "push 0x137f", "call ctl", "add esp, 8", "ret"], name="c64")
+    c53 = Snippet(["c53:", "push 0x300", "push 0x200", "call ctl", "add esp, 8", "ret"], name="c53")
+    keep = Snippet(["keep:", "push eax", "fnstcw word ptr [esp]", "fldcw word ptr [esp]", "pop eax", "ret"],
+                   name="keep")
+    cst = Snippet(["cst:", "fldcw word ptr [3f]", "ret", "3:", ".word 0x007f"], name="cst")
+    arg = Snippet(["arg:", "fldcw word ptr [esp+4]", "ret"], name="arg")
+    snippets = [top, middle, reader, ctl, c64, c53, keep, cst, arg]
+    b.lift(b.assemble(snippets), snippets)
+    # A program as discovery leaves it, as assumptions.py gets it.
+    prog = Program(b.img, {"functions": [], "computed": []})
+    for s in snippets:
+        prog.add_entry(s.entry)
+    for s in snippets:
+        prog.functions[s.entry] = prog.build_function(s.entry)
+    lifters = flag_lifters(prog)
+    ch = Checker(prog, "self", {})
+    for s in (top, middle, reader):
+        ch.flags(lifters[s.entry])
+    issues: dict[str, list[str]] = defaultdict(list)
+    Precision(b.img, prog, "self").check(issues)
+    entry_flags = sorted(e for k, v in ch.issues.items() if k.startswith("reads flags at function entry") for e in v)
+    want_flags = [f"self:{middle.entry:08x}: zf", f"self:{reader.entry:08x}: zf"]
+    bad = report(entry_flags == want_flags, "flags read on entry through a callee", entry_flags)
+    sets = sorted(issues["sets x87 precision control other than 53 bits"])
+    unknown = sorted(issues["x87 precision control not known statically"])
+    bad += report(len(sets) == 2 and "cw=137f (64-bit precision)" in sets[0] and f"run from {c64.entry:08x}" in sets[0]
+                  and "cw=007f (24-bit precision)" in sets[1], "precision control from arguments and a constant", sets)
+    bad += report(len(unknown) == 1 and f"self:{arg.entry:08x}:" in unknown[0] and "depends" in unknown[0],
+                  "precision control from the arguments of a function nothing calls", unknown)
+    return bad
 
 
 if __name__ == "__main__":

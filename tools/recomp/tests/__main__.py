@@ -14,7 +14,7 @@ import re
 import sys
 import time
 
-from .harness import Build, Test
+from .harness import Build, Test, check_warnings, default_build_dir
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
@@ -24,7 +24,8 @@ def main(argv=None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--game", default=os.environ.get("CIV3_DIR", os.path.join(ROOT, "game")),
                     help="Civ3 Complete install (contains Conquests/)")
-    ap.add_argument("--build-dir", default=os.path.join(ROOT, "build", "difftest"))
+    ap.add_argument("--build-dir", default=default_build_dir(ROOT, "difftest"),
+                    help="build and report directory (default: %(default)s)")
     ap.add_argument("--suites", default="forms,edge,sweep,x87,blocks,funcs")
     ap.add_argument("--states", type=int, default=48, help="random initial states per test")
     ap.add_argument("--instances", type=int, default=6, help="game instances per instruction form")
@@ -91,6 +92,7 @@ def main(argv=None) -> int:
     print(f"{len(tests)} tests, {len(snippets)} snippets (generation {time.time() - t0:.1f}s)", file=sys.stderr)
 
     b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose)
+    print(f"building in {b.dir}", file=sys.stderr)
     t1 = time.time()
     code = b.assemble(snippets)
     funcs = b.lift(code, snippets)
@@ -101,7 +103,8 @@ def main(argv=None) -> int:
     out = b.run(exe, tests, args.states, args.seed, args.max_print)
     t4 = time.time()
     print(f"ran in {t4 - t3:.1f}s", file=sys.stderr)
-    return report.write(tests, out, funcs, info, args, os.path.join(b.dir, "report.txt"))
+    return report.write(tests, out, funcs, info, args, os.path.join(b.dir, "report.txt"),
+                        check_warnings(b.prog, b.lift_warnings, tests))
 
 
 def _mk(d: str) -> str:

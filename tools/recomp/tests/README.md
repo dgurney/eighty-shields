@@ -5,9 +5,12 @@ Runs x86 code through the real recompiler (`cfg.Program.build_function`,
 with the game's code-generation flags, and compares every result against
 [Unicorn](https://www.unicorn-engine.org/) running the original bytes from
 the same initial state: registers, flags (observed through `setcc`, `jcc`,
-`adc`/`sbb`/`rcr` and `pushfd`, in the same block and in a successor block),
-memory, and the x87 stack, TOP, control word and the condition codes each
-instruction defines. Register-only x87 instructions also run on the host CPU,
+`adc`/`sbb`/`rcr` and `pushfd`, in the same block and in a successor block;
+after `pushfd` every EFLAGS bit but AF, which is not modelled), memory, and
+the x87 stack, TOP, control word and the condition codes each instruction
+defines. Unicorn runs the code in user mode with Windows' segment
+selectors, as the game runs: there `popfd` changes NT, AC and ID but
+neither IF nor IOPL. Register-only x87 instructions also run on the host CPU,
 which is the reference where QEMU's x87 emulation is inexact.
 
 ## Running
@@ -20,14 +23,30 @@ uv sync --frozen --extra test                       # once; Unicorn provides lib
 
 Needs `g++`, and binutils with 32-bit x86 support (`as --32`, `ld -m elf_i386`,
 `objcopy`). The game is read from `CIV3_DIR` (or `--game`, default `game/`).
-Everything is built in `build/difftest/`; nothing about the game code is
-cached between runs (the recompiler's function discovery runs once per run,
-about 3 s, and is shared by the forms, blocks and funcs suites), so a change
-to the recompiler is always tested. The detailed report is
-`build/difftest/report.txt`. The exit status is 1 if any test has a state
-that differs beyond its known difference (below), or compares no state, or
-if in the default run a known difference shows up in more states than
-recorded, or in none.
+Everything is built outside the checkout, in
+`~/.cache/civ3-difftest/<checkout>-<hash>/difftest/` (`$XDG_CACHE_HOME` if
+set; one directory per checkout, so worktrees do not share it; the run
+prints it, and `--build-dir` chooses another). Objects are rebuilt when
+their source, their compiler flags or any header they include changes (the
+compiler's dependency files). Nothing about the game code is cached between
+runs (the recompiler's function discovery runs once per run, about 3 s, and
+is shared by the forms, blocks and funcs suites), so a change to the
+recompiler is always tested. The detailed report is `report.txt` in the
+build directory. The exit status is 1 if any test has a state that differs
+beyond its known difference (below), or compares no state, or if in the
+default run a known difference shows up in more states than recorded, or in
+none, or if the lifter warns about anything but the expected (below).
+
+## Lifter warnings
+
+The lifter's diagnostics for the test code (the ones the game build writes
+to `*_warnings.txt`) are checked: two kinds are expected and counted in the
+summary, flags read after a `div`, which leaves them undefined (the tests
+mask them), and lift errors in tests whose known difference allows the trap
+they cause (`shld r16`). Any other warning, such as flags read after a call
+whose callee does not return them, means the lifted code is not what the
+test meant to check, and fails the run; the report lists each with the
+tests it is in.
 
 ## What counts as compared
 
@@ -102,7 +121,9 @@ libm results can differ, and `--ignore-known-counts` skips the comparison.
 
 checks this bookkeeping, the known-difference tolerances and both time
 limits (with a lifted function replaced by an endless loop) on tests with
-known outcomes.
+known outcomes, which lifter warnings fail a run, that an object is rebuilt
+when a header it includes changes, and the static checks below on small
+programs with known answers.
 
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
@@ -123,7 +144,8 @@ known differences in the report), `--ignore-known-counts`.
   `rep` and DF=1, atomics, high-byte registers, lazy flags whose operands
   change before use, calls, `ret n`, loops, switch tables, flags returned by
   or passed into callees, also through tail jumps and conditional tail
-  jumps).
+  jumps, `popfd` of the system flags IF, IOPL, NT, AC and ID, and the CPU
+  probes' ID and AC toggles).
 - `sweep` (`gen_sweep.py`): every integer instruction the lifter translates
   in every operand size and kind, including encodings the game never uses,
   with register operands that repeat or share a register (`xadd eax, eax`,
@@ -156,14 +178,22 @@ known differences in the report), `--ignore-known-counts`.
 
 lists game code that breaks the recompiler's design assumptions: functions
 that return through a stack slot other than the one their caller's `call`
-wrote, functions that read flags on entry, consumers of undefined flags, and
-x87 precision-control changes.
+wrote, functions that read flags on entry and consumers of undefined flags
+(with the flag liveness of `emit.analyze_flags`, so flags read on entry by
+a callee, or its callee, count), and x87 precision-control changes. The
+control words `fldcw`, `fldenv` and `frstor` load are mostly computed (from
+the saved one, or from the arguments of `_control87`), so each function
+that loads one runs under Unicorn from random states with different initial
+precisions; where what it loads depends on the inputs, or is not reached,
+its callers run instead, up to three levels up. Sites still unresolved are
+listed as not known statically (with a precision an `or` before them sets,
+if any).
 
 ## Debugging a failure
 
 The report shows the snippet, the lifted C++ and the initial state of each
-failing case. `DIFFTEST_TRACE=1 build/difftest/difftest <spec>` traces
-Unicorn; a spec file with one test can be cut from `build/difftest/spec_*.txt`
+failing case. `DIFFTEST_TRACE=1 <build dir>/difftest <spec>` traces
+Unicorn; a spec file with one test can be cut from `<build dir>/spec_*.txt`
 (the `L` line plus the test's `T` ... `E` lines). Tracing installs a code
 hook, under which Unicorn loses CF across `rep` string instructions, so a
 traced state can differ where the untraced one passes; for the same reason

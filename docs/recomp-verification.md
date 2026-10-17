@@ -25,7 +25,10 @@ runs everything in about two minutes on eight cores.
   `adc`/`sbb`/`rcr` (CF consumers), and `setcc` + `pushfd` in a successor
   block (flags live across blocks, liveness). Flags an instruction leaves
   undefined are masked per instruction and, for shifts and rotates, per count
-  class; AF is never compared (not modelled).
+  class; AF is never compared (not modelled). After `pushfd` every other
+  EFLAGS bit is compared: Unicorn runs the code in user mode with Windows'
+  segment selectors, so `popfd` changes NT, AC and ID but neither IF nor
+  IOPL, as for the game.
 - x87: TOP, the stack registers Unicorn reports non-empty (exactly, as 80-bit
   values), the control word, and the status-word condition codes the
   instruction defines (C0-C3 after compares, `fxam` and `fprem`; C2 after
@@ -43,6 +46,10 @@ runs everything in about two minutes on eight cores.
   (anything but a whole function) that runs into Unicorn's limit.
   These are counted separately, and a test that compares no state fails
   unless it expects a trap (`tools/recomp/tests/README.md`).
+- Lifter warnings: the diagnostics the game build writes to
+  `*_warnings.txt`, for the test code. Flags read after a `div` (undefined,
+  and masked) and lift errors whose trap the test's known difference allows
+  are expected; any other warning fails the run.
 - Known differences (`tools/recomp/tests/known.py`): where the double model
   or the lifter differs by design, the test's entry allows exactly that
   difference and the driver checks it in every state: one x87 register
@@ -65,15 +72,15 @@ runs everything in about two minutes on eight cores.
 | Suite | What | Tests | States compared | Not compared |
 |---|---|---|---|---|
 | forms | every instruction form in the discovered code of both binaries, up to 6 of the game's encodings each | 19,669 | 681,265 | 143 |
-| edge | hand-written edge cases | 16,255 | 609,719 | 153 |
+| edge | hand-written edge cases | 16,299 | 611,831 | 153 |
 | sweep | every lifted integer instruction, all sizes and operand kinds, repeated/overlapping registers | 9,998 | 417,670 | 794 |
 | x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 2,439 | 72,368 | 0 |
 | blocks | real game basic blocks (4,000 sampled per default run) | 5,384 | 172,255 | 33 |
-| funcs | whole game functions with their callees (1,680 of the 1,751 that qualify; the other 71 only as callees) | 1,680 | 38,681 | 1,828 |
-| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,425 | 1,991,958 | 2,951 |
+| funcs | whole game functions with their callees (1,680 of the 1,751 that qualify; the other 71 only as callees) | 1,680 | 38,682 | 1,827 |
+| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,469 | 1,994,071 | 2,950 |
 
 "Not compared" counts states that trapped the same way on both sides
-(2,446, such as the #DE cases) or were inconclusive (505, all in funcs).
+(2,445, such as the #DE cases) or were inconclusive (505, all in funcs).
 Every test compares at least one state. Of the compared states, 8,389
 differ within a known difference's bound (`known.py`): 6,624 are the
 untranslated `shld`/`shrd r16` in the sweep, 1,715 x87 values held as
@@ -139,7 +146,8 @@ of every size including overflow and division by zero (both sides must trap);
 `repe`, `repne`, DF=0/1, overlapping `movs`; `xadd`/`cmpxchg`/`xchg`,
 locked and unlocked; high-byte arithmetic; `movzx`/`movsx`; `lea`
 wraparound; `cbw`/`cwde`/`cwd`/`cdq`; `sahf`/`lahf`; `clc`/`stc`/`cmc`;
-16-bit `pushf`/`popf`; `pushad`/`popad`; `enter`/`leave`; `xlat`;
+16-bit `pushf`/`popf`; `popfd`/`popf` of IF, IOPL, NT, AC and ID, and
+the CPU probes' ID and AC toggles; `pushad`/`popad`; `enter`/`leave`; `xlat`;
 `bswap`; lazily evaluated flags whose operands are overwritten before the
 consumer; two consumers of one compare in different blocks; `sbb`/`adc`
 idioms; `cmov`; `loop`/`loope`/`loopne`/`jecxz`; direct, register, memory
@@ -183,17 +191,22 @@ random state ends (`gen_funcs.NEEDS_RELATED_INPUTS`).
 
 **Static checks** (`python -m recomp.tests.assumptions`): game code that
 returns through a stack slot other than the one its caller's `call` wrote,
-functions that read flags on entry, consumers of undefined flags, and
-precision-control changes. Results are under "Game code and the design
-assumptions" below.
+functions that read flags on entry and consumers of undefined flags (with
+the recompiler's own flag liveness, `emit.analyze_flags`, so flags read
+through callees count), and precision-control changes. Most control words
+the game loads are computed, from the saved one or from the arguments of
+the CRT's `_control87`, so the check runs each function that loads one
+under Unicorn from random states, and its callers where the result depends
+on the inputs. Results are under "Game code and the design assumptions"
+below.
 
 ## Bugs found and fixed
 
-Fixes 1-7 came from the tests, 8-17 from a code review. Each fix was
+Fixes 1-7 and 18 came from the tests, 8-17 from a code review. Each fix was
 confirmed by re-running the tests (the repro tests fail with the original
 lifter and runtime and pass with the fixes), and the full game rebuilds with
 the final lifter. The golden-master check (`tools/tests/golden.sh`) gives the
-same hashes before and after fixes 8-17, and a headless session on the final
+same hashes before and after fixes 8-18, and a headless session on the final
 build loads the benchmark save, opens every advisor (F1-F11) and plays five
 turns without a trap.
 
@@ -349,6 +362,16 @@ turns without a trap.
     the FPU directly instead of through `fldcw`, which warned about 64-bit
     precision although code that saves the state restores it right away.
 
+18. **`popfd` changed IF and dropped NT** (`runtime/include/rc/guest.h`).
+    In user mode `popfd` leaves IF set and IOPL 0, and changes NT, AC and
+    ID; the runtime took IF from the popped value and dropped NT. Found once
+    the tester compared every EFLAGS bit with Unicorn in user mode (it ran
+    in ring 0, where `popfd` may clear IF, and compared only the arithmetic
+    flags and DF). In the game, the 286 check 0x6593e0 sets bits 12-15 with
+    `popf` and sees a 286 where none stick, which the runtime made it do;
+    it is part of the CPU-info code whose output nothing reads
+    (`docs/re/exe-os.md`, section 11).
+
 Not a bug, but a measured choice: `f2xm1` is `pow(2, x) - 1`
 (`tools/recomp/lift.py`). Its only use in the game is the CRT's `exp()` core
 (jgl 0x100578f0: `frndint`, `f2xm1`, `fld1; faddp`, `fscale`), where the
@@ -388,14 +411,20 @@ From `python -m recomp.tests.assumptions` and the function tests:
   0x10050180 (fix 1, handled for direct calls and tail jumps; reaching one
   indirectly would be a recompiler error, fix 9). The other
   functions that read flags on entry only save them with `pushfd` (CPU
-  feature probes toggling EFLAGS.ID, which is preserved).
+  feature probes toggling EFLAGS.ID and AC, which are preserved).
 - **x87 precision control.** The CRT's `floor`/`ceil` (0x66a5d8/0x66babe)
-  load 0x173F/0x1B3F (64-bit precision, round down/up) around `frndint`,
-  compares, loads and stores, which are exact in any precision; the runtime
-  warns once. jgl's `_adj_fdiv` (0x1005cf00, MSVC's Pentium FDIV workaround)
-  selects 64-bit precision but only runs on CPUs with the FDIV bug. Nothing
-  else changes precision; the rounding mode changes only around `fistp`
-  (`_ftol`) and `frndint`.
+  load 0x173F/0x1B3F (64-bit precision, round down/up) through `_control87`
+  (0x670a9d) around `frndint`, compares, loads and stores, which are exact
+  in any precision; the runtime warns once. jgl's `fabs` (0x10050270) loads
+  0x133F (64-bit precision) through its `_control87` (0x100573f0) around
+  clearing the sign bit with integer instructions, and its NaN handling.
+  jgl's `_adj_fdiv` (0x1005cf00, MSVC's Pentium FDIV workaround) selects
+  64-bit precision but only runs on CPUs with the FDIV bug. The other
+  `fldcw`/`frstor` sites restore a control word saved before (`_ftol`, the
+  CRT math functions' error paths, `fnsave`/`frstor` in jgl); where random
+  states do not reach them (the error paths) the check lists them as not
+  known statically. The rounding mode changes only around `fistp` (`_ftol`)
+  and `frndint`.
 - **Faults.** The compiler drops loads whose value is unused or cannot
   affect the result (the stack probes of `__chkstk`, 0x669020 and jgl
   0x10059ce0; `test [mem], reg` with a zero register), a shift or rotate of
@@ -460,7 +489,10 @@ first).
 counts it as #DE); an exception that stops emulation makes the next one a
 double fault unless the CPU context is restored; EFLAGS cannot be read back
 reliably after `uc_emu_start` (the snippets observe flags with `pushfd`);
-32-bit mode has no FS base register (FS is loaded from a GDT); with a code
+32-bit mode has no FS base register (FS is loaded from a GDT); Unicorn
+starts in ring 0, where `popfd` can clear IF, and QEMU takes the privilege
+level from SS, which a register write cannot load with a ring-3 selector,
+so the driver enters each snippet with an `iretd`; with a code
 hook installed (which Unicorn's own instruction limit uses), CF is lost
 across `rep` string instructions, so the driver's limit counts translation
 blocks instead.

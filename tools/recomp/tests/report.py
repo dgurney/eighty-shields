@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import random
 import struct
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from .harness import REG_NAMES, Test
 from .known import KNOWN, Known
@@ -56,8 +56,11 @@ def parse(out: list[str]):
     return lines["F"], lines["D"], lines["Z"], res
 
 
-def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, args, path: str) -> int:
+def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, args, path: str,
+          warnings: tuple[Counter, list[tuple[str, list[Test]]]]) -> int:
+    """Writes the report; returns the exit status."""
     fails, diffs, skipped, res = parse(out)
+    expected_warnings, unexpected_warnings = warnings
     missing = [t for t in tests if t.tid not in res]
 
     # tests, failing tests, tests that compared nothing, compared states, failing states, known differences,
@@ -136,6 +139,14 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
         summary.append("functions not called from the test wrapper (only tested as callees): " +
                        ", ".join(f"{why} ({n})" for why, n in sorted(info["funcs"].items())))
         summary.append("")
+    summary.append("lifter warnings: " + (", ".join(f"{why} ({n})" for why, n in sorted(expected_warnings.items()))
+                                          or "none") + f"; unexpected: {len(unexpected_warnings)}")
+    for w, users in unexpected_warnings[:20]:
+        summary.append(f"  unexpected lifter warning: {w}" + (f" (in {len(users)} tests, such as [{users[0].suite}] "
+                                                               f"{users[0].group} | {users[0].desc})" if users else ""))
+    if len(unexpected_warnings) > 20:
+        summary.append(f"  ... {len(unexpected_warnings) - 20} more")
+    summary.append("")
     if missing:
         summary.append(f"tests without a result (driver crash?): {len(missing)}")
     for kn, n in miscounted:
@@ -150,6 +161,13 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
         n = sum(res[t.tid][5] for t in ts)
         w(f"known: [{suite}] {g}: {len(ts)}/{groups_all[(suite, g)]} tests, {n} states -- {ts[0].known.reason}")
     w("")
+    if unexpected_warnings:
+        w("## unexpected lifter warnings")
+        for wl, users in unexpected_warnings:
+            w(f"  {wl}")
+            for t in users[:3]:
+                w(f"    test {t.tid}: [{t.suite}] {t.group} | {t.desc}")
+        w("")
     if uc_groups:
         w("Unicorn (QEMU) disagrees with the host CPU (states; the host CPU is the reference):")
         for (suite, g), n in sorted(uc_groups.items()):
@@ -207,4 +225,4 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     if len(shown) > 40:
         print(f"  ... {len(shown) - 40} more")
     print(f"report: {path}")
-    return 1 if groups_fail or groups_none or missing or miscounted else 0
+    return 1 if groups_fail or groups_none or missing or miscounted or unexpected_warnings else 0

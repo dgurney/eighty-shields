@@ -68,7 +68,12 @@ namespace {
 
 constexpr uint64_t kSpace = 0x100000000ull + 0x10000; // 4 GiB plus room for accesses that wrap
 constexpr uint32_t kMagic = 0x3FFFF000;               // return address: stops Unicorn
-constexpr uint32_t kGdt = 0x3FFFE000;                 // Unicorn only: descriptors for FS and SS
+constexpr uint32_t kGdt = 0x3FFFE000;                 // Unicorn only: descriptors, and the way into user mode
+constexpr uint32_t kUserEntry = kGdt + 0x800;          // iretd from the frame at kUserFrame
+constexpr uint32_t kUserFrame = kGdt + 0x810;
+// Windows' selectors (as lift.py's SEGREG reads them): user-mode code and
+// flat data, the TEB in FS, and a ring-0 stack for the way in.
+constexpr uint32_t kSelCs = 0x23, kSelData = 0x2B, kSelFs = 0x53, kSelSs0 = 0x18;
 // Every state runs under these limits, so code that does not end cannot hang
 // the run: Unicorn's in translation blocks, the lifted code's in CPU time.
 // Unicorn's own instruction limit is not used: the code hook it installs
@@ -523,7 +528,17 @@ Final run_unicorn(const Test& t, const State& s) {
 		uint32_t v = s.regs[k];
 		uc_reg_write(g_uc, kUcRegs[k], &v);
 	}
-	uint32_t eflags = 0x2;
+	// Snippets run in user mode, as the game does: popfd there cannot
+	// change IF or IOPL. Unicorn starts in ring 0, and QEMU takes the
+	// privilege level from SS, which a register write cannot load with a
+	// user-mode selector, so an iretd enters the snippet.
+	const uint32_t frame[5] = {t.entry, kSelCs, 0x202, s.regs[4], kSelData};
+	for (uint8_t* m : {g_lmem, g_umem}) {
+		m[kUserEntry] = 0xCF; // iretd
+		std::memcpy(m + kUserFrame, frame, sizeof frame);
+	}
+	uint32_t frame_esp = kUserFrame, eflags = 0x2;
+	uc_reg_write(g_uc, UC_X86_REG_ESP, &frame_esp);
 	uc_reg_write(g_uc, UC_X86_REG_EFLAGS, &eflags);
 	if (s.x87) {
 		uint16_t cw = s.cw, sw = s.sw, tag = s.tag;
@@ -547,7 +562,7 @@ Final run_unicorn(const Test& t, const State& s) {
 		return f;
 	}
 	g_in_unicorn = 1;
-	const uc_err err = uc_emu_start(g_uc, t.entry, kMagic, 0, 0);
+	const uc_err err = uc_emu_start(g_uc, kUserEntry, kMagic, 0, 0);
 	g_in_unicorn = 0;
 	uint32_t& eip = f.eip;
 	uc_reg_read(g_uc, UC_X86_REG_EIP, &eip);
@@ -812,22 +827,28 @@ void open_unicorn() {
 			die("uc_mem_map_ptr failed");
 	if (uc_mem_map_ptr(g_uc, kMagic, 0x1000, UC_PROT_ALL, g_umem + kMagic) != UC_ERR_OK) die("uc_mem_map_ptr failed");
 
-	// Unicorn has no FS base register in 32-bit mode: load FS (and a flat SS
-	// matching CPL 0) from a GDT.
+	// Unicorn has no FS base register in 32-bit mode: load FS from a GDT,
+	// which also holds the user-mode descriptors (run_unicorn).
 	auto desc = [](uint32_t base, uint32_t access) {
 		const uint64_t limit = 0xFFFFF;
 		return (limit & 0xFFFF) | (static_cast<uint64_t>(base & 0xFFFFFF) << 16) | (static_cast<uint64_t>(access) << 40) |
 		       (((limit >> 16) & 0xF) << 48) | (0xCull << 52) | (static_cast<uint64_t>(base >> 24) << 56);
 	};
-	const uint64_t gdt[4] = {0, desc(0, 0xF3), desc(g_fs_base, 0xF3), desc(0, 0x93)};
+	uint64_t gdt[kSelFs / 8 + 1] = {};
+	gdt[kSelSs0 / 8] = desc(0, 0x93); // ring-0 data
+	gdt[kSelCs / 8] = desc(0, 0xFB);  // user code
+	gdt[kSelData / 8] = desc(0, 0xF3);
+	gdt[kSelFs / 8] = desc(g_fs_base, 0xF3);
 	std::memcpy(g_umem + kGdt, gdt, sizeof gdt);
 	std::memcpy(g_lmem + kGdt, gdt, sizeof gdt);
 	if (uc_mem_map_ptr(g_uc, kGdt, 0x1000, UC_PROT_ALL, g_umem + kGdt) != UC_ERR_OK) die("uc_mem_map_ptr failed");
 	uc_x86_mmr gdtr{0, kGdt, sizeof gdt - 1, 0};
 	uc_reg_write(g_uc, UC_X86_REG_GDTR, &gdtr);
-	uint32_t fs = 0x13, ss = 0x18;
-	uc_reg_write(g_uc, UC_X86_REG_FS, &fs);
-	uc_reg_write(g_uc, UC_X86_REG_SS, &ss);
+	// Data segments must be user-mode ones before the iretd, which would
+	// clear them otherwise.
+	for (const auto& [reg, sel] : {std::pair{UC_X86_REG_SS, kSelSs0}, {UC_X86_REG_DS, kSelData},
+	                               {UC_X86_REG_ES, kSelData}, {UC_X86_REG_GS, kSelData}, {UC_X86_REG_FS, kSelFs}})
+		if (uc_reg_write(g_uc, reg, &sel) != UC_ERR_OK) die("cannot load a segment register");
 
 	// An exception that stops emulation is never delivered, so QEMU would
 	// treat the next one as a double fault; every run starts from this state.
