@@ -149,7 +149,8 @@ uint32_t read_pixel(const Surface& s, int32_t x, int32_t y) {
 }
 
 uint8_t nearest_index(const Bitmap& b, uint32_t cr) {
-	if ((cr >> 24) == 0x10 || (cr >> 24) == 0x01) return static_cast<uint8_t>(cr & 0xFF); // DIBINDEX / PALETTEINDEX
+	if (is_dibindex(cr)) return (cr & 0xFFFF) < 256 ? static_cast<uint8_t>(cr) : 0; // out of range: pixel 0, as in GDI
+	if ((cr >> 24) == 0x01) return static_cast<uint8_t>(cr & 0xFF);                    // PALETTEINDEX
 	const uint32_t rgb = colorref_to_rgb(cr);
 	int best = 0;
 	uint32_t best_d = UINT32_MAX;

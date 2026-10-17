@@ -344,7 +344,7 @@ HLE_API("gdi32", TextOutA, 5) {
 	else if (ha == 2) x -= width;
 
 	const bool to_index = !surf.screen && surf.bitmap->bpp == 8;
-	const uint32_t fg = colorref_to_rgb(dc->text_color);
+	const uint32_t fg = direct_rgb(dc->text_color);
 	const uint8_t fg_index = to_index ? nearest_index(*surf.bitmap, dc->text_color) : 0;
 	const Rect cell{x, baseline - fi->ascent, x + width, baseline + fi->descent};
 	const Rect area = cell.intersect(surf.clip);

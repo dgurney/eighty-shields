@@ -119,5 +119,11 @@ inline uint16_t rgb_to_rgb555(uint32_t c) {
 	return static_cast<uint16_t>((((c >> 19) & 31) << 10) | (((c >> 11) & 31) << 5) | ((c >> 3) & 31));
 }
 inline uint32_t colorref_to_rgb(uint32_t cr) { return ((cr & 0xFF) << 16) | (cr & 0xFF00) | ((cr >> 16) & 0xFF); }
+inline bool is_dibindex(uint32_t cr) { return (cr >> 16) == 0x10FF; }
+// 0x00RRGGBB of a COLORREF on a target without a colour table (16 bpp, the
+// screen). There a DIBINDEX selects pixel 0, black, whatever the index. jgl's
+// surface slot 44 sets DIBINDEX text colours on the game's 16-bpp DIBs, and
+// Windows draws that text black (Wine's DIB tests, hashed on Windows, cover it).
+inline uint32_t direct_rgb(uint32_t cr) { return is_dibindex(cr) ? 0 : colorref_to_rgb(cr); }
 
 } // namespace hle::gdi

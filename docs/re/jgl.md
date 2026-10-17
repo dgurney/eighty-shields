@@ -256,7 +256,7 @@ Surface layout (0x4d4 bytes):
 | 30 | 0x78 | 100026e0 | 1 | `SavePCX(basename)` (appends ".pcx"; 8 bpp only, else 0x17) |
 | 42 | 0xa8 | 10001e70 | 1 | `SelectFont(fontHandle)`: `SelectObject(hdc, (*fontHandle)->hfont)` |
 | 43 | 0xac | 10001ea0 | 0 | `SelectObject(hdc, GetStockObject(SYSTEM_FONT))` |
-| 44 | 0xb0 | 10001f10 | 1 | `SetTextColor(hdc, 0x10ff0000 \| (c & 0xffff))` = `DIBINDEX(c)` (palette-index colour, for 8 bpp DIBs) |
+| 44 | 0xb0 | 10001f10 | 1 | `SetTextColor(hdc, 0x10ff0000 \| (c & 0xffff))` = `DIBINDEX(c)` (palette-index colour, for 8 bpp DIBs; the exe also uses it on 16-bpp DIBs, where GDI draws pixel 0, black, §5.3) |
 | 45 | 0xb4 | 10001ed0 | 3 | `SetTextColor(hdc, RGB(r, g, b))` (bytes) |
 | 46 | 0xb8 | 10001f40 | 4 | `TextOutA(hdc, x, y, str, len)` |
 | 47 | 0xbc | 10002710 | 1 | set colour key (+0x4d0) |
@@ -362,6 +362,13 @@ pixel data, +0x18 flags (bit0 = row-trimmed), +0x1c row table, +0x20 bpp, +0x24 
 Layout (0x820 bytes): +0x0c `PALETTEENTRY[256]` (R,G,B,flags); +0x40c `u16[256]` RGB555 LUT; +0x60c `u16[256]`
 RGB565 LUT; +0x80c owner; +0x810 serial number (random non-zero 16-bit value, regenerated on every change from
 an LCG seeded with `QueryPerformanceCounter`); +0x814 serial the LUTs were built for; +0x818 LARGE_INTEGER.
+
+Each new serial is one LCG step from the counter's low dword (1003cc80), and the LUTs are rebuilt (1003cce0) only
+when the serial differs from +0x814. Two changes within one counter tick therefore keep the first change's LUTs.
+The exe hits this for every map border edge: it constructs a temporary palette (`InitDefault`, the grey ramp) and
+then `SetRGB`s the civilization's colours into it. With the same count both times the edge draws its colour
+pixels through the grey ramp, as greys like (64,64,64). The HLE's counter advances in whole microseconds,
+which the recompiled code often fits both reads into, so some edges of the map borders come out grey.
 
 | # | Off | Target | Args | Function |
 |---|---|---|---|---|
@@ -657,7 +664,11 @@ Underline uses the font's post-table underline position/thickness.
   1. `SelectFont`: `SelectObject(surfDC, hfont)`,
   2. colour: for 16-bpp targets the exe converts its colour to R,G,B bytes and uses slot 45
      `SetTextColor(RGB(r,g,b))`; slot 44 `SetTextColor(DIBINDEX(i))` is used for 8-bpp targets without a palette
-     (exe text routine `exe:0x00611fe0`),
+     (exe text routine `exe:0x00611fe0`). It is also used on 16-bpp targets when the exe's palette wrapper
+     `exe:0x00b65158` has no jgl palette, which is the usual case in menus and dialogs: `DIBINDEX(0)` for
+     headings ("CHOOSE YOUR WORLD", "CIVILOPEDIA"), `DIBINDEX(0xff)` for tooltips. A DIB without a colour table
+     has nothing to index, and GDI then draws pixel 0 for any DIBINDEX, so this text is black (Wine's DIB tests,
+     whose hashes were recorded on Windows, check this for 16-bpp DIBs),
   3. `TextOutA(surfDC, x, y_baseline, str, len)` - background mode TRANSPARENT and `TA_BASELINE|TA_LEFT` were
      set at surface creation, so (x, y) is the left end of the **baseline**; the clip region from `SetClip`
      applies,
