@@ -3,6 +3,8 @@
 Read `docs/ARCHITECTURE.md` first, then `docs/ROADMAP.md`. Reverse-engineering
 specs are in `docs/re/` (`jgl.md`, `sound.md`, `exe-os.md`); subsystem docs are in
 `docs/*.md`.
+Bugs and review findings are tracked as GitHub issues (`gh issue list`), not in
+the docs.
 
 ## Ground rules
 - Game logic must stay exactly the original's. Never "fix" game behaviour in the

@@ -55,7 +55,7 @@ of 172,288 states). The known-difference list (`report.py`) matches whole
 groups by name, and some entries are broad enough to hide real bugs: planted
 bugs in `fild m64` sign handling, x87 constants, `fxam`, the `fsin`/`fcos`
 range check, `fptan`, `fsincos` and entry-flag publishing at tail jumps all
-passed. Until that is fixed (`docs/ROADMAP.md`), a clean run is not proof
+passed. Until that is fixed (issues #2 and #3), a clean run is not proof
 for x87 special values or those paths.
 
 Besides the default run, two longer campaigns ran with 160 states per test,

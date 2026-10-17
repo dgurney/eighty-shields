@@ -32,49 +32,6 @@
 | 5 | macOS port (Metal via SDL_GPU, Apple Silicon) | |
 | 6 | Readable source: progressive decompilation | later |
 
-## Open review items
-
-Found by independent reviews and deliberately left for later. None affects the
-game on any path the benchmark and test sessions exercise.
-
-Differential tester (`tools/recomp/tests`):
-- The known-difference list (`report.py`) classifies whole groups by name, and
-  some entries (x87 constants, `fild m64`, rounding modes, "special values",
-  transcendentals) hide real bugs: planted bugs there passed. Compare TOP, C2,
-  tags and integer results exactly with a tolerance only on libm results, split
-  NaN/inf/zero cases from exponent-range ones, give `fild` values above 2^53
-  their own group, and classify each failing test on its own.
-- Inconclusive and both-trapped states count as passes; count compared,
-  failed and inconclusive states separately and fail tests that compared none.
-- Entry-flag publishing at tail and conditional tail jumps, and flag returns
-  through tail calls, have no tests.
-- `blocks.pickle`/`funcs.pickle` are reused without a stamp; only function
-  tests have a time limit; lifter warnings are collected but never read; the
-  harness rebuilds objects only when `guest.h` changes, not other headers.
-
-Recompiler (no instances in the current binaries, so latent):
-- jgl's CRT `exp` helper (0x1005760e) pops its own return address for huge
-  arguments; the lifted code then continues with esp 4 bytes too high. Make it
-  a trap (the `pop` at 0x100575c0, or an esp check at the rets 0x100575e2 and
-  0x100577ca).
-- The switch-bound walk doesn't stop at join points (e.g. exe 0x00518b3f), and
-  a tracked memory slot isn't invalidated by non-`mov` writes or base-register
-  changes.
-- A self-recursive `call` in a flag-entry function would publish stale flags;
-  flags read after an indirect call are only a warning (make it an error).
-- Text-like dwords rejected as entries are also left out of `code_pointers`,
-  so the indirect-reach check for flag-entry functions can't see them.
-- `fscale` and `fxtract` special values (infinities, NaN) differ from the x87.
-- `trapcc` and "call to unknown target" traps are missing from the warnings
-  files; a few guards and `.get` defaults in `cfg.py`/`lift.py` can't fire.
-
-Platform layer:
-- Each overlay test run leaves an empty lock file in `XDG_RUNTIME_DIR`.
-- In an overlay, a deleted and recreated file takes the deleted install
-  file's spelling.
-- DeleteCriticalSection of a section another thread holds is fatal; Windows
-  tolerates it if the section is never used again.
-
 ## Toward readable source (phase 6)
 
 The recompiled code is correct but unreadable: one C++ function per original
