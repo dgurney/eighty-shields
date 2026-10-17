@@ -420,6 +420,47 @@ class Edge:
         lines += [f"{dflt}:", "mov ecx, 99", "ret", ".p2align 2", f"{tbl}:"] + [f".long {c}" for c in cases]
         self.add(Snippet(lines), "switch table", "jmp [eax*4+table]",
                  StateGen([c_reg(EAX, lambda rng: rng.choice((0, 1, 2, 3, 4, 5, 0xFFFFFFFF)))]))
+        # Switches with a compare that does not bound the index on every path
+        # to the jump: all four entries of the table are reachable. Each body
+        # gets the table and default labels and ends in the jump.
+        a = hb(A)
+
+        def join(tbl, dflt):
+            disp, other = T.label("disp"), T.label("other")
+            return ["test ebx, ebx", f"jnz {other}", "cmp eax, 1", f"ja {dflt}", f"{disp}:",
+                    f"jmp dword ptr [eax*4+{tbl}]", f"{other}:", "and eax, 3", f"jmp {disp}"]
+
+        def slot_write(*write):
+            return lambda tbl, dflt: [f"mov dword ptr [{a}], eax", f"cmp dword ptr [{a}], 1", f"ja {dflt}", *write,
+                                      f"mov ecx, dword ptr [{a}]", f"jmp dword ptr [ecx*4+{tbl}]"]
+
+        def base_write(tbl, dflt):
+            return ["and eax, 3", "mov dword ptr [esi], eax", "mov dword ptr [esi+4], 0", "cmp dword ptr [esi+4], 1",
+                    f"ja {dflt}", "sub esi, 4", "mov ecx, dword ptr [esi+4]", f"jmp dword ptr [ecx*4+{tbl}]"]
+
+        def push(tbl, dflt):
+            return ["and eax, 3", "mov dword ptr [esp+4], eax", "mov dword ptr [esp+8], 0", "cmp dword ptr [esp+8], 1",
+                    f"ja {dflt}", "push ebx", "mov ecx, dword ptr [esp+8]", f"jmp dword ptr [ecx*4+{tbl}]"]
+
+        index = c_reg(EAX, lambda rng: rng.choice((0, 1, 2, 3, 4, 5, 0xFFFFFFFF)))
+        switches = [
+            ("cmp on one path to a join", join, [c_reg(EBX, lambda rng: rng.choice((0, 1)))], False),
+            ("inc [slot] after cmp", slot_write(f"inc dword ptr [{a}]"), [], False),
+            ("add [slot], 2 after cmp", slot_write(f"add dword ptr [{a}], 2"), [], False),
+            ("pop [slot] after cmp", slot_write("push 3", f"pop dword ptr [{a}]"), [], True),
+            ("mov [slot], imm after cmp", slot_write(f"mov dword ptr [{a}], 3"), [], False),
+            ("base register changed after cmp", base_write, [c_ptr(MemOp(ESI, None, 1, 0, 8, "ds"))], False),
+            ("push after cmp [esp+8]", push, [], True),
+        ]
+        for desc, body, gen, stack in switches:
+            tbl, dflt, done = T.label("tbl"), T.label("def"), T.label("done")
+            cases = [T.label("c") for _ in range(4)]
+            lines = ["popfd"] + T.save_esp(stack) + body(tbl, dflt)
+            for k, c in enumerate(cases):
+                lines += [f"{c}:", f"mov edx, {k + 10}", f"jmp {done}"]
+            lines += [f"{dflt}:", "mov edx, 99", f"{done}:"] + T.restore_esp(stack) + ["ret", ".p2align 2", f"{tbl}:"]
+            lines += [f".long {c}" for c in cases] + [".long 0"]
+            self.add(Snippet(lines), "switch bound", desc, StateGen([index] + gen))
 
     def generate(self) -> list[Test]:
         for f in (self.shifts, self.double_shifts, self.muldiv, self.bits, self.strings, self.atomics,

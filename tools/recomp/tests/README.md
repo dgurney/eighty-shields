@@ -40,7 +40,8 @@ initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
 - `edge` (`gen_edge.py`): hand-written edge cases (counts, multiply/divide
   overflow and #DE, bit tests with far offsets, string instructions with
   `rep` and DF=1, atomics, high-byte registers, lazy flags whose operands
-  change before use, calls, `ret n`, loops, switch tables, flags returned by
+  change before use, calls, `ret n`, loops, switch tables, also ones whose
+  bounding compare does not hold on every path to the jump, flags returned by
   or passed into callees, also a recursive one).
 - `sweep` (`gen_sweep.py`): every integer instruction the lifter translates
   in every operand size and kind, including encodings the game never uses,
@@ -61,9 +62,9 @@ initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
 .venv/bin/python -m recomp.tests.unit
 ```
 
-checks function discovery, the recompiler's diagnostics (warnings and
-metadata errors) and the checks on flags passed between functions on small
-synthetic images; it needs no game files or toolchain.
+checks function discovery, switch-table bounds, the recompiler's diagnostics
+(warnings and metadata errors) and the checks on flags passed between
+functions on small synthetic images; it needs no game files or toolchain.
 
 ## Static checks
 

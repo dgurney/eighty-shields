@@ -29,6 +29,7 @@ _INFO = ix.InstructionInfoFactory()
 
 _REG32 = {getattr(ix.Register, n): ix.RegisterInfo(getattr(ix.Register, n)).full_register32
           for n in dir(ix.Register) if n.isupper()}
+_WRITE = {ix.OpAccess.WRITE, ix.OpAccess.READ_WRITE, ix.OpAccess.COND_WRITE, ix.OpAccess.READ_COND_WRITE}
 
 
 def _printable(b: bytes) -> bool:
@@ -194,6 +195,7 @@ class Program:
         branch_info: dict[int, tuple] = {}
         calls: set[int] = set()
         traps: list[str] = []
+        switch_warnings: list[str] = []  # from the last resolution, which saw all the code
         work = [entry]
         seen = set()
         while work:
@@ -267,23 +269,17 @@ class Program:
                     va = ins.next
                     continue
                 if fc == F.INDIRECT_BRANCH:
-                    # Ghidra's value-range analysis is sometimes too narrow
-                    # (it missed `sete; add edx, 2` indexing), so always add
-                    # what the table itself holds.
-                    targets = list(dict.fromkeys((self.switch.get(va) or []) + (self.resolve_switch(ins, insns) or [])))
-                    if targets:
-                        internal = [t for t in targets if not (t != entry and self.is_boundary(t))]
-                        for t in internal:
-                            leaders.add(t)
-                            work.append(t)
-                        branch_info[va] = ("jmpi", targets)
-                    else:
-                        branch_info[va] = ("jmpi", None)
+                    branch_info[va] = ("jmpi", None)  # resolved once the worklist is empty
                     break
                 # INTERRUPT (int3/int n), EXCEPTION (ud2/invalid), far branches...
                 branch_info[va] = ("trap", None)
                 traps.append(f"{mn} at {va:08x}")
                 break
+            if not work:
+                switch_warnings = self._resolve_switches(entry, insns, leaders, branch_info, work)
+
+        # Functions are built twice (see discover).
+        self.warnings += [w for w in switch_warnings if w not in self.warnings]
 
         # Instructions following a terminator start a new block.
         for va, (kind, _) in branch_info.items():
@@ -340,42 +336,86 @@ class Program:
             trap_reasons=traps,
         )
 
-    def resolve_switch(self, ins: Insn, insns: dict[int, Insn]) -> list[int] | None:
-        """Resolve `jmp [reg*4+table]` switch dispatches Ghidra missed.
+    def _resolve_switches(self, entry: int, insns: dict[int, Insn], leaders: set[int], branch_info: dict[int, tuple],
+                          work: list[int]) -> list[str]:
+        """Resolve the computed jumps of a function being built, queue their
+        new internal targets and return the warnings. A bound is searched for
+        only back to the nearest branch target, so new branch targets (a
+        switch's own too) can only shorten a search: a later call finds more
+        targets for a switch, never fewer."""
+        joins = {entry}
+        for kind, arg in branch_info.values():
+            if kind in ("jmp", "jcc"):
+                joins.add(arg)
+            elif kind == "jmpi" and arg:
+                joins.update(arg)
+        warnings = []
+        for va, (kind, old) in list(branch_info.items()):
+            if kind != "jmpi":
+                continue
+            # Ghidra's value-range analysis is sometimes too narrow (it missed
+            # `sete; add edx, 2` indexing), so always add what the table
+            # itself holds.
+            old = old or []
+            table, short = self.resolve_switch(insns[va], insns, joins)
+            if short:
+                warnings.append(f"switch at {va:08x}: table shorter than its bound")
+            targets = list(dict.fromkeys(old + (self.switch.get(va) or []) + table))
+            for t in targets[len(old):]:
+                if not (t != entry and self.is_boundary(t)):
+                    leaders.add(t)
+                    work.append(t)
+            branch_info[va] = ("jmpi", targets or None)
+        return warnings
+
+    def resolve_switch(self, ins: Insn, insns: dict[int, Insn], joins: set[int]) -> tuple[list[int], bool]:
+        """Resolve a `jmp [reg*4+table]` switch dispatch Ghidra missed: its
+        targets, and whether a bound was found that the table is shorter than.
 
         The bound comes from a `cmp x, N` in the straight-line code just
         before the jump, where x is the index register or a register or stack
         slot the index was copied from (debug builds compare the spilled
-        index). Without one, entries are read for as long as they are valid
-        code addresses.
+        index). The search stops at a branch target or the function entry
+        (`joins`), since other paths need not pass the compare, and at any
+        other write to x: for a memory x, at any memory write (which could
+        alias it) or write to its address registers. Without a bound, entries
+        are read for as long as they are valid code addresses, which is a
+        superset of any bounded read.
         """
         i = ins.i
         if not (i.op_kind(0) == ix.OpKind.MEMORY and i.memory_index_scale == 4
                 and i.memory_base == ix.Register.NONE and i.memory_index != ix.Register.NONE):
-            return None
+            return [], False
         table = i.memory_displacement & 0xFFFFFFFF
         if not self.img.contains(table):
-            return None
+            return [], False
         by_next = {p.next: p for p in insns.values()}
-        index = {i.memory_index}  # 32-bit registers and memory operands holding the index
+        loc = i.memory_index  # a 32-bit register or memory operand holding the index
         bound = None
         va = ins.ip
         for _ in range(16):
+            if va in joins:
+                break
             prev = by_next.get(va)
             if prev is None or prev.i.flow_control not in (F.NEXT, F.CONDITIONAL_BRANCH):
                 break
             pi = prev.i
             dst = _location(pi, 0)
-            if prev.mn == "cmp" and dst in index \
+            if prev.mn == "cmp" and dst == loc \
                     and pi.op1_kind in (ix.OpKind.IMMEDIATE8TO32, ix.OpKind.IMMEDIATE32):
                 bound = pi.immediate(1) & 0xFFFFFFFF
                 break
-            if prev.mn == "mov" and dst in index and _location(pi, 1) is not None:
-                index = (index - {dst}) | {_location(pi, 1)}
-            elif {_REG32[r.register] for r in _INFO.info(pi).used_registers()
-                  if r.access in (ix.OpAccess.WRITE, ix.OpAccess.READ_WRITE, ix.OpAccess.COND_WRITE,
-                                  ix.OpAccess.READ_COND_WRITE)} & index:
-                break  # the index is computed here (e.g. loaded from a byte table)
+            if prev.mn == "mov" and dst == loc and _location(pi, 1) is not None:
+                loc = _location(pi, 1)
+            else:
+                info = _INFO.info(pi)
+                written = {_REG32[r.register] for r in info.used_registers() if r.access in _WRITE}
+                if isinstance(loc, tuple):
+                    if any(m.access in _WRITE for m in info.used_memory()) \
+                            or written & ({loc[1], loc[2]} - {ix.Register.NONE}):
+                        break
+                elif loc in written:
+                    break  # the index is computed here (e.g. loaded from a byte table)
             va = prev.ip
         limit = bound + 1 if bound is not None and bound < 4096 else 4096
         targets = []
@@ -386,9 +426,7 @@ class Program:
             if not self.img.is_code(t) or self.decode(t) is None:
                 break
             targets.append(t)
-        if bound is not None and len(targets) != limit:
-            self.warnings.append(f"switch at {ins.ip:08x}: table shorter than its bound")
-        return targets or None
+        return targets, bound is not None and len(targets) != limit
 
     # -- whole-program discovery -----------------------------------------
 

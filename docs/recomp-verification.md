@@ -140,11 +140,11 @@ assumptions" below.
 
 ## Bugs found and fixed
 
-Fixes 1-7 came from the tests, 8-18 from a code review. Each fix was
+Fixes 1-7 came from the tests, 8-19 from a code review. Each fix was
 confirmed by re-running the tests (the repro tests fail with the original
 lifter and runtime and pass with the fixes), and the full game rebuilds with
 the final lifter. The golden-master check (`tools/tests/golden.sh`) gives the
-same hashes before and after fixes 8-18, and a headless session on the final
+same hashes before and after fixes 8-19, and a headless session on the final
 build loads the benchmark save, opens every advisor (F1-F11) and plays five
 turns without a trap.
 
@@ -321,6 +321,27 @@ turns without a trap.
     (158 exe values, none a flag-entry function), so a real pointer in a
     `{char name[4]; fn}` table is seen. `python -m recomp.tests.unit` covers
     the error, the warning and the text-like pointer.
+
+19. **Switch-table bounds could still come from another path or slot**
+    (`cfg.py`; the game's generated code is unchanged). After fix 15,
+    `resolve_switch` still walked back across join points, so a compare on
+    one path bounded every path: exe 0x00518b3f (in 0x005188b0) is entered
+    from four other blocks and took its bound from the `cmp esi, 0Ah; ja` on
+    one of them. And the tracked slot survived writes other than `mov` from
+    a location (`inc [slot]`, `add [slot], 1`, `pop [slot]`,
+    `mov [slot], imm`) and changes to its address registers (a `push`
+    between `cmp [esp+8], N` and `mov ecx, [esp+8]`). A bound that is too
+    small drops real cases, which trap at run time. The search now stops at
+    any branch target and at the function entry, and at any memory write
+    (it could alias the slot) or write to the slot's address registers while
+    a memory slot is tracked. Switch tables are resolved once the rest of
+    the function is decoded and again whenever new targets appear, since a
+    switch target is a join point for another switch. Two exe switches lost
+    their bound (0x518b3f and 0x5ee4fa, whose loop back to the jump also
+    compares); both tables end after their last entry, so neither gained a
+    target. `gen_edge.py` has a differential test for each case (all fail
+    with the old search), and `python -m recomp.tests.unit` checks that
+    valid bounds are still found.
 
 Not a bug, but a measured choice: `f2xm1` is `pow(2, x) - 1`
 (`tools/recomp/lift.py`). Its only use in the game is the CRT's `exp()` core

@@ -110,6 +110,57 @@ class FlagPassing(unittest.TestCase):
         self.assertNotIn(READER, prog.scanned)
 
 
+CASES = [TEXT + 0x40 + k for k in range(4)]  # four `ret`s
+TABLE, TABLE2 = DATA + 0x20, DATA + 0x40
+
+
+def switch_image(code: bytes, extra: dict[int, bytes] | None = None) -> Image:
+    """`code` at TEXT and a table of the four CASES at TABLE, then a zero."""
+    return image({TEXT: code, CASES[0]: b"\xc3" * 4, TABLE: struct.pack("<5I", *CASES, 0), **(extra or {})})
+
+
+def switch_targets(prog: Program, jmp: int) -> list[int]:
+    fn = prog.build_function(TEXT)
+    return next(b.switch for b in fn.blocks.values() if b.insns and b.last.ip == jmp)
+
+
+class SwitchBound(unittest.TestCase):
+    def test_register_bound(self):
+        # cmp eax, 1; ja +7; jmp [eax*4+TABLE]; ret
+        code = b"\x83\xf8\x01\x77\x07\xff\x24\x85" + struct.pack("<I", TABLE) + b"\xc3"
+        self.assertEqual(switch_targets(Program(switch_image(code), metadata()), TEXT + 5), CASES[:2])
+
+    def test_spilled_index_bound(self):
+        # mov [ebp-0Ch], ecx; cmp dword ptr [ebp-0Ch], 1; ja +10; mov edx, [ebp-0Ch]; jmp [edx*4+TABLE]; ret
+        code = (b"\x89\x4d\xf4\x83\x7d\xf4\x01\x77\x0a\x8b\x55\xf4\xff\x24\x95" + struct.pack("<I", TABLE)
+                + b"\xc3")
+        self.assertEqual(switch_targets(Program(switch_image(code), metadata()), TEXT + 12), CASES[:2])
+
+    def test_memory_write_between(self):
+        # As above with mov [ebp-10h], eax after the ja, which could alias the slot.
+        code = (b"\x89\x4d\xf4\x83\x7d\xf4\x01\x77\x0d\x89\x45\xf0\x8b\x55\xf4\xff\x24\x95" + struct.pack("<I", TABLE)
+                + b"\xc3")
+        self.assertEqual(switch_targets(Program(switch_image(code), metadata()), TEXT + 15), CASES)
+
+    def test_join_from_another_switch(self):
+        # 0: test ebx, ebx; 2: jnz 16; 4: cmp ecx, 1; 7: ja 23; 9: jmp [ecx*4+TABLE];
+        # 16: jmp [eax*4+TABLE2]; 23: ret. TABLE2 holds 7 (the ja), so the
+        # first switch's compare is not on every path, though no direct
+        # branch targets the ja.
+        code = (b"\x85\xdb\x75\x0c\x83\xf9\x01\x77\x0e\xff\x24\x8d" + struct.pack("<I", TABLE)
+                + b"\xff\x24\x85" + struct.pack("<I", TABLE2) + b"\xc3")
+        prog = Program(switch_image(code, {TABLE2: struct.pack("<2I", TEXT + 7, 0)}), metadata())
+        self.assertEqual(switch_targets(prog, TEXT + 9), CASES)
+        self.assertEqual(switch_targets(prog, TEXT + 16), [TEXT + 7])
+
+    def test_table_shorter_than_bound(self):
+        # cmp eax, 5; ja +7; jmp [eax*4+TABLE]; ret: warned once, although discovery builds functions twice.
+        code = b"\x83\xf8\x05\x77\x07\xff\x24\x85" + struct.pack("<I", TABLE) + b"\xc3"
+        prog = Program(switch_image(code), metadata())
+        self.assertEqual(warnings_of(prog), [f"switch at {TEXT + 5:08x}: table shorter than its bound"])
+        self.assertEqual(switch_targets(prog, TEXT + 5), CASES)
+
+
 class Metadata(unittest.TestCase):
     def test_entry_outside_code(self):
         with self.assertRaisesRegex(RecompileError, f"entry {NOT_CODE:08x} is not in a code section"):
