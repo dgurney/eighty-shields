@@ -85,12 +85,10 @@ HLE_API("kernel32", LeaveCriticalSection, 1) {
 
 // ------------------------------------------------------------ interlocked
 
-HLE_API("kernel32", InterlockedIncrement, 1) {
-	return __atomic_add_fetch(rc::gptr<uint32_t>(A(0)), 1u, __ATOMIC_SEQ_CST);
-}
-HLE_API("kernel32", InterlockedDecrement, 1) {
-	return __atomic_sub_fetch(rc::gptr<uint32_t>(A(0)), 1u, __ATOMIC_SEQ_CST);
-}
+// The guest's locked-instruction helpers, which also handle unaligned
+// operands on hosts that fault on them.
+HLE_API("kernel32", InterlockedIncrement, 1) { return rc::atomic_fetch_add32(rc::mem(), A(0), 1) + 1; }
+HLE_API("kernel32", InterlockedDecrement, 1) { return rc::atomic_fetch_sub32(rc::mem(), A(0), 1) - 1; }
 // ------------------------------------------------------------------ sleep
 
 HLE_API("kernel32", Sleep, 1) {

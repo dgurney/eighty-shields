@@ -27,7 +27,9 @@ not listed as a known difference (`report.py`, `KNOWN`).
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
 `--instances N`, `--filter REGEX` (on test group or description), `-j N`
-(compile and run jobs, default 8).
+(compile and run jobs, default 8), `-D NAME=VALUE` (a preprocessor
+definition for all compiled code; `-D RC_HOST_ALIGNED_ATOMICS_ONLY=1` runs
+ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
 
 ## Suites
 
@@ -39,9 +41,9 @@ initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
   classes (0, 1, below/at/above the operand width, 32 and up).
 - `edge` (`gen_edge.py`): hand-written edge cases (counts, multiply/divide
   overflow and #DE, bit tests with far offsets, string instructions with
-  `rep` and DF=1, atomics, high-byte registers, lazy flags whose operands
-  change before use, calls, `ret n`, loops, switch tables, flags returned by
-  or passed into callees).
+  `rep` and DF=1, atomics, also on unaligned addresses, high-byte registers,
+  lazy flags whose operands change before use, calls, `ret n`, loops, switch
+  tables, flags returned by or passed into callees).
 - `sweep` (`gen_sweep.py`): every integer instruction the lifter translates
   in every operand size and kind, including encodings the game never uses,
   with register operands that repeat or share a register (`xadd eax, eax`,
@@ -49,7 +51,8 @@ initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
 - `x87` (`gen_x87.py`): every load/store format, arithmetic in all operand
   forms, compares feeding `fnstsw`/`sahf`/`test ah`, `fist`/`frndint` in all
   rounding modes, constants, transcendentals, control/environment
-  instructions, compiled-code sequences (`_ftol`, the CRT's `exp()` core).
+  instructions, compiled-code sequences (`_ftol`, the CRT's `exp()` core),
+  NaN bit patterns (propagation, real indefinite, signs) compared exactly.
 - `blocks` (`gen_blocks.py`): straight-line runs of real game basic blocks.
 - `funcs` (`gen_funcs.py`): whole game functions (with every function they
   call) that need no imports, switch tables or indirect calls, run with their

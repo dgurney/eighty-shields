@@ -7,6 +7,7 @@ the reference where QEMU's x87 emulation is inexact."""
 
 from __future__ import annotations
 
+import math
 import random
 import struct
 
@@ -40,6 +41,30 @@ def c_mem(addr: int, kind: str, special: bool = False, gen=None):
     def f(rng, st):
         st.write(addr, gen(rng) if gen else mem_value(rng, kind, special))
     return f
+
+
+QUIET = 1 << 51
+
+
+def nan_bits(rng: random.Random) -> int:
+    """A quiet double NaN: either sign, real indefinite's significand or a
+    random payload (small ones often, so two operands tie)."""
+    sign = rng.getrandbits(1) << 63
+    frac = 0 if rng.random() < 0.25 else rng.getrandbits(51) if rng.random() < 0.5 else rng.getrandbits(3)
+    return sign | (0x7FF << 52) | QUIET | frac
+
+
+def nan_operand(rng: random.Random) -> int:
+    """Mostly NaNs, plus the values invalid operations need (infinities,
+    zeros) and small integers, whose arithmetic is exact."""
+    r = rng.random()
+    if r < 0.55:
+        return nan_bits(rng)
+    if r < 0.75:
+        return dbits(rng.choice((math.inf, -math.inf)))
+    if r < 0.85:
+        return dbits(rng.choice((0.0, -0.0)))
+    return dbits(float(rng.randint(-9, 9)))
 
 
 def half_values(rng: random.Random) -> float:
@@ -363,9 +388,84 @@ class X87:
         self.add("80-bit spill", [f"fstp tbyte ptr [{hb(a)}]", "fld1", f"fld tbyte ptr [{hb(a)}]", "fmulp"],
                  depth=(1, 7))
 
+    @staticmethod
+    def nan_stack(need, one_nan=False, values=nan_operand, push=0):
+        """A stack of need..8-push registers, ST(0)..ST(need-1) from
+        `values`; ST(1) is now and then ST(0) with
+        the other sign (equal significands). one_nan: at least one operand
+        is a NaN, so the result is a propagated NaN, not a libm value.
+        Register NaNs are quiet: the model's loads quiet signalling NaNs."""
+        base = x87_state(need, 8 - push)
+
+        def f(rng, st):
+            base(rng, st)
+            cw, sw, tag, regs = st.x87
+            top = (sw >> 11) & 7
+            for k in range(need):
+                regs[(top + k) & 7] = values(rng)
+            if need >= 2 and rng.random() < 0.2:
+                regs[(top + 1) & 7] = regs[top] ^ (1 << 63)
+            if one_nan:
+                regs[(top + rng.randrange(need)) & 7] = nan_bits(rng)
+        return f
+
+    def nans(self):
+        """NaN bit patterns, compared exactly: the x87's propagation rules
+        (the larger significand, then the positive sign), the default NaN
+        (real indefinite) of invalid operations, and the sign through loads,
+        stores, fchs, fabs and fxam. Signalling NaNs only reach the model's
+        registers as memory operands, where QEMU quiets them before choosing
+        (the x87 prefers the quiet operand) and does not quiet them on load;
+        guest_test checks those cases."""
+        for op in ("fadd", "fsub", "fsubr", "fmul", "fdiv", "fdivr"):
+            self.add("NaN propagation: arithmetic", [f"{op} st, st(1)"], native=f"{op} st, st(1)",
+                     x87gen=self.nan_stack(2))
+            self.add("NaN propagation: arithmetic", [f"{op}p st(1), st"], native=f"{op}p st(1), st",
+                     x87gen=self.nan_stack(2))
+            for ptr, fmt in (("qword", "<Q"), ("dword", "<I")):
+                def mem(rng, fmt=fmt):
+                    v = nan_operand(rng)
+                    if fmt == "<I":
+                        v = struct.unpack("<I", struct.pack("<f", struct.unpack("<d", struct.pack("<Q", v))[0]))[0]
+                    return struct.pack(fmt, v)
+                self.add("NaN propagation: arithmetic with memory", [f"{op} {ptr} ptr [{hb(M1)}]"],
+                         [c_mem(M1, "", gen=mem)], x87gen=self.nan_stack(1))
+        for op in ("fsqrt", "fchs", "fabs", "frndint", "fxtract"):
+            self.add("NaN propagation: one operand", [op], native=op,
+                     x87gen=self.nan_stack(1, push=op == "fxtract"))
+        for op in ("f2xm1", "fsin", "fcos", "fptan", "fsincos"):
+            self.add("NaN propagation: one operand", [op], native=op,
+                     x87gen=self.nan_stack(1, one_nan=True, push=op in ("fptan", "fsincos")))
+        self.add("NaN propagation: fxam sign", ["fxam"], native="fxam", sw_mask=SW_ALL_CC, x87gen=self.nan_stack(1))
+        for op in ("fscale", "fprem", "fprem1", "fpatan", "fyl2x", "fyl2xp1"):
+            self.add("NaN propagation: two operands", [op], native=op, x87gen=self.nan_stack(2, one_nan=True))
+        # Invalid operations whose operands are not NaNs.
+        neg = lambda rng: dbits(rng.choice((-1.0, -2.5, -math.inf)))
+        inf = lambda rng: dbits(rng.choice((math.inf, -math.inf)))
+        for op in ("fsqrt", "fyl2x"):
+            self.add("NaN propagation: invalid operation", [op], native=op, x87gen=self.nan_stack(2, values=neg))
+        for op in ("fsin", "fcos", "fptan", "fsincos", "fprem", "fprem1"):
+            self.add("NaN propagation: invalid operation", [op], native=op,
+                     x87gen=self.nan_stack(2, values=inf, push=1))
+        # Stores and loads keep the sign and the payload; 80-bit stores only
+        # sign, exponent and the top two significand bits (the model's
+        # registers hold double payloads).
+        self.add("NaN propagation: stores", [f"fst qword ptr [{hb(M1)}]"], x87gen=self.nan_stack(1))
+        self.add("NaN propagation: stores", [f"fst dword ptr [{hb(M1)}]"], x87gen=self.nan_stack(1))
+        self.add("NaN propagation: stores", [f"fstp tbyte ptr [{hb(M1)}]"], x87gen=self.nan_stack(1),
+                 masks={M1: 0, M1 + 4: 0xC0000000})
+        self.add("NaN propagation: loads", [f"fld qword ptr [{hb(M1)}]", f"fstp qword ptr [{hb(M2)}]"],
+                 [c_mem(M1, "", gen=lambda rng: struct.pack("<Q", nan_bits(rng)))], depth=(0, 7))
+        self.add("NaN propagation: loads", [f"fld dword ptr [{hb(M1)}]"],
+                 [c_mem(M1, "", gen=lambda rng: struct.pack("<I", 0x7FC00000 | rng.getrandbits(1) << 31 |
+                                                            rng.getrandbits(22)))], depth=(0, 7))
+        self.add("NaN propagation: loads", [f"fld tbyte ptr [{hb(M1)}]"],
+                 [c_mem(M1, "", gen=lambda rng: (0xC000000000000000).to_bytes(8, "little") +
+                        (0x7FFF | rng.getrandbits(1) << 15).to_bytes(2, "little"))], depth=(0, 7))
+
     def generate(self) -> list[Test]:
         for f in (self.loads_stores, self.arithmetic, self.compares, self.transcendental, self.control,
-                  self.sequences):
+                  self.sequences, self.nans):
             f()
         return self.tests
 

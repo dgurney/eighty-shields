@@ -33,6 +33,9 @@ def main(argv=None) -> int:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("-j", "--jobs", type=int, default=min(8, os.cpu_count() or 1))
     ap.add_argument("--filter", help="only run tests whose group or description matches this regex")
+    ap.add_argument("-D", "--define", action="append", default=[], metavar="NAME=VALUE",
+                    help="preprocessor definition for all compiled code (repeatable), e.g. "
+                         "RC_HOST_ALIGNED_ATOMICS_ONLY=1 to run ARM64's unaligned-atomic code")
     ap.add_argument("--max-print", type=int, default=3, help="failing states printed per test")
     ap.add_argument("--all-failures", action="store_true", help="also list known differences in detail")
     ap.add_argument("-v", "--verbose", action="store_true")
@@ -82,7 +85,7 @@ def main(argv=None) -> int:
     snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
     print(f"{len(tests)} tests, {len(snippets)} snippets (generation {time.time() - t0:.1f}s)", file=sys.stderr)
 
-    b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose)
+    b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose, args.define)
     t1 = time.time()
     code = b.assemble(snippets)
     funcs = b.lift(code, snippets)

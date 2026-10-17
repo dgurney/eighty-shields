@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstring>
+#include <mutex>
 
 namespace rc {
 
@@ -44,6 +45,13 @@ void rdtsc(uint32_t& eax, uint32_t& edx) {
 	edx = static_cast<uint32_t>(ns >> 32);
 }
 
+namespace {
+std::mutex g_unaligned_atomic_lock;
+}
+
+void unaligned_atomic_lock() { g_unaligned_atomic_lock.lock(); }
+void unaligned_atomic_unlock() { g_unaligned_atomic_lock.unlock(); }
+
 void fpu_precision_changed(Cpu& c, uint16_t cw) {
 	static std::atomic<bool> warned{false};
 	const int pc = (cw >> 8) & 3;
@@ -65,12 +73,12 @@ double rdf80(const uint8_t* m, uint32_t a) {
 	if (exp == 0 && mant == 0) v = 0.0;
 	else if (exp == 0x7FFF) v = (mant << 1) ? NAN : INFINITY;
 	else v = std::ldexp(static_cast<double>(mant), exp - 16383 - 63);
-	return neg ? -v : v;
+	return nan_flip(neg ? -v : v);
 }
 
 void wrf80(uint8_t* m, uint32_t a, double v) {
 	uint64_t mant = 0;
-	uint16_t se = std::signbit(v) ? 0x8000 : 0;
+	uint16_t se = std::signbit(nan_flip(v)) ? 0x8000 : 0;
 	if (std::isnan(v)) {
 		se |= 0x7FFF;
 		mant = 0xC000000000000000ull;

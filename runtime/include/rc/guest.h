@@ -18,6 +18,32 @@
 
 namespace rc {
 
+// Host CPU differences the model handles (docs/ARCHITECTURE.md, "Host CPU").
+// The defaults follow the host; tests define these to run another host's code
+// paths on x86-64.
+//   RC_HOST_FLIPS_NAN_SIGN: the host's default NaN is positive (see nan_flip).
+//   RC_HOST_ALIGNED_ATOMICS_ONLY: atomics on unaligned addresses fault.
+#if defined(__x86_64__)
+#ifndef RC_HOST_FLIPS_NAN_SIGN
+#define RC_HOST_FLIPS_NAN_SIGN 0
+#endif
+#ifndef RC_HOST_ALIGNED_ATOMICS_ONLY
+#define RC_HOST_ALIGNED_ATOMICS_ONLY 0
+#endif
+#elif defined(__aarch64__)
+#ifndef RC_HOST_FLIPS_NAN_SIGN
+#define RC_HOST_FLIPS_NAN_SIGN 1
+#endif
+#ifndef RC_HOST_ALIGNED_ATOMICS_ONLY
+#define RC_HOST_ALIGNED_ATOMICS_ONLY 1
+#endif
+#else
+#error "unsupported host CPU (docs/ARCHITECTURE.md, \"Host CPU\")"
+#endif
+inline constexpr bool host_flips_nan_sign = RC_HOST_FLIPS_NAN_SIGN;
+inline constexpr bool host_aligned_atomics_only = RC_HOST_ALIGNED_ATOMICS_ONLY;
+static_assert(std::endian::native == std::endian::little, "guest memory is accessed in host byte order");
+
 struct Fpu {
 	double st[8] = {};
 	uint32_t top = 0;
@@ -44,21 +70,37 @@ using HostFn = void (*)(Cpu&);
 void call_indirect(Cpu& c, uint32_t target);
 [[noreturn]] void trap(Cpu& c, uint32_t eip, const char* what);
 void fpu_precision_changed(Cpu& c, uint16_t cw);
+void unaligned_atomic_lock();
+void unaligned_atomic_unlock();
 
 // ---------------------------------------------------------------- memory
+
+// The x87 model keeps its values in host doubles, so the NaN an invalid
+// operation (0/0, sqrt(-1)) creates is the host's default NaN: negative on
+// x86 like the x87's "real indefinite", positive on ARM64. Where it is
+// positive, the model keeps every NaN with its sign bit inverted: the host's
+// default NaN then stands for real indefinite, and a propagated NaN keeps
+// its guest sign. nan_flip converts between guest and model values (both
+// ways); x87 loads and stores, fabs_x87 and fxam apply it.
+template <class F> inline F nan_flip(F v) {
+	if constexpr (host_flips_nan_sign)
+		if (std::isnan(v)) return -v;
+	return v;
+}
 
 inline uint8_t rd8(const uint8_t* m, uint32_t a) { return m[a]; }
 inline uint16_t rd16(const uint8_t* m, uint32_t a) { uint16_t v; std::memcpy(&v, m + a, 2); return v; }
 inline uint32_t rd32(const uint8_t* m, uint32_t a) { uint32_t v; std::memcpy(&v, m + a, 4); return v; }
 inline uint64_t rd64(const uint8_t* m, uint32_t a) { uint64_t v; std::memcpy(&v, m + a, 8); return v; }
-inline float rdf32(const uint8_t* m, uint32_t a) { float v; std::memcpy(&v, m + a, 4); return v; }
-inline double rdf64(const uint8_t* m, uint32_t a) { double v; std::memcpy(&v, m + a, 8); return v; }
+// x87 loads and stores (the model's representation, see nan_flip).
+inline float rdf32(const uint8_t* m, uint32_t a) { float v; std::memcpy(&v, m + a, 4); return nan_flip(v); }
+inline double rdf64(const uint8_t* m, uint32_t a) { double v; std::memcpy(&v, m + a, 8); return nan_flip(v); }
 inline void wr8(uint8_t* m, uint32_t a, uint8_t v) { m[a] = v; }
 inline void wr16(uint8_t* m, uint32_t a, uint16_t v) { std::memcpy(m + a, &v, 2); }
 inline void wr32(uint8_t* m, uint32_t a, uint32_t v) { std::memcpy(m + a, &v, 4); }
 inline void wr64(uint8_t* m, uint32_t a, uint64_t v) { std::memcpy(m + a, &v, 8); }
-inline void wrf32(uint8_t* m, uint32_t a, float v) { std::memcpy(m + a, &v, 4); }
-inline void wrf64(uint8_t* m, uint32_t a, double v) { std::memcpy(m + a, &v, 8); }
+inline void wrf32(uint8_t* m, uint32_t a, float v) { v = nan_flip(v); std::memcpy(m + a, &v, 4); }
+inline void wrf64(uint8_t* m, uint32_t a, double v) { v = nan_flip(v); std::memcpy(m + a, &v, 8); }
 
 // ----------------------------------------------------------------- flags
 
@@ -209,35 +251,78 @@ inline bool idiv32(uint32_t& eax, uint32_t& edx, uint32_t du) {
 }
 
 // --------------------------------------------------------------- atomics
+//
+// Locked instructions. x86 allows them on any address; hosts that fault on
+// unaligned atomics update an unaligned operand with a compare-and-swap on
+// the aligned 8-byte word that holds it, or under a lock when it straddles
+// two words (atomic then only against other locked accesses).
 
 template <class T> inline T* gp(uint8_t* m, uint32_t a) { return reinterpret_cast<T*>(m + a); }
+
+// Replaces the T at p with f(old) atomically and returns old.
+template <class T, class F> inline T atomic_update_unaligned(uint8_t* p, F f) {
+	static_assert(sizeof(T) < 8);
+	const uintptr_t at = reinterpret_cast<uintptr_t>(p);
+	const unsigned off = at & 7;
+	if (off + sizeof(T) <= 8) {
+		auto* const word = reinterpret_cast<uint64_t*>(at - off);
+		const unsigned shift = off * 8;
+		const uint64_t mask = ((uint64_t{1} << (sizeof(T) * 8)) - 1) << shift;
+		uint64_t cur = __atomic_load_n(word, __ATOMIC_RELAXED);
+		for (;;) {
+			const T old = static_cast<T>(cur >> shift);
+			const uint64_t next = (cur & ~mask) | (static_cast<uint64_t>(f(old)) << shift);
+			if (__atomic_compare_exchange_n(word, &cur, next, true, __ATOMIC_SEQ_CST, __ATOMIC_RELAXED)) return old;
+		}
+	}
+	// Fault (on an unmapped or read-only page) before taking the lock, not
+	// while holding it: the difftest driver recovers from guest faults.
+	__atomic_fetch_or(p, uint8_t{0}, __ATOMIC_RELAXED);
+	__atomic_fetch_or(p + sizeof(T) - 1, uint8_t{0}, __ATOMIC_RELAXED);
+	unaligned_atomic_lock();
+	T old;
+	std::memcpy(&old, p, sizeof(T));
+	const T next = f(old);
+	std::memcpy(p, &next, sizeof(T));
+	unaligned_atomic_unlock();
+	return old;
+}
+
+template <class T> inline bool atomic_misaligned(const uint8_t* p) {
+	return host_aligned_atomics_only && (reinterpret_cast<uintptr_t>(p) & (sizeof(T) - 1));
+}
+
+#define RC_ATOMIC_FETCH(op, bits, expr)                                                                  \
+	inline uint##bits##_t atomic_fetch_##op##bits(uint8_t* m, uint32_t a, uint##bits##_t v) {            \
+		using T = uint##bits##_t;                                                                        \
+		if (atomic_misaligned<T>(m + a)) [[unlikely]]                                                    \
+			return atomic_update_unaligned<T>(m + a, [v](T o) { return static_cast<T>(expr); });         \
+		return __atomic_fetch_##op(gp<T>(m, a), v, __ATOMIC_SEQ_CST);                                    \
+	}
 #define RC_ATOMIC_OPS(bits)                                                                              \
 	inline uint##bits##_t atomic_xchg##bits(uint8_t* m, uint32_t a, uint##bits##_t v) {                  \
-		return __atomic_exchange_n(gp<uint##bits##_t>(m, a), v, __ATOMIC_SEQ_CST);                       \
-	}                                                                                                    \
-	inline uint##bits##_t atomic_fetch_add##bits(uint8_t* m, uint32_t a, uint##bits##_t v) {             \
-		return __atomic_fetch_add(gp<uint##bits##_t>(m, a), v, __ATOMIC_SEQ_CST);                        \
+		using T = uint##bits##_t;                                                                        \
+		if (atomic_misaligned<T>(m + a)) [[unlikely]]                                                    \
+			return atomic_update_unaligned<T>(m + a, [v](T) { return v; });                              \
+		return __atomic_exchange_n(gp<T>(m, a), v, __ATOMIC_SEQ_CST);                                    \
 	}                                                                                                    \
 	inline uint##bits##_t atomic_cmpxchg##bits(uint8_t* m, uint32_t a, uint##bits##_t e, uint##bits##_t n) { \
-		__atomic_compare_exchange_n(gp<uint##bits##_t>(m, a), &e, n, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); \
+		using T = uint##bits##_t;                                                                        \
+		if (atomic_misaligned<T>(m + a)) [[unlikely]]                                                    \
+			return atomic_update_unaligned<T>(m + a, [e, n](T o) { return o == e ? n : o; });            \
+		__atomic_compare_exchange_n(gp<T>(m, a), &e, n, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);      \
 		return e;                                                                                        \
 	}                                                                                                    \
-	inline uint##bits##_t atomic_fetch_sub##bits(uint8_t* m, uint32_t a, uint##bits##_t v) {             \
-		return __atomic_fetch_sub(gp<uint##bits##_t>(m, a), v, __ATOMIC_SEQ_CST);                        \
-	}                                                                                                    \
-	inline uint##bits##_t atomic_fetch_and##bits(uint8_t* m, uint32_t a, uint##bits##_t v) {             \
-		return __atomic_fetch_and(gp<uint##bits##_t>(m, a), v, __ATOMIC_SEQ_CST);                        \
-	}                                                                                                    \
-	inline uint##bits##_t atomic_fetch_or##bits(uint8_t* m, uint32_t a, uint##bits##_t v) {              \
-		return __atomic_fetch_or(gp<uint##bits##_t>(m, a), v, __ATOMIC_SEQ_CST);                         \
-	}                                                                                                    \
-	inline uint##bits##_t atomic_fetch_xor##bits(uint8_t* m, uint32_t a, uint##bits##_t v) {             \
-		return __atomic_fetch_xor(gp<uint##bits##_t>(m, a), v, __ATOMIC_SEQ_CST);                        \
-	}
+	RC_ATOMIC_FETCH(add, bits, o + v)                                                                    \
+	RC_ATOMIC_FETCH(sub, bits, o - v)                                                                    \
+	RC_ATOMIC_FETCH(and, bits, o & v)                                                                    \
+	RC_ATOMIC_FETCH(or, bits, o | v)                                                                     \
+	RC_ATOMIC_FETCH(xor, bits, o ^ v)
 RC_ATOMIC_OPS(8)
 RC_ATOMIC_OPS(16)
 RC_ATOMIC_OPS(32)
 #undef RC_ATOMIC_OPS
+#undef RC_ATOMIC_FETCH
 
 // ----------------------------------------------------- system instructions
 
@@ -360,12 +445,39 @@ inline double fprec(const Cpu& c, double v) {
 	return ((c.fpu.cw >> 8) & 3) == 0 ? static_cast<double>(static_cast<float>(v)) : v;
 }
 
+inline double fquiet(double v) {
+	return std::isnan(v) ? std::bit_cast<double>(std::bit_cast<uint64_t>(v) | (1ull << 51)) : v;
+}
+
+// x87 loads quiet a signalling NaN. Explicitly: the compiler may drop a
+// float-double-float round trip. Arithmetic keeps m64 operands as they are
+// (rdf64), for fnan's choice; 80-bit loads never give signalling NaNs.
+inline double ldf32(const uint8_t* m, uint32_t a) { return fquiet(static_cast<double>(rdf32(m, a))); }
+inline double ldf64(const uint8_t* m, uint32_t a) { return fquiet(rdf64(m, a)); }
+
+// The x87's result for an operation on a and b when either is a NaN: a quiet
+// NaN wins over a signalling one, then the larger significand, then the
+// positive sign; the result is quiet. Host arithmetic picks an operand by its
+// own rules (by position, and the compiler may swap operands).
+inline double fnan(double a, double b) {
+	constexpr uint64_t quiet = 1ull << 51, frac = (1ull << 52) - 1;
+	const uint64_t ua = std::bit_cast<uint64_t>(a), ub = std::bit_cast<uint64_t>(b);
+	uint64_t r;
+	if (!std::isnan(b)) r = ua;
+	else if (!std::isnan(a)) r = ub;
+	else if ((ua & quiet) != (ub & quiet)) r = (ua & quiet) ? ua : ub;
+	else if ((ua & frac) != (ub & frac)) r = (ua & frac) > (ub & frac) ? ua : ub;
+	else r = std::signbit(nan_flip(a)) ? ub : ua;
+	return std::bit_cast<double>(r | quiet);
+}
+
 inline void farith(Cpu& c, int d, double s, char op, bool rev) {
 	double& x = FST(d);
 	const double a = rev ? s : x;
 	const double b = rev ? x : s;
 	double r;
-	switch (op) {
+	if (std::isunordered(a, b)) [[unlikely]] r = fnan(a, b);
+	else switch (op) {
 	case '+': r = a + b; break;
 	case '-': r = a - b; break;
 	case '*': r = a * b; break;
@@ -373,6 +485,9 @@ inline void farith(Cpu& c, int d, double s, char op, bool rev) {
 	}
 	x = fprec(c, r);
 }
+
+// fabs clears the guest's sign bit.
+inline double fabs_x87(double v) { return nan_flip(std::fabs(nan_flip(v))); }
 
 inline void fcom(Cpu& c, double a, double b) {
 	uint16_t sw = c.fpu.sw & ~0x4700; // C1 = 0 as well
@@ -416,7 +531,7 @@ template <class T> inline T fist_trunc(Cpu&, double v) { return fist_value<T>(st
 inline void fxam(Cpu& c) {
 	const double v = FST(0);
 	uint16_t sw = c.fpu.sw & ~0x4700;
-	if (std::signbit(v)) sw |= 0x0200;
+	if (std::signbit(nan_flip(v))) sw |= 0x0200;
 	switch (std::fpclassify(v)) {
 	case FP_NAN: sw |= 0x0100; break;
 	case FP_INFINITE: sw |= 0x0500; break;
@@ -445,10 +560,12 @@ inline void fsin(Cpu& c) {
 inline void fcos(Cpu& c) {
 	if (ftrig_in_range(c)) FST(0) = std::cos(FST(0));
 }
+// An invalid operand (NaN, infinity) pushes the NaN result instead of 1.
 inline void fptan(Cpu& c) {
 	if (!ftrig_in_range(c)) return;
-	FST(0) = std::tan(FST(0));
-	fpush(c, 1.0);
+	const double t = std::tan(FST(0));
+	FST(0) = t;
+	fpush(c, std::isnan(t) ? t : 1.0);
 }
 inline void fsincos(Cpu& c) {
 	if (!ftrig_in_range(c)) return;
@@ -458,11 +575,11 @@ inline void fsincos(Cpu& c) {
 }
 
 inline void fscale(Cpu& c) {
-	const double s = std::trunc(FST(1));
-	if (std::isnan(s)) {
-		FST(0) += s; // NaN propagates
+	if (std::isunordered(FST(0), FST(1))) {
+		FST(0) = fnan(FST(0), FST(1));
 		return;
 	}
+	const double s = std::trunc(FST(1));
 	// Beyond +-65536 every finite double overflows or underflows anyway; the
 	// clamp keeps the int conversion defined.
 	FST(0) = std::ldexp(FST(0), static_cast<int>(std::fmax(-65536.0, std::fmin(65536.0, s))));
@@ -474,7 +591,7 @@ inline void fscale(Cpu& c) {
 inline void fprem(Cpu& c, bool ieee) {
 	const double a = FST(0), b = FST(1);
 	int qi = 0;
-	const double r = ieee ? std::remquo(a, b, &qi) : std::fmod(a, b);
+	const double r = std::isunordered(a, b) ? fnan(a, b) : ieee ? std::remquo(a, b, &qi) : std::fmod(a, b);
 	unsigned q = 0;
 	if (!std::isnan(r))
 		q = ieee ? static_cast<unsigned>(qi < 0 ? -qi : qi)
@@ -487,13 +604,34 @@ inline void fprem(Cpu& c, bool ieee) {
 	FST(0) = r;
 }
 
+// libm leaves frexp's exponent unspecified for NaNs and infinities.
 inline void fxtract(Cpu& c) {
 	const double v = FST(0);
+	if (std::isnan(v)) {
+		FST(0) = fquiet(v);
+		fpush(c, FST(0));
+		return;
+	}
+	if (std::isinf(v)) {
+		FST(0) = INFINITY;
+		fpush(c, v);
+		return;
+	}
 	int e = 0;
 	const double f = std::frexp(v, &e); // v = f * 2^e, 0.5 <= |f| < 1
 	FST(0) = (v == 0.0) ? -INFINITY : static_cast<double>(e - 1);
 	fpush(c, v == 0.0 ? v : f * 2.0);
 }
+
+// Two-operand transcendentals: ST(1) op ST(0), popped into ST(0).
+inline void ftrans2(Cpu& c, double v) {
+	const double x = FST(0), y = FST(1);
+	fpop(c);
+	FST(0) = std::isunordered(x, y) ? fnan(x, y) : v;
+}
+inline void fpatan(Cpu& c) { ftrans2(c, std::atan2(FST(1), FST(0))); }
+inline void fyl2x(Cpu& c) { ftrans2(c, FST(1) * std::log2(FST(0))); }
+inline void fyl2xp1(Cpu& c) { ftrans2(c, FST(1) * (std::log1p(FST(0)) / std::numbers::ln2)); }
 
 inline void fninit(Cpu& c) {
 	fldcw(c, 0x037F);

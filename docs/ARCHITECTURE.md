@@ -68,14 +68,38 @@ after checking that they are exactly the translated files.
     constants, which the x87 holds with 64-bit precision;
   - in the transcendentals (`fsin`, `fcos`, `fptan`, `fpatan`, `fyl2x`,
     `fyl2xp1`, `f2xm1`), which use the host libm in double precision, so
-    results can also differ between host C libraries.
-  `docs/recomp-verification.md` has the measured differences.
-- **Host CPU.** Only x86-64 hosts are supported now. On other hosts, a NaN
-  that guest code stores could differ from the x87's (the default NaN is
-  negative on x86 like the x87's "real indefinite", positive on ARM64, and
-  NaN payload propagation differs), and locked guest instructions on
-  unaligned addresses would fault (`__atomic_*` on unaligned host
-  addresses; x86 allows them).
+    results can also differ between host C libraries;
+  - in NaN payloads, which are a double's: 80-bit stores keep only a NaN's
+    sign.
+  NaNs otherwise follow the x87, on every host: loads quiet signalling
+  NaNs, and between two NaN operands the larger significand wins, then the
+  positive one (`rc::fnan`; host arithmetic would pick by operand position,
+  and the compiler may swap operands). `docs/recomp-verification.md` has the
+  measured differences.
+- **Host CPU.** x86-64 and ARM64; `CMakeLists.txt` refuses other hosts.
+  `rc/guest.h` handles where ARM64 differs (`RC_HOST_*` there):
+  - The model computes with host doubles, so an invalid operation (0/0,
+    `sqrt(-1)`) gives the host's default NaN: negative on x86, like the
+    x87's "real indefinite", but positive on ARM64. There the model keeps
+    every NaN with its sign bit inverted (`rc::nan_flip`), and x87 loads,
+    stores, `fabs` and `fxam` convert, so the guest still sees real
+    indefinite and propagated NaNs keep their sign.
+  - x86 allows locked instructions on unaligned addresses; ARM64 faults on
+    unaligned atomics. There `rc::atomic_*` update an unaligned operand by
+    compare-and-swap on the aligned 8-byte word that holds it, or under a
+    lock when it straddles two words (atomic then only against other locked
+    instructions). The game's locked instructions and `Interlocked*` calls
+    use aligned counters.
+
+  What remains for ARM64: it is compile-checked (clang
+  `--target=aarch64-linux-gnu`) and its code paths are tested on x86-64
+  (`guest_test_arm64_paths`, and the difftest's `--define`), but it has not
+  run on ARM64 hardware yet. The recompiler's difftest needs an x86 host (it
+  runs x87 instructions on the host CPU as a reference). Guest memory is
+  accessed with plain loads and stores, so guest threads that synchronised
+  through x86's strongly ordered memory alone could see stale data on ARM64;
+  the game synchronises through Win32 objects and locked instructions
+  (`docs/re/exe-os.md`, section 5).
 - **Calls.** Direct calls are C++ calls. Indirect calls go through
   `rc::call_indirect`, a hash table from guest address to host function.
   Host functions get guest addresses ("thunks") from `rc::make_thunk`, which
@@ -162,6 +186,9 @@ VFS converts between them. Use `vfs::to_host(guest_path)` for file access.
 - Guest traps print the guest address, registers, stack and a host
   backtrace. Generated function names (`civ3_00412345`) map directly to
   addresses in the Ghidra project.
+- `ctest --test-dir build` runs the unit tests, among them
+  `runtime/test/guest_test.cpp` (NaN bit patterns and unaligned atomics, also
+  with ARM64's code paths forced).
 - `cd tools && .venv/bin/python -m recomp.tests` checks the recompiler
   instruction by instruction against Unicorn (`tools/recomp/tests/README.md`,
   `docs/recomp-verification.md`).

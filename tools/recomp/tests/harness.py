@@ -219,7 +219,7 @@ def flags_mask(undef: set[str]) -> int:
 
 
 class Build:
-    def __init__(self, root: str, build_dir: str, jobs: int, verbose: bool = False):
+    def __init__(self, root: str, build_dir: str, jobs: int, verbose: bool = False, defines: list[str] = ()):
         self.root = root
         self.dir = build_dir
         self.jobs = jobs
@@ -234,6 +234,8 @@ class Build:
         # Same code generation flags as the game build (CMakeLists.txt).
         self.gen_flags = ["-std=c++20", "-O2", "-ffp-contract=off", "-fno-tree-slp-vectorize",
                           "-fno-strict-aliasing", "-w"]
+        # For every translation unit, e.g. guest.h's host knobs.
+        self.defines = [f"-D{d}" for d in defines]
 
     def log(self, msg: str):
         print(msg, file=sys.stderr, flush=True)
@@ -330,7 +332,7 @@ class Build:
         srcs.append(self.write_if_changed(os.path.join(self.dir, "dt_table.cpp"), "\n".join(table)))
 
         rt = os.path.join(self.root, "runtime")
-        inc = ["-I", os.path.join(rt, "include"), "-I", self.dir]
+        inc = ["-I", os.path.join(rt, "include"), "-I", self.dir] + self.defines
         jobs = []
         for s in srcs:
             jobs.append((s, self.gen_flags + inc))

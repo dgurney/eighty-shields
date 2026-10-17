@@ -191,6 +191,22 @@ class Edge:
                 self.flags(f"lock {op} m{bits}", [f"lock {op} {m}, {r1}"])
             for op in ("inc", "dec"):
                 self.flags(f"lock {op} m{bits}", [f"lock {op} {m}"])
+        # Unaligned operands: inside an aligned 8-byte word, straddling two
+        # words, straddling a page. Hosts that fault on unaligned atomics
+        # emulate these (--define RC_HOST_ALIGNED_ATOMICS_ONLY=1 runs that
+        # code on x86-64).
+        for bits, offs in ((16, (0x0F01, 0x0F07, 0x0FFF)), (32, (0x0F02, 0x0F03, 0x0F06, 0x0FFE))):
+            r1 = REG[bits][1]
+            for off in offs:
+                a = ABS + off
+                m = f"{PTR[bits]} ptr [{hb(a)}]"
+                cases = [([f"lock xadd {m}, {r1}"], ()), ([f"lock cmpxchg {m}, {r1}"], [self.acc_equals(a, bits)]),
+                         ([f"xchg {m}, {r1}"], ())]
+                cases += [([f"lock {op} {m}, {r1}"], ()) for op in ("add", "sub", "and", "or", "xor")]
+                cases += [([f"lock {op} {m}"], ()) for op in ("inc", "dec")]
+                for code, cons in cases:
+                    snip, masks = T.t_setcc(code, set())
+                    self.add(snip, f"unaligned atomics m{bits}", f"{code[0]} | setcc", StateGen(list(cons)), masks)
         self.flags("xchg r8h", ["xchg ah, al"])
         self.flags("xchg same", ["xchg eax, eax"])
         # Same register as both operands (not used by the game).

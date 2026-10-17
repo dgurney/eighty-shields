@@ -97,7 +97,9 @@ of every size including overflow and division by zero (both sides must trap);
 `bt*` with register, immediate and memory operands and offsets up to +-2^18;
 `bsf`/`bsr` with zero; every string instruction with no prefix, `rep`,
 `repe`, `repne`, DF=0/1, overlapping `movs`; `xadd`/`cmpxchg`/`xchg`,
-locked and unlocked; high-byte arithmetic; `movzx`/`movsx`; `lea`
+locked and unlocked, and every locked instruction on unaligned operands
+(inside an 8-byte word, straddling two, straddling a page; with
+`--define RC_HOST_ALIGNED_ATOMICS_ONLY=1` through ARM64's fallback); high-byte arithmetic; `movzx`/`movsx`; `lea`
 wraparound; `cbw`/`cwde`/`cwd`/`cdq`; `sahf`/`lahf`; `clc`/`stc`/`cmc`;
 16-bit `pushf`/`popf`; `pushad`/`popad`; `enter`/`leave`; `xlat`;
 `bswap`; lazily evaluated flags whose operands are overwritten before the
@@ -122,7 +124,12 @@ and unordered operands, followed by `fnstsw ax` + `sahf` or `test ah,`
 out-of-range trigonometric operands, `fprem` loops; `fldcw`/`fnstcw`/
 `fnstsw`/`fnclex`/`fninit`/`ffree`/`fincstp`/`fdecstp`, `fnstenv`/`fldenv` and
 `fnsave`/`frstor` round trips; compiled sequences (`_ftol`, an expression,
-80-bit spills, the CRT `exp()` core).
+80-bit spills, the CRT `exp()` core); NaN bit patterns compared exactly
+(two NaN operands with tied and different significands, real indefinite
+from invalid operations, signs and payloads through loads, stores, `fchs`,
+`fabs`, `fxam` and the transcendentals). `runtime/test/guest_test.cpp`
+(ctest) adds the cases QEMU gets wrong (below) and runs the NaN and atomic
+checks with ARM64's code paths too.
 
 **Game code** (`gen_blocks.py`, `gen_funcs.py`): straight-line runs of real
 basic blocks (absolute operands relocated, base registers pointed into
@@ -140,11 +147,12 @@ assumptions" below.
 
 ## Bugs found and fixed
 
-Fixes 1-7 came from the tests, 8-17 from a code review. Each fix was
+Fixes 1-7 came from the tests, 8-17 from a code review, 18-20 from the NaN
+tests added for ARM64 hosts. Each fix was
 confirmed by re-running the tests (the repro tests fail with the original
 lifter and runtime and pass with the fixes), and the full game rebuilds with
 the final lifter. The golden-master check (`tools/tests/golden.sh`) gives the
-same hashes before and after fixes 8-17, and a headless session on the final
+same hashes before and after fixes 8-20, and a headless session on the final
 build loads the benchmark save, opens every advisor (F1-F11) and plays five
 turns without a trap.
 
@@ -300,6 +308,25 @@ turns without a trap.
     the FPU directly instead of through `fldcw`, which warned about 64-bit
     precision although code that saves the state restores it right away.
 
+18. **Two NaN operands gave the host's choice** (`guest.h`). Arithmetic,
+    `fscale`, `fprem`/`fprem1`, `fpatan`, `fyl2x` and `fyl2xp1` returned
+    whichever NaN the host instruction picked, by operand position (and the
+    compiler may swap the operands of `+` and `*`); ARM64 picks differently
+    again. The x87 takes the larger significand, then the positive NaN, and
+    prefers a quiet NaN to a signalling memory operand. Now `rc::fnan`.
+
+19. **`fxtract` and `fptan` of NaNs and infinities** (`guest.h`).
+    `fxtract` took the exponent of a NaN or infinity from `frexp`, which
+    leaves it unspecified; the x87 gives the NaN twice, or +infinity and the
+    infinity. `fptan` of an infinity pushed 1.0; the x87 pushes the NaN
+    result.
+
+20. **Loads kept signalling NaNs** (`guest.h`, `lift.py`). `fld m64` copied
+    a signalling NaN into the register, and `fld m32` relied on the
+    float-to-double conversion, which the compiler may drop together with a
+    later double-to-float store; the x87 quiets both. Now `rc::ldf64` and
+    `rc::ldf32`.
+
 Not a bug, but a measured choice: `f2xm1` is `pow(2, x) - 1`
 (`tools/recomp/lift.py`). Its only use in the game is the CRT's `exp()` core
 (jgl 0x100578f0: `frndint`, `f2xm1`, `fld1; faddp`, `fscale`), where the
@@ -390,9 +417,11 @@ except where handled). The test report lists them as "known" (`KNOWN` in
   translated (lift error, traps); the game has no `enter`.
 - Flags the architecture leaves undefined may differ from any particular CPU
   (they are masked in the comparison; see the undefined-flag consumer above).
-- Not tested, because only x86-64 hosts are supported: on other hosts NaN
-  bit patterns and payloads stored by guest code, and locked instructions on
-  unaligned addresses, would differ (see `docs/ARCHITECTURE.md`).
+- NaN payloads are a double's: 80-bit stores keep only a NaN's sign, and a
+  signalling NaN in an m32 memory operand is quiet before an operation picks
+  between two NaNs (the x87 prefers the other, quiet one).
+- ARM64's NaN and unaligned-atomic code paths are tested on x86-64 (forced,
+  see above), not on ARM64 hardware.
 
 ## Unicorn/QEMU limitations met on the way
 
@@ -401,7 +430,11 @@ Unicorn 2.1 (QEMU 5.0) was the reference everywhere except where noted:
 differences), `fsin`/`fcos` treat exactly +-2^63 as in range,
 `f2xm1`/`fyl2x` use double-precision libm, `fyl2x` of a negative number
 leaves the stack unchanged, and compares leave C1 unchanged (the x87 clears
-it); these are checked against the host CPU instead.
+it); these are checked against the host CPU instead. QEMU also keeps
+signalling NaNs on `fld m32`/`fld m64` and quiets a signalling memory
+operand before choosing between two NaNs, where the x87 quiets on load and
+prefers the quiet operand (checked on the host CPU; the NaN tests use quiet
+memory operands, and `guest_test` covers these cases).
 `idiv` of INT64_MIN by -1 raises SIGFPE in the host (the driver recovers and
 counts it as #DE); an exception that stops emulation makes the next one a
 double fault unless the CPU context is restored; EFLAGS cannot be read back
