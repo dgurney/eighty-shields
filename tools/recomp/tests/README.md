@@ -42,7 +42,9 @@ initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
   `rep` and DF=1, atomics, high-byte registers, lazy flags whose operands
   change before use, calls, `ret n`, loops, switch tables, also ones whose
   bounding compare does not hold on every path to the jump, flags returned by
-  or passed into callees, also a recursive one).
+  or passed into callees, also a recursive one, and jumps that resume a
+  running function: `longjmp`, SEH `__except` blocks and C++ catch
+  continuations).
 - `sweep` (`gen_sweep.py`): every integer instruction the lifter translates
   in every operand size and kind, including encodings the game never uses,
   with register operands that repeat or share a register (`xadd eax, eax`,
@@ -62,9 +64,10 @@ initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
 .venv/bin/python -m recomp.tests.unit
 ```
 
-checks function discovery, switch-table bounds, the recompiler's diagnostics
-(warnings and metadata errors) and the checks on flags passed between
-functions on small synthetic images; it needs no game files or toolchain.
+checks function discovery, switch-table bounds, resume points (`setjmp`
+returns, `__except` blocks, catch continuations), the recompiler's
+diagnostics (warnings and metadata errors) and the checks on flags passed
+between functions on small synthetic images; it needs no game files or toolchain.
 
 ## Static checks
 

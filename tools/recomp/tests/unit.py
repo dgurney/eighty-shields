@@ -161,6 +161,102 @@ class SwitchBound(unittest.TestCase):
         self.assertEqual(switch_targets(prog, TEXT + 5), CASES)
 
 
+def emitted(prog: Program) -> str:
+    """Discover and emit the program; its generated C++."""
+    prog.discover()
+    with tempfile.TemporaryDirectory() as out:
+        emit_module(prog, "ut", out)
+        parts = []
+        for name in sorted(os.listdir(out)):
+            if "_part_" in name:
+                with open(os.path.join(out, name)) as f:
+                    parts.append(f.read())
+        return "".join(parts)
+
+
+SETJMP = TEXT + 0x40
+FRAME = b"\x55\x8b\xec"  # push ebp; mov ebp, esp
+
+
+def seh_prologue(table: int) -> bytes:
+    # push ebp; mov ebp, esp; push -1; push table; push handler; mov eax, fs:[0]
+    return FRAME + b"\x6a\xff\x68" + struct.pack("<I", table) + b"\x68" + struct.pack("<I", TEXT + 0x7f) \
+        + b"\x64\xa1\x00\x00\x00\x00"
+
+
+class ResumePoints(unittest.TestCase):
+    def setjmp_prog(self, code: bytes) -> Program:
+        return Program(image({TEXT: code, SETJMP: b"\x33\xc0\xc3", TEXT + 0x7f: b"\xc3"}),
+                       metadata(functions=[{"entry": f"{SETJMP:x}", "name": "__setjmp3"}]))
+
+    def test_setjmp_return(self):
+        # push ebp; mov ebp, esp; call SETJMP; test eax, eax; pop ebp; ret
+        call = TEXT + 3
+        prog = self.setjmp_prog(FRAME + b"\xe8" + rel32(call, 5, SETJMP) + b"\x85\xc0\x5d\xc3")
+        code = emitted(prog)
+        self.assertEqual(prog.functions[TEXT].resumes, [call + 5])
+        self.assertIn(f"switch (at) {{ case 0x{call + 5:x}u: goto L_{call + 5:08x}; }}", code)
+        self.assertIn(f"rc::run_resumable(c, ut_{TEXT:08x}_body, ut_{TEXT:08x}_resumes, 1u, true);", code)
+
+    def test_setjmp_return_without_frame_pointer(self):
+        # call SETJMP; test eax, eax; ret: resumed by esp, not ebp.
+        prog = self.setjmp_prog(b"\xe8" + rel32(TEXT, 5, SETJMP) + b"\x85\xc0\xc3")
+        self.assertIn(f"rc::run_resumable(c, ut_{TEXT:08x}_body, ut_{TEXT:08x}_resumes, 1u, false);", emitted(prog))
+
+    def test_flags_read_at_resume_point(self):
+        # push ebp; mov ebp, esp; call SETJMP; jz +0; pop ebp; ret
+        call = TEXT + 3
+        prog = self.setjmp_prog(FRAME + b"\xe8" + rel32(call, 5, SETJMP) + b"\x74\x00\x5d\xc3")
+        self.assertIn(f"{TEXT:08x}: {call + 5:08x}: resume point reads flags zf (assumed false)", warnings_of(prog))
+
+    def test_other_callee(self):
+        prog = Program(image({TEXT: b"\xe8" + rel32(TEXT, 5, SETJMP) + b"\xc3", SETJMP: b"\xc3"}), metadata())
+        self.assertEqual(prog.build_function(TEXT).resumes, [])
+
+    def test_except_blocks(self):
+        # Two functions with adjacent scope tables. The first has an
+        # __except block and a nested __finally block (called, not resumed);
+        # read on, its table would continue with the second one's entry.
+        filt, exc, fin, filt2, exc2 = (TEXT + 0x60 + k for k in range(5))
+        t1, t2 = DATA + 0x20, DATA + 0x38
+        prog = Program(image({TEXT: seh_prologue(t1) + b"\xc3", TEXT + 0x30: seh_prologue(t2) + b"\xc3",
+                              filt: b"\xc3" * 5, TEXT + 0x7f: b"\xc3",
+                              t1: struct.pack("<iIIiII", -1, filt, exc, 0, 0, fin),
+                              t2: struct.pack("<iII", -1, filt2, exc2)}), metadata())
+        fn = prog.build_function(TEXT)
+        self.assertEqual(fn.resumes, [exc])
+        self.assertIn(exc, fn.blocks)
+        self.assertEqual(prog.build_function(TEXT + 0x30).resumes, [exc2])
+
+    def cxx_prog(self, catch: bytes) -> Program:
+        # push ebp; mov ebp, esp; push -1; push STUB; mov eax, fs:[0]; ret. STUB is
+        # mov eax, FUNCINFO; jmp; FUNCINFO has one try block with one catch block.
+        stub, catch_at, cont = TEXT + 0x40, TEXT + 0x50, TEXT + 0x60
+        fi, unwind, trymap, handlers = DATA + 0x20, DATA + 0x40, DATA + 0x50, DATA + 0x70
+        return Program(image({
+            TEXT: FRAME + b"\x6a\xff\x68" + struct.pack("<I", stub) + b"\x64\xa1\x00\x00\x00\x00\xc3",
+            stub: b"\xb8" + struct.pack("<I", fi) + b"\xe9" + rel32(stub + 5, 5, cont),
+            catch_at: catch, cont: b"\x33\xc0\xc3",
+            fi: struct.pack("<7I", 0x19930520, 1, unwind, 1, trymap, 0, 0), unwind: struct.pack("<iI", -1, 0),
+            trymap: struct.pack("<5I", 0, 0, 1, 1, handlers), handlers: struct.pack("<4I", 0, 0, 0, catch_at)}),
+            metadata())
+
+    def test_catch_continuation(self):
+        # The catch block is mov eax, CONT; ret. CONT is not reachable from the entry.
+        cont = TEXT + 0x60
+        fn = self.cxx_prog(b"\xb8" + struct.pack("<I", cont) + b"\xc3").build_function(TEXT)
+        self.assertEqual(fn.resumes, [cont])
+        self.assertIn(cont, fn.blocks)
+
+    def test_catch_continuation_not_visible(self):
+        # xor eax, eax; ret
+        prog = self.cxx_prog(b"\x33\xc0\xc3")
+        self.assertEqual(prog.build_function(TEXT).resumes, [])
+        self.assertEqual(prog.warnings, [f"catch block {TEXT + 0x50:08x} of {TEXT:08x}: return at {TEXT + 0x52:08x} "
+                                         f"has no `mov eax, offset continuation`, so the function cannot continue "
+                                         f"there"])
+
+
 class Metadata(unittest.TestCase):
     def test_entry_outside_code(self):
         with self.assertRaisesRegex(RecompileError, f"entry {NOT_CODE:08x} is not in a code section"):

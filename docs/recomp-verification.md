@@ -37,12 +37,12 @@ runs everything in about two minutes on eight cores.
 | Suite | What | Tests | States |
 |---|---|---|---|
 | forms | every instruction form in the discovered code of both binaries, up to 6 of the game's encodings each | 19,669 | 681,408 |
-| edge | hand-written edge cases | 16,232 | 608,992 |
+| edge | hand-written edge cases | 16,245 | 609,600 |
 | sweep | every lifted integer instruction, all sizes and operand kinds, repeated/overlapping registers | 9,998 | 418,464 |
 | x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 1,973 | 59,072 |
 | blocks | real game basic blocks (4,000 sampled per default run) | 5,384 | 172,288 |
 | funcs | whole game functions with their callees (all 1,751 that qualify) | 1,751 | 42,024 |
-| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,007 | 1,982,248 |
+| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,020 | 1,982,856 |
 
 The sweep draws its random registers from the same random stream as the
 forms, so its test count moves slightly when the set of forms changes.
@@ -105,7 +105,9 @@ consumer; two consumers of one compare in different blocks; `sbb`/`adc`
 idioms; `cmov`; `loop`/`loope`/`loopne`/`jecxz`; direct, register, memory
 and stack-relative indirect calls; `ret n`; a switch table; callees that
 return flags (the `flag_call_sites` mechanism) and callees that read the
-caller's flags.
+caller's flags; `longjmp` back to `setjmp` (with and without a frame
+pointer, and into an outer call of a recursive function), an SEH `__except`
+block and a C++ catch continuation reached the way MSVC's CRT reaches them.
 
 **x87** (`gen_x87.py`): `fld`/`fst`/`fstp` of m32/m64/m80 (also with
 specials), `fild` m16/m32/m64, `fist`/`fistp` m16/m32/m64 and `frndint` in
@@ -140,11 +142,11 @@ assumptions" below.
 
 ## Bugs found and fixed
 
-Fixes 1-7 came from the tests, 8-19 from a code review. Each fix was
+Fixes 1-7 came from the tests, 8-20 from a code review. Each fix was
 confirmed by re-running the tests (the repro tests fail with the original
 lifter and runtime and pass with the fixes), and the full game rebuilds with
 the final lifter. The golden-master check (`tools/tests/golden.sh`) gives the
-same hashes before and after fixes 8-19, and a headless session on the final
+same hashes before and after fixes 8-20, and a headless session on the final
 build loads the benchmark save, opens every advisor (F1-F11) and plays five
 turns without a trap.
 
@@ -343,6 +345,33 @@ turns without a trap.
     with the old search), and `python -m recomp.tests.unit` checks that
     valid bounds are still found.
 
+20. **Jumps back into a running function** (`cfg.py`, `lift.py`,
+    `guest.h`, `dispatch.cpp`). Lifted functions could only be entered at
+    their entry. jgl's `_longjmp` (0x100508a0) jumps to the return address
+    of `__setjmp3` in LoadPNG (0x10007b10) and png_create_read_struct
+    (0x1003d630), which trapped, so a libpng error stopped the game instead
+    of making LoadPNG return 1. `_except_handler3` calls an `__except`
+    block and `_JumpToContinuation` (exe 0x6683ef, jgl 0x1004d740) jumps to
+    a catch block's continuation; the code-pointer scan had made those
+    addresses functions of their own, whose `ret` would return to the
+    exception runtime. The recompiler now finds these resume points: the
+    return addresses of calls to functions named `setjmp`, the `__except`
+    blocks of the scope table an `_except_handler3` prologue registers (not
+    the `__finally` blocks or filters, which are called and return), and
+    the `mov eax, offset continuation` before each `ret` of the catch blocks
+    listed in a C++ frame's FuncInfo. They are decoded as part of their
+    function (14 exe and 11 jgl functions), which runs through
+    `rc::run_resumable`; an indirect jump or call to a resume point of a
+    running call throws `rc::Resume` to it (`docs/ARCHITECTURE.md`,
+    "Calls"). Only these functions' generated code changed; the warnings
+    and the golden-master hashes did not. A temporary call of LoadPNG on
+    a file that is not a PNG now logs libpng's error and returns 1 (it
+    trapped at 0x10007bbd before). The `gen_edge.py` tests "non-local jump"
+    all fail without the runtime's resume, the recursive one also when the
+    running call is picked by esp alone, the SEH one when `__finally`
+    blocks are resume points too; `python -m recomp.tests.unit` covers
+    finding the resume points.
+
 Not a bug, but a measured choice: `f2xm1` is `pow(2, x) - 1`
 (`tools/recomp/lift.py`). Its only use in the game is the CRT's `exp()` core
 (jgl 0x100578f0: `frndint`, `f2xm1`, `fld1; faddp`, `fscale`), where the
@@ -366,14 +395,14 @@ From `python -m recomp.tests.assumptions` and the function tests:
   with esp 4 bytes too high. Reached only by `exp`/`pow` in jgl with
   arguments whose result overflows or underflows anyway. Not fixed: it needs
   a non-local return mechanism in the runtime.
-- **Other non-local control transfers.** jgl's `_longjmp` (0x100508a0,
-  `jmp [edx+14h]`) resumes after `__setjmp3` in LoadPNG (0x10007b10), and
-  the CRT's `_except_handler3` continues in the function that installed the
-  handler (`jmp eax` at 0x006683ef). Neither target is a function entry, so
-  both end in a trap ("indirect call/jump to an address with no recompiled
-  function"). This affects libpng errors (the stock assets have no PNG
-  files) and exceptions caught by SEH handlers; see `docs/re/jgl.md` and
-  `docs/ARCHITECTURE.md`.
+- **Other non-local control transfers.** `longjmp`, SEH `__except` blocks
+  and C++ catch continuations resume their function (fix 20). In the game
+  only jgl's `longjmp` from libpng errors gets there (the stock assets have
+  no PNG files): the HLE does not dispatch guest exceptions
+  (`RaiseException` and `RtlUnwind` trap). A catch block nested in a catch
+  block would continue inside the outer catch block's function, which is
+  not supported; the game has no such code (one try block in the exe, none
+  in jgl).
 - **Undefined flags.** Exactly one consumer in the game: the Cyrix check at
   0x659350 tests ZF after `div cx`. The lifter treats flags after `div` as
   unknown (false), so the check reports a non-Cyrix CPU, matching the

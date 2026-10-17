@@ -80,11 +80,20 @@ after checking that they are exactly the translated files.
   `rc::call_indirect`, a hash table from guest address to host function.
   Host functions get guest addresses ("thunks") from `rc::make_thunk`, which
   is how the IAT, `GetProcAddress` results and host vtables work. A guest
-  `ret` always returns to the C++ caller, so control transfers that leave a
-  function other than through its own return are not representable:
-  `longjmp` and structured or C++ exception handling that resumes in a
-  function further up the call stack end in a trap ("indirect call/jump to
-  an address with no recompiled function"). A function that pops its own
+  `ret` always returns to the C++ caller. Jumps that resume a function
+  further up the call stack go to resume points, which the recompiler
+  finds: the return addresses of `setjmp` calls (for `longjmp`), the
+  `__except` blocks of `_except_handler3` scope tables and the
+  continuations of C++ catch blocks (from the frame the function's prologue
+  registers). A function with resume points runs through
+  `rc::run_resumable`; an indirect jump or call to one of them while the
+  function is running throws `rc::Resume`, which unwinds the host stack to
+  that call, and the function continues there with the registers the
+  jumping code left. The call is found by ebp in functions that start with
+  `push ebp; mov ebp, esp` (the jumping code restores ebp), otherwise it is
+  the innermost one whose frame esp is in. The HLE does not dispatch guest
+  exceptions (`RaiseException` and `RtlUnwind` trap), so in the game only
+  `longjmp` (libpng errors) gets there. A function that pops its own
   return address is not caught: jgl's CRT `exp` helper does so for huge
   arguments, and the lifted code then returns to its direct caller with
   esp 4 bytes too high (`docs/recomp-verification.md`).

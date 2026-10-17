@@ -761,11 +761,10 @@ none are made through `GetProcAddress`.
   (`__setjmp3`); libpng's `png_error` calls the user error function (0x10007b00 = `OutputDebugStringA(msg)`),
   then the default handler prints to stderr and `longjmp`s back, where LoadPNG frees everything and returns 1.
   `png_create_read_struct` (0x1003d630) has its own setjmp. Only reachable for PNG files (version string passed
-  is "1.0.12"). **The remaster cannot do this:** `_longjmp` (0x100508a0) ends in `jmp [edx+14h]` to the code after
-  `__setjmp3` in LoadPNG, which is not a function entry, so a libpng error (a corrupt or unsupported PNG, e.g. in
-  a mod) traps with "indirect call/jump to an address with no recompiled function" instead of LoadPNG returning
-  1. The same applies to exception handlers that resume in another function (`_except_handler3` continuations).
-  The stock assets contain no PNG files.
+  is "1.0.12"). `_longjmp` (0x100508a0) ends in `jmp [edx+14h]` to the code after
+  `__setjmp3` in LoadPNG, which is not a function entry: the recompiler makes it a resume point and the runtime
+  unwinds the host stack back to LoadPNG (`docs/ARCHITECTURE.md`, "Calls"). Checked by calling LoadPNG on a file
+  that is not a PNG: "libpng error: Not a PNG file", then LoadPNG returns 1. The stock assets contain no PNG files.
 - **C++ exceptions**: none thrown. The SEH frames in constructors/factories are compiler-generated unwind for
   `new` + ctor; `RaiseException` is only in the CRT FP-exception path. `SetUnhandledExceptionFilter` is CRT.
 - **Threads**: none created by jgl. The exe has its own threads/timers (`CreateThread`, `timeSetEvent`) that

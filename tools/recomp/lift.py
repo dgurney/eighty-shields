@@ -416,7 +416,16 @@ class FunctionLifter:
     def lift(self) -> str:
         fn = self.fn
         name = self.mod.fname(fn.entry)
-        hdr = [f"// {fn.name}", f"void {name}(rc::Cpu& c) {{", "    RC_LOCALS;"]
+        if not fn.resumes:
+            hdr = [f"// {fn.name}", f"void {name}(rc::Cpu& c) {{", "    RC_LOCALS;"]
+        else:
+            # Entered again at a resume point after a non-local jump, with the
+            # registers the jumping code left in c (rc::run_resumable).
+            hdr = [f"// {fn.name}", f"void {name}_body(rc::Cpu& c, uint32_t at) {{", "    RC_LOCALS;",
+                   "    switch (at) { " + " ".join(f"case {hexu(r)}: goto L_{r:08x};" for r in fn.resumes) + " }"]
+            for r in fn.resumes:
+                if self.livein[r]:
+                    self.warn(f"{r:08x}: resume point reads flags {', '.join(sorted(self.livein[r]))} (assumed false)")
         if fn.entry in self.prog.flag_entry_funcs:
             # Reads flags its caller set before the call (published in c.rflags).
             hdr.append("    rc::split_eflags(c, c.rflags, cf, pf, zf, sf, of);")
@@ -440,7 +449,16 @@ class FunctionLifter:
         if order and order[0] != fn.entry:
             hdr.append(f"    goto L_{fn.entry:08x};")
         body = self.out[body_start:]
-        return "\n".join(hdr + body + ["}", ""])
+        tail = ["}", ""]
+        if fn.resumes:
+            frame_pointer = self.prog.has_frame_pointer(fn.entry)
+            points = ", ".join(hexu(r) for r in fn.resumes)
+            tail += [f"static const uint32_t {name}_resumes[] = {{{points}}};",
+                     f"void {name}(rc::Cpu& c) {{",
+                     f"    rc::run_resumable(c, {name}_body, {name}_resumes, {len(fn.resumes)}u, "
+                     f"{'true' if frame_pointer else 'false'});",
+                     "}", ""]
+        return "\n".join(hdr + body + tail)
 
     def lift_block(self, b: Block, nxt: int | None):
         if not b.insns:

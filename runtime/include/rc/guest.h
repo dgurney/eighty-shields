@@ -36,6 +36,7 @@ struct Cpu {
 	Fpu fpu;
 	uint64_t xmm[8][2] = {}; // SSE registers (only bitwise ops are supported)
 	struct GuestThread* thread = nullptr;
+	struct ResumeFrame* frames = nullptr; // innermost running function that can be resumed (run_resumable)
 };
 
 using HostFn = void (*)(Cpu&);
@@ -508,6 +509,62 @@ void fnstenv(Cpu& c, uint8_t* m, uint32_t a);
 void fldenv(Cpu& c, uint8_t* m, uint32_t a);
 void fnsave(Cpu& c, uint8_t* m, uint32_t a);
 void frstor(Cpu& c, uint8_t* m, uint32_t a);
+
+// --------------------------------------------------- non-local transfers
+
+// longjmp, SEH __except blocks and C++ catch continuations resume a function
+// that is still running further up the host stack, at an address inside it
+// (a resume point, found by the recompiler). Such a function runs through
+// run_resumable, and an indirect jump or call to one of its resume points
+// unwinds the host stack to it with a C++ exception.
+struct ResumeFrame {
+	ResumeFrame* prev;
+	uint32_t entry_esp; // esp at entry, pointing at the return address
+	bool frame_pointer; // starts with push ebp; mov ebp, esp
+	const uint32_t* points;
+	uint32_t count;
+};
+
+struct Resume {
+	const ResumeFrame* frame;
+	uint32_t target;
+};
+
+// Runs body(c, 0), and body(c, target) again for every Resume aimed at this
+// call. The body starts with the registers in c and every flag false.
+inline void run_resumable(Cpu& c, void (*body)(Cpu&, uint32_t), const uint32_t* points, uint32_t count,
+                          bool frame_pointer) {
+	ResumeFrame f{c.frames, c.esp, frame_pointer, points, count};
+	c.frames = &f;
+	struct Pop {
+		Cpu& c;
+		ResumeFrame& f;
+		~Pop() { c.frames = f.prev; }
+	} pop{c, f};
+	uint32_t at = 0;
+	for (;;) {
+		try {
+			body(c, at);
+			return;
+		} catch (const Resume& r) {
+			if (r.frame != &f) throw;
+			at = r.target;
+		}
+	}
+}
+
+// Called with the registers synced to c before an indirect transfer: throws
+// Resume if `target` is a resume point of a running function whose frame the
+// guest is returning to. That is the frame ebp points into for a function
+// with a frame pointer (longjmp and the EH runtime restore ebp), else the
+// innermost one esp is in.
+inline void resume_if_live(Cpu& c, uint32_t target) {
+	for (const ResumeFrame* f = c.frames; f; f = f->prev) {
+		bool point = false;
+		for (uint32_t k = 0; k < f->count; ++k) point |= f->points[k] == target;
+		if (point && (f->frame_pointer ? c.ebp + 4 == f->entry_esp : c.esp <= f->entry_esp)) throw Resume{f, target};
+	}
+}
 
 // ----------------------------------------------------- module descriptors
 

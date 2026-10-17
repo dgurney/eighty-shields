@@ -175,6 +175,7 @@ class Snippet:
     label: str = ""
     entry: int = 0
     name: str = ""  # assembler label of a callee snippet
+    symbol: str = ""  # function name the recompiler sees (as from the Ghidra metadata)
     deps: list["Snippet"] = field(default_factory=list)  # callees assembled and lifted with this one
 
 
@@ -289,8 +290,8 @@ class Build:
                     imports=[], exports={})
         prog = Program(img, {"functions": [], "computed": []})
         entries = sorted({s.entry for s in snippets})
-        for e in entries:
-            prog.add_entry(e)
+        for s in snippets:
+            prog.add_entry(s.entry, s.symbol or None)
         for e in entries:
             prog.functions[e] = prog.build_function(e)
         mod = ModuleInfo(prog, "dt")

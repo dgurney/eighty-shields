@@ -10,10 +10,18 @@ direct call targets in those functions. A scan of data and immediates for
 code pointers adds more entries (callbacks, vtable slots, handler tables);
 those only become functions for indirect calls, and never split another
 function's CFG.
+
+Some code is entered only by non-local jumps into a running function (resume
+points): the return address of a setjmp call, which longjmp jumps to, and the
+__except blocks and C++ catch continuations that MSVC's exception handling
+jumps to. They are decoded as part of their function, which the runtime can
+resume there (rc::run_resumable).
 """
 
 from __future__ import annotations
 
+import functools
+import re
 import struct
 from dataclasses import dataclass, field
 
@@ -51,6 +59,14 @@ class RecompileError(Exception):
 
 # Imports that never return to their caller.
 NORETURN_IMPORTS = {"ExitProcess", "ExitThread", "FatalAppExitA", "FatalExit"}
+
+# Functions whose return address longjmp can jump to (named in the metadata).
+SETJMP_NAMES = {"__setjmp3", "_setjmp3", "__setjmp", "_setjmp"}
+# FuncInfo signatures of MSVC's C++ exception handling.
+FUNCINFO_MAGIC = {0x19930520, 0x19930521, 0x19930522}
+# push -1; push scopetable; push handler; mov eax, fs:[0]: the prologue of an
+# _except_handler3 frame.
+_SEH3_PROLOGUE = re.compile(rb"\x6a\xff\x68(.{4})\x68.{4}\x64\xa1\x00\x00\x00\x00", re.S)
 
 
 @dataclass
@@ -90,6 +106,7 @@ class Function:
     blocks: dict[int, Block]
     calls: set[int]  # direct call targets inside the image
     trap_reasons: list[str] = field(default_factory=list)
+    resumes: list[int] = field(default_factory=list)  # resume points (see the module docstring), sorted
 
 
 class Program:
@@ -196,7 +213,9 @@ class Program:
         calls: set[int] = set()
         traps: list[str] = []
         switch_warnings: list[str] = []  # from the last resolution, which saw all the code
-        work = [entry]
+        resumes = set(self._eh_resumes(entry))
+        leaders |= resumes
+        work = [entry, *sorted(resumes)]
         seen = set()
         while work:
             va = work.pop()
@@ -223,6 +242,9 @@ class Program:
                         t = i.near_branch_target
                         if self.img.is_code(t):
                             calls.add(t)
+                        if self.names.get(t) in SETJMP_NAMES:
+                            resumes.add(ins.next)
+                            leaders.add(ins.next)
                     if self.call_target_is_noreturn(ins):
                         branch_info[va] = ("noret", None)
                         break
@@ -279,7 +301,8 @@ class Program:
                 switch_warnings = self._resolve_switches(entry, insns, leaders, branch_info, work)
 
         # Functions are built twice (see discover).
-        self.warnings += [w for w in switch_warnings if w not in self.warnings]
+        for w in switch_warnings:
+            self._warn(w)
 
         # Instructions following a terminator start a new block.
         for va, (kind, _) in branch_info.items():
@@ -334,7 +357,127 @@ class Program:
             blocks=blocks,
             calls=calls,
             trap_reasons=traps,
+            resumes=sorted(r for r in resumes if r in insns),
         )
+
+    def _warn(self, msg: str):
+        if msg not in self.warnings:
+            self.warnings.append(msg)
+
+    def _code_at(self, va: int) -> bool:
+        return self.img.is_code(va) and self.decode(va) is not None
+
+    def has_frame_pointer(self, entry: int) -> bool:
+        """Whether a function starts with `push ebp; mov ebp, esp`."""
+        a = self.decode(entry)
+        b = self.decode(a.next) if a is not None else None
+        return (a is not None and b is not None and a.mn == "push" and a.i.op0_kind == ix.OpKind.REGISTER
+                and a.i.op0_register == ix.Register.EBP and b.mn == "mov" and b.i.op0_kind == ix.OpKind.REGISTER
+                and b.i.op0_register == ix.Register.EBP and b.i.op1_kind == ix.OpKind.REGISTER
+                and b.i.op1_register == ix.Register.ESP)
+
+    def _eh_resumes(self, entry: int) -> list[int]:
+        """The resume points of a function with an MSVC exception frame,
+        found from the frame its prologue registers: `push ebp; mov ebp, esp;
+        push -1`, then `push scopetable; push _except_handler3` or `push
+        ehstub`, then `mov eax, fs:[0]`."""
+        p = []
+        va = entry
+        for _ in range(6):
+            ins = self.decode(va)
+            if ins is None:
+                return []
+            p.append(ins.i)
+            va = ins.next
+
+        def push_imm(i):
+            return i.mnemonic == ix.Mnemonic.PUSH and i.op0_kind == ix.OpKind.IMMEDIATE32
+
+        def load_fs0(i):
+            return (i.mnemonic == ix.Mnemonic.MOV and i.op0_kind == ix.OpKind.REGISTER
+                    and i.op0_register == ix.Register.EAX and i.op1_kind == ix.OpKind.MEMORY
+                    and i.memory_segment == ix.Register.FS
+                    and i.memory_base == ix.Register.NONE and i.memory_index == ix.Register.NONE
+                    and i.memory_displacement == 0)
+
+        if not (self.has_frame_pointer(entry) and p[2].mnemonic == ix.Mnemonic.PUSH
+                and p[2].op0_kind == ix.OpKind.IMMEDIATE8TO32 and p[2].immediate(0) & 0xFFFFFFFF == 0xFFFFFFFF):
+            return []
+        if push_imm(p[3]) and push_imm(p[4]) and load_fs0(p[5]):
+            return self._except_blocks(p[3].immediate(0) & 0xFFFFFFFF)
+        if push_imm(p[3]) and load_fs0(p[4]):
+            return self._catch_continuations(entry, p[3].immediate(0) & 0xFFFFFFFF)
+        return []
+
+    @functools.cached_property
+    def _scope_tables(self) -> list[int]:
+        """Every _except_handler3 scope table some prologue registers, sorted."""
+        return sorted({struct.unpack("<I", m.group(1))[0] for _, data, _ in self._decoders.values()
+                       for m in _SEH3_PROLOGUE.finditer(data)})
+
+    def _except_blocks(self, table: int) -> list[int]:
+        """The __except blocks in an _except_handler3 scope table, whose
+        entries are {enclosing level, filter, handler}. _except_handler3
+        calls the filter, then calls the handler (the __except block), which
+        never returns: it restores esp and continues in its function. An
+        entry without a filter is a __finally block, which is called and
+        returns. The table has no length; it ends at the first entry that is
+        not one, or at the next table."""
+        if not self.img.contains(table):
+            return []
+        out = []
+        end = next((t for t in self._scope_tables if t > table), self.img.base + self.img.size)
+        k = 0
+        while table + 12 * (k + 1) <= end:
+            enclosing, filt, handler = struct.unpack("<iII", self.img.read(table + 12 * k, 12))
+            if not (-1 <= enclosing < k and self._code_at(handler) and (filt == 0 or self._code_at(filt))):
+                break
+            if filt:
+                out.append(handler)
+            k += 1
+        return out
+
+    def _catch_continuations(self, entry: int, stub: int) -> list[int]:
+        """Where a function's C++ catch blocks continue it. The frame's
+        handler stub is `mov eax, offset FuncInfo; jmp ___CxxFrameHandler`;
+        FuncInfo lists the try blocks and their catch blocks, which are
+        separate functions (funclets) returning the continuation address in
+        eax. MSVC ends them with `mov eax, offset continuation; ret`."""
+        mov = self.decode(stub)
+        jmp = self.decode(mov.next) if mov is not None else None
+        if not (mov is not None and jmp is not None and mov.mn == "mov" and mov.i.op0_kind == ix.OpKind.REGISTER
+                and mov.i.op0_register == ix.Register.EAX and mov.i.op1_kind == ix.OpKind.IMMEDIATE32
+                and jmp.i.flow_control == F.UNCONDITIONAL_BRANCH):
+            return []
+        fi = mov.i.immediate(1) & 0xFFFFFFFF
+        if not (self.img.contains(fi) and self.img.contains(fi + 19) and self.img.u32(fi) in FUNCINFO_MAGIC):
+            return []
+
+        def u32(va: int) -> int:
+            if not (self.img.contains(va) and self.img.contains(va + 3)):
+                raise RecompileError(f"{entry:08x}: FuncInfo {fi:08x} points outside the image ({va:08x})")
+            return self.img.u32(va)
+
+        out = []
+        ntry, trymap = u32(fi + 12), u32(fi + 16)
+        for k in range(ntry):
+            ncatch, handlers = u32(trymap + 20 * k + 12), u32(trymap + 20 * k + 16)
+            for j in range(ncatch):
+                funclet = u32(handlers + 16 * j + 12)
+                if not self._code_at(funclet):
+                    raise RecompileError(f"{entry:08x}: catch block {funclet:08x} in FuncInfo {fi:08x} is not code")
+                for b in self.build_function(funclet).blocks.values():
+                    if b.kind != "ret":
+                        continue
+                    i = b.insns[-2].i if len(b.insns) > 1 else None
+                    if i is not None and i.mnemonic == ix.Mnemonic.MOV and i.op0_kind == ix.OpKind.REGISTER \
+                            and i.op0_register == ix.Register.EAX and i.op1_kind == ix.OpKind.IMMEDIATE32 \
+                            and self._code_at(i.immediate(1) & 0xFFFFFFFF):
+                        out.append(i.immediate(1) & 0xFFFFFFFF)
+                    else:
+                        self._warn(f"catch block {funclet:08x} of {entry:08x}: return at {b.last.ip:08x} has no "
+                                   f"`mov eax, offset continuation`, so the function cannot continue there")
+        return out
 
     def _resolve_switches(self, entry: int, insns: dict[int, Insn], leaders: set[int], branch_info: dict[int, tuple],
                           work: list[int]) -> list[str]:
