@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -16,7 +17,9 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <string_view>
+#include <utility>
 
 namespace fs = std::filesystem;
 
@@ -33,6 +36,15 @@ static uint32_t gstr(std::string_view s) {
 }
 
 static fs::path g_locks;
+
+// Replaces libc's flock, so a test can act as another copy of the game in the
+// gap between lock_file opening the lock file and locking it.
+static std::function<void()> g_before_flock;
+
+extern "C" int flock(int fd, int op) {
+	if (auto act = std::exchange(g_before_flock, nullptr)) act();
+	return static_cast<int>(syscall(SYS_flock, fd, op));
+}
 
 static int lock_files() {
 	int n = 0;
@@ -112,6 +124,30 @@ int main() {
 	CHECK(lock_elsewhere(path) < 0);
 	api("CloseHandle", {h5});
 	CHECK(lock_files() == 0);
+
+	// The holder deletes the file and unlocks after it was opened here: the
+	// lock got is on a file no longer at the path, so a new one is made.
+	g_before_flock = [&] { ::unlink(path.c_str()); };
+	const uint32_t h6 = create_mutex("Civ3 Test");
+	CHECK(api("GetLastError", {}) == 0);
+	CHECK(lock_elsewhere(path) < 0);
+	api("CloseHandle", {h6});
+	CHECK(lock_files() == 0);
+
+	// As above, but a third copy makes a new file and takes the name first.
+	std::ofstream(path).close();
+	int third = -1;
+	g_before_flock = [&] {
+		::unlink(path.c_str());
+		third = lock_elsewhere(path);
+	};
+	const uint32_t h7 = create_mutex("Civ3 Test");
+	CHECK(third >= 0);
+	CHECK(api("GetLastError", {}) == ERROR_ALREADY_EXISTS);
+	api("CloseHandle", {h7});
+	CHECK(fs::exists(path));
+	::unlink(path.c_str());
+	::close(third);
 
 	// A process that exits still holding names deletes their files.
 	fflush(stdout);
