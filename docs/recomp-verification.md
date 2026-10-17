@@ -74,19 +74,19 @@ runs everything in about two minutes on eight cores.
 | Suite | What | Tests | States compared | Not compared |
 |---|---|---|---|---|
 | forms | every instruction form in the discovered code of both binaries, up to 6 of the game's encodings each | 19,669 | 681,265 | 143 |
-| edge | hand-written edge cases | 16,418 | 614,999 | 153 |
+| edge | hand-written edge cases | 16,422 | 615,127 | 153 |
 | sweep | every lifted integer instruction, all sizes and operand kinds, repeated/overlapping registers | 9,998 | 417,670 | 794 |
 | x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 2,538 | 72,764 | 0 |
 | blocks | real game basic blocks (4,000 sampled per default run) | 5,384 | 172,255 | 33 |
-| funcs | whole game functions with their callees and tail-jump targets (1,910 of the 1,981 that qualify; the other 71 only as callees) | 1,910 | 44,197 | 1,832 |
-| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,917 | 2,003,150 | 2,955 |
+| funcs | whole game functions with their callees and tail-jump targets (1,916 of the 1,981 that qualify; the other 65 only as callees) | 1,916 | 44,524 | 1,472 |
+| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,927 | 2,003,605 | 2,595 |
 
 "Not compared" counts states that trapped the same way on both sides
-(2,448, such as the #DE cases) or were inconclusive (507, all in funcs).
+(2,105, such as the #DE cases) or were inconclusive (490, all in funcs).
 Every test compares at least one state. Of the compared states, 8,389
 differ within a known difference's bound (`known.py`): 6,624 are the
 untranslated `shld`/`shrd r16` in the sweep, 1,715 x87 values held as
-doubles in the x87 and forms suites, and 50 five game functions (the
+doubles in the x87 and forms suites, and 50 in five game functions (the
 Cyrix check, two parts of jgl's CRT `exp()` and the FDIV workaround, see
 below).
 
