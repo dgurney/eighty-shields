@@ -134,6 +134,10 @@ KObject::~KObject() {
 }
 
 bool add_named(const std::string& name, std::shared_ptr<KObject> obj) {
+	// Before taking any lock: process exit holds its own lock while it calls
+	// release_all_names, which takes g_name_locks_lock.
+	static std::once_flag hooked;
+	std::call_once(hooked, [] { rc::at_process_exit(release_all_names); });
 	std::lock_guard lk(g_handles_lock);
 	g_named[name] = obj;
 	std::lock_guard names(g_name_locks_lock);
@@ -145,8 +149,6 @@ bool add_named(const std::string& name, std::shared_ptr<KObject> obj) {
 			RC_WARN("another running copy of the game holds '%s' (%s)", name.c_str(), path.c_str());
 			return false;
 		}
-		static std::once_flag hooked;
-		std::call_once(hooked, [] { rc::at_process_exit(release_all_names); });
 		it = g_name_locks.emplace(name, NameLock{fd, path, 0}).first;
 	}
 	++it->second.users;
