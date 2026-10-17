@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import glob
-import json
 import os
 import re
 from collections import defaultdict
@@ -25,8 +24,7 @@ import iced_x86 as ix
 from ..cfg import Program
 from ..emit import ModuleInfo
 from ..lift import FLAG_BITS, FLAGS, FunctionLifter
-from ..pe import Image
-from .gen_forms import GAME_FILES
+from .gen_forms import game_programs
 from .isa import ROTATES, SHIFTS, full_reg, mnemonic, op_bits, shift_count, undefined_flags
 
 OK = ix.OpKind
@@ -292,10 +290,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     imports = hle_arg_bytes()
     total: dict[str, list[str]] = defaultdict(list)
-    for exe, meta in GAME_FILES:
-        img = Image.load(os.path.join(args.game, "Conquests", exe))
-        prog = Program(img, json.load(open(os.path.join(os.path.dirname(__file__), "..", "data", meta))))
-        prog.discover()
+    for exe, img, prog in game_programs(args.game):
         mod = ModuleInfo(prog, "x")
         ch = Checker(prog, exe, imports)
         # Only functions something calls, or that Ghidra knows: entries found

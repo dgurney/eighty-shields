@@ -12,20 +12,15 @@ arguments; registers, memory and the x87 state are compared afterwards.
 
 from __future__ import annotations
 
-import json
-import os
-import pickle
 import random
 from collections import Counter
 
 import iced_x86 as ix
 
-from ..cfg import Program
-from ..pe import Image
 from . import templates as T
 from .assumptions import Checker
-from .gen_forms import EXCLUDED, GAME_FILES, relocate_absolute
-from .harness import (ABS, DATA, DATA_SIZE, ESP, OPT_FP_FILL, OPT_LIMIT, OPT_NAN_ANY, OPT_SMALL_FILL, OPT_X87, Snippet,
+from .gen_forms import EXCLUDED, game_programs, relocate_absolute
+from .harness import (ABS, DATA, DATA_SIZE, ESP, OPT_FP_FILL, OPT_FUNC, OPT_NAN_ANY, OPT_SMALL_FILL, OPT_X87, Snippet,
                       StateGen, Test, byte_line)
 from .isa import mem_op, mnemonic
 from .values import x87_state
@@ -96,28 +91,11 @@ def entry_problem(fn, ch: Checker) -> str | None:
     return None
 
 
-def collect(game_dir: str, cache_dir: str):
+def collect(game_dir: str):
     """{(module, entry): (lo, bytes, calls{offset: callee}, has_x87, globals,
     entry problem or None)} for every function whose call closure is simple."""
-    cache = os.path.join(cache_dir, "funcs.pickle")
-    stamp = []
-    for exe, meta in GAME_FILES:
-        for p in (os.path.join(game_dir, "Conquests", exe),
-                  os.path.join(os.path.dirname(__file__), "..", "data", meta)):
-            stamp.append((p, os.path.getmtime(p)))
-    for p in ("cfg.py", "pe.py", "tests/gen_funcs.py", "tests/assumptions.py"):
-        p = os.path.join(os.path.dirname(__file__), "..", p)
-        stamp.append((p, os.path.getmtime(p)))
-    if os.path.exists(cache):
-        with open(cache, "rb") as f:
-            data = pickle.load(f)
-        if data.get("stamp") == stamp:  # caches from before the stamp are keyed by function
-            return data["funcs"]
     out = {}
-    for exe, meta in GAME_FILES:
-        img = Image.load(os.path.join(game_dir, "Conquests", exe))
-        prog = Program(img, json.load(open(os.path.join(os.path.dirname(__file__), "..", "data", meta))))
-        prog.discover()
+    for exe, img, prog in game_programs(game_dir):
         ok = {va for va, fn in prog.functions.items() if simple(fn)}
         changed = True
         while changed:  # drop functions that call unqualified ones
@@ -159,8 +137,6 @@ def collect(game_dir: str, cache_dir: str):
                     raw[off:off + ins.len] = new
             if good:
                 out[(exe, va)] = (lo, bytes(raw), calls, has_x87, globals_, entry_problem(fn, ch))
-    with open(cache, "wb") as f:
-        pickle.dump({"stamp": stamp, "funcs": out}, f)
     return out
 
 
@@ -205,10 +181,10 @@ def pointer_regs(rng, st):
             st.regs[r] = DATA + rng.randrange(0x400, DATA_SIZE - 0x400) & ~3
 
 
-def generate(game_dir: str, cache_dir: str, rng: random.Random, n: int) -> tuple[list[Test], Counter]:
+def generate(game_dir: str, rng: random.Random, n: int) -> tuple[list[Test], Counter]:
     """The tests, and how many sampled functions were not called because of
     each entry problem."""
-    funcs = collect(game_dir, cache_dir)
+    funcs = collect(game_dir)
     copies: dict[tuple, Snippet] = {}
 
     def closure(key):
@@ -242,7 +218,7 @@ def generate(game_dir: str, cache_dir: str, rng: random.Random, n: int) -> tuple
         lines = ["popfd"] + T.save_esp(True) + [f"call {label(exe, va)}"] + T.restore_esp(True) + ["ret"]
         snip = Snippet(lines)
         snip.deps = deps
-        opts = OPT_LIMIT | OPT_SMALL_FILL | (OPT_X87 | OPT_NAN_ANY | OPT_FP_FILL if has_x87 else 0)
+        opts = OPT_FUNC | OPT_SMALL_FILL | (OPT_X87 | OPT_NAN_ANY | OPT_FP_FILL if has_x87 else 0)
         init = {}
         for k in cl:
             init.update(funcs[k][4])

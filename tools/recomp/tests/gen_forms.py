@@ -7,9 +7,9 @@ are run from random states inside the observation templates.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
-import pickle
 import random
 from collections import defaultdict
 from dataclasses import dataclass
@@ -59,27 +59,24 @@ class Form:
 MAX_KEEP = 64
 
 
-def collect_forms(game_dir: str, cache_dir: str) -> dict[tuple, Form]:
-    """Decodes every function the recompiler discovers in both binaries."""
-    cache = os.path.join(cache_dir, "forms.pickle")
-    stamp = []
-    for exe, meta in GAME_FILES:
-        for p in (os.path.join(game_dir, "Conquests", exe),
-                  os.path.join(os.path.dirname(__file__), "..", "data", meta)):
-            stamp.append((p, os.path.getmtime(p)))
-    for p in ("cfg.py", "pe.py"):
-        p = os.path.join(os.path.dirname(__file__), "..", p)
-        stamp.append((p, os.path.getmtime(p)))
-    if os.path.exists(cache):
-        with open(cache, "rb") as f:
-            data = pickle.load(f)
-        if data["stamp"] == stamp:
-            return data["forms"]
-    forms: dict[tuple, Form] = {}
+@functools.cache
+def game_programs(game_dir: str) -> tuple[tuple[str, Image, Program], ...]:
+    """(file name, image, discovered program) for both binaries. Not cached on
+    disk: a cache would have to track every source the discovery depends on,
+    and it takes about 3 s."""
+    out = []
     for exe, meta in GAME_FILES:
         img = Image.load(os.path.join(game_dir, "Conquests", exe))
         prog = Program(img, json.load(open(os.path.join(os.path.dirname(__file__), "..", "data", meta))))
         prog.discover()
+        out.append((exe, img, prog))
+    return tuple(out)
+
+
+def collect_forms(game_dir: str) -> dict[tuple, Form]:
+    """Decodes every function the recompiler discovers in both binaries."""
+    forms: dict[tuple, Form] = {}
+    for _, img, prog in game_programs(game_dir):
         seen = set()
         for fn in prog.functions.values():
             for b in fn.blocks.values():
@@ -96,8 +93,6 @@ def collect_forms(game_dir: str, cache_dir: str) -> dict[tuple, Form]:
                     if raw not in fm.instances and len(fm.instances) < MAX_KEEP:
                         fm.instances.append(raw)
                         fm.where.append(ins.ip)
-    with open(cache, "wb") as f:
-        pickle.dump({"stamp": stamp, "forms": forms}, f)
     return forms
 
 
@@ -391,9 +386,8 @@ class FormTests:
         self.covered[fm.key] = "forms"
 
 
-def generate(game_dir: str, cache_dir: str, rng: random.Random,
-             instances: int = 6) -> tuple[list[Test], FormTests, dict]:
-    forms = collect_forms(game_dir, cache_dir)
+def generate(game_dir: str, rng: random.Random, instances: int = 6) -> tuple[list[Test], FormTests, dict]:
+    forms = collect_forms(game_dir)
     ft = FormTests(rng, instances)
     for key in sorted(forms, key=lambda k: -forms[k].count):
         ft.form(forms[key])

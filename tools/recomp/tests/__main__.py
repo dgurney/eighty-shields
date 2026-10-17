@@ -54,7 +54,7 @@ def main(argv=None) -> int:
     if "forms" in suites:
         from . import gen_forms
 
-        ft, fobj, forms = gen_forms.generate(args.game, _mk(args.build_dir), rng, args.instances)
+        ft, fobj, forms = gen_forms.generate(args.game, rng, args.instances)
         tests += ft
         info["forms"] = (fobj, forms)
     if "edge" in suites:
@@ -72,11 +72,11 @@ def main(argv=None) -> int:
     if "blocks" in suites:
         from . import gen_blocks
 
-        tests += gen_blocks.generate(args.game, _mk(args.build_dir), rng, args.blocks)
+        tests += gen_blocks.generate(args.game, rng, args.blocks)
     if "funcs" in suites:
         from . import gen_funcs
 
-        ft, info["funcs"] = gen_funcs.generate(args.game, _mk(args.build_dir), rng, args.funcs)
+        ft, info["funcs"] = gen_funcs.generate(args.game, rng, args.funcs)
         tests += ft
     if args.filter:
         pat = re.compile(args.filter)

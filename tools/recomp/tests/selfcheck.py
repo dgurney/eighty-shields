@@ -13,7 +13,7 @@ import os
 import sys
 
 from . import templates as T
-from .harness import CODE_BASE, DATA, EBX, OPT_LIMIT, OPT_X87, Build, StateGen, Test, hb
+from .harness import CODE_BASE, DATA, EBX, OPT_FUNC, OPT_X87, Build, StateGen, Test, hb
 from .known import M1, MEM, STATUS, Allow, Known, tols
 from .report import compared_nothing, parse
 from .values import dbits
@@ -56,11 +56,17 @@ def x87_test(code: list[str], desc: str, rc: int, values: list[float], allow: Al
     return t
 
 
+def endless(entry: int) -> str:
+    """A lifted function that never returns, as a lifter bug could produce."""
+    return f"void dt_{entry:08x}(rc::Cpu&) {{\n    for (;;) asm volatile(\"\");\n}}\n"
+
+
 def main() -> int:
     store = ["mov dword ptr [ebx], eax"]
     code = [f"mov dword ptr [{CODE_BASE:#x}], eax"]
     fst = [f"fst dword ptr [{hb(M1)}]"]
-    # (test, expected (passed, failed, trapped, inconclusive, unicorn-wrong, known), expected compared_nothing)
+    # (test, expected (passed, failed, trapped, inconclusive, unicorn-wrong, known), expected compared_nothing
+    # [, text in every failing-state line])
     cases = [
         # 0.1 + 0.2 and float(0.1) round up to nearest: rounded down, they are one ulp lower.
         (x87_test(["fadd st, st(1)"], "fadd rounding down, 1 ulp allowed", 1, [0.1, 0.2],
@@ -93,8 +99,16 @@ def main() -> int:
          (0, 0, 4, 0, 0, 0), True),
         (Test(T.t_plain(code), "self", "trap", "store into the code, a trap is expected", StateGen(), nstates=4,
               traps=True), (0, 0, 4, 0, 0, 0), False),
-        (Test(T.t_plain(["2:", "jmp 2b"]), "self", "loop", "endless loop: Unicorn's limit", StateGen(),
-              opts=OPT_LIMIT, nstates=3), (0, 0, 0, 3, 0, 0), True),
+        (Test(T.t_plain(["2:", "jmp 2b"]), "self", "loop", "endless loop in a function: Unicorn's limit", StateGen(),
+              opts=OPT_FUNC, nstates=3), (0, 0, 0, 3, 0, 0), True),
+        (Test(T.t_plain(["2:", "jmp 2b"]), "self", "loop", "endless loop in a snippet: Unicorn's limit", StateGen(),
+              nstates=3), (0, 3, 0, 0, 0, 0), False, " status=-/timeout "),
+        # The lifted code of these two is replaced by endless(): each state
+        # costs the lifted side's time limit.
+        (Test(T.t_plain(["mov eax, 1"]), "self", "loop", "lifted snippet does not end: its time limit", StateGen(),
+              nstates=1), (0, 1, 0, 0, 0, 0), False, " status=timeout/ok"),
+        (Test(T.t_plain(["mov eax, 2"]), "self", "loop", "lifted function does not end: its time limit",
+              StateGen(), opts=OPT_FUNC, nstates=1), (0, 1, 0, 0, 0, 0), False, " status=timeout/ok"),
         (Test(T.t_plain(store), "self", "reserve", "reserve states run until one is compared",
               StateGen([first_states_hit_code(6)]), nstates=4, reserve=8), (1, 0, 6, 0, 0, 0), False),
         (Test(T.t_plain(store), "self", "reserve", "reserve states do not run after a compared state",
@@ -108,12 +122,16 @@ def main() -> int:
     snippets = list(dict.fromkeys(t.snip for t in tests))
     b = Build(ROOT, os.path.join(ROOT, "build", "difftest-selfcheck"), 1)
     code_bin = b.assemble(snippets)
-    exe = b.compile(code_bin, b.lift(code_bin, snippets))
-    _, _, _, res = parse(b.run(exe, tests, 4, 1))
+    funcs = b.lift(code_bin, snippets)
+    for t in tests:
+        if t.desc.startswith("lifted "):
+            funcs[t.snip.entry] = endless(t.snip.entry)
+    exe = b.compile(code_bin, funcs)
+    fails, _, _, res = parse(b.run(exe, tests, 4, 1))
     bad = 0
-    for t, want, none in cases:
+    for t, want, none, *texts in cases:
         got = res.get(t.tid)
-        ok = got == want and compared_nothing(t, got) == none
+        ok = got == want and compared_nothing(t, got) == none and all(x in f for x in texts for f in fails[t.tid])
         bad += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {t.desc}: {got} (expected {want}, compared nothing: {none})")
     return 1 if bad else 0

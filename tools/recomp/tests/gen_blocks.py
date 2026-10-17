@@ -10,18 +10,13 @@ block's own conditional branch, if it has one, ends the snippet.
 
 from __future__ import annotations
 
-import json
-import os
-import pickle
 import random
 
 import iced_x86 as ix
 
-from ..cfg import Program
 from ..lift import FLAG_BITS
-from ..pe import Image
 from . import templates as T
-from .gen_forms import EXCLUDED, GAME_FILES, decode, relocate_absolute, x87_mem_kind
+from .gen_forms import EXCLUDED, decode, game_programs, relocate_absolute, x87_mem_kind
 from .harness import (CCS, CC_FLAGS, DATA, DATA_SIZE, EAX, ECX, ESP, ESP0, OPT_NAN_ANY, OPT_NAN_MEM, OPT_X87,
                       StateGen, Test, byte_line)
 from .isa import (ROTATES, SHIFTS, MemOp, full_reg, mem_op, mnemonic, op_bits, shift_count, undefined_flags,
@@ -37,16 +32,9 @@ QEMU_INEXACT = {"fprem", "fprem1", "fyl2x", "fyl2xp1"}
 QEMU_TRIG = {"fsin", "fcos", "fptan", "fsincos"}
 
 
-def collect_blocks(game_dir: str, cache_dir: str) -> list[tuple[int, list[bytes], str]]:
-    cache = os.path.join(cache_dir, "blocks.pickle")
-    if os.path.exists(cache):
-        with open(cache, "rb") as f:
-            return pickle.load(f)
+def collect_blocks(game_dir: str) -> list[tuple[int, list[bytes], str]]:
     blocks = []
-    for exe, meta in GAME_FILES:
-        img = Image.load(os.path.join(game_dir, "Conquests", exe))
-        prog = Program(img, json.load(open(os.path.join(os.path.dirname(__file__), "..", "data", meta))))
-        prog.discover()
+    for _, img, prog in game_programs(game_dir):
         seen = set()
         for fn in prog.functions.values():
             for b in fn.blocks.values():
@@ -54,8 +42,6 @@ def collect_blocks(game_dir: str, cache_dir: str) -> list[tuple[int, list[bytes]
                     continue
                 seen.add(b.start)
                 blocks.append((b.start, [img.read(i.ip, i.len) for i in b.insns], b.kind))
-    with open(cache, "wb") as f:
-        pickle.dump(blocks, f)
     return blocks
 
 
@@ -308,8 +294,8 @@ class BlockTests:
         return f
 
 
-def generate(game_dir: str, cache_dir: str, rng: random.Random, n: int) -> list[Test]:
-    blocks = collect_blocks(game_dir, cache_dir)
+def generate(game_dir: str, rng: random.Random, n: int) -> list[Test]:
+    blocks = collect_blocks(game_dir)
     bt = BlockTests(rng)
     for ip, raws, kind in rng.sample(blocks, min(n, len(blocks))):
         bt.block(ip, raws, kind)

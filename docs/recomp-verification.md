@@ -34,10 +34,13 @@ runs everything in about two minutes on eight cores.
   runs with precision control 53 bits (control word 0x027F, Windows'
   default).
 - Status: both sides finish, or both trap the same way (#DE, faults). A
-  state where both trap only compares the kind of trap; one where Unicorn
-  runs into its instruction limit, or a whole function returns through a
-  slot that did not hold its return address or runs out of demand pages on
-  a load (which the compiled code may have dropped), compares nothing.
+  state where both trap only compares the kind of trap; one where a whole
+  function runs into Unicorn's limit (2 million translation blocks),
+  returns through a slot that did not hold its return address or runs out
+  of demand pages on a load (which the compiled code may have dropped),
+  compares nothing. Every state is time-limited on both sides: lifted code
+  that runs for 2 s of CPU time fails the state, and so does a snippet
+  (anything but a whole function) that runs into Unicorn's limit.
   These are counted separately, and a test that compares no state fails
   unless it expects a trap (`tools/recomp/tests/README.md`).
 - Known differences (`tools/recomp/tests/known.py`): where the double model
@@ -66,11 +69,11 @@ runs everything in about two minutes on eight cores.
 | sweep | every lifted integer instruction, all sizes and operand kinds, repeated/overlapping registers | 9,998 | 417,670 | 794 |
 | x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 2,439 | 72,368 | 0 |
 | blocks | real game basic blocks (4,000 sampled per default run) | 5,384 | 172,255 | 33 |
-| funcs | whole game functions with their callees (1,680 of the 1,751 that qualify; the other 71 only as callees) | 1,680 | 38,676 | 1,857 |
-| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,425 | 1,991,953 | 2,980 |
+| funcs | whole game functions with their callees (1,680 of the 1,751 that qualify; the other 71 only as callees) | 1,680 | 38,681 | 1,828 |
+| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,425 | 1,991,958 | 2,951 |
 
 "Not compared" counts states that trapped the same way on both sides
-(2,172, such as the #DE cases) or were inconclusive (808, all in funcs).
+(2,446, such as the #DE cases) or were inconclusive (505, all in funcs).
 Every test compares at least one state. Of the compared states, 8,389
 differ within a known difference's bound (`known.py`): 6,624 are the
 untranslated `shld`/`shrd r16` in the sweep, 1,715 x87 values held as
@@ -457,4 +460,7 @@ first).
 counts it as #DE); an exception that stops emulation makes the next one a
 double fault unless the CPU context is restored; EFLAGS cannot be read back
 reliably after `uc_emu_start` (the snippets observe flags with `pushfd`);
-32-bit mode has no FS base register (FS is loaded from a GDT).
+32-bit mode has no FS base register (FS is loaded from a GDT); with a code
+hook installed (which Unicorn's own instruction limit uses), CF is lost
+across `rep` string instructions, so the driver's limit counts translation
+blocks instead.

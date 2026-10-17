@@ -69,12 +69,18 @@ namespace {
 constexpr uint64_t kSpace = 0x100000000ull + 0x10000; // 4 GiB plus room for accesses that wrap
 constexpr uint32_t kMagic = 0x3FFFF000;               // return address: stops Unicorn
 constexpr uint32_t kGdt = 0x3FFFE000;                 // Unicorn only: descriptors for FS and SS
+// Every state runs under these limits, so code that does not end cannot hang
+// the run: Unicorn's in translation blocks, the lifted code's in CPU time.
+// Unicorn's own instruction limit is not used: the code hook it installs
+// loses CF across rep string instructions.
+constexpr uint64_t kUnicornBlocks = 2000000;
+constexpr time_t kLiftedSeconds = 2;
 
 enum Opt : uint32_t {
 	opt_x87 = 1,     // compare the x87 stack, TOP, the control word and the C line's status word bits
 	opt_nan_any = 4, // any NaN equals any NaN
 	opt_native = 32, // x87 reference is the host CPU running the N bytes, not Unicorn
-	opt_limit = 64,  // whole functions: limit Unicorn to 2M instructions and the lifted code to 2 s; see run_test
+	opt_func = 64,   // whole functions: random states may not end, so a Unicorn timeout is inconclusive; see run_test
 	opt_fp_fill = 128, // memory holds many moderate doubles (odd dwords are plausible high halves)
 	// In about one state in four, memory holds small values instead of
 	// random words, so loops over counts and lists read from memory end.
@@ -323,7 +329,7 @@ uint64_t g_fault_addr = 0;
 
 void on_signal(int sig, siginfo_t* si, void*) {
 	if (g_in_unicorn && sig == SIGFPE) siglongjmp(g_uc_jmp, 1);
-	if (sig == SIGALRM && !g_in_lifted) return; // the limit expired just after the code finished
+	if (sig == SIGPROF && !g_in_lifted) return; // the limit expired just after the code finished
 	if (!g_in_lifted) {
 		signal(sig, SIG_DFL);
 		raise(sig);
@@ -400,7 +406,7 @@ void fill_regions(const Test& t, const State& s) {
 		if (!r.code) std::memcpy(g_umem + r.base, g_lmem + r.base, r.size);
 }
 
-Final run_lifted(const Test& t, const State& s, rc::HostFn fn) {
+Final run_lifted(const State& s, rc::HostFn fn) {
 	Final f;
 	rc::Cpu c;
 	c.mem = g_lmem;
@@ -416,17 +422,17 @@ Final run_lifted(const Test& t, const State& s, rc::HostFn fn) {
 	}
 	g_trap.clear();
 	itimerval limit{};
-	limit.it_value.tv_sec = (t.opts & opt_limit) ? 2 : 0;
+	limit.it_value.tv_sec = kLiftedSeconds;
 	const int sig = sigsetjmp(g_jmp, 1);
 	if (sig == 0) {
 		g_in_lifted = 1;
-		if (t.opts & opt_limit) setitimer(ITIMER_REAL, &limit, nullptr);
+		setitimer(ITIMER_PROF, &limit, nullptr);
 		fn(c);
 		g_in_lifted = 0;
 		f.status = "ok";
 	} else {
 		g_in_lifted = 0;
-		if (sig == SIGALRM) {
+		if (sig == SIGPROF) {
 			f.status = "timeout";
 		} else if (sig == 1000) {
 			f.status = g_trap.find("divide error") != std::string::npos ? "de" : g_trap;
@@ -435,10 +441,8 @@ Final run_lifted(const Test& t, const State& s, rc::HostFn fn) {
 			f.fault = g_fault_addr;
 		}
 	}
-	if (t.opts & opt_limit) {
-		itimerval off{};
-		setitimer(ITIMER_REAL, &off, nullptr);
-	}
+	const itimerval off{};
+	setitimer(ITIMER_PROF, &off, nullptr);
 	for (int k = 0; k < 8; ++k) f.regs[k] = *regs[k];
 	f.cw = c.fpu.cw;
 	f.sw = rc::fsw(c);
@@ -456,7 +460,16 @@ struct UcHookState {
 	bool faulted = false;
 	bool fetch = false; // control left the code (a ret to a value that was not a return address)
 	bool read = false;
+	uint64_t blocks = 0;
+	bool limit = false; // stopped after kUnicornBlocks
 } g_hook;
+
+void uc_on_block(uc_engine* uc, uint64_t, uint32_t, void*) {
+	if (++g_hook.blocks > kUnicornBlocks) {
+		g_hook.limit = true;
+		uc_emu_stop(uc);
+	}
+}
 
 void uc_on_intr(uc_engine* uc, uint32_t intno, void*) {
 	g_hook.intno = static_cast<int>(intno);
@@ -534,7 +547,7 @@ Final run_unicorn(const Test& t, const State& s) {
 		return f;
 	}
 	g_in_unicorn = 1;
-	const uc_err err = uc_emu_start(g_uc, t.entry, kMagic, 0, (t.opts & opt_limit) ? 2000000 : 0);
+	const uc_err err = uc_emu_start(g_uc, t.entry, kMagic, 0, 0);
 	g_in_unicorn = 0;
 	uint32_t& eip = f.eip;
 	uc_reg_read(g_uc, UC_X86_REG_EIP, &eip);
@@ -546,8 +559,10 @@ Final run_unicorn(const Test& t, const State& s) {
 		f.fault_read = g_hook.read;
 	} else if (err != UC_ERR_OK) {
 		f.status = std::string("uc:") + uc_strerror(err);
+	} else if (g_hook.limit) {
+		f.status = "timeout";
 	} else if (eip != kMagic) {
-		f.status = (t.opts & opt_limit) ? "timeout" : "eip:" + hex(eip);
+		f.status = "eip:" + hex(eip);
 	} else {
 		f.status = "ok";
 	}
@@ -781,10 +796,12 @@ void setup(const std::string& layout_line) {
 	struct sigaction sa{};
 	sa.sa_sigaction = on_signal;
 	sa.sa_flags = SA_SIGINFO | SA_NODEFER;
+	sigaction(SIGPROF, &sa, nullptr);
+	// The time limit must not interrupt a demand page being mapped.
+	sigaddset(&sa.sa_mask, SIGPROF);
 	sigaction(SIGSEGV, &sa, nullptr);
 	sigaction(SIGBUS, &sa, nullptr);
 	sigaction(SIGFPE, &sa, nullptr);
-	sigaction(SIGALRM, &sa, nullptr);
 }
 
 void open_unicorn() {
@@ -817,8 +834,9 @@ void open_unicorn() {
 	uc_context_alloc(g_uc, &g_uc_clean);
 	uc_context_save(g_uc, g_uc_clean);
 
-	uc_hook h1, h2, h3;
+	uc_hook h1, h2, h3, h4;
 	uc_hook_add(g_uc, &h1, UC_HOOK_INTR, reinterpret_cast<void*>(uc_on_intr), nullptr, 1, 0);
+	uc_hook_add(g_uc, &h4, UC_HOOK_BLOCK, reinterpret_cast<void*>(uc_on_block), nullptr, 1, 0);
 	if (std::getenv("DIFFTEST_TRACE")) uc_hook_add(g_uc, &h3, UC_HOOK_CODE, reinterpret_cast<void*>(uc_on_code), nullptr, 1, 0);
 	uc_hook_add(g_uc, &h2, UC_HOOK_MEM_INVALID, reinterpret_cast<void*>(uc_on_invalid), nullptr, 1, 0);
 }
@@ -844,15 +862,20 @@ void run_test(const Test& t, int max_print) {
 		fill_regions(t, s);
 		Final u = run_unicorn(t, s);
 		if (u.status == "timeout") {
-			// Inconclusive whatever the lifted code does (which may be to
-			// run into its own time limit).
-			Final none;
-			none.status = "-";
-			++inconclusive;
-			skip(k, "inconclusive", none, u);
+			// Not run on the lifted side, which might run into its own limit.
+			// Snippets end by construction, so there the test is broken;
+			// a function may not end from a random state.
+			if (t.opts & opt_func) {
+				Final none;
+				none.status = "-";
+				++inconclusive;
+				skip(k, "inconclusive", none, u);
+			} else if (fail++ < max_print) {
+				std::printf("F %x %zx status=-/timeout eip=%x\n", t.id, k, u.eip);
+			}
 			continue;
 		}
-		const Final l = run_lifted(t, s, fn);
+		const Final l = run_lifted(s, fn);
 		if ((t.opts & opt_native) && u.status == "ok") {
 			Final nat = u;
 			run_native(t, s, nat);
@@ -866,7 +889,7 @@ void run_test(const Test& t, int max_print) {
 		}
 		std::string d;
 		bool bad = true;
-		if ((t.opts & opt_limit) &&
+		if ((t.opts & opt_func) &&
 		    (u.status == "wild" || (u.status == "fault" && u.fault_read && l.status == "ok") ||
 		     ((t.opts & opt_x87) && (u.sw & 0x40) && !(s.sw & 0x40)))) {
 			// Inconclusive: a whole function returned through a slot that did
