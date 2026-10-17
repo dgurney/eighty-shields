@@ -15,7 +15,7 @@ Some code is entered only by non-local jumps into a running function (resume
 points): the return address of a setjmp call, which longjmp jumps to, and the
 __except blocks and C++ catch continuations that MSVC's exception handling
 jumps to. They are decoded as part of their function, which the runtime can
-resume there (rc::run_resumable).
+resume there (rc::run_resumable), and are never functions of their own.
 """
 
 from __future__ import annotations
@@ -608,6 +608,14 @@ class Program:
         # which grew while building; rebuild everything against the final set.
         for va in list(self.functions):
             self.functions[va] = self.build_function(va)
+        # The scan finds the resume points in scope tables and catch blocks.
+        # As functions of their own, their ret would return into the code
+        # that jumped there; without one, a jump that resumes no running call
+        # traps. Scan-derived entries never split a CFG, so nothing else changes.
+        for va in self.scanned & {r for fn in self.functions.values() for r in fn.resumes}:
+            del self.functions[va]
+            self.entries.discard(va)
+            self.scanned.discard(va)
 
     def _cover(self, fn: Function, covered: bytearray):
         for b in fn.blocks.values():

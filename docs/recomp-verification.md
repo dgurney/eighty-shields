@@ -37,12 +37,12 @@ runs everything in about two minutes on eight cores.
 | Suite | What | Tests | States |
 |---|---|---|---|
 | forms | every instruction form in the discovered code of both binaries, up to 6 of the game's encodings each | 19,669 | 681,408 |
-| edge | hand-written edge cases | 16,249 | 609,792 |
+| edge | hand-written edge cases | 16,252 | 609,936 |
 | sweep | every lifted integer instruction, all sizes and operand kinds, repeated/overlapping registers | 9,998 | 418,464 |
 | x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 1,973 | 59,072 |
 | blocks | real game basic blocks (4,000 sampled per default run) | 5,384 | 172,288 |
 | funcs | whole game functions with their callees (all 1,751 that qualify) | 1,751 | 42,024 |
-| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,024 | 1,983,048 |
+| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,027 | 1,983,192 |
 
 The sweep draws its random registers from the same random stream as the
 forms, so its test count moves slightly when the set of forms changes.
@@ -421,6 +421,28 @@ turns without a trap.
     function in the game has such a `ret` as the recompiler sees it); the
     unit tests (both path orders, a loop pushing on every pass) and the
     `gen_edge.py` tests "far return: shared ret" fail without it.
+
+23. **Resume points that resume no running call** (`cfg.py`, `lift.py`,
+    `stack.py`, `guest.h`). After fix 20 the code-pointer scan still made
+    every `__except` block and catch continuation a function of its own (16
+    in the exe, 10 in jgl; the two `setjmp` returns are not in any table).
+    A jump there that matched no running call ran that function, whose
+    `ret` returned into `_except_handler3` or `_JumpToContinuation`,
+    silently. Resume points are no longer functions, so such a jump traps.
+    In a function without a frame pointer, the running call was the
+    innermost one with its entry esp at or above esp, which in a recursive
+    function can be an activation called after the `setjmp` arguments were
+    popped: its entry esp is above the esp `setjmp` saved. Each resume point
+    now carries the depth below the entry esp that ebp (with a frame
+    pointer) or esp has there, from the stack-depth analysis, and the call
+    must match it exactly; a `setjmp` return at an unknown depth in a
+    function without a frame pointer is a recompiler error. All 25 functions
+    with resume points in the game have frame pointers, so only the
+    function table and the resume tables changed; the warnings and the
+    golden-master hashes did not. The `gen_edge.py` test "non-local jump:
+    longjmp to an outer activation of a recursive function without a frame
+    pointer" fails with the old esp rule; `python -m recomp.tests.unit`
+    covers the scan and the depths.
 
 Not a bug, but a measured choice: `f2xm1` is `pow(2, x) - 1`
 (`tools/recomp/lift.py`). Its only use in the game is the CRT's `exp()` core

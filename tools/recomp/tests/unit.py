@@ -197,12 +197,25 @@ class ResumePoints(unittest.TestCase):
         code = emitted(prog)
         self.assertEqual(prog.functions[TEXT].resumes, [call + 5])
         self.assertIn(f"switch (at) {{ case 0x{call + 5:x}u: goto L_{call + 5:08x}; }}", code)
+        self.assertIn(f"ut_{TEXT:08x}_resumes[] = {{{{0x{call + 5:x}u, 4u}}}};", code)
         self.assertIn(f"rc::run_resumable(c, ut_{TEXT:08x}_body, ut_{TEXT:08x}_resumes, 1u, true);", code)
 
     def test_setjmp_return_without_frame_pointer(self):
-        # call SETJMP; test eax, eax; ret: resumed by esp, not ebp.
-        prog = self.setjmp_prog(b"\xe8" + rel32(TEXT, 5, SETJMP) + b"\x85\xc0\xc3")
-        self.assertIn(f"rc::run_resumable(c, ut_{TEXT:08x}_body, ut_{TEXT:08x}_resumes, 1u, false);", emitted(prog))
+        # push eax; push eax; call SETJMP; pop ecx; pop ecx; ret: resumed by
+        # esp, 8 bytes below the entry esp.
+        call = TEXT + 2
+        prog = self.setjmp_prog(b"\x50\x50\xe8" + rel32(call, 5, SETJMP) + b"\x59\x59\xc3")
+        code = emitted(prog)
+        self.assertIn(f"ut_{TEXT:08x}_resumes[] = {{{{0x{call + 5:x}u, 8u}}}};", code)
+        self.assertIn(f"rc::run_resumable(c, ut_{TEXT:08x}_body, ut_{TEXT:08x}_resumes, 1u, false);", code)
+
+    def test_setjmp_return_at_unknown_depth(self):
+        # mov esp, eax; call SETJMP; ret: without a frame pointer, esp cannot
+        # tell the calls apart.
+        call = TEXT + 2
+        prog = self.setjmp_prog(b"\x8b\xe0\xe8" + rel32(call, 5, SETJMP) + b"\xc3")
+        with self.assertRaisesRegex(RecompileError, f"resume point {call + 5:08x} .* unknown stack depth"):
+            emitted(prog)
 
     def test_flags_read_at_resume_point(self):
         # push ebp; mov ebp, esp; call SETJMP; jz +0; pop ebp; ret
@@ -228,6 +241,18 @@ class ResumePoints(unittest.TestCase):
         self.assertEqual(fn.resumes, [exc])
         self.assertIn(exc, fn.blocks)
         self.assertEqual(prog.build_function(TEXT + 0x30).resumes, [exc2])
+
+    def test_scanned_resume_point_is_no_function(self):
+        # The code-pointer scan finds the __except block in the scope table,
+        # and the filter, which is called and returns.
+        filt, exc, table = TEXT + 0x60, TEXT + 0x61, DATA + 0x20
+        prog = Program(image({TEXT: seh_prologue(table) + b"\xc3", filt: b"\xc3\xc3", TEXT + 0x7f: b"\xc3",
+                              table: struct.pack("<iII", -1, filt, exc)}), metadata())
+        code = emitted(prog)
+        self.assertEqual(prog.functions[TEXT].resumes, [exc])
+        self.assertIn(filt, prog.functions)
+        self.assertNotIn(exc, prog.functions)
+        self.assertNotIn(f"void ut_{exc:08x}(", code)
 
     def test_switch_bound_stops_at_resume_point(self):
         # The SEH prologue, cmp ecx, 1; ja +7; jmp [ecx*4+TABLE]; ret, with the

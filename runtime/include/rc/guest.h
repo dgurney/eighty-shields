@@ -518,11 +518,22 @@ void frstor(Cpu& c, uint8_t* m, uint32_t a);
 // address than its caller's call pushed returns from such a function instead
 // (return_far). These functions run through run_resumable, and the transfer
 // unwinds the host stack to them with a C++ exception.
+
+// The jumping code restores ebp (longjmp and the EH runtime) and esp
+// (longjmp, to its value after the setjmp call). At a resume point, ebp in a
+// function that starts with push ebp; mov ebp, esp, else esp, is `depth`
+// bytes below the entry esp of the call to resume; activations of a
+// recursive function differ only there.
+struct ResumePoint {
+	uint32_t addr;
+	uint32_t depth;
+};
+
 struct ResumeFrame {
 	ResumeFrame* prev;
 	uint32_t entry_esp; // esp at entry, pointing at the return address
-	bool frame_pointer; // starts with push ebp; mov ebp, esp
-	const uint32_t* points;
+	bool frame_pointer; // the points' depths are ebp's, else esp's
+	const ResumePoint* points;
 	uint32_t count;
 };
 
@@ -538,7 +549,7 @@ struct Return {
 // Runs body(c, 0), and body(c, target) again for every Resume aimed at this
 // call. The body starts with the registers in c and every flag false. A
 // Return aimed at this call returns with the registers in c.
-inline void run_resumable(Cpu& c, void (*body)(Cpu&, uint32_t), const uint32_t* points, uint32_t count,
+inline void run_resumable(Cpu& c, void (*body)(Cpu&, uint32_t), const ResumePoint* points, uint32_t count,
                           bool frame_pointer) {
 	ResumeFrame f{c.frames, c.esp, frame_pointer, points, count};
 	c.frames = &f;
@@ -563,15 +574,13 @@ inline void run_resumable(Cpu& c, void (*body)(Cpu&, uint32_t), const uint32_t* 
 }
 
 // Called with the registers synced to c before an indirect transfer: throws
-// Resume if `target` is a resume point of a running function whose frame the
-// guest is returning to. That is the frame ebp points into for a function
-// with a frame pointer (longjmp and the EH runtime restore ebp), else the
-// innermost one esp is in.
+// Resume if `target` is a resume point of a running call that the restored
+// ebp or esp belongs to.
 inline void resume_if_live(Cpu& c, uint32_t target) {
 	for (const ResumeFrame* f = c.frames; f; f = f->prev) {
-		bool point = false;
-		for (uint32_t k = 0; k < f->count; ++k) point |= f->points[k] == target;
-		if (point && (f->frame_pointer ? c.ebp + 4 == f->entry_esp : c.esp <= f->entry_esp)) throw Resume{f, target};
+		const uint32_t reg = f->frame_pointer ? c.ebp : c.esp;
+		for (uint32_t k = 0; k < f->count; ++k)
+			if (f->points[k].addr == target && reg + f->points[k].depth == f->entry_esp) throw Resume{f, target};
 	}
 }
 

@@ -508,24 +508,26 @@ class Edge:
         # Recursion: every activation calls setjmp, the innermost one
         # longjmps to the one at depth esi. Inner activations are entered
         # above the esp that setjmp saved (its arguments were popped), so
-        # only ebp tells them apart.
-        rec = stub_snippet([])
-        res, out, bottom = stub_label_next(), stub_label_next(), stub_label_next()
-        rec.lines += ["push ebp", "mov ebp, esp", "mov eax, edi", "shl eax, 5", f"add eax, {buf}", "push 0",
-                      "push eax", f"call {stub_label(sj)}", "add esp, 8", "test eax, eax", f"jnz {res}",
-                      "test edi, edi", f"jz {bottom}", "dec edi", f"call {stub_label(rec)}", "inc edi",
-                      "lea eax, [eax+edi+0x100]", f"jmp {out}",
-                      f"{bottom}:", "mov eax, esi", "shl eax, 5", f"add eax, {buf}", "push ecx", "push eax",
-                      f"call {stub_label(lj)}",
-                      f"{res}:", f"mov dword ptr [edi*4+{hb(obs)}], eax", "lea eax, [eax+edi*8]",
-                      f"{out}:", "mov esp, ebp", "pop ebp", "ret"]
-
+        # esp at the jump is inside the next inner activation's frame.
         def depths(rng, st):
             st.regs[EDI] = rng.randint(0, 5)
             st.regs[ESI] = rng.randint(0, st.regs[EDI])
 
-        self.add(top(rec, [sj, lj]), "non-local jump", "longjmp to an outer activation of a recursive function",
-                 StateGen([jumper, depths]))
+        for frame in (True, False):
+            rec = stub_snippet([])
+            res, out, bottom = stub_label_next(), stub_label_next(), stub_label_next()
+            rec.lines += (["push ebp", "mov ebp, esp"] if frame else []) + [
+                "mov eax, edi", "shl eax, 5", f"add eax, {buf}", "push 0",
+                "push eax", f"call {stub_label(sj)}", "add esp, 8", "test eax, eax", f"jnz {res}",
+                "test edi, edi", f"jz {bottom}", "dec edi", f"call {stub_label(rec)}", "inc edi",
+                "lea eax, [eax+edi+0x100]", f"jmp {out}",
+                f"{bottom}:", "mov eax, esi", "shl eax, 5", f"add eax, {buf}", "push ecx", "push eax",
+                f"call {stub_label(lj)}",
+                f"{res}:", f"mov dword ptr [edi*4+{hb(obs)}], eax", "lea eax, [eax+edi*8]",
+                f"{out}:"] + (["mov esp, ebp", "pop ebp"] if frame else []) + ["ret"]
+            self.add(top(rec, [sj, lj]), "non-local jump",
+                     f"longjmp to an outer activation of a recursive function "
+                     f"{'with' if frame else 'without'} a frame pointer", StateGen([jumper, depths]))
 
         # SEH: a scope table with an __except block (filter and handler) and
         # a nested __finally block (no filter). The "dispatcher" calls the

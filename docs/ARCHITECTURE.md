@@ -89,9 +89,13 @@ after checking that they are exactly the translated files.
   `rc::run_resumable`; an indirect jump or call to one of them while the
   function is running throws `rc::Resume`, which unwinds the host stack to
   that call, and the function continues there with the registers the
-  jumping code left. The call is found by ebp in functions that start with
-  `push ebp; mov ebp, esp` (the jumping code restores ebp), otherwise it is
-  the innermost one whose frame esp is in. The HLE does not dispatch guest
+  jumping code left. The call is the one whose entry esp is 4 bytes above
+  ebp in functions that start with `push ebp; mov ebp, esp` (the jumping
+  code restores ebp), otherwise the one whose entry esp is above esp by the
+  stack depth the recompiler found at that `setjmp` return (`longjmp`
+  restores esp to its value after the call). Resume points are not
+  functions of their own, so a jump to one that resumes no running call
+  traps. The HLE does not dispatch guest
   exceptions (`RaiseException` and `RtlUnwind` trap), so in the game only
   `longjmp` (libpng errors) gets there. A `ret` that pops another return
   address than its caller's call pushed (jgl's CRT `exp` helper pops its

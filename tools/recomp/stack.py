@@ -140,6 +140,14 @@ class StackDepths:
         every path through the function. A depth is None where it is unknown
         on some path. A block reached with more than _MAX_STATES depths (a
         loop that moves esp) is taken to be at an unknown depth."""
+        rets, tails, _ = self._walk(fn)
+        return rets, tails
+
+    def block_depths(self, fn: Function, va: int) -> set[int | None]:
+        """The depths the function's paths reach block `va` at (as in walk)."""
+        return {esp for esp, _ in self._walk(fn)[2].get(va, ())}
+
+    def _walk(self, fn: Function):
         rets: dict[int, set[int | None]] = defaultdict(set)
         tails: set[tuple[int, int, int]] = set()
         states: dict[int, set[tuple[int | None, int | None]]] = defaultdict(set)
@@ -177,4 +185,4 @@ class StackDepths:
                 if nst not in seen:
                     seen.add(nst)
                     work.append((s, *nst))
-        return dict(rets), tails
+        return dict(rets), tails, states

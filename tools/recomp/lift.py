@@ -17,7 +17,8 @@ from __future__ import annotations
 
 import iced_x86 as ix
 
-from .cfg import MNEMONIC, REGISTER, Block, Function, Insn, Program
+from .cfg import MNEMONIC, REGISTER, Block, Function, Insn, Program, RecompileError
+from .stack import StackDepths
 
 OK = ix.OpKind
 R = ix.Register
@@ -456,8 +457,8 @@ class FunctionLifter:
         tail = ["}", ""]
         if fn.resumes:
             frame_pointer = self.prog.has_frame_pointer(fn.entry)
-            points = ", ".join(hexu(r) for r in fn.resumes)
-            tail += [f"static const uint32_t {name}_resumes[] = {{{points}}};",
+            points = ", ".join(f"{{{hexu(r)}, {self.resume_depth(r, frame_pointer)}u}}" for r in fn.resumes)
+            tail += [f"static const rc::ResumePoint {name}_resumes[] = {{{points}}};",
                      f"void {name}(rc::Cpu& c) {{",
                      f"    rc::run_resumable(c, {name}_body, {name}_resumes, {len(fn.resumes)}u, "
                      f"{'true' if frame_pointer else 'false'});",
@@ -466,6 +467,19 @@ class FunctionLifter:
             tail += [f"void {name}(rc::Cpu& c) {{", f"    rc::run_resumable(c, {name}_body, nullptr, 0u, false);",
                      "}", ""]
         return "\n".join(hdr + body + tail)
+
+    def resume_depth(self, va: int, frame_pointer: bool) -> int:
+        """How far below the entry esp ebp (with a frame pointer) or else esp
+        is at a resume point: what tells the running calls of the function
+        apart (rc::ResumePoint). Without a frame pointer the point is a setjmp
+        return, which longjmp enters with the esp after the call."""
+        if frame_pointer:
+            return 4
+        depths = StackDepths(self.prog).block_depths(self.fn, va)
+        if len(depths) != 1 or None in depths:
+            raise RecompileError(f"{self.fn.entry:08x}: resume point {va:08x} in a function without a frame "
+                                 f"pointer is at an unknown stack depth, which cannot tell its calls apart")
+        return -depths.pop() & 0xFFFFFFFF
 
     def lift_block(self, b: Block, nxt: int | None):
         if not b.insns:
