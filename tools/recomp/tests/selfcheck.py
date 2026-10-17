@@ -208,6 +208,10 @@ def planted_flag_bugs():
     def publish_at_calls_only(self, target, emit=True):
         return publish(self, target, emit) if self.ins.i.flow_control == ix.FlowControl.CALL else ""
 
+    def no_publish_at_conditional_tails(self, target, emit=True):
+        # The conditional tail jump is the only caller that asks for the text.
+        return publish(self, target, emit) if emit else ""
+
     def calls_read_no_flags(self, ins):
         rd, wr = flag_rw(self, ins)
         return (set(), set(FLAGS)) if ins.i.flow_control == ix.FlowControl.CALL else (rd, wr)
@@ -220,8 +224,11 @@ def planted_flag_bugs():
     return [
         ("tail jumps do not publish entry flags", mock.patch.object(FunctionLifter, "publish_entry_flags",
                                                                     publish_at_calls_only),
-         {"flags read at tail-jump target": 28, "flags read on entry by a callee's callee": 4,
+         {"flags read at tail-jump target": 32, "flags read on entry by a callee's callee": 4,
           "flags returned through a tail jump": 4}),
+        ("conditional tail jumps do not publish entry flags",
+         mock.patch.object(FunctionLifter, "publish_entry_flags", no_publish_at_conditional_tails),
+         {"flags read at tail-jump target": 28}),
         # All but `call (cmp ; jmp inc-stub) ; jb/jae`: the jump still
         # publishes the CF that inc-stub reads on entry and leaves alone.
         ("flag returns not passed on to tail-jump targets",

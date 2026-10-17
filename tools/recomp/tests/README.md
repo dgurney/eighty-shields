@@ -123,10 +123,10 @@ checks this bookkeeping, the known-difference tolerances and both time
 limits (with a lifted function replaced by an endless loop) on tests with
 known outcomes, which lifter warnings fail a run, that an object is rebuilt
 when a header it includes changes, that the flag-passing edge cases fail
-when bugs are planted in the lifter's flag passing (tail jumps that do not
-publish entry flags, flag returns not passed on to tail-jump targets, entry
-flags not passed on through calls), and the static checks below on small
-programs with known answers.
+when bugs are planted in the lifter's flag passing (tail jumps, or only
+conditional ones, that do not publish entry flags, flag returns not passed
+on to tail-jump targets, entry flags not passed on through calls), and the
+static checks below on small programs with known answers.
 
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,

@@ -112,11 +112,12 @@ still passed (the lifted side started with `c.rflags` all clear, and `jb`,
 after `test`, `jb` and `jo` never jump), and nothing tested flags returned
 through tail jumps or passed on by a function that does not write them; the
 funcs suite left out functions with tail jumps. The lifted side now starts
-with random `c.rflags`, and bugs planted in the tail-jump publishes, in
-passing flag returns on to tail-jump targets, in revisiting a function's
-callers when its entry flags change, or in counting a callee's entry flags
-as read by its call fail 36, 80, 16 and 14 of the 154 flag-passing tests
-(`python -m recomp.tests.selfcheck` plants the first, second and fourth).
+with random `c.rflags`, and bugs planted in the tail-jump publishes (all,
+or only those at conditional tail jumps), in passing flag returns on to
+tail-jump targets, in revisiting a function's callers when its entry flags
+change, or in counting a callee's entry flags as read by its call fail 40,
+28, 78, 16 and 14 of the 158 flag-passing tests (`python -m
+recomp.tests.selfcheck` plants all but the fourth).
 The funcs suite now includes the 230 functions whose call trees have tail
 jumps (219 tail jumps and 12 conditional ones in their lifted code).
 

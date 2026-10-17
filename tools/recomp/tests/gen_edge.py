@@ -463,16 +463,17 @@ class Edge:
             [flag_stub, jne_reader], "call cmp-stub ; call jne-stub")
         add("flags read at callee entry", calls([f"call {stub_label(flag_stub)}", f"call {stub_label(set_reader)}"]),
             [flag_stub] + mids + [set_reader], "call cmp-stub ; call setcc-stub")
-        # The same through a tail jump, and through conditional tail jumps
-        # whose own condition does not read ZF. After `test`, CF and OF are
-        # clear, so jb and jo would never jump.
+        # The same through a tail jump, and through conditional tail jumps.
+        # Only the setcc stub follows jne and je, which leave it the flags
+        # other than ZF to check. After `test`, CF and OF are clear, so jb
+        # and jo would never jump.
         for prod in ("cmp eax, ebx", "test eax, eax"):
             ccs = ("b", "ae", "l", "ge", "o", "no") if prod.startswith("cmp") else ("ae", "l", "ge", "s", "ns", "no")
             for reader, rname in ((jne_reader, "jne-stub"), (set_reader, "setcc-stub")):
                 deps = [reader] if reader is jne_reader else mids + [reader]
                 add("flags read at tail-jump target", ["popfd", prod, f"jmp {stub_label(reader)}"], deps,
                     f"{prod} ; jmp {rname}")
-                for cc in ccs:
+                for cc in ccs if reader is jne_reader else ccs + ("ne", "e"):
                     add("flags read at tail-jump target",
                         ["popfd", prod, f"j{cc} {stub_label(reader)}", "mov ecx, 3", "ret"], deps,
                         f"{prod} ; j{cc} {rname}")
