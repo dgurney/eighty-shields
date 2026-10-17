@@ -138,9 +138,9 @@ class FunctionLifter:
     def entry_flags_read(self) -> frozenset[str]:
         """Flags the function reads before writing them; flags that only a
         pushf/pushfd saves don't count."""
-        if not self.livein.get(self.fn.entry):
+        if not self.livein[self.fn.entry]:
             return frozenset()
-        return frozenset(self.liveness(ignore_pushf=True)[0].get(self.fn.entry, ()))
+        return frozenset(self.liveness(ignore_pushf=True)[0][self.fn.entry])
 
     def liveness(self, ignore_pushf: bool = False) -> tuple[dict[int, set[str]], dict[int, set[str]]]:
         blocks = self.fn.blocks
@@ -178,7 +178,7 @@ class FunctionLifter:
         before any flag write."""
         res = []
         for va, b in self.fn.blocks.items():
-            live = set(self.liveout.get(va, ()))
+            live = set(self.liveout[va])
             for ins in reversed(b.insns):
                 i = ins.i
                 if i.flow_control in (ix.FlowControl.CALL, ix.FlowControl.INDIRECT_CALL):
@@ -241,7 +241,7 @@ class FunctionLifter:
             return f"(uint8_t)({REG8H[r]} >> 8)", 8
         if r in SEGREG:
             return f"(uint16_t){hexu(SEGREG[r])}", 16
-        raise LiftError(f"unsupported register {REGISTER.get(r, r)}")
+        raise LiftError(f"unsupported register {REGISTER[r]}")
 
     def reg_write(self, r: int, expr: str) -> str:
         if r in REG32:
@@ -257,7 +257,7 @@ class FunctionLifter:
             return f"{n} = ({n} & 0xFFFF00FFu) | ((uint32_t)(uint8_t)({expr}) << 8);"
         if r in SEGREG:
             return "/* segment register write ignored */"
-        raise LiftError(f"unsupported register write {REGISTER.get(r, r)}")
+        raise LiftError(f"unsupported register write {REGISTER[r]}")
 
     def reg_bits(self, r: int) -> int:
         if r in REG32:
@@ -266,17 +266,17 @@ class FunctionLifter:
             return 16
         if r in REG8L or r in REG8H:
             return 8
-        raise LiftError(f"unsupported register {REGISTER.get(r, r)}")
+        raise LiftError(f"unsupported register {REGISTER[r]}")
 
     def ea_expr(self, i: ix.Instruction, with_seg: bool = True) -> str:
         parts = []
         if i.memory_base != R.NONE:
             if i.memory_base not in REG32:
-                raise LiftError(f"unsupported base register {REGISTER.get(i.memory_base)}")
+                raise LiftError(f"unsupported base register {REGISTER[i.memory_base]}")
             parts.append(REG32[i.memory_base])
         if i.memory_index != R.NONE:
             if i.memory_index not in REG32:
-                raise LiftError(f"unsupported index register {REGISTER.get(i.memory_index)}")
+                raise LiftError(f"unsupported index register {REGISTER[i.memory_index]}")
             sc = i.memory_index_scale
             idx = REG32[i.memory_index]
             parts.append(idx if sc == 1 else f"{idx} * {sc}u")
@@ -359,7 +359,7 @@ class FunctionLifter:
 
     def flag(self, k: str) -> str:
         e, pid = self.fl.f[k]
-        if pid is not None and self.fl.providers.get(pid, ("",))[0] == "unknown":
+        if pid is not None and self.fl.providers[pid][0] == "unknown":
             self.warn(f"{self.ins.ip:08x}: reads flag {k} after call (assumed false)")
         return e
 
@@ -367,7 +367,7 @@ class FunctionLifter:
         for k in flags:
             e, pid = self.fl.f[k]
             if pid is not None:
-                if warn_unknown and self.fl.providers.get(pid, ("",))[0] == "unknown":
+                if warn_unknown and self.fl.providers[pid][0] == "unknown":
                     self.warn(f"{self.ins.ip:08x}: flag {k} live out of block after call/div")
                 self.w(f"{k} = {e};")
                 self.fl.f[k] = (k, None)
@@ -387,8 +387,7 @@ class FunctionLifter:
                 fused = self.fused_cond(cc, info)
                 if fused is not None:
                     return fused
-        args = {k: self.flag(k) for k in FLAGS if k in need}
-        return CC_GENERIC[cc].format(**{k: (args.get(k) or k) for k in FLAGS})
+        return CC_GENERIC[cc].format(**{k: self.flag(k) for k in need})
 
     def fused_cond(self, cc: str, info: tuple) -> str | None:
         if info[0] == "cmp":
@@ -457,7 +456,7 @@ class FunctionLifter:
         return f"goto L_{target:08x};"
 
     def end_block_flags(self, b: Block):
-        self.materialize(sorted(self.liveout.get(b.start, ())), warn_unknown=True)
+        self.materialize(sorted(self.liveout[b.start]), warn_unknown=True)
 
     def lift_terminator(self, b: Block, ins: Insn, nxt: int | None):
         k = b.kind
@@ -758,7 +757,8 @@ class FunctionLifter:
         ret = hexu(ins.next)
         if i.op_kind(0) == OK.NEAR_BRANCH32:
             t = i.near_branch_target
-            if t not in self.prog.functions and t not in self.prog.entries:
+            if t not in self.prog.functions:
+                self.warn(f"{ins.ip:08x}: call to unknown target {t:08x}")
                 self.w("RC_SYNC_OUT;")
                 self.w(f"rc::trap(c, {hexu(ins.ip)}, \"call to unknown target {t:08x}\");")
                 return

@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from collections import Counter, defaultdict
 
-from .cfg import Program
+from .cfg import Program, RecompileError
 from .lift import FunctionLifter
 
 
@@ -24,10 +24,6 @@ class ModuleInfo:
 
 def cstr(s: str) -> str:
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-class RecompileError(Exception):
-    pass
 
 
 def analyze_flags(prog: Program, mod: ModuleInfo, warnings: list[str]) -> dict[int, FunctionLifter]:
@@ -76,8 +72,7 @@ def analyze_flags(prog: Program, mod: ModuleInfo, warnings: list[str]) -> dict[i
                     continue
                 prog.flag_return_funcs.add(f)
                 dirty.add(f)
-                work += [b.target for b in prog.functions[f].blocks.values()
-                         if b.kind in ("tail", "tailcc") and b.target in prog.functions]
+                work += [b.target for b in prog.functions[f].blocks.values() if b.kind in ("tail", "tailcc")]
     # Only direct calls and tail jumps can pass flags in.
     indirect = prog.code_pointers | set(prog.img.exports.values()) | {prog.img.entry}
     for fn in prog.functions.values():

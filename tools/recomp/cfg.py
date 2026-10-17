@@ -44,6 +44,10 @@ def _location(i: ix.Instruction, k: int):
         return ("mem", i.memory_base, i.memory_index, i.memory_index_scale, i.memory_displacement)
     return None
 
+class RecompileError(Exception):
+    pass
+
+
 # Imports that never return to their caller.
 NORETURN_IMPORTS = {"ExitProcess", "ExitThread", "FatalAppExitA", "FatalExit"}
 
@@ -126,7 +130,7 @@ class Program:
                 dec.ip = va
                 ins = dec.decode()
                 if ins.code != ix.Code.INVALID and off + ins.len <= len(data):
-                    res = Insn(va, ins.len, ins, MNEMONIC.get(ins.mnemonic, "?"))
+                    res = Insn(va, ins.len, ins, MNEMONIC[ins.mnemonic])
                 break
         self.cache[va] = res
         return res
@@ -142,15 +146,21 @@ class Program:
         for f in self.metadata["functions"]:
             va = int(f["entry"], 16)
             if not img.is_code(va):
-                continue
+                raise RecompileError(f"metadata function entry {va:08x} is not in a code section")
             self.add_entry(va, f.get("name"))
             if f.get("noreturn"):
                 self.noreturn.add(va)
         for c in self.metadata["computed"]:
-            # Ghidra also lists the IAT slot of a `jmp [import]` thunk.
-            targets = [int(t, 16) for t in c["targets"] if img.is_code(int(t, 16))]
-            if c["kind"] == "jump" and targets:
-                self.switch[int(c["at"], 16)] = targets
+            at = int(c["at"], 16)
+            targets = []
+            for t in (int(t, 16) for t in c["targets"]):
+                if img.is_code(t):
+                    targets.append(t)
+                elif t not in self.iat:
+                    # Ghidra lists the IAT slot as the target of a `jmp [import]` thunk.
+                    raise RecompileError(f"metadata jump target {t:08x} at {at:08x} is neither code nor an IAT slot")
+            if targets:
+                self.switch[at] = targets
 
     def add_entry(self, va: int, name: str | None = None) -> bool:
         if name and (va not in self.names or self.names[va].startswith(("FUN_", "sub_"))):
@@ -249,6 +259,7 @@ class Program:
                         branch_info[va] = ("tailcc", t)
                     elif not self.img.is_code(t):
                         branch_info[va] = ("trapcc", t)
+                        traps.append(f"jcc outside code at {va:08x}")
                     else:
                         branch_info[va] = ("jcc", t)
                         leaders.add(t)

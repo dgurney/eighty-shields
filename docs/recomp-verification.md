@@ -293,7 +293,13 @@ turns without a trap.
     each function's trap reasons now go to `*_warnings.txt` (exe: 6, the
     Cyrix check and the `fxsave` probe; jgl: 100, the `int3` and `int 6`
     above). A lift-error trap now syncs the registers first, and a jump
-    outside the code traps as "jmp outside code".
+    outside the code traps as "jmp outside code". Conditional branches and
+    direct calls outside the code also reach the warnings files ("jcc
+    outside code", "call to unknown target"; none in the game), and
+    metadata that contradicts the image (a function entry outside the code,
+    a computed-jump target that is neither code nor an IAT slot) is a
+    recompiler error instead of being skipped. `python -m recomp.tests.unit`
+    checks these.
 
 17. **Precision-control warning** (`cpu.cpp`). The warn-once flag is now
     atomic (guest threads call `fldcw` concurrently), and `fnsave` resets

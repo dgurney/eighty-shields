@@ -55,6 +55,16 @@ initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
   call) that need no imports, switch tables or indirect calls, run with their
   real control flow.
 
+## Unit tests
+
+```sh
+.venv/bin/python -m recomp.tests.unit
+```
+
+checks function discovery and the recompiler's diagnostics (warnings and
+metadata errors) on small synthetic images; it needs no game files or
+toolchain.
+
 ## Static checks
 
 ```sh
