@@ -7,6 +7,7 @@ the reference where QEMU's x87 emulation is inexact."""
 
 from __future__ import annotations
 
+import math
 import random
 import struct
 
@@ -78,14 +79,14 @@ class X87:
         return self._native_cache[line]
 
     def add(self, group, code: list[str], cons=(), depth=(0, 8), rc=0, special=None, sw_mask=0, gpr=None,
-            masks=None, native: str | None = None, nan_any=False, pc=2, x87gen=None, nstates=None):
+            masks=None, native: str | None = None, nan_any=False, pc=2, x87gen=None, nstates=None, desc=None):
         opts = OPT_X87 | (OPT_NAN_ANY if nan_any else 0)
         nat = None
         if native is not None:
             opts |= OPT_NATIVE
             nat = self.native(native)
         gen = StateGen(list(cons), x87=x87gen or x87_state(depth[0], depth[1], rc=rc, special=special, pc=pc))
-        desc = " ; ".join(code)
+        desc = desc or " ; ".join(code)
         self.tests.append(Test(T.t_plain(code), "x87", group, desc, gen, dict(masks or {}), dict(gpr or {}), opts,
                                nstates, native=nat, sw_mask=sw_mask))
 
@@ -251,6 +252,19 @@ class X87:
                          x87gen=self.fprem_args(diff))
         self.add("fscale", ["fscale"], depth=(2, 8), native="fscale", x87gen=self.scale_args)
         self.add("fscale exponent range", ["fscale"], depth=(2, 8), native="fscale", special="range")
+        # Every pairing of special operands, one test each. Only a NaN from
+        # two NaN operands may differ: which one propagates is the double
+        # model's choice. 2^-1070 is a double subnormal that stays exact
+        # scaled by 2^-2 (results beyond the double range are known
+        # differences).
+        specials = (0.0, -0.0, math.inf, -math.inf, math.nan, -math.nan)
+        for x in specials + (1.5, -3.0, math.ldexp(1, -1070)):
+            for s in specials + (2.5, -2.5, 1e300, -1e300):
+                self.add("fscale", ["fscale"], native="fscale", nstates=4, nan_any=math.isnan(x) and math.isnan(s),
+                         x87gen=self.operands((x, s), (2, 8)), desc=f"fscale with st0={x!r}, st1={s!r}")
+        for x in specials + (-3.0, 5e-324, 1e300):
+            self.add("fxtract", ["fxtract"], native="fxtract", nstates=4, x87gen=self.operands((x,), (1, 7)),
+                     desc=f"fxtract with st0={x!r}")
         # The CRT's exp(): fld st; frndint; fsubr st(1),st; fxch; fchs; f2xm1; fld1; faddp; fscale; fstp st(1)
         seq = ["fld st(0)", "frndint", "fsubr st(1), st", "fxch", "fchs", "f2xm1", "fld1", "faddp", "fscale",
                "fstp st(1)"]
@@ -302,6 +316,18 @@ class X87:
             base(rng, st)
             cw, sw, tag, regs = st.x87
             regs[(sw >> 11) & 7] = dbits(x87_operand(op, rng))
+        return f
+
+    @staticmethod
+    def operands(values, depth):
+        """x87 state whose ST(0), ST(1), ... are `values`."""
+        base = x87_state(*depth)
+
+        def f(rng, st):
+            base(rng, st)
+            cw, sw, tag, regs = st.x87
+            for k, v in enumerate(values):
+                regs[((sw >> 11) + k) & 7] = dbits(v)
         return f
 
     def scale_args(self, rng, st):

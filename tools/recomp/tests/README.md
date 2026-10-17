@@ -166,6 +166,8 @@ known differences in the report), `--ignore-known-counts`.
   Special values come in two groups: NaN, infinities and zeros, which the
   double model handles exactly, and values at the ends of the double range,
   whose arithmetic results the x87 keeps in its wider exponent range.
+  `fscale` and `fxtract` also run with explicit operands, one test for each
+  pairing of zeros, infinities, NaNs and a few finite values.
 - `blocks` (`gen_blocks.py`): straight-line runs of real game basic blocks,
   ending before `fprem`, `fprem1`, `fyl2x` and `fyl2xp1`, which QEMU computes
   in double precision (the forms and x87 suites check them against the host

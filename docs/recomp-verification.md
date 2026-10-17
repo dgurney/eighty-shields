@@ -74,10 +74,10 @@ runs everything in about two minutes on eight cores.
 | forms | every instruction form in the discovered code of both binaries, up to 6 of the game's encodings each | 19,669 | 681,265 | 143 |
 | edge | hand-written edge cases | 16,418 | 614,999 | 153 |
 | sweep | every lifted integer instruction, all sizes and operand kinds, repeated/overlapping registers | 9,998 | 417,670 | 794 |
-| x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 2,439 | 72,368 | 0 |
+| x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 2,538 | 72,764 | 0 |
 | blocks | real game basic blocks (4,000 sampled per default run) | 5,384 | 172,255 | 33 |
 | funcs | whole game functions with their callees and tail-jump targets (1,910 of the 1,981 that qualify; the other 71 only as callees) | 1,910 | 44,197 | 1,832 |
-| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,818 | 2,002,754 | 2,955 |
+| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,917 | 2,003,150 | 2,955 |
 
 "Not compared" counts states that trapped the same way on both sides
 (2,448, such as the #DE cases) or were inconclusive (507, all in funcs).
@@ -188,8 +188,9 @@ and unordered operands, followed by `fnstsw ax` + `sahf` or `test ah,`
 `fchs`/`fabs`/`fsqrt`/`fxch`/`fld st(i)`/`fstp st(i)`; the constants;
 `fsin`/`fcos`/`fptan`/`fsincos`/`fpatan`/`fyl2x`/`fyl2xp1`/`f2xm1`/
 `fscale`/`fprem`/`fprem1`/`fxtract` (with the host CPU as reference),
-out-of-range trigonometric operands, `fprem` with small and large quotients,
-partial remainders and loops; `fldcw`/`fnstcw`/
+`fscale` with every pairing of zeros, infinities, NaNs and finite values
+and `fxtract` of each, out-of-range trigonometric operands, `fprem` with
+small and large quotients, partial remainders and loops; `fldcw`/`fnstcw`/
 `fnstsw`/`fnclex`/`fninit`/`ffree`/`fincstp`/`fdecstp`, `fnstenv`/`fldenv` and
 `fnsave`/`frstor` round trips; compiled sequences (`_ftol`, an expression,
 80-bit spills, the CRT `exp()` core).
@@ -221,11 +222,11 @@ below.
 
 ## Bugs found and fixed
 
-Fixes 1-7 and 18 came from the tests, 8-17 from a code review. Each fix was
-confirmed by re-running the tests (the repro tests fail with the original
+Fixes 1-7 and 18 came from the tests, 8-17 and 19 from a code review. Each
+fix was confirmed by re-running the tests (the repro tests fail with the original
 lifter and runtime and pass with the fixes), and the full game rebuilds with
 the final lifter. The golden-master check (`tools/tests/golden.sh`) gives the
-same hashes before and after fixes 8-18, and a headless session on the final
+same hashes before and after fixes 8-19, and a headless session on the final
 build loads the benchmark save, opens every advisor (F1-F11) and plays five
 turns without a trap.
 
@@ -391,6 +392,14 @@ turns without a trap.
     it is part of the CPU-info code whose output nothing reads
     (`docs/re/exe-os.md`, section 11).
 
+19. **`fscale` and `fxtract` special values** (`runtime/include/rc/guest.h`).
+    `fscale(+-0, +inf)` and `fscale(+-inf, -inf)` gave +-0 and +-inf where
+    the x87 gives its default NaN (invalid operation), and `fxtract` of an
+    infinity or a NaN gave the exponent -1 where the x87 gives +inf or the
+    NaN. The tester had no such operands; now each pairing has its own test.
+    The game cannot reach these: it has no `fxtract`, and its only `fscale`
+    (the CRT's `exp()` core) has finite operands.
+
 Not a bug, but a measured choice: `f2xm1` is `pow(2, x) - 1`
 (`tools/recomp/lift.py`). Its only use in the game is the CRT's `exp()` core
 (jgl 0x100578f0: `frndint`, `f2xm1`, `fld1; faddp`, `fscale`), where the
@@ -497,7 +506,9 @@ Unicorn 2.1 (QEMU 5.0) was the reference everywhere except where noted:
 `fprem`/`fprem1` are computed in double precision (wrong for large exponent
 differences), `fsin`/`fcos` treat exactly +-2^63 as in range,
 `f2xm1`/`fyl2x` use double-precision libm, `fyl2x` of a negative number
-leaves the stack unchanged, and compares leave C1 unchanged (the x87 clears
+leaves the stack unchanged, `fscale` of +-0 by +inf or of +-inf by -inf
+returns its operand instead of a NaN, `fxtract` of an infinity or a NaN
+gives the exponent 16384, and compares leave C1 unchanged (the x87 clears
 it); these are checked against the host CPU instead. Game blocks, which
 only run under Unicorn, end before `fprem`, `fprem1`, `fyl2x` and `fyl2xp1`,
 their x87 registers never start at +-2^63, and NaNs they store compare

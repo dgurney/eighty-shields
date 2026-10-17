@@ -458,10 +458,18 @@ inline void fsincos(Cpu& c) {
 	fpush(c, std::cos(v));
 }
 
+// The x87's default NaN ("real indefinite"), the result of invalid operations.
+inline constexpr double kIndefinite = std::bit_cast<double>(0xFFF8000000000000ull);
+
 inline void fscale(Cpu& c) {
 	const double s = std::trunc(FST(1));
 	if (std::isnan(s)) {
 		FST(0) += s; // NaN propagates
+		return;
+	}
+	// 0 * 2^+inf and inf * 2^-inf are invalid.
+	if (std::isinf(s) && (s > 0 ? FST(0) == 0.0 : std::isinf(FST(0)))) {
+		FST(0) = kIndefinite;
 		return;
 	}
 	// Beyond +-65536 every finite double overflows or underflows anyway; the
@@ -488,12 +496,19 @@ inline void fprem(Cpu& c, bool ieee) {
 	FST(0) = r;
 }
 
+// The exponent of a NaN is the NaN, of an infinity +inf, of a zero -inf;
+// the significand is the operand itself.
 inline void fxtract(Cpu& c) {
 	const double v = FST(0);
+	if (std::isnan(v) || std::isinf(v) || v == 0.0) {
+		FST(0) = std::isnan(v) ? v : v == 0.0 ? -INFINITY : INFINITY;
+		fpush(c, v);
+		return;
+	}
 	int e = 0;
 	const double f = std::frexp(v, &e); // v = f * 2^e, 0.5 <= |f| < 1
-	FST(0) = (v == 0.0) ? -INFINITY : static_cast<double>(e - 1);
-	fpush(c, v == 0.0 ? v : f * 2.0);
+	FST(0) = static_cast<double>(e - 1);
+	fpush(c, f * 2.0);
 }
 
 inline void fninit(Cpu& c) {
