@@ -228,6 +228,16 @@ class ResumePoints(unittest.TestCase):
         self.assertIn(exc, fn.blocks)
         self.assertEqual(prog.build_function(TEXT + 0x30).resumes, [exc2])
 
+    def test_switch_bound_stops_at_resume_point(self):
+        # The SEH prologue, cmp ecx, 1; ja +7; jmp [ecx*4+TABLE]; ret, with the
+        # jmp as an __except block: entered there, ecx has not been compared.
+        jmp_at, table = TEXT + 26, DATA + 0x60
+        code = seh_prologue(table) + b"\x83\xf9\x01\x77\x07\xff\x24\x8d" + struct.pack("<I", TABLE) + b"\xc3"
+        prog = Program(switch_image(code, {TEXT + 0x7f: b"\xc3",
+                                           table: struct.pack("<iII", -1, TEXT + 0x7f, jmp_at)}), metadata())
+        self.assertEqual(prog.build_function(TEXT).resumes, [jmp_at])
+        self.assertEqual(switch_targets(prog, jmp_at), CASES)
+
     def cxx_prog(self, catch: bytes) -> Program:
         # push ebp; mov ebp, esp; push -1; push STUB; mov eax, fs:[0]; ret. STUB is
         # mov eax, FUNCINFO; jmp; FUNCINFO has one try block with one catch block.

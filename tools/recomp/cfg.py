@@ -304,7 +304,7 @@ class Program:
                 traps.append(f"{mn} at {va:08x}")
                 break
             if not work:
-                switch_warnings = self._resolve_switches(entry, insns, leaders, branch_info, work)
+                switch_warnings = self._resolve_switches(entry, resumes, insns, leaders, branch_info, work)
 
         # Functions are built twice (see discover).
         for w in switch_warnings:
@@ -485,14 +485,14 @@ class Program:
                                    f"`mov eax, offset continuation`, so the function cannot continue there")
         return out
 
-    def _resolve_switches(self, entry: int, insns: dict[int, Insn], leaders: set[int], branch_info: dict[int, tuple],
-                          work: list[int]) -> list[str]:
+    def _resolve_switches(self, entry: int, resumes: set[int], insns: dict[int, Insn], leaders: set[int],
+                          branch_info: dict[int, tuple], work: list[int]) -> list[str]:
         """Resolve the computed jumps of a function being built, queue their
         new internal targets and return the warnings. A bound is searched for
-        only back to the nearest branch target, so new branch targets (a
-        switch's own too) can only shorten a search: a later call finds more
-        targets for a switch, never fewer."""
-        joins = {entry}
+        only back to the nearest branch target or resume point, so new branch
+        targets (a switch's own too) can only shorten a search: a later call
+        finds more targets for a switch, never fewer."""
+        joins = {entry} | resumes
         for kind, arg in branch_info.values():
             if kind in ("jmp", "jcc"):
                 joins.add(arg)
@@ -524,12 +524,12 @@ class Program:
         The bound comes from a `cmp x, N` in the straight-line code just
         before the jump, where x is the index register or a register or stack
         slot the index was copied from (debug builds compare the spilled
-        index). The search stops at a branch target or the function entry
-        (`joins`), since other paths need not pass the compare, and at any
-        other write to x: for a memory x, at any memory write (which could
-        alias it) or write to its address registers. Without a bound, entries
-        are read for as long as they are valid code addresses, which is a
-        superset of any bounded read.
+        index). The search stops at a branch target, resume point or the
+        function entry (`joins`), since other paths need not pass the compare,
+        and at any other write to x: for a memory x, at any memory write
+        (which could alias it) or write to its address registers. Without a
+        bound, entries are read for as long as they are valid code addresses,
+        which is a superset of any bounded read.
         """
         i = ins.i
         if not (i.op_kind(0) == ix.OpKind.MEMORY and i.memory_index_scale == 4

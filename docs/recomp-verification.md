@@ -370,7 +370,10 @@ turns without a trap.
     all fail without the runtime's resume, the recursive one also when the
     running call is picked by esp alone, the SEH one when `__finally`
     blocks are resume points too; `python -m recomp.tests.unit` covers
-    finding the resume points.
+    finding the resume points. Resume points are entered from outside the
+    function's own code, so a switch-bound search (fix 19) stops at them
+    too; in the game the instruction before each one is a call or jump,
+    which already ends the search, and nothing changed.
 
 21. **Returns past the caller** (`stack.py`, `emit.py`, `lift.py`,
     `guest.h`). jgl's CRT `exp()` helper 0x1005760e handles
