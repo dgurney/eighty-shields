@@ -86,8 +86,11 @@ add_executable(vfs_test hle/test/vfs_test.cpp hle/src/vfs.cpp hle/src/cp1252.cpp
 target_include_directories(vfs_test PRIVATE hle/include)
 target_link_libraries(vfs_test PRIVATE rcruntime SDL3::SDL3)
 add_test(NAME vfs COMMAND vfs_test)
-# Links all of the HLE: the sync APIs need its kernel objects, threads and clock.
+# Link all of the HLE: the kernel32 APIs need its kernel objects, threads and clock.
 add_executable(sync_test hle/test/sync_test.cpp)
 target_link_libraries(sync_test PRIVATE hle rcruntime)
 add_test(NAME sync COMMAND sync_test)
 set_tests_properties(sync PROPERTIES TIMEOUT 60)
+add_executable(file_test hle/test/file_test.cpp)
+target_link_libraries(file_test PRIVATE hle rcruntime)
+add_test(NAME file COMMAND file_test)

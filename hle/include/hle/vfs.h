@@ -35,7 +35,8 @@ std::optional<fs::path> to_host(std::string_view guest);
 std::optional<fs::path> to_host_write(std::string_view guest, bool preserve);
 void written(std::string_view guest);
 
-// Deletes a file (with an overlay, hides it from the install's view).
+// Deletes a file (with an overlay, hides it from the install's view). False if
+// there is no such file or the path is a directory.
 bool remove(std::string_view guest);
 
 // Directory contents (install and overlay merged).

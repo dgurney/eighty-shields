@@ -1,24 +1,18 @@
 // Checks of the guest/host path mapping (hle/src/vfs.cpp): code page 1252
-// guest names against UTF-8 host names, and case-insensitive matching. Run
-// with `ctest --test-dir build`.
+// guest names against UTF-8 host names, case-insensitive matching and the
+// write overlay. Run with `ctest --test-dir build`.
 
+#include "check.h"
 #include "hle/vfs.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <string>
+#include <vector>
 
 namespace fs = std::filesystem;
 namespace vfs = hle::vfs;
-
-static int g_fail = 0;
-#define CHECK(cond)                                              \
-	do {                                                         \
-		if (!(cond)) {                                           \
-			++g_fail;                                            \
-			std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
-		}                                                        \
-	} while (0)
 
 int main() {
 	char tmpl[] = "/tmp/vfs_test.XXXXXX";
@@ -45,6 +39,12 @@ int main() {
 	CHECK(vfs::wildcard_match("caf\xc9*.sav", "Caf\xe9 \x80.SAV"));
 	CHECK(!vfs::wildcard_match("caf\xe8*", "Caf\xe9 \x80.SAV"));
 
+	// Without an overlay, DeleteFile doesn't remove even an empty directory.
+	fs::create_directories(saves / "Empty");
+	vfs::invalidate(saves);
+	CHECK(!vfs::remove("Saves\\EMPTY"));
+	CHECK(fs::is_directory(saves / "Empty"));
+
 	// Overlay entries spelled differently from the install stay visible, and
 	// writes reuse the overlay's spelling.
 	fs::create_directories(root / "overlay" / "conquests" / "SAVES");
@@ -57,6 +57,43 @@ int main() {
 	CHECK(listed);
 	const auto over = vfs::to_host_write("Saves\\\xc9t\xe9.SAV", false); // "Été.SAV"
 	CHECK(over && *over == root / "overlay" / "conquests" / "SAVES" / "\xc3\x89t\xc3\xa9.SAV");
+
+	// Recreating a deleted install file under another case takes the new
+	// name's case, as on Windows, and the install's copy stays hidden.
+	std::ofstream(saves / "Game.SAV") << "install";
+	vfs::invalidate(saves);
+	CHECK(vfs::remove("Saves\\Game.SAV"));
+	CHECK(fs::exists(saves / "Game.SAV"));
+	const auto gone = vfs::to_host("Saves\\game.sav");
+	CHECK(gone && !fs::exists(*gone));
+	// Even under the install's spelling, it is gone: not deleted twice, and
+	// opening it for update doesn't bring back its data.
+	CHECK(!vfs::remove("Saves\\Game.SAV"));
+	const auto reopened = vfs::to_host_write("Saves\\Game.SAV", true);
+	CHECK(reopened && !fs::exists(*reopened));
+	const auto recreated = vfs::to_host_write("Saves\\gAmE.sav", false);
+	CHECK(recreated && *recreated == root / "overlay" / "conquests" / "SAVES" / "gAmE.sav");
+	std::ofstream(*recreated) << "overlay";
+	vfs::written("Saves\\gAmE.sav");
+	CHECK(vfs::to_host("Saves\\GAME.SAV") == recreated);
+	std::string data;
+	std::ifstream(*vfs::to_host("Saves\\game.SAV")) >> data;
+	CHECK(data == "overlay");
+	std::vector<std::string> games;
+	for (const auto& e : vfs::list("C:\\Civ3\\Conquests\\Saves"))
+		if (e.name == "gAmE.sav" || e.name == "Game.SAV") games.push_back(e.name);
+	CHECK(games == std::vector<std::string>{"gAmE.sav"});
+	// Deleting the recreated file hides the install's copy again.
+	CHECK(vfs::remove("Saves\\GAME.SAV"));
+	CHECK(!fs::exists(*recreated));
+	const auto gone_again = vfs::to_host("Saves\\Game.SAV");
+	CHECK(gone_again && !fs::exists(*gone_again));
+
+	// Under an overlay, DeleteFile doesn't hide a directory either.
+	CHECK(!vfs::remove("Saves"));
+	CHECK(!vfs::remove("Saves\\Empty"));
+	const auto empty = vfs::to_host("Saves\\EMPTY");
+	CHECK(empty && *empty == saves / "Empty");
 
 	fs::remove_all(root);
 	if (g_fail) std::printf("%d check(s) failed\n", g_fail);

@@ -116,22 +116,27 @@ std::optional<std::vector<std::string>> components(const std::string& a) {
 struct Resolved {
 	fs::path install, overlay; // overlay is empty without an overlay
 	std::string key;           // lower-cased relative path, the whiteout key
+	bool deleted = false;      // the install's entry for this path is whited out
 };
 
 // Matches each component without regard to case against the install and the
 // overlay, taking each side's name as it exists on disk. A component missing
 // from one side takes the other side's spelling (so the overlay mirrors the
-// install), or the guest's if it exists nowhere.
+// install), or the guest's if it exists nowhere. A deleted install entry counts
+// as missing, so recreating it takes the new name's case, as on Windows.
 Resolved resolve(const std::vector<std::string>& comps) {
 	Resolved r{g_install, g_overlay, {}};
 	bool in_install = true, in_overlay = !g_overlay.empty();
 	for (const std::string& comp : comps) {
 		const std::string lc = to_lower(comp);
+		r.key += "/" + lc;
 		std::optional<std::string> inst, over;
 		if (in_install) {
 			const auto& l = listing(r.install);
 			if (auto it = l.find(lc); it != l.end()) inst = it->second;
 		}
+		r.deleted = inst && g_whiteout.contains(r.key);
+		if (r.deleted) inst.reset();
 		if (in_overlay) {
 			const auto& l = listing(r.overlay);
 			if (auto it = l.find(lc); it != l.end()) over = it->second;
@@ -141,7 +146,6 @@ Resolved resolve(const std::vector<std::string>& comps) {
 		const std::string fallback = inst ? *inst : over ? *over : cp1252::to_utf8(comp);
 		r.install /= inst.value_or(fallback);
 		if (!g_overlay.empty()) r.overlay /= over.value_or(fallback);
-		r.key += "/" + lc;
 	}
 	return r;
 }
@@ -149,6 +153,12 @@ Resolved resolve(const std::vector<std::string>& comps) {
 bool path_exists(const fs::path& p) {
 	std::error_code ec;
 	return fs::exists(p, ec);
+}
+
+// Where the guest's view of `r` lives on the host.
+fs::path visible(const Resolved& r) {
+	if (g_overlay.empty()) return r.install;
+	return path_exists(r.overlay) || r.deleted ? r.overlay : r.install;
 }
 
 void invalidate_locked(const fs::path& host_dir) {
@@ -181,10 +191,7 @@ std::optional<fs::path> to_host(std::string_view guest) {
 	const auto comps = components(absolute(guest));
 	if (!comps) return std::nullopt;
 	std::lock_guard lk(g_lock);
-	const Resolved r = resolve(*comps);
-	if (g_overlay.empty()) return r.install;
-	if (path_exists(r.overlay) || g_whiteout.contains(r.key)) return r.overlay;
-	return r.install;
+	return visible(resolve(*comps));
 }
 
 std::optional<fs::path> to_host_write(std::string_view guest, bool preserve) {
@@ -205,7 +212,7 @@ std::optional<fs::path> to_host_write(std::string_view guest, bool preserve) {
 				rc::fatal("overlay: cannot create %s: %s", parent.c_str(), ec.message().c_str());
 			invalidate_locked(g_overlay);
 		}
-		if (preserve && !g_whiteout.contains(r.key) && fs::is_regular_file(r.install))
+		if (preserve && !r.deleted && fs::is_regular_file(r.install))
 			if (fs::copy_file(r.install, r.overlay, ec); ec)
 				rc::fatal("overlay: cannot copy %s: %s", r.install.c_str(), ec.message().c_str());
 	}
@@ -227,13 +234,15 @@ bool remove(std::string_view guest) {
 	std::lock_guard lk(g_lock);
 	const Resolved r = resolve(*comps);
 	std::error_code ec;
+	// Only files are whited out, so resolve() never hides a directory.
+	if (fs::is_directory(visible(r), ec)) return false;
 	if (g_overlay.empty()) {
 		if (!fs::remove(r.install, ec)) return false;
 		invalidate_locked(r.install.parent_path());
 		return true;
 	}
 	const bool in_overlay = fs::remove(r.overlay, ec);
-	const bool visible_install = !g_whiteout.contains(r.key) && fs::exists(r.install, ec);
+	const bool visible_install = !r.deleted && fs::exists(r.install, ec);
 	if (visible_install) g_whiteout.insert(r.key);
 	invalidate_locked(r.overlay.parent_path());
 	return in_overlay || visible_install;
