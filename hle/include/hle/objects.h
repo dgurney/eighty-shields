@@ -13,13 +13,14 @@
 namespace hle {
 
 struct KObject {
-	virtual ~KObject() = default;
+	virtual ~KObject(); // releases the name, if add_named took it
 	virtual const char* kind() const = 0;
 	// Waitable objects: is it signalled for `tid`, and consume the signal.
 	// Both are called with the dispatcher lock held.
 	virtual bool signalled(uint32_t tid) const { (void)tid; return false; }
 	virtual void acquire(uint32_t tid) { (void)tid; }
 	std::string name;
+	bool holds_name = false;
 };
 
 // One lock and condition variable guard all waitable state; it is simple and
@@ -43,6 +44,8 @@ bool handle_close(uint32_t h);
 // Named objects (CreateEvent/CreateMutex with a name). Names are visible to
 // other running copies of the game, which checks for a second instance with
 // a named mutex: add_named returns false if another process holds the name.
+// As on Windows, a name is freed when the last object using it is destroyed
+// (or the process exits).
 std::shared_ptr<KObject> find_named(const std::string& name);
 bool add_named(const std::string& name, std::shared_ptr<KObject> obj);
 

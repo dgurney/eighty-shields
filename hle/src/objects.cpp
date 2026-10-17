@@ -5,11 +5,13 @@
 #include <fcntl.h>
 #include <pthread.h>
 #include <sys/file.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <chrono>
 #include <cctype>
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -22,11 +24,81 @@ namespace hle {
 namespace {
 std::mutex g_dispatch;
 std::condition_variable g_cv;
+
+// Names are made visible to other copies of the game with one locked file per
+// name, shared by every object in this process that has the name. Declared
+// before the handle table so that objects still open at exit() can release
+// their names.
+struct NameLock {
+	int fd;
+	std::filesystem::path path;
+	int users;
+};
+std::mutex g_name_locks_lock; // taken after g_handles_lock when both are held
+std::map<std::string, NameLock> g_name_locks;
+
 std::mutex g_handles_lock;
 std::unordered_map<uint32_t, std::shared_ptr<KObject>> g_handles;
 uint32_t g_next_handle = 0x100;
 std::map<std::string, std::weak_ptr<KObject>> g_named;
-std::map<std::string, int> g_name_locks; // name -> lock file descriptor
+
+std::filesystem::path lock_path(const std::string& name) {
+	// One file per user and name. Test runs with an overlay get their own, so
+	// parallel tests don't see each other.
+	const char* runtime = std::getenv("XDG_RUNTIME_DIR");
+	const std::filesystem::path dir = runtime ? std::filesystem::path(runtime) : std::filesystem::temp_directory_path();
+	std::string file = "civ3remaster-" + std::to_string(getuid()) + "-";
+	for (char ch : name) file += std::isalnum(static_cast<unsigned char>(ch)) ? ch : '_';
+	if (vfs::overlay_active()) {
+		const std::string overlay = vfs::overlay_dir().string();
+		char tag[32];
+		std::snprintf(tag, sizeof tag, "-%016llx", static_cast<unsigned long long>(rc::fnv1a64(overlay.data(), overlay.size())));
+		file += tag;
+	}
+	return dir / (file + ".lock");
+}
+
+// Creates and locks `path`; -1 if another process holds it. A holder deletes
+// the file before unlocking it, so getting the lock on a file that is no
+// longer at `path` means trying again with a new one.
+int lock_file(const std::filesystem::path& path) {
+	for (;;) {
+		const int fd = ::open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+		if (fd < 0) rc::fatal("cannot create %s: %s", path.c_str(), std::strerror(errno));
+		if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
+			const int err = errno;
+			::close(fd);
+			if (err == EWOULDBLOCK) return -1;
+			rc::fatal("cannot lock %s: %s", path.c_str(), std::strerror(err));
+		}
+		struct stat held, now;
+		if (fstat(fd, &held) != 0) rc::fatal("cannot stat %s: %s", path.c_str(), std::strerror(errno));
+		const int found = ::stat(path.c_str(), &now);
+		if (found != 0 && errno != ENOENT) rc::fatal("cannot stat %s: %s", path.c_str(), std::strerror(errno));
+		if (found == 0 && now.st_dev == held.st_dev && now.st_ino == held.st_ino) return fd;
+		::close(fd);
+	}
+}
+
+void unlock_file(const NameLock& l) {
+	if (::unlink(l.path.c_str()) != 0) RC_WARN("cannot delete %s: %s", l.path.c_str(), std::strerror(errno));
+	::close(l.fd);
+}
+
+void release_name(const std::string& name) {
+	std::lock_guard lk(g_name_locks_lock);
+	auto it = g_name_locks.find(name);
+	if (--it->second.users) return;
+	unlock_file(it->second);
+	g_name_locks.erase(it);
+}
+
+void release_all_names() {
+	// Left locked: the process is exiting, and a name taken now would leave
+	// its file behind.
+	g_name_locks_lock.lock();
+	for (const auto& [name, l] : g_name_locks) unlock_file(l);
+}
 } // namespace
 
 std::mutex& dispatcher_lock() { return g_dispatch; }
@@ -57,31 +129,29 @@ std::shared_ptr<KObject> find_named(const std::string& name) {
 	return it == g_named.end() ? nullptr : it->second.lock();
 }
 
+KObject::~KObject() {
+	if (holds_name) release_name(name);
+}
+
 bool add_named(const std::string& name, std::shared_ptr<KObject> obj) {
 	std::lock_guard lk(g_handles_lock);
 	g_named[name] = obj;
-	if (g_name_locks.contains(name)) return true;
-	// One lock file per user and name, held until the process exits. Test runs
-	// with an overlay get their own, so parallel tests don't see each other.
-	const char* runtime = std::getenv("XDG_RUNTIME_DIR");
-	const std::filesystem::path dir = runtime ? std::filesystem::path(runtime) : std::filesystem::temp_directory_path();
-	std::string file = "civ3remaster-" + std::to_string(getuid()) + "-";
-	for (char ch : name) file += std::isalnum(static_cast<unsigned char>(ch)) ? ch : '_';
-	if (vfs::overlay_active()) {
-		const std::string dir = vfs::overlay_dir().string();
-		char tag[32];
-		std::snprintf(tag, sizeof tag, "-%016llx", static_cast<unsigned long long>(rc::fnv1a64(dir.data(), dir.size())));
-		file += tag;
+	std::lock_guard names(g_name_locks_lock);
+	auto it = g_name_locks.find(name);
+	if (it == g_name_locks.end()) {
+		const std::filesystem::path path = lock_path(name);
+		const int fd = lock_file(path);
+		if (fd < 0) {
+			RC_WARN("another running copy of the game holds '%s' (%s)", name.c_str(), path.c_str());
+			return false;
+		}
+		static std::once_flag hooked;
+		std::call_once(hooked, [] { rc::at_process_exit(release_all_names); });
+		it = g_name_locks.emplace(name, NameLock{fd, path, 0}).first;
 	}
-	const std::filesystem::path path = dir / (file + ".lock");
-	const int fd = ::open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
-	if (fd < 0) rc::fatal("cannot create %s: %s", path.c_str(), std::strerror(errno));
-	if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
-		::close(fd);
-		RC_WARN("another running copy of the game holds '%s' (%s)", name.c_str(), path.c_str());
-		return false;
-	}
-	g_name_locks[name] = fd;
+	++it->second.users;
+	obj->name = name;
+	obj->holds_name = true;
 	return true;
 }
 
