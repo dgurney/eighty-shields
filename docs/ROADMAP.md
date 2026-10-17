@@ -18,10 +18,12 @@
    assumptions about the host CPU (guest memory is accessed bytewise, and x87 is
    emulated with IEEE doubles).
 5. **Use existing libraries** rather than reinventing them.
-6. **Eventually, readable source code.** Later, once the engine is solid, turn the
-   machine-translated game code into readable C++ (see below).
+6. **Readable source code.** Turn the machine-translated game code into readable
+   C++, one function at a time, alongside the engine work (see below).
 
 ## Phases
+
+The engine work runs in phases:
 
 | Phase | Content | State |
 |---|---|---|
@@ -30,9 +32,18 @@
 | 3 | Verification: instruction-level differential testing of the lifter against Unicorn; deterministic replay mode with golden-master game-state hashes | in progress |
 | 4 | Polish: settings UI/hotkeys (fullscreen toggle, scaling), performance, robustness over long games, scenario and mod testing | |
 | 5 | macOS port (Metal via SDL_GPU, Apple Silicon) | |
-| 6 | Readable source: progressive decompilation | later |
 
-## Toward readable source (phase 6)
+The macOS port needs the engine of phase 2, and is easiest after the robustness
+work of phase 4, so that problems seen on macOS are known not to be on Linux too.
+It doesn't wait for readable source. The recompiled code is portable C++ already,
+and the work of the port is in the platform layer, which is the same under
+recompiled and hand-written game code: the HLE, presentation, audio and the
+build.
+
+Readable source isn't a phase. It is a track of its own that runs alongside
+phases 2 to 5 from now on, and is verified by the tools of phase 3.
+
+## Toward readable source
 
 The recompiled code is correct but unreadable: one C++ function per original
 function, written in terms of registers and guest memory. The plan to make it
