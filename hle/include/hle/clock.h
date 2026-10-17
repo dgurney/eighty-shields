@@ -14,6 +14,7 @@ namespace hle::clock {
 
 bool deterministic();
 uint64_t now_us(); // since startup
+uint64_t now_ns(); // since startup, at the host clock's resolution
 // Called by the time-query APIs; in deterministic mode time moves forward a
 // little on each query so polling loops terminate.
 void on_query();

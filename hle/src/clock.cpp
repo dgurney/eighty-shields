@@ -44,6 +44,12 @@ uint64_t now_us() {
 		std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - g_t0).count());
 }
 
+uint64_t now_ns() {
+	if (deterministic()) return g_virtual_us.load() * 1000;
+	return static_cast<uint64_t>(
+		std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - g_t0).count());
+}
+
 void on_query() {
 	if (deterministic()) g_virtual_us += kQueryStepUs;
 }

@@ -3,6 +3,8 @@
 #include "hle/clock.h"
 #include "hle/hle.h"
 
+#include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <ctime>
 
@@ -54,9 +56,21 @@ HLE_API("kernel32", QueryPerformanceFrequency, 1) {
 	return 1;
 }
 
+// Ticks of 100 ns, strictly increasing. jgl seeds a palette's serial number
+// from the counter on every palette change and rebuilds the palette's colour
+// tables only when the serial changes. The game makes a temporary palette for
+// each map border edge: the default grey ramp, then the civilization's colours.
+// Two reads of the same count leave the grey tables in place, and the edge is
+// drawn grey. On the hardware of the time the two reads were always ticks
+// apart; the recompiled code is fast enough to make them coincide.
 HLE_API("kernel32", QueryPerformanceCounter, 1) {
+	static std::atomic<uint64_t> last{0};
 	clock::on_query();
-	const uint64_t v = clock::now_us() * 10 + 10000000ull * 3600; // ticks of 100 ns
+	uint64_t v = clock::now_ns() / 100 + 10000000ull * 3600;
+	uint64_t prev = last.load();
+	do {
+		v = std::max(v, prev + 1);
+	} while (!last.compare_exchange_weak(prev, v));
 	wr32(A(0), static_cast<uint32_t>(v));
 	wr32(A(0) + 4, static_cast<uint32_t>(v >> 32));
 	return 1;

@@ -367,8 +367,8 @@ Each new serial is one LCG step from the counter's low dword (1003cc80), and the
 when the serial differs from +0x814. Two changes within one counter tick therefore keep the first change's LUTs.
 The exe hits this for every map border edge: it constructs a temporary palette (`InitDefault`, the grey ramp) and
 then `SetRGB`s the civilization's colours into it. With the same count both times the edge draws its colour
-pixels through the grey ramp, as greys like (64,64,64). The HLE's counter advances in whole microseconds,
-which the recompiled code often fits both reads into, so some edges of the map borders come out grey.
+pixels through the grey ramp, as greys like (64,64,64). The HLE's counter is strictly increasing for this
+reason.
 
 | # | Off | Target | Args | Function |
 |---|---|---|---|---|
