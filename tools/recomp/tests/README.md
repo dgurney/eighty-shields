@@ -41,7 +41,7 @@ initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
   overflow and #DE, bit tests with far offsets, string instructions with
   `rep` and DF=1, atomics, high-byte registers, lazy flags whose operands
   change before use, calls, `ret n`, loops, switch tables, flags returned by
-  or passed into callees).
+  or passed into callees, also a recursive one).
 - `sweep` (`gen_sweep.py`): every integer instruction the lifter translates
   in every operand size and kind, including encodings the game never uses,
   with register operands that repeat or share a register (`xadd eax, eax`,
@@ -61,9 +61,9 @@ initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
 .venv/bin/python -m recomp.tests.unit
 ```
 
-checks function discovery and the recompiler's diagnostics (warnings and
-metadata errors) on small synthetic images; it needs no game files or
-toolchain.
+checks function discovery, the recompiler's diagnostics (warnings and
+metadata errors) and the checks on flags passed between functions on small
+synthetic images; it needs no game files or toolchain.
 
 ## Static checks
 

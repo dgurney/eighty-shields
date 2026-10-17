@@ -7,7 +7,7 @@ from __future__ import annotations
 import random
 
 from . import templates as T
-from .harness import (ABS, CCS, CC_FLAGS, DATA, DATA_SIZE, EAX, EBX, ECX, EDX, ESI, ESP0, M32, SLOT_FLAGS,
+from .harness import (ABS, CCS, CC_FLAGS, DATA, DATA_SIZE, EAX, EBX, ECX, EDI, EDX, ESI, ESP0, M32, SLOT_FLAGS,
                       StateGen, Snippet, Test, hb)
 from .isa import MemOp, undefined_flags
 from .values import c_div, c_ptr, c_reg, c_reg_part, c_string
@@ -391,6 +391,22 @@ class Edge:
         snip.deps = [flag_stub, reader]
         self.add(snip, "flags read at callee entry", "call cmp-stub ; call jne-stub", StateGen([equalish]),
                  nstates=32)
+        # A reader that calls itself with flags set in another block.
+        rec = stub_snippet([])
+        done, inner = stub_label_next(), stub_label_next()
+        rec.lines += [f"jne {done}", "inc ecx", "dec edi", f"jz {done}", "cmp ecx, edx", f"jmp {inner}", f"{inner}:",
+                      f"call {stub_label(rec)}", f"{done}:", "ret"]
+
+        def depth(rng, st):
+            st.regs[EDI] = rng.randint(1, 6)
+            if rng.random() < 0.5:
+                st.regs[EDX] = (st.regs[ECX] + rng.randint(1, 4)) & M32
+
+        snip = Snippet(["popfd"] + T.save_esp(True) + ["cmp eax, ebx", f"call {stub_label(rec)}"]
+                       + T.restore_esp(True) + ["ret"])
+        snip.deps = [rec]
+        self.add(snip, "flags read at callee entry", "cmp eax, ebx ; call recursive jne-stub",
+                 StateGen([equalish, depth]), nstates=32)
         # ret n
         for n in (0, 4, 8, 0x10):
             lines = ["popfd", f"ret {n}"] if n else ["popfd", "ret"]

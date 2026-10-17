@@ -91,8 +91,8 @@ after checking that they are exactly the translated files.
 - **Flags.** Generated code evaluates flags lazily and assumes they are
   dead across calls. Hand-written CRT code that passes flags into or out of
   a function is detected by the recompiler and handled through `c.rflags`;
-  a function that reads flags on entry and can also be reached indirectly
-  is a recompiler error.
+  a function that reads flags on entry and can also be reached indirectly,
+  or a flag read after an indirect call, is a recompiler error.
 - **Host to guest.** `rc::guest_call(addr, {args...}, CallConv)` runs guest
   code (window procedures, thread entry points, timer callbacks) on the
   calling host thread, which must have guest state (`rc::attach_thread`).

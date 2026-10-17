@@ -16,7 +16,8 @@ from ..emit import emit_module
 from ..pe import Image, Import, Section
 
 BASE = 0x400000
-TEXT, DATA = 0x401000, 0x402000
+# Code addresses such as 0x404041 ("A@@") look like text in data.
+TEXT, DATA = 0x404000, 0x405000
 IAT_SLOT = DATA  # the image's only import
 NOT_CODE = DATA + 0x100
 
@@ -26,8 +27,9 @@ def rel32(ip: int, length: int, target: int) -> bytes:
 
 
 def image(code: dict[int, bytes]) -> Image:
-    """A PE-like image with one code page and one data page holding the IAT."""
-    mem = bytearray(0x3000)
+    """A PE-like image with one code page and one data page holding the IAT.
+    Data can go anywhere in the data page except the IAT slot."""
+    mem = bytearray(DATA + 0x1000 - BASE)
     for va, b in code.items():
         mem[va - BASE:va - BASE + len(b)] = b
     return Image(path="unit", md5="", file_size=len(mem), fnv1a=0, base=BASE, size=len(mem),
@@ -62,6 +64,50 @@ class Diagnostics(unittest.TestCase):
         call = TEXT
         prog = Program(image({call: b"\xe8" + rel32(call, 5, NOT_CODE) + b"\xc3"}), metadata())
         self.assertIn(f"{TEXT:08x}: {call:08x}: call to unknown target {NOT_CODE:08x}", warnings_of(prog))
+
+
+# A function that reads ZF on entry: jne +1; ret; ret
+READS_ZF = b"\x75\x01\xc3\xc3"
+READER = TEXT + 0x41
+
+
+class FlagPassing(unittest.TestCase):
+    def test_flags_after_indirect_call(self):
+        # call [IAT_SLOT]; jz +0; ret
+        code = b"\xff\x15" + struct.pack("<I", IAT_SLOT) + b"\x74\x00\xc3"
+        prog = Program(image({TEXT: code}), metadata())
+        with self.assertRaisesRegex(RecompileError, f"{TEXT:08x}: {TEXT:08x}: flags read after an indirect call"):
+            warnings_of(prog)
+
+    def test_flags_after_call_outside_code(self):
+        # call NOT_CODE; jz +0; ret: the call traps, so the flags after it never matter.
+        prog = Program(image({TEXT: b"\xe8" + rel32(TEXT, 5, NOT_CODE) + b"\x74\x00\xc3"}), metadata())
+        self.assertIn(f"{TEXT:08x}: {TEXT:08x}: call to unknown target {NOT_CODE:08x}", warnings_of(prog))
+
+    def test_unknown_flags_passed_in(self):
+        # div ecx; call READER; ret
+        call = TEXT + 2
+        prog = Program(image({TEXT: b"\xf7\xf1\xe8" + rel32(call, 5, READER) + b"\xc3", READER: READS_ZF}),
+                       metadata())
+        self.assertIn(f"{TEXT:08x}: {call:08x}: passes flag zf to {READER:08x} after call/div (assumed false)",
+                      warnings_of(prog))
+
+    def test_known_flags_passed_in(self):
+        # cmp eax, ebx; call READER; ret
+        call = TEXT + 2
+        prog = Program(image({TEXT: b"\x39\xd8\xe8" + rel32(call, 5, READER) + b"\xc3", READER: READS_ZF}),
+                       metadata())
+        self.assertEqual(warnings_of(prog), [])
+        self.assertEqual(prog.flag_entry_funcs, {READER: frozenset({"zf"})})
+
+    def test_reader_pointer_after_text(self):
+        # cmp eax, ebx; call READER; ret, and a {char name[4]; fn} entry pointing at READER.
+        call = TEXT + 2
+        prog = Program(image({TEXT: b"\x39\xd8\xe8" + rel32(call, 5, READER) + b"\xc3", READER: READS_ZF,
+                              DATA + 0x10: b"NAME" + struct.pack("<I", READER)}), metadata())
+        with self.assertRaisesRegex(RecompileError, f"{READER:08x} reads zf on entry but is also reached indirectly"):
+            warnings_of(prog)
+        self.assertNotIn(READER, prog.scanned)
 
 
 class Metadata(unittest.TestCase):

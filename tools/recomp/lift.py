@@ -193,28 +193,25 @@ class FunctionLifter:
                 live = (live - wr) | rd
         return res
 
-    def entry_flags(self, i: ix.Instruction) -> set:
-        """Flags a direct call or tail jump passes into a function that reads
-        them on entry (see emit.analyze_flags)."""
-        if i.op0_kind != OK.NEAR_BRANCH32:
-            return set()
-        t = i.near_branch_target
-        if t == self.fn.entry:
-            return set()
+    def entry_flags(self, t: int) -> set:
+        """Flags a direct call or tail jump to t passes in, if t reads them on
+        entry (see emit.analyze_flags)."""
         return set(self.prog.flag_entry_funcs.get(t, ()))
 
     def flag_rw(self, ins: Insn) -> tuple[set, set]:
         i = ins.i
         mn = ins.mn
         if i.flow_control in (ix.FlowControl.CALL, ix.FlowControl.INDIRECT_CALL):
-            return self.entry_flags(i), set(FLAGS)
+            direct = i.op0_kind == OK.NEAR_BRANCH32
+            return (self.entry_flags(i.near_branch_target) if direct else set()), set(FLAGS)
         if i.flow_control == ix.FlowControl.RETURN and self.fn.entry in self.prog.flag_return_funcs:
             return set(FLAGS), set()  # published in c.rflags
         rd = {k for k, bit in FLAG_BITS.items() if i.rflags_read & bit}
         wr = {k for k, bit in FLAG_BITS.items() if i.rflags_modified & bit}
-        if i.flow_control in (ix.FlowControl.UNCONDITIONAL_BRANCH, ix.FlowControl.CONDITIONAL_BRANCH) \
-                and self.prog.is_boundary(i.near_branch_target):
-            rd |= self.entry_flags(i)  # tail call
+        if i.flow_control in (ix.FlowControl.UNCONDITIONAL_BRANCH, ix.FlowControl.CONDITIONAL_BRANCH):
+            t = i.near_branch_target
+            if t != self.fn.entry and self.prog.is_boundary(t):  # a tail call, as in cfg.build_function
+                rd |= self.entry_flags(t)
         if mn in ("shl", "sal", "shr", "sar", "rol", "ror", "rcl", "rcr", "shld", "shrd"):
             # Count may be zero at runtime, in which case flags are unchanged.
             # A conditional write neither kills nor uses the flags.
@@ -357,17 +354,21 @@ class FunctionLifter:
         pid = self.ins.ip
         self.fl.set(pid, kind, **exprs)
 
+    def unknown(self, k: str) -> bool:
+        """Whether flag k is undefined here (after a call or div)."""
+        pid = self.fl.f[k][1]
+        return pid is not None and self.fl.providers[pid][0] == "unknown"
+
     def flag(self, k: str) -> str:
-        e, pid = self.fl.f[k]
-        if pid is not None and self.fl.providers[pid][0] == "unknown":
+        if self.unknown(k):
             self.warn(f"{self.ins.ip:08x}: reads flag {k} after call (assumed false)")
-        return e
+        return self.fl.f[k][0]
 
     def materialize(self, flags=FLAGS, warn_unknown=False):
         for k in flags:
             e, pid = self.fl.f[k]
             if pid is not None:
-                if warn_unknown and self.fl.providers[pid][0] == "unknown":
+                if warn_unknown and self.unknown(k):
                     self.warn(f"{self.ins.ip:08x}: flag {k} live out of block after call/div")
                 self.w(f"{k} = {e};")
                 self.fl.f[k] = (k, None)
@@ -548,6 +549,9 @@ class FunctionLifter:
         the flags and publish them in c.rflags."""
         if target not in self.prog.flag_entry_funcs:
             return ""
+        for k in sorted(self.prog.flag_entry_funcs[target]):
+            if self.unknown(k):
+                self.warn(f"{self.ins.ip:08x}: passes flag {k} to {target:08x} after call/div (assumed false)")
         self.materialize()
         line = "c.rflags = rc::make_eflags(c, cf, pf, zf, sf, of); "
         if emit:

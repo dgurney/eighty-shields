@@ -439,6 +439,7 @@ class Program:
         (vtables, callbacks, SEH/EH handler tables, WndProcs, ...)."""
         img = self.img
         candidates: set[int] = set()
+        text_like: set[int] = set()
         if img.relocs:
             for r in img.relocs:
                 if img.contains(r) and not img.is_code(r):
@@ -450,8 +451,13 @@ class Program:
                 data = img.read(s.va, min(s.vsize, s.raw_size))
                 for off in range(0, len(data) - 3, 4):
                     v = struct.unpack_from("<I", data, off)[0]
-                    # Strings ("ORD\0" is 0x0044524f) are not pointers.
-                    if img.is_code(v) and not _printable(data[max(0, off - 4):off + 3]):
+                    if not img.is_code(v):
+                        continue
+                    # Text ("ORD\0" is 0x0044524f) does not make an entry, but
+                    # may still be a pointer, as in a {char name[4]; fn} table.
+                    if _printable(data[max(0, off - 4):off + 3]):
+                        text_like.add(v)
+                    else:
                         candidates.add(v)
         for fn in self.functions.values():
             for b in fn.blocks.values():
@@ -463,7 +469,7 @@ class Program:
                             v = i.immediate(k) & 0xFFFFFFFF
                             if img.is_code(v):
                                 candidates.add(v)
-        self.code_pointers |= candidates
+        self.code_pointers |= candidates | text_like
         new = set()
         for v in sorted(candidates):
             if v not in self.entries and self._acceptable(v, real_starts, covered):

@@ -35,9 +35,11 @@ def analyze_flags(prog: Program, mod: ModuleInfo, warnings: list[str]) -> dict[i
       caller's `cmp esi, esp`; the CRT's math dispatchers test the ZF that
       _fload_withFB returned) get them from c.rflags, where direct callers
       and tail jumps publish them.
-    - A call followed by a flag read marks the callee (and anything it
-      tail-calls) as flag-returning: its returns publish the flags in
-      c.rflags, so its rets read all flags.
+    - A direct call followed by a flag read marks the callee (and anything
+      it tail-calls) as flag-returning: its returns publish the flags in
+      c.rflags, so its rets read all flags. After an indirect call that is
+      a recompiler error, like flags read on entry by a function that is
+      also reached indirectly: neither can be passed.
     Both properties feed each other's liveness, so they are computed to a
     fixed point."""
     lifters = {va: FunctionLifter(prog, mod, fn) for va, fn in prog.functions.items()}
@@ -61,9 +63,11 @@ def analyze_flags(prog: Program, mod: ModuleInfo, warnings: list[str]) -> dict[i
         for site, target in fl.flag_call_sites():
             if site in prog.flag_call_sites:
                 continue
-            if target is None or target not in prog.functions:
-                warnings.append(f"{va:08x}: {site:08x}: flags read after indirect call")
-                continue
+            if target is None:
+                raise RecompileError(f"{va:08x}: {site:08x}: flags read after an indirect call, which cannot "
+                                     f"return them")
+            if target not in prog.functions:
+                continue  # a call outside the code, which traps (lift.op_call warns)
             prog.flag_call_sites.add(site)
             work = [target]
             while work:

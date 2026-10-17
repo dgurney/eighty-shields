@@ -140,11 +140,11 @@ assumptions" below.
 
 ## Bugs found and fixed
 
-Fixes 1-7 came from the tests, 8-17 from a code review. Each fix was
+Fixes 1-7 came from the tests, 8-18 from a code review. Each fix was
 confirmed by re-running the tests (the repro tests fail with the original
 lifter and runtime and pass with the fixes), and the full game rebuilds with
 the final lifter. The golden-master check (`tools/tests/golden.sh`) gives the
-same hashes before and after fixes 8-17, and a headless session on the final
+same hashes before and after fixes 8-18, and a headless session on the final
 build loads the benchmark save, opens every advisor (F1-F11) and plays five
 turns without a trap.
 
@@ -231,7 +231,7 @@ turns without a trap.
    flag-entry function that is also reached indirectly (a scanned code
    pointer, an export, the entry point or a jump-table target) is a
    recompiler error, because an indirect call cannot pass the flags. Neither
-   binary has one.
+   binary has one. See also fix 18.
 
 10. **The code-pointer scan split real functions** (`cfg.py`, `pe.py`).
     The exe has no relocations, so every dword in its data sections that
@@ -305,6 +305,22 @@ turns without a trap.
     atomic (guest threads call `fldcw` concurrently), and `fnsave` resets
     the FPU directly instead of through `fldcw`, which warned about 64-bit
     precision although code that saves the state restores it right away.
+
+18. **Flag passing between functions, latent gaps** (`lift.py`, `emit.py`,
+    `cfg.py`; none occur in the game, whose generated code is unchanged).
+    A flag-entry function that calls itself could publish stale flags: the
+    liveness analysis counted `call self` as reading none, an exclusion
+    meant for jumps to the function's own entry, which stay internal. It now
+    applies only to jumps (edge test "call recursive jne-stub"). Flags read after an indirect
+    call are a recompiler error instead of a warning, like their mirror case
+    in fix 9; after a direct call outside the code they are ignored, since
+    that call traps. Passing undefined flags (after a call or `div`) into a
+    flag-entry function now warns ("passes flag zf to ... after call/div").
+    Dwords in data that point into the code but follow text, which the scan
+    does not take as entries, now count as code pointers for fix 9's check
+    (158 exe values, none a flag-entry function), so a real pointer in a
+    `{char name[4]; fn}` table is seen. `python -m recomp.tests.unit` covers
+    the error, the warning and the text-like pointer.
 
 Not a bug, but a measured choice: `f2xm1` is `pow(2, x) - 1`
 (`tools/recomp/lift.py`). Its only use in the game is the CRT's `exp()` core
