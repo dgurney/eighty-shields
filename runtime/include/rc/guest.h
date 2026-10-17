@@ -255,7 +255,9 @@ inline bool idiv32(uint32_t& eax, uint32_t& edx, uint32_t du) {
 // Locked instructions. x86 allows them on any address; hosts that fault on
 // unaligned atomics update an unaligned operand with a compare-and-swap on
 // the aligned 8-byte word that holds it, or under a lock when it straddles
-// two words (atomic then only against other locked accesses).
+// two words. A straddling operand is then atomic only against other locked
+// accesses that also straddle: the native and compare-and-swap paths do not
+// take the lock. The game's locked operands are aligned.
 
 template <class T> inline T* gp(uint8_t* m, uint32_t a) { return reinterpret_cast<T*>(m + a); }
 

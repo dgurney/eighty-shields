@@ -6,7 +6,10 @@
 
 #include "rc/guest.h"
 
+#include <atomic>
+#include <chrono>
 #include <cstdio>
+#include <iterator>
 #include <thread>
 #include <vector>
 
@@ -205,7 +208,57 @@ template <class Add32> void concurrent(Add32 add32) {
 	CHECK_EQ(get<uint32_t>(buf + 13), uint32_t{kThreads * kIters});
 }
 
+// Which operands rc::atomic_* send to the fallback. x86 does unaligned
+// atomics natively, so check_op passes either way; the predicate is checked
+// directly, and the macros' routing through the lock, which blocks a
+// straddling operand while the test holds it.
+void atomic_routing() {
+	alignas(16) uint8_t buf[16];
+	for (uint32_t off = 0; off < 8; ++off) {
+		CHECK_EQ(rc::atomic_misaligned<uint16_t>(buf + off), rc::host_aligned_atomics_only && off % 2);
+		CHECK_EQ(rc::atomic_misaligned<uint32_t>(buf + off), rc::host_aligned_atomics_only && off % 4);
+	}
+	if constexpr (!rc::host_aligned_atomics_only) return;
+
+	// Each operation on its own operand at byte 7 of a 16-byte slot.
+	using Op = void (*)(uint8_t*, uint32_t);
+	const Op ops[] = {
+		[](uint8_t* m, uint32_t a) { rc::atomic_xchg16(m, a, 1); },
+		[](uint8_t* m, uint32_t a) { rc::atomic_cmpxchg16(m, a, 0, 1); },
+		[](uint8_t* m, uint32_t a) { rc::atomic_fetch_add16(m, a, 1); },
+		[](uint8_t* m, uint32_t a) { rc::atomic_fetch_sub16(m, a, 1); },
+		[](uint8_t* m, uint32_t a) { rc::atomic_fetch_and16(m, a, 1); },
+		[](uint8_t* m, uint32_t a) { rc::atomic_fetch_or16(m, a, 1); },
+		[](uint8_t* m, uint32_t a) { rc::atomic_fetch_xor16(m, a, 1); },
+		[](uint8_t* m, uint32_t a) { rc::atomic_xchg32(m, a, 1); },
+		[](uint8_t* m, uint32_t a) { rc::atomic_cmpxchg32(m, a, 0, 1); },
+		[](uint8_t* m, uint32_t a) { rc::atomic_fetch_add32(m, a, 1); },
+		[](uint8_t* m, uint32_t a) { rc::atomic_fetch_sub32(m, a, 1); },
+		[](uint8_t* m, uint32_t a) { rc::atomic_fetch_and32(m, a, 1); },
+		[](uint8_t* m, uint32_t a) { rc::atomic_fetch_or32(m, a, 1); },
+		[](uint8_t* m, uint32_t a) { rc::atomic_fetch_xor32(m, a, 1); },
+	};
+	constexpr size_t kOps = std::size(ops);
+	alignas(16) uint8_t mem[kOps * 16] = {};
+	std::atomic<size_t> started{0}, finished{0};
+	rc::unaligned_atomic_lock();
+	std::vector<std::thread> threads;
+	for (size_t i = 0; i < kOps; ++i)
+		threads.emplace_back([&, i] {
+			++started;
+			ops[i](mem, static_cast<uint32_t>(i * 16 + 7));
+			++finished;
+		});
+	while (started < kOps) std::this_thread::yield();
+	std::this_thread::sleep_for(std::chrono::milliseconds(100));
+	CHECK_EQ(finished.load(), 0);
+	rc::unaligned_atomic_unlock();
+	for (auto& t : threads) t.join();
+	CHECK_EQ(finished.load(), kOps);
+}
+
 void atomics() {
+	atomic_routing();
 	atomics_of<uint16_t>(rc::atomic_xchg16, rc::atomic_cmpxchg16, rc::atomic_fetch_add16, rc::atomic_fetch_sub16,
 	                     rc::atomic_fetch_and16, rc::atomic_fetch_or16, rc::atomic_fetch_xor16);
 	atomics_of<uint32_t>(rc::atomic_xchg32, rc::atomic_cmpxchg32, rc::atomic_fetch_add32, rc::atomic_fetch_sub32,

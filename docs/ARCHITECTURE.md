@@ -87,19 +87,25 @@ after checking that they are exactly the translated files.
   - x86 allows locked instructions on unaligned addresses; ARM64 faults on
     unaligned atomics. There `rc::atomic_*` update an unaligned operand by
     compare-and-swap on the aligned 8-byte word that holds it, or under a
-    lock when it straddles two words (atomic then only against other locked
-    instructions). The game's locked instructions and `Interlocked*` calls
-    use aligned counters.
+    lock when it straddles two words. A straddling operand is then atomic
+    only against other locked instructions whose operands also straddle: an
+    overlapping aligned or in-word operand does not take the lock, and its
+    update can be lost. The game's locked instructions and `Interlocked*`
+    calls use aligned counters.
 
   What remains for ARM64: it is compile-checked (clang
   `--target=aarch64-linux-gnu`) and its code paths are tested on x86-64
   (`guest_test_arm64_paths`, and the difftest's `--define`), but it has not
-  run on ARM64 hardware yet. The recompiler's difftest needs an x86 host (it
-  runs x87 instructions on the host CPU as a reference). Guest memory is
-  accessed with plain loads and stores, so guest threads that synchronised
-  through x86's strongly ordered memory alone could see stale data on ARM64;
-  the game synchronises through Win32 objects and locked instructions
-  (`docs/re/exe-os.md`, section 5).
+  run on ARM64 hardware yet. The recompiler's x86 decoder, iced-x86 1.21.0
+  (pinned in `tools/uv.lock`), has no ARM64 wheels, so `uv sync` builds it
+  from its source package, which needs a Rust toolchain (`cargo`). That
+  source build works on x86-64 (Rust 1.98) but has not been tried on ARM64.
+  The recompiler's difftest needs an x86 host (it runs x87 instructions on
+  the host CPU as a reference). Guest memory is accessed with plain loads
+  and stores, so guest threads that synchronised through x86's strongly
+  ordered memory alone could see stale data on ARM64; the game synchronises
+  through Win32 objects and locked instructions (`docs/re/exe-os.md`,
+  section 5).
 - **Calls.** Direct calls are C++ calls. Indirect calls go through
   `rc::call_indirect`, a hash table from guest address to host function.
   Host functions get guest addresses ("thunks") from `rc::make_thunk`, which
