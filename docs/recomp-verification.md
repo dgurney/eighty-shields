@@ -60,8 +60,10 @@ runs everything in about two minutes on eight cores.
   reduction uses the x87's own pi; 1 ulp plus 1 ulp of 1.0 for `f2xm1`;
   the reference converted to a double for results outside the double
   exponent range), a float in memory within 1 ulp (`fst m32` under
-  directed rounding), the `fprem` quotient bits, or a trap on one side
-  (`shld r16`). TOP, the control word, the other status-word bits, the
+  directed rounding), a float or double stored in the subnormal range one
+  step from the reference (rounded twice on the x87; game blocks), the
+  `fprem` quotient bits (for partial remainders also C2 and ST(0)), or a
+  trap on one side (`shld r16`). TOP, the control word, the other status-word bits, the
   other registers, `fptan`'s 1.0 and all other memory stay exact, and each
   test is classified on its own: a state that differs otherwise fails it. The number of states with each
   known difference in the default run is recorded, and a run where it
@@ -120,6 +122,16 @@ change, or in counting a callee's entry flags as read by its call fail 40,
 recomp.tests.selfcheck` plants all but the fourth).
 The funcs suite now includes the 230 functions whose call trees have tail
 jumps (219 tail jumps and 12 conditional ones in their lifted code).
+
+In x87 game blocks, any memory word that was part of a float or double NaN
+on both sides compared equal, whatever stored it: random memory holds many
+small negative integers, which are NaNs as floats, so a bug planted in the
+runtime's 32-bit stores of 0xFF800002 and above failed only 116 of 1,044
+x87 blocks (314 without the rule). Now only a float or double that Unicorn
+stored with `fst`/`fstp`, and nothing wrote over, may hold another NaN, also
+at unaligned addresses; the same bug fails 311. Such stores in the subnormal
+range, which the x87 rounds twice, may also differ by one step (a known
+difference of the blocks, which only larger runs show).
 
 Besides the default run, two longer campaigns ran with 160 states per test,
 with the first round's lifter and function discovery: seed 2 (forms, edge,

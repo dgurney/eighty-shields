@@ -103,8 +103,10 @@ constants), a number of ulps (rounding and precision control, `fpatan`,
 `fyl2x`), ulps plus `|x| * 2^-64` for the trigonometric instructions, whose
 argument reduction differs, or the reference converted to a double for
 results outside the double exponent range. Others allow a float in memory
-to differ by ulps, the status-word bits of `fprem` quotients, or a trap on
-one side (`shld r16`). TOP, the control word, the other status bits and
+to differ by ulps, a float or double stored in the subnormal range to differ
+by one step (the x87 rounds such results twice; x87 game blocks), the
+status-word bits of `fprem` quotients (and for partial remainders C2 and
+ST(0)), or a trap on one side (`shld r16`). TOP, the control word, the other status bits and
 registers, and all other memory stay exact. A state that differs
 otherwise fails its test, whatever its group shows otherwise.
 
@@ -119,14 +121,15 @@ libm results can differ, and `--ignore-known-counts` skips the comparison.
 .venv/bin/python -m recomp.tests.selfcheck
 ```
 
-checks this bookkeeping, the known-difference tolerances and both time
-limits (with a lifted function replaced by an endless loop) on tests with
-known outcomes, which lifter warnings fail a run, that an object is rebuilt
-when a header it includes changes, that the flag-passing edge cases fail
-when bugs are planted in the lifter's flag passing (tail jumps, or only
-conditional ones, that do not publish entry flags, flag returns not passed
-on to tail-jump targets, entry flags not passed on through calls), and the
-static checks below on small programs with known answers.
+checks this bookkeeping, the known-difference tolerances, which NaNs in
+memory compare equal and both time limits (with a lifted function replaced
+by an endless loop) on tests with known outcomes, which lifter warnings fail
+a run, that an object is rebuilt when a header it includes changes, that
+the flag-passing edge cases fail when bugs are planted in the lifter's flag
+passing (tail jumps, or only conditional ones, that do not publish entry
+flags, flag returns not passed on to tail-jump targets, entry flags not
+passed on through calls), and the static checks below on small programs
+with known answers.
 
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
@@ -172,11 +175,12 @@ known differences in the report), `--ignore-known-counts`.
   ending before `fprem`, `fprem1`, `fyl2x` and `fyl2xp1`, which QEMU computes
   in double precision (the forms and x87 suites check them against the host
   CPU). AF, which is not modelled, is masked where `pushf; pop` moves it into
-  a register, and in the registers, stack slots and PF/ZF it reaches. Floats
-  and doubles in memory that are NaN on both sides compare equal: random
+  a register, and in the registers, stack slots and PF/ZF it reaches. A
+  float or double that Unicorn stored with `fst`/`fstp` (and nothing wrote
+  over afterwards) compares equal where it is a NaN on both sides: random
   memory operands hold NaNs, the double model propagates the first of two
   NaN operands where the x87 takes the larger, and QEMU does not quiet the
-  signalling NaNs `fld` loads.
+  signalling NaNs `fld` loads. All other memory is compared exactly.
 - `funcs` (`gen_funcs.py`): whole game functions (with every function they
   call or tail-jump to) that need no imports, switch tables or indirect calls, run with their
   real control flow.

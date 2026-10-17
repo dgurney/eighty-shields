@@ -1,9 +1,9 @@
 """Checks the tester's own bookkeeping: which states count as compared,
 that a test that compares nothing fails, that a known difference allows
-exactly what its entry says, which lifter warnings fail a run, that objects
-are rebuilt when a header they include changes, that the flag-passing edge
-cases catch lifter bugs planted in them, and the static checks of
-assumptions.py.
+exactly what its entry says, which NaNs in memory compare equal, which
+lifter warnings fail a run, that objects are rebuilt when a header they
+include changes, that the flag-passing edge cases catch lifter bugs planted
+in them, and the static checks of assumptions.py.
 
     cd tools && .venv/bin/python -m recomp.tests.selfcheck
 
@@ -15,6 +15,7 @@ from __future__ import annotations
 import contextlib
 import os
 import random
+import struct
 import sys
 import time
 from collections import defaultdict
@@ -28,9 +29,9 @@ from ..lift import FLAGS, FunctionLifter
 from . import harness, templates as T
 from .assumptions import Checker, Precision, flag_lifters
 from .gen_edge import Edge
-from .harness import (CODE_BASE, DATA, EBX, OPT_FUNC, OPT_X87, Build, Snippet, StateGen, Test, check_warnings,
-                      default_build_dir, hb)
-from .known import M1, MEM, STATUS, Allow, Known, tols
+from .harness import (CODE_BASE, DATA, EBX, OPT_FUNC, OPT_NAN_MEM, OPT_X87, Build, Snippet, StateGen, Test,
+                      check_warnings, default_build_dir, hb)
+from .known import FP_RANGE, M1, MEM, STATUS, Allow, Known, tols
 from .report import compared_nothing, parse
 from .values import dbits
 
@@ -72,6 +73,15 @@ def x87_test(code: list[str], desc: str, rc: int, values: list[float], allow: Al
     return t
 
 
+def nan_test(code: list[str], desc: str, nan_mem: bool) -> Test:
+    """The difference of two NaNs: the double model propagates the first, the
+    x87 the one with the larger significand."""
+    def f(rng, st):
+        st.write(M1, (0x7FC00001).to_bytes(4, "little") + (0x7FC00002).to_bytes(4, "little"))
+    return Test(T.t_plain([f"fld dword ptr [{hb(M1)}]", f"fsub dword ptr [{hb(M1 + 4)}]"] + code), "self", "nan", desc,
+                StateGen([f], x87=x87_fixed(0, [])), opts=OPT_X87 | (OPT_NAN_MEM if nan_mem else 0), nstates=4)
+
+
 def endless(entry: int) -> str:
     """A lifted function that never returns, as a lifter bug could produce."""
     return f"void dt_{entry:08x}(rc::Cpu&) {{\n    for (;;) asm volatile(\"\");\n}}\n"
@@ -81,6 +91,7 @@ def main() -> int:
     store = ["mov dword ptr [ebx], eax"]
     code = [f"mov dword ptr [{CODE_BASE:#x}], eax"]
     fst = [f"fst dword ptr [{hb(M1)}]"]
+    tiny = struct.unpack("<d", (0x00000078F0A508DE).to_bytes(8, "little"))[0]
     # (test, expected (passed, failed, trapped, inconclusive, unicorn-wrong, known), expected compared_nothing
     # [, text in every failing-state line])
     cases = [
@@ -109,6 +120,23 @@ def main() -> int:
          (0, 4, 0, 0, 0, 0), False),
         (x87_test(fst, "fst m32 rounding down, another address allowed", 1, [0.1], Allow(mem=((M1 + 4, 1),))),
          (0, 4, 0, 0, 0, 0), False),
+        (nan_test([f"fstp dword ptr [{hb(M1 + 9)}]"], "NaN stored with fstp m32 without the NaN rule", False),
+         (0, 4, 0, 0, 0, 0), False),
+        (nan_test([f"fstp dword ptr [{hb(M1 + 9)}]"], "NaN stored with fstp m32 (unaligned)", True),
+         (4, 0, 0, 0, 0, 0), False),
+        (nan_test([f"fstp qword ptr [{hb(M1 + 9)}]"], "NaN stored with fstp m64 (unaligned)", True),
+         (4, 0, 0, 0, 0, 0), False),
+        (nan_test([f"fstp dword ptr [{hb(M1 + 8)}]", f"mov eax, dword ptr [{hb(M1 + 8)}]",
+                    f"mov dword ptr [{hb(M1 + 16)}], eax"], "NaN copied with an integer store", True),
+         (0, 4, 0, 0, 0, 0), False, f"[{M1 + 16:x}]="),
+        (nan_test([f"fstp dword ptr [{hb(M1 + 8)}]", f"mov byte ptr [{hb(M1 + 11)}], 0x7f"],
+                   "NaN stored with fstp m32, then partly overwritten", True), (0, 4, 0, 0, 0, 0), False),
+        # A subnormal product (from a game block): the x87 rounds it to 53
+        # bits and then, in fstp, to a subnormal, one step from the double.
+        (x87_test(["fmul st, st(1)", f"fstp qword ptr [{hb(M1 + 4)}]"], "subnormal stored, range allowed", 0,
+                  [tiny, -2138.5817228179785], Allow(FP_RANGE)), (0, 0, 0, 0, 0, 4), False),
+        (x87_test(["fmul st, st(1)", f"fstp qword ptr [{hb(M1 + 4)}]"], "subnormal stored, no allowance", 0,
+                  [tiny, -2138.5817228179785], None), (0, 4, 0, 0, 0, 0), False),
         (shld_test(Allow(STATUS)), (0, 0, 0, 0, 0, 4), False),
         (shld_test(None), (0, 4, 0, 0, 0, 0), False),
         (Test(T.t_plain(code), "self", "trap", "store into the code, both sides fault", StateGen(), nstates=4),

@@ -91,10 +91,10 @@ enum Opt : uint32_t {
 	// random words, so loops over counts and lists read from memory end.
 	opt_small_fill = 256,
 	opt_traps = 512, // every state is expected to trap: one that traps the same way on both sides counts as compared
-	// Memory words that are part of a float or double NaN on both sides
-	// compare equal: the double model propagates the first of two NaN
-	// operands, the x87 the larger, and QEMU does not quiet signalling NaNs
-	// that fld loads.
+	// Memory that Unicorn last wrote with fst/fstp m32 or m64 compares equal
+	// where that float or double is a NaN on both sides: the double model
+	// propagates the first of two NaN operands, the x87 the larger, and QEMU
+	// does not quiet signalling NaNs that fld loads.
 	opt_nan_mem = 1024,
 };
 
@@ -121,10 +121,14 @@ enum Kind : uint32_t {
 	kind_status = 4,
 	kind_st = 8,     // any x87 stack value
 	kind_x87ctl = 16, // TOP, control word
+	// A float or double Unicorn stored with fst/fstp (see opt_nan_mem) one
+	// step from the reference in the subnormal range: the x87 rounds such
+	// results twice, to its precision and then to the format.
+	kind_fp_range = 32,
 };
 
 struct Tol {
-	enum Mode : uint32_t { nearest, ulps, trig, tan, unit, range } mode = nearest;
+	enum Mode : uint32_t { nearest, ulps, trig, tan, unit, range, any } mode = nearest;
 	uint32_t st = 0; // relative to the reference's final TOP
 	uint32_t n = 0;  // ulps
 };
@@ -377,6 +381,10 @@ namespace {
 
 // --------------------------------------------------------------- run
 
+struct FpStore {
+	uint32_t addr, size; // a float (4) or a double (8)
+};
+
 struct Final {
 	std::string status; // "ok", "fault", "de" (divide error), "trap:<what>", ...
 	uint32_t regs[8] = {};
@@ -385,6 +393,7 @@ struct Final {
 	uint64_t fault = 0;
 	bool fault_read = false; // Unicorn only: the fault was a data read
 	uint32_t eip = 0;        // Unicorn only: where it stopped
+	std::vector<FpStore> fp_stores; // Unicorn only (uc_on_write): float stores no later write overlapped
 };
 
 void release_unicorn_pages() {
@@ -472,7 +481,24 @@ struct UcHookState {
 	bool read = false;
 	uint64_t blocks = 0;
 	bool limit = false; // stopped after kUnicornBlocks
+	std::vector<FpStore> fp_stores;
 } g_hook;
+
+// With opt_nan_mem or kind_fp_range: records each fst/fstp m32/m64 store
+// (decoded at EIP, which Unicorn keeps exact in memory hooks) and forgets the
+// ones a later write overlaps.
+void uc_on_write(uc_engine* uc, uc_mem_type, uint64_t address, int size, int64_t, void*) {
+	const uint64_t end = address + static_cast<uint64_t>(size);
+	std::erase_if(g_hook.fp_stores,
+	              [&](const FpStore& f) { return f.addr < end && address < uint64_t{f.addr} + f.size; });
+	uint32_t eip = 0;
+	uc_reg_read(uc, UC_X86_REG_EIP, &eip);
+	const uint8_t* p = g_umem + eip;
+	while (std::memchr("\x26\x2e\x36\x3e\x64\x65\x66\x67\xf0\xf2\xf3", *p, 11)) ++p;
+	const uint32_t reg = (p[1] >> 3) & 7, fsize = p[0] == 0xD9 ? 4 : p[0] == 0xDD ? 8 : 0;
+	if ((reg == 2 || reg == 3) && static_cast<int>(fsize) == size)
+		g_hook.fp_stores.push_back({static_cast<uint32_t>(address), fsize});
+}
 
 void uc_on_block(uc_engine* uc, uint64_t, uint32_t, void*) {
 	if (++g_hook.blocks > kUnicornBlocks) {
@@ -566,9 +592,15 @@ Final run_unicorn(const Test& t, const State& s) {
 		f.status = "de";
 		return f;
 	}
+	// A write hook slows every run down, so only the runs that compare
+	// float stores have one.
+	uc_hook write_hook = 0;
+	if ((t.opts & opt_nan_mem) || (t.allow.kinds & kind_fp_range))
+		uc_hook_add(g_uc, &write_hook, UC_HOOK_MEM_WRITE, reinterpret_cast<void*>(uc_on_write), nullptr, 1, 0);
 	g_in_unicorn = 1;
 	const uc_err err = uc_emu_start(g_uc, kUserEntry, kMagic, 0, 0);
 	g_in_unicorn = 0;
+	if (write_hook) uc_hook_del(g_uc, write_hook);
 	uint32_t& eip = f.eip;
 	uc_reg_read(g_uc, UC_X86_REG_EIP, &eip);
 	if (g_hook.intno >= 0) {
@@ -587,6 +619,7 @@ Final run_unicorn(const Test& t, const State& s) {
 		f.status = "ok";
 	}
 	for (int k = 0; k < 8; ++k) uc_reg_read(g_uc, kUcRegs[k], &f.regs[k]);
+	f.fp_stores = std::move(g_hook.fp_stores);
 	// EFLAGS (and DF) are not read back: Unicorn's lazily computed flags
 	// are not reliable after uc_emu_start returns. Snippets observe flags
 	// with pushfd instead.
@@ -659,6 +692,7 @@ long double ulp(long double r, int bits, int min_exp) {
 // The lifted double `l` against the reference `r` (64-bit) under a tolerance;
 // x0 is the initial ST(0), the argument of a trigonometric instruction.
 bool within(const Tol& tol, long double l, long double r, long double x0) {
+	if (tol.mode == Tol::any) return true;
 	if (tol.mode == Tol::range) {
 		// Outside the double range the double model overflows, underflows or
 		// rounds to a subnormal: the result is the reference converted to a
@@ -700,43 +734,63 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 		if ((l.regs[k] ^ u.regs[k]) & t.gpr_mask[k])
 			add(kRegNames[k], hex(l.regs[k]), hex(u.regs[k]), a.kinds & kind_regs);
 	int shown = 0;
+	bool words_ok = true; // every differing memory word is allowed
 	auto in_mem_tol = [&](uint32_t addr) {
 		for (const MemTol& m : a.mem)
 			if (addr + 3 >= m.addr && addr < m.addr + 4) return true;
 		return false;
 	};
-	// The word at w, or a double in [base, end) containing it, is a NaN on both sides.
-	auto both_nan = [&](uint32_t w, uint32_t base, uint32_t end) {
-		auto f32 = [](uint32_t v) { return (v & 0x7F800000) == 0x7F800000 && (v & 0x7FFFFF); };
-		auto f64 = [](uint64_t v) { return (v & 0x7FF0000000000000) == 0x7FF0000000000000 && (v << 12); };
-		auto rd64 = [](const uint8_t* m, uint32_t a) { return rc::rd32(m, a) | uint64_t{rc::rd32(m, a + 4)} << 32; };
-		if (f32(rc::rd32(g_lmem, w)) && f32(rc::rd32(g_umem, w))) return true;
-		for (uint32_t a : {w - 4, w})
-			if (a >= base && a + 8 <= end && f64(rd64(g_lmem, a)) && f64(rd64(g_umem, a))) return true;
-		return false;
+	// The bytes of the word at w in reference float stores that are a NaN on
+	// both sides (they compare equal), and in ones a kind_fp_range allowance
+	// covers (they are a known difference).
+	struct StoreBytes {
+		uint32_t nan = 0, range = 0;
+	};
+	auto store_bytes = [&](uint32_t w) {
+		StoreBytes out;
+		for (const FpStore& f : u.fp_stores) {
+			uint32_t bytes = 0;
+			for (uint32_t b = 0; b < 4; ++b)
+				if (w + b - f.addr < f.size) bytes |= 0xFFu << 8 * b;
+			if (!bytes) continue;
+			auto rd = [&](const uint8_t* m) {
+				return rc::rd32(m, f.addr) | (f.size == 8 ? uint64_t{rc::rd32(m, f.addr + 4)} << 32 : 0);
+			};
+			const uint64_t lv = rd(g_lmem), uv = rd(g_umem);
+			const uint64_t sign = f.size == 4 ? 0x80000000u : 0x8000000000000000u;
+			const uint64_t inf = f.size == 4 ? 0x7F800000u : 0x7FF0000000000000u;
+			const uint64_t min_normal = f.size == 4 ? 0x800000u : 0x10000000000000u;
+			if ((lv & ~sign) > inf && (uv & ~sign) > inf) {
+				out.nan |= bytes;
+			} else if ((a.kinds & kind_fp_range) && !((lv ^ uv) & sign) && (std::max(lv, uv) & ~sign) <= min_normal &&
+			           std::max(lv, uv) - std::min(lv, uv) == 1) {
+				out.range |= bytes;
+			}
+		}
+		return out;
 	};
 	auto compare = [&](uint32_t base, uint32_t size) {
 		if (std::memcmp(g_lmem + base, g_umem + base, size) == 0) return;
 		for (uint32_t w = base; w < base + size; w += 4) {
 			uint32_t lv = rc::rd32(g_lmem, w), uv = rc::rd32(g_umem, w);
-			if (lv == uv || in_mem_tol(w) || ((t.opts & opt_nan_mem) && both_nan(w, base, base + size))) continue;
+			if (lv == uv || in_mem_tol(w)) continue;
 			for (const auto& [ma, mask] : t.masks)
 				if (ma == w) lv &= mask, uv &= mask;
+			const StoreBytes sb = store_bytes(w);
+			lv &= ~sb.nan, uv &= ~sb.nan;
 			if (lv == uv) continue;
-			if (shown++ < 4) {
-				add("[" + hex(w) + "]", hex(lv), hex(uv), a.kinds & kind_mem);
-			} else {
-				bad |= !(a.kinds & kind_mem);
-			}
+			const bool ok = (a.kinds & kind_mem) || !((lv ^ uv) & ~sb.range);
+			words_ok &= ok;
+			if (shown++ < 4) add("[" + hex(w) + "]", hex(lv), hex(uv), ok);
 		}
 	};
-	for (const Region& r : g_regions) compare(r.base, r.size);
 	// A page only one side touched holds its initial contents on the other
 	// (the compiled code may drop a load that the CPU performs).
 	for (size_t k = 0; k < g_lpages.count; ++k) demand_page(g_upages, g_lpages.pages[k], 2 * kMaxDemandPages);
 	for (size_t k = 0; k < g_upages.count; ++k) demand_page(g_lpages, g_upages.pages[k], 2 * kMaxDemandPages);
+	for (const Region& r : g_regions) compare(r.base, r.size);
 	for (size_t k = 0; k < g_lpages.count; ++k) compare(g_lpages.pages[k], kPage);
-	if (shown > 4) add("mem-words", std::to_string(shown), "", a.kinds & kind_mem);
+	if (shown > 4) add("mem-words", std::to_string(shown), "", words_ok);
 	for (const MemTol& m : a.mem) {
 		const uint32_t lv = rc::rd32(g_lmem, m.addr), uv = rc::rd32(g_umem, m.addr);
 		if (lv != uv) add("m32[" + hex(m.addr) + "]", hex(lv), hex(uv), mem_within(m, lv, uv));

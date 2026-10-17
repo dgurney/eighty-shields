@@ -22,6 +22,10 @@ MEM = 2  # any memory word, including the flag observation slots
 STATUS = 4  # how the run ended (a trap on one side only)
 ST = 8  # any value in any x87 stack register
 X87CTL = 16  # TOP and the control word
+# A float or double stored with fst/fstp one step from the reference's in the
+# subnormal range, where the x87 rounds twice (to its precision, then to the
+# format).
+FP_RANGE = 32
 
 # Tolerance modes for one x87 stack register (driver.cpp: Tol::Mode). The
 # reference is the x87's 64-bit value, the lifted one a double.
@@ -32,6 +36,7 @@ MODES = {
     "tan": 3,  # as trig, scaled by the derivative 1 + tan^2
     "unit": 4,  # as ulps, plus `ulps` ulps of 1.0 (f2xm1 computed as pow(2, x) - 1)
     "range": 5,  # only for references outside the double range: the reference converted to a double
+    "any": 6,  # any value
 }
 
 
@@ -83,10 +88,10 @@ KNOWN: list[Known] = [
           "precision control and takes its operands on the x87 stack", ANY, 13),
     Known(r"^block .*\bfld(pi|l2e|l2t|lg2|ln2)\b", "x87 constants have 64-bit precision on the x87, 53 bits in the "
           "double model (and results outside the double range)",
-          Allow(st=tols(range(8), "ulps", 1) + tols(range(8), "range")), 0),
+          Allow(FP_RANGE, st=tols(range(8), "ulps", 1) + tols(range(8), "range")), 0),
     Known(r"^block .*\bf(i?(add|sub|subr|mul|div|divr)p?|scale)\b", "x87 registers have a 15-bit exponent: "
           "results outside the double range (from random memory operands, or fscale) overflow, underflow or lose "
-          "subnormal bits in the double model", Allow(st=tols(range(8), "range")), 0),
+          "subnormal bits in the double model", Allow(FP_RANGE, st=tols(range(8), "range")), 0),
     # x87 modelled with doubles.
     Known(r"^(x87 constants|fldpi|fldl2e|fldl2t|fldlg2|fldln2) \|", "x87 constants have 64-bit precision on the x87, "
           "53 bits in the double model (equal once rounded to a double)", Allow(st=tols([0], "nearest")), 336),
@@ -116,7 +121,7 @@ KNOWN: list[Known] = [
           "is below 2^52; nothing in the game reads them", Allow(fsw=0x4300), 33),
     Known(r"^fprem1? partial remainders \|", "fprem/fprem1 always compute the complete remainder; the x87 stops "
           "after 63 bits of exponent with C2=1, and the CRT loops until C2 clears (see the loop tests)",
-          Allow(ST, 0x4700), 96),
+          Allow(fsw=0x4700, st=tols([0], "any")), 96),
 ]
 _COMPILED = [(re.compile(k.pattern), k) for k in KNOWN]
 

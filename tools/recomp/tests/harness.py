@@ -55,7 +55,7 @@ OPT_FUNC = 64  # whole functions, whose random states may not end (driver.cpp: w
 OPT_FP_FILL = 128
 OPT_SMALL_FILL = 256
 OPT_TRAPS = 512  # set from Test.traps
-OPT_NAN_MEM = 1024  # NaNs in memory equal any NaN (driver.cpp)
+OPT_NAN_MEM = 1024  # a NaN that Unicorn stored with fst/fstp m32/m64 equals any NaN of that size (driver.cpp)
 
 # x87 status word bits each instruction defines (compared); C0-C3 are
 # undefined after the others.
