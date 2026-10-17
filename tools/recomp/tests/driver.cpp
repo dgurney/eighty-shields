@@ -416,6 +416,11 @@ Final run_lifted(const State& s, rc::HostFn fn) {
 	rc::Cpu c;
 	c.mem = g_lmem;
 	c.fs_base = g_fs_base;
+	// Lifted code reads c.rflags only after a publish: a call or tail jump
+	// into a function that reads flags on entry, or a return from one that
+	// returns them. Random flags (those split_eflags takes) instead of the
+	// all-clear default make a missing publish show.
+	c.rflags = static_cast<uint32_t>(Rng{s.seed ^ 0x5DEECE66Dull}.next()) & 0x244CC5u;
 	uint32_t* regs[8] = {&c.eax, &c.ecx, &c.edx, &c.ebx, &c.esp, &c.ebp, &c.esi, &c.edi};
 	for (int k = 0; k < 8; ++k) *regs[k] = s.regs[k];
 	if (s.x87) {

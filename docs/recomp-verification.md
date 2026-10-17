@@ -72,15 +72,15 @@ runs everything in about two minutes on eight cores.
 | Suite | What | Tests | States compared | Not compared |
 |---|---|---|---|---|
 | forms | every instruction form in the discovered code of both binaries, up to 6 of the game's encodings each | 19,669 | 681,265 | 143 |
-| edge | hand-written edge cases | 16,299 | 611,831 | 153 |
+| edge | hand-written edge cases | 16,418 | 614,999 | 153 |
 | sweep | every lifted integer instruction, all sizes and operand kinds, repeated/overlapping registers | 9,998 | 417,670 | 794 |
 | x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 2,439 | 72,368 | 0 |
 | blocks | real game basic blocks (4,000 sampled per default run) | 5,384 | 172,255 | 33 |
-| funcs | whole game functions with their callees (1,680 of the 1,751 that qualify; the other 71 only as callees) | 1,680 | 38,682 | 1,827 |
-| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,469 | 1,994,071 | 2,950 |
+| funcs | whole game functions with their callees and tail-jump targets (1,910 of the 1,981 that qualify; the other 71 only as callees) | 1,910 | 44,197 | 1,832 |
+| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,818 | 2,002,754 | 2,955 |
 
 "Not compared" counts states that trapped the same way on both sides
-(2,445, such as the #DE cases) or were inconclusive (505, all in funcs).
+(2,448, such as the #DE cases) or were inconclusive (507, all in funcs).
 Every test compares at least one state. Of the compared states, 8,389
 differ within a known difference's bound (`known.py`): 6,624 are the
 untranslated `shld`/`shrd r16` in the sweep, 1,715 x87 values held as
@@ -104,6 +104,21 @@ NaN), the `fsin`/`fcos` range check, `fptan` (no 1.0 pushed), `fsincos`
 (sin and cos swapped) and entry-flag publishing at tail and conditional
 tail jumps all passed; NaN compares reported as equal and `f2xm1` without
 the -1 failed only by chance. Each of these now fails the run.
+
+Flags passed between functions in `c.rflags` were tested only in part: with
+the entry-flag publishes at tail jumps deleted, 6 of the 14 tail-jump tests
+still passed (the lifted side started with `c.rflags` all clear, and `jb`,
+`jl` and `jo` jump only when ZF, the flag the target reads, is clear anyway;
+after `test`, `jb` and `jo` never jump), and nothing tested flags returned
+through tail jumps or passed on by a function that does not write them; the
+funcs suite left out functions with tail jumps. The lifted side now starts
+with random `c.rflags`, and bugs planted in the tail-jump publishes, in
+passing flag returns on to tail-jump targets, in revisiting a function's
+callers when its entry flags change, or in counting a callee's entry flags
+as read by its call fail 36, 80, 16 and 14 of the 154 flag-passing tests
+(`python -m recomp.tests.selfcheck` plants the first, second and fourth).
+The funcs suite now includes the 230 functions whose call trees have tail
+jumps (219 tail jumps and 12 conditional ones in their lifted code).
 
 Besides the default run, two longer campaigns ran with 160 states per test,
 with the first round's lifter and function discovery: seed 2 (forms, edge,
@@ -152,8 +167,11 @@ the CPU probes' ID and AC toggles; `pushad`/`popad`; `enter`/`leave`; `xlat`;
 consumer; two consumers of one compare in different blocks; `sbb`/`adc`
 idioms; `cmov`; `loop`/`loope`/`loopne`/`jecxz`; direct, register, memory
 and stack-relative indirect calls; `ret n`; a switch table; callees that
-return flags (the `flag_call_sites` mechanism) and callees that read the
-caller's flags, also when reached by a tail jump or conditional tail jump.
+return flags (the `flag_call_sites` mechanism), also through a tail jump, a
+chain of two, a conditional tail jump or to a target that leaves some flags
+alone, and callees that read the caller's flags, also when reached by a tail
+jump or conditional tail jump, or through a function that passes them on
+without writing them.
 
 **x87** (`gen_x87.py`): `fld`/`fst`/`fstp` of m32/m64/m80 (also with
 NaN, infinities and zeros, and with values at the ends of the double
@@ -179,9 +197,10 @@ partial remainders and loops; `fldcw`/`fnstcw`/
 **Game code** (`gen_blocks.py`, `gen_funcs.py`): straight-line runs of real
 basic blocks (absolute operands relocated, base registers pointed into
 memory filled with a mix of pointers and random values, the block's own
-conditional branch as the final consumer), and whole functions: the 1,751
-functions whose call trees need no imports, switch tables or indirect calls,
-copied byte for byte with their callees and run with their real control flow
+conditional branch as the final consumer), and whole functions: the 1,981
+functions whose call trees (callees and tail-jump targets) need no imports,
+switch tables or indirect calls, copied byte for byte with their callees and
+run with their real control flow
 (loops, flags across blocks, x87 code with the globals' real initial values).
 71 of them are only run as callees: 63 cannot be called from the test
 wrapper (they pop their return address, load `esp` from memory or return

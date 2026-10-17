@@ -122,7 +122,10 @@ libm results can differ, and `--ignore-known-counts` skips the comparison.
 checks this bookkeeping, the known-difference tolerances and both time
 limits (with a lifted function replaced by an endless loop) on tests with
 known outcomes, which lifter warnings fail a run, that an object is rebuilt
-when a header it includes changes, and the static checks below on small
+when a header it includes changes, that the flag-passing edge cases fail
+when bugs are planted in the lifter's flag passing (tail jumps that do not
+publish entry flags, flag returns not passed on to tail-jump targets, entry
+flags not passed on through calls), and the static checks below on small
 programs with known answers.
 
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs`, `--states N` (random
@@ -142,10 +145,16 @@ known differences in the report), `--ignore-known-counts`.
 - `edge` (`gen_edge.py`): hand-written edge cases (counts, multiply/divide
   overflow and #DE, bit tests with far offsets, string instructions with
   `rep` and DF=1, atomics, high-byte registers, lazy flags whose operands
-  change before use, calls, `ret n`, loops, switch tables, flags returned by
-  or passed into callees, also through tail jumps and conditional tail
-  jumps, `popfd` of the system flags IF, IOPL, NT, AC and ID, and the CPU
-  probes' ID and AC toggles).
+  change before use, calls, `ret n`, loops, switch tables, flags passed
+  between functions, `popfd` of the system flags IF, IOPL, NT, AC and ID,
+  and the CPU probes' ID and AC toggles). Flags pass between functions in
+  `c.rflags`: returned by a callee, also through a tail jump, a chain of
+  two or a conditional tail jump, and to a target that leaves some of them
+  alone; and read on entry by a callee, reached by a call, a tail jump or a
+  conditional tail jump, also through functions that pass them on without
+  writing them (`emit.analyze_flags`' fixed point). The lifted side starts
+  every state with random flags in `c.rflags`, so a missing publish reads
+  wrong flags instead of the all-clear default.
 - `sweep` (`gen_sweep.py`): every integer instruction the lifter translates
   in every operand size and kind, including encodings the game never uses,
   with register operands that repeat or share a register (`xadd eax, eax`,
@@ -167,7 +176,7 @@ known differences in the report), `--ignore-known-counts`.
   NaN operands where the x87 takes the larger, and QEMU does not quiet the
   signalling NaNs `fld` loads.
 - `funcs` (`gen_funcs.py`): whole game functions (with every function they
-  call) that need no imports, switch tables or indirect calls, run with their
+  call or tail-jump to) that need no imports, switch tables or indirect calls, run with their
   real control flow.
 
 ## Static checks

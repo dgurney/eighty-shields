@@ -1,7 +1,8 @@
 """Checks the tester's own bookkeeping: which states count as compared,
 that a test that compares nothing fails, that a known difference allows
 exactly what its entry says, which lifter warnings fail a run, that objects
-are rebuilt when a header they include changes, and the static checks of
+are rebuilt when a header they include changes, that the flag-passing edge
+cases catch lifter bugs planted in them, and the static checks of
 assumptions.py.
 
     cd tools && .venv/bin/python -m recomp.tests.selfcheck
@@ -11,14 +12,22 @@ Runs a few tests with known outcomes through the real harness and driver.
 
 from __future__ import annotations
 
+import contextlib
 import os
+import random
 import sys
 import time
 from collections import defaultdict
+from unittest import mock
+
+import iced_x86 as ix
 
 from ..cfg import Program
-from . import templates as T
+from ..emit import analyze_flags
+from ..lift import FLAGS, FunctionLifter
+from . import harness, templates as T
 from .assumptions import Checker, Precision, flag_lifters
+from .gen_edge import Edge
 from .harness import (CODE_BASE, DATA, EBX, OPT_FUNC, OPT_X87, Build, Snippet, StateGen, Test, check_warnings,
                       default_build_dir, hb)
 from .known import M1, MEM, STATUS, Allow, Known, tols
@@ -141,7 +150,7 @@ def main() -> int:
         ok = got == want and compared_nothing(t, got) == none and all(x in f for x in texts for f in fails[t.tid])
         bad += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {t.desc}: {got} (expected {want}, compared nothing: {none})")
-    bad += check_lift_warnings(b) + check_rebuild(b) + check_assumptions(b)
+    bad += check_lift_warnings(b) + check_rebuild(b) + check_flag_passing(b) + check_assumptions(b)
     return 1 if bad else 0
 
 
@@ -188,6 +197,64 @@ def check_rebuild(b: Build) -> int:
     steps += [b.compile_object(src, flags)[1], b.compile_object(src, flags + ["-O1"])[1]]
     return report(steps == [True, False, True, True], "rebuild when an included header or the flags change",
                   f"compiled: {steps} (expected [True, False, True, True])")
+
+
+def planted_flag_bugs():
+    """(name, patch, {group: failing tests expected}) for bugs in passing
+    flags between functions."""
+    publish = FunctionLifter.publish_entry_flags
+    flag_rw = FunctionLifter.flag_rw
+
+    def publish_at_calls_only(self, target, emit=True):
+        return publish(self, target, emit) if self.ins.i.flow_control == ix.FlowControl.CALL else ""
+
+    def calls_read_no_flags(self, ins):
+        rd, wr = flag_rw(self, ins)
+        return (set(), set(FLAGS)) if ins.i.flow_control == ix.FlowControl.CALL else (rd, wr)
+
+    def flag_returns_not_through_tails(prog, mod, warnings):
+        lifters = analyze_flags(prog, mod, warnings)
+        prog.flag_return_funcs.intersection_update(t for fl in lifters.values() for _, t in fl.flag_call_sites())
+        return lifters
+
+    return [
+        ("tail jumps do not publish entry flags", mock.patch.object(FunctionLifter, "publish_entry_flags",
+                                                                    publish_at_calls_only),
+         {"flags read at tail-jump target": 28, "flags read on entry by a callee's callee": 4,
+          "flags returned through a tail jump": 4}),
+        # All but `call (cmp ; jmp inc-stub) ; jb/jae`: the jump still
+        # publishes the CF that inc-stub reads on entry and leaves alone.
+        ("flag returns not passed on to tail-jump targets",
+         mock.patch.object(harness, "analyze_flags", flag_returns_not_through_tails),
+         {"flags returned through a tail jump": 78}),
+        ("entry flags not passed on through calls", mock.patch.object(FunctionLifter, "flag_rw", calls_read_no_flags),
+         {"flags read on entry by a callee's callee": 12, "flags read at callee entry": 2}),
+    ]
+
+
+def check_flag_passing(b: Build) -> int:
+    """The flag-passing edge cases pass, and fail (in the groups and numbers
+    of tests expected) with each of the bugs of planted_flag_bugs."""
+    edge = Edge(random.Random(1))
+    edge.flag_passing()
+    tests = edge.tests
+    for k, t in enumerate(tests):
+        t.tid = k
+    snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
+    code_bin = b.assemble(snippets)
+    bad = 0
+    for name, patch, want in [("no bug", contextlib.nullcontext(), {})] + planted_flag_bugs():
+        with patch:
+            funcs = b.lift(code_bin, snippets)
+        _, unexpected = check_warnings(b.prog, b.lift_warnings, tests)
+        res = parse(b.run(b.compile(code_bin, funcs), tests, 4, 1))[3]
+        got: dict[str, int] = defaultdict(int)
+        for t in tests:
+            got[t.group] += res[t.tid][1] > 0
+        got = {g: n for g, n in got.items() if n}
+        bad += report(got == want and not unexpected, f"flag passing, {name}",
+                      f"failing tests {got} (expected {want}), unexpected lifter warnings {len(unexpected)}")
+    return bad
 
 
 def check_assumptions(b: Build) -> int:

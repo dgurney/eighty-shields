@@ -334,8 +334,7 @@ class Edge:
                 self.flags(f"binary r/m{bits}", [f"{op} {r}, {imm}"])
 
     def control(self):
-        """Loops, jecxz, calls through every form, ret n, switch tables and
-        callees that return results in the flags."""
+        """Loops, jecxz, calls through every form, ret n and switch tables."""
         for op in ("loop", "loope", "loopne", "jecxz"):
             t, d = T.label("t"), T.label("d")
             pre = ["cmp eax, ebx"] if op in ("loope", "loopne") else []
@@ -351,7 +350,6 @@ class Edge:
         # sides run; they are not tests themselves.
         stub = stub_snippet(["add eax, 0x11", "ret"])
         stub2 = stub_snippet(["add eax, ebx", "ret 8"])
-        flag_stub = stub_snippet(["cmp eax, ebx", "ret"])  # returns its result in the flags
         calls = [
             ([f"call {stub_label(stub)}"], StateGen()),
             (["push 1", "push 2", f"call {stub_label(stub2)}"], StateGen()),
@@ -364,46 +362,6 @@ class Edge:
             snip = Snippet(["popfd"] + T.save_esp(True) + code + T.restore_esp(True) + ["ret"])
             snip.deps = [stub, stub2]
             self.add(snip, "call", " ; ".join(code), gen, nstates=16)
-        for cc in CCS:
-            t, d = T.label("t"), T.label("d")
-            lines = ["popfd", f"call {stub_label(flag_stub)}", f"j{cc} {t}", f"mov byte ptr [{hb(SLOT_FLAGS)}], 1",
-                     f"jmp {d}", f"{t}:", f"mov byte ptr [{hb(SLOT_FLAGS)}], 2", f"{d}:", "ret"]
-            snip = Snippet(lines)
-            snip.deps = [flag_stub]
-            self.add(snip, "flags returned by a callee", f"call cmp-stub ; j{cc}", StateGen(), nstates=24)
-        # Flags set before a call and read at the callee's entry (MSVC's
-        # __chkesp after `cmp esi, esp`), and flags returned by one callee and
-        # read at the entry of the next (the CRT's _fload_withFB followed by
-        # its _trandisp helpers).
-        reader = stub_snippet([f"jne {stub_label_next()}", "mov ecx, 1", "ret", f"{stub_label_cur()}:", "mov ecx, 2",
-                               "ret"])
-        def equalish(rng, st):
-            if rng.random() < 0.5:
-                st.regs[EBX] = st.regs[EAX] = rng.choice((0, st.regs[EAX]))
-
-        for prod in ("cmp eax, ebx", "test eax, eax", "sub eax, ebx", "stc"):
-            snip = Snippet(["popfd"] + T.save_esp(True) + [prod, f"call {stub_label(reader)}"] + T.restore_esp(True)
-                           + ["ret"])
-            snip.deps = [reader]
-            self.add(snip, "flags read at callee entry", f"{prod} ; call jne-stub", StateGen([equalish]),
-                     nstates=32)
-        snip = Snippet(["popfd"] + T.save_esp(True) + [f"call {stub_label(flag_stub)}", f"call {stub_label(reader)}"]
-                       + T.restore_esp(True) + ["ret"])
-        snip.deps = [flag_stub, reader]
-        self.add(snip, "flags read at callee entry", "call cmp-stub ; call jne-stub", StateGen([equalish]),
-                 nstates=32)
-        # The same through a tail jump, and through conditional tail jumps
-        # whose own condition does not read ZF.
-        for prod in ("cmp eax, ebx", "test eax, eax"):
-            snip = Snippet(["popfd", prod, f"jmp {stub_label(reader)}"])
-            snip.deps = [reader]
-            self.add(snip, "flags read at tail-jump target", f"{prod} ; jmp jne-stub", StateGen([equalish]),
-                     nstates=32)
-            for cc in ("b", "ae", "l", "ge", "o", "no"):
-                snip = Snippet(["popfd", prod, f"j{cc} {stub_label(reader)}", "mov ecx, 3", "ret"])
-                snip.deps = [reader]
-                self.add(snip, "flags read at tail-jump target", f"{prod} ; j{cc} jne-stub", StateGen([equalish]),
-                         nstates=32)
         # ret n
         for n in (0, 4, 8, 0x10):
             lines = ["popfd", f"ret {n}"] if n else ["popfd", "ret"]
@@ -418,10 +376,119 @@ class Edge:
         self.add(Snippet(lines), "switch table", "jmp [eax*4+table]",
                  StateGen([c_reg(EAX, lambda rng: rng.choice((0, 1, 2, 3, 4, 5, 0xFFFFFFFF)))]))
 
+    def flag_passing(self):
+        """Flags passed between functions in c.rflags (emit.analyze_flags):
+        returned by a callee, also through its tail jumps, and read on entry
+        by a callee, also through tail jumps, conditional tail jumps and
+        functions that pass them on without writing them."""
+        flag_stub = stub_snippet(["cmp eax, ebx", "ret"])  # returns its result in the flags
+
+        def compare_edges(rng, st):
+            """eax and ebx equal (ZF) in half the states, and in a quarter
+            such that `cmp eax, ebx` overflows (OF), which random values
+            rarely do, either way round (CF clear or set)."""
+            r = rng.random()
+            if r < 0.5:
+                st.regs[EBX] = st.regs[EAX] = rng.choice((0, st.regs[EAX]))
+            elif r < 0.75:
+                neg, pos = 0x80000000 | rng.getrandbits(8), 0x40000000 | rng.getrandbits(24)
+                st.regs[EAX], st.regs[EBX] = (neg, pos) if rng.random() < 0.5 else (pos, neg)
+
+        def call_and_branch(callee: Snippet, cc: str) -> list[str]:
+            t, d = T.label("t"), T.label("d")
+            return ["popfd", f"call {stub_label(callee)}", f"j{cc} {t}", f"mov byte ptr [{hb(SLOT_FLAGS)}], 1",
+                    f"jmp {d}", f"{t}:", f"mov byte ptr [{hb(SLOT_FLAGS)}], 2", f"{d}:", "ret"]
+
+        for cc in CCS:
+            snip = Snippet(call_and_branch(flag_stub, cc))
+            snip.deps = [flag_stub]
+            self.add(snip, "flags returned by a callee", f"call cmp-stub ; j{cc}", StateGen(), nstates=24)
+        # The callee reaches a flag-returning stub through a tail jump, a
+        # chain of two, or a conditional tail jump whose other path returns
+        # flags of its own: every function on the way must return flags.
+        # The stubs are not called directly anywhere, so only the tail jumps
+        # make them return flags. `inc` leaves CF alone, so its stub returns
+        # the CF that the jump to it passed in.
+        tail_stub = stub_snippet(["cmp eax, ebx", "ret"])
+        inc_stub = stub_snippet(["inc ecx", "ret"])
+        to_stub = stub_snippet([f"jmp {stub_label(tail_stub)}"])
+        via = stub_snippet(["mov ecx, 5", f"jmp {stub_label(tail_stub)}"])
+        chain = stub_snippet([f"jmp {stub_label(to_stub)}"])
+        cond = stub_snippet(["test edx, 1", f"jnz {stub_label(tail_stub)}", "cmp ebx, eax", "ret"])
+        partial = stub_snippet(["cmp eax, ebx", f"jmp {stub_label(inc_stub)}"])
+        for name, deps in (("jmp cmp-stub", [to_stub, tail_stub]), ("mov ; jmp cmp-stub", [via, tail_stub]),
+                           ("jmp (jmp cmp-stub)", [chain, to_stub, tail_stub]),
+                           ("test ; jnz cmp-stub ; cmp ; ret", [cond, tail_stub]),
+                           ("cmp ; jmp inc-stub", [partial, inc_stub])):
+            for cc in CCS:
+                snip = Snippet(call_and_branch(deps[0], cc))
+                snip.deps = deps
+                self.add(snip, "flags returned through a tail jump", f"call ({name}) ; j{cc}",
+                         StateGen([compare_edges]), nstates=24)
+
+        # Flags set before a call and read at the callee's entry (MSVC's
+        # __chkesp after `cmp esi, esp`), and flags returned by one callee and
+        # read at the entry of the next (the CRT's _fload_withFB followed by
+        # its _trandisp helpers).
+        jne_reader = stub_snippet([f"jne {stub_label_next()}", "mov ecx, 1", "ret", f"{stub_label_cur()}:",
+                                   "mov ecx, 2", "ret"])
+        # Reads every modelled flag, so that a conditional tail jump, which
+        # is taken only for some values of the flags, leaves others to check.
+        set_reader = stub_snippet(["setb cl", "sete ch", "sets dl", "seto dh", "setp bl", "ret"])
+        # These pass the flags on to the reader without writing them, so they
+        # read them on entry too (analyze_flags' fixed point). They are laid
+        # out before the reader, so analyze_flags visits them before it knows
+        # what the reader reads, and has to come back to them.
+        mid_call = stub_snippet(["mov esi, 1", f"call {stub_label(set_reader)}", "ret"])
+        mid_tail = stub_snippet(["lea esi, [esi+1]", f"jmp {stub_label(set_reader)}"])
+        mid_cc = stub_snippet([f"jae {stub_label(set_reader)}", "mov ecx, 3", "ret"])
+        mid_two = stub_snippet(["mov edi, esi", f"call {stub_label(mid_call)}", "ret"])
+        mids = [mid_two, mid_call, mid_tail, mid_cc]
+
+        def calls(code: list[str]) -> list[str]:
+            return ["popfd"] + T.save_esp(True) + code + T.restore_esp(True) + ["ret"]
+
+        def add(group: str, lines: list[str], deps: list[Snippet], desc: str):
+            snip = Snippet(lines)
+            snip.deps = deps
+            self.add(snip, group, desc, StateGen([compare_edges]), nstates=32)
+
+        prods = ("cmp eax, ebx", "test eax, eax", "sub eax, ebx", "stc")
+        for prod in prods:
+            add("flags read at callee entry", calls([prod, f"call {stub_label(jne_reader)}"]), [jne_reader],
+                f"{prod} ; call jne-stub")
+            add("flags read at callee entry", calls([prod, f"call {stub_label(set_reader)}"]),
+                mids + [set_reader], f"{prod} ; call setcc-stub")
+        add("flags read at callee entry", calls([f"call {stub_label(flag_stub)}", f"call {stub_label(jne_reader)}"]),
+            [flag_stub, jne_reader], "call cmp-stub ; call jne-stub")
+        add("flags read at callee entry", calls([f"call {stub_label(flag_stub)}", f"call {stub_label(set_reader)}"]),
+            [flag_stub] + mids + [set_reader], "call cmp-stub ; call setcc-stub")
+        # The same through a tail jump, and through conditional tail jumps
+        # whose own condition does not read ZF. After `test`, CF and OF are
+        # clear, so jb and jo would never jump.
+        for prod in ("cmp eax, ebx", "test eax, eax"):
+            ccs = ("b", "ae", "l", "ge", "o", "no") if prod.startswith("cmp") else ("ae", "l", "ge", "s", "ns", "no")
+            for reader, rname in ((jne_reader, "jne-stub"), (set_reader, "setcc-stub")):
+                deps = [reader] if reader is jne_reader else mids + [reader]
+                add("flags read at tail-jump target", ["popfd", prod, f"jmp {stub_label(reader)}"], deps,
+                    f"{prod} ; jmp {rname}")
+                for cc in ccs:
+                    add("flags read at tail-jump target",
+                        ["popfd", prod, f"j{cc} {stub_label(reader)}", "mov ecx, 3", "ret"], deps,
+                        f"{prod} ; j{cc} {rname}")
+        # Through functions that do not write the flags they pass on.
+        for prod in prods:
+            for mid, name in ((mid_call, "mov ; call setcc-stub"), (mid_tail, "lea ; jmp setcc-stub"),
+                              (mid_cc, "jae setcc-stub"), (mid_two, "mov ; call (mov ; call setcc-stub)")):
+                add("flags read on entry by a callee's callee", calls([prod, f"call {stub_label(mid)}"]),
+                    mids + [set_reader], f"{prod} ; call ({name})")
+            add("flags read on entry by a callee's callee", ["popfd", prod, f"jmp {stub_label(mid_call)}"],
+                mids + [set_reader], f"{prod} ; jmp (mov ; call setcc-stub)")
+
     def generate(self) -> list[Test]:
         for f in (self.shifts, self.double_shifts, self.muldiv, self.bits, self.strings, self.atomics,
                   self.high_bytes, self.extensions, self.lea, self.flag_ops, self.lazy_flags, self.misc,
-                  self.control, self.wild_memory, self.system_flags):
+                  self.control, self.flag_passing, self.wild_memory, self.system_flags):
             f()
         return self.tests
 

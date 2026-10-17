@@ -1,13 +1,14 @@
 """Whole game functions with their real control flow: loops, branches on
 flags computed in other blocks, and calls between game functions.
 
-A function qualifies if it and every function it calls (directly, without
-imports or indirect calls) have no switch tables, tail calls or traps. The
-functions are copied byte for byte (relative branches stay valid), with
-absolute memory operands relocated into the ABS region and call targets
-redirected to the copies. A wrapper snippet calls the copy with random
-registers (half of them pointers into DATA) and random, pointer-rich stack
-arguments; registers, memory and the x87 state are compared afterwards.
+A function qualifies if it and every function it calls or tail-jumps to
+(directly, without imports or indirect calls) have no switch tables or
+traps. The functions are copied byte for byte (relative branches stay
+valid), with absolute memory operands relocated into the ABS region and call
+and tail-jump targets redirected to the copies. A wrapper snippet calls the
+copy with random registers (half of them pointers into DATA) and random,
+pointer-rich stack arguments; registers, memory and the x87 state are
+compared afterwards.
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ def simple(fn) -> bool:
     if fn.trap_reasons:
         return False
     for b in fn.blocks.values():
-        if b.kind not in ("fall", "jmp", "jcc", "ret"):
+        if b.kind not in ("fall", "jmp", "jcc", "ret", "tail", "tailcc"):
             return False
         for ins in b.insns:
             i = ins.i
@@ -91,17 +92,24 @@ def entry_problem(fn, ch: Checker) -> str | None:
     return None
 
 
+def targets(fn) -> set[int]:
+    """The functions `fn` calls or tail-jumps to."""
+    return set(fn.calls) | {b.target for b in fn.blocks.values() if b.kind in ("tail", "tailcc")}
+
+
 def collect(game_dir: str):
-    """{(module, entry): (lo, bytes, calls{offset: callee}, has_x87, globals,
-    entry problem or None)} for every function whose call closure is simple."""
+    """{(module, entry): (lo, bytes, branches{offset: (opcode, target)}, has_x87,
+    globals, entry problem or None)} for every function whose closure of
+    callees and tail-jump targets is simple. The branches are the calls and
+    tail jumps, with their opcode bytes before the 32-bit offset."""
     out = {}
     for exe, img, prog in game_programs(game_dir):
         ok = {va for va, fn in prog.functions.items() if simple(fn)}
         changed = True
-        while changed:  # drop functions that call unqualified ones
+        while changed:  # drop functions that call or tail-jump to unqualified ones
             changed = False
             for va in list(ok):
-                if any(t not in ok for t in prog.functions[va].calls):
+                if any(t not in ok for t in targets(prog.functions[va])):
                     ok.discard(va)
                     changed = True
         ch = Checker(prog, exe, {})
@@ -112,7 +120,7 @@ def collect(game_dir: str):
             if hi - lo > MAX_BYTES:
                 continue
             raw = bytearray(img.read(lo, hi - lo))
-            calls = {}
+            branches = {}
             has_x87 = False
             good = True
             globals_ = {}  # relocated address -> the game's initial bytes there
@@ -121,10 +129,13 @@ def collect(game_dir: str):
                     off = ins.ip - lo
                     if ins.mn.startswith("f"):
                         has_x87 = True
-                    if ins.i.flow_control == F.CALL:
-                        if raw[off] != 0xE8:
+                    tail = ins is b.last and b.kind in ("tail", "tailcc")
+                    if ins.i.flow_control == F.CALL or tail:
+                        # Short tail jumps could not reach the target's copy.
+                        n = ins.len - 4
+                        if not (raw[off] in (0xE8, 0xE9) and n == 1 or raw[off] == 0x0F and n == 2):
                             good = False
-                        calls[off] = ins.i.near_branch_target
+                        branches[off] = (bytes(raw[off:off + n]), ins.i.near_branch_target)
                         continue
                     old = bytes(raw[off:off + ins.len])
                     new = relocate_absolute(old)
@@ -136,7 +147,7 @@ def collect(game_dir: str):
                             globals_[ABS + (mo.disp & 0xFFFF)] = img.read(mo.disp, max(mo.size, 4))
                     raw[off:off + ins.len] = new
             if good:
-                out[(exe, va)] = (lo, bytes(raw), calls, has_x87, globals_, entry_problem(fn, ch))
+                out[(exe, va)] = (lo, bytes(raw), branches, has_x87, globals_, entry_problem(fn, ch))
     return out
 
 
@@ -145,20 +156,21 @@ def label(exe: str, va: int) -> str:
 
 
 def copy_snippet(exe: str, va: int, info) -> Snippet:
-    lo, raw, calls = info[:3]
+    lo, raw, branches = info[:3]
     lines = []
     pos = 0
     entry_off = va - lo
-    marks = sorted(set(calls) | {entry_off})
+    marks = sorted(set(branches) | {entry_off})
     for off in marks:
         if off > pos:
             lines.append(byte_line(raw[pos:off]))
             pos = off
         if off == entry_off:
             lines.append(f"{label(exe, va)}:")
-        if off in calls:
-            lines += [".byte 0xe8", f".long {label(exe, calls[off])} - . - 4"]
-            pos = off + 5
+        if off in branches:
+            op, target = branches[off]
+            lines += [byte_line(op), f".long {label(exe, target)} - . - 4"]
+            pos = off + len(op) + 4
     if pos < len(raw):
         lines.append(byte_line(raw[pos:]))
     s = Snippet(lines)
@@ -194,7 +206,7 @@ def generate(game_dir: str, rng: random.Random, n: int) -> tuple[list[Test], Cou
             if k in seen:
                 continue
             seen.append(k)
-            work += [(k[0], t) for t in funcs[k][2].values()]
+            work += [(k[0], t) for _, t in funcs[k][2].values()]
         return seen
 
     tests = []
