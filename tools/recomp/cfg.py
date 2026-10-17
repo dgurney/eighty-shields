@@ -133,6 +133,12 @@ class Program:
         self.flag_call_sites: set[int] = set()
         self.flag_return_funcs: set[int] = set()
         self.flag_entry_funcs: dict[int, frozenset[str]] = {}
+        # Returns through a stack slot other than the one the caller's call
+        # wrote, as (function, ret address), and the functions such a return
+        # can leave, see emit.analyze_returns. Functions share code, so the
+        # address alone does not say.
+        self.far_rets: set[tuple[int, int]] = set()
+        self.return_frames: set[int] = set()
         self._seed()
 
     # -- decoding --------------------------------------------------------

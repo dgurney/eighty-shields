@@ -257,6 +257,69 @@ class ResumePoints(unittest.TestCase):
                                          f"there"])
 
 
+def call(ip: int, target: int) -> bytes:
+    return b"\xe8" + rel32(ip, 5, target)
+
+
+def jmp(ip: int, target: int) -> bytes:
+    return b"\xe9" + rel32(ip, 5, target)
+
+
+HELPER, OTHER, MID = TEXT + 0x40, TEXT + 0x50, TEXT + 0x60
+POP_RET = b"\x58\xc3"  # pop eax; ret: returns to the caller's caller
+
+
+class FarReturns(unittest.TestCase):
+    def test_pops_own_return_address(self):
+        # call HELPER; ret
+        prog = Program(image({TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: POP_RET}), metadata())
+        code = emitted(prog)
+        self.assertEqual(prog.far_rets, {(HELPER, HELPER + 1)})
+        self.assertEqual(prog.return_frames, {TEXT})
+        self.assertIn(f"rc::return_far(c, esp - 4u, 0x{HELPER + 1:x}u);", code)
+        self.assertIn(f"rc::run_resumable(c, ut_{TEXT:08x}_body, nullptr, 0u, false);", code)
+        self.assertEqual(prog.warnings, [])
+
+    def test_shared_return(self):
+        # call OTHER; call HELPER; ret. OTHER jumps to the ret at OTHER+5,
+        # HELPER pops eax and jumps there too: only HELPER's copy returns far.
+        shared = OTHER + 5
+        prog = Program(image({TEXT: call(TEXT, OTHER) + call(TEXT + 5, HELPER) + b"\xc3",
+                              OTHER: jmp(OTHER, shared) + b"\xc3", HELPER: b"\x58" + jmp(HELPER + 1, shared)}),
+                       metadata())
+        code = emitted(prog)
+        self.assertEqual(prog.far_rets, {(HELPER, shared)})
+        self.assertEqual(code.count("rc::return_far("), 1)
+
+    def test_frames_through_tail_jump(self):
+        # TEXT: call OTHER; call MID; ret. OTHER: call HELPER; ret. MID: jmp HELPER.
+        # Through MID's tail jump HELPER returns from TEXT, through OTHER it
+        # returns from OTHER.
+        prog = Program(image({TEXT: call(TEXT, OTHER) + call(TEXT + 5, MID) + b"\xc3",
+                              OTHER: call(OTHER, HELPER) + b"\xc3", MID: jmp(MID, HELPER), HELPER: POP_RET}),
+                       metadata())
+        emitted(prog)
+        self.assertEqual(prog.return_frames, {TEXT, OTHER, MID})
+
+    def test_return_below_own_slot(self):
+        # call HELPER; ret. HELPER: push eax; ret, which jumps to eax.
+        prog = Program(image({TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: b"\x50\xc3"}), metadata())
+        self.assertEqual(warnings_of(prog), [f"{HELPER:08x}: {HELPER + 1:08x}: ret with esp -4 pops an address the "
+                                             f"function pushed (traps)"])
+        self.assertEqual(prog.return_frames, set())
+
+    def test_flag_returning_frame(self):
+        # call OTHER; jz +0; ret. OTHER: call HELPER; cmp eax, eax; ret, which
+        # publishes the flags its caller reads; HELPER's return from OTHER
+        # would not.
+        prog = Program(image({TEXT: call(TEXT, OTHER) + b"\x74\x00\xc3",
+                              OTHER: call(OTHER, HELPER) + b"\x39\xc0\xc3",
+                              HELPER: POP_RET}), metadata())
+        with self.assertRaisesRegex(RecompileError, f"{HELPER:08x}: {HELPER + 1:08x}: ret with esp \\+4 can return "
+                                                    f"from {OTHER:08x}, whose callers read flags it returns"):
+            warnings_of(prog)
+
+
 class Metadata(unittest.TestCase):
     def test_entry_outside_code(self):
         with self.assertRaisesRegex(RecompileError, f"entry {NOT_CODE:08x} is not in a code section"):

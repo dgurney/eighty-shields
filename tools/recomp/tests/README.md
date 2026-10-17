@@ -42,9 +42,10 @@ initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
   `rep` and DF=1, atomics, high-byte registers, lazy flags whose operands
   change before use, calls, `ret n`, loops, switch tables, also ones whose
   bounding compare does not hold on every path to the jump, flags returned by
-  or passed into callees, also a recursive one, and jumps that resume a
+  or passed into callees, also a recursive one, jumps that resume a
   running function: `longjmp`, SEH `__except` blocks and C++ catch
-  continuations).
+  continuations, and returns that pop another return address than the
+  caller's call pushed, like jgl's CRT `exp` helper).
 - `sweep` (`gen_sweep.py`): every integer instruction the lifter translates
   in every operand size and kind, including encodings the game never uses,
   with register operands that repeat or share a register (`xadd eax, eax`,
@@ -65,7 +66,8 @@ initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
 ```
 
 checks function discovery, switch-table bounds, resume points (`setjmp`
-returns, `__except` blocks, catch continuations), the recompiler's
+returns, `__except` blocks, catch continuations), returns past the caller
+(which `ret`s return far and which calls they can leave), the recompiler's
 diagnostics (warnings and metadata errors) and the checks on flags passed
 between functions on small synthetic images; it needs no game files or toolchain.
 
@@ -77,7 +79,8 @@ between functions on small synthetic images; it needs no game files or toolchain
 
 lists game code that breaks the recompiler's design assumptions: functions
 that return through a stack slot other than the one their caller's `call`
-wrote, functions that read flags on entry, consumers of undefined flags, and
+wrote (handled with `rc::return_far` when the function is called directly,
+`stack.py`), functions that read flags on entry, consumers of undefined flags, and
 x87 precision-control changes.
 
 ## Debugging a failure

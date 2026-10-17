@@ -33,9 +33,8 @@ KNOWN: list[tuple[str, str]] = [
                              "instances are data decoded as code"),
     (r"^function Civ3Conquests.exe:00659350 ",
      "Cyrix CPU check: reads ZF after div, which is undefined; the lifter's result is the Intel one"),
-    (r"^function jgl.dll:100574c1 ", "calls jgl's CRT exp() helper 1005760e, which for |x*log2(e)| > 32767.5 pops "
-                                     "its return address and returns to its caller's caller; the lifted ret returns "
-                                     "to the caller (also: results beyond the double exponent range)"),
+    (r"^function jgl.dll:100574c1 ", "CRT exp() entry in the unused exp dispatch table: fscale results beyond the "
+                                     "double exponent range"),
     (r"^function jgl.dll:100578f0 ", "CRT exp() core: fscale results beyond the double exponent range"),
     (r"^function jgl.dll:1005cf00 ", "MSVC's Pentium FDIV workaround (_adj_fdiv; inactive on correct CPUs): runs "
                                      "with 64-bit precision control and takes its operands on the x87 stack"),

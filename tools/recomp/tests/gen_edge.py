@@ -1,7 +1,7 @@
 """Hand-written edge cases: shift/rotate counts, multiply/divide edges, bit
 tests with far offsets, string instructions with rep and DF=1, atomics,
-high-byte registers, flag idioms, calls, returns, loops, switch jumps and jumps
-back into a running function."""
+high-byte registers, flag idioms, calls, returns, loops, switch jumps, jumps
+back into a running function and returns past the caller."""
 
 from __future__ import annotations
 
@@ -580,10 +580,52 @@ class Edge:
                      f"{handlers}:", f".long 0, 0, 0, {stub_label(catch)}"]
         self.add(top(fn, [thrower, catch]), "non-local jump", "C++ catch continuation", StateGen([jumper]))
 
+    def far_returns(self):
+        """Returns that pop another return address than the caller's call
+        pushed. jgl's CRT exp helper pops its own for huge arguments, so its
+        ret returns to its caller's caller."""
+        def odd(rng, st):
+            st.regs[ECX] = rng.getrandbits(32)
+
+        def top(fn: Snippet, deps: list[Snippet], args: list[str] = ()) -> Snippet:
+            snip = Snippet(["popfd"] + T.save_esp(True) + list(args) + [f"call {stub_label(fn)}"]
+                           + T.restore_esp(True) + ["ret"])
+            snip.deps = [fn] + deps
+            return snip
+
+        # Pops its own return address when ecx is odd, like the exp helper.
+        helper = stub_snippet([])
+        own = stub_label_next()
+        helper.lines += ["test cl, 1", f"jz {own}", "pop eax", "fld1", "mov edx, 0x77", "ret",
+                         f"{own}:", "mov edx, 0x11", "ret"]
+        caller = stub_snippet(["mov ebx, 1", f"call {stub_label(helper)}", "mov ebx, 2", "add eax, 5", "ret"])
+        self.add(top(caller, [helper]), "far return", "ret to the caller's caller", StateGen([odd]))
+
+        helper = stub_snippet(["pop eax", "pop eax", "mov edx, 0x99", "ret"])
+        mid = stub_snippet(["mov esi, 3", f"call {stub_label(helper)}", "mov esi, 4", "ret"])
+        outer = stub_snippet(["mov edi, 5", f"call {stub_label(mid)}", "mov edi, 6", "ret"])
+        self.add(top(outer, [mid, helper]), "far return", "ret two calls up", StateGen([odd]))
+
+        helper = stub_snippet(["pop eax", "mov edx, 0x55", "ret 4"])
+        caller = stub_snippet([f"call {stub_label(helper)}", "mov ebx, 2", "ret 4"])
+        self.add(top(caller, [helper], ["push 0x1234"]), "far return", "ret 4 to the caller's caller",
+                 StateGen([odd]))
+
+        # Also entered by a tail jump, after which its ret leaves the call
+        # that called the jumping function.
+        helper = stub_snippet([])
+        own = stub_label_next()
+        helper.lines += ["test cl, 1", f"jz {own}", "pop eax", "mov edx, 0x44", "ret", f"{own}:", "ret"]
+        mid = stub_snippet(["mov ebx, 9", f"jmp {stub_label(helper)}"])
+        plain = stub_snippet(["push ecx", "xor ecx, ecx", f"call {stub_label(helper)}", "pop ecx", "ret"])
+        outer = stub_snippet([f"call {stub_label(plain)}", f"call {stub_label(mid)}", "mov ebx, 10", "ret"])
+        self.add(top(outer, [mid, plain, helper]), "far return", "ret after a tail jump to the caller's caller",
+                 StateGen([odd]))
+
     def generate(self) -> list[Test]:
         for f in (self.shifts, self.double_shifts, self.muldiv, self.bits, self.strings, self.atomics,
                   self.high_bytes, self.extensions, self.lea, self.flag_ops, self.lazy_flags, self.misc,
-                  self.control, self.nonlocal_jumps):
+                  self.control, self.nonlocal_jumps, self.far_returns):
             f()
         return self.tests
 

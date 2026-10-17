@@ -80,9 +80,9 @@ after checking that they are exactly the translated files.
   `rc::call_indirect`, a hash table from guest address to host function.
   Host functions get guest addresses ("thunks") from `rc::make_thunk`, which
   is how the IAT, `GetProcAddress` results and host vtables work. A guest
-  `ret` always returns to the C++ caller. Jumps that resume a function
-  further up the call stack go to resume points, which the recompiler
-  finds: the return addresses of `setjmp` calls (for `longjmp`), the
+  `ret` returns to the C++ caller, with one exception below. Jumps that
+  resume a function further up the call stack go to resume points, which
+  the recompiler finds: the return addresses of `setjmp` calls (for `longjmp`), the
   `__except` blocks of `_except_handler3` scope tables and the
   continuations of C++ catch blocks (from the frame the function's prologue
   registers). A function with resume points runs through
@@ -93,10 +93,12 @@ after checking that they are exactly the translated files.
   `push ebp; mov ebp, esp` (the jumping code restores ebp), otherwise it is
   the innermost one whose frame esp is in. The HLE does not dispatch guest
   exceptions (`RaiseException` and `RtlUnwind` trap), so in the game only
-  `longjmp` (libpng errors) gets there. A function that pops its own
-  return address is not caught: jgl's CRT `exp` helper does so for huge
-  arguments, and the lifted code then returns to its direct caller with
-  esp 4 bytes too high (`docs/recomp-verification.md`).
+  `longjmp` (libpng errors) gets there. A `ret` that pops another return
+  address than its caller's call pushed (jgl's CRT `exp` helper pops its
+  own for huge arguments) is found by the recompiler's stack-depth analysis
+  (`tools/recomp/stack.py`) and calls `rc::return_far`, which throws
+  `rc::Return` to the running call whose return address it pops; the
+  calls it can leave also run through `rc::run_resumable`.
 - **Flags.** Generated code evaluates flags lazily and assumes they are
   dead across calls. Hand-written CRT code that passes flags into or out of
   a function is detected by the recompiler and handled through `c.rflags`;

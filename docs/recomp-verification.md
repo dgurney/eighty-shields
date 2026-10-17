@@ -37,12 +37,12 @@ runs everything in about two minutes on eight cores.
 | Suite | What | Tests | States |
 |---|---|---|---|
 | forms | every instruction form in the discovered code of both binaries, up to 6 of the game's encodings each | 19,669 | 681,408 |
-| edge | hand-written edge cases | 16,245 | 609,600 |
+| edge | hand-written edge cases | 16,249 | 609,792 |
 | sweep | every lifted integer instruction, all sizes and operand kinds, repeated/overlapping registers | 9,998 | 418,464 |
 | x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 1,973 | 59,072 |
 | blocks | real game basic blocks (4,000 sampled per default run) | 5,384 | 172,288 |
 | funcs | whole game functions with their callees (all 1,751 that qualify) | 1,751 | 42,024 |
-| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,020 | 1,982,856 |
+| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,024 | 1,983,048 |
 
 The sweep draws its random registers from the same random stream as the
 forms, so its test count moves slightly when the set of forms changes.
@@ -142,11 +142,11 @@ assumptions" below.
 
 ## Bugs found and fixed
 
-Fixes 1-7 came from the tests, 8-20 from a code review. Each fix was
+Fixes 1-7 came from the tests, 8-21 from a code review. Each fix was
 confirmed by re-running the tests (the repro tests fail with the original
 lifter and runtime and pass with the fixes), and the full game rebuilds with
 the final lifter. The golden-master check (`tools/tests/golden.sh`) gives the
-same hashes before and after fixes 8-20, and a headless session on the final
+same hashes before and after fixes 8-21, and a headless session on the final
 build loads the benchmark save, opens every advisor (F1-F11) and plays five
 turns without a trap.
 
@@ -372,6 +372,34 @@ turns without a trap.
     blocks are resume points too; `python -m recomp.tests.unit` covers
     finding the resume points.
 
+21. **Returns past the caller** (`stack.py`, `emit.py`, `lift.py`,
+    `guest.h`). jgl's CRT `exp()` helper 0x1005760e handles
+    |x * log2(e)| > 32767.5 by popping its own return address (`pop eax` at
+    0x100575c0) and returning from 0x100575e2 or 0x100577ca, i.e. to its
+    caller's caller. The lifted `ret` returned to the C++ caller 0x100574c1,
+    which carried on after the call (`fld1; faddp; ...`) with esp 4 bytes
+    too high and a different x87 stack. The stack-depth analysis of
+    `tests/assumptions.py` moved into the recompiler (`stack.py`, which the
+    check now uses too, with the same results). A `ret` of a directly called
+    function at a known depth other than its entry's becomes
+    `rc::return_far`, which throws `rc::Return` to the running call whose
+    return address is in the popped slot; the calls that can own that slot
+    (callers and tail-jump sources, as far up as the depth reaches) run
+    through `rc::run_resumable`. A `ret` below the entry depth pops an
+    address the function pushed itself and traps with a build warning; one
+    that would leave a call whose callers read the flags it returns is a
+    recompiler error. In the game only those two `ret`s change and only
+    0x100574c1 gets a frame (functions share code, so the `ret` at
+    0x100577ca stays ordinary in 0x10057601, where its depth is 0); the
+    warnings and the golden-master hashes did not change. The game does not
+    reach this code: 0x100574c1 is listed only in the CRT's `exp` dispatch
+    table (0x10069dfa), which no code or data in jgl.dll refers to, and
+    jgl's `pow` calls the `exp()` core 0x100578f0 directly. The `gen_edge.py`
+    tests "far return" (to the caller's caller, two calls up, with `ret 4`,
+    and after a tail jump) all fail without `rc::return_far`, the last one
+    also when a tail jump counts like a call in the search for the calls
+    to register; `python -m recomp.tests.unit` covers the analysis.
+
 Not a bug, but a measured choice: `f2xm1` is `pow(2, x) - 1`
 (`tools/recomp/lift.py`). Its only use in the game is the CRT's `exp()` core
 (jgl 0x100578f0: `frndint`, `f2xm1`, `fld1; faddp`, `fscale`), where the
@@ -388,13 +416,12 @@ while `expm1` carries the rounding error of `x * ln 2` into the sum.
 From `python -m recomp.tests.assumptions` and the function tests:
 
 - **A function that returns to its caller's caller.** jgl's CRT `exp()`
-  helper 0x1005760e (called from 0x100574c1) handles |x * log2(e)| > 32767.5
-  by popping its own return address (`pop eax` at 0x100575c0) and returning
-  from 0x100575e2 or 0x100577ca, i.e. to its caller's caller. The lifted
-  `ret` always returns to the C++ caller, which then continues after the call
-  with esp 4 bytes too high. Reached only by `exp`/`pow` in jgl with
-  arguments whose result overflows or underflows anyway. Not fixed: it needs
-  a non-local return mechanism in the runtime.
+  helper 0x1005760e (called from 0x100574c1) pops its own return address for
+  |x * log2(e)| > 32767.5; its two `ret`s there return from 0x100574c1
+  through `rc::return_far` (fix 21). No other directly called function
+  returns at another depth than its entry's. Returns of functions entered
+  only by tail jumps are not analysed by the recompiler; the check finds
+  none at a depth that does not match the jump's.
 - **Other non-local control transfers.** `longjmp`, SEH `__except` blocks
   and C++ catch continuations resume their function (fix 20). In the game
   only jgl's `longjmp` from libpng errors gets there (the stock assets have

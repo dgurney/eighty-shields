@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 
 from .cfg import Program, RecompileError
 from .lift import FunctionLifter
+from .stack import StackDepths
 
 
 class ModuleInfo:
@@ -90,6 +91,57 @@ def analyze_flags(prog: Program, mod: ModuleInfo, warnings: list[str]) -> dict[i
     return lifters
 
 
+def analyze_returns(prog: Program, warnings: list[str]):
+    """Finds the returns of called functions that pop another return address
+    than the one their caller's call pushed (jgl's CRT `exp` helper pops its
+    own for huge arguments, so it returns to its caller's caller). Each one
+    becomes rc::return_far, which returns from the running call whose return
+    address it pops; those calls run through rc::run_resumable. A return
+    below the function's own slot pops an address the function pushed, and
+    traps.
+
+    Runs after analyze_flags: a call left this way does not publish the
+    flags its own returns would."""
+    depths = StackDepths(prog)
+    callers: dict[int, set[int]] = defaultdict(set)
+    jumpers: dict[int, set[int]] = defaultdict(set)  # tail-jump sources
+    for va, fn in prog.functions.items():
+        for t in fn.calls:
+            callers[t].add(va)
+        for b in fn.blocks.values():
+            if b.kind in ("tail", "tailcc"):
+                jumpers[b.target].add(va)
+    for va in sorted(callers.keys() & prog.functions.keys()):  # not calls outside the code, which trap
+        rets, _ = depths.walk(prog.functions[va])
+        for ip, d in sorted(rets.items()):
+            if d == 0:
+                continue
+            prog.far_rets.add((va, ip))
+            if d < 0:
+                warnings.append(f"{va:08x}: {ip:08x}: ret with esp {d:+d} pops an address the function pushed "
+                                f"(traps)")
+                continue
+            # The calls that can own the slot d bytes above the entry esp: a
+            # caller's return address lies at least 4 bytes above its
+            # callee's, a tail-jump source's at least at its target's.
+            frames: set[int] = set()
+            work, seen = [(va, d)], set()
+            while work:
+                f, left = work.pop()
+                if (f, left) in seen:
+                    continue
+                seen.add((f, left))
+                for u, cost in [(u, 4) for u in callers[f]] + [(u, 0) for u in jumpers[f]]:
+                    if left >= cost:
+                        frames.add(u)
+                        work.append((u, left - cost))
+            prog.return_frames |= frames
+            flagged = sorted(frames & prog.flag_return_funcs)
+            if flagged and va not in prog.flag_return_funcs:
+                raise RecompileError(f"{va:08x}: {ip:08x}: ret with esp {d:+d} can return from {flagged[0]:08x}, "
+                                     f"whose callers read flags it returns")
+
+
 def emit_module(prog: Program, prefix: str, out_dir: str, insns_per_file: int = 12000) -> dict:
     os.makedirs(out_dir, exist_ok=True)
     mod = ModuleInfo(prog, prefix)
@@ -109,6 +161,7 @@ def emit_module(prog: Program, prefix: str, out_dir: str, insns_per_file: int = 
         warnings += [f"{fn.entry:08x}: {r}" for r in fn.trap_reasons]
     stats = Counter()
     lifters = analyze_flags(prog, mod, warnings)
+    analyze_returns(prog, warnings)
     parts = []
     cur: list[str] = []
     cur_n = 0

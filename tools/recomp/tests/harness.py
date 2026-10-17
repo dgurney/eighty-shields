@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from ..cfg import Program
-from ..emit import ModuleInfo, analyze_flags
+from ..emit import ModuleInfo, analyze_flags, analyze_returns
 from ..pe import Image, Section
 
 M32 = 0xFFFFFFFF
@@ -297,6 +297,7 @@ class Build:
         mod = ModuleInfo(prog, "dt")
         warnings: list[str] = []
         lifters = analyze_flags(prog, mod, warnings)
+        analyze_returns(prog, warnings)
         out = {}
         self.lift_warnings = warnings
         for e in entries:
