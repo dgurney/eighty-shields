@@ -1,0 +1,1357 @@
+// USER32: windows, message queues, input, display settings, cursor,
+// clipboard and rectangle helpers.
+//
+// The game has one real window (jgl's full-screen popup). It is backed by the
+// SDL window from display.cpp; SDL input is translated into the Win32
+// messages jgl's window procedure forwards to the game.
+//
+// Threads: window, input and mouse state belong to the main thread, which
+// creates the window and runs jgl's message pump. The only other thread that
+// calls in is the winmm timer thread, which only posts messages
+// (docs/re/exe-os.md 5.2); the message queues are guarded by g_lock.
+
+#include "hle/user.h"
+
+#include "hle/autotest.h"
+#include "hle/clock.h"
+#include "hle/cp1252.h"
+#include "hle/display.h"
+#include "hle/gdi.h"
+#include "hle/hle.h"
+#include "hle/sound.h"
+#include "hle/timers.h"
+#include "hle/vfs.h"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <deque>
+#include <map>
+#include <mutex>
+
+namespace hle::user {
+
+using gdi::Rect;
+
+namespace {
+
+// ------------------------------------------------------------- constants
+
+enum : uint32_t {
+	WM_CREATE = 0x0001, WM_DESTROY = 0x0002, WM_MOVE = 0x0003, WM_SIZE = 0x0005, WM_ACTIVATE = 0x0006, WM_SETFOCUS = 0x0007,
+	WM_PAINT = 0x000F, WM_CLOSE = 0x0010, WM_ERASEBKGND = 0x0014, WM_SHOWWINDOW = 0x0018, WM_ACTIVATEAPP = 0x001C,
+	WM_NCCREATE = 0x0081, WM_NCDESTROY = 0x0082, WM_NCHITTEST = 0x0084, WM_NCACTIVATE = 0x0086,
+	WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101, WM_CHAR = 0x0102, WM_SYSKEYDOWN = 0x0104, WM_SYSKEYUP = 0x0105,
+	WM_SYSCHAR = 0x0106, WM_SYSCOMMAND = 0x0112, WM_TIMER = 0x0113, WM_MOUSEMOVE = 0x0200, WM_LBUTTONDOWN = 0x0201,
+	WM_LBUTTONUP = 0x0202, WM_LBUTTONDBLCLK = 0x0203, WM_RBUTTONDOWN = 0x0204, WM_RBUTTONUP = 0x0205,
+	WM_RBUTTONDBLCLK = 0x0206, WM_MBUTTONDOWN = 0x0207, WM_MBUTTONUP = 0x0208, WM_MBUTTONDBLCLK = 0x0209,
+	WM_MOUSEWHEEL = 0x020A,
+};
+constexpr uint32_t MK_LBUTTON = 1, MK_RBUTTON = 2, MK_SHIFT = 4, MK_CONTROL = 8, MK_MBUTTON = 0x10;
+constexpr uint32_t PM_REMOVE = 1;
+constexpr uint32_t CS_DBLCLKS = 8;
+constexpr uint32_t WS_VISIBLE = 0x10000000;
+constexpr uint32_t HWND_BROADCAST = 0xFFFF;
+constexpr uint32_t IDOK = 1;
+
+// ------------------------------------------------------------- objects
+
+struct WndClass {
+	std::string name;
+	uint32_t style = 0, wndproc = 0, brush = 0;
+	bool system = false; // built-in class with a host default procedure
+};
+
+struct Window {
+	uint32_t hwnd = 0;
+	std::shared_ptr<WndClass> cls;
+	uint32_t instance = 0;
+	int32_t x = 0, y = 0, w = 0, h = 0;
+	bool visible = false, destroyed = false;
+	uint32_t owner_tid = 0;
+	bool has_update = false, erase = false;
+	Rect update;
+};
+
+struct Msg {
+	uint32_t hwnd = 0, message = 0, wparam = 0, lparam = 0, time = 0;
+	int32_t ptx = 0, pty = 0;
+	// Key downs from the host: the key and modifiers TranslateMessage uses.
+	SDL_Scancode scancode = SDL_SCANCODE_UNKNOWN;
+	SDL_Keymod mod = 0;
+};
+
+struct Queue {
+	std::deque<Msg> posted, input;
+};
+
+struct Timer {
+	uint32_t hwnd = 0, id = 0, period = 0, proc = 0, tid = 0;
+	uint64_t due = 0;
+};
+
+std::recursive_mutex g_lock;
+std::map<std::string, std::shared_ptr<WndClass>> g_classes;
+std::map<uint32_t, std::shared_ptr<Window>> g_windows;
+std::map<uint32_t, Queue> g_queues; // by guest thread id
+std::vector<Timer> g_timers;
+uint32_t g_next_hwnd = 0x00010010;
+uint32_t g_next_timer_id = 0x7000;
+uint32_t g_main = 0;
+bool g_focus = true;
+// Activation messages for the main window, sent from PeekMessage and
+// WaitMessage like the messages Windows sends from another thread.
+std::deque<std::pair<uint32_t, uint32_t>> g_sent; // message, wParam
+
+// Input state
+uint8_t g_keys[256] = {};       // as seen by GetKeyState (updated on retrieval)
+uint8_t g_async_keys[256] = {}; // physical: 0x80 while held
+int32_t g_mouse_x = 0, g_mouse_y = 0; // screen coordinates
+uint32_t g_last_click_time = 0, g_last_click_msg = 0;
+int32_t g_last_click_x = 0, g_last_click_y = 0;
+float g_wheel_accum = 0;
+int32_t g_cursor_count = 0;
+uint32_t g_cursor = 0;
+Msg g_last_keydown{};
+
+uint32_t g_clipboard = 0; // text handed out by GetClipboardData (owned by the "system")
+
+std::shared_ptr<Window> win(uint32_t hwnd) {
+	std::lock_guard lk(g_lock);
+	auto it = g_windows.find(hwnd);
+	return it == g_windows.end() || it->second->destroyed ? nullptr : it->second;
+}
+
+uint32_t lparam_xy(int32_t x, int32_t y) { return (static_cast<uint32_t>(static_cast<uint16_t>(x))) | (static_cast<uint32_t>(static_cast<uint16_t>(y)) << 16); }
+
+// Wakes the main thread if it is waiting for host events.
+void wake() {
+	SDL_Event ev{};
+	ev.type = SDL_EVENT_USER;
+	SDL_PushEvent(&ev);
+}
+
+uint32_t call_wndproc(Window& w, uint32_t msg, uint32_t wp, uint32_t lp);
+uint32_t def_window_proc(uint32_t hwnd, uint32_t msg, uint32_t wp, uint32_t lp);
+
+uint32_t send(uint32_t hwnd, uint32_t msg, uint32_t wp, uint32_t lp) {
+	auto w = win(hwnd);
+	return w ? call_wndproc(*w, msg, wp, lp) : 0;
+}
+
+uint32_t call_wndproc(Window& w, uint32_t msg, uint32_t wp, uint32_t lp) {
+	if (w.cls->system) return def_window_proc(w.hwnd, msg, wp, lp);
+	return rc::guest_call(w.cls->wndproc, {w.hwnd, msg, wp, lp});
+}
+
+void deliver_sent() {
+	while (!g_sent.empty()) {
+		const auto [msg, wp] = g_sent.front();
+		g_sent.pop_front();
+		send(g_main, msg, wp, 0);
+	}
+}
+
+void destroy_window(Window& w) {
+	send(w.hwnd, WM_DESTROY, 0, 0);
+	send(w.hwnd, WM_NCDESTROY, 0, 0);
+	std::lock_guard lk(g_lock);
+	w.destroyed = true;
+	gdi::release_window(w.hwnd);
+	std::erase_if(g_timers, [&](const Timer& t) { return t.hwnd == w.hwnd; });
+}
+
+void invalidate(Window& w, const Rect* r, bool erase) {
+	const Rect full{0, 0, w.w, w.h};
+	const Rect add = r ? r->intersect(full) : full;
+	if (add.empty()) return;
+	if (!w.has_update) w.update = add;
+	else
+		w.update = {std::min(w.update.left, add.left), std::min(w.update.top, add.top),
+		            std::max(w.update.right, add.right), std::max(w.update.bottom, add.bottom)};
+	w.has_update = true;
+	w.erase = w.erase || erase;
+	wake();
+}
+
+void enqueue_input(Msg m) {
+	std::lock_guard lk(g_lock);
+	if (!g_main) return;
+	auto w = win(g_main);
+	if (!w) return;
+	m.hwnd = g_main;
+	m.time = tick_count();
+	m.ptx = g_mouse_x;
+	m.pty = g_mouse_y;
+	auto& q = g_queues[w->owner_tid].input;
+	// Windows coalesces mouse moves.
+	if (m.message == WM_MOUSEMOVE && !q.empty() && q.back().message == WM_MOUSEMOVE) q.back() = m;
+	else q.push_back(m);
+	wake();
+}
+
+void post_message(const Window& w, uint32_t msg, uint32_t wp, uint32_t lp) {
+	std::lock_guard lk(g_lock);
+	g_queues[w.owner_tid].posted.push_back(Msg{w.hwnd, msg, wp, lp, tick_count()});
+	wake();
+}
+
+uint32_t key_mask() {
+	uint32_t k = 0;
+	if (g_async_keys[0x01] & 0x80) k |= MK_LBUTTON;
+	if (g_async_keys[0x02] & 0x80) k |= MK_RBUTTON;
+	if (g_async_keys[0x04] & 0x80) k |= MK_MBUTTON;
+	if (g_async_keys[0x10] & 0x80) k |= MK_SHIFT;
+	if (g_async_keys[0x11] & 0x80) k |= MK_CONTROL;
+	return k;
+}
+
+// Record of what retrieving an input message does to the synchronous key state.
+void apply_key_state(const Msg& m) {
+	auto set = [](uint32_t vk, bool down) {
+		vk &= 0xFF;
+		if (down && !(g_keys[vk] & 0x80)) g_keys[vk] ^= 1; // toggle on press
+		g_keys[vk] = static_cast<uint8_t>((g_keys[vk] & 1) | (down ? 0x80 : 0));
+	};
+	switch (m.message) {
+	case WM_KEYDOWN:
+	case WM_SYSKEYDOWN: set(m.wparam, true); break;
+	case WM_KEYUP:
+	case WM_SYSKEYUP: set(m.wparam, false); break;
+	case WM_LBUTTONDOWN: case WM_LBUTTONDBLCLK: set(0x01, true); break;
+	case WM_LBUTTONUP: set(0x01, false); break;
+	case WM_RBUTTONDOWN: case WM_RBUTTONDBLCLK: set(0x02, true); break;
+	case WM_RBUTTONUP: set(0x02, false); break;
+	case WM_MBUTTONDOWN: case WM_MBUTTONDBLCLK: set(0x04, true); break;
+	case WM_MBUTTONUP: set(0x04, false); break;
+	}
+}
+
+// The lock keys' toggle state comes from the host: it may be on at startup
+// and may change while another application has the focus.
+void sync_lock_keys() {
+	const SDL_Keymod mod = SDL_GetModState();
+	auto set = [](uint32_t vk, bool on) { g_keys[vk] = static_cast<uint8_t>((g_keys[vk] & 0x80) | (on ? 1 : 0)); };
+	set(0x14, mod & SDL_KMOD_CAPS);   // VK_CAPITAL
+	set(0x90, mod & SDL_KMOD_NUM);    // VK_NUMLOCK
+	set(0x91, mod & SDL_KMOD_SCROLL); // VK_SCROLL
+}
+
+// Modifiers in effect for the game (GetKeyState).
+SDL_Keymod key_state_mod() {
+	SDL_Keymod m = 0;
+	if (g_keys[0x10] & 0x80) m |= SDL_KMOD_SHIFT;
+	if (g_keys[0x11] & 0x80) m |= SDL_KMOD_CTRL;
+	if (g_keys[0x12] & 0x80) m |= SDL_KMOD_ALT;
+	if (g_keys[0x14] & 1) m |= SDL_KMOD_CAPS;
+	return m;
+}
+
+// ----------------------------------------------------- key translation
+
+// Punctuation keys: their VK_OEM_* code, character and position on a US keyboard.
+struct OemKey {
+	uint32_t vk;
+	SDL_Keycode us;
+	SDL_Scancode pos;
+};
+constexpr OemKey kOemKeys[] = {
+	{0xBA, ';', SDL_SCANCODE_SEMICOLON},    {0xBB, '=', SDL_SCANCODE_EQUALS},
+	{0xBC, ',', SDL_SCANCODE_COMMA},        {0xBD, '-', SDL_SCANCODE_MINUS},
+	{0xBE, '.', SDL_SCANCODE_PERIOD},       {0xBF, '/', SDL_SCANCODE_SLASH},
+	{0xC0, '`', SDL_SCANCODE_GRAVE},        {0xDB, '[', SDL_SCANCODE_LEFTBRACKET},
+	{0xDC, '\\', SDL_SCANCODE_BACKSLASH},   {0xDD, ']', SDL_SCANCODE_RIGHTBRACKET},
+	{0xDE, '\'', SDL_SCANCODE_APOSTROPHE},
+	// Keys a US keyboard lacks (ISO keyboards).
+	{0xDC, SDLK_UNKNOWN, SDL_SCANCODE_NONUSHASH}, {0xE2, SDLK_UNKNOWN, SDL_SCANCODE_NONUSBACKSLASH},
+};
+
+uint32_t vk_from_sdl(const SDL_KeyboardEvent& e, bool* extended) {
+	*extended = false;
+	const SDL_Scancode sc = e.scancode;
+	const bool numlock = (e.mod & SDL_KMOD_NUM) != 0;
+	switch (sc) {
+	case SDL_SCANCODE_KP_0: return numlock ? 0x60 : 0x2D; // VK_NUMPAD0 / VK_INSERT
+	case SDL_SCANCODE_KP_1: return numlock ? 0x61 : 0x23;
+	case SDL_SCANCODE_KP_2: return numlock ? 0x62 : 0x28;
+	case SDL_SCANCODE_KP_3: return numlock ? 0x63 : 0x22;
+	case SDL_SCANCODE_KP_4: return numlock ? 0x64 : 0x25;
+	case SDL_SCANCODE_KP_5: return numlock ? 0x65 : 0x0C; // VK_CLEAR
+	case SDL_SCANCODE_KP_6: return numlock ? 0x66 : 0x27;
+	case SDL_SCANCODE_KP_7: return numlock ? 0x67 : 0x24;
+	case SDL_SCANCODE_KP_8: return numlock ? 0x68 : 0x26;
+	case SDL_SCANCODE_KP_9: return numlock ? 0x69 : 0x21;
+	case SDL_SCANCODE_KP_PERIOD: return numlock ? 0x6E : 0x2E;
+	case SDL_SCANCODE_KP_MULTIPLY: return 0x6A;
+	case SDL_SCANCODE_KP_PLUS: return 0x6B;
+	case SDL_SCANCODE_KP_MINUS: return 0x6D;
+	case SDL_SCANCODE_KP_DIVIDE: *extended = true; return 0x6F;
+	case SDL_SCANCODE_KP_ENTER: *extended = true; return 0x0D;
+	case SDL_SCANCODE_NUMLOCKCLEAR: return 0x90;
+	case SDL_SCANCODE_LSHIFT: return 0xA0;
+	case SDL_SCANCODE_RSHIFT: return 0xA1;
+	case SDL_SCANCODE_LCTRL: return 0xA2;
+	case SDL_SCANCODE_RCTRL: *extended = true; return 0xA3;
+	case SDL_SCANCODE_LALT: return 0xA4;
+	case SDL_SCANCODE_RALT: *extended = true; return 0xA5;
+	case SDL_SCANCODE_LGUI: *extended = true; return 0x5B;
+	case SDL_SCANCODE_RGUI: *extended = true; return 0x5C;
+	case SDL_SCANCODE_APPLICATION: *extended = true; return 0x5D;
+	default: break;
+	}
+	const SDL_Keycode k = e.key;
+	if (k >= 'a' && k <= 'z') return static_cast<uint32_t>(k - 32);
+	if (k >= '0' && k <= '9') return static_cast<uint32_t>(k);
+	if (k >= SDLK_F1 && k <= SDLK_F12) return 0x70 + static_cast<uint32_t>(k - SDLK_F1);
+	switch (k) {
+	case SDLK_BACKSPACE: return 0x08;
+	case SDLK_TAB: return 0x09;
+	case SDLK_RETURN: return 0x0D;
+	case SDLK_PAUSE: return 0x13;
+	case SDLK_CAPSLOCK: return 0x14;
+	case SDLK_ESCAPE: return 0x1B;
+	case SDLK_SPACE: return 0x20;
+	case SDLK_PAGEUP: *extended = true; return 0x21;
+	case SDLK_PAGEDOWN: *extended = true; return 0x22;
+	case SDLK_END: *extended = true; return 0x23;
+	case SDLK_HOME: *extended = true; return 0x24;
+	case SDLK_LEFT: *extended = true; return 0x25;
+	case SDLK_UP: *extended = true; return 0x26;
+	case SDLK_RIGHT: *extended = true; return 0x27;
+	case SDLK_DOWN: *extended = true; return 0x28;
+	case SDLK_PRINTSCREEN: *extended = true; return 0x2C;
+	case SDLK_INSERT: *extended = true; return 0x2D;
+	case SDLK_DELETE: *extended = true; return 0x2E;
+	case SDLK_SCROLLLOCK: return 0x91;
+	default: break;
+	}
+	for (const OemKey& o : kOemKeys)
+		if (o.us != SDLK_UNKNOWN && o.us == k) return o.vk;
+	// Other characters (ö, é, ß, + on European layouts) get the VK of the key's
+	// US position, so they still produce a WM_CHAR.
+	if (sc >= SDL_SCANCODE_A && sc <= SDL_SCANCODE_Z) return 'A' + static_cast<uint32_t>(sc - SDL_SCANCODE_A);
+	if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_9) return '1' + static_cast<uint32_t>(sc - SDL_SCANCODE_1);
+	if (sc == SDL_SCANCODE_0) return '0';
+	for (const OemKey& o : kOemKeys)
+		if (o.pos == sc) return o.vk;
+	return 0;
+}
+
+// The key for a VK the game posted itself: the one that types the VK's US
+// character on the current layout, else the VK's US position.
+SDL_Scancode scancode_for_vk(uint32_t vk) {
+	SDL_Keycode us = SDLK_UNKNOWN;
+	SDL_Scancode pos = SDL_SCANCODE_UNKNOWN;
+	if (vk >= 'A' && vk <= 'Z') {
+		us = vk + 32;
+		pos = static_cast<SDL_Scancode>(SDL_SCANCODE_A + (vk - 'A'));
+	} else if (vk >= '1' && vk <= '9') {
+		us = vk;
+		pos = static_cast<SDL_Scancode>(SDL_SCANCODE_1 + (vk - '1'));
+	} else if (vk == '0') {
+		us = vk;
+		pos = SDL_SCANCODE_0;
+	} else {
+		for (const OemKey& o : kOemKeys)
+			if (o.vk == vk) {
+				us = o.us;
+				pos = o.pos;
+				break;
+			}
+	}
+	const SDL_Scancode sc = us != SDLK_UNKNOWN ? SDL_GetScancodeFromKey(us, nullptr) : SDL_SCANCODE_UNKNOWN;
+	return sc != SDL_SCANCODE_UNKNOWN ? sc : pos;
+}
+
+// The character (code page 1252) TranslateMessage makes of a key down, 0 for none.
+uint32_t char_for(uint32_t vk, SDL_Scancode sc, SDL_Keymod mod) {
+	const bool ctrl = mod & SDL_KMOD_CTRL, alt = mod & SDL_KMOD_ALT;
+	switch (vk) {
+	case 0x08: case 0x09: case 0x0D: case 0x1B: return vk; // backspace, tab, return, escape
+	case 0x20: return ' ';
+	}
+	if (vk >= 0x60 && vk <= 0x69) return '0' + (vk - 0x60);
+	if (ctrl && !alt) return vk >= 'A' && vk <= 'Z' ? vk - 'A' + 1 : 0;
+	const SDL_Keycode k = SDL_GetKeyFromScancode(sc, mod & (SDL_KMOD_SHIFT | SDL_KMOD_CAPS | SDL_KMOD_MODE), false);
+	// Delete (0x7F) types nothing on Windows.
+	if (k < 0x20 || k == SDLK_DELETE || (k & SDLK_SCANCODE_MASK)) return 0;
+	uint32_t ch = static_cast<uint32_t>(k);
+	if ((mod & SDL_KMOD_CAPS) && ch >= 'a' && ch <= 'z' && !(mod & SDL_KMOD_SHIFT)) ch -= 32;
+	return cp1252::from_unicode(ch).value_or(0);
+}
+
+void on_key(const SDL_KeyboardEvent& e) {
+	bool ext = false;
+	uint32_t vk = vk_from_sdl(e, &ext);
+	if (!vk) return;
+	const bool down = e.down;
+	const bool alt = (e.mod & SDL_KMOD_ALT) || vk == 0xA4 || vk == 0xA5;
+	// Windows reports generic VK codes for modifiers in messages.
+	uint32_t msg_vk = vk;
+	if (vk == 0xA0 || vk == 0xA1) msg_vk = 0x10;
+	else if (vk == 0xA2 || vk == 0xA3) msg_vk = 0x11;
+	else if (vk == 0xA4 || vk == 0xA5) msg_vk = 0x12;
+	const bool was_down = g_async_keys[vk] & 0x80;
+	g_async_keys[vk] = down ? 0x80 : 0;
+	if (msg_vk != vk) {
+		const uint32_t l = msg_vk == 0x10 ? 0xA0 : (msg_vk == 0x11 ? 0xA2 : 0xA4);
+		g_async_keys[msg_vk] = (g_async_keys[l] | g_async_keys[l + 1]) & 0x80;
+	}
+	Msg m;
+	const bool sys = (alt && !(e.mod & SDL_KMOD_CTRL)) || vk == 0x79; // F10
+	m.message = down ? (sys ? WM_SYSKEYDOWN : WM_KEYDOWN) : (sys ? WM_SYSKEYUP : WM_KEYUP);
+	m.wparam = msg_vk;
+	const uint32_t scan = static_cast<uint32_t>(e.raw) & 0xFF;
+	m.lparam = 1 | (scan << 16) | (ext ? 1u << 24 : 0) | (alt ? 1u << 29 : 0);
+	if (!down) m.lparam |= 0xC0000000u;
+	else if (was_down) m.lparam |= 0x40000000u;
+	if (down) {
+		m.scancode = e.scancode;
+		m.mod = e.mod;
+	}
+	enqueue_input(m);
+}
+
+void on_button(const SDL_MouseButtonEvent& e) {
+	int32_t sx, sy;
+	display::window_to_screen(e.x, e.y, &sx, &sy);
+	g_mouse_x = sx;
+	g_mouse_y = sy;
+	uint32_t vk, down_msg, up_msg, dbl_msg;
+	switch (e.button) {
+	case SDL_BUTTON_LEFT: vk = 1; down_msg = WM_LBUTTONDOWN; up_msg = WM_LBUTTONUP; dbl_msg = WM_LBUTTONDBLCLK; break;
+	case SDL_BUTTON_RIGHT: vk = 2; down_msg = WM_RBUTTONDOWN; up_msg = WM_RBUTTONUP; dbl_msg = WM_RBUTTONDBLCLK; break;
+	case SDL_BUTTON_MIDDLE: vk = 4; down_msg = WM_MBUTTONDOWN; up_msg = WM_MBUTTONUP; dbl_msg = WM_MBUTTONDBLCLK; break;
+	default: return;
+	}
+	g_async_keys[vk] = e.down ? 0x80 : 0;
+	auto w = win(g_main);
+	if (!w) return;
+	Msg m;
+	if (e.down) {
+		const uint32_t t = tick_count();
+		const bool dbl = (w->cls->style & CS_DBLCLKS) && g_last_click_msg == down_msg && t - g_last_click_time <= 500 &&
+		                 std::abs(sx - g_last_click_x) <= 2 && std::abs(sy - g_last_click_y) <= 2;
+		m.message = dbl ? dbl_msg : down_msg;
+		g_last_click_msg = dbl ? 0 : down_msg;
+		g_last_click_time = t;
+		g_last_click_x = sx;
+		g_last_click_y = sy;
+	} else {
+		m.message = up_msg;
+	}
+	m.wparam = key_mask();
+	m.lparam = lparam_xy(sx - w->x, sy - w->y);
+	enqueue_input(m);
+}
+
+void on_motion(const SDL_MouseMotionEvent& e) {
+	int32_t sx, sy;
+	display::window_to_screen(e.x, e.y, &sx, &sy);
+	g_mouse_x = sx;
+	g_mouse_y = sy;
+	auto w = win(g_main);
+	if (!w) return;
+	Msg m;
+	m.message = WM_MOUSEMOVE;
+	m.wparam = key_mask();
+	m.lparam = lparam_xy(sx - w->x, sy - w->y);
+	enqueue_input(m);
+}
+
+void on_wheel(const SDL_MouseWheelEvent& e) {
+	g_wheel_accum += e.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.y : e.y;
+	const int notches = static_cast<int>(g_wheel_accum);
+	if (!notches) return;
+	g_wheel_accum -= static_cast<float>(notches);
+	Msg m;
+	m.message = WM_MOUSEWHEEL;
+	m.wparam = (static_cast<uint32_t>(static_cast<uint16_t>(static_cast<int16_t>(notches * 120))) << 16) | key_mask();
+	m.lparam = lparam_xy(g_mouse_x, g_mouse_y); // screen coordinates
+	enqueue_input(m);
+}
+
+void on_focus(bool gained) {
+	// Every gain: on Wayland the lock keys' state only arrives once focused.
+	if (gained) sync_lock_keys();
+	if (gained == g_focus) return;
+	g_focus = gained;
+	if (!gained) std::memset(g_async_keys, 0, sizeof g_async_keys); // keys released elsewhere never come up here
+	g_sent.emplace_back(WM_ACTIVATEAPP, gained ? 1 : 0);
+	g_sent.emplace_back(WM_ACTIVATE, gained ? 1 : 0);
+}
+
+// F12: a screenshot in the Conquests folder (the overlay's, if there is one).
+void save_screenshot() {
+	std::string guest;
+	for (int n = 1;; ++n) {
+		char name[32];
+		std::snprintf(name, sizeof name, "\\Conquests\\civ3-%04d.png", n);
+		guest = std::string(vfs::kInstallRoot) + name;
+		std::error_code ec;
+		if (!std::filesystem::exists(vfs::to_host(guest).value(), ec)) break;
+	}
+	const std::filesystem::path host = vfs::to_host_write(guest, false).value();
+	if (autotest::save_screenshot(host.string())) vfs::written(guest); // it reports failures itself
+}
+
+void handle_event(const SDL_Event& ev) {
+	if (display::handle_event(ev)) return; // Alt+Enter
+	switch (ev.type) {
+	case SDL_EVENT_KEY_DOWN:
+		if (ev.key.key == SDLK_F12) { // the screenshot key never reaches the game
+			if (!ev.key.repeat) save_screenshot();
+			break;
+		}
+		on_key(ev.key);
+		break;
+	case SDL_EVENT_KEY_UP:
+		if (ev.key.key == SDLK_F12) break;
+		on_key(ev.key);
+		break;
+	case SDL_EVENT_MOUSE_MOTION: on_motion(ev.motion); break;
+	case SDL_EVENT_MOUSE_BUTTON_DOWN:
+	case SDL_EVENT_MOUSE_BUTTON_UP: on_button(ev.button); break;
+	case SDL_EVENT_MOUSE_WHEEL: on_wheel(ev.wheel); break;
+	case SDL_EVENT_WINDOW_FOCUS_GAINED: on_focus(true); break;
+	case SDL_EVENT_WINDOW_FOCUS_LOST: on_focus(false); break;
+	case SDL_EVENT_WINDOW_RESIZED:
+	case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+	case SDL_EVENT_WINDOW_EXPOSED: display::present(true); break;
+	case SDL_EVENT_QUIT:
+	case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+		RC_INFO("window closed; exiting");
+		rc::process_exit(0);
+	default: break;
+	}
+}
+
+// Processes host events: input, focus and window changes are recorded, and
+// due timers and script steps run. No window procedure is called from here.
+void pump_host_events() {
+	if (!display::ready()) return;
+	timers::run_due();
+	snd::advance_virtual_time();
+	autotest::tick();
+	SDL_Event ev;
+	while (SDL_PollEvent(&ev)) handle_event(ev);
+}
+
+// --------------------------------------------------------------- queues
+
+bool in_range(uint32_t msg, uint32_t lo, uint32_t hi) { return (lo == 0 && hi == 0) || (msg >= lo && msg <= hi); }
+
+bool matches(const Msg& m, uint32_t hwnd, uint32_t lo, uint32_t hi) {
+	return (!hwnd || m.hwnd == hwnd) && in_range(m.message, lo, hi);
+}
+
+// Finds the next message for the calling thread, in Windows priority order:
+// posted messages, input, WM_PAINT, WM_TIMER.
+bool find_message(uint32_t tid, uint32_t hwnd, uint32_t lo, uint32_t hi, bool remove, Msg* out) {
+	std::lock_guard lk(g_lock);
+	Queue& q = g_queues[tid];
+	for (auto* dq : {&q.posted, &q.input}) {
+		for (auto it = dq->begin(); it != dq->end(); ++it) {
+			if (!matches(*it, hwnd, lo, hi)) continue;
+			*out = *it;
+			if (dq == &q.posted) {
+				// The poster may be another thread; jgl never reads pt.
+				out->ptx = g_mouse_x;
+				out->pty = g_mouse_y;
+			}
+			if (remove) {
+				if (dq == &q.input) apply_key_state(*it);
+				dq->erase(it);
+			}
+			return true;
+		}
+	}
+	if (in_range(WM_PAINT, lo, hi)) {
+		for (auto& [h, w] : g_windows) {
+			if (w->destroyed || !w->has_update || w->owner_tid != tid || !w->visible) continue;
+			if (hwnd && h != hwnd) continue;
+			*out = Msg{h, WM_PAINT, 0, 0, tick_count(), g_mouse_x, g_mouse_y};
+			return true; // WM_PAINT stays until the window is validated
+		}
+	}
+	if (in_range(WM_TIMER, lo, hi)) {
+		const uint64_t t = ticks_ms();
+		for (auto& tm : g_timers) {
+			if (tm.tid != tid || tm.due > t) continue;
+			if (hwnd && tm.hwnd != hwnd) continue;
+			*out = Msg{tm.hwnd, WM_TIMER, tm.id, tm.proc, tick_count(), g_mouse_x, g_mouse_y};
+			if (remove) tm.due = t + std::max<uint32_t>(tm.period, 10);
+			return true;
+		}
+	}
+	return false;
+}
+
+uint64_t next_timer_due(uint32_t tid) {
+	std::lock_guard lk(g_lock);
+	uint64_t due = UINT64_MAX;
+	for (auto& tm : g_timers)
+		if (tm.tid == tid) due = std::min(due, tm.due);
+	return due;
+}
+
+void write_msg(uint32_t p, const Msg& m) {
+	wr32(p, m.hwnd);
+	wr32(p + 4, m.message);
+	wr32(p + 8, m.wparam);
+	wr32(p + 12, m.lparam);
+	wr32(p + 16, m.time);
+	wr32(p + 20, static_cast<uint32_t>(m.ptx));
+	wr32(p + 24, static_cast<uint32_t>(m.pty));
+}
+
+// Blocks the main thread until a message may be available.
+void wait_for_input(uint32_t tid) {
+	if (clock::deterministic()) {
+		// Nothing to do until the next timer or scripted input: jump there.
+		const uint64_t now = clock::now_us();
+		uint64_t next = now + 16000;
+		const uint64_t user_due = next_timer_due(tid);
+		if (user_due != UINT64_MAX) next = std::min(next, user_due * 1000);
+		next = std::min(next, timers::next_due_us());
+		const uint64_t step = autotest::next_due_ms();
+		if (step != UINT64_MAX) next = std::min(next, step * 1000);
+		clock::advance_us(next > now ? next - now : 1000);
+		pump_host_events();
+		display::present();
+		return;
+	}
+	display::present();
+	const uint64_t t = ticks_ms(), due = next_timer_due(tid);
+	const int32_t wait = due <= t ? 0 : static_cast<int32_t>(std::min<uint64_t>(due - t, 16));
+	SDL_Event ev;
+	if (SDL_WaitEventTimeout(&ev, wait)) {
+		handle_event(ev);
+		pump_host_events();
+	}
+	display::present();
+}
+
+} // namespace
+
+// ------------------------------------------------------- public helpers
+
+bool window_info(uint32_t hwnd, WindowInfo* out) {
+	auto w = win(hwnd);
+	if (!w) return false;
+	*out = {w->x, w->y, w->w, w->h, w->visible, w->owner_tid};
+	return true;
+}
+
+// --------------------------------------------------------------- classes
+
+HLE_API("user32", RegisterClassA, 1) {
+	const uint32_t p = A(0);
+	auto cls = std::make_shared<WndClass>();
+	cls->style = rd32(p);
+	cls->wndproc = rd32(p + 4);
+	cls->brush = rd32(p + 28);
+	const uint32_t name = rd32(p + 36);
+	cls->name = name < 0x10000 ? "#" + std::to_string(name) : cstr(name);
+	std::lock_guard lk(g_lock);
+	g_classes[cp1252::to_lower(cls->name)] = cls;
+	return 0xC000 + static_cast<uint32_t>(g_classes.size());
+}
+
+HLE_API("user32", UnregisterClassA, 2) { return 1; }
+
+// ---------------------------------------------------------------- windows
+
+HLE_API("user32", CreateWindowExA, 12) {
+	const uint32_t exstyle = A(0), cls_p = A(1), title_p = A(2), style = A(3);
+	const int32_t x = static_cast<int32_t>(A(4)), y = static_cast<int32_t>(A(5));
+	const int32_t w = static_cast<int32_t>(A(6)), h = static_cast<int32_t>(A(7));
+	const uint32_t parent = A(8), instance = A(10), param = A(11);
+	std::string cname = cls_p < 0x10000 ? "#" + std::to_string(cls_p) : cstr(cls_p);
+	std::shared_ptr<WndClass> cls;
+	{
+		std::lock_guard lk(g_lock);
+		auto it = g_classes.find(cp1252::to_lower(cname));
+		if (it != g_classes.end()) cls = it->second;
+	}
+	if (!cls) {
+		// Built-in classes (the game creates an invisible LISTBOX).
+		cls = std::make_shared<WndClass>();
+		cls->name = cname;
+		cls->system = true;
+	}
+	auto wnd = std::make_shared<Window>();
+	wnd->cls = cls;
+	wnd->instance = instance;
+	wnd->x = x == static_cast<int32_t>(0x80000000) ? 0 : x;
+	wnd->y = y == static_cast<int32_t>(0x80000000) ? 0 : y;
+	wnd->w = w == static_cast<int32_t>(0x80000000) ? 640 : w;
+	wnd->h = h == static_cast<int32_t>(0x80000000) ? 480 : h;
+	const std::string title = title_p ? cstr(title_p) : "";
+	wnd->owner_tid = rc::current_thread_id();
+	{
+		std::lock_guard lk(g_lock);
+		wnd->hwnd = g_next_hwnd;
+		g_next_hwnd += 2;
+		g_windows[wnd->hwnd] = wnd;
+		if (!g_main && !cls->system && !parent) g_main = wnd->hwnd;
+	}
+	const uint32_t hwnd = wnd->hwnd;
+	RC_INFO("CreateWindowExA(class '%s', '%s', %dx%d at %d,%d) -> %08x", cname.c_str(), title.c_str(), wnd->w,
+	        wnd->h, wnd->x, wnd->y, hwnd);
+	if (hwnd == g_main) {
+		display::init();
+		display::set_title(title.c_str());
+		sync_lock_keys();
+	}
+	// CREATESTRUCTA for WM_NCCREATE/WM_CREATE.
+	const uint32_t cs = galloc(48);
+	wr32(cs + 0, param);
+	wr32(cs + 4, instance);
+	wr32(cs + 8, A(9));
+	wr32(cs + 12, parent);
+	wr32(cs + 16, static_cast<uint32_t>(wnd->h));
+	wr32(cs + 20, static_cast<uint32_t>(wnd->w));
+	wr32(cs + 24, static_cast<uint32_t>(wnd->y));
+	wr32(cs + 28, static_cast<uint32_t>(wnd->x));
+	wr32(cs + 32, style);
+	wr32(cs + 36, title_p);
+	wr32(cs + 40, cls_p);
+	wr32(cs + 44, exstyle);
+	if (!send(hwnd, WM_NCCREATE, 0, cs)) {
+		gfree(cs);
+		return 0;
+	}
+	if (static_cast<int32_t>(send(hwnd, WM_CREATE, 0, cs)) == -1) {
+		gfree(cs);
+		return 0;
+	}
+	gfree(cs);
+	send(hwnd, WM_SIZE, 0, lparam_xy(wnd->w, wnd->h));
+	send(hwnd, WM_MOVE, 0, lparam_xy(wnd->x, wnd->y));
+	if (style & WS_VISIBLE) {
+		wnd->visible = true;
+		invalidate(*wnd, nullptr, true);
+	}
+	return hwnd;
+}
+
+HLE_API("user32", DestroyWindow, 1) {
+	auto w = win(A(0));
+	if (!w) return 0;
+	destroy_window(*w);
+	return 1;
+}
+
+HLE_API("user32", ShowWindow, 2) {
+	auto w = win(A(0));
+	if (!w) return 0;
+	const uint32_t cmd = A(1);
+	const bool was = w->visible;
+	const bool show = cmd != 0; // SW_HIDE
+	if (show == was) return was;
+	w->visible = show;
+	send(w->hwnd, WM_SHOWWINDOW, show ? 1 : 0, 0);
+	if (show) {
+		if (w->hwnd == g_main) display::show();
+		if (cmd != 4 && cmd != 8 && cmd != 7 && cmd != 6 && cmd != 2) { // activating commands
+			send(w->hwnd, WM_ACTIVATEAPP, 1, 0);
+			send(w->hwnd, WM_NCACTIVATE, 1, 0);
+			send(w->hwnd, WM_ACTIVATE, 1, 0);
+			send(w->hwnd, WM_SETFOCUS, 0, 0);
+		}
+		invalidate(*w, nullptr, true);
+	}
+	return was;
+}
+
+HLE_API("user32", SetWindowPos, 7) {
+	auto w = win(A(0));
+	if (!w) return 0;
+	const int32_t x = static_cast<int32_t>(A(2)), y = static_cast<int32_t>(A(3));
+	const int32_t cx = static_cast<int32_t>(A(4)), cy = static_cast<int32_t>(A(5));
+	const uint32_t flags = A(6);
+	const bool moved = !(flags & 2) && (x != w->x || y != w->y);
+	const bool sized = !(flags & 1) && (cx != w->w || cy != w->h);
+	if (!(flags & 2)) {
+		w->x = x;
+		w->y = y;
+	}
+	if (!(flags & 1)) {
+		w->w = cx;
+		w->h = cy;
+	}
+	RC_DEBUG("SetWindowPos(%08x, %d,%d %dx%d, flags %x)", w->hwnd, w->x, w->y, w->w, w->h, flags);
+	if (sized) send(w->hwnd, WM_SIZE, 0, lparam_xy(w->w, w->h));
+	if (moved) send(w->hwnd, WM_MOVE, 0, lparam_xy(w->x, w->y));
+	if (flags & 0x40) {
+		w->visible = true;
+		if (w->hwnd == g_main) display::show();
+	}
+	if (flags & 0x80) w->visible = false;
+	if (sized || moved) invalidate(*w, nullptr, true);
+	return 1;
+}
+
+HLE_API("user32", GetWindowRect, 2) {
+	auto w = win(A(0));
+	if (!w) return 0;
+	gdi::write_rect(A(1), {w->x, w->y, w->x + w->w, w->y + w->h});
+	return 1;
+}
+
+HLE_API("user32", GetWindowLongA, 2) {
+	// The game only asks for GWL_HINSTANCE (of the focus window).
+	const int32_t index = static_cast<int32_t>(A(1));
+	if (index != -6) rc::fatal("GetWindowLongA(%d) not implemented", index);
+	auto w = win(A(0));
+	return w ? w->instance : 0;
+}
+
+HLE_API("user32", GetFocus, 0) { return g_focus ? g_main : 0; }
+HLE_API("user32", GetForegroundWindow, 0) { return g_focus ? g_main : 0; }
+HLE_API("user32", GetActiveWindow, 0) { return g_focus ? g_main : 0; }
+HLE_API("user32", GetLastActivePopup, 1) { return A(0); }
+
+namespace {
+uint32_t def_window_proc(uint32_t hwnd, uint32_t msg, uint32_t wp, uint32_t lp) {
+	auto w = win(hwnd);
+	switch (msg) {
+	case WM_NCCREATE: return 1;
+	case WM_CLOSE:
+		if (w) destroy_window(*w);
+		return 0;
+	case WM_ERASEBKGND: {
+		if (!w) return 0;
+		auto brush = gdi::get<gdi::Brush>(w->cls->brush);
+		if (!brush) return 0;
+		auto dc = gdi::get<gdi::DC>(gdi::window_dc(hwnd));
+		gdi::Surface s;
+		if (!dc || !gdi::surface_of(*dc, &s)) return 0;
+		const uint32_t c = gdi::colorref_to_rgb(brush->color);
+		const Rect r = (w->has_update ? w->update : Rect{0, 0, w->w, w->h}).intersect(s.clip);
+		for (int32_t y = r.top; y < r.bottom; ++y)
+			for (int32_t x = r.left; x < r.right; ++x) gdi::write_pixel(s, x, y, c);
+		gdi::screen_damage(s, r);
+		return 1;
+	}
+	case WM_PAINT: {
+		if (w) {
+			w->has_update = false;
+			w->erase = false;
+		}
+		return 0;
+	}
+	case WM_NCHITTEST: return 1; // HTCLIENT
+	case WM_SYSCOMMAND:
+		if ((wp & 0xFFF0) == 0xF060) return send(hwnd, WM_CLOSE, 0, 0); // SC_CLOSE
+		return 0;
+	case WM_NCACTIVATE: return 1;
+	default: return 0;
+	}
+}
+} // namespace
+
+HLE_API("user32", DefWindowProcA, 4) { return def_window_proc(A(0), A(1), A(2), A(3)); }
+
+// ------------------------------------------------------------ painting
+
+HLE_API("user32", GetDC, 1) { return win(A(0)) ? gdi::window_dc(A(0)) : 0; }
+
+HLE_API("user32", ReleaseDC, 2) { return 1; }
+
+HLE_API("user32", BeginPaint, 2) {
+	auto w = win(A(0));
+	if (!w) return 0;
+	const uint32_t ps = A(1);
+	const uint32_t hdc = gdi::window_dc(w->hwnd);
+	const Rect upd = w->has_update ? w->update : Rect{};
+	bool erased = false;
+	if (w->erase) erased = send(w->hwnd, WM_ERASEBKGND, hdc, 0) != 0;
+	std::memset(gm() + ps, 0, 64);
+	wr32(ps, hdc);
+	wr32(ps + 4, w->erase && !erased ? 1 : 0);
+	gdi::write_rect(ps + 8, upd);
+	w->has_update = false;
+	w->erase = false;
+	if (auto dc = gdi::get<gdi::DC>(hdc)) {
+		dc->paint_clip = true;
+		dc->paint_rect = upd;
+	}
+	return hdc;
+}
+
+HLE_API("user32", EndPaint, 2) {
+	if (auto dc = gdi::get<gdi::DC>(rd32(A(1)))) dc->paint_clip = false;
+	return 1;
+}
+
+HLE_API("user32", InvalidateRect, 3) {
+	const uint32_t hwnd = A(0), rp = A(1), erase = A(2);
+	std::lock_guard lk(g_lock);
+	const Rect r = rp ? gdi::read_rect(rp) : Rect{};
+	for (auto& [h, w] : g_windows) {
+		if (w->destroyed || (hwnd && h != hwnd)) continue;
+		invalidate(*w, rp ? &r : nullptr, erase != 0);
+	}
+	return 1;
+}
+
+// ------------------------------------------------------------ messages
+
+HLE_API("user32", PeekMessageA, 5) {
+	pump_host_events();
+	deliver_sent();
+	display::present();
+	Msg m;
+	if (!find_message(rc::current_thread_id(), A(1), A(2), A(3), A(4) & PM_REMOVE, &m)) {
+		// Polling loops must see time pass for their timers to ever fire.
+		clock::advance_us(100);
+		return 0;
+	}
+	if (A(4) & PM_REMOVE && (m.message == WM_KEYDOWN || m.message == WM_SYSKEYDOWN)) g_last_keydown = m;
+	write_msg(A(0), m);
+	return 1;
+}
+
+HLE_API("user32", WaitMessage, 0) {
+	const uint32_t tid = rc::current_thread_id();
+	for (;;) {
+		pump_host_events();
+		if (!g_sent.empty()) {
+			deliver_sent();
+			return 1;
+		}
+		Msg m;
+		if (find_message(tid, 0, 0, 0, false, &m)) return 1;
+		wait_for_input(tid);
+	}
+}
+
+HLE_API("user32", TranslateMessage, 1) {
+	const uint32_t p = A(0);
+	const uint32_t hwnd = rd32(p), msg = rd32(p + 4), vk = rd32(p + 8), lp = rd32(p + 12), time = rd32(p + 16);
+	if (msg == WM_KEYUP || msg == WM_SYSKEYUP) return 1;
+	if (msg != WM_KEYDOWN && msg != WM_SYSKEYDOWN) return 0;
+	// A key down from the host is translated with its own key and modifiers.
+	// One the game posted itself (it re-posts the key that closed a screen)
+	// is translated from its VK and the key state, as Windows does.
+	const Msg& k = g_last_keydown;
+	const bool host = k.scancode != SDL_SCANCODE_UNKNOWN && k.message == msg && k.wparam == vk && k.lparam == lp &&
+	                  k.time == time;
+	const uint32_t ch = host ? char_for(vk, k.scancode, k.mod) : char_for(vk, scancode_for_vk(vk), key_state_mod());
+	if (!ch) return 1;
+	std::lock_guard lk(g_lock);
+	g_queues[rc::current_thread_id()].posted.push_back(
+		Msg{hwnd, msg == WM_KEYDOWN ? WM_CHAR : WM_SYSCHAR, ch, lp, time});
+	return 1;
+}
+
+HLE_API("user32", DispatchMessageA, 1) {
+	const uint32_t p = A(0);
+	const uint32_t hwnd = rd32(p), msg = rd32(p + 4), wp = rd32(p + 8), lp = rd32(p + 12);
+	if (msg == WM_TIMER && lp) return rc::guest_call(lp, {hwnd, msg, wp, rd32(p + 16)});
+	auto w = win(hwnd);
+	if (!w) return 0;
+	return call_wndproc(*w, msg, wp, lp);
+}
+
+HLE_API("user32", PostMessageA, 4) {
+	// jgl broadcasts WM_FONTCHANGE after each of its 296 AddFontResourceA calls; no window cares.
+	if (A(0) == HWND_BROADCAST) return 1;
+	auto w = win(A(0));
+	if (!w) return 0;
+	post_message(*w, A(1), A(2), A(3));
+	return 1;
+}
+
+// --------------------------------------------------------------- timers
+
+HLE_API("user32", SetTimer, 4) {
+	const uint32_t hwnd = A(0), id = A(1), period = A(2), proc = A(3);
+	std::lock_guard lk(g_lock);
+	uint32_t tid = rc::current_thread_id();
+	if (auto w = win(hwnd)) tid = w->owner_tid;
+	const uint32_t real_id = hwnd ? id : g_next_timer_id++;
+	for (auto& t : g_timers) {
+		if (t.hwnd == hwnd && t.id == real_id) {
+			t.period = period;
+			t.proc = proc;
+			t.due = ticks_ms() + period;
+			return real_id ? real_id : 1;
+		}
+	}
+	g_timers.push_back(Timer{hwnd, real_id, period, proc, tid, ticks_ms() + period});
+	wake();
+	return real_id ? real_id : 1;
+}
+
+HLE_API("user32", KillTimer, 2) {
+	std::lock_guard lk(g_lock);
+	const auto n = g_timers.size();
+	g_timers.erase(std::remove_if(g_timers.begin(), g_timers.end(),
+	                              [&](const Timer& t) { return t.hwnd == A(0) && t.id == A(1); }),
+	               g_timers.end());
+	return n != g_timers.size();
+}
+
+// ---------------------------------------------------------------- input
+
+HLE_API("user32", GetKeyState, 1) {
+	const uint8_t s = g_keys[A(0) & 0xFF];
+	return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>((s & 0x80 ? 0xFF80 : 0) | (s & 1))));
+}
+
+HLE_API("user32", GetAsyncKeyState, 1) {
+	pump_host_events();
+	return (g_async_keys[A(0) & 0xFF] & 0x80) ? 0xFFFF8000u : 0;
+}
+
+HLE_API("user32", MapVirtualKeyA, 2) {
+	const uint32_t code = A(0), type = A(1);
+	if (type == 2) { // MAPVK_VK_TO_CHAR
+		if (code >= 'A' && code <= 'Z') return code;
+		if (code >= '0' && code <= '9') return code;
+		switch (code) {
+		case 0x20: return ' ';
+		case 0xBA: return ';';
+		case 0xBB: return '=';
+		case 0xBC: return ',';
+		case 0xBD: return '-';
+		case 0xBE: return '.';
+		case 0xBF: return '/';
+		case 0xC0: return '`';
+		case 0xDB: return '[';
+		case 0xDC: return '\\';
+		case 0xDD: return ']';
+		case 0xDE: return '\'';
+		case 0x08: return 8;
+		case 0x09: return 9;
+		case 0x0D: return 13;
+		case 0x1B: return 27;
+		}
+		return 0;
+	}
+	return 0;
+}
+
+HLE_API("user32", GetCursorPos, 1) {
+	pump_host_events();
+	wr32(A(0), static_cast<uint32_t>(g_mouse_x));
+	wr32(A(0) + 4, static_cast<uint32_t>(g_mouse_y));
+	return 1;
+}
+
+HLE_API("user32", ScreenToClient, 2) {
+	auto w = win(A(0));
+	if (!w) return 0;
+	wr32(A(1), rd32(A(1)) - static_cast<uint32_t>(w->x));
+	wr32(A(1) + 4, rd32(A(1) + 4) - static_cast<uint32_t>(w->y));
+	return 1;
+}
+
+HLE_API("user32", ClipCursor, 1) {
+	display::set_cursor_clip(A(0) != 0); // grabbed only while fullscreen
+	return 1;
+}
+
+HLE_API("user32", ReleaseCapture, 0) { return 1; }
+
+// --------------------------------------------------------------- cursor
+
+namespace {
+SDL_Cursor* system_cursor(uint32_t id) {
+	static std::map<uint32_t, SDL_Cursor*> cache;
+	if (auto it = cache.find(id); it != cache.end()) return it->second;
+	SDL_SystemCursor sc = SDL_SYSTEM_CURSOR_DEFAULT;
+	switch (id) {
+	case 32514: sc = SDL_SYSTEM_CURSOR_WAIT; break;     // IDC_WAIT
+	case 32513: sc = SDL_SYSTEM_CURSOR_TEXT; break;     // IDC_IBEAM
+	case 32515: sc = SDL_SYSTEM_CURSOR_CROSSHAIR; break;
+	case 32642: sc = SDL_SYSTEM_CURSOR_NWSE_RESIZE; break;
+	case 32643: sc = SDL_SYSTEM_CURSOR_NESW_RESIZE; break;
+	case 32644: sc = SDL_SYSTEM_CURSOR_EW_RESIZE; break;
+	case 32645: sc = SDL_SYSTEM_CURSOR_NS_RESIZE; break;
+	case 32648: sc = SDL_SYSTEM_CURSOR_NOT_ALLOWED; break;
+	case 32649: sc = SDL_SYSTEM_CURSOR_POINTER; break;
+	case 32650: sc = SDL_SYSTEM_CURSOR_PROGRESS; break;
+	}
+	return cache[id] = SDL_CreateSystemCursor(sc);
+}
+
+void update_cursor() {
+	if (!display::ready()) return;
+	const bool visible = g_cursor_count >= 0 && g_cursor != 0;
+	if (visible) {
+		if (SDL_Cursor* c = system_cursor(g_cursor - 0x00CC0000)) SDL_SetCursor(c);
+	}
+	display::set_cursor_visible(visible);
+}
+} // namespace
+
+HLE_API("user32", LoadCursorA, 2) {
+	// System cursors only (hInstance NULL); encode the IDC_ id in the handle.
+	return 0x00CC0000 + (A(1) < 0x10000 ? A(1) : 32512);
+}
+
+HLE_API("user32", SetCursor, 1) {
+	const uint32_t prev = g_cursor;
+	g_cursor = A(0);
+	update_cursor();
+	return prev;
+}
+
+HLE_API("user32", GetCursor, 0) { return g_cursor; }
+
+HLE_API("user32", ShowCursor, 1) {
+	g_cursor_count += A(0) ? 1 : -1;
+	update_cursor();
+	return static_cast<uint32_t>(g_cursor_count);
+}
+
+HLE_API("user32", LoadIconA, 2) { return 0x00CD0000 + (A(1) & 0xFFFF); }
+
+// ------------------------------------------------------------- metrics
+
+HLE_API("user32", GetSystemMetrics, 1) {
+	// The game reads the screen size before it creates its window.
+	if (!display::ready() && (A(0) == 0 || A(0) == 1)) display::init();
+	switch (A(0)) {
+	case 0: return display::current_mode().width;  // SM_CXSCREEN
+	case 1: return display::current_mode().height; // SM_CYSCREEN
+	case 3: return 17;                             // SM_CYHSCROLL
+	case 13: case 14: return 32;                   // SM_CXCURSOR / SM_CYCURSOR
+	case 23: return 0;                             // SM_SWAPBUTTON
+	}
+	rc::fatal("GetSystemMetrics(%u) not implemented", A(0));
+}
+
+// ---------------------------------------------------- display settings
+
+namespace {
+void write_devmode(uint32_t p, const display::Mode& m) {
+	const uint16_t size = rd16(p + 36) ? rd16(p + 36) : 156;
+	std::memset(gm() + p, 0, std::min<uint32_t>(size, 156));
+	rc::write_cstr(p, "Civ3 Remaster Display");
+	wr16(p + 32, 0x0401);
+	wr16(p + 36, 156);
+	wr32(p + 40, 0x5C0000); // DM_BITSPERPEL|DM_PELSWIDTH|DM_PELSHEIGHT|DM_DISPLAYFREQUENCY
+	wr32(p + 104, m.bpp);
+	wr32(p + 108, m.width);
+	wr32(p + 112, m.height);
+	wr32(p + 120, m.hz);
+}
+} // namespace
+
+HLE_API("user32", EnumDisplaySettingsA, 3) {
+	if (!display::ready()) display::init();
+	const uint32_t i = A(1), p = A(2);
+	if (i == 0xFFFFFFFF) { // ENUM_CURRENT_SETTINGS
+		write_devmode(p, display::current_mode());
+		return 1;
+	}
+	if (i == 0xFFFFFFFE) { // ENUM_REGISTRY_SETTINGS
+		write_devmode(p, display::desktop_mode());
+		return 1;
+	}
+	const auto& modes = display::modes();
+	if (i >= modes.size()) return 0;
+	write_devmode(p, modes[i]);
+	return 1;
+}
+
+HLE_API("user32", ChangeDisplaySettingsA, 2) {
+	const uint32_t p = A(0);
+	if (!p) {
+		display::restore_desktop_mode();
+		return 0;
+	}
+	if (rd16(p + 36) != 156) {
+		// The game "restores" a DEVMODE it never filled in on some paths.
+		display::restore_desktop_mode();
+		return 0;
+	}
+	const uint32_t fields = rd32(p + 40);
+	auto m = display::current_mode();
+	if (fields & 0x40000) m.bpp = rd32(p + 104);
+	if (fields & 0x80000) m.width = rd32(p + 108);
+	if (fields & 0x100000) m.height = rd32(p + 112);
+	if (fields & 0x400000) m.hz = rd32(p + 120);
+	return display::set_mode(m) ? 0 : static_cast<uint32_t>(-2); // DISP_CHANGE_BADMODE
+}
+
+// ---------------------------------------------------------- message box
+
+HLE_API("user32", MessageBoxA, 4) {
+	const std::string text = A(1) ? cstr(A(1)) : "", caption = A(2) ? cstr(A(2)) : "";
+	const uint32_t style = A(3);
+	RC_WARN("MessageBox \"%s\": %s", caption.c_str(), text.c_str());
+	// The game has no Steam to talk to; that complaint is expected.
+	if (text.find("Steam must be running") != std::string::npos) return IDOK;
+	// Buttons of the MB_OK .. MB_CANCELTRYCONTINUE styles, with the IDs they return.
+	static const std::vector<SDL_MessageBoxButtonData> kButtons[] = {
+		{{0, 1, "OK"}},
+		{{0, 1, "OK"}, {0, 2, "Cancel"}},
+		{{0, 3, "Abort"}, {0, 4, "Retry"}, {0, 5, "Ignore"}},
+		{{0, 6, "Yes"}, {0, 7, "No"}, {0, 2, "Cancel"}},
+		{{0, 6, "Yes"}, {0, 7, "No"}},
+		{{0, 4, "Retry"}, {0, 2, "Cancel"}},
+		{{0, 2, "Cancel"}, {0, 10, "Try Again"}, {0, 11, "Continue"}},
+	};
+	const uint32_t type = style & 0xF, def = (style >> 8) & 0xF;
+	if (type >= std::size(kButtons)) rc::fatal("MessageBoxA style %08x not implemented", style);
+	std::vector<SDL_MessageBoxButtonData> buttons = kButtons[type];
+	const int def_id = buttons[def < buttons.size() ? def : 0].buttonID;
+	// Escape (and closing the box) picks Cancel, or OK in a box that has
+	// nothing else; Windows offers neither in the other styles.
+	int esc_id = def_id;
+	for (auto& b : buttons) {
+		if (b.buttonID == def_id) b.flags |= SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT;
+		if (b.buttonID == 2 || type == 0) {
+			b.flags |= SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT;
+			esc_id = b.buttonID;
+		}
+	}
+	SDL_MessageBoxFlags flags = SDL_MESSAGEBOX_INFORMATION;
+	if ((style & 0xF0) == 0x10) flags = SDL_MESSAGEBOX_ERROR;        // MB_ICONHAND
+	else if ((style & 0xF0) == 0x30) flags = SDL_MESSAGEBOX_WARNING; // MB_ICONEXCLAMATION
+	const SDL_MessageBoxData box{flags, display::window(), caption.c_str(), text.c_str(),
+	                             static_cast<int>(buttons.size()), buttons.data(), nullptr};
+	int id = -1;
+	if (!SDL_ShowMessageBox(&box, &id)) {
+		RC_WARN("cannot show the message box (%s); answering %d", SDL_GetError(), def_id);
+		return static_cast<uint32_t>(def_id);
+	}
+	return static_cast<uint32_t>(id < 0 ? esc_id : id);
+}
+
+HLE_API("user32", MessageBeep, 1) { return 1; }
+
+// jgl's debug CRT formats its "second chance assertion" report with this.
+// Format language: printf's flags '-', '#' and '0', width, precision, the
+// 'h' and 'l' size prefixes and the types c d i u x X s; at most 1023
+// characters of output (Windows' 1024-byte buffer limit).
+HLE_CDECL("user32", wsprintfA) {
+	const std::string fmt = cstr(A(1));
+	std::string out;
+	int arg = 2;
+	for (size_t i = 0; i < fmt.size(); ++i) {
+		if (fmt[i] != '%') {
+			out += fmt[i];
+			continue;
+		}
+		std::string spec = "%";
+		while (++i < fmt.size() && std::strchr("-#0123456789.", fmt[i])) spec += fmt[i];
+		bool half = false;
+		if (i < fmt.size() && (fmt[i] == 'h' || fmt[i] == 'l')) half = fmt[i++] == 'h';
+		const char type = i < fmt.size() ? fmt[i] : '\0';
+		spec += type;
+		char buf[1100];
+		switch (type) {
+		case '%': out += '%'; continue;
+		case 's': {
+			const uint32_t s = A(arg++);
+			std::snprintf(buf, sizeof buf, spec.c_str(), s ? cstr(s).c_str() : "(null)");
+			break;
+		}
+		case 'c': std::snprintf(buf, sizeof buf, spec.c_str(), static_cast<int>(A(arg++) & 0xFF)); break;
+		case 'd':
+		case 'i': {
+			const uint32_t v = A(arg++);
+			std::snprintf(buf, sizeof buf, spec.c_str(), half ? static_cast<int16_t>(v) : static_cast<int32_t>(v));
+			break;
+		}
+		case 'u':
+		case 'x':
+		case 'X': {
+			const uint32_t v = A(arg++);
+			std::snprintf(buf, sizeof buf, spec.c_str(), half ? static_cast<uint16_t>(v) : v);
+			break;
+		}
+		default: rc::fatal("wsprintfA: unsupported format \"%s\"", fmt.c_str());
+		}
+		out += buf;
+	}
+	out.resize(std::min<size_t>(out.size(), 1023));
+	rc::write_cstr(A(0), out);
+	return static_cast<uint32_t>(out.size());
+}
+
+// ------------------------------------------------------------ clipboard
+//
+// The game only exchanges CF_TEXT, which is code page 1252; the host's
+// clipboard is UTF-8.
+
+HLE_API("user32", OpenClipboard, 1) { return 1; }
+HLE_API("user32", CloseClipboard, 0) { return 1; }
+HLE_API("user32", EmptyClipboard, 0) { return 1; }
+
+HLE_API("user32", SetClipboardData, 2) {
+	const uint32_t h = A(1);
+	if (!SDL_SetClipboardText(cp1252::to_utf8(rc::read_cstr(h, gsize(h))).c_str())) {
+		RC_WARN("SetClipboardData: %s", SDL_GetError());
+		return 0;
+	}
+	gfree(h); // the system owns the block once it is on the clipboard
+	return h;
+}
+
+HLE_API("user32", GetClipboardData, 1) {
+	// The previous text is the system's to free: the game copies it at once.
+	gfree(g_clipboard);
+	g_clipboard = 0;
+	if (!SDL_HasClipboardText()) return 0;
+	char* t = SDL_GetClipboardText();
+	g_clipboard = gstrdup(cp1252::from_utf8(t));
+	SDL_free(t);
+	return g_clipboard;
+}
+
+// ---------------------------------------------------------------- rects
+
+HLE_API("user32", SetRectEmpty, 1) {
+	gdi::write_rect(A(0), {});
+	return 1;
+}
+HLE_API("user32", IsRectEmpty, 1) { return gdi::read_rect(A(0)).empty() ? 1 : 0; }
+HLE_API("user32", EqualRect, 2) {
+	const Rect a = gdi::read_rect(A(0)), b = gdi::read_rect(A(1));
+	return a.left == b.left && a.top == b.top && a.right == b.right && a.bottom == b.bottom;
+}
+HLE_API("user32", IntersectRect, 3) {
+	const Rect a = gdi::read_rect(A(1)), b = gdi::read_rect(A(2));
+	const Rect r = a.intersect(b);
+	gdi::write_rect(A(0), r);
+	return r.empty() ? 0 : 1;
+}
+HLE_API("user32", UnionRect, 3) {
+	const Rect a = gdi::read_rect(A(1)), b = gdi::read_rect(A(2));
+	Rect r;
+	if (a.empty()) r = b.empty() ? Rect{} : b;
+	else if (b.empty()) r = a;
+	else r = {std::min(a.left, b.left), std::min(a.top, b.top), std::max(a.right, b.right), std::max(a.bottom, b.bottom)};
+	gdi::write_rect(A(0), r);
+	return r.empty() ? 0 : 1;
+}
+HLE_API("user32", OffsetRect, 3) {
+	Rect r = gdi::read_rect(A(0));
+	const int32_t dx = static_cast<int32_t>(A(1)), dy = static_cast<int32_t>(A(2));
+	r = {r.left + dx, r.top + dy, r.right + dx, r.bottom + dy};
+	gdi::write_rect(A(0), r);
+	return 1;
+}
+HLE_API("user32", InflateRect, 3) {
+	Rect r = gdi::read_rect(A(0));
+	const int32_t dx = static_cast<int32_t>(A(1)), dy = static_cast<int32_t>(A(2));
+	r = {r.left - dx, r.top - dy, r.right + dx, r.bottom + dy};
+	gdi::write_rect(A(0), r);
+	return 1;
+}
+HLE_API("user32", PtInRect, 3) {
+	const Rect r = gdi::read_rect(A(0));
+	const int32_t x = static_cast<int32_t>(A(1)), y = static_cast<int32_t>(A(2));
+	return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+}
+
+} // namespace hle::user

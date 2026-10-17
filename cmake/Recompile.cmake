@@ -1,0 +1,76 @@
+# Runs the static recompiler (tools/recomp) at configure time. The generated
+# C++ is derived from the user's own copy of the game, so it is never checked
+# in; it lands in the build tree and is regenerated when the recompiler, its
+# metadata or the input binary changes.
+set(RECOMP_DIR "${CMAKE_SOURCE_DIR}/tools")
+set(RECOMP_OUT "${CMAKE_BINARY_DIR}/gen")
+# The environment must match uv.lock: the decoder's version decides the output.
+find_program(UV uv REQUIRED)
+execute_process(COMMAND "${UV}" sync --project "${RECOMP_DIR}" --frozen --check --inexact
+	RESULT_VARIABLE uv_check OUTPUT_QUIET ERROR_QUIET)
+if(NOT uv_check EQUAL 0)
+	message(FATAL_ERROR "The recompiler's Python environment is missing or doesn't match tools/uv.lock. "
+		"Update it with:\n  uv sync --project tools --frozen")
+endif()
+set(RECOMP_PYTHON "${RECOMP_DIR}/.venv/bin/python")
+file(GLOB RECOMP_TOOL_SOURCES CONFIGURE_DEPENDS "${RECOMP_DIR}/recomp/*.py")
+# The decoder's version decides the output too.
+list(APPEND RECOMP_TOOL_SOURCES "${RECOMP_DIR}/uv.lock")
+
+function(recompile_module prefix input metadata)
+	set(out "${RECOMP_OUT}/${prefix}")
+	set(stamp "${out}/.stamp")
+	set(deps ${RECOMP_TOOL_SOURCES} "${metadata}" "${input}")
+	# The stamp holds the input's MD5, so switching installs regenerates even
+	# when the other install's files are older than the stamp.
+	file(MD5 "${input}" input_md5)
+	set(stale FALSE)
+	if(NOT EXISTS "${stamp}")
+		set(stale TRUE)
+	else()
+		file(READ "${stamp}" stamp_md5)
+		if(NOT stamp_md5 STREQUAL input_md5)
+			set(stale TRUE)
+		endif()
+		foreach(d ${deps})
+			if("${d}" IS_NEWER_THAN "${stamp}")
+				set(stale TRUE)
+			endif()
+		endforeach()
+	endif()
+	if(stale)
+		message(STATUS "Recompiling ${input}")
+		# Generate next to the output and copy only files whose contents
+		# changed, so a recompiler change rebuilds just the affected code.
+		set(tmp "${out}.new")
+		file(REMOVE_RECURSE "${tmp}")
+		execute_process(
+			COMMAND "${RECOMP_PYTHON}" -m recomp --input "${input}" --metadata "${metadata}"
+				--prefix ${prefix} --out "${tmp}"
+			WORKING_DIRECTORY "${RECOMP_DIR}"
+			RESULT_VARIABLE rv)
+		if(NOT rv EQUAL 0)
+			message(FATAL_ERROR "recompiling ${input} failed")
+		endif()
+		file(GLOB old_files "${out}/*")
+		foreach(f ${old_files})
+			get_filename_component(name "${f}" NAME)
+			if(NOT EXISTS "${tmp}/${name}")
+				file(REMOVE "${f}")
+			endif()
+		endforeach()
+		file(MAKE_DIRECTORY "${out}")
+		file(GLOB new_files "${tmp}/*")
+		foreach(f ${new_files})
+			get_filename_component(name "${f}" NAME)
+			file(COPY_FILE "${f}" "${out}/${name}" ONLY_IF_DIFFERENT)
+		endforeach()
+		file(REMOVE_RECURSE "${tmp}")
+		file(WRITE "${stamp}" "${input_md5}")
+	endif()
+	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${deps})
+	include("${out}/${prefix}_sources.cmake")
+	string(TOUPPER ${prefix} up)
+	set(${up}_GENERATED_SOURCES ${${up}_GENERATED_SOURCES} PARENT_SCOPE)
+	set(RECOMP_OUT "${RECOMP_OUT}" PARENT_SCOPE)
+endfunction()

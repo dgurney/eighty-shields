@@ -1,0 +1,900 @@
+// The virtual monitor and its presentation (see display.h).
+//
+// Presentation goes through a Presenter: SDL_GPU (Vulkan on Linux, Metal on
+// macOS) by default, SDL_Renderer when no GPU device or swapchain can be had.
+// Both upload only the damaged part of the screen and draw it scaled into the
+// window (letterboxed when keeping the aspect ratio); the layout and the mouse
+// mapping are shared.
+//
+// present() runs on the game's thread and must not block it. The SDL_GPU
+// path acquires swapchain images without waiting: when the GPU still has the
+// allowed number of frames in flight it gets no image, and the frame stays
+// pending for the next call. What the acquire can still wait for is the
+// presentation engine handing back an image, which FIFO ("vsync") does at
+// the compositor's pace; so vsync is mailbox (tear-free, never holds images
+// back) paced to the display's refresh rate, and FIFO only a fallback. Also
+// left: SDL recreating the swapchain inside the acquire (window resized, or
+// the compositor asking for it), which waits for our GPU work to finish.
+// SDL_Renderer cannot vsync without blocking, so it is only paced.
+
+#include "hle/display.h"
+
+#include "hle/config.h"
+#include "rc/runtime.h"
+
+#include "present_shaders.h"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <initializer_list>
+#include <memory>
+#include <mutex>
+
+namespace hle::display {
+
+namespace {
+
+using Clock = std::chrono::steady_clock;
+
+struct Rect {
+	int x = 0, y = 0, w = 0, h = 0;
+};
+
+enum class Result {
+	presented,
+	busy,   // nothing presented, nothing wrong: try again later
+	failed, // nothing presented, error logged
+};
+
+// Gets the screen into the window. present() and capture() take the damaged
+// rectangle of the screen, if any, to upload first.
+class Presenter {
+public:
+	virtual ~Presenter() = default;
+	// The screen changed size (display mode switch). Contents are undefined
+	// until the next upload.
+	virtual void resize_screen(uint32_t w, uint32_t h) = 0;
+	// Draws into the window. Does not wait for vblank or for frames in flight
+	// (docs/presentation.md lists the stalls that remain).
+	virtual Result present(const Rect* damage) = 0;
+	// Draws into an offscreen w x h image and reads it back, waiting for the
+	// GPU (debugging only). Null on failure, with the SDL error set.
+	virtual SDL_Surface* capture(int w, int h, const Rect* damage) = 0;
+	// Whether presents are paced to the refresh rate (the VSync setting).
+	virtual bool vsync() const = 0;
+};
+
+std::recursive_mutex g_lock;
+SDL_Window* g_window = nullptr;
+std::unique_ptr<Presenter> g_presenter;
+bool g_ready = false;
+bool g_shown = false;
+bool g_fullscreen = false;
+bool g_clip_wanted = false; // ClipCursor; the mouse is grabbed only while fullscreen
+bool g_alt_enter = false;   // the Return of an Alt+Enter is down
+bool g_hidden = false;      // nothing presented while hidden, minimized or occluded
+
+Mode g_desktop;
+Mode g_mode;
+std::vector<Mode> g_modes;
+std::vector<uint32_t> g_screen;
+// Screen damage not presented yet, and whether the window needs drawing even
+// without it (resize, expose).
+bool g_dirty = false;
+int g_dirty_x0 = 0, g_dirty_y0 = 0, g_dirty_x1 = 0, g_dirty_y1 = 0;
+bool g_redraw = false;
+Clock::time_point g_last_present;
+Clock::duration g_min_interval{}; // fps cap and vsync pacing
+
+// How long present() takes when it reaches the presenter; logged at debug
+// level to check that it does not block.
+struct Stats {
+	Clock::time_point since;
+	uint32_t frames = 0, busy = 0;
+	Clock::duration total{}, worst{};
+} g_stats;
+
+// Where the screen goes in an output of ow x oh pixels.
+Rect layout(int ow, int oh) {
+	const Config& cfg = config();
+	const int sw = static_cast<int>(g_mode.width), sh = static_cast<int>(g_mode.height);
+	if (ow <= 0 || oh <= 0 || sw <= 0 || sh <= 0) return {};
+	double kx = static_cast<double>(ow) / sw, ky = static_cast<double>(oh) / sh;
+	if (cfg.keep_aspect) kx = ky = std::min(kx, ky);
+	if (cfg.integer_scale) {
+		// Whole multiples when the output is large enough, else plain downscaling.
+		if (kx >= 1) kx = std::floor(kx);
+		if (ky >= 1) ky = std::floor(ky);
+	} else if (!cfg.keep_aspect) {
+		return {0, 0, ow, oh};
+	}
+	const int w = std::min(ow, static_cast<int>(std::lround(sw * kx)));
+	const int h = std::min(oh, static_cast<int>(std::lround(sh * ky)));
+	return {(ow - w) / 2, (oh - h) / 2, w, h};
+}
+
+Rect damage_rect() { return {g_dirty_x0, g_dirty_y0, g_dirty_x1 - g_dirty_x0, g_dirty_y1 - g_dirty_y0}; }
+
+// Window coordinates to output pixels, per axis.
+void pixel_ratio(float* kx, float* ky, int* pw, int* ph) {
+	int ww = 0, wh = 0;
+	*pw = *ph = 0;
+	if (g_window) {
+		SDL_GetWindowSize(g_window, &ww, &wh);
+		SDL_GetWindowSizeInPixels(g_window, pw, ph);
+	}
+	*kx = ww > 0 ? static_cast<float>(*pw) / ww : 1.0f;
+	*ky = wh > 0 ? static_cast<float>(*ph) / wh : 1.0f;
+}
+
+void update_pacing() {
+	Clock::duration d{};
+	if (config().fps_cap > 0) d = std::chrono::nanoseconds(1000000000LL / config().fps_cap);
+	if (g_presenter && g_presenter->vsync()) {
+		double hz = 60;
+		if (const SDL_DisplayMode* m = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(g_window))) {
+			if (m->refresh_rate_numerator > 0 && m->refresh_rate_denominator > 0)
+				hz = static_cast<double>(m->refresh_rate_numerator) / m->refresh_rate_denominator;
+			else if (m->refresh_rate > 0)
+				hz = m->refresh_rate;
+		}
+		d = std::max<Clock::duration>(d, std::chrono::nanoseconds(std::llround(1e9 / hz)));
+	}
+	if (d != g_min_interval) {
+		if (d.count()) RC_INFO("presentation paced to %.2f Hz", 1.0 / std::chrono::duration<double>(d).count());
+		else RC_INFO("presentation not paced");
+	}
+	g_min_interval = d;
+}
+
+void note_present(Clock::time_point start, Result res) {
+	if (!rc::log_enabled(rc::LogLevel::debug)) return;
+	const auto now = Clock::now();
+	Stats& s = g_stats;
+	if (s.since == Clock::time_point{}) s.since = start;
+	++(res == Result::presented ? s.frames : s.busy);
+	s.total += now - start;
+	s.worst = std::max(s.worst, now - start);
+	if (now - s.since < std::chrono::seconds(5)) return;
+	using ms = std::chrono::duration<double, std::milli>;
+	const uint32_t calls = s.frames + s.busy;
+	RC_DEBUG("present: %u frames, %u retries in %.1f s; present() avg %.3f ms, max %.3f ms", s.frames, s.busy,
+	         std::chrono::duration<double>(now - s.since).count(), ms(s.total).count() / std::max(calls, 1u),
+	         ms(s.worst).count());
+	s = Stats{now};
+}
+
+// ---------------------------------------------------------------- SDL_GPU
+
+const char* present_mode_name(SDL_GPUPresentMode m) {
+	switch (m) {
+	case SDL_GPU_PRESENTMODE_VSYNC: return "vsync";
+	case SDL_GPU_PRESENTMODE_MAILBOX: return "mailbox";
+	case SDL_GPU_PRESENTMODE_IMMEDIATE: return "immediate";
+	}
+	return "?";
+}
+
+// The fragment shader's uniforms (std140; see shaders/present.frag).
+struct ShaderParams {
+	int32_t dest[4]; // destination rectangle in the target: x, y, width, height
+	int32_t mode[4]; // screen width, height; filter (0 nearest, 1 linear, 2 sharp bilinear)
+};
+
+class GpuPresenter final : public Presenter {
+public:
+	static std::unique_ptr<Presenter> create(SDL_Window* window) {
+		auto p = std::make_unique<GpuPresenter>();
+		if (!p->init(window)) return nullptr;
+		return p;
+	}
+
+	~GpuPresenter() override {
+		if (!dev_) return;
+		if (screen_) SDL_ReleaseGPUTexture(dev_, screen_);
+		if (upload_) SDL_ReleaseGPUTransferBuffer(dev_, upload_);
+		if (sampler_) SDL_ReleaseGPUSampler(dev_, sampler_);
+		if (pipeline_) SDL_ReleaseGPUGraphicsPipeline(dev_, pipeline_);
+		if (window_) SDL_ReleaseWindowFromGPUDevice(dev_, window_);
+		SDL_DestroyGPUDevice(dev_);
+	}
+
+	void resize_screen(uint32_t w, uint32_t h) override {
+		if (screen_) SDL_ReleaseGPUTexture(dev_, screen_);
+		if (upload_) SDL_ReleaseGPUTransferBuffer(dev_, upload_);
+		// 0x00RRGGBB little-endian is B, G, R, X in memory.
+		SDL_GPUTextureCreateInfo ti{};
+		ti.type = SDL_GPU_TEXTURETYPE_2D;
+		ti.format = SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM;
+		ti.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+		ti.width = w;
+		ti.height = h;
+		ti.layer_count_or_depth = 1;
+		ti.num_levels = 1;
+		screen_ = SDL_CreateGPUTexture(dev_, &ti);
+		// Large enough for a full-screen upload.
+		SDL_GPUTransferBufferCreateInfo bi{};
+		bi.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+		bi.size = w * h * 4;
+		upload_ = SDL_CreateGPUTransferBuffer(dev_, &bi);
+		if (!screen_ || !upload_) rc::fatal("SDL_GPU screen texture %ux%u: %s", w, h, SDL_GetError());
+		screen_w_ = w;
+		screen_h_ = h;
+	}
+
+	Result present(const Rect* damage) override {
+		const auto t0 = Clock::now();
+		SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(dev_);
+		if (!cmd) return fail("SDL_AcquireGPUCommandBuffer");
+		// Does not wait: with all allowed frames still in flight (or the window
+		// minimized, or its swapchain out of date) the texture is null.
+		SDL_GPUTexture* target = nullptr;
+		Uint32 tw = 0, th = 0;
+		if (!SDL_AcquireGPUSwapchainTexture(cmd, window_, &target, &tw, &th)) {
+			SDL_CancelGPUCommandBuffer(cmd);
+			return fail("SDL_AcquireGPUSwapchainTexture");
+		}
+		if (!target) {
+			SDL_CancelGPUCommandBuffer(cmd);
+			return Result::busy;
+		}
+		const auto t1 = Clock::now();
+		if (damage) upload(cmd, *damage);
+		const auto t2 = Clock::now();
+		draw(cmd, target, static_cast<int>(tw), static_cast<int>(th));
+		if (!SDL_SubmitGPUCommandBuffer(cmd)) return fail("SDL_SubmitGPUCommandBuffer");
+		const auto t3 = Clock::now();
+		// Where a slow present spent its time. The acquire can still stall
+		// when SDL recreates the swapchain (resize, or a compositor change
+		// reported as suboptimal) or the compositor holds on to every image.
+		if (t3 - t0 > std::chrono::milliseconds(4) && rc::log_enabled(rc::LogLevel::debug)) {
+			using ms = std::chrono::duration<double, std::milli>;
+			RC_DEBUG("present took %.2f ms: acquire %.2f, upload %.2f (%dx%d), draw and submit %.2f",
+			         ms(t3 - t0).count(), ms(t1 - t0).count(), ms(t2 - t1).count(), damage ? damage->w : 0,
+			         damage ? damage->h : 0, ms(t3 - t2).count());
+		}
+		return Result::presented;
+	}
+
+	SDL_Surface* capture(int w, int h, const Rect* damage) override {
+		// Same format as the swapchain, so the same pipeline draws it.
+		SDL_GPUTextureCreateInfo ti{};
+		ti.type = SDL_GPU_TEXTURETYPE_2D;
+		ti.format = format_;
+		ti.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+		ti.width = static_cast<Uint32>(w);
+		ti.height = static_cast<Uint32>(h);
+		ti.layer_count_or_depth = 1;
+		ti.num_levels = 1;
+		SDL_GPUTexture* tex = SDL_CreateGPUTexture(dev_, &ti);
+		SDL_GPUTransferBufferCreateInfo bi{};
+		bi.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+		bi.size = static_cast<Uint32>(w) * static_cast<Uint32>(h) * 4;
+		SDL_GPUTransferBuffer* tb = SDL_CreateGPUTransferBuffer(dev_, &bi);
+		SDL_GPUCommandBuffer* cmd = tex && tb ? SDL_AcquireGPUCommandBuffer(dev_) : nullptr;
+		bool ok = cmd != nullptr;
+		if (ok) {
+			if (damage) upload(cmd, *damage);
+			draw(cmd, tex, w, h);
+			SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+			SDL_GPUTextureRegion src{};
+			src.texture = tex;
+			src.w = static_cast<Uint32>(w);
+			src.h = static_cast<Uint32>(h);
+			src.d = 1;
+			SDL_GPUTextureTransferInfo dst{};
+			dst.transfer_buffer = tb;
+			dst.pixels_per_row = static_cast<Uint32>(w);
+			dst.rows_per_layer = static_cast<Uint32>(h);
+			SDL_DownloadFromGPUTexture(copy, &src, &dst);
+			SDL_EndGPUCopyPass(copy);
+			SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+			ok = fence && SDL_WaitForGPUFences(dev_, true, &fence, 1);
+			if (fence) SDL_ReleaseGPUFence(dev_, fence);
+		}
+		SDL_Surface* out = nullptr;
+		if (void* p = ok ? SDL_MapGPUTransferBuffer(dev_, tb, false) : nullptr) {
+			// An SDR swapchain is B8G8R8A8_UNORM or R8G8B8A8_UNORM.
+			const SDL_PixelFormat fmt =
+			    format_ == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM ? SDL_PIXELFORMAT_BGRX32 : SDL_PIXELFORMAT_RGBX32;
+			if (SDL_Surface* mapped = SDL_CreateSurfaceFrom(w, h, fmt, p, w * 4)) {
+				out = SDL_DuplicateSurface(mapped);
+				SDL_DestroySurface(mapped);
+			}
+			SDL_UnmapGPUTransferBuffer(dev_, tb);
+		}
+		if (tb) SDL_ReleaseGPUTransferBuffer(dev_, tb);
+		if (tex) SDL_ReleaseGPUTexture(dev_, tex);
+		return out;
+	}
+
+	// FIFO always; other modes when the VSync setting asks for it.
+	bool vsync() const override { return mode_ == SDL_GPU_PRESENTMODE_VSYNC || config().vsync; }
+
+private:
+	bool init(SDL_Window* window) {
+		const Config& cfg = config();
+		SDL_PropertiesID props = SDL_CreateProperties();
+		SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
+		SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, true);
+		// One textured triangle per frame: on hybrid laptops the integrated
+		// GPU, which usually drives the display, is plenty.
+		SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_PREFERLOWPOWER_BOOLEAN, true);
+		SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, std::getenv("CIV3R_GPU_DEBUG") != nullptr);
+		if (!cfg.gpu_driver.empty()) SDL_SetStringProperty(props, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, cfg.gpu_driver.c_str());
+		dev_ = SDL_CreateGPUDeviceWithProperties(props);
+		SDL_DestroyProperties(props);
+		if (!dev_) {
+			RC_WARN("SDL_GPU: no device: %s", SDL_GetError());
+			return false;
+		}
+		// Must come before claiming the window: the swapchain gets at least
+		// this many images, so one is free while the others are queued or
+		// on screen.
+		SDL_SetGPUAllowedFramesInFlight(dev_, static_cast<Uint32>(cfg.frames_in_flight));
+		if (!SDL_ClaimWindowForGPUDevice(dev_, window)) {
+			RC_WARN("SDL_GPU: cannot present to the window: %s", SDL_GetError());
+			return false;
+		}
+		window_ = window;
+
+		// VSync means no tearing and at most one frame per refresh (the pacing
+		// in present()). Mailbox gives that without the presentation engine
+		// ever holding back swapchain images. With FIFO ("vsync") a compositor
+		// that takes frames more slowly than the refresh rate (it throttles
+		// windows, or is busy) makes the acquire wait for an image, inside
+		// SDL, so FIFO is only the fallback. Without vsync: mailbox if
+		// possible, else immediate.
+		const auto first_supported = [&](std::initializer_list<SDL_GPUPresentMode> modes) {
+			for (SDL_GPUPresentMode m : modes)
+				if (SDL_WindowSupportsGPUPresentMode(dev_, window, m)) return m;
+			return SDL_GPU_PRESENTMODE_VSYNC; // always supported
+		};
+		SDL_GPUPresentMode mode = SDL_GPU_PRESENTMODE_VSYNC;
+		switch (cfg.present_mode) {
+		case PresentMode::automatic:
+			mode = cfg.vsync ? first_supported({SDL_GPU_PRESENTMODE_MAILBOX})
+			                 : first_supported({SDL_GPU_PRESENTMODE_MAILBOX, SDL_GPU_PRESENTMODE_IMMEDIATE});
+			break;
+		case PresentMode::vsync: mode = SDL_GPU_PRESENTMODE_VSYNC; break;
+		case PresentMode::mailbox: mode = first_supported({SDL_GPU_PRESENTMODE_MAILBOX}); break;
+		case PresentMode::immediate:
+			mode = first_supported({SDL_GPU_PRESENTMODE_IMMEDIATE, SDL_GPU_PRESENTMODE_MAILBOX});
+			break;
+		}
+		if (!SDL_SetGPUSwapchainParameters(dev_, window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode)) {
+			RC_WARN("SDL_GPU: present mode %s: %s", present_mode_name(mode), SDL_GetError());
+			mode = SDL_GPU_PRESENTMODE_VSYNC;
+		}
+		mode_ = mode;
+		format_ = SDL_GetGPUSwapchainTextureFormat(dev_, window);
+
+		SDL_GPUShader* vs = shader(SDL_GPU_SHADERSTAGE_VERTEX);
+		SDL_GPUShader* fs = shader(SDL_GPU_SHADERSTAGE_FRAGMENT);
+		if (vs && fs) {
+			SDL_GPUColorTargetDescription target{};
+			target.format = format_;
+			SDL_GPUGraphicsPipelineCreateInfo pi{};
+			pi.vertex_shader = vs;
+			pi.fragment_shader = fs;
+			pi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+			pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+			pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+			pi.target_info.color_target_descriptions = &target;
+			pi.target_info.num_color_targets = 1;
+			pipeline_ = SDL_CreateGPUGraphicsPipeline(dev_, &pi);
+		}
+		if (vs) SDL_ReleaseGPUShader(dev_, vs);
+		if (fs) SDL_ReleaseGPUShader(dev_, fs);
+		if (!pipeline_) {
+			RC_WARN("SDL_GPU: presentation pipeline: %s", SDL_GetError());
+			return false;
+		}
+
+		// Linear and sharp bilinear sample through it; nearest reads texels.
+		SDL_GPUSamplerCreateInfo si{};
+		si.min_filter = si.mag_filter = SDL_GPU_FILTER_LINEAR;
+		si.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+		si.address_mode_u = si.address_mode_v = si.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+		sampler_ = SDL_CreateGPUSampler(dev_, &si);
+		if (!sampler_) {
+			RC_WARN("SDL_GPU: sampler: %s", SDL_GetError());
+			return false;
+		}
+
+		const SDL_PropertiesID info = SDL_GetGPUDeviceProperties(dev_);
+		RC_INFO("presentation: SDL_GPU %s on %s (%s %s), present mode %s, %d frames in flight",
+		        SDL_GetGPUDeviceDriver(dev_), SDL_GetStringProperty(info, SDL_PROP_GPU_DEVICE_NAME_STRING, "?"),
+		        SDL_GetStringProperty(info, SDL_PROP_GPU_DEVICE_DRIVER_NAME_STRING, "?"),
+		        SDL_GetStringProperty(info, SDL_PROP_GPU_DEVICE_DRIVER_VERSION_STRING, ""), present_mode_name(mode_),
+		        cfg.frames_in_flight);
+		return true;
+	}
+
+	SDL_GPUShader* shader(SDL_GPUShaderStage stage) {
+		const bool vertex = stage == SDL_GPU_SHADERSTAGE_VERTEX;
+		const SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(dev_);
+		SDL_GPUShaderCreateInfo info{};
+		if (formats & SDL_GPU_SHADERFORMAT_SPIRV) {
+			info.code = vertex ? present_vert_spv : present_frag_spv;
+			info.code_size = vertex ? present_vert_spv_size : present_frag_spv_size;
+			info.entrypoint = "main";
+			info.format = SDL_GPU_SHADERFORMAT_SPIRV;
+		} else if (formats & SDL_GPU_SHADERFORMAT_MSL) {
+			info.code = present_msl;
+			info.code_size = present_msl_size;
+			info.entrypoint = vertex ? "present_vs" : "present_fs";
+			info.format = SDL_GPU_SHADERFORMAT_MSL;
+		} else {
+			SDL_SetError("no shaders for this GPU driver");
+			return nullptr;
+		}
+		info.stage = stage;
+		info.num_samplers = vertex ? 0 : 1;
+		info.num_uniform_buffers = vertex ? 0 : 1;
+		return SDL_CreateGPUShader(dev_, &info);
+	}
+
+	// Copies the damaged rectangle of the screen into the texture.
+	void upload(SDL_GPUCommandBuffer* cmd, const Rect& r) {
+		// Cycling gives a fresh buffer if an earlier upload is still in flight,
+		// instead of waiting for it.
+		auto* dst = static_cast<uint8_t*>(SDL_MapGPUTransferBuffer(dev_, upload_, true));
+		// Out of memory or a lost device: nothing later could be shown either.
+		if (!dst) rc::fatal("SDL_MapGPUTransferBuffer: %s", SDL_GetError());
+		const size_t row = static_cast<size_t>(r.w) * 4;
+		for (int y = 0; y < r.h; ++y)
+			std::memcpy(dst + y * row, g_screen.data() + static_cast<size_t>(r.y + y) * screen_w_ + r.x, row);
+		SDL_UnmapGPUTransferBuffer(dev_, upload_);
+		SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+		SDL_GPUTextureTransferInfo src{};
+		src.transfer_buffer = upload_;
+		src.pixels_per_row = static_cast<Uint32>(r.w);
+		src.rows_per_layer = static_cast<Uint32>(r.h);
+		SDL_GPUTextureRegion region{};
+		region.texture = screen_;
+		region.x = static_cast<Uint32>(r.x);
+		region.y = static_cast<Uint32>(r.y);
+		region.w = static_cast<Uint32>(r.w);
+		region.h = static_cast<Uint32>(r.h);
+		region.d = 1;
+		// No cycling: the rest of the texture must stay.
+		SDL_UploadToGPUTexture(copy, &src, &region, false);
+		SDL_EndGPUCopyPass(copy);
+	}
+
+	// Clears `target` (w x h pixels) to black and draws the screen into it.
+	void draw(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, int w, int h) {
+		SDL_GPUColorTargetInfo ct{};
+		ct.texture = target;
+		ct.clear_color = {0, 0, 0, 1};
+		ct.load_op = SDL_GPU_LOADOP_CLEAR;
+		ct.store_op = SDL_GPU_STOREOP_STORE;
+		SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &ct, 1, nullptr);
+		const Rect r = layout(w, h);
+		if (r.w > 0 && r.h > 0) {
+			const SDL_GPUViewport vp{static_cast<float>(r.x), static_cast<float>(r.y), static_cast<float>(r.w),
+			                         static_cast<float>(r.h), 0, 1};
+			SDL_SetGPUViewport(pass, &vp);
+			const SDL_Rect scissor{r.x, r.y, r.w, r.h};
+			SDL_SetGPUScissor(pass, &scissor);
+			SDL_BindGPUGraphicsPipeline(pass, pipeline_);
+			const SDL_GPUTextureSamplerBinding binding{screen_, sampler_};
+			SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+			int32_t filter = 2;
+			switch (config().filter) {
+			case ScaleFilter::nearest: filter = 0; break;
+			case ScaleFilter::linear: filter = 1; break;
+			case ScaleFilter::pixelart: filter = 2; break;
+			}
+			const ShaderParams params{{r.x, r.y, r.w, r.h},
+			                          {static_cast<int32_t>(screen_w_), static_cast<int32_t>(screen_h_), filter, 0}};
+			SDL_PushGPUFragmentUniformData(cmd, 0, &params, sizeof params);
+			SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+		}
+		SDL_EndGPURenderPass(pass);
+	}
+
+	Result fail(const char* what) {
+		// Only the first few are logged; the frame is retried regardless.
+		if (failures_++ < 8) RC_WARN("%s: %s", what, SDL_GetError());
+		return Result::failed;
+	}
+
+	SDL_GPUDevice* dev_ = nullptr;
+	SDL_Window* window_ = nullptr; // claimed
+	SDL_GPUGraphicsPipeline* pipeline_ = nullptr;
+	SDL_GPUSampler* sampler_ = nullptr;
+	SDL_GPUTexture* screen_ = nullptr;
+	SDL_GPUTransferBuffer* upload_ = nullptr;
+	uint32_t screen_w_ = 0, screen_h_ = 0;
+	SDL_GPUTextureFormat format_ = SDL_GPU_TEXTUREFORMAT_INVALID;
+	SDL_GPUPresentMode mode_ = SDL_GPU_PRESENTMODE_VSYNC;
+	uint32_t failures_ = 0;
+};
+
+// ------------------------------------------------------------ SDL_Renderer
+
+// The fallback when SDL_GPU is unavailable (no Vulkan driver, for example).
+class RendererPresenter final : public Presenter {
+public:
+	static std::unique_ptr<Presenter> create(SDL_Window* window) {
+		SDL_SetHint(SDL_HINT_RENDER_DRIVER, "vulkan,metal,direct3d12,opengl,software");
+		SDL_Renderer* r = SDL_CreateRenderer(window, nullptr);
+		if (!r) {
+			RC_WARN("SDL_CreateRenderer: %s", SDL_GetError());
+			return nullptr;
+		}
+		// Waiting for vblank in SDL_RenderPresent would block the game thread;
+		// with VSync presents are paced to the refresh rate instead.
+		SDL_SetRenderVSync(r, SDL_RENDERER_VSYNC_DISABLED);
+		RC_INFO("presentation: SDL_Renderer %s, vsync %s", SDL_GetRendererName(r),
+		        config().vsync ? "paced (no waiting for vblank)" : "off");
+		auto p = std::make_unique<RendererPresenter>();
+		p->renderer_ = r;
+		return p;
+	}
+
+	~RendererPresenter() override {
+		if (texture_) SDL_DestroyTexture(texture_);
+		if (renderer_) SDL_DestroyRenderer(renderer_);
+	}
+
+	void resize_screen(uint32_t w, uint32_t h) override {
+		if (texture_) SDL_DestroyTexture(texture_);
+		texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING,
+		                             static_cast<int>(w), static_cast<int>(h));
+		if (!texture_) rc::fatal("SDL_CreateTexture: %s", SDL_GetError());
+		SDL_ScaleMode sm = SDL_SCALEMODE_PIXELART;
+		switch (config().filter) {
+		case ScaleFilter::nearest: sm = SDL_SCALEMODE_NEAREST; break;
+		case ScaleFilter::linear: sm = SDL_SCALEMODE_LINEAR; break;
+		case ScaleFilter::pixelart: sm = SDL_SCALEMODE_PIXELART; break;
+		}
+		SDL_SetTextureScaleMode(texture_, sm);
+		screen_w_ = w;
+	}
+
+	Result present(const Rect* damage) override {
+		if (damage) upload(*damage);
+		int w = 0, h = 0;
+		SDL_GetCurrentRenderOutputSize(renderer_, &w, &h);
+		draw(w, h);
+		SDL_RenderPresent(renderer_);
+		return Result::presented;
+	}
+
+	SDL_Surface* capture(int w, int h, const Rect* damage) override {
+		if (damage) upload(*damage);
+		SDL_Texture* target = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_TARGET, w, h);
+		if (!target) return nullptr;
+		SDL_SetRenderTarget(renderer_, target);
+		draw(w, h);
+		SDL_Surface* shot = SDL_RenderReadPixels(renderer_, nullptr);
+		SDL_SetRenderTarget(renderer_, nullptr);
+		SDL_DestroyTexture(target);
+		return shot;
+	}
+
+	bool vsync() const override { return config().vsync; }
+
+private:
+	void upload(const Rect& r) {
+		const SDL_Rect sr{r.x, r.y, r.w, r.h};
+		SDL_UpdateTexture(texture_, &sr, g_screen.data() + static_cast<size_t>(r.y) * screen_w_ + r.x,
+		                  static_cast<int>(screen_w_ * 4));
+	}
+
+	void draw(int w, int h) {
+		SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
+		SDL_RenderClear(renderer_);
+		const Rect r = layout(w, h);
+		const SDL_FRect dst{static_cast<float>(r.x), static_cast<float>(r.y), static_cast<float>(r.w),
+		                    static_cast<float>(r.h)};
+		SDL_RenderTexture(renderer_, texture_, nullptr, &dst);
+	}
+
+	SDL_Renderer* renderer_ = nullptr;
+	SDL_Texture* texture_ = nullptr;
+	uint32_t screen_w_ = 0;
+};
+
+std::unique_ptr<Presenter> create_presenter(SDL_Window* window) {
+	const PresentBackend backend = config().backend;
+	if (backend != PresentBackend::renderer) {
+		if (auto p = GpuPresenter::create(window)) return p;
+		if (backend == PresentBackend::gpu) rc::fatal("SDL_GPU presentation unavailable (Backend=gpu)");
+		RC_WARN("SDL_GPU unavailable; presenting with SDL_Renderer");
+	}
+	if (auto p = RendererPresenter::create(window)) return p;
+	rc::fatal("no way to present to the window");
+}
+
+void resize_screen() {
+	g_screen.assign(static_cast<size_t>(g_mode.width) * g_mode.height, 0);
+	if (g_presenter) g_presenter->resize_screen(g_mode.width, g_mode.height);
+	g_dirty = true;
+	g_dirty_x0 = g_dirty_y0 = 0;
+	g_dirty_x1 = static_cast<int>(g_mode.width);
+	g_dirty_y1 = static_cast<int>(g_mode.height);
+}
+
+} // namespace
+
+void init() {
+	std::lock_guard lk(g_lock);
+	if (g_ready) return;
+	const Config& cfg = config();
+
+	// The desktop in window coordinates: scaled desktops (Wayland, macOS)
+	// report their logical size, with the pixel density on the side.
+	const SDL_DisplayID disp = SDL_GetPrimaryDisplay();
+	const SDL_DisplayMode* dm = SDL_GetDesktopDisplayMode(disp);
+	const int desk_w = dm ? dm->w : 1920, desk_h = dm ? dm->h : 1080;
+	const float desk_density = dm && dm->pixel_density > 0 ? dm->pixel_density : 1.0f;
+
+	int win_w = cfg.window_width, win_h = cfg.window_height;
+	if (win_w <= 0 || win_h <= 0) {
+		// Largest window that fits comfortably on the desktop.
+		win_w = static_cast<int>(desk_w * 0.85f);
+		win_h = static_cast<int>(desk_h * 0.85f);
+	}
+	// That is also the size to return to when leaving fullscreen. Without a
+	// fullscreen mode set, SDL's fullscreen is borderless at the desktop mode.
+	SDL_WindowFlags flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE;
+	if (cfg.high_dpi) flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+	if (cfg.fullscreen) flags |= SDL_WINDOW_FULLSCREEN;
+	g_window = SDL_CreateWindow("Civilization III", win_w, win_h, flags);
+	if (!g_window) rc::fatal("SDL_CreateWindow: %s", SDL_GetError());
+	g_fullscreen = cfg.fullscreen;
+	g_presenter = create_presenter(g_window);
+
+	// Game resolution: explicit, or the window's pixel size (the desktop's,
+	// fullscreen) divided by the UI scale (by default the desktop's scale
+	// factor, so the game's 2D art keeps its intended physical size on HiDPI
+	// screens).
+	int pw = 0, ph = 0;
+	if (cfg.fullscreen) {
+		const float d = cfg.high_dpi ? desk_density : 1.0f;
+		pw = static_cast<int>(std::lround(desk_w * d));
+		ph = static_cast<int>(std::lround(desk_h * d));
+	} else {
+		SDL_GetWindowSizeInPixels(g_window, &pw, &ph);
+	}
+	const float scale = cfg.scale > 0 ? static_cast<float>(cfg.scale) : std::max(1.0f, SDL_GetWindowDisplayScale(g_window));
+	uint32_t gw = cfg.game_width > 0 ? static_cast<uint32_t>(cfg.game_width) : static_cast<uint32_t>(std::lround(pw / scale));
+	uint32_t gh = cfg.game_height > 0 ? static_cast<uint32_t>(cfg.game_height) : static_cast<uint32_t>(std::lround(ph / scale));
+	// The game's screens are laid out for at least 1024x768.
+	if ((cfg.game_width > 0 && gw < 1024) || (cfg.game_height > 0 && gh < 768))
+		RC_WARN("GameWidth/GameHeight %ux%u raised to the minimum of 1024x768", gw, gh);
+	gw = std::max<uint32_t>(gw, 1024);
+	gh = std::max<uint32_t>(gh, 768);
+	g_desktop = {gw, gh, 32, 60};
+	g_mode = g_desktop;
+	RC_INFO("window %dx%d px%s (density %.2f, scale %.2f); game resolution %ux%u", pw, ph,
+	        cfg.fullscreen ? " fullscreen" : "", SDL_GetWindowPixelDensity(g_window), scale, gw, gh);
+
+	// Modes offered to the game: the "desktop" plus the classic Civ3 modes
+	// and 640x480 for the intro movie, in 16 and 32 bpp.
+	const uint32_t sizes[][2] = {{640, 480}, {800, 600}, {1024, 768}, {1152, 864}, {1280, 1024}, {1600, 1200}, {gw, gh}};
+	for (auto& s : sizes)
+		for (uint32_t bpp : {16u, 32u}) {
+			Mode m{s[0], s[1], bpp, 60};
+			if (std::none_of(g_modes.begin(), g_modes.end(), [&](const Mode& o) {
+				    return o.width == m.width && o.height == m.height && o.bpp == m.bpp;
+			    }))
+				g_modes.push_back(m);
+		}
+	resize_screen();
+	update_pacing();
+	g_ready = true;
+}
+
+bool ready() { return g_ready; }
+Mode desktop_mode() { return g_desktop; }
+Mode current_mode() {
+	std::lock_guard lk(g_lock);
+	return g_mode;
+}
+const std::vector<Mode>& modes() { return g_modes; }
+
+bool set_mode(const Mode& m) {
+	std::lock_guard lk(g_lock);
+	auto it = std::find_if(g_modes.begin(), g_modes.end(), [&](const Mode& o) {
+		return o.width == m.width && o.height == m.height && (m.bpp == 0 || o.bpp == m.bpp);
+	});
+	if (it == g_modes.end()) return false;
+	g_mode = *it;
+	if (m.hz) g_mode.hz = m.hz;
+	RC_INFO("display mode -> %ux%u %ubpp", g_mode.width, g_mode.height, g_mode.bpp);
+	resize_screen();
+	return true;
+}
+
+void restore_desktop_mode() { set_mode(g_desktop); }
+
+uint32_t* screen() { return g_screen.data(); }
+uint32_t screen_pitch() { return g_mode.width; }
+
+void damage(int x, int y, int w, int h) {
+	std::lock_guard lk(g_lock);
+	const int x1 = std::min<int>(x + w, static_cast<int>(g_mode.width));
+	const int y1 = std::min<int>(y + h, static_cast<int>(g_mode.height));
+	x = std::max(x, 0);
+	y = std::max(y, 0);
+	if (x >= x1 || y >= y1) return;
+	if (!g_dirty) {
+		g_dirty_x0 = x; g_dirty_y0 = y; g_dirty_x1 = x1; g_dirty_y1 = y1;
+	} else {
+		g_dirty_x0 = std::min(g_dirty_x0, x); g_dirty_y0 = std::min(g_dirty_y0, y);
+		g_dirty_x1 = std::max(g_dirty_x1, x1); g_dirty_y1 = std::max(g_dirty_y1, y1);
+	}
+	g_dirty = true;
+}
+
+void present(bool force) {
+	std::lock_guard lk(g_lock);
+	if (force) g_redraw = true;
+	if (!g_ready || !g_shown || (!g_dirty && !g_redraw)) return;
+	// Swapchains and renderers belong to the window's thread.
+	if (!SDL_IsMainThread()) return;
+	// Nothing would be seen, and some drivers wait for a hidden window.
+	const bool hidden = SDL_GetWindowFlags(g_window) & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_OCCLUDED);
+	if (hidden != g_hidden) {
+		RC_DEBUG("present: window %s", hidden ? "hidden, minimized or occluded; holding frames" : "visible again");
+		g_hidden = hidden;
+	}
+	if (hidden) return;
+	const auto start = Clock::now();
+	if (start - g_last_present < g_min_interval) return;
+	const Rect r = damage_rect();
+	const Result res = g_presenter->present(g_dirty ? &r : nullptr);
+	if (res == Result::presented) {
+		g_dirty = g_redraw = false;
+		g_last_present = start;
+	}
+	note_present(start, res);
+}
+
+bool handle_event(const SDL_Event& ev) {
+	switch (ev.type) {
+	case SDL_EVENT_KEY_DOWN:
+		// Alt+Enter toggles fullscreen; the game does not see the Enter.
+		if (ev.key.key == SDLK_RETURN && (ev.key.mod & SDL_KMOD_ALT) && !(ev.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI))) {
+			if (!ev.key.repeat) set_fullscreen(!fullscreen());
+			g_alt_enter = true;
+			return true;
+		}
+		return false;
+	case SDL_EVENT_KEY_UP:
+		if (ev.key.key == SDLK_RETURN && g_alt_enter) {
+			g_alt_enter = false;
+			return true;
+		}
+		return false;
+	case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+	case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN: {
+		std::lock_guard lk(g_lock);
+		g_fullscreen = ev.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN;
+		if (g_window) SDL_SetWindowMouseGrab(g_window, g_clip_wanted && g_fullscreen);
+		g_redraw = true;
+		return false;
+	}
+	case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+	case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED: {
+		std::lock_guard lk(g_lock);
+		update_pacing();
+		g_redraw = true;
+		return false;
+	}
+	case SDL_EVENT_WINDOW_SHOWN:
+	case SDL_EVENT_WINDOW_RESTORED:
+	case SDL_EVENT_WINDOW_RESIZED:
+	case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+	case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+	case SDL_EVENT_WINDOW_EXPOSED: {
+		std::lock_guard lk(g_lock);
+		g_redraw = true;
+		return false;
+	}
+	default: return false;
+	}
+}
+
+bool fullscreen() {
+	std::lock_guard lk(g_lock);
+	return g_fullscreen;
+}
+
+void set_fullscreen(bool on) {
+	std::lock_guard lk(g_lock);
+	if (!g_window) return;
+	// No fullscreen mode: borderless at the desktop's mode. The change may
+	// complete asynchronously (SDL_EVENT_WINDOW_ENTER/LEAVE_FULLSCREEN).
+	SDL_SetWindowFullscreenMode(g_window, nullptr);
+	if (!SDL_SetWindowFullscreen(g_window, on)) {
+		RC_WARN("SDL_SetWindowFullscreen: %s", SDL_GetError());
+		return;
+	}
+	RC_INFO("fullscreen %s", on ? "on" : "off");
+	g_fullscreen = on;
+	SDL_SetWindowMouseGrab(g_window, g_clip_wanted && on);
+	g_redraw = true;
+}
+
+bool window_to_screen(float wx, float wy, int* sx, int* sy) {
+	std::lock_guard lk(g_lock);
+	float kx, ky;
+	int pw, ph;
+	pixel_ratio(&kx, &ky, &pw, &ph);
+	const Rect r = layout(pw, ph);
+	const float fx = (wx * kx - r.x) * g_mode.width / std::max(r.w, 1);
+	const float fy = (wy * ky - r.y) * g_mode.height / std::max(r.h, 1);
+	*sx = std::clamp(static_cast<int>(std::floor(fx)), 0, static_cast<int>(g_mode.width) - 1);
+	*sy = std::clamp(static_cast<int>(std::floor(fy)), 0, static_cast<int>(g_mode.height) - 1);
+	return fx >= 0 && fy >= 0 && fx < g_mode.width && fy < g_mode.height;
+}
+
+void screen_to_window(int sx, int sy, float* wx, float* wy) {
+	std::lock_guard lk(g_lock);
+	float kx, ky;
+	int pw, ph;
+	pixel_ratio(&kx, &ky, &pw, &ph);
+	const Rect r = layout(pw, ph);
+	*wx = (r.x + (sx + 0.5f) * r.w / g_mode.width) / kx;
+	*wy = (r.y + (sy + 0.5f) * r.h / g_mode.height) / ky;
+}
+
+SDL_Window* window() { return g_window; }
+
+void set_title(const char* title) {
+	if (g_window) SDL_SetWindowTitle(g_window, title);
+}
+
+void show() {
+	std::lock_guard lk(g_lock);
+	if (!g_window || g_shown) return;
+	SDL_ShowWindow(g_window);
+	g_shown = true;
+	present(true);
+}
+
+void set_cursor_visible(bool visible) {
+	if (visible) SDL_ShowCursor();
+	else SDL_HideCursor();
+}
+
+void set_cursor_clip(bool clip) {
+	std::lock_guard lk(g_lock);
+	g_clip_wanted = clip;
+	if (g_window) SDL_SetWindowMouseGrab(g_window, clip && g_fullscreen);
+}
+
+bool save_presented(const std::string& path, int width, int height) {
+	std::lock_guard lk(g_lock);
+	if (!g_ready || !g_presenter) return false;
+	if (width <= 0 || height <= 0) SDL_GetWindowSizeInPixels(g_window, &width, &height);
+	if (width <= 0 || height <= 0) return false;
+	const Rect r = damage_rect();
+	SDL_Surface* shot = g_presenter->capture(width, height, g_dirty ? &r : nullptr);
+	// The damage is in the texture now; the window still has to show it.
+	if (g_dirty) {
+		g_dirty = false;
+		g_redraw = true;
+	}
+	const bool ok = shot && SDL_SavePNG(shot, path.c_str());
+	SDL_DestroySurface(shot);
+	if (!ok) {
+		RC_WARN("saving the presented image to %s: %s", path.c_str(), SDL_GetError());
+		return false;
+	}
+	RC_INFO("presented image (%dx%d) saved to %s", width, height, path.c_str());
+	return true;
+}
+
+} // namespace hle::display

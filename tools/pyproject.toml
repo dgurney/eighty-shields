@@ -1,0 +1,15 @@
+[project]
+name = "civ3-remaster-tools"
+version = "0.1.0"
+description = "Static recompiler and reverse-engineering tools for the Civ3 remaster"
+requires-python = ">=3.12"
+dependencies = [
+    "iced-x86>=1.21",
+    "pefile>=2024.8.26",
+]
+
+[project.optional-dependencies]
+# Differential tests (recomp/tests): Unicorn provides the reference CPU.
+test = [
+    "unicorn>=2.1",
+]

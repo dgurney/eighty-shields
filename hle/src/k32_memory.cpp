@@ -1,0 +1,298 @@
+// KERNEL32: heaps, virtual memory, global memory and TLS.
+//
+// Guest heaps are TLSF allocators over pools of guest address space that grow
+// geometrically. Each block carries a small header with the size the guest
+// asked for, so HeapSize/_msize report exactly what Windows would.
+
+#include "hle/hle.h"
+
+#include <tlsf.h>
+
+#include <map>
+#include <memory>
+#include <mutex>
+
+namespace hle {
+
+namespace {
+
+// Pools double from kFirstPool up to kMaxPool, which keeps their number small
+// without leaving large reservations unused when address space runs short.
+constexpr uint64_t kFirstPool = 16 << 20;
+constexpr uint64_t kMaxPool = 256 << 20;
+// Requests this large can never fit the guest's dynamic address range;
+// Windows fails them, and rejecting them early keeps the arithmetic in range.
+constexpr uint32_t kMaxRequest = 0x7FF00000;
+constexpr uint32_t kHeader = 8;         // [requested size][magic]
+constexpr uint32_t kMagic = 0x48454150; // 'HEAP'
+
+struct Heap {
+	std::mutex lock;
+	tlsf_t tlsf = nullptr;
+	std::vector<std::pair<uint32_t, uint32_t>> regions; // base, size
+	uint32_t handle = 0;
+
+	bool grow(uint32_t min_bytes) {
+		// TLSF rounds a request up to its size class (by up to 1/32) before
+		// looking for a free block, so the pool needs that much more.
+		const uint64_t need = uint64_t{min_bytes} + min_bytes / 16 + tlsf_size() + tlsf_pool_overhead() + 0x10000;
+		const uint64_t step = regions.empty() ? kFirstPool : std::min(2 * uint64_t{regions.back().second}, kMaxPool);
+		// A full step, or when that no longer fits, just what this request needs.
+		for (const uint64_t size : {std::max(step, need), need}) {
+			if (size > kMaxRequest) return false;
+			const uint32_t base = rc::vm_reserve(0, static_cast<uint32_t>(size), "heap");
+			if (!base) {
+				if (size == need) return false;
+				continue;
+			}
+			rc::vm_commit(base, static_cast<uint32_t>(size)); // pages are only backed once touched
+			regions.emplace_back(base, static_cast<uint32_t>(size));
+			if (!tlsf) {
+				tlsf = tlsf_create_with_pool(rc::mem() + base, size);
+			} else {
+				tlsf_add_pool(tlsf, rc::mem() + base, size);
+			}
+			return tlsf != nullptr;
+		}
+		return false;
+	}
+
+	uint32_t alloc(uint32_t size, bool zero) {
+		if (size > kMaxRequest) return 0;
+		std::lock_guard lk(lock);
+		void* p = tlsf ? tlsf_memalign(tlsf, 16, size + kHeader) : nullptr;
+		if (!p) {
+			if (!grow(size + kHeader)) return 0;
+			p = tlsf_memalign(tlsf, 16, size + kHeader);
+			if (!p) return 0;
+		}
+		const uint32_t a = static_cast<uint32_t>(static_cast<uint8_t*>(p) - rc::mem());
+		wr32(a, size);
+		wr32(a + 4, kMagic);
+		if (zero) std::memset(rc::mem() + a + kHeader, 0, size);
+		return a + kHeader;
+	}
+
+	bool owns(uint32_t a) {
+		if (a < kHeader || rd32(a - 4) != kMagic) return false;
+		for (auto [base, size] : regions)
+			if (a >= base && a - base < size) return true;
+		return false;
+	}
+
+	void free(uint32_t a) {
+		std::lock_guard lk(lock);
+		wr32(a - 4, 0);
+		tlsf_free(tlsf, rc::mem() + a - kHeader);
+	}
+
+	uint32_t size_of(uint32_t a) { return rd32(a - kHeader); }
+};
+
+std::mutex g_heaps_lock;
+std::map<uint32_t, std::unique_ptr<Heap>> g_heaps;
+uint32_t g_next_heap = 0x00150000;
+Heap* g_internal = nullptr;
+
+Heap* heap_of(uint32_t h) {
+	std::lock_guard lk(g_heaps_lock);
+	auto it = g_heaps.find(h);
+	return it == g_heaps.end() ? nullptr : it->second.get();
+}
+
+uint32_t heap_create() {
+	auto h = std::make_unique<Heap>();
+	std::lock_guard lk(g_heaps_lock);
+	h->handle = g_next_heap;
+	g_next_heap += 0x10000;
+	const uint32_t id = h->handle;
+	g_heaps[id] = std::move(h);
+	return id;
+}
+
+Heap* internal_heap() {
+	static std::once_flag once;
+	std::call_once(once, [] { g_internal = heap_of(heap_create()); });
+	return g_internal;
+}
+
+constexpr uint32_t HEAP_ZERO_MEMORY = 0x8;
+constexpr uint32_t HEAP_REALLOC_IN_PLACE_ONLY = 0x10;
+
+} // namespace
+
+uint32_t galloc(uint32_t size, bool zero) {
+	const uint32_t a = internal_heap()->alloc(size, zero);
+	if (!a) rc::fatal("HLE heap exhausted (allocating %u bytes)", size);
+	return a;
+}
+void gfree(uint32_t a) {
+	if (a) internal_heap()->free(a);
+}
+uint32_t gsize(uint32_t a) { return internal_heap()->size_of(a); }
+
+// ----------------------------------------------------------------- heaps
+
+HLE_API("kernel32", HeapCreate, 3) { return heap_create(); }
+
+HLE_API("kernel32", HeapDestroy, 1) {
+	std::unique_ptr<Heap> h;
+	{
+		std::lock_guard lk(g_heaps_lock);
+		auto it = g_heaps.find(A(0));
+		if (it == g_heaps.end()) return 0;
+		h = std::move(it->second);
+		g_heaps.erase(it);
+	}
+	for (auto [base, size] : h->regions) rc::vm_release(base);
+	return 1;
+}
+
+HLE_API("kernel32", HeapAlloc, 3) {
+	Heap* h = heap_of(A(0));
+	if (!h) return 0;
+	return h->alloc(A(2), A(1) & HEAP_ZERO_MEMORY);
+}
+
+HLE_API("kernel32", HeapFree, 3) {
+	Heap* h = heap_of(A(0));
+	const uint32_t p = A(2);
+	if (!p) return 1;
+	if (!h || !h->owns(p)) {
+		RC_WARN("HeapFree(%08x, %08x): not a block of this heap", A(0), p);
+		return 0;
+	}
+	h->free(p);
+	return 1;
+}
+
+HLE_API("kernel32", HeapSize, 3) {
+	Heap* h = heap_of(A(0));
+	const uint32_t p = A(2);
+	if (!h || !h->owns(p)) return 0xFFFFFFFF;
+	return h->size_of(p);
+}
+
+HLE_API("kernel32", HeapReAlloc, 4) {
+	Heap* h = heap_of(A(0));
+	const uint32_t flags = A(1), p = A(2), size = A(3);
+	if (!h || !h->owns(p)) return 0;
+	const uint32_t old = h->size_of(p);
+	if (size <= old) {
+		// Shrinking in place is always possible; keep the block.
+		wr32(p - kHeader, size);
+		return p;
+	}
+	if (flags & HEAP_REALLOC_IN_PLACE_ONLY) return 0;
+	const uint32_t n = h->alloc(size, false);
+	if (!n) return 0;
+	std::memcpy(rc::mem() + n, rc::mem() + p, old);
+	if (flags & HEAP_ZERO_MEMORY) std::memset(rc::mem() + n + old, 0, size - old);
+	h->free(p);
+	return n;
+}
+
+HLE_API("kernel32", HeapValidate, 3) { return 1; }
+
+// -------------------------------------------------------- virtual memory
+
+constexpr uint32_t MEM_COMMIT = 0x1000, MEM_RESERVE = 0x2000, MEM_DECOMMIT = 0x4000, MEM_RELEASE = 0x8000;
+
+HLE_API("kernel32", VirtualAlloc, 4) {
+	uint32_t addr = A(0);
+	const uint32_t size = A(1), type = A(2);
+	if (!size) {
+		set_last_error(ERROR_INVALID_PARAMETER);
+		return 0;
+	}
+	if (type & MEM_RESERVE || !addr) {
+		addr = rc::vm_reserve(addr, size, "VirtualAlloc");
+		if (!addr) {
+			set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+			return 0;
+		}
+	}
+	if (type & MEM_COMMIT) {
+		rc::VmRegion r;
+		if (!rc::vm_query(addr, &r) || uint64_t{addr} + size > uint64_t{r.base} + r.size) {
+			set_last_error(ERROR_INVALID_PARAMETER);
+			return 0;
+		}
+		rc::vm_commit(addr, size); // freshly committed pages read as zero
+	}
+	return addr;
+}
+
+HLE_API("kernel32", VirtualFree, 3) {
+	const uint32_t addr = A(0), size = A(1), type = A(2);
+	if (type & MEM_RELEASE) {
+		if (size || !rc::vm_release(addr)) {
+			set_last_error(ERROR_INVALID_PARAMETER);
+			return 0;
+		}
+		return 1;
+	}
+	if (type & MEM_DECOMMIT) {
+		rc::VmRegion r;
+		if (!rc::vm_query(addr, &r)) {
+			set_last_error(ERROR_INVALID_PARAMETER);
+			return 0;
+		}
+		// Size 0 at a region's base means the whole region.
+		rc::vm_decommit(addr, size ? size : (addr == r.base ? r.size : 0));
+		return 1;
+	}
+	set_last_error(ERROR_INVALID_PARAMETER);
+	return 0;
+}
+
+// --------------------------------------------------------- global memory
+
+HLE_API("kernel32", GlobalAlloc, 2) {
+	return galloc(std::max<uint32_t>(A(1), 1), (A(0) & 0x40) != 0); // GMEM_ZEROINIT
+}
+HLE_API("kernel32", GlobalLock, 1) { return A(0); }
+HLE_API("kernel32", GlobalUnlock, 1) { return 1; }
+
+// ------------------------------------------------------------------- TLS
+//
+// TlsGetValue slots live in the TEB at 0xE10, as on Windows.
+
+namespace {
+std::mutex g_tls_lock;
+uint64_t g_tls_used = 0;
+constexpr uint32_t kTlsSlots = 64;
+uint32_t tls_array() { return rc::current_thread()->teb + 0xE10; }
+} // namespace
+
+HLE_API("kernel32", TlsAlloc, 0) {
+	std::lock_guard lk(g_tls_lock);
+	for (uint32_t i = 0; i < kTlsSlots; ++i) {
+		if (!(g_tls_used & (1ull << i))) {
+			g_tls_used |= 1ull << i;
+			return i;
+		}
+	}
+	return 0xFFFFFFFF;
+}
+
+HLE_API("kernel32", TlsFree, 1) {
+	std::lock_guard lk(g_tls_lock);
+	if (A(0) >= kTlsSlots) return 0;
+	g_tls_used &= ~(1ull << A(0));
+	return 1;
+}
+
+HLE_API("kernel32", TlsGetValue, 1) {
+	if (A(0) >= kTlsSlots) return 0;
+	set_last_error(ERROR_SUCCESS);
+	return rd32(tls_array() + 4 * A(0));
+}
+
+HLE_API("kernel32", TlsSetValue, 2) {
+	if (A(0) >= kTlsSlots) return 0;
+	wr32(tls_array() + 4 * A(0), A(1));
+	return 1;
+}
+
+} // namespace hle

@@ -1,0 +1,427 @@
+"""Differential test harness: lifts x86 snippets with the real recompiler and
+runs them against Unicorn (see driver.cpp).
+
+A test is a snippet of 32-bit code (GNU as Intel syntax, game instructions
+embedded as `.byte`) plus a state generator. Every snippet starts with
+`popfd`, which loads random initial flags from [esp], and ends with `ret` to
+a magic address. The harness assembles all snippets into one fake code
+section, lifts each snippet as a function with `cfg.Program.build_function`
+and `lift.FunctionLifter`, compiles the generated C++ together with the
+driver, and runs every test from many random initial states.
+"""
+
+from __future__ import annotations
+
+import os
+import random
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+
+from ..cfg import Program
+from ..emit import ModuleInfo, analyze_flags
+from ..pe import Image, Section
+
+M32 = 0xFFFFFFFF
+
+# Guest memory layout shared with driver.cpp (sent in the spec's L line).
+CODE_BASE = 0x30000000
+DATA, DATA_SIZE = 0x20000000, 0x10000  # pointer-rich random data; memory operands point here
+ABS, ABS_SIZE = 0x21000000, 0x11000  # absolute memory operands are relocated here
+OUT, OUT_SIZE = 0x22000000, 0x1000  # observation slots written by the snippet scaffolding
+STACK, STACK_SIZE = 0x2F000000, 0x10000
+ESP0 = 0x2F008000
+FS_BASE = OUT + 0x800  # fs: segment base (the TEB)
+REGIONS = [(DATA, DATA_SIZE), (ABS, ABS_SIZE), (OUT, OUT_SIZE), (STACK, STACK_SIZE)]
+
+EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI = range(8)
+REG_NAMES = ["eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"]
+
+# Driver options (driver.cpp: enum Opt).
+OPT_X87 = 1
+OPT_NAN_ANY = 4
+OPT_NATIVE = 32
+OPT_LIMIT = 64
+OPT_FP_FILL = 128
+
+# x87 status word bits each instruction defines (compared); C0-C3 are
+# undefined after the others.
+SW_CC = 0x4500  # C3, C2, C0: compares
+SW_ALL_CC = 0x4700
+SW_C2 = 0x0400
+
+# EFLAGS bits.
+CF, PF, AF, ZF, SF, DF, OF = 0x1, 0x4, 0x10, 0x40, 0x80, 0x400, 0x800
+FLAG_BIT = {"cf": CF, "pf": PF, "zf": ZF, "sf": SF, "of": OF}
+# Bits compared after pushfd: everything modelled (AF deliberately is not).
+EFLAGS_COMPARED = CF | 0x2 | PF | ZF | SF | DF | OF
+
+CCS = ["o", "no", "b", "ae", "e", "ne", "be", "a", "s", "ns", "p", "np", "l", "ge", "le", "g"]
+CC_FLAGS = {
+    "o": {"of"}, "no": {"of"}, "b": {"cf"}, "ae": {"cf"}, "e": {"zf"}, "ne": {"zf"},
+    "be": {"cf", "zf"}, "a": {"cf", "zf"}, "s": {"sf"}, "ns": {"sf"}, "p": {"pf"}, "np": {"pf"},
+    "l": {"sf", "of"}, "ge": {"sf", "of"}, "le": {"zf", "sf", "of"}, "g": {"zf", "sf", "of"},
+}
+
+# Observation slots in OUT.
+SLOT_SETCC = OUT + 0x00  # 16 bytes, setcc after the tested code
+SLOT_FLAGS = OUT + 0x10  # pushfd after the tested code
+SLOT_FLAGS2 = OUT + 0x14  # pushfd in the successor block
+SLOT_BRANCH = OUT + 0x20  # 1 = fell through, 2 = branch taken
+SLOT_ADC = OUT + 0x24
+SLOT_SBB = OUT + 0x28
+SLOT_RCR = OUT + 0x2C
+SLOT_SETCC2 = OUT + 0x30  # 16 bytes, setcc in the successor block
+SLOT_ESP_SAVE = OUT + 0x40
+SLOT_ESP = OUT + 0x44
+SLOT_AX = OUT + 0x48
+
+
+def hb(v: int) -> str:
+    return f"0x{v & M32:x}"
+
+
+# ----------------------------------------------------------------- states
+
+
+@dataclass
+class State:
+    seed: int
+    regs: list[int]
+    eflags: int
+    writes: list[tuple[int, bytes]] = field(default_factory=list)
+    x87: tuple | None = None  # (cw, sw, tag, [8 x double bits]) in physical order
+
+    def write(self, addr: int, data: bytes):
+        self.writes.append((addr & M32, data))
+
+
+EDGE32 = [0, 1, 2, 3, 7, 8, 0x1F, 0x20, 0x21, 0x7F, 0x80, 0x81, 0xFF, 0x100, 0x7FFF, 0x8000, 0x8001, 0xFFFF,
+          0x10000, 0x7FFFFFFF, 0x80000000, 0x80000001, 0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFF80, 0xFFFFFF7F,
+          0xFFFF8000, 0xFFFF7FFF, 0x55555555, 0xAAAAAAAA, 0x00FF00FF, 0xFF00FF00]
+
+
+def rand32(rng: random.Random) -> int:
+    r = rng.random()
+    if r < 0.22:
+        v = rng.choice(EDGE32)
+    elif r < 0.37:
+        v = rng.randint(-20, 20)
+    elif r < 0.5:
+        bits = rng.choice((8, 16))
+        v = rng.getrandbits(bits)
+        if rng.random() < 0.5 and v >> (bits - 1):
+            v -= 1 << bits
+    elif r < 0.6:
+        v = DATA + rng.randrange(0, DATA_SIZE, 4)
+    else:
+        v = rng.getrandbits(32) >> rng.choice((0, 0, 0, 4, 12, 20, 28))
+        if rng.random() < 0.2:
+            v = -v
+    if rng.random() < 0.08:
+        # Random high byte patterns for ah/bh/ch/dh.
+        v = (v & ~0xFF00) | (rng.choice((0, 0x80, 0x7F, 0xFF, rng.getrandbits(8))) << 8)
+    return v & M32
+
+
+def rand_eflags(rng: random.Random, df: bool = False) -> int:
+    v = 0x202
+    for bit in (CF, PF, AF, ZF, SF, OF):
+        if rng.random() < 0.5:
+            v |= bit
+    if df and rng.random() < 0.5:
+        v |= DF
+    return v
+
+
+def stack_ptr(rng: random.Random) -> int:
+    """A stack address well below the snippet's own frame."""
+    return ESP0 - 0x800 + rng.randrange(-0x200, 0x200, 4)
+
+
+def data_target(rng: random.Random, size: int, margin: int = 0x400) -> int:
+    t = DATA + rng.randrange(margin, DATA_SIZE - margin - size)
+    if rng.random() < 0.8:
+        t &= ~(min(size, 8) - 1) if size > 0 else ~0
+    return t
+
+
+class StateGen:
+    """Random initial state plus constraints (callables applied in order)."""
+
+    def __init__(self, cons=(), x87=None, df: bool = False):
+        self.cons = list(cons)
+        self.x87 = x87
+        self.df = df
+
+    def make(self, rng: random.Random) -> State:
+        st = State(seed=rng.getrandbits(64), regs=[rand32(rng) for _ in range(8)],
+                   eflags=rand_eflags(rng, self.df))
+        st.regs[ESP] = ESP0
+        if self.x87 is not None:
+            self.x87(rng, st)
+        for c in self.cons:
+            c(rng, st)
+        return st
+
+
+# -------------------------------------------------------------- snippets
+
+
+@dataclass(eq=False)
+class Snippet:
+    lines: list[str]
+    label: str = ""
+    entry: int = 0
+    name: str = ""  # assembler label of a callee snippet
+    deps: list["Snippet"] = field(default_factory=list)  # callees assembled and lifted with this one
+
+
+@dataclass(eq=False)
+class Test:
+    snip: Snippet
+    suite: str
+    group: str  # aggregation key: instruction form or category
+    desc: str
+    gen: StateGen
+    masks: dict[int, int] = field(default_factory=dict)  # memory dword -> compared bits
+    gpr_masks: dict[int, int] = field(default_factory=dict)
+    opts: int = 0
+    nstates: int | None = None
+    native: bytes | None = None  # x87 instruction bytes for the native oracle (OPT_NATIVE)
+    sw_mask: int = 0  # x87 status word bits compared
+    tid: int = -1
+
+
+def byte_line(data: bytes) -> str:
+    return ".byte " + ", ".join(f"0x{b:02x}" for b in data)
+
+
+def mask_byte(masks: dict[int, int], addr: int, keep: bool):
+    """Exclude (keep=False) one byte of the OUT area from the comparison."""
+    w = addr & ~3
+    sh = (addr & 3) * 8
+    m = masks.get(w, M32)
+    if not keep:
+        m &= ~(0xFF << sh)
+    masks[w] = m & M32
+
+
+def flags_mask(undef: set[str]) -> int:
+    m = EFLAGS_COMPARED
+    for f in undef:
+        m &= ~FLAG_BIT[f]
+    return m
+
+
+# --------------------------------------------------------- build and run
+
+
+class Build:
+    def __init__(self, root: str, build_dir: str, jobs: int, verbose: bool = False):
+        self.root = root
+        self.dir = build_dir
+        self.jobs = jobs
+        self.verbose = verbose
+        os.makedirs(build_dir, exist_ok=True)
+        import unicorn
+
+        ucdir = os.path.dirname(unicorn.__file__)
+        self.uc_include = os.path.join(ucdir, "include")
+        self.uc_lib = os.path.join(ucdir, "lib")
+        self.cxx = os.environ.get("CXX", "g++")
+        # Same code generation flags as the game build (CMakeLists.txt).
+        self.gen_flags = ["-std=c++20", "-O2", "-ffp-contract=off", "-fno-tree-slp-vectorize",
+                          "-fno-strict-aliasing", "-w"]
+
+    def log(self, msg: str):
+        print(msg, file=sys.stderr, flush=True)
+
+    def sh(self, cmd: list[str]):
+        if self.verbose:
+            self.log(" ".join(cmd))
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode != 0:
+            raise RuntimeError(f"command failed: {' '.join(cmd)}\n{r.stdout}\n{r.stderr}")
+        return r.stdout
+
+    # -- assembly
+
+    def assemble(self, snippets: list[Snippet]) -> bytes:
+        lines = [".intel_syntax noprefix", ".text"]
+        for k, s in enumerate(snippets):
+            s.label = f"S{k}"
+            lines.append(".p2align 4, 0xcc")
+            lines.append(f"{s.label}:")
+            lines.extend(s.lines)
+        lines.append(".p2align 4, 0xcc")
+        src = os.path.join(self.dir, "snippets.s")
+        obj = os.path.join(self.dir, "snippets.o")
+        elf = os.path.join(self.dir, "snippets.elf")
+        binf = os.path.join(self.dir, "code.bin")
+        with open(src, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        self.sh(["as", "--32", "-o", obj, src])
+        # Linked at CODE_BASE so that absolute references (call targets in
+        # registers, switch tables) are final.
+        self.sh(["ld", "-m", "elf_i386", f"-Ttext={CODE_BASE:#x}", "-e", "0", "-o", elf, obj])
+        self.sh(["objcopy", "-O", "binary", "-j", ".text", elf, binf])
+        addr = {}
+        for line in self.sh(["nm", elf]).splitlines():
+            parts = line.split()
+            if len(parts) == 3:
+                addr[parts[2]] = int(parts[0], 16)
+        for s in snippets:
+            # A callee snippet's entry is its named label (which need not be
+            # its first byte).
+            s.entry = addr[s.name] if s.name else addr[s.label]
+        return open(binf, "rb").read()
+
+    # -- lifting
+
+    def lift(self, code: bytes, snippets: list[Snippet]) -> dict[int, str]:
+        size = (len(code) + 0xFFF) & ~0xFFF
+        mem = bytearray(code) + bytearray(size - len(code))
+        img = Image(path="difftest", md5="", file_size=len(code), fnv1a=0, base=CODE_BASE, size=size,
+                    entry=snippets[0].entry, is_dll=False, mem=mem,
+                    sections=[Section(".text", CODE_BASE, size, size, True, False)],
+                    imports=[], exports={})
+        prog = Program(img, {"functions": [], "computed": []})
+        entries = sorted({s.entry for s in snippets})
+        for e in entries:
+            prog.add_entry(e)
+        for e in entries:
+            prog.functions[e] = prog.build_function(e)
+        mod = ModuleInfo(prog, "dt")
+        warnings: list[str] = []
+        lifters = analyze_flags(prog, mod, warnings)
+        out = {}
+        self.lift_warnings = warnings
+        for e in entries:
+            fl = lifters[e]
+            out[e] = fl.lift()
+            self.lift_warnings += fl.warnings
+        self.prog = prog
+        return out
+
+    # -- compilation
+
+    def compile(self, code_bin: bytes, funcs: dict[int, str]) -> str:
+        """Compiles the lifted functions and the driver; returns the executable."""
+        entries = sorted(funcs)
+        hdr = os.path.join(self.dir, "dt_funcs.h")
+        with open(hdr, "w") as f:
+            f.write("#pragma once\n#include \"rc/guest.h\"\n\n")
+            for e in entries:
+                f.write(f"void dt_{e:08x}(rc::Cpu& c);\n")
+        nparts = max(1, min(64, len(entries) // 400))
+        parts: list[list[int]] = [[] for _ in range(nparts)]
+        for k, e in enumerate(entries):
+            parts[k * nparts // len(entries)].append(e)
+        srcs = []
+        for k, part in enumerate(parts):
+            text = "#include \"dt_funcs.h\"\n\nusing namespace rc;\n\n" + "\n".join(funcs[e] for e in part)
+            srcs.append(self.write_if_changed(os.path.join(self.dir, f"dt_part_{k:03d}.cpp"), text))
+        table = ["#include \"dt_funcs.h\"", "", "struct DifftestFn { uint32_t addr; rc::HostFn fn; };",
+                 "extern const DifftestFn difftest_functions[] = {"]
+        table += [f"    {{0x{e:08x}u, dt_{e:08x}}}," for e in entries]
+        table += ["};", f"extern const uint32_t difftest_function_count = {len(entries)}u;", ""]
+        srcs.append(self.write_if_changed(os.path.join(self.dir, "dt_table.cpp"), "\n".join(table)))
+
+        rt = os.path.join(self.root, "runtime")
+        inc = ["-I", os.path.join(rt, "include"), "-I", self.dir]
+        jobs = []
+        for s in srcs:
+            jobs.append((s, self.gen_flags + inc))
+        drv_flags = ["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-I", self.uc_include] + inc
+        jobs.append((os.path.join(os.path.dirname(__file__), "driver.cpp"), drv_flags))
+        for name in ("cpu.cpp", "log.cpp"):
+            jobs.append((os.path.join(rt, "src", name), ["-std=c++20", "-O2", "-ffp-contract=off"] + inc))
+        guest_h = os.path.join(rt, "include", "rc", "guest.h")
+
+        def build(job):
+            src, flags = job
+            obj = os.path.join(self.dir, os.path.basename(src) + ".o")
+            stamp = obj + ".flags"
+            key = " ".join([self.cxx] + flags)
+            deps = [src, guest_h]
+            if (os.path.exists(obj) and os.path.exists(stamp) and open(stamp).read() == key
+                    and all(os.path.getmtime(d) <= os.path.getmtime(obj) for d in deps)):
+                return obj
+            self.sh([self.cxx] + flags + ["-c", src, "-o", obj])
+            with open(stamp, "w") as f:
+                f.write(key)
+            return obj
+
+        with ThreadPoolExecutor(self.jobs) as ex:
+            objs = list(ex.map(build, jobs))
+        exe = os.path.join(self.dir, "difftest")
+        self.sh([self.cxx, "-o", exe] + objs + ["-L", self.uc_lib, "-l:libunicorn.so.2",
+                                                f"-Wl,-rpath,{self.uc_lib}", "-lpthread", "-lm"])
+        with open(os.path.join(self.dir, "code.bin"), "wb") as f:
+            f.write(code_bin)
+        return exe
+
+    @staticmethod
+    def write_if_changed(path: str, text: str) -> str:
+        if os.path.exists(path) and open(path).read() == text:
+            return path
+        with open(path, "w") as f:
+            f.write(text)
+        return path
+
+    # -- specs
+
+    def layout_line(self) -> str:
+        parts = ["L", f"{CODE_BASE:x}", os.path.join(self.dir, "code.bin"), f"{FS_BASE:x}"]
+        for base, size in REGIONS:
+            parts += [f"{base:x}", f"{size:x}"]
+        return " ".join(parts)
+
+    def write_spec(self, path: str, tests: list[Test], nstates: int, seed: int):
+        with open(path, "w") as f:
+            f.write(self.layout_line() + "\n")
+            for t in tests:
+                rng = random.Random(f"{seed}:{t.suite}:{t.group}:{t.desc}")
+                f.write(f"T {t.tid:x} {t.snip.entry:x} {t.opts:x}\n")
+                for a, m in sorted(t.masks.items()):
+                    if m != M32:
+                        f.write(f"K {a:x} {m:x}\n")
+                for r, m in sorted(t.gpr_masks.items()):
+                    f.write(f"G {r:x} {m & M32:x}\n")
+                if t.native:
+                    f.write(f"N {t.native.hex()}\n")
+                if t.sw_mask:
+                    f.write(f"C {t.sw_mask:x}\n")
+                for _ in range(t.nstates or nstates):
+                    st = t.gen.make(rng)
+                    vals = [st.seed] + st.regs + [st.eflags]
+                    f.write("S " + " ".join(f"{v & 0xFFFFFFFFFFFFFFFF:x}" for v in vals) + "\n")
+                    if st.x87 is not None:
+                        cw, sw, tag, regs = st.x87
+                        f.write(f"X {cw:x} {sw:x} {tag:x} " + " ".join(f"{v:x}" for v in regs) + "\n")
+                    for a, data in st.writes:
+                        f.write(f"W {a:x} {data.hex()}\n")
+                f.write("E\n")
+
+    def run(self, exe: str, tests: list[Test], nstates: int, seed: int, max_print: int = 4) -> list[str]:
+        """Runs the tests in `jobs` driver processes; returns the driver output lines."""
+        shards = [tests[k::self.jobs] for k in range(self.jobs)]
+        specs = []
+        for k, sh in enumerate(shards):
+            p = os.path.join(self.dir, f"spec_{k}.txt")
+            specs.append(p)
+
+        def one(k):
+            self.write_spec(specs[k], shards[k], nstates, seed)
+            r = subprocess.run([exe, specs[k], str(max_print)], capture_output=True, text=True)
+            if r.returncode != 0:
+                raise RuntimeError(f"driver failed on {specs[k]} ({r.returncode}):\n{r.stderr[-4000:]}")
+            return r.stdout.splitlines()
+
+        out: list[str] = []
+        with ThreadPoolExecutor(self.jobs) as ex:
+            for lines in ex.map(one, range(len(shards))):
+                out += lines
+        return out

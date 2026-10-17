@@ -1,0 +1,476 @@
+"""Function discovery and per-function control-flow graphs.
+
+Every function is decoded independently by recursive descent from its entry.
+Code shared between functions (a jump into another function's body that is
+not that function's entry) is simply duplicated into each function that
+reaches it; a jump to another function's *entry* is a tail call.
+
+Entries come from the Ghidra metadata, the PE entry point and exports, and
+direct call targets in those functions. A scan of data and immediates for
+code pointers adds more entries (callbacks, vtable slots, handler tables);
+those only become functions for indirect calls, and never split another
+function's CFG.
+"""
+
+from __future__ import annotations
+
+import struct
+from dataclasses import dataclass, field
+
+import iced_x86 as ix
+
+from .pe import Image
+
+MNEMONIC = {getattr(ix.Mnemonic, n): n.lower() for n in dir(ix.Mnemonic) if n.isupper()}
+REGISTER = {getattr(ix.Register, n): n.lower() for n in dir(ix.Register) if n.isupper()}
+F = ix.FlowControl
+_INFO = ix.InstructionInfoFactory()
+
+
+_REG32 = {getattr(ix.Register, n): ix.RegisterInfo(getattr(ix.Register, n)).full_register32
+          for n in dir(ix.Register) if n.isupper()}
+
+
+def _printable(b: bytes) -> bool:
+    return all(0x20 <= c < 0x7F for c in b)
+
+
+def _location(i: ix.Instruction, k: int):
+    """Operand k as a 32-bit register or a memory operand key, or None."""
+    kind = i.op_kind(k)
+    if kind == ix.OpKind.REGISTER and ix.RegisterInfo(i.op_register(k)).size == 4:
+        return i.op_register(k)
+    if kind == ix.OpKind.MEMORY and ix.MemorySizeExt.size(i.memory_size) == 4:
+        return ("mem", i.memory_base, i.memory_index, i.memory_index_scale, i.memory_displacement)
+    return None
+
+# Imports that never return to their caller.
+NORETURN_IMPORTS = {"ExitProcess", "ExitThread", "FatalAppExitA", "FatalExit"}
+
+
+@dataclass
+class Insn:
+    ip: int
+    len: int
+    i: ix.Instruction
+    mn: str
+
+    @property
+    def next(self) -> int:
+        return self.ip + self.len
+
+    def __str__(self) -> str:
+        return f"{self.ip:08x} {self.i}"
+
+
+@dataclass
+class Block:
+    start: int
+    insns: list[Insn] = field(default_factory=list)
+    # Terminator kind: fall, jmp, jcc, tail, tailcc, jmpi, ret, trap, noret
+    kind: str = "fall"
+    succs: list[int] = field(default_factory=list)  # internal successors
+    target: int | None = None  # tail-call / branch target address
+    switch: list[int] | None = None  # resolved computed-jump targets (all)
+
+    @property
+    def last(self) -> Insn:
+        return self.insns[-1]
+
+
+@dataclass
+class Function:
+    entry: int
+    name: str
+    blocks: dict[int, Block]
+    calls: set[int]  # direct call targets inside the image
+    trap_reasons: list[str] = field(default_factory=list)
+
+
+class Program:
+    def __init__(self, img: Image, metadata: dict):
+        self.img = img
+        self.metadata = metadata  # tools/recomp/data/*.json
+        self._decoders = {}
+        for s in img.code_sections():
+            data = img.read(s.va, s.vsize)
+            self._decoders[s.va] = (s, data, ix.Decoder(32, data, ip=s.va))
+        self.cache: dict[int, Insn | None] = {}
+        self.iat = {imp.iat: imp for imp in img.imports}
+        self.names: dict[int, str] = {}
+        self.entries: set[int] = set()
+        self.noreturn: set[int] = set()
+        self.switch: dict[int, list[int]] = {}
+        self.functions: dict[int, Function] = {}
+        self.warnings: list[str] = []
+        # Entries known only from the code-pointer scan, and every address
+        # the scan found (code reachable through call_indirect).
+        self.scanned: set[int] = set()
+        self.code_pointers: set[int] = set()
+        # Flags passed across calls, see emit.analyze_flags.
+        self.flag_call_sites: set[int] = set()
+        self.flag_return_funcs: set[int] = set()
+        self.flag_entry_funcs: dict[int, frozenset[str]] = {}
+        self._seed()
+
+    # -- decoding --------------------------------------------------------
+
+    def decode(self, va: int) -> Insn | None:
+        if va in self.cache:
+            return self.cache[va]
+        res = None
+        for sva, (s, data, dec) in self._decoders.items():
+            if s.va <= va < s.end:
+                off = va - s.va
+                dec.position = off
+                dec.ip = va
+                ins = dec.decode()
+                if ins.code != ix.Code.INVALID and off + ins.len <= len(data):
+                    res = Insn(va, ins.len, ins, MNEMONIC.get(ins.mnemonic, "?"))
+                break
+        self.cache[va] = res
+        return res
+
+    # -- seeds -----------------------------------------------------------
+
+    def _seed(self):
+        img = self.img
+        self.add_entry(img.entry, "entry")
+        for name, va in img.exports.items():
+            if img.is_code(va):
+                self.add_entry(va, name)
+        for f in self.metadata["functions"]:
+            va = int(f["entry"], 16)
+            if not img.is_code(va):
+                continue
+            self.add_entry(va, f.get("name"))
+            if f.get("noreturn"):
+                self.noreturn.add(va)
+        for c in self.metadata["computed"]:
+            # Ghidra also lists the IAT slot of a `jmp [import]` thunk.
+            targets = [int(t, 16) for t in c["targets"] if img.is_code(int(t, 16))]
+            if c["kind"] == "jump" and targets:
+                self.switch[int(c["at"], 16)] = targets
+
+    def add_entry(self, va: int, name: str | None = None) -> bool:
+        if name and (va not in self.names or self.names[va].startswith(("FUN_", "sub_"))):
+            self.names[va] = name
+        if va in self.entries:
+            return False
+        self.entries.add(va)
+        return True
+
+    def is_import_slot(self, va: int) -> bool:
+        return va in self.iat
+
+    def is_boundary(self, va: int) -> bool:
+        """A branch to this address is a tail call (to another function)."""
+        return va in self.entries and va not in self.scanned
+
+    def call_target_is_noreturn(self, ins: Insn) -> bool:
+        i = ins.i
+        if i.op0_kind == ix.OpKind.NEAR_BRANCH32:
+            return i.near_branch_target in self.noreturn
+        if i.op0_kind == ix.OpKind.MEMORY and i.memory_base == ix.Register.NONE and i.memory_index == ix.Register.NONE:
+            imp = self.iat.get(i.memory_displacement)
+            return imp is not None and imp.name in NORETURN_IMPORTS
+        return False
+
+    # -- per-function CFG ------------------------------------------------
+
+    def build_function(self, entry: int) -> Function:
+        insns: dict[int, Insn] = {}
+        leaders = {entry}
+        branch_info: dict[int, tuple] = {}
+        calls: set[int] = set()
+        traps: list[str] = []
+        work = [entry]
+        seen = set()
+        while work:
+            va = work.pop()
+            while True:
+                if va in seen:
+                    leaders.add(va)
+                    break
+                seen.add(va)
+                ins = self.decode(va)
+                if ins is None:
+                    branch_info[va] = ("trap", None)
+                    traps.append(f"undecodable at {va:08x}")
+                    # Represent the failure as a block containing nothing.
+                    break
+                insns[va] = ins
+                i = ins.i
+                fc = i.flow_control
+                mn = ins.mn
+                if fc == F.NEXT:
+                    va = ins.next
+                    continue
+                if fc == F.CALL:
+                    if i.op0_kind == ix.OpKind.NEAR_BRANCH32:
+                        t = i.near_branch_target
+                        if self.img.is_code(t):
+                            calls.add(t)
+                    if self.call_target_is_noreturn(ins):
+                        branch_info[va] = ("noret", None)
+                        break
+                    va = ins.next
+                    continue
+                if fc == F.INDIRECT_CALL:
+                    if self.call_target_is_noreturn(ins):
+                        branch_info[va] = ("noret", None)
+                        break
+                    va = ins.next
+                    continue
+                if fc == F.RETURN:
+                    if mn == "ret":
+                        branch_info[va] = ("ret", None)
+                    else:  # retf/iret: never in well-formed 32-bit user code
+                        branch_info[va] = ("trap", None)
+                        traps.append(f"{mn} at {va:08x}")
+                    break
+                if fc == F.UNCONDITIONAL_BRANCH:
+                    t = i.near_branch_target
+                    if t != entry and self.is_boundary(t):
+                        branch_info[va] = ("tail", t)
+                        break
+                    if not self.img.is_code(t):
+                        branch_info[va] = ("trap", None)
+                        traps.append(f"jmp outside code at {va:08x}")
+                        break
+                    branch_info[va] = ("jmp", t)
+                    leaders.add(t)
+                    va = t
+                    continue
+                if fc == F.CONDITIONAL_BRANCH:  # jcc, loop*, jecxz
+                    t = i.near_branch_target
+                    leaders.add(ins.next)
+                    if t != entry and self.is_boundary(t):
+                        branch_info[va] = ("tailcc", t)
+                    elif not self.img.is_code(t):
+                        branch_info[va] = ("trapcc", t)
+                    else:
+                        branch_info[va] = ("jcc", t)
+                        leaders.add(t)
+                        work.append(t)
+                    va = ins.next
+                    continue
+                if fc == F.INDIRECT_BRANCH:
+                    # Ghidra's value-range analysis is sometimes too narrow
+                    # (it missed `sete; add edx, 2` indexing), so always add
+                    # what the table itself holds.
+                    targets = list(dict.fromkeys((self.switch.get(va) or []) + (self.resolve_switch(ins, insns) or [])))
+                    if targets:
+                        internal = [t for t in targets if not (t != entry and self.is_boundary(t))]
+                        for t in internal:
+                            leaders.add(t)
+                            work.append(t)
+                        branch_info[va] = ("jmpi", targets)
+                    else:
+                        branch_info[va] = ("jmpi", None)
+                    break
+                # INTERRUPT (int3/int n), EXCEPTION (ud2/invalid), far branches...
+                branch_info[va] = ("trap", None)
+                traps.append(f"{mn} at {va:08x}")
+                break
+
+        # Instructions following a terminator start a new block.
+        for va, (kind, _) in branch_info.items():
+            if va in insns:
+                leaders.add(insns[va].next)
+
+        blocks: dict[int, Block] = {}
+        for start in sorted(leaders):
+            if start not in insns:
+                if start in branch_info:  # undecodable target
+                    blocks[start] = Block(start=start, kind="trap")
+                continue
+            b = Block(start=start)
+            va = start
+            while True:
+                ins = insns[va]
+                b.insns.append(ins)
+                if va in branch_info:
+                    kind, arg = branch_info[va]
+                    if kind == "jmp":
+                        b.kind, b.succs = "jmp", [arg]
+                    elif kind == "jcc":
+                        b.kind, b.succs, b.target = "jcc", [arg, ins.next], arg
+                    elif kind == "tailcc":
+                        b.kind, b.succs, b.target = "tailcc", [ins.next], arg
+                    elif kind == "trapcc":
+                        b.kind, b.succs, b.target = "trapcc", [ins.next], arg
+                    elif kind == "tail":
+                        b.kind, b.target = "tail", arg
+                    elif kind == "jmpi":
+                        b.kind = "jmpi"
+                        b.switch = arg
+                        if arg:
+                            b.succs = [t for t in dict.fromkeys(arg) if t in insns or t in leaders]
+                    else:
+                        b.kind = kind  # ret, trap, noret
+                    break
+                nxt = ins.next
+                if nxt in leaders or nxt not in insns:
+                    b.kind = "fall"
+                    b.succs = [nxt] if nxt in insns else []
+                    if nxt not in insns:
+                        b.kind = "trap"
+                        traps.append(f"falls off decoded code at {nxt:08x}")
+                    break
+                va = nxt
+            blocks[start] = b
+
+        return Function(
+            entry=entry,
+            name=self.names.get(entry, f"sub_{entry:08x}"),
+            blocks=blocks,
+            calls=calls,
+            trap_reasons=traps,
+        )
+
+    def resolve_switch(self, ins: Insn, insns: dict[int, Insn]) -> list[int] | None:
+        """Resolve `jmp [reg*4+table]` switch dispatches Ghidra missed.
+
+        The bound comes from a `cmp x, N` in the straight-line code just
+        before the jump, where x is the index register or a register or stack
+        slot the index was copied from (debug builds compare the spilled
+        index). Without one, entries are read for as long as they are valid
+        code addresses.
+        """
+        i = ins.i
+        if not (i.op_kind(0) == ix.OpKind.MEMORY and i.memory_index_scale == 4
+                and i.memory_base == ix.Register.NONE and i.memory_index != ix.Register.NONE):
+            return None
+        table = i.memory_displacement & 0xFFFFFFFF
+        if not self.img.contains(table):
+            return None
+        by_next = {p.next: p for p in insns.values()}
+        index = {i.memory_index}  # 32-bit registers and memory operands holding the index
+        bound = None
+        va = ins.ip
+        for _ in range(16):
+            prev = by_next.get(va)
+            if prev is None or prev.i.flow_control not in (F.NEXT, F.CONDITIONAL_BRANCH):
+                break
+            pi = prev.i
+            dst = _location(pi, 0)
+            if prev.mn == "cmp" and dst in index \
+                    and pi.op1_kind in (ix.OpKind.IMMEDIATE8TO32, ix.OpKind.IMMEDIATE32):
+                bound = pi.immediate(1) & 0xFFFFFFFF
+                break
+            if prev.mn == "mov" and dst in index and _location(pi, 1) is not None:
+                index = (index - {dst}) | {_location(pi, 1)}
+            elif {_REG32[r.register] for r in _INFO.info(pi).used_registers()
+                  if r.access in (ix.OpAccess.WRITE, ix.OpAccess.READ_WRITE, ix.OpAccess.COND_WRITE,
+                                  ix.OpAccess.READ_COND_WRITE)} & index:
+                break  # the index is computed here (e.g. loaded from a byte table)
+            va = prev.ip
+        limit = bound + 1 if bound is not None and bound < 4096 else 4096
+        targets = []
+        for k in range(limit):
+            if not self.img.contains(table + 4 * k + 3):
+                break
+            t = self.img.u32(table + 4 * k)
+            if not self.img.is_code(t) or self.decode(t) is None:
+                break
+            targets.append(t)
+        if bound is not None and len(targets) != limit:
+            self.warnings.append(f"switch at {ins.ip:08x}: table shorter than its bound")
+        return targets or None
+
+    # -- whole-program discovery -----------------------------------------
+
+    def discover(self):
+        """Build CFGs for all entries and the functions they call, then add
+        the code pointers found in data and immediates."""
+        while pending := sorted(self.entries - set(self.functions)):
+            for va in pending:
+                fn = self.functions[va] = self.build_function(va)
+                for t in fn.calls:
+                    self.add_entry(t)
+        real_starts = {ins.ip for fn in self.functions.values() for b in fn.blocks.values() for ins in b.insns}
+        covered = bytearray(self.img.size)
+        for fn in self.functions.values():
+            self._cover(fn, covered)
+        while new := self._scan_code_pointers(real_starts, covered):
+            work = sorted(new)
+            while work:
+                va = work.pop()
+                fn = self.functions[va] = self.build_function(va)
+                self._cover(fn, covered)
+                # Functions called only from scan-derived code (e.g. from a
+                # vtable method or a static initializer) are scan-derived too.
+                for t in fn.calls:
+                    if t not in self.entries and self._acceptable(t, real_starts, covered):
+                        self.add_entry(t)
+                        self.scanned.add(t)
+                        work.append(t)
+        # Whether a jump is a tail call depends on the set of known entries,
+        # which grew while building; rebuild everything against the final set.
+        for va in list(self.functions):
+            self.functions[va] = self.build_function(va)
+
+    def _cover(self, fn: Function, covered: bytearray):
+        for b in fn.blocks.values():
+            for ins in b.insns:
+                covered[ins.ip - self.img.base:ins.next - self.img.base] = b"\x01" * ins.len
+
+    def _acceptable(self, va: int, real_starts: set[int], covered: bytearray) -> bool:
+        """An instruction start in a function that is not scan-derived (an
+        address inside a known function, such as an exception handler block),
+        or an address outside every function that decodes like a function
+        head."""
+        return va in real_starts or (not covered[va - self.img.base] and self._plausible_entry(va))
+
+    def _scan_code_pointers(self, real_starts: set[int], covered: bytearray) -> set[int]:
+        """Find code addresses stored in data sections or used as immediates
+        (vtables, callbacks, SEH/EH handler tables, WndProcs, ...)."""
+        img = self.img
+        candidates: set[int] = set()
+        if img.relocs:
+            for r in img.relocs:
+                if img.contains(r) and not img.is_code(r):
+                    v = img.u32(r)
+                    if img.is_code(v):
+                        candidates.add(v)
+        else:
+            for s in img.data_sections():
+                data = img.read(s.va, min(s.vsize, s.raw_size))
+                for off in range(0, len(data) - 3, 4):
+                    v = struct.unpack_from("<I", data, off)[0]
+                    # Strings ("ORD\0" is 0x0044524f) are not pointers.
+                    if img.is_code(v) and not _printable(data[max(0, off - 4):off + 3]):
+                        candidates.add(v)
+        for fn in self.functions.values():
+            for b in fn.blocks.values():
+                for ins in b.insns:
+                    i = ins.i
+                    for k in range(i.op_count):
+                        kind = i.op_kind(k)
+                        if kind in (ix.OpKind.IMMEDIATE32, ix.OpKind.IMMEDIATE8TO32):
+                            v = i.immediate(k) & 0xFFFFFFFF
+                            if img.is_code(v):
+                                candidates.add(v)
+        self.code_pointers |= candidates
+        new = set()
+        for v in sorted(candidates):
+            if v not in self.entries and self._acceptable(v, real_starts, covered):
+                self.add_entry(v)
+                self.scanned.add(v)
+                new.add(v)
+        return new
+
+    def _plausible_entry(self, va: int) -> bool:
+        ins = self.decode(va)
+        if ins is None:
+            return False
+        # Decode a few instructions; reject garbage such as int3 padding.
+        for _ in range(4):
+            if ins is None or ins.mn in ("int3", "hlt", "in", "out", "insb", "insd", "outsb", "outsd",
+                                         "arpl", "bound", "les", "lds", "into", "aaa", "aas", "daa", "das"):
+                return False
+            if ins.i.flow_control in (F.RETURN, F.UNCONDITIONAL_BRANCH, F.INDIRECT_BRANCH):
+                return True
+            ins = self.decode(ins.next)
+        return True

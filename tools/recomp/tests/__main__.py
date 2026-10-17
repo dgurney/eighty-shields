@@ -1,0 +1,105 @@
+"""Instruction-level differential tester for the recompiler.
+
+    cd tools && .venv/bin/python -m recomp.tests [--suites forms,edge,x87,blocks] [--states 48]
+
+See README.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import random
+import re
+import sys
+import time
+
+from .harness import Build, Test
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m recomp.tests", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--game", default=os.environ.get("CIV3_DIR", os.path.join(ROOT, "game")),
+                    help="Civ3 Complete install (contains Conquests/)")
+    ap.add_argument("--build-dir", default=os.path.join(ROOT, "build", "difftest"))
+    ap.add_argument("--suites", default="forms,edge,sweep,x87,blocks,funcs")
+    ap.add_argument("--states", type=int, default=48, help="random initial states per test")
+    ap.add_argument("--instances", type=int, default=6, help="game instances per instruction form")
+    ap.add_argument("--blocks", type=int, default=4000, help="sampled game basic blocks")
+    ap.add_argument("--funcs", type=int, default=3000, help="sampled game functions (whole call trees)")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("-j", "--jobs", type=int, default=min(8, os.cpu_count() or 1))
+    ap.add_argument("--filter", help="only run tests whose group or description matches this regex")
+    ap.add_argument("--max-print", type=int, default=3, help="failing states printed per test")
+    ap.add_argument("--all-failures", action="store_true", help="also list known differences in detail")
+    ap.add_argument("-v", "--verbose", action="store_true")
+    args = ap.parse_args(argv)
+
+    from . import report
+
+    t0 = time.time()
+    rng = random.Random(args.seed)
+    tests: list[Test] = []
+    info = {}
+    suites = args.suites.split(",")
+    if "forms" in suites:
+        from . import gen_forms
+
+        ft, fobj, forms = gen_forms.generate(args.game, _mk(args.build_dir), rng, args.instances)
+        tests += ft
+        info["forms"] = (fobj, forms)
+    if "edge" in suites:
+        from . import gen_edge
+
+        tests += gen_edge.generate(rng)
+    if "sweep" in suites:
+        from . import gen_sweep
+
+        tests += gen_sweep.generate(rng)
+    if "x87" in suites:
+        from . import gen_x87
+
+        tests += gen_x87.generate(rng)
+    if "blocks" in suites:
+        from . import gen_blocks
+
+        tests += gen_blocks.generate(args.game, _mk(args.build_dir), rng, args.blocks)
+    if "funcs" in suites:
+        from . import gen_funcs
+
+        tests += gen_funcs.generate(args.game, _mk(args.build_dir), rng, args.funcs)
+    if args.filter:
+        pat = re.compile(args.filter)
+        tests = [t for t in tests if pat.search(t.group) or pat.search(t.desc)]
+    if not tests:
+        print("no tests selected")
+        return 1
+    for k, t in enumerate(tests):
+        t.tid = k
+    snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
+    print(f"{len(tests)} tests, {len(snippets)} snippets (generation {time.time() - t0:.1f}s)", file=sys.stderr)
+
+    b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose)
+    t1 = time.time()
+    code = b.assemble(snippets)
+    funcs = b.lift(code, snippets)
+    t2 = time.time()
+    exe = b.compile(code, funcs)
+    t3 = time.time()
+    print(f"lifted in {t2 - t1:.1f}s, compiled in {t3 - t2:.1f}s", file=sys.stderr)
+    out = b.run(exe, tests, args.states, args.seed, args.max_print)
+    t4 = time.time()
+    print(f"ran in {t4 - t3:.1f}s", file=sys.stderr)
+    return report.write(tests, out, funcs, info, args, os.path.join(b.dir, "report.txt"))
+
+
+def _mk(d: str) -> str:
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+if __name__ == "__main__":
+    sys.exit(main())

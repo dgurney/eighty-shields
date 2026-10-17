@@ -1,0 +1,883 @@
+# Civ3Conquests.exe: the OS boundary
+
+Scope: the Win32 and third-party API usage of `Civ3Conquests.exe` (Steam build, MSVC6,
+base 0x400000). The internals of jgl.dll and sound.dll are out of scope. This document only
+records which jgl/sound entry points the exe calls.
+
+Conventions
+- Addresses are VAs. `FUN_xxxxxxxx` is the Ghidra name in `re/exports/Civ3Conquests.exe.c`.
+  "@X" is the address of the call instruction, or of the code being described.
+- `jgl+0xNN` is a virtual call through the jgl object pointer `DAT_00ccdb7c`, which
+  `get_graphsy_object_ptr` returns. Its vtable is at jgl `0x100655f0`. See Appendix A.
+- `INI(key, default)` is a `[Conquests]` value in `.\conquests.ini` (section 4).
+- The resolver `FUN_005a5e30` is the central data-file path resolver (section 3.2).
+
+---
+
+## 0. Summary
+
+- **No registry install paths.** The only registry access is one DWORD:
+  `HKLM\SOFTWARE\Infogrames Interactive\Civilization III\Min_Install`. It only redirects
+  movies and music to a CD. The emulated answer is "key not found".
+- **Paths are all relative to the CWD**, which must be `<root>\Conquests`. The fallbacks are
+  `..\Civ3PTW\` (on disk this is `civ3PTW`, so lookups must be case-insensitive) and `..\`
+  (Civ3 base). Paths in the exe mix case (`Art\`, `art\`, `text\`, `Text\`) and always use
+  backslashes.
+- **Window creation and the message pump live entirely in jgl.dll.** The exe imports no
+  `GetMessage`, `PeekMessage`, `DispatchMessage` or `RegisterClass`. It pumps through jgl
+  vtable slots `+0x124..+0x150`, and those slots also run an idle hook that calls
+  `SteamAPI_RunCallbacks`. The game is event-driven: it blocks in `WaitMessage` (inside
+  jgl) and is woken by input or by timer messages (`WM_USER+1`).
+- **Timers:** a period of 50 ms or more uses `SetTimer`, below 50 ms uses `timeSetEvent`.
+  Either way the callback only does `PostMessageA(jglHwnd, 0x401, timerObj, 0)`. The
+  handler runs on the main thread via jgl's wndproc, which calls exe sink vtbl+0x30
+  (`FUN_006548b0`).
+- **Threads created by the exe itself:** only one, a Steam voice-chat capture thread
+  (multiplayer only, busy loop). The other threads are DirectPlay8 worker threads
+  (multiplayer only), the timeSetEvent thread, and threads inside jgl/sound/Bink.
+- **Steam:** if `SteamAPI_Init` fails, the exe shows a MessageBox but **continues**. If
+  `RestartAppIfNecessary` returns true, it only logs. Steam is needed only for
+  multiplayer (lobbies, P2P, voice) and lobby-invite restarts.
+- **DPLAYX.dll and MSVFW32.dll are not used.** Their names are orphaned strings in the
+  import-name area with no import descriptor. Multiplayer uses **DirectPlay 8** (dpnet,
+  via CoCreateInstance) plus GameSpy (WSOCK32) plus Steam.
+- **OpenGL** draws only 2-D antialiased lines into a jgl surface's HDC: city label
+  outlines, Foreign Advisor relation lines (some stippled), wonder frames and a mini-map
+  crosshair (`docs/opengl.md` lists them; the GoTo path is not GL). It is generic software
+  GL (`PFD_DRAW_TO_BITMAP`).
+- **Bink:** two call sites, the intro (`Art\Movies\CivComplete.bik`) and the victory or
+  space-race movies. Frames are presented through **BinkBuffer** directly to the HWND, not
+  through jgl. Audio goes through `BinkOpenDirectSound`, using the DirectSound object
+  from sound.dll.
+- **C++ exceptions:** there is only one `catch(...)` in the whole exe (std::string
+  allocation retry). Every throw is fatal in practice, so `_CxxThrowException` can become
+  "log and abort". SEH `__try` appears only in the CRT and in the CPU-detection code.
+- **CPU detection** (cpuid, plus `SetProcessAffinityMask` for hyper-threading
+  detection) runs once. Its results are **never read**. There are no MMX/SSE code paths
+  in the exe.
+- **Start-up checks** are limited to: Steam (non-fatal), the single-instance mutex,
+  the sound.dll version (warning only), and missing data files (fatal `LOADNOTFOUND`).
+  There is no CD check at start-up, no memory check (GlobalMemoryStatus is not imported),
+  no disk-space check and no registry check. The CPU probe is informational. Display
+  capability checks happen inside jgl (`jgl+0x58/0x5c/0x60` fail, then WinMain exits).
+- **Static constructors use the file system before WinMain runs.** They read
+  `text\Labels.txt` (fatal if missing) and `.\CampaignRecord.hof`, and they register Steam
+  callbacks. They run before `SteamAPI_Init`.
+
+---
+
+## 1. Startup sequence
+
+### 1.1 CRT entry `entry` @0066b0a9 (MSVC6 `WinMainCRTStartup`)
+
+| step | call site | what |
+|---|---|---|
+| GetVersion | @0066b0cf | stores OS version in `_osver`/`_winmajor` |
+| heap init `FUN_0066cec0` | @0066b102 | HeapCreate (CRT small-block heap, which also uses VirtualAlloc/VirtualFree in `FUN_0066d638`/`FUN_0066d004`) |
+| `_mtinit` `FUN_0066c89c` | @0066b114 | TlsAlloc/TlsSetValue, InitializeCriticalSection for CRT locks |
+| `_ioinit` `FUN_0066f44c` | @0066b12a | GetStartupInfoA, GetStdHandle, GetFileType, SetHandleCount |
+| GetCommandLineA, `__crtGetEnvironmentStringsA` `FUN_0067122b` | @0066b12f, @0066b13a | GetEnvironmentStrings(W), WideCharToMultiByte, FreeEnvironmentStrings(A/W) |
+| `_setargv` `FUN_00670fde`, `_setenvp` `FUN_00670f25` | @0066b144, @0066b149 | GetModuleFileNameA(NULL) |
+| `_cinit` `FUN_006688ea` | @0066b14e | runs the C init table 0069d3d8..0069d3f0 and the C++ static constructors 0069d000..0069d3d4 (see 1.2). Also `_ms_p5_test_fdiv` `FUN_0066ca71` (GetModuleHandleA("KERNEL32") / GetProcAddress("IsProcessorFeaturePresent")) |
+| GetStartupInfoA, `_wincmdln` `FUN_00670ecd`, GetModuleHandleA(NULL) | @0066b15a, @0066b160, @0066b17d | nShowCmd = wShowWindow or SW_SHOWDEFAULT(10) |
+| WinMain | @0066b184 | `FUN_005786f0(GetModuleHandleA(0), 0, lpCmdLine, nShow)` |
+| exit | @0066b18d `FUN_00668917` | atexit table, then ExitProcess |
+
+### 1.2 Static constructors with OS side effects (they run before WinMain)
+
+Found by scanning the `__xc_a` table at 0069d000.
+
+| table slot | init fn | effect |
+|---|---|---|
+| 0069d3e0 | 0066bdf0 | GetSystemTimeAsFileTime (CRT `_tzset`/time init) |
+| 0069d3ec | 0066e6c6 | **SetUnhandledExceptionFilter**(0066e680), the CRT C++ unhandled-exception filter |
+| 0069d030 | 00481680 -> `FUN_004816b0` (obj 007e77e0) | **SteamAPI_RegisterCallback** x5: 507 LobbyChatMsg_t, 1202 P2PSessionRequest_t, 101 SteamServersConnected_t, 103 SteamServersDisconnected_t, 333 GameLobbyJoinRequested_t (registration helpers 00488590..004886d0). These run **before SteamAPI_Init**. |
+| 0069d034 / 0069d044 | 00488f80 / 0049b710 | more SteamAPI_RegisterCallback (506 LobbyChatUpdate_t) |
+| 0069d04c / 0069d050 | 0049f1b0 / 0049f1e0 | CreateEventA (manual-reset events used by the network layer; the ctor `FUN_004a2670` throws `int -1` on failure) |
+| 0069d05c | 004a27c0 | TlsAlloc -> `DAT_009d2534` (TLS slot for the "current CThread" object) |
+| 0069d0c8 | 004af120 -> `FUN_004af6e0` (obj 009dc400) | **file I/O before WinMain**: resolver(`text\Labels.txt`, fatal), reads the `#CAMPAIGN_RECORD` section, and opens `.\CampaignRecord.hof` through the memory-mapped reader `FUN_0064de20` (CreateFileA/CreateFileMappingA/MapViewOfFile/GetFileSize) |
+| 0069d178 | 005423f0 -> `FUN_0064e130` | GetVersionExA (GL line object: sets a flag if `dwMajorVersion > 4`, which selects the glOrtho Y orientation) |
+| 0069d2c4 | 00597e10 | GetCommandLineA (debug "remark group" parser `FUN_00598070`) |
+| 0069d388 | 00627470 | GetSystemMetrics (SM_CYHSCROLL=3, UI scrollbar size) |
+| many | (0046a840, 004d0990, 004e0140, 00538500, ...) | mmioStringToFOURCCA(tag, MMIO_TOUPPER) to build 4CC constants |
+
+### 1.3 WinMain `FUN_005786f0`
+
+| # | call site | action | notes |
+|---|---|---|---|
+| 1 | @0057870c | `SteamAPI_RestartAppIfNecessary(0)` | If it returns true, the exe only does OutputDebugStringA("...RestarAppIfNecessary... failed") and **continues**. |
+| 2 | @00578726 | `SteamAPI_Init()` | On failure: `DAT_00b651b4=0`, OutputDebugString, `MessageBoxA(0,"Steam must be running to play this game(SteamAPI_Init() failed).","Fatal Error",0)` @0057874a, then **continues** (the message says "Fatal" but nothing exits). On success: `SteamUser()->BLoggedOn()` (vtbl+4) @0057875c sets `DAT_00b651b4` ("Steam available") to 1. |
+| 3 | @0057876a | `FUN_0049f380`: InitializeCriticalSection x4 (009d2400/009d2418/009d23e8/009d23d0, the network queues) | |
+| 4 | @00578778 | `CreateMutexA(NULL, TRUE, "smciv3PTW21030")`. If GetLastError()==ERROR_ALREADY_EXISTS (0xb7), it calls ReleaseMutex and returns 0 (single instance). | |
+| 5 | @005787b9, @005787ca | `_chmod("conquests.biq", _S_IREAD)`, `_chmod("conquests.mb", _S_IREAD)` (`FUN_0066a6a7`: GetFileAttributesA/SetFileAttributesA, sets FILE_ATTRIBUTE_READONLY) | Writes to the install dir. Can be a no-op. |
+| 6 | @005787d6 | `FUN_00650770(0, &DAT_00b651b8)`: Intel CPU-info library (cpuid, HT detection with Get/SetProcessAffinityMask). The **result is never used** (section 11). | |
+| 7 | @005787de..00578b29 | Command-line parse (GetCommandLineA). `+connect_lobby <u64>` -> `DAT_00b64e38/3c` (Steam lobby id, `_atoi64`), `DAT_00b651b6=1`. Otherwise `+host` -> `DAT_00b65150=0x0101`; `+connect <addr>` -> `DAT_00b64e40` and `DAT_00b65150=0x0100`; `+name <s>` -> `DAT_00b64f44`; `+room <s>` -> `DAT_00b65048`; `+type <n>` -> `DAT_00b6514c`. Quotes are stripped. These are GameSpy-Arcade and Steam-invite launch options. | |
+| 8 | @00578b2f, @00578b36 | `timeGetTime()` -> `DAT_00a74eac`; `srand(timeGetTime())` (`FUN_00668a0a`) | |
+| 9 | @00578b56..00578bdb | INI reads: `Video Mode`, `KeepRes`, `QuickStart`, `NoSound`, `Refresh`, `Yumbo` (==907 sets `DAT_00b651b7`, which nothing reads), `NoForceFeedback`, `NoAIPatrol`(default 1) | Ghidra drops the QuickStart result. It actually goes to `[esp+0x18]` and becomes the 3rd argument of `FUN_004d0d90`. |
+| 10 | @00578beb | `FUN_004424b0`: INI `FlavorRelationType`(4), `FlavorRelationPortion`(90), `FlavorTechBasePortion`(30) | |
+| 11 | @00578bfe/@00578c0b | INI `Voice Quality` read, then written back (this creates the ini key) | |
+| 12 | 00578c13..00578d43 | Resolution: default 1024x768. If `KeepRes`: when `Video Mode`==0, use GetSystemMetrics(SM_CXSCREEN/SM_CYSCREEN) clamped to [1024..8192]x[768..8192]; otherwise map `Video Mode` to 1600x1200 (>=1600), 1280x1024 (>=1280), 1152x864 (>=1152), else 1024x768. | |
+| 13 | @00578c5a | `FUN_00644760("jgl.dll", "Sid Meier's Civilization III: Complete", 0x9a87, 0x8b)`: LoadLibraryA("jgl.dll") + GetProcAddress("get_graphsy_object_ptr") (`FUN_00658430`). Then, by flag bit: 0x8000 `jgl+0x04(&sink 00ccf640, title, &primarySurface 00ccf900, 0x8b)` (jgl creates the window); 0x1 debug-log init `FUN_0061e8e0`; 0x2 surface/palette init (`FUN_0060f8f0` -> `jgl+0xc0`, `FUN_0060f670` -> `jgl+0x78`); 0x80 font system (`jgl+0xbc`, `jgl+0xb8`, default font "Times New Roman" 12 via `jgl+0x74`); 0x200 `FUN_0064db30` (reads the `#FILEWIN` section of `jackal.txt` in the CWD; `.txt` is appended by `FUN_0062a010`); 0x800 `GetSystemMetrics(SM_CXCURSOR/SM_CYCURSOR)`; 0x1000 counter. | If this fails, WinMain returns 0 silently. |
+| 14 | @00578c8c / @00578d5f / @00578d6c | Video mode: if `KeepRes && Video Mode`: `jgl+0x60(w,h,16,1)`; else if `Refresh`: `jgl+0x5c(w,h,16,0,Refresh)`; else `jgl+0x58(w,h,16)`. Always 16 bpp. | Nonzero means failure, and WinMain exits. |
+| 15 | @00578dac | `jgl+0xb4()` == 1 means RGB565, which sets the colour key `DAT_0074ce50` = 0x8000f81f (565 magenta); otherwise 0x80007c1f (555). `jgl+0xb4` is called about 750 times in the exe. | |
+| 16 | @00578dde | unless `NoSound`: `FUN_0060b350(jgl+0x20()=HWND, 2)`. This loads `.\sound.dll` (LoadLibraryA, GetProcAddress ordinals 1..11, `FUN_0060b510`) and checks the sound.dll version (expects major 0x0d, otherwise a "Sound Version Warning" box). | |
+| 17 | @00578e04 | unless `NoForceFeedback`: `FUN_006264a0(jgl+0x24()=HINSTANCE, HWND)`: `CImmDevice::CreateDevice`. If it succeeds: `CImmProject::OpenFile("ifeel.ifr" or "other.ifr")` and CreateEffect x8. | IFC23.dll is a **static import**. Stub CreateDevice to return NULL. |
+| 18 | @00578e14 | `jgl+0x10()` (show/activate the window) | |
+| 19 | @00578e24 | `jgl+0x158(&LAB_004a1e40)`: installs the **idle hook** that jgl calls on every pump iteration. The hook is `FUN_004a1b80()` (Steam P2P packet poll) + `SteamAPI_RunCallbacks()` + `FUN_004a1b80()`. | |
+| 20 | @00578e44 | `FUN_004065a0` (this=00757de8, rect {0,0,w,h}) | |
+| 21 | @00578e5a | **`FUN_004d0d90(w, h, QuickStart)`** (this = the game object 009e5d08). Game init, then the outer loop (1.4). | |
+| 22 | after return | `jgl+0x158(0)`; `FUN_006266e0` (FF shutdown); `FUN_0060b410` (sound unload); `FUN_006449f0` (jgl unload: `jgl+0x0c`, FreeLibrary); ReleaseMutex; `FUN_0049f3b0` (DeleteCriticalSection x4); if Steam: `SteamController()->Shutdown()` (vtbl+4), `SteamAPI_Shutdown()` | |
+
+### 1.4 Game init and loops
+
+`FUN_004d0d90` stores w/h, calls `FUN_004d09c0` (init), then `FUN_004ff550(QuickStart)`
+(the outer loop), then teardown.
+
+`FUN_004d09c0` @004d09c0:
+1. `FUN_0055b890` @004d09c3:
+   - `_mkdir("Saves")`, `_mkdir("Saves\\Auto")`, `_mkdir("Scenarios")` (CreateDirectoryA).
+   - resolver(`text\version.txt`, fatal), section `#LANGUAGE`; then INI `Language`
+     (the default comes from version.txt).
+   - `FUN_0055b7c0`: resolver(`Text\labels.txt`), `#labels`.
+   - CharUpperA on two labels unless language==2.
+   - `FUN_00556770`: `Art\ExplosionPalette.pcx`.
+   - `FUN_00558290`: resolver(`text\script.txt`); `_chmod("LSANS.fot")` + `remove("LSANS.fot")`
+     (deletes a stale font resource file); loads font file `LSANS.TTF` "Lucida Sans"
+     through the jgl font API (`FUN_0064f050`). Failure is the fatal `FONT_ERROR`.
+2. `FUN_00592e10(0)`: loads all game-setup preferences from the INI (section 4).
+3. INI `MapZoom`.
+4. **`GetAsyncKeyState(VK_SHIFT)` @004d09fd**: holding Shift at start-up skips sound
+   init. Otherwise, unless `NoSound`: `FUN_00541b70` (menu music
+   `Sounds\menu\menu1.mp3`, `sounds\Credit Music mix.mp3` through sound.dll; INI volumes).
+5. `FUN_004eb2f0`: map view init (INI `ScrollSpeed`; **OpenGL context creation**
+   `FUN_0064e220` @004eb377, section 6).
+6. Many game-object allocations. No further OS calls.
+
+`FUN_004ff550` (outer loop):
+```
+if QuickStart==0: FUN_004eae30()            // intro movie, if INI PlayIntro==1 and no +connect/+host
+elif QuickStart==0x521: QuickStart=0         // skip the intro only
+FUN_0064b4e0(); FUN_0055b9f0(); FUN_0064b600()   // flush paint / flush key+mouse queues
+r = FUN_0055a5e0(QuickStart!=0)              // MAIN MENU (modal; returns 0 when a game starts)
+while r==0:
+    ... set up the game, FUN_00644c50(timer 0xa49064, cb 004f7720, 30 s)   // @004ffac9
+    while DAT_00ce60f4==0:                   // "quit game" flag
+        do FUN_004fe8c0() while DAT_00a49099 // human player's turn (interactive, modal loops inside)
+        FUN_004ff290()                       // AI turns: LoadCursorA(IDC_WAIT), FUN_0064b450 paint-only pumps
+        FUN_0064b3d0()                       // drain the whole message queue
+    ...
+    if !DAT_00a4abe0: break                  // "return to main menu" flag
+    r = FUN_0055a5e0(...)
+```
+
+The interactive parts are **modal loops** that look like
+`while (flag) { FUN_0064b620(); FUN_0064b360(); }`, i.e. flush key messages and then
+pump-or-`WaitMessage` (`FUN_0064b360` = `jgl+0x124`). Examples: `FUN_004e0170`,
+`FUN_00499010`, `FUN_004e4740`, `FUN_004e8540`, `FUN_0061cc50`. The game sleeps in
+`WaitMessage` until input or a timer message arrives.
+
+### 1.5 Message pumping (all inside jgl; the exe only selects a filter)
+
+The exe-side wrappers (0064b360..0064b6a0) set `DAT_00ce613c` (a "pump mask") and loop
+`while (jgl+slot()) ;`. Each `jgl+slot` does one PeekMessage(PM_REMOVE) with a filter,
+then TranslateMessage/DispatchMessage, and returns nonzero if a message was handled.
+While `DAT_00ce613c != 0`, timer dispatch is suppressed (see 5.1).
+
+| exe wrapper | mask | jgl slot | jgl behaviour (from jgl disasm) |
+|---|---|---|---|
+| `FUN_0064b360` | - | +0x124 | `if (!this->+0x128()) WaitMessage()` (blocking idle) |
+| `FUN_0064b390` / loop `FUN_0064b3d0` | 0x3f | +0x128 | call the idle hook (+0x15c, set by +0x158), then PeekMessage(all). 0x402 is special-cased to sink vtbl+0x34. |
+| `FUN_0064b410` / `FUN_0064b450` | 0x20 | +0x12c | multi-pass PeekMessage over 0..0xff (PM_NOREMOVE scan, then remove; used during AI turns). Details belong to the jgl doc. |
+| `FUN_0064b4a0` / `FUN_0064b4e0` | 0x01 | +0x130 | PeekMessage(WM_PAINT only) |
+| `FUN_0064b520` / `FUN_0064b550` | 0x02 | +0x134 | PeekMessage(WM_KEYFIRST..0x108) |
+| `FUN_0064b590` / `FUN_0064b5c0` | 0x08 | +0x13c | PeekMessage(WM_MOUSEFIRST..0x20a) |
+| `FUN_0064b620` | - | +0x148 | discard pending keyboard messages |
+| `FUN_0064b660` | - | +0x14c | discard pending mouse messages (+ `FUN_00621050`) |
+| `FUN_0064b6a0` | - | +0x150 | discard pending 0x401 (timer) messages |
+
+The pump wrappers also call `FUN_006584b0` and `FUN_006549a0` (the latter is a no-op
+because `DAT_00ceef18` is never assigned).
+
+jgl calls back into the exe through the sink object `DAT_00ccf640` (vtable 0068e4d0).
+Slots seen: +0x0c `FUN_00654390` (key event: adds Shift/Ctrl/Alt state via
+`GetKeyState(0x10/0x11/0x12)`), +0x2c `FUN_00654860` (activate/deactivate: releases or
+re-applies ClipCursor), +0x30 `FUN_006548b0` (**timer message 0x401**), +0x34
+`FUN_00654970` (message 0x402, a dead legacy network layer).
+
+`PostMessageA` is also used to **re-inject a key** after a popup closes:
+`PostMessageA(hwnd, WM_KEYDOWN, vk, 0)` @00423214, @004a3ca9, @00506be0, @00550ab6,
+@0056396b, @005896a6, @005b1b32, @005dfa67.
+
+### 1.6 Frame pacing and time sources
+
+- No fixed frame loop exists. Redraws are driven by input, by timers (5.1), and by
+  explicit `jgl` blits.
+- `timeGetTime` (113 functions): animation timing and UI delays. `FUN_0060f970` is the
+  jackal wrapper around it.
+- `QueryPerformanceCounter`/`QueryPerformanceFrequency`: `FUN_004e6120` and the 66 ms
+  timer callback `LAB_004e6fa0` toggle the active-unit blink every >= 0.5 s (float
+  constant at 00682414). `FUN_004f7be0`/`FUN_004f7990`/`FUN_004f9020` do smooth map
+  scrolling. `FUN_005c96e0` is an animation.
+- `GetTickCount` (26 functions): network timeouts (004a08a0, 004a0d00, ...), GameSpy
+  (0065xxxx), save GUID seeds (0059f1d0/0059f710).
+- `Sleep`:
+
+| call site | purpose |
+|---|---|
+| @00625bbf `FUN_00625b60` | Sleep(remaining delay) in jackal UI animation |
+| @00629228 `FUN_00628fe0` | frame limiter for a jackal scrolling/animation control (`1000/fps - elapsed`) |
+| @004ac44f, @004ac7cc | Sleep(250) in combat animation (`FUN_004ac060`) |
+| @0049f521 | Sleep(100) during multiplayer shutdown |
+| @00650c19, @00650cbc | Sleep(0) after SetProcessAffinityMask (HT detection) |
+| @00654d6a | Sleep(0) in dead network-layer teardown |
+| @0065cc95 | GameSpy `msleep` |
+
+- `GetLocalTime`: date-based easter eggs only. `FUN_005a63a0`/`FUN_005a6810` swap unit
+  art on Jan 8 ("The King"), Mar 17 (Leprechaun), Oct 31 (Zombie) and Dec 25 (Santa).
+  `FUN_0042c4d0` shows the "TIMESLEEP" advisor message between 23:00 and 06:59.
+
+### 1.7 Threads (see 5.2 for details)
+
+| thread | created by | runs | when |
+|---|---|---|---|
+| main | OS | everything: UI, game logic, file I/O, rendering via jgl | always |
+| voice capture | `FUN_004a2830` CreateThread @004a28c1 (start `004a2db0`, run method `FUN_004a3330`) | SteamUser GetAvailableVoice/GetVoice, then sends packets | multiplayer, Steam logged on (`FUN_004a1f20`) |
+| WINMM timer thread | `timeSetEvent` | `FUN_00645000`, which only does PostMessage | any timer with period < 50 ms |
+| DirectPlay8 workers | dpnet.dll | message handler `LAB_004a1620` (takes the CS 009d2400 etc.) | multiplayer only |
+| XAudio2 | xaudio2_7 | voice playback | multiplayer voice |
+| jgl / sound.dll / Bink internal | other DLLs | | |
+
+---
+
+## 2. Registry
+
+There is exactly one access, in `FUN_005577b0` @005577b0:
+
+```
+RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Infogrames Interactive\\Civilization III",
+              0, KEY_READ (0x20019), &hk)                          @005577ff
+RegQueryValueExA(hk, "Min_Install", 0, 0, &dw, &cb=4)              @00557821
+RegCloseKey(hk)
+return (status==0 && dw!=0)
+```
+
+Callers: `FUN_004eafc0` (victory / space-race movie) and `FUN_00540670` (in-game era music).
+When it returns true, `FUN_00557850` scans drives A..Z with `GetDriveTypeA` (it looks for
+`DRIVE_CDROM`(5) and `_access("X:\\Civ3Cqst.ico")`) and prefixes the movie/music path with
+the CD root. If no CD is found, the movie or music is silently skipped.
+
+**Emulated answer:** RegOpenKeyExA returns `ERROR_FILE_NOT_FOUND` (2) for everything.
+`Min_Install` is then false, nothing reads a CD, and everything loads from local paths.
+There is **no** InstallPath, CDPath, PTW-path or other registry lookup in the exe. The
+Civ3 and PTW locations are hard-coded relative paths (section 3). `GetDriveTypeA` can
+always return `DRIVE_FIXED`, or the call site can be ignored, because it is reachable only
+when Min_Install is set. (jgl.dll and sound.dll may have their own registry use. That is
+not covered here.)
+
+---
+
+## 3. Files and paths
+
+### 3.1 Base directories
+
+- **CWD must be the Conquests directory.** The exe never calls SetCurrentDirectoryA at
+  start-up. It relies on Steam launching it with CWD = exe dir. SetCurrentDirectoryA is
+  used only by the jackal in-game file browser (3.5), which restores the CWD afterwards.
+- The **game object 009e5d08** holds the base paths. The resolver and helpers are methods
+  on it:
+  - `+0x333` Civ3 root: lazily set by `FUN_00557920` to `".."`, plus a trailing `\`
+    (`FUN_005a56e0` returns it).
+  - `+0x437` PTW root: lazily set by `FUN_00557950` to `"..\\Civ3PTW"` + `\`
+    (`FUN_005a5750`).
+  - `+0x128` current scenario dir. `FUN_005a57c0(biqPath)` sets it to "<biq path without
+    extension>\" (for example `Conquests\1 Mesopotamia\`). It compares the new value
+    with `_strnicmp` and sets the "changed" flag at +0x330. The real art folder comes from
+    the BIQ's ';'-separated search-folder list `DAT_009e6984`, resolved relative to the
+    parent of +0x128 (so `Conquests\` + `Mesopotamia`; see 3.2 step 1).
+  - `+0x22c` current scenario file. `+0x743` is the resolver's static result buffer
+    (260 bytes).
+  - The literal strings live at 0074926c `..` and 00749270 `..\Civ3PTW`. (00749260 is not a
+    string: it is a dword "no game running" flag, which the 66 ms blink timer checks.)
+- **Steam "Civ3 Complete" layout:** CWD `<root>/Conquests`, PTW = `<root>/civ3PTW`,
+  Civ3 = `<root>`. The on-disk directory is `civ3PTW` but the exe asks for `..\Civ3PTW`,
+  so path lookup must be case-insensitive per component.
+
+### 3.2 The resolver `FUN_005a5e30(relpath, fatal)`, about 607 call sites
+
+It returns the first existing candidate. Existence is tested with `_access(path, 4)`
+(`FUN_0066a565`, i.e. GetFileAttributesA).
+1. If a scenario is loaded (`+0x128` non-empty): for each `;`-separated entry in the
+   BIQ search-folder list `DAT_009e6984`: `<parent of +0x128>\<entry>\<relpath>`.
+2. `<+0x128><relpath>` (scenario folder).
+3. If `DAT_009e6980 == 1` (a BIQ flag, "Fantasy" scenario type): `Fantasy\<relpath>`.
+4. `<relpath>` (CWD, i.e. Conquests).
+5. `..\Civ3PTW\<relpath>`.
+6. `..\<relpath>`.
+7. Otherwise, if `fatal`: error popup `LOADNOTFOUND` with the file name
+   (`FUN_005dcab0`, fatal).
+
+If `FUN_00557920`/`FUN_00557950` fail (they cannot), the error is
+`INSTALLATION_ERROR_CIV3`.
+
+Relpaths are always backslash-separated with inconsistent case, for example
+`Art\Terrain\xtgc.pcx`, `art\city view\...`, `Art\City View\...`, `text\labels.txt`,
+`Text\labels.txt`, `text\Labels.txt`, `Saves\` vs `saves\auto\`. **The emulated FS must
+translate `\` to `/` and match each component case-insensitively** (cache directory
+listings). The exe never uses forward slashes.
+
+A second lookup used by jackal (the mapped-file reader and the file dialogs) is
+`FUN_006521a0`. If the name has a drive letter it is used as is. Otherwise it tries
+`<DAT_00cee930><name>`, `<DAT_00ceeb30><name>` (empty, so CWD) and `<DAT_00cee830><name>`
+via `FindFirstFileA` (existence test). `FUN_00652130` sets `DAT_00cee930`.
+
+### 3.3 Files opened at start-up (in order)
+
+1. (static init) `text\Labels.txt` (resolver), `.\CampaignRecord.hof` (mapped read).
+2. `conquests.biq`, `conquests.mb`: chmod read-only only.
+3. `.\conquests.ini` (GetPrivateProfileString, many keys).
+4. `jgl.dll` (then jgl's own files), `jackal.txt` (`#FILEWIN`, CWD), `.\sound.dll`,
+   `ifeel.ifr`/`other.ifr` (IFC23, only if a device exists).
+5. `text\version.txt`, `Text\labels.txt`, `Art\ExplosionPalette.pcx`, `text\script.txt`,
+   `LSANS.fot` (deleted), `LSANS.TTF`.
+6. `Sounds\menu\menu1.mp3`, `sounds\Credit Music mix.mp3` (through sound.dll).
+7. `Art\Movies\CivComplete.bik` (resolver, non-fatal; only if `PlayIntro`).
+8. Main menu: `conquests.biq` (BIQ load via CRT `fopen/fread/fseek`, `FUN_005a1ab0`),
+   `text\Civilopedia.txt`, `text\PediaIcons.txt`, many `Art\*.pcx`, `Art\Animations\*\*.ini`.
+
+### 3.4 Writes
+
+| file | where | API |
+|---|---|---|
+| `.\conquests.ini` | many | WritePrivateProfileStringA |
+| `Saves\`, `Saves\Auto\`, `Scenarios\` | `FUN_0055b890` | CreateDirectoryA |
+| `Saves\*.SAV`, `saves\auto\Conquests *.SAV` | save code (CRT fopen "wb"), `FUN_005a13f0` | autosave rotation by INI `Max Autosaves` (5), oldest removed with `remove()`/DeleteFileA |
+| `bic__in_.tmp`, `bic__out.tmp` | `FUN_005a7f40`/`FUN_005a80e0` | CreateFileA + SetEndOfFile + CreateFileMappingA/MapViewOfFile. Scenario (BIC) data is round-tripped through these temp files (embedding the scenario in a save, multiplayer transfer). Deleted by `FUN_005a1760`/`FUN_005a7d30`. |
+| `.\CampaignRecord.hof` | `FUN_004b04d0` etc. | mapped write `FUN_0064df40` (CREATE_ALWAYS, size, then memset 0) |
+| `HighScores.cv3` | | CRT |
+| `MPSave.tmp`, `MPScenario.tmp`, `MPRules.tmp`, `TempRulesResynch.sav`, `Saves\resynch.sav`, `IPLogfile.txt` ("a+"), `iskeuvha.tmp` | multiplayer | CRT |
+| `LSANS.fot` | removed at start | DeleteFileA |
+
+For a Linux build, redirect writes (and reads of written files) to a per-user overlay
+directory.
+
+### 3.5 Directory enumeration (FindFirstFileA patterns)
+
+- Scenario list `FUN_005aba10` @005abad7..005ac4e1 (10 FindFirstFileA calls).
+  Patterns are `<base><sub>*.<ext>` where base is in {CWD, `..\Civ3PTW\`, `..\`}, sub is
+  `Conquests\` (`FUN_005a1750`) or `Scenarios\` (`FUN_005a1740`), and ext is `BIQ`, `BIX`
+  or `BIC`. Each file is tagged with magic `BICQ`/`BICX`. Directories are skipped
+  (`dwFileAttributes & 0x10`). Note the upper-case `*.BIQ` versus on-disk `.biq`:
+  **wildcard matching must be case-insensitive.**
+- `FUN_005ac570` @005ac666: the same pattern family (single call).
+- Load/Save game: `FUN_005a0490` (load) builds `saves\*.` + ext. If INI
+  `WindowsFileBox`(0) is nonzero, it uses comdlg32 (3.6). Otherwise it uses the
+  **jackal file browser** (`FUN_0064c160`, `FUN_0064c420`, `FUN_0064c9a0`, `FUN_0064cef0`,
+  `FUN_0064d900`). The browser does GetCurrentDirectoryA, SetCurrentDirectoryA(dir or
+  `..`), lists `FindFirstFileA("*.*")`/FindNextFileA while skipping `.` and `..`, and
+  restores the CWD on exit.
+- Autosave rotation `FUN_005a13f0`: CRT `_findfirst("saves\\auto\\Conquests *")`
+  (`FUN_0066a7af`, FindFirstFileA + FileTimeToLocalFileTime/FileTimeToSystemTime).
+- `FUN_004afd50` (campaign record), `FUN_00475e20` (multiplayer, with CoCreateGuid).
+- Existence tests via FindFirstFileA in `FUN_006521a0`.
+
+### 3.6 Common dialogs (comdlg32)
+
+`GetSaveFileNameA` @00651d6f (`FUN_00651c60`, called @0059fdc7 from the save dialog
+`FUN_0059f9d0`) and `GetOpenFileNameA` @00651ebf (`FUN_00651db0`, called @005a077a from
+the load dialog `FUN_005a0490`). They are used **only when
+INI `WindowsFileBox` != 0** (default 0). Flags 0x180e (OFN_OVERWRITEPROMPT |
+HIDEREADONLY | NOCHANGEDIR | PATHMUSTEXIST | FILEMUSTEXIST), hwndOwner NULL. They can be
+stubbed to "cancel" (return FALSE), or replaced by an SDL file dialog.
+
+### 3.7 File mapping summary
+
+| function | mode | users |
+|---|---|---|
+| `FUN_0064de20(name, seq)` read | CreateFileA(GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, NORMAL\|SEQUENTIAL_SCAN or RANDOM_ACCESS) -> CreateFileMappingA(PAGE_READONLY) -> MapViewOfFile(FILE_MAP_READ) + GetFileSize | CampaignRecord.hof (004af6e0, 004b0290, 004b04d0, 004b0ba0), save/scenario readers 0059f710, 00610360, 00615a70, 00617220 (jackal PCX/FLC readers) |
+| `FUN_0064df40(name, size, seq)` write | CreateFileA(RW, 0, CREATE_ALWAYS) -> SetFilePointer(size)+SetEndOfFile -> PAGE_READWRITE -> FILE_MAP_ALL_ACCESS -> memset 0 | CampaignRecord.hof writer |
+| `FUN_0064e0b0` | UnmapViewOfFile/CloseHandle | |
+| `FUN_005a7f40` / `FUN_005a80e0` | as above, on `bic__in_.tmp`/`bic__out.tmp` | scenario round-trip |
+
+Mappings are read-only or write-all, never shared between processes, so they can be
+emulated as read-whole-file into a buffer plus write-back on unmap.
+
+### 3.8 CRT file layer
+
+The statically linked MSVC6 CRT (`fopen`=`FUN_006698bf`/`FUN_0066988e`, `_sopen`
+@00672fe0, `_read` @0066fdb8, `_write` @0066f778, `_lseek` @0066f3d9, `_commit`
+@00670bd8, `_chsize` @0067414d, `_access` @0066a565, `_chmod` @0066a6a7, `_mkdir`
+@0066a6e6, `remove` @006698d2, `rename` @0066b07b, `_findfirst` @0066a7af,
+`_findnext` @0066a87c) uses CreateFileA, ReadFile, WriteFile, SetFilePointer,
+CloseHandle, GetFileType, FlushFileBuffers, SetEndOfFile, SetStdHandle,
+GetFileAttributesA, SetFileAttributesA, CreateDirectoryA, DeleteFileA, MoveFileA,
+FindFirstFileA/FindNextFileA/FindClose. Implementing these Win32 calls on a
+case-insensitive VFS covers both the CRT and the direct callers. Replacing the CRT
+functions with host libc wrappers would also work.
+
+---
+
+## 4. INI / configuration
+
+- **File** `.\conquests.ini` (0074a124, pointed to by `PTR_s___conquests_ini_0074a110`).
+  **Section** `[Conquests]` (0074a118). Nothing else is read with the profile API.
+  `Civ3.opt` in the install dir is **not referenced** by the exe.
+- Integer read `FUN_00592d50(key, default, useDefaultOnly)`: `itoa(default)`, then
+  GetPrivateProfileStringA(..., 256-byte buffer `DAT_00cd0034`), then `atoi`.
+  Integer write `FUN_00594410(key, value, asBits)`: either itoa, or a 32-character
+  `"1"/"0"` bit string when asBits is set. String read `FUN_00592c60(key, default, ...)`
+  (if `Prefs Format`!=2 the default is used). String write `FUN_005943f0(key, str)`.
+  `FUN_0047e760(key, default)` = read then write back.
+- A bulk loader `FUN_00592e10(resetToDefaults)` (call sites @004d09d4, @00473b1a,
+  @0048b5b7, main menu) and a bulk saver `FUN_005944e0` handle the game-setup keys.
+
+| key | default | read @ | write @ | controls |
+|---|---|---|---|---|
+| Video Mode | 0 | 578b56 | | target width with KeepRes (1024/1152/1280/1600) |
+| KeepRes | 0 | 578b66 | | 0: 1024x768 mode switch; 1: desktop res or Video Mode (1.3 #12, #14) |
+| QuickStart | 0 | 578b76 | | !=0 skips the intro and sets a main-menu "quick start" flag; 0x521 skips the intro only |
+| NoSound | 0 | 578b88, 4d0a0f, 55ae57 | | skip sound.dll and music |
+| Refresh | 0 | 578b9a | | refresh rate passed to `jgl+0x5c` |
+| Yumbo | 0 | 578bad | | ==907 sets an unused flag |
+| NoForceFeedback | 0 | 578bc9 | | skip IFC23 init |
+| NoAIPatrol | 1 | 578bdb | | `DAT_00a75364 = (val==0)` |
+| Voice Quality | 0 | 578bfe, 49f730 (via 47e760) | 578c0b | voice-chat quality (multiplayer) |
+| FlavorRelationType / FlavorRelationPortion / FlavorTechBasePortion | 4 / 90 / 30 | 4424ba / 4424de / 442500 | | AI flavour tuning |
+| Language | from text\version.txt | 55b8f1 | | language id `DAT_00ce6144` |
+| MapZoom | 0 | 4d09e0, 4e9ecd, 4eb2b2 | 4ea589, 4eab68 | map zoom state |
+| ScrollSpeed | 1 | 4eb2fe | 4eb2de | map scroll speed |
+| GridOn | | 55990a | 4cb25a, 4cb26a | map grid toggle |
+| PlayIntro | 1 | 4eae64 | | play CivComplete.bik |
+| MainFontSize | 16 | 57919b, 579370 | | main-menu font size |
+| Main Volume / Music Volume / SFX Volume | 127 | 55a55c... | 594ba8 (Main), 594bce (Music) | volumes (writer also writes `Sound Volume`) |
+| GrandChoice | 0 | 55a623 | | main menu |
+| WindowsFileBox | 0 | 59fd7f, 5a0756 | 59fd8d, 5a0764 | use comdlg32 instead of the jackal file browser |
+| Latest Save | "" | 5a062d | 5a0411, 5a08b7, 5afad4 | last save path (default directory for Load) |
+| Latest Scenario | "" | 5ab21a | 5a8be2 | last scenario |
+| Max Autosaves | 5 | 5a1421 | | autosave rotation |
+| FDTPrefs | 0 | 5ee499 | | advisor prefs bitmask |
+| Net Name, Password, DirectIP, Location, Mpquick, TypeFilters, PlayerFilters, RulesFilters, StateFilters, PingFilters(2) | | 48278f, 482665, 487cbe, 482222, 55b0b6, 482603.. | 4828c7, 485402, 487d76, 48501e.. | multiplayer lobby UI |
+| Prefs Format | "0" | 592e10, 592c60 | 5944e0 | prefs version |
+| Difficulty, Aggression, Top Menu, Faction<N>, num cities to eliminate, one city culture to win, all cities culture to win, domination pct terrain, domination % pop, building wonders, killing units, researching advances, capture cities, holding vp locations, capturing princess, Victory Point Limit, Turn Limit, Preferences(bits), Rules(bits), Main Volume, Sound Volume, Music Volume, CleanMap(bits), Governor(bits), Gov Prod Never(bits), Gov Prod Often(bits), CustomLeaderName/Title, CustomFormalName, CustomNoun, CustomAdjective, CustomGender, World{Aridity,Landmass,OceanCoverage,Temperature,Age,Size,Seed,SeedName}, BarbarianActivity, Actual{World*,BarbarianActivity}, ActualCiv<N>, Seafaring | | `FUN_00592e10` | `FUN_005944e0` | new-game setup screen state |
+
+The shipped `conquests.ini` contains only `Voice Quality=0`, so every other key falls back
+to its default. Missing file means defaults for everything. Emulation needs
+GetPrivateProfileStringA and WritePrivateProfileStringA over a simple INI parser
+(case-insensitive keys, `\r\n` line endings), against an overlay copy of the file.
+
+Other text config files are read with CRT I/O through the resolver: `text\*.txt`
+(jackal `#SECTION` format, `FUN_0062a010`), `Art\Animations\*\*.ini` and `Civ3XInf.dat`.
+
+---
+
+## 5. Timers, threads, synchronisation
+
+### 5.1 Timer service (jackal `Timer` object, vtable 0068f2d4)
+
+- Setup: `FUN_00644b90(fn, ctx, period, res)` or `FUN_00644bf0(method, obj, arg, period, res)`.
+  Start periodic: `FUN_00644d10` (wrappers `FUN_00644c50`/`FUN_00644c90`). Start one-shot:
+  `FUN_00644dc0` (wrapper `FUN_00644cd0`). Kill: `FUN_00644e80`.
+- If **period < 50 ms**: `timeSetEvent(period, res, FUN_00645000, timerObj, TIME_PERIODIC or TIME_ONESHOT)`
+  @00644d65 / @00644e0a. Kill with `timeKillEvent` @00644eb6.
+- If **period >= 50 ms**: `SetTimer(jgl+0x20()=HWND, (UINT_PTR)timerObj, period, FUN_00644f90)`.
+  SetTimer is @00644d94 / @00644e57. Kill with `KillTimer` @00644ee0. A one-shot SetTimer is marked with flag bit 0 and is killed by the
+  dispatcher after it fires once.
+- Both callbacks do only `PostMessageA(hwnd, 0x401 /*WM_USER+1*/, timerObj, 0)` and set
+  `obj+0x24=1` (pending). `FUN_00645000` would call `obj+4` directly on the multimedia
+  thread if it were set, but no code sets it.
+- Dispatch: jgl wndproc on 0x401 calls sink vtbl+0x30 = **`FUN_006548b0(timer)`**. It clears
+  pending. It does nothing if `DAT_00ce613c != 0` (inside a filtered pump), or if a
+  "modal" timer `DAT_00ce6108` is set and this timer is not it. Otherwise it calls
+  `fn(ctx)` or `method(obj, arg)`.
+- Known timers:
+
+| start site | object | callback | period | kind | purpose |
+|---|---|---|---|---|---|
+| @00499c6b, @004e70b0 | 00a18d00 | `LAB_004e6fa0` | 66 ms | periodic | active-unit blink (QPC, toggles every 0.5 s) |
+| @004e036d | popup+0x38 | `LAB_004f7450` | 1000 ms | periodic | the script popup `FUN_004e0170` spins `while(obj+4) pump`. The first tick clears obj+4, which ends the modal wait, then re-arms a 4000 ms timer (`LAB_004f7430`: kill + timeGetTime stamp) @004f746c |
+| @004e0904, @004ffac9 | 00a49064 / map+0x2e164 | `LAB_004f7720` -> `FUN_004e0840` | 30000 ms | re-armed | ambient map sound: plays a random-pan, random-pitch ambient effect via sound.dll, then re-arms itself for 30-60 s |
+| @004f42db | map+0x4d88 | `LAB_004f74e0` | 250 ms | one-shot | map mouse-move handler `FUN_004f3940`: hover delay (tile info) |
+| @004f4545 | map+0x4e24 | `LAB_004f7620` | 500 ms | one-shot | same handler: hover effect (calls IFC23 force-feedback `FUN_006267b0`) |
+| @00624e46/54, @006259fb, @00625aca, @00625b24, @00625e95, @00626212 | jackal widgets | `LAB_00626100` | widget field (+0x630, +0x5ac) | one-shot/periodic | button auto-repeat, tooltips |
+| @0062b1b3/be | jackal widget | `LAB_0062afc0` | +0x5c | one-shot | widget delay |
+
+**Emulation:** use one timer service, for example a thread or SDL timers that push an
+event into the game's own queue, delivered as 0x401 to the sink on the main thread. The
+50 ms split does not need to be kept.
+
+`timeBeginPeriod`/`timeEndPeriod`/`timeGetDevCaps` exist only in the CPU-speed routine
+`FUN_00650e70`, which is never called (section 11).
+
+### 5.2 Threads
+
+- Generic thread class (vtable 0068492c). Ctor `FUN_004a2830(priority, stackSize)`:
+  CreateSemaphoreA (`FUN_004a2730`), CreateEventA (manual reset, "exited"),
+  `CreateThread(NULL, stack, 004a2db0, this, CREATE_SUSPENDED, &tid)` @004a28c1, then
+  SetThreadPriority(-2/0/2). It uses the TLS slot `DAT_009d2534` (TlsSetValue/TlsGetValue)
+  to find the current thread object. Start with `FUN_004a2ad0` (ResumeThread). Stop and
+  join with `FUN_004a2b00` (sets stop flag +0x1c, WaitForSingleObject(exitEvent, 5000),
+  WaitForSingleObject(thread, INFINITE), CloseHandle). Exit with `FUN_004a2bb0`/
+  `FUN_004a2c30` (ReleaseSemaphore, SetEvent, ExitThread). Interruptible wait
+  `FUN_004a2ca0` uses WaitForMultipleObjects({stopEvent, h}).
+- **The only subclass is the voice chat thread** (vtable 00684948, `FUN_004a3000`). It is
+  created in `FUN_004a1f20` only when `DAT_00b651b4` (Steam logged on) is set; callers are
+  the multiplayer session functions 004a0340/004a05c0/004a07c0. Run loop `FUN_004a3330`:
+  `while(!stop) if(recording) { SteamUser()->GetAvailableVoice(...); SteamUser()->GetVoice(...);
+  FUN_004a1e50(send) }`. **It is a busy loop with no Sleep.** Playback `FUN_004a3270`:
+  `SteamUser()->DecompressVoice(..., 88000)`, then an XAudio2 source voice
+  `SubmitSourceBuffer` (WAVEFORMATEX: PCM, mono, 11000 Hz, 16-bit, 22000 B/s). The
+  XAudio2 2.7 vtable slots used are IXAudio2 +0x14 Initialize, +0x20 CreateSourceVoice,
+  +0x28 CreateMasteringVoice, and source voice +0x48 DestroyVoice, +0x4c Start, +0x50 Stop,
+  +0x54 SubmitSourceBuffer, +0x64 GetState.
+  Start/stop recording: `FUN_004a3220` (`SteamUser()->StartVoiceRecording`/`StopVoiceRecording`).
+- Synchronisation objects:
+  - CRITICAL_SECTIONs 009d2400/009d2418/009d23e8/009d23d0 (network receive/send queues,
+    shared by the main thread, DirectPlay8 callbacks and the Steam P2P poll `FUN_004a1b80`).
+    009b2a60 is used during the main-menu multiplayer connect.
+  - Events from static init (0049f1b0/0049f1e0, objects 009d24f0/...).
+  - Mutex `smciv3PTW21030` (single instance).
+  - The CRT's own locks.
+  - Legacy network object `FUN_00654ca0`/`FUN_006550b0` (events +0x14/+0x18,
+    WaitForMultipleObjects, CS +0x38): dead, because `DAT_00ceef10`/`DAT_00ceef18` are never
+    assigned a non-null value.
+
+---
+
+## 6. OpenGL
+
+- Object vtable 0068f850, ctor `FUN_0064e130` (static init; GetVersionExA picks the Y
+  orientation). Init `FUN_0064e220(surface)`:
+  1. HDC = surface->vtbl+0x28 (a jgl surface's memory DC).
+  2. Unless already done for this surface (`FUN_006169d0`):
+     `ChoosePixelFormat(hdc, {PFD_DRAW_TO_BITMAP|PFD_SUPPORT_OPENGL, RGBA, 16-bit})` and
+     `SetPixelFormat`. This is Microsoft's **generic software OpenGL rendering into a DIB**.
+  3. `wglCreateContext`, `wglMakeCurrent`.
+  4. `FUN_0064e4a0`: `glHint(GL_PERSPECTIVE_CORRECTION_HINT, GL_FASTEST)`,
+     `glEnable(GL_LINE_SMOOTH)`, `glHint(GL_LINE_SMOOTH_HINT, GL_NICEST)`,
+     `glEnable(GL_BLEND)`, `glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)`.
+  5. Projection: `glOrtho` with pixel coordinates, with the Y flip chosen by the
+     Windows-version flag.
+
+  Teardown is `FUN_0064e450` (wglMakeCurrent(0,0), wglDeleteContext).
+- Primitives: `FUN_0064e510(x1,y1,x2,y2)` = `glBegin(GL_LINES); glVertex2i(x1,y1); glVertex2i(x2,y2); glEnd; glFlush`.
+  `FUN_0064e560(color16)` / `FUN_0064e600(alpha)` = glColor4f. `FUN_0064e660(w)` =
+  glLineWidth. `FUN_0064e690` = `glEnable(GL_LINE_STIPPLE); glLineStipple(5, 0xAAAA)`.
+  `FUN_0064e6c0` = disable stipple.
+- **Init sites** (13): map view `FUN_004eb2f0` @004eb377 (at start-up), 004b0fe5,
+  004e62c4 (main map draw `FUN_004e61e0`), 004ed1cb/004edf15 (map overlays), 00502c51,
+  00506c57 (demographics), 0053e4d0 (Foreign Advisor `FUN_0053d6b0`), 0054a1f7, 0058043a,
+  0059a4b8 (replay screen), 005c0426, 005dfa9b.
+- **Line users**: about 75 call sites. They draw the outlines of city name labels on the
+  map (004e6b8b), map overlays (004ed5cb..004ee943), Foreign Advisor relation lines between leader heads
+  (00539292..0053c44f; stippled at @0053929c, @0053b31e, @0053c129), the replay map and
+  graphs (0059bb9c), and advisor charts (00504bed, 00507052, 0054a9f2, 0057cced,
+  005e006b...).
+- Essential? **No for booting. Yes for full fidelity.** The return value of
+  `FUN_0064e220` is ignored, and with no current context the gl* calls are no-ops. The
+  remaster's implementation is described in `docs/opengl.md`.
+- Related: `StretchBlt(surfDC, dx, dy, w, h, surfDC, 0, 0, w, h, SRCCOPY)` @004f9740 is a
+  screen-shake effect (random +/-2 px self-blit on the main map surface's HDC from
+  surface vtbl+0x28).
+
+---
+
+## 7. Bink
+
+Player object (vtable 0068f86c): ctor `FUN_0064ec40`, set HWND `FUN_0064ed10`, close
+`FUN_0064ed30`/`FUN_0064ece0`.
+
+`FUN_0064ed90(path, x, y, lpDirectSound)`:
+```
+if (lpDS) BinkSetSoundSystem(BinkOpenDirectSound, lpDS)   // lpDS = FUN_00609dd0() = sound.dll's IDirectSound*
+BinkSetIOSize(0x9C4000)                                     // 10,240,000-byte IO buffer
+bink = BinkOpen(path, BINKIOSIZE (0x01000000))
+fail if !bink || bink->ReadError(+0x1c)
+buf  = BinkBufferOpen(hwnd, bink->Width, bink->Height, 0 /*BINKBUFFERAUTO*/)
+BinkBufferSetOffset(buf, x, y)
+"playing" flag DAT_00ccfce4 = 1 (an input handler clears it to abort)
+ShowCursor(FALSE)
+do {
+   while (BinkWait(bink)) { FUN_0064b550(); FUN_0064b5c0(); }   // pump key+mouse while waiting
+} while (DAT_00ccfce4 && FUN_0064ef00())
+ShowCursor(TRUE)
+```
+`FUN_0064ef00` (frame): `BinkDoFrame`. If `BinkBufferLock(buf)`:
+`BinkCopyToBuffer(bink, buf->Buffer(+0x14), buf->BufferPitch(+0x18), buf->Height(+4),
+0, 0, buf->SurfaceType(+0x10))`, then `BinkBufferUnlock`. Then
+`n = BinkGetRects(bink, buf->SurfaceType)`, `BinkBufferBlit(buf, bink->FrameRects(+0x34), n)`.
+If `FrameNum != Frames`: `BinkNextFrame`. The pixel format is **whatever BinkBuffer
+selected** (`SurfaceType`, typically DirectDraw overlay/off-screen or DIB 16/24/32-bit).
+The exe passes it through unchanged. Presentation **bypasses jgl**: BinkBuffer draws
+straight onto the HWND.
+
+Movies:
+- Intro `FUN_004eae30` (from `FUN_004ff550` when QuickStart==0, if INI `PlayIntro`==1 and
+  not launched with +connect/+host): resolver(`Art\Movies\CivComplete.bik`, non-fatal)
+  (exists in `Conquests\Art\Movies`). It first tries `jgl+0x6c(640,480)` (temporary 640x480
+  mode). On success it plays at (0,60) and then calls `jgl+0x70` (restore). Otherwise it
+  plays centred at ((W-640)/2, (H-360)/2).
+- Victory / space race `FUN_004eafc0(param)` (called @004faa20 with 0 from `FUN_004f9fb0`, and
+  @004fc6e4 with 1 from `FUN_004fad70`, both game-end code): `Art\Movies\victory_movie.bik` (param==0) or
+  `Art\Movies\race.bik`, from the CD if Min_Install, otherwise via the resolver.
+  `race.bik` exists only in `<root>\Art\Movies`, so it is found through the `..\`
+  fallback. `victory_movie.bik` is in `Conquests\Art\Movies`.
+- `intro.bik` in `<root>` is not referenced by this exe.
+
+The only BinkBuffer fields the exe reads are +0x04 (Height), +0x10 (SurfaceType),
++0x14 (Buffer) and +0x18 (Pitch). The remaster's implementation is described in
+`docs/movies.md`.
+
+---
+
+## 8. Steam and other services
+
+### 8.1 Steam (steam_api.dll, old flat API with interface accessors)
+
+- Required for start-up: none. The exe tolerates `SteamAPI_Init` failure (MessageBox, then
+  it continues with `DAT_00b651b4=0`). `SteamAPI_RegisterCallback` is called from static
+  constructors **before Init**, and `SteamAPI_RunCallbacks` is called from the idle hook
+  on every message pump. Both must be safe no-ops without Steam. The Steam networking poll
+  `FUN_004a1b80` checks `SteamNetworking()!=NULL`.
+- Used at start-up when available: `RestartAppIfNecessary(0)` (k_uAppIdInvalid; ignored),
+  `Init`, `SteamUser()->BLoggedOn()` (vtbl+4).
+- Callback handlers: 0x4882a0.. (SteamServersConnected: logged-on flag = 1),
+  0x4882d0 (SteamServersDisconnected: flag = 0, "Game got logged out of Steam"), and
+  **0x4882f0 (GameLobbyJoinRequested_t)**. The last one stores the lobby id and calls
+  **`FUN_005783f0`**, which restarts the game into the lobby:
+  1. GetCurrentDirectoryA, GetModuleFileNameA.
+  2. `CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS)` + Process32First/Next to find its own
+     process by exe name, then `OpenProcess(PROCESS_TERMINATE)`.
+  3. `ShellExecuteA(NULL, "open", "<cwd>\\Civ3Restarter.exe", "... +connect_lobby <id>", NULL, SW_HIDE)` @005786b6.
+  4. `TerminateProcess(self, 1)` @005786de. If ShellExecute fails, it only closes the handle.
+
+  This is the **only** use of Toolhelp, OpenProcess, TerminateProcess and ShellExecuteA
+  (`TerminateProcess` also appears in the CRT abort path @00668939).
+- Multiplayer features: SteamMatchmaking (19 functions: lobby create/list/join/chat/data,
+  0047e830..00496170), SteamNetworking (P2P send/read, 004a0d00, 004a1b80), SteamFriends
+  (persona names, 00485550, 0048a950, 00490340, 0049dcf0), SteamUser (voice, steamid),
+  SteamAPI_RegisterCallResult/UnregisterCallResult (lobby calls).
+  `SteamController()` is only called at shutdown.
+- Emulation: a stub steam_api where `Init` returns true or false (either works),
+  `SteamUser()->BLoggedOn` returns false, and every interface accessor returns NULL
+  (callers of the multiplayer paths check for NULL), or a full replacement for online play.
+
+### 8.2 DirectPlay, GameSpy, COM
+
+- **DPLAYX.dll and MSVFW32.dll**: only orphaned name strings at 0069c308/0069c2a0. The
+  import directory has no descriptor for them, and no LoadLibrary references them. They
+  are never loaded.
+- **COM** (ole32 CoCreateInstance, CLSCTX_INPROC_SERVER). There is no CoInitialize in the
+  exe; sound.dll calls CoInitialize on the main thread.
+
+| site | CLSID | IID | purpose |
+|---|---|---|---|
+| @0049f750 `FUN_0049f730` | {286F484D-375E-4458-A272-B138E2F80A6A} CLSID_DirectPlay8Peer | {5102DACF-241B-11D3-AEA7-006097B01411} IID_IDirectPlay8Peer | multiplayer transport (Initialize with handler `LAB_004a1620`) |
+| @0049f78a | {667955AD-6B3B-43CA-B949-BC69B5BAFF7F} CLSID_DirectPlay8LobbiedApplication | {819074A3-016C-11D3-AE14-006097B01411} | lobby launch detection |
+| @0049ff0b, @004a0012 | {934A9523-A3CA-4BC5-ADA0-D6D95D979421} CLSID_DirectPlay8Address | {83783300-4063-4C8A-9DB3-82830A7FEB31} IID_IDirectPlay8Address | host/device addresses |
+| @004a19ff | {0F0F094B-B01C-4091-A14D-DD0CD807711A} CLSID_DirectPlayVoiceTest | {D26AF734-208B-41DA-8224-E0CE79810BE1} | voice setup wizard (if `Voice Quality`) |
+| @004a1fbb | {5A508685-A254-4FBA-9B82-9A24B00306AF} CLSID_XAudio2 (2.7) | {8BCF1F58-9FE7-4583-8AC6-E2ADC465C8BB} IID_IXAudio2 | Steam voice playback (Initialize, CreateMasteringVoice(…,11000 Hz), CreateSourceVoice) |
+
+  The application GUID passed to DirectPlay8 is {886188F0-F89C-46C2-95F4-9834AFC4B8C6}
+  (00749250, @0055af97). All of this is reached only from the multiplayer menu
+  (`FUN_0047e9e0` @0055afa1). Emulation: CoCreateInstance returns `REGDB_E_CLASSNOTREG`,
+  and the game shows its multiplayer-init error.
+- **CoCreateGuid**: `FUN_00475e20`, `FUN_0059f1d0`, `FUN_0059f710` (unique ids for
+  multiplayer and saves). Map it to random bytes.
+- **WSOCK32** (by ordinal: 115 WSAStartup, 23 socket, 2 bind, 20 sendto, 17 recvfrom,
+  18 select, 52 gethostbyname, ...), code at 00659cc0..0065ebb0. This is the **GameSpy SDK**
+  (`master.gamespy.com`, `\heartbeat\%d\gamename\%s`, query-reporting with secret key
+  "h4D8Wc" on UDP port 26900, `qr_init` = `FUN_0065a600`, called from `FUN_0049c140`)
+  plus an "IPLogfile.txt". Internet/LAN game hosting only. Stub it, or use real BSD sockets.
+
+### 8.3 Shell, comdlg, clipboard, process, IFC23
+
+- ShellExecuteA: only the Civ3Restarter launch (8.1).
+- comdlg32: only with `WindowsFileBox`=1 (3.6).
+- Clipboard: the jackal edit-box key handler `FUN_00649350`. Ctrl+C / Ctrl+X: OpenClipboard(0),
+  EmptyClipboard, GlobalAlloc(GMEM_DDESHARE=0x2000, len+1), GlobalLock/Unlock,
+  `SetClipboardData(CF_TEXT)`, CloseClipboard. Ctrl+V: `GetClipboardData(CF_TEXT)` and
+  insert the text. `MessageBeep(0)` on invalid input or overflow (`FUN_00649350`,
+  `FUN_00649d50`). Map to SDL_SetClipboardText/SDL_GetClipboardText.
+- CreateToolhelp32Snapshot/Process32First/Next/OpenProcess/TerminateProcess: only the
+  restarter (8.1). The CRT abort path uses GetCurrentProcess + TerminateProcess.
+- Get/SetProcessAffinityMask: only the HT detection in the CPU-info library (11). The
+  original mask is restored. Emulate as mask=1 and success.
+- IFC23 (Immersion TouchSense / Logitech iFeel): static import; init at 1.3 #17.
+  `CImmProject::Start(effect,...)` (`FUN_006267b0`) on mouse-over events ("mouseoverleft",
+  "mouseoverright", "mousescroll", ...), and `Stop` (`FUN_00626820`). Stub
+  `CImmDevice::CreateDevice` to return NULL; nothing else is then reached.
+- CreateWindowExA @0064be34 (`FUN_0064bb20`, jackal file browser): an invisible "LISTBOX"
+  (style 0x40000040, never shown). No SendMessage is imported, so it is unused. Return a
+  dummy non-null HWND. DestroyWindow in `FUN_0064ba00`.
+- GetFocus + GetWindowLongA(GWL_HINSTANCE) == `jgl+0x24()`: an "our window has focus" check
+  (`FUN_004e6e10`). GetForegroundWindow == `jgl+0x20()` gates ClipCursor (`FUN_0061a360`).
+- `MessageBoxA` sites: WinMain (Steam), `FUN_00401210`/`FUN_004019d0`/`FUN_00401f70`
+  (debug asserts), `FUN_004a19e0` (voice test), 004d6b80..004dd2b0 (debug/"remark" boxes),
+  005065d0 (DataIO errors: "Fourcc mismatch", "past End of File", "Out of sync"), and the
+  CRT's `__crtMessageBoxA` (`FUN_006736e8`, which does LoadLibraryA("user32.dll") and
+  resolves MessageBoxA/GetActiveWindow/GetLastActivePopup).
+- `OutputDebugStringA` (38 functions): debug log. Route it to stderr.
+
+---
+
+## 9. Input (exe side; jgl delivers the actual key and mouse messages)
+
+| API | sites | use |
+|---|---|---|
+| GetAsyncKeyState(VK_SHIFT) | 23 sites (0041d131, 00420bce, 0046cc5e, 004d09fd, 004e6da7, 004e9159, 004efef9, 004f280e, 004f3146, 00503cd6, 00529c4a, 0053c861, 0053fdd0, 00551bb5, 0055223d, 00552537, 00582e5e, 005b7a67, 005b7f67, 005c8251, 005c9741, 005d3691, 0063956e...) | Shift-modified actions (multi-select, alternate orders, skip sound at boot) |
+| GetAsyncKeyState(VK_CONTROL) | 004eff04 (`FUN_004ef820`), 0063959e (`FUN_00639590`) | Ctrl-modified actions |
+| GetAsyncKeyState(VK_LBUTTON) ^ GetSystemMetrics(SM_SWAPBUTTON) | `FUN_0061bcd0` @0061bce8 | "left button physically down" (drag) |
+| GetKeyState(VK_SHIFT/VK_CONTROL/VK_ALT) | `FUN_00654390` @0065439e/@006543be/@006543de | modifier bits 0x10000/0x20000/0x40000 added to key events |
+| GetKeyState(VK_CAPITAL) | 005c8243, 005c9733, 005d3689 | Caps Lock toggle |
+| GetKeyState(VK_NUMLOCK) | 004e95fc | NumLock toggle selects keypad movement |
+| MapVirtualKeyA(vk, MAPVK_VK_TO_CHAR) | `FUN_006206d0` @00620710 | VK to character for hotkeys (numpad VKs are excluded) |
+| ClipCursor(rect / NULL) | `FUN_0061a360`, `FUN_0061a400`, `FUN_00654860` | confine the mouse to the game rect when foreground (fullscreen), release on deactivate |
+| LoadCursorA(NULL, IDC_ARROW/IDC_WAIT/IDC_SIZENWSE..SIZENS) + SetCursor/GetCursor | 12 functions (004ff290, 00564380, 00575900, 0059f1d0, 005a8270, 005ade30, 005afa50, 005e0950...) | wait cursor during AI turns, saves and loads; resize arrows. The game cursor `DAT_00a3097c` (from jgl, Art\Animations\Cursor) is restored with SetCursor. |
+| ShowCursor(FALSE/TRUE) | 00501470, 00502170, 0061eb70, 0064ed90 (Bink) | hide during movies and some screens (counted loops) |
+| GetSystemMetrics | SM_CXSCREEN/SM_CYSCREEN (KeepRes), SM_CXCURSOR/SM_CYCURSOR (`FUN_00657ec0`), SM_CYHSCROLL (`FUN_00627490`), SM_SWAPBUTTON | |
+
+---
+
+## 10. Errors and exceptions
+
+- **Only one C++ try/catch exists.** Parsing all 568 FuncInfo records finds a single try
+  block: `FUN_00428110` with `Catch@00428169` (`catch(...)`). This is the STL
+  `basic_string::_Copy` allocation retry (`try { new(n|31) } catch(...) { new(n) }`). All
+  other FuncInfos are unwind-only (destructor cleanup).
+- Throw sites (`__CxxThrowException@8` @00669227 -> RaiseException 0xE06D7363):
+  - `std::out_of_range("invalid vector<T> subscript")` (ThrowInfo 00691760):
+    `FUN_00427620`, `FUN_004f6b20`, `FUN_00500930`, `FUN_00583ba0`, `FUN_005840b0`,
+    `FUN_00599680`, `FUN_005c0ea0` (`vector::at` / `_Xran` copies).
+  - `throw int` (ThrowInfo 00692df8):
+    - `FUN_0049f170` (`_Xlen`, from string ops 00427710/00427920/00427ac0/005c0f80).
+    - `FUN_004a2670` (CreateEventA failed).
+    - `FUN_004a2830` (CreateEventA or CreateThread failed).
+    - `FUN_00537150`/`FUN_00537750` (save-game chunk version mismatch while loading,
+      called from `FUN_005a1ab0`).
+  - None of these are caught. They reach the CRT unhandled filter (0066e680, installed by
+    the static init `SetUnhandledExceptionFilter` @0066e6cb) and end in `terminate()`.
+    The recompiler can implement `_CxxThrowException` as "log type and abort" and does not
+    need SEH-based C++ EH. The `fs:[0]` frame push/pop sequences in every function with
+    destructors can be compiled as no-ops.
+- SEH `__try/__except` (`__except_handler3` = `LAB_0066bc44`): CRT only (entry, `_XcptFilter`
+  via UnhandledExceptionFilter @00670e89, locale and heap helpers), plus the CPU-detection
+  functions `FUN_00659240` and `FUN_006592c0` (they probe SSE/SSE2 OS support by executing
+  `orps`/`xorpd` and catching #UD). Return "feature absent" there.
+- `RtlUnwind`: only in the EH runtime (00668431, 006686d8, 006749a8).
+- `IsBadReadPtr`/`IsBadWritePtr`/`IsBadCodePtr`: only in the C++ EH runtime validation helpers
+  (`FUN_00672044`/`FUN_00672060`/`FUN_0067207c`, called only from the EH runtime functions `FUN_0066c0e0` and `FUN_0066c5f8`). The game itself does
+  not rely on them. Return "not bad".
+- Game-level error reporting is `FUN_005dcab0(textKey, fatal)` (LOADNOTFOUND,
+  INSTALLATION_ERROR_CIV3, FONT_ERROR, ...). It shows a jackal popup, not a MessageBox.
+
+---
+
+## 11. CPU-specific code
+
+- `cpuid` sites: 00650adf/00650af4 (`FUN_00650ad0`), 00650df1..00650e34 (`FUN_00650dd0`,
+  brand string), 0065105b, 006519ff..00651b2e (`FUN_006519d0`/`FUN_006519f0`,
+  logical-processor count and APIC id), 00658fee (vendor "GenuineIntel"/"AuthenticAMD",
+  `FUN_00658f90`), 00659126/0065915a/006591ec/00659220 (`FUN_006591a0` feature flags),
+  006594c9/006594fd. `FUN_00659040` tests EFLAGS.ID (cpuid supported).
+- `rdtsc`: 00650ea8, 00650ec1 in `FUN_00650e70` (clock-speed measurement with
+  timeBeginPeriod). **Not reached**: `FUN_00650770` is called with `param_1=0` @005787d6,
+  and `FUN_00651310`/`FUN_00651040` need `param_2[0x24]`, which is zero.
+- All of it belongs to Intel's sample CPU-info/HT-detection code. It is called once from
+  WinMain, and its output (`DAT_00b651b8`, `DAT_00cee7xx`) is **never read** elsewhere.
+  Nothing in the game is gated on it.
+- MMX/SSE: objdump matches (0046e07b, 004eaac0, 0054d9d0, 005d18c1, 0063c51c, 0066110d..)
+  are data or jump tables decoded as code. The only real SSE instructions are the two
+  probes in `FUN_00659240`/`FUN_006592c0`. **There are no SIMD code paths in the exe.**
+  The x87 FPU is used normally (`_ms_p5_test_fdiv` via IsProcessorFeaturePresent).
+- Recommendation: replace `FUN_00650770` with `return 1` (or let the recompiler emit cpuid
+  returning a plain Pentium II/III signature). Get/SetProcessAffinityMask: mask=1,
+  success.
+
+---
+
+## 12. Prioritised API list
+
+### A. Required to reach the main menu
+
+| group | APIs |
+|---|---|
+| CRT bootstrap | GetVersion, GetVersionExA, HeapCreate/HeapAlloc/HeapReAlloc/HeapFree/HeapSize/HeapDestroy, VirtualAlloc/VirtualFree, TlsAlloc/TlsGetValue/TlsSetValue/TlsFree, GetCommandLineA, GetEnvironmentStrings(W)/FreeEnvironmentStrings(A/W), GetStartupInfoA, GetStdHandle, GetFileType, SetHandleCount, GetModuleFileNameA, GetModuleHandleA, GetProcAddress, GetACP/GetOEMCP/GetCPInfo, MultiByteToWideChar/WideCharToMultiByte, LCMapStringA/W, GetStringTypeA/W, CompareStringA/W, Initialize/Enter/Leave/DeleteCriticalSection, InterlockedIncrement/Decrement, GetSystemTimeAsFileTime, GetTimeZoneInformation, SetUnhandledExceptionFilter, GetLastError/SetLastError, SetEnvironmentVariableA, ExitProcess |
+| process | CreateMutexA/ReleaseMutex, CreateEventA/SetEvent/ResetEvent/CloseHandle (static init), GetCurrentProcess, Get/SetProcessAffinityMask, Sleep, IsProcessorFeaturePresent (via GetProcAddress) |
+| files | CreateFileA, ReadFile, WriteFile, SetFilePointer, SetEndOfFile, GetFileSize, FlushFileBuffers, GetFileAttributesA, SetFileAttributesA, CreateDirectoryA, DeleteFileA, MoveFileA, FindFirstFileA/FindNextFileA/FindClose, FileTimeToLocalFileTime/FileTimeToSystemTime, CreateFileMappingA/MapViewOfFile/UnmapViewOfFile, GetCurrentDirectoryA, lstrcpynA, CharUpperA. All of these run on a **case-insensitive, backslash-translating VFS** with a write overlay. |
+| config | GetPrivateProfileStringA, WritePrivateProfileStringA |
+| registry | RegOpenKeyExA (return ERROR_FILE_NOT_FOUND), RegQueryValueExA, RegCloseKey |
+| modules | LoadLibraryA("jgl.dll" / ".\\sound.dll" / "user32.dll"), GetProcAddress(by name and by ordinal), FreeLibrary. Map them to the reimplemented jgl/sound objects. |
+| time | timeGetTime, GetTickCount, QueryPerformanceCounter/Frequency, GetLocalTime |
+| timers and messages | SetTimer/KillTimer, timeSetEvent/timeKillEvent, PostMessageA (WM_USER+1 and WM_KEYDOWN reinjection into the jgl queue) |
+| input and cursor | GetAsyncKeyState, GetKeyState, MapVirtualKeyA, GetSystemMetrics(0,1,3,0xd,0xe,0x17), LoadCursorA/SetCursor/GetCursor/ShowCursor, ClipCursor, GetForegroundWindow, GetFocus/GetWindowLongA, SetRectEmpty/IsRectEmpty/UnionRect/IntersectRect/InflateRect/OffsetRect/PtInRect, ReleaseCapture |
+| Steam (stub OK) | SteamAPI_RestartAppIfNecessary, SteamAPI_Init, SteamAPI_RegisterCallback/UnregisterCallback, SteamAPI_RunCallbacks, SteamUser (NULL or BLoggedOn=false), SteamNetworking (NULL), SteamController (+Shutdown), SteamAPI_Shutdown |
+| IFC23 (stub) | CImmDevice::CreateDevice returns NULL (the other 6 exports are then unreachable) |
+| GL | ChoosePixelFormat, SetPixelFormat, wglCreateContext, wglMakeCurrent, wglDeleteContext, glHint, glEnable, glDisable, glBlendFunc, glMatrixMode, glOrtho, glLoadIdentity (map init calls these at boot). The line calls (glBegin/glVertex2i/glEnd/glFlush/glColor4f/glLineWidth/glLineStipple) run when the map is drawn. |
+| misc | mmioStringToFOURCCA (trivial), OutputDebugStringA, MessageBoxA (Steam failure, asserts) |
+| Bink (skippable) | Only if PlayIntro=1: BinkSetSoundSystem/BinkOpenDirectSound, BinkSetIOSize, BinkOpen, BinkBufferOpen/SetOffset/Lock/Unlock/Blit/Close, BinkDoFrame, BinkCopyToBuffer, BinkGetRects, BinkNextFrame, BinkWait, BinkClose. A NULL from BinkOpen skips a movie cleanly. |
+
+### B. Additionally needed to play a loaded save
+
+- The same set, plus heavier use of the file layer: the jackal load browser
+  (SetCurrentDirectoryA, FindFirstFileA("*.*"), GetCurrentDirectoryA), CRT
+  fopen/fread/fseek on `.SAV`, the `bic__in_.tmp`/`bic__out.tmp` file mappings,
+  autosave writing, `_findfirst`, `remove`, `rename`.
+- GL line rendering (city label outlines, advisor screens).
+- StretchBlt (screen shake: the main surface blitted onto itself).
+- Clipboard (OpenClipboard/EmptyClipboard/SetClipboardData/GetClipboardData/CloseClipboard,
+  GlobalAlloc/GlobalLock/GlobalUnlock) and MessageBeep for text boxes (city names, chat).
+- GetLocalTime (easter eggs, late-night message).
+- Bink for the victory and space-race movies (end of game only).
+
+### C. Optional or multiplayer only (stub returning failure)
+
+- comdlg32 GetOpenFileNameA/GetSaveFileNameA (`WindowsFileBox`=1 only).
+- ole32 CoCreateInstance (DirectPlay8 Peer/Address/LobbiedApplication, DirectPlayVoiceTest,
+  XAudio2) and CoCreateGuid.
+- WSOCK32 (GameSpy).
+- Steam matchmaking, networking, friends, voice; RegisterCallResult/UnregisterCallResult.
+- CreateThread/ResumeThread/SetThreadPriority/ExitThread/WaitForSingleObject/
+  WaitForMultipleObjects/CreateSemaphoreA/ReleaseSemaphore (voice thread only).
+- ShellExecuteA, CreateToolhelp32Snapshot, Process32First/Next, OpenProcess,
+  TerminateProcess (lobby-invite restart).
+- GetDriveTypeA (Min_Install only).
+- CreateWindowExA("LISTBOX") / DestroyWindow (dummy handle).
+- IFC23 Start/Stop/CreateEffect/OpenFile/CImmProject ctor/dtor.
+- mmioRead/mmioDescend/mmioAscend (`FUN_00658550`/`FUN_00658880`, a RIFF "advance_frame"
+  player that cannot be reached: no mmioOpen import), timeBeginPeriod/timeEndPeriod/
+  timeGetDevCaps (unreached CPU-speed code), IsBad*Ptr, RaiseException/RtlUnwind
+  (EH runtime only), UnhandledExceptionFilter.
+- DPLAYX.dll and MSVFW32.dll: not imported at all.
+
+---
+
+## Appendix A: jgl vtable slots called by the exe
+
+Observed from the exe side only. Exact semantics belong to the jgl doc.
+
+| slot | jgl fn | exe usage |
+|---|---|---|
+| +0x04 | 1003b010 | init(sink 00ccf640, title, primary surface 00ccf900, 0x8b): creates the window |
+| +0x0c | 1003aed0 | release (in `FUN_006583d0` before FreeLibrary) |
+| +0x10 | 1003bb00 | called once after init (show or activate) |
+| +0x20 | 1003bae0 | returns **HWND** (`[this+0x154]`): SetTimer, KillTimer, PostMessage, sound/Bink HWND |
+| +0x24 | 1003baf0 | returns **HINSTANCE** (`[this+0x150]`): IFC23, CreateWindowEx, focus check |
+| +0x28, +0x2c, +0x30, +0x38 | | screen and dirty-rect operations (0061bc30, 0061c4d0, 0061c6a0, 00618c90...) |
+| +0x58 / +0x5c / +0x60 | 1003b4a0 / 1003b530 / 1003b440 | set video mode (w,h,16) / (w,h,16,0,refresh) / (w,h,16,1) |
+| +0x6c / +0x70 | 1003b880 / 1003b8f0 | temporary 640x480 mode for the intro / restore |
+| +0x74, +0x88 | | fonts (`FUN_0064e790`, `FUN_0064e8a0`) |
+| +0x78, +0x7c, +0x80, +0x8c..+0x94 | | surface create and destroy (0060f670, 006101f0, 00609210...) |
+| +0x9c / +0xa0 | | set/get clip or origin (0060857x..) |
+| +0xa4, +0xa8, +0xac | | 0061e6d0, 00619f10/40, 005644e0 |
+| +0xb4 | 1003ba10 | pixel format query (1 = 565), about 750 calls |
+| +0xb8, +0xbc, +0xc0, +0xc4 | | font/palette system init and term |
+| +0x124..+0x150 | 1003d120..1003d5d0 | message pump variants (1.5) |
+| +0x158 | 1003bde0 | set idle hook (`[this+0x15c]`), called from +0x128 |
+
+## Appendix B: key global addresses
+
+`DAT_00ccdb7c` jgl object; `DAT_00ccf640` exe event sink; `DAT_009e5d08` game object
+(path resolver `this`); `DAT_00b651b4` Steam-logged-on flag; `DAT_00b651b0` instance mutex;
+`DAT_00ce613c` pump mask; `DAT_00ce60f4` quit-game flag; `DAT_00a4abe0` back-to-menu flag;
+`DAT_009e9b38`/`DAT_009e9b3c` screen width/height; `DAT_0074ce50` colour key;
+`DAT_009d2534` TLS slot; `DAT_00cd0034` INI value buffer; `DAT_00ccdb88` scratch string
+buffer (shared by many path builders, not thread-safe).

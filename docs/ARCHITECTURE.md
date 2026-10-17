@@ -1,0 +1,167 @@
+# Civilization III remaster: architecture
+
+## Goal
+
+Run Civilization III Complete (Conquests 1.22, Steam build) natively on
+Linux, later macOS, with a modern platform layer. Arbitrary resolutions,
+HiDPI scaling, uncapped or vsynced presentation and a new audio engine come
+from that layer. **Game logic must be exactly the original's.**
+
+## Approach: static recompilation
+
+The original x86 machine code is not rewritten by hand. A static recompiler
+(`tools/recomp`, Python) translates every function of `Civ3Conquests.exe`
+and `jgl.dll` (the game's graphics/window library) into C++. The generated
+code calls a small runtime and a reimplementation of the Win32 API
+("HLE", high-level emulation). Because the generated code performs exactly
+the original instructions, game rules, AI, RNG and save files behave like
+the original. That includes the bugs: warts and all.
+
+```
+ Civ3Conquests.exe ─┐   tools/recomp    ┌─> build/gen/civ3/*.cpp ─┐
+ jgl.dll ───────────┘ (Python, iced-x86) └─> build/gen/jgl/*.cpp ──┤
+                                                                   ├─> Civ3Remaster
+ runtime/  guest memory, loader, dispatch, threads (rc::) ─────────┤
+ hle/      Win32 API on SDL3, FreeType, miniaudio, FFmpeg (hle::) ─┘
+```
+
+The generated code is derived from the user's own game files at build time
+and is never committed. At runtime, `Civ3Remaster` maps the original
+`Civ3Conquests.exe` and `jgl.dll` data sections from the install directory,
+after checking that they are exactly the translated files.
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| `tools/recomp/` | The recompiler: `pe.py` (PE loader), `cfg.py` (function discovery, CFGs), `lift.py` (x86 to C++), `emit.py` (output). `data/*.json` holds trimmed Ghidra metadata (function entries, switch tables), so builds don't need Ghidra. |
+| `tools/ghidra/` | Headless Ghidra scripts used for reverse engineering. |
+| `runtime/` | `rc::` runtime. `include/rc/guest.h` is included by the generated code: the CPU context, memory accessors, flag helpers, string ops, x87. |
+| `hle/` | `hle::` Win32 reimplementation, one file per DLL area, plus the platform layer (`display.cpp`, `config.cpp`). |
+| `src/main.cpp` | Launcher. |
+| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md`. |
+| `re/` (ignored) | Ghidra project and exports. Regenerate with the scripts in `tools/ghidra`. |
+
+## The guest machine
+
+- **Memory.** A 4 GiB host reservation; guest address `A` is host address
+  `rc::mem() + A`. Use `hle::rd32/wr32/...`, `rc::gptr<T>(a)`,
+  `rc::read_cstr`. The exe is mapped at 0x400000 and jgl.dll at 0x10000000.
+  Heaps, stacks and other allocations go above 0x20000000. Host code that
+  hands memory to the guest uses `hle::galloc` (never freed by the guest) or
+  the guest's own heap.
+- **CPU.** `rc::Cpu` holds the registers, x87 state and `fs_base`. Every
+  guest thread has its own `Cpu`, guest stack and TEB. Generated functions
+  keep registers in C++ locals and sync with the `Cpu` around calls.
+- **x87.** Modelled with doubles. Under Windows' default 53-bit precision
+  control, x87 addition, subtraction, multiplication, division and square
+  root round exactly like double arithmetic, and loads and stores of the
+  game's formats are exact. The model differs from the x87:
+  - for results outside the double exponent range (the x87 has 15 exponent
+    bits), which overflow, underflow or are rounded twice as denormals;
+  - in rounding mode: only `fist` and `frndint` honour the rounding control,
+    arithmetic and `fst m32` always round to nearest (the game changes the
+    rounding control only around `fistp` and `frndint`);
+  - in the 64-bit precision control, which is not modelled (the runtime
+    warns);
+  - for `fild m64` of integers beyond 2^53 and for the `fldpi`-style
+    constants, which the x87 holds with 64-bit precision;
+  - in the transcendentals (`fsin`, `fcos`, `fptan`, `fpatan`, `fyl2x`,
+    `fyl2xp1`, `f2xm1`), which use the host libm in double precision, so
+    results can also differ between host C libraries.
+  `docs/recomp-verification.md` has the measured differences.
+- **Host CPU.** Only x86-64 hosts are supported now. On other hosts, a NaN
+  that guest code stores could differ from the x87's (the default NaN is
+  negative on x86 like the x87's "real indefinite", positive on ARM64, and
+  NaN payload propagation differs), and locked guest instructions on
+  unaligned addresses would fault (`__atomic_*` on unaligned host
+  addresses; x86 allows them).
+- **Calls.** Direct calls are C++ calls. Indirect calls go through
+  `rc::call_indirect`, a hash table from guest address to host function.
+  Host functions get guest addresses ("thunks") from `rc::make_thunk`, which
+  is how the IAT, `GetProcAddress` results and host vtables work. A guest
+  `ret` always returns to the C++ caller, so control transfers that leave a
+  function other than through its own return are not representable:
+  `longjmp` and structured or C++ exception handling that resumes in a
+  function further up the call stack end in a trap ("indirect call/jump to
+  an address with no recompiled function"). A function that pops its own
+  return address is not caught: jgl's CRT `exp` helper does so for huge
+  arguments, and the lifted code then returns to its direct caller with
+  esp 4 bytes too high (`docs/recomp-verification.md`).
+- **Flags.** Generated code evaluates flags lazily and assumes they are
+  dead across calls. Hand-written CRT code that passes flags into or out of
+  a function is detected by the recompiler and handled through `c.rflags`;
+  a function that reads flags on entry and can also be reached indirectly
+  is a recompiler error.
+- **Host to guest.** `rc::guest_call(addr, {args...}, CallConv)` runs guest
+  code (window procedures, thread entry points, timer callbacks) on the
+  calling host thread, which must have guest state (`rc::attach_thread`).
+
+## Writing HLE code
+
+An API is a host function registered under its DLL and symbol name:
+
+```cpp
+HLE_API("kernel32", GetTickCount, 0) { return ...; }          // stdcall, 0 args
+HLE_API("user32", SetRect, 5) { ... A(0) ... A(4) ...; }      // A(i): i-th stack arg
+HLE_CDECL("steam_api", SteamAPI_Init) { return 0; }           // caller pops
+HLE_API_AS("binkw32", "_BinkOpen@8", BinkOpen, 2) { ... }     // decorated names
+```
+
+The body sees `c` (the guest `rc::Cpu` at the call) and returns eax. Imports
+with no implementation get a stub that traps with the API's name, so
+missing pieces show up immediately.
+
+Guest-visible C++ objects implemented on the host (sound objects, for
+example) use `hle::make_vtable({thiscall<method, nargs>, ...}, "name")` and
+methods of the form `uint32_t method(rc::Cpu& c)` that read `this` from
+`c.ecx`. `hle::register_host_dll("sound.dll", {{"#1", fn}, ...})` makes
+`LoadLibraryA`/`GetProcAddress` (by name or ordinal) return host functions.
+
+Paths: the install is presented as `C:\Civ3` (`hle::vfs`). Host lookups
+are case-insensitive. Guest names are code page 1252, host names UTF-8; the
+VFS converts between them. Use `vfs::to_host(guest_path)` for file access.
+
+## Display and presentation
+
+- The game renders entirely in software into GDI DIB sections (16-bit
+  RGB555) in guest memory. jgl presents by `BitBlt`ing the primary surface
+  to its window DC.
+- `hle/src/gdi32.cpp`: a window DC draws into the virtual display's screen
+  buffer (`display::screen()`, XRGB8888, current display mode sized).
+- `hle/src/display.cpp`: the virtual monitor the game sees (modes,
+  `ChangeDisplaySettings`), the SDL window, and presentation scaled to the
+  window. By default the game resolution is the window's pixel size divided
+  by the desktop scale factor, and `force_keep_res` makes the game use it.
+  Settings live in `civ3remaster.ini` next to the executable.
+- Presentation does not wait for vblank or for frames in flight (remaining
+  stalls: `docs/presentation.md`). The game's own timing (timers,
+  `timeGetTime`) is untouched.
+- SDL_GPU backend, scaling filters, pacing, settings and the `pshot` test
+  command: `docs/presentation.md`.
+
+## Testing aids
+
+- `CIV3_DIR=<install> ./build/Civ3Remaster`, or put the binary in `Conquests/`.
+- `CIV3R_LOG=debug|trace` for more logging.
+- `CIV3R_SCRIPT="5000 shot /tmp/a.png; 6000 click 300 400; 7000 key RETURN; 9000 quit"`
+  for scripted input and screenshots (game-screen coordinates, ms since
+  start). F12 saves a screenshot in the Conquests folder.
+- `SDL_VIDEO_DRIVER=offscreen` runs without a visible window; screenshots
+  still work.
+- `CIV3R_OVERLAY=<dir>` sends every file the game writes (saves, autosaves,
+  `conquests.ini`, its temporary files) to `<dir>` instead of the install, so
+  tests never modify the install and each run starts from the same files.
+- `CIV3R_DETERMINISTIC=1` replaces the clock with a virtual one (advanced by
+  time queries, Sleep and idle waits), runs timers on the main thread and seeds
+  everything else, so a scripted session is exactly reproducible. The script
+  command `hash` logs a hash of the game state (exe data + guest heaps), and
+  `CIV3R_STATE_DUMP=<dir>` also writes the hashed memory for diffing.
+  `tools/tests/golden.sh` replays the benchmark save this way (golden-master
+  testing, see `docs/ROADMAP.md`).
+- Guest traps print the guest address, registers, stack and a host
+  backtrace. Generated function names (`civ3_00412345`) map directly to
+  addresses in the Ghidra project.
+- `cd tools && .venv/bin/python -m recomp.tests` checks the recompiler
+  instruction by instruction against Unicorn (`tools/recomp/tests/README.md`,
+  `docs/recomp-verification.md`).

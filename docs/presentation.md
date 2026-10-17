@@ -1,0 +1,223 @@
+# Presentation
+
+How the game's screen gets into the host window: `hle/src/display.cpp`,
+`hle/include/hle/display.h`, the shaders in `shaders/` and their build in
+`cmake/Shaders.cmake`.
+
+## Overview
+
+The game renders in software into 16-bit DIB sections. When it blits to its
+window, `gdi32.cpp` writes into the display's screen buffer (XRGB8888,
+display-mode sized) and marks the changed rectangle with `display::damage()`.
+`display::present()` is called from the game's thread whenever it blits to
+the window or pumps messages. It uploads the damaged rectangle and draws the
+screen scaled into the window.
+
+```
+ game blits ─> screen buffer (XRGB8888) ──damage──> present() on the game thread
+                                                      │ Presenter
+                     ┌────────────────────────────────┴───────────────────┐
+                     │ SDL_GPU (Vulkan; Metal on macOS)                    │ SDL_Renderer (fallback)
+                     │  map transfer buffer (cycled), copy damaged rows    │  SDL_UpdateTexture(damage)
+                     │  copy pass: upload into the screen texture          │  SDL_RenderTexture(layout)
+                     │  render pass on the swapchain image:                │  SDL_RenderPresent (no vsync)
+                     │    clear black, viewport = layout, 1 triangle       │
+                     └─────────────────────────────────────────────────────┘
+```
+
+A small `Presenter` interface hides the backend: `GpuPresenter` (SDL_GPU) is
+the default, `RendererPresenter` (SDL_Renderer) the fallback. Both share
+`layout()`, the rectangle the screen occupies in the window, and the mouse
+mapping (`window_to_screen`/`screen_to_window`) is computed from the same
+function, so they cannot disagree.
+
+## Keeping the game thread moving
+
+The game's timing is untouched. `present()` does not wait for vblank or for
+frames in flight; the stalls that remain are listed at the end of this
+section.
+
+- **Non-blocking acquire.** `SDL_AcquireGPUSwapchainTexture` (not the `Wait`
+  variant). When the GPU still has the allowed frames in flight, or the
+  window is minimized or its swapchain out of date, SDL returns a null
+  texture. The command buffer is then cancelled before anything is recorded,
+  and the damage stays pending for the next `present()` call. The game calls
+  `present()` on every blit and message-pump iteration, and at least every
+  16 ms while idle in `GetMessage`.
+- **Uploads.** The transfer buffer is mapped with `cycle = true`, so an
+  upload still in flight gets a fresh buffer instead of a wait. Only the
+  damaged rows are copied. The texture upload itself is not cycled (the rest
+  of the texture must stay); SDL orders it on the GPU, without a CPU wait.
+  A failed map means the device is out of memory or lost, and is fatal.
+- **Present modes.** SDL's Vulkan backend calls `vkAcquireNextImageKHR` with
+  an infinite timeout, so the acquire waits whenever the presentation engine
+  holds every swapchain image. With FIFO (`SDL_GPU_PRESENTMODE_VSYNC`)
+  images come back at the compositor's pace, which can be much slower than
+  the display's refresh rate: compositors throttle windows, a window can sit
+  on a slower monitor than the one used for pacing, or the compositor can be
+  busy. Mailbox never holds images back (SDL gives it at least 3) and never
+  tears, so it is used for vsync, paced to the refresh rate:
+
+  | Setting | Present mode | Pacing |
+  |---|---|---|
+  | `VSync=1` (default) | mailbox; FIFO if the window has no mailbox | at most one frame per display refresh |
+  | `VSync=0` | mailbox; else immediate | none (`FpsCap` only) |
+  | `PresentMode=vsync` | FIFO | refresh rate |
+  | `PresentMode=mailbox` | mailbox; else FIFO | as `VSync` says |
+  | `PresentMode=immediate` | immediate; else mailbox | as `VSync` says |
+
+  FIFO is always paced. Pacing uses the refresh rate of the window's current
+  display (`SDL_EVENT_WINDOW_DISPLAY_CHANGED` updates it). With FIFO it
+  keeps the queue from filling as long as the compositor keeps up.
+- **Frames in flight.** `FramesInFlight=3` (default). SDL sizes the
+  swapchain to at least this many images, so with one image on screen and
+  one queued there is still a free one to acquire. The GPU work per frame is
+  a single triangle, so the extra frame adds no meaningful latency.
+  `SDL_SetGPUAllowedFramesInFlight` flushes the queue, so it is called once,
+  before the window is claimed.
+- **Nothing to show, nothing presented.** While the window is hidden,
+  minimized or occluded, frames stay pending (some drivers wait for a hidden
+  window's frame callbacks). Without new damage there is no present at all.
+  Resizes, exposes and display changes request one redraw.
+- **One thread.** SDL requires swapchains (and renderers) to be used on the
+  window's thread. `present()` from any other thread only leaves the frame
+  pending for the main thread.
+- **SDL_Renderer fallback.** Its vsync blocks in `SDL_RenderPresent`, so it
+  runs with vsync off and is paced to the refresh rate when `VSync=1`.
+
+Stalls that remain:
+
+- SDL recreates the swapchain inside the acquire when the window's pixel
+  size changes, or when the compositor reports the swapchain as suboptimal
+  or out of date. That waits for the device to go idle (our GPU work only).
+- FIFO (`PresentMode=vsync`, or where mailbox is missing) waits in the
+  acquire when the compositor takes frames more slowly than the pacing rate.
+- On macOS, `nextDrawable` can wait when the window server stalls.
+
+## Scaling
+
+`layout(ow, oh)` gives the destination rectangle in whole output pixels:
+
+- `KeepAspect=1`: the largest rectangle of the screen's aspect ratio,
+  centred, with black bars (the render pass clears to black).
+- `IntegerScale=1`: the scale is rounded down to a whole multiple (per axis
+  without `KeepAspect`). Below 1x it falls back to fractional downscaling.
+- `KeepAspect=0` without integer scaling: stretch to the whole window.
+
+The shaders draw one triangle covering a viewport set to that rectangle,
+with the scissor set to the same rectangle. Texel positions come from the
+pixel's position in the rectangle (`gl_FragCoord`), not from interpolated
+texture coordinates, so they are exact:
+
+- **nearest**: computed in integers,
+  `texel = ((2p + 1) * size) / (2 * dest)`. At 1.5x, pixel centres fall
+  exactly on texel edges, and interpolated coordinates would break those
+  ties inconsistently, giving irregular column widths.
+- **linear**: plain bilinear through a linear, clamp-to-edge sampler.
+- **pixelart** (default): sharp bilinear. With `s` = output pixels per texel
+  (at least 1), `d` = offset from the texel centre in -0.5..0.5 and
+  `r = 0.5 - 0.5/s`, the sample position is `base + (d - clamp(d, -r, r)) * s + 0.5`
+  through the linear sampler. A pixel more than half an output pixel from a
+  texel edge takes its texel unblended, and the edge is blended over exactly
+  one output pixel. At integer scales the output equals nearest; at 1.5x it
+  is crisp with even stroke widths. When downscaling it is plain bilinear.
+
+HiDPI: with `HighDPI=1` (default) the window is created with
+`SDL_WINDOW_HIGH_PIXEL_DENSITY` and the swapchain has the window's real
+pixel size (3264x1836 for a 2176x1224-point window at 150%). With
+`HighDPI=0` the desktop scales the window up instead. The game resolution
+defaults to the window's pixel size divided by the desktop scale factor, so
+the 2D art keeps its intended physical size. The mouse mapping converts
+window points to pixels per axis (`pixel_size / window_size`) and then
+through `layout()`.
+
+## Window
+
+- The default window is 85% of the desktop in desktop units. Scaled
+  desktops (Wayland, macOS) report their logical size plus a pixel density.
+- The game resolution is at least 1024x768, which the game's screens are
+  laid out for. A smaller `GameWidth`/`GameHeight` is raised, with a
+  warning.
+- **Fullscreen** is borderless at the desktop mode (`SDL_SetWindowFullscreen`
+  with no fullscreen mode). `Fullscreen=1` starts that way: the window is
+  created at its windowed size with `SDL_WINDOW_FULLSCREEN`, so leaving
+  fullscreen returns to a normal window, and the game resolution is derived
+  from the desktop size. **Alt+Enter** toggles it at runtime;
+  `display::handle_event()` consumes the Enter (and its release) so the game
+  never sees it. The game's `ClipCursor` grabs the mouse only while
+  fullscreen. The runtime state is not written back to the ini.
+- **Display mode changes** from the game (`ChangeDisplaySettings`, such as
+  the 640x480 intro and back) recreate the screen texture and the
+  full-size upload buffer. The whole screen is then damaged.
+
+## Shaders and their build
+
+- `shaders/present.vert`, `shaders/present.frag`: GLSL 450, written for
+  SDL_GPU's conventions (fragment texture in set 2, uniforms in set 3, NDC
+  +Y up; SDL flips Vulkan's viewport). Uniforms: the destination rectangle
+  and `(screen width, screen height, filter)` as `ivec4`s.
+- `shaders/present.metal`: the same in MSL (`present_vs`, `present_fs`).
+  SDL_GPU compiles MSL source at runtime, so a macOS build needs no extra
+  tool.
+- `cmake/Shaders.cmake` compiles the GLSL to SPIR-V (Vulkan 1.0) with
+  `glslang` and embeds both SPIR-V files and the MSL source as byte arrays
+  in `build/gen/shaders/present_shaders.h` (`present_vert_spv`, `_size`,
+  ...). It uses an installed `glslang`/`glslangValidator` if there is one.
+  Otherwise it builds glslang `vulkan-sdk-1.4.350.0` from its release
+  archive (SHA-256 pinned) as a host tool: front end and SPIR-V output only,
+  no optimizer, HLSL or tests, which takes about 30 s, once. The same file is
+  the embedding script, run in CMake script mode.
+- The device is created with SPIR-V and MSL support, preferring the
+  low-power GPU (one triangle per frame; on hybrid laptops the integrated
+  GPU usually drives the display). The shader format follows what the
+  driver accepts.
+
+## Settings (`civ3remaster.ini`)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `[Display] Fullscreen` | 0 | borderless desktop fullscreen (Alt+Enter toggles) |
+| `WindowWidth`, `WindowHeight` | 0 | windowed size in desktop units; 0 = 85% of the desktop |
+| `HighDPI` | 1 | present at the display's full pixel density |
+| `GameWidth`, `GameHeight` | 0 | game resolution, at least 1024x768; 0 = window pixels / `Scale` |
+| `Scale` | 0 | UI scale; 0 = the desktop's |
+| `Filter` | pixelart | `pixelart`, `nearest`, `linear` |
+| `IntegerScale` | 0 | whole multiples only |
+| `KeepAspect` | 1 | letterbox instead of stretching |
+| `[Presentation] VSync` | 1 | at most one frame per refresh, never torn |
+| `FpsCap` | 0 | presentation frame cap (0 = none) |
+| `Backend` | auto | `auto` (SDL_GPU, else SDL_Renderer), `gpu` (fail without SDL_GPU), `renderer` |
+| `GpuDriver` | (empty) | SDL_GPU driver: `vulkan`, `metal`, `direct3d12`; empty = SDL's choice |
+| `PresentMode` | auto | `auto`, `vsync` (FIFO), `mailbox`, `immediate` (see above) |
+| `FramesInFlight` | 3 | 1 to 3 |
+
+## Debugging aids
+
+- The startup log names the backend, driver, device, present mode, frames
+  in flight and pacing, for example:
+  `presentation: SDL_GPU vulkan on AMD Radeon RX 7900 XTX (RADV NAVI31) (radv 26.2.4), present mode mailbox, 3 frames in flight`
+  and `presentation paced to 160.00 Hz`.
+- `CIV3R_LOG=debug`: every 5 s, frames presented, retries (no free image)
+  and the average and maximum time of `present()`. Every present over 4 ms
+  is logged with its acquire, upload and submit times. Hidden and occluded
+  transitions are logged too.
+- `CIV3R_GPU_DEBUG=1`: SDL_GPU debug mode (validation layers if installed).
+- Script command `pshot <file.png> [w h]` (`CIV3R_SCRIPT`): draws exactly
+  what `present()` draws (same pipeline, layout and filter) into an
+  offscreen texture of the swapchain's format, at the window's pixel size or
+  `w x h`, reads it back and saves a PNG. Swapchain images themselves are
+  write-only in SDL_GPU. `shot` saves the game's screen buffer instead.
+
+## Known gaps
+
+- Metal: the MSL shaders and the Metal path are untested. SDL's Metal
+  backend has no mailbox, so macOS gets FIFO with pacing.
+- The stalls listed under "Keeping the game thread moving": FIFO, swapchain
+  recreation and `nextDrawable`. SDL_GPU offers no acquire timeout.
+- Downscaling below about 0.5x aliases (bilinear, no mipmaps). That only
+  happens in windows smaller than half the 1024x768 minimum game
+  resolution.
+- `FpsCap` is an upper bound: a frame that is due waits for the game's next
+  `present()` call, so the effective rate can be below the cap.
+- The SDL_Renderer fallback keeps SDL's filters: its nearest is not
+  tie-exact at 1.5x, and its pixel-art mode is SDL's own algorithm.

@@ -1,0 +1,126 @@
+// Civ3 remaster launcher: maps the original game's data from
+// Civ3Conquests.exe next to this executable and runs the recompiled code.
+
+#include "civ3_funcs.h"
+#include "jgl_funcs.h"
+
+#include "hle/autotest.h"
+#include "hle/config.h"
+#include "hle/hle.h"
+#include "hle/vfs.h"
+#include "rc/runtime.h"
+
+#include <SDL3/SDL.h>
+
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <optional>
+#include <string>
+
+namespace fs = std::filesystem;
+
+namespace {
+
+[[noreturn]] void usage_error(const char* msg) {
+	std::fprintf(stderr, "%s\nusage: Civ3Remaster [--game-dir <Civilization III Complete directory>]\n", msg);
+	std::exit(2);
+}
+
+fs::path self_dir() {
+	const char* base = SDL_GetBasePath();
+	if (!base) {
+		std::fprintf(stderr, "cannot find the directory of this program: %s\n", SDL_GetError());
+		std::exit(1);
+	}
+	return base;
+}
+
+// The Conquests directory: next to us (drop-in install), or given explicitly.
+fs::path find_conquests_dir(int argc, char** argv) {
+	std::optional<fs::path> game_dir;
+	for (int i = 1; i < argc; ++i) {
+		if (std::strcmp(argv[i], "--game-dir") != 0) usage_error((std::string("unknown argument: ") + argv[i]).c_str());
+		if (i + 1 >= argc) usage_error("--game-dir needs a directory");
+		game_dir = argv[++i];
+	}
+	if (game_dir) return *game_dir / "Conquests";
+	if (const char* env = std::getenv("CIV3_DIR")) return fs::path(env) / "Conquests";
+	return self_dir();
+}
+
+void set_log_level_from_env() {
+	const char* v = std::getenv("CIV3R_LOG");
+	if (!v) return;
+	const std::string s = v;
+	if (s == "trace") rc::set_log_level(rc::LogLevel::trace);
+	else if (s == "debug") rc::set_log_level(rc::LogLevel::debug);
+	else if (s == "info") rc::set_log_level(rc::LogLevel::info);
+	else if (s == "warn") rc::set_log_level(rc::LogLevel::warn);
+	else if (s == "error") rc::set_log_level(rc::LogLevel::error);
+	else usage_error("CIV3R_LOG must be one of trace, debug, info, warn, error");
+}
+
+// CIV3R_OVERLAY (tests): where file writes go instead of the install.
+std::optional<fs::path> overlay_from_env() {
+	const char* v = std::getenv("CIV3R_OVERLAY");
+	if (!v) return std::nullopt;
+	if (!*v) usage_error("CIV3R_OVERLAY is set but empty");
+	// Canonical, so one directory always gets the same lock files and cache keys.
+	std::error_code ec;
+	fs::create_directories(v, ec);
+	const fs::path dir = ec ? fs::path() : fs::canonical(v, ec);
+	if (ec || !fs::is_directory(dir)) {
+		std::fprintf(stderr, "cannot use %s as the overlay: %s\n", v, ec ? ec.message().c_str() : "not a directory");
+		std::exit(1);
+	}
+	return dir;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+	set_log_level_from_env();
+	const std::optional<fs::path> overlay = overlay_from_env();
+	const fs::path conquests = fs::weakly_canonical(find_conquests_dir(argc, argv));
+	const fs::path exe = conquests / civ3_module.name;
+	std::error_code ec;
+	if (!fs::exists(exe, ec)) {
+		std::fprintf(stderr,
+		             "Civ3Conquests.exe not found in %s.\n"
+		             "Place this program in the Conquests folder of Civilization III Complete,\n"
+		             "or pass --game-dir <install directory>.\n",
+		             conquests.string().c_str());
+		return 1;
+	}
+	const fs::path root = conquests.parent_path();
+	RC_INFO("Civilization III Complete at %s", root.string().c_str());
+
+	hle::load_config((self_dir() / "civ3remaster.ini").string());
+	hle::autotest::init();
+	SDL_SetAppMetadata("Civilization III Remaster", "0.1", "dev.gurney.civ3remaster");
+	if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
+		std::fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
+		return 1;
+	}
+
+	rc::memory_init();
+	rc::install_fault_handler();
+	hle::set_paths({root.string(), conquests.string()});
+	hle::vfs::init(root, std::string(hle::vfs::kInstallRoot) + "\\Conquests");
+	if (overlay) hle::vfs::set_overlay(*overlay);
+
+	rc::register_module(&civ3_module);
+	rc::register_module(&jgl_module);
+	rc::LoadedModule* m = rc::map_module(&civ3_module, exe);
+	m->initialised = true;
+
+	rc::attach_thread(0x100000, "main");
+	RC_INFO("starting game at %08x", civ3_module.entry);
+	try {
+		rc::guest_call(civ3_module.entry, {});
+	} catch (const rc::ThreadExit& e) {
+		rc::process_exit(e.code);
+	}
+	rc::process_exit(0);
+}

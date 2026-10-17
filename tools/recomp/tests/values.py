@@ -1,0 +1,376 @@
+"""Value distributions and state constraints shared by the generators."""
+
+from __future__ import annotations
+
+import math
+import random
+import struct
+
+from .harness import (DATA, DATA_SIZE, EAX, ECX, EDX, ESP, FS_BASE, M32, State, data_target, stack_ptr)
+from .isa import MemOp
+
+# ----------------------------------------------------------------- floats
+
+EDGE_DOUBLES = [0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 3.5, 0.1, 1 / 3, 2 / 3, 1e-5,
+                2.0 ** 31 - 1, 2.0 ** 31 - 0.5, 2.0 ** 31, 2.0 ** 31 + 0.5, -2.0 ** 31, -2.0 ** 31 - 0.5,
+                -2.0 ** 31 - 1, 32767.0, 32767.5, 32768.0, -32768.0, -32768.5, -32769.0, 2.0 ** 52 + 0.5,
+                2.0 ** 53, 2.0 ** 53 + 2, 2.0 ** 62, 2.0 ** 63, -2.0 ** 63, 1e15 + 0.5, 4503599627370495.5,
+                65535.0, 255.5, 1e10, -1e10, 100.0, 1000.0]
+SPECIAL_DOUBLES = [math.inf, -math.inf, math.nan, 1e300, -1e300, 1e-300, 5e-324, 2.2250738585072014e-308,
+                   1.7976931348623157e308, -1.7976931348623157e308]
+
+
+def rand_double(rng: random.Random, special: bool = False) -> float:
+    r = rng.random()
+    if special and r < 0.15:
+        return rng.choice(SPECIAL_DOUBLES)
+    r = rng.random()
+    if r < 0.15:
+        return float(rng.randint(-100, 100))
+    if r < 0.27:
+        return rng.randint(-1000, 1000) + rng.choice((0.5, 0.25, 0.75, -0.5))
+    if r < 0.40:
+        return rng.choice(EDGE_DOUBLES)
+    if r < 0.85:
+        m = 1.0 + rng.random()
+        e = rng.randint(-40, 40)
+        return math.ldexp(m, e) * rng.choice((1, -1))
+    return rng.uniform(-1e4, 1e4)
+
+
+def f32(v: float) -> float:
+    try:
+        return struct.unpack("<f", struct.pack("<f", v))[0]
+    except OverflowError:
+        return math.copysign(math.inf, v)
+
+
+def dbits(v: float) -> int:
+    return struct.unpack("<Q", struct.pack("<d", v))[0]
+
+
+def f80_bytes(v: float) -> bytes:
+    """Exact 80-bit extended encoding of a double."""
+    b = dbits(v)
+    sign = 0x8000 if b >> 63 else 0
+    exp = (b >> 52) & 0x7FF
+    frac = b & ((1 << 52) - 1)
+    if exp == 0x7FF:
+        mant, se = (1 << 63) | (frac << 11), sign | 0x7FFF
+    elif exp == 0:
+        if frac == 0:
+            mant, se = 0, sign
+        else:
+            sh = 64 - frac.bit_length()
+            mant, se = frac << sh, sign | (15372 - sh)
+    else:
+        mant, se = (1 << 63) | (frac << 11), sign | (exp - 1023 + 16383)
+    return struct.pack("<QH", mant, se)
+
+
+EDGE_INTS = {
+    16: [0, 1, -1, 2, -2, 0x7FFF, -0x8000, 0x7FFE, -0x7FFF, 100, -100, 255, 256],
+    32: [0, 1, -1, 2, 0x7FFFFFFF, -0x80000000, 0x7FFFFFFE, -0x7FFFFFFF, 1 << 24, (1 << 24) + 1, 1000000, -1000000],
+    64: [0, 1, -1, (1 << 53), (1 << 53) + 1, -(1 << 53) - 1, (1 << 62) + 1, (1 << 63) - 1, -(1 << 63),
+         0x7FFFFFFF, -0x80000000, 1 << 32, (1 << 32) + 1, 1234567890123456789],
+}
+
+
+def rand_int(rng: random.Random, bits: int) -> int:
+    r = rng.random()
+    if r < 0.3:
+        return rng.choice(EDGE_INTS[bits])
+    if r < 0.6:
+        return rng.randint(-1000, 1000)
+    return rng.randint(-(1 << (bits - 1)), (1 << (bits - 1)) - 1) >> rng.randint(0, bits - 2)
+
+
+def mem_value(rng: random.Random, kind: str, special: bool = False) -> bytes:
+    if kind == "f32":
+        return struct.pack("<f", f32(rand_double(rng, special)))
+    if kind == "f64":
+        return struct.pack("<d", rand_double(rng, special))
+    if kind == "f80":
+        return f80_bytes(rand_double(rng, special))
+    if kind in ("i16", "i32", "i64"):
+        bits = int(kind[1:])
+        return (rand_int(rng, bits) & ((1 << bits) - 1)).to_bytes(bits // 8, "little")
+    raise ValueError(kind)
+
+
+# ------------------------------------------------------------ x87 state
+
+
+def x87_state(min_depth: int, max_depth: int, rc=0, special: bool = False, pc: int = 2, c1: bool = True):
+    """Random x87 stack of min_depth..max_depth valid registers. rc: rounding
+    control (0..3) or None for random. c1: whether C1 may start set."""
+
+    def f(rng: random.Random, st: State):
+        depth = rng.randint(min_depth, max_depth)
+        top = rng.randrange(8)
+        mode = rng.randrange(4) if rc is None else rc
+        cw = 0x007F | (pc << 8) | (mode << 10)
+        sw = top << 11
+        for bit in (0x100, 0x200, 0x400, 0x4000):  # C0, C1, C2, C3
+            if rng.random() < 0.5 and (c1 or bit != 0x200):
+                sw |= bit
+        tag = 0
+        regs = []
+        for p in range(8):
+            rel = (p - top) & 7
+            if rel >= depth:
+                tag |= 3 << (2 * p)
+            regs.append(dbits(rand_double(rng, special)))
+        st.x87 = (cw, sw, tag, regs)
+
+    return f
+
+
+# ------------------------------------------------------------ constraints
+
+
+def ea(st: State, mo: MemOp) -> int:
+    a = mo.disp
+    if mo.base == ESP:
+        a += st.regs[ESP] + mo.esp_delta
+    elif mo.base is not None:
+        a += st.regs[mo.base]
+    if mo.index is not None:
+        a += st.regs[mo.index] * mo.scale
+    if mo.seg == "fs":
+        a += FS_BASE
+    return a & M32
+
+
+def c_ptr(mo: MemOp, region: str = "data"):
+    """Point the memory operand into DATA (or the stack)."""
+
+    def f(rng: random.Random, st: State):
+        size = max(mo.size, 1)
+        if mo.base == ESP:
+            if mo.index is not None and mo.index != ESP:
+                st.regs[mo.index] = rng.randint(0, 8)
+            return
+        if mo.base is None and mo.index is None:
+            return
+        t = data_target(rng, size) if region == "data" else stack_ptr(rng)
+        if mo.index is None:
+            st.regs[mo.base] = (t - mo.disp) & M32
+        elif mo.base is None:
+            st.regs[mo.index] = ((t - mo.disp) // mo.scale) & M32
+        elif mo.base == mo.index:
+            st.regs[mo.base] = ((t - mo.disp) // (mo.scale + 1)) & M32
+        else:
+            iv = rng.choice((0, 1, 2, 3, rng.randint(-8, 64)))
+            st.regs[mo.index] = iv & M32
+            st.regs[mo.base] = (t - mo.disp - iv * mo.scale) & M32
+
+    return f
+
+
+def c_memval(mo: MemOp, kind: str, special: bool = False):
+    def f(rng: random.Random, st: State):
+        st.write(ea(st, mo), mem_value(rng, kind, special))
+
+    return f
+
+
+def c_membytes(mo: MemOp, gen):
+    def f(rng: random.Random, st: State):
+        st.write(ea(st, mo), gen(rng))
+
+    return f
+
+
+def c_reg(r: int, gen):
+    def f(rng: random.Random, st: State):
+        st.regs[r] = gen(rng) & M32
+
+    return f
+
+
+def c_reg_part(r: int, lo: int, hi: int, shift: int = 0, width: int = 8):
+    """Set a byte (or word) of a register to a value in [lo, hi]."""
+
+    def f(rng: random.Random, st: State):
+        m = ((1 << width) - 1) << shift
+        st.regs[r] = (st.regs[r] & ~m | (rng.randint(lo, hi) << shift) & m) & M32
+
+    return f
+
+
+def c_stack_regs(except_regs=(ESP,)):
+    """All registers point into the stack (instructions that load ESP)."""
+
+    def f(rng: random.Random, st: State):
+        for r in range(8):
+            if r not in except_regs:
+                st.regs[r] = stack_ptr(rng)
+
+    return f
+
+
+def c_eflags(set_bits: int = 0, clear_bits: int = 0):
+    def f(rng: random.Random, st: State):
+        st.eflags = (st.eflags | set_bits) & ~clear_bits
+
+    return f
+
+
+def rand_divisor(rng: random.Random, bits: int, signed: bool) -> int:
+    r = rng.random()
+    if r < 0.3:
+        d = rng.choice((1, 2, 3, 7, 10, 16, 100, 1000, -1, -2, -3, -10))
+    elif r < 0.4:
+        d = rng.choice(((1 << (bits - 1)) - 1, -(1 << (bits - 1)), (1 << bits) - 1))
+    else:
+        d = rng.getrandbits(bits) >> rng.randint(0, bits - 1)
+        if signed and rng.random() < 0.5:
+            d = -d
+    d &= (1 << bits) - 1
+    return d or 1
+
+
+def tdiv(n: int, d: int) -> int:
+    """Integer division truncating toward zero, like idiv."""
+    q = abs(n) // abs(d)
+    return q if (n < 0) == (d < 0) else -q
+
+
+def c_div(bits: int, signed: bool, divisor_reg: int | None, divisor_shift: int, mo: MemOp | None):
+    """Dividend/divisor pairs that do not overflow (most of the time)."""
+    mask = (1 << bits) - 1
+
+    def sx(v):
+        return v - (1 << bits) if v >> (bits - 1) else v
+
+    def f(rng: random.Random, st: State):
+        if rng.random() < 0.08:
+            return  # leave random: usually #DE, which both sides must raise
+        if divisor_reg is not None and (divisor_reg in (EAX, EDX) if bits > 8 else divisor_reg == EAX):
+            return
+        d = rand_divisor(rng, bits, signed)
+        if mo is not None:
+            st.write(ea(st, mo), d.to_bytes(bits // 8, "little"))
+        else:
+            m = mask << divisor_shift
+            st.regs[divisor_reg] = (st.regs[divisor_reg] & ~m | d << divisor_shift) & M32
+        for _ in range(20):
+            if signed:
+                ds = sx(d)
+                q = rng.choice((0, 1, -1, rng.randint(-(1 << (bits - 1)), (1 << (bits - 1)) - 1),
+                                rng.randint(-100, 100)))
+                r = rng.randrange(abs(ds))
+                n = q * ds
+                if n < 0 or (n == 0 and rng.random() < 0.5):
+                    r = -r
+                n += r
+                if not (-(1 << (2 * bits - 1)) <= n < (1 << (2 * bits - 1))):
+                    continue
+                if tdiv(n, ds) != q:
+                    continue
+                n &= (1 << (2 * bits)) - 1
+            else:
+                q = rng.choice((0, 1, rng.getrandbits(bits), rng.randint(0, 1000)))
+                n = q * d + rng.randrange(d)
+            break
+        else:
+            return
+        lo, hi = n & mask, (n >> bits) & mask
+        if bits == 8:
+            st.regs[EAX] = (st.regs[EAX] & ~0xFFFF) | (hi << 8) | lo
+        elif bits == 16:
+            st.regs[EAX] = (st.regs[EAX] & ~0xFFFF) | lo
+            st.regs[EDX] = (st.regs[EDX] & ~0xFFFF) | hi
+        else:
+            st.regs[EAX], st.regs[EDX] = lo, hi
+
+    return f
+
+
+def c_string(mn: str, size: int, rep: str):
+    """esi/edi into DATA, small counts, and matching data for scas/cmps."""
+    base = mn[:4]
+
+    def f(rng: random.Random, st: State):
+        from .harness import EDI, ESI
+
+        def ptr():
+            p = DATA + rng.randrange(0x3000, DATA_SIZE - 0x3000)
+            return p & ~(size - 1) if rng.random() < 0.8 else p
+
+        st.regs[ESI] = ptr()
+        st.regs[EDI] = ptr()
+        if base == "movs" and rng.random() < 0.3:
+            st.regs[EDI] = (st.regs[ESI] + rng.randint(-24, 24)) & M32  # overlapping copies
+        n = rng.choice((0, 1, 2, 3, rng.randint(0, 40))) if rep else rng.randint(0, 40)
+        if rep:
+            st.regs[ECX] = n
+        step = -size if st.eflags & 0x400 else size
+        if base == "scas":
+            acc = rng.choice((0, rng.getrandbits(8 * size)))
+            st.regs[EAX] = (st.regs[EAX] & ~((1 << (8 * size)) - 1) | acc) & M32
+            j = rng.randint(0, max(n, 1))
+            for k in range(j):
+                v = rng.getrandbits(8 * size)
+                if v == acc:
+                    v ^= 1
+                st.write(st.regs[EDI] + k * step, v.to_bytes(size, "little"))
+            st.write(st.regs[EDI] + j * step, acc.to_bytes(size, "little"))
+        elif base == "cmps":
+            j = rng.randint(0, max(n, 1))
+            for k in range(j + 1):
+                v = rng.getrandbits(8 * size)
+                w = v if k < j or rng.random() < 0.3 else v ^ (1 << rng.randrange(8 * size))
+                st.write(st.regs[ESI] + k * step, v.to_bytes(size, "little"))
+                st.write(st.regs[EDI] + k * step, w.to_bytes(size, "little"))
+
+    return f
+
+
+def c_correlate(i, mo: MemOp | None, bits: int, p: float = 0.3):
+    """Make the first two operands equal or adjacent now and then, so that
+    equality and borrow edges of compares are exercised."""
+    import iced_x86 as ix
+
+    from .isa import full_reg
+
+    OK = ix.OpKind
+    mask = (1 << bits) - 1
+    high = (ix.Register.AH, ix.Register.CH, ix.Register.DH, ix.Register.BH)
+
+    def get(st, k):
+        kind = i.op_kind(k)
+        if kind == OK.REGISTER:
+            r = i.op_register(k)
+            return (st.regs[full_reg(r)] >> (8 if r in high else 0)) & mask
+        if kind in (OK.IMMEDIATE8, OK.IMMEDIATE16, OK.IMMEDIATE32, OK.IMMEDIATE8TO16, OK.IMMEDIATE8TO32):
+            return i.immediate(k) & mask
+        return None
+
+    def put(st, k, v):
+        v &= mask
+        kind = i.op_kind(k)
+        if kind == OK.REGISTER:
+            r = i.op_register(k)
+            fr = full_reg(r)
+            sh = 8 if r in high else 0
+            st.regs[fr] = (st.regs[fr] & ~(mask << sh) | v << sh) & M32
+            return True
+        if kind == OK.MEMORY:
+            st.write(ea(st, mo), v.to_bytes(bits // 8, "little"))
+            return True
+        return False
+
+    def f(rng, st):
+        if rng.random() >= p:
+            return
+        delta = rng.choice((0, 0, 1, -1))
+        a = get(st, 1)
+        if a is not None and put(st, 0, a + delta):
+            return
+        b = get(st, 0)
+        if b is not None:
+            put(st, 1, b + delta)
+
+    return f

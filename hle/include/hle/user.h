@@ -1,0 +1,15 @@
+// USER32 internals shared with GDI and the other HLE modules.
+#pragma once
+
+#include <cstdint>
+
+namespace hle::user {
+
+struct WindowInfo {
+	int32_t x = 0, y = 0, width = 0, height = 0;
+	bool visible = false;
+	uint32_t owner_thread = 0;
+};
+bool window_info(uint32_t hwnd, WindowInfo* out);
+
+} // namespace hle::user

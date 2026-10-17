@@ -1,0 +1,14 @@
+# Local link to the Civ3 Complete install (never commit game files)
+/game
+# Ghidra projects, exports and other large reverse-engineering artifacts
+/re/ghidra/
+/re/exports/
+/re/logs/
+# Build outputs, including generated (recompiled) game code
+/build*/
+/gen/
+# Python
+__pycache__/
+.venv/
+*.pyc
+/re/thirdparty/

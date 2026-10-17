@@ -1,0 +1,324 @@
+#include "hle/vfs.h"
+
+#include "hle/cp1252.h"
+#include "rc/runtime.h"
+
+#include <algorithm>
+#include <map>
+#include <mutex>
+#include <set>
+#include <unordered_map>
+#include <vector>
+
+namespace hle::vfs {
+
+namespace {
+
+std::mutex g_lock;
+fs::path g_install;
+std::string g_cwd = "C:\\Civ3\\Conquests";
+// Guest names are code page 1252, host names UTF-8.
+using cp1252::to_lower;
+std::string guest_name(const fs::path& host) { return cp1252::from_utf8(host.filename().string()); }
+
+// Lower-cased guest name -> actual host name, per host directory.
+std::unordered_map<std::string, std::unordered_map<std::string, std::string>> g_dir_cache;
+
+const std::unordered_map<std::string, std::string>& listing(const fs::path& dir) {
+	const std::string key = dir.string();
+	auto it = g_dir_cache.find(key);
+	if (it != g_dir_cache.end()) return it->second;
+	auto& m = g_dir_cache[key];
+	std::error_code ec;
+	for (auto& e : fs::directory_iterator(dir, ec)) m.emplace(to_lower(guest_name(e.path())), e.path().filename().string());
+	return m;
+}
+
+} // namespace
+
+void init(const fs::path& install_root, std::string_view guest_cwd) {
+	std::lock_guard lk(g_lock);
+	g_install = install_root;
+	g_cwd = std::string(guest_cwd);
+	g_dir_cache.clear();
+}
+
+std::string absolute(std::string_view in) {
+	std::string p(in);
+	std::replace(p.begin(), p.end(), '/', '\\');
+	std::string cwd;
+	{
+		std::lock_guard lk(g_lock);
+		cwd = g_cwd;
+	}
+	std::string drive;
+	std::string rest;
+	if (p.size() >= 2 && p[1] == ':') {
+		drive = std::string(1, static_cast<char>(std::toupper(static_cast<unsigned char>(p[0])))) + ":";
+		rest = p.substr(2);
+		if (rest.empty() || rest[0] != '\\') {
+			// Drive-relative: only meaningful for the current drive.
+			if (cwd.compare(0, 2, drive) == 0) rest = cwd.substr(2) + "\\" + rest;
+			else rest = "\\" + rest;
+		}
+	} else if (!p.empty() && p[0] == '\\') {
+		drive = cwd.substr(0, 2);
+		rest = p;
+	} else {
+		drive = cwd.substr(0, 2);
+		rest = cwd.substr(2) + "\\" + p;
+	}
+	std::vector<std::string> parts;
+	size_t i = 0;
+	while (i <= rest.size()) {
+		size_t j = rest.find('\\', i);
+		if (j == std::string::npos) j = rest.size();
+		std::string comp = rest.substr(i, j - i);
+		// Windows ignores trailing dots and spaces in components.
+		while (!comp.empty() && comp != "." && comp != ".." && (comp.back() == '.' || comp.back() == ' ')) comp.pop_back();
+		if (comp.empty() || comp == ".") {
+		} else if (comp == "..") {
+			if (!parts.empty()) parts.pop_back();
+		} else {
+			parts.push_back(comp);
+		}
+		i = j + 1;
+	}
+	std::string out = drive;
+	for (auto& c : parts) out += "\\" + c;
+	if (parts.empty()) out += "\\";
+	return out;
+}
+
+namespace {
+
+fs::path g_overlay;               // empty: writes go to the install
+std::set<std::string> g_whiteout; // overlay keys deleted from the install's view
+
+// Components of an absolute guest path below the install root (C:\Civ3), or
+// nullopt for paths outside it, which the game never uses.
+// `a` must already be absolute (see absolute(), which takes the lock).
+std::optional<std::vector<std::string>> components(const std::string& a) {
+	const std::string la = to_lower(a);
+	const std::string root = to_lower(kInstallRoot);
+	if (la != root && !la.starts_with(root + "\\")) return std::nullopt;
+	std::vector<std::string> out;
+	size_t i = kInstallRoot.size();
+	while (i < a.size()) {
+		size_t j = a.find('\\', i);
+		if (j == std::string::npos) j = a.size();
+		if (j > i) out.push_back(a.substr(i, j - i));
+		i = j + 1;
+	}
+	return out;
+}
+
+struct Resolved {
+	fs::path install, overlay; // overlay is empty without an overlay
+	std::string key;           // lower-cased relative path, the whiteout key
+};
+
+// Matches each component without regard to case against the install and the
+// overlay, taking each side's name as it exists on disk. A component missing
+// from one side takes the other side's spelling (so the overlay mirrors the
+// install), or the guest's if it exists nowhere.
+Resolved resolve(const std::vector<std::string>& comps) {
+	Resolved r{g_install, g_overlay, {}};
+	bool in_install = true, in_overlay = !g_overlay.empty();
+	for (const std::string& comp : comps) {
+		const std::string lc = to_lower(comp);
+		std::optional<std::string> inst, over;
+		if (in_install) {
+			const auto& l = listing(r.install);
+			if (auto it = l.find(lc); it != l.end()) inst = it->second;
+		}
+		if (in_overlay) {
+			const auto& l = listing(r.overlay);
+			if (auto it = l.find(lc); it != l.end()) over = it->second;
+		}
+		in_install = inst.has_value();
+		in_overlay = over.has_value();
+		const std::string fallback = inst ? *inst : over ? *over : cp1252::to_utf8(comp);
+		r.install /= inst.value_or(fallback);
+		if (!g_overlay.empty()) r.overlay /= over.value_or(fallback);
+		r.key += "/" + lc;
+	}
+	return r;
+}
+
+bool path_exists(const fs::path& p) {
+	std::error_code ec;
+	return fs::exists(p, ec);
+}
+
+void invalidate_locked(const fs::path& host_dir) {
+	const std::string key = host_dir.string();
+	for (auto it = g_dir_cache.begin(); it != g_dir_cache.end();) {
+		if (it->first == key || it->first.starts_with(key + "/")) it = g_dir_cache.erase(it);
+		else ++it;
+	}
+}
+
+} // namespace
+
+void set_overlay(const fs::path& dir) {
+	std::lock_guard lk(g_lock);
+	g_overlay = dir;
+	RC_INFO("file writes go to the overlay %s", dir.c_str());
+}
+
+bool overlay_active() {
+	std::lock_guard lk(g_lock);
+	return !g_overlay.empty();
+}
+
+fs::path overlay_dir() {
+	std::lock_guard lk(g_lock);
+	return g_overlay;
+}
+
+std::optional<fs::path> to_host(std::string_view guest) {
+	const auto comps = components(absolute(guest));
+	if (!comps) return std::nullopt;
+	std::lock_guard lk(g_lock);
+	const Resolved r = resolve(*comps);
+	if (g_overlay.empty()) return r.install;
+	if (path_exists(r.overlay) || g_whiteout.contains(r.key)) return r.overlay;
+	return r.install;
+}
+
+std::optional<fs::path> to_host_write(std::string_view guest, bool preserve) {
+	const auto comps = components(absolute(guest));
+	if (!comps) return std::nullopt;
+	std::lock_guard lk(g_lock);
+	const Resolved r = resolve(*comps);
+	if (g_overlay.empty()) return r.install;
+	if (!path_exists(r.overlay)) {
+		// Only directories that exist in the install's view get mirrored, so
+		// writes into missing directories fail as they would on Windows.
+		// A failure here would make the game see an empty or missing file it
+		// knows exists, so it is fatal.
+		std::error_code ec;
+		const fs::path parent = r.overlay.parent_path();
+		if (!fs::is_directory(parent) && fs::is_directory(r.install.parent_path())) {
+			if (fs::create_directories(parent, ec); ec)
+				rc::fatal("overlay: cannot create %s: %s", parent.c_str(), ec.message().c_str());
+			invalidate_locked(g_overlay);
+		}
+		if (preserve && !g_whiteout.contains(r.key) && fs::is_regular_file(r.install))
+			if (fs::copy_file(r.install, r.overlay, ec); ec)
+				rc::fatal("overlay: cannot copy %s: %s", r.install.c_str(), ec.message().c_str());
+	}
+	return r.overlay;
+}
+
+void written(std::string_view guest) {
+	const auto comps = components(absolute(guest));
+	if (!comps) return;
+	std::lock_guard lk(g_lock);
+	const Resolved r = resolve(*comps);
+	g_whiteout.erase(r.key);
+	invalidate_locked((g_overlay.empty() ? r.install : r.overlay).parent_path());
+}
+
+bool remove(std::string_view guest) {
+	const auto comps = components(absolute(guest));
+	if (!comps) return false;
+	std::lock_guard lk(g_lock);
+	const Resolved r = resolve(*comps);
+	std::error_code ec;
+	if (g_overlay.empty()) {
+		if (!fs::remove(r.install, ec)) return false;
+		invalidate_locked(r.install.parent_path());
+		return true;
+	}
+	const bool in_overlay = fs::remove(r.overlay, ec);
+	const bool visible_install = !g_whiteout.contains(r.key) && fs::exists(r.install, ec);
+	if (visible_install) g_whiteout.insert(r.key);
+	invalidate_locked(r.overlay.parent_path());
+	return in_overlay || visible_install;
+}
+
+std::vector<Entry> list(std::string_view guest_dir) {
+	const auto comps = components(absolute(guest_dir));
+	if (!comps) return {};
+	std::map<std::string, Entry> merged;
+	std::error_code ec;
+	{
+		std::lock_guard lk(g_lock);
+		const Resolved r = resolve(*comps);
+		for (auto& e : fs::directory_iterator(r.install, ec)) {
+			const std::string n = guest_name(e.path());
+			if (!g_whiteout.contains(r.key + "/" + to_lower(n))) merged[to_lower(n)] = {n, e.path()};
+		}
+		if (!g_overlay.empty())
+			for (auto& e : fs::directory_iterator(r.overlay, ec)) {
+				const std::string n = guest_name(e.path());
+				merged[to_lower(n)] = {n, e.path()};
+			}
+	}
+	std::vector<Entry> out;
+	for (auto& [k, e] : merged) out.push_back(e);
+	return out;
+}
+
+std::string to_guest(const fs::path& host) {
+	std::error_code ec;
+	const fs::path h = fs::weakly_canonical(host, ec);
+	fs::path inst;
+	{
+		std::lock_guard lk(g_lock);
+		inst = fs::weakly_canonical(g_install, ec);
+	}
+	const std::string hs = h.string(), is = inst.string();
+	if (hs != is && !hs.starts_with(is + "/")) rc::fatal("%s is outside the game install", hs.c_str());
+	std::string out = std::string(kInstallRoot) + cp1252::from_utf8(hs.substr(is.size()));
+	std::replace(out.begin(), out.end(), '/', '\\');
+	return out;
+}
+
+std::string cwd() {
+	std::lock_guard lk(g_lock);
+	return g_cwd;
+}
+
+bool set_cwd(std::string_view guest) {
+	const std::string a = absolute(guest);
+	auto h = to_host(a);
+	std::error_code ec;
+	if (!h || !fs::is_directory(*h, ec)) return false;
+	std::lock_guard lk(g_lock);
+	g_cwd = a;
+	return true;
+}
+
+void invalidate(const fs::path& host_dir) {
+	std::lock_guard lk(g_lock);
+	invalidate_locked(host_dir);
+}
+
+bool wildcard_match(std::string_view pat, std::string_view name) {
+	// Classic glob with backtracking on the last '*'. "*.*" matches names
+	// without a dot too, as on Windows.
+	if (pat == "*.*" || pat == "*") return true;
+	size_t p = 0, n = 0, star = std::string_view::npos, mark = 0;
+	auto eq = [](char a, char b) { return cp1252::to_lower(static_cast<uint8_t>(a)) == cp1252::to_lower(static_cast<uint8_t>(b)); };
+	while (n < name.size()) {
+		if (p < pat.size() && (pat[p] == '?' || eq(pat[p], name[n]))) {
+			++p;
+			++n;
+		} else if (p < pat.size() && pat[p] == '*') {
+			star = p++;
+			mark = n;
+		} else if (star != std::string_view::npos) {
+			p = star + 1;
+			n = ++mark;
+		} else {
+			return false;
+		}
+	}
+	while (p < pat.size() && (pat[p] == '*' || (pat[p] == '.' && p + 1 == pat.size()))) ++p;
+	return p == pat.size();
+}
+
+} // namespace hle::vfs

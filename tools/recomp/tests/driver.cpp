@@ -1,0 +1,697 @@
+// Differential test driver: runs every recompiled test snippet and the
+// original machine code under Unicorn from the same initial state, then
+// compares the final states.
+//
+// Built and fed by tools/recomp/tests (see README.md there). The generated
+// translation units define `difftest_functions`, the lifted snippets; the
+// spec file lists the tests and their initial states:
+//
+//   L <code base> <code file> <fs base> <region base> <size> ...   memory layout
+//   T <id> <entry> <opts>                                 begin a test
+//   K <addr> <mask>                                       compare only these bits of a memory dword
+//   G <reg> <mask>                                        compare only these bits of a register
+//   S <seed> <eax> <ecx> <edx> <ebx> <esp> <ebp> <esi> <edi> <eflags>
+//   X <cw> <sw> <tag> <st0> ... <st7>                    x87 state (physical registers, double bits)
+//   W <addr> <hex bytes>                                  memory override
+//   N <hex bytes>                                         x87 instruction for the native oracle
+//   C <mask>                                              x87 status word bits to compare
+//   E                                                     end of test
+//
+// All numbers are hexadecimal. Output, one line per failing state (up to a
+// limit per test) and one summary line per test:
+//
+//   F <id> <state> <field>=<lifted>/<reference> ...
+//   U <id> <state> <field>=<native>/<unicorn> ...        Unicorn disagrees with the host CPU
+//   R <id> <passed> <failed> <both-faulted> <unicorn-wrong>
+
+#include "rc/guest.h"
+
+#include <unicorn/unicorn.h>
+
+#include <algorithm>
+#include <csetjmp>
+#include <csignal>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <sys/mman.h>
+#include <sys/time.h>
+#include <vector>
+
+struct DifftestFn {
+	uint32_t addr;
+	rc::HostFn fn;
+};
+extern const DifftestFn difftest_functions[];
+extern const uint32_t difftest_function_count;
+
+namespace {
+
+constexpr uint64_t kSpace = 0x100000000ull + 0x10000; // 4 GiB plus a guard for accesses that wrap
+constexpr uint32_t kMagic = 0x3FFFF000;               // return address: stops Unicorn
+constexpr uint32_t kGdt = 0x3FFFE000;                 // Unicorn only: descriptors for FS and SS
+
+enum Opt : uint32_t {
+	opt_x87 = 1,     // compare the x87 stack, TOP, the control word and the C line's status word bits
+	opt_nan_any = 4, // any NaN equals any NaN
+	opt_native = 32, // x87 reference is the host CPU running the N bytes, not Unicorn
+	opt_limit = 64,  // whole functions: limit Unicorn to 2M instructions and the lifted code to 2 s; see run_test
+	opt_fp_fill = 128, // memory holds many moderate doubles (odd dwords are plausible high halves)
+};
+
+struct Region {
+	uint32_t base, size;
+	bool code;
+};
+
+struct State {
+	uint64_t seed = 0;
+	uint32_t regs[8] = {};
+	uint32_t eflags = 0;
+	bool x87 = false;
+	uint16_t cw = 0x27F, sw = 0, tag = 0xFFFF;
+	uint64_t st[8] = {};
+	std::vector<std::pair<uint32_t, std::string>> writes;
+};
+
+struct Test {
+	uint32_t id = 0, entry = 0, opts = 0;
+	std::string native; // x87 instruction bytes for the native oracle
+	uint16_t sw_mask = 0; // status word bits compared (condition codes the instruction defines)
+	std::vector<std::pair<uint32_t, uint32_t>> masks; // memory dword address -> compared bits
+	uint32_t gpr_mask[8] = {~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u};
+	std::vector<State> states;
+};
+
+const char* const kRegNames[8] = {"eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"};
+const int kUcRegs[8] = {UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EBX,
+                        UC_X86_REG_ESP, UC_X86_REG_EBP, UC_X86_REG_ESI, UC_X86_REG_EDI};
+
+std::vector<Region> g_regions;
+std::vector<uint8_t> g_code;
+uint32_t g_code_base = 0;
+uint32_t g_fs_base = 0;
+uint8_t* g_lmem = nullptr; // guest memory seen by the lifted code
+uint8_t* g_umem = nullptr; // guest memory seen by Unicorn
+uc_engine* g_uc = nullptr;
+uc_context* g_uc_clean = nullptr; // CPU state after setup, restored before every run
+void open_unicorn();
+
+// ------------------------------------------------------------ helpers
+
+[[noreturn]] void die(const char* msg) {
+	std::fprintf(stderr, "driver: %s\n", msg);
+	std::exit(2);
+}
+
+uint8_t* reserve() {
+	void* p = mmap(nullptr, kSpace, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+	if (p == MAP_FAILED) die("cannot reserve guest space");
+	return static_cast<uint8_t*>(p);
+}
+
+void commit(uint8_t* space, uint32_t base, uint32_t size) {
+	if (mprotect(space + base, size, PROT_READ | PROT_WRITE)) die("mprotect failed");
+}
+
+struct Rng {
+	uint64_t s;
+	uint64_t next() {
+		s += 0x9E3779B97F4A7C15ull;
+		uint64_t z = s;
+		z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+		z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+		return z ^ (z >> 31);
+	}
+};
+
+// Double <-> x87 80-bit extended (exact).
+struct F80 {
+	uint64_t mant;
+	uint16_t se;
+	bool operator==(const F80& o) const { return mant == o.mant && se == o.se; }
+};
+
+F80 to_f80(uint64_t bits) {
+	const uint16_t sign = (bits >> 63) ? 0x8000 : 0;
+	const int exp = static_cast<int>((bits >> 52) & 0x7FF);
+	const uint64_t frac = bits & ((1ull << 52) - 1);
+	if (exp == 0x7FF) return {0x8000000000000000ull | (frac << 11), static_cast<uint16_t>(sign | 0x7FFF)};
+	if (exp == 0) {
+		if (!frac) return {0, sign};
+		const int sh = __builtin_clzll(frac);
+		return {frac << sh, static_cast<uint16_t>(sign | (15372 - sh))};
+	}
+	return {0x8000000000000000ull | (frac << 11), static_cast<uint16_t>(sign | (exp - 1023 + 16383))};
+}
+
+bool is_nan(const F80& v) { return (v.se & 0x7FFF) == 0x7FFF && (v.mant << 1) != 0; }
+
+std::string f80_str(const F80& v) {
+	long double ld = 0;
+	std::memcpy(&ld, &v.mant, 8);
+	std::memcpy(reinterpret_cast<char*>(&ld) + 8, &v.se, 2);
+	char buf[96];
+	std::snprintf(buf, sizeof buf, "%04x:%016llx(%.21Lg)", v.se, static_cast<unsigned long long>(v.mant), ld);
+	return buf;
+}
+
+std::string hex(uint64_t v) {
+	char buf[24];
+	std::snprintf(buf, sizeof buf, "%llx", static_cast<unsigned long long>(v));
+	return buf;
+}
+
+// ------------------------------------------------------- lifted side
+
+sigjmp_buf g_jmp;
+volatile sig_atomic_t g_in_lifted = 0;
+// QEMU's idiv helpers divide on the host, so INT64_MIN / -1 raises SIGFPE
+// inside Unicorn instead of #DE in the guest.
+sigjmp_buf g_uc_jmp;
+volatile sig_atomic_t g_in_unicorn = 0;
+std::string g_trap;
+uint64_t g_fault_addr = 0;
+
+void on_signal(int sig, siginfo_t* si, void*) {
+	if (g_in_unicorn && sig == SIGFPE) siglongjmp(g_uc_jmp, 1);
+	if (sig == SIGALRM && !g_in_lifted) return; // the limit expired just after the code finished
+	if (!g_in_lifted) {
+		signal(sig, SIG_DFL);
+		raise(sig);
+		return;
+	}
+	g_fault_addr = reinterpret_cast<uint8_t*>(si->si_addr) - g_lmem;
+	siglongjmp(g_jmp, sig);
+}
+
+rc::HostFn find_fn(uint32_t addr) {
+	const DifftestFn* end = difftest_functions + difftest_function_count;
+	const DifftestFn* it = std::lower_bound(difftest_functions, end, addr,
+	                                        [](const DifftestFn& f, uint32_t a) { return f.addr < a; });
+	return (it != end && it->addr == addr) ? it->fn : nullptr;
+}
+
+} // namespace
+
+namespace rc {
+
+void call_indirect(Cpu& c, uint32_t target) {
+	HostFn fn = find_fn(target);
+	if (!fn) trap(c, target, "indirect call to an address with no function");
+	fn(c);
+}
+
+void trap(Cpu&, uint32_t eip, const char* what) {
+	char buf[256];
+	std::snprintf(buf, sizeof buf, "trap@%x:%s", eip, what);
+	g_trap = buf;
+	siglongjmp(g_jmp, 1000);
+}
+
+} // namespace rc
+
+namespace {
+
+// --------------------------------------------------------------- run
+
+struct Final {
+	std::string status; // "ok", "fault", "de" (divide error), "trap:<what>", ...
+	uint32_t regs[8] = {};
+	uint16_t cw = 0, sw = 0, tag = 0;
+	F80 st[8] = {};
+	uint64_t fault = 0;
+};
+
+void fill_regions(const Test& t, const State& s) {
+	Rng rng{s.seed};
+	const Region& data = g_regions[0];
+	for (const Region& r : g_regions) {
+		if (r.code) continue;
+		uint32_t* p = reinterpret_cast<uint32_t*>(g_lmem + r.base);
+		for (uint32_t k = 0; k < r.size / 4; ++k) {
+			const uint64_t x = rng.next();
+			if ((t.opts & opt_fp_fill) && (k & 1) && (x & 4)) {
+				// sign, exponent 2^-40..2^40, random mantissa bits
+				p[k] = static_cast<uint32_t>((x >> 63) << 31 | (983 + (x >> 8) % 81) << 20 | ((x >> 24) & 0xFFFFF));
+				continue;
+			}
+			switch (x & 3) {
+			case 0: p[k] = data.base + static_cast<uint32_t>(((x >> 8) % (data.size / 4)) * 4); break;
+			case 1: p[k] = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(x >> 8))); break;
+			default: p[k] = static_cast<uint32_t>(x >> 32); break;
+			}
+		}
+	}
+	for (const auto& [addr, bytes] : s.writes) std::memcpy(g_lmem + addr, bytes.data(), bytes.size());
+	const uint32_t esp = s.regs[4];
+	rc::wr32(g_lmem, esp, s.eflags);
+	rc::wr32(g_lmem, esp + 4, kMagic);
+	for (const Region& r : g_regions)
+		if (!r.code) std::memcpy(g_umem + r.base, g_lmem + r.base, r.size);
+}
+
+Final run_lifted(const Test& t, const State& s, rc::HostFn fn) {
+	Final f;
+	rc::Cpu c;
+	c.mem = g_lmem;
+	c.fs_base = g_fs_base;
+	uint32_t* regs[8] = {&c.eax, &c.ecx, &c.edx, &c.ebx, &c.esp, &c.ebp, &c.esi, &c.edi};
+	for (int k = 0; k < 8; ++k) *regs[k] = s.regs[k];
+	if (s.x87) {
+		for (int k = 0; k < 8; ++k) std::memcpy(&c.fpu.st[k], &s.st[k], 8);
+		c.fpu.top = (s.sw >> 11) & 7;
+		c.fpu.sw = s.sw & ~0x3800;
+		c.fpu.cw = s.cw;
+		c.fpu.tw = s.tag;
+	}
+	g_trap.clear();
+	itimerval limit{};
+	limit.it_value.tv_sec = (t.opts & opt_limit) ? 2 : 0;
+	const int sig = sigsetjmp(g_jmp, 1);
+	if (sig == 0) {
+		g_in_lifted = 1;
+		if (t.opts & opt_limit) setitimer(ITIMER_REAL, &limit, nullptr);
+		fn(c);
+		g_in_lifted = 0;
+		f.status = "ok";
+	} else {
+		g_in_lifted = 0;
+		if (sig == SIGALRM) {
+			f.status = "timeout";
+		} else if (sig == 1000) {
+			f.status = g_trap.find("divide error") != std::string::npos ? "de" : g_trap;
+		} else {
+			f.status = "fault";
+			f.fault = g_fault_addr;
+		}
+	}
+	if (t.opts & opt_limit) {
+		itimerval off{};
+		setitimer(ITIMER_REAL, &off, nullptr);
+	}
+	for (int k = 0; k < 8; ++k) f.regs[k] = *regs[k];
+	f.cw = c.fpu.cw;
+	f.sw = rc::fsw(c);
+	for (int k = 0; k < 8; ++k) {
+		uint64_t bits;
+		std::memcpy(&bits, &c.fpu.st[k], 8);
+		f.st[k] = to_f80(bits);
+	}
+	return f;
+}
+
+struct UcHookState {
+	int intno = -1;
+	uint64_t fault = 0;
+	bool faulted = false;
+	bool fetch = false; // control left the code (a ret to a value that was not a return address)
+} g_hook;
+
+void uc_on_intr(uc_engine* uc, uint32_t intno, void*) {
+	g_hook.intno = static_cast<int>(intno);
+	if (std::getenv("DIFFTEST_TRACE")) std::fprintf(stderr, "  uc interrupt %u\n", intno);
+	uc_emu_stop(uc);
+}
+
+void uc_on_code(uc_engine* uc, uint64_t address, uint32_t size, void*) {
+	uint32_t r[8], efl = 0;
+	for (int k = 0; k < 8; ++k) uc_reg_read(uc, kUcRegs[k], &r[k]);
+	uc_reg_read(uc, UC_X86_REG_EFLAGS, &efl);
+	std::fprintf(stderr, "  uc %08llx (%u) eax=%08x ecx=%08x edx=%08x ebx=%08x esp=%08x ebp=%08x esi=%08x edi=%08x efl=%08x\n",
+	             static_cast<unsigned long long>(address), size, r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], efl);
+}
+
+bool uc_on_invalid(uc_engine*, uc_mem_type type, uint64_t address, int, int64_t, void*) {
+	g_hook.faulted = true;
+	g_hook.fault = address;
+	g_hook.fetch = type == UC_MEM_FETCH_UNMAPPED || type == UC_MEM_FETCH_PROT;
+	return false;
+}
+
+struct UcF80 {
+	uint64_t mant;
+	uint16_t se;
+	uint8_t pad[6];
+};
+
+Final run_unicorn(const Test& t, const State& s) {
+	Final f;
+	uc_context_restore(g_uc, g_uc_clean);
+	for (int k = 0; k < 8; ++k) {
+		uint32_t v = s.regs[k];
+		uc_reg_write(g_uc, kUcRegs[k], &v);
+	}
+	uint32_t eflags = 0x2;
+	uc_reg_write(g_uc, UC_X86_REG_EFLAGS, &eflags);
+	if (s.x87) {
+		uint16_t cw = s.cw, sw = s.sw, tag = s.tag;
+		uc_reg_write(g_uc, UC_X86_REG_FPCW, &cw);
+		uc_reg_write(g_uc, UC_X86_REG_FPSW, &sw);
+		for (int k = 0; k < 8; ++k) {
+			const F80 v = to_f80(s.st[k]);
+			UcF80 u{v.mant, v.se, {}};
+			uc_reg_write(g_uc, UC_X86_REG_FP0 + k, &u);
+		}
+		uc_reg_write(g_uc, UC_X86_REG_FPTAG, &tag);
+	}
+	g_hook = {};
+	if (sigsetjmp(g_uc_jmp, 1)) {
+		// The engine was abandoned in the middle of a helper: replace it.
+		g_in_unicorn = 0;
+		open_unicorn();
+		f.status = "de";
+		return f;
+	}
+	g_in_unicorn = 1;
+	const uc_err err = uc_emu_start(g_uc, t.entry, kMagic, 0, (t.opts & opt_limit) ? 2000000 : 0);
+	g_in_unicorn = 0;
+	uint32_t eip = 0;
+	uc_reg_read(g_uc, UC_X86_REG_EIP, &eip);
+	if (g_hook.intno >= 0) {
+		f.status = g_hook.intno == 0 ? "de" : "int" + std::to_string(g_hook.intno);
+	} else if (g_hook.faulted) {
+		f.status = g_hook.fetch ? "wild" : "fault";
+		f.fault = g_hook.fault;
+	} else if (err != UC_ERR_OK) {
+		f.status = std::string("uc:") + uc_strerror(err);
+	} else if (eip != kMagic) {
+		f.status = (t.opts & opt_limit) ? "timeout" : "eip:" + hex(eip);
+	} else {
+		f.status = "ok";
+	}
+	for (int k = 0; k < 8; ++k) uc_reg_read(g_uc, kUcRegs[k], &f.regs[k]);
+	// EFLAGS (and DF) are not read back: Unicorn's lazily computed flags
+	// are not reliable after uc_emu_start returns. Snippets observe flags
+	// with pushfd instead.
+	uc_reg_read(g_uc, UC_X86_REG_FPCW, &f.cw);
+	uc_reg_read(g_uc, UC_X86_REG_FPSW, &f.sw);
+	uc_reg_read(g_uc, UC_X86_REG_FPTAG, &f.tag);
+	for (int k = 0; k < 8; ++k) {
+		UcF80 u{};
+		uc_reg_read(g_uc, UC_X86_REG_FP0 + k, &u);
+		f.st[k] = {u.mant, u.se};
+	}
+	return f;
+}
+
+// ------------------------------------------------------ native x87
+//
+// x87 instructions without memory operands encode and behave the same in
+// 64-bit mode, so the host CPU can run them: frstor the state, run the
+// instruction, fnsave the result. Used where QEMU's x87 emulation is known
+// to be inexact (partial remainders, transcendentals).
+
+using NativeFn = void (*)(uint8_t* area);
+uint8_t* g_jit = nullptr;
+
+void run_native(const Test& t, const State& s, Final& f) {
+	if (!g_jit) {
+		void* p = mmap(nullptr, 4096, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+		if (p == MAP_FAILED) die("cannot map native code page");
+		g_jit = static_cast<uint8_t*>(p);
+	}
+	uint8_t* code = g_jit;
+	size_t n = 0;
+	code[n++] = 0xDD, code[n++] = 0x27; // frstor [rdi]
+	std::memcpy(code + n, t.native.data(), t.native.size());
+	n += t.native.size();
+	code[n++] = 0xDD, code[n++] = 0x37; // fnsave [rdi]
+	code[n++] = 0xC3;
+	alignas(16) uint8_t area[108] = {};
+	const uint32_t top = (s.sw >> 11) & 7;
+	rc::wr16(area, 0, s.cw);
+	rc::wr16(area, 4, s.sw);
+	rc::wr16(area, 8, s.tag);
+	for (int k = 0; k < 8; ++k) {
+		const F80 v = to_f80(s.st[(top + k) & 7]);
+		std::memcpy(area + 28 + 10 * k, &v.mant, 8);
+		std::memcpy(area + 36 + 10 * k, &v.se, 2);
+	}
+	reinterpret_cast<NativeFn>(code)(area);
+	f.cw = rc::rd16(area, 0);
+	f.sw = rc::rd16(area, 4);
+	f.tag = rc::rd16(area, 8);
+	const uint32_t ntop = (f.sw >> 11) & 7;
+	for (int k = 0; k < 8; ++k) {
+		F80 v;
+		std::memcpy(&v.mant, area + 28 + 10 * k, 8);
+		std::memcpy(&v.se, area + 36 + 10 * k, 2);
+		f.st[(ntop + k) & 7] = v;
+	}
+}
+
+// ----------------------------------------------------------- compare
+
+void diff(const Test& t, const Final& l, const Final& u, std::string& out) {
+	auto add = [&](const std::string& field, const std::string& a, const std::string& b) {
+		out += " " + field + "=" + a + "/" + b;
+	};
+	for (int k = 0; k < 8; ++k)
+		if ((l.regs[k] ^ u.regs[k]) & t.gpr_mask[k]) add(kRegNames[k], hex(l.regs[k]), hex(u.regs[k]));
+	for (const Region& r : g_regions) {
+		if (std::memcmp(g_lmem + r.base, g_umem + r.base, r.size) == 0) continue;
+		int shown = 0;
+		for (uint32_t a = r.base; a < r.base + r.size; a += 4) {
+			uint32_t lv = rc::rd32(g_lmem, a), uv = rc::rd32(g_umem, a);
+			if (lv == uv) continue;
+			for (const auto& [ma, mask] : t.masks)
+				if (ma == a) lv &= mask, uv &= mask;
+			if (lv == uv) continue;
+			if (shown++ < 4) add("[" + hex(a) + "]", hex(lv), hex(uv));
+		}
+		if (shown > 4) add("mem-words", std::to_string(shown), "");
+	}
+	if (t.opts & opt_x87) {
+		const uint32_t ltop = (l.sw >> 11) & 7, utop = (u.sw >> 11) & 7;
+		if (ltop != utop) add("top", hex(ltop), hex(utop));
+		if ((l.sw ^ u.sw) & t.sw_mask) add("fsw", hex(l.sw), hex(u.sw));
+		if (l.cw != u.cw) add("fcw", hex(l.cw), hex(u.cw));
+		for (int k = 0; k < 8; ++k) {
+			if (((u.tag >> (2 * k)) & 3) == 3) continue; // empty in Unicorn
+			if (l.st[k] == u.st[k]) continue;
+			if ((t.opts & opt_nan_any) && is_nan(l.st[k]) && is_nan(u.st[k])) continue;
+			add("st" + std::to_string((k - utop) & 7) + "(p" + std::to_string(k) + ")", f80_str(l.st[k]), f80_str(u.st[k]));
+		}
+	}
+}
+
+// -------------------------------------------------------------- spec
+
+std::vector<uint8_t> read_file(const std::string& path) {
+	std::ifstream f(path, std::ios::binary);
+	if (!f) die(("cannot open " + path).c_str());
+	return {std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()};
+}
+
+uint64_t hx(const std::string& s) { return std::strtoull(s.c_str(), nullptr, 16); }
+
+std::string unhex(const std::string& s) {
+	std::string out(s.size() / 2, '\0');
+	for (size_t k = 0; k < out.size(); ++k) out[k] = static_cast<char>(hx(s.substr(2 * k, 2)));
+	return out;
+}
+
+void setup(const std::string& layout_line) {
+	std::istringstream in(layout_line);
+	std::string tag, code_file, base, size;
+	in >> tag >> base >> code_file >> size;
+	g_code_base = static_cast<uint32_t>(hx(base));
+	g_fs_base = static_cast<uint32_t>(hx(size));
+	g_code = read_file(code_file);
+	while (in >> base >> size) g_regions.push_back({static_cast<uint32_t>(hx(base)), static_cast<uint32_t>(hx(size)), false});
+	const uint32_t code_size = (static_cast<uint32_t>(g_code.size()) + 0xFFF) & ~0xFFFu;
+	g_regions.push_back({g_code_base, code_size, true});
+
+	g_lmem = reserve();
+	g_umem = reserve();
+	for (const Region& r : g_regions) {
+		commit(g_lmem, r.base, r.size);
+		commit(g_umem, r.base, r.size);
+	}
+	std::memcpy(g_lmem + g_code_base, g_code.data(), g_code.size());
+	std::memcpy(g_umem + g_code_base, g_code.data(), g_code.size());
+	// The return address page holds a hlt; Unicorn stops before reaching it.
+	// It and the GDT page exist (identically) on both sides.
+	for (uint8_t* m : {g_lmem, g_umem}) {
+		commit(m, kMagic, 0x1000);
+		m[kMagic] = 0xF4;
+		commit(m, kGdt, 0x1000);
+	}
+	open_unicorn();
+	// Code is read-only on both sides, so a stray write faults on both
+	// instead of changing later tests.
+	if (mprotect(g_lmem + g_code_base, g_regions.back().size, PROT_READ)) die("mprotect failed");
+
+	struct sigaction sa{};
+	sa.sa_sigaction = on_signal;
+	sa.sa_flags = SA_SIGINFO | SA_NODEFER;
+	sigaction(SIGSEGV, &sa, nullptr);
+	sigaction(SIGBUS, &sa, nullptr);
+	sigaction(SIGFPE, &sa, nullptr);
+	sigaction(SIGALRM, &sa, nullptr);
+}
+
+void open_unicorn() {
+	if (uc_open(UC_ARCH_X86, UC_MODE_32, &g_uc) != UC_ERR_OK) die("uc_open failed");
+	for (const Region& r : g_regions)
+		if (uc_mem_map_ptr(g_uc, r.base, r.size, r.code ? UC_PROT_READ | UC_PROT_EXEC : UC_PROT_READ | UC_PROT_WRITE,
+		                   g_umem + r.base) != UC_ERR_OK)
+			die("uc_mem_map_ptr failed");
+	if (uc_mem_map_ptr(g_uc, kMagic, 0x1000, UC_PROT_ALL, g_umem + kMagic) != UC_ERR_OK) die("uc_mem_map_ptr failed");
+
+	// Unicorn has no FS base register in 32-bit mode: load FS (and a flat SS
+	// matching CPL 0) from a GDT.
+	auto desc = [](uint32_t base, uint32_t access) {
+		const uint64_t limit = 0xFFFFF;
+		return (limit & 0xFFFF) | (static_cast<uint64_t>(base & 0xFFFFFF) << 16) | (static_cast<uint64_t>(access) << 40) |
+		       (((limit >> 16) & 0xF) << 48) | (0xCull << 52) | (static_cast<uint64_t>(base >> 24) << 56);
+	};
+	const uint64_t gdt[4] = {0, desc(0, 0xF3), desc(g_fs_base, 0xF3), desc(0, 0x93)};
+	std::memcpy(g_umem + kGdt, gdt, sizeof gdt);
+	std::memcpy(g_lmem + kGdt, gdt, sizeof gdt);
+	if (uc_mem_map_ptr(g_uc, kGdt, 0x1000, UC_PROT_ALL, g_umem + kGdt) != UC_ERR_OK) die("uc_mem_map_ptr failed");
+	uc_x86_mmr gdtr{0, kGdt, sizeof gdt - 1, 0};
+	uc_reg_write(g_uc, UC_X86_REG_GDTR, &gdtr);
+	uint32_t fs = 0x13, ss = 0x18;
+	uc_reg_write(g_uc, UC_X86_REG_FS, &fs);
+	uc_reg_write(g_uc, UC_X86_REG_SS, &ss);
+
+	// An exception that stops emulation is never delivered, so QEMU would
+	// treat the next one as a double fault; every run starts from this state.
+	uc_context_alloc(g_uc, &g_uc_clean);
+	uc_context_save(g_uc, g_uc_clean);
+
+	uc_hook h1, h2, h3;
+	uc_hook_add(g_uc, &h1, UC_HOOK_INTR, reinterpret_cast<void*>(uc_on_intr), nullptr, 1, 0);
+	if (std::getenv("DIFFTEST_TRACE")) uc_hook_add(g_uc, &h3, UC_HOOK_CODE, reinterpret_cast<void*>(uc_on_code), nullptr, 1, 0);
+	uc_hook_add(g_uc, &h2, UC_HOOK_MEM_INVALID, reinterpret_cast<void*>(uc_on_invalid), nullptr, 1, 0);
+}
+
+void run_test(const Test& t, int max_print) {
+	rc::HostFn fn = find_fn(t.entry);
+	if (!fn) {
+		std::printf("F %x 0 missing-function=%x/\nR %x 0 1 0\n", t.id, t.entry, t.id);
+		return;
+	}
+	int pass = 0, fail = 0, faulted = 0, uc_wrong = 0;
+	for (size_t k = 0; k < t.states.size(); ++k) {
+		const State& s = t.states[k];
+		fill_regions(t, s);
+		Final u = run_unicorn(t, s);
+		const Final l = run_lifted(t, s, fn);
+		if ((t.opts & opt_native) && u.status == "ok") {
+			Final nat = u;
+			run_native(t, s, nat);
+			std::string nd;
+			diff(t, nat, u, nd);
+			if (!nd.empty()) {
+				++uc_wrong;
+				if (uc_wrong <= max_print) std::printf("U %x %zx%s\n", t.id, k, nd.c_str());
+			}
+			u = nat;
+		}
+		std::string d;
+		if (u.status == "timeout" ||
+		    ((t.opts & opt_limit) && (u.status == "wild" || (u.status == "fault" && l.status == "ok") ||
+		                              ((t.opts & opt_x87) && (u.sw & 0x40) && !(s.sw & 0x40))))) {
+			// Inconclusive: Unicorn hit the instruction limit; or a whole
+			// function returned through a slot that did not hold its return
+			// address (the lifted code returns structurally); or it loaded
+			// from unmapped memory into a dead register (the compiler drops
+			// such loads); or the x87 stack under/overflowed (the function
+			// expected different x87 arguments; tags are not modelled).
+			++faulted;
+		} else if (l.status != u.status) {
+			d = " status=" + l.status + "/" + u.status;
+			if (l.status == "fault" || u.status == "fault") d += " fault=" + hex(l.fault) + "/" + hex(u.fault);
+		} else if (l.status == "ok") {
+			diff(t, l, u, d);
+		} else {
+			// Both trapped the same way. Fault addresses are not compared:
+			// the compiled code may reorder independent loads.
+			++faulted;
+		}
+		if (d.empty()) {
+			++pass;
+		} else {
+			if (fail++ < max_print) std::printf("F %x %zx%s\n", t.id, k, d.c_str());
+		}
+	}
+	std::printf("R %x %x %x %x %x\n", t.id, pass, fail, faulted, uc_wrong);
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+	if (argc < 2) die("usage: driver <spec> [max failures printed per test]");
+	const int max_print = argc > 2 ? std::atoi(argv[2]) : 4;
+	std::ifstream in(argv[1]);
+	if (!in) die("cannot open spec");
+	std::string line;
+	Test t;
+	bool have_layout = false;
+	while (std::getline(in, line)) {
+		if (line.empty()) continue;
+		std::istringstream ls(line);
+		std::string tag;
+		ls >> tag;
+		if (tag == "L") {
+			setup(line);
+			have_layout = true;
+		} else if (tag == "T") {
+			if (!have_layout) die("spec has no layout line");
+			std::string id, entry, opts;
+			ls >> id >> entry >> opts;
+			t = Test{};
+			t.id = static_cast<uint32_t>(hx(id));
+			t.entry = static_cast<uint32_t>(hx(entry));
+			t.opts = static_cast<uint32_t>(hx(opts));
+		} else if (tag == "K") {
+			std::string a, m;
+			ls >> a >> m;
+			t.masks.emplace_back(static_cast<uint32_t>(hx(a)), static_cast<uint32_t>(hx(m)));
+		} else if (tag == "G") {
+			std::string r, m;
+			ls >> r >> m;
+			t.gpr_mask[hx(r) & 7] = static_cast<uint32_t>(hx(m));
+		} else if (tag == "S") {
+			State s;
+			std::string v;
+			ls >> v;
+			s.seed = hx(v);
+			for (uint32_t& r : s.regs) ls >> v, r = static_cast<uint32_t>(hx(v));
+			ls >> v;
+			s.eflags = static_cast<uint32_t>(hx(v));
+			t.states.push_back(std::move(s));
+		} else if (tag == "X") {
+			State& s = t.states.back();
+			std::string v;
+			s.x87 = true;
+			ls >> v, s.cw = static_cast<uint16_t>(hx(v));
+			ls >> v, s.sw = static_cast<uint16_t>(hx(v));
+			ls >> v, s.tag = static_cast<uint16_t>(hx(v));
+			for (uint64_t& st : s.st) ls >> v, st = hx(v);
+		} else if (tag == "C") {
+			std::string m;
+			ls >> m;
+			t.sw_mask = static_cast<uint16_t>(hx(m));
+		} else if (tag == "N") {
+			std::string b;
+			ls >> b;
+			t.native = unhex(b);
+		} else if (tag == "W") {
+			std::string a, b;
+			ls >> a >> b;
+			t.states.back().writes.emplace_back(static_cast<uint32_t>(hx(a)), unhex(b));
+		} else if (tag == "E") {
+			run_test(t, max_print);
+			std::fflush(stdout);
+		}
+	}
+	uc_close(g_uc);
+	return 0;
+}

@@ -1,0 +1,84 @@
+# Civilization III remaster
+
+A native port of **Sid Meier's Civilization III Complete** (Conquests 1.22, Steam)
+with a modern engine: any resolution, HiDPI scaling, a Vulkan presentation path,
+uncapped or vsynced frame rates, windowed or fullscreen play, and a new audio engine.
+
+The game itself is not rewritten. The original game code is **statically
+recompiled** from your copy of `Civ3Conquests.exe` and `jgl.dll` into C++, so every
+rule, AI decision and quirk behaves exactly like the original. Only the platform
+underneath (Windows, DirectSound, Bink, GDI) is replaced. See
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Status
+
+| Area | State |
+|---|---|
+| Recompiled game code (10,995 exe functions + 916 jgl.dll functions) | runs: menus, loading saves, playing turns, AI turns |
+| Display (any resolution, HiDPI scale, windowed/fullscreen, Alt+Enter) | working: Vulkan (SDL_GPU) presenter, sharp pixel-art scaling, mailbox vsync that never stalls the game |
+| Text (Lucida Sans via FreeType, GDI metrics) | working |
+| Input (mouse, keyboard, wheel, clipboard) | working |
+| Saves | original saves load (save format is the game's own) |
+| New games (map generation) | working |
+| Sound and music (sound.dll replacement: miniaudio decoding, SDL3 output) | working |
+| Intro and victory movies (Bink via FFmpeg) | working |
+| Map and advisor lines (the game's software OpenGL) | working |
+| Multiplayer (DirectPlay, GameSpy, Steam lobbies) | not supported |
+
+## Building
+
+You need CMake ≥ 3.28, Ninja, a C++20 compiler (GCC 13+ or Clang 17+), uv
+(it provides Python ≥ 3.12), FreeType and the Vulkan loader. SDL3 is fetched and built when no system package
+is found; FFmpeg (Bink decoders only), miniaudio and TLSF are always fetched and built.
+
+```sh
+# Python tools for the recompiler, at the locked versions (tools/.venv)
+uv sync --project tools --frozen
+# Point CIV3_DIR at your Civilization III Complete install (the folder containing Conquests/)
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+      -DCIV3_DIR="$HOME/.local/share/Steam/steamapps/common/Sid Meier's Civilization III Complete"
+ninja -C build
+```
+
+Configuring runs the recompiler over your game files, which takes about 10 seconds.
+The build only accepts the exact Steam 1.22 files
+(`Civ3Conquests.exe` MD5 `38e79a32832e17adbfe95112ad7c9e10`).
+
+## Installing and playing
+
+Install the executable into the `Conquests` folder of the install, next to
+`Civ3Conquests.exe`, and run it from there. Nothing else in the install is changed.
+
+```sh
+cmake --install build --strip --prefix "$HOME/.local/share/Steam/steamapps/common/Sid Meier's Civilization III Complete/Conquests"
+```
+Saves, `conquests.ini` and scenarios are the game's own, so existing saves work and
+new saves load in the original game.
+
+You can also run it in place: `CIV3_DIR=<install> ./build/Civ3Remaster`, or
+`./build/Civ3Remaster --game-dir <install>`. For development, `./run.sh` builds
+when needed and runs against `./game`, a symlink to the install.
+
+Press F12 to save a screenshot to the `Conquests` folder.
+
+## Settings
+
+`civ3remaster.ini` is created next to the executable on first run.
+
+| Setting | Meaning |
+|---|---|
+| `[Display] Fullscreen` | Borderless fullscreen on the current desktop |
+| `WindowWidth`, `WindowHeight` | Window size (0 = fit the desktop) |
+| `GameWidth`, `GameHeight` | Resolution the game renders at, at least 1024×768 (0 = window size ÷ `Scale`) |
+| `Scale` | UI scale for HiDPI screens (0 = follow the desktop's scale factor) |
+| `Filter` | `pixelart` (sharp at any scale), `nearest`, `linear` |
+| `ForceKeepRes` | Use this resolution even if `conquests.ini` asks for 1024×768 |
+| `[Presentation] VSync`, `FpsCap` | Presentation pacing; the game's own timing is never changed |
+| `[Audio] MasterVolume` | Volume of sounds, music and movies (1.0 = original, 0 = mute) |
+
+## Prior art
+
+- [C3X](https://github.com/maxpetul/C3X), [OpenCiv3](https://github.com/C7-Game/OpenCiv3)
+  and the CivFanatics community documented the game's internals and file formats.
+- [sp00nznet/civ3](https://github.com/sp00nznet/civ3) is an independent static
+  recompilation of the same executable, built on a different toolkit.

@@ -1,0 +1,67 @@
+// Mapping between the guest's Windows paths and host paths.
+//
+// The Civ3 install is presented to the guest as C:\Civ3 (short on purpose:
+// the game keeps paths in small fixed buffers); nothing outside it is
+// visible. Host lookups are case-insensitive, like Windows. Guest paths are
+// in code page 1252 and host paths in UTF-8; the conversion happens here.
+#pragma once
+
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace hle::vfs {
+
+namespace fs = std::filesystem;
+
+inline constexpr std::string_view kInstallRoot = "C:\\Civ3";
+
+void init(const fs::path& install_root, std::string_view guest_cwd);
+
+// Normalises a guest path to an absolute "X:\a\b" form (no "." or "..").
+std::string absolute(std::string_view guest);
+
+// Host path to read a guest path from. Existing components are matched
+// without regard to case; components that don't exist are kept as written.
+// Empty for paths outside the install.
+std::optional<fs::path> to_host(std::string_view guest);
+
+// Host path to write a guest path to. Normally the same as to_host; with an
+// overlay, writes go to the overlay (copy-on-write when `preserve` is set, so
+// opening an existing file for update keeps its data). Call written() once
+// the file or directory has actually been created there.
+std::optional<fs::path> to_host_write(std::string_view guest, bool preserve);
+void written(std::string_view guest);
+
+// Deletes a file (with an overlay, hides it from the install's view).
+bool remove(std::string_view guest);
+
+// Directory contents (install and overlay merged).
+struct Entry {
+	std::string name; // as the guest sees it
+	fs::path path;
+};
+std::vector<Entry> list(std::string_view guest_dir);
+
+// Redirects all writes below the install into `dir`, an existing absolute
+// directory (used for tests so the install is never modified and every run
+// starts from the same files).
+void set_overlay(const fs::path& dir);
+bool overlay_active();
+fs::path overlay_dir();
+
+// Guest path for a host path.
+std::string to_guest(const fs::path& host);
+
+std::string cwd();
+bool set_cwd(std::string_view guest);
+
+// Forget cached directory listings below `host_dir` (after creating,
+// renaming or deleting entries).
+void invalidate(const fs::path& host_dir);
+
+bool wildcard_match(std::string_view pattern, std::string_view name); // case-insensitive
+
+} // namespace hle::vfs

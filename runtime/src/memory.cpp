@@ -1,0 +1,203 @@
+// Guest address space: a single 4 GiB host reservation. Guest address A is
+// host address mem() + A, so generated code needs no translation at all.
+
+#include "rc/runtime.h"
+
+#include <sys/mman.h>
+#include <unistd.h>
+
+#include <cstring>
+#include <map>
+#include <mutex>
+#include <vector>
+
+namespace rc {
+
+namespace {
+
+constexpr uint64_t kSpace = 1ull << 32;
+constexpr uint32_t kPage = 0x1000; // guest (Windows) page; the host's may be larger
+constexpr uint32_t kGranularity = 0x10000;
+// Allocations without a fixed address are placed in this range, which keeps
+// clear of the exe image at 0x400000 and DLL images at 0x10000000.
+constexpr uint32_t kDynamicLow = 0x20000000;
+constexpr uint32_t kDynamicHigh = 0x7F000000;
+
+uint8_t* g_mem = nullptr;
+uint32_t g_host_page = kPage;
+std::mutex g_lock;
+std::map<uint32_t, VmRegion> g_regions; // keyed by base
+std::vector<uint64_t> g_committed;      // one bit per 4 KiB page
+
+uint32_t align_up(uint32_t v, uint32_t a) { return (v + a - 1) & ~(a - 1); }
+
+bool overlaps(uint32_t base, uint32_t size) {
+	auto it = g_regions.upper_bound(base);
+	if (it != g_regions.begin()) {
+		auto prev = std::prev(it);
+		if (static_cast<uint64_t>(prev->second.base) + prev->second.size > base) return true;
+	}
+	return it != g_regions.end() && static_cast<uint64_t>(base) + size > it->second.base;
+}
+
+void set_committed(uint32_t addr, uint32_t size, bool on) {
+	for (uint64_t p = addr / kPage; p < (static_cast<uint64_t>(addr) + size + kPage - 1) / kPage; ++p) {
+		if (on) g_committed[p >> 6] |= 1ull << (p & 63);
+		else g_committed[p >> 6] &= ~(1ull << (p & 63));
+	}
+}
+
+} // namespace
+
+uint8_t* mem() { return g_mem; }
+
+void memory_init() {
+	if (g_mem) return;
+	// Ask for the same host address every run (allocator metadata inside guest
+	// heaps holds host pointers, so a fixed base keeps runs bit-comparable),
+	// but take whatever the kernel gives if it is in use.
+	void* const hint = reinterpret_cast<void*>(uintptr_t{0x100000000000});
+	void* p = mmap(hint, kSpace, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+	if (p == MAP_FAILED) fatal("cannot reserve the 4 GiB guest address space");
+	if (p != hint) RC_WARN("guest memory at %p instead of %p", p, hint);
+	g_mem = static_cast<uint8_t*>(p);
+	g_host_page = static_cast<uint32_t>(sysconf(_SC_PAGESIZE));
+	g_committed.assign(kSpace / kPage / 64, 0);
+	RC_DEBUG("guest memory at host %p", p);
+}
+
+uint32_t vm_reserve(uint32_t at, uint32_t size, const char* tag) {
+	if (!size) fatal("vm_reserve(%08x, 0, %s)", at, tag);
+	std::lock_guard lk(g_lock);
+	size = align_up(size, kGranularity);
+	if (at) {
+		at &= ~(kGranularity - 1);
+		if (overlaps(at, size)) return 0;
+	} else {
+		uint32_t cand = kDynamicLow;
+		for (auto& [b, r] : g_regions) {
+			if (b + r.size <= cand) continue;
+			if (b >= cand + static_cast<uint64_t>(size)) break;
+			cand = align_up(b + r.size, kGranularity);
+		}
+		if (static_cast<uint64_t>(cand) + size > kDynamicHigh) return 0;
+		at = cand;
+	}
+	g_regions[at] = VmRegion{at, size, tag};
+	return at;
+}
+
+void vm_commit(uint32_t addr, uint32_t size, Prot prot) {
+	// Host protection works on host pages, which can be larger than the
+	// guest's 4 KiB; the bitmap keeps the guest's view.
+	const uint64_t start = addr & ~static_cast<uint64_t>(g_host_page - 1);
+	const uint64_t end = (static_cast<uint64_t>(addr) + size + g_host_page - 1) & ~static_cast<uint64_t>(g_host_page - 1);
+	int p = PROT_NONE;
+	if (prot & prot_read) p |= PROT_READ;
+	if (prot & prot_write) p |= PROT_READ | PROT_WRITE;
+	if (mprotect(g_mem + start, end - start, p) != 0)
+		fatal("mprotect(%08llx, %llx) failed", (unsigned long long)start, (unsigned long long)(end - start));
+	std::lock_guard lk(g_lock);
+	set_committed(addr & ~(kPage - 1), size + (addr & (kPage - 1)), prot != prot_none);
+}
+
+namespace {
+
+// Windows hands out zeroed pages when they are committed again. Host pages
+// entirely inside the range are replaced by fresh (zero, inaccessible) ones;
+// partly covered ones may hold other committed guest pages, so only the guest
+// pages are cleared there. Called with g_lock held.
+void decommit_locked(uint32_t addr, uint32_t size) {
+	const uint64_t lo = addr & ~static_cast<uint64_t>(kPage - 1);
+	const uint64_t hi = (static_cast<uint64_t>(addr) + size + kPage - 1) & ~static_cast<uint64_t>(kPage - 1);
+	const uint64_t inner_lo = (lo + g_host_page - 1) & ~static_cast<uint64_t>(g_host_page - 1);
+	const uint64_t inner_hi = hi & ~static_cast<uint64_t>(g_host_page - 1);
+	const bool whole = inner_lo < inner_hi;
+	if (whole && mmap(g_mem + inner_lo, inner_hi - inner_lo, PROT_NONE,
+	                  MAP_FIXED | MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0) == MAP_FAILED)
+		fatal("cannot decommit guest memory %08llx-%08llx", (unsigned long long)inner_lo, (unsigned long long)inner_hi);
+	for (uint64_t page = lo; page < hi; page += kPage) {
+		if (whole && page >= inner_lo && page < inner_hi) continue;
+		const uint64_t bit = page / kPage;
+		if (g_committed[bit >> 6] & (1ull << (bit & 63))) std::memset(g_mem + page, 0, kPage);
+	}
+	set_committed(static_cast<uint32_t>(lo), static_cast<uint32_t>(hi - lo), false);
+}
+
+} // namespace
+
+void vm_decommit(uint32_t addr, uint32_t size) {
+	std::lock_guard lk(g_lock);
+	decommit_locked(addr, size);
+}
+
+bool vm_release(uint32_t addr) {
+	// Under one lock, so the range can't be handed out again before its pages
+	// are gone.
+	std::lock_guard lk(g_lock);
+	auto it = g_regions.find(addr);
+	if (it == g_regions.end()) return false;
+	decommit_locked(it->second.base, it->second.size);
+	g_regions.erase(it);
+	return true;
+}
+
+bool vm_query(uint32_t addr, VmRegion* out) {
+	std::lock_guard lk(g_lock);
+	auto it = g_regions.upper_bound(addr);
+	if (it == g_regions.begin()) return false;
+	--it;
+	if (addr >= it->second.base + static_cast<uint64_t>(it->second.size)) return false;
+	if (out) *out = it->second;
+	return true;
+}
+
+std::vector<VmRegion> vm_regions() {
+	std::lock_guard lk(g_lock);
+	std::vector<VmRegion> r;
+	for (auto& [b, reg] : g_regions) r.push_back(reg);
+	return r;
+}
+
+bool vm_is_committed(uint32_t addr, uint32_t size) {
+	std::lock_guard lk(g_lock);
+	const uint64_t end = static_cast<uint64_t>(addr) + (size ? size : 1);
+	for (uint64_t p = addr / kPage; p < (end + kPage - 1) / kPage; ++p)
+		if (!(g_committed[p >> 6] & (1ull << (p & 63)))) return false;
+	return true;
+}
+
+std::string read_cstr(uint32_t a, size_t max) {
+	std::string s;
+	if (!a) return s;
+	for (size_t i = 0; i < max; ++i) {
+		const char ch = static_cast<char>(g_mem[static_cast<uint32_t>(a + i)]);
+		if (!ch) break;
+		s.push_back(ch);
+	}
+	return s;
+}
+
+std::u16string read_wstr(uint32_t a, size_t max) {
+	std::u16string s;
+	if (!a) return s;
+	for (size_t i = 0; i < max; ++i) {
+		const char16_t ch = rd16(g_mem, static_cast<uint32_t>(a + 2 * i));
+		if (!ch) break;
+		s.push_back(ch);
+	}
+	return s;
+}
+
+void write_cstr(uint32_t a, std::string_view s) {
+	std::memcpy(g_mem + a, s.data(), s.size());
+	g_mem[static_cast<uint32_t>(a + s.size())] = 0;
+}
+
+uint64_t fnv1a64(const void* data, size_t n, uint64_t h) {
+	const auto* p = static_cast<const uint8_t*>(data);
+	for (size_t i = 0; i < n; ++i) h = (h ^ p[i]) * 0x100000001B3ull;
+	return h;
+}
+
+} // namespace rc

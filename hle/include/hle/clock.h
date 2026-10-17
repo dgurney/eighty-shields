@@ -1,0 +1,24 @@
+// The guest's notion of time.
+//
+// Normally this is the host's monotonic clock. With CIV3R_DETERMINISTIC=1 it is
+// a virtual clock instead: it starts at zero, advances by a fixed amount on
+// every time query, jumps forward on Sleep and when the game waits for input
+// with nothing pending, and timers fire on the main thread. Together with
+// scripted input (CIV3R_SCRIPT) this makes a whole session reproducible, so
+// game state can be compared across builds (golden-master testing).
+#pragma once
+
+#include <cstdint>
+
+namespace hle::clock {
+
+bool deterministic();
+uint64_t now_us(); // since startup
+// Called by the time-query APIs; in deterministic mode time moves forward a
+// little on each query so polling loops terminate.
+void on_query();
+void advance_us(uint64_t us);
+// Calendar time (UTC, microseconds since the Unix epoch).
+int64_t unix_now_us();
+
+} // namespace hle::clock
