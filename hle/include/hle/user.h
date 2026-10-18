@@ -11,5 +11,7 @@ struct WindowInfo {
 	uint32_t owner_thread = 0;
 };
 bool window_info(uint32_t hwnd, WindowInfo* out);
+// The IDC_ id of the system cursor the game shows, 0 if it shows none.
+uint32_t cursor_id();
 
 } // namespace hle::user

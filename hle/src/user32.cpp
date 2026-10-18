@@ -607,19 +607,19 @@ void write_msg(uint32_t p, const Msg& m) {
 }
 
 // Blocks the main thread until a message may be available.
-void wait_for_input(uint32_t tid) {
+void wait_for_input(const rc::Cpu& c, uint32_t tid) {
+	autotest::wait_begin(c);
 	if (clock::deterministic()) {
 		// Nothing to do until the next timer or scripted input: jump there.
 		const uint64_t now = clock::now_us();
 		uint64_t next = now + 16000;
 		const uint64_t user_due = next_timer_due(tid);
 		if (user_due != UINT64_MAX) next = std::min(next, user_due * 1000);
-		next = std::min(next, timers::next_due_us());
-		const uint64_t step = autotest::next_due_ms();
-		if (step != UINT64_MAX) next = std::min(next, step * 1000);
+		next = std::min({next, timers::next_due_us(), autotest::next_due_us()});
 		clock::advance_us(next > now ? next - now : 1000);
 		pump_host_events();
 		display::present();
+		autotest::wait_end();
 		return;
 	}
 	display::present();
@@ -631,11 +631,16 @@ void wait_for_input(uint32_t tid) {
 		pump_host_events();
 	}
 	display::present();
+	autotest::wait_end();
 }
 
 } // namespace
 
 // ------------------------------------------------------- public helpers
+
+uint32_t cursor_id() {
+	return g_cursor_count >= 0 && g_cursor ? g_cursor - 0x00CC0000 : 0;
+}
 
 bool window_info(uint32_t hwnd, WindowInfo* out) {
 	auto w = win(hwnd);
@@ -906,6 +911,9 @@ HLE_API("user32", PeekMessageA, 5) {
 	display::present();
 	Msg m;
 	if (!find_message(rc::current_thread_id(), A(1), A(2), A(3), A(4) & PM_REMOVE, &m)) {
+		// The main menu waits for input like this, not in WaitMessage, and the
+		// animated end-of-game screens poll keys and mouse separately.
+		if (in_range(WM_KEYDOWN, A(2), A(3)) || in_range(WM_LBUTTONDOWN, A(2), A(3))) autotest::polled(c);
 		// Polling loops must see time pass for their timers to ever fire.
 		clock::advance_us(100);
 		return 0;
@@ -925,7 +933,7 @@ HLE_API("user32", WaitMessage, 0) {
 		}
 		Msg m;
 		if (find_message(tid, 0, 0, 0, false, &m)) return 1;
-		wait_for_input(tid);
+		wait_for_input(c, tid);
 	}
 }
 

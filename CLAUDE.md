@@ -43,6 +43,19 @@ the input binaries change.
   `Latest Save=C:\Civ3\Conquests\Saves\Bench\bench` (CRLF line ends), and use
   `2000 click 287 425;2500 click 287 425;4500 click 622 557;9000 click 726 232`.
   The Load dialog opens on that folder with the save selected (as in `tools/tests/golden.sh`).
+- Driving the game interactively (`docs/ARCHITECTURE.md`, "Testing aids"): start it in
+  the background with `CIV3R_DETERMINISTIC=1 CIV3R_CONTROL=<scratch>/ctl
+  CIV3R_CONTROL_LOG=<scratch>/session.txt`, then send steps with
+  `tools/control.py -s <scratch>/ctl -t 300 'click 287 425' 'wait idle' 'shot <scratch>/a.png'`
+  and look at the screenshot before choosing the next steps. Untimed steps, waits instead
+  of guessed delays: the same save loads with `wait idle; click 287 425; wait idle;
+  click 287 425; wait idle; click 622 557; wait idle; click 726 232; wait idle`, and
+  `key RETURN; wait idle` ends a turn and returns at the next screen that wants input.
+  The game stops between steps, so take your time; a wait that runs past `-t` is
+  cancelled and the game's state printed (then `shot` to see why). An animated screen
+  can ignore clicks until its animation is over (`wait 10000` first on the end-of-game
+  Historical Ranking). Replay the session with
+  `CIV3R_SCRIPT=@<scratch>/session.txt`; end it with `quit`.
 - Determinism and golden master: `CIV3R_DETERMINISTIC=1` plus the `hash` script
   command; `tools/tests/golden.sh` (compare against a baseline from the same machine
   and release).

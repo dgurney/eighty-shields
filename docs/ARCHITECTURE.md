@@ -287,7 +287,42 @@ call to `_getptd`.
 - `CIV3R_LOG=debug|trace` for more logging.
 - `CIV3R_SCRIPT="5000 shot /tmp/a.png; 6000 click 300 400; 7000 key RETURN; 9000 quit"`
   for scripted input and screenshots (game-screen coordinates, ms since
-  start). F12 saves a screenshot in the Conquests folder.
+  start), or `CIV3R_SCRIPT=@<file>` with one step per line. The commands are
+  listed at the top of `hle/src/autotest.cpp`. Steps run one after another;
+  a time is optional and makes the step also wait until then. Input steps
+  only queue input; waits let the game run: `wait <ms>`, `wait idle
+  [timeout]`, `wait change [timeout]` (until the screen differs from the
+  last `shot`) and `wait stable [ms [timeout]]`. F12 saves a screenshot in
+  the Conquests folder.
+- `wait idle` returns once the game has been waiting for input for 500 ms of
+  game time. The main thread waits for input when it blocks in `WaitMessage`
+  with nothing queued (the modal loops) or polls `PeekMessage` over key or
+  mouse messages and finds none (the main menu, the animated end-of-game
+  screens). Waits less than 20 ms of work apart are one stretch, and the
+  stretch only counts while the cursor isn't the wait cursor: AI turns pump
+  only other messages, and the map messages shown during them, which wait
+  for input or a few seconds, show the wait cursor. A screen that animates
+  while it waits for input is idle even so, and may ignore input until its
+  animation ends: the Historical Ranking at the end of a game takes about 6 s
+  of game time, and its background never stops moving, so `wait stable`
+  can't tell; a plain `wait 10000` before clicking can.
+- `CIV3R_CONTROL=<path>` takes steps from a Unix socket, one per line, and
+  answers each when it is done (`ok [result]` or `error: ...`), so an agent
+  can look at a screenshot and decide what to do next in the same session.
+  `tools/control.py -s <path> -t <s> 'click 1 2' 'wait idle' 'shot /tmp/a.png'`
+  sends steps and prints the answers. Past its time limit (wall clock, 300 s
+  by default) it sends `cancel`, which ends the running wait (the wait fails
+  with the game's state). It gives up if the game doesn't answer even that.
+  Every step's log line, `state` and the answers of the waits report the
+  game time, whether the game is idle and where it waits (the functions of
+  the waiting code, innermost first, from the exe's frame-pointer chain: the
+  screen's modal loop and the code that opened it) or how long it has been
+  busy, and the cursor. In deterministic mode the game stops between steps,
+  so a session depends on its steps alone. `CIV3R_CONTROL_LOG=<file>` writes
+  each step that ran with its start time; replayed as
+  `CIV3R_SCRIPT=@<file>` it repeats the session exactly (a cancelled or
+  timed-out wait is logged as the plain `wait` it amounted to). A script and
+  the socket combine: the socket's steps run after the script's.
 - `SDL_VIDEO_DRIVER=offscreen` runs without a visible window; screenshots
   still work.
 - `CIV3R_OVERLAY=<dir>` sends every file the game writes (saves, autosaves,
