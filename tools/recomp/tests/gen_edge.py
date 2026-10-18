@@ -1,13 +1,14 @@
 """Hand-written edge cases: shift/rotate counts, multiply/divide edges, bit
 tests with far offsets, string instructions with rep and DF=1, atomics,
-high-byte registers, flag idioms, calls, returns, loops and switch jumps."""
+high-byte registers, flag idioms, calls, returns, loops, switch jumps, jumps
+back into a running function and returns past the caller."""
 
 from __future__ import annotations
 
 import random
 
 from . import templates as T
-from .harness import (ABS, CCS, CC_FLAGS, DATA, DATA_SIZE, EAX, EBX, ECX, EDX, ESI, ESP0, M32, SLOT_FLAGS,
+from .harness import (ABS, CCS, CC_FLAGS, DATA, DATA_SIZE, EAX, EBX, ECX, EDI, EDX, ESI, ESP0, M32, SLOT_FLAGS,
                       StateGen, Snippet, Test, hb)
 from .isa import MemOp, undefined_flags
 from .values import c_div, c_ptr, c_reg, c_reg_part, c_string
@@ -391,6 +392,22 @@ class Edge:
         snip.deps = [flag_stub, reader]
         self.add(snip, "flags read at callee entry", "call cmp-stub ; call jne-stub", StateGen([equalish]),
                  nstates=32)
+        # A reader that calls itself with flags set in another block.
+        rec = stub_snippet([])
+        done, inner = stub_label_next(), stub_label_next()
+        rec.lines += [f"jne {done}", "inc ecx", "dec edi", f"jz {done}", "cmp ecx, edx", f"jmp {inner}", f"{inner}:",
+                      f"call {stub_label(rec)}", f"{done}:", "ret"]
+
+        def depth(rng, st):
+            st.regs[EDI] = rng.randint(1, 6)
+            if rng.random() < 0.5:
+                st.regs[EDX] = (st.regs[ECX] + rng.randint(1, 4)) & M32
+
+        snip = Snippet(["popfd"] + T.save_esp(True) + ["cmp eax, ebx", f"call {stub_label(rec)}"]
+                       + T.restore_esp(True) + ["ret"])
+        snip.deps = [rec]
+        self.add(snip, "flags read at callee entry", "cmp eax, ebx ; call recursive jne-stub",
+                 StateGen([equalish, depth]), nstates=32)
         # ret n
         for n in (0, 4, 8, 0x10):
             lines = ["popfd", f"ret {n}"] if n else ["popfd", "ret"]
@@ -404,11 +421,226 @@ class Edge:
         lines += [f"{dflt}:", "mov ecx, 99", "ret", ".p2align 2", f"{tbl}:"] + [f".long {c}" for c in cases]
         self.add(Snippet(lines), "switch table", "jmp [eax*4+table]",
                  StateGen([c_reg(EAX, lambda rng: rng.choice((0, 1, 2, 3, 4, 5, 0xFFFFFFFF)))]))
+        # Switches with a compare that does not bound the index on every path
+        # to the jump: all four entries of the table are reachable. Each body
+        # gets the table and default labels and ends in the jump.
+        a = hb(A)
+
+        def join(tbl, dflt):
+            disp, other = T.label("disp"), T.label("other")
+            return ["test ebx, ebx", f"jnz {other}", "cmp eax, 1", f"ja {dflt}", f"{disp}:",
+                    f"jmp dword ptr [eax*4+{tbl}]", f"{other}:", "and eax, 3", f"jmp {disp}"]
+
+        def slot_write(*write):
+            return lambda tbl, dflt: [f"mov dword ptr [{a}], eax", f"cmp dword ptr [{a}], 1", f"ja {dflt}", *write,
+                                      f"mov ecx, dword ptr [{a}]", f"jmp dword ptr [ecx*4+{tbl}]"]
+
+        def base_write(tbl, dflt):
+            return ["and eax, 3", "mov dword ptr [esi], eax", "mov dword ptr [esi+4], 0", "cmp dword ptr [esi+4], 1",
+                    f"ja {dflt}", "sub esi, 4", "mov ecx, dword ptr [esi+4]", f"jmp dword ptr [ecx*4+{tbl}]"]
+
+        def push(tbl, dflt):
+            return ["and eax, 3", "mov dword ptr [esp+4], eax", "mov dword ptr [esp+8], 0", "cmp dword ptr [esp+8], 1",
+                    f"ja {dflt}", "push ebx", "mov ecx, dword ptr [esp+8]", f"jmp dword ptr [ecx*4+{tbl}]"]
+
+        index = c_reg(EAX, lambda rng: rng.choice((0, 1, 2, 3, 4, 5, 0xFFFFFFFF)))
+        switches = [
+            ("cmp on one path to a join", join, [c_reg(EBX, lambda rng: rng.choice((0, 1)))], False),
+            ("inc [slot] after cmp", slot_write(f"inc dword ptr [{a}]"), [], False),
+            ("add [slot], 2 after cmp", slot_write(f"add dword ptr [{a}], 2"), [], False),
+            ("pop [slot] after cmp", slot_write("push 3", f"pop dword ptr [{a}]"), [], True),
+            ("mov [slot], imm after cmp", slot_write(f"mov dword ptr [{a}], 3"), [], False),
+            ("base register changed after cmp", base_write, [c_ptr(MemOp(ESI, None, 1, 0, 8, "ds"))], False),
+            ("push after cmp [esp+8]", push, [], True),
+        ]
+        for desc, body, gen, stack in switches:
+            tbl, dflt, done = T.label("tbl"), T.label("def"), T.label("done")
+            cases = [T.label("c") for _ in range(4)]
+            lines = ["popfd"] + T.save_esp(stack) + body(tbl, dflt)
+            for k, c in enumerate(cases):
+                lines += [f"{c}:", f"mov edx, {k + 10}", f"jmp {done}"]
+            lines += [f"{dflt}:", "mov edx, 99", f"{done}:"] + T.restore_esp(stack) + ["ret", ".p2align 2", f"{tbl}:"]
+            lines += [f".long {c}" for c in cases] + [".long 0"]
+            self.add(Snippet(lines), "switch bound", desc, StateGen([index] + gen))
+
+    def nonlocal_jumps(self):
+        """Jumps that resume a function further up the call stack: longjmp to
+        a setjmp return address, an SEH __except block called the way
+        _except_handler3 calls it, a C++ catch continuation jumped to the way
+        _JumpToContinuation does. The jumping code imitates MSVC's CRT."""
+        buf, obs = hb(ABS + 0x200), ABS + 0x600
+        sj = stub_snippet(["mov edx, dword ptr [esp+4]", "mov dword ptr [edx], ebp", "mov dword ptr [edx+4], ebx",
+                           "mov dword ptr [edx+8], edi", "mov dword ptr [edx+12], esi", "mov dword ptr [edx+16], esp",
+                           "mov eax, dword ptr [esp]", "mov dword ptr [edx+20], eax", "xor eax, eax", "ret"])
+        sj.symbol = "__setjmp3"
+        lj = stub_snippet(["mov edx, dword ptr [esp+4]", "mov eax, dword ptr [esp+8]", "mov ebp, dword ptr [edx]",
+                           "mov ebx, dword ptr [edx+4]", "mov edi, dword ptr [edx+8]", "mov esi, dword ptr [edx+12]",
+                           "cmp eax, 1", "adc eax, 0", "mov esp, dword ptr [edx+16]", "add esp, 4",
+                           "jmp dword ptr [edx+20]"])
+        # longjmp(buf, ecx) two calls down if the caller's edx was odd.
+        deep = stub_snippet([])
+        skip = stub_label_next()
+        deep.lines += [f"test byte ptr [{hb(obs + 12)}], 1", f"jz {skip}", "push ecx", f"push {buf}",
+                       f"call {stub_label(lj)}", f"{skip}:", "ret"]
+        mid = stub_snippet(["push esi", f"call {stub_label(deep)}", "pop esi", "ret"])
+
+        def jumper(rng, st):
+            st.regs[ECX] = rng.choice((0, 1, 5, rng.getrandbits(32)))
+
+        def top(fn: Snippet, deps: list[Snippet]) -> Snippet:
+            snip = Snippet(["popfd"] + T.save_esp(True) + [f"call {stub_label(fn)}"] + T.restore_esp(True) + ["ret"])
+            snip.deps = [fn] + deps
+            return snip
+
+        for frame in (True, False):
+            fn = stub_snippet([])
+            res = stub_label_next()
+            fn.lines += (["push ebp", "mov ebp, esp"] if frame else []) + [
+                "push ebx", "push esi", "push edi", f"mov dword ptr [{hb(obs + 12)}], edx", "mov ebx, 0x1234",
+                "mov esi, edx",
+                f"push {buf}", f"call {stub_label(sj)}", "add esp, 4", "test eax, eax", f"jnz {res}",
+                "mov ebx, 7", "mov esi, 8", "mov edi, 9", f"call {stub_label(mid)}", "mov eax, 0x55",
+                f"{res}:", "add eax, ebx", "add eax, esi", "pop edi", "pop esi", "pop ebx"] + (
+                ["pop ebp"] if frame else []) + ["ret"]
+            self.add(top(fn, [sj, lj, deep, mid]), "non-local jump",
+                     f"longjmp to setjmp {'with' if frame else 'without'} a frame pointer", StateGen([jumper]))
+
+        # Recursion: every activation calls setjmp, the innermost one
+        # longjmps to the one at depth esi. Inner activations are entered
+        # above the esp that setjmp saved (its arguments were popped), so
+        # esp at the jump is inside the next inner activation's frame.
+        def depths(rng, st):
+            st.regs[EDI] = rng.randint(0, 5)
+            st.regs[ESI] = rng.randint(0, st.regs[EDI])
+
+        for frame in (True, False):
+            rec = stub_snippet([])
+            res, out, bottom = stub_label_next(), stub_label_next(), stub_label_next()
+            rec.lines += (["push ebp", "mov ebp, esp"] if frame else []) + [
+                "mov eax, edi", "shl eax, 5", f"add eax, {buf}", "push 0",
+                "push eax", f"call {stub_label(sj)}", "add esp, 8", "test eax, eax", f"jnz {res}",
+                "test edi, edi", f"jz {bottom}", "dec edi", f"call {stub_label(rec)}", "inc edi",
+                "lea eax, [eax+edi+0x100]", f"jmp {out}",
+                f"{bottom}:", "mov eax, esi", "shl eax, 5", f"add eax, {buf}", "push ecx", "push eax",
+                f"call {stub_label(lj)}",
+                f"{res}:", f"mov dword ptr [edi*4+{hb(obs)}], eax", "lea eax, [eax+edi*8]",
+                f"{out}:"] + (["mov esp, ebp", "pop ebp"] if frame else []) + ["ret"]
+            self.add(top(rec, [sj, lj]), "non-local jump",
+                     f"longjmp to an outer activation of a recursive function "
+                     f"{'with' if frame else 'without'} a frame pointer", StateGen([jumper, depths]))
+
+        # SEH: a scope table with an __except block (filter and handler) and
+        # a nested __finally block (no filter). The "dispatcher" calls the
+        # filter, the __finally block and the __except block with ebp set to
+        # the frame, as _except_handler3 does; only the last one resumes.
+        filt = stub_snippet([f"mov dword ptr [{hb(obs)}], ebp", "mov eax, 1", "ret"])
+        fin = stub_snippet([f"add dword ptr [{hb(obs + 4)}], 1", "ret"])
+        raiser = stub_snippet([])
+        skip = stub_label_next()
+        raiser.lines += ["test ecx, ecx", f"jz {skip}", "push ebp", "push ebx", "push esi", "push edi",
+                         "mov ebx, dword ptr fs:[0]", "mov edi, dword ptr [ebx+8]",
+                         "push ebp", "lea ebp, [ebx+16]", "call dword ptr [edi+4]", "pop ebp",
+                         "push ebp", "lea ebp, [ebx+16]", "call dword ptr [edi+20]", "pop ebp",
+                         "lea ebp, [ebx+16]", "call dword ptr [edi+8]", f"{skip}:", "ret"]
+        fn = stub_snippet([])
+        handler, done, table = stub_label_next(), stub_label_next(), stub_label_next()
+        fn.lines += ["push ebp", "mov ebp, esp", "push -1", f"push offset {table}", f"push offset {stub_label(fin)}",
+                     "mov eax, dword ptr fs:[0]", "push eax", "mov dword ptr fs:[0], esp", "sub esp, 8", "push ebx",
+                     "push esi", "push edi", "mov dword ptr [ebp-0x18], esp", "mov dword ptr [ebp-4], 1",
+                     "mov ebx, 0x77", f"call {stub_label(raiser)}", "mov eax, ebx", f"jmp {done}",
+                     f"{handler}:", "mov esp, dword ptr [ebp-0x18]", "lea eax, [ebx+2]",
+                     f"{done}:", "mov dword ptr [ebp-4], -1", "mov ecx, dword ptr [ebp-0x10]",
+                     "mov dword ptr fs:[0], ecx", "pop edi", "pop esi", "pop ebx", "mov esp, ebp", "pop ebp", "ret",
+                     ".p2align 2", f"{table}:", f".long -1, {stub_label(filt)}, {handler}",
+                     f".long 0, 0, {stub_label(fin)}"]
+        self.add(top(fn, [raiser, filt, fin]), "non-local jump", "SEH __except block called by the dispatcher",
+                 StateGen([jumper]))
+
+        # C++: the catch block returns its continuation, the "dispatcher"
+        # jumps there with esp and ebp of the frame.
+        cont = stub_label_next()
+        catch = stub_snippet([f"mov dword ptr [{hb(obs + 8)}], ebp", f"mov eax, offset {cont}", "ret"])
+        thrower = stub_snippet([])
+        skip, handlers = stub_label_next(), stub_label_next()
+        thrower.lines += ["test ecx, ecx", f"jz {skip}", "push ebp", "push ebx", "push esi", "push edi",
+                          "mov ebx, dword ptr fs:[0]", "push ebp", "lea ebp, [ebx+12]",
+                          f"call dword ptr [{handlers}+12]", "pop ebp", "mov ecx, dword ptr [ebx]",
+                          "mov dword ptr fs:[0], ecx", "mov esp, dword ptr [ebx-4]", "lea ebp, [ebx+12]", "jmp eax",
+                          f"{skip}:", "ret"]
+        fn = stub_snippet([])
+        done, ehstub, funcinfo, unwind, trymap = (stub_label_next() for _ in range(5))
+        fn.lines += ["push ebp", "mov ebp, esp", "push -1", f"push offset {ehstub}", "mov eax, dword ptr fs:[0]",
+                     "push eax", "mov dword ptr fs:[0], esp", "sub esp, 4", "push ebx", "push esi", "push edi",
+                     "mov dword ptr [ebp-0x10], esp", "mov dword ptr [ebp-4], 0", "mov ebx, 0x99",
+                     f"call {stub_label(thrower)}", "mov eax, 1", f"jmp {done}",
+                     f"{cont}:", "lea eax, [ebx+3]",
+                     f"{done}:", "mov dword ptr [ebp-4], -1", "mov ecx, dword ptr [ebp-0xc]",
+                     "mov dword ptr fs:[0], ecx", "pop edi", "pop esi", "pop ebx", "mov esp, ebp", "pop ebp", "ret",
+                     f"{ehstub}:", f"mov eax, offset {funcinfo}", f"jmp {done}",
+                     ".p2align 2", f"{funcinfo}:", f".long 0x19930520, 1, {unwind}, 1, {trymap}, 0, 0",
+                     f"{unwind}:", ".long -1, 0", f"{trymap}:", f".long 0, 0, 1, 1, {handlers}",
+                     f"{handlers}:", f".long 0, 0, 0, {stub_label(catch)}"]
+        self.add(top(fn, [thrower, catch]), "non-local jump", "C++ catch continuation", StateGen([jumper]))
+
+    def far_returns(self):
+        """Returns that pop another return address than the caller's call
+        pushed. jgl's CRT exp helper pops its own for huge arguments, so its
+        ret returns to its caller's caller."""
+        def odd(rng, st):
+            st.regs[ECX] = rng.getrandbits(32)
+
+        def top(fn: Snippet, deps: list[Snippet], args: list[str] = ()) -> Snippet:
+            snip = Snippet(["popfd"] + T.save_esp(True) + list(args) + [f"call {stub_label(fn)}"]
+                           + T.restore_esp(True) + ["ret"])
+            snip.deps = [fn] + deps
+            return snip
+
+        # Pops its own return address when ecx is odd, like the exp helper.
+        helper = stub_snippet([])
+        own = stub_label_next()
+        helper.lines += ["test cl, 1", f"jz {own}", "pop eax", "fld1", "mov edx, 0x77", "ret",
+                         f"{own}:", "mov edx, 0x11", "ret"]
+        caller = stub_snippet(["mov ebx, 1", f"call {stub_label(helper)}", "mov ebx, 2", "add eax, 5", "ret"])
+        self.add(top(caller, [helper]), "far return", "ret to the caller's caller", StateGen([odd]))
+
+        # Both paths reach one ret, the popping one found first or second.
+        helper = stub_snippet([])
+        own = stub_label_next()
+        helper.lines += ["test cl, 1", f"jz {own}", "pop eax", "mov edx, 0x66", f"{own}:", "ret"]
+        caller = stub_snippet(["mov ebx, 1", f"call {stub_label(helper)}", "mov ebx, 2", "add eax, 5", "ret"])
+        self.add(top(caller, [helper]), "far return", "shared ret, own path first", StateGen([odd]))
+        helper = stub_snippet([])
+        own, ret = stub_label_next(), stub_label_next()
+        helper.lines += ["test cl, 1", f"jz {own}", "pop eax", "mov edx, 0x66", f"jmp {ret}", f"{own}:",
+                         "mov edx, 0x22", f"{ret}:", "ret"]
+        caller = stub_snippet(["mov ebx, 1", f"call {stub_label(helper)}", "mov ebx, 2", "add eax, 5", "ret"])
+        self.add(top(caller, [helper]), "far return", "shared ret, popping path first", StateGen([odd]))
+
+        helper = stub_snippet(["pop eax", "pop eax", "mov edx, 0x99", "ret"])
+        mid = stub_snippet(["mov esi, 3", f"call {stub_label(helper)}", "mov esi, 4", "ret"])
+        outer = stub_snippet(["mov edi, 5", f"call {stub_label(mid)}", "mov edi, 6", "ret"])
+        self.add(top(outer, [mid, helper]), "far return", "ret two calls up", StateGen([odd]))
+
+        helper = stub_snippet(["pop eax", "mov edx, 0x55", "ret 4"])
+        caller = stub_snippet([f"call {stub_label(helper)}", "mov ebx, 2", "ret 4"])
+        self.add(top(caller, [helper], ["push 0x1234"]), "far return", "ret 4 to the caller's caller",
+                 StateGen([odd]))
+
+        # Also entered by a tail jump, after which its ret leaves the call
+        # that called the jumping function.
+        helper = stub_snippet([])
+        own = stub_label_next()
+        helper.lines += ["test cl, 1", f"jz {own}", "pop eax", "mov edx, 0x44", "ret", f"{own}:", "ret"]
+        mid = stub_snippet(["mov ebx, 9", f"jmp {stub_label(helper)}"])
+        plain = stub_snippet(["push ecx", "xor ecx, ecx", f"call {stub_label(helper)}", "pop ecx", "ret"])
+        outer = stub_snippet([f"call {stub_label(plain)}", f"call {stub_label(mid)}", "mov ebx, 10", "ret"])
+        self.add(top(outer, [mid, plain, helper]), "far return", "ret after a tail jump to the caller's caller",
+                 StateGen([odd]))
 
     def generate(self) -> list[Test]:
         for f in (self.shifts, self.double_shifts, self.muldiv, self.bits, self.strings, self.atomics,
                   self.high_bytes, self.extensions, self.lea, self.flag_ops, self.lazy_flags, self.misc,
-                  self.control):
+                  self.control, self.nonlocal_jumps, self.far_returns):
             f()
         return self.tests
 

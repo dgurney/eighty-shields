@@ -17,7 +17,8 @@ from __future__ import annotations
 
 import iced_x86 as ix
 
-from .cfg import MNEMONIC, REGISTER, Block, Function, Insn, Program
+from .cfg import MNEMONIC, REGISTER, Block, Function, Insn, Program, RecompileError
+from .stack import StackDepths
 
 OK = ix.OpKind
 R = ix.Register
@@ -138,9 +139,9 @@ class FunctionLifter:
     def entry_flags_read(self) -> frozenset[str]:
         """Flags the function reads before writing them; flags that only a
         pushf/pushfd saves don't count."""
-        if not self.livein.get(self.fn.entry):
+        if not self.livein[self.fn.entry]:
             return frozenset()
-        return frozenset(self.liveness(ignore_pushf=True)[0].get(self.fn.entry, ()))
+        return frozenset(self.liveness(ignore_pushf=True)[0][self.fn.entry])
 
     def liveness(self, ignore_pushf: bool = False) -> tuple[dict[int, set[str]], dict[int, set[str]]]:
         blocks = self.fn.blocks
@@ -178,7 +179,7 @@ class FunctionLifter:
         before any flag write."""
         res = []
         for va, b in self.fn.blocks.items():
-            live = set(self.liveout.get(va, ()))
+            live = set(self.liveout[va])
             for ins in reversed(b.insns):
                 i = ins.i
                 if i.flow_control in (ix.FlowControl.CALL, ix.FlowControl.INDIRECT_CALL):
@@ -193,28 +194,25 @@ class FunctionLifter:
                 live = (live - wr) | rd
         return res
 
-    def entry_flags(self, i: ix.Instruction) -> set:
-        """Flags a direct call or tail jump passes into a function that reads
-        them on entry (see emit.analyze_flags)."""
-        if i.op0_kind != OK.NEAR_BRANCH32:
-            return set()
-        t = i.near_branch_target
-        if t == self.fn.entry:
-            return set()
+    def entry_flags(self, t: int) -> set:
+        """Flags a direct call or tail jump to t passes in, if t reads them on
+        entry (see emit.analyze_flags)."""
         return set(self.prog.flag_entry_funcs.get(t, ()))
 
     def flag_rw(self, ins: Insn) -> tuple[set, set]:
         i = ins.i
         mn = ins.mn
         if i.flow_control in (ix.FlowControl.CALL, ix.FlowControl.INDIRECT_CALL):
-            return self.entry_flags(i), set(FLAGS)
+            direct = i.op0_kind == OK.NEAR_BRANCH32
+            return (self.entry_flags(i.near_branch_target) if direct else set()), set(FLAGS)
         if i.flow_control == ix.FlowControl.RETURN and self.fn.entry in self.prog.flag_return_funcs:
             return set(FLAGS), set()  # published in c.rflags
         rd = {k for k, bit in FLAG_BITS.items() if i.rflags_read & bit}
         wr = {k for k, bit in FLAG_BITS.items() if i.rflags_modified & bit}
-        if i.flow_control in (ix.FlowControl.UNCONDITIONAL_BRANCH, ix.FlowControl.CONDITIONAL_BRANCH) \
-                and self.prog.is_boundary(i.near_branch_target):
-            rd |= self.entry_flags(i)  # tail call
+        if i.flow_control in (ix.FlowControl.UNCONDITIONAL_BRANCH, ix.FlowControl.CONDITIONAL_BRANCH):
+            t = i.near_branch_target
+            if t != self.fn.entry and self.prog.is_boundary(t):  # a tail call, as in cfg.build_function
+                rd |= self.entry_flags(t)
         if mn in ("shl", "sal", "shr", "sar", "rol", "ror", "rcl", "rcr", "shld", "shrd"):
             # Count may be zero at runtime, in which case flags are unchanged.
             # A conditional write neither kills nor uses the flags.
@@ -241,7 +239,7 @@ class FunctionLifter:
             return f"(uint8_t)({REG8H[r]} >> 8)", 8
         if r in SEGREG:
             return f"(uint16_t){hexu(SEGREG[r])}", 16
-        raise LiftError(f"unsupported register {REGISTER.get(r, r)}")
+        raise LiftError(f"unsupported register {REGISTER[r]}")
 
     def reg_write(self, r: int, expr: str) -> str:
         if r in REG32:
@@ -257,7 +255,7 @@ class FunctionLifter:
             return f"{n} = ({n} & 0xFFFF00FFu) | ((uint32_t)(uint8_t)({expr}) << 8);"
         if r in SEGREG:
             return "/* segment register write ignored */"
-        raise LiftError(f"unsupported register write {REGISTER.get(r, r)}")
+        raise LiftError(f"unsupported register write {REGISTER[r]}")
 
     def reg_bits(self, r: int) -> int:
         if r in REG32:
@@ -266,17 +264,17 @@ class FunctionLifter:
             return 16
         if r in REG8L or r in REG8H:
             return 8
-        raise LiftError(f"unsupported register {REGISTER.get(r, r)}")
+        raise LiftError(f"unsupported register {REGISTER[r]}")
 
     def ea_expr(self, i: ix.Instruction, with_seg: bool = True) -> str:
         parts = []
         if i.memory_base != R.NONE:
             if i.memory_base not in REG32:
-                raise LiftError(f"unsupported base register {REGISTER.get(i.memory_base)}")
+                raise LiftError(f"unsupported base register {REGISTER[i.memory_base]}")
             parts.append(REG32[i.memory_base])
         if i.memory_index != R.NONE:
             if i.memory_index not in REG32:
-                raise LiftError(f"unsupported index register {REGISTER.get(i.memory_index)}")
+                raise LiftError(f"unsupported index register {REGISTER[i.memory_index]}")
             sc = i.memory_index_scale
             idx = REG32[i.memory_index]
             parts.append(idx if sc == 1 else f"{idx} * {sc}u")
@@ -357,17 +355,21 @@ class FunctionLifter:
         pid = self.ins.ip
         self.fl.set(pid, kind, **exprs)
 
+    def unknown(self, k: str) -> bool:
+        """Whether flag k is undefined here (after a call or div)."""
+        pid = self.fl.f[k][1]
+        return pid is not None and self.fl.providers[pid][0] == "unknown"
+
     def flag(self, k: str) -> str:
-        e, pid = self.fl.f[k]
-        if pid is not None and self.fl.providers.get(pid, ("",))[0] == "unknown":
+        if self.unknown(k):
             self.warn(f"{self.ins.ip:08x}: reads flag {k} after call (assumed false)")
-        return e
+        return self.fl.f[k][0]
 
     def materialize(self, flags=FLAGS, warn_unknown=False):
         for k in flags:
             e, pid = self.fl.f[k]
             if pid is not None:
-                if warn_unknown and self.fl.providers.get(pid, ("",))[0] == "unknown":
+                if warn_unknown and self.unknown(k):
                     self.warn(f"{self.ins.ip:08x}: flag {k} live out of block after call/div")
                 self.w(f"{k} = {e};")
                 self.fl.f[k] = (k, None)
@@ -387,8 +389,7 @@ class FunctionLifter:
                 fused = self.fused_cond(cc, info)
                 if fused is not None:
                     return fused
-        args = {k: self.flag(k) for k in FLAGS if k in need}
-        return CC_GENERIC[cc].format(**{k: (args.get(k) or k) for k in FLAGS})
+        return CC_GENERIC[cc].format(**{k: self.flag(k) for k in need})
 
     def fused_cond(self, cc: str, info: tuple) -> str | None:
         if info[0] == "cmp":
@@ -416,7 +417,20 @@ class FunctionLifter:
     def lift(self) -> str:
         fn = self.fn
         name = self.mod.fname(fn.entry)
-        hdr = [f"// {fn.name}", f"void {name}(rc::Cpu& c) {{", "    RC_LOCALS;"]
+        framed = self.framed = bool(fn.resumes) or fn.entry in self.prog.return_frames
+        if not framed:
+            hdr = [f"// {fn.name}", f"void {name}(rc::Cpu& c) {{", "    RC_LOCALS;"]
+        elif not fn.resumes:
+            # Only returned from by rc::return_far.
+            hdr = [f"// {fn.name}", f"void {name}_body(rc::Cpu& c, uint32_t) {{", "    RC_LOCALS;"]
+        else:
+            # Entered again at a resume point after a non-local jump, with the
+            # registers the jumping code left in c (rc::run_resumable).
+            hdr = [f"// {fn.name}", f"void {name}_body(rc::Cpu& c, uint32_t at) {{", "    RC_LOCALS;",
+                   "    switch (at) { " + " ".join(f"case {hexu(r)}: goto L_{r:08x};" for r in fn.resumes) + " }"]
+            for r in fn.resumes:
+                if self.livein[r]:
+                    self.warn(f"{r:08x}: resume point reads flags {', '.join(sorted(self.livein[r]))} (assumed false)")
         if fn.entry in self.prog.flag_entry_funcs:
             # Reads flags its caller set before the call (published in c.rflags).
             hdr.append("    rc::split_eflags(c, c.rflags, cf, pf, zf, sf, of);")
@@ -440,7 +454,32 @@ class FunctionLifter:
         if order and order[0] != fn.entry:
             hdr.append(f"    goto L_{fn.entry:08x};")
         body = self.out[body_start:]
-        return "\n".join(hdr + body + ["}", ""])
+        tail = ["}", ""]
+        if fn.resumes:
+            frame_pointer = self.prog.has_frame_pointer(fn.entry)
+            points = ", ".join(f"{{{hexu(r)}, {self.resume_depth(r, frame_pointer)}u}}" for r in fn.resumes)
+            tail += [f"static const rc::ResumePoint {name}_resumes[] = {{{points}}};",
+                     f"void {name}(rc::Cpu& c) {{",
+                     f"    rc::run_resumable(c, {name}_body, {name}_resumes, {len(fn.resumes)}u, "
+                     f"{'true' if frame_pointer else 'false'});",
+                     "}", ""]
+        elif framed:
+            tail += [f"void {name}(rc::Cpu& c) {{", f"    rc::run_resumable(c, {name}_body, nullptr, 0u, false);",
+                     "}", ""]
+        return "\n".join(hdr + body + tail)
+
+    def resume_depth(self, va: int, frame_pointer: bool) -> int:
+        """How far below the entry esp ebp (with a frame pointer) or else esp
+        is at a resume point: what tells the running calls of the function
+        apart (rc::ResumePoint). Without a frame pointer the point is a setjmp
+        return, which longjmp enters with the esp after the call."""
+        if frame_pointer:
+            return 4
+        depths = StackDepths(self.prog).block_depths(self.fn, va)
+        if len(depths) != 1 or None in depths:
+            raise RecompileError(f"{self.fn.entry:08x}: resume point {va:08x} in a function without a frame "
+                                 f"pointer is at an unknown stack depth, which cannot tell its calls apart")
+        return -depths.pop() & 0xFFFFFFFF
 
     def lift_block(self, b: Block, nxt: int | None):
         if not b.insns:
@@ -457,7 +496,7 @@ class FunctionLifter:
         return f"goto L_{target:08x};"
 
     def end_block_flags(self, b: Block):
-        self.materialize(sorted(self.liveout.get(b.start, ())), warn_unknown=True)
+        self.materialize(sorted(self.liveout[b.start]), warn_unknown=True)
 
     def lift_terminator(self, b: Block, ins: Insn, nxt: int | None):
         k = b.kind
@@ -518,7 +557,16 @@ class FunctionLifter:
                 self.w("c.rflags = rc::make_eflags(c, cf, pf, zf, sf, of);")
             self.w(f"esp += {4 + n}u;")
             self.w("RC_SYNC_OUT;")
-            self.w("return;")
+            if (self.fn.entry, ins.ip) not in self.prog.far_rets:
+                self.w("return;")
+            elif self.framed:
+                # c.frames is this call's own: popping its return address is
+                # an ordinary return.
+                self.w(f"if (esp - {4 + n}u != c.frames->entry_esp) rc::return_far(c, esp - {4 + n}u, "
+                       f"{hexu(ins.ip)});")
+                self.w("return;")
+            else:
+                self.w(f"rc::return_far(c, esp - {4 + n}u, {hexu(ins.ip)});")
             return
         if k == "jmpi":
             imp = self.import_slot(i)
@@ -549,6 +597,9 @@ class FunctionLifter:
         the flags and publish them in c.rflags."""
         if target not in self.prog.flag_entry_funcs:
             return ""
+        for k in sorted(self.prog.flag_entry_funcs[target]):
+            if self.unknown(k):
+                self.warn(f"{self.ins.ip:08x}: passes flag {k} to {target:08x} after call/div (assumed false)")
         self.materialize()
         line = "c.rflags = rc::make_eflags(c, cf, pf, zf, sf, of); "
         if emit:
@@ -758,7 +809,8 @@ class FunctionLifter:
         ret = hexu(ins.next)
         if i.op_kind(0) == OK.NEAR_BRANCH32:
             t = i.near_branch_target
-            if t not in self.prog.functions and t not in self.prog.entries:
+            if t not in self.prog.functions:
+                self.warn(f"{ins.ip:08x}: call to unknown target {t:08x}")
                 self.w("RC_SYNC_OUT;")
                 self.w(f"rc::trap(c, {hexu(ins.ip)}, \"call to unknown target {t:08x}\");")
                 return

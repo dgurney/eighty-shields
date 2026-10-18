@@ -1,0 +1,405 @@
+"""Unit tests of the recompiler's discovery and diagnostics on small synthetic
+images (no game files, assembler or compiler needed).
+
+    cd tools && .venv/bin/python -m recomp.tests.unit
+"""
+
+from __future__ import annotations
+
+import os
+import struct
+import tempfile
+import unittest
+
+from ..cfg import Program, RecompileError
+from ..emit import emit_module
+from ..pe import Image, Import, Section
+from ..stack import StackDepths
+
+BASE = 0x400000
+# Code addresses such as 0x404041 ("A@@") look like text in data.
+TEXT, DATA = 0x404000, 0x405000
+IAT_SLOT = DATA  # the image's only import
+NOT_CODE = DATA + 0x100
+
+
+def rel32(ip: int, length: int, target: int) -> bytes:
+    return struct.pack("<i", target - (ip + length))
+
+
+def image(code: dict[int, bytes]) -> Image:
+    """A PE-like image with one code page and one data page holding the IAT.
+    Data can go anywhere in the data page except the IAT slot."""
+    mem = bytearray(DATA + 0x1000 - BASE)
+    for va, b in code.items():
+        mem[va - BASE:va - BASE + len(b)] = b
+    return Image(path="unit", md5="", file_size=len(mem), fnv1a=0, base=BASE, size=len(mem),
+                 entry=TEXT, is_dll=False, mem=mem,
+                 sections=[Section(".text", TEXT, 0x1000, 0x1000, True, False),
+                           Section(".data", DATA, 0x1000, 0x1000, False, True)],
+                 imports=[Import("kernel32.dll", "GetTickCount", IAT_SLOT)], exports={})
+
+
+def metadata(functions=(), computed=()) -> dict:
+    return {"functions": list(functions), "computed": list(computed)}
+
+
+def warnings_of(prog: Program) -> list[str]:
+    """Discover and emit the program; the lines of its warnings file."""
+    prog.discover()
+    with tempfile.TemporaryDirectory() as out:
+        emit_module(prog, "ut", out)
+        with open(os.path.join(out, "ut_warnings.txt")) as f:
+            return [line for line in f.read().splitlines() if line]
+
+
+class Diagnostics(unittest.TestCase):
+    def test_jcc_outside_code(self):
+        # test eax, eax; jz NOT_CODE; ret
+        jz = TEXT + 2
+        prog = Program(image({TEXT: b"\x85\xc0\x0f\x84" + rel32(jz, 6, NOT_CODE) + b"\xc3"}), metadata())
+        self.assertIn(f"{TEXT:08x}: jcc outside code at {jz:08x}", warnings_of(prog))
+
+    def test_call_outside_code(self):
+        # call NOT_CODE; ret
+        call = TEXT
+        prog = Program(image({call: b"\xe8" + rel32(call, 5, NOT_CODE) + b"\xc3"}), metadata())
+        self.assertIn(f"{TEXT:08x}: {call:08x}: call to unknown target {NOT_CODE:08x}", warnings_of(prog))
+
+
+# A function that reads ZF on entry: jne +1; ret; ret
+READS_ZF = b"\x75\x01\xc3\xc3"
+READER = TEXT + 0x41
+
+
+class FlagPassing(unittest.TestCase):
+    def test_flags_after_indirect_call(self):
+        # call [IAT_SLOT]; jz +0; ret
+        code = b"\xff\x15" + struct.pack("<I", IAT_SLOT) + b"\x74\x00\xc3"
+        prog = Program(image({TEXT: code}), metadata())
+        with self.assertRaisesRegex(RecompileError, f"{TEXT:08x}: {TEXT:08x}: flags read after an indirect call"):
+            warnings_of(prog)
+
+    def test_flags_after_call_outside_code(self):
+        # call NOT_CODE; jz +0; ret: the call traps, so the flags after it never matter.
+        prog = Program(image({TEXT: b"\xe8" + rel32(TEXT, 5, NOT_CODE) + b"\x74\x00\xc3"}), metadata())
+        self.assertIn(f"{TEXT:08x}: {TEXT:08x}: call to unknown target {NOT_CODE:08x}", warnings_of(prog))
+
+    def test_unknown_flags_passed_in(self):
+        # div ecx; call READER; ret
+        call = TEXT + 2
+        prog = Program(image({TEXT: b"\xf7\xf1\xe8" + rel32(call, 5, READER) + b"\xc3", READER: READS_ZF}),
+                       metadata())
+        self.assertIn(f"{TEXT:08x}: {call:08x}: passes flag zf to {READER:08x} after call/div (assumed false)",
+                      warnings_of(prog))
+
+    def test_known_flags_passed_in(self):
+        # cmp eax, ebx; call READER; ret
+        call = TEXT + 2
+        prog = Program(image({TEXT: b"\x39\xd8\xe8" + rel32(call, 5, READER) + b"\xc3", READER: READS_ZF}),
+                       metadata())
+        self.assertEqual(warnings_of(prog), [])
+        self.assertEqual(prog.flag_entry_funcs, {READER: frozenset({"zf"})})
+
+    def test_reader_pointer_after_text(self):
+        # cmp eax, ebx; call READER; ret, and a {char name[4]; fn} entry pointing at READER.
+        call = TEXT + 2
+        prog = Program(image({TEXT: b"\x39\xd8\xe8" + rel32(call, 5, READER) + b"\xc3", READER: READS_ZF,
+                              DATA + 0x10: b"NAME" + struct.pack("<I", READER)}), metadata())
+        with self.assertRaisesRegex(RecompileError, f"{READER:08x} reads zf on entry but is also reached indirectly"):
+            warnings_of(prog)
+        self.assertNotIn(READER, prog.scanned)
+
+
+CASES = [TEXT + 0x40 + k for k in range(4)]  # four `ret`s
+TABLE, TABLE2 = DATA + 0x20, DATA + 0x40
+
+
+def switch_image(code: bytes, extra: dict[int, bytes] | None = None) -> Image:
+    """`code` at TEXT and a table of the four CASES at TABLE, then a zero."""
+    return image({TEXT: code, CASES[0]: b"\xc3" * 4, TABLE: struct.pack("<5I", *CASES, 0), **(extra or {})})
+
+
+def switch_targets(prog: Program, jmp: int) -> list[int]:
+    fn = prog.build_function(TEXT)
+    return next(b.switch for b in fn.blocks.values() if b.insns and b.last.ip == jmp)
+
+
+class SwitchBound(unittest.TestCase):
+    def test_register_bound(self):
+        # cmp eax, 1; ja +7; jmp [eax*4+TABLE]; ret
+        code = b"\x83\xf8\x01\x77\x07\xff\x24\x85" + struct.pack("<I", TABLE) + b"\xc3"
+        self.assertEqual(switch_targets(Program(switch_image(code), metadata()), TEXT + 5), CASES[:2])
+
+    def test_spilled_index_bound(self):
+        # mov [ebp-0Ch], ecx; cmp dword ptr [ebp-0Ch], 1; ja +10; mov edx, [ebp-0Ch]; jmp [edx*4+TABLE]; ret
+        code = (b"\x89\x4d\xf4\x83\x7d\xf4\x01\x77\x0a\x8b\x55\xf4\xff\x24\x95" + struct.pack("<I", TABLE)
+                + b"\xc3")
+        self.assertEqual(switch_targets(Program(switch_image(code), metadata()), TEXT + 12), CASES[:2])
+
+    def test_memory_write_between(self):
+        # As above with mov [ebp-10h], eax after the ja, which could alias the slot.
+        code = (b"\x89\x4d\xf4\x83\x7d\xf4\x01\x77\x0d\x89\x45\xf0\x8b\x55\xf4\xff\x24\x95" + struct.pack("<I", TABLE)
+                + b"\xc3")
+        self.assertEqual(switch_targets(Program(switch_image(code), metadata()), TEXT + 15), CASES)
+
+    def test_join_from_another_switch(self):
+        # 0: test ebx, ebx; 2: jnz 16; 4: cmp ecx, 1; 7: ja 23; 9: jmp [ecx*4+TABLE];
+        # 16: jmp [eax*4+TABLE2]; 23: ret. TABLE2 holds 7 (the ja), so the
+        # first switch's compare is not on every path, though no direct
+        # branch targets the ja.
+        code = (b"\x85\xdb\x75\x0c\x83\xf9\x01\x77\x0e\xff\x24\x8d" + struct.pack("<I", TABLE)
+                + b"\xff\x24\x85" + struct.pack("<I", TABLE2) + b"\xc3")
+        prog = Program(switch_image(code, {TABLE2: struct.pack("<2I", TEXT + 7, 0)}), metadata())
+        self.assertEqual(switch_targets(prog, TEXT + 9), CASES)
+        self.assertEqual(switch_targets(prog, TEXT + 16), [TEXT + 7])
+
+    def test_table_shorter_than_bound(self):
+        # cmp eax, 5; ja +7; jmp [eax*4+TABLE]; ret: warned once, although discovery builds functions twice.
+        code = b"\x83\xf8\x05\x77\x07\xff\x24\x85" + struct.pack("<I", TABLE) + b"\xc3"
+        prog = Program(switch_image(code), metadata())
+        self.assertEqual(warnings_of(prog), [f"switch at {TEXT + 5:08x}: table shorter than its bound"])
+        self.assertEqual(switch_targets(prog, TEXT + 5), CASES)
+
+
+def emitted(prog: Program) -> str:
+    """Discover and emit the program; its generated C++."""
+    prog.discover()
+    with tempfile.TemporaryDirectory() as out:
+        emit_module(prog, "ut", out)
+        parts = []
+        for name in sorted(os.listdir(out)):
+            if "_part_" in name:
+                with open(os.path.join(out, name)) as f:
+                    parts.append(f.read())
+        return "".join(parts)
+
+
+SETJMP = TEXT + 0x40
+FRAME = b"\x55\x8b\xec"  # push ebp; mov ebp, esp
+
+
+def seh_prologue(table: int) -> bytes:
+    # push ebp; mov ebp, esp; push -1; push table; push handler; mov eax, fs:[0]
+    return FRAME + b"\x6a\xff\x68" + struct.pack("<I", table) + b"\x68" + struct.pack("<I", TEXT + 0x7f) \
+        + b"\x64\xa1\x00\x00\x00\x00"
+
+
+class ResumePoints(unittest.TestCase):
+    def setjmp_prog(self, code: bytes) -> Program:
+        return Program(image({TEXT: code, SETJMP: b"\x33\xc0\xc3", TEXT + 0x7f: b"\xc3"}),
+                       metadata(functions=[{"entry": f"{SETJMP:x}", "name": "__setjmp3"}]))
+
+    def test_setjmp_return(self):
+        # push ebp; mov ebp, esp; call SETJMP; test eax, eax; pop ebp; ret
+        call = TEXT + 3
+        prog = self.setjmp_prog(FRAME + b"\xe8" + rel32(call, 5, SETJMP) + b"\x85\xc0\x5d\xc3")
+        code = emitted(prog)
+        self.assertEqual(prog.functions[TEXT].resumes, [call + 5])
+        self.assertIn(f"switch (at) {{ case 0x{call + 5:x}u: goto L_{call + 5:08x}; }}", code)
+        self.assertIn(f"ut_{TEXT:08x}_resumes[] = {{{{0x{call + 5:x}u, 4u}}}};", code)
+        self.assertIn(f"rc::run_resumable(c, ut_{TEXT:08x}_body, ut_{TEXT:08x}_resumes, 1u, true);", code)
+
+    def test_setjmp_return_without_frame_pointer(self):
+        # push eax; push eax; call SETJMP; pop ecx; pop ecx; ret: resumed by
+        # esp, 8 bytes below the entry esp.
+        call = TEXT + 2
+        prog = self.setjmp_prog(b"\x50\x50\xe8" + rel32(call, 5, SETJMP) + b"\x59\x59\xc3")
+        code = emitted(prog)
+        self.assertIn(f"ut_{TEXT:08x}_resumes[] = {{{{0x{call + 5:x}u, 8u}}}};", code)
+        self.assertIn(f"rc::run_resumable(c, ut_{TEXT:08x}_body, ut_{TEXT:08x}_resumes, 1u, false);", code)
+
+    def test_setjmp_return_at_unknown_depth(self):
+        # mov esp, eax; call SETJMP; ret: without a frame pointer, esp cannot
+        # tell the calls apart.
+        call = TEXT + 2
+        prog = self.setjmp_prog(b"\x8b\xe0\xe8" + rel32(call, 5, SETJMP) + b"\xc3")
+        with self.assertRaisesRegex(RecompileError, f"resume point {call + 5:08x} .* unknown stack depth"):
+            emitted(prog)
+
+    def test_flags_read_at_resume_point(self):
+        # push ebp; mov ebp, esp; call SETJMP; jz +0; pop ebp; ret
+        call = TEXT + 3
+        prog = self.setjmp_prog(FRAME + b"\xe8" + rel32(call, 5, SETJMP) + b"\x74\x00\x5d\xc3")
+        self.assertIn(f"{TEXT:08x}: {call + 5:08x}: resume point reads flags zf (assumed false)", warnings_of(prog))
+
+    def test_other_callee(self):
+        prog = Program(image({TEXT: b"\xe8" + rel32(TEXT, 5, SETJMP) + b"\xc3", SETJMP: b"\xc3"}), metadata())
+        self.assertEqual(prog.build_function(TEXT).resumes, [])
+
+    def test_except_blocks(self):
+        # Two functions with adjacent scope tables. The first has an
+        # __except block and a nested __finally block (called, not resumed);
+        # read on, its table would continue with the second one's entry.
+        filt, exc, fin, filt2, exc2 = (TEXT + 0x60 + k for k in range(5))
+        t1, t2 = DATA + 0x20, DATA + 0x38
+        prog = Program(image({TEXT: seh_prologue(t1) + b"\xc3", TEXT + 0x30: seh_prologue(t2) + b"\xc3",
+                              filt: b"\xc3" * 5, TEXT + 0x7f: b"\xc3",
+                              t1: struct.pack("<iIIiII", -1, filt, exc, 0, 0, fin),
+                              t2: struct.pack("<iII", -1, filt2, exc2)}), metadata())
+        fn = prog.build_function(TEXT)
+        self.assertEqual(fn.resumes, [exc])
+        self.assertIn(exc, fn.blocks)
+        self.assertEqual(prog.build_function(TEXT + 0x30).resumes, [exc2])
+
+    def test_scanned_resume_point_is_no_function(self):
+        # The code-pointer scan finds the __except block in the scope table,
+        # and the filter, which is called and returns.
+        filt, exc, table = TEXT + 0x60, TEXT + 0x61, DATA + 0x20
+        prog = Program(image({TEXT: seh_prologue(table) + b"\xc3", filt: b"\xc3\xc3", TEXT + 0x7f: b"\xc3",
+                              table: struct.pack("<iII", -1, filt, exc)}), metadata())
+        code = emitted(prog)
+        self.assertEqual(prog.functions[TEXT].resumes, [exc])
+        self.assertIn(filt, prog.functions)
+        self.assertNotIn(exc, prog.functions)
+        self.assertNotIn(f"void ut_{exc:08x}(", code)
+
+    def test_switch_bound_stops_at_resume_point(self):
+        # The SEH prologue, cmp ecx, 1; ja +7; jmp [ecx*4+TABLE]; ret, with the
+        # jmp as an __except block: entered there, ecx has not been compared.
+        jmp_at, table = TEXT + 26, DATA + 0x60
+        code = seh_prologue(table) + b"\x83\xf9\x01\x77\x07\xff\x24\x8d" + struct.pack("<I", TABLE) + b"\xc3"
+        prog = Program(switch_image(code, {TEXT + 0x7f: b"\xc3",
+                                           table: struct.pack("<iII", -1, TEXT + 0x7f, jmp_at)}), metadata())
+        self.assertEqual(prog.build_function(TEXT).resumes, [jmp_at])
+        self.assertEqual(switch_targets(prog, jmp_at), CASES)
+
+    def cxx_prog(self, catch: bytes) -> Program:
+        # push ebp; mov ebp, esp; push -1; push STUB; mov eax, fs:[0]; ret. STUB is
+        # mov eax, FUNCINFO; jmp; FUNCINFO has one try block with one catch block.
+        stub, catch_at, cont = TEXT + 0x40, TEXT + 0x50, TEXT + 0x60
+        fi, unwind, trymap, handlers = DATA + 0x20, DATA + 0x40, DATA + 0x50, DATA + 0x70
+        return Program(image({
+            TEXT: FRAME + b"\x6a\xff\x68" + struct.pack("<I", stub) + b"\x64\xa1\x00\x00\x00\x00\xc3",
+            stub: b"\xb8" + struct.pack("<I", fi) + b"\xe9" + rel32(stub + 5, 5, cont),
+            catch_at: catch, cont: b"\x33\xc0\xc3",
+            fi: struct.pack("<7I", 0x19930520, 1, unwind, 1, trymap, 0, 0), unwind: struct.pack("<iI", -1, 0),
+            trymap: struct.pack("<5I", 0, 0, 1, 1, handlers), handlers: struct.pack("<4I", 0, 0, 0, catch_at)}),
+            metadata())
+
+    def test_catch_continuation(self):
+        # The catch block is mov eax, CONT; ret. CONT is not reachable from the entry.
+        cont = TEXT + 0x60
+        fn = self.cxx_prog(b"\xb8" + struct.pack("<I", cont) + b"\xc3").build_function(TEXT)
+        self.assertEqual(fn.resumes, [cont])
+        self.assertIn(cont, fn.blocks)
+
+    def test_catch_continuation_not_visible(self):
+        # xor eax, eax; ret
+        prog = self.cxx_prog(b"\x33\xc0\xc3")
+        self.assertEqual(prog.build_function(TEXT).resumes, [])
+        self.assertEqual(prog.warnings, [f"catch block {TEXT + 0x50:08x} of {TEXT:08x}: return at {TEXT + 0x52:08x} "
+                                         f"has no `mov eax, offset continuation`, so the function cannot continue "
+                                         f"there"])
+
+
+def call(ip: int, target: int) -> bytes:
+    return b"\xe8" + rel32(ip, 5, target)
+
+
+def jmp(ip: int, target: int) -> bytes:
+    return b"\xe9" + rel32(ip, 5, target)
+
+
+HELPER, OTHER, MID = TEXT + 0x40, TEXT + 0x50, TEXT + 0x60
+POP_RET = b"\x58\xc3"  # pop eax; ret: returns to the caller's caller
+
+
+class FarReturns(unittest.TestCase):
+    def test_pops_own_return_address(self):
+        # call HELPER; ret
+        prog = Program(image({TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: POP_RET}), metadata())
+        code = emitted(prog)
+        self.assertEqual(prog.far_rets, {(HELPER, HELPER + 1)})
+        self.assertEqual(prog.return_frames, {TEXT})
+        self.assertIn(f"rc::return_far(c, esp - 4u, 0x{HELPER + 1:x}u);", code)
+        self.assertIn(f"rc::run_resumable(c, ut_{TEXT:08x}_body, nullptr, 0u, false);", code)
+        self.assertEqual(prog.warnings, [])
+
+    def test_merged_return(self):
+        # call HELPER; ret. HELPER pops its own return address when cl is odd,
+        # and both paths reach one ret, whichever the depth walk finds first.
+        for name, helper in [
+            # test cl, 1; jz +1; pop eax; ret
+            ("own path first", b"\xf6\xc1\x01\x74\x01\x58\xc3"),
+            # test cl, 1; jz +3; pop eax; jmp +1; nop; ret
+            ("popping path first", b"\xf6\xc1\x01\x74\x03\x58\xeb\x01\x90\xc3"),
+        ]:
+            with self.subTest(name):
+                ret = HELPER + len(helper) - 1
+                prog = Program(image({TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: helper}), metadata())
+                code = emitted(prog)
+                self.assertEqual(prog.far_rets, {(HELPER, ret)})
+                self.assertEqual(prog.return_frames, {TEXT, HELPER})
+                self.assertIn(f"if (esp - 4u != c.frames->entry_esp) rc::return_far(c, esp - 4u, 0x{ret:x}u);",
+                              code)
+                self.assertIn(f"rc::run_resumable(c, ut_{HELPER:08x}_body, nullptr, 0u, false);", code)
+
+    def test_loop_moving_esp(self):
+        # call HELPER; ret. HELPER: push eax; dec ecx; jnz -4; ret: the ret's
+        # depth is a different one after every pass, and ends up unknown.
+        prog = Program(image({TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: b"\x50\x49\x75\xfc\xc3"}), metadata())
+        prog.discover()
+        rets, _ = StackDepths(prog).walk(prog.functions[HELPER])
+        self.assertEqual(rets, {HELPER + 4: {-4 * k for k in range(1, 9)} | {None}})
+
+    def test_shared_return(self):
+        # call OTHER; call HELPER; ret. OTHER jumps to the ret at OTHER+5,
+        # HELPER pops eax and jumps there too: only HELPER's copy returns far.
+        shared = OTHER + 5
+        prog = Program(image({TEXT: call(TEXT, OTHER) + call(TEXT + 5, HELPER) + b"\xc3",
+                              OTHER: jmp(OTHER, shared) + b"\xc3", HELPER: b"\x58" + jmp(HELPER + 1, shared)}),
+                       metadata())
+        code = emitted(prog)
+        self.assertEqual(prog.far_rets, {(HELPER, shared)})
+        self.assertEqual(code.count("rc::return_far("), 1)
+
+    def test_frames_through_tail_jump(self):
+        # TEXT: call OTHER; call MID; ret. OTHER: call HELPER; ret. MID: jmp HELPER.
+        # Through MID's tail jump HELPER returns from TEXT, through OTHER it
+        # returns from OTHER.
+        prog = Program(image({TEXT: call(TEXT, OTHER) + call(TEXT + 5, MID) + b"\xc3",
+                              OTHER: call(OTHER, HELPER) + b"\xc3", MID: jmp(MID, HELPER), HELPER: POP_RET}),
+                       metadata())
+        emitted(prog)
+        self.assertEqual(prog.return_frames, {TEXT, OTHER, MID})
+
+    def test_return_below_own_slot(self):
+        # call HELPER; ret. HELPER: push eax; ret, which jumps to eax.
+        prog = Program(image({TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: b"\x50\xc3"}), metadata())
+        self.assertEqual(warnings_of(prog), [f"{HELPER:08x}: {HELPER + 1:08x}: ret with esp -4 pops an address the "
+                                             f"function pushed (traps)"])
+        self.assertEqual(prog.return_frames, set())
+
+    def test_flag_returning_frame(self):
+        # call OTHER; jz +0; ret. OTHER: call HELPER; cmp eax, eax; ret, which
+        # publishes the flags its caller reads; HELPER's return from OTHER
+        # would not.
+        prog = Program(image({TEXT: call(TEXT, OTHER) + b"\x74\x00\xc3",
+                              OTHER: call(OTHER, HELPER) + b"\x39\xc0\xc3",
+                              HELPER: POP_RET}), metadata())
+        with self.assertRaisesRegex(RecompileError, f"{HELPER:08x}: {HELPER + 1:08x}: ret with esp \\+4 can return "
+                                                    f"from {OTHER:08x}, whose callers read flags it returns"):
+            warnings_of(prog)
+
+
+class Metadata(unittest.TestCase):
+    def test_entry_outside_code(self):
+        with self.assertRaisesRegex(RecompileError, f"entry {NOT_CODE:08x} is not in a code section"):
+            Program(image({TEXT: b"\xc3"}), metadata(functions=[{"entry": f"{NOT_CODE:x}"}]))
+
+    def test_jump_target_outside_code(self):
+        with self.assertRaisesRegex(RecompileError, f"target {NOT_CODE:08x} .* neither code nor an IAT slot"):
+            Program(image({TEXT: b"\xc3"}),
+                    metadata(computed=[{"at": f"{TEXT:x}", "kind": "jump", "targets": [f"{NOT_CODE:x}"]}]))
+
+    def test_import_thunk_target(self):
+        # jmp [IAT_SLOT]: Ghidra lists the slot as the jump's target.
+        prog = Program(image({TEXT: b"\xff\x25" + struct.pack("<I", IAT_SLOT)}),
+                       metadata(computed=[{"at": f"{TEXT:x}", "kind": "jump", "targets": [f"{IAT_SLOT:x}"]}]))
+        self.assertNotIn(TEXT, prog.switch)
+        self.assertEqual(warnings_of(prog), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

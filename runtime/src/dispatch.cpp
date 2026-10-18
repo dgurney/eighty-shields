@@ -78,6 +78,7 @@ HostFn lookup_function(uint32_t addr) {
 }
 
 void call_indirect(Cpu& c, uint32_t target) {
+	resume_if_live(c, target);
 	if (HostFn fn = lookup_function(target)) {
 		fn(c);
 		return;

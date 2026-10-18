@@ -37,12 +37,12 @@ runs everything in about two minutes on eight cores.
 | Suite | What | Tests | States |
 |---|---|---|---|
 | forms | every instruction form in the discovered code of both binaries, up to 6 of the game's encodings each | 19,669 | 681,408 |
-| edge | hand-written edge cases | 16,232 | 608,992 |
+| edge | hand-written edge cases | 16,252 | 609,936 |
 | sweep | every lifted integer instruction, all sizes and operand kinds, repeated/overlapping registers | 9,998 | 418,464 |
 | x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 1,973 | 59,072 |
 | blocks | real game basic blocks (4,000 sampled per default run) | 5,384 | 172,288 |
 | funcs | whole game functions with their callees (all 1,751 that qualify) | 1,751 | 42,024 |
-| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,007 | 1,982,248 |
+| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,027 | 1,983,192 |
 
 The sweep draws its random registers from the same random stream as the
 forms, so its test count moves slightly when the set of forms changes.
@@ -105,7 +105,9 @@ consumer; two consumers of one compare in different blocks; `sbb`/`adc`
 idioms; `cmov`; `loop`/`loope`/`loopne`/`jecxz`; direct, register, memory
 and stack-relative indirect calls; `ret n`; a switch table; callees that
 return flags (the `flag_call_sites` mechanism) and callees that read the
-caller's flags.
+caller's flags; `longjmp` back to `setjmp` (with and without a frame
+pointer, and into an outer call of a recursive function), an SEH `__except`
+block and a C++ catch continuation reached the way MSVC's CRT reaches them.
 
 **x87** (`gen_x87.py`): `fld`/`fst`/`fstp` of m32/m64/m80 (also with
 specials), `fild` m16/m32/m64, `fist`/`fistp` m16/m32/m64 and `frndint` in
@@ -140,11 +142,11 @@ assumptions" below.
 
 ## Bugs found and fixed
 
-Fixes 1-7 came from the tests, 8-17 from a code review. Each fix was
+Fixes 1-7 came from the tests, 8-21 from a code review. Each fix was
 confirmed by re-running the tests (the repro tests fail with the original
 lifter and runtime and pass with the fixes), and the full game rebuilds with
 the final lifter. The golden-master check (`tools/tests/golden.sh`) gives the
-same hashes before and after fixes 8-17, and a headless session on the final
+same hashes before and after fixes 8-21, and a headless session on the final
 build loads the benchmark save, opens every advisor (F1-F11) and plays five
 turns without a trap.
 
@@ -231,7 +233,7 @@ turns without a trap.
    flag-entry function that is also reached indirectly (a scanned code
    pointer, an export, the entry point or a jump-table target) is a
    recompiler error, because an indirect call cannot pass the flags. Neither
-   binary has one.
+   binary has one. See also fix 18.
 
 10. **The code-pointer scan split real functions** (`cfg.py`, `pe.py`).
     The exe has no relocations, so every dword in its data sections that
@@ -293,12 +295,154 @@ turns without a trap.
     each function's trap reasons now go to `*_warnings.txt` (exe: 6, the
     Cyrix check and the `fxsave` probe; jgl: 100, the `int3` and `int 6`
     above). A lift-error trap now syncs the registers first, and a jump
-    outside the code traps as "jmp outside code".
+    outside the code traps as "jmp outside code". Conditional branches and
+    direct calls outside the code also reach the warnings files ("jcc
+    outside code", "call to unknown target"; none in the game), and
+    metadata that contradicts the image (a function entry outside the code,
+    a computed-jump target that is neither code nor an IAT slot) is a
+    recompiler error instead of being skipped. `python -m recomp.tests.unit`
+    checks these.
 
 17. **Precision-control warning** (`cpu.cpp`). The warn-once flag is now
     atomic (guest threads call `fldcw` concurrently), and `fnsave` resets
     the FPU directly instead of through `fldcw`, which warned about 64-bit
     precision although code that saves the state restores it right away.
+
+18. **Flag passing between functions, latent gaps** (`lift.py`, `emit.py`,
+    `cfg.py`; none occur in the game, whose generated code is unchanged).
+    A flag-entry function that calls itself could publish stale flags: the
+    liveness analysis counted `call self` as reading none, an exclusion
+    meant for jumps to the function's own entry, which stay internal. It now
+    applies only to jumps (edge test "call recursive jne-stub"). Flags read after an indirect
+    call are a recompiler error instead of a warning, like their mirror case
+    in fix 9; after a direct call outside the code they are ignored, since
+    that call traps. Passing undefined flags (after a call or `div`) into a
+    flag-entry function now warns ("passes flag zf to ... after call/div").
+    Dwords in data that point into the code but follow text, which the scan
+    does not take as entries, now count as code pointers for fix 9's check
+    (158 exe values, none a flag-entry function), so a real pointer in a
+    `{char name[4]; fn}` table is seen. `python -m recomp.tests.unit` covers
+    the error, the warning and the text-like pointer.
+
+19. **Switch-table bounds could still come from another path or slot**
+    (`cfg.py`; the game's generated code is unchanged). After fix 15,
+    `resolve_switch` still walked back across join points, so a compare on
+    one path bounded every path: exe 0x00518b3f (in 0x005188b0) is entered
+    from four other blocks and took its bound from the `cmp esi, 0Ah; ja` on
+    one of them. And the tracked slot survived writes other than `mov` from
+    a location (`inc [slot]`, `add [slot], 1`, `pop [slot]`,
+    `mov [slot], imm`) and changes to its address registers (a `push`
+    between `cmp [esp+8], N` and `mov ecx, [esp+8]`). A bound that is too
+    small drops real cases, which trap at run time. The search now stops at
+    any branch target and at the function entry, and at any memory write
+    (it could alias the slot) or write to the slot's address registers while
+    a memory slot is tracked. Switch tables are resolved once the rest of
+    the function is decoded and again whenever new targets appear, since a
+    switch target is a join point for another switch. Two exe switches lost
+    their bound (0x518b3f and 0x5ee4fa, whose loop back to the jump also
+    compares); both tables end after their last entry, so neither gained a
+    target. `gen_edge.py` has a differential test for each case (all fail
+    with the old search), and `python -m recomp.tests.unit` checks that
+    valid bounds are still found.
+
+20. **Jumps back into a running function** (`cfg.py`, `lift.py`,
+    `guest.h`, `dispatch.cpp`). Lifted functions could only be entered at
+    their entry. jgl's `_longjmp` (0x100508a0) jumps to the return address
+    of `__setjmp3` in LoadPNG (0x10007b10) and png_create_read_struct
+    (0x1003d630), which trapped, so a libpng error stopped the game instead
+    of making LoadPNG return 1. `_except_handler3` calls an `__except`
+    block and `_JumpToContinuation` (exe 0x6683ef, jgl 0x1004d740) jumps to
+    a catch block's continuation; the code-pointer scan had made those
+    addresses functions of their own, whose `ret` would return to the
+    exception runtime. The recompiler now finds these resume points: the
+    return addresses of calls to functions named `setjmp`, the `__except`
+    blocks of the scope table an `_except_handler3` prologue registers (not
+    the `__finally` blocks or filters, which are called and return), and
+    the `mov eax, offset continuation` before each `ret` of the catch blocks
+    listed in a C++ frame's FuncInfo. They are decoded as part of their
+    function (14 exe and 11 jgl functions), which runs through
+    `rc::run_resumable`; an indirect jump or call to a resume point of a
+    running call throws `rc::Resume` to it (`docs/ARCHITECTURE.md`,
+    "Calls"). Only these functions' generated code changed; the warnings
+    and the golden-master hashes did not. A temporary call of LoadPNG on
+    a file that is not a PNG now logs libpng's error and returns 1 (it
+    trapped at 0x10007bbd before). The `gen_edge.py` tests "non-local jump"
+    all fail without the runtime's resume, the recursive one also when the
+    running call is picked by esp alone, the SEH one when `__finally`
+    blocks are resume points too; `python -m recomp.tests.unit` covers
+    finding the resume points. Resume points are entered from outside the
+    function's own code, so a switch-bound search (fix 19) stops at them
+    too; in the game the instruction before each one is a call or jump,
+    which already ends the search, and nothing changed.
+
+21. **Returns past the caller** (`stack.py`, `emit.py`, `lift.py`,
+    `guest.h`). jgl's CRT `exp()` helper 0x1005760e handles
+    |x * log2(e)| > 32767.5 by popping its own return address (`pop eax` at
+    0x100575c0) and returning from 0x100575e2 or 0x100577ca, i.e. to its
+    caller's caller. The lifted `ret` returned to the C++ caller 0x100574c1,
+    which carried on after the call (`fld1; faddp; ...`) with esp 4 bytes
+    too high and a different x87 stack. The stack-depth analysis of
+    `tests/assumptions.py` moved into the recompiler (`stack.py`, which the
+    check now uses too, with the same results). A `ret` of a directly called
+    function at a known depth other than its entry's becomes
+    `rc::return_far`, which throws `rc::Return` to the running call whose
+    return address is in the popped slot; the calls that can own that slot
+    (callers and tail-jump sources, as far up as the depth reaches) run
+    through `rc::run_resumable`. A `ret` below the entry depth pops an
+    address the function pushed itself and traps with a build warning; one
+    that would leave a call whose callers read the flags it returns is a
+    recompiler error. In the game only those two `ret`s change and only
+    0x100574c1 gets a frame (functions share code, so the `ret` at
+    0x100577ca stays ordinary in 0x10057601, where its depth is 0); the
+    warnings and the golden-master hashes did not change. The game does not
+    reach this code: 0x100574c1 is listed only in the CRT's `exp` dispatch
+    table (0x10069dfa), which no code or data in jgl.dll refers to, and
+    jgl's `pow` calls the `exp()` core 0x100578f0 directly. The `gen_edge.py`
+    tests "far return" (to the caller's caller, two calls up, with `ret 4`,
+    and after a tail jump) all fail without `rc::return_far`, the last one
+    also when a tail jump counts like a call in the search for the calls
+    to register; `python -m recomp.tests.unit` covers the analysis.
+
+22. **A `ret` reached at several depths** (`stack.py`, `emit.py`,
+    `lift.py`). The depth analysis of fix 21 kept the depth of the first
+    path it found to each block. When a function pops its own return
+    address on one path and both paths reach the same `ret`, either that
+    `ret` stayed ordinary (own path found first: the popping path returned
+    to the direct caller with esp 4 bytes too high, silently) or it became
+    `rc::return_far` on every path (popping path first: the ordinary return
+    found no running call owning the function's own slot and trapped). The
+    analysis now follows every path, up to 8 depths per block before a
+    block's depth counts as unknown (a loop that moves esp). A `ret` with a
+    depth other than 0 on some path is `rc::return_far` as before; if it is
+    also reached at depth 0 or an unknown one, the function runs in a frame
+    of its own and the `ret` compares the popped slot with that frame's
+    entry esp, returning normally when they match. The generated code, the
+    warnings and the golden-master hashes did not change (no called
+    function in the game has such a `ret` as the recompiler sees it); the
+    unit tests (both path orders, a loop pushing on every pass) and the
+    `gen_edge.py` tests "far return: shared ret" fail without it.
+
+23. **Resume points that resume no running call** (`cfg.py`, `lift.py`,
+    `stack.py`, `guest.h`). After fix 20 the code-pointer scan still made
+    every `__except` block and catch continuation a function of its own (16
+    in the exe, 10 in jgl; the two `setjmp` returns are not in any table).
+    A jump there that matched no running call ran that function, whose
+    `ret` returned into `_except_handler3` or `_JumpToContinuation`,
+    silently. Resume points are no longer functions, so such a jump traps.
+    In a function without a frame pointer, the running call was the
+    innermost one with its entry esp at or above esp, which in a recursive
+    function can be an activation called after the `setjmp` arguments were
+    popped: its entry esp is above the esp `setjmp` saved. Each resume point
+    now carries the depth below the entry esp that ebp (with a frame
+    pointer) or esp has there, from the stack-depth analysis, and the call
+    must match it exactly; a `setjmp` return at an unknown depth in a
+    function without a frame pointer is a recompiler error. All 25 functions
+    with resume points in the game have frame pointers, so only the
+    function table and the resume tables changed; the warnings and the
+    golden-master hashes did not. The `gen_edge.py` test "non-local jump:
+    longjmp to an outer activation of a recursive function without a frame
+    pointer" fails with the old esp rule; `python -m recomp.tests.unit`
+    covers the scan and the depths.
 
 Not a bug, but a measured choice: `f2xm1` is `pow(2, x) - 1`
 (`tools/recomp/lift.py`). Its only use in the game is the CRT's `exp()` core
@@ -316,21 +460,24 @@ while `expm1` carries the rounding error of `x * ln 2` into the sum.
 From `python -m recomp.tests.assumptions` and the function tests:
 
 - **A function that returns to its caller's caller.** jgl's CRT `exp()`
-  helper 0x1005760e (called from 0x100574c1) handles |x * log2(e)| > 32767.5
-  by popping its own return address (`pop eax` at 0x100575c0) and returning
-  from 0x100575e2 or 0x100577ca, i.e. to its caller's caller. The lifted
-  `ret` always returns to the C++ caller, which then continues after the call
-  with esp 4 bytes too high. Reached only by `exp`/`pow` in jgl with
-  arguments whose result overflows or underflows anyway. Not fixed: it needs
-  a non-local return mechanism in the runtime.
-- **Other non-local control transfers.** jgl's `_longjmp` (0x100508a0,
-  `jmp [edx+14h]`) resumes after `__setjmp3` in LoadPNG (0x10007b10), and
-  the CRT's `_except_handler3` continues in the function that installed the
-  handler (`jmp eax` at 0x006683ef). Neither target is a function entry, so
-  both end in a trap ("indirect call/jump to an address with no recompiled
-  function"). This affects libpng errors (the stock assets have no PNG
-  files) and exceptions caught by SEH handlers; see `docs/re/jgl.md` and
-  `docs/ARCHITECTURE.md`.
+  helper 0x1005760e (called from 0x100574c1) pops its own return address for
+  |x * log2(e)| > 32767.5; its two `ret`s there return from 0x100574c1
+  through `rc::return_far` (fix 21). No other directly called function
+  returns at another depth than its entry's on a path the game can take.
+  The check, which knows the HLE imports' argument bytes, also lists rets
+  of 0x401210, 0x4019d0 and 0x401f70 at -4 and -8: those paths run on
+  after `push 3; call 0x668917`, the CRT's `exit`, which Ghidra does not
+  mark as not returning. Returns of functions entered
+  only by tail jumps are not analysed by the recompiler; the check finds
+  none at a depth that does not match the jump's.
+- **Other non-local control transfers.** `longjmp`, SEH `__except` blocks
+  and C++ catch continuations resume their function (fix 20). In the game
+  only jgl's `longjmp` from libpng errors gets there (the stock assets have
+  no PNG files): the HLE does not dispatch guest exceptions
+  (`RaiseException` and `RtlUnwind` trap). A catch block nested in a catch
+  block would continue inside the outer catch block's function, which is
+  not supported; the game has no such code (one try block in the exe, none
+  in jgl).
 - **Undefined flags.** Exactly one consumer in the game: the Cyrix check at
   0x659350 tests ZF after `div cx`. The lifter treats flags after `div` as
   unknown (false), so the check reports a non-Cyrix CPU, matching the

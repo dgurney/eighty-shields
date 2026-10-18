@@ -5,8 +5,9 @@ from __future__ import annotations
 import os
 from collections import Counter, defaultdict
 
-from .cfg import Program
+from .cfg import Program, RecompileError
 from .lift import FunctionLifter
+from .stack import StackDepths
 
 
 class ModuleInfo:
@@ -26,10 +27,6 @@ def cstr(s: str) -> str:
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-class RecompileError(Exception):
-    pass
-
-
 def analyze_flags(prog: Program, mod: ModuleInfo, warnings: list[str]) -> dict[int, FunctionLifter]:
     """Flags assumed dead across calls, except in hand-written CRT code that
     passes results in EFLAGS. Returns a lifter per function, holding its
@@ -39,9 +36,11 @@ def analyze_flags(prog: Program, mod: ModuleInfo, warnings: list[str]) -> dict[i
       caller's `cmp esi, esp`; the CRT's math dispatchers test the ZF that
       _fload_withFB returned) get them from c.rflags, where direct callers
       and tail jumps publish them.
-    - A call followed by a flag read marks the callee (and anything it
-      tail-calls) as flag-returning: its returns publish the flags in
-      c.rflags, so its rets read all flags.
+    - A direct call followed by a flag read marks the callee (and anything
+      it tail-calls) as flag-returning: its returns publish the flags in
+      c.rflags, so its rets read all flags. After an indirect call that is
+      a recompiler error, like flags read on entry by a function that is
+      also reached indirectly: neither can be passed.
     Both properties feed each other's liveness, so they are computed to a
     fixed point."""
     lifters = {va: FunctionLifter(prog, mod, fn) for va, fn in prog.functions.items()}
@@ -65,9 +64,11 @@ def analyze_flags(prog: Program, mod: ModuleInfo, warnings: list[str]) -> dict[i
         for site, target in fl.flag_call_sites():
             if site in prog.flag_call_sites:
                 continue
-            if target is None or target not in prog.functions:
-                warnings.append(f"{va:08x}: {site:08x}: flags read after indirect call")
-                continue
+            if target is None:
+                raise RecompileError(f"{va:08x}: {site:08x}: flags read after an indirect call, which cannot "
+                                     f"return them")
+            if target not in prog.functions:
+                continue  # a call outside the code, which traps (lift.op_call warns)
             prog.flag_call_sites.add(site)
             work = [target]
             while work:
@@ -76,8 +77,7 @@ def analyze_flags(prog: Program, mod: ModuleInfo, warnings: list[str]) -> dict[i
                     continue
                 prog.flag_return_funcs.add(f)
                 dirty.add(f)
-                work += [b.target for b in prog.functions[f].blocks.values()
-                         if b.kind in ("tail", "tailcc") and b.target in prog.functions]
+                work += [b.target for b in prog.functions[f].blocks.values() if b.kind in ("tail", "tailcc")]
     # Only direct calls and tail jumps can pass flags in.
     indirect = prog.code_pointers | set(prog.img.exports.values()) | {prog.img.entry}
     for fn in prog.functions.values():
@@ -89,6 +89,62 @@ def analyze_flags(prog: Program, mod: ModuleInfo, warnings: list[str]) -> dict[i
             raise RecompileError(f"{va:08x} reads {', '.join(sorted(live))} on entry but is also reached "
                                  f"indirectly, where the flags cannot be passed")
     return lifters
+
+
+def analyze_returns(prog: Program, warnings: list[str]):
+    """Finds the returns of called functions that pop another return address
+    than the one their caller's call pushed (jgl's CRT `exp` helper pops its
+    own for huge arguments, so it returns to its caller's caller). Each one
+    becomes rc::return_far, which returns from the running call whose return
+    address it pops; those calls run through rc::run_resumable. A return
+    below the function's own slot pops an address the function pushed, and
+    traps. A ret also reached with the function's own slot on top runs in a
+    frame of its own, so that it can tell the two apart and return normally.
+
+    Runs after analyze_flags: a call left this way does not publish the
+    flags its own returns would."""
+    depths = StackDepths(prog)
+    callers: dict[int, set[int]] = defaultdict(set)
+    jumpers: dict[int, set[int]] = defaultdict(set)  # tail-jump sources
+    for va, fn in prog.functions.items():
+        for t in fn.calls:
+            callers[t].add(va)
+        for b in fn.blocks.values():
+            if b.kind in ("tail", "tailcc"):
+                jumpers[b.target].add(va)
+    for va in sorted(callers.keys() & prog.functions.keys()):  # not calls outside the code, which trap
+        rets, _ = depths.walk(prog.functions[va])
+        for ip, ds in sorted(rets.items()):
+            far = sorted(d for d in ds if d is not None and d != 0)
+            if not far:
+                continue
+            prog.far_rets.add((va, ip))
+            if 0 in ds or None in ds:  # an unknown depth is taken to be ordinary
+                prog.return_frames.add(va)
+            for d in far:
+                if d < 0:
+                    warnings.append(f"{va:08x}: {ip:08x}: ret with esp {d:+d} pops an address the function "
+                                    f"pushed (traps)")
+                    continue
+                # The calls that can own the slot d bytes above the entry esp:
+                # a caller's return address lies at least 4 bytes above its
+                # callee's, a tail-jump source's at least at its target's.
+                frames: set[int] = set()
+                work, seen = [(va, d)], set()
+                while work:
+                    f, left = work.pop()
+                    if (f, left) in seen:
+                        continue
+                    seen.add((f, left))
+                    for u, cost in [(u, 4) for u in callers[f]] + [(u, 0) for u in jumpers[f]]:
+                        if left >= cost:
+                            frames.add(u)
+                            work.append((u, left - cost))
+                prog.return_frames |= frames
+                flagged = sorted(frames & prog.flag_return_funcs)
+                if flagged and va not in prog.flag_return_funcs:
+                    raise RecompileError(f"{va:08x}: {ip:08x}: ret with esp {d:+d} can return from "
+                                         f"{flagged[0]:08x}, whose callers read flags it returns")
 
 
 def emit_module(prog: Program, prefix: str, out_dir: str, insns_per_file: int = 12000) -> dict:
@@ -110,6 +166,7 @@ def emit_module(prog: Program, prefix: str, out_dir: str, insns_per_file: int = 
         warnings += [f"{fn.entry:08x}: {r}" for r in fn.trap_reasons]
     stats = Counter()
     lifters = analyze_flags(prog, mod, warnings)
+    analyze_returns(prog, warnings)
     parts = []
     cur: list[str] = []
     cur_n = 0

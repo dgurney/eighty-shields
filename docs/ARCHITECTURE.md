@@ -80,19 +80,35 @@ after checking that they are exactly the translated files.
   `rc::call_indirect`, a hash table from guest address to host function.
   Host functions get guest addresses ("thunks") from `rc::make_thunk`, which
   is how the IAT, `GetProcAddress` results and host vtables work. A guest
-  `ret` always returns to the C++ caller, so control transfers that leave a
-  function other than through its own return are not representable:
-  `longjmp` and structured or C++ exception handling that resumes in a
-  function further up the call stack end in a trap ("indirect call/jump to
-  an address with no recompiled function"). A function that pops its own
-  return address is not caught: jgl's CRT `exp` helper does so for huge
-  arguments, and the lifted code then returns to its direct caller with
-  esp 4 bytes too high (`docs/recomp-verification.md`).
+  `ret` returns to the C++ caller, with one exception below. Jumps that
+  resume a function further up the call stack go to resume points, which
+  the recompiler finds: the return addresses of `setjmp` calls (for `longjmp`), the
+  `__except` blocks of `_except_handler3` scope tables and the
+  continuations of C++ catch blocks (from the frame the function's prologue
+  registers). A function with resume points runs through
+  `rc::run_resumable`; an indirect jump or call to one of them while the
+  function is running throws `rc::Resume`, which unwinds the host stack to
+  that call, and the function continues there with the registers the
+  jumping code left. The call is the one whose entry esp is 4 bytes above
+  ebp in functions that start with `push ebp; mov ebp, esp` (the jumping
+  code restores ebp), otherwise the one whose entry esp is above esp by the
+  stack depth the recompiler found at that `setjmp` return (`longjmp`
+  restores esp to its value after the call). Resume points are not
+  functions of their own, so a jump to one that resumes no running call
+  traps. The HLE does not dispatch guest
+  exceptions (`RaiseException` and `RtlUnwind` trap), so in the game only
+  `longjmp` (libpng errors) gets there. A `ret` that pops another return
+  address than its caller's call pushed (jgl's CRT `exp` helper pops its
+  own for huge arguments) is found by the recompiler's stack-depth analysis
+  (`tools/recomp/stack.py`) and calls `rc::return_far`, which throws
+  `rc::Return` to the running call whose return address it pops; the
+  calls it can leave also run through `rc::run_resumable`, as does the
+  function itself when the same `ret` is an ordinary return on other paths.
 - **Flags.** Generated code evaluates flags lazily and assumes they are
   dead across calls. Hand-written CRT code that passes flags into or out of
   a function is detected by the recompiler and handled through `c.rflags`;
-  a function that reads flags on entry and can also be reached indirectly
-  is a recompiler error.
+  a function that reads flags on entry and can also be reached indirectly,
+  or a flag read after an indirect call, is a recompiler error.
 - **Host to guest.** `rc::guest_call(addr, {args...}, CallConv)` runs guest
   code (window procedures, thread entry points, timer callbacks) on the
   calling host thread, which must have guest state (`rc::attach_thread`).

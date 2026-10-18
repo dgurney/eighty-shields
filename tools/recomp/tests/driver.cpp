@@ -200,6 +200,7 @@ rc::HostFn find_fn(uint32_t addr) {
 namespace rc {
 
 void call_indirect(Cpu& c, uint32_t target) {
+	resume_if_live(c, target);
 	HostFn fn = find_fn(target);
 	if (!fn) trap(c, target, "indirect call to an address with no function");
 	fn(c);

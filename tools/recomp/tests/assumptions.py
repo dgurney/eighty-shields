@@ -4,7 +4,8 @@
 
 Reports code that
 - returns through a stack slot other than the one its caller's call wrote
-  (the lifted `ret` always returns to its C++ caller);
+  (the recompiler finds these returns too and sends them to the running call
+  whose return address is in that slot, see recomp/stack.py);
 - reads flags at function entry;
 - consumes a flag that the instruction producing it leaves undefined (the
   lifter's choice for undefined flags is its own, see the verification notes);
@@ -26,14 +27,14 @@ from ..cfg import Program
 from ..emit import ModuleInfo
 from ..lift import FLAG_BITS, FLAGS, FunctionLifter
 from ..pe import Image
+from ..stack import StackDepths
 from .gen_forms import GAME_FILES
-from .isa import ROTATES, SHIFTS, full_reg, mnemonic, op_bits, shift_count, undefined_flags
+from .isa import ROTATES, SHIFTS, op_bits, shift_count, undefined_flags
 
 OK = ix.OpKind
 R = ix.Register
 F = ix.FlowControl
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-ESP, EBP = 4, 5
 
 
 def hle_arg_bytes() -> dict[str, int]:
@@ -50,141 +51,32 @@ def hle_arg_bytes() -> dict[str, int]:
     return out
 
 
+class HleStackDepths(StackDepths):
+    """Also knows the argument bytes of the HLE's stdcall imports."""
+
+    def __init__(self, prog: Program, imports: dict[str, int]):
+        super().__init__(prog)
+        self.imports = imports
+
+    def import_pops(self, imp) -> int | None:
+        return self.imports[imp.name] if imp.name in self.imports else super().import_pops(imp)
+
+
 class Checker:
     def __init__(self, prog: Program, exe: str, imports: dict[str, int]):
         self.prog = prog
         self.exe = exe
-        self.imports = imports
-        self.ret_bytes: dict[int, int | None] = {}
+        self.depths = HleStackDepths(prog, imports)
         self.issues: dict[str, list[str]] = defaultdict(list)
         self.ret_deltas: dict[int, set] = defaultdict(set)
         self.tail_deltas: list[tuple] = []
 
     # -- stack discipline
 
-    def is_chkstk_call(self, i: ix.Instruction) -> bool:
-        if i.flow_control != F.CALL or i.op0_kind != OK.NEAR_BRANCH32:
-            return False
-        return self.prog.img.read(i.near_branch_target, 6) == bytes.fromhex("513d00100000")
-
-    def callee_pops(self, va: int) -> int | None:
-        if va in self.ret_bytes:
-            return self.ret_bytes[va]
-        fn = self.prog.functions.get(va)
-        self.ret_bytes[va] = None
-        if fn is None:
-            return None
-        ns = set()
-        for b in fn.blocks.values():
-            if b.kind == "ret":
-                i = b.last.i
-                ns.add(i.immediate(0) if i.op_count else 0)
-            elif b.kind in ("tail", "tailcc") and b.target is not None:
-                ns.add(self.callee_pops(b.target))
-        self.ret_bytes[va] = ns.pop() if len(ns) == 1 else None
-        return self.ret_bytes[va]
-
-    def call_pops(self, i: ix.Instruction) -> int | None:
-        if i.op0_kind == OK.NEAR_BRANCH32:
-            return self.callee_pops(i.near_branch_target)
-        if i.op0_kind == OK.MEMORY and i.memory_base == R.NONE and i.memory_index == R.NONE:
-            imp = self.prog.iat.get(i.memory_displacement)
-            if imp is not None:
-                if imp.name in self.imports:
-                    return self.imports[imp.name]
-                m = re.search(r"@(\d+)$", imp.name)
-                return int(m.group(1)) if m else None
-        return None
-
-    def step(self, i: ix.Instruction, esp, ebp):
-        """esp/ebp relative to the function's entry esp (None = unknown)."""
-        mn = mnemonic(i)
-        if esp is None:
-            return None, ebp
-        if mn == "push":
-            size = 2 if (i.op_kind(0) == OK.REGISTER and op_bits(i, 0) == 16) or i.op_kind(0) in (
-                OK.IMMEDIATE16, OK.IMMEDIATE8TO16) or (i.op_kind(0) == OK.MEMORY and op_bits(i, 0) == 16) else 4
-            return esp - size, ebp
-        if mn == "pop":
-            if i.op_kind(0) == OK.REGISTER and full_reg(i.op_register(0)) == ESP:
-                return None, ebp
-            nebp = None if i.op_kind(0) == OK.REGISTER and full_reg(i.op_register(0)) == EBP else ebp
-            return esp + (2 if op_bits(i, 0) == 16 else 4), nebp
-        if mn in ("pushfd", "pushf"):
-            return esp - (4 if mn == "pushfd" else 2), ebp
-        if mn in ("popfd", "popf"):
-            return esp + (4 if mn == "popfd" else 2), ebp
-        if mn == "pushad":
-            return esp - 32, ebp
-        if mn == "popad":
-            return esp + 32, None
-        if mn == "leave":
-            return (ebp + 4 if ebp is not None else None), None
-        if mn == "enter":
-            return esp - 4 - (i.immediate(0) & 0xFFFF), esp - 4
-        if i.flow_control in (F.CALL, F.INDIRECT_CALL):
-            n = self.call_pops(i)
-            return (esp + n if n is not None else None), ebp
-        info = ix.InstructionInfoFactory().info(i)
-        writes = {full_reg(r.register) for r in info.used_registers()
-                  if r.access in (ix.OpAccess.WRITE, ix.OpAccess.READ_WRITE, ix.OpAccess.COND_WRITE,
-                                  ix.OpAccess.READ_COND_WRITE)}
-        nesp, nebp = esp, ebp
-        if EBP in writes:
-            nebp = esp if (mn == "mov" and i.op_kind(1) == OK.REGISTER and i.op_register(1) == R.ESP) else None
-        if ESP in writes:
-            nesp = None
-            if mn in ("add", "sub") and i.op_kind(0) == OK.REGISTER and i.op_kind(1) in (OK.IMMEDIATE8TO32,
-                                                                                          OK.IMMEDIATE32):
-                v = i.immediate(1) & 0xFFFFFFFF
-                v = v - (1 << 32) if v >> 31 else v
-                nesp = esp + v if mn == "add" else esp - v
-            elif mn == "mov" and i.op_kind(1) == OK.REGISTER and i.op_register(1) == R.EBP:
-                nesp = ebp
-            elif mn == "lea" and i.memory_base == R.EBP and i.memory_index == R.NONE and ebp is not None:
-                d = i.memory_displacement & 0xFFFFFFFF
-                nesp = ebp + (d - (1 << 32) if d >> 31 else d)
-        return nesp, nebp
-
     def stack(self, fn):
-        entry_state = {fn.entry: (0, None)}
-        work = [fn.entry]
-        seen: dict[int, tuple] = {}
-        while work:
-            va = work.pop()
-            st = entry_state[va]
-            if seen.get(va) == st:
-                continue
-            seen[va] = st
-            b = fn.blocks.get(va)
-            if b is None or not b.insns:
-                continue
-            esp, ebp = st
-            eax_imm = None
-            for ins in b.insns:
-                if ins is b.last and b.kind in ("ret", "tail", "tailcc"):
-                    break
-                i = ins.i
-                if self.is_chkstk_call(i):
-                    # __chkstk allocates eax bytes of stack and returns.
-                    esp = esp - eax_imm if esp is not None and eax_imm is not None else None
-                    eax_imm = None
-                    continue
-                esp, ebp = self.step(i, esp, ebp)
-                if ins.mn == "mov" and i.op_kind(0) == OK.REGISTER and i.op_register(0) == R.EAX \
-                        and i.op_kind(1) == OK.IMMEDIATE32:
-                    eax_imm = i.immediate(1)
-                elif any(full_reg(r.register) == 0 and r.access != ix.OpAccess.READ
-                         for r in ix.InstructionInfoFactory().info(i).used_registers()):
-                    eax_imm = None
-            if b.kind == "ret" and esp is not None:
-                self.ret_deltas[fn.entry].add((esp, b.last.ip))
-            if b.kind in ("tail", "tailcc") and esp is not None:
-                self.tail_deltas.append((fn.entry, b.last.ip, b.target, esp))
-            for s in b.succs:
-                if s not in entry_state:
-                    entry_state[s] = (esp, ebp)
-                    work.append(s)
+        rets, tails = self.depths.walk(fn)
+        self.ret_deltas[fn.entry] |= {(d, ip) for ip, ds in rets.items() for d in ds if d is not None}
+        self.tail_deltas += [(fn.entry, ip, target, d) for ip, target, d in sorted(tails)]
 
     def returns(self, called: set[int]):
         """A ret must find the return address its caller's call pushed: at

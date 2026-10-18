@@ -11,8 +11,8 @@ import json
 import sys
 import time
 
-from .cfg import Program
-from .emit import RecompileError, emit_module
+from .cfg import Program, RecompileError
+from .emit import emit_module
 from .pe import Image
 
 
@@ -31,10 +31,10 @@ def main(argv=None) -> int:
         print(f"error: {args.input} has MD5 {img.md5}; this build supports only the file with MD5 "
               f"{metadata['md5']} (Civilization III Complete, Steam, Conquests 1.22)", file=sys.stderr)
         return 1
-    prog = Program(img, metadata)
-    prog.discover()
-    t1 = time.time()
     try:
+        prog = Program(img, metadata)
+        prog.discover()
+        t1 = time.time()
         stats = emit_module(prog, args.prefix, args.out)
     except RecompileError as e:
         print(f"error: {args.input}: {e}", file=sys.stderr)
