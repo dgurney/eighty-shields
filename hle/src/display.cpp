@@ -326,7 +326,14 @@ private:
 		// GPU, which usually drives the display, is plenty.
 		SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_PREFERLOWPOWER_BOOLEAN, true);
 		SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, std::getenv("CIV3R_GPU_DEBUG") != nullptr);
-		if (!cfg.gpu_driver.empty()) SDL_SetStringProperty(props, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, cfg.gpu_driver.c_str());
+		std::string driver = cfg.gpu_driver;
+#ifdef __APPLE__
+		// SDL would take Vulkan when MoltenVK is installed: a translation
+		// layer over the same Metal, whose swapchain on the offscreen
+		// driver's surface asks Metal for a 4294967295-pixel texture.
+		if (driver.empty()) driver = "metal";
+#endif
+		if (!driver.empty()) SDL_SetStringProperty(props, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, driver.c_str());
 		dev_ = SDL_CreateGPUDeviceWithProperties(props);
 		SDL_DestroyProperties(props);
 		if (!dev_) {
@@ -649,7 +656,18 @@ void init() {
 	SDL_WindowFlags flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE;
 	if (cfg.high_dpi) flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
 	if (cfg.fullscreen) flags |= SDL_WINDOW_FULLSCREEN;
-	g_window = SDL_CreateWindow("Civilization III", win_w, win_h, flags);
+	SDL_PropertiesID props = SDL_CreateProperties();
+	SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, "Civilization III");
+	SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, win_w);
+	SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, win_h);
+	SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, static_cast<Sint64>(flags));
+	// On macOS SDL otherwise gives every window an OpenGL context, which the
+	// offscreen driver can only make through EGL, absent there. The presenter
+	// sets the window up for its backend (SDL_GPU claims it, SDL_Renderer
+	// recreates it as its driver needs).
+	SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN, true);
+	g_window = SDL_CreateWindowWithProperties(props);
+	SDL_DestroyProperties(props);
 	if (!g_window) rc::fatal("SDL_CreateWindow: %s", SDL_GetError());
 	g_fullscreen = cfg.fullscreen;
 	g_presenter = create_presenter(g_window);
