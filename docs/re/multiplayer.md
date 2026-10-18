@@ -19,11 +19,11 @@ inference; everything else is read from the code.
 
 | Value | Meaning | Set by (Steam / GOG) |
 |---|---|---|
-| 0 | the layer is not set up: single player | the reset of the layer's globals, 0x0049f210 / 0x004997f0, which closing ends with (GOG's close also writes 0 itself) |
+| 0 | the layer is not set up: single player | the reset of the layer's globals, 0x0049f210 / 0x00499830 (also through the one-`jmp` function 0x0047e990 / 0x0047b510), which Steam's close ends with; GOG's close zeroes the same globals itself instead |
 | 1 | set up, in no session | setting up, 0x0049f730 / 0x00499d00: after the peer is created and initialised with the message handler; also where Host or Connect fails |
 | 2 | Host is running | hosting, 0x004a0340 / 0x0049a920, around `IDirectPlay8Peer::Host` (vtable +0x24): then 4, or 1 if it failed |
 | 3 | Connect is running | joining, 0x004a05c0 / 0x0049ab90, around `IDirectPlay8Peer::Connect` (+0x18): then 5, or 1 if it failed |
-| 4 | this machine hosts the session | the above; the message handler (0x004a1620 / 0x0049b9c0) on `DPN_MSGID_HOST_MIGRATE` when the new host is the local player; Steam only: 0x004a20d0, when a Steam lobby's game starts (0x0049da10), on the machine that made the lobby (the flag at 0x007e77dc, which 0x00485550 sets) |
+| 4 | this machine hosts the session | the above; the message handler (0x004a1620 / 0x0049b9c0) on `DPN_MSGID_HOST_MIGRATE` when the new host is the local player; Steam only: 0x004a20d0, when a Steam lobby's game starts (0x0049da10), on the machine that made the lobby (the flag at 0x007e77dc, which 0x00485550 sets), and from the lobby's chat update callback (0x0049d5d0, registered at 0x0049b75a) when the lobby's owner leaves and Steam names this user the new owner |
 | 5 | in another machine's session | the above; Steam only: 0x004a20e0, on the lobby's other members |
 | 6 | the layer is being shut down | closing, 0x0049f3e0 / 0x00499940, before it closes the peer, releases the DirectPlay objects and frees the queues; it ends with 0 |
 

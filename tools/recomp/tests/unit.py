@@ -603,7 +603,7 @@ class TesterOverrides(unittest.TestCase):
         (_, obj), = self.kinds("object:thiscall0@0xc8,stdcall3@0")
         self.assertEqual(obj.guests, (("thiscall0", 0xc8), ("stdcall3", 0)))
         (_, enum), = self.kinds("enum:7")
-        self.assertEqual(enum.edges(), [0, 1, 2, 3, 4, 5, 6, 7, M32])
+        self.assertEqual(enum.edges(), [0, 1, 2, 3, 4, 5, 6, 7, M32] + [0x10000 + v for v in range(7)])
         (_, table), (_, image) = self.kinds(sets=(("g", "table:0x30:callback-or-null:cdecl1"), ("g", "image:-2:0x200")))
         self.assertEqual((table.n, table.entry.base, table.callbacks()), (0x30, "callback-or-null", {"cdecl1"}))
         self.assertEqual(image.span, (-2, 0x200))
@@ -680,14 +680,15 @@ class TesterOverrides(unittest.TestCase):
         entries = dict(st.writes)[0x21000010]
         self.assertEqual(len(entries), 0x80)
         self.assertEqual({int.from_bytes(entries[k:k + 4], "little") == 0 for k in range(0, 0x80, 4)}, {False, True})
-        # The edge states go through an enum's values, then two outside.
+        # The edge states go through an enum's values, two outside, then the
+        # values with the high word set.
         f, enumerated = make_args(self.kinds("enum:3"))
         values = []
         for index in range(enumerated):
             st = State(seed=0, regs=[0] * 8, eflags=0)
             f(rng, st, index)
             values.append(int.from_bytes(dict(st.writes)[arg_addr(1)], "little"))
-        self.assertEqual(values, [0, 1, 2, 3, M32])
+        self.assertEqual(values, [0, 1, 2, 3, M32, 0x10000, 0x10001, 0x10002])
 
     def test_both_lists(self):
         from .gen_overrides import check_test_only

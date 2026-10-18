@@ -33,7 +33,8 @@ order and register arguments as "<register>=<kind>":
 - int32: a 32-bit value;
 - index: a small index, from 0 to 0x7FF;
 - enum:<n>: a value from 0 to n - 1 (n up to 256), or now and then one
-  outside (n and -1 among the edge cases);
+  outside (n, -1 and each value with the high word set among the edge
+  cases, which catch a dword read as a byte or a word);
 - int64, divisor64: 64-bit values, divisor64 with 0, 1, -1 and INT64_MIN;
 - shift64: a shift count in cl (0, 31, 32, 63, 64 and above), with random
   bits in the rest of ecx;
@@ -301,7 +302,9 @@ class Kind:
     def edges(self) -> list[int] | None:
         """The edge values of a numeric kind, None for the others."""
         if self.base == "enum":
-            return list(range(self.n)) + [self.n, M32]
+            # Each value again with the high word set: code that reads a
+            # dword enum as a byte or a word sees a value in range there.
+            return list(range(self.n)) + [self.n, M32] + [v | 0x10000 for v in range(self.n)]
         return NUMERIC.get(self.base)
 
 
@@ -449,7 +452,10 @@ def numeric(rng: random.Random, k: Kind) -> int:
     if k.base == "index":
         return rng.randrange(0x800)
     if k.base == "enum":
-        return rng.randrange(k.n) if rng.random() < 0.75 else rng.getrandbits(32)
+        r = rng.random()
+        if r < 0.75:
+            return rng.randrange(k.n)
+        return rng.getrandbits(32) if r < 0.875 else rng.randrange(k.n) | rng.randrange(1, 0x10000) << 16
     if k.base == "elements":
         return rng.randrange(10) if rng.random() < 0.3 else rng.randrange(10, 160)
     if k.base == "element-size":

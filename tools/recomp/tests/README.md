@@ -160,14 +160,14 @@ passed on through calls), that the `overrides` suite fails hand-written
 functions with planted bugs (an off-by-one, a missed `ret n`, a clobbered
 callee-saved register, signed byte compares, a shift count masked to 6
 bits, no trap on a zero divisor, a read past the terminator, unsigned
-compares, predicates of a global true or false in one state too many, and
-in the test-only overrides a callback called with another argument or twice, a
-virtual method called with another `this`, a COM method with its arguments
-swapped, another global read, imports called in another order or with
-another lock, and an import's result dropped) while their recompiled
-originals pass, and the static checks below on small programs with known
-answers. The planted-bug check needs the game, from `CIV3_DIR` or
-`game_steam/`.
+compares, predicates of a global true or false in one state too many or
+reading it as a byte or a word, and in the test-only overrides a callback
+called with another argument or twice, a virtual method called with
+another `this`, a COM method with its arguments swapped, another global
+read, imports called in another order or with another lock, and an
+import's result dropped) while their recompiled originals pass, and the
+static checks below on small programs with known answers. The planted-bug
+check needs the game, from `CIV3_DIR` or `game_steam/`.
 
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs,overrides`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
@@ -241,14 +241,15 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   each entry lists (strings and buffers at every alignment and ending at the
   last dword of the data region, counts around their lengths, 64-bit edge
   values, divisors including 0, ±1 and INT64_MIN, shift counts from 0 to
-  255, enumerations through all their values, arrays of elements of any
-  size, sorted, reversed or all equal, null pointers; the list is in
-  `gen_overrides.py`): the first states of each test go through the edge
-  cases, the others are random. States in which the original traps (#DE on
-  a zero divisor) must trap the same way. A recompiled function that
-  hand-written code calls (`recompiled = true`) is copied like the others
-  and lifted under its name. What the copies would need the rest of the
-  process for is stubbed on both sides: the Win32 functions they import
+  255, enumerations through all their values and again with the high word
+  set, arrays of elements of any size, sorted, reversed or all equal, null
+  pointers; the list is in `gen_overrides.py`): the first states of each
+  test go through the edge cases, the others are random. States in which
+  the original traps (#DE on a zero divisor) must trap the same way. A
+  recompiled function that hand-written code calls (`recompiled = true`)
+  is copied like the others and lifted under its name. What the copies
+  would need the rest of the process for is stubbed on both sides: the
+  Win32 functions they import
   (through their relocated IAT slots, whether a copy calls through the slot
   or loads it into a register first) and the game functions of
   `gen_overrides.STUBS`, by entry per release (the C runtime's `calloc`,

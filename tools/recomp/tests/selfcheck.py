@@ -388,6 +388,14 @@ CIV3_CDECL(srand) {
 	const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
 	return s == 4 || s == 2 || s == 3;
 }"""),
+    ("is_multiplayer", "reads the state's low byte", """CIV3_CDECL(is_multiplayer) {
+	const uint8_t s = static_cast<uint8_t>(rc::rd32(c.mem, civ3::globals::multiplayer_state));
+	return s == 4 || s == 5;
+}"""),
+    ("is_multiplayer_host", "reads the state's low word", """CIV3_CDECL(is_multiplayer_host) {
+	const uint16_t s = static_cast<uint16_t>(rc::rd32(c.mem, civ3::globals::multiplayer_state));
+	return s == 4 || s == 2;
+}"""),
     ("is_single_player", "is false while hosting", """CIV3_CDECL(is_single_player) {
 	const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
 	return s != 4 && s != 5 && s != 2;
