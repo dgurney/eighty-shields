@@ -5,6 +5,8 @@
 #include "check.h"
 #include "hle/vfs.h"
 
+#include <unistd.h>
+
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>

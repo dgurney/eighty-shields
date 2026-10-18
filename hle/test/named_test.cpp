@@ -5,10 +5,10 @@
 #include "guest_api.h"
 #include "hle/vfs.h"
 
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
-#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -43,7 +43,8 @@ static std::function<void()> g_before_flock;
 
 extern "C" int flock(int fd, int op) {
 	if (auto act = std::exchange(g_before_flock, nullptr)) act();
-	return static_cast<int>(syscall(SYS_flock, fd, op));
+	static const auto next = reinterpret_cast<int (*)(int, int)>(dlsym(RTLD_NEXT, "flock"));
+	return next(fd, op);
 }
 
 static int lock_files() {

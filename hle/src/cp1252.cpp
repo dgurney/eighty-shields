@@ -19,7 +19,7 @@ char32_t to_unicode(uint8_t b) { return b >= 0x80 && b < 0xA0 ? kHigh[b - 0x80] 
 std::optional<uint8_t> from_unicode(char32_t u) {
 	if (u < 0x80 || (u >= 0xA0 && u < 0x100)) return static_cast<uint8_t>(u);
 	for (uint8_t i = 0; i < 32; ++i)
-		if (kHigh[i] == u) return static_cast<uint8_t>(0x80 + i);
+		if (char32_t{kHigh[i]} == u) return static_cast<uint8_t>(0x80 + i);
 	return std::nullopt;
 }
 

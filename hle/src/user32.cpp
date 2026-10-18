@@ -53,7 +53,6 @@ constexpr uint32_t PM_REMOVE = 1;
 constexpr uint32_t CS_DBLCLKS = 8;
 constexpr uint32_t WS_VISIBLE = 0x10000000;
 constexpr uint32_t HWND_BROADCAST = 0xFFFF;
-constexpr uint32_t IDOK = 1;
 
 // ------------------------------------------------------------- objects
 

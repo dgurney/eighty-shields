@@ -4,10 +4,14 @@
 #include "guest_api.h"
 #include "hle/vfs.h"
 
+#include <unistd.h>
+
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -58,8 +62,11 @@ int main() {
 	const uint32_t h = api("CreateFileA", {gstr("Saves\\gAmE.sav"), GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0});
 	CHECK(h != INVALID_HANDLE_VALUE);
 	api("CloseHandle", {h});
-	CHECK(fs::exists(root / "overlay" / "Conquests" / "Saves" / "gAmE.sav"));
-	CHECK(!fs::exists(root / "overlay" / "Conquests" / "Saves" / "Game.SAV"));
+	// By listing, not fs::exists, which ignores case on macOS' default file system.
+	std::vector<std::string> created;
+	for (const auto& e : fs::directory_iterator(root / "overlay" / "Conquests" / "Saves"))
+		created.push_back(e.path().filename().string());
+	CHECK(created == std::vector<std::string>{"gAmE.sav"});
 	CHECK(fs::exists(saves / "Game.SAV"));
 
 	// The same holds now that the overlay mirrors Saves.
