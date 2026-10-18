@@ -8,7 +8,8 @@ the docs.
 
 ## Ground rules
 - Game logic must stay exactly the original's. Never "fix" game behaviour in the
-  HLE or the recompiler; only the platform layer is new.
+  HLE or the recompiler; only the platform layer is new. Integration with Steam,
+  GameSpy and DirectPlay is platform code (see the roadmap's first goal).
 - Generated code (`build/gen/`) is derived from the user's game files: never
   commit it. The same goes for anything copied from the game install, `re/`
   (Ghidra project, exports) and `re/thirdparty/` (C3X has no licence: read, don't copy).

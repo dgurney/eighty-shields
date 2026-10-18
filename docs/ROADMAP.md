@@ -5,6 +5,9 @@
 1. **Exact game logic.** Rules, AI, RNG, combat and saves behave exactly like the
    original Civilization III Complete (Conquests 1.22, Steam), including its
    bugs ("warts and all"). Saves are interchangeable with the original game.
+   The integration with online services (Steam, GameSpy, DirectPlay) is
+   platform code, not game logic: the remaster may drop or replace it, as long
+   as game state and saves stay the same.
 2. **A new engine underneath.** This is where most of the work goes:
    - arbitrary resolutions, with optional HiDPI scaling;
    - Vulkan presentation (SDL_GPU) with configurable vsync and FPS cap, and no
@@ -71,4 +74,8 @@ every step, as OpenRCT2 did:
 4. **Grow outwards.** Start with leaf utilities and data access, then subsystems
    (map, cities, combat, AI), keeping the recompiled code as the reference until
    nothing of it remains. At that point the game builds without the original exe's
-   code, though it still needs the original data files.
+   code, though it still needs the original data files. Functions that only talk
+   to Steam, GameSpy or DirectPlay are rewritten without them (goal 1), with the
+   behaviour of the GOG release, which has no Steam code, as the reference. They
+   leave different guest memory behind, so their check is the saved game, not the
+   memory hashes.
