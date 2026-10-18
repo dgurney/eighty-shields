@@ -10,6 +10,9 @@
 #   returns     "eax" (the default) or "edx:eax"; the tester compares these,
 #               esp and the callee-saved registers, but not ecx, edx and the
 #               flags otherwise
+#   recompiled  true for a recompiled function that hand-written ones call
+#               (CIV3_RECOMPILED): it keeps its body, under the name
+#               `civ3_<name>`, and has neither args nor returns
 #
 # Addresses are the entries Ghidra names in tools/recomp/data/<release>/.
 
@@ -85,3 +88,19 @@ steam = 0x0066a770
 gog = 0x0064c0a0
 args = ["edx:eax=int64", "ecx=shift64"]
 returns = "edx:eax"
+
+[srand]
+steam = 0x00668a0a
+gog = 0x0064a201
+args = ["int32"]
+
+[rand]
+steam = 0x00668a17
+gog = 0x0064a20e
+
+# Recompiled functions that hand-written ones call.
+
+[_getptd]
+steam = 0x0066c903
+gog = 0x0064dc93
+recompiled = true

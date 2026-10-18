@@ -12,15 +12,16 @@ from .stack import StackDepths
 
 
 class ModuleInfo:
-    def __init__(self, prog: Program, prefix: str, hand_written: dict[int, str] | None = None):
+    def __init__(self, prog: Program, prefix: str, names: dict[int, str] | None = None):
         self.prog = prog
         self.prefix = prefix
-        # Entry -> C++ name of the hand-written functions (overrides.py).
-        self.hand_written = hand_written or {}
+        # Entry -> C++ name of the functions overrides.py names: the
+        # hand-written ones and the recompiled ones that those call.
+        self.names = names or {}
         self.import_index = {imp.iat: k for k, imp in enumerate(prog.img.imports)}
 
     def fname(self, va: int) -> str:
-        return self.hand_written.get(va) or f"{self.prefix}_{va:08x}"
+        return self.names.get(va) or f"{self.prefix}_{va:08x}"
 
     def import_call(self, imp) -> str:
         return f"{self.prefix}_imports[{self.import_index[imp.iat]}](c)"
@@ -153,10 +154,12 @@ def analyze_returns(prog: Program, warnings: list[str]):
 def emit_module(prog: Program, prefix: str, out_dir: str, overrides: dict[int, Override] | None = None,
                 insns_per_file: int = 12000) -> dict:
     """Overridden functions (overrides.py) get a declaration and a dispatch
-    entry, but no body: the hand-written code defines them."""
+    entry, but no body: the hand-written code defines them. The recompiled
+    functions that overrides.py names keep theirs, under that name."""
     os.makedirs(out_dir, exist_ok=True)
     overrides = overrides or {}
     mod = ModuleInfo(prog, prefix, {va: f"{prefix}_{ov.name}" for va, ov in overrides.items()})
+    hand_written = {va for va, ov in overrides.items() if not ov.recompiled}
     img = prog.img
     funcs = [prog.functions[va] for va in sorted(prog.functions)]
     hdr = f"{prefix}_funcs.h"
@@ -166,7 +169,7 @@ def emit_module(prog: Program, prefix: str, out_dir: str, overrides: dict[int, O
         f.write(f"extern rc::HostFn {prefix}_imports[{max(1, len(img.imports))}];\n")
         f.write(f"extern const rc::ModuleDesc {prefix}_module;\n\n")
         for fn in funcs:
-            f.write(f"void {mod.fname(fn.entry)}(rc::Cpu& c);" + (" // hand-written" if fn.entry in overrides
+            f.write(f"void {mod.fname(fn.entry)}(rc::Cpu& c);" + (" // hand-written" if fn.entry in hand_written
                                                                  else "") + "\n")
 
     warnings = list(prog.warnings)
@@ -176,7 +179,7 @@ def emit_module(prog: Program, prefix: str, out_dir: str, overrides: dict[int, O
     lifters = analyze_flags(prog, mod, warnings)
     analyze_returns(prog, warnings)
     check_overrides(prog, overrides)
-    stats["overrides"] = len(overrides)
+    stats["overrides"] = len(hand_written)
     parts = []
     cur: list[str] = []
     cur_n = 0
@@ -194,7 +197,7 @@ def emit_module(prog: Program, prefix: str, out_dir: str, overrides: dict[int, O
         cur, cur_n = [], 0
 
     for fn in funcs:
-        if fn.entry in overrides:
+        if fn.entry in hand_written:
             continue
         fl = lifters[fn.entry]
         code = fl.lift()

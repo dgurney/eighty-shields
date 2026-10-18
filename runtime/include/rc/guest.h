@@ -67,6 +67,10 @@ struct Cpu {
 
 using HostFn = void (*)(Cpu&);
 
+// Return address pushed for host->guest calls. Never executed: the guest's
+// `ret` simply returns from the host call.
+inline constexpr uint32_t return_to_host = 0x7FFEFFF0;
+
 // Implemented by the runtime.
 void call_indirect(Cpu& c, uint32_t target);
 [[noreturn]] void trap(Cpu& c, uint32_t eip, const char* what);

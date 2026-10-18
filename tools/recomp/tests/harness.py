@@ -294,6 +294,7 @@ class Build:
         # For every translation unit, e.g. guest.h's host knobs.
         self.defines = [f"-D{d}" for d in defines]
         self.hand_written: dict[int, str] = {}  # set by lift
+        self.named: dict[int, str] = {}  # set by lift
 
     def log(self, msg: str):
         print(msg, file=sys.stderr, flush=True)
@@ -341,10 +342,13 @@ class Build:
 
     # -- lifting
 
-    def lift(self, code: bytes, snippets: list[Snippet], hand_written: dict[int, str] | None = None) -> dict[int, str]:
+    def lift(self, code: bytes, snippets: list[Snippet], hand_written: dict[int, str] | None = None,
+             named: dict[int, str] | None = None) -> dict[int, str]:
         """The lifted code of each snippet entry but those in `hand_written`
         (entry -> C++ name), which hand-written functions take the place of,
-        as in the game build (emit.emit_module)."""
+        as in the game build (emit.emit_module). The entries in `named` are
+        lifted under that name: the recompiled functions hand-written code
+        calls."""
         size = (len(code) + 0xFFF) & ~0xFFF
         mem = bytearray(code) + bytearray(size - len(code))
         img = Image(path="difftest", md5="", file_size=len(code), fnv1a=0, base=CODE_BASE, size=size,
@@ -358,7 +362,8 @@ class Build:
         for e in entries:
             prog.functions[e] = prog.build_function(e)
         self.hand_written = dict(hand_written or {})
-        mod = ModuleInfo(prog, "dt", self.hand_written)
+        self.named = dict(named or {})
+        mod = ModuleInfo(prog, "dt", self.named | self.hand_written)
         # The same diagnostics the game build writes to *_warnings.txt.
         warnings = list(prog.warnings) + [f"{fn.entry:08x}: {r}" for fn in prog.functions.values()
                                           for r in fn.trap_reasons]
@@ -385,8 +390,9 @@ class Build:
         civ3/; returns the executable."""
         entries = sorted(funcs)
         hand = sorted(self.hand_written.items())
+        lifted = {e: self.named.get(e, f"dt_{e:08x}") for e in entries}
         self.write_if_changed(os.path.join(self.dir, "dt_funcs.h"), "#pragma once\n#include \"rc/guest.h\"\n\n" +
-                              "".join(f"void dt_{e:08x}(rc::Cpu& c);\n" for e in entries) +
+                              "".join(f"void {lifted[e]}(rc::Cpu& c);\n" for e in entries) +
                               "".join(f"void {name}(rc::Cpu& c);\n" for _, name in hand))
         nparts = max(1, min(64, len(entries) // 400))
         parts: list[list[int]] = [[] for _ in range(nparts)]
@@ -398,7 +404,7 @@ class Build:
             srcs.append(self.write_if_changed(os.path.join(self.dir, f"dt_part_{k:03d}.cpp"), text))
         table = ["#include \"dt_funcs.h\"", "", "struct DifftestFn { uint32_t addr; rc::HostFn fn; };",
                  "extern const DifftestFn difftest_functions[] = {"]
-        table += [f"    {{0x{e:08x}u, {name}}}," for e, name in sorted([(e, f"dt_{e:08x}") for e in entries] + hand)]
+        table += [f"    {{0x{e:08x}u, {name}}}," for e, name in sorted(list(lifted.items()) + hand)]
         table += ["};", f"extern const uint32_t difftest_function_count = {len(entries) + len(hand)}u;", ""]
         srcs.append(self.write_if_changed(os.path.join(self.dir, "dt_table.cpp"), "\n".join(table)))
 
@@ -411,6 +417,7 @@ class Build:
         jobs.append((os.path.join(os.path.dirname(__file__), "driver.cpp"), drv_flags))
         for name in ("cpu.cpp", "log.cpp"):
             jobs.append((os.path.join(rt, "src", name), ["-std=c++20", "-O2", "-ffp-contract=off"] + inc))
+        hw_jobs = []
         if hand:
             if hand_written_sources is None:
                 civ3 = os.path.join(self.root, "civ3")
@@ -419,11 +426,21 @@ class Build:
             # As the game builds them (CMakeLists.txt).
             hw_flags = ["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-I",
                         os.path.join(self.root, "civ3", "include")] + inc
-            jobs += [(src, hw_flags) for src in hand_written_sources]
+            hw_jobs = [(src, hw_flags) for src in hand_written_sources]
         with ThreadPoolExecutor(self.jobs) as ex:
-            objs = [obj for obj, _ in ex.map(lambda job: self.compile_object(*job), jobs)]
+            objs = [obj for obj, _ in ex.map(lambda job: self.compile_object(*job), jobs + hw_jobs)]
+        # The hand-written objects in an archive: the linker takes the ones
+        # the table names, so a run that tests some of them does not need the
+        # recompiled functions the others call.
+        archive = []
+        if hw_jobs:
+            archive = [os.path.join(self.dir, "handwritten.a")]
+            if os.path.exists(archive[0]):
+                os.unlink(archive[0])
+            self.sh(["ar", "rcs", archive[0]] + objs[len(jobs):])
+            objs = objs[:len(jobs)]
         exe = os.path.join(self.dir, "difftest")
-        self.sh([self.cxx, "-o", exe] + objs + ["-L", self.uc_lib, "-l:libunicorn.so.2",
+        self.sh([self.cxx, "-o", exe] + objs + archive + ["-L", self.uc_lib, "-l:libunicorn.so.2",
                                                 f"-Wl,-rpath,{self.uc_lib}", "-lpthread", "-lm"])
         with open(os.path.join(self.dir, "code.bin"), "wb") as f:
             f.write(code_bin)

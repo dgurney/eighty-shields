@@ -389,6 +389,10 @@ def override(va: int, name: str = "helper") -> dict[int, Override]:
     return {va: Override(name, va, (), "eax")}
 
 
+def recompiled(va: int, name: str = "helper") -> dict[int, Override]:
+    return {va: Override(name, va, (), "eax", True)}
+
+
 class Overrides(unittest.TestCase):
     def test_no_body(self):
         # call HELPER; ret, and HELPER: ret, hand-written.
@@ -442,6 +446,30 @@ class Overrides(unittest.TestCase):
         with self.assertRaisesRegex(RecompileError, f"override helper: {TEXT + 1:08x} is not the entry"):
             emitted(prog, override(TEXT + 1))
 
+    def test_recompiled_keeps_body(self):
+        # call HELPER; ret, and HELPER: ret, which hand-written code calls.
+        prog = Program(image({TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: b"\xc3"}), metadata())
+        code = emitted(prog, recompiled(HELPER))
+        self.assertIn("RC_SYNC_OUT; ut_helper(c); RC_SYNC_IN;", code)
+        self.assertIn("void ut_helper(rc::Cpu& c);\n", code)
+        self.assertIn("void ut_helper(rc::Cpu& c) {", code)
+        self.assertIn(f"{{0x{HELPER:08x}u, ut_helper}},", code)
+        self.assertNotIn(f"ut_{HELPER:08x}", code)
+
+    def test_recompiled_refused(self):
+        # A recompiled function may share code, but it must return to its
+        # hand-written caller, without flags.
+        prog = Program(image({TEXT: call(TEXT, HELPER) + b"\x74\x00\xc3", HELPER: b"\x39\xd8\xc3"}), metadata())
+        with self.assertRaisesRegex(RecompileError, f"recompiled helper: {HELPER:08x} returns a result in the "
+                                                    "flags, which a hand-written caller cannot handle"):
+            emitted(prog, recompiled(HELPER))
+        prog = Program(image({TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: POP_RET}), metadata())
+        with self.assertRaisesRegex(RecompileError, f"recompiled helper: {HELPER:08x} does not always return"):
+            emitted(prog, recompiled(HELPER))
+        prog = Program(image({TEXT: call(TEXT, HELPER) + call(TEXT + 5, OTHER) + b"\xc3", HELPER: b"\x90\xc3",
+                              OTHER: jmp(OTHER, HELPER + 1)}), metadata())
+        self.assertIn("void ut_helper(rc::Cpu& c) {", emitted(prog, recompiled(HELPER)))
+
 
 class OverridesList(unittest.TestCase):
     def load(self, text: str, release: str = "steam") -> dict[int, Override]:
@@ -458,10 +486,16 @@ class OverridesList(unittest.TestCase):
                                            0x403000: Override("inlined", 0x403000, (), "eax")})
         self.assertEqual(list(self.load(text, "gog")), [0x402000])
 
+    def test_recompiled(self):
+        self.assertEqual(self.load("[_getptd]\nsteam = 0x401000\nrecompiled = true\n"),
+                         {0x401000: Override("_getptd", 0x401000, (), "eax", True)})
+
     def test_errors(self):
         for text, error in [("[00401000]\nsteam = 1\n", "not a C identifier"),
                             ("[f]\nsteam = 1\nsize = 4\n", "unknown keys size"),
                             ("[f]\nsteam = 1\nreturns = \"st0\"\n", "returns 'st0'"),
+                            ("[f]\nsteam = 1\nrecompiled = 1\n", "recompiled = 1, not true or false"),
+                            ("[f]\nsteam = 1\nrecompiled = true\nargs = []\n", "unknown keys args"),
                             ("[f]\nsteam = 1\n[g]\nsteam = 1\n", r"\[g\] and \[f\] are both 00000001")]:
             with self.subTest(error), self.assertRaisesRegex(RecompileError, error):
                 self.load(text)

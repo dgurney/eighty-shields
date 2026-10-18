@@ -21,10 +21,6 @@ uint32_t g_peb = 0;
 std::mutex g_exit_lock;
 std::vector<void (*)()> g_exit_fns;
 
-// Return address pushed for host->guest calls. Never executed: the guest's
-// `ret` simply returns from the host call.
-constexpr uint32_t kReturnToHost = 0x7FFEFFF0;
-
 void setup_peb() {
 	static std::once_flag once;
 	std::call_once(once, [] {
@@ -138,7 +134,7 @@ uint32_t guest_call(Cpu& c, uint32_t addr, std::initializer_list<uint32_t> args,
 		wr32(c.mem, c.esp, *it);
 	}
 	c.esp -= 4;
-	wr32(c.mem, c.esp, kReturnToHost);
+	wr32(c.mem, c.esp, return_to_host);
 	call_indirect(c, addr);
 	if (cc == CallConv::cdecl_) c.esp += 4 * static_cast<uint32_t>(args.size());
 	if (c.esp != saved_esp) {

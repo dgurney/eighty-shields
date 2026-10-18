@@ -61,7 +61,8 @@ every step, as OpenRCT2 did:
    one's address in each release). For those it emits no body, and a
    hand-written C++ function with the same ABI (`void civ3_<name>(rc::Cpu&)`,
    arguments on the guest stack) takes its place, for both direct and indirect
-   calls. The first ones are the C runtime's string and 64-bit helpers.
+   calls. The first ones are the C runtime's string and 64-bit helpers, and
+   `rand` and `srand`, which call recompiled code (`_getptd`) by name.
 2. **Typed views of guest memory.** Game structures (cities, units, leaders, the
    BIC rules data, ...) get C++ declarations laid out exactly like the original, so
    readable code can work with `City*` instead of offsets. The community's

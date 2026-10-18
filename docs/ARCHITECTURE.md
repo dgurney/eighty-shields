@@ -209,8 +209,18 @@ Hand-written code reads guest memory through `c.mem` (`civ3::ptr`,
 `civ3::addr`) and includes nothing but `rc/guest.h`, because it also runs
 in the tester, which has guest memory of its own and no HLE. A divide error
 goes through `civ3::divide_error`, which traps like a recompiled `div`.
-Calls from hand-written code back into recompiled functions are not
-supported yet (issue #23 adds them).
+
+Hand-written code calls recompiled functions by name, not by address, so
+that it builds for both releases: `civ3/overrides.toml` lists each one it
+calls with `recompiled = true`, and the recompiler emits that function's
+body under the name `civ3_<name>` (the dispatch table and recompiled
+callers use it too). `CIV3_RECOMPILED(_getptd)` declares it, and
+`civ3::call(c, civ3__getptd, {args})` pushes the arguments and a return
+address as the original's `call` does, calls it, and pops the arguments
+again. Recompiled code returns to its C++ caller, never to that address,
+so any value would do; it is `rc::guest_call`'s. The recompiler refuses a
+recompiled function that reads or returns flags, or does not always return
+to its caller.
 
 The recompiler refuses (with an error) an override that a function which
 only reads and writes the `Cpu` at its entry and return cannot implement:
@@ -243,6 +253,13 @@ across a page, and so does the host's C library. Neither the pushes of the
 original nor the arguments its `ret n` pops are written: the frame below the
 returning esp is dead. Game code that reads an uninitialised local could
 still see the difference; the golden master would show it.
+
+The C runtime's `rand` and `srand` are the first that call recompiled code.
+Their state is in the calling thread's data block, which the recompiled
+`_getptd` returns (and allocates on the thread's first call), so it stays
+in guest memory where the original keeps it (`docs/re/rand.md`). Their dead
+frame holds what the original's does, but for the return address of the
+call to `_getptd`.
 
 ## Display and presentation
 

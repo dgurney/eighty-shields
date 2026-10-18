@@ -362,6 +362,18 @@ PLANTED_OVERRIDES = [
 	c.eax = static_cast<uint32_t>(v);
 	c.edx = static_cast<uint32_t>(v >> 32);
 }"""),
+    ("rand", "keeps its state in host memory", """CIV3_RECOMPILED(_getptd);
+CIV3_CDECL(rand) {
+	static uint32_t state = 1;
+	civ3::call(c, civ3__getptd);
+	state = state * 214013u + 2531011u;
+	return state >> 16 & 0x7FFF;
+}"""),
+    ("srand", "returns the seed", """CIV3_RECOMPILED(_getptd);
+CIV3_CDECL(srand) {
+	rc::wr32(c.mem, civ3::call(c, civ3__getptd) + 0x14, A(0));
+	return A(0);
+}"""),
 ]
 
 
@@ -376,12 +388,12 @@ def check_override_bugs(b: Build) -> int:
     src = os.path.join(b.dir, "planted_overrides.cpp")
     b.write_if_changed(src, '#include "civ3/override.h"\n\n#include <cstring>\n\n' +
                        "\n\n".join(code for _, _, code in PLANTED_OVERRIDES) + "\n")
-    tests, hand_written = generate(game, random.Random(1), names=[n for n, _, _ in PLANTED_OVERRIDES])
+    tests, hand_written, named = generate(game, random.Random(1), names=[n for n, _, _ in PLANTED_OVERRIDES])
     for k, t in enumerate(tests):
         t.tid = k
     snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
     code_bin = b.assemble(snippets)
-    funcs = b.lift(code_bin, snippets, resolve(hand_written, snippets))
+    funcs = b.lift(code_bin, snippets, resolve(hand_written, snippets), resolve(named, snippets))
     res = parse(b.run(b.compile(code_bin, funcs, [src]), tests, 4, 1))[3]
     bad = 0
     for name, bug, _ in PLANTED_OVERRIDES:

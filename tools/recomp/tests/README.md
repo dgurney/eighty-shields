@@ -238,7 +238,15 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   values, divisors including 0, ±1 and INT64_MIN, shift counts from 0 to
   255): the first states of each test go through the edge cases, the
   others are random. States in which the original traps (#DE on a zero
-  divisor) must trap the same way.
+  divisor) must trap the same way. A recompiled function that hand-written
+  code calls (`recompiled = true`) is copied like the others and lifted under
+  its name. What the copies would need the rest of the process for is
+  stubbed on both sides: the Win32 functions they import (through their
+  relocated IAT slots) and the game functions of `gen_overrides.STUBS`, by
+  entry per release (the C runtime's `calloc`, whose heap is set up at
+  startup, and `_amsg_exit`). The stubs keep one thread's TLS slot, last
+  error and id. The slot is either empty, so that the C runtime allocates
+  the thread's data block on the first call, or holds a block.
 
 ## Unit tests
 

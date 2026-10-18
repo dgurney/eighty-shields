@@ -8,6 +8,10 @@
 // return address at esp), reads stack arguments with A(i) and returns the
 // result; the wrapper sets it and pops what the original's `ret` pops.
 //
+// Recompiled functions that the code calls are named in overrides.toml too
+// (`recompiled = true`), so that their name does not depend on the release:
+// CIV3_RECOMPILED declares one, and civ3::call calls it.
+//
 // The code runs in the tester's driver too (tools/recomp/tests), which has
 // guest memory of its own and none of the HLE: guest memory is `c.mem`, never
 // rc::mem(), and only rc/guest.h is available.
@@ -17,6 +21,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <initializer_list>
 
 namespace civ3 {
 
@@ -40,6 +45,25 @@ inline uint32_t addr(const rc::Cpu& c, const void* p) {
 	rc::trap(c, rc::rd32(c.mem, c.esp), what);
 }
 
+// Calls `fn` as the original's `call` would: `args` pushed right to left,
+// then rc::return_to_host. Afterwards they are popped, whether the callee
+// popped them (stdcall) or not (cdecl), without rc::guest_call's check that
+// it popped the right number. Returns eax; `fn` keeps ebx, esi, edi and ebp,
+// as the original's callee does.
+inline uint32_t call(rc::Cpu& c, rc::HostFn fn, std::initializer_list<uint32_t> args = {}) {
+	const uint32_t esp = c.esp;
+	for (auto it = args.end(); it != args.begin();) {
+		--it;
+		c.esp -= 4;
+		rc::wr32(c.mem, c.esp, *it);
+	}
+	c.esp -= 4;
+	rc::wr32(c.mem, c.esp, rc::return_to_host);
+	fn(c);
+	c.esp = esp;
+	return c.eax;
+}
+
 } // namespace civ3
 
 #define A(i) ::civ3::arg(c, (i))
@@ -47,6 +71,9 @@ inline uint32_t addr(const rc::Cpu& c, const void* p) {
 
 #define CIV3_CAT2(a, b) a##b
 #define CIV3_CAT(a, b) CIV3_CAT2(a, b)
+
+// Declares the recompiled function overrides.toml names `name`, for civ3::call.
+#define CIV3_RECOMPILED(name) void CIV3_CAT(civ3_, name)(::rc::Cpu & c)
 
 // cdecl, result in eax: the caller pops the arguments.
 #define CIV3_CDECL(name)                                          \
