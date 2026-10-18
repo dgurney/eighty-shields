@@ -4,11 +4,13 @@ A native port of **Sid Meier's Civilization III Complete** (Conquests 1.22, Stea
 with a modern engine: any resolution, HiDPI scaling, a Vulkan presentation path,
 uncapped or vsynced frame rates, windowed or fullscreen play, and a new audio engine.
 
-The game itself is not rewritten. The original game code is **statically
+The game itself is not fully rewritten at this time. The original game code is **statically
 recompiled** from your copy of `Civ3Conquests.exe` and `jgl.dll` into C++, so every
-rule, AI decision and quirk behaves exactly like the original. Only the platform
-underneath (Windows, DirectSound, Bink, GDI) is replaced. See
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+rule, AI decision and quirk behaves exactly like the original.
+
+It is the eventual goal of the project to be exclusively readable source code.
+
+Current architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Status
 
