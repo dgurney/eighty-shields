@@ -201,11 +201,13 @@ def collect(game_dir: str):
     return out
 
 
-def function_info(img, fn, ch: Checker):
+def function_info(img, fn, ch: Checker, relocate=None):
     """(lo, bytes, branches{offset: (opcode, target)}, has_x87, globals, entry
     problem or None) for a copy of a simple function, or None if it cannot be
     copied. The branches are the calls and tail jumps, with their opcode bytes
-    before the 32-bit offset."""
+    before the 32-bit offset. `relocate(img, instruction, bytes)` gives an
+    instruction's bytes in the copy and the initial values of the globals it
+    relocated; by default absolute memory operands move to the ABS region."""
     lo = min(fn.blocks)
     hi = max(b.insns[-1].next for b in fn.blocks.values() if b.insns)
     if hi - lo > MAX_BYTES:
@@ -228,13 +230,17 @@ def function_info(img, fn, ch: Checker):
                 branches[off] = (bytes(raw[off:off + n]), ins.i.near_branch_target)
                 continue
             old = bytes(raw[off:off + ins.len])
-            new = relocate_absolute(old)
+            if relocate:
+                new, init = relocate(img, ins.i, old)
+                globals_.update(init)
+            else:
+                new = relocate_absolute(old)
+                if new != old:
+                    mo = mem_op(ins.i)
+                    if img.contains(mo.disp):
+                        globals_[ABS + (mo.disp & 0xFFFF)] = img.read(mo.disp, max(mo.size, 4))
             if len(new) != ins.len:
                 return None
-            if new != old:
-                mo = mem_op(ins.i)
-                if img.contains(mo.disp):
-                    globals_[ABS + (mo.disp & 0xFFFF)] = img.read(mo.disp, max(mo.size, 4))
             raw[off:off + ins.len] = new
     return lo, bytes(raw), branches, has_x87, globals_, entry_problem(fn, ch)
 

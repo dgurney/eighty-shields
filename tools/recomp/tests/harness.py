@@ -384,10 +384,13 @@ class Build:
 
     # -- compilation
 
-    def compile(self, code_bin: bytes, funcs: dict[int, str], hand_written_sources: list[str] | None = None) -> str:
+    def compile(self, code_bin: bytes, funcs: dict[int, str], hand_written_sources: list[str] | None = None,
+                names_header: str = "") -> str:
         """Compiles the lifted functions and the driver, and with hand-written
         functions (lift) the sources that define them, by default all of
-        civ3/; returns the executable."""
+        civ3/ and the test-only ones (tests/overrides), with `names_header`
+        as their civ3_names.h (gen_overrides.generate); returns the
+        executable."""
         entries = sorted(funcs)
         hand = sorted(self.hand_written.items())
         lifted = {e: self.named.get(e, f"dt_{e:08x}") for e in entries}
@@ -420,18 +423,22 @@ class Build:
         hw_jobs = []
         if hand:
             if hand_written_sources is None:
-                civ3 = os.path.join(self.root, "civ3")
-                hand_written_sources = sorted(os.path.join(d, f) for d, _, fs in os.walk(civ3) for f in fs
-                                              if f.endswith(".cpp"))
-            # As the game builds them (CMakeLists.txt).
-            hw_flags = ["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-I",
+                hand_written_sources = sorted(os.path.join(d, f) for top in (
+                    os.path.join(self.root, "civ3"), os.path.join(os.path.dirname(__file__), "overrides"))
+                    for d, _, fs in os.walk(top) for f in fs if f.endswith(".cpp"))
+            self.write_if_changed(os.path.join(self.dir, "civ3_names.h"), names_header)
+            # As the game builds them (CMakeLists.txt), but each function in
+            # a section of its own (below).
+            hw_flags = ["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-ffunction-sections", "-I",
                         os.path.join(self.root, "civ3", "include")] + inc
             hw_jobs = [(src, hw_flags) for src in hand_written_sources]
         with ThreadPoolExecutor(self.jobs) as ex:
             objs = [obj for obj, _ in ex.map(lambda job: self.compile_object(*job), jobs + hw_jobs)]
         # The hand-written objects in an archive: the linker takes the ones
-        # the table names, so a run that tests some of them does not need the
-        # recompiled functions the others call.
+        # the table names, and drops the functions in them that nothing
+        # calls (--gc-sections), so a run that tests some of them (--filter)
+        # does not need the recompiled functions the others call, even those
+        # in the same source file.
         archive = []
         if hw_jobs:
             archive = [os.path.join(self.dir, "handwritten.a")]
@@ -440,8 +447,9 @@ class Build:
             self.sh(["ar", "rcs", archive[0]] + objs[len(jobs):])
             objs = objs[:len(jobs)]
         exe = os.path.join(self.dir, "difftest")
-        self.sh([self.cxx, "-o", exe] + objs + archive + ["-L", self.uc_lib, "-l:libunicorn.so.2",
-                                                f"-Wl,-rpath,{self.uc_lib}", "-lpthread", "-lm"])
+        self.sh([self.cxx, "-o", exe] + objs + archive + ["-Wl,--gc-sections", "-L", self.uc_lib,
+                                                          "-l:libunicorn.so.2", f"-Wl,-rpath,{self.uc_lib}",
+                                                          "-lpthread", "-lm"])
         with open(os.path.join(self.dir, "code.bin"), "wb") as f:
             f.write(code_bin)
         return exe

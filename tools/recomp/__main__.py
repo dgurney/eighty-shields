@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 
@@ -38,9 +39,15 @@ def main(argv=None) -> int:
     try:
         prog = Program(img, metadata)
         prog.discover()
-        ovr = overrides.load(args.overrides, metadata_for(img)[0]) if args.overrides else {}
+        release = metadata_for(img)[0]
+        ovr = overrides.load(args.overrides, release) if args.overrides else {}
         t1 = time.time()
         stats = emit_module(prog, args.prefix, args.out, ovr)
+        if args.overrides:
+            # The named globals and imports that hand-written code uses.
+            names = overrides.names(args.overrides, release, img)
+            with open(os.path.join(args.out, f"{args.prefix}_names.h"), "w") as f:
+                f.write(overrides.header(names, f"{os.path.basename(args.overrides)}, {release} release"))
     except RecompileError as e:
         print(f"error: {args.input}: {e}", file=sys.stderr)
         return 1

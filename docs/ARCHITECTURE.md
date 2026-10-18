@@ -222,6 +222,55 @@ so any value would do; it is `rc::guest_call`'s. The recompiler refuses a
 recompiled function that reads or returns flags, or does not always return
 to its caller.
 
+Game globals have other addresses in the two releases, so they have names
+too: `[globals]` in `civ3/overrides.toml` gives each its address in each
+release (a release without one has no key, like an inlined function), and
+the recompiler writes the release's addresses to `civ3_names.h` in its
+output, which `override.h` includes, as `civ3::globals::<name>`. The code
+reads and writes them in guest memory like any other address (this and
+the examples below are from the tester's test-only overrides,
+`tools/recomp/tests/overrides/`, whose names are in the tester's
+`civ3_names.h` only):
+
+```cpp
+const uint32_t handler = rc::rd32(c.mem, civ3::globals::_pnhHeap);
+```
+
+Unlike a function a release inlined, which simply keeps no override there,
+a global a release lacks has no constant in that release's `civ3_names.h`,
+so code that uses it does not compile for that release. The recompiler
+refuses a global outside the image's data.
+
+Callbacks, function tables and virtual calls hold guest addresses, which
+`civ3::call_indirect(c, target, {args})` calls as the original's `call eax`
+or `call [mem]` does: through `rc::call_indirect`, which reaches recompiled
+and hand-written functions and the HLE's thunks alike, with the arguments
+and a return address pushed and then popped as `civ3::call` does.
+`civ3::call_thiscall(c, target, self, {args})` sets ecx first, and
+`civ3::call_virtual(c, self, slot, {args})` calls the method at byte offset
+`slot` of the vtable `self` starts with.
+
+Win32 imports are called the same way, through the import table, as the
+original's `call [import]` is: `[imports]` lists them by DLL, the
+recompiler finds each one's IAT slot in the release's import table
+(`civ3::imports::<name>`; both releases import the same functions, so one
+that is missing is an error), and `civ3::call_import(c, civ3::imports::LeaveCriticalSection, {lock})`
+calls what the slot holds, the HLE's implementation in the game. The
+hand-written code never calls the HLE directly, as the tester has none.
+
+In the tester, the same names resolve to the tester's places: it relocates
+the copied original's references to game data (absolute operands, tables
+and addresses taken as immediates) into its ABS region, compiles the
+hand-written side with a `civ3_names.h` of the relocated addresses, and
+puts its stubs' entries in the relocated IAT slots. Its stubs and the
+callbacks that states point to record every call (the function, ecx for
+thiscall ones and the stack arguments) in a log in guest memory, which both
+sides compare, so a callback called with other arguments or more often, or
+an import called with another handle, fails
+(`tools/recomp/tests/README.md`, `overrides`). Functions that use parts of
+the mechanism that no hand-written game function uses yet have test-only
+overrides there, built into the tester only.
+
 The recompiler refuses (with an error) an override that a function which
 only reads and writes the `Cpu` at its entry and return cannot implement:
 one that reads flags on entry or returns a result in them (`analyze_flags`),

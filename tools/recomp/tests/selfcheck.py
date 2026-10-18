@@ -374,33 +374,84 @@ CIV3_CDECL(srand) {
 	rc::wr32(c.mem, civ3::call(c, civ3__getptd) + 0x14, A(0));
 	return A(0);
 }"""),
+    # The test-only ones (tests/overrides), which the call log catches.
+    ("_callnewh", "passes the handler another size", """CIV3_CDECL(_callnewh) {
+	const uint32_t handler = rc::rd32(c.mem, civ3::globals::_pnhHeap);
+	return handler && civ3::call_indirect(c, handler, {A(0) + 1}) ? 1 : 0;
+}"""),
+    ("virtual_c8_is_10", "calls the method twice", """CIV3_CDECL(virtual_c8_is_10) {
+	const uint32_t r = civ3::call_virtual(c, c.ecx, 0xC8);
+	civ3::call_virtual(c, c.ecx, 0xC8);
+	return (r & 0xFFFFFF00u) | (r == 10);
+}"""),
+    ("virtual_c8_is_10", "passes the vtable as this", """CIV3_CDECL(virtual_c8_is_10) {
+	const uint32_t vtable = rc::rd32(c.mem, c.ecx);
+	const uint32_t r = civ3::call_thiscall(c, rc::rd32(c.mem, vtable + 0xC8), vtable);
+	return (r & 0xFFFFFF00u) | (r == 10);
+}"""),
+    ("dplay_cancel_connect", "swaps the method's arguments", """CIV3_CDECL(dplay_cancel_connect) {
+	const uint32_t peer = rc::rd32(c.mem, civ3::globals::dplay_peer);
+	return civ3::call_indirect(c, rc::rd32(c.mem, rc::rd32(c.mem, peer) + 0x14), {peer, 1, 0});
+}"""),
+    ("dplay_cancel_connect", "reads another global", """CIV3_CDECL(dplay_cancel_connect) {
+	const uint32_t peer = rc::rd32(c.mem, civ3::globals::dplay_other);
+	return civ3::call_indirect(c, rc::rd32(c.mem, rc::rd32(c.mem, peer) + 0x14), {peer, 0, 1});
+}"""),
+    ("_mtinitlocks", "initializes the heap lock before the exit lock", """CIV3_CDECL(_mtinitlocks) {
+	uint32_t r = 0;
+	for (const uint32_t lock : {0x11u, 9u, 0xDu, 1u})
+		r = civ3::call_import(c, civ3::imports::InitializeCriticalSection,
+		                      {rc::rd32(c.mem, civ3::globals::_locktable + 4 * lock)});
+	return r;
+}"""),
+    ("_unlock_fhandle", "leaves the lock of the block's first handle", """CIV3_CDECL(_unlock_fhandle) {
+	const uint32_t entries = rc::rd32(c.mem, civ3::globals::__pioinfo + 4 * (static_cast<int32_t>(A(0)) >> 5));
+	return civ3::call_import(c, civ3::imports::LeaveCriticalSection, {entries + 0xC});
+}"""),
+    ("_unlock_fhandle", "returns 0, not the import's result", """CIV3_CDECL(_unlock_fhandle) {
+	const uint32_t fh = A(0);
+	const uint32_t entries = rc::rd32(c.mem, civ3::globals::__pioinfo + 4 * (static_cast<int32_t>(fh) >> 5));
+	civ3::call_import(c, civ3::imports::LeaveCriticalSection, {entries + (fh & 31) * 0x24 + 0xC});
+	return 0;
+}"""),
 ]
 
 
 def check_override_bugs(b: Build) -> int:
     """The overrides suite (gen_overrides) passes the recompiled originals and
-    fails each hand-written function with a planted bug."""
+    fails each hand-written function with a planted bug. A function with
+    several bugs is built once for each, in rounds."""
     from .gen_overrides import generate, resolve
 
     game = os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_steam"))
     if not os.path.isdir(os.path.join(game, "Conquests")):
         return report(False, "overrides suite with planted bugs", f"no game install at {game} (set CIV3_DIR)")
-    src = os.path.join(b.dir, "planted_overrides.cpp")
-    b.write_if_changed(src, '#include "civ3/override.h"\n\n#include <cstring>\n\n' +
-                       "\n\n".join(code for _, _, code in PLANTED_OVERRIDES) + "\n")
-    tests, hand_written, named = generate(game, random.Random(1), names=[n for n, _, _ in PLANTED_OVERRIDES])
-    for k, t in enumerate(tests):
-        t.tid = k
-    snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
-    code_bin = b.assemble(snippets)
-    funcs = b.lift(code_bin, snippets, resolve(hand_written, snippets), resolve(named, snippets))
-    res = parse(b.run(b.compile(code_bin, funcs, [src]), tests, 4, 1))[3]
+    all_tests, hand_written, named, header = generate(game, random.Random(1),
+                                                      names=sorted({n for n, _, _ in PLANTED_OVERRIDES}))
+    rounds: list[list[tuple[str, str, str]]] = []
+    for planted in PLANTED_OVERRIDES:
+        r = next((r for r in rounds if all(planted[0] != n for n, _, _ in r)), None)
+        if r is None:
+            rounds.append(r := [])
+        r.append(planted)
     bad = 0
-    for name, bug, _ in PLANTED_OVERRIDES:
-        hand, ref = [t for t in tests if t.group == f"override {name}"]
-        got = (res[hand.tid][1], res[ref.tid][1])
-        bad += report(got[0] > 0 and got[1] == 0, f"overrides suite, {name} {bug}",
-                      f"failing states: hand-written {got[0]}, recompiled {got[1]}")
+    for planted in rounds:
+        src = os.path.join(b.dir, "planted_overrides.cpp")
+        b.write_if_changed(src, '#include "civ3/override.h"\n\n#include <cstring>\n\n' +
+                           "\n\n".join(code for _, _, code in planted) + "\n")
+        groups = {f"override {name}" for name, _, _ in planted}
+        tests = [t for t in all_tests if t.group in groups]
+        for k, t in enumerate(tests):
+            t.tid = k
+        snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
+        code_bin = b.assemble(snippets)
+        funcs = b.lift(code_bin, snippets, resolve(hand_written, snippets), resolve(named, snippets))
+        res = parse(b.run(b.compile(code_bin, funcs, [src], header), tests, 4, 1))[3]
+        for name, bug, _ in planted:
+            hand, ref = [t for t in tests if t.group == f"override {name}"]
+            got = (res[hand.tid][1], res[ref.tid][1])
+            bad += report(got[0] > 0 and got[1] == 0, f"overrides suite, {name} {bug}",
+                          f"failing states: hand-written {got[0]}, recompiled {got[1]}")
     return bad
 
 

@@ -159,10 +159,14 @@ flags, flag returns not passed on to tail-jump targets, entry flags not
 passed on through calls), that the `overrides` suite fails hand-written
 functions with planted bugs (an off-by-one, a missed `ret n`, a clobbered
 callee-saved register, signed byte compares, a shift count masked to 6
-bits, no trap on a zero divisor, a read past the terminator) while their
-recompiled originals pass, and the static checks below on small programs
-with known answers. The planted-bug check needs the game, from `CIV3_DIR`
-or `game_steam/`.
+bits, no trap on a zero divisor, a read past the terminator, and in the
+test-only overrides a callback called with another argument or twice, a
+virtual method called with another `this`, a COM method with its arguments
+swapped, another global read, imports called in another order or with
+another lock, and an import's result dropped) while their recompiled
+originals pass, and the static checks below on small programs with known
+answers. The planted-bug check needs the game, from `CIV3_DIR` or
+`game_steam/`.
 
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs,overrides`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
@@ -242,11 +246,49 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   code calls (`recompiled = true`) is copied like the others and lifted under
   its name. What the copies would need the rest of the process for is
   stubbed on both sides: the Win32 functions they import (through their
-  relocated IAT slots) and the game functions of `gen_overrides.STUBS`, by
-  entry per release (the C runtime's `calloc`, whose heap is set up at
-  startup, and `_amsg_exit`). The stubs keep one thread's TLS slot, last
+  relocated IAT slots, whether a copy calls through the slot or loads it
+  into a register first) and the game functions of `gen_overrides.STUBS`,
+  by entry per release (the C runtime's `calloc`, whose heap is set up at
+  startup, and `_amsg_exit`); hand-written code that calls one of those
+  (`recompiled = true`) calls its stub. The stubs keep one thread's TLS slot, last
   error and id. The slot is either empty, so that the C runtime allocates
   the thread's data block on the first call, or holds a block.
+
+  The copies' references to game data are relocated into the ABS region,
+  a global at A to ABS + (A & 0xFFFF): absolute memory operands, tables
+  indexed by registers and addresses taken as 32-bit immediates, wherever
+  they point into a section of the image that is not code. The hand-written
+  side is compiled with a `civ3_names.h` of the relocated places
+  (`civ3::globals`, and in `civ3::imports` the relocated IAT slots), so both
+  sides use the same memory. Places that overlap there must be the same
+  memory in the game: an absolute operand reaches as far as its size, a
+  table as far as its named global's `size`, and a test whose copies'
+  references, or a `civ3_names.h` whose names, overlap otherwise is
+  refused. An entry's `globals`
+  sets named globals in every state to a value of a kind, like an
+  argument. The import stubs (`IMPORT_STUBS`, by name, and
+  `TEST_IMPORT_STUBS`, which replace some of them for one override's tests)
+  and the callbacks that arguments and globals point to (`CALLBACKS`, by
+  calling convention: `callback:<name>`, `callback-or-null:<name>`, and
+  `object:<name>@<offset>` for an object whose vtable has it at that offset)
+  are guest functions that append each call to a call log in the data
+  region: a tag for the function, ecx for thiscall ones and the stack
+  arguments, with the number of calls and a hash of all of them. The log is
+  memory, so both sides compare it: a callback called with other arguments,
+  another `this` or more often, or an import called with another handle,
+  fails the state. Callbacks, and stubs that need to, return the next value
+  of a queue of results that the first states start with edge values (0, 1,
+  10, 0xFFFF, -1, INT_MIN). Indirect calls in the copies reach whatever the
+  state points them to; indirect jumps (switch tables, tail jumps through
+  pointers) are refused.
+
+  The test-only overrides of `tests/overrides/overrides.toml`, with sources
+  beside it, are tested the same way but built into the tester only: small
+  game functions that use parts of the mechanism no hand-written game
+  function uses yet (a global holding a callback, a COM call through a
+  global's vtable, a thiscall virtual call, an import with a pointer into a
+  table global, an import called through a register). A function with a hand-written game override has no
+  test-only one; the suite refuses one in both lists.
 
 ## Unit tests
 
@@ -259,8 +301,11 @@ returns, `__except` blocks, catch continuations), returns past the caller
 (which `ret`s return far and which calls they can leave), the recompiler's
 diagnostics (warnings and metadata errors), the checks on flags passed
 between functions, and hand-written functions (what is emitted for them,
-which ones the recompiler refuses, and the errors in `civ3/overrides.toml`
-it reports) on small synthetic images; it needs no game files or toolchain.
+which ones the recompiler refuses, the errors in `civ3/overrides.toml` it
+reports, and the named globals and imports it resolves per release, and
+the `overrides` suite's checks of the argument kinds, of the test-only
+list and of relocated places) on small synthetic images; it needs no game
+files or toolchain.
 
 ## Static checks
 

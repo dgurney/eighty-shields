@@ -8,19 +8,29 @@ body: its name is `<prefix>_<name>`, which direct calls, tail jumps and the
 dispatch table (and so rc::call_indirect) reach, and civ3/ defines it.
 An entry with `recompiled = true` is a recompiled function that hand-written
 code calls: it keeps its body, under the name `<prefix>_<name>`.
+
+Two tables are not functions: [globals] names game globals, with their
+address in each release (and the size of a table, for the tester), and
+[imports] names the Win32 functions that hand-written code calls through
+the import table, by DLL. names() resolves both for one release, and
+header() writes them as the constants of `civ3::globals` and
+`civ3::imports` (civ3/include/civ3/override.h).
 """
 
 from __future__ import annotations
 
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .cfg import Program, RecompileError
 
 # Results visible to the caller besides esp and the callee-saved registers:
 # eax, or edx:eax for 64-bit results.
 RETURNS = ("eax", "edx:eax")
+RELEASES = ("steam", "gog")
+# Tables of overrides.toml that are not functions.
+RESERVED = ("globals", "imports")
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
@@ -31,16 +41,77 @@ class Override:
     args: tuple[str, ...]  # the tester's argument kinds (tests/gen_overrides.py)
     returns: str
     recompiled: bool = False  # called by hand-written code, not hand-written
+    # The named globals the tester sets in its states, with their kinds
+    # (tests/gen_overrides.py), in the order overrides.toml lists them.
+    globals: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class Names:
+    """The named globals and imports of one release: their addresses, and
+    for an import its IAT slot's."""
+    globals: dict[str, int]
+    imports: dict[str, tuple[str, int]]  # name -> (DLL as the image names it, IAT slot)
+    # The bytes of the globals that are more than a dword (tables), which
+    # the tester keeps apart from the other relocated globals.
+    sizes: dict[str, int] = field(default_factory=dict)
+
+
+def _read(path: str) -> dict:
+    with open(path, "rb") as f:
+        return tomllib.load(f)
+
+
+def _globals(path: str, table: dict) -> dict[str, dict]:
+    """[globals]: name -> {release: address, "size": bytes}, checked."""
+    out = {}
+    spec = table.get("globals", {})
+    if not isinstance(spec, dict):
+        raise RecompileError(f"{path}: [globals] is not a table")
+    for name, where in spec.items():
+        if not _NAME.fullmatch(name) or not isinstance(where, dict):
+            raise RecompileError(f"{path}: global {name} is not a C identifier with a table of addresses")
+        unknown = set(where) - {*RELEASES, "size"}
+        if unknown:
+            raise RecompileError(f"{path}: global {name} has unknown keys {', '.join(sorted(unknown))}")
+        for rel, a in where.items():
+            if not isinstance(a, int) or isinstance(a, bool) or not 0 < a < 1 << 32:
+                what = "a size" if rel == "size" else "an address"
+                raise RecompileError(f"{path}: global {name} has {rel} = {a!r}, not {what}")
+        out[name] = {"size": 4} | where
+    return out
+
+
+def _imports(path: str, table: dict) -> dict[str, str]:
+    """[imports]: function name -> DLL (lower case, without .dll), checked."""
+    out: dict[str, str] = {}
+    spec = table.get("imports", {})
+    if not isinstance(spec, dict):
+        raise RecompileError(f"{path}: [imports] is not a table")
+    for dll, names in spec.items():
+        if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+            raise RecompileError(f"{path}: imports from {dll} are not a list of names")
+        for n in names:
+            if not _NAME.fullmatch(n):
+                raise RecompileError(f"{path}: import {dll}!{n} is not a C identifier")
+            # One namespace for all DLLs, as Win32's names are unique.
+            if n in out:
+                raise RecompileError(f"{path}: import {n} is listed twice")
+            out[n] = dll.lower().removesuffix(".dll")
+    return out
 
 
 def load(path: str, release: str) -> dict[int, Override]:
     """The overrides of one release, by entry. A function a release does not
     have (one its compiler inlined) has no address for it and is not
     overridden there."""
-    with open(path, "rb") as f:
-        table = tomllib.load(f)
+    table = _read(path)
+    named_globals = _globals(path, table)
+    _imports(path, table)
     out: dict[int, Override] = {}
     for name, spec in table.items():
+        if name in RESERVED:
+            continue
         # A name like `0066b520` would be the generated name of a function.
         if not isinstance(spec, dict) or not _NAME.fullmatch(name) or re.fullmatch(r"[0-9a-f]{8}", name):
             raise RecompileError(f"{path}: [{name}] is not a C identifier with a table of keys")
@@ -48,19 +119,67 @@ def load(path: str, release: str) -> dict[int, Override]:
         if recompiled is not True and recompiled is not False:
             raise RecompileError(f"{path}: [{name}] has recompiled = {recompiled!r}, not true or false")
         # A recompiled function is not called by the tester.
-        unknown = set(spec) - {"steam", "gog", "recompiled"} - (set() if recompiled else {"args", "returns"})
+        unknown = set(spec) - {*RELEASES, "recompiled"} - (set() if recompiled else {"args", "returns", "globals"})
         if unknown:
             raise RecompileError(f"{path}: [{name}] has unknown keys {', '.join(sorted(unknown))}")
         returns = spec.get("returns", "eax")
         if returns not in RETURNS:
             raise RecompileError(f"{path}: [{name}] returns {returns!r}, not one of {', '.join(RETURNS)}")
+        sets = spec.get("globals", {})
+        if not isinstance(sets, dict) or not all(isinstance(k, str) for k in sets.values()):
+            raise RecompileError(f"{path}: [{name}] has globals = {sets!r}, not a table of kinds")
         entry = spec.get(release)
+        for g in sets:
+            if g not in named_globals:
+                raise RecompileError(f"{path}: [{name}] sets global {g}, which [globals] does not list")
+            # A function the release has can only use globals it has.
+            if entry is not None and release not in named_globals[g]:
+                raise RecompileError(f"{path}: [{name}] sets global {g}, which has no {release} address")
         if entry is None:
             continue
         if entry in out:
             raise RecompileError(f"{path}: [{name}] and [{out[entry].name}] are both {entry:08x}")
-        out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled)
+        out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled, tuple(sets.items()))
     return out
+
+
+def names(path: str, release: str, img) -> Names:
+    """The named globals and imports of `img` (pe.Image), of `release`. A
+    global the release does not have is left out, as an override is. Each
+    global the release has must be data of the image, and every import must
+    be in its import table: both releases import the same Win32 functions,
+    so a missing one is a mistake in overrides.toml (a misspelt name or
+    another DLL)."""
+    table = _read(path)
+    named = {n: where for n, where in _globals(path, table).items() if release in where}
+    for n, where in named.items():
+        a = where[release]
+        sec = img.section_of(a)
+        if sec is None or sec.executable or img.section_of(a + where["size"] - 1) is not sec:
+            raise RecompileError(f"{path}: global {n} at {a:08x} ({release}) is not data of the image")
+    slots = {}
+    for imp in img.imports:
+        slots.setdefault((imp.dll.lower().removesuffix(".dll"), imp.name), imp)
+    im = {}
+    for n, dll in _imports(path, table).items():
+        imp = slots.get((dll, n))
+        if imp is None:
+            raise RecompileError(f"{path}: import {dll}!{n} is not in the {release} release's import table")
+        im[n] = (imp.dll, imp.iat)
+    return Names({n: where[release] for n, where in named.items()}, im,
+                 {n: where["size"] for n, where in named.items() if where["size"] != 4})
+
+
+def header(names: Names, what: str) -> str:
+    """The C++ header with `names`' constants (civ3/include/civ3/override.h
+    includes it as civ3_names.h). `what` says where they come from."""
+    out = [f"// Generated by tools/recomp: {what}. Do not edit.", "#pragma once", "", "#include <cstdint>", "",
+           "namespace civ3::globals {"]
+    out += [f"inline constexpr uint32_t {n} = 0x{a:08x}u;" for n, a in sorted(names.globals.items())]
+    out += ["} // namespace civ3::globals", "", "// The IAT slots of the imports.", "namespace civ3::imports {"]
+    out += [f"inline constexpr uint32_t {n} = 0x{a:08x}u; // {dll}" for n, (dll, a) in sorted(names.imports.items())]
+    out += ["} // namespace civ3::imports", ""]
+    return "\n".join(out)
 
 
 def check(prog: Program, overrides: dict[int, Override]):

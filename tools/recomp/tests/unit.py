@@ -13,7 +13,7 @@ import unittest
 
 from ..cfg import Program, RecompileError
 from ..emit import emit_module
-from ..overrides import Override, load as load_overrides
+from ..overrides import Names, Override, header as names_header, load as load_overrides, names as load_names
 from ..pe import Image, Import, Section
 from ..stack import StackDepths
 
@@ -499,6 +499,126 @@ class OverridesList(unittest.TestCase):
                             ("[f]\nsteam = 1\n[g]\nsteam = 1\n", r"\[g\] and \[f\] are both 00000001")]:
             with self.subTest(error), self.assertRaisesRegex(RecompileError, error):
                 self.load(text)
+
+    # Addresses in the data page of image(), for names().
+    GLOBALS = (f'[globals]\nmode = {{ steam = {DATA + 0x10:#x}, gog = {DATA + 0x20:#x} }}\n'
+               f'steam_only = {{ steam = {DATA + 0x30:#x}, size = 0x40 }}\n')
+    IMPORTS = '[imports]\nkernel32 = ["TlsGetValue"]\n"USER32.dll" = ["MessageBoxA"]\n'
+    NAMED_IMPORTS = [Import("KERNEL32.dll", "TlsGetValue", DATA + 0x800), Import("KERNEL32.dll", "TlsSetValue",
+                                                                                 DATA + 0x804),
+                     Import("USER32.dll", "MessageBoxA", DATA + 0x900)]
+
+    def names(self, text: str, release: str, imports: list[Import] = NAMED_IMPORTS) -> Names:
+        img = image({})
+        img.imports = imports
+        with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as f:
+            f.write(text)
+        try:
+            return load_names(f.name, release, img)
+        finally:
+            os.unlink(f.name)
+
+    def test_globals_set(self):
+        # The tester sets a function's globals; the tables are not functions.
+        text = self.GLOBALS + self.IMPORTS + '[f]\nsteam = 0x401000\nglobals = { mode = "int32" }\n'
+        self.assertEqual(self.load(text), {0x401000: Override("f", 0x401000, (), "eax", False,
+                                                              (("mode", "int32"),))})
+        # A function GOG lacks may set a global GOG lacks.
+        self.assertEqual(self.load(text + '[g]\nsteam = 0x402000\nglobals = { steam_only = "int32" }\n', "gog"),
+                         {})
+
+    def test_names_per_release(self):
+        imports = {"TlsGetValue": ("KERNEL32.dll", DATA + 0x800), "MessageBoxA": ("USER32.dll", DATA + 0x900)}
+        self.assertEqual(self.names(self.GLOBALS + self.IMPORTS, "steam"),
+                         Names({"mode": DATA + 0x10, "steam_only": DATA + 0x30}, imports, {"steam_only": 0x40}))
+        # GOG has no address for steam_only.
+        self.assertEqual(self.names(self.GLOBALS + self.IMPORTS, "gog"), Names({"mode": DATA + 0x20}, imports))
+
+    def test_names_refused(self):
+        # An import the release lacks, which both releases import, is a
+        # mistake; so is a global outside the image's data.
+        for text, imports, error in [
+                (self.IMPORTS, self.NAMED_IMPORTS[:1], "import user32!MessageBoxA is not in the steam release's"),
+                ('[imports]\nuser32 = ["TlsGetValue"]\n', self.NAMED_IMPORTS, "import user32!TlsGetValue is not"),
+                (f'[globals]\ncode = {{ steam = {TEXT:#x} }}\n', [], f"global code at {TEXT:08x} \\(steam\\) is not data"),
+                (f'[globals]\nfar = {{ steam = {DATA + 0x1000:#x} }}\n', [], "global far .* is not data"),
+                (f'[globals]\nlong = {{ steam = {DATA + 0xff0:#x}, size = 0x20 }}\n', [], "global long .* is not data")]:
+            with self.subTest(error), self.assertRaisesRegex(RecompileError, error):
+                self.names(text, "steam", imports)
+
+    def test_header(self):
+        text = names_header(Names({"mode": 0x9d24e4}, {"TlsGetValue": ("KERNEL32.dll", 0x682108)}), "test")
+        self.assertIn("namespace civ3::globals {\ninline constexpr uint32_t mode = 0x009d24e4u;\n}", text)
+        self.assertIn("namespace civ3::imports {\ninline constexpr uint32_t TlsGetValue = 0x00682108u; // KERNEL32.dll\n}",
+                      text)
+
+    def test_names_errors(self):
+        for text, error in [("globals = 1\n", r"\[globals\] is not a table"),
+                            ("imports = []\n", r"\[imports\] is not a table"),
+                            ("[globals]\nmode = 0x9d24e4\n", "global mode is not a C identifier with a table"),
+                            ("[globals]\nmode = { steam = 1, xbox = 2 }\n", "global mode has unknown keys xbox"),
+                            ("[globals]\nmode = { steam = -1 }\n", "global mode has steam = -1, not an address"),
+                            ("[globals]\nmode = { steam = 0 }\n", "global mode has steam = 0, not an address"),
+                            ("[globals]\nmode = { gog = 0x100000000 }\n", "has gog = 4294967296, not an address"),
+                            ("[globals]\nmode = { steam = true }\n", "global mode has steam = True, not an address"),
+                            ("[globals]\nmode = { steam = 1, size = 0 }\n", "global mode has size = 0, not a size"),
+                            ('[globals]\nmode = { steam = "a" }\n', "global mode has steam = 'a', not an address"),
+                            ("[globals]\n\"a-b\" = { steam = 1 }\n", "global a-b is not a C identifier"),
+                            ('[imports]\nkernel32 = "TlsGetValue"\n', "imports from kernel32 are not a list"),
+                            ('[imports]\nkernel32 = ["Tls-GetValue"]\n', "import kernel32!Tls-GetValue is not a C"),
+                            ('[imports]\nkernel32 = ["Sleep"]\nuser32 = ["Sleep"]\n', "import Sleep is listed twice"),
+                            ('[f]\nsteam = 1\nglobals = { mode = "int32" }\n',
+                             r"\[f\] sets global mode, which \[globals\] does not list"),
+                            (self.GLOBALS + '[f]\nsteam = 1\nglobals = ["mode"]\n', "not a table of kinds"),
+                            (self.GLOBALS + '[f]\nsteam = 1\nglobals = { mode = 1 }\n', "not a table of kinds"),
+                            (self.GLOBALS + '[f]\ngog = 1\nglobals = { steam_only = "int32" }\n',
+                             r"\[f\] sets global steam_only, which has no gog address"),
+                            ('[f]\nsteam = 1\nrecompiled = true\nglobals = {}\n', "unknown keys globals")]:
+            release = "gog" if "gog = 1" in text else "steam"
+            with self.subTest(error), self.assertRaisesRegex(RecompileError, error):
+                self.load(text, release)
+
+
+class TesterOverrides(unittest.TestCase):
+    """The overrides suite's checks of overrides.toml (tests/gen_overrides.py)."""
+
+    def kinds(self, *args: str, sets: tuple[tuple[str, str], ...] = ()):
+        from .gen_overrides import parse_args
+        return parse_args(Override("f", 1, args, "eax", False, sets), "x.toml", {"g": 0x21000010})
+
+    def test_kinds(self):
+        self.assertEqual(self.kinds("string", "ecx=object:thiscall0@0", "edx:eax=int64", sets=(("g", "int32"),)),
+                         [(None, "string"), ("ecx", "object:thiscall0@0"), ("edx:eax", "int64"),
+                          (0x21000010, "int32")])
+        for kind in ("object:thiscall0@0x0", "object:stdcall3@0x14", "callback:cdecl1", "callback-or-null:cdecl1"):
+            with self.subTest(kind):
+                self.kinds(kind)
+
+    def test_unknown_kinds(self):
+        for kind in ("strings", "object:thiscall0", "object:thiscall0@2", "object:thiscall0@x", "callback:cdecl1@4",
+                     "callback:cdecl9", "callback", "esi=int32"):
+            with self.subTest(kind), self.assertRaisesRegex(ValueError, r"\[f\] has (a kind|an argument)"):
+                self.kinds(kind)
+
+    def test_both_lists(self):
+        from .gen_overrides import check_test_only
+        hand, called = Override("strlen", 1, (), "eax"), Override("_getptd", 2, (), "eax", True)
+        check_test_only({1: hand}, {3: Override("other", 3, (), "eax")})
+        check_test_only({2: called}, {2: Override("_getptd", 2, (), "eax", True)})
+        with self.assertRaisesRegex(ValueError, r"\[strlen\] is the hand-written game function \[strlen\] too"):
+            check_test_only({1: hand}, {1: hand})
+        with self.assertRaisesRegex(ValueError, r"\[_getptd\] is \[_getptd\], a recompiled function"):
+            check_test_only({2: called}, {2: Override("_getptd", 2, (), "eax")})
+
+    def test_places(self):
+        from .gen_overrides import check_places
+        # The same 64 KiB of the game keep their distance in the tester.
+        check_places("t", {0x756f54: 0xc0, 0x756f98: 4, 0x757014: 4})
+        check_places("t", {0xcf2000: 0x100, 0x6821b8: 4})
+        with self.assertRaisesRegex(RuntimeError, "t: the game addresses 00cf2000 and 006820a4 overlap"):
+            check_places("t", {0xcf2000: 0x100, 0x6820a4: 4})
+        with self.assertRaisesRegex(RuntimeError, "the game addresses 00751000 and 00761000 overlap"):
+            check_places("t", {0x751000: 1, 0x761000: 4})
 
 
 class Metadata(unittest.TestCase):

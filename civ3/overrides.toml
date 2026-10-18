@@ -10,11 +10,30 @@
 #   returns     "eax" (the default) or "edx:eax"; the tester compares these,
 #               esp and the callee-saved registers, but not ecx, edx and the
 #               flags otherwise
+#   globals     the named globals the tester sets in its states, as
+#               { <global> = "<kind>" }, with the kinds of args
 #   recompiled  true for a recompiled function that hand-written ones call
 #               (CIV3_RECOMPILED): it keeps its body, under the name
-#               `civ3_<name>`, and has neither args nor returns
+#               `civ3_<name>`, and has neither args, returns nor globals
 #
 # Addresses are the entries Ghidra names in tools/recomp/data/<release>/.
+#
+# Two tables are not functions:
+#   [globals]   game globals that hand-written code uses, as
+#               <name> = { steam = <address>, gog = <address> }; a release
+#               without one has no key. The code reads them at
+#               civ3::globals::<name>. A table has `size = <bytes>` too, so
+#               that the tester keeps other globals out of it.
+#   [imports]   Win32 functions that hand-written code calls, as
+#               <dll> = ["<function>", ...]; each release's import table has
+#               their IAT slots, civ3::imports::<function>, for
+#               civ3::call_import.
+
+# Named game globals and imports.
+
+[globals]
+
+[imports]
 
 # The statically linked C runtime (MSVC 6).
 

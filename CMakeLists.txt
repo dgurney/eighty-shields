@@ -113,11 +113,13 @@ target_include_directories(Civ3Remaster PRIVATE ${RECOMP_OUT}/civ3 ${RECOMP_OUT}
 target_compile_options(Civ3Remaster PRIVATE -Wall -Wextra)
 target_compile_definitions(Civ3Remaster PRIVATE CIV3R_RELEASE="${CIV3_RELEASE}")
 # Hand-written game code. It builds against rc/guest.h only, as it also runs
-# in the recompiler's tester (civ3/include/civ3/override.h).
+# in the recompiler's tester (civ3/include/civ3/override.h), and the
+# release's named globals and imports, which the recompiler writes to
+# civ3_names.h.
 if(CIV3_OVERRIDES)
 	file(GLOB_RECURSE CIV3_SOURCES CONFIGURE_DEPENDS civ3/*.cpp)
 	add_library(handwritten OBJECT ${CIV3_SOURCES})
-	target_include_directories(handwritten PRIVATE runtime/include civ3/include)
+	target_include_directories(handwritten PRIVATE runtime/include civ3/include ${RECOMP_OUT}/civ3)
 	target_compile_options(handwritten PRIVATE -Wall -Wextra)
 	target_link_libraries(Civ3Remaster PRIVATE handwritten)
 endif()
