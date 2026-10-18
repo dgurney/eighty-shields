@@ -1,5 +1,7 @@
-# Local link to the Civ3 Complete install (never commit game files)
-/game
+# The Civ3 Complete installs: a link to Steam's, GOG's installer extracted by
+# tools/extract-gog.sh (never commit game files)
+/game_steam
+/game_gog
 # Ghidra projects, exports and other large reverse-engineering artifacts
 /re/ghidra/
 /re/exports/

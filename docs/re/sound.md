@@ -1312,7 +1312,7 @@ end, rewinding when the frame counter goes backwards.
 ## Appendix B. Method and tooling
 
 * Exe side: `re/exports/Civ3Conquests.exe.c`, plus `objdump -M intel` of
-  `game/Conquests/Civ3Conquests.exe` for argument counts and `this` values that Ghidra dropped.
+  `game_steam/Conquests/Civ3Conquests.exe` for argument counts and `this` values that Ghidra dropped.
   The proxy-to-inner slot closure was computed by scanning the exe sound layer
   (`0x00609660..0x0060f300`) for `**(in_ECX+0x40)+off` and `*in_ECX[0x10]+off` calls.
 * DLL side: `re/exports/sound.dll.c`. 453 vtable/ILT targets that auto-analysis missed were

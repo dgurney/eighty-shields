@@ -68,8 +68,8 @@ LoadedModule* map_module(const ModuleDesc* desc, const std::filesystem::path& fi
 	if (!in) fatal("cannot open %s", file.string().c_str());
 	std::vector<uint8_t> d((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 	if (d.size() != desc->file_size || fnv1a64(d.data(), d.size()) != desc->fnv1a)
-		fatal("%s is not the file this build was made from (expected %s, %llu bytes). "
-		      "This build supports Civilization III Complete (Steam, Conquests 1.22).",
+		fatal("%s is not the file this build was made from (MD5 %s, %llu bytes). "
+		      "Build again with CIV3_DIR set to this install.",
 		      file.string().c_str(), desc->md5, static_cast<unsigned long long>(desc->file_size));
 
 	const uint32_t pe = u32(d, 0x3C);

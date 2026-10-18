@@ -162,6 +162,14 @@ HLE_API("kernel32", GetEnvironmentStringsW, 0) {
 HLE_API("kernel32", FreeEnvironmentStringsA, 1) { return 1; }
 HLE_API("kernel32", FreeEnvironmentStringsW, 1) { return 1; }
 
+// The VC6 runtime of GOG's binaries asks for __MSVCRT_HEAP_SELECT; the
+// environment above has nothing else either.
+HLE_API("kernel32", GetEnvironmentVariableA, 3) {
+	RC_DEBUG("GetEnvironmentVariableA(%s)", cstr(A(0)).c_str());
+	set_last_error(ERROR_ENVVAR_NOT_FOUND);
+	return 0;
+}
+
 HLE_API("kernel32", SetEnvironmentVariableA, 2) {
 	RC_DEBUG("SetEnvironmentVariableA(%s, %s)", cstr(A(0)).c_str(), A(1) ? cstr(A(1)).c_str() : "(null)");
 	return 1;

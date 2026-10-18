@@ -1,7 +1,8 @@
 # Civ3Conquests.exe: the OS boundary
 
 Scope: the Win32 and third-party API usage of `Civ3Conquests.exe` (Steam build, MSVC6,
-base 0x400000). The internals of jgl.dll and sound.dll are out of scope. This document only
+base 0x400000). GOG's exe is another build with other addresses; `docs/re/gog.md` has how it
+differs and how to map the addresses here to it. The internals of jgl.dll and sound.dll are out of scope. This document only
 records which jgl/sound entry points the exe calls.
 
 Conventions

@@ -1,6 +1,7 @@
 # jgl.dll — reverse-engineering notes (OS boundary + exe interface)
 
-All addresses are jgl.dll VAs (image base 0x10000000) unless written `exe:0x...` (Civ3Conquests.exe, base 0x400000).
+All addresses are jgl.dll VAs (image base 0x10000000) unless written `exe:0x...` (Civ3Conquests.exe, base 0x400000),
+of the Steam build. GOG's jgl.dll is an older build with another object layout (`docs/re/gog.md` 3.2).
 "slot N / +0xNN" = vtable index N at byte offset 0xNN. "(guess)" marks inferences that are not proven by the code.
 
 ## 0. Sources, tooling, and a warning about the existing Ghidra export

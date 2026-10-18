@@ -23,7 +23,9 @@ uv sync --frozen --extra test                       # once; Unicorn provides lib
 ```
 
 Needs `g++`, and binutils with 32-bit x86 support (`as --32`, `ld -m elf_i386`,
-`objcopy`, `nm`). The game is read from `CIV3_DIR` (or `--game`, default `game/`).
+`objcopy`, `nm`). The game is read from `CIV3_DIR` (or `--game`, default `game_steam/`),
+a Steam or GOG install: the game code under test, the per-function tables of
+`gen_funcs.py` and the known differences are that release's (`docs/re/gog.md`).
 Everything is built outside the checkout, in
 `~/.cache/civ3-difftest/<checkout>-<hash>/difftest/` (`$XDG_CACHE_HOME` if
 set; one directory per checkout, so worktrees do not share it; the run
@@ -136,9 +138,10 @@ registers, and all other memory stay exact. A state that differs
 otherwise fails its test, whatever its group shows otherwise.
 
 Each entry records how many states show the difference in the default run
-(`python -m recomp.tests` with no options other than `--filter`, `-j` and the
-report options); more fail the run, and so do none, except for entries
-recorded with 0, which only larger runs need. The counts were taken on an
+(`python -m recomp.tests` with no options other than `--game`, `--filter`, `-j`
+and the report options), on each release; more fail the run, and so do none, except for entries
+recorded with 0, which only larger runs need. Entries that name a function
+apply to the release whose binary has it at that address. The counts were taken on an
 AMD Zen 5 with glibc's libm: on another CPU or C library the host-CPU and
 libm results can differ, and `--ignore-known-counts` skips the comparison.
 

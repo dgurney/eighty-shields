@@ -1308,7 +1308,7 @@ class FunctionLifter:
     def op_rdtsc(self, ins):
         self.w("rc::rdtsc(eax, edx);")
 
-    # -- SSE bitwise operations (the CPU-info library probes for SSE2 support)
+    # -- SSE: the bitwise operations the CPU-info library probes for SSE2 support with, and movdqu
 
     def sse_bitwise(self, ins, op: str, invert_dst: bool = False):
         i = ins.i
@@ -1347,6 +1347,23 @@ class FunctionLifter:
         self.sse_bitwise(ins, "&", invert_dst=True)
 
     op_andnpd = op_andnps
+
+    def op_movdqu(self, ins):
+        # GOG's exe copies palettes 16 bytes at a time once the CPU-info
+        # library's probe finds SSE2.
+        i = ins.i
+        regs = [i.op_register(k) - R.XMM0 if i.op_kind(k) == OK.REGISTER else None for k in range(2)]
+        if any(r is not None and not 0 <= r < 8 for r in regs):
+            raise LiftError(f"{ins.mn} register")
+        d, s = regs
+        if d is not None and s is not None:
+            self.w(f"c.xmm[{d}][0] = c.xmm[{s}][0]; c.xmm[{d}][1] = c.xmm[{s}][1];")
+        elif d is not None:
+            ea = self.load_ea(i)
+            self.w(f"c.xmm[{d}][0] = rd64(m, {ea}); c.xmm[{d}][1] = rd64(m, {ea} + 8u);")
+        else:
+            ea = self.load_ea(i)
+            self.w(f"wr64(m, {ea}, c.xmm[{s}][0]); wr64(m, {ea} + 8u, c.xmm[{s}][1]);")
 
     # -- string instructions
 

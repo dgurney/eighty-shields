@@ -8,7 +8,6 @@ are run from random states inside the observation templates.
 from __future__ import annotations
 
 import functools
-import json
 import os
 import random
 from collections import defaultdict
@@ -19,6 +18,7 @@ import iced_x86 as ix
 from ..cfg import Program
 from ..lift import TRAP_MNEMONICS
 from ..pe import Image
+from ..variants import metadata_for
 from . import templates as T
 from .harness import (ABS, EAX, EBP, ECX, ESP, ESP0, OPT_NATIVE, OPT_X87, SLOT_AX, SW_ALL_CC, SW_C2, SW_CC,
                       StateGen, Test, byte_line, rand_eflags, stack_ptr)
@@ -27,7 +27,7 @@ from .isa import (ROTATES, SHIFTS, count_ranges, form_key, form_str, full_reg, m
 from .values import (c_correlate, c_div, c_membytes, c_memval, c_ptr, c_reg, c_reg_part, c_stack_regs, c_string, dbits,
                      ea, fprem_operands, x87_operand, x87_state)
 
-GAME_FILES = [("Civ3Conquests.exe", "Civ3Conquests.exe.json"), ("jgl.dll", "jgl.dll.json")]
+GAME_FILES = ["Civ3Conquests.exe", "jgl.dll"]
 
 # Not translated on purpose (see lift.py and the verification notes): these
 # trap in the recompiled code, or are emulated by the runtime as a specific
@@ -65,12 +65,21 @@ def game_programs(game_dir: str) -> tuple[tuple[str, Image, Program], ...]:
     disk: a cache would have to track every source the discovery depends on,
     and it takes about 3 s."""
     out = []
-    for exe, meta in GAME_FILES:
+    for exe in GAME_FILES:
         img = Image.load(os.path.join(game_dir, "Conquests", exe))
-        prog = Program(img, json.load(open(os.path.join(os.path.dirname(__file__), "..", "data", meta))))
+        prog = Program(img, metadata_for(img)[1])
         prog.discover()
         out.append((exe, img, prog))
     return tuple(out)
+
+
+@functools.cache
+def game_release(game_dir: str) -> str:
+    """The release (variants.py) the install's binaries are from."""
+    releases = {metadata_for(img)[0] for _, img, _ in game_programs(game_dir)}
+    if len(releases) != 1:
+        raise ValueError(f"{game_dir}: Civ3Conquests.exe and jgl.dll are from different releases")
+    return releases.pop()
 
 
 def collect_forms(game_dir: str) -> dict[tuple, Form]:

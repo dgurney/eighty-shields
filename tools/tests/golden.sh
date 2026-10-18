@@ -4,12 +4,13 @@
 # identical hashes; a change in game behaviour (e.g. after a recompiler fix,
 # or when a recompiled function is replaced by hand-written code) changes
 # them. Hashes cover guest memory (including rendered DIB sections), so they
-# are only comparable between runs on the same machine and library versions.
+# are only comparable between runs on the same machine and library versions,
+# and of the same release (Steam and GOG lay out memory differently).
 #
 #   tools/tests/golden.sh [build dir] > hashes.txt
 #   diff baseline.txt hashes.txt
 #
-# Needs CIV3_DIR (the Civ3 Complete install). Nothing in the install is
+# Needs CIV3_DIR (the Civ3 Complete install the build was made from). Nothing in the install is
 # modified: the save and all of the game's writes live in a temporary overlay.
 set -euo pipefail
 

@@ -180,11 +180,19 @@ class Program:
             for t in (int(t, 16) for t in c["targets"]):
                 if img.is_code(t):
                     targets.append(t)
-                elif t not in self.iat:
-                    # Ghidra lists the IAT slot as the target of a `jmp [import]` thunk.
-                    raise RecompileError(f"metadata jump target {t:08x} at {at:08x} is neither code nor an IAT slot")
+                elif not self._jumps_through(at, t):
+                    raise RecompileError(f"metadata jump target {t:08x} at {at:08x} is neither code nor "
+                                         f"the jump's pointer")
             if targets:
                 self.switch[at] = targets
+
+    def _jumps_through(self, at: int, slot: int) -> bool:
+        """`jmp [slot]`: Ghidra lists the pointer as the target of an import
+        thunk (an IAT slot) and of jumps through a function pointer the game
+        fills in itself (the GOG exe's GetProcAddress results)."""
+        ins = self.decode(at)
+        return (ins is not None and ins.i.op0_kind == ix.OpKind.MEMORY and ins.i.memory_base == ix.Register.NONE
+                and ins.i.memory_index == ix.Register.NONE and ins.i.memory_displacement == slot)
 
     def add_entry(self, va: int, name: str | None = None) -> bool:
         if name and (va not in self.names or self.names[va].startswith(("FUN_", "sub_"))):
@@ -591,19 +599,31 @@ class Program:
         covered = bytearray(self.img.size)
         for fn in self.functions.values():
             self._cover(fn, covered)
-        while new := self._scan_code_pointers(real_starts, covered):
-            work = sorted(new)
-            while work:
-                va = work.pop()
-                fn = self.functions[va] = self.build_function(va)
-                self._cover(fn, covered)
-                # Functions called only from scan-derived code (e.g. from a
-                # vtable method or a static initializer) are scan-derived too.
-                for t in fn.calls:
-                    if t not in self.entries and self._acceptable(t, real_starts, covered):
-                        self.add_entry(t)
-                        self.scanned.add(t)
-                        work.append(t)
+        found = True
+        while found:
+            found = False
+            # Each new entry is built before the next candidate is checked, in
+            # address order, so that a value which points into a function found
+            # earlier in the same scan (a function Ghidra missed) is not taken
+            # for an entry of its own.
+            for v in sorted(self._scan_code_pointers()):
+                if v in self.entries or not self._acceptable(v, real_starts, covered):
+                    continue
+                found = True
+                self.add_entry(v)
+                self.scanned.add(v)
+                work = [v]
+                while work:
+                    va = work.pop()
+                    fn = self.functions[va] = self.build_function(va)
+                    self._cover(fn, covered)
+                    # Functions called only from scan-derived code (e.g. from a
+                    # vtable method or a static initializer) are scan-derived too.
+                    for t in fn.calls:
+                        if t not in self.entries and self._acceptable(t, real_starts, covered):
+                            self.add_entry(t)
+                            self.scanned.add(t)
+                            work.append(t)
         # Whether a jump is a tail call depends on the set of known entries,
         # which grew while building; rebuild everything against the final set.
         for va in list(self.functions):
@@ -629,9 +649,10 @@ class Program:
         head."""
         return va in real_starts or (not covered[va - self.img.base] and self._plausible_entry(va))
 
-    def _scan_code_pointers(self, real_starts: set[int], covered: bytearray) -> set[int]:
+    def _scan_code_pointers(self) -> set[int]:
         """Find code addresses stored in data sections or used as immediates
-        (vtables, callbacks, SEH/EH handler tables, WndProcs, ...)."""
+        (vtables, callbacks, SEH/EH handler tables, WndProcs, ...): the
+        candidates for entries."""
         img = self.img
         candidates: set[int] = set()
         text_like: set[int] = set()
@@ -665,13 +686,7 @@ class Program:
                             if img.is_code(v):
                                 candidates.add(v)
         self.code_pointers |= candidates | text_like
-        new = set()
-        for v in sorted(candidates):
-            if v not in self.entries and self._acceptable(v, real_starts, covered):
-                self.add_entry(v)
-                self.scanned.add(v)
-                new.add(v)
-        return new
+        return candidates
 
     def _plausible_entry(self, va: int) -> bool:
         ins = self.decode(va)

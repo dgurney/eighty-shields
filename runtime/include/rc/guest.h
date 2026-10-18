@@ -60,7 +60,7 @@ struct Cpu {
 	uint32_t rflags = 0; // EFLAGS published by helpers that return results in flags
 	uint8_t* mem = nullptr;
 	Fpu fpu;
-	uint64_t xmm[8][2] = {}; // SSE registers (only bitwise ops are supported)
+	uint64_t xmm[8][2] = {}; // SSE registers (only bitwise ops and movdqu are supported)
 	struct GuestThread* thread = nullptr;
 	struct ResumeFrame* frames = nullptr; // innermost running function that can be resumed or returned from (run_resumable)
 };

@@ -1,6 +1,6 @@
 """Static recompiler CLI.
 
-    python -m recomp --input Civ3Conquests.exe --metadata recomp/data/Civ3Conquests.exe.json \
+    python -m recomp --input Civ3Conquests.exe --metadata recomp/data/steam/Civ3Conquests.exe.json \
         --prefix civ3 --out gen/civ3
 """
 
@@ -19,7 +19,7 @@ from .pe import Image
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="recomp")
     ap.add_argument("--input", required=True, help="PE file to translate")
-    ap.add_argument("--metadata", required=True, help="function metadata (tools/recomp/data/*.json)")
+    ap.add_argument("--metadata", required=True, help="function metadata (tools/recomp/data/<release>/*.json)")
     ap.add_argument("--prefix", required=True, help="C++ symbol prefix for this module")
     ap.add_argument("--out", required=True, help="output directory for generated C++")
     args = ap.parse_args(argv)
@@ -28,8 +28,8 @@ def main(argv=None) -> int:
     img = Image.load(args.input)
     metadata = json.load(open(args.metadata))
     if img.md5 != metadata["md5"]:
-        print(f"error: {args.input} has MD5 {img.md5}; this build supports only the file with MD5 "
-              f"{metadata['md5']} (Civilization III Complete, Steam, Conquests 1.22)", file=sys.stderr)
+        print(f"error: {args.input} has MD5 {img.md5}, but {args.metadata} is for the file with MD5 "
+              f"{metadata['md5']}", file=sys.stderr)
         return 1
     try:
         prog = Program(img, metadata)

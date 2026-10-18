@@ -1,7 +1,7 @@
 # Civ3 remaster: notes for working on this repo
 
 Read `docs/ARCHITECTURE.md` first, then `docs/ROADMAP.md`. Reverse-engineering
-specs are in `docs/re/` (`jgl.md`, `sound.md`, `exe-os.md`); subsystem docs are in
+specs are in `docs/re/` (`jgl.md`, `sound.md`, `exe-os.md`, `gog.md`); subsystem docs are in
 `docs/*.md`.
 Bugs and review findings are tracked as GitHub issues (`gh issue list`), not in
 the docs.
@@ -19,13 +19,17 @@ the docs.
 ## Build and run
 ```sh
 uv sync --project tools --frozen   # the recompiler's Python environment (add --extra test for its tests)
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=$PWD/game
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=$PWD/game_steam
 ninja -C build
-CIV3_DIR=$PWD/game ./build/Civ3Remaster
+CIV3_DIR=$PWD/game_steam ./build/Civ3Remaster
 ```
-`./run.sh [args]` does all of this in one step. `game` is a local symlink to the
-Steam install (ignored by git). Configure reruns the recompiler when
-`tools/recomp/*.py`, its metadata or the input binaries change.
+`./run.sh [--steam|--gog] [args]` does all of this in one step. `game_steam` is a
+local symlink to the Steam install and `game_gog` GOG's installer extracted by
+`tools/extract-gog.sh` (both ignored by git); `run.sh` builds GOG in `build-gog`.
+The two releases are different builds with different addresses (`docs/re/gog.md`):
+a build is for the release of its `CIV3_DIR`, and platform code must work for
+both. Configure reruns the recompiler when `tools/recomp/*.py`, its metadata or
+the input binaries change.
 
 ## Testing
 - Headless: `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`.
@@ -40,8 +44,10 @@ Steam install (ignored by git). Configure reruns the recompiler when
   `2000 click 287 425;2500 click 287 425;4500 click 622 557;9000 click 726 232`.
   The Load dialog opens on that folder with the save selected (as in `tools/tests/golden.sh`).
 - Determinism and golden master: `CIV3R_DETERMINISTIC=1` plus the `hash` script
-  command; `tools/tests/golden.sh` (compare against a baseline from the same machine).
-- Recompiler instruction tests: `tools/recomp/tests/` (differential against Unicorn).
+  command; `tools/tests/golden.sh` (compare against a baseline from the same machine
+  and release).
+- Recompiler instruction tests: `tools/recomp/tests/` (differential against Unicorn;
+  `--game ../game_gog` for GOG).
 
 ## Conventions
 - C++20, tabs, comments explain why (not what), no placeholder TODOs.

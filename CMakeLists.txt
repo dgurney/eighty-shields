@@ -11,8 +11,14 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # The game's own files are the input to the recompiler. Point this at a Civ3
-# Complete install (the directory that contains Conquests/).
-set(CIV3_DIR "${CMAKE_SOURCE_DIR}/game" CACHE PATH "Civilization III Complete install directory")
+# Complete install (the directory that contains Conquests/): by default the
+# checkout's game_steam/ link, or game_gog/ (tools/extract-gog.sh) without it.
+if(EXISTS "${CMAKE_SOURCE_DIR}/game_steam" OR NOT EXISTS "${CMAKE_SOURCE_DIR}/game_gog")
+	set(default_dir "${CMAKE_SOURCE_DIR}/game_steam")
+else()
+	set(default_dir "${CMAKE_SOURCE_DIR}/game_gog")
+endif()
+set(CIV3_DIR "${default_dir}" CACHE PATH "Civilization III Complete install directory")
 set(CIV3_EXE "${CIV3_DIR}/Conquests/Civ3Conquests.exe")
 set(CIV3_JGL "${CIV3_DIR}/Conquests/jgl.dll")
 foreach(f ${CIV3_EXE} ${CIV3_JGL})
@@ -21,11 +27,35 @@ foreach(f ${CIV3_EXE} ${CIV3_JGL})
 	endif()
 endforeach()
 
+# The release (Steam or GOG) is the one whose recompiler metadata was made
+# from this Civ3Conquests.exe (tools/recomp/variants.py does the same).
+file(MD5 "${CIV3_EXE}" exe_md5)
+file(GLOB release_dirs LIST_DIRECTORIES true CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/recomp/data/*")
+set(CIV3_RELEASE "")
+set(known_md5s "")
+foreach(d ${release_dirs})
+	if(EXISTS "${d}/Civ3Conquests.exe.json")
+		file(READ "${d}/Civ3Conquests.exe.json" meta)
+		string(JSON md5 GET "${meta}" md5)
+		get_filename_component(release "${d}" NAME)
+		string(APPEND known_md5s "\n  ${release}: ${md5}")
+		if(md5 STREQUAL exe_md5)
+			set(CIV3_RELEASE "${release}")
+		endif()
+	endif()
+endforeach()
+if(NOT CIV3_RELEASE)
+	message(FATAL_ERROR "${CIV3_EXE} (MD5 ${exe_md5}) is not from a supported release of Civilization III "
+		"Complete (Conquests 1.22). Supported Civ3Conquests.exe files:${known_md5s}")
+endif()
+message(STATUS "Civilization III Complete release: ${CIV3_RELEASE}")
+set(CIV3_METADATA "${CMAKE_SOURCE_DIR}/tools/recomp/data/${CIV3_RELEASE}")
+
 include(cmake/Dependencies.cmake)
 include(cmake/Recompile.cmake)
 
-recompile_module(civ3 "${CIV3_EXE}" "${CMAKE_SOURCE_DIR}/tools/recomp/data/Civ3Conquests.exe.json")
-recompile_module(jgl "${CIV3_JGL}" "${CMAKE_SOURCE_DIR}/tools/recomp/data/jgl.dll.json")
+recompile_module(civ3 "${CIV3_EXE}" "${CIV3_METADATA}/Civ3Conquests.exe.json")
+recompile_module(jgl "${CIV3_JGL}" "${CIV3_METADATA}/jgl.dll.json")
 
 # Never fuse multiplies and adds: GCC does it by default in GNU modes and Clang
 # in all modes, and it would change the game's x87 arithmetic and the
@@ -72,6 +102,7 @@ add_executable(Civ3Remaster src/main.cpp)
 target_link_libraries(Civ3Remaster PRIVATE recompiled hle rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype)
 target_include_directories(Civ3Remaster PRIVATE ${RECOMP_OUT}/civ3 ${RECOMP_OUT}/jgl)
 target_compile_options(Civ3Remaster PRIVATE -Wall -Wextra)
+target_compile_definitions(Civ3Remaster PRIVATE CIV3R_RELEASE="${CIV3_RELEASE}")
 # Exported symbols give trap backtraces the generated function names.
 set_target_properties(Civ3Remaster PROPERTIES ENABLE_EXPORTS ON)
 

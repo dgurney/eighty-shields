@@ -94,7 +94,7 @@ int main(int argc, char** argv) {
 		return 1;
 	}
 	const fs::path root = conquests.parent_path();
-	RC_INFO("Civilization III Complete at %s", root.string().c_str());
+	RC_INFO("Civilization III Complete (%s release) at %s", CIV3R_RELEASE, root.string().c_str());
 
 	hle::load_config((self_dir() / "civ3remaster.ini").string());
 	hle::autotest::init();

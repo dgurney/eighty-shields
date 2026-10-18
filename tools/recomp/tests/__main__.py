@@ -22,8 +22,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m recomp.tests", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--game", default=os.environ.get("CIV3_DIR", os.path.join(ROOT, "game")),
-                    help="Civ3 Complete install (contains Conquests/)")
+    ap.add_argument("--game", default=os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_steam")),
+                    help="Civ3 Complete install, Steam or GOG (contains Conquests/)")
     ap.add_argument("--build-dir", default=default_build_dir(ROOT, "difftest"),
                     help="build and report directory (default: %(default)s)")
     ap.add_argument("--suites", default="forms,edge,sweep,x87,blocks,funcs")
@@ -49,6 +49,10 @@ def main(argv=None) -> int:
         getattr(args, k) == ap.get_default(k) for k in ("suites", "states", "instances", "blocks", "funcs", "seed"))
 
     from . import known, report
+    from .gen_forms import game_release
+
+    # The game code to test, and the known differences, are the release's.
+    args.release = game_release(args.game)
 
     t0 = time.time()
     rng = random.Random(args.seed)
@@ -99,7 +103,7 @@ def main(argv=None) -> int:
         return 1
     for k, t in enumerate(tests):
         t.tid = k
-        t.known = known.match(t.group, t.desc)
+        t.known = known.match(t.group, t.desc, args.release)
     snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
     print(f"{len(tests)} tests, {len(snippets)} snippets (generation {time.time() - t0:.1f}s)", file=sys.stderr)
 

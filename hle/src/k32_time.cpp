@@ -92,6 +92,15 @@ HLE_API("kernel32", GetLocalTime, 1) {
 	return 0;
 }
 
+HLE_API("kernel32", GetSystemTime, 1) {
+	const int64_t us = clock::unix_now_us();
+	const std::time_t t = static_cast<std::time_t>(us / 1000000);
+	std::tm ut;
+	gmtime_r(&t, &ut);
+	write_systemtime(A(0), ut, static_cast<uint32_t>((us / 1000) % 1000));
+	return 0;
+}
+
 HLE_API("kernel32", FileTimeToLocalFileTime, 2) {
 	const uint64_t ft = rd32(A(0)) | (static_cast<uint64_t>(rd32(A(0) + 4)) << 32);
 	const uint64_t lt = ft + static_cast<uint64_t>(utc_offset_seconds() * 10000000);

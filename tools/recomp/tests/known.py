@@ -60,9 +60,14 @@ class Known:
     pattern: str
     reason: str
     allow: Allow
-    # Known-difference states in the default run: more fail it, and so does
-    # none (a stale entry); 0 for entries only larger runs need.
+    # Known-difference states in the default run on the Steam and on the GOG
+    # release: more fail it, and so does none (a stale entry); 0 for entries
+    # only larger runs need.
     states: int
+    states_gog: int
+    # The release whose binaries the pattern's addresses are in (variants.py),
+    # or None for an entry that names no address.
+    release: str | None = None
 
 
 def tols(regs, mode: str, ulps: int = 0) -> tuple[Tol, ...]:
@@ -70,57 +75,62 @@ def tols(regs, mode: str, ulps: int = 0) -> tuple[Tol, ...]:
 
 
 ANY = Allow(REGS | MEM | STATUS | ST | X87CTL, 0xFFFF)
+CYRIX = "Cyrix CPU check: reads ZF after div, which is undefined; the lifter's result is the Intel one"
+EXP_TABLE = "CRT exp() entry in the unused exp dispatch table: fscale results beyond the double exponent range"
+EXP_CORE = "CRT exp() core: fscale results beyond the double exponent range"
+FDIV = ("MSVC's Pentium FDIV workaround (_adj_fdiv, and %s, which spills two x87 operands as 80-bit values and "
+        "calls it; inactive on correct CPUs): runs with 64-bit precision control and takes its operands on the x87 "
+        "stack")
 TRANSCENDENTAL = ("transcendental functions are computed with libm in double precision; the x87 keeps 64-bit "
                   "results and reduces large arguments with its own approximation of pi")
 
 KNOWN: list[Known] = [
     Known(r"^(shld|shrd) r16, r16, imm \|", "shld/shrd with 16-bit operands are not translated (lift error, traps); "
-          "the game has none", Allow(STATUS), 6624),
-    Known(r"^function Civ3Conquests\.exe:00659350 \|",
-          "Cyrix CPU check: reads ZF after div, which is undefined; the lifter's result is the Intel one", ANY, 24),
-    Known(r"^function jgl\.dll:100574c1 \|", "CRT exp() entry in the unused exp dispatch table: fscale results "
-          "beyond the double exponent range", ANY, 3),
-    Known(r"^function jgl\.dll:100578f0 \|", "CRT exp() core: fscale results beyond the double exponent range",
-          ANY, 4),
-    Known(r"^function jgl\.dll:(1005cf00|1005d6f1) \|", "MSVC's Pentium FDIV workaround (_adj_fdiv, and 1005d6f1, "
-          "which spills two x87 operands as 80-bit values and calls it; inactive on correct CPUs): runs with 64-bit "
-          "precision control and takes its operands on the x87 stack", ANY, 13),
+          "the game has none", Allow(STATUS), 6624, 6624),
+    Known(r"^function Civ3Conquests\.exe:00659350 \|", CYRIX, ANY, 24, 0, "steam"),
+    Known(r"^function Civ3Conquests\.exe:00642320 \|", CYRIX, ANY, 0, 24, "gog"),
+    Known(r"^function jgl\.dll:100574c1 \|", EXP_TABLE, ANY, 3, 0, "steam"),
+    Known(r"^function jgl\.dll:100593e1 \|", EXP_TABLE, ANY, 0, 4, "gog"),
+    Known(r"^function jgl\.dll:100578f0 \|", EXP_CORE, ANY, 4, 0, "steam"),
+    Known(r"^function jgl\.dll:10059810 \|", EXP_CORE, ANY, 0, 3, "gog"),
+    Known(r"^function jgl\.dll:(1005cf00|1005d6f1) \|", FDIV % "1005d6f1", ANY, 13, 0, "steam"),
+    Known(r"^function jgl\.dll:(1005f230|1005fa21) \|", FDIV % "1005fa21", ANY, 0, 16, "gog"),
     Known(r"^block .*\bfld(pi|l2e|l2t|lg2|ln2)\b", "x87 constants have 64-bit precision on the x87, 53 bits in the "
           "double model (and results outside the double range)",
-          Allow(FP_RANGE, st=tols(range(8), "ulps", 1) + tols(range(8), "range")), 0),
+          Allow(FP_RANGE, st=tols(range(8), "ulps", 1) + tols(range(8), "range")), 0, 0),
     Known(r"^block .*\bf(i?(add|sub|subr|mul|div|divr)p?|scale)\b", "x87 registers have a 15-bit exponent: "
           "results outside the double range (from random memory operands, or fscale) overflow, underflow or lose "
-          "subnormal bits in the double model", Allow(FP_RANGE, st=tols(range(8), "range")), 0),
+          "subnormal bits in the double model", Allow(FP_RANGE, st=tols(range(8), "range")), 0, 0),
     # x87 modelled with doubles.
     Known(r"^(x87 constants|fldpi|fldl2e|fldl2t|fldlg2|fldln2) \|", "x87 constants have 64-bit precision on the x87, "
-          "53 bits in the double model (equal once rounded to a double)", Allow(st=tols([0], "nearest")), 336),
+          "53 bits in the double model (equal once rounded to a double)", Allow(st=tols([0], "nearest")), 336, 336),
     Known(r"^fild m64 above 2\^53 \|", "fild m64 of integers above 2^53: exact on the x87, rounded in the double "
-          "model", Allow(st=tols([0], "nearest")), 47),
+          "model", Allow(st=tols([0], "nearest")), 47, 47),
     Known(r"^arithmetic under rounding mode [123] \|", "the double model rounds arithmetic results to nearest; the "
           "game changes the rounding control only around fistp (_ftol) and frndint (floor/ceil)",
-          Allow(st=tols([0], "ulps", 1)), 334),
+          Allow(st=tols([0], "ulps", 1)), 334, 334),
     Known(r"^fst m32 rounding mode [123] \|", "the double model rounds float stores to nearest; the game changes "
-          "the rounding control only around fistp (_ftol) and frndint (floor/ceil)", Allow(mem=((M1, 1),)), 46),
+          "the rounding control only around fistp (_ftol) and frndint (floor/ceil)", Allow(mem=((M1, 1),)), 46, 46),
     Known(r"^arithmetic with precision control 64 \|", "64-bit precision control is not modelled (the runtime "
           "warns); the game sets it only inside floor()/ceil() around exact operations",
-          Allow(st=tols([0], "ulps", 1)), 202),
+          Allow(st=tols([0], "ulps", 1)), 202, 202),
     Known(r"^(arithmetic beyond the double exponent range|fscale exponent range) \|", "x87 registers have a 15-bit "
           "exponent: results outside the double range overflow, underflow or lose subnormal bits in the double "
-          "model", Allow(st=tols([0], "range")), 32),
+          "model", Allow(st=tols([0], "range")), 32, 32),
     Known(r"^CRT exp\(\) core on the host CPU \|", "f2xm1 is approximated with pow(2, x) - 1 in double precision; "
-          "the x87 result differs in the last bit for about 0.5% of arguments", Allow(st=tols([0], "ulps", 1)), 1),
-    Known(r"^(fsin|fcos)( out of range)? \|", TRANSCENDENTAL, Allow(st=tols([0], "trig", 1)), 210),
-    Known(r"^fptan \|", TRANSCENDENTAL, Allow(st=tols([1], "tan", 1)), 48),
-    Known(r"^fsincos \|", TRANSCENDENTAL, Allow(st=tols([0, 1], "trig", 1)), 48),
-    Known(r"^(fpatan|fyl2x) \|", TRANSCENDENTAL, Allow(st=tols([0], "ulps", 1)), 139),
-    Known(r"^fyl2xp1 \|", TRANSCENDENTAL, Allow(st=tols([0], "ulps", 2)), 47),
+          "the x87 result differs in the last bit for about 0.5% of arguments", Allow(st=tols([0], "ulps", 1)), 1, 1),
+    Known(r"^(fsin|fcos)( out of range)? \|", TRANSCENDENTAL, Allow(st=tols([0], "trig", 1)), 210, 162),
+    Known(r"^fptan \|", TRANSCENDENTAL, Allow(st=tols([1], "tan", 1)), 48, 48),
+    Known(r"^fsincos \|", TRANSCENDENTAL, Allow(st=tols([0, 1], "trig", 1)), 48, 48),
+    Known(r"^(fpatan|fyl2x) \|", TRANSCENDENTAL, Allow(st=tols([0], "ulps", 1)), 139, 139),
+    Known(r"^fyl2xp1 \|", TRANSCENDENTAL, Allow(st=tols([0], "ulps", 2)), 47, 47),
     Known(r"^f2xm1 \|", TRANSCENDENTAL + "; f2xm1 is pow(2, x) - 1, which loses the low bits of small results",
-          Allow(st=tols([0], "unit", 1)), 96),
+          Allow(st=tols([0], "unit", 1)), 96, 96),
     Known(r"^fprem1? large quotients \|", "fprem/fprem1 quotient bits (C0, C3, C1) are exact only while the quotient "
-          "is below 2^52; nothing in the game reads them", Allow(fsw=0x4300), 33),
+          "is below 2^52; nothing in the game reads them", Allow(fsw=0x4300), 33, 33),
     Known(r"^fprem1? partial remainders \|", "fprem/fprem1 always compute the complete remainder; the x87 stops "
           "after 63 bits of exponent with C2=1, and the CRT loops until C2 clears (see the loop tests)",
-          Allow(fsw=0x4700, st=tols([0], "any")), 96),
+          Allow(fsw=0x4700, st=tols([0], "any")), 96, 96),
 ]
 _COMPILED = [(re.compile(k.pattern), k) for k in KNOWN]
 
@@ -141,10 +151,18 @@ def needs_host_x87(group: str, desc: str) -> bool:
     return bool(_NEEDS_HOST_X87.search(f"{group} | {desc}"))
 
 
-def match(group: str, desc: str) -> Known | None:
+def applies(k: Known, release: str) -> bool:
+    return k.release in (None, release)
+
+
+def recorded_states(k: Known, release: str) -> int:
+    return k.states_gog if release == "gog" else k.states
+
+
+def match(group: str, desc: str, release: str) -> Known | None:
     s = f"{group} | {desc}"
     for pat, k in _COMPILED:
-        if pat.search(s):
+        if applies(k, release) and pat.search(s):
             return k
     return None
 

@@ -90,6 +90,12 @@ doubles in the x87 and forms suites, and 44 in five game functions (the
 Cyrix check, two parts of jgl's CRT `exp()` and the FDIV workaround, see
 below).
 
+The table is for the Steam release. On GOG's binaries
+(`python -m recomp.tests --game ../game_gog`) the default run has 56,205
+tests and compares 2,017,840 states, 8,338 of them within known differences
+(47 in the GOG counterparts of the same five functions), and every test
+passes; the release's own code adds `movdqu` to the forms (`docs/re/gog.md`).
+
 The sweep draws its random registers from the same random stream as the
 forms, so its test count moves slightly when the set of forms changes.
 

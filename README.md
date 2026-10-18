@@ -1,6 +1,6 @@
 # Civilization III remaster
 
-A native port of **Sid Meier's Civilization III Complete** (Conquests 1.22, Steam)
+A native port of **Sid Meier's Civilization III Complete** (Conquests 1.22, Steam or GOG)
 with a modern engine: any resolution, HiDPI scaling, a Vulkan presentation path,
 uncapped or vsynced frame rates, windowed or fullscreen play, and a new audio engine.
 
@@ -43,8 +43,21 @@ ninja -C build
 ```
 
 Configuring runs the recompiler over your game files, which takes about 10 seconds.
-The build only accepts the exact Steam 1.22 files
-(`Civ3Conquests.exe` MD5 `38e79a32832e17adbfe95112ad7c9e10`).
+The build accepts the 1.22 files of either release, and a build is for the
+release it was made from:
+
+| Release | `Civ3Conquests.exe` MD5 |
+|---|---|
+| Steam | `38e79a32832e17adbfe95112ad7c9e10` |
+| GOG | `31c147c03035714c28e3512e5b71cfc6` |
+
+The two are different builds of the game (`docs/re/gog.md`). For GOG, point
+`CIV3_DIR` at your GOG install, or extract GOG's offline installer with
+[innoextract](https://constexpr.org/innoextract/) (1.9 or later):
+
+```sh
+tools/extract-gog.sh ~/Downloads/setup_civilization3_complete_2.0.0.7.exe   # into ./game_gog
+```
 
 ## Installing and playing
 
@@ -59,7 +72,8 @@ new saves load in the original game.
 
 You can also run it in place: `CIV3_DIR=<install> ./build/Civ3Remaster`, or
 `./build/Civ3Remaster --game-dir <install>`. For development, `./run.sh` builds
-when needed and runs against `./game`, a symlink to the install.
+when needed and runs against `./game_steam` (a symlink to the Steam install, built
+in `build/`) or, with `--gog`, `./game_gog` (built in `build-gog/`).
 
 Press F12 to save a screenshot to the `Conquests` folder.
 

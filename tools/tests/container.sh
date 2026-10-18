@@ -15,7 +15,7 @@
 # The checkout is copied (with uncommitted changes, without what git
 # ignores) to $CIV3_CONTAINER_DIR/<arch>/src before each command (default
 # ~/.cache/civ3-container), and everything is built there. The install
-# (CIV3_DIR, default game/) is mounted read-only. QEMU_CPU picks the emulated
+# (CIV3_DIR, default game_steam/) is mounted read-only. QEMU_CPU picks the emulated
 # CPU (e.g. cortex-a72, which has neither LSE nor LSE2); JOBS defaults to 8.
 set -euo pipefail
 
@@ -82,6 +82,6 @@ sync="rsync -a --delete --exclude=/.git --filter=':- .gitignore' /repo/ /work/sr
 tty=()
 [[ -t 0 ]] && tty=(-it)
 exec podman run --rm "${tty[@]}" --arch "$arch" --security-opt label=disable \
-	-v "$repo:/repo:ro" -v "$(realpath "${CIV3_DIR:-$repo/game}"):/game:ro" -v "$root:/work" \
+	-v "$repo:/repo:ro" -v "$(realpath "${CIV3_DIR:-$repo/game_steam}"):/game:ro" -v "$root:/work" \
 	-e HOME=/work/home -e XDG_CACHE_HOME=/work/cache -e CIV3_DIR=/game -e JOBS="${JOBS:-8}" \
 	${QEMU_CPU:+-e QEMU_CPU="$QEMU_CPU"} -w /work/src "$image" bash -c "$sync && $script" bash "$@"

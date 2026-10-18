@@ -3,7 +3,7 @@
 ## Goals
 
 1. **Exact game logic.** Rules, AI, RNG, combat and saves behave exactly like the
-   original Civilization III Complete (Conquests 1.22, Steam), including its
+   original Civilization III Complete (Conquests 1.22, Steam and GOG), including its
    bugs ("warts and all"). Saves are interchangeable with the original game.
    The integration with online services (Steam, GameSpy, DirectPlay) is
    platform code, not game logic: the remaster may drop or replace it, as long
@@ -15,7 +15,8 @@
    - windowed and fullscreen modes;
    - an audio engine that doesn't depend on DirectSound hardware acceleration.
 3. **Drop-in install.** One executable placed next to `Civ3Conquests.exe` in the
-   Steam "Civ3 Complete" install. No registry or other Windows-only machinery.
+   Steam or GOG "Civ3 Complete" install. No registry or other Windows-only machinery
+   (GOG's exe reads its folders from the registry; the HLE answers for it).
 4. **Portable.** Linux first, with macOS (including Apple Silicon) kept possible:
    portable C++ only, SDL3 / SDL_GPU / miniaudio / FFmpeg / FreeType, and no
    assumptions about the host CPU (guest memory is accessed bytewise, and x87 is

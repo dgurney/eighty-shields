@@ -1130,12 +1130,22 @@ HLE_API("user32", GetSystemMetrics, 1) {
 // ---------------------------------------------------- display settings
 
 namespace {
+// sizeof(DEVMODEA): 156, or 148 in headers before Windows 2000 (without the
+// panning fields), which GOG's jgl.dll (2004) uses. Windows accepts both.
+constexpr uint16_t kDevModeSize = 156, kDevModeSizeOld = 148;
+// The fields up to dmDisplayFrequency, all that is filled in here.
+constexpr uint32_t kDevModeFilled = 124;
+
+// Writes no further than the size the caller declares. GOG's jgl.dll saves
+// the current mode into a 148-byte DEVMODEA without setting dmSize, and the
+// screen width and height it reports to the exe follow it in its object.
 void write_devmode(uint32_t p, const display::Mode& m) {
-	const uint16_t size = rd16(p + 36) ? rd16(p + 36) : 156;
-	std::memset(gm() + p, 0, std::min<uint32_t>(size, 156));
+	const uint16_t declared = rd16(p + 36);
+	const bool valid = declared == kDevModeSize || declared == kDevModeSizeOld;
+	std::memset(gm() + p, 0, valid ? declared : kDevModeFilled);
 	rc::write_cstr(p, "Civ3 Remaster Display");
 	wr16(p + 32, 0x0401);
-	wr16(p + 36, 156);
+	wr16(p + 36, valid ? declared : kDevModeSize);
 	wr32(p + 40, 0x5C0000); // DM_BITSPERPEL|DM_PELSWIDTH|DM_PELSHEIGHT|DM_DISPLAYFREQUENCY
 	wr32(p + 104, m.bpp);
 	wr32(p + 108, m.width);
@@ -1167,7 +1177,7 @@ HLE_API("user32", ChangeDisplaySettingsA, 2) {
 		display::restore_desktop_mode();
 		return 0;
 	}
-	if (rd16(p + 36) != 156) {
+	if (rd16(p + 36) != kDevModeSize && rd16(p + 36) != kDevModeSizeOld) {
 		// The game "restores" a DEVMODE it never filled in on some paths.
 		display::restore_desktop_mode();
 		return 0;
@@ -1187,8 +1197,6 @@ HLE_API("user32", MessageBoxA, 4) {
 	const std::string text = A(1) ? cstr(A(1)) : "", caption = A(2) ? cstr(A(2)) : "";
 	const uint32_t style = A(3);
 	RC_WARN("MessageBox \"%s\": %s", caption.c_str(), text.c_str());
-	// The game has no Steam to talk to; that complaint is expected.
-	if (text.find("Steam must be running") != std::string::npos) return IDOK;
 	// Buttons of the MB_OK .. MB_CANCELTRYCONTINUE styles, with the IDs they return.
 	static const std::vector<SDL_MessageBoxButtonData> kButtons[] = {
 		{{0, 1, "OK"}},

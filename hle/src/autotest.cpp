@@ -30,6 +30,8 @@
 #include <deque>
 #include <sstream>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace hle::autotest {
@@ -100,6 +102,22 @@ std::string parse(const std::vector<std::string>& w, Step& st) {
 	return {};
 }
 
+// The exe's .data section (with its uninitialised tail), rounded up to whole
+// pages, from the PE headers the loader mapped: it differs between releases.
+std::pair<uint32_t, uint32_t> exe_data_section() {
+	constexpr uint32_t base = 0x400000;
+	const uint32_t pe = base + rd32(base + 0x3C);
+	const uint16_t nsec = rd16(pe + 6);
+	uint32_t sec = pe + 24 + rd16(pe + 20);
+	for (uint16_t i = 0; i < nsec; ++i, sec += 40) {
+		char name[9] = {};
+		for (int k = 0; k < 8; ++k) name[k] = static_cast<char>(rd8(sec + k));
+		if (std::string_view(name) == ".data") return {base + rd32(sec + 12), (rd32(sec + 8) + 0xFFF) & ~0xFFFu};
+	}
+	RC_ERROR("hash: Civ3Conquests.exe has no .data section");
+	rc::process_exit(1);
+}
+
 // FNV-1a over the exe's writable data and every guest heap page: a cheap
 // fingerprint of the complete game state.
 // With CIV3R_STATE_DUMP=<dir>, the hashed memory is also written there (one
@@ -123,7 +141,8 @@ uint64_t state_hash() {
 			}
 		}
 	};
-	mix(0x0069D000, 0x00657000); // Civ3Conquests.exe .data
+	const auto [data, data_size] = exe_data_section();
+	mix(data, data_size);
 	for (const rc::VmRegion& r : rc::vm_regions()) {
 		if (std::string_view(r.tag) != "heap" && std::string_view(r.tag) != "VirtualAlloc") continue;
 		for (uint32_t off = 0; off < r.size; off += 0x1000)

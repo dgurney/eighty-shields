@@ -2,7 +2,7 @@
 
 ## Goal
 
-Run Civilization III Complete (Conquests 1.22, Steam build) natively on
+Run Civilization III Complete (Conquests 1.22, Steam or GOG release) natively on
 Linux, later macOS, with a modern platform layer. Arbitrary resolutions,
 HiDPI scaling, uncapped or vsynced presentation and a new audio engine come
 from that layer. **Game logic must be exactly the original's.**
@@ -30,16 +30,25 @@ and is never committed. At runtime, `Civ3Remaster` maps the original
 `Civ3Conquests.exe` and `jgl.dll` data sections from the install directory,
 after checking that they are exactly the translated files.
 
+The Steam and GOG releases are different builds of the game, with different
+addresses throughout (`docs/re/gog.md`). Each has its recompiler metadata in
+`tools/recomp/data/<release>/`; configuring picks the release whose metadata
+was made from the install's `Civ3Conquests.exe` (by MD5), so a build is for
+one release. Platform code must not hard-code addresses of either release's
+exe or jgl.dll; it reads what it needs from the mapped images (the PE
+headers, for example), as `hle/src/autotest.cpp` does for the `.data` section.
+
 ## Repository layout
 
 | Path | What |
 |---|---|
-| `tools/recomp/` | The recompiler: `pe.py` (PE loader), `cfg.py` (function discovery, CFGs), `lift.py` (x86 to C++), `emit.py` (output). `data/*.json` holds trimmed Ghidra metadata (function entries, switch tables), so builds don't need Ghidra. |
+| `tools/recomp/` | The recompiler: `pe.py` (PE loader), `cfg.py` (function discovery, CFGs), `lift.py` (x86 to C++), `emit.py` (output). `data/<release>/*.json` holds trimmed Ghidra metadata (function entries, switch tables) per release (`steam`, `gog`; `variants.py`), so builds don't need Ghidra. `match.py` compares the two releases function by function. |
 | `tools/ghidra/` | Headless Ghidra scripts used for reverse engineering. |
+| `tools/extract-gog.sh` | Extracts GOG's offline installer (innoextract) into `game_gog/`. |
 | `runtime/` | `rc::` runtime. `include/rc/guest.h` is included by the generated code: the CPU context, memory accessors, flag helpers, string ops, x87. |
 | `hle/` | `hle::` Win32 reimplementation, one file per DLL area, plus the platform layer (`display.cpp`, `config.cpp`). |
 | `src/main.cpp` | Launcher. |
-| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md`. |
+| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md` (Steam addresses), `gog.md` (the GOG release). |
 | `re/` (ignored) | Ghidra project and exports. Regenerate with the scripts in `tools/ghidra`. |
 
 ## The guest machine
@@ -157,7 +166,7 @@ An API is a host function registered under its DLL and symbol name:
 ```cpp
 HLE_API("kernel32", GetTickCount, 0) { return ...; }          // stdcall, 0 args
 HLE_API("user32", SetRect, 5) { ... A(0) ... A(4) ...; }      // A(i): i-th stack arg
-HLE_CDECL("steam_api", SteamAPI_Init) { return 0; }           // caller pops
+HLE_CDECL("steam_api", SteamAPI_Init) { return 1; }           // caller pops
 HLE_API_AS("binkw32", "_BinkOpen@8", BinkOpen, 2) { ... }     // decorated names
 ```
 
@@ -196,6 +205,8 @@ VFS converts between them. Use `vfs::to_host(guest_path)` for file access.
 ## Testing aids
 
 - `CIV3_DIR=<install> ./build/Civ3Remaster`, or put the binary in `Conquests/`.
+  `./run.sh [--steam|--gog]` builds and runs against the checkout's `game_steam/`
+  link (in `build/`) or `game_gog/` (in `build-gog/`).
 - `CIV3R_LOG=debug|trace` for more logging.
 - `CIV3R_SCRIPT="5000 shot /tmp/a.png; 6000 click 300 400; 7000 key RETURN; 9000 quit"`
   for scripted input and screenshots (game-screen coordinates, ms since
