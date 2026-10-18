@@ -595,19 +595,23 @@ class Program:
                 fn = self.functions[va] = self.build_function(va)
                 for t in fn.calls:
                     self.add_entry(t)
-        real_starts = {ins.ip for fn in self.functions.values() for b in fn.blocks.values() for ins in b.insns}
+        starts: set[int] = set()
         covered = bytearray(self.img.size)
         for fn in self.functions.values():
-            self._cover(fn, covered)
+            self._cover(fn, starts, covered)
         found = True
         while found:
             found = False
             # Each new entry is built before the next candidate is checked, in
-            # address order, so that a value which points into a function found
-            # earlier in the same scan (a function Ghidra missed) is not taken
-            # for an entry of its own.
+            # address order, so that a value which points into the middle of an
+            # instruction of a function found earlier in the same scan (a
+            # function Ghidra missed) is not taken for an entry of its own. An
+            # instruction start there is, as in any other function: an adjustor
+            # thunk Ghidra missed jumps to the method it adjusts for, which is
+            # then decoded as part of the thunk before its own vtable slot is
+            # reached.
             for v in sorted(self._scan_code_pointers()):
-                if v in self.entries or not self._acceptable(v, real_starts, covered):
+                if v in self.entries or not self._acceptable(v, starts, covered):
                     continue
                 found = True
                 self.add_entry(v)
@@ -616,11 +620,11 @@ class Program:
                 while work:
                     va = work.pop()
                     fn = self.functions[va] = self.build_function(va)
-                    self._cover(fn, covered)
+                    self._cover(fn, starts, covered)
                     # Functions called only from scan-derived code (e.g. from a
                     # vtable method or a static initializer) are scan-derived too.
                     for t in fn.calls:
-                        if t not in self.entries and self._acceptable(t, real_starts, covered):
+                        if t not in self.entries and self._acceptable(t, starts, covered):
                             self.add_entry(t)
                             self.scanned.add(t)
                             work.append(t)
@@ -637,17 +641,17 @@ class Program:
             self.entries.discard(va)
             self.scanned.discard(va)
 
-    def _cover(self, fn: Function, covered: bytearray):
+    def _cover(self, fn: Function, starts: set[int], covered: bytearray):
         for b in fn.blocks.values():
             for ins in b.insns:
+                starts.add(ins.ip)
                 covered[ins.ip - self.img.base:ins.next - self.img.base] = b"\x01" * ins.len
 
-    def _acceptable(self, va: int, real_starts: set[int], covered: bytearray) -> bool:
-        """An instruction start in a function that is not scan-derived (an
-        address inside a known function, such as an exception handler block),
-        or an address outside every function that decodes like a function
-        head."""
-        return va in real_starts or (not covered[va - self.img.base] and self._plausible_entry(va))
+    def _acceptable(self, va: int, starts: set[int], covered: bytearray) -> bool:
+        """An instruction start in a known function (such as an exception
+        handler block, or a method an adjustor thunk jumps to), or an address
+        outside every function that decodes like a function head."""
+        return va in starts or (not covered[va - self.img.base] and self._plausible_entry(va))
 
     def _scan_code_pointers(self) -> set[int]:
         """Find code addresses stored in data sections or used as immediates
