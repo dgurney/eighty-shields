@@ -69,6 +69,7 @@ extern const uint32_t difftest_function_count;
 namespace {
 
 constexpr uint64_t kSpace = 0x100000000ull + 0x10000; // 4 GiB plus room for accesses that wrap
+constexpr uint32_t kPage = 0x1000;
 constexpr uint32_t kMagic = 0x3FFFF000;               // return address: stops Unicorn
 constexpr uint32_t kGdt = 0x3FFFE000;                 // Unicorn only: descriptors, and the way into user mode
 constexpr uint32_t kUserEntry = kGdt + 0x800;          // iretd from the frame at kUserFrame
@@ -181,6 +182,8 @@ void open_unicorn();
 }
 
 uint8_t* reserve() {
+	// Guest pages are mapped and protected one by one.
+	if (sysconf(_SC_PAGESIZE) != kPage) die("needs a host with 4 KiB pages");
 	void* p = mmap(nullptr, kSpace, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
 	if (p == MAP_FAILED) die("cannot reserve guest space");
 	return static_cast<uint8_t*>(p);
@@ -257,7 +260,6 @@ std::string hex(uint64_t v) {
 // and the run can still be compared. Pages either side mapped are compared
 // like the fixed regions.
 
-constexpr uint32_t kPage = 0x1000;
 constexpr size_t kMaxDemandPages = 256; // accesses per side and state; beyond, they fault
 
 struct DemandPages {
@@ -339,8 +341,8 @@ void release_pages(DemandPages& d) {
 
 sigjmp_buf g_jmp;
 volatile sig_atomic_t g_in_lifted = 0;
-// QEMU's idiv helpers divide on the host, so INT64_MIN / -1 raises SIGFPE
-// inside Unicorn instead of #DE in the guest.
+// On x86-64 hosts QEMU's idiv helpers divide on the host, so INT64_MIN / -1
+// raises SIGFPE inside Unicorn instead of #DE in the guest.
 sigjmp_buf g_uc_jmp;
 volatile sig_atomic_t g_in_unicorn = 0;
 std::string g_trap;

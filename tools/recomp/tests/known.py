@@ -124,6 +124,22 @@ KNOWN: list[Known] = [
 ]
 _COMPILED = [(re.compile(k.pattern), k) for k in KNOWN]
 
+# Tests ("<group> | <desc>") in which Unicorn disagrees with the host CPU,
+# which only an x86-64 host can run as the reference (README.md).
+_NEEDS_HOST_X87 = re.compile("|".join([
+    r"^(f2xm1|fsin|fcos|fsincos|fptan|fpatan|fyl2x|fyl2xp1|fprem1?|ftst|fu?comp{0,2})[ _|]",
+    r"^NaN propagation: two operands \|",
+    r"^NaN propagation: one operand \| (fptan|fxtract)$",
+    r"^NaN propagation: invalid operation \| (fsin|fcos|fsincos|fptan|fprem1?|fyl2x)$",
+    r"^fscale \| fscale with st0=(-?0\.0, st1=inf|-?inf, st1=-inf)$",
+    r"^fxtract \| fxtract with st0=(-?inf|nan)$",
+    r"^CRT exp\(\) core on the host CPU \|",
+]))
+
+
+def needs_host_x87(group: str, desc: str) -> bool:
+    return bool(_NEEDS_HOST_X87.search(f"{group} | {desc}"))
+
 
 def match(group: str, desc: str) -> Known | None:
     s = f"{group} | {desc}"

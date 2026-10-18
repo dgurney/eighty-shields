@@ -14,7 +14,7 @@ import re
 import sys
 import time
 
-from .harness import Build, Test, check_warnings, default_build_dir
+from .harness import HOST_X86, OPT_NATIVE, Build, Test, check_warnings, default_build_dir
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
@@ -44,8 +44,8 @@ def main(argv=None) -> int:
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
     # The recorded known-difference counts hold for the default test set
-    # (--filter only removes tests).
-    args.default_run = not args.ignore_known_counts and all(
+    # (--filter only removes tests) with the x86 host CPU as a reference.
+    args.default_run = HOST_X86 and not args.ignore_known_counts and all(
         getattr(args, k) == ap.get_default(k) for k in ("suites", "states", "instances", "blocks", "funcs", "seed"))
 
     from . import known, report
@@ -85,6 +85,15 @@ def main(argv=None) -> int:
     if args.filter:
         pat = re.compile(args.filter)
         tests = [t for t in tests if pat.search(t.group) or pat.search(t.desc)]
+    if not HOST_X86:
+        # No host CPU to run x87 code on: Unicorn is the reference, and the
+        # tests where it is inexact are skipped.
+        kept = [t for t in tests if not (t.native and known.needs_host_x87(t.group, t.desc))]
+        info["needs_host_x87"] = len(tests) - len(kept)
+        tests = kept
+        for t in tests:
+            t.native = None
+            t.opts &= ~OPT_NATIVE
     if not tests:
         print("no tests selected")
         return 1

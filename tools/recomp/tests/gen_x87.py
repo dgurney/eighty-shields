@@ -13,8 +13,8 @@ import struct
 
 
 from . import templates as T
-from .harness import (ABS, EAX, OPT_NAN_ANY, OPT_NATIVE, OPT_X87, SLOT_AX, SW_ALL_CC, SW_C2, SW_CC, StateGen,
-                      Test, hb)
+from .harness import (ABS, BINUTILS, EAX, OPT_NAN_ANY, OPT_NATIVE, OPT_X87, SLOT_AX, SW_ALL_CC, SW_C2, SW_CC,
+                      StateGen, Test, hb)
 from .values import dbits, fprem_operands, mem_value, rand_double, rand_int, x87_operand, x87_state
 
 M1 = ABS + 0x200  # memory operands
@@ -35,8 +35,8 @@ def assemble_one(line: str) -> bytes:
         src, obj, out = (os.path.join(d, n) for n in ("a.s", "a.o", "a.bin"))
         with open(src, "w") as f:
             f.write(".intel_syntax noprefix\n.text\n" + line + "\n")
-        subprocess.run(["as", "--32", "-o", obj, src], check=True)
-        subprocess.run(["objcopy", "-O", "binary", "-j", ".text", obj, out], check=True)
+        subprocess.run([BINUTILS + "as", "--32", "-o", obj, src], check=True)
+        subprocess.run([BINUTILS + "objcopy", "-O", "binary", "-j", ".text", obj, out], check=True)
         return open(out, "rb").read()
 
 

@@ -10,8 +10,9 @@ after `pushfd` every EFLAGS bit but AF, which is not modelled), memory, and
 the x87 stack, TOP, control word and the condition codes each instruction
 defines. Unicorn runs the code in user mode with Windows' segment
 selectors, as the game runs: there `popfd` changes NT, AC and ID but
-neither IF nor IOPL. Register-only x87 instructions also run on the host CPU,
-which is the reference where QEMU's x87 emulation is inexact.
+neither IF nor IOPL. Register-only x87 instructions also run on the host CPU
+(x86-64 only, see below), which is the reference where QEMU's x87 emulation
+is inexact.
 
 ## Running
 
@@ -22,7 +23,7 @@ uv sync --frozen --extra test                       # once; Unicorn provides lib
 ```
 
 Needs `g++`, and binutils with 32-bit x86 support (`as --32`, `ld -m elf_i386`,
-`objcopy`). The game is read from `CIV3_DIR` (or `--game`, default `game/`).
+`objcopy`, `nm`). The game is read from `CIV3_DIR` (or `--game`, default `game/`).
 Everything is built outside the checkout, in
 `~/.cache/civ3-difftest/<checkout>-<hash>/difftest/` (`$XDG_CACHE_HOME` if
 set; one directory per checkout, so worktrees do not share it; the run
@@ -36,6 +37,19 @@ build directory. The exit status is 1 if any test has a state that differs
 beyond its known difference (below), or compares no state, or if in the
 default run a known difference shows up in more states than recorded, or in
 none, or if the lifter warns about anything but the expected (below).
+
+On hosts other than x86-64 (aarch64 Linux with 4 KiB pages;
+`tools/tests/container.sh arm64 difftest` runs it in a Fedora container
+under qemu-user), binutils are the x86-64 cross tools, `x86_64-linux-gnu-as`
+and so on (Fedora's `binutils-x86_64-linux-gnu`; `DIFFTEST_BINUTILS` sets
+another prefix), and the host CPU cannot run x87 code: Unicorn is the
+reference for every x87 test, the tests in which it is wrong
+(`known.needs_host_x87`: transcendentals, partial remainders, C1 after
+compares, some NaN and infinity operands of `fscale` and `fxtract`) are
+skipped and counted in the summary, and the known-difference counts are not
+compared. On x86-64 a run fails if that list misses a test in which Unicorn
+disagrees with the host CPU, or, in the default run, lists one in which it
+agrees.
 
 ## Lifter warnings
 

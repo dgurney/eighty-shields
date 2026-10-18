@@ -7,7 +7,7 @@ import struct
 from collections import Counter, defaultdict
 
 from .harness import REG_NAMES, Test
-from .known import KNOWN, Known
+from .known import KNOWN, Known, needs_host_x87
 
 
 def regenerate_state(t: Test, index: int, seed: int):
@@ -72,6 +72,7 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     groups_all: dict[tuple, int] = defaultdict(int)
     known_states: dict[Known, int] = defaultdict(int)
     uc_groups: dict[tuple, int] = defaultdict(int)
+    misjudged_uc: list[tuple[Test, int]] = []
     for t in tests:
         r = res.get(t.tid, (0,) * 6)
         p, f, z, i, u, k = r
@@ -86,6 +87,10 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
         groups_all[key] += 1
         if u:
             uc_groups[key] += u
+        # known.needs_host_x87 lists exactly the tests where Unicorn is wrong
+        # (in the default run's states).
+        if t.native and bool(u) != needs_host_x87(t.group, t.desc) and (u or args.default_run):
+            misjudged_uc.append((t, u))
         if k:
             known_states[t.known] += k
         # Each test on its own: a state that differs beyond its known
@@ -161,6 +166,15 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     for kn, n in miscounted:
         summary.append(f"known difference in {n} states, recorded {kn.states} for the default run "
                        f"(known.py): {kn.pattern}")
+    if "needs_host_x87" in info:
+        summary.append(f"x87 tests skipped, they need the x86 host CPU as the reference: {info['needs_host_x87']}")
+    for t, u in misjudged_uc[:20]:
+        summary.append(f"Unicorn disagrees with the host CPU in {u} states, but known.needs_host_x87 does not "
+                       f"list the test: [{t.suite}] {t.group} | {t.desc}" if u else
+                       f"Unicorn agrees with the host CPU, but known.needs_host_x87 lists the test: "
+                       f"[{t.suite}] {t.group} | {t.desc}")
+    if len(misjudged_uc) > 20:
+        summary.append(f"  ... {len(misjudged_uc) - 20} more")
     summary.append(f"failing groups: {len(groups_fail)}, groups with known differences: {len(groups_known)} "
                    f"({sum(known_states.values())} states), groups that compared no state: {len(groups_none)}")
 
@@ -234,4 +248,4 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     if len(shown) > 40:
         print(f"  ... {len(shown) - 40} more")
     print(f"report: {path}")
-    return 1 if groups_fail or groups_none or missing or miscounted or unexpected_warnings else 0
+    return 1 if groups_fail or groups_none or missing or miscounted or unexpected_warnings or misjudged_uc else 0

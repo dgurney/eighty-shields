@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import platform
 import random
 import re
 import subprocess
@@ -33,6 +34,12 @@ if TYPE_CHECKING:
     from .known import Known
 
 M32 = 0xFFFFFFFF
+
+# Only an x86-64 host can run the native x87 reference (README.md). Its own
+# binutils assemble 32-bit x86; elsewhere a cross toolchain does (Fedora's
+# binutils-x86_64-linux-gnu, Debian's binutils-x86-64-linux-gnu).
+HOST_X86 = platform.machine() in ("x86_64", "AMD64")
+BINUTILS = os.environ.get("DIFFTEST_BINUTILS", "" if HOST_X86 else "x86_64-linux-gnu-")
 
 # Guest memory layout shared with driver.cpp (sent in the spec's L line).
 CODE_BASE = 0x30000000
@@ -300,13 +307,13 @@ class Build:
         binf = os.path.join(self.dir, "code.bin")
         with open(src, "w") as f:
             f.write("\n".join(lines) + "\n")
-        self.sh(["as", "--32", "-o", obj, src])
+        self.sh([BINUTILS + "as", "--32", "-o", obj, src])
         # Linked at CODE_BASE so that absolute references (call targets in
         # registers, switch tables) are final.
-        self.sh(["ld", "-m", "elf_i386", f"-Ttext={CODE_BASE:#x}", "-e", "0", "-o", elf, obj])
-        self.sh(["objcopy", "-O", "binary", "-j", ".text", elf, binf])
+        self.sh([BINUTILS + "ld", "-m", "elf_i386", f"-Ttext={CODE_BASE:#x}", "-e", "0", "-o", elf, obj])
+        self.sh([BINUTILS + "objcopy", "-O", "binary", "-j", ".text", elf, binf])
         addr = {}
-        for line in self.sh(["nm", elf]).splitlines():
+        for line in self.sh([BINUTILS + "nm", elf]).splitlines():
             parts = line.split()
             if len(parts) == 3:
                 addr[parts[2]] = int(parts[0], 16)
