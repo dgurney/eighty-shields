@@ -8,12 +8,16 @@
 #               (tools/recomp/tests/gen_overrides.py): the stack arguments in
 #               order, and register arguments as "<register>=<kind>"
 #   returns     "eax" (the default) or "edx:eax"; the tester compares these,
-#               esp and the callee-saved registers, but not ecx, edx and the
-#               flags otherwise
+#               esp and the callee-saved registers, but not ecx, edx (unless
+#               `frame`) and the flags otherwise
 #   globals     the named globals the tester sets in its states, as
-#               { <global> = "<kind>" }, with the kinds of args
+#               { <global> = "<kind>" }, with the kinds of args, in order;
+#               "<global>+<offset>" sets a dword in one
 #   thread      the fields of the C runtime's per-thread data block that the
 #               tester sets, as { <byte offset> = "<kind>" }
+#   frame       true for a function that keeps the original's frame and
+#               scratch registers (civ3::push in override.h): the tester
+#               compares them too, but for return addresses
 #   recompiled  true for a recompiled function that hand-written ones call
 #               (CIV3_RECOMPILED): it keeps its body, under the name
 #               `civ3_<name>`, and has no args, returns, globals or thread
@@ -43,8 +47,78 @@ _pctype = { steam = 0x00756d00, gog = 0x0073a950 }
 # The C runtime's locale handles, by category: 0 for the C locale, which
 # nothing changes (civ3/crt/c_locale.h). The tester keeps the image's.
 __lc_handle = { steam = 0x00cf1aec, gog = 0x00ccf494, size = 0x18 }
+# The C runtime's TLS index, whose slot holds each thread's data block.
+__tlsindex = { steam = 0x00756f30, gog = 0x0073ab90 }
+# The C runtime's critical sections, 0x30 of them, by lock number.
+_locktable = { steam = 0x00756f54, gog = 0x0073cbe0, size = 0xc0 }
+# What the C runtime does for each exception (signal handlers), 10 entries
+# of 12 bytes; each thread's data block points to it.
+_XcptActTab = { steam = 0x00757660, gog = 0x0073d300, size = 0x78 }
+# Whether the CPU has the Pentium's flawed FDIV, which _fpmath stores.
+_adjust_fdiv = { steam = 0x00cf1a04, gog = 0x00ccf3a0 }
+# The strings _ms_p5_mp_test_fdiv asks Windows with.
+str_KERNEL32 = { steam = 0x0069041c, gog = 0x00672e94, size = 9 }
+str_IsProcessorFeaturePresent = { steam = 0x00690400, gog = 0x00672e78, size = 26 }
+# The command line (GetCommandLineA's) and the environment block's copy.
+_acmdln = { steam = 0x00cf3148, gog = 0x00cd0af0 }
+_aenvptr = { steam = 0x00cf1a4c, gog = 0x00ccf3e8 }
+# argc, argv, environ, and the program's path (_pgmptr, which points to
+# the buffer _pgmname).
+__argc = { steam = 0x00cf1a1c, gog = 0x00ccf3b8 }
+__argv = { steam = 0x00cf1a20, gog = 0x00ccf3bc }
+_environ = { steam = 0x00cf1a28, gog = 0x00ccf3c4 }
+_pgmptr = { steam = 0x00cf1a38, gog = 0x00ccf3d4 }
+_pgmname = { steam = 0x00cf1b20, gog = 0x00ccf4c8, size = 0x104 }
+# Whether environ is set up.
+__env_initialized = { steam = 0x00cf314c, gog = 0x00cd0af4 }
+# The code page tables: whether they are set up, and each byte's type
+# (_mbctype[257], whose entries from 1 on are the bytes').
+__mbctype_initialized = { steam = 0x00cf3150, gog = 0x00cd0af8 }
+_mbctype = { steam = 0x00cf1ee0, gog = 0x00ccf880, size = 0x101 }
+# Which environment function works (__crtGetEnvironmentStringsA's f_use):
+# 0 not known yet, 1 the wide one, 2 the ANSI one.
+f_use_env = { steam = 0x00cf1c24, gog = 0x00ccf5cc }
+# The Windows version (GetVersion's): the build, (major << 8) + minor, major
+# and minor.
+_osver = { steam = 0x00cf1a0c, gog = 0x00ccf3a8 }
+_winver = { steam = 0x00cf1a10, gog = 0x00ccf3ac }
+_winmajor = { steam = 0x00cf1a14, gog = 0x00ccf3b0 }
+_winminor = { steam = 0x00cf1a18, gog = 0x00ccf3b4 }
+# The entry's __try: its scope table, and the SEH handler its frame
+# registers.
+entry_scopetable = { steam = 0x00690368, gog = 0x00672de0, size = 0xc }
+# _cinit's: the floating-point initialisation (_fpmath, if the program uses
+# floating point), and the tables of C initialisers and C++ constructors
+# with their ends.
+_FPinit = { steam = 0x00756c74, gog = 0x0073a8fc }
+__xi_a = { steam = 0x0069d3d8, gog = 0x006803c8, size = 0x18 }
+__xi_z = { steam = 0x0069d3f0, gog = 0x006803e0 }
+__xc_a = { steam = 0x0069d000, gog = 0x00680000, size = 0x3d4 }
+__xc_z = { steam = 0x0069d3d4, gog = 0x006803c4 }
+# The time the program started (clock()'s), a 64-bit FILETIME count.
+_start_time = { steam = 0x00cf1a58, gog = 0x00ccf3f8, size = 8 }
+# The low-level I/O handles: the table of blocks of 32 ioinfo entries
+# (__pioinfo), 64 of them, and how many handles they hold.
+__pioinfo = { steam = 0x00cf2000, gog = 0x00ccf9a0, size = 0x100 }
+_nhandle = { steam = 0x00cf2100, gog = 0x00ccfaa0 }
+# The stdio streams: the FILE entries (_iob, 20 of 0x20 bytes), the table of
+# stream pointers and its size.
+_iob = { steam = 0x00757138, gog = 0x0073cdd0, size = 0x280 }
+__piob = { steam = 0x00cf2104, gog = 0x00ccfaa4 }
+_nstream = { steam = 0x00cf3120, gog = 0x00cd0ac0 }
+# The exception actions: the number of entries of _XcptActTab, and its
+# floating-point ones.
+_XcptActTabCount = { steam = 0x007576e4, gog = 0x0073d384 }
+_First_FPE_Indx = { steam = 0x007576d8, gog = 0x0073d378 }
+_Num_FPE = { steam = 0x007576dc, gog = 0x0073d37c }
 
 [imports]
+kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
+            "GetEnvironmentStrings", "GetEnvironmentStringsW", "GetLastError", "GetModuleFileNameA",
+            "GetModuleHandleA", "GetProcAddress", "InitializeCriticalSection", "LeaveCriticalSection", "SetLastError",
+            "TlsAlloc", "TlsGetValue", "TlsSetValue", "WideCharToMultiByte", "GetSystemTimeAsFileTime",
+            "GetStartupInfoA", "GetFileType", "GetStdHandle", "SetHandleCount", "UnhandledExceptionFilter",
+            "GetVersion", "GetCommandLineA"]
 
 # The statically linked C runtime (MSVC 6).
 
@@ -52,6 +126,7 @@ __lc_handle = { steam = 0x00cf1aec, gog = 0x00ccf494, size = 0x18 }
 steam = 0x0066b520
 gog = 0x00650440
 args = ["string"]
+frame = true
 
 [strncpy]
 steam = 0x00669a90
@@ -88,6 +163,7 @@ steam = 0x0066a0a0
 gog = 0x0064b9d0
 args = ["int64", "int64"]
 returns = "edx:eax"
+frame = true
 
 [_alldiv]
 steam = 0x00669ff0
@@ -123,10 +199,12 @@ returns = "edx:eax"
 steam = 0x00668a0a
 gog = 0x0064a201
 args = ["int32"]
+frame = true
 
 [rand]
 steam = 0x00668a17
 gog = 0x0064a20e
+frame = true
 
 # The C runtime's character functions, in the C locale (civ3/crt/c_locale.h).
 
@@ -254,6 +332,181 @@ steam = 0x0066a321
 gog = 0x0064bc51
 args = ["element", "element", "element-size"]
 
+# Per-thread data and locks.
+
+[_initptd]
+steam = 0x0066c8f0
+gog = 0x0064dc80
+args = ["pointer"]
+frame = true
+
+[_getptd]
+steam = 0x0066c903
+gog = 0x0064dc93
+globals = { __tlsindex = "int32" }
+frame = true
+
+[_mtinitlocks]
+steam = 0x0066cefc
+gog = 0x0064f636
+globals = { _locktable = "table:0x30:pointer-or-null" }
+frame = true
+
+[_mtinit]
+steam = 0x0066c89c
+gog = 0x0064dc2c
+globals = { _locktable = "table:0x30:pointer-or-null", __tlsindex = "int32" }
+frame = true
+
+# The lock-table lock (0x11) always has its critical section, as in the
+# game: _lock takes it to make the others.
+[_lock]
+steam = 0x0066cf25
+gog = 0x0064f65f
+args = ["enum:0x30"]
+globals = { _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+frame = true
+
+[_unlock]
+steam = 0x0066cf86
+gog = 0x0064f6c0
+args = ["enum:0x30"]
+globals = { _locktable = "table:0x30:pointer-or-null" }
+frame = true
+
+# Floating-point initialisation and the control word.
+
+[_fpmath]
+steam = 0x006687c6
+gog = 0x00649e6e
+frame = true
+
+[_fpmtnop]
+steam = 0x006687dd
+gog = 0x00649e85
+frame = true
+
+[_setdefaultprecision]
+steam = 0x0066ca21
+gog = 0x0064ddb1
+frame = true
+
+[_ms_p5_test_fdiv]
+steam = 0x0066ca33
+gog = 0x0064ddc3
+frame = true
+
+[_ms_p5_mp_test_fdiv]
+steam = 0x0066ca71
+gog = 0x0064de01
+frame = true
+
+[_control87]
+steam = 0x006720ab
+gog = 0x00653f98
+args = ["int32", "int32"]
+frame = true
+
+[_controlfp]
+steam = 0x006720e0
+gog = 0x00653fcd
+args = ["int32", "int32"]
+frame = true
+
+[_abstract_cw]
+steam = 0x006720f6
+gog = 0x00653fe3
+args = ["int32"]
+frame = true
+
+[_hw_cw]
+steam = 0x00672188
+gog = 0x00654075
+args = ["int32"]
+frame = true
+
+# The command line and the environment.
+
+[_wincmdln]
+steam = 0x00670ecd
+gog = 0x006530cd
+globals = { _acmdln = "command-line", __mbctype_initialized = "enum:2", _mbctype = "table:0x40:int32" }
+frame = true
+
+[_setenvp]
+steam = 0x00670f25
+gog = 0x00653125
+globals = { _aenvptr = "environment", __mbctype_initialized = "enum:2" }
+frame = true
+
+[parse_cmdline]
+steam = 0x00671077
+gog = 0x00653277
+args = ["command-line", "pointer-or-null:0x800", "pointer-or-null:0x800", "pointer", "pointer"]
+globals = { _mbctype = "table:0x40:int32" }
+frame = true
+
+[_setargv]
+steam = 0x00670fde
+gog = 0x006531de
+globals = { _acmdln = "command-line", __mbctype_initialized = "enum:2", _mbctype = "table:0x40:int32" }
+frame = true
+
+[__crtGetEnvironmentStringsA]
+steam = 0x0067122b
+gog = 0x0065342b
+globals = { f_use_env = "enum:3" }
+frame = true
+
+# The startup: the initialisers, the I/O handles and streams, the entry and
+# the filter of its __try.
+
+[_cinit]
+steam = 0x006688ea
+gog = 0x0064a0e1
+globals = { _FPinit = "callback-or-null:cdecl0", __xi_a = "table:6:callback-or-null:cdecl0", __xc_a = "table:0xf5:callback-or-null:cdecl0" }
+frame = true
+
+[__inittime]
+steam = 0x0066bdf0
+gog = 0x0064cea2
+frame = true
+
+[__initstdio]
+steam = 0x0066f214
+gog = 0x006510d8
+globals = { _nstream = "enum:0x40", __pioinfo = "table:4:pointer:0x80" }
+frame = true
+
+[_ioinit]
+steam = 0x0066f44c
+gog = 0x00651310
+frame = true
+
+[xcptlookup]
+steam = 0x00670e93
+gog = 0x00653093
+args = ["xcpt-code", "xcpt-table"]
+globals = { _XcptActTabCount = "enum:11" }
+frame = true
+
+# The action table keeps the runtime's 10 entries (xcptlookup's tests vary
+# the count), so that more states find an entry; _Num_FPE comes first, so
+# that the edge states reset some floating-point actions.
+[_XcptFilter]
+steam = 0x00670d55
+gog = 0x00652f55
+args = ["xcpt-code", "int32"]
+globals = { _Num_FPE = "enum:11", _First_FPE_Indx = "enum:11", _XcptActTab = "xcpt-actions" }
+thread = { 0x50 = "xcpt-table" }
+frame = true
+
+[WinMainCRTStartup]
+steam = 0x0066b0a9
+gog = 0x0064c9f0
+globals = { _FPinit = "callback-or-null:cdecl0", __xi_a = "table:6:callback-or-null:cdecl0", __xc_a = "table:0xf5:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", __mbctype_initialized = "enum:2", f_use_env = "enum:3" }
+frame = true
+
 # Game code.
 
 # Clamps a signed value to [low, high]; low where high < low.
@@ -286,9 +539,85 @@ globals = { multiplayer_state = "enum:7" }
 
 # Recompiled functions that hand-written ones call.
 
-[_getptd]
-steam = 0x0066c903
-gog = 0x0064dc93
+# The conversion functions of printf and scanf, which _fpmath installs.
+[_cfltcvt_init]
+steam = 0x006687de
+gog = 0x00649e86
+recompiled = true
+
+# The C runtime's allocator and its runtime-error exit.
+[calloc]
+steam = 0x006718ac
+gog = 0x00653832
+recompiled = true
+
+[malloc]
+steam = 0x0066885e
+gog = 0x00649fa7
+recompiled = true
+
+[free]
+steam = 0x00668816
+gog = 0x00649ebe
+recompiled = true
+
+[strcpy]
+steam = 0x0066b430
+gog = 0x00650350
+recompiled = true
+
+[memcpy]
+steam = 0x0066b5a0
+gog = 0x006517d0
+recompiled = true
+
+# The code page tables and the lead-byte test.
+[__initmbctable]
+steam = 0x006736cc
+gog = 0x0065561c
+recompiled = true
+
+[_ismbblead]
+steam = 0x006732b2
+gog = 0x00655202
+recompiled = true
+
+# The C initialisers' and constructors' loop, the heap, the error exit
+# before there is a heap, exit, WinMain, and the SEH handler of the
+# runtime's __try blocks.
+[_initterm]
+steam = 0x006689f0
+gog = 0x0064a1e7
+recompiled = true
+
+[_heap_init]
+steam = 0x0066cec0
+gog = 0x0064e3c5
+recompiled = true
+
+[fast_error_exit]
+steam = 0x0066b1d6
+gog = 0x0064cb1d
+recompiled = true
+
+[exit]
+steam = 0x00668917
+gog = 0x0064a10e
+recompiled = true
+
+[WinMain]
+steam = 0x005786f0
+gog = 0x0056bf90
+recompiled = true
+
+[_except_handler3]
+steam = 0x0066bc44
+gog = 0x0064d2a4
+recompiled = true
+
+[_amsg_exit]
+steam = 0x0066b1b1
+gog = 0x0064caf8
 recompiled = true
 
 [_errno]

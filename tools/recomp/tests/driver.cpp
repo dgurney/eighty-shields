@@ -17,7 +17,8 @@
 //   N <hex bytes>                                         x87 instruction for the native oracle
 //   C <mask>                                              x87 status word bits to compare
 //   Y <addr> <slot>                                       a whole function's return address, and where the call pushes it
-//   B <lo> <hi>                                           memory in [lo, hi) is not compared (a returned function's dead frame)
+//   B <lo> <hi> [frame]                                   memory in [lo, hi) is not compared (a returned function's dead frame),
+//                                                         or with `frame` only where the reference holds a code address
 //   A <kinds> <fsw bits>                                  differences allowed as known (tests/known.py)
 //   P <st> <mode> <ulps>                                  tolerance on ST(st) after the run (Tol)
 //   Q <addr> <ulps>                                       tolerance on a float in memory
@@ -72,6 +73,7 @@ namespace {
 constexpr uint64_t kSpace = 0x100000000ull + 0x10000; // 4 GiB plus room for accesses that wrap
 constexpr uint32_t kPage = 0x1000;
 constexpr uint32_t kMagic = 0x3FFFF000;               // return address: stops Unicorn
+constexpr uint32_t kExit = 0x0E0E0000;                 // unmapped: where the stubs of exit read (gen_overrides.EXIT)
 constexpr uint32_t kGdt = 0x3FFFE000;                 // Unicorn only: descriptors, and the way into user mode
 constexpr uint32_t kUserEntry = kGdt + 0x800;          // iretd from the frame at kUserFrame
 constexpr uint32_t kUserFrame = kGdt + 0x810;
@@ -161,6 +163,7 @@ struct Test {
 	uint32_t gpr_mask[8] = {~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u};
 	uint32_t ret_addr = 0, ret_slot = 0; // Y line
 	uint32_t dead_lo = 0, dead_hi = 0;   // B line
+	bool dead_frame = false;             // B line: only its return addresses are not compared
 	std::vector<State> states;
 	size_t reserve = SIZE_MAX; // index of the first reserve state
 };
@@ -816,7 +819,11 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 		if (std::memcmp(g_lmem + base, g_umem + base, size) == 0) return;
 		for (uint32_t w = base; w < base + size; w += 4) {
 			uint32_t lv = rc::rd32(g_lmem, w), uv = rc::rd32(g_umem, w);
-			if (lv == uv || in_mem_tol(w) || (w >= t.dead_lo && w < t.dead_hi)) continue;
+			if (lv == uv || in_mem_tol(w)) continue;
+			// A hand-written function's calls push other return addresses
+			// than the copy of the original (override.h, civ3::call), which
+			// point into the code.
+			if (w >= t.dead_lo && w < t.dead_hi && (!t.dead_frame || uv - g_code_base < g_code.size())) continue;
 			for (const auto& [ma, mask] : t.masks)
 				if (ma == w) lv &= mask, uv &= mask;
 			const StoreBytes sb = store_bytes(w);
@@ -997,7 +1004,12 @@ void run_test(const Test& t, int max_print) {
 			}
 			continue;
 		}
-		const Final l = run_lifted(s, fn);
+		Final l = run_lifted(s, fn);
+		// A stub of a function that ends the process (exit) reads kExit as
+		// its first instruction: both runs stop there with the registers
+		// and memory of the call, which are compared as a return's.
+		if (l.status == "fault" && u.status == "fault" && l.fault == kExit && u.fault == kExit)
+			l.status = u.status = "ok";
 		if ((t.opts & opt_native) && u.status == "ok") {
 			Final nat = u;
 			run_native(t, s, nat);
@@ -1110,10 +1122,11 @@ int main(int argc, char** argv) {
 			t.ret_addr = static_cast<uint32_t>(hx(a));
 			t.ret_slot = static_cast<uint32_t>(hx(sl));
 		} else if (tag == "B") {
-			std::string lo, hi;
-			ls >> lo >> hi;
+			std::string lo, hi, frame;
+			ls >> lo >> hi >> frame;
 			t.dead_lo = static_cast<uint32_t>(hx(lo));
 			t.dead_hi = static_cast<uint32_t>(hx(hi));
+			t.dead_frame = frame == "frame";
 		} else if (tag == "C") {
 			std::string m;
 			ls >> m;

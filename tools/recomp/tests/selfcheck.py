@@ -397,10 +397,21 @@ PLANTED_OVERRIDES = [
 	return dst;
 }"""),
     ("strlen", "reads 4 bytes past the terminator", """CIV3_CDECL(strlen) {
-	const char* s = civ3::ptr(c, A(0));
-	const size_t n = std::strlen(s);
-	static_cast<const volatile char*>(s)[n + 4];
-	return static_cast<uint32_t>(n);
+	const uint32_t s = A(0);
+	uint32_t p = s;
+	c.ecx = s;
+	for (; p & 3; ++p)
+		if (!rc::rd8(c.mem, p)) return p - s;
+	for (;; p += 4) {
+		const uint32_t x = rc::rd32(c.mem, p);
+		c.edx = x + 0x7EFEFEFFu;
+		if (!((~x ^ c.edx) & 0x81010100u)) continue;
+		for (uint32_t k = 0; k < 4; ++k)
+			if (!(x >> 8 * k & 0xFF)) {
+				static_cast<const volatile char*>(civ3::ptr(c, 0))[p + k + 4];
+				return p + k - s;
+			}
+	}
 }"""),
     ("strncmp", "compares the bytes as signed", """CIV3_CDECL(strncmp) {
 	const signed char* a = civ3::ptr<signed char>(c, A(0));
@@ -425,16 +436,17 @@ PLANTED_OVERRIDES = [
 	c.eax = static_cast<uint32_t>(v);
 	c.edx = static_cast<uint32_t>(v >> 32);
 }"""),
-    ("rand", "keeps its state in host memory", """CIV3_RECOMPILED(_getptd);
+    ("rand", "keeps its state in host memory", """CIV3_HAND_WRITTEN(_getptd);
 CIV3_CDECL(rand) {
 	static uint32_t state = 1;
 	civ3::call(c, civ3__getptd);
 	state = state * 214013u + 2531011u;
 	return state >> 16 & 0x7FFF;
 }"""),
-    ("srand", "returns the seed", """CIV3_RECOMPILED(_getptd);
+    ("srand", "returns the seed", """CIV3_HAND_WRITTEN(_getptd);
 CIV3_CDECL(srand) {
-	rc::wr32(c.mem, civ3::call(c, civ3__getptd) + 0x14, A(0));
+	rc::wr32(c.mem, civ3::call(c, civ3__getptd, {}, civ3::entries::srand + 5) + 0x14, A(0));
+	c.ecx = A(0);
 	return A(0);
 }"""),
     ("tolower", "folds the argument's low byte", """CIV3_CDECL(tolower) {
@@ -470,7 +482,7 @@ CIV3_CDECL(srand) {
     ("isspace", "reads the table's high byte", """CIV3_CDECL(isspace) {
 	return rc::rd8(c.mem, rc::rd32(c.mem, civ3::globals::_pctype) + 2 * A(0) + 1) & 8;
 }"""),
-    ("strtok", "keeps its position in host memory", """CIV3_RECOMPILED(_getptd);
+    ("strtok", "keeps its position in host memory", """CIV3_HAND_WRITTEN(_getptd);
 static uint32_t next;
 CIV3_CDECL(strtok) {
 	const uint32_t ptd = civ3::call(c, civ3__getptd);
@@ -535,6 +547,299 @@ CIV3_CDECL(strtok) {
 	}
 	return eax;
 }"""),
+    ("_mtinitlocks", "initializes the heap lock before the exit lock", """CIV3_CDECL(_mtinitlocks) {
+	civ3::push(c, c.esi);
+	c.esi = rc::rd32(c.mem, civ3::imports::InitializeCriticalSection);
+	uint32_t r = 0, ret = civ3::entries::_mtinitlocks + 0xf;
+	for (const uint32_t lock : {0x11u, 9u, 0xDu, 1u}) {
+		r = civ3::call_indirect(c, c.esi, {rc::rd32(c.mem, civ3::globals::_locktable + 4 * lock)}, ret);
+		ret += 8;
+	}
+	c.esi = civ3::pop(c);
+	return r;
+}"""),
+    ("_lock", "does not free the block another thread's lock made unneeded", """CIV3_RECOMPILED(malloc);
+CIV3_RECOMPILED(_amsg_exit);
+CIV3_HAND_WRITTEN(_unlock);
+CIV3_CDECL(_lock) {
+	constexpr uint32_t self = civ3::entries::_lock;
+	civ3::push(c, c.ebp);
+	c.ebp = c.esp;
+	civ3::push(c, c.esi);
+	c.esi = civ3::globals::_locktable + 4 * A(0);
+	if (!rc::rd32(c.mem, c.esi)) {
+		civ3::push(c, c.edi);
+		c.edi = civ3::call(c, civ3_malloc, {0x18}, self + 0x20);
+		c.ecx = 0x18;
+		if (!c.edi) {
+			civ3::call(c, civ3__amsg_exit, {0x11}, self + 0x2e);
+			c.ecx = 0x11;
+		}
+		civ3::call(c, civ3__lock, {0x11}, self + 0x36);
+		if (!rc::rd32(c.mem, c.esi)) {
+			civ3::call_import(c, civ3::imports::InitializeCriticalSection, {c.edi}, self + 0x43);
+			rc::wr32(c.mem, c.esi, c.edi);
+		}
+		civ3::call(c, civ3__unlock, {0x11}, self + 0x54);
+		c.ecx = 0x11;
+		c.edi = civ3::pop(c);
+	}
+	const uint32_t r =
+		civ3::call_import(c, civ3::imports::EnterCriticalSection, {rc::rd32(c.mem, c.esi)}, self + 0x5e);
+	c.esi = civ3::pop(c);
+	c.ebp = civ3::pop(c);
+	return r;
+}"""),
+    ("_unlock", "leaves no saved ebp in its frame", """CIV3_CDECL(_unlock) {
+	return civ3::call_import(c, civ3::imports::LeaveCriticalSection,
+	                         {rc::rd32(c.mem, civ3::globals::_locktable + 4 * A(0))}, civ3::entries::_unlock + 0x13);
+}"""),
+    ("_unlock", "returns with another ecx", """CIV3_CDECL(_unlock) {
+	civ3::push(c, c.ebp);
+	c.ebp = c.esp;
+	const uint32_t r = civ3::call_import(c, civ3::imports::LeaveCriticalSection,
+	                                     {rc::rd32(c.mem, civ3::globals::_locktable + 4 * A(0))});
+	c.ebp = civ3::pop(c);
+	c.ecx = A(0);
+	return r;
+}"""),
+    ("_getptd", "loses the last error", """CIV3_RECOMPILED(calloc);
+CIV3_RECOMPILED(_amsg_exit);
+CIV3_HAND_WRITTEN(_initptd);
+CIV3_CDECL(_getptd) {
+	constexpr uint32_t self = civ3::entries::_getptd;
+	const uint32_t index = rc::rd32(c.mem, civ3::globals::__tlsindex);
+	civ3::push(c, c.esi);
+	civ3::push(c, c.edi);
+	c.edi = civ3::call_import(c, civ3::imports::GetLastError, {}, self + 0x8);
+	c.esi = civ3::call_import(c, civ3::imports::TlsGetValue, {index}, self + 0x16);
+	if (!c.esi) {
+		c.esi = civ3::call(c, civ3_calloc, {1, 0x74}, self + 0x25);
+		c.ecx = 0x74;
+		if (c.esi && civ3::call_import(c, civ3::imports::TlsSetValue, {index, c.esi}, self + 0x3a)) {
+			civ3::call(c, civ3__initptd, {c.esi}, self + 0x44);
+			c.ecx = c.esi;
+			const uint32_t id = civ3::call_import(c, civ3::imports::GetCurrentThreadId, {}, self + 0x4b);
+			rc::wr32(c.mem, c.esi + 4, 0xFFFFFFFFu);
+			rc::wr32(c.mem, c.esi, id);
+		} else {
+			civ3::call(c, civ3__amsg_exit, {0x10}, self + 0x5a);
+			c.ecx = 0x10;
+		}
+	}
+	// No SetLastError: civ3::call_import's push and return address stay.
+	civ3::push(c, c.edi);
+	civ3::push(c, self + 0x62);
+	c.esp += 8;
+	const uint32_t ptd = c.esi;
+	c.edi = civ3::pop(c);
+	c.esi = civ3::pop(c);
+	return ptd;
+}"""),
+    ("_mtinit", "keeps a failed TLS index from TlsAlloc out of the global", """CIV3_RECOMPILED(calloc);
+CIV3_HAND_WRITTEN(_mtinitlocks);
+CIV3_HAND_WRITTEN(_initptd);
+CIV3_CDECL(_mtinit) {
+	constexpr uint32_t self = civ3::entries::_mtinit;
+	civ3::push(c, c.esi);
+	civ3::call(c, civ3__mtinitlocks, {}, self + 0x6);
+	const uint32_t index = civ3::call_import(c, civ3::imports::TlsAlloc, {}, self + 0xc);
+	uint32_t r = 0;
+	if (index != 0xFFFFFFFFu) {
+		rc::wr32(c.mem, civ3::globals::__tlsindex, index);
+		c.esi = civ3::call(c, civ3_calloc, {1, 0x74}, self + 0x1f);
+		c.ecx = 0x74;
+		if (c.esi && civ3::call_import(c, civ3::imports::TlsSetValue, {index, c.esi}, self + 0x34)) {
+			civ3::call(c, civ3__initptd, {c.esi}, self + 0x3e);
+			c.ecx = c.esi;
+			const uint32_t id = civ3::call_import(c, civ3::imports::GetCurrentThreadId, {}, self + 0x45);
+			rc::wr32(c.mem, c.esi + 4, 0xFFFFFFFFu);
+			rc::wr32(c.mem, c.esi, id);
+			civ3::push(c, 1);
+			r = civ3::pop(c);
+		}
+	}
+	c.esi = civ3::pop(c);
+	return r;
+}"""),
+    ("_hw_cw", "swaps rounding down and up", """CIV3_CDECL(_hw_cw) {
+	const uint32_t a = A(0);
+	civ3::push(c, c.ebx);
+	civ3::push(c, c.esi);
+	uint32_t r = 0;
+	if (a & 0x10) {
+		civ3::push(c, 1);
+		r = civ3::pop(c);
+	}
+	if (a & 4) r |= 8;
+	if (a & 8) r |= 4;
+	if (a & 2) r |= 0x10;
+	if (a & 1) r |= 0x20;
+	if (a & 0x80000) r |= 2;
+	const uint32_t rcs[] = {0, 0x800, 0x400, 0xC00};
+	r |= rcs[a >> 8 & 3];
+	if (!(a & 0x30000)) r |= 0x300;
+	else if ((a & 0x30000) == 0x10000) r |= 0x200;
+	if (a & 0x40000) r |= 0x1000;
+	c.esp += 8;
+	c.ecx = a & 0x30000;
+	c.edx = 0x300;
+	return r;
+}"""),
+    ("_ms_p5_test_fdiv", "compares on the host, leaving the x87's condition codes", """CIV3_CDECL(_ms_p5_test_fdiv) {
+	civ3::push(c, c.ebp);
+	c.ebp = c.esp;
+	const volatile double divisor = 3145727.0, dividend = 4195835.0;
+	const double result = dividend - dividend / divisor * divisor;
+	rc::wrf64(c.mem, c.ebp - 8, divisor);
+	rc::wrf64(c.mem, c.ebp - 0x10, dividend);
+	rc::wrf64(c.mem, c.ebp - 0x18, result);
+	c.ebp = civ3::pop(c);
+	return result > 1.0;
+}"""),
+    ("_fpmath", "leaves the x87's exception flags", """CIV3_RECOMPILED(_cfltcvt_init);
+CIV3_HAND_WRITTEN(_ms_p5_mp_test_fdiv);
+CIV3_HAND_WRITTEN(_setdefaultprecision);
+CIV3_CDECL(_fpmath) {
+	constexpr uint32_t self = civ3::entries::_fpmath;
+	civ3::call(c, civ3__cfltcvt_init, {}, self + 0x5);
+	rc::wr32(c.mem, civ3::globals::_adjust_fdiv, civ3::call(c, civ3__ms_p5_mp_test_fdiv, {}, self + 0xa));
+	return civ3::call(c, civ3__setdefaultprecision, {}, self + 0x14);
+}"""),
+    ("__initstdio", "takes OS handle 0 for one", """CIV3_RECOMPILED(calloc);
+CIV3_RECOMPILED(_amsg_exit);
+CIV3_CDECL(__initstdio) {
+	constexpr uint32_t self = civ3::entries::__initstdio, iob = civ3::globals::_iob;
+	c.eax = rc::rd32(c.mem, civ3::globals::_nstream);
+	civ3::push(c, c.esi);
+	civ3::push(c, 20);
+	c.esi = civ3::pop(c);
+	if (!c.eax) {
+		c.eax = 0x200;
+		rc::wr32(c.mem, civ3::globals::_nstream, c.eax);
+	} else if (static_cast<int32_t>(c.eax) < static_cast<int32_t>(c.esi)) {
+		c.eax = c.esi;
+		rc::wr32(c.mem, civ3::globals::_nstream, c.eax);
+	}
+	uint32_t piob = civ3::call(c, civ3_calloc, {c.eax, 4}, self + 0x27);
+	civ3::pop_ecx(c);
+	rc::wr32(c.mem, civ3::globals::__piob, piob);
+	if (!piob) {
+		rc::wr32(c.mem, civ3::globals::_nstream, c.esi);
+		piob = civ3::call(c, civ3_calloc, {c.esi, 4}, self + 0x40);
+		civ3::pop_ecx(c);
+		rc::wr32(c.mem, civ3::globals::__piob, piob);
+		if (!piob) {
+			civ3::call(c, civ3__amsg_exit, {0x1a}, self + 0x52);
+			civ3::pop_ecx(c);
+		}
+	}
+	c.ecx = 0;
+	c.eax = iob;
+	do {
+		c.edx = rc::rd32(c.mem, civ3::globals::__piob);
+		rc::wr32(c.mem, c.ecx + c.edx, c.eax);
+		c.eax += 0x20;
+		c.ecx += 4;
+	} while (static_cast<int32_t>(c.eax) < static_cast<int32_t>(iob + 20 * 0x20));
+	c.ecx = 0;
+	c.edx = iob + 0x10;
+	do {
+		c.esi = rc::rd32(c.mem, civ3::globals::__pioinfo + 4 * (static_cast<int32_t>(c.ecx) >> 5));
+		c.eax = rc::rd32(c.mem, c.esi + (c.ecx & 31) * 0x24);
+		if (c.eax == 0xFFFFFFFFu) rc::wr32(c.mem, c.edx, 0xFFFFFFFFu);
+		c.edx += 0x20;
+		++c.ecx;
+	} while (static_cast<int32_t>(c.edx) < static_cast<int32_t>(iob + 0x10 + 3 * 0x20));
+	c.esi = civ3::pop(c);
+	return c.eax;
+}"""),
+    ("_setdefaultprecision", "sets 64-bit precision", """CIV3_HAND_WRITTEN(_controlfp);
+CIV3_CDECL(_setdefaultprecision) {
+	const uint32_t r = civ3::call(c, civ3__controlfp, {0, 0x30000}, civ3::entries::_setdefaultprecision + 0xf);
+	civ3::pop_ecx(c);
+	return r;
+}"""),
+    ("_wincmdln", "keeps the blanks after the program's name", """CIV3_RECOMPILED(__initmbctable);
+CIV3_RECOMPILED(_ismbblead);
+CIV3_CDECL(_wincmdln) {
+	constexpr uint32_t self = civ3::entries::_wincmdln;
+	if (!rc::rd32(c.mem, civ3::globals::__mbctype_initialized)) civ3::call(c, civ3___initmbctable, {}, self + 0xe);
+	civ3::push(c, c.esi);
+	c.esi = rc::rd32(c.mem, civ3::globals::_acmdln);
+	uint8_t ch = rc::rd8(c.mem, c.esi);
+	if (ch == '"') {
+		for (;;) {
+			ch = rc::rd8(c.mem, ++c.esi);
+			if (ch == '"' || ch == 0) break;
+			c.eax = ch;
+			const uint32_t lead = civ3::call(c, civ3__ismbblead, {ch}, self + 0x30);
+			civ3::pop_ecx(c);
+			if (lead) ++c.esi;
+		}
+		if (rc::rd8(c.mem, c.esi) == '"') ++c.esi;
+	} else if (ch > ' ') {
+		do ++c.esi;
+		while (rc::rd8(c.mem, c.esi) > ' ');
+	}
+	const uint32_t p = c.esi;
+	c.esi = civ3::pop(c);
+	return p;
+}"""),
+    ("strlen", "leaves the host's ecx and edx", """CIV3_CDECL(strlen) { return static_cast<uint32_t>(std::strlen(civ3::ptr(c, A(0)))); }"""),
+    ("xcptlookup", "looks at one entry past the table", """CIV3_CDECL(xcptlookup) {
+	const uint32_t xcptnum = A(0), table = A(1);
+	const uint32_t count = rc::rd32(c.mem, civ3::globals::_XcptActTabCount) + 1;
+	civ3::push(c, c.esi);
+	civ3::push(c, c.edi);
+	c.edx = table;
+	c.esi = xcptnum;
+	uint32_t p = table;
+	if (rc::rd32(c.mem, p) != xcptnum) {
+		c.edi = table + count * 12;
+		do p += 12;
+		while (p < c.edi && rc::rd32(c.mem, p) != xcptnum);
+	}
+	c.ecx = table + (count - 1) * 12;
+	c.edi = civ3::pop(c);
+	c.esi = civ3::pop(c);
+	return p < c.ecx + 12 && rc::rd32(c.mem, p) == xcptnum ? p : 0;
+}"""),
+    ("__inittime", "stores the time's dwords swapped", """CIV3_HAND_WRITTEN(_allmul);
+CIV3_CDECL(__inittime) {
+	constexpr uint32_t self = civ3::entries::__inittime;
+	civ3::push(c, c.ebp);
+	c.ebp = c.esp;
+	civ3::push(c, c.ecx);
+	civ3::push(c, c.ecx);
+	const uint32_t time = c.ebp - 8;
+	c.eax = time;
+	civ3::push(c, c.esi);
+	civ3::call_import(c, civ3::imports::GetSystemTimeAsFileTime, {time}, self + 0x10);
+	civ3::call(c, civ3__allmul, {rc::rd32(c.mem, time + 4), 0, 0, 1}, self + 0x1e);
+	c.ecx = rc::rd32(c.mem, time);
+	c.eax += c.ecx;
+	rc::wr32(c.mem, civ3::globals::_start_time, c.edx);
+	rc::wr32(c.mem, civ3::globals::_start_time + 4, c.eax);
+	c.esi = civ3::pop(c);
+	c.esp = c.ebp;
+	c.ebp = civ3::pop(c);
+	return c.eax;
+}"""),
+    ("_cinit", "runs the constructors before the C initialisers", """CIV3_RECOMPILED(_initterm);
+CIV3_CDECL(_cinit) {
+	constexpr uint32_t self = civ3::entries::_cinit;
+	c.eax = rc::rd32(c.mem, civ3::globals::_FPinit);
+	if (c.eax) civ3::call_indirect(c, c.eax, {}, self + 0xb);
+	civ3::push(c, civ3::globals::__xc_z);
+	civ3::push(c, civ3::globals::__xc_a);
+	civ3::call(c, civ3__initterm, {}, self + 0x1a);
+	civ3::push(c, civ3::globals::__xi_z);
+	civ3::push(c, civ3::globals::__xi_a);
+	const uint32_t r = civ3::call(c, civ3__initterm, {}, self + 0x29);
+	c.esp += 0x10;
+	return r;
+}"""),
     # Game code, whose global the tests give every state (enum:7).
     ("clamp_int", "compares unsigned", """CIV3_CDECL(clamp_int) {
 	const uint32_t value = A(0), low = A(1), high = A(2);
@@ -584,13 +889,6 @@ CIV3_CDECL(strtok) {
 	const uint32_t peer = rc::rd32(c.mem, civ3::globals::dplay_other);
 	return civ3::call_indirect(c, rc::rd32(c.mem, rc::rd32(c.mem, peer) + 0x14), {peer, 0, 1});
 }"""),
-    ("_mtinitlocks", "initializes the heap lock before the exit lock", """CIV3_CDECL(_mtinitlocks) {
-	uint32_t r = 0;
-	for (const uint32_t lock : {0x11u, 9u, 0xDu, 1u})
-		r = civ3::call_import(c, civ3::imports::InitializeCriticalSection,
-		                      {rc::rd32(c.mem, civ3::globals::_locktable + 4 * lock)});
-	return r;
-}"""),
     ("_unlock_fhandle", "leaves the lock of the block's first handle", """CIV3_CDECL(_unlock_fhandle) {
 	const uint32_t entries = rc::rd32(c.mem, civ3::globals::__pioinfo + 4 * (static_cast<int32_t>(A(0)) >> 5));
 	return civ3::call_import(c, civ3::imports::LeaveCriticalSection, {entries + 0xC});
@@ -607,7 +905,9 @@ CIV3_CDECL(strtok) {
 def check_override_bugs(b: Build) -> int:
     """The overrides suite (gen_overrides) passes the recompiled originals and
     fails each hand-written function with a planted bug. A function with
-    several bugs is built once for each, in rounds."""
+    several bugs is built once for each, in rounds, and one apart from the
+    planted functions it calls or that call it; the functions they call are
+    civ3/'s."""
     from .gen_overrides import generate, resolve
 
     game = os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_steam"))
@@ -616,8 +916,13 @@ def check_override_bugs(b: Build) -> int:
     all_tests, hand_written, named, header = generate(game, random.Random(1),
                                                       names=sorted({n for n, _, _ in PLANTED_OVERRIDES}))
     rounds: list[list[tuple[str, str, str]]] = []
+
+    def apart(a: tuple[str, str, str], b: tuple[str, str, str]) -> bool:
+        # Neither calls the other, whose bug would show in its test too.
+        return a[0] != b[0] and f"civ3_{a[0]}" not in b[2] and f"civ3_{b[0]}" not in a[2]
+
     for planted in PLANTED_OVERRIDES:
-        r = next((r for r in rounds if all(planted[0] != n for n, _, _ in r)), None)
+        r = next((r for r in rounds if all(apart(planted, p) for p in r)), None)
         if r is None:
             rounds.append(r := [])
         r.append(planted)
@@ -633,7 +938,7 @@ def check_override_bugs(b: Build) -> int:
         snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
         code_bin = b.assemble(snippets)
         funcs = b.lift(code_bin, snippets, resolve(hand_written, snippets), resolve(named, snippets))
-        res = parse(b.run(b.compile(code_bin, funcs, [src], header), tests, 4, 1))[3]
+        res = parse(b.run(b.compile(code_bin, funcs, planted=[src], names_header=header), tests, 4, 1))[3]
         for name, bug, _ in planted:
             hand, ref = [t for t in tests if t.group == f"override {name}"]
             got = (res[hand.tid][1], res[ref.tid][1])

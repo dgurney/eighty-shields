@@ -17,7 +17,17 @@ void set_regs64(rc::Cpu& c, uint64_t v) {
 
 } // namespace
 
-CIV3_STDCALL64(_allmul, 4) { return A64(0) * A64(2); }
+// The original leaves the multiplier's low dword in ecx and, when either high
+// dword is not zero, ebx pushed in its frame, for hand-written callers that
+// keep the registers and frames their callees leave (override.h, civ3::push).
+CIV3_STDCALL64(_allmul, 4) {
+	c.ecx = A(2);
+	if (A(1) | A(3)) {
+		civ3::push(c, c.ebx);
+		civ3::pop(c);
+	}
+	return A64(0) * A64(2);
+}
 
 // Divides the magnitudes and negates the quotient if the signs differ, so
 // INT64_MIN / -1 is INT64_MIN, without a trap.

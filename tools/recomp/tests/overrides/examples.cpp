@@ -31,24 +31,6 @@ CIV3_CDECL(_unlock_fhandle) {
 
 namespace {
 
-// The lock-table, exit, heap and signal locks (MSVC 6's _LOCKTAB_LOCK,
-// _EXIT_LOCK1, _HEAP_LOCK and _SIGNAL_LOCK), in the original's order.
-constexpr uint32_t static_locks[] = {0x11, 0xD, 9, 1};
-
-} // namespace
-
-// Returns what the last InitializeCriticalSection leaves in eax, as the
-// original does.
-CIV3_CDECL(_mtinitlocks) {
-	uint32_t r = 0;
-	for (const uint32_t lock : static_locks)
-		r = civ3::call_import(c, civ3::imports::InitializeCriticalSection,
-		                      {rc::rd32(c.mem, civ3::globals::_locktable + 4 * lock)});
-	return r;
-}
-
-namespace {
-
 constexpr uint32_t cancel_async_operation = 0x14; // IDirectPlay8Peer's vtable
 constexpr uint32_t dpncancel_connect = 1;
 

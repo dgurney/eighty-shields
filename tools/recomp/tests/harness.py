@@ -233,8 +233,10 @@ class Test:
     # Tests with the same key get the same states (by default each test its own).
     state_key: str = ""
     # [lo, hi) of memory not compared: the called function's stack frame,
-    # which is dead after it returns.
+    # which is dead after it returns; with `frame`, it is compared but for
+    # its return addresses (gen_overrides).
     dead: tuple[int, int] | None = None
+    frame: bool = False
     tid: int = -1
 
     def state_rng(self, seed: int) -> random.Random:
@@ -384,13 +386,16 @@ class Build:
 
     # -- compilation
 
-    def compile(self, code_bin: bytes, funcs: dict[int, str], hand_written_sources: list[str] | None = None,
+    def compile(self, code_bin: bytes, funcs: dict[int, str], planted: list[str] | None = None,
                 names_header: str = "") -> str:
         """Compiles the lifted functions and the driver, and with hand-written
-        functions (lift) the sources that define them, by default all of
-        civ3/ and the test-only ones (tests/overrides), with `names_header`
-        as their civ3_names.h (gen_overrides.generate); returns the
-        executable."""
+        functions (lift) the sources that define them, all of civ3/ and the
+        test-only ones (tests/overrides), with `names_header` as their
+        civ3_names.h (gen_overrides.generate); returns the executable.
+        `planted` are sources of hand-written functions with planted bugs
+        (selfcheck.py), which take the place of the others': those are then
+        weak, so that the functions they need from other files are still
+        there."""
         entries = sorted(funcs)
         hand = sorted(self.hand_written.items())
         lifted = {e: self.named.get(e, f"dt_{e:08x}") for e in entries}
@@ -421,17 +426,19 @@ class Build:
         for name in ("cpu.cpp", "log.cpp"):
             jobs.append((os.path.join(rt, "src", name), ["-std=c++20", "-O2", "-ffp-contract=off"] + inc))
         hw_jobs = []
+        planted = planted or []
         if hand:
-            if hand_written_sources is None:
-                hand_written_sources = sorted(os.path.join(d, f) for top in (
-                    os.path.join(self.root, "civ3"), os.path.join(os.path.dirname(__file__), "overrides"))
-                    for d, _, fs in os.walk(top) for f in fs if f.endswith(".cpp"))
+            sources = sorted(os.path.join(d, f) for top in (
+                os.path.join(self.root, "civ3"), os.path.join(os.path.dirname(__file__), "overrides"))
+                for d, _, fs in os.walk(top) for f in fs if f.endswith(".cpp"))
             self.write_if_changed(os.path.join(self.dir, "civ3_names.h"), names_header)
             # As the game builds them (CMakeLists.txt), but each function in
             # a section of its own (below).
             hw_flags = ["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-ffunction-sections", "-I",
                         os.path.join(self.root, "civ3", "include")] + inc
-            hw_jobs = [(src, hw_flags) for src in hand_written_sources]
+            weak = ["-DCIV3_DEFINE=__attribute__((weak))"] if planted else []
+            hw_jobs = [(src, hw_flags + weak) for src in sources]
+            jobs += [(src, hw_flags) for src in planted]
         with ThreadPoolExecutor(self.jobs) as ex:
             objs = [obj for obj, _ in ex.map(lambda job: self.compile_object(*job), jobs + hw_jobs)]
         # The hand-written objects in an archive: the linker takes the ones
@@ -509,7 +516,7 @@ class Build:
                     # call pushes the return address at ESP0 - ESP_SHIFT.
                     f.write(f"Y {self.symbols[t.ret_label]:x} {ESP0 - T.ESP_SHIFT:x}\n")
                 if t.dead:
-                    f.write(f"B {t.dead[0]:x} {t.dead[1]:x}\n")
+                    f.write(f"B {t.dead[0]:x} {t.dead[1]:x}{' frame' if t.frame else ''}\n")
                 if t.known:
                     f.write("".join(line + "\n" for line in spec_lines(t.known.allow)))
                 n = t.nstates or nstates

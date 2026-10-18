@@ -42,11 +42,15 @@ class Override:
     returns: str
     recompiled: bool = False  # called by hand-written code, not hand-written
     # The named globals the tester sets in its states, with their kinds
-    # (tests/gen_overrides.py), in the order overrides.toml lists them.
+    # (tests/gen_overrides.py), in the order overrides.toml lists them; a
+    # global can be `<global>+<offset>`, a dword in it (global_field).
     globals: tuple[tuple[str, str], ...] = ()
     # Fields of the C runtime's per-thread data block that the tester sets,
     # by byte offset, with their kinds.
     thread: tuple[tuple[int, str], ...] = ()
+    # Whether the tester compares the frame the function leaves below its
+    # esp, but for return addresses (civ3::push in override.h).
+    frame: bool = False
 
 
 @dataclass(frozen=True)
@@ -58,6 +62,10 @@ class Names:
     # The bytes of the globals that are more than a dword (tables), which
     # the tester keeps apart from the other relocated globals.
     sizes: dict[str, int] = field(default_factory=dict)
+    # The entries of the functions overrides.toml names, hand-written and
+    # recompiled: the hand-written ones compute the original's return
+    # addresses from theirs, and push the others' as the original does.
+    entries: dict[str, int] = field(default_factory=dict)
 
 
 def _read(path: str) -> dict:
@@ -104,6 +112,19 @@ def _imports(path: str, table: dict) -> dict[str, str]:
     return out
 
 
+def global_field(path: str, name: str, text: str) -> tuple[str, int]:
+    """A key of an override's `globals`: a global, or `<global>+<offset>`,
+    the dword at that byte offset in it (an entry of a table)."""
+    g, plus, off = text.partition("+")
+    try:
+        offset = int(off, 0) if plus else 0
+    except ValueError:
+        offset = -1
+    if not _NAME.fullmatch(g) or offset < 0:
+        raise RecompileError(f"{path}: [{name}] sets {text!r}, not a global or <global>+<offset>")
+    return g, offset
+
+
 def load(path: str, release: str) -> dict[int, Override]:
     """The overrides of one release, by entry. A function a release does not
     have (one its compiler inlined) has no address for it and is not
@@ -123,9 +144,12 @@ def load(path: str, release: str) -> dict[int, Override]:
             raise RecompileError(f"{path}: [{name}] has recompiled = {recompiled!r}, not true or false")
         # A recompiled function is not called by the tester.
         unknown = set(spec) - {*RELEASES, "recompiled"} - (set() if recompiled else
-                                                           {"args", "returns", "globals", "thread"})
+                                                           {"args", "returns", "globals", "thread", "frame"})
         if unknown:
             raise RecompileError(f"{path}: [{name}] has unknown keys {', '.join(sorted(unknown))}")
+        frame = spec.get("frame", False)
+        if frame is not True and frame is not False:
+            raise RecompileError(f"{path}: [{name}] has frame = {frame!r}, not true or false")
         returns = spec.get("returns", "eax")
         if returns not in RETURNS:
             raise RecompileError(f"{path}: [{name}] returns {returns!r}, not one of {', '.join(RETURNS)}")
@@ -142,9 +166,12 @@ def load(path: str, release: str) -> dict[int, Override]:
             except ValueError:
                 raise RecompileError(f"{path}: [{name}] sets thread field {off!r}, not a byte offset") from None
         entry = spec.get(release)
-        for g in sets:
+        for field_ in sets:
+            g, offset = global_field(path, name, field_)
             if g not in named_globals:
                 raise RecompileError(f"{path}: [{name}] sets global {g}, which [globals] does not list")
+            if offset and offset + 4 > named_globals[g]["size"]:
+                raise RecompileError(f"{path}: [{name}] sets {field_}, past the end of {g}")
             # A function the release has can only use globals it has.
             if entry is not None and release not in named_globals[g]:
                 raise RecompileError(f"{path}: [{name}] sets global {g}, which has no {release} address")
@@ -153,7 +180,7 @@ def load(path: str, release: str) -> dict[int, Override]:
         if entry in out:
             raise RecompileError(f"{path}: [{name}] and [{out[entry].name}] are both {entry:08x}")
         out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled, tuple(sets.items()),
-                              tuple(thread))
+                              tuple(thread), frame)
     return out
 
 
@@ -180,8 +207,9 @@ def names(path: str, release: str, img) -> Names:
         if imp is None:
             raise RecompileError(f"{path}: import {dll}!{n} is not in the {release} release's import table")
         im[n] = (imp.dll, imp.iat)
+    entries = {ov.name: va for va, ov in load(path, release).items()}
     return Names({n: where[release] for n, where in named.items()}, im,
-                 {n: where["size"] for n, where in named.items() if where["size"] != 4})
+                 {n: where["size"] for n, where in named.items() if where["size"] != 4}, entries)
 
 
 def header(names: Names, what: str) -> str:
@@ -192,7 +220,9 @@ def header(names: Names, what: str) -> str:
     out += [f"inline constexpr uint32_t {n} = 0x{a:08x}u;" for n, a in sorted(names.globals.items())]
     out += ["} // namespace civ3::globals", "", "// The IAT slots of the imports.", "namespace civ3::imports {"]
     out += [f"inline constexpr uint32_t {n} = 0x{a:08x}u; // {dll}" for n, (dll, a) in sorted(names.imports.items())]
-    out += ["} // namespace civ3::imports", ""]
+    out += ["} // namespace civ3::imports", "", "// The entries of the functions.", "namespace civ3::entries {"]
+    out += [f"inline constexpr uint32_t {n} = 0x{a:08x}u;" for n, a in sorted(names.entries.items())]
+    out += ["} // namespace civ3::entries", ""]
     return "\n".join(out)
 
 

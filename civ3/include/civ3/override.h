@@ -10,11 +10,13 @@
 //
 // Recompiled functions that the code calls are named in overrides.toml too
 // (`recompiled = true`), so that their name does not depend on the release:
-// CIV3_RECOMPILED declares one, and civ3::call calls it. So are the game
-// globals it uses ([globals]) and the Win32 functions it calls ([imports]):
-// civ3_names.h, which the recompiler writes for the release, has their
-// addresses as civ3::globals::<name> and the IAT slots of the imports as
-// civ3::imports::<name>. Guest function pointers (callbacks, vtables) and
+// CIV3_RECOMPILED declares one, and civ3::call calls it, as it calls a
+// hand-written function of another file that CIV3_HAND_WRITTEN declares. So
+// are the game globals it uses ([globals]) and the Win32 functions it calls
+// ([imports]): civ3_names.h, which the recompiler writes for the release,
+// has their addresses as civ3::globals::<name>, the IAT slots of the imports
+// as civ3::imports::<name>, and the entries of the functions as
+// civ3::entries::<name>. Guest function pointers (callbacks, vtables) and
 // imports are called with civ3::call_indirect and its variants.
 //
 // The code runs in the tester's driver too (tools/recomp/tests), which has
@@ -53,31 +55,55 @@ inline uint32_t addr(const rc::Cpu& c, const void* p) {
 	rc::trap(c, rc::rd32(c.mem, c.esp), what);
 }
 
+// The original's pushes and pops. What a function leaves below its esp is
+// dead, but game code that runs on the same stack later can read it (an
+// uninitialised local, or a local that `push ecx` reserves), so a
+// hand-written function that calls others keeps the original's frame: its
+// saved registers and arguments at the same depths, the return addresses its
+// calls push, and the registers its callees see (they push them too) and it
+// leaves in ecx and edx. The tester compares that frame (`frame = true` in
+// overrides.toml), but for the return addresses.
+inline void push(rc::Cpu& c, uint32_t v) {
+	c.esp -= 4;
+	rc::wr32(c.mem, c.esp, v);
+}
+inline uint32_t pop(rc::Cpu& c) {
+	const uint32_t v = rc::rd32(c.mem, c.esp);
+	c.esp += 4;
+	return v;
+}
+
+// What the original's `pop ecx` after a cdecl call leaves in ecx: the top
+// argument slot, as the callee left it (callees may write their arguments).
+inline void pop_ecx(rc::Cpu& c) { c.ecx = rc::rd32(c.mem, c.esp - 4); }
+
 namespace detail {
 
 // Pushes `args` right to left and a return address, as the original's `call`
-// does. Recompiled code returns to its C++ caller, never to that address, so
-// any value would do; it is rc::guest_call's.
-inline void push_call(rc::Cpu& c, std::initializer_list<uint32_t> args) {
+// does.
+inline void push_call(rc::Cpu& c, std::initializer_list<uint32_t> args, uint32_t ret) {
 	for (auto it = args.end(); it != args.begin();) {
 		--it;
-		c.esp -= 4;
-		rc::wr32(c.mem, c.esp, *it);
+		push(c, *it);
 	}
-	c.esp -= 4;
-	rc::wr32(c.mem, c.esp, rc::return_to_host);
+	push(c, ret);
 }
 
 } // namespace detail
 
 // Calls `fn` as the original's `call` would: `args` pushed right to left,
-// then rc::return_to_host. Afterwards they are popped, whether the callee
-// popped them (stdcall) or not (cdecl), without rc::guest_call's check that
-// it popped the right number. Returns eax (edx is c.edx); `fn` keeps ebx,
-// esi, edi and ebp, as the original's callee does.
-inline uint32_t call(rc::Cpu& c, rc::HostFn fn, std::initializer_list<uint32_t> args = {}) {
+// then the return address `ret`. Recompiled code returns to its C++ caller,
+// never to that address, so it is only what the original leaves in its
+// frame: the address after its call, civ3::entries::<function> plus the
+// offset, or by default rc::guest_call's, for a function whose frame does not
+// matter. Afterwards the arguments are popped, whether the callee popped them
+// (stdcall) or not (cdecl), without rc::guest_call's check that it popped the
+// right number. Returns eax (edx is c.edx); `fn` keeps ebx, esi, edi and ebp,
+// as the original's callee does.
+inline uint32_t call(rc::Cpu& c, rc::HostFn fn, std::initializer_list<uint32_t> args = {},
+                     uint32_t ret = rc::return_to_host) {
 	const uint32_t esp = c.esp;
-	detail::push_call(c, args);
+	detail::push_call(c, args, ret);
 	fn(c);
 	c.esp = esp;
 	return c.eax;
@@ -87,31 +113,34 @@ inline uint32_t call(rc::Cpu& c, rc::HostFn fn, std::initializer_list<uint32_t> 
 // `call [mem]` would, through rc::call_indirect, which reaches recompiled and
 // hand-written functions, the HLE's imports and, in the tester, its stubs and
 // callbacks. Otherwise like civ3::call.
-inline uint32_t call_indirect(rc::Cpu& c, uint32_t target, std::initializer_list<uint32_t> args = {}) {
+inline uint32_t call_indirect(rc::Cpu& c, uint32_t target, std::initializer_list<uint32_t> args = {},
+                              uint32_t ret = rc::return_to_host) {
 	const uint32_t esp = c.esp;
-	detail::push_call(c, args);
+	detail::push_call(c, args, ret);
 	rc::call_indirect(c, target);
 	c.esp = esp;
 	return c.eax;
 }
 
 // The same for a thiscall target: `self` in ecx.
-inline uint32_t call_thiscall(rc::Cpu& c, uint32_t target, uint32_t self,
-                              std::initializer_list<uint32_t> args = {}) {
+inline uint32_t call_thiscall(rc::Cpu& c, uint32_t target, uint32_t self, std::initializer_list<uint32_t> args = {},
+                              uint32_t ret = rc::return_to_host) {
 	c.ecx = self;
-	return call_indirect(c, target, args);
+	return call_indirect(c, target, args, ret);
 }
 
 // A virtual call: the thiscall method at byte offset `slot` of the vtable that
 // `self` starts with.
-inline uint32_t call_virtual(rc::Cpu& c, uint32_t self, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
-	return call_thiscall(c, rc::rd32(c.mem, rc::rd32(c.mem, self) + slot), self, args);
+inline uint32_t call_virtual(rc::Cpu& c, uint32_t self, uint32_t slot, std::initializer_list<uint32_t> args = {},
+                             uint32_t ret = rc::return_to_host) {
+	return call_thiscall(c, rc::rd32(c.mem, rc::rd32(c.mem, self) + slot), self, args, ret);
 }
 
 // Calls an import as the original's `call [import]` does, through its IAT
 // slot (civ3::imports::<name>).
-inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
-	return call_indirect(c, rc::rd32(c.mem, slot), args);
+inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uint32_t> args = {},
+                            uint32_t ret = rc::return_to_host) {
+	return call_indirect(c, rc::rd32(c.mem, slot), args, ret);
 }
 
 } // namespace civ3
@@ -122,13 +151,22 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 #define CIV3_CAT2(a, b) a##b
 #define CIV3_CAT(a, b) CIV3_CAT2(a, b)
 
+// What the definitions below start with: nothing, but the tester's self-check
+// builds civ3/ with weak definitions, so that the hand-written functions with
+// planted bugs it links take their place.
+#ifndef CIV3_DEFINE
+#define CIV3_DEFINE
+#endif
+
 // Declares the recompiled function overrides.toml names `name`, for civ3::call.
 #define CIV3_RECOMPILED(name) void CIV3_CAT(civ3_, name)(::rc::Cpu & c)
+// Declares a hand-written function of another file, for civ3::call.
+#define CIV3_HAND_WRITTEN(name) void CIV3_CAT(civ3_, name)(::rc::Cpu & c)
 
 // cdecl, result in eax: the caller pops the arguments.
 #define CIV3_CDECL(name)                                          \
 	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c);         \
-	void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {                   \
+	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
 		const uint32_t r_ = CIV3_CAT(impl_, name)(c);             \
 		c.eax = r_;                                               \
 		c.esp += 4;                                               \
@@ -139,7 +177,7 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 // 64-bit arithmetic helpers.
 #define CIV3_STDCALL64(name, nargs)                               \
 	static uint64_t CIV3_CAT(impl_, name)(::rc::Cpu & c);         \
-	void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {                   \
+	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
 		const uint64_t r_ = CIV3_CAT(impl_, name)(c);             \
 		c.eax = static_cast<uint32_t>(r_);                        \
 		c.edx = static_cast<uint32_t>(r_ >> 32);                  \
@@ -154,7 +192,7 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 // itself, and the wrapper pops only the return address.
 #define CIV3_REGISTERS(name)                                      \
 	static void CIV3_CAT(impl_, name)(::rc::Cpu & c);             \
-	void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {                   \
+	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
 		CIV3_CAT(impl_, name)(c);                                 \
 		c.esp += 4;                                               \
 	}                                                             \

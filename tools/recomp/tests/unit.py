@@ -529,6 +529,11 @@ class OverridesList(unittest.TestCase):
                                            0x403000: Override("inlined", 0x403000, (), "eax")})
         self.assertEqual(list(self.load(text, "gog")), [0x402000])
 
+    def test_frame(self):
+        self.assertTrue(self.load("[f]\nsteam = 0x401000\nframe = true\n")[0x401000].frame)
+        with self.assertRaisesRegex(RecompileError, "frame = 1, not true or false"):
+            self.load("[f]\nsteam = 0x401000\nframe = 1\n")
+
     def test_recompiled(self):
         self.assertEqual(self.load("[_getptd]\nsteam = 0x401000\nrecompiled = true\n"),
                          {0x401000: Override("_getptd", 0x401000, (), "eax", True)})
@@ -568,6 +573,14 @@ class OverridesList(unittest.TestCase):
                                                               (("mode", "int32"),))})
         self.assertEqual(self.load('[f]\nsteam = 0x401000\nthread = { 0x18 = "string-or-null" }\n'),
                          {0x401000: Override("f", 0x401000, (), "eax", thread=((0x18, "string-or-null"),))})
+        # A dword in a global, after the global.
+        text2 = self.GLOBALS + '[f]\nsteam = 0x401000\nglobals = { steam_only = "int32", "steam_only+0x3c" = "pointer" }\n'
+        self.assertEqual(self.load(text2)[0x401000].globals, (("steam_only", "int32"), ("steam_only+0x3c", "pointer")))
+        for field_, error in [("steam_only+0x3d", "past the end of steam_only"), ("mode+4", "past the end of mode"),
+                              ("steam_only+x", "not a global or <global>\\+<offset>"),
+                              ("other+4", "which \\[globals\\] does not list")]:
+            with self.subTest(field_), self.assertRaisesRegex(RecompileError, error):
+                self.load(self.GLOBALS + f'[f]\nsteam = 0x401000\nglobals = {{ "{field_}" = "int32" }}\n')
         # A function GOG lacks may set a global GOG lacks.
         self.assertEqual(self.load(text + '[g]\nsteam = 0x402000\nglobals = { steam_only = "int32" }\n', "gog"),
                          {})
@@ -594,7 +607,9 @@ class OverridesList(unittest.TestCase):
                 self.names(text, "steam", imports)
 
     def test_header(self):
-        text = names_header(Names({"mode": 0x9d24e4}, {"TlsGetValue": ("KERNEL32.dll", 0x682108)}), "test")
+        text = names_header(Names({"mode": 0x9d24e4}, {"TlsGetValue": ("KERNEL32.dll", 0x682108)},
+                                  entries={"_lock": 0x66cf25}), "test")
+        self.assertIn("namespace civ3::entries {\ninline constexpr uint32_t _lock = 0x0066cf25u;\n}", text)
         self.assertIn("namespace civ3::globals {\ninline constexpr uint32_t mode = 0x009d24e4u;\n}", text)
         self.assertIn("namespace civ3::imports {\n"
                       "inline constexpr uint32_t TlsGetValue = 0x00682108u; // KERNEL32.dll\n}", text)
@@ -643,6 +658,8 @@ class TesterOverrides(unittest.TestCase):
         self.assertEqual([(where, k.text) for where, k in got],
                          [(None, "string"), ("ecx", "object:thiscall0@0"), ("edx:eax", "int64"),
                           (0x21000010, "int32"), (("thread", 0x18), "string-or-null")])
+        (where, k), = self.kinds(sets=(("g+0x44", "pointer"),))
+        self.assertEqual((where, k.base), (0x21000054, "pointer"))
         (_, obj), = self.kinds("object:thiscall0@0xc8,stdcall3@0")
         self.assertEqual(obj.guests, (("thiscall0", 0xc8), ("stdcall3", 0)))
         (_, enum), = self.kinds("enum:7")
@@ -653,7 +670,8 @@ class TesterOverrides(unittest.TestCase):
         (_, image), = self.kinds(sets=(("g", "image"),))
         self.assertIsNone(image.span)
         for kind in ("object:thiscall0@0x0", "callback:cdecl1", "callback-or-null:cdecl1", "callback:compare",
-                     "enum:0x100", "pointer-or-null", "number", "wide-string", "buffer:33", "radix"):
+                     "enum:0x100", "pointer-or-null", "pointer", "callback:cdecl0", "pointer-or-null:0x800",
+                     "command-line", "environment", "number", "wide-string", "buffer:33", "radix", "char"):
             with self.subTest(kind):
                 self.kinds(kind)
         self.kinds("array", "elements", "element-size", "callback:compare")
@@ -666,7 +684,8 @@ class TesterOverrides(unittest.TestCase):
     def test_unknown_kinds(self):
         for kind in ("strings", "object:thiscall0", "object:thiscall0@2", "object:thiscall0@x", "callback:cdecl1@4",
                      "callback:cdecl9", "callback", "esi=int32", "int32:1", "enum:0", "enum:0x101",
-                     "object:thiscall0@0,cdecl1@0", "object:thiscall0@0x1000", "buffer:0", "buffer:0x1001", "radix:2"):
+                     "object:thiscall0@0,cdecl1@0", "object:thiscall0@0x1000", "pointer:0", "pointer:0x4000",
+                     "command-line:1", "buffer:0", "buffer:0x1001", "radix:2"):
             with self.subTest(kind), self.assertRaisesRegex(ValueError, r"\[f\] has (a kind|an argument)"):
                 self.kinds(kind)
         for kind in ("table:0x30:string", "table:0:int32", "table:4", "image:4:4", "image:0:0x1001"):

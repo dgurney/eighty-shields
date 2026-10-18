@@ -215,13 +215,33 @@ Hand-written code calls recompiled functions by name, not by address, so
 that it builds for both releases: `civ3/overrides.toml` lists each one it
 calls with `recompiled = true`, and the recompiler emits that function's
 body under the name `civ3_<name>` (the dispatch table and recompiled
-callers use it too). `CIV3_RECOMPILED(_getptd)` declares it, and
-`civ3::call(c, civ3__getptd, {args})` pushes the arguments and a return
-address as the original's `call` does, calls it, and pops the arguments
-again. Recompiled code returns to its C++ caller, never to that address,
-so any value would do; it is `rc::guest_call`'s. The recompiler refuses a
-recompiled function that reads or returns flags, or does not always return
-to its caller.
+callers use it too). `CIV3_RECOMPILED(calloc)` declares it, and
+`civ3::call(c, civ3_calloc, {args}, ret)` pushes the arguments and the
+return address `ret` as the original's `call` does, calls it, and pops the
+arguments again. A hand-written function of another file is called the
+same way (`CIV3_HAND_WRITTEN(_getptd)` declares it). The recompiler refuses
+a recompiled function that reads or returns flags, or does not always
+return to its caller.
+
+Recompiled code returns to its C++ caller, never to the return address, so
+the address only matters as what the call leaves on the stack. That
+matters more than it seems: what a function leaves below its esp is dead,
+but game code that later runs on the same stack reads it, through an
+uninitialised local or a local that `push ecx` reserves (the golden master
+changed with hand-written `_lock` and `_unlock` that did not keep their
+frames; `docs/re/exe-os.md` section 1.1 has the bytes it read). So a
+hand-written function that calls others keeps the original's frame and
+registers: `civ3::push` and `civ3::pop` do its pushes and pops
+(saved registers, `push 1; pop eax`), its calls push the original's return
+addresses, `civ3::entries::<function>` (its entry in the release, from
+`civ3_names.h`) plus the offset of the instruction after the call, and it
+sets the registers its callees save (they push them) and what it leaves in
+ecx and edx, such as the argument a `pop ecx` takes off after a cdecl call.
+Without `ret`, `civ3::call` pushes `rc::guest_call`'s return address, for
+functions whose frames do not matter. The offsets are the same in both
+releases for the C runtime's functions, whose code is the same; `frame =
+true` in `overrides.toml` makes the tester compare the frame and ecx and
+edx too, but not the return addresses.
 
 Game globals have other addresses in the two releases, so they have names
 too: `[globals]` in `civ3/overrides.toml` gives each its address in each
@@ -240,10 +260,11 @@ so code that uses it does not compile for that release. The recompiler
 refuses a global outside the image's data.
 
 Callbacks, function tables and virtual calls hold guest addresses, which
-`civ3::call_indirect(c, target, {args})` calls as the original's `call eax`
-or `call [mem]` does: through `rc::call_indirect`, which reaches recompiled
-and hand-written functions and the HLE's thunks alike, with the arguments
-and a return address pushed and then popped as `civ3::call` does.
+`civ3::call_indirect(c, target, {args}, ret)` calls as the original's `call
+eax` or `call [mem]` does: through `rc::call_indirect`, which reaches
+recompiled and hand-written functions and the HLE's thunks alike, with the
+arguments and a return address pushed and then popped as `civ3::call`
+does.
 `civ3::call_thiscall(c, target, self, {args})` sets ecx first, and
 `civ3::call_virtual(c, self, slot, {args})` calls the method at byte offset
 `slot` of the vtable `self` starts with.
@@ -255,10 +276,8 @@ recompiler finds each one's IAT slot in the release's import table
 that is missing is an error), and `civ3::call_import(c, civ3::imports::LeaveCriticalSection, {lock})`
 calls what the slot holds, the HLE's implementation in the game. The
 hand-written code never calls the HLE directly, as the tester has none.
-No hand-written game function calls through a pointer or an import yet:
-the names in these examples are those of the tester's test-only overrides
-(`tools/recomp/tests/overrides/`), which only the tester's `civ3_names.h`
-has.
+The C runtime's `qsort` calls its comparator this way, and its locks and
+startup call imports.
 
 In the tester, the same names resolve to the tester's places: it relocates
 the copied original's references to game data (absolute operands, tables
@@ -300,25 +319,46 @@ difference can be bisected against. Every override is checked twice:
   for each release.
 
 The first overrides are the statically linked C runtime's string functions
-and 64-bit arithmetic helpers (`civ3/crt/`), on the host's C library. They
-return what MSVC 6's return: comparisons give -1, 0 or 1, comparing bytes
+and 64-bit arithmetic helpers (`civ3/crt/`), on the host's C library but
+for `strlen` and `_allmul` (below). They return what MSVC 6's return: comparisons give -1, 0 or 1, comparing bytes
 as unsigned, `strncpy` pads with NULs and copies forwards (for a destination
 below an overlapping source the bytes come out the same; one above it, where
 the original reads what it wrote, is beyond what they promise), and the
 64-bit helpers give 0 for shift counts from 64 on, divide the magnitudes
 (INT64_MIN / -1 is INT64_MIN, as in the original) and trap on a zero
 divisor. The originals read a dword at a time past a terminator but never
-across a page, and so does the host's C library. Neither the pushes of the
-original nor the arguments its `ret n` pops are written: the frame below the
-returning esp is dead. Game code that reads an uninitialised local could
-still see the difference; the golden master would show it.
+across a page, and so does the host's C library. These leaf functions call
+nothing, and apart from `strlen` and `_allmul` neither the pushes of the
+original nor the arguments its `ret n` pops are written. Game code that
+reads an uninitialised local could still see the difference; the golden
+master would show it.
 
-The C runtime's `rand` and `srand` are the first that call recompiled code.
-Their state is in the calling thread's data block, which the recompiled
-`_getptd` returns (and allocates on the thread's first call), so it stays
-in guest memory where the original keeps it (`docs/re/rand.md`). Their dead
-frame holds what the original's does, but for the return address of the
-call to `_getptd`.
+The C runtime's `rand` and `srand` call `_getptd`. Their state is in the
+calling thread's data block, which `_getptd` returns (and allocates on the
+thread's first call), so it stays in guest memory where the original
+keeps it (`docs/re/rand.md`). `_getptd`, `_initptd` and the locks
+(`_lock`, `_unlock`, `_mtinitlocks`, and `_mtinit`, which makes the
+startup thread's block) are in `civ3/crt/mt.cpp`; they keep their frames,
+as described above. The floating-point initialisation (`civ3/crt/fp.cpp`)
+writes the x87 control word through the model (`rc::fldcw`), as the
+recompiled `fldcw` does, and runs the Pentium FDIV check with the model's
+x87 operations, so the registers, status word and stored doubles are the
+recompiled code's. The command line and environment (`_setargv`,
+`_setenvp`, `_wincmdln`, `__crtGetEnvironmentStringsA`,
+`civ3/crt/cmdline.cpp`) allocate their copies in the guest heap in the
+original's order. `strlen` (which runs the original's dword loop) and
+`_allmul` leave ecx, edx and their frames as the originals do, for the
+hand-written functions that call them.
+
+The rest of the startup is in `civ3/crt/startup.cpp`, the entry
+(`WinMainCRTStartup`) among it: `src/main.cpp` starts the entry's address
+as before, which with overrides reaches the hand-written entry and with
+`-DCIV3_OVERRIDES=OFF` the recompiled one. It takes the original's steps in
+the original's order and calls WinMain, then `exit`, which ends the
+process. Its `__try` around WinMain is gone with its `__except` (above), but
+its frame keeps the original's exception registration, linked into
+`fs:[0]`: the frames that later `__try` blocks register below it (the CPU
+probes') save that link, so the stack holds what it holds in the original.
 
 The C runtime's character, conversion and sorting functions (`ctype.cpp`,
 `convert.cpp`, `qsort.cpp` and more of `string.cpp` in `civ3/crt/`) show
@@ -341,6 +381,10 @@ what else a caller can see (`docs/re/crt.md`):
   keeps its position in the thread's data block, like `rand`. `strtoul`
   calls the recompiled `_errno`, and `_ultoa` the recompiled `xtoa`, by
   name.
+- Unlike the startup's functions, those that call others (`qsort`,
+  `shortsort`, `strtok`, `strtoxl`, `strtoul` and `_ultoa`) do not keep
+  the original's frame and scratch registers yet (no `frame = true`); the
+  golden master shows no difference from them.
 
 The first game code is the integer clamp (`civ3/game/`) and the network
 layer's predicates (`civ3/net/`): whether a multiplayer game is on, and

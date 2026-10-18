@@ -4,14 +4,14 @@
 // The originals read the source a dword at a time once it is aligned, so
 // they read up to three bytes past a terminator, never across a page; the
 // host's functions read what they like within the same bounds. Only the
-// bytes written and the results must be the same.
+// bytes written and the results must be the same (but for strlen, below).
 
 #include "c_locale.h"
 
 #include <cstring>
 
 // The calling thread's data block (_tiddata), allocated by its first call.
-CIV3_RECOMPILED(_getptd);
+CIV3_HAND_WRITTEN(_getptd);
 
 namespace {
 
@@ -21,7 +21,26 @@ uint32_t sign(int r) { return r < 0 ? 0xFFFFFFFFu : r > 0; }
 
 } // namespace
 
-CIV3_CDECL(strlen) { return static_cast<uint32_t>(std::strlen(civ3::ptr(c, A(0)))); }
+// The original's loop, which leaves the string in ecx and, once it has read
+// an aligned dword, that dword plus 0x7EFEFEFF in edx: hand-written callers
+// keep the registers their callees leave (override.h, civ3::push), and so
+// does strlen for them. A dword with a zero byte sets one of the bits of
+// 0x81010100 of ~x ^ (x + 0x7EFEFEFF); a byte from 0x80 up in the top byte
+// sets one too, so the bytes are looked at then.
+CIV3_CDECL(strlen) {
+	const uint32_t s = A(0);
+	uint32_t p = s;
+	c.ecx = s;
+	for (; p & 3; ++p)
+		if (!rc::rd8(c.mem, p)) return p - s;
+	for (;; p += 4) {
+		const uint32_t x = rc::rd32(c.mem, p);
+		c.edx = x + 0x7EFEFEFFu;
+		if (!((~x ^ c.edx) & 0x81010100u)) continue;
+		for (uint32_t k = 0; k < 4; ++k)
+			if (!(x >> 8 * k & 0xFF)) return p + k - s;
+	}
+}
 
 CIV3_CDECL(strncpy) {
 	const uint32_t dst = A(0), n = A(2);

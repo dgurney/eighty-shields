@@ -151,23 +151,30 @@ libm results can differ, and `--ignore-known-counts` skips the comparison.
 
 checks this bookkeeping, the known-difference tolerances, which NaNs in
 memory compare equal and both time limits (with a lifted function replaced
-by an endless loop) on tests with known outcomes, which lifter warnings fail
-a run, that an object is rebuilt when a header it includes changes, that
-the flag-passing edge cases fail when bugs are planted in the lifter's flag
-passing (tail jumps, or only conditional ones, that do not publish entry
-flags, flag returns not passed on to tail-jump targets, entry flags not
-passed on through calls), that the `overrides` suite fails hand-written
-functions with planted bugs (an off-by-one, a missed `ret n`, a clobbered
-callee-saved register, signed byte compares, a shift count masked to 6
-bits, no trap on a zero divisor, a read past the terminator, a character
-folded by its low byte, the ctype table's other byte, `strtok`'s position
-in host memory, no `errno` on overflow, a comparator called with its
-arguments swapped, an argument slot the original writes left alone,
+by an endless loop) on tests with known outcomes, which lifter warnings
+fail a run, that an object is rebuilt when a header it includes changes,
+that the flag-passing edge cases fail when bugs are planted in the
+lifter's flag passing (tail jumps, or only conditional ones, that do not
+publish entry flags, flag returns not passed on to tail-jump targets,
+entry flags not passed on through calls), that the `overrides` suite fails
+hand-written functions with planted bugs (an off-by-one, a missed `ret n`,
+a clobbered callee-saved register, signed byte compares, a shift count
+masked to 6 bits, no trap on a zero divisor, a read past the terminator, a
+character folded by its low byte, the ctype table's other byte, `strtok`'s
+position in host memory, no `errno` on overflow, a comparator called with
+its arguments swapped, an argument slot the original writes left alone,
 unsigned compares, predicates of a global true or false in one state too
-many or reading it as a byte or a word, and in the test-only overrides a
-callback called with another argument or twice, a virtual method called
-with another `this`, a COM method with its arguments swapped, another
-global read, imports called in another order or with another lock, and an
+many or reading it as a byte or a word, imports called in another order, a
+block another thread's lock made unneeded not freed, the last error lost, a
+failed TLS index kept out of its global, a frame without its saved ebp and
+another ecx on return, swapped rounding modes, 64-bit precision, x87
+condition codes not set, x87 exception flags not cleared, OS handle 0 taken
+for a handle, the blanks after the program's name kept, a host strlen's ecx
+and edx, an action table searched past its end, constructors run before
+the C initialisers, the start time's dwords swapped, and in the test-only
+overrides a callback called with another argument or twice, a virtual
+method called with another `this`, a COM method with its arguments
+swapped, another global read, an import called with another lock, and an
 import's result dropped) while their recompiled originals pass, and the
 static checks below on small programs with known answers. The planted-bug
 check needs the game, from `CIV3_DIR` or `game_steam/`.
@@ -238,34 +245,57 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   states. Compared is what the calling convention makes visible: eax (edx
   for 64-bit results), esp after the return, the callee-saved registers and
   memory, but not the called function's dead frame below the esp it returns
-  with (spec line `B`), nor ecx, edx otherwise or the flags. There are no
-  demand pages, so a read past the end of the data region faults, as one
-  into unmapped memory would in the game. Arguments come from the kinds
-  each entry lists (strings, also of 16-bit units, and buffers at every
-  alignment and ending at the last dword of the data region, strings that
-  differ only in case or in a byte between the cases' letters, numbers to
-  parse with white space, signs, prefixes and values around the limits of
-  32 and 64 bits, counts around their lengths, 64-bit edge values, divisors
-  including 0, ±1 and INT64_MIN, shift counts from 0 to 255, enumerations
-  through all their values and again with the high word set, characters
-  also above 255 and negative with a letter, digit or space in the low
-  byte, arrays of elements of any size, sorted, reversed, all equal or laid
-  out for qsort's pivot, and pointers to their elements, null pointers; the
-  list is in `gen_overrides.py`): the first states of each test go through
-  the edge cases, the others are random. States in which the original
-  traps (#DE on a zero divisor) must trap the same way. A recompiled
-  function that hand-written code calls (`recompiled = true`) is copied
-  like the others and lifted under its name. What the copies would need
-  the rest of the process for is stubbed on both sides: the Win32
-  functions they import
-  (through their relocated IAT slots, whether a copy calls through the slot
-  or loads it into a register first) and the game functions of
-  `gen_overrides.STUBS`, by entry per release (the C runtime's `calloc`,
-  `malloc` and `free`, whose heap is set up at startup, `_amsg_exit`, and
-  the conversions of locales other than C, which allocate on the stack);
+  with (spec line `B`), nor ecx, edx otherwise or the flags. An entry with
+  `frame = true` keeps the original's frame and scratch registers
+  (`docs/ARCHITECTURE.md`, "Hand-written functions"): its tests compare the
+  frame and ecx and edx too, but not the dwords of the frame where the
+  original left a code address (`B ... frame`), its return addresses, which
+  the hand-written function pushes as the game's. Where the code uses the
+  x87, the states start with a few registers in use, as in `funcs`, and the
+  x87 stack, control word and condition codes C0, C2 and C3 are compared
+  too; where the original clears the exception flags (`fnclex` in
+  `_fpmath`), the states start with some of them set and they are compared
+  as well (the model does not set them, so they are not compared
+  elsewhere). There are no demand pages, so a read past the end of the
+  data region faults, as one into unmapped memory would in the game.
+  Arguments come from the kinds each entry lists (strings, also of 16-bit
+  units, and buffers at every alignment and ending at the last dword of the
+  data region, strings that differ only in case or in a byte between the
+  cases' letters, numbers to parse with white space, signs, prefixes and
+  values around the limits of 32 and 64 bits, counts around their lengths,
+  64-bit edge values, divisors including 0, ±1 and INT64_MIN, shift counts
+  from 0 to 255, enumerations through all their values and again with the
+  high word set, characters also above 255 and negative with a letter,
+  digit or space in the low byte, arrays of elements of any size, sorted,
+  reversed, all equal or laid out for qsort's pivot, and pointers to their
+  elements, command lines, environment blocks, exception codes and action
+  tables, null pointers; the list is in `gen_overrides.py`): the first
+  states of each test go through the edge cases, the others are random.
+  States in which the original traps (#DE on a zero divisor) must trap the
+  same way. A recompiled function that hand-written code calls
+  (`recompiled = true`) is copied like the others and lifted under its
+  name. What the copies would need the rest of the process for is stubbed
+  on both sides: the Win32 functions they import (through their relocated
+  IAT slots, whether a copy calls through the slot or loads it into a
+  register first) and the game functions of `gen_overrides.STUBS`, by entry
+  per release (the C runtime's `calloc`, `malloc` and `free`, whose heap is
+  set up at startup, `_heap_init`, `_amsg_exit`, `__initmbctable`, which
+  needs Windows' code pages, `memcpy`, whose switch tables the copies
+  cannot have, the conversions of locales other than C, which allocate on
+  the stack, WinMain, which is the game, and `exit`, `_exit` and
+  `fast_error_exit`, which end the process: their stubs load from an
+  unmapped address, and the driver compares the states of runs that both
+  stop there as those of a return);
   hand-written code that calls one of those (`recompiled = true`) calls its
   stub. The stubs keep one thread's TLS slot, last error and id, and a
-  small heap. The slot is either empty, so that the C runtime allocates the
+  small heap, which starts again at its start when it is full (so that
+  `_ioinit` can allocate the blocks of 0x800 handles), and what the process
+  starts with: its environment blocks, which `GetEnvironmentStrings` and
+  `GetEnvironmentStringsW` return, its command line, `GetCommandLineA`'s,
+  and its STARTUPINFO, `GetStartupInfoA`'s, with handles from a parent C
+  runtime half the time (the edge states go through numbers of handles up
+  to beyond 0x800, each with no allocation failing or the first, second or
+  third). The slot is either empty, so that the C runtime allocates the
   thread's data block on the first call, or holds a block, whose fields an
   entry's `thread` can set like arguments. In some states an allocation or
   `TlsSetValue` fails, so that the runtime's error paths run.
@@ -283,18 +313,24 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   its named global's `size`, and a test whose copies' references, or a
   `civ3_names.h` whose names, overlap otherwise is refused. An entry's
   `globals` sets named globals in every state to a value of a kind, like an
-  argument, and globals have three kinds of their own: `table:<n>:<kind>`
-  fills a table, `image:<lo>:<hi>` keeps a pointer into the image's data
-  and the bytes around where it points (the ctype table), and `image` keeps
-  the global's bytes as the image has them (the locale handles, which a
-  copy can reach through `lea` and an offset rather than an absolute
-  operand, whose global keeps the image's value anyway). The tests keep the
-  C runtime in the C locale, which the game never leaves: the stubs of the
-  other locales' functions, and of the locks they take (for the character
-  functions' tests only), are never called, and a test that called one
-  would fail by the call log. The stubs
-  (`IMPORT_STUBS`, by name, `TEST_IMPORT_STUBS`, which replace some of them
-  for one override's tests, and `GAME_STUBS`) and the callbacks that
+  argument, in the order it lists them, and a dword in one as
+  `<global>+<offset>` (the lock-table lock's entry, which must not be null);
+  globals have four kinds of their own: `table:<n>:<kind>` fills a table,
+  `image:<lo>:<hi>` keeps a pointer into the image's data and the bytes
+  around where it points (the ctype table), `image` keeps the global's
+  bytes as the image has them (the locale handles, which a copy can reach
+  through `lea` and an offset rather than an absolute operand, whose global
+  keeps the image's value anyway), and `xcpt-actions` fills an exception
+  action table (`_XcptActTab`). The tests keep the C runtime in the C
+  locale, which the game never leaves: the stubs of the other locales'
+  functions, and of the locks they take (for the character functions' tests
+  only), are never called, and a test that called one would fail by the
+  call log. The stubs (`IMPORT_STUBS`, by name, `TEST_IMPORT_STUBS`, which
+  replace some of them for one override's tests, such as `_lock`'s
+  `EnterCriticalSection`, which fills the empty entries of the lock table as
+  other threads would while `_lock` waits for the lock-table lock, and
+  `GAME_STUBS`; `GetProcAddress` gives no procedure or a callback) and the
+  callbacks that
   arguments and globals point to (`CALLBACKS`: `callback:<name>`,
   `callback-or-null:<name>`, and `object:<name>@<offset>,...` for an object
   whose vtable has them at those offsets; `compare` is a comparator for
@@ -315,9 +351,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   game functions that use parts of the mechanism no hand-written game
   function uses yet (a global holding a callback, a COM call through a
   global's vtable, a thiscall virtual call, an import with a pointer into a
-  table global, an import called through a register with entries of a
-  table the tests fill). A function with a hand-written game override has
-  no test-only one; the suite refuses one in both lists.
+  table global). A function with a hand-written game override has no
+  test-only one; the suite refuses one in both lists.
 
 ## Unit tests
 

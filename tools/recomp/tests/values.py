@@ -122,11 +122,12 @@ def mem_value(rng: random.Random, kind: str, special: str | None = None) -> byte
 
 
 def x87_state(min_depth: int, max_depth: int, rc=0, special: str | None = None, pc: int = 2, c1: bool = True,
-              avoid_2p63: bool = False):
+              avoid_2p63: bool = False, exceptions: bool = False):
     """Random x87 stack of min_depth..max_depth valid registers. rc: rounding
     control (0..3) or None for random; special: see rand_double. c1: whether
     C1 may start set. avoid_2p63: no +-2^63, which QEMU's fsin/fcos/fptan/
-    fsincos take as in range."""
+    fsincos take as in range. exceptions: whether the exception flags (IE to
+    PE, all masked) may start set."""
 
     def f(rng: random.Random, st: State):
         depth = rng.randint(min_depth, max_depth)
@@ -137,6 +138,8 @@ def x87_state(min_depth: int, max_depth: int, rc=0, special: str | None = None, 
         for bit in (0x100, 0x200, 0x400, 0x4000):  # C0, C1, C2, C3
             if rng.random() < 0.5 and (c1 or bit != 0x200):
                 sw |= bit
+        if exceptions:
+            sw |= rng.getrandbits(6)
         tag = 0
         regs = []
         for p in range(8):

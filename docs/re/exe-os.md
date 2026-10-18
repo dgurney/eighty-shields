@@ -84,13 +84,56 @@ Conventions
 | WinMain | @0066b184 | `FUN_005786f0(GetModuleHandleA(0), 0, lpCmdLine, nShow)` |
 | exit | @0066b18d `FUN_00668917` | atexit table, then ExitProcess |
 
+The C runtime's part of this is hand-written (`civ3/crt/startup.cpp`,
+`mt.cpp`, `fp.cpp`, `cmdline.cpp`). Details found on the way (Steam, then GOG):
+
+- The entry registers an `_except_handler3` frame (scope table 00690368 /
+  00672de0, handler 0066bc44 / 0064d2a4) and links it into fs:[0]; the try
+  level becomes 0 after `_mtinit`. Its 0x58 bytes of locals hold the
+  STARTUPINFO (ebp-0x5c), lpCmdLine (ebp-0x64) and WinMain's result
+  (ebp-0x60). `exit` is not marked noreturn, so the code after the call is
+  the filter's (0066b192 / 0064cad9, `_XcptFilter(GetExceptionCode(), ...)`).
+- GetVersion is split into `_winminor` (00cf1a18 / 00ccf3b4), `_winmajor`
+  (00cf1a14 / 00ccf3b0), `_winver` (00cf1a10 / 00ccf3ac) and `_osver`
+  (00cf1a0c / 00ccf3a8).
+- `_cinit` calls `_FPinit` (00756c74 / 0073a8fc, which holds `_fpmath`),
+  then `_initterm` over `__xi_a..__xi_z` (0069d3d8..0069d3f0 / 006803c8..
+  006803e0) and `__xc_a..__xc_z` (0069d000..0069d3d4 / 00680000..006803c4).
+  The slots 0069d3e0 and 0069d3ec of section 1.2 are in `__xi`, not
+  `__xc`.
+- `_fpmath` calls `_cfltcvt_init` (006687de / 00649e86) first, stores the
+  FDIV result in `_adjust_fdiv` (00cf1a04 / 00ccf3a0), sets 53-bit
+  precision and clears the x87 exceptions (`fnclex`). The empty function in
+  `_FPmtinit`/`_FPmtterm` **[names: guess]** (00756c78, 00756c7c) is in
+  GOG too: 00649e85,
+  in 0073a900 and 0073a904. Nothing calls either pointer.
+- `_control87` keeps the x87 word in a local that `push ecx` reserves, so
+  the word it passes `_abstract_cw` has ecx's high half, and it writes the
+  new x87 word over its own `mask` argument to `fldcw` it; `_controlfp`'s
+  `pop ecx` then takes that word.
+- `parse_cmdline` keeps its locals in its argument slots: copychar in
+  `cmdstart`'s, inquote in `numchars`'s, and argv as it advances in its own.
+- `__crtGetEnvironmentStringsA` remembers in 00cf1c24 / 00ccf5cc which
+  environment function works (1 GetEnvironmentStringsW, 2
+  GetEnvironmentStrings).
+- The thread's data block (0x74 bytes, `calloc`ed): `_tid` at 0, `_thandle`
+  -1 at 4, `_holdrand` at 0x14, the exception action table (`_XcptActTab`,
+  00757660 / 0073d300, 10 entries of 12 bytes) at 0x50, the exception
+  pointers at 0x54 and the FPE code at 0x58.
+- Game code reads stack memory below esp that earlier calls left there: the
+  golden master changed when hand-written `_lock` and `_unlock` did not
+  write the original's saved registers and return addresses, through bytes
+  at 00a13f70, 00b67ed0, 00b67eec and 00cc88a8 (Steam). Those look like the
+  one-byte allocators of MSVC 6's `std::vector`s, which constructors copy
+  from uninitialised stack bytes **[guess]**.
+
 ### 1.2 Static constructors with OS side effects (they run before WinMain)
 
 Found by scanning the `__xc_a` table at 0069d000.
 
 | table slot | init fn | effect |
 |---|---|---|
-| 0069d3e0 | 0066bdf0 | GetSystemTimeAsFileTime (CRT `_tzset`/time init) |
+| 0069d3e0 | 0066bdf0 | GetSystemTimeAsFileTime (CRT `__inittime`) |
 | 0069d3ec | 0066e6c6 | **SetUnhandledExceptionFilter**(0066e680), the CRT C++ unhandled-exception filter |
 | 0069d030 | 00481680 -> `FUN_004816b0` (obj 007e77e0) | **SteamAPI_RegisterCallback** x5: 507 LobbyChatMsg_t, 1202 P2PSessionRequest_t, 101 SteamServersConnected_t, 103 SteamServersDisconnected_t, 333 GameLobbyJoinRequested_t (registration helpers 00488590..004886d0). These run **before SteamAPI_Init**. |
 | 0069d034 / 0069d044 | 00488f80 / 0049b710 | more SteamAPI_RegisterCallback (506 LobbyChatUpdate_t) |
