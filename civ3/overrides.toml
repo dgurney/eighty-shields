@@ -12,9 +12,11 @@
 #               flags otherwise
 #   globals     the named globals the tester sets in its states, as
 #               { <global> = "<kind>" }, with the kinds of args
+#   thread      the fields of the C runtime's per-thread data block that the
+#               tester sets, as { <byte offset> = "<kind>" }
 #   recompiled  true for a recompiled function that hand-written ones call
 #               (CIV3_RECOMPILED): it keeps its body, under the name
-#               `civ3_<name>`, and has neither args, returns nor globals
+#               `civ3_<name>`, and has no args, returns, globals or thread
 #
 # Addresses are the entries Ghidra names in tools/recomp/data/<release>/.
 #

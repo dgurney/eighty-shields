@@ -262,11 +262,13 @@ In the tester, the same names resolve to the tester's places: it relocates
 the copied original's references to game data (absolute operands, tables
 and addresses taken as immediates) into its ABS region, compiles the
 hand-written side with a `civ3_names.h` of the relocated addresses, and
-puts its stubs' entries in the relocated IAT slots. Its stubs and the
-callbacks that states point to record every call (the function, ecx for
-thiscall ones and the stack arguments) in a log in guest memory, which both
-sides compare, so a callback called with other arguments or more often, or
-an import called with another handle, fails
+puts its stubs' entries in the relocated IAT slots. Its stubs (of the
+imports, and of game functions that need the rest of the process, such as
+the C runtime's allocator) and the callbacks that states point to record
+every call (the function, ecx for thiscall ones and the stack arguments) in
+a log in guest memory, which both sides compare, so a callback called with
+other arguments or more often, or an import called with another handle,
+fails
 (`tools/recomp/tests/README.md`, `overrides`). Functions that use parts of
 the mechanism that no hand-written game function uses yet have test-only
 overrides there, built into the tester only.

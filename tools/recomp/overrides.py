@@ -44,6 +44,9 @@ class Override:
     # The named globals the tester sets in its states, with their kinds
     # (tests/gen_overrides.py), in the order overrides.toml lists them.
     globals: tuple[tuple[str, str], ...] = ()
+    # Fields of the C runtime's per-thread data block that the tester sets,
+    # by byte offset, with their kinds.
+    thread: tuple[tuple[int, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -119,7 +122,8 @@ def load(path: str, release: str) -> dict[int, Override]:
         if recompiled is not True and recompiled is not False:
             raise RecompileError(f"{path}: [{name}] has recompiled = {recompiled!r}, not true or false")
         # A recompiled function is not called by the tester.
-        unknown = set(spec) - {*RELEASES, "recompiled"} - (set() if recompiled else {"args", "returns", "globals"})
+        unknown = set(spec) - {*RELEASES, "recompiled"} - (set() if recompiled else
+                                                           {"args", "returns", "globals", "thread"})
         if unknown:
             raise RecompileError(f"{path}: [{name}] has unknown keys {', '.join(sorted(unknown))}")
         returns = spec.get("returns", "eax")
@@ -128,6 +132,15 @@ def load(path: str, release: str) -> dict[int, Override]:
         sets = spec.get("globals", {})
         if not isinstance(sets, dict) or not all(isinstance(k, str) for k in sets.values()):
             raise RecompileError(f"{path}: [{name}] has globals = {sets!r}, not a table of kinds")
+        fields = spec.get("thread", {})
+        if not isinstance(fields, dict) or not all(isinstance(k, str) for k in fields.values()):
+            raise RecompileError(f"{path}: [{name}] has thread = {fields!r}, not a table of kinds")
+        thread = []
+        for off, kind in fields.items():
+            try:
+                thread.append((int(off, 0), kind))
+            except ValueError:
+                raise RecompileError(f"{path}: [{name}] sets thread field {off!r}, not a byte offset") from None
         entry = spec.get(release)
         for g in sets:
             if g not in named_globals:
@@ -139,7 +152,8 @@ def load(path: str, release: str) -> dict[int, Override]:
             continue
         if entry in out:
             raise RecompileError(f"{path}: [{name}] and [{out[entry].name}] are both {entry:08x}")
-        out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled, tuple(sets.items()))
+        out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled, tuple(sets.items()),
+                              tuple(thread))
     return out
 
 

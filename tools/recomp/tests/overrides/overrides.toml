@@ -40,10 +40,12 @@ args = ["index"]
 
 # Initializes the critical sections that the C runtime does not make on
 # first use: an import whose address the original loads into a register
-# once and calls four times.
+# once and calls four times, with entries of a table global that the tests
+# fill.
 [_mtinitlocks]
 steam = 0x0066cefc
 gog = 0x0064f636
+globals = { _locktable = "table:0x30:pointer-or-null" }
 
 # Cancels the peer's pending connect: a COM call, stdcall through the vtable
 # of the object a global holds. The other object is set too, so that a read

@@ -523,6 +523,8 @@ class OverridesList(unittest.TestCase):
         text = self.GLOBALS + self.IMPORTS + '[f]\nsteam = 0x401000\nglobals = { mode = "int32" }\n'
         self.assertEqual(self.load(text), {0x401000: Override("f", 0x401000, (), "eax", False,
                                                               (("mode", "int32"),))})
+        self.assertEqual(self.load('[f]\nsteam = 0x401000\nthread = { 0x18 = "string-or-null" }\n'),
+                         {0x401000: Override("f", 0x401000, (), "eax", thread=((0x18, "string-or-null"),))})
         # A function GOG lacks may set a global GOG lacks.
         self.assertEqual(self.load(text + '[g]\nsteam = 0x402000\nglobals = { steam_only = "int32" }\n', "gog"),
                          {})
@@ -540,17 +542,19 @@ class OverridesList(unittest.TestCase):
         for text, imports, error in [
                 (self.IMPORTS, self.NAMED_IMPORTS[:1], "import user32!MessageBoxA is not in the steam release's"),
                 ('[imports]\nuser32 = ["TlsGetValue"]\n', self.NAMED_IMPORTS, "import user32!TlsGetValue is not"),
-                (f'[globals]\ncode = {{ steam = {TEXT:#x} }}\n', [], f"global code at {TEXT:08x} \\(steam\\) is not data"),
+                (f'[globals]\ncode = {{ steam = {TEXT:#x} }}\n', [],
+                 f"global code at {TEXT:08x} \\(steam\\) is not data"),
                 (f'[globals]\nfar = {{ steam = {DATA + 0x1000:#x} }}\n', [], "global far .* is not data"),
-                (f'[globals]\nlong = {{ steam = {DATA + 0xff0:#x}, size = 0x20 }}\n', [], "global long .* is not data")]:
+                (f'[globals]\nlong = {{ steam = {DATA + 0xff0:#x}, size = 0x20 }}\n', [],
+                 "global long .* is not data")]:
             with self.subTest(error), self.assertRaisesRegex(RecompileError, error):
                 self.names(text, "steam", imports)
 
     def test_header(self):
         text = names_header(Names({"mode": 0x9d24e4}, {"TlsGetValue": ("KERNEL32.dll", 0x682108)}), "test")
         self.assertIn("namespace civ3::globals {\ninline constexpr uint32_t mode = 0x009d24e4u;\n}", text)
-        self.assertIn("namespace civ3::imports {\ninline constexpr uint32_t TlsGetValue = 0x00682108u; // KERNEL32.dll\n}",
-                      text)
+        self.assertIn("namespace civ3::imports {\n"
+                      "inline constexpr uint32_t TlsGetValue = 0x00682108u; // KERNEL32.dll\n}", text)
 
     def test_names_errors(self):
         for text, error in [("globals = 1\n", r"\[globals\] is not a table"),
@@ -573,7 +577,10 @@ class OverridesList(unittest.TestCase):
                             (self.GLOBALS + '[f]\nsteam = 1\nglobals = { mode = 1 }\n', "not a table of kinds"),
                             (self.GLOBALS + '[f]\ngog = 1\nglobals = { steam_only = "int32" }\n',
                              r"\[f\] sets global steam_only, which has no gog address"),
-                            ('[f]\nsteam = 1\nrecompiled = true\nglobals = {}\n', "unknown keys globals")]:
+                            ('[f]\nsteam = 1\nrecompiled = true\nglobals = {}\n', "unknown keys globals"),
+                            ('[f]\nsteam = 1\nthread = { 0x18 = 1 }\n', "has thread = .*, not a table of kinds"),
+                            ('[f]\nsteam = 1\nthread = { x = "int32" }\n', "sets thread field 'x', not a byte"),
+                            ('[f]\nsteam = 1\nrecompiled = true\nthread = {}\n', "unknown keys thread")]:
             release = "gog" if "gog = 1" in text else "steam"
             with self.subTest(error), self.assertRaisesRegex(RecompileError, error):
                 self.load(text, release)
@@ -582,23 +589,105 @@ class OverridesList(unittest.TestCase):
 class TesterOverrides(unittest.TestCase):
     """The overrides suite's checks of overrides.toml (tests/gen_overrides.py)."""
 
-    def kinds(self, *args: str, sets: tuple[tuple[str, str], ...] = ()):
+    def kinds(self, *args: str, sets: tuple[tuple[str, str], ...] = (), thread: tuple[tuple[int, str], ...] = ()):
         from .gen_overrides import parse_args
-        return parse_args(Override("f", 1, args, "eax", False, sets), "x.toml", {"g": 0x21000010})
+        return parse_args(Override("f", 1, args, "eax", False, sets, thread), "x.toml", {"g": 0x21000010})
 
     def test_kinds(self):
-        self.assertEqual(self.kinds("string", "ecx=object:thiscall0@0", "edx:eax=int64", sets=(("g", "int32"),)),
+        from .gen_overrides import M32
+        got = self.kinds("string", "ecx=object:thiscall0@0", "edx:eax=int64", sets=(("g", "int32"),),
+                         thread=((0x18, "string-or-null"),))
+        self.assertEqual([(where, k.text) for where, k in got],
                          [(None, "string"), ("ecx", "object:thiscall0@0"), ("edx:eax", "int64"),
-                          (0x21000010, "int32")])
-        for kind in ("object:thiscall0@0x0", "object:stdcall3@0x14", "callback:cdecl1", "callback-or-null:cdecl1"):
+                          (0x21000010, "int32"), (("thread", 0x18), "string-or-null")])
+        (_, obj), = self.kinds("object:thiscall0@0xc8,stdcall3@0")
+        self.assertEqual(obj.guests, (("thiscall0", 0xc8), ("stdcall3", 0)))
+        (_, enum), = self.kinds("enum:7")
+        self.assertEqual(enum.edges(), [0, 1, 2, 3, 4, 5, 6, 7, M32])
+        (_, table), (_, image) = self.kinds(sets=(("g", "table:0x30:callback-or-null:cdecl1"), ("g", "image:-2:0x200")))
+        self.assertEqual((table.n, table.entry.base, table.callbacks()), (0x30, "callback-or-null", {"cdecl1"}))
+        self.assertEqual(image.span, (-2, 0x200))
+        for kind in ("object:thiscall0@0x0", "callback:cdecl1", "callback-or-null:cdecl1", "callback:compare",
+                     "enum:0x100", "pointer-or-null"):
             with self.subTest(kind):
                 self.kinds(kind)
+        self.kinds("array", "elements", "element-size", "callback:compare")
 
     def test_unknown_kinds(self):
         for kind in ("strings", "object:thiscall0", "object:thiscall0@2", "object:thiscall0@x", "callback:cdecl1@4",
-                     "callback:cdecl9", "callback", "esi=int32"):
+                     "callback:cdecl9", "callback", "esi=int32", "int32:1", "enum:0", "enum:0x101",
+                     "object:thiscall0@0,cdecl1@0", "object:thiscall0@0x1000"):
             with self.subTest(kind), self.assertRaisesRegex(ValueError, r"\[f\] has (a kind|an argument)"):
                 self.kinds(kind)
+        for kind in ("table:0x30:string", "table:0:int32", "table:4", "image:4:4", "image:0:0x1001"):
+            with self.subTest(kind), self.assertRaisesRegex(ValueError, r"\[f\] has a kind"):
+                self.kinds(sets=(("g", kind),))
+
+    def test_kinds_out_of_place(self):
+        for args, sets, thread, error in [
+                (("table:4:int32",), (), (), "which only a global can have"),
+                (("image:0:4",), (), (), "which only a global can have"),
+                ((), (), ((0x18, "int64"),), "which a thread field cannot have"),
+                ((), (), ((0x74, "int32"),), "sets thread field 0x74, not a dword of the block"),
+                ((), (), ((0x1a, "int32"),), "sets thread field 0x1a"),
+                (("array", "elements"), (), (), "an array, which needs one element-size argument")]:
+            with self.subTest(error), self.assertRaisesRegex(ValueError, error):
+                self.kinds(*args, sets=sets, thread=thread)
+
+    def test_states(self):
+        # The values make_args writes, over the edge states and some random
+        # ones.
+        import random
+        from types import SimpleNamespace
+        from .gen_overrides import (ARRAY_MAX, DATA, DATA_SIZE, M32, PTD_SIZE, TLS, arg_addr, make_args)
+        from .harness import State
+        args = self.kinds("array", "elements", "element-size", "callback:compare",
+                          sets=(("g", "table:4:object:thiscall0@0,cdecl1@8"),), thread=((0x18, "string-or-null"),))
+        guests = {g: SimpleNamespace(entry=0x30000000 + 0x100 * k) for k, g in enumerate(("compare", "thiscall0",
+                                                                                           "cdecl1"))}
+        f, enumerated = make_args(args, thread=True, recorded=True, guests=guests)
+        rng = random.Random(1)
+        tokens, nulls = set(), 0
+        for index in range(enumerated + 64):
+            st = State(seed=0, regs=[0] * 8, eflags=0)
+            f(rng, st, index)
+            mem = {}
+            for a, data in st.writes:
+                for k, v in enumerate(data):
+                    mem[a + k] = v
+
+            def rd(a: int) -> int:
+                return int.from_bytes(bytes(mem[a + k] for k in range(4)), "little")
+
+            array, elements, size, compare = (rd(arg_addr(k)) for k in range(1, 5))
+            self.assertEqual(compare, guests["compare"].entry)
+            self.assertLessEqual(elements * size, ARRAY_MAX)
+            self.assertTrue(DATA <= array <= array + elements * size <= DATA + DATA_SIZE)
+            for k in range(4):
+                obj = rd(0x21000010 + 4 * k)
+                nulls += obj == 0
+                if obj:
+                    self.assertEqual((rd(rd(obj)), rd(rd(obj) + 8)),
+                                     (guests["thiscall0"].entry, guests["cdecl1"].entry))
+            if rd(TLS):
+                self.assertTrue(DATA <= rd(TLS) <= rd(TLS) + PTD_SIZE <= DATA + DATA_SIZE)
+                tokens.add(rd(rd(TLS) + 0x18) != 0)
+        self.assertEqual(tokens, {False, True})
+        self.assertEqual(nulls, 0)  # an object is never null
+        f, _ = make_args(self.kinds(sets=(("g", "table:0x20:pointer-or-null"),)))
+        st = State(seed=0, regs=[0] * 8, eflags=0)
+        f(rng, st, 0)
+        entries = dict(st.writes)[0x21000010]
+        self.assertEqual(len(entries), 0x80)
+        self.assertEqual({int.from_bytes(entries[k:k + 4], "little") == 0 for k in range(0, 0x80, 4)}, {False, True})
+        # The edge states go through an enum's values, then two outside.
+        f, enumerated = make_args(self.kinds("enum:3"))
+        values = []
+        for index in range(enumerated):
+            st = State(seed=0, regs=[0] * 8, eflags=0)
+            f(rng, st, index)
+            values.append(int.from_bytes(dict(st.writes)[arg_addr(1)], "little"))
+        self.assertEqual(values, [0, 1, 2, 3, M32])
 
     def test_both_lists(self):
         from .gen_overrides import check_test_only
@@ -619,6 +708,13 @@ class TesterOverrides(unittest.TestCase):
             check_places("t", {0xcf2000: 0x100, 0x6820a4: 4})
         with self.assertRaisesRegex(RuntimeError, "the game addresses 00751000 and 00761000 overlap"):
             check_places("t", {0x751000: 1, 0x761000: 4})
+        # The import table has a place of its own.
+        from types import SimpleNamespace
+        from .gen_overrides import IAT_PLACE, Relocation
+        relocated = Relocation(SimpleNamespace(imports=[Import("k.dll", "A", 0x682000),
+                                                        Import("k.dll", "B", 0x6820a4)]))
+        self.assertEqual((relocated(0x6820a4), relocated(0xcf2000)), (IAT_PLACE + 0xa4, 0x21002000))
+        check_places("t", {0xcf2000: 0x100, 0x6820a4: 4, 0x682000: 8}, relocated)
 
 
 class Metadata(unittest.TestCase):
