@@ -147,6 +147,9 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 	}                                                             \
 	static uint64_t CIV3_CAT(impl_, name)(::rc::Cpu & c)
 
+// cdecl, result in edx:eax: the caller pops the arguments.
+#define CIV3_CDECL64(name) CIV3_STDCALL64(name, 0)
+
 // Arguments and results in registers: the body reads and sets c's registers
 // itself, and the wrapper pops only the return address.
 #define CIV3_REGISTERS(name)                                      \

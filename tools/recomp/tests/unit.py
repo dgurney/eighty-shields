@@ -607,16 +607,23 @@ class TesterOverrides(unittest.TestCase):
         (_, table), (_, image) = self.kinds(sets=(("g", "table:0x30:callback-or-null:cdecl1"), ("g", "image:-2:0x200")))
         self.assertEqual((table.n, table.entry.base, table.callbacks()), (0x30, "callback-or-null", {"cdecl1"}))
         self.assertEqual(image.span, (-2, 0x200))
+        (_, image), = self.kinds(sets=(("g", "image"),))
+        self.assertIsNone(image.span)
         for kind in ("object:thiscall0@0x0", "callback:cdecl1", "callback-or-null:cdecl1", "callback:compare",
-                     "enum:0x100", "pointer-or-null"):
+                     "enum:0x100", "pointer-or-null", "number", "wide-string", "buffer:33", "radix"):
             with self.subTest(kind):
                 self.kinds(kind)
         self.kinds("array", "elements", "element-size", "callback:compare")
+        self.kinds("array", "last-element", "element-size", "callback:compare")
+        self.kinds("array", "element", "element-size")
+        self.kinds("element", "element", "element-size")
+        (_, base), = self.kinds("base")
+        self.assertEqual(base.edges()[:3], [10, 16, 0])
 
     def test_unknown_kinds(self):
         for kind in ("strings", "object:thiscall0", "object:thiscall0@2", "object:thiscall0@x", "callback:cdecl1@4",
                      "callback:cdecl9", "callback", "esi=int32", "int32:1", "enum:0", "enum:0x101",
-                     "object:thiscall0@0,cdecl1@0", "object:thiscall0@0x1000"):
+                     "object:thiscall0@0,cdecl1@0", "object:thiscall0@0x1000", "buffer:0", "buffer:0x1001", "radix:2"):
             with self.subTest(kind), self.assertRaisesRegex(ValueError, r"\[f\] has (a kind|an argument)"):
                 self.kinds(kind)
         for kind in ("table:0x30:string", "table:0:int32", "table:4", "image:4:4", "image:0:0x1001"):
@@ -630,7 +637,12 @@ class TesterOverrides(unittest.TestCase):
                 ((), (), ((0x18, "int64"),), "which a thread field cannot have"),
                 ((), (), ((0x74, "int32"),), "sets thread field 0x74, not a dword of the block"),
                 ((), (), ((0x1a, "int32"),), "sets thread field 0x1a"),
-                (("array", "elements"), (), (), "an array, which needs one element-size argument")]:
+                (("image",), (), (), "which only a global can have"),
+                (("array", "elements"), (), (), "an array, which needs one element-size argument"),
+                (("array", "elements", "last-element", "element-size"), (), (), "at most one elements"),
+                (("element",), (), (), "elements, which need one element-size argument"),
+                (("last-element", "element-size"), (), (), "elements of an array, but not one array"),
+                (("array", "array", "element-size"), (), (), "elements of an array, but not one array")]:
             with self.subTest(error), self.assertRaisesRegex(ValueError, error):
                 self.kinds(*args, sets=sets, thread=thread)
 
@@ -689,6 +701,78 @@ class TesterOverrides(unittest.TestCase):
             f(rng, st, index)
             values.append(int.from_bytes(dict(st.writes)[arg_addr(1)], "little"))
         self.assertEqual(values, [0, 1, 2, 3, M32, 0x10000, 0x10001, 0x10002])
+
+    def test_array_states(self):
+        # last-element points to the array's last element (or the one before
+        # an empty array), element to one of its elements.
+        import random
+        from .gen_overrides import ARRAY_MAX, M32, arg_addr, make_args
+        from .harness import State
+        rng = random.Random(2)
+        for kinds in (("array", "last-element", "element-size"), ("array", "element", "element-size"),
+                      ("element", "element", "element-size")):
+            f, enumerated = make_args(self.kinds(*kinds))
+            seen = set()
+            for index in range(enumerated + 64):
+                st = State(seed=0, regs=[0] * 8, eflags=0)
+                f(rng, st, index)
+                writes = dict(st.writes)
+                array, at, size = (int.from_bytes(writes[arg_addr(k)], "little") for k in range(1, 4))
+                if kinds[0] == "element":
+                    # The tester's own array, the one placement that is not an argument.
+                    array = next(a for a in writes if a not in (arg_addr(1), arg_addr(2), arg_addr(3)))
+                n = len(writes[array]) // size if size else 0
+                self.assertLessEqual(n * size, ARRAY_MAX)
+                if kinds[1] == "last-element":
+                    self.assertEqual(at, array + (n - 1) * size & M32)
+                    seen.add(n)
+                else:
+                    self.assertTrue(at == array if n == 0 else array <= at < array + n * size)
+                    # An element, or a byte inside the first, overlapping it.
+                    if size and (at - array) % size:
+                        self.assertLess(at - array, size)
+                        seen.add("inside")
+                    else:
+                        seen.add((at - array) // size if size else 0)
+            self.assertTrue({0, 1} | ({"inside"} if kinds[1] == "element" else set()) <= seen)
+        # Two elements combine their edge cases: the second, or one inside
+        # the first, comes before the other too.
+        f, enumerated = make_args(self.kinds("element", "element", "element-size"))
+        before = set()
+        for index in range(enumerated):
+            st = State(seed=0, regs=[0] * 8, eflags=0)
+            f(rng, st, index)
+            writes = dict(st.writes)
+            a, b, size = (int.from_bytes(writes[arg_addr(k)], "little") for k in range(1, 4))
+            if b < a:
+                before.add("overlapping" if a - b < size else "apart")
+        self.assertEqual(before, {"overlapping", "apart"})
+
+    def test_string_states(self):
+        # A wide string ends with its first zero unit; numbers start with
+        # their edge cases.
+        import random
+        from .gen_overrides import DATA, DATA_SIZE, NUMBER_EDGES, arg_addr, make_args
+        from .harness import State
+        rng = random.Random(3)
+        f, enumerated = make_args(self.kinds("wide-string"))
+        at_end = 0
+        for index in range(enumerated + 64):
+            st = State(seed=0, regs=[0] * 8, eflags=0)
+            f(rng, st, index)
+            writes = dict(st.writes)
+            a = int.from_bytes(writes[arg_addr(1)], "little")
+            units = [int.from_bytes(writes[a][k:k + 2], "little") for k in range(0, len(writes[a]), 2)]
+            self.assertEqual(len(writes[a]) % 2, 0)
+            self.assertEqual(units.index(0), len(units) - 1)
+            at_end += a + len(writes[a]) > DATA + DATA_SIZE - 4
+        self.assertGreater(at_end, 0)
+        f, _ = make_args(self.kinds("number"))
+        for index, want in enumerate(NUMBER_EDGES):
+            st = State(seed=0, regs=[0] * 8, eflags=0)
+            f(rng, st, index)
+            writes = dict(st.writes)
+            self.assertTrue(writes[int.from_bytes(writes[arg_addr(1)], "little")].startswith(want))
 
     def test_both_lists(self):
         from .gen_overrides import check_test_only

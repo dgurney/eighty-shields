@@ -21,7 +21,8 @@
 # Addresses are the entries Ghidra names in tools/recomp/data/<release>/.
 #
 # Two tables are not functions:
-#   [globals]   game globals that hand-written code uses, as
+#   [globals]   game globals that hand-written code uses, or that the
+#               tester sets for it (`globals` above), as
 #               <name> = { steam = <address>, gog = <address> }; a release
 #               without one has no key. The code reads them at
 #               civ3::globals::<name>. A table has `size = <bytes>` too, so
@@ -36,6 +37,12 @@
 [globals]
 # The network layer's state, from 0 to 6 (docs/re/multiplayer.md).
 multiplayer_state = { steam = 0x009d24e4, gog = 0x009afd74 }
+# The C runtime's pointer to its ctype table (the entry of character 0 in
+# the table of 257, which starts with EOF's).
+_pctype = { steam = 0x00756d00, gog = 0x0073a950 }
+# The C runtime's locale handles, by category: 0 for the C locale, which
+# nothing changes (civ3/crt/c_locale.h). The tester keeps the image's.
+__lc_handle = { steam = 0x00cf1aec, gog = 0x00ccf494, size = 0x18 }
 
 [imports]
 
@@ -121,6 +128,132 @@ args = ["int32"]
 steam = 0x00668a17
 gog = 0x0064a20e
 
+# The C runtime's character functions, in the C locale (civ3/crt/c_locale.h).
+
+[toupper]
+steam = 0x00668da3
+gog = 0x0064a583
+args = ["char"]
+globals = { __lc_handle = "image" }
+
+[_toupper_lk]
+steam = 0x00668e12
+gog = 0x0064a5f2
+args = ["char"]
+globals = { __lc_handle = "image" }
+
+[tolower]
+steam = 0x00668ede
+gog = 0x0064a6be
+args = ["char"]
+globals = { __lc_handle = "image" }
+
+[_tolower_lk]
+steam = 0x00668f4d
+gog = 0x0064a72d
+args = ["char"]
+globals = { __lc_handle = "image" }
+
+[isdigit]
+steam = 0x0066a0d4
+gog = 0x0064ba04
+args = ["char"]
+globals = { _pctype = "image:-2:0x202" }
+
+[isxdigit]
+steam = 0x0066a0fc
+gog = 0x0064ba2c
+args = ["char"]
+globals = { _pctype = "image:-2:0x202" }
+
+[isspace]
+steam = 0x0066a129
+gog = 0x0064ba59
+args = ["char"]
+globals = { _pctype = "image:-2:0x202" }
+
+[isprint]
+steam = 0x0066a151
+gog = 0x0064ba81
+args = ["char"]
+globals = { _pctype = "image:-2:0x202" }
+
+[_strupr]
+steam = 0x0066a34d
+gog = 0x0064bc7d
+args = ["string"]
+globals = { __lc_handle = "image" }
+
+[_strnicmp]
+steam = 0x0066bea0
+gog = 0x0064cfc0
+args = ["string", "similar-string", "count"]
+globals = { __lc_handle = "image" }
+
+[strcspn]
+steam = 0x0066ba80
+gog = 0x0064cc00
+args = ["string", "string"]
+
+[wcslen]
+steam = 0x00669fcd
+gog = 0x0064b8f4
+args = ["wide-string"]
+
+[strtok]
+steam = 0x0066bfa1
+gog = 0x0064d1f5
+args = ["string-or-null", "string"]
+thread = { 0x18 = "string" }
+
+# Conversions.
+
+[strtoxl]
+steam = 0x0066adbb
+gog = 0x0064c702
+args = ["number", "pointer-or-null", "base", "enum:16"]
+globals = { _pctype = "image:-2:0x202", __lc_handle = "image" }
+
+[strtoul]
+steam = 0x0066afc0
+gog = 0x0064c907
+args = ["number", "pointer-or-null", "base"]
+globals = { _pctype = "image:-2:0x202", __lc_handle = "image" }
+
+[_ultoa]
+steam = 0x0066b060
+gog = 0x0064c9a7
+args = ["int32", "buffer:33", "radix"]
+
+# Steam's only: GOG's compiler inlined abs, and GOG has no _atoi64.
+
+[_atoi64]
+steam = 0x006699ce
+args = ["number"]
+returns = "edx:eax"
+globals = { _pctype = "image:-2:0x202" }
+
+[abs]
+steam = 0x0066b1fa
+args = ["int32"]
+
+# qsort and its helpers.
+
+[qsort]
+steam = 0x0066a17f
+gog = 0x0064baaf
+args = ["array", "elements", "element-size", "callback:compare"]
+
+[shortsort]
+steam = 0x0066a2d3
+gog = 0x0064bc03
+args = ["array", "last-element", "element-size", "callback:compare"]
+
+[swap]
+steam = 0x0066a321
+gog = 0x0064bc51
+args = ["element", "element", "element-size"]
+
 # Game code.
 
 # Clamps a signed value to [low, high]; low where high < low.
@@ -156,4 +289,14 @@ globals = { multiplayer_state = "enum:7" }
 [_getptd]
 steam = 0x0066c903
 gog = 0x0064dc93
+recompiled = true
+
+[_errno]
+steam = 0x0066fbae
+gog = 0x00651db0
+recompiled = true
+
+[xtoa]
+steam = 0x0066b004
+gog = 0x0064c94b
 recompiled = true

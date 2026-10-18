@@ -323,6 +323,69 @@ def check_flag_passing(b: Build) -> int:
     return bad
 
 
+# qsort as the original sorts, for the planted bugs to change.
+QSORT = """CIV3_CDECL(qsort) {
+	const uint32_t num = A(1), width = A(2), comp = A(3);
+	if (num < 2 || width == 0) return c.eax;
+	auto cmp = [&](uint32_t a, uint32_t b) { return static_cast<int32_t>(civ3::call_indirect(c, comp, {a, b})); };
+	auto swap = [&](uint32_t a, uint32_t b) {
+		if (a == b) return a;
+		for (uint32_t k = 0; k < width; ++k) {
+			const uint8_t x = rc::rd8(c.mem, b + k), y = rc::rd8(c.mem, a + k);
+			rc::wr8(c.mem, a + k, x);
+			rc::wr8(c.mem, b + k, y);
+		}
+		return a + width;
+	};
+	uint32_t lostk[30], histk[30], lo = A(0), hi = A(0) + width * (num - 1), eax = 0;
+	int sp = 0;
+	for (;;) {
+		const uint32_t size = (hi - lo) / width + 1;
+		if (size <= 8) {
+			eax = lo;
+			for (uint32_t h = hi; h > lo; h -= width) {
+				uint32_t max = lo;
+				for (uint32_t p = lo + width; p <= h; p += width)
+					if (cmp(p, max) > 0) max = p;
+				eax = swap(max, h);
+			}
+		} else {
+			swap(lo + size / 2 * width, lo);
+			uint32_t l = lo, h = hi + width;
+			for (;;) {
+				do l += width;
+				while (l <= hi && cmp(l, lo) <= 0);
+				do h -= width;
+				while (h > lo && cmp(h, lo) >= 0);
+				if (h < l) break;
+				swap(l, h);
+			}
+			swap(lo, h);
+			if (static_cast<int32_t>(h - 1 - lo) >= static_cast<int32_t>(hi - l)) {
+				if (lo + width < h) lostk[sp] = lo, histk[sp++] = h - width;
+				eax = l;
+				if (l < hi) {
+					lo = l;
+					continue;
+				}
+			} else {
+				if (l < hi) lostk[sp] = l, histk[sp++] = hi;
+				eax = lo + width;
+				if (lo + width < h) {
+					hi = h - width;
+					continue;
+				}
+			}
+		}
+		if (--sp < 0) break;
+		lo = lostk[sp];
+		hi = histk[sp];
+	}
+	rc::wr32(c.mem, c.esp + 4, c.esp - 0x88);
+	rc::wr32(c.mem, c.esp + 8, c.esp - 0x100);
+	return eax;
+}"""
+
 # Hand-written functions with a planted bug each (civ3/include/civ3/override.h).
 PLANTED_OVERRIDES = [
     ("strncpy", "pads one byte too few", """CIV3_CDECL(strncpy) {
@@ -373,6 +436,104 @@ CIV3_CDECL(rand) {
 CIV3_CDECL(srand) {
 	rc::wr32(c.mem, civ3::call(c, civ3__getptd) + 0x14, A(0));
 	return A(0);
+}"""),
+    ("tolower", "folds the argument's low byte", """CIV3_CDECL(tolower) {
+	const uint8_t v = static_cast<uint8_t>(A(0));
+	return v >= 'A' && v <= 'Z' ? A(0) + 0x20 : A(0);
+}"""),
+    ("_strnicmp", "compares the bytes as signed", """CIV3_CDECL(_strnicmp) {
+	const signed char* a = civ3::ptr<signed char>(c, A(0));
+	const signed char* b = civ3::ptr<signed char>(c, A(1));
+	for (uint32_t k = 0; k < A(2); ++k) {
+		const int x = a[k] >= 'A' && a[k] <= 'Z' ? a[k] + 0x20 : a[k];
+		const int y = b[k] >= 'A' && b[k] <= 'Z' ? b[k] + 0x20 : b[k];
+		if (x != y) return x < y ? 0xFFFFFFFFu : 1;
+		if (!x) break;
+	}
+	return 0;
+}"""),
+    ("_strnicmp", "folds the letters to upper case", """CIV3_CDECL(_strnicmp) {
+	const uint8_t* a = civ3::ptr<uint8_t>(c, A(0));
+	const uint8_t* b = civ3::ptr<uint8_t>(c, A(1));
+	for (uint32_t k = 0; k < A(2); ++k) {
+		const uint32_t x = a[k] >= 'a' && a[k] <= 'z' ? a[k] - 0x20 : a[k];
+		const uint32_t y = b[k] >= 'a' && b[k] <= 'z' ? b[k] - 0x20 : b[k];
+		if (x != y) return x < y ? 0xFFFFFFFFu : 1;
+		if (!x) break;
+	}
+	return 0;
+}"""),
+    ("_toupper_lk", "folds the argument's low byte", """CIV3_CDECL(_toupper_lk) {
+	const uint8_t v = static_cast<uint8_t>(A(0));
+	return v >= 'a' && v <= 'z' ? A(0) - 0x20 : A(0);
+}"""),
+    ("isspace", "reads the table's high byte", """CIV3_CDECL(isspace) {
+	return rc::rd8(c.mem, rc::rd32(c.mem, civ3::globals::_pctype) + 2 * A(0) + 1) & 8;
+}"""),
+    ("strtok", "keeps its position in host memory", """CIV3_RECOMPILED(_getptd);
+static uint32_t next;
+CIV3_CDECL(strtok) {
+	const uint32_t ptd = civ3::call(c, civ3__getptd);
+	const uint8_t* delims = civ3::ptr<uint8_t>(c, A(1));
+	rc::wr32(c.mem, c.esp + 8, ptd);
+	uint8_t* p = civ3::ptr<uint8_t>(c, A(0) ? A(0) : next);
+	p += std::strspn(reinterpret_cast<char*>(p), reinterpret_cast<const char*>(delims));
+	uint8_t* start = p;
+	p += std::strcspn(reinterpret_cast<char*>(p), reinterpret_cast<const char*>(delims));
+	if (*p) *p++ = 0;
+	next = civ3::addr(c, p);
+	return p == start ? 0 : civ3::addr(c, start);
+}"""),
+    ("strtoul", "saturates without setting errno", """CIV3_CDECL(strtoul) {
+	uint32_t p = A(0);
+	auto ch = [&] { return rc::rd8(c.mem, p); };
+	while (rc::rd8(c.mem, rc::rd32(c.mem, civ3::globals::_pctype) + 2 * ch()) & 8) ++p;
+	const bool neg = ch() == '-';
+	if (neg || ch() == '+') ++p;
+	uint32_t base = A(2);
+	if (static_cast<int32_t>(base) < 0 || base == 1 || static_cast<int32_t>(base) > 36) {
+		if (A(1)) rc::wr32(c.mem, A(1), A(0));
+		return 0;
+	}
+	const bool x = (rc::rd8(c.mem, p + 1) | 0x20) == 'x';
+	if (base == 0) base = ch() != '0' ? 10 : x ? 16 : 8;
+	if (base == 16 && ch() == '0' && x) p += 2;
+	uint64_t n = 0;
+	bool any = false;
+	for (;; ++p) {
+		const uint8_t d = ch();
+		const uint32_t v = d >= '0' && d <= '9' ? d - '0' : (d | 0x20) >= 'a' && (d | 0x20) <= 'z' ? (d | 0x20) - 'a' + 10 : 99;
+		if (v >= base) break;
+		any = true;
+		n = n * base + v;
+		if (n > 0xFFFFFFFFu) n = 0x1FFFFFFFFull;
+	}
+	if (A(1)) rc::wr32(c.mem, A(1), any ? p : A(0));
+	const uint32_t r = n > 0xFFFFFFFFu ? 0xFFFFFFFFu : static_cast<uint32_t>(n);
+	return neg ? 0 - r : r;
+}"""),
+    ("qsort", "compares the pivot with the element, not the element with the pivot",
+     QSORT.replace("cmp(l, lo) <= 0", "cmp(lo, l) >= 0")),
+    ("qsort", "compares the parts' sizes as unsigned",
+     QSORT.replace("static_cast<int32_t>(h - 1 - lo) >= static_cast<int32_t>(hi - l)", "h - 1 - lo >= hi - l")),
+    ("shortsort", "leaves its argument slot of hi alone", """CIV3_CDECL(shortsort) {
+	const uint32_t lo = A(0), width = A(2), comp = A(3);
+	uint32_t eax = lo;
+	for (uint32_t hi = A(1); hi > lo; hi -= width) {
+		uint32_t max = lo;
+		for (uint32_t p = lo + width; p <= hi; p += width)
+			if (static_cast<int32_t>(civ3::call_indirect(c, comp, {p, max})) > 0) max = p;
+		eax = max;
+		if (max != hi) {
+			for (uint32_t k = 0; k < width; ++k) {
+				const uint8_t x = rc::rd8(c.mem, hi + k), y = rc::rd8(c.mem, max + k);
+				rc::wr8(c.mem, max + k, x);
+				rc::wr8(c.mem, hi + k, y);
+			}
+			eax = max + width;
+		}
+	}
+	return eax;
 }"""),
     # Game code, whose global the tests give every state (enum:7).
     ("clamp_int", "compares unsigned", """CIV3_CDECL(clamp_int) {

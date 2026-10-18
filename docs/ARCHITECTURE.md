@@ -200,6 +200,7 @@ definition (`tools/recomp/overrides.py`). It is defined with a macro from
 ```cpp
 CIV3_CDECL(strlen) { return std::strlen(civ3::ptr(c, A(0))); }        // result in eax, caller pops
 CIV3_STDCALL64(_alldiv, 4) { ... A64(0) ... A64(2) ...; }              // pops 4 dwords, result in edx:eax
+CIV3_CDECL64(_atoi64) { ... }                                           // result in edx:eax, caller pops
 CIV3_REGISTERS(_allshl) { ... c.eax, c.edx, c.ecx ...; }               // registers in and out
 ```
 
@@ -313,10 +314,32 @@ in guest memory where the original keeps it (`docs/re/rand.md`). Their dead
 frame holds what the original's does, but for the return address of the
 call to `_getptd`.
 
+The C runtime's character, conversion and sorting functions (`ctype.cpp`,
+`convert.cpp`, `qsort.cpp` and more of `string.cpp` in `civ3/crt/`) show
+what else a caller can see (`docs/re/crt.md`):
+
+- Some originals use their own argument slots as variables (`qsort` its
+  stack pointers, `strtok` the thread's data block, `strtoxl` its base and
+  flags, `_atoi64` the last digit). For a cdecl function those slots are in
+  the caller's frame, above the esp it returns with, so the hand-written
+  function writes the same values there.
+- A function that returns nothing still leaves something in eax, which the
+  tester compares: `qsort` and its helpers return what the originals leave.
+- The C runtime runs in the C locale only, as nothing in the game changes
+  the locale, so the hand-written functions have only that path. They read
+  the ctype table in guest memory through its pointer
+  (`civ3::globals::_pctype`), not the host's `<cctype>`
+  (`civ3/crt/c_locale.h`).
+- `qsort` calls the game's comparator with `civ3::call_indirect` in the
+  original's order, which decides the order of equal elements. `strtok`
+  keeps its position in the thread's data block, like `rand`. `strtoul`
+  calls the recompiled `_errno`, and `_ultoa` the recompiled `xtoa`, by
+  name.
+
 The first game code is the integer clamp (`civ3/game/`) and the network
 layer's predicates (`civ3/net/`): whether a multiplayer game is on, and
-whether this machine hosts it. The predicates are the first to read a game
-global, the layer's state from 0 to 6 (`docs/re/multiplayer.md`). The
+whether this machine hosts it. The predicates read a global of the game's
+own, the layer's state from 0 to 6 (`docs/re/multiplayer.md`). The
 golden master's benchmark is single player, so it only sees state 0; the
 `overrides` suite gives the global all seven states and values outside
 them. Most callers reach two of the predicates through one-`jmp` functions,

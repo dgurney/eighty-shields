@@ -6,9 +6,12 @@
 // host's functions read what they like within the same bounds. Only the
 // bytes written and the results must be the same.
 
-#include "civ3/override.h"
+#include "c_locale.h"
 
 #include <cstring>
+
+// The calling thread's data block (_tiddata), allocated by its first call.
+CIV3_RECOMPILED(_getptd);
 
 namespace {
 
@@ -52,4 +55,61 @@ CIV3_CDECL(strrchr) {
 CIV3_CDECL(memchr) {
 	const void* p = std::memchr(civ3::ptr(c, A(0)), static_cast<uint8_t>(A(1)), A(2));
 	return p ? civ3::addr(c, p) : 0;
+}
+
+CIV3_CDECL(strcspn) { return static_cast<uint32_t>(std::strcspn(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)))); }
+
+// Counts 16-bit units, which the original reads two bytes at a time at any
+// alignment.
+CIV3_CDECL(wcslen) {
+	const uint32_t s = A(0);
+	uint32_t n = 0;
+	while (rc::rd16(c.mem, s + 2 * n)) ++n;
+	return n;
+}
+
+// In the C locale (civ3/crt/c_locale.h): ASCII letters only, and like the
+// original it writes only those. Returns the string.
+CIV3_CDECL(_strupr) {
+	const uint32_t s = A(0);
+	for (uint8_t* p = civ3::ptr<uint8_t>(c, s); *p; ++p)
+		if (const uint32_t u = civ3::crt::to_upper(*p); u != *p) *p = static_cast<uint8_t>(u);
+	return s;
+}
+
+// In the C locale (civ3/crt/c_locale.h): folds ASCII letters to lower case
+// and compares the bytes as unsigned, giving -1, 0 or 1.
+CIV3_CDECL(_strnicmp) {
+	const uint8_t* a = civ3::ptr<uint8_t>(c, A(0));
+	const uint8_t* b = civ3::ptr<uint8_t>(c, A(1));
+	const uint32_t n = A(2);
+	for (uint32_t k = 0; k < n; ++k) {
+		const uint32_t x = civ3::crt::to_lower(a[k]), y = civ3::crt::to_lower(b[k]);
+		if (x != y) return x < y ? 0xFFFFFFFFu : 1;
+		if (!x) break;
+	}
+	return 0;
+}
+
+namespace {
+
+constexpr uint32_t token = 0x18; // strtok's position, in the thread's data block
+
+} // namespace
+
+// The position in the string stays where the original keeps it, in the
+// thread's data block, so that each thread tokenizes its own string.
+CIV3_CDECL(strtok) {
+	const uint32_t ptd = civ3::call(c, civ3__getptd);
+	// The original keeps the block in its argument slot of the delimiters,
+	// which the caller sees.
+	const char* delims = civ3::ptr(c, A(1));
+	rc::wr32(c.mem, c.esp + 8, ptd);
+	char* p = civ3::ptr(c, A(0) ? A(0) : rc::rd32(c.mem, ptd + token));
+	p += std::strspn(p, delims);
+	char* const start = p;
+	p += std::strcspn(p, delims);
+	if (*p) *p++ = 0;
+	rc::wr32(c.mem, ptd + token, civ3::addr(c, p));
+	return p == start ? 0 : civ3::addr(c, start);
 }

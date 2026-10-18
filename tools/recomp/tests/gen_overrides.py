@@ -20,29 +20,53 @@ The arguments come from the kinds overrides.toml lists, stack arguments in
 order and register arguments as "<register>=<kind>":
 
 - string: a NUL-terminated string in the data region, of random bytes
-  (letters, so that bytes repeat, and bytes from 0x80 up, which the CRT
-  compares as unsigned);
+  (letters of both cases, so that bytes repeat, _, which is between them,
+  and bytes from 0x80 up, which the CRT compares as unsigned);
 - similar-string: a string like the previous one: equal, shorter, longer, or
-  with one byte changed;
-- buffer: a destination of `count` bytes;
+  with one byte changed (now and then only its case, across 0x80, or a
+  letter to one of the bytes between the upper and lower case letters,
+  [ \\ ] ^ _ `, which sort on the other side of the letter when it is
+  folded to upper case instead of lower);
+- number: a string that strtoul and atoi read: white space, a sign, a
+  prefix (0, 0x, 0X), digits and letters of the bases up to 36 and random
+  bytes after them, with values around the limits of 32 and 64 bits among
+  the edge cases;
+- wide-string: a string of 16-bit units ending with a zero unit, also units
+  with a zero byte, at any alignment;
+- buffer: a destination of `count` bytes; buffer:<n> of n bytes;
 - byte: an int whose low byte is the value: one in the string, its first,
   0 or one it lacks, with random high bytes;
 - count: a byte count around the first string's length (0, 1, the length
   and one less or more, up to 200 more);
 - string-or-null: a string, or 0 in some states;
 - int32: a 32-bit value;
+- radix: a radix of _itoa's, from 2 to 36;
+- base: a base of strtoul's, mostly 0, 10 or 16, also invalid ones;
 - index: a small index, from 0 to 0x7FF;
 - enum:<n>: a value from 0 to n - 1 (n up to 256), or now and then one
   outside (n, -1 and each value with the high word set among the edge
   cases, which catch a dword read as a byte or a word);
+- char: an argument of the C runtime's character functions, an int: like
+  enum:256, and among the edge cases also values above 255 and negative
+  ones whose low byte is a letter, a digit or a space, which a function
+  that looks at the low byte only gets wrong;
 - int64, divisor64: 64-bit values, divisor64 with 0, 1, -1 and INT64_MIN;
 - shift64: a shift count in cl (0, 31, 32, 63, 64 and above), with random
   bits in the rest of ecx;
 - pointer-or-null: 0x20 random bytes, or 0 in some states;
 - array, elements, element-size: an array of `elements` elements of
   `element-size` bytes each (qsort's), random bytes whose first byte of
-  each element is a key from 0 to 7, the keys random, all equal, sorted or
-  reversed;
+  each element is a key from 0 to 7, the keys random, all equal, sorted,
+  reversed, random but the middle one the only smallest, or all equal but
+  the last, which is larger (qsort's pivot is the middle element, so in
+  both nothing is below the pivot after partitioning, and in the second
+  the part above it is the larger and the sort ends there); last-element
+  instead of elements passes the address of the last element
+  (shortsort's), and without either the tester picks the number of
+  elements itself;
+- element: the address of an element of the array: its first (the array's
+  own address), second, last or any, or a byte inside the first, which
+  overlaps it; without an array argument the tester places one;
 - callback:<guest>, callback-or-null:<guest>: the address of the guest
   function CALLBACKS names (or 0 in some states);
 - object:<guest>@<offset>[,<guest>@<offset>...]: an object of random bytes
@@ -51,14 +75,18 @@ order and register arguments as "<register>=<kind>":
 
 An entry's `globals` sets named globals ([globals] in overrides.toml) the
 same way, to a value of a kind, in every state, and its `thread` sets
-fields of the thread's data block (below) by byte offset. Globals have two
+fields of the thread's data block (below) by byte offset. Globals have three
 kinds of their own:
 
 - table:<n>:<kind>: n entries of a one-dword kind, each of them null half
   the time if the kind can be;
 - image:<lo>:<hi>: the global keeps the image's value, a pointer into the
   image's data, and the bytes from <lo> to <hi> around where it points are
-  the image's (the C runtime's ctype table, through its pointer).
+  the image's (the C runtime's ctype table, through its pointer);
+- image: the global keeps the image's bytes, all of its size (the C
+  runtime's locale handles, which nothing in the game changes). Globals
+  that the copies read as absolute operands keep the image's values anyway;
+  this is for those they reach otherwise (`lea` and an offset).
 
 The first states go through each argument's edge cases: strings and
 buffers start at every alignment, strings end at every alignment, half of
@@ -69,7 +97,8 @@ RESULT_EDGES first.
 
 The original and its callees are copies of the game's code, except for
 what needs the rest of the process: the Win32 functions they import, and
-the game functions of STUBS (the C runtime's allocator and _amsg_exit), are
+the game functions of STUBS (the C runtime's allocator, _amsg_exit and the
+conversions of other locales than C, which the states never use), are
 stubs that both sides run (hand-written code calls the stub of a recompiled
 function it names). Their state is one thread's (TLS below), its TLS slot
 either empty, so that the C runtime allocates the thread's data block, or
@@ -138,17 +167,36 @@ SHIFT64_EDGES = [0, 1, 31, 32, 33, 63, 64, 65, 127, 128, 255]
 # which it sorts by insertion, and more; elements of any size.
 ELEMENTS_EDGES = [0, 1, 2, 3, 7, 8, 9, 40]
 ELEMENT_SIZE_EDGES = [0, 1, 2, 3, 4, 8, 12, 0x34]
+# strtoul's bases: the common ones first, then invalid ones.
+BASE_EDGES = [10, 16, 0, 8, 2, 36, 1, 37, M32]
+# The character functions' arguments: every byte, EOF and 256, then the
+# bytes that toupper, tolower and the classes change or pick out, above
+# 255 and negative.
+CHAR_LOW_BYTES = b"AZaz09 "
+CHAR_EDGES = list(range(0x100)) + [0x100, M32] + [high | b for high in (0x100, 0xFFFFFF00, 0x80000000)
+                                                   for b in CHAR_LOW_BYTES]
 NUMERIC = {"int32": INT32_EDGES, "index": INDEX_EDGES, "int64": INT64_EDGES, "divisor64": DIVISOR64_EDGES,
-           "shift64": SHIFT64_EDGES, "elements": ELEMENTS_EDGES, "element-size": ELEMENT_SIZE_EDGES}
+           "shift64": SHIFT64_EDGES, "elements": ELEMENTS_EDGES, "last-element": ELEMENTS_EDGES,
+           "element-size": ELEMENT_SIZE_EDGES, "radix": list(range(2, 37)), "base": BASE_EDGES,
+           "char": CHAR_EDGES}
+# Numbers that strtoul and atoi read: the limits of 32 and 64 bits, signed
+# and unsigned, from both sides, prefixes and signs without digits, octal
+# digits that are not, and white space.
+NUMBER_EDGES = [b"0", b"1", b"-1", b"+7", b"4294967295", b"4294967296", b"2147483647", b"2147483648",
+                b"-2147483648", b"-2147483649", b"0xffffffff", b"0X100000000", b"0x7FFFFFFF", b"0x", b"0X", b"x1",
+                b"077", b"08", b"zz", b"Zz", b" \t\n\v\f\r12", b"\xa0" b"5", b"- 1", b"+-1", b"", b"-",
+                b"9223372036854775807", b"9223372036854775808", b"-9223372036854775808", b"18446744073709551615",
+                b"18446744073709551616", b"1" * 40]
 # Edge cases of the other kinds, gone through in turn.
-EDGES = {"string": 32, "similar-string": 16, "string-or-null": 32, "byte": 4, "count": 8, "buffer": 8, "array": 1,
-         "pointer-or-null": 2, "callback": 1, "callback-or-null": 1, "object": 1}
-STRINGS = ("string", "similar-string", "string-or-null")
+EDGES = {"string": 32, "similar-string": 16, "string-or-null": 32, "number": len(NUMBER_EDGES), "wide-string": 16,
+         "byte": 4, "count": 8, "buffer": 8, "array": 1, "element": 5, "pointer-or-null": 2, "callback": 1,
+         "callback-or-null": 1, "object": 1}
+STRINGS = ("string", "similar-string", "string-or-null", "number", "wide-string")
 # Kinds of one dword that need no other argument: what a table's entries
 # can be, and with strings, a field of the thread's data block.
-DWORD_KINDS = {"int32", "index", "enum", "pointer-or-null", "callback", "callback-or-null", "object"}
+DWORD_KINDS = {"int32", "index", "enum", "char", "pointer-or-null", "callback", "callback-or-null", "object"}
 THREAD_KINDS = DWORD_KINDS | {"string", "string-or-null"}
-ENUM_MAX, TABLE_MAX, IMAGE_MAX, VTABLE_MAX = 0x100, 0x400, 0x1000, 0x1000
+ENUM_MAX, TABLE_MAX, IMAGE_MAX, VTABLE_MAX, BUFFER_MAX = 0x100, 0x400, 0x1000, 0x1000, 0x1000
 # The most bytes of an array (elements times element-size), and of what
 # pointer-or-null points to.
 ARRAY_MAX, BLOCK_SIZE = 0x3000, 0x20
@@ -214,12 +262,21 @@ IMPORT_STUBS = {
     # pass on as its own result.
     "InitializeCriticalSection": Guest(1, RESULT + ("ret 4",)),
 }
-# Imports stubbed otherwise for one override's tests, by its name. The test
-# of _unlock_fhandle (test-only) compares the eax that LeaveCriticalSection
-# leaves, which is the function's result.
+# The C runtime's locale locks, which it takes only outside the C locale,
+# which the game never leaves (civ3/crt/c_locale.h): the states keep the C
+# locale, so no test calls them, and one that did would fail against a
+# hand-written function, which has no such path, by the call log.
+LOCALE_LOCKS = {name: Guest(1, ("xor eax, eax", "ret 4"))
+                for name in ("EnterCriticalSection", "LeaveCriticalSection", "InterlockedIncrement",
+                             "InterlockedDecrement")}
+# Imports stubbed for some overrides' tests only, by name, so that a copy
+# of another that calls them is refused rather than stubbed unawares. The
+# test of _unlock_fhandle (test-only) compares the eax that
+# LeaveCriticalSection leaves, which is the function's result; the C
+# runtime's character functions have the locale locks.
 TEST_IMPORT_STUBS = {
     "_unlock_fhandle": {"LeaveCriticalSection": Guest(1, RESULT + ("ret 4",))},
-}
+} | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strnicmp", "strtoxl", "strtoul")}
 # Guest functions that arguments and globals point to (callback:<name>), by
 # calling convention: they return the next result. compare(a, b) is a
 # comparator (qsort's) that orders elements by their first byte, unsigned,
@@ -256,11 +313,21 @@ GAME_STUBS = {
     "malloc": Guest(1, ("mov ecx, dword ptr [esp+4]",) + alloc(False) + ("ret",)),
     "free": Guest(1, ("ret",)),
     "_amsg_exit": Guest(1, ("ret",)),
+    # The conversions and classification of locales other than C, which the
+    # game never leaves (civ3/crt/c_locale.h), and which only that path
+    # calls: the states keep the C locale, so no test calls them, and one
+    # that did would fail against a hand-written function, which has no such
+    # path, by the call log. They allocate on the stack (_alloca), which the
+    # tester cannot copy.
+    "__crtLCMapStringA": Guest(8, ("xor eax, eax", "ret")),
+    "__crtGetStringTypeA": Guest(7, ("xor eax, eax", "ret")),
 }
 # Their entries per release (variants.py).
 STUBS = {
-    "steam": {0x006718ac: "calloc", 0x0066885e: "malloc", 0x00668816: "free", 0x0066b1b1: "_amsg_exit"},
-    "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x00649ebe: "free", 0x0064caf8: "_amsg_exit"},
+    "steam": {0x006718ac: "calloc", 0x0066885e: "malloc", 0x00668816: "free", 0x0066b1b1: "_amsg_exit",
+              0x0066e45c: "__crtLCMapStringA", 0x00671939: "__crtGetStringTypeA"},
+    "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x00649ebe: "free", 0x0064caf8: "_amsg_exit",
+            0x00650100: "__crtLCMapStringA", 0x006536e9: "__crtGetStringTypeA"},
 }
 
 
@@ -294,7 +361,7 @@ class Kind:
     guests: tuple[tuple[str, int | None], ...] = ()  # CALLBACKS, with an object's vtable offsets
     n: int = 0  # enum:<n> values, table:<n> entries
     entry: Kind | None = None  # a table's entries
-    span: tuple[int, int] = (0, 0)  # image:<lo>:<hi>
+    span: tuple[int, int] | None = (0, 0)  # image:<lo>:<hi>; None for image, the global's own bytes
 
     def callbacks(self) -> set[str]:
         return {g for g, _ in self.guests} | (self.entry.callbacks() if self.entry else set())
@@ -312,6 +379,11 @@ def parse_kind(text: str) -> Kind:
     """The kind `text` names (README.md, "overrides"); ValueError if the
     tester does not know it."""
     base, _, param = text.partition(":")
+    if base == "buffer" and param:
+        n = int(param, 0)
+        if not 1 <= n <= BUFFER_MAX:
+            raise ValueError(text)
+        return Kind(text, base, n=n)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object"):
         if param:
             raise ValueError(text)
@@ -341,6 +413,8 @@ def parse_kind(text: str) -> Kind:
             raise ValueError(text)
         return k
     if base == "image":
+        if not param:
+            return Kind(text, base, span=None)
         lo, _, hi = param.partition(":")
         k = Kind(text, base, span=(int(lo, 0), int(hi, 0)))
         if not 0 < k.span[1] - k.span[0] <= IMAGE_MAX:
@@ -379,9 +453,14 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
                 raise ValueError(f"{path}: [{ov.name}] sets thread field {where[1]:#x}, not a dword of the block")
         parsed.append((where, k))
     bases = [k.base for _, k in parsed]
-    for b in ("elements", "element-size"):
-        if "array" in bases and bases.count(b) != 1:
-            raise ValueError(f"{path}: [{ov.name}] has an array, which needs one {b} argument")
+    counts = bases.count("elements") + bases.count("last-element")
+    if "array" in bases and (bases.count("element-size") != 1 or counts > 1):
+        raise ValueError(f"{path}: [{ov.name}] has an array, which needs one element-size argument and at most "
+                         "one elements or last-element")
+    if bases.count("array") > 1 or "array" not in bases and {"elements", "last-element"} & set(bases):
+        raise ValueError(f"{path}: [{ov.name}] has elements of an array, but not one array")
+    if "element" in bases and bases.count("element-size") != 1:
+        raise ValueError(f"{path}: [{ov.name}] has elements, which need one element-size argument")
     return parsed
 
 
@@ -414,8 +493,43 @@ def text(rng: random.Random, n: int) -> bytearray:
     out = bytearray()
     for _ in range(n):
         r = rng.random()
-        out.append(rng.choice(b"abcde") if r < 0.5 else rng.randrange(0x80, 0x100) if r < 0.75 else
+        out.append(rng.choice(b"abcdeABCDE_") if r < 0.5 else rng.randrange(0x80, 0x100) if r < 0.75 else
                    rng.randrange(1, 0x100))
+    return out
+
+
+DIGITS = b"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+
+def number_text(rng: random.Random, edge: int | None) -> bytearray:
+    """A number kind's string: NUMBER_EDGES[edge], or random white space
+    (now and then 0xA0, which the C locale's isspace is false for), a sign,
+    a prefix, digits of a random base, mostly decimal, and random bytes;
+    or now and then one of NUMBER_EDGES, with random bases."""
+    if edge is None and rng.random() < 0.4:
+        edge = rng.randrange(len(NUMBER_EDGES))
+    if edge is not None:
+        return bytearray(NUMBER_EDGES[edge])
+    out = bytearray(rng.choice(b" \t\n\v\f\r\xa0") for _ in range(rng.choice((0, 0, 0, 1, 3))))
+    out += rng.choice((b"", b"", b"-", b"+"))
+    out += rng.choice((b"", b"", b"0", b"0x", b"0X"))
+    base = rng.choice((10, 10, 16, 8, 2, 36))
+    alphabet = DIGITS[:base] + DIGITS[36:26 + base] if base > 10 else DIGITS[:base]
+    r = rng.random()
+    n = rng.randrange(1, 8) if r < 0.4 else rng.randrange(8, 24) if r < 0.9 else rng.randrange(24, 64)
+    out += bytes(rng.choice(alphabet) for _ in range(n))
+    return out + text(rng, rng.choice((0, 0, 1, 4)))
+
+
+def wide_text(rng: random.Random, n: int) -> bytearray:
+    """n 16-bit units, none of them 0: ASCII, ones with a zero low byte, and
+    any."""
+    out = bytearray()
+    for _ in range(n):
+        r = rng.random()
+        u = rng.randrange(0x20, 0x7F) if r < 0.4 else rng.randrange(1, 0x100) << 8 if r < 0.6 else \
+            rng.randrange(1, 0x10000) if r < 0.9 else 0xFFFF
+        out += u.to_bytes(2, "little")
     return out
 
 
@@ -456,8 +570,17 @@ def numeric(rng: random.Random, k: Kind) -> int:
         if r < 0.75:
             return rng.randrange(k.n)
         return rng.getrandbits(32) if r < 0.875 else rng.randrange(k.n) | rng.randrange(1, 0x10000) << 16
-    if k.base == "elements":
+    if k.base == "char":
+        r = rng.random()
+        return rng.randrange(0x100) if r < 0.75 else rng.getrandbits(24) << 8 | rng.choice(CHAR_LOW_BYTES) \
+            if r < 0.9 else rng.getrandbits(32)
+    if k.base in ("elements", "last-element"):
         return rng.randrange(10) if rng.random() < 0.3 else rng.randrange(10, 160)
+    if k.base == "radix":
+        return rng.randrange(2, 37)
+    if k.base == "base":
+        r = rng.random()
+        return rng.choice((0, 10, 16)) if r < 0.6 else rng.randrange(37) if r < 0.9 else rng.getrandbits(32)
     if k.base == "element-size":
         return rng.choice((1, 2, 4, 8, 12, 16)) if rng.random() < 0.7 else rng.randrange(1, 0x40)
     return int64(rng, k.base == "divisor64")
@@ -506,6 +629,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         enumerated = max(enumerated, THREAD_STATES)
     if recorded:
         enumerated = max(enumerated, len(RESULT_EDGES))
+    bases = [k.base for _, k in args]
+    if "element" in bases and not {"elements", "last-element"} & set(bases):
+        enumerated = max(enumerated, len(ELEMENTS_EDGES) * len(ELEMENT_SIZE_EDGES),
+                         EDGES["element"] ** bases.count("element"))
     if any(k.base == "callback-or-null" for _, k in args):
         enumerated = max(enumerated, 2 * len(RESULT_EDGES))
 
@@ -519,20 +646,32 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             if k.base not in STRINGS:
                 continue
             e = index % EDGES[k.base]
-            if k.base != "similar-string" or not strings:
-                s = text(rng, length(rng))
-                at_end = e >= 16 if edge else rng.random() < 0.2
+            term = b"\0"
+            if k.base == "wide-string":
+                # Units at any alignment, the zero unit ending in the region's
+                # last dword half of the time.
+                s, term = wide_text(rng, length(rng)), b"\0\0"
+                at_end = e >= 8 if edge else rng.random() < 0.2
+                end = DATA_END - (e % 4 if edge else rng.randrange(4)) if at_end else None
+                a = lay.place(len(s) + 2, e % 4 if edge else rng.randrange(4), end=end)
+            elif k.base != "similar-string" or not strings:
+                s = number_text(rng, e if edge else None) if k.base == "number" else text(rng, length(rng))
+                # Bytes to align the end with, which end a number in any base.
+                pad = b".;:" if k.base == "number" else b"xyz"
+                # Each number ends at the region's end in one edge state.
+                at_end = (index // EDGES[k.base] % 2 if k.base == "number" else e >= 16) if edge else \
+                    rng.random() < 0.2
                 start_al = e % 4 if edge else rng.randrange(4)
                 if at_end:
                     # The terminator in the last dword of the region, at every alignment.
                     nul = DATA_END - 1 - (3 - (e // 4) % 4 if edge else rng.randrange(4))
                     while (nul - len(s)) % 4 != start_al:
-                        s.append(rng.choice(b"xyz"))
+                        s.append(rng.choice(pad))
                     a = lay.place(len(s) + 1, start_al, end=nul + 1)
                 else:
                     if edge:
                         while (start_al + len(s)) % 4 != (e // 4) % 4:
-                            s.append(rng.choice(b"xyz"))
+                            s.append(rng.choice(pad))
                     a = lay.place(len(s) + 1, start_al)
             else:
                 base = strings[0]
@@ -544,10 +683,19 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     s += text(rng, rng.randrange(1, 9))
                 elif rel == 3 and s:
                     p = rng.randrange(len(s))
-                    # Across 0x80 now and then: the bytes compare as unsigned.
-                    s[p] = s[p] ^ 0x80 if rng.random() < 0.5 else (s[p] + rng.randrange(1, 255)) % 256 or 1
+                    # Across 0x80 now and then, as the bytes compare as
+                    # unsigned, or another case, which _strnicmp ignores for
+                    # letters only, or a letter to a byte between the cases'
+                    # letters, which the letter is on one side of when
+                    # folded to lower case and on the other when folded to
+                    # upper case. The edge states make each change in turn.
+                    change = index // EDGES[k.base] % 4 if edge else rng.choices(range(4), (3, 3, 3, 1))[0]
+                    if change == 2:
+                        p = rng.choice([q for q, x in enumerate(s) if chr(x).isalpha() and x < 0x80] or [p])
+                    s[p] = [s[p] ^ 0x80, s[p] ^ 0x20, rng.randrange(0x5B, 0x61),
+                            (s[p] + rng.randrange(1, 255)) % 256][change] or 1
                 a = lay.place(len(s) + 1, (e // 4) % 4 if edge else rng.randrange(4))
-            st.write(a, bytes(s) + b"\0")
+            st.write(a, bytes(s) + term)
             strings.append(bytes(s))
             # The edge states go through the strings, then pass null.
             null = index // EDGES[k.base] % 2 == 1 if edge else rng.random() < 0.25
@@ -589,27 +737,60 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     null = index % 2 == 1 if edge else rng.random() < 0.25
                 vals[j] = dword(rng, st, lay, k, guests, null)
         count = next((vals[j] for j, (_, k) in enumerate(args) if k.base == "count"), 0)
-        elements = next((j for j, (_, k) in enumerate(args) if k.base == "elements"), None)
+        # The number of the array's elements: an argument's (elements, or
+        # last-element until the array is placed), or the tester's own.
+        elements = next((j for j, (_, k) in enumerate(args) if k.base in ("elements", "last-element")), None)
         size = next((vals[j] for j, (_, k) in enumerate(args) if k.base == "element-size"), 0)
-        if elements is not None and size:
-            vals[elements] = min(vals[elements], ARRAY_MAX // size)
+        # The tester's own number goes through its edges at each edge size.
+        num, array = 0, None
+        if any(k.base in ("array", "element") for _, k in args):
+            num = vals[elements] if elements is not None else \
+                ELEMENTS_EDGES[index // len(ELEMENT_SIZE_EDGES) % len(ELEMENTS_EDGES)] if edge else \
+                numeric(rng, Kind("elements", "elements"))
+            if size:
+                num = min(num, ARRAY_MAX // size)
+            if elements is not None:
+                vals[elements] = num
+            # Random bytes, ordered by the first byte of each element
+            # (CALLBACKS' compare): random, all equal, sorted, reversed,
+            # the middle one the only smallest, or all equal but the last.
+            data = bytearray(rng.randbytes(num * size))
+            keys = [rng.randrange(8) for _ in range(num)]
+            order = rng.randrange(6)
+            if order == 1 and keys:
+                keys = [keys[0]] * num
+            elif order in (2, 3):
+                keys = sorted(keys, reverse=order == 3)
+            elif order == 4 and keys:
+                keys = [rng.randrange(1, 8) for _ in range(num)]
+                keys[num // 2] = 0
+            elif order == 5 and keys:
+                keys = [rng.randrange(7)] * num
+                keys[-1] = rng.randrange(keys[0] + 1, 8)
+            for i, key in enumerate(keys if size else ()):
+                data[i * size] = key
+            array = lay.place(len(data), rng.randrange(4))
+            st.write(array, bytes(data))
         for j, (_, k) in enumerate(args):
             if k.base == "buffer":
                 e = index % EDGES[k.base] if edge else rng.randrange(8)
                 at_end = e >= 4 if edge else rng.random() < 0.2
-                vals[j] = lay.place(count, e % 4 if edge else rng.randrange(4), end=DATA_END if at_end else None)
+                vals[j] = lay.place(k.n or count, e % 4 if edge else rng.randrange(4),
+                                    end=DATA_END if at_end else None)
             elif k.base == "array":
-                # Random bytes, ordered by the first byte of each element
-                # (CALLBACKS' compare): random, all equal, sorted or reversed.
-                num = vals[elements]
-                data = bytearray(rng.randbytes(num * size))
-                keys = [rng.randrange(8) for _ in range(num)]
-                order = rng.randrange(4)
-                keys = [keys[0]] * num if order == 1 and keys else sorted(keys, reverse=order == 3) if order else keys
-                for i, key in enumerate(keys if size else ()):
-                    data[i * size] = key
-                vals[j] = lay.place(len(data), rng.randrange(4))
-                st.write(vals[j], bytes(data))
+                vals[j] = array
+        nth = 0  # of the element arguments, whose edge cases combine
+        for j, (_, k) in enumerate(args):
+            if k.base == "last-element":
+                vals[j] = array + (num - 1) * size & M32
+            elif k.base == "element":
+                e = index // EDGES[k.base] ** nth % EDGES[k.base] if edge else rng.randrange(5)
+                nth += 1
+                if e == 4:
+                    vals[j] = array + (rng.randrange(1, size) if size > 1 and num else 0)
+                else:
+                    at = [0, 1, num - 1, rng.randrange(num) if num else 0][e]
+                    vals[j] = array + max(0, min(at, num - 1)) * size
         slot = 1
         fields = {}
         for j, (dest, k) in enumerate(args):
@@ -933,6 +1114,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None):
             a = gnames.globals[g]
             if k.base == "table":
                 refs[a] = max(refs[a], 4 * k.n)
+            elif k.base == "image" and k.span is None:
+                init[where] = img.read(a, named_places[a])
             elif k.base == "image":
                 # The global points into the image's data, which the test
                 # copies to its relocated place, and points there.
