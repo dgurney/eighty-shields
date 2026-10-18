@@ -42,6 +42,7 @@
 #include <unicorn/unicorn.h>
 
 #include <algorithm>
+#include <bit>
 #include <cfloat>
 #include <cmath>
 #include <csetjmp>
@@ -438,7 +439,8 @@ Final run_lifted(const State& s, rc::HostFn fn) {
 	uint32_t* regs[8] = {&c.eax, &c.ecx, &c.edx, &c.ebx, &c.esp, &c.ebp, &c.esi, &c.edi};
 	for (int k = 0; k < 8; ++k) *regs[k] = s.regs[k];
 	if (s.x87) {
-		for (int k = 0; k < 8; ++k) std::memcpy(&c.fpu.st[k], &s.st[k], 8);
+		// The model's representation of the guest's values (rc::nan_flip).
+		for (int k = 0; k < 8; ++k) c.fpu.st[k] = rc::nan_flip(std::bit_cast<double>(s.st[k]));
 		c.fpu.top = (s.sw >> 11) & 7;
 		c.fpu.sw = s.sw & ~0x3800;
 		c.fpu.cw = s.cw;
@@ -470,11 +472,7 @@ Final run_lifted(const State& s, rc::HostFn fn) {
 	for (int k = 0; k < 8; ++k) f.regs[k] = *regs[k];
 	f.cw = c.fpu.cw;
 	f.sw = rc::fsw(c);
-	for (int k = 0; k < 8; ++k) {
-		uint64_t bits;
-		std::memcpy(&bits, &c.fpu.st[k], 8);
-		f.st[k] = to_f80(bits);
-	}
+	for (int k = 0; k < 8; ++k) f.st[k] = to_f80(std::bit_cast<uint64_t>(rc::nan_flip(c.fpu.st[k])));
 	return f;
 }
 
