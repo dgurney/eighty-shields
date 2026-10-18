@@ -55,7 +55,7 @@ def shld_test(allow: Allow | None) -> Test:
     """16-bit shld is not translated: the lifted code traps."""
     t = Test(T.t_plain(["shld ax, bx, 3"]), "self", "status", f"shld r16 {'with' if allow else 'without'} a trap "
              "allowed", StateGen(), nstates=4)
-    t.known = Known("", "", allow, 0) if allow else None
+    t.known = Known("", "", allow, 0, 0) if allow else None
     return t
 
 
@@ -70,7 +70,7 @@ def x87_fixed(rc: int, values: list[float]):
 
 def x87_test(code: list[str], desc: str, rc: int, values: list[float], allow: Allow | None) -> Test:
     t = Test(T.t_plain(code), "self", "x87", desc, StateGen(x87=x87_fixed(rc, values)), opts=OPT_X87, nstates=4)
-    t.known = Known("", "", allow, 0) if allow else None
+    t.known = Known("", "", allow, 0, 0) if allow else None
     return t
 
 
@@ -212,7 +212,7 @@ def check_lift_warnings(b: Build) -> int:
     indirect call are a recompiler error."""
     cases = [
         ("flags read after div", T.t_setcc(["div ebx"], {"cf", "pf", "zf", "sf", "of"})[0], None, True),
-        ("shld r16, its trap allowed", T.t_plain(["shld ax, bx, 3"]), Known("", "", Allow(STATUS), 0), True),
+        ("shld r16, its trap allowed", T.t_plain(["shld ax, bx, 3"]), Known("", "", Allow(STATUS), 0, 0), True),
         ("shld r16, no allowance", T.t_plain(["shld ax, bx, 3"]), None, False),
     ]
     bad = 0

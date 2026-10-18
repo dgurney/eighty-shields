@@ -389,7 +389,7 @@ class Metadata(unittest.TestCase):
             Program(image({TEXT: b"\xc3"}), metadata(functions=[{"entry": f"{NOT_CODE:x}"}]))
 
     def test_jump_target_outside_code(self):
-        with self.assertRaisesRegex(RecompileError, f"target {NOT_CODE:08x} .* neither code nor an IAT slot"):
+        with self.assertRaisesRegex(RecompileError, f"target {NOT_CODE:08x} .* neither code nor the jump's pointer"):
             Program(image({TEXT: b"\xc3"}),
                     metadata(computed=[{"at": f"{TEXT:x}", "kind": "jump", "targets": [f"{NOT_CODE:x}"]}]))
 
