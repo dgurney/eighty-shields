@@ -30,8 +30,8 @@ underneath (Windows, DirectSound, Bink, GDI) is replaced. See
 You need CMake ≥ 3.28, Ninja, a C++20 compiler (GCC 13+ or Clang 17+), uv
 (it provides Python ≥ 3.12), FreeType and the Vulkan loader. SDL3 is fetched and built when no system package
 is found; FFmpeg (Bink decoders only), miniaudio and TLSF are always fetched and built.
-On ARM64 (untested, see `docs/ARCHITECTURE.md`, "Host CPU") `uv sync` also needs Rust,
-to build the recompiler's decoder (iced-x86) from source.
+On ARM64 (tested under qemu-user only, see `docs/ARCHITECTURE.md`, "Host CPU") `uv sync`
+also needs Rust, to build the recompiler's decoder (iced-x86) from source.
 
 ```sh
 # Python tools for the recompiler, at the locked versions (tools/.venv)

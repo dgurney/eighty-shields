@@ -95,21 +95,24 @@ after checking that they are exactly the translated files.
     update can be lost. The game's locked instructions and `Interlocked*`
     calls use aligned counters.
 
-  What remains for ARM64: it is compile-checked (clang
-  `--target=aarch64-linux-gnu`), its code paths are tested on x86-64
-  (`guest_test_arm64_paths`, and the difftest's `--define`), and
-  `guest_test` passes as an aarch64-linux-musl binary under
-  `qemu-aarch64-static`, but the game has not run on ARM64 yet. The
-  recompiler's x86 decoder, iced-x86 1.21.0 (pinned in `tools/uv.lock`),
-  has no ARM64 wheels, so `uv sync` builds it from its source package,
-  which needs a Rust toolchain (`cargo`). That source build works on
-  x86-64 (Rust 1.98) but has not been tried on ARM64.
-  The recompiler's difftest needs an x86 host (it runs x87 instructions on
-  the host CPU as a reference). Guest memory is accessed with plain loads
-  and stores, so guest threads that synchronised through x86's strongly
-  ordered memory alone could see stale data on ARM64; the game synchronises
-  through Win32 objects and locked instructions (`docs/re/exe-os.md`,
-  section 5).
+  ARM64 has run on aarch64 Linux under qemu-user only
+  (`tools/tests/container.sh arm64 ...`, Fedora 45 containers): `guest_test`,
+  the recompiler's difftest (without the x87 tests in which Unicorn is
+  wrong, `tools/recomp/tests/README.md`) and `golden.sh`, whose hashes
+  match x86-64's, also on a CPU without LSE and LSE2 (`QEMU_CPU=cortex-a72`).
+  The recompiler's x86 decoder, iced-x86 1.21.0 (pinned in `tools/uv.lock`),
+  has no ARM64 wheels, so `uv sync` builds it from its source package, which
+  needs a Rust toolchain (`cargo`). What remains: real ARM64 hardware.
+  qemu-user on an x86-64 host keeps x86's memory ordering, so it cannot show
+  ordering bugs: guest memory is accessed with plain loads and stores, and
+  guest threads that synchronised through x86's strongly ordered memory
+  alone could see stale data on ARM64; the game synchronises through Win32
+  objects and locked instructions (`docs/re/exe-os.md`, section 5). Nor can
+  it emulate pages larger than 4 KiB (Apple silicon, some Linux kernels):
+  the runtime rounds guest page operations to host pages
+  (`runtime/src/memory.cpp`), untested, and the difftest driver refuses
+  them. Linux ARM64's unsigned `char` makes no difference: the x86-64 game
+  built with `-funsigned-char` gives the same hashes.
 - **Calls.** Direct calls are C++ calls. Indirect calls go through
   `rc::call_indirect`, a hash table from guest address to host function.
   Host functions get guest addresses ("thunks") from `rc::make_thunk`, which

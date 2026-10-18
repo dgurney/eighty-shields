@@ -38,7 +38,7 @@ if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|aarch64|arm64|ARM64)
 	message(FATAL_ERROR "Only x86-64 and ARM64 hosts are supported (this is ${CMAKE_SYSTEM_PROCESSOR}).")
 endif()
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
-	message(WARNING "ARM64 builds are compile-checked but have not run yet (docs/ARCHITECTURE.md, \"Host CPU\").")
+	message(WARNING "ARM64 builds have run under qemu-user only, not on ARM64 hardware (docs/ARCHITECTURE.md, \"Host CPU\").")
 endif()
 
 # Generated code: always optimised, since even debug builds need playable
