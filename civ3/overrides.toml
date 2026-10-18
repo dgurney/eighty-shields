@@ -34,6 +34,8 @@
 # Named game globals and imports.
 
 [globals]
+# The network layer's state, from 0 to 6 (docs/re/multiplayer.md).
+multiplayer_state = { steam = 0x009d24e4, gog = 0x009afd74 }
 
 [imports]
 
@@ -118,6 +120,36 @@ args = ["int32"]
 [rand]
 steam = 0x00668a17
 gog = 0x0064a20e
+
+# Game code.
+
+# Clamps a signed value to [low, high]; low where high < low.
+[clamp_int]
+steam = 0x004282f0
+gog = 0x00426710
+args = ["int32", "int32", "int32"]
+
+# The network layer's predicates (docs/re/multiplayer.md). Most callers reach
+# is_multiplayer and is_multiplayer_host through a function of the game's
+# network interface that is a single `jmp` to them (Steam 0x0047e9b0 and
+# 0x0047e9d0, GOG 0x0047b530 and 0x0047b550). Those keep their recompiled
+# `jmp`, which is a tail call of the hand-written function: an override of
+# their own would be the same body under a second name.
+[is_multiplayer]
+steam = 0x0049f9f0
+gog = 0x00499fe0
+globals = { multiplayer_state = "enum:7" }
+
+[is_multiplayer_host]
+steam = 0x0049f9d0
+gog = 0x00499fc0
+globals = { multiplayer_state = "enum:7" }
+
+# Calls is_multiplayer.
+[is_single_player]
+steam = 0x0047e9c0
+gog = 0x0047b540
+globals = { multiplayer_state = "enum:7" }
 
 # Recompiled functions that hand-written ones call.
 

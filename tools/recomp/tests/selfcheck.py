@@ -374,6 +374,24 @@ CIV3_CDECL(srand) {
 	rc::wr32(c.mem, civ3::call(c, civ3__getptd) + 0x14, A(0));
 	return A(0);
 }"""),
+    # Game code, whose global the tests give every state (enum:7).
+    ("clamp_int", "compares unsigned", """CIV3_CDECL(clamp_int) {
+	const uint32_t value = A(0), low = A(1), high = A(2);
+	if (high < low || value < low) return low;
+	return value > high ? high : value;
+}"""),
+    ("is_multiplayer", "is true while closing", """CIV3_CDECL(is_multiplayer) {
+	const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
+	return s == 4 || s == 5 || s == 6;
+}"""),
+    ("is_multiplayer_host", "is true while joining", """CIV3_CDECL(is_multiplayer_host) {
+	const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
+	return s == 4 || s == 2 || s == 3;
+}"""),
+    ("is_single_player", "is false while hosting", """CIV3_CDECL(is_single_player) {
+	const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
+	return s != 4 && s != 5 && s != 2;
+}"""),
     # The test-only ones (tests/overrides), which the call log catches.
     ("_callnewh", "passes the handler another size", """CIV3_CDECL(_callnewh) {
 	const uint32_t handler = rc::rd32(c.mem, civ3::globals::_pnhHeap);

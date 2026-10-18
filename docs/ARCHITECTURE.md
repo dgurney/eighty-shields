@@ -49,7 +49,7 @@ headers, for example), as `hle/src/autotest.cpp` does for the `.data` section.
 | `hle/` | `hle::` Win32 reimplementation, one file per DLL area, plus the platform layer (`display.cpp`, `config.cpp`). |
 | `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below). |
 | `src/main.cpp` | Launcher. |
-| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md` (Steam addresses), `gog.md` (the GOG release). |
+| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md` (Steam addresses), `gog.md` (the GOG release), `rand.md`, `multiplayer.md`. |
 | `re/` (ignored) | Ghidra project and exports. Regenerate with the scripts in `tools/ghidra`. |
 
 ## The guest machine
@@ -227,13 +227,10 @@ too: `[globals]` in `civ3/overrides.toml` gives each its address in each
 release (a release without one has no key, like an inlined function), and
 the recompiler writes the release's addresses to `civ3_names.h` in its
 output, which `override.h` includes, as `civ3::globals::<name>`. The code
-reads and writes them in guest memory like any other address (this and
-the examples below are from the tester's test-only overrides,
-`tools/recomp/tests/overrides/`, whose names are in the tester's
-`civ3_names.h` only):
+reads and writes them in guest memory like any other address:
 
 ```cpp
-const uint32_t handler = rc::rd32(c.mem, civ3::globals::_pnhHeap);
+const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
 ```
 
 Unlike a function a release inlined, which simply keeps no override there,
@@ -257,6 +254,10 @@ recompiler finds each one's IAT slot in the release's import table
 that is missing is an error), and `civ3::call_import(c, civ3::imports::LeaveCriticalSection, {lock})`
 calls what the slot holds, the HLE's implementation in the game. The
 hand-written code never calls the HLE directly, as the tester has none.
+No hand-written game function calls through a pointer or an import yet:
+the names in these examples are those of the tester's test-only overrides
+(`tools/recomp/tests/overrides/`), which only the tester's `civ3_names.h`
+has.
 
 In the tester, the same names resolve to the tester's places: it relocates
 the copied original's references to game data (absolute operands, tables
@@ -311,6 +312,15 @@ Their state is in the calling thread's data block, which the recompiled
 in guest memory where the original keeps it (`docs/re/rand.md`). Their dead
 frame holds what the original's does, but for the return address of the
 call to `_getptd`.
+
+The first game code is the integer clamp (`civ3/game/`) and the network
+layer's predicates (`civ3/net/`): whether a multiplayer game is on, and
+whether this machine hosts it. The predicates are the first to read a game
+global, the layer's state from 0 to 6 (`docs/re/multiplayer.md`). The
+golden master's benchmark is single player, so it only sees state 0; the
+`overrides` suite gives the global all seven states and values outside
+them. Most callers reach two of the predicates through one-`jmp` functions,
+which keep their recompiled tail call.
 
 ## Display and presentation
 

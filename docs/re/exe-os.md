@@ -681,6 +681,8 @@ The only BinkBuffer fields the exe reads are +0x04 (Height), +0x10 (SurfaceType)
   (00749250, @0055af97). All of this is reached only from the multiplayer menu
   (`FUN_0047e9e0` @0055afa1). Emulation: CoCreateInstance returns `REGDB_E_CLASSNOTREG`,
   and the game shows its multiplayer-init error.
+  The network layer's state (0 to 6, at 009d24e4) and what game code asks of it:
+  `docs/re/multiplayer.md`.
 - **CoCreateGuid**: `FUN_00475e20`, `FUN_0059f1d0`, `FUN_0059f710` (unique ids for
   multiplayer and saves). Map it to random bytes.
 - **WSOCK32** (by ordinal: 115 WSAStartup, 23 socket, 2 bind, 20 sendto, 17 recvfrom,

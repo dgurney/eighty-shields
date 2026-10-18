@@ -159,8 +159,9 @@ flags, flag returns not passed on to tail-jump targets, entry flags not
 passed on through calls), that the `overrides` suite fails hand-written
 functions with planted bugs (an off-by-one, a missed `ret n`, a clobbered
 callee-saved register, signed byte compares, a shift count masked to 6
-bits, no trap on a zero divisor, a read past the terminator, and in the
-test-only overrides a callback called with another argument or twice, a
+bits, no trap on a zero divisor, a read past the terminator, unsigned
+compares, predicates of a global true or false in one state too many, and
+in the test-only overrides a callback called with another argument or twice, a
 virtual method called with another `this`, a COM method with its arguments
 swapped, another global read, imports called in another order or with
 another lock, and an import's result dropped) while their recompiled
