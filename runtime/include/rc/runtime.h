@@ -133,8 +133,11 @@ uint32_t guest_call(Cpu& c, uint32_t addr, std::initializer_list<uint32_t> args,
 // clock; the HLE substitutes its virtual clock in deterministic mode).
 void set_rdtsc_source(uint64_t (*now_ns)());
 
-// Called when the guest exits the process.
+// Called when the guest exits the process. It skips static destructors, so
+// host state that must not outlive the process (files in shared directories)
+// is cleaned up by functions registered with at_process_exit.
 [[noreturn]] void process_exit(uint32_t code);
+void at_process_exit(void (*fn)());
 
 // Thrown to unwind host frames when a guest thread exits.
 struct ThreadExit {

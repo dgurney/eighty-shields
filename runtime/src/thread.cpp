@@ -18,6 +18,8 @@ namespace {
 thread_local GuestThread* t_thread = nullptr;
 std::atomic<uint32_t> g_next_tid{0x100};
 uint32_t g_peb = 0;
+std::mutex g_exit_lock;
+std::vector<void (*)()> g_exit_fns;
 
 // Return address pushed for host->guest calls. Never executed: the guest's
 // `ret` simply returns from the host call.
@@ -155,8 +157,17 @@ uint32_t guest_call(uint32_t addr, std::initializer_list<uint32_t> args, CallCon
 	return guest_call(t->cpu, addr, args, cc);
 }
 
+void at_process_exit(void (*fn)()) {
+	std::lock_guard lk(g_exit_lock);
+	g_exit_fns.push_back(fn);
+}
+
 void process_exit(uint32_t code) {
 	RC_INFO("guest process exit, code %u", code);
+	{
+		std::lock_guard lk(g_exit_lock);
+		for (auto fn : g_exit_fns) fn();
+	}
 	std::fflush(stderr);
 	std::_Exit(static_cast<int>(code));
 }

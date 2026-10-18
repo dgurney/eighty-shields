@@ -15,7 +15,8 @@ namespace hle {
 //
 // CRITICAL_SECTION is 24 bytes of guest memory; we keep a host mutex for each
 // and store its index (tagged) in the LockSemaphore field. jgl creates and
-// deletes one per surface and sprite, so indices are recycled.
+// deletes one per surface and sprite, so indices are recycled, except those of
+// sections deleted while another thread holds them.
 
 namespace {
 constexpr uint32_t kCsTag = 0xC5000000, kCsIndexMask = 0x00FFFFFF;
@@ -42,7 +43,7 @@ HLE_API("kernel32", InitializeCriticalSection, 1) {
 		index = g_cs_free.back();
 		g_cs_free.pop_back();
 	} else {
-		if (g_cs.size() > kCsIndexMask) rc::fatal("more than %u live critical sections", kCsIndexMask + 1);
+		if (g_cs.size() > kCsIndexMask) rc::fatal("more than %u live or retired critical sections", kCsIndexMask + 1);
 		g_cs.emplace_back();
 		index = static_cast<uint32_t>(g_cs.size() - 1);
 	}
@@ -54,14 +55,22 @@ HLE_API("kernel32", DeleteCriticalSection, 1) {
 	const uint32_t cs = A(0);
 	const uint32_t v = rd32(cs + 0x10);
 	if ((v & ~kCsIndexMask) != kCsTag) rc::fatal("DeleteCriticalSection(%08x) on an uninitialised critical section", cs);
+	const uint32_t index = v & kCsIndexMask;
+	std::lock_guard lk(g_cs_lock);
+	std::recursive_mutex& m = g_cs[index];
 	// Windows lets the owner delete a section it still holds; our mutex is
 	// reused, so release those holds first.
-	const uint32_t depth = rd32(cs + 8), owner = rd32(cs + 0xC);
-	if (depth && owner != rc::current_thread_id())
-		rc::fatal("DeleteCriticalSection(%08x) while thread %u holds it", cs, owner);
-	std::lock_guard lk(g_cs_lock);
-	for (uint32_t i = 0; i < depth; ++i) g_cs[v & kCsIndexMask].unlock();
-	g_cs_free.push_back(v & kCsIndexMask);
+	if (rd32(cs + 0xC) == rc::current_thread_id())
+		for (uint32_t depth = rd32(cs + 8); depth; --depth) m.unlock();
+	// Windows also lets another thread hold the section, as long as nobody
+	// uses it again. That thread's lock can't be released from here, so the
+	// mutex is retired instead of reused.
+	if (m.try_lock()) {
+		m.unlock();
+		g_cs_free.push_back(index);
+	} else {
+		RC_DEBUG("DeleteCriticalSection(%08x) while another thread holds it; retiring mutex %u", cs, index);
+	}
 	wr32(cs + 0x10, 0);
 	return 0;
 }

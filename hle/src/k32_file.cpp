@@ -269,7 +269,9 @@ HLE_API("kernel32", FlushFileBuffers, 1) { return 1; }
 
 HLE_API("kernel32", DeleteFileA, 1) {
 	if (!vfs::remove(cstr(A(0)))) {
-		set_last_error(ERROR_FILE_NOT_FOUND);
+		const auto h = host_path(A(0));
+		std::error_code ec;
+		set_last_error(h && fs::is_directory(*h, ec) ? ERROR_ACCESS_DENIED : ERROR_FILE_NOT_FOUND);
 		return 0;
 	}
 	return 1;
