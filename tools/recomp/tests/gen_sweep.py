@@ -44,24 +44,25 @@ class Sweep:
         self.tests: list[Test] = []
         self.cursor = 0
 
-    def add(self, group: str, code: str, cons=(), undef=frozenset(), mem=False):
+    def add(self, group: str, code: str, cons=(), undef=frozenset(), mem=False, traps=False):
         if mem:
             code = code.replace("MEM", "[esi+0x10]")
             cons = [c_ptr(MEM)] + list(cons)
         gen = StateGen(list(cons))
         undef = set(undef)
         snip, masks = T.t_setcc([code], undef)
-        self.tests.append(Test(snip, "sweep", group, code + " | setcc", gen, masks))
+        self.tests.append(Test(snip, "sweep", group, code + " | setcc", gen, masks, traps=traps))
         snip, masks = T.t_successor([code], undef)
-        self.tests.append(Test(snip, "sweep", group, code + " | successor", gen, masks))
+        self.tests.append(Test(snip, "sweep", group, code + " | successor", gen, masks, traps=traps))
         if "cf" not in undef:
             for s in T.t_carry([code]):
-                self.tests.append(Test(s, "sweep", group, code + " | carry", gen))
+                self.tests.append(Test(s, "sweep", group, code + " | carry", gen, traps=traps))
         for k in range(2):
             cc = CCS[self.cursor % 16]
             self.cursor += 1
             if not CC_FLAGS[cc] & undef:
-                self.tests.append(Test(T.t_branch([code], cc), "sweep", group, code + f" | j{cc}", gen, nstates=24))
+                self.tests.append(Test(T.t_branch([code], cc), "sweep", group, code + f" | j{cc}", gen, nstates=24,
+                                        traps=traps))
 
     def generate(self) -> list[Test]:
         rng = self.rng
@@ -88,8 +89,10 @@ class Sweep:
             for op in ("div", "idiv"):
                 for r in REGS[bits]:
                     fr = FULL[r]
+                    # Unsigned division by the dividend's high half always overflows.
                     self.add(f"{op} r{bits}", f"{op} {r}", [c_div(bits, op == "idiv", fr, 8 if r[1] == "h" else 0,
-                                                                 None)], undef={"cf", "of", "sf", "zf", "pf"})
+                                                                 None)], undef={"cf", "of", "sf", "zf", "pf"},
+                             traps=op == "div" and r in ("ah", "dx", "edx"))
             for op in ("rol", "ror", "rcl", "rcr", "shl", "shr", "sar"):
                 for r in rng.sample(REGS[bits], 3):
                     for n in (1, 3, bits - 1, bits, bits + 1):

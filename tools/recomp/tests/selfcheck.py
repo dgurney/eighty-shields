@@ -1,0 +1,356 @@
+"""Checks the tester's own bookkeeping: which states count as compared,
+that a test that compares nothing fails, that a known difference allows
+exactly what its entry says, which NaNs in memory compare equal, which
+lifter warnings fail a run, that objects are rebuilt when a header they
+include changes, that the flag-passing edge cases catch lifter bugs planted
+in them, and the static checks of assumptions.py.
+
+    cd tools && .venv/bin/python -m recomp.tests.selfcheck
+
+Runs a few tests with known outcomes through the real harness and driver.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import os
+import random
+import struct
+import sys
+import time
+from collections import defaultdict
+from unittest import mock
+
+import iced_x86 as ix
+
+from ..cfg import Program
+from ..emit import analyze_flags
+from ..lift import FLAGS, FunctionLifter
+from . import harness, templates as T
+from .assumptions import Checker, Precision, flag_lifters
+from .gen_edge import Edge
+from .harness import (CODE_BASE, DATA, EBX, OPT_FUNC, OPT_NAN_MEM, OPT_X87, Build, Snippet, StateGen, Test,
+                      check_warnings, default_build_dir, hb)
+from .known import FP_RANGE, M1, MEM, STATUS, Allow, Known, tols
+from .report import compared_nothing, parse
+from .values import dbits
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+
+
+def first_states_hit_code(n: int):
+    """ebx points at the (read-only) code in the first `n` states, into the
+    data region after that."""
+    count = [0]
+
+    def f(rng, st):
+        st.regs[EBX] = CODE_BASE if count[0] < n else DATA + 0x100
+        count[0] += 1
+
+    return f
+
+
+def shld_test(allow: Allow | None) -> Test:
+    """16-bit shld is not translated: the lifted code traps."""
+    t = Test(T.t_plain(["shld ax, bx, 3"]), "self", "status", f"shld r16 {'with' if allow else 'without'} a trap "
+             "allowed", StateGen(), nstates=4)
+    t.known = Known("", "", allow, 0) if allow else None
+    return t
+
+
+def x87_fixed(rc: int, values: list[float]):
+    """x87 stack holding `values` (ST(0) first), rounding control rc."""
+    def f(rng, st):
+        regs = [dbits(v) for v in values] + [0] * (8 - len(values))
+        tag = 0xFFFF & ~((1 << 2 * len(values)) - 1)
+        st.x87 = (0x027F | rc << 10, 0, tag, regs)
+    return f
+
+
+def x87_test(code: list[str], desc: str, rc: int, values: list[float], allow: Allow | None) -> Test:
+    t = Test(T.t_plain(code), "self", "x87", desc, StateGen(x87=x87_fixed(rc, values)), opts=OPT_X87, nstates=4)
+    t.known = Known("", "", allow, 0) if allow else None
+    return t
+
+
+def nan_test(code: list[str], desc: str, nan_mem: bool) -> Test:
+    """The difference of two NaNs: the double model propagates the first, the
+    x87 the one with the larger significand."""
+    def f(rng, st):
+        st.write(M1, (0x7FC00001).to_bytes(4, "little") + (0x7FC00002).to_bytes(4, "little"))
+    return Test(T.t_plain([f"fld dword ptr [{hb(M1)}]", f"fsub dword ptr [{hb(M1 + 4)}]"] + code), "self", "nan", desc,
+                StateGen([f], x87=x87_fixed(0, [])), opts=OPT_X87 | (OPT_NAN_MEM if nan_mem else 0), nstates=4)
+
+
+def bad_return_test() -> Test:
+    """A function that returns past its return address, into the wrapper's
+    next instruction; the lifted code returns structurally."""
+    callee = Snippet(["skip_ret:", "add dword ptr [esp], 5", "ret"], name="skip_ret")
+    snip = Snippet(["popfd"] + T.save_esp(True) + ["call skip_ret", "R_skip_ret:", "mov eax, 1"] + T.restore_esp(True)
+                   + ["ret"])
+    snip.deps = [callee]
+    return Test(snip, "self", "return", "function returns past its return address", StateGen(), opts=OPT_FUNC,
+                nstates=4, ret_label="R_skip_ret")
+
+
+def endless(entry: int) -> str:
+    """A lifted function that never returns, as a lifter bug could produce."""
+    return f"void dt_{entry:08x}(rc::Cpu&) {{\n    for (;;) asm volatile(\"\");\n}}\n"
+
+
+def main() -> int:
+    store = ["mov dword ptr [ebx], eax"]
+    code = [f"mov dword ptr [{CODE_BASE:#x}], eax"]
+    fst = [f"fst dword ptr [{hb(M1)}]"]
+    tiny = struct.unpack("<d", (0x00000078F0A508DE).to_bytes(8, "little"))[0]
+    # (test, expected (passed, failed, trapped, inconclusive, unicorn-wrong, known), expected compared_nothing
+    # [, text in every failing-state line])
+    cases = [
+        # 0.1 + 0.2 and float(0.1) round up to nearest: rounded down, they are one ulp lower.
+        (x87_test(["fadd st, st(1)"], "fadd rounding down, 1 ulp allowed", 1, [0.1, 0.2],
+                  Allow(st=tols([0], "ulps", 1))), (0, 0, 0, 0, 0, 4), False),
+        (x87_test(["fadd st, st(1)"], "fadd rounding down, 0 ulps allowed", 1, [0.1, 0.2],
+                  Allow(st=tols([0], "ulps", 0))), (0, 4, 0, 0, 0, 0), False),
+        (x87_test(["fadd st, st(1)"], "fadd rounding down, ST(1) allowed", 1, [0.1, 0.2],
+                  Allow(st=tols([1], "ulps", 1))), (0, 4, 0, 0, 0, 0), False),
+        (x87_test(["fadd st, st(1)"], "fadd rounding down, memory allowed", 1, [0.1, 0.2], Allow(MEM)),
+         (0, 4, 0, 0, 0, 0), False),
+        # 1e300 * 1e300 overflows a double, not an x87 register.
+        (x87_test(["fmul st, st(1)"], "fmul beyond the double range, range allowed", 0, [1e300, 1e300],
+                  Allow(st=tols([0], "range"))), (0, 0, 0, 0, 0, 4), False),
+        (x87_test(["fmul st, st(1)"], "fmul beyond the double range, 1 ulp allowed", 0, [1e300, 1e300],
+                  Allow(st=tols([0], "ulps", 1))), (0, 4, 0, 0, 0, 0), False),
+        (x87_test(["fldpi"], "fldpi, rounded to nearest", 0, [], Allow(st=tols([0], "nearest"))),
+         (0, 0, 0, 0, 0, 4), False),
+        (x87_test(["fldpi"], "fldpi, no allowance", 0, [], None), (0, 4, 0, 0, 0, 0), False),
+        (x87_test(["fldpi", f"fstp qword ptr [{hb(M1)}]"], "fldpi stored as a double", 0, [], None),
+         (4, 0, 0, 0, 0, 0), False),
+        (x87_test(fst, "fst m32 rounding down, 1 ulp allowed", 1, [0.1], Allow(mem=((M1, 1),))),
+         (0, 0, 0, 0, 0, 4), False),
+        (x87_test(fst, "fst m32 rounding down, 0 ulps allowed", 1, [0.1], Allow(mem=((M1, 0),))),
+         (0, 4, 0, 0, 0, 0), False),
+        (x87_test(fst, "fst m32 rounding down, another address allowed", 1, [0.1], Allow(mem=((M1 + 4, 1),))),
+         (0, 4, 0, 0, 0, 0), False),
+        (nan_test([f"fstp dword ptr [{hb(M1 + 9)}]"], "NaN stored with fstp m32 without the NaN rule", False),
+         (0, 4, 0, 0, 0, 0), False),
+        (nan_test([f"fstp dword ptr [{hb(M1 + 9)}]"], "NaN stored with fstp m32 (unaligned)", True),
+         (4, 0, 0, 0, 0, 0), False),
+        (nan_test([f"fstp qword ptr [{hb(M1 + 9)}]"], "NaN stored with fstp m64 (unaligned)", True),
+         (4, 0, 0, 0, 0, 0), False),
+        (nan_test([f"fstp dword ptr [{hb(M1 + 8)}]", f"mov eax, dword ptr [{hb(M1 + 8)}]",
+                    f"mov dword ptr [{hb(M1 + 16)}], eax"], "NaN copied with an integer store", True),
+         (0, 4, 0, 0, 0, 0), False, f"[{M1 + 16:x}]="),
+        (nan_test([f"fstp dword ptr [{hb(M1 + 8)}]", f"mov byte ptr [{hb(M1 + 11)}], 0x7f"],
+                   "NaN stored with fstp m32, then partly overwritten", True), (0, 4, 0, 0, 0, 0), False),
+        # A subnormal product (from a game block): the x87 rounds it to 53
+        # bits and then, in fstp, to a subnormal, one step from the double.
+        (x87_test(["fmul st, st(1)", f"fstp qword ptr [{hb(M1 + 4)}]"], "subnormal stored, range allowed", 0,
+                  [tiny, -2138.5817228179785], Allow(FP_RANGE)), (0, 0, 0, 0, 0, 4), False),
+        (x87_test(["fmul st, st(1)", f"fstp qword ptr [{hb(M1 + 4)}]"], "subnormal stored, no allowance", 0,
+                  [tiny, -2138.5817228179785], None), (0, 4, 0, 0, 0, 0), False),
+        (shld_test(Allow(STATUS)), (0, 0, 0, 0, 0, 4), False),
+        (shld_test(None), (0, 4, 0, 0, 0, 0), False),
+        (Test(T.t_plain(code), "self", "trap", "store into the code, both sides fault", StateGen(), nstates=4),
+         (0, 0, 4, 0, 0, 0), True),
+        (Test(T.t_plain(code), "self", "trap", "store into the code, a trap is expected", StateGen(), nstates=4,
+              traps=True), (0, 0, 4, 0, 0, 0), False),
+        (bad_return_test(), (0, 0, 0, 4, 0, 0), True),
+        (Test(T.t_plain(["2:", "jmp 2b"]), "self", "loop", "endless loop in a function: Unicorn's limit", StateGen(),
+              opts=OPT_FUNC, nstates=3), (0, 0, 0, 3, 0, 0), True),
+        (Test(T.t_plain(["2:", "jmp 2b"]), "self", "loop", "endless loop in a snippet: Unicorn's limit", StateGen(),
+              nstates=3), (0, 3, 0, 0, 0, 0), False, " status=-/timeout "),
+        # The lifted code of these two is replaced by endless(): each state
+        # costs the lifted side's time limit.
+        (Test(T.t_plain(["mov eax, 1"]), "self", "loop", "lifted snippet does not end: its time limit", StateGen(),
+              nstates=1), (0, 1, 0, 0, 0, 0), False, " status=timeout/ok"),
+        (Test(T.t_plain(["mov eax, 2"]), "self", "loop", "lifted function does not end: its time limit",
+              StateGen(), opts=OPT_FUNC, nstates=1), (0, 1, 0, 0, 0, 0), False, " status=timeout/ok"),
+        (Test(T.t_plain(store), "self", "reserve", "reserve states run until one is compared",
+              StateGen([first_states_hit_code(6)]), nstates=4, reserve=8), (1, 0, 6, 0, 0, 0), False),
+        (Test(T.t_plain(store), "self", "reserve", "reserve states do not run after a compared state",
+              StateGen([first_states_hit_code(0)]), nstates=4, reserve=8), (4, 0, 0, 0, 0, 0), False),
+        (Test(T.t_plain(["mov eax, dword ptr [0xfffffffe]"]), "self", "wrap", "load that wraps around 4 GiB",
+              StateGen(), nstates=4), (4, 0, 0, 0, 0, 0), False),
+        # driver.cpp's kGdt + kSelCs: Unicorn's user code segment descriptor.
+        (Test(T.t_plain(["mov dword ptr [0x3fffe020], eax"]), "self", "system pages",
+              "store into the descriptors Unicorn enters the snippets with", StateGen(), nstates=4),
+         (4, 0, 0, 0, 0, 0), False),
+    ]
+    tests = [c[0] for c in cases]
+    for k, t in enumerate(tests):
+        t.tid = k
+    snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
+    b = Build(ROOT, default_build_dir(ROOT, "difftest-selfcheck"), 1)
+    code_bin = b.assemble(snippets)
+    funcs = b.lift(code_bin, snippets)
+    for t in tests:
+        if t.desc.startswith("lifted "):
+            funcs[t.snip.entry] = endless(t.snip.entry)
+    exe = b.compile(code_bin, funcs)
+    fails, _, _, res = parse(b.run(exe, tests, 4, 1))
+    bad = 0
+    for t, want, none, *texts in cases:
+        got = res.get(t.tid)
+        ok = got == want and compared_nothing(t, got) == none and all(x in f for x in texts for f in fails[t.tid])
+        bad += not ok
+        print(f"{'ok  ' if ok else 'FAIL'} {t.desc}: {got} (expected {want}, compared nothing: {none})")
+    bad += check_lift_warnings(b) + check_rebuild(b) + check_flag_passing(b) + check_assumptions(b)
+    return 1 if bad else 0
+
+
+def report(ok: bool, what: str, detail: object = "") -> int:
+    print(f"{'ok  ' if ok else 'FAIL'} {what}" + (f": {detail}" if detail != "" else ""))
+    return int(not ok)
+
+
+def check_lift_warnings(b: Build) -> int:
+    """Flags read after div and lift errors a known difference allows are
+    expected; flags read after an indirect call and other lift errors fail
+    the run."""
+    cases = [
+        ("flags read after div", T.t_setcc(["div ebx"], {"cf", "pf", "zf", "sf", "of"})[0], None, True),
+        ("shld r16, its trap allowed", T.t_plain(["shld ax, bx, 3"]), Known("", "", Allow(STATUS), 0), True),
+        ("shld r16, no allowance", T.t_plain(["shld ax, bx, 3"]), None, False),
+        ("flags read after an indirect call", T.t_plain(["call ebx", "sete al"]), None, False),
+    ]
+    bad = 0
+    for what, snip, kn, ok in cases:
+        t = Test(snip, "self", "warnings", what, StateGen())
+        t.known = kn
+        b.lift(b.assemble([snip]), [snip])
+        expected, unexpected = check_warnings(b.prog, b.lift_warnings, [t])
+        bad += report(bool(expected) and not unexpected if ok else bool(unexpected), f"lifter warnings, {what}",
+                      f"expected {dict(expected)}, unexpected {[w for w, _ in unexpected]}")
+    return bad
+
+
+def check_rebuild(b: Build) -> int:
+    """An object is rebuilt when a header it includes (not only its source)
+    changes, or its flags do."""
+    d = os.path.join(b.dir, "rebuild")
+    os.makedirs(d, exist_ok=True)
+    hdr, src = os.path.join(d, "selfcheck.h"), os.path.join(d, "selfcheck.cpp")
+    with open(hdr, "w") as f:
+        f.write("inline int selfcheck_value() { return 1; }\n")
+    with open(src, "w") as f:
+        f.write('#include "selfcheck.h"\nint selfcheck() { return selfcheck_value(); }\n')
+    flags = ["-std=c++20", "-I", d]
+    steps = [b.compile_object(src, flags)[1], b.compile_object(src, flags)[1]]
+    later = time.time() + 10
+    os.utime(hdr, (later, later))
+    steps += [b.compile_object(src, flags)[1], b.compile_object(src, flags + ["-O1"])[1]]
+    return report(steps == [True, False, True, True], "rebuild when an included header or the flags change",
+                  f"compiled: {steps} (expected [True, False, True, True])")
+
+
+def planted_flag_bugs():
+    """(name, patch, {group: failing tests expected}) for bugs in passing
+    flags between functions."""
+    publish = FunctionLifter.publish_entry_flags
+    flag_rw = FunctionLifter.flag_rw
+
+    def publish_at_calls_only(self, target, emit=True):
+        return publish(self, target, emit) if self.ins.i.flow_control == ix.FlowControl.CALL else ""
+
+    def no_publish_at_conditional_tails(self, target, emit=True):
+        # The conditional tail jump is the only caller that asks for the text.
+        return publish(self, target, emit) if emit else ""
+
+    def calls_read_no_flags(self, ins):
+        rd, wr = flag_rw(self, ins)
+        return (set(), set(FLAGS)) if ins.i.flow_control == ix.FlowControl.CALL else (rd, wr)
+
+    def flag_returns_not_through_tails(prog, mod, warnings):
+        lifters = analyze_flags(prog, mod, warnings)
+        prog.flag_return_funcs.intersection_update(t for fl in lifters.values() for _, t in fl.flag_call_sites())
+        return lifters
+
+    return [
+        ("tail jumps do not publish entry flags", mock.patch.object(FunctionLifter, "publish_entry_flags",
+                                                                    publish_at_calls_only),
+         {"flags read at tail-jump target": 32, "flags read on entry by a callee's callee": 4,
+          "flags returned through a tail jump": 4}),
+        ("conditional tail jumps do not publish entry flags",
+         mock.patch.object(FunctionLifter, "publish_entry_flags", no_publish_at_conditional_tails),
+         {"flags read at tail-jump target": 28}),
+        # All but `call (cmp ; jmp inc-stub) ; jb/jae`: the jump still
+        # publishes the CF that inc-stub reads on entry and leaves alone.
+        ("flag returns not passed on to tail-jump targets",
+         mock.patch.object(harness, "analyze_flags", flag_returns_not_through_tails),
+         {"flags returned through a tail jump": 78}),
+        ("entry flags not passed on through calls", mock.patch.object(FunctionLifter, "flag_rw", calls_read_no_flags),
+         {"flags read on entry by a callee's callee": 12, "flags read at callee entry": 2}),
+    ]
+
+
+def check_flag_passing(b: Build) -> int:
+    """The flag-passing edge cases pass, and fail (in the groups and numbers
+    of tests expected) with each of the bugs of planted_flag_bugs."""
+    edge = Edge(random.Random(1))
+    edge.flag_passing()
+    tests = edge.tests
+    for k, t in enumerate(tests):
+        t.tid = k
+    snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
+    code_bin = b.assemble(snippets)
+    bad = 0
+    for name, patch, want in [("no bug", contextlib.nullcontext(), {})] + planted_flag_bugs():
+        with patch:
+            funcs = b.lift(code_bin, snippets)
+        _, unexpected = check_warnings(b.prog, b.lift_warnings, tests)
+        res = parse(b.run(b.compile(code_bin, funcs), tests, 4, 1))[3]
+        got: dict[str, int] = defaultdict(int)
+        for t in tests:
+            got[t.group] += res[t.tid][1] > 0
+        got = {g: n for g, n in got.items() if n}
+        bad += report(got == want and not unexpected, f"flag passing, {name}",
+                      f"failing tests {got} (expected {want}), unexpected lifter warnings {len(unexpected)}")
+    return bad
+
+
+def check_assumptions(b: Build) -> int:
+    """Flags read on entry through a callee (the recompiler's fixed point),
+    and the precision control loaded by computed, constant, saved and
+    argument-dependent control words."""
+    reader = Snippet(["rd:", "jz 2f", "mov eax, 1", "2:", "ret"], name="rd")
+    middle = Snippet(["mid:", "call rd", "ret"], name="mid")
+    top = Snippet(["popfd", "cmp eax, ebx", "call mid", "ret"])
+    # _control87(new, mask): the control word is computed from the arguments.
+    ctl = Snippet(["ctl:", "push ebp", "mov ebp, esp", "push eax", "fnstcw word ptr [ebp-4]",
+                   "mov eax, dword ptr [ebp+8]", "and eax, dword ptr [ebp+12]", "mov ecx, dword ptr [ebp+12]",
+                   "not ecx", "and ecx, dword ptr [ebp-4]", "or eax, ecx", "mov dword ptr [ebp-4], eax",
+                   "fldcw word ptr [ebp-4]", "leave", "ret"], name="ctl")
+    c64 = Snippet(["c64:", "push 0xffff", "push 0x137f", "call ctl", "add esp, 8", "ret"], name="c64")
+    c53 = Snippet(["c53:", "push 0x300", "push 0x200", "call ctl", "add esp, 8", "ret"], name="c53")
+    keep = Snippet(["keep:", "push eax", "fnstcw word ptr [esp]", "fldcw word ptr [esp]", "pop eax", "ret"],
+                   name="keep")
+    cst = Snippet(["cst:", "fldcw word ptr [3f]", "ret", "3:", ".word 0x007f"], name="cst")
+    arg = Snippet(["arg:", "fldcw word ptr [esp+4]", "ret"], name="arg")
+    snippets = [top, middle, reader, ctl, c64, c53, keep, cst, arg]
+    b.lift(b.assemble(snippets), snippets)
+    # A program as discovery leaves it, as assumptions.py gets it.
+    prog = Program(b.img, {"functions": [], "computed": []})
+    for s in snippets:
+        prog.add_entry(s.entry)
+    for s in snippets:
+        prog.functions[s.entry] = prog.build_function(s.entry)
+    lifters = flag_lifters(prog)
+    ch = Checker(prog, "self", {})
+    for s in (top, middle, reader):
+        ch.flags(lifters[s.entry])
+    issues: dict[str, list[str]] = defaultdict(list)
+    Precision(b.img, prog, "self").check(issues)
+    entry_flags = sorted(e for k, v in ch.issues.items() if k.startswith("reads flags at function entry") for e in v)
+    want_flags = [f"self:{middle.entry:08x}: zf", f"self:{reader.entry:08x}: zf"]
+    bad = report(entry_flags == want_flags, "flags read on entry through a callee", entry_flags)
+    sets = sorted(issues["sets x87 precision control other than 53 bits"])
+    unknown = sorted(issues["x87 precision control not known statically"])
+    bad += report(len(sets) == 2 and "cw=137f (64-bit precision)" in sets[0] and f"run from {c64.entry:08x}" in sets[0]
+                  and "cw=007f (24-bit precision)" in sets[1], "precision control from arguments and a constant", sets)
+    bad += report(len(unknown) == 1 and f"self:{arg.entry:08x}:" in unknown[0] and "depends" in unknown[0],
+                  "precision control from the arguments of a function nothing calls", unknown)
+    return bad
+
+
+if __name__ == "__main__":
+    sys.exit(main())

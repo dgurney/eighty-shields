@@ -1,30 +1,27 @@
 """Whole game functions with their real control flow: loops, branches on
 flags computed in other blocks, and calls between game functions.
 
-A function qualifies if it and every function it calls (directly, without
-imports or indirect calls) have no switch tables, tail calls or traps. The
-functions are copied byte for byte (relative branches stay valid), with
-absolute memory operands relocated into the ABS region and call targets
-redirected to the copies. A wrapper snippet calls the copy with random
-registers (half of them pointers into DATA) and random, pointer-rich stack
-arguments; registers, memory and the x87 state are compared afterwards.
+A function qualifies if it and every function it calls or tail-jumps to
+(directly, without imports or indirect calls) have no switch tables or
+traps. The functions are copied byte for byte (relative branches stay
+valid), with absolute memory operands relocated into the ABS region and call
+and tail-jump targets redirected to the copies. A wrapper snippet calls the
+copy with random registers (half of them pointers into DATA) and random,
+pointer-rich stack arguments; registers, memory and the x87 state are
+compared afterwards.
 """
 
 from __future__ import annotations
 
-import json
-import os
-import pickle
 import random
 
 import iced_x86 as ix
 
-from ..cfg import Program
-from ..pe import Image
 from . import templates as T
-from .gen_forms import EXCLUDED, GAME_FILES, relocate_absolute
-from .harness import (ABS, DATA, DATA_SIZE, ESP, OPT_FP_FILL, OPT_LIMIT, OPT_NAN_ANY, OPT_X87, Snippet, StateGen, Test,
-                      byte_line)
+from .assumptions import Checker
+from .gen_forms import EXCLUDED, game_programs, relocate_absolute
+from .harness import (ABS, DATA, DATA_SIZE, ECX, ESP, ESP0, OPT_FP_FILL, OPT_FUNC, OPT_NAN_ANY, OPT_SMALL_FILL, OPT_X87,
+                      Snippet, StateGen, Test, byte_line)
 from .isa import mem_op, mnemonic
 from .values import x87_state
 
@@ -37,7 +34,7 @@ def simple(fn) -> bool:
     if fn.trap_reasons:
         return False
     for b in fn.blocks.values():
-        if b.kind not in ("fall", "jmp", "jcc", "ret"):
+        if b.kind not in ("fall", "jmp", "jcc", "ret", "tail", "tailcc"):
             return False
         for ins in b.insns:
             i = ins.i
@@ -53,26 +50,130 @@ def simple(fn) -> bool:
     return True
 
 
-def collect(game_dir: str, cache_dir: str):
-    """{(module, entry): (lo, bytes, calls{offset: callee}, has_x87)} for every
-    function whose call closure is simple."""
-    cache = os.path.join(cache_dir, "funcs.pickle")
-    if os.path.exists(cache):
-        with open(cache, "rb") as f:
-            return pickle.load(f)
+# Functions that no random initial state runs to completion, so their tests
+# would compare nothing: a recursion over a table of child indices
+# (004450d0), and a loop through word tables reached from its arguments
+# (00667790).
+NEEDS_RELATED_INPUTS = {("Civ3Conquests.exe", 0x004450d0), ("Civ3Conquests.exe", 0x00667790)}
+
+
+def arg_addr(k: int) -> int:
+    """Stack argument k (from 1) at the called function's entry."""
+    return ESP0 - T.ESP_SHIFT + 4 * k
+
+
+def element_range(step: int, first: int, last: int, end: int | None = None, dest: int | None = None):
+    """Arguments that delimit [first, last) and [last, end) ranges of up to 7
+    `step`-byte elements in DATA: `first` and `last` are stack arguments,
+    `end` a field of the object in ecx; `dest` a stack argument for a copy's
+    destination or a fill's value (sometimes 0, which the copies skip). Up
+    to RANGE_STEP, the object lies above the ranges and the copy."""
+    def f(rng, st):
+        a = DATA + rng.randrange(0x400, 0x4000, 4)
+        b = a + step * rng.randrange(0, 8)
+        writes = {arg_addr(first): a, arg_addr(last): b}
+        if end is not None:
+            st.regs[ECX] = DATA + rng.randrange(0xC000, DATA_SIZE - 0x400, 4)
+            writes[st.regs[ECX] + end] = b + step * rng.randrange(0, 8)
+        if dest is not None:
+            writes[arg_addr(dest)] = 0 if rng.random() < 0.125 else DATA + rng.randrange(0x400, 0x4000, 4)
+        for addr, v in writes.items():
+            st.write(addr, v.to_bytes(4, "little"))
+    return f
+
+
+def small_values(array: int, count: int, below: int):
+    """Stack arguments `array` and `count` for 1 to 319 words in DATA, each
+    below `below` (Huffman code lengths, which index a table)."""
+    def f(rng, st):
+        a = DATA + rng.randrange(0x400, 0x4000, 4)
+        n = rng.randrange(1, 320)
+        st.write(arg_addr(array), a.to_bytes(4, "little"))
+        st.write(arg_addr(count), n.to_bytes(4, "little"))
+        st.write(a, b"".join(rng.randrange(below).to_bytes(4, "little") for _ in range(n)))
+    return f
+
+
+# A multiple of the element sizes 1 to 8, 10, 12, 14, 16 and 0x348 (840).
+RANGE_STEP = 1680
+
+# Functions whose loops end only for related arguments: random states would
+# almost never compare more than an empty loop, and with many seeds not even
+# that. Most loop over element ranges (std::vector's erase, and copies and
+# fills of ranges, whose third argument is the destination, its end for
+# backward copies, or the value); jgl's Huffman table builder counts code
+# lengths into a table of 16.
+EXE = "Civ3Conquests.exe"
+RELATED_INPUTS = {
+    (EXE, 0x004280c0): element_range(8, 1, 2, end=8),
+    (EXE, 0x004b2300): element_range(0x348, 1, 2, dest=3),
+    (EXE, 0x004b2370): element_range(0x348, 1, 2, dest=3),
+    (EXE, 0x004b2480): element_range(0x348, 1, 2, dest=3),
+    (EXE, 0x004b25c0): element_range(0x348, 1, 2, dest=3),
+    (EXE, 0x004f62b0): element_range(4, 1, 2),
+    (EXE, 0x004f6ac0): element_range(12, 1, 2, end=8),
+    (EXE, 0x004f6c00): element_range(12, 1, 2, dest=3),
+    (EXE, 0x004f6d40): element_range(12, 1, 2, dest=3),
+    (EXE, 0x004f6d80): element_range(12, 1, 2, dest=3),
+    (EXE, 0x004f9df0): element_range(4, 1, 2, end=8),
+    (EXE, 0x004f9e40): element_range(4, 1, 2, dest=3),
+    (EXE, 0x00599760): element_range(8, 1, 2, dest=3),
+    ("jgl.dll", 0x10063a88): small_values(1, 2, 16),
+}
+
+
+def entry_problem(fn, ch: Checker) -> str | None:
+    """Why the wrapper cannot call `fn`, if it cannot: case labels and
+    epilogues of other functions that the code-pointer scan found run on
+    their parent's frame, and some code leaves non-locally."""
+    ch.stack(fn)
+    if any(d != 0 for d, _ in ch.ret_deltas.get(fn.entry, ())):
+        return "returns through another stack slot"
+    state = {fn.entry: (0, None)}
+    work = [fn.entry]
+    while work:
+        b = fn.blocks.get(work.pop())
+        if b is None:
+            continue
+        esp, ebp = state[b.start]
+        for ins in b.insns:
+            if ins is b.last and b.kind in ("ret", "tail", "tailcc"):
+                break
+            i = ins.i
+            if i.op_count == 2 and i.op0_kind == ix.OpKind.REGISTER and i.op0_register == ix.Register.ESP \
+                    and i.op1_kind == ix.OpKind.MEMORY or ins.mn == "pop" and i.op0_register == ix.Register.ESP:
+                return "loads esp from memory"
+            esp, ebp = (None, None) if ch.is_chkstk_call(i) else ch.step(i, esp, ebp)
+            if esp is not None and esp > 0:
+                return "pops its return address"
+        for t in b.succs:
+            if t not in state:
+                state[t] = (esp, ebp)
+                work.append(t)
+    return None
+
+
+def targets(fn) -> set[int]:
+    """The functions `fn` calls or tail-jumps to."""
+    return set(fn.calls) | {b.target for b in fn.blocks.values() if b.kind in ("tail", "tailcc")}
+
+
+def collect(game_dir: str):
+    """{(module, entry): (lo, bytes, branches{offset: (opcode, target)}, has_x87,
+    globals, entry problem or None)} for every function whose closure of
+    callees and tail-jump targets is simple. The branches are the calls and
+    tail jumps, with their opcode bytes before the 32-bit offset."""
     out = {}
-    for exe, meta in GAME_FILES:
-        img = Image.load(os.path.join(game_dir, "Conquests", exe))
-        prog = Program(img, json.load(open(os.path.join(os.path.dirname(__file__), "..", "data", meta))))
-        prog.discover()
+    for exe, img, prog in game_programs(game_dir):
         ok = {va for va, fn in prog.functions.items() if simple(fn)}
         changed = True
-        while changed:  # drop functions that call unqualified ones
+        while changed:  # drop functions that call or tail-jump to unqualified ones
             changed = False
             for va in list(ok):
-                if any(t not in ok for t in prog.functions[va].calls):
+                if any(t not in ok for t in targets(prog.functions[va])):
                     ok.discard(va)
                     changed = True
+        ch = Checker(prog, exe, {})
         for va in ok:
             fn = prog.functions[va]
             lo = min(fn.blocks)
@@ -80,7 +181,7 @@ def collect(game_dir: str, cache_dir: str):
             if hi - lo > MAX_BYTES:
                 continue
             raw = bytearray(img.read(lo, hi - lo))
-            calls = {}
+            branches = {}
             has_x87 = False
             good = True
             globals_ = {}  # relocated address -> the game's initial bytes there
@@ -89,10 +190,13 @@ def collect(game_dir: str, cache_dir: str):
                     off = ins.ip - lo
                     if ins.mn.startswith("f"):
                         has_x87 = True
-                    if ins.i.flow_control == F.CALL:
-                        if raw[off] != 0xE8:
+                    tail = ins is b.last and b.kind in ("tail", "tailcc")
+                    if ins.i.flow_control == F.CALL or tail:
+                        # Short tail jumps could not reach the target's copy.
+                        n = ins.len - 4
+                        if not (raw[off] in (0xE8, 0xE9) and n == 1 or raw[off] == 0x0F and n == 2):
                             good = False
-                        calls[off] = ins.i.near_branch_target
+                        branches[off] = (bytes(raw[off:off + n]), ins.i.near_branch_target)
                         continue
                     old = bytes(raw[off:off + ins.len])
                     new = relocate_absolute(old)
@@ -104,9 +208,7 @@ def collect(game_dir: str, cache_dir: str):
                             globals_[ABS + (mo.disp & 0xFFFF)] = img.read(mo.disp, max(mo.size, 4))
                     raw[off:off + ins.len] = new
             if good:
-                out[(exe, va)] = (lo, bytes(raw), calls, has_x87, globals_)
-    with open(cache, "wb") as f:
-        pickle.dump(out, f)
+                out[(exe, va)] = (lo, bytes(raw), branches, has_x87, globals_, entry_problem(fn, ch))
     return out
 
 
@@ -115,20 +217,21 @@ def label(exe: str, va: int) -> str:
 
 
 def copy_snippet(exe: str, va: int, info) -> Snippet:
-    lo, raw, calls, _, _ = info
+    lo, raw, branches = info[:3]
     lines = []
     pos = 0
     entry_off = va - lo
-    marks = sorted(set(calls) | {entry_off})
+    marks = sorted(set(branches) | {entry_off})
     for off in marks:
         if off > pos:
             lines.append(byte_line(raw[pos:off]))
             pos = off
         if off == entry_off:
             lines.append(f"{label(exe, va)}:")
-        if off in calls:
-            lines += [".byte 0xe8", f".long {label(exe, calls[off])} - . - 4"]
-            pos = off + 5
+        if off in branches:
+            op, target = branches[off]
+            lines += [byte_line(op), f".long {label(exe, target)} - . - 4"]
+            pos = off + len(op) + 4
     if pos < len(raw):
         lines.append(byte_line(raw[pos:]))
     s = Snippet(lines)
@@ -151,8 +254,10 @@ def pointer_regs(rng, st):
             st.regs[r] = DATA + rng.randrange(0x400, DATA_SIZE - 0x400) & ~3
 
 
-def generate(game_dir: str, cache_dir: str, rng: random.Random, n: int) -> list[Test]:
-    funcs = collect(game_dir, cache_dir)
+def generate(game_dir: str, rng: random.Random, n: int) -> tuple[list[Test], dict[tuple[str, int], str]]:
+    """The tests, and why each sampled function without a test of its own
+    has none (it may still be in the call tree of a tested one)."""
+    funcs = collect(game_dir)
     copies: dict[tuple, Snippet] = {}
 
     def closure(key):
@@ -162,14 +267,20 @@ def generate(game_dir: str, cache_dir: str, rng: random.Random, n: int) -> list[
             if k in seen:
                 continue
             seen.append(k)
-            work += [(k[0], t) for t in funcs[k][2].values()]
+            work += [(k[0], t) for _, t in funcs[k][2].values()]
         return seen
 
     tests = []
+    untested: dict[tuple[str, int], str] = {}
     keys = sorted(funcs)
     for key in rng.sample(keys, min(n, len(keys))):
+        why = funcs[key][5] or ("needs related inputs" if key in NEEDS_RELATED_INPUTS else None)
+        if why:
+            untested[key] = why
+            continue
         cl = closure(key)
         if len(cl) > MAX_CLOSURE:
+            untested[key] = f"calls more than {MAX_CLOSURE} functions"
             continue
         deps = []
         for k in cl:
@@ -178,17 +289,26 @@ def generate(game_dir: str, cache_dir: str, rng: random.Random, n: int) -> list[
             deps.append(copies[k])
         has_x87 = any(funcs[k][3] for k in cl)
         exe, va = key
-        lines = ["popfd"] + T.save_esp(True) + [f"call {label(exe, va)}"] + T.restore_esp(True) + ["ret"]
+        ret = f"R_{label(exe, va)}"
+        lines = ["popfd"] + T.save_esp(True) + [f"call {label(exe, va)}", f"{ret}:"] + T.restore_esp(True) + ["ret"]
         snip = Snippet(lines)
         snip.deps = deps
-        opts = OPT_LIMIT | (OPT_X87 | OPT_NAN_ANY | OPT_FP_FILL if has_x87 else 0)
+        opts = OPT_FUNC | OPT_SMALL_FILL | (OPT_X87 | OPT_NAN_ANY | OPT_FP_FILL if has_x87 else 0)
         init = {}
         for k in cl:
             init.update(funcs[k][4])
         # x87 arguments: a few registers may be in use on entry.
         # C1 starts clear: QEMU's compares leave it alone, the x87's clear it.
         x87 = x87_state(0, 3, c1=False) if has_x87 else None
-        gen = StateGen([pointer_regs, globals_init(init)], x87=x87, df=False)
+        related = [RELATED_INPUTS[key]] if key in RELATED_INPUTS else []
+        gen = StateGen([pointer_regs, globals_init(init)] + related, x87=x87, df=False)
+        # Most functions that random states do not end loop over element
+        # ranges like those of RELATED_INPUTS, which the reserve states
+        # (run only while no state has been compared) make for any element
+        # size that divides RANGE_STEP.
+        reserve = gen if related else StateGen([pointer_regs, globals_init(init),
+                                                element_range(RANGE_STEP, 1, 2, end=8, dest=3)], x87=x87, df=False)
         tests.append(Test(snip, "funcs", f"function {exe}:{va:08x}", f"call {exe}:{va:08x} ({len(cl)} functions)",
-                          gen, {}, {}, opts, 24))
-    return tests
+                          gen, {}, {}, opts, 24, reserve=72, reserve_gen=reserve, ret_label=ret,
+                          functions=tuple(cl)))
+    return tests, untested

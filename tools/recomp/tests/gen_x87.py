@@ -7,6 +7,7 @@ the reference where QEMU's x87 emulation is inexact."""
 
 from __future__ import annotations
 
+import math
 import random
 import struct
 
@@ -14,11 +15,14 @@ import struct
 from . import templates as T
 from .harness import (ABS, EAX, OPT_NAN_ANY, OPT_NATIVE, OPT_X87, SLOT_AX, SW_ALL_CC, SW_C2, SW_CC, StateGen,
                       Test, hb)
-from .values import dbits, mem_value, rand_double, rand_int, x87_state
+from .values import dbits, fprem_operands, mem_value, rand_double, rand_int, x87_operand, x87_state
 
 M1 = ABS + 0x200  # memory operands
 M2 = ABS + 0x240
 AX_MASK = 0xFFFF7D00  # fnstsw ax: TOP, C0, C2, C3 (exception flags and C1 are not modelled)
+# Special-value variants of a group (values.SPECIAL_DOUBLES).
+SPECIALS = (("class", " special values (NaN, infinity, zero)"),
+            ("range", " special values (ends of the double range)"))
 
 
 def assemble_one(line: str) -> bytes:
@@ -36,7 +40,7 @@ def assemble_one(line: str) -> bytes:
         return open(out, "rb").read()
 
 
-def c_mem(addr: int, kind: str, special: bool = False, gen=None):
+def c_mem(addr: int, kind: str, special: str | None = None, gen=None):
     def f(rng, st):
         st.write(addr, gen(rng) if gen else mem_value(rng, kind, special))
     return f
@@ -74,19 +78,19 @@ class X87:
             self._native_cache[line] = assemble_one(line)
         return self._native_cache[line]
 
-    def add(self, group, code: list[str], cons=(), depth=(0, 8), rc=0, special=False, sw_mask=0, gpr=None,
-            masks=None, native: str | None = None, nan_any=False, pc=2, x87gen=None, nstates=None):
+    def add(self, group, code: list[str], cons=(), depth=(0, 8), rc=0, special=None, sw_mask=0, gpr=None,
+            masks=None, native: str | None = None, nan_any=False, pc=2, x87gen=None, nstates=None, desc=None):
         opts = OPT_X87 | (OPT_NAN_ANY if nan_any else 0)
         nat = None
         if native is not None:
             opts |= OPT_NATIVE
             nat = self.native(native)
         gen = StateGen(list(cons), x87=x87gen or x87_state(depth[0], depth[1], rc=rc, special=special, pc=pc))
-        desc = " ; ".join(code)
+        desc = desc or " ; ".join(code)
         self.tests.append(Test(T.t_plain(code), "x87", group, desc, gen, dict(masks or {}), dict(gpr or {}), opts,
                                nstates, native=nat, sw_mask=sw_mask))
 
-    def flags_add(self, group, code: list[str], cons=(), depth=(2, 8), special=False, all_cc=True):
+    def flags_add(self, group, code: list[str], cons=(), depth=(2, 8), special=None, all_cc=True):
         """Comparison idioms: the result reaches EFLAGS through fnstsw/sahf."""
         gen = StateGen(list(cons), x87=x87_state(depth[0], depth[1], special=special))
         desc = " ; ".join(code)
@@ -100,22 +104,25 @@ class X87:
 
     def loads_stores(self):
         for kind, ptr in (("f32", "dword"), ("f64", "qword"), ("f80", "tbyte")):
-            for special in (False, True):
-                grp = f"fld m{kind[1:]}" + (" special values" if special else "")
-                self.add(grp, [f"fld {ptr} ptr [{hb(M1)}]"], [c_mem(M1, kind, special)], depth=(0, 7),
-                         special=special, nan_any=special)
+            for special, suffix in ((None, ""),) + SPECIALS:
+                self.add(f"fld m{kind[1:]}{suffix}", [f"fld {ptr} ptr [{hb(M1)}]"], [c_mem(M1, kind, special)],
+                         depth=(0, 7), special=special, nan_any=special == "class")
         for ptr, bits in (("dword", 32), ("qword", 64), ("tbyte", 80)):
             for op in ("fst", "fstp"):
                 if op == "fst" and bits == 80:
                     continue
-                for special in (False, True):
-                    self.add(f"{op} m{bits}" + (" special values" if special else ""),
-                             [f"{op} {ptr} ptr [{hb(M1)}]"], depth=(1, 8), special=special, nan_any=special)
+                for special, suffix in ((None, ""),) + SPECIALS:
+                    self.add(f"{op} m{bits}{suffix}", [f"{op} {ptr} ptr [{hb(M1)}]"], depth=(1, 8), special=special,
+                             nan_any=special == "class")
         # Stores round to the destination format by the rounding control.
         for rc in range(4):
             self.add(f"fst m32 rounding mode {rc}", [f"fst dword ptr [{hb(M1)}]"], depth=(1, 8), rc=rc)
         for ptr, bits in (("word", 16), ("dword", 32), ("qword", 64)):
-            self.add(f"fild m{bits}", [f"fild {ptr} ptr [{hb(M1)}]"], [c_mem(M1, f"i{bits}")], depth=(0, 7))
+            if bits == 64:
+                self.add("fild m64", [f"fild {ptr} ptr [{hb(M1)}]"], [c_mem(M1, "i64s")], depth=(0, 7))
+                self.add("fild m64 above 2^53", [f"fild {ptr} ptr [{hb(M1)}]"], [c_mem(M1, "i64l")], depth=(0, 7))
+            else:
+                self.add(f"fild m{bits}", [f"fild {ptr} ptr [{hb(M1)}]"], [c_mem(M1, f"i{bits}")], depth=(0, 7))
             for op in ("fist", "fistp"):
                 if op == "fist" and bits == 64:
                     continue
@@ -162,8 +169,10 @@ class X87:
                      native=f"{op} st, st(1)")
             self.add("arithmetic with precision control 64", [f"{op} st, st(1)"], depth=(2, 8), pc=3,
                      native=f"{op} st, st(1)")
-            self.add("arithmetic on special values", [f"{op} st, st(1)"], depth=(2, 8), special=True,
+            self.add("arithmetic on NaN, infinity and zero", [f"{op} st, st(1)"], depth=(2, 8), special="class",
                      native=f"{op} st, st(1)", nan_any=True)
+            self.add("arithmetic beyond the double exponent range", [f"{op} st, st(1)"], depth=(2, 8),
+                     special="range", native=f"{op} st, st(1)")
         self.add("fsqrt", ["fsqrt"], depth=(1, 8), native="fsqrt", nan_any=True)
         self.add("fsqrt with precision control 24", ["fsqrt"], depth=(1, 8), pc=0, native="fsqrt", nan_any=True)
         for op in ("fchs", "fabs", "fld1", "fldz"):
@@ -188,10 +197,9 @@ class X87:
         for name, ins, need in cmps:
             # Compares also clear C1, which QEMU leaves alone; the host CPU
             # is the reference for these.
-            mask = SW_ALL_CC
-            for special in (False, True):
-                self.add(f"{name}" + (" special values" if special else ""), [ins], depth=(need, 8), sw_mask=mask,
-                         special=special, native=ins, nan_any=special, x87gen=self.equalish(need, special))
+            for special, suffix in ((None, ""),) + SPECIALS:
+                self.add(f"{name}{suffix}", [ins], depth=(need, 8), sw_mask=SW_ALL_CC, special=special, native=ins,
+                         nan_any=special == "class", x87gen=self.equalish(need, special))
         for name, ptr, kind in (("fcom", "dword", "f32"), ("fcom", "qword", "f64"), ("fcomp", "dword", "f32"),
                                 ("fcomp", "qword", "f64"), ("ficom", "word", "i16"), ("ficom", "dword", "i32"),
                                 ("ficomp", "word", "i16"), ("ficomp", "dword", "i32")):
@@ -203,9 +211,9 @@ class X87:
         tails += [["fnstsw ax", "and ah, 0x45", "cmp ah, 0x40"], ["fnstsw ax", "and ah, 0x41", "cmp ah, 1"]]
         for name, ins, need in cmps[:-1]:
             for tail in tails:
-                for special in (False, True):
-                    self.flags_add(f"{name} + {' ; '.join(tail)}" + (" special values" if special else ""),
-                                   [ins] + tail, depth=(need, 8), special=special, all_cc=not special)
+                for special, suffix in ((None, ""),) + SPECIALS:
+                    self.flags_add(f"{name} + {' ; '.join(tail)}{suffix}", [ins] + tail, depth=(need, 8),
+                                   special=special, all_cc=not special)
         for tail in tails:
             self.flags_add(f"fcomp m64 + {' ; '.join(tail)}", [f"fcomp qword ptr [{hb(M1)}]"] + tail,
                            [c_mem(M1, "f64", gen=self.near_tos)], depth=(1, 8))
@@ -232,13 +240,31 @@ class X87:
         is the reference."""
         for op, need, push in (("fsin", 1, 0), ("fcos", 1, 0), ("fptan", 1, 1), ("fsincos", 1, 1),
                                ("fpatan", 2, 0), ("fyl2x", 2, 0), ("fyl2xp1", 2, 0), ("f2xm1", 1, 0),
-                               ("fprem", 2, 0), ("fprem1", 2, 0), ("fxtract", 1, 1)):
-            mask = SW_C2 if op in ("fsin", "fcos", "fptan", "fsincos") else (SW_ALL_CC if op.startswith("fprem")
-                                                                              else 0)
+                               ("fxtract", 1, 1)):
+            mask = SW_C2 if op in ("fsin", "fcos", "fptan", "fsincos") else 0
             self.add(f"{op}", [op], depth=(need, 8 - push), sw_mask=mask, native=op, nan_any=True,
                      x87gen=self.trig_args(need, push, op))
+        # Quotients from 2^52 have inexact quotient bits; exponents 64 and
+        # more apart take the x87 several steps.
+        for op in ("fprem", "fprem1"):
+            for group, diff in (("large quotients", (53, 62)), ("partial remainders", (64, 200))):
+                self.add(f"{op} {group}", [op], depth=(2, 8), sw_mask=SW_ALL_CC, native=op,
+                         x87gen=self.fprem_args(diff))
         self.add("fscale", ["fscale"], depth=(2, 8), native="fscale", x87gen=self.scale_args)
-        self.add("fscale exponent range", ["fscale"], depth=(2, 8), native="fscale", special=True, nan_any=True)
+        self.add("fscale exponent range", ["fscale"], depth=(2, 8), native="fscale", special="range")
+        # Every pairing of special operands, one test each. Only a NaN from
+        # two NaN operands may differ: which one propagates is the double
+        # model's choice. 2^-1070 is a double subnormal that stays exact
+        # scaled by 2^-2 (results beyond the double range are known
+        # differences).
+        specials = (0.0, -0.0, math.inf, -math.inf, math.nan, -math.nan)
+        for x in specials + (1.5, -3.0, math.ldexp(1, -1070)):
+            for s in specials + (2.5, -2.5, 1e300, -1e300):
+                self.add("fscale", ["fscale"], native="fscale", nstates=4, nan_any=math.isnan(x) and math.isnan(s),
+                         x87gen=self.operands((x, s), (2, 8)), desc=f"fscale with st0={x!r}, st1={s!r}")
+        for x in specials + (-3.0, 5e-324, 1e300):
+            self.add("fxtract", ["fxtract"], native="fxtract", nstates=4, x87gen=self.operands((x,), (1, 7)),
+                     desc=f"fxtract with st0={x!r}")
         # The CRT's exp(): fld st; frndint; fsubr st(1),st; fxch; fchs; f2xm1; fld1; faddp; fscale; fstp st(1)
         seq = ["fld st(0)", "frndint", "fsubr st(1), st", "fxch", "fchs", "f2xm1", "fld1", "faddp", "fscale",
                "fstp st(1)"]
@@ -271,41 +297,37 @@ class X87:
             loop = f"1: {op}\nfnstsw ax\nsahf\njp 1b"
             self.add(f"{op} loop", [f"1: {op}", "fnstsw ax", "sahf", "jp 1b"], depth=(2, 8), sw_mask=SW_C2,
                      native=loop, gpr={EAX: 0})
-            self.add(f"{op} quotient bits", [op], sw_mask=SW_ALL_CC, native=op, x87gen=self.small_quotient)
+            self.add(f"{op} quotient bits", [op], sw_mask=SW_ALL_CC, native=op, x87gen=self.fprem_args(None))
 
     @staticmethod
-    def small_quotient(rng, st):
-        """fprem operands whose quotient is below 2^50, so one x87 step
-        completes; includes 1.0 / 0.1, where a/b rounds up to 10 but the
-        truncated quotient is 9."""
-        x87_state(2, 8)(rng, st)
-        cw, sw, tag, regs = st.x87
-        top = (sw >> 11) & 7
-        if rng.random() < 0.1:
-            a, b = 1.0, 0.1
-        else:
-            b = rand_double(rng) or 1.0
-            a = b * (rng.randrange(1 << rng.randint(1, 50)) + rng.random()) * rng.choice((1, -1))
-        regs[top], regs[(top + 1) & 7] = dbits(a), dbits(b)
+    def fprem_args(diff):
+        base = x87_state(2, 8)
 
-    def trig_args(self, need, push, op):
+        def f(rng, st):
+            base(rng, st)
+            fprem_operands(rng, st, diff)
+        return f
+
+    @staticmethod
+    def trig_args(need, push, op):
         base = x87_state(need, 8 - push)
 
         def f(rng, st):
             base(rng, st)
             cw, sw, tag, regs = st.x87
-            top = (sw >> 11) & 7
-            if op == "f2xm1":
-                v = rng.uniform(-1, 1) * rng.choice((1, 1e-3, 1e-9))
-            elif op == "fyl2xp1":
-                v = rng.uniform(-0.29, 0.29)
-            elif op in ("fyl2x",):
-                v = abs(rand_double(rng)) or 1.0
-            elif op in ("fsin", "fcos", "fptan", "fsincos"):
-                v = rng.choice((rng.uniform(-7, 7), rng.uniform(-1e6, 1e6), rand_double(rng)))
-            else:
-                v = rand_double(rng)
-            regs[top] = dbits(v)
+            regs[(sw >> 11) & 7] = dbits(x87_operand(op, rng))
+        return f
+
+    @staticmethod
+    def operands(values, depth):
+        """x87 state whose ST(0), ST(1), ... are `values`."""
+        base = x87_state(*depth)
+
+        def f(rng, st):
+            base(rng, st)
+            cw, sw, tag, regs = st.x87
+            for k, v in enumerate(values):
+                regs[((sw >> 11) + k) & 7] = dbits(v)
         return f
 
     def scale_args(self, rng, st):

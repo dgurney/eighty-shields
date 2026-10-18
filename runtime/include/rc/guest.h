@@ -29,7 +29,7 @@ struct Fpu {
 struct Cpu {
 	uint32_t eax = 0, ecx = 0, edx = 0, ebx = 0, esp = 0, ebp = 0, esi = 0, edi = 0;
 	uint32_t df = 0; // direction flag
-	uint32_t eflags_extra = 0x200; // IF, plus ID/AC bits as last written by popfd
+	uint32_t eflags_extra = 0x200; // IF, plus NT, AC and ID as last written by popfd
 	uint32_t fs_base = 0; // guest address of this thread's TEB
 	uint32_t rflags = 0; // EFLAGS published by helpers that return results in flags
 	uint8_t* mem = nullptr;
@@ -146,7 +146,8 @@ inline uint32_t make_eflags(const Cpu& c, bool cf, bool pf, bool zf, bool sf, bo
 inline void split_eflags(Cpu& c, uint32_t v, bool& cf, bool& pf, bool& zf, bool& sf, bool& of) {
 	cf = v & 0x1; pf = v & 0x4; zf = v & 0x40; sf = v & 0x80; of = v & 0x800;
 	c.df = (v >> 10) & 1;
-	c.eflags_extra = v & (0x200u | 0x40000u | 0x200000u);
+	// In user mode popfd changes NT, AC and ID, but leaves IF set and IOPL 0.
+	c.eflags_extra = 0x200u | (v & (0x4000u | 0x40000u | 0x200000u));
 }
 
 // ------------------------------------------------------- multiply/divide
@@ -458,10 +459,18 @@ inline void fsincos(Cpu& c) {
 	fpush(c, std::cos(v));
 }
 
+// The x87's default NaN ("real indefinite"), the result of invalid operations.
+inline constexpr double kIndefinite = std::bit_cast<double>(0xFFF8000000000000ull);
+
 inline void fscale(Cpu& c) {
 	const double s = std::trunc(FST(1));
 	if (std::isnan(s)) {
 		FST(0) += s; // NaN propagates
+		return;
+	}
+	// 0 * 2^+inf and inf * 2^-inf are invalid.
+	if (std::isinf(s) && (s > 0 ? FST(0) == 0.0 : std::isinf(FST(0)))) {
+		FST(0) = kIndefinite;
 		return;
 	}
 	// Beyond +-65536 every finite double overflows or underflows anyway; the
@@ -488,12 +497,19 @@ inline void fprem(Cpu& c, bool ieee) {
 	FST(0) = r;
 }
 
+// The exponent of a NaN is the NaN, of an infinity +inf, of a zero -inf;
+// the significand is the operand itself.
 inline void fxtract(Cpu& c) {
 	const double v = FST(0);
+	if (std::isnan(v) || std::isinf(v) || v == 0.0) {
+		FST(0) = std::isnan(v) ? v : v == 0.0 ? -INFINITY : INFINITY;
+		fpush(c, v);
+		return;
+	}
 	int e = 0;
 	const double f = std::frexp(v, &e); // v = f * 2^e, 0.5 <= |f| < 1
-	FST(0) = (v == 0.0) ? -INFINITY : static_cast<double>(e - 1);
-	fpush(c, v == 0.0 ? v : f * 2.0);
+	FST(0) = static_cast<double>(e - 1);
+	fpush(c, f * 2.0);
 }
 
 inline void fninit(Cpu& c) {

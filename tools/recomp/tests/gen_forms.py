@@ -7,9 +7,9 @@ are run from random states inside the observation templates.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
-import pickle
 import random
 from collections import defaultdict
 from dataclasses import dataclass
@@ -24,8 +24,8 @@ from .harness import (ABS, EAX, EBP, ECX, ESP, ESP0, OPT_NATIVE, OPT_X87, SLOT_A
                       StateGen, Test, byte_line, rand_eflags, stack_ptr)
 from .isa import (ROTATES, SHIFTS, count_ranges, form_key, form_str, full_reg, mem_op, mnemonic, op_bits,
                   shift_count, undefined_flags, undefined_for_range, x87_info)
-from .values import (c_correlate, c_div, c_membytes, c_memval, c_ptr, c_reg, c_reg_part, c_stack_regs, c_string, ea,
-                     x87_state)
+from .values import (c_correlate, c_div, c_membytes, c_memval, c_ptr, c_reg, c_reg_part, c_stack_regs, c_string, dbits,
+                     ea, fprem_operands, x87_operand, x87_state)
 
 GAME_FILES = [("Civ3Conquests.exe", "Civ3Conquests.exe.json"), ("jgl.dll", "jgl.dll.json")]
 
@@ -59,27 +59,24 @@ class Form:
 MAX_KEEP = 64
 
 
-def collect_forms(game_dir: str, cache_dir: str) -> dict[tuple, Form]:
-    """Decodes every function the recompiler discovers in both binaries."""
-    cache = os.path.join(cache_dir, "forms.pickle")
-    stamp = []
-    for exe, meta in GAME_FILES:
-        for p in (os.path.join(game_dir, "Conquests", exe),
-                  os.path.join(os.path.dirname(__file__), "..", "data", meta)):
-            stamp.append((p, os.path.getmtime(p)))
-    for p in ("cfg.py", "pe.py"):
-        p = os.path.join(os.path.dirname(__file__), "..", p)
-        stamp.append((p, os.path.getmtime(p)))
-    if os.path.exists(cache):
-        with open(cache, "rb") as f:
-            data = pickle.load(f)
-        if data["stamp"] == stamp:
-            return data["forms"]
-    forms: dict[tuple, Form] = {}
+@functools.cache
+def game_programs(game_dir: str) -> tuple[tuple[str, Image, Program], ...]:
+    """(file name, image, discovered program) for both binaries. Not cached on
+    disk: a cache would have to track every source the discovery depends on,
+    and it takes about 3 s."""
+    out = []
     for exe, meta in GAME_FILES:
         img = Image.load(os.path.join(game_dir, "Conquests", exe))
         prog = Program(img, json.load(open(os.path.join(os.path.dirname(__file__), "..", "data", meta))))
         prog.discover()
+        out.append((exe, img, prog))
+    return tuple(out)
+
+
+def collect_forms(game_dir: str) -> dict[tuple, Form]:
+    """Decodes every function the recompiler discovers in both binaries."""
+    forms: dict[tuple, Form] = {}
+    for _, img, prog in game_programs(game_dir):
         seen = set()
         for fn in prog.functions.values():
             for b in fn.blocks.values():
@@ -96,8 +93,6 @@ def collect_forms(game_dir: str, cache_dir: str) -> dict[tuple, Form]:
                     if raw not in fm.instances and len(fm.instances) < MAX_KEEP:
                         fm.instances.append(raw)
                         fm.where.append(ins.ip)
-    with open(cache, "wb") as f:
-        pickle.dump({"stamp": stamp, "forms": forms}, f)
     return forms
 
 
@@ -131,16 +126,20 @@ def x87_mem_kind(mn: str, size: int) -> str | None:
     if mn in ("fldcw",):
         return "cw"
     if mn.startswith("fi"):
-        return f"i{size * 8}"
+        # fild m64 beyond 2^53 is a known difference with its own x87 test.
+        return "i64s" if size == 8 else f"i{size * 8}"
     return {4: "f32", 8: "f64", 10: "f80"}.get(size)
 
 
 def scale_st1(rng: random.Random, st) -> None:
-    from .values import dbits
-
     cw, sw, tag, regs = st.x87
     top = (sw >> 11) & 7
     regs[(top + 1) & 7] = dbits(float(rng.randint(-40, 40)) + rng.choice((0.0, 0.0, 0.5, -0.75)))
+
+
+def st_operand(st, v: float) -> None:
+    cw, sw, tag, regs = st.x87
+    regs[(sw >> 11) & 7] = dbits(v)
 
 
 def cw_value(rng: random.Random) -> bytes:
@@ -357,6 +356,12 @@ class FormTests:
                 # Scale factors the game's exp() produces; huge ones only
                 # test the exponent range (gen_x87).
                 cons.append(scale_st1)
+            elif mn in ("fprem", "fprem1"):
+                # Quotients below 2^50: larger ones are known differences
+                # with their own x87 tests.
+                cons.append(fprem_operands)
+            elif mn in ("fsin", "fcos", "fptan", "fsincos", "fpatan", "fyl2x", "fyl2xp1", "f2xm1"):
+                cons.append(lambda rng, st, mn=mn: st_operand(st, x87_operand(mn, rng)))
             gen = StateGen(cons, x87=x87_state(need, 8 - push, rc=rounding))
             code = [byte_line(raw) + f"  # {i}"]
             opts = OPT_X87
@@ -381,9 +386,8 @@ class FormTests:
         self.covered[fm.key] = "forms"
 
 
-def generate(game_dir: str, cache_dir: str, rng: random.Random,
-             instances: int = 6) -> tuple[list[Test], FormTests, dict]:
-    forms = collect_forms(game_dir, cache_dir)
+def generate(game_dir: str, rng: random.Random, instances: int = 6) -> tuple[list[Test], FormTests, dict]:
+    forms = collect_forms(game_dir)
     ft = FormTests(rng, instances)
     for key in sorted(forms, key=lambda k: -forms[k].count):
         ft.form(forms[key])

@@ -14,7 +14,7 @@ import re
 import sys
 import time
 
-from .harness import Build, Test
+from .harness import Build, Test, check_warnings, default_build_dir
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 
@@ -24,7 +24,8 @@ def main(argv=None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--game", default=os.environ.get("CIV3_DIR", os.path.join(ROOT, "game")),
                     help="Civ3 Complete install (contains Conquests/)")
-    ap.add_argument("--build-dir", default=os.path.join(ROOT, "build", "difftest"))
+    ap.add_argument("--build-dir", default=default_build_dir(ROOT, "difftest"),
+                    help="build and report directory (default: %(default)s)")
     ap.add_argument("--suites", default="forms,edge,sweep,x87,blocks,funcs")
     ap.add_argument("--states", type=int, default=48, help="random initial states per test")
     ap.add_argument("--instances", type=int, default=6, help="game instances per instruction form")
@@ -35,10 +36,16 @@ def main(argv=None) -> int:
     ap.add_argument("--filter", help="only run tests whose group or description matches this regex")
     ap.add_argument("--max-print", type=int, default=3, help="failing states printed per test")
     ap.add_argument("--all-failures", action="store_true", help="also list known differences in detail")
+    ap.add_argument("--ignore-known-counts", action="store_true",
+                    help="do not compare the number of known-difference states with the default run's (known.py)")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
+    # The recorded known-difference counts hold for the default test set
+    # (--filter only removes tests).
+    args.default_run = not args.ignore_known_counts and all(
+        getattr(args, k) == ap.get_default(k) for k in ("suites", "states", "instances", "blocks", "funcs", "seed"))
 
-    from . import report
+    from . import known, report
 
     t0 = time.time()
     rng = random.Random(args.seed)
@@ -48,7 +55,7 @@ def main(argv=None) -> int:
     if "forms" in suites:
         from . import gen_forms
 
-        ft, fobj, forms = gen_forms.generate(args.game, _mk(args.build_dir), rng, args.instances)
+        ft, fobj, forms = gen_forms.generate(args.game, rng, args.instances)
         tests += ft
         info["forms"] = (fobj, forms)
     if "edge" in suites:
@@ -66,11 +73,12 @@ def main(argv=None) -> int:
     if "blocks" in suites:
         from . import gen_blocks
 
-        tests += gen_blocks.generate(args.game, _mk(args.build_dir), rng, args.blocks)
+        tests += gen_blocks.generate(args.game, rng, args.blocks)
     if "funcs" in suites:
         from . import gen_funcs
 
-        tests += gen_funcs.generate(args.game, _mk(args.build_dir), rng, args.funcs)
+        ft, info["funcs"] = gen_funcs.generate(args.game, rng, args.funcs)
+        tests += ft
     if args.filter:
         pat = re.compile(args.filter)
         tests = [t for t in tests if pat.search(t.group) or pat.search(t.desc)]
@@ -79,10 +87,12 @@ def main(argv=None) -> int:
         return 1
     for k, t in enumerate(tests):
         t.tid = k
+        t.known = known.match(t.group, t.desc)
     snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
     print(f"{len(tests)} tests, {len(snippets)} snippets (generation {time.time() - t0:.1f}s)", file=sys.stderr)
 
     b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose)
+    print(f"building in {b.dir}", file=sys.stderr)
     t1 = time.time()
     code = b.assemble(snippets)
     funcs = b.lift(code, snippets)
@@ -93,7 +103,8 @@ def main(argv=None) -> int:
     out = b.run(exe, tests, args.states, args.seed, args.max_print)
     t4 = time.time()
     print(f"ran in {t4 - t3:.1f}s", file=sys.stderr)
-    return report.write(tests, out, funcs, info, args, os.path.join(b.dir, "report.txt"))
+    return report.write(tests, out, funcs, info, args, os.path.join(b.dir, "report.txt"),
+                        check_warnings(b.prog, b.lift_warnings, tests))
 
 
 def _mk(d: str) -> str:

@@ -16,14 +16,22 @@ EDGE_DOUBLES = [0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 3.5, 0.1,
                 -2.0 ** 31 - 1, 32767.0, 32767.5, 32768.0, -32768.0, -32768.5, -32769.0, 2.0 ** 52 + 0.5,
                 2.0 ** 53, 2.0 ** 53 + 2, 2.0 ** 62, 2.0 ** 63, -2.0 ** 63, 1e15 + 0.5, 4503599627370495.5,
                 65535.0, 255.5, 1e10, -1e10, 100.0, 1000.0]
-SPECIAL_DOUBLES = [math.inf, -math.inf, math.nan, 1e300, -1e300, 1e-300, 5e-324, 2.2250738585072014e-308,
-                   1.7976931348623157e308, -1.7976931348623157e308]
+# Special values, by what the double model does with them: NaN, infinities and
+# zeros behave exactly as on the x87; values near the ends of the double
+# range give results the x87 holds in its wider exponent range.
+SPECIAL_DOUBLES = {
+    "class": [math.inf, -math.inf, math.nan, -math.nan, 0.0, -0.0],
+    "range": [1e300, -1e300, 1e-300, -1e-300, 5e-324, -5e-324, 2.2250738585072014e-308, 2.2250738585072009e-308,
+              1.7976931348623157e308, -1.7976931348623157e308, 1e-310],
+}
 
 
-def rand_double(rng: random.Random, special: bool = False) -> float:
+def rand_double(rng: random.Random, special: str | None = None) -> float:
+    """special: None, "class" or "range" (SPECIAL_DOUBLES), drawn in about
+    a third of the values."""
     r = rng.random()
-    if special and r < 0.15:
-        return rng.choice(SPECIAL_DOUBLES)
+    if special and r < 0.3:
+        return rng.choice(SPECIAL_DOUBLES[special])
     r = rng.random()
     if r < 0.15:
         return float(rng.randint(-100, 100))
@@ -76,6 +84,16 @@ EDGE_INTS = {
 }
 
 
+def rand_int64(rng: random.Random, large: bool) -> int:
+    """fild m64 operands: exact in a double (|v| <= 2^53) or not (above)."""
+    while True:
+        v = rand_int(rng, 64)
+        if large and rng.random() < 0.6:
+            v = rng.choice((1, -1)) * rng.randrange((1 << 53) + 1, 1 << 63)
+        if (abs(v) > 1 << 53) == large:
+            return v
+
+
 def rand_int(rng: random.Random, bits: int) -> int:
     r = rng.random()
     if r < 0.3:
@@ -85,13 +103,15 @@ def rand_int(rng: random.Random, bits: int) -> int:
     return rng.randint(-(1 << (bits - 1)), (1 << (bits - 1)) - 1) >> rng.randint(0, bits - 2)
 
 
-def mem_value(rng: random.Random, kind: str, special: bool = False) -> bytes:
+def mem_value(rng: random.Random, kind: str, special: str | None = None) -> bytes:
     if kind == "f32":
         return struct.pack("<f", f32(rand_double(rng, special)))
     if kind == "f64":
         return struct.pack("<d", rand_double(rng, special))
     if kind == "f80":
         return f80_bytes(rand_double(rng, special))
+    if kind in ("i64s", "i64l"):
+        return (rand_int64(rng, kind == "i64l") & ((1 << 64) - 1)).to_bytes(8, "little")
     if kind in ("i16", "i32", "i64"):
         bits = int(kind[1:])
         return (rand_int(rng, bits) & ((1 << bits) - 1)).to_bytes(bits // 8, "little")
@@ -101,9 +121,12 @@ def mem_value(rng: random.Random, kind: str, special: bool = False) -> bytes:
 # ------------------------------------------------------------ x87 state
 
 
-def x87_state(min_depth: int, max_depth: int, rc=0, special: bool = False, pc: int = 2, c1: bool = True):
+def x87_state(min_depth: int, max_depth: int, rc=0, special: str | None = None, pc: int = 2, c1: bool = True,
+              avoid_2p63: bool = False):
     """Random x87 stack of min_depth..max_depth valid registers. rc: rounding
-    control (0..3) or None for random. c1: whether C1 may start set."""
+    control (0..3) or None for random; special: see rand_double. c1: whether
+    C1 may start set. avoid_2p63: no +-2^63, which QEMU's fsin/fcos/fptan/
+    fsincos take as in range."""
 
     def f(rng: random.Random, st: State):
         depth = rng.randint(min_depth, max_depth)
@@ -120,7 +143,8 @@ def x87_state(min_depth: int, max_depth: int, rc=0, special: bool = False, pc: i
             rel = (p - top) & 7
             if rel >= depth:
                 tag |= 3 << (2 * p)
-            regs.append(dbits(rand_double(rng, special)))
+            v = rand_double(rng, special)
+            regs.append(dbits(v / 2 if avoid_2p63 and abs(v) == 2.0 ** 63 else v))
         st.x87 = (cw, sw, tag, regs)
 
     return f
@@ -168,7 +192,7 @@ def c_ptr(mo: MemOp, region: str = "data"):
     return f
 
 
-def c_memval(mo: MemOp, kind: str, special: bool = False):
+def c_memval(mo: MemOp, kind: str, special: str | None = None):
     def f(rng: random.Random, st: State):
         st.write(ea(st, mo), mem_value(rng, kind, special))
 
@@ -244,11 +268,30 @@ def c_div(bits: int, signed: bool, divisor_reg: int | None, divisor_shift: int, 
     def sx(v):
         return v - (1 << bits) if v >> (bits - 1) else v
 
+    # The divisor is the dividend's high half (ah, dx, edx).
+    high_half = divisor_reg == EDX if bits > 8 else divisor_reg == EAX and divisor_shift == 8
+
+    def put(st: State, n: int):
+        lo, hi = n & mask, (n >> bits) & mask
+        if bits == 8:
+            st.regs[EAX] = (st.regs[EAX] & ~0xFFFF) | (hi << 8) | lo
+        elif bits == 16:
+            st.regs[EAX] = (st.regs[EAX] & ~0xFFFF) | lo
+            st.regs[EDX] = (st.regs[EDX] & ~0xFFFF) | hi
+        else:
+            st.regs[EAX], st.regs[EDX] = lo, hi
+
     def f(rng: random.Random, st: State):
         if rng.random() < 0.08:
             return  # leave random: usually #DE, which both sides must raise
-        if divisor_reg is not None and (divisor_reg in (EAX, EDX) if bits > 8 else divisor_reg == EAX):
+        if high_half:
+            # Unsigned, the quotient never fits. Signed, only -1 into a
+            # dividend in [-2^(bits-1)+1, -1] does.
+            if signed:
+                put(st, mask << bits | rng.randrange((1 << (bits - 1)) + 1, 1 << bits))
             return
+        if divisor_reg == EAX:
+            return  # the divisor is the dividend's low half: random
         d = rand_divisor(rng, bits, signed)
         if mo is not None:
             st.write(ea(st, mo), d.to_bytes(bits // 8, "little"))
@@ -276,14 +319,7 @@ def c_div(bits: int, signed: bool, divisor_reg: int | None, divisor_shift: int, 
             break
         else:
             return
-        lo, hi = n & mask, (n >> bits) & mask
-        if bits == 8:
-            st.regs[EAX] = (st.regs[EAX] & ~0xFFFF) | (hi << 8) | lo
-        elif bits == 16:
-            st.regs[EAX] = (st.regs[EAX] & ~0xFFFF) | lo
-            st.regs[EDX] = (st.regs[EDX] & ~0xFFFF) | hi
-        else:
-            st.regs[EAX], st.regs[EDX] = lo, hi
+        put(st, n)
 
     return f
 
@@ -374,3 +410,37 @@ def c_correlate(i, mo: MemOp | None, bits: int, p: float = 0.3):
             put(st, 1, b + delta)
 
     return f
+
+
+# ------------------------------------------------------- x87 operands
+
+
+def x87_operand(op: str, rng: random.Random) -> float:
+    """ST(0) for a transcendental instruction, in the range the x87 defines
+    it for (f2xm1: |x| <= 1; fyl2x: x > 0; fyl2xp1: |x| < 1 - sqrt(2)/2)."""
+    if op == "f2xm1":
+        return rng.uniform(-1, 1) * rng.choice((1, 1e-3, 1e-9))
+    if op == "fyl2xp1":
+        return rng.uniform(-0.29, 0.29)
+    if op == "fyl2x":
+        return abs(rand_double(rng)) or 1.0
+    if op in ("fsin", "fcos", "fptan", "fsincos"):
+        return rng.choice((rng.uniform(-7, 7), rng.uniform(-1e6, 1e6), rand_double(rng)))
+    return rand_double(rng)
+
+
+def fprem_operands(rng: random.Random, st: State, exp_diff: tuple[int, int] | None = None):
+    """ST(0) and ST(1) for fprem/fprem1. exp_diff None: quotients below 2^50,
+    sometimes 1.0 / 0.1, where a/b rounds up to 10 but the truncated quotient
+    is 9; otherwise the exponents differ by exp_diff[0]..exp_diff[1] (one
+    x87 step completes below 64)."""
+    cw, sw, tag, regs = st.x87
+    top = (sw >> 11) & 7
+    b = rand_double(rng) or 1.0
+    if exp_diff is not None:
+        a = math.ldexp(b, rng.randint(*exp_diff)) * (1 + rng.random())
+    elif rng.random() < 0.1:
+        a, b = 1.0, 0.1
+    else:
+        a = b * (rng.randrange(1 << rng.randint(1, 50)) + rng.random())
+    regs[top], regs[(top + 1) & 7] = dbits(a * rng.choice((1, -1))), dbits(b)

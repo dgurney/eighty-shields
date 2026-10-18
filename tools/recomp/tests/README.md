@@ -5,9 +5,12 @@ Runs x86 code through the real recompiler (`cfg.Program.build_function`,
 with the game's code-generation flags, and compares every result against
 [Unicorn](https://www.unicorn-engine.org/) running the original bytes from
 the same initial state: registers, flags (observed through `setcc`, `jcc`,
-`adc`/`sbb`/`rcr` and `pushfd`, in the same block and in a successor block),
-memory, and the x87 stack, TOP, control word and the condition codes each
-instruction defines. Register-only x87 instructions also run on the host CPU,
+`adc`/`sbb`/`rcr` and `pushfd`, in the same block and in a successor block;
+after `pushfd` every EFLAGS bit but AF, which is not modelled), memory, and
+the x87 stack, TOP, control word and the condition codes each instruction
+defines. Unicorn runs the code in user mode with Windows' segment
+selectors, as the game runs: there `popfd` changes NT, AC and ID but
+neither IF nor IOPL. Register-only x87 instructions also run on the host CPU,
 which is the reference where QEMU's x87 emulation is inexact.
 
 ## Running
@@ -20,14 +23,130 @@ uv sync --frozen --extra test                       # once; Unicorn provides lib
 
 Needs `g++`, and binutils with 32-bit x86 support (`as --32`, `ld -m elf_i386`,
 `objcopy`). The game is read from `CIV3_DIR` (or `--game`, default `game/`).
-Everything is built in `build/difftest/`; the detailed report is
-`build/difftest/report.txt`. The exit status is 1 if any test fails in a way
-not listed as a known difference (`report.py`, `KNOWN`).
+Everything is built outside the checkout, in
+`~/.cache/civ3-difftest/<checkout>-<hash>/difftest/` (`$XDG_CACHE_HOME` if
+set; one directory per checkout, so worktrees do not share it; the run
+prints it, and `--build-dir` chooses another). Objects are rebuilt when
+their source, their compiler flags or any header they include changes (the
+compiler's dependency files). Nothing about the game code is cached between
+runs (the recompiler's function discovery runs once per run, about 3 s, and
+is shared by the forms, blocks and funcs suites), so a change to the
+recompiler is always tested. The detailed report is `report.txt` in the
+build directory. The exit status is 1 if any test has a state that differs
+beyond its known difference (below), or compares no state, or if in the
+default run a known difference shows up in more states than recorded, or in
+none, or if the lifter warns about anything but the expected (below).
+
+## Lifter warnings
+
+The lifter's diagnostics for the test code (the ones the game build writes
+to `*_warnings.txt`) are checked: two kinds are expected and counted in the
+summary, flags read after a `div`, which leaves them undefined (the tests
+mask them), and lift errors in tests whose known difference allows the trap
+they cause (`shld r16`). Any other warning, such as flags read after a call
+whose callee does not return them, means the lifted code is not what the
+test meant to check, and fails the run; the report lists each with the
+tests it is in.
+
+## What counts as compared
+
+Each state ends one of three ways, counted separately in the summary:
+
+- compared: both sides finished and their final states were compared (or
+  their statuses differed, which fails the state); a compared state passes,
+  fails, or differs only as its test's known difference allows;
+- trapped: both sides trapped the same way (#DE, a fault), so only the kind
+  of trap was compared;
+- inconclusive: nothing was compared: a whole function ran into Unicorn's
+  limit (below), returned anywhere but to its caller in Unicorn (through a
+  stack slot that no longer held its return address; the lifted code
+  returns structurally), ran out of demand pages (below) on a load, or
+  over/underflowed the x87 stack.
+
+A test whose states were all trapped or inconclusive fails ("compared no
+state"), unless it expects every state to trap (`Test.traps`, the `#DE`
+cases), where trapped states count as compared.
+
+Every state runs under two limits, so that code that does not end cannot
+hang the run: Unicorn stops after 2 million translation blocks, and the
+lifted code after 2 s of CPU time (status `timeout`). A lifted side that
+times out where Unicorn finished fails the state. Where Unicorn runs into
+its limit, the lifted code is not run: in a whole function the state is
+inconclusive (a random state may never end it), in any other test it fails
+(snippets end by construction, so the test is broken).
+
+Memory outside the fixed regions (data, relocated globals, scratch slots,
+stack, code) is mapped on demand: the first access to such a page maps it on
+that side, filled from the state's seed and the page address, so wild
+pointers read the same values on both sides instead of faulting, and every
+page either side touched is compared. Page 0 is also mapped after 4 GiB on
+the lifted side, which does not wrap addresses. Each side gets up to 256 such
+pages per state; after that, accesses fault. Writes to the code still fault.
+The two pages the driver itself uses (the return address that stops
+Unicorn, and the descriptors it enters user mode with) start every state
+afresh on both sides and are compared too, so a wild store into them
+cannot break later states.
+
+Function tests run 24 states and up to 72 reserve states while none has been
+compared, and in about one state in four fill memory with small values, so
+that loops over counts and lists read from memory end. Some loops end only
+for related arguments, mostly over element ranges (`std::vector` erase,
+copies and fills): the functions in `gen_funcs.RELATED_INPUTS` get such
+arguments in every state, and the reserve states of all others give their
+first stack arguments and the object in `ecx` the shape of element ranges,
+with a step that most element sizes divide. Functions the wrapper cannot call (code that pops its
+return address, loads `esp` from memory or returns through another stack
+slot, mostly case labels and epilogues found by the code-pointer scan), and
+two whose loops no random state ends (`gen_funcs.NEEDS_RELATED_INPUTS`), have
+no test of their own. They are tested only if they are in the call tree of a
+tested function, which few are: the summary counts those that are not tested
+at all, and the report lists them.
+
+## Known differences
+
+Where the recompiled code differs from the CPU by design (x87 values as
+doubles, libm transcendentals, untranslated `shld r16`, a few game functions),
+`known.py` says exactly how much: each entry matches tests by group and
+description and allows only certain differences, checked by the driver in
+every state. Most allow one x87 stack register to differ by a tolerance:
+the reference rounded to the nearest double (`fild m64` above 2^53, the
+constants), a number of ulps (rounding and precision control, `fpatan`,
+`fyl2x`), ulps plus `|x| * 2^-64` for the trigonometric instructions, whose
+argument reduction differs, or the reference converted to a double for
+results outside the double exponent range. Others allow a float in memory
+to differ by ulps, a float or double stored in the subnormal range to differ
+by one step (the x87 rounds such results twice; x87 game blocks), the
+status-word bits of `fprem` quotients (and for partial remainders C2 and
+ST(0)), or a trap on one side (`shld r16`). TOP, the control word, the other status bits and
+registers, and all other memory stay exact. A state that differs
+otherwise fails its test, whatever its group shows otherwise.
+
+Each entry records how many states show the difference in the default run
+(`python -m recomp.tests` with no options other than `--filter`, `-j` and the
+report options); more fail the run, and so do none, except for entries
+recorded with 0, which only larger runs need. The counts were taken on an
+AMD Zen 5 with glibc's libm: on another CPU or C library the host-CPU and
+libm results can differ, and `--ignore-known-counts` skips the comparison.
+
+```sh
+.venv/bin/python -m recomp.tests.selfcheck
+```
+
+checks this bookkeeping, the known-difference tolerances, which NaNs in
+memory compare equal and both time limits (with a lifted function replaced
+by an endless loop) on tests with known outcomes, which lifter warnings fail
+a run, that an object is rebuilt when a header it includes changes, that
+the flag-passing edge cases fail when bugs are planted in the lifter's flag
+passing (tail jumps, or only conditional ones, that do not publish entry
+flags, flag returns not passed on to tail-jump targets, entry flags not
+passed on through calls), and the static checks below on small programs
+with known answers.
 
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
 `--instances N`, `--filter REGEX` (on test group or description), `-j N`
-(compile and run jobs, default 8).
+(compile and run jobs, default 8), `--all-failures` (also show states with
+known differences in the report), `--ignore-known-counts`.
 
 ## Suites
 
@@ -41,11 +160,19 @@ initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
   overflow and #DE, bit tests with far offsets, string instructions with
   `rep` and DF=1, atomics, high-byte registers, lazy flags whose operands
   change before use, calls, `ret n`, loops, switch tables, also ones whose
-  bounding compare does not hold on every path to the jump, flags returned by
-  or passed into callees, also a recursive one, jumps that resume a
-  running function: `longjmp`, SEH `__except` blocks and C++ catch
-  continuations, and returns that pop another return address than the
-  caller's call pushed, like jgl's CRT `exp` helper).
+  bounding compare does not hold on every path to the jump, flags passed
+  between functions, `popfd` of the system flags IF, IOPL, NT, AC and ID,
+  the CPU probes' ID and AC toggles, jumps that resume a running function:
+  `longjmp`, SEH `__except` blocks and C++ catch continuations, and returns
+  that pop another return address than the caller's call pushed, like jgl's
+  CRT `exp` helper). Flags pass between functions in
+  `c.rflags`: returned by a callee, also through a tail jump, a chain of
+  two or a conditional tail jump, and to a target that leaves some of them
+  alone; and read on entry by a callee, reached by a call, a tail jump or a
+  conditional tail jump, also through functions that pass them on without
+  writing them (`emit.analyze_flags`' fixed point). The lifted side starts
+  every state with random flags in `c.rflags`, so a missing publish reads
+  wrong flags instead of the all-clear default.
 - `sweep` (`gen_sweep.py`): every integer instruction the lifter translates
   in every operand size and kind, including encodings the game never uses,
   with register operands that repeat or share a register (`xadd eax, eax`,
@@ -54,9 +181,23 @@ initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
   forms, compares feeding `fnstsw`/`sahf`/`test ah`, `fist`/`frndint` in all
   rounding modes, constants, transcendentals, control/environment
   instructions, compiled-code sequences (`_ftol`, the CRT's `exp()` core).
-- `blocks` (`gen_blocks.py`): straight-line runs of real game basic blocks.
+  Special values come in two groups: NaN, infinities and zeros, which the
+  double model handles exactly, and values at the ends of the double range,
+  whose arithmetic results the x87 keeps in its wider exponent range.
+  `fscale` and `fxtract` also run with explicit operands, one test for each
+  pairing of zeros, infinities, NaNs and a few finite values.
+- `blocks` (`gen_blocks.py`): straight-line runs of real game basic blocks,
+  ending before `fprem`, `fprem1`, `fyl2x` and `fyl2xp1`, which QEMU computes
+  in double precision (the forms and x87 suites check them against the host
+  CPU). AF, which is not modelled, is masked where `pushf; pop` moves it into
+  a register, and in the registers, stack slots and PF/ZF it reaches. A
+  float or double that Unicorn stored with `fst`/`fstp` (and nothing wrote
+  over afterwards) compares equal where it is a NaN on both sides: random
+  memory operands hold NaNs, the double model propagates the first of two
+  NaN operands where the x87 takes the larger, and QEMU does not quiet the
+  signalling NaNs `fld` loads. All other memory is compared exactly.
 - `funcs` (`gen_funcs.py`): whole game functions (with every function they
-  call) that need no imports, switch tables or indirect calls, run with their
+  call or tail-jump to) that need no imports, switch tables or indirect calls, run with their
   real control flow.
 
 ## Unit tests
@@ -80,12 +221,23 @@ between functions on small synthetic images; it needs no game files or toolchain
 lists game code that breaks the recompiler's design assumptions: functions
 that return through a stack slot other than the one their caller's `call`
 wrote (handled with `rc::return_far` when the function is called directly,
-`stack.py`), functions that read flags on entry, consumers of undefined flags, and
-x87 precision-control changes.
+`stack.py`), functions that read flags on entry and consumers of undefined flags
+(with the flag liveness of `emit.analyze_flags`, so flags read on entry by
+a callee, or its callee, count), and x87 precision-control changes. The
+control words `fldcw`, `fldenv` and `frstor` load are mostly computed (from
+the saved one, or from the arguments of `_control87`), so each function
+that loads one runs under Unicorn from random states with different initial
+precisions; where what it loads depends on the inputs, or is not reached,
+its callers run instead, up to three levels up. Sites still unresolved are
+listed as not known statically (with a precision an `or` before them sets,
+if any).
 
 ## Debugging a failure
 
 The report shows the snippet, the lifted C++ and the initial state of each
-failing case. `DIFFTEST_TRACE=1 build/difftest/difftest <spec>` traces
-Unicorn; a spec file with one test can be cut from `build/difftest/spec_*.txt`
-(the `L` line plus the test's `T` ... `E` lines).
+failing case. `DIFFTEST_TRACE=1 <build dir>/difftest <spec>` traces
+Unicorn; a spec file with one test can be cut from `<build dir>/spec_*.txt`
+(the `L` line plus the test's `T` ... `E` lines). Tracing installs a code
+hook, under which Unicorn loses CF across `rep` string instructions, so a
+traced state can differ where the untraced one passes; for the same reason
+Unicorn's limit counts blocks, not instructions.

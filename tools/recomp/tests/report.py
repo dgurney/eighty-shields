@@ -3,69 +3,11 @@
 from __future__ import annotations
 
 import random
-import re
 import struct
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from .harness import REG_NAMES, Test
-
-# Differences that follow from documented design decisions (see
-# docs/recomp-verification.md). Matched against "<group> | <desc>".
-KNOWN: list[tuple[str, str]] = [
-    (r"^push[dw]?_(cs|ds|es|ss|fs|gs) |^pop[dw]?_(ds|es|ss|fs|gs) ",
-     "segment registers: the lifter uses Windows' flat-model selector values and ignores writes"),
-    (r"^block .*\b(push|pop) (cs|ds|es|ss|fs|gs)\b",
-     "segment registers: the lifter uses Windows' flat-model selector values and ignores writes"),
-    (r"^block .*\benter [0-9A-F]+h,[1-9A-F][0-9A-F]*h", "enter with a nesting level is not translated (lift error, "
-                                                         "traps); only in data decoded as code"),
-    (r"^block (0066902c|10059cec) ", "__chkstk's stack probe `test [ecx],eax`: the compiler drops the unused load, so "
-                                     "probing unmapped memory does not fault (guest stacks are fully committed)"),
-    (r"^block 00676f6c ", "`sal byte ptr [eax+eax],0` (data decoded as code): a zero count does not touch memory in "
-                          "the lifted code, the CPU still reads it"),
-    (r"^block .*\bpushf[dw]? ; pop [a-z]", "EFLAGS pushed and popped into a register (CPU detection); AF is not "
-                                          "modelled"),
-    (r"^block 00672211 ", "`test [eax+esi*4],edx` with edx = 0: the compiler skips the load whose result cannot "
-                          "matter, the CPU faults on the wild address"),
-    (r"^block .*\bfld(pi|l2e|l2t|lg2|ln2)\b", "x87 constants have 64-bit precision on the x87, 53 bits in the "
-                                             "double model"),
-    (r"^(shld|shrd) r16", "shld/shrd with 16-bit operands are not translated (lift error, traps); the game has none"),
-    (r"^enterd_imm16_imm8 ", "enter with a nesting level is not translated (lift error, traps); the game's only "
-                             "instances are data decoded as code"),
-    (r"^function Civ3Conquests.exe:00659350 ",
-     "Cyrix CPU check: reads ZF after div, which is undefined; the lifter's result is the Intel one"),
-    (r"^function jgl.dll:100574c1 ", "CRT exp() entry in the unused exp dispatch table: fscale results beyond the "
-                                     "double exponent range"),
-    (r"^function jgl.dll:100578f0 ", "CRT exp() core: fscale results beyond the double exponent range"),
-    (r"^function jgl.dll:1005cf00 ", "MSVC's Pentium FDIV workaround (_adj_fdiv; inactive on correct CPUs): runs "
-                                     "with 64-bit precision control and takes its operands on the x87 stack"),
-    # x87 modelled with doubles.
-    (r"^(x87 constants|fldpi|fldl2e|fldl2t|fldlg2|fldln2)( |:|$)",
-     "x87 constants have 64-bit precision on the x87, 53 bits in the double model (equal once stored to a double)"),
-    (r"^(fild m64|fild_m64int)", "fild m64 of integers above 2^53: exact on the x87, rounded in the double model"),
-    (r"rounding mode [123] \|", "the double model rounds arithmetic results and float stores to nearest; the game "
-                              "changes the rounding control only around fistp (_ftol) and frndint (floor/ceil)"),
-    (r"precision control 64", "64-bit precision control is not modelled (the runtime warns); the game sets it only "
-                              "inside floor()/ceil() around exact operations"),
-    (r"special values|exponent range", "x87 registers have a 15-bit exponent: results outside the double range "
-                                       "overflow, underflow or lose subnormal bits in the double model"),
-    (r"^CRT exp\(\) core", "f2xm1 is approximated with pow(2, x) - 1 in double precision; the x87 result differs in "
-                           "the last bit for about 0.5% of arguments"),
-    (r"^(fsin|fcos|fptan|fsincos|fpatan|fyl2x|fyl2xp1|f2xm1)( |:|$)",
-     "transcendental functions are computed with libm in double precision; the x87 keeps 64-bit results"),
-    (r"^block .*\b(fprem1?|fsin|fcos|fptan|fsincos|fpatan|fyl2x|fyl2xp1|f2xm1|fscale|fxtract)\b",
-     "the block uses an x87 instruction QEMU emulates inexactly (single instructions are checked against the "
-     "host CPU in the forms and x87 suites)"),
-    (r"^(fprem|fprem1) \|", "fprem/fprem1 always compute the complete remainder; the x87 stops after 63 bits of "
-                                "exponent with C2=1, and the CRT loops until C2 clears (see the loop tests)"),
-]
-
-
-def known_reason(t: Test) -> str | None:
-    s = f"{t.group} | {t.desc}"
-    for pat, why in KNOWN:
-        if re.search(pat, s):
-            return why
-    return None
+from .known import KNOWN, Known
 
 
 def regenerate_state(t: Test, index: int, seed: int):
@@ -89,50 +31,96 @@ def state_str(st) -> str:
     return s
 
 
-def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, args, path: str) -> int:
-    fails: dict[int, list[str]] = defaultdict(list)
-    ucbad: dict[int, list[str]] = defaultdict(list)
-    res: dict[int, tuple[int, int, int, int]] = {}  # passed, failed, both trapped, Unicorn disagreed with the CPU
+def compared_nothing(t: Test, r: tuple[int, ...]) -> bool:
+    """No state of the test was compared: every one was inconclusive or
+    trapped on both sides (which checks only the kind of trap, unless the
+    test expects one)."""
+    p, f, z, _, _, k = r
+    return p + f + k + (z if t.traps else 0) == 0
+
+
+def parse(out: list[str]):
+    """Driver output: failing-state, known-difference-state and
+    not-compared-state lines by test, and per test (passed, failed, trapped
+    on both sides, inconclusive, Unicorn disagreed with the CPU, known
+    difference)."""
+    lines: dict[str, dict[int, list[str]]] = {tag: defaultdict(list) for tag in "FDZ"}
+    res: dict[int, tuple[int, ...]] = {}
     for line in out:
         p = line.split(" ", 3)
-        if p[0] == "F":
-            fails[int(p[1], 16)].append(line)
-        elif p[0] == "U":
-            ucbad[int(p[1], 16)].append(line)
+        if p[0] in lines:
+            lines[p[0]][int(p[1], 16)].append(line)
         elif p[0] == "R":
             q = line.split()
-            res[int(q[1], 16)] = tuple(int(v, 16) for v in q[2:6])
+            res[int(q[1], 16)] = tuple(int(v, 16) for v in q[2:8])
+    return lines["F"], lines["D"], lines["Z"], res
+
+
+def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, args, path: str,
+          warnings: tuple[Counter, list[tuple[str, list[Test]]]]) -> int:
+    """Writes the report; returns the exit status."""
+    fails, diffs, skipped, res = parse(out)
+    expected_warnings, unexpected_warnings = warnings
     missing = [t for t in tests if t.tid not in res]
 
-    suites = defaultdict(lambda: [0, 0, 0, 0, 0])  # tests, failing tests, states, failing states, both trapped
+    # tests, failing tests, tests that compared nothing, compared states, failing states, known differences,
+    # trapped, inconclusive
+    suites = defaultdict(lambda: [0] * 8)
     groups_fail: dict[tuple, list[Test]] = defaultdict(list)
+    groups_none: dict[tuple, list[Test]] = defaultdict(list)
+    groups_known: dict[tuple, list[Test]] = defaultdict(list)
     groups_all: dict[tuple, int] = defaultdict(int)
+    known_states: dict[Known, int] = defaultdict(int)
     uc_groups: dict[tuple, int] = defaultdict(int)
     for t in tests:
-        p, f, z, u = res.get(t.tid, (0, 0, 0, 0))
+        r = res.get(t.tid, (0,) * 6)
+        p, f, z, i, u, k = r
         s = suites[t.suite]
         s[0] += 1
-        s[2] += p + f
-        s[3] += f
-        s[4] += z
-        groups_all[(t.suite, t.group)] += 1
+        s[3] += p + f + k
+        s[4] += f
+        s[5] += k
+        s[6] += z
+        s[7] += i
+        key = (t.suite, t.group)
+        groups_all[key] += 1
         if u:
-            uc_groups[(t.suite, t.group)] += u
+            uc_groups[key] += u
+        if k:
+            known_states[t.known] += k
+        # Each test on its own: a state that differs beyond its known
+        # difference fails it, whatever its group shows otherwise.
         if f or t.tid not in res:
             s[1] += 1
-            groups_fail[(t.suite, t.group)].append(t)
-    unexpected = {k: v for k, v in groups_fail.items() if known_reason(v[0]) is None}
-    known = {k: v for k, v in groups_fail.items() if known_reason(v[0]) is not None}
+            groups_fail[key].append(t)
+        elif compared_nothing(t, r):
+            s[1] += 1
+            s[2] += 1
+            groups_none[key].append(t)
+        elif k:
+            groups_known[key].append(t)
 
-    summary = [f"seed {args.seed}, {args.states} random initial states per test (24 or 32 for some variants)", "",
-               f"{'suite':8} {'tests':>8} {'failing':>8} {'states':>10} {'failing':>9} {'both trap':>10}"]
-    tot = [0, 0, 0, 0, 0]
-    for name in sorted(suites):
-        s = suites[name]
-        tot = [a + b for a, b in zip(tot, s)]
-        summary.append(f"{name:8} {s[0]:8} {s[1]:8} {s[2]:10} {s[3]:9} {s[4]:10}")
-    summary.append(f"{'total':8} {tot[0]:8} {tot[1]:8} {tot[2]:10} {tot[3]:9} {tot[4]:10}")
-    summary.append("")
+    # In the default run, a known difference that shows up in more states
+    # than recorded is a regression, and one that no longer shows up is a
+    # stale entry (entries recorded with 0 only occur in larger runs).
+    miscounted = []
+    if args.default_run:
+        for kn in KNOWN:
+            n = known_states.get(kn, 0)
+            if n > kn.states or (n == 0 and kn.states and not args.filter):
+                miscounted.append((kn, n))
+
+    summary = [f"seed {args.seed}, {args.states} random initial states per test (24 or 32 for some variants; "
+               "functions: 24, and up to 72 more until one is compared)", "",
+               f"{'':8} {'tests':>26}   {'states':>53}",
+               f"{'suite':8} {'all':>8} {'failing':>8} {'no state':>8}   {'compared':>10} {'failing':>9} "
+               f"{'known':>9} {'trapped':>9} {'inconcl.':>12}"]
+    tot = [sum(col) for col in zip(*suites.values())]
+    for name, s in sorted(suites.items()) + [("total", tot)]:
+        summary.append(f"{name:8} {s[0]:8} {s[1]:8} {s[2]:8}   {s[3]:10} {s[4]:9} {s[5]:9} {s[6]:9} {s[7]:12}")
+    summary += ["", "no state: tests that compared no state (they fail); known: compared states that differ only "
+                "as a known", "difference allows; trapped: states that trapped the same way on both sides, so only "
+                "the kind of", "trap was compared; inconclusive: states that compared nothing", ""]
     forms_lines = []
     if "forms" in info:
         fobj, forms = info["forms"]
@@ -147,46 +135,103 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
             forms_lines.append(f"{reason}:")
             forms_lines.append("    " + ", ".join(f"{g} ({c})" for g, c in sorted(uniq.items(), key=lambda x: -x[1])))
         summary.append("")
+    untested_lines = []
+    if info.get("funcs"):
+        # A function without a test of its own is tested only if a test that ran contains it as a callee.
+        reached = {k for t in tests if t.tid in res for k in t.functions}
+        untested = {k: why for k, why in info["funcs"].items() if k not in reached}
+        summary.append(f"functions without a test of their own: {len(info['funcs'])}; in the call tree of a "
+                       f"tested function: {len(info['funcs']) - len(untested)}; not tested: {len(untested)}")
+        if untested:
+            summary.append("  not tested: " + ", ".join(f"{why} ({n})" for why, n in
+                                                        sorted(Counter(untested.values()).items())))
+            untested_lines.append("functions not tested:")
+            untested_lines += [f"    {exe}:{va:08x}: {why}" for (exe, va), why in sorted(untested.items())]
+        summary.append("")
+    summary.append("lifter warnings: " + (", ".join(f"{why} ({n})" for why, n in sorted(expected_warnings.items()))
+                                          or "none") + f"; unexpected: {len(unexpected_warnings)}")
+    for w, users in unexpected_warnings[:20]:
+        summary.append(f"  unexpected lifter warning: {w}" + (f" (in {len(users)} tests, such as [{users[0].suite}] "
+                                                               f"{users[0].group} | {users[0].desc})" if users else ""))
+    if len(unexpected_warnings) > 20:
+        summary.append(f"  ... {len(unexpected_warnings) - 20} more")
+    summary.append("")
     if missing:
         summary.append(f"tests without a result (driver crash?): {len(missing)}")
-    summary.append(f"failing groups: {len(unexpected)} unexpected, {len(known)} known differences")
+    for kn, n in miscounted:
+        summary.append(f"known difference in {n} states, recorded {kn.states} for the default run "
+                       f"(known.py): {kn.pattern}")
+    summary.append(f"failing groups: {len(groups_fail)}, groups with known differences: {len(groups_known)} "
+                   f"({sum(known_states.values())} states), groups that compared no state: {len(groups_none)}")
 
-    lines = ["# Recompiler differential test report", ""] + summary + [""] + forms_lines + [""]
+    lines = ["# Recompiler differential test report", ""] + summary + [""] + forms_lines + [""] + untested_lines + [""]
     w = lines.append
-    for (suite, g), ts in sorted(known.items()):
-        w(f"known: [{suite}] {g}: {len(ts)}/{groups_all[(suite, g)]} tests -- {known_reason(ts[0])}")
+    for (suite, g), ts in sorted(groups_known.items()):
+        n = sum(res[t.tid][5] for t in ts)
+        w(f"known: [{suite}] {g}: {len(ts)}/{groups_all[(suite, g)]} tests, {n} states -- {ts[0].known.reason}")
     w("")
+    if unexpected_warnings:
+        w("## unexpected lifter warnings")
+        for wl, users in unexpected_warnings:
+            w(f"  {wl}")
+            for t in users[:3]:
+                w(f"    test {t.tid}: [{t.suite}] {t.group} | {t.desc}")
+        w("")
     if uc_groups:
         w("Unicorn (QEMU) disagrees with the host CPU (states; the host CPU is the reference):")
         for (suite, g), n in sorted(uc_groups.items()):
             w(f"  [{suite}] {g}: {n}")
         w("")
-    detail = sorted(unexpected.items(), key=lambda kv: (-len(kv[1]), kv[0]))
-    if args.all_failures:
-        detail += sorted(known.items())
-    for (suite, g), ts in detail:
-        w(f"## [{suite}] {g}: {len(ts)}/{groups_all[(suite, g)]} tests fail")
-        for t in ts[:3]:
-            p, f, z, u = res.get(t.tid, (0, 0, 0, 0))
-            w(f"### test {t.tid}: {t.desc}  ({f} of {p + f} states)")
-            w("    snippet @%08x:" % t.snip.entry)
-            for line in t.snip.lines:
-                w("      " + line)
-            for fl in fails.get(t.tid, [])[:args.max_print]:
-                q = fl.split(" ", 3)
-                idx = int(q[2], 16)
-                w(f"    state {idx}:{q[3]}")
-                w("      in: " + state_str(regenerate_state(t, idx, args.seed)))
+
+    def snippet(t: Test):
+        w("    snippet @%08x:" % t.snip.entry)
+        for line in t.snip.lines:
+            w("      " + line)
+
+    def lifted(t: Test):
         w("    lifted:")
-        for line in funcs.get(ts[0].snip.entry, "").splitlines():
+        for line in funcs.get(t.snip.entry, "").splitlines():
             w("      " + line)
         w("")
+
+    detail = [("fail", kv) for kv in sorted(groups_fail.items(), key=lambda kv: (-len(kv[1]), kv[0]))]
+    if args.all_failures:
+        detail += [("known", kv) for kv in sorted(groups_known.items())]
+    for what, ((suite, g), ts) in detail:
+        verb = "fail" if what == "fail" else "differ as known"
+        w(f"## [{suite}] {g}: {len(ts)}/{groups_all[(suite, g)]} tests {verb}")
+        for t in ts[:3]:
+            p, f, _, _, _, k = res.get(t.tid, (0,) * 6)
+            w(f"### test {t.tid}: {t.desc}  ({f} failing and {k} known-difference states of {p + f + k})")
+            if t.known:
+                w(f"    known difference: {t.known.reason}")
+            snippet(t)
+            for fl in fails.get(t.tid, [])[:args.max_print] + diffs.get(t.tid, [])[:args.max_print]:
+                q = fl.split(" ", 3)
+                idx = int(q[2], 16)
+                w(f"    state {idx}{' (known)' if fl[0] == 'D' else ''}:{q[3]}")
+                w("      in: " + state_str(regenerate_state(t, idx, args.seed)))
+        lifted(ts[0])
+    none = sorted(groups_none.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    for (suite, g), ts in none:
+        w(f"## [{suite}] {g}: {len(ts)}/{groups_all[(suite, g)]} tests compared no state")
+        for t in ts[:3]:
+            _, _, z, i, _, _ = res[t.tid]
+            w(f"### test {t.tid}: {t.desc}  ({z} states trapped on both sides, {i} inconclusive)")
+            snippet(t)
+            for zl in skipped.get(t.tid, [])[:args.max_print]:
+                q = zl.split(" ", 3)
+                idx = int(q[2], 16)
+                w(f"    state {idx}: {q[3]}")
+                w("      in: " + state_str(regenerate_state(t, idx, args.seed)))
+        lifted(ts[0])
     with open(path, "w") as f:
         f.write("\n".join(lines) + "\n")
     print("\n".join(summary))
-    for (suite, g), ts in detail[:40]:
-        print(f"  FAIL [{suite}] {g}: {len(ts)}/{groups_all[(suite, g)]} tests")
-    if len(detail) > 40:
-        print(f"  ... {len(detail) - 40} more")
+    shown = [("FAIL", kv) for what, kv in detail if what == "fail"] + [("NONE", kv) for kv in none]
+    for tag, ((suite, g), ts) in shown[:40]:
+        print(f"  {tag} [{suite}] {g}: {len(ts)}/{groups_all[(suite, g)]} tests")
+    if len(shown) > 40:
+        print(f"  ... {len(shown) - 40} more")
     print(f"report: {path}")
-    return 1 if unexpected or missing else 0
+    return 1 if groups_fail or groups_none or missing or miscounted or unexpected_warnings else 0

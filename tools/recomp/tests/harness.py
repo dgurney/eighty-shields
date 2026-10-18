@@ -12,16 +12,25 @@ driver, and runs every test from many random initial states.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import random
+import re
 import subprocess
 import sys
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+import iced_x86 as ix
 
 from ..cfg import Program
 from ..emit import ModuleInfo, analyze_flags, analyze_returns
 from ..pe import Image, Section
+
+if TYPE_CHECKING:
+    from .known import Known
 
 M32 = 0xFFFFFFFF
 
@@ -42,8 +51,11 @@ REG_NAMES = ["eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"]
 OPT_X87 = 1
 OPT_NAN_ANY = 4
 OPT_NATIVE = 32
-OPT_LIMIT = 64
+OPT_FUNC = 64  # whole functions, whose random states may not end (driver.cpp: what is inconclusive)
 OPT_FP_FILL = 128
+OPT_SMALL_FILL = 256
+OPT_TRAPS = 512  # set from Test.traps
+OPT_NAN_MEM = 1024  # a NaN that Unicorn stored with fst/fstp m32/m64 equals any NaN of that size (driver.cpp)
 
 # x87 status word bits each instruction defines (compared); C0-C3 are
 # undefined after the others.
@@ -54,8 +66,11 @@ SW_C2 = 0x0400
 # EFLAGS bits.
 CF, PF, AF, ZF, SF, DF, OF = 0x1, 0x4, 0x10, 0x40, 0x80, 0x400, 0x800
 FLAG_BIT = {"cf": CF, "pf": PF, "zf": ZF, "sf": SF, "of": OF}
-# Bits compared after pushfd: everything modelled (AF deliberately is not).
-EFLAGS_COMPARED = CF | 0x2 | PF | ZF | SF | DF | OF
+IF, IOPL, NT, AC, ID = 0x200, 0x3000, 0x4000, 0x40000, 0x200000
+# Bits compared after pushfd: all but AF, which is not modelled. Both sides
+# run in user mode, where popfd changes NT, AC and ID (the CPU probes toggle
+# ID and AC) but neither IF nor IOPL.
+EFLAGS_COMPARED = M32 & ~AF
 
 CCS = ["o", "no", "b", "ae", "e", "ne", "be", "a", "s", "ns", "p", "np", "l", "ge", "le", "g"]
 CC_FLAGS = {
@@ -192,6 +207,16 @@ class Test:
     nstates: int | None = None
     native: bytes | None = None  # x87 instruction bytes for the native oracle (OPT_NATIVE)
     sw_mask: int = 0  # x87 status word bits compared
+    traps: bool = False  # every state traps (#DE): states that trap the same way on both sides count as compared
+    reserve: int = 0  # further states, run only while no state has been compared
+    reserve_gen: StateGen | None = None  # makes the reserve states instead of `gen`
+    known: "Known | None" = None  # the known difference this test may show (known.match)
+    # Whole functions: the label of the return address the function must
+    # return to (a state that returns elsewhere in Unicorn is inconclusive).
+    ret_label: str = ""
+    # Whole functions: (module, entry) of every game function the test's code
+    # contains, the called one and its callees and tail-jump targets.
+    functions: tuple[tuple[str, int], ...] = ()
     tid: int = -1
 
 
@@ -217,6 +242,16 @@ def flags_mask(undef: set[str]) -> int:
 
 
 # --------------------------------------------------------- build and run
+
+
+def default_build_dir(root: str, name: str) -> str:
+    """Where a checkout's tester builds by default: in the user's cache
+    directory, outside the checkout (whose build/ is CMake's), one per
+    checkout so that worktrees do not share objects or specs."""
+    cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    root = os.path.realpath(root)
+    tag = hashlib.sha256(root.encode()).hexdigest()[:8]
+    return os.path.join(cache, "civ3-difftest", f"{os.path.basename(root)}-{tag}", name)
 
 
 class Build:
@@ -277,6 +312,7 @@ class Build:
             # A callee snippet's entry is its named label (which need not be
             # its first byte).
             s.entry = addr[s.name] if s.name else addr[s.label]
+        self.symbols = addr
         return open(binf, "rb").read()
 
     # -- lifting
@@ -295,16 +331,20 @@ class Build:
         for e in entries:
             prog.functions[e] = prog.build_function(e)
         mod = ModuleInfo(prog, "dt")
-        warnings: list[str] = []
+        # The same diagnostics the game build writes to *_warnings.txt.
+        warnings = list(prog.warnings) + [f"{fn.entry:08x}: {r}" for fn in prog.functions.values()
+                                          for r in fn.trap_reasons]
         lifters = analyze_flags(prog, mod, warnings)
         analyze_returns(prog, warnings)
         out = {}
-        self.lift_warnings = warnings
         for e in entries:
             fl = lifters[e]
             out[e] = fl.lift()
-            self.lift_warnings += fl.warnings
+            warnings += fl.warnings
+        self.lift_warnings = warnings
+        self.lifters = lifters
         self.prog = prog
+        self.img = img
         return out
 
     # -- compilation
@@ -312,11 +352,8 @@ class Build:
     def compile(self, code_bin: bytes, funcs: dict[int, str]) -> str:
         """Compiles the lifted functions and the driver; returns the executable."""
         entries = sorted(funcs)
-        hdr = os.path.join(self.dir, "dt_funcs.h")
-        with open(hdr, "w") as f:
-            f.write("#pragma once\n#include \"rc/guest.h\"\n\n")
-            for e in entries:
-                f.write(f"void dt_{e:08x}(rc::Cpu& c);\n")
+        self.write_if_changed(os.path.join(self.dir, "dt_funcs.h"), "#pragma once\n#include \"rc/guest.h\"\n\n" +
+                              "".join(f"void dt_{e:08x}(rc::Cpu& c);\n" for e in entries))
         nparts = max(1, min(64, len(entries) // 400))
         parts: list[list[int]] = [[] for _ in range(nparts)]
         for k, e in enumerate(entries):
@@ -340,30 +377,30 @@ class Build:
         jobs.append((os.path.join(os.path.dirname(__file__), "driver.cpp"), drv_flags))
         for name in ("cpu.cpp", "log.cpp"):
             jobs.append((os.path.join(rt, "src", name), ["-std=c++20", "-O2", "-ffp-contract=off"] + inc))
-        guest_h = os.path.join(rt, "include", "rc", "guest.h")
-
-        def build(job):
-            src, flags = job
-            obj = os.path.join(self.dir, os.path.basename(src) + ".o")
-            stamp = obj + ".flags"
-            key = " ".join([self.cxx] + flags)
-            deps = [src, guest_h]
-            if (os.path.exists(obj) and os.path.exists(stamp) and open(stamp).read() == key
-                    and all(os.path.getmtime(d) <= os.path.getmtime(obj) for d in deps)):
-                return obj
-            self.sh([self.cxx] + flags + ["-c", src, "-o", obj])
-            with open(stamp, "w") as f:
-                f.write(key)
-            return obj
-
         with ThreadPoolExecutor(self.jobs) as ex:
-            objs = list(ex.map(build, jobs))
+            objs = [obj for obj, _ in ex.map(lambda job: self.compile_object(*job), jobs)]
         exe = os.path.join(self.dir, "difftest")
         self.sh([self.cxx, "-o", exe] + objs + ["-L", self.uc_lib, "-l:libunicorn.so.2",
                                                 f"-Wl,-rpath,{self.uc_lib}", "-lpthread", "-lm"])
         with open(os.path.join(self.dir, "code.bin"), "wb") as f:
             f.write(code_bin)
         return exe
+
+    def compile_object(self, src: str, flags: list[str]) -> tuple[str, bool]:
+        """Compiles `src` unless its object is newer than it and every header
+        it included (the compiler's dependency file), with the same flags.
+        Returns the object and whether it was compiled."""
+        obj = os.path.join(self.dir, os.path.basename(src) + ".o")
+        stamp, depfile = obj + ".flags", obj + ".d"
+        key = " ".join([self.cxx] + flags)
+        if os.path.exists(obj) and os.path.exists(stamp) and os.path.exists(depfile) and open(stamp).read() == key:
+            deps = open(depfile).read().replace("\\\n", " ").split(":", 1)[1].split()
+            if all(os.path.exists(d) and os.path.getmtime(d) <= os.path.getmtime(obj) for d in deps):
+                return obj, False
+        self.sh([self.cxx] + flags + ["-MMD", "-MF", depfile, "-c", src, "-o", obj])
+        with open(stamp, "w") as f:
+            f.write(key)
+        return obj, True
 
     @staticmethod
     def write_if_changed(path: str, text: str) -> str:
@@ -382,11 +419,14 @@ class Build:
         return " ".join(parts)
 
     def write_spec(self, path: str, tests: list[Test], nstates: int, seed: int):
+        from . import templates as T  # these import this module
+        from .known import spec_lines
+
         with open(path, "w") as f:
             f.write(self.layout_line() + "\n")
             for t in tests:
                 rng = random.Random(f"{seed}:{t.suite}:{t.group}:{t.desc}")
-                f.write(f"T {t.tid:x} {t.snip.entry:x} {t.opts:x}\n")
+                f.write(f"T {t.tid:x} {t.snip.entry:x} {t.opts | (OPT_TRAPS if t.traps else 0):x}\n")
                 for a, m in sorted(t.masks.items()):
                     if m != M32:
                         f.write(f"K {a:x} {m:x}\n")
@@ -396,8 +436,17 @@ class Build:
                     f.write(f"N {t.native.hex()}\n")
                 if t.sw_mask:
                     f.write(f"C {t.sw_mask:x}\n")
-                for _ in range(t.nstates or nstates):
-                    st = t.gen.make(rng)
+                if t.ret_label:
+                    # After popfd and the shifted stack (templates.save_esp), the
+                    # call pushes the return address at ESP0 - ESP_SHIFT.
+                    f.write(f"Y {self.symbols[t.ret_label]:x} {ESP0 - T.ESP_SHIFT:x}\n")
+                if t.known:
+                    f.write("".join(line + "\n" for line in spec_lines(t.known.allow)))
+                n = t.nstates or nstates
+                for k in range(n + t.reserve):
+                    if k == n:
+                        f.write("V\n")
+                    st = (t.reserve_gen if k >= n and t.reserve_gen else t.gen).make(rng)
                     vals = [st.seed] + st.regs + [st.eflags]
                     f.write("S " + " ".join(f"{v & 0xFFFFFFFFFFFFFFFF:x}" for v in vals) + "\n")
                     if st.x87 is not None:
@@ -427,3 +476,62 @@ class Build:
             for lines in ex.map(one, range(len(shards))):
                 out += lines
         return out
+
+
+# ------------------------------------------------------- lifter warnings
+
+_FLAG_WARNING = re.compile(r"^([0-9a-f]{8}): ([0-9a-f]{8}): (?:reads flag (\w+) after call \(assumed false\)|"
+                           r"flag (\w+) live out of block after call/div)$")
+_LIFT_ERROR = re.compile(r"^([0-9a-f]{8}): lift error at [0-9a-f]{8}: ")
+
+
+def check_warnings(prog: Program, warnings: list[str],
+                   tests: list[Test]) -> tuple[Counter, list[tuple[str, list[Test]]]]:
+    """Splits the lifter's warnings into expected ones (counted by kind) and
+    the others, each with the tests whose code it is in. Expected are flags
+    read after a `div`, which leaves them undefined (the tests mask them, and
+    the lifter's choice is free), and lift errors in tests whose known
+    difference allows the trap they cause. Anything else (flags read after a
+    call, traps, CFG warnings) means the lifted code is not what the test
+    meant to check."""
+    from .known import STATUS  # known imports this module
+
+    by_entry: dict[int, list[Test]] = defaultdict(list)
+    for t in tests:
+        for s in dict.fromkeys([t.snip] + t.snip.deps):
+            by_entry[s.entry].append(t)
+    expected: Counter = Counter()
+    unexpected = []
+    for w in warnings:
+        m = _FLAG_WARNING.match(w)
+        if m and _flag_provider(prog, int(m.group(1), 16), int(m.group(2), 16), m.group(3) or m.group(4),
+                                m.group(4) is not None) in ("div", "idiv"):
+            expected["flag read after div (undefined)"] += 1
+            continue
+        m = _LIFT_ERROR.match(w)
+        users = by_entry.get(int(w[:8], 16), []) if re.match(r"^[0-9a-f]{8}:", w) else []
+        if m and users and all(t.known and t.known.allow.kinds & STATUS for t in users):
+            expected["lift error, allowed as a known difference"] += 1
+            continue
+        unexpected.append((w, users))
+    return expected, unexpected
+
+
+def _flag_provider(prog: Program, entry: int, ip: int, flag: str, inclusive: bool) -> str | None:
+    """Mnemonic of the instruction that last set `flag` (or was a call)
+    before `ip` (up to and including it if `inclusive`) in its block: the
+    lifter tracks flag providers per block."""
+    bit = getattr(ix.RflagsBits, flag.upper())
+    for b in prog.functions[entry].blocks.values():
+        if not any(ins.ip == ip for ins in b.insns):
+            continue
+        provider = None
+        for ins in b.insns:
+            if ins.ip == ip and not inclusive:
+                break
+            if ins.i.flow_control in (ix.FlowControl.CALL, ix.FlowControl.INDIRECT_CALL) or ins.i.rflags_modified & bit:
+                provider = ins.mn
+            if ins.ip == ip:
+                break
+        return provider
+    return None

@@ -8,8 +8,8 @@ from __future__ import annotations
 import random
 
 from . import templates as T
-from .harness import (ABS, CCS, CC_FLAGS, DATA, DATA_SIZE, EAX, EBX, ECX, EDI, EDX, ESI, ESP0, M32, SLOT_FLAGS,
-                      StateGen, Snippet, Test, hb)
+from .harness import (ABS, AC, AF, CCS, CC_FLAGS, DATA, DATA_SIZE, EAX, EBX, ECX, EDI, EDX, ESI, ESP0, ID, IF, IOPL,
+                      M32, NT, SLOT_FLAGS, StateGen, Snippet, Test, hb)
 from .isa import MemOp, undefined_flags
 from .values import c_div, c_ptr, c_reg, c_reg_part, c_string
 
@@ -26,22 +26,23 @@ class Edge:
         self.tests: list[Test] = []
         self.cc_cursor = 0
 
-    def add(self, snip, group, desc, gen, masks=None, gpr=None, opts=0, nstates=None):
-        self.tests.append(Test(snip, "edge", group, desc, gen, dict(masks or {}), dict(gpr or {}), opts, nstates))
+    def add(self, snip, group, desc, gen, masks=None, gpr=None, opts=0, nstates=None, traps=False):
+        self.tests.append(Test(snip, "edge", group, desc, gen, dict(masks or {}), dict(gpr or {}), opts, nstates,
+                               traps=traps))
 
     def flags(self, group: str, code: list[str], cons=(), undef: set[str] = frozenset(), df=False, gpr=None,
-              all_branches=False, esp=False, nstates=None):
+              all_branches=False, esp=False, nstates=None, traps=False):
         """Flag observation templates around `code`."""
         undef = set(undef)
         gen = StateGen(list(cons), df=df)
         desc = " ; ".join(c.split("#")[0].strip() for c in code)
         snip, masks = T.t_setcc(code, undef, esp)
-        self.add(snip, group, desc + " | setcc", gen, masks, gpr, nstates=nstates)
+        self.add(snip, group, desc + " | setcc", gen, masks, gpr, nstates=nstates, traps=traps)
         snip, masks = T.t_successor(code, undef, esp)
-        self.add(snip, group, desc + " | successor", gen, masks, gpr, nstates=nstates)
+        self.add(snip, group, desc + " | successor", gen, masks, gpr, nstates=nstates, traps=traps)
         if "cf" not in undef:
             for s in T.t_carry(code, esp):
-                self.add(s, group, desc + " | carry", gen, gpr=gpr, nstates=nstates)
+                self.add(s, group, desc + " | carry", gen, gpr=gpr, nstates=nstates, traps=traps)
         if all_branches:
             ccs = CCS
         else:
@@ -50,7 +51,7 @@ class Edge:
         for cc in ccs:
             if CC_FLAGS[cc] & undef:
                 continue
-            self.add(T.t_branch(code, cc, esp), group, desc + f" | j{cc}", gen, gpr=gpr, nstates=24)
+            self.add(T.t_branch(code, cc, esp), group, desc + f" | j{cc}", gen, gpr=gpr, nstates=24, traps=traps)
 
     # ------------------------------------------------------------ cases
 
@@ -120,7 +121,7 @@ class Edge:
                 for n, d in ((1 << (2 * bits - 1), 1 << bits) if op == "div" else (-(1 << (2 * bits - 1)), -1),
                              (5, 0)):
                     self.flags(f"{op} r/m{bits} faults", [f"{op} {reg}"], [self.dividend(bits, n, dreg, d)],
-                               undef=undef, nstates=4)
+                               undef=undef, nstates=4, traps=True)
         # cdq/cbw/cwde/cwd
         for op in ("cdq", "cbw", "cwde", "cwd"):
             self.flags("sign extension", [op], [edge_regs])
@@ -334,8 +335,7 @@ class Edge:
                 self.flags(f"binary r/m{bits}", [f"{op} {r}, {imm}"])
 
     def control(self):
-        """Loops, jecxz, calls through every form, ret n, switch tables and
-        callees that return results in the flags."""
+        """Loops, jecxz, calls through every form, ret n and switch tables."""
         for op in ("loop", "loope", "loopne", "jecxz"):
             t, d = T.label("t"), T.label("d")
             pre = ["cmp eax, ebx"] if op in ("loope", "loopne") else []
@@ -351,7 +351,6 @@ class Edge:
         # sides run; they are not tests themselves.
         stub = stub_snippet(["add eax, 0x11", "ret"])
         stub2 = stub_snippet(["add eax, ebx", "ret 8"])
-        flag_stub = stub_snippet(["cmp eax, ebx", "ret"])  # returns its result in the flags
         calls = [
             ([f"call {stub_label(stub)}"], StateGen()),
             (["push 1", "push 2", f"call {stub_label(stub2)}"], StateGen()),
@@ -364,50 +363,6 @@ class Edge:
             snip = Snippet(["popfd"] + T.save_esp(True) + code + T.restore_esp(True) + ["ret"])
             snip.deps = [stub, stub2]
             self.add(snip, "call", " ; ".join(code), gen, nstates=16)
-        for cc in CCS:
-            t, d = T.label("t"), T.label("d")
-            lines = ["popfd", f"call {stub_label(flag_stub)}", f"j{cc} {t}", f"mov byte ptr [{hb(SLOT_FLAGS)}], 1",
-                     f"jmp {d}", f"{t}:", f"mov byte ptr [{hb(SLOT_FLAGS)}], 2", f"{d}:", "ret"]
-            snip = Snippet(lines)
-            snip.deps = [flag_stub]
-            self.add(snip, "flags returned by a callee", f"call cmp-stub ; j{cc}", StateGen(), nstates=24)
-        # Flags set before a call and read at the callee's entry (MSVC's
-        # __chkesp after `cmp esi, esp`), and flags returned by one callee and
-        # read at the entry of the next (the CRT's _fload_withFB followed by
-        # its _trandisp helpers).
-        reader = stub_snippet([f"jne {stub_label_next()}", "mov ecx, 1", "ret", f"{stub_label_cur()}:", "mov ecx, 2",
-                               "ret"])
-        def equalish(rng, st):
-            if rng.random() < 0.5:
-                st.regs[EBX] = st.regs[EAX] = rng.choice((0, st.regs[EAX]))
-
-        for prod in ("cmp eax, ebx", "test eax, eax", "sub eax, ebx", "stc"):
-            snip = Snippet(["popfd"] + T.save_esp(True) + [prod, f"call {stub_label(reader)}"] + T.restore_esp(True)
-                           + ["ret"])
-            snip.deps = [reader]
-            self.add(snip, "flags read at callee entry", f"{prod} ; call jne-stub", StateGen([equalish]),
-                     nstates=32)
-        snip = Snippet(["popfd"] + T.save_esp(True) + [f"call {stub_label(flag_stub)}", f"call {stub_label(reader)}"]
-                       + T.restore_esp(True) + ["ret"])
-        snip.deps = [flag_stub, reader]
-        self.add(snip, "flags read at callee entry", "call cmp-stub ; call jne-stub", StateGen([equalish]),
-                 nstates=32)
-        # A reader that calls itself with flags set in another block.
-        rec = stub_snippet([])
-        done, inner = stub_label_next(), stub_label_next()
-        rec.lines += [f"jne {done}", "inc ecx", "dec edi", f"jz {done}", "cmp ecx, edx", f"jmp {inner}", f"{inner}:",
-                      f"call {stub_label(rec)}", f"{done}:", "ret"]
-
-        def depth(rng, st):
-            st.regs[EDI] = rng.randint(1, 6)
-            if rng.random() < 0.5:
-                st.regs[EDX] = (st.regs[ECX] + rng.randint(1, 4)) & M32
-
-        snip = Snippet(["popfd"] + T.save_esp(True) + ["cmp eax, ebx", f"call {stub_label(rec)}"]
-                       + T.restore_esp(True) + ["ret"])
-        snip.deps = [rec]
-        self.add(snip, "flags read at callee entry", "cmp eax, ebx ; call recursive jne-stub",
-                 StateGen([equalish, depth]), nstates=32)
         # ret n
         for n in (0, 4, 8, 0x10):
             lines = ["popfd", f"ret {n}"] if n else ["popfd", "ret"]
@@ -637,12 +592,173 @@ class Edge:
         self.add(top(outer, [mid, plain, helper]), "far return", "ret after a tail jump to the caller's caller",
                  StateGen([odd]))
 
+    def flag_passing(self):
+        """Flags passed between functions in c.rflags (emit.analyze_flags):
+        returned by a callee, also through its tail jumps, and read on entry
+        by a callee, also through tail jumps, conditional tail jumps and
+        functions that pass them on without writing them."""
+        flag_stub = stub_snippet(["cmp eax, ebx", "ret"])  # returns its result in the flags
+
+        def compare_edges(rng, st):
+            """eax and ebx equal (ZF) in half the states, and in a quarter
+            such that `cmp eax, ebx` overflows (OF), which random values
+            rarely do, either way round (CF clear or set)."""
+            r = rng.random()
+            if r < 0.5:
+                st.regs[EBX] = st.regs[EAX] = rng.choice((0, st.regs[EAX]))
+            elif r < 0.75:
+                neg, pos = 0x80000000 | rng.getrandbits(8), 0x40000000 | rng.getrandbits(24)
+                st.regs[EAX], st.regs[EBX] = (neg, pos) if rng.random() < 0.5 else (pos, neg)
+
+        def call_and_branch(callee: Snippet, cc: str) -> list[str]:
+            t, d = T.label("t"), T.label("d")
+            return ["popfd", f"call {stub_label(callee)}", f"j{cc} {t}", f"mov byte ptr [{hb(SLOT_FLAGS)}], 1",
+                    f"jmp {d}", f"{t}:", f"mov byte ptr [{hb(SLOT_FLAGS)}], 2", f"{d}:", "ret"]
+
+        for cc in CCS:
+            snip = Snippet(call_and_branch(flag_stub, cc))
+            snip.deps = [flag_stub]
+            self.add(snip, "flags returned by a callee", f"call cmp-stub ; j{cc}", StateGen(), nstates=24)
+        # The callee reaches a flag-returning stub through a tail jump, a
+        # chain of two, or a conditional tail jump whose other path returns
+        # flags of its own: every function on the way must return flags.
+        # The stubs are not called directly anywhere, so only the tail jumps
+        # make them return flags. `inc` leaves CF alone, so its stub returns
+        # the CF that the jump to it passed in.
+        tail_stub = stub_snippet(["cmp eax, ebx", "ret"])
+        inc_stub = stub_snippet(["inc ecx", "ret"])
+        to_stub = stub_snippet([f"jmp {stub_label(tail_stub)}"])
+        via = stub_snippet(["mov ecx, 5", f"jmp {stub_label(tail_stub)}"])
+        chain = stub_snippet([f"jmp {stub_label(to_stub)}"])
+        cond = stub_snippet(["test edx, 1", f"jnz {stub_label(tail_stub)}", "cmp ebx, eax", "ret"])
+        partial = stub_snippet(["cmp eax, ebx", f"jmp {stub_label(inc_stub)}"])
+        for name, deps in (("jmp cmp-stub", [to_stub, tail_stub]), ("mov ; jmp cmp-stub", [via, tail_stub]),
+                           ("jmp (jmp cmp-stub)", [chain, to_stub, tail_stub]),
+                           ("test ; jnz cmp-stub ; cmp ; ret", [cond, tail_stub]),
+                           ("cmp ; jmp inc-stub", [partial, inc_stub])):
+            for cc in CCS:
+                snip = Snippet(call_and_branch(deps[0], cc))
+                snip.deps = deps
+                self.add(snip, "flags returned through a tail jump", f"call ({name}) ; j{cc}",
+                         StateGen([compare_edges]), nstates=24)
+
+        # Flags set before a call and read at the callee's entry (MSVC's
+        # __chkesp after `cmp esi, esp`), and flags returned by one callee and
+        # read at the entry of the next (the CRT's _fload_withFB followed by
+        # its _trandisp helpers).
+        jne_reader = stub_snippet([f"jne {stub_label_next()}", "mov ecx, 1", "ret", f"{stub_label_cur()}:",
+                                   "mov ecx, 2", "ret"])
+        # Reads every modelled flag, so that a conditional tail jump, which
+        # is taken only for some values of the flags, leaves others to check.
+        set_reader = stub_snippet(["setb cl", "sete ch", "sets dl", "seto dh", "setp bl", "ret"])
+        # These pass the flags on to the reader without writing them, so they
+        # read them on entry too (analyze_flags' fixed point). They are laid
+        # out before the reader, so analyze_flags visits them before it knows
+        # what the reader reads, and has to come back to them.
+        mid_call = stub_snippet(["mov esi, 1", f"call {stub_label(set_reader)}", "ret"])
+        mid_tail = stub_snippet(["lea esi, [esi+1]", f"jmp {stub_label(set_reader)}"])
+        mid_cc = stub_snippet([f"jae {stub_label(set_reader)}", "mov ecx, 3", "ret"])
+        mid_two = stub_snippet(["mov edi, esi", f"call {stub_label(mid_call)}", "ret"])
+        mids = [mid_two, mid_call, mid_tail, mid_cc]
+
+        def calls(code: list[str]) -> list[str]:
+            return ["popfd"] + T.save_esp(True) + code + T.restore_esp(True) + ["ret"]
+
+        def add(group: str, lines: list[str], deps: list[Snippet], desc: str):
+            snip = Snippet(lines)
+            snip.deps = deps
+            self.add(snip, group, desc, StateGen([compare_edges]), nstates=32)
+
+        prods = ("cmp eax, ebx", "test eax, eax", "sub eax, ebx", "stc")
+        for prod in prods:
+            add("flags read at callee entry", calls([prod, f"call {stub_label(jne_reader)}"]), [jne_reader],
+                f"{prod} ; call jne-stub")
+            add("flags read at callee entry", calls([prod, f"call {stub_label(set_reader)}"]),
+                mids + [set_reader], f"{prod} ; call setcc-stub")
+        add("flags read at callee entry", calls([f"call {stub_label(flag_stub)}", f"call {stub_label(jne_reader)}"]),
+            [flag_stub, jne_reader], "call cmp-stub ; call jne-stub")
+        add("flags read at callee entry", calls([f"call {stub_label(flag_stub)}", f"call {stub_label(set_reader)}"]),
+            [flag_stub] + mids + [set_reader], "call cmp-stub ; call setcc-stub")
+        # A reader that calls itself with flags set in another block.
+        rec = stub_snippet([])
+        done, inner = stub_label_next(), stub_label_next()
+        rec.lines += [f"jne {done}", "inc ecx", "dec edi", f"jz {done}", "cmp ecx, edx", f"jmp {inner}", f"{inner}:",
+                      f"call {stub_label(rec)}", f"{done}:", "ret"]
+
+        def depth(rng, st):
+            st.regs[EDI] = rng.randint(1, 6)
+            if rng.random() < 0.5:
+                st.regs[EDX] = (st.regs[ECX] + rng.randint(1, 4)) & M32
+
+        snip = Snippet(calls(["cmp eax, ebx", f"call {stub_label(rec)}"]))
+        snip.deps = [rec]
+        self.add(snip, "flags read at callee entry", "cmp eax, ebx ; call recursive jne-stub",
+                 StateGen([compare_edges, depth]), nstates=32)
+        # The same through a tail jump, and through conditional tail jumps.
+        # Only the setcc stub follows jne and je, which leave it the flags
+        # other than ZF to check. After `test`, CF and OF are clear, so jb
+        # and jo would never jump.
+        for prod in ("cmp eax, ebx", "test eax, eax"):
+            ccs = ("b", "ae", "l", "ge", "o", "no") if prod.startswith("cmp") else ("ae", "l", "ge", "s", "ns", "no")
+            for reader, rname in ((jne_reader, "jne-stub"), (set_reader, "setcc-stub")):
+                deps = [reader] if reader is jne_reader else mids + [reader]
+                add("flags read at tail-jump target", ["popfd", prod, f"jmp {stub_label(reader)}"], deps,
+                    f"{prod} ; jmp {rname}")
+                for cc in ccs if reader is jne_reader else ccs + ("ne", "e"):
+                    add("flags read at tail-jump target",
+                        ["popfd", prod, f"j{cc} {stub_label(reader)}", "mov ecx, 3", "ret"], deps,
+                        f"{prod} ; j{cc} {rname}")
+        # Through functions that do not write the flags they pass on.
+        for prod in prods:
+            for mid, name in ((mid_call, "mov ; call setcc-stub"), (mid_tail, "lea ; jmp setcc-stub"),
+                              (mid_cc, "jae setcc-stub"), (mid_two, "mov ; call (mov ; call setcc-stub)")):
+                add("flags read on entry by a callee's callee", calls([prod, f"call {stub_label(mid)}"]),
+                    mids + [set_reader], f"{prod} ; call ({name})")
+            add("flags read on entry by a callee's callee", ["popfd", prod, f"jmp {stub_label(mid_call)}"],
+                mids + [set_reader], f"{prod} ; jmp (mov ; call setcc-stub)")
+
     def generate(self) -> list[Test]:
         for f in (self.shifts, self.double_shifts, self.muldiv, self.bits, self.strings, self.atomics,
                   self.high_bytes, self.extensions, self.lea, self.flag_ops, self.lazy_flags, self.misc,
-                  self.control, self.nonlocal_jumps, self.far_returns):
+                  self.control, self.flag_passing, self.nonlocal_jumps, self.far_returns, self.wild_memory,
+                  self.system_flags):
             f()
         return self.tests
+
+    def wild_memory(self):
+        """Accesses anywhere in the address space: the driver maps such pages
+        on demand on both sides, so these states are compared, not trapped.
+        An access at 0xfffffffe wraps around to page 0."""
+        anywhere = [c_reg(EBX, lambda rng: rng.getrandbits(32)), c_reg(ECX, lambda rng: rng.getrandbits(32))]
+        for code in (["mov eax, dword ptr [ebx]"], ["mov dword ptr [ebx], ecx"], ["add dword ptr [ebx+0x7ffffff0], ecx"],
+                     ["mov eax, dword ptr [ebx+ecx*4]", "mov dword ptr [ecx], eax"], ["mov eax, dword ptr [0]"],
+                     ["mov eax, dword ptr [0xfffffffe]"], ["mov dword ptr [0xfffffffe], ecx"],
+                     ["mov word ptr [0xffffffff], cx"], ["xor eax, eax", "mov ecx, dword ptr [eax+ebx]"]):
+            self.add(T.t_plain(code), "wild memory", " ; ".join(code), StateGen(anywhere))
+
+    def system_flags(self):
+        """EFLAGS beyond the arithmetic flags, as user mode has them: popfd
+        changes NT, AC and ID but leaves IF set and IOPL 0. The game's CPU
+        probes toggle ID (cpuid present) and AC (486 or later)."""
+        # pushfd leaves EFLAGS, with the unmodelled AF, in the slot below
+        # the shifted stack (templates.save_esp).
+        slot = {ESP0 + 4 - T.ESP_SHIFT - 4: M32 & ~AF}
+        for v in (0x2, IF, IOPL, NT, AC, ID, AC | ID, IF | IOPL | NT | AC | ID, M32 & ~0x100, M32 & ~0x100 & ~IF):
+            # TF (0x100) would single-step.
+            for code in ([f"push {v:#x}", "popfd"], [f"push {v:#x}", "popfd", "add eax, ebx"],
+                         [f"push {v:#x}", "popfd", "cmp eax, ebx", "pushfd", "pop ecx"]):
+                self.system_flag_test(code, slot)
+            self.system_flag_test([f"mov ax, {v & 0xFFFF:#x}", "push ax", "popf"], {})
+        for bit in (ID, AC):
+            probe = ["pushfd", "pop eax", "mov ecx, eax", f"xor eax, {bit:#x}", "push eax", "popfd", "pushfd",
+                     "pop eax", "xor eax, ecx"]
+            self.system_flag_test(probe, slot)
+            self.system_flag_test(probe + ["push ecx", "popfd"], slot)
+
+    def system_flag_test(self, code: list[str], masks: dict[int, int]):
+        snip, m = T.t_setcc(code, set(), True)
+        # Registers that received EFLAGS hold the initial state's random AF.
+        self.add(snip, "system flags", " ; ".join(code), StateGen(), {**m, **masks}, {EAX: M32 & ~AF, ECX: M32 & ~AF})
 
 
 def stub_label(s: Snippet) -> str:
