@@ -97,8 +97,10 @@ first stack arguments and the object in `ecx` the shape of element ranges,
 with a step that most element sizes divide. Functions the wrapper cannot call (code that pops its
 return address, loads `esp` from memory or returns through another stack
 slot, mostly case labels and epilogues found by the code-pointer scan), and
-two whose loops no random state ends (`gen_funcs.NEEDS_RELATED_INPUTS`), are
-only tested as callees; the summary counts them.
+two whose loops no random state ends (`gen_funcs.NEEDS_RELATED_INPUTS`), have
+no test of their own. They are tested only if they are in the call tree of a
+tested function, which few are: the summary counts those that are not tested
+at all, and the report lists them.
 
 ## Known differences
 

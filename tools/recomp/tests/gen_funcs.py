@@ -14,7 +14,6 @@ compared afterwards.
 from __future__ import annotations
 
 import random
-from collections import Counter
 
 import iced_x86 as ix
 
@@ -255,9 +254,9 @@ def pointer_regs(rng, st):
             st.regs[r] = DATA + rng.randrange(0x400, DATA_SIZE - 0x400) & ~3
 
 
-def generate(game_dir: str, rng: random.Random, n: int) -> tuple[list[Test], Counter]:
-    """The tests, and how many sampled functions were not called because of
-    each entry problem."""
+def generate(game_dir: str, rng: random.Random, n: int) -> tuple[list[Test], dict[tuple[str, int], str]]:
+    """The tests, and why each sampled function without a test of its own
+    has none (it may still be in the call tree of a tested one)."""
     funcs = collect(game_dir)
     copies: dict[tuple, Snippet] = {}
 
@@ -272,15 +271,16 @@ def generate(game_dir: str, rng: random.Random, n: int) -> tuple[list[Test], Cou
         return seen
 
     tests = []
-    skipped: Counter = Counter()
+    untested: dict[tuple[str, int], str] = {}
     keys = sorted(funcs)
     for key in rng.sample(keys, min(n, len(keys))):
         why = funcs[key][5] or ("needs related inputs" if key in NEEDS_RELATED_INPUTS else None)
         if why:
-            skipped[why] += 1  # still tested as a callee
+            untested[key] = why
             continue
         cl = closure(key)
         if len(cl) > MAX_CLOSURE:
+            untested[key] = f"calls more than {MAX_CLOSURE} functions"
             continue
         deps = []
         for k in cl:
@@ -309,5 +309,6 @@ def generate(game_dir: str, rng: random.Random, n: int) -> tuple[list[Test], Cou
         reserve = gen if related else StateGen([pointer_regs, globals_init(init),
                                                 element_range(RANGE_STEP, 1, 2, end=8, dest=3)], x87=x87, df=False)
         tests.append(Test(snip, "funcs", f"function {exe}:{va:08x}", f"call {exe}:{va:08x} ({len(cl)} functions)",
-                          gen, {}, {}, opts, 24, reserve=72, reserve_gen=reserve, ret_label=ret))
-    return tests, skipped
+                          gen, {}, {}, opts, 24, reserve=72, reserve_gen=reserve, ret_label=ret,
+                          functions=tuple(cl)))
+    return tests, untested

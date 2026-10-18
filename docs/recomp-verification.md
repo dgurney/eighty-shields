@@ -78,7 +78,7 @@ runs everything in about two minutes on eight cores.
 | sweep | every lifted integer instruction, all sizes and operand kinds, repeated/overlapping registers | 9,998 | 417,670 | 794 |
 | x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 2,538 | 72,764 | 0 |
 | blocks | real game basic blocks (4,000 sampled per default run) | 5,384 | 172,255 | 33 |
-| funcs | whole game functions with their callees and tail-jump targets (1,916 of the 1,981 that qualify; the other 65 only as callees) | 1,916 | 44,524 | 1,472 |
+| funcs | whole game functions with their callees and tail-jump targets (1,916 of the 1,981 that qualify; 2 of the other 65 run as callees, 63 are not tested) | 1,916 | 44,524 | 1,472 |
 | total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,927 | 2,003,605 | 2,595 |
 
 "Not compared" counts states that trapped the same way on both sides
@@ -229,11 +229,17 @@ functions whose call trees (callees and tail-jump targets) need no imports,
 switch tables or indirect calls, copied byte for byte with their callees and
 run with their real control flow
 (loops, flags across blocks, x87 code with the globals' real initial values).
-65 of them are only run as callees: 63 cannot be called from the test
+65 of them have no test of their own: 63 cannot be called from the test
 wrapper (they pop their return address, load `esp` from memory or return
 through another stack slot: case labels, epilogues and SEH helpers found by
 the code-pointer scan), and 2 loop over tables that no random state ends
-(`gen_funcs.NEEDS_RELATED_INPUTS`). 14 whose loops end only for related
+(`gen_funcs.NEEDS_RELATED_INPUTS`). Only 2 of these 65 (exe 0x4450d0 and
+jgl 0x1005d00e) are in the call tree of a tested function. The other 63 are
+not tested at all: exe 0x4e5552, 0x6592a0, 0x659322, 0x667790, 0x668459,
+0x6685b7, 0x6686f0 and 0x668b29; jgl 0x1004d7cc, 0x1004d98c, 0x1004daf8,
+0x1005258b, 0x10052d30, 0x1005798e and 0x100595be; and 48 fragments of
+jgl's `_adj_fdiv` dispatch table (0x1005d024 to 0x1005d4a2). The summary
+counts them and the report lists them. 14 whose loops end only for related
 arguments (13 over element ranges, and jgl's Huffman table builder) get
 them in every state (`gen_funcs.RELATED_INPUTS`), and the reserve states of
 the others get arguments in the shape of element ranges.

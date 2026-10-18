@@ -135,9 +135,18 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
             forms_lines.append(f"{reason}:")
             forms_lines.append("    " + ", ".join(f"{g} ({c})" for g, c in sorted(uniq.items(), key=lambda x: -x[1])))
         summary.append("")
+    untested_lines = []
     if info.get("funcs"):
-        summary.append("functions not called from the test wrapper (only tested as callees): " +
-                       ", ".join(f"{why} ({n})" for why, n in sorted(info["funcs"].items())))
+        # A function without a test of its own is tested only if a test that ran contains it as a callee.
+        reached = {k for t in tests if t.tid in res for k in t.functions}
+        untested = {k: why for k, why in info["funcs"].items() if k not in reached}
+        summary.append(f"functions without a test of their own: {len(info['funcs'])}; in the call tree of a "
+                       f"tested function: {len(info['funcs']) - len(untested)}; not tested: {len(untested)}")
+        if untested:
+            summary.append("  not tested: " + ", ".join(f"{why} ({n})" for why, n in
+                                                        sorted(Counter(untested.values()).items())))
+            untested_lines.append("functions not tested:")
+            untested_lines += [f"    {exe}:{va:08x}: {why}" for (exe, va), why in sorted(untested.items())]
         summary.append("")
     summary.append("lifter warnings: " + (", ".join(f"{why} ({n})" for why, n in sorted(expected_warnings.items()))
                                           or "none") + f"; unexpected: {len(unexpected_warnings)}")
@@ -155,7 +164,7 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     summary.append(f"failing groups: {len(groups_fail)}, groups with known differences: {len(groups_known)} "
                    f"({sum(known_states.values())} states), groups that compared no state: {len(groups_none)}")
 
-    lines = ["# Recompiler differential test report", ""] + summary + [""] + forms_lines + [""]
+    lines = ["# Recompiler differential test report", ""] + summary + [""] + forms_lines + [""] + untested_lines + [""]
     w = lines.append
     for (suite, g), ts in sorted(groups_known.items()):
         n = sum(res[t.tid][5] for t in ts)

@@ -213,6 +213,9 @@ class Test:
     # Whole functions: the label of the return address the function must
     # return to (a state that returns elsewhere in Unicorn is inconclusive).
     ret_label: str = ""
+    # Whole functions: (module, entry) of every game function the test's code
+    # contains, the called one and its callees and tail-jump targets.
+    functions: tuple[tuple[str, int], ...] = ()
     tid: int = -1
 
 
