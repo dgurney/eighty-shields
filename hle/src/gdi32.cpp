@@ -229,10 +229,17 @@ void blit(const Surface& dst, Rect drect, const Surface& src, Rect srect) {
 			if (dst.screen) {
 				const int32_t ty = y + dst.origin_y;
 				if (ty < 0 || ty >= dst.height) continue;
+				// Every frame the game shows goes through here: clip to the
+				// screen once per row, and keep the pixel loops free of
+				// branches so that they vectorise.
 				uint32_t* out = display::screen() + static_cast<size_t>(ty) * display::screen_pitch();
-				for (int32_t x = x0; x < x1; ++x) {
-					const int32_t tx = x + dst.origin_x;
-					if (tx >= 0 && tx < dst.width) out[tx] = pixel(sb, srow, x + off);
+				const int32_t lo = std::max(x0 + off, off - dst.origin_x), hi = std::min(x1 + off, dst.width - dst.origin_x + off);
+				const int32_t shift = dst.origin_x - off; // source x -> screen x
+				if (sb.bpp == 8) {
+					for (int32_t x = lo; x < hi; ++x) out[x + shift] = sb.colors[srow[x]];
+				} else {
+					for (int32_t x = lo; x < hi; ++x)
+						out[x + shift] = rgb555_to_rgb(static_cast<uint16_t>(srow[2 * x] | (srow[2 * x + 1] << 8)));
 				}
 				continue;
 			}
@@ -315,15 +322,15 @@ HLE_API("gdi32", SelectObject, 2) {
 	auto obj = get_object(A(1));
 	if (!dc || !obj) return 0;
 	uint32_t prev = 0;
-	if (auto bmp = std::dynamic_pointer_cast<Bitmap>(obj)) {
+	if (auto bmp = as<Bitmap>(obj)) {
 		if (dc->hwnd) return 0;
 		prev = dc->hbitmap;
 		dc->hbitmap = A(1);
 		dc->bitmap = bmp->bpp >= 8 ? bmp : nullptr;
-	} else if (std::dynamic_pointer_cast<Font>(obj)) {
+	} else if (as<Font>(obj)) {
 		prev = dc->hfont;
 		dc->hfont = A(1);
-	} else if (auto rgn = std::dynamic_pointer_cast<Region>(obj)) {
+	} else if (auto rgn = as<Region>(obj)) {
 		dc->has_clip = true;
 		dc->clip = rgn->rect;
 		return 2; // SIMPLEREGION

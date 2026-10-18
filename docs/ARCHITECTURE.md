@@ -420,6 +420,13 @@ which keep their recompiled tail call.
 - Presentation does not wait for vblank or for frames in flight (remaining
   stalls: `docs/presentation.md`). The game's own timing (timers,
   `timeGetTime`) is untouched.
+- The main menu waits for input by polling `PeekMessage` back to back,
+  hundreds of thousands of times a second, and each poll pumps the host's
+  events. Outside deterministic mode an empty poll for keyboard or mouse
+  input that comes within 100 µs of the previous one first waits up to 1 ms
+  for host events (`pace_empty_poll` in `user32.cpp`), so the menu idles at
+  a few percent of a core instead of a whole one. Loops that work between
+  polls run at full speed.
 - SDL_GPU backend, scaling filters, pacing, settings and the `pshot` test
   command: `docs/presentation.md`.
 

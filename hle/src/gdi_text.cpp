@@ -25,7 +25,6 @@
 #include <map>
 #include <mutex>
 #include <set>
-#include <unordered_map>
 
 namespace hle::gdi {
 
@@ -89,21 +88,24 @@ struct FontImpl {
 	int32_t underline_pos = 0, underline_thickness = 1;
 	// Rendered glyphs, by character and whether they are aliased. FreeType's
 	// glyph caches can't hold them: they load glyphs with no way to embolden
-	// or slant the outline first, which is how bold and italic are made.
-	std::unordered_map<uint16_t, Glyph> glyphs;
+	// or slant the outline first, which is how bold and italic are made. A
+	// flat table, as GetTextExtentPoint32 looks up every character of the
+	// game's labels, many times a frame.
+	std::array<std::unique_ptr<Glyph>, 512> glyphs;
 
 	// GDI draws aliased text on surfaces of 8 bpp or less; elsewhere it
 	// smooths text unless the font's gasp table says not to.
 	const Glyph& glyph(uint8_t ch, bool aliased) {
 		aliased = aliased || !antialias;
-		const uint16_t key = static_cast<uint16_t>(ch | (aliased ? 0x100 : 0));
-		if (auto it = glyphs.find(key); it != glyphs.end()) return it->second;
+		std::unique_ptr<Glyph>& cached = glyphs[ch | (aliased ? 0x100 : 0)];
+		if (cached) return *cached;
 		std::lock_guard lk(g_ft_lock);
 		FTC_ScalerRec scaler{face_id(file), static_cast<FT_UInt>(ppem), static_cast<FT_UInt>(ppem), 1, 0, 0};
 		FT_Size size;
 		if (FTC_Manager_LookupSize(g_cache, &scaler, &size)) rc::fatal("cannot size font %s to %d px", file->c_str(), ppem);
 		const FT_Face face = size->face;
-		Glyph g;
+		cached = std::make_unique<Glyph>();
+		Glyph& g = *cached;
 		const FT_UInt gi = FT_Get_Char_Index(face, cp1252::to_unicode(ch));
 		if (FT_Load_Glyph(face, gi, FT_LOAD_DEFAULT | (aliased ? FT_LOAD_TARGET_MONO : FT_LOAD_TARGET_NORMAL)) == 0) {
 			FT_GlyphSlot slot = face->glyph;
@@ -137,7 +139,7 @@ struct FontImpl {
 				}
 			}
 		}
-		return glyphs.emplace(key, std::move(g)).first->second;
+		return g;
 	}
 
 	// Aliased glyphs keep the smooth ones' advances, so text drawn on 8-bpp

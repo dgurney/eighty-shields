@@ -37,7 +37,8 @@ struct Bitmap : Object {
 	uint32_t stride = 0; // bytes per row
 	std::array<uint32_t, 256> colors{}; // 0x00RRGGBB colour table (<= 8 bpp)
 	~Bitmap() override { gfree(bits); }
-	const char* kind() const override { return "bitmap"; }
+	static constexpr char kKind[] = "bitmap";
+	const char* kind() const override { return kKind; }
 	uint8_t* row(int32_t y) const { return rc::mem() + bits + static_cast<uint32_t>((top_down ? y : height - 1 - y) * static_cast<int64_t>(stride)); }
 };
 
@@ -52,22 +53,26 @@ struct FontImpl; // FreeType-backed rasteriser, see gdi_text.cpp
 struct Font : Object {
 	LogFont lf;
 	std::shared_ptr<FontImpl> impl;
-	const char* kind() const override { return "font"; }
+	static constexpr char kKind[] = "font";
+	const char* kind() const override { return kKind; }
 };
 
 struct Brush : Object {
 	uint32_t color = 0; // COLORREF
-	const char* kind() const override { return "brush"; }
+	static constexpr char kKind[] = "brush";
+	const char* kind() const override { return kKind; }
 };
 
 struct Region : Object {
 	Rect rect;
-	const char* kind() const override { return "region"; }
+	static constexpr char kKind[] = "region";
+	const char* kind() const override { return kKind; }
 };
 
 // Palettes have no effect on the game's 16-bpp display (docs/re/jgl.md 4.4).
 struct Palette : Object {
-	const char* kind() const override { return "palette"; }
+	static constexpr char kKind[] = "palette";
+	const char* kind() const override { return kKind; }
 };
 
 struct DC : Object {
@@ -83,12 +88,19 @@ struct DC : Object {
 	bool paint_clip = false;           // BeginPaint update rectangle
 	Rect paint_rect;
 	int32_t pixel_format = 0;
-	const char* kind() const override { return "dc"; }
+	static constexpr char kKind[] = "dc";
+	const char* kind() const override { return kKind; }
 };
 
 uint32_t new_object(std::shared_ptr<Object> obj);
 std::shared_ptr<Object> get_object(uint32_t h);
-template <class T> std::shared_ptr<T> get(uint32_t h) { return std::dynamic_pointer_cast<T>(get_object(h)); }
+// Checked downcast by kind. Each kind's tag has one address, so this is a
+// pointer comparison; dynamic_cast compares type names on macOS and costs
+// more than many GDI calls themselves.
+template <class T> std::shared_ptr<T> as(const std::shared_ptr<Object>& o) {
+	return o && o->kind() == T::kKind ? std::static_pointer_cast<T>(o) : nullptr;
+}
+template <class T> std::shared_ptr<T> get(uint32_t h) { return as<T>(get_object(h)); }
 
 // The (CS_OWNDC) DC of a window, created on first use.
 uint32_t window_dc(uint32_t hwnd);

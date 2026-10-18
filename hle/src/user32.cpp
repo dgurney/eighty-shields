@@ -633,6 +633,27 @@ void wait_for_input(const rc::Cpu& c, uint32_t tid) {
 	autotest::wait_end();
 }
 
+// The main menu waits for input by polling PeekMessage back to back, about a
+// quarter of a million times a second. Windows makes an empty poll cheap; here
+// each one pumps the host's events and presents, and the loop keeps a core
+// busy. An empty poll for input that comes within kSpinUs of the previous
+// one, so with no work in between, first waits a millisecond for host events.
+// Loops that work between polls are left alone (AI turns poll for other
+// messages anyway). Returns whether a host event arrived, so the caller can
+// look for a message again.
+constexpr uint64_t kSpinUs = 100;
+thread_local uint64_t g_last_empty_poll_us = 0;
+
+bool pace_empty_poll() {
+	if (clock::deterministic() || clock::now_us() - g_last_empty_poll_us >= kSpinUs) return false;
+	SDL_Event ev;
+	if (!SDL_WaitEventTimeout(&ev, 1)) return false;
+	handle_event(ev);
+	pump_host_events();
+	deliver_sent();
+	return true;
+}
+
 } // namespace
 
 // ------------------------------------------------------- public helpers
@@ -909,10 +930,17 @@ HLE_API("user32", PeekMessageA, 5) {
 	deliver_sent();
 	display::present();
 	Msg m;
-	if (!find_message(rc::current_thread_id(), A(1), A(2), A(3), A(4) & PM_REMOVE, &m)) {
+	const uint32_t tid = rc::current_thread_id();
+	const bool input = in_range(WM_KEYDOWN, A(2), A(3)) || in_range(WM_LBUTTONDOWN, A(2), A(3));
+	bool found = find_message(tid, A(1), A(2), A(3), A(4) & PM_REMOVE, &m);
+	if (!found && input && pace_empty_poll()) found = find_message(tid, A(1), A(2), A(3), A(4) & PM_REMOVE, &m);
+	if (!found) {
 		// The main menu waits for input like this, not in WaitMessage, and the
 		// animated end-of-game screens poll keys and mouse separately.
-		if (in_range(WM_KEYDOWN, A(2), A(3)) || in_range(WM_LBUTTONDOWN, A(2), A(3))) autotest::polled(c);
+		if (input) {
+			autotest::polled(c);
+			g_last_empty_poll_us = clock::now_us();
+		}
 		// Polling loops must see time pass for their timers to ever fire.
 		clock::advance_us(100);
 		return 0;
