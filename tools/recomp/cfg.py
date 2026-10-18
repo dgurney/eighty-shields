@@ -107,6 +107,11 @@ class Function:
     calls: set[int]  # direct call targets inside the image
     trap_reasons: list[str] = field(default_factory=list)
     resumes: list[int] = field(default_factory=list)  # resume points (see the module docstring), sorted
+    # The resume points that only exception dispatch enters (__except blocks
+    # and catch continuations, not setjmp returns), and the filters of the
+    # function's scope table, which only _except_handler3 calls; both sorted.
+    eh_resumes: list[int] = field(default_factory=list)
+    eh_filters: list[int] = field(default_factory=list)
 
 
 class Program:
@@ -227,7 +232,8 @@ class Program:
         calls: set[int] = set()
         traps: list[str] = []
         switch_warnings: list[str] = []  # from the last resolution, which saw all the code
-        resumes = set(self._eh_resumes(entry))
+        eh_resumes, eh_filters = self._eh_resumes(entry)
+        resumes = set(eh_resumes)
         leaders |= resumes
         work = [entry, *sorted(resumes)]
         seen = set()
@@ -372,6 +378,8 @@ class Program:
             calls=calls,
             trap_reasons=traps,
             resumes=sorted(r for r in resumes if r in insns),
+            eh_resumes=sorted(r for r in eh_resumes if r in insns),
+            eh_filters=sorted(set(eh_filters)),
         )
 
     def _warn(self, msg: str):
@@ -390,17 +398,17 @@ class Program:
                 and b.i.op0_register == ix.Register.EBP and b.i.op1_kind == ix.OpKind.REGISTER
                 and b.i.op1_register == ix.Register.ESP)
 
-    def _eh_resumes(self, entry: int) -> list[int]:
+    def _eh_resumes(self, entry: int) -> tuple[list[int], list[int]]:
         """The resume points of a function with an MSVC exception frame,
         found from the frame its prologue registers: `push ebp; mov ebp, esp;
         push -1`, then `push scopetable; push _except_handler3` or `push
-        ehstub`, then `mov eax, fs:[0]`."""
+        ehstub`, then `mov eax, fs:[0]`; and the filters of its scope table."""
         p = []
         va = entry
         for _ in range(6):
             ins = self.decode(va)
             if ins is None:
-                return []
+                return [], []
             p.append(ins.i)
             va = ins.next
 
@@ -416,12 +424,12 @@ class Program:
 
         if not (self.has_frame_pointer(entry) and p[2].mnemonic == ix.Mnemonic.PUSH
                 and p[2].op0_kind == ix.OpKind.IMMEDIATE8TO32 and p[2].immediate(0) & 0xFFFFFFFF == 0xFFFFFFFF):
-            return []
+            return [], []
         if push_imm(p[3]) and push_imm(p[4]) and load_fs0(p[5]):
             return self._except_blocks(p[3].immediate(0) & 0xFFFFFFFF)
         if push_imm(p[3]) and load_fs0(p[4]):
-            return self._catch_continuations(entry, p[3].immediate(0) & 0xFFFFFFFF)
-        return []
+            return self._catch_continuations(entry, p[3].immediate(0) & 0xFFFFFFFF), []
+        return [], []
 
     @functools.cached_property
     def _scope_tables(self) -> list[int]:
@@ -429,17 +437,17 @@ class Program:
         return sorted({struct.unpack("<I", m.group(1))[0] for _, data, _ in self._decoders.values()
                        for m in _SEH3_PROLOGUE.finditer(data)})
 
-    def _except_blocks(self, table: int) -> list[int]:
+    def _except_blocks(self, table: int) -> tuple[list[int], list[int]]:
         """The __except blocks in an _except_handler3 scope table, whose
-        entries are {enclosing level, filter, handler}. _except_handler3
-        calls the filter, then calls the handler (the __except block), which
-        never returns: it restores esp and continues in its function. An
-        entry without a filter is a __finally block, which is called and
-        returns. The table has no length; it ends at the first entry that is
-        not one, or at the next table."""
+        entries are {enclosing level, filter, handler}, and their filters.
+        _except_handler3 calls the filter, then calls the handler (the
+        __except block), which never returns: it restores esp and continues
+        in its function. An entry without a filter is a __finally block,
+        which is called and returns. The table has no length; it ends at the
+        first entry that is not one, or at the next table."""
         if not self.img.contains(table):
-            return []
-        out = []
+            return [], []
+        out, filters = [], []
         end = next((t for t in self._scope_tables if t > table), self.img.base + self.img.size)
         k = 0
         while table + 12 * (k + 1) <= end:
@@ -448,8 +456,9 @@ class Program:
                 break
             if filt:
                 out.append(handler)
+                filters.append(filt)
             k += 1
-        return out
+        return out, filters
 
     def _catch_continuations(self, entry: int, stub: int) -> list[int]:
         """Where a function's C++ catch blocks continue it. The frame's

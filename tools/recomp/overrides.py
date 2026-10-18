@@ -201,7 +201,16 @@ def check(prog: Program, overrides: dict[int, Override]):
     cannot keep: it reads and writes the Cpu at its entry and return only.
     A recompiled function that hand-written code calls must likewise take
     and return nothing in the flags and return to its caller. Runs after
-    emit.analyze_flags and emit.analyze_returns."""
+    emit.analyze_flags and emit.analyze_returns.
+
+    A function whose only resume points are __except blocks and catch
+    continuations is accepted, without them: only exception dispatch enters
+    those, and guest exceptions are never dispatched (the HLE traps in
+    RaiseException and RtlUnwind, and a fault traps; docs/ARCHITECTURE.md,
+    "Calls"), so no filter or handler of its __try blocks can run. The
+    hand-written function leaves its __try blocks out, and the recompiled
+    copies of its filters, which _except_handler3 alone calls, stay
+    unreachable. A setjmp return is still refused: longjmp reaches it."""
     owners: dict[int, set[int]] = {}  # instruction -> functions whose CFG has it
     for va, fn in prog.functions.items():
         for b in fn.blocks.values():
@@ -231,12 +240,15 @@ def check(prog: Program, overrides: dict[int, Override]):
             why = "returns through another stack slot than its caller's"
         elif va in prog.return_frames:
             why = "can be left by a callee's return through another stack slot"
-        elif fn.resumes:
+        elif set(fn.resumes) - set(fn.eh_resumes):
             why = "has resume points that non-local jumps enter"
         else:
             # Code of the function that another function's CFG also holds:
-            # that copy would stay recompiled.
-            shared = sorted({f for b in fn.blocks.values() for ins in b.insns for f in owners[ins.ip]} - {va})
+            # that copy would stay recompiled. The filters of its own scope
+            # table may share it (the CRT entry's falls through from its
+            # code), as they stay unreachable, below.
+            shared = sorted({f for b in fn.blocks.values() for ins in b.insns for f in owners[ins.ip]}
+                            - {va} - set(fn.eh_filters))
             if shared:
                 why = f"shares code with {', '.join(f'{f:08x}' for f in shared[:4])}"
         if why:

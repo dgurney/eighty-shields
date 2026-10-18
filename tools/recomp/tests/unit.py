@@ -266,18 +266,20 @@ class ResumePoints(unittest.TestCase):
         self.assertEqual(prog.build_function(TEXT).resumes, [jmp_at])
         self.assertEqual(switch_targets(prog, jmp_at), CASES)
 
-    def cxx_prog(self, catch: bytes) -> Program:
+    @staticmethod
+    def cxx_prog(catch: bytes) -> Program:
         # push ebp; mov ebp, esp; push -1; push STUB; mov eax, fs:[0]; ret. STUB is
-        # mov eax, FUNCINFO; jmp; FUNCINFO has one try block with one catch block.
-        stub, catch_at, cont = TEXT + 0x40, TEXT + 0x50, TEXT + 0x60
+        # mov eax, FUNCINFO; jmp ___CxxFrameHandler; FUNCINFO has one try block
+        # with one catch block.
+        stub, catch_at, cont, frame_handler = TEXT + 0x40, TEXT + 0x50, TEXT + 0x60, TEXT + 0x70
         fi, unwind, trymap, handlers = DATA + 0x20, DATA + 0x40, DATA + 0x50, DATA + 0x70
         return Program(image({
             TEXT: FRAME + b"\x6a\xff\x68" + struct.pack("<I", stub) + b"\x64\xa1\x00\x00\x00\x00\xc3",
-            stub: b"\xb8" + struct.pack("<I", fi) + b"\xe9" + rel32(stub + 5, 5, cont),
-            catch_at: catch, cont: b"\x33\xc0\xc3",
+            stub: b"\xb8" + struct.pack("<I", fi) + b"\xe9" + rel32(stub + 5, 5, frame_handler),
+            catch_at: catch, cont: b"\x33\xc0\xc3", frame_handler: b"\xc3",
             fi: struct.pack("<7I", 0x19930520, 1, unwind, 1, trymap, 0, 0), unwind: struct.pack("<iI", -1, 0),
             trymap: struct.pack("<5I", 0, 0, 1, 1, handlers), handlers: struct.pack("<4I", 0, 0, 0, catch_at)}),
-            metadata())
+            metadata(functions=[{"entry": f"{frame_handler:x}", "name": "___CxxFrameHandler"}]))
 
     def test_catch_continuation(self):
         # The catch block is mov eax, CONT; ret. CONT is not reachable from the entry.
@@ -434,6 +436,47 @@ class Overrides(unittest.TestCase):
         prog = Program(image({TEXT: FRAME + call(TEXT + 3, SETJMP) + b"\x5d\xc3", SETJMP: b"\x33\xc0\xc3"}),
                        metadata(functions=[{"entry": f"{SETJMP:x}", "name": "__setjmp3"}]))
         self.refused(prog, TEXT, "has resume points that non-local jumps enter")
+
+    def test_except_blocks(self):
+        # The SEH prologue, nop, ret, with an __except block (ret) whose
+        # filter is the function's own ret, as the CRT entry's filter follows
+        # its call to exit: only exception dispatch, which never happens,
+        # enters the block or calls the filter.
+        filt, exc, table = TEXT + 22, TEXT + 0x60, DATA + 0x20
+        prog = Program(image({TEXT: seh_prologue(table) + b"\x90\xc3", exc: b"\xc3", TEXT + 0x7f: b"\xc3",
+                              table: struct.pack("<iII", -1, filt, exc)}), metadata())
+        code = emitted(prog, override(TEXT))
+        self.assertEqual((prog.functions[TEXT].resumes, prog.functions[TEXT].eh_filters), ([exc], [filt]))
+        self.assertIn("void ut_helper(rc::Cpu& c); // hand-written", code)
+        self.assertNotIn("void ut_helper(rc::Cpu& c) {", code)
+        self.assertNotIn(f"L_{exc:08x}", code)
+        # The filter keeps its recompiled copy, which nothing calls.
+        self.assertIn(f"void ut_{filt:08x}(rc::Cpu& c) {{", code)
+
+    def test_except_block_and_setjmp(self):
+        # The same with a call to setjmp, whose return longjmp can resume.
+        exc, table = TEXT + 0x60, DATA + 0x20
+        prog = Program(image({TEXT: seh_prologue(table) + call(TEXT + 21, SETJMP) + b"\xc3", exc: b"\xc3",
+                              SETJMP: b"\x33\xc0\xc3", TEXT + 0x7f: b"\xc3",
+                              table: struct.pack("<iII", -1, TEXT + 0x7f, exc)}),
+                       metadata(functions=[{"entry": f"{SETJMP:x}", "name": "__setjmp3"}]))
+        self.refused(prog, TEXT, "has resume points that non-local jumps enter")
+
+    def test_catch_continuation(self):
+        prog = ResumePoints.cxx_prog(b"\xb8" + struct.pack("<I", TEXT + 0x60) + b"\xc3")
+        code = emitted(prog, override(TEXT))
+        self.assertEqual(prog.functions[TEXT].eh_resumes, [TEXT + 0x60])
+        self.assertNotIn("void ut_helper(rc::Cpu& c) {", code)
+
+    def test_filter_of_another_function(self):
+        # Code shared with the filter of another function's scope table is
+        # shared as any other: call OTHER; call HELPER; ret, and OTHER's
+        # filter is HELPER's ret.
+        exc, table = TEXT + 0x60, DATA + 0x20
+        prog = Program(image({TEXT: call(TEXT, OTHER) + call(TEXT + 5, HELPER) + b"\xc3", HELPER: b"\x90\xc3",
+                              OTHER: seh_prologue(table) + b"\xc3", exc: b"\xc3", TEXT + 0x7f: b"\xc3",
+                              table: struct.pack("<iII", -1, HELPER + 1, exc)}), metadata())
+        self.refused(prog, HELPER, f"shares code with {HELPER + 1:08x}")
 
     def test_shared_code(self):
         # call HELPER; call MID; ret: OTHER jumps into the middle of HELPER (nop; ret).

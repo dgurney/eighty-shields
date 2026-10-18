@@ -279,8 +279,14 @@ The recompiler refuses (with an error) an override that a function which
 only reads and writes the `Cpu` at its entry and return cannot implement:
 one that reads flags on entry or returns a result in them (`analyze_flags`),
 returns through another stack slot or can be left by a callee that does
-(`analyze_returns`), has resume points, or shares code with another
-function's CFG, which would keep a recompiled copy of it.
+(`analyze_returns`), has resume points that `longjmp` enters (`setjmp`
+returns), or shares code with another function's CFG, which would keep a
+recompiled copy of it. Resume points that only exception dispatch enters
+(`__except` blocks and catch continuations) do not count, nor does code
+shared with the filters of the function's own scope table: guest
+exceptions are never dispatched ("Calls" above), so none of them can
+run, and the hand-written function leaves its `__try` blocks out. The
+recompiled copies of those filters stay, unreachable.
 
 Configuring with `-DCIV3_OVERRIDES=OFF` builds every function from the
 recompiled code, without `civ3/`: the reference that a golden-master
