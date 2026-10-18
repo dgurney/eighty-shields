@@ -74,19 +74,19 @@ runs everything in about two minutes on eight cores.
 | Suite | What | Tests | States compared | Not compared |
 |---|---|---|---|---|
 | forms | every instruction form in the discovered code of both binaries, up to 6 of the game's encodings each | 19,669 | 681,265 | 143 |
-| edge | hand-written edge cases | 16,422 | 615,127 | 153 |
+| edge | hand-written edge cases | 16,512 | 619,431 | 153 |
 | sweep | every lifted integer instruction, all sizes and operand kinds, repeated/overlapping registers | 9,998 | 417,670 | 794 |
-| x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 2,538 | 72,764 | 0 |
-| blocks | real game basic blocks (4,000 sampled per default run) | 5,384 | 172,255 | 33 |
-| funcs | whole game functions with their callees and tail-jump targets (1,916 of the 1,981 that qualify; 2 of the other 65 run as callees, 63 are not tested) | 1,916 | 44,524 | 1,472 |
-| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 55,927 | 2,003,605 | 2,595 |
+| x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment | 2,593 | 75,404 | 0 |
+| blocks | real game basic blocks (4,000 sampled per default run) | 5,423 | 173,516 | 20 |
+| funcs | whole game functions with their callees and tail-jump targets (1,916 of the 1,977 that qualify; 2 of the other 61 run as callees, 59 are not tested) | 1,916 | 44,525 | 1,471 |
+| total | default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer for branch variants) | 56,111 | 2,011,811 | 2,581 |
 
 "Not compared" counts states that trapped the same way on both sides
-(2,105, such as the #DE cases) or were inconclusive (490, all in funcs).
-Every test compares at least one state. Of the compared states, 8,389
+(2,091, such as the #DE cases) or were inconclusive (490, all in funcs).
+Every test compares at least one state. Of the compared states, 8,383
 differ within a known difference's bound (`known.py`): 6,624 are the
 untranslated `shld`/`shrd r16` in the sweep, 1,715 x87 values held as
-doubles in the x87 and forms suites, and 50 in five game functions (the
+doubles in the x87 and forms suites, and 44 in five game functions (the
 Cyrix check, two parts of jgl's CRT `exp()` and the FDIV workaround, see
 below).
 
@@ -234,20 +234,20 @@ checks with ARM64's code paths too.
 **Game code** (`gen_blocks.py`, `gen_funcs.py`): straight-line runs of real
 basic blocks (absolute operands relocated, base registers pointed into
 memory filled with a mix of pointers and random values, the block's own
-conditional branch as the final consumer), and whole functions: the 1,981
+conditional branch as the final consumer), and whole functions: the 1,977
 functions whose call trees (callees and tail-jump targets) need no imports,
 switch tables or indirect calls, copied byte for byte with their callees and
 run with their real control flow
 (loops, flags across blocks, x87 code with the globals' real initial values).
-65 of them have no test of their own: 63 cannot be called from the test
+61 of them have no test of their own: 59 cannot be called from the test
 wrapper (they pop their return address, load `esp` from memory or return
 through another stack slot: case labels, epilogues and SEH helpers found by
 the code-pointer scan), and 2 loop over tables that no random state ends
-(`gen_funcs.NEEDS_RELATED_INPUTS`). Only 2 of these 65 (exe 0x4450d0 and
-jgl 0x1005d00e) are in the call tree of a tested function. The other 63 are
-not tested at all: exe 0x4e5552, 0x6592a0, 0x659322, 0x667790, 0x668459,
-0x6685b7, 0x6686f0 and 0x668b29; jgl 0x1004d7cc, 0x1004d98c, 0x1004daf8,
-0x1005258b, 0x10052d30, 0x1005798e and 0x100595be; and 48 fragments of
+(`gen_funcs.NEEDS_RELATED_INPUTS`). Only 2 of these 61 (exe 0x4450d0 and
+jgl 0x1005d00e) are in the call tree of a tested function. The other 59 are
+not tested at all: exe 0x4e5552, 0x667790, 0x668459, 0x6685b7 and 0x6686f0;
+jgl 0x1004d7cc, 0x1004d98c, 0x1004daf8, 0x1005258b, 0x10052d30 and
+0x1005798e; and 48 fragments of
 jgl's `_adj_fdiv` dispatch table (0x1005d024 to 0x1005d4a2). The summary
 counts them and the report lists them. 14 whose loops end only for related
 arguments (13 over element ranges, and jgl's Huffman table builder) get
@@ -509,7 +509,9 @@ turns without a trap.
     which carried on after the call (`fld1; faddp; ...`) with esp 4 bytes
     too high and a different x87 stack. The stack-depth analysis of
     `tests/assumptions.py` moved into the recompiler (`stack.py`, which the
-    check now uses too, with the same results). A `ret` of a directly called
+    check now uses too; since fix 22 it follows every path, and also lists
+    the infeasible paths described under "Game code and the design
+    assumptions"). A `ret` of a directly called
     function at a known depth other than its entry's becomes
     `rc::return_far`, which throws `rc::Return` to the running call whose
     return address is in the popped slot; the calls that can own that slot

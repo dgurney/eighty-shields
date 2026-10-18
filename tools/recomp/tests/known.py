@@ -79,7 +79,7 @@ KNOWN: list[Known] = [
     Known(r"^function Civ3Conquests\.exe:00659350 \|",
           "Cyrix CPU check: reads ZF after div, which is undefined; the lifter's result is the Intel one", ANY, 24),
     Known(r"^function jgl\.dll:100574c1 \|", "CRT exp() entry in the unused exp dispatch table: fscale results "
-          "beyond the double exponent range", ANY, 9),
+          "beyond the double exponent range", ANY, 3),
     Known(r"^function jgl\.dll:100578f0 \|", "CRT exp() core: fscale results beyond the double exponent range",
           ANY, 4),
     Known(r"^function jgl\.dll:(1005cf00|1005d6f1) \|", "MSVC's Pentium FDIV workaround (_adj_fdiv, and 1005d6f1, "

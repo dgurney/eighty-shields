@@ -143,7 +143,7 @@ def entry_problem(fn, ch: Checker) -> str | None:
             if i.op_count == 2 and i.op0_kind == ix.OpKind.REGISTER and i.op0_register == ix.Register.ESP \
                     and i.op1_kind == ix.OpKind.MEMORY or ins.mn == "pop" and i.op0_register == ix.Register.ESP:
                 return "loads esp from memory"
-            esp, ebp = (None, None) if ch.is_chkstk_call(i) else ch.step(i, esp, ebp)
+            esp, ebp = (None, None) if ch.depths.is_chkstk_call(i) else ch.depths.step(i, ins.mn, esp, ebp)
             if esp is not None and esp > 0:
                 return "pops its return address"
         for t in b.succs:

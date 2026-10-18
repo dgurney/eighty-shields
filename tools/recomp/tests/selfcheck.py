@@ -15,6 +15,7 @@ from __future__ import annotations
 import contextlib
 import os
 import random
+import re
 import struct
 import sys
 import time
@@ -23,7 +24,7 @@ from unittest import mock
 
 import iced_x86 as ix
 
-from ..cfg import Program
+from ..cfg import Program, RecompileError
 from ..emit import analyze_flags
 from ..lift import FLAGS, FunctionLifter
 from . import harness, templates as T
@@ -74,11 +75,13 @@ def x87_test(code: list[str], desc: str, rc: int, values: list[float], allow: Al
 
 
 def nan_test(code: list[str], desc: str, nan_mem: bool) -> Test:
-    """The difference of two NaNs: the double model propagates the first, the
-    x87 the one with the larger significand."""
+    """A signalling NaN loaded with fld m32: the x87 (and the lifted code)
+    quiets it, QEMU keeps it signalling, also when it stores it again (as in
+    game block 100496ee)."""
     def f(rng, st):
-        st.write(M1, (0x7FC00001).to_bytes(4, "little") + (0x7FC00002).to_bytes(4, "little"))
-    return Test(T.t_plain([f"fld dword ptr [{hb(M1)}]", f"fsub dword ptr [{hb(M1 + 4)}]"] + code), "self", "nan", desc,
+        st.write(M1 + 32, (0x7F800010).to_bytes(4, "little"))
+    return Test(T.t_plain([f"fld dword ptr [{hb(M1 + 32)}]"] + code), "self",
+                "nan", desc,
                 StateGen([f], x87=x87_fixed(0, [])), opts=OPT_X87 | (OPT_NAN_MEM if nan_mem else 0), nstates=4)
 
 
@@ -205,15 +208,20 @@ def report(ok: bool, what: str, detail: object = "") -> int:
 
 def check_lift_warnings(b: Build) -> int:
     """Flags read after div and lift errors a known difference allows are
-    expected; flags read after an indirect call and other lift errors fail
-    the run."""
+    expected; other lift errors fail the run, and flags read after an
+    indirect call are a recompiler error."""
     cases = [
         ("flags read after div", T.t_setcc(["div ebx"], {"cf", "pf", "zf", "sf", "of"})[0], None, True),
         ("shld r16, its trap allowed", T.t_plain(["shld ax, bx, 3"]), Known("", "", Allow(STATUS), 0), True),
         ("shld r16, no allowance", T.t_plain(["shld ax, bx, 3"]), None, False),
-        ("flags read after an indirect call", T.t_plain(["call ebx", "sete al"]), None, False),
     ]
     bad = 0
+    snip = T.t_plain(["call ebx", "sete al"])
+    try:
+        b.lift(b.assemble([snip]), [snip])
+        bad += report(False, "flags read after an indirect call", "lifted without a recompiler error")
+    except RecompileError as e:
+        bad += report(True, "flags read after an indirect call", e)
     for what, snip, kn, ok in cases:
         t = Test(snip, "self", "warnings", what, StateGen())
         t.known = kn
@@ -278,14 +286,17 @@ def planted_flag_bugs():
         ("flag returns not passed on to tail-jump targets",
          mock.patch.object(harness, "analyze_flags", flag_returns_not_through_tails),
          {"flags returned through a tail jump": 78}),
+        # The recompiler also warns: the flags it now takes as undefined
+        # after a call are passed into a function that reads them.
         ("entry flags not passed on through calls", mock.patch.object(FunctionLifter, "flag_rw", calls_read_no_flags),
-         {"flags read on entry by a callee's callee": 12, "flags read at callee entry": 2}),
+         {"flags read on entry by a callee's callee": 12, "flags read at callee entry": 3}, "passes flag .* after call"),
     ]
 
 
 def check_flag_passing(b: Build) -> int:
     """The flag-passing edge cases pass, and fail (in the groups and numbers
-    of tests expected) with each of the bugs of planted_flag_bugs."""
+    of tests expected, with the lifter warnings expected) with each of the
+    bugs of planted_flag_bugs."""
     edge = Edge(random.Random(1))
     edge.flag_passing()
     tests = edge.tests
@@ -294,7 +305,7 @@ def check_flag_passing(b: Build) -> int:
     snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
     code_bin = b.assemble(snippets)
     bad = 0
-    for name, patch, want in [("no bug", contextlib.nullcontext(), {})] + planted_flag_bugs():
+    for name, patch, want, *warns in [("no bug", contextlib.nullcontext(), {})] + planted_flag_bugs():
         with patch:
             funcs = b.lift(code_bin, snippets)
         _, unexpected = check_warnings(b.prog, b.lift_warnings, tests)
@@ -303,8 +314,10 @@ def check_flag_passing(b: Build) -> int:
         for t in tests:
             got[t.group] += res[t.tid][1] > 0
         got = {g: n for g, n in got.items() if n}
-        bad += report(got == want and not unexpected, f"flag passing, {name}",
-                      f"failing tests {got} (expected {want}), unexpected lifter warnings {len(unexpected)}")
+        warned = all(re.search(warns[0], w) for w, _ in unexpected) and bool(unexpected) if warns else not unexpected
+        bad += report(got == want and warned, f"flag passing, {name}",
+                      f"failing tests {got} (expected {want}), unexpected lifter warnings "
+                      f"{[w for w, _ in unexpected]}")
     return bad
 
 
