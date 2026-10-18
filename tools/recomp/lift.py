@@ -1379,7 +1379,7 @@ class FunctionLifter:
 
         def memf():
             if mbits == 32:
-                return f"(double)rdf32(m, {ea})"
+                return f"rc::ldf32(m, {ea})"
             if mbits == 64:
                 return f"rdf64(m, {ea})"
             if mbits == 80:
@@ -1413,7 +1413,8 @@ class FunctionLifter:
             return
         if mn == "fld":
             if ea is not None:
-                return self.w(f"rc::fpush(c, {memf()});")
+                src = f"rc::ldf64(m, {ea})" if mbits == 64 else memf()
+                return self.w(f"rc::fpush(c, {src});")
             return self.w(f"{{ const double v = FST({st(0)}); rc::fpush(c, v); }}")
         if mn == "fild":
             return self.w(f"rc::fpush(c, {memi()});")
@@ -1488,22 +1489,18 @@ class FunctionLifter:
             s = st(1) if i.op_count == 2 else (st(0) if i.op_count == 1 else 1)
             return self.w(f"{{ const double v = FST(0); FST(0) = FST({s}); FST({s}) = v; }}")
         simple = {
-            "fchs": "FST(0) = -FST(0);", "fabs": "FST(0) = std::fabs(FST(0));",
+            "fchs": "FST(0) = -FST(0);", "fabs": "FST(0) = rc::fabs_x87(FST(0));",
             "fsqrt": "FST(0) = rc::fprec(c, std::sqrt(FST(0)));", "fsin": "rc::fsin(c);",
             "fcos": "rc::fcos(c);", "frndint": "FST(0) = rc::fround(c, FST(0));",
-            # pow() matches the x87 in the CRT's exp() (f2xm1; fld1; faddp) more
-            # often than exp2() does.
-            "f2xm1": "FST(0) = std::pow(2.0, FST(0)) - 1.0;",
+            "f2xm1": "rc::f2xm1(c);",
             "fld1": "rc::fpush(c, 1.0);", "fldz": "rc::fpush(c, 0.0);",
             "fldpi": "rc::fpush(c, 3.141592653589793238);",
             "fldl2e": "rc::fpush(c, 1.4426950408889634074);",
             "fldl2t": "rc::fpush(c, 3.3219280948873623479);",
             "fldlg2": "rc::fpush(c, 0.30102999566398119521);",
             "fldln2": "rc::fpush(c, 0.69314718055994530942);",
-            "fyl2x": "{ const double v = FST(1) * std::log2(FST(0)); rc::fpop(c); FST(0) = v; }",
-            "fyl2xp1": "{ const double v = FST(1) * (std::log1p(FST(0)) / std::numbers::ln2); rc::fpop(c); "
-                       "FST(0) = v; }",
-            "fpatan": "{ const double v = std::atan2(FST(1), FST(0)); rc::fpop(c); FST(0) = v; }",
+            "fyl2x": "rc::fyl2x(c);", "fyl2xp1": "rc::fyl2xp1(c);",
+            "fpatan": "rc::fpatan(c);",
             "fptan": "rc::fptan(c);", "fsincos": "rc::fsincos(c);", "fscale": "rc::fscale(c);",
             "fprem": "rc::fprem(c, false);", "fprem1": "rc::fprem(c, true);",
             "fxtract": "rc::fxtract(c);",

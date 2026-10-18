@@ -32,10 +32,13 @@ recompile_module(jgl "${CIV3_JGL}" "${CMAKE_SOURCE_DIR}/tools/recomp/data/jgl.dl
 # rasterised map lines.
 add_compile_options(-ffp-contract=off)
 
-# Other hosts differ in NaN bit patterns and fault on unaligned atomics
-# (docs/ARCHITECTURE.md, "Host CPU").
-if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
-	message(FATAL_ERROR "Only x86-64 hosts are supported (this is ${CMAKE_SYSTEM_PROCESSOR}).")
+# rc/guest.h handles how ARM64 differs from x86-64 (NaN bit patterns,
+# unaligned atomics); other hosts are unknown (docs/ARCHITECTURE.md, "Host CPU").
+if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|aarch64|arm64|ARM64)$")
+	message(FATAL_ERROR "Only x86-64 and ARM64 hosts are supported (this is ${CMAKE_SYSTEM_PROCESSOR}).")
+endif()
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
+	message(WARNING "ARM64 builds are compile-checked but have not run yet (docs/ARCHITECTURE.md, \"Host CPU\").")
 endif()
 
 # Generated code: always optimised, since even debug builds need playable
@@ -82,6 +85,16 @@ add_executable(gl_raster_test hle/test/gl_raster_test.cpp hle/src/gl_raster.cpp)
 target_include_directories(gl_raster_test PRIVATE hle/src)
 target_link_libraries(gl_raster_test PRIVATE Freetype::Freetype)
 add_test(NAME gl_raster COMMAND gl_raster_test)
+# guest.h's host-dependent paths, for this host and with ARM64's paths forced.
+foreach(t guest_test guest_test_arm64_paths)
+	add_executable(${t} runtime/test/guest_test.cpp runtime/src/cpu.cpp runtime/src/log.cpp)
+	target_include_directories(${t} PRIVATE runtime/include)
+	target_compile_options(${t} PRIVATE -Wall -Wextra)
+	target_link_libraries(${t} PRIVATE Threads::Threads)
+	add_test(NAME ${t} COMMAND ${t})
+endforeach()
+target_compile_definitions(guest_test_arm64_paths PRIVATE GUEST_TEST_FORCED RC_HOST_FLIPS_NAN_SIGN=1
+	RC_HOST_ALIGNED_ATOMICS_ONLY=1)
 add_executable(vfs_test hle/test/vfs_test.cpp hle/src/vfs.cpp hle/src/cp1252.cpp)
 target_include_directories(vfs_test PRIVATE hle/include)
 target_link_libraries(vfs_test PRIVATE rcruntime SDL3::SDL3)

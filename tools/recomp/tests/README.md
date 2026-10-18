@@ -146,7 +146,9 @@ Useful options: `--suites forms,edge,sweep,x87,blocks,funcs`, `--states N` (rand
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
 `--instances N`, `--filter REGEX` (on test group or description), `-j N`
 (compile and run jobs, default 8), `--all-failures` (also show states with
-known differences in the report), `--ignore-known-counts`.
+known differences in the report), `--ignore-known-counts`, `-D NAME=VALUE` (a
+preprocessor definition for all compiled code; `-D RC_HOST_ALIGNED_ATOMICS_ONLY=1`
+runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
 
 ## Suites
 
@@ -158,8 +160,8 @@ known differences in the report), `--ignore-known-counts`.
   classes (0, 1, below/at/above the operand width, 32 and up).
 - `edge` (`gen_edge.py`): hand-written edge cases (counts, multiply/divide
   overflow and #DE, bit tests with far offsets, string instructions with
-  `rep` and DF=1, atomics, high-byte registers, lazy flags whose operands
-  change before use, calls, `ret n`, loops, switch tables, also ones whose
+  `rep` and DF=1, atomics, also on unaligned addresses, high-byte registers,
+  lazy flags whose operands change before use, calls, `ret n`, loops, switch tables, also ones whose
   bounding compare does not hold on every path to the jump, flags passed
   between functions, `popfd` of the system flags IF, IOPL, NT, AC and ID,
   the CPU probes' ID and AC toggles, jumps that resume a running function:
@@ -180,7 +182,8 @@ known differences in the report), `--ignore-known-counts`.
 - `x87` (`gen_x87.py`): every load/store format, arithmetic in all operand
   forms, compares feeding `fnstsw`/`sahf`/`test ah`, `fist`/`frndint` in all
   rounding modes, constants, transcendentals, control/environment
-  instructions, compiled-code sequences (`_ftol`, the CRT's `exp()` core).
+  instructions, compiled-code sequences (`_ftol`, the CRT's `exp()` core),
+  NaN bit patterns (propagation, real indefinite, signs) compared exactly.
   Special values come in two groups: NaN, infinities and zeros, which the
   double model handles exactly, and values at the ends of the double range,
   whose arithmetic results the x87 keeps in its wider exponent range.
@@ -193,9 +196,8 @@ known differences in the report), `--ignore-known-counts`.
   a register, and in the registers, stack slots and PF/ZF it reaches. A
   float or double that Unicorn stored with `fst`/`fstp` (and nothing wrote
   over afterwards) compares equal where it is a NaN on both sides: random
-  memory operands hold NaNs, the double model propagates the first of two
-  NaN operands where the x87 takes the larger, and QEMU does not quiet the
-  signalling NaNs `fld` loads. All other memory is compared exactly.
+  memory operands hold NaNs, whose bits QEMU does not always handle like the
+  x87 (it does not quiet the signalling NaNs `fld` loads). All other memory is compared exactly.
 - `funcs` (`gen_funcs.py`): whole game functions (with every function they
   call or tail-jump to) that need no imports, switch tables or indirect calls, run with their
   real control flow.
