@@ -135,6 +135,10 @@ through `layout()`.
 
 - The default window is 85% of the desktop in desktop units. Scaled
   desktops (Wayland, macOS) report their logical size plus a pixel density.
+- The window is created without a graphics API
+  (`SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN`), and the
+  presenter sets it up for its own: on macOS SDL would otherwise give it
+  OpenGL, which the offscreen driver makes through EGL, absent there.
 - The game resolution is at least 1024x768, which the game's screens are
   laid out for. A smaller `GameWidth`/`GameHeight` is raised, with a
   warning.
@@ -170,7 +174,10 @@ through `layout()`.
 - The device is created with SPIR-V and MSL support, preferring the
   low-power GPU (one triangle per frame; on hybrid laptops the integrated
   GPU usually drives the display). The shader format follows what the
-  driver accepts.
+  driver accepts. On macOS the driver is Metal unless `GpuDriver` says
+  otherwise: SDL would take Vulkan when MoltenVK is installed, a layer over
+  the same Metal, whose swapchain on the offscreen driver's surface asks
+  Metal for a texture 4294967295 pixels wide (a failed assertion).
 
 ## Settings (`civ3remaster.ini`)
 
@@ -187,7 +194,7 @@ through `layout()`.
 | `[Presentation] VSync` | 1 | at most one frame per refresh, never torn |
 | `FpsCap` | 0 | presentation frame cap (0 = none) |
 | `Backend` | auto | `auto` (SDL_GPU, else SDL_Renderer), `gpu` (fail without SDL_GPU), `renderer` |
-| `GpuDriver` | (empty) | SDL_GPU driver: `vulkan`, `metal`, `direct3d12`; empty = SDL's choice |
+| `GpuDriver` | (empty) | SDL_GPU driver: `vulkan`, `metal`, `direct3d12`; empty = SDL's choice, Metal on macOS |
 | `PresentMode` | auto | `auto`, `vsync` (FIFO), `mailbox`, `immediate` (see above) |
 | `FramesInFlight` | 3 | 1 to 3 |
 
@@ -210,8 +217,9 @@ through `layout()`.
 
 ## Known gaps
 
-- Metal: the MSL shaders and the Metal path are untested. SDL's Metal
-  backend has no mailbox, so macOS gets FIFO with pacing.
+- Metal has been tried on Apple silicon only (an M5 at 2x: the menus and
+  the map, seen through `pshot`). SDL's Metal backend has no mailbox, so macOS gets FIFO
+  with pacing.
 - The stalls listed under "Keeping the game thread moving": FIFO, swapchain
   recreation and `nextDrawable`. SDL_GPU offers no acquire timeout.
 - Downscaling below about 0.5x aliases (bilinear, no mipmaps). That only

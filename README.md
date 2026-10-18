@@ -1,7 +1,7 @@
 # Civilization III remaster
 
 A native port of **Sid Meier's Civilization III Complete** (Conquests 1.22, Steam or GOG)
-with a modern engine: any resolution, HiDPI scaling, a Vulkan presentation path,
+to Linux and macOS, with a modern engine: any resolution, HiDPI scaling, a Vulkan presentation path,
 uncapped or vsynced frame rates, windowed or fullscreen play, and a new audio engine.
 
 The game itself is not fully rewritten at this time. The original game code is **statically
@@ -26,14 +26,22 @@ Current architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Intro and victory movies (Bink via FFmpeg) | working |
 | Map and advisor lines (the game's software OpenGL) | working |
 | Multiplayer (DirectPlay, GameSpy, Steam lobbies) | not supported |
+| Hosts | Linux x86-64 and ARM64; macOS on Apple silicon (Metal) |
 
 ## Building
 
 You need CMake ≥ 3.28, Ninja, a C++20 compiler (GCC 13+ or Clang 17+), uv
-(it provides Python ≥ 3.12), FreeType and the Vulkan loader. SDL3 is fetched and built when no system package
+(it provides Python ≥ 3.12), FreeType and, on Linux, the Vulkan loader. SDL3 is fetched and built when no system package
 is found; FFmpeg (Bink decoders only), miniaudio and TLSF are always fetched and built.
-On ARM64 (tested under qemu-user only, see `docs/ARCHITECTURE.md`, "Host CPU") `uv sync`
+On ARM64 (Linux and Apple silicon, see `docs/ARCHITECTURE.md`, "Host CPU") `uv sync`
 also needs Rust, to build the recompiler's decoder (iced-x86) from source.
+
+On macOS, Xcode's command line tools provide the compiler and Homebrew the rest
+(`sdl3` and `glslang` are optional, they are built from source without them):
+
+```sh
+brew install cmake ninja uv freetype sdl3 glslang innoextract rust
+```
 
 ```sh
 # Python tools for the recompiler, at the locked versions (tools/.venv)

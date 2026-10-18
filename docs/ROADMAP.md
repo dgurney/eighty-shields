@@ -35,7 +35,7 @@ The engine work runs in phases:
 | 2 | Engine: Vulkan presenter, sound.dll replacement (miniaudio), Bink movies (FFmpeg), the game's OpenGL lines | in progress |
 | 3 | Verification: instruction-level differential testing of the lifter against Unicorn; deterministic replay mode with golden-master game-state hashes | in progress |
 | 4 | Polish: settings UI/hotkeys (fullscreen toggle, scaling), performance, robustness over long games, scenario and mod testing | |
-| 5 | macOS port (Metal via SDL_GPU, Apple Silicon) | |
+| 5 | macOS port (Metal via SDL_GPU, Apple Silicon) | runs on Apple silicon (GOG release); x86-64 Macs untested |
 
 The macOS port needs the engine of phase 2, and is easiest after the robustness
 work of phase 4, so that problems seen on macOS are known not to be on Linux too.

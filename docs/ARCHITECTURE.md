@@ -3,7 +3,7 @@
 ## Goal
 
 Run Civilization III Complete (Conquests 1.22, Steam or GOG release) natively on
-Linux, later macOS, with a modern platform layer. Arbitrary resolutions,
+Linux and macOS, with a modern platform layer. Arbitrary resolutions,
 HiDPI scaling, uncapped or vsynced presentation and a new audio engine come
 from that layer. **Game logic must be exactly the original's.**
 
@@ -105,24 +105,34 @@ headers, for example), as `hle/src/autotest.cpp` does for the `.data` section.
     update can be lost. The game's locked instructions and `Interlocked*`
     calls use aligned counters.
 
-  ARM64 has run on aarch64 Linux under qemu-user only
+  ARM64 runs natively on Apple silicon under macOS (16 KiB pages): the unit
+  tests, among them `guest_test`, pass; `golden.sh` gives the same hashes on
+  every run and with `-DCIV3_OVERRIDES=OFF`; and the game plays the benchmark
+  save for several turns, saving and autosaving, with its threads and timers
+  running in real time as well as deterministically. The runtime rounds guest
+  page operations to host pages (`runtime/src/memory.cpp`), which is what 16
+  KiB pages exercise. The hashes can't be compared with Linux ones: the game's
+  memory holds text that FreeType rendered, the libraries' versions differ, and
+  the x87 transcendentals use the host libm (Apple's, not glibc's).
+  Before that, ARM64 had run on aarch64 Linux under qemu-user only
   (`tools/tests/container.sh arm64 ...`, Fedora 45 containers): `guest_test`,
   the recompiler's difftest (without the x87 tests in which Unicorn is
   wrong, `tools/recomp/tests/README.md`) and `golden.sh`, whose hashes
   match x86-64's, also on a CPU without LSE and LSE2 (`QEMU_CPU=cortex-a72`).
   The recompiler's x86 decoder, iced-x86 1.21.0 (pinned in `tools/uv.lock`),
   has no ARM64 wheels, so `uv sync` builds it from its source package, which
-  needs a Rust toolchain (`cargo`). What remains: real ARM64 hardware.
-  qemu-user on an x86-64 host keeps x86's memory ordering, so it cannot show
-  ordering bugs: guest memory is accessed with plain loads and stores, and
-  guest threads that synchronised through x86's strongly ordered memory
-  alone could see stale data on ARM64; the game synchronises through Win32
-  objects and locked instructions (`docs/re/exe-os.md`, section 5). Nor can
-  it emulate pages larger than 4 KiB (Apple silicon, some Linux kernels):
-  the runtime rounds guest page operations to host pages
-  (`runtime/src/memory.cpp`), untested, and the difftest driver refuses
-  them. Linux ARM64's unsigned `char` makes no difference: the x86-64 game
-  built with `-funsigned-char` gives the same hashes.
+  needs a Rust toolchain (`cargo`). qemu-user on an x86-64 host keeps x86's
+  memory ordering, so it cannot show ordering bugs: guest memory is accessed
+  with plain loads and stores, and guest threads that synchronised through
+  x86's strongly ordered memory alone could see stale data on ARM64; the game
+  synchronises through Win32 objects and locked instructions
+  (`docs/re/exe-os.md`, section 5). Apple silicon is weakly ordered, and a few
+  turns of real-time play showed nothing, which is little evidence for so
+  rare a failure. The difftest's driver is Linux-only (`memfd_create`, ELF
+  binutils, a `long double` wider than a double, 4 KiB pages), so it needs
+  Linux. Linux ARM64's unsigned `char` makes no difference: the x86-64 game
+  built with `-funsigned-char` gives the same hashes. x86-64 Macs are
+  untested.
 - **Calls.** Direct calls are C++ calls. Indirect calls go through
   `rc::call_indirect`, a hash table from guest address to host function.
   Host functions get guest addresses ("thunks") from `rc::make_thunk`, which
@@ -458,7 +468,12 @@ which keep their recompiled tail call.
   timed-out wait is logged as the plain `wait` it amounted to). A script and
   the socket combine: the socket's steps run after the script's.
 - `SDL_VIDEO_DRIVER=offscreen` runs without a visible window; screenshots
-  still work.
+  still work. On macOS its windows can't take Metal, so it presents with
+  SDL_Renderer's software driver; `pshot` of the Metal path needs a real
+  window.
+- macOS limits Unix socket paths to 103 bytes (Linux to 107), so a
+  `CIV3R_CONTROL` socket in a deep temporary directory is refused at startup;
+  a relative path works (the socket is made in the working directory).
 - `CIV3R_OVERLAY=<dir>` sends every file the game writes (saves, autosaves,
   `conquests.ini`, its temporary files) to `<dir>` instead of the install, so
   tests never modify the install and each run starts from the same files.
