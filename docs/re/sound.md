@@ -637,7 +637,7 @@ All methods are `__thiscall` (this in ECX, callee pops). "args" is the stack-arg
   - Optional era "stems": `sounds\build\<era>\<name>a.wav`, `b.wav`, … The count comes from the table at `0x747f00`, stride 0x1c. Only Ancient has them (7–10 stems).
   - Then 5 × `sounds\build\<era>\<culture>Full.mp3`, rotated to start at the player's culture. Names come from `0x747ee8` (`"Ancient\\AncNA"`, …, stride 0x1c, index era*5+culture) or the Fantasy table at `0x748118`. A scenario/custom folder path comes from `FUN_005577b0`/`FUN_00540b50`.
   - It then calls `QueueTrack(0)` and adds the object to volume channel 0.
-- The first `FUN_00540370` call plays. Later calls happen on game events (turn start, tech counts 35/55/75, era change, etc.) and from the main loop through `FUN_00540490`. Each queues `index+1`, wrapping into the 5 full tracks. If a queued track has not started yet, QueueTrack returns 0xf and the exe does not advance.
+- The first `FUN_00540370` call plays. Later calls happen on game events (cities, units, workers, contact, exploration, era change; see 5.1) and from the main loop through `FUN_00540490`. Each queues `index+1`, wrapping into the 5 full tracks. If a queued track has not started yet, QueueTrack returns 0xf and the exe does not advance.
 - So each track loops until the next is queued, then plays out and continues seamlessly.
 - On music replacement the exe calls `old->FadeOutAndStop()` (0x28, 2000 ms) and keeps the object. Once `old->IsPlaying()==0` it unregisters the channel, runs `FUN_0060d980` (Stop and free paths) and calls `delete_sound`.
 - `delete_sound(type 8)` with the timer running posts message 0x11. On the sound thread this deletes `current` and `pending` through window message 0x7ee (code 4), then deletes the playlist.
@@ -1016,8 +1016,8 @@ diplomacy track.
 5. **Start.** Call `QueueTrack(0)` (+0x84), then `AddToChannel(0)`. The latter sets `+0x3c = 0`
    and calls `SetMusicVolume` (+0x8c) with the music channel volume.
 
-**Advancing.** `FUN_00540370` is called from about 10 game-event sites (turn and progress events)
-and from the main-loop poll `FUN_00540490`. It does the following:
+**Advancing.** `FUN_00540370` is called from the game events below and from the main-loop poll
+`FUN_00540490`. It does the following:
 * If the previous playlist's `IsPlaying` (+0x5c) is 0, it frees it: RemoveFromChannel,
   `FUN_0060d980` (Stop, then free `tracks[]`), `delete_sound`.
 * **First call** (index -1): `Play` (+0x1c), which starts the queued track 0.
@@ -1033,6 +1033,29 @@ and from the main-loop poll `FUN_00540490`. It does the following:
     all times.
   * In the other eras (no stems), the current Full track loops until the next game event
     queues another one.
+
+**The build-up.** The stems are 6.67 s loops that get fuller (`AncECa.wav` to `AncECi.wav`
+average -26.4 dB rising to -13.5 dB), and only game events step through them, so the Ancient
+music grows with what the player does. Each event queues at most one stem, and events while a
+stem is pending are dropped (QueueTrack's 0xf), so the music steps up at most once per loop.
+The events, all for the human player only (`DAT_00a1fcbc`):
+
+| event | call site |
+|---|---|
+| game start: the first call, which plays | `FUN_004ff550` (main-loop entry), before the loop |
+| a city finishes a unit | `0x004c0210` City_spawn_unit_if_done |
+| a city finishes a building | `0x004c08e0` City_add_building_if_done |
+| founding a city, building a road | `0x004e3430` Main_Screen_Form_issue_command (Build_City, Build_Road) |
+| irrigating | `FUN_004e1940` (Irrigate command) |
+| first contact with a civ | `0x0050b960` Leader_make_contact |
+| entering a tribal village | `FUN_00568730`, from Unit_move when the tile has a goody hut (tile slot 15) |
+| the 35th, 55th and 75th tile explored (leader `+0xa8`) | `0x00567100` Leader_reveal_tile |
+| the next research taken from the queue after a discovery **[guess]** | `FUN_0056e790`, from Leader_unlock_technology |
+| entering a new era: rebuilds the list with stems, then plays | `0x0056a220` Leader_enter_new_era |
+| loading a save: the list is rebuilt **without** stems | `FUN_0059f710`, from do_load_game `0x005a0490` |
+
+A loaded game therefore has no build-up, and neither does any era after Ancient, which has no
+stems.
 
 **What the DLL does with that** (3.4):
 * The current track **loops** until a successor is queued.
