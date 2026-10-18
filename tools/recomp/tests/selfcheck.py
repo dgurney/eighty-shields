@@ -3,7 +3,8 @@ that a test that compares nothing fails, that a known difference allows
 exactly what its entry says, which NaNs in memory compare equal, which
 lifter warnings fail a run, that objects are rebuilt when a header they
 include changes, that the flag-passing edge cases catch lifter bugs planted
-in them, and the static checks of assumptions.py.
+in them, that the overrides suite catches bugs planted in hand-written
+functions, and the static checks of assumptions.py.
 
     cd tools && .venv/bin/python -m recomp.tests.selfcheck
 
@@ -198,6 +199,7 @@ def main() -> int:
         bad += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {t.desc}: {got} (expected {want}, compared nothing: {none})")
     bad += check_lift_warnings(b) + check_rebuild(b) + check_flag_passing(b) + check_assumptions(b)
+    bad += check_override_bugs(b)
     return 1 if bad else 0
 
 
@@ -318,6 +320,75 @@ def check_flag_passing(b: Build) -> int:
         bad += report(got == want and warned, f"flag passing, {name}",
                       f"failing tests {got} (expected {want}), unexpected lifter warnings "
                       f"{[w for w, _ in unexpected]}")
+    return bad
+
+
+# Hand-written functions with a planted bug each (civ3/include/civ3/override.h).
+PLANTED_OVERRIDES = [
+    ("strncpy", "pads one byte too few", """CIV3_CDECL(strncpy) {
+	const uint32_t dst = A(0), n = A(2);
+	const char* src = civ3::ptr(c, A(1));
+	const uint32_t len = static_cast<uint32_t>(strnlen(src, n));
+	std::memmove(civ3::ptr(c, dst), src, len);
+	if (n > len) std::memset(civ3::ptr(c, dst + len), 0, n - len - 1);
+	return dst;
+}"""),
+    ("strlen", "reads 4 bytes past the terminator", """CIV3_CDECL(strlen) {
+	const char* s = civ3::ptr(c, A(0));
+	const size_t n = std::strlen(s);
+	static_cast<const volatile char*>(s)[n + 4];
+	return static_cast<uint32_t>(n);
+}"""),
+    ("strncmp", "compares the bytes as signed", """CIV3_CDECL(strncmp) {
+	const signed char* a = civ3::ptr<signed char>(c, A(0));
+	const signed char* b = civ3::ptr<signed char>(c, A(1));
+	for (uint32_t k = 0; k < A(2); ++k)
+		if (a[k] != b[k] || !a[k]) return a[k] < b[k] ? 0xFFFFFFFFu : a[k] != b[k];
+	return 0;
+}"""),
+    ("strcmp", "clobbers esi", """CIV3_CDECL(strcmp) {
+	const int r = std::strcmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)));
+	c.esi = 0;
+	return r < 0 ? 0xFFFFFFFFu : r > 0;
+}"""),
+    ("_alldiv", "pops no arguments", """CIV3_STDCALL64(_alldiv, 0) {
+	const int64_t a = static_cast<int64_t>(A64(0)), b = static_cast<int64_t>(A64(2));
+	if (b == 0) civ3::divide_error(c, "_alldiv");
+	return b == -1 ? 0 - static_cast<uint64_t>(a) : static_cast<uint64_t>(a / b);
+}"""),
+    ("_aulldiv", "returns 0 for a zero divisor", """CIV3_STDCALL64(_aulldiv, 4) { return A64(2) ? A64(0) / A64(2) : 0; }"""),
+    ("_allshl", "masks the count to 6 bits", """CIV3_REGISTERS(_allshl) {
+	const uint64_t v = (c.eax | uint64_t{c.edx} << 32) << (c.ecx & 63);
+	c.eax = static_cast<uint32_t>(v);
+	c.edx = static_cast<uint32_t>(v >> 32);
+}"""),
+]
+
+
+def check_override_bugs(b: Build) -> int:
+    """The overrides suite (gen_overrides) passes the recompiled originals and
+    fails each hand-written function with a planted bug."""
+    from .gen_overrides import generate, resolve
+
+    game = os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_steam"))
+    if not os.path.isdir(os.path.join(game, "Conquests")):
+        return report(False, "overrides suite with planted bugs", f"no game install at {game} (set CIV3_DIR)")
+    src = os.path.join(b.dir, "planted_overrides.cpp")
+    b.write_if_changed(src, '#include "civ3/override.h"\n\n#include <cstring>\n\n' +
+                       "\n\n".join(code for _, _, code in PLANTED_OVERRIDES) + "\n")
+    tests, hand_written = generate(game, random.Random(1), names=[n for n, _, _ in PLANTED_OVERRIDES])
+    for k, t in enumerate(tests):
+        t.tid = k
+    snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
+    code_bin = b.assemble(snippets)
+    funcs = b.lift(code_bin, snippets, resolve(hand_written, snippets))
+    res = parse(b.run(b.compile(code_bin, funcs, [src]), tests, 4, 1))[3]
+    bad = 0
+    for name, bug, _ in PLANTED_OVERRIDES:
+        hand, ref = [t for t in tests if t.group == f"override {name}"]
+        got = (res[hand.tid][1], res[ref.tid][1])
+        bad += report(got[0] > 0 and got[1] == 0, f"overrides suite, {name} {bug}",
+                      f"failing states: hand-written {got[0]}, recompiled {got[1]}")
     return bad
 
 

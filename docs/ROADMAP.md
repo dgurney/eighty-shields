@@ -54,12 +54,14 @@ function, written in terms of registers and guest memory. The plan to make it
 readable is incremental and keeps the game working and verifiably identical at
 every step, as OpenRCT2 did:
 
-1. **Function-level overrides.** Every original function has a stable identity
-   (`civ3_<address>`) and an entry in the dispatch table. The recompiler will
-   accept a list of addresses implemented by hand. For those it emits no body, and
-   a hand-written C++ function with the same ABI (`void civ3_XXXXXXXX(rc::Cpu&)`,
+1. **Function-level overrides** (done, `docs/ARCHITECTURE.md`, "Hand-written
+   functions"). Every original function has a stable identity
+   (`civ3_<address>`) and an entry in the dispatch table. The recompiler accepts
+   a list of functions implemented by hand (`civ3/overrides.toml`, with each
+   one's address in each release). For those it emits no body, and a
+   hand-written C++ function with the same ABI (`void civ3_<name>(rc::Cpu&)`,
    arguments on the guest stack) takes its place, for both direct and indirect
-   calls.
+   calls. The first ones are the C runtime's string and 64-bit helpers.
 2. **Typed views of guest memory.** Game structures (cities, units, leaders, the
    BIC rules data, ...) get C++ declarations laid out exactly like the original, so
    readable code can work with `City*` instead of offsets. The community's
@@ -71,7 +73,9 @@ every step, as OpenRCT2 did:
      several turns of the benchmark save, comparing game-state hashes and the saved
      game with the recompiled baseline;
    - **function-level differential tests:** run the hand-written and recompiled
-     versions on the same inputs, which works well for pure functions.
+     versions on the same inputs, which works well for pure functions (the
+     tester's `overrides` suite runs both against the original code under
+     Unicorn, from the same states).
 4. **Grow outwards.** Start with leaf utilities and data access, then subsystems
    (map, cities, combat, AI), keeping the recompiled code as the reference until
    nothing of it remains. At that point the game builds without the original exe's

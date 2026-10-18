@@ -181,10 +181,8 @@ def targets(fn) -> set[int]:
 
 
 def collect(game_dir: str):
-    """{(module, entry): (lo, bytes, branches{offset: (opcode, target)}, has_x87,
-    globals, entry problem or None)} for every function whose closure of
-    callees and tail-jump targets is simple. The branches are the calls and
-    tail jumps, with their opcode bytes before the 32-bit offset."""
+    """{(module, entry): function_info(...)} for every function whose closure
+    of callees and tail-jump targets is simple."""
     out = {}
     for exe, img, prog in game_programs(game_dir):
         ok = {va for va, fn in prog.functions.items() if simple(fn)}
@@ -197,48 +195,57 @@ def collect(game_dir: str):
                     changed = True
         ch = Checker(prog, exe, {})
         for va in ok:
-            fn = prog.functions[va]
-            lo = min(fn.blocks)
-            hi = max(b.insns[-1].next for b in fn.blocks.values() if b.insns)
-            if hi - lo > MAX_BYTES:
-                continue
-            raw = bytearray(img.read(lo, hi - lo))
-            branches = {}
-            has_x87 = False
-            good = True
-            globals_ = {}  # relocated address -> the game's initial bytes there
-            for b in fn.blocks.values():
-                for ins in b.insns:
-                    off = ins.ip - lo
-                    if ins.mn.startswith("f"):
-                        has_x87 = True
-                    tail = ins is b.last and b.kind in ("tail", "tailcc")
-                    if ins.i.flow_control == F.CALL or tail:
-                        # Short tail jumps could not reach the target's copy.
-                        n = ins.len - 4
-                        if not (raw[off] in (0xE8, 0xE9) and n == 1 or raw[off] == 0x0F and n == 2):
-                            good = False
-                        branches[off] = (bytes(raw[off:off + n]), ins.i.near_branch_target)
-                        continue
-                    old = bytes(raw[off:off + ins.len])
-                    new = relocate_absolute(old)
-                    if len(new) != ins.len:
-                        good = False
-                    if new != old:
-                        mo = mem_op(ins.i)
-                        if img.contains(mo.disp):
-                            globals_[ABS + (mo.disp & 0xFFFF)] = img.read(mo.disp, max(mo.size, 4))
-                    raw[off:off + ins.len] = new
-            if good:
-                out[(exe, va)] = (lo, bytes(raw), branches, has_x87, globals_, entry_problem(fn, ch))
+            info = function_info(img, prog.functions[va], ch)
+            if info is not None:
+                out[(exe, va)] = info
     return out
 
 
-def label(exe: str, va: int) -> str:
-    return f"G_{exe.split('.')[0]}_{va:08x}"
+def function_info(img, fn, ch: Checker):
+    """(lo, bytes, branches{offset: (opcode, target)}, has_x87, globals, entry
+    problem or None) for a copy of a simple function, or None if it cannot be
+    copied. The branches are the calls and tail jumps, with their opcode bytes
+    before the 32-bit offset."""
+    lo = min(fn.blocks)
+    hi = max(b.insns[-1].next for b in fn.blocks.values() if b.insns)
+    if hi - lo > MAX_BYTES:
+        return None
+    raw = bytearray(img.read(lo, hi - lo))
+    branches = {}
+    has_x87 = False
+    globals_ = {}  # relocated address -> the game's initial bytes there
+    for b in fn.blocks.values():
+        for ins in b.insns:
+            off = ins.ip - lo
+            if ins.mn.startswith("f"):
+                has_x87 = True
+            tail = ins is b.last and b.kind in ("tail", "tailcc")
+            if ins.i.flow_control == F.CALL or tail:
+                # Short tail jumps could not reach the target's copy.
+                n = ins.len - 4
+                if not (raw[off] in (0xE8, 0xE9) and n == 1 or raw[off] == 0x0F and n == 2):
+                    return None
+                branches[off] = (bytes(raw[off:off + n]), ins.i.near_branch_target)
+                continue
+            old = bytes(raw[off:off + ins.len])
+            new = relocate_absolute(old)
+            if len(new) != ins.len:
+                return None
+            if new != old:
+                mo = mem_op(ins.i)
+                if img.contains(mo.disp):
+                    globals_[ABS + (mo.disp & 0xFFFF)] = img.read(mo.disp, max(mo.size, 4))
+            raw[off:off + ins.len] = new
+    return lo, bytes(raw), branches, has_x87, globals_, entry_problem(fn, ch)
 
 
-def copy_snippet(exe: str, va: int, info) -> Snippet:
+def label(exe: str, va: int, prefix: str = "G") -> str:
+    return f"{prefix}_{exe.split('.')[0]}_{va:08x}"
+
+
+def copy_snippet(exe: str, va: int, info, prefix: str = "G", callees: str = "G") -> Snippet:
+    """A copy of a game function, entered at label(exe, va, prefix); its calls
+    and tail jumps go to the copies of the targets, labelled with `callees`."""
     lo, raw, branches = info[:3]
     lines = []
     pos = 0
@@ -249,15 +256,15 @@ def copy_snippet(exe: str, va: int, info) -> Snippet:
             lines.append(byte_line(raw[pos:off]))
             pos = off
         if off == entry_off:
-            lines.append(f"{label(exe, va)}:")
+            lines.append(f"{label(exe, va, prefix)}:")
         if off in branches:
             op, target = branches[off]
-            lines += [byte_line(op), f".long {label(exe, target)} - . - 4"]
+            lines += [byte_line(op), f".long {label(exe, target, callees)} - . - 4"]
             pos = off + len(op) + 4
     if pos < len(raw):
         lines.append(byte_line(raw[pos:]))
     s = Snippet(lines)
-    s.name = label(exe, va)
+    s.name = label(exe, va, prefix)
     return s
 
 

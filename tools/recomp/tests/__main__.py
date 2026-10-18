@@ -1,6 +1,6 @@
 """Instruction-level differential tester for the recompiler.
 
-    cd tools && .venv/bin/python -m recomp.tests [--suites forms,edge,x87,blocks] [--states 48]
+    cd tools && .venv/bin/python -m recomp.tests [--suites forms,edge,x87,blocks,funcs,overrides] [--states 48]
 
 See README.md.
 """
@@ -26,7 +26,7 @@ def main(argv=None) -> int:
                     help="Civ3 Complete install, Steam or GOG (contains Conquests/)")
     ap.add_argument("--build-dir", default=default_build_dir(ROOT, "difftest"),
                     help="build and report directory (default: %(default)s)")
-    ap.add_argument("--suites", default="forms,edge,sweep,x87,blocks,funcs")
+    ap.add_argument("--suites", default="forms,edge,sweep,x87,blocks,funcs,overrides")
     ap.add_argument("--states", type=int, default=48, help="random initial states per test")
     ap.add_argument("--instances", type=int, default=6, help="game instances per instruction form")
     ap.add_argument("--blocks", type=int, default=4000, help="sampled game basic blocks")
@@ -86,6 +86,12 @@ def main(argv=None) -> int:
 
         ft, info["funcs"] = gen_funcs.generate(args.game, rng, args.funcs)
         tests += ft
+    hand_written = {}
+    if "overrides" in suites:
+        from . import gen_overrides
+
+        ft, hand_written = gen_overrides.generate(args.game, rng)
+        tests += ft
     if args.filter:
         pat = re.compile(args.filter)
         tests = [t for t in tests if pat.search(t.group) or pat.search(t.desc)]
@@ -111,7 +117,11 @@ def main(argv=None) -> int:
     print(f"building in {b.dir}", file=sys.stderr)
     t1 = time.time()
     code = b.assemble(snippets)
-    funcs = b.lift(code, snippets)
+    if hand_written:
+        from .gen_overrides import resolve
+
+        hand_written = resolve(hand_written, snippets)
+    funcs = b.lift(code, snippets, hand_written)
     t2 = time.time()
     exe = b.compile(code, funcs)
     t3 = time.time()

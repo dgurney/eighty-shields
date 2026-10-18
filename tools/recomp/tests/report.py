@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import random
 import struct
 from collections import Counter, defaultdict
 
@@ -11,10 +10,10 @@ from .known import KNOWN, Known, applies, needs_host_x87, recorded_states
 
 
 def regenerate_state(t: Test, index: int, seed: int):
-    rng = random.Random(f"{seed}:{t.suite}:{t.group}:{t.desc}")
+    rng = t.state_rng(seed)
     st = None
-    for _ in range(index + 1):
-        st = t.gen.make(rng)
+    for k in range(index + 1):
+        st = t.gen.make(rng, k)
     return st
 
 

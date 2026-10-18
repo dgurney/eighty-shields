@@ -54,7 +54,16 @@ set(CIV3_METADATA "${CMAKE_SOURCE_DIR}/tools/recomp/data/${CIV3_RELEASE}")
 include(cmake/Dependencies.cmake)
 include(cmake/Recompile.cmake)
 
-recompile_module(civ3 "${CIV3_EXE}" "${CIV3_METADATA}/Civ3Conquests.exe.json")
+# Hand-written functions (civ3/) take the place of the recompiled ones that
+# civ3/overrides.toml lists. Without them the game is all recompiled code,
+# the reference that golden-master differences can be bisected against.
+option(CIV3_OVERRIDES "Use the hand-written functions of civ3/ instead of the recompiled ones" ON)
+if(CIV3_OVERRIDES)
+	recompile_module(civ3 "${CIV3_EXE}" "${CIV3_METADATA}/Civ3Conquests.exe.json"
+		OVERRIDES "${CMAKE_SOURCE_DIR}/civ3/overrides.toml")
+else()
+	recompile_module(civ3 "${CIV3_EXE}" "${CIV3_METADATA}/Civ3Conquests.exe.json")
+endif()
 recompile_module(jgl "${CIV3_JGL}" "${CIV3_METADATA}/jgl.dll.json")
 
 # Never fuse multiplies and adds: GCC does it by default in GNU modes and Clang
@@ -103,6 +112,15 @@ target_link_libraries(Civ3Remaster PRIVATE recompiled hle rcruntime tlsf miniaud
 target_include_directories(Civ3Remaster PRIVATE ${RECOMP_OUT}/civ3 ${RECOMP_OUT}/jgl)
 target_compile_options(Civ3Remaster PRIVATE -Wall -Wextra)
 target_compile_definitions(Civ3Remaster PRIVATE CIV3R_RELEASE="${CIV3_RELEASE}")
+# Hand-written game code. It builds against rc/guest.h only, as it also runs
+# in the recompiler's tester (civ3/include/civ3/override.h).
+if(CIV3_OVERRIDES)
+	file(GLOB_RECURSE CIV3_SOURCES CONFIGURE_DEPENDS civ3/*.cpp)
+	add_library(handwritten OBJECT ${CIV3_SOURCES})
+	target_include_directories(handwritten PRIVATE runtime/include civ3/include)
+	target_compile_options(handwritten PRIVATE -Wall -Wextra)
+	target_link_libraries(Civ3Remaster PRIVATE handwritten)
+endif()
 # Exported symbols give trap backtraces the generated function names.
 set_target_properties(Civ3Remaster PROPERTIES ENABLE_EXPORTS ON)
 

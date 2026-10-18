@@ -13,6 +13,7 @@ import unittest
 
 from ..cfg import Program, RecompileError
 from ..emit import emit_module
+from ..overrides import Override, load as load_overrides
 from ..pe import Image, Import, Section
 from ..stack import StackDepths
 
@@ -162,14 +163,15 @@ class SwitchBound(unittest.TestCase):
         self.assertEqual(switch_targets(prog, TEXT + 5), CASES)
 
 
-def emitted(prog: Program) -> str:
-    """Discover and emit the program; its generated C++."""
+def emitted(prog: Program, overrides: dict[int, Override] | None = None) -> str:
+    """Discover and emit the program; its generated C++ (with the module's
+    table, when there are overrides)."""
     prog.discover()
     with tempfile.TemporaryDirectory() as out:
-        emit_module(prog, "ut", out)
+        emit_module(prog, "ut", out, overrides)
         parts = []
         for name in sorted(os.listdir(out)):
-            if "_part_" in name:
+            if "_part_" in name or overrides and name.endswith(("_module.cpp", "_funcs.h")):
                 with open(os.path.join(out, name)) as f:
                     parts.append(f.read())
         return "".join(parts)
@@ -381,6 +383,88 @@ class FarReturns(unittest.TestCase):
         with self.assertRaisesRegex(RecompileError, f"{HELPER:08x}: {HELPER + 1:08x}: ret with esp \\+4 can return "
                                                     f"from {OTHER:08x}, whose callers read flags it returns"):
             warnings_of(prog)
+
+
+def override(va: int, name: str = "helper") -> dict[int, Override]:
+    return {va: Override(name, va, (), "eax")}
+
+
+class Overrides(unittest.TestCase):
+    def test_no_body(self):
+        # call HELPER; ret, and HELPER: ret, hand-written.
+        prog = Program(image({TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: b"\xc3"}), metadata())
+        code = emitted(prog, override(HELPER))
+        self.assertIn("RC_SYNC_OUT; ut_helper(c); RC_SYNC_IN;", code)
+        self.assertIn("void ut_helper(rc::Cpu& c); // hand-written", code)
+        self.assertIn(f"{{0x{HELPER:08x}u, ut_helper}},", code)
+        self.assertNotIn("void ut_helper(rc::Cpu& c) {", code)
+        self.assertNotIn(f"ut_{HELPER:08x}", code)
+
+    def test_tail_jump(self):
+        # jmp HELPER
+        prog = Program(image({TEXT: jmp(TEXT, HELPER), HELPER: b"\xc3"}),
+                       metadata(functions=[{"entry": f"{HELPER:x}"}]))
+        self.assertIn("ut_helper(c);\n    return;", emitted(prog, override(HELPER)))
+
+    def refused(self, prog: Program, va: int, why: str):
+        with self.assertRaisesRegex(RecompileError, f"override helper: {va:08x} {why}, which a hand-written"):
+            emitted(prog, override(va))
+
+    def test_flags_on_entry(self):
+        # cmp eax, ebx; call READER; ret
+        prog = Program(image({TEXT: b"\x39\xd8" + call(TEXT + 2, READER) + b"\xc3", READER: READS_ZF}), metadata())
+        self.refused(prog, READER, "reads zf on entry")
+
+    def test_flags_returned(self):
+        # call HELPER; jz +0; ret, and HELPER: cmp eax, ebx; ret
+        prog = Program(image({TEXT: call(TEXT, HELPER) + b"\x74\x00\xc3", HELPER: b"\x39\xd8\xc3"}), metadata())
+        self.refused(prog, HELPER, "returns a result in the flags")
+
+    def test_far_return(self):
+        prog = Program(image({TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: POP_RET}), metadata())
+        self.refused(prog, HELPER, "returns through another stack slot than its caller's")
+        self.refused(prog, TEXT, "can be left by a callee's return through another stack slot")
+
+    def test_resume_points(self):
+        # push ebp; mov ebp, esp; call SETJMP; pop ebp; ret
+        prog = Program(image({TEXT: FRAME + call(TEXT + 3, SETJMP) + b"\x5d\xc3", SETJMP: b"\x33\xc0\xc3"}),
+                       metadata(functions=[{"entry": f"{SETJMP:x}", "name": "__setjmp3"}]))
+        self.refused(prog, TEXT, "has resume points that non-local jumps enter")
+
+    def test_shared_code(self):
+        # call HELPER; call MID; ret: OTHER jumps into the middle of HELPER (nop; ret).
+        prog = Program(image({TEXT: call(TEXT, HELPER) + call(TEXT + 5, OTHER) + b"\xc3", HELPER: b"\x90\xc3",
+                              OTHER: jmp(OTHER, HELPER + 1)}), metadata())
+        self.refused(prog, HELPER, f"shares code with {OTHER:08x}")
+
+    def test_not_a_function(self):
+        prog = Program(image({TEXT: b"\x90\xc3"}), metadata())
+        with self.assertRaisesRegex(RecompileError, f"override helper: {TEXT + 1:08x} is not the entry"):
+            emitted(prog, override(TEXT + 1))
+
+
+class OverridesList(unittest.TestCase):
+    def load(self, text: str, release: str = "steam") -> dict[int, Override]:
+        with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as f:
+            f.write(text)
+        try:
+            return load_overrides(f.name, release)
+        finally:
+            os.unlink(f.name)
+
+    def test_per_release(self):
+        text = '[strlen]\nsteam = 0x401000\ngog = 0x402000\nargs = ["string"]\n[inlined]\nsteam = 0x403000\n'
+        self.assertEqual(self.load(text), {0x401000: Override("strlen", 0x401000, ("string",), "eax"),
+                                           0x403000: Override("inlined", 0x403000, (), "eax")})
+        self.assertEqual(list(self.load(text, "gog")), [0x402000])
+
+    def test_errors(self):
+        for text, error in [("[00401000]\nsteam = 1\n", "not a C identifier"),
+                            ("[f]\nsteam = 1\nsize = 4\n", "unknown keys size"),
+                            ("[f]\nsteam = 1\nreturns = \"st0\"\n", "returns 'st0'"),
+                            ("[f]\nsteam = 1\n[g]\nsteam = 1\n", r"\[g\] and \[f\] are both 00000001")]:
+            with self.subTest(error), self.assertRaisesRegex(RecompileError, error):
+                self.load(text)
 
 
 class Metadata(unittest.TestCase):

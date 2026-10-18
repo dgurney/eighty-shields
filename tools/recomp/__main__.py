@@ -11,9 +11,11 @@ import json
 import sys
 import time
 
+from . import overrides
 from .cfg import Program, RecompileError
 from .emit import emit_module
 from .pe import Image
+from .variants import metadata_for
 
 
 def main(argv=None) -> int:
@@ -22,6 +24,8 @@ def main(argv=None) -> int:
     ap.add_argument("--metadata", required=True, help="function metadata (tools/recomp/data/<release>/*.json)")
     ap.add_argument("--prefix", required=True, help="C++ symbol prefix for this module")
     ap.add_argument("--out", required=True, help="output directory for generated C++")
+    ap.add_argument("--overrides", help="hand-written functions that take the place of recompiled ones "
+                                        "(civ3/overrides.toml)")
     args = ap.parse_args(argv)
 
     t0 = time.time()
@@ -34,14 +38,15 @@ def main(argv=None) -> int:
     try:
         prog = Program(img, metadata)
         prog.discover()
+        ovr = overrides.load(args.overrides, metadata_for(img)[0]) if args.overrides else {}
         t1 = time.time()
-        stats = emit_module(prog, args.prefix, args.out)
+        stats = emit_module(prog, args.prefix, args.out, ovr)
     except RecompileError as e:
         print(f"error: {args.input}: {e}", file=sys.stderr)
         return 1
     t2 = time.time()
     print(f"{args.prefix}: {stats['functions']} functions, {stats['insns']} instructions, "
-          f"{stats['files']} files, {stats['warnings']} warnings "
+          f"{stats['overrides']} hand-written, {stats['files']} files, {stats['warnings']} warnings "
           f"(discovery {t1 - t0:.1f}s, emission {t2 - t1:.1f}s)")
     return 0
 

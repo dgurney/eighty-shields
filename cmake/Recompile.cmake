@@ -17,19 +17,30 @@ file(GLOB RECOMP_TOOL_SOURCES CONFIGURE_DEPENDS "${RECOMP_DIR}/recomp/*.py")
 # The decoder's version decides the output too.
 list(APPEND RECOMP_TOOL_SOURCES "${RECOMP_DIR}/uv.lock")
 
+# recompile_module(<prefix> <input> <metadata> [OVERRIDES <file>]): OVERRIDES
+# lists hand-written functions that take the place of recompiled ones
+# (tools/recomp/overrides.py).
 function(recompile_module prefix input metadata)
+	cmake_parse_arguments(PARSE_ARGV 3 arg "" "OVERRIDES" "")
 	set(out "${RECOMP_OUT}/${prefix}")
 	set(stamp "${out}/.stamp")
 	set(deps ${RECOMP_TOOL_SOURCES} "${metadata}" "${input}")
+	set(extra_args "")
+	if(arg_OVERRIDES)
+		list(APPEND deps "${arg_OVERRIDES}")
+		set(extra_args --overrides "${arg_OVERRIDES}")
+	endif()
 	# The stamp holds the input's MD5, so switching installs regenerates even
-	# when the other install's files are older than the stamp.
+	# when the other install's files are older than the stamp, and the
+	# overrides list, so turning overrides on or off does too.
 	file(MD5 "${input}" input_md5)
+	set(stamp_text "${input_md5} ${arg_OVERRIDES}")
 	set(stale FALSE)
 	if(NOT EXISTS "${stamp}")
 		set(stale TRUE)
 	else()
-		file(READ "${stamp}" stamp_md5)
-		if(NOT stamp_md5 STREQUAL input_md5)
+		file(READ "${stamp}" stamp_old)
+		if(NOT stamp_old STREQUAL stamp_text)
 			set(stale TRUE)
 		endif()
 		foreach(d ${deps})
@@ -46,7 +57,7 @@ function(recompile_module prefix input metadata)
 		file(REMOVE_RECURSE "${tmp}")
 		execute_process(
 			COMMAND "${RECOMP_PYTHON}" -m recomp --input "${input}" --metadata "${metadata}"
-				--prefix ${prefix} --out "${tmp}"
+				--prefix ${prefix} --out "${tmp}" ${extra_args}
 			WORKING_DIRECTORY "${RECOMP_DIR}"
 			RESULT_VARIABLE rv)
 		if(NOT rv EQUAL 0)
@@ -66,7 +77,7 @@ function(recompile_module prefix input metadata)
 			file(COPY_FILE "${f}" "${out}/${name}" ONLY_IF_DIFFERENT)
 		endforeach()
 		file(REMOVE_RECURSE "${tmp}")
-		file(WRITE "${stamp}" "${input_md5}")
+		file(WRITE "${stamp}" "${stamp_text}")
 	endif()
 	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${deps})
 	include("${out}/${prefix}_sources.cmake")

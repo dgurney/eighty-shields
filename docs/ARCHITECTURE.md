@@ -47,6 +47,7 @@ headers, for example), as `hle/src/autotest.cpp` does for the `.data` section.
 | `tools/extract-gog.sh` | Extracts GOG's offline installer (innoextract) into `game_gog/`. |
 | `runtime/` | `rc::` runtime. `include/rc/guest.h` is included by the generated code: the CPU context, memory accessors, flag helpers, string ops, x87. |
 | `hle/` | `hle::` Win32 reimplementation, one file per DLL area, plus the platform layer (`display.cpp`, `config.cpp`). |
+| `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below). |
 | `src/main.cpp` | Launcher. |
 | `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md` (Steam addresses), `gog.md` (the GOG release). |
 | `re/` (ignored) | Ghidra project and exports. Regenerate with the scripts in `tools/ghidra`. |
@@ -183,6 +184,65 @@ methods of the form `uint32_t method(rc::Cpu& c)` that read `this` from
 Paths: the install is presented as `C:\Civ3` (`hle::vfs`). Host lookups
 are case-insensitive. Guest names are code page 1252, host names UTF-8; the
 VFS converts between them. Use `vfs::to_host(guest_path)` for file access.
+
+## Hand-written functions
+
+Readable source replaces recompiled functions one at a time (`docs/ROADMAP.md`).
+`civ3/overrides.toml` lists the functions of `Civ3Conquests.exe` that are
+hand-written, by name, with the entry of each in each release (a release
+that lacks one, because its compiler inlined it, has no address and keeps
+nothing to override). For those the recompiler emits a declaration and a
+dispatch-table entry but no body, under the name `civ3_<name>`, so direct
+calls, tail jumps and `rc::call_indirect` all reach the hand-written
+definition (`tools/recomp/overrides.py`). It is defined with a macro from
+`civ3/include/civ3/override.h`, in the manner of `HLE_API`:
+
+```cpp
+CIV3_CDECL(strlen) { return std::strlen(civ3::ptr(c, A(0))); }        // result in eax, caller pops
+CIV3_STDCALL64(_alldiv, 4) { ... A64(0) ... A64(2) ...; }              // pops 4 dwords, result in edx:eax
+CIV3_REGISTERS(_allshl) { ... c.eax, c.edx, c.ecx ...; }               // registers in and out
+```
+
+The body sees `c` at the call, with the return address at esp; the
+wrapper sets the result and pops what the original's `ret` pops.
+Hand-written code reads guest memory through `c.mem` (`civ3::ptr`,
+`civ3::addr`) and includes nothing but `rc/guest.h`, because it also runs
+in the tester, which has guest memory of its own and no HLE. A divide error
+goes through `civ3::divide_error`, which traps like a recompiled `div`.
+Calls from hand-written code back into recompiled functions are not
+supported yet (issue #23 adds them).
+
+The recompiler refuses (with an error) an override that a function which
+only reads and writes the `Cpu` at its entry and return cannot implement:
+one that reads flags on entry or returns a result in them (`analyze_flags`),
+returns through another stack slot or can be left by a callee that does
+(`analyze_returns`), has resume points, or shares code with another
+function's CFG, which would keep a recompiled copy of it.
+
+Configuring with `-DCIV3_OVERRIDES=OFF` builds every function from the
+recompiled code, without `civ3/`: the reference that a golden-master
+difference can be bisected against. Every override is checked twice:
+
+- `tools/recomp/tests`' `overrides` suite runs the hand-written function
+  and the recompiled original from the same states against the original
+  code under Unicorn (`tools/recomp/tests/README.md`);
+- `tools/tests/golden.sh` gives the same hashes with overrides on and off
+  (or against a baseline from before the override), on the same machine,
+  for each release.
+
+The first overrides are the statically linked C runtime's string functions
+and 64-bit arithmetic helpers (`civ3/crt/`), on the host's C library. They
+return what MSVC 6's return: comparisons give -1, 0 or 1, comparing bytes
+as unsigned, `strncpy` pads with NULs and copies forwards (for a destination
+below an overlapping source the bytes come out the same; one above it, where
+the original reads what it wrote, is beyond what they promise), and the
+64-bit helpers give 0 for shift counts from 64 on, divide the magnitudes
+(INT64_MIN / -1 is INT64_MIN, as in the original) and trap on a zero
+divisor. The originals read a dword at a time past a terminator but never
+across a page, and so does the host's C library. Neither the pushes of the
+original nor the arguments its `ret n` pops are written: the frame below the
+returning esp is dead. Game code that reads an uninitialised local could
+still see the difference; the golden master would show it.
 
 ## Display and presentation
 

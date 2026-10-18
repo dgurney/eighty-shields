@@ -17,6 +17,7 @@
 //   N <hex bytes>                                         x87 instruction for the native oracle
 //   C <mask>                                              x87 status word bits to compare
 //   Y <addr> <slot>                                       a whole function's return address, and where the call pushes it
+//   B <lo> <hi>                                           memory in [lo, hi) is not compared (a returned function's dead frame)
 //   A <kinds> <fsw bits>                                  differences allowed as known (tests/known.py)
 //   P <st> <mode> <ulps>                                  tolerance on ST(st) after the run (Tol)
 //   Q <addr> <ulps>                                       tolerance on a float in memory
@@ -99,6 +100,10 @@ enum Opt : uint32_t {
 	// propagates the first of two NaN operands, the x87 the larger, and QEMU
 	// does not quiet signalling NaNs that fld loads.
 	opt_nan_mem = 1024,
+	// No demand pages: an access outside the fixed regions faults, as an
+	// access to unmapped memory does in the game (hand-written functions
+	// must not read further than the original).
+	opt_no_demand = 2048,
 };
 
 struct Region {
@@ -155,6 +160,7 @@ struct Test {
 	std::vector<std::pair<uint32_t, uint32_t>> masks; // memory dword address -> compared bits
 	uint32_t gpr_mask[8] = {~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u};
 	uint32_t ret_addr = 0, ret_slot = 0; // Y line
+	uint32_t dead_lo = 0, dead_hi = 0;   // B line
 	std::vector<State> states;
 	size_t reserve = SIZE_MAX; // index of the first reserve state
 };
@@ -274,6 +280,7 @@ DemandPages g_lpages, g_upages;
 uint32_t g_uc_mapped = 0; // g_upages.pages[0..g_uc_mapped) are mapped in g_uc
 uint64_t g_fill_seed = 0;
 uint32_t g_fill_opts = 0;
+bool g_no_demand = false; // opt_no_demand
 bool g_fill_small = false;
 
 // A mix of pointers into the data region, small signed values and random
@@ -303,7 +310,7 @@ bool fixed_page(uint32_t page) {
 }
 
 bool demand_page(DemandPages& d, uint32_t page, size_t limit = kMaxDemandPages) {
-	if (fixed_page(page) || d.has(page) || d.count == limit) return false;
+	if (g_no_demand || fixed_page(page) || d.has(page) || d.count == limit) return false;
 	// This runs in the SIGSEGV handler: no allocation.
 	if (page == 0 && d.wrap_fd >= 0) {
 		// The lifted code does not wrap addresses at 4 GiB, so the page
@@ -422,6 +429,7 @@ void fill_regions(const Test& t, const State& s) {
 	release_unicorn_pages();
 	g_fill_seed = s.seed;
 	g_fill_opts = t.opts;
+	g_no_demand = t.opts & opt_no_demand;
 	g_fill_small = (t.opts & opt_small_fill) && s.seed % 4 == 0;
 	Rng rng{s.seed};
 	for (const Region& r : g_regions)
@@ -808,7 +816,7 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 		if (std::memcmp(g_lmem + base, g_umem + base, size) == 0) return;
 		for (uint32_t w = base; w < base + size; w += 4) {
 			uint32_t lv = rc::rd32(g_lmem, w), uv = rc::rd32(g_umem, w);
-			if (lv == uv || in_mem_tol(w)) continue;
+			if (lv == uv || in_mem_tol(w) || (w >= t.dead_lo && w < t.dead_hi)) continue;
 			for (const auto& [ma, mask] : t.masks)
 				if (ma == w) lv &= mask, uv &= mask;
 			const StoreBytes sb = store_bytes(w);
@@ -1101,6 +1109,11 @@ int main(int argc, char** argv) {
 			ls >> a >> sl;
 			t.ret_addr = static_cast<uint32_t>(hx(a));
 			t.ret_slot = static_cast<uint32_t>(hx(sl));
+		} else if (tag == "B") {
+			std::string lo, hi;
+			ls >> lo >> hi;
+			t.dead_lo = static_cast<uint32_t>(hx(lo));
+			t.dead_hi = static_cast<uint32_t>(hx(hi));
 		} else if (tag == "C") {
 			std::string m;
 			ls >> m;

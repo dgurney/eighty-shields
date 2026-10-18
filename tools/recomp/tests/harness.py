@@ -63,6 +63,7 @@ OPT_FP_FILL = 128
 OPT_SMALL_FILL = 256
 OPT_TRAPS = 512  # set from Test.traps
 OPT_NAN_MEM = 1024  # a NaN that Unicorn stored with fst/fstp m32/m64 equals any NaN of that size (driver.cpp)
+OPT_NO_DEMAND = 2048  # no demand pages: accesses outside the fixed regions fault (driver.cpp)
 
 # x87 status word bits each instruction defines (compared); C0-C3 are
 # undefined after the others.
@@ -170,14 +171,17 @@ def data_target(rng: random.Random, size: int, margin: int = 0x400) -> int:
 
 
 class StateGen:
-    """Random initial state plus constraints (callables applied in order)."""
+    """Random initial state plus constraints (callables applied in order).
+    Indexed constraints also get the state's index in its test, so that the
+    first states can go through a list of edge cases."""
 
-    def __init__(self, cons=(), x87=None, df: bool = False):
+    def __init__(self, cons=(), x87=None, df: bool = False, indexed=()):
         self.cons = list(cons)
         self.x87 = x87
         self.df = df
+        self.indexed = list(indexed)
 
-    def make(self, rng: random.Random) -> State:
+    def make(self, rng: random.Random, index: int = 0) -> State:
         st = State(seed=rng.getrandbits(64), regs=[rand32(rng) for _ in range(8)],
                    eflags=rand_eflags(rng, self.df))
         st.regs[ESP] = ESP0
@@ -185,6 +189,8 @@ class StateGen:
             self.x87(rng, st)
         for c in self.cons:
             c(rng, st)
+        for c in self.indexed:
+            c(rng, st, index)
         return st
 
 
@@ -224,7 +230,15 @@ class Test:
     # Whole functions: (module, entry) of every game function the test's code
     # contains, the called one and its callees and tail-jump targets.
     functions: tuple[tuple[str, int], ...] = ()
+    # Tests with the same key get the same states (by default each test its own).
+    state_key: str = ""
+    # [lo, hi) of memory not compared: the called function's stack frame,
+    # which is dead after it returns.
+    dead: tuple[int, int] | None = None
     tid: int = -1
+
+    def state_rng(self, seed: int) -> random.Random:
+        return random.Random(f"{seed}:{self.state_key or f'{self.suite}:{self.group}:{self.desc}'}")
 
 
 def byte_line(data: bytes) -> str:
@@ -279,6 +293,7 @@ class Build:
                           "-fno-strict-aliasing", "-w"]
         # For every translation unit, e.g. guest.h's host knobs.
         self.defines = [f"-D{d}" for d in defines]
+        self.hand_written: dict[int, str] = {}  # set by lift
 
     def log(self, msg: str):
         print(msg, file=sys.stderr, flush=True)
@@ -326,7 +341,10 @@ class Build:
 
     # -- lifting
 
-    def lift(self, code: bytes, snippets: list[Snippet]) -> dict[int, str]:
+    def lift(self, code: bytes, snippets: list[Snippet], hand_written: dict[int, str] | None = None) -> dict[int, str]:
+        """The lifted code of each snippet entry but those in `hand_written`
+        (entry -> C++ name), which hand-written functions take the place of,
+        as in the game build (emit.emit_module)."""
         size = (len(code) + 0xFFF) & ~0xFFF
         mem = bytearray(code) + bytearray(size - len(code))
         img = Image(path="difftest", md5="", file_size=len(code), fnv1a=0, base=CODE_BASE, size=size,
@@ -339,7 +357,8 @@ class Build:
             prog.add_entry(s.entry, s.symbol or None)
         for e in entries:
             prog.functions[e] = prog.build_function(e)
-        mod = ModuleInfo(prog, "dt")
+        self.hand_written = dict(hand_written or {})
+        mod = ModuleInfo(prog, "dt", self.hand_written)
         # The same diagnostics the game build writes to *_warnings.txt.
         warnings = list(prog.warnings) + [f"{fn.entry:08x}: {r}" for fn in prog.functions.values()
                                           for r in fn.trap_reasons]
@@ -347,6 +366,8 @@ class Build:
         analyze_returns(prog, warnings)
         out = {}
         for e in entries:
+            if e in self.hand_written:
+                continue
             fl = lifters[e]
             out[e] = fl.lift()
             warnings += fl.warnings
@@ -358,11 +379,15 @@ class Build:
 
     # -- compilation
 
-    def compile(self, code_bin: bytes, funcs: dict[int, str]) -> str:
-        """Compiles the lifted functions and the driver; returns the executable."""
+    def compile(self, code_bin: bytes, funcs: dict[int, str], hand_written_sources: list[str] | None = None) -> str:
+        """Compiles the lifted functions and the driver, and with hand-written
+        functions (lift) the sources that define them, by default all of
+        civ3/; returns the executable."""
         entries = sorted(funcs)
+        hand = sorted(self.hand_written.items())
         self.write_if_changed(os.path.join(self.dir, "dt_funcs.h"), "#pragma once\n#include \"rc/guest.h\"\n\n" +
-                              "".join(f"void dt_{e:08x}(rc::Cpu& c);\n" for e in entries))
+                              "".join(f"void dt_{e:08x}(rc::Cpu& c);\n" for e in entries) +
+                              "".join(f"void {name}(rc::Cpu& c);\n" for _, name in hand))
         nparts = max(1, min(64, len(entries) // 400))
         parts: list[list[int]] = [[] for _ in range(nparts)]
         for k, e in enumerate(entries):
@@ -373,8 +398,8 @@ class Build:
             srcs.append(self.write_if_changed(os.path.join(self.dir, f"dt_part_{k:03d}.cpp"), text))
         table = ["#include \"dt_funcs.h\"", "", "struct DifftestFn { uint32_t addr; rc::HostFn fn; };",
                  "extern const DifftestFn difftest_functions[] = {"]
-        table += [f"    {{0x{e:08x}u, dt_{e:08x}}}," for e in entries]
-        table += ["};", f"extern const uint32_t difftest_function_count = {len(entries)}u;", ""]
+        table += [f"    {{0x{e:08x}u, {name}}}," for e, name in sorted([(e, f"dt_{e:08x}") for e in entries] + hand)]
+        table += ["};", f"extern const uint32_t difftest_function_count = {len(entries) + len(hand)}u;", ""]
         srcs.append(self.write_if_changed(os.path.join(self.dir, "dt_table.cpp"), "\n".join(table)))
 
         rt = os.path.join(self.root, "runtime")
@@ -386,6 +411,15 @@ class Build:
         jobs.append((os.path.join(os.path.dirname(__file__), "driver.cpp"), drv_flags))
         for name in ("cpu.cpp", "log.cpp"):
             jobs.append((os.path.join(rt, "src", name), ["-std=c++20", "-O2", "-ffp-contract=off"] + inc))
+        if hand:
+            if hand_written_sources is None:
+                civ3 = os.path.join(self.root, "civ3")
+                hand_written_sources = sorted(os.path.join(d, f) for d, _, fs in os.walk(civ3) for f in fs
+                                              if f.endswith(".cpp"))
+            # As the game builds them (CMakeLists.txt).
+            hw_flags = ["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-I",
+                        os.path.join(self.root, "civ3", "include")] + inc
+            jobs += [(src, hw_flags) for src in hand_written_sources]
         with ThreadPoolExecutor(self.jobs) as ex:
             objs = [obj for obj, _ in ex.map(lambda job: self.compile_object(*job), jobs)]
         exe = os.path.join(self.dir, "difftest")
@@ -434,7 +468,7 @@ class Build:
         with open(path, "w") as f:
             f.write(self.layout_line() + "\n")
             for t in tests:
-                rng = random.Random(f"{seed}:{t.suite}:{t.group}:{t.desc}")
+                rng = t.state_rng(seed)
                 f.write(f"T {t.tid:x} {t.snip.entry:x} {t.opts | (OPT_TRAPS if t.traps else 0):x}\n")
                 for a, m in sorted(t.masks.items()):
                     if m != M32:
@@ -449,13 +483,15 @@ class Build:
                     # After popfd and the shifted stack (templates.save_esp), the
                     # call pushes the return address at ESP0 - ESP_SHIFT.
                     f.write(f"Y {self.symbols[t.ret_label]:x} {ESP0 - T.ESP_SHIFT:x}\n")
+                if t.dead:
+                    f.write(f"B {t.dead[0]:x} {t.dead[1]:x}\n")
                 if t.known:
                     f.write("".join(line + "\n" for line in spec_lines(t.known.allow)))
                 n = t.nstates or nstates
                 for k in range(n + t.reserve):
                     if k == n:
                         f.write("V\n")
-                    st = (t.reserve_gen if k >= n and t.reserve_gen else t.gen).make(rng)
+                    st = (t.reserve_gen if k >= n and t.reserve_gen else t.gen).make(rng, k)
                     vals = [st.seed] + st.regs + [st.eflags]
                     f.write("S " + " ".join(f"{v & 0xFFFFFFFFFFFFFFFF:x}" for v in vals) + "\n")
                     if st.x87 is not None:

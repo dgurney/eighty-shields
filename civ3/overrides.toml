@@ -1,0 +1,87 @@
+# Hand-written functions that take the place of recompiled ones in
+# Civ3Conquests.exe (docs/ARCHITECTURE.md, "Hand-written functions").
+#
+# [<name>] is the function `civ3_<name>` that a CIV3_* macro defines in civ3/.
+#   steam, gog  its entry in each release; a release without the function
+#               (one its compiler inlined) has no key and keeps no override
+#   args        how the tester's overrides suite calls it
+#               (tools/recomp/tests/gen_overrides.py): the stack arguments in
+#               order, and register arguments as "<register>=<kind>"
+#   returns     "eax" (the default) or "edx:eax"; the tester compares these,
+#               esp and the callee-saved registers, but not ecx, edx and the
+#               flags otherwise
+#
+# Addresses are the entries Ghidra names in tools/recomp/data/<release>/.
+
+# The statically linked C runtime (MSVC 6).
+
+[strlen]
+steam = 0x0066b520
+gog = 0x00650440
+args = ["string"]
+
+[strncpy]
+steam = 0x00669a90
+gog = 0x0064b120
+args = ["buffer", "string", "count"]
+
+[memset]
+steam = 0x0066b8e0
+gog = 0x00654680
+args = ["buffer", "byte", "count"]
+
+[strncmp]
+steam = 0x006696a0
+gog = 0x0064ae80
+args = ["string", "similar-string", "count"]
+
+[strrchr]
+steam = 0x00668be0
+gog = 0x0064a3c0
+args = ["string", "byte"]
+
+[strcmp]
+steam = 0x0066b9f0
+gog = 0x006504c0
+args = ["string", "similar-string"]
+
+[memchr]
+steam = 0x0066b940
+gog = 0x0064cb50
+args = ["string", "byte", "count"]
+
+[_allmul]
+steam = 0x0066a0a0
+gog = 0x0064b9d0
+args = ["int64", "int64"]
+returns = "edx:eax"
+
+[_alldiv]
+steam = 0x00669ff0
+gog = 0x0064b920
+args = ["int64", "divisor64"]
+returns = "edx:eax"
+
+[_aulldiv]
+steam = 0x00670c70
+gog = 0x00652e70
+args = ["int64", "divisor64"]
+returns = "edx:eax"
+
+[_aullrem]
+steam = 0x00670ce0
+gog = 0x00652ee0
+args = ["int64", "divisor64"]
+returns = "edx:eax"
+
+[_allshl]
+steam = 0x0066a790
+gog = 0x0064c0c0
+args = ["edx:eax=int64", "ecx=shift64"]
+returns = "edx:eax"
+
+[_aullshr]
+steam = 0x0066a770
+gog = 0x0064c0a0
+args = ["edx:eax=int64", "ecx=shift64"]
+returns = "edx:eax"

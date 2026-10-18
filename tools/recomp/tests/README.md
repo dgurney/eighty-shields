@@ -156,10 +156,15 @@ a run, that an object is rebuilt when a header it includes changes, that
 the flag-passing edge cases fail when bugs are planted in the lifter's flag
 passing (tail jumps, or only conditional ones, that do not publish entry
 flags, flag returns not passed on to tail-jump targets, entry flags not
-passed on through calls), and the static checks below on small programs
-with known answers.
+passed on through calls), that the `overrides` suite fails hand-written
+functions with planted bugs (an off-by-one, a missed `ret n`, a clobbered
+callee-saved register, signed byte compares, a shift count masked to 6
+bits, no trap on a zero divisor, a read past the terminator) while their
+recompiled originals pass, and the static checks below on small programs
+with known answers. The planted-bug check needs the game, from `CIV3_DIR`
+or `game_steam/`.
 
-Useful options: `--suites forms,edge,sweep,x87,blocks,funcs`, `--states N` (random
+Useful options: `--suites forms,edge,sweep,x87,blocks,funcs,overrides`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
 `--instances N`, `--filter REGEX` (on test group or description), `-j N`
 (compile and run jobs, default 8), `--all-failures` (also show states with
@@ -218,6 +223,22 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
 - `funcs` (`gen_funcs.py`): whole game functions (with every function they
   call or tail-jump to) that need no imports, switch tables or indirect calls, run with their
   real control flow.
+- `overrides` (`gen_overrides.py`): every hand-written function of
+  `civ3/overrides.toml` (`docs/ARCHITECTURE.md`, "Hand-written functions"),
+  compiled from `civ3/` into the driver, and its recompiled original, each
+  against the original's bytes under Unicorn, in two tests from the same
+  states. Compared is what the calling convention makes visible: eax (edx
+  for 64-bit results), esp after the return, the callee-saved registers and
+  memory, but not the called function's dead frame below the esp it returns
+  with (spec line `B`), nor ecx, edx otherwise or the flags. There are no
+  demand pages, so a read past the end of the data region faults, as one
+  into unmapped memory would in the game. Arguments come from the kinds
+  each entry lists (strings and buffers at every alignment and ending at the
+  last dword of the data region, counts around their lengths, 64-bit edge
+  values, divisors including 0, ±1 and INT64_MIN, shift counts from 0 to
+  255): the first states of each test go through the edge cases, the
+  others are random. States in which the original traps (#DE on a zero
+  divisor) must trap the same way.
 
 ## Unit tests
 
@@ -228,8 +249,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
 checks function discovery, switch-table bounds, resume points (`setjmp`
 returns, `__except` blocks, catch continuations), returns past the caller
 (which `ret`s return far and which calls they can leave), the recompiler's
-diagnostics (warnings and metadata errors) and the checks on flags passed
-between functions on small synthetic images; it needs no game files or toolchain.
+diagnostics (warnings and metadata errors), the checks on flags passed
+between functions, and hand-written functions (what is emitted for them,
+which ones the recompiler refuses, and the errors in `civ3/overrides.toml`
+it reports) on small synthetic images; it needs no game files or toolchain.
 
 ## Static checks
 
