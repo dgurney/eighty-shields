@@ -223,11 +223,17 @@ F80 to_f80(uint64_t bits) {
 
 bool is_nan(const F80& v) { return (v.se & 0x7FFF) == 0x7FFF && (v.mant << 1) != 0; }
 
+// Exact where long double holds every x87 value: the x87 format itself on
+// x86-64, binary128 on aarch64 Linux. Encodings without the integer bit
+// that the x87 rejects as operands (unnormals, pseudo-NaNs and
+// pseudo-infinities) are NaNs, as they are in x86's long double.
 long double f80_value(const F80& v) {
-	long double ld = 0;
-	std::memcpy(&ld, &v.mant, 8);
-	std::memcpy(reinterpret_cast<char*>(&ld) + 8, &v.se, 2);
-	return ld;
+	const int exp = v.se & 0x7FFF;
+	const bool integer_bit = v.mant >> 63;
+	long double r;
+	if (exp == 0x7FFF || (exp != 0 && !integer_bit)) r = v.mant == 1ull << 63 ? INFINITY : NAN;
+	else r = std::ldexp(static_cast<long double>(v.mant), std::max(exp, 1) - 16383 - 63);
+	return (v.se & 0x8000) ? -r : r;
 }
 
 std::string f80_str(const F80& v) {
