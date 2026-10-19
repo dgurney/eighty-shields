@@ -86,10 +86,22 @@ order and register arguments as "<register>=<kind>":
   (st0=double): zeros, halves, values at and next to integers and to the
   limits of 32 and 64 bits, the largest exact integers, denormals, the
   largest finite values, infinities and NaNs (DOUBLE_EDGES), and random
-  ones of every magnitude and any bits;
+  ones of every magnitude and any bits; on the stack, never a signalling
+  NaN, which QEMU's fld keeps signalling where the x87 and the model quiet
+  it (README.md, "blocks");
+- double-bits: a double on the stack like double's, signalling NaNs among
+  them, for code that reads its bits without loading it;
 - rounding: the control word's rounding control (cw=rounding): to nearest,
   down, up or towards zero, the edge states each with every other edge
   combination;
+- control: an x87 control word, a stack argument or the state's
+  (cw=control, which keeps the precision control of the test): Windows',
+  each rounding and precision control, floor's and ceil's, and with the
+  invalid-operation or the precision exception or all of them unmasked
+  (CONTROL_EDGES), and random ones, mostly with every exception masked;
+- exception: the address of a C runtime math _exception (type, name,
+  arg1, arg2 and result), of each type from 0 to 9 among the edge cases, of
+  1 to 8 mostly, with doubles of the double kind;
 - shift64: a shift count in cl (0, 31, 32, 63, 64 and above), with random
   bits in the rest of ecx;
 - pointer, pointer-or-null: 0x20 random bytes (or as many as a parameter
@@ -215,6 +227,9 @@ EXE = "Civ3Conquests.exe"
 M64 = (1 << 64) - 1
 DATA_END = DATA + DATA_SIZE
 REGS = {"eax": EAX, "ecx": ECX, "edx": EDX}
+# The most bytes of a copy, from a function's first to its last: Steam's sin
+# ends in the C runtime's _fast_exit, 25 KiB on.
+COPY_MAX = 0x8000
 # Where the tester keeps the game's import table, and the named globals that
 # have places of their own (Relocation).
 IAT_PLACE, OWN_PLACE = ABS + 0x10000, ABS + 0x11000
@@ -261,14 +276,22 @@ DOUBLE_EDGES = [dbits(v) for v in (0.0, -0.0, 0.5, -0.5, 1.5, -1.5, 2.5, -2.5, m
                                    math.inf, -math.inf)] + [0x7FF8000000000000, 0xFFF8000000000000, 0x7FF0000000000001]
 # The rounding controls: to nearest, down, up and towards zero.
 ROUNDING_EDGES = [0, 1, 2, 3]
+# x87 control words: Windows', 24- and 64-bit precision, rounding down, up and
+# towards zero, floor's and ceil's (all masked, 64-bit precision), and
+# Windows' with the invalid-operation exception, the precision exception and
+# all of them unmasked.
+CONTROL_EDGES = [0x027F, 0x007F, 0x037F, 0x067F, 0x0A7F, 0x0E7F, 0x173F, 0x1B3F, 0x027E, 0x025F, 0x0240]
+# The _exception types (math.h's _DOMAIN to _PLOSS, and what the x87 error
+# handling adds) of the exception kind's edge states, and its size.
+EXCEPTION_TYPES, EXCEPTION_SIZE = 10, 0x20
 NUMERIC = {"int32": INT32_EDGES, "index": INDEX_EDGES, "int64": INT64_EDGES, "divisor64": DIVISOR64_EDGES,
            "shift64": SHIFT64_EDGES, "elements": ELEMENTS_EDGES, "last-element": ELEMENTS_EDGES,
            "element-size": ELEMENT_SIZE_EDGES, "radix": list(range(2, 37)), "base": BASE_EDGES,
            "char": CHAR_EDGES, "random-state": RANDOM_STATE_EDGES, "limit": LIMIT_EDGES, "double": DOUBLE_EDGES,
-           "rounding": ROUNDING_EDGES}
+           "rounding": ROUNDING_EDGES, "control": CONTROL_EDGES, "double-bits": DOUBLE_EDGES}
 # Where the x87 kinds go: the stack's top, and the control word's rounding
-# control.
-X87_ARGS = {"st0": "double", "cw": "rounding"}
+# control or all of it but the precision control.
+X87_ARGS = {"st0": ("double",), "cw": ("rounding", "control")}
 # Numbers that strtoul and atoi read: the limits of 32 and 64 bits, signed
 # and unsigned, from both sides, prefixes and signs without digits, octal
 # digits that are not, and white space.
@@ -280,7 +303,8 @@ NUMBER_EDGES = [b"0", b"1", b"-1", b"+7", b"4294967295", b"4294967296", b"214748
 # Edge cases of the other kinds, gone through in turn.
 EDGES = {"string": 32, "similar-string": 16, "string-or-null": 32, "number": len(NUMBER_EDGES), "wide-string": 16,
          "byte": 4, "count": 8, "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2,
-         "callback": 1, "callback-or-null": 1, "object": 1, "command-line": 1, "environment": 1, "xcpt-table": 1}
+         "callback": 1, "callback-or-null": 1, "object": 1, "command-line": 1, "environment": 1, "xcpt-table": 1,
+         "exception": EXCEPTION_TYPES}
 # The exception codes of the C runtime's action table (_XcptActTab): access
 # violation, illegal and privileged instruction, then the floating-point
 # ones from STATUS_FLOAT_DENORMAL_OPERAND to STATUS_FLOAT_UNDERFLOW.
@@ -468,6 +492,8 @@ IMPORT_STUBS = {
     # No procedure (a zero result), or one that takes a dword.
     "GetProcAddress": Guest(2, RESULT + ("test eax, eax", "jz 3f", "mov eax, offset C_stdcall1", "3:", "ret 8"),
                             callbacks=("stdcall1",)),
+    # Returns, as a handler that continues execution would make it.
+    "RaiseException": Guest(4, RESULT + ("ret 16",)),
 }
 # The C runtime's locale locks, which it takes only outside the C locale,
 # which the game never leaves (civ3/crt/c_locale.h): the states keep the C
@@ -710,11 +736,13 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
         reg, _, kind = a.rpartition("=")
         if reg and reg not in ("edx:eax", "eax", "ecx", "edx", *X87_ARGS):
             raise ValueError(f"{path}: [{ov.name}] has an argument {a!r} the tester does not know")
-        # A double can be a stack argument too, two dwords.
-        if reg in X87_ARGS and X87_ARGS[reg] != kind or kind == "rounding" and reg != "cw" or \
-                kind == "double" and reg not in ("", "st0"):
+        # A double and a control word can be stack arguments too.
+        if reg in X87_ARGS and kind not in X87_ARGS[reg] or kind == "rounding" and reg != "cw" or \
+                kind == "double" and reg not in ("", "st0") or kind == "control" and reg not in ("", "cw") or \
+                kind == "double-bits" and reg:
             raise ValueError(f"{path}: [{ov.name}] has an argument {a!r}: the x87 kinds are "
-                             + ", ".join(f"{r}={k}" for r, k in X87_ARGS.items()) + ", and a double on the stack")
+                             + ", ".join(f"{r}={'|'.join(k)}" for r, k in X87_ARGS.items())
+                             + ", and a double or a control word on the stack")
         out.append((reg or None, kind))
     for g, kind in ov.globals:
         name, offset = overrides_toml.global_field(path, ov.name, g)
@@ -884,7 +912,7 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return rng.choice((0, 10, 16)) if r < 0.6 else rng.randrange(37) if r < 0.9 else rng.getrandbits(32)
     if k.base == "element-size":
         return rng.choice((1, 2, 4, 8, 12, 16)) if rng.random() < 0.7 else rng.randrange(1, 0x40)
-    if k.base == "double":
+    if k.base in ("double", "double-bits"):
         r = rng.random()
         if r < 0.15:
             return rng.choice(DOUBLE_EDGES)
@@ -894,6 +922,11 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return rng.getrandbits(64) if r < 0.4 else dbits(rand_double(rng, rng.choice((None, "class", "range"))))
     if k.base == "rounding":
         return rng.randrange(4)
+    if k.base == "control":
+        if rng.random() < 0.3:
+            return rng.choice(CONTROL_EDGES)
+        masks = 0x3F if rng.random() < 0.75 else rng.getrandbits(6)
+        return masks | 0x40 | rng.getrandbits(4) << 8 | (rng.random() < 0.5) << 12
     return int64(rng, k.base == "divisor64")
 
 
@@ -1010,13 +1043,15 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
     snippets of the guest functions the kinds name, whose entries are known
     when the states are made (after assembly)."""
     # Every combination of the numeric kinds' edge values, up to 128 of them
-    # (any one kind's all, under each rounding control).
+    # (any one kind's all), or with the x87 state's control word up to as
+    # many as the edge states of a map.
     enumerated, most = 1, 128
-    rounding = len(ROUNDING_EDGES) if any(k.base == "rounding" for _, k in args) else 1
     for _, k in args:
         if k.edge_count():
             enumerated *= k.edge_count()
-            most = max(most, k.edge_count() * (rounding if k.base != "rounding" else 1))
+            most = max(most, k.edge_count())
+    if any(where in X87_ARGS for where, _ in args):
+        most = max(most, min(enumerated, MAP_STATES_MAX))
     if any(k.base in COMBINED_KINDS for _, k in args):
         most = max(most, MAP_STATES_MAX)
     enumerated = max([min(enumerated, most)] + [EDGES[k.base] * 2 for _, k in args if k.base in EDGES])
@@ -1131,6 +1166,15 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 else:
                     b = 0 if e == 1 else first[0]
                 vals[j] = rng.getrandbits(24) << 8 | b
+            elif k.base == "exception":
+                # Its type, a name, arg1, arg2 and the result.
+                t = index % EDGES[k.base] if edge else rng.randrange(1, 9) if rng.random() < 0.9 else \
+                    rng.getrandbits(32)
+                kd = Kind("double", "double")
+                data = t.to_bytes(4, "little") + rng.randbytes(4) + b"".join(
+                    numeric(rng, kd).to_bytes(8, "little") for _ in range(3))
+                vals[j] = lay.place(EXCEPTION_SIZE, 0)
+                st.write(vals[j], data)
             elif k.base == "count":
                 e = index % EDGES[k.base] if edge else rng.randrange(8)
                 vals[j] = max(0, [0, 1, n - 1, n, n + 1, n + rng.randrange(2, 17), rng.randrange(2 * n + 9),
@@ -1241,8 +1285,11 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             if k.base == "image":
                 continue  # the same in every state (generate)
             v = vals[j]
+            if k.base == "double" and not dest and v & 0x7FF0000000000000 == 0x7FF0000000000000 and \
+                    v & 0x000FFFFFFFFFFFFF and not v & 0x0008000000000000:
+                v |= 0x0008000000000000  # quieted
             words = v if isinstance(v, list) else [v & 0xFFFFFFFF, v >> 32] \
-                if k.base in ("int64", "divisor64", "double") else [v]
+                if k.base in ("int64", "divisor64", "double", "double-bits") else [v]
             if dest == "edx:eax":
                 st.regs[EAX], st.regs[EDX] = v & 0xFFFFFFFF, v >> 32
             elif dest in X87_ARGS:
@@ -1252,8 +1299,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 if dest == "st0":
                     regs = regs[:top] + [v] + regs[top + 1:]
                     tag &= ~(3 << 2 * top)
-                else:
+                elif k.base == "rounding":
                     cw = cw & ~0xC00 | v << 10
+                else:
+                    cw = cw & 0x300 | v & ~0x300
                 st.x87 = (cw, sw, tag, regs)
             elif dest == "ecx" and k.base == "shift64":
                 st.regs[ECX] = rng.getrandbits(24) << 8 | v
@@ -1668,9 +1717,13 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None):
                     work += sorted(targets(prog.functions[f]))
         copied = [f for f in closure if f not in stubs]
         imports = import_calls(prog, ov, copied)
-        infos = {f: function_info(img, prog.functions[f], ch, lambda *a: relocate(*a, relocated)) for f in copied}
+        infos = {f: function_info(img, prog.functions[f], ch, lambda *a: relocate(*a, relocated), COPY_MAX)
+                 for f in copied}
+        # A function that its callers only tail-jump to returns from them
+        # through their return address (Steam's sin's exits), as in the game.
+        called = {va} | {t for f in copied for t in prog.functions[f].calls}
         for f, info in infos.items():
-            if info is None or info[5]:
+            if info is None or info[5] and (f in called or info[5] != "returns through another stack slot"):
                 raise RuntimeError(f"override {ov.name}: the tester cannot copy {f:08x}"
                                    + (f" ({info[5]})" if info else ""))
             if f not in copies:

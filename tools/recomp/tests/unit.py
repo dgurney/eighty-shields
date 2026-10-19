@@ -484,6 +484,27 @@ class Overrides(unittest.TestCase):
                               OTHER: jmp(OTHER, HELPER + 1)}), metadata())
         self.refused(prog, HELPER, f"shares code with {OTHER:08x}")
 
+    def test_shared_with_unreachable(self):
+        # call HELPER; ret: OTHER, which only the metadata knows, jumps into
+        # the middle of HELPER (nop; ret), as Steam's sin falls into the body
+        # that _CIsin calls, which nothing calls. Once something calls OTHER,
+        # its copy of the code runs.
+        code = {TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: b"\x90\xc3", OTHER: jmp(OTHER, HELPER + 1)}
+        prog = Program(image(code), metadata(functions=[{"entry": f"{OTHER:x}"}]))
+        self.assertNotIn("void ut_helper(rc::Cpu& c) {", emitted(prog, override(HELPER)))
+        prog = Program(image(code), metadata(functions=[{"entry": f"{OTHER:x}"}]))
+        prog.code_pointers.add(OTHER)
+        self.refused(prog, HELPER, f"shares code with {OTHER:08x}")
+
+    def test_shared_with_hand_written(self):
+        # call HELPER; call OTHER; ret, and OTHER jumps into the middle of
+        # HELPER: hand-written both, nothing of the code stays recompiled.
+        prog = Program(image({TEXT: call(TEXT, HELPER) + call(TEXT + 5, OTHER) + b"\xc3", HELPER: b"\x90\xc3",
+                              OTHER: jmp(OTHER, HELPER + 1)}), metadata())
+        code = emitted(prog, override(HELPER) | override(OTHER, "other"))
+        self.assertNotIn("void ut_helper(rc::Cpu& c) {", code)
+        self.assertNotIn("void ut_other(rc::Cpu& c) {", code)
+
     def test_shared_past_noreturn(self):
         # call HELPER; call OTHER; ret, and HELPER: call MID; nop, which falls
         # into OTHER (nop; ret): shared, unless MID never returns, as GOG's
@@ -711,7 +732,8 @@ class TesterOverrides(unittest.TestCase):
                      "callback:cdecl9", "callback", "esi=int32", "int32:1", "enum:0", "enum:0x101",
                      "object:thiscall0@0,cdecl1@0", "object:thiscall0@0x1000", "pointer:0", "pointer:0x4000",
                      "command-line:1", "buffer:0", "buffer:0x1001", "radix:2", "st1=double", "st0=int32",
-                     "cw=enum:4", "rounding", "eax=double", "cw=double", "st0=rounding", "double:1"):
+                     "cw=enum:4", "rounding", "eax=double", "cw=double", "st0=rounding", "double:1",
+                     "st0=control", "ecx=control", "cw=double-bits", "control:1", "exception:1"):
             with self.subTest(kind), self.assertRaisesRegex(ValueError, r"\[f\] has (a kind|an argument)"):
                 self.kinds(kind)
         for kind in ("table:0x30:string", "table:0:int32", "table:4", "image:4:4", "image:0:0x1001"):
@@ -843,15 +865,41 @@ class TesterOverrides(unittest.TestCase):
             if index < enumerated:
                 seen.add((got[top], cw >> 10 & 3))
         self.assertEqual(seen, {(d, r) for d in DOUBLE_EDGES for r in ROUNDING_EDGES})
-        f, enumerated = make_args(self.kinds("double"))
-        self.assertEqual(enumerated, len(DOUBLE_EDGES))
-        values = set()
+        # On the stack a signalling NaN is quieted, but for double-bits.
+        quiet = {d | 1 << 51 if d >> 52 & 0x7FF == 0x7FF and d & (1 << 52) - 1 else d for d in DOUBLE_EDGES}
+        for kind, expected in (("double", quiet), ("double-bits", set(DOUBLE_EDGES))):
+            f, enumerated = make_args(self.kinds(kind))
+            self.assertEqual(enumerated, len(DOUBLE_EDGES))
+            values = set()
+            for index in range(enumerated):
+                st = State(seed=0, regs=[0] * 8, eflags=0)
+                f(rng, st, index)
+                writes = dict(st.writes)
+                values.add(int.from_bytes(writes[arg_addr(1)] + writes[arg_addr(2)], "little"))
+            self.assertEqual(values, expected)
+
+    def test_control_states(self):
+        # The state's control word takes all of a control kind's bits but
+        # the precision control, which is the test's; a stack argument all
+        # of them. An exception kind points to an _exception of each type.
+        import random
+        from .gen_overrides import CONTROL_EDGES, EXCEPTION_SIZE, EXCEPTION_TYPES, arg_addr, make_args
+        from .harness import State
+        f, enumerated = make_args(self.kinds("cw=control", "control", "exception"))
+        rng = random.Random(7)
+        words, types = set(), set()
         for index in range(enumerated):
-            st = State(seed=0, regs=[0] * 8, eflags=0)
+            st = State(seed=0, regs=[0] * 8, eflags=0, x87=(0x037F, 0, 0xFFFF, [0] * 8))
             f(rng, st, index)
+            cw = st.x87[0]
+            self.assertEqual(cw & 0x300, 0x300)
             writes = dict(st.writes)
-            values.add(int.from_bytes(writes[arg_addr(1)] + writes[arg_addr(2)], "little"))
-        self.assertEqual(values, set(DOUBLE_EDGES))
+            words.add((cw & ~0x300, int.from_bytes(writes[arg_addr(1)], "little")))
+            exc = writes[int.from_bytes(writes[arg_addr(2)], "little")]
+            self.assertEqual(len(exc), EXCEPTION_SIZE)
+            types.add(int.from_bytes(exc[:4], "little"))
+        self.assertLessEqual({(a & ~0x300, b) for a in CONTROL_EDGES for b in CONTROL_EDGES}, words)
+        self.assertEqual(types, set(range(EXCEPTION_TYPES)))
 
     def test_map_states(self):
         # A map argument points to a map whose fields are those the

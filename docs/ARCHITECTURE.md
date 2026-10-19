@@ -215,6 +215,7 @@ CIV3_CDECL64(_atoi64) { ... }                                           // resul
 CIV3_REGISTERS(_allshl) { ... c.eax, c.edx, c.ecx ...; }               // registers in and out
 CIV3_THISCALL(random_int, 1) { ... c.ecx ... A(0) ...; }               // this in ecx, pops 1 dword
 CIV3_THISCALL_ST0(random_step, 0) { ...; return fraction; }             // result pushed on the x87 stack
+CIV3_CDECL_X87(floor) { ... rc::fpush(c, ...) ...; }                     // result left on the x87 stack
 ```
 
 The body sees `c` at the call, with the return address at esp; the
@@ -326,8 +327,13 @@ recompiled copies of those filters stay, unreachable. Nor does code past a
 call to a recompiled function that `overrides.toml` says never returns
 (`noreturn = true`, the C runtime's `exit`): the CFG runs on past the
 call, into the next function where nothing else follows (GOG's arena
-allocation), but the original never gets there. The generated code is the
-same either way.
+allocation), but the original never gets there. Nor does code shared with
+a function that is hand-written too, which keeps no recompiled copy, or one
+that nothing can reach (`overrides.reachable`: no entry, export, code
+pointer or switch table leads to it, nor a call or jump from code that one
+does), whose copy never runs: Steam's `sin` falls into the body that the C
+runtime's `_CIsin` calls, and nothing calls `_CIsin`. The generated code is
+the same either way.
 
 Configuring with `-DCIV3_OVERRIDES=OFF` builds every function from the
 recompiled code, without `civ3/`: the reference that a golden-master
@@ -442,6 +448,28 @@ frame: the control word it saves and the one it loads, and the result. Its
 tests (`st0=double`, `cw=rounding`) go through doubles around integers and
 the integer limits, denormals, infinities and NaNs under every rounding and
 precision control.
+
+The C runtime's `floor`, `ceil` and Steam's `sin`, and the error handling
+they share (`civ3/crt/math.cpp`, `docs/re/crt.md`, "Math functions"), are
+`CIV3_CDECL_X87` functions: their results are what their last load or a
+callee leaves on the x87 stack. They run every load, store, compare and
+rounding through the model's operations, as the recompiled instructions
+do, and so `sin` computes `fsin` with the host's libm as the recompiled
+`fsin` does, not with `std::sin` of its own. The error path ends in
+`RaiseException`, where the HLE traps, only for an exception that the
+caller's control word unmasks; `_raise_exc` reads the status word there,
+which the model's arithmetic never changes, so it reads what the
+recompiled code reads. `sin`'s argument loader and exits return in the
+flags or from `sin` itself, so the hand-written `sin` does their work, and
+the body it shares with `_CIsin`, which nothing calls, keeps its unreachable
+recompiled copy (above). Their tests give the doubles on the stack (`double`;
+never a signalling NaN, which QEMU's `fld` does not quiet as the x87 does),
+whole control words (`control`, also the state's: `cw=control`) with the
+exceptions masked and unmasked, and `_exception` records; the differences
+from the x87 that the recompiled originals show too are known differences
+(`tools/recomp/tests/known.py`): `sin` beyond 2^63, whose argument the model
+reduces by a double 2pi, and the exception flags that the x87 sets in
+`_except1`'s record.
 
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that

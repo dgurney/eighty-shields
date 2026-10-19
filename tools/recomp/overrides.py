@@ -264,6 +264,30 @@ def runs(fn, noreturn: set[int]) -> list:
     return out
 
 
+def reachable(prog: Program, owners: dict[int, set[int]]) -> set[int]:
+    """The functions that can run: those whose code the image's entry, an
+    export, a code pointer (in data or an immediate) or a switch table
+    points into, and those that they call or tail-jump to, and so on. The
+    others only the function discovery's metadata knows of, such as the C
+    runtime's math entries that nothing calls (Steam's _CIsin)."""
+    roots = prog.code_pointers | set(prog.img.exports.values()) | {prog.img.entry}
+    for fn in prog.functions.values():
+        for b in fn.blocks.values():
+            if b.kind == "jmpi" and b.switch:
+                roots |= set(b.switch)
+    work = sorted({f for a in roots for f in owners.get(a, ())} | (roots & prog.functions.keys()))
+    live: set[int] = set()
+    while work:
+        va = work.pop()
+        if va in live or va not in prog.functions:
+            continue
+        live.add(va)
+        fn = prog.functions[va]
+        work += fn.calls
+        work += [b.target for b in fn.blocks.values() if b.kind in ("tail", "tailcc")]
+    return live
+
+
 def check(prog: Program, overrides: dict[int, Override]):
     """Refuses overrides whose calling convention a hand-written function
     cannot keep: it reads and writes the Cpu at its entry and return only.
@@ -283,13 +307,20 @@ def check(prog: Program, overrides: dict[int, Override]):
     Code past a call to a recompiled function that never returns (exit) is
     not the function's either: its CFG runs on into what follows, which can
     be the next function (GOG's arena_alloc), but the original never gets
-    there."""
+    there.
+
+    Code shared with a function that is hand-written too keeps no
+    recompiled copy, and one that nothing can reach (reachable()) keeps one
+    that never runs: Steam's sin falls into the body that _CIsin calls,
+    which nothing calls."""
     noreturn = {va for va, ov in overrides.items() if ov.noreturn}
     owners: dict[int, set[int]] = {}  # instruction -> functions whose CFG has it
     for va, fn in prog.functions.items():
         for b in fn.blocks.values():
             for ins in b.insns:
                 owners.setdefault(ins.ip, set()).add(va)
+    hand_written = {va for va, ov in overrides.items() if not ov.recompiled}
+    live = reachable(prog, owners)
     for va, ov in sorted(overrides.items()):
         fn = prog.functions.get(va)
         if fn is None:
@@ -320,8 +351,10 @@ def check(prog: Program, overrides: dict[int, Override]):
             # Code of the function that another function's CFG also holds:
             # that copy would stay recompiled. The filters of its own scope
             # table may share it (the CRT entry's falls through from its
-            # code), as they stay unreachable, below.
-            shared = sorted({f for ins in runs(fn, noreturn) for f in owners[ins.ip]} - {va} - set(fn.eh_filters))
+            # code), as they stay unreachable, below, and so may functions
+            # that are hand-written too or that nothing reaches.
+            shared = sorted(f for f in {f for ins in runs(fn, noreturn) for f in owners[ins.ip]}
+                            - {va} - set(fn.eh_filters) - hand_written if f in live)
             if shared:
                 why = f"shares code with {', '.join(f'{f:08x}' for f in shared[:4])}"
         if why:

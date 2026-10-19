@@ -201,16 +201,18 @@ def collect(game_dir: str):
     return out
 
 
-def function_info(img, fn, ch: Checker, relocate=None):
+def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTES):
     """(lo, bytes, branches{offset: (opcode, target)}, has_x87, globals, entry
     problem or None) for a copy of a simple function, or None if it cannot be
     copied. The branches are the calls and tail jumps, with their opcode bytes
     before the 32-bit offset. `relocate(img, instruction, bytes)` gives an
     instruction's bytes in the copy and the initial values of the globals it
-    relocated; by default absolute memory operands move to the ABS region."""
+    relocated; by default absolute memory operands move to the ABS region.
+    The copy holds the bytes from the function's first to its last, up to
+    `max_bytes`."""
     lo = min(fn.blocks)
     hi = max(b.insns[-1].next for b in fn.blocks.values() if b.insns)
-    if hi - lo > MAX_BYTES:
+    if hi - lo > max_bytes:
         return None
     raw = bytearray(img.read(lo, hi - lo))
     branches = {}

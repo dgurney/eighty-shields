@@ -28,7 +28,7 @@ import iced_x86 as ix
 from ..cfg import Program, RecompileError
 from ..emit import analyze_flags
 from ..lift import FLAGS, FunctionLifter
-from . import harness, templates as T
+from . import harness, known, templates as T
 from .assumptions import Checker, Precision, flag_lifters
 from .gen_edge import Edge
 from .harness import (CODE_BASE, DATA, EBX, OPT_FUNC, OPT_NAN_MEM, OPT_X87, Build, Snippet, StateGen, Test,
@@ -453,17 +453,26 @@ CIV3_CDECL(tile_at) {{
 
 
 
-def planted_memory(*changes: tuple[str, str, int]) -> str:
-    """civ3/engine/memory.cpp with a bug planted: each `old` text changed to
-    `new` in all of its `count` places (both releases' code where it is
-    theirs), so that the bug is the planted function's only difference."""
-    with open(os.path.join(ROOT, "civ3", "engine", "memory.cpp")) as f:
+def planted_source(path: str, *changes: tuple[str, str, int]) -> str:
+    """The source file at `path` (from civ3/) with a bug planted: each `old`
+    text changed to `new` in all of its `count` places (both releases' code
+    where it is theirs), so that the bug is the planted function's only
+    difference."""
+    with open(os.path.join(ROOT, "civ3", path)) as f:
         src = f.read()
     for old, new, count in changes:
         if src.count(old) != count:
-            raise RuntimeError(f"civ3/engine/memory.cpp has {src.count(old)} of {old!r}, not {count}")
+            raise RuntimeError(f"civ3/{path} has {src.count(old)} of {old!r}, not {count}")
         src = src.replace(old, new)
     return src
+
+
+def planted_memory(*changes: tuple[str, str, int]) -> str:
+    return planted_source(os.path.join("engine", "memory.cpp"), *changes)
+
+
+def planted_math(*changes: tuple[str, str, int]) -> str:
+    return planted_source(os.path.join("crt", "math.cpp"), *changes)
 
 
 # Hand-written functions with a planted bug each (civ3/include/civ3/override.h).
@@ -1050,6 +1059,16 @@ CIV3_THISCALL(map_in_bounds, 2) {
     ("arena_new", "shows its message with the caption for the text", planted_memory(
         ("abort_with(c, civ3::globals::str_out_of_heap, civ3::globals::str_aborting,",
          "abort_with(c, civ3::globals::str_aborting, civ3::globals::str_out_of_heap,", 1))),
+    ("floor", "rounds under the caller's control word", planted_math(
+        ("civ3::push(c, rc::rd32(c.mem, cw));\n\tciv3::call(c, civ3__ctrlfp, {}, self + 0x18);",
+         "civ3::push(c, c.fpu.cw);\n\tciv3::call(c, civ3__ctrlfp, {}, self + 0x18);", 1))),
+    ("_handle_exc", "overflows to infinity rounding towards zero", planted_math(
+        ("fld(c, rounding ? big : inf);", "fld(c, rounding == 0xC00 ? inf : rounding ? big : inf);", 1))),
+    ("_sptype", "takes a signalling NaN for a quiet one", planted_math(
+        ("if (c.ecx == 0x7FF8) r = push_pop(c, 3);", "if (c.ecx == 0x7FF8 || c.ecx == 0x7FF0 && lo) r = push_pop(c, 3);",
+         1))),
+    ("sin", "leaves the control word it computes under", planted_math(
+        ("\trc::fldcw(c, cw);\n\tc.edx = civ3::pop(c);\n}", "\tc.edx = civ3::pop(c);\n}", 1))),
     ("_unlock_fhandle", "returns 0, not the import's result", """CIV3_CDECL(_unlock_fhandle) {
 	const uint32_t fh = A(0);
 	const uint32_t entries = rc::rd32(c.mem, civ3::globals::__pioinfo + 4 * (static_cast<int32_t>(fh) >> 5));
@@ -1078,8 +1097,10 @@ def check_override_bugs(b: Build) -> int:
     rounds: list[list[tuple[str, str, str]]] = []
 
     def apart(a: tuple[str, str, str], b: tuple[str, str, str]) -> bool:
-        # Neither calls the other, whose bug would show in its test too.
-        return a[0] != b[0] and f"civ3_{a[0]}" not in b[2] and f"civ3_{b[0]}" not in a[2]
+        # Neither calls the other, whose bug would show in its test too, nor
+        # defines it (a planted copy of a whole file, CIV3_*(name)).
+        return a[0] != b[0] and not any(f"{p}{x[0]}{q}" in y[2] for x, y in ((a, b), (b, a))
+                                        for p, q in (("civ3_", ""), ("(", ")")))
 
     for planted in PLANTED_OVERRIDES:
         r = next((r for r in rounds if all(apart(planted, p) for p in r)), None)
@@ -1095,6 +1116,8 @@ def check_override_bugs(b: Build) -> int:
         tests = [t for t in all_tests if t.group in groups]
         for k, t in enumerate(tests):
             t.tid = k
+            # The differences the originals show too are no bug (sin's).
+            t.known = known.match(t.group, t.desc, b.release)
         snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
         code_bin = b.assemble(snippets)
         funcs = b.lift(code_bin, snippets, resolve(hand_written, snippets), resolve(named, snippets))

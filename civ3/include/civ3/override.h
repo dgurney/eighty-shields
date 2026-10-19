@@ -233,6 +233,17 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 	}                                                             \
 	static double CIV3_CAT(impl_, name)(::rc::Cpu & c)
 
+// cdecl, result in ST(0) that the body leaves on the x87 model's stack itself,
+// as the original's last load or a callee leaves it there; eax is what the
+// body leaves in it. The C runtime's math functions.
+#define CIV3_CDECL_X87(name)                                      \
+	static void CIV3_CAT(impl_, name)(::rc::Cpu & c);             \
+	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
+		CIV3_CAT(impl_, name)(c);                                 \
+		c.esp += 4;                                               \
+	}                                                             \
+	static void CIV3_CAT(impl_, name)(::rc::Cpu & c)
+
 // Arguments and results in registers: the body reads and sets c's registers
 // itself, and the wrapper pops only the return address.
 #define CIV3_REGISTERS(name)                                      \

@@ -1,10 +1,11 @@
-# The C runtime's character, conversion and sorting functions
+# The C runtime's character, conversion, sorting and math functions
 
 Civ3Conquests.exe links MSVC 6's multithreaded C runtime statically. This
 covers the functions hand-written in `civ3/crt/ctype.cpp`, `convert.cpp`,
 `qsort.cpp` and `string.cpp` (issue #44), and what they share: the locale
-and the ctype table; and the float-to-integer conversion `_ftol`
-(`civ3/crt/fp.cpp`, issue #30). Everything is read from the code of both releases; the
+and the ctype table; the float-to-integer conversion `_ftol`
+(`civ3/crt/fp.cpp`, issue #30); and the math functions `floor`, `ceil` and
+`sin` with their error handling (`civ3/crt/math.cpp`, issue #43). Everything is read from the code of both releases; the
 two have the same code for all of them (`recomp.match`), at other addresses.
 
 ## Addresses
@@ -192,3 +193,141 @@ held; the hand-written `_ftol` does the same, through the model's own
 the saved ebp, the control word on entry (`ebp-2`), the one it loads
 (`ebp-4`) and the result (`ebp-0Ch`). ecx is left alone; ax held the control
 word, but eax is the result's low dword at the end.
+
+## Math functions
+
+MSVC 6's `floor`, `ceil` and `sin`, and the error handling they share. The
+code is the same in both releases but for `sin`, which only Steam's exe has:
+GOG's compiler emits `fsin` inline. Steam calls `sin` once, from the
+Steam-only code at 0x00657ef0 that fills a 256-entry table at 0x00cef508.
+
+| Function | Steam | GOG | Calls from game code |
+|---|---|---|---|
+| `floor` / `ceil` | 0x0066a5d8 / 0x0066babe | 0x0064bf08 / 0x0064cd90 | 13 / 2 |
+| `sin` | 0x0066b2e4 | none | 1 |
+| `_frnd` | 0x0067092a | 0x00652b2c | |
+| `_ctrlfp` | 0x00670a9d | 0x00652c9f | |
+| `_statfp` / `_clrfp` / `_set_statfp` | 0x00670a80 / 0x00670a8e / 0x00670ac0 | 0x00652c82 / 0x00652c90 / 0x00652cc2 | |
+| `_sptype` | 0x00670965 | 0x00652b67 | |
+| `_decomp` / `_set_exp` | 0x006709bf / 0x0067093c | 0x00652bc1 / 0x00652b3e | |
+| `_handle_qnan1` / `_except1` | 0x00670272 / 0x006702c6 | 0x00652474 / 0x006524c8 | |
+| `_raise_exc` / `_handle_exc` | 0x0067035e / 0x00670611 | 0x00652560 / 0x00652813 | |
+| `_umatherr` / `_set_errno` | 0x00670828 / 0x006708b0 | 0x00652a2a / 0x00652ab2 | |
+| `_get_fname` / `_errcode` | 0x006708d8 / 0x006708fd | 0x00652ada / 0x00652aff | |
+| `_matherr` (the default) | 0x006732af | 0x006551ff | |
+| `_convertTOStoQNaN` | 0x0067174c | none | |
+| `_startOneArgErrorHandling` / `_87except` | 0x006716d7 / 0x00673771 | none | |
+
+| Global | Steam | GOG |
+|---|---|---|
+| `_matherr_flag` (9876: the program has no `matherr`) | 0x007578a0 | 0x0073d500 |
+| floor's and ceil's control words (0x173f, 0x1b3f) | 0x00756ca0, 0x00756cf0 | 0x0073a930, 0x0073ab70 |
+| the names by operation code (27 of {code, name}) | 0x00757548 | 0x0073d1e8 |
+| `_fastflag` (0: the error handling runs) | 0x00cf1a00 | none |
+
+### floor and ceil
+
+`floor(x)` sets the control word to 0x173f with `_ctrlfp` (rounding down,
+64-bit precision, every exception masked; `ceil`'s is 0x1b3f, rounding up)
+and keeps the caller's. It loads x, which quiets a signalling NaN, and tells
+NaNs and infinities apart by the exponent: an infinity comes back as it is,
+a quiet NaN goes to `_handle_qnan1`, and a signalling one (which the load
+has quieted, so it never gets here) to `_except1` as an invalid operation
+with x + 1.0 as its result. Otherwise it rounds with `_frnd` (`frndint`,
+through memory), restores the caller's control word and returns the result,
+unless the result is not x and the caller's control word unmasks the
+precision exception: then `_except1` with the inexact exception. Each path
+restores the caller's control word through `_ctrlfp`. The operation codes
+are 0xB for `floor` and 0xC for `ceil`.
+
+`_ctrlfp(new, mask)` keeps the old control word in a local that `push ecx`
+reserves, so the high half of the dword it builds is ecx's, and loads the
+new word from its `mask` argument's slot, which it writes; it returns the
+old word sign-extended.
+
+### The error path
+
+`_handle_qnan1(op, x, cw)` and `_except1(flags, op, arg, result, cw)` end
+with `matherr` when the program has its own (`_matherr_flag` is 0): through
+`_umatherr`, which fills an `_exception` with `_get_fname`'s name for the
+operation and calls `_matherr`, setting `errno` with `_set_errno` unless it
+returns nonzero. In the game the flag is 9876, so they set `errno` (EDOM for
+a NaN) and restore the control word themselves.
+
+`_except1` first lets `_handle_exc(flags, &result, cw)` give the results of
+the exceptions that `cw` masks, as the x87 would: the result as it is for
+an invalid operation and a division by zero, infinity or the largest double
+by the rounding for an overflow, the result denormalised (through
+`_decomp`, `_set_exp`) for an underflow. Each is raised in the status word by
+`_set_statfp`, which does an operation that raises it (an invalid `fistp`
+over its own argument, overflowing and underflowing stores, 1 / 0, an
+inexact store of pi). Only an exception that `cw` unmasks leaves
+`_handle_exc` returning 0; then `_raise_exc` fills an `_FPIEEE_RECORD` in
+`_except1`'s frame (the cause, the enable bits of the control word, the
+status word through `_statfp`, the rounding and precision, the operation,
+the operand and the result), clears the status word with `_clrfp`, and
+calls `RaiseException` with the exception's Windows code (0xC000008F for
+inexact, ...). The HLE's `RaiseException` traps (guest exceptions are not
+dispatched). Were it to return, `_raise_exc` takes back what a handler left
+in the record, but the original puts its rounding into the precision field
+of the control word and the other way round, a bug of MSVC 6's.
+`_errcode` maps the flags to an `_exception` type (domain, singularity,
+overflow, underflow; 5 for a partial loss of significance) and
+`_set_errno` the type to EDOM (domain) or ERANGE (singularity, overflow,
+underflow).
+
+The x87 model sets no exception flags, and raises nothing: where the
+original reads the status word (`_statfp` in `_raise_exc`), it sees what the
+recompiled code sees. Only `floor` and `ceil` of a NaN and of an inexact
+result with the precision exception unmasked reach the error path from the
+game's code, and the game runs with every exception masked.
+
+### sin
+
+Steam's `sin` is MSVC 6's x87 version:
+
+- the entry `sin` (0x0066b2e4) loads its argument with `_fload_withFB`
+  (0x00671765), which loads a NaN or an infinity as an 80-bit value without
+  quieting it and returns in ZF whether it is one, and falls into the body
+  (0x0066b2ed);
+- `_CIsin` (0x0066b2d0), the entry for an argument on the x87 stack, calls
+  `_checkTOS_withFB` (0x006717a8) and then the body. Nothing calls `_CIsin`
+  and nothing holds its address, so the body runs only as `sin`'s;
+- the body saves the control word over edx's low half below the return
+  address, loads 0x27f unless that is it, and computes `fsin`; for an
+  argument beyond its range (C2) it reduces it by 2pi (an 80-bit constant)
+  with `fprem1` until C2 clears, and computes `fsin` again. Then it returns
+  through `_math_exit` (0x006717cb), which restores the control word and
+  pops edx, or with `_fastflag` set `_fast_exit` (0x006717be). Both pop
+  `sin`'s return address: they are only jumped to. `_math_exit` reports an
+  inexact result (type 8) when the caller's control word was not 0x27f,
+  masks the precision exception and the status word has it;
+- a NaN goes to `_convertTOStoQNaN`, which quiets a signalling one (adding
+  1.0) as a domain error (1) and takes a quiet one as no error (7); an
+  infinity gives the real indefinite as a domain error. Then
+  `_startOneArgErrorHandling(type, name, op)` (0x006716d7, operation code
+  0x1E) fills an `_exception` with the result and the argument and calls
+  `_87except`, which maps the type to exceptions for `_handle_exc` and
+  `_raise_exc` as `_except1` does, and then to `matherr` or `errno`.
+
+`_fload_withFB` and `_checkTOS_withFB` return in the flags, and the exits
+return from `sin`, so the hand-written `sin` does their work itself. The
+recompiler accepts it although `sin` shares the body with `_CIsin`, because
+nothing reaches `_CIsin` (docs/ARCHITECTURE.md, "Hand-written functions").
+The model's `fsin` is the host's libm `sin` of a double, as is QEMU's, and
+the hand-written `sin` uses the model's, so it gives what the recompiled
+one gives. Beyond 2^63 the model's `fprem1` reduces by 2pi rounded to a
+double in one exact step, so its results there are far from the x87's, as
+the recompiled code's are; the game's table needs none of that.
+
+### Not used
+
+Nothing in Steam's exe reaches these (the recompiler's `reachable`): only
+they call each other, and nothing holds their addresses. `_CIsqrt`
+0x0066b210, `sqrt` 0x0066b224 and its body 0x0066b22d, `_CIcos` 0x0066b380,
+`cos` 0x0066b394 and its body 0x0066b39d, `_CIsin` 0x0066b2d0 (above),
+`_twoToTOS` 0x00671720, `_check_overflow_exit` 0x006717f5,
+`_check_range_exit` 0x00671809, `_startTwoArgErrorHandling` 0x006716c0
+(which jumps into `_startOneArgErrorHandling`), `_load_CW` 0x00671735, and
+MSVC 6's x87 dispatch `_trandisp1` 0x006714f0 and `_trandisp2` 0x00671557.
+They stay recompiled and never run.

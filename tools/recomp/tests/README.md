@@ -181,7 +181,10 @@ kept, a coordinate wrapped modulo the size or by the other axis's flag, a
 coordinate on the far edge taken as in bounds, an arena that compares sizes
 unsigned, grows when fixed or shows the size asked for as its free bytes,
 an `operator new` that clears `object_arena` when `malloc` fails or shows
-its message with the caption for the text, and in the test-only
+its message with the caption for the text, a floor that rounds under the
+caller's control word, an overflow that gives infinity rounding towards
+zero, a signalling NaN taken for a quiet one, a sin that leaves its own
+control word, and in the test-only
 overrides a callback called with another argument or twice, a virtual
 method called with another `this`, a COM method with its arguments
 swapped, another global read, an import called with another lock, and an
@@ -290,12 +293,18 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   sizes, free bytes and flags and sizes asked of them around their free
   bytes, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
-  infinities and NaNs) and the rounding control (`cw=rounding`), each double
-  under every rounding control, null pointers; the list is in
-  `gen_overrides.py`): the first
-  states of each test go through the edge cases, the others are random.
-  States in which the original traps (#DE on a zero divisor) must trap the
-  same way. A recompiled function that hand-written code calls
+  infinities and NaNs, but no signalling NaNs on the stack, which QEMU's
+  `fld` does not quiet, but for `double-bits`) and the rounding control
+  (`cw=rounding`), each double under every rounding control, x87 control
+  words, also the state's (`cw=control`), with exceptions masked and
+  unmasked, the C runtime's `_exception` records, null pointers; the list
+  is in `gen_overrides.py`): the first states of each test go through the
+  edge cases, the others are random. States in which the original traps
+  (#DE on a zero divisor) must trap the same way. A copy holds a
+  function's bytes from its first to its last, up to 32 KiB (Steam's `sin`
+  ends in an exit 25 KiB on), and a function that the copies only jump to
+  may return through the slot of its source's return address (`sin`'s
+  exits). A recompiled function that hand-written code calls
   (`recompiled = true`) is copied like the others and lifted under its
   name. What the copies would need the rest of the process for is stubbed
   on both sides: the Win32 functions they import (through their relocated
