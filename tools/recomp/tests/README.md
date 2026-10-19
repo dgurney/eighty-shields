@@ -89,7 +89,9 @@ lifted code after 2 s of CPU time (status `timeout`). A lifted side that
 times out where Unicorn finished fails the state. Where Unicorn runs into
 its limit, the lifted code is not run: in a whole function the state is
 inconclusive (a random state may never end it), in any other test it fails
-(snippets end by construction, so the test is broken).
+(snippets end by construction, so the test is broken). A test that runs
+much longer by design has limits of its own (`Test.limits`): the dcl
+test's, which compress whole saved games.
 
 Memory outside the fixed regions (data, relocated globals, scratch slots,
 stack, code) is mapped on demand: the first access to such a page maps it on
@@ -189,7 +191,10 @@ control word, an import called with another lock or its result dropped
 EINVAL, a text-mode read that keeps the CR of a CR LF, the end of a file
 taken for an error, an append that seeks to the start, SEEK_END refused,
 a southern zone's winter taken for daylight time, leap days counted from
-1900, a search that keeps FILE_ATTRIBUTE_NORMAL,
+1900, a search that keeps FILE_ATTRIBUTE_NORMAL, a CRC-32 inverted before,
+repetitions extended only from 12 bytes, data that ends right after the
+end code refused, a frame with ebp where the bit reader saves edi
+(the DCL's, with its edge cases only),
 and in the test-only overrides a callback called with another argument or
 twice, a virtual method called with another `this`, a COM method with its
 arguments swapped and another global read) while their recompiled
@@ -199,7 +204,9 @@ check needs the game, from `CIV3_DIR` or `game_steam/`.
 
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs,overrides`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
-`--instances N`, `--filter REGEX` (on test group or description), `-j N`
+`--instances N`, `--filter REGEX` (on test group or description; `^dcl$` runs
+the DCL's test), `--corpus PATH` (repeatable: the dcl test's files and
+directories instead of the default ones), `-j N`
 (compile and run jobs, default 8), `--all-failures` (also show states with
 known differences in the report), `--ignore-known-counts`, `-D NAME=VALUE` (a
 preprocessor definition for all compiled code; `-D RC_HOST_ALIGNED_ATOMICS_ONLY=1`
@@ -429,6 +436,41 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   fopens before them returned, each call noted in the call log with its
   result, errno, `_doserrno` and a hash of `_iob`, the handle table's first
   block and the file system.
+
+  The DCL's functions (`civ3/dcl/dcl.cpp`, `docs/re/dcl.md`; `test = "dcl"`
+  in `overrides.toml`) have a test of their own instead of states of their
+  arguments (`dcl.py`): implode and explode stream their data through
+  callbacks, which random states would not feed with anything to
+  decompress. The `dcl` test runs them over every compressed save,
+  scenario and `Civ3XInf.dat` under the `--corpus` paths (by default the
+  game, the checkout's `game_steam/` and `game_gog/` and its saves), each
+  content once: explode
+  over the file, and implode over what it decompresses to (`dcl.decode`,
+  from the image's code tables), with the file's mode and dictionary. And
+  over edge cases, with reads split into several sizes: implode over empty,
+  one- to three-byte, incompressible and run-length data, the block
+  boundaries, repetitions at the largest distance of each dictionary and
+  one beyond, of the longest length and one more, and text, in both modes
+  and every dictionary size, and with modes and sizes that are not valid;
+  explode over streams `dcl.encode` makes of literals of every byte and
+  repetitions of every length group (both ends of its extra bits) and
+  distance code, in both modes and every dictionary size, reaching before
+  the start of the output, long enough for several writes, ending right
+  after the end code (which explode accepts) or truncated by one to three
+  bytes or by half, with bytes after the end, random bytes after a valid
+  header, and headers too short, of no mode or of dictionaries of 0, 3, 7 and 255
+  bits; and random data and streams, some corrupt. Its tests use the BIG
+  region (`harness.BIG`, 16 MiB, in driver processes of their own whose
+  layout has it): the stream, a call log, the work buffer (random, at every
+  alignment), the input (a file in the build directory that the driver
+  reads, `F` lines, when it is large) and the output. The callbacks, guest
+  functions like the game's, copy at most a state's `chunk` bytes a read,
+  keep the count in their param's slot and run `crc32` over every buffer
+  (the game's skip an empty one; the hand-written `crc32` in the
+  hand-written tests), and log each call with the library's ebx, esi,
+  edi and ebp, the arguments and `*size`; with the frames compared (`frame
+  = true`), the output, the return code, the work buffer, the CRCs and the
+  log are compared.
 
   The test-only overrides of `tests/overrides/overrides.toml`, with sources
   beside it, are tested the same way but built into the tester only: small

@@ -579,6 +579,11 @@ class OverridesList(unittest.TestCase):
         self.assertTrue(self.load("[exit]\nsteam = 0x401000\nrecompiled = true\nnoreturn = true\n")[0x401000]
                         .noreturn)
 
+    def test_dedicated(self):
+        # An override that a dedicated test of the tester's covers.
+        self.assertEqual(self.load('[f]\nsteam = 0x401000\ntest = "dcl"\nframe = true\n')[0x401000],
+                         Override("f", 0x401000, (), "eax", frame=True, test="dcl"))
+
     def test_errors(self):
         for text, error in [("[00401000]\nsteam = 1\n", "not a C identifier"),
                             ("[f]\nsteam = 1\nsize = 4\n", "unknown keys size"),
@@ -590,6 +595,8 @@ class OverridesList(unittest.TestCase):
                             ("[f]\nsteam = 1\nrecompiled = true\nargs = []\n", "unknown keys args"),
                             ("[f]\nsteam = 1\nnoreturn = true\n", "unknown keys noreturn"),
                             ("[f]\nsteam = 1\nrecompiled = true\nnoreturn = 1\n", "noreturn = 1, not true"),
+                            ('[f]\nsteam = 1\ntest = "x"\n', "test = 'x', not one of dcl"),
+                            ('[f]\nsteam = 1\ntest = "dcl"\nargs = []\n', "unknown keys args"),
                             ("[f]\nsteam = 1\n[g]\nsteam = 1\n", r"\[g\] and \[f\] are both 00000001")]:
             with self.subTest(error), self.assertRaisesRegex(RecompileError, error):
                 self.load(text)
@@ -1068,6 +1075,38 @@ class TesterOverrides(unittest.TestCase):
             check_test_only({1: hand}, {1: hand})
         with self.assertRaisesRegex(ValueError, r"\[_getptd\] is \[_getptd\], a recompiled function"):
             check_test_only({2: called}, {2: Override("_getptd", 2, (), "eax")})
+
+    def test_dcl_streams(self):
+        # The dcl test's streams: what encode() writes, decode() reads back,
+        # here with codes of fixed lengths in the place of the image's.
+        from .dcl import ASCII, BINARY, END_LENGTH, Tables, decode, encode
+        t = Tables(bytes([8]) * 256, tuple(range(256)), bytes([4]) * 16, bytes(range(16)),
+                   bytes([0] * 8 + list(range(1, 9))), (0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 14, 22, 38, 70, 134, 262),
+                   bytes([6]) * 64, bytes(range(64)))
+
+        def expand(ops):
+            out = bytearray()
+            for op in ops:
+                if op[0] == "lit":
+                    out.append(op[1])
+                else:
+                    for _ in range(op[1]):
+                        out.append(out[-op[2]])
+            return bytes(out)
+
+        ops = [("lit", 0x41), ("lit", 0xFF), ("rep", 2, 1), ("rep", 3, 4), ("rep", 518, 2)]
+        ops += [("lit", b) for b in range(256)] + [("rep", 9, 0x100), ("rep", 2, 0x100)]
+        for mode in (BINARY, ASCII):
+            for bits in (4, 5, 6):
+                data = encode(t, mode, bits, ops + [("rep", END_LENGTH)])
+                self.assertEqual(data[:2], bytes([mode, bits]))
+                self.assertEqual(decode(t, data), expand(ops))
+                # It ends early.
+                self.assertIsNone(decode(t, data[:-1]))
+                self.assertIsNone(decode(t, encode(t, mode, bits, ops)))
+        # A repetition from before the start, and a header of no mode.
+        self.assertIsNone(decode(t, encode(t, BINARY, 6, [("lit", 1), ("rep", 3, 2), ("rep", END_LENGTH)])))
+        self.assertIsNone(decode(t, b"\x02\x06\x00\x00"))
 
     def test_places(self):
         from .gen_overrides import check_places

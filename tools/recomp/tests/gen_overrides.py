@@ -228,7 +228,7 @@ import iced_x86 as ix
 
 from .. import overrides as overrides_toml
 from . import templates as T
-from . import files
+from . import dcl, files
 from .assumptions import Checker
 from .gen_forms import game_programs, game_release
 from .gen_funcs import copy_snippet, function_info, globals_init, label, targets
@@ -2187,12 +2187,15 @@ def check_test_only(game: dict, test_only: dict):
                          "its test-only override")
 
 
-def generate(game_dir: str, rng: random.Random, names: list[str] | None = None):
+def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, corpus: list[str] = (),
+             data_dir: str | None = None):
     """The tests, the hand-written functions they need and the recompiled
     functions those call (copy label -> C++ name), which resolve() turns
     into harness.Build.lift's, and the tester's civ3_names.h, with the
     relocated addresses of the named globals and imports. `names` limits
-    them to those overrides."""
+    them to those overrides. The dcl test (dcl.py) also runs over the
+    compressed files under the paths of `corpus`, and keeps its larger
+    inputs in `data_dir`."""
     release = game_release(game_dir)
     _, img, prog = next(p for p in game_programs(game_dir) if p[0] == EXE)
     ch = Checker(prog, EXE, {})
@@ -2274,7 +2277,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None):
 
     for path, va, ov in [(path, va, ov) for path, t in ((TOML, game), (TEST_TOML, test_only))
                          for va, ov in sorted(t.items())
-                         if not ov.recompiled and (names is None or ov.name in names)]:
+                         if not ov.recompiled and not ov.test and (names is None or ov.name in names)]:
         args_ = parse_args(ov, path, globals_at)
         closure, copied, infos, imports, stub_of = prepare([va], ov)
         stubs_ = import_stubs(ov, globals_at)
@@ -2367,6 +2370,12 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None):
                               sw_mask=(X87_CONDITIONS | (X87_EXCEPTIONS if clears else 0)) if has_x87 else 0))
     if names is None or "sequence" in names:
         tests += sequence_tests(game, prepare, data_places, copies, relocated, globals_at, hand_written, guest)
+    if names is None or set(names) & {"dcl", *dcl.NAMES}:
+        if data_dir is None:
+            raise ValueError("the dcl test needs a directory for its data")
+        tests += dcl.dcl_tests(game, img, gnames.globals, {n: gnames.sizes.get(n, 4) for n in gnames.globals},
+                               prepare, data_places, check_places, copies, relocated, hand_written, list(corpus),
+                               data_dir)
     return tests, hand_written, named, overrides_toml.header(header, f"the tester's addresses, {release} release")
 
 

@@ -479,6 +479,10 @@ def planted_crt(name: str, *changes: tuple[str, str, int]) -> str:
     return planted_source(os.path.join("crt", name), *changes)
 
 
+def planted_dcl(*changes: tuple[str, str, int]) -> str:
+    return planted_source(os.path.join("dcl", "dcl.cpp"), *changes)
+
+
 # Hand-written functions with a planted bug each (civ3/include/civ3/override.h).
 PLANTED_OVERRIDES = [
     ("strncpy", "pads one byte too few", """CIV3_CDECL(strncpy) {
@@ -1098,6 +1102,16 @@ CIV3_THISCALL(map_in_bounds, 2) {
 	civ3::call_import(c, civ3::imports::LeaveCriticalSection, {entries + (fh & 31) * 0x24 + 0xC});
 	return 0;
 }"""),
+    # The DCL's (the dcl test, with the edge cases only).
+    ("crc32", "inverts the CRC before", planted_dcl(
+        ("uint32_t crc = rd32(c, A(2));", "uint32_t crc = ~rd32(c, A(2));", 1))),
+    ("implode", "extends repetitions longer than 11 bytes, not 10", planted_dcl(
+        ("if (len > 10) break;", "if (len > 11) break;", 1))),
+    ("explode", "refuses data that ends right after the end code", planted_dcl(
+        ("c.edi + c.ebx != 0x10e", "c.edi + c.ebx != 0x10f", 1))),
+    ("explode", "saves ebp where waste_bits saves edi", planted_dcl(
+        ("\tc.esi = rd32(c, e + 4);\n\tpush(c, c.edi);\n\tc.ebx = rd32(c, e + 8);",
+         "\tc.esi = rd32(c, e + 4);\n\tpush(c, c.ebp);\n\tc.ebx = rd32(c, e + 8);", 1))),
 ]
 
 
@@ -1107,6 +1121,7 @@ def check_override_bugs(b: Build) -> int:
     several bugs is built once for each, in rounds, and one apart from the
     planted functions it calls or that call it; the functions they call are
     civ3/'s."""
+    from .dcl import NAMES as DCL_NAMES
     from .gen_overrides import generate, resolve
 
     game = os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_steam"))
@@ -1116,7 +1131,13 @@ def check_override_bugs(b: Build) -> int:
 
     b.release = game_release(game)
     all_tests, hand_written, named, header = generate(game, random.Random(1),
-                                                      names=sorted({n for n, _, _ in PLANTED_OVERRIDES}))
+                                                      names=sorted({n for n, _, _ in PLANTED_OVERRIDES}),
+                                                      data_dir=os.path.join(b.dir, "dcl"))
+
+    def group(name: str) -> str:
+        # The DCL's functions are tested together, by the dcl test.
+        return "dcl" if name in DCL_NAMES else f"override {name}"
+
     rounds: list[list[tuple[str, str, str]]] = []
 
     def apart(a: tuple[str, str, str], b: tuple[str, str, str]) -> bool:
@@ -1146,7 +1167,7 @@ def check_override_bugs(b: Build) -> int:
         src = os.path.join(b.dir, "planted_overrides.cpp")
         b.write_if_changed(src, '#include "civ3/override.h"\n\n#include <cstring>\n\n' + fallbacks + "\n" +
                            "\n\n".join(code for _, _, code in planted) + "\n")
-        groups = {f"override {name}" for name, _, _ in planted}
+        groups = {group(name) for name, _, _ in planted}
         tests = [t for t in all_tests if t.group in groups]
         for k, t in enumerate(tests):
             t.tid = k
@@ -1159,7 +1180,7 @@ def check_override_bugs(b: Build) -> int:
         for name, bug, _ in planted:
             # The failing states of the hand-written and the recompiled
             # function's tests, of every precision control.
-            got = [sum(res[t.tid][1] for t in tests if t.group == f"override {name}" and
+            got = [sum(res[t.tid][1] for t in tests if t.group == group(name) and
                        t.desc.startswith("recompiled") == ref) for ref in (False, True)]
             bad += report(got[0] > 0 and got[1] == 0, f"overrides suite, {name} {bug}",
                           f"failing states: hand-written {got[0]}, recompiled {got[1]}")

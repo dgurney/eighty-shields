@@ -50,7 +50,7 @@ headers, for example), as `hle/src/autotest.cpp` does for the `.data` section.
 | `hle/` | `hle::` Win32 reimplementation, one file per DLL area, plus the platform layer (`display.cpp`, `config.cpp`). |
 | `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below), and the typed views of the game's structures (`include/civ3/game/`). |
 | `src/main.cpp` | Launcher. |
-| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md` (Steam addresses), `gog.md` (the GOG release), `rand.md`, `multiplayer.md`, `crt.md`, `engine.md` (the memory arena), and the game's structures: `map.md`, `bic.md` (the scenario), `saves.md`. |
+| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md` (Steam addresses), `gog.md` (the GOG release), `rand.md`, `multiplayer.md`, `crt.md`, `engine.md` (the memory arena), `dcl.md` (the saves' compression), and the game's structures: `map.md`, `bic.md` (the scenario), `saves.md`. |
 | `re/` (ignored) | Ghidra project and exports. Regenerate with the scripts in `tools/ghidra`. |
 
 ## The guest machine
@@ -520,6 +520,24 @@ and a `realloc` that fails in some states. Named globals that the tester
 would otherwise put in a larger one's place (Steam's `object_arena`, in the
 C runtime's constructor table) get places of their own
 (`tools/recomp/tests/README.md`).
+
+PKWARE's Data Compression Library, which compresses the saves and
+scenarios (`civ3/dcl/dcl.cpp`, `docs/re/dcl.md`), is the first library
+hand-written whole: `implode`, `explode` and the `crc32` that the game's
+callbacks run are the overrides, and the library's other functions are
+C++ functions of the file that keep the frames of the originals, whose
+return addresses are their offsets from `crc32` (the code is the same in
+both releases). The library keeps all of its state in the caller's work
+buffer, which the code reads and writes through typed views
+(`civ3/include/civ3/dcl/dcl.h`) as the original does, so that the heap
+holds the same bytes afterwards. StormLib's `pklib`, a reconstruction of
+it, is not used: its state holds host pointers and is laid out otherwise
+on 64-bit hosts, and the game's callbacks run on the guest stack below the
+library's frames, which only code that follows the original's machine
+code keeps (`docs/re/dcl.md`). Their test is the `overrides` suite's
+dcl test (`test = "dcl"` in `overrides.toml`): the callbacks stream data
+that random states of the arguments could not make, the compressed saves
+and scenarios of both installs among it.
 
 ### Typed views of game structures
 

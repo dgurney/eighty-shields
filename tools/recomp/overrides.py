@@ -37,6 +37,9 @@ PRECISIONS = (24, 53, 64)
 RELEASES = ("steam", "gog")
 # Tables of overrides.toml that are not functions.
 RESERVED = ("globals", "imports")
+# The tester's dedicated tests (tests/gen_overrides.py), which test an
+# override with `test = "<name>"` instead of states made from its args.
+TESTS = ("dcl",)
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
@@ -61,6 +64,8 @@ class Override:
     precision: tuple[int, ...] = (53,)
     # A recompiled function that never returns to its caller.
     noreturn: bool = False
+    # The tester's dedicated test of it (TESTS), or "" for states of its args.
+    test: str = ""
 
 
 @dataclass(frozen=True)
@@ -166,12 +171,17 @@ def load(path: str, release: str) -> dict[int, Override]:
         recompiled = spec.get("recompiled", False)
         if recompiled is not True and recompiled is not False:
             raise RecompileError(f"{path}: [{name}] has recompiled = {recompiled!r}, not true or false")
-        # A recompiled function is not called by the tester.
+        # A recompiled function is not called by the tester, and one that a
+        # dedicated test covers gets no states of its own.
+        test = spec.get("test", "")
         unknown = set(spec) - {*RELEASES, "recompiled"} - ({"noreturn"} if recompiled else
+                                                           {"test", "frame"} if test else
                                                            {"args", "returns", "globals", "thread", "frame",
-                                                            "precision"})
+                                                            "precision", "test"})
         if unknown:
             raise RecompileError(f"{path}: [{name}] has unknown keys {', '.join(sorted(unknown))}")
+        if test and test not in TESTS:
+            raise RecompileError(f"{path}: [{name}] has test = {test!r}, not one of {', '.join(TESTS)}")
         frame = spec.get("frame", False)
         if frame is not True and frame is not False:
             raise RecompileError(f"{path}: [{name}] has frame = {frame!r}, not true or false")
@@ -213,7 +223,7 @@ def load(path: str, release: str) -> dict[int, Override]:
         if entry in out:
             raise RecompileError(f"{path}: [{name}] and [{out[entry].name}] are both {entry:08x}")
         out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled, tuple(sets.items()),
-                              tuple(thread), frame, tuple(precision), noreturn)
+                              tuple(thread), frame, tuple(precision), noreturn, test)
     return out
 
 

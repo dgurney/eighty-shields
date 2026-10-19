@@ -31,6 +31,9 @@
 #   noreturn    true for a recompiled function that never returns (exit):
 #               the recompiler does not take the code after a call to it for
 #               the caller's when it checks a hand-written caller
+#   test        the tester's dedicated test that runs it, instead of states
+#               of its args: "dcl" (tools/recomp/tests/dcl.py); such an entry
+#               has no args, returns, globals, thread or precision
 #
 # Addresses are the entries Ghidra names in tools/recomp/data/<release>/.
 #
@@ -226,6 +229,29 @@ str_TZ = { steam = 0x006908f4, gog = 0x00673388, size = 3 }
 # daylight flag at, and that flag.
 gmt_cache = { gog = 0x00ccf408, size = 0x10 }
 dstflag_cache = { gog = 0x00ccf400 }
+
+# PKWARE's Data Compression Library's tables (civ3/dcl/dcl.cpp,
+# docs/re/dcl.md): the CRC-32 table, and implode's and explode's copies of
+# the codes: the distances' high bits (their codes' lengths and the codes),
+# the lengths' (the codes' lengths, the extra bits after them and the codes;
+# explode's 16-bit bases of the lengths too), and the ASCII mode's literals
+# (the codes' lengths, and the 16-bit codes).
+dcl_crc_table = { steam = 0x00755f50, gog = 0x00739bd8, size = 0x400 }
+implode_dist_bits = { steam = 0x00756350, gog = 0x00739fd8, size = 0x40 }
+implode_dist_codes = { steam = 0x00756390, gog = 0x0073a018, size = 0x40 }
+implode_ex_len_bits = { steam = 0x007563d0, gog = 0x0073a058, size = 0x10 }
+implode_len_bits = { steam = 0x007563e0, gog = 0x0073a068, size = 0x10 }
+implode_len_codes = { steam = 0x007563f0, gog = 0x0073a078, size = 0x10 }
+implode_ascii_bits = { steam = 0x00756400, gog = 0x0073a088, size = 0x100 }
+implode_ascii_codes = { steam = 0x00756500, gog = 0x0073a188, size = 0x200 }
+explode_dist_bits = { steam = 0x007567c8, gog = 0x0073a450, size = 0x40 }
+explode_dist_codes = { steam = 0x00756808, gog = 0x0073a490, size = 0x40 }
+explode_ex_len_bits = { steam = 0x00756848, gog = 0x0073a4d0, size = 0x10 }
+explode_len_base = { steam = 0x00756858, gog = 0x0073a4e0, size = 0x20 }
+explode_len_bits = { steam = 0x00756878, gog = 0x0073a500, size = 0x10 }
+explode_len_codes = { steam = 0x00756888, gog = 0x0073a510, size = 0x10 }
+explode_ascii_bits = { steam = 0x00756898, gog = 0x0073a520, size = 0x100 }
+explode_ascii_codes = { steam = 0x00756998, gog = 0x0073a620, size = 0x200 }
 
 [imports]
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
@@ -1451,6 +1477,30 @@ steam = 0x0066f903
 gog = 0x00651b05
 args = ["path", "fopen-mode", "shflag", "stream"]
 globals = { _cflush = "int32", _commode = "int32" }
+frame = true
+
+# PKWARE's Data Compression Library (civ3/dcl/dcl.cpp, docs/re/dcl.md): its
+# CRC-32, which the game's callbacks run, and implode and explode, which call
+# the game's callbacks and keep their state in a work buffer of the caller's.
+# The tester's dcl test runs them over the saves and scenarios of the install
+# and data made for their edge cases, with callbacks of its own.
+
+[crc32]
+steam = 0x00667230
+gog = 0x006488e0
+test = "dcl"
+frame = true
+
+[implode]
+steam = 0x00667270
+gog = 0x00648920
+test = "dcl"
+frame = true
+
+[explode]
+steam = 0x00667d50
+gog = 0x00649400
+test = "dcl"
 frame = true
 
 # Recompiled functions that hand-written ones call.

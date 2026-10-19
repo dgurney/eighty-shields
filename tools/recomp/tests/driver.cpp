@@ -14,11 +14,13 @@
 //   V                                                     the states after this run only while none was compared
 //   X <cw> <sw> <tag> <st0> ... <st7>                    x87 state (physical registers, double bits)
 //   W <addr> <hex bytes>                                  memory override
+//   F <addr> <file>                                       memory override: the file's bytes
 //   N <hex bytes>                                         x87 instruction for the native oracle
 //   C <mask>                                              x87 status word bits to compare
 //   Y <addr> <slot>                                       a whole function's return address, and where the call pushes it
 //   B <lo> <hi> [frame]                                   memory in [lo, hi) is not compared (a returned function's dead frame),
 //                                                         or with `frame` only where the reference holds a code address
+//   M <blocks> <seconds>                                  the test's own limits (kUnicornBlocks, kLiftedSeconds)
 //   A <kinds> <fsw bits>                                  differences allowed as known (tests/known.py)
 //   P <st> <mode> <ulps>                                  tolerance on ST(st) after the run (Tol)
 //   Q <addr> <ulps>                                       tolerance on a float in memory
@@ -81,9 +83,10 @@ constexpr uint32_t kUserFrame = kGdt + 0x810;
 // flat data, the TEB in FS, and a ring-0 stack for the way in.
 constexpr uint32_t kSelCs = 0x23, kSelData = 0x2B, kSelFs = 0x53, kSelSs0 = 0x18;
 // Every state runs under these limits, so code that does not end cannot hang
-// the run: Unicorn's in translation blocks, the lifted code's in CPU time.
-// Unicorn's own instruction limit is not used: the code hook it installs
-// loses CF across rep string instructions.
+// the run: Unicorn's in translation blocks, the lifted code's in CPU time. A
+// test that runs far longer by design (the DCL's over whole saved games) has
+// its own (M line). Unicorn's own instruction limit is not used: the code
+// hook it installs loses CF across rep string instructions.
 constexpr uint64_t kUnicornBlocks = 2000000;
 constexpr time_t kLiftedSeconds = 2;
 
@@ -121,6 +124,7 @@ struct State {
 	uint16_t cw = 0x27F, sw = 0, tag = 0xFFFF;
 	uint64_t st[8] = {};
 	std::vector<std::pair<uint32_t, std::string>> writes;
+	std::vector<std::pair<uint32_t, std::string>> files; // F lines: address, path
 };
 
 // Known differences (tests/known.py): what a state may differ in and still
@@ -166,6 +170,8 @@ struct Test {
 	bool dead_frame = false;             // B line: only its return addresses are not compared
 	std::vector<State> states;
 	size_t reserve = SIZE_MAX; // index of the first reserve state
+	uint64_t max_blocks = kUnicornBlocks; // M line
+	time_t max_seconds = kLiftedSeconds;
 };
 
 const char* const kRegNames[8] = {"eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"};
@@ -182,6 +188,7 @@ uc_engine* g_uc = nullptr;
 uc_context* g_uc_clean = nullptr; // CPU state after setup, restored before every run
 uint64_t g_gdt[kSelFs / 8 + 1] = {}; // at kGdt (open_unicorn)
 void open_unicorn();
+std::vector<uint8_t> read_file(const std::string& path);
 
 // ------------------------------------------------------------ helpers
 
@@ -437,6 +444,10 @@ void fill_regions(const Test& t, const State& s) {
 	Rng rng{s.seed};
 	for (const Region& r : g_regions)
 		if (!r.code) fill_words(reinterpret_cast<uint32_t*>(g_lmem + r.base), r.size / 4, rng, t.opts, g_fill_small);
+	for (const auto& [addr, path] : s.files) {
+		const std::vector<uint8_t> bytes = read_file(path);
+		std::memcpy(g_lmem + addr, bytes.data(), bytes.size());
+	}
 	for (const auto& [addr, bytes] : s.writes) std::memcpy(g_lmem + addr, bytes.data(), bytes.size());
 	const uint32_t esp = s.regs[4];
 	rc::wr32(g_lmem, esp, s.eflags);
@@ -445,7 +456,7 @@ void fill_regions(const Test& t, const State& s) {
 		if (!r.code) std::memcpy(g_umem + r.base, g_lmem + r.base, r.size);
 }
 
-Final run_lifted(const State& s, rc::HostFn fn) {
+Final run_lifted(const Test& t, const State& s, rc::HostFn fn) {
 	Final f;
 	rc::Cpu c;
 	c.mem = g_lmem;
@@ -467,7 +478,7 @@ Final run_lifted(const State& s, rc::HostFn fn) {
 	}
 	g_trap.clear();
 	itimerval limit{};
-	limit.it_value.tv_sec = kLiftedSeconds;
+	limit.it_value.tv_sec = t.max_seconds;
 	const int sig = sigsetjmp(g_jmp, 1);
 	if (sig == 0) {
 		g_in_lifted = 1;
@@ -502,7 +513,8 @@ struct UcHookState {
 	bool fetch = false; // control left the code (a ret to a value that was not a return address)
 	bool read = false;
 	uint64_t blocks = 0;
-	bool limit = false; // stopped after kUnicornBlocks
+	uint64_t max_blocks = 0;
+	bool limit = false; // stopped after max_blocks
 	std::vector<FpStore> fp_stores;
 	uint32_t ret_addr = 0, ret_slot = 0; // from the test's Y line
 	bool called = false, returned = false, bad_return = false;
@@ -537,7 +549,7 @@ void uc_on_block(uc_engine* uc, uint64_t address, uint32_t, void*) {
 			g_hook.bad_return = address != g_hook.ret_addr;
 		}
 	}
-	if (++g_hook.blocks > kUnicornBlocks) {
+	if (++g_hook.blocks > g_hook.max_blocks) {
 		g_hook.limit = true;
 		uc_emu_stop(uc);
 	}
@@ -628,6 +640,7 @@ Final run_unicorn(const Test& t, const State& s) {
 	g_hook = {};
 	g_hook.ret_addr = t.ret_addr;
 	g_hook.ret_slot = t.ret_slot;
+	g_hook.max_blocks = t.max_blocks;
 	if (sigsetjmp(g_uc_jmp, 1)) {
 		// The engine was abandoned in the middle of a helper: replace it.
 		g_in_unicorn = 0;
@@ -1004,7 +1017,7 @@ void run_test(const Test& t, int max_print) {
 			}
 			continue;
 		}
-		Final l = run_lifted(s, fn);
+		Final l = run_lifted(t, s, fn);
 		// A stub of a function that ends the process (exit) reads kExit as
 		// its first instruction: both runs stop there with the registers
 		// and memory of the call, which are compared as a return's.
@@ -1148,6 +1161,15 @@ int main(int argc, char** argv) {
 			std::string b;
 			ls >> b;
 			t.native = unhex(b);
+		} else if (tag == "M") {
+			std::string b, sec;
+			ls >> b >> sec;
+			t.max_blocks = hx(b);
+			t.max_seconds = static_cast<time_t>(hx(sec));
+		} else if (tag == "F") {
+			std::string a, path;
+			ls >> a >> path;
+			t.states.back().files.emplace_back(static_cast<uint32_t>(hx(a)), path);
 		} else if (tag == "W") {
 			std::string a, b;
 			ls >> a >> b;

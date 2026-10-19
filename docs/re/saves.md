@@ -237,7 +237,7 @@ sessions may show more such places.
 | the "Latest Save" saver | 0x005a0340 | 0x00592c50 | |
 | the magic's writer, skipper | 0x005dcd40, 0x005dcd20 | 0x005cdc70, 0x005cdc50 | cdecl |
 | compress, decompress a file | 0x006072e0, 0x00607470 | 0x005f7540, 0x005f76c0 | thiscall, `ret 8` |
-| implode, explode (#35) | 0x00667270, 0x00667d50 | 0x00648920, 0x00649400 | |
+| implode, explode (`docs/re/dcl.md`) | 0x00667270, 0x00667d50 | 0x00648920, 0x00649400 | cdecl |
 | mapped file: constructor, destructor, close, create (`ret 0xc`), open (`ret 8`) | 0x0064dd70, 0x0064ddf0, 0x0064e0b0, 0x0064df40, 0x0064de20 | 0x0062ae90, 0x0062aed0, 0x0062b0c0, 0x0062afa0, 0x0062aee0 | thiscall |
 | DataIO: constructor, `set_block`, write a record, read one, `fail`, `serialize` | 0x005064e0, 0x00506480, 0x00506520, 0x00506570, 0x005065d0, 0x00506460 | 0x004fcb20, 0x004fcad0, 0x004fcb60, 0x004fcbb0, 0x004fcc10, 0x004fcab0 | thiscall |
 | PLGI: write, read, size | 0x00542500, 0x00542490, 0x00542570 | 0x00537ed0, 0x00537e60, 0x00537f40 | thiscall |

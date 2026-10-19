@@ -50,6 +50,10 @@ STACK, STACK_SIZE = 0x2F000000, 0x10000
 ESP0 = 0x2F008000
 FS_BASE = OUT + 0x800  # fs: segment base (the TEB)
 REGIONS = [(DATA, DATA_SIZE), (ABS, ABS_SIZE), (OUT, OUT_SIZE), (STACK, STACK_SIZE)]
+# A large region for the tests that need one (Test.big: the DCL's, over whole
+# saved games), which run in driver processes of their own whose layout has
+# it, so that the others neither fill and compare it nor find it mapped.
+BIG, BIG_SIZE = 0x24000000, 0x1000000
 
 EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI = range(8)
 REG_NAMES = ["eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"]
@@ -115,9 +119,17 @@ class State:
     eflags: int
     writes: list[tuple[int, bytes]] = field(default_factory=list)
     x87: tuple | None = None  # (cw, sw, tag, [8 x double bits]) in physical order
+    files: list[tuple[int, str]] = field(default_factory=list)  # (address, path): written before `writes`
 
     def write(self, addr: int, data: bytes):
         self.writes.append((addr & M32, data))
+
+    def write_file(self, addr: int, path: str):
+        """The bytes of the file at `path`, which the driver reads, at `addr`:
+        for data too large to pass in the spec."""
+        if any(c.isspace() for c in path):
+            raise ValueError(f"the driver cannot read a path with white space: {path!r}")
+        self.files.append((addr & M32, path))
 
 
 EDGE32 = [0, 1, 2, 3, 7, 8, 0x1F, 0x20, 0x21, 0x7F, 0x80, 0x81, 0xFF, 0x100, 0x7FFF, 0x8000, 0x8001, 0xFFFF,
@@ -237,6 +249,11 @@ class Test:
     # its return addresses (gen_overrides).
     dead: tuple[int, int] | None = None
     frame: bool = False
+    # Whether the test uses the BIG region, and its own limits (Unicorn's
+    # translation blocks, the lifted code's CPU seconds) instead of the
+    # driver's.
+    big: bool = False
+    limits: tuple[int, int] | None = None
     tid: int = -1
 
     def state_rng(self, seed: int) -> random.Random:
@@ -495,9 +512,9 @@ class Build:
 
     # -- specs
 
-    def layout_line(self) -> str:
+    def layout_line(self, big: bool = False) -> str:
         parts = ["L", f"{CODE_BASE:x}", os.path.join(self.dir, "code.bin"), f"{FS_BASE:x}"]
-        for base, size in REGIONS:
+        for base, size in REGIONS + ([(BIG, BIG_SIZE)] if big else []):
             parts += [f"{base:x}", f"{size:x}"]
         return " ".join(parts)
 
@@ -505,8 +522,11 @@ class Build:
         from . import templates as T  # these import this module
         from .known import spec_lines
 
+        big = {t.big for t in tests}
+        if len(big) > 1:
+            raise ValueError("a spec's tests all use the BIG region or none does")
         with open(path, "w") as f:
-            f.write(self.layout_line() + "\n")
+            f.write(self.layout_line(big == {True}) + "\n")
             for t in tests:
                 rng = t.state_rng(seed)
                 f.write(f"T {t.tid:x} {t.snip.entry:x} {t.opts | (OPT_TRAPS if t.traps else 0):x}\n")
@@ -527,6 +547,8 @@ class Build:
                     f.write(f"B {t.dead[0]:x} {t.dead[1]:x}{' frame' if t.frame else ''}\n")
                 if t.known:
                     f.write("".join(line + "\n" for line in spec_lines(t.known.allow)))
+                if t.limits:
+                    f.write(f"M {t.limits[0]:x} {t.limits[1]:x}\n")
                 n = t.nstates or nstates
                 for k in range(n + t.reserve):
                     if k == n:
@@ -537,13 +559,17 @@ class Build:
                     if st.x87 is not None:
                         cw, sw, tag, regs = st.x87
                         f.write(f"X {cw:x} {sw:x} {tag:x} " + " ".join(f"{v:x}" for v in regs) + "\n")
+                    for a, p in st.files:
+                        f.write(f"F {a:x} {p}\n")
                     for a, data in st.writes:
                         f.write(f"W {a:x} {data.hex()}\n")
                 f.write("E\n")
 
     def run(self, exe: str, tests: list[Test], nstates: int, seed: int, max_print: int = 4) -> list[str]:
-        """Runs the tests in `jobs` driver processes; returns the driver output lines."""
-        shards = [tests[k::self.jobs] for k in range(self.jobs)]
+        """Runs the tests in `jobs` driver processes, and those that use the
+        BIG region in `jobs` more; returns the driver output lines."""
+        shards = [s for big in (False, True) for k in range(self.jobs)
+                  if (s := [t for t in tests if t.big == big][k::self.jobs])]
         specs = []
         for k, sh in enumerate(shards):
             p = os.path.join(self.dir, f"spec_{k}.txt")
