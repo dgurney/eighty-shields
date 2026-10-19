@@ -1,4 +1,5 @@
-// The C runtime's floating-point initialisation and control word (MSVC 6).
+// The C runtime's floating-point initialisation, control word and
+// float-to-integer conversion (MSVC 6).
 //
 // The x87 is the model's (rc::Cpu::fpu): the control word goes through
 // rc::fldcw, which warns about a 64-bit precision control the model does not
@@ -215,3 +216,27 @@ CIV3_CDECL(_fpmath) {
 // An empty function, in the _FPmtinit and _FPmtterm pointers [names: guess]:
 // nothing calls them in this program. It leaves eax as it is.
 CIV3_CDECL(_fpmtnop) { return c.eax; }
+
+// The float-to-integer conversion of every cast: ST(0) truncated towards zero
+// and popped, in edx:eax. The original sets the rounding control to chop
+// around its fistp and restores it, so the model's truncating conversion is
+// the same, under any rounding control on entry. NaNs, infinities and values
+// outside the int64 range give the integer indefinite, as the recompiled
+// fistp does: the model sets no exception flags, and leaves an unmasked
+// invalid-operation exception unraised, and an empty ST(0) is whatever its
+// register holds.
+CIV3_REGISTERS(_ftol) {
+	civ3::push(c, c.ebp);
+	c.ebp = c.esp;
+	c.esp -= 0xC;
+	const uint16_t cw = c.fpu.cw, chop = cw | x87_rc_chop;
+	rc::wr16(c.mem, c.ebp - 2, cw);
+	rc::wr16(c.mem, c.ebp - 4, chop);
+	const auto r = static_cast<uint64_t>(rc::fist_trunc<int64_t>(c, FST(0)));
+	rc::fpop(c);
+	rc::wr64(c.mem, c.ebp - 0xC, r);
+	c.eax = static_cast<uint32_t>(r);
+	c.edx = static_cast<uint32_t>(r >> 32);
+	c.esp = c.ebp;
+	c.ebp = civ3::pop(c);
+}

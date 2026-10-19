@@ -421,13 +421,27 @@ The game's own random number generator (`civ3/game/random.cpp`,
 `docs/re/rand.md`) is the first thiscall game code and the first with an
 x87 result: its step pushes a fraction on the x87 stack, and `rand_int`
 multiplies it by the limit with the model's `fmul`, which rounds the
-product to the guest's precision control, then truncates it with the
-recompiled `_ftol`. Steam's functions are compiled without optimisation
+product to the guest's precision control, then truncates it with `_ftol`.
+Steam's functions are compiled without optimisation
 and GOG's with it, so they keep different frames and leave different
 scratch registers: the code keeps each release's (`civ3::enter_frame` for
 Steam's, `if constexpr (civ3::release_is_gog)`). Its tests run under 24-,
 53- and 64-bit precision (`precision` in `overrides.toml`); the game
 itself runs under 53 bits.
+
+`_ftol` (`civ3/crt/fp.cpp`, `docs/re/crt.md`), the float-to-integer
+conversion that MSVC 6 compiles every cast to, is the first override with
+an x87 argument: ST(0), which it truncates and pops, with the result in
+edx:eax. It is a `CIV3_REGISTERS` function that pops the model's stack
+itself (`rc::fpop`) and converts with the model's truncating `fistp`
+(`rc::fist_trunc`), so it gives what the recompiled `fistp` gives under the
+chop rounding the original sets around it: the integer indefinite for NaNs,
+infinities and values outside int64, without the exception flags or an
+unmasked exception, which the model does not have. It keeps the original's
+frame: the control word it saves and the one it loads, and the result. Its
+tests (`st0=double`, `cw=rounding`) go through doubles around integers and
+the integer limits, denormals, infinities and NaNs under every rounding and
+precision control.
 
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that

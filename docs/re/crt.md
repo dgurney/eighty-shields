@@ -3,7 +3,8 @@
 Civ3Conquests.exe links MSVC 6's multithreaded C runtime statically. This
 covers the functions hand-written in `civ3/crt/ctype.cpp`, `convert.cpp`,
 `qsort.cpp` and `string.cpp` (issue #44), and what they share: the locale
-and the ctype table. Everything is read from the code of both releases; the
+and the ctype table; and the float-to-integer conversion `_ftol`
+(`civ3/crt/fp.cpp`, issue #30). Everything is read from the code of both releases; the
 two have the same code for all of them (`recomp.match`), at other addresses.
 
 ## Addresses
@@ -27,6 +28,7 @@ two have the same code for all of them (`recomp.match`), at other addresses.
 | `_isctype(c, mask)` | 0x0066be25 | 0x0064cc3e |
 | `__crtLCMapStringA` | 0x0066e45c | 0x00650100 |
 | `__crtGetStringTypeA` | 0x00671939 | 0x006536e9 |
+| `_ftol` | 0x00668a3c | 0x0064a230 |
 
 | Global | Steam | GOG |
 |---|---|---|
@@ -151,3 +153,42 @@ depends on this exact sequence of comparisons and swaps.
   returns the buffer.
 - `wcslen` reads 16-bit units at any alignment; `strcspn` builds a bitmap
   of the set without its terminator.
+
+## _ftol
+
+MSVC 6 compiles every cast of a floating-point value to an integer to a
+call of `_ftol` (178 direct calls in Steam's code, among them the game's
+random numbers, `docs/re/rand.md`). It takes ST(0), pops it, and returns the
+value truncated towards zero as an int64 in edx:eax; a cast to a 32-bit
+integer uses eax. Its code is the same in both releases:
+
+```
+push   ebp
+mov    ebp, esp
+add    esp, -0Ch
+fnstcw [ebp-2]          ; the control word on entry
+mov    ax, [ebp-2]
+or     ah, 0Ch          ; rounding control: towards zero
+mov    [ebp-4], ax
+fldcw  [ebp-4]
+fistp  qword [ebp-0Ch]  ; pops ST(0)
+fldcw  [ebp-2]          ; restored
+mov    eax, [ebp-0Ch]
+mov    edx, [ebp-8]
+leave
+ret
+```
+
+So the result does not depend on the rounding control on entry, nor on the
+precision control, which only rounds arithmetic. A NaN, an infinity or a
+value outside the int64 range gives the integer indefinite,
+0x8000000000000000, and sets the invalid-operation flag; with that
+exception unmasked, the x87 stores nothing and raises it at the next
+waiting instruction. The game runs with every exception masked. The x87
+model has no exception flags and raises no exceptions (`fistp` stores the
+indefinite whatever the mask), and an empty ST(0) is whatever its register
+held; the hand-written `_ftol` does the same, through the model's own
+`fistp` and pop. It keeps the original's frame: below the return address,
+the saved ebp, the control word on entry (`ebp-2`), the one it loads
+(`ebp-4`) and the result (`ebp-0Ch`). ecx is left alone; ax held the control
+word, but eax is the result's low dword at the end.

@@ -172,7 +172,8 @@ condition codes not set, x87 exception flags not cleared, OS handle 0 taken
 for a handle, the blanks after the program's name kept, a host strlen's ecx
 and edx, an action table searched past its end, constructors run before
 the C initialisers, the start time's dwords swapped, a random step that
-takes the bits from the state before it, random numbers multiplied
+takes the bits from the state before it, a float-to-integer conversion
+that rounds to nearest or leaves ST(0) on the stack, random numbers multiplied
 whatever the precision control or of the limit's high word too, a tile
 lookup that reads the tile count as a dword or takes a negative index, a
 tile index of x halved before its low word is taken or with its high word
@@ -287,7 +288,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   heights, wrap flags and tile counts, with and without their tiles, and
   coordinates and tile indices around them, the engine's arenas with edge
   sizes, free bytes and flags and sizes asked of them around their free
-  bytes, null pointers; the list is in
+  bytes, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
+  values at and next to integers and the integer limits, denormals,
+  infinities and NaNs) and the rounding control (`cw=rounding`), each double
+  under every rounding control, null pointers; the list is in
   `gen_overrides.py`): the first
   states of each test go through the edge cases, the others are random.
   States in which the original traps (#DE on a zero divisor) must trap the

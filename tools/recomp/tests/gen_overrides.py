@@ -82,6 +82,14 @@ order and register arguments as "<register>=<kind>":
   ones whose low byte is a letter, a digit or a space, which a function
   that looks at the low byte only gets wrong;
 - int64, divisor64: 64-bit values, divisor64 with 0, 1, -1 and INT64_MIN;
+- double: a double on the stack (two dwords) or the x87 stack's top
+  (st0=double): zeros, halves, values at and next to integers and to the
+  limits of 32 and 64 bits, the largest exact integers, denormals, the
+  largest finite values, infinities and NaNs (DOUBLE_EDGES), and random
+  ones of every magnitude and any bits;
+- rounding: the control word's rounding control (cw=rounding): to nearest,
+  down, up or towards zero, the edge states each with every other edge
+  combination;
 - shift64: a shift count in cl (0, 31, 32, 63, 64 and above), with random
   bits in the rest of ecx;
 - pointer, pointer-or-null: 0x20 random bytes (or as many as a parameter
@@ -182,6 +190,7 @@ a hand-written game override has no test-only one.
 
 from __future__ import annotations
 
+import math
 import os
 import random
 import zlib
@@ -196,7 +205,7 @@ from .gen_forms import game_programs, game_release
 from .gen_funcs import copy_snippet, function_info, globals_init, label, targets
 from .harness import (ABS, ABS_SIZE, DATA, DATA_SIZE, EAX, ECX, EDX, ESP0, M32, OPT_FP_FILL, OPT_FUNC, OPT_NAN_ANY,
                       OPT_NO_DEMAND, OPT_X87, STACK, Snippet, StateGen, Test)
-from .values import x87_state
+from .values import dbits, rand_double, x87_state
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 TOML = os.path.join(ROOT, "civ3", "overrides.toml")
@@ -237,10 +246,29 @@ RANDOM_STATE_EDGES = [0, M32] + [(n - RANDOM_INCREMENT) * pow(RANDOM_MULTIPLIER,
 # step's 0x4001 gives a product just below 32769, which 24-bit precision
 # rounds up to it.
 LIMIT_EDGES = [0, 1, 2, 0x7FFF, 0x8000, 0xFFFE, 0xFFFF, 0x10000, 0x10001, 0x80000000, M32]
+# Doubles, as their bits: zeros, halves (which rounding to nearest takes to
+# the even neighbour), next to 1, the limits of int32 and uint32, the largest
+# exact half and the integers around 2^53, the largest int64 a double holds
+# and the smallest outside the range (2^63, and below -2^63), 2^64,
+# denormals, the largest finite values, infinities, quiet NaNs of both signs
+# (the negative one the x87's real indefinite) and a signalling NaN.
+DOUBLE_EDGES = [dbits(v) for v in (0.0, -0.0, 0.5, -0.5, 1.5, -1.5, 2.5, -2.5, math.nextafter(1.0, 0.0),
+                                   -math.nextafter(1.0, 0.0), 1.0, -1.0, math.nextafter(1.0, 2.0), 2.0 ** 31 - 0.5,
+                                   2.0 ** 31, -2.0 ** 31, -2.0 ** 31 - 1, 2.0 ** 32, -2.0 ** 32, 2.0 ** 52 + 0.5,
+                                   2.0 ** 53, -2.0 ** 53, 2.0 ** 53 + 2, math.nextafter(2.0 ** 63, 0.0), 2.0 ** 63,
+                                   -2.0 ** 63, math.nextafter(-2.0 ** 63, -math.inf), 2.0 ** 64, 5e-324, -5e-324,
+                                   2.225073858507201e-308, 1.7976931348623157e308, -1.7976931348623157e308,
+                                   math.inf, -math.inf)] + [0x7FF8000000000000, 0xFFF8000000000000, 0x7FF0000000000001]
+# The rounding controls: to nearest, down, up and towards zero.
+ROUNDING_EDGES = [0, 1, 2, 3]
 NUMERIC = {"int32": INT32_EDGES, "index": INDEX_EDGES, "int64": INT64_EDGES, "divisor64": DIVISOR64_EDGES,
            "shift64": SHIFT64_EDGES, "elements": ELEMENTS_EDGES, "last-element": ELEMENTS_EDGES,
            "element-size": ELEMENT_SIZE_EDGES, "radix": list(range(2, 37)), "base": BASE_EDGES,
-           "char": CHAR_EDGES, "random-state": RANDOM_STATE_EDGES, "limit": LIMIT_EDGES}
+           "char": CHAR_EDGES, "random-state": RANDOM_STATE_EDGES, "limit": LIMIT_EDGES, "double": DOUBLE_EDGES,
+           "rounding": ROUNDING_EDGES}
+# Where the x87 kinds go: the stack's top, and the control word's rounding
+# control.
+X87_ARGS = {"st0": "double", "cw": "rounding"}
 # Numbers that strtoul and atoi read: the limits of 32 and 64 bits, signed
 # and unsigned, from both sides, prefixes and signs without digits, octal
 # digits that are not, and white space.
@@ -680,8 +708,13 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
     out: list[tuple[str | int | tuple | None, str]] = []
     for a in ov.args:
         reg, _, kind = a.rpartition("=")
-        if reg and reg not in ("edx:eax", "eax", "ecx", "edx"):
+        if reg and reg not in ("edx:eax", "eax", "ecx", "edx", *X87_ARGS):
             raise ValueError(f"{path}: [{ov.name}] has an argument {a!r} the tester does not know")
+        # A double can be a stack argument too, two dwords.
+        if reg in X87_ARGS and X87_ARGS[reg] != kind or kind == "rounding" and reg != "cw" or \
+                kind == "double" and reg not in ("", "st0"):
+            raise ValueError(f"{path}: [{ov.name}] has an argument {a!r}: the x87 kinds are "
+                             + ", ".join(f"{r}={k}" for r, k in X87_ARGS.items()) + ", and a double on the stack")
         out.append((reg or None, kind))
     for g, kind in ov.globals:
         name, offset = overrides_toml.global_field(path, ov.name, g)
@@ -712,6 +745,8 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
         raise ValueError(f"{path}: [{ov.name}] has elements of an array, but not one array")
     if "element" in bases and bases.count("element-size") != 1:
         raise ValueError(f"{path}: [{ov.name}] has elements, which need one element-size argument")
+    if sum(where in X87_ARGS for where, _ in parsed) != len({where for where, _ in parsed if where in X87_ARGS}):
+        raise ValueError(f"{path}: [{ov.name}] has an x87 argument twice")
     if bases.count("map") > 1 or set(bases) & set(MAP_KINDS) and "map" not in bases:
         raise ValueError(f"{path}: [{ov.name}] has coordinates or maps, which need one map")
     arenas = bases.count("arena") + bases.count("arena-or-null")
@@ -849,6 +884,16 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return rng.choice((0, 10, 16)) if r < 0.6 else rng.randrange(37) if r < 0.9 else rng.getrandbits(32)
     if k.base == "element-size":
         return rng.choice((1, 2, 4, 8, 12, 16)) if rng.random() < 0.7 else rng.randrange(1, 0x40)
+    if k.base == "double":
+        r = rng.random()
+        if r < 0.15:
+            return rng.choice(DOUBLE_EDGES)
+        if r < 0.3:
+            # Around the integer limits, whole or with a fraction.
+            return dbits(math.ldexp(1.0 + rng.random(), rng.randrange(29, 66)) * rng.choice((1, -1)))
+        return rng.getrandbits(64) if r < 0.4 else dbits(rand_double(rng, rng.choice((None, "class", "range"))))
+    if k.base == "rounding":
+        return rng.randrange(4)
     return int64(rng, k.base == "divisor64")
 
 
@@ -965,12 +1010,13 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
     snippets of the guest functions the kinds name, whose entries are known
     when the states are made (after assembly)."""
     # Every combination of the numeric kinds' edge values, up to 128 of them
-    # (any one kind's all).
+    # (any one kind's all, under each rounding control).
     enumerated, most = 1, 128
+    rounding = len(ROUNDING_EDGES) if any(k.base == "rounding" for _, k in args) else 1
     for _, k in args:
         if k.edge_count():
             enumerated *= k.edge_count()
-            most = max(most, k.edge_count())
+            most = max(most, k.edge_count() * (rounding if k.base != "rounding" else 1))
     if any(k.base in COMBINED_KINDS for _, k in args):
         most = max(most, MAP_STATES_MAX)
     enumerated = max([min(enumerated, most)] + [EDGES[k.base] * 2 for _, k in args if k.base in EDGES])
@@ -1195,10 +1241,20 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             if k.base == "image":
                 continue  # the same in every state (generate)
             v = vals[j]
-            words = v if isinstance(v, list) else [v & 0xFFFFFFFF, v >> 32] if k.base in ("int64", "divisor64") \
-                else [v]
+            words = v if isinstance(v, list) else [v & 0xFFFFFFFF, v >> 32] \
+                if k.base in ("int64", "divisor64", "double") else [v]
             if dest == "edx:eax":
                 st.regs[EAX], st.regs[EDX] = v & 0xFFFFFFFF, v >> 32
+            elif dest in X87_ARGS:
+                # The stack's top is in use (generate), whatever its tag.
+                cw, sw, tag, regs = st.x87
+                top = sw >> 11 & 7
+                if dest == "st0":
+                    regs = regs[:top] + [v] + regs[top + 1:]
+                    tag &= ~(3 << 2 * top)
+                else:
+                    cw = cw & ~0xC00 | v << 10
+                st.x87 = (cw, sw, tag, regs)
             elif dest == "ecx" and k.base == "shift64":
                 st.regs[ECX] = rng.getrandbits(24) << 8 | v
             elif isinstance(dest, tuple):
@@ -1696,9 +1752,10 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None):
         # leaves in them can reach memory too (override.h, civ3::push).
         gpr = {} if ov.frame else {ECX: 0} | ({} if ov.returns == "edx:eax" else {EDX: 0}) | \
             ({EAX: 0} if ov.returns == "st0" else {})
-        if not has_x87 and (ov.returns == "st0" or ov.precision != (53,)):
-            raise ValueError(f"{path}: [{ov.name}] returns its result or sets a precision for the x87, which "
-                             "its code does not use")
+        x87_args = any(where in X87_ARGS for where, _ in args_)
+        if not has_x87 and (ov.returns == "st0" or ov.precision != (53,) or x87_args):
+            raise ValueError(f"{path}: [{ov.name}] takes or returns its result or sets a precision or rounding "
+                             "for the x87, which its code does not use")
         opts = OPT_FUNC | OPT_NO_DEMAND | (OPT_X87 | OPT_NAN_ANY | OPT_FP_FILL if has_x87 else 0)
         # A test for each precision control, from the same states otherwise.
         for (who, target, extra), bits in [(t, p) for t in ((f"civ3_{ov.name}", own, [own] + deps),
@@ -1710,7 +1767,9 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None):
             snip.deps = extra
             # As in gen_funcs: a few registers may be in use on entry, and C1
             # starts clear (QEMU's compares leave it alone).
-            x87 = x87_state(0, 3, c1=False, exceptions=clears, pc=PRECISION_CONTROL[bits]) if has_x87 else None
+            # An argument in ST(0) needs it in use.
+            x87 = x87_state(int(any(where == "st0" for where, _ in args_)), 3, c1=False, exceptions=clears,
+                            pc=PRECISION_CONTROL[bits]) if has_x87 else None
             gen = StateGen([globals_init(init), import_slots(slots)], x87=x87, df=False, indexed=[args])
             desc = f"{who} against {EXE}:{va:08x}" + (f" at {bits}-bit precision" if len(ov.precision) > 1 else "")
             tests.append(Test(snip, "overrides", f"override {ov.name}", desc, gen,

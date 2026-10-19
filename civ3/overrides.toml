@@ -6,7 +6,9 @@
 #               (one its compiler inlined) has no key and keeps no override
 #   args        how the tester's overrides suite calls it
 #               (tools/recomp/tests/gen_overrides.py): the stack arguments in
-#               order, and register arguments as "<register>=<kind>"
+#               order, and register arguments as "<register>=<kind>", the x87
+#               stack's top as "st0=double" and the control word's rounding
+#               control as "cw=rounding"
 #   returns     "eax" (the default), "edx:eax" or "st0" (the x87 stack's
 #               top, which the tester compares where the code uses the x87);
 #               the tester compares these, esp and the callee-saved
@@ -408,7 +410,8 @@ args = ["enum:0x30"]
 globals = { _locktable = "table:0x30:pointer-or-null" }
 frame = true
 
-# Floating-point initialisation and the control word.
+# Floating-point initialisation, the control word and the float-to-integer
+# conversion.
 
 [_fpmath]
 steam = 0x006687c6
@@ -457,6 +460,16 @@ frame = true
 steam = 0x00672188
 gog = 0x00654075
 args = ["int32"]
+frame = true
+
+# The float-to-integer conversion of every cast, which truncates ST(0) and
+# pops it, result in edx:eax, under any rounding and precision control.
+[_ftol]
+steam = 0x00668a3c
+gog = 0x0064a230
+args = ["st0=double", "cw=rounding"]
+returns = "edx:eax"
+precision = [24, 53, 64]
 frame = true
 
 # The command line and the environment.
@@ -674,13 +687,6 @@ args = ["string", "string"]
 frame = true
 
 # Recompiled functions that hand-written ones call.
-
-# The float-to-integer conversion of every cast, which truncates ST(0) and
-# pops it, result in edx:eax.
-[_ftol]
-steam = 0x00668a3c
-gog = 0x0064a230
-recompiled = true
 
 # The conversion functions of printf and scanf, which _fpmath installs.
 [_cfltcvt_init]

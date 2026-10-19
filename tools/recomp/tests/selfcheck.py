@@ -389,7 +389,7 @@ QSORT = """CIV3_CDECL(qsort) {
 # random_int, with its mask of the limit and its multiplication planted.
 RANDOM_INT = """#include "civ3/view.h"
 CIV3_HAND_WRITTEN(random_step);
-CIV3_RECOMPILED(_ftol);
+CIV3_HAND_WRITTEN(_ftol);
 CIV3_THISCALL(random_int, 1) {{
 	const uint32_t limit = A(0) & {mask};
 	if constexpr (civ3::release_is_gog) {{
@@ -408,6 +408,23 @@ CIV3_THISCALL(random_int, 1) {{
 	civ3::call(c, civ3__ftol, {{}}, civ3::entries::random_int + 0x2d);
 	civ3::leave_frame(c);
 	return c.eax;
+}}"""
+
+# _ftol, with its conversion and its pop planted.
+FTOL = """CIV3_REGISTERS(_ftol) {{
+	civ3::push(c, c.ebp);
+	c.ebp = c.esp;
+	c.esp -= 0xC;
+	const uint16_t cw = c.fpu.cw;
+	rc::wr16(c.mem, c.ebp - 2, cw);
+	rc::wr16(c.mem, c.ebp - 4, cw | 0xC00);
+	const auto r = static_cast<uint64_t>({convert});
+	{pop}
+	rc::wr64(c.mem, c.ebp - 0xC, r);
+	c.eax = static_cast<uint32_t>(r);
+	c.edx = static_cast<uint32_t>(r >> 32);
+	c.esp = c.ebp;
+	c.ebp = civ3::pop(c);
 }}"""
 
 # map_tile, with the count it compares the index with planted.
@@ -980,6 +997,9 @@ CIV3_THISCALL_ST0(random_step, 0) {
         mask="0xFFFF", multiply="FST(0) = FST(0) * limit;")),
     ("random_int", "uses the limit's high word too", RANDOM_INT.format(
         mask="0xFFFFFFFF", multiply="rc::farith(c, 0, limit, '*', false);")),
+    ("_ftol", "rounds to nearest instead of truncating", FTOL.format(
+        convert="rc::fist_value<int64_t>(std::nearbyint(FST(0)))", pop="rc::fpop(c);")),
+    ("_ftol", "leaves ST(0) on the stack", FTOL.format(convert="rc::fist_trunc<int64_t>(c, FST(0))", pop="")),
     ("map_tile", "reads the tile count as a dword", MAP_TILE.format(sign=" || index < 0",
                                                                     count="rc::rd32(c.mem, map.addr + 0x40)")),
     ("map_tile", "takes a negative index", MAP_TILE.format(sign="", count="map.tile_count()")),

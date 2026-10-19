@@ -30,7 +30,7 @@ double fraction(uint32_t bits) { return bits * 0x1p-15; }
 } // namespace
 
 CIV3_HAND_WRITTEN(random_step);
-CIV3_RECOMPILED(_ftol);
+CIV3_HAND_WRITTEN(_ftol);
 
 // The constructor; Steam's only.
 CIV3_THISCALL(random_init, 0) {

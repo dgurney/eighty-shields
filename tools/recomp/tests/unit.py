@@ -710,7 +710,8 @@ class TesterOverrides(unittest.TestCase):
         for kind in ("strings", "object:thiscall0", "object:thiscall0@2", "object:thiscall0@x", "callback:cdecl1@4",
                      "callback:cdecl9", "callback", "esi=int32", "int32:1", "enum:0", "enum:0x101",
                      "object:thiscall0@0,cdecl1@0", "object:thiscall0@0x1000", "pointer:0", "pointer:0x4000",
-                     "command-line:1", "buffer:0", "buffer:0x1001", "radix:2"):
+                     "command-line:1", "buffer:0", "buffer:0x1001", "radix:2", "st1=double", "st0=int32",
+                     "cw=enum:4", "rounding", "eax=double", "cw=double", "st0=rounding", "double:1"):
             with self.subTest(kind), self.assertRaisesRegex(ValueError, r"\[f\] has (a kind|an argument)"):
                 self.kinds(kind)
         for kind in ("table:0x30:string", "table:0:int32", "table:4", "image:4:4", "image:0:0x1001"):
@@ -734,7 +735,9 @@ class TesterOverrides(unittest.TestCase):
                 (("ecx=map", "tile-index"), (("g", "map"),), (), "coordinates or maps, which need one map"),
                 (("arena-size",), (), (), "arena sizes or arenas, which need one arena"),
                 (("ecx=arena", "arena-or-null"), (), (), "arena sizes or arenas, which need one arena"),
-                (("arena-size",), (("g", "arena"),), (), "an arena or its size elsewhere than in an argument")]:
+                (("arena-size",), (("g", "arena"),), (), "an arena or its size elsewhere than in an argument"),
+                (("st0=double", "st0=double"), (), (), "an x87 argument twice"),
+                (("cw=rounding", "double", "cw=rounding"), (), (), "an x87 argument twice")]:
             with self.subTest(error), self.assertRaisesRegex(ValueError, error):
                 self.kinds(*args, sets=sets, thread=thread)
 
@@ -815,6 +818,40 @@ class TesterOverrides(unittest.TestCase):
         self.assertEqual(pairs, {(s, n) for s in RANDOM_STATE_EDGES for n in LIMIT_EDGES})
         steps = {((s * RANDOM_MULTIPLIER + RANDOM_INCREMENT & M32) >> 16) & 0x7FFF for s in RANDOM_STATE_EDGES}
         self.assertLessEqual({0, 1, 0x4001, 0x7FFF}, steps)
+
+    def test_x87_states(self):
+        # ST(0) holds the double, in use, and the control word has the
+        # rounding control; the edge states go through every edge double
+        # under each rounding control, the stack's other registers and the
+        # control word's other bits as they were. A double on the stack is
+        # two dwords.
+        import random
+        from .gen_overrides import DOUBLE_EDGES, ROUNDING_EDGES, arg_addr, make_args
+        from .harness import State
+        f, enumerated = make_args(self.kinds("st0=double", "cw=rounding"))
+        self.assertEqual(enumerated, len(DOUBLE_EDGES) * len(ROUNDING_EDGES))
+        rng = random.Random(6)
+        seen = set()
+        for index in range(enumerated + 64):
+            regs = [0x1111 * k for k in range(8)]
+            top = index % 8
+            st = State(seed=0, regs=[0] * 8, eflags=0, x87=(0x027F, top << 11, 0xFFFF, regs))
+            f(rng, st, index)
+            cw, sw, tag, got = st.x87
+            self.assertEqual((cw & ~0xC00, sw, tag), (0x027F, top << 11, 0xFFFF & ~(3 << 2 * top)))
+            self.assertEqual(got[:top] + got[top + 1:], regs[:top] + regs[top + 1:])
+            if index < enumerated:
+                seen.add((got[top], cw >> 10 & 3))
+        self.assertEqual(seen, {(d, r) for d in DOUBLE_EDGES for r in ROUNDING_EDGES})
+        f, enumerated = make_args(self.kinds("double"))
+        self.assertEqual(enumerated, len(DOUBLE_EDGES))
+        values = set()
+        for index in range(enumerated):
+            st = State(seed=0, regs=[0] * 8, eflags=0)
+            f(rng, st, index)
+            writes = dict(st.writes)
+            values.add(int.from_bytes(writes[arg_addr(1)] + writes[arg_addr(2)], "little"))
+        self.assertEqual(values, set(DOUBLE_EDGES))
 
     def test_map_states(self):
         # A map argument points to a map whose fields are those the
