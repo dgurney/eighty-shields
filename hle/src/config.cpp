@@ -80,6 +80,9 @@ MasterVolume=1.0
 [Debug]
 ; Skip the intro movie.
 SkipIntro=0
+; Full-window updates per second the game may draw (60-120). Some of its
+; animations stop after a fixed number of updates, so they need this limit.
+UpdateRate=60
 )";
 
 } // namespace
@@ -179,6 +182,7 @@ void load_config(const std::string& path) {
 			else bad("unknown setting " + key + " in [Audio]");
 		} else if (section == "debug") {
 			if (key == "skipintro") boolean(c.skip_intro);
+			else if (key == "updaterate") integer(c.update_rate, 60, 120);
 			else bad("unknown setting " + key + " in [Debug]");
 		} else if (section.empty()) {
 			bad("setting outside a section");

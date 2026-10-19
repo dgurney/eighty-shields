@@ -543,8 +543,11 @@ layout's fields in guest memory; by hand, `p *(civ3::MapLayout *)(map.mem + map.
   by the desktop scale factor, and `force_keep_res` makes the game use it.
   Settings live in `civ3remaster.ini` next to the executable.
 - Presentation does not wait for vblank or for frames in flight (remaining
-  stalls: `docs/presentation.md`). The game's own timing (timers,
-  `timeGetTime`) is untouched.
+  stalls: `docs/presentation.md`), so the display never makes the game wait.
+  The game's blit to its window has a modelled cost instead, 1/60 s for the
+  whole window, because some of its loops count passes rather than time
+  (`docs/presentation.md`, "The cost of a blit to the window"). Its timers and
+  `timeGetTime` are untouched.
 - The main menu waits for input by polling `PeekMessage` back to back,
   hundreds of thousands of times a second, and each poll pumps the host's
   events. Outside deterministic mode an empty poll for keyboard or mouse

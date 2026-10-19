@@ -775,6 +775,8 @@ void wait_end() {
 
 void polled(const rc::Cpu& c) { looked(c); }
 
+void charged(uint64_t us) { g_idle.last_us += us; }
+
 bool save_screenshot(const std::string& path) {
 	const auto mode = display::current_mode();
 	SDL_Surface* shot = SDL_CreateSurfaceFrom(static_cast<int>(mode.width), static_cast<int>(mode.height),

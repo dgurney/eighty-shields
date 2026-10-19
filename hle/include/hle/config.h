@@ -45,6 +45,8 @@ struct Config {
 	float master_volume = 1.0f;
 	// Debugging
 	bool skip_intro = false;
+	// Full-window blits per second the game is charged for (docs/presentation.md).
+	int update_rate = 60;
 };
 
 const Config& config();

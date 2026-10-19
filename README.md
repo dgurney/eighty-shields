@@ -99,7 +99,7 @@ Press F12 to save a screenshot to the `Conquests` folder.
 | `Scale` | UI scale for HiDPI screens (0 = follow the desktop's scale factor) |
 | `Filter` | `pixelart` (sharp at any scale), `nearest`, `linear` |
 | `ForceKeepRes` | Use this resolution even if `conquests.ini` asks for 1024×768 |
-| `[Presentation] VSync`, `FpsCap` | Presentation pacing; the game's own timing is never changed |
+| `[Presentation] VSync`, `FpsCap` | Presentation pacing; neither makes the game wait |
 | `[Audio] MasterVolume` | Volume of sounds, music and movies (1.0 = original, 0 = mute) |
 
 ## Prior art

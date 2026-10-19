@@ -19,6 +19,9 @@ uint64_t next_due_us(); // when the running or next step may be done, UINT64_MAX
 void wait_begin(const rc::Cpu& c);
 void wait_end();
 void polled(const rc::Cpu& c);
+// The main thread spent `us` in a modelled cost (gdi32's window blits), which
+// is not work: it does not count towards the gaps between looks for input.
+void charged(uint64_t us);
 bool save_screenshot(const std::string& path);
 
 } // namespace hle::autotest

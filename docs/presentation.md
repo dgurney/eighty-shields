@@ -33,9 +33,10 @@ function, so they cannot disagree.
 
 ## Keeping the game thread moving
 
-The game's timing is untouched. `present()` does not wait for vblank or for
-frames in flight; the stalls that remain are listed at the end of this
-section.
+The display never makes the game wait: `present()` does not wait for vblank
+or for frames in flight; the stalls that remain are listed at the end of this
+section. The game's blit to its window does take time, a modelled cost that
+some of its loops need (next section).
 
 - **Non-blocking acquire.** `SDL_AcquireGPUSwapchainTexture` (not the `Wait`
   variant). When the GPU still has the allowed frames in flight, or the
@@ -93,6 +94,50 @@ Stalls that remain:
 - FIFO (`PresentMode=vsync`, or where mailbox is missing) waits in the
   acquire when the compositor takes frames more slowly than the pacing rate.
 - On macOS, `nextDrawable` can wait when the window server stalls.
+
+## The cost of a blit to the window
+
+On Windows a `BitBlt` to the game's window took milliseconds, and some of the
+game's loops count passes instead of time with that cost in them. The unit
+animation loop (Steam `0x004f9100`, GOG `0x004f00f0`) ticks the map, which
+blits the whole window, once per pass, and gives up after 400 passes. A
+host where the blit is free runs a pass in about 1 ms and cuts the
+animation off: the Settler's 1.16 s build animation stopped at frame 5 of 14
+on macOS and frame 9 on Linux (#62). The longest animation the game's data
+can give that loop is 2.74 s (34 frames of 83 ms), so a pass needs at least
+6.85 ms.
+
+So `BitBlt` and `StretchBlt` to the window (`charge_window_blit` in
+`gdi32.cpp`) present the frame and then wait: a full-window blit costs
+1/`UpdateRate` seconds (60 by default, 120 at most so the floor holds),
+smaller ones in proportion to their area. The work done since the previous
+blit counts towards the cost, so a pass takes the longer of its work and the
+cost, and small charges are carried until they add up to a millisecond.
+
+- The rate is fixed, not the display's refresh rate: at 240 Hz the 400 passes
+  would take 1.7 s again. `VSync`, `PresentMode` and `FpsCap` don't change
+  it, and `FpsCap` only drops presents, which doesn't slow the game.
+- The cost is charged whether or not the frame is shown (hidden window,
+  offscreen driver), so tests run as play does.
+- Blits to memory DCs (the game's software rendering), Bink's frames and
+  `present()` itself (called from the message pump) cost nothing. No host
+  events are handled during the wait, as the real `BitBlt` dispatched none.
+- In deterministic mode the wait advances the virtual clock instead.
+  `autotest` doesn't count the wait as work, so the game still counts as idle
+  while it animates the map between looks for input.
+
+Effects measured on the benchmark save (GOG, macOS, offscreen):
+
+- Loading is unchanged (2.1 to 2.3 s).
+- The AI turn takes 18.4 to 19.0 s instead of 15.5 to 15.9 s. Nearly all of
+  its drawing is the loop that waits for pending unit moves (GOG
+  `0x005bae60`): 41 moves, each about 100 to 300 ms longer than before. A
+  move's length depends on the pass rate in a way not worked out yet;
+  `UpdateRate=120` makes the turn longer still (20.3 to 20.6 s), not
+  shorter. One of the player's Settler moves takes 0.70 s instead of 0.60 s.
+- In the unit animation loop, input is pumped every 10th pass, about every
+  167 ms. In multiplayer the pass caps of #59 (200, 500 and 400 passes)
+  become timeouts of 3.3 to 8.3 s.
 
 ## Scaling
 
@@ -197,6 +242,7 @@ through `layout()`.
 | `GpuDriver` | (empty) | SDL_GPU driver: `vulkan`, `metal`, `direct3d12`; empty = SDL's choice, Metal on macOS |
 | `PresentMode` | auto | `auto`, `vsync` (FIFO), `mailbox`, `immediate` (see above) |
 | `FramesInFlight` | 3 | 1 to 3 |
+| `[Debug] UpdateRate` | 60 | full-window blits per second the game is charged for, 60 to 120 (see above) |
 
 ## Debugging aids
 

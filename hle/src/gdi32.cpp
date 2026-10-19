@@ -7,13 +7,18 @@
 
 #include "hle/gdi.h"
 
+#include "hle/autotest.h"
+#include "hle/clock.h"
+#include "hle/config.h"
 #include "hle/display.h"
 #include "hle/objects.h"
 #include "hle/user.h"
 
+#include <chrono>
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -411,6 +416,42 @@ HLE_API("gdi32", SetDIBColorTable, 4) {
 
 // ------------------------------------------------------------- blits
 
+// A blit to the window took the original milliseconds, and some of the game's
+// loops count on it: the unit animation loop (0x004f9100 in Steam) stops after
+// 400 passes of one full-window blit each, which on a host where that blit is
+// free ends the animation early. So the blit pays a modelled cost: 1/UpdateRate
+// seconds for the whole screen, in proportion to the area copied, so screens
+// that flush many small rects are not charged a frame for each. The work done
+// since the previous blit counts towards it: a pass of such a loop takes the
+// longer of its work and the cost, not their sum. The frame is presented
+// before the wait and the cost is charged whether or not it was shown, so a
+// hidden window and the offscreen tests run as a visible one does; the test
+// harness does not count it as work. No host events are handled while
+// waiting: the real BitBlt dispatched no messages.
+namespace {
+void charge_window_blit(const Surface& ds, const Rect& r) {
+	static uint64_t deadline_us = 0;
+	const Rect c = r.intersect(ds.clip);
+	const display::Mode m = display::current_mode();
+	if (c.empty() || !m.width || !m.height) return;
+	const uint64_t area = static_cast<uint64_t>(c.width()) * static_cast<uint64_t>(c.height());
+	const uint64_t cost_us = std::min<uint64_t>(area, uint64_t{m.width} * m.height) * 1000000 /
+	                         (uint64_t{m.width} * m.height * static_cast<uint64_t>(config().update_rate));
+	const uint64_t now = clock::now_us();
+	deadline_us = std::max(deadline_us + cost_us, now);
+	if (clock::deterministic()) {
+		clock::advance_us(deadline_us - now);
+		autotest::charged(deadline_us - now);
+		return;
+	}
+	// Small charges are left owing until they add up to something worth a
+	// sleep, which on some hosts takes a millisecond however short it is.
+	if (deadline_us - now < 1000) return;
+	std::this_thread::sleep_for(std::chrono::microseconds(deadline_us - now));
+	autotest::charged(clock::now_us() - now);
+}
+} // namespace
+
 // The game only copies (SRCCOPY).
 HLE_API("gdi32", BitBlt, 9) {
 	auto dst = get<DC>(A(0));
@@ -422,7 +463,10 @@ HLE_API("gdi32", BitBlt, 9) {
 	Surface ds, ss;
 	if (!dst || !src || !surface_of(*dst, &ds) || !surface_of(*src, &ss)) return 0;
 	blit(ds, {x, y, x + w, y + h}, ss, {sx, sy, sx + w, sy + h});
-	if (ds.screen) display::present();
+	if (ds.screen) {
+		display::present();
+		charge_window_blit(ds, {x, y, x + w, y + h});
+	}
 	return 1;
 }
 
@@ -437,7 +481,10 @@ HLE_API("gdi32", StretchBlt, 11) {
 	Surface ds, ss;
 	if (!dst || !src || !surface_of(*dst, &ds) || !surface_of(*src, &ss)) return 0;
 	blit(ds, {x, y, x + w, y + h}, ss, {sx, sy, sx + sw, sy + sh});
-	if (ds.screen) display::present();
+	if (ds.screen) {
+		display::present();
+		charge_window_blit(ds, {x, y, x + w, y + h});
+	}
 	return 1;
 }
 
