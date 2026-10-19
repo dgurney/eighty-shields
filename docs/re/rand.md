@@ -148,8 +148,8 @@ The game's instance is seeded:
 - at startup with `timeGetTime()` (Steam 0x00578b31, before `srand`);
 - when a save is loaded, from the save, or with `timeGetTime()` again
   (Steam 0x0059f196, GOG 0x00591b76) unless the rules preserve the random
-  seed (`00a74e74 & 0x100`) **[that the state is in the save: inferred
-  from that, the serializer is not traced]**;
+  seed (`00a74e74 & 0x100`, the game's `flags`): the state is in the game's
+  GAME record, which holds `Game+0x1c` to `+0x36b` (`docs/re/saves.md`);
 - in multiplayer, from the host's (Steam 0x009b2aa8, GOG 0x009903b8) at
   0x0047bfdc (the resync through `Saves\resynch.sav`) and in 0x00499010;
 - the map generator (0x005e0950) uses the world seed, or `timeGetTime()`

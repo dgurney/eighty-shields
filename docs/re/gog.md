@@ -174,6 +174,8 @@ Winsock does in the HLE).
   most of the rest look like memory that the game writes without initialising (Steam has
   `0xff` fill where GOG has stale heap contents, including fragments of file names). What
   each varying field is belongs to #24; until then the screenshots are the cross-check.
+  The records of a saved game and the GAME record's dates, which carry such memory, are in
+  `docs/re/saves.md`.
 
 ## 5. Regenerating the metadata
 

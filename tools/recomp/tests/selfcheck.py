@@ -913,6 +913,9 @@ def check_override_bugs(b: Build) -> int:
     game = os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_steam"))
     if not os.path.isdir(os.path.join(game, "Conquests")):
         return report(False, "overrides suite with planted bugs", f"no game install at {game} (set CIV3_DIR)")
+    from .gen_forms import game_release
+
+    b.release = game_release(game)
     all_tests, hand_written, named, header = generate(game, random.Random(1),
                                                       names=sorted({n for n, _, _ in PLANTED_OVERRIDES}))
     rounds: list[list[tuple[str, str, str]]] = []

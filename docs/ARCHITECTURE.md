@@ -44,12 +44,13 @@ headers, for example), as `hle/src/autotest.cpp` does for the `.data` section.
 |---|---|
 | `tools/recomp/` | The recompiler: `pe.py` (PE loader), `cfg.py` (function discovery, CFGs), `lift.py` (x86 to C++), `emit.py` (output). `data/<release>/*.json` holds trimmed Ghidra metadata (function entries, switch tables) per release (`steam`, `gog`; `variants.py`), so builds don't need Ghidra. `match.py` compares the two releases function by function. |
 | `tools/ghidra/` | Headless Ghidra scripts used for reverse engineering. |
+| `tools/gdb/` | gdb pretty-printers for the typed views. |
 | `tools/extract-gog.sh` | Extracts GOG's offline installer (innoextract) into `game_gog/`. |
 | `runtime/` | `rc::` runtime. `include/rc/guest.h` is included by the generated code: the CPU context, memory accessors, flag helpers, string ops, x87. |
 | `hle/` | `hle::` Win32 reimplementation, one file per DLL area, plus the platform layer (`display.cpp`, `config.cpp`). |
-| `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below). |
+| `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below), and the typed views of the game's structures (`include/civ3/game/`). |
 | `src/main.cpp` | Launcher. |
-| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md` (Steam addresses), `gog.md` (the GOG release), `rand.md`, `multiplayer.md`. |
+| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md` (Steam addresses), `gog.md` (the GOG release), `rand.md`, `multiplayer.md`, `crt.md`, and the game's structures: `map.md`, `bic.md` (the scenario), `saves.md`. |
 | `re/` (ignored) | Ghidra project and exports. Regenerate with the scripts in `tools/ghidra`. |
 
 ## The guest machine
@@ -404,6 +405,88 @@ golden master's benchmark is single player, so it only sees state 0; the
 `overrides` suite gives the global all seven states and values outside
 them. Most callers reach two of the predicates through one-`jmp` functions,
 which keep their recompiled tail call.
+
+### Typed views of game structures
+
+Game code works with structures: the map, cities, units, the rules data. Hand-written
+code sees them through typed views (`civ3/include/civ3/view.h`), so that it reads
+`map.width()`, not `rc::rd32(c.mem, map + 0x168)`. Guest memory stays what it is
+elsewhere: bytewise little-endian, with no unaligned host access and no
+`reinterpret_cast` of guest memory to a structure.
+
+- **Views.** A view is a handle, a guest address and `c.mem`: `Map map(c, civ3::globals::map)`.
+  It holds no global, so the code runs in the tester as in the game, and views copy,
+  compare (`==`, by address) and test (`if (city)`) like pointers.
+- **Fields** are member functions that return proxies: `map.width()` is a `Field<int32_t>`,
+  which converts to the value (`get()`), and `= v`, `+=`, `-=`, `*=`, `&=`, `|=`, `^=`,
+  `++` and `--` write it. Integer arithmetic wraps, as the original's; division and shifts
+  are written out, so that the code says what a zero divisor or a large count does. Floats
+  and doubles are read and written as the x87 model's (`rc::rdf32`, `rc::wrf64`), so
+  ARM64's NaN model is kept; they have no arithmetic here, as the original's goes through
+  the x87 and its precision control. Assigning one proxy to another assigns the value and
+  never rebinds. Fields aren't data members, which would need storage per field per view,
+  or to recover the view from `this` with `offsetof`, which is undefined behaviour.
+- **Other fields.** A pointer (`gaddr<V>` in a layout) is a `Ptr<V>`, whose `*`, `->` and
+  `[i]` are what it points to, as a C pointer's, and whose `get()` is the address it holds;
+  so an array behind a pointer, such as the map's tile pointers, is indexed through it
+  (`map.tiles()[i]`). A fixed array is an `Array<P, N>`, with the element size taken from
+  the proxy, and a structure in place (`embed<V>`) is its view, returned `const`, so that
+  assigning to it, which would rebind a temporary, does not compile. `char[N]` is a
+  `Text<N>`: a `std::string_view` up to the NUL, and `set()`, which copies and pads like
+  the original's `strncpy`. A pointer to a structure that has no layout yet (a view only
+  declared) can be declared and its address read.
+- **One `Layout` struct per structure is the one declaration of its layout.** It is a
+  plain struct with explicit padding, `static_assert`ed field by field against the
+  documented offsets (`offsetof`) and in size. No code reads memory through it. It is
+  what the view's accessors are derived from, one `CIV3_FIELD(name)` per field; the type
+  to cast to in a debugger; and the real structure once no recompiled code is left.
+  MSVC 6 aligns fields naturally, as the hosts' compilers do, and the asserts catch any
+  difference.
+- **Releases.** Field offsets differ between the releases in some structures (`docs/re/gog.md`).
+  They are chosen at compile time inside the layout, with `off(steam, gog)` for a pad or
+  an array size, or `#ifdef CIV3_RELEASE_GOG` for a field or pad one release lacks, so
+  the view and the code that uses it are the same for both. The hand-written code's target defines `CIV3_RELEASE_STEAM` or
+  `CIV3_RELEASE_GOG`, as does the tester's build of it.
+- **C++ classes** are declared flat, as MSVC laid them out: the vfptr and any vbptr are
+  `uint32_t` fields, never C++ inheritance in a layout. A view's `call_virtual(c, slot,
+  {args})` calls through the vtable as `civ3::call_virtual` does. Bitfields are the
+  containing integer with named masks, as the machine code tests them.
+- **Copying a structure in and out** (`std::memcpy` of its bytes into a host struct) is
+  allowed only as a local idiom for tiny value structures (a RECT, a file's record
+  header) within one function with no guest call in between. It is never how a game
+  object is represented.
+
+Two rules for code that uses views:
+
+- No `auto` deduced from a field: `auto h = map.height();` holds a proxy, a reference into
+  guest memory that later writes show through, and would quietly change meaning once the
+  views become real structs. Write the type (`const int32_t h = map.height();`), or use
+  `.get()`.
+- Use `.get()` where a proxy meets varargs (`printf`), template deduction (`std::min`, `?:`
+  with mixed types) or a `T&` parameter. Nor use `std::swap` or the standard algorithms on
+  proxies: they copy through temporaries, which would be proxies too. `swap(a, b)`, found by
+  argument-dependent lookup, exchanges two fields' values.
+
+The structures live in one header per subsystem next to the hand-written code
+(`civ3/include/civ3/game/map.h`, `engine/dataio.h`), and each is documented in `docs/re/`
+(`map.md`, `bic.md`, `saves.md`), with the evidence for each field. The first are the
+map's fields that its coordinate helpers use (#34), the saved game's and the scenario's
+file headers, the serialisation base class that every saved object derives from, and
+what the save and scenario loaders read first of the game and scenario objects. Each
+global object has an accessor (`the_map(c)`, `the_game(c)`, `the_scenario(c)`) from its
+`[globals]` name. A layout that declares a structure only up to its last known field
+says `static constexpr bool partial = true;` and asserts its size as at most the
+structure's: an array of it does not compile, as its size is not the structure's stride,
+and another layout embeds it only as its last field. Once the shape has settled, the same
+code is to be generated from a schema next to `overrides.toml`, which can also write the
+`docs/re/` tables and the tester's state kinds.
+
+`ctest`'s `view_test_steam` and `view_test_gog` check the views on a small guest memory,
+with every field unaligned on the host, and compile the game's layouts for both releases
+whatever the build's own (`civ3/test/view_test.cpp`); the `_arm64_paths` variants do the
+same with ARM64's NaN code paths. In gdb, `source
+tools/gdb/civ3_views.py` prints a proxy as the value it refers to and a view as its
+layout's fields in guest memory; by hand, `p *(civ3::MapLayout *)(map.mem + map.addr)`.
 
 ## Display and presentation
 

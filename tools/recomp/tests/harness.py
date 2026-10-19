@@ -278,8 +278,12 @@ def default_build_dir(root: str, name: str) -> str:
 
 
 class Build:
-    def __init__(self, root: str, build_dir: str, jobs: int, verbose: bool = False, defines: list[str] = ()):
+    def __init__(self, root: str, build_dir: str, jobs: int, verbose: bool = False, defines: list[str] = (),
+                 release: str | None = None):
         self.root = root
+        # The game's release (variants.py), whose layouts the hand-written
+        # side is built with (civ3/include/civ3/view.h).
+        self.release = release
         self.dir = build_dir
         self.jobs = jobs
         self.verbose = verbose
@@ -428,14 +432,18 @@ class Build:
         hw_jobs = []
         planted = planted or []
         if hand:
+            if self.release is None:
+                raise ValueError("hand-written functions are built for a release: Build(release=...)")
+            # civ3/test/ has the views' unit test, which ctest builds.
+            civ3_test = os.path.join(self.root, "civ3", "test")
             sources = sorted(os.path.join(d, f) for top in (
                 os.path.join(self.root, "civ3"), os.path.join(os.path.dirname(__file__), "overrides"))
-                for d, _, fs in os.walk(top) for f in fs if f.endswith(".cpp"))
+                for d, _, fs in os.walk(top) if os.path.commonpath([d, civ3_test]) != civ3_test for f in fs if f.endswith(".cpp"))
             self.write_if_changed(os.path.join(self.dir, "civ3_names.h"), names_header)
             # As the game builds them (CMakeLists.txt), but each function in
             # a section of its own (below).
-            hw_flags = ["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-ffunction-sections", "-I",
-                        os.path.join(self.root, "civ3", "include")] + inc
+            hw_flags = ["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-ffunction-sections",
+                        f"-DCIV3_RELEASE_{self.release.upper()}", "-I", os.path.join(self.root, "civ3", "include")] + inc
             weak = ["-DCIV3_DEFINE=__attribute__((weak))"] if planted else []
             hw_jobs = [(src, hw_flags + weak) for src in sources]
             jobs += [(src, hw_flags) for src in planted]

@@ -1,0 +1,293 @@
+// The scenario: the rules and setup that a .biq file holds (or the game's
+// conquests.biq), as the loader keeps them (docs/re/bic.md). The game has one,
+// a static object; a saved game embeds its BIQ data. The map is part of it.
+#pragma once
+
+#include "civ3/engine/dataio.h"
+#include "civ3/game/map.h"
+#include "civ3/view.h"
+
+namespace civ3 {
+
+// The VER# record, the first of a BIQ file, which the loader reads into the
+// scenario as it is in the file from its length on.
+struct BiqVersionLayout {
+	uint32_t unread;                   // 0x000, of the record's length, the bytes not read
+	uint32_t unknown_4;                // 0x004
+	uint32_t unknown_8;                // 0x008
+	uint32_t major;                    // 0x00c, 2 to 12
+	uint32_t minor;                    // 0x010
+	char description[640];             // 0x014
+	char title[64];                    // 0x294
+};
+static_assert(offsetof(BiqVersionLayout, unknown_4) == 0x004);
+static_assert(offsetof(BiqVersionLayout, unknown_8) == 0x008);
+static_assert(offsetof(BiqVersionLayout, major) == 0x00c);
+static_assert(offsetof(BiqVersionLayout, minor) == 0x010);
+static_assert(offsetof(BiqVersionLayout, description) == 0x014);
+static_assert(offsetof(BiqVersionLayout, title) == 0x294);
+static_assert(sizeof(BiqVersionLayout) == 0x2d4);
+
+struct BiqVersion : View<BiqVersion, BiqVersionLayout> {
+	using View::View;
+	CIV3_FIELD(unread) CIV3_FIELD(unknown_4) CIV3_FIELD(unknown_8) CIV3_FIELD(major) CIV3_FIELD(minor)
+	CIV3_FIELD(description) CIV3_FIELD(title)
+};
+
+// The start of a BIQ file (after DCL decompression), where it is in guest
+// memory: a saved game's copy, or the scenario writer's file mapped. The
+// loader reads it field by field with fread.
+struct BiqHeaderLayout {
+	uint32_t magic;                    // 0x00, Scenario::magic_bic, magic_bicx or magic_bicq
+	uint32_t section;                  // 0x04, "VER#"
+	int32_t count;                     // 0x08, 1
+	uint32_t length;                   // 0x0c, the record's: 0x2d0
+	uint8_t version_fields[0x2d0];     // 0x10, BiqVersion from its unknown_4 on
+};
+static_assert(offsetof(BiqHeaderLayout, section) == 0x04);
+static_assert(offsetof(BiqHeaderLayout, count) == 0x08);
+static_assert(offsetof(BiqHeaderLayout, length) == 0x0c);
+static_assert(offsetof(BiqHeaderLayout, version_fields) == 0x10);
+static_assert(sizeof(BiqHeaderLayout) == 0x2e0);
+
+struct BiqHeader : View<BiqHeader, BiqHeaderLayout> {
+	using View::View;
+	CIV3_FIELD(magic) CIV3_FIELD(section) CIV3_FIELD(count) CIV3_FIELD(length)
+
+	// The record as the scenario keeps it: from the length on, it is the same.
+	BiqVersion version() const { return {mem, addr + static_cast<uint32_t>(offsetof(Layout, length))}; }
+};
+
+namespace biq {
+
+// The records of a scenario's sections, as the loader allocates them, one
+// array per section, with their fields as in the file. Most readers keep
+// what is left of the record's length in the file in the record, at its
+// start, as they read the fields (a field only while enough is left), so it
+// is 0 once they have read them all; GOVT's and TERR's keep it further in,
+// and those of the map's sections in a local (RACE's is not traced). The
+// other fields are not declared yet.
+template <uint32_t Tag, uint32_t Size> struct RecordLayout {
+	uint32_t unread;                   // 0x00
+	uint8_t pad0[Size - 4];
+};
+
+template <uint32_t Tag, uint32_t Size> struct Record : View<Record<Tag, Size>, RecordLayout<Tag, Size>> {
+	using Base = View<Record<Tag, Size>, RecordLayout<Tag, Size>>;
+	using Base::Base;
+	using Layout = typename Base::Layout;
+	static constexpr uint32_t tag = Tag;
+	CIV3_FIELD(unread)
+};
+
+// A record whose reader keeps the length elsewhere.
+template <uint32_t Tag, uint32_t Size> struct OpaqueRecordLayout {
+	uint8_t pad0[Size];
+};
+
+template <uint32_t Tag, uint32_t Size>
+struct OpaqueRecord : View<OpaqueRecord<Tag, Size>, OpaqueRecordLayout<Tag, Size>> {
+	using Base = View<OpaqueRecord<Tag, Size>, OpaqueRecordLayout<Tag, Size>>;
+	using Base::Base;
+	static constexpr uint32_t tag = Tag;
+};
+
+struct GovernmentLayout {
+	uint8_t pad0[0x08];
+	uint32_t unread;                   // 0x08
+	uint8_t pad1[0x1e8 - 0x0c];
+};
+static_assert(offsetof(GovernmentLayout, unread) == 0x08);
+static_assert(sizeof(GovernmentLayout) == 0x1e8);
+
+struct Government : View<Government, GovernmentLayout> {
+	using View::View;
+	static constexpr uint32_t tag = fourcc("GOVT");
+	CIV3_FIELD(unread)
+};
+
+struct TerrainLayout {
+	uint8_t pad0[0x04];
+	uint32_t unread;                   // 0x04
+	uint8_t pad1[0xf0 - 0x08];
+};
+static_assert(offsetof(TerrainLayout, unread) == 0x04);
+static_assert(sizeof(TerrainLayout) == 0xf0);
+
+struct Terrain : View<Terrain, TerrainLayout> {
+	using View::View;
+	static constexpr uint32_t tag = fourcc("TERR");
+	CIV3_FIELD(unread)
+};
+
+using Building = Record<fourcc("BLDG"), 0x110>;
+using Citizen = Record<fourcc("CTZN"), 0x80>;
+using City = OpaqueRecord<fourcc("CITY"), 0x48>;
+using Colony = OpaqueRecord<fourcc("CLNY"), 0x14>;
+using Culture = Record<fourcc("CULT"), 0x5c>;
+using Difficulty = Record<fourcc("DIFF"), 0x7c>;
+using Era = Record<fourcc("ERAS"), 0x10c>;
+using Espionage = Record<fourcc("ESPN"), 0xec>;
+using Experience = Record<fourcc("EXPR"), 0x2c>;
+using Resource = Record<fourcc("GOOD"), 0x5c>;
+using Player = Record<fourcc("LEAD"), 0x6c>;
+using UnitType = Record<fourcc("PRTO"), 0x138>;
+using Civilization = OpaqueRecord<fourcc("RACE"), 0x974>;
+using StartLocation = OpaqueRecord<fourcc("SLOC"), 0x10>;
+using Tech = Record<fourcc("TECH"), 0x74>;
+using WorkerJob = Record<fourcc("TFRM"), 0x74>;
+using Unit = OpaqueRecord<fourcc("UNIT"), 0x7c>;
+using WorldSize = Record<fourcc("WSIZ"), 0x54>;
+
+} // namespace biq
+
+// The scenario object, 0x24f68 to 0x24f88 bytes. Its fields are declared up
+// to the start of the map, which it holds to its end. The section counts are
+// signed, and each array is the count's records, or null.
+struct ScenarioLayout {
+	static constexpr bool partial = true;
+
+	embed<DataIO> io;                  // 0x0000, "BIC ": the saved game's record of 0x124 to 0x32f
+	uint8_t pad0[0x124 - 0x01c];
+	uint32_t biq_size;                 // 0x0124, the BIQ data's bytes
+	char path[0x104];                  // 0x0128, the scenario's, as the saved game has it
+	uint8_t pad1[0x330 - 0x22c];
+	uint8_t path_changed;              // 0x0330, a saved game's path differs from the one before
+	uint8_t pad2[0x63f - 0x331];
+	char load_path[0x104];             // 0x063f, the file the loader reads
+	uint8_t pad3[0x848 - 0x743];
+	uint32_t sections_loaded[5];       // 0x0848, by the bits of the loader's request mask
+	int32_t default_citizen;           // 0x085c, the last CTZN record whose first field is set
+	uint8_t pad4[0x878 - 0x860];
+	int32_t building_count;            // 0x0878, BLDG
+	int32_t city_count;                // 0x087c, CITY
+	int32_t citizen_count;             // 0x0880, CTZN
+	int32_t colony_count;              // 0x0884, CLNY
+	int32_t culture_count;             // 0x0888, CULT
+	int32_t difficulty_count;          // 0x088c, DIFF
+	int32_t era_count;                 // 0x0890, ERAS: always 4
+	int32_t espionage_count;           // 0x0894, ESPN
+	int32_t experience_count;          // 0x0898, EXPR: always 4
+	int32_t resource_count;            // 0x089c, GOOD
+	int32_t government_count;          // 0x08a0, GOVT
+	int32_t player_count;              // 0x08a4, LEAD
+	int32_t unit_type_count;           // 0x08a8, PRTO
+	int32_t civilization_count;        // 0x08ac, RACE: at most 32
+	int32_t start_location_count;      // 0x08b0, SLOC
+	int32_t tech_count;                // 0x08b4, TECH
+	int32_t worker_job_count;          // 0x08b8, TFRM
+	int32_t terrain_count;             // 0x08bc, TERR: always 14
+	int32_t unit_count;                // 0x08c0, UNIT
+	int32_t world_size_count;          // 0x08c4, WSIZ
+	uint8_t pad5[0x8cc - 0x8c8];
+	embed<BiqVersion> version;         // 0x08cc, VER#
+	uint8_t old_format;                // 0x0ba0, a version before 12.03, or 12 terrains
+	uint8_t pad6[0xba4 - 0xba1];
+	gaddr<biq::Building> buildings;    // 0x0ba4
+	gaddr<biq::Citizen> citizens;      // 0x0ba8
+	gaddr<biq::City> cities;           // 0x0bac
+	gaddr<biq::Colony> colonies;       // 0x0bb0
+	gaddr<biq::Culture> cultures;      // 0x0bb4
+	gaddr<biq::Difficulty> difficulties; // 0x0bb8
+	gaddr<biq::Era> eras;              // 0x0bbc
+	gaddr<biq::Espionage> espionage;   // 0x0bc0
+	gaddr<biq::Experience> experience; // 0x0bc4
+	uint8_t pad7[0x3cc8 - 0xbc8];      // 0x0bc8: the GAME section's object
+	gaddr<biq::Civilization> civilizations; // 0x3cc8
+	gaddr<biq::Resource> resources;    // 0x3ccc
+	gaddr<biq::Government> governments; // 0x3cd0
+	gaddr<biq::Player> players;        // 0x3cd4
+	gaddr<biq::UnitType> unit_types;   // 0x3cd8
+	uint8_t pad8[0x3e14 - 0x3cdc];     // 0x3cdc: the RULE section's object
+	gaddr<biq::StartLocation> start_locations; // 0x3e14
+	gaddr<biq::Tech> techs;            // 0x3e18
+	gaddr<biq::WorkerJob> worker_jobs; // 0x3e1c
+	gaddr<biq::Terrain> terrains;      // 0x3e20
+	gaddr<biq::Unit> units;            // 0x3e24
+	gaddr<biq::WorldSize> world_sizes; // 0x3e28
+	uint8_t pad9[0x3e64 - 0x3e2c];     // 0x3e2c: the FLAV section's pointer
+	embed<Map> map;                    // 0x3e64
+};
+static_assert(offsetof(ScenarioLayout, biq_size) == 0x0124);
+static_assert(offsetof(ScenarioLayout, path) == 0x0128);
+static_assert(offsetof(ScenarioLayout, path_changed) == 0x0330);
+static_assert(offsetof(ScenarioLayout, load_path) == 0x063f);
+static_assert(offsetof(ScenarioLayout, sections_loaded) == 0x0848);
+static_assert(offsetof(ScenarioLayout, default_citizen) == 0x085c);
+static_assert(offsetof(ScenarioLayout, building_count) == 0x0878);
+static_assert(offsetof(ScenarioLayout, city_count) == 0x087c);
+static_assert(offsetof(ScenarioLayout, citizen_count) == 0x0880);
+static_assert(offsetof(ScenarioLayout, colony_count) == 0x0884);
+static_assert(offsetof(ScenarioLayout, culture_count) == 0x0888);
+static_assert(offsetof(ScenarioLayout, difficulty_count) == 0x088c);
+static_assert(offsetof(ScenarioLayout, era_count) == 0x0890);
+static_assert(offsetof(ScenarioLayout, espionage_count) == 0x0894);
+static_assert(offsetof(ScenarioLayout, experience_count) == 0x0898);
+static_assert(offsetof(ScenarioLayout, resource_count) == 0x089c);
+static_assert(offsetof(ScenarioLayout, government_count) == 0x08a0);
+static_assert(offsetof(ScenarioLayout, player_count) == 0x08a4);
+static_assert(offsetof(ScenarioLayout, unit_type_count) == 0x08a8);
+static_assert(offsetof(ScenarioLayout, civilization_count) == 0x08ac);
+static_assert(offsetof(ScenarioLayout, start_location_count) == 0x08b0);
+static_assert(offsetof(ScenarioLayout, tech_count) == 0x08b4);
+static_assert(offsetof(ScenarioLayout, worker_job_count) == 0x08b8);
+static_assert(offsetof(ScenarioLayout, terrain_count) == 0x08bc);
+static_assert(offsetof(ScenarioLayout, unit_count) == 0x08c0);
+static_assert(offsetof(ScenarioLayout, world_size_count) == 0x08c4);
+static_assert(offsetof(ScenarioLayout, version) == 0x08cc);
+static_assert(offsetof(ScenarioLayout, old_format) == 0x0ba0);
+static_assert(offsetof(ScenarioLayout, buildings) == 0x0ba4);
+static_assert(offsetof(ScenarioLayout, citizens) == 0x0ba8);
+static_assert(offsetof(ScenarioLayout, cities) == 0x0bac);
+static_assert(offsetof(ScenarioLayout, colonies) == 0x0bb0);
+static_assert(offsetof(ScenarioLayout, cultures) == 0x0bb4);
+static_assert(offsetof(ScenarioLayout, difficulties) == 0x0bb8);
+static_assert(offsetof(ScenarioLayout, eras) == 0x0bbc);
+static_assert(offsetof(ScenarioLayout, espionage) == 0x0bc0);
+static_assert(offsetof(ScenarioLayout, experience) == 0x0bc4);
+static_assert(offsetof(ScenarioLayout, civilizations) == 0x3cc8);
+static_assert(offsetof(ScenarioLayout, resources) == 0x3ccc);
+static_assert(offsetof(ScenarioLayout, governments) == 0x3cd0);
+static_assert(offsetof(ScenarioLayout, players) == 0x3cd4);
+static_assert(offsetof(ScenarioLayout, unit_types) == 0x3cd8);
+static_assert(offsetof(ScenarioLayout, start_locations) == 0x3e14);
+static_assert(offsetof(ScenarioLayout, techs) == 0x3e18);
+static_assert(offsetof(ScenarioLayout, worker_jobs) == 0x3e1c);
+static_assert(offsetof(ScenarioLayout, terrains) == 0x3e20);
+static_assert(offsetof(ScenarioLayout, units) == 0x3e24);
+static_assert(offsetof(ScenarioLayout, world_sizes) == 0x3e28);
+static_assert(offsetof(ScenarioLayout, map) == 0x3e64);
+static_assert(sizeof(ScenarioLayout) <= 0x24f68);
+
+struct Scenario : View<Scenario, ScenarioLayout> {
+	using View::View;
+	CIV3_FIELD(io) CIV3_FIELD(biq_size) CIV3_FIELD(path) CIV3_FIELD(path_changed) CIV3_FIELD(load_path)
+	CIV3_FIELD(sections_loaded) CIV3_FIELD(default_citizen)
+	CIV3_FIELD(building_count) CIV3_FIELD(city_count) CIV3_FIELD(citizen_count) CIV3_FIELD(colony_count)
+	CIV3_FIELD(culture_count) CIV3_FIELD(difficulty_count) CIV3_FIELD(era_count) CIV3_FIELD(espionage_count)
+	CIV3_FIELD(experience_count) CIV3_FIELD(resource_count) CIV3_FIELD(government_count)
+	CIV3_FIELD(player_count) CIV3_FIELD(unit_type_count) CIV3_FIELD(civilization_count)
+	CIV3_FIELD(start_location_count) CIV3_FIELD(tech_count) CIV3_FIELD(worker_job_count)
+	CIV3_FIELD(terrain_count) CIV3_FIELD(unit_count) CIV3_FIELD(world_size_count)
+	CIV3_FIELD(version) CIV3_FIELD(old_format)
+	CIV3_FIELD(buildings) CIV3_FIELD(citizens) CIV3_FIELD(cities) CIV3_FIELD(colonies) CIV3_FIELD(cultures)
+	CIV3_FIELD(difficulties) CIV3_FIELD(eras) CIV3_FIELD(espionage) CIV3_FIELD(experience)
+	CIV3_FIELD(civilizations) CIV3_FIELD(resources) CIV3_FIELD(governments) CIV3_FIELD(players)
+	CIV3_FIELD(unit_types) CIV3_FIELD(start_locations) CIV3_FIELD(techs) CIV3_FIELD(worker_jobs)
+	CIV3_FIELD(terrains) CIV3_FIELD(units) CIV3_FIELD(world_sizes) CIV3_FIELD(map)
+
+	// The magics a BIQ file can start with: the loader takes all three, and
+	// the writer writes BICQ.
+	static constexpr uint32_t magic_bic = fourcc("BIC ");
+	static constexpr uint32_t magic_bicx = fourcc("BICX");
+	static constexpr uint32_t magic_bicq = fourcc("BICQ");
+};
+
+inline Scenario the_scenario(const rc::Cpu& c) { return {c, globals::scenario}; }
+
+// Also in the tester, which keeps a global's address within its 64 KiB: the
+// scenario and its map are in the same 64 KiB in both releases.
+static_assert(globals::map == globals::scenario + offsetof(ScenarioLayout, map),
+              "the game's map is its scenario's");
+
+} // namespace civ3

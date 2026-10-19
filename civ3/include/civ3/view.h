@@ -1,0 +1,366 @@
+// Typed views of the game's structures in guest memory (docs/ARCHITECTURE.md,
+// "Typed views of game structures").
+//
+// A view is a handle on a structure in guest memory, a guest address and the
+// memory it is in, so hand-written code works with `map.width()` instead of
+// `rc::rd32(c.mem, map + 0x168)`, and runs in the tester as in the game. Views
+// compare and copy like pointers. A field is a member function that returns a
+// proxy, which reads and writes guest memory through rc/guest.h's accessors,
+// bytewise little-endian with no unaligned host access, and the x87 model's
+// floats; assigning one proxy to another assigns the value and never rebinds.
+//
+// Each structure is declared once, as a plain `Layout` struct of the
+// original's layout, whose offsets and size are checked with static_asserts.
+// No code reads memory through it. It is what the view's accessors are
+// derived from, the type to cast to in a debugger, and the structure itself
+// once no recompiled code is left:
+//
+//   struct MapLayout {
+//       uint8_t pad0[0x154];
+//       int32_t height;                       // 0x154
+//       gaddr<gaddr<Tile>> tiles;             // a Tile*[]
+//   };
+//   static_assert(offsetof(MapLayout, height) == 0x154);
+//   struct Map : View<Map, MapLayout> {
+//       using View::View;
+//       CIV3_FIELD(height) CIV3_FIELD(tiles)
+//   };
+//
+//   const int32_t h = map.height();           // or map.height().get()
+//   map.height() += 1;
+//   if (map.tiles()) tile = map.tiles()[i];   // a Ptr<Tile>
+//
+// Field types in a layout, and the proxies their accessors return:
+//   integers, enums, float, double   Field<T>: get(), set(), conversion to T,
+//                                    and for integers += -= *= &= |= ^= ++ --
+//   gaddr<V>, a 32-bit guest pointer Ptr<V>: * -> [] like a pointer, get() for
+//                                    the address, assignment from a view
+//   embed<V>, a structure in place   the view V
+//   T[N]                             Array<P, N>: [] gives the element's proxy
+//   char[N]                          Text<N>: std::string_view, set()
+// V is the view of the structure pointed to, or a field type (gaddr<int32_t>
+// gives a Ptr<Field<int32_t>>). A Layout is a plain struct of these, with
+// explicit padding, and it declares a C++ class flat, as MSVC laid it out:
+// the vfptr is a uint32_t field, never C++ inheritance.
+//
+// Never deduce `auto` from a field: `auto h = map.height();` holds a proxy, a
+// reference into guest memory, not the value, and would change meaning when
+// the views become real structs. Write the type, or use get(), which is also
+// what varargs (printf), template deduction (std::min) and `T&` parameters
+// need. Nor use std::swap or the standard algorithms on proxies, which copy
+// through temporaries that would be proxies too; swap(a, b) exchanges the
+// values. A layout embeds a partial one (below) only as its last field.
+#pragma once
+
+#include "civ3/override.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <initializer_list>
+#include <string_view>
+#include <type_traits>
+
+namespace civ3 {
+
+// The release this code is built for: offsets that differ between the two
+// are chosen at compile time, so the code that uses a view is the same.
+#if defined(CIV3_RELEASE_STEAM) && !defined(CIV3_RELEASE_GOG)
+inline constexpr bool release_is_gog = false;
+#elif defined(CIV3_RELEASE_GOG) && !defined(CIV3_RELEASE_STEAM)
+inline constexpr bool release_is_gog = true;
+#else
+#error "hand-written code is built for one release: define CIV3_RELEASE_STEAM or CIV3_RELEASE_GOG"
+#endif
+
+// An offset (or a size) in a layout that differs between the releases. A pad
+// that one release does not have is left out with #ifdef CIV3_RELEASE_GOG,
+// as an array cannot be empty.
+consteval uint32_t off(uint32_t steam, uint32_t gog) { return release_is_gog ? gog : steam; }
+
+// A four-character code as the game keeps one: the first character in the
+// low byte, as mmioStringToFOURCC makes it and as it is in the files.
+consteval uint32_t fourcc(const char (&s)[5]) {
+	return static_cast<uint8_t>(s[0]) | static_cast<uint8_t>(s[1]) << 8 | static_cast<uint8_t>(s[2]) << 16 |
+	       static_cast<uint32_t>(static_cast<uint8_t>(s[3])) << 24;
+}
+
+// Layout field types: a 32-bit guest pointer to V, and a V in place (V is a
+// view, or for gaddr a field type).
+template <class V> struct gaddr {
+	uint32_t address;
+};
+template <class V> struct embed {
+	typename V::Layout value;
+};
+
+// A field's value in guest memory. Floats and doubles are loaded and stored
+// as the x87 model's (rc::rdf32), as the recompiled code's fld and fst do.
+template <class T> T load(const uint8_t* mem, uint32_t a) {
+	if constexpr (std::is_same_v<T, float>) return rc::rdf32(mem, a);
+	else if constexpr (std::is_same_v<T, double>) return rc::rdf64(mem, a);
+	else return rc::rdT<T>(mem, a);
+}
+template <class T> void store(uint8_t* mem, uint32_t a, T v) {
+	if constexpr (std::is_same_v<T, float>) rc::wrf32(mem, a, v);
+	else if constexpr (std::is_same_v<T, double>) rc::wrf64(mem, a, v);
+	else rc::wrT<T>(mem, a, v);
+}
+
+// A scalar field: a reference to a T in guest memory.
+template <class T> struct Field {
+	static_assert(!std::is_same_v<T, char>, "use int8_t: MSVC's char is signed, Linux ARM64's is not");
+	static_assert(!std::is_same_v<T, bool>, "use uint8_t, which keeps the byte the original stores");
+	// Layouts use the fixed-width types: MSVC's long is 4 bytes, an LP64
+	// host's 8, but int64_t is long there, so only wchar_t can be refused.
+	static_assert(!std::is_same_v<T, wchar_t>, "use uint16_t: MSVC's wchar_t is 2 bytes, the host's 4");
+	static_assert(std::is_integral_v<T> || std::is_enum_v<T> || std::is_same_v<T, float> ||
+	              std::is_same_v<T, double>, "a field is an integer, an enum, a float or a double (MSVC's long "
+	                                         "double is a double)");
+
+	uint8_t* mem;
+	uint32_t addr;
+
+	Field(uint8_t* m, uint32_t a) : mem(m), addr(a) {}
+	Field(const Field&) = default;
+	T get() const { return load<T>(mem, addr); }
+	operator T() const { return get(); }
+	void set(T v) const { store<T>(mem, addr, v); }
+	Field& operator=(T v) {
+		set(v);
+		return *this;
+	}
+	Field& operator=(const Field& o) { return *this = o.get(); }
+	// Exchanges the values. std::swap would not: its temporary is a proxy,
+	// which refers to the first field rather than holding its value.
+	friend void swap(Field a, Field b) {
+		const T v = a.get();
+		a = b.get();
+		b = v;
+	}
+
+	// Integer arithmetic wraps, as the original's does: it is done unsigned,
+	// where neither overflow nor the promotion of narrow types is undefined.
+	// Division and shifts are left to the caller, who decides what a zero
+	// divisor or a large count does. Floats have no arithmetic here, as the
+	// original's goes through the x87 and its precision control.
+	Field& operator+=(T v) requires std::is_integral_v<T> { return *this = wrap(wide(get()) + wide(v)); }
+	Field& operator-=(T v) requires std::is_integral_v<T> { return *this = wrap(wide(get()) - wide(v)); }
+	Field& operator*=(T v) requires std::is_integral_v<T> { return *this = wrap(wide(get()) * wide(v)); }
+	Field& operator&=(T v) requires std::is_integral_v<T> { return *this = wrap(wide(get()) & wide(v)); }
+	Field& operator|=(T v) requires std::is_integral_v<T> { return *this = wrap(wide(get()) | wide(v)); }
+	Field& operator^=(T v) requires std::is_integral_v<T> { return *this = wrap(wide(get()) ^ wide(v)); }
+	Field& operator++() requires std::is_integral_v<T> { return *this += 1; }
+	Field& operator--() requires std::is_integral_v<T> { return *this -= 1; }
+	T operator++(int) requires std::is_integral_v<T> {
+		const T old = get();
+		++*this;
+		return old;
+	}
+	T operator--(int) requires std::is_integral_v<T> {
+		const T old = get();
+		--*this;
+		return old;
+	}
+
+private:
+	using Wide = std::conditional_t<(sizeof(T) > 4), uint64_t, uint32_t>;
+	static Wide wide(T v) { return static_cast<Wide>(v); }
+	static T wrap(Wide v) { return static_cast<T>(v); }
+};
+
+template <class V> struct Ptr;
+template <class P, size_t N> struct Array;
+template <size_t N> struct Text;
+
+namespace detail {
+
+template <class T> struct is_proxy : std::false_type {};
+template <class T> struct is_proxy<Field<T>> : std::true_type {};
+template <class V> struct is_proxy<Ptr<V>> : std::true_type {};
+template <class P, size_t N> struct is_proxy<Array<P, N>> : std::true_type {};
+template <size_t N> struct is_proxy<Text<N>> : std::true_type {};
+
+// What an accessor returns for P: a view is const, so that assigning to the
+// one a field returns (`city.rect() = r`, which would rebind a temporary
+// handle and change nothing) does not compile. Proxies assign the value.
+// is_proxy needs no complete type, so a pointer to an opaque structure (a
+// view only declared) can be declared, and its address read.
+template <class P> using ref_t = std::conditional_t<is_proxy<P>::value, P, const P>;
+
+template <class T> struct proxy {
+	using type = Field<T>;
+};
+template <class V> struct pointee {
+	using type = std::conditional_t<std::is_class_v<V>, V, Field<V>>;
+};
+template <class V> struct pointee<gaddr<V>> {
+	using type = Ptr<typename pointee<V>::type>;
+};
+template <class V> struct proxy<gaddr<V>> {
+	using type = Ptr<typename pointee<V>::type>;
+};
+template <class V> struct proxy<embed<V>> {
+	using type = V;
+};
+template <class T, size_t N> struct proxy<T[N]> {
+	using type = Array<typename proxy<T>::type, N>;
+};
+template <size_t N> struct proxy<char[N]> {
+	using type = Text<N>;
+};
+
+} // namespace detail
+
+// The proxy (or view) for a layout field of type T.
+template <class T> using proxy_t = typename detail::proxy<T>::type;
+
+namespace detail {
+
+// A layout that declares a structure only up to its last known field says so
+// (`static constexpr bool partial = true;`): its size is not the structure's,
+// so it cannot step through an array of them.
+template <class V> consteval uint32_t view_size() {
+	if constexpr (requires { V::Layout::partial; })
+		static_assert(!V::Layout::partial, "the layout is partial: its size is not the structure's");
+	return sizeof(typename V::Layout);
+}
+
+} // namespace detail
+
+// The bytes an element takes in an array, or a pointee in pointer arithmetic.
+// Only needed where an index is taken, so the pointee of a Ptr can be opaque.
+template <class P> inline constexpr uint32_t elem_size = detail::view_size<P>();
+template <class T> inline constexpr uint32_t elem_size<Field<T>> = sizeof(T);
+template <class V> inline constexpr uint32_t elem_size<Ptr<V>> = 4;
+template <class P, size_t N> inline constexpr uint32_t elem_size<Array<P, N>> = N * elem_size<P>;
+template <size_t N> inline constexpr uint32_t elem_size<Text<N>> = N;
+
+// A pointer field. Like a C pointer, *p and p[i] are what it points to (a
+// view, or the proxy of a field type), and p-> a view's fields.
+template <class V> struct Ptr {
+	uint8_t* mem;
+	uint32_t addr;
+
+	Ptr(uint8_t* m, uint32_t a) : mem(m), addr(a) {}
+	Ptr(const Ptr&) = default;
+	// The guest address it holds.
+	uint32_t get() const { return rc::rd32(mem, addr); }
+	void set(uint32_t a) const { rc::wr32(mem, addr, a); }
+	explicit operator bool() const { return get() != 0; }
+	detail::ref_t<V> operator*() const { return V(mem, get()); }
+	detail::ref_t<V> operator->() const { return **this; }
+	detail::ref_t<V> operator[](uint32_t i) const { return V(mem, get() + i * elem_size<V>); }
+	Ptr& operator=(const Ptr& o) {
+		set(o.get());
+		return *this;
+	}
+	Ptr& operator=(std::nullptr_t) {
+		set(0);
+		return *this;
+	}
+	// Exchanges the addresses (std::swap would not, as for a Field).
+	friend void swap(Ptr a, Ptr b) {
+		const uint32_t v = a.get();
+		a.set(b.get());
+		b.set(v);
+	}
+	// Points it at a structure. A field's address is set(field.addr): a proxy
+	// is a reference, and assigning one would read as copying its value.
+	Ptr& operator=(const V& v) requires(!detail::is_proxy<V>::value) {
+		set(v.addr);
+		return *this;
+	}
+};
+
+// A fixed array in place. Indices are not checked, as the original's are not;
+// a negative one wraps as the guest's address arithmetic does.
+template <class P, size_t N> struct Array {
+	static constexpr size_t count = N;
+
+	uint8_t* mem;
+	uint32_t addr;
+
+	Array(uint8_t* m, uint32_t a) : mem(m), addr(a) {}
+	Array(const Array&) = default;
+	Array& operator=(const Array&) = delete;
+	detail::ref_t<P> operator[](uint32_t i) const { return P(mem, addr + i * elem_size<P>); }
+};
+
+// A string in place, of at most N bytes: up to its NUL, or all N without one.
+template <size_t N> struct Text {
+	static constexpr size_t count = N;
+
+	uint8_t* mem;
+	uint32_t addr;
+
+	Text(uint8_t* m, uint32_t a) : mem(m), addr(a) {}
+	Text(const Text&) = default;
+	std::string_view get() const {
+		const char* p = ptr();
+		const void* end = std::memchr(p, 0, N);
+		return {p, end ? static_cast<size_t>(static_cast<const char*>(end) - p) : N};
+	}
+	operator std::string_view() const { return get(); }
+	// As the original's `strncpy(field, s, N - 1); field[N - 1] = 0;`, as it
+	// sets the rules' names: at most N - 1 bytes, and NULs to the end.
+	void set(std::string_view s) const {
+		static_assert(N > 0);
+		copy(s, N - 1);
+		ptr()[N - 1] = 0;
+	}
+	// As a plain strncpy(field, s, N), where the original has one: a string of
+	// N bytes or more is left without its NUL.
+	void strncpy(std::string_view s) const { copy(s, N); }
+	Text& operator=(std::string_view s) {
+		set(s);
+		return *this;
+	}
+	Text& operator=(const Text&) = delete;
+	Array<Field<uint8_t>, N> bytes() const { return {mem, addr}; }
+
+private:
+	char* ptr() const { return reinterpret_cast<char*>(mem + addr); }
+	// Up to `max` bytes of s, to its NUL if it has one, and NULs to `max`, as
+	// strncpy; s can be this text's own.
+	void copy(std::string_view s, size_t max) const {
+		s = s.substr(0, s.find('\0'));
+		const size_t n = s.size() < max ? s.size() : max;
+		std::memmove(ptr(), s.data(), n);
+		std::memset(ptr() + n, 0, max - n);
+	}
+};
+
+// The base of a structure's view: `struct City : View<City, CityLayout>`,
+// with `using View::View;` and a CIV3_FIELD per field.
+template <class Derived, class L> struct View {
+	static_assert(std::is_standard_layout_v<L> && std::is_trivially_copyable_v<L>,
+	              "a layout is a plain struct, so that offsetof is defined on it");
+
+	using Layout = L;
+
+	uint8_t* mem;
+	uint32_t addr;
+
+	View(uint8_t* m, uint32_t a) : mem(m), addr(a) {}
+	View(const rc::Cpu& c, uint32_t a) : mem(c.mem), addr(a) {}
+	explicit operator bool() const { return addr != 0; }
+	friend bool operator==(const View& a, const View& b) { return a.addr == b.addr && a.mem == b.mem; }
+	// So that a Ptr's -> reaches the fields.
+	const Derived* operator->() const { return static_cast<const Derived*>(this); }
+
+	// A virtual call on this object: the method at byte offset `slot` of its
+	// vtable (the vfptr at offset 0), as civ3::call_virtual.
+	uint32_t call_virtual(rc::Cpu& c, uint32_t slot, std::initializer_list<uint32_t> args = {},
+	                      uint32_t ret = rc::return_to_host) const {
+		return ::civ3::call_virtual(c, addr, slot, args, ret);
+	}
+};
+
+} // namespace civ3
+
+// The accessor of the layout field `name`, in a view's body.
+#define CIV3_FIELD(name)                                                                \
+	::civ3::detail::ref_t<::civ3::proxy_t<decltype(Layout::name)>> name() const {         \
+		return {this->mem, this->addr + static_cast<uint32_t>(offsetof(Layout, name))}; \
+	}

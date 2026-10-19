@@ -2,7 +2,7 @@
 
 Read `docs/ARCHITECTURE.md` first, then `docs/ROADMAP.md`. Reverse-engineering
 specs are in `docs/re/` (`jgl.md`, `sound.md`, `exe-os.md`, `gog.md`, `rand.md`,
-`multiplayer.md`, `crt.md`); subsystem docs are in `docs/*.md`.
+`multiplayer.md`, `crt.md`, `map.md`, `bic.md`, `saves.md`); subsystem docs are in `docs/*.md`.
 Bugs and review findings are tracked as GitHub issues (`gh issue list`), not in
 the docs.
 
@@ -69,6 +69,9 @@ the input binaries change.
 - C++20, tabs, comments explain why (not what), no placeholder TODOs.
 - HLE APIs: `HLE_API("dll", Name, nargs) { ... A(i) ...; return eax; }` in
   `hle/src/<area>.cpp`. Guest memory through `hle::rd32/wr32`, `rc::gptr`.
+- Game structures in hand-written code are typed views (`civ3/include/civ3/view.h`,
+  `docs/ARCHITECTURE.md`): a `Layout` struct with offset `static_assert`s and a view with a
+  `CIV3_FIELD` per field, in `civ3/include/civ3/game/`; never `auto` from a field.
 - Hand-written game code: `civ3/`, `CIV3_*` macros from `civ3/include/civ3/override.h`,
   listed with each release's address in `civ3/overrides.toml`. Check each one with the
   tester's `overrides` suite (both releases) and `golden.sh` against a

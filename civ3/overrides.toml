@@ -111,6 +111,19 @@ _nstream = { steam = 0x00cf3120, gog = 0x00cd0ac0 }
 _XcptActTabCount = { steam = 0x007576e4, gog = 0x0073d384 }
 _First_FPE_Indx = { steam = 0x007576d8, gog = 0x0073d378 }
 _Num_FPE = { steam = 0x007576dc, gog = 0x0073d37c }
+# The game's static objects (civ3/include/civ3/game/): the scenario, whose
+# map is at 0x3e64 (docs/re/bic.md, docs/re/map.md), the tile the map's
+# lookups return outside it, and the game (docs/re/saves.md). The scenario
+# and the map have no size: they are larger than the 64 KiB the tester
+# relocates globals into.
+scenario = { steam = 0x009e5d08, gog = 0x009c3508 }
+map = { steam = 0x009e9b6c, gog = 0x009c736c }
+dummy_tile = { steam = 0x00cccb98, gog = 0x00caa330, size = 0xdc }
+game = { steam = 0x00a74e50, gog = 0x00a52658, size = 0x518 }
+# A saved game's format and GUID, as the loader reads them from its header.
+save_guid = { steam = 0x00a553b8, gog = 0x00a32bb4, size = 16 }
+save_major = { steam = 0x00a553c8, gog = 0x00a32bc4 }
+save_minor = { steam = 0x00a553cc, gog = 0x00a32bc8 }
 
 [imports]
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",

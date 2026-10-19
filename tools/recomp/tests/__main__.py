@@ -113,7 +113,7 @@ def main(argv=None) -> int:
     snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
     print(f"{len(tests)} tests, {len(snippets)} snippets (generation {time.time() - t0:.1f}s)", file=sys.stderr)
 
-    b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose, args.define)
+    b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose, args.define, args.release)
     print(f"building in {b.dir}", file=sys.stderr)
     t1 = time.time()
     code = b.assemble(snippets)

@@ -1,0 +1,229 @@
+# Saved games in Civ3Conquests.exe
+
+How a `.SAV` file is written and read: its header, the records it is made
+of, their order, and the game object, whose record comes second. What
+`civ3/include/civ3/game/save.h`, `game.h` and `engine/dataio.h` declare is
+listed here. Addresses are Steam's, then GOG's (`docs/re/gog.md`).
+**[guess]** marks inference; everything else is read from the code of both
+releases, and the offsets were checked in the decompressed benchmark save
+(`benchmark_civ3complete.SAV`; GOG's own saves have the same header and
+record offsets) and in the running game of both with it loaded. Every
+offset here is the same in both releases.
+
+## Writing and reading
+
+`save_game(path, compress, const GUID* guid)` (0x0059f1d0 / 0x00591bb0,
+cdecl):
+
+1. Adds the play time: `Game+0x270 += GetTickCount() - Game+0x4ec`, then
+   `Game+0x4ec = GetTickCount()`.
+2. Sets the format globals to the current one, 0x18.0x0a.
+3. Adds up the file's size (0x0059f450 / 0x00591e20): the header's 0x1e
+   bytes, each object's record size (DataIO's vtable slot 4) and 0x100.
+4. Creates the file at that size and maps it read-write
+   (0x0064df40 / 0x0062afa0: CreateFileA, SetEndOfFile, CreateFileMappingA,
+   MapViewOfFile, and the view zeroed).
+5. Writes the header and the records (`serialize_game_data(view + 0x1e, 1)`).
+6. Unmaps it and closes it, and with `compress` implodes it
+   (0x006072e0 / 0x005f7540, binary mode, a 4096-byte dictionary; #35)
+   through a temporary `save<N>.tmp` (N from 0 to 4), which then replaces it.
+
+`guid` is null on the usual path ("Latest Save", 0x005a0422), which takes a
+new one from CoCreateGuid. 0x0047271b passes one from its caller's
+structure, and 0x00490480 / 0x0048b7e0 sends the game's GUID in the
+network message 0x6f **[guess: it identifies a multiplayer game across
+reloads]**.
+
+`load_game(path)` (0x0059f710 / 0x005920e0, cdecl) explodes the file to
+`save<N>.tmp` (0x00607470 / 0x005f76c0; if explode fails it keeps the
+original path, so an uncompressed save loads too), maps it read-only
+(0x0064de20 / 0x0062aee0), reads the header into the globals below and
+calls `serialize_game_data(p, 0)`. It returns 0, or 1 when the file cannot
+be opened or mapped, 2 for a bad magic, 3 for a format it refuses and 4 for
+a data error; after a load it sets `Game+0x4ec = GetTickCount()`.
+
+`save_present_with_guid(path, GUID*)` (0x005a01e0 / 0x00592b10) reads a
+decompressed file's header with `fread`, and is true when it is "CIV3", the
+0x1a, a major above 0x10 and a minor above 6, and the GUID: the only check of
+the 0x1a. 0x00494610 / 0x00490400 calls it **[guess: a multiplayer
+reload]**.
+
+## The header
+
+| File offset | Size | Field | What |
+|---|---|---|---|
+| 0x00 | 5 | `magic` | "CIV3" and its NUL. Steam compares with `strcmp`, GOG with `repe cmpsb` of 5 bytes; else 2 |
+| 0x05 | 1 | `end_of_text` | 0x1a; `load_game` skips it unchecked |
+| 0x06 | 4 | `major` | 0x18 as written; below 0x0e is refused (3) |
+| 0x0a | 4 | `minor` | 0x0a; only from major 0x11 on (else 0), and 1 is refused |
+| 0x0e | 16 | `guid` | only from minor 7 on (else the loader takes a new one from CoCreateGuid) |
+| 0x1e | | | the records |
+
+Before major 0x11 there is no minor, and before minor 7 no GUID: the fields
+after them are 4 and 16 bytes earlier. The writer writes the magic and the
+0x1a with 0x005dcd40 / 0x005cdc70, which returns 6, and the loader skips the
+magic with 0x005dcd20 / 0x005cdc50 (its length and 2).
+
+There is no header structure in memory: the loader keeps the fields in
+globals, which are next to each other **[guess: one structure]**:
+
+| Global | Steam | GOG | Type |
+|---|---|---|---|
+| `save_guid` | 0x00a553b8 | 0x00a32bb4 | GUID |
+| `save_major` | 0x00a553c8 | 0x00a32bc4 | int32 |
+| `save_minor` | 0x00a553cc | 0x00a32bc8 | int32 |
+
+## Records
+
+Every object of a saved game, and the scenario, derives from one base class,
+which the game's error messages call DataIO ("DataIO Error"; #52). Its record
+is `uint32 fourcc, uint32 size, size bytes`, and the bytes are the object's
+fields from `block_begin` to `block_end`'s last field, as they are in
+memory. Writing a record (0x00506520 / 0x004fcb60) returns `size + 8`, or 0
+when the size is not positive or `block_begin` is null; reading one
+(0x00506570 / 0x004fcbb0) fails (error 3, "Fourcc mismatch in readData") on
+another FOURCC, and otherwise copies `min(the file's size, its own)` bytes
+and returns the file's size and 8, so a record of another format's length
+still loads.
+
+| Field | Offset | Type | What |
+|---|---|---|---|
+| `vtable` | 0x00 | ptr | below |
+| `last_error` | 0x04 | int32 | 2 past the end, 3 out of sync, 4 a system error; `fail` (0x005065d0 / 0x004fcc10) sets it before its message box |
+| `fourcc` | 0x08 | uint32 | `mmioStringToFOURCCA(name, MMIO_TOUPPER)`; "xxxx" by default |
+| `size` | 0x0c | int32 | the record's bytes |
+| | 0x10 | int32 | zeroed by the constructor; not used here |
+| `block_begin` | 0x14 | ptr | the record's first field |
+| `block_end` | 0x18 | ptr | its last field |
+
+0x1c bytes **[likely: the derived classes' fields start there]**. The
+constructor is 0x005064e0 / 0x004fcb20, the vtable 0x00686064 / 0x00668f48;
+`set_block(begin, last, last_size)` (0x00506480 / 0x004fcad0, thiscall,
+`ret 0xc`) sets `size = last - begin + last_size` and changes nothing when
+an argument is 0 or `begin > last`. The vtable's slots, each returning the
+bytes written or read and 0 on failure: 0 the scalar deleting destructor,
+1 `serialize(write, bytes)` (0x00506460 / 0x004fcab0, `ret 8`), which calls
+2 `write(bytes)` or 3 `read(bytes)`, and 4 the record's size (pure in the
+base: 0x00668c07, `_amsg_exit(25)`).
+
+`serialize_game_data(p, write)` (0x0059d690 / 0x00590030, cdecl) writes or
+reads the records in this order:
+
+| | When | Object (Steam / GOG) | FOURCC |
+|---|---|---|---|
+| 1 | major 8 on | the scenario, 0x009e5d08 / 0x009c3508 (`docs/re/bic.md`), then its BIQ data | "BIC " |
+| 2 | always | the game, 0x00a74e50 / 0x00a52658; on write, first `Game+0x1c = rand() % 1024` | "GAME" |
+| 3 | always | 0x00a1b474 / 0x009f8c74 | "CNSL" |
+| 4 | minor 9 on | the map's world, 0x009e9d60 / 0x009c7560 (map + 0x1f4) | "WRLD" |
+| 5 | always | 32 players at 0x00a75698 / 0x00a52e98, 0x20e4 bytes apart; a negative `player+0x18c` is added to `Game+0x34` as its absolute value and cleared ("Fixing corrupt saved game") | "LEAD" |
+| 6 | before minor 9 | the map | |
+| 7 | | the units (`Game+0x34` of them, `new 0x404`), cities (+0x38, `new 0x544`), colonies (+0x3c), airbases (+0x148), victory locations (+0x14c), radar towers (+0x150) and outposts (+0x154) | UNIT, CITY, CLNY, AIBS, VLOC, RADT, OUTP |
+
+In the benchmark save, "BIC " is at 0x1e with 0x20c bytes, then 0x2089 bytes
+of BIQ data (the scenario's `biq_size`, 8329), and "GAME" at 0x22bb.
+
+## The game object
+
+A static object (0x00a74e50 / 0x00a52658), constructed in place by its
+static initialiser (0x005423c0 / 0x00537d90), which registers its destructor
+with `atexit`. Its record is "GAME". The write functions are the same
+instructions in both releases; the constructor, read and size differ in
+scheduling, registers and addresses.
+
+| | Steam | GOG |
+|---|---|---|
+| vtable, and its base's | 0x00689c10, 0x00689bf4 | 0x0066cb20, 0x0066cb04 |
+| constructor, base constructor, destructor | 0x00543e60, 0x005425c0, 0x00543e80 | 0x00539840, 0x00537f90, 0x00539860 |
+| write, read (thiscall, `ret 4`), size | 0x00543350, 0x00542f80, 0x00543510 | 0x00538d30, 0x00538960, 0x00538ef0 |
+| the arrays' allocators | 0x00542de0, 0x00542e80, 0x00542ea0, 0x00542f40, 0x00543660 | 0x005387c0, 0x00538860, 0x00538880, 0x00538920, 0x00539040 |
+
+Most likely 0x518 bytes: the constructor writes nothing past 0x514 (a byte),
+the destructor nothing past 0x4fc, and no method that gets it uses a larger
+displacement. The globals after it are separate objects, at other distances
+in the two releases (the unit list at Steam `Game+0x830`, GOG `Game+0x828`,
+and the players at `+0x848` and `+0x840`). The layout declares it up to
+0x4ef (`partial`).
+
+| Field | Offset | Type | What |
+|---|---|---|---|
+| `io` | 0x000 | DataIO | "GAME"; its record is `set_block(+0x1c, +0x368, 4)`, 0x350 bytes (major 0x15 on; before, `(+0x1c, +0x339, 1)`, and before 0x12 a short record is padded with zeros) |
+| `save_nonce` | 0x01c | int32 | `rand() % 1024`, set as each save starts and by nothing else; 299 in the benchmark |
+| `flags` | 0x024 | uint32 | bit 8: loading keeps the saved `random_state`, where otherwise the generator is seeded from `timeGetTime()` (`docs/re/rand.md`); from 0x00a75374 at a new game (0x0055923e) |
+| `unit_count` | 0x034 | int32 | the UNIT records ("Reading %d units"; 1107 in the benchmark) |
+| `city_count` | 0x038 | int32 | the CITY records (280) |
+| `colony_count` | 0x03c | int32 | the CLNY records |
+| `random_state` | 0x05c | uint32 | the game's random number generator (`docs/re/rand.md`), in the record; 0 from the constructor |
+| `airbase_count`, `victory_location_count`, `radar_tower_count`, `outpost_count` | 0x148 to 0x154 | int32 | the AIBS, VLOC, RADT and OUTP records; the read zeroes 0x148 and 0x14c first |
+| `play_time` | 0x270 | uint32 | the game's play time in ms, added to as each save starts |
+| `record_version` | 0x33c | int32 | the GAME record's format: 5 as written, zeroed before a read. Its dates are from 2 on, PLGI from 3, `+0x36c` from 4 and `+0x4e8` from 5 |
+| `date` | 0x370 | Date | a DATE record |
+| `ticks_at_save` | 0x4ec | uint32 | `GetTickCount()` at the last load or save; not saved |
+
+Not declared yet: 0x020 and 0x02c (from 0x00a75370 at a new game); at 0x140
+the length of the int32 array at 0x4f0 (26 in the benchmark, as many as its
+CONT records **[guess: per continent]**); 0x144; at 0x268 and 0x26c values
+the constructor sets to 50000 and 540 **[guess: the victory point and turn
+limits]**; 0x274 (-1); per-player arrays at 0x278 (uint8[32]), 0x298
+(int32[32]) and 0x318 (uint8[32]); 0x338 and 0x339; eleven int32 at 0x340
+to 0x368 from 0x00a753fc at a new game (1, 20000, 100000, 66, 66, 10, 10, 5,
+100, 25 and 1000 from the constructor **[guess: the scenario's victory
+conditions]**); 0x36c; the PLGI record at 0x3e0 (0x108 bytes: dwords at
+0x1c, 0x20 and 0x24, and dates at 0x28 and 0x98; vtable 0x00689be0 /
+0x0066caf0); 0x4e8 (2 from the constructor); the arrays at 0x4f0 to 0x510
+(per continent, tech, improvement and unit type) and a byte at 0x514 (1).
+
+The GAME record in a file, from the benchmark (record version 5):
+
+| File offset | Bytes | What |
+|---|---|---|
+| 0x22bb | 8 | "GAME", 0x350 |
+| 0x22c3 | 0x350 | `Game+0x1c` to `+0x36b`: `random_state` is at 0x2303 |
+| 0x2613 | | the arrays: int32[`+0x140`] from `+0x4f0`, int32[techs] `+0x4f4`, int32[improvements] `+0x4f8`, uint8[improvements] `+0x4fc`, int32[improvements] `+0x500` and `+0x504`, int32[unit types] `+0x508` and `+0x50c`, int32[techs] `+0x510`, by the scenario's counts (0x8b4, 0x878, 0x8a8; before major 0x11 the unit types are 0x874's for a BIQ version below 3.0) |
+| 0x31b2 | 0x5c | DATE (`+0x370`); a record of version 1 is read with the vtable's slot 5 |
+| 0x320e, 0x321a | 0xc, 0x10 | PLGI: 4 bytes from `PLGI+0x1c`, then 8 from `+0x20` |
+| 0x322a, 0x3286 | 0x5c each | DATE (`+0x408`, `+0x478`) |
+| 0x32e2, 0x32e6 | 4 each | `+0x36c`, `+0x4e8` |
+| 0x32ea | | "CNSL" |
+
+The writer skips an array whose pointer is null; the reader always reads its
+count's elements, which it allocates first.
+
+### Dates
+
+A DATE record is 0x70 bytes (vtable 0x00686090 / 0x00668f74; write
+0x005ef050 / 0x005df800, read 0x005ef080 / 0x005df830, size 0x005eefd0 /
+0x005df780, the old format's read 0x005eeff0 / 0x005df7a0; set up by
+0x005ee960 / 0x005df250). Its record is 0x1c to 0x6f. `recomp.match` pairs
+Steam's read with GOG 0x004ac4b0, but GOG's vtable has 0x005df830.
+
+The benchmark's DATE at `Game+0x370` holds what look like a code address
+(0x00683b18) and a stack address (0x0019d4ac): the record carries memory
+nothing set **[likely]**, one source of the differences between the
+releases' saved games (`docs/re/gog.md`, section 4; #24).
+
+## Functions
+
+| What | Steam | GOG | Convention |
+|---|---|---|---|
+| `save_game`, its size, `load_game`, `serialize_game_data` | 0x0059f1d0, 0x0059f450, 0x0059f710, 0x0059d690 | 0x00591bb0, 0x00591e20, 0x005920e0, 0x00590030 | cdecl |
+| `save_present_with_guid` | 0x005a01e0 | 0x00592b10 | cdecl |
+| the "Latest Save" saver | 0x005a0340 | 0x00592c50 | |
+| the magic's writer, skipper | 0x005dcd40, 0x005dcd20 | 0x005cdc70, 0x005cdc50 | cdecl |
+| compress, decompress a file | 0x006072e0, 0x00607470 | 0x005f7540, 0x005f76c0 | thiscall, `ret 8` |
+| implode, explode (#35) | 0x00667270, 0x00667d50 | 0x00648920, 0x00649400 | |
+| mapped file: constructor, destructor, close, create (`ret 0xc`), open (`ret 8`) | 0x0064dd70, 0x0064ddf0, 0x0064e0b0, 0x0064df40, 0x0064de20 | 0x0062ae90, 0x0062aed0, 0x0062b0c0, 0x0062afa0, 0x0062aee0 | thiscall |
+| DataIO: constructor, `set_block`, write a record, read one, `fail`, `serialize` | 0x005064e0, 0x00506480, 0x00506520, 0x00506570, 0x005065d0, 0x00506460 | 0x004fcb20, 0x004fcad0, 0x004fcb60, 0x004fcbb0, 0x004fcc10, 0x004fcab0 | thiscall |
+| PLGI: write, read, size | 0x00542500, 0x00542490, 0x00542570 | 0x00537ed0, 0x00537e60, 0x00537f40 | thiscall |
+
+A mapped file is `vtable` (0x0068f848 / 0x006724ac), the view, the file
+handle (-1 when closed), the mapping and the size, at 0x00 to 0x10.
+
+## Open questions
+
+- The fields not declared, above, and what CNSL's object is.
+- Whether the game ends at 0x518, and whether the new game's setup at
+  Steam 0x00a75370 (`Game+0x520`) is an object of its own.
+- Which of a DATE record's bytes nothing sets: they matter for identical
+  saved games (#24).
+- "Handling compatible save version 7" looks unreachable, as `load_game`
+  refuses majors below 0x0e.

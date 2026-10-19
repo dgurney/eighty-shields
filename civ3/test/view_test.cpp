@@ -1,0 +1,390 @@
+// Checks of the typed views (civ3/include/civ3/view.h) on a small guest
+// memory, and of the game's layouts, whose static_asserts compile here for
+// the release this is built for. Built once per release (view_test_steam,
+// view_test_gog), whatever the build's own. Run with `ctest --test-dir build`.
+
+#include "civ3/view.h"
+
+#include "civ3/engine/dataio.h"
+#include "civ3/game/game.h"
+#include "civ3/game/map.h"
+#include "civ3/game/save.h"
+#include "civ3/game/scenario.h"
+
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+static int g_fail = 0;
+#define CHECK(cond)                                                     \
+	do {                                                                \
+		if (!(cond)) {                                                  \
+			++g_fail;                                                   \
+			std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+		}                                                               \
+	} while (0)
+#define CHECK_EQ(a, b)                                                                                    \
+	do {                                                                                                  \
+		const uint64_t va = static_cast<uint64_t>(a), vb = static_cast<uint64_t>(b);                      \
+		if (va != vb) {                                                                                   \
+			++g_fail;                                                                                     \
+			std::printf("FAIL %s:%d: %s == %s (%llx != %llx)\n", __FILE__, __LINE__, #a, #b,             \
+			            static_cast<unsigned long long>(va), static_cast<unsigned long long>(vb));         \
+		}                                                                                                 \
+	} while (0)
+
+namespace {
+
+using namespace civ3;
+
+enum class Kind : int16_t { none = 0, some = 7, many = -2 };
+
+struct Inner;
+struct Opaque;
+
+struct InnerLayout {
+	int16_t x;          // 0
+	int16_t y;          // 2
+	uint32_t flags;     // 4
+};
+static_assert(sizeof(InnerLayout) == 8);
+
+struct Inner : View<Inner, InnerLayout> {
+	using View::View;
+	CIV3_FIELD(x) CIV3_FIELD(y) CIV3_FIELD(flags)
+};
+
+struct OuterLayout {
+	uint32_t vtable;                        // 0x00
+	uint8_t byte;                           // 0x04
+	int8_t sbyte;                           // 0x05
+	uint16_t word;                          // 0x06
+	int32_t count;                          // 0x08
+	Kind kind;                              // 0x0c
+	uint8_t pad0[2];
+	float scale;                            // 0x10
+	uint32_t pad1;
+	double weight;                          // 0x18
+	int64_t big;                            // 0x20
+	gaddr<Inner> inner_ptr;                 // 0x28
+	gaddr<gaddr<Inner>> inner_ptrs;         // 0x2c, an Inner*[]
+	gaddr<int32_t> values;                  // 0x30, an int32_t[]
+	gaddr<Opaque> opaque;                   // 0x34
+	embed<Inner> inner;                     // 0x38
+	embed<Inner> inners[3];                 // 0x40
+	uint16_t grid[2][3];                    // 0x58
+	char name[8];                           // 0x64
+	char names[2][4];                       // 0x6c
+	uint32_t tail[off(1, 2)];               // 0x74
+};
+static_assert(offsetof(OuterLayout, scale) == 0x10);
+static_assert(offsetof(OuterLayout, weight) == 0x18);
+static_assert(offsetof(OuterLayout, inner_ptr) == 0x28);
+static_assert(offsetof(OuterLayout, inner) == 0x38);
+static_assert(offsetof(OuterLayout, inners) == 0x40);
+static_assert(offsetof(OuterLayout, grid) == 0x58);
+static_assert(offsetof(OuterLayout, name) == 0x64);
+static_assert(offsetof(OuterLayout, names) == 0x6c);
+static_assert(offsetof(OuterLayout, tail) == 0x74);
+static_assert(sizeof(OuterLayout) == off(0x78, 0x80));
+
+struct Outer : View<Outer, OuterLayout> {
+	using View::View;
+	CIV3_FIELD(vtable) CIV3_FIELD(byte) CIV3_FIELD(sbyte) CIV3_FIELD(word) CIV3_FIELD(count)
+	CIV3_FIELD(kind) CIV3_FIELD(scale) CIV3_FIELD(weight) CIV3_FIELD(big) CIV3_FIELD(inner_ptr)
+	CIV3_FIELD(inner_ptrs) CIV3_FIELD(values) CIV3_FIELD(opaque) CIV3_FIELD(inner) CIV3_FIELD(inners)
+	CIV3_FIELD(grid) CIV3_FIELD(name) CIV3_FIELD(names) CIV3_FIELD(tail)
+};
+
+// The proxies each layout type gives.
+static_assert(std::is_same_v<decltype(std::declval<Outer>().count()), Field<int32_t>>);
+static_assert(std::is_same_v<decltype(std::declval<Outer>().kind()), Field<Kind>>);
+static_assert(std::is_same_v<decltype(std::declval<Outer>().inner_ptr()), Ptr<Inner>>);
+static_assert(std::is_same_v<decltype(std::declval<Outer>().inner_ptrs()), Ptr<Ptr<Inner>>>);
+static_assert(std::is_same_v<decltype(std::declval<Outer>().values()), Ptr<Field<int32_t>>>);
+static_assert(std::is_same_v<decltype(std::declval<Outer>().opaque()), Ptr<Opaque>>);
+static_assert(std::is_same_v<decltype(std::declval<Outer>().inner()), const Inner>);
+static_assert(std::is_same_v<decltype(std::declval<Outer>().inners()), Array<Inner, 3>>);
+static_assert(std::is_same_v<decltype(std::declval<Outer>().grid()), Array<Array<Field<uint16_t>, 3>, 2>>);
+static_assert(std::is_same_v<decltype(std::declval<Outer>().name()), Text<8>>);
+static_assert(std::is_same_v<decltype(std::declval<Outer>().names()), Array<Text<4>, 2>>);
+static_assert(elem_size<Array<Array<Field<uint16_t>, 3>, 2>> == 12);
+static_assert(elem_size<Outer> == sizeof(OuterLayout));
+
+// What must not compile: assigning to a view an accessor returns (it would
+// rebind a temporary handle), or an array to an array, or a text to a text
+// (which copy nothing); and arithmetic on floats and enums.
+template <class V> concept assigns_view = requires(V v) { v.inner() = v.inner(); };
+template <class V> concept assigns_array = requires(V v) { v.inners() = v.inners(); };
+template <class V> concept assigns_text = requires(V v) { v.name() = v.name(); };
+template <class V> concept adds_float = requires(V v) { v.scale() += 1.0f; };
+template <class V> concept adds_enum = requires(V v) { ++v.kind(); };
+template <class V> concept points_ptr_at_field = requires(V v) { v.values() = v.count(); };
+static_assert(!assigns_view<Outer> && !assigns_array<Outer> && !assigns_text<Outer>);
+static_assert(!adds_float<Outer> && !adds_enum<Outer> && !points_ptr_at_field<Outer>);
+
+// Guest memory, with the structures at odd addresses, so that every field
+// is unaligned on the host.
+std::vector<uint8_t> g_mem(0x10000);
+constexpr uint32_t kOuter = 0x1001, kInner = 0x2003, kArray = 0x3005, kValues = 0x4007;
+
+void scalars() {
+	Outer o(g_mem.data(), kOuter);
+	o.count() = -5;
+	CHECK_EQ(rc::rd32(g_mem.data(), kOuter + 8), 0xFFFFFFFBu);
+	CHECK(o.count() == -5);
+	const int32_t n = o.count();
+	CHECK(n == -5);
+
+	o.word() = 0xFFFF;
+	o.word() += 2;
+	CHECK_EQ(o.word().get(), 1u);
+	o.word() *= 0xFFFF;  // 1 * 0xFFFF, and then a product beyond int
+	o.word() *= 0xFFFF;
+	CHECK_EQ(o.word().get(), 1u);
+	o.count() = INT32_MAX;
+	++o.count();
+	CHECK(o.count() == INT32_MIN);
+	CHECK(o.count()-- == INT32_MIN);
+	CHECK(o.count() == INT32_MAX);
+	o.sbyte() = -128;
+	o.sbyte() -= 1;
+	CHECK(o.sbyte() == 127);
+	o.byte() = 0xF0;
+	o.byte() |= 0x0F;
+	o.byte() &= 0x3C;
+	o.byte() ^= 0x01;
+	CHECK_EQ(o.byte().get(), 0x3Du);
+	CHECK_EQ(rc::rd8(g_mem.data(), kOuter + 4), 0x3Du);
+	o.big() = INT64_MIN;
+	o.big() -= 1;
+	CHECK(o.big() == INT64_MAX);
+
+	o.kind() = Kind::many;
+	CHECK(o.kind() == Kind::many);
+	CHECK_EQ(rc::rd16(g_mem.data(), kOuter + 0xc), 0xFFFEu);
+
+	// Assigning a proxy assigns the value; the proxy stays where it was.
+	Outer p(g_mem.data(), kOuter + 0x200);
+	p.count() = 42;
+	Field<int32_t> f = o.count();
+	f = p.count();
+	CHECK(o.count() == 42);
+	p.count() = 43;
+	CHECK(f.get() == 42 && f.addr == kOuter + 8);
+
+	// swap exchanges the values, where std::swap's temporary would be a proxy.
+	o.count() = 1;
+	p.count() = 2;
+	swap(o.count(), p.count());
+	CHECK(o.count() == 2 && p.count() == 1);
+	o.inner_ptr().set(0x10);
+	p.inner_ptr().set(0x20);
+	swap(o.inner_ptr(), p.inner_ptr());
+	CHECK_EQ(o.inner_ptr().get(), 0x20u);
+	CHECK_EQ(p.inner_ptr().get(), 0x10u);
+	o.inner_ptr().set(0);
+}
+
+void floats() {
+	Outer o(g_mem.data(), kOuter);
+	o.scale() = 1.5f;
+	o.weight() = -0.25;
+	CHECK(o.scale() == 1.5f);
+	CHECK(o.weight().get() == -0.25);
+	CHECK_EQ(rc::rd32(g_mem.data(), kOuter + 0x10), 0x3FC00000u);
+	// A guest NaN goes through the x87 model's representation both ways, so
+	// that its bits survive whatever the host does with NaN signs.
+	rc::wr64(g_mem.data(), kOuter + 0x18, 0xFFF8000000000000ull);
+	const double nan = o.weight();
+	CHECK(std::isnan(nan));
+	CHECK_EQ(std::bit_cast<uint64_t>(nan), std::bit_cast<uint64_t>(rc::rdf64(g_mem.data(), kOuter + 0x18)));
+	o.weight() = nan;
+	CHECK_EQ(rc::rd64(g_mem.data(), kOuter + 0x18), 0xFFF8000000000000ull);
+	rc::wr32(g_mem.data(), kOuter + 0x10, 0x7FC00001u);
+	const float fnan = o.scale();
+	o.scale() = fnan;
+	CHECK_EQ(rc::rd32(g_mem.data(), kOuter + 0x10), 0x7FC00001u);
+}
+
+void pointers() {
+	uint8_t* m = g_mem.data();
+	Outer o(m, kOuter);
+	Inner in(m, kInner);
+	CHECK(!o.inner_ptr());
+	o.inner_ptr() = in;
+	CHECK(o.inner_ptr());
+	CHECK_EQ(rc::rd32(m, kOuter + 0x28), kInner);
+	o.inner_ptr()->x() = 11;
+	(*o.inner_ptr()).y() = -12;
+	CHECK(in.x() == 11 && in.y() == -12);
+	CHECK(*o.inner_ptr() == in);
+
+	// An Inner*[] behind a pointer, indexed like the C pointer.
+	rc::wr32(m, kArray, 0);
+	rc::wr32(m, kArray + 4, kInner);
+	o.inner_ptrs().set(kArray);
+	CHECK(!o.inner_ptrs()[0]);
+	CHECK(o.inner_ptrs()[1]->y() == -12);
+	o.inner_ptrs()[0] = o.inner_ptrs()[1];
+	CHECK_EQ(rc::rd32(m, kArray), kInner);
+	o.inner_ptrs()[1] = nullptr;
+	CHECK_EQ(rc::rd32(m, kArray + 4), 0u);
+
+	o.values().set(kValues);
+	o.values()[2] = 7;
+	*o.values() = -1;
+	CHECK_EQ(rc::rd32(m, kValues + 8), 7u);
+	CHECK_EQ(rc::rd32(m, kValues), 0xFFFFFFFFu);
+	// A negative index wraps as the guest's address arithmetic does.
+	o.values().set(kValues + 8);
+	CHECK(o.values()[static_cast<uint32_t>(-2)] == -1);
+
+	// An opaque pointee: only its address.
+	o.opaque().set(0x1234);
+	CHECK_EQ(o.opaque().get(), 0x1234u);
+	Ptr<Inner> q = o.inner_ptr();
+	q = o.opaque().get() ? Ptr<Inner>(o.inner_ptr()) : q;
+	CHECK_EQ(q.addr, kOuter + 0x28);
+}
+
+void aggregates() {
+	uint8_t* m = g_mem.data();
+	Outer o(m, kOuter);
+	const Inner in = o.inner();
+	CHECK_EQ(in.addr, kOuter + 0x38);
+	o.inner().flags() = 0xA5A5A5A5;
+	CHECK_EQ(rc::rd32(m, kOuter + 0x3c), 0xA5A5A5A5u);
+	o.inners()[2].y() = 3;
+	CHECK_EQ(rc::rd16(m, kOuter + 0x40 + 2 * 8 + 2), 3u);
+	CHECK(o.inners()[2] == Inner(m, kOuter + 0x50));
+	o.grid()[1][2] = 0xBEEF;
+	CHECK_EQ(rc::rd16(m, kOuter + 0x58 + 1 * 6 + 2 * 2), 0xBEEFu);
+	o.tail()[off(0, 1)] = 9;
+	CHECK_EQ(rc::rd32(m, kOuter + 0x74 + 4 * off(0, 1)), 9u);
+	CHECK(elem_size<Outer> == off(0x78, 0x80));
+}
+
+void texts() {
+	uint8_t* m = g_mem.data();
+	Outer o(m, kOuter);
+	std::memset(m + kOuter + 0x64, 'x', 8);
+	CHECK(o.name().get() == "xxxxxxxx");
+	o.name() = "Rome";
+	CHECK(o.name().get() == "Rome");
+	CHECK(std::memcmp(m + kOuter + 0x64, "Rome\0\0\0\0", 8) == 0);
+	// Seven bytes and a NUL, as the original's strncpy of N - 1 and its NUL.
+	m[kOuter + 0x6c] = 'z';
+	o.name() = "Babylonia";
+	CHECK(std::memcmp(m + kOuter + 0x64, "Babylon\0", 8) == 0);
+	// A plain strncpy: eight bytes or more are the first eight, with no NUL.
+	o.name().strncpy("Babylonia");
+	CHECK(std::memcmp(m + kOuter + 0x64, "Babyloni", 8) == 0);
+	CHECK_EQ(m[kOuter + 0x6c], 'z');
+	CHECK(o.name().get() == "Babyloni");
+	o.name().strncpy("Ur");
+	CHECK(std::memcmp(m + kOuter + 0x64, "Ur\0\0\0\0\0\0", 8) == 0);
+	o.name().strncpy("Babylonia");
+	CHECK_EQ(o.name().bytes()[3].get(), 'y');
+	o.names()[1] = "ab";
+	o.names()[0] = o.names()[1].get();
+	CHECK(o.names()[0].get() == "ab" && o.names()[1].get() == "ab");
+	// To the source's NUL, as strncpy.
+	o.name() = std::string_view("a\0bc", 4);
+	CHECK(std::memcmp(m + kOuter + 0x64, "a\0\0\0\0\0\0\0", 8) == 0);
+	o.name().strncpy("Babylonia");
+	// From itself: the overlap is handled.
+	o.name() = o.name().get().substr(2);
+	CHECK(o.name().get() == "byloni");
+}
+
+void views() {
+	uint8_t* m = g_mem.data();
+	Outer a(m, kOuter), b(m, kOuter), z(m, 0);
+	CHECK(a == b);
+	CHECK(!(a == z));
+	CHECK(a && !z);
+	b = z;  // a view is a handle: assigning one rebinds it
+	CHECK(b == z);
+	rc::Cpu c;
+	c.mem = m;
+	CHECK(Outer(c, kOuter) == a);
+}
+
+// The game's views, on guest memory of their own.
+void game_views() {
+	std::vector<uint8_t> big(0x40000);
+	uint8_t* m = big.data();
+	constexpr uint32_t kScenario = 0x100, kBuildings = 0x30000, kSave = 0x38001;
+	Scenario s(m, kScenario);
+	CHECK_EQ(s.map().addr, kScenario + 0x3e64);
+	s.map().width() = 160;
+	s.map().wrap_flags() = 5;
+	CHECK_EQ(rc::rd32(m, kScenario + 0x3e64 + 0x168), 160u);
+	CHECK(s.map().wrap_flags() & Map::wraps_x);
+	CHECK(!(s.map().wrap_flags() & Map::wraps_y));
+	s.map().tile_count() = 0x8000;
+	CHECK(s.map().tile_count() > 0x7fff);  // unsigned, as the original compares it
+
+	s.building_count() = 3;
+	s.buildings().set(kBuildings);
+	CHECK_EQ(s.buildings()[2].addr, kBuildings + 2 * 0x110);
+	std::memcpy(m + kBuildings + 0x110 + 0x44, "Barracks", 9);
+	CHECK(Text<32>(m, s.buildings()[1].addr + 0x44).get() == "Barracks");
+	CHECK_EQ(biq::Building::tag, fourcc("BLDG"));
+	CHECK_EQ(fourcc("BLDG"), 0x47444c42u);
+
+	s.version().major() = 12;
+	s.version().title() = "Conquests";
+	CHECK_EQ(rc::rd32(m, kScenario + 0x8cc + 0xc), 12u);
+	CHECK(std::memcmp(m + kScenario + 0x8cc + 0x294, "Conquests", 10) == 0);
+	CHECK_EQ(s.io().fourcc().addr, kScenario + 8);
+	s.io().fourcc() = fourcc("BIC ");
+	CHECK_EQ(rc::rd32(m, kScenario + 8), 0x20434942u);
+
+	// A BIQ file's header holds the VER# record from its length on.
+	BiqHeader h(m, 0x20000);
+	h.length() = 0x2d0;
+	CHECK_EQ(h.version().unread().get(), 0x2d0u);
+	CHECK_EQ(h.version().title().addr, 0x20000u + 0x2a0);
+
+	// A saved game's header, at an odd address: its fields are unaligned in
+	// the file too.
+	SaveHeader sh(m, kSave);
+	std::memcpy(m + kSave, "CIV3\0\x1a\x18\0\0\0\x0a\0\0\0", 14);
+	CHECK(sh.magic().get() == "CIV3");
+	CHECK(sh.end_of_text() == SaveHeader::end_of_text_mark);
+	CHECK(sh.major() == SaveHeader::current_major && sh.minor() == SaveHeader::current_minor);
+	CHECK_EQ(sh.guid()[15].addr, kSave + 0x1d);
+
+	Game g(m, 0x10000);
+	g.random_state() = 0x881934d4;
+	CHECK_EQ(rc::rd32(m, 0x10000 + 0x5c), 0x881934d4u);
+	CHECK_EQ(g.date().io().fourcc().addr, 0x10000u + 0x370 + 8);
+	CHECK(g.flags().addr == 0x10000 + 0x24);
+
+	rc::Cpu c;
+	c.mem = m;
+	CHECK_EQ(the_map(c).addr, globals::map);
+	CHECK_EQ(the_scenario(c).addr, globals::scenario);
+	CHECK_EQ(the_game(c).addr, globals::game);
+	CHECK_EQ(save_major(c).addr, globals::save_major);
+}
+
+} // namespace
+
+int main() {
+	scalars();
+	floats();
+	pointers();
+	aggregates();
+	texts();
+	views();
+	game_views();
+	if (g_fail) {
+		std::printf("%d check(s) failed\n", g_fail);
+		return 1;
+	}
+	std::printf("view_test (%s): all checks passed\n", civ3::release_is_gog ? "gog" : "steam");
+	return 0;
+}

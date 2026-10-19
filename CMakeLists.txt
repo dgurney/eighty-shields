@@ -118,8 +118,12 @@ target_compile_definitions(Civ3Remaster PRIVATE CIV3R_RELEASE="${CIV3_RELEASE}")
 # civ3_names.h.
 if(CIV3_OVERRIDES)
 	file(GLOB_RECURSE CIV3_SOURCES CONFIGURE_DEPENDS civ3/*.cpp)
+	list(FILTER CIV3_SOURCES EXCLUDE REGEX "/civ3/test/")
 	add_library(handwritten OBJECT ${CIV3_SOURCES})
 	target_include_directories(handwritten PRIVATE runtime/include civ3/include ${RECOMP_OUT}/civ3)
+	# The structures' layouts are the release's (civ3/include/civ3/view.h).
+	string(TOUPPER "${CIV3_RELEASE}" release_upper)
+	target_compile_definitions(handwritten PRIVATE CIV3_RELEASE_${release_upper})
 	target_compile_options(handwritten PRIVATE -Wall -Wextra)
 	target_link_libraries(Civ3Remaster PRIVATE handwritten)
 endif()
@@ -146,6 +150,22 @@ foreach(t guest_test guest_test_arm64_paths)
 endforeach()
 target_compile_definitions(guest_test_arm64_paths PRIVATE GUEST_TEST_FORCED RC_HOST_FLIPS_NAN_SIGN=1
 	RC_HOST_ALIGNED_ATOMICS_ONLY=1)
+# The typed views of civ3/ and the game's layouts, for both releases whatever
+# this build's, and with ARM64's code paths of guest.h too.
+foreach(release steam gog)
+	string(TOUPPER "${release}" release_upper)
+	foreach(t view_test_${release} view_test_${release}_arm64_paths)
+		add_executable(${t} civ3/test/view_test.cpp runtime/src/cpu.cpp runtime/src/log.cpp)
+		# civ3/test/ first, for its civ3_names.h: the views need no game addresses.
+		target_include_directories(${t} PRIVATE civ3/test civ3/include runtime/include)
+		target_compile_options(${t} PRIVATE -Wall -Wextra -pedantic)
+		target_compile_definitions(${t} PRIVATE CIV3_RELEASE_${release_upper})
+		target_link_libraries(${t} PRIVATE Threads::Threads)
+		add_test(NAME ${t} COMMAND ${t})
+	endforeach()
+	target_compile_definitions(view_test_${release}_arm64_paths PRIVATE RC_HOST_FLIPS_NAN_SIGN=1
+		RC_HOST_ALIGNED_ATOMICS_ONLY=1)
+endforeach()
 add_executable(vfs_test hle/test/vfs_test.cpp hle/src/vfs.cpp hle/src/cp1252.cpp)
 target_include_directories(vfs_test PRIVATE hle/include)
 target_link_libraries(vfs_test PRIVATE rcruntime SDL3::SDL3)
