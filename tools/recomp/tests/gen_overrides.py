@@ -62,6 +62,16 @@ order and register arguments as "<register>=<kind>":
   its negation and one less, half of it (coordinates), 0xFFFF and 0x10000
   (indices), INT32_MIN and INT32_MAX; they need one map, whose edge cases
   they combine with;
+- arena, arena-or-null: the address of an arena (civ3/include/civ3/engine/arena.h),
+  mostly one with some of its buffer free, now and then fixed or with
+  random flags, and among the edge cases the arenas of ARENA_EDGES:
+  roomy, empty, new, fixed with and without room, ones whose growth
+  realloc cannot give, and one with less than nothing free; arena-or-null
+  is 0 in some states;
+- arena-size: a size asked of the arena, around what it has free: the edge
+  cases are 0, 1, the free bytes and one less or more, a growth or more
+  beyond them, INT32_MIN, INT32_MAX and -1; it needs one arena, whose edge
+  cases it combines with;
 - base: a base of strtoul's, mostly 0, 10 or 16, also invalid ones;
 - index: a small index, from 0 to 0x7FF;
 - enum:<n>: a value from 0 to n - 1 (n up to 256), or now and then one
@@ -147,7 +157,8 @@ addresses as immediates): a global at A is at ABS + (A & 0xFFFF). The
 hand-written side is compiled with a civ3_names.h of those addresses, so
 that civ3::globals::<name> and civ3::imports::<name> (the relocated IAT
 slots, which hold the import stubs) are where the copies have them. The
-import table has a place of its own (Relocation). Game data that would
+import table has a place of its own (Relocation), as has a named global
+whose place would be in a larger one's. Game data that would
 overlap there without being the same memory in the game is refused
 (check_places).
 
@@ -195,8 +206,9 @@ EXE = "Civ3Conquests.exe"
 M64 = (1 << 64) - 1
 DATA_END = DATA + DATA_SIZE
 REGS = {"eax": EAX, "ecx": ECX, "edx": EDX}
-# Where the tester keeps the game's import table (Relocation).
-IAT_PLACE = ABS + 0x10000
+# Where the tester keeps the game's import table, and the named globals that
+# have places of their own (Relocation).
+IAT_PLACE, OWN_PLACE = ABS + 0x10000, ABS + 0x11000
 
 INT32_EDGES = [0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF]
 INDEX_EDGES = [0, 1, 31, 32, 0x7FF]
@@ -265,6 +277,11 @@ MAP_EDGES = [(20, 10, 100, True, 1), (20, 10, 100, True, 2), (20, 10, 100, True,
              (0x20000, 16, 0x8000, True, 3), (0x7FFFFFFF, 0x7FFFFFFF, 0xFFFF, True, 3),
              (362, 362, 181 * 362, True, 0xFC), (100, 50, 2500, True, 0x100)]
 MAP_KINDS = {"map": len(MAP_EDGES), "map-x": 12, "map-y": 12, "tile-index": 10}
+# The engine's arena (civ3/include/civ3/engine/arena.h): its flags, buffer,
+# next free byte, size and free bytes, and what a growth adds.
+ARENA_SIZE = 0x18
+ARENA_FLAGS, ARENA_BUFFER, ARENA_NEXT, ARENA_BYTES, ARENA_FREE = 0x4, 0x8, 0xC, 0x10, 0x14
+ARENA_GROWTH = 0x400
 # The edge states of a test with a map go through every combination of its
 # edge maps and coordinates, up to this many.
 MAP_STATES_MAX = 2048
@@ -298,6 +315,17 @@ PRECISION_CONTROL = {24: 0, 53: 2, 64: 3}
 TLS, LAST_ERROR, THREAD_ID, HEAP = DATA + 0x10, DATA + 0x14, DATA + 0x18, DATA + 0x1C
 HEAP_END, ALLOC_LEFT, TLS_FAILS = DATA + 0x3C, DATA + 0x40, DATA + 0x44
 HEAP_SIZE = 0x2000
+# The edge arenas: size, free bytes and flags. Roomy, empty, new (no buffer),
+# fixed short and with room, with every flag but fixed, one whose growth is a
+# block larger than the stubs' heap gives and one whose growth is a size of
+# 2 GiB or more, which realloc cannot give, and one with less than nothing
+# free.
+ARENA_EDGES = [(0x400, 0x400, 0), (0x400, 0, 0), (0, 0, 0), (0x400, 0x10, 1), (0x400, 0x400, 1), (0x100, 0x20, 0xFE),
+               (HEAP_SIZE - ARENA_GROWTH, 0, 0), (0x7FFFFFF0, 0x10, 0), (0x400, -8 & M32, 0)]
+# arena-or-null's edge states have no arena once after ARENA_EDGES.
+ARENA_KINDS = {"arena": len(ARENA_EDGES), "arena-or-null": len(ARENA_EDGES) + 1, "arena-size": 11}
+# Kinds whose edge states combine: a map or an arena with what is around it.
+COMBINED_KINDS = MAP_KINDS | ARENA_KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -407,6 +435,8 @@ IMPORT_STUBS = {
     "GetStdHandle": Guest(1, RESULT + ("ret 4",)),
     "SetHandleCount": Guest(1, RESULT + ("ret 4",)),
     "UnhandledExceptionFilter": Guest(1, RESULT + ("ret 4",)),
+    # OK, or what the queue gives.
+    "MessageBoxA": Guest(4, RESULT + ("ret 16",)),
     # No procedure (a zero result), or one that takes a dword.
     "GetProcAddress": Guest(2, RESULT + ("test eax, eax", "jz 3f", "mov eax, offset C_stdcall1", "3:", "ret 8"),
                             callbacks=("stdcall1",)),
@@ -491,6 +521,9 @@ GAME_STUBS = {
     "calloc": Guest(2, ("mov ecx, dword ptr [esp+4]", "imul ecx, dword ptr [esp+8]") + alloc(True) + ("ret",)),
     "malloc": Guest(1, ("mov ecx, dword ptr [esp+4]",) + alloc(False) + ("ret",)),
     "free": Guest(1, ("ret",)),
+    # A new block of the size, whose bytes it leaves, or 0: the heap's
+    # blocks are not the game's, so there is nothing to copy.
+    "realloc": Guest(2, ("mov ecx, dword ptr [esp+8]",) + alloc(False) + ("ret",)),
     "_amsg_exit": Guest(1, ("ret",)),
     # The conversions and classification of locales other than C, which the
     # game never leaves (civ3/crt/c_locale.h), and which only that path
@@ -516,11 +549,13 @@ GAME_STUBS = {
 }
 # Their entries per release (variants.py).
 STUBS = {
-    "steam": {0x006718ac: "calloc", 0x0066885e: "malloc", 0x00668816: "free", 0x0066b1b1: "_amsg_exit",
+    "steam": {0x006718ac: "calloc", 0x0066885e: "malloc", 0x00669e0b: "realloc", 0x00668816: "free",
+              0x0066b1b1: "_amsg_exit",
               0x0066e45c: "__crtLCMapStringA", 0x00671939: "__crtGetStringTypeA", 0x006736cc: "__initmbctable",
               0x0066b5a0: "memcpy", 0x0066cec0: "_heap_init", 0x00668917: "exit", 0x00668928: "_exit",
               0x0066b1d6: "fast_error_exit", 0x005786f0: "WinMain"},
-    "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x00649ebe: "free", 0x0064caf8: "_amsg_exit",
+    "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
+            0x0064caf8: "_amsg_exit",
             0x00650100: "__crtLCMapStringA", 0x006536e9: "__crtGetStringTypeA", 0x0065561c: "__initmbctable",
             0x006517d0: "memcpy", 0x0064e3c5: "_heap_init", 0x0064a10e: "exit", 0x0064a11f: "_exit",
             0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain"},
@@ -577,7 +612,7 @@ class Kind:
         """How many edge cases the kind's edge states combine, 0 for kinds
         that go through theirs on their own."""
         edges = self.edges()
-        return len(edges) if edges is not None else MAP_KINDS.get(self.base, 0)
+        return len(edges) if edges is not None else COMBINED_KINDS.get(self.base, 0)
 
 
 def parse_kind(text: str) -> Kind:
@@ -596,7 +631,7 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, n=n)
     if base in ("xcpt-table", "xcpt-actions") and not param:
         return Kind(text, base, (("cdecl2", None),))
-    if base in ("xcpt-code", *MAP_KINDS) and not param:
+    if base in ("xcpt-code", *COMBINED_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object"):
         if param:
@@ -679,6 +714,11 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
         raise ValueError(f"{path}: [{ov.name}] has elements, which need one element-size argument")
     if bases.count("map") > 1 or set(bases) & set(MAP_KINDS) and "map" not in bases:
         raise ValueError(f"{path}: [{ov.name}] has coordinates or maps, which need one map")
+    arenas = bases.count("arena") + bases.count("arena-or-null")
+    if arenas > 1 or "arena-size" in bases and not arenas:
+        raise ValueError(f"{path}: [{ov.name}] has arena sizes or arenas, which need one arena")
+    if any(k.base in ARENA_KINDS and where is not None and where != "ecx" for where, k in parsed):
+        raise ValueError(f"{path}: [{ov.name}] has an arena or its size elsewhere than in an argument")
     return parsed
 
 
@@ -931,7 +971,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         if k.edge_count():
             enumerated *= k.edge_count()
             most = max(most, k.edge_count())
-    if any(k.base in MAP_KINDS for _, k in args):
+    if any(k.base in COMBINED_KINDS for _, k in args):
         most = max(most, MAP_STATES_MAX)
     enumerated = max([min(enumerated, most)] + [EDGES[k.base] * 2 for _, k in args if k.base in EDGES])
     if thread:
@@ -1031,9 +1071,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     digit //= len(edges)
                 else:
                     vals[j] = numeric(rng, k)
-            elif k.base in MAP_KINDS:
-                picks[j] = digit % MAP_KINDS[k.base] if edge else None
-                digit //= MAP_KINDS[k.base]
+            elif k.base in COMBINED_KINDS:
+                picks[j] = digit % COMBINED_KINDS[k.base] if edge else None
+                digit //= COMBINED_KINDS[k.base]
             elif k.base == "byte":
                 e = index % EDGES[k.base] if edge else rng.randrange(4)
                 if not first:
@@ -1077,6 +1117,17 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     vals[j2] = coordinate(rng, width if k2.base == "map-x" else height, picks[j2])
                 elif k2.base == "tile-index":
                     vals[j2] = tile_index(rng, tiles, picks[j2])
+        for j, (_, k) in enumerate(args):
+            if k.base not in ("arena", "arena-or-null"):
+                continue
+            free = 0
+            if k.base == "arena-or-null" and (picks[j] == len(ARENA_EDGES) if edge else rng.random() < 0.25):
+                vals[j] = 0
+            else:
+                vals[j], free = arena_object(rng, lay, st, picks[j])
+            for j2, (_, k2) in enumerate(args):
+                if k2.base == "arena-size":
+                    vals[j2] = arena_size(rng, free, picks[j2])
         for j, (_, k) in enumerate(args):
             if k.base == "random-state":
                 # The generator, whose state is its one dword.
@@ -1265,6 +1316,40 @@ def tile_index(rng: random.Random, count: int, edge: int | None) -> int:
     return rng.choice(edges) if r < 0.85 else rng.getrandbits(32)
 
 
+def arena_object(rng: random.Random, lay: Layout, st, edge: int | None) -> tuple[int, int]:
+    """An arena placed in the data region, and its free bytes (signed):
+    ARENA_EDGES[edge], or a random arena, mostly one whose growths the stubs'
+    heap can give, with some of its buffer free."""
+    if edge is not None:
+        size, free, flags = ARENA_EDGES[edge]
+        free = signed(free)
+    else:
+        size = rng.randrange(HEAP_SIZE) if rng.random() < 0.9 else rng.getrandbits(32)
+        free = rng.randrange(-0x10, min(size, HEAP_SIZE) + 1)
+        flags = rng.randrange(0x100) & ~1 | (rng.random() < 0.2)
+    data = bytearray(rng.randbytes(ARENA_SIZE))
+    buffer = rng.getrandbits(32) if size else 0
+    for off, v, n in ((ARENA_FLAGS, flags, 1), (ARENA_BUFFER, buffer, 4), (ARENA_BYTES, size, 4),
+                      (ARENA_FREE, free & M32, 4)):
+        data[off:off + n] = v.to_bytes(n, "little")
+    a = lay.place(ARENA_SIZE, 0)
+    st.write(a, bytes(data))
+    return a, free
+
+
+def arena_size(rng: random.Random, free: int, edge: int | None) -> int:
+    """A size asked of an arena with `free` bytes free: the edge'th of the
+    edge cases around it in an edge state, or mostly one around it."""
+    edges = [v & M32 for v in (0, 1, free - 1, free, free + 1, free + ARENA_GROWTH, free + ARENA_GROWTH + 1,
+                               free + 4 * ARENA_GROWTH, -(1 << 31), (1 << 31) - 1, -1)]
+    if edge is not None:
+        return edges[edge]
+    r = rng.random()
+    if r < 0.7:
+        return free + rng.randrange(-4, 3 * ARENA_GROWTH) & M32
+    return rng.randrange(0x40) if r < 0.85 else rng.getrandbits(32)
+
+
 def result(rng: random.Random) -> int:
     """A guest function's result: an edge value, a small number or any."""
     r = rng.random()
@@ -1276,9 +1361,14 @@ def arg_addr(k: int) -> int:
     return ESP0 - T.ESP_SHIFT + 4 * k
 
 
-def popped(fn) -> int:
-    """The argument bytes the function's `ret` pops."""
-    ns = {b.last.i.immediate(0) if b.last.i.op_count else 0 for b in fn.blocks.values() if b.kind == "ret"}
+def popped(fn, noreturn: set[int]) -> int:
+    """The argument bytes the function's `ret` pops, of the rets it can reach
+    with `noreturn` the functions that do not return (overrides.runs); for a
+    function that reaches none (the C runtime's entry, which ends in exit),
+    of all of them."""
+    reached = {ins.ip for ins in overrides_toml.runs(fn, noreturn)}
+    rets = [b for b in fn.blocks.values() if b.kind == "ret"]
+    ns = {b.last.i.immediate(0) if b.last.i.op_count else 0 for b in [b for b in rets if b.last.ip in reached] or rets}
     if len(ns) != 1:
         raise RuntimeError(f"{fn.entry:08x} returns with ret {', '.join(map(str, sorted(ns)))}")
     return ns.pop()
@@ -1324,15 +1414,34 @@ class Relocation:
     """Where the tester keeps the game's data: data at A at ABS + (A & 0xFFFF),
     as in gen_funcs, but the import table at IAT_PLACE, above that: the
     table would share places with data elsewhere in the image (Steam's with
-    __pioinfo), and every test that calls an import uses it."""
+    __pioinfo), and every test that calls an import uses it. Likewise a
+    named global (`named`, address -> bytes) whose place would overlap a
+    larger one's from elsewhere in the image (Steam's object_arena, in the C
+    runtime's table of constructors) has a place of its own above the
+    table's, from OWN_PLACE, at its address's alignment within 16 bytes."""
 
-    def __init__(self, img=None):
+    def __init__(self, img=None, named: dict[int, int] | None = None):
         slots = [imp.iat for imp in img.imports] if img is not None else []
         self.iat = (min(slots), max(slots) + 4) if slots else (0, 0)
-        if self.iat[1] - self.iat[0] > ABS + ABS_SIZE - IAT_PLACE:
+        if self.iat[1] - self.iat[0] > OWN_PLACE - IAT_PLACE:
             raise RuntimeError(f"the import table at {self.iat[0]:08x} does not fit at {IAT_PLACE:08x}")
+        self.own: dict[int, tuple[int, int]] = {}  # global -> its bytes and its place
+        placed: list[tuple[int, int, int]] = []  # place, end, global
+        at = OWN_PLACE
+        for a, n in sorted((named or {}).items(), key=lambda g: (-g[1], g[0])):
+            lo = self(a)
+            if any(lo < hi2 and lo2 < lo + n and lo - a != lo2 - b for lo2, hi2, b in placed):
+                lo = at + (a - at) % 16
+                if lo + n > ABS + ABS_SIZE:
+                    raise RuntimeError(f"the global at {a:08x} has no room for a place of its own")
+                self.own[a] = (n, lo)
+                at = lo + n
+            placed.append((lo, lo + n, a))
 
     def __call__(self, a: int) -> int:
+        for g, (n, place) in self.own.items():
+            if g <= a < g + n:
+                return place + a - g
         lo, hi = self.iat
         return IAT_PLACE + a - lo if lo <= a < hi else ABS + (a & 0xFFFF)
 
@@ -1470,8 +1579,9 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None):
     game, test_only = overrides_toml.load(TOML, release), overrides_toml.load(TEST_TOML, release)
     check_test_only(game, test_only)
     recompiled = {va: ov for t in (game, test_only) for va, ov in t.items() if ov.recompiled}
+    noreturn = {va for va, ov in recompiled.items() if ov.noreturn}
     gnames = game_names(release, img)
-    relocated = Relocation(img)
+    relocated = Relocation(img, {a: gnames.sizes.get(n, 4) for n, a in gnames.globals.items()})
     globals_at = {n: relocated(a) for n, a in gnames.globals.items()}
     # The hand-written functions' return addresses are the game's: the tests
     # do not compare them (Test.frame).
@@ -1581,7 +1691,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None):
         # entry the lifted side replaces with the hand-written function.
         own = copy_snippet(EXE, va, infos[va], prefix=f"H_{ov.name}", callees="O")
         hand_written[own.name] = f"civ3_{ov.name}"
-        dead = (STACK, ESP0 - T.ESP_SHIFT + 4 + popped(prog.functions[va]))
+        dead = (STACK, ESP0 - T.ESP_SHIFT + 4 + popped(prog.functions[va], noreturn))
         # ecx and edx are scratch, but what a function that keeps its frame
         # leaves in them can reach memory too (override.h, civ3::push).
         gpr = {} if ov.frame else {ECX: 0} | ({} if ov.returns == "edx:eax" else {EDX: 0}) | \

@@ -484,6 +484,19 @@ class Overrides(unittest.TestCase):
                               OTHER: jmp(OTHER, HELPER + 1)}), metadata())
         self.refused(prog, HELPER, f"shares code with {OTHER:08x}")
 
+    def test_shared_past_noreturn(self):
+        # call HELPER; call OTHER; ret, and HELPER: call MID; nop, which falls
+        # into OTHER (nop; ret): shared, unless MID never returns, as GOG's
+        # arena_alloc calls exit before the next function.
+        prog = Program(image({TEXT: call(TEXT, HELPER) + call(TEXT + 5, OTHER) + b"\xc3",
+                              HELPER: call(HELPER, MID) + b"\x90" * (OTHER - HELPER - 5), OTHER: b"\x90\xc3",
+                              MID: b"\xc3"}), metadata())
+        self.refused(prog, HELPER, f"shares code with {OTHER:08x}")
+        exits = {MID: Override("exit", MID, (), "eax", True, noreturn=True)}
+        code = emitted(prog, override(HELPER) | exits)
+        self.assertIn("void ut_helper(rc::Cpu& c); // hand-written", code)
+        self.assertNotIn("void ut_helper(rc::Cpu& c) {", code)
+
     def test_not_a_function(self):
         prog = Program(image({TEXT: b"\x90\xc3"}), metadata())
         with self.assertRaisesRegex(RecompileError, f"override helper: {TEXT + 1:08x} is not the entry"):
@@ -542,6 +555,8 @@ class OverridesList(unittest.TestCase):
     def test_recompiled(self):
         self.assertEqual(self.load("[_getptd]\nsteam = 0x401000\nrecompiled = true\n"),
                          {0x401000: Override("_getptd", 0x401000, (), "eax", True)})
+        self.assertTrue(self.load("[exit]\nsteam = 0x401000\nrecompiled = true\nnoreturn = true\n")[0x401000]
+                        .noreturn)
 
     def test_errors(self):
         for text, error in [("[00401000]\nsteam = 1\n", "not a C identifier"),
@@ -552,6 +567,8 @@ class OverridesList(unittest.TestCase):
                             ("[f]\nsteam = 1\nprecision = [24, 24]\n", "not a list of distinct"),
                             ("[f]\nsteam = 1\nrecompiled = 1\n", "recompiled = 1, not true or false"),
                             ("[f]\nsteam = 1\nrecompiled = true\nargs = []\n", "unknown keys args"),
+                            ("[f]\nsteam = 1\nnoreturn = true\n", "unknown keys noreturn"),
+                            ("[f]\nsteam = 1\nrecompiled = true\nnoreturn = 1\n", "noreturn = 1, not true"),
                             ("[f]\nsteam = 1\n[g]\nsteam = 1\n", r"\[g\] and \[f\] are both 00000001")]:
             with self.subTest(error), self.assertRaisesRegex(RecompileError, error):
                 self.load(text)
@@ -714,7 +731,10 @@ class TesterOverrides(unittest.TestCase):
                 (("last-element", "element-size"), (), (), "elements of an array, but not one array"),
                 (("array", "array", "element-size"), (), (), "elements of an array, but not one array"),
                 (("map-x", "map-y"), (), (), "coordinates or maps, which need one map"),
-                (("ecx=map", "tile-index"), (("g", "map"),), (), "coordinates or maps, which need one map")]:
+                (("ecx=map", "tile-index"), (("g", "map"),), (), "coordinates or maps, which need one map"),
+                (("arena-size",), (), (), "arena sizes or arenas, which need one arena"),
+                (("ecx=arena", "arena-or-null"), (), (), "arena sizes or arenas, which need one arena"),
+                (("arena-size",), (("g", "arena"),), (), "an arena or its size elsewhere than in an argument")]:
             with self.subTest(error), self.assertRaisesRegex(ValueError, error):
                 self.kinds(*args, sets=sets, thread=thread)
 
@@ -835,6 +855,41 @@ class TesterOverrides(unittest.TestCase):
         f(rng, st, 0)
         self.assertEqual(len(dict(st.writes)[0x21000010]), MAP_SIZE)
 
+    def test_arena_states(self):
+        # An arena argument points to an arena, whose free bytes the sizes are
+        # around; the edge states go through every edge arena with every size,
+        # and arena-or-null is null once after them.
+        import random
+        from .gen_overrides import (ARENA_BYTES, ARENA_EDGES, ARENA_FLAGS, ARENA_FREE, ARENA_KINDS, M32, arg_addr,
+                                    make_args)
+        from .harness import ECX, State
+        f, enumerated = make_args(self.kinds("ecx=arena", "arena-size"))
+        self.assertEqual(enumerated, ARENA_KINDS["arena"] * ARENA_KINDS["arena-size"])
+        rng = random.Random(5)
+        arenas, beyond = set(), set()
+        for index in range(enumerated + 64):
+            st = State(seed=0, regs=[0] * 8, eflags=0)
+            f(rng, st, index)
+            mem = {a + k: v for a, data in st.writes for k, v in enumerate(data)}
+
+            def rd(a: int, n: int = 4) -> int:
+                return int.from_bytes(bytes(mem[a + k] for k in range(n)), "little")
+
+            a = st.regs[ECX]
+            free = rd(a + ARENA_FREE)
+            if index < enumerated:
+                arenas.add((rd(a + ARENA_BYTES), free, rd(a + ARENA_FLAGS, 1)))
+                beyond.add((rd(arg_addr(1)) - free) & M32)
+        self.assertEqual(arenas, set(ARENA_EDGES))
+        self.assertLessEqual({M32, 0, 1, 0x400}, beyond)  # free - 1, free, free + 1, a growth more
+        f, enumerated = make_args(self.kinds("arena-size", "arena-or-null"))
+        nulls = []
+        for index in range(enumerated):
+            st = State(seed=0, regs=[0] * 8, eflags=0)
+            f(rng, st, index)
+            nulls.append(int.from_bytes(dict(st.writes)[arg_addr(2)], "little") == 0)
+        self.assertEqual(sum(nulls), ARENA_KINDS["arena-size"])
+
     def test_array_states(self):
         # last-element points to the array's last element (or the one before
         # an empty array), element to one of its elements.
@@ -933,6 +988,15 @@ class TesterOverrides(unittest.TestCase):
                                                         Import("k.dll", "B", 0x6820a4)]))
         self.assertEqual((relocated(0x6820a4), relocated(0xcf2000)), (IAT_PLACE + 0xa4, 0x21002000))
         check_places("t", {0xcf2000: 0x100, 0x6820a4: 4, 0x682000: 8}, relocated)
+        # So has a named global whose place would be in a larger one's from
+        # elsewhere (Steam's object_arena in __xc_a), at its alignment in 16
+        # bytes; the larger one and the bytes around the smaller one stay.
+        from .gen_overrides import OWN_PLACE
+        named = {0x69d000: 0x3d4, 0xccd09c: 4, 0x69d3d8: 0x18}
+        relocated = Relocation(SimpleNamespace(imports=[]), named)
+        self.assertEqual([relocated(a) for a in (0x69d000, 0xccd09c, 0xccd09f, 0xccd0a0, 0x69d3d8)],
+                         [0x2100d000, OWN_PLACE + 0xc, OWN_PLACE + 0xf, 0x2100d0a0, 0x2100d3d8])
+        check_places("t", named, relocated)
 
 
 class Metadata(unittest.TestCase):

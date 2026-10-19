@@ -177,7 +177,10 @@ whatever the precision control or of the limit's high word too, a tile
 lookup that reads the tile count as a dword or takes a negative index, a
 tile index of x halved before its low word is taken or with its high word
 kept, a coordinate wrapped modulo the size or by the other axis's flag, a
-coordinate on the far edge taken as in bounds, and in the test-only
+coordinate on the far edge taken as in bounds, an arena that compares sizes
+unsigned, grows when fixed or shows the size asked for as its free bytes,
+an `operator new` that clears `object_arena` when `malloc` fails or shows
+its message with the caption for the text, and in the test-only
 overrides a callback called with another argument or twice, a virtual
 method called with another `this`, a COM method with its arguments
 swapped, another global read, an import called with another lock, and an
@@ -282,7 +285,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   tables, the game's random number generator with states whose next step
   gives its edge results and limits around 16 bits, maps with edge widths,
   heights, wrap flags and tile counts, with and without their tiles, and
-  coordinates and tile indices around them, null pointers; the list is in
+  coordinates and tile indices around them, the engine's arenas with edge
+  sizes, free bytes and flags and sizes asked of them around their free
+  bytes, null pointers; the list is in
   `gen_overrides.py`): the first
   states of each test go through the edge cases, the others are random.
   States in which the original traps (#DE on a zero divisor) must trap the
@@ -292,8 +297,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   on both sides: the Win32 functions they import (through their relocated
   IAT slots, whether a copy calls through the slot or loads it into a
   register first) and the game functions of `gen_overrides.STUBS`, by entry
-  per release (the C runtime's `calloc`, `malloc` and `free`, whose heap is
-  set up at startup, `_heap_init`, `_amsg_exit`, `__initmbctable`, which
+  per release (the C runtime's `calloc`, `malloc`, `realloc` (a new block,
+  nothing copied) and `free`, whose heap is set up at startup,
+  `_heap_init`, `_amsg_exit`, `__initmbctable`, which
   needs Windows' code pages, `memcpy`, whose switch tables the copies
   cannot have, the conversions of locales other than C, which allocate on
   the stack, WinMain, which is the game, and `exit`, `_exit` and
@@ -325,7 +331,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   same memory. Places that overlap there must be the same memory in the
   game: an absolute operand reaches as far as its size, a table as far as
   its named global's `size`, and a test whose copies' references, or a
-  `civ3_names.h` whose names, overlap otherwise is refused. An entry's
+  `civ3_names.h` whose names, overlap otherwise is refused; a named global
+  whose place would be in a larger one's from elsewhere in the image
+  (Steam's `object_arena`, in the C runtime's constructor table `__xc_a`)
+  has a place of its own instead, above the import table's. An entry's
   `globals` sets named globals in every state to a value of a kind, like an
   argument, in the order it lists them, and a dword in one as
   `<global>+<offset>` (the lock-table lock's entry, which must not be null);

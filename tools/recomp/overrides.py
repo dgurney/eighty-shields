@@ -7,7 +7,9 @@ release (variants.py) and what the tester's overrides suite needs to call it
 body: its name is `<prefix>_<name>`, which direct calls, tail jumps and the
 dispatch table (and so rc::call_indirect) reach, and civ3/ defines it.
 An entry with `recompiled = true` is a recompiled function that hand-written
-code calls: it keeps its body, under the name `<prefix>_<name>`.
+code calls: it keeps its body, under the name `<prefix>_<name>`. One that
+never returns (`noreturn = true`, the C runtime's exit) ends what check()
+takes for the code of the functions that call it.
 
 Two tables are not functions: [globals] names game globals, with their
 address in each release (and the size of a table, for the tester), and
@@ -22,6 +24,8 @@ from __future__ import annotations
 import re
 import tomllib
 from dataclasses import dataclass, field
+
+import iced_x86 as ix
 
 from .cfg import Program, RecompileError
 
@@ -55,6 +59,8 @@ class Override:
     frame: bool = False
     # The x87 precision controls the tester's states start with, a test each.
     precision: tuple[int, ...] = (53,)
+    # A recompiled function that never returns to its caller.
+    noreturn: bool = False
 
 
 @dataclass(frozen=True)
@@ -147,7 +153,7 @@ def load(path: str, release: str) -> dict[int, Override]:
         if recompiled is not True and recompiled is not False:
             raise RecompileError(f"{path}: [{name}] has recompiled = {recompiled!r}, not true or false")
         # A recompiled function is not called by the tester.
-        unknown = set(spec) - {*RELEASES, "recompiled"} - (set() if recompiled else
+        unknown = set(spec) - {*RELEASES, "recompiled"} - ({"noreturn"} if recompiled else
                                                            {"args", "returns", "globals", "thread", "frame",
                                                             "precision"})
         if unknown:
@@ -155,6 +161,9 @@ def load(path: str, release: str) -> dict[int, Override]:
         frame = spec.get("frame", False)
         if frame is not True and frame is not False:
             raise RecompileError(f"{path}: [{name}] has frame = {frame!r}, not true or false")
+        noreturn = spec.get("noreturn", False)
+        if noreturn is not True and noreturn is not False:
+            raise RecompileError(f"{path}: [{name}] has noreturn = {noreturn!r}, not true or false")
         returns = spec.get("returns", "eax")
         if returns not in RETURNS:
             raise RecompileError(f"{path}: [{name}] returns {returns!r}, not one of {', '.join(RETURNS)}")
@@ -190,7 +199,7 @@ def load(path: str, release: str) -> dict[int, Override]:
         if entry in out:
             raise RecompileError(f"{path}: [{name}] and [{out[entry].name}] are both {entry:08x}")
         out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled, tuple(sets.items()),
-                              tuple(thread), frame, tuple(precision))
+                              tuple(thread), frame, tuple(precision), noreturn)
     return out
 
 
@@ -236,6 +245,25 @@ def header(names: Names, what: str) -> str:
     return "\n".join(out)
 
 
+def runs(fn, noreturn: set[int]) -> list:
+    """The instructions of `fn` that can run: those its entry and resume
+    points reach, but not past a call to a function of `noreturn`."""
+    out, seen, work = [], set(), [fn.entry, *fn.resumes]
+    while work:
+        b = fn.blocks.get(work.pop())
+        if b is None or b.start in seen:
+            continue
+        seen.add(b.start)
+        for ins in b.insns:
+            out.append(ins)
+            if ins.i.flow_control == ix.FlowControl.CALL and ins.i.op0_kind == ix.OpKind.NEAR_BRANCH32 and \
+                    ins.i.near_branch_target in noreturn:
+                break
+        else:
+            work += b.succs
+    return out
+
+
 def check(prog: Program, overrides: dict[int, Override]):
     """Refuses overrides whose calling convention a hand-written function
     cannot keep: it reads and writes the Cpu at its entry and return only.
@@ -250,7 +278,13 @@ def check(prog: Program, overrides: dict[int, Override]):
     "Calls"), so no filter or handler of its __try blocks can run. The
     hand-written function leaves its __try blocks out, and the recompiled
     copies of its filters, which _except_handler3 alone calls, stay
-    unreachable. A setjmp return is still refused: longjmp reaches it."""
+    unreachable. A setjmp return is still refused: longjmp reaches it.
+
+    Code past a call to a recompiled function that never returns (exit) is
+    not the function's either: its CFG runs on into what follows, which can
+    be the next function (GOG's arena_alloc), but the original never gets
+    there."""
+    noreturn = {va for va, ov in overrides.items() if ov.noreturn}
     owners: dict[int, set[int]] = {}  # instruction -> functions whose CFG has it
     for va, fn in prog.functions.items():
         for b in fn.blocks.values():
@@ -287,8 +321,7 @@ def check(prog: Program, overrides: dict[int, Override]):
             # that copy would stay recompiled. The filters of its own scope
             # table may share it (the CRT entry's falls through from its
             # code), as they stay unreachable, below.
-            shared = sorted({f for b in fn.blocks.values() for ins in b.insns for f in owners[ins.ip]}
-                            - {va} - set(fn.eh_filters))
+            shared = sorted({f for ins in runs(fn, noreturn) for f in owners[ins.ip]} - {va} - set(fn.eh_filters))
             if shared:
                 why = f"shares code with {', '.join(f'{f:08x}' for f in shared[:4])}"
         if why:

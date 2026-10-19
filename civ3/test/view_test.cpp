@@ -5,6 +5,7 @@
 
 #include "civ3/view.h"
 
+#include "civ3/engine/arena.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"

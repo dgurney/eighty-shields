@@ -434,6 +434,21 @@ CIV3_CDECL(tile_at) {{
 	return civ3::call(c, civ3_map_tile, {{index}}, civ3::entries::tile_at + 0x26);
 }}"""
 
+
+
+def planted_memory(*changes: tuple[str, str, int]) -> str:
+    """civ3/engine/memory.cpp with a bug planted: each `old` text changed to
+    `new` in all of its `count` places (both releases' code where it is
+    theirs), so that the bug is the planted function's only difference."""
+    with open(os.path.join(ROOT, "civ3", "engine", "memory.cpp")) as f:
+        src = f.read()
+    for old, new, count in changes:
+        if src.count(old) != count:
+            raise RuntimeError(f"civ3/engine/memory.cpp has {src.count(old)} of {old!r}, not {count}")
+        src = src.replace(old, new)
+    return src
+
+
 # Hand-written functions with a planted bug each (civ3/include/civ3/override.h).
 PLANTED_OVERRIDES = [
     ("strncpy", "pads one byte too few", """CIV3_CDECL(strncpy) {
@@ -996,6 +1011,25 @@ CIV3_THISCALL(map_in_bounds, 2) {
 	const auto x = static_cast<int32_t>(A(0)), y = static_cast<int32_t>(A(1));
 	return x >= 0 && x <= map.width() && y >= 0 && y < map.height();
 }"""),
+    ("arena_alloc", "compares the sizes unsigned", planted_memory(
+        ("if (arena.free() >= size) break;",
+         "if (static_cast<uint32_t>(arena.free().get()) >= static_cast<uint32_t>(size)) break;", 1),
+        ("if (arena.free() < size) {",
+         "if (static_cast<uint32_t>(arena.free().get()) < static_cast<uint32_t>(size)) {", 1),
+        ("} while (static_cast<int32_t>(c.eax) < size);", "} while (c.eax < static_cast<uint32_t>(size));", 1))),
+    ("arena_alloc", "grows a fixed arena", planted_memory(
+        ("if (arena.flags() & civ3::Arena::fixed) {", "if (arena.flags() & 0x80) {", 2))),
+    ("arena_alloc", "shows the size asked for as the free bytes", planted_memory(
+        ("c.ecx = static_cast<uint32_t>(arena.free().get());\n\tciv3::call(c, civ3_temp_str_append_int",
+         "c.ecx = size;\n\tciv3::call(c, civ3_temp_str_append_int", 1),
+        ("civ3::globals::str_free_size, static_cast<uint32_t>(arena.free().get())",
+         "civ3::globals::str_free_size, c.ebx", 1))),
+    ("arena_new", "clears object_arena when malloc fails", planted_memory(
+        ("if (block) rc::wr32(c.mem, civ3::globals::object_arena, 0);",
+         "rc::wr32(c.mem, civ3::globals::object_arena, 0);", 2))),
+    ("arena_new", "shows its message with the caption for the text", planted_memory(
+        ("abort_with(c, civ3::globals::str_out_of_heap, civ3::globals::str_aborting,",
+         "abort_with(c, civ3::globals::str_aborting, civ3::globals::str_out_of_heap,", 1))),
     ("_unlock_fhandle", "returns 0, not the import's result", """CIV3_CDECL(_unlock_fhandle) {
 	const uint32_t fh = A(0);
 	const uint32_t entries = rc::rd32(c.mem, civ3::globals::__pioinfo + 4 * (static_cast<int32_t>(fh) >> 5));

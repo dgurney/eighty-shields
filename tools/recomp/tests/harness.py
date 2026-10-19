@@ -44,7 +44,7 @@ BINUTILS = os.environ.get("DIFFTEST_BINUTILS", "" if HOST_X86 else "x86_64-linux
 # Guest memory layout shared with driver.cpp (sent in the spec's L line).
 CODE_BASE = 0x30000000
 DATA, DATA_SIZE = 0x20000000, 0x10000  # pointer-rich random data; memory operands point here
-ABS, ABS_SIZE = 0x21000000, 0x11000  # absolute memory operands are relocated here
+ABS, ABS_SIZE = 0x21000000, 0x12000  # absolute memory operands are relocated here
 OUT, OUT_SIZE = 0x22000000, 0x1000  # observation slots written by the snippet scaffolding
 STACK, STACK_SIZE = 0x2F000000, 0x10000
 ESP0 = 0x2F008000

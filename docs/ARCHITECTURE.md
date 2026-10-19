@@ -50,7 +50,7 @@ headers, for example), as `hle/src/autotest.cpp` does for the `.data` section.
 | `hle/` | `hle::` Win32 reimplementation, one file per DLL area, plus the platform layer (`display.cpp`, `config.cpp`). |
 | `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below), and the typed views of the game's structures (`include/civ3/game/`). |
 | `src/main.cpp` | Launcher. |
-| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md` (Steam addresses), `gog.md` (the GOG release), `rand.md`, `multiplayer.md`, `crt.md`, and the game's structures: `map.md`, `bic.md` (the scenario), `saves.md`. |
+| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md` (Steam addresses), `gog.md` (the GOG release), `rand.md`, `multiplayer.md`, `crt.md`, `engine.md` (the memory arena), and the game's structures: `map.md`, `bic.md` (the scenario), `saves.md`. |
 | `re/` (ignored) | Ghidra project and exports. Regenerate with the scripts in `tools/ghidra`. |
 
 ## The guest machine
@@ -223,8 +223,9 @@ in ST(0) is pushed onto the x87 model's stack, rounded by the body as the
 original's arithmetic rounds it, under the guest's precision control
 (`rc::fprec`, or the model's own operations such as `rc::farith`).
 Hand-written code reads guest memory through `c.mem` (`civ3::ptr`,
-`civ3::addr`) and includes nothing but `rc/guest.h`, because it also runs
-in the tester, which has guest memory of its own and no HLE. A divide error
+`civ3::addr`) and includes nothing but `rc/guest.h` and the log
+(`rc/log.h`), because it also runs in the tester, which has guest memory
+of its own and no HLE. A divide error
 goes through `civ3::divide_error`, which traps like a recompiled `div`.
 
 Hand-written code calls recompiled functions by name, not by address, so
@@ -321,7 +322,12 @@ recompiled copy of it. Resume points that only exception dispatch enters
 shared with the filters of the function's own scope table: guest
 exceptions are never dispatched ("Calls" above), so none of them can
 run, and the hand-written function leaves its `__try` blocks out. The
-recompiled copies of those filters stay, unreachable.
+recompiled copies of those filters stay, unreachable. Nor does code past a
+call to a recompiled function that `overrides.toml` says never returns
+(`noreturn = true`, the C runtime's `exit`): the CFG runs on past the
+call, into the next function where nothing else follows (GOG's arena
+allocation), but the original never gets there. The generated code is the
+same either way.
 
 Configuring with `-DCIV3_OVERRIDES=OFF` builds every function from the
 recompiled code, without `civ3/`: the reference that a golden-master
@@ -428,6 +434,19 @@ The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 work through typed views (below): the map's width, height, wrap flags and
 tiles. The `overrides` suite gives them maps of edge sizes, flags and tile
 counts, with coordinates and indices around them.
+
+The engine's memory arena and `operator new(size, arena)`
+(`civ3/engine/memory.cpp`, `docs/re/engine.md`) serve objects all over
+the game, and Steam's wrappers of `malloc`, `realloc`, `free` and `strcat`
+go with them (GOG's compiler inlined those). Both keep each release's
+frames, also on the path where the arena cannot grow, shows its message
+and calls `exit`: GOG's builds the message with inlined string
+instructions, whose registers the code keeps. The `overrides` suite gives
+them arenas of edge sizes and flags, with sizes around their free bytes,
+and a `realloc` that fails in some states. Named globals that the tester
+would otherwise put in a larger one's place (Steam's `object_arena`, in the
+C runtime's constructor table) get places of their own
+(`tools/recomp/tests/README.md`).
 
 ### Typed views of game structures
 

@@ -21,13 +21,14 @@
 //
 // The code runs in the tester's driver too (tools/recomp/tests), which has
 // guest memory of its own and none of the HLE: guest memory is `c.mem`, never
-// rc::mem(), and only rc/guest.h is available. The tester writes a
-// civ3_names.h of its own, with the addresses where it keeps the globals and
-// the import table.
+// rc::mem(), and only rc/guest.h and the log (rc/log.h) are available. The
+// tester writes a civ3_names.h of its own, with the addresses where it keeps
+// the globals and the import table.
 #pragma once
 
 #include "civ3_names.h"
 #include "rc/guest.h"
+#include "rc/log.h"
 
 #include <cstdint>
 #include <cstring>
