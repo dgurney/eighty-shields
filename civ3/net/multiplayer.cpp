@@ -35,5 +35,8 @@ CIV3_CDECL(is_multiplayer_host) {
 }
 
 // The original calls is_multiplayer and inverts al; that returns 0 or 1, so
-// the inverted al is the whole of eax.
-CIV3_CDECL(is_single_player) { return civ3::call(c, civ3_is_multiplayer) == 0; }
+// the inverted al is the whole of eax. The call leaves its return address
+// in the frame.
+CIV3_CDECL(is_single_player) {
+	return civ3::call(c, civ3_is_multiplayer, {}, civ3::entries::is_single_player + 0x5) == 0;
+}

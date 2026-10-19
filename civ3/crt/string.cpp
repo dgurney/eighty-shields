@@ -1,11 +1,13 @@
-// The C runtime's string and memory functions (MSVC 6, statically linked),
-// on the host's.
+// The C runtime's string and memory functions (MSVC 6, statically linked).
 //
-// The originals read the source a dword at a time once it is aligned, so
-// they read up to three bytes past a terminator, never across a page; the
-// host's functions read what they like within the same bounds. Only the
-// bytes written and the results must be the same (but for strlen, strncpy
-// and strcmp, below).
+// Each keeps the original's frame and leaves ecx and edx as the original
+// does, for the hand-written functions that call them and game code that
+// later reads the stack (override.h, civ3::push). Where those follow from
+// the result, the host's functions do the work: the originals read the
+// source a dword at a time once it is aligned, so they read up to three
+// bytes past a terminator, never across a page, and the host's functions
+// read what they like within the same bounds. Elsewhere the code follows
+// the original's loops.
 
 #include "c_locale.h"
 
@@ -19,6 +21,12 @@ namespace {
 // The result of a comparison as the CRT's: -1, 0 or 1, comparing the bytes
 // as unsigned, which the host's functions do as well.
 uint32_t sign(int r) { return r < 0 ? 0xFFFFFFFFu : r > 0; }
+
+// Writes `regs` below the return address, as the original's pushes do.
+void pushed(rc::Cpu& c, std::initializer_list<uint32_t> regs) {
+	uint32_t at = c.esp;
+	for (const uint32_t r : regs) rc::wr32(c.mem, at -= 4, r);
+}
 
 } // namespace
 
@@ -190,7 +198,13 @@ CIV3_CDECL(memset) {
 	return dst;
 }
 
-CIV3_CDECL(strncmp) { return sign(std::strncmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)), A(2))); }
+// The original pushes ebp, edi, esi and ebx and leaves the result in ecx
+// too.
+CIV3_CDECL(strncmp) {
+	pushed(c, {c.ebp, c.edi, c.esi, c.ebx});
+	c.ecx = sign(std::strncmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)), A(2)));
+	return c.ecx;
+}
 
 // The original's loop, for hand-written callers that keep the registers
 // their callees leave (the time zone's): it compares a byte and a word until
@@ -508,50 +522,123 @@ CIV3_CDECL(_stricmp) {
 	return r;
 }
 
-// The original searches backwards with `std; repne scasb` and ends with
-// `cld`: the direction flag is clear on return, as on entry.
+// The original pushes ebp and edi and searches backwards with `std; repne
+// scasb` from the terminator, with a count of the length plus one, and ends
+// with `cld`: the direction flag is clear on return, as on entry. The count
+// it leaves in ecx is the index of the character it found, or 0.
 CIV3_CDECL(strrchr) {
-	const char* p = std::strrchr(civ3::ptr(c, A(0)), static_cast<char>(A(1)));
+	pushed(c, {c.ebp, c.edi});
+	const char* s = civ3::ptr(c, A(0));
+	const char* p = std::strrchr(s, static_cast<char>(A(1)));
+	c.ecx = p ? static_cast<uint32_t>(p - s) : 0;
 	return p ? civ3::addr(c, p) : 0;
 }
 
+// The original's loops: it pushes ebx, and edi once there are whole dwords
+// to search. It compares bytes until the buffer is aligned, then dwords
+// xored with the byte in each of their bytes (found to hold a zero byte as
+// strlen finds it, and then looked at byte by byte), then the rest by
+// bytes. ecx holds the last byte or bytes it compared, xored with the byte,
+// and edx the position past them.
 CIV3_CDECL(memchr) {
-	const void* p = std::memchr(civ3::ptr(c, A(0)), static_cast<uint8_t>(A(1)), A(2));
-	return p ? civ3::addr(c, p) : 0;
+	const uint32_t ch = A(1) & 0xFF;
+	uint32_t n = A(2);
+	pushed(c, {c.ebx});
+	if (!n) return 0;
+	c.edx = A(0);
+	// Compares the byte at edx and moves past it.
+	const auto byte_found = [&] {
+		c.ecx = (c.ecx & ~0xFFu) | (rc::rd8(c.mem, c.edx++) ^ ch);
+		return !(c.ecx & 0xFF);
+	};
+	for (; c.edx & 3; --n) {
+		if (byte_found()) return c.edx - 1;
+		if (n == 1) return 0;
+	}
+	if (n >= 4) {
+		rc::wr32(c.mem, c.esp - 8, c.edi);
+		const uint32_t pattern = ch * 0x01010101u;
+		for (n -= 4;; n -= 4) {
+			const uint32_t x = rc::rd32(c.mem, c.edx) ^ pattern;
+			c.edx += 4;
+			c.ecx = (~x ^ (x + 0x7EFEFEFFu)) & 0x81010100u;
+			if (c.ecx) {
+				c.ecx = rc::rd32(c.mem, c.edx - 4) ^ ch;
+				if (!(c.ecx & 0xFF)) return c.edx - 4;
+				c.ecx ^= ch << 8;
+				if (!(c.ecx & 0xFF00)) return c.edx - 3;
+				c.ecx = (c.ecx >> 16) ^ ch;
+				if (!(c.ecx & 0xFF)) return c.edx - 2;
+				c.ecx ^= ch << 8;
+				if (!(c.ecx & 0xFF00)) return c.edx - 1;
+			}
+			if (n < 4) break;
+		}
+	}
+	for (; n; --n)
+		if (byte_found()) return c.edx - 1;
+	return 0;
 }
 
-CIV3_CDECL(strcspn) { return static_cast<uint32_t>(std::strcspn(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)))); }
+// The original pushes ebp and esi, then the 32 bytes of a bitmap of the
+// characters of the set, which stays in its frame. It leaves the set's
+// terminator in edx and the result in ecx too.
+CIV3_CDECL(strcspn) {
+	const uint32_t s = A(0), set = A(1), bitmap = c.esp - 0x28;
+	pushed(c, {c.ebp, c.esi, 0, 0, 0, 0, 0, 0, 0, 0});
+	for (c.edx = set; const uint8_t ch = rc::rd8(c.mem, c.edx); ++c.edx)
+		rc::wr8(c.mem, bitmap + ch / 8, rc::rd8(c.mem, bitmap + ch / 8) | 1 << ch % 8);
+	c.ecx = static_cast<uint32_t>(std::strcspn(civ3::ptr(c, s), civ3::ptr(c, set)));
+	return c.ecx;
+}
 
 // Counts 16-bit units, which the original reads two bytes at a time at any
-// alignment.
+// alignment. It leaves the string in ecx and, once it has read past the
+// first unit, the terminator in dx.
 CIV3_CDECL(wcslen) {
 	const uint32_t s = A(0);
 	uint32_t n = 0;
 	while (rc::rd16(c.mem, s + 2 * n)) ++n;
+	c.ecx = s;
+	if (n) c.edx &= 0xFFFF0000u;
 	return n;
 }
 
 // In the C locale (civ3/crt/c_locale.h): ASCII letters only, and like the
-// original it writes only those. Returns the string.
+// original it writes only those. Returns the string. The original pushes
+// ebp, ecx twice (two locals, the second of which it clears), esi and edi,
+// and leaves the terminator in edx and the last character in cl.
 CIV3_CDECL(_strupr) {
 	const uint32_t s = A(0);
-	for (uint8_t* p = civ3::ptr<uint8_t>(c, s); *p; ++p)
-		if (const uint32_t u = civ3::crt::to_upper(*p); u != *p) *p = static_cast<uint8_t>(u);
+	pushed(c, {c.ebp, c.ecx, 0, c.esi, c.edi});
+	for (c.edx = s; const uint8_t ch = rc::rd8(c.mem, c.edx); ++c.edx) {
+		const uint8_t u = static_cast<uint8_t>(civ3::crt::to_upper(ch));
+		if (u != ch) rc::wr8(c.mem, c.edx, u);
+		c.ecx = (c.ecx & ~0xFFu) | u;
+	}
 	return s;
 }
 
 // In the C locale (civ3/crt/c_locale.h): folds ASCII letters to lower case
-// and compares the bytes as unsigned, giving -1, 0 or 1.
+// and compares the bytes as unsigned, giving -1, 0 or 1. The original
+// pushes ebp, edi, esi and ebx, leaves the result in ecx too and, for a
+// count, the case difference 0x20 in dh.
 CIV3_CDECL(_strnicmp) {
 	const uint8_t* a = civ3::ptr<uint8_t>(c, A(0));
 	const uint8_t* b = civ3::ptr<uint8_t>(c, A(1));
 	const uint32_t n = A(2);
+	pushed(c, {c.ebp, c.edi, c.esi, c.ebx});
+	c.ecx = 0;
+	if (n) c.edx = (c.edx & 0xFFFF00FFu) | 0x2000;
 	for (uint32_t k = 0; k < n; ++k) {
 		const uint32_t x = civ3::crt::to_lower(a[k]), y = civ3::crt::to_lower(b[k]);
-		if (x != y) return x < y ? 0xFFFFFFFFu : 1;
+		if (x != y) {
+			c.ecx = x < y ? 0xFFFFFFFFu : 1;
+			break;
+		}
 		if (!x) break;
 	}
-	return 0;
+	return c.ecx;
 }
 
 namespace {
@@ -561,18 +648,55 @@ constexpr uint32_t token = 0x18; // strtok's position, in the thread's data bloc
 } // namespace
 
 // The position in the string stays where the original keeps it, in the
-// thread's data block, so that each thread tokenizes its own string.
+// thread's data block, so that each thread tokenizes its own string. The
+// original's loops: it marks the delimiters, and the terminator, in a bitmap
+// of 32 bytes in its frame, skips the characters it marks, then looks for
+// the next one, whose byte of the bitmap it leaves in ecx, with the new
+// position in edx.
 CIV3_CDECL(strtok) {
-	const uint32_t ptd = civ3::call(c, civ3__getptd);
+	constexpr uint32_t self = civ3::entries::strtok;
+	const uint32_t string = A(0), delims = A(1), esp = c.esp, ebx = c.ebx, esi = c.esi, edi = c.edi, ebp = c.ebp;
+	civ3::push(c, c.ebp);
+	c.ebp = c.esp;
+	const uint32_t bitmap = c.ebp - 0x20;
+	c.esp = bitmap;
+	civ3::push(c, c.ebx);
+	civ3::push(c, c.esi);
+	c.esi = delims;
+	civ3::push(c, c.edi);
+	const uint32_t ptd = civ3::call(c, civ3__getptd, {}, self + 0x11);
 	// The original keeps the block in its argument slot of the delimiters,
-	// which the caller sees.
-	const char* delims = civ3::ptr(c, A(1));
-	rc::wr32(c.mem, c.esp + 8, ptd);
-	char* p = civ3::ptr(c, A(0) ? A(0) : rc::rd32(c.mem, ptd + token));
-	p += std::strspn(p, delims);
-	char* const start = p;
-	p += std::strcspn(p, delims);
-	if (*p) *p++ = 0;
-	rc::wr32(c.mem, ptd + token, civ3::addr(c, p));
-	return p == start ? 0 : civ3::addr(c, start);
+	// which the caller sees, and gets 8 and 7 into ecx and edi with
+	// `push n; pop r`.
+	rc::wr32(c.mem, c.ebp + 0xc, ptd);
+	rc::wr32(c.mem, c.esp - 4, 7);
+	for (uint32_t k = 0; k < 0x20; k += 4) rc::wr32(c.mem, bitmap + k, 0);
+	// Whether the bitmap marks `ch`, whose byte of it it leaves in ecx. The
+	// original gets 1 into a register with `push 1; pop r` first.
+	const auto marked = [&](uint8_t ch) {
+		rc::wr32(c.mem, c.esp - 4, 1);
+		c.ecx = rc::rd8(c.mem, bitmap + ch / 8);
+		return c.ecx >> ch % 8 & 1;
+	};
+	uint8_t ch;
+	do {
+		ch = rc::rd8(c.mem, c.esi++);
+		rc::wr8(c.mem, bitmap + ch / 8, rc::rd8(c.mem, bitmap + ch / 8) | 1 << ch % 8);
+	} while (ch);
+	c.edx = string ? string : rc::rd32(c.mem, ptd + token);
+	while (marked(ch = rc::rd8(c.mem, c.edx)) && ch) ++c.edx;
+	const uint32_t start = c.edx;
+	for (; (ch = rc::rd8(c.mem, c.edx)); ++c.edx) {
+		if (marked(ch)) {
+			rc::wr8(c.mem, c.edx++, 0);
+			break;
+		}
+	}
+	rc::wr32(c.mem, ptd + token, c.edx);
+	c.ebx = ebx;
+	c.esi = esi;
+	c.edi = edi;
+	c.ebp = ebp;
+	c.esp = esp;
+	return start == c.edx ? 0 : start;
 }

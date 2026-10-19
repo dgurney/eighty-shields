@@ -23,8 +23,9 @@
 #   thread      the fields of the C runtime's per-thread data block that the
 #               tester sets, as { <byte offset> = "<kind>" }
 #   frame       true for a function that keeps the original's frame and
-#               scratch registers (civ3::push in override.h): the tester
-#               compares them too, but for return addresses
+#               scratch registers (civ3::push in override.h), as every one
+#               does: the tester compares them too, return addresses as
+#               the game's
 #   recompiled  true for a recompiled function that hand-written ones call
 #               (CIV3_RECOMPILED): it keeps its body, under the name
 #               `civ3_<name>`, and has no args, returns, globals or thread
@@ -394,11 +395,13 @@ frame = true
 steam = 0x006696a0
 gog = 0x0064ae80
 args = ["string", "similar-string", "count"]
+frame = true
 
 [strrchr]
 steam = 0x00668be0
 gog = 0x0064a3c0
 args = ["string", "byte"]
+frame = true
 
 [strcmp]
 steam = 0x0066b9f0
@@ -410,6 +413,7 @@ frame = true
 steam = 0x0066b940
 gog = 0x0064cb50
 args = ["string", "byte", "count"]
+frame = true
 
 # memcpy and memmove are the same code, which copies backwards over an
 # overlapping destination above its source.
@@ -469,6 +473,7 @@ steam = 0x00669ff0
 gog = 0x0064b920
 args = ["int64", "divisor64"]
 returns = "edx:eax"
+frame = true
 
 [_aulldiv]
 steam = 0x00670c70
@@ -482,18 +487,21 @@ steam = 0x00670ce0
 gog = 0x00652ee0
 args = ["int64", "divisor64"]
 returns = "edx:eax"
+frame = true
 
 [_allshl]
 steam = 0x0066a790
 gog = 0x0064c0c0
 args = ["edx:eax=int64", "ecx=shift64"]
 returns = "edx:eax"
+frame = true
 
 [_aullshr]
 steam = 0x0066a770
 gog = 0x0064c0a0
 args = ["edx:eax=int64", "ecx=shift64"]
 returns = "edx:eax"
+frame = true
 
 [srand]
 steam = 0x00668a0a
@@ -513,48 +521,56 @@ steam = 0x00668da3
 gog = 0x0064a583
 args = ["char"]
 globals = { __lc_handle = "image" }
+frame = true
 
 [_toupper_lk]
 steam = 0x00668e12
 gog = 0x0064a5f2
 args = ["char"]
 globals = { __lc_handle = "image" }
+frame = true
 
 [tolower]
 steam = 0x00668ede
 gog = 0x0064a6be
 args = ["char"]
 globals = { __lc_handle = "image" }
+frame = true
 
 [_tolower_lk]
 steam = 0x00668f4d
 gog = 0x0064a72d
 args = ["char"]
 globals = { __lc_handle = "image" }
+frame = true
 
 [isdigit]
 steam = 0x0066a0d4
 gog = 0x0064ba04
 args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
+frame = true
 
 [isxdigit]
 steam = 0x0066a0fc
 gog = 0x0064ba2c
 args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
+frame = true
 
 [isspace]
 steam = 0x0066a129
 gog = 0x0064ba59
 args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
+frame = true
 
 [isprint]
 steam = 0x0066a151
 gog = 0x0064ba81
 args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
+frame = true
 
 # Ints outside -1 to 255 are characters whose type it asks Windows for.
 [_isctype]
@@ -569,12 +585,14 @@ steam = 0x0066a34d
 gog = 0x0064bc7d
 args = ["string"]
 globals = { __lc_handle = "image" }
+frame = true
 
 [_strnicmp]
 steam = 0x0066bea0
 gog = 0x0064cfc0
 args = ["string", "similar-string", "count"]
 globals = { __lc_handle = "image" }
+frame = true
 
 [_stricmp]
 steam = 0x0066bd20
@@ -587,17 +605,20 @@ frame = true
 steam = 0x0066ba80
 gog = 0x0064cc00
 args = ["string", "string"]
+frame = true
 
 [wcslen]
 steam = 0x00669fcd
 gog = 0x0064b8f4
 args = ["wide-string"]
+frame = true
 
 [strtok]
 steam = 0x0066bfa1
 gog = 0x0064d1f5
 args = ["string-or-null", "string"]
 thread = { 0x18 = "string" }
+frame = true
 
 # Conversions.
 
@@ -606,17 +627,20 @@ steam = 0x0066adbb
 gog = 0x0064c702
 args = ["number", "pointer-or-null", "base", "enum:16"]
 globals = { _pctype = "image:-2:0x202", __lc_handle = "image" }
+frame = true
 
 [strtoul]
 steam = 0x0066afc0
 gog = 0x0064c907
 args = ["number", "pointer-or-null", "base"]
 globals = { _pctype = "image:-2:0x202", __lc_handle = "image" }
+frame = true
 
 [_ultoa]
 steam = 0x0066b060
 gog = 0x0064c9a7
 args = ["int32", "buffer:33", "radix"]
+frame = true
 
 [_itoa]
 steam = 0x0066afd7
@@ -645,10 +669,12 @@ steam = 0x006699ce
 args = ["number"]
 returns = "edx:eax"
 globals = { _pctype = "image:-2:0x202" }
+frame = true
 
 [abs]
 steam = 0x0066b1fa
 args = ["int32"]
+frame = true
 
 # qsort and its helpers.
 
@@ -656,16 +682,19 @@ args = ["int32"]
 steam = 0x0066a17f
 gog = 0x0064baaf
 args = ["array", "elements", "element-size", "callback:compare"]
+frame = true
 
 [shortsort]
 steam = 0x0066a2d3
 gog = 0x0064bc03
 args = ["array", "last-element", "element-size", "callback:compare"]
+frame = true
 
 [swap]
 steam = 0x0066a321
 gog = 0x0064bc51
 args = ["element", "element", "element-size"]
+frame = true
 
 # Helpers the compiler calls on its own (civ3/crt/helpers.cpp): the
 # iterators over arrays of objects, the stack probe and the handler of pure
@@ -1782,6 +1811,7 @@ frame = true
 steam = 0x004282f0
 gog = 0x00426710
 args = ["int32", "int32", "int32"]
+frame = true
 
 # The network layer's predicates (docs/re/multiplayer.md). Most callers reach
 # is_multiplayer and is_multiplayer_host through a function of the game's
@@ -1793,17 +1823,20 @@ args = ["int32", "int32", "int32"]
 steam = 0x0049f9f0
 gog = 0x00499fe0
 globals = { multiplayer_state = "enum:7" }
+frame = true
 
 [is_multiplayer_host]
 steam = 0x0049f9d0
 gog = 0x00499fc0
 globals = { multiplayer_state = "enum:7" }
+frame = true
 
 # Calls is_multiplayer.
 [is_single_player]
 steam = 0x0047e9c0
 gog = 0x0047b540
 globals = { multiplayer_state = "enum:7" }
+frame = true
 
 # The game's own random number generator (docs/re/rand.md). Steam's are
 # compiled without optimisation and GOG's with it; GOG's compiler inlined the

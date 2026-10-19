@@ -59,11 +59,12 @@ inline uint32_t addr(const rc::Cpu& c, const void* p) {
 // The original's pushes and pops. What a function leaves below its esp is
 // dead, but game code that runs on the same stack later can read it (an
 // uninitialised local, or a local that `push ecx` reserves), so a
-// hand-written function that calls others keeps the original's frame: its
-// saved registers and arguments at the same depths, the return addresses its
-// calls push, and the registers its callees see (they push them too) and it
-// leaves in ecx and edx. The tester compares that frame (`frame = true` in
-// overrides.toml), but for the return addresses.
+// hand-written function keeps the original's frame: its saved registers and
+// arguments at the same depths, the return addresses its calls push, and the
+// registers its callees see (they push them too) and it leaves in ecx and
+// edx. The tester compares that frame (`frame = true` in overrides.toml),
+// its return addresses as the game's that its copies of the originals stand
+// for.
 inline void push(rc::Cpu& c, uint32_t v) {
 	c.esp -= 4;
 	rc::wr32(c.mem, c.esp, v);

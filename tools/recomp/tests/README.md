@@ -170,7 +170,8 @@ unsigned compares, predicates of a global true or false in one state too
 many or reading it as a byte or a word, imports called in another order, a
 block another thread's lock made unneeded not freed, the last error lost, a
 failed TLS index kept out of its global, a frame without its saved ebp and
-another ecx on return, swapped rounding modes, 64-bit precision, x87
+another ecx on return, a call's return address pushed as the call's own
+address, swapped rounding modes, 64-bit precision, x87
 condition codes not set, x87 exception flags not cleared, OS handle 0 taken
 for a handle, the blanks after the program's name kept, a host strlen's ecx
 and edx, an action table searched past its end, constructors run before
@@ -290,9 +291,14 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   with (spec line `B`), nor ecx, edx otherwise or the flags. An entry with
   `frame = true` keeps the original's frame and scratch registers
   (`docs/ARCHITECTURE.md`, "Hand-written functions"): its tests compare the
-  frame and ecx and edx too, but not the dwords of the frame where the
-  original left a code address (`B ... frame`), its return addresses, which
-  the hand-written function pushes as the game's. Where the code uses the
+  frame and ecx and edx too (`B ... frame`). The hand-written function
+  pushes the game's return addresses, where the copies of the originals
+  push their own, so the spec gives the copies' places and the game
+  addresses they stand for (`O` lines), and a dword of the frame that
+  differs is the same where the reference holds a copy's address and the
+  lifted code the game address it stands for, in the bytes of it that
+  neither side has overwritten since (a text buffer's bytes written over a
+  return address). Where the code uses the
   x87, the states start with a few registers in use, as in `funcs`, and the
   x87 stack, control word and condition codes C0, C2 and C3 are compared
   too; where the original clears the exception flags (`fnclex` in

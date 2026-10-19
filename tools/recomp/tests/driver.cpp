@@ -19,7 +19,8 @@
 //   C <mask>                                              x87 status word bits to compare
 //   Y <addr> <slot>                                       a whole function's return address, and where the call pushes it
 //   B <lo> <hi> [frame]                                   memory in [lo, hi) is not compared (a returned function's dead frame),
-//                                                         or with `frame` only where the reference holds a code address
+//                                                         or with `frame` compared, return addresses as the game's (O)
+//   O <base> <size> <game>                                code in [base, base + size] is a copy of the game's at <game>
 //   M <blocks> <seconds>                                  the test's own limits (kUnicornBlocks, kLiftedSeconds)
 //   A <kinds> <fsw bits>                                  differences allowed as known (tests/known.py)
 //   P <st> <mode> <ulps>                                  tolerance on ST(st) after the run (Tol)
@@ -46,6 +47,7 @@
 #include <unicorn/unicorn.h>
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cfloat>
 #include <cmath>
@@ -167,7 +169,8 @@ struct Test {
 	uint32_t gpr_mask[8] = {~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u};
 	uint32_t ret_addr = 0, ret_slot = 0; // Y line
 	uint32_t dead_lo = 0, dead_hi = 0;   // B line
-	bool dead_frame = false;             // B line: only its return addresses are not compared
+	bool dead_frame = false;             // B line: compared, return addresses as the game's
+	std::vector<std::array<uint32_t, 3>> copies; // O lines: {base, size, game address}
 	std::vector<State> states;
 	size_t reserve = SIZE_MAX; // index of the first reserve state
 	uint64_t max_blocks = kUnicornBlocks; // M line
@@ -778,6 +781,28 @@ bool mem_within(const MemTol& m, uint32_t lv, uint32_t uv) {
 	return std::isfinite(l) && std::isfinite(r) && std::fabs(l - r) <= m.n * ulp(r, 24, -149);
 }
 
+// Whether a dword of a dead frame that differs holds the same return address
+// on both sides: in the reference the address in a copy of a game function
+// (O lines), in the lifted code the game's address that it stands for, which
+// a hand-written function pushes (override.h, civ3::call). Byte writes may
+// have overwritten some of its bytes on both sides since, so only the bytes
+// that differ have to be the address's; the top one always differs, as the
+// copies are at CODE_BASE and the game's code below 0x01000000. A return
+// address can be one past a copy's last byte (a call that never returns).
+bool same_return_address(const Test& t, uint32_t lv, uint32_t uv) {
+	uint32_t differ = 0;
+	for (uint32_t k = 0; k < 4; ++k)
+		if ((lv ^ uv) >> 8 * k & 0xFF) differ |= 0xFFu << 8 * k;
+	if (!(differ & 0xFF000000u)) return false;
+	for (const auto& [base, size, game] : t.copies) {
+		if (uv - base <= size && game + (uv - base) == lv) return true;
+		if (differ == ~0u) continue;
+		for (uint32_t a = base; a - base <= size; ++a)
+			if (!((a ^ uv) & differ) && !((game + (a - base) ^ lv) & differ)) return true;
+	}
+	return false;
+}
+
 // Appends the differences between the lifted (l) and the reference (u)
 // final state to `out`; returns whether any of them is not allowed by
 // `allow` (nullptr: none is).
@@ -833,10 +858,7 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 		for (uint32_t w = base; w < base + size; w += 4) {
 			uint32_t lv = rc::rd32(g_lmem, w), uv = rc::rd32(g_umem, w);
 			if (lv == uv || in_mem_tol(w)) continue;
-			// A hand-written function's calls push other return addresses
-			// than the copy of the original (override.h, civ3::call), which
-			// point into the code.
-			if (w >= t.dead_lo && w < t.dead_hi && (!t.dead_frame || uv - g_code_base < g_code.size())) continue;
+			if (w >= t.dead_lo && w < t.dead_hi && (!t.dead_frame || same_return_address(t, lv, uv))) continue;
 			for (const auto& [ma, mask] : t.masks)
 				if (ma == w) lv &= mask, uv &= mask;
 			const StoreBytes sb = store_bytes(w);
@@ -1140,6 +1162,11 @@ int main(int argc, char** argv) {
 			t.dead_lo = static_cast<uint32_t>(hx(lo));
 			t.dead_hi = static_cast<uint32_t>(hx(hi));
 			t.dead_frame = frame == "frame";
+		} else if (tag == "O") {
+			std::string base, size, game;
+			ls >> base >> size >> game;
+			t.copies.push_back({static_cast<uint32_t>(hx(base)), static_cast<uint32_t>(hx(size)),
+			                    static_cast<uint32_t>(hx(game))});
 		} else if (tag == "C") {
 			std::string m;
 			ls >> m;

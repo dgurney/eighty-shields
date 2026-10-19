@@ -134,6 +134,68 @@ the hand-written functions write the same values:
   partition `loguy` (the larger part on the left) or `lo + width` (on the
   right).
 
+## Frames and registers
+
+What these functions leave below their return address and in ecx and edx,
+on the C locale's path, which the hand-written functions keep
+(`docs/ARCHITECTURE.md`, "Hand-written functions"). Pushes are listed from
+the return address down.
+
+- `toupper` and `tolower` push ebx; `_toupper_lk` ebp, ecx (a local) and
+  ebx; `_tolower_lk` ebp, ecx, ebx, esi and edi. None changes ecx or edx.
+- `isdigit`, `isxdigit`, `isspace` and `isprint` leave `_pctype` in ecx.
+- `strncmp` pushes ebp, edi, esi and ebx and leaves the result in ecx.
+- `strrchr` pushes ebp and edi. Its backward `repne scasb` from the
+  terminator, with a count of the length plus one, leaves the index of the
+  character found in ecx, or 0.
+- `memchr` pushes ebx, and edi once whole dwords remain after the bytes
+  up to alignment. ecx holds the last byte compared xored with the one
+  searched for, or for a dword the bit test of its zero bytes (0 where it
+  has none), or the bytes of one it looked at one by one, xored as it went;
+  edx the position past what it compared.
+- `strcspn` pushes ebp, esi and eight zero dwords, a bitmap of the set's
+  characters (`bts [esp], eax`), which stays. It leaves the set's
+  terminator in edx and the result in ecx.
+- `wcslen` leaves the string in ecx and, once past the first unit, the
+  terminator it read in dx.
+- `_strupr` pushes ebp, ecx twice (two locals, the second of which it
+  clears), esi and edi; it leaves the terminator in edx and the last
+  character, upper-cased, in cl.
+- `_strnicmp` pushes ebp, edi, esi and ebx and leaves the result in ecx;
+  for a count, it loads 0x20 (the case difference) into dh.
+- `strtok` pushes ebp, has a 32-byte bitmap of the delimiters and of the
+  terminator in its frame, pushes ebx, esi and edi, and calls `_getptd`;
+  then `push 8; pop ecx`, `push 7; pop edi` and its loops' `push 1; pop r`
+  leave 1 where that call's return address was. ecx holds the bitmap's byte
+  of the last character it looked up, edx the new position.
+- `strtoxl` pushes ebp, has three locals (the position, the number and the
+  largest number that can take another digit), pushes ebx, esi and edi,
+  and `push 16; pop ecx` leaves 16 below them, where `toupper`'s argument
+  goes for a letter. It keeps the character in bl, the position in esi and
+  the letters' classes (0x103) in edi, which `toupper` and `_errno` see.
+  ecx is the last digit's or letter's value, or `_pctype` if it read none;
+  edx the remainder of 0xFFFFFFFF by the base, or what `_errno` leaves.
+- `_atoi64` reserves a local with `push ecx`, where it keeps the sign's
+  character, and pushes ebx, ebp, esi and edi; it multiplies the total
+  (ebp:ebx) by 10 with `_allmul`. Its last `pop ecx` leaves the sign's
+  character (the first after the white space) in ecx.
+- `_alldiv` pushes edi, esi and ebx and writes the magnitudes of negative
+  operands over them in its argument slots; `_aullrem` pushes ebx. Both
+  leave ecx as `_aulldiv` does (below): the divisor's low dword where its
+  high one is 0, else the high one times the first estimate of the
+  quotient. `_allshl` and `_aullshr` leave cl & 31 in cl for counts from
+  32 to 63.
+- `swap` pushes esi, and ebx when it swaps; it leaves its pointers past the
+  elements in eax and ecx (the elements themselves if `a == b`) and the
+  width less one in edx, with the first element's last byte in dl.
+- `shortsort` pushes ebp and edi, and ebx and esi when there is anything to
+  sort, and keeps the largest element in ebx, the one it compares in esi
+  and the end in edi, which the comparator sees. `pop ecx` after each call
+  of the comparator leaves the slot of its second argument in ecx.
+- `qsort` pushes ebp, has 0xF8 bytes of locals (the stack pointer at
+  `ebp - 4`, `loguy` at `ebp - 8`, the stacks), pushes ebx, esi and edi,
+  and keeps `lo` in ebx, `hi` in esi and `higuy` in edi.
+
 ## qsort
 
 MSVC 6's: a quicksort that swaps the middle element (`lo + size / 2 *

@@ -222,6 +222,10 @@ class Snippet:
     # find in the copy's tables (jumps that index back from a table's
     # address, or skip its first entry).
     switches: dict[str, list[str]] = field(default_factory=dict)
+    # A copy of a game function (gen_funcs.copy_snippet): the game address of
+    # its first byte, the offset of its entry from there and the size of the
+    # copied bytes, which keep their game offsets.
+    copy_of: tuple[int, int, int] | None = None
 
 
 @dataclass(eq=False)
@@ -250,8 +254,9 @@ class Test:
     # Tests with the same key get the same states (by default each test its own).
     state_key: str = ""
     # [lo, hi) of memory not compared: the called function's stack frame,
-    # which is dead after it returns; with `frame`, it is compared but for
-    # its return addresses (gen_overrides).
+    # which is dead after it returns; with `frame`, it is compared, its
+    # return addresses in copies of game functions as the game's
+    # (gen_overrides).
     dead: tuple[int, int] | None = None
     frame: bool = False
     # Whether the test uses the BIG region, and its own limits (Unicorn's
@@ -263,6 +268,20 @@ class Test:
 
     def state_rng(self, seed: int) -> random.Random:
         return random.Random(f"{seed}:{self.state_key or f'{self.suite}:{self.group}:{self.desc}'}")
+
+
+def copies_of(snip: Snippet) -> list[Snippet]:
+    """The copies of game functions among `snip` and its callees, each once."""
+    out, seen, work = [], set(), [snip]
+    while work:
+        s = work.pop()
+        if id(s) in seen:
+            continue
+        seen.add(id(s))
+        if s.copy_of:
+            out.append(s)
+        work += s.deps
+    return sorted(out, key=lambda s: s.entry)
 
 
 def byte_line(data: bytes) -> str:
@@ -557,6 +576,10 @@ class Build:
                     f.write(f"Y {self.symbols[t.ret_label]:x} {ESP0 - T.ESP_SHIFT:x}\n")
                 if t.dead:
                     f.write(f"B {t.dead[0]:x} {t.dead[1]:x}{' frame' if t.frame else ''}\n")
+                if t.frame:
+                    for s in copies_of(t.snip):
+                        lo, entry_off, size = s.copy_of
+                        f.write(f"O {s.entry - entry_off:x} {size:x} {lo:x}\n")
                 if t.known:
                     f.write("".join(line + "\n" for line in spec_lines(t.known.allow)))
                 if t.limits:

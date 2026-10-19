@@ -350,7 +350,7 @@ CIV3_CDECL(_lock_fhandle) {
 	c.esi = rc::rd32(c.mem, c.ebx) + c.edi;
 	if (!rc::rd32(c.mem, c.esi + ioinfo_lockinitflag)) make_lock(c, self + 0x32);
 	c.eax = rc::rd32(c.mem, c.ebx) + c.edi + ioinfo_lock;
-	const uint32_t r = civ3::call_import(c, civ3::imports::EnterCriticalSection, {c.eax}, self + 0x55);
+	const uint32_t r = civ3::call_import(c, civ3::imports::EnterCriticalSection, {c.eax}, self + 0x5b);
 	c.edi = civ3::pop(c);
 	c.esi = civ3::pop(c);
 	c.ebx = civ3::pop(c);
@@ -420,7 +420,7 @@ CIV3_CDECL(_lock_file2) {
 		return r;
 	}
 	c.eax = A(1) + file_lock;
-	return civ3::call_import(c, civ3::imports::EnterCriticalSection, {c.eax}, self + 0x1c);
+	return civ3::call_import(c, civ3::imports::EnterCriticalSection, {c.eax}, self + 0x22);
 }
 
 CIV3_CDECL(_unlock_file2) {
@@ -433,7 +433,7 @@ CIV3_CDECL(_unlock_file2) {
 		return r;
 	}
 	c.eax = A(1) + file_lock;
-	return civ3::call_import(c, civ3::imports::LeaveCriticalSection, {c.eax}, self + 0x1c);
+	return civ3::call_import(c, civ3::imports::LeaveCriticalSection, {c.eax}, self + 0x22);
 }
 
 // _getstream(): a free stream for fopen, locked: the first of __piob's

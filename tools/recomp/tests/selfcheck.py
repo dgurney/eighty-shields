@@ -323,69 +323,6 @@ def check_flag_passing(b: Build) -> int:
     return bad
 
 
-# qsort as the original sorts, for the planted bugs to change.
-QSORT = """CIV3_CDECL(qsort) {
-	const uint32_t num = A(1), width = A(2), comp = A(3);
-	if (num < 2 || width == 0) return c.eax;
-	auto cmp = [&](uint32_t a, uint32_t b) { return static_cast<int32_t>(civ3::call_indirect(c, comp, {a, b})); };
-	auto swap = [&](uint32_t a, uint32_t b) {
-		if (a == b) return a;
-		for (uint32_t k = 0; k < width; ++k) {
-			const uint8_t x = rc::rd8(c.mem, b + k), y = rc::rd8(c.mem, a + k);
-			rc::wr8(c.mem, a + k, x);
-			rc::wr8(c.mem, b + k, y);
-		}
-		return a + width;
-	};
-	uint32_t lostk[30], histk[30], lo = A(0), hi = A(0) + width * (num - 1), eax = 0;
-	int sp = 0;
-	for (;;) {
-		const uint32_t size = (hi - lo) / width + 1;
-		if (size <= 8) {
-			eax = lo;
-			for (uint32_t h = hi; h > lo; h -= width) {
-				uint32_t max = lo;
-				for (uint32_t p = lo + width; p <= h; p += width)
-					if (cmp(p, max) > 0) max = p;
-				eax = swap(max, h);
-			}
-		} else {
-			swap(lo + size / 2 * width, lo);
-			uint32_t l = lo, h = hi + width;
-			for (;;) {
-				do l += width;
-				while (l <= hi && cmp(l, lo) <= 0);
-				do h -= width;
-				while (h > lo && cmp(h, lo) >= 0);
-				if (h < l) break;
-				swap(l, h);
-			}
-			swap(lo, h);
-			if (static_cast<int32_t>(h - 1 - lo) >= static_cast<int32_t>(hi - l)) {
-				if (lo + width < h) lostk[sp] = lo, histk[sp++] = h - width;
-				eax = l;
-				if (l < hi) {
-					lo = l;
-					continue;
-				}
-			} else {
-				if (l < hi) lostk[sp] = l, histk[sp++] = hi;
-				eax = lo + width;
-				if (lo + width < h) {
-					hi = h - width;
-					continue;
-				}
-			}
-		}
-		if (--sp < 0) break;
-		lo = lostk[sp];
-		hi = histk[sp];
-	}
-	rc::wr32(c.mem, c.esp + 4, c.esp - 0x88);
-	rc::wr32(c.mem, c.esp + 8, c.esp - 0x100);
-	return eax;
-}"""
-
 # random_int, with its mask of the limit and its multiplication planted.
 RANDOM_INT = """#include "civ3/view.h"
 CIV3_HAND_WRITTEN(random_step);
@@ -458,8 +395,14 @@ def planted_source(path: str, *changes: tuple[str, str, int]) -> str:
     text changed to `new` in all of its `count` places (both releases' code
     where it is theirs), so that the bug is the planted function's only
     difference."""
-    with open(os.path.join(ROOT, "civ3", path)) as f:
+    full = os.path.join(ROOT, "civ3", path)
+    with open(full) as f:
         src = f.read()
+    # The planted copy is built elsewhere: the headers next to the file by
+    # their full paths.
+    here = os.path.dirname(full)
+    src = re.sub(r'#include "([^"/]+)"', lambda m: f'#include "{os.path.join(here, m[1])}"'
+                 if os.path.exists(os.path.join(here, m[1])) else m[0], src)
     for old, new, count in changes:
         if src.count(old) != count:
             raise RuntimeError(f"civ3/{path} has {src.count(old)} of {old!r}, not {count}")
@@ -517,29 +460,26 @@ PLANTED_OVERRIDES = [
 			}
 	}
 }"""),
-    ("strncmp", "compares the bytes as signed", """CIV3_CDECL(strncmp) {
-	const signed char* a = civ3::ptr<signed char>(c, A(0));
+    ("strncmp", "compares the bytes as signed", planted_crt("string.cpp", (
+        "c.ecx = sign(std::strncmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)), A(2)));",
+        """const signed char* a = civ3::ptr<signed char>(c, A(0));
 	const signed char* b = civ3::ptr<signed char>(c, A(1));
+	c.ecx = 0;
 	for (uint32_t k = 0; k < A(2); ++k)
-		if (a[k] != b[k] || !a[k]) return a[k] < b[k] ? 0xFFFFFFFFu : a[k] != b[k];
-	return 0;
-}"""),
+		if (a[k] != b[k] || !a[k]) {
+			c.ecx = sign(a[k] - b[k]);
+			break;
+		}""", 1))),
     ("strcmp", "clobbers esi", """CIV3_CDECL(strcmp) {
 	const int r = std::strcmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)));
 	c.esi = 0;
 	return r < 0 ? 0xFFFFFFFFu : r > 0;
 }"""),
-    ("_alldiv", "pops no arguments", """CIV3_STDCALL64(_alldiv, 0) {
-	const int64_t a = static_cast<int64_t>(A64(0)), b = static_cast<int64_t>(A64(2));
-	if (b == 0) civ3::divide_error(c, "_alldiv");
-	return b == -1 ? 0 - static_cast<uint64_t>(a) : static_cast<uint64_t>(a / b);
-}"""),
+    ("_alldiv", "pops no arguments", planted_crt("int64.cpp", ("CIV3_STDCALL64(_alldiv, 4)",
+                                                              "CIV3_STDCALL64(_alldiv, 0)", 1))),
     ("_aulldiv", "returns 0 for a zero divisor", """CIV3_STDCALL64(_aulldiv, 4) { return A64(2) ? A64(0) / A64(2) : 0; }"""),
-    ("_allshl", "masks the count to 6 bits", """CIV3_REGISTERS(_allshl) {
-	const uint64_t v = (c.eax | uint64_t{c.edx} << 32) << (c.ecx & 63);
-	c.eax = static_cast<uint32_t>(v);
-	c.edx = static_cast<uint32_t>(v >> 32);
-}"""),
+    ("_allshl", "masks the count to 6 bits", planted_crt("int64.cpp", (
+        "set_regs64(c, n < 64 ? regs64(c) << n : 0);", "set_regs64(c, regs64(c) << (n & 63));", 1))),
     ("rand", "keeps its state in host memory", """CIV3_HAND_WRITTEN(_getptd);
 CIV3_CDECL(rand) {
 	static uint32_t state = 1;
@@ -553,104 +493,35 @@ CIV3_CDECL(srand) {
 	c.ecx = A(0);
 	return A(0);
 }"""),
-    ("tolower", "folds the argument's low byte", """CIV3_CDECL(tolower) {
-	const uint8_t v = static_cast<uint8_t>(A(0));
-	return v >= 'A' && v <= 'Z' ? A(0) + 0x20 : A(0);
-}"""),
-    ("_strnicmp", "compares the bytes as signed", """CIV3_CDECL(_strnicmp) {
-	const signed char* a = civ3::ptr<signed char>(c, A(0));
-	const signed char* b = civ3::ptr<signed char>(c, A(1));
-	for (uint32_t k = 0; k < A(2); ++k) {
-		const int x = a[k] >= 'A' && a[k] <= 'Z' ? a[k] + 0x20 : a[k];
-		const int y = b[k] >= 'A' && b[k] <= 'Z' ? b[k] + 0x20 : b[k];
-		if (x != y) return x < y ? 0xFFFFFFFFu : 1;
-		if (!x) break;
-	}
-	return 0;
-}"""),
-    ("_strnicmp", "folds the letters to upper case", """CIV3_CDECL(_strnicmp) {
-	const uint8_t* a = civ3::ptr<uint8_t>(c, A(0));
-	const uint8_t* b = civ3::ptr<uint8_t>(c, A(1));
-	for (uint32_t k = 0; k < A(2); ++k) {
-		const uint32_t x = a[k] >= 'a' && a[k] <= 'z' ? a[k] - 0x20 : a[k];
-		const uint32_t y = b[k] >= 'a' && b[k] <= 'z' ? b[k] - 0x20 : b[k];
-		if (x != y) return x < y ? 0xFFFFFFFFu : 1;
-		if (!x) break;
-	}
-	return 0;
-}"""),
-    ("_toupper_lk", "folds the argument's low byte", """CIV3_CDECL(_toupper_lk) {
-	const uint8_t v = static_cast<uint8_t>(A(0));
-	return v >= 'a' && v <= 'z' ? A(0) - 0x20 : A(0);
-}"""),
-    ("isspace", "reads the table's high byte", """CIV3_CDECL(isspace) {
-	return rc::rd8(c.mem, rc::rd32(c.mem, civ3::globals::_pctype) + 2 * A(0) + 1) & 8;
-}"""),
-    ("strtok", "keeps its position in host memory", """CIV3_HAND_WRITTEN(_getptd);
-static uint32_t next;
-CIV3_CDECL(strtok) {
-	const uint32_t ptd = civ3::call(c, civ3__getptd);
-	const uint8_t* delims = civ3::ptr<uint8_t>(c, A(1));
-	rc::wr32(c.mem, c.esp + 8, ptd);
-	uint8_t* p = civ3::ptr<uint8_t>(c, A(0) ? A(0) : next);
-	p += std::strspn(reinterpret_cast<char*>(p), reinterpret_cast<const char*>(delims));
-	uint8_t* start = p;
-	p += std::strcspn(reinterpret_cast<char*>(p), reinterpret_cast<const char*>(delims));
-	if (*p) *p++ = 0;
-	next = civ3::addr(c, p);
-	return p == start ? 0 : civ3::addr(c, start);
-}"""),
-    ("strtoul", "saturates without setting errno", """CIV3_CDECL(strtoul) {
-	uint32_t p = A(0);
-	auto ch = [&] { return rc::rd8(c.mem, p); };
-	while (rc::rd8(c.mem, rc::rd32(c.mem, civ3::globals::_pctype) + 2 * ch()) & 8) ++p;
-	const bool neg = ch() == '-';
-	if (neg || ch() == '+') ++p;
-	uint32_t base = A(2);
-	if (static_cast<int32_t>(base) < 0 || base == 1 || static_cast<int32_t>(base) > 36) {
-		if (A(1)) rc::wr32(c.mem, A(1), A(0));
-		return 0;
-	}
-	const bool x = (rc::rd8(c.mem, p + 1) | 0x20) == 'x';
-	if (base == 0) base = ch() != '0' ? 10 : x ? 16 : 8;
-	if (base == 16 && ch() == '0' && x) p += 2;
-	uint64_t n = 0;
-	bool any = false;
-	for (;; ++p) {
-		const uint8_t d = ch();
-		const uint32_t v = d >= '0' && d <= '9' ? d - '0' : (d | 0x20) >= 'a' && (d | 0x20) <= 'z' ? (d | 0x20) - 'a' + 10 : 99;
-		if (v >= base) break;
-		any = true;
-		n = n * base + v;
-		if (n > 0xFFFFFFFFu) n = 0x1FFFFFFFFull;
-	}
-	if (A(1)) rc::wr32(c.mem, A(1), any ? p : A(0));
-	const uint32_t r = n > 0xFFFFFFFFu ? 0xFFFFFFFFu : static_cast<uint32_t>(n);
-	return neg ? 0 - r : r;
-}"""),
-    ("qsort", "compares the pivot with the element, not the element with the pivot",
-     QSORT.replace("cmp(l, lo) <= 0", "cmp(lo, l) >= 0")),
-    ("qsort", "compares the parts' sizes as unsigned",
-     QSORT.replace("static_cast<int32_t>(h - 1 - lo) >= static_cast<int32_t>(hi - l)", "h - 1 - lo >= hi - l")),
-    ("shortsort", "leaves its argument slot of hi alone", """CIV3_CDECL(shortsort) {
-	const uint32_t lo = A(0), width = A(2), comp = A(3);
-	uint32_t eax = lo;
-	for (uint32_t hi = A(1); hi > lo; hi -= width) {
-		uint32_t max = lo;
-		for (uint32_t p = lo + width; p <= hi; p += width)
-			if (static_cast<int32_t>(civ3::call_indirect(c, comp, {p, max})) > 0) max = p;
-		eax = max;
-		if (max != hi) {
-			for (uint32_t k = 0; k < width; ++k) {
-				const uint8_t x = rc::rd8(c.mem, hi + k), y = rc::rd8(c.mem, max + k);
-				rc::wr8(c.mem, max + k, x);
-				rc::wr8(c.mem, hi + k, y);
-			}
-			eax = max + width;
-		}
-	}
-	return eax;
-}"""),
+    ("tolower", "folds the argument's low byte", planted_crt("ctype.cpp", (
+        "pushed(c, {c.ebx});\n\treturn to_lower(A(0));",
+        "pushed(c, {c.ebx});\n\treturn to_lower(A(0) & 0xFF) + (A(0) & ~0xFFu);", 1))),
+    ("_strnicmp", "compares the bytes as signed", planted_crt("string.cpp", (
+        "c.ecx = x < y ? 0xFFFFFFFFu : 1;",
+        "c.ecx = static_cast<int8_t>(x) < static_cast<int8_t>(y) ? 0xFFFFFFFFu : 1;", 1))),
+    ("_strnicmp", "folds the letters to upper case", planted_crt("string.cpp", (
+        "civ3::crt::to_lower(a[k]), y = civ3::crt::to_lower(b[k]);",
+        "civ3::crt::to_upper(a[k]), y = civ3::crt::to_upper(b[k]);", 1))),
+    ("_toupper_lk", "folds the argument's low byte", planted_crt("ctype.cpp", (
+        "pushed(c, {c.ebp, c.ecx, c.ebx});\n\treturn to_upper(A(0));",
+        "pushed(c, {c.ebp, c.ecx, c.ebx});\n\treturn to_upper(A(0) & 0xFF) + (A(0) & ~0xFFu);", 1))),
+    ("isspace", "reads the table's high byte", planted_crt("ctype.cpp", (
+        "return ctype_byte(c, A(0)) & space;",
+        "return rc::rd8(c.mem, rc::rd32(c.mem, civ3::globals::_pctype) + 2 * A(0) + 1) & space;", 1))),
+    ("strtok", "keeps its position in host memory", planted_crt(
+        "string.cpp", ("constexpr uint32_t token = 0x18;", "constexpr uint32_t token = 0x18;\nuint32_t next;", 1),
+        ("c.edx = string ? string : rc::rd32(c.mem, ptd + token);", "c.edx = string ? string : next;", 1),
+        ("rc::wr32(c.mem, ptd + token, c.edx);", "next = c.edx;", 1))),
+    ("strtoul", "saturates without setting errno", planted_crt("convert.cpp", (
+        "wr(civ3::call(c, civ3__errno, {}, self + 0x1b7), erange);", "", 1))),
+    ("qsort", "compares the pivot with the element, not the element with the pivot", planted_crt("qsort.cpp", (
+        "compare(c, rd(c, comp), c.eax, c.ebx, self + 0xa8) <= 0",
+        "compare(c, rd(c, comp), c.ebx, c.eax, self + 0xa8) >= 0", 1))),
+    ("qsort", "compares the parts' sizes as unsigned", planted_crt("qsort.cpp", (
+        "if (static_cast<int32_t>(c.ecx) >= static_cast<int32_t>(c.edx)) {", "if (c.ecx >= c.edx) {", 1))),
+    ("shortsort", "leaves its argument slot of hi alone", planted_crt(
+        "qsort.cpp", ("wr(c, first, c.eax);", "const uint32_t lo_width = c.eax;", 1),
+        ("for (c.esi = rd(c, first);", "for (c.esi = lo_width;", 1))),
     ("_mtinitlocks", "initializes the heap lock before the exit lock", """CIV3_CDECL(_mtinitlocks) {
 	civ3::push(c, c.esi);
 	c.esi = rc::rd32(c.mem, civ3::imports::InitializeCriticalSection);
@@ -945,11 +816,9 @@ CIV3_CDECL(_cinit) {
 	return r;
 }"""),
     # Game code, whose global the tests give every state (enum:7).
-    ("clamp_int", "compares unsigned", """CIV3_CDECL(clamp_int) {
-	const uint32_t value = A(0), low = A(1), high = A(2);
-	if (high < low || value < low) return low;
-	return value > high ? high : value;
-}"""),
+    ("clamp_int", "compares unsigned", planted_source(os.path.join("game", "clamp.cpp"), (
+        """const auto value = static_cast<int32_t>(A(0)), low = static_cast<int32_t>(A(1)),
+	           high = static_cast<int32_t>(A(2));""", "const uint32_t value = A(0), low = A(1), high = A(2);", 1))),
     ("is_multiplayer", "is true while closing", """CIV3_CDECL(is_multiplayer) {
 	const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
 	return s == 4 || s == 5 || s == 6;
@@ -966,10 +835,14 @@ CIV3_CDECL(_cinit) {
 	const uint16_t s = static_cast<uint16_t>(rc::rd32(c.mem, civ3::globals::multiplayer_state));
 	return s == 4 || s == 2;
 }"""),
-    ("is_single_player", "is false while hosting", """CIV3_CDECL(is_single_player) {
+    ("is_single_player", "is false while hosting", """CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_CDECL(is_single_player) {
 	const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
+	civ3::call(c, civ3_is_multiplayer, {}, civ3::entries::is_single_player + 0x5);
 	return s != 4 && s != 5 && s != 2;
 }"""),
+    ("is_single_player", "pushes the address of its call as the return address", planted_source(
+        os.path.join("net", "multiplayer.cpp"), ("civ3::entries::is_single_player + 0x5", "civ3::entries::is_single_player", 1))),
     # The test-only ones (tests/overrides), which the call log catches.
     ("_callnewh", "passes the handler another size", """CIV3_CDECL(_callnewh) {
 	const uint32_t handler = rc::rd32(c.mem, civ3::globals::_pnhHeap);
@@ -1139,6 +1012,8 @@ CIV3_THISCALL(map_in_bounds, 2) {
     ("_chkstk", "returns with esp four bytes too high", planted_crt(
         "helpers.cpp", ("\tc.esp += 4; // its ret", "\tc.esp += 8; // its ret", 1))),
     # The DCL's (the dcl test, with the edge cases only).
+    ("_lock_fhandle", "pushes the address of its call to EnterCriticalSection as the return address", planted_crt(
+        "osfhandle.cpp", ("self + 0x5b", "self + 0x55", 1))),
     ("crc32", "inverts the CRC before", planted_dcl(
         ("uint32_t crc = rd32(c, A(2));", "uint32_t crc = ~rd32(c, A(2));", 1))),
     ("implode", "extends repetitions longer than 11 bytes, not 10", planted_dcl(
@@ -1216,11 +1091,12 @@ def check_override_bugs(b: Build) -> int:
 
     def apart(a: tuple[str, str, str], b: tuple[str, str, str]) -> bool:
         # Neither calls the other, whose bug would show in its test too, nor
-        # defines it (a planted copy of a whole file, CIV3_*(name)); nor are
-        # both whole files, whose own names may be the same.
+        # defines it (a planted copy of a whole file, CIV3_*(name) or
+        # CIV3_*(name, nargs)); nor are both whole files, whose own names may
+        # be the same.
         whole = ("namespace {" in a[2]) + ("namespace {" in b[2])
         return a[0] != b[0] and whole < 2 and not any(f"{p}{x[0]}{q}" in y[2] for x, y in ((a, b), (b, a))
-                                        for p, q in (("civ3_", ""), ("(", ")")))
+                                        for p, q in (("civ3_", ""), ("(", ")"), ("(", ",")))
 
     for planted in planted_bugs:
         r = next((r for r in rounds if all(apart(planted, p) for p in r)), None)

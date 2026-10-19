@@ -358,6 +358,7 @@ def copy_snippet(exe: str, va: int, info, prefix: str = "G", callees: str = "G")
     s.name = name
     s.switches = {f"{name}_j{off:x}": [f"{name}_c{t - lo:x}" for t in dict.fromkeys(entries) if t is not None]
                   for off, entries in tables.items()}
+    s.copy_of = (lo, entry_off, len(raw))
     return s
 
 

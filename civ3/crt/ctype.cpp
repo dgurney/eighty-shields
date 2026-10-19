@@ -4,6 +4,11 @@
 // toupper and tolower are _toupper_lk and _tolower_lk between the CRT's
 // locale lock, which only the other path takes. The classification
 // functions return the table's bits, not 0 or 1, as the originals do.
+//
+// Each keeps the original's frame on the C locale's path, for the
+// hand-written functions that call them (override.h, civ3::push): the
+// registers it pushes, and for the classification functions the table's
+// pointer, which they leave in ecx.
 
 #include "c_locale.h"
 
@@ -13,16 +18,54 @@ CIV3_HAND_WRITTEN(__crtGetStringTypeA);
 
 using namespace civ3::crt;
 
-CIV3_CDECL(toupper) { return to_upper(A(0)); }
-CIV3_CDECL(_toupper_lk) { return to_upper(A(0)); }
-CIV3_CDECL(tolower) { return to_lower(A(0)); }
-CIV3_CDECL(_tolower_lk) { return to_lower(A(0)); }
+namespace {
 
-CIV3_CDECL(isdigit) { return ctype_byte(c, A(0)) & digit; }
-CIV3_CDECL(isxdigit) { return ctype_byte(c, A(0)) & hex; }
-CIV3_CDECL(isspace) { return ctype_byte(c, A(0)) & space; }
+// Writes `regs` below the return address, as the original's pushes do.
+void pushed(rc::Cpu& c, std::initializer_list<uint32_t> regs) {
+	uint32_t at = c.esp;
+	for (const uint32_t r : regs) rc::wr32(c.mem, at -= 4, r);
+}
+
+// What the classification functions leave in ecx.
+void ctype_ecx(rc::Cpu& c) { c.ecx = rc::rd32(c.mem, civ3::globals::_pctype); }
+
+} // namespace
+
+CIV3_CDECL(toupper) {
+	pushed(c, {c.ebx});
+	return to_upper(A(0));
+}
+// Its `push ecx` reserves a local.
+CIV3_CDECL(_toupper_lk) {
+	pushed(c, {c.ebp, c.ecx, c.ebx});
+	return to_upper(A(0));
+}
+CIV3_CDECL(tolower) {
+	pushed(c, {c.ebx});
+	return to_lower(A(0));
+}
+CIV3_CDECL(_tolower_lk) {
+	pushed(c, {c.ebp, c.ecx, c.ebx, c.esi, c.edi});
+	return to_lower(A(0));
+}
+
+CIV3_CDECL(isdigit) {
+	ctype_ecx(c);
+	return ctype_byte(c, A(0)) & digit;
+}
+CIV3_CDECL(isxdigit) {
+	ctype_ecx(c);
+	return ctype_byte(c, A(0)) & hex;
+}
+CIV3_CDECL(isspace) {
+	ctype_ecx(c);
+	return ctype_byte(c, A(0)) & space;
+}
 // The printable classes include alpha, whose bit is in the entry's high byte.
-CIV3_CDECL(isprint) { return ctype(c, A(0)) & (blank | punct | alpha | upper | lower | digit); }
+CIV3_CDECL(isprint) {
+	ctype_ecx(c);
+	return ctype(c, A(0)) & (blank | punct | alpha | upper | lower | digit);
+}
 
 // The classes of `c` in `mask`, the whole entry: from the table for -1 to
 // 255. Any other int is not the locale's other path but a character of one

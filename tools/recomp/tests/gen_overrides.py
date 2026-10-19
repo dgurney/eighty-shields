@@ -12,9 +12,12 @@ memory, except the called function's frame below the esp it returns with,
 which is dead (the original's pushes and the arguments a `ret n` pops; the
 game's state hashes leave stacks out too). ecx, edx otherwise and the flags
 are scratch. An override with `frame = true` keeps the original's frame and
-scratch registers (civ3::push in override.h): its tests compare them too,
-but for the dwords of the frame where the original left a code address,
-its return addresses, which the hand-written side pushes as the game's.
+scratch registers (civ3::push in override.h): its tests compare them too.
+The hand-written side pushes the game's return addresses, where the copies
+of the originals push their own, so a dword of the frame that differs is
+the same if it holds the game address that the copy's address stands for
+(harness.copies_of, the driver's `O` lines), but for bytes that both sides
+have overwritten since.
 There are no demand pages: an access outside the fixed regions faults, as
 unmapped memory does in the game, so a hand-written function that reads
 past the end of the data region where the original does not fails.
@@ -2695,7 +2698,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     relocated = Relocation(img, {a: gnames.sizes.get(n, 4) for n, a in gnames.globals.items()})
     globals_at = {n: relocated(a) for n, a in gnames.globals.items()}
     # The hand-written functions' return addresses are the game's: the tests
-    # do not compare them (Test.frame).
+    # compare them as the copies' (Test.frame).
     header = overrides_toml.Names(globals_at, {n: (dll, relocated(a)) for n, (dll, a) in gnames.imports.items()},
                                   entries=gnames.entries)
     # The names of civ3_names.h, which every hand-written function can use,

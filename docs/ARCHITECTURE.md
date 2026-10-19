@@ -259,9 +259,13 @@ sets the registers its callees save (they push them) and what it leaves in
 ecx and edx, such as the argument a `pop ecx` takes off after a cdecl call.
 Without `ret`, `civ3::call` pushes `rc::guest_call`'s return address, for
 functions whose frames do not matter. The offsets are the same in both
-releases for the C runtime's functions, whose code is the same; `frame =
-true` in `overrides.toml` makes the tester compare the frame and ecx and
-edx too, but not the return addresses.
+releases for the C runtime's functions, whose code is the same. Leaf
+functions keep their frames as well, for the hand-written functions that
+call them and for game code that later reads the stack: they write what
+the original pushes below the return address, and leave ecx and edx as it
+does. `frame = true` in `overrides.toml`, which every override has, makes
+the tester compare the frame and ecx and edx too, the return addresses as
+the game addresses that the copies of the originals stand for.
 
 Game globals have other addresses in the two releases, so they have names
 too: `[globals]` in `civ3/overrides.toml` gives each its address in each
@@ -351,7 +355,7 @@ difference can be bisected against. Every override is checked twice:
 
 The first overrides are the statically linked C runtime's string functions
 and 64-bit arithmetic helpers (`civ3/crt/`), on the host's C library but
-for `strlen`, `strncpy`, `strcmp`, `_allmul` and `_aulldiv` (below). They return what MSVC 6's return: comparisons give -1, 0 or 1, comparing bytes
+for `strlen`, `strncpy`, `strcmp`, `memchr`, `_allmul` and `_aulldiv` (below). They return what MSVC 6's return: comparisons give -1, 0 or 1, comparing bytes
 as unsigned, `strncpy` pads with NULs and copies forwards (for a destination
 below an overlapping source the bytes come out the same; one above it, where
 the original reads what it wrote, is beyond what they promise), and the
@@ -359,10 +363,12 @@ the original reads what it wrote, is beyond what they promise), and the
 (INT64_MIN / -1 is INT64_MIN, as in the original) and trap on a zero
 divisor. The originals read a dword at a time past a terminator but never
 across a page, and so does the host's C library. These leaf functions call
-nothing, and apart from those five and `memset` (below) neither the pushes
-of the original nor the arguments its `ret n` pops are written. Game code that
-reads an uninitialised local could still see the difference; the golden
-master would show it.
+nothing, but they keep the originals' frames: the registers they push,
+the operands `_alldiv` negates in its argument slots (which its `ret 16`
+pops), and the scratch registers their loops leave, which follow from the
+result where the host's functions do the work, and otherwise from the
+originals' loops, which the code then follows (`memchr`, `docs/re/crt.md`,
+"Frames and registers").
 
 The C runtime's `rand` and `srand` call `_getptd`. Their state is in the
 calling thread's data block, which `_getptd` returns (and allocates on the
@@ -412,10 +418,13 @@ what else a caller can see (`docs/re/crt.md`):
   original's order, which decides the order of equal elements. `strtok`
   keeps its position in the thread's data block, like `rand`. `strtoul`
   calls `_errno`, and `_ultoa` the recompiled `xtoa`, by name.
-- Unlike the startup's functions, those that call others (`qsort`,
-  `shortsort`, `strtok`, `strtoxl`, `strtoul` and `_ultoa`) do not keep
-  the original's frame and scratch registers yet (no `frame = true`); the
-  golden master shows no difference from them.
+- Like the startup's functions, those that call others (`qsort`,
+  `shortsort`, `strtok`, `strtoxl`, `strtoul` and `_ultoa`) keep the
+  original's frame and registers, which the game's comparators and the
+  functions they call see: `qsort`, `shortsort`, `strtok`, `strtoxl` and
+  `_atoi64` follow the originals' loops in the registers the originals
+  keep their variables in, and call each other with their return
+  addresses.
 
 The C runtime's other string, memory and number functions (`memcpy`,
 `memmove`, `strcpy`, `strcat`, `strncat`, `strchr`, `strstr`, `_stricmp`,
