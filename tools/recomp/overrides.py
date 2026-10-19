@@ -7,9 +7,10 @@ release (variants.py) and what the tester's overrides suite needs to call it
 body: its name is `<prefix>_<name>`, which direct calls, tail jumps and the
 dispatch table (and so rc::call_indirect) reach, and civ3/ defines it.
 An entry with `recompiled = true` is a recompiled function that hand-written
-code calls: it keeps its body, under the name `<prefix>_<name>`. One that
-never returns (`noreturn = true`, the C runtime's exit) ends what check()
-takes for the code of the functions that call it.
+code calls: it keeps its body, under the name `<prefix>_<name>`. A function
+that never returns (`noreturn = true`, the C runtime's exit), hand-written
+or recompiled, ends what check() takes for the code of the functions that
+call it.
 
 Two tables are not functions: [globals] names game globals, with their
 address in each release (and the size of a table, for the tester), and
@@ -62,7 +63,7 @@ class Override:
     frame: bool = False
     # The x87 precision controls the tester's states start with, a test each.
     precision: tuple[int, ...] = (53,)
-    # A recompiled function that never returns to its caller.
+    # A function that never returns to its caller.
     noreturn: bool = False
     # The tester's dedicated test of it (TESTS), or "" for states of its args.
     test: str = ""
@@ -177,7 +178,7 @@ def load(path: str, release: str) -> dict[int, Override]:
         unknown = set(spec) - {*RELEASES, "recompiled"} - ({"noreturn"} if recompiled else
                                                            {"test", "frame"} if test else
                                                            {"args", "returns", "globals", "thread", "frame",
-                                                            "precision", "test"})
+                                                            "precision", "test", "noreturn"})
         if unknown:
             raise RecompileError(f"{path}: [{name}] has unknown keys {', '.join(sorted(unknown))}")
         if test and test not in TESTS:
@@ -328,8 +329,8 @@ def check(prog: Program, overrides: dict[int, Override]):
     copies of its filters, which _except_handler3 alone calls, stay
     unreachable. A setjmp return is still refused: longjmp reaches it.
 
-    Code past a call to a recompiled function that never returns (exit) is
-    not the function's either: its CFG runs on into what follows, which can
+    Code past a call to a function that never returns (exit) is not the
+    function's either: its CFG runs on into what follows, which can
     be the next function (GOG's arena_alloc), but the original never gets
     there.
 

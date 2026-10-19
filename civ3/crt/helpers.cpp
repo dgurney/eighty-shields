@@ -11,7 +11,7 @@
 
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(_amsg_exit);
+CIV3_HAND_WRITTEN(_amsg_exit);
 
 namespace {
 

@@ -28,9 +28,9 @@
 #   recompiled  true for a recompiled function that hand-written ones call
 #               (CIV3_RECOMPILED): it keeps its body, under the name
 #               `civ3_<name>`, and has no args, returns, globals or thread
-#   noreturn    true for a recompiled function that never returns (exit):
-#               the recompiler does not take the code after a call to it for
-#               the caller's when it checks a hand-written caller
+#   noreturn    true for a function that never returns (exit): the
+#               recompiler does not take the code after a call to it for the
+#               caller's when it checks a hand-written caller
 #   test        the tester's dedicated test that runs it, instead of states
 #               of its args: "dcl" (tools/recomp/tests/dcl.py) or "flc"
 #               (tools/recomp/tests/flc.py); such an entry has no args,
@@ -275,6 +275,48 @@ palette_node_vtable = { gog = 0x006653e0 }
 # sets it, as every run of the game does.
 cpu_sse2 = { gog = 0x00b429ac }
 
+# The C runtime's end (civ3/crt/onexit.cpp, exit.cpp, message.cpp and
+# signal.cpp): the atexit table, a block in the heap, and its end; whether
+# exit has reached ExitProcess (_C_Exit_Done), has started
+# (_C_Termination_Done) and is to return to its caller (_exitflag, a
+# byte); the tables of pre-terminators and terminators that exit runs, with
+# their ends; where runtime errors go (__error_mode: 0 by the kind of
+# program, 1 stderr, 2 a message box), the debugger's hook before a banner
+# (_adbgmsg), and what _amsg_exit ends the process with (_aexit_rtn,
+# _exit); the runtime errors' numbers and texts (_NMSG_TEXT, 18 entries of
+# {number, text}) and the strings of the message box; user32's functions as
+# __crtMessageBoxA finds them; and the actions of the signals that are not
+# exceptions: SIGINT, SIGBREAK, SIGABRT and SIGTERM.
+__onexitbegin = { steam = 0x00cf3158, gog = 0x00cd0b00 }
+__onexitend = { steam = 0x00cf3154, gog = 0x00cd0afc }
+_C_Exit_Done = { steam = 0x00cf1a48, gog = 0x00ccf3e4 }
+_C_Termination_Done = { steam = 0x00cf1a44, gog = 0x00ccf3e0 }
+_exitflag = { steam = 0x00cf1a40, gog = 0x00ccf3dc }
+__xp_a = { steam = 0x0069d3f4, gog = 0x006803e4, size = 8 }
+__xp_z = { steam = 0x0069d3fc, gog = 0x006803ec }
+__xt_a = { steam = 0x0069d400, gog = 0x006803f0, size = 8 }
+__xt_z = { steam = 0x0069d408, gog = 0x006803f8 }
+__error_mode = { steam = 0x00cf1a54, gog = 0x00ccf3f0 }
+_adbgmsg = { steam = 0x00cf1c28, gog = 0x00ccf5d0 }
+_aexit_rtn = { steam = 0x00756cb0, gog = 0x0073a940 }
+rterrs = { steam = 0x007576e8, gog = 0x0073d388, size = 0x90 }
+str_program_name_unknown = { steam = 0x00690848, gog = 0x00673308, size = 23 }
+str_ellipsis = { steam = 0x006a1edc, gog = 0x00684eec, size = 4 }
+str_runtime_error = { steam = 0x0069082c, gog = 0x006732ec, size = 26 }
+str_two_newlines = { steam = 0x00690828, gog = 0x00739b00, size = 3 }
+str_runtime_library = { steam = 0x00690800, gog = 0x006732c4, size = 37 }
+str_user32 = { steam = 0x00690928, gog = 0x006733bc, size = 11 }
+str_MessageBoxA = { steam = 0x0069091c, gog = 0x006733b0, size = 12 }
+str_GetActiveWindow = { steam = 0x0069090c, gog = 0x006733a0, size = 16 }
+str_GetLastActivePopup = { steam = 0x006908f8, gog = 0x0067338c, size = 19 }
+pfnMessageBoxA = { steam = 0x00cf1d80, gog = 0x00ccf728 }
+pfnGetActiveWindow = { steam = 0x00cf1d84, gog = 0x00ccf72c }
+pfnGetLastActivePopup = { steam = 0x00cf1d88, gog = 0x00ccf730 }
+ctrlc_action = { steam = 0x00cf1d8c, gog = 0x00ccf734 }
+ctrlbreak_action = { steam = 0x00cf1d90, gog = 0x00ccf738 }
+abort_action = { steam = 0x00cf1d94, gog = 0x00ccf73c }
+term_action = { steam = 0x00cf1d98, gog = 0x00ccf740 }
+
 [imports]
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
             "GetEnvironmentStrings", "GetEnvironmentStringsW", "GetLastError", "GetModuleFileNameA",
@@ -286,7 +328,8 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "GetFileAttributesA",
             "FlushFileBuffers", "SetFileAttributesA", "CreateDirectoryA", "MoveFileA", "FindFirstFileA",
             "FindNextFileA", "FindClose", "FileTimeToLocalFileTime", "FileTimeToSystemTime",
-            "GetTimeZoneInformation", "GetFileSize"]
+            "GetTimeZoneInformation", "GetFileSize", "ExitProcess", "TerminateProcess", "GetCurrentProcess",
+            "LoadLibraryA", "DeleteCriticalSection"]
 user32 = ["MessageBoxA"]
 
 # Only GOG's exe imports these, for its time().
@@ -1425,6 +1468,150 @@ args = ["string"]
 globals = { __lc_handle = "image" }
 frame = true
 
+# The end: the atexit table, exit and what it runs (civ3/crt/onexit.cpp and
+# exit.cpp), the runtime errors (exit.cpp and message.cpp) and the signals
+# (signal.cpp). The exit lock's entry (0xd) is the lock table's; the
+# lock-table lock (0x11) always has its critical section, as in _lock's
+# tests.
+
+[_initterm]
+steam = 0x006689f0
+gog = 0x0064a1e7
+args = ["function-table", "function-table-end"]
+frame = true
+
+[_lockexit]
+steam = 0x006689de
+gog = 0x0064a1d5
+globals = { _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+frame = true
+
+[_unlockexit]
+steam = 0x006689e7
+gog = 0x0064a1de
+globals = { _locktable = "table:0x30:pointer-or-null" }
+frame = true
+
+[__onexitinit]
+steam = 0x00668ca0
+gog = 0x0064a480
+frame = true
+
+[_onexit]
+steam = 0x00668c10
+gog = 0x0064a3f0
+args = ["int32"]
+globals = { __onexitend = "onexit", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+frame = true
+
+[atexit]
+steam = 0x00668c8e
+gog = 0x0064a46e
+args = ["int32"]
+globals = { __onexitend = "onexit", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+frame = true
+
+# doexit(code, quick, retcaller).
+[doexit]
+steam = 0x00668939
+gog = 0x0064a130
+args = ["int32", "enum:2", "enum:2"]
+globals = { _C_Exit_Done = "enum:2", __onexitend = "onexit", __xp_a = "table:2:callback-or-null:cdecl0", __xt_a = "table:2:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+frame = true
+
+[exit]
+steam = 0x00668917
+gog = 0x0064a10e
+args = ["int32"]
+globals = { _C_Exit_Done = "enum:2", __onexitend = "onexit", __xp_a = "table:2:callback-or-null:cdecl0", __xt_a = "table:2:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+frame = true
+noreturn = true
+
+[_exit]
+steam = 0x00668928
+gog = 0x0064a11f
+args = ["int32"]
+globals = { _C_Exit_Done = "enum:2", __onexitend = "onexit", __xp_a = "table:2:callback-or-null:cdecl0", __xt_a = "table:2:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+frame = true
+noreturn = true
+
+# _exitflag is a byte; the dword the tester sets covers the padding after
+# it. With it set, __endstdio runs _fcloseall, which it jumps to: that is its
+# code (civ3/crt/onexit.cpp).
+[__endstdio]
+steam = 0x0066f2bc
+gog = 0x00651180
+globals = { _exitflag = "enum:2", __pioinfo = "stdio-world" }
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_flushall]
+steam = 0x0066acbd
+gog = 0x0064c5ed
+globals = { __pioinfo = "stdio-world" }
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+# The runtime errors' numbers: every byte, among them the texts' numbers,
+# _RT_CRNL (0xfc) and _RT_BANNER (0xff).
+[_amsg_exit]
+steam = 0x0066b1b1
+gog = 0x0064caf8
+args = ["enum:0x100"]
+globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", _adbgmsg = "callback-or-null:cdecl0", _aexit_rtn = "callback:cdecl1" }
+frame = true
+
+[fast_error_exit]
+steam = 0x0066b1d6
+gog = 0x0064cb1d
+args = ["enum:0x100"]
+globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", _adbgmsg = "callback-or-null:cdecl0" }
+frame = true
+
+[_FF_MSGBANNER]
+steam = 0x0067135d
+gog = 0x0065355d
+globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", _adbgmsg = "callback-or-null:cdecl0" }
+frame = true
+
+[_NMSG_WRITE]
+steam = 0x00671396
+gog = 0x00653596
+args = ["enum:0x100"]
+globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1" }
+frame = true
+
+[__crtMessageBoxA]
+steam = 0x006736e8
+gog = 0x00655638
+args = ["string", "string", "int32"]
+globals = { pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image" }
+frame = true
+
+[siglookup]
+steam = 0x00673a40
+gog = 0x006558c0
+args = ["signal", "xcpt-table"]
+globals = { _XcptActTabCount = "enum:11" }
+frame = true
+
+# The action table keeps the runtime's 10 entries (siglookup's tests vary the
+# count), so that more states find an entry.
+[raise]
+steam = 0x006738be
+gog = 0x0065573e
+args = ["signal"]
+globals = { ctrlc_action = "signal-action", ctrlbreak_action = "signal-action", abort_action = "signal-action", term_action = "signal-action", _Num_FPE = "enum:11", _First_FPE_Indx = "enum:11", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+thread = { 0x50 = "xcpt-table", 0x54 = "int32", 0x58 = "int32" }
+frame = true
+
+[abort]
+steam = 0x00672094
+gog = 0x00653f81
+globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", ctrlc_action = "signal-action", ctrlbreak_action = "signal-action", abort_action = "signal-action", term_action = "signal-action", _Num_FPE = "enum:11", _First_FPE_Indx = "enum:11", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+thread = { 0x50 = "xcpt-table", 0x54 = "int32", 0x58 = "int32" }
+frame = true
+
 # Game code.
 
 # Clamps a signed value to [low, high]; low where high < low.
@@ -1742,7 +1929,8 @@ steam = 0x006687de
 gog = 0x00649e86
 recompiled = true
 
-# The C runtime's allocator and its runtime-error exit.
+# The C runtime's allocator, and the size of a block (_msize), which
+# _onexit grows the atexit table by.
 [calloc]
 steam = 0x006718ac
 gog = 0x00653832
@@ -1758,6 +1946,11 @@ steam = 0x00668816
 gog = 0x00649ebe
 recompiled = true
 
+[_msize]
+steam = 0x0066daf5
+gog = 0x0064f6f0
+recompiled = true
+
 # The code page tables and the lead-byte test.
 [__initmbctable]
 steam = 0x006736cc
@@ -1769,29 +1962,11 @@ steam = 0x006732b2
 gog = 0x00655202
 recompiled = true
 
-# The C initialisers' and constructors' loop, the heap, the error exit
-# before there is a heap, exit, WinMain, and the SEH handler of the
-# runtime's __try blocks.
-[_initterm]
-steam = 0x006689f0
-gog = 0x0064a1e7
-recompiled = true
-
+# The heap, WinMain, and the SEH handler of the runtime's __try blocks.
 [_heap_init]
 steam = 0x0066cec0
 gog = 0x0064e3c5
 recompiled = true
-
-[fast_error_exit]
-steam = 0x0066b1d6
-gog = 0x0064cb1d
-recompiled = true
-
-[exit]
-steam = 0x00668917
-gog = 0x0064a10e
-recompiled = true
-noreturn = true
 
 [WinMain]
 steam = 0x005786f0
@@ -1801,11 +1976,6 @@ recompiled = true
 [_except_handler3]
 steam = 0x0066bc44
 gog = 0x0064d2a4
-recompiled = true
-
-[_amsg_exit]
-steam = 0x0066b1b1
-gog = 0x0064caf8
 recompiled = true
 
 [xtoa]

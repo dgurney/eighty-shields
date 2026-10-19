@@ -500,7 +500,7 @@ def dcl_tests(game: dict, img, places: dict[str, int], sizes: dict[str, int], pr
     own = {}
     for n, va in zip(NAMES, vas):
         own[n] = copy_snippet(EXE, va, infos[va], prefix=f"D_{n}", callees="O")
-        hand_written[own[n].name] = f"civ3_{n}"
+        hand_written[own[n].name] = f"civ3_tested_{n}"
     sides = []
     for who, crc in (("hand-written", own["crc32"].name), ("recompiled", label(EXE, vas[0], "O"))):
         tag = who.replace("-", "_")

@@ -1103,6 +1103,14 @@ CIV3_THISCALL(map_in_bounds, 2) {
                      1))),
     ("_findfirst", "keeps FILE_ATTRIBUTE_NORMAL", planted_crt(
         "fileops.cpp", ("attributes == file_attribute_normal ? 0 : attributes", "attributes", 1))),
+    ("doexit", "skips the last function of the atexit table", planted_crt(
+        "onexit.cpp", ("c.esi = c.ecx - 4;", "c.esi = c.ecx - 8;", 1))),
+    ("_onexit", "grows the atexit table by one entry, not 4", planted_crt(
+        "onexit.cpp", ("civ3__msize, {}, self + 0x2f) + 0x10;", "civ3__msize, {}, self + 0x2f) + 4;", 1))),
+    ("_NMSG_WRITE", "keeps a program name of 60 bytes whole", planted_crt(
+        "message.cpp", ("if (c.eax > max_progname) {", "if (c.eax > max_progname + 1) {", 1))),
+    ("raise", "leaves the FPE code of a SIGFPE it raises", planted_crt(
+        "signal.cpp", ("\t\t\t\trc::wr32(c.mem, c.esi + ptd_tfpecode, fpe_explicitgen);\n", "", 1))),
     ("_unlock_fhandle", "returns 0, not the import's result", """CIV3_CDECL(_unlock_fhandle) {
 	const uint32_t fh = A(0);
 	const uint32_t entries = rc::rd32(c.mem, civ3::globals::__pioinfo + 4 * (static_cast<int32_t>(fh) >> 5));

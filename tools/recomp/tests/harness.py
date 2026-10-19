@@ -422,9 +422,13 @@ class Build:
         test-only ones (tests/overrides), with `names_header` as their
         civ3_names.h (gen_overrides.generate); returns the executable.
         `planted` are sources of hand-written functions with planted bugs
-        (selfcheck.py), which take the place of the others': those are then
-        weak, so that the functions they need from other files are still
-        there."""
+        (selfcheck.py), which take the place of the others'. The others are
+        weak, so that the functions those need from other files are still
+        there, and so that the stub of a hand-written function that ends the
+        process takes its place for its callers (gen_overrides.STUBS); each
+        hand-written function's tests call it as `civ3_tested_<name>`
+        (CIV3_TESTER in civ3/include/civ3/override.h), which only a planted
+        bug's takes the place of."""
         entries = sorted(funcs)
         hand = sorted(self.hand_written.items())
         lifted = {e: self.named.get(e, f"dt_{e:08x}") for e in entries}
@@ -468,9 +472,9 @@ class Build:
             # As the game builds them (CMakeLists.txt), but each function in
             # a section of its own (below).
             hw_flags = ["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-ffunction-sections",
-                        f"-DCIV3_RELEASE_{self.release.upper()}", "-I", os.path.join(self.root, "civ3", "include")] + inc
-            weak = ["-DCIV3_DEFINE=__attribute__((weak))"] if planted else []
-            hw_jobs = [(src, hw_flags + weak) for src in sources]
+                        f"-DCIV3_RELEASE_{self.release.upper()}", "-DCIV3_TESTER", "-I",
+                        os.path.join(self.root, "civ3", "include")] + inc
+            hw_jobs = [(src, hw_flags + ["-DCIV3_DEFINE=__attribute__((weak))"]) for src in sources]
             jobs += [(src, hw_flags) for src in planted]
         with ThreadPoolExecutor(self.jobs) as ex:
             objs = [obj for obj, _ in ex.map(lambda job: self.compile_object(*job), jobs + hw_jobs)]

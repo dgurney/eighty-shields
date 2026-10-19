@@ -10,8 +10,10 @@ file functions, from `fopen`, `fread` and `fwrite` down to the handle table
 (`osfhandle.cpp`, `lowio.cpp`, `stdbuf.cpp` and `stdio.cpp`, issue #37);
 and the file system, directory search and time functions (`fileops.cpp` and
 `time.cpp`, issue #45); the other string, memory and number functions
-(more of `string.cpp`, `ctype.cpp` and `convert.cpp`, issue #32); and the
-helpers the compiler calls on its own (`helpers.cpp`, issue #40). Everything is read from the code of both releases;
+(more of `string.cpp`, `ctype.cpp` and `convert.cpp`, issue #32); the
+helpers the compiler calls on its own (`helpers.cpp`, issue #40); and the
+end: `exit`, the atexit table and the runtime errors (`onexit.cpp`,
+`exit.cpp`, `message.cpp` and `signal.cpp`, issue #41). Everything is read from the code of both releases;
 the two have the same code for all of them (`recomp.match`), at other
 addresses, but for `cvtdate` (below).
 
@@ -760,3 +762,112 @@ are the functions with frames of a page or more, `_chsize_lk` among them.
 
 `_purecall` is `_amsg_exit(_RT_PUREVIRT)` (25, "pure virtual function
 call"), which ends the process; nothing calls it directly.
+
+## The end: exit, atexit and runtime errors
+
+| Function | Steam | GOG |
+|---|---|---|
+| `_initterm` | 0x006689f0 | 0x0064a1e7 |
+| `__onexitinit`, `_onexit`, `atexit` | 0x00668ca0, 0x00668c10, 0x00668c8e | 0x0064a480, 0x0064a3f0, 0x0064a46e |
+| `exit`, `_exit`, `doexit` | 0x00668917, 0x00668928, 0x00668939 | 0x0064a10e, 0x0064a11f, 0x0064a130 |
+| `_lockexit` / `_unlockexit` | 0x006689de / 0x006689e7 | 0x0064a1d5 / 0x0064a1de |
+| `__endstdio` (`_fcloseall`), `_flushall` | 0x0066f2bc (0x00672f5f), 0x0066acbd | 0x00651180 (0x00654eaf), 0x0064c5ed |
+| `_amsg_exit`, `fast_error_exit` | 0x0066b1b1, 0x0066b1d6 | 0x0064caf8, 0x0064cb1d |
+| `_FF_MSGBANNER`, `_NMSG_WRITE`, `__crtMessageBoxA` | 0x0067135d, 0x00671396, 0x006736e8 | 0x0065355d, 0x00653596, 0x00655638 |
+| `abort`, `raise`, `siglookup` | 0x00672094, 0x006738be, 0x00673a40 | 0x00653f81, 0x0065573e, 0x006558c0 |
+| `_msize` (recompiled) | 0x0066daf5 | 0x0064f6f0 |
+
+| Global | Steam | GOG |
+|---|---|---|
+| `__onexitbegin`, `__onexitend` | 0x00cf3158, 0x00cf3154 | 0x00cd0b00, 0x00cd0afc |
+| `_C_Exit_Done`, `_C_Termination_Done`, `_exitflag` (a byte) | 0x00cf1a48, 0x00cf1a44, 0x00cf1a40 | 0x00ccf3e4, 0x00ccf3e0, 0x00ccf3dc |
+| `__xp_a..__xp_z`, `__xt_a..__xt_z` | 0x0069d3f4..0x0069d3fc, 0x0069d400..0x0069d408 | 0x006803e4..0x006803ec, 0x006803f0..0x006803f8 |
+| `__error_mode`, `_adbgmsg`, `_aexit_rtn` | 0x00cf1a54, 0x00cf1c28, 0x00756cb0 | 0x00ccf3f0, 0x00ccf5d0, 0x0073a940 |
+| `_NMSG_TEXT` (`rterrs`, 18 entries) | 0x007576e8 | 0x0073d388 |
+| MessageBoxA, GetActiveWindow, GetLastActivePopup as found | 0x00cf1d80, 0x00cf1d84, 0x00cf1d88 | 0x00ccf728, 0x00ccf72c, 0x00ccf730 |
+| SIGINT's, SIGBREAK's, SIGABRT's and SIGTERM's actions | 0x00cf1d8c, 0x00cf1d90, 0x00cf1d94, 0x00cf1d98 | 0x00ccf734, 0x00ccf738, 0x00ccf73c, 0x00ccf740 |
+
+The C initialisers (`__xi`) are `__onexitinit`, `__inittime`,
+`__initstdio`, `__initmbctable` and one that installs the C++ runtime's
+unhandled-exception filter **[names: guess]**, after a null; `_initterm`
+skips nulls and reads the table's end from its argument slot on each pass.
+The pre-terminators (`__xp`) are a null and `__endstdio`, the terminators
+(`__xt`) a null and the function that puts the previous filter back.
+
+### The atexit table
+
+`__onexitinit` allocates the table, 0x80 bytes (32 entries), before the
+C++ constructors run, and `_amsg_exit(_RT_ONEXIT)` ends the process if it
+cannot. Each constructor of a static object with a destructor registers
+it with `atexit` (229 calls in the game code); `atexit` is 0 or -1 by
+whether `_onexit` returned the function, so registering a null function
+gives -1 too. `_onexit`, under the exit lock (`_EXIT_LOCK1`, 0xd), asks
+`_msize` how large the table's block is and, where it has no room for one
+more entry (the size is below the table's length plus 4), grows it by 16
+bytes with `realloc`: every 4 entries past 32 move the table, and the
+allocation order decides where later blocks land. A failed `realloc`
+leaves the table as it was and returns 0.
+
+### exit
+
+`exit(code)` is `doexit(code, 0, 0)`, `_exit(code)` `doexit(code, 1, 0)`;
+`_cexit` and `_c_exit`, which set `retcaller`, are not linked. Under the
+exit lock, `doexit` terminates the process at once (TerminateProcess of
+GetCurrentProcess) when `_C_Exit_Done` is set, which it sets only just
+before ExitProcess, so only an exit from another thread while the process
+ends sees it. It sets `_C_Termination_Done` and `_exitflag` (`retcaller`),
+and unless `quick` calls the atexit table from its end to its start,
+reading the start again after each call, then the pre-terminators; then the
+terminators, and ExitProcess. Under the HLE ExitProcess is
+`rc::process_exit`, which runs the host's handlers (`rc::at_process_exit`)
+and ends the host process with `std::_Exit`, without unwinding the host
+stack: no code after the call runs, and the hand-written `doexit` traps
+there.
+
+`__endstdio` flushes every stream (`_flushall`, `flsall(FLUSHALL)`) and,
+with `_exitflag`, jumps to `_fcloseall`, which closes every stream from
+the fourth on and frees those beyond `_iob` with their critical sections.
+Nothing else reaches `_fcloseall`, which the function discovery does not
+take for a function of its own: it is `__endstdio`'s code, hand-written as
+part of it with its own entry's return addresses. The game never sets
+`_exitflag`.
+
+### Runtime errors
+
+`_amsg_exit(n)` writes the banner (`_FF_MSGBANNER`) if `__error_mode` is
+`_OUT_TO_STDERR`, then the message (`_NMSG_WRITE`), and calls `_aexit_rtn`
+(`_exit`) with 255; `fast_error_exit`, the entry's error exit before the
+heap and the thread's data exist, calls ExitProcess(255) instead. Where
+messages go is `__error_mode`: stderr for 1, or for 0 (the default) in a
+console program (`__app_type` 1); otherwise a message box. The game is a
+GUI program and nothing sets the mode, so its runtime errors come in a box.
+
+`_NMSG_WRITE` looks the number up in `_NMSG_TEXT`, 18 entries of {number,
+text}; a number that is not there reads the dword after the table as the
+number of a nineteenth (GOG's `_timezone`). On stderr it writes the text
+with WriteFile, and the count written goes to its own argument's slot. In a
+box, but never for `_RT_CRNL`, the message is "Runtime Error!\n\nProgram:
+", the program's path (GetModuleFileNameA, or "<program name unknown>"),
+"\n\n" and the text, with the caption "Microsoft Visual C++ Runtime
+Library" and MB_OK | MB_ICONHAND | MB_SETFOREGROUND | MB_TASKMODAL. A path
+of 60 bytes or more with its NUL is cut to its last 59 after "...", written
+over the path's own bytes. The arguments of the string calls stay on the
+stack until the end. `__crtMessageBoxA` loads user32 with LoadLibraryA and
+finds MessageBoxA, GetActiveWindow and GetLastActivePopup with
+GetProcAddress on its first call, keeping them in globals; the box's owner
+is the active window's last active popup. Without user32 or MessageBoxA it
+returns 0.
+
+### abort and signals
+
+Only the C++ runtime's `terminate` calls `abort` (`_NMSG_WRITE(_RT_ABORT)`,
+`raise(SIGABRT)`, then `_exit(3)`), and nothing else reaches `raise` and
+`siglookup`, so they never run in the game. `raise` takes the actions of
+SIGINT, SIGBREAK, SIGABRT and SIGTERM from globals under the signal lock
+(`_SIGNAL_LOCK`, 1), and those of SIGILL, SIGFPE and SIGSEGV from the
+thread's action table (`siglookup`, by signal); other signals give -1.
+SIG_IGN does nothing, SIG_DFL ends the process with `_exit(3)`, and a
+handler is reset to SIG_DFL (for SIGFPE every floating-point entry of the
+thread's table) and called; for the exceptions with the thread's exception
+pointers cleared around the call, and for SIGFPE with the FPE code set to
+`_FPE_EXPLICITGEN` (0x8c), which the handler gets as its second argument.

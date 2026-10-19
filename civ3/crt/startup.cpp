@@ -11,12 +11,12 @@
 
 CIV3_RECOMPILED(malloc);
 CIV3_RECOMPILED(calloc);
-CIV3_RECOMPILED(_amsg_exit);
-CIV3_RECOMPILED(_initterm);
 CIV3_RECOMPILED(_heap_init);
-CIV3_RECOMPILED(fast_error_exit);
-CIV3_RECOMPILED(exit);
 CIV3_RECOMPILED(WinMain);
+CIV3_HAND_WRITTEN(_amsg_exit);
+CIV3_HAND_WRITTEN(_initterm);
+CIV3_HAND_WRITTEN(fast_error_exit);
+CIV3_HAND_WRITTEN(exit);
 CIV3_HAND_WRITTEN(_allmul);
 CIV3_HAND_WRITTEN(_getptd);
 CIV3_HAND_WRITTEN(xcptlookup);

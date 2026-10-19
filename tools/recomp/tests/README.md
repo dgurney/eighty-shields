@@ -206,6 +206,9 @@ source, a `strncat` that writes no terminator when the count runs out, an
 an array's destructors run from its first element, an array
 iterator that pops no arguments, a stack probe that returns with esp four
 bytes too high,
+an atexit table whose last function is not called, one grown by
+one entry rather than 4, a program name of 60 bytes kept whole in a runtime
+error's message, a SIGFPE raised without its FPE code,
 and in the test-only overrides a callback called with another argument or
 twice, a virtual method called with another `this`, a COM method with its
 arguments swapped and another global read) while their recompiled
@@ -331,7 +334,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   and the time functions' years around 1970 and 2038, months, days,
   daylight flags, offsets, FILETIMEs, struct tms around the changes of
   daylight time, cached transitions of the same year or not, time zones
-  and environments with TZ variables of every form (below); the list is in
+  and environments with TZ variables of every form (below), tables of
+  function pointers (the C runtime's initialisers' and terminators', and
+  its atexit table of none to more than 32 entries), whose callbacks the
+  call log tells apart so that their order shows, signals and their
+  actions, and the runtime errors' table with the strings it points to;
+  the list is in
   `gen_overrides.py`): the first states of each test go through the edge
   cases, the others are random. States in which the original traps
   (#DE on a zero divisor) must trap the same way. A copy holds a
@@ -352,13 +360,23 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   for ints beyond a byte in the C locale too, are what the queue of results
   gives), the locale's comparison `__crtCompareStringA`, whose stub
   compares ASCII letters without case (getenv's question whether a name is
-  TZ), `__wtomb_environ`, which needs Windows' code pages, WinMain, which
+  TZ), `__wtomb_environ`, which needs Windows' code pages, `_msize`, whose
+  heap the stubs' is not, WinMain, which
   is the game, and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
-  stop there as those of a return);
-  hand-written code that calls one of those (`recompiled = true`) calls its
-  stub. The stubs keep one thread's TLS slot, last error and id, and a
+  stop there as those of a return, as do those of ExitProcess and of
+  TerminateProcess of the current process);
+  hand-written code that calls one of those calls its stub. Those that are
+  hand-written (`_amsg_exit` and the three that end the process) are copied
+  for their own tests: the tester builds `civ3/` with weak definitions, so
+  that the stubs take their names (`civ3_<name>`) for the other functions'
+  tests, and each hand-written function's tests call it as
+  `civ3_tested_<name>`, an entry that `override.h`'s macros add for the
+  tester (`CIV3_TESTER`). A copy that ends in a call that does not return
+  (ExitProcess, `_exit`) ends in a jump to itself: the tester's lifter does
+  not know that the call does not return, and would lift on into the
+  padding after the copy. The stubs keep one thread's TLS slot, last error and id, and a
   small heap, which starts again at its start when it is full (so that
   `_ioinit` can allocate the blocks of 0x800 handles), and what the process
   starts with: its environment blocks, which `GetEnvironmentStrings` and
@@ -404,7 +422,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   replace some of them for one override's tests, such as `_lock`'s
   `EnterCriticalSection`, which fills the empty entries of the lock table as
   other threads would while `_lock` waits for the lock-table lock, and
-  `GAME_STUBS`; `GetProcAddress` gives no procedure or a callback) and the
+  `GAME_STUBS`; `GetProcAddress` gives no procedure or a callback, and
+  for the runtime errors' messages user32's functions by name, with the
+  program's path around the length the message cuts it at) and the
   callbacks that
   arguments and globals point to (`CALLBACKS`: `callback:<name>`,
   `callback-or-null:<name>`, and `object:<name>@<offset>,...` for an object

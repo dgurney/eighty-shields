@@ -150,6 +150,16 @@ order and register arguments as "<register>=<kind>":
 - stack-size: the bytes _chkstk allocates (eax=stack-size): none, a dword,
   around a page, and as many as fit below the tests' stack or more, whose
   touches fault (STACK_SIZE_EDGES);
+- function-table, function-table-end: a table of function pointers (the C
+  runtime's initialisers' and terminators'): each null now and then or one
+  of the callbacks cdecl0, cdecl1 and cdecl2, whose calls the call log tells
+  apart, so that their order shows, with a null after them; among the edge
+  cases none, one, a few and more than 32; function-table-end is its end,
+  and now and then its start, one entry short or before its start;
+- signal: a signal number, mostly one of raise's seven, with numbers that
+  are none among the edge cases;
+- signal-action: the action of a signal: SIG_DFL, SIG_IGN or a cdecl2
+  handler;
 - object:<guest>@<offset>[,<guest>@<offset>...]: an object of random bytes
   whose vtable has the guest functions at those byte offsets, and random
   words elsewhere;
@@ -169,7 +179,7 @@ order and register arguments as "<register>=<kind>":
 An entry's `globals` sets named globals ([globals] in overrides.toml) the
 same way, to a value of a kind, in every state, in the order it lists them,
 and a dword in one as `<global>+<offset>`; its `thread` sets fields of the
-thread's data block (below) by byte offset. Globals have five
+thread's data block (below) by byte offset. Globals have seven
 kinds of their own:
 
 - table:<n>:<kind>: n entries of a one-dword kind, each of them null half
@@ -181,6 +191,13 @@ kinds of their own:
   runtime's locale handles, which nothing in the game changes). Globals
   that the copies read as absolute operands keep the image's values anyway;
   this is for those they reach otherwise (`lea` and an offset);
+- image:strings: like image, but its dwords that point into the image's
+  data point to strings there, which the tester copies to their relocated
+  places, and the dwords to those (the C runtime's runtime error messages);
+- onexit: the C runtime's atexit table: the global (__onexitend) and the
+  one after it (__onexitbegin) are its end and its start, a function-table
+  with room for one more entry, of none to more than 32 entries among the
+  edge cases, or both are null;
 - xcpt-actions: the global is an action table like xcpt-table's;
 - stdio-world: nothing of its own, but the state gets the stdio world,
   which writes the handle table's and the streams' globals (for functions
@@ -195,14 +212,17 @@ RESULT_EDGES first.
 
 The original and its callees are copies of the game's code, except for
 what needs the rest of the process: the Win32 functions they import, and
-the game functions of STUBS (the C runtime's allocator, _amsg_exit and the
-conversions of other locales than C, which the states never use, but for
-the character types that _isctype asks for ints beyond a byte), are
-stubs that both sides run (hand-written code calls the stub of a recompiled
-function it names). Their state is one thread's (TLS below), its TLS slot
-either empty, so that the C runtime allocates the thread's data block, or
-holding a block of random bytes, with edge values of rand's state among
-them. In some states an allocation or TlsSetValue fails, so that the C
+the game functions of STUBS (the C runtime's allocator, the functions that
+end the process and the conversions of other locales than C, which the
+states never use, but for the character types that _isctype asks for ints
+beyond a byte), are stubs that both sides run (hand-written code calls
+the stub of a function it names). A function of STUBS that is hand-written
+is copied for its own tests, which reach the hand-written function as
+civ3_tested_<name> (civ3/include/civ3/override.h), while the stub takes
+civ3_<name>'s place for its callers. Their state is one thread's (TLS
+below), its TLS slot either empty, so that the C runtime allocates the
+thread's data block, or holding a block of random bytes, with edge values of
+rand's state among them. In some states an allocation or TlsSetValue fails, so that the C
 runtime's error paths run.
 
 The copies' globals are relocated into the ABS region, as in gen_funcs, and
@@ -330,11 +350,16 @@ CONTROL_EDGES = [0x027F, 0x007F, 0x037F, 0x067F, 0x0A7F, 0x0E7F, 0x173F, 0x1B3F,
 # The _exception types (math.h's _DOMAIN to _PLOSS, and what the x87 error
 # handling adds) of the exception kind's edge states, and its size.
 EXCEPTION_TYPES, EXCEPTION_SIZE = 10, 0x20
+# The signals of raise and the C runtime's action tables: SIGINT, SIGILL,
+# SIGFPE, SIGSEGV, SIGTERM, SIGBREAK and SIGABRT, then numbers that are none.
+SIGNALS = [2, 4, 8, 11, 15, 21, 22]
+SIGNAL_EDGES = SIGNALS + [0, 1, 3, 23, 0x10008, M32]
 NUMERIC = {"int32": INT32_EDGES, "index": INDEX_EDGES, "int64": INT64_EDGES, "divisor64": DIVISOR64_EDGES,
            "shift64": SHIFT64_EDGES, "elements": ELEMENTS_EDGES, "last-element": ELEMENTS_EDGES,
            "element-size": ELEMENT_SIZE_EDGES, "stack-size": STACK_SIZE_EDGES, "radix": RADIX_EDGES, "base": BASE_EDGES,
            "char": CHAR_EDGES, "random-state": RANDOM_STATE_EDGES, "limit": LIMIT_EDGES, "double": DOUBLE_EDGES,
-           "rounding": ROUNDING_EDGES, "control": CONTROL_EDGES, "double-bits": DOUBLE_EDGES}
+           "rounding": ROUNDING_EDGES, "control": CONTROL_EDGES, "double-bits": DOUBLE_EDGES,
+           "signal": SIGNAL_EDGES}
 # Where the x87 kinds go: the stack's top, and the control word's rounding
 # control or all of it but the precision control.
 X87_ARGS = {"st0": ("double",), "cw": ("rounding", "control")}
@@ -412,7 +437,15 @@ WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "str
 EDGES = {"string": 32, "similar-string": 16, "substring": 32, "string-or-null": 32, "number": len(NUMBER_EDGES),
          "wide-string": 16, "byte": 4, "count": 8, "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2,
          "callback": 1, "callback-or-null": 1, "object": 1, "command-line": 1, "environment": 1, "xcpt-table": 1,
-         "exception": EXCEPTION_TYPES, "io-buffer": 4} | WORLD_KINDS | TIME_KINDS
+         "exception": EXCEPTION_TYPES, "io-buffer": 4, "signal-action": 1, "function-table-end": 4} | WORLD_KINDS | \
+    TIME_KINDS
+# Function tables: their numbers of entries among the edge cases (_initterm's
+# tables, of none to more than a few), and the atexit table's (which _onexit
+# grows past 32) with one with no table after them; the callbacks they hold.
+FUNCTION_TABLE_EDGES = [0, 1, 2, 3, 8, 33]
+ONEXIT_EDGES = [0, 1, 2, 31, 32, 33, 40]
+FUNCTIONS = (("cdecl0", None), ("cdecl1", None), ("cdecl2", None))
+EDGES |= {"function-table": len(FUNCTION_TABLE_EDGES), "onexit": len(ONEXIT_EDGES) + 1}
 # The exception codes of the C runtime's action table (_XcptActTab): access
 # violation, illegal and privileged instruction, then the floating-point
 # ones from STATUS_FLOAT_DENORMAL_OPERAND to STATUS_FLOAT_UNDERFLOW.
@@ -460,7 +493,8 @@ CAT_COUNT_EDGES = 8
 # Kinds of one dword that need no other argument: what a table's entries
 # can be, and with strings, a field of the thread's data block.
 DWORD_KINDS = {"int32", "index", "enum", "char", "pointer", "pointer-or-null", "callback", "callback-or-null",
-               "object", "command-line", "environment", "xcpt-code", "xcpt-table"} | set(FILE_NUMERIC)
+               "object", "command-line", "environment", "xcpt-code", "xcpt-table", "signal-action"} | \
+    set(FILE_NUMERIC)
 THREAD_KINDS = DWORD_KINDS | {"string", "string-or-null"}
 ENUM_MAX, TABLE_MAX, IMAGE_MAX, VTABLE_MAX, BUFFER_MAX = 0x100, 0x400, 0x1000, 0x1000, 0x1000
 # The most bytes of an array (elements times element-size), and of what
@@ -616,6 +650,17 @@ IMPORT_STUBS = {
                             callbacks=("stdcall1",)),
     # Returns, as a handler that continues execution would make it.
     "RaiseException": Guest(4, RESULT + ("ret 16",)),
+    # Ends the process, as the stubs of exit do (EXIT); TerminateProcess
+    # only the current one (GetCurrentProcess's -1, one of its results),
+    # and otherwise returns what the queue gives. The load's result is
+    # returned, so that the lifter does not drop it as dead.
+    "ExitProcess": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret 4"), recorded=False),
+    "TerminateProcess": Guest(2, ("cmp dword ptr [esp+4], -1", "jne 3f", f"mov eax, dword ptr [{EXIT:#x}]", "ret 8",
+                                  "3:") + RESULT + ("ret 8",)),
+    "GetCurrentProcess": Guest(0, RESULT + ("ret",)),
+    # A module handle or none (0).
+    "LoadLibraryA": Guest(1, RESULT + ("ret 4",)),
+    "DeleteCriticalSection": Guest(1, RESULT + ("ret 4",)),
 } | {name: Guest(nargs, body) for name, (body, nargs) in files.stub_bodies(LAST_ERROR, RESULT).items()}
 # The C runtime's locale locks, which it takes only outside the C locale,
 # which the game never leaves (civ3/crt/c_locale.h): the states keep the C
@@ -650,9 +695,35 @@ PROCESS = {"environment": {"GetEnvironmentStrings", "GetEnvironmentStringsW"}, "
            "files": set(files.stub_bodies(0, ())) - {"SetStdHandle", "GetFileType"}}
 
 
+# The runtime error messages' (_NMSG_WRITE's): user32's functions by name,
+# each a callback that takes its arguments (GetActiveWindow none,
+# GetLastActivePopup one, MessageBoxA four), told apart by the name's fourth
+# byte, or none; and the program's path: none, a short one, one whose length
+# with its NUL is 60 bytes or one more, around where the message keeps the
+# last 60 bytes of it, or as long as MAX_PATH allows.
+MESSAGE_PROCS = Guest(2, RESULT + ("test eax, eax", "jz 3f", "mov eax, dword ptr [esp+8]",
+                                   "movzx eax, byte ptr [eax+3]", "cmp eax, 0x41", "jne 6f",
+                                   "mov eax, offset C_stdcall0", "jmp 3f", "6:", "cmp eax, 0x4C", "jne 7f",
+                                   "mov eax, offset C_stdcall1", "jmp 3f", "7:", "mov eax, offset C_stdcall4", "3:",
+                                   "ret 8"), callbacks=("stdcall0", "stdcall1", "stdcall4"))
+
+
+def program_path(n: int) -> bytes:
+    tail = b"\\Conquests\\Civ3Conquests.exe"
+    return b"C:\\" + b"Civ3" * ((n - len(tail) - 3) // 4) + b"x" * ((n - len(tail) - 3) % 4) + tail + b"\0"
+
+
+MESSAGE_PATHS = [b"C:\\Civ 3\\civ3.exe\0", program_path(59), program_path(60), program_path(0x103)]
+MESSAGE_MODULE = Guest(3, RESULT + ("test eax, eax", "jz 6f", "and eax, 3", "cmp eax, 1", "je 7f", "cmp eax, 2",
+                                    "je 8f", "cmp eax, 3", "je 9f") + copy_out(MESSAGE_PATHS[3], 8, 12)
+                       + ("jmp 6f", "7:") + copy_out(MESSAGE_PATHS[0], 8, 12) + ("jmp 6f", "8:")
+                       + copy_out(MESSAGE_PATHS[1], 8, 12) + ("jmp 6f", "9:") + copy_out(MESSAGE_PATHS[2], 8, 12)
+                       + ("6:", "ret 12"))
+
 # Imports stubbed otherwise for some overrides' tests, by the override's
 # name, as the stub or as a function of the places of the named globals
-# (civ3_names.h) that makes it: _lock's EnterCriticalSection, and the
+# (civ3_names.h) that makes it: _lock's EnterCriticalSection, the runtime
+# error messages' GetProcAddress and GetModuleFileNameA (above), and the
 # locale locks of the C runtime's character functions, so that a copy of
 # another function that takes those is refused rather than stubbed
 # unawares.
@@ -661,7 +732,9 @@ TEST_IMPORT_STUBS = {
     "flc": {"GetFileSize": Guest(2, flc.GET_FILE_SIZE)},
     "_lock": {"EnterCriticalSection": lock_race},
 } | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strlwr", "_strnicmp", "_stricmp", "strtoxl",
-                                     "strtoul")}
+                                     "strtoul")} \
+  | {name: {"GetProcAddress": MESSAGE_PROCS, "GetModuleFileNameA": MESSAGE_MODULE}
+     for name in ("_amsg_exit", "fast_error_exit", "_FF_MSGBANNER", "_NMSG_WRITE", "__crtMessageBoxA", "abort")}
 # Guest functions that arguments and globals point to (callback:<name>), by
 # calling convention: they return the next result. compare(a, b) is a
 # comparator (qsort's) that orders elements by their first byte, unsigned,
@@ -670,8 +743,10 @@ CALLBACKS = {
     "cdecl0": Guest(0, RESULT + ("ret",)),
     "cdecl1": Guest(1, RESULT + ("ret",)),
     "cdecl2": Guest(2, RESULT + ("ret",)),
+    "stdcall0": Guest(0, RESULT + ("ret",)),
     "stdcall1": Guest(1, RESULT + ("ret 4",)),
     "stdcall3": Guest(3, RESULT + ("ret 12",)),
+    "stdcall4": Guest(4, RESULT + ("ret 16",)),
     "thiscall0": Guest(0, RESULT + ("ret",), this=True),
     "thiscall1": Guest(1, RESULT + ("ret 4",), this=True),
     "compare": Guest(2, ("mov eax, dword ptr [esp+4]", "mov edx, dword ptr [esp+8]", "movzx eax, byte ptr [eax]",
@@ -703,6 +778,8 @@ def alloc(zero: bool) -> tuple[str, ...]:
 # runtime's allocator needs the small-block heap that startup sets up, and
 # _amsg_exit(code) ends the process after a runtime error such as a failed
 # allocation (here it returns, and the call log shows that it was called).
+# _amsg_exit and the functions that end the process are hand-written too:
+# their own tests copy them (generate).
 GAME_STUBS = {
     "calloc": Guest(2, ("mov ecx, dword ptr [esp+4]", "imul ecx, dword ptr [esp+8]") + alloc(True) + ("ret",)),
     "malloc": Guest(1, ("mov ecx, dword ptr [esp+4]",) + alloc(False) + ("ret",)),
@@ -711,6 +788,9 @@ GAME_STUBS = {
     # blocks are not the game's, so there is nothing to copy.
     "realloc": Guest(2, ("mov ecx, dword ptr [esp+8]",) + alloc(False) + ("ret",)),
     "_amsg_exit": Guest(1, ("ret",)),
+    # The size of a block, which the heap's blocks do not keep: what the
+    # queue gives.
+    "_msize": Guest(1, RESULT + ("ret",)),
     # The conversions and classification of locales other than C, which the
     # game never leaves (civ3/crt/c_locale.h), and which only that path
     # calls: the states keep the C locale, so no test calls them, and one
@@ -759,13 +839,13 @@ STUBS = {
               0x0066e45c: "__crtLCMapStringA", 0x00671939: "__crtGetStringTypeA", 0x006736cc: "__initmbctable",
               0x0066cec0: "_heap_init", 0x00668917: "exit", 0x00668928: "_exit",
               0x0066b1d6: "fast_error_exit", 0x005786f0: "WinMain", 0x00674380: "__crtCompareStringA",
-              0x006742b1: "__wtomb_environ"},
+              0x006742b1: "__wtomb_environ", 0x0066daf5: "_msize"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x0064caf8: "_amsg_exit",
             0x00650100: "__crtLCMapStringA", 0x006536e9: "__crtGetStringTypeA", 0x0065561c: "__initmbctable",
             0x0064e3c5: "_heap_init", 0x0064a10e: "exit", 0x0064a11f: "_exit",
             0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain", 0x00656200: "__crtCompareStringA",
-            0x00656131: "__wtomb_environ"},
+            0x00656131: "__wtomb_environ", 0x0064f6f0: "_msize"},
 }
 
 
@@ -801,6 +881,7 @@ class Kind:
     n: int = 0  # enum:<n> values, table:<n> entries
     entry: Kind | None = None  # a table's entries
     span: tuple[int, int] | None = (0, 0)  # image:<lo>:<hi>; None for image, the global's own bytes
+    strings: bool = False  # image:strings
 
     def callbacks(self) -> set[str]:
         return {g for g, _ in self.guests} | (self.entry.callbacks() if self.entry else set())
@@ -836,8 +917,12 @@ def parse_kind(text: str) -> Kind:
         if not 0 < n <= ARRAY_MAX:
             raise ValueError(text)
         return Kind(text, base, n=n)
-    if base in ("xcpt-table", "xcpt-actions") and not param:
+    if base in ("xcpt-table", "xcpt-actions", "signal-action") and not param:
         return Kind(text, base, (("cdecl2", None),))
+    if base in ("function-table", "onexit") and not param:
+        return Kind(text, base, FUNCTIONS)
+    if base == "function-table-end" and not param:
+        return Kind(text, base)
     if base in ("xcpt-code", *COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object"):
@@ -873,6 +958,8 @@ def parse_kind(text: str) -> Kind:
     if base == "image":
         if not param:
             return Kind(text, base, span=None)
+        if param == "strings":
+            return Kind(text, base, span=None, strings=True)
         lo, _, hi = param.partition(":")
         k = Kind(text, base, span=(int(lo, 0), int(hi, 0)))
         if not 0 < k.span[1] - k.span[0] <= IMAGE_MAX:
@@ -911,7 +998,7 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
             raise ValueError(f"{path}: [{ov.name}] has a kind {text!r} the tester does not know") from None
         # Tables and the image's data are globals' own; thread fields are
         # dwords.
-        if (k.base in ("table", "image", "xcpt-actions", "stdio-world") or k.base in TIME_GLOBALS) and \
+        if (k.base in ("table", "image", "xcpt-actions", "stdio-world", "onexit") or k.base in TIME_GLOBALS) and \
                 not isinstance(where, int):
             raise ValueError(f"{path}: [{ov.name}] has the kind {text!r}, which only a global can have")
         if isinstance(where, tuple):
@@ -927,6 +1014,8 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
                          "one elements or last-element")
     if bases.count("array") > 1 or "array" not in bases and {"elements", "last-element"} & set(bases):
         raise ValueError(f"{path}: [{ov.name}] has elements of an array, but not one array")
+    if bases.count("function-table-end") > bases.count("function-table") or bases.count("function-table") > 1:
+        raise ValueError(f"{path}: [{ov.name}] has a function-table-end without its function-table, or two tables")
     if "element" in bases and bases.count("element-size") != 1:
         raise ValueError(f"{path}: [{ov.name}] has elements, which need one element-size argument")
     if sum(where in X87_ARGS for where, _ in parsed) != len({where for where, _ in parsed if where in X87_ARGS}):
@@ -1093,6 +1182,8 @@ def numeric(rng: random.Random, k: Kind) -> int:
             if r < 0.9 else rng.getrandbits(32)
     if k.base == "xcpt-code":
         return rng.choice(XCPT_CODES) if rng.random() < 0.75 else rng.getrandbits(32)
+    if k.base == "signal":
+        return rng.choice(SIGNALS) if rng.random() < 0.85 else rng.randrange(32)
     if k.base == "random-state":
         return rng.getrandbits(32)
     if k.base == "limit":
@@ -1215,6 +1306,15 @@ def xcpt_table(rng: random.Random, guests: dict[str, Snippet]) -> bytes:
     return bytes(out)
 
 
+def function_table(rng: random.Random, lay: Layout, st, guests: dict[str, Snippet], n: int) -> int:
+    """A table of `n` function pointers (FUNCTIONS, or null now and then)
+    and a null after them, in the data region; its address."""
+    words = [0 if rng.random() < 0.2 else guests[rng.choice(FUNCTIONS)[0]].entry for _ in range(n)] + [0]
+    a = lay.place(4 * len(words), 0)
+    st.write(a, b"".join(w.to_bytes(4, "little") for w in words))
+    return a
+
+
 def startup_info(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
     """A STARTUPINFO: random, but its size, and as a parent C runtime leaves
     it for its child (lpReserved2) half the time: a number of handles, a byte
@@ -1249,6 +1349,8 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
         return numeric(rng, k)
     if k.base in ("pointer-or-null", "callback-or-null") and null:
         return 0
+    if k.base == "signal-action":
+        return rng.choice((0, 1, guests[k.guests[0][0]].entry))
     if k.base in ("pointer", "pointer-or-null"):
         # Random bytes, with dwords of 0 and -1 now and then, which the C
         # runtime takes for none (a handle).
@@ -1523,6 +1625,19 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                                   n + rng.randrange(17, 201)][e])
             elif k.base == "table":
                 vals[j] = [dword(rng, st, lay, k.entry, guests, rng.random() < 0.5) for _ in range(k.n)]
+            elif k.base == "function-table":
+                n = FUNCTION_TABLE_EDGES[index % EDGES[k.base]] if edge else rng.randrange(12)
+                vals[j] = function_table(rng, lay, st, guests, n)
+                ctx["function-table"] = (vals[j], n)
+            elif k.base == "onexit":
+                e = index % EDGES[k.base] if edge else rng.choices(range(len(ONEXIT_EDGES) + 1),
+                                                                   [1] * len(ONEXIT_EDGES) + [0.2])[0]
+                if e == len(ONEXIT_EDGES):
+                    vals[j] = [0, 0]
+                else:
+                    n = ONEXIT_EDGES[e] if edge else rng.randrange(48)
+                    begin = function_table(rng, lay, st, guests, n)
+                    vals[j] = [begin + 4 * n, begin]
             elif k.base == "xcpt-actions":
                 t = xcpt_table(rng, guests)
                 vals[j] = [int.from_bytes(t[o:o + 4], "little") for o in range(0, len(t), 4)]
@@ -1560,6 +1675,12 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             for j2, (_, k2) in enumerate(args):
                 if k2.base == "arena-size":
                     vals[j2] = arena_size(rng, free, picks[j2])
+        for j, (_, k) in enumerate(args):
+            if k.base == "function-table-end":
+                table, n = ctx["function-table"]
+                e = index // EDGES["function-table"] % EDGES[k.base] if edge else \
+                    rng.choices(range(EDGES[k.base]), (5, 1, 1, 1))[0]
+                vals[j] = [table + 4 * n, table, table + 4 * n - 4, table - 4][e] & M32
         for j, (_, k) in enumerate(args):
             if k.base == "random-state":
                 # The generator, whose state is its one dword.
@@ -2150,13 +2271,30 @@ def popped(fn, noreturn: set[int]) -> int:
     """The argument bytes the function's `ret` pops, of the rets it can reach
     with `noreturn` the functions that do not return (overrides.runs); for a
     function that reaches none (the C runtime's entry, which ends in exit),
-    of all of them."""
+    of all of them; none for one that has none (fast_error_exit, which ends
+    in ExitProcess)."""
     reached = {ins.ip for ins in overrides_toml.runs(fn, noreturn)}
     rets = [b for b in fn.blocks.values() if b.kind == "ret"]
+    if not rets:
+        return 0
     ns = {b.last.i.immediate(0) if b.last.i.op_count else 0 for b in [b for b in rets if b.last.ip in reached] or rets}
     if len(ns) != 1:
         raise RuntimeError(f"{fn.entry:08x} returns with ret {', '.join(map(str, sorted(ns)))}")
     return ns.pop()
+
+
+def sealed(fn, info):
+    """function_info's copy of `fn`, with a jump to itself after it if it
+    ends in a call that does not return (ExitProcess, _exit), where the CFG
+    ends: the tester's lifter does not know that the call does not return,
+    and would lift on into the padding after the copy (a ret would pop what
+    the call's arguments left). Neither side gets there."""
+    if info is None:
+        return None
+    lo, raw = info[0], info[1]
+    if any(b.kind == "noret" and b.last.next == lo + len(raw) for b in fn.blocks.values()):
+        return (lo, raw + b"\xeb\xfe") + tuple(info[2:])
+    return info
 
 
 def import_stubs(ov, places: dict[str, int]) -> dict[str, Guest]:
@@ -2368,7 +2506,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     game, test_only = overrides_toml.load(TOML, release), overrides_toml.load(TEST_TOML, release)
     check_test_only(game, test_only)
     recompiled = {va: ov for t in (game, test_only) for va, ov in t.items() if ov.recompiled}
-    noreturn = {va for va, ov in recompiled.items() if ov.noreturn}
+    by_entry = {va: ov for t in (game, test_only) for va, ov in t.items()}
+    noreturn = {va for va, ov in by_entry.items() if ov.noreturn}
     gnames = game_names(release, img)
     relocated = Relocation(img, {a: gnames.sizes.get(n, 4) for n, a in gnames.globals.items()})
     globals_at = {n: relocated(a) for n, a in gnames.globals.items()}
@@ -2393,7 +2532,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         a dedicated test's own (entry -> tag and guest), of functions that only
         its tests reach, for which it sets up a world (flc.py)."""
         own = own or {}
-        stubbed = set(stubs) | set(own)
+        # A stubbed function is copied for its own tests.
+        stubbed = set(stubs) - set(roots) | set(own)
         # The originals and everything they call, copied, but for the stubs.
         closure, work = [], list(reversed(roots))
         while work:
@@ -2404,7 +2544,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                     work += sorted(targets(prog.functions[f]))
         copied = [f for f in closure if f not in stubbed]
         imports = import_calls(prog, ov, copied)
-        infos = {f: function_info(img, prog.functions[f], ch, lambda *a: relocate(*a, relocated), COPY_MAX)
+        infos = {f: sealed(prog.functions[f], function_info(img, prog.functions[f], ch,
+                                                             lambda *a: relocate(*a, relocated), COPY_MAX))
                  for f in copied}
         # A function that its callers only tail-jump to returns from them
         # through their return address (Steam's sin's exits), as in the game.
@@ -2413,19 +2554,23 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             if info is None or info[5] and (f in called or info[5] != "returns through another stack slot"):
                 raise RuntimeError(f"override {ov.name}: the tester cannot copy {f:08x}"
                                    + (f" ({info[5]})" if info else ""))
-            if f not in copies:
-                copies[f] = copy_snippet(EXE, f, info, prefix="O", callees="O")
-                if f in recompiled:
-                    named[copies[f].name] = f"civ3_{recompiled[f].name}"
+            # The stub has the label O_<entry>; a stubbed function's own copy
+            # P_<entry>, under its entry's key negated.
+            key = -f if f in stubs else f
+            if key not in copies:
+                copies[key] = copy_snippet(EXE, f, info, prefix="P" if f in stubs else "O", callees="O")
+                if f in recompiled and f not in stubs:
+                    named[copies[key].name] = f"civ3_{recompiled[f].name}"
         for f in closure:
             if f in stubbed and f not in copies:
                 name = label(EXE, f, "O")
                 tag, g = own[f] if f in own else (stubs[f], GAME_STUBS[stubs[f]])
                 copies[f] = guest_snippet(name, g, tag=tag)
                 # Hand-written code calls the stub where the game has the
-                # recompiled function.
-                if f in recompiled:
-                    named[name] = f"civ3_{recompiled[f].name}"
+                # recompiled function, or the hand-written one, whose own
+                # tests call it as civ3_tested_<name>.
+                if f in by_entry:
+                    named[name] = f"civ3_{by_entry[f].name}"
         # Import stubs of this test's own have labels of their own.
         own_stubs = TEST_IMPORT_STUBS.get(ov.name, {})
         stub_of = {n: guest(f"I_{ov.name}_{n}" if n in own_stubs else f"I_{n}", import_stubs(ov, globals_at)[n])
@@ -2449,7 +2594,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         callbacks = {g: guest(f"C_{g}", CALLBACKS[g])
                      for g in sorted({g for _, k in args_ for g in k.callbacks()}
                                      | {g for n in stub_of for g in stubs_[n].callbacks})}
-        deps = [copies[f] for f in closure] + list(stub_of.values()) + list(callbacks.values())
+        deps = [copies[-f if f == va and f in stubs else f] for f in closure] + list(stub_of.values()) + \
+            list(callbacks.values())
         has_x87 = any(infos[f][3] for f in copied)
         clears = any(ins.i.mnemonic in X87_CLEARS for b in prog.functions[va].blocks.values() for ins in b.insns)
         init = {}
@@ -2468,8 +2614,24 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             a = gnames.globals[g] + offset
             if k.base == "table":
                 refs[a] = max(refs[a], 4 * k.n)
+            elif k.base == "image" and k.span is None and k.strings:
+                # The strings the global's dwords point to, at their
+                # relocated places, as the dwords then point.
+                data = bytearray(img.read(a, named_places[a]))
+                for o in range(0, len(data) - 3, 4):
+                    v = int.from_bytes(data[o:o + 4], "little")
+                    sec = img.section_of(v)
+                    if sec is None or sec.executable:
+                        continue
+                    text = img.read(v, min(IMAGE_MAX, sec.end - v)).split(b"\0")[0] + b"\0"
+                    init[relocated(v)] = text
+                    refs[v] = max(refs.get(v, 1), len(text))
+                    data[o:o + 4] = relocated(v).to_bytes(4, "little")
+                init[where] = bytes(data)
             elif k.base == "image" and k.span is None:
                 init[where] = img.read(a, named_places[a])
+            elif k.base == "onexit":
+                refs[a] = max(refs[a], 8)
             elif k.base == "xcpt-actions":
                 refs[a] = max(refs[a], XCPT_ENTRIES * XCPT_ENTRY)
             elif k.base == "map":
@@ -2500,7 +2662,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         # The hand-written function's test calls a copy of its own, whose
         # entry the lifted side replaces with the hand-written function.
         own = copy_snippet(EXE, va, infos[va], prefix=f"H_{ov.name}", callees="O")
-        hand_written[own.name] = f"civ3_{ov.name}"
+        hand_written[own.name] = f"civ3_tested_{ov.name}"
         dead = (STACK, ESP0 - T.ESP_SHIFT + 4 + popped(prog.functions[va], noreturn))
         # ecx and edx are scratch, but what a function that keeps its frame
         # leaves in them can reach memory too (override.h, civ3::push).
@@ -2513,7 +2675,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         opts = OPT_FUNC | OPT_NO_DEMAND | (OPT_X87 | OPT_NAN_ANY | OPT_FP_FILL if has_x87 else 0)
         # A test for each precision control, from the same states otherwise.
         for (who, target, extra), bits in [(t, p) for t in ((f"civ3_{ov.name}", own, [own] + deps),
-                                                            ("recompiled", copies[va], deps))
+                                                            ("recompiled", copies[-va if va in stubs else va],
+                                                             deps))
                                            for p in ov.precision]:
             ret = f"R_{target.name}" + (f"_{bits}" if len(ov.precision) > 1 else "")
             snip = Snippet(["popfd"] + T.save_esp(True) + [f"call {target.name}", f"{ret}:"] + T.restore_esp(True)
@@ -2579,7 +2742,7 @@ def sequence_tests(game: dict, prepare, data_places, copies: dict[int, Snippet],
     own = []
     for n, va in zip(seq, vas):
         h = copy_snippet(EXE, va, infos[va], prefix=f"S_{n}", callees="O")
-        hand_written[h.name] = f"civ3_{n}"
+        hand_written[h.name] = f"civ3_tested_{n}"
         own.append(h)
     for who_, targets, extra in (("hand-written", own, own), ("recompiled", None, [])):
         names_ = [t.name for t in targets] if targets else [label(EXE, va, "O") for va in vas]

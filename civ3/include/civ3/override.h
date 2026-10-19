@@ -173,12 +173,32 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 #define CIV3_CAT2(a, b) a##b
 #define CIV3_CAT(a, b) CIV3_CAT2(a, b)
 
-// What the definitions below start with: nothing, but the tester's self-check
-// builds civ3/ with weak definitions, so that the hand-written functions with
-// planted bugs it links take their place.
+// What the definitions below start with: nothing, but the tester builds civ3/
+// with weak definitions, so that the stub of a function that ends the
+// process (exit, tools/recomp/tests/README.md, `overrides`) takes its place
+// for the code that calls it, and the self-check's hand-written functions
+// with planted bugs take the others'.
 #ifndef CIV3_DEFINE
 #define CIV3_DEFINE
 #endif
+
+// The tester (CIV3_TESTER) also gives each function an entry of its own,
+// `civ3_tested_<name>`, through which the function's own tests reach it where
+// a stub takes the place of `civ3_<name>`.
+#ifdef CIV3_TESTER
+#define CIV3_TESTER_ENTRY(name) \
+	CIV3_DEFINE void CIV3_CAT(civ3_tested_, name)(::rc::Cpu & c) { CIV3_CAT(wrap_, name)(c); }
+#else
+#define CIV3_TESTER_ENTRY(name)
+#endif
+
+// `civ3_<name>`, which runs the body that follows (the wrapper of a macro
+// below).
+#define CIV3_ENTRY(name)                                                                           \
+	static void CIV3_CAT(wrap_, name)(::rc::Cpu & c);                                               \
+	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) { CIV3_CAT(wrap_, name)(c); }             \
+	CIV3_TESTER_ENTRY(name)                                                                         \
+	static void CIV3_CAT(wrap_, name)(::rc::Cpu & c)
 
 // Declares the recompiled function overrides.toml names `name`, for civ3::call.
 #define CIV3_RECOMPILED(name) void CIV3_CAT(civ3_, name)(::rc::Cpu & c)
@@ -188,7 +208,7 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 // cdecl, result in eax: the caller pops the arguments.
 #define CIV3_CDECL(name)                                          \
 	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c);         \
-	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
+	CIV3_ENTRY(name) {                                            \
 		const uint32_t r_ = CIV3_CAT(impl_, name)(c);             \
 		c.eax = r_;                                               \
 		c.esp += 4;                                               \
@@ -199,7 +219,7 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 // 64-bit arithmetic helpers.
 #define CIV3_STDCALL64(name, nargs)                               \
 	static uint64_t CIV3_CAT(impl_, name)(::rc::Cpu & c);         \
-	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
+	CIV3_ENTRY(name) {                                            \
 		const uint64_t r_ = CIV3_CAT(impl_, name)(c);             \
 		c.eax = static_cast<uint32_t>(r_);                        \
 		c.edx = static_cast<uint32_t>(r_ >> 32);                  \
@@ -214,7 +234,7 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 // dwords (`ret 4 * nargs`).
 #define CIV3_THISCALL(name, nargs)                                \
 	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c);         \
-	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
+	CIV3_ENTRY(name) {                                            \
 		const uint32_t r_ = CIV3_CAT(impl_, name)(c);             \
 		c.eax = r_;                                               \
 		c.esp += 4 + 4 * (nargs);                                 \
@@ -225,7 +245,7 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 // nargs`).
 #define CIV3_STDCALL(name, nargs)                                 \
 	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c);         \
-	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
+	CIV3_ENTRY(name) {                                            \
 		const uint32_t r_ = CIV3_CAT(impl_, name)(c);             \
 		c.eax = r_;                                               \
 		c.esp += 4 + 4 * (nargs);                                 \
@@ -237,7 +257,7 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 // arithmetic would (rc::fprec). eax is what the body leaves in it.
 #define CIV3_THISCALL_ST0(name, nargs)                            \
 	static double CIV3_CAT(impl_, name)(::rc::Cpu & c);           \
-	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
+	CIV3_ENTRY(name) {                                            \
 		const double r_ = CIV3_CAT(impl_, name)(c);               \
 		::rc::fpush(c, r_);                                       \
 		c.esp += 4 + 4 * (nargs);                                 \
@@ -249,7 +269,7 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 // body leaves in it. The C runtime's math functions.
 #define CIV3_CDECL_X87(name)                                      \
 	static void CIV3_CAT(impl_, name)(::rc::Cpu & c);             \
-	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
+	CIV3_ENTRY(name) {                                            \
 		CIV3_CAT(impl_, name)(c);                                 \
 		c.esp += 4;                                               \
 	}                                                             \
@@ -259,7 +279,7 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 // itself, and the wrapper pops only the return address.
 #define CIV3_REGISTERS(name)                                      \
 	static void CIV3_CAT(impl_, name)(::rc::Cpu & c);             \
-	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
+	CIV3_ENTRY(name) {                                            \
 		CIV3_CAT(impl_, name)(c);                                 \
 		c.esp += 4;                                               \
 	}                                                             \
@@ -271,7 +291,7 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 // stack lowered by the size it is asked for).
 #define CIV3_ESP(name)                                            \
 	static void CIV3_CAT(impl_, name)(::rc::Cpu & c);             \
-	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
+	CIV3_ENTRY(name) {                                            \
 		CIV3_CAT(impl_, name)(c);                                 \
 	}                                                             \
 	static void CIV3_CAT(impl_, name)(::rc::Cpu & c)

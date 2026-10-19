@@ -749,7 +749,7 @@ def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
     own_copies = {n: copy_snippet(EXE, by_name[n][0], infos[by_name[n][0]], prefix=f"F_{n}", callees="O")
                   for n in DRIVEN}
     for n, s in own_copies.items():
-        hand_written[s.name] = f"civ3_{n}"
+        hand_written[s.name] = f"civ3_tested_{n}"
     sides = [("hand-written", driver("FLC_drive_hand_written", {n: s.name for n, s in own_copies.items()}),
               list(own_copies.values())),
              ("recompiled", driver("FLC_drive_recompiled", {n: label(EXE, by_name[n][0], "O") for n in DRIVEN}), [])]

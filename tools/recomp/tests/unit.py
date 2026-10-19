@@ -642,6 +642,8 @@ class OverridesList(unittest.TestCase):
                          {0x401000: Override("_getptd", 0x401000, (), "eax", True)})
         self.assertTrue(self.load("[exit]\nsteam = 0x401000\nrecompiled = true\nnoreturn = true\n")[0x401000]
                         .noreturn)
+        # A hand-written one too.
+        self.assertTrue(self.load("[exit]\nsteam = 0x401000\nnoreturn = true\n")[0x401000].noreturn)
 
     def test_dedicated(self):
         # An override that a dedicated test of the tester's covers.
@@ -657,7 +659,7 @@ class OverridesList(unittest.TestCase):
                             ("[f]\nsteam = 1\nprecision = [24, 24]\n", "not a list of distinct"),
                             ("[f]\nsteam = 1\nrecompiled = 1\n", "recompiled = 1, not true or false"),
                             ("[f]\nsteam = 1\nrecompiled = true\nargs = []\n", "unknown keys args"),
-                            ("[f]\nsteam = 1\nnoreturn = true\n", "unknown keys noreturn"),
+                            ("[f]\nsteam = 1\ntest = \"dcl\"\nnoreturn = true\n", "unknown keys noreturn"),
                             ("[f]\nsteam = 1\nrecompiled = true\nnoreturn = 1\n", "noreturn = 1, not true"),
                             ('[f]\nsteam = 1\ntest = "x"\n', "test = 'x', not one of dcl"),
                             ('[f]\nsteam = 1\ntest = "dcl"\nargs = []\n', "unknown keys args"),

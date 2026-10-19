@@ -327,9 +327,9 @@ shared with the filters of the function's own scope table: guest
 exceptions are never dispatched ("Calls" above), so none of them can
 run, and the hand-written function leaves its `__try` blocks out. The
 recompiled copies of those filters stay, unreachable. Nor does code past a
-call to a recompiled function that `overrides.toml` says never returns
-(`noreturn = true`, the C runtime's `exit`): the CFG runs on past the
-call, into the next function where nothing else follows (GOG's arena
+call to a function that `overrides.toml` says never returns (`noreturn =
+true`, the C runtime's `exit`, hand-written or recompiled): the CFG runs on
+past the call, into the next function where nothing else follows (GOG's arena
 allocation), but the original never gets there. Nor does code shared with
 a function that is hand-written too, which keeps no recompiled copy, or one
 that nothing can reach (`overrides.reachable`: no entry, export, code
@@ -597,6 +597,26 @@ the override does not change. `_purecall`, which only vtables hold, is
 elements, also of sizes that are not multiples of 4, with constructors and
 destructors that log ecx at each call, and `_chkstk` sizes around a page
 and as large as its stack holds or larger.
+
+The C runtime's end (`civ3/crt/onexit.cpp`, `exit.cpp`, `message.cpp` and
+`signal.cpp`, `docs/re/crt.md`, "The end"): `_initterm`, which runs the C
+initialisers and the 244 C++ static constructors at startup, the atexit
+table, which those constructors fill with their destructors, `exit` with
+the functions it runs, and the runtime errors with their messages. The
+table stays in the guest heap, grown with `realloc` and `_msize` as the
+original grows it, so later blocks land where they do in the original; the
+functions in it and in the initialisers' and terminators' tables are guest
+code, called through `civ3::call_indirect`. The process ends in the
+imported `ExitProcess`, which the HLE never returns from
+(`rc::process_exit` ends the host process without unwinding the host's
+stack), so the hand-written code traps after it, as after any call that
+cannot return. `abort`, `raise` and `siglookup` are hand-written too,
+though only the C++ runtime's `terminate` reaches them. The tester's
+`overrides` suite keeps stubbing `exit`, `_exit`, `fast_error_exit` and
+`_amsg_exit` for their callers' tests: it builds `civ3/` with weak
+definitions, so that the stubs take their names, and each hand-written
+function's own tests call it as `civ3_tested_<name>`, an entry that the
+tester's build of `override.h`'s macros adds (`CIV3_TESTER`).
 
 ### Typed views of game structures
 

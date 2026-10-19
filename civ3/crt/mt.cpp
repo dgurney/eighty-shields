@@ -17,7 +17,7 @@
 CIV3_RECOMPILED(calloc);
 CIV3_RECOMPILED(malloc);
 CIV3_RECOMPILED(free);
-CIV3_RECOMPILED(_amsg_exit);
+CIV3_HAND_WRITTEN(_amsg_exit);
 CIV3_HAND_WRITTEN(_initptd);
 CIV3_HAND_WRITTEN(_mtinitlocks);
 CIV3_HAND_WRITTEN(_lock);
