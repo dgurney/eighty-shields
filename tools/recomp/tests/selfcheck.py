@@ -1109,6 +1109,17 @@ CIV3_THISCALL(map_in_bounds, 2) {
 	civ3::call_import(c, civ3::imports::LeaveCriticalSection, {entries + (fh & 31) * 0x24 + 0xC});
 	return 0;
 }"""),
+    ("eh_vector_destructor_iterator", "destroys the elements from the first", planted_crt(
+        "helpers.cpp", ("\trc::wr32(c.mem, array, rc::rd32(c.mem, array) + c.eax);\n", "", 1),
+        ("\t\trc::wr32(c.mem, array, rc::rd32(c.mem, array) - c.esi);\n"
+         "\t\tciv3::call_thiscall(c, rc::rd32(c.mem, dtor), rc::rd32(c.mem, array), {}, self + 0x45);\n",
+         "\t\tciv3::call_thiscall(c, rc::rd32(c.mem, dtor), rc::rd32(c.mem, array), {}, self + 0x45);\n"
+         "\t\trc::wr32(c.mem, array, rc::rd32(c.mem, array) + c.esi);\n", 1))),
+    ("eh_vector_destructor_iterator", "pops no arguments", planted_crt(
+        "helpers.cpp", ("CIV3_STDCALL(eh_vector_destructor_iterator, 4)", "CIV3_STDCALL(eh_vector_destructor_iterator, 0)",
+                        1))),
+    ("_chkstk", "returns with esp four bytes too high", planted_crt(
+        "helpers.cpp", ("\tc.esp += 4; // its ret", "\tc.esp += 8; // its ret", 1))),
     # The DCL's (the dcl test, with the edge cases only).
     ("crc32", "inverts the CRC before", planted_dcl(
         ("uint32_t crc = rd32(c, A(2));", "uint32_t crc = ~rd32(c, A(2));", 1))),

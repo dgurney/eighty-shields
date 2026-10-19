@@ -17,7 +17,7 @@
 
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(_chkstk);
+CIV3_HAND_WRITTEN(_chkstk);
 CIV3_HAND_WRITTEN(memset);
 CIV3_HAND_WRITTEN(_errno);
 CIV3_HAND_WRITTEN(__doserrno);

@@ -1,4 +1,4 @@
-# The C runtime's character, conversion, sorting, math, file and time functions
+# The C runtime's character, conversion, sorting, math, file and time functions, and the compiler's helpers
 
 Civ3Conquests.exe links MSVC 6's multithreaded C runtime statically. This
 covers the functions hand-written in `civ3/crt/ctype.cpp`, `convert.cpp`,
@@ -9,8 +9,9 @@ and the ctype table; the float-to-integer conversion `_ftol`
 file functions, from `fopen`, `fread` and `fwrite` down to the handle table
 (`osfhandle.cpp`, `lowio.cpp`, `stdbuf.cpp` and `stdio.cpp`, issue #37);
 and the file system, directory search and time functions (`fileops.cpp` and
-`time.cpp`, issue #45); and the other string, memory and number functions
-(more of `string.cpp`, `ctype.cpp` and `convert.cpp`, issue #32). Everything is read from the code of both releases;
+`time.cpp`, issue #45); the other string, memory and number functions
+(more of `string.cpp`, `ctype.cpp` and `convert.cpp`, issue #32); and the
+helpers the compiler calls on its own (`helpers.cpp`, issue #40). Everything is read from the code of both releases;
 the two have the same code for all of them (`recomp.match`), at other
 addresses, but for `cvtdate` (below).
 
@@ -693,3 +694,69 @@ the originals' loops that keep their frames too (`frame = true`): `strncpy`
 saves edi, esi and ebx; `strcmp` leaves the strings' positions in edx and
 ecx; `_aulldiv` saves ebx and esi and leaves the divisor's low dword or its
 estimate in ecx.
+
+## Compiler helpers
+
+Functions that MSVC 6 calls on its own rather than the program
+(`civ3/crt/helpers.cpp`, issue #40): the iterators that construct and
+destroy the elements of arrays of objects (the runtime's `ehvec.cpp`), the
+stack probe of large frames (`chkstk.asm`) and the handler of pure virtual
+calls (`purevirt.c`). The code is the same in both releases.
+
+| Function | Steam | GOG | `ret` | Direct call sites (game code) |
+|---|---|---|---|---|
+| `` `eh vector destructor iterator'(array, size, count, dtor) `` | 0x00668a63 | 0x0064a257 | `ret 10h` | 632 |
+| `` `eh vector constructor iterator'(array, size, count, ctor, dtor) `` | 0x00668ccf | 0x0064a4af | `ret 14h` | 232 |
+| `` `eh vector vbase constructor iterator'(array, size, count, ctor, dtor) `` | 0x0066a481 | 0x0064bdb1 | `ret 14h` | 3 |
+| `_chkstk` / `_alloca_probe` | 0x00669020 | 0x0064a800 | `ret` (esp lowered) | 105 (99 in game code) |
+| `_purecall` | 0x00668c07 | 0x0064a3e7 | `ret` | none, 179 vtable slots |
+
+| Global | Steam | GOG |
+|---|---|---|
+| The iterators' scope tables (destructor, constructor, vbase constructor; one entry each) | 0x006902e0, 0x00690300, 0x00690358 | 0x00672d38, 0x00672d58, 0x00672dc8 |
+| Their `__finally` blocks | 0x00668acb, 0x00668d39, 0x0066a4eb | 0x0064a2bf, 0x0064a519, 0x0064be1b |
+| `__ArrayUnwind` | 0x00668ae3 | 0x0064a2d7 |
+
+The iterators are stdcall functions with an `_except_handler3` frame:
+`push ebp; mov ebp, esp`, the registration (try level -1, the scope table,
+the handler, the previous `fs:[0]`) linked into `fs:[0]`, 0xC bytes of
+locals for the destructor iterator and 0x10 for the constructor ones, then
+ebx, esi and edi. The constructor or destructor is a thiscall function,
+called with the element in ecx and the iterator's ebp in ebp:
+
+- The destructor iterator adds `size * count` (`imul`, which it leaves in
+  eax) to its array argument, then `dec`s its count argument and stops when
+  it goes negative, so it destroys the elements from the last to the
+  first, none for a count below 1, each with the address in its array
+  slot, which it lowers by the size first; esi holds the size. It returns
+  what the last destructor left in eax, or `size * count`.
+- The constructor iterators count up in the local at ebp-0x1C to the count
+  (a signed compare, `jge`), constructing from the first element to the
+  last, each with the address in esi, which they add the size to and store
+  in their array slot after the call; eax holds the index at each call and
+  at the return. The vbase one keeps 1 in edi (`push 1; pop edi`) and
+  pushes it as the constructor's argument, which tells it to construct its
+  virtual bases; the constructor pops it.
+- Each sets its done flag (ebp-0x1C for the destructor iterator, ebp-0x20
+  for the constructor ones; edi for the vbase one) and the try level to -1,
+  then calls its `__finally`, which calls `__ArrayUnwind(array, size,
+  count or index, dtor)` only when the flag is 0, so only when a
+  constructor or destructor threw. Guest exceptions are never dispatched,
+  so that cannot happen, and the hand-written iterators leave the
+  `__finally` out but for the return address its call leaves in the frame
+  (at ebp-0x2C, ebp-0x30 in the constructor iterators). The registration is unlinked through ecx (`mov ecx,
+  [ebp-10h]`), which the iterators return with.
+
+`_chkstk` takes the frame's size in eax: `push ecx`, then from the
+caller's esp after the return down, a `test` of each page while eax is at
+least 0x1000, and of the last address; esp becomes that address, ecx is
+restored and the return address (left in eax) is pushed there for its
+`ret`. It returns with esp lowered by eax, below the return address the
+call pushed, which `tools/recomp/stack.py` follows at its call sites by its
+first bytes (`51 3d 00 10 00 00`). The touches are for Windows' guard page;
+the runtime's stack is mapped in full, so they read nothing that matters,
+but a size larger than the stack faults as in the original. Its callers
+are the functions with frames of a page or more, `_chsize_lk` among them.
+
+`_purecall` is `_amsg_exit(_RT_PUREVIRT)` (25, "pure virtual function
+call"), which ends the process; nothing calls it directly.

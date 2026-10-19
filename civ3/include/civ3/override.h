@@ -221,6 +221,17 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 	}                                                             \
 	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c)
 
+// stdcall, result in eax: the wrapper pops `nargs` stack dwords (`ret 4 *
+// nargs`).
+#define CIV3_STDCALL(name, nargs)                                 \
+	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c);         \
+	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
+		const uint32_t r_ = CIV3_CAT(impl_, name)(c);             \
+		c.eax = r_;                                               \
+		c.esp += 4 + 4 * (nargs);                                 \
+	}                                                             \
+	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c)
+
 // thiscall, result in ST(0): the wrapper pushes the value the body returns
 // onto the x87 model's stack, which the body has rounded as the original's
 // arithmetic would (rc::fprec). eax is what the body leaves in it.
@@ -251,5 +262,16 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
 		CIV3_CAT(impl_, name)(c);                                 \
 		c.esp += 4;                                               \
+	}                                                             \
+	static void CIV3_CAT(impl_, name)(::rc::Cpu & c)
+
+// Arguments and results in registers, esp among them: the body leaves esp
+// where the original's `ret` leaves it, which need not be above the return
+// address the call pushed (the C runtime's _chkstk, which returns with the
+// stack lowered by the size it is asked for).
+#define CIV3_ESP(name)                                            \
+	static void CIV3_CAT(impl_, name)(::rc::Cpu & c);             \
+	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
+		CIV3_CAT(impl_, name)(c);                                 \
 	}                                                             \
 	static void CIV3_CAT(impl_, name)(::rc::Cpu & c)

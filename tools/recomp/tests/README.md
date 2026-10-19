@@ -203,6 +203,9 @@ FLC decoder's, with its edge cases only, each planted in Steam's code and
 in GOG's), a `memmove` that copies forwards over a destination above its
 source, a `strncat` that writes no terminator when the count runs out, an
 `_isctype` that looks 256 up in the ctype table, an `atol` that saturates,
+an array's destructors run from its first element, an array
+iterator that pops no arguments, a stack probe that returns with esp four
+bytes too high,
 and in the test-only overrides a callback called with another argument or
 twice, a virtual method called with another `this`, a COM method with its
 arguments swapped and another global read) while their recompiled
@@ -308,7 +311,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   high word set, characters also above 255 and negative with a letter,
   digit or space in the low byte, arrays of elements of any size, sorted,
   reversed, all equal or laid out for qsort's pivot, and pointers to their
-  elements, command lines, environment blocks, exception codes and action
+  elements, constructors and destructors for them that log `this`, the
+  sizes of stack `_chkstk` allocates (around a page, and as much as the
+  tests' stack holds or more, whose touches fault), command lines, environment blocks, exception codes and action
   tables, the game's random number generator with states whose next step
   gives its edge results and limits around 16 bits, maps with edge widths,
   heights, wrap flags and tile counts, with and without their tiles, and

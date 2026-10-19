@@ -147,6 +147,9 @@ order and register arguments as "<register>=<kind>":
   overlaps it; without an array argument the tester places one;
 - callback:<guest>, callback-or-null:<guest>: the address of the guest
   function CALLBACKS names (or 0 in some states);
+- stack-size: the bytes _chkstk allocates (eax=stack-size): none, a dword,
+  around a page, and as many as fit below the tests' stack or more, whose
+  touches fault (STACK_SIZE_EDGES);
 - object:<guest>@<offset>[,<guest>@<offset>...]: an object of random bytes
   whose vtable has the guest functions at those byte offsets, and random
   words elsewhere;
@@ -276,6 +279,12 @@ SHIFT64_EDGES = [0, 1, 31, 32, 33, 63, 64, 65, 127, 128, 255]
 # which it sorts by insertion, and more; elements of any size.
 ELEMENTS_EDGES = [0, 1, 2, 3, 7, 8, 9, 40]
 ELEMENT_SIZE_EDGES = [0, 1, 2, 3, 4, 8, 12, 0x34]
+# Stack that _chkstk allocates: none, a dword, around one page and the
+# largest that fits below the tests' entry esp (harness.STACK, ESP0 and
+# templates.ESP_SHIFT leave 0x2000 bytes, and its return address goes below
+# what it allocates); beyond that, its touches and its push fault on both
+# sides, as they would below a thread's stack in the game.
+STACK_SIZE_EDGES = [0, 4, 0xFFF, 0x1000, 0x1001, 0x1FFC, 0x2000, 0x3000]
 # strtoul's bases: the common ones first, then invalid ones.
 BASE_EDGES = [10, 16, 0, 8, 2, 36, 1, 37, M32]
 # _itoa's and _ultoa's radices: 10, which _itoa gives a sign, invalid ones
@@ -323,7 +332,7 @@ CONTROL_EDGES = [0x027F, 0x007F, 0x037F, 0x067F, 0x0A7F, 0x0E7F, 0x173F, 0x1B3F,
 EXCEPTION_TYPES, EXCEPTION_SIZE = 10, 0x20
 NUMERIC = {"int32": INT32_EDGES, "index": INDEX_EDGES, "int64": INT64_EDGES, "divisor64": DIVISOR64_EDGES,
            "shift64": SHIFT64_EDGES, "elements": ELEMENTS_EDGES, "last-element": ELEMENTS_EDGES,
-           "element-size": ELEMENT_SIZE_EDGES, "radix": RADIX_EDGES, "base": BASE_EDGES,
+           "element-size": ELEMENT_SIZE_EDGES, "stack-size": STACK_SIZE_EDGES, "radix": RADIX_EDGES, "base": BASE_EDGES,
            "char": CHAR_EDGES, "random-state": RANDOM_STATE_EDGES, "limit": LIMIT_EDGES, "double": DOUBLE_EDGES,
            "rounding": ROUNDING_EDGES, "control": CONTROL_EDGES, "double-bits": DOUBLE_EDGES}
 # Where the x87 kinds go: the stack's top, and the control word's rounding
@@ -664,6 +673,7 @@ CALLBACKS = {
     "stdcall1": Guest(1, RESULT + ("ret 4",)),
     "stdcall3": Guest(3, RESULT + ("ret 12",)),
     "thiscall0": Guest(0, RESULT + ("ret",), this=True),
+    "thiscall1": Guest(1, RESULT + ("ret 4",), this=True),
     "compare": Guest(2, ("mov eax, dword ptr [esp+4]", "mov edx, dword ptr [esp+8]", "movzx eax, byte ptr [eax]",
                          "movzx edx, byte ptr [edx]", "sub eax, edx", "ret")),
 }
@@ -1098,6 +1108,8 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return rng.choice((0, 10, 16)) if r < 0.6 else rng.randrange(37) if r < 0.9 else rng.getrandbits(32)
     if k.base == "element-size":
         return rng.choice((1, 2, 4, 8, 12, 16)) if rng.random() < 0.7 else rng.randrange(1, 0x40)
+    if k.base == "stack-size":
+        return rng.randrange(0x1FFD) if rng.random() < 0.9 else rng.randrange(0x1FFD, 0x4000)
     if k.base in FILE_NUMERIC:
         return file_numeric(rng, k.base)
     if k.base in TIME_NUMERIC:

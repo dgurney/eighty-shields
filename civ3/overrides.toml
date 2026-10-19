@@ -102,6 +102,11 @@ _winminor = { steam = 0x00cf1a18, gog = 0x00ccf3b4 }
 # The entry's __try: its scope table, and the SEH handler its frame
 # registers.
 entry_scopetable = { steam = 0x00690368, gog = 0x00672de0, size = 0xc }
+# The scope tables of the array iterators' __try blocks
+# (civ3/crt/helpers.cpp).
+vector_destructor_scopetable = { steam = 0x006902e0, gog = 0x00672d38, size = 0xc }
+vector_constructor_scopetable = { steam = 0x00690300, gog = 0x00672d58, size = 0xc }
+vector_vbase_constructor_scopetable = { steam = 0x00690358, gog = 0x00672dc8, size = 0xc }
 # _cinit's: the floating-point initialisation (_fpmath, if the program uses
 # floating point), and the tables of C initialisers and C++ constructors
 # with their ends.
@@ -584,6 +589,42 @@ args = ["array", "last-element", "element-size", "callback:compare"]
 steam = 0x0066a321
 gog = 0x0064bc51
 args = ["element", "element", "element-size"]
+
+# Helpers the compiler calls on its own (civ3/crt/helpers.cpp): the
+# iterators over arrays of objects, the stack probe and the handler of pure
+# virtual calls.
+
+[eh_vector_destructor_iterator]
+steam = 0x00668a63
+gog = 0x0064a257
+args = ["array", "element-size", "elements", "callback:thiscall0"]
+frame = true
+
+[eh_vector_constructor_iterator]
+steam = 0x00668ccf
+gog = 0x0064a4af
+args = ["array", "element-size", "elements", "callback:thiscall0", "callback-or-null:thiscall0"]
+frame = true
+
+# Its constructors take 1 and pop it.
+[eh_vector_vbase_constructor_iterator]
+steam = 0x0066a481
+gog = 0x0064bdb1
+args = ["array", "element-size", "elements", "callback:thiscall1", "callback-or-null:thiscall1"]
+frame = true
+
+# The stack probe touches each page of a large frame in turn (eax bytes)
+# and returns with esp below it.
+[_chkstk]
+steam = 0x00669020
+gog = 0x0064a800
+args = ["eax=stack-size"]
+frame = true
+
+[_purecall]
+steam = 0x00668c07
+gog = 0x0064a3e7
+frame = true
 
 # Per-thread data and locks.
 
@@ -1814,13 +1855,6 @@ recompiled = true
 
 [temp_str_append_int]
 steam = 0x00607b90
-recompiled = true
-
-# The C runtime's stack probe: it touches each page of a large frame in turn
-# (eax bytes) and returns with esp below it.
-[_chkstk]
-steam = 0x00669020
-gog = 0x0064a800
 recompiled = true
 
 # The FLC decoder's: its player's constructor and its setup after open

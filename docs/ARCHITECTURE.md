@@ -210,9 +210,11 @@ definition (`tools/recomp/overrides.py`). It is defined with a macro from
 
 ```cpp
 CIV3_CDECL(strlen) { return std::strlen(civ3::ptr(c, A(0))); }        // result in eax, caller pops
+CIV3_STDCALL(eh_vector_destructor_iterator, 4) { ... }                  // pops 4 dwords, result in eax
 CIV3_STDCALL64(_alldiv, 4) { ... A64(0) ... A64(2) ...; }              // pops 4 dwords, result in edx:eax
 CIV3_CDECL64(_atoi64) { ... }                                           // result in edx:eax, caller pops
 CIV3_REGISTERS(_allshl) { ... c.eax, c.edx, c.ecx ...; }               // registers in and out
+CIV3_ESP(_chkstk) { ... c.esp = ...; }                                  // esp too: the body returns
 CIV3_THISCALL(random_int, 1) { ... c.ecx ... A(0) ...; }               // this in ecx, pops 1 dword
 CIV3_THISCALL_ST0(random_step, 0) { ...; return fraction; }             // result pushed on the x87 stack
 CIV3_CDECL_X87(floor) { ... rc::fpush(c, ...) ...; }                     // result left on the x87 stack
@@ -576,6 +578,25 @@ path, `docs/re/gog.md`, 3.3). Its test is the `overrides` suite's flc test
 which a driver opens and decodes every FLC of both installs frame by
 frame, and made-up and corrupt ones (`tools/recomp/tests/README.md`).
 The tester copies the dispatcher's switch table with it.
+
+The helpers that the compiler calls on its own (`civ3/crt/helpers.cpp`,
+`docs/re/crt.md`, "Compiler helpers") are the iterators that construct and
+destroy arrays of objects, the stack probe `_chkstk` and `_purecall`. The
+iterators are stdcall functions (`CIV3_STDCALL`) that call each element's
+constructor or destructor with `civ3::call_thiscall`, the destructors from
+the last element to the first; they keep their frames, with the exception
+registration of their `__try` linked into `fs:[0]`, but leave out its
+`__finally`, which destroys what was built only when a constructor throws,
+which guest exceptions never do. `_chkstk` returns with esp lowered by the
+size it is asked for, its return address moved to the new top, so its body
+sets esp itself (`CIV3_ESP`, whose wrapper pops nothing); it reads the
+pages it touches as the original does, and its callers' stack depths are
+followed by its first bytes in the image (`tools/recomp/stack.py`), which
+the override does not change. `_purecall`, which only vtables hold, is
+`_amsg_exit(25)`. The tester gives the iterators arrays of 0 to 40
+elements, also of sizes that are not multiples of 4, with constructors and
+destructors that log ecx at each call, and `_chkstk` sizes around a page
+and as large as its stack holds or larger.
 
 ### Typed views of game structures
 
