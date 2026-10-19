@@ -180,7 +180,7 @@ all checks pass.
   makes the test fail.
 
 In game: headless runs, each with its own `CIV3R_OVERLAY`, with the same
-`CIV3R_SCRIPT`. The script loads `benchmark_civ3complete.SAV`, then visits the
+`CIV3R_SCRIPT`. The script loads `saves/benchmark_civ3complete.SAV`, then visits the
 map, F4, F7, F5 and F11, and starts a GoTo. Three builds ran it: this one, the
 previous, more general implementation, and the GL stub.
 

@@ -6,7 +6,7 @@ of, their order, and the game object, whose record comes second. What
 listed here. Addresses are Steam's, then GOG's (`docs/re/gog.md`).
 **[guess]** marks inference; everything else is read from the code of both
 releases, and the offsets were checked in the decompressed benchmark save
-(`benchmark_civ3complete.SAV`; GOG's own saves have the same header and
+(`saves/benchmark_civ3complete.SAV`; GOG's own saves have the same header and
 record offsets) and in the running game of both with it loaded. Every
 offset here is the same in both releases.
 

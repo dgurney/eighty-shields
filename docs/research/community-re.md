@@ -263,7 +263,7 @@ The CSV also has the Steam IAT slots for `OutputDebugStringA` (`0x68219C`),
 - **Container:** PKWARE DCL "implode". Our saves and `conquests.biq` start `00 06`: byte 0 is
   0, meaning binary (uncoded) literals, and byte 1 is 6, meaning a 4 KiB dictionary. zlib's
   `contrib/blast` (<https://github.com/madler/zlib/tree/master/contrib/blast>) handles this.
-  A scratch Python port decompressed `benchmark_civ3complete.SAV` from 616,036 to 5,335,485
+  A scratch Python port decompressed `saves/benchmark_civ3complete.SAV` from 616,036 to 5,335,485
   bytes in 0.6 s. Autosaves are written uncompressed [reported, CFC], so the loader must
   detect the format: an uncompressed file starts with `CIV3`. [verified]
 - **Layout:** a stream of sections. Each starts with a 4-char tag, usually followed by an

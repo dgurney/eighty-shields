@@ -20,12 +20,13 @@
 # tools/tests/savediff.py to show where they differ from a baseline's.
 #
 # The sessions:
-# - benchmark: benchmark_civ3complete.SAV, a late game (Steam). The player
-#   ends the turn, the AI moves, and the player answers the advisors' 10
-#   questions at the start of the next turn, after which the game autosaves.
-# - doomstacked: doomstacked_gog.SAV (GOG, and Steam loads it too), a late
-#   game with the AI winning a war with large stacks, whose AI turn runs far
-#   more combat and AI code. The game autosaves when it ends.
+# - benchmark: saves/benchmark_civ3complete.SAV, a late game (Steam). The
+#   player ends the turn, the AI moves, and the player answers the advisors'
+#   10 questions at the start of the next turn, after which the game
+#   autosaves.
+# - doomstacked: saves/doomstacked_gog.SAV (GOG, and Steam loads it too), a
+#   late game with the AI winning a war with large stacks, whose AI turn runs
+#   far more combat and AI code. The game autosaves when it ends.
 #
 # Needs CIV3_DIR (the Civ3 Complete install the build was made from). Nothing in the install is
 # modified: the save and all of the game's writes live in a temporary overlay.
@@ -110,8 +111,8 @@ benchmark+=";hash;quit"
 doomstacked="wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle"
 doomstacked+=";click 726 232;wait idle;hash;key shift+RETURN;wait idle;hash;quit"
 
-play benchmark benchmark_civ3complete.SAV "$benchmark" &
-play doomstacked doomstacked_gog.SAV "$doomstacked" &
+play benchmark saves/benchmark_civ3complete.SAV "$benchmark" &
+play doomstacked saves/doomstacked_gog.SAV "$doomstacked" &
 wait
 report benchmark 5
 report doomstacked 2

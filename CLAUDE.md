@@ -41,7 +41,8 @@ the input binaries change.
   recreates files in its folder at startup.
 - Scripted input and screenshots: `CIV3R_SCRIPT="2000 click 287 425; 5000 shot /tmp/x.png; 6000 quit"`
   (1024x768 screen coordinates in offscreen mode). To load the benchmark save, copy
-  it to `<overlay>/Conquests/Saves/Bench/bench.SAV`, write
+  `saves/benchmark_civ3complete.SAV` (test saves are in `saves/`, see its README) to
+  `<overlay>/Conquests/Saves/Bench/bench.SAV`, write
   `<overlay>/Conquests/conquests.ini` as `[Conquests]` and
   `Latest Save=C:\Civ3\Conquests\Saves\Bench\bench` (CRLF line ends), and use
   `2000 click 287 425;2500 click 287 425;4500 click 622 557;9000 click 726 232`.

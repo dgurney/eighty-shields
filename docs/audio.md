@@ -273,7 +273,7 @@ small numpy scripts against independent `ffmpeg` decodes of the same files.
 * **Menu music fade.** After Load Game the exe calls SetFadeTime(2000) and
   StartFade; the fitted gain of the menu track falls from 1.0 to 0 over
   ~2 s, following the DirectSound volume law, and the sound then unloads.
-* **In-game music.** Loading `benchmark_civ3complete.SAV` builds the
+* **In-game music.** Loading `saves/benchmark_civ3complete.SAV` builds the
   IndModern playlist, queues `IndMEFull.mp3`, plays it and queues
   `IndGRFull.mp3`. Subtracting ffmpeg's decode of `IndMEFull.mp3` leaves
   -126 dB except where effects play.
