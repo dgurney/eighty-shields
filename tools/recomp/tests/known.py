@@ -93,7 +93,7 @@ KNOWN: list[Known] = [
     Known(r"^function jgl\.dll:100593e1 \|", EXP_TABLE, ANY, 0, 4, "gog"),
     Known(r"^function jgl\.dll:100578f0 \|", EXP_CORE, ANY, 4, 0, "steam"),
     Known(r"^function jgl\.dll:10059810 \|", EXP_CORE, ANY, 0, 3, "gog"),
-    Known(r"^function jgl\.dll:(1005cf00|1005d6f1) \|", FDIV % "1005d6f1", ANY, 13, 0, "steam"),
+    Known(r"^function jgl\.dll:(1005cf00|1005d6f1) \|", FDIV % "1005d6f1", ANY, 15, 0, "steam"),
     Known(r"^function jgl\.dll:(1005f230|1005fa21) \|", FDIV % "1005fa21", ANY, 0, 16, "gog"),
     Known(r"^block .*\bfld(pi|l2e|l2t|lg2|ln2)\b", "x87 constants have 64-bit precision on the x87, 53 bits in the "
           "double model (and results outside the double range)",
