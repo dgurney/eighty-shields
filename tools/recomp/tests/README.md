@@ -173,8 +173,12 @@ for a handle, the blanks after the program's name kept, a host strlen's ecx
 and edx, an action table searched past its end, constructors run before
 the C initialisers, the start time's dwords swapped, a random step that
 takes the bits from the state before it, random numbers multiplied
-whatever the precision control or of the limit's high word too, and in the
-test-only overrides a callback called with another argument or twice, a virtual
+whatever the precision control or of the limit's high word too, a tile
+lookup that reads the tile count as a dword or takes a negative index, a
+tile index of x halved before its low word is taken or with its high word
+kept, a coordinate wrapped modulo the size or by the other axis's flag, a
+coordinate on the far edge taken as in bounds, and in the test-only
+overrides a callback called with another argument or twice, a virtual
 method called with another `this`, a COM method with its arguments
 swapped, another global read, an import called with another lock, and an
 import's result dropped) while their recompiled originals pass, and the
@@ -276,8 +280,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   reversed, all equal or laid out for qsort's pivot, and pointers to their
   elements, command lines, environment blocks, exception codes and action
   tables, the game's random number generator with states whose next step
-  gives its edge results and limits around 16 bits, null pointers; the
-  list is in `gen_overrides.py`): the first
+  gives its edge results and limits around 16 bits, maps with edge widths,
+  heights, wrap flags and tile counts, with and without their tiles, and
+  coordinates and tile indices around them, null pointers; the list is in
+  `gen_overrides.py`): the first
   states of each test go through the edge cases, the others are random.
   States in which the original traps (#DE on a zero divisor) must trap the
   same way. A recompiled function that hand-written code calls

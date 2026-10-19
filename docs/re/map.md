@@ -1,8 +1,9 @@
 # The map in Civ3Conquests.exe
 
 The map object and its tiles, as far as `civ3/include/civ3/game/map.h`
-declares them: the fields that the coordinate helpers use (#34). Addresses
-are Steam's, then GOG's (`docs/re/gog.md`). **[guess]** marks inference;
+declares them: the fields that the coordinate helpers
+(`civ3/game/map.cpp`) use. Addresses are Steam's, then GOG's
+(`docs/re/gog.md`). **[guess]** marks inference;
 everything else is read from the code of both releases, and the offsets
 were checked in the running game of both, with the benchmark save loaded
 (a 160 x 160 map with 12800 tiles).
@@ -69,10 +70,21 @@ by their size and vtable only.
 
 All are the same instructions in both releases (`recomp.match`).
 
-| Function | Steam | GOG | Convention |
+| Function (`civ3/game/map.cpp`) | Steam | GOG | Convention |
 |---|---|---|---|
-| tile by index: `tiles[index]` if `tiles` is set and `0 <= index < tile_count`, else the dummy tile | 0x005e0900 | 0x005d16a0 | thiscall, `ret 4` |
-| tile at (x, y): index `((width >> 1) * y + ((uint16)x >> 1)) & 0xFFFF` on the game's map, then tile by index; reads `width` at 0x009e9cd4 / 0x009c74d4 | 0x00439620 | 0x00437a70 | cdecl |
-| wrap x: with bit 0, `x < 0` gives `x + width` and `x >= width` gives `x - width`, once | 0x00428340 | 0x00426c00 | thiscall, `ret 4` |
-| wrap y: the same with bit 1 and `height` | 0x00428380 | 0x00426c40 | thiscall, `ret 4` |
-| in bounds: `0 <= x < width && 0 <= y < height` | 0x00428310 | 0x00426bd0 | thiscall, `ret 8` |
+| `map_tile`, tile by index: `tiles[index]` if `tiles` is set and `0 <= index < tile_count`, else the dummy tile | 0x005e0900 | 0x005d16a0 | thiscall, `ret 4` |
+| `tile_at`, tile at (x, y): index `((width >> 1) * y + ((uint16)x >> 1)) & 0xFFFF` on the game's map, then tile by index; reads `width` at 0x009e9cd4 / 0x009c74d4 | 0x00439620 | 0x00437a70 | cdecl |
+| `map_wrap_x`: with bit 0, `x < 0` gives `x + width` and `x >= width` gives `x - width`, once | 0x00428340 | 0x00426c00 | thiscall, `ret 4` |
+| `map_wrap_y`: the same with bit 1 and `height` | 0x00428380 | 0x00426c40 | thiscall, `ret 4` |
+| `map_in_bounds`: `0 <= x < width && 0 <= y < height` | 0x00428310 | 0x00426bd0 | thiscall, `ret 8` |
+
+They are hand-written, with the scratch registers each path leaves: tile by
+index leaves `tiles` in edx, and below the stack the esi it saves to compare
+with the count; tile at (x, y) leaves the map in ecx; the wraps leave x in
+edx on a map that wraps, and the size in ecx where x is not negative.
+Coordinates and indices are signed. In tile at (x, y) only bit 31 tells the
+arithmetic shift of the width from a logical one, and no bit of the product
+above 15 reaches the index, so for the index the shift could be either;
+the 16 bits of x and of the index matter. The wraps add or subtract the size
+once, so a coordinate twice the size or more, or below minus the size, stays
+off the map.

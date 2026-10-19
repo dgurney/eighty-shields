@@ -410,6 +410,30 @@ CIV3_THISCALL(random_int, 1) {{
 	return c.eax;
 }}"""
 
+# map_tile, with the count it compares the index with planted.
+MAP_TILE = """#include "civ3/game/map.h"
+CIV3_THISCALL(map_tile, 1) {{
+	const civ3::Map map(c, c.ecx);
+	const auto index = static_cast<int32_t>(A(0));
+	c.edx = map.tiles().get();
+	if (!map.tiles(){sign}) return civ3::globals::dummy_tile;
+	civ3::push(c, c.esi);
+	civ3::pop(c);
+	if (index >= static_cast<int32_t>({count})) return civ3::globals::dummy_tile;
+	return map.tiles()[static_cast<uint32_t>(index)].get();
+}}"""
+
+# tile_at, with its half of x and the mask of its index planted.
+TILE_AT = """#include "civ3/game/map.h"
+CIV3_HAND_WRITTEN(map_tile);
+CIV3_CDECL(tile_at) {{
+	const civ3::Map map = civ3::the_map(c);
+	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
+	const uint32_t index = (half_width * A(1) + ({x})) & {mask};
+	c.ecx = map.addr;
+	return civ3::call(c, civ3_map_tile, {{index}}, civ3::entries::tile_at + 0x26);
+}}"""
+
 # Hand-written functions with a planted bug each (civ3/include/civ3/override.h).
 PLANTED_OVERRIDES = [
     ("strncpy", "pads one byte too few", """CIV3_CDECL(strncpy) {
@@ -941,6 +965,37 @@ CIV3_THISCALL_ST0(random_step, 0) {
         mask="0xFFFF", multiply="FST(0) = FST(0) * limit;")),
     ("random_int", "uses the limit's high word too", RANDOM_INT.format(
         mask="0xFFFFFFFF", multiply="rc::farith(c, 0, limit, '*', false);")),
+    ("map_tile", "reads the tile count as a dword", MAP_TILE.format(sign=" || index < 0",
+                                                                    count="rc::rd32(c.mem, map.addr + 0x40)")),
+    ("map_tile", "takes a negative index", MAP_TILE.format(sign="", count="map.tile_count()")),
+    ("tile_at", "halves x before taking its low word", TILE_AT.format(x="A(0) >> 1 & 0xFFFF", mask="0xFFFF")),
+    ("tile_at", "keeps the index's high word", TILE_AT.format(x="(A(0) & 0xFFFF) >> 1", mask="0xFFFFFFFF")),
+    ("map_wrap_x", "wraps modulo the width", """#include "civ3/game/map.h"
+CIV3_THISCALL(map_wrap_x, 1) {
+	const civ3::Map map(c, c.ecx);
+	const int32_t x = static_cast<int32_t>(A(0)), w = map.width();
+	if (!(map.wrap_flags() & 1)) return A(0);
+	c.edx = A(0);
+	if (x < 0) return static_cast<uint32_t>(w + x);
+	c.ecx = static_cast<uint32_t>(w);
+	return static_cast<uint32_t>(x % w);
+}"""),
+    ("map_wrap_y", "tests the flag for wrapping x", """#include "civ3/game/map.h"
+CIV3_THISCALL(map_wrap_y, 1) {
+	const civ3::Map map(c, c.ecx);
+	const int32_t y = static_cast<int32_t>(A(0)), h = map.height();
+	if (!(map.wrap_flags() & 1)) return A(0);
+	c.edx = A(0);
+	if (y < 0) return static_cast<uint32_t>(h + y);
+	c.ecx = static_cast<uint32_t>(h);
+	return static_cast<uint32_t>(y >= h ? y - h : y);
+}"""),
+    ("map_in_bounds", "takes a coordinate on the far edge as in", """#include "civ3/game/map.h"
+CIV3_THISCALL(map_in_bounds, 2) {
+	const civ3::Map map(c, c.ecx);
+	const auto x = static_cast<int32_t>(A(0)), y = static_cast<int32_t>(A(1));
+	return x >= 0 && x <= map.width() && y >= 0 && y < map.height();
+}"""),
     ("_unlock_fhandle", "returns 0, not the import's result", """CIV3_CDECL(_unlock_fhandle) {
 	const uint32_t fh = A(0);
 	const uint32_t entries = rc::rd32(c.mem, civ3::globals::__pioinfo + 4 * (static_cast<int32_t>(fh) >> 5));

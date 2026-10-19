@@ -712,7 +712,9 @@ class TesterOverrides(unittest.TestCase):
                 (("array", "elements", "last-element", "element-size"), (), (), "at most one elements"),
                 (("element",), (), (), "elements, which need one element-size argument"),
                 (("last-element", "element-size"), (), (), "elements of an array, but not one array"),
-                (("array", "array", "element-size"), (), (), "elements of an array, but not one array")]:
+                (("array", "array", "element-size"), (), (), "elements of an array, but not one array"),
+                (("map-x", "map-y"), (), (), "coordinates or maps, which need one map"),
+                (("ecx=map", "tile-index"), (("g", "map"),), (), "coordinates or maps, which need one map")]:
             with self.subTest(error), self.assertRaisesRegex(ValueError, error):
                 self.kinds(*args, sets=sets, thread=thread)
 
@@ -793,6 +795,45 @@ class TesterOverrides(unittest.TestCase):
         self.assertEqual(pairs, {(s, n) for s in RANDOM_STATE_EDGES for n in LIMIT_EDGES})
         steps = {((s * RANDOM_MULTIPLIER + RANDOM_INCREMENT & M32) >> 16) & 0x7FFF for s in RANDOM_STATE_EDGES}
         self.assertLessEqual({0, 1, 0x4001, 0x7FFF}, steps)
+
+    def test_map_states(self):
+        # A map argument points to a map whose fields are those the
+        # coordinates are around; a map global is the map itself. The edge
+        # states go through every edge map with every coordinate.
+        import random
+        from .gen_overrides import (MAP_EDGES, MAP_HEIGHT, MAP_KINDS, MAP_SIZE, MAP_TILE_COUNT, MAP_TILES, MAP_WIDTH,
+                                    M32, arg_addr, make_args)
+        from .harness import ECX, State
+        f, enumerated = make_args(self.kinds("ecx=map", "map-x", "map-y"))
+        self.assertEqual(enumerated, MAP_KINDS["map"] * MAP_KINDS["map-x"] * MAP_KINDS["map-y"])
+        rng = random.Random(5)
+        shapes, xs = set(), set()
+        for index in range(enumerated + 64):
+            st = State(seed=0, regs=[0] * 8, eflags=0)
+            f(rng, st, index)
+            mem = {}
+            for a, data in st.writes:
+                for k, v in enumerate(data):
+                    mem[a + k] = v
+
+            def rd(a: int, n: int = 4) -> int:
+                return int.from_bytes(bytes(mem[a + k] for k in range(n)), "little")
+
+            m = st.regs[ECX]
+            width, height, count, tiles = rd(m + MAP_WIDTH), rd(m + MAP_HEIGHT), rd(m + MAP_TILE_COUNT, 2), \
+                rd(m + MAP_TILES)
+            if tiles:
+                rd(tiles + 4 * (min(count, 0x800) - 1 if count else 0))  # the tiles are placed
+            x = rd(arg_addr(1))
+            if index < enumerated:
+                shapes.add((width, height, count, tiles != 0))
+                xs.add((x - width) & M32)
+        self.assertEqual(shapes, {(w & M32, h & M32, n, t) for w, h, n, t, _ in MAP_EDGES})
+        self.assertLessEqual({M32, 0, 1}, xs)  # width - 1, width, width + 1
+        f, _ = make_args(self.kinds("map-x", sets=(("g", "map"),)))
+        st = State(seed=0, regs=[0] * 8, eflags=0)
+        f(rng, st, 0)
+        self.assertEqual(len(dict(st.writes)[0x21000010]), MAP_SIZE)
 
     def test_array_states(self):
         # last-element points to the array's last element (or the one before

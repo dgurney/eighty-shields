@@ -50,6 +50,18 @@ order and register arguments as "<register>=<kind>":
   step gives 0, 1, 0x4001 or 0x7FFF;
 - limit: rand_int's limit, small mostly, with 0x7FFF, 0xFFFE, 0xFFFF,
   0x10000 and values with the high word set among the edge cases;
+- map: a map (civ3/include/civ3/game/map.h), its fields up to the wrap flags
+  (MAP_SIZE bytes) and its tiles, mostly a small one with as many tiles as
+  its size gives, and among the edge cases the maps of MAP_EDGES: wrapping
+  either way, both or neither, without tiles, odd, empty, and with widths
+  whose index arithmetic overflows; an argument points to one, a global is
+  one;
+- map-x, map-y, tile-index: a coordinate around the map's width or height,
+  or an index around its tile count: on the map or just off it, and among
+  the edge cases -1, 0, 1, the size and one less or more, twice the size,
+  its negation and one less, half of it (coordinates), 0xFFFF and 0x10000
+  (indices), INT32_MIN and INT32_MAX; they need one map, whose edge cases
+  they combine with;
 - base: a base of strtoul's, mostly 0, 10 or 16, also invalid ones;
 - index: a small index, from 0 to 0x7FF;
 - enum:<n>: a value from 0 to n - 1 (n up to 256), or now and then one
@@ -236,6 +248,26 @@ XCPT_CODES = [0xC0000005, 0xC000001D, 0xC0000096] + list(range(0xC000008D, 0xC00
 # Their signals there: SIGSEGV, SIGILL and SIGFPE.
 XCPT_SIGNALS = [11, 4, 4] + [8] * 7
 XCPT_ENTRIES, XCPT_ENTRY = 10, 12
+# The map (civ3/include/civ3/game/map.h) as its coordinate helpers read it:
+# its fields up to the wrap flags, and random bytes between them.
+MAP_SIZE = 0x1F4
+MAP_TILE_COUNT, MAP_TILES, MAP_HEIGHT, MAP_WIDTH, MAP_WRAP = 0x40, 0x148, 0x154, 0x168, 0x1F0
+# The most tile pointers a map's array has: a larger map's runs on into the
+# rest of the data region, and past it faults.
+MAP_TILES_MAX = 0x800
+# The edge maps: width, height, tile count, whether it has its tiles, and the
+# wrap flags. Small maps that wrap either way, both or neither, an odd width,
+# none at all, and maps whose index arithmetic overflows: a negative width,
+# one whose half is 0x10000, the largest, and the largest the game makes
+# (362, whose tile count fills the word).
+MAP_EDGES = [(20, 10, 100, True, 1), (20, 10, 100, True, 2), (20, 10, 100, True, 3), (20, 10, 100, False, 3),
+             (21, 11, 110, True, 7), (0, 0, 0, True, 3), (2, 1, 1, True, 3), (-2, -4, 0xFFFF, True, M32),
+             (0x20000, 16, 0x8000, True, 3), (0x7FFFFFFF, 0x7FFFFFFF, 0xFFFF, True, 3),
+             (362, 362, 181 * 362, True, 0xFC), (100, 50, 2500, True, 0x100)]
+MAP_KINDS = {"map": len(MAP_EDGES), "map-x": 12, "map-y": 12, "tile-index": 10}
+# The edge states of a test with a map go through every combination of its
+# edge maps and coordinates, up to this many.
+MAP_STATES_MAX = 2048
 STRINGS = ("string", "similar-string", "string-or-null", "number", "wide-string")
 # Kinds of one dword that need no other argument: what a table's entries
 # can be, and with strings, a field of the thread's data block.
@@ -541,6 +573,12 @@ class Kind:
             return XCPT_CODES + [0]
         return NUMERIC.get(self.base)
 
+    def edge_count(self) -> int:
+        """How many edge cases the kind's edge states combine, 0 for kinds
+        that go through theirs on their own."""
+        edges = self.edges()
+        return len(edges) if edges is not None else MAP_KINDS.get(self.base, 0)
+
 
 def parse_kind(text: str) -> Kind:
     """The kind `text` names (README.md, "overrides"); ValueError if the
@@ -558,7 +596,7 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, n=n)
     if base in ("xcpt-table", "xcpt-actions") and not param:
         return Kind(text, base, (("cdecl2", None),))
-    if base == "xcpt-code" and not param:
+    if base in ("xcpt-code", *MAP_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object"):
         if param:
@@ -639,6 +677,8 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
         raise ValueError(f"{path}: [{ov.name}] has elements of an array, but not one array")
     if "element" in bases and bases.count("element-size") != 1:
         raise ValueError(f"{path}: [{ov.name}] has elements, which need one element-size argument")
+    if bases.count("map") > 1 or set(bases) & set(MAP_KINDS) and "map" not in bases:
+        raise ValueError(f"{path}: [{ov.name}] has coordinates or maps, which need one map")
     return parsed
 
 
@@ -888,9 +928,11 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
     # (any one kind's all).
     enumerated, most = 1, 128
     for _, k in args:
-        if k.edges() is not None:
-            enumerated *= len(k.edges())
-            most = max(most, len(k.edges()))
+        if k.edge_count():
+            enumerated *= k.edge_count()
+            most = max(most, k.edge_count())
+    if any(k.base in MAP_KINDS for _, k in args):
+        most = max(most, MAP_STATES_MAX)
     enumerated = max([min(enumerated, most)] + [EDGES[k.base] * 2 for _, k in args if k.base in EDGES])
     if thread:
         enumerated = max(enumerated, THREAD_STATES)
@@ -980,6 +1022,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         first = strings[0] if strings else b""
         n = len(first)
         digit = index
+        picks: dict[int, int | None] = {}  # the edge case of each map kind, or None
         for j, (_, k) in enumerate(args):
             edges = k.edges()
             if edges is not None:
@@ -988,6 +1031,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     digit //= len(edges)
                 else:
                     vals[j] = numeric(rng, k)
+            elif k.base in MAP_KINDS:
+                picks[j] = digit % MAP_KINDS[k.base] if edge else None
+                digit //= MAP_KINDS[k.base]
             elif k.base == "byte":
                 e = index % EDGES[k.base] if edge else rng.randrange(4)
                 if not first:
@@ -1016,6 +1062,21 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 else:
                     null = index % 2 == 1 if edge else rng.random() < 0.25
                 vals[j] = dword(rng, st, lay, k, guests, null)
+        for j, (dest, k) in enumerate(args):
+            if k.base != "map":
+                continue
+            data, width, height, tiles = map_object(rng, lay, st, picks[j])
+            # A global is the map itself, an argument points to one.
+            if isinstance(dest, int):
+                vals[j] = [int.from_bytes(data[o:o + 4], "little") for o in range(0, MAP_SIZE, 4)]
+            else:
+                vals[j] = lay.place(MAP_SIZE, 0)
+                st.write(vals[j], data)
+            for j2, (_, k2) in enumerate(args):
+                if k2.base in ("map-x", "map-y"):
+                    vals[j2] = coordinate(rng, width if k2.base == "map-x" else height, picks[j2])
+                elif k2.base == "tile-index":
+                    vals[j2] = tile_index(rng, tiles, picks[j2])
         for j, (_, k) in enumerate(args):
             if k.base == "random-state":
                 # The generator, whose state is its one dword.
@@ -1147,6 +1208,61 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 st.write(slot, a.to_bytes(4, "little"))
 
     return f, enumerated
+
+
+def signed(v: int) -> int:
+    return v - (1 << 32) if v & 1 << 31 else v
+
+
+def map_object(rng: random.Random, lay: Layout, st, edge: int | None) -> tuple[bytes, int, int, int]:
+    """A map's bytes (MAP_SIZE), its tiles placed in the data region, and its
+    width, height (signed) and tile count: MAP_EDGES[edge], or a random map,
+    mostly a small one with as many tiles as its size gives."""
+    if edge is not None:
+        width, height, count, has_tiles, flags = MAP_EDGES[edge]
+    else:
+        r = rng.random()
+        width = rng.randrange(1, 33) * 2 if r < 0.8 else rng.randrange(80) if r < 0.9 else signed(rng.getrandbits(32))
+        r = rng.random()
+        height = rng.randrange(1, 41) if r < 0.85 else rng.randrange(4) if r < 0.9 else signed(rng.getrandbits(32))
+        count = (width >> 1) * height & 0xFFFF if rng.random() < 0.75 else rng.randrange(0x10000)
+        has_tiles = rng.random() >= 0.15
+        flags = rng.randrange(8) if rng.random() < 0.8 else rng.getrandbits(32)
+    data = bytearray(rng.randbytes(MAP_SIZE))
+    tiles = 0
+    if has_tiles:
+        n = max(1, min(count, MAP_TILES_MAX))
+        tiles = lay.place(4 * n, 0)
+        st.write(tiles, rng.randbytes(4 * n))
+    for off, v, size in ((MAP_TILE_COUNT, count, 2), (MAP_TILES, tiles, 4), (MAP_HEIGHT, height & M32, 4),
+                         (MAP_WIDTH, width & M32, 4), (MAP_WRAP, flags, 4)):
+        data[off:off + size] = v.to_bytes(size, "little")
+    return bytes(data), width, height, count
+
+
+def coordinate(rng: random.Random, size: int, edge: int | None) -> int:
+    """A coordinate on a map `size` tiles across (its width or height): one
+    of the edge cases around it, the edge'th in an edge state, or mostly
+    one on the map or just off it."""
+    edges = [v & M32 for v in (-1, 0, 1, size - 1, size, size + 1, 2 * size, -size, -size - 1, -(1 << 31),
+                               (1 << 31) - 1, size // 2)]
+    if edge is not None:
+        return edges[edge]
+    r = rng.random()
+    if r < 0.7 and -8 <= size < 0x10000:
+        return rng.randrange(-3, max(size, 0) + 3) & M32
+    return rng.choice(edges) if r < 0.85 else rng.getrandbits(32)
+
+
+def tile_index(rng: random.Random, count: int, edge: int | None) -> int:
+    """An index of a map's tiles, around its tile count, as coordinate()."""
+    edges = [v & M32 for v in (-1, 0, 1, count - 1, count, count + 1, 0xFFFF, 0x10000, -(1 << 31), (1 << 31) - 1)]
+    if edge is not None:
+        return edges[edge]
+    r = rng.random()
+    if r < 0.7:
+        return rng.randrange(-2, count + 3) & M32
+    return rng.choice(edges) if r < 0.85 else rng.getrandbits(32)
 
 
 def result(rng: random.Random) -> int:
@@ -1434,6 +1550,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None):
                 init[where] = img.read(a, named_places[a])
             elif k.base == "xcpt-actions":
                 refs[a] = max(refs[a], XCPT_ENTRIES * XCPT_ENTRY)
+            elif k.base == "map":
+                refs[a] = max(refs[a], MAP_SIZE)
             elif k.base == "image":
                 # The global points into the image's data, which the test
                 # copies to its relocated place, and points there.

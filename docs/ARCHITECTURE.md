@@ -423,6 +423,12 @@ Steam's, `if constexpr (civ3::release_is_gog)`). Its tests run under 24-,
 53- and 64-bit precision (`precision` in `overrides.toml`); the game
 itself runs under 53 bits.
 
+The map's coordinate and tile helpers (`civ3/game/map.cpp`,
+`docs/re/map.md`), the game's most called functions, are the first that
+work through typed views (below): the map's width, height, wrap flags and
+tiles. The `overrides` suite gives them maps of edge sizes, flags and tile
+counts, with coordinates and indices around them.
+
 ### Typed views of game structures
 
 Game code works with structures: the map, cities, units, the rules data. Hand-written
@@ -487,7 +493,7 @@ Two rules for code that uses views:
 The structures live in one header per subsystem next to the hand-written code
 (`civ3/include/civ3/game/map.h`, `engine/dataio.h`), and each is documented in `docs/re/`
 (`map.md`, `bic.md`, `saves.md`), with the evidence for each field. The first are the
-map's fields that its coordinate helpers use (#34), the saved game's and the scenario's
+map's fields that its coordinate helpers use (`civ3/game/map.cpp`), the saved game's and the scenario's
 file headers, the serialisation base class that every saved object derives from, and
 what the save and scenario loaders read first of the game and scenario objects. Each
 global object has an accessor (`the_map(c)`, `the_game(c)`, `the_scenario(c)`) from its

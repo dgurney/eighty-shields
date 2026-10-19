@@ -1,6 +1,6 @@
 // The map and its tiles (docs/re/map.md). The map is part of the scenario
 // (civ3/game/scenario.h), at the same offset in both releases, and the
-// coordinate helpers (#34) take it in ecx.
+// coordinate helpers (civ3/game/map.cpp) take it in ecx.
 #pragma once
 
 #include "civ3/view.h"
