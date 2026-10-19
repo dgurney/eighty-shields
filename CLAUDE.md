@@ -39,6 +39,9 @@ the input binaries change.
 - Always set `CIV3R_OVERLAY=<scratch dir>` for test runs, so the install is never
   written. Don't run two instances without separate overlays: the game deletes and
   recreates files in its folder at startup.
+- A save being troubleshot **must** be committed to `saves/` (with a line in its
+  README) before investigating it. The player's copy gets overwritten by the next
+  save, and without the exact save an investigation can't be repeated or checked.
 - Scripted input and screenshots: `CIV3R_SCRIPT="2000 click 287 425; 5000 shot /tmp/x.png; 6000 quit"`
   (1024x768 screen coordinates in offscreen mode). To load the benchmark save, copy
   `saves/benchmark_civ3complete.SAV` (test saves are in `saves/`, see its README) to
