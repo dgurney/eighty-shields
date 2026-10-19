@@ -638,6 +638,18 @@ class OverridesList(unittest.TestCase):
         # GOG has no address for steam_only.
         self.assertEqual(self.names(self.GLOBALS + self.IMPORTS, "gog"), Names({"mode": DATA + 0x20}, imports))
 
+    def test_imports_per_release(self):
+        # [imports.<release>] lists imports only that release has: the other
+        # release leaves them out, but still checks them.
+        text = self.IMPORTS + '[imports.gog]\nkernel32 = ["TlsSetValue"]\n'
+        steam = self.names(text, "steam", self.NAMED_IMPORTS[:1] + self.NAMED_IMPORTS[2:])
+        self.assertNotIn("TlsSetValue", steam.imports)
+        self.assertEqual(self.names(text, "gog").imports["TlsSetValue"], ("KERNEL32.dll", DATA + 0x804))
+        for bad, error in [('[imports]\ngog = ["TlsSetValue"]\n', r"\[imports.gog\] is not a table"),
+                           ('[imports.gog]\nkernel32 = ["Tls-SetValue"]\n', "import kernel32!Tls-SetValue is not")]:
+            with self.subTest(bad), self.assertRaisesRegex(RecompileError, error):
+                self.names(bad, "steam")
+
     def test_names_refused(self):
         # An import the release lacks, which both releases import, is a
         # mistake; so is a global outside the image's data.

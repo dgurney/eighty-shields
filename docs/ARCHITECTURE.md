@@ -291,7 +291,8 @@ Win32 imports are called the same way, through the import table, as the
 original's `call [import]` is: `[imports]` lists them by DLL, the
 recompiler finds each one's IAT slot in the release's import table
 (`civ3::imports::<name>`; both releases import the same functions, so one
-that is missing is an error), and `civ3::call_import(c, civ3::imports::LeaveCriticalSection, {lock})`
+that is missing is an error, but for those `[imports.<release>]` lists for
+one release's own code, such as GOG's `time`), and `civ3::call_import(c, civ3::imports::LeaveCriticalSection, {lock})`
 calls what the slot holds, the HLE's implementation in the game. The
 hand-written code never calls the HLE directly, as the tester has none.
 The C runtime's `qsort` calls its comparator this way, and its locks and
@@ -348,7 +349,7 @@ difference can be bisected against. Every override is checked twice:
 
 The first overrides are the statically linked C runtime's string functions
 and 64-bit arithmetic helpers (`civ3/crt/`), on the host's C library but
-for `strlen` and `_allmul` (below). They return what MSVC 6's return: comparisons give -1, 0 or 1, comparing bytes
+for `strlen`, `strncpy`, `strcmp`, `_allmul` and `_aulldiv` (below). They return what MSVC 6's return: comparisons give -1, 0 or 1, comparing bytes
 as unsigned, `strncpy` pads with NULs and copies forwards (for a destination
 below an overlapping source the bytes come out the same; one above it, where
 the original reads what it wrote, is beyond what they promise), and the
@@ -356,8 +357,8 @@ the original reads what it wrote, is beyond what they promise), and the
 (INT64_MIN / -1 is INT64_MIN, as in the original) and trap on a zero
 divisor. The originals read a dword at a time past a terminator but never
 across a page, and so does the host's C library. These leaf functions call
-nothing, and apart from `strlen` and `_allmul` neither the pushes of the
-original nor the arguments its `ret n` pops are written. Game code that
+nothing, and apart from those five neither the pushes of the original nor
+the arguments its `ret n` pops are written. Game code that
 reads an uninitialised local could still see the difference; the golden
 master would show it.
 
@@ -374,9 +375,9 @@ x87 operations, so the registers, status word and stored doubles are the
 recompiled code's. The command line and environment (`_setargv`,
 `_setenvp`, `_wincmdln`, `__crtGetEnvironmentStringsA`,
 `civ3/crt/cmdline.cpp`) allocate their copies in the guest heap in the
-original's order. `strlen` (which runs the original's dword loop) and
-`_allmul` leave ecx, edx and their frames as the originals do, for the
-hand-written functions that call them.
+original's order. `strlen` (which runs the original's dword loop),
+`strncpy`, `strcmp`, `_allmul` and `_aulldiv` leave ecx, edx and their
+frames as the originals do, for the hand-written functions that call them.
 
 The rest of the startup is in `civ3/crt/startup.cpp`, the entry
 (`WinMainCRTStartup`) among it: `src/main.cpp` starts the entry's address
@@ -487,6 +488,19 @@ each function from states of a whole "stdio world" (files, a handle table,
 streams in every state of buffering), and all of them together in random
 call sequences, which note each call's result, errno and a hash of the
 streams, the handle table and the files.
+
+The file system's and the time's functions (`civ3/crt/fileops.cpp`,
+`time.cpp`, `docs/re/crt.md`, "File system, directory search and time"):
+`rewind`, `fgets`, `fflush`, `_commit`, `_chmod`, `_mkdir`, `rename`, the
+directory search of `_findfirst` and `_findnext`, and the conversion of a
+file's time to a `time_t` through the time zone, which `_tzset` takes from
+TZ or from Windows, with daylight time decided by `_isindst`. Their
+results depend on the zone the HLE reports, which deterministic mode fixes
+at UTC. The tester runs them over the same in-memory file system, which
+also has directory searches and a time zone of its own in each state (with
+and without daylight time, in both hemispheres, by rule and by date), with
+the struct tm, cached transitions and TZ variables that reach the changes
+of daylight time.
 
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that

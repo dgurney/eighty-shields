@@ -103,13 +103,27 @@ def _globals(path: str, table: dict) -> dict[str, dict]:
     return out
 
 
-def _imports(path: str, table: dict) -> dict[str, str]:
-    """[imports]: function name -> DLL (lower case, without .dll), checked."""
+def _imports(path: str, table: dict, release: str | None = None) -> dict[str, str]:
+    """[imports]: function name -> DLL (lower case, without .dll), checked.
+    A subtable named for a release ([imports.gog]) lists by DLL the imports
+    that only that release has, for code only that release builds; they are
+    left out for the other release (`release`), and all are checked."""
     out: dict[str, str] = {}
     spec = table.get("imports", {})
     if not isinstance(spec, dict):
         raise RecompileError(f"{path}: [imports] is not a table")
+    lists = []
     for dll, names in spec.items():
+        if dll in RELEASES:
+            if not isinstance(names, dict):
+                raise RecompileError(f"{path}: [imports.{dll}] is not a table")
+            if release in (None, dll):
+                lists += names.items()
+            else:
+                _imports(path, {"imports": names})
+        else:
+            lists.append((dll, names))
+    for dll, names in lists:
         if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
             raise RecompileError(f"{path}: imports from {dll} are not a list of names")
         for n in names:
@@ -208,8 +222,8 @@ def names(path: str, release: str, img) -> Names:
     global the release does not have is left out, as an override is. Each
     global the release has must be data of the image, and every import must
     be in its import table: both releases import the same Win32 functions,
-    so a missing one is a mistake in overrides.toml (a misspelt name or
-    another DLL)."""
+    but for those [imports.<release>] lists, so a missing one is a mistake in
+    overrides.toml (a misspelt name or another DLL)."""
     table = _read(path)
     named = {n: where for n, where in _globals(path, table).items() if release in where}
     for n, where in named.items():
@@ -221,7 +235,7 @@ def names(path: str, release: str, img) -> Names:
     for imp in img.imports:
         slots.setdefault((imp.dll.lower().removesuffix(".dll"), imp.name), imp)
     im = {}
-    for n, dll in _imports(path, table).items():
+    for n, dll in _imports(path, table, release).items():
         imp = slots.get((dll, n))
         if imp is None:
             raise RecompileError(f"{path}: import {dll}!{n} is not in the {release} release's import table")

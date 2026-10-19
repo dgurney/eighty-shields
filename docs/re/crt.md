@@ -1,4 +1,4 @@
-# The C runtime's character, conversion, sorting, math and file functions
+# The C runtime's character, conversion, sorting, math, file and time functions
 
 Civ3Conquests.exe links MSVC 6's multithreaded C runtime statically. This
 covers the functions hand-written in `civ3/crt/ctype.cpp`, `convert.cpp`,
@@ -7,9 +7,11 @@ and the ctype table; the float-to-integer conversion `_ftol`
 (`civ3/crt/fp.cpp`, issue #30); the math functions `floor`, `ceil` and
 `sin` with their error handling (`civ3/crt/math.cpp`, issue #43); and the
 file functions, from `fopen`, `fread` and `fwrite` down to the handle table
-(`osfhandle.cpp`, `lowio.cpp`, `stdbuf.cpp` and `stdio.cpp`, issue #37).
-Everything is read from the code of both releases; the two have the same
-code for all of them (`recomp.match`), at other addresses.
+(`osfhandle.cpp`, `lowio.cpp`, `stdbuf.cpp` and `stdio.cpp`, issue #37);
+and the file system, directory search and time functions (`fileops.cpp` and
+`time.cpp`, issue #45). Everything is read from the code of both releases;
+the two have the same code for all of them (`recomp.match`), at other
+addresses, but for `cvtdate` (below).
 
 ## Addresses
 
@@ -487,3 +489,124 @@ console program only (`__app_type` 1); the game is a GUI program. The
 `_filbuf` path that enlarges a small own buffer to 0x1000 without
 reallocating it is MSVC 6's relic: nothing in this runtime makes an own
 buffer of 0x200 bytes.
+
+## File system, directory search and time
+
+| Function | Steam | GOG |
+|---|---|---|
+| `rewind`, `fgets` | 0x00669630, 0x0066a503 | 0x0064ae10, 0x0064be33 |
+| `fflush` / `_fflush_lk`, `flsall` | 0x0066ac04 / 0x0066ac33, 0x0066acc6 | 0x0064c534 / 0x0064c563, 0x0064c5f6 |
+| `_commit`, `_filelength` | 0x00670bd8, 0x00669f43 | 0x00652dda, 0x0064b829 |
+| `_chmod`, `_mkdir`, `rename` | 0x0066a6a7, 0x0066a6e6, 0x0066b07b | 0x0064bfd7, 0x0064c016, 0x0064c9c2 |
+| `_findfirst`, `_findnext`, `_findclose` | 0x0066a7af, 0x0066a87c, 0x0066a944 | 0x0064c0df, 0x0064c1ac, 0x0064c274 |
+| `__timet_from_ft`, `__loctotime_t` | 0x0066a964, 0x00670b16 | 0x0064c294, 0x00652d18 |
+| `__tzset` / `_tzset_lk` | 0x00671a82 / 0x00671ab0 | 0x0065396f / 0x0065399d |
+| `_isindst` / `_isindst_lk`, `cvtdate` | 0x00671d37 / 0x00671d58, 0x00671f04 | 0x00653c24 / 0x00653c45, 0x00653df1 |
+| `_getenv_lk` | 0x00673841 | 0x006556c1 |
+| `clock`, `time`, `_strlwr` | none | 0x0064ce5f, 0x0064ced7, 0x0064d0c1 |
+
+`clock`, `time` and `_strlwr` are GOG's only: its GameSpy code calls them.
+`_tzset_lk` calls `atol`, and `_getenv_lk` calls `_mbsnbicoll`, which
+compares with the locale's CompareString, and `__wtomb_environ` when there
+is only the wide environment; those stay recompiled. The time zone's
+globals are `_timezone`, `_daylight`, `_dstbias` and `_tzname` (Steam
+0x007577b0 to 0x0075783c, GOG 0x0073d418 to 0x0073d4a4), and the cached
+transitions `dststart` and `dstend` ({tm_year, day of the year,
+milliseconds}).
+
+### Streams and handles
+
+- `rewind` flushes the stream, clears `_IOERR`, `_IOEOF` and the handle's
+  FEOFLAG (`__badioinfo`'s for a handle of -1, and with no check against
+  `_nhandle` otherwise), makes a read-write stream undecided and seeks to
+  0. eax is `_unlock_file`'s; `_lseek`'s result is lost.
+- `fgets(buf, n, s)` reads at most n - 1 bytes, up to and with a newline,
+  and ends them with a NUL. For n <= 0 it returns null without taking the
+  lock; at the end of the file before any byte it returns null and writes
+  nothing. It counts n down in its own argument slot.
+- `fflush(NULL)` is `flsall(0)`, which flushes the streams being written
+  and returns 0 or -1; `flsall(1)` (`_flushall`) flushes all and counts
+  them. `_fflush_lk` also commits a stream with `_IOCOMMIT`.
+- `_commit` is FlushFileBuffers: EBADF for a bad or closed handle and for a
+  failure (`_doserrno` the Win32 error), but 0 for a failure whose last
+  error is 0. `_filelength` seeks to the end and back, and gives -1, EBADF
+  for a bad handle.
+
+### Files and directories
+
+- `_chmod` sets or clears only the read-only attribute, by the mode's
+  `_S_IWRITE`. WinMain makes `conquests.biq` and `conquests.mb` read-only
+  this way (`docs/re/exe-os.md`, 1.3).
+- `_mkdir` is CreateDirectoryA and `rename` MoveFileA (which does not
+  replace a file that is there); a failure goes through `_dosmaperr`, but
+  one whose last error is 0 counts as success.
+- `_findfirst` and `_findnext` keep the WIN32_FIND_DATAA on their stacks
+  and copy it to a `_finddata_t`: the attributes (0 for
+  FILE_ATTRIBUTE_NORMAL), the three times through `__timet_from_ft`, the
+  size's low dword and the name. A failure is ENOENT for Win32 errors 2, 3
+  and 18, ENOMEM for 8 and EINVAL for anything else, and -1. `_findclose`
+  gives EINVAL on failure.
+
+### Time
+
+`__timet_from_ft(ft)` converts a file's time to a `time_t` by
+FileTimeToLocalFileTime, FileTimeToSystemTime and `__loctotime_t(..., -1)`:
+-1 for a FILETIME of 0, a failed conversion or a year outside 1970 to 2038;
+past 2038-01-19 03:14:07 the result wraps negative. `__loctotime_t` counts
+365 days a year and a leap day every fourth (from 1901), adds `_timezone`,
+and `_dstbias` where its daylight flag is 1, or -1 with `_daylight` set and
+`_isindst` saying so. It indexes the days before each month with no range
+check, and writes the standard-time result into its year's argument slot.
+It sets only `tm_hour`, `tm_mon`, `tm_year` and `tm_yday` of the struct tm
+it gives `_isindst`, which on a day of a change also reads `tm_min` and
+`tm_sec`: what earlier code left on the stack decides there, which is why
+these functions keep their frames.
+
+`_tzset_lk` takes the zone from TZ (through `_getenv_lk`) or from Windows:
+
+- TZ is `SSS[+|-]hh[:mm[:ss]][DDD]`: `_timezone` is the offset in seconds
+  (UTC = local + `_timezone`), and any character after it sets `_daylight`
+  (to that character) and names daylight time; `_dstbias` stays. A TZ
+  equal to the last one changes nothing; one shorter than three characters
+  is read past its end.
+- From GetTimeZoneInformation (`tzapiused`): `_timezone` is (Bias +
+  StandardBias where the zone has a standard date) * 60; `_daylight` is set
+  where it has both a daylight date and a daylight bias, with `_dstbias`
+  (DaylightBias - StandardBias) * 60; the names come through
+  WideCharToMultiByte, cut at 63 bytes and empty when that fails.
+
+`_isindst` asks `cvtdate` for the year's start and end of daylight time:
+the zone's rule (the n-th weekday of a month, the fifth meaning the last)
+or absolute dates, or with TZ the US rules before 2007 (the first Sunday of
+April and the last of October, at 02:00). The end is taken to standard
+time with `_dstbias`, moving a day where that crosses midnight. Where the
+start comes before the end (the northern hemisphere) daylight time is from
+the start to the end; otherwise (the southern) it is outside the days
+between the end and the start. On the day of a change it compares the
+milliseconds into the day. Steam's `cvtdate` has MSVC 6's bug of comparing
+the month's first weekday with `<`: a rule for the first such weekday of a
+month that begins on it comes out a week late. GOG's compares with `<=`,
+the fixed code; the hand-written function keeps each release's.
+
+GOG's `clock` is the FILETIME now less `_start_time`, in milliseconds (the
+low dword of the 64-bit division); its `time` puts GetLocalTime through
+`__loctotime_t` with Windows' daylight flag, which it asks again only when
+the UTC minute changes.
+
+Under the HLE the environment has no TZ, and GetTimeZoneInformation gives
+only Bias, the host's offset now, as TIME_ZONE_ID_UNKNOWN: `_daylight` and
+`_dstbias` are 0 and `_isindst` is never called. FileTimeToLocalFileTime
+adds the host's offset now, so `__timet_from_ft` gives the file's UTC time.
+In deterministic mode (`CIV3R_DETERMINISTIC`) the offset is 0, so the
+conversions are fixed; the files' own times are the host files', which it
+does not fix, but the game's only caller of `_findfirst` and `_findnext`
+(the autosaves' rotation) uses only their names.
+
+### Helpers that keep their frames now
+
+The time functions' frames depend on what `strncpy`, `strcmp` and
+`_aulldiv` leave on the stack and in ecx and edx, so those are now ports of
+the originals' loops that keep their frames too (`frame = true`): `strncpy`
+saves edi, esi and ebx; `strcmp` leaves the strings' positions in edx and
+ecx; `_aulldiv` saves ebx and esi and leaves the divisor's low dword or its
+estimate in ecx.

@@ -30,6 +30,7 @@ negative seeks refused, and the last error of each failure.
 
 from __future__ import annotations
 
+import datetime
 import random
 
 from .harness import DATA, DATA_SIZE
@@ -41,15 +42,28 @@ M32 = 0xFFFFFFFF
 FS_PTR = DATA + 0x58
 
 NFILES, FILE_SIZE = 8, 0x40
-F_NAME, F_ATTR, F_SIZE, F_DATA, F_CAP, F_CTIME, F_ATIME, F_MTIME, F_TYPE = \
-    0x00, 0x10, 0x14, 0x18, 0x1C, 0x20, 0x28, 0x30, 0x38
+F_NAME, F_ATTR, F_SIZE, F_DATA, F_CAP, F_CTIME, F_ATIME, F_MTIME, F_TYPE, F_SIZE_HIGH = \
+    0x00, 0x10, 0x14, 0x18, 0x1C, 0x20, 0x28, 0x30, 0x38, 0x3C
 NAME_MAX = 16  # with the NUL
 FS_HANDLES = NFILES * FILE_SIZE
 NHANDLES, HANDLE_SIZE = 24, 0x28
 H_FILE, H_POS, H_ACCESS, H_KIND, H_NEXT, H_PATTERN = 0x00, 0x04, 0x08, 0x0C, 0x10, 0x14
 FS_FAIL = FS_HANDLES + NHANDLES * HANDLE_SIZE
 FS_FAIL_ERROR = FS_FAIL + 4
-FS_SIZE = FS_FAIL + 8
+# The time zone: the bias FileTimeToLocalFileTime subtracts (in FILETIME
+# units), GetTimeZoneInformation's result and its TIME_ZONE_INFORMATION;
+# then FileTimeToSystemTime's table of FILETIMEs and their SYSTEMTIMEs,
+# which the states fill with every time the files' times can become.
+FS_BIAS = FS_FAIL + 8
+FS_TZ_ID = FS_BIAS + 8
+FS_TZI = FS_TZ_ID + 4
+TZI_SIZE = 0xAC
+FS_TIMES = FS_TZI + TZI_SIZE
+NTIMES, TIME_ENTRY = 3 * 2 * NFILES + 8, 0x18
+# The time now, as GetSystemTime and GetLocalTime give it.
+FS_NOW = FS_TIMES + NTIMES * TIME_ENTRY
+FS_NOW_LOCAL = FS_NOW + 0x10
+FS_SIZE = FS_NOW_LOCAL + 0x10
 HANDLE_BASE = 0x100
 
 # Win32's attributes, access rights, dispositions, file types and errors.
@@ -60,6 +74,10 @@ TYPE_DISK, TYPE_CHAR, TYPE_PIPE = 1, 2, 3
 ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, ERROR_TOO_MANY_OPEN_FILES, ERROR_ACCESS_DENIED = 2, 3, 4, 5
 ERROR_INVALID_HANDLE, ERROR_SHARING_VIOLATION, ERROR_FILE_EXISTS, ERROR_INVALID_PARAMETER = 6, 32, 80, 87
 ERROR_BROKEN_PIPE, ERROR_DISK_FULL, ERROR_INVALID_NAME, ERROR_NEGATIVE_SEEK = 109, 112, 123, 131
+ERROR_NO_MORE_FILES, ERROR_ALREADY_EXISTS = 18, 183
+# WIN32_FIND_DATAA: the attributes, the three times, the size and the name.
+FD_ATTR, FD_CTIME, FD_ATIME, FD_MTIME, FD_SIZE_HIGH, FD_SIZE, FD_NAME, FD_ALT_NAME, FIND_DATA = \
+    0x00, 0x04, 0x0C, 0x14, 0x1C, 0x20, 0x2C, 0x130, 0x140
 # The errors the countdown fails with: those the C runtime's reads and
 # writes treat apart (ERROR_ACCESS_DENIED is EBADF, ERROR_BROKEN_PIPE the end
 # of a read), and others.
@@ -93,7 +111,8 @@ def handle_record(kind: int | None = 1) -> list[str]:
     check = [f"cmp dword ptr [eax+{H_KIND}], {kind}", "je 47f"] if kind else \
         [f"cmp dword ptr [eax+{H_KIND}], 0", "jne 47f"]
     # Tests without the file system have none (FS_PTR is 0).
-    return [f"cmp dword ptr [{FS_PTR:#x}], 0", "je 46f", f"sub eax, {HANDLE_BASE:#x}", f"cmp eax, {NHANDLES}", "jae 46f",
+    return [f"cmp dword ptr [{FS_PTR:#x}], 0", "je 46f", f"sub eax, {HANDLE_BASE:#x}", f"cmp eax, {NHANDLES}",
+            "jae 46f",
             f"imul eax, eax, {HANDLE_SIZE}",
             f"add eax, dword ptr [{FS_PTR:#x}]", f"add eax, {FS_HANDLES}"] + check + ["46:", "xor eax, eax", "47:"]
 
@@ -104,6 +123,48 @@ def free_handle() -> list[str]:
     return [f"mov eax, dword ptr [{FS_PTR:#x}]", f"add eax, {FS_HANDLES}", "xor ecx, ecx",
             "48:", f"cmp dword ptr [eax+{H_KIND}], 0", "je 49f", f"add eax, {HANDLE_SIZE}", "inc ecx",
             f"cmp ecx, {NHANDLES}", "jb 48b", "xor eax, eax", "49:"]
+
+
+def name_length(fail: str) -> list[str]:
+    """Code that checks the name at esi for a file record (1 to 15 bytes):
+    else to `fail` with the error in ecx. Keeps all but ecx and the flags."""
+    return ["xor ecx, ecx", "50:", "cmp byte ptr [esi+ecx], 0", "je 51f", "inc ecx", f"cmp ecx, {NAME_MAX}", "jb 50b",
+            f"mov ecx, {ERROR_INVALID_NAME}", f"jmp {fail}", "51:", "test ecx, ecx", "jnz 52f",
+            f"mov ecx, {ERROR_PATH_NOT_FOUND}", f"jmp {fail}", "52:"]
+
+
+def find_match() -> list[str]:
+    """Code that looks for the next file whose name the pattern of the search
+    handle record at ebx matches, from its next index: if one does, it fills
+    the WIN32_FIND_DATAA at edi, moves the index past it and goes on at 60f
+    with eax 1; if none, at 61f. A '*' matches any bytes, a '?' any one byte
+    (as the C runtime's patterns use them; Windows' quirks with dots are not
+    kept). Keeps ebx, edi and ebp."""
+    return [
+        "push esi",
+        "62:", f"mov eax, dword ptr [ebx+{H_NEXT}]", f"cmp eax, {NFILES}", "jae 69f", f"inc dword ptr [ebx+{H_NEXT}]",
+        f"imul eax, eax, {FILE_SIZE}", f"add eax, dword ptr [{FS_PTR:#x}]", f"cmp dword ptr [eax+{F_ATTR}], 0",
+        "je 62b",
+        # The match: esi the pattern, ecx the name, with the last star's
+        # places in the stack.
+        "push eax", "push edi", "push ebx", f"lea esi, [ebx+{H_PATTERN}]", "mov edi, eax", "xor ebx, ebx",
+        "63:", "mov al, byte ptr [edi]", "mov dl, byte ptr [esi]", "cmp dl, 0x2a", "je 64f", "test al, al", "jz 66f",
+        "cmp dl, 0x3f", "je 65f", "cmp dl, al", "jne 67f",
+        "65:", "inc esi", "inc edi", "jmp 63b",
+        "64:", "inc esi", "mov ebx, esi", "mov ecx, edi", "jmp 63b",
+        "67:", "test ebx, ebx", "jz 68f", "inc ecx", "mov edi, ecx", "mov esi, ebx", "jmp 63b",
+        "66:", "test dl, dl", "jnz 68f", "pop ebx", "pop edi", "pop eax", "jmp 70f",
+        "68:", "pop ebx", "pop edi", "pop eax", "jmp 62b",
+        "69:", "pop esi", "jmp 61f",
+        # The find data.
+        "70:", f"mov ecx, dword ptr [eax+{F_ATTR}]", f"mov dword ptr [edi+{FD_ATTR}], ecx",
+        *[ln for src, dst in ((F_CTIME, FD_CTIME), (F_ATIME, FD_ATIME), (F_MTIME, FD_MTIME))
+          for half in (0, 4)
+          for ln in (f"mov ecx, dword ptr [eax+{src + half}]", f"mov dword ptr [edi+{dst + half}], ecx")],
+        f"mov ecx, dword ptr [eax+{F_SIZE_HIGH}]", f"mov dword ptr [edi+{FD_SIZE_HIGH}], ecx",
+        f"mov ecx, dword ptr [eax+{F_SIZE}]", f"mov dword ptr [edi+{FD_SIZE}], ecx",
+        f"mov byte ptr [edi+{FD_ALT_NAME}], 0", "push edi", "mov esi, eax", f"add edi, {FD_NAME}",
+        f"mov ecx, {NAME_MAX}", "rep movsb", "pop edi", "pop esi", "mov eax, 1", "jmp 60f"]
 
 
 def countdown(fail: str) -> list[str]:
@@ -130,7 +191,8 @@ def stub_bodies(last: int, result: tuple[str, ...]) -> dict[str, tuple[tuple[str
         f"cmp edx, {CREATE_NEW}", "jne 21f", f"mov ecx, {ERROR_FILE_EXISTS}", "jmp 29f",
         "21:", f"test byte ptr [ebx+{F_ATTR}], {ATTR_DIRECTORY}", "jz 22f", f"mov ecx, {ERROR_ACCESS_DENIED}",
         "jmp 29f",
-        "22:", f"test dword ptr {access}, {GENERIC_WRITE:#x}", "jz 23f", f"test byte ptr [ebx+{F_ATTR}], {ATTR_READONLY}",
+        "22:", f"test dword ptr {access}, {GENERIC_WRITE:#x}", "jz 23f",
+        f"test byte ptr [ebx+{F_ATTR}], {ATTR_READONLY}",
         "jz 23f", f"mov ecx, {ERROR_ACCESS_DENIED}", "jmp 29f",
         "23:", f"cmp edx, {CREATE_ALWAYS}", "je 24f", f"cmp edx, {TRUNCATE_EXISTING}", "jne 26f",
         "24:", f"mov dword ptr [ebx+{F_SIZE}], 0", "jmp 26f",
@@ -252,6 +314,93 @@ def stub_bodies(last: int, result: tuple[str, ...]) -> dict[str, tuple[tuple[str
         "20:", err(str(ERROR_FILE_NOT_FOUND)), "or eax, -1", "pop esi", "ret 4"), 1)
     # The console's standard handles, which only a console program sets.
     out["SetStdHandle"] = ((*result, "ret 8"), 2)
+    # SetFileAttributesA(name, attributes): a directory stays one, and no
+    # attributes are FILE_ATTRIBUTE_NORMAL.
+    out["SetFileAttributesA"] = ((
+        "push esi", "mov esi, dword ptr [esp+8]", *find_file(), "test eax, eax", "jnz 20f",
+        err(str(ERROR_FILE_NOT_FOUND)), "pop esi", "ret 8",
+        "20:", "mov ecx, dword ptr [esp+12]", f"and ecx, {~ATTR_DIRECTORY & M32:#x}",
+        f"mov edx, dword ptr [eax+{F_ATTR}]", f"and edx, {ATTR_DIRECTORY}", "or ecx, edx", "jnz 21f",
+        f"mov ecx, {ATTR_NORMAL}", "21:", f"mov dword ptr [eax+{F_ATTR}], ecx", "mov eax, 1", "pop esi", "ret 8"), 2)
+    # CreateDirectoryA(name, security).
+    out["CreateDirectoryA"] = ((
+        "push ebx", "push esi", "push edi", "mov esi, dword ptr [esp+16]", *find_file(), "test eax, eax", "jz 20f",
+        f"mov ecx, {ERROR_ALREADY_EXISTS}", "jmp 29f",
+        "20:", *name_length("29f"), *free_file(), "test eax, eax", "jnz 21f", f"mov ecx, {ERROR_DISK_FULL}",
+        "jmp 29f",
+        "21:", "mov edi, eax", "mov ebx, eax", f"mov ecx, {NAME_MAX}", "rep movsb",
+        f"mov dword ptr [ebx+{F_ATTR}], {ATTR_DIRECTORY}", f"mov dword ptr [ebx+{F_SIZE}], 0", "mov eax, 1",
+        "jmp 28f",
+        "29:", f"mov dword ptr [{last:#x}], ecx", "xor eax, eax",
+        "28:", "pop edi", "pop esi", "pop ebx", "ret 8"), 2)
+    # MoveFileA(old, new): not onto a name that is there, nor of an open
+    # file (the C runtime opens files without FILE_SHARE_DELETE).
+    out["MoveFileA"] = ((
+        "push ebx", "push esi", "push edi", "mov esi, dword ptr [esp+16]", *find_file(), "test eax, eax", "jnz 20f",
+        f"mov ecx, {ERROR_FILE_NOT_FOUND}", "jmp 29f",
+        "20:", "mov ebx, eax", "mov esi, dword ptr [esp+20]", *find_file(), "test eax, eax", "jz 21f",
+        f"mov ecx, {ERROR_ALREADY_EXISTS}", "jmp 29f",
+        "21:", *name_length("29f"), f"mov edx, dword ptr [{FS_PTR:#x}]", f"add edx, {FS_HANDLES}",
+        f"mov ecx, {NHANDLES}",
+        "22:", f"cmp dword ptr [edx+{H_KIND}], 1", "jne 23f", f"cmp dword ptr [edx+{H_FILE}], ebx", "jne 23f",
+        f"mov ecx, {ERROR_SHARING_VIOLATION}", "jmp 29f",
+        "23:", f"add edx, {HANDLE_SIZE}", "dec ecx", "jnz 22b", "mov edi, ebx", f"mov ecx, {NAME_MAX}", "rep movsb",
+        "mov eax, 1", "jmp 28f",
+        "29:", f"mov dword ptr [{last:#x}], ecx", "xor eax, eax",
+        "28:", "pop edi", "pop esi", "pop ebx", "ret 8"), 2)
+    # FindFirstFileA(pattern, data): the pattern's last component, against
+    # the names (the file system has no directories of its own).
+    out["FindFirstFileA"] = ((
+        "push ebx", "push esi", "push edi", "mov esi, dword ptr [esp+16]", "mov edi, dword ptr [esp+20]",
+        "mov eax, esi", "20:", "mov cl, byte ptr [eax]", "inc eax", "test cl, cl", "jz 21f", "cmp cl, 0x5c",
+        "jne 20b", "mov esi, eax", "jmp 20b",
+        "21:", *name_length("29f"), *free_handle(), "test eax, eax", "jnz 22f",
+        f"mov ecx, {ERROR_TOO_MANY_OPEN_FILES}", "jmp 29f",
+        "22:", "mov ebx, eax", "push ecx", "push edi", f"lea edi, [ebx+{H_PATTERN}]", f"mov ecx, {NAME_MAX}",
+        "rep movsb", "pop edi", f"mov dword ptr [ebx+{H_KIND}], 2", f"mov dword ptr [ebx+{H_NEXT}], 0",
+        *find_match(),
+        "61:", "pop ecx", f"mov dword ptr [ebx+{H_KIND}], 0", f"mov ecx, {ERROR_FILE_NOT_FOUND}", "jmp 29f",
+        "60:", "pop ecx", f"lea eax, [ecx+{HANDLE_BASE:#x}]", err("0"), "jmp 28f",
+        "29:", f"mov dword ptr [{last:#x}], ecx", "or eax, -1",
+        "28:", "pop edi", "pop esi", "pop ebx", "ret 8"), 2)
+    out["FindNextFileA"] = ((
+        "push ebx", "push esi", "push edi", "mov eax, dword ptr [esp+16]", *handle_record(2), "test eax, eax",
+        "jnz 20f", f"mov ecx, {ERROR_INVALID_HANDLE}", "jmp 29f",
+        "20:", "mov ebx, eax", "mov edi, dword ptr [esp+20]", *find_match(),
+        "61:", f"mov ecx, {ERROR_NO_MORE_FILES}", "jmp 29f",
+        "60:", "jmp 28f",
+        "29:", f"mov dword ptr [{last:#x}], ecx", "xor eax, eax",
+        "28:", "pop edi", "pop esi", "pop ebx", "ret 8"), 2)
+    out["FindClose"] = ((
+        "mov eax, dword ptr [esp+4]", *handle_record(2), "test eax, eax", "jnz 20f", err(str(ERROR_INVALID_HANDLE)),
+        "ret 4", "20:", f"mov dword ptr [eax+{H_KIND}], 0", "mov eax, 1", "ret 4"), 1)
+    # FileTimeToLocalFileTime(utc, local): less the bias, which is the time
+    # zone's now, whatever the date (as Windows').
+    out["FileTimeToLocalFileTime"] = ((
+        "push esi", "push edi", "mov esi, dword ptr [esp+12]", "mov edi, dword ptr [esp+16]",
+        f"mov edx, dword ptr [{FS_PTR:#x}]", "mov eax, dword ptr [esi]", "mov ecx, dword ptr [esi+4]",
+        f"sub eax, dword ptr [edx+{FS_BIAS}]", f"sbb ecx, dword ptr [edx+{FS_BIAS + 4}]", "mov dword ptr [edi], eax",
+        "mov dword ptr [edi+4], ecx", "mov eax, 1", "pop edi", "pop esi", "ret 8"), 2)
+    # FileTimeToSystemTime(time, system): from the table; a time not in it is
+    # one Windows refuses (from 2^63 on, which the states do not leave out
+    # of the table otherwise).
+    out["FileTimeToSystemTime"] = ((
+        "push esi", "push edi", "mov esi, dword ptr [esp+12]", f"mov edx, dword ptr [{FS_PTR:#x}]",
+        f"add edx, {FS_TIMES}", f"mov ecx, {NTIMES}",
+        "20:", "mov eax, dword ptr [esi]", "cmp eax, dword ptr [edx]", "jne 21f", "mov eax, dword ptr [esi+4]",
+        "cmp eax, dword ptr [edx+4]", "jne 21f", "test eax, eax", "js 21f", "lea esi, [edx+8]",
+        "mov edi, dword ptr [esp+16]", "mov ecx, 4", "rep movsd", "mov eax, 1", "jmp 22f",
+        "21:", f"add edx, {TIME_ENTRY}", "dec ecx", "jnz 20b", err(str(ERROR_INVALID_PARAMETER)), "xor eax, eax",
+        "22:", "pop edi", "pop esi", "ret 8"), 2)
+    for name, at in (("GetSystemTime", FS_NOW), ("GetLocalTime", FS_NOW_LOCAL)):
+        out[name] = ((
+            "push esi", "push edi", f"mov esi, dword ptr [{FS_PTR:#x}]", f"add esi, {at}",
+            "mov edi, dword ptr [esp+12]", "mov ecx, 4", "rep movsd", "pop edi", "pop esi", "ret 4"), 1)
+    out["GetTimeZoneInformation"] = ((
+        "push esi", "push edi", f"mov esi, dword ptr [{FS_PTR:#x}]", f"add esi, {FS_TZI}",
+        "mov edi, dword ptr [esp+12]",
+        f"mov ecx, {TZI_SIZE // 4}", "rep movsd", f"mov eax, dword ptr [{FS_PTR:#x}]",
+        f"mov eax, dword ptr [eax+{FS_TZ_ID}]", "pop edi", "pop esi", "ret 4"), 1)
     return out
 
 
@@ -293,6 +442,9 @@ class World:
         self.std_streams: list[int] = []  # stdin, stdout and stderr
         self.table: list[int] = []  # __piob's entries
         self.iob = 0  # _iob's place, whose streams are there whatever __piob holds
+        self.find_handles: list[int] = []  # directory searches, some at their end
+        self.now = b""  # the SYSTEMTIME of the time now, in UTC
+        self.times: list[int] = []  # the files' FILETIMEs
 
 
 def text_bytes(rng: random.Random, n: int) -> bytes:
@@ -350,6 +502,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
             rec[off:off + 4] = v.to_bytes(4, "little")
         for off in (F_CTIME, F_ATIME, F_MTIME):
             rec[off:off + 8] = filetime(rng).to_bytes(8, "little")
+        # What only the find data shows: a size of 4 GiB or more.
+        if rng.random() < 0.05:
+            rec[F_SIZE_HIGH:F_SIZE_HIGH + 4] = rng.randrange(1, 4).to_bytes(4, "little")
         fs[i * FILE_SIZE:(i + 1) * FILE_SIZE] = rec
         w.files.append((names[i], attr, size))
     # The handle records the handle table's open entries hold.
@@ -370,6 +525,19 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
         handles += 1
         return HANDLE_BASE + handles - 1
 
+    w.now = time_zone(rng, fs)
+    w.times = [int.from_bytes(fs[i * FILE_SIZE + off:i * FILE_SIZE + off + 8], "little")
+               for i in range(NFILES) for off in (F_CTIME, F_ATIME, F_MTIME)]
+    # Directory searches under way, as _findfirst leaves them.
+    for _ in range(rng.choice((0, 1, 2))):
+        h = FS_HANDLES + handles * HANDLE_SIZE
+        pattern = rng.choice((b"*", b"*.*", b"?", b"*t*", b"b*", b"x"))
+        nxt = rng.randrange(NFILES + 1)
+        fs[h + H_KIND:h + H_KIND + 4] = (2).to_bytes(4, "little")
+        fs[h + H_NEXT:h + H_NEXT + 4] = nxt.to_bytes(4, "little")
+        fs[h + H_PATTERN:h + H_PATTERN + len(pattern)] = pattern
+        w.find_handles.append(HANDLE_BASE + handles)
+        handles += 1
     if rng.random() < 0.15:
         fs[FS_FAIL:FS_FAIL + 4] = rng.randrange(1, 5).to_bytes(4, "little")
         fs[FS_FAIL_ERROR:FS_FAIL_ERROR + 4] = rng.choice(FAIL_ERRORS).to_bytes(4, "little")
@@ -504,6 +672,95 @@ def make_streams(rng: random.Random, lay, st, places: dict[str, int], w: World):
     st.write(piob, b"".join(p.to_bytes(4, "little") for p in table + [0] * (nstream - len(table))))
     st.write(places["__piob"], piob.to_bytes(4, "little"))
     st.write(places["_nstream"], nstream.to_bytes(4, "little"))
+
+
+# Time zones as GetTimeZoneInformation gives them: the bias in minutes, the
+# standard and daylight names, the dates the changes are on (SYSTEMTIMEs:
+# year, month, day of the week, the week of the month from 1 to 5, the last,
+# hour; a year of 0 is a rule every year) and their biases. UTC and India
+# have no daylight time; New York's and Berlin's change in the northern
+# hemisphere's spring and autumn, Sydney's and Santiago's the other way
+# round; Newfoundland's bias has half hours; one zone's dates are absolute
+# (a year given, the day a day of the month), as some old ones were.
+ZONES = [
+    (0, "Coordinated Universal Time", None, 0, "Coordinated Universal Time", None, 0),
+    (-330, "India Standard Time", None, 0, "India Daylight Time", None, 0),
+    (300, "Eastern Standard Time", (0, 11, 0, 1, 2), 0, "Eastern Daylight Time", (0, 3, 0, 2, 2), -60),
+    (-60, "W. Europe Standard Time", (0, 10, 0, 5, 3), 0, "W. Europe Daylight Time", (0, 3, 0, 5, 2), -60),
+    (-600, "AUS Eastern Standard Time", (0, 4, 0, 1, 3), 0, "AUS Eastern Daylight Time", (0, 10, 0, 1, 2), -60),
+    (240, "Pacific SA Standard Time", (0, 4, 6, 1, 23), 0, "Pacific SA Daylight Time", (0, 9, 6, 1, 23), -60),
+    (210, "Newfoundland Standard Time", (0, 11, 0, 1, 2), 0, "Newfoundland Daylight Time", (0, 3, 0, 2, 2), -60),
+    (-120, "Old Standard Time", (2003, 10, 0, 26, 4), 0, "Old Daylight Time", (2003, 3, 0, 30, 3), -60),
+    (480, "Odd Standard Time", None, 30, "Odd Daylight Time", (0, 4, 0, 1, 2), 0),
+]
+TIME_ZONE_UNKNOWN, TIME_ZONE_STANDARD, TIME_ZONE_DAYLIGHT, TIME_ZONE_INVALID = 0, 1, 2, M32
+TICKS_PER_MINUTE = 600_000_000
+
+
+def systemtime(year: int, month: int, dow: int, day: int, hour: int = 0, minute: int = 0, second: int = 0,
+               ms: int = 0) -> bytes:
+    return b"".join(v.to_bytes(2, "little") for v in (year, month, dow, day, hour, minute, second, ms))
+
+
+def tzi_bytes(zone: tuple) -> bytes:
+    """A TIME_ZONE_INFORMATION of ZONES' `zone`."""
+    bias, std_name, std_date, std_bias, dst_name, dst_date, dst_bias = zone
+    tzi = bytearray(TZI_SIZE)
+    tzi[0:4] = (bias & M32).to_bytes(4, "little")
+    for at, name in ((4, std_name), (0x58, dst_name)):
+        tzi[at:at + 64] = name.encode("utf-16-le")[:62].ljust(64, b"\0")
+    for at, date in ((0x44, std_date), (0x98, dst_date)):
+        tzi[at:at + 16] = systemtime(*date) if date else bytes(16)
+    tzi[0x54:0x58] = (std_bias & M32).to_bytes(4, "little")
+    tzi[0xA8:0xAC] = (dst_bias & M32).to_bytes(4, "little")
+    return bytes(tzi)
+
+
+def time_zone(rng: random.Random, fs: bytearray) -> bytes:
+    """The file system's time zone (one of ZONES, as standard or daylight
+    time now), FileTimeToSystemTime's table (the SYSTEMTIMEs of the files'
+    times in UTC and in local time, and of random ones) and the time now.
+    Returns the time now's SYSTEMTIME in UTC."""
+    zone = rng.choice(ZONES)
+    bias, _, std_date, std_bias, _, _, dst_bias = zone
+    tzi = tzi_bytes(zone)
+    r = rng.random()
+    tz_id = TIME_ZONE_INVALID if r < 0.05 else TIME_ZONE_UNKNOWN if not std_date else \
+        TIME_ZONE_DAYLIGHT if r < 0.5 else TIME_ZONE_STANDARD
+    now_bias = bias + (dst_bias if tz_id == TIME_ZONE_DAYLIGHT else std_bias)
+    fs[FS_BIAS:FS_BIAS + 8] = (now_bias * TICKS_PER_MINUTE & (1 << 64) - 1).to_bytes(8, "little")
+    fs[FS_TZ_ID:FS_TZ_ID + 4] = tz_id.to_bytes(4, "little")
+    fs[FS_TZI:FS_TZI + TZI_SIZE] = tzi
+    times = []
+    for i in range(NFILES):
+        for off in (F_CTIME, F_ATIME, F_MTIME):
+            t = int.from_bytes(fs[i * FILE_SIZE + off:i * FILE_SIZE + off + 8], "little")
+            times += [t, t - now_bias * TICKS_PER_MINUTE & (1 << 64) - 1]
+    times += [filetime(rng) for _ in range(NTIMES - len(times))]
+    for k, t in enumerate(times):
+        st = system_time(t)
+        entry = t.to_bytes(8, "little") + (st or bytes(16))
+        if st is None:
+            entry = (1 << 63 | t).to_bytes(8, "little") + bytes(16)  # never matches: the stub refuses the time
+        fs[FS_TIMES + k * TIME_ENTRY:FS_TIMES + (k + 1) * TIME_ENTRY] = entry
+    now = rng.randrange(0x01A8E79FE1D58000, 0x01DB3B0A0C3F8000)
+    utc = system_time(now)
+    fs[FS_NOW:FS_NOW + 16] = utc
+    fs[FS_NOW_LOCAL:FS_NOW_LOCAL + 16] = system_time(now - now_bias * TICKS_PER_MINUTE)
+    return utc
+
+
+def system_time(t: int) -> bytes | None:
+    """FileTimeToSystemTime's SYSTEMTIME of the FILETIME t, or None for one it
+    refuses (and those past what Python's dates hold)."""
+    if t >= 1 << 63:
+        return None
+    try:
+        d = datetime.datetime(1601, 1, 1) + datetime.timedelta(microseconds=t // 10)
+    except OverflowError:
+        return None
+    return systemtime(d.year, d.month, (d.weekday() + 1) % 7, d.day, d.hour, d.minute, d.second,
+                      t // 10_000 % 1000)
 
 
 def filetime(rng: random.Random) -> int:

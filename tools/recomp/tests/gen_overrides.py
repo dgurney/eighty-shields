@@ -136,12 +136,17 @@ order and register arguments as "<register>=<kind>":
   whose vtable has the guest functions at those byte offsets, and random
   words elsewhere;
 - the C runtime's file functions' (files.py): fh, fh-in-table, stream,
-  stream-or-null, stream-index, path and fopen-mode from the state's stdio
-  world (world_value), which any of them sets up;
+  stream-or-null, stream-index, path, fopen-mode, find-spec, find-handle
+  and filetime from the state's stdio world (world_value), which any of
+  them sets up;
   oflag, shflag, pmode, access-mode, seek-origin, dos-error, file-mode,
   io-size, io-elements, io-count and file-offset, numbers around their
   limits (FILE_NUMERIC); io-buffer, a buffer of text as large as the
-  io-count or io-size times io-elements.
+  io-count or io-size times io-elements;
+- the time functions' (time_value, time_numeric): time-year, tm-year,
+  time-month, time-day, dst-flag, time-offset and filetime-value, numbers
+  around their limits; tm, a struct tm; and as globals transition, tzinfo,
+  environ, last-tz, tzname and systemtime.
 
 An entry's `globals` sets named globals ([globals] in overrides.toml) the
 same way, to a value of a kind, in every state, in the order it lists them,
@@ -336,7 +341,8 @@ IO_COUNT_EDGES = [0, 1, 2, 0x3FF, 0x400, 0x401, 0x800, 0xFFF, 0x1000, 0x1001, 0x
 FILE_OFFSET_EDGES = [0, 1, M32, 0x10, 0xFFF, 0x1000, 0x1001, 0x1800, -0x1000 & M32, 0x7FFFFFFF, 0x80000000]
 # The most bytes of an io-buffer: more would leave the files no room.
 IO_BUFFER_MAX = 0x2000
-FILE_NUMERIC = {"access-mode": ACCESS_MODE_EDGES, "oflag": OFLAG_EDGES, "shflag": SHFLAG_EDGES, "pmode": PMODE_EDGES, "seek-origin": SEEK_EDGES,
+FILE_NUMERIC = {"access-mode": ACCESS_MODE_EDGES, "oflag": OFLAG_EDGES, "shflag": SHFLAG_EDGES, "pmode": PMODE_EDGES,
+                "seek-origin": SEEK_EDGES,
                 "dos-error": DOS_ERROR_EDGES, "file-mode": FILE_MODE_EDGES, "io-size": IO_SIZE_EDGES,
                 "io-elements": IO_ELEMENTS_EDGES, "io-count": IO_COUNT_EDGES, "file-offset": FILE_OFFSET_EDGES}
 NUMERIC |= FILE_NUMERIC
@@ -345,15 +351,39 @@ NUMERIC |= FILE_NUMERIC
 FOPEN_MODES = [b"r", b"rb", b"w", b"wb", b"a", b"ab", b"r+", b"r+b", b"rb+", b"w+", b"w+b", b"a+", b"a+b", b"rt",
                b"wt", b"at", b"r+t", b"rbt", b"rbb", b"r++", b"wc", b"rn", b"wS", b"rR", b"wT", b"wD", b"rSR",
                b"wTT", b"x", b"", b"+r", b"rq"]
+# The time functions' numbers: years (in full and as struct tm has them)
+# around 1970, 2038 and leap years, months and days with those just outside
+# them, the daylight flag of __loctotime_t (yes, no, ask _isindst, other),
+# time zone offsets in seconds, and clock's start time as a FILETIME.
+TIME_YEAR_EDGES = [1970, 1969, 1971, 1996, 2000, 2037, 2038, 2039, 1900, 2100, 0]
+TIME_NUMERIC = {"time-year": TIME_YEAR_EDGES, "tm-year": [y - 1900 & M32 for y in TIME_YEAR_EDGES],
+                "time-month": [1, 2, 3, 4, 9, 10, 11, 12, 0, 13], "time-day": [1, 0, 28, 29, 30, 31, 32],
+                "dst-flag": [M32, 0, 1, 2, 0x80000000],
+                "time-offset": [v & M32 for v in (0, 3600, -3600, 1, -1, 18000, -36000, 0x7FFFFFFF, -(1 << 31),
+                                                  1800, -19800)],
+                "filetime-value": [0, 0x01D0000000000000, M64, 1 << 63]}
+NUMERIC |= TIME_NUMERIC
+# TZ variables: the US's, ones without daylight time, east of Greenwich, with
+# minutes and seconds, one too short, and an empty one.
+TZ_VALUES = [b"PST8PDT", b"EST5", b"CET-1CEST", b"GMT0", b"XYZ+12:30:15ABC", b"IST-5:30", b"NZST-12NZDT", b"A",
+             b"", b"EST5EDT", b"AB"]
+# The time functions' structures (time_value), with how many edge cases
+# each goes through: a FILETIME from the stdio world's files, a struct tm,
+# and globals: a cached daylight transition {year, day, milliseconds}, a
+# TIME_ZONE_INFORMATION, environ, the TZ it was last set from, the time
+# zone's two names and a SYSTEMTIME.
+TIME_KINDS = {"filetime": 4, "tm": 4, "transition": 4, "tzinfo": len(files.ZONES) + 2, "environ": 6,
+              "last-tz": 3, "tzname": 1, "systemtime": 2}
+TIME_GLOBALS = {"transition", "tzinfo", "environ", "last-tz", "tzname", "systemtime"}
 # The kinds that need the stdio world (files.make_world): handles, streams
 # and file names.
 WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "stream-index": 6, "path": 6,
-               "fopen-mode": len(FOPEN_MODES)}
+               "fopen-mode": len(FOPEN_MODES), "find-spec": 7, "find-handle": 5, "filetime": 4}
 # Edge cases of the other kinds, gone through in turn.
 EDGES = {"string": 32, "similar-string": 16, "string-or-null": 32, "number": len(NUMBER_EDGES), "wide-string": 16,
          "byte": 4, "count": 8, "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2,
          "callback": 1, "callback-or-null": 1, "object": 1, "command-line": 1, "environment": 1, "xcpt-table": 1,
-         "exception": EXCEPTION_TYPES, "io-buffer": 4} | WORLD_KINDS
+         "exception": EXCEPTION_TYPES, "io-buffer": 4} | WORLD_KINDS | TIME_KINDS
 # The exception codes of the C runtime's action table (_XcptActTab): access
 # violation, illegal and privileged instruction, then the floating-point
 # ones from STATUS_FLOAT_DENORMAL_OPERAND to STATUS_FLOAT_UNDERFLOW.
@@ -588,7 +618,7 @@ PROCESS = {"environment": {"GetEnvironmentStrings", "GetEnvironmentStringsW"}, "
 # unawares.
 TEST_IMPORT_STUBS = {
     "_lock": {"EnterCriticalSection": lock_race},
-} | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strnicmp", "strtoxl", "strtoul")}
+} | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strlwr", "_strnicmp", "strtoxl", "strtoul")}
 # Guest functions that arguments and globals point to (callback:<name>), by
 # calling convention: they return the next result. compare(a, b) is a
 # comparator (qsort's) that orders elements by their first byte, unsigned,
@@ -616,7 +646,8 @@ def alloc(zero: bool) -> tuple[str, ...]:
     clear = ("push edi", "push eax", "mov edi, eax", "xor eax, eax", "rep stosb", "pop eax", "pop edi")
     # A size above the heap's would wrap around the end.
     return ((f"cmp dword ptr [{ALLOC_LEFT:#x}], 0", "je 3f", f"dec dword ptr [{ALLOC_LEFT:#x}]",
-             f"mov eax, dword ptr [{HEAP_END:#x}]", f"sub eax, dword ptr [{HEAP_START:#x}]", "sub eax, 8", "cmp ecx, eax",
+             f"mov eax, dword ptr [{HEAP_END:#x}]", f"sub eax, dword ptr [{HEAP_START:#x}]", "sub eax, 8",
+             "cmp ecx, eax",
              "ja 3f", f"mov eax, dword ptr [{HEAP:#x}]", "lea edx, [eax+ecx+8]", "and edx, -8",
              f"cmp edx, dword ptr [{HEAP_END:#x}]", "jbe 5f", f"mov eax, dword ptr [{HEAP_START:#x}]",
              "lea edx, [eax+ecx+8]", "and edx, -8", "5:",
@@ -654,6 +685,22 @@ GAME_STUBS = {
     "fast_error_exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret"), recorded=False),
     # The game.
     "WinMain": Guest(4, RESULT + ("ret 16",)),
+    # The locale's comparison (lcid, flags, s1, n1, s2, n2, code page), which
+    # getenv's _mbsnbicoll asks whether a variable is TZ with: CSTR_LESS_THAN,
+    # CSTR_EQUAL or CSTR_GREATER_THAN of the first n1 bytes, ASCII letters
+    # without case, as Windows' NORM_IGNORECASE has them in the C locale.
+    "__crtCompareStringA": Guest(7, (
+        "push esi", "push edi", "push ebx", "mov esi, dword ptr [esp+24]", "mov edi, dword ptr [esp+32]",
+        "mov ecx, dword ptr [esp+28]", "mov eax, 2",
+        "20:", "test ecx, ecx", "jz 23f", "movzx ebx, byte ptr [esi]", "movzx edx, byte ptr [edi]",
+        "lea eax, [ebx-0x41]", "cmp eax, 25", "ja 21f", "add ebx, 0x20",
+        "21:", "lea eax, [edx-0x41]", "cmp eax, 25", "ja 22f", "add edx, 0x20",
+        "22:", "mov eax, 2", "cmp ebx, edx", "jne 24f", "inc esi", "inc edi", "dec ecx", "jmp 20b",
+        "24:", "mov eax, 1", "jb 23f", "mov eax, 3",
+        "23:", "pop ebx", "pop edi", "pop esi", "ret")),
+    # Makes environ from the wide environment, which needs Windows' code
+    # pages: 0, or -1 when it cannot.
+    "__wtomb_environ": Guest(0, RESULT + ("ret",)),
     # Its switch tables are beyond the copies; this copies forwards.
     "memcpy": Guest(3, ("push esi", "push edi", "mov edi, dword ptr [esp+12]", "mov esi, dword ptr [esp+16]",
                         "mov ecx, dword ptr [esp+20]", "mov eax, edi", "rep movsb", "pop edi", "pop esi", "ret")),
@@ -664,12 +711,14 @@ STUBS = {
               0x0066b1b1: "_amsg_exit",
               0x0066e45c: "__crtLCMapStringA", 0x00671939: "__crtGetStringTypeA", 0x006736cc: "__initmbctable",
               0x0066b5a0: "memcpy", 0x0066cec0: "_heap_init", 0x00668917: "exit", 0x00668928: "_exit",
-              0x0066b1d6: "fast_error_exit", 0x005786f0: "WinMain"},
+              0x0066b1d6: "fast_error_exit", 0x005786f0: "WinMain", 0x00674380: "__crtCompareStringA",
+              0x006742b1: "__wtomb_environ"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x0064caf8: "_amsg_exit",
             0x00650100: "__crtLCMapStringA", 0x006536e9: "__crtGetStringTypeA", 0x0065561c: "__initmbctable",
             0x006517d0: "memcpy", 0x0064e3c5: "_heap_init", 0x0064a10e: "exit", 0x0064a11f: "_exit",
-            0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain"},
+            0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain", 0x00656200: "__crtCompareStringA",
+            0x00656131: "__wtomb_environ"},
 }
 
 
@@ -815,7 +864,8 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
             raise ValueError(f"{path}: [{ov.name}] has a kind {text!r} the tester does not know") from None
         # Tables and the image's data are globals' own; thread fields are
         # dwords.
-        if k.base in ("table", "image", "xcpt-actions", "stdio-world") and not isinstance(where, int):
+        if (k.base in ("table", "image", "xcpt-actions", "stdio-world") or k.base in TIME_GLOBALS) and \
+                not isinstance(where, int):
             raise ValueError(f"{path}: [{ov.name}] has the kind {text!r}, which only a global can have")
         if isinstance(where, tuple):
             if k.base not in THREAD_KINDS:
@@ -873,7 +923,8 @@ class Layout:
                         break
                     lo = b + 4 + 3 & ~3 | align
                 if not self.free(lo, lo + size) or lo + size > DATA + DATA_SIZE - 0x100:
-                    raise RuntimeError(f"no room in the data region for {size:#x} bytes: " + ", ".join(f"{a:#x}+{b - a:#x}" for a, b in sorted(self.used)))
+                    raise RuntimeError(f"no room in the data region for {size:#x} bytes: "
+                                       + ", ".join(f"{a:#x}+{b - a:#x}" for a, b in sorted(self.used)))
         self.used.append((lo, lo + size))
         return lo
 
@@ -982,6 +1033,8 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return rng.choice((1, 2, 4, 8, 12, 16)) if rng.random() < 0.7 else rng.randrange(1, 0x40)
     if k.base in FILE_NUMERIC:
         return file_numeric(rng, k.base)
+    if k.base in TIME_NUMERIC:
+        return time_numeric(rng, k.base)
     if k.base in ("double", "double-bits"):
         r = rng.random()
         if r < 0.15:
@@ -1028,6 +1081,24 @@ def file_numeric(rng: random.Random, base: str) -> int:
         return rng.randrange(0x20) if r < 0.4 else rng.randrange(0x20, 0x2000)
     # file-offset: mostly within or just past the files, also backwards.
     return rng.randrange(-0x100, 0x1C80) & M32 if r < 0.85 else rng.getrandbits(32)
+
+
+def time_numeric(rng: random.Random, base: str) -> int:
+    """A random value of one of TIME_NUMERIC's kinds."""
+    r = rng.random()
+    if r < 0.15:
+        return rng.choice(TIME_NUMERIC[base])
+    if base in ("time-year", "tm-year"):
+        return rng.randrange(1965, 2046) - (1900 if base == "tm-year" else 0)
+    if base == "time-month":
+        return rng.randrange(1, 13)
+    if base == "time-day":
+        return rng.randrange(1, 32)
+    if base == "dst-flag":
+        return rng.choice((M32, 0, 1))
+    if base == "time-offset":
+        return 900 * rng.randrange(-56, 57) & M32 if r < 0.9 else rng.getrandbits(32)
+    return files.filetime(rng)
 
 
 def command_line(rng: random.Random) -> bytes:
@@ -1176,6 +1247,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
     def f(rng: random.Random, st, index: int):
         edge = index < enumerated
         lay = Layout(rng, compact="files" in process)
+        ctx: dict[str, object] = {}  # what one time kind tells those after it
         # The heap first, while the region has room for it in one piece,
         # and a parent's handles, which can take a fifth of the region.
         heap = lay.place(heap_size, 0) if thread else 0
@@ -1260,6 +1332,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     digit //= len(edges)
                 else:
                     vals[j] = numeric(rng, k)
+                if k.base in ("time-year", "tm-year"):
+                    ctx["tm_year"] = (vals[j] - (1900 if k.base == "time-year" else 0)) & M32
             elif k.base in COMBINED_KINDS:
                 picks[j] = digit % COMBINED_KINDS[k.base] if edge else None
                 digit //= COMBINED_KINDS[k.base]
@@ -1283,6 +1357,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     numeric(rng, kd).to_bytes(8, "little") for _ in range(3))
                 vals[j] = lay.place(EXCEPTION_SIZE, 0)
                 st.write(vals[j], data)
+            elif k.base in TIME_KINDS:
+                vals[j] = time_value(rng, lay, st, world, k.base, index % TIME_KINDS[k.base] if edge else None, ctx)
             elif k.base in WORLD_KINDS:
                 vals[j] = world_value(rng, lay, st, world, k.base, index % WORLD_KINDS[k.base] if edge else None)
             elif k.base == "count":
@@ -1409,7 +1485,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     v & 0x000FFFFFFFFFFFFF and not v & 0x0008000000000000:
                 v |= 0x0008000000000000  # quieted
             words = v if isinstance(v, list) else [v & 0xFFFFFFFF, v >> 32] \
-                if k.base in ("int64", "divisor64", "double", "double-bits") else [v]
+                if k.base in ("int64", "divisor64", "double", "double-bits", "filetime-value") else [v]
             if dest == "edx:eax":
                 st.regs[EAX], st.regs[EDX] = v & 0xFFFFFFFF, v >> 32
             elif dest in X87_ARGS:
@@ -1489,6 +1565,102 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
     return f, enumerated
 
 
+def time_value(rng: random.Random, lay: Layout, st, w: files.World | None, base: str, edge: int | None,
+               ctx: dict) -> int | list[int]:
+    """A value of one of TIME_KINDS: in an edge state the edge'th of the
+    kind's cases. `ctx` carries what one kind tells another: the year of a
+    struct tm, which a transition matches now and then (the cache of
+    _isindst), and the TZ in environ, which the last TZ equals now and
+    then.
+
+    - filetime: the address of a FILETIME: one of the stdio world's files'
+      times (whose SYSTEMTIMEs FileTimeToSystemTime knows), 0, one off by a
+      second or any;
+    - tm: the address of a struct tm: a year around the transition cache's,
+      a day of the year mostly around the days daylight time starts and
+      ends, any time of day;
+    - transition: {year, day of the year, milliseconds}: the struct tm's
+      year, -1 (none yet), another year or any;
+    - tzinfo: one of files.ZONES, random bytes with months to 12, or zeros;
+    - environ: an environment of name=value strings with or without TZ (of
+      TZ_VALUES), an empty one, none (null), an empty TZ or a tz in lower
+      case;
+    - last-tz: null, a heap copy of environ's TZ or another string;
+    - tzname: two buffers of 64 bytes;
+    - systemtime: the world's time now in UTC, or any date."""
+    def place(data: bytes, align: int = 0) -> int:
+        a = lay.place(max(len(data), 1), align)
+        st.write(a, data)
+        return a
+
+    def words(data: bytes) -> list[int]:
+        return [int.from_bytes(data[o:o + 4], "little") for o in range(0, len(data), 4)]
+
+    if base == "filetime":
+        e = edge if edge is not None else rng.choices(range(4), (6, 1, 1, 2))[0]
+        times = w.times if w is not None else []
+        t = rng.choice(times) if e == 0 and times else 0 if e == 1 else \
+            (rng.choice(times) if times else files.filetime(rng)) + rng.choice((-10_000_000, 10_000_000)) \
+            if e == 2 else files.filetime(rng)
+        return place((t & M64).to_bytes(8, "little"))
+    if base == "tm":
+        e = edge if edge is not None else rng.choices(range(4), (6, 2, 1, 1))[0]
+        year = ctx.get("tm_year") if isinstance(ctx.get("tm_year"), int) and rng.random() < 0.5 else \
+            rng.randrange(69, 140)
+        ctx["tm_year"] = year
+        yday = [rng.choice((rng.randrange(55, 110), rng.randrange(260, 320))), rng.randrange(366), 0, 365][e]
+        tm = [rng.randrange(60), rng.randrange(60), rng.randrange(24), rng.randrange(1, 32), rng.randrange(12), year,
+              rng.randrange(7), yday, rng.choice((0, 1, M32))]
+        return place(b"".join((v & M32).to_bytes(4, "little") for v in tm))
+    if base == "transition":
+        e = edge if edge is not None else rng.choices(range(4), (5, 2, 2, 1))[0]
+        year = ctx.get("tm_year", rng.randrange(69, 140))
+        yr = [year, M32, (year + rng.choice((-1, 1))) & M32, rng.getrandbits(32)][e]
+        ms = rng.choice((0, 3_600_000, 7_200_000, 86_399_999, 86_400_000, rng.randrange(86_400_000)))
+        return [yr, rng.randrange(366), ms]
+    if base == "tzinfo":
+        n = len(files.ZONES)
+        e = edge if edge is not None else rng.choices((rng.randrange(n), n, n + 1), (8, 1, 1))[0]
+        if e < n:
+            data = files.tzi_bytes(files.ZONES[e])
+        elif e == n:
+            data = bytearray(rng.randbytes(files.TZI_SIZE))
+            for at in (0x44, 0x98):  # the months, which index tables
+                data[at + 2:at + 4] = rng.randrange(13).to_bytes(2, "little")
+                data[at + 6:at + 8] = rng.randrange(1, 6).to_bytes(2, "little")
+            data = bytes(data)
+        else:
+            data = bytes(files.TZI_SIZE)
+        return words(data)
+    if base == "environ":
+        e = edge if edge is not None else rng.choices(range(6), (4, 1, 1, 4, 1, 1))[0]
+        if e == 2:
+            ctx["tz"] = None
+            return 0
+        tz = None if e in (0, 1) else b"" if e == 4 else rng.choice(TZ_VALUES)
+        ctx["tz"] = tz if e != 5 else None
+        entries = [] if e == 1 else [b"WINDIR=C:\\Windows", b"=C:=C:\\Civ3", b"PATH=x", b"TZA=PST8PDT"]
+        if tz is not None:
+            entries.insert(rng.randrange(len(entries) + 1), (b"tz=" if e == 5 else b"TZ=") + tz)
+        table = [place(n + b"\0", rng.randrange(4)) for n in entries] + [0]
+        return place(b"".join(a.to_bytes(4, "little") for a in table))
+    if base == "last-tz":
+        e = edge if edge is not None else rng.choices(range(3), (3, 4, 2))[0]
+        tz = ctx.get("tz")
+        if e == 0:
+            return 0
+        return place((tz if e == 1 and isinstance(tz, bytes) else rng.choice(TZ_VALUES)) + b"\0")
+    if base == "tzname":
+        return [place(rng.randbytes(64)), place(rng.randbytes(64))]
+    # systemtime
+    e = edge if edge is not None else rng.randrange(2)
+    if e == 0 and w is not None:
+        return words(w.now)
+    return words(files.systemtime(rng.randrange(1980, 2038), rng.randrange(1, 13), rng.randrange(7),
+                                  rng.randrange(1, 29), rng.randrange(24), rng.randrange(60), rng.randrange(60),
+                                  rng.randrange(1000)))
+
+
 def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base: str, edge: int | None) -> int:
     """A value of one of WORLD_KINDS from the state's stdio world: in an edge
     state the edge'th of the kind's cases, otherwise mostly the usual one.
@@ -1502,7 +1674,12 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
       last, -1 or INT32_MAX;
     - path: the name of a file, one that no file has, a directory, a
       read-only file, another name, or "";
-    - fopen-mode: one of FOPEN_MODES, or random letters."""
+    - fopen-mode: one of FOPEN_MODES, or random letters;
+    - find-spec: _findfirst's pattern: a file's name, with wildcards in
+      it, in a directory, "*", one that matches nothing, one too long for
+      the file system, or "";
+    - find-handle: a directory search under way, one closed, -1, 0 or
+      any."""
     if w is None:
         raise RuntimeError(f"a {base} argument needs the stdio world")
     if base == "fh-in-table":
@@ -1518,27 +1695,41 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
         if e == 0 and used:
             return rng.choice(used)
         return [0, 19, 20, len(w.table) - 1, M32, 0x7FFFFFFF][e] & M32
-    if base == "fh":
+    if base == "find-handle":
+        e = edge if edge is not None else rng.choices(range(5), (8, 2, 1, 1, 1))[0]
+        if e == 0 and w.find_handles:
+            return rng.choice(w.find_handles)
+        return [files.HANDLE_BASE + files.NHANDLES - 1, M32, 0, rng.getrandbits(32)][max(e, 1) - 1]
+    if base == "find-spec":
+        e = edge if edge is not None else rng.choices(range(7), (4, 6, 2, 2, 2, 1, 1))[0]
+        name = rng.choice([n for n, attr, _ in w.files if attr] or files.FILE_NAMES)
+        if e == 1:
+            name = bytes(rng.choice((b, b, ord("?"))) for b in name)
+            cut = rng.randrange(len(name) + 1) if name else 0
+            name = name[:cut] + b"*" + name[cut + rng.randrange(len(name) - cut + 1):]
+        name = [name, name, b"Saves\\" + name, b"*", b"q*z", b"a name too long *", b""][e]
+    elif base == "fh":
         e = edge if edge is not None else rng.choices(range(6), (12, 3, 1, 1, 1, 2))[0]
         if e == 0 and w.open_fhs:
             return rng.choice(w.open_fhs)
         if e == 1 and w.closed_fhs:
             return rng.choice(w.closed_fhs)
         return [M32, w.nhandle, 0x7FFFFFFF][e - 2] if 2 <= e <= 4 else rng.randrange(w.nhandle)
-    if base == "stream":
+    elif base == "stream":
         e = edge if edge is not None and edge < 4 else rng.choices(range(4), (14, 3, 2, 1))[0]
         pools = [w.streams, w.idle_streams, [s for s in w.streams + w.idle_streams if s in w.std_streams],
                  [s for s in w.streams + w.idle_streams if s not in w.iob_streams]]
         pool = pools[e] or w.streams or w.idle_streams
         # A world whose __piob lists no streams (_nstream 0) still has _iob's.
         return rng.choice(pool) if pool else w.iob + rng.randrange(files.IOB_ENTRIES) * files.FILE_STRUCT
-    if base == "path":
+    elif base == "path":
         e = edge if edge is not None else rng.choices(range(6), (10, 3, 1, 2, 2, 1))[0]
         named = [[n for n, attr, _ in w.files if attr and not attr & files.ATTR_DIRECTORY],
-                 [n for n, attr, _ in w.files if not attr], [n for n, attr, _ in w.files if attr & files.ATTR_DIRECTORY],
+                 [n for n, attr, _ in w.files if not attr],
+                 [n for n, attr, _ in w.files if attr & files.ATTR_DIRECTORY],
                  [n for n, attr, _ in w.files if attr & files.ATTR_READONLY], files.OTHER_NAMES, [b""]][e]
         name = rng.choice(named or files.OTHER_NAMES)
-    else:
+    elif base == "fopen-mode":
         name = FOPEN_MODES[edge] if edge is not None else rng.choice(FOPEN_MODES) if rng.random() < 0.9 else \
             bytes(rng.choice(b"rwab+tcnSRTDx") for _ in range(rng.randrange(1, 6)))
     a = lay.place(len(name) + 1, rng.randrange(4))
@@ -1563,9 +1754,21 @@ SEQUENCE = {
     "_read": ("fh", "io-buffer", "io-count"),
     "_write": ("fh", "io-buffer", "io-count"),
     "_lseek": ("fh", "file-offset", "seek-origin"),
+    "rewind": ("stream",),
+    "fgets": ("io-buffer", "io-count", "stream"),
+    "fflush": ("stream-or-null",),
+    "_filelength": ("fh",),
+    "_commit": ("fh",),
+    "_chmod": ("path", "pmode"),
+    "_mkdir": ("path",),
+    "rename": ("path", "path"),
+    "_findfirst": ("find-spec", "io-buffer"),
+    "_findnext": ("find-handle", "io-buffer"),
+    "_findclose": ("find-handle",),
 }
 # How often each is called, relative to the others.
-SEQUENCE_WEIGHTS = {"fopen": 6, "fclose": 2, "fread": 8, "fwrite": 8, "fseek": 6, "ftell": 3}
+SEQUENCE_WEIGHTS = {"fopen": 6, "fclose": 2, "fread": 8, "fwrite": 8, "fseek": 6, "ftell": 3, "fgets": 4,
+                    "_findnext": 3}
 # Where the driver finds its operations (SEQ_OP dwords each: the function's
 # index and its arguments), their number, and the results of those run.
 SEQ_OPS, SEQ_COUNT, SEQ_SLOTS = DATA + 0x60, DATA + 0x64, DATA + 0x68
@@ -1638,6 +1841,7 @@ def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: lis
     st.write(io, files.text_bytes(rng, SEQ_IO + 0x400))
     weights = [SEQUENCE_WEIGHTS.get(f, 1) for f in names]
     opened: list[int] = []  # the operations that are fopen's
+    searches: list[int] = []  # and _findfirst's
     ops = bytearray()
     for i in range(n):
         f = names.index("fopen") if "fopen" in names and (i < 2 or not opened and rng.random() < 0.5) else \
@@ -1656,6 +1860,9 @@ def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: lis
             elif k.base == "fh":
                 v = TAG_FILE | rng.choice(opened) if opened and rng.random() < 0.7 else \
                     world_value(rng, lay, st, w, "fh", None)
+            elif k.base == "find-handle":
+                v = TAG_RESULT | rng.choice(searches) if searches and rng.random() < 0.8 else \
+                    world_value(rng, lay, st, w, k.base, None)
             elif k.base in WORLD_KINDS:
                 v = world_value(rng, lay, st, w, k.base, None)
             elif k.base == "io-buffer":
@@ -1669,6 +1876,8 @@ def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: lis
             vals.append(v & M32)
         if names[f] == "fopen":
             opened.append(i)
+        elif names[f] == "_findfirst":
+            searches.append(i)
         vals += [rng.getrandbits(32) for _ in range(SEQ_ARGS - len(vals))]
         ops += b"".join(v.to_bytes(4, "little") for v in [f] + vals)
     at = lay.place(len(ops), 0)

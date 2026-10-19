@@ -4,7 +4,8 @@
 // The originals read the source a dword at a time once it is aligned, so
 // they read up to three bytes past a terminator, never across a page; the
 // host's functions read what they like within the same bounds. Only the
-// bytes written and the results must be the same (but for strlen, below).
+// bytes written and the results must be the same (but for strlen, strncpy
+// and strcmp, below).
 
 #include "c_locale.h"
 
@@ -42,16 +43,96 @@ CIV3_CDECL(strlen) {
 	}
 }
 
+// The original's loops, for hand-written callers that keep the registers and
+// frames their callees leave (the time zone's, which copies 3 bytes): edi,
+// and for a count, esi and ebx pushed in its frame; ecx and edx as its loops
+// leave them. It copies bytes until the source is aligned, then dwords
+// (found to hold no zero byte as strlen finds it, a dword with a zero byte
+// stored with its bytes from the zero on cleared), then the rest by bytes,
+// and pads with zero bytes, then dwords once the destination is aligned,
+// then bytes. Forwards, so a destination below an overlapping source gets
+// the same bytes; one above it reads what it wrote, as the original does.
 CIV3_CDECL(strncpy) {
-	const uint32_t dst = A(0), n = A(2);
-	const char* src = civ3::ptr(c, A(1));
-	// Copied forwards, like the original, so a destination below an
-	// overlapping source gets the same bytes. One above it is beyond what
-	// both promise: the original then reads what it wrote.
-	const char* end = static_cast<const char*>(std::memchr(src, 0, n));
-	const uint32_t len = end ? static_cast<uint32_t>(end - src) : n;
-	std::memmove(civ3::ptr(c, dst), src, len);
-	std::memset(civ3::ptr(c, dst + len), 0, n - len);
+	const uint32_t dst = A(0), src = A(1), esp = c.esp;
+	uint32_t n = A(2), edx = c.edx, rest, s = src, d = dst;
+	uint8_t b = 0;
+	civ3::push(c, c.edi);
+	if (!n) goto done;
+	civ3::push(c, c.esi);
+	civ3::push(c, c.ebx);
+	rest = n;
+	if (!(s & 3)) {
+		n >>= 2;
+		if (n) goto copy_dwords;
+		goto copy_bytes;
+	}
+	for (;;) {
+		b = rc::rd8(c.mem, s++);
+		rc::wr8(c.mem, d++, b);
+		if (!--n) goto done;
+		if (!b) goto pad;
+		if (!(s & 3)) break;
+	}
+	rest = n;
+	n >>= 2;
+	if (n) goto copy_dwords;
+copy_rest:
+	rest &= 3;
+	if (!rest) goto done;
+copy_bytes:
+	do {
+		b = rc::rd8(c.mem, s++);
+		rc::wr8(c.mem, d++, b);
+		if (!b) goto pad_bytes_after_one;
+	} while (--rest);
+	goto done;
+copy_dwords:
+	for (;;) {
+		const uint32_t x = rc::rd32(c.mem, s);
+		edx = rc::rd32(c.mem, s);
+		s += 4;
+		if ((~x ^ (x + 0x7EFEFEFFu)) & 0x81010100u) {
+			if (!(edx & 0xFF)) edx = 0;
+			else if (!(edx & 0xFF00)) edx &= 0xFF;
+			else if (!(edx & 0xFF0000)) edx &= 0xFFFF;
+			else if (edx & 0xFF000000u) goto whole_dword;
+			rc::wr32(c.mem, d, edx);
+			d += 4;
+			b = 0;
+			if (!--n) goto pad_rest;
+			goto pad_dwords;
+		}
+	whole_dword:
+		rc::wr32(c.mem, d, edx);
+		d += 4;
+		if (!--n) goto copy_rest;
+	}
+pad:
+	while (d & 3) {
+		rc::wr8(c.mem, d++, b);
+		if (!--n) goto done;
+	}
+	rest = n;
+	n >>= 2;
+	if (n) goto pad_dwords;
+pad_bytes:
+	do {
+		rc::wr8(c.mem, d++, b);
+	pad_bytes_after_one:;
+	} while (--rest);
+	goto done;
+pad_dwords:
+	do {
+		rc::wr32(c.mem, d, 0);
+		d += 4;
+	} while (--n);
+pad_rest:
+	rest &= 3;
+	if (rest) goto pad_bytes;
+done:
+	c.esp = esp;
+	c.ecx = n;
+	c.edx = edx;
 	return dst;
 }
 
@@ -62,7 +143,50 @@ CIV3_CDECL(memset) {
 
 CIV3_CDECL(strncmp) { return sign(std::strncmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)), A(2))); }
 
-CIV3_CDECL(strcmp) { return sign(std::strcmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)))); }
+// The original's loop, for hand-written callers that keep the registers
+// their callees leave (the time zone's): it compares a byte and a word until
+// the first string is aligned, then a dword of it at a time with the
+// second's bytes, and leaves the strings' positions in edx and ecx. It
+// moves edx past a byte or a word before comparing it and ecx once it
+// matched, and both past a dword once all of it matched.
+CIV3_CDECL(strcmp) {
+	c.edx = A(0);
+	c.ecx = A(1);
+	// Compares a byte of the first string with the second's at `at`: -1 or
+	// 1 where they differ (unsigned), 0 at a common terminator.
+	uint32_t r = 2;
+	const auto same = [&](uint8_t a, uint32_t at) {
+		const uint8_t b = rc::rd8(c.mem, at);
+		if (a != b) r = a < b ? 0xFFFFFFFFu : 1;
+		else if (!a) r = 0;
+		return r == 2;
+	};
+	if (c.edx & 3) {
+		if (c.edx & 1) {
+			// Past a matching byte, a terminator too.
+			const uint8_t a = rc::rd8(c.mem, c.edx++), b = rc::rd8(c.mem, c.ecx);
+			if (a != b) return a < b ? 0xFFFFFFFFu : 1;
+			++c.ecx;
+			if (!a) return 0;
+			if (!(c.edx & 2)) goto dwords;
+		}
+		const uint16_t w = rc::rd16(c.mem, c.edx);
+		c.edx += 2;
+		if (!same(static_cast<uint8_t>(w), c.ecx) || !same(static_cast<uint8_t>(w >> 8), c.ecx + 1)) return r;
+		c.ecx += 2;
+	}
+dwords:
+	for (;;) {
+		const uint32_t x = rc::rd32(c.mem, c.edx);
+		for (uint32_t k = 0; k < 3; ++k)
+			if (!same(static_cast<uint8_t>(x >> 8 * k), c.ecx + k)) return r;
+		const uint8_t top = static_cast<uint8_t>(x >> 24);
+		if (top != rc::rd8(c.mem, c.ecx + 3)) return top < rc::rd8(c.mem, c.ecx + 3) ? 0xFFFFFFFFu : 1;
+		c.ecx += 4;
+		c.edx += 4;
+		if (!top) return 0;
+	}
+}
 
 // The original searches backwards with `std; repne scasb` and ends with
 // `cld`: the direction flag is clear on return, as on entry.

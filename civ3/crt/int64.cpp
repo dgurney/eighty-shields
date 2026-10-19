@@ -38,9 +38,38 @@ CIV3_STDCALL64(_alldiv, 4) {
 	return static_cast<int64_t>(a ^ b) < 0 ? 0 - q : q;
 }
 
+// The original's two ways, for hand-written callers that keep the registers
+// and frames their callees leave (GOG's clock): ebx and esi pushed in its
+// frame, and in ecx the divisor's low dword where its high one is zero,
+// else the low dword of the high one times the quotient it first estimates
+// (from both shifted right until the divisor fits a dword), one too large
+// at most. A zero divisor traps in the first `div`.
 CIV3_STDCALL64(_aulldiv, 4) {
-	if (A64(2) == 0) civ3::divide_error(c, "_aulldiv");
-	return A64(0) / A64(2);
+	const uint32_t lo = A(0), hi = A(1), dlo = A(2), dhi = A(3);
+	civ3::push(c, c.ebx);
+	civ3::push(c, c.esi);
+	c.esp += 8;
+	if (!dhi) {
+		if (!dlo) civ3::divide_error(c, "_aulldiv");
+		c.ecx = dlo;
+		const uint32_t q_hi = hi / dlo;
+		const uint64_t rest = uint64_t{hi % dlo} << 32 | lo;
+		return uint64_t{q_hi} << 32 | static_cast<uint32_t>(rest / dlo);
+	}
+	uint64_t divisor = A64(2), dividend = A64(0);
+	do {
+		divisor >>= 1;
+		dividend >>= 1;
+	} while (divisor >> 32);
+	uint32_t q = static_cast<uint32_t>(dividend / divisor);
+	c.ecx = q * dhi;
+	const uint64_t low = uint64_t{dlo} * q;
+	const uint32_t low_hi = static_cast<uint32_t>(low >> 32);
+	const uint32_t product_hi = low_hi + c.ecx;
+	const bool carry = product_hi < low_hi;
+	const uint32_t product_lo = static_cast<uint32_t>(low);
+	if (carry || product_hi > hi || (product_hi == hi && product_lo > lo)) --q;
+	return q;
 }
 
 CIV3_STDCALL64(_aullrem, 4) {

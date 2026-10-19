@@ -44,7 +44,8 @@
 #   [imports]   Win32 functions that hand-written code calls, as
 #               <dll> = ["<function>", ...]; each release's import table has
 #               their IAT slots, civ3::imports::<function>, for
-#               civ3::call_import.
+#               civ3::call_import. [imports.<release>] lists the same way
+#               those that only that release imports, for its code only.
 
 # Named game globals and imports.
 
@@ -195,6 +196,37 @@ sin_two_pi = { steam = 0x0069086a, size = 10 }
 real_indefinite = { steam = 0x00757780, size = 10 }
 sin_qnan_one = { steam = 0x00690860, size = 8 }
 
+# The time functions' (civ3/crt/time.cpp): the days of the year before each
+# month's last day (-1, 30, 59, ...), for leap years and others, 13 entries
+# each, which the code indexes from the entry before (month - 1); the time
+# zone: _timezone (seconds, UTC = local + _timezone), _daylight (whether it
+# has daylight time), _dstbias (seconds added in daylight time) and the two
+# names' pointers to 64-byte buffers (_tzname); the cached start and end of
+# daylight time {tm_year, day of the year, milliseconds into it}; whether
+# __tzset has run (first_time), whether the zone came from Windows
+# (tzapiused), Windows' TIME_ZONE_INFORMATION, the TZ value it was last
+# set from (lastTZ, a heap copy); the code page the names are converted
+# with, the wide environment (_wenviron) and "TZ".
+_lpdays = { steam = 0x007578a4, gog = 0x0073d504, size = 0x34 }
+_days = { steam = 0x007578d8, gog = 0x0073d538, size = 0x34 }
+_timezone = { steam = 0x007577b0, gog = 0x0073d418 }
+_daylight = { steam = 0x007577b4, gog = 0x0073d41c }
+_dstbias = { steam = 0x007577b8, gog = 0x0073d420 }
+_tzname = { steam = 0x0075783c, gog = 0x0073d4a4, size = 8 }
+dststart = { steam = 0x00757848, gog = 0x0073d4b0, size = 0xc }
+dstend = { steam = 0x00757858, gog = 0x0073d4c0, size = 0xc }
+tz_first_time = { steam = 0x00cf1ce8, gog = 0x00ccf690 }
+tzapiused = { steam = 0x00cf1c30, gog = 0x00ccf5d8 }
+tzinfo = { steam = 0x00cf1c38, gog = 0x00ccf5e0, size = 0xac }
+lastTZ = { steam = 0x00cf1ce4, gog = 0x00ccf68c }
+__lc_codepage = { steam = 0x00cf1b04, gog = 0x00ccf4ac }
+_wenviron = { steam = 0x00cf1a30, gog = 0x00ccf3cc }
+str_TZ = { steam = 0x006908f4, gog = 0x00673388, size = 3 }
+# GOG's time(): the UTC time (a SYSTEMTIME) it last asked Windows for the
+# daylight flag at, and that flag.
+gmt_cache = { gog = 0x00ccf408, size = 0x10 }
+dstflag_cache = { gog = 0x00ccf400 }
+
 [imports]
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
             "GetEnvironmentStrings", "GetEnvironmentStringsW", "GetLastError", "GetModuleFileNameA",
@@ -203,8 +235,15 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "GetStartupInfoA", "GetFileType", "GetStdHandle", "SetHandleCount", "UnhandledExceptionFilter",
             "GetVersion", "GetCommandLineA", "RaiseException", "SetStdHandle", "CloseHandle", "CreateFileA",
             "ReadFile", "WriteFile", "SetFilePointer", "SetEndOfFile", "DeleteFileA",
-            "GetFileAttributesA"]
+            "GetFileAttributesA",
+            "FlushFileBuffers", "SetFileAttributesA", "CreateDirectoryA", "MoveFileA", "FindFirstFileA",
+            "FindNextFileA", "FindClose", "FileTimeToLocalFileTime", "FileTimeToSystemTime",
+            "GetTimeZoneInformation"]
 user32 = ["MessageBoxA"]
+
+# Only GOG's exe imports these, for its time().
+[imports.gog]
+kernel32 = ["GetLocalTime", "GetSystemTime"]
 
 # The statically linked C runtime (MSVC 6).
 
@@ -218,6 +257,7 @@ frame = true
 steam = 0x00669a90
 gog = 0x0064b120
 args = ["buffer", "string", "count"]
+frame = true
 
 [memset]
 steam = 0x0066b8e0
@@ -238,6 +278,7 @@ args = ["string", "byte"]
 steam = 0x0066b9f0
 gog = 0x006504c0
 args = ["string", "similar-string"]
+frame = true
 
 [memchr]
 steam = 0x0066b940
@@ -262,6 +303,7 @@ steam = 0x00670c70
 gog = 0x00652e70
 args = ["int64", "divisor64"]
 returns = "edx:eax"
+frame = true
 
 [_aullrem]
 steam = 0x00670ce0
@@ -1043,6 +1085,180 @@ args = ["path", "access-mode"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
 
+# Streams' rewind, line reads and flushes, the handles' commit and length,
+# and the file system's attributes, directories, renames and searches
+# (civ3/crt/fileops.cpp).
+
+[rewind]
+steam = 0x00669630
+gog = 0x0064ae10
+args = ["stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[fgets]
+steam = 0x0066a503
+gog = 0x0064be33
+args = ["io-buffer", "io-count", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[fflush]
+steam = 0x0066ac04
+gog = 0x0064c534
+args = ["stream-or-null"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_fflush_lk]
+steam = 0x0066ac33
+gog = 0x0064c563
+args = ["stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+# FFLUSHNULL, FLUSHALL and a mode that flushes nothing.
+[flsall]
+steam = 0x0066acc6
+gog = 0x0064c5f6
+args = ["enum:3"]
+globals = { __pioinfo = "stdio-world" }
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_commit]
+steam = 0x00670bd8
+gog = 0x00652dda
+args = ["fh"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_filelength]
+steam = 0x00669f43
+gog = 0x0064b829
+args = ["fh"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_chmod]
+steam = 0x0066a6a7
+gog = 0x0064bfd7
+args = ["path", "pmode"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_mkdir]
+steam = 0x0066a6e6
+gog = 0x0064c016
+args = ["path"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[rename]
+steam = 0x0066b07b
+gog = 0x0064c9c2
+args = ["path", "path"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+# A _finddata_t is 0x118 bytes.
+[_findfirst]
+steam = 0x0066a7af
+gog = 0x0064c0df
+args = ["find-spec", "buffer:0x118"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_findnext]
+steam = 0x0066a87c
+gog = 0x0064c1ac
+args = ["find-handle", "buffer:0x118"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_findclose]
+steam = 0x0066a944
+gog = 0x0064c274
+args = ["find-handle"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+# The time functions: a file's time as a time_t, the time zone and the
+# daylight-saving test, and GOG's clock, time and _strlwr, which only its
+# GameSpy code calls.
+
+[__timet_from_ft]
+steam = 0x0066a964
+gog = 0x0064c294
+args = ["filetime"]
+globals = { tz_first_time = "enum:2", _timezone = "time-offset", _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition", _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", __lc_codepage = "int32" }
+frame = true
+
+[__loctotime_t]
+steam = 0x00670b16
+gog = 0x00652d18
+args = ["time-year", "time-month", "time-day", "enum:24", "enum:60", "enum:60", "dst-flag"]
+globals = { tz_first_time = "enum:2", _timezone = "time-offset", _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition", _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", __lc_codepage = "int32" }
+frame = true
+
+[__tzset]
+steam = 0x00671a82
+gog = 0x0065396f
+globals = { tz_first_time = "enum:2", _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", _dstbias = "time-offset", __lc_codepage = "int32" }
+frame = true
+
+[_tzset_lk]
+steam = 0x00671ab0
+gog = 0x0065399d
+globals = { _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", _dstbias = "time-offset", __lc_codepage = "int32" }
+frame = true
+
+[_isindst]
+steam = 0x00671d37
+gog = 0x00653c24
+args = ["tm"]
+globals = { _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition" }
+frame = true
+
+[_isindst_lk]
+steam = 0x00671d58
+gog = 0x00653c45
+args = ["tm"]
+globals = { _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition" }
+frame = true
+
+[cvtdate]
+steam = 0x00671f04
+gog = 0x00653df1
+args = ["enum:2", "enum:2", "tm-year", "time-month", "enum:6", "enum:7", "time-day", "enum:24", "enum:60",
+        "enum:60", "int32"]
+globals = { _dstbias = "time-offset" }
+frame = true
+
+[_getenv_lk]
+steam = 0x00673841
+gog = 0x006556c1
+args = ["string-or-null"]
+globals = { _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null" }
+frame = true
+
+[clock]
+gog = 0x0064ce5f
+globals = { _start_time = "filetime-value" }
+frame = true
+
+[time]
+gog = 0x0064ced7
+args = ["pointer-or-null"]
+globals = { tz_first_time = "enum:2", _timezone = "time-offset", _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition", _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", __lc_codepage = "int32", gmt_cache = "systemtime", dstflag_cache = "dst-flag" }
+frame = true
+
+[_strlwr]
+gog = 0x0064d0c1
+args = ["string"]
+globals = { __lc_handle = "image" }
+frame = true
+
 # Game code.
 
 # Clamps a signed value to [low, high]; low where high < low.
@@ -1339,6 +1555,24 @@ recompiled = true
 [_itoa]
 steam = 0x0066afd7
 gog = 0x0064c91e
+recompiled = true
+
+# The time zone's: atol, the locale's case-insensitive comparison of
+# getenv, and the conversion of the wide environment to environ, which
+# getenv makes when there is only the wide one.
+[atol]
+steam = 0x00669938
+gog = 0x0064b21e
+recompiled = true
+
+[_mbsnbicoll]
+steam = 0x00674272
+gog = 0x006560f2
+recompiled = true
+
+[__wtomb_environ]
+steam = 0x006742b1
+gog = 0x00656131
 recompiled = true
 
 # The game's temporary string (temp_str): appending a newline to a string,

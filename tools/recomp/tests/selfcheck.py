@@ -1084,6 +1084,14 @@ CIV3_THISCALL(map_in_bounds, 2) {
         "stdbuf.cpp", ("{c.ebx, 0, seek_end}, self + 0xd5", "{c.ebx, 0, 0}, self + 0xd5", 1))),
     ("_fseek_lk", "refuses SEEK_END", planted_crt(
         "stdio.cpp", ("c.edi != seek_cur && c.edi != seek_end", "c.edi != seek_cur", 1))),
+    ("_isindst_lk", "takes a southern zone's winter for daylight time", planted_crt(
+        "time.cpp", ("if (yday < end || yday > start) return finish(c.ebx);",
+                     "if (yday < end || yday > start) return finish(0);", 1))),
+    ("__loctotime_t", "counts the leap days from 1900", planted_crt(
+        "time.cpp", ("yday + static_cast<uint32_t>(s32(year - 1) >> 2)", "yday + static_cast<uint32_t>(s32(year) >> 2)",
+                     1))),
+    ("_findfirst", "keeps FILE_ATTRIBUTE_NORMAL", planted_crt(
+        "fileops.cpp", ("attributes == file_attribute_normal ? 0 : attributes", "attributes", 1))),
     ("_unlock_fhandle", "returns 0, not the import's result", """CIV3_CDECL(_unlock_fhandle) {
 	const uint32_t fh = A(0);
 	const uint32_t entries = rc::rd32(c.mem, civ3::globals::__pioinfo + 4 * (static_cast<int32_t>(fh) >> 5));
@@ -1132,8 +1140,8 @@ def check_override_bugs(b: Build) -> int:
     from .gen_overrides import TOML
     from .. import overrides as overrides_toml
     recompiled = sorted({ov.name for ov in overrides_toml.load(TOML, b.release).values() if ov.recompiled})
-    fallbacks = "".join(f"__attribute__((weak)) void civ3_{n}(rc::Cpu& c) {{ rc::trap(c, rc::rd32(c.mem, c.esp), \"{n} not lifted\"); }}\n"
-                        for n in recompiled)
+    fallbacks = "".join(f"__attribute__((weak)) void civ3_{n}(rc::Cpu& c) "
+                        f"{{ rc::trap(c, rc::rd32(c.mem, c.esp), \"{n} not lifted\"); }}\n" for n in recompiled)
     for planted in rounds:
         src = os.path.join(b.dir, "planted_overrides.cpp")
         b.write_if_changed(src, '#include "civ3/override.h"\n\n#include <cstring>\n\n' + fallbacks + "\n" +

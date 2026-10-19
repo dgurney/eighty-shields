@@ -188,6 +188,8 @@ control word, an import called with another lock or its result dropped
 (`_unlock_fhandle`), a Win32 error at the end of the EACCES range taken for
 EINVAL, a text-mode read that keeps the CR of a CR LF, the end of a file
 taken for an error, an append that seeks to the start, SEEK_END refused,
+a southern zone's winter taken for daylight time, leap days counted from
+1900, a search that keeps FILE_ATTRIBUTE_NORMAL,
 and in the test-only overrides a callback called with another argument or
 twice, a virtual method called with another `this`, a COM method with its
 arguments swapped and another global read) while their recompiled
@@ -302,8 +304,13 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   words, also the state's (`cw=control`), with exceptions masked and
   unmasked, the C runtime's `_exception` records, null pointers, and the
   file functions' handles, streams, file names, fopen modes, open flags,
-  byte counts, offsets, seek origins and Win32 errors (below); the list is in `gen_overrides.py`): the first states of each test go through the
-  edge cases, the others are random. States in which the original traps
+  byte counts, offsets, seek origins, Win32 errors and directory searches,
+  and the time functions' years around 1970 and 2038, months, days,
+  daylight flags, offsets, FILETIMEs, struct tms around the changes of
+  daylight time, cached transitions of the same year or not, time zones
+  and environments with TZ variables of every form (below); the list is in
+  `gen_overrides.py`): the first states of each test go through the edge
+  cases, the others are random. States in which the original traps
   (#DE on a zero divisor) must trap the same way. A copy holds a
   function's bytes from its first to its last, up to 32 KiB (Steam's `sin`
   ends in an exit 25 KiB on), and a function that the copies only jump to
@@ -319,7 +326,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   `_heap_init`, `_amsg_exit`, `__initmbctable`, which
   needs Windows' code pages, `memcpy`, whose switch tables the copies
   cannot have, the conversions of locales other than C, which allocate on
-  the stack, WinMain, which is the game, and `exit`, `_exit` and
+  the stack, the locale's comparison `__crtCompareStringA`, whose stub
+  compares ASCII letters without case (getenv's question whether a name is
+  TZ), `__wtomb_environ`, which needs Windows' code pages, WinMain, which
+  is the game, and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return);
@@ -390,11 +400,15 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   The C runtime's file functions run over an in-memory file system
   (`files.py`), guest memory that the stubs of the Win32 file functions
   (CreateFileA, ReadFile, WriteFile, SetFilePointer, SetEndOfFile,
-  CloseHandle, DeleteFileA, GetFileAttributesA, GetFileType and
-  FlushFileBuffers) work on, so that both sides see the same files and the
+  CloseHandle, DeleteFileA, GetFileAttributesA and SetFileAttributesA,
+  MoveFileA, CreateDirectoryA, FindFirstFileA, FindNextFileA and FindClose,
+  GetFileType, FlushFileBuffers, and the time's: GetTimeZoneInformation,
+  FileTimeToLocalFileTime, FileTimeToSystemTime, GetSystemTime and
+  GetLocalTime) work on, so that both sides see the same files and the
   files are compared with the rest of memory. It keeps Windows' rules where
   the C runtime sees them: the dispositions of CreateFileA, read-only files
-  and directories, open files that cannot be deleted, reads at and past the
+  and directories, open files that cannot be deleted or renamed, reads at
+  and past the
   end, writes past the end that fill the gap with zeros and past the
   capacity that fail as a full disk, negative seeks, and the last error of
   each failure; and now and then a ReadFile or WriteFile fails, so that the
@@ -402,7 +416,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   (or whose globals say `stdio-world`) gets a whole "stdio world" in each
   state: the file system (files of text with CR LF, LF, lone CRs and Ctrl-Z,
   some large enough to cross the C runtime's buffer, read-only ones,
-  directories, devices and pipes), the C runtime's handle table over it
+  directories, devices and pipes, directory searches under way, one of nine
+  time zones), the C runtime's handle table over it
   (open entries with every mix of the osfile bits, closed ones, every entry
   open, all 64 blocks full) and its streams (`_iob` and those beyond it,
   reading, writing or both, with a buffer of their own, the program's or
