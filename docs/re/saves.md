@@ -199,7 +199,34 @@ Steam's read with GOG 0x004ac4b0, but GOG's vtable has 0x005df830.
 The benchmark's DATE at `Game+0x370` holds what look like a code address
 (0x00683b18) and a stack address (0x0019d4ac): the record carries memory
 nothing set **[likely]**, one source of the differences between the
-releases' saved games (`docs/re/gog.md`, section 4; #24).
+releases' saved games ("What varies").
+
+## What varies
+
+`tools/tests/golden.sh` keeps the autosave that each of its sessions ends
+with, which the game writes uncompressed at the start of the player's turn
+(`Saves\Auto\Conquests Autosave <date>.SAV`), so its bytes are the records'.
+In deterministic mode two runs of a build write identical saves, and so do
+builds with and without the hand-written functions, in both releases and both
+sessions: what would vary from run to run comes from the deterministic clock
+(the play time), the HLE's seeded `CoCreateGuid` (the header's GUID) and the
+C runtime's `rand` (`save_nonce`).
+
+The releases' saves differ, in memory that the game saves without having set
+it. In both sessions every differing byte is in one of four places
+(`tools/tests/savediff.py` finds them):
+
+| Record (size) | Bytes of its data | Records that differ (benchmark / doomstacked) | What |
+|---|---|---|---|
+| UNIT (0x1d8) | 0x3e to 0x1cf, in pieces | 11 of 1112 / 13 of 557 | stale heap memory: in Steam 0xff fill and the dword 0x0068e934 (in its image) every 0x20 bytes, in GOG addresses in its image and heap and text from the game's files **[likely: units made during the session, whose object `new 0x404` does not clear]** |
+| CTZN (0x12c) | 0x03 to 0x107 | 7 of 2415 / 5 of 971 | the same kinds of stale memory |
+| RPLE (0x0a) | 0x08 and 0x09, and in a few 0x07 | 353 of 7910 / 162 of 3417 | two bytes that change by a fixed step from one differing record to the next (GOG adds 0x3e0, Steam mostly subtracts 0x330) **[guess: the low half of an address]** |
+| DATE (0x54) | 0x01 to 0x3f, in pieces | the GAME's (`Game+0x370`) | addresses in each release's image (Steam 0x00683b18, GOG 0x00666ac0) and of the guest's stacks or heaps **[likely: a date copied from a stack temporary with fields nothing set]** |
+
+So a hand-written function that leaves the heap or the stack otherwise than
+the original can change a save without changing the game: a difference
+confined to these places is that, one elsewhere is the game's state. Other
+sessions may show more such places.
 
 ## Functions
 
@@ -223,7 +250,7 @@ handle (-1 when closed), the mapping and the size, at 0x00 to 0x10.
 - The fields not declared, above, and what CNSL's object is.
 - Whether the game ends at 0x518, and whether the new game's setup at
   Steam 0x00a75370 (`Game+0x520`) is an object of its own.
-- Which of a DATE record's bytes nothing sets: they matter for identical
-  saved games (#24).
+- Which of a DATE record's bytes nothing sets, which code copies the GAME's
+  date with them, and what the RPLE records' last bytes are ("What varies").
 - "Handling compatible save version 7" looks unreachable, as `load_game`
   refuses majors below 0x0e.

@@ -71,9 +71,9 @@ every step, as OpenRCT2 did:
    this, but it can't be copied verbatim (it has no licence).
 3. **Verification of every replacement.** A replaced function must leave the game
    state bit-identical:
-   - **deterministic replay:** `CIV3R_DETERMINISTIC=1` plus a scripted session over
-     several turns of the benchmark save, comparing game-state hashes and the saved
-     game with the recompiled baseline;
+   - **deterministic replay:** `CIV3R_DETERMINISTIC=1` plus scripted sessions over
+     an AI turn of the benchmark save and of a war of large stacks, comparing
+     game-state hashes and the game's autosave with the recompiled baseline;
    - **function-level differential tests:** run the hand-written and recompiled
      versions on the same inputs, which works well for pure functions (the
      tester's `overrides` suite runs both against the original code under

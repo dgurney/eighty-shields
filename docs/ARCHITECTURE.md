@@ -325,9 +325,9 @@ difference can be bisected against. Every override is checked twice:
 - `tools/recomp/tests`' `overrides` suite runs the hand-written function
   and the recompiled original from the same states against the original
   code under Unicorn (`tools/recomp/tests/README.md`);
-- `tools/tests/golden.sh` gives the same hashes with overrides on and off
-  (or against a baseline from before the override), on the same machine,
-  for each release.
+- `tools/tests/golden.sh` gives the same hashes and saved games with
+  overrides on and off (or against a baseline from before the override), on
+  the same machine, for each release.
 
 The first overrides are the statically linked C runtime's string functions
 and 64-bit arithmetic helpers (`civ3/crt/`), on the host's C library but
@@ -572,8 +572,10 @@ layout's fields in guest memory; by hand, `p *(civ3::MapLayout *)(map.mem + map.
   everything else, so a scripted session is exactly reproducible. The script
   command `hash` logs a hash of the game state (exe data + guest heaps), and
   `CIV3R_STATE_DUMP=<dir>` also writes the hashed memory for diffing.
-  `tools/tests/golden.sh` replays the benchmark save this way (golden-master
-  testing, see `docs/ROADMAP.md`).
+  `tools/tests/golden.sh` replays two saves this way, the benchmark and a war
+  of large stacks (golden-master testing, see `docs/ROADMAP.md`), and hashes
+  the game's autosave after each AI turn too; `tools/tests/savediff.py` shows
+  where two such saves differ, by record (`docs/re/saves.md`, "What varies").
 - Guest traps print the guest address, registers, stack and a host
   backtrace. Generated function names (`civ3_00412345`) map directly to
   addresses in the Ghidra project.

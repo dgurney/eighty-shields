@@ -61,7 +61,8 @@ the input binaries change.
   `CIV3R_SCRIPT=@<scratch>/session.txt`; end it with `quit`.
 - Determinism and golden master: `CIV3R_DETERMINISTIC=1` plus the `hash` script
   command; `tools/tests/golden.sh` (compare against a baseline from the same machine
-  and release).
+  and release), which also hashes each session's autosave; keep the saves with its
+  second argument and compare them with `tools/tests/savediff.py`.
 - Recompiler instruction tests: `tools/recomp/tests/` (differential against Unicorn;
   `--game ../game_gog` for GOG).
 
