@@ -77,7 +77,7 @@ CIV3_RECOMPILED(palette_delete);
 CIV3_RECOMPILED(palette_get);
 CIV3_RECOMPILED(palette_set);
 CIV3_RECOMPILED(palette_list_add);
-CIV3_RECOMPILED(memcpy);
+CIV3_HAND_WRITTEN(memcpy);
 CIV3_HAND_WRITTEN(memset);
 CIV3_HAND_WRITTEN(abs);
 

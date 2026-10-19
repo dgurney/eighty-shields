@@ -464,7 +464,10 @@ def planted_source(path: str, *changes: tuple[str, str, int]) -> str:
         if src.count(old) != count:
             raise RuntimeError(f"civ3/{path} has {src.count(old)} of {old!r}, not {count}")
         src = src.replace(old, new)
-    return src
+    # The copy is compiled elsewhere: headers beside the file (crt/'s
+    # c_locale.h) by their full path.
+    here = os.path.dirname(os.path.join(ROOT, "civ3", path))
+    return re.sub(r'^#include "([^/"]+)"', lambda m: f'#include "{os.path.join(here, m[1])}"', src, flags=re.M)
 
 
 def planted_memory(*changes: tuple[str, str, int]) -> str:
@@ -1133,6 +1136,16 @@ CIV3_THISCALL(map_in_bounds, 2) {
          "civ3::call(c, civ3_flc_chunk, {c.eax, player.addr, 0}, self + 0x11a);", 1),
         ("civ3::call(c, civ3_flc_chunk, {chunk, player.addr, c.eax}, self + 0xaf);",
          "civ3::call(c, civ3_flc_chunk, {chunk, player.addr, 0}, self + 0xaf);", 1))),
+    ("memmove", "copies forwards over a destination above its source", planted_crt(
+        "string.cpp", ("\tstd::memmove(civ3::ptr(c, dst), civ3::ptr(c, src), n);\n",
+                       "\tfor (uint32_t k = 0; k < n; ++k) rc::wr8(c.mem, dst + k, rc::rd8(c.mem, src + k));\n", 1))),
+    ("strncat", "writes no terminator when the count runs out", planted_crt(
+        "string.cpp", ("terminate:\n\trc::wr8(c.mem, d, 0);\n", "terminate:\n", 1))),
+    ("_isctype", "looks 256 up in the table", planted_crt(
+        "ctype.cpp", ("if (ch + 1 <= 0x100) {", "if (ch + 1 <= 0x101) {", 1))),
+    ("atol", "saturates on overflow", planted_crt(
+        "convert.cpp", ("total = total * 10 + ch - '0';",
+                        "total = total > 214748364 ? 0x7FFFFFFF : total * 10 + ch - '0';", 1))),
 ]
 
 

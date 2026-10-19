@@ -13,9 +13,9 @@ CIV3_RECOMPILED(__initmbctable);
 CIV3_RECOMPILED(_ismbblead);
 CIV3_RECOMPILED(malloc);
 CIV3_RECOMPILED(free);
-CIV3_RECOMPILED(strcpy);
-CIV3_RECOMPILED(memcpy);
 CIV3_RECOMPILED(_amsg_exit);
+CIV3_HAND_WRITTEN(strcpy);
+CIV3_HAND_WRITTEN(memcpy);
 CIV3_HAND_WRITTEN(strlen);
 CIV3_HAND_WRITTEN(parse_cmdline);
 

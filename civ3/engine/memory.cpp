@@ -57,12 +57,12 @@ void note_moved(const civ3::Arena& arena, uint32_t buffer, uint32_t grown) {
 
 #ifdef CIV3_RELEASE_STEAM
 
-CIV3_RECOMPILED(strcat);
 CIV3_RECOMPILED(free);
 CIV3_RECOMPILED(realloc);
 CIV3_RECOMPILED(temp_str_clear);
 CIV3_RECOMPILED(temp_str_append);
 CIV3_RECOMPILED(temp_str_append_int);
+CIV3_HAND_WRITTEN(strcat);
 CIV3_HAND_WRITTEN(heap_alloc);
 CIV3_HAND_WRITTEN(heap_realloc);
 
@@ -218,7 +218,7 @@ CIV3_CDECL(arena_new) {
 #else
 
 CIV3_RECOMPILED(realloc);
-CIV3_RECOMPILED(_itoa);
+CIV3_HAND_WRITTEN(_itoa);
 
 namespace {
 

@@ -93,6 +93,46 @@ CIV3_CDECL(_ultoa) {
 	return A(1);
 }
 
+// A minus sign for negative values in radix 10 only; other radices convert
+// the value as unsigned. xtoa takes the radix as it is: 0 is a divide
+// error, 1 never ends (it writes until it faults), and above 36 the digits
+// go on past 'z'. The original has an ebp frame, which xtoa saves.
+CIV3_CDECL(_itoa) {
+	const uint32_t value = A(0), buffer = A(1), radix = A(2);
+	const bool negative = radix == 10 && static_cast<int32_t>(value) < 0;
+	civ3::push(c, c.ebp);
+	c.ebp = c.esp;
+	civ3::call(c, civ3_xtoa, {value, buffer, negative ? 10 : radix, negative}, civ3::entries::_itoa + 0x25);
+	c.ebp = civ3::pop(c);
+	return A(1);
+}
+
+// Leading white space, one sign and decimal digits by the ctype table, the
+// value wrapping as it overflows (it does not saturate like strtol). The
+// original pushes ebx, ebp, esi and edi, and leaves the table's pointer in
+// ecx, which it reads it through.
+CIV3_CDECL(atol) {
+	rc::wr32(c.mem, c.esp - 4, c.ebx);
+	rc::wr32(c.mem, c.esp - 8, c.ebp);
+	rc::wr32(c.mem, c.esp - 12, c.esi);
+	rc::wr32(c.mem, c.esp - 16, c.edi);
+	uint32_t p = A(0);
+	while (ctype_byte(c, rc::rd8(c.mem, p)) & space) ++p;
+	c.ecx = rc::rd32(c.mem, civ3::globals::_pctype);
+	const uint8_t sign = rc::rd8(c.mem, p++);
+	uint32_t ch = sign == '-' || sign == '+' ? rc::rd8(c.mem, p++) : sign;
+	uint32_t total = 0;
+	for (; ctype_byte(c, ch) & digit; ch = rc::rd8(c.mem, p++)) total = total * 10 + ch - '0';
+	return sign == '-' ? 0 - total : total;
+}
+
+// atol, whose argument it pushes again and pops into ecx.
+CIV3_CDECL(atoi) {
+	const uint32_t r = civ3::call(c, civ3_atol, {A(0)}, civ3::entries::atoi + 9);
+	civ3::pop_ecx(c);
+	return r;
+}
+
 // Leading white space, one sign and decimal digits; no overflow check, the
 // value wraps. The original keeps each digit's value in its argument slot,
 // which the caller sees.

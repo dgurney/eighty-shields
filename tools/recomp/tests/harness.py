@@ -217,6 +217,11 @@ class Snippet:
     name: str = ""  # assembler label of a callee snippet
     symbol: str = ""  # function name the recompiler sees (as from the Ghidra metadata)
     deps: list["Snippet"] = field(default_factory=list)  # callees assembled and lifted with this one
+    # The targets of its switch jumps, by label (a game function's copy):
+    # what the game's metadata says of the original, which the CFG may not
+    # find in the copy's tables (jumps that index back from a table's
+    # address, or skip its first entry).
+    switches: dict[str, list[str]] = field(default_factory=dict)
 
 
 @dataclass(eq=False)
@@ -379,6 +384,9 @@ class Build:
                     sections=[Section(".text", CODE_BASE, size, size, True, False)],
                     imports=[], exports={})
         prog = Program(img, {"functions": [], "computed": []})
+        for s in snippets:
+            for jump, cases in s.switches.items():
+                prog.switch[self.symbols[jump]] = [self.symbols[t] for t in cases]
         entries = sorted({s.entry for s in snippets})
         for s in snippets:
             prog.add_entry(s.entry, s.symbol or None)

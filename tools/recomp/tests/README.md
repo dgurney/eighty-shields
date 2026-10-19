@@ -200,7 +200,9 @@ fills 128 words, a palette loader that leaves another count in its frame,
 every direction below one counted rather than the mask's, a direction's
 first frame decoded into the player's sprite rather than the target's (the
 FLC decoder's, with its edge cases only, each planted in Steam's code and
-in GOG's),
+in GOG's), a `memmove` that copies forwards over a destination above its
+source, a `strncat` that writes no terminator when the count runs out, an
+`_isctype` that looks 256 up in the ctype table, an `atol` that saturates,
 and in the test-only overrides a callback called with another argument or
 twice, a virtual method called with another `this`, a COM method with its
 arguments swapped and another global read) while their recompiled
@@ -296,8 +298,11 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   Arguments come from the kinds each entry lists (strings, also of 16-bit
   units, and buffers at every alignment and ending at the last dword of the
   data region, strings that differ only in case or in a byte between the
-  cases' letters, numbers to parse with white space, signs, prefixes and
-  values around the limits of 32 and 64 bits, counts around their lengths,
+  cases' letters, needles that are in a string, nearly or not, numbers to
+  parse with white space, signs, prefixes, bytes from 0x80 up and values
+  around the limits of 32 and 64 bits, counts around their lengths, copies
+  whose source is at every offset from where they write, both ways, and
+  apart, at every alignment, radices also invalid,
   64-bit edge values, divisors including 0, ±1 and INT64_MIN, shift counts
   from 0 to 255, enumerations through all their values and again with the
   high word set, characters also above 255 and negative with a letter,
@@ -337,9 +342,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   per release (the C runtime's `calloc`, `malloc`, `realloc` (a new block,
   nothing copied) and `free`, whose heap is set up at startup,
   `_heap_init`, `_amsg_exit`, `__initmbctable`, which
-  needs Windows' code pages, `memcpy`, whose switch tables the copies
-  cannot have, the conversions of locales other than C, which allocate on
-  the stack, the locale's comparison `__crtCompareStringA`, whose stub
+  needs Windows' code pages, the conversions of locales other than C,
+  which allocate on the stack (the character types, which `_isctype` asks
+  for ints beyond a byte in the C locale too, are what the queue of results
+  gives), the locale's comparison `__crtCompareStringA`, whose stub
   compares ASCII letters without case (getenv's question whether a name is
   TZ), `__wtomb_environ`, which needs Windows' code pages, WinMain, which
   is the game, and `exit`, `_exit` and
@@ -409,8 +415,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   wraps around. Indirect calls in the copies reach whatever the state
   points them to. A copy's switch tables follow it, of its own case
   labels, and its jumps read them (`gen_funcs.function_info`: the entries
-  of the game's table, as far as they are the targets the CFG resolved);
-  other indirect jumps (tail jumps through pointers) are refused.
+  of the game's table, as far as they are the targets the CFG resolved,
+  also those before the table's address and after entries that are not
+  targets, for jumps that index back from a table's end or never take its
+  first entry, as `memcpy`'s do); the lifter gets the jumps' targets from
+  the copy, as the game's build gets them from the metadata. Other
+  indirect jumps (tail jumps through pointers) are refused.
 
   The C runtime's file functions run over an in-memory file system
   (`files.py`), guest memory that the stubs of the Win32 file functions

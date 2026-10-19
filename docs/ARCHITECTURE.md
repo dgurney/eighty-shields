@@ -415,6 +415,25 @@ what else a caller can see (`docs/re/crt.md`):
   the original's frame and scratch registers yet (no `frame = true`); the
   golden master shows no difference from them.
 
+The C runtime's other string, memory and number functions (`memcpy`,
+`memmove`, `strcpy`, `strcat`, `strncat`, `strchr`, `strstr`, `_stricmp`,
+`_isctype`, `_itoa`, `atol` and `atoi`, `docs/re/crt.md`) keep their frames
+and scratch registers (`frame = true`), as hand-written functions that keep
+theirs call several of them (the file, time and FLC functions). They are
+ports of the originals' loops, but for `memcpy` and `memmove`, which are the
+same code and copy backwards over an overlapping destination above its
+source: the host's `memmove` copies their bytes (never the host's `memcpy`,
+whose overlapping copies are undefined) and the code works out the registers
+their paths leave. `strcpy` jumps into `strcat`'s copy, and `strstr` into
+`strchr` for a needle of one character, so each pair is hand-written
+together (the recompiler's check allows code shared with a hand-written
+function, above). `_isctype` asks Windows (`__crtGetStringTypeA`) for the
+type of an int outside -1 to 255, which is no other locale's path, and reads
+it from its own argument slots, where Windows writes it. The tester's copies
+of `memcpy` and `memmove` hold their switch tables, which some of their jumps
+index back from the table's end or past an entry they never take, with the
+targets the game's metadata gives (`tools/recomp/tests/README.md`).
+
 The first game code is the integer clamp (`civ3/game/`) and the network
 layer's predicates (`civ3/net/`): whether a multiplayer game is on, and
 whether this machine hosts it. The predicates read a global of the game's

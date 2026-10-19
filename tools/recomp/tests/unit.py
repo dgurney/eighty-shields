@@ -182,7 +182,39 @@ class SwitchCopy(unittest.TestCase):
         table = lines.index(f"{name}_t8:")
         self.assertEqual(lines[table + 1:], [f".long {name}_c{t - TEXT:x}" for t in CASES])
         self.assertEqual([line for line in lines if line.endswith(":")],
-                         [f"{name}:"] + [f"{name}_c{t - TEXT:x}:" for t in CASES] + [f"{name}_t8:"])
+                         [f"{name}:", f"{name}_j8:"] + [f"{name}_c{t - TEXT:x}:" for t in CASES] + [f"{name}_t8:"])
+        # The lifter gets the jump's targets from the copy, as the game's
+        # build gets them from the metadata.
+        self.assertEqual(copy_snippet("unit.exe", TEXT, info, prefix="C").switches,
+                         {f"{name}_j8": [f"{name}_c{t - TEXT:x}" for t in CASES]})
+
+    def test_table_indexed_around_its_address(self):
+        from .assumptions import Checker
+        from .gen_funcs import copy_snippet, function_info
+        # memcpy's: `jmp [ecx*4+TABLE+8]` with ecx from -2 to 1 (the table's
+        # first two entries before the address), and `and eax, 3; jmp
+        # [eax*4+TABLE2]`, whose first entry is no target (eax is never 0),
+        # with their targets from the metadata, as the game's have them:
+        # test eax, eax; jz second; jmp [ecx*4+TABLE+8]; second: and eax, 3;
+        # jmp [eax*4+TABLE2].
+        code = b"\x85\xc0\x74\x07\xff\x24\x8d" + struct.pack("<I", TABLE + 8) + b"\x83\xe0\x03\xff\x24\x85" + \
+            struct.pack("<I", TABLE2)
+        jumps = [{"at": f"{TEXT + 4:#x}", "kind": "jump", "targets": [f"{t:#x}" for t in CASES]},
+                 {"at": f"{TEXT + 14:#x}", "kind": "jump", "targets": [f"{t:#x}" for t in CASES[1:]]}]
+        prog = Program(switch_image(code, {TABLE2: struct.pack("<4I", 0x12345678, *CASES[1:])}),
+                       metadata(computed=jumps))
+        info = function_info(prog.img, prog.build_function(TEXT), Checker(prog, "unit", {}))
+        self.assertEqual(info[6], {7: CASES, 17: [None] + CASES[1:]})
+        self.assertEqual(info[7], {7: 2})
+        snip = copy_snippet("unit.exe", TEXT, info, prefix="C")
+        name = f"C_unit_{TEXT:08x}"
+        case = [f".long {name}_c{t - TEXT:x}" for t in CASES]
+        at = snip.lines.index(f"{name}_t7:")
+        self.assertEqual(snip.lines[at - 2:at + 3], case[:2] + [f"{name}_t7:"] + case[2:])
+        at = snip.lines.index(f"{name}_t11:")
+        self.assertEqual(snip.lines[at + 1:at + 5], [".long 0"] + case[1:])
+        self.assertEqual(snip.switches, {f"{name}_j7": [f"{name}_c{t - TEXT:x}" for t in CASES],
+                                         f"{name}_j11": [f"{name}_c{t - TEXT:x}" for t in CASES[1:]]})
 
     def test_table_entries_stop_at_other_values(self):
         from .assumptions import Checker

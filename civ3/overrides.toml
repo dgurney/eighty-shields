@@ -329,6 +329,52 @@ steam = 0x0066b940
 gog = 0x0064cb50
 args = ["string", "byte", "count"]
 
+# memcpy and memmove are the same code, which copies backwards over an
+# overlapping destination above its source.
+[memcpy]
+steam = 0x0066b5a0
+gog = 0x006517d0
+args = ["move-dest", "move-source", "move-count"]
+frame = true
+
+[memmove]
+steam = 0x00669270
+gog = 0x0064aa50
+args = ["move-dest", "move-source", "move-count"]
+frame = true
+
+# strcpy jumps into strcat's copy, and strstr into strchr for a needle of one
+# character: each pair is hand-written together.
+[strcpy]
+steam = 0x0066b430
+gog = 0x00650350
+args = ["copy-dest", "cat-source"]
+frame = true
+
+[strcat]
+steam = 0x0066b440
+gog = 0x00650360
+args = ["cat-dest", "cat-source"]
+frame = true
+
+[strncat]
+steam = 0x00669b90
+gog = 0x0064b2c0
+args = ["cat-dest", "cat-source", "cat-count"]
+frame = true
+
+[strchr]
+steam = 0x00669060
+gog = 0x0064a840
+args = ["string", "byte"]
+frame = true
+
+[strstr]
+steam = 0x00668b60
+gog = 0x0064a340
+args = ["string", "substring"]
+frame = true
+
 [_allmul]
 steam = 0x0066a0a0
 gog = 0x0064b9d0
@@ -428,6 +474,14 @@ gog = 0x0064ba81
 args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
 
+# Ints outside -1 to 255 are characters whose type it asks Windows for.
+[_isctype]
+steam = 0x0066be25
+gog = 0x0064cc3e
+args = ["char", "int32"]
+globals = { _pctype = "image:-2:0x202" }
+frame = true
+
 [_strupr]
 steam = 0x0066a34d
 gog = 0x0064bc7d
@@ -439,6 +493,13 @@ steam = 0x0066bea0
 gog = 0x0064cfc0
 args = ["string", "similar-string", "count"]
 globals = { __lc_handle = "image" }
+
+[_stricmp]
+steam = 0x0066bd20
+gog = 0x0064ccc0
+args = ["string", "similar-string"]
+globals = { __lc_handle = "image" }
+frame = true
 
 [strcspn]
 steam = 0x0066ba80
@@ -474,6 +535,26 @@ globals = { _pctype = "image:-2:0x202", __lc_handle = "image" }
 steam = 0x0066b060
 gog = 0x0064c9a7
 args = ["int32", "buffer:33", "radix"]
+
+[_itoa]
+steam = 0x0066afd7
+gog = 0x0064c91e
+args = ["int32", "buffer:33", "radix"]
+frame = true
+
+[atol]
+steam = 0x00669938
+gog = 0x0064b21e
+args = ["number"]
+globals = { _pctype = "image:-2:0x202" }
+frame = true
+
+[atoi]
+steam = 0x006699c3
+gog = 0x0064b2a9
+args = ["number"]
+globals = { _pctype = "image:-2:0x202" }
+frame = true
 
 # Steam's only: GOG's compiler inlined abs, and GOG has no _atoi64.
 
@@ -1636,16 +1717,6 @@ steam = 0x00668816
 gog = 0x00649ebe
 recompiled = true
 
-[strcpy]
-steam = 0x0066b430
-gog = 0x00650350
-recompiled = true
-
-[memcpy]
-steam = 0x0066b5a0
-gog = 0x006517d0
-recompiled = true
-
 # The code page tables and the lead-byte test.
 [__initmbctable]
 steam = 0x006736cc
@@ -1701,29 +1772,20 @@ steam = 0x0066b004
 gog = 0x0064c94b
 recompiled = true
 
+# The type of characters, which _isctype asks of Windows.
+[__crtGetStringTypeA]
+steam = 0x00671939
+gog = 0x006536e9
+recompiled = true
+
 [realloc]
 steam = 0x00669e0b
 gog = 0x0064b4fa
 recompiled = true
 
-[strcat]
-steam = 0x0066b440
-gog = 0x00650360
-recompiled = true
-
-[_itoa]
-steam = 0x0066afd7
-gog = 0x0064c91e
-recompiled = true
-
-# The time zone's: atol, the locale's case-insensitive comparison of
-# getenv, and the conversion of the wide environment to environ, which
-# getenv makes when there is only the wide one.
-[atol]
-steam = 0x00669938
-gog = 0x0064b21e
-recompiled = true
-
+# The time zone's: the locale's case-insensitive comparison of getenv, and
+# the conversion of the wide environment to environ, which getenv makes when
+# there is only the wide one.
 [_mbsnbicoll]
 steam = 0x00674272
 gog = 0x006560f2

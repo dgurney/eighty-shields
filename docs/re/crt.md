@@ -9,7 +9,8 @@ and the ctype table; the float-to-integer conversion `_ftol`
 file functions, from `fopen`, `fread` and `fwrite` down to the handle table
 (`osfhandle.cpp`, `lowio.cpp`, `stdbuf.cpp` and `stdio.cpp`, issue #37);
 and the file system, directory search and time functions (`fileops.cpp` and
-`time.cpp`, issue #45). Everything is read from the code of both releases;
+`time.cpp`, issue #45); and the other string, memory and number functions
+(more of `string.cpp`, `ctype.cpp` and `convert.cpp`, issue #32). Everything is read from the code of both releases;
 the two have the same code for all of them (`recomp.match`), at other
 addresses, but for `cvtdate` (below).
 
@@ -27,6 +28,12 @@ addresses, but for `cvtdate` (below).
 | `strtok` | 0x0066bfa1 | 0x0064d1f5 |
 | `strtoul` / `strtoxl` | 0x0066afc0 / 0x0066adbb | 0x0064c907 / 0x0064c702 |
 | `_ultoa` / `xtoa` | 0x0066b060 / 0x0066b004 | 0x0064c9a7 / 0x0064c94b |
+| `_itoa` | 0x0066afd7 | 0x0064c91e |
+| `atol` / `atoi` | 0x00669938 / 0x006699c3 | 0x0064b21e / 0x0064b2a9 |
+| `memcpy` / `memmove` | 0x0066b5a0 / 0x00669270 | 0x006517d0 / 0x0064aa50 |
+| `strcpy` / `strcat` / `strncat` | 0x0066b430 / 0x0066b440 / 0x00669b90 | 0x00650350 / 0x00650360 / 0x0064b2c0 |
+| `strchr` / `strstr` | 0x00669060 / 0x00668b60 | 0x0064a840 / 0x0064a340 |
+| `_stricmp` | 0x0066bd20 | 0x0064ccc0 |
 | `_atoi64` | 0x006699ce | none |
 | `abs` | 0x0066b1fa | none (inlined) |
 | `qsort` / `shortsort` / `swap` | 0x0066a17f / 0x0066a2d3 / 0x0066a321 | 0x0064baaf / 0x0064bc03 / 0x0064bc51 |
@@ -159,6 +166,82 @@ depends on this exact sequence of comparisons and swaps.
   returns the buffer.
 - `wcslen` reads 16-bit units at any alignment; `strcspn` builds a bitmap
   of the set without its terminator.
+
+## Copies, searches and the other conversions
+
+The hand-written file, time and FLC functions call `memcpy`, `strcpy`,
+`strcat`, `_itoa` and `atol`, and keep their own frames, so these keep the
+originals' frames and the ecx and edx their paths leave (`frame = true`),
+and so do the others of issue #32.
+
+- `memcpy` and `memmove` are the same code (MSVC 6's `memcpy.asm`, built
+  twice). Issue #32's table has their addresses the other way round:
+  0x0066b5a0 is `memcpy`, which `fread`, `fwrite`, `realloc` and
+  `__crtGetEnvironmentStringsA` call, as MSVC 6's sources do, and 0x00669270
+  `memmove`, which the game calls to shift the rest of an array over the
+  elements it removes (`memmove(p, p + n, len - n)`). Both copy forwards unless the destination is above
+  an overlapping source (`src < dst < src + n`, unsigned), then backwards,
+  so their bytes are always `memmove`'s. They push ebp, edi and esi and
+  return the destination. Forwards they copy bytes until the destination is
+  aligned, backwards until the end of its last dword is, then the dwords,
+  fewer than 8 of them unrolled through a table (backwards with a negated
+  count), more with `rep movsd`, then the last bytes through a table: ecx
+  is the number of dwords left over (forwards), its negation (backwards)
+  or 0 after `rep movsd`, and edx the number of last bytes. Fewer than 4
+  bytes to an unaligned destination go through the bytes' table alone, with
+  edx 3 and ecx `n - 4` (forwards) or `n` (backwards). Some of the jumps
+  index back from a table's end (`jmp [ecx*4+table_end]` with a negated
+  count) or never take a table's first entry (`and eax, 3`, 1 to 3), which
+  the tester's copies of them keep.
+- `strcat` finds the destination's terminator a byte at a time until the
+  pointer is aligned, then a dword at a time (the zero-byte test of
+  `strlen`, leaving the dword plus 0x7EFEFEFF in edx), then copies the
+  source a byte at a time until it is aligned, then a dword at a time, the
+  dword with the terminator stored as far as it goes (a byte, a word, a
+  word and a zero byte, or the dword). `strcpy` is `push edi; mov edi,
+  [esp+8]` and a jump into that copy. Both push edi and leave the source's
+  position in ecx and the last byte or dword read in edx. They copy
+  forwards as they read, so a destination above an overlapping source reads
+  what they wrote, as with `strncpy`.
+- `strncat(dst, src, count)` does nothing for a count of 0 but push edi.
+  Otherwise it pushes esi and ebx too, finds the terminator as `strcat`
+  does, copies bytes until the source is aligned, then dwords while
+  `count / 4` lasts (ebx keeps the count), then the `count & 3` bytes left,
+  and writes a terminator of its own only when the count runs out first.
+- `strchr` pushes ebx, compares bytes until the string is aligned, then
+  pushes edi and esi and tests a dword at a time for the character (the
+  dword XOR the character in every byte, by the zero-byte test) and for a
+  terminator, looking at the bytes of a dword in which either test fires.
+  The terminator matches a character of 0. `strstr` pushes edi, ebx and
+  esi, returns the haystack for an empty needle, and for a needle of one
+  character jumps into `strchr` after its first instruction (with the
+  character in eax). Otherwise it looks for the needle's first two
+  characters, compares the rest two at a time, and after a mismatch goes
+  on from the second character of the place it tried.
+- `_stricmp` pushes ebp, edi, esi and ebx. In the C locale it folds 'A'
+  to 'Z' to lower case and compares unsigned, giving -1, 0 or 1; the fold
+  leaves `0x20` or 0 in cl (the first string's byte of the last pair that
+  differed).
+- `_isctype(c, mask)` has an ebp frame and a local (`push ecx`). For `c`
+  from -1 to 255 it returns the table's entry `& mask` and leaves the
+  table's pointer in ecx. Any other int is a character of one byte, or two
+  if the table marks `(c >> 8) & 0xFF` as a lead byte (the C locale's
+  never does), which it writes into its local and asks Windows the type of
+  with `__crtGetStringTypeA(CT_CTYPE1, local, 1 or 2, &c + 2, 0, 0, 1)`:
+  the type goes into the upper half of the argument slot of `c`, and a
+  second type into that of `mask`, which it reads afterwards. It returns 0
+  if the call fails. This path is not the other locales': the game's own
+  calls reach it in the C locale with any int outside the range.
+- `_itoa(value, buffer, radix)` has an ebp frame and calls `xtoa(value,
+  buffer, radix, radix == 10 && value < 0)`, then returns the buffer. Other
+  radices convert the value as unsigned. `xtoa` does not check the radix: 0
+  divides by zero, 1 never ends (it writes digits until it faults) and
+  above 36 the digits go on past 'z'.
+- `atol` pushes ebx, ebp, esi and edi, skips white space by the table's
+  `_SPACE`, takes one sign, and reads decimal digits by `_DIGIT` with no
+  overflow check: the value wraps, unlike `strtol`'s. It leaves the table's
+  pointer in ecx. `atoi` pushes its argument again, calls `atol` and pops
+  it into ecx.
 
 ## _ftol
 

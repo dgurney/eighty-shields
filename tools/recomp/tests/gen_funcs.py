@@ -28,6 +28,9 @@ from .values import x87_state
 F = ix.FlowControl
 MAX_CLOSURE = 24
 MAX_BYTES = 0x3000
+# How many entries after a switch table's address that are not its targets
+# (an index the jump never takes) the copy's table reaches over.
+SWITCH_GAP = 4
 
 
 def simple(fn) -> bool:
@@ -203,12 +206,15 @@ def collect(game_dir: str):
 
 def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTES):
     """(lo, bytes, branches{offset: (opcode, target)}, has_x87, globals, entry
-    problem or None, tables{offset: [target, ...]}) for a copy of a function
-    (one whose code is simple, or with switch tables), or None if it cannot
-    be copied. The branches are the calls and tail jumps, with their opcode
-    bytes before the 32-bit offset. The tables are the switch tables of its
-    `jmp [reg*4+table]`s, by the offset of the table's address in the jump:
-    the copy has a copy of each table, of its targets in the copy.
+    problem or None, tables{offset: [target, ...]}, starts{offset: entries})
+    for a copy of a function (one whose code is simple, or with switch
+    tables), or None if it cannot be copied. The branches are the calls and
+    tail jumps, with their opcode bytes before the 32-bit offset. The tables
+    are the switch tables of its `jmp [reg*4+table]`s, by the offset of the
+    table's address in the jump: the copy has a copy of each table, of its
+    targets in the copy (None for an entry that is not one), and the
+    table's address is that of the entry `starts` gives (0 if none), for
+    jumps that index back from it.
     `relocate(img, instruction, bytes)` gives an instruction's bytes in the
     copy and the initial values of the globals it relocated; by default
     absolute memory operands move to the ABS region. The copy holds the bytes
@@ -220,6 +226,7 @@ def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTE
     raw = bytearray(img.read(lo, hi - lo))
     branches = {}
     tables = {}
+    starts = {}  # the entries of a table before its address, if any
     has_x87 = False
     globals_ = {}  # relocated address -> the game's initial bytes there
     for b in fn.blocks.values():
@@ -236,7 +243,36 @@ def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTE
             while img.contains(table + 4 * len(entries) + 3) and \
                     img.u32(table + 4 * len(entries)) in b.switch:
                 entries.append(img.u32(table + 4 * len(entries)))
-            tables[ins.ip - lo + co.displacement_offset] = entries
+            # Some jumps index around their table's address rather than
+            # from it: memcpy's go back from its end with a negated count,
+            # or skip an entry that their index never is (`and eax, 3` for
+            # 1 to 3). Entries before the address that the targets lack
+            # are looked for first, then those after it beyond entries that
+            # are not targets (None in the copy, which jumps never read).
+            targets, found = set(b.switch), set(entries)
+            before = []
+            while found != targets and len(before) < len(targets) and \
+                    img.contains(table - 4 * len(before) - 4) and \
+                    img.u32(table - 4 * len(before) - 4) in targets:
+                before.insert(0, img.u32(table - 4 * len(before) - 4))
+                found.add(before[0])
+            if found != targets:
+                for k in range(len(entries), len(entries) + SWITCH_GAP):
+                    if not img.contains(table + 4 * k + 3):
+                        break
+                    v = img.u32(table + 4 * k)
+                    entries.append(v if v in targets else None)
+                    found.add(v)
+                    if found >= targets:
+                        break
+                while entries and entries[-1] is None:
+                    entries.pop()
+                while entries and img.contains(table + 4 * len(entries) + 3) and \
+                        img.u32(table + 4 * len(entries)) in targets:
+                    entries.append(img.u32(table + 4 * len(entries)))
+            tables[ins.ip - lo + co.displacement_offset] = before + entries
+            if before:
+                starts[ins.ip - lo + co.displacement_offset] = len(before)
         for ins in b.insns:
             off = ins.ip - lo
             if ins.mn.startswith("f"):
@@ -262,7 +298,7 @@ def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTE
             if len(new) != ins.len:
                 return None
             raw[off:off + ins.len] = new
-    return lo, bytes(raw), branches, has_x87, globals_, entry_problem(fn, ch), tables
+    return lo, bytes(raw), branches, has_x87, globals_, entry_problem(fn, ch), tables, starts
 
 
 def label(exe: str, va: int, prefix: str = "G") -> str:
@@ -275,18 +311,23 @@ def copy_snippet(exe: str, va: int, info, prefix: str = "G", callees: str = "G")
     and its switch tables follow it, of its own case labels."""
     lo, raw, branches = info[:3]
     tables = info[6] if len(info) > 6 else {}
+    starts = info[7] if len(info) > 7 else {}
     name = label(exe, va, prefix)
-    cases = {t - lo for entries in tables.values() for t in entries}
+    cases = {t - lo for entries in tables.values() for t in entries if t is not None}
     lines = []
     pos = 0
     entry_off = va - lo
-    marks = sorted(set(branches) | set(tables) | cases | {entry_off})
+    # A switch's `jmp [reg*4+table]` starts 3 bytes before the table's address.
+    jumps = {off - 3: off for off in tables}
+    marks = sorted(set(branches) | set(tables) | cases | set(jumps) | {entry_off})
     for off in marks:
         if off > pos:
             lines.append(byte_line(raw[pos:off]))
             pos = off
         if off == entry_off:
             lines.append(f"{name}:")
+        if off in jumps:
+            lines.append(f"{name}_j{jumps[off]:x}:")
         if off in cases:
             lines.append(f"{name}_c{off:x}:")
         if off in branches:
@@ -299,9 +340,17 @@ def copy_snippet(exe: str, va: int, info, prefix: str = "G", callees: str = "G")
     if pos < len(raw):
         lines.append(byte_line(raw[pos:]))
     for off, entries in sorted(tables.items()):
-        lines += [".p2align 2, 0xcc", f"{name}_t{off:x}:"] + [f".long {name}_c{t - lo:x}" for t in entries]
+        lines.append(".p2align 2, 0xcc")
+        for k, t in enumerate(entries):
+            if k == starts.get(off, 0):
+                lines.append(f"{name}_t{off:x}:")
+            lines.append(f".long {name}_c{t - lo:x}" if t is not None else ".long 0")
+        if starts.get(off, 0) == len(entries):
+            lines.append(f"{name}_t{off:x}:")
     s = Snippet(lines)
     s.name = name
+    s.switches = {f"{name}_j{off:x}": [f"{name}_c{t - lo:x}" for t in dict.fromkeys(entries) if t is not None]
+                  for off, entries in tables.items()}
     return s
 
 

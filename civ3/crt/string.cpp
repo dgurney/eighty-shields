@@ -136,6 +136,48 @@ done:
 	return dst;
 }
 
+namespace {
+
+// memcpy and memmove, which are the same code in MSVC 6 (memcpy.asm): both
+// copy backwards when the destination is above an overlapping source, so
+// the bytes come out as the host's memmove gives them, never the host's
+// memcpy, whose overlapping copies are undefined. The rest is what callers
+// that keep their frames see (the file functions', the FLC decoder's): the
+// original pushes ebp, edi and esi, and leaves in ecx and edx what its path
+// left there. It aligns the destination (forwards its start, backwards its
+// end) by copying bytes, copies the dwords, fewer than 8 of them unrolled
+// (backwards with a negated count), more with `rep movsd`, which ends with ecx
+// 0, and copies the last bytes; edx is the number of those. Fewer than 4
+// bytes to an unaligned destination go by bytes alone, with edx 3 and ecx the
+// count (forwards less 4).
+uint32_t move(rc::Cpu& c) {
+	const uint32_t dst = A(0), src = A(1), n = A(2);
+	rc::wr32(c.mem, c.esp - 4, c.ebp);
+	rc::wr32(c.mem, c.esp - 8, c.edi);
+	rc::wr32(c.mem, c.esp - 12, c.esi);
+	std::memmove(civ3::ptr(c, dst), civ3::ptr(c, src), n);
+	const bool down = dst > src && dst < src + n;
+	// The address the bytes before the dwords align: the destination going
+	// forwards, the last dword of it going backwards.
+	const uint32_t align = (down ? dst + n - 4 : dst) & 3;
+	uint32_t rest = n;
+	if (align && n < 4) {
+		c.ecx = down ? n : n - 4;
+		c.edx = 3;
+		return dst;
+	}
+	if (align) rest -= down ? align : 4 - align;
+	const uint32_t dwords = rest >> 2;
+	c.ecx = dwords >= 8 ? 0 : down ? 0 - dwords : dwords;
+	c.edx = rest & 3;
+	return dst;
+}
+
+} // namespace
+
+CIV3_CDECL(memcpy) { return move(c); }
+CIV3_CDECL(memmove) { return move(c); }
+
 // As the original, for hand-written callers that keep their frames (the FLC
 // decoder's): it pushes edi unless there is nothing to fill, and leaves edx
 // 0, and ecx the destination for fewer than four bytes, otherwise 0.
@@ -193,6 +235,277 @@ dwords:
 		c.edx += 4;
 		if (!top) return 0;
 	}
+}
+
+namespace {
+
+// Whether a dword holds a zero byte, as the originals test it: one of the
+// bits of 0x81010100 of ~x ^ (x + 0x7EFEFEFF), which a byte from 0x80 up in
+// the top byte sets too.
+bool maybe_zero(uint32_t x) { return (~x ^ (x + 0x7EFEFEFFu)) & 0x81010100u; }
+
+// strcat's copy, which strcpy jumps into: the string A(1) to edi, a byte at
+// a time until the source is aligned, then dwords, the one with the
+// terminator stored as far as it goes. Forwards, reading the source as the
+// copy goes, so a destination above an overlapping source reads what it
+// wrote, as in the original. ecx and edx are left as its loops leave them
+// (`edx` is what the caller left there).
+uint32_t copy_string(rc::Cpu& c, uint32_t edi, uint32_t edx) {
+	uint32_t ecx = A(1);
+	for (; ecx & 3; ++edi) {
+		const uint8_t b = rc::rd8(c.mem, ecx++);
+		edx = (edx & ~0xFFu) | b;
+		rc::wr8(c.mem, edi, b);
+		if (!b) goto done;
+	}
+	for (;; edi += 4) {
+		edx = rc::rd32(c.mem, ecx);
+		ecx += 4;
+		if (!maybe_zero(edx) || edx & 0xFF000000u && edx & 0xFF0000 && edx & 0xFF00 && edx & 0xFF) {
+			rc::wr32(c.mem, edi, edx);
+			continue;
+		}
+		if (!(edx & 0xFF))
+			rc::wr8(c.mem, edi, 0);
+		else if (!(edx & 0xFF00))
+			rc::wr16(c.mem, edi, static_cast<uint16_t>(edx));
+		else if (!(edx & 0xFF0000)) {
+			rc::wr16(c.mem, edi, static_cast<uint16_t>(edx));
+			rc::wr8(c.mem, edi + 2, 0);
+		} else
+			rc::wr32(c.mem, edi, edx);
+		break;
+	}
+done:
+	c.ecx = ecx;
+	c.edx = edx;
+	return A(0);
+}
+
+// The address of the terminator of the string at `p`, as strcat and strncat
+// find it: bytes until `p` is aligned, then dwords. It leaves in `edx` the
+// last dword plus 0x7EFEFEFF, once it has read one.
+uint32_t string_end(rc::Cpu& c, uint32_t p, uint32_t& edx) {
+	for (; p & 3; ++p)
+		if (!rc::rd8(c.mem, p)) return p;
+	for (;; p += 4) {
+		const uint32_t x = rc::rd32(c.mem, p);
+		edx = x + 0x7EFEFEFFu;
+		if (!maybe_zero(x)) continue;
+		for (uint32_t k = 0; k < 4; ++k)
+			if (!(x >> 8 * k & 0xFF)) return p + k;
+	}
+}
+
+// strchr from its second instruction on, which strstr jumps to with the
+// character in eax (zero-extended) and the string as its own first
+// argument. Like strlen's, its loop compares a dword at a time: it XORs it
+// with the character in every byte, so that a matching byte is a zero one,
+// and looks at the bytes of a dword in which either test finds one; ecx and
+// edx are left as the loops leave them. It pushes ebx, and edi and esi once
+// the string is aligned. The terminator matches a character of 0.
+uint32_t strchr_from(rc::Cpu& c, uint32_t ch) {
+	rc::wr32(c.mem, c.esp - 4, c.ebx);
+	const uint8_t b = static_cast<uint8_t>(ch);
+	uint32_t p = A(0);
+	for (; p & 3;) {
+		const uint8_t x = rc::rd8(c.mem, p++);
+		c.ecx = (c.ecx & ~0xFFu) | x;
+		c.edx = p;
+		if (x == b) return p - 1;
+		if (!x) return 0;
+	}
+	rc::wr32(c.mem, c.esp - 8, c.edi);
+	rc::wr32(c.mem, c.esp - 12, c.esi);
+	const uint32_t all = b * 0x01010101u;
+	for (;;) {
+		const uint32_t x = rc::rd32(c.mem, p);
+		p += 4;
+		c.edx = p;
+		const uint32_t y = x ^ all;
+		c.ecx = (~y ^ (y + 0x7EFEFEFFu)) & 0x81010100u;
+		if (!c.ecx) {
+			// No match; a terminator ends the search, as does a zero top
+			// byte, which the sum leaves without its top bit.
+			const uint32_t z = (~x ^ (x + 0x7EFEFEFFu)) & 0x81010100u;
+			if (!z) continue;
+			if (z & 0x01010100u || !((x + 0x7EFEFEFFu) & 0x80000000u)) return 0;
+			continue;
+		}
+		for (uint32_t k = 0; k < 4; ++k) {
+			const uint8_t v = static_cast<uint8_t>(x >> 8 * k);
+			if (v == b) return p - 4 + k;
+			if (!v) return 0;
+		}
+	}
+}
+
+} // namespace
+
+// The original's loops, for hand-written callers that keep the registers
+// and frames their callees leave (the command line's, the time zone's): it
+// pushes edi and goes on as strcat does from the end of its destination.
+CIV3_CDECL(strcpy) {
+	rc::wr32(c.mem, c.esp - 4, c.edi);
+	return copy_string(c, A(0), c.edx);
+}
+
+// The same: it pushes edi, finds the destination's terminator and copies
+// over it with strcpy's loop.
+CIV3_CDECL(strcat) {
+	rc::wr32(c.mem, c.esp - 4, c.edi);
+	uint32_t edx = c.edx;
+	const uint32_t end = string_end(c, A(0), edx);
+	return copy_string(c, end, edx);
+}
+
+// At most `count` bytes of the source after the destination's string, and a
+// terminator. The original pushes edi, and unless the count is 0 esi and ebx;
+// it copies bytes until the source is aligned, then dwords as strcat does,
+// with the count in ecx a dword at a time (its bytes beyond them in ebx),
+// then the bytes left. The terminator it writes is the source's (the copy
+// stops there, as far as the dword with it) or, when the count runs out
+// first, a 0 of its own. Forwards, like strcat.
+CIV3_CDECL(strncat) {
+	const uint32_t dst = A(0), src = A(1);
+	uint32_t ecx = A(2), edx = c.edx;
+	rc::wr32(c.mem, c.esp - 4, c.edi);
+	uint32_t d, s = src, ebx = 0;
+	if (!ecx) goto done;
+	rc::wr32(c.mem, c.esp - 8, c.esi);
+	rc::wr32(c.mem, c.esp - 12, c.ebx);
+	d = string_end(c, dst, edx);
+	while (s & 3) {
+		const uint8_t b = rc::rd8(c.mem, s++);
+		edx = (edx & ~0xFFu) | b;
+		rc::wr8(c.mem, d, b);
+		if (!b) goto done;
+		++d;
+		if (!--ecx) goto terminate;
+	}
+	ebx = ecx;
+	ecx >>= 2;
+	for (; ecx; d += 4) {
+		edx = rc::rd32(c.mem, s);
+		s += 4;
+		if (maybe_zero(edx) && !(edx & 0xFF000000u && edx & 0xFF0000 && edx & 0xFF00 && edx & 0xFF)) {
+			if (!(edx & 0xFF))
+				rc::wr8(c.mem, d, 0);
+			else if (!(edx & 0xFF00))
+				rc::wr16(c.mem, d, static_cast<uint16_t>(edx));
+			else if (!(edx & 0xFF0000)) {
+				rc::wr16(c.mem, d, static_cast<uint16_t>(edx));
+				edx = 0;
+				rc::wr8(c.mem, d + 2, 0);
+			} else
+				rc::wr32(c.mem, d, edx);
+			goto done;
+		}
+		rc::wr32(c.mem, d, edx);
+		--ecx;
+	}
+	for (ecx = ebx & 3; ecx; --ecx) {
+		const uint8_t b = rc::rd8(c.mem, s++);
+		edx = (edx & ~0xFFu) | b;
+		rc::wr8(c.mem, d++, b);
+		if (!b) goto done;
+	}
+terminate:
+	rc::wr8(c.mem, d, 0);
+done:
+	c.ecx = ecx;
+	c.edx = edx;
+	return dst;
+}
+
+// The original's loop, for strstr, which shares it, and callers that keep
+// their frames (strchr_from).
+CIV3_CDECL(strchr) { return strchr_from(c, A(1) & 0xFF); }
+
+// The original's search, which strchr finishes for a needle of one
+// character (strstr jumps into it): for each place where the needle's first
+// two characters match it compares the rest two at a time, and after a
+// mismatch it goes on from the place's second character. It pushes edi, ebx
+// and esi, and leaves the needle's first two bytes in dl and dh and the
+// needle, as far as it has compared two at a time, in ecx. An empty needle
+// matches at the start.
+CIV3_CDECL(strstr) {
+	const uint32_t needle = A(1);
+	rc::wr32(c.mem, c.esp - 4, c.edi);
+	rc::wr32(c.mem, c.esp - 8, c.ebx);
+	rc::wr32(c.mem, c.esp - 12, c.esi);
+	c.ecx = needle;
+	const uint8_t first = rc::rd8(c.mem, needle);
+	c.edx = (c.edx & ~0xFFu) | first;
+	uint32_t at = A(0);
+	if (!first) return at;
+	const uint8_t second = rc::rd8(c.mem, needle + 1);
+	c.edx = (c.edx & ~0xFF00u) | uint32_t{second} << 8;
+	if (!second) return strchr_from(c, first);
+	uint32_t p;
+	uint8_t x;
+	for (;;) {
+		// A place where the first two characters match: `at` is the second.
+		p = at;
+		c.ecx = needle;
+		x = rc::rd8(c.mem, at);
+		++p;
+		for (;;) {
+			if (x == first) {
+				x = rc::rd8(c.mem, p++);
+				if (x == second) break;
+				continue;
+			}
+			if (!x) return 0;
+			x = rc::rd8(c.mem, p++);
+		}
+		at = p - 1;
+		for (;;) {
+			const uint8_t n2 = rc::rd8(c.mem, c.ecx + 2);
+			if (!n2) return at - 1;
+			x = rc::rd8(c.mem, p);
+			p += 2;
+			if (x != n2) break;
+			const uint8_t n3 = rc::rd8(c.mem, c.ecx + 3);
+			if (!n3) return at - 1;
+			x = rc::rd8(c.mem, p - 1);
+			c.ecx += 2;
+			if (n3 != x) break;
+		}
+	}
+}
+
+// In the C locale (civ3/crt/c_locale.h), as _strnicmp: folds ASCII letters
+// to lower case and compares the bytes as unsigned, giving -1, 0 or 1. The
+// original pushes ebp, edi, esi and ebx, and leaves in cl what folding the
+// first string's byte of the last pair that differed gave (0x20 for an
+// upper-case letter, else 0).
+CIV3_CDECL(_stricmp) {
+	rc::wr32(c.mem, c.esp - 4, c.ebp);
+	rc::wr32(c.mem, c.esp - 8, c.edi);
+	rc::wr32(c.mem, c.esp - 12, c.esi);
+	rc::wr32(c.mem, c.esp - 16, c.ebx);
+	uint32_t a = A(0), b = A(1);
+	uint8_t cl = static_cast<uint8_t>(c.ecx);
+	const auto fold = [&](uint8_t v) {
+		cl = static_cast<uint8_t>(v - 'A') < 26 ? 0x20 : 0;
+		return static_cast<uint8_t>(v + cl);
+	};
+	uint32_t r = 0;
+	for (;;) {
+		const uint8_t y = rc::rd8(c.mem, b++), x = rc::rd8(c.mem, a++);
+		if (x == y) {
+			if (!y) break;
+			continue;
+		}
+		const uint8_t fy = fold(y), fx = fold(x);
+		if (fx != fy) {
+			r = fx < fy ? 0xFFFFFFFFu : 1;
+			break;
+		}
+	}
+	c.ecx = (c.ecx & ~0xFFu) | cl;
+	return r;
 }
 
 // The original searches backwards with `std; repne scasb` and ends with

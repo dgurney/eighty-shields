@@ -33,18 +33,33 @@ order and register arguments as "<register>=<kind>":
   folded to upper case instead of lower);
 - number: a string that strtoul and atoi read: white space, a sign, a
   prefix (0, 0x, 0X), digits and letters of the bases up to 36 and random
-  bytes after them, with values around the limits of 32 and 64 bits among
+  bytes after them, with values around the limits of 32 and 64 bits, and
+  bytes from 0x80 up where white space, a sign or digits would be, among
   the edge cases;
+- substring: a needle for strstr in the previous string: empty, one of its
+  characters or one it lacks, two or more of them in a run, such a run
+  with its last or a middle byte changed, all of it and more, or random;
 - wide-string: a string of 16-bit units ending with a zero unit, also units
   with a zero byte, at any alignment;
 - buffer: a destination of `count` bytes; buffer:<n> of n bytes;
+- move-dest, move-source, move-count: memcpy's and memmove's destination,
+  source and count, the source apart or at an offset from the destination
+  (overlap_args): every offset from -8 to 8 at every alignment with each
+  count of MOVE_COUNT_EDGES among the edge cases, and in half of the random
+  states anywhere they overlap;
+- copy-dest or cat-dest, cat-source, cat-count: a string copy's
+  destination (strcpy's, or a string strcat and strncat append to),
+  source string and count, the source apart or at an offset from where the
+  copy writes, as for move-dest, with each source length of
+  CAT_LENGTH_EDGES and counts around it;
 - byte: an int whose low byte is the value: one in the string, its first,
   0 or one it lacks, with random high bytes;
 - count: a byte count around the first string's length (0, 1, the length
   and one less or more, up to 200 more);
 - string-or-null: a string, or 0 in some states;
 - int32: a 32-bit value;
-- radix: a radix of _itoa's, from 2 to 36;
+- radix: a radix of _itoa's, from 2 to 36, now and then an invalid one (0,
+  1, 37 and above);
 - random-state: the address of the game's random number generator, a dword
   of state, which among the edge cases is 0, 0xFFFFFFFF or one whose next
   step gives 0, 1, 0x4001 or 0x7FFF;
@@ -178,7 +193,8 @@ RESULT_EDGES first.
 The original and its callees are copies of the game's code, except for
 what needs the rest of the process: the Win32 functions they import, and
 the game functions of STUBS (the C runtime's allocator, _amsg_exit and the
-conversions of other locales than C, which the states never use), are
+conversions of other locales than C, which the states never use, but for
+the character types that _isctype asks for ints beyond a byte), are
 stubs that both sides run (hand-written code calls the stub of a recompiled
 function it names). Their state is one thread's (TLS below), its TLS slot
 either empty, so that the C runtime allocates the thread's data block, or
@@ -262,6 +278,10 @@ ELEMENTS_EDGES = [0, 1, 2, 3, 7, 8, 9, 40]
 ELEMENT_SIZE_EDGES = [0, 1, 2, 3, 4, 8, 12, 0x34]
 # strtoul's bases: the common ones first, then invalid ones.
 BASE_EDGES = [10, 16, 0, 8, 2, 36, 1, 37, M32]
+# _itoa's and _ultoa's radices: 10, which _itoa gives a sign, invalid ones
+# (0 divides by zero, 1 never ends, beyond 36 the digits go past 'z'), then
+# the others.
+RADIX_EDGES = [10, 0, 1, 37, M32, 0x80000000] + [r for r in range(2, 37) if r != 10]
 # The character functions' arguments: every byte, EOF and 256, then the
 # bytes that toupper, tolower and the classes change or pick out, above
 # 255 and negative.
@@ -303,7 +323,7 @@ CONTROL_EDGES = [0x027F, 0x007F, 0x037F, 0x067F, 0x0A7F, 0x0E7F, 0x173F, 0x1B3F,
 EXCEPTION_TYPES, EXCEPTION_SIZE = 10, 0x20
 NUMERIC = {"int32": INT32_EDGES, "index": INDEX_EDGES, "int64": INT64_EDGES, "divisor64": DIVISOR64_EDGES,
            "shift64": SHIFT64_EDGES, "elements": ELEMENTS_EDGES, "last-element": ELEMENTS_EDGES,
-           "element-size": ELEMENT_SIZE_EDGES, "radix": list(range(2, 37)), "base": BASE_EDGES,
+           "element-size": ELEMENT_SIZE_EDGES, "radix": RADIX_EDGES, "base": BASE_EDGES,
            "char": CHAR_EDGES, "random-state": RANDOM_STATE_EDGES, "limit": LIMIT_EDGES, "double": DOUBLE_EDGES,
            "rounding": ROUNDING_EDGES, "control": CONTROL_EDGES, "double-bits": DOUBLE_EDGES}
 # Where the x87 kinds go: the stack's top, and the control word's rounding
@@ -316,7 +336,7 @@ NUMBER_EDGES = [b"0", b"1", b"-1", b"+7", b"4294967295", b"4294967296", b"214748
                 b"-2147483648", b"-2147483649", b"0xffffffff", b"0X100000000", b"0x7FFFFFFF", b"0x", b"0X", b"x1",
                 b"077", b"08", b"zz", b"Zz", b" \t\n\v\f\r12", b"\xa0" b"5", b"- 1", b"+-1", b"", b"-",
                 b"9223372036854775807", b"9223372036854775808", b"-9223372036854775808", b"18446744073709551615",
-                b"18446744073709551616", b"1" * 40]
+                b"18446744073709551616", b"1" * 40, b"\xb2", b"\x85" b"1", b"12\xb3", b"-\xb9"]
 # The C runtime's file functions' numbers (files.py): _open's flags (each
 # access, invalid ones, text and binary, appending, creating, truncating,
 # exclusive, temporary and the hints), share flags, permission modes, seek
@@ -380,8 +400,8 @@ TIME_GLOBALS = {"transition", "tzinfo", "environ", "last-tz", "tzname", "systemt
 WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "stream-index": 6, "path": 6,
                "fopen-mode": len(FOPEN_MODES), "find-spec": 7, "find-handle": 5, "filetime": 4}
 # Edge cases of the other kinds, gone through in turn.
-EDGES = {"string": 32, "similar-string": 16, "string-or-null": 32, "number": len(NUMBER_EDGES), "wide-string": 16,
-         "byte": 4, "count": 8, "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2,
+EDGES = {"string": 32, "similar-string": 16, "substring": 32, "string-or-null": 32, "number": len(NUMBER_EDGES),
+         "wide-string": 16, "byte": 4, "count": 8, "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2,
          "callback": 1, "callback-or-null": 1, "object": 1, "command-line": 1, "environment": 1, "xcpt-table": 1,
          "exception": EXCEPTION_TYPES, "io-buffer": 4} | WORLD_KINDS | TIME_KINDS
 # The exception codes of the C runtime's action table (_XcptActTab): access
@@ -416,7 +436,18 @@ ARENA_GROWTH = 0x400
 # The edge states of a test with a map go through every combination of its
 # edge maps and coordinates, up to this many.
 MAP_STATES_MAX = 2048
-STRINGS = ("string", "similar-string", "string-or-null", "number", "wide-string")
+STRINGS = ("string", "similar-string", "string-or-null", "number", "wide-string", "substring")
+# Copies whose source and destination can overlap (overlap_args): memcpy's
+# and memmove's (move-dest, move-source, move-count), and strcpy's, strcat's
+# and strncat's (copy-dest or cat-dest, cat-source and cat-count). Their edge
+# states go through each offset of the source from where the copy writes,
+# both ways, and apart, at each alignment, with each count or length.
+MOVE_KINDS = ("move-dest", "move-source", "move-count")
+CAT_KINDS = ("copy-dest", "cat-dest", "cat-source", "cat-count")
+OVERLAP_OFFSETS = list(range(-8, 9)) + [None]
+MOVE_COUNT_EDGES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 15, 16, 17, 31, 32, 33, 35, 36, 64, 100]
+CAT_LENGTH_EDGES = [0, 1, 2, 3, 4, 5, 8, 33]
+CAT_COUNT_EDGES = 8
 # Kinds of one dword that need no other argument: what a table's entries
 # can be, and with strings, a field of the thread's data block.
 DWORD_KINDS = {"int32", "index", "enum", "char", "pointer", "pointer-or-null", "callback", "callback-or-null",
@@ -620,7 +651,8 @@ TEST_IMPORT_STUBS = {
     # The FLC decoder's test (flc.py) sizes its file in its world.
     "flc": {"GetFileSize": Guest(2, flc.GET_FILE_SIZE)},
     "_lock": {"EnterCriticalSection": lock_race},
-} | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strlwr", "_strnicmp", "strtoxl", "strtoul")}
+} | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strlwr", "_strnicmp", "_stricmp", "strtoxl",
+                                     "strtoul")}
 # Guest functions that arguments and globals point to (callback:<name>), by
 # calling convention: they return the next result. compare(a, b) is a
 # comparator (qsort's) that orders elements by their first byte, unsigned,
@@ -676,7 +708,13 @@ GAME_STUBS = {
     # path, by the call log. They allocate on the stack (_alloca), which the
     # tester cannot copy.
     "__crtLCMapStringA": Guest(8, ("xor eax, eax", "ret")),
-    "__crtGetStringTypeA": Guest(7, ("xor eax, eax", "ret")),
+    # The type of characters (type, string, length, types, ...), which
+    # _isctype asks for ints outside -1 to 255 in the C locale too: what the
+    # queue gives, and unless that is 0 its low word as the type of each.
+    "__crtGetStringTypeA": Guest(7, RESULT + (
+        "test eax, eax", "jz 3f", "push ecx", "push edx", "mov ecx, dword ptr [esp+20]", "mov edx, dword ptr [esp+24]",
+        "test ecx, ecx", "jle 4f", "5:", "mov word ptr [edx], ax", "add edx, 2", "dec ecx", "jnz 5b", "4:", "pop edx",
+        "pop ecx", "3:", "ret")),
     # Sets up the code page tables, which needs Windows' code pages.
     "__initmbctable": Guest(0, RESULT + ("ret",)),
     # The heap that the allocator stubs stand for.
@@ -703,22 +741,19 @@ GAME_STUBS = {
     # Makes environ from the wide environment, which needs Windows' code
     # pages: 0, or -1 when it cannot.
     "__wtomb_environ": Guest(0, RESULT + ("ret",)),
-    # Its switch tables are beyond the copies; this copies forwards.
-    "memcpy": Guest(3, ("push esi", "push edi", "mov edi, dword ptr [esp+12]", "mov esi, dword ptr [esp+16]",
-                        "mov ecx, dword ptr [esp+20]", "mov eax, edi", "rep movsb", "pop edi", "pop esi", "ret")),
 }
 # Their entries per release (variants.py).
 STUBS = {
     "steam": {0x006718ac: "calloc", 0x0066885e: "malloc", 0x00669e0b: "realloc", 0x00668816: "free",
               0x0066b1b1: "_amsg_exit",
               0x0066e45c: "__crtLCMapStringA", 0x00671939: "__crtGetStringTypeA", 0x006736cc: "__initmbctable",
-              0x0066b5a0: "memcpy", 0x0066cec0: "_heap_init", 0x00668917: "exit", 0x00668928: "_exit",
+              0x0066cec0: "_heap_init", 0x00668917: "exit", 0x00668928: "_exit",
               0x0066b1d6: "fast_error_exit", 0x005786f0: "WinMain", 0x00674380: "__crtCompareStringA",
               0x006742b1: "__wtomb_environ"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x0064caf8: "_amsg_exit",
             0x00650100: "__crtLCMapStringA", 0x006536e9: "__crtGetStringTypeA", 0x0065561c: "__initmbctable",
-            0x006517d0: "memcpy", 0x0064e3c5: "_heap_init", 0x0064a10e: "exit", 0x0064a11f: "_exit",
+            0x0064e3c5: "_heap_init", 0x0064a10e: "exit", 0x0064a11f: "_exit",
             0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain", 0x00656200: "__crtCompareStringA",
             0x00656131: "__wtomb_environ"},
 }
@@ -793,7 +828,7 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, n=n)
     if base in ("xcpt-table", "xcpt-actions") and not param:
         return Kind(text, base, (("cdecl2", None),))
-    if base in ("xcpt-code", *COMBINED_KINDS) and not param:
+    if base in ("xcpt-code", *COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object"):
         if param:
@@ -888,6 +923,16 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
         raise ValueError(f"{path}: [{ov.name}] has an x87 argument twice")
     if bases.count("map") > 1 or set(bases) & set(MAP_KINDS) and "map" not in bases:
         raise ValueError(f"{path}: [{ov.name}] has coordinates or maps, which need one map")
+    moves = [bases.count(b) for b in MOVE_KINDS]
+    if any(moves) and moves != [1, 1, 1]:
+        raise ValueError(f"{path}: [{ov.name}] has a copy's {', '.join(b for b in MOVE_KINDS if b in bases)}, "
+                         f"which needs one each of {', '.join(MOVE_KINDS)}")
+    cats = [bases.count(b) for b in CAT_KINDS]
+    if any(cats) and (cats[0] + cats[1] != 1 or cats[2] != 1 or cats[3] > 1):
+        raise ValueError(f"{path}: [{ov.name}] has a string copy's {', '.join(b for b in CAT_KINDS if b in bases)}"
+                         ", which needs one copy-dest or cat-dest, one cat-source and at most one cat-count")
+    if any(k.base in MOVE_KINDS + CAT_KINDS and where is not None for where, k in parsed):
+        raise ValueError(f"{path}: [{ov.name}] has a copy's argument elsewhere than on the stack")
     arenas = bases.count("arena") + bases.count("arena-or-null")
     if arenas > 1 or "arena-size" in bases and not arenas:
         raise ValueError(f"{path}: [{ov.name}] has arena sizes or arenas, which need one arena")
@@ -975,6 +1020,26 @@ def wide_text(rng: random.Random, n: int) -> bytearray:
     return out
 
 
+def substring(rng: random.Random, s: bytes, edge: int | None) -> bytearray:
+    """A needle for strstr in `s`, by edge case: empty, a character of it or
+    one it lacks (which strchr finds), two of its characters, more of them,
+    such a run with its last or a middle byte changed (a near miss), or all
+    of it and more; random ones are any of those or random text."""
+    e = edge if edge is not None else rng.randrange(9)
+    i = rng.randrange(len(s)) if s else 0
+    run = bytearray(s[i:i + [0, 1, 1, 2, rng.randrange(3, 9)][min(e, 4)]] if e != 2 else b"")
+    if e == 2:
+        run = bytearray([next((x for x in rng.sample(range(1, 256), 255) if x not in s), 1)])
+    elif e in (5, 6) and len(run) >= 2:
+        p = len(run) - 1 if e == 5 else rng.randrange(1, len(run))
+        run[p] = (run[p] + rng.randrange(1, 255)) % 256 or 1
+    elif e == 7:
+        run = bytearray(s) + text(rng, rng.randrange(1, 4))
+    elif e == 8:
+        run = text(rng, rng.randrange(1, 4))
+    return run
+
+
 def length(rng: random.Random) -> int:
     r = rng.random()
     return 0 if r < 0.1 else rng.randrange(1, 9) if r < 0.4 else rng.randrange(9, 65) if r < 0.8 else \
@@ -1027,7 +1092,7 @@ def numeric(rng: random.Random, k: Kind) -> int:
     if k.base in ("elements", "last-element"):
         return rng.randrange(10) if rng.random() < 0.3 else rng.randrange(10, 160)
     if k.base == "radix":
-        return rng.randrange(2, 37)
+        return rng.randrange(2, 37) if rng.random() < 0.95 else rng.choice(RADIX_EDGES[1:6])
     if k.base == "base":
         r = rng.random()
         return rng.choice((0, 10, 16)) if r < 0.6 else rng.randrange(37) if r < 0.9 else rng.getrandbits(32)
@@ -1206,6 +1271,75 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
     return obj
 
 
+def overlap_args(rng: random.Random, lay: Layout, st, bases: list[str], edge: int | None) -> dict[int, int]:
+    """The arguments of a copy whose source and destination can overlap, by
+    their index in `bases`: memcpy's and memmove's (MOVE_KINDS), or a string
+    copy's (CAT_KINDS), whose destination is where it writes (copy-dest) or
+    a string it appends to (cat-dest). The source starts at an offset from
+    where the copy writes, in the edge states each of OVERLAP_OFFSETS (None:
+    apart) with the source at each alignment and each count of
+    MOVE_COUNT_EDGES or length of CAT_LENGTH_EDGES, and with each of
+    CAT_COUNT_EDGES counts around that length; in half of the random states
+    it overlaps. A string copy's source written over the destination's
+    string ends that string earlier, and a destination above its source can
+    make a string copy read what it wrote until it faults past the data
+    region: either way both sides start from the same bytes."""
+    at = {b: j for j, b in enumerate(bases) if b in MOVE_KINDS or b in CAT_KINDS}
+    if edge is not None:
+        off = OVERLAP_OFFSETS[edge % len(OVERLAP_OFFSETS)]
+        align = edge // len(OVERLAP_OFFSETS) % 4
+        rest = edge // (4 * len(OVERLAP_OFFSETS))
+    else:
+        off, align, rest = None, rng.randrange(4), 0
+    slack = rng.randrange(9)
+    # Now and then a source that ends at the data region's last bytes.
+    end = DATA_END - rng.randrange(4) if edge is None and rng.random() < 0.2 else None
+    if "move-dest" in at:
+        n = MOVE_COUNT_EDGES[rest % len(MOVE_COUNT_EDGES)] if edge is not None else length(rng)
+        if edge is None and rng.random() < 0.5:
+            off = rng.randint(-n - 4, n + 4)
+        if off is None:
+            dst = lay.place(n + slack + 1, rng.randrange(4))
+            src = lay.place(n + 1, align, end=end)
+            st.write(dst, rng.randbytes(n + slack + 1))
+            st.write(src, rng.randbytes(n + 1))
+        else:
+            span = n + abs(off) + 1
+            base = lay.place(span, (align - max(-off, 0)) % 4, end=end)
+            st.write(base, rng.randbytes(span))
+            src, dst = base + max(-off, 0), base + max(off, 0)
+        return {at["move-dest"]: dst, at["move-source"]: src, at["move-count"]: n}
+    cat = "cat-dest" in at
+    n = CAT_LENGTH_EDGES[rest % len(CAT_LENGTH_EDGES)] if edge is not None else length(rng)
+    s = bytes(text(rng, n))
+    d = bytes(text(rng, rng.randrange(13))) if cat else b""
+    if edge is None and rng.random() < 0.5:
+        off = rng.randint(-n - len(d) - 4, n + 4)
+    e = rest // len(CAT_LENGTH_EDGES) % CAT_COUNT_EDGES if edge is not None else rng.randrange(CAT_COUNT_EDGES)
+    count = [0, 1, max(n - 1, 0), n, n + 1, n + rng.randrange(2, 17), rng.randrange(2 * n + 9), M32][e]
+    # Places from where the copy writes: the destination's, and the source's
+    # unless it is apart.
+    to = -len(d)
+    lo, hi = min(to, off if off is not None else 0), max(n + 1, (off or 0) + n + 1) + slack
+    base = lay.place(hi - lo, (align - (off - lo)) % 4 if off is not None else rng.randrange(4),
+                     end=end if off is not None else None)
+    data = bytearray(rng.randbytes(hi - lo))
+    data[to - lo:-lo] = d
+    if off is None:
+        src = lay.place(n + 1, align, end=end)
+        st.write(src, s + b"\0")
+    else:
+        src = base + off - lo
+        data[off - lo:off - lo + n + 1] = s + b"\0"
+    if cat:
+        data[-lo] = 0
+    st.write(base, bytes(data))
+    out = {at["cat-dest" if cat else "copy-dest"]: base + to - lo, at["cat-source"]: src}
+    if "cat-count" in at:
+        out[at["cat-count"]] = count
+    return out
+
+
 def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = False, recorded: bool = False,
               guests: dict[str, Snippet] | None = None, process: frozenset[str] = frozenset(),
               places: dict[str, int] | None = None, heap_size: int = HEAP_SIZE, then=None):
@@ -1245,6 +1379,11 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         enumerated = max(enumerated, 2 * len(RESULT_EDGES))
     if "startup" in process:
         enumerated = max(enumerated, len(STARTUP_HANDLES) * len(STARTUP_ALLOCS))
+    if "move-dest" in bases:
+        enumerated = max(enumerated, len(OVERLAP_OFFSETS) * 4 * len(MOVE_COUNT_EDGES))
+    if "cat-source" in bases:
+        enumerated = max(enumerated, len(OVERLAP_OFFSETS) * 4 * len(CAT_LENGTH_EDGES)
+                         * (CAT_COUNT_EDGES if "cat-count" in bases else 1))
 
     def f(rng: random.Random, st, index: int):
         edge = index < enumerated
@@ -1276,7 +1415,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 at_end = e >= 8 if edge else rng.random() < 0.2
                 end = DATA_END - (e % 4 if edge else rng.randrange(4)) if at_end else None
                 a = lay.place(len(s) + 2, e % 4 if edge else rng.randrange(4), end=end)
-            elif k.base != "similar-string" or not strings:
+            elif k.base == "substring" and strings:
+                s = substring(rng, strings[0], e % 8 if edge else None)
+                a = lay.place(len(s) + 1, (e // 8) % 4 if edge else rng.randrange(4))
+            elif k.base not in ("similar-string", "substring") or not strings:
                 s = number_text(rng, e if edge else None) if k.base == "number" else text(rng, length(rng))
                 # Bytes to align the end with, which end a number in any base.
                 pad = b".;:" if k.base == "number" else b"xyz"
@@ -1465,6 +1607,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                                     end=DATA_END if at_end else None)
             elif k.base == "array":
                 vals[j] = array
+        if any(b in MOVE_KINDS or b in CAT_KINDS for b in bases):
+            for j, v in overlap_args(rng, lay, st, bases, index if edge else None).items():
+                vals[j] = v
         nth = 0  # of the element arguments, whose edge cases combine
         for j, (_, k) in enumerate(args):
             if k.base == "last-element":
