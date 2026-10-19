@@ -618,6 +618,25 @@ definitions, so that the stubs take their names, and each hand-written
 function's own tests call it as `civ3_tested_<name>`, an entry that the
 tester's build of `override.h`'s macros adds (`CIV3_TESTER`).
 
+The C runtime's code page tables (`civ3/crt/mbctype.cpp`), its wrappers of
+Windows' national language support (`civ3/crt/nls.cpp`) and its
+environment setters (`civ3/crt/environ.cpp`, `docs/re/crt.md`, "Code pages,
+national language support and the environment") run at startup or inside
+other functions of the runtime: `_setmbcp` sets up `_mbctype` for the code
+page GetACP reports, and asks `__crtGetStringTypeA` and `__crtLCMapStringA`
+for each byte's case. The wrappers allocate their buffers with `_alloca` in
+a `__try` whose `__except` only a stack overflow enters; the hand-written
+functions leave the `__try` out (above) but keep the exception registration
+in their frames, as the entry does. `getSystemCP` tail-jumps to GetACP: it
+calls the import with esp at its own return address, so that the import
+returns as if called by `getSystemCP`'s caller. The environment setters
+(`_putenv`'s work, and `__wtomb_environ`, which getenv runs for a program
+with only a wide environment) never run in the game, but getenv's code
+reaches them. Their tests run over stubs of the code page and national
+language functions that convert and copy the strings, classify them and
+compare them without ASCII case, give code pages of one byte and of two
+(GetCPInfo's lead bytes), and fail now and then.
+
 ### Typed views of game structures
 
 Game code works with structures: the map, cities, units, the rules data. Hand-written

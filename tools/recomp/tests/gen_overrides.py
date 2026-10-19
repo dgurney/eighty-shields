@@ -55,7 +55,20 @@ order and register arguments as "<register>=<kind>":
 - byte: an int whose low byte is the value: one in the string, its first,
   0 or one it lacks, with random high bytes;
 - count: a byte count around the first string's length (0, 1, the length
-  and one less or more, up to 200 more);
+  and one less or more, up to 200 more); cch: the same, or -1, which the
+  national language functions take for the length with the terminator;
+- mbchar: a character of the first string, one of its bytes or two
+  (lead << 8 | trail), its terminator, one it lacks, or any;
+- code-page: a code page of CODE_PAGE_EDGES (_setmbcp's pseudo ones, the C
+  runtime's own, single-byte ones and double-byte ones it asks GetCPInfo
+  about), or now and then any;
+- env-option: the address of an option of _putenv, "name=value" with a
+  name of ENV_NAMES, "name=", a name alone, one that starts with '=', an
+  empty one or random text;
+- wenviron: _wenviron, a table of wide "name=value" strings, or an empty
+  one;
+- initenv: __initenv, the environment main was given: the environ kind's
+  value (which _putenv then copies), another environment or none;
 - string-or-null: a string, or 0 in some states;
 - int32: a 32-bit value;
 - radix: a radix of _itoa's, from 2 to 36, now and then an invalid one (0,
@@ -173,8 +186,8 @@ order and register arguments as "<register>=<kind>":
   io-count or io-size times io-elements;
 - the time functions' (time_value, time_numeric): time-year, tm-year,
   time-month, time-day, dst-flag, time-offset and filetime-value, numbers
-  around their limits; tm, a struct tm; and as globals transition, tzinfo,
-  environ, last-tz, tzname and systemtime.
+  around their limits; tm, a struct tm; environ, an environment table; and
+  as globals transition, tzinfo, last-tz, tzname and systemtime.
 
 An entry's `globals` sets named globals ([globals] in overrides.toml) the
 same way, to a value of a kind, in every state, in the order it lists them,
@@ -213,10 +226,8 @@ RESULT_EDGES first.
 The original and its callees are copies of the game's code, except for
 what needs the rest of the process: the Win32 functions they import, and
 the game functions of STUBS (the C runtime's allocator, the functions that
-end the process and the conversions of other locales than C, which the
-states never use, but for the character types that _isctype asks for ints
-beyond a byte), are stubs that both sides run (hand-written code calls
-the stub of a function it names). A function of STUBS that is hand-written
+end the process, _msize, the heap's set-up and WinMain), are stubs that both
+sides run (hand-written code calls the stub of a function it names). A function of STUBS that is hand-written
 is copied for its own tests, which reach the hand-written function as
 civ3_tested_<name> (civ3/include/civ3/override.h), while the stub takes
 civ3_<name>'s place for its callers. Their state is one thread's (TLS
@@ -417,6 +428,22 @@ TIME_NUMERIC = {"time-year": TIME_YEAR_EDGES, "tm-year": [y - 1900 & M32 for y i
                                                   1800, -19800)],
                 "filetime-value": [0, 0x01D0000000000000, M64, 1 << 63]}
 NUMERIC |= TIME_NUMERIC
+# Code pages: _setmbcp's pseudo ones (_MB_CP_OEM, _MB_CP_ANSI and
+# _MB_CP_LOCALE), none, the C runtime's own East Asian ones (__rgcpinfo),
+# Western, US and UTF-8, and double-byte ones it does not know (EUC-JP and
+# GB18030), whose lead bytes it asks GetCPInfo for.
+CODE_PAGE_EDGES = [M32 - 1, M32 - 2, M32 - 3, 0, 932, 936, 949, 950, 1361, 1252, 437, 65001, 20932, 54936]
+NUMERIC["code-page"] = CODE_PAGE_EDGES
+# The code pages GetACP and GetOEMCP report (code_pages()): Windows' own, and
+# then any of CODE_PAGE_EDGES but the pseudo ones.
+SYSTEM_CODE_PAGES = [1252, 437, 932, 936, 949, 950, 1361, 65001, 20932, 54936, 0]
+# The lead-byte ranges GetCPInfo gives a double-byte code page, as Windows
+# does, and those of the code pages it gives no lead bytes.
+LEAD_BYTES = {932: b"\x81\x9f\xe0\xfc", 20932: b"\x8e\x8e\xa1\xfe", 936: b"\x81\xfe", 949: b"\x81\xfe",
+              950: b"\x81\xfe", 54936: b"\x81\xfe", 1361: b"\x84\xd3\xd8\xde\xe0\xf9"}
+# Names of environment variables: environ's (time_value) and others, in
+# another case and new.
+ENV_NAMES = [b"WINDIR", b"PATH", b"TZA", b"TZ", b"tz", b"path", b"Windir", b"NEW", b"X"]
 # TZ variables: the US's, ones without daylight time, east of Greenwich, with
 # minutes and seconds, one too short, and an empty one.
 TZ_VALUES = [b"PST8PDT", b"EST5", b"CET-1CEST", b"GMT0", b"XYZ+12:30:15ABC", b"IST-5:30", b"NZST-12NZDT", b"A",
@@ -437,8 +464,8 @@ WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "str
 EDGES = {"string": 32, "similar-string": 16, "substring": 32, "string-or-null": 32, "number": len(NUMBER_EDGES),
          "wide-string": 16, "byte": 4, "count": 8, "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2,
          "callback": 1, "callback-or-null": 1, "object": 1, "command-line": 1, "environment": 1, "xcpt-table": 1,
-         "exception": EXCEPTION_TYPES, "io-buffer": 4, "signal-action": 1, "function-table-end": 4} | WORLD_KINDS | \
-    TIME_KINDS
+         "exception": EXCEPTION_TYPES, "io-buffer": 4, "signal-action": 1, "function-table-end": 4, "cch": 9,
+         "mbchar": 6, "env-option": 6, "initenv": 3, "wenviron": 4} | WORLD_KINDS | TIME_KINDS
 # Function tables: their numbers of entries among the edge cases (_initterm's
 # tables, of none to more than a few), and the atexit table's (which _onexit
 # grows past 32) with one with no table after them; the callbacks they hold.
@@ -539,6 +566,9 @@ COMBINED_KINDS = MAP_KINDS | ARENA_KINDS
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
 ENV_A, ENV_W = DATA + 0x48, DATA + 0x4C
+# The ANSI and the OEM code page, which GetACP and GetOEMCP return
+# (code_pages()).
+ACP, OEMCP = DATA + 0x6C, DATA + 0x70
 # GetStartupInfoA's STARTUPINFO and GetCommandLineA's command line
 # (startup_info(), command_line()).
 STARTUP, CMDLINE = DATA + 0x50, DATA + 0x54
@@ -605,6 +635,103 @@ def copy_out(data: bytes, buf: int, size: int) -> tuple[str, ...]:
     return tuple(out + ["5:", "pop edi"])
 
 
+def counted(wide: bool, string: int, count: int) -> tuple[str, ...]:
+    """Code that loads esi with the string at [esp+string] and ecx with its
+    count at [esp+count], in bytes or (`wide`) 16-bit units, where -1 is its
+    length with the terminator, as Windows' national language functions
+    take them."""
+    unit = "word" if wide else "byte"
+    scale = "*2" if wide else ""
+    return (f"mov esi, dword ptr [esp+{string}]", f"mov ecx, dword ptr [esp+{count}]", "cmp ecx, -1", "jne 31f",
+            "xor ecx, ecx", "30:", f"cmp {unit} ptr [esi+ecx{scale}], 0", "lea ecx, [ecx+1]", "jne 30b", "31:")
+
+
+def nls_copy(wide_in: bool, wide_out: bool, cch: int, nargs: int, sortkey: int | None = None) -> tuple[str, ...]:
+    """The body of a conversion or mapping with the arguments (..., src,
+    cch, dst, cchDst) at [esp+cch-4] on (MultiByteToWideChar, LCMapStringA
+    and LCMapStringW): it fails when the queue's next result is 0 (the queue
+    gives each first state's), or for a count of 0 or below; otherwise it
+    gives the count, with cchDst 0 the count needed, with a cchDst below it
+    0, and else copies the units as they are (bytes to words, for a sort
+    key of LCMapStringW, where the flags' byte at [esp+sortkey] has
+    LCMAP_SORTKEY, words to bytes)."""
+    unit_in, step_in = ("word", 2) if wide_in else ("byte", 1)
+    copy = [f"movzx edx, {unit_in} ptr [esi]", f"add esi, {step_in}"]
+    words = ["mov word ptr [edi], dx", "add edi, 2"]
+    byte_ = ["mov byte ptr [edi], dl", "inc edi"]
+    out = list(RESULT) + ["test eax, eax", "jz 39f", "push esi", "push edi"]
+    out += counted(wide_in, cch + 4, cch + 8)
+    out += ["xor eax, eax", "test ecx, ecx", "jle 38f", "mov eax, ecx", f"mov edx, dword ptr [esp+{cch + 16}]",
+            "test edx, edx", "jz 38f", "cmp edx, ecx", "jb 37f", f"mov edi, dword ptr [esp+{cch + 12}]"]
+    if sortkey is not None:
+        out += [f"test byte ptr [esp+{sortkey + 8}], 4", "jz 32f", "33:"] + copy + byte_ + \
+            ["dec ecx", "jnz 33b", "jmp 38f"]
+    out += ["32:"] + copy + (words if wide_out else byte_) + ["dec ecx", "jnz 32b", "jmp 38f"]
+    return tuple(out + ["37:", "xor eax, eax", "38:", "pop edi", "pop esi", "39:", f"ret {4 * nargs}"])
+
+
+def string_type(wide: bool, src: int, nargs: int) -> tuple[str, ...]:
+    """GetStringTypeW(info, src, cch, types) or GetStringTypeA(lcid, info,
+    src, cch, types), src at [esp+src]: it fails when the queue's next result
+    is 0 or for a count of 0 or below, else gives each unit the type of its
+    low two bits (C1_UPPER, C1_LOWER, both or neither), and 1."""
+    unit, step = ("word", 2) if wide else ("byte", 1)
+    return tuple(list(RESULT) + ["test eax, eax", "jz 39f", "push esi", "push edi"]
+                 + list(counted(wide, src + 8, src + 12))
+                 + ["xor eax, eax", "test ecx, ecx", "jle 38f", f"mov edi, dword ptr [esp+{src + 16}]",
+                    "32:", f"movzx edx, {unit} ptr [esi]", "and edx, 3", "mov word ptr [edi], dx", f"add esi, {step}",
+                    "add edi, 2", "dec ecx", "jnz 32b", "mov eax, 1",
+                    "38:", "pop edi", "pop esi", "39:", f"ret {4 * nargs}"])
+
+
+def compare_string(wide: bool) -> tuple[str, ...]:
+    """CompareStringW or CompareStringA(lcid, flags, s1, n1, s2, n2): it
+    fails when the queue's next result is 0 or for a count below -1, else
+    compares the units with ASCII letters in either case equal, the shorter
+    string first: CSTR_LESS_THAN, CSTR_EQUAL or CSTR_GREATER_THAN."""
+    unit, step = ("word", 2) if wide else ("byte", 1)
+    scale = "*2" if wide else ""
+
+    def length(reg: str, string: int, count: int, back: int) -> list[str]:
+        # The count, or for -1 the length without the terminator.
+        return [f"mov {reg}, dword ptr [esp+{count}]", "cmp " + reg + ", -1", f"jne {back + 1}f",
+                f"mov eax, dword ptr [esp+{string}]", f"xor {reg}, {reg}",
+                f"{back}:", f"cmp {unit} ptr [eax+{reg}{scale}], 0", f"je {back + 1}f", f"inc {reg}", f"jmp {back}b",
+                f"{back + 1}:"]
+
+    def fold(reg: str, done: int) -> list[str]:
+        return [f"cmp {reg}, 0x41", f"jb {done}f", f"cmp {reg}, 0x5a", f"ja {done}f", f"add {reg}, 0x20", f"{done}:"]
+
+    # After the three pushes the arguments are at esp+16.
+    return tuple(list(RESULT) + ["test eax, eax", "jz 39f", "push esi", "push edi", "push ebx"]
+                 + length("ecx", 24, 28, 30) + length("edx", 32, 36, 32)
+                 + ["xor eax, eax", "test ecx, ecx", "jl 38f", "test edx, edx", "jl 38f",
+                    "mov esi, dword ptr [esp+24]", "mov edi, dword ptr [esp+32]",
+                    "34:", "test ecx, ecx", "jz 35f", "test edx, edx", "jz 36f", "push ecx", "push edx",
+                    f"movzx eax, {unit} ptr [esi]", f"movzx ebx, {unit} ptr [edi]"] + fold("eax", 40) + fold("ebx", 41)
+                 + ["pop edx", "pop ecx", "cmp eax, ebx", "jb 37f", "ja 36f", f"add esi, {step}", f"add edi, {step}",
+                    "dec ecx", "dec edx", "jmp 34b",
+                    "35:", "mov eax, 2", "test edx, edx", "jz 38f",
+                    "37:", "mov eax, 1", "jmp 38f",
+                    "36:", "mov eax, 3",
+                    "38:", "pop ebx", "pop edi", "pop esi", "39:", "ret 24"])
+
+
+def cp_info() -> tuple[str, ...]:
+    """GetCPInfo(cp, info): it fails when the queue's next result is 0,
+    else gives a CPINFO with the default character '?' and, for the code
+    pages of LEAD_BYTES, a MaxCharSize of 2 and their lead bytes, for others
+    1 and none, and 1."""
+    out = list(RESULT) + ["test eax, eax", "jz 39f", "push edi", "mov edi, dword ptr [esp+12]",
+                          "mov ecx, dword ptr [esp+8]", "mov dword ptr [edi], 1", "mov dword ptr [edi+4], 0x3f",
+                          "mov dword ptr [edi+8], 0", "mov dword ptr [edi+12], 0", "mov word ptr [edi+16], 0"]
+    for k, (cp, lead) in enumerate(LEAD_BYTES.items()):
+        out += [f"cmp ecx, {cp}", f"jne {50 + k}f", "mov dword ptr [edi], 2"]
+        out += [f"mov byte ptr [edi+{6 + i}], {b:#x}" for i, b in enumerate(lead)]
+        out += ["jmp 38f", f"{50 + k}:"]
+    return tuple(out + ["38:", "mov eax, 1", "pop edi", "39:", "ret 8"])
+
+
 # Win32 functions, by name. TlsGetValue clears the last error, as Windows'
 # does (the C runtime saves and restores it around the call).
 IMPORT_STUBS = {
@@ -661,6 +788,21 @@ IMPORT_STUBS = {
     # A module handle or none (0).
     "LoadLibraryA": Guest(1, RESULT + ("ret 4",)),
     "DeleteCriticalSection": Guest(1, RESULT + ("ret 4",)),
+    # The code pages and the national language support (code_pages(),
+    # cp_info(), nls_copy(), string_type(), compare_string()).
+    "GetACP": Guest(0, (f"mov eax, dword ptr [{ACP:#x}]", "ret")),
+    "GetOEMCP": Guest(0, (f"mov eax, dword ptr [{OEMCP:#x}]", "ret")),
+    "GetCPInfo": Guest(2, cp_info()),
+    # MultiByteToWideChar(cp, flags, src, cb, dst, cch).
+    "MultiByteToWideChar": Guest(6, nls_copy(False, True, 16, 6)),
+    # LCMapStringA and LCMapStringW(lcid, flags, src, cch, dst, cchDst).
+    "LCMapStringA": Guest(6, nls_copy(False, False, 16, 6)),
+    "LCMapStringW": Guest(6, nls_copy(True, True, 16, 6, sortkey=9)),
+    "GetStringTypeW": Guest(4, string_type(True, 8, 4)),
+    "GetStringTypeA": Guest(5, string_type(False, 12, 5)),
+    "CompareStringA": Guest(6, compare_string(False)),
+    "CompareStringW": Guest(6, compare_string(True)),
+    "SetEnvironmentVariableA": Guest(2, RESULT + ("ret 8",)),
 } | {name: Guest(nargs, body) for name, (body, nargs) in files.stub_bodies(LAST_ERROR, RESULT).items()}
 # The C runtime's locale locks, which it takes only outside the C locale,
 # which the game never leaves (civ3/crt/c_locale.h): the states keep the C
@@ -691,7 +833,7 @@ def lock_race(places: dict[str, int]) -> Guest:
 # stubs of the file functions but GetFileType, which _ioinit asks of the
 # standard handles too, and SetStdHandle.
 PROCESS = {"environment": {"GetEnvironmentStrings", "GetEnvironmentStringsW"}, "startup": {"GetStartupInfoA"},
-           "command-line": {"GetCommandLineA"},
+           "command-line": {"GetCommandLineA"}, "code-page": {"GetACP", "GetOEMCP"},
            "files": set(files.stub_bodies(0, ())) - {"SetStdHandle", "GetFileType"}}
 
 
@@ -731,6 +873,10 @@ TEST_IMPORT_STUBS = {
     # The FLC decoder's test (flc.py) sizes its file in its world.
     "flc": {"GetFileSize": Guest(2, flc.GET_FILE_SIZE)},
     "_lock": {"EnterCriticalSection": lock_race},
+    # The environment setters convert the wide environment's strings, which
+    # their states have (wenviron), to blocks they then read.
+    "__wtomb_environ": {"WideCharToMultiByte": Guest(8, nls_copy(True, False, 16, 8))},
+    "__crtsetenv": {"WideCharToMultiByte": Guest(8, nls_copy(True, False, 16, 8))},
 } | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strlwr", "_strnicmp", "_stricmp", "strtoxl",
                                      "strtoul")} \
   | {name: {"GetProcAddress": MESSAGE_PROCS, "GetModuleFileNameA": MESSAGE_MODULE}
@@ -791,22 +937,6 @@ GAME_STUBS = {
     # The size of a block, which the heap's blocks do not keep: what the
     # queue gives.
     "_msize": Guest(1, RESULT + ("ret",)),
-    # The conversions and classification of locales other than C, which the
-    # game never leaves (civ3/crt/c_locale.h), and which only that path
-    # calls: the states keep the C locale, so no test calls them, and one
-    # that did would fail against a hand-written function, which has no such
-    # path, by the call log. They allocate on the stack (_alloca), which the
-    # tester cannot copy.
-    "__crtLCMapStringA": Guest(8, ("xor eax, eax", "ret")),
-    # The type of characters (type, string, length, types, ...), which
-    # _isctype asks for ints outside -1 to 255 in the C locale too: what the
-    # queue gives, and unless that is 0 its low word as the type of each.
-    "__crtGetStringTypeA": Guest(7, RESULT + (
-        "test eax, eax", "jz 3f", "push ecx", "push edx", "mov ecx, dword ptr [esp+20]", "mov edx, dword ptr [esp+24]",
-        "test ecx, ecx", "jle 4f", "5:", "mov word ptr [edx], ax", "add edx, 2", "dec ecx", "jnz 5b", "4:", "pop edx",
-        "pop ecx", "3:", "ret")),
-    # Sets up the code page tables, which needs Windows' code pages.
-    "__initmbctable": Guest(0, RESULT + ("ret",)),
     # The heap that the allocator stubs stand for.
     "_heap_init": Guest(1, RESULT + ("ret",)),
     # These end the process.
@@ -815,37 +945,19 @@ GAME_STUBS = {
     "fast_error_exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret"), recorded=False),
     # The game.
     "WinMain": Guest(4, RESULT + ("ret 16",)),
-    # The locale's comparison (lcid, flags, s1, n1, s2, n2, code page), which
-    # getenv's _mbsnbicoll asks whether a variable is TZ with: CSTR_LESS_THAN,
-    # CSTR_EQUAL or CSTR_GREATER_THAN of the first n1 bytes, ASCII letters
-    # without case, as Windows' NORM_IGNORECASE has them in the C locale.
-    "__crtCompareStringA": Guest(7, (
-        "push esi", "push edi", "push ebx", "mov esi, dword ptr [esp+24]", "mov edi, dword ptr [esp+32]",
-        "mov ecx, dword ptr [esp+28]", "mov eax, 2",
-        "20:", "test ecx, ecx", "jz 23f", "movzx ebx, byte ptr [esi]", "movzx edx, byte ptr [edi]",
-        "lea eax, [ebx-0x41]", "cmp eax, 25", "ja 21f", "add ebx, 0x20",
-        "21:", "lea eax, [edx-0x41]", "cmp eax, 25", "ja 22f", "add edx, 0x20",
-        "22:", "mov eax, 2", "cmp ebx, edx", "jne 24f", "inc esi", "inc edi", "dec ecx", "jmp 20b",
-        "24:", "mov eax, 1", "jb 23f", "mov eax, 3",
-        "23:", "pop ebx", "pop edi", "pop esi", "ret")),
-    # Makes environ from the wide environment, which needs Windows' code
-    # pages: 0, or -1 when it cannot.
-    "__wtomb_environ": Guest(0, RESULT + ("ret",)),
 }
 # Their entries per release (variants.py).
 STUBS = {
     "steam": {0x006718ac: "calloc", 0x0066885e: "malloc", 0x00669e0b: "realloc", 0x00668816: "free",
               0x0066b1b1: "_amsg_exit",
-              0x0066e45c: "__crtLCMapStringA", 0x00671939: "__crtGetStringTypeA", 0x006736cc: "__initmbctable",
               0x0066cec0: "_heap_init", 0x00668917: "exit", 0x00668928: "_exit",
-              0x0066b1d6: "fast_error_exit", 0x005786f0: "WinMain", 0x00674380: "__crtCompareStringA",
-              0x006742b1: "__wtomb_environ", 0x0066daf5: "_msize"},
+              0x0066b1d6: "fast_error_exit", 0x005786f0: "WinMain",
+              0x0066daf5: "_msize"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x0064caf8: "_amsg_exit",
-            0x00650100: "__crtLCMapStringA", 0x006536e9: "__crtGetStringTypeA", 0x0065561c: "__initmbctable",
             0x0064e3c5: "_heap_init", 0x0064a10e: "exit", 0x0064a11f: "_exit",
-            0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain", 0x00656200: "__crtCompareStringA",
-            0x00656131: "__wtomb_environ", 0x0064f6f0: "_msize"},
+            0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain",
+            0x0064f6f0: "_msize"},
 }
 
 
@@ -998,8 +1110,8 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
             raise ValueError(f"{path}: [{ov.name}] has a kind {text!r} the tester does not know") from None
         # Tables and the image's data are globals' own; thread fields are
         # dwords.
-        if (k.base in ("table", "image", "xcpt-actions", "stdio-world", "onexit") or k.base in TIME_GLOBALS) and \
-                not isinstance(where, int):
+        if (k.base in ("table", "image", "xcpt-actions", "stdio-world", "onexit") or
+                k.base in TIME_GLOBALS - {"environ"}) and not isinstance(where, int):
             raise ValueError(f"{path}: [{ov.name}] has the kind {text!r}, which only a global can have")
         if isinstance(where, tuple):
             if k.base not in THREAD_KINDS:
@@ -1184,6 +1296,8 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return rng.choice(XCPT_CODES) if rng.random() < 0.75 else rng.getrandbits(32)
     if k.base == "signal":
         return rng.choice(SIGNALS) if rng.random() < 0.85 else rng.randrange(32)
+    if k.base == "code-page":
+        return rng.choice(CODE_PAGE_EDGES) if rng.random() < 0.85 else rng.getrandbits(16)
     if k.base == "random-state":
         return rng.getrandbits(32)
     if k.base == "limit":
@@ -1290,6 +1404,48 @@ def environment(rng: random.Random) -> bytes:
         name = b"=C:" if rng.random() < 0.2 else text(rng, rng.randrange(1, 8)).replace(b"=", b"a")
         out += name + b"=" + text(rng, rng.randrange(24)) + b"\0"
     return bytes(out) + b"\0"
+
+
+def code_pages(rng: random.Random, edge: int | None) -> tuple[int, int]:
+    """The ANSI and the OEM code page Windows reports (GetACP, GetOEMCP):
+    the edge states go through SYSTEM_CODE_PAGES for both."""
+    if edge is not None:
+        cp = SYSTEM_CODE_PAGES[edge % len(SYSTEM_CODE_PAGES)]
+        return cp, cp
+    return tuple(rng.choice(SYSTEM_CODE_PAGES) if rng.random() < 0.9 else rng.getrandbits(16) for _ in range(2))
+
+
+def env_option(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
+    """An option of _putenv, the address of "name=value": a name of
+    ENV_NAMES with a value, with none ("name=", which removes it), without
+    '=', with '=' first, an empty one, or random text."""
+    e = edge if edge is not None else rng.choices(range(6), (5, 2, 1, 1, 1, 1))[0]
+    name = rng.choice(ENV_NAMES)
+    data = [name + b"=" + text(rng, rng.randrange(1, 12)).replace(b"=", b"v"), name + b"=", name,
+            b"=" + text(rng, rng.randrange(4)), b"", text(rng, rng.randrange(1, 16))][e] + b"\0"
+    a = lay.place(len(data), rng.randrange(4))
+    st.write(a, data)
+    return a
+
+
+def wide_environ(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
+    """_wenviron: a table of wide "name=value" strings (some of them
+    removals, "name=") and a null, empty now and then; the address of the
+    table."""
+    e = edge if edge is not None else rng.choices(range(4), (4, 1, 1, 2))[0]
+    n = [rng.randrange(1, 6), 0, 1, rng.randrange(1, 9)][e]
+    table = []
+    for _ in range(n):
+        name = rng.choice(ENV_NAMES)
+        value = b"" if rng.random() < 0.2 else text(rng, rng.randrange(1, 10)).replace(b"=", b"v")
+        data = b"".join(bytes([b, 0]) for b in name + b"=" + value) + b"\0\0"
+        a = lay.place(len(data), 2 * rng.randrange(2))
+        st.write(a, data)
+        table.append(a)
+    data = b"".join(a.to_bytes(4, "little") for a in table + [0])
+    a = lay.place(len(data), 0)
+    st.write(a, data)
+    return a
 
 
 def xcpt_table(rng: random.Random, guests: dict[str, Snippet]) -> bytes:
@@ -1619,10 +1775,24 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 vals[j] = time_value(rng, lay, st, world, k.base, index % TIME_KINDS[k.base] if edge else None, ctx)
             elif k.base in WORLD_KINDS:
                 vals[j] = world_value(rng, lay, st, world, k.base, index % WORLD_KINDS[k.base] if edge else None)
-            elif k.base == "count":
-                e = index % EDGES[k.base] if edge else rng.randrange(8)
-                vals[j] = max(0, [0, 1, n - 1, n, n + 1, n + rng.randrange(2, 17), rng.randrange(2 * n + 9),
-                                  n + rng.randrange(17, 201)][e])
+            elif k.base in ("count", "cch"):
+                # A cch is -1 too, for a string with its terminator.
+                e = index % EDGES[k.base] if edge else rng.randrange(EDGES[k.base])
+                vals[j] = M32 if e == 8 else max(0, [0, 1, n - 1, n, n + 1, n + rng.randrange(2, 17),
+                                                     rng.randrange(2 * n + 9), n + rng.randrange(17, 201)][e])
+            elif k.base == "mbchar":
+                # A character of the string, one byte or the two of a
+                # double-byte one, its terminator, one it lacks, or any.
+                e = index % EDGES[k.base] if edge else rng.randrange(EDGES[k.base])
+                at = rng.randrange(len(first)) if first else 0
+                vals[j] = [first[at] if first else 0,
+                           first[at] << 8 | first[at + 1] if at + 1 < len(first) else 0, 0,
+                           next((x for x in rng.sample(range(1, 256), 255) if x not in first), 0),
+                           rng.getrandbits(16), rng.getrandbits(32)][e]
+            elif k.base == "env-option":
+                vals[j] = env_option(rng, lay, st, index % EDGES[k.base] if edge else None)
+            elif k.base == "wenviron":
+                vals[j] = wide_environ(rng, lay, st, index % EDGES[k.base] if edge else None)
             elif k.base == "table":
                 vals[j] = [dword(rng, st, lay, k.entry, guests, rng.random() < 0.5) for _ in range(k.n)]
             elif k.base == "function-table":
@@ -1681,6 +1851,13 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 e = index // EDGES["function-table"] % EDGES[k.base] if edge else \
                     rng.choices(range(EDGES[k.base]), (5, 1, 1, 1))[0]
                 vals[j] = [table + 4 * n, table, table + 4 * n - 4, table - 4][e] & M32
+            elif k.base == "initenv":
+                # The environment main was given: environ's own, which _putenv
+                # then copies, another, or none.
+                env = next((vals[j2] for j2, (_, k2) in enumerate(args) if k2.base == "environ"), 0)
+                e = index % EDGES[k.base] if edge else rng.choices(range(3), (2, 1, 1))[0]
+                vals[j] = env if e == 0 else 0 if e == 2 else \
+                    time_value(rng, lay, st, world, "environ", None, {})
         for j, (_, k) in enumerate(args):
             if k.base == "random-state":
                 # The generator, whose state is its one dword.
@@ -1831,6 +2008,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             a = lay.place(len(line), rng.randrange(4))
             st.write(a, line)
             st.write(CMDLINE, a.to_bytes(4, "little"))
+        if "code-page" in process:
+            for slot, cp in zip((ACP, OEMCP), code_pages(rng, index if edge else None)):
+                st.write(slot, cp.to_bytes(4, "little"))
         if "environment" in process:
             block = environment(rng)
             for slot, data in ((ENV_A, block), (ENV_W, b"".join(bytes([b, 0]) for b in block))):
@@ -2306,18 +2486,21 @@ def import_stubs(ov, places: dict[str, int]) -> dict[str, Guest]:
 
 def import_calls(prog, ov, funcs: list[int]) -> dict[int, str]:
     """The IAT slots that `funcs` read, with the imports' names: calls
-    through them (`call [slot]`) and loads of an import's address to call
-    it through a register (`mov esi, [slot]; call esi`). Other indirect
-    calls reach what the states point them to: callbacks, or nothing.
-    Switch tables are copied with their function (gen_funcs.function_info);
-    other indirect jumps (tail jumps through pointers) would need the rest
-    of the game."""
+    through them (`call [slot]`), tail jumps to them (`jmp [slot]`,
+    getSystemCP's) and loads of an import's address to call it through a
+    register (`mov esi, [slot]; call esi`). Other indirect calls reach what
+    the states point them to: callbacks, or nothing. Switch tables are
+    copied with their function (gen_funcs.function_info); other indirect
+    jumps (tail jumps through pointers) would need the rest of the game."""
     out = {}
     for f in funcs:
         for b in prog.functions[f].blocks.values():
             for ins in b.insns:
                 i = ins.i
-                if i.flow_control == ix.FlowControl.INDIRECT_BRANCH and not (b.kind == "jmpi" and b.switch):
+                to_import = i.op0_kind == ix.OpKind.MEMORY and i.memory_base == i.memory_index == ix.Register.NONE \
+                    and (i.memory_displacement & M32) in prog.iat
+                if i.flow_control == ix.FlowControl.INDIRECT_BRANCH and not (b.kind == "jmpi" and b.switch) and \
+                        not to_import:
                     raise RuntimeError(f"override {ov.name}: the tester cannot copy {f:08x} "
                                        f"(indirect jump at {ins.ip:08x})")
                 for k in range(i.op_count):
@@ -2545,7 +2728,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         copied = [f for f in closure if f not in stubbed]
         imports = import_calls(prog, ov, copied)
         infos = {f: sealed(prog.functions[f], function_info(img, prog.functions[f], ch,
-                                                             lambda *a: relocate(*a, relocated), COPY_MAX))
+                                                             lambda *a: relocate(*a, relocated), COPY_MAX,
+                                                             frame_lea=True))
                  for f in copied}
         # A function that its callers only tail-jump to returns from them
         # through their return address (Steam's sin's exits), as in the game.

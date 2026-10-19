@@ -9,8 +9,8 @@
 
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(__initmbctable);
-CIV3_RECOMPILED(_ismbblead);
+CIV3_HAND_WRITTEN(__initmbctable);
+CIV3_HAND_WRITTEN(_ismbblead);
 CIV3_RECOMPILED(malloc);
 CIV3_RECOMPILED(free);
 CIV3_HAND_WRITTEN(_amsg_exit);

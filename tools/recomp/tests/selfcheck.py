@@ -1111,6 +1111,16 @@ CIV3_THISCALL(map_in_bounds, 2) {
         "message.cpp", ("if (c.eax > max_progname) {", "if (c.eax > max_progname + 1) {", 1))),
     ("raise", "leaves the FPE code of a SIGFPE it raises", planted_crt(
         "signal.cpp", ("\t\t\t\trc::wr32(c.mem, c.esi + ptd_tfpecode, fpe_explicitgen);\n", "", 1))),
+    ("_setmbcp", "leaves the last byte of GetCPInfo's lead-byte ranges out", planted_crt(
+        "mbctype.cpp", ("for (; c.eax <= c.edx; ++c.eax)", "for (; c.eax < c.edx; ++c.eax)", 1))),
+    ("getSystemCP", "calls GetACP rather than jumping to it", planted_crt(
+        "mbctype.cpp", ("rc::call_indirect(c, rd32(c, cp == mb_cp_oem ? civ3::imports::GetOEMCP : civ3::imports::GetACP));",
+                        "civ3::call_import(c, cp == mb_cp_oem ? civ3::imports::GetOEMCP : civ3::imports::GetACP);", 1))),
+    ("__crtLCMapStringA", "leaves the try level of its first allocation", planted_crt(
+        "nls.cpp", ("\twr32(c, f - try_level, outside);\n\tif (!rd32(c, wide)) return done(0);",
+                    "\tif (!rd32(c, wide)) return done(0);", 1))),
+    ("__crtCompareStringA", "takes a lone lead byte for greater than an empty string", planted_crt(
+        "nls.cpp", ("return result(lead(s1) ? cstr_equal : cstr_greater_than);", "return result(cstr_greater_than);", 1))),
     ("_unlock_fhandle", "returns 0, not the import's result", """CIV3_CDECL(_unlock_fhandle) {
 	const uint32_t fh = A(0);
 	const uint32_t entries = rc::rd32(c.mem, civ3::globals::__pioinfo + 4 * (static_cast<int32_t>(fh) >> 5));

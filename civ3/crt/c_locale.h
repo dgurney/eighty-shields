@@ -6,7 +6,9 @@
 // CRT's locks and calls __crtLCMapStringA or _isctype. The second runs only
 // when the LC_CTYPE locale handle (__lc_handle[LC_CTYPE]) is not 0 or
 // __mb_cur_max is above 1, and nothing in either exe writes them: setlocale
-// and _setmbcp are not linked. So only the C locale's path is here.
+// is not linked, and _setmbcp, which sets up the code page at startup, fills
+// only the multibyte tables (civ3/crt/mbctype.cpp). So only the C locale's
+// path is here.
 // _isctype's call of __crtGetStringTypeA for ints outside -1 to 255 is not
 // that path, which the game's own calls can take, so it is kept (ctype.cpp).
 //

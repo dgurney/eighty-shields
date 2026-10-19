@@ -9,7 +9,7 @@
 
 // The type of characters as Windows has it (dwInfoType, string, length,
 // types, code page, locale, whether to fail on an error): 0 when it fails.
-CIV3_RECOMPILED(__crtGetStringTypeA);
+CIV3_HAND_WRITTEN(__crtGetStringTypeA);
 
 using namespace civ3::crt;
 

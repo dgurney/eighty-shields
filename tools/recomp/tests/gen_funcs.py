@@ -147,10 +147,13 @@ RELATED_INPUTS = {
 }
 
 
-def entry_problem(fn, ch: Checker) -> str | None:
+def entry_problem(fn, ch: Checker, frame_lea: bool = False) -> str | None:
     """Why the wrapper cannot call `fn`, if it cannot: case labels and
     epilogues of other functions that the code-pointer scan found run on
-    their parent's frame, and some code leaves non-locally."""
+    their parent's frame, and some code leaves non-locally. With
+    `frame_lea`, `lea esp, [ebp+n]` with ebp known (an epilogue of a frame
+    with an exception registration) does not count as loading esp from
+    memory."""
     ch.stack(fn)
     if any(d != 0 for d, _ in ch.ret_deltas.get(fn.entry, ())):
         return "returns through another stack slot"
@@ -165,8 +168,11 @@ def entry_problem(fn, ch: Checker) -> str | None:
             if ins is b.last and b.kind in ("ret", "tail", "tailcc"):
                 break
             i = ins.i
+            frame = frame_lea and ins.mn == "lea" and i.memory_base == ix.Register.EBP and \
+                i.memory_index == ix.Register.NONE and ebp is not None
             if i.op_count == 2 and i.op0_kind == ix.OpKind.REGISTER and i.op0_register == ix.Register.ESP \
-                    and i.op1_kind == ix.OpKind.MEMORY or ins.mn == "pop" and i.op0_register == ix.Register.ESP:
+                    and i.op1_kind == ix.OpKind.MEMORY and not frame or \
+                    ins.mn == "pop" and i.op0_register == ix.Register.ESP:
                 return "loads esp from memory"
             esp, ebp = (None, None) if ch.depths.is_chkstk_call(i) else ch.depths.step(i, ins.mn, esp, ebp)
             if esp is not None and esp > 0:
@@ -204,7 +210,7 @@ def collect(game_dir: str):
     return out
 
 
-def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTES):
+def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTES, frame_lea: bool = False):
     """(lo, bytes, branches{offset: (opcode, target)}, has_x87, globals, entry
     problem or None, tables{offset: [target, ...]}, starts{offset: entries})
     for a copy of a function (one whose code is simple, or with switch
@@ -218,7 +224,8 @@ def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTE
     `relocate(img, instruction, bytes)` gives an instruction's bytes in the
     copy and the initial values of the globals it relocated; by default
     absolute memory operands move to the ABS region. The copy holds the bytes
-    from the function's first to its last, up to `max_bytes`."""
+    from the function's first to its last, up to `max_bytes`. `frame_lea`
+    is entry_problem's."""
     lo = min(fn.blocks)
     hi = max(b.insns[-1].next for b in fn.blocks.values() if b.insns)
     if hi - lo > max_bytes:
@@ -298,7 +305,7 @@ def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTE
             if len(new) != ins.len:
                 return None
             raw[off:off + ins.len] = new
-    return lo, bytes(raw), branches, has_x87, globals_, entry_problem(fn, ch), tables, starts
+    return lo, bytes(raw), branches, has_x87, globals_, entry_problem(fn, ch, frame_lea), tables, starts
 
 
 def label(exe: str, va: int, prefix: str = "G") -> str:

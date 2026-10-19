@@ -236,6 +236,38 @@ str_TZ = { steam = 0x006908f4, gog = 0x00673388, size = 3 }
 gmt_cache = { gog = 0x00ccf408, size = 0x10 }
 dstflag_cache = { gog = 0x00ccf400 }
 
+# The code page tables' (civ3/crt/mbctype.cpp): the code page and whether it
+# has lead bytes (__ismbcodepage), its locale, its __mbulinfo (three dwords
+# of the case map's information), the case map of each byte, whether
+# _setmbcp's code page was Windows' own (fSystemSet), the runtime's table of
+# the East Asian code pages (five entries of the code page, its __mbulinfo
+# and four kinds of lead-byte ranges) and the flags of each kind, and the
+# ctype table itself (EOF's entry first), which _ismbbtype reads directly.
+__mbcodepage = { steam = 0x00cf1dc4, gog = 0x00ccf76c }
+__ismbcodepage = { steam = 0x00cf1ddc, gog = 0x00ccf77c }
+__mblcid = { steam = 0x00cf1fe4, gog = 0x00ccf984 }
+__mbulinfo = { steam = 0x00cf1dd0, gog = 0x00ccf770, size = 0xc }
+_mbcasemap = { steam = 0x00cf1de0, gog = 0x00ccf780, size = 0x100 }
+fSystemSet = { steam = 0x00cf1d7c, gog = 0x00ccf724 }
+__rgcpinfo = { steam = 0x00757918, gog = 0x0073d578, size = 0xf0 }
+__rgctypeflag = { steam = 0x00757910, gog = 0x0073d570, size = 4 }
+_ctype = { steam = 0x00756d08, gog = 0x0073a958, size = 0x202 }
+# The national language support wrappers' (civ3/crt/nls.cpp): which API
+# each found works (0 not known yet, 1 the wide one, 2 the ANSI one), the
+# empty strings they ask with, wide and ANSI, and the scope tables of their
+# __try blocks.
+lcmap_use = { steam = 0x00cf1b0c, gog = 0x00ccf4b4 }
+stringtype_use = { steam = 0x00cf1c2c, gog = 0x00ccf5d4 }
+comparestring_use = { steam = 0x00cf1dbc, gog = 0x00ccf764 }
+wide_empty = { steam = 0x006904a4, gog = 0x00672f6c, size = 2 }
+ansi_empty = { steam = 0x00764ba8, gog = 0x0074a808, size = 1 }
+lcmap_scopetable = { steam = 0x006904a8, gog = 0x00672f70, size = 0xc }
+stringtype_scopetable = { steam = 0x006908a8, gog = 0x00673320, size = 0xc }
+comparestring_scopetable = { steam = 0x00690a78, gog = 0x00673510, size = 0xc }
+# The environment main was given, which _putenv copies before its first
+# change (civ3/crt/environ.cpp).
+__initenv = { steam = 0x00cf1a2c, gog = 0x00ccf3c8 }
+
 # PKWARE's Data Compression Library's tables (civ3/dcl/dcl.cpp,
 # docs/re/dcl.md): the CRC-32 table, and implode's and explode's copies of
 # the codes: the distances' high bits (their codes' lengths and the codes),
@@ -329,7 +361,9 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "FlushFileBuffers", "SetFileAttributesA", "CreateDirectoryA", "MoveFileA", "FindFirstFileA",
             "FindNextFileA", "FindClose", "FileTimeToLocalFileTime", "FileTimeToSystemTime",
             "GetTimeZoneInformation", "GetFileSize", "ExitProcess", "TerminateProcess", "GetCurrentProcess",
-            "LoadLibraryA", "DeleteCriticalSection"]
+            "LoadLibraryA", "DeleteCriticalSection", "GetACP", "GetOEMCP",
+            "GetCPInfo", "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "CompareStringA",
+            "CompareStringW", "MultiByteToWideChar", "SetEnvironmentVariableA"]
 user32 = ["MessageBoxA"]
 
 # Only GOG's exe imports these, for its time().
@@ -1612,6 +1646,135 @@ globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:stri
 thread = { 0x50 = "xcpt-table", 0x54 = "int32", 0x58 = "int32" }
 frame = true
 
+# The code page tables, set up at startup for the ANSI code page that
+# Windows reports (civ3/crt/mbctype.cpp), and the wrappers of Windows'
+# national language support (civ3/crt/nls.cpp).
+[_ismbblead]
+steam = 0x006732b2
+gog = 0x00655202
+args = ["char"]
+globals = { _mbctype = "table:0x41:int32" }
+frame = true
+
+[_ismbbtype]
+steam = 0x006732c3
+gog = 0x00655213
+args = ["char", "int32", "char"]
+globals = { _mbctype = "table:0x41:int32", _ctype = "image" }
+frame = true
+
+[getSystemCP]
+steam = 0x006734a1
+gog = 0x006553f1
+args = ["code-page"]
+globals = { __lc_codepage = "code-page" }
+frame = true
+
+[CPtoLCID]
+steam = 0x006734eb
+gog = 0x0065543b
+args = ["code-page"]
+frame = true
+
+[setSBCS]
+steam = 0x0067351e
+gog = 0x0065546e
+frame = true
+
+[setSBUpLow]
+steam = 0x00673547
+gog = 0x00655497
+globals = { __mbcodepage = "code-page", __mblcid = "int32", _mbctype = "table:0x41:int32", lcmap_use = "enum:3", stringtype_use = "enum:3", __lc_codepage = "code-page", __lc_handle = "image" }
+frame = true
+
+[_setmbcp]
+steam = 0x006732f4
+gog = 0x00655244
+args = ["code-page"]
+globals = { __mbcodepage = "code-page", __lc_codepage = "code-page", lcmap_use = "enum:3", stringtype_use = "enum:3", __rgcpinfo = "image", __rgctypeflag = "image", __lc_handle = "image", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+frame = true
+
+[__initmbctable]
+steam = 0x006736cc
+gog = 0x0065561c
+globals = { __mbctype_initialized = "enum:2", __mbcodepage = "code-page", __lc_codepage = "code-page", lcmap_use = "enum:3", stringtype_use = "enum:3", __rgcpinfo = "image", __rgctypeflag = "image", __lc_handle = "image", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+frame = true
+
+[__crtLCMapStringA]
+steam = 0x0066e45c
+gog = 0x00650100
+args = ["int32", "int32", "string", "cch", "buffer:0x800", "cch", "code-page", "enum:2"]
+globals = { lcmap_use = "enum:3", __lc_codepage = "code-page" }
+frame = true
+
+[__crtGetStringTypeA]
+steam = 0x00671939
+gog = 0x006536e9
+args = ["int32", "string", "cch", "buffer:0x800", "code-page", "int32", "enum:2"]
+globals = { stringtype_use = "enum:3", __lc_codepage = "code-page", __lc_handle = "image" }
+frame = true
+
+[__crtCompareStringA]
+steam = 0x00674380
+gog = 0x00656200
+args = ["int32", "int32", "string", "cch", "similar-string", "cch", "code-page"]
+globals = { comparestring_use = "enum:3", __lc_codepage = "code-page" }
+frame = true
+
+[strncnt]
+steam = 0x006745fd
+gog = 0x00650324
+args = ["string", "cch"]
+frame = true
+
+[_mbsnbicoll]
+steam = 0x00674272
+gog = 0x006560f2
+args = ["string", "similar-string", "count"]
+globals = { __mbcodepage = "code-page", __mblcid = "int32", comparestring_use = "enum:3", __lc_codepage = "code-page" }
+frame = true
+
+[_mbschr]
+steam = 0x0067486e
+gog = 0x006566c3
+args = ["string", "mbchar"]
+globals = { __ismbcodepage = "enum:2", _mbctype = "table:0x41:int32", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+frame = true
+
+# The environment setters, which nothing in the game reaches
+# (civ3/crt/environ.cpp).
+[__wtomb_environ]
+steam = 0x006742b1
+gog = 0x00656131
+globals = { _environ = "environ", __initenv = "initenv", _wenviron = "wenviron", __ismbcodepage = "enum:2", _mbctype = "table:0x41:int32", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer", __mbcodepage = "code-page", __mblcid = "int32", comparestring_use = "enum:3", __lc_codepage = "code-page" }
+frame = true
+
+[__crtsetenv]
+steam = 0x00674628
+gog = 0x0065647d
+args = ["env-option", "enum:2"]
+globals = { _environ = "environ", __initenv = "initenv", _wenviron = "wenviron", __ismbcodepage = "enum:2", _mbctype = "table:0x41:int32", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer", __mbcodepage = "code-page", __mblcid = "int32", comparestring_use = "enum:3", __lc_codepage = "code-page" }
+frame = true
+
+[findenv]
+steam = 0x006747af
+gog = 0x00656604
+args = ["env-option", "enum:8"]
+globals = { _environ = "environ", __mbcodepage = "code-page", __mblcid = "int32", comparestring_use = "enum:3", __lc_codepage = "code-page" }
+frame = true
+
+[copy_environ]
+steam = 0x00674807
+gog = 0x0065665c
+args = ["environ"]
+frame = true
+
+[_strdup]
+steam = 0x00674905
+gog = 0x0065675a
+args = ["string-or-null"]
+frame = true
+
 # Game code.
 
 # Clamps a signed value to [low, high]; low where high < low.
@@ -1951,17 +2114,6 @@ steam = 0x0066daf5
 gog = 0x0064f6f0
 recompiled = true
 
-# The code page tables and the lead-byte test.
-[__initmbctable]
-steam = 0x006736cc
-gog = 0x0065561c
-recompiled = true
-
-[_ismbblead]
-steam = 0x006732b2
-gog = 0x00655202
-recompiled = true
-
 # The heap, WinMain, and the SEH handler of the runtime's __try blocks.
 [_heap_init]
 steam = 0x0066cec0
@@ -1983,28 +2135,9 @@ steam = 0x0066b004
 gog = 0x0064c94b
 recompiled = true
 
-# The type of characters, which _isctype asks of Windows.
-[__crtGetStringTypeA]
-steam = 0x00671939
-gog = 0x006536e9
-recompiled = true
-
 [realloc]
 steam = 0x00669e0b
 gog = 0x0064b4fa
-recompiled = true
-
-# The time zone's: the locale's case-insensitive comparison of getenv, and
-# the conversion of the wide environment to environ, which getenv makes when
-# there is only the wide one.
-[_mbsnbicoll]
-steam = 0x00674272
-gog = 0x006560f2
-recompiled = true
-
-[__wtomb_environ]
-steam = 0x006742b1
-gog = 0x00656131
 recompiled = true
 
 # The game's temporary string (temp_str): appending a newline to a string,

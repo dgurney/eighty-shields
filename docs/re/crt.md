@@ -13,7 +13,10 @@ and the file system, directory search and time functions (`fileops.cpp` and
 (more of `string.cpp`, `ctype.cpp` and `convert.cpp`, issue #32); the
 helpers the compiler calls on its own (`helpers.cpp`, issue #40); and the
 end: `exit`, the atexit table and the runtime errors (`onexit.cpp`,
-`exit.cpp`, `message.cpp` and `signal.cpp`, issue #41). Everything is read from the code of both releases;
+`exit.cpp`, `message.cpp` and `signal.cpp`, issue #41); and the code
+pages, the wrappers of Windows' national language support and the
+environment setters (`mbctype.cpp`, `nls.cpp` and `environ.cpp`, issue
+#46). Everything is read from the code of both releases;
 the two have the same code for all of them (`recomp.match`), at other
 addresses, but for `cvtdate` (below).
 
@@ -72,7 +75,8 @@ code page conversions.
 Nothing in either exe writes `__lc_handle`, `__mb_cur_max` or `_pctype`:
 every instruction that names them reads them (the `lea` of `__lc_handle`
 in `_stricmp` and `_strnicmp` too, which only compares `[eax+8]`), no data
-holds their addresses, and `setlocale` and `_setmbcp` are not linked. The
+holds their addresses, and `setlocale` is not linked (`_setmbcp` is, but it
+sets up only the multibyte tables, below). The
 image has the handles 0, `__mb_cur_max` 1 and `_pctype` pointing into the
 C locale's table, so the game always runs the C locale's path. The
 hand-written functions implement only that path; the tester keeps the
@@ -592,9 +596,9 @@ buffer of 0x200 bytes.
 | `clock`, `time`, `_strlwr` | none | 0x0064ce5f, 0x0064ced7, 0x0064d0c1 |
 
 `clock`, `time` and `_strlwr` are GOG's only: its GameSpy code calls them.
-`_tzset_lk` calls `atol`, and `_getenv_lk` calls `_mbsnbicoll`, which
-compares with the locale's CompareString, and `__wtomb_environ` when there
-is only the wide environment; those stay recompiled. The time zone's
+`_tzset_lk` calls `atol`, and `_getenv_lk` calls
+`_mbsnbicoll`, which compares with the locale's CompareString, and
+`__wtomb_environ` when there is only the wide environment (below). The time zone's
 globals are `_timezone`, `_daylight`, `_dstbias` and `_tzname` (Steam
 0x007577b0 to 0x0075783c, GOG 0x0073d418 to 0x0073d4a4), and the cached
 transitions `dststart` and `dstend` ({tm_year, day of the year,
@@ -871,3 +875,121 @@ handler is reset to SIG_DFL (for SIGFPE every floating-point entry of the
 thread's table) and called; for the exceptions with the thread's exception
 pointers cleared around the call, and for SIGFPE with the FPE code set to
 `_FPE_EXPLICITGEN` (0x8c), which the handler gets as its second argument.
+
+## Code pages, national language support and the environment
+
+| Function | Steam | GOG |
+|---|---|---|
+| `__initmbctable` (in `__xi`) / `_setmbcp` | 0x006736cc / 0x006732f4 | 0x0065561c / 0x00655244 |
+| `getSystemCP` / `CPtoLCID` | 0x006734a1 / 0x006734eb | 0x006553f1 / 0x0065543b |
+| `setSBCS` / `setSBUpLow` | 0x0067351e / 0x00673547 | 0x0065546e / 0x00655497 |
+| `_ismbblead` / `_ismbbtype` | 0x006732b2 / 0x006732c3 | 0x00655202 / 0x00655213 |
+| `__crtLCMapStringA`, `__crtGetStringTypeA`, `__crtCompareStringA` | 0x0066e45c, 0x00671939, 0x00674380 | 0x00650100, 0x006536e9, 0x00656200 |
+| `strncnt` | 0x006745fd | 0x00650324 |
+| `_mbsnbicoll` / `_mbschr` | 0x00674272 / 0x0067486e | 0x006560f2 / 0x006566c3 |
+| `__wtomb_environ` / `__crtsetenv` | 0x006742b1 / 0x00674628 | 0x00656131 / 0x0065647d |
+| `findenv` / `copy_environ` / `_strdup` | 0x006747af / 0x00674807 / 0x00674905 | 0x00656604 / 0x0065665c / 0x0065675a |
+
+| Global | Steam | GOG |
+|---|---|---|
+| `__mbcodepage` / `__ismbcodepage` / `__mblcid` | 0x00cf1dc4 / 0x00cf1ddc / 0x00cf1fe4 | 0x00ccf76c / 0x00ccf77c / 0x00ccf984 |
+| `__mbulinfo[3]` / `_mbcasemap[256]` / `_mbctype[257]` | 0x00cf1dd0 / 0x00cf1de0 / 0x00cf1ee0 | 0x00ccf770 / 0x00ccf780 / 0x00ccf880 |
+| `fSystemSet` / `__mbctype_initialized` | 0x00cf1d7c / 0x00cf3150 | 0x00ccf724 / 0x00cd0af8 |
+| `__rgctypeflag[4]` / `__rgcpinfo[5]` | 0x00757910 / 0x00757918 | 0x0073d570 / 0x0073d578 |
+| which API works: LCMapString's, GetStringType's, CompareString's | 0x00cf1b0c, 0x00cf1c2c, 0x00cf1dbc | 0x00ccf4b4, 0x00ccf5d4, 0x00ccf764 |
+| `_environ` / `__initenv` / `_wenviron` | 0x00cf1a28 / 0x00cf1a2c / 0x00cf1a30 | 0x00ccf3c4 / 0x00ccf3c8 / 0x00ccf3cc |
+
+All of them run at startup or inside other functions of the runtime; none
+is called from game code.
+
+### The code page tables
+
+The runtime's initialiser `__initmbctable` calls `_setmbcp(_MB_CP_ANSI)`
+once. `getSystemCP` turns `_MB_CP_OEM` (-2) and `_MB_CP_ANSI` (-3) into
+GetOEMCP's or GetACP's code page, by a tail jump to the import, and
+`_MB_CP_LOCALE` (-4) into `__lc_codepage`, setting `fSystemSet` for those
+three. `_setmbcp`, under the lock `_MB_CP_LOCK` (0x19), then:
+
+- does nothing for the code page it has (0);
+- for 0 sets up a single-byte one (`setSBCS`: no flags, code page and
+  locale 0);
+- for a code page of its own table `__rgcpinfo` (932, 936, 949, 950, 1361),
+  ORs into `_mbctype` the flags of `__rgctypeflag` (1, 2, 4, 8) over each
+  of the entry's four kinds of byte ranges (4 is `_M1`, a lead byte, 8 `_M2`,
+  a trail byte), copies its `__mbulinfo`, and sets `__ismbcodepage`;
+- for any other asks GetCPInfo: with MaxCharSize 1 it has no lead bytes;
+  above 1 its LeadByte ranges get `_M1` and every byte from 1 to 0xFE `_M2`;
+  `__mbulinfo` is cleared and the locale is `CPtoLCID`'s (0x411, 0x804,
+  0x412 and 0x404 for the four East Asian code pages, else 0);
+- when GetCPInfo fails it falls back to the single-byte tables if the code
+  page was Windows' own, else returns -1.
+
+Then `setSBUpLow` gives each byte its case: where GetCPInfo knows the code
+page, `__crtGetStringTypeA` classifies the 256 bytes (lead bytes replaced by
+spaces, and byte 0 too) and `__crtLCMapStringA` maps them to lower and upper
+case: an upper-case byte gets `_SBUP` (0x10) and its lower case in
+`_mbcasemap`, a lower-case one `_SBLOW` (0x20) and its upper case; otherwise
+it does the same for ASCII. `_setmbcp` writes the code page into its own
+argument slot. Under the HLE GetACP gives 1252 and GetCPInfo a single-byte
+code page, so `_mbctype` gets no lead bytes and the game's multibyte
+functions take their single-byte paths. `setSBUpLow`'s locals are 0x514
+bytes of the startup stack.
+
+`_ismbblead(c)` is `_ismbbtype(c, 0, _M1)`: 1 if `_mbctype` gives the low
+byte of c a flag of the byte mask, or the ctype table (read at its address,
+not through `_pctype`) a class of the other mask, else 0. `_mbschr` is
+`strchr` without lead bytes; with them it compares c with each character,
+a double-byte one as `lead << 8 | trail`, and a lead byte before the
+terminator gives null. `_mbsnbicoll(s1, s2, n)` is
+`__crtCompareStringA(__mblcid, NORM_IGNORECASE, s1, n, s2, n,
+__mbcodepage) - 2`, 0 for n 0, and `INT_MAX` when the comparison fails.
+
+### The national language support wrappers
+
+`__crtLCMapStringA`, `__crtGetStringTypeA` and `__crtCompareStringA` each
+probe once whether the wide API works (LCMapStringW, GetStringTypeW and
+CompareStringW of an empty string), else whether the ANSI one does, and
+remember the answer in a global of their own (1 the wide one, 2 the ANSI
+one; a failure of both is asked again next time). With the ANSI API they
+pass their arguments on (GetStringTypeA with the locale's `__lc_handle`
+for an lcid of 0). With the wide one they convert with MultiByteToWideChar
+in the code page (`__lc_codepage` for 0) into buffers that `_alloca` makes
+on the stack, asking the sizes with `MB_ERR_INVALID_CHARS` where bError is
+set (CompareString always) and converting without it, and:
+
+- `__crtLCMapStringA` maps, and converts the result back with
+  WideCharToMultiByte (`WC_COMPOSITECHECK | WC_SEPCHARS`); a sort key
+  (`LCMAP_SORTKEY`), being bytes, is mapped into the destination directly,
+  0 if it does not fit;
+- `__crtGetStringTypeA` clears its buffer with `memset` first;
+- `__crtCompareStringA` compares an empty string itself (counts of 0, after
+  `strncnt`): with another empty one it is equal, against two bytes or more
+  it is less or greater, and against a single byte equal when that byte is
+  a lead byte of the code page (by GetCPInfo's ranges), else less or
+  greater. A count of -1 against 0 goes to CompareStringW.
+
+Positive counts go through `strncnt` (the bytes before the terminator, at
+most n), whose result is written back into the count's argument slot; the
+code page's slot gets `__lc_codepage` where it was 0. Each `_alloca` is in
+a `__try` whose `__except` makes the buffer null; it runs only on a stack
+overflow, which guest exceptions cannot report, so the hand-written
+functions leave it out (`docs/ARCHITECTURE.md`, "Hand-written functions")
+but keep the exception registration in the frame and write the try level
+around each allocation as the original does.
+
+### The environment setters
+
+`__wtomb_environ` converts each of `_wenviron`'s strings to the OEM code
+page in a heap block and gives it to `__crtsetenv(option, 0)`. `__crtsetenv`
+(`_putenv`'s work) finds the name before the '=' with `_mbschr`; with
+nothing after the '=' it removes the variable (frees it and moves the later
+entries down, then shrinks environ with `realloc`), otherwise it replaces it
+or appends it (environ keeps the option itself). The first change copies
+environ if it is still `__initenv` (`copy_environ`, with `_strdup`). With
+primary set it also calls SetEnvironmentVariableA, from a copy cut at its
+'='. `findenv` gives the index of the variable or minus the number of
+variables, comparing names with `_mbsnbicoll`.
+
+None of this runs in the game: `getenv` converts the wide environment only
+when there is no environ but a `_wenviron`, which only a program with a
+wide `main` has, and nothing calls `_putenv`.

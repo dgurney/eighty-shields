@@ -192,7 +192,10 @@ control word, an import called with another lock or its result dropped
 EINVAL, a text-mode read that keeps the CR of a CR LF, the end of a file
 taken for an error, an append that seeks to the start, SEEK_END refused,
 a southern zone's winter taken for daylight time, leap days counted from
-1900, a search that keeps FILE_ATTRIBUTE_NORMAL, a CRC-32 inverted before,
+1900, a search that keeps FILE_ATTRIBUTE_NORMAL, a code page's lead-byte
+ranges without their last byte, GetACP called rather than jumped to, a try
+level left after an allocation, a lone lead byte taken for greater than an
+empty string, a CRC-32 inverted before,
 repetitions extended only from 12 bytes, data that ends right after the
 end code refused, a frame with ebp where the bit reader saves edi
 (the DCL's, with its edge cases only), a DELTA_FLC count of -128 that
@@ -338,8 +341,13 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   function pointers (the C runtime's initialisers' and terminators', and
   its atexit table of none to more than 32 entries), whose callbacks the
   call log tells apart so that their order shows, signals and their
-  actions, and the runtime errors' table with the strings it points to;
-  the list is in
+  actions, and the runtime errors' table with the strings it points to, code pages
+  (the pseudo ones of `_setmbcp`, those the C runtime knows, single-byte
+  ones and double-byte ones it asks GetCPInfo about), string counts that
+  can be -1, characters of a string (also double-byte ones), `_putenv`
+  options that add, replace or remove a variable or have no name, wide
+  environments, and the environment main was given, environ's own or
+  another; the list is in
   `gen_overrides.py`): the first states of each test go through the edge
   cases, the others are random. States in which the original traps
   (#DE on a zero divisor) must trap the same way. A copy holds a
@@ -354,15 +362,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   register first) and the game functions of `gen_overrides.STUBS`, by entry
   per release (the C runtime's `calloc`, `malloc`, `realloc` (a new block,
   nothing copied) and `free`, whose heap is set up at startup,
-  `_heap_init`, `_amsg_exit`, `__initmbctable`, which
-  needs Windows' code pages, the conversions of locales other than C,
-  which allocate on the stack (the character types, which `_isctype` asks
-  for ints beyond a byte in the C locale too, are what the queue of results
-  gives), the locale's comparison `__crtCompareStringA`, whose stub
-  compares ASCII letters without case (getenv's question whether a name is
-  TZ), `__wtomb_environ`, which needs Windows' code pages, `_msize`, whose
-  heap the stubs' is not, WinMain, which
-  is the game, and `exit`, `_exit` and
+  `_heap_init`, `_amsg_exit`, `_msize`, whose heap the stubs' is not,
+  WinMain, which is the game, and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return, as do those of ExitProcess and of
@@ -384,10 +385,22 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   and its STARTUPINFO, `GetStartupInfoA`'s, with handles from a parent C
   runtime half the time (the edge states go through numbers of handles up
   to beyond 0x800, each with no allocation failing or the first, second or
-  third). The slot is either empty, so that the C runtime allocates the
-  thread's data block on the first call, or holds a block, whose fields an
-  entry's `thread` can set like arguments. In some states an allocation or
-  `TlsSetValue` fails, so that the runtime's error paths run.
+  third), and its ANSI and OEM code pages, `GetACP`'s and `GetOEMCP`'s
+  (the edge states go through Windows' own, the C runtime's East Asian
+  ones and others of one byte and two). The national language functions'
+  stubs work on the strings as Windows' do where the C runtime sees it,
+  and fail when the queue's next result is 0: GetCPInfo gives the lead
+  bytes of the double-byte code pages, MultiByteToWideChar,
+  LCMapStringA and LCMapStringW convert and copy as many units as fit
+  (a count of -1 counts the terminator; with no room they give the size),
+  GetStringTypeA and GetStringTypeW classify each unit by its low two bits,
+  and CompareStringA and CompareStringW compare without ASCII case; the
+  environment setters' WideCharToMultiByte converts too (elsewhere it gives
+  the queue's result). The slot is either empty, so that the C runtime
+  allocates the thread's data block on the first call, or holds a block,
+  whose fields an entry's `thread` can set like arguments. In some states
+  an allocation or `TlsSetValue` fails, so that the runtime's error paths
+  run.
 
   The copies' references to game data are relocated into the ABS region,
   a global at A to ABS + (A & 0xFFFF): absolute memory operands, tables
@@ -444,8 +457,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   also those before the table's address and after entries that are not
   targets, for jumps that index back from a table's end or never take its
   first entry, as `memcpy`'s do); the lifter gets the jumps' targets from
-  the copy, as the game's build gets them from the metadata. Other
+  the copy, as the game's build gets them from the metadata. A tail jump
+  to an import (`jmp [slot]`, `getSystemCP`'s) reaches its stub, and other
   indirect jumps (tail jumps through pointers) are refused.
+  A copy may restore esp from ebp with `lea esp, [ebp-n]`, the epilogue of
+  a frame with an exception registration (the C runtime's `__try` blocks,
+  whose `__except` blocks the copies never enter).
 
   The C runtime's file functions run over an in-memory file system
   (`files.py`), guest memory that the stubs of the Win32 file functions
