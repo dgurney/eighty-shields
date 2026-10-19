@@ -534,6 +534,11 @@ class OverridesList(unittest.TestCase):
         with self.assertRaisesRegex(RecompileError, "frame = 1, not true or false"):
             self.load("[f]\nsteam = 0x401000\nframe = 1\n")
 
+    def test_precision(self):
+        self.assertEqual(self.load("[f]\nsteam = 0x401000\n")[0x401000].precision, (53,))
+        self.assertEqual(self.load("[f]\nsteam = 0x401000\nreturns = \"st0\"\nprecision = [24, 64]\n")[0x401000],
+                         Override("f", 0x401000, (), "st0", precision=(24, 64)))
+
     def test_recompiled(self):
         self.assertEqual(self.load("[_getptd]\nsteam = 0x401000\nrecompiled = true\n"),
                          {0x401000: Override("_getptd", 0x401000, (), "eax", True)})
@@ -541,7 +546,10 @@ class OverridesList(unittest.TestCase):
     def test_errors(self):
         for text, error in [("[00401000]\nsteam = 1\n", "not a C identifier"),
                             ("[f]\nsteam = 1\nsize = 4\n", "unknown keys size"),
-                            ("[f]\nsteam = 1\nreturns = \"st0\"\n", "returns 'st0'"),
+                            ("[f]\nsteam = 1\nreturns = \"st1\"\n", "returns 'st1'"),
+                            ("[f]\nsteam = 1\nprecision = [32]\n", r"precision = \[32\], not a list"),
+                            ("[f]\nsteam = 1\nprecision = []\n", r"precision = \[\], not a list"),
+                            ("[f]\nsteam = 1\nprecision = [24, 24]\n", "not a list of distinct"),
                             ("[f]\nsteam = 1\nrecompiled = 1\n", "recompiled = 1, not true or false"),
                             ("[f]\nsteam = 1\nrecompiled = true\nargs = []\n", "unknown keys args"),
                             ("[f]\nsteam = 1\n[g]\nsteam = 1\n", r"\[g\] and \[f\] are both 00000001")]:
@@ -763,6 +771,28 @@ class TesterOverrides(unittest.TestCase):
             f(rng, st, index)
             values.append(int.from_bytes(dict(st.writes)[arg_addr(1)], "little"))
         self.assertEqual(values, [0, 1, 2, 3, M32, 0x10000, 0x10001, 0x10002])
+
+    def test_random_states(self):
+        # ecx points to the generator's state; the edge states go through
+        # every pair of edge state and limit, among them those whose next
+        # step gives each edge result.
+        import random
+        from .gen_overrides import (LIMIT_EDGES, M32, RANDOM_INCREMENT, RANDOM_MULTIPLIER, RANDOM_STATE_EDGES,
+                                    arg_addr, make_args)
+        from .harness import ECX, State
+        f, enumerated = make_args(self.kinds("ecx=random-state", "limit"))
+        self.assertEqual(enumerated, len(RANDOM_STATE_EDGES) * len(LIMIT_EDGES))
+        rng = random.Random(4)
+        pairs = set()
+        for index in range(enumerated):
+            st = State(seed=0, regs=[0] * 8, eflags=0)
+            f(rng, st, index)
+            writes = dict(st.writes)
+            state = int.from_bytes(writes[st.regs[ECX]], "little")
+            pairs.add((state, int.from_bytes(writes[arg_addr(1)], "little")))
+        self.assertEqual(pairs, {(s, n) for s in RANDOM_STATE_EDGES for n in LIMIT_EDGES})
+        steps = {((s * RANDOM_MULTIPLIER + RANDOM_INCREMENT & M32) >> 16) & 0x7FFF for s in RANDOM_STATE_EDGES}
+        self.assertLessEqual({0, 1, 0x4001, 0x7FFF}, steps)
 
     def test_array_states(self):
         # last-element points to the array's last element (or the one before

@@ -213,10 +213,15 @@ CIV3_CDECL(strlen) { return std::strlen(civ3::ptr(c, A(0))); }        // result 
 CIV3_STDCALL64(_alldiv, 4) { ... A64(0) ... A64(2) ...; }              // pops 4 dwords, result in edx:eax
 CIV3_CDECL64(_atoi64) { ... }                                           // result in edx:eax, caller pops
 CIV3_REGISTERS(_allshl) { ... c.eax, c.edx, c.ecx ...; }               // registers in and out
+CIV3_THISCALL(random_int, 1) { ... c.ecx ... A(0) ...; }               // this in ecx, pops 1 dword
+CIV3_THISCALL_ST0(random_step, 0) { ...; return fraction; }             // result pushed on the x87 stack
 ```
 
 The body sees `c` at the call, with the return address at esp; the
-wrapper sets the result and pops what the original's `ret` pops.
+wrapper sets the result and pops what the original's `ret` pops. A result
+in ST(0) is pushed onto the x87 model's stack, rounded by the body as the
+original's arithmetic rounds it, under the guest's precision control
+(`rc::fprec`, or the model's own operations such as `rc::farith`).
 Hand-written code reads guest memory through `c.mem` (`civ3::ptr`,
 `civ3::addr`) and includes nothing but `rc/guest.h`, because it also runs
 in the tester, which has guest memory of its own and no HLE. A divide error
@@ -405,6 +410,18 @@ golden master's benchmark is single player, so it only sees state 0; the
 `overrides` suite gives the global all seven states and values outside
 them. Most callers reach two of the predicates through one-`jmp` functions,
 which keep their recompiled tail call.
+
+The game's own random number generator (`civ3/game/random.cpp`,
+`docs/re/rand.md`) is the first thiscall game code and the first with an
+x87 result: its step pushes a fraction on the x87 stack, and `rand_int`
+multiplies it by the limit with the model's `fmul`, which rounds the
+product to the guest's precision control, then truncates it with the
+recompiled `_ftol`. Steam's functions are compiled without optimisation
+and GOG's with it, so they keep different frames and leave different
+scratch registers: the code keeps each release's (`civ3::enter_frame` for
+Steam's, `if constexpr (civ3::release_is_gog)`). Its tests run under 24-,
+53- and 64-bit precision (`precision` in `overrides.toml`); the game
+itself runs under 53 bits.
 
 ### Typed views of game structures
 

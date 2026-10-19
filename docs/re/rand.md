@@ -136,7 +136,13 @@ rand_int(lim) = (int)(step * (lim & 0xFFFF))                 (__ftol: 0 to lim -
 ```
 
 Steam computes the quotient with `fild qword` and `fdiv 32768.0`, GOG with
-`fild dword` and `fmul 3.0517578125e-05`: the same value. Steam has 259 calls
+`fild dword` and `fmul 3.0517578125e-05`: the same value. The product of the
+step and the limit has up to 31 significant bits: under 53-bit precision,
+the game's, it is exact, while 24-bit precision would round it and could
+carry a value just below an integer up to it (a step of 0x4001 / 32768 times
+0xFFFE is 32768.99994, which rounds to 32769). They are hand-written
+(`civ3/game/random.cpp`): Steam's are compiled without optimisation and
+GOG's with it, and each release's frames and scratch registers are kept. Steam has 259 calls
 to `rand_int` (171 of them on the game's instance) and 105 to the step,
 GOG 258 and 103. The game's instance draws for combat, barbarians, the AI's
 decisions, cities, units, pollution, global warming and volcanoes. Other

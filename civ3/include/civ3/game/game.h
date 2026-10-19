@@ -5,6 +5,7 @@
 #pragma once
 
 #include "civ3/engine/dataio.h"
+#include "civ3/game/random.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -37,7 +38,7 @@ struct GameLayout {
 	int32_t city_count;                // 0x038, CITY
 	int32_t colony_count;              // 0x03c, CLNY
 	uint8_t pad2[0x05c - 0x040];
-	uint32_t random_state;             // 0x05c, the game's random number generator's
+	embed<Random> random;              // 0x05c, the game's random number generator
 	uint8_t pad3[0x148 - 0x060];
 	int32_t airbase_count;             // 0x148, AIBS
 	int32_t victory_location_count;    // 0x14c, VLOC
@@ -57,7 +58,7 @@ static_assert(offsetof(GameLayout, flags) == 0x024);
 static_assert(offsetof(GameLayout, unit_count) == 0x034);
 static_assert(offsetof(GameLayout, city_count) == 0x038);
 static_assert(offsetof(GameLayout, colony_count) == 0x03c);
-static_assert(offsetof(GameLayout, random_state) == 0x05c);
+static_assert(offsetof(GameLayout, random) == 0x05c);
 static_assert(offsetof(GameLayout, airbase_count) == 0x148);
 static_assert(offsetof(GameLayout, victory_location_count) == 0x14c);
 static_assert(offsetof(GameLayout, radar_tower_count) == 0x150);
@@ -71,11 +72,11 @@ static_assert(sizeof(GameLayout) <= 0x518);
 struct Game : View<Game, GameLayout> {
 	using View::View;
 	CIV3_FIELD(io) CIV3_FIELD(save_nonce) CIV3_FIELD(flags) CIV3_FIELD(unit_count) CIV3_FIELD(city_count)
-	CIV3_FIELD(colony_count) CIV3_FIELD(random_state) CIV3_FIELD(airbase_count)
+	CIV3_FIELD(colony_count) CIV3_FIELD(random) CIV3_FIELD(airbase_count)
 	CIV3_FIELD(victory_location_count) CIV3_FIELD(radar_tower_count) CIV3_FIELD(outpost_count)
 	CIV3_FIELD(play_time) CIV3_FIELD(record_version) CIV3_FIELD(date) CIV3_FIELD(ticks_at_save)
 
-	// flags: loading a saved game keeps its random_state, where otherwise the
+	// flags: loading a saved game keeps its random state, where otherwise the
 	// generator is seeded from timeGetTime.
 	static constexpr uint32_t keep_random_state = 1u << 8;
 	// The GAME record's version that the game writes.

@@ -148,11 +148,11 @@ and the players at `+0x848` and `+0x840`). The layout declares it up to
 |---|---|---|---|
 | `io` | 0x000 | DataIO | "GAME"; its record is `set_block(+0x1c, +0x368, 4)`, 0x350 bytes (major 0x15 on; before, `(+0x1c, +0x339, 1)`, and before 0x12 a short record is padded with zeros) |
 | `save_nonce` | 0x01c | int32 | `rand() % 1024`, set as each save starts and by nothing else; 299 in the benchmark |
-| `flags` | 0x024 | uint32 | bit 8: loading keeps the saved `random_state`, where otherwise the generator is seeded from `timeGetTime()` (`docs/re/rand.md`); from 0x00a75374 at a new game (0x0055923e) |
+| `flags` | 0x024 | uint32 | bit 8: loading keeps the saved `random` state, where otherwise the generator is seeded from `timeGetTime()` (`docs/re/rand.md`); from 0x00a75374 at a new game (0x0055923e) |
 | `unit_count` | 0x034 | int32 | the UNIT records ("Reading %d units"; 1107 in the benchmark) |
 | `city_count` | 0x038 | int32 | the CITY records (280) |
 | `colony_count` | 0x03c | int32 | the CLNY records |
-| `random_state` | 0x05c | uint32 | the game's random number generator (`docs/re/rand.md`), in the record; 0 from the constructor |
+| `random` | 0x05c | Random | the game's random number generator, a dword of state (`docs/re/rand.md`, `civ3/include/civ3/game/random.h`), in the record; 0 from the constructor |
 | `airbase_count`, `victory_location_count`, `radar_tower_count`, `outpost_count` | 0x148 to 0x154 | int32 | the AIBS, VLOC, RADT and OUTP records; the read zeroes 0x148 and 0x14c first |
 | `play_time` | 0x270 | uint32 | the game's play time in ms, added to as each save starts |
 | `record_version` | 0x33c | int32 | the GAME record's format: 5 as written, zeroed before a read. Its dates are from 2 on, PLGI from 3, `+0x36c` from 4 and `+0x4e8` from 5 |
@@ -177,7 +177,7 @@ The GAME record in a file, from the benchmark (record version 5):
 | File offset | Bytes | What |
 |---|---|---|
 | 0x22bb | 8 | "GAME", 0x350 |
-| 0x22c3 | 0x350 | `Game+0x1c` to `+0x36b`: `random_state` is at 0x2303 |
+| 0x22c3 | 0x350 | `Game+0x1c` to `+0x36b`: `random` is at 0x2303 |
 | 0x2613 | | the arrays: int32[`+0x140`] from `+0x4f0`, int32[techs] `+0x4f4`, int32[improvements] `+0x4f8`, uint8[improvements] `+0x4fc`, int32[improvements] `+0x500` and `+0x504`, int32[unit types] `+0x508` and `+0x50c`, int32[techs] `+0x510`, by the scenario's counts (0x8b4, 0x878, 0x8a8; before major 0x11 the unit types are 0x874's for a BIQ version below 3.0) |
 | 0x31b2 | 0x5c | DATE (`+0x370`); a record of version 1 is read with the vtable's slot 5 |
 | 0x320e, 0x321a | 0xc, 0x10 | PLGI: 4 bytes from `PLGI+0x1c`, then 8 from `+0x20` |

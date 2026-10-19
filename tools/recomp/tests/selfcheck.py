@@ -386,6 +386,30 @@ QSORT = """CIV3_CDECL(qsort) {
 	return eax;
 }"""
 
+# random_int, with its mask of the limit and its multiplication planted.
+RANDOM_INT = """#include "civ3/view.h"
+CIV3_HAND_WRITTEN(random_step);
+CIV3_RECOMPILED(_ftol);
+CIV3_THISCALL(random_int, 1) {{
+	const uint32_t limit = A(0) & {mask};
+	if constexpr (civ3::release_is_gog) {{
+		civ3::call(c, civ3_random_step, {{}}, civ3::entries::random_int + 0x5);
+		rc::wr32(c.mem, c.esp + 4, limit);
+		{multiply}
+		civ3::call(c, civ3__ftol, {{}}, civ3::entries::random_int + 0x1d);
+		return c.eax;
+	}}
+	const uint32_t frame = civ3::enter_frame(c, 0x50);
+	rc::wr32(c.mem, frame - 4, c.ecx);
+	rc::wr32(c.mem, frame - 8, limit);
+	rc::wrf64(c.mem, frame - 0x10, limit);
+	civ3::call(c, civ3_random_step, {{}}, civ3::entries::random_int + 0x25);
+	{multiply}
+	civ3::call(c, civ3__ftol, {{}}, civ3::entries::random_int + 0x2d);
+	civ3::leave_frame(c);
+	return c.eax;
+}}"""
+
 # Hand-written functions with a planted bug each (civ3/include/civ3/override.h).
 PLANTED_OVERRIDES = [
     ("strncpy", "pads one byte too few", """CIV3_CDECL(strncpy) {
@@ -893,6 +917,30 @@ CIV3_CDECL(_cinit) {
 	const uint32_t entries = rc::rd32(c.mem, civ3::globals::__pioinfo + 4 * (static_cast<int32_t>(A(0)) >> 5));
 	return civ3::call_import(c, civ3::imports::LeaveCriticalSection, {entries + 0xC});
 }"""),
+    ("random_step", "takes the bits from the state before the step", """#include "civ3/view.h"
+CIV3_THISCALL_ST0(random_step, 0) {
+	const uint32_t self = c.ecx, old = rc::rd32(c.mem, self);
+	rc::wr32(c.mem, self, old * 0x41C64E6Du + 0x3039u);
+	const uint32_t bits = old >> 16 & 0x7FFF;
+	if constexpr (civ3::release_is_gog) {
+		rc::wr32(c.mem, c.esp - 4, bits);
+		c.eax = rc::rd32(c.mem, self);
+		c.ecx = bits;
+		return bits * 0x1p-15;
+	}
+	const uint32_t frame = civ3::enter_frame(c, 0x4c);
+	rc::wr32(c.mem, frame - 4, self);
+	rc::wr32(c.mem, frame - 0xc, bits);
+	rc::wr32(c.mem, frame - 8, 0);
+	civ3::leave_frame(c);
+	c.eax = c.edx = self;
+	c.ecx = bits;
+	return bits * 0x1p-15;
+}"""),
+    ("random_int", "multiplies in double precision whatever the precision control", RANDOM_INT.format(
+        mask="0xFFFF", multiply="FST(0) = FST(0) * limit;")),
+    ("random_int", "uses the limit's high word too", RANDOM_INT.format(
+        mask="0xFFFFFFFF", multiply="rc::farith(c, 0, limit, '*', false);")),
     ("_unlock_fhandle", "returns 0, not the import's result", """CIV3_CDECL(_unlock_fhandle) {
 	const uint32_t fh = A(0);
 	const uint32_t entries = rc::rd32(c.mem, civ3::globals::__pioinfo + 4 * (static_cast<int32_t>(fh) >> 5));
@@ -943,8 +991,10 @@ def check_override_bugs(b: Build) -> int:
         funcs = b.lift(code_bin, snippets, resolve(hand_written, snippets), resolve(named, snippets))
         res = parse(b.run(b.compile(code_bin, funcs, planted=[src], names_header=header), tests, 4, 1))[3]
         for name, bug, _ in planted:
-            hand, ref = [t for t in tests if t.group == f"override {name}"]
-            got = (res[hand.tid][1], res[ref.tid][1])
+            # The failing states of the hand-written and the recompiled
+            # function's tests, of every precision control.
+            got = [sum(res[t.tid][1] for t in tests if t.group == f"override {name}" and
+                       t.desc.startswith("recompiled") == ref) for ref in (False, True)]
             bad += report(got[0] > 0 and got[1] == 0, f"overrides suite, {name} {bug}",
                           f"failing states: hand-written {got[0]}, recompiled {got[1]}")
     return bad

@@ -358,7 +358,7 @@ void game_views() {
 	CHECK_EQ(sh.guid()[15].addr, kSave + 0x1d);
 
 	Game g(m, 0x10000);
-	g.random_state() = 0x881934d4;
+	g.random().state() = 0x881934d4;
 	CHECK_EQ(rc::rd32(m, 0x10000 + 0x5c), 0x881934d4u);
 	CHECK_EQ(g.date().io().fourcc().addr, 0x10000u + 0x370 + 8);
 	CHECK(g.flags().addr == 0x10000 + 0x24);

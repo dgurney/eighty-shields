@@ -171,8 +171,10 @@ another ecx on return, swapped rounding modes, 64-bit precision, x87
 condition codes not set, x87 exception flags not cleared, OS handle 0 taken
 for a handle, the blanks after the program's name kept, a host strlen's ecx
 and edx, an action table searched past its end, constructors run before
-the C initialisers, the start time's dwords swapped, and in the test-only
-overrides a callback called with another argument or twice, a virtual
+the C initialisers, the start time's dwords swapped, a random step that
+takes the bits from the state before it, random numbers multiplied
+whatever the precision control or of the limit's high word too, and in the
+test-only overrides a callback called with another argument or twice, a virtual
 method called with another `this`, a COM method with its arguments
 swapped, another global read, an import called with another lock, and an
 import's result dropped) while their recompiled originals pass, and the
@@ -243,7 +245,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   compiled from `civ3/` into the driver, and its recompiled original, each
   against the original's bytes under Unicorn, in two tests from the same
   states. Compared is what the calling convention makes visible: eax (edx
-  for 64-bit results), esp after the return, the callee-saved registers and
+  for 64-bit results, the x87 stack for ST(0) results), esp after the return, the callee-saved registers and
   memory, but not the called function's dead frame below the esp it returns
   with (spec line `B`), nor ecx, edx otherwise or the flags. An entry with
   `frame = true` keeps the original's frame and scratch registers
@@ -256,8 +258,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   too; where the original clears the exception flags (`fnclex` in
   `_fpmath`), the states start with some of them set and they are compared
   as well (the model does not set them, so they are not compared
-  elsewhere). There are no demand pages, so a read past the end of the
-  data region faults, as one into unmapped memory would in the game.
+  elsewhere). The states start with 53-bit precision, Windows', and an
+  entry's `precision` can list others (24 and 64 bits), with a pair of
+  tests for each: the game's random numbers, whose product of the step and
+  the limit 24-bit precision rounds. There are no demand pages, so a read
+  past the end of the data region faults, as one into unmapped memory
+  would in the game.
   Arguments come from the kinds each entry lists (strings, also of 16-bit
   units, and buffers at every alignment and ending at the last dword of the
   data region, strings that differ only in case or in a byte between the
@@ -269,7 +275,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   digit or space in the low byte, arrays of elements of any size, sorted,
   reversed, all equal or laid out for qsort's pivot, and pointers to their
   elements, command lines, environment blocks, exception codes and action
-  tables, null pointers; the list is in `gen_overrides.py`): the first
+  tables, the game's random number generator with states whose next step
+  gives its edge results and limits around 16 bits, null pointers; the
+  list is in `gen_overrides.py`): the first
   states of each test go through the edge cases, the others are random.
   States in which the original traps (#DE on a zero divisor) must trap the
   same way. A recompiled function that hand-written code calls

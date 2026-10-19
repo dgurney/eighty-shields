@@ -26,8 +26,10 @@ from dataclasses import dataclass, field
 from .cfg import Program, RecompileError
 
 # Results visible to the caller besides esp and the callee-saved registers:
-# eax, or edx:eax for 64-bit results.
-RETURNS = ("eax", "edx:eax")
+# eax, edx:eax for 64-bit results, or the x87 stack's top.
+RETURNS = ("eax", "edx:eax", "st0")
+# The x87 precision controls the tester's states can start with, in bits.
+PRECISIONS = (24, 53, 64)
 RELEASES = ("steam", "gog")
 # Tables of overrides.toml that are not functions.
 RESERVED = ("globals", "imports")
@@ -51,6 +53,8 @@ class Override:
     # Whether the tester compares the frame the function leaves below its
     # esp, but for return addresses (civ3::push in override.h).
     frame: bool = False
+    # The x87 precision controls the tester's states start with, a test each.
+    precision: tuple[int, ...] = (53,)
 
 
 @dataclass(frozen=True)
@@ -144,7 +148,8 @@ def load(path: str, release: str) -> dict[int, Override]:
             raise RecompileError(f"{path}: [{name}] has recompiled = {recompiled!r}, not true or false")
         # A recompiled function is not called by the tester.
         unknown = set(spec) - {*RELEASES, "recompiled"} - (set() if recompiled else
-                                                           {"args", "returns", "globals", "thread", "frame"})
+                                                           {"args", "returns", "globals", "thread", "frame",
+                                                            "precision"})
         if unknown:
             raise RecompileError(f"{path}: [{name}] has unknown keys {', '.join(sorted(unknown))}")
         frame = spec.get("frame", False)
@@ -153,6 +158,11 @@ def load(path: str, release: str) -> dict[int, Override]:
         returns = spec.get("returns", "eax")
         if returns not in RETURNS:
             raise RecompileError(f"{path}: [{name}] returns {returns!r}, not one of {', '.join(RETURNS)}")
+        precision = spec.get("precision", [53])
+        if not isinstance(precision, list) or not precision or not set(precision) <= set(PRECISIONS) or \
+                len(set(precision)) != len(precision):
+            raise RecompileError(f"{path}: [{name}] has precision = {precision!r}, not a list of distinct "
+                                 f"precision controls of {', '.join(map(str, PRECISIONS))} bits")
         sets = spec.get("globals", {})
         if not isinstance(sets, dict) or not all(isinstance(k, str) for k in sets.values()):
             raise RecompileError(f"{path}: [{name}] has globals = {sets!r}, not a table of kinds")
@@ -180,7 +190,7 @@ def load(path: str, release: str) -> dict[int, Override]:
         if entry in out:
             raise RecompileError(f"{path}: [{name}] and [{out[entry].name}] are both {entry:08x}")
         out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled, tuple(sets.items()),
-                              tuple(thread), frame)
+                              tuple(thread), frame, tuple(precision))
     return out
 
 

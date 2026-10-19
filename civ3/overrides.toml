@@ -7,9 +7,13 @@
 #   args        how the tester's overrides suite calls it
 #               (tools/recomp/tests/gen_overrides.py): the stack arguments in
 #               order, and register arguments as "<register>=<kind>"
-#   returns     "eax" (the default) or "edx:eax"; the tester compares these,
-#               esp and the callee-saved registers, but not ecx, edx (unless
-#               `frame`) and the flags otherwise
+#   returns     "eax" (the default), "edx:eax" or "st0" (the x87 stack's
+#               top, which the tester compares where the code uses the x87);
+#               the tester compares these, esp and the callee-saved
+#               registers, but not ecx, edx (unless `frame`) and the flags
+#               otherwise
+#   precision   the x87 precision controls the tester's states start with,
+#               of 24, 53 (the default, Windows') and 64 bits, a test each
 #   globals     the named globals the tester sets in its states, as
 #               { <global> = "<kind>" }, with the kinds of args, in order;
 #               "<global>+<offset>" sets a dword in one
@@ -550,7 +554,38 @@ steam = 0x0047e9c0
 gog = 0x0047b540
 globals = { multiplayer_state = "enum:7" }
 
+# The game's own random number generator (docs/re/rand.md). Steam's are
+# compiled without optimisation and GOG's with it; GOG's compiler inlined the
+# constructor. The tests run under each precision control, which rounds
+# random_int's product.
+[random_init]
+steam = 0x00626480
+args = ["ecx=pointer"]
+frame = true
+
+[random_step]
+steam = 0x006263f0
+gog = 0x0060ba80
+args = ["ecx=random-state"]
+returns = "st0"
+precision = [24, 53, 64]
+frame = true
+
+[random_int]
+steam = 0x00626440
+gog = 0x0060bab0
+args = ["ecx=random-state", "limit"]
+precision = [24, 53, 64]
+frame = true
+
 # Recompiled functions that hand-written ones call.
+
+# The float-to-integer conversion of every cast, which truncates ST(0) and
+# pops it, result in edx:eax.
+[_ftol]
+steam = 0x00668a3c
+gog = 0x0064a230
+recompiled = true
 
 # The conversion functions of printf and scanf, which _fpmath installs.
 [_cfltcvt_init]

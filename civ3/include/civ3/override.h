@@ -77,6 +77,27 @@ inline uint32_t pop(rc::Cpu& c) {
 // argument slot, as the callee left it (callees may write their arguments).
 inline void pop_ecx(rc::Cpu& c) { c.ecx = rc::rd32(c.mem, c.esp - 4); }
 
+// The frame of a function MSVC compiled without optimisation, as the game's
+// random number generator is in Steam's release: `push ebp; mov ebp, esp;
+// sub esp, locals; push ebx; push esi; push edi`. Returns ebp, below which
+// the locals are; the callees see it in ebp, as they push it.
+inline uint32_t enter_frame(rc::Cpu& c, uint32_t locals) {
+	push(c, c.ebp);
+	c.ebp = c.esp;
+	c.esp -= locals;
+	push(c, c.ebx);
+	push(c, c.esi);
+	push(c, c.edi);
+	return c.ebp;
+}
+// Its epilogue, `pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp`. The
+// saved registers hold what the function left in them, as its callees keep
+// them.
+inline void leave_frame(rc::Cpu& c) {
+	c.esp = c.ebp;
+	c.ebp = pop(c);
+}
+
 namespace detail {
 
 // Pushes `args` right to left and a return address, as the original's `call`
@@ -187,6 +208,29 @@ inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uin
 
 // cdecl, result in edx:eax: the caller pops the arguments.
 #define CIV3_CDECL64(name) CIV3_STDCALL64(name, 0)
+
+// thiscall, result in eax: `this` in ecx, and the wrapper pops `nargs` stack
+// dwords (`ret 4 * nargs`).
+#define CIV3_THISCALL(name, nargs)                                \
+	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c);         \
+	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
+		const uint32_t r_ = CIV3_CAT(impl_, name)(c);             \
+		c.eax = r_;                                               \
+		c.esp += 4 + 4 * (nargs);                                 \
+	}                                                             \
+	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c)
+
+// thiscall, result in ST(0): the wrapper pushes the value the body returns
+// onto the x87 model's stack, which the body has rounded as the original's
+// arithmetic would (rc::fprec). eax is what the body leaves in it.
+#define CIV3_THISCALL_ST0(name, nargs)                            \
+	static double CIV3_CAT(impl_, name)(::rc::Cpu & c);           \
+	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {       \
+		const double r_ = CIV3_CAT(impl_, name)(c);               \
+		::rc::fpush(c, r_);                                       \
+		c.esp += 4 + 4 * (nargs);                                 \
+	}                                                             \
+	static double CIV3_CAT(impl_, name)(::rc::Cpu & c)
 
 // Arguments and results in registers: the body reads and sets c's registers
 // itself, and the wrapper pops only the return address.

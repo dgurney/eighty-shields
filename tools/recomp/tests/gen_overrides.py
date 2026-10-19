@@ -45,6 +45,11 @@ order and register arguments as "<register>=<kind>":
 - string-or-null: a string, or 0 in some states;
 - int32: a 32-bit value;
 - radix: a radix of _itoa's, from 2 to 36;
+- random-state: the address of the game's random number generator, a dword
+  of state, which among the edge cases is 0, 0xFFFFFFFF or one whose next
+  step gives 0, 1, 0x4001 or 0x7FFF;
+- limit: rand_int's limit, small mostly, with 0x7FFF, 0xFFFE, 0xFFFF,
+  0x10000 and values with the high word set among the edge cases;
 - base: a base of strtoul's, mostly 0, 10 or 16, also invalid ones;
 - index: a small index, from 0 to 0x7FF;
 - enum:<n>: a value from 0 to n - 1 (n up to 256), or now and then one
@@ -142,6 +147,10 @@ with another handle, or an allocation of another size, fails the state.
 Callbacks, and the stubs that need to, return the next value of a queue of
 results, which wraps around.
 
+Where the code uses the x87, an entry's `precision` lists the precision
+controls its states start with (53 bits, Windows', by default): it gets a
+pair of tests for each, from the same states otherwise.
+
 Test-only overrides (tests/overrides/overrides.toml, sources beside it) are
 tested like civ3/'s, but built into the tester only: they exercise parts of
 the mechanism that no hand-written game function uses yet. A function with
@@ -194,10 +203,20 @@ BASE_EDGES = [10, 16, 0, 8, 2, 36, 1, 37, M32]
 CHAR_LOW_BYTES = b"AZaz09 "
 CHAR_EDGES = list(range(0x100)) + [0x100, M32] + [high | b for high in (0x100, 0xFFFFFF00, 0x80000000)
                                                    for b in CHAR_LOW_BYTES]
+# The game's random number generator (docs/re/rand.md): the step, and states
+# whose next step gives each of its edge results, 0, 1, 0x4001 and 0x7FFF
+# (with and without the state's top bit), with 0 and 0xFFFFFFFF.
+RANDOM_MULTIPLIER, RANDOM_INCREMENT = 0x41C64E6D, 0x3039
+RANDOM_STATE_EDGES = [0, M32] + [(n - RANDOM_INCREMENT) * pow(RANDOM_MULTIPLIER, -1, 1 << 32) & M32
+                                 for n in (0x00000000, 0x80010000, 0x40010000, 0x7FFF0000, 0xFFFFFFFF)]
+# rand_int's limits: of its low word only, so 0x10000 is 0; 0xFFFE with the
+# step's 0x4001 gives a product just below 32769, which 24-bit precision
+# rounds up to it.
+LIMIT_EDGES = [0, 1, 2, 0x7FFF, 0x8000, 0xFFFE, 0xFFFF, 0x10000, 0x10001, 0x80000000, M32]
 NUMERIC = {"int32": INT32_EDGES, "index": INDEX_EDGES, "int64": INT64_EDGES, "divisor64": DIVISOR64_EDGES,
            "shift64": SHIFT64_EDGES, "elements": ELEMENTS_EDGES, "last-element": ELEMENTS_EDGES,
            "element-size": ELEMENT_SIZE_EDGES, "radix": list(range(2, 37)), "base": BASE_EDGES,
-           "char": CHAR_EDGES}
+           "char": CHAR_EDGES, "random-state": RANDOM_STATE_EDGES, "limit": LIMIT_EDGES}
 # Numbers that strtoul and atoi read: the limits of 32 and 64 bits, signed
 # and unsigned, from both sides, prefixes and signs without digits, octal
 # digits that are not, and white space.
@@ -236,6 +255,8 @@ X87_CONDITIONS = 0x4500
 # with some of them set.
 X87_EXCEPTIONS = 0x003F
 X87_CLEARS = (ix.Mnemonic.FNCLEX, ix.Mnemonic.FNINIT)
+# The precision control field of the control word, by precision in bits.
+PRECISION_CONTROL = {24: 0, 53: 2, 64: 3}
 
 # The stubs' thread, in the first bytes of the data region, below every
 # placement (Layout): its one TLS slot (whatever the index), last error and
@@ -733,6 +754,12 @@ def numeric(rng: random.Random, k: Kind) -> int:
             if r < 0.9 else rng.getrandbits(32)
     if k.base == "xcpt-code":
         return rng.choice(XCPT_CODES) if rng.random() < 0.75 else rng.getrandbits(32)
+    if k.base == "random-state":
+        return rng.getrandbits(32)
+    if k.base == "limit":
+        r = rng.random()
+        return rng.randrange(1, 100) if r < 0.4 else rng.randrange(0x10000) if r < 0.75 else \
+            rng.choice(LIMIT_EDGES) if r < 0.85 else rng.getrandbits(32)
     if k.base in ("elements", "last-element"):
         return rng.randrange(10) if rng.random() < 0.3 else rng.randrange(10, 160)
     if k.base == "radix":
@@ -989,6 +1016,12 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 else:
                     null = index % 2 == 1 if edge else rng.random() < 0.25
                 vals[j] = dword(rng, st, lay, k, guests, null)
+        for j, (_, k) in enumerate(args):
+            if k.base == "random-state":
+                # The generator, whose state is its one dword.
+                a = lay.place(4, 0)
+                st.write(a, vals[j].to_bytes(4, "little"))
+                vals[j] = a
         count = next((vals[j] for j, (_, k) in enumerate(args) if k.base == "count"), 0)
         # The number of the array's elements: an argument's (elements, or
         # last-element until the array is placed), or the tester's own.
@@ -1433,18 +1466,26 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None):
         dead = (STACK, ESP0 - T.ESP_SHIFT + 4 + popped(prog.functions[va]))
         # ecx and edx are scratch, but what a function that keeps its frame
         # leaves in them can reach memory too (override.h, civ3::push).
-        gpr = {} if ov.frame else {ECX: 0} | ({} if ov.returns == "edx:eax" else {EDX: 0})
+        gpr = {} if ov.frame else {ECX: 0} | ({} if ov.returns == "edx:eax" else {EDX: 0}) | \
+            ({EAX: 0} if ov.returns == "st0" else {})
+        if not has_x87 and (ov.returns == "st0" or ov.precision != (53,)):
+            raise ValueError(f"{path}: [{ov.name}] returns its result or sets a precision for the x87, which "
+                             "its code does not use")
         opts = OPT_FUNC | OPT_NO_DEMAND | (OPT_X87 | OPT_NAN_ANY | OPT_FP_FILL if has_x87 else 0)
-        for who, target, extra in ((f"civ3_{ov.name}", own, [own] + deps), ("recompiled", copies[va], deps)):
-            ret = f"R_{target.name}"
+        # A test for each precision control, from the same states otherwise.
+        for (who, target, extra), bits in [(t, p) for t in ((f"civ3_{ov.name}", own, [own] + deps),
+                                                            ("recompiled", copies[va], deps))
+                                           for p in ov.precision]:
+            ret = f"R_{target.name}" + (f"_{bits}" if len(ov.precision) > 1 else "")
             snip = Snippet(["popfd"] + T.save_esp(True) + [f"call {target.name}", f"{ret}:"] + T.restore_esp(True)
                            + ["ret"])
             snip.deps = extra
             # As in gen_funcs: a few registers may be in use on entry, and C1
             # starts clear (QEMU's compares leave it alone).
-            x87 = x87_state(0, 3, c1=False, exceptions=clears) if has_x87 else None
+            x87 = x87_state(0, 3, c1=False, exceptions=clears, pc=PRECISION_CONTROL[bits]) if has_x87 else None
             gen = StateGen([globals_init(init), import_slots(slots)], x87=x87, df=False, indexed=[args])
-            tests.append(Test(snip, "overrides", f"override {ov.name}", f"{who} against {EXE}:{va:08x}", gen,
+            desc = f"{who} against {EXE}:{va:08x}" + (f" at {bits}-bit precision" if len(ov.precision) > 1 else "")
+            tests.append(Test(snip, "overrides", f"override {ov.name}", desc, gen,
                               gpr_masks=dict(gpr), opts=opts, nstates=enumerated + RANDOM_STATES, ret_label=ret,
                               functions=tuple((EXE, f) for f in copied), state_key=f"overrides:{ov.name}",
                               dead=dead, frame=ov.frame,
