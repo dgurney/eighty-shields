@@ -116,6 +116,27 @@ _nhandle = { steam = 0x00cf2100, gog = 0x00ccfaa0 }
 _iob = { steam = 0x00757138, gog = 0x0073cdd0, size = 0x280 }
 __piob = { steam = 0x00cf2104, gog = 0x00ccfaa4 }
 _nstream = { steam = 0x00cf3120, gog = 0x00cd0ac0 }
+# _dosmaperr's table of Win32 errors and their errno values, 45 entries
+# of {oserr, errno}.
+errtable = { steam = 0x007573e0, gog = 0x0073d080, size = 0x168 }
+# The kind of program, which the runtime's startup sets: 1 a console
+# program, whose standard handles _set_osfhnd and _free_osfhnd set in
+# Windows too, 2 a GUI one, as the game is.
+__app_type = { steam = 0x00756cb4, gog = 0x0073a944 }
+# The ioinfo entry of handles that have none (__badioinfo: no OS handle,
+# FTEXT), which _osfile_safe reads for a stream's handle of -1; how many
+# streams have been given a buffer or opened (_cflush), which exit's flush
+# looks at; the buffers _stbuf lends stdout and stderr (_stdbuf[2]); and the
+# commit flag new streams start with (_commode: 0 or _IOCOMMIT).
+__badioinfo = { steam = 0x007573b8, gog = 0x0073d050, size = 0x24 }
+_cflush = { steam = 0x00cf1b14, gog = 0x00ccf4bc }
+_stdbuf = { steam = 0x00cf1b18, gog = 0x00ccf4c0, size = 8 }
+_commode = { steam = 0x00cf1d78, gog = 0x00ccf720 }
+# The default file mode for _open and fopen without O_TEXT or O_BINARY
+# (_O_TEXT 0x4000 or _O_BINARY 0x8000; anything but _O_BINARY is text),
+# and the umask that a new file's permissions are masked with.
+_fmode = { steam = 0x00cf1db0, gog = 0x00ccf758 }
+_umaskval = { steam = 0x00cf1a08, gog = 0x00ccf3a4 }
 # The exception actions: the number of entries of _XcptActTab, and its
 # floating-point ones.
 _XcptActTabCount = { steam = 0x007576e4, gog = 0x0073d384 }
@@ -180,7 +201,9 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "GetModuleHandleA", "GetProcAddress", "InitializeCriticalSection", "LeaveCriticalSection", "SetLastError",
             "TlsAlloc", "TlsGetValue", "TlsSetValue", "WideCharToMultiByte", "GetSystemTimeAsFileTime",
             "GetStartupInfoA", "GetFileType", "GetStdHandle", "SetHandleCount", "UnhandledExceptionFilter",
-            "GetVersion", "GetCommandLineA", "RaiseException"]
+            "GetVersion", "GetCommandLineA", "RaiseException", "SetStdHandle", "CloseHandle", "CreateFileA",
+            "ReadFile", "WriteFile", "SetFilePointer", "SetEndOfFile", "DeleteFileA",
+            "GetFileAttributesA"]
 user32 = ["MessageBoxA"]
 
 # The statically linked C runtime (MSVC 6).
@@ -741,6 +764,285 @@ gog = 0x0064c9f0
 globals = { _FPinit = "callback-or-null:cdecl0", __xi_a = "table:6:callback-or-null:cdecl0", __xc_a = "table:0xf5:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", __mbctype_initialized = "enum:2", f_use_env = "enum:3" }
 frame = true
 
+# errno, the low-level I/O handle table and the locks of handles and
+# streams (civ3/crt/osfhandle.cpp).
+
+[_errno]
+steam = 0x0066fbae
+gog = 0x00651db0
+frame = true
+
+[__doserrno]
+steam = 0x0066fbb7
+gog = 0x00651db9
+frame = true
+
+[_dosmaperr]
+steam = 0x0066fb3b
+gog = 0x00651d3d
+args = ["dos-error"]
+globals = { errtable = "image" }
+frame = true
+
+[_get_osfhandle]
+steam = 0x006701af
+gog = 0x006523b1
+args = ["fh"]
+frame = true
+
+[_set_osfhnd]
+steam = 0x006700b4
+gog = 0x006522b6
+args = ["fh", "int32"]
+globals = { __app_type = "enum:3" }
+frame = true
+
+[_free_osfhnd]
+steam = 0x00670130
+gog = 0x00652332
+args = ["fh"]
+globals = { __app_type = "enum:3" }
+frame = true
+
+[_alloc_osfhnd]
+steam = 0x0066ff91
+gog = 0x00652193
+globals = { __pioinfo = "stdio-world" }
+frame = true
+
+[_lock_fhandle]
+steam = 0x006701f1
+gog = 0x006523f3
+args = ["fh-in-table"]
+frame = true
+
+[_unlock_fhandle]
+steam = 0x00670250
+gog = 0x00652452
+args = ["fh-in-table"]
+frame = true
+
+[_isatty]
+steam = 0x006727d3
+gog = 0x00654725
+args = ["fh"]
+frame = true
+
+[_lock_file]
+steam = 0x0066f2d0
+gog = 0x00651194
+args = ["stream"]
+frame = true
+
+[_unlock_file]
+steam = 0x0066f322
+gog = 0x006511e6
+args = ["stream"]
+frame = true
+
+[_lock_file2]
+steam = 0x0066f2ff
+gog = 0x006511c3
+args = ["stream-index", "stream"]
+frame = true
+
+[_unlock_file2]
+steam = 0x0066f351
+gog = 0x00651215
+args = ["stream-index", "stream"]
+frame = true
+
+[_getstream]
+steam = 0x0066fa73
+gog = 0x00651c75
+globals = { __pioinfo = "stdio-world" }
+frame = true
+
+# Low-level I/O on handles (civ3/crt/lowio.cpp). errno and _doserrno are
+# fields 8 and 0xC of the thread's data block. The _lk functions take
+# handles of the table only (their callers checked them, or _alloc_osfhnd
+# made them): they index __pioinfo without a check.
+
+[_close]
+steam = 0x0066f608
+gog = 0x006514cc
+args = ["fh"]
+thread = { 8 = "int32", 0xC = "int32" }
+frame = true
+
+[_close_lk]
+steam = 0x0066f665
+gog = 0x00651529
+args = ["fh-in-table"]
+thread = { 8 = "int32", 0xC = "int32" }
+frame = true
+
+[_lseek]
+steam = 0x0066f374
+gog = 0x00651238
+args = ["fh", "file-offset", "seek-origin"]
+thread = { 8 = "int32", 0xC = "int32" }
+frame = true
+
+[_lseek_lk]
+steam = 0x0066f3d9
+gog = 0x0065129d
+args = ["fh", "file-offset", "seek-origin"]
+thread = { 8 = "int32", 0xC = "int32" }
+frame = true
+
+[_read]
+steam = 0x0066fd53
+gog = 0x00651f55
+args = ["fh", "io-buffer", "io-count"]
+thread = { 8 = "int32", 0xC = "int32" }
+frame = true
+
+[_read_lk]
+steam = 0x0066fdb8
+gog = 0x00651fba
+args = ["fh-in-table", "io-buffer", "io-count"]
+thread = { 8 = "int32", 0xC = "int32" }
+frame = true
+
+[_write]
+steam = 0x0066f713
+gog = 0x006515d7
+args = ["fh", "io-buffer", "io-count"]
+thread = { 8 = "int32", 0xC = "int32" }
+frame = true
+
+[_write_lk]
+steam = 0x0066f778
+gog = 0x0065163c
+args = ["fh-in-table", "io-buffer", "io-count"]
+thread = { 8 = "int32", 0xC = "int32" }
+frame = true
+
+[_sopen]
+steam = 0x00672fe0
+gog = 0x00654f30
+args = ["path", "oflag", "shflag", "pmode"]
+globals = { _fmode = "file-mode", _umaskval = "pmode" }
+thread = { 8 = "int32", 0xC = "int32" }
+frame = true
+
+[_chsize_lk]
+steam = 0x0067414d
+gog = 0x00655fcd
+args = ["fh-in-table", "file-offset"]
+thread = { 8 = "int32", 0xC = "int32" }
+frame = true
+
+[_setmode_lk]
+steam = 0x0067431f
+gog = 0x0065619f
+args = ["fh-in-table", "file-mode"]
+thread = { 8 = "int32" }
+frame = true
+
+# The stream API: opening, closing, reading, writing and seeking streams,
+# and deleting and testing files. errno and _doserrno (fields 8 and 0xc of
+# the thread's data block) start with values that a write shows.
+
+[fopen]
+steam = 0x006698bf
+gog = 0x0064b09f
+args = ["path", "fopen-mode"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_fsopen]
+steam = 0x0066988e
+gog = 0x0064b06e
+args = ["path", "fopen-mode", "shflag"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[fclose]
+steam = 0x006696d8
+gog = 0x0064aeb8
+args = ["stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_fclose_lk]
+steam = 0x00669709
+gog = 0x0064aee9
+args = ["stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[fread]
+steam = 0x00669cf4
+gog = 0x0064b3e3
+args = ["io-buffer", "io-size", "io-elements", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_fread_lk]
+steam = 0x00669d23
+gog = 0x0064b412
+args = ["io-buffer", "io-size", "io-elements", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[fwrite]
+steam = 0x00669755
+gog = 0x0064af35
+args = ["io-buffer", "io-size", "io-elements", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_fwrite_lk]
+steam = 0x00669784
+gog = 0x0064af64
+args = ["io-buffer", "io-size", "io-elements", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[fseek]
+steam = 0x0066ab4b
+gog = 0x0064c47b
+args = ["stream", "file-offset", "seek-origin"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_fseek_lk]
+steam = 0x0066ab77
+gog = 0x0064c4a7
+args = ["stream", "file-offset", "seek-origin"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[ftell]
+steam = 0x0066a9c8
+gog = 0x0064c2f8
+args = ["stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_ftell_lk]
+steam = 0x0066a9ea
+gog = 0x0064c31a
+args = ["stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[remove]
+steam = 0x006698d2
+gog = 0x0064b0b2
+args = ["path"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_access]
+steam = 0x0066a565
+gog = 0x0064be95
+args = ["path", "access-mode"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
 # Game code.
 
 # Clamps a signed value to [low, high]; low where high < low.
@@ -873,6 +1175,68 @@ steam = 0x00607b70
 args = ["string", "string"]
 frame = true
 
+# Stream buffering (civ3/crt/stdbuf.cpp).
+
+[_getbuf]
+steam = 0x0067278f
+gog = 0x006546e1
+args = ["stream"]
+globals = { _cflush = "int32" }
+frame = true
+
+[_freebuf]
+steam = 0x0066f6e8
+gog = 0x006515ac
+args = ["stream"]
+frame = true
+
+[_flush]
+steam = 0x0066ac61
+gog = 0x0064c591
+args = ["stream"]
+frame = true
+
+[_filbuf]
+steam = 0x0066fc77
+gog = 0x00651e79
+args = ["stream"]
+globals = { _cflush = "int32", __badioinfo = "image" }
+frame = true
+
+[_flsbuf]
+steam = 0x0066db3a
+gog = 0x0064f7de
+args = ["char", "stream"]
+globals = { _cflush = "int32", __badioinfo = "image" }
+frame = true
+
+[_stbuf]
+steam = 0x0066fbc0
+gog = 0x00651dc2
+args = ["stream"]
+globals = { _cflush = "int32", _stdbuf = "table:2:pointer-or-null" }
+frame = true
+
+[_ftbuf]
+steam = 0x0066fc4d
+gog = 0x00651e4f
+args = ["int32", "stream"]
+frame = true
+
+[_ungetc_lk]
+steam = 0x00672ef1
+gog = 0x00654e41
+args = ["char", "stream"]
+globals = { _cflush = "int32" }
+frame = true
+
+[_openfile]
+steam = 0x0066f903
+gog = 0x00651b05
+args = ["path", "fopen-mode", "shflag", "stream"]
+globals = { _cflush = "int32", _commode = "int32" }
+frame = true
+
 # Recompiled functions that hand-written ones call.
 
 # The conversion functions of printf and scanf, which _fpmath installs.
@@ -957,11 +1321,6 @@ steam = 0x0066b1b1
 gog = 0x0064caf8
 recompiled = true
 
-[_errno]
-steam = 0x0066fbae
-gog = 0x00651db0
-recompiled = true
-
 [xtoa]
 steam = 0x0066b004
 gog = 0x0064c94b
@@ -1000,4 +1359,11 @@ recompiled = true
 
 [temp_str_append_int]
 steam = 0x00607b90
+recompiled = true
+
+# The C runtime's stack probe: it touches each page of a large frame in turn
+# (eax bytes) and returns with esp below it.
+[_chkstk]
+steam = 0x00669020
+gog = 0x0064a800
 recompiled = true

@@ -15,9 +15,6 @@ dplay_peer = { steam = 0x009d24e0, gog = 0x009afd70 }
 # game releases before the peer.
 dplay_other = { steam = 0x009d24dc, gog = 0x009afd6c }
 
-[imports]
-kernel32 = ["LeaveCriticalSection"]
-
 # Calls the new handler, if there is one, with the size that failed to
 # allocate: a global holding a cdecl function pointer.
 [_callnewh]
@@ -25,13 +22,6 @@ steam = 0x0066dada
 gog = 0x0064f6d5
 args = ["int32"]
 globals = { _pnhHeap = "callback-or-null:cdecl1" }
-
-# Leaves the critical section of a low-level I/O handle: a table global and
-# an import.
-[_unlock_fhandle]
-steam = 0x00670250
-gog = 0x00652452
-args = ["index"]
 
 # Cancels the peer's pending connect: a COM call, stdcall through the vtable
 # of the object a global holds. The other object is set too, so that a read

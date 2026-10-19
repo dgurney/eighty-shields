@@ -13,24 +13,6 @@ CIV3_CDECL(_callnewh) {
 
 namespace {
 
-// The low-level I/O handles are in blocks of 32 ioinfo entries of 0x24
-// bytes, with the entry's critical section at 0xC.
-constexpr uint32_t ioinfo_size = 0x24, ioinfo_lock = 0xC;
-
-} // namespace
-
-// Returns what LeaveCriticalSection leaves in eax, as the original does. The
-// handle's block index is an arithmetic shift, as in the original (`sar`).
-CIV3_CDECL(_unlock_fhandle) {
-	const uint32_t fh = A(0);
-	const uint32_t block = static_cast<uint32_t>(static_cast<int32_t>(fh) >> 5);
-	const uint32_t entries = rc::rd32(c.mem, civ3::globals::__pioinfo + 4 * block);
-	return civ3::call_import(c, civ3::imports::LeaveCriticalSection,
-	                         {entries + (fh & 31) * ioinfo_size + ioinfo_lock});
-}
-
-namespace {
-
 constexpr uint32_t cancel_async_operation = 0x14; // IDirectPlay8Peer's vtable
 constexpr uint32_t dpncancel_connect = 1;
 

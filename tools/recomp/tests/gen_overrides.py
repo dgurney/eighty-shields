@@ -134,12 +134,19 @@ order and register arguments as "<register>=<kind>":
   function CALLBACKS names (or 0 in some states);
 - object:<guest>@<offset>[,<guest>@<offset>...]: an object of random bytes
   whose vtable has the guest functions at those byte offsets, and random
-  words elsewhere.
+  words elsewhere;
+- the C runtime's file functions' (files.py): fh, fh-in-table, stream,
+  stream-or-null, stream-index, path and fopen-mode from the state's stdio
+  world (world_value), which any of them sets up;
+  oflag, shflag, pmode, access-mode, seek-origin, dos-error, file-mode,
+  io-size, io-elements, io-count and file-offset, numbers around their
+  limits (FILE_NUMERIC); io-buffer, a buffer of text as large as the
+  io-count or io-size times io-elements.
 
 An entry's `globals` sets named globals ([globals] in overrides.toml) the
 same way, to a value of a kind, in every state, in the order it lists them,
 and a dword in one as `<global>+<offset>`; its `thread` sets fields of the
-thread's data block (below) by byte offset. Globals have four
+thread's data block (below) by byte offset. Globals have five
 kinds of their own:
 
 - table:<n>:<kind>: n entries of a one-dword kind, each of them null half
@@ -151,7 +158,10 @@ kinds of their own:
   runtime's locale handles, which nothing in the game changes). Globals
   that the copies read as absolute operands keep the image's values anyway;
   this is for those they reach otherwise (`lea` and an offset);
-- xcpt-actions: the global is an action table like xcpt-table's.
+- xcpt-actions: the global is an action table like xcpt-table's;
+- stdio-world: nothing of its own, but the state gets the stdio world,
+  which writes the handle table's and the streams' globals (for functions
+  that take none of the world's kinds).
 
 The first states go through each argument's edge cases: strings and
 buffers start at every alignment, strings end at every alignment, half of
@@ -205,6 +215,7 @@ from __future__ import annotations
 import math
 import os
 import random
+import types
 import zlib
 from dataclasses import dataclass
 
@@ -212,6 +223,7 @@ import iced_x86 as ix
 
 from .. import overrides as overrides_toml
 from . import templates as T
+from . import files
 from .assumptions import Checker
 from .gen_forms import game_programs, game_release
 from .gen_funcs import copy_snippet, function_info, globals_init, label, targets
@@ -300,11 +312,48 @@ NUMBER_EDGES = [b"0", b"1", b"-1", b"+7", b"4294967295", b"4294967296", b"214748
                 b"077", b"08", b"zz", b"Zz", b" \t\n\v\f\r12", b"\xa0" b"5", b"- 1", b"+-1", b"", b"-",
                 b"9223372036854775807", b"9223372036854775808", b"-9223372036854775808", b"18446744073709551615",
                 b"18446744073709551616", b"1" * 40]
+# The C runtime's file functions' numbers (files.py): _open's flags (each
+# access, invalid ones, text and binary, appending, creating, truncating,
+# exclusive, temporary and the hints), share flags, permission modes, seek
+# origins, Win32 errors (the ones _dosmaperr's table lists, its ranges of
+# EACCES and ENOEXEC and those around them), _setmode's modes, fread's and
+# fwrite's sizes and counts, byte counts around _write_lk's 0x400 and the
+# buffer's 0x1000, and offsets around the buffer and the files.
+OFLAG_EDGES = [0, 1, 2, 3, 0x8000, 0x4000, 0x8001, 0x4002, 0x8108, 0x301, 0x8501, 0x4102, 0x80, 0x40, 0x1000, 0x20,
+               0x10, 0x30, 0xC000, 0x702, 0x200, 0x8303, 0x4109, 0xFFFFFFFF]
+OFLAG_BITS = [0x8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x1000, 0x4000, 0x8000]
+SHFLAG_EDGES = [0x40, 0x10, 0x20, 0x30, 0, 0x50, M32]
+PMODE_EDGES = [0x180, 0x80, 0x100, 0, M32]
+SEEK_EDGES = [0, 1, 2, 3, M32]
+DOS_ERRORS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 33, 53, 65, 67, 80, 82, 83, 84, 86, 87, 89,
+              108, 109, 112, 114, 128, 129, 130, 131, 132, 145, 158, 161, 164, 167, 183, 206, 215]
+DOS_ERROR_EDGES = DOS_ERRORS + [0, 14, 19, 36, 37, 187, 188, 202, 203, 0x7FFFFFFF, M32]
+FILE_MODE_EDGES = [0x4000, 0x8000, 0, 0xC000, 0x18000, M32]
+ACCESS_MODE_EDGES = [0, 2, 4, 6, 1, 3, 8, 0x102, M32]
+IO_SIZE_EDGES = [1, 0, 2, 4, 0x10, 0x400, 0x1000, 0x1001, M32]
+IO_ELEMENTS_EDGES = [1, 0, 2, 3, 0x10, 0x100, 0x1000, 0x2000, M32]
+IO_COUNT_EDGES = [0, 1, 2, 0x3FF, 0x400, 0x401, 0x800, 0xFFF, 0x1000, 0x1001, 0x1800, 0x2000]
+FILE_OFFSET_EDGES = [0, 1, M32, 0x10, 0xFFF, 0x1000, 0x1001, 0x1800, -0x1000 & M32, 0x7FFFFFFF, 0x80000000]
+# The most bytes of an io-buffer: more would leave the files no room.
+IO_BUFFER_MAX = 0x2000
+FILE_NUMERIC = {"access-mode": ACCESS_MODE_EDGES, "oflag": OFLAG_EDGES, "shflag": SHFLAG_EDGES, "pmode": PMODE_EDGES, "seek-origin": SEEK_EDGES,
+                "dos-error": DOS_ERROR_EDGES, "file-mode": FILE_MODE_EDGES, "io-size": IO_SIZE_EDGES,
+                "io-elements": IO_ELEMENTS_EDGES, "io-count": IO_COUNT_EDGES, "file-offset": FILE_OFFSET_EDGES}
+NUMERIC |= FILE_NUMERIC
+# fopen's modes: each of r, w and a, with + and t or b (twice, as fopen
+# refuses), the hints c, n, S, R, T and D, and modes that are not.
+FOPEN_MODES = [b"r", b"rb", b"w", b"wb", b"a", b"ab", b"r+", b"r+b", b"rb+", b"w+", b"w+b", b"a+", b"a+b", b"rt",
+               b"wt", b"at", b"r+t", b"rbt", b"rbb", b"r++", b"wc", b"rn", b"wS", b"rR", b"wT", b"wD", b"rSR",
+               b"wTT", b"x", b"", b"+r", b"rq"]
+# The kinds that need the stdio world (files.make_world): handles, streams
+# and file names.
+WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "stream-index": 6, "path": 6,
+               "fopen-mode": len(FOPEN_MODES)}
 # Edge cases of the other kinds, gone through in turn.
 EDGES = {"string": 32, "similar-string": 16, "string-or-null": 32, "number": len(NUMBER_EDGES), "wide-string": 16,
          "byte": 4, "count": 8, "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2,
          "callback": 1, "callback-or-null": 1, "object": 1, "command-line": 1, "environment": 1, "xcpt-table": 1,
-         "exception": EXCEPTION_TYPES}
+         "exception": EXCEPTION_TYPES, "io-buffer": 4} | WORLD_KINDS
 # The exception codes of the C runtime's action table (_XcptActTab): access
 # violation, illegal and privileged instruction, then the floating-point
 # ones from STATUS_FLOAT_DENORMAL_OPERAND to STATUS_FLOAT_UNDERFLOW.
@@ -341,13 +390,15 @@ STRINGS = ("string", "similar-string", "string-or-null", "number", "wide-string"
 # Kinds of one dword that need no other argument: what a table's entries
 # can be, and with strings, a field of the thread's data block.
 DWORD_KINDS = {"int32", "index", "enum", "char", "pointer", "pointer-or-null", "callback", "callback-or-null",
-               "object", "command-line", "environment", "xcpt-code", "xcpt-table"}
+               "object", "command-line", "environment", "xcpt-code", "xcpt-table"} | set(FILE_NUMERIC)
 THREAD_KINDS = DWORD_KINDS | {"string", "string-or-null"}
 ENUM_MAX, TABLE_MAX, IMAGE_MAX, VTABLE_MAX, BUFFER_MAX = 0x100, 0x400, 0x1000, 0x1000, 0x1000
 # The most bytes of an array (elements times element-size), and of what
 # pointer-or-null points to.
 ARRAY_MAX, BLOCK_SIZE = 0x3000, 0x20
 RANDOM_STATES = 64
+# The file functions' states (files.make_world) have more to go through.
+WORLD_STATES = 256
 # The x87 condition codes a function leaves, which a caller's fnstsw could
 # read: C0, C2 and C3 (QEMU leaves C1 alone where the x87 clears it).
 X87_CONDITIONS = 0x4500
@@ -367,6 +418,8 @@ PRECISION_CONTROL = {24: 0, 53: 2, 64: 3}
 TLS, LAST_ERROR, THREAD_ID, HEAP = DATA + 0x10, DATA + 0x14, DATA + 0x18, DATA + 0x1C
 HEAP_END, ALLOC_LEFT, TLS_FAILS = DATA + 0x3C, DATA + 0x40, DATA + 0x44
 HEAP_SIZE = 0x2000
+# Where the heap starts again when it is full (alloc()).
+HEAP_START = DATA + 0x5C
 # The edge arenas: size, free bytes and flags. Roomy, empty, new (no buffer),
 # fixed short and with room, with every flag but fixed, one whose growth is a
 # block larger than the stubs' heap gives and one whose growth is a size of
@@ -483,7 +536,6 @@ IMPORT_STUBS = {
     "GetSystemTimeAsFileTime": Guest(1, ("push edx", "mov edx, dword ptr [esp+8]") + RESULT
                                      + ("mov dword ptr [edx], eax",) + RESULT + ("mov dword ptr [edx+4], eax",
                                                                                  "pop edx", "ret 4")),
-    "GetFileType": Guest(1, RESULT + ("ret 4",)),
     "GetStdHandle": Guest(1, RESULT + ("ret 4",)),
     "SetHandleCount": Guest(1, RESULT + ("ret 4",)),
     "UnhandledExceptionFilter": Guest(1, RESULT + ("ret 4",)),
@@ -494,7 +546,7 @@ IMPORT_STUBS = {
                             callbacks=("stdcall1",)),
     # Returns, as a handler that continues execution would make it.
     "RaiseException": Guest(4, RESULT + ("ret 16",)),
-}
+} | {name: Guest(nargs, body) for name, (body, nargs) in files.stub_bodies(LAST_ERROR, RESULT).items()}
 # The C runtime's locale locks, which it takes only outside the C locale,
 # which the game never leaves (civ3/crt/c_locale.h): the states keep the C
 # locale, so no test calls them, and one that did would fail against a
@@ -520,8 +572,12 @@ def lock_race(places: dict[str, int]) -> Guest:
 
 # The parts of the process that make_args sets up, for the stubs that read
 # them.
+# The file system and the stdio world over it (files.py) are there for the
+# stubs of the file functions but GetFileType, which _ioinit asks of the
+# standard handles too, and SetStdHandle.
 PROCESS = {"environment": {"GetEnvironmentStrings", "GetEnvironmentStringsW"}, "startup": {"GetStartupInfoA"},
-           "command-line": {"GetCommandLineA"}}
+           "command-line": {"GetCommandLineA"},
+           "files": set(files.stub_bodies(0, ())) - {"SetStdHandle", "GetFileType"}}
 
 
 # Imports stubbed otherwise for some overrides' tests, by the override's
@@ -560,9 +616,10 @@ def alloc(zero: bool) -> tuple[str, ...]:
     clear = ("push edi", "push eax", "mov edi, eax", "xor eax, eax", "rep stosb", "pop eax", "pop edi")
     # A size above the heap's would wrap around the end.
     return ((f"cmp dword ptr [{ALLOC_LEFT:#x}], 0", "je 3f", f"dec dword ptr [{ALLOC_LEFT:#x}]",
-             f"cmp ecx, {HEAP_SIZE - 8:#x}", "ja 3f", f"mov eax, dword ptr [{HEAP:#x}]", "lea edx, [eax+ecx+8]",
-             "and edx, -8", f"cmp edx, dword ptr [{HEAP_END:#x}]", "jbe 5f", f"mov eax, dword ptr [{HEAP_END:#x}]",
-             f"sub eax, {HEAP_SIZE:#x}", "lea edx, [eax+ecx+8]", "and edx, -8", "5:",
+             f"mov eax, dword ptr [{HEAP_END:#x}]", f"sub eax, dword ptr [{HEAP_START:#x}]", "sub eax, 8", "cmp ecx, eax",
+             "ja 3f", f"mov eax, dword ptr [{HEAP:#x}]", "lea edx, [eax+ecx+8]", "and edx, -8",
+             f"cmp edx, dword ptr [{HEAP_END:#x}]", "jbe 5f", f"mov eax, dword ptr [{HEAP_START:#x}]",
+             "lea edx, [eax+ecx+8]", "and edx, -8", "5:",
              f"mov dword ptr [{HEAP:#x}], edx")
             + (clear if zero else ()) + ("jmp 4f", "3:", "xor eax, eax", "4:"))
 
@@ -715,6 +772,8 @@ def parse_kind(text: str) -> Kind:
         if not 1 <= k.n <= TABLE_MAX or k.entry.base not in DWORD_KINDS:
             raise ValueError(text)
         return k
+    if base == "stdio-world" and not param:
+        return Kind(text, base)
     if base == "image":
         if not param:
             return Kind(text, base, span=None)
@@ -756,7 +815,7 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
             raise ValueError(f"{path}: [{ov.name}] has a kind {text!r} the tester does not know") from None
         # Tables and the image's data are globals' own; thread fields are
         # dwords.
-        if k.base in ("table", "image", "xcpt-actions") and not isinstance(where, int):
+        if k.base in ("table", "image", "xcpt-actions", "stdio-world") and not isinstance(where, int):
             raise ValueError(f"{path}: [{ov.name}] has the kind {text!r}, which only a global can have")
         if isinstance(where, tuple):
             if k.base not in THREAD_KINDS:
@@ -788,9 +847,12 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
 class Layout:
     """Disjoint placements in the data region."""
 
-    def __init__(self, rng: random.Random):
+    def __init__(self, rng: random.Random, compact: bool = False):
         self.rng = rng
         self.used: list[tuple[int, int]] = []
+        # Placed one after another (first fit) rather than at random: the
+        # stdio world's states fill most of the region.
+        self.compact = compact
 
     def free(self, lo: int, hi: int) -> bool:
         return all(hi + 4 <= a or b + 4 <= lo for a, b in self.used)
@@ -800,12 +862,18 @@ class Layout:
         at `align` (mod 4)."""
         lo = end - size if end is not None else None
         if lo is None or not self.free(lo, lo + size):
-            for _ in range(1000):
+            for _ in range(0 if self.compact else 1000):
                 lo = DATA + self.rng.randrange(0x100, DATA_SIZE - 0x100 - size) & ~3 | align
                 if self.free(lo, lo + size):
                     break
             else:
-                raise RuntimeError("no room in the data region")
+                lo = DATA + 0x100 | align
+                for a, b in sorted(self.used):
+                    if self.free(lo, lo + size):
+                        break
+                    lo = b + 4 + 3 & ~3 | align
+                if not self.free(lo, lo + size) or lo + size > DATA + DATA_SIZE - 0x100:
+                    raise RuntimeError(f"no room in the data region for {size:#x} bytes: " + ", ".join(f"{a:#x}+{b - a:#x}" for a, b in sorted(self.used)))
         self.used.append((lo, lo + size))
         return lo
 
@@ -912,6 +980,8 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return rng.choice((0, 10, 16)) if r < 0.6 else rng.randrange(37) if r < 0.9 else rng.getrandbits(32)
     if k.base == "element-size":
         return rng.choice((1, 2, 4, 8, 12, 16)) if rng.random() < 0.7 else rng.randrange(1, 0x40)
+    if k.base in FILE_NUMERIC:
+        return file_numeric(rng, k.base)
     if k.base in ("double", "double-bits"):
         r = rng.random()
         if r < 0.15:
@@ -928,6 +998,36 @@ def numeric(rng: random.Random, k: Kind) -> int:
         masks = 0x3F if rng.random() < 0.75 else rng.getrandbits(6)
         return masks | 0x40 | rng.getrandbits(4) << 8 | (rng.random() < 0.5) << 12
     return int64(rng, k.base == "divisor64")
+
+
+def file_numeric(rng: random.Random, base: str) -> int:
+    """A random value of one of FILE_NUMERIC's kinds."""
+    r = rng.random()
+    if r < 0.15:
+        return rng.choice(FILE_NUMERIC[base])
+    if base == "oflag":
+        return rng.choice((0, 1, 2, 2, 3)) | sum(b for b in OFLAG_BITS if rng.random() < 0.25)
+    if base == "shflag":
+        return rng.choice((0x10, 0x20, 0x30, 0x40)) if r < 0.9 else rng.getrandbits(32)
+    if base == "pmode":
+        return rng.choice((0x80, 0x100, 0x180)) if r < 0.9 else rng.getrandbits(32)
+    if base == "seek-origin":
+        return rng.randrange(3) if r < 0.9 else rng.getrandbits(32)
+    if base == "dos-error":
+        return rng.choice(DOS_ERRORS) if r < 0.7 else rng.randrange(300) if r < 0.9 else rng.getrandbits(32)
+    if base == "file-mode":
+        return rng.choice((0x4000, 0x8000)) if r < 0.9 else rng.getrandbits(32)
+    if base == "access-mode":
+        return rng.choice((0, 2, 4, 6)) if r < 0.9 else rng.getrandbits(32)
+    if base == "io-size":
+        return rng.choice((1, 1, 2, 4, 8, 12, 0x10)) if r < 0.8 else rng.randrange(1, 0x300)
+    if base == "io-elements":
+        return rng.randrange(1, 0x20) if r < 0.6 else rng.randrange(0x20, 0x300) if r < 0.9 else \
+            rng.randrange(0xF00, 0x1200)
+    if base == "io-count":
+        return rng.randrange(0x20) if r < 0.4 else rng.randrange(0x20, 0x2000)
+    # file-offset: mostly within or just past the files, also backwards.
+    return rng.randrange(-0x100, 0x1C80) & M32 if r < 0.85 else rng.getrandbits(32)
 
 
 def command_line(rng: random.Random) -> bytes:
@@ -1034,14 +1134,19 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
 
 
 def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = False, recorded: bool = False,
-              guests: dict[str, Snippet] | None = None, process: frozenset[str] = frozenset()):
+              guests: dict[str, Snippet] | None = None, process: frozenset[str] = frozenset(),
+              places: dict[str, int] | None = None, heap_size: int = HEAP_SIZE, then=None):
     """The indexed state constraint that sets up the arguments, globals and
     thread fields `args` (parse_args), with `thread` the stubs' thread, with
     `recorded` the call log and the queue of results, and the parts of the
     process that `process` names: "environment" (ENV_A, ENV_W), "startup"
-    (STARTUP) and "command-line" (CMDLINE). `guests` are the
+    (STARTUP), "command-line" (CMDLINE) and "files" (the file system and the
+    stdio world, files.make_world, which writes the named globals of the
+    handle table and the streams at their `places`). `guests` are the
     snippets of the guest functions the kinds name, whose entries are known
-    when the states are made (after assembly)."""
+    when the states are made (after assembly). The stubs' heap has
+    `heap_size` bytes. `then(rng, layout, state, index, world)` sets up the
+    rest of the state (a call sequence's operations)."""
     # Every combination of the numeric kinds' edge values, up to 128 of them
     # (any one kind's all), or with the x87 state's control word up to as
     # many as the edge states of a map.
@@ -1070,10 +1175,13 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
 
     def f(rng: random.Random, st, index: int):
         edge = index < enumerated
-        lay = Layout(rng)
+        lay = Layout(rng, compact="files" in process)
         # The heap first, while the region has room for it in one piece,
         # and a parent's handles, which can take a fifth of the region.
-        heap = lay.place(HEAP_SIZE, 0) if thread else 0
+        heap = lay.place(heap_size, 0) if thread else 0
+        world = files.make_world(rng, lay, st, places) if "files" in process else None
+        if thread and not world:
+            st.write(files.FS_PTR, bytes(4))
         # The edge states go through each number of a parent's handles with
         # each number of allocations left.
         startup_edge = index % len(STARTUP_HANDLES) if index < len(STARTUP_HANDLES) * len(STARTUP_ALLOCS) else None
@@ -1175,6 +1283,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     numeric(rng, kd).to_bytes(8, "little") for _ in range(3))
                 vals[j] = lay.place(EXCEPTION_SIZE, 0)
                 st.write(vals[j], data)
+            elif k.base in WORLD_KINDS:
+                vals[j] = world_value(rng, lay, st, world, k.base, index % WORLD_KINDS[k.base] if edge else None)
             elif k.base == "count":
                 e = index % EDGES[k.base] if edge else rng.randrange(8)
                 vals[j] = max(0, [0, 1, n - 1, n, n + 1, n + rng.randrange(2, 17), rng.randrange(2 * n + 9),
@@ -1259,8 +1369,18 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 data[i * size] = key
             array = lay.place(len(data), rng.randrange(4))
             st.write(array, bytes(data))
+        # An io-buffer is as large as the io-count, or io-size times
+        # io-elements, as far as IO_BUFFER_MAX.
+        io_bytes = next((vals[j] for j, (_, k) in enumerate(args) if k.base == "io-count"), None)
+        if io_bytes is None:
+            io_bytes = math.prod(vals[j] for j, (_, k) in enumerate(args) if k.base in ("io-size", "io-elements"))
         for j, (_, k) in enumerate(args):
-            if k.base == "buffer":
+            if k.base == "io-buffer":
+                e = index % EDGES[k.base] if edge else rng.randrange(4)
+                n = max(1, min(io_bytes & M32, IO_BUFFER_MAX))
+                vals[j] = lay.place(n, e % 4)
+                st.write(vals[j], files.text_bytes(rng, n))
+            elif k.base == "buffer":
                 e = index % EDGES[k.base] if edge else rng.randrange(8)
                 at_end = e >= 4 if edge else rng.random() < 0.2
                 vals[j] = lay.place(k.n or count, e % 4 if edge else rng.randrange(4),
@@ -1282,8 +1402,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         slot = 1
         fields = {}
         for j, (dest, k) in enumerate(args):
-            if k.base == "image":
-                continue  # the same in every state (generate)
+            if k.base in ("image", "stdio-world"):
+                continue  # the same in every state (generate), or the world's
             v = vals[j]
             if k.base == "double" and not dest and v & 0x7FF0000000000000 == 0x7FF0000000000000 and \
                     v & 0x000FFFFFFFFFFFFF and not v & 0x0008000000000000:
@@ -1335,7 +1455,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 st.write(ptd, bytes(block))
             left = (0 if edge else rng.randrange(2)) if fails == 1 else M32
             for a, v in ((TLS, ptd), (LAST_ERROR, rng.getrandbits(32)), (THREAD_ID, rng.getrandbits(32)),
-                         (HEAP, heap), (HEAP_END, heap + HEAP_SIZE), (ALLOC_LEFT, left), (TLS_FAILS, fails == 2)):
+                         (HEAP, heap), (HEAP_START, heap), (HEAP_END, heap + heap_size), (ALLOC_LEFT, left),
+                         (TLS_FAILS, fails == 2)):
                 st.write(a, int(v).to_bytes(4, "little"))
         if recorded:
             log = lay.place(LOG_SIZE, 0)
@@ -1362,8 +1483,199 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     a = lay.place(len(data), 0)
                     st.write(a, data)
                 st.write(slot, a.to_bytes(4, "little"))
+        if then:
+            then(rng, lay, st, index, world)
 
     return f, enumerated
+
+
+def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base: str, edge: int | None) -> int:
+    """A value of one of WORLD_KINDS from the state's stdio world: in an edge
+    state the edge'th of the kind's cases, otherwise mostly the usual one.
+
+    - fh: an open handle, a closed one, -1, _nhandle, INT32_MAX or any below
+      _nhandle; fh-in-table an open or a closed one only (for the functions
+      that do not check);
+    - stream: one in use, one not, a standard one (_iob's first three) or
+      one beyond _iob; stream-or-null also null;
+    - stream-index: the index in __piob of a stream in use, 19, 20, the
+      last, -1 or INT32_MAX;
+    - path: the name of a file, one that no file has, a directory, a
+      read-only file, another name, or "";
+    - fopen-mode: one of FOPEN_MODES, or random letters."""
+    if w is None:
+        raise RuntimeError(f"a {base} argument needs the stdio world")
+    if base == "fh-in-table":
+        base = "fh"
+        edge = edge if edge is not None else rng.choices(range(2), (3, 1))[0]
+    if base == "stream-or-null":
+        if edge == 4 or edge is None and rng.random() < 0.15:
+            return 0
+        base = "stream"
+    if base == "stream-index":
+        e = edge if edge is not None else rng.choices(range(6), (12, 1, 1, 1, 1, 1))[0]
+        used = [i for i, a in enumerate(w.table) if a in w.streams]
+        if e == 0 and used:
+            return rng.choice(used)
+        return [0, 19, 20, len(w.table) - 1, M32, 0x7FFFFFFF][e] & M32
+    if base == "fh":
+        e = edge if edge is not None else rng.choices(range(6), (12, 3, 1, 1, 1, 2))[0]
+        if e == 0 and w.open_fhs:
+            return rng.choice(w.open_fhs)
+        if e == 1 and w.closed_fhs:
+            return rng.choice(w.closed_fhs)
+        return [M32, w.nhandle, 0x7FFFFFFF][e - 2] if 2 <= e <= 4 else rng.randrange(w.nhandle)
+    if base == "stream":
+        e = edge if edge is not None and edge < 4 else rng.choices(range(4), (14, 3, 2, 1))[0]
+        pools = [w.streams, w.idle_streams, [s for s in w.streams + w.idle_streams if s in w.std_streams],
+                 [s for s in w.streams + w.idle_streams if s not in w.iob_streams]]
+        pool = pools[e] or w.streams or w.idle_streams
+        # A world whose __piob lists no streams (_nstream 0) still has _iob's.
+        return rng.choice(pool) if pool else w.iob + rng.randrange(files.IOB_ENTRIES) * files.FILE_STRUCT
+    if base == "path":
+        e = edge if edge is not None else rng.choices(range(6), (10, 3, 1, 2, 2, 1))[0]
+        named = [[n for n, attr, _ in w.files if attr and not attr & files.ATTR_DIRECTORY],
+                 [n for n, attr, _ in w.files if not attr], [n for n, attr, _ in w.files if attr & files.ATTR_DIRECTORY],
+                 [n for n, attr, _ in w.files if attr & files.ATTR_READONLY], files.OTHER_NAMES, [b""]][e]
+        name = rng.choice(named or files.OTHER_NAMES)
+    else:
+        name = FOPEN_MODES[edge] if edge is not None else rng.choice(FOPEN_MODES) if rng.random() < 0.9 else \
+            bytes(rng.choice(b"rwab+tcnSRTDx") for _ in range(rng.randrange(1, 6)))
+    a = lay.place(len(name) + 1, rng.randrange(4))
+    st.write(a, name + b"\0")
+    return a
+
+
+# The call sequence over the stdio world: the hand-written functions it
+# calls, by name, with the kinds of their arguments. A stream is mostly one
+# that an fopen before it returned, and a handle that one's _file; the
+# others are as in make_args. The functions overrides.toml does not list as
+# hand-written are left out.
+SEQUENCE = {
+    "fopen": ("path", "fopen-mode"),
+    "fclose": ("stream",),
+    "fread": ("io-buffer", "io-size", "io-elements", "stream"),
+    "fwrite": ("io-buffer", "io-size", "io-elements", "stream"),
+    "fseek": ("stream", "file-offset", "seek-origin"),
+    "ftell": ("stream",),
+    "remove": ("path",),
+    "_access": ("path", "enum:8"),
+    "_read": ("fh", "io-buffer", "io-count"),
+    "_write": ("fh", "io-buffer", "io-count"),
+    "_lseek": ("fh", "file-offset", "seek-origin"),
+}
+# How often each is called, relative to the others.
+SEQUENCE_WEIGHTS = {"fopen": 6, "fclose": 2, "fread": 8, "fwrite": 8, "fseek": 6, "ftell": 3}
+# Where the driver finds its operations (SEQ_OP dwords each: the function's
+# index and its arguments), their number, and the results of those run.
+SEQ_OPS, SEQ_COUNT, SEQ_SLOTS = DATA + 0x60, DATA + 0x64, DATA + 0x68
+SEQ_ARGS, SEQ_MAX = 7, 32
+SEQ_OP = 1 + SEQ_ARGS
+# An argument that is the result of operation k (TAG_RESULT | k), or the
+# _file of the stream it returned (TAG_FILE | k); an operation whose
+# argument is such a null stream is skipped, with -1 as its result.
+TAG_RESULT, TAG_FILE = 0xF5F5F500, 0xF6F6F600
+SEQ_HEAP = 0x4000
+SEQ_IO = 0x2000  # the buffer that the reads and writes use
+SEQ_STATES = 384
+# The modes the call sequence's fopens mostly take.
+SEQ_MODES = [b"r", b"rb", b"w", b"wb", b"a", b"ab", b"r+", b"r+b", b"w+", b"w+b", b"a+", b"a+b", b"rt", b"wt"]
+
+
+def sequence_driver(name: str, targets: list[str], places: dict[str, int]) -> Snippet:
+    """The driver of a call sequence, at label `name`: it runs the operations
+    at SEQ_OPS, calling targets[i] for function i with its arguments
+    (TAG_RESULT and TAG_FILE resolved), keeps each result in SEQ_SLOTS, and
+    notes each call (SEQ_note): the operation's index, the result, errno and
+    _doserrno of the thread's data block, and a hash of the streams (_iob),
+    the first block of the handle table and the file system, so that a
+    difference shows at the call that makes it. It returns the number of
+    operations."""
+    dispatch = []
+    for i, t in enumerate(targets):
+        dispatch += [f"cmp eax, {i}", f"jne {100 + i}f", f"call {t}", "jmp 15f", f"{100 + i}:"]
+    hashes = []
+    for addr, n in ((f"{places['_iob']:#x}", files.IOB_ENTRIES * files.FILE_STRUCT),
+                    (f"dword ptr [{places['__pioinfo']:#x}]", files.IOINFO_SIZE * files.IOINFO_BLOCK),
+                    (f"dword ptr [{files.FS_PTR:#x}]", files.FS_SIZE)):
+        hashes += ["push edx", f"push {n:#x}", f"mov ecx, {addr}", "push ecx", "call SEQ_hash", "add esp, 12",
+                   "mov edx, eax"]
+    lines = [f"{name}:", "push ebx", "push esi", "push edi", "push ebp", f"mov esi, dword ptr [{SEQ_OPS:#x}]",
+             "xor ebp, ebp",
+             "10:", f"cmp ebp, dword ptr [{SEQ_COUNT:#x}]", "jae 19f", "xor ebx, ebx", f"mov ecx, {SEQ_ARGS}",
+             "11:", "mov eax, dword ptr [esi+ecx*4]", "mov edx, eax", "and edx, 0xFFFFFF00",
+             f"cmp edx, {TAG_RESULT:#x}", "jne 12f", "movzx eax, al", f"mov edx, dword ptr [{SEQ_SLOTS:#x}]",
+             "mov eax, dword ptr [edx+eax*4]", "test eax, eax", "jnz 13f", "inc ebx", "jmp 13f",
+             "12:", f"cmp edx, {TAG_FILE:#x}", "jne 13f", "movzx eax, al", f"mov edx, dword ptr [{SEQ_SLOTS:#x}]",
+             "mov eax, dword ptr [edx+eax*4]", "test eax, eax", "jz 14f", "mov eax, dword ptr [eax+0x10]",
+             "jmp 13f", "14:", "inc ebx",
+             "13:", "push eax", "dec ecx", "jnz 11b", "or eax, -1", "test ebx, ebx", "jnz 15f",
+             "mov eax, dword ptr [esi]", *dispatch,
+             "15:", f"add esp, {4 * SEQ_ARGS}", f"mov edx, dword ptr [{SEQ_SLOTS:#x}]",
+             "mov dword ptr [edx+ebp*4], eax", "xor ebx, ebx", "xor edi, edi", f"mov ecx, dword ptr [{TLS:#x}]",
+             "test ecx, ecx", "jz 16f", "mov ebx, dword ptr [ecx+8]", "mov edi, dword ptr [ecx+12]",
+             "16:", "push eax", f"mov edx, {FNV_BASIS:#x}", *hashes, "pop eax", "push edx", "push edi", "push ebx",
+             "push eax", "push ebp", "call SEQ_note", "add esp, 20", f"add esi, {4 * SEQ_OP}", "inc ebp", "jmp 10b",
+             "19:", "mov eax, ebp", "pop ebp", "pop edi", "pop esi", "pop ebx", "ret"]
+    return Snippet(lines, name=name)
+
+
+# The driver's helpers: SEQ_note records its arguments in the call log, and
+# SEQ_hash(address, bytes, hash) goes on with an FNV-1a hash over the bytes
+# (none from address 0).
+SEQ_NOTE = Guest(5, ("ret",))
+SEQ_HASH = Guest(3, ("mov eax, dword ptr [esp+12]", "mov ecx, dword ptr [esp+4]", "mov edx, dword ptr [esp+8]",
+                     "test ecx, ecx", "jz 21f", "20:", "test edx, edx", "jz 21f", "xor al, byte ptr [ecx]",
+                     f"imul eax, eax, {FNV_PRIME:#x}", "inc ecx", "dec edx", "jmp 20b", "21:", "ret"),
+                 recorded=False)
+
+
+def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: list[str]):
+    """A random call sequence of the functions `names` (indices into the
+    driver's targets) over the world `w`, written to SEQ_OPS."""
+    n = rng.randrange(6, SEQ_MAX)
+    io = lay.place(SEQ_IO + 0x400, 0)
+    st.write(io, files.text_bytes(rng, SEQ_IO + 0x400))
+    weights = [SEQUENCE_WEIGHTS.get(f, 1) for f in names]
+    opened: list[int] = []  # the operations that are fopen's
+    ops = bytearray()
+    for i in range(n):
+        f = names.index("fopen") if "fopen" in names and (i < 2 or not opened and rng.random() < 0.5) else \
+            rng.choices(range(len(names)), weights)[0]
+        vals = []
+        for kind in SEQUENCE[names[f]]:
+            k = parse_kind(kind)
+            if names[f] == "fopen" and k.base in ("path", "fopen-mode") and rng.random() < 0.8:
+                # Mostly an fopen that works, so that the stream functions
+                # have streams to work on.
+                v = world_value(rng, lay, st, w, k.base, 0 if k.base == "path" else
+                                FOPEN_MODES.index(rng.choice(SEQ_MODES)))
+            elif k.base == "stream":
+                v = TAG_RESULT | rng.choice(opened) if opened and rng.random() < 0.85 else \
+                    world_value(rng, lay, st, w, "stream", None)
+            elif k.base == "fh":
+                v = TAG_FILE | rng.choice(opened) if opened and rng.random() < 0.7 else \
+                    world_value(rng, lay, st, w, "fh", None)
+            elif k.base in WORLD_KINDS:
+                v = world_value(rng, lay, st, w, k.base, None)
+            elif k.base == "io-buffer":
+                v = io + rng.randrange(0x400)
+            else:
+                v = numeric(rng, k)
+                if k.base in ("io-size", "io-elements") and rng.random() < 0.7:
+                    v = rng.choice((1, 2, 4, 0x10)) if k.base == "io-size" else rng.randrange(0x40)
+                if v & 0xFFFFFE00 in (TAG_RESULT, TAG_FILE):
+                    v = 0
+            vals.append(v & M32)
+        if names[f] == "fopen":
+            opened.append(i)
+        vals += [rng.getrandbits(32) for _ in range(SEQ_ARGS - len(vals))]
+        ops += b"".join(v.to_bytes(4, "little") for v in [f] + vals)
+    at = lay.place(len(ops), 0)
+    st.write(at, bytes(ops))
+    slots = lay.place(4 * SEQ_MAX, 0)
+    for a, v in ((SEQ_OPS, at), (SEQ_COUNT, n), (SEQ_SLOTS, slots)):
+        st.write(a, v.to_bytes(4, "little"))
 
 
 def signed(v: int) -> int:
@@ -1703,12 +2015,11 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None):
             guests[name] = guest_snippet(name, g)
         return guests[name]
 
-    for path, va, ov in [(path, va, ov) for path, t in ((TOML, game), (TEST_TOML, test_only))
-                         for va, ov in sorted(t.items())
-                         if not ov.recompiled and (names is None or ov.name in names)]:
-        args_ = parse_args(ov, path, globals_at)
-        # The original and everything it calls, copied, but for the stubs.
-        closure, work = [], [va]
+    def prepare(roots: list[int], ov):
+        """The functions `roots` call, copied (copies) or stubbed: (closure,
+        copied, infos, imports, the import stubs by name)."""
+        # The originals and everything they call, copied, but for the stubs.
+        closure, work = [], list(reversed(roots))
         while work:
             f = work.pop()
             if f not in closure:
@@ -1721,7 +2032,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None):
                  for f in copied}
         # A function that its callers only tail-jump to returns from them
         # through their return address (Steam's sin's exits), as in the game.
-        called = {va} | {t for f in copied for t in prog.functions[f].calls}
+        called = set(roots) | {t for f in copied for t in prog.functions[f].calls}
         for f, info in infos.items():
             if info is None or info[5] and (f in called or info[5] != "returns through another stack slot"):
                 raise RuntimeError(f"override {ov.name}: the tester cannot copy {f:08x}"
@@ -1742,6 +2053,21 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None):
         own_stubs = TEST_IMPORT_STUBS.get(ov.name, {})
         stub_of = {n: guest(f"I_{ov.name}_{n}" if n in own_stubs else f"I_{n}", import_stubs(ov, globals_at)[n])
                    for n in sorted(set(imports.values()))}
+        return closure, copied, infos, imports, stub_of
+
+    def data_places(copied: list[int], refs: dict[int, int]):
+        """Adds the game data that `copied` refer to (ref_sizes) to `refs`."""
+        for f in copied:
+            for b in prog.functions[f].blocks.values():
+                for ins in b.insns:
+                    for a, n in ref_sizes(img, ins.i).items():
+                        refs[a] = max(refs.get(a, 1), n, named_places.get(a, 1))
+
+    for path, va, ov in [(path, va, ov) for path, t in ((TOML, game), (TEST_TOML, test_only))
+                         for va, ov in sorted(t.items())
+                         if not ov.recompiled and (names is None or ov.name in names)]:
+        args_ = parse_args(ov, path, globals_at)
+        closure, copied, infos, imports, stub_of = prepare([va], ov)
         stubs_ = import_stubs(ov, globals_at)
         callbacks = {g: guest(f"C_{g}", CALLBACKS[g])
                      for g in sorted({g for _, k in args_ for g in k.callbacks()}
@@ -1783,19 +2109,17 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None):
                 init[where] = relocated(v).to_bytes(4, "little")
                 init[relocated(lo)] = img.read(lo, hi - lo)
                 refs[lo] = max(refs.get(lo, 1), hi - lo)
-        for f in copied:
-            for b in prog.functions[f].blocks.values():
-                for ins in b.insns:
-                    for a, n in ref_sizes(img, ins.i).items():
-                        refs[a] = max(refs.get(a, 1), n, named_places.get(a, 1))
+        data_places(copied, refs)
         check_places(f"override {ov.name}", refs, relocated)
         stubbed = [f for f in closure if f in stubs]
         thread = bool(stubbed or imports)
         if ov.thread and not thread:
             raise ValueError(f"{path}: [{ov.name}] sets thread fields, but it uses no thread")
         recorded = bool(stub_of or callbacks or stubbed)
-        process = frozenset(part for part, users in PROCESS.items() if users & set(stub_of))
-        args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks, process=process)
+        process = frozenset(part for part, users in PROCESS.items() if users & set(stub_of)) | \
+            ({"files"} if any(k.base in WORLD_KINDS or k.base == "stdio-world" for _, k in args_) else set())
+        args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks, process=process,
+                                     places=globals_at)
         # The hand-written function's test calls a copy of its own, whose
         # entry the lifted side replaces with the hand-written function.
         own = copy_snippet(EXE, va, infos[va], prefix=f"H_{ov.name}", callees="O")
@@ -1826,11 +2150,61 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None):
             gen = StateGen([globals_init(init), import_slots(slots)], x87=x87, df=False, indexed=[args])
             desc = f"{who} against {EXE}:{va:08x}" + (f" at {bits}-bit precision" if len(ov.precision) > 1 else "")
             tests.append(Test(snip, "overrides", f"override {ov.name}", desc, gen,
-                              gpr_masks=dict(gpr), opts=opts, nstates=enumerated + RANDOM_STATES, ret_label=ret,
+                              gpr_masks=dict(gpr), opts=opts,
+                              nstates=enumerated + (WORLD_STATES if "files" in process else RANDOM_STATES),
+                              ret_label=ret,
                               functions=tuple((EXE, f) for f in copied), state_key=f"overrides:{ov.name}",
                               dead=dead, frame=ov.frame,
                               sw_mask=(X87_CONDITIONS | (X87_EXCEPTIONS if clears else 0)) if has_x87 else 0))
+    if names is None or "sequence" in names:
+        tests += sequence_tests(game, prepare, data_places, copies, relocated, globals_at, hand_written, guest)
     return tests, hand_written, named, overrides_toml.header(header, f"the tester's addresses, {release} release")
+
+
+def sequence_tests(game: dict, prepare, data_places, copies: dict[int, Snippet], relocated: Relocation,
+                   places: dict[str, int], hand_written: dict[str, str], guest) -> list[Test]:
+    """The call sequence's two tests (SEQUENCE), of the hand-written
+    functions and of the recompiled ones, each against Unicorn from the same
+    states, if overrides.toml lists any of its functions as hand-written."""
+    by_name = {ov.name: (va, ov) for va, ov in game.items() if not ov.recompiled}
+    seq = [n for n in SEQUENCE if n in by_name]
+    if not seq:
+        return []
+    vas = [by_name[n][0] for n in seq]
+    who = types.SimpleNamespace(name="sequence")
+    closure, copied, infos, imports, stub_of = prepare(vas, who)
+    if any(infos[f][3] for f in copied):
+        raise RuntimeError("the call sequence's functions use the x87, which its tests do not set up")
+    init = {}
+    for f in copied:
+        init.update(infos[f][4])
+    slots = {relocated(a): stub_of[n] for a, n in imports.items()}
+    refs = {}
+    data_places(copied, refs)
+    check_places("the call sequence", refs, relocated)
+    note, hashing = guest("SEQ_note", SEQ_NOTE), guest("SEQ_hash", SEQ_HASH)
+    args, _ = make_args([], thread=True, recorded=True, process=frozenset({"files"}), places=places,
+                        heap_size=SEQ_HEAP,
+                        then=lambda rng, lay, st, index, w: sequence_ops(rng, lay, st, w, seq))
+    tests = []
+    own = []
+    for n, va in zip(seq, vas):
+        h = copy_snippet(EXE, va, infos[va], prefix=f"S_{n}", callees="O")
+        hand_written[h.name] = f"civ3_{n}"
+        own.append(h)
+    for who_, targets, extra in (("hand-written", own, own), ("recompiled", None, [])):
+        names_ = [t.name for t in targets] if targets else [label(EXE, va, "O") for va in vas]
+        driver = sequence_driver(f"SEQ_{who_.replace('-', '_')}", names_, places)
+        ret = f"R_{driver.name}"
+        snip = Snippet(["popfd"] + T.save_esp(True) + [f"call {driver.name}", f"{ret}:"] + T.restore_esp(True)
+                       + ["ret"])
+        snip.deps = [driver] + extra + [copies[f] for f in closure] + list(stub_of.values()) + [note, hashing]
+        gen = StateGen([globals_init(init), import_slots(slots)], df=False, indexed=[args])
+        tests.append(Test(snip, "overrides", "sequence", f"{who_} {', '.join(seq)}", gen,
+                          gpr_masks={ECX: 0, EDX: 0}, opts=OPT_FUNC | OPT_NO_DEMAND, nstates=SEQ_STATES,
+                          ret_label=ret, functions=tuple((EXE, f) for f in copied), state_key="overrides:sequence",
+                          dead=(STACK, ESP0 - T.ESP_SHIFT + 4)))
+    return tests
 
 
 def resolve(names_: dict[str, str], snippets: list[Snippet]) -> dict[int, str]:

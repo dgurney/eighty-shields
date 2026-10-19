@@ -407,8 +407,7 @@ what else a caller can see (`docs/re/crt.md`):
 - `qsort` calls the game's comparator with `civ3::call_indirect` in the
   original's order, which decides the order of equal elements. `strtok`
   keeps its position in the thread's data block, like `rand`. `strtoul`
-  calls the recompiled `_errno`, and `_ultoa` the recompiled `xtoa`, by
-  name.
+  calls `_errno`, and `_ultoa` the recompiled `xtoa`, by name.
 - Unlike the startup's functions, those that call others (`qsort`,
   `shortsort`, `strtok`, `strtoxl`, `strtoul` and `_ultoa`) do not keep
   the original's frame and scratch registers yet (no `frame = true`); the
@@ -470,6 +469,24 @@ from the x87 that the recompiled originals show too are known differences
 (`tools/recomp/tests/known.py`): `sin` beyond 2^63, whose argument the model
 reduces by a double 2pi, and the exception flags that the x87 sets in
 `_except1`'s record.
+
+The C runtime's file functions, from `fopen`, `fread`, `fwrite`, `fseek`
+and `fclose` down to the low-level handles and errno (`civ3/crt/stdio.cpp`,
+`stdbuf.cpp`, `lowio.cpp` and `osfhandle.cpp`, `docs/re/crt.md`, "Files and
+streams"), carry the game's file I/O: saves, the scenario, text and art
+files. Their state stays where the original keeps it, in guest memory: the
+streams (`_iob` and those `__piob` points to), their buffers from the guest
+heap, and the handle table's blocks. They call the HLE's file functions
+through the import table and keep every frame, including the 0x400-byte
+buffer `_write_lk` translates text into and the argument slots that
+`fread`, `fwrite`, `_sopen` and `_flsbuf` use as variables. They are tested
+over an in-memory file system written in guest code, whose stubs of
+CreateFileA, ReadFile, WriteFile, SetFilePointer and the others keep
+Windows' rules where the C runtime sees them (`tools/recomp/tests/files.py`):
+each function from states of a whole "stdio world" (files, a handle table,
+streams in every state of buffering), and all of them together in random
+call sequences, which note each call's result, errno and a hash of the
+streams, the handle table and the files.
 
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that

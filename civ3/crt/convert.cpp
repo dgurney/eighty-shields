@@ -6,7 +6,7 @@
 
 // The calling thread's errno (&_getptd()->_terrno), allocating its data block
 // on the first call.
-CIV3_RECOMPILED(_errno);
+CIV3_HAND_WRITTEN(_errno);
 // _itoa's and _ultoa's conversion: (value, buffer, radix, negative).
 CIV3_RECOMPILED(xtoa);
 

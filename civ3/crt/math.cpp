@@ -15,7 +15,7 @@
 
 #include <utility>
 
-CIV3_RECOMPILED(_errno);
+CIV3_HAND_WRITTEN(_errno);
 CIV3_HAND_WRITTEN(_ctrlfp);
 CIV3_HAND_WRITTEN(_statfp);
 CIV3_HAND_WRITTEN(_clrfp);

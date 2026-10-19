@@ -1,12 +1,15 @@
-# The C runtime's character, conversion, sorting and math functions
+# The C runtime's character, conversion, sorting, math and file functions
 
 Civ3Conquests.exe links MSVC 6's multithreaded C runtime statically. This
 covers the functions hand-written in `civ3/crt/ctype.cpp`, `convert.cpp`,
 `qsort.cpp` and `string.cpp` (issue #44), and what they share: the locale
 and the ctype table; the float-to-integer conversion `_ftol`
-(`civ3/crt/fp.cpp`, issue #30); and the math functions `floor`, `ceil` and
-`sin` with their error handling (`civ3/crt/math.cpp`, issue #43). Everything is read from the code of both releases; the
-two have the same code for all of them (`recomp.match`), at other addresses.
+(`civ3/crt/fp.cpp`, issue #30); the math functions `floor`, `ceil` and
+`sin` with their error handling (`civ3/crt/math.cpp`, issue #43); and the
+file functions, from `fopen`, `fread` and `fwrite` down to the handle table
+(`osfhandle.cpp`, `lowio.cpp`, `stdbuf.cpp` and `stdio.cpp`, issue #37).
+Everything is read from the code of both releases; the two have the same
+code for all of them (`recomp.match`), at other addresses.
 
 ## Addresses
 
@@ -331,3 +334,156 @@ they call each other, and nothing holds their addresses. `_CIsqrt`
 (which jumps into `_startOneArgErrorHandling`), `_load_CW` 0x00671735, and
 MSVC 6's x87 dispatch `_trandisp1` 0x006714f0 and `_trandisp2` 0x00671557.
 They stay recompiled and never run.
+
+## Files and streams
+
+The game reads and writes its files through the C runtime's streams:
+saves, the scenario, text and art files all pass through `fread` and
+`fwrite`, 1138 direct calls between them. Below the streams are the
+low-level handles, and below those the Win32 file functions, which the HLE
+implements (and the tester stubs with an in-memory file system,
+`tools/recomp/tests/files.py`).
+
+| Function | Steam | GOG |
+|---|---|---|
+| `fopen` / `_fsopen` | 0x006698bf / 0x0066988e | 0x0064b09f / 0x0064b06e |
+| `fclose` / `_fclose_lk` | 0x006696d8 / 0x00669709 | 0x0064aeb8 / 0x0064aee9 |
+| `fread` / `_fread_lk` | 0x00669cf4 / 0x00669d23 | 0x0064b3e3 / 0x0064b412 |
+| `fwrite` / `_fwrite_lk` | 0x00669755 / 0x00669784 | 0x0064af35 / 0x0064af64 |
+| `fseek` / `_fseek_lk` | 0x0066ab4b / 0x0066ab77 | 0x0064c47b / 0x0064c4a7 |
+| `ftell` / `_ftell_lk` | 0x0066a9c8 / 0x0066a9ea | 0x0064c2f8 / 0x0064c31a |
+| `remove`, `_access` | 0x006698d2, 0x0066a565 | 0x0064b0b2, 0x0064be95 |
+| `_getstream`, `_openfile` | 0x0066fa73, 0x0066f903 | 0x00651c75, 0x00651b05 |
+| `_lock_file` / `_unlock_file` | 0x0066f2d0 / 0x0066f322 | 0x00651194 / 0x006511e6 |
+| `_lock_file2` / `_unlock_file2` | 0x0066f2ff / 0x0066f351 | 0x006511c3 / 0x00651215 |
+| `_filbuf`, `_flsbuf` | 0x0066fc77, 0x0066db3a | 0x00651e79, 0x0064f7de |
+| `_getbuf`, `_freebuf`, `_flush` | 0x0067278f, 0x0066f6e8, 0x0066ac61 | 0x006546e1, 0x006515ac, 0x0064c591 |
+| `_stbuf`, `_ftbuf`, `_ungetc_lk` | 0x0066fbc0, 0x0066fc4d, 0x00672ef1 | 0x00651dc2, 0x00651e4f, 0x00654e41 |
+| `_sopen` | 0x00672fe0 | 0x00654f30 |
+| `_close` / `_close_lk` | 0x0066f608 / 0x0066f665 | 0x006514cc / 0x00651529 |
+| `_read` / `_read_lk` | 0x0066fd53 / 0x0066fdb8 | 0x00651f55 / 0x00651fba |
+| `_write` / `_write_lk` | 0x0066f713 / 0x0066f778 | 0x006515d7 / 0x0065163c |
+| `_lseek` / `_lseek_lk` | 0x0066f374 / 0x0066f3d9 | 0x00651238 / 0x0065129d |
+| `_chsize_lk`, `_setmode_lk` | 0x0067414d, 0x0067431f | 0x00655fcd, 0x0065619f |
+| `_alloc_osfhnd`, `_set_osfhnd`, `_free_osfhnd` | 0x0066ff91, 0x006700b4, 0x00670130 | 0x00652193, 0x006522b6, 0x00652332 |
+| `_get_osfhandle`, `_isatty` | 0x006701af, 0x006727d3 | 0x006523b1, 0x00654725 |
+| `_lock_fhandle` / `_unlock_fhandle` | 0x006701f1 / 0x00670250 | 0x006523f3 / 0x00652452 |
+| `_errno`, `__doserrno`, `_dosmaperr` | 0x0066fbae, 0x0066fbb7, 0x0066fb3b | 0x00651db0, 0x00651db9, 0x00651d3d |
+
+Issue #37's table has `fread` and `fwrite` the wrong way round: 0x00669755
+copies into the stream's buffer and calls `_flsbuf` and `_write`.
+
+| Global | Steam | GOG |
+|---|---|---|
+| `_iob` (20 FILEs) and `__badioinfo` after it | 0x00757138, 0x007573b8 | 0x0073cdd0, 0x0073d050 |
+| `__piob` (the streams' table) and `_nstream` | 0x00cf2104, 0x00cf3120 | 0x00ccfaa4, 0x00cd0ac0 |
+| `__pioinfo` (64 blocks of handles) and `_nhandle` | 0x00cf2000, 0x00cf2100 | 0x00ccf9a0, 0x00ccfaa0 |
+| `errtable` (45 Win32 errors and their errnos) | 0x007573e0 | 0x0073d080 |
+| `_fmode`, `_umaskval`, `_commode`, `_cflush` | 0x00cf1db0, 0x00cf1a08, 0x00cf1d78, 0x00cf1b14 | 0x00ccf758, 0x00ccf3a4, 0x00ccf720, 0x00ccf4bc |
+| `_stdbuf` (`_stbuf`'s two buffers), `__app_type` | 0x00cf1b18, 0x00756cb4 | 0x00ccf4c0, 0x0073a944 |
+
+### The structures
+
+A stream is a FILE of 0x20 bytes: `_ptr`, `_cnt`, `_base`, `_flag`, `_file`,
+`_charbuf`, `_bufsiz` and `_tmpfname`. `_iob` holds the first 20; the others
+are 0x38 bytes, with a critical section of their own at 0x20, and come from
+`malloc` as `_getstream` needs them. `__piob` points to `_nstream` stream
+pointers (512 in the game), the first 20 of them `_iob`'s. The flags are
+`_IOREAD` 1, `_IOWRT` 2, `_IONBF` 4, `_IOMYBUF` 8, `_IOEOF` 0x10, `_IOERR`
+0x20, `_IOSTRG` 0x40, `_IORW` 0x80, `_IOYOURBUF` 0x100, `_IOSETVBUF` 0x400,
+`_IOFLRTN` 0x1000, `_IOCTRLZ` 0x2000 and `_IOCOMMIT` 0x4000; a stream is in
+use when it has one of 0x83.
+
+A low-level handle is an index into `__pioinfo`'s blocks of 32 entries of
+0x24 bytes: the OS handle, the osfile bits (FOPEN 1, FEOFLAG 2, FCRLF 4,
+FPIPE 8, FNOINHERIT 0x10, FAPPEND 0x20, FDEV 0x40, FTEXT 0x80), the byte a
+pipe or a device read ahead (`pipech`, LF for none), whether the handle's
+critical section is made, and the critical section. `__badioinfo` stands
+for handle -1. errno and `_doserrno` are fields 8 and 0xC of the thread's
+data block, which `_errno` and `__doserrno` return the addresses of.
+
+### Locks
+
+The stream functions take the stream's lock around their `_lk` variants:
+`_iob`'s streams use the lock table's locks 0x1C to 0x2F (`_lock_file`
+takes any pointer from `&_iob[0]` to `&_iob[19]`, even inside an entry),
+the others their own critical section. `_lock_file2(i, s)` decides by the
+index instead. A handle's lock is made on first use under lock 0x11
+(`_lock_fhandle` increments the made flag rather than setting it) and
+taken by `_close`, `_read`, `_write` and `_lseek` around their `_lk`
+variants, which give EBADF (`_doserrno` 0) and -1 for a handle that is not
+below `_nhandle` (unsigned) or not open. `_lock_fhandle` and the `_lk`
+functions trust the handle. `_getstream` and `_alloc_osfhnd` scan under
+locks 2 and 0x12, take a free stream's or handle's lock, and look again,
+for another thread may have taken it meanwhile; the tester cannot make
+that happen, so those paths are not tested.
+
+### Errors
+
+`_dosmaperr(e)` stores e in `_doserrno` and looks it up in `errtable`;
+errors from 0x13 to 0x24 not in it are EACCES, those from 0xBC to 0xCA
+ENOEXEC, the others EINVAL. It returns errno's address, with ecx the errno
+of a table hit. `remove` takes a DeleteFileA failure whose last error is 0
+for success. `_access` looks only at the read-only attribute, and only for a
+mode with the write bit (EACCES, `_doserrno` 5); a directory passes.
+
+### Opening
+
+`fopen(name, mode)` is `_fsopen(name, mode, _SH_DENYNO)`, which gets a free
+stream from `_getstream` (locked), and has `_openfile` parse the mode and
+call `_sopen`. The first character must be r, w or a; then `+`, `b`/`t`,
+`c`/`n` (commit, from `_commode`), `S`/`R`, `T` and `D`; the first unknown,
+repeated or conflicting one silently ends the parsing. `_sopen` maps the
+flags to CreateFileA's access, disposition and attributes (read-only when
+the permission mode less `_umaskval` has no write bit), takes a handle from
+`_alloc_osfhnd`, and asks GetFileType: 0 closes it and fails, with errno
+from the GetLastError after CloseHandle (MSVC 6's order), 2 sets FDEV and 3
+FPIPE. A text file opened for reading and writing loses a final Ctrl-Z
+(`_chsize_lk`). Without `_O_TEXT` or `_O_BINARY` the mode follows `_fmode`.
+
+`_sopen` writes two of its argument slots: the top byte of the path's (the
+osfile bits FDEV and FPIPE, once open) and of the share flag's (the byte it
+reads to look for the Ctrl-Z).
+
+### Reading and writing
+
+`fread` and `fwrite` multiply the size and the count modulo 2^32 (a product
+that wraps to 0 transfers nothing and returns 0), go through the stream's
+buffer, and transfer whole multiples of the buffer size directly with
+`_read` and `_write` (0x1000 for an unbuffered stream). They return the
+whole elements transferred before an end of file or an error, and use the
+slots of their buffer and stream arguments as variables. `_filbuf` and
+`_flsbuf` get a buffer of 0x1000 bytes from `_getbuf` (or the stream's
+two-byte `_charbuf` when `malloc` fails); `_flsbuf` writes the slots of
+both its arguments and writes an unbuffered character straight from its
+argument's slot.
+
+In text mode `_read_lk` turns CR LF into LF in place, keeps a lone CR,
+stops at Ctrl-Z (setting FEOFLAG but for a device), and for a CR at the end
+of what it read reads one more byte, which a pipe or device keeps in
+`pipech` and a file gives back with a seek of -1. `_write_lk` translates
+LF to CR LF through a buffer of 0x400 bytes on its stack (which can take
+0x401: the test comes after the pair), and returns the bytes written less
+every LF it translated, so a short write can return less than was written,
+even a negative count. Writing nothing without an error is ENOSPC, but for
+a device whose first byte is Ctrl-Z. FAPPEND seeks to the end first.
+
+### Seeking
+
+`fseek` refuses (EINVAL) a stream not in use and an origin other than 0, 1
+and 2, turns SEEK_CUR into SEEK_SET by `ftell` (adding its -1 too, on
+failure), flushes, makes a read-write stream undecided again, and gives a
+read stream with its own buffer `_fseek`'s small buffer size of 0x200. A
+seek that works clears FEOFLAG. `ftell` is the handle's position less the
+bytes still in the buffer, or plus those written to it; in text mode each
+LF counts once more, for its CR, and at the end of a file read in text mode
+it counts the buffer's newlines up to where the buffer ended before it
+counted, and the Ctrl-Z.
+
+### Not used, or not by the game
+
+`_set_osfhnd` and `_free_osfhnd` mirror handles 0 to 2 to SetStdHandle in a
+console program only (`__app_type` 1); the game is a GUI program. The
+`_filbuf` path that enlarges a small own buffer to 0x1000 without
+reallocating it is MSVC 6's relic: nothing in this runtime makes an own
+buffer of 0x200 bytes.

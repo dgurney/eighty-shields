@@ -448,8 +448,8 @@ emulated as read-whole-file into a buffer plus write-back on unmap.
 ### 3.8 CRT file layer
 
 The statically linked MSVC6 CRT (`fopen`=`FUN_006698bf`/`FUN_0066988e`, `_sopen`
-@00672fe0, `_read` @0066fdb8, `_write` @0066f778, `_lseek` @0066f3d9, `_commit`
-@00670bd8, `_chsize` @0067414d, `_access` @0066a565, `_chmod` @0066a6a7, `_mkdir`
+@00672fe0, `_read_lk` @0066fdb8, `_write_lk` @0066f778, `_lseek_lk` @0066f3d9, `_commit`
+@00670bd8, `_chsize_lk` @0067414d, `_access` @0066a565, `_chmod` @0066a6a7, `_mkdir`
 @0066a6e6, `remove` @006698d2, `rename` @0066b07b, `_findfirst` @0066a7af,
 `_findnext` @0066a87c) uses CreateFileA, ReadFile, WriteFile, SetFilePointer,
 CloseHandle, GetFileType, FlushFileBuffers, SetEndOfFile, SetStdHandle,
@@ -457,6 +457,8 @@ GetFileAttributesA, SetFileAttributesA, CreateDirectoryA, DeleteFileA, MoveFileA
 FindFirstFileA/FindNextFileA/FindClose. Implementing these Win32 calls on a
 case-insensitive VFS covers both the CRT and the direct callers. Replacing the CRT
 functions with host libc wrappers would also work.
+The functions from `fopen`, `fread` and `fwrite` down are hand-written now,
+on the HLE's Win32 functions (`docs/re/crt.md`, "Files and streams").
 
 ---
 

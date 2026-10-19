@@ -184,11 +184,14 @@ an `operator new` that clears `object_arena` when `malloc` fails or shows
 its message with the caption for the text, a floor that rounds under the
 caller's control word, an overflow that gives infinity rounding towards
 zero, a signalling NaN taken for a quiet one, a sin that leaves its own
-control word, and in the test-only
-overrides a callback called with another argument or twice, a virtual
-method called with another `this`, a COM method with its arguments
-swapped, another global read, an import called with another lock, and an
-import's result dropped) while their recompiled originals pass, and the
+control word, an import called with another lock or its result dropped
+(`_unlock_fhandle`), a Win32 error at the end of the EACCES range taken for
+EINVAL, a text-mode read that keeps the CR of a CR LF, the end of a file
+taken for an error, an append that seeks to the start, SEEK_END refused,
+and in the test-only overrides a callback called with another argument or
+twice, a virtual method called with another `this`, a COM method with its
+arguments swapped and another global read) while their recompiled
+originals pass, and the
 static checks below on small programs with known answers. The planted-bug
 check needs the game, from `CIV3_DIR` or `game_steam/`.
 
@@ -297,8 +300,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   `fld` does not quiet, but for `double-bits`) and the rounding control
   (`cw=rounding`), each double under every rounding control, x87 control
   words, also the state's (`cw=control`), with exceptions masked and
-  unmasked, the C runtime's `_exception` records, null pointers; the list
-  is in `gen_overrides.py`): the first states of each test go through the
+  unmasked, the C runtime's `_exception` records, null pointers, and the
+  file functions' handles, streams, file names, fopen modes, open flags,
+  byte counts, offsets, seek origins and Win32 errors (below); the list is in `gen_overrides.py`): the first states of each test go through the
   edge cases, the others are random. States in which the original traps
   (#DE on a zero divisor) must trap the same way. A copy holds a
   function's bytes from its first to its last, up to 32 KiB (Steam's `sin`
@@ -351,13 +355,14 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   `globals` sets named globals in every state to a value of a kind, like an
   argument, in the order it lists them, and a dword in one as
   `<global>+<offset>` (the lock-table lock's entry, which must not be null);
-  globals have four kinds of their own: `table:<n>:<kind>` fills a table,
+  globals have five kinds of their own: `table:<n>:<kind>` fills a table,
   `image:<lo>:<hi>` keeps a pointer into the image's data and the bytes
   around where it points (the ctype table), `image` keeps the global's
   bytes as the image has them (the locale handles, which a copy can reach
   through `lea` and an offset rather than an absolute operand, whose global
-  keeps the image's value anyway), and `xcpt-actions` fills an exception
-  action table (`_XcptActTab`). The tests keep the C runtime in the C
+  keeps the image's value anyway), `xcpt-actions` fills an exception
+  action table (`_XcptActTab`), and `stdio-world` sets nothing itself but
+  gives the states the stdio world (below). The tests keep the C runtime in the C
   locale, which the game never leaves: the stubs of the other locales'
   functions, and of the locks they take (for the character functions' tests
   only), are never called, and a test that called one would fail by the
@@ -382,12 +387,39 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   points them to; indirect jumps (switch tables, tail jumps through
   pointers) are refused.
 
+  The C runtime's file functions run over an in-memory file system
+  (`files.py`), guest memory that the stubs of the Win32 file functions
+  (CreateFileA, ReadFile, WriteFile, SetFilePointer, SetEndOfFile,
+  CloseHandle, DeleteFileA, GetFileAttributesA, GetFileType and
+  FlushFileBuffers) work on, so that both sides see the same files and the
+  files are compared with the rest of memory. It keeps Windows' rules where
+  the C runtime sees them: the dispositions of CreateFileA, read-only files
+  and directories, open files that cannot be deleted, reads at and past the
+  end, writes past the end that fill the gap with zeros and past the
+  capacity that fail as a full disk, negative seeks, and the last error of
+  each failure; and now and then a ReadFile or WriteFile fails, so that the
+  error paths run. A test whose arguments name a handle, a stream or a file
+  (or whose globals say `stdio-world`) gets a whole "stdio world" in each
+  state: the file system (files of text with CR LF, LF, lone CRs and Ctrl-Z,
+  some large enough to cross the C runtime's buffer, read-only ones,
+  directories, devices and pipes), the C runtime's handle table over it
+  (open entries with every mix of the osfile bits, closed ones, every entry
+  open, all 64 blocks full) and its streams (`_iob` and those beyond it,
+  reading, writing or both, with a buffer of their own, the program's or
+  none, part read or written, and odd ones). Such states are laid out one
+  after another in the data region, which they fill. The call sequence
+  (`sequence`) runs the hand-written file functions together, and the
+  recompiled ones, from the same states: random sequences of fopen, fread,
+  fwrite, fseek, ftell, fclose and the others, mostly on the streams the
+  fopens before them returned, each call noted in the call log with its
+  result, errno, `_doserrno` and a hash of `_iob`, the handle table's first
+  block and the file system.
+
   The test-only overrides of `tests/overrides/overrides.toml`, with sources
   beside it, are tested the same way but built into the tester only: small
   game functions that use parts of the mechanism no hand-written game
   function uses yet (a global holding a callback, a COM call through a
-  global's vtable, a thiscall virtual call, an import with a pointer into a
-  table global). A function with a hand-written game override has no
+  global's vtable, a thiscall virtual call). A function with a hand-written game override has no
   test-only one; the suite refuses one in both lists.
 
 ## Unit tests

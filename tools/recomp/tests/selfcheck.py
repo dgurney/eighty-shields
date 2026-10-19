@@ -475,6 +475,10 @@ def planted_math(*changes: tuple[str, str, int]) -> str:
     return planted_source(os.path.join("crt", "math.cpp"), *changes)
 
 
+def planted_crt(name: str, *changes: tuple[str, str, int]) -> str:
+    return planted_source(os.path.join("crt", name), *changes)
+
+
 # Hand-written functions with a planted bug each (civ3/include/civ3/override.h).
 PLANTED_OVERRIDES = [
     ("strncpy", "pads one byte too few", """CIV3_CDECL(strncpy) {
@@ -1069,6 +1073,17 @@ CIV3_THISCALL(map_in_bounds, 2) {
          1))),
     ("sin", "leaves the control word it computes under", planted_math(
         ("\trc::fldcw(c, cw);\n\tc.edx = civ3::pop(c);\n}", "\tc.edx = civ3::pop(c);\n}", 1))),
+    ("_dosmaperr", "takes the last error of the EACCES range for EINVAL", planted_crt(
+        "osfhandle.cpp", ("oserrno <= max_eacces_range", "oserrno < max_eacces_range", 1))),
+    ("_read_lk", "keeps the CR of a CR LF in text mode", planted_crt(
+        "lowio.cpp", ("\t\t\t\t\twr8(c, c.ebx++, lf);\n\t\t\t\t} else {",
+                      "\t\t\t\t\twr8(c, c.ebx++, cr);\n\t\t\t\t} else {", 1))),
+    ("_filbuf", "takes the end of the file for an error", planted_crt(
+        "stdbuf.cpp", ("(n ? ioerr : ioeof)", "(n ? ioeof : ioerr)", 1))),
+    ("_flsbuf", "seeks an appending handle to its start", planted_crt(
+        "stdbuf.cpp", ("{c.ebx, 0, seek_end}, self + 0xd5", "{c.ebx, 0, 0}, self + 0xd5", 1))),
+    ("_fseek_lk", "refuses SEEK_END", planted_crt(
+        "stdio.cpp", ("c.edi != seek_cur && c.edi != seek_end", "c.edi != seek_cur", 1))),
     ("_unlock_fhandle", "returns 0, not the import's result", """CIV3_CDECL(_unlock_fhandle) {
 	const uint32_t fh = A(0);
 	const uint32_t entries = rc::rd32(c.mem, civ3::globals::__pioinfo + 4 * (static_cast<int32_t>(fh) >> 5));
@@ -1098,8 +1113,10 @@ def check_override_bugs(b: Build) -> int:
 
     def apart(a: tuple[str, str, str], b: tuple[str, str, str]) -> bool:
         # Neither calls the other, whose bug would show in its test too, nor
-        # defines it (a planted copy of a whole file, CIV3_*(name)).
-        return a[0] != b[0] and not any(f"{p}{x[0]}{q}" in y[2] for x, y in ((a, b), (b, a))
+        # defines it (a planted copy of a whole file, CIV3_*(name)); nor are
+        # both whole files, whose own names may be the same.
+        whole = ("namespace {" in a[2]) + ("namespace {" in b[2])
+        return a[0] != b[0] and whole < 2 and not any(f"{p}{x[0]}{q}" in y[2] for x, y in ((a, b), (b, a))
                                         for p, q in (("civ3_", ""), ("(", ")")))
 
     for planted in PLANTED_OVERRIDES:
@@ -1108,9 +1125,18 @@ def check_override_bugs(b: Build) -> int:
             rounds.append(r := [])
         r.append(planted)
     bad = 0
+    # A planted copy of a whole file is linked whole, so the recompiled
+    # functions its other functions call need a definition even where no
+    # test of the round lifts them: one that traps, which a lifted copy
+    # takes the place of.
+    from .gen_overrides import TOML
+    from .. import overrides as overrides_toml
+    recompiled = sorted({ov.name for ov in overrides_toml.load(TOML, b.release).values() if ov.recompiled})
+    fallbacks = "".join(f"__attribute__((weak)) void civ3_{n}(rc::Cpu& c) {{ rc::trap(c, rc::rd32(c.mem, c.esp), \"{n} not lifted\"); }}\n"
+                        for n in recompiled)
     for planted in rounds:
         src = os.path.join(b.dir, "planted_overrides.cpp")
-        b.write_if_changed(src, '#include "civ3/override.h"\n\n#include <cstring>\n\n' +
+        b.write_if_changed(src, '#include "civ3/override.h"\n\n#include <cstring>\n\n' + fallbacks + "\n" +
                            "\n\n".join(code for _, _, code in planted) + "\n")
         groups = {f"override {name}" for name, _, _ in planted}
         tests = [t for t in all_tests if t.group in groups]
