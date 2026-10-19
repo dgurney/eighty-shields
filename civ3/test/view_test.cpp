@@ -7,6 +7,7 @@
 
 #include "civ3/engine/arena.h"
 #include "civ3/engine/dataio.h"
+#include "civ3/engine/flc.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/save.h"

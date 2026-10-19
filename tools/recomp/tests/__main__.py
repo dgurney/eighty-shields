@@ -35,9 +35,9 @@ def main(argv=None) -> int:
     ap.add_argument("-j", "--jobs", type=int, default=min(8, os.cpu_count() or 1))
     ap.add_argument("--filter", help="only run tests whose group or description matches this regex")
     ap.add_argument("--corpus", action="append", metavar="PATH",
-                    help="the overrides suite's dcl test runs over the compressed saves and scenarios under these "
-                         "files and directories (repeatable; default: the game, the checkout's game_steam/ and "
-                         "game_gog/, and its saves)")
+                    help="the overrides suite's dcl and flc tests run over the compressed saves and scenarios and "
+                         "the FLC files under these files and directories (repeatable; default: the game, the "
+                         "checkout's game_steam/ and game_gog/, and its saves)")
     ap.add_argument("-D", "--define", action="append", default=[], metavar="NAME=VALUE",
                     help="preprocessor definition for all compiled code (repeatable), e.g. "
                          "RC_HOST_ALIGNED_ATOMICS_ONLY=1 to run ARM64's unaligned-atomic code")
@@ -99,7 +99,7 @@ def main(argv=None) -> int:
                                          if os.path.isdir(p)] + \
                 sorted(os.path.join(ROOT, f) for f in os.listdir(ROOT) if f.lower().endswith(".sav"))
         ft, hand_written, named, names_header = gen_overrides.generate(
-            args.game, rng, corpus=args.corpus, data_dir=os.path.join(_mk(args.build_dir), "dcl"))
+            args.game, rng, corpus=args.corpus, data_dir=_mk(args.build_dir))
         tests += ft
     if args.filter:
         pat = re.compile(args.filter)

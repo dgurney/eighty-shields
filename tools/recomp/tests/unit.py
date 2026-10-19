@@ -163,6 +163,38 @@ class SwitchBound(unittest.TestCase):
         self.assertEqual(switch_targets(prog, TEXT + 5), CASES)
 
 
+class SwitchCopy(unittest.TestCase):
+    """The tester's copies of functions with switch tables (gen_funcs)."""
+
+    def test_table_copied(self):
+        from .assumptions import Checker
+        from .gen_funcs import copy_snippet, function_info
+        # cmp eax, 3; ja +7; jmp [eax*4+TABLE]; ret, and the cases.
+        code = b"\x83\xf8\x03\x77\x07\xff\x24\x85" + struct.pack("<I", TABLE) + b"\xc3"
+        prog = Program(switch_image(code), metadata())
+        fn = prog.build_function(TEXT)
+        info = function_info(prog.img, fn, Checker(prog, "unit", {}))
+        # The table's address is at offset 8 of the copy, in the jump.
+        self.assertEqual(info[6], {8: CASES})
+        lines = copy_snippet("unit.exe", TEXT, info, prefix="C").lines
+        name = f"C_unit_{TEXT:08x}"
+        self.assertIn(f".long {name}_t8", lines)
+        table = lines.index(f"{name}_t8:")
+        self.assertEqual(lines[table + 1:], [f".long {name}_c{t - TEXT:x}" for t in CASES])
+        self.assertEqual([line for line in lines if line.endswith(":")],
+                         [f"{name}:"] + [f"{name}_c{t - TEXT:x}:" for t in CASES] + [f"{name}_t8:"])
+
+    def test_table_entries_stop_at_other_values(self):
+        from .assumptions import Checker
+        from .gen_funcs import function_info
+        # Without a bound the CFG reads the table for as long as it holds
+        # code addresses; the copy's has the same entries.
+        code = b"\xff\x24\x85" + struct.pack("<I", TABLE) + b"\xc3"
+        prog = Program(switch_image(code), metadata())
+        info = function_info(prog.img, prog.build_function(TEXT), Checker(prog, "unit", {}))
+        self.assertEqual(info[6], {3: CASES})
+
+
 def emitted(prog: Program, overrides: dict[int, Override] | None = None) -> str:
     """Discover and emit the program; its generated C++ (with the module's
     table, when there are overrides)."""

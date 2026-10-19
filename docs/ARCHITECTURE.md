@@ -357,8 +357,8 @@ the original reads what it wrote, is beyond what they promise), and the
 (INT64_MIN / -1 is INT64_MIN, as in the original) and trap on a zero
 divisor. The originals read a dword at a time past a terminator but never
 across a page, and so does the host's C library. These leaf functions call
-nothing, and apart from those five neither the pushes of the original nor
-the arguments its `ret n` pops are written. Game code that
+nothing, and apart from those five and `memset` (below) neither the pushes
+of the original nor the arguments its `ret n` pops are written. Game code that
 reads an uninitialised local could still see the difference; the golden
 master would show it.
 
@@ -376,8 +376,9 @@ recompiled code's. The command line and environment (`_setargv`,
 `_setenvp`, `_wincmdln`, `__crtGetEnvironmentStringsA`,
 `civ3/crt/cmdline.cpp`) allocate their copies in the guest heap in the
 original's order. `strlen` (which runs the original's dword loop),
-`strncpy`, `strcmp`, `_allmul` and `_aulldiv` leave ecx, edx and their
-frames as the originals do, for the hand-written functions that call them.
+`strncpy`, `strcmp`, `_allmul`, `_aulldiv` and `memset` leave ecx, edx and
+their frames as the originals do, for the hand-written functions that call
+them (`memset` the edi it pushes, for the FLC decoder below).
 
 The rest of the startup is in `civ3/crt/startup.cpp`, the entry
 (`WinMainCRTStartup`) among it: `src/main.cpp` starts the entry's address
@@ -538,6 +539,24 @@ code keeps (`docs/re/dcl.md`). Their test is the `overrides` suite's
 dcl test (`test = "dcl"` in `overrides.toml`): the callbacks stream data
 that random states of the arguments could not make, the compressed saves
 and scenarios of both installs among it.
+
+The engine's FLC decoder (`civ3/engine/flc.cpp`, `docs/re/engine.md`,
+"FLC animations") reads the animations' files and decodes their frames into
+jgl's sprites: the FLC's constructor, open and close, the functions open
+calls to load and index the file, the frame decoder, the chunk dispatcher
+and its handlers. It keeps the original's quirks (COLOR_64 palettes not
+scaled to 8 bits, DELTA_FLI chunks ignored, frames written without the
+sprite's pitch) and works on the engine's objects through their vtables
+(the sprites, the palettes, the mapped file) and through recompiled
+functions (the player's setup, the palette list's `add` in Steam), whose
+code runs on the decoder's stack: so every function keeps each release's
+frames, Steam's unoptimised ones with their locals and GOG's with what its
+compiler inlined (the list's `add` among it, and the palette copy's SSE2
+path, `docs/re/gog.md`, 3.3). Its test is the `overrides` suite's flc test
+(`test = "flc"`): a world of guest objects and stubs around the FLC, in
+which a driver opens and decodes every FLC of both installs frame by
+frame, and made-up and corrupt ones (`tools/recomp/tests/README.md`).
+The tester copies the dispatcher's switch table with it.
 
 ### Typed views of game structures
 

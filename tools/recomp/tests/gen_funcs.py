@@ -203,22 +203,40 @@ def collect(game_dir: str):
 
 def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTES):
     """(lo, bytes, branches{offset: (opcode, target)}, has_x87, globals, entry
-    problem or None) for a copy of a simple function, or None if it cannot be
-    copied. The branches are the calls and tail jumps, with their opcode bytes
-    before the 32-bit offset. `relocate(img, instruction, bytes)` gives an
-    instruction's bytes in the copy and the initial values of the globals it
-    relocated; by default absolute memory operands move to the ABS region.
-    The copy holds the bytes from the function's first to its last, up to
-    `max_bytes`."""
+    problem or None, tables{offset: [target, ...]}) for a copy of a function
+    (one whose code is simple, or with switch tables), or None if it cannot
+    be copied. The branches are the calls and tail jumps, with their opcode
+    bytes before the 32-bit offset. The tables are the switch tables of its
+    `jmp [reg*4+table]`s, by the offset of the table's address in the jump:
+    the copy has a copy of each table, of its targets in the copy.
+    `relocate(img, instruction, bytes)` gives an instruction's bytes in the
+    copy and the initial values of the globals it relocated; by default
+    absolute memory operands move to the ABS region. The copy holds the bytes
+    from the function's first to its last, up to `max_bytes`."""
     lo = min(fn.blocks)
     hi = max(b.insns[-1].next for b in fn.blocks.values() if b.insns)
     if hi - lo > max_bytes:
         return None
     raw = bytearray(img.read(lo, hi - lo))
     branches = {}
+    tables = {}
     has_x87 = False
     globals_ = {}  # relocated address -> the game's initial bytes there
     for b in fn.blocks.values():
+        if b.kind == "jmpi" and b.switch:
+            # The table's entries in order, as far as they are the switch's
+            # targets (the CFG resolved them, and keeps each target once).
+            ins = b.last
+            dec = ix.Decoder(32, img.read(ins.ip, ins.len), ip=ins.ip)
+            co = dec.get_constant_offsets(dec.decode())
+            table = ins.i.memory_displacement & 0xFFFFFFFF
+            if co.displacement_size != 4 or not (lo <= min(b.switch) and max(b.switch) < hi):
+                return None
+            entries = []
+            while img.contains(table + 4 * len(entries) + 3) and \
+                    img.u32(table + 4 * len(entries)) in b.switch:
+                entries.append(img.u32(table + 4 * len(entries)))
+            tables[ins.ip - lo + co.displacement_offset] = entries
         for ins in b.insns:
             off = ins.ip - lo
             if ins.mn.startswith("f"):
@@ -244,7 +262,7 @@ def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTE
             if len(new) != ins.len:
                 return None
             raw[off:off + ins.len] = new
-    return lo, bytes(raw), branches, has_x87, globals_, entry_problem(fn, ch)
+    return lo, bytes(raw), branches, has_x87, globals_, entry_problem(fn, ch), tables
 
 
 def label(exe: str, va: int, prefix: str = "G") -> str:
@@ -253,26 +271,37 @@ def label(exe: str, va: int, prefix: str = "G") -> str:
 
 def copy_snippet(exe: str, va: int, info, prefix: str = "G", callees: str = "G") -> Snippet:
     """A copy of a game function, entered at label(exe, va, prefix); its calls
-    and tail jumps go to the copies of the targets, labelled with `callees`."""
+    and tail jumps go to the copies of the targets, labelled with `callees`,
+    and its switch tables follow it, of its own case labels."""
     lo, raw, branches = info[:3]
+    tables = info[6] if len(info) > 6 else {}
+    name = label(exe, va, prefix)
+    cases = {t - lo for entries in tables.values() for t in entries}
     lines = []
     pos = 0
     entry_off = va - lo
-    marks = sorted(set(branches) | {entry_off})
+    marks = sorted(set(branches) | set(tables) | cases | {entry_off})
     for off in marks:
         if off > pos:
             lines.append(byte_line(raw[pos:off]))
             pos = off
         if off == entry_off:
-            lines.append(f"{label(exe, va, prefix)}:")
+            lines.append(f"{name}:")
+        if off in cases:
+            lines.append(f"{name}_c{off:x}:")
         if off in branches:
             op, target = branches[off]
             lines += [byte_line(op), f".long {label(exe, target, callees)} - . - 4"]
             pos = off + len(op) + 4
+        elif off in tables:
+            lines.append(f".long {name}_t{off:x}")
+            pos = off + 4
     if pos < len(raw):
         lines.append(byte_line(raw[pos:]))
+    for off, entries in sorted(tables.items()):
+        lines += [".p2align 2, 0xcc", f"{name}_t{off:x}:"] + [f".long {name}_c{t - lo:x}" for t in entries]
     s = Snippet(lines)
-    s.name = label(exe, va, prefix)
+    s.name = name
     return s
 
 

@@ -483,6 +483,10 @@ def planted_dcl(*changes: tuple[str, str, int]) -> str:
     return planted_source(os.path.join("dcl", "dcl.cpp"), *changes)
 
 
+def planted_flc(*changes: tuple[str, str, int]) -> str:
+    return planted_source(os.path.join("engine", "flc.cpp"), *changes)
+
+
 # Hand-written functions with a planted bug each (civ3/include/civ3/override.h).
 PLANTED_OVERRIDES = [
     ("strncpy", "pads one byte too few", """CIV3_CDECL(strncpy) {
@@ -1112,6 +1116,23 @@ CIV3_THISCALL(map_in_bounds, 2) {
     ("explode", "saves ebp where waste_bits saves edi", planted_dcl(
         ("\tc.esi = rd32(c, e + 4);\n\tpush(c, c.edi);\n\tc.ebx = rd32(c, e + 8);",
          "\tc.esi = rd32(c, e + 4);\n\tpush(c, c.ebp);\n\tc.ebx = rd32(c, e + 8);", 1))),
+    # The FLC decoder's (the flc test, with the edge cases only), each in
+    # Steam's code and in GOG's.
+    ("flc_delta_flc", "fills 128 words for a count of -128", planted_flc(
+        ("const auto n = static_cast<int32_t>(sx8(0u - sx8(count)));",
+         "const auto n = static_cast<int32_t>(0u - sx8(count));", 1),
+        ("c.esi = sx8(c.ecx);", "c.esi = c.ecx & 0xFF;", 1))),
+    ("flc_color", "leaves another count in its frame", planted_flc(
+        ("\t\twr32(c, at_run, 0xFFFFFFFFu);\n", "", 1),
+        ("wr32(c, at_left, bytes >= 16 ? bytes & 0xF : bytes);", "wr32(c, at_left, bytes);", 1))),
+    ("flc_decode_frame", "counts every direction below, not the mask's", planted_flc(
+        ("if (mask & 1u << (i & 31)) wr32(c, frame - 0xc, ++below);", "wr32(c, frame - 0xc, ++below);", 1),
+        ("if (c.eax & c.ebp) ++c.edi;", "++c.edi;", 1))),
+    ("flc_decode_frame", "decodes a direction's first frame into its own sprite, not the target's", planted_flc(
+        ("civ3::call(c, civ3_flc_chunk, {c.eax, player.addr, target}, self + 0x11a);",
+         "civ3::call(c, civ3_flc_chunk, {c.eax, player.addr, 0}, self + 0x11a);", 1),
+        ("civ3::call(c, civ3_flc_chunk, {chunk, player.addr, c.eax}, self + 0xaf);",
+         "civ3::call(c, civ3_flc_chunk, {chunk, player.addr, 0}, self + 0xaf);", 1))),
 ]
 
 
@@ -1122,6 +1143,7 @@ def check_override_bugs(b: Build) -> int:
     planted functions it calls or that call it; the functions they call are
     civ3/'s."""
     from .dcl import NAMES as DCL_NAMES
+    from .flc import NAMES as FLC_NAMES
     from .gen_overrides import generate, resolve
 
     game = os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_steam"))
@@ -1130,13 +1152,23 @@ def check_override_bugs(b: Build) -> int:
     from .gen_forms import game_release
 
     b.release = game_release(game)
+    # A function that the release lacks (its compiler inlined it, or the
+    # function is Steam's sin) has no tests there to fail.
+    from .gen_overrides import TEST_TOML, TOML
+    from .. import overrides as overrides_toml
+    has = {ov.name for path in (TOML, TEST_TOML) for ov in overrides_toml.load(path, b.release).values()}
+    planted_bugs = [p for p in PLANTED_OVERRIDES if p[0] in has]
+    for name, bug, _ in PLANTED_OVERRIDES:
+        if name not in has:
+            report(True, f"overrides suite, {name} {bug}", f"skipped: the {b.release} release has no {name}")
     all_tests, hand_written, named, header = generate(game, random.Random(1),
-                                                      names=sorted({n for n, _, _ in PLANTED_OVERRIDES}),
-                                                      data_dir=os.path.join(b.dir, "dcl"))
+                                                      names=sorted({n for n, _, _ in planted_bugs}),
+                                                      data_dir=b.dir)
 
     def group(name: str) -> str:
-        # The DCL's functions are tested together, by the dcl test.
-        return "dcl" if name in DCL_NAMES else f"override {name}"
+        # The DCL's functions are tested together, by the dcl test, and the
+        # FLC decoder's by the flc test.
+        return "dcl" if name in DCL_NAMES else "flc" if name in FLC_NAMES else f"override {name}"
 
     rounds: list[list[tuple[str, str, str]]] = []
 
@@ -1148,7 +1180,7 @@ def check_override_bugs(b: Build) -> int:
         return a[0] != b[0] and whole < 2 and not any(f"{p}{x[0]}{q}" in y[2] for x, y in ((a, b), (b, a))
                                         for p, q in (("civ3_", ""), ("(", ")")))
 
-    for planted in PLANTED_OVERRIDES:
+    for planted in planted_bugs:
         r = next((r for r in rounds if all(apart(planted, p) for p in r)), None)
         if r is None:
             rounds.append(r := [])
@@ -1158,8 +1190,6 @@ def check_override_bugs(b: Build) -> int:
     # functions its other functions call need a definition even where no
     # test of the round lifts them: one that traps, which a lifted copy
     # takes the place of.
-    from .gen_overrides import TOML
-    from .. import overrides as overrides_toml
     recompiled = sorted({ov.name for ov in overrides_toml.load(TOML, b.release).values() if ov.recompiled})
     fallbacks = "".join(f"__attribute__((weak)) void civ3_{n}(rc::Cpu& c) "
                         f"{{ rc::trap(c, rc::rd32(c.mem, c.esp), \"{n} not lifted\"); }}\n" for n in recompiled)

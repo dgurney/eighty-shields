@@ -39,7 +39,7 @@ RELEASES = ("steam", "gog")
 RESERVED = ("globals", "imports")
 # The tester's dedicated tests (tests/gen_overrides.py), which test an
 # override with `test = "<name>"` instead of states made from its args.
-TESTS = ("dcl",)
+TESTS = ("dcl", "flc")
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 

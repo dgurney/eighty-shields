@@ -87,7 +87,7 @@ Functional differences found (all outside the rules of the game):
 | Base game and PTW folders | constants `..\` and `..\Civ3PTW` (00557920, 00557950) | registry `Install_Path` (0054ca10, 0054ca70), section 3.1 |
 | Online play | Steam lobbies, P2P and voice chat (`docs/re/exe-os.md` 8.1) | GameSpy, and a "Direct IP" button in the lobby |
 | Start-up | `SteamAPI_Init`, "Steam must be running" message on failure | nothing |
-| CPU-info library result | unused | SSE2 flag used by the FLC palette copy (section 3.3) |
+| CPU-info library result | unused | SSE2 flag used by the FLC palette copy, which is hand-written now (section 3.3) |
 
 ## 3. What the platform layer does for GOG
 
@@ -132,6 +132,12 @@ time with `movdqu` when the SSE2 flag at `0xB429AC` is set. The library sets it 
 probe (00642290: `xorpd xmm0, xmm0` inside `__try`) does not fault, even though the runtime's
 `cpuid` reports no SSE2. The recompiler supports `movdqu` for this (`op_movdqu` in
 `tools/recomp/lift.py`).
+
+Both paths give the same palette, and the loader is hand-written now (`civ3/engine/flc.cpp`,
+`docs/re/engine.md`, "FLC animations"): it copies plainly, and leaves its frame and xmm0 as
+the SSE2 path does, which every run of the game takes. So nothing reads the flag any more.
+The CPU-info code stays recompiled and keeps setting it, and the tester's flc test sets it
+(`cpu_sse2` in `civ3/overrides.toml`), as the original loader it compares with reads it.
 
 ### 3.4 Steam presented as offline
 

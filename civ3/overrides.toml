@@ -32,8 +32,9 @@
 #               the recompiler does not take the code after a call to it for
 #               the caller's when it checks a hand-written caller
 #   test        the tester's dedicated test that runs it, instead of states
-#               of its args: "dcl" (tools/recomp/tests/dcl.py); such an entry
-#               has no args, returns, globals, thread or precision
+#               of its args: "dcl" (tools/recomp/tests/dcl.py) or "flc"
+#               (tools/recomp/tests/flc.py); such an entry has no args,
+#               returns, globals, thread or precision
 #
 # Addresses are the entries Ghidra names in tools/recomp/data/<release>/.
 #
@@ -253,6 +254,22 @@ explode_len_codes = { steam = 0x00756888, gog = 0x0073a510, size = 0x10 }
 explode_ascii_bits = { steam = 0x00756898, gog = 0x0073a520, size = 0x100 }
 explode_ascii_codes = { steam = 0x00756998, gog = 0x0073a620, size = 0x200 }
 
+# The FLC decoder's (civ3/engine/flc.cpp, docs/re/engine.md): the FLC's
+# vtable; the engine's palette list, and the last palette open made from it
+# (which nothing reads); and the vtables that GOG's open, which inlined the
+# list's add, gives the list's nodes (the node's vbtable, its virtual base's
+# vtable as the base's constructor sets it and as the node's does).
+flc_vtable = { steam = 0x00687740, gog = 0x0066a634 }
+palette_list = { steam = 0x00ccd688, gog = 0x00caade8, size = 0x20 }
+flc_list_palette = { steam = 0x00ccdb84, gog = 0x00cab2d0 }
+palette_node_vbtable = { gog = 0x006653e4 }
+palette_node_base_vtable = { gog = 0x006653c8 }
+palette_node_vtable = { gog = 0x006653e0 }
+# GOG's flag that its CPU-info code sets when its probe finds SSE2, which
+# the FLC decoder's palette loader read (docs/re/gog.md, 3.3); the tester
+# sets it, as every run of the game does.
+cpu_sse2 = { gog = 0x00b429ac }
+
 [imports]
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
             "GetEnvironmentStrings", "GetEnvironmentStringsW", "GetLastError", "GetModuleFileNameA",
@@ -264,7 +281,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "GetFileAttributesA",
             "FlushFileBuffers", "SetFileAttributesA", "CreateDirectoryA", "MoveFileA", "FindFirstFileA",
             "FindNextFileA", "FindClose", "FileTimeToLocalFileTime", "FileTimeToSystemTime",
-            "GetTimeZoneInformation"]
+            "GetTimeZoneInformation", "GetFileSize"]
 user32 = ["MessageBoxA"]
 
 # Only GOG's exe imports these, for its time().
@@ -289,6 +306,7 @@ frame = true
 steam = 0x0066b8e0
 gog = 0x00654680
 args = ["buffer", "byte", "count"]
+frame = true
 
 [strncmp]
 steam = 0x006696a0
@@ -1503,6 +1521,97 @@ gog = 0x00649400
 test = "dcl"
 frame = true
 
+# The engine's FLC decoder (civ3/engine/flc.cpp, docs/re/engine.md): the
+# FLC's constructor, close, open and the functions open calls, the frame
+# decoder, the chunk dispatcher and its handlers. delta_fli is a stub that
+# the linker folded with other classes' methods of the same code. They call
+# the sprites', palettes' and files' methods, which the tester's flc test
+# makes guest objects of, and run over every FLC of the installs.
+
+[flc_construct]
+steam = 0x00616a50
+gog = 0x00600cd0
+test = "flc"
+frame = true
+
+[flc_close]
+steam = 0x00616b10
+gog = 0x00600d20
+test = "flc"
+frame = true
+
+[flc_load]
+steam = 0x00616dd0
+gog = 0x00600e20
+test = "flc"
+frame = true
+
+[flc_index]
+steam = 0x00617060
+gog = 0x00600fc0
+test = "flc"
+frame = true
+
+[flc_open]
+steam = 0x00617220
+gog = 0x006010c0
+test = "flc"
+frame = true
+
+[flc_next_frame]
+steam = 0x006174c0
+gog = 0x00601540
+test = "flc"
+frame = true
+
+[flc_decode_frame]
+steam = 0x00617560
+gog = 0x006015b0
+test = "flc"
+frame = true
+
+[flc_chunk]
+steam = 0x006176c0
+gog = 0x00601690
+test = "flc"
+frame = true
+
+[flc_color]
+steam = 0x006178f0
+gog = 0x00601870
+test = "flc"
+frame = true
+
+[flc_delta_flc]
+steam = 0x00617ac0
+gog = 0x006019b0
+test = "flc"
+frame = true
+
+[flc_black]
+steam = 0x00617ce0
+gog = 0x00601b10
+test = "flc"
+frame = true
+
+[flc_byte_run]
+steam = 0x00617d60
+gog = 0x00601b60
+test = "flc"
+frame = true
+
+[flc_fli_copy]
+steam = 0x00617e90
+gog = 0x00601c50
+test = "flc"
+frame = true
+
+[flc_delta_fli]
+steam = 0x0060a980
+gog = 0x005f9870
+test = "flc"
+frame = true
+
 # Recompiled functions that hand-written ones call.
 
 # The conversion functions of printf and scanf, which _fpmath installs.
@@ -1650,4 +1759,94 @@ recompiled = true
 [_chkstk]
 steam = 0x00669020
 gog = 0x0064a800
+recompiled = true
+
+# The FLC decoder's: its player's constructor and its setup after open
+# (attach), the sprite's copy from the player's cache, operator new and
+# delete, the mapped file's constructor and open (and Steam's methods for
+# its size and view, which GOG's compiler inlined), the palette's
+# constructor (and Steam's deleting destructor and its methods that read and
+# write its jgl palette's entries, GOG's destructor), the palette list's add
+# (Steam's), and GOG's constructors of the list's nodes and items, which its
+# inlined add calls. The exception handler of open's constructors' calls
+# is not a function, but the frame holds its address.
+[flc_player_construct]
+steam = 0x00607c00
+gog = 0x005f7b30
+recompiled = true
+
+[flc_player_attach]
+steam = 0x00607c60
+gog = 0x005f7b60
+recompiled = true
+
+[sprite_copy]
+steam = 0x00609210
+gog = 0x005f8af0
+recompiled = true
+
+[operator_new]
+steam = 0x006683e1
+gog = 0x00649a8b
+recompiled = true
+
+[operator_delete]
+steam = 0x006683d6
+gog = 0x00649a80
+recompiled = true
+
+[mapped_file_construct]
+steam = 0x0064dd70
+gog = 0x0062ae90
+recompiled = true
+
+[mapped_file_open]
+steam = 0x0064de20
+gog = 0x0062aee0
+recompiled = true
+
+[mapped_file_size]
+steam = 0x006106e0
+recompiled = true
+
+[mapped_file_view]
+steam = 0x0060b0f0
+recompiled = true
+
+[palette_construct]
+steam = 0x0060f580
+gog = 0x005fbfa0
+recompiled = true
+
+[palette_delete]
+steam = 0x006082d0
+recompiled = true
+
+[palette_destruct]
+gog = 0x005fbfe0
+recompiled = true
+
+[palette_get]
+steam = 0x0060f9e0
+recompiled = true
+
+[palette_set]
+steam = 0x0060fa30
+recompiled = true
+
+[palette_list_add]
+steam = 0x006134d0
+recompiled = true
+
+[palette_list_node_construct]
+gog = 0x00601cb0
+recompiled = true
+
+[palette_list_item_construct]
+gog = 0x00601cf0
+recompiled = true
+
+[flc_open_unwind]
+steam = 0x00681346
+gog = 0x00662fb3
 recompiled = true

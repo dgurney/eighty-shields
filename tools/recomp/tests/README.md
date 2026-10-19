@@ -91,7 +91,8 @@ its limit, the lifted code is not run: in a whole function the state is
 inconclusive (a random state may never end it), in any other test it fails
 (snippets end by construction, so the test is broken). A test that runs
 much longer by design has limits of its own (`Test.limits`): the dcl
-test's, which compress whole saved games.
+test's, which compress whole saved games, and the flc test's, which decode
+whole animations.
 
 Memory outside the fixed regions (data, relocated globals, scratch slots,
 stack, code) is mapped on demand: the first access to such a page maps it on
@@ -194,7 +195,12 @@ a southern zone's winter taken for daylight time, leap days counted from
 1900, a search that keeps FILE_ATTRIBUTE_NORMAL, a CRC-32 inverted before,
 repetitions extended only from 12 bytes, data that ends right after the
 end code refused, a frame with ebp where the bit reader saves edi
-(the DCL's, with its edge cases only),
+(the DCL's, with its edge cases only), a DELTA_FLC count of -128 that
+fills 128 words, a palette loader that leaves another count in its frame,
+every direction below one counted rather than the mask's, a direction's
+first frame decoded into the player's sprite rather than the target's (the
+FLC decoder's, with its edge cases only, each planted in Steam's code and
+in GOG's),
 and in the test-only overrides a callback called with another argument or
 twice, a virtual method called with another `this`, a COM method with its
 arguments swapped and another global read) while their recompiled
@@ -205,8 +211,8 @@ check needs the game, from `CIV3_DIR` or `game_steam/`.
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs,overrides`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
 `--instances N`, `--filter REGEX` (on test group or description; `^dcl$` runs
-the DCL's test), `--corpus PATH` (repeatable: the dcl test's files and
-directories instead of the default ones), `-j N`
+the DCL's test, `^flc$` the FLC decoder's), `--corpus PATH` (repeatable: the
+dcl and flc tests' files and directories instead of the default ones), `-j N`
 (compile and run jobs, default 8), `--all-failures` (also show states with
 known differences in the report), `--ignore-known-counts`, `-D NAME=VALUE` (a
 preprocessor definition for all compiled code; `-D RC_HOST_ALIGNED_ATOMICS_ONLY=1`
@@ -401,8 +407,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   need to, return the next value of a queue of results that the first
   states start with edge values (0, 1, 10, 0xFFFF, -1, INT_MIN) and that
   wraps around. Indirect calls in the copies reach whatever the state
-  points them to; indirect jumps (switch tables, tail jumps through
-  pointers) are refused.
+  points them to. A copy's switch tables follow it, of its own case
+  labels, and its jumps read them (`gen_funcs.function_info`: the entries
+  of the game's table, as far as they are the targets the CFG resolved);
+  other indirect jumps (tail jumps through pointers) are refused.
 
   The C runtime's file functions run over an in-memory file system
   (`files.py`), guest memory that the stubs of the Win32 file functions
@@ -472,6 +480,42 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   = true`), the output, the return code, the work buffer, the CRCs and the
   log are compared.
 
+  The FLC decoder's functions (`civ3/engine/flc.cpp`, `docs/re/engine.md`;
+  `test = "flc"`) have a test of their own too (`flc.py`): they work on
+  the engine's objects through their vtables, which random states would
+  not make. The test builds a world in the BIG region: the FLC object, its
+  file's bytes (a link in the build directory to the install's file, which
+  the driver reads), jgl sprites with their pixels and a jgl palette with
+  its entries, whose methods are guest functions, the engine's palettes,
+  objects that the FLC owns, the palette list (empty or not, with an arena
+  or its virtual base's), and its own stubs of the game functions around
+  the decoder, which only its tests reach (`prepare`'s `own`): the mapped
+  file's constructor and open, operator new (which can fail any one
+  allocation) and delete, the palette's constructor and destructor, the
+  player's constructor, its setup after open (the world's sprite, and with
+  the cache flag the world's cache) and the sprite's copy from the cache;
+  GetFileSize gives the world's file size. The stubs and the objects'
+  methods log eax and edx too, so that the registers at each call are
+  compared. A driver runs a script of calls, the constructor, open,
+  decode_frame and close, with writes of dwords between them, and notes
+  each call's result and a hash of the FLC or of the player it played; the
+  jgl sprite's slot 0x24, which the handlers call after writing, notes a
+  hash of its pixels, and the jgl palette's SetRGB one of its entries. The
+  scripts open and decode every FLC under the `--corpus` paths, each
+  content once (1576 in the installs), frame by frame and each direction
+  through its ring frame, with a copy of the bytes, the cache or neither
+  as the file's hash picks; and edge cases: FLCs made of every chunk type
+  in sizes and creators that give their own header or a made-up one, odd
+  widths and direction masks, open's flags and palette modes, its failures
+  (the file not found, not FLC, not 8 bits, each allocation failing),
+  opening again and without a path, decode_frame out of range, with a
+  target sprite, another player and the cache, close with the objects the
+  FLC owns, headers without directions or frames (which divide by zero),
+  corrupt chunk sizes, counts and lines, chunks cut short, and files cut
+  after a frame, followed by empty frames that the decoder reads on into.
+  Their states set GOG's SSE2 flag, as every run of the game does
+  (`docs/re/gog.md`, 3.3).
+
   The test-only overrides of `tests/overrides/overrides.toml`, with sources
   beside it, are tested the same way but built into the tester only: small
   game functions that use parts of the mechanism no hand-written game
@@ -485,7 +529,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
 .venv/bin/python -m recomp.tests.unit
 ```
 
-checks function discovery, switch-table bounds, resume points (`setjmp`
+checks function discovery, switch-table bounds and the tester's copies of
+switch tables, resume points (`setjmp`
 returns, `__except` blocks, catch continuations), returns past the caller
 (which `ret`s return far and which calls they can leave), the recompiler's
 diagnostics (warnings and metadata errors), the checks on flags passed

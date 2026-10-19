@@ -136,9 +136,16 @@ done:
 	return dst;
 }
 
+// As the original, for hand-written callers that keep their frames (the FLC
+// decoder's): it pushes edi unless there is nothing to fill, and leaves edx
+// 0, and ecx the destination for fewer than four bytes, otherwise 0.
 CIV3_CDECL(memset) {
-	std::memset(civ3::ptr(c, A(0)), static_cast<uint8_t>(A(1)), A(2));
-	return A(0);
+	const uint32_t dst = A(0), n = A(2);
+	std::memset(civ3::ptr(c, dst), static_cast<uint8_t>(A(1)), n);
+	if (n) rc::wr32(c.mem, c.esp - 4, c.edi);
+	c.ecx = n >= 4 ? 0 : dst;
+	c.edx = 0;
+	return dst;
 }
 
 CIV3_CDECL(strncmp) { return sign(std::strncmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)), A(2))); }

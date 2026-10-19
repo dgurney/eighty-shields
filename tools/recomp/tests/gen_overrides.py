@@ -228,7 +228,7 @@ import iced_x86 as ix
 
 from .. import overrides as overrides_toml
 from . import templates as T
-from . import dcl, files
+from . import dcl, files, flc
 from .assumptions import Checker
 from .gen_forms import game_programs, game_release
 from .gen_funcs import copy_snippet, function_info, globals_init, label, targets
@@ -617,6 +617,8 @@ PROCESS = {"environment": {"GetEnvironmentStrings", "GetEnvironmentStringsW"}, "
 # another function that takes those is refused rather than stubbed
 # unawares.
 TEST_IMPORT_STUBS = {
+    # The FLC decoder's test (flc.py) sizes its file in its world.
+    "flc": {"GetFileSize": Guest(2, flc.GET_FILE_SIZE)},
     "_lock": {"EnterCriticalSection": lock_race},
 } | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strlwr", "_strnicmp", "strtoxl", "strtoul")}
 # Guest functions that arguments and globals point to (callback:<name>), by
@@ -2012,14 +2014,15 @@ def import_calls(prog, ov, funcs: list[int]) -> dict[int, str]:
     through them (`call [slot]`) and loads of an import's address to call
     it through a register (`mov esi, [slot]; call esi`). Other indirect
     calls reach what the states point them to: callbacks, or nothing.
-    Indirect jumps (switch tables, tail jumps through pointers) would need
-    the rest of the game."""
+    Switch tables are copied with their function (gen_funcs.function_info);
+    other indirect jumps (tail jumps through pointers) would need the rest
+    of the game."""
     out = {}
     for f in funcs:
         for b in prog.functions[f].blocks.values():
             for ins in b.insns:
                 i = ins.i
-                if i.flow_control == ix.FlowControl.INDIRECT_BRANCH:
+                if i.flow_control == ix.FlowControl.INDIRECT_BRANCH and not (b.kind == "jmpi" and b.switch):
                     raise RuntimeError(f"override {ov.name}: the tester cannot copy {f:08x} "
                                        f"(indirect jump at {ins.ip:08x})")
                 for k in range(i.op_count):
@@ -2193,9 +2196,9 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     functions those call (copy label -> C++ name), which resolve() turns
     into harness.Build.lift's, and the tester's civ3_names.h, with the
     relocated addresses of the named globals and imports. `names` limits
-    them to those overrides. The dcl test (dcl.py) also runs over the
-    compressed files under the paths of `corpus`, and keeps its larger
-    inputs in `data_dir`."""
+    them to those overrides. The dcl test (dcl.py) and the flc test (flc.py)
+    also run over the compressed files and the FLC files under the paths of
+    `corpus`, and keep their larger inputs under `data_dir`."""
     release = game_release(game_dir)
     _, img, prog = next(p for p in game_programs(game_dir) if p[0] == EXE)
     ch = Checker(prog, EXE, {})
@@ -2227,18 +2230,22 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             guests[name] = guest_snippet(name, g)
         return guests[name]
 
-    def prepare(roots: list[int], ov):
+    def prepare(roots: list[int], ov, own: dict[int, tuple[str, Guest]] | None = None):
         """The functions `roots` call, copied (copies) or stubbed: (closure,
-        copied, infos, imports, the import stubs by name)."""
+        copied, infos, imports, the import stubs by name). `own` are stubs of
+        a dedicated test's own (entry -> tag and guest), of functions that only
+        its tests reach, for which it sets up a world (flc.py)."""
+        own = own or {}
+        stubbed = set(stubs) | set(own)
         # The originals and everything they call, copied, but for the stubs.
         closure, work = [], list(reversed(roots))
         while work:
             f = work.pop()
             if f not in closure:
                 closure.append(f)
-                if f not in stubs:
+                if f not in stubbed:
                     work += sorted(targets(prog.functions[f]))
-        copied = [f for f in closure if f not in stubs]
+        copied = [f for f in closure if f not in stubbed]
         imports = import_calls(prog, ov, copied)
         infos = {f: function_info(img, prog.functions[f], ch, lambda *a: relocate(*a, relocated), COPY_MAX)
                  for f in copied}
@@ -2254,9 +2261,10 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                 if f in recompiled:
                     named[copies[f].name] = f"civ3_{recompiled[f].name}"
         for f in closure:
-            if f in stubs and f not in copies:
+            if f in stubbed and f not in copies:
                 name = label(EXE, f, "O")
-                copies[f] = guest_snippet(name, GAME_STUBS[stubs[f]], tag=stubs[f])
+                tag, g = own[f] if f in own else (stubs[f], GAME_STUBS[stubs[f]])
+                copies[f] = guest_snippet(name, g, tag=tag)
                 # Hand-written code calls the stub where the game has the
                 # recompiled function.
                 if f in recompiled:
@@ -2375,7 +2383,13 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             raise ValueError("the dcl test needs a directory for its data")
         tests += dcl.dcl_tests(game, img, gnames.globals, {n: gnames.sizes.get(n, 4) for n in gnames.globals},
                                prepare, data_places, check_places, copies, relocated, hand_written, list(corpus),
-                               data_dir)
+                               os.path.join(data_dir, "dcl"))
+    if names is None or set(names) & {"flc", *flc.NAMES}:
+        if data_dir is None:
+            raise ValueError("the flc test needs a directory for its data")
+        tests += flc.flc_tests(game, gnames.entries, release, img, prog, prepare, data_places, check_places, copies,
+                               relocated, gnames.globals, hand_written, guest, list(corpus),
+                               os.path.join(data_dir, "flc"))
     return tests, hand_written, named, overrides_toml.header(header, f"the tester's addresses, {release} release")
 
 
