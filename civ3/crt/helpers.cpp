@@ -26,9 +26,9 @@ constexpr uint32_t page = 0x1000;
 // `locals` bytes of locals and the saved ebx, esi and edi. Returns ebp.
 //
 // The __try's __finally calls __ArrayUnwind to destroy what was built when
-// a constructor or destructor throws. Guest exceptions are never dispatched
-// (the HLE traps in RaiseException), so that cannot happen (#47 decides what
-// becomes of exception handling) and the iterators leave it out; but code
+// a constructor or destructor throws. Guest exceptions are fatal, never
+// dispatched (docs/ARCHITECTURE.md, "Exceptions"), so that cannot happen
+// and the iterators leave it out; but code
 // below them links to the registration and saves the link on its stack, so
 // the frame keeps it.
 uint32_t enter(rc::Cpu& c, uint32_t scopetable, uint32_t locals) {

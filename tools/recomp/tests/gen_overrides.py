@@ -113,7 +113,16 @@ order and register arguments as "<register>=<kind>":
   five more and INT32_MAX, and of another FOURCC in the low byte or the high
   one; in some random states it overlaps the block, either way. It needs one
   dataio, whose edge cases it combines with;
-- base: a base of strtoul's, mostly 0, 10 or 16, also invalid ones;
+- string-ref: the address of a dword that holds a string's address (a
+  `const char* const&`): among the edge cases an empty one, a few bytes
+  around a dword, 64 bytes and bytes from 0x80 up;
+- cxx-exception: the address of a C++ `exception` (civ3/include/civ3/crt/eh.h)
+  with a random vtable: a message it owns, one it borrows, none, none
+  but the owner flag set, or a flag other than 1, each with every string
+  of string-ref's edge cases;
+- type-info: the address of a `type_info` with a random vtable and its
+  decorated name, with or without a cached undecorated name;
+- base:a base of strtoul's, mostly 0, 10 or 16, also invalid ones;
 - index: a small index, from 0 to 0x7FF;
 - enum:<n>: a value from 0 to n - 1 (n up to 256), or now and then one
   outside (n, -1 and each value with the high word set among the edge
@@ -389,6 +398,14 @@ CONTROL_EDGES = [0x027F, 0x007F, 0x037F, 0x067F, 0x0A7F, 0x0E7F, 0x173F, 0x1B3F,
 # The _exception types (math.h's _DOMAIN to _PLOSS, and what the x87 error
 # handling adds) of the exception kind's edge states, and its size.
 EXCEPTION_TYPES, EXCEPTION_SIZE = 10, 0x20
+# The C++ runtime's objects (civ3/include/civ3/crt/eh.h): an exception's
+# message (none, an empty one, short ones, ones around a dword, a long one,
+# high bytes, random ones) and whether the exception owns it (own, borrow,
+# none owned and borrowed, and an owner flag that is not 1), and whether a
+# type_info has its undecorated name.
+CXX_STRING_EDGES = 8
+CXX_EXCEPTION_EDGES = [(True, 1), (True, 0), (False, 0), (False, 1), (True, 0x80000000)]
+CXX_EXCEPTION_SIZE, TYPE_INFO_SIZE = 0xc, 0x18
 # The signals of raise and the C runtime's action tables: SIGINT, SIGILL,
 # SIGFPE, SIGSEGV, SIGTERM, SIGBREAK and SIGABRT, then numbers that are none.
 SIGNALS = [2, 4, 8, 11, 15, 21, 22]
@@ -494,7 +511,8 @@ WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "str
 EDGES = {"string": 32, "similar-string": 16, "substring": 32, "string-or-null": 32, "number": len(NUMBER_EDGES),
          "wide-string": 16, "byte": 4, "count": 8, "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2,
          "callback": 1, "callback-or-null": 1, "object": 1, "command-line": 1, "environment": 1, "xcpt-table": 1,
-         "exception": EXCEPTION_TYPES, "io-buffer": 4, "signal-action": 1, "function-table-end": 4, "cch": 9,
+         "exception": EXCEPTION_TYPES, "string-ref": CXX_STRING_EDGES,
+         "cxx-exception": len(CXX_EXCEPTION_EDGES) * CXX_STRING_EDGES, "type-info": 2, "io-buffer": 4, "signal-action": 1, "function-table-end": 4, "cch": 9,
          "mbchar": 6, "env-option": 6, "initenv": 3, "wenviron": 4} | WORLD_KINDS | TIME_KINDS
 # Function tables: their numbers of entries among the edge cases (_initterm's
 # tables, of none to more than a few), and the atexit table's (which _onexit
@@ -999,6 +1017,10 @@ GAME_STUBS = {
     "calloc": Guest(2, ("mov ecx, dword ptr [esp+4]", "imul ecx, dword ptr [esp+8]") + alloc(True) + ("ret",)),
     "malloc": Guest(1, ("mov ecx, dword ptr [esp+4]",) + alloc(False) + ("ret",)),
     "free": Guest(1, ("ret",)),
+    # operator new is _nh_malloc's, which malloc's stub stands for, and
+    # operator delete free's.
+    "operator_new": Guest(1, ("mov ecx, dword ptr [esp+4]",) + alloc(False) + ("ret",)),
+    "operator_delete": Guest(1, ("ret",)),
     # A new block of the size, whose bytes it leaves, or 0: the heap's
     # blocks are not the game's, so there is nothing to copy.
     "realloc": Guest(2, ("mov ecx, dword ptr [esp+8]",) + alloc(False) + ("ret",)),
@@ -1022,11 +1044,13 @@ GAME_STUBS = {
 # Their entries per release (variants.py).
 STUBS = {
     "steam": {0x006718ac: "calloc", 0x0066885e: "malloc", 0x00669e0b: "realloc", 0x00668816: "free",
+              0x006683e1: "operator_new", 0x006683d6: "operator_delete",
               0x0066b1b1: "_amsg_exit",
               0x0066cec0: "_heap_init", 0x00668917: "exit", 0x00668928: "_exit",
               0x0066b1d6: "fast_error_exit", 0x005786f0: "WinMain",
               0x0066daf5: "_msize", 0x00668d51: "sprintf"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
+            0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit",
             0x0064e3c5: "_heap_init", 0x0064a10e: "exit", 0x0064a11f: "_exit",
             0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain",
@@ -1578,6 +1602,17 @@ def startup_info(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
     return a
 
 
+def cxx_string(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
+    """A string placed for the C++ runtime's kinds: the edge'th of
+    CXX_STRING_EDGES, or a random one. Its address."""
+    e = edge if edge is not None else rng.randrange(CXX_STRING_EDGES)
+    n = [0, 1, 3, 4, 5, 64, rng.randrange(1, 40), rng.randrange(1, 200)][e]
+    s = bytes(rng.randrange(0x80, 256) if e == 6 else rng.randrange(1, 256) for _ in range(n))
+    a = lay.place(n + 1, rng.randrange(4))
+    st.write(a, s + b"\0")
+    return a
+
+
 def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippet], null: bool) -> int:
     """A value of one of DWORD_KINDS, 0 if it can be null and `null`."""
     if k.edges() is not None:
@@ -1850,6 +1885,25 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     numeric(rng, kd).to_bytes(8, "little") for _ in range(3))
                 vals[j] = lay.place(EXCEPTION_SIZE, 0)
                 st.write(vals[j], data)
+            elif k.base == "string-ref":
+                # A pointer to a string's pointer.
+                vals[j] = lay.place(4, 0)
+                st.write(vals[j], cxx_string(rng, lay, st, index % CXX_STRING_EDGES if edge else None)
+                         .to_bytes(4, "little"))
+            elif k.base == "cxx-exception":
+                e = index % EDGES[k.base] if edge else None
+                has_what, flag = CXX_EXCEPTION_EDGES[e // CXX_STRING_EDGES] if edge else \
+                    rng.choice(CXX_EXCEPTION_EDGES)
+                what = cxx_string(rng, lay, st, e % CXX_STRING_EDGES if edge else None) if has_what else 0
+                vals[j] = lay.place(CXX_EXCEPTION_SIZE, 0)
+                st.write(vals[j], rng.randbytes(4) + what.to_bytes(4, "little") + flag.to_bytes(4, "little"))
+            elif k.base == "type-info":
+                # Its vtable, its undecorated name or none and the decorated
+                # name, which the tests do not read.
+                named = index % 2 == 0 if edge else rng.random() < 0.5
+                name = cxx_string(rng, lay, st, None) if named else 0
+                vals[j] = lay.place(TYPE_INFO_SIZE, 0)
+                st.write(vals[j], rng.randbytes(4) + name.to_bytes(4, "little") + b".?AVexception@@\0")
             elif k.base in TIME_KINDS:
                 vals[j] = time_value(rng, lay, st, world, k.base, index % TIME_KINDS[k.base] if edge else None, ctx)
             elif k.base in WORLD_KINDS:

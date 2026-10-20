@@ -112,6 +112,14 @@ entry_scopetable = { steam = 0x00690368, gog = 0x00672de0, size = 0xc }
 vector_destructor_scopetable = { steam = 0x006902e0, gog = 0x00672d38, size = 0xc }
 vector_constructor_scopetable = { steam = 0x00690300, gog = 0x00672d58, size = 0xc }
 vector_vbase_constructor_scopetable = { steam = 0x00690358, gog = 0x00672dc8, size = 0xc }
+# The C++ runtime's (civ3/crt/eh.cpp): the vtables of exception and
+# type_info, what() of an exception without a message, and the
+# EXCEPTION_RECORD that _CxxThrowException copies before it fills in the
+# object and its ThrowInfo.
+exception_vtable = { steam = 0x00690310, gog = 0x00672d68, size = 8 }
+str_unknown_exception = { steam = 0x00690318, gog = 0x00672d70, size = 18 }
+type_info_vtable = { steam = 0x00690330, gog = 0x00672d88 }
+cxx_exception_record = { steam = 0x00690338, gog = 0x00672d90, size = 0x20 }
 # _cinit's: the floating-point initialisation (_fpmath, if the program uses
 # floating point), and the tables of C initialisers and C++ constructors
 # with their ends.
@@ -861,6 +869,61 @@ frame = true
 [_purecall]
 steam = 0x00668c07
 gog = 0x0064a3e7
+frame = true
+
+# The C++ runtime's throw and the members of exception and type_info
+# (civ3/crt/eh.cpp). Strings are any bytes; an exception owns its message,
+# borrows it or has none, and new can fail. The type_info destructor's lock
+# exists, as it does after startup.
+
+[_CxxThrowException]
+steam = 0x00669227
+gog = 0x0064aa07
+args = ["pointer", "pointer"]
+frame = true
+
+[exception_construct]
+steam = 0x00669138
+gog = 0x0064a918
+args = ["ecx=pointer", "string-ref"]
+frame = true
+
+[exception_copy]
+steam = 0x00669175
+gog = 0x0064a955
+args = ["ecx=pointer", "cxx-exception"]
+frame = true
+
+[exception_destruct]
+steam = 0x006691bf
+gog = 0x0064a99f
+args = ["ecx=cxx-exception"]
+frame = true
+
+[exception_delete]
+steam = 0x0066911c
+gog = 0x0064a8fc
+args = ["ecx=cxx-exception", "enum:2"]
+frame = true
+
+[exception_what]
+steam = 0x006691d5
+gog = 0x0064a9b5
+args = ["ecx=cxx-exception"]
+frame = true
+
+[type_info_destruct]
+steam = 0x006691e2
+gog = 0x0064a9c2
+args = ["ecx=type-info"]
+globals = { _locktable = "table:0x30:pointer" }
+frame = true
+
+[type_info_delete]
+steam = 0x0066920b
+gog = 0x0064a9eb
+args = ["ecx=type-info", "enum:2"]
+globals = { _locktable = "table:0x30:pointer" }
 frame = true
 
 # Per-thread data and locks.

@@ -51,8 +51,9 @@ Conventions
   through jgl. Audio goes through `BinkOpenDirectSound`, using the DirectSound object
   from sound.dll.
 - **C++ exceptions:** there is only one `catch(...)` in the whole exe (std::string
-  allocation retry). Every throw is fatal in practice, so `_CxxThrowException` can become
-  "log and abort". SEH `__try` appears only in the CRT and in the CPU-detection code.
+  allocation retry). Every throw is fatal in practice, so guest exceptions are fatal: the
+  HLE's `RaiseException` reports the thrown type and stops (`docs/ARCHITECTURE.md`,
+  "Exceptions"). SEH `__try` appears only in the CRT and in the CPU-detection code.
 - **CPU detection** (cpuid, plus `SetProcessAffinityMask` for hyper-threading
   detection) runs once. Its results are **never read**. There are no MMX/SSE code paths
   in the exe.
@@ -805,9 +806,11 @@ The only BinkBuffer fields the exe reads are +0x04 (Height), +0x10 (SurfaceType)
       called from `FUN_005a1ab0`).
   - None of these are caught. They reach the CRT unhandled filter (0066e680, installed by
     the static init `SetUnhandledExceptionFilter` @0066e6cb) and end in `terminate()`.
-    The recompiler can implement `_CxxThrowException` as "log type and abort" and does not
-    need SEH-based C++ EH. The `fs:[0]` frame push/pop sequences in every function with
-    destructors can be compiled as no-ops.
+    `docs/ARCHITECTURE.md`, "Exceptions", lists every throw site of both releases (Steam's
+    15 include the `_Doraise` copies 00427870 and 004278e0) and what was decided: guest
+    exceptions are fatal, `_CxxThrowException` raises as the original does and the HLE's
+    `RaiseException` reports the type and traps. The `fs:[0]` registrations stay, as
+    code below them saves the links.
 - SEH `__try/__except` (`__except_handler3` = `LAB_0066bc44`): CRT only (entry, `_XcptFilter`
   via UnhandledExceptionFilter @00670e89, locale and heap helpers), plus the CPU-detection
   functions `FUN_00659240` and `FUN_006592c0` (they probe SSE/SSE2 OS support by executing

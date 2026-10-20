@@ -411,7 +411,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   sizes, free bytes and flags and sizes asked of them around their free
   bytes, DataIO objects of edge sizes, with and without a block, and
   records of their FOURCC or another, shorter, longer and overlapping the
-  block, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
+  block, the C++ runtime's exceptions that own, borrow or lack their
+  message, references to strings and `type_info`s with and without their
+  cached name, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
   infinities and NaNs, but no signalling NaNs on the stack, which QEMU's
   `fld` does not quiet, but for `double-bits`) and the rounding control
@@ -454,7 +456,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   IAT slots, whether a copy calls through the slot or loads it into a
   register first) and the game functions of `gen_overrides.STUBS`, by entry
   per release (the C runtime's `calloc`, `malloc`, `realloc` (a new block,
-  nothing copied) and `free`, whose heap is set up at startup,
+  nothing copied) and `free`, whose heap is set up at startup, and
+  `operator new` and `delete`, which are `malloc`'s and `free`'s,
   `_heap_init`, `_amsg_exit`, `_msize`, whose heap the stubs' is not,
   WinMain, which is the game, `sprintf`, whose call the log keeps (DataIO's
   error message), and `exit`, `_exit` and

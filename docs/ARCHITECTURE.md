@@ -764,6 +764,51 @@ dwords of UTF-16 text next to more of it for text (`cfg.py`, `_wide_printable`),
 as it already did for ASCII text, which drops that entry and two more like
 it (Steam's 0x0065006C, GOG's 0x00620069), none of which anything calls.
 
+### Exceptions
+
+Guest exceptions are fatal: the runtime never dispatches one, and the
+HLE's `RaiseException` reports what was raised and traps, as does
+`RtlUnwind` (issue #47). The original game catches nothing it throws, so
+an uncaught throw ends it either way; real dispatch (walking `fs:[0]`,
+unwinding, the C++ runtime's handlers on top) is only worth writing if a
+throw that is meant to be caught turns up.
+
+The evidence, from both releases' `FuncInfo` records (566 in Steam's exe,
+554 in GOG's, each the operand of a stub that jumps to
+`__CxxFrameHandler`): there is one try block, `basic_string::_Copy`'s
+`catch(...)` (Steam 0x00428110, GOG 0x004269e0), and its `try` holds only
+a call of `operator new`, which cannot throw: MSVC 6's returns null when
+the allocation fails, and nothing sets a new handler (`docs/re/crt.md`,
+"The heap"). Every other record only unwinds (destructors). The throws,
+Steam's 15 call sites of `_CxxThrowException` and GOG's 12:
+
+| What is thrown | Steam (function: call site) | GOG | Where |
+|---|---|---|---|
+| `out_of_range("invalid vector<T> subscript")` | 0x00427620: 0x004276f4, 0x004f6b20: 0x004f6bf4, 0x00500930: 0x00500a04, 0x00583ba0: 0x00583c74, 0x005840b0: 0x00584184, 0x00599680: 0x00599754, 0x005c0ea0: 0x005c0f5d | 0x00425ee0, 0x004edbe0, 0x004f72e0, 0x00576cd0, 0x005771d0, 0x0058c250, 0x005b2590 | the standard library's `_Xran` and `at` copies |
+| a copy of a `logic_error` or an `out_of_range` | 0x00427870: 0x00427887, 0x004278e0: 0x004278f7 | 0x00426130, 0x004261c0 | `_Doraise`, the third slot of their vtables, which nothing calls directly |
+| `int -1` | 0x0049f170: 0x0049f183 | 0x004997f0 | `_Xlen`: a string too long |
+| `int -1` | 0x004a2670: 0x004a26a1, 0x004a2830: 0x004a28ad, 0x004a28ed | none | Steam's lobby events and threads: CreateEventA or CreateThread failed |
+| `int 1`, `int 0` | 0x00537150: 0x00537209, 0x00537750: 0x005377ad | 0x0052ccc0, 0x0052d2c0 | the scenario loader (0x005a1ab0, GOG 0x00594290): a section's version is not 1 |
+
+None of them is caught: the exception reaches the C runtime's filter
+around WinMain (`_XcptFilter`, which passes on codes it does not know),
+then its unhandled-exception filter, which calls `terminate()`. The
+HLE reports the thrown type (from the ThrowInfo's first catchable type)
+and, for an `int`, its value, or for an `exception`, its message.
+
+So the C++ runtime is hand-written only as far as it runs:
+`_CxxThrowException`, which builds the exception record and calls
+`RaiseException` as the original does, and the members of `exception` and
+`type_info` (`civ3/crt/eh.cpp`, `docs/re/crt.md`, "C++ exceptions"). The
+handlers, unwinders and filters (`__CxxFrameHandler` and what it calls,
+`_except_handler3`, `__global_unwind2`, `__local_unwind2`, the array
+iterators' `__ArrayUnwind`, `__CxxUnhandledExceptionFilter`, `terminate`)
+are unreachable and stay recompiled: they switch `fs:[0]` frames, call
+funclets with another function's ebp, take register arguments and jump
+without returning, which an override cannot do, and none of it can run.
+Hand-written functions with a `__try` leave it out but keep their
+exception registrations (above).
+
 ### Typed views of game structures
 
 Game code works with structures: the map, cities, units, the rules data. Hand-written

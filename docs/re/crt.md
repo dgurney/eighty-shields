@@ -832,6 +832,72 @@ are the functions with frames of a page or more, `_chsize_lk` among them.
 `_purecall` is `_amsg_exit(_RT_PUREVIRT)` (25, "pure virtual function
 call"), which ends the process; nothing calls it directly.
 
+## C++ exceptions
+
+The throw and the classes it uses (`civ3/crt/eh.cpp`, issue #47; the
+runtime's `throw.cpp`, `stdexcpt.cpp` and `typinfo.cpp`). Nothing in the
+game catches what it throws, so guest exceptions are fatal and the rest of
+the C++ runtime cannot run (`docs/ARCHITECTURE.md`, "Exceptions", which
+lists the throws). The code is the same in both releases.
+
+| Function | Steam | GOG | `ret` | Direct call sites (game code) |
+|---|---|---|---|---|
+| `_CxxThrowException@8(object, throw_info)` | 0x00669227 | 0x0064aa07 | `ret 8` | 15 (Steam), 12 (GOG) |
+| `exception::exception(const char* const&)` | 0x00669138 | 0x0064a918 | `ret 4` | 7 |
+| `exception::exception(const exception&)` | 0x00669175 | 0x0064a955 | `ret 4` | 2 |
+| `exception::~exception` | 0x006691bf | 0x0064a99f | `ret` | 11 (2 calls, 9 tail jumps; GOG 1 and 10) |
+| `` exception::`scalar deleting destructor'(flags) `` | 0x0066911c | 0x0064a8fc | `ret 4` | none, vtable slot 0 |
+| `exception::what` | 0x006691d5 | 0x0064a9b5 | `ret` | none, vtable slot 1 |
+| `type_info::~type_info` | 0x006691e2 | 0x0064a9c2 | `ret` | 1 |
+| `` type_info::`scalar deleting destructor'(flags) `` | 0x0066920b | 0x0064a9eb | `ret 4` | none, vtable slot 0 |
+
+| Global | Steam | GOG |
+|---|---|---|
+| `exception`'s vtable (scalar deleting destructor, `what`) | 0x00690310 | 0x00672d68 |
+| "Unknown exception" | 0x00690318 | 0x00672d70 |
+| `type_info`'s vtable | 0x00690330 | 0x00672d88 |
+| The exception record `_CxxThrowException` copies | 0x00690338 | 0x00672d90 |
+
+An `exception` is its vtable, its message and whether it owns the message
+(0xC bytes). Constructed from a string, it allocates a copy (`strlen` + 1
+bytes from `operator new`, then `strcpy`) and owns it, even when the
+allocation failed and the message is null. The copy constructor copies the
+owner flag and, if it is set, the other's message the same way, else the
+pointer; a set flag with a null message reaches `strlen(NULL)`. The
+destructor reads the flag before it writes the vtable back, then frees the
+message with `operator delete` if the flag is set. `what` returns the
+message, or "Unknown exception" for none. The standard library's
+`logic_error` and `out_of_range` derive from it (their vtables add
+`_Doraise`).
+
+A `type_info` is its vtable, the undecorated name `name()` caches on the
+heap (null until asked, and nothing asks) and the decorated name (".H",
+".?AVout_of_range@std@@"). Its destructor writes the vtable back, then
+frees the cached name with `free` under `_lock(_TYPEINFO_LOCK)` (0x1B).
+
+The scalar deleting destructors are `push esi; mov esi, ecx`, the
+destructor, and `operator delete(this)` if bit 0 of the flags is set; they
+return `this`.
+
+`_CxxThrowException` opens an ebp frame of 0x20 bytes, copies the template
+record there with `rep movsd` (code 0xE06D7363, flags 1, not continuable,
+three parameters, the first the magic number 0x19930520), stores the object
+and the ThrowInfo as the other two parameters, and calls
+`RaiseException(code, flags, 3, &parameters)`, which does not return. The
+ThrowInfo's catchable-type array names the thrown type first, then its
+bases.
+
+Left recompiled, as nothing can reach them at run time (addresses Steam /
+GOG): `__CxxFrameHandler` (0x00668480 / 0x00649b2a, the target of every
+`FuncInfo` stub) and `__InternalCxxFrameHandler`, `FindHandler`,
+`CatchIt`, `CallCatchBlock`, `BuildCatchObject`, `__FrameUnwindToState`,
+`_CallSettingFrame@12`, `_JumpToContinuation`, `_UnwindNestedFrames`,
+`__CxxUnhandledExceptionFilter` (0x0066e680 / 0x00650544), `terminate`
+(0x0066c96a / 0x0064dcfa), `_except_handler3` (0x0066bc44 / 0x0064d2a4),
+`__global_unwind2`, `__local_unwind2` (0x0066871a / 0x00649dc2),
+`__NLG_Notify` and `__ArrayUnwind` (0x00668ae3 / 0x0064a2d7), with the
+validation helpers that call `IsBadReadPtr` and the like.
+
 ## The end: exit, atexit and runtime errors
 
 | Function | Steam | GOG |
