@@ -79,8 +79,9 @@ the input binaries change.
   `CIV3_FIELD` per field, in `civ3/include/civ3/game/`; never `auto` from a field.
 - Hand-written game code: `civ3/`, `CIV3_*` macros from `civ3/include/civ3/override.h`,
   listed with each release's address in `civ3/overrides.toml`. Check each one with the
-  tester's `overrides` suite (both releases) and `golden.sh` against a
-  `-DCIV3_OVERRIDES=OFF` build.
+  tester's `overrides` suite (both releases, which can run at once) and `golden.sh`
+  against a `-DCIV3_OVERRIDES=OFF` build: `tools/tests/golden-check.sh` does all four
+  builds at once (`build`, `build-off-steam`, `build-gog`, `build-off-gog` by default).
 - Recompiler failures show up at runtime as traps with a guest address and a host
   backtrace; the usual cause is a missed indirect-jump target (switch tables), see
   `resolve_switch` in `tools/recomp/cfg.py`.

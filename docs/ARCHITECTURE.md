@@ -351,7 +351,9 @@ difference can be bisected against. Every override is checked twice:
   code under Unicorn (`tools/recomp/tests/README.md`);
 - `tools/tests/golden.sh` gives the same hashes and saved games with
   overrides on and off (or against a baseline from before the override), on
-  the same machine, for each release.
+  the same machine, for each release. `tools/tests/golden-check.sh` brings
+  both releases' builds with and without overrides up to date, runs all
+  four at once and compares them.
 
 The first overrides are the statically linked C runtime's string functions
 and 64-bit arithmetic helpers (`civ3/crt/`), on the host's C library but
