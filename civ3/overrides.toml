@@ -34,8 +34,9 @@
 #               caller's when it checks a hand-written caller
 #   test        the tester's dedicated test that runs it, instead of states
 #               of its args: "dcl" (tools/recomp/tests/dcl.py), "flc"
-#               (tools/recomp/tests/flc.py) or "heap"
-#               (tools/recomp/tests/heap.py); such an entry has no args,
+#               (tools/recomp/tests/flc.py), "heap"
+#               (tools/recomp/tests/heap.py) or "text"
+#               (tools/recomp/tests/text.py); such an entry has no args,
 #               returns, globals, thread or precision
 #
 # Addresses are the entries Ghidra names in tools/recomp/data/<release>/.
@@ -46,7 +47,8 @@
 #               <name> = { steam = <address>, gog = <address> }; a release
 #               without one has no key. The code reads them at
 #               civ3::globals::<name>. A table has `size = <bytes>` too, so
-#               that the tester keeps other globals out of it.
+#               that the tester keeps other globals out of it, and
+#               `apart = true` keeps a global at a place of its own there.
 #   [imports]   Win32 functions that hand-written code calls, as
 #               <dll> = ["<function>", ...]; each release's import table has
 #               their IAT slots, civ3::imports::<function>, for
@@ -309,6 +311,26 @@ palette_node_vtable = { gog = 0x006653e0 }
 # sets it, as every run of the game does.
 cpu_sse2 = { gog = 0x00b429ac }
 
+# The engine's text files, search path and mapped files (civ3/engine/files.cpp,
+# docs/re/engine.md): the global text reader, which the thunks use, and its
+# class's vtable; the four key indexes, which give the offsets of a file's
+# keys (0x124 bytes each), the search path's buffer, where it puts the path
+# it finds, and its folders: the search folder, which the game sets, the
+# base folder and the last, which nothing sets; and the strings that open
+# uses. The tester keeps the objects apart: their places would overlap the
+# C runtime's tables or the import table's.
+text_reader = { steam = 0x00ccfe18, gog = 0x00cad530, size = 0x21c, apart = true }
+text_reader_vtable = { steam = 0x00683270, gog = 0x00666218 }
+text_indexes = { steam = 0x00cd0040, gog = 0x00cad758, size = 0x490, apart = true }
+search_path_buffer = { steam = 0x00ceea30, gog = 0x00ccc6f0, size = 0x100, apart = true }
+search_path_folder = { steam = 0x00cee930, gog = 0x00ccc5f0, size = 0x100, apart = true }
+search_path_base = { steam = 0x00ceeb30, gog = 0x00ccc7f0, size = 0x100, apart = true }
+search_path_last = { steam = 0x00cee830, gog = 0x00ccc4f0, size = 0x100, apart = true }
+str_txt = { steam = 0x0074cfc8, gog = 0x00730110, size = 5 }
+str_rt = { steam = 0x0068e928, gog = 0x00730134, size = 3 }
+str_hash = { steam = 0x0068e924, gog = 0x00730130, size = 2 }
+str_seeking_to = { steam = 0x0068e918, gog = 0x00730124, size = 11 }
+
 # The C runtime's end (civ3/crt/onexit.cpp, exit.cpp, message.cpp and
 # signal.cpp): the atexit table, a block in the heap, and its end; whether
 # exit has reached ExitProcess (_C_Exit_Done), has started
@@ -406,7 +428,8 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "GetCPInfo", "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "CompareStringA",
             "CompareStringW", "MultiByteToWideChar", "SetEnvironmentVariableA", "OutputDebugStringA",
             "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize", "VirtualAlloc",
-            "VirtualFree"]
+            "VirtualFree",
+            "CreateFileMappingA", "MapViewOfFile", "UnmapViewOfFile"]
 user32 = ["MessageBoxA"]
 winmm = ["mmioStringToFOURCCA"]
 
@@ -2324,6 +2347,101 @@ steam = 0x0066d7e4
 test = "heap"
 frame = true
 
+# The engine's text files, search path and mapped files
+# (civ3/engine/files.cpp, docs/re/engine.md): the text reader's constructor,
+# open (to a key), read_line and close, and the thunks of the global reader;
+# the search path and fopen along it; the mapped file's open and close. They
+# work on the C runtime's streams and on files, which the tester's text test
+# makes a world of, and run over every text file of the installs.
+
+[text_reader_construct]
+steam = 0x00629e10
+gog = 0x0060e730
+test = "text"
+frame = true
+
+[text_reader_close]
+steam = 0x00629fd0
+gog = 0x0060e840
+test = "text"
+frame = true
+
+[text_reader_open]
+steam = 0x0062a010
+gog = 0x0060e870
+test = "text"
+frame = true
+
+[text_reader_read_line]
+steam = 0x0062a2d0
+gog = 0x0060eae0
+test = "text"
+frame = true
+
+[text_open]
+steam = 0x00629d20
+gog = 0x0060e6b0
+test = "text"
+frame = true
+
+[text_read_line]
+steam = 0x00629d50
+gog = 0x0060e6d0
+test = "text"
+frame = true
+
+[search_path_find]
+steam = 0x006521a0
+gog = 0x0062e6f0
+test = "text"
+frame = true
+
+[search_path_fopen]
+steam = 0x00657e80
+gog = 0x006340b0
+test = "text"
+frame = true
+
+[mapped_file_open]
+steam = 0x0064de20
+gog = 0x0062aee0
+test = "text"
+frame = true
+
+[mapped_file_close]
+steam = 0x0064e0b0
+gog = 0x0062b0c0
+test = "text"
+frame = true
+
+# The string functions that the text reader trims its lines with: the last
+# LF cut off, and the white space at both ends. The text test runs them on
+# the lines it reads.
+
+[string_strip_newline]
+steam = 0x00618060
+gog = 0x00601de0
+test = "text"
+frame = true
+
+[string_trim]
+steam = 0x00618030
+gog = 0x00601dc0
+test = "text"
+frame = true
+
+[string_trim_end]
+steam = 0x00617fd0
+gog = 0x00601d80
+test = "text"
+frame = true
+
+[string_trim_start]
+steam = 0x00617f80
+gog = 0x00601d30
+test = "text"
+frame = true
+
 # Recompiled functions that hand-written ones call.
 
 # The conversion functions of printf and scanf, which _fpmath installs.
@@ -2381,7 +2499,7 @@ recompiled = true
 
 # The FLC decoder's: its player's constructor and its setup after open
 # (attach), the sprite's copy from the player's cache, operator new and
-# delete, the mapped file's constructor and open (and Steam's methods for
+# delete, the mapped file's constructor (and Steam's methods for
 # its size and view, which GOG's compiler inlined), the palette's
 # constructor (and Steam's deleting destructor and its methods that read and
 # write its jgl palette's entries, GOG's destructor), the palette list's add
@@ -2406,11 +2524,6 @@ recompiled = true
 [mapped_file_construct]
 steam = 0x0064dd70
 gog = 0x0062ae90
-recompiled = true
-
-[mapped_file_open]
-steam = 0x0064de20
-gog = 0x0062aee0
 recompiled = true
 
 [mapped_file_size]
@@ -2457,4 +2570,16 @@ recompiled = true
 [flc_open_unwind]
 steam = 0x00681346
 gog = 0x00662fb3
+recompiled = true
+
+# The text reader's: the lookup of a key's offset in the key indexes, and a
+# trace of the engine's debug builds that does nothing in the game's.
+[text_index_find]
+steam = 0x0062a700
+gog = 0x0060ed70
+recompiled = true
+
+[debug_trace]
+steam = 0x0061e6c0
+gog = 0x005f98b0
 recompiled = true

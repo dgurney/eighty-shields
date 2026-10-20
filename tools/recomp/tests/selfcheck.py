@@ -444,6 +444,10 @@ def planted_heap(*changes: tuple[str, str, int]) -> str:
     return "#define CIV3_DEFINE __attribute__((weak))\n" + planted_source(os.path.join("crt", "heap.cpp"), *changes)
 
 
+def planted_files(*changes: tuple[str, str, int]) -> str:
+    return planted_source(os.path.join("engine", "files.cpp"), *changes)
+
+
 # Hand-written functions with a planted bug each (civ3/include/civ3/override.h).
 PLANTED_OVERRIDES = [
     ("strncpy", "pads one byte too few", """CIV3_CDECL(strncpy) {
@@ -1100,6 +1104,34 @@ CIV3_THISCALL(map_in_bounds, 2) {
          "civ3::call(c, civ3_flc_chunk, {c.eax, player.addr, 0}, self + 0x11a);", 1),
         ("civ3::call(c, civ3_flc_chunk, {chunk, player.addr, c.eax}, self + 0xaf);",
          "civ3::call(c, civ3_flc_chunk, {chunk, player.addr, 0}, self + 0xaf);", 1))),
+    # The text reader's, the search path's and the mapped file's (the text
+    # test, with its edge cases only), each in Steam's code and in GOG's.
+    ("text_reader_open", "does not go round from the start", planted_files(
+        ("\t\t\tciv3::call(c, civ3_rewind, {c.eax}, at + 0x1e9);\n", "", 1),
+        ("\t\t\tciv3::call(c, civ3_rewind, {}, at + 0x1cf);\n", "", 1))),
+    ("text_reader_open", "compares keys with their case", planted_files(
+        ("CIV3_HAND_WRITTEN(_stricmp);", "CIV3_HAND_WRITTEN(_stricmp);\nCIV3_HAND_WRITTEN(strcmp);", 1),
+        ("civ3::call(c, civ3__stricmp, {c.edx, c.ecx}, at + 0x289)",
+         "civ3::call(c, civ3_strcmp, {c.edx, c.ecx}, at + 0x289)", 1),
+        ("civ3::call(c, civ3__stricmp, {c.eax, c.edx}, at + 0x233)",
+         "civ3::call(c, civ3_strcmp, {c.eax, c.edx}, at + 0x233)", 1))),
+    ("text_reader_open", "pushes the address of its call to _stricmp as the return address", planted_files(
+        ("at + 0x289)", "at + 0x284)", 1), ("at + 0x233)", "at + 0x22e)", 1))),
+    ("text_reader_read_line", "keeps the white space around a line", planted_files(
+        ("\tciv3::call(c, civ3_string_trim, {c.eax}, at + 0x8c);\n", "", 1),
+        ("\tciv3::call(c, civ3_string_trim, {}, at + 0x5d);\n", "", 1))),
+    ("string_trim_end", "stops at the string's start", planted_files(
+        ("\t\tc.eax = rd8(c, c.edx);\n", "\t\tif (c.edx < rd32(c, frame + 8)) break;\n\t\tc.eax = rd8(c, c.edx);\n", 1),
+        ("\t\t\twr8(c, c.esi, 0);\n", "\t\t\twr8(c, c.esi, 0);\n\t\t\tif (c.esi <= s) break;\n", 1))),
+    ("text_reader_construct", "returns with another ecx or edx", planted_files(
+        ("\tc.eax = c.ecx = c.edx = reader.addr;\n", "\tc.eax = c.ecx = reader.addr;\n", 1),
+        ("\tc.eax = c.ecx;\n\tc.ecx = 0;\n", "\tc.eax = c.ecx;\n", 1))),
+    ("search_path_find", "never looks in the last folder", planted_files(
+        ("search_try(c, frame, civ3::globals::search_path_last, 0x183, true) ? buffer : 0", "0", 1),
+        ("search_try(c, civ3::globals::search_path_last, 0x228) ? buffer : 0", "0", 1))),
+    ("mapped_file_open", "opens for random access when asked for sequential", planted_files(
+        ("c.eax = rd32(c, flags) | sequential_scan;", "c.eax = rd32(c, flags) | random_access;", 1),
+        ("(c.esi ? sequential_scan : random_access)", "random_access", 1))),
     ("memmove", "copies forwards over a destination above its source", planted_crt(
         "string.cpp", ("\tstd::memmove(civ3::ptr(c, dst), civ3::ptr(c, src), n);\n",
                        "\tfor (uint32_t k = 0; k < n; ++k) rc::wr8(c.mem, dst + k, rc::rd8(c.mem, src + k));\n", 1))),
@@ -1121,6 +1153,7 @@ def check_override_bugs(b: Build) -> int:
     civ3/'s."""
     from .dcl import NAMES as DCL_NAMES
     from .flc import NAMES as FLC_NAMES
+    from .text import NAMES as TEXT_NAMES
     from .gen_overrides import generate, resolve
 
     game = os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_steam"))
@@ -1146,8 +1179,10 @@ def check_override_bugs(b: Build) -> int:
 
     def group(name: str) -> str:
         # The DCL's functions are tested together, by the dcl test, the FLC
-        # decoder's by the flc test and the heap's by the heap test.
+        # decoder's by the flc test, the heap's by the heap test and the text
+        # reader's by the text test.
         return "dcl" if name in DCL_NAMES else "flc" if name in FLC_NAMES else "heap" if name in heap_names \
+            else "text" if name in TEXT_NAMES \
             else f"override {name}"
 
     rounds: list[list[tuple[str, str, str]]] = []

@@ -330,3 +330,181 @@ its SSE2 flag (0x00b429ac), which it does on every host (`docs/re/gog.md`,
 3.3), and leaves what is left of the count after the blocks in its frame;
 the hand-written loader copies plainly and leaves the frame and xmm0 as
 that path does.
+
+## Text files, search paths and mapped files
+
+How the engine finds and reads its files: the search path, the reader of the
+`#KEY` sections of the text files, and the file mapped into memory whole.
+`civ3/engine/files.cpp` hand-writes them, and
+`civ3/include/civ3/engine/files.h` declares the reader and the mapped file.
+The game reads its `text\*.txt` files (and the scenarios') through the
+reader, and the FLC and PCX readers, among others, read their files through
+mapped files. The global reader and a mapped file are used before WinMain,
+by the static constructor that reads `text\Labels.txt` and
+`CampaignRecord.hof` (`docs/re/exe-os.md`, 1.2).
+
+### The functions
+
+| Function (`civ3/engine/files.cpp`) | Steam | GOG | Convention |
+|---|---|---|---|
+| `search_path_find(name)`: where the file is, in the search buffer, or 0 (below) | 0x006521a0 | 0x0062e6f0 | cdecl |
+| `search_path_fopen(name, mode)`: `fopen` of what find gives, or of `name` | 0x00657e80 | 0x006340b0 | cdecl |
+| `mapped_file_open(path, sequential)`: the view, or 0 (below) | 0x0064de20 | 0x0062aee0 | thiscall, `ret 8` |
+| `mapped_file_close()`: the view unmapped, the mapping and the file closed | 0x0064e0b0 | 0x0062b0c0 | thiscall |
+| `text_reader_construct()`: the vtable, an empty name, no file or buffers | 0x00629e10 | 0x0060e730 | thiscall |
+| `text_reader_close()`: `fclose` of the file, if one is open | 0x00629fd0 | 0x0060e840 | thiscall |
+| `text_reader_open(name, key)`: 0 at the key's line, else 1 (below) | 0x0062a010 | 0x0060e870 | thiscall, `ret 8` |
+| `text_reader_read_line()`: the next line (below) | 0x0062a2d0 | 0x0060eae0 | thiscall |
+| `text_open(name, key)`: the global reader's open | 0x00629d20 | 0x0060e6b0 | cdecl |
+| `text_read_line()`: the global reader's read_line | 0x00629d50 | 0x0060e6d0 | cdecl |
+| `string_strip_newline(s)`: the last LF cut off, with what follows it | 0x00618060 | 0x00601de0 | cdecl |
+| `string_trim(s)`: trim_end, then trim_start | 0x00618030 | 0x00601dc0 | cdecl |
+| `string_trim_end(s)`: white space cut off the end (below) | 0x00617fd0 | 0x00601d80 | cdecl |
+| `string_trim_start(s)`: the white space at the start cut off, the rest moved with strcpy | 0x00617f80 | 0x00601d30 | cdecl |
+
+The GOG partners, which `recomp.match` pairs with low similarity, were
+checked by hand: the thunks name the global reader (Steam 0x00ccfe18, GOG
+0x00cad530) and the methods they call, and the methods' bodies are the same
+but for what GOG's compiler inlined. Steam's `string_clear` and
+`string_append` (above) build the search path's paths; GOG's compiler
+inlined them, and `strlen`, `strcpy` and `strcat` in the reader's open, as
+string instructions, whose registers the code keeps. GOG's `text_read_line`
+is `mov ecx, reader; jmp read_line`, and its `search_path_fopen` writes the
+path into its own argument's slot and jumps to `fopen`.
+
+Other methods of the reader stay recompiled: the constructor with a buffer
+size (Steam 0x00629e70) and `init(size)` (0x00629ee0), which allocate the
+line and field buffers with `heap_alloc` (returning 4 if that fails), and
+their release (0x00629f50); the field reader (0x0062a3c0, GOG 0x0060eb70),
+which copies the line from `next` up to a comma into the field buffer and
+trims it, and the methods that pass a line or a field on (0x0062a390,
+0x0062a480, 0x0062a4b0, 0x0062a4e0), with their thunks of the global reader
+(Steam 0x00629d70 to 0x00629df0, GOG 0x0060e6e0 to 0x0060e720);
+`text_index_find` (0x0062a700, GOG 0x0060ed70, below); and the mapped file's
+constructor (0x0064dd70) and its open for writing (0x0064df40).
+
+### The search path
+
+`search_path_find(name)` returns the search buffer (Steam 0x00ceea30, GOG
+0x00ccc6f0, 0x100 bytes) holding the path that FindFirstFileA finds, or 0:
+- no name gives 0, and the buffer itself is taken as found;
+- a name with a drive (its second byte `:`) is taken as it is, if it
+  exists (the handle goes to FindClose even when it is
+  INVALID_HANDLE_VALUE);
+- otherwise the search folder (Steam 0x00cee930, GOG 0x00ccc5f0), if it is
+  set, then the base folder (0x00ceeb30, 0x00ccc7f0), set or not, then the
+  last folder (0x00cee830, 0x00ccc4f0), if it is set, each with the name
+  appended. The game sets only the search folder (Steam 0x00652130, which
+  puts the base folder before a relative one); nothing writes the other
+  two, so the base folder's try is the name as it is, relative to the
+  working directory (or absolute, in GOG's paths, `docs/re/gog.md`, 3.1).
+
+The paths are appended with `strcat`, so a folder and a name of more than
+0xff bytes run past the buffer, into the base folder.
+
+### The mapped file
+
+| Offset | Type | Field |
+|---|---|---|
+| 0x00 | vtable | Steam 0x0068f848, GOG 0x006724ac: slot 0 the scalar deleting destructor |
+| 0x04 | pointer | the view, or null |
+| 0x08 | handle | the file's, INVALID_HANDLE_VALUE while none is open |
+| 0x0c | handle | the file mapping's, or 0 |
+| 0x10 | uint32 | the file's size, from GetFileSize |
+
+`open(path, sequential)` closes what it had, and opens the file that the
+search path finds (or `path`) with CreateFileA(GENERIC_READ,
+FILE_SHARE_READ, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL with
+FILE_FLAG_SEQUENTIAL_SCAN for a non-zero `sequential`, else
+FILE_FLAG_RANDOM_ACCESS), maps it whole with
+CreateFileMappingA(PAGE_READONLY) and MapViewOfFile(FILE_MAP_READ), keeps
+GetFileSize's size, and returns the view. A failure returns 0 with nothing
+open: CreateFileA's after GetLastError (whose result Steam keeps in a local
+and compares with ERROR_FILE_NOT_FOUND, to return 0 either way), the
+mapping's and the view's after close. `close()` unmaps a view, closes a
+mapping and the file, and clears each.
+
+### The text reader
+
+The reader, 0x21c bytes:
+
+| Offset | Type | Field |
+|---|---|---|
+| 0x000 | vtable | Steam 0x00683270, GOG 0x00666218 |
+| 0x004 | char[0x104] | the file's name, as open was last given it, ".txt" added if it had no dot |
+| 0x108 | char[0x104] | the search buffer's path when the file was opened |
+| 0x20c | pointer | where the field reader goes on: the line, after a read |
+| 0x210 | FILE* | the C runtime's stream, or null while no file is open |
+| 0x214 | pointer | the line buffer, of the size init allocated (0x200 for the global reader) |
+| 0x218 | pointer | the field buffer, as large |
+
+The constructor writes the vtable, an empty name and nulls; the buffers
+come from `init(size)`. The global reader's static constructor uses the
+sized constructor, with 0x200.
+
+`read_line()` returns null with an empty line once the stream is at its end
+(`_IOEOF`); otherwise it reads with `fgets(line, 0x1ff, stream)`, which
+gives up to 0x1fe bytes, and returns the line, empty if that fails, or else
+once `string_strip_newline` and `string_trim` have trimmed it, with `next`
+set to it. So:
+- the C runtime's text mode (`rt`) has turned CR LF into LF and ended the
+  file at a Ctrl-Z; lone CRs stay;
+- a line longer than 0x1fe bytes goes on as the next line, which is trimmed
+  in its turn;
+- strip_newline cuts at the last LF, which fgets leaves only at the end; a
+  NUL in a line ends it, as fgets copies it and the string functions stop
+  at it;
+- trim removes isspace's white space at both ends: space, tab, LF, VT, FF
+  and CR (the C locale's; no byte from 0x80 up). The end goes back from the
+  last byte while it is white space, writing NULs: for an empty line that
+  is the byte before the buffer, and the bytes before that while they are
+  white space;
+- the last line, without an LF, is read and trimmed too; the read after it
+  returns null.
+
+`open(name, key)` returns 0 once the reader is at the line `#key`, which
+`next` then points to, or at once without a key; else 1:
+- with a name, `_strnicmp(name, reader.name, strlen(name))` decides whether
+  it is the open file: without case, and only as far as `name` goes, so a
+  name that is a prefix of the open file's (`text\Civ` of
+  `text\Civilopedia.txt`) is taken for it. Another name is copied to the
+  reader, ".txt" added if it has no dot anywhere (`..\text\x` has one), the
+  file closed and the new one opened with `search_path_fopen(name, "rt")`:
+  1 if that fails. The search buffer is copied to the path;
+- without a name, or with the same one, an open file is kept, and the
+  search may go round once (below); a closed one is opened again by the
+  reader's name;
+- `#` and the key go into a local of 0x50 bytes, so a key of 0x4f bytes or
+  more runs past it: in Steam into open's other locals (the key's offset,
+  then from 0x53 bytes whether the search may go round, then `this`), which
+  it reads back from the frame; in GOG into its return address and
+  arguments. The game's keys are short; the installs' longest lines that
+  start with `#` are comments, which nothing looks up;
+- the key indexes (Steam 0x00cd0040, GOG 0x00cad758: four of 0x124 bytes, a
+  file's name at +4, the number of its keys at +0x108 and an arena at
+  +0x10c whose buffer holds them, each an offset and the key) give the
+  key's offset in the file, the names and keys compared without case and
+  the key without its `#` (`text_index_find`). With one, open seeks there,
+  and the search may go round. Nothing in the game fills them, so their
+  counts stay 0;
+- the search reads lines from where the reader is, trims each unless the
+  read reached the end, and compares each with `#key` with `_stricmp`:
+  without case, and the whole line, so `#CITY` is not `#CITY_NAME`,
+  `# CITY` is not `#CITY` and `#CITY ; comment` is no `#CITY`. White space
+  around a key's line is trimmed, but the last line, read up to the end, is
+  compared untrimmed;
+- at the end of the file a search that may go round rewinds and goes on
+  once; otherwise it returns 1, and the file stays open, at its end. A read
+  that fails short of the end closes the file and returns 1. So a file just
+  opened is searched from its start to its end, and one open already from
+  the reader's place round to it, whether its name was given again or
+  not.
+
+The section's lines follow with read_line. Comments (`;`) are the callers'
+to skip; the reader knows none.
+
+The tester's text test (`tools/recomp/tests/text.py`) runs these functions
+on the C runtime's streams over its in-memory file system, with the
+installs' 121 different text files (of `Text`, `Conquests`, `civ3PTW` and
+their scenarios) read whole and searched for their keys, and generated
+files for the cases above (`tools/recomp/tests/README.md`).

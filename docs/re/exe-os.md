@@ -370,8 +370,9 @@ Relpaths are always backslash-separated with inconsistent case, for example
 translate `\` to `/` and match each component case-insensitively** (cache directory
 listings). The exe never uses forward slashes.
 
-A second lookup used by jackal (the mapped-file reader and the file dialogs) is
-`FUN_006521a0`. If the name has a drive letter it is used as is. Otherwise it tries
+A second lookup used by jackal (the mapped-file reader and the text reader) is
+`FUN_006521a0`, the search path (`docs/re/engine.md`, "Text files, search paths and
+mapped files"). If the name has a drive letter it is used as is. Otherwise it tries
 `<DAT_00cee930><name>`, `<DAT_00ceeb30><name>` (empty, so CWD) and `<DAT_00cee830><name>`
 via `FindFirstFileA` (existence test). `FUN_00652130` sets `DAT_00cee930`.
 

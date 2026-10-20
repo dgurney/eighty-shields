@@ -55,7 +55,7 @@ CIV3_RECOMPILED(sprite_copy);
 CIV3_HAND_WRITTEN(operator_new);
 CIV3_HAND_WRITTEN(operator_delete);
 CIV3_RECOMPILED(mapped_file_construct);
-CIV3_RECOMPILED(mapped_file_open);
+CIV3_HAND_WRITTEN(mapped_file_open);
 CIV3_RECOMPILED(palette_construct);
 CIV3_HAND_WRITTEN(flc_close);
 CIV3_HAND_WRITTEN(flc_load);
@@ -475,7 +475,7 @@ CIV3_THISCALL(flc_open, 4) {
 		flc.file().set(file);
 		c.eax = c.ecx = file;
 		c.edx = flc.addr;
-		if (!civ3::call(c, civ3_mapped_file_open, {path, civ3::MappedFile::read_only}, self + 0xc8))
+		if (!civ3::call(c, civ3_mapped_file_open, {path, civ3::MappedFile::sequential}, self + 0xc8))
 			return fail(0xd4, Flc::not_found);
 
 		uint32_t palette = rd32(c, palette_arg);
@@ -1463,7 +1463,7 @@ CIV3_THISCALL(flc_open, 4) {
 		c.ecx = c.eax;
 		wr32(c, try_level, c.ebp);
 		flc.file().set(c.eax);
-		if (!civ3::call(c, civ3_mapped_file_open, {c.esi, civ3::MappedFile::read_only}, self + 0x78))
+		if (!civ3::call(c, civ3_mapped_file_open, {c.esi, civ3::MappedFile::sequential}, self + 0x78))
 			return fail(0x83, Flc::not_found);
 		const uint32_t mode = rd8(c, mode_at);
 		c.eax = low8(c.eax, mode);

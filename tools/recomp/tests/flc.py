@@ -10,10 +10,12 @@ make none of them, so the test builds a world in the BIG region
 (harness.BIG): the FLC, its file's bytes, guest objects whose vtables hold
 guest functions for those methods, and the stubs of the game functions the
 decoder calls that would need the rest of the engine (the mapped file's
-constructor and open, operator new and delete, the palette's constructor
-and destructor, the player's constructor and its setup after open, which
-here gives the player the world's sprite and cache, and the sprite's copy
-from the cache). The jgl sprite's `written`, which the handlers call after
+constructor, operator new and delete, the palette's constructor and
+destructor, the player's constructor and its setup after open, which here
+gives the player the world's sprite and cache, and the sprite's copy from
+the cache). The mapped file's open, which is hand-written too, maps the
+world's bytes through stubs of the Win32 functions it calls
+(import_stub_bodies). The jgl sprite's `written`, which the handlers call after
 writing the pixels, goes on with an FNV-1a hash of the sprite's pixels in
 the call log, and the jgl palette's SetRGB with one of the entries, so that
 the pixels and the palette are compared after every chunk.
@@ -388,10 +390,6 @@ def stubs(release: str) -> dict:
         "mapped_file_construct": Guest(0, (f"mov dword ptr [ecx], {VT_FILE:#x}", "mov dword ptr [ecx+4], 0",
                                            "mov dword ptr [ecx+8], -1", "mov dword ptr [ecx+12], 0", "mov eax, ecx",
                                            "ret"), this=True),
-        "mapped_file_open": Guest(2, ("xor eax, eax", f"cmp dword ptr [{W_OPEN:#x}], eax", "je 1f",
-                                      f"mov edx, dword ptr [{W_DATA:#x}]", "mov dword ptr [ecx+4], edx",
-                                      f"mov edx, dword ptr [{W_HANDLE:#x}]", "mov dword ptr [ecx+8], edx",
-                                      "mov eax, 1", "1:", "ret 8"), this=True),
         "palette_construct": Guest(0, (f"mov dword ptr [ecx], {VT_PALETTE:#x}", "mov dword ptr [ecx+4], 0",
                                        "mov eax, ecx", "ret"), this=True),
         "flc_player_construct": Guest(0, ("mov eax, ecx", "ret"), this=True),
@@ -405,8 +403,23 @@ def stubs(release: str) -> dict:
     return {n: Guest(g.nargs, with_registers(g.body), this=g.this) for n, g in out.items()}
 
 
-# GetFileSize(handle, &high): the world's file size.
-GET_FILE_SIZE = (f"mov eax, dword ptr [{W_SIZE:#x}]", "ret 8")
+def import_stub_bodies(last_error: int) -> dict[str, tuple[tuple[str, ...], int]]:
+    """The test's stubs of the Win32 functions that the mapped file opens the
+    world's file with, as (body, stack arguments) by name: FindFirstFileA
+    and CreateFileA find it if the world says it opens, CreateFileMappingA
+    and MapViewOfFile map it, at the world's bytes, and GetFileSize gives its
+    size; `last_error` is the stubs' last error."""
+    missing = (f"mov dword ptr [{last_error:#x}], 2", "or eax, -1")
+    opens = ("xor eax, eax", f"cmp dword ptr [{W_OPEN:#x}], eax", "je 1f", f"mov eax, dword ptr [{W_HANDLE:#x}]")
+    return {"FindFirstFileA": (opens + ("xor eax, 0x5a5a", "ret 8", "1:") + missing + ("ret 8",), 2),
+            "FindClose": (("mov eax, 1", "ret 4"), 1),
+            "CreateFileA": (opens + ("ret 28", "1:") + missing + ("ret 28",), 7),
+            "CreateFileMappingA": (("mov eax, dword ptr [esp+4]", "xor eax, 0x1234", "ret 24"), 6),
+            "MapViewOfFile": ((f"mov eax, dword ptr [{W_DATA:#x}]", "ret 20"), 5),
+            "UnmapViewOfFile": (("mov eax, 1", "ret 4"), 1),
+            "CloseHandle": (("mov eax, 1", "ret 4"), 1),
+            # GetFileSize(handle, &high): the world's file size.
+            "GetFileSize": ((f"mov eax, dword ptr [{W_SIZE:#x}]", "ret 8"), 2)}
 
 
 def driver(name: str, targets: dict[str, str]) -> Snippet:

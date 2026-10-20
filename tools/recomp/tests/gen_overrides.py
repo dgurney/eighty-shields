@@ -292,6 +292,7 @@ import iced_x86 as ix
 from .. import overrides as overrides_toml
 from . import templates as T
 from . import dcl, files, flc, heap
+from . import text as text_files
 from .assumptions import Checker
 from .gen_forms import game_programs, game_release
 from .gen_funcs import copy_snippet, function_info, globals_init, label, targets
@@ -905,11 +906,14 @@ MESSAGE_MODULE = Guest(3, RESULT + ("test eax, eax", "jz 6f", "and eax, 3", "cmp
 # another function that takes those is refused rather than stubbed
 # unawares.
 TEST_IMPORT_STUBS = {
-    # The FLC decoder's test (flc.py) sizes its file in its world.
-    "flc": {"GetFileSize": Guest(2, flc.GET_FILE_SIZE)},
+    # The FLC decoder's test (flc.py) opens and maps its file in its world,
+    # and the text test (text.py) finds and maps files by their whole paths.
+    "flc": {name: Guest(nargs, body) for name, (body, nargs) in flc.import_stub_bodies(LAST_ERROR).items()},
     # The heap's test (heap.py) has a process heap and address space of its
     # own.
     "heap": heap.import_stubs(),
+    "text": {name: Guest(nargs, body)
+             for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()},
     "_lock": {"EnterCriticalSection": lock_race},
     # The environment setters convert the wide environment's strings, which
     # their states have (wenviron), to blocks they then read.
@@ -2635,10 +2639,13 @@ class Relocation:
     __pioinfo), and every test that calls an import uses it. Likewise a
     named global (`named`, address -> bytes) whose place would overlap a
     larger one's from elsewhere in the image (Steam's object_arena, in the C
-    runtime's table of constructors) has a place of its own above the
-    table's, from OWN_PLACE, at its address's alignment within 16 bytes."""
+    runtime's table of constructors), or that overrides.toml keeps `apart`,
+    has a place of its own above the table's, from OWN_PLACE, at its
+    address's alignment within 16 bytes. Those kept apart are objects of the
+    text test's world, which would overlap the C runtime's tables (GOG's
+    text reader, _days) or run into the import table's place (Steam's)."""
 
-    def __init__(self, img=None, named: dict[int, int] | None = None):
+    def __init__(self, img=None, named: dict[int, int] | None = None, apart: set[int] = frozenset()):
         slots = [imp.iat for imp in img.imports] if img is not None else []
         self.iat = (min(slots), max(slots) + 4) if slots else (0, 0)
         if self.iat[1] - self.iat[0] > OWN_PLACE - IAT_PLACE:
@@ -2648,7 +2655,7 @@ class Relocation:
         at = OWN_PLACE
         for a, n in sorted((named or {}).items(), key=lambda g: (-g[1], g[0])):
             lo = self(a)
-            if any(lo < hi2 and lo2 < lo + n and lo - a != lo2 - b for lo2, hi2, b in placed):
+            if a in apart or any(lo < hi2 and lo2 < lo + n and lo - a != lo2 - b for lo2, hi2, b in placed):
                 lo = at + (a - at) % 16
                 if lo + n > ABS + ABS_SIZE:
                     raise RuntimeError(f"the global at {a:08x} has no room for a place of its own")
@@ -2722,6 +2729,7 @@ def game_names(release: str, img) -> overrides_toml.Names:
     im: dict[str, tuple[str, int]] = {}
     sizes: dict[str, int] = {}
     entries: dict[str, int] = {}
+    apart: set[str] = set()
     for path in (TOML, TEST_TOML):
         n = overrides_toml.names(path, release, img)
         for name, a in n.globals.items():
@@ -2730,7 +2738,8 @@ def game_names(release: str, img) -> overrides_toml.Names:
                                  "overrides.toml")
         im |= n.imports
         entries |= n.entries
-    return overrides_toml.Names(gl, im, {g: n for g, n in sizes.items() if n != 4}, entries)
+        apart |= n.apart
+    return overrides_toml.Names(gl, im, {g: n for g, n in sizes.items() if n != 4}, entries, frozenset(apart))
 
 
 def ref_sizes(img, i: ix.Instruction) -> dict[int, int]:
@@ -2785,9 +2794,10 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     functions those call (copy label -> C++ name), which resolve() turns
     into harness.Build.lift's, and the tester's civ3_names.h, with the
     relocated addresses of the named globals and imports. `names` limits
-    them to those overrides. The dcl test (dcl.py) and the flc test (flc.py)
-    also run over the compressed files and the FLC files under the paths of
-    `corpus`, and keep their larger inputs under `data_dir`."""
+    them to those overrides. The dcl test (dcl.py), the flc test (flc.py) and
+    the text test (text.py) also run over the compressed files, the FLC files
+    and the text files under the paths of `corpus`, and keep their larger
+    inputs under `data_dir`."""
     release = game_release(game_dir)
     _, img, prog = next(p for p in game_programs(game_dir) if p[0] == EXE)
     ch = Checker(prog, EXE, {})
@@ -2807,7 +2817,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     # O_<entry>: where another test copies one of them as a root (the heap
     # test), its copy is P_<entry>, as a stubbed function's is.
     world_stubbed = {gnames.entries[n] for n in flc.stubs(release) if n in gnames.entries}
-    relocated = Relocation(img, {a: gnames.sizes.get(n, 4) for n, a in gnames.globals.items()})
+    relocated = Relocation(img, {a: gnames.sizes.get(n, 4) for n, a in gnames.globals.items()},
+                           {gnames.globals[n] for n in gnames.apart})
     globals_at = {n: relocated(a) for n, a in gnames.globals.items()}
     # The hand-written functions' return addresses are the game's: the tests
     # compare them as the copies' (Test.frame).
@@ -3017,6 +3028,12 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         tests += flc.flc_tests(game, gnames.entries, release, img, prog, prepare, data_places, check_places, copies,
                                relocated, gnames.globals, hand_written, guest, list(corpus),
                                os.path.join(data_dir, "flc"))
+    if names is None or set(names) & {"text", *text_files.NAMES}:
+        if data_dir is None:
+            raise ValueError("the text test needs a directory for its data")
+        tests += text_files.text_tests(game, release, img, prepare, data_places, check_places, copies, relocated,
+                                       gnames.globals, hand_written, guest, list(corpus),
+                                       os.path.join(data_dir, "text"))
     return tests, hand_written, named, overrides_toml.header(header, f"the tester's addresses, {release} release")
 
 

@@ -755,6 +755,8 @@ class OverridesList(unittest.TestCase):
                             ("[globals]\nmode = { gog = 0x100000000 }\n", "has gog = 4294967296, not an address"),
                             ("[globals]\nmode = { steam = true }\n", "global mode has steam = True, not an address"),
                             ("[globals]\nmode = { steam = 1, size = 0 }\n", "global mode has size = 0, not a size"),
+                            ("[globals]\nmode = { steam = 1, apart = 1 }\n",
+                             "global mode has apart = 1, not true or false"),
                             ('[globals]\nmode = { steam = "a" }\n', "global mode has steam = 'a', not an address"),
                             ("[globals]\n\"a-b\" = { steam = 1 }\n", "global a-b is not a C identifier"),
                             ('[imports]\nkernel32 = "TlsGetValue"\n', "imports from kernel32 are not a list"),
@@ -1199,6 +1201,11 @@ class TesterOverrides(unittest.TestCase):
         self.assertEqual([relocated(a) for a in (0x69d000, 0xccd09c, 0xccd09f, 0xccd0a0, 0x69d3d8)],
                          [0x2100d000, OWN_PLACE + 0xc, OWN_PLACE + 0xf, 0x2100d0a0, 0x2100d3d8])
         check_places("t", named, relocated)
+        # A global kept apart has a place of its own whatever it overlaps,
+        # and the others keep theirs.
+        relocated = Relocation(SimpleNamespace(imports=[]), {0xcad530: 0x21c, 0x73d538: 0x30}, {0xcad530})
+        self.assertEqual([relocated(a) for a in (0xcad530, 0xcad538, 0x73d538)],
+                         [OWN_PLACE, OWN_PLACE + 8, 0x2100d538])
 
 
 class Metadata(unittest.TestCase):

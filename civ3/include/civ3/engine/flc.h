@@ -6,6 +6,7 @@
 // `frames_per_direction` long.
 #pragma once
 
+#include "civ3/engine/files.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -174,28 +175,6 @@ struct FlcPlayer : View<FlcPlayer, FlcPlayerLayout> {
 
 	static constexpr uint32_t sprite_at = static_cast<uint32_t>(offsetof(FlcPlayerLayout, sprite));
 	Sprite sprite() const { return {mem, addr + sprite_at}; }
-};
-
-// The engine's mapped file (Steam 0x0064dd70), 0x14 bytes: a file mapped
-// into memory whole.
-struct MappedFileLayout {
-	static constexpr bool partial = true;
-
-	uint32_t vtable;                   // 0x00, its slot 0 the scalar deleting destructor
-	gaddr<uint8_t> view;               // 0x04, the file's bytes
-	uint32_t handle;                   // 0x08, the file's, for GetFileSize
-};
-static_assert(offsetof(MappedFileLayout, view) == 0x04);
-static_assert(offsetof(MappedFileLayout, handle) == 0x08);
-static_assert(sizeof(MappedFileLayout) <= 0x14);
-
-struct MappedFile : View<MappedFile, MappedFileLayout> {
-	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(view) CIV3_FIELD(handle)
-
-	static constexpr uint32_t size = 0x14;
-	// open(path, 1): whether it is mapped.
-	static constexpr uint32_t read_only = 1;
 };
 
 // The engine's palette (Steam 0x0060f580), 0x58 bytes, which holds one of

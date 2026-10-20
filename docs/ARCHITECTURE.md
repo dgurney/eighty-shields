@@ -588,6 +588,26 @@ which a driver opens and decodes every FLC of both installs frame by
 frame, and made-up and corrupt ones (`tools/recomp/tests/README.md`).
 The tester copies the dispatcher's switch table with it.
 
+How the engine finds and reads its files (`civ3/engine/files.cpp`,
+`docs/re/engine.md`, "Text files, search paths and mapped files"): the
+search path, the mapped file's open and close, and the text reader, whose
+open finds a `#KEY` section of a text file and whose read_line gives its
+lines, trimmed, with the string functions that trim them and the thunks of
+the global reader that the static constructors use before WinMain. Players'
+mods depend on these files parsing exactly as before, so the reader keeps
+every quirk: the prefix comparison of names, lines split at 0x1fe bytes,
+the trim that reads before the buffer of an empty line, the search that
+goes round only for a file open already or a key whose offset the key
+indexes give, and Steam's open that reads its locals back from its frame,
+where a long key runs into them. They read
+through the hand-written C runtime's streams and call Windows' file and
+mapping functions through the import table; GOG's inlined string functions
+leave their registers as the original's string instructions do. Their test
+is the `overrides` suite's text test (`test = "text"`): the C runtime's
+streams over the in-memory file system, with every text file of both
+installs and their scenarios read whole and searched for its keys, and
+made-up files for the edge cases (`tools/recomp/tests/README.md`).
+
 The helpers that the compiler calls on its own (`civ3/crt/helpers.cpp`,
 `docs/re/crt.md`, "Compiler helpers") are the iterators that construct and
 destroy arrays of objects, the stack probe `_chkstk` and `_purecall`. The

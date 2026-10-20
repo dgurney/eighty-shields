@@ -210,7 +210,14 @@ fills 128 words, a palette loader that leaves another count in its frame,
 every direction below one counted rather than the mask's, a direction's
 first frame decoded into the player's sprite rather than the target's (the
 FLC decoder's, with its edge cases only, each planted in Steam's code and
-in GOG's), a `memmove` that copies forwards over a destination above its
+in GOG's), a text reader's open whose search does not go round from the
+start, that compares keys with their case or pushes another return address
+for `_stricmp`, a reader's constructor that returns with another ecx or edx, a
+read_line that keeps the white space around a line, a
+trim that stops at the string's start, a search path without its last
+folder and a mapped file opened for random access when asked for
+sequential (the text test's, with its edge cases only, each in Steam's
+code and in GOG's), a `memmove` that copies forwards over a destination above its
 source, a `strncat` that writes no terminator when the count runs out, an
 `_isctype` that looks 256 up in the ctype table, an `atol` that saturates,
 an array's destructors run from its first element, an array
@@ -238,8 +245,9 @@ check needs the game, from `CIV3_DIR` or `game_steam/`.
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs,overrides`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
 `--instances N`, `--filter REGEX` (on test group or description; `^dcl$` runs
-the DCL's test, `^flc$` the FLC decoder's), `--corpus PATH` (repeatable: the
-dcl and flc tests' files and directories instead of the default ones), `-j N`
+the DCL's test, `^flc$` the FLC decoder's, `^text$` the text reader's), `--corpus PATH`
+(repeatable: the dcl, flc and text tests' files and directories instead of the default
+ones), `-j N`
 (compile and run jobs, default 8), `--all-failures` (also show states with
 known differences in the report), `--ignore-known-counts`, `-D NAME=VALUE` (a
 preprocessor definition for all compiled code; `-D RC_HOST_ALIGNED_ATOMICS_ONLY=1`
@@ -568,11 +576,14 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   objects that the FLC owns, the palette list (empty or not, with an arena
   or its virtual base's), and its own stubs of the game functions around
   the decoder, which only its tests reach (`prepare`'s `own`): the mapped
-  file's constructor and open, operator new (which can fail any one
-  allocation) and delete, the palette's constructor and destructor, the
-  player's constructor, its setup after open (the world's sprite, and with
-  the cache flag the world's cache) and the sprite's copy from the cache;
-  GetFileSize gives the world's file size. The stubs and the objects'
+  file's constructor, operator new (which can fail any one allocation) and
+  delete, the palette's constructor and destructor, the player's
+  constructor, its setup after open (the world's sprite, and with the cache
+  flag the world's cache) and the sprite's copy from the cache. The mapped
+  file's open, hand-written, runs on stubs of its own of the Win32
+  functions it calls: FindFirstFileA and CreateFileA find the file if the
+  world says it opens, CreateFileMappingA and MapViewOfFile map the world's
+  bytes, and GetFileSize gives their size. The stubs and the objects'
   methods log eax and edx too, so that the registers at each call are
   compared. A driver runs a script of calls, the constructor, open,
   decode_frame and close, with writes of dwords between them, and notes
@@ -627,6 +638,46 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   scripts free blocks with free. GOG's states never reach its small-block
   heaps: GetVersionExA's stub reports Windows XP, as the HLE's does, and
   `__heap_select` chooses the process heap.
+
+  The text reader's, the search path's and the mapped file's functions, and
+  the string functions that trim the reader's lines (`civ3/engine/files.cpp`,
+  `docs/re/engine.md`; `test = "text"`), have a test of their own as well
+  (`text.py`): they open files, which random states have none of. Its
+  states are made by make_args (the thread, the stubs' heap, the call log),
+  and then a world: the in-memory file system of the stdio world with the
+  test's files, their bytes in the BIG region (a link in the build
+  directory to an install's file, which the driver reads), the C runtime's
+  handle table and streams, all free, the search path's folders, the key
+  indexes, a reader of the stack in a random state, the global reader at
+  its relocated place, the readers' buffers with the bytes before them that
+  trimming an empty line reads, and two mapped files. Its own stubs of
+  FindFirstFileA (a search of the file whose name is the whole path, as the
+  search path asks), CreateFileMappingA and MapViewOfFile (the file's bytes
+  where the file system keeps them, or a failure as the state says),
+  UnmapViewOfFile and GetFileSize work on that file system; the C runtime's
+  hand-written and copied functions read the files through the stdio
+  world's stubs. A driver runs a script of calls (the reader's constructor,
+  open, read_line and close, the global reader's thunks, the search path's
+  find and fopen, the mapped file's open and close), with writes of dwords
+  between them, and notes each call's result, hashes of the object it
+  worked on and of the reader's line, and the ecx and edx it returns with;
+  a read is skipped when the reader has no file, which would read through a
+  null stream. The scripts read every
+  text file under the `--corpus` paths, each content once (121 in the
+  installs), whole through the global reader, then look up its keys out of
+  order, as many as about 6 MiB of searching allows, with a few lines read
+  after each, through both readers; and edge cases, each a test of its own:
+  keys in other case, as prefixes of others, with white space around them
+  or after the `#`, duplicated, on the last line without a newline, after a
+  Ctrl-Z; blank lines with white space before the buffer; lines of 0x1fe
+  bytes and longer, lone CRs, NULs and bytes from 0x80 up; names with and
+  without a dot, in other case, a prefix of the open file's, none, not
+  found, in each of the search path's folders, with a drive, the search
+  buffer itself, and a folder that the name runs past the buffer from; the
+  key indexes' offsets, also wrong ones; reads that fail short of the end
+  and streams without a buffer; keys as long as their
+  buffer holds and, in Steam, longer; and the mapped files opened, not
+  found, their mappings and views failing, opened again and closed twice.
 
   The test-only overrides of `tests/overrides/overrides.toml`, with sources
   beside it, are tested the same way but built into the tester only: small

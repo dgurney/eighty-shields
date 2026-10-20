@@ -40,7 +40,7 @@ RELEASES = ("steam", "gog")
 RESERVED = ("globals", "imports")
 # The tester's dedicated tests (tests/gen_overrides.py), which test an
 # override with `test = "<name>"` instead of states made from its args.
-TESTS = ("dcl", "flc", "heap")
+TESTS = ("dcl", "flc", "heap", "text")
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
@@ -82,6 +82,8 @@ class Names:
     # recompiled: the hand-written ones compute the original's return
     # addresses from theirs, and push the others' as the original does.
     entries: dict[str, int] = field(default_factory=dict)
+    # The globals the tester keeps at places of their own (`apart`).
+    apart: frozenset[str] = frozenset()
 
 
 def _read(path: str) -> dict:
@@ -90,7 +92,8 @@ def _read(path: str) -> dict:
 
 
 def _globals(path: str, table: dict) -> dict[str, dict]:
-    """[globals]: name -> {release: address, "size": bytes}, checked."""
+    """[globals]: name -> {release: address, "size": bytes, "apart": bool},
+    checked."""
     out = {}
     spec = table.get("globals", {})
     if not isinstance(spec, dict):
@@ -98,14 +101,18 @@ def _globals(path: str, table: dict) -> dict[str, dict]:
     for name, where in spec.items():
         if not _NAME.fullmatch(name) or not isinstance(where, dict):
             raise RecompileError(f"{path}: global {name} is not a C identifier with a table of addresses")
-        unknown = set(where) - {*RELEASES, "size"}
+        unknown = set(where) - {*RELEASES, "size", "apart"}
         if unknown:
             raise RecompileError(f"{path}: global {name} has unknown keys {', '.join(sorted(unknown))}")
+        if not isinstance(where.get("apart", False), bool):
+            raise RecompileError(f"{path}: global {name} has apart = {where['apart']!r}, not true or false")
         for rel, a in where.items():
+            if rel == "apart":
+                continue
             if not isinstance(a, int) or isinstance(a, bool) or not 0 < a < 1 << 32:
                 what = "a size" if rel == "size" else "an address"
                 raise RecompileError(f"{path}: global {name} has {rel} = {a!r}, not {what}")
-        out[name] = {"size": 4} | where
+        out[name] = {"size": 4, "apart": False} | where
     return out
 
 
@@ -253,7 +260,8 @@ def names(path: str, release: str, img) -> Names:
         im[n] = (imp.dll, imp.iat)
     entries = {ov.name: va for va, ov in load(path, release).items()}
     return Names({n: where[release] for n, where in named.items()}, im,
-                 {n: where["size"] for n, where in named.items() if where["size"] != 4}, entries)
+                 {n: where["size"] for n, where in named.items() if where["size"] != 4}, entries,
+                 frozenset(n for n, where in named.items() if where["apart"]))
 
 
 def header(names: Names, what: str) -> str:
