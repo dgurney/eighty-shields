@@ -21,10 +21,13 @@
 //   N <hex bytes>                                         x87 instruction for the native oracle
 //   C <mask>                                              x87 status word bits to compare
 //   Y <addr> <slot>                                       a whole function's return address, and where the call pushes it
-//   B <lo> <hi> [frame | keep <addr> <len>...]            memory in [lo, hi) is not compared (a returned function's dead frame),
-//                                                         or with `frame` compared, return addresses as the game's (O),
-//                                                         or with `keep` its ranges [addr, addr + len) only, as with `frame`
-//   O <base> <size> <game>                                code in [base, base + size] is a copy of the game's at <game>
+//   B <lo> <hi> [writers]                                 memory in [lo, hi) is not compared (a returned function's dead frame),
+//                                                         or with `writers` where its last writer in Unicorn's run keeps it (O),
+//                                                         return addresses as the game's
+//   O <base> <size> <game> <entry> <end> all|keep <offset> <len>...
+//                                                         code in [base, base + size] is a copy of the game's at <game>, entered
+//                                                         at <entry>, which keeps all its frame or [offset, offset + len) from
+//                                                         its entry esp, and what it writes from <end> on (B ... writers)
 //   M <blocks> <seconds>                                  the test's own limits (kUnicornBlocks, kLiftedSeconds)
 //   A <kinds> <fsw bits>                                  differences allowed as known (tests/known.py)
 //   P <st> <mode> <ulps>                                  tolerance on ST(st) after the run (Tol)
@@ -181,9 +184,14 @@ struct Test {
 	uint32_t gpr_mask[8] = {~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u};
 	uint32_t ret_addr = 0, ret_slot = 0; // Y line
 	uint32_t dead_lo = 0, dead_hi = 0;   // B line
-	bool dead_frame = false;             // B line: compared, return addresses as the game's
-	std::vector<std::pair<uint32_t, uint32_t>> dead_kept; // B line: [addr, addr + len) compared as with dead_frame
-	std::vector<std::array<uint32_t, 3>> copies; // O lines: {base, size, game address}
+	bool dead_writers = false;           // B line: compared by its writers' keeps, return addresses as the game's
+	struct Copy {
+		uint32_t base, size, game, entry;
+		int32_t end;                                     // where its arguments end, from its entry esp
+		bool all;                                        // keeps all of its frame
+		std::vector<std::pair<int32_t, uint32_t>> keeps; // or these (offset from its entry esp, length)
+	};
+	std::vector<Copy> copies; // O lines, by base
 	std::vector<std::pair<uint32_t, std::string>> writes; // H lines
 	std::vector<State> states;
 	size_t first = 0; // the number of the first state
@@ -529,6 +537,9 @@ struct Final {
 	uint32_t eip = 0;        // Unicorn only: where it stopped
 	std::vector<FpStore> fp_stores; // Unicorn only (uc_on_write): float stores no later write overlapped
 	bool bad_return = false;         // Unicorn only (Y line): the function returned elsewhere
+	// Unicorn only (B ... writers): the runs of dead bytes whose last writer
+	// does not keep them, as [lo, hi).
+	std::vector<std::pair<uint32_t, uint32_t>> unkept;
 };
 
 void release_unicorn_pages() {
@@ -686,6 +697,15 @@ struct UcHookState {
 	std::vector<FpStore> fp_stores;
 	uint32_t ret_addr = 0, ret_slot = 0; // from the test's Y line
 	bool called = false, returned = false, bad_return = false;
+	// B ... writers: the test, the frames of copies that are running, as
+	// (entry esp, index in copies), the copy the block that runs is in and
+	// its frame's entry esp (none: null), and whether each dead byte's last
+	// writer keeps it.
+	const Test* writers = nullptr;
+	std::vector<std::pair<uint32_t, size_t>> frames;
+	const Test::Copy* copy = nullptr;
+	uint32_t copy_esp = 0;
+	std::vector<uint8_t> kept;
 } g_hook;
 
 // With opt_nan_mem or kind_fp_range: records each fst/fstp m32/m64 store
@@ -704,7 +724,54 @@ void uc_on_write(uc_engine* uc, uc_mem_type, uint64_t address, int size, int64_t
 		g_hook.fp_stores.push_back({static_cast<uint32_t>(address), fsize});
 }
 
+// The copy of a game function whose code `ip` is in, or none.
+const Test::Copy* copy_at(const Test& t, uint32_t ip) {
+	auto it = std::upper_bound(t.copies.begin(), t.copies.end(), ip,
+	                           [](uint32_t a, const Test::Copy& c) { return a < c.base; });
+	if (it == t.copies.begin()) return nullptr;
+	--it;
+	return ip - it->base < it->size ? &*it : nullptr;
+}
+
+// B ... writers: notes for each byte of the dead frame a write reaches
+// whether its writer keeps it, from the copy the block that runs is in (a
+// block never spans two) and that copy's frame: what other code writes
+// there is compared, and so are the bytes above a copy's arguments, its
+// callers', which it writes through pointers.
+void uc_on_dead_write(uc_engine*, uc_mem_type, uint64_t address, int size, int64_t, void*) {
+	const Test& t = *g_hook.writers;
+	const Test::Copy* c = g_hook.copy;
+	for (int k = 0; k < size; ++k) {
+		const uint32_t a = static_cast<uint32_t>(address) + static_cast<uint32_t>(k);
+		if (a - t.dead_lo >= t.dead_hi - t.dead_lo) continue;
+		bool keep = true;
+		if (c && !c->all) {
+			const auto offset = static_cast<int32_t>(a - g_hook.copy_esp);
+			keep = offset >= c->end || std::any_of(c->keeps.begin(), c->keeps.end(), [&](const auto& r) {
+				return static_cast<uint32_t>(offset - r.first) < r.second;
+			});
+		}
+		g_hook.kept[a - t.dead_lo] = keep;
+	}
+}
+
 void uc_on_block(uc_engine* uc, uint64_t address, uint32_t, void*) {
+	if (const Test* t = g_hook.writers) {
+		// A frame ends when esp rises above its entry esp; a copy's frame
+		// starts at its entry, with the return address at esp (once for a
+		// loop back to the entry).
+		const uint32_t esp = static_cast<uint32_t>(g_uc_regs[4]);
+		auto& frames = g_hook.frames;
+		while (!frames.empty() && frames.back().first < esp) frames.pop_back();
+		g_hook.copy = nullptr;
+		if (const Test::Copy* c = copy_at(*t, static_cast<uint32_t>(address))) {
+			const auto k = static_cast<size_t>(c - t->copies.data());
+			if (c->entry == address && (frames.empty() || frames.back() != std::pair{esp, k}))
+				frames.push_back({esp, k});
+			const auto f = std::find_if(frames.rbegin(), frames.rend(), [&](const auto& x) { return x.second == k; });
+			if (f != frames.rend()) g_hook.copy = c, g_hook.copy_esp = f->first;
+		}
+	}
 	// The function returns when its return address is popped: the block
 	// that follows must be the one at that address.
 	if (g_hook.ret_slot && !g_hook.returned) {
@@ -808,13 +875,28 @@ Final run_unicorn(const Test& t, const State& s) {
 	}
 	// A write hook slows every run down, so only the runs that compare
 	// float stores have one.
-	uc_hook write_hook = 0;
+	uc_hook write_hook = 0, dead_hook = 0;
 	if ((t.opts & opt_nan_mem) || (t.allow.kinds & kind_fp_range))
 		uc_hook_add(g_uc, &write_hook, UC_HOOK_MEM_WRITE, reinterpret_cast<void*>(uc_on_write), nullptr, 1, 0);
+	// The write hook makes every store slower, so a test whose copies all
+	// keep all they write, which compares the whole frame, has none.
+	if (t.dead_writers && std::any_of(t.copies.begin(), t.copies.end(), [](const Test::Copy& c) { return !c.all; })) {
+		g_hook.writers = &t;
+		g_hook.kept.assign(t.dead_hi - t.dead_lo, 1);
+		uc_hook_add(g_uc, &dead_hook, UC_HOOK_MEM_WRITE, reinterpret_cast<void*>(uc_on_dead_write), nullptr,
+		            t.dead_lo, t.dead_hi - 1);
+	}
 	g_in_unicorn = 1;
 	const uc_err err = uc_emu_start(g_uc, kUserEntry, kMagic, 0, 0);
 	g_in_unicorn = 0;
 	if (write_hook) uc_hook_del(g_uc, write_hook);
+	if (dead_hook) uc_hook_del(g_uc, dead_hook);
+	for (uint32_t k = 0; k < g_hook.kept.size(); ++k) {
+		if (g_hook.kept[k]) continue;
+		const uint32_t a = t.dead_lo + k;
+		if (!f.unkept.empty() && f.unkept.back().second == a) ++f.unkept.back().second;
+		else f.unkept.push_back({a, a + 1});
+	}
 	uint32_t& eip = f.eip;
 	uc_reg_read(g_uc, UC_X86_REG_EIP, &eip);
 	if (g_hook.intno >= 0) {
@@ -943,7 +1025,7 @@ bool mem_within(const MemTol& m, uint32_t lv, uint32_t uv) {
 // a hand-written function pushes (override.h, civ3::call). Byte writes may
 // have overwritten some of its bytes on both sides since, so only the bytes
 // that differ have to be the address's, and of those only the `kept` ones
-// (B ... keep); the top one always differs where it is kept, as the copies
+// (B ... writers); the top one always differs where it is kept, as the copies
 // are at CODE_BASE and the game's code below 0x01000000. A return address
 // can be one past a copy's last byte (a call that never returns).
 bool same_return_address(const Test& t, uint32_t lv, uint32_t uv, uint32_t kept) {
@@ -952,11 +1034,11 @@ bool same_return_address(const Test& t, uint32_t lv, uint32_t uv, uint32_t kept)
 		if ((lv ^ uv) >> 8 * k & 0xFF) differ |= 0xFFu << 8 * k;
 	differ &= kept;
 	if (kept >> 24 == 0xFF && !(differ & 0xFF000000u)) return false;
-	for (const auto& [base, size, game] : t.copies) {
-		if (uv - base <= size && game + (uv - base) == lv) return true;
+	for (const Test::Copy& c : t.copies) {
+		if (uv - c.base <= c.size && c.game + (uv - c.base) == lv) return true;
 		if (differ == ~0u) continue;
-		for (uint32_t a = base; a - base <= size; ++a)
-			if (!((a ^ uv) & differ) && !((game + (a - base) ^ lv) & differ)) return true;
+		for (uint32_t a = c.base; a - c.base <= c.size; ++a)
+			if (!((a ^ uv) & differ) && !((c.game + (a - c.base) ^ lv) & differ)) return true;
 	}
 	return false;
 }
@@ -1011,17 +1093,24 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 		}
 		return out;
 	};
+	// B ... writers: whether the last writer of a dead byte in Unicorn's run
+	// did not keep it.
+	auto unkept = [&](uint32_t a) {
+		const auto it = std::upper_bound(u.unkept.begin(), u.unkept.end(), a,
+		                                 [](uint32_t x, const auto& r) { return x < r.first; });
+		return it != u.unkept.begin() && a < std::prev(it)->second;
+	};
 	auto compare = [&](uint32_t base, uint32_t size) {
 		if (std::memcmp(g_lmem + base, g_umem + base, size) == 0) return;
 		for (uint32_t w = base; w < base + size; w += 4) {
 			uint32_t lv = rc::rd32(g_lmem, w), uv = rc::rd32(g_umem, w);
 			if (lv == uv || in_mem_tol(w)) continue;
 			if (w >= t.dead_lo && w < t.dead_hi) {
-				// The frame, or only the bytes of it the function keeps.
-				uint32_t kept = t.dead_frame ? ~0u : 0;
-				for (const auto& [ka, kn] : t.dead_kept)
+				// The bytes whose last writers keep them.
+				uint32_t kept = 0;
+				if (t.dead_writers)
 					for (uint32_t b = 0; b < 4; ++b)
-						if (w + b - ka < kn) kept |= 0xFFu << 8 * b;
+						if (!unkept(w + b)) kept |= 0xFFu << 8 * b;
 				if (!((lv ^ uv) & kept) || same_return_address(t, lv, uv, kept)) continue;
 				lv &= kept, uv &= kept;
 			}
@@ -1236,6 +1325,8 @@ void save_reference(const std::string& key, const Reference& r) {
 	put(o, u.fault), put(o, u.fault_read), put(o, u.eip), put(o, u.bad_return);
 	put(o, static_cast<uint32_t>(u.fp_stores.size()));
 	for (const FpStore& f : u.fp_stores) put(o, f.addr), put(o, f.size);
+	put(o, static_cast<uint32_t>(u.unkept.size()));
+	for (const auto& [lo, hi] : u.unkept) put(o, lo), put(o, hi);
 	put(o, static_cast<uint32_t>(r.touched.size()));
 	for (const TouchedPage& c : r.touched) {
 		put(o, c.page), put(o, c.hashed);
@@ -1274,6 +1365,9 @@ void load_references(const std::string& path) {
 		get(&n, sizeof n);
 		u.fp_stores.resize(n);
 		for (FpStore& fs : u.fp_stores) get(&fs.addr, 4), get(&fs.size, 4);
+		get(&n, sizeof n);
+		u.unkept.resize(n);
+		for (auto& [lo, hi] : u.unkept) get(&lo, 4), get(&hi, 4);
 		get(&n, sizeof n);
 		r.touched.resize(n);
 		for (TouchedPage& c : r.touched) {
@@ -1595,18 +1689,23 @@ int main(int argc, char** argv) {
 			t.ret_addr = static_cast<uint32_t>(hx(a));
 			t.ret_slot = static_cast<uint32_t>(hx(sl));
 		} else if (tag == "B") {
-			std::string lo, hi, frame;
-			ls >> lo >> hi >> frame;
+			std::string lo, hi, mode;
+			ls >> lo >> hi >> mode;
 			t.dead_lo = static_cast<uint32_t>(hx(lo));
 			t.dead_hi = static_cast<uint32_t>(hx(hi));
-			t.dead_frame = frame == "frame";
-			for (std::string a, n; frame == "keep" && ls >> a >> n;)
-				t.dead_kept.push_back({static_cast<uint32_t>(hx(a)), static_cast<uint32_t>(hx(n))});
+			t.dead_writers = mode == "writers";
 		} else if (tag == "O") {
-			std::string base, size, game;
-			ls >> base >> size >> game;
-			t.copies.push_back({static_cast<uint32_t>(hx(base)), static_cast<uint32_t>(hx(size)),
-			                    static_cast<uint32_t>(hx(game))});
+			std::string base, size, game, entry, end, keeps;
+			ls >> base >> size >> game >> entry >> end >> keeps;
+			if (keeps != "all" && keeps != "keep") die(("O line without all or keep: " + line).c_str());
+			Test::Copy c{static_cast<uint32_t>(hx(base)), static_cast<uint32_t>(hx(size)),
+			             static_cast<uint32_t>(hx(game)), static_cast<uint32_t>(hx(entry)),
+			             static_cast<int32_t>(hx(end)), keeps == "all", {}};
+			for (std::string a, n; ls >> a >> n;)
+				c.keeps.push_back({static_cast<int32_t>(hx(a)), static_cast<uint32_t>(hx(n))});
+			// copy_at needs them by base, which harness.copies_of gives.
+			if (!t.copies.empty() && t.copies.back().base >= c.base) die(("O lines out of order: " + line).c_str());
+			t.copies.push_back(std::move(c));
 		} else if (tag == "C") {
 			std::string m;
 			ls >> m;

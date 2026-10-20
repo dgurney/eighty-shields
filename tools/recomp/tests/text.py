@@ -652,7 +652,7 @@ def edge_cases(rng: random.Random, release: str, at: dict[str, int]) -> list[tup
 
 def text_tests(game: dict, release: str, img, prepare, data_places, check_places, copies: dict[int, Snippet],
                relocated, places: dict[str, int], hand_written: dict[str, str], guest, corpus: list[str],
-               data_dir: str) -> list[Test]:
+               data_dir: str, keeps: dict) -> list[Test]:
     """The text test's tests, of the hand-written functions and of the
     recompiled ones: `places` are the game addresses of the named globals,
     which the copies use at their relocated places; `corpus` the files and
@@ -729,7 +729,7 @@ def text_tests(game: dict, release: str, img, prepare, data_places, check_places
             gen = StateGen([globals_init(init), import_slots(slots)], df=False, indexed=[args])
             tests.append(Test(snip, "overrides", "text", f"{who_} {desc}", gen, opts=OPT_FUNC | OPT_NO_DEMAND,
                               nstates=len(cs), ret_label=ret, functions=tuple((EXE, f) for f in copied),
-                              state_key=f"overrides:text:{desc}", dead=(STACK, ESP0 - T.ESP_SHIFT + 4), frame=True,
+                              state_key=f"overrides:text:{desc}", dead=(STACK, ESP0 - T.ESP_SHIFT + 4), keeps=keeps,
                               big=True, limits=LIMITS))
     # The longest first, so that the driver processes share them out evenly.
     return sorted(tests, key=lambda t_: -t_.nstates)

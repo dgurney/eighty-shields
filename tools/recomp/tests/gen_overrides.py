@@ -10,16 +10,17 @@ What the calling convention makes visible is compared: eax (and edx for
 64-bit results), esp after the return (`ret n`), ebx, esi, edi and ebp, and
 memory, except the called function's frame below the esp it returns with,
 which is dead (the original's pushes and the arguments a `ret n` pops; the
-game's state hashes leave stacks out too). ecx, edx otherwise and the flags
-are scratch. An override with `frame = true` keeps the original's frame and
-scratch registers (civ3::push in override.h): its tests compare them too,
-and its hand-written side pushes the game's return addresses, where the
-copies of the originals push their own, so a dword of the frame that
-differs is the same if it holds the game address that the copy's address
-stands for (harness.copies_of, the driver's `O` lines), but for bytes that
-both sides have overwritten since. One without it compares only the frame
-bytes and register parts that its `keeps` lists, which must hold what later
-code reads (kept.json), and those return addresses the same way.
+game's state hashes leave stacks out too), but for the bytes of it that
+their last writers keep (harness.Test.keeps): those of a function with
+`frame = true` (civ3::push in override.h), of a recompiled one and of other
+code, all, and of one without it, the bytes its `keeps` lists, which must
+hold what later code reads (kept.json). ecx, edx otherwise and the flags
+are scratch, but for what a function keeps of them: all with `frame = true`,
+else the parts its `keeps` lists. A hand-written function pushes the game's
+return addresses, where the copies of the originals push their own, so a
+dword of the frame that differs is the same if it holds the game address
+that the copy's address stands for (harness.copies_of, the driver's `O`
+lines), but for bytes that both sides have overwritten since.
 There are no demand pages: an access outside the fixed regions faults, as
 unmapped memory does in the game, so a hand-written function that reads
 past the end of the data region where the original does not fails.
@@ -315,6 +316,8 @@ from dataclasses import dataclass
 
 import iced_x86 as ix
 
+from .. import frame
+from ..stack import StackDepths
 from .. import overrides as overrides_toml
 from .. import registers
 from . import templates as T
@@ -1065,10 +1068,9 @@ STUBS = {
 }
 
 
-def check_keeps(path: str, ov, read: dict | None) -> int:
-    """The register parts that an override without its frame keeps, after
-    checking that its `keeps` hold what later code reads (kept.json): those
-    frame bytes and register parts."""
+def check_keeps(path: str, ov, read: dict | None):
+    """Checks that the `keeps` of an override without its frame hold what
+    later code reads of its frame and registers (kept.json, `read`)."""
     if read is None:
         raise ValueError(f"{path}: [{ov.name}] has frame = false, but tools/recomp/data/kept.json, which says what "
                          "later code reads of it, predates it: rerun the stack audit (docs/re/stack.md)")
@@ -1079,7 +1081,6 @@ def check_keeps(path: str, ov, read: dict | None) -> int:
     if missing or lacking:
         raise ValueError(f"{path}: [{ov.name}] has frame = false, but its keeps lack what later code reads "
                          f"(tools/recomp/data/kept.json): frame {missing}, registers {registers.names(lacking)}")
-    return regs
 
 
 def record(tag: int, g: Guest) -> list[str]:
@@ -2906,9 +2907,18 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     with open(KEPT) as f:
         kept = json.load(f)[release]
     check_test_only(game, test_only)
+    for ov in game.values():
+        if not ov.recompiled and not ov.frame:
+            check_keeps(TOML, ov, kept.get(ov.name))
     recompiled = {va: ov for t in (game, test_only) for va, ov in t.items() if ov.recompiled}
     by_entry = {va: ov for t in (game, test_only) for va, ov in t.items()}
     noreturn = {va for va, ov in by_entry.items() if ov.noreturn}
+    # Each frame-less function's kept bytes, and where its arguments end: what
+    # it writes above them is its callers' (audit.py, the same).
+    depths = StackDepths(prog)
+    keeps = {va: (max(4 + overrides_toml.popped(prog.functions[va], noreturn),
+                      frame.arguments_end(prog, prog.functions[va], depths) or 4), ranges)
+             for va, ranges in overrides_toml.frame_keeps(game, test_only).items()}
     by_name = {ov.name: va for va, ov in game.items() if not ov.recompiled}
     gnames = game_names(release, img)
     # The flc test's world stubs operator new and delete, whose stubs keep
@@ -2919,7 +2929,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                            {gnames.globals[n] for n in gnames.apart})
     globals_at = {n: relocated(a) for n, a in gnames.globals.items()}
     # The hand-written functions' return addresses are the game's: the tests
-    # compare them as the copies' (Test.frame).
+    # compare them as the copies' (Test.keeps).
     header = overrides_toml.Names(globals_at, {n: (dll, relocated(a)) for n, (dll, a) in gnames.imports.items()},
                                   entries=gnames.entries)
     # The names of civ3_names.h, which every hand-written function can use,
@@ -3087,14 +3097,11 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         # one without it keeps the parts later code reads.
         gpr = {}
         if not ov.frame:
-            keeps = check_keeps(path, ov, kept.get(ov.name)) if path == TOML else registers.parse(ov.keeps_registers)
-            parts = {ECX: keeps >> 3 & 7, EDX: 7 if ov.returns == "edx:eax" else keeps >> 6 & 7}
+            parts = registers.parse(ov.keeps_registers)
+            parts = {ECX: parts >> 3 & 7, EDX: 7 if ov.returns == "edx:eax" else parts >> 6 & 7}
             gpr = {r: registers.part_bits(p) for r, p in parts.items() if p != 7}
             if ov.returns == "st0":
                 gpr[EAX] = 0
-        # The call pushes its return address at ESP0 - ESP_SHIFT, the entry
-        # esp the offsets are from.
-        kept_frame = tuple((ESP0 - T.ESP_SHIFT + o, n) for o, n in ov.keeps_frame)
         x87_args = any(where in X87_ARGS for where, _ in args_)
         if not has_x87 and (ov.returns == "st0" or ov.precision != (53,) or x87_args):
             raise ValueError(f"{path}: [{ov.name}] takes or returns its result or sets a precision or rounding "
@@ -3121,7 +3128,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                               nstates=enumerated + (WORLD_STATES if "files" in process else RANDOM_STATES),
                               ret_label=ret,
                               functions=tuple((EXE, f) for f in copied), state_key=f"overrides:{ov.name}",
-                              dead=dead, frame=ov.frame, kept=kept_frame,
+                              dead=dead, keeps=keeps,
                               sw_mask=(X87_CONDITIONS | (X87_EXCEPTIONS if clears else 0)) if has_x87 else 0))
     if names is None or "sequence" in names:
         tests += sequence_tests(game, prepare, data_places, copies, relocated, globals_at, hand_written, guest)
@@ -3130,29 +3137,29 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             raise ValueError("the dcl test needs a directory for its data")
         tests += dcl.dcl_tests(game, img, gnames.globals, {n: gnames.sizes.get(n, 4) for n in gnames.globals},
                                prepare, data_places, check_places, copies, relocated, hand_written, list(corpus),
-                               os.path.join(data_dir, "dcl"))
+                               os.path.join(data_dir, "dcl"), keeps=keeps)
     heap_names = {ov.name for ov in game.values() if ov.test == "heap"}
     if names is None or set(names) & {"heap", *heap_names}:
         tests += heap.heap_tests(game, release, gnames.globals, prepare, data_places, check_places, copies,
-                                 relocated, hand_written, guest)
+                                 relocated, hand_written, guest, keeps=keeps)
     if names is None or set(names) & {"flc", *flc.NAMES}:
         if data_dir is None:
             raise ValueError("the flc test needs a directory for its data")
         tests += flc.flc_tests(game, gnames.entries, release, img, prog, prepare, data_places, check_places, copies,
                                relocated, gnames.globals, hand_written, guest, list(corpus),
-                               os.path.join(data_dir, "flc"))
+                               os.path.join(data_dir, "flc"), keeps=keeps)
     if names is None or set(names) & {"text", *text_files.NAMES}:
         if data_dir is None:
             raise ValueError("the text test needs a directory for its data")
         tests += text_files.text_tests(game, release, img, prepare, data_places, check_places, copies, relocated,
                                        gnames.globals, hand_written, guest, list(corpus),
-                                       os.path.join(data_dir, "text"))
+                                       os.path.join(data_dir, "text"), keeps=keeps)
     if names is None or set(names) & {"pcx", *pcx.NAMES}:
         if data_dir is None:
             raise ValueError("the pcx test needs a directory for its data")
         tests += pcx.pcx_tests(game, gnames.entries, release, img, prog, prepare, data_places, check_places, copies,
                                relocated, gnames.globals, hand_written, guest, list(corpus),
-                               os.path.join(data_dir, "pcx"))
+                               os.path.join(data_dir, "pcx"), keeps=keeps)
     return tests, hand_written, named, overrides_toml.header(header, f"the tester's addresses, {release} release")
 
 

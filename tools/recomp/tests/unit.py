@@ -671,14 +671,12 @@ class OverridesList(unittest.TestCase):
             self.load("[f]\nsteam = 0x401000\nkeeps = { frame = [[-4, 0]], steam = {} }\n")
         with self.assertRaisesRegex(RecompileError, "leave its shared ones unused"):
             self.load("[f]\nsteam = 0x401000\nkeeps = { frame = [[-4, 4]], steam = {}, gog = {} }\n")
-        with self.assertRaisesRegex(RecompileError, "needs frame = true"):
-            self.load('[f]\nsteam = 0x401000\ntest = "dcl"\n')
 
     def test_check_keeps(self):
         from .gen_overrides import check_keeps
         ov = Override("f", 0x401000, (), "eax", keeps_frame=((-8, 4),), keeps_registers=("ch",), level="faithful")
         read = {"frame": [[-7, 2]], "registers": ["ch"]}
-        self.assertEqual(check_keeps("t", ov, read), registers.parse(["ch"]))
+        check_keeps("t", ov, read)
         for read, error in [({"frame": [[-5, 2]], "registers": []}, r"frame \[\[-5, 2\]\]"),
                             ({"frame": [], "registers": ["ecx[16:31]"]}, r"registers \['ecx\[16:31\]'\]"),
                             (None, "predates it")]:

@@ -251,9 +251,6 @@ def load(path: str, release: str) -> dict[int, Override]:
         keeps_frame, keeps_registers = _keeps(path, name, keeps, release)
         if keeps and frame:
             raise RecompileError(f"{path}: [{name}] keeps parts of its frame, but frame = true keeps all of it")
-        if test and not frame:
-            raise RecompileError(f"{path}: [{name}] has a dedicated test, which compares the whole frame: it needs "
-                                 "frame = true")
         noreturn = spec.get("noreturn", False)
         if noreturn is not True and noreturn is not False:
             raise RecompileError(f"{path}: [{name}] has noreturn = {noreturn!r}, not true or false")
@@ -357,6 +354,12 @@ def runs(fn, noreturn: set[int]) -> list:
         else:
             work += b.succs
     return out
+
+
+def frame_keeps(*tables: dict[int, Override]) -> dict[int, tuple[tuple[int, int], ...]]:
+    """The hand-written functions of `tables` that do not keep their whole
+    frame, by entry, with the bytes of it that they keep (keeps_frame)."""
+    return {va: ov.keeps_frame for t in tables for va, ov in t.items() if not ov.recompiled and not ov.frame}
 
 
 def popped(fn, noreturn: set[int]) -> int:

@@ -720,7 +720,7 @@ def edge_cases(rng: random.Random, release: str) -> list[tuple[str, Case]]:
 
 def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prepare, data_places, check_places,
               copies: dict[int, Snippet], relocated, places: dict[str, int], hand_written: dict[str, str], guest,
-              corpus: list[str], data_dir: str) -> list[Test]:
+              corpus: list[str], data_dir: str, keeps: dict) -> list[Test]:
     """The FLC decoder's tests, of the hand-written functions and of the
     recompiled ones, if overrides.toml lists them for this test: `entries`
     are the entries of overrides.toml's functions, `places` the game
@@ -797,7 +797,7 @@ def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
             gen = StateGen([globals_init(init), import_slots(slots)], df=False, indexed=[make])
             tests.append(Test(snip, "overrides", "flc", f"{who_} {desc}", gen, opts=OPT_FUNC | OPT_NO_DEMAND,
                               nstates=len(cs), ret_label=ret, functions=tuple((EXE, f) for f in copied),
-                              state_key=f"overrides:flc:{desc}", dead=(STACK, ESP0 - T.ESP_SHIFT + 4), frame=True,
+                              state_key=f"overrides:flc:{desc}", dead=(STACK, ESP0 - T.ESP_SHIFT + 4), keeps=keeps,
                               big=True, limits=LIMITS))
     # The longest first, so that the driver processes share them out evenly.
     return sorted(tests, key=lambda t_: -t_.nstates)

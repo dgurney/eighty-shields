@@ -268,8 +268,10 @@ the original pushes below the return address, and leave ecx and edx as it
 does. `frame = true` in `overrides.toml` makes the tester compare the
 frame and ecx and edx too, the return addresses as the game addresses that
 the copies of the originals stand for; without it, `keeps` lists the frame
-bytes and register parts to compare, which must hold what later code reads
-(`tools/recomp/tests/README.md`).
+bytes and register parts to compare, which must hold what later code reads.
+The tester compares each byte of the dead stack by what its last writer in
+the original's run keeps, so a caller's test compares its callees' kept
+bytes too, where they are (`tools/recomp/tests/README.md`).
 
 Game globals have other addresses in the two releases, so they have names
 too: `[globals]` in `civ3/overrides.toml` gives each its address in each
@@ -936,6 +938,11 @@ classes are in `docs/re/stack.md`, "Classes". Decisions:
   mostly saved registers and locals of the engine's decoders and the C runtime
   at the depths an uninitialised local higher up finds, and the tester compares
   just those (#72).
+- **Calls at the original's depths.** Later code reads a callee's kept bytes where
+  the original's call left them, so a function that drops its frame still calls at
+  the esp the original calls at, below the frame it does not write (`civ3::call_at`).
+  The tester compares each dead byte by its last writer, so it fails a call made
+  elsewhere.
 - **Bytes that matter** (the date's) are among them, as the runs read them.
 - **Registers**: a function leaves in ecx and edx what its callers read as a
   result or by convention, and what they push to a slot that a run reads

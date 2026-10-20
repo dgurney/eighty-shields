@@ -259,14 +259,14 @@ class Test:
     # Tests with the same key get the same states (by default each test its own).
     state_key: str = ""
     # [lo, hi) of memory not compared: the called function's stack frame,
-    # which is dead after it returns; with `frame`, it is compared, its
-    # return addresses in copies of game functions as the game's
-    # (gen_overrides).
+    # which is dead after it returns. With `keeps`, it is compared where its
+    # last writer in Unicorn's run keeps it: a copy of a game function whose
+    # entry `keeps` has keeps the bytes at its (offset from its entry esp,
+    # length) ranges and those from where its arguments end on (the first of
+    # the pair), any other copy or code all it writes; return addresses in
+    # copies as the game's (gen_overrides).
     dead: tuple[int, int] | None = None
-    frame: bool = False
-    # Without `frame`, the (address, length) ranges of the dead frame that
-    # are compared still, return addresses as with `frame`.
-    kept: tuple[tuple[int, int], ...] = ()
+    keeps: dict[int, tuple[int, tuple[tuple[int, int], ...]]] | None = None
     # Whether the test uses the BIG region, and its own limits (Unicorn's
     # translation blocks, the lifted code's CPU seconds) instead of the
     # driver's.
@@ -578,12 +578,13 @@ class Build:
             # call pushes the return address at ESP0 - ESP_SHIFT.
             head.append(f"Y {self.symbols[t.ret_label]:x} {ESP0 - T.ESP_SHIFT:x}")
         if t.dead:
-            keep = "".join(f" {a:x} {n:x}" for a, n in t.kept)
-            head.append(f"B {t.dead[0]:x} {t.dead[1]:x}{' frame' if t.frame else ' keep' + keep if t.kept else ''}")
-        if t.frame or t.kept:
+            head.append(f"B {t.dead[0]:x} {t.dead[1]:x}{' writers' if t.keeps is not None else ''}")
+        if t.keeps is not None:
             for s in copies_of(t.snip):
                 lo, entry_off, size = s.copy_of
-                head.append(f"O {s.entry - entry_off:x} {size:x} {lo:x}")
+                end, keeps = t.keeps.get(lo + entry_off, (0, None))
+                kept = " all" if keeps is None else " keep" + "".join(f" {o & M32:x} {n:x}" for o, n in keeps)
+                head.append(f"O {s.entry - entry_off:x} {size:x} {lo:x} {s.entry:x} {end:x}{kept}")
         if t.known:
             head += spec_lines(t.known.allow)
         if t.limits:
@@ -705,7 +706,7 @@ class Build:
         # Unicorn's run of a state depends on the driver, Unicorn and the C
         # library (libm's functions for x87 ones, picked for the CPU), all of
         # the code (it may run wild), and on the test and the state.
-        salt = hashlib.sha256(b"reference cache 1")
+        salt = hashlib.sha256(b"reference cache 2")
         for p in [os.path.join(self.dir, "driver.cpp.o"), os.path.join(self.uc_lib, "libunicorn.so.2"),
                   os.path.join(self.dir, "code.bin")] + host_libraries():
             data = open(p, "rb").read()

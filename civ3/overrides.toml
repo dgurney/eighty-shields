@@ -24,7 +24,8 @@
 #               tester sets, as { <byte offset> = "<kind>" }
 #   frame       true for a function that keeps the original's frame and
 #               scratch registers (civ3::push in override.h): the tester
-#               compares them too, return addresses as the game's
+#               compares them too, return addresses as the game's, also
+#               where they are in its callers' dead frames
 #   keeps       for a function without its frame, the parts of it it keeps,
 #               which the tester compares: { frame = [[offset, length],
 #               ...], registers = ["ecx[16:31]", ...] }, the frame's bytes by

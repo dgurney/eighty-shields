@@ -153,6 +153,25 @@ inline uint32_t call_indirect(rc::Cpu& c, uint32_t target, std::initializer_list
 	return c.eax;
 }
 
+// civ3::call and civ3::call_indirect from `depth` bytes below the entry esp,
+// where the original's call is: a readable function keeps no frame, but
+// later code reads its callees' frames where the original's calls left them
+// (docs/ARCHITECTURE.md, "What a hand-written function keeps").
+inline uint32_t call_at(rc::Cpu& c, uint32_t depth, rc::HostFn fn, std::initializer_list<uint32_t> args = {},
+                        uint32_t ret = rc::return_to_host) {
+	c.esp -= depth;
+	call(c, fn, args, ret);
+	c.esp += depth;
+	return c.eax;
+}
+inline uint32_t call_indirect_at(rc::Cpu& c, uint32_t depth, uint32_t target, std::initializer_list<uint32_t> args = {},
+                                 uint32_t ret = rc::return_to_host) {
+	c.esp -= depth;
+	call_indirect(c, target, args, ret);
+	c.esp += depth;
+	return c.eax;
+}
+
 // The same for a thiscall target: `self` in ecx.
 inline uint32_t call_thiscall(rc::Cpu& c, uint32_t target, uint32_t self, std::initializer_list<uint32_t> args = {},
                               uint32_t ret = rc::return_to_host) {

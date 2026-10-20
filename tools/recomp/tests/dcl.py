@@ -469,7 +469,7 @@ def setup(rng: random.Random, st, fn: str, data: bytes | str, size: int, chunk: 
 
 def dcl_tests(game: dict, img, places: dict[str, int], sizes: dict[str, int], prepare, data_places, check_places,
               copies: dict[int, Snippet], relocated, hand_written: dict[str, str], corpus: list[str],
-              data_dir: str) -> list[Test]:
+              data_dir: str, keeps: dict) -> list[Test]:
     """The DCL's tests, of the hand-written functions and of the recompiled
     ones, if overrides.toml lists them for this test: the game's `places`
     and `sizes` of the named globals give the tables, which the copies read
@@ -563,7 +563,7 @@ def dcl_tests(game: dict, img, places: dict[str, int], sizes: dict[str, int], pr
             tests.append(Test(snip, "overrides", "dcl", f"{who} {fn} {desc}", gen, opts=OPT_FUNC | OPT_NO_DEMAND,
                               nstates=len(makers), ret_label=ret, functions=tuple((EXE, f) for f in copied),
                               state_key=f"overrides:dcl:{fn}:{desc}", dead=(STACK, ESP0 - T.ESP_SHIFT + 4),
-                              frame=True, big=True, limits=LIMITS))
+                              keeps=keeps, big=True, limits=LIMITS))
     # The longest first, so that the driver processes share them out evenly.
     return sorted(tests, key=lambda t_: -t_.nstates if "edge cases" in t_.desc else 0)
 

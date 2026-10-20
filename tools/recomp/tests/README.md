@@ -366,28 +366,39 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   states. Compared is what the calling convention makes visible: eax (edx
   for 64-bit results, the x87 stack for ST(0) results), esp after the return, the callee-saved registers and
   memory, but not the called function's dead frame below the esp it returns
-  with (spec line `B`), nor ecx, edx otherwise or the flags. An entry with
-  `frame = true` keeps the original's frame and scratch registers
-  (`docs/ARCHITECTURE.md`, "Hand-written functions"): its tests compare the
-  frame and ecx and edx too (`B ... frame`). An entry without it compares
-  only what its `keeps` lists, `keeps = { frame = [[offset, length], ...],
-  registers = ["ecx[16:31]", ...] }`: the bytes of the frame at those
-  offsets from the function's entry esp (`B ... keep`), as with `frame`, and
-  those parts of ecx and edx (`G` lines with their bits). The suite refuses
-  such an entry whose `keeps` lacks what later code reads of the function's
-  frame and registers in its release, which `tools/recomp/data/kept.json`
-  lists (`docs/re/stack.md`); a release whose frames differ has its own
+  with, nor ecx, edx otherwise or the flags. Of that dead frame, which
+  holds the frames of the function's callees too, each byte is compared
+  where the code that wrote it last in Unicorn's run keeps it (`B ...
+  writers`): the driver follows the frames of the copies of the originals
+  there (their entries and code are in the `O` lines) and notes, for each
+  write to the dead frame, the copy it comes from and the offset from that
+  copy's entry esp. A copy of a function whose entry has `frame = true`
+  keeps its whole frame (`docs/ARCHITECTURE.md`, "Hand-written
+  functions"), as does a copy of a recompiled function, which runs as its
+  copy on the lifted side too, and code that is no copy; one without it
+  keeps what its `keeps` lists, `keeps = { frame = [[offset, length], ...],
+  registers = ["ecx[16:31]", ...] }`, the frame's bytes by offset from its
+  entry esp, and what it writes above its arguments, its callers' bytes
+  that it writes through pointers (where the arguments end is in the `O`
+  line, from the bytes its `ret` pops or those it addresses, as for
+  `kept.json`). So a hand-written function that drops its frame, or calls its
+  callees at other depths than the original, fails where later code would
+  read something else. The registers: an entry with `frame = true` compares
+  ecx and edx too, one without it the parts of them its `keeps` lists (`G`
+  lines with their bits). The suite refuses an entry without `frame = true`
+  whose `keeps` lacks what later code reads of the function's frame and
+  registers in its release, which `tools/recomp/data/kept.json` lists
+  (`docs/re/stack.md`); a release whose frames differ has its own
   `keeps.steam` or `keeps.gog`, which takes the place of the shared one.
   The call log (below) holds each stub's callee and arguments, never a
-  return address, so such a function's calls need not push the game's
-  (`civ3::call`'s default). A hand-written function with `frame = true`
-  pushes the game's return addresses, where the copies of the originals
-  push their own, so the spec gives the copies' places and the game
-  addresses they stand for (`O` lines), and a dword of the frame that
-  differs is the same where the reference holds a copy's address and the
-  lifted code the game address it stands for, in the bytes of it that
-  neither side has overwritten since (a text buffer's bytes written over a
-  return address). Where the code uses the
+  return address, so a function's calls need not push the game's where no
+  kept byte holds them (`civ3::call`'s default). Where they do, the
+  hand-written function pushes the game's return addresses and the copies
+  of the originals their own, and a dword that differs is the same where
+  the reference holds a copy's address and the lifted code the game address
+  it stands for (the `O` lines), in the bytes of it that neither side has
+  overwritten since (a text buffer's bytes written over a return
+  address). Where the code uses the
   x87, the states start with a few registers in use, as in `funcs`, and the
   x87 stack, control word and condition codes C0, C2 and C3 are compared
   too; where the original clears the exception flags (`fnclex` in

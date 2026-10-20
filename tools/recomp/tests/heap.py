@@ -591,7 +591,7 @@ def random_case(rng: random.Random, release: str, places: dict[str, int]) -> Cas
 
 
 def heap_tests(game: dict, release: str, places: dict[str, int], prepare, data_places, check_places,
-               copies: dict[int, Snippet], relocated, hand_written: dict[str, str], guest) -> list[Test]:
+               copies: dict[int, Snippet], relocated, hand_written: dict[str, str], guest, keeps: dict) -> list[Test]:
     """The heap's tests, of the hand-written functions and of the recompiled
     ones, if overrides.toml lists them for this test: `places` are the game
     addresses of the named globals, which the copies use at their relocated
@@ -655,7 +655,7 @@ def heap_tests(game: dict, release: str, places: dict[str, int], prepare, data_p
             gen = StateGen([globals_init(init), import_slots(slots)], df=False, indexed=[make])
             tests.append(Test(snip, "overrides", "heap", f"{who_} {desc}", gen, opts=OPT_FUNC | OPT_NO_DEMAND,
                               nstates=len(cases), ret_label=ret, functions=tuple((EXE, f) for f in copied),
-                              state_key=f"overrides:heap:{desc}", dead=(STACKS, STACK_TOP), frame=True, big=True,
+                              state_key=f"overrides:heap:{desc}", dead=(STACKS, STACK_TOP), keeps=keeps, big=True,
                               limits=LIMITS))
     return tests
 
