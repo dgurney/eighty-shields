@@ -22,7 +22,8 @@ uv sync --frozen --extra test                       # once; Unicorn provides lib
 .venv/bin/python -m recomp.tests                     # all suites, about 2 minutes on 8 cores
 ```
 
-Needs `g++`, and binutils with 32-bit x86 support (`as --32`, `ld -m elf_i386`,
+Needs `g++`, Nettle's headers (`nettle-devel` on Fedora, `nettle-dev` on
+Debian), and binutils with 32-bit x86 support (`as --32`, `ld -m elf_i386`,
 `objcopy`, `nm`). The game is read from `CIV3_DIR` (or `--game`, default `game_steam/`),
 a Steam or GOG install: the game code under test, the per-function tables of
 `gen_funcs.py` and the known differences are that release's (`docs/re/gog.md`).
@@ -32,21 +33,45 @@ set; one directory per checkout, so worktrees do not share it, and per
 release, so that the Steam and GOG runs can run at the same time; the run
 prints it, and `--build-dir` chooses another). Objects are rebuilt when
 their source, their compiler flags or any header they include changes (the
-compiler's dependency files). Nothing about the game code is cached between
+compiler's dependency files). Nothing the recompiler makes is cached between
 runs (the recompiler's function discovery runs once per run, about 3 s, and
 is shared by the forms, blocks and funcs suites), so a change to the
-recompiler is always tested. The tests run in driver processes, `-j` of them at a
-time (default: one per CPU), each from a spec file (`spec_<n>.txt` in the
-build directory) that a process of its own writes first, since making the
-states takes long too. The specs are planned so that the processes finish
-together: from the time each test took in earlier runs (`timings.json`),
-tests that take long have their states split over several specs and the
-others share specs, and the specs that take longest run first. Which spec a state runs in changes
-nothing in its outcome. The detailed report is `report.txt` in the
-build directory. The exit status is 1 if any test has a state that differs
-beyond its known difference (below), or compares no state, or if in the
-default run a known difference shows up in more states than recorded, or in
-none, or if the lifter warns about anything but the expected (below).
+recompiler is always tested.
+
+The tests run in driver processes, `-j` of them at a time (default: one
+per CPU), each from a spec file (`spec_<n>.txt` in the build directory,
+kept only if a state in it failed or was not compared) that a process of
+its own writes first, since making the states takes long too. The specs
+are planned so that the processes finish together: from the time each test
+took in earlier runs (`times.json`), tests that take long have their
+states split over several specs and the others share specs, and the specs
+that take longest run first. Which spec a state runs in changes nothing in
+its outcome.
+
+Unicorn's run of a state depends only on the state, the test, the code
+(all of it, as a run can go anywhere), the driver, Unicorn, and the C
+library and CPU (Unicorn's x87 functions call libm's, which glibc picks
+for the CPU), so its result is kept for later runs, in `reference/` in the
+build directory, by a hash of all of these: the final registers and
+status, and the pages it touched, with the words it changed or, for a page
+with many, a SHA-256 hash. A state with a kept result runs only the lifted
+code, and is compared as with Unicorn, against the memory Unicorn's run
+left, rebuilt from it; if a page kept as a hash is not the same after the
+lifted run, the state runs again with Unicorn (and such pages are then
+kept as words). So after a change to the lifted or hand-written code
+alone, a run gives the outcome of one with `--fresh` (which runs Unicorn
+for every state, and keeps its results) but runs Unicorn only where such a
+page now differs. The line after the run says how many states' results
+were kept, and how many of those states ran again. A change to the code,
+the driver, Unicorn, the C library or the CPU makes a new set of results;
+in each build directory the sets last used are kept, up to 4 GiB, and
+always the current one.
+
+The detailed report is `report.txt` in the build directory. The exit
+status is 1 if any test has a state that differs beyond its known
+difference (below), or compares no state, or if in the default run a known
+difference shows up in more states than recorded, or in none, or if the
+lifter warns about anything but the expected (below).
 
 On hosts other than x86-64 (aarch64 Linux with 4 KiB pages;
 `tools/tests/container.sh arm64 difftest` runs it in a Fedora container
@@ -167,12 +192,14 @@ libm results can differ, and `--ignore-known-counts` skips the comparison.
 
 checks this bookkeeping, the known-difference tolerances, which NaNs in
 memory compare equal and both time limits (with a lifted function replaced
-by an endless loop) on tests with known outcomes, which lifter warnings
+by an endless loop) on tests with known outcomes (which give the same
+output with Unicorn's results kept from a run before), which lifter warnings
 fail a run, that an object is rebuilt when a header it includes changes,
 that the flag-passing edge cases fail when bugs are planted in the
 lifter's flag passing (tail jumps, or only conditional ones, that do not
 publish entry flags, flag returns not passed on to tail-jump targets,
-entry flags not passed on through calls), that the `overrides` suite fails
+entry flags not passed on through calls), also with Unicorn's results all
+kept from the run without a bug, that the `overrides` suite fails
 hand-written functions with planted bugs (an off-by-one, a missed `ret n`,
 a clobbered callee-saved register, signed byte compares, a shift count
 masked to 6 bits, no trap on a zero divisor, a read past the terminator, a
@@ -824,9 +851,10 @@ if any).
 
 The report shows the snippet, the lifted C++ and the initial state of each
 failing case. `DIFFTEST_TRACE=1 <build dir>/difftest <spec>` traces
-Unicorn; a spec file with one test can be cut from `<build dir>/spec_*.txt`
-(the `L` line plus the test's `T` ... `E` lines; a test whose states are
-split over several specs numbers its first state in its `T` line). Tracing installs a code
-hook, under which Unicorn loses CF across `rep` string instructions, so a
-traced state can differ where the untraced one passes; for the same reason
-Unicorn's limit counts blocks, not instructions.
+Unicorn (running it for every state, whatever results were kept); a spec
+file with one test can be cut from `<build dir>/spec_*.txt` (the `L` line
+plus the test's `T` ... `E` lines; a test whose states are split over
+several specs numbers its first state in its `T` line). Tracing installs a
+code hook, under which Unicorn loses CF across `rep` string instructions, so
+a traced state can differ where the untraced one passes; for the same
+reason Unicorn's limit counts blocks, not instructions.

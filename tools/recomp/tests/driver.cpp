@@ -11,6 +11,8 @@
 //   K <addr> <mask>                                       compare only these bits of a memory dword
 //   G <reg> <mask>                                        compare only these bits of a register
 //   H <addr> <hex bytes>                                  memory override in every state, after its F and before its W lines
+//   U <key> <in> <out>                                    Unicorn's results: the test's key, the earlier ones' file (- for none),
+//                                                         and the file to save them to (reference cache)
 //   S <seed> <eax> <ecx> <edx> <ebx> <esp> <ebp> <esi> <edi> <eflags>
 //   V                                                     the states after this run only while none was compared
 //   X <cw> <sw> <tag> <st0> ... <st7>                    x87 state (physical registers, double bits)
@@ -37,7 +39,8 @@
 //   Z <id> <state> <trapped|inconclusive> status=<lifted>/<reference> fault=<lifted>/<reference> eip=<reference>
 //                                                         a state not compared, only for tests that compared none
 //   R <id> <passed> <failed> <trapped> <inconclusive> <unicorn-wrong> <known>
-//   P <id> <microseconds>                                 how long the test's states took
+//   P <id> <microseconds> <cached> <rerun>                how long the test's states took, how many had Unicorn's result
+//                                                         from the cache, and how many of those ran again
 //
 // Passed, failed and known states are the ones whose final states were
 // compared.
@@ -46,6 +49,8 @@
 
 #include "rc/guest.h"
 
+#include <nettle/sha2.h>
+#include <nettle/version.h>
 #include <unicorn/unicorn.h>
 
 #include <algorithm>
@@ -65,7 +70,9 @@
 #include <string>
 #include <sys/mman.h>
 #include <sys/time.h>
+#include <type_traits>
 #include <unistd.h>
+#include <unordered_map>
 #include <vector>
 
 struct DifftestFn {
@@ -330,6 +337,12 @@ bool fixed_page(uint32_t page) {
 	return false;
 }
 
+// A demand page's initial words.
+void fill_demand_words(uint8_t* p, uint32_t page) {
+	Rng rng{g_fill_seed ^ (static_cast<uint64_t>(page) * 0xD1B54A32D192ED03ull)};
+	fill_words(reinterpret_cast<uint32_t*>(p), kPage / 4, rng, g_fill_opts, g_fill_small);
+}
+
 bool demand_page(DemandPages& d, uint32_t page, size_t limit = kMaxDemandPages) {
 	if (g_no_demand || fixed_page(page) || d.has(page) || d.count == limit) return false;
 	// This runs in the SIGSEGV handler: no allocation.
@@ -342,8 +355,7 @@ bool demand_page(DemandPages& d, uint32_t page, size_t limit = kMaxDemandPages) 
 	} else if (mprotect(d.mem + page, kPage, PROT_READ | PROT_WRITE)) {
 		die("cannot map a demand page");
 	}
-	Rng rng{g_fill_seed ^ (static_cast<uint64_t>(page) * 0xD1B54A32D192ED03ull)};
-	fill_words(reinterpret_cast<uint32_t*>(d.mem + page), kPage / 4, rng, g_fill_opts, g_fill_small);
+	fill_demand_words(d.mem + page, page);
 	d.pages[d.count++] = page;
 	d.mapped[page >> 18] |= uint64_t{1} << ((page >> 12) & 63);
 	return true;
@@ -391,13 +403,16 @@ const Region* filled_region(uint32_t page) {
 	return nullptr;
 }
 
+// A region page's initial words.
+void region_words(uint8_t* p, const Region& r, uint32_t page) {
+	Rng rng{g_fill_seed + (r.words + (page - r.base) / 4) * kRngStep};
+	fill_words(reinterpret_cast<uint32_t*>(p), kPage / 4, rng, g_fill_opts, g_fill_small);
+}
+
 // Without `fill` the caller writes the whole page.
 void fill_region_page(RegionPages& z, const Region& r, uint32_t page, bool fill = true) {
 	if (mprotect(z.mem + page, kPage, PROT_READ | PROT_WRITE)) die("cannot fill a region page");
-	if (fill) {
-		Rng rng{g_fill_seed + (r.words + (page - r.base) / 4) * kRngStep};
-		fill_words(reinterpret_cast<uint32_t*>(z.mem + page), kPage / 4, rng, g_fill_opts, g_fill_small);
-	}
+	if (fill) region_words(z.mem + page, r, page);
 	z.pages[z.count++] = page;
 	z.filled[page >> 18] |= uint64_t{1} << ((page >> 12) & 63);
 }
@@ -549,6 +564,18 @@ void fill_regions(const Test& t, const State& s) {
 		const uint32_t page = g_lregion.pages[k];
 		fill_region_page(g_uregion, *filled_region(page), page, false);
 		std::memcpy(g_umem + page, g_lmem + page, kPage);
+	}
+	// Wild pointers reach the driver's pages too: each state starts them
+	// afresh, on both sides, so that a store into the descriptors cannot
+	// break later runs, and diff compares them.
+	const uint32_t user_frame[5] = {t.entry, kSelCs, 0x202, s.regs[4], kSelData};
+	for (uint8_t* m : {g_lmem, g_umem}) {
+		std::memset(m + kMagic, 0, kPage);
+		m[kMagic] = 0xF4; // hlt
+		std::memset(m + kGdt, 0, kPage);
+		std::memcpy(m + kGdt, g_gdt, sizeof g_gdt);
+		m[kUserEntry] = 0xCF; // iretd
+		std::memcpy(m + kUserFrame, user_frame, sizeof user_frame);
 	}
 }
 
@@ -748,19 +775,8 @@ Final run_unicorn(const Test& t, const State& s) {
 	// Snippets run in user mode, as the game does: popfd there cannot
 	// change IF or IOPL. Unicorn starts in ring 0, and QEMU takes the
 	// privilege level from SS, which a register write cannot load with a
-	// user-mode selector, so an iretd enters the snippet.
-	const uint32_t frame[5] = {t.entry, kSelCs, 0x202, s.regs[4], kSelData};
-	// Wild pointers reach these pages too: each run starts them afresh, on
-	// both sides, so that a store into the descriptors cannot break later
-	// runs, and diff compares them.
-	for (uint8_t* m : {g_lmem, g_umem}) {
-		std::memset(m + kMagic, 0, kPage);
-		m[kMagic] = 0xF4; // hlt
-		std::memset(m + kGdt, 0, kPage);
-		std::memcpy(m + kGdt, g_gdt, sizeof g_gdt);
-		m[kUserEntry] = 0xCF; // iretd
-		std::memcpy(m + kUserFrame, frame, sizeof frame);
-	}
+	// user-mode selector, so an iretd enters the snippet from kUserFrame
+	// (fill_regions).
 	uint32_t frame_esp = kUserFrame, eflags = 0x2;
 	uc_reg_write(g_uc, UC_X86_REG_ESP, &frame_esp);
 	uc_reg_write(g_uc, UC_X86_REG_EFLAGS, &eflags);
@@ -1054,6 +1070,214 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 	return bad;
 }
 
+// ------------------------------------------------------ reference cache
+//
+// Unicorn's runs take most of a run's time, and one depends only on the
+// state, the code and the driver (the U line's test key and state_key), so
+// its result can come from an earlier run. The cache keeps its Final and the
+// pages it touched, with the words that differ from the page's initial ones,
+// or for a page with many, a hash. A state whose reference is in the cache is
+// compared as with Unicorn, against the memory its run left, rebuilt; one
+// whose lifted run leaves a page that the cache has only as a hash other than
+// Unicorn's run did runs again from the start, with Unicorn.
+
+using Digest = std::array<uint8_t, 32>;
+
+struct Sha256 {
+	sha256_ctx ctx;
+	Sha256() { sha256_init(&ctx); }
+	Sha256& add(const void* p, size_t n) {
+		sha256_update(&ctx, n, static_cast<const uint8_t*>(p));
+		return *this;
+	}
+	template <class T>
+	Sha256& add(const T& v) {
+		static_assert(std::is_trivially_copyable_v<T>);
+		return add(&v, sizeof v);
+	}
+	Digest digest() {
+		Digest d;
+#if NETTLE_VERSION_MAJOR >= 4
+		sha256_digest(&ctx, d.data());
+#else
+		sha256_digest(&ctx, d.size(), d.data());
+#endif
+		return d;
+	}
+};
+
+// A page with more changed words than this is kept as a hash, unless it is
+// in the test's dead range, which diff compares other than word for word,
+// or it made its state run again (restore_reference): the lifted run may
+// differ in it in a way that diff allows.
+constexpr size_t kMaxChangedWords = 128;
+
+struct TouchedPage {
+	uint32_t page;
+	std::vector<std::pair<uint16_t, uint32_t>> words; // word index in the page, value
+	bool hashed;
+	Digest digest; // if hashed
+};
+
+struct Reference {
+	Final u;
+	std::vector<TouchedPage> touched;
+};
+
+struct ReferenceCache {
+	bool on = false;
+	Digest test{};
+	std::unordered_map<std::string, Reference> earlier; // by state_key
+	std::string out_path, out;
+} g_ref; // the current test's (U line)
+
+std::string state_key(const Test& t, const State& s) {
+	Sha256 h;
+	h.add(g_ref.test).add(s.seed).add(s.regs).add(s.eflags).add(s.x87);
+	if (s.x87) h.add(s.cw).add(s.sw).add(s.tag).add(s.st);
+	for (const auto& [addr, path] : s.files) {
+		const std::vector<uint8_t> bytes = read_file(path);
+		h.add(addr).add(Sha256().add(bytes.data(), bytes.size()).digest());
+	}
+	for (const auto* writes : {&t.writes, &s.writes})
+		for (const auto& [addr, bytes] : *writes) h.add(addr).add(uint64_t{bytes.size()}).add(bytes.data(), bytes.size());
+	const Digest d = h.digest();
+	return {d.begin(), d.end()};
+}
+
+// Right after Unicorn's run, while the lifted side holds only what
+// fill_regions wrote.
+Reference record_reference(const Test& t, const Final& u, const std::vector<uint32_t>& as_words) {
+	Reference r{u, {}};
+	alignas(8) uint8_t initial[kPage];
+	auto check = [&](uint32_t page, const uint8_t* start) {
+		TouchedPage c{page, {}, false, {}};
+		for (uint32_t k = 0; k < kPage / 4; ++k)
+			if (const uint32_t v = rc::rd32(g_umem, page + 4 * k); v != rc::rd32(start, 4 * k))
+				c.words.emplace_back(static_cast<uint16_t>(k), v);
+		if (c.words.size() > kMaxChangedWords && (uint64_t{page} + kPage <= t.dead_lo || page >= t.dead_hi) &&
+		    std::find(as_words.begin(), as_words.end(), page) == as_words.end()) {
+			c.words.clear();
+			c.hashed = true;
+			c.digest = Sha256().add(g_umem + page, kPage).digest();
+		}
+		r.touched.push_back(std::move(c));
+	};
+	for (size_t k = 0; k < g_uregion.count; ++k) {
+		const uint32_t page = g_uregion.pages[k];
+		if (g_lregion.has(page)) {
+			check(page, g_lmem + page);
+		} else {
+			region_words(initial, *filled_region(page), page);
+			check(page, initial);
+		}
+	}
+	for (size_t k = 0; k < g_upages.count; ++k) {
+		fill_demand_words(initial, g_upages.pages[k]);
+		check(g_upages.pages[k], initial);
+	}
+	// What fill_regions put there (both sides start the same).
+	check(kMagic, g_lmem + kMagic);
+	check(kGdt, g_lmem + kGdt);
+	return r;
+}
+
+// After the lifted run, gives Unicorn's side the pages that the run in `r`
+// touched, as it left them. A page the cache has only as a hash is the
+// lifted side's, if it is the same; the others are added to `differ`, and
+// the state has to run again.
+bool restore_reference(const Reference& r, std::vector<uint32_t>& differ) {
+	alignas(8) uint8_t initial[kPage];
+	for (const TouchedPage& c : r.touched) {
+		if (filled_region(c.page)) fill_region_range(g_uregion, c.page, kPage);
+		else if (!fixed_page(c.page)) demand_page(g_upages, c.page);
+		uint8_t* u = g_umem + c.page;
+		if (!c.hashed) {
+			for (const auto& [k, v] : c.words) rc::wr32(u, 4 * k, v);
+			continue;
+		}
+		const uint8_t* l = g_lmem + c.page;
+		if (!fixed_page(c.page) && !g_lpages.has(c.page)) {
+			fill_demand_words(initial, c.page);
+			l = initial;
+		}
+		if (Sha256().add(l, kPage).digest() != c.digest) differ.push_back(c.page);
+		else std::memcpy(u, l, kPage);
+	}
+	return differ.empty();
+}
+
+template <class T>
+void put(std::string& out, const T& v) {
+	static_assert(std::is_trivially_copyable_v<T>);
+	out.append(reinterpret_cast<const char*>(&v), sizeof v);
+}
+
+void save_reference(const std::string& key, const Reference& r) {
+	std::string& o = g_ref.out;
+	const Final& u = r.u;
+	o += key;
+	put(o, static_cast<uint32_t>(u.status.size()));
+	o += u.status;
+	put(o, u.regs), put(o, u.cw), put(o, u.sw), put(o, u.tag);
+	for (const F80& v : u.st) put(o, v.mant), put(o, v.se);
+	put(o, u.fault), put(o, u.fault_read), put(o, u.eip), put(o, u.bad_return);
+	put(o, static_cast<uint32_t>(u.fp_stores.size()));
+	for (const FpStore& f : u.fp_stores) put(o, f.addr), put(o, f.size);
+	put(o, static_cast<uint32_t>(r.touched.size()));
+	for (const TouchedPage& c : r.touched) {
+		put(o, c.page), put(o, c.hashed);
+		if (c.hashed) {
+			put(o, c.digest);
+		} else {
+			put(o, static_cast<uint32_t>(c.words.size()));
+			for (const auto& [k, v] : c.words) put(o, k), put(o, v);
+		}
+	}
+}
+
+// The references an earlier run saved to `path`, if it did.
+void load_references(const std::string& path) {
+	std::ifstream f(path, std::ios::binary);
+	if (!f) return;
+	const std::string data{std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()};
+	size_t at = 0;
+	auto get = [&](void* p, size_t n) {
+		if (data.size() - at < n) die(("cut short (--fresh makes it anew): " + path).c_str());
+		std::memcpy(p, data.data() + at, n);
+		at += n;
+	};
+	while (at < data.size()) {
+		std::string key(32, '\0');
+		get(key.data(), key.size());
+		Reference r;
+		Final& u = r.u;
+		uint32_t n = 0;
+		get(&n, sizeof n);
+		u.status.resize(n);
+		get(u.status.data(), n);
+		get(u.regs, sizeof u.regs), get(&u.cw, 2), get(&u.sw, 2), get(&u.tag, 2);
+		for (F80& v : u.st) get(&v.mant, 8), get(&v.se, 2);
+		get(&u.fault, sizeof u.fault), get(&u.fault_read, 1), get(&u.eip, 4), get(&u.bad_return, 1);
+		get(&n, sizeof n);
+		u.fp_stores.resize(n);
+		for (FpStore& fs : u.fp_stores) get(&fs.addr, 4), get(&fs.size, 4);
+		get(&n, sizeof n);
+		r.touched.resize(n);
+		for (TouchedPage& c : r.touched) {
+			get(&c.page, 4), get(&c.hashed, 1);
+			if (c.hashed) {
+				get(c.digest.data(), c.digest.size());
+				continue;
+			}
+			get(&n, sizeof n);
+			c.words.resize(n);
+			for (auto& [k, v] : c.words) get(&k, 2), get(&v, 4);
+		}
+		g_ref.earlier.insert_or_assign(std::move(key), std::move(r));
+	}
+}
+
 // -------------------------------------------------------------- spec
 
 std::vector<uint8_t> read_file(const std::string& path) {
@@ -1175,6 +1399,7 @@ void run_test(const Test& t, int max_print) {
 	}
 	const auto start = std::chrono::steady_clock::now();
 	int pass = 0, fail = 0, trapped = 0, inconclusive = 0, uc_wrong = 0, known = 0;
+	int cached = 0, rerun = 0; // states whose reference was in the cache, and those of them run again
 	auto compared = [&] { return pass + fail + known + ((t.opts & opt_traps) ? trapped : 0); };
 	// Printed only if no state was compared, to show why.
 	std::vector<std::string> skipped;
@@ -1187,7 +1412,20 @@ void run_test(const Test& t, int max_print) {
 		if (k >= t.reserve && compared() > 0) break;
 		const State& s = t.states[k];
 		fill_regions(t, s);
-		Final u = run_unicorn(t, s);
+		std::string key;
+		const Reference* ref = nullptr;
+		if (g_ref.on) {
+			key = state_key(t, s);
+			if (auto it = g_ref.earlier.find(key); it != g_ref.earlier.end()) ref = &it->second, ++cached;
+		}
+		std::vector<uint32_t> differ; // pages kept as hashes that the lifted run left otherwise
+		auto reference = [&] {
+			const Final u = run_unicorn(t, s);
+			if (g_ref.on) save_reference(key, record_reference(t, u, differ));
+			return u;
+		};
+		Final u = ref ? ref->u : reference();
+		if (ref) save_reference(key, *ref);
 		if (u.status == "timeout") {
 			// Not run on the lifted side, which might run into its own limit.
 			// Snippets end by construction, so there the test is broken;
@@ -1206,8 +1444,23 @@ void run_test(const Test& t, int max_print) {
 		// A stub of a function that ends the process (exit) reads kExit as
 		// its first instruction: both runs stop there with the registers
 		// and memory of the call, which are compared as a return's.
-		if (l.status == "fault" && u.status == "fault" && l.fault == kExit && u.fault == kExit)
-			l.status = u.status = "ok";
+		auto exits = [&] {
+			if (l.status == "fault" && u.status == "fault" && l.fault == kExit && u.fault == kExit)
+				l.status = u.status = "ok";
+		};
+		exits();
+		// Unicorn's memory is needed only where diff compares it: when both
+		// runs end, and in the host CPU check.
+		if (ref && u.status == "ok" && (l.status == "ok" || (t.opts & opt_native)) && !restore_reference(*ref, differ)) {
+			// The state runs again as without a cache (and its reference is
+			// saved again, which takes the place of the first when read).
+			++rerun;
+			ref = nullptr;
+			fill_regions(t, s);
+			u = reference();
+			l = run_lifted(t, s, fn);
+			exits();
+		}
 		if ((t.opts & opt_native) && u.status == "ok") {
 			Final nat = u;
 			run_native(t, s, nat);
@@ -1260,7 +1513,13 @@ void run_test(const Test& t, int max_print) {
 		for (const std::string& z : skipped) std::printf("%s\n", z.c_str());
 	std::printf("R %x %x %x %x %x %x %x\n", t.id, pass, fail, trapped, inconclusive, uc_wrong, known);
 	const auto us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start);
-	std::printf("P %x %llx\n", t.id, static_cast<unsigned long long>(us.count()));
+	std::printf("P %x %llx %x %x\n", t.id, static_cast<unsigned long long>(us.count()), cached, rerun);
+	if (g_ref.on) {
+		std::ofstream f(g_ref.out_path, std::ios::binary);
+		f.write(g_ref.out.data(), static_cast<std::streamsize>(g_ref.out.size()));
+		f.close();
+		if (!f) die("cannot save references");
+	}
 }
 
 } // namespace
@@ -1286,6 +1545,7 @@ int main(int argc, char** argv) {
 			std::string id, entry, opts, first = "0";
 			ls >> id >> entry >> opts >> first;
 			t = Test{};
+			g_ref = {};
 			t.id = static_cast<uint32_t>(hx(id));
 			t.entry = static_cast<uint32_t>(hx(entry));
 			t.opts = static_cast<uint32_t>(hx(opts));
@@ -1363,6 +1623,15 @@ int main(int argc, char** argv) {
 			std::string a, path;
 			ls >> a >> path;
 			t.states.back().files.emplace_back(static_cast<uint32_t>(hx(a)), path);
+		} else if (tag == "U") {
+			// A trace needs Unicorn's runs.
+			if (std::getenv("DIFFTEST_TRACE")) continue;
+			std::string key, in;
+			ls >> key >> in >> g_ref.out_path;
+			const std::string k = unhex(key);
+			std::memcpy(g_ref.test.data(), k.data(), g_ref.test.size());
+			g_ref.on = true;
+			if (in != "-") load_references(in);
 		} else if (tag == "W" || tag == "H") {
 			std::string a, b;
 			ls >> a >> b;

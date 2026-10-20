@@ -46,6 +46,8 @@ def main(argv=None) -> int:
     ap.add_argument("--all-failures", action="store_true", help="also list known differences in detail")
     ap.add_argument("--ignore-known-counts", action="store_true",
                     help="do not compare the number of known-difference states with the default run's (known.py)")
+    ap.add_argument("--fresh", action="store_true",
+                    help="run Unicorn for every state instead of taking its results from earlier runs")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
     # The recorded known-difference counts hold for the default test set
@@ -124,7 +126,7 @@ def main(argv=None) -> int:
     snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
     print(f"{len(tests)} tests, {len(snippets)} snippets (generation {time.time() - t0:.1f}s)", file=sys.stderr)
 
-    b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose, args.define, args.release)
+    b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose, args.define, args.release, args.fresh)
     print(f"building in {b.dir}", file=sys.stderr)
     t1 = time.time()
     code = b.assemble(snippets)
@@ -139,7 +141,8 @@ def main(argv=None) -> int:
     print(f"lifted in {t2 - t1:.1f}s, compiled in {t3 - t2:.1f}s", file=sys.stderr)
     out = b.run(exe, tests, args.states, args.seed, args.max_print)
     t4 = time.time()
-    print(f"ran in {t4 - t3:.1f}s", file=sys.stderr)
+    print(f"ran in {t4 - t3:.1f}s (Unicorn's results of {b.cached_states} of {b.run_states} states from earlier "
+          f"runs, {b.rerun_states} of them run again)", file=sys.stderr)
     return report.write(tests, out, funcs, info, args, os.path.join(b.dir, "report.txt"),
                         check_warnings(b.prog, b.lift_warnings, tests))
 

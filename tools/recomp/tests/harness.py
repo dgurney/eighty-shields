@@ -20,6 +20,7 @@ import os
 import platform
 import random
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -324,7 +325,7 @@ def default_build_dir(root: str, name: str) -> str:
 
 class Build:
     def __init__(self, root: str, build_dir: str, jobs: int, verbose: bool = False, defines: list[str] = (),
-                 release: str | None = None):
+                 release: str | None = None, fresh: bool = False):
         self.root = root
         # The game's release (variants.py), whose layouts the hand-written
         # side is built with (civ3/include/civ3/view.h).
@@ -346,6 +347,9 @@ class Build:
         self.defines = [f"-D{d}" for d in defines]
         self.hand_written: dict[int, str] = {}  # set by lift
         self.named: dict[int, str] = {}  # set by lift
+        # Run every state's reference anew instead of taking it from the
+        # cache of earlier runs' (run).
+        self.fresh = fresh
 
     def log(self, msg: str):
         print(msg, file=sys.stderr, flush=True)
@@ -516,7 +520,7 @@ class Build:
         exe = os.path.join(self.dir, "difftest")
         self.sh([self.cxx, "-o", exe] + objs + archive + ["-Wl,--gc-sections", "-L", self.uc_lib,
                                                           "-l:libunicorn.so.2", f"-Wl,-rpath,{self.uc_lib}",
-                                                          "-lpthread", "-lm"])
+                                                          "-lnettle", "-lpthread", "-lm"])
         with open(os.path.join(self.dir, "code.bin"), "wb") as f:
             f.write(code_bin)
         return exe
@@ -553,12 +557,44 @@ class Build:
             parts += [f"{base:x}", f"{size:x}"]
         return " ".join(parts)
 
-    def write_spec(self, path: str, units: list[Unit], nstates: int, seed: int) -> dict[int, float]:
-        """Writes a spec of `units`: tests, each with the range of its states
-        to run. Returns how long each test's part took, by test."""
+    def head(self, t: Test) -> list[str]:
+        """The spec lines of a test before its states, its T line without
+        its id and first state, and without the U line."""
         from . import templates as T  # these import this module
         from .known import spec_lines
 
+        head = [f"T {t.snip.entry:x} {t.opts | (OPT_TRAPS if t.traps else 0):x}"]
+        head += [f"K {a:x} {m:x}" for a, m in sorted(t.masks.items()) if m != M32]
+        head += [f"G {r:x} {m & M32:x}" for r, m in sorted(t.gpr_masks.items())]
+        if t.native:
+            head.append(f"N {t.native.hex()}")
+        if t.sw_mask:
+            head.append(f"C {t.sw_mask:x}")
+        if t.ret_label:
+            # After popfd and the shifted stack (templates.save_esp), the
+            # call pushes the return address at ESP0 - ESP_SHIFT.
+            head.append(f"Y {self.symbols[t.ret_label]:x} {ESP0 - T.ESP_SHIFT:x}")
+        if t.dead:
+            head.append(f"B {t.dead[0]:x} {t.dead[1]:x}{' frame' if t.frame else ''}")
+        if t.frame:
+            for s in copies_of(t.snip):
+                lo, entry_off, size = s.copy_of
+                head.append(f"O {s.entry - entry_off:x} {size:x} {lo:x}")
+        if t.known:
+            head += spec_lines(t.known.allow)
+        if t.limits:
+            head.append(f"M {t.limits[0]:x} {t.limits[1]:x}")
+        return head
+
+    def reference_key(self, t: Test, head: list[str]) -> str:
+        """What Unicorn's runs of the test depend on but its states
+        (driver.cpp: state_key), which its references are kept by."""
+        return hashlib.sha256(b"\n".join([self.reference_salt, self.layout_line(t.big).encode()] +
+                                         [line.encode() for line in head])).hexdigest()
+
+    def write_spec(self, path: str, units: list[Unit], nstates: int, seed: int) -> dict[int, float]:
+        """Writes a spec of `units`: tests, each with the range of its states
+        to run. Returns how long making each test's states took."""
         big = {t.big for t, _, _ in units}
         if len(big) > 1:
             raise ValueError("a spec's tests all use the BIG region or none does")
@@ -567,31 +603,12 @@ class Build:
             f.write(self.layout_line(big == {True}) + "\n")
             for t, first, end in units:
                 rng = t.state_rng(seed)
-                f.write(f"T {t.tid:x} {t.snip.entry:x} {t.opts | (OPT_TRAPS if t.traps else 0):x}"
-                        + (f" {first:x}\n" if first else "\n"))
-                for a, m in sorted(t.masks.items()):
-                    if m != M32:
-                        f.write(f"K {a:x} {m:x}\n")
-                for r, m in sorted(t.gpr_masks.items()):
-                    f.write(f"G {r:x} {m & M32:x}\n")
-                if t.native:
-                    f.write(f"N {t.native.hex()}\n")
-                if t.sw_mask:
-                    f.write(f"C {t.sw_mask:x}\n")
-                if t.ret_label:
-                    # After popfd and the shifted stack (templates.save_esp), the
-                    # call pushes the return address at ESP0 - ESP_SHIFT.
-                    f.write(f"Y {self.symbols[t.ret_label]:x} {ESP0 - T.ESP_SHIFT:x}\n")
-                if t.dead:
-                    f.write(f"B {t.dead[0]:x} {t.dead[1]:x}{' frame' if t.frame else ''}\n")
-                if t.frame:
-                    for s in copies_of(t.snip):
-                        lo, entry_off, size = s.copy_of
-                        f.write(f"O {s.entry - entry_off:x} {size:x} {lo:x}\n")
-                if t.known:
-                    f.write("".join(line + "\n" for line in spec_lines(t.known.allow)))
-                if t.limits:
-                    f.write(f"M {t.limits[0]:x} {t.limits[1]:x}\n")
+                head = self.head(t)
+                saved = os.path.join(self.reference_dir, self.reference_keys[t.tid])
+                head[0] = f"T {t.tid:x} " + head[0][2:] + (f" {first:x}" if first else "")
+                head.append(f"U {self.reference_keys[t.tid]} {'-' if self.fresh else saved + '.bin'} "
+                            f"{saved}.{t.tid:x}.{first:x}.part")
+                f.write("".join(line + "\n" for line in head))
                 n = t.nstates or nstates
                 # Each state is made from the ones before it (their random
                 # numbers), so the states before `first` are made too.
@@ -630,35 +647,50 @@ class Build:
     def plan(self, tests: list[Test], nstates: int) -> tuple[list[list[Unit]], list[float]]:
         """The specs to run the tests in: so that `jobs` drivers taking them
         longest first finish together, the tests that take long have their
-        states split over several, and the others share them. A test's time
-        is its time in earlier runs (timings.json), making its states and
-        running them, as long as it keeps its suite, group and description,
-        else a guess. Returns the specs and their estimated times."""
-        seconds = self.load_timings()
-        # Per state: a test with limits of its own runs long by design.
-        guess = {t.tid: 0.5 if t.limits else 2e-3 if t.big else 2e-4 for t in tests}
-        cost = {t.tid: seconds.get(timing_key(t), guess[t.tid]) * state_count(t, nstates) for t in tests}
-        target = max(sum(cost.values()) / (4 * self.jobs), 0.25)
+        states split over several, and the others share them. A test's times
+        are from earlier runs (times.json), as long as it keeps its suite,
+        group and description, else guesses: making a state, and running
+        one, with Unicorn or with its result kept, as this run will. Returns
+        the specs and their estimated times."""
+        timings = self.load_timings()
+        kept = set() if self.fresh else set(os.listdir(self.reference_dir))
+        make, run = {}, {}
+        for t in tests:
+            times = timings.get(timing_key(t), {})
+            n = state_count(t, nstates)
+            # A test with limits of its own runs long by design.
+            guess = 0.5 if t.limits else 2e-3 if t.big else 2e-4
+            make[t.tid] = times.get("make", 0.0) * n
+            run[t.tid] = (self.reference_keys[t.tid] + ".bin" in kept and times.get("kept")
+                          or times.get("unicorn", guess)) * n
+        target = max((sum(make.values()) + sum(run.values())) / (4 * self.jobs), 0.25)
         specs: list[list[Unit]] = []
+        costs: list[float] = []
         for big in (False, True):
             spec, spec_cost = [], 0.0
             for t in (t for t in tests if t.big == big):
                 n = state_count(t, nstates)
+                cost = make[t.tid] + run[t.tid]
                 # The reserve states run only while no state was compared,
-                # which a spec cannot know of the others.
-                pieces = 1 if t.reserve else max(1, min(n, round(cost[t.tid] / target)))
+                # which a spec cannot know of the others. A part of a test
+                # makes the states before it too.
+                pieces = 1 if t.reserve else max(1, min(n, round(run[t.tid] / target)))
                 if pieces > 1:
-                    specs += [[(t, n * k // pieces, n * (k + 1) // pieces)] for k in range(pieces)]
+                    for k in range(pieces):
+                        end = n * (k + 1) // pieces
+                        specs.append([(t, n * k // pieces, end)])
+                        costs.append(run[t.tid] / pieces + make[t.tid] * end / n)
                     continue
-                if spec and spec_cost + cost[t.tid] > target:
+                if spec and spec_cost + cost > target:
                     specs.append(spec)
+                    costs.append(spec_cost)
                     spec, spec_cost = [], 0.0
                 spec.append((t, 0, n))
-                spec_cost += cost[t.tid]
+                spec_cost += cost
             if spec:
                 specs.append(spec)
-        return specs, [sum(cost[t.tid] * (end - first) / state_count(t, nstates) for t, first, end in s)
-                       for s in specs]
+                costs.append(spec_cost)
+        return specs, costs
 
     def run(self, exe: str, tests: list[Test], nstates: int, seed: int, max_print: int = 4) -> list[str]:
         """Runs the tests in specs (plan) of `jobs` driver processes at a
@@ -666,12 +698,28 @@ class Build:
         states takes long too); returns the driver output lines, as one
         spec of all tests would give them."""
         global _RUN
+        # Unicorn's run of a state depends on the driver, Unicorn and the C
+        # library (libm's functions for x87 ones, picked for the CPU), all of
+        # the code (it may run wild), and on the test and the state.
+        salt = hashlib.sha256(b"reference cache 1")
+        for p in [os.path.join(self.dir, "driver.cpp.o"), os.path.join(self.uc_lib, "libunicorn.so.2"),
+                  os.path.join(self.dir, "code.bin")] + host_libraries():
+            data = open(p, "rb").read()
+            salt.update(len(data).to_bytes(8, "little") + data)
+        salt.update(next(line for line in open("/proc/cpuinfo") if line.startswith(("flags", "Features"))).encode())
+        self.reference_salt = salt.digest()
+        saved = self.reference_dir = os.path.join(self.dir, "reference", salt.hexdigest()[:16])
+        os.makedirs(saved, exist_ok=True)
+        self.reference_keys = {t.tid: self.reference_key(t, self.head(t)) for t in tests}
+        for f in os.listdir(saved):
+            if f.endswith(".part"):  # from a run that failed
+                os.unlink(os.path.join(saved, f))
         specs, costs = self.plan(tests, nstates)
         for f in os.listdir(self.dir):
             if re.fullmatch(r"spec_\d+\.txt", f):
                 os.unlink(os.path.join(self.dir, f))
         out: list[list[str]] = [[] for _ in specs]
-        seconds: dict[int, float] = defaultdict(float)
+        make: dict[int, float] = defaultdict(float)
         # The workers are forked (with the tests and their state makers,
         # which are not picklable), and from a process without other threads.
         # Frozen, the objects they inherit are not copied by their garbage
@@ -685,7 +733,7 @@ class Build:
             for f in as_completed(futures):
                 out[futures[f]], spec_seconds = f.result()
                 for tid, sec in spec_seconds.items():
-                    seconds[tid] += sec
+                    make[tid] += sec
         finally:
             ex.shutdown(cancel_futures=True)
             gc.unfreeze()
@@ -695,6 +743,9 @@ class Build:
         # of a test, in the order of the test's states.
         lines: dict[int, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
         res: dict[int, list[int]] = {}
+        run: dict[int, float] = defaultdict(float)
+        cached: dict[int, int] = defaultdict(int)
+        rerun = 0
         for line in (line for o in out for line in o):
             tag, tid, rest = (line.split(" ", 2) + [""])[:3]
             tid = int(tid, 16)
@@ -703,7 +754,10 @@ class Build:
                 for k, v in enumerate(rest.split()):
                     r[k] += int(v, 16)
             elif tag == "P":
-                seconds[tid] += int(rest, 16) * 1e-6
+                micros, n, again = (int(v, 16) for v in rest.split())
+                run[tid] += micros * 1e-6
+                cached[tid] += n
+                rerun += again
             else:
                 lines[tid][tag].append(line)
         merged = []
@@ -717,25 +771,75 @@ class Build:
                 if not (tag == "Z" and p + f + k + (z if t.traps else 0)):
                     merged += ls[:max_print]
             merged.append(f"R {t.tid:x} " + " ".join(f"{v:x}" for v in r))
-        self.save_timings({timing_key(t): seconds[t.tid] / state_count(t, nstates) for t in tests if t.tid in res})
+        timings = self.load_timings()
+        for t in tests:
+            if t.tid not in res:
+                continue
+            p, f, z, i, _, k = res[t.tid]
+            n = state_count(t, nstates)
+            times = timings.setdefault(timing_key(t), {})
+            times["make"] = make[t.tid] / n
+            if cached[t.tid] in (0, p + f + z + i + k):
+                times["kept" if cached[t.tid] else "unicorn"] = run[t.tid] / n
+        self.save_timings(timings)
+        self.run_states = sum(p + f + z + i + k for p, f, z, i, _, k in res.values())
+        self.cached_states, self.rerun_states = sum(cached.values()), rerun
+
+        # Each spec saved the references of its part of a test.
+        parts = defaultdict(list)
+        for f in os.listdir(saved):
+            if f.endswith(".part"):
+                parts[f.split(".")[0]].append(os.path.join(saved, f))
+        for key, paths in parts.items():
+            path = os.path.join(saved, key + ".bin")
+            with open(path + ".tmp", "wb") as f:
+                for p in paths:
+                    with open(p, "rb") as part:
+                        f.write(part.read())
+            os.replace(path + ".tmp", path)
+            for p in paths:
+                os.unlink(p)
+        # A change to the code or the driver makes all of them anew: the last
+        # sets used are kept, for runs that alternate (--filter, the
+        # self-check's), up to REFERENCE_BYTES.
+        os.utime(saved)
+        top = os.path.dirname(saved)
+        total = 0
+        for d in sorted((os.path.join(top, d) for d in os.listdir(top)), key=os.path.getmtime, reverse=True):
+            total += sum(e.stat().st_size for e in os.scandir(d))
+            if total > REFERENCE_BYTES and d != saved:
+                shutil.rmtree(d)
         return merged
 
-    def load_timings(self) -> dict[str, float]:
+    def load_timings(self) -> dict[str, dict[str, float]]:
         try:
-            with open(os.path.join(self.dir, "timings.json")) as f:
+            with open(os.path.join(self.dir, "times.json")) as f:
                 return json.load(f)
-        except (OSError, ValueError):
+        except FileNotFoundError:
             return {}
 
-    def save_timings(self, seconds: dict[str, float]):
-        path = os.path.join(self.dir, "timings.json")
+    def save_timings(self, timings: dict[str, dict[str, float]]):
+        path = os.path.join(self.dir, "times.json")
         with open(path + ".tmp", "w") as f:
-            json.dump(self.load_timings() | seconds, f)
+            json.dump(timings, f)
         os.replace(path + ".tmp", path)
 
 
 # A test and the range of its states that a spec runs.
 Unit = tuple[Test, int, int]
+
+# The most that Unicorn's kept results take (Build.run).
+REFERENCE_BYTES = 4 << 30
+
+
+def host_libraries() -> list[str]:
+    """The C library and libm that this process runs with, as the driver
+    does."""
+    libs = sorted({line.split()[-1] for line in open("/proc/self/maps")
+                   if re.search(r"/lib[cm]\.so\.\d+$", line.rstrip())})
+    if [os.path.basename(p)[:4] for p in libs] != ["libc", "libm"]:
+        raise RuntimeError(f"expected one C library and one libm loaded, not {libs}")
+    return libs
 
 # What the forked workers of Build.run run.
 _RUN = None
@@ -748,7 +852,12 @@ def _run_spec(k: int) -> tuple[list[str], dict[int, float]]:
     r = subprocess.run([exe, path, str(max_print)], capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(f"driver failed on {path} ({r.returncode}):\n{r.stderr[-4000:]}")
-    return r.stdout.splitlines(), seconds
+    lines = r.stdout.splitlines()
+    # Specs take gigabytes; only those of failing or not compared states
+    # are kept, for debugging.
+    if not any(line.startswith(("F ", "Z ")) for line in lines):
+        os.unlink(path)
+    return lines, seconds
 
 
 def state_count(t: Test, nstates: int) -> int:

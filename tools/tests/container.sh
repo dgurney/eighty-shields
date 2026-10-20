@@ -46,7 +46,7 @@ if [[ $cmd == image ]]; then
 FROM registry.fedoraproject.org/fedora:45
 RUN dnf -y --repo=fedora --repo=updates --setopt=install_weak_deps=False distro-sync && \
     dnf -y --repo=fedora --repo=updates --setopt=install_weak_deps=False install \
-      gcc-c++ cmake ninja-build git make python3 uv cargo rust SDL3-devel freetype-devel \
+      gcc-c++ cmake ninja-build git make python3 uv cargo rust SDL3-devel freetype-devel nettle-devel \
       pkgconf-pkg-config glslang rsync diffutils which procps-ng findutils file gdb-minimal $extra && \
     dnf clean all
 EOF

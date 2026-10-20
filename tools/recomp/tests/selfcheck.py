@@ -196,13 +196,21 @@ def main() -> int:
         if t.desc.startswith("lifted "):
             funcs[t.snip.entry] = endless(t.snip.entry)
     exe = b.compile(code_bin, funcs)
-    fails, _, _, res = parse(b.run(exe, tests, 4, 1))
+    b.fresh = True
+    fresh = b.run(exe, tests, 4, 1)
+    b.fresh = False
+    out = b.run(exe, tests, 4, 1)
+    fails, _, _, res = parse(out)
     bad = 0
     for t, want, none, *texts in cases:
         got = res.get(t.tid)
         ok = got == want and compared_nothing(t, got) == none and all(x in f for x in texts for f in fails[t.tid])
         bad += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {t.desc}: {got} (expected {want}, compared nothing: {none})")
+    bad += report(out == fresh and b.cached_states == b.run_states and not b.rerun_states,
+                  "the same with Unicorn's results from the cache",
+                  f"{b.cached_states} of {b.run_states} states from it, {b.rerun_states} of them run again, "
+                  f"output {'the same' if out == fresh else 'different'}")
     bad += check_lift_warnings(b) + check_rebuild(b) + check_flag_passing(b) + check_assumptions(b)
     bad += check_override_bugs(b)
     return 1 if bad else 0
@@ -307,7 +315,8 @@ def planted_flag_bugs():
 def check_flag_passing(b: Build) -> int:
     """The flag-passing edge cases pass, and fail (in the groups and numbers
     of tests expected, with the lifter warnings expected) with each of the
-    bugs of planted_flag_bugs."""
+    bugs of planted_flag_bugs, also with Unicorn's results all from the
+    cache, which the run without a bug fills."""
     edge = Edge(random.Random(1))
     edge.flag_passing()
     tests = edge.tests
@@ -326,9 +335,11 @@ def check_flag_passing(b: Build) -> int:
             got[t.group] += res[t.tid][1] > 0
         got = {g: n for g, n in got.items() if n}
         warned = all(re.search(warns[0], w) for w, _ in unexpected) and bool(unexpected) if warns else not unexpected
-        bad += report(got == want and warned, f"flag passing, {name}",
+        cached = b.cached_states == b.run_states and not b.rerun_states or name == "no bug"
+        bad += report(got == want and warned and cached, f"flag passing, {name}",
                       f"failing tests {got} (expected {want}), unexpected lifter warnings "
-                      f"{[w for w, _ in unexpected]}")
+                      f"{[w for w, _ in unexpected]}, Unicorn's results of {b.cached_states} of {b.run_states} "
+                      f"states from the cache, {b.rerun_states} of them run again")
     return bad
 
 
@@ -1304,7 +1315,8 @@ def check_override_bugs(b: Build) -> int:
             got = [sum(res[t.tid][1] for t in tests if t.group == group(name) and
                        t.desc.startswith("recompiled") == ref) for ref in (False, True)]
             bad += report(got[0] > 0 and got[1] == 0, f"overrides suite, {name} {bug}",
-                          f"failing states: hand-written {got[0]}, recompiled {got[1]}")
+                          f"failing states: hand-written {got[0]}, recompiled {got[1]} (Unicorn's results of "
+                          f"{b.cached_states} of the round's {b.run_states} states from earlier runs)")
     return bad
 
 
