@@ -27,14 +27,22 @@ Needs `g++`, and binutils with 32-bit x86 support (`as --32`, `ld -m elf_i386`,
 a Steam or GOG install: the game code under test, the per-function tables of
 `gen_funcs.py` and the known differences are that release's (`docs/re/gog.md`).
 Everything is built outside the checkout, in
-`~/.cache/civ3-difftest/<checkout>-<hash>/difftest/` (`$XDG_CACHE_HOME` if
-set; one directory per checkout, so worktrees do not share it; the run
+`~/.cache/civ3-difftest/<checkout>-<hash>/difftest-<release>/` (`$XDG_CACHE_HOME` if
+set; one directory per checkout, so worktrees do not share it, and per
+release, so that the Steam and GOG runs can run at the same time; the run
 prints it, and `--build-dir` chooses another). Objects are rebuilt when
 their source, their compiler flags or any header they include changes (the
 compiler's dependency files). Nothing about the game code is cached between
 runs (the recompiler's function discovery runs once per run, about 3 s, and
 is shared by the forms, blocks and funcs suites), so a change to the
-recompiler is always tested. The detailed report is `report.txt` in the
+recompiler is always tested. The tests run in driver processes, `-j` of them at a
+time (default: one per CPU), each from a spec file (`spec_<n>.txt` in the
+build directory) that a process of its own writes first, since making the
+states takes long too. The specs are planned so that the processes finish
+together: from the time each test took in earlier runs (`timings.json`),
+tests that take long have their states split over several specs and the
+others share specs, and the specs that take longest run first. Which spec a state runs in changes
+nothing in its outcome. The detailed report is `report.txt` in the
 build directory. The exit status is 1 if any test has a state that differs
 beyond its known difference (below), or compares no state, or if in the
 default run a known difference shows up in more states than recorded, or in
@@ -94,8 +102,13 @@ much longer by design has limits of its own (`Test.limits`): the dcl
 test's, which compress whole saved games, the flc test's, which decode
 whole animations, and the pcx test's, which decode the largest images.
 
-Memory outside the fixed regions (data, relocated globals, scratch slots,
-stack, code) is mapped on demand: the first access to such a page maps it on
+The fixed regions (data, relocated globals, scratch slots, stack, and the
+BIG region of the tests that have it) start every state filled from the
+state's seed, a page at a time as either side first touches it, with the
+words a fill of the whole region would put there. A page that neither side
+touched holds the same words on both and is not compared.
+
+Memory outside the fixed regions (and the code) is mapped on demand: the first access to such a page maps it on
 that side, filled from the state's seed and the page address, so wild
 pointers read the same values on both sides instead of faulting, and every
 page either side touched is compared. Page 0 is also mapped after 4 GiB on
@@ -263,7 +276,7 @@ initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
 the DCL's test, `^flc$` the FLC decoder's, `^pcx$` the PCX decoders',
 `^text$` the text reader's), `--corpus PATH` (repeatable: the dcl, flc, pcx
 and text tests' files and directories instead of the default ones), `-j N`
-(compile and run jobs, default 8), `--all-failures` (also show states with
+(compile and run jobs, default: the number of CPUs), `--all-failures` (also show states with
 known differences in the report), `--ignore-known-counts`, `-D NAME=VALUE` (a
 preprocessor definition for all compiled code; `-D RC_HOST_ALIGNED_ATOMICS_ONLY=1`
 runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
@@ -812,7 +825,8 @@ if any).
 The report shows the snippet, the lifted C++ and the initial state of each
 failing case. `DIFFTEST_TRACE=1 <build dir>/difftest <spec>` traces
 Unicorn; a spec file with one test can be cut from `<build dir>/spec_*.txt`
-(the `L` line plus the test's `T` ... `E` lines). Tracing installs a code
+(the `L` line plus the test's `T` ... `E` lines; a test whose states are
+split over several specs numbers its first state in its `T` line). Tracing installs a code
 hook, under which Unicorn loses CF across `rep` string instructions, so a
 traced state can differ where the untraced one passes; for the same reason
 Unicorn's limit counts blocks, not instructions.

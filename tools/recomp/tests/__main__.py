@@ -24,15 +24,15 @@ def main(argv=None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--game", default=os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_steam")),
                     help="Civ3 Complete install, Steam or GOG (contains Conquests/)")
-    ap.add_argument("--build-dir", default=default_build_dir(ROOT, "difftest"),
-                    help="build and report directory (default: %(default)s)")
+    ap.add_argument("--build-dir", help="build and report directory (default: "
+                    f"{default_build_dir(ROOT, 'difftest-<release>')}, one per release so that they can run at once)")
     ap.add_argument("--suites", default="forms,edge,sweep,x87,blocks,funcs,overrides")
     ap.add_argument("--states", type=int, default=48, help="random initial states per test")
     ap.add_argument("--instances", type=int, default=6, help="game instances per instruction form")
     ap.add_argument("--blocks", type=int, default=4000, help="sampled game basic blocks")
     ap.add_argument("--funcs", type=int, default=3000, help="sampled game functions (whole call trees)")
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("-j", "--jobs", type=int, default=min(8, os.cpu_count() or 1))
+    ap.add_argument("-j", "--jobs", type=int, default=len(os.sched_getaffinity(0)))
     ap.add_argument("--filter", help="only run tests whose group or description matches this regex")
     ap.add_argument("--corpus", action="append", metavar="PATH",
                     help="the overrides suite's dcl, flc, pcx and text tests run over the compressed saves and "
@@ -58,6 +58,7 @@ def main(argv=None) -> int:
 
     # The game code to test, and the known differences, are the release's.
     args.release = game_release(args.game)
+    args.build_dir = args.build_dir or default_build_dir(ROOT, f"difftest-{args.release}")
 
     t0 = time.time()
     rng = random.Random(args.seed)

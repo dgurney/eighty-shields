@@ -31,6 +31,7 @@ from ..lift import FLAGS, FunctionLifter
 from . import harness, known, templates as T
 from .assumptions import Checker, Precision, flag_lifters
 from .gen_edge import Edge
+from .gen_forms import game_release
 from .harness import (CODE_BASE, DATA, EBX, OPT_FUNC, OPT_NAN_MEM, OPT_X87, Build, Snippet, StateGen, Test,
                       check_warnings, default_build_dir, hb)
 from .known import FP_RANGE, M1, MEM, STATUS, Allow, Known, tols
@@ -184,7 +185,11 @@ def main() -> int:
     for k, t in enumerate(tests):
         t.tid = k
     snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
-    b = Build(ROOT, default_build_dir(ROOT, "difftest-selfcheck"), 1)
+    # A build directory per release, as the tester's, so that both
+    # releases' self-checks can run at once.
+    game = game_dir()
+    release = game_release(game) if os.path.isdir(os.path.join(game, "Conquests")) else "none"
+    b = Build(ROOT, default_build_dir(ROOT, f"difftest-selfcheck-{release}"), len(os.sched_getaffinity(0)))
     code_bin = b.assemble(snippets)
     funcs = b.lift(code_bin, snippets)
     for t in tests:
@@ -201,6 +206,10 @@ def main() -> int:
     bad += check_lift_warnings(b) + check_rebuild(b) + check_flag_passing(b) + check_assumptions(b)
     bad += check_override_bugs(b)
     return 1 if bad else 0
+
+
+def game_dir() -> str:
+    return os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_steam"))
 
 
 def report(ok: bool, what: str, detail: object = "") -> int:
@@ -1224,11 +1233,9 @@ def check_override_bugs(b: Build) -> int:
     from .text import NAMES as TEXT_NAMES
     from .gen_overrides import generate, resolve
 
-    game = os.environ.get("CIV3_DIR", os.path.join(ROOT, "game_steam"))
+    game = game_dir()
     if not os.path.isdir(os.path.join(game, "Conquests")):
         return report(False, "overrides suite with planted bugs", f"no game install at {game} (set CIV3_DIR)")
-    from .gen_forms import game_release
-
     b.release = game_release(game)
     # A function that the release lacks (its compiler inlined it, or the
     # function is Steam's sin) has no tests there to fail.

@@ -12,15 +12,19 @@ driver, and runs every test from many random initial states.
 
 from __future__ import annotations
 
+import gc
 import hashlib
+import json
+import multiprocessing
 import os
 import platform
 import random
 import re
 import subprocess
 import sys
+import time
 from collections import Counter, defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -549,18 +553,22 @@ class Build:
             parts += [f"{base:x}", f"{size:x}"]
         return " ".join(parts)
 
-    def write_spec(self, path: str, tests: list[Test], nstates: int, seed: int):
+    def write_spec(self, path: str, units: list[Unit], nstates: int, seed: int) -> dict[int, float]:
+        """Writes a spec of `units`: tests, each with the range of its states
+        to run. Returns how long each test's part took, by test."""
         from . import templates as T  # these import this module
         from .known import spec_lines
 
-        big = {t.big for t in tests}
+        big = {t.big for t, _, _ in units}
         if len(big) > 1:
             raise ValueError("a spec's tests all use the BIG region or none does")
+        seconds = {}
         with open(path, "w") as f:
             f.write(self.layout_line(big == {True}) + "\n")
-            for t in tests:
+            for t, first, end in units:
                 rng = t.state_rng(seed)
-                f.write(f"T {t.tid:x} {t.snip.entry:x} {t.opts | (OPT_TRAPS if t.traps else 0):x}\n")
+                f.write(f"T {t.tid:x} {t.snip.entry:x} {t.opts | (OPT_TRAPS if t.traps else 0):x}"
+                        + (f" {first:x}\n" if first else "\n"))
                 for a, m in sorted(t.masks.items()):
                     if m != M32:
                         f.write(f"K {a:x} {m:x}\n")
@@ -585,10 +593,27 @@ class Build:
                 if t.limits:
                     f.write(f"M {t.limits[0]:x} {t.limits[1]:x}\n")
                 n = t.nstates or nstates
-                for k in range(n + t.reserve):
+                # Each state is made from the ones before it (their random
+                # numbers), so the states before `first` are made too.
+                states = []
+                start = time.perf_counter()
+                for k in range(end):
+                    if k == first:
+                        # The test's time is that of the states it runs.
+                        start = time.perf_counter()
+                    st = (t.reserve_gen if k >= n and t.reserve_gen else t.gen).make(rng, k)
+                    if k >= first:
+                        states.append(st)
+                # The writes that every state starts with (the game's
+                # globals, the same in every state) are written once.
+                shared = min((len(st.writes) for st in states), default=0)
+                for st in states[1:]:
+                    shared = next((i for i in range(shared) if st.writes[i] != states[0].writes[i]), shared)
+                for a, data in states[0].writes[:shared] if states else ():
+                    f.write(f"H {a:x} {data.hex()}\n")
+                for k, st in enumerate(states, first):
                     if k == n:
                         f.write("V\n")
-                    st = (t.reserve_gen if k >= n and t.reserve_gen else t.gen).make(rng, k)
                     vals = [st.seed] + st.regs + [st.eflags]
                     f.write("S " + " ".join(f"{v & 0xFFFFFFFFFFFFFFFF:x}" for v in vals) + "\n")
                     if st.x87 is not None:
@@ -596,32 +621,142 @@ class Build:
                         f.write(f"X {cw:x} {sw:x} {tag:x} " + " ".join(f"{v:x}" for v in regs) + "\n")
                     for a, p in st.files:
                         f.write(f"F {a:x} {p}\n")
-                    for a, data in st.writes:
+                    for a, data in st.writes[shared:]:
                         f.write(f"W {a:x} {data.hex()}\n")
                 f.write("E\n")
+                seconds[t.tid] = time.perf_counter() - start
+        return seconds
+
+    def plan(self, tests: list[Test], nstates: int) -> tuple[list[list[Unit]], list[float]]:
+        """The specs to run the tests in: so that `jobs` drivers taking them
+        longest first finish together, the tests that take long have their
+        states split over several, and the others share them. A test's time
+        is its time in earlier runs (timings.json), making its states and
+        running them, as long as it keeps its suite, group and description,
+        else a guess. Returns the specs and their estimated times."""
+        seconds = self.load_timings()
+        # Per state: a test with limits of its own runs long by design.
+        guess = {t.tid: 0.5 if t.limits else 2e-3 if t.big else 2e-4 for t in tests}
+        cost = {t.tid: seconds.get(timing_key(t), guess[t.tid]) * state_count(t, nstates) for t in tests}
+        target = max(sum(cost.values()) / (4 * self.jobs), 0.25)
+        specs: list[list[Unit]] = []
+        for big in (False, True):
+            spec, spec_cost = [], 0.0
+            for t in (t for t in tests if t.big == big):
+                n = state_count(t, nstates)
+                # The reserve states run only while no state was compared,
+                # which a spec cannot know of the others.
+                pieces = 1 if t.reserve else max(1, min(n, round(cost[t.tid] / target)))
+                if pieces > 1:
+                    specs += [[(t, n * k // pieces, n * (k + 1) // pieces)] for k in range(pieces)]
+                    continue
+                if spec and spec_cost + cost[t.tid] > target:
+                    specs.append(spec)
+                    spec, spec_cost = [], 0.0
+                spec.append((t, 0, n))
+                spec_cost += cost[t.tid]
+            if spec:
+                specs.append(spec)
+        return specs, [sum(cost[t.tid] * (end - first) / state_count(t, nstates) for t, first, end in s)
+                       for s in specs]
 
     def run(self, exe: str, tests: list[Test], nstates: int, seed: int, max_print: int = 4) -> list[str]:
-        """Runs the tests in `jobs` driver processes, and those that use the
-        BIG region in `jobs` more; returns the driver output lines."""
-        shards = [s for big in (False, True) for k in range(self.jobs)
-                  if (s := [t for t in tests if t.big == big][k::self.jobs])]
-        specs = []
-        for k, sh in enumerate(shards):
-            p = os.path.join(self.dir, f"spec_{k}.txt")
-            specs.append(p)
+        """Runs the tests in specs (plan) of `jobs` driver processes at a
+        time, each in a process of its own that writes its spec (making the
+        states takes long too); returns the driver output lines, as one
+        spec of all tests would give them."""
+        global _RUN
+        specs, costs = self.plan(tests, nstates)
+        for f in os.listdir(self.dir):
+            if re.fullmatch(r"spec_\d+\.txt", f):
+                os.unlink(os.path.join(self.dir, f))
+        out: list[list[str]] = [[] for _ in specs]
+        seconds: dict[int, float] = defaultdict(float)
+        # The workers are forked (with the tests and their state makers,
+        # which are not picklable), and from a process without other threads.
+        # Frozen, the objects they inherit are not copied by their garbage
+        # collection.
+        _RUN = (self, exe, specs, nstates, seed, max_print)
+        gc.freeze()
+        ex = ProcessPoolExecutor(self.jobs, mp_context=multiprocessing.get_context("fork"))
+        try:
+            order = sorted(range(len(specs)), key=lambda k: -costs[k])
+            futures = {ex.submit(_run_spec, k): k for k in order}
+            for f in as_completed(futures):
+                out[futures[f]], spec_seconds = f.result()
+                for tid, sec in spec_seconds.items():
+                    seconds[tid] += sec
+        finally:
+            ex.shutdown(cancel_futures=True)
+            gc.unfreeze()
+            _RUN = None
 
-        def one(k):
-            self.write_spec(specs[k], shards[k], nstates, seed)
-            r = subprocess.run([exe, specs[k], str(max_print)], capture_output=True, text=True)
-            if r.returncode != 0:
-                raise RuntimeError(f"driver failed on {specs[k]} ({r.returncode}):\n{r.stderr[-4000:]}")
-            return r.stdout.splitlines()
+        # Each spec printed up to max_print states of each kind for its part
+        # of a test, in the order of the test's states.
+        lines: dict[int, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
+        res: dict[int, list[int]] = {}
+        for line in (line for o in out for line in o):
+            tag, tid, rest = (line.split(" ", 2) + [""])[:3]
+            tid = int(tid, 16)
+            if tag == "R":
+                r = res.setdefault(tid, [0] * 6)
+                for k, v in enumerate(rest.split()):
+                    r[k] += int(v, 16)
+            elif tag == "P":
+                seconds[tid] += int(rest, 16) * 1e-6
+            else:
+                lines[tid][tag].append(line)
+        merged = []
+        for t in tests:
+            if t.tid not in res:
+                continue
+            p, f, z, _, _, k = r = res[t.tid]
+            for tag, ls in lines[t.tid].items():
+                # Not compared, which the driver prints only if no state of
+                # its part of the test was.
+                if not (tag == "Z" and p + f + k + (z if t.traps else 0)):
+                    merged += ls[:max_print]
+            merged.append(f"R {t.tid:x} " + " ".join(f"{v:x}" for v in r))
+        self.save_timings({timing_key(t): seconds[t.tid] / state_count(t, nstates) for t in tests if t.tid in res})
+        return merged
 
-        out: list[str] = []
-        with ThreadPoolExecutor(self.jobs) as ex:
-            for lines in ex.map(one, range(len(shards))):
-                out += lines
-        return out
+    def load_timings(self) -> dict[str, float]:
+        try:
+            with open(os.path.join(self.dir, "timings.json")) as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {}
+
+    def save_timings(self, seconds: dict[str, float]):
+        path = os.path.join(self.dir, "timings.json")
+        with open(path + ".tmp", "w") as f:
+            json.dump(self.load_timings() | seconds, f)
+        os.replace(path + ".tmp", path)
+
+
+# A test and the range of its states that a spec runs.
+Unit = tuple[Test, int, int]
+
+# What the forked workers of Build.run run.
+_RUN = None
+
+
+def _run_spec(k: int) -> tuple[list[str], dict[int, float]]:
+    b, exe, specs, nstates, seed, max_print = _RUN
+    path = os.path.join(b.dir, f"spec_{k}.txt")
+    seconds = b.write_spec(path, specs[k], nstates, seed)
+    r = subprocess.run([exe, path, str(max_print)], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"driver failed on {path} ({r.returncode}):\n{r.stderr[-4000:]}")
+    return r.stdout.splitlines(), seconds
+
+
+def state_count(t: Test, nstates: int) -> int:
+    return (t.nstates or nstates) + t.reserve
+
+
+def timing_key(t: Test) -> str:
+    return f"{t.suite}:{t.group}:{t.desc}"
 
 
 # ------------------------------------------------------- lifter warnings

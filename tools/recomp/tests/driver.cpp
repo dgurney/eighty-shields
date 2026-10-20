@@ -7,9 +7,10 @@
 // spec file lists the tests and their initial states:
 //
 //   L <code base> <code file> <fs base> <region base> <size> ...   memory layout
-//   T <id> <entry> <opts>                                 begin a test
+//   T <id> <entry> <opts> [<first>]                       begin a test; its states are numbered from <first> (default 0)
 //   K <addr> <mask>                                       compare only these bits of a memory dword
 //   G <reg> <mask>                                        compare only these bits of a register
+//   H <addr> <hex bytes>                                  memory override in every state, after its F and before its W lines
 //   S <seed> <eax> <ecx> <edx> <ebx> <esp> <ebp> <esi> <edi> <eflags>
 //   V                                                     the states after this run only while none was compared
 //   X <cw> <sw> <tag> <st0> ... <st7>                    x87 state (physical registers, double bits)
@@ -36,6 +37,7 @@
 //   Z <id> <state> <trapped|inconclusive> status=<lifted>/<reference> fault=<lifted>/<reference> eip=<reference>
 //                                                         a state not compared, only for tests that compared none
 //   R <id> <passed> <failed> <trapped> <inconclusive> <unicorn-wrong> <known>
+//   P <id> <microseconds>                                 how long the test's states took
 //
 // Passed, failed and known states are the ones whose final states were
 // compared.
@@ -49,6 +51,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <chrono>
 #include <cfloat>
 #include <cmath>
 #include <csetjmp>
@@ -116,6 +119,7 @@ enum Opt : uint32_t {
 struct Region {
 	uint32_t base, size;
 	bool code;
+	uint64_t words = 0; // the words of the regions before it, which fill_regions' generator fills first
 };
 
 struct State {
@@ -171,7 +175,9 @@ struct Test {
 	uint32_t dead_lo = 0, dead_hi = 0;   // B line
 	bool dead_frame = false;             // B line: compared, return addresses as the game's
 	std::vector<std::array<uint32_t, 3>> copies; // O lines: {base, size, game address}
+	std::vector<std::pair<uint32_t, std::string>> writes; // H lines
 	std::vector<State> states;
+	size_t first = 0; // the number of the first state
 	size_t reserve = SIZE_MAX; // index of the first reserve state
 	uint64_t max_blocks = kUnicornBlocks; // M line
 	time_t max_seconds = kLiftedSeconds;
@@ -212,10 +218,12 @@ void commit(uint8_t* space, uint32_t base, uint32_t size) {
 	if (mprotect(space + base, size, PROT_READ | PROT_WRITE)) die("mprotect failed");
 }
 
+// SplitMix64: a counter, so the generator after n numbers is Rng{s + n * kRngStep}.
+constexpr uint64_t kRngStep = 0x9E3779B97F4A7C15ull;
 struct Rng {
 	uint64_t s;
 	uint64_t next() {
-		s += 0x9E3779B97F4A7C15ull;
+		s += kRngStep;
 		uint64_t z = s;
 		z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
 		z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
@@ -357,6 +365,81 @@ void release_pages(DemandPages& d) {
 	d.count = 0;
 }
 
+// ------------------------------------------------------ region pages
+//
+// Filling the fixed regions anew for every state took longer than most
+// states take to run (the BIG region alone is 16 MiB). Instead their pages
+// start every state inaccessible on both sides, and the first access to
+// one, by either side or by the driver, fills it with the words that
+// filling the whole region would have put there: fill_regions' generator
+// is a counter (Rng), so a page's words follow from the state's seed and
+// where the page is in the regions. A page that neither side touched holds
+// the same words on both, which diff leaves out.
+
+struct RegionPages {
+	uint8_t* mem = nullptr;
+	std::vector<uint32_t> pages; // filled this state: the first `count`, room for all (none allocated in a handler)
+	size_t count = 0;
+	uint64_t filled[(1u << 20) / 64] = {}; // one bit per page
+	bool has(uint32_t page) const { return filled[page >> 18] >> ((page >> 12) & 63) & 1; }
+};
+RegionPages g_lregion, g_uregion;
+
+const Region* filled_region(uint32_t page) {
+	for (const Region& r : g_regions)
+		if (!r.code && page - r.base < r.size) return &r;
+	return nullptr;
+}
+
+// Without `fill` the caller writes the whole page.
+void fill_region_page(RegionPages& z, const Region& r, uint32_t page, bool fill = true) {
+	if (mprotect(z.mem + page, kPage, PROT_READ | PROT_WRITE)) die("cannot fill a region page");
+	if (fill) {
+		Rng rng{g_fill_seed + (r.words + (page - r.base) / 4) * kRngStep};
+		fill_words(reinterpret_cast<uint32_t*>(z.mem + page), kPage / 4, rng, g_fill_opts, g_fill_small);
+	}
+	z.pages[z.count++] = page;
+	z.filled[page >> 18] |= uint64_t{1} << ((page >> 12) & 63);
+}
+
+// Fills the pages of [addr, addr + size) that are in the regions.
+void fill_region_range(RegionPages& z, uint32_t addr, size_t size) {
+	if (!size) return;
+	const uint64_t end = uint64_t{addr} + size;
+	for (uint64_t page = addr & ~uint64_t{kPage - 1}; page < end; page += kPage) {
+		const uint32_t p = static_cast<uint32_t>(page);
+		if (z.has(p)) continue;
+		if (const Region* r = filled_region(p)) fill_region_page(z, *r, p);
+	}
+}
+
+// A fault on a region page neither filled nor touched this state (on
+// SIGSEGV, before anything else).
+bool fill_on_fault(const void* addr) {
+	const uint8_t* a = static_cast<const uint8_t*>(addr);
+	for (RegionPages* z : {&g_lregion, &g_uregion}) {
+		if (a < z->mem || a >= z->mem + (uint64_t{1} << 32)) continue;
+		const uint32_t page = static_cast<uint32_t>(a - z->mem) & ~(kPage - 1);
+		const Region* r = filled_region(page);
+		if (!r || z->has(page)) return false;
+		fill_region_page(*z, *r, page);
+		return true;
+	}
+	return false;
+}
+
+void release_region_pages(RegionPages& z) {
+	std::sort(z.pages.begin(), z.pages.begin() + z.count);
+	for (size_t k = 0; k < z.count;) {
+		size_t n = 1;
+		while (k + n < z.count && z.pages[k + n] == z.pages[k] + n * kPage) ++n;
+		if (mprotect(z.mem + z.pages[k], n * kPage, PROT_NONE)) die("cannot release region pages");
+		for (size_t j = k; j < k + n; ++j) z.filled[z.pages[j] >> 18] &= ~(uint64_t{1} << ((z.pages[j] >> 12) & 63));
+		k += n;
+	}
+	z.count = 0;
+}
+
 // ------------------------------------------------------- lifted side
 
 sigjmp_buf g_jmp;
@@ -369,6 +452,7 @@ std::string g_trap;
 uint64_t g_fault_addr = 0;
 
 void on_signal(int sig, siginfo_t* si, void*) {
+	if (sig == SIGSEGV && fill_on_fault(si->si_addr)) return; // retries the access
 	if (g_in_unicorn && sig == SIGFPE) siglongjmp(g_uc_jmp, 1);
 	if (sig == SIGPROF && !g_in_lifted) return; // the limit expired just after the code finished
 	if (!g_in_lifted) {
@@ -440,23 +524,32 @@ void release_unicorn_pages() {
 void fill_regions(const Test& t, const State& s) {
 	release_pages(g_lpages);
 	release_unicorn_pages();
+	release_region_pages(g_lregion);
+	release_region_pages(g_uregion);
 	g_fill_seed = s.seed;
 	g_fill_opts = t.opts;
 	g_no_demand = t.opts & opt_no_demand;
 	g_fill_small = (t.opts & opt_small_fill) && s.seed % 4 == 0;
-	Rng rng{s.seed};
-	for (const Region& r : g_regions)
-		if (!r.code) fill_words(reinterpret_cast<uint32_t*>(g_lmem + r.base), r.size / 4, rng, t.opts, g_fill_small);
+	auto write = [](uint32_t addr, const void* data, size_t size) {
+		fill_region_range(g_lregion, addr, size);
+		std::memcpy(g_lmem + addr, data, size);
+	};
 	for (const auto& [addr, path] : s.files) {
 		const std::vector<uint8_t> bytes = read_file(path);
-		std::memcpy(g_lmem + addr, bytes.data(), bytes.size());
+		write(addr, bytes.data(), bytes.size());
 	}
-	for (const auto& [addr, bytes] : s.writes) std::memcpy(g_lmem + addr, bytes.data(), bytes.size());
+	for (const auto& [addr, bytes] : t.writes) write(addr, bytes.data(), bytes.size());
+	for (const auto& [addr, bytes] : s.writes) write(addr, bytes.data(), bytes.size());
 	const uint32_t esp = s.regs[4];
-	rc::wr32(g_lmem, esp, s.eflags);
-	rc::wr32(g_lmem, esp + 4, kMagic);
-	for (const Region& r : g_regions)
-		if (!r.code) std::memcpy(g_umem + r.base, g_lmem + r.base, r.size);
+	const uint32_t frame[2] = {s.eflags, kMagic};
+	write(esp, frame, sizeof frame);
+	// Unicorn starts from the same memory: the pages written so far as they
+	// are now, the others as they fill.
+	for (size_t k = 0; k < g_lregion.count; ++k) {
+		const uint32_t page = g_lregion.pages[k];
+		fill_region_page(g_uregion, *filled_region(page), page, false);
+		std::memcpy(g_umem + page, g_lmem + page, kPage);
+	}
 }
 
 Final run_lifted(const Test& t, const State& s, rc::HostFn fn) {
@@ -509,6 +602,49 @@ Final run_lifted(const Test& t, const State& s, rc::HostFn fn) {
 	return f;
 }
 
+// Where Unicorn keeps the general registers (QEMU's CPUX86State regs, 64
+// bits each, in the order of kUcRegs): uc_on_block reads ESP for every
+// block, through uc_reg_read in about as long as most blocks take to run.
+// uc_reg_read reads the same place, which the hook's helper call has
+// brought up to date; run_unicorn checks that it holds the registers after
+// every run.
+const uint64_t* g_uc_regs = nullptr;
+
+// Finds g_uc_regs: the one place in the process' writable memory that
+// holds the registers' values, given distinct random ones.
+void find_unicorn_regs() {
+	uint32_t vals[8];
+	Rng rng{0x7F4A7C159E3779B9ull};
+	for (int k = 0; k < 8; ++k) {
+		vals[k] = static_cast<uint32_t>(rng.next());
+		if (uc_reg_write(g_uc, kUcRegs[k], &vals[k]) != UC_ERR_OK) die("cannot write a register");
+	}
+	std::ifstream maps("/proc/self/maps");
+	std::string line;
+	g_uc_regs = nullptr;
+	int found = 0;
+	while (std::getline(maps, line)) {
+		unsigned long long lo = 0, hi = 0;
+		char perms[5] = {};
+		if (std::sscanf(line.c_str(), "%llx-%llx %4s", &lo, &hi, perms) != 3) continue;
+		if (perms[0] != 'r' || perms[1] != 'w' || perms[2] == 'x') continue;
+		// Guest memory holds what the tests put there.
+		bool guest = false;
+		for (const uint8_t* m : {g_lmem, g_umem})
+			guest |= lo < reinterpret_cast<uintptr_t>(m) + kSpace && reinterpret_cast<uintptr_t>(m) < hi;
+		if (guest) continue;
+		const uint64_t* p = reinterpret_cast<const uint64_t*>(lo);
+		const uint64_t* end = reinterpret_cast<const uint64_t*>(hi) - 8;
+		for (; p <= end; ++p) {
+			if (static_cast<uint32_t>(*p) != vals[0]) continue;
+			int k = 1;
+			while (k < 8 && static_cast<uint32_t>(p[k]) == vals[k]) ++k;
+			if (k == 8) g_uc_regs = p, ++found;
+		}
+	}
+	if (found != 1) die("cannot find Unicorn's registers");
+}
+
 struct UcHookState {
 	int intno = -1;
 	uint64_t fault = 0;
@@ -543,8 +679,7 @@ void uc_on_block(uc_engine* uc, uint64_t address, uint32_t, void*) {
 	// The function returns when its return address is popped: the block
 	// that follows must be the one at that address.
 	if (g_hook.ret_slot && !g_hook.returned) {
-		uint32_t esp = 0;
-		uc_reg_read(uc, UC_X86_REG_ESP, &esp);
+		const uint32_t esp = static_cast<uint32_t>(g_uc_regs[4]);
 		if (!g_hook.called) {
 			g_hook.called = esp == g_hook.ret_slot;
 		} else if (esp > g_hook.ret_slot) {
@@ -679,7 +814,10 @@ Final run_unicorn(const Test& t, const State& s) {
 	} else {
 		f.status = "ok";
 	}
-	for (int k = 0; k < 8; ++k) uc_reg_read(g_uc, kUcRegs[k], &f.regs[k]);
+	for (int k = 0; k < 8; ++k) {
+		uc_reg_read(g_uc, kUcRegs[k], &f.regs[k]);
+		if (static_cast<uint32_t>(g_uc_regs[k]) != f.regs[k]) die("Unicorn's registers moved");
+	}
 	f.fp_stores = std::move(g_hook.fp_stores);
 	f.bad_return = g_hook.bad_return;
 	// EFLAGS (and DF) are not read back: Unicorn's lazily computed flags
@@ -873,7 +1011,20 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 	// (the compiled code may drop a load that the CPU performs).
 	for (size_t k = 0; k < g_lpages.count; ++k) demand_page(g_upages, g_lpages.pages[k], 2 * kMaxDemandPages);
 	for (size_t k = 0; k < g_upages.count; ++k) demand_page(g_lpages, g_upages.pages[k], 2 * kMaxDemandPages);
-	for (const Region& r : g_regions) compare(r.base, r.size);
+	// So does a region page; one that neither side touched holds the same
+	// words on both (fill_region_page).
+	for (size_t k = 0; k < g_lregion.count; ++k) fill_region_range(g_uregion, g_lregion.pages[k], kPage);
+	for (size_t k = 0; k < g_uregion.count; ++k) fill_region_range(g_lregion, g_uregion.pages[k], kPage);
+	const auto filled = g_lregion.pages.begin(), filled_end = filled + g_lregion.count;
+	std::sort(filled, filled_end);
+	for (const Region& r : g_regions) {
+		if (r.code) {
+			compare(r.base, r.size);
+			continue;
+		}
+		for (auto p = std::lower_bound(filled, filled_end, r.base); p != filled_end && *p - r.base < r.size; ++p)
+			compare(*p, kPage);
+	}
 	compare(kMagic, kPage);
 	compare(kGdt, kPage);
 	for (size_t k = 0; k < g_lpages.count; ++k) compare(g_lpages.pages[k], kPage);
@@ -914,8 +1065,9 @@ std::vector<uint8_t> read_file(const std::string& path) {
 uint64_t hx(const std::string& s) { return std::strtoull(s.c_str(), nullptr, 16); }
 
 std::string unhex(const std::string& s) {
+	auto digit = [](char c) { return c <= '9' ? c - '0' : (c | 0x20) - 'a' + 10; };
 	std::string out(s.size() / 2, '\0');
-	for (size_t k = 0; k < out.size(); ++k) out[k] = static_cast<char>(hx(s.substr(2 * k, 2)));
+	for (size_t k = 0; k < out.size(); ++k) out[k] = static_cast<char>(digit(s[2 * k]) << 4 | digit(s[2 * k + 1]));
 	return out;
 }
 
@@ -926,7 +1078,11 @@ void setup(const std::string& layout_line) {
 	g_code_base = static_cast<uint32_t>(hx(base));
 	g_fs_base = static_cast<uint32_t>(hx(size));
 	g_code = read_file(code_file);
-	while (in >> base >> size) g_regions.push_back({static_cast<uint32_t>(hx(base)), static_cast<uint32_t>(hx(size)), false});
+	uint64_t words = 0;
+	while (in >> base >> size) {
+		g_regions.push_back({static_cast<uint32_t>(hx(base)), static_cast<uint32_t>(hx(size)), false, words});
+		words += g_regions.back().size / 4;
+	}
 	const uint32_t code_size = (static_cast<uint32_t>(g_code.size()) + 0xFFF) & ~0xFFFu;
 	g_regions.push_back({g_code_base, code_size, true});
 
@@ -936,10 +1092,13 @@ void setup(const std::string& layout_line) {
 	g_upages.mem = g_umem;
 	g_lpages.wrap_fd = memfd_create("difftest-page0", 0);
 	if (g_lpages.wrap_fd < 0 || ftruncate(g_lpages.wrap_fd, kPage)) die("cannot create the page 0 file");
-	for (const Region& r : g_regions) {
-		commit(g_lmem, r.base, r.size);
-		commit(g_umem, r.base, r.size);
-	}
+	// The other regions' pages are filled as they are touched.
+	commit(g_lmem, g_code_base, code_size);
+	commit(g_umem, g_code_base, code_size);
+	g_lregion.mem = g_lmem;
+	g_uregion.mem = g_umem;
+	g_lregion.pages.resize(words * 4 / kPage);
+	g_uregion.pages.resize(words * 4 / kPage);
 	std::memcpy(g_lmem + g_code_base, g_code.data(), g_code.size());
 	std::memcpy(g_umem + g_code_base, g_code.data(), g_code.size());
 	// The return address page holds a hlt; Unicorn stops before reaching it.
@@ -997,6 +1156,7 @@ void open_unicorn() {
 	// treat the next one as a double fault; every run starts from this state.
 	uc_context_alloc(g_uc, &g_uc_clean);
 	uc_context_save(g_uc, g_uc_clean);
+	find_unicorn_regs();
 
 	uc_hook h1, h2, h3, h4;
 	uc_hook_add(g_uc, &h1, UC_HOOK_INTR, reinterpret_cast<void*>(uc_on_intr), nullptr, 1, 0);
@@ -1008,16 +1168,19 @@ void open_unicorn() {
 void run_test(const Test& t, int max_print) {
 	rc::HostFn fn = find_fn(t.entry);
 	if (!fn) {
-		std::printf("F %x 0 missing-function=%x/\nR %x 0 1 0 0 0 0\n", t.id, t.entry, t.id);
+		// Once for the test, if its states are split over several specs.
+		if (t.first == 0) std::printf("F %x 0 missing-function=%x/\nR %x 0 1 0 0 0 0\n", t.id, t.entry, t.id);
+		else std::printf("R %x 0 0 0 0 0 0\n", t.id);
 		return;
 	}
+	const auto start = std::chrono::steady_clock::now();
 	int pass = 0, fail = 0, trapped = 0, inconclusive = 0, uc_wrong = 0, known = 0;
 	auto compared = [&] { return pass + fail + known + ((t.opts & opt_traps) ? trapped : 0); };
 	// Printed only if no state was compared, to show why.
 	std::vector<std::string> skipped;
 	auto skip = [&](size_t k, const char* why, const Final& l, const Final& u) {
 		if (static_cast<int>(skipped.size()) < max_print)
-			skipped.push_back("Z " + hex(t.id) + " " + hex(k) + " " + why + " status=" + l.status + "/" + u.status +
+			skipped.push_back("Z " + hex(t.id) + " " + hex(t.first + k) + " " + why + " status=" + l.status + "/" + u.status +
 			                  " fault=" + hex(l.fault) + "/" + hex(u.fault) + " eip=" + hex(u.eip));
 	};
 	for (size_t k = 0; k < t.states.size(); ++k) {
@@ -1035,7 +1198,7 @@ void run_test(const Test& t, int max_print) {
 				++inconclusive;
 				skip(k, "inconclusive", none, u);
 			} else if (fail++ < max_print) {
-				std::printf("F %x %zx status=-/timeout eip=%x\n", t.id, k, u.eip);
+				std::printf("F %x %zx status=-/timeout eip=%x\n", t.id, t.first + k, u.eip);
 			}
 			continue;
 		}
@@ -1052,7 +1215,7 @@ void run_test(const Test& t, int max_print) {
 			diff(t, s, nat, u, nullptr, nd);
 			if (!nd.empty()) {
 				++uc_wrong;
-				if (uc_wrong <= max_print) std::printf("U %x %zx%s\n", t.id, k, nd.c_str());
+				if (uc_wrong <= max_print) std::printf("U %x %zx%s\n", t.id, t.first + k, nd.c_str());
 			}
 			u = nat;
 		}
@@ -1088,14 +1251,16 @@ void run_test(const Test& t, int max_print) {
 		if (d.empty()) {
 			++pass;
 		} else if (!bad) {
-			if (known++ < max_print) std::printf("D %x %zx%s\n", t.id, k, d.c_str());
+			if (known++ < max_print) std::printf("D %x %zx%s\n", t.id, t.first + k, d.c_str());
 		} else {
-			if (fail++ < max_print) std::printf("F %x %zx%s\n", t.id, k, d.c_str());
+			if (fail++ < max_print) std::printf("F %x %zx%s\n", t.id, t.first + k, d.c_str());
 		}
 	}
 	if (compared() == 0)
 		for (const std::string& z : skipped) std::printf("%s\n", z.c_str());
 	std::printf("R %x %x %x %x %x %x %x\n", t.id, pass, fail, trapped, inconclusive, uc_wrong, known);
+	const auto us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start);
+	std::printf("P %x %llx\n", t.id, static_cast<unsigned long long>(us.count()));
 }
 
 } // namespace
@@ -1118,12 +1283,13 @@ int main(int argc, char** argv) {
 			have_layout = true;
 		} else if (tag == "T") {
 			if (!have_layout) die("spec has no layout line");
-			std::string id, entry, opts;
-			ls >> id >> entry >> opts;
+			std::string id, entry, opts, first = "0";
+			ls >> id >> entry >> opts >> first;
 			t = Test{};
 			t.id = static_cast<uint32_t>(hx(id));
 			t.entry = static_cast<uint32_t>(hx(entry));
 			t.opts = static_cast<uint32_t>(hx(opts));
+			t.first = hx(first);
 		} else if (tag == "K") {
 			std::string a, m;
 			ls >> a >> m;
@@ -1197,10 +1363,10 @@ int main(int argc, char** argv) {
 			std::string a, path;
 			ls >> a >> path;
 			t.states.back().files.emplace_back(static_cast<uint32_t>(hx(a)), path);
-		} else if (tag == "W") {
+		} else if (tag == "W" || tag == "H") {
 			std::string a, b;
 			ls >> a >> b;
-			t.states.back().writes.emplace_back(static_cast<uint32_t>(hx(a)), unhex(b));
+			(tag == "H" ? t.writes : t.states.back().writes).emplace_back(static_cast<uint32_t>(hx(a)), unhex(b));
 		} else if (tag == "E") {
 			run_test(t, max_print);
 			std::fflush(stdout);

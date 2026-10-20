@@ -455,9 +455,23 @@ def text_bytes(rng: random.Random, n: int) -> bytes:
         return rng.randbytes(n)
     out = bytearray()
     while len(out) < n:
-        out += bytes(rng.choice(b"abcdefXYZ 01") for _ in range(rng.randrange(1, 24)))
+        # Characters as rng.choice(TEXT_CHARS) picks them, from the same
+        # numbers: each the one the top 4 bits of the generator's next 32-bit
+        # number pick, until they are below 12. The numbers are drawn in
+        # batches of no more than are still needed.
+        m = rng.randrange(1, 24)
+        while m:
+            got = rng.getrandbits(32 * m).to_bytes(4 * m, "little")[3::4].translate(_TEXT_BY_TOP, _TEXT_REJECTED)
+            out += got
+            m -= len(got)
         out += rng.choices((b"\r\n", b"\n", b"\r", b" ", b"\x1a", b"\r\r\n"), (8, 5, 2, 4, 1, 1))[0]
     return bytes(out[:n])
+
+
+TEXT_CHARS = b"abcdefXYZ 01"
+# By the top byte of a 32-bit number: the character its top 4 bits choose.
+_TEXT_BY_TOP = bytes(TEXT_CHARS[b >> 4] if b >> 4 < len(TEXT_CHARS) else 0 for b in range(256))
+_TEXT_REJECTED = bytes(b for b in range(256) if b >> 4 >= len(TEXT_CHARS))
 
 
 def file_size(rng: random.Random, cap: int) -> int:
