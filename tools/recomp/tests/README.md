@@ -91,8 +91,8 @@ its limit, the lifted code is not run: in a whole function the state is
 inconclusive (a random state may never end it), in any other test it fails
 (snippets end by construction, so the test is broken). A test that runs
 much longer by design has limits of its own (`Test.limits`): the dcl
-test's, which compress whole saved games, and the flc test's, which decode
-whole animations.
+test's, which compress whole saved games, the flc test's, which decode
+whole animations, and the pcx test's, which decode the largest images.
 
 Memory outside the fixed regions (data, relocated globals, scratch slots,
 stack, code) is mapped on demand: the first access to such a page maps it on
@@ -217,8 +217,12 @@ read_line that keeps the white space around a line, a
 trim that stops at the string's start, a search path without its last
 folder and a mapped file opened for random access when asked for
 sequential (the text test's, with its edge cases only, each in Steam's
-code and in GOG's), a `memmove` that copies forwards over a destination above its
-source, a `strncat` that writes no terminator when the count runs out, an
+code and in GOG's), a PCX run one pixel longer, a negative palette entry
+loaded at its low byte, a try level left at 0 around a destructor, a 16-bit
+line converted through the other format's table or pushing its last call's
+own address as the return address (the PCX decoders', the same way), a
+`memmove` that copies forwards over a destination above its source, a
+`strncat` that writes no terminator when the count runs out, an
 `_isctype` that looks 256 up in the ctype table, an `atol` that saturates,
 an array's destructors run from its first element, an array
 iterator that pops no arguments, a stack probe that returns with esp four
@@ -251,9 +255,9 @@ check needs the game, from `CIV3_DIR` or `game_steam/`.
 Useful options: `--suites forms,edge,sweep,x87,blocks,funcs,overrides`, `--states N` (random
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
 `--instances N`, `--filter REGEX` (on test group or description; `^dcl$` runs
-the DCL's test, `^flc$` the FLC decoder's, `^text$` the text reader's), `--corpus PATH`
-(repeatable: the dcl, flc and text tests' files and directories instead of the default
-ones), `-j N`
+the DCL's test, `^flc$` the FLC decoder's, `^pcx$` the PCX decoders',
+`^text$` the text reader's), `--corpus PATH` (repeatable: the dcl, flc, pcx
+and text tests' files and directories instead of the default ones), `-j N`
 (compile and run jobs, default 8), `--all-failures` (also show states with
 known differences in the report), `--ignore-known-counts`, `-D NAME=VALUE` (a
 preprocessor definition for all compiled code; `-D RC_HOST_ALIGNED_ATOMICS_ONLY=1`
@@ -657,6 +661,39 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   scripts free blocks with free. GOG's states never reach its small-block
   heaps: GetVersionExA's stub reports Windows XP, as the HLE's does, and
   `__heap_select` chooses the process heap.
+
+  The PCX decoders and the dotted lines (`civ3/engine/pcx.cpp`,
+  `docs/re/engine.md`; `test = "pcx"`) have a test of their own in the same
+  way (`pcx.py`): a world in the BIG region of the engine's surface, its
+  jgl surface (pixels, pixel addresses, pitch, format, clip RECT, LockBits
+  and unlock, which notes a hash of the pixels), palettes with a jgl
+  palette and its lookup tables (SetRGB notes a hash of the colours), and
+  stubs of the surface's creation (which sizes the jgl surface, or fails),
+  Steam's palette destructor and Steam's LockBits of 16 bits, whose tail
+  jump through the vtable the tester cannot copy (the stub calls instead).
+  The palette's constructor and GOG's destructor are the flc test's stubs,
+  as stubs are shared by entry: the world keeps that test's places for
+  them, and the constructor gives the palette the jgl palette of a world
+  dword, none in the flc test, as the game's does. A driver runs a script
+  of the front end, the decoders and the lines, noting eax, ecx and edx
+  after each call and a hash of the jgl surface's fields; a call writes
+  over the frame of the one before, so each state makes one. The states
+  decode every PCX under the `--corpus` paths, each content once (3349 in
+  the installs, in tests of about 4 MiB of files each), through the front
+  end into 8 bits or (for one in four, by the file's hash) into 16, with or
+  without a palette; and edge cases: made-up files of runs of every count,
+  literal bytes and runs across lines and the image's end, in sizes and
+  pitches and both formats, the prefix, headers of other manufacturers,
+  encodings, versions, bits and planes, palettes loaded at offsets that
+  wrap around or are negative, the surface's creation and its pixels
+  failing (also with the game's local palette, which has no lookup table),
+  files cut short; and lines of both depths around and across clip RECTs
+  inside and beyond the surface, of both formats or another, through the
+  default palette or none, and without a jgl surface. Lines whose clipped
+  ends are one pixel are left out, as the original writes on until it
+  faults; so are palettes loaded from entries whose load would read a
+  return address in the frame, the copy's in the test: GOG's past 255 and
+  those from -40.
 
   The text reader's, the search path's and the mapped file's functions, and
   the string functions that trim the reader's lines (`civ3/engine/files.cpp`,

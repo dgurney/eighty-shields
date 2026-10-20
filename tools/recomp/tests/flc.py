@@ -81,6 +81,9 @@ DRIVEN = ("flc_construct", "flc_open", "flc_decode_frame", "flc_close")
 # slot 0 makes, and the jgl sprite and the cache that the player gets.
 W_DATA, W_SIZE, W_OPEN, W_HANDLE, W_HEAP, W_HEAP_END, W_NEWS_LEFT, W_POOL = (BIG + 4 * k for k in range(8))
 W_JGL_PALETTE, W_SPRITE, W_CACHE = BIG + 0x20, BIG + 0x24, BIG + 0x28
+# The jgl palette that the palette's constructor gives a palette: none, as
+# the game's does. The pcx test, which shares the stub, sets one (pcx.py).
+W_CONSTRUCTED_JGL = BIG + 0x2c
 # The objects: the FLC, another player, a target sprite, the jgl sprites
 # (vtable, pixels, width, height), the jgl palette (vtable, entries), a
 # palette with its jgl palette made, the objects the FLC can own, the
@@ -390,7 +393,8 @@ def stubs(release: str) -> dict:
         "mapped_file_construct": Guest(0, (f"mov dword ptr [ecx], {VT_FILE:#x}", "mov dword ptr [ecx+4], 0",
                                            "mov dword ptr [ecx+8], -1", "mov dword ptr [ecx+12], 0", "mov eax, ecx",
                                            "ret"), this=True),
-        "palette_construct": Guest(0, (f"mov dword ptr [ecx], {VT_PALETTE:#x}", "mov dword ptr [ecx+4], 0",
+        "palette_construct": Guest(0, (f"mov dword ptr [ecx], {VT_PALETTE:#x}",
+                                       f"mov eax, dword ptr [{W_CONSTRUCTED_JGL:#x}]", "mov dword ptr [ecx+4], eax",
                                        "mov eax, ecx", "ret"), this=True),
         "flc_player_construct": Guest(0, ("mov eax, ecx", "ret"), this=True),
         "flc_player_attach": Guest(2, attach, this=True),
@@ -533,7 +537,7 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
     if case.after:
         st.write(IN + case.size, case.after)
     w32(BIG, IN, case.size, case.opens, rng.getrandbits(32), HEAP, HEAP_END, case.news_left, POOL)
-    w32(W_JGL_PALETTE, JGL_PAL, JGL_MAIN, CACHE)
+    w32(W_JGL_PALETTE, JGL_PAL, JGL_MAIN, CACHE, 0)
     tw, th = case.target
     w32(JGL_MAIN, VT_SPRITE, PIX_MAIN, case.width, case.height)
     w32(JGL_TARGET, VT_SPRITE, PIX_TARGET, tw, th)

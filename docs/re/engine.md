@@ -508,3 +508,139 @@ on the C runtime's streams over its in-memory file system, with the
 installs' 121 different text files (of `Text`, `Conquests`, `civ3PTW` and
 their scenarios) read whole and searched for their keys, and generated
 files for the cases above (`tools/recomp/tests/README.md`).
+
+## PCX images
+
+Most of the game's art is 8-bit PCX files, ZSoft's run-length coded format,
+which the engine decodes into its surfaces, each holding one of jgl's
+(`docs/re/jgl.md`, 2.4; jgl has no PCX decoder of its own).
+`civ3/engine/pcx.cpp` hand-writes the decoders and the dotted lines that
+the same code draws on those surfaces, and
+`civ3/include/civ3/engine/pcx.h` declares their structures.
+
+### The functions
+
+All are methods of the engine's surface, thiscall:
+
+| Function (`civ3/engine/pcx.cpp`) | Steam | GOG | `ret` |
+|---|---|---|---|
+| `pcx_decode(data, size, palette, first, count)`: the front end (below) | 0x006157e0 | 0x00600220 | 0x14 |
+| `pcx_decode16(data, size, palette, first, count)`: into a 16-bit surface | 0x006537c0 | 0x0062fda0 | 0x14 |
+| `pcx_decode8(data, size, palette, first, count)`: into an 8-bit surface | 0x00653ce0 | 0x0062fa80 | 0x14 |
+| `dotted_hline16(x1, x2, y, colour)` | 0x006531d0 | 0x0062f6c0 | 0x10 |
+| `dotted_vline16(x, y1, y2, colour)` | 0x00653370 | 0x0062f890 | 0x10 |
+| `dotted_hline8(x1, x2, y, colour)` | 0x00653570 | 0x0062f410 | 0x10 |
+| `dotted_vline8(x, y1, y2, colour)` | 0x00653690 | 0x0062f550 | 0x10 |
+
+The GOG partners were checked by hand: the front end calls the two
+decoders, which make surfaces of 16 and 8 bits; the 16-bit lines convert
+through the default palette, the vertical ones step by four times the
+pitch, the 8-bit ones by twice; GOG's lines read the clip RECT through
+the same sides in the same order. `recomp.match` had paired them with low
+similarity, as GOG's compiler inlined the surface's methods, strlen,
+memcpy and memset.
+
+The PCX reader (Steam 0x00610360, GOG 0x005fc820), the engine's method that
+the game's 377 calls go through, maps the file (`docs/re/exe-os.md`, 4)
+and calls the front end with its view and size; it stays recompiled. The
+lines are not PCX code: the engine draws a dotted rectangle with them
+(Steam 0x006165d0, through 0x00615700 and 0x00615770, which pick the 8-
+or 16-bit line by the surface's bits), and they sit next to the decoders.
+
+The callees that stay recompiled are the screen's bits (`screen_depth`,
+Steam 0x00652f90, GOG 0x0062f2e0, 8 when its global is 0), the surface's
+creation (`surface_create(width, height, bits)`, 0x006102c0, 0x005fc7b0),
+the palette's constructor and destructor (0x0060f580 and 0x0060f620,
+0x005fbfa0 and 0x005fbfe0) and a method of it that does nothing
+(0x0060f650, 0x005fbff0: returns `this`), its load of a BITMAPINFO's colours
+(0x0060f820, 0x005fc0b0), the surface's taking of a palette (0x00615340,
+0x005fff10), and the fill of 16-bit pixels (0x0064fe70, 0x0062c770). Steam
+calls the surface's small methods, which GOG inlined: its pixel format, clip
+RECT, pitch, pixels and pixel addresses, and unlock (0x00609620, 0x00653190,
+0x00616920, 0x0061a090 and 0x00588110, 0x00652ef0 and 0x00653530,
+0x006168e0), the default palette (0x00608070, the global Steam 0x00ccd70c,
+GOG 0x00caae68) and the palette's lookup tables (0x00619d90, 0x00619dd0).
+
+### The front end
+
+`decode(data, size, palette, first, count)` returns 3 without data. A file
+may start with the string `monkey sweats on a tuesday` and its NUL, which
+the front end and each decoder skip (each function has a copy of the
+string: Steam 0x0074ce34, 0x007556b8, 0x007556d4; GOG 0x0072fe70,
+0x00738f34, 0x00738f18), taking its length off the size but in GOG's front
+end and 16-bit decoder, whose size is not read afterwards. None of the
+installs' files has it. A header whose bits a pixel are not 8 gives 0x17.
+Then it decodes into 16 bits if the surface's slot 0x10 gives another
+surface it stands for (a delegate) and the screen is not 8 bits deep, else
+into 8 bits, with the same arguments.
+
+### The decoders
+
+Both decoders check the header again: manufacturer 10 and encoding 1, else
+3, and a version below 4 with a palette asked for is 3 too. The surface is
+made of the header's width (`xmax - xmin + 1`) and height, with 16 or 8
+bits; its error is returned. A line has `planes * bytes_per_line * (8 /
+bits)` bytes, and the planes shifted by the bits (the count taken modulo
+32) must be 256, else 3: with the front end's 8 bits, one plane. The pixels
+come from the surface's LockBits (jgl slot 0x20 for 16 bits, 0x18 for 8),
+7 if it gives none, and are released with its unlock (slot 0x24) with 1.
+
+The data after the header is a byte at a time: one with both top bits set
+is a run of its low six bits' count (0 to 63, so a run of 0 writes nothing)
+of the next byte, any other is one pixel. `first` is added to every pixel
+byte (modulo 256). A run is written whole. When the line's bytes are
+reached, the rest of the surface's line (its pitch) is skipped, and the
+pixels of a run past the line's end, written into the surface's padding
+and the next line (which writes over them), are not counted: they are
+added back to what is left. The decoders
+stop when the image's bytes (the line's bytes times the height) are
+written, wherever that is in the data: a file cut short is read on past
+its end. A header with `ymax` below `ymin` makes the count negative, which
+never reaches 0, but then the surface of that height cannot be made either
+**[guess]**.
+
+`decode16` converts each byte through the lookup table (RGB555 or RGB565,
+by the surface's format) of a palette it constructs on its stack for the
+purpose. That palette never has a jgl palette, so the table is null and
+the lookup would read the guest's page 0. The golden master's sessions
+never get there: they decode into 8 bits only. The decoder fills the pixels
+with the fill of 16-bit pixels. With a palette given it calls the palette's
+method that does nothing, then destroys its own palette; the palette's
+construction is inside a `__try` whose handler (Steam 0x00681c7c, GOG
+0x00663aeb) destroys it, which the hand-written code registers in its frame
+but leaves out otherwise.
+
+`decode8` writes each byte with memset, and then, with a palette given,
+loads the file's 256 colours (its last 0x300 bytes, after the 0x0c that
+marks them) into it: entries `first` to `first + count - 1`, each as an
+RGBQUAD in a BITMAPINFO on its stack, whose index is the entry modulo 256
+as C computes it, so entries past 255 wrap around and negative ones are
+written before the table, as far as the saved registers (Steam's entries
+-27 to -29, GOG's -49 to -52), which the function then returns with. The
+palette's load reads the quads from `first` on, past the table where they
+wrap. The surface then takes the palette.
+
+### The dotted lines
+
+Each draws every other pixel of a horizontal or vertical line from its
+lower end, half the line's pixels rounded down (so an odd line's other end
+is left out), either way round (ordered by swapping the ends in their
+argument slots), clipped to the jgl surface's clip RECT. Nothing is drawn
+without a jgl surface, for a line across the RECT's other sides, for equal
+ends, or for a pixel address of null (a clipped end outside the surface). A
+line whose clipped ends are the same pixel counts 0 pixels down with a
+`dec; jnz` loop, which wraps its count around and writes on until it
+faults. The 16-bit lines take a pixel in the colour's low word when bit 31
+is set (`docs/re/jgl.md`, 2.4); otherwise its low byte is an index into the
+default palette's table of the surface's format, or nothing is drawn for a
+format other than RGB555 and RGB565. Without a default palette, the
+colour's low word is the pixel.
+
+### The releases
+
+Steam's functions keep every variable in their frames; GOG's keep them in
+registers, and write the pointer that the lines draw from into an argument
+slot (the hlines' y, the vlines' reserved local) and the vlines' pitch into
+x's slot. GOG's 8-bit decoder keeps the data and size past the prefix in
+their argument slots, as Steam's three do; GOG's front end and 16-bit
+decoder keep them in registers.

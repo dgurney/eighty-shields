@@ -305,7 +305,7 @@ import iced_x86 as ix
 
 from .. import overrides as overrides_toml
 from . import templates as T
-from . import dcl, files, flc, formats, heap
+from . import dcl, files, flc, formats, heap, pcx
 from . import text as text_files
 from .assumptions import Checker
 from .gen_forms import game_programs, game_release
@@ -3071,6 +3071,12 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         tests += text_files.text_tests(game, release, img, prepare, data_places, check_places, copies, relocated,
                                        gnames.globals, hand_written, guest, list(corpus),
                                        os.path.join(data_dir, "text"))
+    if names is None or set(names) & {"pcx", *pcx.NAMES}:
+        if data_dir is None:
+            raise ValueError("the pcx test needs a directory for its data")
+        tests += pcx.pcx_tests(game, gnames.entries, release, img, prog, prepare, data_places, check_places, copies,
+                               relocated, gnames.globals, hand_written, guest, list(corpus),
+                               os.path.join(data_dir, "pcx"))
     return tests, hand_written, named, overrides_toml.header(header, f"the tester's addresses, {release} release")
 
 

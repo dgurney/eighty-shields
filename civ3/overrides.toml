@@ -35,7 +35,8 @@
 #   test        the tester's dedicated test that runs it, instead of states
 #               of its args: "dcl" (tools/recomp/tests/dcl.py), "flc"
 #               (tools/recomp/tests/flc.py), "heap"
-#               (tools/recomp/tests/heap.py) or "text"
+#               (tools/recomp/tests/heap.py), "pcx"
+#               (tools/recomp/tests/pcx.py) or "text"
 #               (tools/recomp/tests/text.py); such an entry has no args,
 #               returns, globals, thread or precision
 #
@@ -365,6 +366,16 @@ str_txt = { steam = 0x0074cfc8, gog = 0x00730110, size = 5 }
 str_rt = { steam = 0x0068e928, gog = 0x00730134, size = 3 }
 str_hash = { steam = 0x0068e924, gog = 0x00730130, size = 2 }
 str_seeking_to = { steam = 0x0068e918, gog = 0x00730124, size = 11 }
+
+# The PCX decoders' (civ3/engine/pcx.cpp, docs/re/engine.md): the prefix
+# that the files may start with, a copy in each function; the default
+# palette that the 16-bit lines convert palette indices through; and the
+# screen's bits a pixel (0 for 8), which picks the decoder.
+pcx_magic = { steam = 0x0074ce34, gog = 0x0072fe70, size = 27 }
+pcx_magic16 = { steam = 0x007556b8, gog = 0x00738f34, size = 27 }
+pcx_magic8 = { steam = 0x007556d4, gog = 0x00738f18, size = 27 }
+default_palette = { steam = 0x00ccd70c, gog = 0x00caae68 }
+screen_bits = { steam = 0x00ceed38, gog = 0x00ccc9f4 }
 
 # The C runtime's end (civ3/crt/onexit.cpp, exit.cpp, message.cpp and
 # signal.cpp): the atexit table, a block in the heap, and its end; whether
@@ -2905,6 +2916,54 @@ gog = 0x00601d30
 test = "text"
 frame = true
 
+# The engine's PCX decoders (civ3/engine/pcx.cpp, docs/re/engine.md): the
+# front end that skips the files' prefix and picks a decoder, the decoders
+# into 16-bit and 8-bit surfaces, and the dotted lines on those surfaces.
+# They call jgl's surfaces and palettes, which the tester's pcx test makes
+# guest objects of, and run over every PCX of the installs.
+
+[pcx_decode]
+steam = 0x006157e0
+gog = 0x00600220
+test = "pcx"
+frame = true
+
+[pcx_decode16]
+steam = 0x006537c0
+gog = 0x0062fda0
+test = "pcx"
+frame = true
+
+[pcx_decode8]
+steam = 0x00653ce0
+gog = 0x0062fa80
+test = "pcx"
+frame = true
+
+[dotted_hline16]
+steam = 0x006531d0
+gog = 0x0062f6c0
+test = "pcx"
+frame = true
+
+[dotted_vline16]
+steam = 0x00653370
+gog = 0x0062f890
+test = "pcx"
+frame = true
+
+[dotted_hline8]
+steam = 0x00653570
+gog = 0x0062f410
+test = "pcx"
+frame = true
+
+[dotted_vline8]
+steam = 0x00653690
+gog = 0x0062f550
+test = "pcx"
+frame = true
+
 # Recompiled functions that hand-written ones call.
 
 # WinMain, the SEH handler of the runtime's __try blocks, and GOG's choice
@@ -2995,6 +3054,7 @@ steam = 0x006082d0
 recompiled = true
 
 [palette_destruct]
+steam = 0x0060f620
 gog = 0x005fbfe0
 recompiled = true
 
@@ -3033,4 +3093,92 @@ recompiled = true
 [debug_trace]
 steam = 0x0061e6c0
 gog = 0x005f98b0
+recompiled = true
+
+# The PCX decoders': the screen's bits a pixel (which reads screen_bits),
+# the surface's creation, the palette's copy (which does nothing), its load
+# of a BITMAPINFO's colours and the surface's taking of a palette, the fill
+# of 16-bit pixels, and the exception handler of the 16-bit decoder's local
+# palette; and Steam's methods of the surface and palette that GOG's
+# compiler inlined: the default palette (default_palette), the surface's
+# pixel format, clip RECT, pitch, pixels, pixel addresses and unlock, and
+# the palette's lookup tables.
+
+[screen_depth]
+steam = 0x00652f90
+gog = 0x0062f2e0
+recompiled = true
+
+[surface_create]
+steam = 0x006102c0
+gog = 0x005fc7b0
+recompiled = true
+
+[palette_assign]
+steam = 0x0060f650
+gog = 0x005fbff0
+recompiled = true
+
+[palette_set_quads]
+steam = 0x0060f820
+gog = 0x005fc0b0
+recompiled = true
+
+[surface_set_palette]
+steam = 0x00615340
+gog = 0x005fff10
+recompiled = true
+
+[fill16]
+steam = 0x0064fe70
+gog = 0x0062c770
+recompiled = true
+
+[pcx_decode16_unwind]
+steam = 0x00681c7c
+gog = 0x00663aeb
+recompiled = true
+
+[default_palette_get]
+steam = 0x00608070
+recompiled = true
+
+[surface_format]
+steam = 0x00609620
+recompiled = true
+
+[surface_clip]
+steam = 0x00653190
+recompiled = true
+
+[surface_pitch]
+steam = 0x00616920
+recompiled = true
+
+[surface_lock8]
+steam = 0x0061a090
+recompiled = true
+
+[surface_lock16]
+steam = 0x00588110
+recompiled = true
+
+[surface_unlock]
+steam = 0x006168e0
+recompiled = true
+
+[surface_pixel8]
+steam = 0x00652ef0
+recompiled = true
+
+[surface_pixel16]
+steam = 0x00653530
+recompiled = true
+
+[palette_lut555]
+steam = 0x00619d90
+recompiled = true
+
+[palette_lut565]
+steam = 0x00619dd0
 recompiled = true

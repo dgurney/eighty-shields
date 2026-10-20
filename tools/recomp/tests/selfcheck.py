@@ -448,6 +448,10 @@ def planted_files(*changes: tuple[str, str, int]) -> str:
     return planted_source(os.path.join("engine", "files.cpp"), *changes)
 
 
+def planted_pcx(*changes: tuple[str, str, int]) -> str:
+    return planted_source(os.path.join("engine", "pcx.cpp"), *changes)
+
+
 # Hand-written functions with a planted bug each (civ3/include/civ3/override.h).
 PLANTED_OVERRIDES = [
     ("strncpy", "pads one byte too few", """CIV3_CDECL(strncpy) {
@@ -1132,6 +1136,26 @@ CIV3_THISCALL(map_in_bounds, 2) {
     ("mapped_file_open", "opens for random access when asked for sequential", planted_files(
         ("c.eax = rd32(c, flags) | sequential_scan;", "c.eax = rd32(c, flags) | random_access;", 1),
         ("(c.esi ? sequential_scan : random_access)", "random_access", 1))),
+    # The PCX decoders' (the pcx test, with the edge cases and the lines),
+    # each in Steam's code and in GOG's.
+    ("pcx_decode8", "and pcx_decode16 take a run one pixel longer", planted_pcx(
+        ("wr8(c, at_count, b & PcxHeader::run_count);", "wr8(c, at_count, (b & PcxHeader::run_count) + 1);", 2),
+        ("c.eax = low8(c.eax, c.eax & PcxHeader::run_count);",
+         "c.eax = low8(c.eax, (c.eax & PcxHeader::run_count) + 1);", 1),
+        ("c.edx = low8(c.edx, c.edx & PcxHeader::run_count);",
+         "c.edx = low8(c.edx, (c.edx & PcxHeader::run_count) + 1);", 1))),
+    ("dotted_hline16", "pushes its unlock call's own address as its return address", planted_pcx(
+        ("self, {0x163, 0, 0x193}, true);", "self, {0x163, 0, 0x18e}, true);", 1),
+        ("unlock(c, surface, false, self + 0x1c1);", "unlock(c, surface, false, self + 0x1bc);", 1))),
+    ("pcx_decode8", "loads a negative palette entry at its low byte", planted_pcx(
+        ("if (static_cast<int32_t>(k) < 0) k = ((k - 1) | 0xFFFFFF00u) + 1;", "k &= 0xFF;", 1))),
+    ("pcx_decode16", "leaves the try level at 0 around the palette's destructor", planted_pcx(
+        ("wr32(c, try_level, 0xFFFFFFFFu);", "wr32(c, try_level, 0);", 2))),
+    ("dotted_hline16", "converts through the other format's table", planted_pcx(
+        ("const uint32_t table = c.edx ? civ3::call(c, civ3_palette_lut565, {}, self + ret[3])",
+         "const uint32_t table = !c.edx ? civ3::call(c, civ3_palette_lut565, {}, self + ret[3])", 1),
+        ("vcall(c, palette, jgl_palette::lut565, false, {}, self + ret[1]);",
+         "vcall(c, palette, jgl_palette::lut555, false, {}, self + ret[1]);", 1))),
     ("memmove", "copies forwards over a destination above its source", planted_crt(
         "string.cpp", ("\tstd::memmove(civ3::ptr(c, dst), civ3::ptr(c, src), n);\n",
                        "\tfor (uint32_t k = 0; k < n; ++k) rc::wr8(c.mem, dst + k, rc::rd8(c.mem, src + k));\n", 1))),
@@ -1174,6 +1198,7 @@ def check_override_bugs(b: Build) -> int:
     civ3/'s."""
     from .dcl import NAMES as DCL_NAMES
     from .flc import NAMES as FLC_NAMES
+    from .pcx import NAMES as PCX_NAMES
     from .text import NAMES as TEXT_NAMES
     from .gen_overrides import generate, resolve
 
@@ -1200,10 +1225,10 @@ def check_override_bugs(b: Build) -> int:
 
     def group(name: str) -> str:
         # The DCL's functions are tested together, by the dcl test, the FLC
-        # decoder's by the flc test, the heap's by the heap test and the text
-        # reader's by the text test.
+        # decoder's by the flc test, the heap's by the heap test, the PCX
+        # decoders' by the pcx test and the text reader's by the text test.
         return "dcl" if name in DCL_NAMES else "flc" if name in FLC_NAMES else "heap" if name in heap_names \
-            else "text" if name in TEXT_NAMES \
+            else "pcx" if name in PCX_NAMES else "text" if name in TEXT_NAMES \
             else f"override {name}"
 
     rounds: list[list[tuple[str, str, str]]] = []

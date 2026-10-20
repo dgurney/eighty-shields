@@ -608,6 +608,22 @@ streams over the in-memory file system, with every text file of both
 installs and their scenarios read whole and searched for its keys, and
 made-up files for the edge cases (`tools/recomp/tests/README.md`).
 
+The engine's PCX decoders (`civ3/engine/pcx.cpp`, `docs/re/engine.md`, "PCX
+images") decode the game's 8-bit PCX art into the engine's surfaces: the
+front end, which skips the files' optional prefix and picks a decoder, and
+the decoders into 8 and 16 bits, with the dotted lines that the engine
+draws on the same surfaces. They work on jgl's surfaces and palettes
+through their vtables and call the engine's small methods, recompiled in
+Steam and inlined in GOG, so they keep each release's frames like the FLC
+decoder. The 16-bit decoder's palette lookup is the original's, through a
+table that its own local palette never has, which would read the guest's
+page 0; the golden master's sessions decode into 8 bits only. Its test is
+the `overrides` suite's pcx test (`test = "pcx"`): a world of guest
+objects and stubs around the decoders, in which a driver decodes every PCX
+of both installs through the front end, into 8 bits or 16, and made-up,
+malformed and cut files, and draws lines around and across the clip RECT
+(`tools/recomp/tests/README.md`).
+
 The helpers that the compiler calls on its own (`civ3/crt/helpers.cpp`,
 `docs/re/crt.md`, "Compiler helpers") are the iterators that construct and
 destroy arrays of objects, the stack probe `_chkstk` and `_purecall`. The
