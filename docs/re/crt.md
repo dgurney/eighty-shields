@@ -16,9 +16,10 @@ end: `exit`, the atexit table and the runtime errors (`onexit.cpp`,
 `exit.cpp`, `message.cpp` and `signal.cpp`, issue #41); and the code
 pages, the wrappers of Windows' national language support and the
 environment setters (`mbctype.cpp`, `nls.cpp` and `environ.cpp`, issue
-#46). Everything is read from the code of both releases;
-the two have the same code for all of them (`recomp.match`), at other
-addresses, but for `cvtdate` (below).
+#46); and the heap (`heap.cpp`, issue #38). Everything is read from the
+code of both releases; the two have the same code for all of them
+(`recomp.match`), at other addresses, but for `cvtdate` and the heap
+(below).
 
 ## Addresses
 
@@ -841,7 +842,7 @@ call"), which ends the process; nothing calls it directly.
 | `_amsg_exit`, `fast_error_exit` | 0x0066b1b1, 0x0066b1d6 | 0x0064caf8, 0x0064cb1d |
 | `_FF_MSGBANNER`, `_NMSG_WRITE`, `__crtMessageBoxA` | 0x0067135d, 0x00671396, 0x006736e8 | 0x0065355d, 0x00653596, 0x00655638 |
 | `abort`, `raise`, `siglookup` | 0x00672094, 0x006738be, 0x00673a40 | 0x00653f81, 0x0065573e, 0x006558c0 |
-| `_msize` (recompiled) | 0x0066daf5 | 0x0064f6f0 |
+| `_msize` ("The heap") | 0x0066daf5 | 0x0064f6f0 |
 
 | Global | Steam | GOG |
 |---|---|---|
@@ -1055,3 +1056,140 @@ variables, comparing names with `_mbsnbicoll`.
 None of this runs in the game: `getenv` converts the wide environment only
 when there is no environ but a `_wenviron`, which only a program with a
 wide `main` has, and nothing calls `_putenv`.
+
+## The heap
+
+`operator new`, `operator delete`, `malloc`, `calloc`, `realloc`, `free`,
+`_msize` and what they share (`civ3/crt/heap.cpp`, issue #38). Everything
+the game allocates comes from here: `operator new` and `operator delete`
+have 584 and 941 direct call sites in Steam's code, `free` 339 and `malloc`
+95. Unlike the rest of the runtime, the releases' heaps differ: Steam's is
+MSVC 6's first, with one small-block heap; GOG's a later build's, which
+chooses among three heaps at startup.
+
+| Function | Steam | GOG |
+|---|---|---|
+| `operator delete` (`free(p)`) / `operator new` (`_nh_malloc(size, 1)`) | 0x006683d6 / 0x006683e1 | 0x00649a80 / 0x00649a8b |
+| `malloc` (`_nh_malloc(size, _newmode)`) / `_nh_malloc` | 0x0066885e / 0x00668870 | 0x00649fa7 / 0x00649fb9 |
+| `_heap_alloc` / `_callnewh` | 0x0066889c / 0x0066dada | 0x00649fe5 / 0x0064f6d5 |
+| `free`, `realloc`, `calloc`, `_msize` | 0x00668816, 0x00669e0b, 0x006718ac, 0x0066daf5 | 0x00649ebe, 0x0064b4fa, 0x00653832, 0x0064f6f0 |
+| `_heap_init` | 0x0066cec0 | 0x0064e3c5 |
+| `__sbh_heap_init` | 0x0066cf9b (no arguments) | 0x0064e422 (the threshold) |
+| `__sbh_find_block`, `__sbh_free_block`, `__sbh_alloc_block` | 0x0066cfd9, 0x0066d004, 0x0066d32f | 0x0064e46a, 0x0064e495, 0x0064e7be |
+| `__sbh_alloc_new_region`, `__sbh_alloc_new_group`, `__sbh_resize_block` | 0x0066d638, 0x0066d6e9, 0x0066d7e4 | GOG's, which never run (`realloc` calls its resize at 0x0064ec73) |
+| `__heap_select`, `_GetLinkerVersion` | none | 0x0064e27d, 0x0064e250 |
+| MSVC 5's small-block heap (`__old_sbh_*`) | none | 0x0064ef69 (its set-up) to 0x0064f635 |
+
+| Global | Steam | GOG |
+|---|---|---|
+| `_crtheap` (HeapCreate's), `_newmode`, `_pnhHeap` (the new handler) | 0x00cf3144, 0x00cf1ad8, 0x00cf1adc | 0x00cd0ae8, 0x00ccf480, 0x00ccf484 |
+| `__sbh_threshold` (0x3f8) | 0x00757014 | 0x00cd0ae4 (set by `__sbh_heap_init`) |
+| `__sbh_pHeaderList`, `__sbh_cntHeaderList`, `__sbh_sizeHeaderList` | 0x00cf3140, 0x00cf313c, 0x00cf312c | 0x00cd0ae0, 0x00cd0adc, 0x00cd0acc |
+| `__sbh_pHeaderScan`, `__sbh_pHeaderDefer`, `__sbh_indGroupDefer` | 0x00cf3134, 0x00cf3138, 0x00cf3130 | 0x00cd0ad4, 0x00cd0ad8, not read here |
+| `__active_heap` | none | 0x00cd0aec |
+| The scope tables of `free`, `_heap_alloc`, `realloc`, `_msize` and `calloc` (2 entries each) | none | 0x00672d08, 0x00672d20, 0x00672db0, 0x00672ee0, 0x00673330 |
+
+The issue's pairings are right: GOG's `realloc` (0x0064b4fa), `calloc`
+(0x00653832), `_heap_alloc` (0x00649fe5) and `_msize` (0x0064f6f0) are
+the functions their callers and their code say. `recomp.match` pairs Steam's
+`__sbh_heap_init` with GOG's 0x0064ef69, which is MSVC 5's heap's set-up;
+GOG's own is 0x0064e422. Of the issue's range for MSVC 5's heap,
+0x0064f636 on are `_mtinitlocks`, `_lock`, `_unlock`, `_callnewh` and
+`_msize`, and 0x00653954 is the `__finally` of `calloc`'s second `__try`.
+
+### The heap GOG chooses
+
+GOG's `_heap_init(mtflag)` creates the process heap, then stores
+`__heap_select`'s answer in `__active_heap`: 3 sets up MSVC 6's small-block
+heap (`__sbh_heap_init(0x3f8)`), 2 MSVC 5's, and anything else (1) uses the
+process heap alone. `__heap_select` asks GetVersionExA first and answers 1
+for Windows NT 5 or later (platform 2, major version 5 or more); only
+otherwise does it read `__MSVCRT_HEAP_SELECT` (`__GLOBAL_HEAP_SELECTED` or
+the program's path, then a number after a comma, with `strtol`) and at last
+the linker version (`_GetLinkerVersion`: 3 from 6 on, else 2). The HLE's
+GetVersionExA reports Windows XP (5.1, NT), so under the HLE GOG's runtime
+always takes the process heap: `free` is HeapFree's, `_heap_alloc`
+HeapAlloc's of the size rounded up to 16 (1 for 0), `realloc` HeapReAlloc's,
+`calloc` HeapAlloc's with HEAP_ZERO_MEMORY and `_msize` HeapSize's. Their
+small-block heaps' paths, under `__try` blocks that the process heap's
+path does not enter, never run, nor do the small-block heaps' functions,
+which nothing else reaches. The hand-written GOG functions keep the
+process heap's paths alone, with the frame each has (its `_except_handler3`
+registration and locals), and read `__active_heap` into eax where the
+originals do, as the imports they call next see eax. `_heap_init` traps if
+`__heap_select` ever answers otherwise. `__heap_select` stays recompiled.
+
+### Steam's small-block heap
+
+MSVC 6's `sbheap.c` (`civ3/include/civ3/crt/heap.h`): blocks of up to
+`__sbh_threshold` bytes (0x3f8; nothing changes it) come from it, larger
+ones and those it cannot give from the process heap, rounded up to 16 (1
+for 0). A block has a dword header with its size (the size asked for, a
+header and a trailer, rounded up to 16) plus 1 while it is in use, which its
+last dword repeats; a free block links into a free list.
+
+- A region is 1 MiB of address space (VirtualAlloc, MEM_RESERVE), 32 groups
+  of 32 KiB, committed one at a time. Its header (0x14 bytes, in the array
+  at `__sbh_pHeaderList`, which grows by 16 headers with HeapReAlloc) has a
+  bit for each free-list size that some group of it has a free block of
+  (`entry_hi`/`entry_lo`, size class 0 in bit 31 of the first, 63 in bit 0
+  of the second), a bit for each uncommitted group, the address space and
+  the region's bookkeeping (0x41c4 bytes, HeapAlloc'd zeroed): the group to
+  allocate from first, a byte count for each size of the groups that have
+  it, and each group's bits and 64 free lists. Size class i holds blocks of
+  16 * (i + 1) bytes, the last 0x400 and more. A list's head is taken for an
+  entry 4 bytes before it, so that the lists are rings through their heads.
+- A group, when committed, gets 8 free blocks of 0xff0 bytes in the last
+  list, one a page from 0xc into it, between dwords of -1 at 8 and 0xffc
+  that look like the ends of blocks in use, so that no block merges across
+  pages.
+- `__sbh_alloc_block(size)` takes the size with the header and the trailer
+  up to 16 bytes,
+  and looks for a region with a list large enough from `__sbh_pHeaderScan`
+  to the end and then from the start, then for one with an uncommitted
+  group, in the same order, and commits it (`__sbh_alloc_new_group`), or
+  reserves a new region (`__sbh_alloc_new_region`); 0 if that fails. In the
+  region it takes the group it used last if that has a list large enough,
+  else the first that does, and the first block of the smallest such list.
+  The block is that block's end: what is left of it stays free, in the
+  list of its new size.
+- `__sbh_free_block(header, block)` merges the block with the free blocks
+  before and after it into the list of the merged size. A group that has
+  no block in use any more is decommitted only when the next one empties
+  (`__sbh_pHeaderDefer` and `__sbh_indGroupDefer` remember it, and an
+  allocation from it forgets it), and a region whose groups are then all
+  decommitted is released and its header taken out of the array
+  (`memmove`).
+- `__sbh_resize_block` grows a block into the free block after it, or
+  shrinks it, freeing the rest; `realloc` does that for a small-block block
+  and a size up to the threshold, else moves the block to a new one from
+  `__sbh_alloc_block` or HeapAlloc (copying what the old one holds, its
+  size less the in-use bit, at most the new size) and frees it, and takes
+  any other block to HeapReAlloc. `_msize` of a small-block block is its
+  size less 9 (the header, the trailer and the in-use bit), up to 15 bytes
+  more than was
+  asked; `calloc` clears a small-block block with `memset`.
+
+Steam's `free`, `_heap_alloc`, `realloc`, `calloc` and `_msize` take the
+heap's lock (`_HEAP_LOCK`, 9) around the small-block heap. A failed
+allocation retries through `_callnewh` while the new handler (`_pnhHeap`)
+returns nonzero: `_nh_malloc`'s for `operator new` always and for `malloc`
+when `_newmode` is set, and `realloc`'s and `calloc`'s own loops when
+`_newmode` is set; nothing in the game sets either. `_nh_malloc` fails sizes
+above 0xFFFFFFE0 at once; `realloc` and `calloc` give them to the new
+handler too.
+
+### Frames and registers
+
+The hand-written functions keep the originals' frames and registers
+(`docs/ARCHITECTURE.md`, "Hand-written functions"): Steam's small-block
+heap's functions are register-for-register ports, as what each path leaves
+in ecx and edx, in the locals and in the argument slots it uses as
+variables is what game code can see. The originals keep the header in
+`__sbh_alloc_block`'s size slot, the region's list count's old byte in the
+top byte of an argument slot (`__sbh_free_block`'s block slot,
+`__sbh_resize_block`'s size or block slot), `realloc` the header in its
+size slot, GOG's `calloc` the product and the rounded size in its size
+slot; and they clamp a list's index with `push 3Fh; pop r`, which leaves
+0x3f below esp. eax at each import call is what the original has there
+(the stubs of the tester push it).

@@ -52,8 +52,8 @@ uint32_t jgl_sprite_of(const rc::Cpu& c, uint32_t sprite) { return civ3::Sprite(
 CIV3_RECOMPILED(flc_player_construct);
 CIV3_RECOMPILED(flc_player_attach);
 CIV3_RECOMPILED(sprite_copy);
-CIV3_RECOMPILED(operator_new);
-CIV3_RECOMPILED(operator_delete);
+CIV3_HAND_WRITTEN(operator_new);
+CIV3_HAND_WRITTEN(operator_delete);
 CIV3_RECOMPILED(mapped_file_construct);
 CIV3_RECOMPILED(mapped_file_open);
 CIV3_RECOMPILED(palette_construct);

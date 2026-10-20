@@ -291,7 +291,7 @@ import iced_x86 as ix
 
 from .. import overrides as overrides_toml
 from . import templates as T
-from . import dcl, files, flc
+from . import dcl, files, flc, heap
 from .assumptions import Checker
 from .gen_forms import game_programs, game_release
 from .gen_funcs import copy_snippet, function_info, globals_init, label, targets
@@ -907,6 +907,9 @@ MESSAGE_MODULE = Guest(3, RESULT + ("test eax, eax", "jz 6f", "and eax, 3", "cmp
 TEST_IMPORT_STUBS = {
     # The FLC decoder's test (flc.py) sizes its file in its world.
     "flc": {"GetFileSize": Guest(2, flc.GET_FILE_SIZE)},
+    # The heap's test (heap.py) has a process heap and address space of its
+    # own.
+    "heap": heap.import_stubs(),
     "_lock": {"EnterCriticalSection": lock_race},
     # The environment setters convert the wide environment's strings, which
     # their states have (wenviron), to blocks they then read.
@@ -2800,6 +2803,10 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     by_entry = {va: ov for t in (game, test_only) for va, ov in t.items()}
     noreturn = {va for va, ov in by_entry.items() if ov.noreturn}
     gnames = game_names(release, img)
+    # The flc test's world stubs operator new and delete, whose stubs keep
+    # O_<entry>: where another test copies one of them as a root (the heap
+    # test), its copy is P_<entry>, as a stubbed function's is.
+    world_stubbed = {gnames.entries[n] for n in flc.stubs(release) if n in gnames.entries}
     relocated = Relocation(img, {a: gnames.sizes.get(n, 4) for n, a in gnames.globals.items()})
     globals_at = {n: relocated(a) for n, a in gnames.globals.items()}
     # The hand-written functions' return addresses are the game's: the tests
@@ -2848,13 +2855,17 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                                    + (f" ({info[5]})" if info else ""))
             # The stub has the label O_<entry>; a stubbed function's own copy
             # P_<entry>, under its entry's key negated.
-            key = -f if f in stubs else f
+            key = -f if f in stubs or f in roots and f in world_stubbed else f
             if key not in copies:
-                copies[key] = copy_snippet(EXE, f, info, prefix="P" if f in stubs else "O", callees="O")
-                if f in recompiled and f not in stubs:
+                copies[key] = copy_snippet(EXE, f, info, prefix="P" if key < 0 else "O", callees="O")
+                if f in recompiled and key > 0:
                     named[copies[key].name] = f"civ3_{recompiled[f].name}"
+        # Where the copies call a root that the other tests stub (realloc's
+        # malloc and free), they reach its stub, as hand-written code does:
+        # in the tester the stubs take the names civ3_<name>.
+        reached = {t for f in copied for t in targets(prog.functions[f])}
         for f in closure:
-            if f in stubbed and f not in copies:
+            if (f in stubbed or f in stubs and f in reached) and f not in copies:
                 name = label(EXE, f, "O")
                 tag, g = own[f] if f in own else (stubs[f], GAME_STUBS[stubs[f]])
                 copies[f] = guest_snippet(name, g, tag=tag)
@@ -2966,9 +2977,9 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                              "for the x87, which its code does not use")
         opts = OPT_FUNC | OPT_NO_DEMAND | (OPT_X87 | OPT_NAN_ANY | OPT_FP_FILL if has_x87 else 0)
         # A test for each precision control, from the same states otherwise.
+        original = copies[-va if va in stubs else va]
         for (who, target, extra), bits in [(t, p) for t in ((f"civ3_{ov.name}", own, [own] + deps),
-                                                            ("recompiled", copies[-va if va in stubs else va],
-                                                             deps))
+                                                            ("recompiled", original, deps))
                                            for p in ov.precision]:
             ret = f"R_{target.name}" + (f"_{bits}" if len(ov.precision) > 1 else "")
             snip = Snippet(["popfd"] + T.save_esp(True) + [f"call {target.name}", f"{ret}:"] + T.restore_esp(True)
@@ -2996,6 +3007,10 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         tests += dcl.dcl_tests(game, img, gnames.globals, {n: gnames.sizes.get(n, 4) for n in gnames.globals},
                                prepare, data_places, check_places, copies, relocated, hand_written, list(corpus),
                                os.path.join(data_dir, "dcl"))
+    heap_names = {ov.name for ov in game.values() if ov.test == "heap"}
+    if names is None or set(names) & {"heap", *heap_names}:
+        tests += heap.heap_tests(game, release, gnames.globals, prepare, data_places, check_places, copies,
+                                 relocated, hand_written, guest)
     if names is None or set(names) & {"flc", *flc.NAMES}:
         if data_dir is None:
             raise ValueError("the flc test needs a directory for its data")

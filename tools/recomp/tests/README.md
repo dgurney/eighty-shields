@@ -218,10 +218,19 @@ iterator that pops no arguments, a stack probe that returns with esp four
 bytes too high,
 an atexit table whose last function is not called, one grown by
 one entry rather than 4, a program name of 60 bytes kept whole in a runtime
-error's message, a SIGFPE raised without its FPE code,
-and in the test-only overrides a callback called with another argument or
-twice, a virtual method called with another `this`, a COM method with its
-arguments swapped and another global read) while their recompiled
+error's message, a SIGFPE raised without its FPE code, a new handler
+passed another size, a `_nh_malloc` that gives up after the new handler
+freed something, an `operator new` without the new handler, a free that
+never merges with the free block before it (GOG's: that frees nothing), a
+realloc that grows into a block in use (GOG's: that leaves the size
+unrounded), a calloc whose memory is not zeroed, an `_msize` that passes
+HeapSize a flag, a `_heap_init` that destroys another heap (GOG's: that
+keeps another choice), a small-block heap that rounds a size of 16n + 9 a
+block up, forgets which group it defers or pushes another return address
+(the heap's, with the heap test),
+and in the test-only overrides a virtual method called twice or with
+another `this`, a COM method with its arguments swapped and another global
+read) while their recompiled
 originals pass, and the
 static checks below on small programs with known answers. The planted-bug
 check needs the game, from `CIV3_DIR` or `game_steam/`.
@@ -384,8 +393,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   stop there as those of a return, as do those of ExitProcess and of
   TerminateProcess of the current process);
   hand-written code that calls one of those calls its stub. Those that are
-  hand-written (`_amsg_exit` and the three that end the process) are copied
-  for their own tests: the tester builds `civ3/` with weak definitions, so
+  hand-written (`_amsg_exit`, the three that end the process and the
+  allocator's, which the heap test runs) are copied for their own tests,
+  where other copies that call one reach its stub, as hand-written code
+  does: the tester builds `civ3/` with weak definitions, so
   that the stubs take their names (`civ3_<name>`) for the other functions'
   tests, and each hand-written function's tests call it as
   `civ3_tested_<name>`, an entry that `override.h`'s macros add for the
@@ -583,11 +594,45 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   Their states set GOG's SSE2 flag, as every run of the game does
   (`docs/re/gog.md`, 3.3).
 
+  The C runtime's heap (`civ3/crt/heap.cpp`, `docs/re/crt.md`, "The heap";
+  `test = "heap"`) has a test of its own too (`heap.py`): the heap keeps its
+  state from call to call, which random states of one call's arguments
+  would not make. Each state is a script of calls that a driver runs from
+  `_heap_init` on: malloc, operator new, `_nh_malloc`, calloc, realloc,
+  free, operator delete and `_msize`, mostly on the blocks earlier calls
+  returned (a block free or delete used up, or realloc moved, is null
+  afterwards), with sizes around the small-block heap's threshold and the
+  16-byte rounding, frees in every order, reallocs that grow in place and
+  move, zero sizes, null blocks, sizes near 0xFFFFFFE0 and products that
+  wrap, and writes of `_newmode`, the stubs' failures and the new handler's
+  answers between them. The world is in the BIG region: a process heap and
+  an address space for VirtualAlloc, whose stubs (HeapCreate, HeapAlloc,
+  HeapReAlloc, HeapFree, HeapSize, HeapDestroy, VirtualAlloc and
+  VirtualFree, `heap.import_stubs`) carve blocks one after another, move a
+  block that grows, reserve 64 KiB aligned and give zeroed pages on commit;
+  the allocations among their calls fail where the state's 64-bit mask has
+  the bit of their count. The new handler is a guest function that says it
+  freed something as many times as the state says. Some scripts fill more
+  than one of Steam's 1 MiB regions and free them, so that groups are
+  decommitted and regions released, and some make the array of region
+  headers look full, so that it grows. After each call the driver notes its
+  index, eax, ecx, edx and a hash of the heap's bookkeeping (the stubs'
+  state, and Steam's small-block heap's globals, region headers and the
+  bookkeeping of the region and group it allocated from last) in the call
+  log, and the last 63 calls run on stacks of their own in BIG, whose frames
+  are compared with return addresses as the game's (`dead`), so that what
+  each call leaves below its stack is compared too. realloc's calls of
+  malloc and free and operator delete's of free reach `GAME_STUBS`' stubs,
+  as everywhere in the tester (they take those functions' names), so the
+  scripts free blocks with free. GOG's states never reach its small-block
+  heaps: GetVersionExA's stub reports Windows XP, as the HLE's does, and
+  `__heap_select` chooses the process heap.
+
   The test-only overrides of `tests/overrides/overrides.toml`, with sources
   beside it, are tested the same way but built into the tester only: small
   game functions that use parts of the mechanism no hand-written game
-  function uses yet (a global holding a callback, a COM call through a
-  global's vtable, a thiscall virtual call). A function with a hand-written game override has no
+  function uses yet (a COM call through a global's vtable, a thiscall
+  virtual call). A function with a hand-written game override has no
   test-only one; the suite refuses one in both lists.
 
 ## Unit tests

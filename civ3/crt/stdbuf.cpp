@@ -14,8 +14,8 @@
 
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(malloc);
-CIV3_RECOMPILED(free);
+CIV3_HAND_WRITTEN(malloc);
+CIV3_HAND_WRITTEN(free);
 CIV3_HAND_WRITTEN(_read);
 CIV3_HAND_WRITTEN(_write);
 CIV3_HAND_WRITTEN(_lseek);

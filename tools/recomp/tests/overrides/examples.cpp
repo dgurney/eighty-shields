@@ -4,13 +4,6 @@
 
 #include "civ3/override.h"
 
-// The new handler gets the size that failed to allocate; a nonzero result
-// means it freed memory and the allocation is retried.
-CIV3_CDECL(_callnewh) {
-	const uint32_t handler = rc::rd32(c.mem, civ3::globals::_pnhHeap);
-	return handler && civ3::call_indirect(c, handler, {A(0)}) ? 1 : 0;
-}
-
 namespace {
 
 constexpr uint32_t cancel_async_operation = 0x14; // IDirectPlay8Peer's vtable

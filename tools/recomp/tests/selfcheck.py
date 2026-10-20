@@ -437,6 +437,13 @@ def planted_dataio(*changes: tuple[str, str, int]) -> str:
     return planted_source(os.path.join("engine", "dataio.cpp"), *changes)
 
 
+def planted_heap(*changes: tuple[str, str, int]) -> str:
+    # Its definitions are weak, as civ3/'s are: the stubs of malloc and free
+    # (gen_overrides.STUBS), which realloc and operator delete call, take
+    # their names.
+    return "#define CIV3_DEFINE __attribute__((weak))\n" + planted_source(os.path.join("crt", "heap.cpp"), *changes)
+
+
 # Hand-written functions with a planted bug each (civ3/include/civ3/override.h).
 PLANTED_OVERRIDES = [
     ("strncpy", "pads one byte too few", """CIV3_CDECL(strncpy) {
@@ -847,11 +854,36 @@ CIV3_CDECL(is_single_player) {
 }"""),
     ("is_single_player", "pushes the address of its call as the return address", planted_source(
         os.path.join("net", "multiplayer.cpp"), ("civ3::entries::is_single_player + 0x5", "civ3::entries::is_single_player", 1))),
+    # The heap's (the heap test), each in Steam's code and in GOG's where
+    # both have the function.
+    ("_callnewh", "passes the handler another size", planted_heap(
+        ("{A(0)}, civ3::entries::_callnewh + 0xf", "{A(0) + 1}, civ3::entries::_callnewh + 0xf", 1))),
+    ("_nh_malloc", "gives up after the new handler freed something", planted_heap(
+        ("self + 0x24);\n\t\tciv3::pop_ecx(c);\n\t\tif (!c.eax) return 0;",
+         "self + 0x24);\n\t\tciv3::pop_ecx(c);\n\t\treturn 0;", 1))),
+    ("operator_new", "asks for no new handler", planted_heap(
+        ("{A(0), 1}, civ3::entries::operator_new", "{A(0), 0}, civ3::entries::operator_new", 1))),
+    ("free", "never merges with a free block before it, or (GOG's) frees nothing", planted_heap(
+        ("c.ecx = rd(c, prev_size) & 1;", "c.ecx = 1;", 1),
+        ("\tif (c.esi) {\n\t\tc.eax = rd(c, g::__active_heap);",
+         "\tif (!c.esi) {\n\t\tc.eax = rd(c, g::__active_heap);", 1))),
+    ("realloc", "grows into a block in use, or (GOG's) leaves the size unrounded", planted_heap(
+        ("if (c.ebx & 1) {", "if (c.ebx & 2) {", 1),
+        ("{rd(c, g::_crtheap), c.edi, c.ebx, c.esi}", "{rd(c, g::_crtheap), c.edi, c.ebx, rd(c, c.ebp + 0xc)}", 1))),
+    ("calloc", "asks for memory that is not zeroed", planted_heap(
+        ("heap_zero_memory, c.esi},", "0, c.esi},", 2), ("{c.edi, 0, c.ebx}", "{c.edi, 0, c.ebx - 1}", 1))),
+    ("_msize", "passes HeapSize a flag", planted_heap(
+        ("HeapSize, {rd(c, g::_crtheap), 0,", "HeapSize, {rd(c, g::_crtheap), 1,", 2))),
+    ("_heap_init", "destroys another heap, or (GOG's) keeps another choice", planted_heap(
+        ("HeapDestroy, {rd(c, g::_crtheap)}", "HeapDestroy, {0}", 1),
+        ("wr(c, g::__active_heap, c.eax);", "wr(c, g::__active_heap, 3);", 1))),
+    ("__sbh_alloc_block", "rounds a size of 16n + 9 one block up", planted_heap(
+        ("(c.eax + 0x17) & ~0xfu", "(c.eax + 0x18) & ~0xfu", 1))),
+    ("__sbh_free_block", "forgets which group it defers", planted_heap(
+        ("wr(c, g::__sbh_indGroupDefer, c.esi);", "", 1))),
+    ("__sbh_alloc_new_group", "pushes another return address", planted_heap(
+        ("self + 0x57", "self + 0x52", 1))),
     # The test-only ones (tests/overrides), which the call log catches.
-    ("_callnewh", "passes the handler another size", """CIV3_CDECL(_callnewh) {
-	const uint32_t handler = rc::rd32(c.mem, civ3::globals::_pnhHeap);
-	return handler && civ3::call_indirect(c, handler, {A(0) + 1}) ? 1 : 0;
-}"""),
     ("virtual_c8_is_10", "calls the method twice", """CIV3_CDECL(virtual_c8_is_10) {
 	const uint32_t r = civ3::call_virtual(c, c.ecx, 0xC8);
 	civ3::call_virtual(c, c.ecx, 0xC8);
@@ -1110,10 +1142,13 @@ def check_override_bugs(b: Build) -> int:
                                                       names=sorted({n for n, _, _ in planted_bugs}),
                                                       data_dir=b.dir)
 
+    heap_names = {ov.name for ov in overrides_toml.load(TOML, b.release).values() if ov.test == "heap"}
+
     def group(name: str) -> str:
-        # The DCL's functions are tested together, by the dcl test, and the
-        # FLC decoder's by the flc test.
-        return "dcl" if name in DCL_NAMES else "flc" if name in FLC_NAMES else f"override {name}"
+        # The DCL's functions are tested together, by the dcl test, the FLC
+        # decoder's by the flc test and the heap's by the heap test.
+        return "dcl" if name in DCL_NAMES else "flc" if name in FLC_NAMES else "heap" if name in heap_names \
+            else f"override {name}"
 
     rounds: list[list[tuple[str, str, str]]] = []
 

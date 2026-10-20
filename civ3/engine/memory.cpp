@@ -14,7 +14,7 @@
 
 #include <cstring>
 
-CIV3_RECOMPILED(malloc);
+CIV3_HAND_WRITTEN(malloc);
 CIV3_RECOMPILED(append_newline);
 CIV3_HAND_WRITTEN(exit);
 CIV3_HAND_WRITTEN(arena_alloc);
@@ -57,8 +57,8 @@ void note_moved(const civ3::Arena& arena, uint32_t buffer, uint32_t grown) {
 
 #ifdef CIV3_RELEASE_STEAM
 
-CIV3_RECOMPILED(free);
-CIV3_RECOMPILED(realloc);
+CIV3_HAND_WRITTEN(free);
+CIV3_HAND_WRITTEN(realloc);
 CIV3_RECOMPILED(temp_str_clear);
 CIV3_RECOMPILED(temp_str_append);
 CIV3_RECOMPILED(temp_str_append_int);
@@ -217,7 +217,7 @@ CIV3_CDECL(arena_new) {
 
 #else
 
-CIV3_RECOMPILED(realloc);
+CIV3_HAND_WRITTEN(realloc);
 CIV3_HAND_WRITTEN(_itoa);
 
 namespace {

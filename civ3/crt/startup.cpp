@@ -9,9 +9,9 @@
 
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(malloc);
-CIV3_RECOMPILED(calloc);
-CIV3_RECOMPILED(_heap_init);
+CIV3_HAND_WRITTEN(malloc);
+CIV3_HAND_WRITTEN(calloc);
+CIV3_HAND_WRITTEN(_heap_init);
 CIV3_RECOMPILED(WinMain);
 CIV3_HAND_WRITTEN(_amsg_exit);
 CIV3_HAND_WRITTEN(_initterm);

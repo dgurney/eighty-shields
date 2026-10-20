@@ -18,10 +18,10 @@
 #include "civ3/override.h"
 #include "civ3/view.h"
 
-CIV3_RECOMPILED(malloc);
-CIV3_RECOMPILED(free);
-CIV3_RECOMPILED(realloc);
-CIV3_RECOMPILED(_msize);
+CIV3_HAND_WRITTEN(malloc);
+CIV3_HAND_WRITTEN(free);
+CIV3_HAND_WRITTEN(realloc);
+CIV3_HAND_WRITTEN(_msize);
 CIV3_HAND_WRITTEN(_lock);
 CIV3_HAND_WRITTEN(_unlock);
 CIV3_HAND_WRITTEN(_amsg_exit);

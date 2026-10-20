@@ -33,8 +33,9 @@
 #               recompiler does not take the code after a call to it for the
 #               caller's when it checks a hand-written caller
 #   test        the tester's dedicated test that runs it, instead of states
-#               of its args: "dcl" (tools/recomp/tests/dcl.py) or "flc"
-#               (tools/recomp/tests/flc.py); such an entry has no args,
+#               of its args: "dcl" (tools/recomp/tests/dcl.py), "flc"
+#               (tools/recomp/tests/flc.py) or "heap"
+#               (tools/recomp/tests/heap.py); such an entry has no args,
 #               returns, globals, thread or precision
 #
 # Addresses are the entries Ghidra names in tools/recomp/data/<release>/.
@@ -362,6 +363,33 @@ str_out_of_sync = { steam = 0x0074695c, gog = 0x00729964, size = 33 }
 str_system_error = { steam = 0x00746980, gog = 0x00729988, size = 34 }
 str_dataio_error = { steam = 0x00746924, gog = 0x0072992c, size = 13 }
 
+# The heap's (civ3/crt/heap.cpp, docs/re/crt.md, "The heap"): the process
+# heap's handle (_crtheap), whether malloc goes to the new handler
+# (_newmode) and the new handler (_pnhHeap). Steam's small-block heap
+# (civ3/include/civ3/crt/heap.h): the largest block it serves
+# (__sbh_threshold, 0x3f8), the array of its regions' headers, their
+# number and how many it has room for, the header of the region allocated
+# from last, and the group to decommit when the next one empties (its
+# header, null for none, and its index). GOG's heap that __heap_select
+# chose (__active_heap: 1 the process heap, 2 MSVC 5's small-block heap, 3
+# MSVC 6's), and the scope tables of the __try blocks of its functions.
+_crtheap = { steam = 0x00cf3144, gog = 0x00cd0ae8 }
+_newmode = { steam = 0x00cf1ad8, gog = 0x00ccf480 }
+_pnhHeap = { steam = 0x00cf1adc, gog = 0x00ccf484 }
+__sbh_threshold = { steam = 0x00757014 }
+__sbh_pHeaderList = { steam = 0x00cf3140 }
+__sbh_cntHeaderList = { steam = 0x00cf313c }
+__sbh_sizeHeaderList = { steam = 0x00cf312c }
+__sbh_pHeaderScan = { steam = 0x00cf3134 }
+__sbh_pHeaderDefer = { steam = 0x00cf3138 }
+__sbh_indGroupDefer = { steam = 0x00cf3130 }
+__active_heap = { gog = 0x00cd0aec }
+free_scopetable = { gog = 0x00672d08, size = 0x18 }
+heap_alloc_scopetable = { gog = 0x00672d20, size = 0x18 }
+realloc_scopetable = { gog = 0x00672db0, size = 0x18 }
+msize_scopetable = { gog = 0x00672ee0, size = 0x18 }
+calloc_scopetable = { gog = 0x00673330, size = 0x18 }
+
 [imports]
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
             "GetEnvironmentStrings", "GetEnvironmentStringsW", "GetLastError", "GetModuleFileNameA",
@@ -376,7 +404,9 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "GetTimeZoneInformation", "GetFileSize", "ExitProcess", "TerminateProcess", "GetCurrentProcess",
             "LoadLibraryA", "DeleteCriticalSection", "GetACP", "GetOEMCP",
             "GetCPInfo", "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "CompareStringA",
-            "CompareStringW", "MultiByteToWideChar", "SetEnvironmentVariableA", "OutputDebugStringA"]
+            "CompareStringW", "MultiByteToWideChar", "SetEnvironmentVariableA", "OutputDebugStringA",
+            "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize", "VirtualAlloc",
+            "VirtualFree"]
 user32 = ["MessageBoxA"]
 winmm = ["mmioStringToFOURCCA"]
 
@@ -2189,6 +2219,111 @@ gog = 0x005f9870
 test = "flc"
 frame = true
 
+# The heap (civ3/crt/heap.cpp, docs/re/crt.md, "The heap"): operator new
+# and delete, malloc and the rest, and Steam's small-block heap, which GOG's
+# runtime has too but never uses (it chooses the process heap). The heap's
+# test runs them (tools/recomp/tests/heap.py).
+[operator_new]
+steam = 0x006683e1
+gog = 0x00649a8b
+test = "heap"
+frame = true
+
+[operator_delete]
+steam = 0x006683d6
+gog = 0x00649a80
+test = "heap"
+frame = true
+
+[malloc]
+steam = 0x0066885e
+gog = 0x00649fa7
+test = "heap"
+frame = true
+
+[_nh_malloc]
+steam = 0x00668870
+gog = 0x00649fb9
+test = "heap"
+frame = true
+
+[_heap_alloc]
+steam = 0x0066889c
+gog = 0x00649fe5
+test = "heap"
+frame = true
+
+[_callnewh]
+steam = 0x0066dada
+gog = 0x0064f6d5
+test = "heap"
+frame = true
+
+[free]
+steam = 0x00668816
+gog = 0x00649ebe
+test = "heap"
+frame = true
+
+[realloc]
+steam = 0x00669e0b
+gog = 0x0064b4fa
+test = "heap"
+frame = true
+
+[calloc]
+steam = 0x006718ac
+gog = 0x00653832
+test = "heap"
+frame = true
+
+[_msize]
+steam = 0x0066daf5
+gog = 0x0064f6f0
+test = "heap"
+frame = true
+
+[_heap_init]
+steam = 0x0066cec0
+gog = 0x0064e3c5
+test = "heap"
+frame = true
+
+[__sbh_heap_init]
+steam = 0x0066cf9b
+test = "heap"
+frame = true
+
+[__sbh_find_block]
+steam = 0x0066cfd9
+test = "heap"
+frame = true
+
+[__sbh_free_block]
+steam = 0x0066d004
+test = "heap"
+frame = true
+
+[__sbh_alloc_block]
+steam = 0x0066d32f
+test = "heap"
+frame = true
+
+[__sbh_alloc_new_region]
+steam = 0x0066d638
+test = "heap"
+frame = true
+
+[__sbh_alloc_new_group]
+steam = 0x0066d6e9
+test = "heap"
+frame = true
+
+[__sbh_resize_block]
+steam = 0x0066d7e4
+test = "heap"
+frame = true
+
 # Recompiled functions that hand-written ones call.
 
 # The conversion functions of printf and scanf, which _fpmath installs.
@@ -2197,32 +2332,10 @@ steam = 0x006687de
 gog = 0x00649e86
 recompiled = true
 
-# The C runtime's allocator, and the size of a block (_msize), which
-# _onexit grows the atexit table by.
-[calloc]
-steam = 0x006718ac
-gog = 0x00653832
-recompiled = true
-
-[malloc]
-steam = 0x0066885e
-gog = 0x00649fa7
-recompiled = true
-
-[free]
-steam = 0x00668816
-gog = 0x00649ebe
-recompiled = true
-
-[_msize]
-steam = 0x0066daf5
-gog = 0x0064f6f0
-recompiled = true
-
-# The heap, WinMain, and the SEH handler of the runtime's __try blocks.
-[_heap_init]
-steam = 0x0066cec0
-gog = 0x0064e3c5
+# WinMain, the SEH handler of the runtime's __try blocks, and GOG's choice
+# of its heap at startup (civ3/crt/heap.cpp).
+[__heap_select]
+gog = 0x0064e27d
 recompiled = true
 
 [WinMain]
@@ -2238,11 +2351,6 @@ recompiled = true
 [xtoa]
 steam = 0x0066b004
 gog = 0x0064c94b
-recompiled = true
-
-[realloc]
-steam = 0x00669e0b
-gog = 0x0064b4fa
 recompiled = true
 
 # DataIO's message formats with sprintf.
@@ -2293,16 +2401,6 @@ recompiled = true
 [sprite_copy]
 steam = 0x00609210
 gog = 0x005f8af0
-recompiled = true
-
-[operator_new]
-steam = 0x006683e1
-gog = 0x00649a8b
-recompiled = true
-
-[operator_delete]
-steam = 0x006683d6
-gog = 0x00649a80
 recompiled = true
 
 [mapped_file_construct]

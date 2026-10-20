@@ -16,8 +16,8 @@
 #include "civ3/override.h"
 #include "civ3/view.h"
 
-CIV3_RECOMPILED(malloc);
-CIV3_RECOMPILED(free);
+CIV3_HAND_WRITTEN(malloc);
+CIV3_HAND_WRITTEN(free);
 CIV3_HAND_WRITTEN(strcpy);
 CIV3_HAND_WRITTEN(atol);
 CIV3_HAND_WRITTEN(_mbsnbicoll);

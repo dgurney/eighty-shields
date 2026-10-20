@@ -16,7 +16,7 @@
 
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(malloc);
+CIV3_HAND_WRITTEN(malloc);
 CIV3_HAND_WRITTEN(_getptd);
 CIV3_HAND_WRITTEN(_lock);
 CIV3_HAND_WRITTEN(_unlock);

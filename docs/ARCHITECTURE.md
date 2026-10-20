@@ -660,6 +660,25 @@ with and without a block, and records of their FOURCC or another, shorter,
 longer and overlapping the block; the tester stubs `sprintf`, whose call the
 call log keeps.
 
+The C runtime's heap (`civ3/crt/heap.cpp`, `docs/re/crt.md`, "The heap"):
+`operator new` and `delete`, `malloc`, `calloc`, `realloc`, `free` and
+`_msize`, through which everything the game allocates goes. The golden
+master hashes guest memory, and the game may read what a reused block still
+holds, so the heap keeps the original's algorithms and its bookkeeping in
+guest memory, where every block lands where it lands in the original:
+Steam's small-block heap, of regions reserved and groups committed with
+VirtualAlloc, with typed views of its region headers, regions, groups and
+blocks (`civ3/include/civ3/crt/heap.h`), and blocks above its threshold
+from the process heap, which the HLE's HeapAlloc serves. GOG's runtime
+chooses its heap at startup by the Windows version, and the HLE's Windows
+XP gets the process heap alone: its small-block heaps never run, and the
+hand-written functions keep only the process heap's paths, with a trap in
+`_heap_init` should that choice ever change. The functions keep the
+originals' frames and registers. Their test is the `overrides` suite's
+heap test (`test = "heap"`): random and made-up sequences of calls over a
+heap of its own, with stubs of the heap's imports, compared after every
+call (`tools/recomp/tests/README.md`).
+
 ### Typed views of game structures
 
 Game code works with structures: the map, cities, units, the rules data. Hand-written
