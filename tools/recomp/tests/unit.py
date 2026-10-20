@@ -649,6 +649,43 @@ class OverridesList(unittest.TestCase):
         with self.assertRaisesRegex(RecompileError, "frame = 1, not true or false"):
             self.load("[f]\nsteam = 0x401000\nframe = 1\n")
 
+    def test_keeps(self):
+        text = ('[f]\nsteam = 0x401000\ngog = 0x402000\nkeeps.frame = [[-4, 4]]\nkeeps.registers = ["ch"]\n'
+                'keeps.gog = { frame = [[-8, 2]] }\n')
+        steam, gog = self.load(text)[0x401000], self.load(text, "gog")[0x402000]
+        self.assertEqual((steam.keeps_frame, steam.keeps_registers), (((-4, 4),), ("ch",)))
+        self.assertEqual((gog.keeps_frame, gog.keeps_registers), (((-8, 2),), ()))
+        for keeps, error in [("{ frame = [[-4, 0]] }", "not a list of"),
+                             ("{ frame = [[-4]] }", "not a list of"),
+                             ('{ registers = ["eax"] }', "not parts of ecx and edx"),
+                             ('{ registers = ["cx[0:3]"] }', "not parts of ecx and edx"),
+                             ("{ stack = [] }", "not a table of frame and registers"),
+                             ("{ gog = { steam = {} } }", "keeps.gog = .* not a table")]:
+            with self.subTest(keeps), self.assertRaisesRegex(RecompileError, error):
+                self.load(f"[f]\nsteam = 0x401000\nkeeps = {keeps}\n")
+        with self.assertRaisesRegex(RecompileError, "frame = true keeps all of it"):
+            self.load("[f]\nsteam = 0x401000\nframe = true\nkeeps = { frame = [[-4, 4]] }\n")
+        # The shared table is checked where a release has its own, and is
+        # refused where both have.
+        with self.assertRaisesRegex(RecompileError, "keeps frame"):
+            self.load("[f]\nsteam = 0x401000\nkeeps = { frame = [[-4, 0]], steam = {} }\n")
+        with self.assertRaisesRegex(RecompileError, "leave its shared ones unused"):
+            self.load("[f]\nsteam = 0x401000\nkeeps = { frame = [[-4, 4]], steam = {}, gog = {} }\n")
+        with self.assertRaisesRegex(RecompileError, "needs frame = true"):
+            self.load('[f]\nsteam = 0x401000\ntest = "dcl"\n')
+
+    def test_check_keeps(self):
+        from .gen_overrides import check_keeps
+        ov = Override("f", 0x401000, (), "eax", keeps_frame=((-8, 4),), keeps_registers=("ch",), level="faithful")
+        read = {"frame": [[-7, 2]], "registers": ["ch"]}
+        self.assertEqual(check_keeps("t", ov, read), registers.parse(["ch"]))
+        for read, error in [({"frame": [[-5, 2]], "registers": []}, r"frame \[\[-5, 2\]\]"),
+                            ({"frame": [], "registers": ["ecx[16:31]"]}, r"registers \['ecx\[16:31\]'\]"),
+                            (None, "predates it")]:
+            with self.subTest(read=read), self.assertRaisesRegex(ValueError, error):
+                check_keeps("t", ov, read)
+        self.assertEqual(registers.part_bits(0o5), 0xFFFF00FF)
+
     def test_precision(self):
         self.assertEqual(self.load("[f]\nsteam = 0x401000\n")[0x401000].precision, (53,))
         self.assertEqual(self.load("[f]\nsteam = 0x401000\nreturns = \"st0\"\nprecision = [24, 64]\n")[0x401000],

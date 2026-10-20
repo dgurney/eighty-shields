@@ -12,12 +12,14 @@ memory, except the called function's frame below the esp it returns with,
 which is dead (the original's pushes and the arguments a `ret n` pops; the
 game's state hashes leave stacks out too). ecx, edx otherwise and the flags
 are scratch. An override with `frame = true` keeps the original's frame and
-scratch registers (civ3::push in override.h): its tests compare them too.
-The hand-written side pushes the game's return addresses, where the copies
-of the originals push their own, so a dword of the frame that differs is
-the same if it holds the game address that the copy's address stands for
-(harness.copies_of, the driver's `O` lines), but for bytes that both sides
-have overwritten since.
+scratch registers (civ3::push in override.h): its tests compare them too,
+and its hand-written side pushes the game's return addresses, where the
+copies of the originals push their own, so a dword of the frame that
+differs is the same if it holds the game address that the copy's address
+stands for (harness.copies_of, the driver's `O` lines), but for bytes that
+both sides have overwritten since. One without it compares only the frame
+bytes and register parts that its `keeps` lists, which must hold what later
+code reads (kept.json), and those return addresses the same way.
 There are no demand pages: an access outside the fixed regions faults, as
 unmapped memory does in the game, so a hand-written function that reads
 past the end of the data region where the original does not fails.
@@ -303,6 +305,7 @@ a hand-written game override has no test-only one.
 
 from __future__ import annotations
 
+import json
 import math
 import os
 import random
@@ -313,6 +316,7 @@ from dataclasses import dataclass
 import iced_x86 as ix
 
 from .. import overrides as overrides_toml
+from .. import registers
 from . import templates as T
 from . import dcl, files, flc, formats, heap, pcx
 from . import text as text_files
@@ -327,6 +331,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")
 TOML = os.path.join(ROOT, "civ3", "overrides.toml")
 TEST_DIR = os.path.join(os.path.dirname(__file__), "overrides")
 TEST_TOML = os.path.join(TEST_DIR, "overrides.toml")
+# What the hand-written functions keep, which later code reads (python -m
+# recomp audit --kept, docs/re/stack.md).
+KEPT = os.path.join(ROOT, "tools", "recomp", "data", "kept.json")
 EXE = "Civ3Conquests.exe"
 M64 = (1 << 64) - 1
 DATA_END = DATA + DATA_SIZE
@@ -1056,6 +1063,23 @@ STUBS = {
             0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain",
             0x0064f6f0: "_msize", 0x0064a531: "sprintf"},
 }
+
+
+def check_keeps(path: str, ov, read: dict | None) -> int:
+    """The register parts that an override without its frame keeps, after
+    checking that its `keeps` hold what later code reads (kept.json): those
+    frame bytes and register parts."""
+    if read is None:
+        raise ValueError(f"{path}: [{ov.name}] has frame = false, but tools/recomp/data/kept.json, which says what "
+                         "later code reads of it, predates it: rerun the stack audit (docs/re/stack.md)")
+    have = {o + k for o, n in ov.keeps_frame for k in range(n)}
+    missing = [[o, n] for o, n in read["frame"] if not set(range(o, o + n)) <= have]
+    regs = registers.parse(ov.keeps_registers)
+    lacking = registers.parse(read["registers"]) & ~regs
+    if missing or lacking:
+        raise ValueError(f"{path}: [{ov.name}] has frame = false, but its keeps lack what later code reads "
+                         f"(tools/recomp/data/kept.json): frame {missing}, registers {registers.names(lacking)}")
+    return regs
 
 
 def record(tag: int, g: Guest) -> list[str]:
@@ -2879,6 +2903,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     hand_written: dict[str, str] = {}  # override copy label -> C++ name
     named: dict[str, str] = {}  # copy label -> C++ name of a recompiled function overrides.toml names
     game, test_only = overrides_toml.load(TOML, release), overrides_toml.load(TEST_TOML, release)
+    with open(KEPT) as f:
+        kept = json.load(f)[release]
     check_test_only(game, test_only)
     recompiled = {va: ov for t in (game, test_only) for va, ov in t.items() if ov.recompiled}
     by_entry = {va: ov for t in (game, test_only) for va, ov in t.items()}
@@ -3057,9 +3083,18 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         hand_written[own.name] = f"civ3_tested_{ov.name}"
         dead = (STACK, ESP0 - T.ESP_SHIFT + 4 + overrides_toml.popped(prog.functions[va], noreturn))
         # ecx and edx are scratch, but what a function that keeps its frame
-        # leaves in them can reach memory too (override.h, civ3::push).
-        gpr = {} if ov.frame else {ECX: 0} | ({} if ov.returns == "edx:eax" else {EDX: 0}) | \
-            ({EAX: 0} if ov.returns == "st0" else {})
+        # leaves in them can reach memory too (override.h, civ3::push), and
+        # one without it keeps the parts later code reads.
+        gpr = {}
+        if not ov.frame:
+            keeps = check_keeps(path, ov, kept.get(ov.name)) if path == TOML else registers.parse(ov.keeps_registers)
+            parts = {ECX: keeps >> 3 & 7, EDX: 7 if ov.returns == "edx:eax" else keeps >> 6 & 7}
+            gpr = {r: registers.part_bits(p) for r, p in parts.items() if p != 7}
+            if ov.returns == "st0":
+                gpr[EAX] = 0
+        # The call pushes its return address at ESP0 - ESP_SHIFT, the entry
+        # esp the offsets are from.
+        kept_frame = tuple((ESP0 - T.ESP_SHIFT + o, n) for o, n in ov.keeps_frame)
         x87_args = any(where in X87_ARGS for where, _ in args_)
         if not has_x87 and (ov.returns == "st0" or ov.precision != (53,) or x87_args):
             raise ValueError(f"{path}: [{ov.name}] takes or returns its result or sets a precision or rounding "
@@ -3086,7 +3121,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                               nstates=enumerated + (WORLD_STATES if "files" in process else RANDOM_STATES),
                               ret_label=ret,
                               functions=tuple((EXE, f) for f in copied), state_key=f"overrides:{ov.name}",
-                              dead=dead, frame=ov.frame,
+                              dead=dead, frame=ov.frame, kept=kept_frame,
                               sw_mask=(X87_CONDITIONS | (X87_EXCEPTIONS if clears else 0)) if has_x87 else 0))
     if names is None or "sequence" in names:
         tests += sequence_tests(game, prepare, data_places, copies, relocated, globals_at, hand_written, guest)

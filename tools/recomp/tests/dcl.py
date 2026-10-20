@@ -563,7 +563,7 @@ def dcl_tests(game: dict, img, places: dict[str, int], sizes: dict[str, int], pr
             tests.append(Test(snip, "overrides", "dcl", f"{who} {fn} {desc}", gen, opts=OPT_FUNC | OPT_NO_DEMAND,
                               nstates=len(makers), ret_label=ret, functions=tuple((EXE, f) for f in copied),
                               state_key=f"overrides:dcl:{fn}:{desc}", dead=(STACK, ESP0 - T.ESP_SHIFT + 4),
-                              frame=by_name[fn][1].frame, big=True, limits=LIMITS))
+                              frame=True, big=True, limits=LIMITS))
     # The longest first, so that the driver processes share them out evenly.
     return sorted(tests, key=lambda t_: -t_.nstates if "edge cases" in t_.desc else 0)
 

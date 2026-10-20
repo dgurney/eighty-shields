@@ -369,7 +369,18 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   with (spec line `B`), nor ecx, edx otherwise or the flags. An entry with
   `frame = true` keeps the original's frame and scratch registers
   (`docs/ARCHITECTURE.md`, "Hand-written functions"): its tests compare the
-  frame and ecx and edx too (`B ... frame`). The hand-written function
+  frame and ecx and edx too (`B ... frame`). An entry without it compares
+  only what its `keeps` lists, `keeps = { frame = [[offset, length], ...],
+  registers = ["ecx[16:31]", ...] }`: the bytes of the frame at those
+  offsets from the function's entry esp (`B ... keep`), as with `frame`, and
+  those parts of ecx and edx (`G` lines with their bits). The suite refuses
+  such an entry whose `keeps` lacks what later code reads of the function's
+  frame and registers in its release, which `tools/recomp/data/kept.json`
+  lists (`docs/re/stack.md`); a release whose frames differ has its own
+  `keeps.steam` or `keeps.gog`, which takes the place of the shared one.
+  The call log (below) holds each stub's callee and arguments, never a
+  return address, so such a function's calls need not push the game's
+  (`civ3::call`'s default). A hand-written function with `frame = true`
   pushes the game's return addresses, where the copies of the originals
   push their own, so the spec gives the copies' places and the game
   addresses they stand for (`O` lines), and a dword of the frame that

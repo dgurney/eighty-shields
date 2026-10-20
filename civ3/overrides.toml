@@ -23,9 +23,15 @@
 #   thread      the fields of the C runtime's per-thread data block that the
 #               tester sets, as { <byte offset> = "<kind>" }
 #   frame       true for a function that keeps the original's frame and
-#               scratch registers (civ3::push in override.h), as every one
-#               does: the tester compares them too, return addresses as
-#               the game's
+#               scratch registers (civ3::push in override.h): the tester
+#               compares them too, return addresses as the game's
+#   keeps       for a function without its frame, the parts of it it keeps,
+#               which the tester compares: { frame = [[offset, length],
+#               ...], registers = ["ecx[16:31]", ...] }, the frame's bytes by
+#               offset from the entry esp and parts of ecx and edx; they
+#               must hold what later code reads (tools/recomp/data/kept.json,
+#               docs/re/stack.md). `keeps.steam` or `keeps.gog` replaces it
+#               for one release
 #   recompiled  true for a recompiled function that hand-written ones call
 #               (CIV3_RECOMPILED): it keeps its body, under the name
 #               `civ3_<name>`, and has no args, returns, globals or thread
@@ -531,7 +537,7 @@ level = "faithful"
 steam = 0x00669a90
 gog = 0x0064b120
 args = ["buffer", "string", "count"]
-frame = true
+keeps.gog = { frame = [[-11, 3]] }
 level = "faithful"
 
 [memset]
@@ -2292,7 +2298,8 @@ level = "faithful"
 steam = 0x005e0900
 gog = 0x005d16a0
 args = ["ecx=map", "tile-index"]
-frame = true
+keeps.steam = { frame = [[-3, 3]], registers = ["ch", "ecx[16:31]"] }
+keeps.gog = { frame = [[-4, 4]], registers = ["ecx[16:31]"] }
 level = "faithful"
 
 [tile_at]

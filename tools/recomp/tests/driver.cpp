@@ -21,8 +21,9 @@
 //   N <hex bytes>                                         x87 instruction for the native oracle
 //   C <mask>                                              x87 status word bits to compare
 //   Y <addr> <slot>                                       a whole function's return address, and where the call pushes it
-//   B <lo> <hi> [frame]                                   memory in [lo, hi) is not compared (a returned function's dead frame),
-//                                                         or with `frame` compared, return addresses as the game's (O)
+//   B <lo> <hi> [frame | keep <addr> <len>...]            memory in [lo, hi) is not compared (a returned function's dead frame),
+//                                                         or with `frame` compared, return addresses as the game's (O),
+//                                                         or with `keep` its ranges [addr, addr + len) only, as with `frame`
 //   O <base> <size> <game>                                code in [base, base + size] is a copy of the game's at <game>
 //   M <blocks> <seconds>                                  the test's own limits (kUnicornBlocks, kLiftedSeconds)
 //   A <kinds> <fsw bits>                                  differences allowed as known (tests/known.py)
@@ -181,6 +182,7 @@ struct Test {
 	uint32_t ret_addr = 0, ret_slot = 0; // Y line
 	uint32_t dead_lo = 0, dead_hi = 0;   // B line
 	bool dead_frame = false;             // B line: compared, return addresses as the game's
+	std::vector<std::pair<uint32_t, uint32_t>> dead_kept; // B line: [addr, addr + len) compared as with dead_frame
 	std::vector<std::array<uint32_t, 3>> copies; // O lines: {base, size, game address}
 	std::vector<std::pair<uint32_t, std::string>> writes; // H lines
 	std::vector<State> states;
@@ -940,14 +942,16 @@ bool mem_within(const MemTol& m, uint32_t lv, uint32_t uv) {
 // (O lines), in the lifted code the game's address that it stands for, which
 // a hand-written function pushes (override.h, civ3::call). Byte writes may
 // have overwritten some of its bytes on both sides since, so only the bytes
-// that differ have to be the address's; the top one always differs, as the
-// copies are at CODE_BASE and the game's code below 0x01000000. A return
-// address can be one past a copy's last byte (a call that never returns).
-bool same_return_address(const Test& t, uint32_t lv, uint32_t uv) {
+// that differ have to be the address's, and of those only the `kept` ones
+// (B ... keep); the top one always differs where it is kept, as the copies
+// are at CODE_BASE and the game's code below 0x01000000. A return address
+// can be one past a copy's last byte (a call that never returns).
+bool same_return_address(const Test& t, uint32_t lv, uint32_t uv, uint32_t kept) {
 	uint32_t differ = 0;
 	for (uint32_t k = 0; k < 4; ++k)
 		if ((lv ^ uv) >> 8 * k & 0xFF) differ |= 0xFFu << 8 * k;
-	if (!(differ & 0xFF000000u)) return false;
+	differ &= kept;
+	if (kept >> 24 == 0xFF && !(differ & 0xFF000000u)) return false;
 	for (const auto& [base, size, game] : t.copies) {
 		if (uv - base <= size && game + (uv - base) == lv) return true;
 		if (differ == ~0u) continue;
@@ -1012,7 +1016,15 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 		for (uint32_t w = base; w < base + size; w += 4) {
 			uint32_t lv = rc::rd32(g_lmem, w), uv = rc::rd32(g_umem, w);
 			if (lv == uv || in_mem_tol(w)) continue;
-			if (w >= t.dead_lo && w < t.dead_hi && (!t.dead_frame || same_return_address(t, lv, uv))) continue;
+			if (w >= t.dead_lo && w < t.dead_hi) {
+				// The frame, or only the bytes of it the function keeps.
+				uint32_t kept = t.dead_frame ? ~0u : 0;
+				for (const auto& [ka, kn] : t.dead_kept)
+					for (uint32_t b = 0; b < 4; ++b)
+						if (w + b - ka < kn) kept |= 0xFFu << 8 * b;
+				if (!((lv ^ uv) & kept) || same_return_address(t, lv, uv, kept)) continue;
+				lv &= kept, uv &= kept;
+			}
 			for (const auto& [ma, mask] : t.masks)
 				if (ma == w) lv &= mask, uv &= mask;
 			const StoreBytes sb = store_bytes(w);
@@ -1588,6 +1600,8 @@ int main(int argc, char** argv) {
 			t.dead_lo = static_cast<uint32_t>(hx(lo));
 			t.dead_hi = static_cast<uint32_t>(hx(hi));
 			t.dead_frame = frame == "frame";
+			for (std::string a, n; frame == "keep" && ls >> a >> n;)
+				t.dead_kept.push_back({static_cast<uint32_t>(hx(a)), static_cast<uint32_t>(hx(n))});
 		} else if (tag == "O") {
 			std::string base, size, game;
 			ls >> base >> size >> game;

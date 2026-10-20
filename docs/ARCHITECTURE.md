@@ -265,9 +265,11 @@ releases for the C runtime's functions, whose code is the same. Leaf
 functions keep their frames as well, for the hand-written functions that
 call them and for game code that later reads the stack: they write what
 the original pushes below the return address, and leave ecx and edx as it
-does. `frame = true` in `overrides.toml`, which every override has, makes
-the tester compare the frame and ecx and edx too, the return addresses as
-the game addresses that the copies of the originals stand for.
+does. `frame = true` in `overrides.toml` makes the tester compare the
+frame and ecx and edx too, the return addresses as the game addresses that
+the copies of the originals stand for; without it, `keeps` lists the frame
+bytes and register parts to compare, which must hold what later code reads
+(`tools/recomp/tests/README.md`).
 
 Game globals have other addresses in the two releases, so they have names
 too: `[globals]` in `civ3/overrides.toml` gives each its address in each
@@ -908,7 +910,9 @@ hand-written function and refuses on a recompiled one:
 | `native` | a C++ signature (views, `bool`, host strings) that hand-written callers call directly (#83) | the guest ABI only in the adapter that recompiled callers and indirect calls use |
 
 Every function is `faithful` so far. A function moves up to `readable` when it keeps
-only what the next section says it has to.
+only what the next section says it has to. The level says how the code is written, and
+`frame` in `overrides.toml` how much of the frame the tester compares: a `faithful`
+function can be compared by its `keeps` alone (`map_tile` and `strncpy` are).
 
 ### What a hand-written function keeps
 

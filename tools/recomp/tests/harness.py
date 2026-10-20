@@ -264,6 +264,9 @@ class Test:
     # (gen_overrides).
     dead: tuple[int, int] | None = None
     frame: bool = False
+    # Without `frame`, the (address, length) ranges of the dead frame that
+    # are compared still, return addresses as with `frame`.
+    kept: tuple[tuple[int, int], ...] = ()
     # Whether the test uses the BIG region, and its own limits (Unicorn's
     # translation blocks, the lifted code's CPU seconds) instead of the
     # driver's.
@@ -575,8 +578,9 @@ class Build:
             # call pushes the return address at ESP0 - ESP_SHIFT.
             head.append(f"Y {self.symbols[t.ret_label]:x} {ESP0 - T.ESP_SHIFT:x}")
         if t.dead:
-            head.append(f"B {t.dead[0]:x} {t.dead[1]:x}{' frame' if t.frame else ''}")
-        if t.frame:
+            keep = "".join(f" {a:x} {n:x}" for a, n in t.kept)
+            head.append(f"B {t.dead[0]:x} {t.dead[1]:x}{' frame' if t.frame else ' keep' + keep if t.kept else ''}")
+        if t.frame or t.kept:
             for s in copies_of(t.snip):
                 lo, entry_off, size = s.copy_of
                 head.append(f"O {s.entry - entry_off:x} {size:x} {lo:x}")

@@ -109,6 +109,12 @@ def after(f: tuple[int, int], g: tuple[int, int]) -> tuple[int, int]:
     return (g[0] & f[1]) | f[0], g[1] & f[1]
 
 
+def part_bits(parts: int) -> int:
+    """The bits of a register that its parts cover (low byte, high byte and
+    upper half, as one register's three bits of MASK)."""
+    return (0xFF if parts & 1 else 0) | (0xFF00 if parts & 2 else 0) | (0xFFFF0000 if parts & 4 else 0)
+
+
 def names(parts: int) -> list[str]:
     """The parts as register names: ecx for all of it, cx, cl, ch, and
     ecx[16:31] for the upper half alone."""

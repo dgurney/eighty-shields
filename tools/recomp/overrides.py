@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 
 import iced_x86 as ix
 
+from . import registers
 from .cfg import Program, RecompileError
 
 # Results visible to the caller besides esp and the callee-saved registers:
@@ -69,6 +70,12 @@ class Override:
     # Whether the tester compares the frame the function leaves below its
     # esp, but for return addresses (civ3::push in override.h).
     frame: bool = False
+    # Without the frame: the bytes of it that the function keeps, as
+    # (offset from its entry esp, length), and the parts of ecx and edx it
+    # keeps (registers.py's names), which the tester compares
+    # (tools/recomp/data/kept.json lists what later code reads).
+    keeps_frame: tuple[tuple[int, int], ...] = ()
+    keeps_registers: tuple[str, ...] = ()
     # The x87 precision controls the tester's states start with, a test each.
     precision: tuple[int, ...] = (53,)
     # A function that never returns to its caller.
@@ -172,6 +179,39 @@ def global_field(path: str, name: str, text: str) -> tuple[str, int]:
     return g, offset
 
 
+# A function's kept frame bytes, as (offset, length), and register parts.
+Keeps = tuple[tuple[tuple[int, int], ...], tuple[str, ...]]
+
+
+def _keeps(path: str, name: str, keeps, release: str) -> Keeps:
+    """An override's `keeps` in `release`: its table for the release
+    (keeps.steam, keeps.gog), or else the shared one, each { frame =
+    [[offset, length], ...], registers = [parts] }; all of them checked."""
+    def check(what: str, t) -> Keeps:
+        if not isinstance(t, dict) or set(t) - {"frame", "registers"}:
+            raise RecompileError(f"{path}: [{name}] has {what} = {t!r}, not a table of frame and registers")
+        frame = t.get("frame", [])
+        if not isinstance(frame, list) or not all(
+                isinstance(r, list) and len(r) == 2 and all(isinstance(x, int) and not isinstance(x, bool) for x in r)
+                and r[1] > 0 for r in frame):
+            raise RecompileError(f"{path}: [{name}] {what} frame = {frame!r}, not a list of [offset, length]")
+        regs = t.get("registers", [])
+        try:
+            if not isinstance(regs, list) or registers.parse(regs) & ~registers.ECX_EDX:
+                raise ValueError
+        except ValueError:
+            raise RecompileError(f"{path}: [{name}] {what} registers = {regs!r}, not parts of ecx and edx") from None
+        return tuple((o, n) for o, n in frame), tuple(regs)
+
+    if not isinstance(keeps, dict):
+        raise RecompileError(f"{path}: [{name}] has keeps = {keeps!r}, not a table of frame and registers")
+    own = {rel: check(f"keeps.{rel}", keeps[rel]) for rel in RELEASES if rel in keeps}
+    shared = {k: v for k, v in keeps.items() if k not in RELEASES}
+    if shared and len(own) == len(RELEASES):
+        raise RecompileError(f"{path}: [{name}] has keeps for each release, which leave its shared ones unused")
+    return own.get(release, check("keeps", shared))
+
+
 def load(path: str, release: str) -> dict[int, Override]:
     """The overrides of one release, by entry. A function a release does not
     have (one its compiler inlined) has no address for it and is not
@@ -195,7 +235,7 @@ def load(path: str, release: str) -> dict[int, Override]:
         unknown = set(spec) - {*RELEASES, "recompiled"} - ({"noreturn"} if recompiled else
                                                            {"test", "frame", "level"} if test else
                                                            {"args", "returns", "globals", "thread", "frame",
-                                                            "precision", "test", "noreturn", "level"})
+                                                            "keeps", "precision", "test", "noreturn", "level"})
         if unknown:
             raise RecompileError(f"{path}: [{name}] has unknown keys {', '.join(sorted(unknown))}")
         if test and test not in TESTS:
@@ -207,6 +247,13 @@ def load(path: str, release: str) -> dict[int, Override]:
         frame = spec.get("frame", False)
         if frame is not True and frame is not False:
             raise RecompileError(f"{path}: [{name}] has frame = {frame!r}, not true or false")
+        keeps = spec.get("keeps", {})
+        keeps_frame, keeps_registers = _keeps(path, name, keeps, release)
+        if keeps and frame:
+            raise RecompileError(f"{path}: [{name}] keeps parts of its frame, but frame = true keeps all of it")
+        if test and not frame:
+            raise RecompileError(f"{path}: [{name}] has a dedicated test, which compares the whole frame: it needs "
+                                 "frame = true")
         noreturn = spec.get("noreturn", False)
         if noreturn is not True and noreturn is not False:
             raise RecompileError(f"{path}: [{name}] has noreturn = {noreturn!r}, not true or false")
@@ -245,7 +292,8 @@ def load(path: str, release: str) -> dict[int, Override]:
         if entry in out:
             raise RecompileError(f"{path}: [{name}] and [{out[entry].name}] are both {entry:08x}")
         out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled, tuple(sets.items()),
-                              tuple(thread), frame, tuple(precision), noreturn, test, level)
+                              tuple(thread), frame, keeps_frame, keeps_registers, tuple(precision), noreturn, test,
+                              level)
     return out
 
 
