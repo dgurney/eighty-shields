@@ -7,6 +7,7 @@ images (no game files, assembler or compiler needed).
 from __future__ import annotations
 
 import os
+import re
 import struct
 import tempfile
 import unittest
@@ -15,6 +16,7 @@ from ..cfg import Program, RecompileError
 from ..emit import emit_module
 from ..overrides import Names, Override, header as names_header, load as load_overrides, names as load_names
 from ..pe import Image, Import, Section
+from ..report import folders, libraries
 from ..stack import StackDepths
 
 BASE = 0x400000
@@ -612,10 +614,23 @@ class Overrides(unittest.TestCase):
         self.assertIn("void ut_helper(rc::Cpu& c) {", emitted(prog, recompiled(HELPER)))
 
 
+def with_levels(text: str) -> str:
+    """`text` with level = "faithful" in each table of a hand-written
+    function that has no level, for the tests of the other keys."""
+    out = []
+    for k, part in enumerate(re.split(r"^(?=\[)", text, flags=re.M)):
+        head, _, body = part.partition("\n")
+        if k and not head.startswith(("[globals]", "[imports")) and "level =" not in body and \
+                "recompiled = true" not in body:
+            part = f'{head}\nlevel = "faithful"\n{body}'
+        out.append(part)
+    return "".join(out)
+
+
 class OverridesList(unittest.TestCase):
-    def load(self, text: str, release: str = "steam") -> dict[int, Override]:
+    def load(self, text: str, release: str = "steam", levels: bool = True) -> dict[int, Override]:
         with tempfile.NamedTemporaryFile("w", suffix=".toml", delete=False) as f:
-            f.write(text)
+            f.write(with_levels(text) if levels else text)
         try:
             return load_overrides(f.name, release)
         finally:
@@ -623,8 +638,9 @@ class OverridesList(unittest.TestCase):
 
     def test_per_release(self):
         text = '[strlen]\nsteam = 0x401000\ngog = 0x402000\nargs = ["string"]\n[inlined]\nsteam = 0x403000\n'
-        self.assertEqual(self.load(text), {0x401000: Override("strlen", 0x401000, ("string",), "eax"),
-                                           0x403000: Override("inlined", 0x403000, (), "eax")})
+        self.assertEqual(self.load(text), {0x401000: Override("strlen", 0x401000, ("string",), "eax", level="faithful"),
+                                           0x403000: Override("inlined", 0x403000, (), "eax",
+                                                                      level="faithful")})
         self.assertEqual(list(self.load(text, "gog")), [0x402000])
 
     def test_frame(self):
@@ -635,7 +651,7 @@ class OverridesList(unittest.TestCase):
     def test_precision(self):
         self.assertEqual(self.load("[f]\nsteam = 0x401000\n")[0x401000].precision, (53,))
         self.assertEqual(self.load("[f]\nsteam = 0x401000\nreturns = \"st0\"\nprecision = [24, 64]\n")[0x401000],
-                         Override("f", 0x401000, (), "st0", precision=(24, 64)))
+                         Override("f", 0x401000, (), "st0", precision=(24, 64), level="faithful"))
 
     def test_recompiled(self):
         self.assertEqual(self.load("[_getptd]\nsteam = 0x401000\nrecompiled = true\n"),
@@ -648,7 +664,19 @@ class OverridesList(unittest.TestCase):
     def test_dedicated(self):
         # An override that a dedicated test of the tester's covers.
         self.assertEqual(self.load('[f]\nsteam = 0x401000\ntest = "dcl"\nframe = true\n')[0x401000],
-                         Override("f", 0x401000, (), "eax", frame=True, test="dcl"))
+                         Override("f", 0x401000, (), "eax", frame=True, test="dcl", level="faithful"))
+
+    def test_level(self):
+        # Every hand-written function has one; a recompiled one has none.
+        self.assertEqual(self.load('[f]\nsteam = 0x401000\nlevel = "native"\n', levels=False)[0x401000].level,
+                         "native")
+        self.assertEqual(self.load("[f]\nsteam = 0x401000\nrecompiled = true\n", levels=False)[0x401000].level, "")
+        for text, error in [("[f]\nsteam = 1\n", r"\[f\] has no level, not one of faithful, readable, native"),
+                            ('[f]\nsteam = 1\nlevel = "done"\n', "level = 'done', not one of faithful"),
+                            ('[f]\nsteam = 1\ntest = "dcl"\n', "has no level"),
+                            ('[f]\nsteam = 1\nrecompiled = true\nlevel = "faithful"\n', "unknown keys level")]:
+            with self.subTest(error), self.assertRaisesRegex(RecompileError, error):
+                self.load(text, levels=False)
 
     def test_errors(self):
         for text, error in [("[00401000]\nsteam = 1\n", "not a C identifier"),
@@ -689,9 +717,10 @@ class OverridesList(unittest.TestCase):
         # The tester sets a function's globals; the tables are not functions.
         text = self.GLOBALS + self.IMPORTS + '[f]\nsteam = 0x401000\nglobals = { mode = "int32" }\n'
         self.assertEqual(self.load(text), {0x401000: Override("f", 0x401000, (), "eax", False,
-                                                              (("mode", "int32"),))})
+                                                              (("mode", "int32"),), level="faithful")})
         self.assertEqual(self.load('[f]\nsteam = 0x401000\nthread = { 0x18 = "string-or-null" }\n'),
-                         {0x401000: Override("f", 0x401000, (), "eax", thread=((0x18, "string-or-null"),))})
+                         {0x401000: Override("f", 0x401000, (), "eax", thread=((0x18, "string-or-null"),),
+                                             level="faithful")})
         # A dword in a global, after the global.
         text2 = self.GLOBALS + '[f]\nsteam = 0x401000\nglobals = { steam_only = "int32", "steam_only+0x3c" = "pointer" }\n'
         self.assertEqual(self.load(text2)[0x401000].globals, (("steam_only", "int32"), ("steam_only+0x3c", "pointer")))
@@ -775,6 +804,39 @@ class OverridesList(unittest.TestCase):
             release = "gog" if "gog = 1" in text else "steam"
             with self.subTest(error), self.assertRaisesRegex(RecompileError, error):
                 self.load(text, release)
+
+
+class Report(unittest.TestCase):
+    """The progress report's areas (report.py)."""
+
+    def test_library(self):
+        # The library is what its entry reaches, by calls and the code
+        # addresses it takes, short of the C runtime; game code that calls
+        # into it past the entry shows.
+        lib, inner, callback, leaked, crt = TEXT + 0x100, TEXT + 0x120, TEXT + 0x140, TEXT + 0x160, TEXT + 0x200
+        prog = Program(image({TEXT: call(TEXT, lib) + call(TEXT + 5, leaked) + b"\xc3",
+                              lib: call(lib, inner) + b"\x68" + struct.pack("<I", callback) + b"\x58\xc3",
+                              inner: call(inner, crt) + call(inner + 5, leaked) + b"\xc3",
+                              callback: b"\xc3", leaked: b"\xc3", crt: b"\xc3"}), metadata())
+        prog.discover()
+        (got,) = libraries(prog, {"libraries": {"x": {"title": "X", "steam": [lib]}}}, "steam", {},
+                           (crt, crt + 0x100))
+        self.assertEqual((got.functions, got.leaks), ({lib, inner, callback, leaked}, {leaked: {TEXT}}))
+        with self.assertRaisesRegex(RecompileError, "library x has entries 00404123, which are not functions"):
+            libraries(prog, {"libraries": {"x": {"title": "X", "steam": [lib + 0x23]}}}, "steam", {},
+                      (crt, crt + 0x100))
+
+    def test_folders(self):
+        with tempfile.TemporaryDirectory() as src:
+            os.makedirs(os.path.join(src, "crt"))
+            with open(os.path.join(src, "crt", "a.cpp"), "w") as f:
+                f.write("CIV3_HAND_WRITTEN(_getptd);\nCIV3_CDECL(strlen) {\n}\nCIV3_THISCALL(f, 1) {\n}\n")
+            self.assertEqual(folders(src), {"strlen": "C runtime", "f": "C runtime"})
+            os.makedirs(os.path.join(src, "ui"))
+            with open(os.path.join(src, "ui", "b.cpp"), "w") as f:
+                f.write("CIV3_ESP(g) {\n}\n")
+            with self.assertRaisesRegex(RecompileError, "g is in civ3/ui, which has no area"):
+                folders(src)
 
 
 class TesterOverrides(unittest.TestCase):

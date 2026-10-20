@@ -21,6 +21,7 @@ dplay_other = { steam = 0x009d24dc, gog = 0x009afd6c }
 steam = 0x004a1b70
 gog = 0x0049c600
 globals = { dplay_peer = "object:stdcall3@0x14", dplay_other = "object:stdcall3@0x14" }
+level = "faithful"
 
 # Whether a virtual method without arguments returns 10, of a game class not
 # yet identified: a thiscall virtual call.
@@ -28,3 +29,4 @@ globals = { dplay_peer = "object:stdcall3@0x14", dplay_other = "object:stdcall3@
 steam = 0x005e9ae0
 gog = 0x005da570
 args = ["ecx=object:thiscall0@0xc8"]
+level = "faithful"

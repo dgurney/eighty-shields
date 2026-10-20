@@ -39,6 +39,13 @@
 #               (tools/recomp/tests/pcx.py) or "text"
 #               (tools/recomp/tests/text.py); such an entry has no args,
 #               returns, globals, thread or precision
+#   level       how far a hand-written function has got from a
+#               transcription of the original, which every one has
+#               (docs/ARCHITECTURE.md, "Levels of hand-written code"):
+#               "faithful" keeps its frame and locals in guest memory, the
+#               scratch registers and the return addresses; "readable" keeps
+#               only what is known to be read; "native" has a C++ signature
+#               that hand-written callers call directly
 #
 # Addresses are the entries Ghidra names in tools/recomp/data/<release>/.
 #
@@ -517,42 +524,49 @@ steam = 0x0066b520
 gog = 0x00650440
 args = ["string"]
 frame = true
+level = "faithful"
 
 [strncpy]
 steam = 0x00669a90
 gog = 0x0064b120
 args = ["buffer", "string", "count"]
 frame = true
+level = "faithful"
 
 [memset]
 steam = 0x0066b8e0
 gog = 0x00654680
 args = ["buffer", "byte", "count"]
 frame = true
+level = "faithful"
 
 [strncmp]
 steam = 0x006696a0
 gog = 0x0064ae80
 args = ["string", "similar-string", "count"]
 frame = true
+level = "faithful"
 
 [strrchr]
 steam = 0x00668be0
 gog = 0x0064a3c0
 args = ["string", "byte"]
 frame = true
+level = "faithful"
 
 [strcmp]
 steam = 0x0066b9f0
 gog = 0x006504c0
 args = ["string", "similar-string"]
 frame = true
+level = "faithful"
 
 [memchr]
 steam = 0x0066b940
 gog = 0x0064cb50
 args = ["string", "byte", "count"]
 frame = true
+level = "faithful"
 
 # memcpy and memmove are the same code, which copies backwards over an
 # overlapping destination above its source.
@@ -561,12 +575,14 @@ steam = 0x0066b5a0
 gog = 0x006517d0
 args = ["move-dest", "move-source", "move-count"]
 frame = true
+level = "faithful"
 
 [memmove]
 steam = 0x00669270
 gog = 0x0064aa50
 args = ["move-dest", "move-source", "move-count"]
 frame = true
+level = "faithful"
 
 # strcpy jumps into strcat's copy, and strstr into strchr for a needle of one
 # character: each pair is hand-written together.
@@ -575,30 +591,35 @@ steam = 0x0066b430
 gog = 0x00650350
 args = ["copy-dest", "cat-source"]
 frame = true
+level = "faithful"
 
 [strcat]
 steam = 0x0066b440
 gog = 0x00650360
 args = ["cat-dest", "cat-source"]
 frame = true
+level = "faithful"
 
 [strncat]
 steam = 0x00669b90
 gog = 0x0064b2c0
 args = ["cat-dest", "cat-source", "cat-count"]
 frame = true
+level = "faithful"
 
 [strchr]
 steam = 0x00669060
 gog = 0x0064a840
 args = ["string", "byte"]
 frame = true
+level = "faithful"
 
 [strstr]
 steam = 0x00668b60
 gog = 0x0064a340
 args = ["string", "substring"]
 frame = true
+level = "faithful"
 
 [_allmul]
 steam = 0x0066a0a0
@@ -606,6 +627,7 @@ gog = 0x0064b9d0
 args = ["int64", "int64"]
 returns = "edx:eax"
 frame = true
+level = "faithful"
 
 [_alldiv]
 steam = 0x00669ff0
@@ -613,6 +635,7 @@ gog = 0x0064b920
 args = ["int64", "divisor64"]
 returns = "edx:eax"
 frame = true
+level = "faithful"
 
 [_aulldiv]
 steam = 0x00670c70
@@ -620,6 +643,7 @@ gog = 0x00652e70
 args = ["int64", "divisor64"]
 returns = "edx:eax"
 frame = true
+level = "faithful"
 
 [_aullrem]
 steam = 0x00670ce0
@@ -627,6 +651,7 @@ gog = 0x00652ee0
 args = ["int64", "divisor64"]
 returns = "edx:eax"
 frame = true
+level = "faithful"
 
 [_allshl]
 steam = 0x0066a790
@@ -634,6 +659,7 @@ gog = 0x0064c0c0
 args = ["edx:eax=int64", "ecx=shift64"]
 returns = "edx:eax"
 frame = true
+level = "faithful"
 
 [_aullshr]
 steam = 0x0066a770
@@ -641,17 +667,20 @@ gog = 0x0064c0a0
 args = ["edx:eax=int64", "ecx=shift64"]
 returns = "edx:eax"
 frame = true
+level = "faithful"
 
 [srand]
 steam = 0x00668a0a
 gog = 0x0064a201
 args = ["int32"]
 frame = true
+level = "faithful"
 
 [rand]
 steam = 0x00668a17
 gog = 0x0064a20e
 frame = true
+level = "faithful"
 
 # The C runtime's character functions, in the C locale (civ3/crt/c_locale.h).
 
@@ -661,6 +690,7 @@ gog = 0x0064a583
 args = ["char"]
 globals = { __lc_handle = "image" }
 frame = true
+level = "faithful"
 
 [_toupper_lk]
 steam = 0x00668e12
@@ -668,6 +698,7 @@ gog = 0x0064a5f2
 args = ["char"]
 globals = { __lc_handle = "image" }
 frame = true
+level = "faithful"
 
 [tolower]
 steam = 0x00668ede
@@ -675,6 +706,7 @@ gog = 0x0064a6be
 args = ["char"]
 globals = { __lc_handle = "image" }
 frame = true
+level = "faithful"
 
 [_tolower_lk]
 steam = 0x00668f4d
@@ -682,6 +714,7 @@ gog = 0x0064a72d
 args = ["char"]
 globals = { __lc_handle = "image" }
 frame = true
+level = "faithful"
 
 [isdigit]
 steam = 0x0066a0d4
@@ -689,6 +722,7 @@ gog = 0x0064ba04
 args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
 frame = true
+level = "faithful"
 
 [isxdigit]
 steam = 0x0066a0fc
@@ -696,6 +730,7 @@ gog = 0x0064ba2c
 args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
 frame = true
+level = "faithful"
 
 [isspace]
 steam = 0x0066a129
@@ -703,6 +738,7 @@ gog = 0x0064ba59
 args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
 frame = true
+level = "faithful"
 
 [isprint]
 steam = 0x0066a151
@@ -710,6 +746,7 @@ gog = 0x0064ba81
 args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
 frame = true
+level = "faithful"
 
 # Ints outside -1 to 255 are characters whose type it asks Windows for.
 [_isctype]
@@ -718,6 +755,7 @@ gog = 0x0064cc3e
 args = ["char", "int32"]
 globals = { _pctype = "image:-2:0x202" }
 frame = true
+level = "faithful"
 
 [_strupr]
 steam = 0x0066a34d
@@ -725,6 +763,7 @@ gog = 0x0064bc7d
 args = ["string"]
 globals = { __lc_handle = "image" }
 frame = true
+level = "faithful"
 
 [_strnicmp]
 steam = 0x0066bea0
@@ -732,6 +771,7 @@ gog = 0x0064cfc0
 args = ["string", "similar-string", "count"]
 globals = { __lc_handle = "image" }
 frame = true
+level = "faithful"
 
 [_stricmp]
 steam = 0x0066bd20
@@ -739,18 +779,21 @@ gog = 0x0064ccc0
 args = ["string", "similar-string"]
 globals = { __lc_handle = "image" }
 frame = true
+level = "faithful"
 
 [strcspn]
 steam = 0x0066ba80
 gog = 0x0064cc00
 args = ["string", "string"]
 frame = true
+level = "faithful"
 
 [wcslen]
 steam = 0x00669fcd
 gog = 0x0064b8f4
 args = ["wide-string"]
 frame = true
+level = "faithful"
 
 [strtok]
 steam = 0x0066bfa1
@@ -758,6 +801,7 @@ gog = 0x0064d1f5
 args = ["string-or-null", "string"]
 thread = { 0x18 = "string" }
 frame = true
+level = "faithful"
 
 # Conversions.
 
@@ -767,6 +811,7 @@ gog = 0x0064c702
 args = ["number", "pointer-or-null", "base", "enum:16"]
 globals = { _pctype = "image:-2:0x202", __lc_handle = "image" }
 frame = true
+level = "faithful"
 
 [strtoul]
 steam = 0x0066afc0
@@ -774,18 +819,21 @@ gog = 0x0064c907
 args = ["number", "pointer-or-null", "base"]
 globals = { _pctype = "image:-2:0x202", __lc_handle = "image" }
 frame = true
+level = "faithful"
 
 [_ultoa]
 steam = 0x0066b060
 gog = 0x0064c9a7
 args = ["int32", "buffer:33", "radix"]
 frame = true
+level = "faithful"
 
 [_itoa]
 steam = 0x0066afd7
 gog = 0x0064c91e
 args = ["int32", "buffer:33", "radix"]
 frame = true
+level = "faithful"
 
 [atol]
 steam = 0x00669938
@@ -793,6 +841,7 @@ gog = 0x0064b21e
 args = ["number"]
 globals = { _pctype = "image:-2:0x202" }
 frame = true
+level = "faithful"
 
 [atoi]
 steam = 0x006699c3
@@ -800,6 +849,7 @@ gog = 0x0064b2a9
 args = ["number"]
 globals = { _pctype = "image:-2:0x202" }
 frame = true
+level = "faithful"
 
 # Steam's only: GOG's compiler inlined abs, and GOG has no _atoi64.
 
@@ -809,11 +859,13 @@ args = ["number"]
 returns = "edx:eax"
 globals = { _pctype = "image:-2:0x202" }
 frame = true
+level = "faithful"
 
 [abs]
 steam = 0x0066b1fa
 args = ["int32"]
 frame = true
+level = "faithful"
 
 # qsort and its helpers.
 
@@ -822,18 +874,21 @@ steam = 0x0066a17f
 gog = 0x0064baaf
 args = ["array", "elements", "element-size", "callback:compare"]
 frame = true
+level = "faithful"
 
 [shortsort]
 steam = 0x0066a2d3
 gog = 0x0064bc03
 args = ["array", "last-element", "element-size", "callback:compare"]
 frame = true
+level = "faithful"
 
 [swap]
 steam = 0x0066a321
 gog = 0x0064bc51
 args = ["element", "element", "element-size"]
 frame = true
+level = "faithful"
 
 # Helpers the compiler calls on its own (civ3/crt/helpers.cpp): the
 # iterators over arrays of objects, the stack probe and the handler of pure
@@ -844,12 +899,14 @@ steam = 0x00668a63
 gog = 0x0064a257
 args = ["array", "element-size", "elements", "callback:thiscall0"]
 frame = true
+level = "faithful"
 
 [eh_vector_constructor_iterator]
 steam = 0x00668ccf
 gog = 0x0064a4af
 args = ["array", "element-size", "elements", "callback:thiscall0", "callback-or-null:thiscall0"]
 frame = true
+level = "faithful"
 
 # Its constructors take 1 and pop it.
 [eh_vector_vbase_constructor_iterator]
@@ -857,6 +914,7 @@ steam = 0x0066a481
 gog = 0x0064bdb1
 args = ["array", "element-size", "elements", "callback:thiscall1", "callback-or-null:thiscall1"]
 frame = true
+level = "faithful"
 
 # The stack probe touches each page of a large frame in turn (eax bytes)
 # and returns with esp below it.
@@ -865,11 +923,13 @@ steam = 0x00669020
 gog = 0x0064a800
 args = ["eax=stack-size"]
 frame = true
+level = "faithful"
 
 [_purecall]
 steam = 0x00668c07
 gog = 0x0064a3e7
 frame = true
+level = "faithful"
 
 # The C++ runtime's throw and the members of exception and type_info
 # (civ3/crt/eh.cpp). Strings are any bytes; an exception owns its message,
@@ -881,36 +941,42 @@ steam = 0x00669227
 gog = 0x0064aa07
 args = ["pointer", "pointer"]
 frame = true
+level = "faithful"
 
 [exception_construct]
 steam = 0x00669138
 gog = 0x0064a918
 args = ["ecx=pointer", "string-ref"]
 frame = true
+level = "faithful"
 
 [exception_copy]
 steam = 0x00669175
 gog = 0x0064a955
 args = ["ecx=pointer", "cxx-exception"]
 frame = true
+level = "faithful"
 
 [exception_destruct]
 steam = 0x006691bf
 gog = 0x0064a99f
 args = ["ecx=cxx-exception"]
 frame = true
+level = "faithful"
 
 [exception_delete]
 steam = 0x0066911c
 gog = 0x0064a8fc
 args = ["ecx=cxx-exception", "enum:2"]
 frame = true
+level = "faithful"
 
 [exception_what]
 steam = 0x006691d5
 gog = 0x0064a9b5
 args = ["ecx=cxx-exception"]
 frame = true
+level = "faithful"
 
 [type_info_destruct]
 steam = 0x006691e2
@@ -918,6 +984,7 @@ gog = 0x0064a9c2
 args = ["ecx=type-info"]
 globals = { _locktable = "table:0x30:pointer" }
 frame = true
+level = "faithful"
 
 [type_info_delete]
 steam = 0x0066920b
@@ -925,6 +992,7 @@ gog = 0x0064a9eb
 args = ["ecx=type-info", "enum:2"]
 globals = { _locktable = "table:0x30:pointer" }
 frame = true
+level = "faithful"
 
 # Per-thread data and locks.
 
@@ -933,24 +1001,28 @@ steam = 0x0066c8f0
 gog = 0x0064dc80
 args = ["pointer"]
 frame = true
+level = "faithful"
 
 [_getptd]
 steam = 0x0066c903
 gog = 0x0064dc93
 globals = { __tlsindex = "int32" }
 frame = true
+level = "faithful"
 
 [_mtinitlocks]
 steam = 0x0066cefc
 gog = 0x0064f636
 globals = { _locktable = "table:0x30:pointer-or-null" }
 frame = true
+level = "faithful"
 
 [_mtinit]
 steam = 0x0066c89c
 gog = 0x0064dc2c
 globals = { _locktable = "table:0x30:pointer-or-null", __tlsindex = "int32" }
 frame = true
+level = "faithful"
 
 # The lock-table lock (0x11) always has its critical section, as in the
 # game: _lock takes it to make the others.
@@ -960,6 +1032,7 @@ gog = 0x0064f65f
 args = ["enum:0x30"]
 globals = { _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 frame = true
+level = "faithful"
 
 [_unlock]
 steam = 0x0066cf86
@@ -967,6 +1040,7 @@ gog = 0x0064f6c0
 args = ["enum:0x30"]
 globals = { _locktable = "table:0x30:pointer-or-null" }
 frame = true
+level = "faithful"
 
 # Floating-point initialisation, the control word and the float-to-integer
 # conversion.
@@ -975,50 +1049,59 @@ frame = true
 steam = 0x006687c6
 gog = 0x00649e6e
 frame = true
+level = "faithful"
 
 [_fpmtnop]
 steam = 0x006687dd
 gog = 0x00649e85
 frame = true
+level = "faithful"
 
 [_setdefaultprecision]
 steam = 0x0066ca21
 gog = 0x0064ddb1
 frame = true
+level = "faithful"
 
 [_ms_p5_test_fdiv]
 steam = 0x0066ca33
 gog = 0x0064ddc3
 frame = true
+level = "faithful"
 
 [_ms_p5_mp_test_fdiv]
 steam = 0x0066ca71
 gog = 0x0064de01
 frame = true
+level = "faithful"
 
 [_control87]
 steam = 0x006720ab
 gog = 0x00653f98
 args = ["int32", "int32"]
 frame = true
+level = "faithful"
 
 [_controlfp]
 steam = 0x006720e0
 gog = 0x00653fcd
 args = ["int32", "int32"]
 frame = true
+level = "faithful"
 
 [_abstract_cw]
 steam = 0x006720f6
 gog = 0x00653fe3
 args = ["int32"]
 frame = true
+level = "faithful"
 
 [_hw_cw]
 steam = 0x00672188
 gog = 0x00654075
 args = ["int32"]
 frame = true
+level = "faithful"
 
 # The float-to-integer conversion of every cast, which truncates ST(0) and
 # pops it, result in edx:eax, under any rounding and precision control.
@@ -1029,6 +1112,7 @@ args = ["st0=double", "cw=rounding"]
 returns = "edx:eax"
 precision = [24, 53, 64]
 frame = true
+level = "faithful"
 
 # The math functions and their error handling (docs/re/crt.md, "Math
 # functions"). Steam's sin is its only one, as GOG's compiler emits fsin
@@ -1042,6 +1126,7 @@ returns = "st0"
 globals = { _matherr_flag = "enum:1" }
 precision = [24, 53, 64]
 frame = true
+level = "faithful"
 
 [ceil]
 steam = 0x0066babe
@@ -1051,6 +1136,7 @@ returns = "st0"
 globals = { _matherr_flag = "enum:1" }
 precision = [24, 53, 64]
 frame = true
+level = "faithful"
 
 [sin]
 steam = 0x0066b2e4
@@ -1059,6 +1145,7 @@ returns = "st0"
 globals = { _matherr_flag = "enum:1", _fastflag = "enum:1" }
 precision = [24, 53, 64]
 frame = true
+level = "faithful"
 
 [_frnd]
 steam = 0x0067092a
@@ -1067,22 +1154,26 @@ args = ["double", "cw=rounding"]
 returns = "st0"
 precision = [24, 53, 64]
 frame = true
+level = "faithful"
 
 [_ctrlfp]
 steam = 0x00670a9d
 gog = 0x00652c9f
 args = ["control", "control"]
 frame = true
+level = "faithful"
 
 [_statfp]
 steam = 0x00670a80
 gog = 0x00652c82
 frame = true
+level = "faithful"
 
 [_clrfp]
 steam = 0x00670a8e
 gog = 0x00652c90
 frame = true
+level = "faithful"
 
 # Under rounding to nearest only: the model keeps x87 values as doubles, so
 # its overflowing store gives infinity whatever the rounding, where the x87
@@ -1092,12 +1183,14 @@ steam = 0x00670ac0
 gog = 0x00652cc2
 args = ["enum:0x40"]
 frame = true
+level = "faithful"
 
 [_sptype]
 steam = 0x00670965
 gog = 0x00652b67
 args = ["double-bits"]
 frame = true
+level = "faithful"
 
 [_decomp]
 steam = 0x006709bf
@@ -1105,6 +1198,7 @@ gog = 0x00652bc1
 args = ["double", "buffer:4"]
 returns = "st0"
 frame = true
+level = "faithful"
 
 [_set_exp]
 steam = 0x0067093c
@@ -1112,6 +1206,7 @@ gog = 0x00652b3e
 args = ["double", "int32"]
 returns = "st0"
 frame = true
+level = "faithful"
 
 [_handle_qnan1]
 steam = 0x00670272
@@ -1120,6 +1215,7 @@ args = ["enum:0x25", "double", "control"]
 returns = "st0"
 globals = { _matherr_flag = "enum:1" }
 frame = true
+level = "faithful"
 
 [_except1]
 steam = 0x006702c6
@@ -1128,18 +1224,21 @@ args = ["enum:0x40", "enum:0x25", "double", "double", "control"]
 returns = "st0"
 globals = { _matherr_flag = "enum:1" }
 frame = true
+level = "faithful"
 
 [_raise_exc]
 steam = 0x0067035e
 gog = 0x00652560
 args = ["buffer:0x58", "pointer", "enum:0x40", "enum:0x25", "pointer", "pointer"]
 frame = true
+level = "faithful"
 
 [_handle_exc]
 steam = 0x00670611
 gog = 0x00652813
 args = ["enum:0x40", "pointer", "control"]
 frame = true
+level = "faithful"
 
 [_umatherr]
 steam = 0x00670828
@@ -1147,35 +1246,41 @@ gog = 0x00652a2a
 args = ["enum:8", "enum:0x25", "double", "double", "double", "control"]
 returns = "st0"
 frame = true
+level = "faithful"
 
 [_set_errno]
 steam = 0x006708b0
 gog = 0x00652ab2
 args = ["enum:5"]
 frame = true
+level = "faithful"
 
 [_get_fname]
 steam = 0x006708d8
 gog = 0x00652ada
 args = ["enum:0x25"]
 frame = true
+level = "faithful"
 
 [_errcode]
 steam = 0x006708fd
 gog = 0x00652aff
 args = ["enum:0x40"]
 frame = true
+level = "faithful"
 
 [_matherr]
 steam = 0x006732af
 gog = 0x006551ff
 args = ["pointer"]
 frame = true
+level = "faithful"
 
 [_convertTOStoQNaN]
 steam = 0x0067174c
 args = ["eax=int32", "st0=double"]
 frame = true
+level = "faithful"
 
 [_startOneArgErrorHandling]
 steam = 0x006716d7
@@ -1183,12 +1288,14 @@ args = ["eax=enum:9", "ecx=pointer", "edx=enum:0x25", "control", "int32", "doubl
 returns = "st0"
 globals = { _matherr_flag = "enum:1" }
 frame = true
+level = "faithful"
 
 [_87except]
 steam = 0x00673771
 args = ["enum:0x25", "exception", "pointer"]
 globals = { _matherr_flag = "enum:1" }
 frame = true
+level = "faithful"
 
 # The command line and the environment.
 
@@ -1197,12 +1304,14 @@ steam = 0x00670ecd
 gog = 0x006530cd
 globals = { _acmdln = "command-line", __mbctype_initialized = "enum:2", _mbctype = "table:0x40:int32" }
 frame = true
+level = "faithful"
 
 [_setenvp]
 steam = 0x00670f25
 gog = 0x00653125
 globals = { _aenvptr = "environment", __mbctype_initialized = "enum:2" }
 frame = true
+level = "faithful"
 
 [parse_cmdline]
 steam = 0x00671077
@@ -1210,18 +1319,21 @@ gog = 0x00653277
 args = ["command-line", "pointer-or-null:0x800", "pointer-or-null:0x800", "pointer", "pointer"]
 globals = { _mbctype = "table:0x40:int32" }
 frame = true
+level = "faithful"
 
 [_setargv]
 steam = 0x00670fde
 gog = 0x006531de
 globals = { _acmdln = "command-line", __mbctype_initialized = "enum:2", _mbctype = "table:0x40:int32" }
 frame = true
+level = "faithful"
 
 [__crtGetEnvironmentStringsA]
 steam = 0x0067122b
 gog = 0x0065342b
 globals = { f_use_env = "enum:3" }
 frame = true
+level = "faithful"
 
 # The startup: the initialisers, the I/O handles and streams, the entry and
 # the filter of its __try.
@@ -1231,22 +1343,26 @@ steam = 0x006688ea
 gog = 0x0064a0e1
 globals = { _FPinit = "callback-or-null:cdecl0", __xi_a = "table:6:callback-or-null:cdecl0", __xc_a = "table:0xf5:callback-or-null:cdecl0" }
 frame = true
+level = "faithful"
 
 [__inittime]
 steam = 0x0066bdf0
 gog = 0x0064cea2
 frame = true
+level = "faithful"
 
 [__initstdio]
 steam = 0x0066f214
 gog = 0x006510d8
 globals = { _nstream = "enum:0x40", __pioinfo = "table:4:pointer:0x80" }
 frame = true
+level = "faithful"
 
 [_ioinit]
 steam = 0x0066f44c
 gog = 0x00651310
 frame = true
+level = "faithful"
 
 [xcptlookup]
 steam = 0x00670e93
@@ -1254,6 +1370,7 @@ gog = 0x00653093
 args = ["xcpt-code", "xcpt-table"]
 globals = { _XcptActTabCount = "enum:11" }
 frame = true
+level = "faithful"
 
 # The action table keeps the runtime's 10 entries (xcptlookup's tests vary
 # the count), so that more states find an entry; _Num_FPE comes first, so
@@ -1265,12 +1382,14 @@ args = ["xcpt-code", "int32"]
 globals = { _Num_FPE = "enum:11", _First_FPE_Indx = "enum:11", _XcptActTab = "xcpt-actions" }
 thread = { 0x50 = "xcpt-table" }
 frame = true
+level = "faithful"
 
 [WinMainCRTStartup]
 steam = 0x0066b0a9
 gog = 0x0064c9f0
 globals = { _FPinit = "callback-or-null:cdecl0", __xi_a = "table:6:callback-or-null:cdecl0", __xc_a = "table:0xf5:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", __mbctype_initialized = "enum:2", f_use_env = "enum:3" }
 frame = true
+level = "faithful"
 
 # errno, the low-level I/O handle table and the locks of handles and
 # streams (civ3/crt/osfhandle.cpp).
@@ -1279,11 +1398,13 @@ frame = true
 steam = 0x0066fbae
 gog = 0x00651db0
 frame = true
+level = "faithful"
 
 [__doserrno]
 steam = 0x0066fbb7
 gog = 0x00651db9
 frame = true
+level = "faithful"
 
 [_dosmaperr]
 steam = 0x0066fb3b
@@ -1291,12 +1412,14 @@ gog = 0x00651d3d
 args = ["dos-error"]
 globals = { errtable = "image" }
 frame = true
+level = "faithful"
 
 [_get_osfhandle]
 steam = 0x006701af
 gog = 0x006523b1
 args = ["fh"]
 frame = true
+level = "faithful"
 
 [_set_osfhnd]
 steam = 0x006700b4
@@ -1304,6 +1427,7 @@ gog = 0x006522b6
 args = ["fh", "int32"]
 globals = { __app_type = "enum:3" }
 frame = true
+level = "faithful"
 
 [_free_osfhnd]
 steam = 0x00670130
@@ -1311,60 +1435,70 @@ gog = 0x00652332
 args = ["fh"]
 globals = { __app_type = "enum:3" }
 frame = true
+level = "faithful"
 
 [_alloc_osfhnd]
 steam = 0x0066ff91
 gog = 0x00652193
 globals = { __pioinfo = "stdio-world" }
 frame = true
+level = "faithful"
 
 [_lock_fhandle]
 steam = 0x006701f1
 gog = 0x006523f3
 args = ["fh-in-table"]
 frame = true
+level = "faithful"
 
 [_unlock_fhandle]
 steam = 0x00670250
 gog = 0x00652452
 args = ["fh-in-table"]
 frame = true
+level = "faithful"
 
 [_isatty]
 steam = 0x006727d3
 gog = 0x00654725
 args = ["fh"]
 frame = true
+level = "faithful"
 
 [_lock_file]
 steam = 0x0066f2d0
 gog = 0x00651194
 args = ["stream"]
 frame = true
+level = "faithful"
 
 [_unlock_file]
 steam = 0x0066f322
 gog = 0x006511e6
 args = ["stream"]
 frame = true
+level = "faithful"
 
 [_lock_file2]
 steam = 0x0066f2ff
 gog = 0x006511c3
 args = ["stream-index", "stream"]
 frame = true
+level = "faithful"
 
 [_unlock_file2]
 steam = 0x0066f351
 gog = 0x00651215
 args = ["stream-index", "stream"]
 frame = true
+level = "faithful"
 
 [_getstream]
 steam = 0x0066fa73
 gog = 0x00651c75
 globals = { __pioinfo = "stdio-world" }
 frame = true
+level = "faithful"
 
 # Low-level I/O on handles (civ3/crt/lowio.cpp). errno and _doserrno are
 # fields 8 and 0xC of the thread's data block. The _lk functions take
@@ -1377,6 +1511,7 @@ gog = 0x006514cc
 args = ["fh"]
 thread = { 8 = "int32", 0xC = "int32" }
 frame = true
+level = "faithful"
 
 [_close_lk]
 steam = 0x0066f665
@@ -1384,6 +1519,7 @@ gog = 0x00651529
 args = ["fh-in-table"]
 thread = { 8 = "int32", 0xC = "int32" }
 frame = true
+level = "faithful"
 
 [_lseek]
 steam = 0x0066f374
@@ -1391,6 +1527,7 @@ gog = 0x00651238
 args = ["fh", "file-offset", "seek-origin"]
 thread = { 8 = "int32", 0xC = "int32" }
 frame = true
+level = "faithful"
 
 [_lseek_lk]
 steam = 0x0066f3d9
@@ -1398,6 +1535,7 @@ gog = 0x0065129d
 args = ["fh", "file-offset", "seek-origin"]
 thread = { 8 = "int32", 0xC = "int32" }
 frame = true
+level = "faithful"
 
 [_read]
 steam = 0x0066fd53
@@ -1405,6 +1543,7 @@ gog = 0x00651f55
 args = ["fh", "io-buffer", "io-count"]
 thread = { 8 = "int32", 0xC = "int32" }
 frame = true
+level = "faithful"
 
 [_read_lk]
 steam = 0x0066fdb8
@@ -1412,6 +1551,7 @@ gog = 0x00651fba
 args = ["fh-in-table", "io-buffer", "io-count"]
 thread = { 8 = "int32", 0xC = "int32" }
 frame = true
+level = "faithful"
 
 [_write]
 steam = 0x0066f713
@@ -1419,6 +1559,7 @@ gog = 0x006515d7
 args = ["fh", "io-buffer", "io-count"]
 thread = { 8 = "int32", 0xC = "int32" }
 frame = true
+level = "faithful"
 
 [_write_lk]
 steam = 0x0066f778
@@ -1426,6 +1567,7 @@ gog = 0x0065163c
 args = ["fh-in-table", "io-buffer", "io-count"]
 thread = { 8 = "int32", 0xC = "int32" }
 frame = true
+level = "faithful"
 
 [_sopen]
 steam = 0x00672fe0
@@ -1434,6 +1576,7 @@ args = ["path", "oflag", "shflag", "pmode"]
 globals = { _fmode = "file-mode", _umaskval = "pmode" }
 thread = { 8 = "int32", 0xC = "int32" }
 frame = true
+level = "faithful"
 
 [_chsize_lk]
 steam = 0x0067414d
@@ -1441,6 +1584,7 @@ gog = 0x00655fcd
 args = ["fh-in-table", "file-offset"]
 thread = { 8 = "int32", 0xC = "int32" }
 frame = true
+level = "faithful"
 
 [_setmode_lk]
 steam = 0x0067431f
@@ -1448,6 +1592,7 @@ gog = 0x0065619f
 args = ["fh-in-table", "file-mode"]
 thread = { 8 = "int32" }
 frame = true
+level = "faithful"
 
 # The stream API: opening, closing, reading, writing and seeking streams,
 # and deleting and testing files. errno and _doserrno (fields 8 and 0xc of
@@ -1459,6 +1604,7 @@ gog = 0x0064b09f
 args = ["path", "fopen-mode"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_fsopen]
 steam = 0x0066988e
@@ -1466,6 +1612,7 @@ gog = 0x0064b06e
 args = ["path", "fopen-mode", "shflag"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [fclose]
 steam = 0x006696d8
@@ -1473,6 +1620,7 @@ gog = 0x0064aeb8
 args = ["stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_fclose_lk]
 steam = 0x00669709
@@ -1480,6 +1628,7 @@ gog = 0x0064aee9
 args = ["stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [fread]
 steam = 0x00669cf4
@@ -1487,6 +1636,7 @@ gog = 0x0064b3e3
 args = ["io-buffer", "io-size", "io-elements", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_fread_lk]
 steam = 0x00669d23
@@ -1494,6 +1644,7 @@ gog = 0x0064b412
 args = ["io-buffer", "io-size", "io-elements", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [fwrite]
 steam = 0x00669755
@@ -1501,6 +1652,7 @@ gog = 0x0064af35
 args = ["io-buffer", "io-size", "io-elements", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_fwrite_lk]
 steam = 0x00669784
@@ -1508,6 +1660,7 @@ gog = 0x0064af64
 args = ["io-buffer", "io-size", "io-elements", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [fseek]
 steam = 0x0066ab4b
@@ -1515,6 +1668,7 @@ gog = 0x0064c47b
 args = ["stream", "file-offset", "seek-origin"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_fseek_lk]
 steam = 0x0066ab77
@@ -1522,6 +1676,7 @@ gog = 0x0064c4a7
 args = ["stream", "file-offset", "seek-origin"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [ftell]
 steam = 0x0066a9c8
@@ -1529,6 +1684,7 @@ gog = 0x0064c2f8
 args = ["stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_ftell_lk]
 steam = 0x0066a9ea
@@ -1536,6 +1692,7 @@ gog = 0x0064c31a
 args = ["stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [remove]
 steam = 0x006698d2
@@ -1543,6 +1700,7 @@ gog = 0x0064b0b2
 args = ["path"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_access]
 steam = 0x0066a565
@@ -1550,6 +1708,7 @@ gog = 0x0064be95
 args = ["path", "access-mode"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 # Streams' rewind, line reads and flushes, the handles' commit and length,
 # and the file system's attributes, directories, renames and searches
@@ -1561,6 +1720,7 @@ gog = 0x0064ae10
 args = ["stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [fgets]
 steam = 0x0066a503
@@ -1568,6 +1728,7 @@ gog = 0x0064be33
 args = ["io-buffer", "io-count", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [fflush]
 steam = 0x0066ac04
@@ -1575,6 +1736,7 @@ gog = 0x0064c534
 args = ["stream-or-null"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_fflush_lk]
 steam = 0x0066ac33
@@ -1582,6 +1744,7 @@ gog = 0x0064c563
 args = ["stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 # FFLUSHNULL, FLUSHALL and a mode that flushes nothing.
 [flsall]
@@ -1591,6 +1754,7 @@ args = ["enum:3"]
 globals = { __pioinfo = "stdio-world" }
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_commit]
 steam = 0x00670bd8
@@ -1598,6 +1762,7 @@ gog = 0x00652dda
 args = ["fh"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_filelength]
 steam = 0x00669f43
@@ -1605,6 +1770,7 @@ gog = 0x0064b829
 args = ["fh"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_chmod]
 steam = 0x0066a6a7
@@ -1612,6 +1778,7 @@ gog = 0x0064bfd7
 args = ["path", "pmode"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_mkdir]
 steam = 0x0066a6e6
@@ -1619,6 +1786,7 @@ gog = 0x0064c016
 args = ["path"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [rename]
 steam = 0x0066b07b
@@ -1626,6 +1794,7 @@ gog = 0x0064c9c2
 args = ["path", "path"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 # A _finddata_t is 0x118 bytes.
 [_findfirst]
@@ -1634,6 +1803,7 @@ gog = 0x0064c0df
 args = ["find-spec", "buffer:0x118"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_findnext]
 steam = 0x0066a87c
@@ -1641,6 +1811,7 @@ gog = 0x0064c1ac
 args = ["find-handle", "buffer:0x118"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_findclose]
 steam = 0x0066a944
@@ -1648,6 +1819,7 @@ gog = 0x0064c274
 args = ["find-handle"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 # The time functions: a file's time as a time_t, the time zone and the
 # daylight-saving test, and GOG's clock, time and _strlwr, which only its
@@ -1659,6 +1831,7 @@ gog = 0x0064c294
 args = ["filetime"]
 globals = { tz_first_time = "enum:2", _timezone = "time-offset", _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition", _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", __lc_codepage = "int32" }
 frame = true
+level = "faithful"
 
 [__loctotime_t]
 steam = 0x00670b16
@@ -1666,18 +1839,21 @@ gog = 0x00652d18
 args = ["time-year", "time-month", "time-day", "enum:24", "enum:60", "enum:60", "dst-flag"]
 globals = { tz_first_time = "enum:2", _timezone = "time-offset", _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition", _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", __lc_codepage = "int32" }
 frame = true
+level = "faithful"
 
 [__tzset]
 steam = 0x00671a82
 gog = 0x0065396f
 globals = { tz_first_time = "enum:2", _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", _dstbias = "time-offset", __lc_codepage = "int32" }
 frame = true
+level = "faithful"
 
 [_tzset_lk]
 steam = 0x00671ab0
 gog = 0x0065399d
 globals = { _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", _dstbias = "time-offset", __lc_codepage = "int32" }
 frame = true
+level = "faithful"
 
 [_isindst]
 steam = 0x00671d37
@@ -1685,6 +1861,7 @@ gog = 0x00653c24
 args = ["tm"]
 globals = { _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition" }
 frame = true
+level = "faithful"
 
 [_isindst_lk]
 steam = 0x00671d58
@@ -1692,6 +1869,7 @@ gog = 0x00653c45
 args = ["tm"]
 globals = { _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition" }
 frame = true
+level = "faithful"
 
 [cvtdate]
 steam = 0x00671f04
@@ -1700,6 +1878,7 @@ args = ["enum:2", "enum:2", "tm-year", "time-month", "enum:6", "enum:7", "time-d
         "enum:60", "int32"]
 globals = { _dstbias = "time-offset" }
 frame = true
+level = "faithful"
 
 [_getenv_lk]
 steam = 0x00673841
@@ -1707,23 +1886,27 @@ gog = 0x006556c1
 args = ["string-or-null"]
 globals = { _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null" }
 frame = true
+level = "faithful"
 
 [clock]
 gog = 0x0064ce5f
 globals = { _start_time = "filetime-value" }
 frame = true
+level = "faithful"
 
 [time]
 gog = 0x0064ced7
 args = ["pointer-or-null"]
 globals = { tz_first_time = "enum:2", _timezone = "time-offset", _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition", _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", __lc_codepage = "int32", gmt_cache = "systemtime", dstflag_cache = "dst-flag" }
 frame = true
+level = "faithful"
 
 [_strlwr]
 gog = 0x0064d0c1
 args = ["string"]
 globals = { __lc_handle = "image" }
 frame = true
+level = "faithful"
 
 # The end: the atexit table, exit and what it runs (civ3/crt/onexit.cpp and
 # exit.cpp), the runtime errors (exit.cpp and message.cpp) and the signals
@@ -1736,23 +1919,27 @@ steam = 0x006689f0
 gog = 0x0064a1e7
 args = ["function-table", "function-table-end"]
 frame = true
+level = "faithful"
 
 [_lockexit]
 steam = 0x006689de
 gog = 0x0064a1d5
 globals = { _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 frame = true
+level = "faithful"
 
 [_unlockexit]
 steam = 0x006689e7
 gog = 0x0064a1de
 globals = { _locktable = "table:0x30:pointer-or-null" }
 frame = true
+level = "faithful"
 
 [__onexitinit]
 steam = 0x00668ca0
 gog = 0x0064a480
 frame = true
+level = "faithful"
 
 [_onexit]
 steam = 0x00668c10
@@ -1760,6 +1947,7 @@ gog = 0x0064a3f0
 args = ["int32"]
 globals = { __onexitend = "onexit", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 frame = true
+level = "faithful"
 
 [atexit]
 steam = 0x00668c8e
@@ -1767,6 +1955,7 @@ gog = 0x0064a46e
 args = ["int32"]
 globals = { __onexitend = "onexit", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 frame = true
+level = "faithful"
 
 # doexit(code, quick, retcaller).
 [doexit]
@@ -1775,6 +1964,7 @@ gog = 0x0064a130
 args = ["int32", "enum:2", "enum:2"]
 globals = { _C_Exit_Done = "enum:2", __onexitend = "onexit", __xp_a = "table:2:callback-or-null:cdecl0", __xt_a = "table:2:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 frame = true
+level = "faithful"
 
 [exit]
 steam = 0x00668917
@@ -1783,6 +1973,7 @@ args = ["int32"]
 globals = { _C_Exit_Done = "enum:2", __onexitend = "onexit", __xp_a = "table:2:callback-or-null:cdecl0", __xt_a = "table:2:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 frame = true
 noreturn = true
+level = "faithful"
 
 [_exit]
 steam = 0x00668928
@@ -1791,6 +1982,7 @@ args = ["int32"]
 globals = { _C_Exit_Done = "enum:2", __onexitend = "onexit", __xp_a = "table:2:callback-or-null:cdecl0", __xt_a = "table:2:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 frame = true
 noreturn = true
+level = "faithful"
 
 # _exitflag is a byte; the dword the tester sets covers the padding after
 # it. With it set, __endstdio runs _fcloseall, which it jumps to: that is its
@@ -1801,6 +1993,7 @@ gog = 0x00651180
 globals = { _exitflag = "enum:2", __pioinfo = "stdio-world" }
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_flushall]
 steam = 0x0066acbd
@@ -1808,6 +2001,7 @@ gog = 0x0064c5ed
 globals = { __pioinfo = "stdio-world" }
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 # The runtime errors' numbers: every byte, among them the texts' numbers,
 # _RT_CRNL (0xfc) and _RT_BANNER (0xff).
@@ -1817,6 +2011,7 @@ gog = 0x0064caf8
 args = ["enum:0x100"]
 globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", _adbgmsg = "callback-or-null:cdecl0", _aexit_rtn = "callback:cdecl1" }
 frame = true
+level = "faithful"
 
 [fast_error_exit]
 steam = 0x0066b1d6
@@ -1824,12 +2019,14 @@ gog = 0x0064cb1d
 args = ["enum:0x100"]
 globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", _adbgmsg = "callback-or-null:cdecl0" }
 frame = true
+level = "faithful"
 
 [_FF_MSGBANNER]
 steam = 0x0067135d
 gog = 0x0065355d
 globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", _adbgmsg = "callback-or-null:cdecl0" }
 frame = true
+level = "faithful"
 
 [_NMSG_WRITE]
 steam = 0x00671396
@@ -1837,6 +2034,7 @@ gog = 0x00653596
 args = ["enum:0x100"]
 globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1" }
 frame = true
+level = "faithful"
 
 [__crtMessageBoxA]
 steam = 0x006736e8
@@ -1844,6 +2042,7 @@ gog = 0x00655638
 args = ["string", "string", "int32"]
 globals = { pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image" }
 frame = true
+level = "faithful"
 
 [siglookup]
 steam = 0x00673a40
@@ -1851,6 +2050,7 @@ gog = 0x006558c0
 args = ["signal", "xcpt-table"]
 globals = { _XcptActTabCount = "enum:11" }
 frame = true
+level = "faithful"
 
 # The action table keeps the runtime's 10 entries (siglookup's tests vary the
 # count), so that more states find an entry.
@@ -1861,6 +2061,7 @@ args = ["signal"]
 globals = { ctrlc_action = "signal-action", ctrlbreak_action = "signal-action", abort_action = "signal-action", term_action = "signal-action", _Num_FPE = "enum:11", _First_FPE_Indx = "enum:11", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 thread = { 0x50 = "xcpt-table", 0x54 = "int32", 0x58 = "int32" }
 frame = true
+level = "faithful"
 
 [abort]
 steam = 0x00672094
@@ -1868,6 +2069,7 @@ gog = 0x00653f81
 globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", ctrlc_action = "signal-action", ctrlbreak_action = "signal-action", abort_action = "signal-action", term_action = "signal-action", _Num_FPE = "enum:11", _First_FPE_Indx = "enum:11", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 thread = { 0x50 = "xcpt-table", 0x54 = "int32", 0x58 = "int32" }
 frame = true
+level = "faithful"
 
 # The code page tables, set up at startup for the ANSI code page that
 # Windows reports (civ3/crt/mbctype.cpp), and the wrappers of Windows'
@@ -1878,6 +2080,7 @@ gog = 0x00655202
 args = ["char"]
 globals = { _mbctype = "table:0x41:int32" }
 frame = true
+level = "faithful"
 
 [_ismbbtype]
 steam = 0x006732c3
@@ -1885,6 +2088,7 @@ gog = 0x00655213
 args = ["char", "int32", "char"]
 globals = { _mbctype = "table:0x41:int32", _ctype = "image" }
 frame = true
+level = "faithful"
 
 [getSystemCP]
 steam = 0x006734a1
@@ -1892,23 +2096,27 @@ gog = 0x006553f1
 args = ["code-page"]
 globals = { __lc_codepage = "code-page" }
 frame = true
+level = "faithful"
 
 [CPtoLCID]
 steam = 0x006734eb
 gog = 0x0065543b
 args = ["code-page"]
 frame = true
+level = "faithful"
 
 [setSBCS]
 steam = 0x0067351e
 gog = 0x0065546e
 frame = true
+level = "faithful"
 
 [setSBUpLow]
 steam = 0x00673547
 gog = 0x00655497
 globals = { __mbcodepage = "code-page", __mblcid = "int32", _mbctype = "table:0x41:int32", lcmap_use = "enum:3", stringtype_use = "enum:3", __lc_codepage = "code-page", __lc_handle = "image" }
 frame = true
+level = "faithful"
 
 [_setmbcp]
 steam = 0x006732f4
@@ -1916,12 +2124,14 @@ gog = 0x00655244
 args = ["code-page"]
 globals = { __mbcodepage = "code-page", __lc_codepage = "code-page", lcmap_use = "enum:3", stringtype_use = "enum:3", __rgcpinfo = "image", __rgctypeflag = "image", __lc_handle = "image", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 frame = true
+level = "faithful"
 
 [__initmbctable]
 steam = 0x006736cc
 gog = 0x0065561c
 globals = { __mbctype_initialized = "enum:2", __mbcodepage = "code-page", __lc_codepage = "code-page", lcmap_use = "enum:3", stringtype_use = "enum:3", __rgcpinfo = "image", __rgctypeflag = "image", __lc_handle = "image", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 frame = true
+level = "faithful"
 
 [__crtLCMapStringA]
 steam = 0x0066e45c
@@ -1929,6 +2139,7 @@ gog = 0x00650100
 args = ["int32", "int32", "string", "cch", "buffer:0x800", "cch", "code-page", "enum:2"]
 globals = { lcmap_use = "enum:3", __lc_codepage = "code-page" }
 frame = true
+level = "faithful"
 
 [__crtGetStringTypeA]
 steam = 0x00671939
@@ -1936,6 +2147,7 @@ gog = 0x006536e9
 args = ["int32", "string", "cch", "buffer:0x800", "code-page", "int32", "enum:2"]
 globals = { stringtype_use = "enum:3", __lc_codepage = "code-page", __lc_handle = "image" }
 frame = true
+level = "faithful"
 
 [__crtCompareStringA]
 steam = 0x00674380
@@ -1943,12 +2155,14 @@ gog = 0x00656200
 args = ["int32", "int32", "string", "cch", "similar-string", "cch", "code-page"]
 globals = { comparestring_use = "enum:3", __lc_codepage = "code-page" }
 frame = true
+level = "faithful"
 
 [strncnt]
 steam = 0x006745fd
 gog = 0x00650324
 args = ["string", "cch"]
 frame = true
+level = "faithful"
 
 [_mbsnbicoll]
 steam = 0x00674272
@@ -1956,6 +2170,7 @@ gog = 0x006560f2
 args = ["string", "similar-string", "count"]
 globals = { __mbcodepage = "code-page", __mblcid = "int32", comparestring_use = "enum:3", __lc_codepage = "code-page" }
 frame = true
+level = "faithful"
 
 [_mbschr]
 steam = 0x0067486e
@@ -1963,6 +2178,7 @@ gog = 0x006566c3
 args = ["string", "mbchar"]
 globals = { __ismbcodepage = "enum:2", _mbctype = "table:0x41:int32", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 frame = true
+level = "faithful"
 
 # The environment setters, which nothing in the game reaches
 # (civ3/crt/environ.cpp).
@@ -1971,6 +2187,7 @@ steam = 0x006742b1
 gog = 0x00656131
 globals = { _environ = "environ", __initenv = "initenv", _wenviron = "wenviron", __ismbcodepage = "enum:2", _mbctype = "table:0x41:int32", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer", __mbcodepage = "code-page", __mblcid = "int32", comparestring_use = "enum:3", __lc_codepage = "code-page" }
 frame = true
+level = "faithful"
 
 [__crtsetenv]
 steam = 0x00674628
@@ -1978,6 +2195,7 @@ gog = 0x0065647d
 args = ["env-option", "enum:2"]
 globals = { _environ = "environ", __initenv = "initenv", _wenviron = "wenviron", __ismbcodepage = "enum:2", _mbctype = "table:0x41:int32", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer", __mbcodepage = "code-page", __mblcid = "int32", comparestring_use = "enum:3", __lc_codepage = "code-page" }
 frame = true
+level = "faithful"
 
 [findenv]
 steam = 0x006747af
@@ -1985,18 +2203,21 @@ gog = 0x00656604
 args = ["env-option", "enum:8"]
 globals = { _environ = "environ", __mbcodepage = "code-page", __mblcid = "int32", comparestring_use = "enum:3", __lc_codepage = "code-page" }
 frame = true
+level = "faithful"
 
 [copy_environ]
 steam = 0x00674807
 gog = 0x0065665c
 args = ["environ"]
 frame = true
+level = "faithful"
 
 [_strdup]
 steam = 0x00674905
 gog = 0x0065675a
 args = ["string-or-null"]
 frame = true
+level = "faithful"
 
 # Game code.
 
@@ -2006,6 +2227,7 @@ steam = 0x004282f0
 gog = 0x00426710
 args = ["int32", "int32", "int32"]
 frame = true
+level = "faithful"
 
 # The network layer's predicates (docs/re/multiplayer.md). Most callers reach
 # is_multiplayer and is_multiplayer_host through a function of the game's
@@ -2018,12 +2240,14 @@ steam = 0x0049f9f0
 gog = 0x00499fe0
 globals = { multiplayer_state = "enum:7" }
 frame = true
+level = "faithful"
 
 [is_multiplayer_host]
 steam = 0x0049f9d0
 gog = 0x00499fc0
 globals = { multiplayer_state = "enum:7" }
 frame = true
+level = "faithful"
 
 # Calls is_multiplayer.
 [is_single_player]
@@ -2031,6 +2255,7 @@ steam = 0x0047e9c0
 gog = 0x0047b540
 globals = { multiplayer_state = "enum:7" }
 frame = true
+level = "faithful"
 
 # The game's own random number generator (docs/re/rand.md). Steam's are
 # compiled without optimisation and GOG's with it; GOG's compiler inlined the
@@ -2040,6 +2265,7 @@ frame = true
 steam = 0x00626480
 args = ["ecx=pointer"]
 frame = true
+level = "faithful"
 
 [random_step]
 steam = 0x006263f0
@@ -2048,6 +2274,7 @@ args = ["ecx=random-state"]
 returns = "st0"
 precision = [24, 53, 64]
 frame = true
+level = "faithful"
 
 [random_int]
 steam = 0x00626440
@@ -2055,6 +2282,7 @@ gog = 0x0060bab0
 args = ["ecx=random-state", "limit"]
 precision = [24, 53, 64]
 frame = true
+level = "faithful"
 
 # The map's coordinate and tile helpers (docs/re/map.md). The map kind is a
 # map's fields up to the wrap flags, with its tiles, and the coordinates are
@@ -2064,6 +2292,7 @@ steam = 0x005e0900
 gog = 0x005d16a0
 args = ["ecx=map", "tile-index"]
 frame = true
+level = "faithful"
 
 [tile_at]
 steam = 0x00439620
@@ -2071,24 +2300,28 @@ gog = 0x00437a70
 args = ["map-x", "map-y"]
 globals = { map = "map" }
 frame = true
+level = "faithful"
 
 [map_wrap_x]
 steam = 0x00428340
 gog = 0x00426c00
 args = ["ecx=map", "map-x"]
 frame = true
+level = "faithful"
 
 [map_wrap_y]
 steam = 0x00428380
 gog = 0x00426c40
 args = ["ecx=map", "map-y"]
 frame = true
+level = "faithful"
 
 [map_in_bounds]
 steam = 0x00428310
 gog = 0x00426bd0
 args = ["ecx=map", "map-x", "map-y"]
 frame = true
+level = "faithful"
 
 # The engine's memory helpers (docs/re/engine.md). Steam's are compiled
 # without optimisation; GOG's compiler inlined the wrappers. The arena kind is
@@ -2101,6 +2334,7 @@ gog = 0x005f7920
 args = ["ecx=arena", "arena-size"]
 globals = { str_heap_shortage = "image", str_base_size = "image", str_free_size = "image", str_requested_size = "image", str_heap_notice = "image" }
 frame = true
+level = "faithful"
 
 [arena_new]
 steam = 0x00607660
@@ -2108,31 +2342,37 @@ gog = 0x00601810
 args = ["arena-size", "arena-or-null"]
 globals = { object_arena = "int32", str_heap_shortage = "image", str_base_size = "image", str_free_size = "image", str_requested_size = "image", str_heap_notice = "image", str_out_of_heap = "image", str_aborting = "image" }
 frame = true
+level = "faithful"
 
 [heap_alloc]
 steam = 0x006076e0
 args = ["index"]
 frame = true
+level = "faithful"
 
 [heap_realloc]
 steam = 0x00607ae0
 args = ["pointer-or-null", "index"]
 frame = true
+level = "faithful"
 
 [heap_free]
 steam = 0x00607700
 args = ["pointer-or-null"]
 frame = true
+level = "faithful"
 
 [string_clear]
 steam = 0x00607b20
 args = ["string"]
 frame = true
+level = "faithful"
 
 [string_append]
 steam = 0x00607b70
 args = ["string", "string"]
 frame = true
+level = "faithful"
 
 # The serialisation base class, DataIO (civ3/engine/dataio.cpp,
 # docs/re/saves.md, "Records"), the same code in both releases. The dataio
@@ -2144,54 +2384,63 @@ steam = 0x005064e0
 gog = 0x004fcb20
 args = ["ecx=pointer"]
 frame = true
+level = "faithful"
 
 [dataio_destruct]
 steam = 0x00506510
 gog = 0x004fcb50
 args = ["ecx=pointer"]
 frame = true
+level = "faithful"
 
 [dataio_set_block]
 steam = 0x00506480
 gog = 0x004fcad0
 args = ["ecx=pointer", "int32", "int32", "int32"]
 frame = true
+level = "faithful"
 
 [dataio_serialize]
 steam = 0x00506460
 gog = 0x004fcab0
 args = ["ecx=object:thiscall1@8,thiscall1@12", "enum:2", "pointer"]
 frame = true
+level = "faithful"
 
 [dataio_write]
 steam = 0x00506520
 gog = 0x004fcb60
 args = ["ecx=dataio", "dataio-record"]
 frame = true
+level = "faithful"
 
 [dataio_read]
 steam = 0x00506570
 gog = 0x004fcbb0
 args = ["ecx=dataio", "dataio-record"]
 frame = true
+level = "faithful"
 
 [dataio_fail]
 steam = 0x005065d0
 gog = 0x004fcc10
 args = ["ecx=dataio", "int32", "enum:6"]
 frame = true
+level = "faithful"
 
 [dataio_record_size]
 steam = 0x005064d0
 gog = 0x004fcb10
 args = ["ecx=dataio"]
 frame = true
+level = "faithful"
 
 [dataio_size]
 steam = 0x005064c0
 gog = 0x005eaa90
 args = ["ecx=dataio"]
 frame = true
+level = "faithful"
 
 # Stream buffering (civ3/crt/stdbuf.cpp).
 
@@ -2201,18 +2450,21 @@ gog = 0x006546e1
 args = ["stream"]
 globals = { _cflush = "int32" }
 frame = true
+level = "faithful"
 
 [_freebuf]
 steam = 0x0066f6e8
 gog = 0x006515ac
 args = ["stream"]
 frame = true
+level = "faithful"
 
 [_flush]
 steam = 0x0066ac61
 gog = 0x0064c591
 args = ["stream"]
 frame = true
+level = "faithful"
 
 [_filbuf]
 steam = 0x0066fc77
@@ -2220,6 +2472,7 @@ gog = 0x00651e79
 args = ["stream"]
 globals = { _cflush = "int32", __badioinfo = "image" }
 frame = true
+level = "faithful"
 
 [_flsbuf]
 steam = 0x0066db3a
@@ -2227,6 +2480,7 @@ gog = 0x0064f7de
 args = ["char", "stream"]
 globals = { _cflush = "int32", __badioinfo = "image" }
 frame = true
+level = "faithful"
 
 [_stbuf]
 steam = 0x0066fbc0
@@ -2234,12 +2488,14 @@ gog = 0x00651dc2
 args = ["stream"]
 globals = { _cflush = "int32", _stdbuf = "table:2:pointer-or-null" }
 frame = true
+level = "faithful"
 
 [_ftbuf]
 steam = 0x0066fc4d
 gog = 0x00651e4f
 args = ["int32", "stream"]
 frame = true
+level = "faithful"
 
 [_ungetc_lk]
 steam = 0x00672ef1
@@ -2247,6 +2503,7 @@ gog = 0x00654e41
 args = ["char", "stream"]
 globals = { _cflush = "int32" }
 frame = true
+level = "faithful"
 
 [_openfile]
 steam = 0x0066f903
@@ -2254,6 +2511,7 @@ gog = 0x00651b05
 args = ["path", "fopen-mode", "shflag", "stream"]
 globals = { _cflush = "int32", _commode = "int32" }
 frame = true
+level = "faithful"
 
 # The C runtime's formatted output and input (civ3/crt/output.cpp,
 # input.cpp, cvt.cpp, ld12.cpp and wchar.cpp, docs/re/crt.md, "Formatted
@@ -2269,6 +2527,7 @@ gog = 0x0064a531
 args = ["buffer:0x400", "printf-format", "printf-varargs"]
 globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
 frame = true
+level = "faithful"
 
 [vsprintf]
 steam = 0x0066ad6a
@@ -2276,6 +2535,7 @@ gog = 0x0064c69a
 args = ["buffer:0x400", "printf-format", "printf-va-list"]
 globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
 frame = true
+level = "faithful"
 
 [_vsnprintf]
 steam = 0x0066a712
@@ -2283,6 +2543,7 @@ gog = 0x0064c042
 args = ["buffer:0x400", "printf-count", "printf-format", "printf-va-list"]
 globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
 frame = true
+level = "faithful"
 
 [fprintf]
 steam = 0x006698fc
@@ -2291,6 +2552,7 @@ args = ["stream", "printf-format", "printf-varargs"]
 globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image", _cflush = "int32", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [printf]
 steam = 0x00669cb3
@@ -2299,6 +2561,7 @@ args = ["printf-format", "printf-varargs"]
 globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image", _cflush = "int32", __badioinfo = "image", __pioinfo = "stdio-world" }
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_output]
 steam = 0x0066dc52
@@ -2307,6 +2570,7 @@ args = ["stream", "printf-format", "printf-va-list"]
 globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image", _cflush = "int32", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [write_char]
 steam = 0x0066e393
@@ -2315,6 +2579,7 @@ args = ["char", "stream", "pointer"]
 globals = { _cflush = "int32", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [write_multi_char]
 steam = 0x0066e3c8
@@ -2323,6 +2588,7 @@ args = ["char", "write-count", "stream", "pointer"]
 globals = { _cflush = "int32", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [write_string]
 steam = 0x0066e3f9
@@ -2331,24 +2597,28 @@ args = ["string", "count", "stream", "pointer"]
 globals = { _cflush = "int32", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [get_int_arg]
 steam = 0x0066e431
 gog = 0x006500d5
 args = ["va-pointer"]
 frame = true
+level = "faithful"
 
 [get_int64_arg]
 steam = 0x0066e43e
 gog = 0x006500e2
 args = ["va-pointer"]
 frame = true
+level = "faithful"
 
 [get_short_arg]
 steam = 0x0066e44e
 gog = 0x006500f2
 args = ["va-pointer"]
 frame = true
+level = "faithful"
 
 [_cfltcvt_init]
 steam = 0x006687de
@@ -2356,12 +2626,14 @@ gog = 0x00649e86
 args = []
 globals = { _cfltcvt_tab = "table:6:int32" }
 frame = true
+level = "faithful"
 
 [_fptrap]
 steam = 0x00672786
 gog = 0x006546d8
 args = []
 frame = true
+level = "faithful"
 
 [_cfltcvt]
 steam = 0x0066ce4a
@@ -2369,6 +2641,7 @@ gog = 0x0064e1da
 args = ["double-pointer", "buffer:0x200", "cvt-format", "cvt-precision", "enum:2"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
 frame = true
+level = "faithful"
 
 [_cftoe]
 steam = 0x0066cb98
@@ -2376,6 +2649,7 @@ gog = 0x0064df28
 args = ["double-pointer", "buffer:0x200", "cvt-precision", "enum:2"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
 frame = true
+level = "faithful"
 
 [_cftof]
 steam = 0x0066ccbb
@@ -2383,6 +2657,7 @@ gog = 0x0064e04b
 args = ["double-pointer", "buffer:0x200", "cvt-precision"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
 frame = true
+level = "faithful"
 
 [_cftog]
 steam = 0x0066cdb7
@@ -2390,6 +2665,7 @@ gog = 0x0064e147
 args = ["double-pointer", "buffer:0x200", "cvt-precision", "enum:2"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
 frame = true
+level = "faithful"
 
 [_cftoe2]
 steam = 0x0066cbf9
@@ -2397,24 +2673,28 @@ gog = 0x0064df89
 args = ["cvt-digits", "cvt-precision", "enum:2", "strflt", "enum:2"]
 globals = { str_e000 = "image" }
 frame = true
+level = "faithful"
 
 [_cftof2]
 steam = 0x0066cd10
 gog = 0x0064e0a0
 args = ["cvt-digits", "cvt-precision", "strflt", "enum:2"]
 frame = true
+level = "faithful"
 
 [_fptostr]
 steam = 0x006725fd
 gog = 0x006544ea
 args = ["buffer:0x200", "cvt-precision", "strflt"]
 frame = true
+level = "faithful"
 
 [_shift]
 steam = 0x0066ce9b
 gog = 0x0064e22b
 args = ["cvt-digits", "cvt-precision"]
 frame = true
+level = "faithful"
 
 [_fltout2]
 steam = 0x00672674
@@ -2422,12 +2702,14 @@ gog = 0x00654561
 args = ["double", "buffer:0x10", "buffer:0x18"]
 globals = { str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", _pow10pos = "image", _pow10neg = "image" }
 frame = true
+level = "faithful"
 
 [__dtold]
 steam = 0x006726d0
 gog = 0x006545bd
 args = ["buffer:0xc", "double-pointer"]
 frame = true
+level = "faithful"
 
 [I10_OUTPUT]
 steam = 0x00673c1e
@@ -2435,12 +2717,14 @@ gog = 0x00655a9e
 args = ["ldouble", "digits-wanted", "enum:2", "buffer:0x20"]
 globals = { str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", _pow10pos = "image", _pow10neg = "image" }
 frame = true
+level = "faithful"
 
 [___ld12mul]
 steam = 0x00673eb1
 gog = 0x00655d31
 args = ["ld12", "ld12"]
 frame = true
+level = "faithful"
 
 [___multtenpow12]
 steam = 0x006740d1
@@ -2448,84 +2732,98 @@ gog = 0x00655f51
 args = ["ld12", "pow10", "enum:2"]
 globals = { _pow10pos = "image", _pow10neg = "image" }
 frame = true
+level = "faithful"
 
 [___mtold12]
 steam = 0x00673b57
 gog = 0x006559d7
 args = ["mantissa-digits", "digit-count", "buffer:0xc"]
 frame = true
+level = "faithful"
 
 [__addl]
 steam = 0x00673a7d
 gog = 0x006558fd
 args = ["int32", "int32", "buffer:4"]
 frame = true
+level = "faithful"
 
 [___add_12]
 steam = 0x00673a9e
 gog = 0x0065591e
 args = ["man12", "man12"]
 frame = true
+level = "faithful"
 
 [___shl_12]
 steam = 0x00673afc
 gog = 0x0065597c
 args = ["man12"]
 frame = true
+level = "faithful"
 
 [___shr_12]
 steam = 0x00673b2a
 gog = 0x006559aa
 args = ["man12"]
 frame = true
+level = "faithful"
 
 [_ZeroTail]
 steam = 0x00672211
 gog = 0x006540fe
 args = ["man12", "mantissa-bit"]
 frame = true
+level = "faithful"
 
 [_IncMan]
 steam = 0x0067225a
 gog = 0x00654147
 args = ["man12", "mantissa-bit"]
 frame = true
+level = "faithful"
 
 [_RoundMan]
 steam = 0x006722b0
 gog = 0x0065419d
 args = ["man12", "mantissa-bit"]
 frame = true
+level = "faithful"
 
 [_CopyMan]
 steam = 0x0067233c
 gog = 0x00654229
 args = ["man12", "man12"]
 frame = true
+level = "faithful"
 
 [_FillZeroMan]
 steam = 0x00672357
 gog = 0x00654244
 args = ["man12"]
 frame = true
+level = "faithful"
 
 [_IsZeroMan]
 steam = 0x00672363
 gog = 0x00654250
 args = ["man12"]
 frame = true
+level = "faithful"
 
 [_ShrMan]
 steam = 0x0067237e
 gog = 0x0065426b
 args = ["man12", "mantissa-bit"]
 frame = true
+level = "faithful"
 
 [_ld12cvt]
 steam = 0x0067240b
 gog = 0x006542f8
 args = ["ld12", "buffer:8", "fp-format"]
 frame = true
+level = "faithful"
 
 [_ld12tod]
 steam = 0x00672577
@@ -2533,6 +2831,7 @@ gog = 0x00654464
 args = ["ld12", "buffer:8"]
 globals = { _IeeeDbl = "image" }
 frame = true
+level = "faithful"
 
 [_ld12tof]
 steam = 0x0067258d
@@ -2540,6 +2839,7 @@ gog = 0x0065447a
 args = ["ld12", "buffer:4"]
 globals = { _IeeeFlt = "image" }
 frame = true
+level = "faithful"
 
 [_atodbl]
 steam = 0x006725a3
@@ -2547,6 +2847,7 @@ gog = 0x00654490
 args = ["buffer:8", "float-text"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image" }
 frame = true
+level = "faithful"
 
 [_atoflt]
 steam = 0x006725d0
@@ -2554,6 +2855,7 @@ gog = 0x006544bd
 args = ["buffer:4", "float-text"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeFlt = "image" }
 frame = true
+level = "faithful"
 
 [__strgtold12]
 steam = 0x006728fa
@@ -2561,6 +2863,7 @@ gog = 0x0065484a
 args = ["buffer:0xc", "buffer:4", "float-text", "enum:2", "scale", "scale", "enum:2"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image" }
 frame = true
+level = "faithful"
 
 [_fltin2]
 steam = 0x0066e6e4
@@ -2568,6 +2871,7 @@ gog = 0x006505a8
 args = ["buffer:0x18", "float-text", "int32", "scale", "scale"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image" }
 frame = true
+level = "faithful"
 
 [atof]
 steam = 0x006695a5
@@ -2575,6 +2879,7 @@ gog = 0x0064ad85
 args = ["float-text"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image" }
 frame = true
+level = "faithful"
 
 [_fassign]
 steam = 0x0066cb5a
@@ -2582,6 +2887,7 @@ gog = 0x0064deea
 args = ["enum:2", "buffer:8", "float-text"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
 frame = true
+level = "faithful"
 
 [_forcdecpt]
 steam = 0x0066ca9a
@@ -2589,18 +2895,21 @@ gog = 0x0064de2a
 args = ["cvt-text"]
 globals = { _pctype = "image:-2:0x202" }
 frame = true
+level = "faithful"
 
 [_cropzeros]
 steam = 0x0066caf4
 gog = 0x0064de84
 args = ["cvt-text"]
 frame = true
+level = "faithful"
 
 [_positive]
 steam = 0x0066cb42
 gog = 0x0064ded2
 args = ["double-pointer"]
 frame = true
+level = "faithful"
 
 [wctomb]
 steam = 0x006727fc
@@ -2609,6 +2918,7 @@ args = ["pointer-or-null", "wide-char"]
 globals = { __setlc_active = "enum:2" }
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_wctomb_lk]
 steam = 0x00672855
@@ -2616,6 +2926,7 @@ gog = 0x006547a7
 args = ["pointer-or-null", "wide-char"]
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [mbtowc]
 steam = 0x00672dcb
@@ -2623,12 +2934,14 @@ gog = 0x00654d1b
 args = ["pointer-or-null", "string-or-null", "enum:3"]
 globals = { __setlc_active = "enum:2" }
 frame = true
+level = "faithful"
 
 [_mbtowc_lk]
 steam = 0x00672e28
 gog = 0x00654d78
 args = ["pointer-or-null", "string-or-null", "enum:3"]
 frame = true
+level = "faithful"
 
 [sscanf]
 steam = 0x006695fc
@@ -2636,6 +2949,7 @@ gog = 0x0064addc
 args = ["scanf-input", "scanf-format", "scanf-varargs"]
 globals = { _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
 frame = true
+level = "faithful"
 
 [fscanf]
 steam = 0x0066a5ab
@@ -2644,6 +2958,7 @@ args = ["stream", "scanf-format", "scanf-varargs"]
 globals = { _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image", _cflush = "int32", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_input]
 steam = 0x0066e763
@@ -2651,6 +2966,7 @@ gog = 0x00650627
 args = ["scanf-stream", "scanf-format", "scanf-va-list"]
 globals = { _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
 frame = true
+level = "faithful"
 
 [_hextodec]
 steam = 0x0066f188
@@ -2658,6 +2974,7 @@ gog = 0x0065104c
 args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
 frame = true
+level = "faithful"
 
 [_inc]
 steam = 0x0066f1bf
@@ -2666,6 +2983,7 @@ args = ["stream"]
 globals = { _cflush = "int32", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_un_inc]
 steam = 0x0066f1d9
@@ -2674,6 +2992,7 @@ args = ["char", "stream"]
 globals = { _cflush = "int32" }
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 [_whiteout]
 steam = 0x0066f1f0
@@ -2682,6 +3001,7 @@ args = ["pointer", "stream"]
 globals = { _cflush = "int32", __badioinfo = "image", _pctype = "image:-2:0x202" }
 thread = { 8 = "int32", 0xc = "int32" }
 frame = true
+level = "faithful"
 
 # PKWARE's Data Compression Library (civ3/dcl/dcl.cpp, docs/re/dcl.md): its
 # CRC-32, which the game's callbacks run, and implode and explode, which call
@@ -2694,18 +3014,21 @@ steam = 0x00667230
 gog = 0x006488e0
 test = "dcl"
 frame = true
+level = "faithful"
 
 [implode]
 steam = 0x00667270
 gog = 0x00648920
 test = "dcl"
 frame = true
+level = "faithful"
 
 [explode]
 steam = 0x00667d50
 gog = 0x00649400
 test = "dcl"
 frame = true
+level = "faithful"
 
 # The engine's FLC decoder (civ3/engine/flc.cpp, docs/re/engine.md): the
 # FLC's constructor, close, open and the functions open calls, the frame
@@ -2719,84 +3042,98 @@ steam = 0x00616a50
 gog = 0x00600cd0
 test = "flc"
 frame = true
+level = "faithful"
 
 [flc_close]
 steam = 0x00616b10
 gog = 0x00600d20
 test = "flc"
 frame = true
+level = "faithful"
 
 [flc_load]
 steam = 0x00616dd0
 gog = 0x00600e20
 test = "flc"
 frame = true
+level = "faithful"
 
 [flc_index]
 steam = 0x00617060
 gog = 0x00600fc0
 test = "flc"
 frame = true
+level = "faithful"
 
 [flc_open]
 steam = 0x00617220
 gog = 0x006010c0
 test = "flc"
 frame = true
+level = "faithful"
 
 [flc_next_frame]
 steam = 0x006174c0
 gog = 0x00601540
 test = "flc"
 frame = true
+level = "faithful"
 
 [flc_decode_frame]
 steam = 0x00617560
 gog = 0x006015b0
 test = "flc"
 frame = true
+level = "faithful"
 
 [flc_chunk]
 steam = 0x006176c0
 gog = 0x00601690
 test = "flc"
 frame = true
+level = "faithful"
 
 [flc_color]
 steam = 0x006178f0
 gog = 0x00601870
 test = "flc"
 frame = true
+level = "faithful"
 
 [flc_delta_flc]
 steam = 0x00617ac0
 gog = 0x006019b0
 test = "flc"
 frame = true
+level = "faithful"
 
 [flc_black]
 steam = 0x00617ce0
 gog = 0x00601b10
 test = "flc"
 frame = true
+level = "faithful"
 
 [flc_byte_run]
 steam = 0x00617d60
 gog = 0x00601b60
 test = "flc"
 frame = true
+level = "faithful"
 
 [flc_fli_copy]
 steam = 0x00617e90
 gog = 0x00601c50
 test = "flc"
 frame = true
+level = "faithful"
 
 [flc_delta_fli]
 steam = 0x0060a980
 gog = 0x005f9870
 test = "flc"
 frame = true
+level = "faithful"
 
 # The heap (civ3/crt/heap.cpp, docs/re/crt.md, "The heap"): operator new
 # and delete, malloc and the rest, and Steam's small-block heap, which GOG's
@@ -2807,101 +3144,119 @@ steam = 0x006683e1
 gog = 0x00649a8b
 test = "heap"
 frame = true
+level = "faithful"
 
 [operator_delete]
 steam = 0x006683d6
 gog = 0x00649a80
 test = "heap"
 frame = true
+level = "faithful"
 
 [malloc]
 steam = 0x0066885e
 gog = 0x00649fa7
 test = "heap"
 frame = true
+level = "faithful"
 
 [_nh_malloc]
 steam = 0x00668870
 gog = 0x00649fb9
 test = "heap"
 frame = true
+level = "faithful"
 
 [_heap_alloc]
 steam = 0x0066889c
 gog = 0x00649fe5
 test = "heap"
 frame = true
+level = "faithful"
 
 [_callnewh]
 steam = 0x0066dada
 gog = 0x0064f6d5
 test = "heap"
 frame = true
+level = "faithful"
 
 [free]
 steam = 0x00668816
 gog = 0x00649ebe
 test = "heap"
 frame = true
+level = "faithful"
 
 [realloc]
 steam = 0x00669e0b
 gog = 0x0064b4fa
 test = "heap"
 frame = true
+level = "faithful"
 
 [calloc]
 steam = 0x006718ac
 gog = 0x00653832
 test = "heap"
 frame = true
+level = "faithful"
 
 [_msize]
 steam = 0x0066daf5
 gog = 0x0064f6f0
 test = "heap"
 frame = true
+level = "faithful"
 
 [_heap_init]
 steam = 0x0066cec0
 gog = 0x0064e3c5
 test = "heap"
 frame = true
+level = "faithful"
 
 [__sbh_heap_init]
 steam = 0x0066cf9b
 test = "heap"
 frame = true
+level = "faithful"
 
 [__sbh_find_block]
 steam = 0x0066cfd9
 test = "heap"
 frame = true
+level = "faithful"
 
 [__sbh_free_block]
 steam = 0x0066d004
 test = "heap"
 frame = true
+level = "faithful"
 
 [__sbh_alloc_block]
 steam = 0x0066d32f
 test = "heap"
 frame = true
+level = "faithful"
 
 [__sbh_alloc_new_region]
 steam = 0x0066d638
 test = "heap"
 frame = true
+level = "faithful"
 
 [__sbh_alloc_new_group]
 steam = 0x0066d6e9
 test = "heap"
 frame = true
+level = "faithful"
 
 [__sbh_resize_block]
 steam = 0x0066d7e4
 test = "heap"
 frame = true
+level = "faithful"
 
 # The engine's text files, search path and mapped files
 # (civ3/engine/files.cpp, docs/re/engine.md): the text reader's constructor,
@@ -2915,60 +3270,70 @@ steam = 0x00629e10
 gog = 0x0060e730
 test = "text"
 frame = true
+level = "faithful"
 
 [text_reader_close]
 steam = 0x00629fd0
 gog = 0x0060e840
 test = "text"
 frame = true
+level = "faithful"
 
 [text_reader_open]
 steam = 0x0062a010
 gog = 0x0060e870
 test = "text"
 frame = true
+level = "faithful"
 
 [text_reader_read_line]
 steam = 0x0062a2d0
 gog = 0x0060eae0
 test = "text"
 frame = true
+level = "faithful"
 
 [text_open]
 steam = 0x00629d20
 gog = 0x0060e6b0
 test = "text"
 frame = true
+level = "faithful"
 
 [text_read_line]
 steam = 0x00629d50
 gog = 0x0060e6d0
 test = "text"
 frame = true
+level = "faithful"
 
 [search_path_find]
 steam = 0x006521a0
 gog = 0x0062e6f0
 test = "text"
 frame = true
+level = "faithful"
 
 [search_path_fopen]
 steam = 0x00657e80
 gog = 0x006340b0
 test = "text"
 frame = true
+level = "faithful"
 
 [mapped_file_open]
 steam = 0x0064de20
 gog = 0x0062aee0
 test = "text"
 frame = true
+level = "faithful"
 
 [mapped_file_close]
 steam = 0x0064e0b0
 gog = 0x0062b0c0
 test = "text"
 frame = true
+level = "faithful"
 
 # The string functions that the text reader trims its lines with: the last
 # LF cut off, and the white space at both ends. The text test runs them on
@@ -2979,24 +3344,28 @@ steam = 0x00618060
 gog = 0x00601de0
 test = "text"
 frame = true
+level = "faithful"
 
 [string_trim]
 steam = 0x00618030
 gog = 0x00601dc0
 test = "text"
 frame = true
+level = "faithful"
 
 [string_trim_end]
 steam = 0x00617fd0
 gog = 0x00601d80
 test = "text"
 frame = true
+level = "faithful"
 
 [string_trim_start]
 steam = 0x00617f80
 gog = 0x00601d30
 test = "text"
 frame = true
+level = "faithful"
 
 # The engine's PCX decoders (civ3/engine/pcx.cpp, docs/re/engine.md): the
 # front end that skips the files' prefix and picks a decoder, the decoders
@@ -3009,42 +3378,49 @@ steam = 0x006157e0
 gog = 0x00600220
 test = "pcx"
 frame = true
+level = "faithful"
 
 [pcx_decode16]
 steam = 0x006537c0
 gog = 0x0062fda0
 test = "pcx"
 frame = true
+level = "faithful"
 
 [pcx_decode8]
 steam = 0x00653ce0
 gog = 0x0062fa80
 test = "pcx"
 frame = true
+level = "faithful"
 
 [dotted_hline16]
 steam = 0x006531d0
 gog = 0x0062f6c0
 test = "pcx"
 frame = true
+level = "faithful"
 
 [dotted_vline16]
 steam = 0x00653370
 gog = 0x0062f890
 test = "pcx"
 frame = true
+level = "faithful"
 
 [dotted_hline8]
 steam = 0x00653570
 gog = 0x0062f410
 test = "pcx"
 frame = true
+level = "faithful"
 
 [dotted_vline8]
 steam = 0x00653690
 gog = 0x0062f550
 test = "pcx"
 frame = true
+level = "faithful"
 
 # The engine's surface (civ3/engine/surface.cpp, docs/re/engine.md): its
 # constructor, destructors and release, the making of its jgl surface
@@ -3057,42 +3433,49 @@ steam = 0x0060fc10
 gog = 0x005fc420
 test = "pcx"
 frame = true
+level = "faithful"
 
 [surface_delete]
 steam = 0x0060fea0
 gog = 0x005fc560
 test = "pcx"
 frame = true
+level = "faithful"
 
 [surface_destruct]
 steam = 0x0060fee0
 gog = 0x005fc580
 test = "pcx"
 frame = true
+level = "faithful"
 
 [surface_release]
 steam = 0x0060ff60
 gog = 0x005fc5f0
 test = "pcx"
 frame = true
+level = "faithful"
 
 [surface_init]
 steam = 0x006101f0
 gog = 0x005fc710
 test = "pcx"
 frame = true
+level = "faithful"
 
 [surface_create]
 steam = 0x006102c0
 gog = 0x005fc7b0
 test = "pcx"
 frame = true
+level = "faithful"
 
 [pcx_read]
 steam = 0x00610360
 gog = 0x005fc820
 test = "pcx"
 frame = true
+level = "faithful"
 
 # Recompiled functions that hand-written ones call.
 

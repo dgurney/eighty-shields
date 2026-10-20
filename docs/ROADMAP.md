@@ -86,3 +86,8 @@ every step, as OpenRCT2 did:
    behaviour of the GOG release, which has no Steam code, as the reference. They
    leave different guest memory behind, so their check is the saved game, not the
    memory hashes.
+5. **From transcription to readable code.** Each hand-written function has a level,
+   `faithful`, `readable` or `native` (`docs/ARCHITECTURE.md`, "Levels of
+   hand-written code"), and `python -m recomp report` counts the functions and bytes
+   at each level, by release and area, and lists the frontier of recompiled
+   functions whose callees are all hand-written.

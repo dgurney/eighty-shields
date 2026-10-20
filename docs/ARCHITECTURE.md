@@ -891,6 +891,59 @@ same with ARM64's NaN code paths. In gdb, `source
 tools/gdb/civ3_views.py` prints a proxy as the value it refers to and a view as its
 layout's fields in guest memory; by hand, `p *(civ3::MapLayout *)(map.mem + map.addr)`.
 
+### Levels of hand-written code
+
+A hand-written function replaces the recompiled one, but it can still be little easier
+to read than it: one that keeps the original's frame, registers and return addresses
+for whatever reads them later (above) is a transcription. So each one in
+`civ3/overrides.toml` has a `level`, which the recompiler requires of every
+hand-written function and refuses on a recompiled one:
+
+| Level | The code | What it still keeps of the original |
+|---|---|---|
+| `faithful` | the frame and locals in guest memory (`civ3::push`), register by register where the original is | the frame, the scratch registers, the return addresses its calls push |
+| `readable` | C++ locals, plain control flow, typed views | its results, its writes to guest memory, its calls in order with their arguments, and only the frame bytes and registers known to be read (#71) |
+| `native` | a C++ signature (views, `bool`, host strings) that hand-written callers call directly (#83) | the guest ABI only in the adapter that recompiled callers and indirect calls use |
+
+Every function is `faithful` so far. A function moves up when nothing reads what it
+would stop keeping, which #69 (callers' reads of scratch registers) and #70 (reads of
+dead stack) find.
+
+The report of how far this has got is a subcommand of the recompiler, as it needs the
+call graph of each release:
+
+```sh
+cd tools && .venv/bin/python -m recomp report ../game_steam/Conquests/Civ3Conquests.exe \
+    ../game_gog/Conquests/Civ3Conquests.exe [--frontier N] [--json out.json]
+```
+
+For each release given, it counts functions and instruction bytes by level (and
+recompiled) and by area, and lists the frontier: the recompiled functions whose
+direct callees are all hand-written, the largest first, marking those with
+indirect calls, whose callees are not known (`--json` has all of them).
+Import thunks are not counted, and code that two functions share counts in
+both. The areas (`tools/recomp/data/areas.toml`):
+
+- **the C runtime**: its run of code, from operator delete to the import thunks after it;
+- **the engine** and **the game**: for hand-written functions, the folder of `civ3/` that
+  defines them (`engine/`; `game/` and `net/`). The linker interleaved the two, so
+  the recompiled rest is one area, **game or engine**;
+- **third party**: PKWARE's DCL, the functions that its entries (`crc32`, `implode`,
+  `explode`) reach, short of the C runtime;
+- the exception-handling funclets after everything else (`.text$x`) count in their
+  function's area: the one whose C++ exception frame registers the handler stub whose
+  FuncInfo lists them.
+
+Intel's CPU-info library and the GameSpy SDK are dropped rather than rewritten (#86,
+#87): the report lists them apart, out of the totals, and as dropped once their
+entries are all hand-written. A library is what its entries reach by calls, tail jumps
+and the code addresses it takes, and the report counts the functions of it that code
+outside it calls past them: entries that `areas.toml` lacks, or library code that
+they reach only through tables of functions. Both releases' GameSpy has them; GOG's
+entries there are only its start-up, and #87 finds the rest. The golden master's coverage (#74) is to mark which of the
+frontier the sessions run, and #69 and #70 to say what holds each `faithful`
+function there.
+
 ## Display and presentation
 
 - The game renders entirely in software into GDI DIB sections (16-bit

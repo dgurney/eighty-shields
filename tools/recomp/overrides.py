@@ -11,6 +11,9 @@ code calls: it keeps its body, under the name `<prefix>_<name>`. A function
 that never returns (`noreturn = true`, the C runtime's exit), hand-written
 or recompiled, ends what check() takes for the code of the functions that
 call it.
+Each hand-written function has a `level`, how far it is from a
+transcription of the original (LEVELS, docs/ARCHITECTURE.md, "Levels of
+hand-written code"); report.py counts them.
 
 Two tables are not functions: [globals] names game globals, with their
 address in each release (and the size of a table, for the tester), and
@@ -41,6 +44,11 @@ RESERVED = ("globals", "imports")
 # The tester's dedicated tests (tests/gen_overrides.py), which test an
 # override with `test = "<name>"` instead of states made from its args.
 TESTS = ("dcl", "flc", "heap", "pcx", "text")
+# How far a hand-written function has got (docs/ARCHITECTURE.md, "Levels of
+# hand-written code"): it keeps the original's frame, scratch registers and
+# return addresses; it keeps only what is known to be read; or it has a C++
+# signature that hand-written callers call directly.
+LEVELS = ("faithful", "readable", "native")
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
@@ -67,6 +75,8 @@ class Override:
     noreturn: bool = False
     # The tester's dedicated test of it (TESTS), or "" for states of its args.
     test: str = ""
+    # Its level (LEVELS), or "" for a recompiled function.
+    level: str = ""
 
 
 @dataclass(frozen=True)
@@ -183,13 +193,17 @@ def load(path: str, release: str) -> dict[int, Override]:
         # dedicated test covers gets no states of its own.
         test = spec.get("test", "")
         unknown = set(spec) - {*RELEASES, "recompiled"} - ({"noreturn"} if recompiled else
-                                                           {"test", "frame"} if test else
+                                                           {"test", "frame", "level"} if test else
                                                            {"args", "returns", "globals", "thread", "frame",
-                                                            "precision", "test", "noreturn"})
+                                                            "precision", "test", "noreturn", "level"})
         if unknown:
             raise RecompileError(f"{path}: [{name}] has unknown keys {', '.join(sorted(unknown))}")
         if test and test not in TESTS:
             raise RecompileError(f"{path}: [{name}] has test = {test!r}, not one of {', '.join(TESTS)}")
+        level = spec.get("level", "")
+        if not recompiled and level not in LEVELS:
+            what = "no level" if "level" not in spec else f"level = {level!r}"
+            raise RecompileError(f"{path}: [{name}] has {what}, not one of {', '.join(LEVELS)}")
         frame = spec.get("frame", False)
         if frame is not True and frame is not False:
             raise RecompileError(f"{path}: [{name}] has frame = {frame!r}, not true or false")
@@ -231,7 +245,7 @@ def load(path: str, release: str) -> dict[int, Override]:
         if entry in out:
             raise RecompileError(f"{path}: [{name}] and [{out[entry].name}] are both {entry:08x}")
         out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled, tuple(sets.items()),
-                              tuple(thread), frame, tuple(precision), noreturn, test)
+                              tuple(thread), frame, tuple(precision), noreturn, test, level)
     return out
 
 

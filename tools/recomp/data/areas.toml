@@ -1,0 +1,55 @@
+# The areas of Civ3Conquests.exe that the progress report counts
+# (tools/recomp/report.py, docs/ARCHITECTURE.md, "Levels of hand-written
+# code"), for each release.
+#
+# The linker lays out the code as the game's and the engine's objects,
+# interleaved, then the statically linked libraries, the C runtime, the
+# import thunks and last the compiler's exception-handling funclets
+# (.text$x). Only the C runtime and the funclets are runs of code of their
+# own; a library is the code its entries reach.
+#
+#   [crt]        the C runtime's code, [start, end): from operator delete,
+#                after the import thunks of the last library before it, to
+#                the import thunks after it
+#   [funclets]   where the funclets start; they run to the end of the code,
+#                and each counts in its function's area
+#   [libraries.<name>]
+#                a statically linked library: `title`, and its entries,
+#                by the names civ3/overrides.toml gives them (`entries`) or
+#                by address in each release (`steam`, `gog`). It is the
+#                functions they reach by calls, tail jumps and the code
+#                addresses its code takes, short of the C runtime. `issue`
+#                is the issue that drops it: the report lists it apart, and
+#                as dropped once its entries are all hand-written.
+
+[crt]
+steam = [0x006683d6, 0x00674930]
+gog = [0x00649a80, 0x00656790]
+
+[funclets]
+steam = 0x006749b0
+gog = 0x00656820
+
+# PKWARE's Data Compression Library (docs/re/dcl.md).
+[libraries.dcl]
+title = "PKWARE DCL"
+entries = ["crc32", "implode", "explode"]
+
+# Intel's CPU-info and hyper-threading detection library, which WinMain
+# calls once (docs/re/exe-os.md 11).
+[libraries.cpu_info]
+title = "Intel CPU-info"
+issue = 86
+steam = [0x00650770]
+gog = [0x0062ce00]
+
+# The GameSpy SDK: Steam's query reporting, from the functions of its code
+# (0x00659cc0 to 0x0065ebb0) that game code calls, qr_init (0x0065a600)
+# among them; GOG's start-up and its registry key, which reach only part of
+# GOG's SDK: #87 finds the other entries.
+[libraries.gamespy]
+title = "GameSpy SDK"
+issue = 87
+steam = [0x00659cf0, 0x00659e20, 0x00659e50, 0x00659e70, 0x00659f00, 0x00659f80, 0x00659fd0, 0x0065a040,
+         0x0065a600, 0x0065a9b0, 0x0065a9f0]
+gog = [0x00637580, 0x006388e0]

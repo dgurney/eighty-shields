@@ -1,0 +1,291 @@
+"""How far the readable source has got (docs/ARCHITECTURE.md, "Levels of
+hand-written code"): Civ3Conquests.exe's functions and instruction bytes
+by level and area, for each release, and the frontier.
+
+    cd tools && .venv/bin/python -m recomp report ../game_steam/Conquests/Civ3Conquests.exe \\
+        ../game_gog/Conquests/Civ3Conquests.exe [--frontier N] [--json out.json]
+
+A function is hand-written at its level (civ3/overrides.toml) or
+recompiled. Its area is that of the library whose entries reach it
+(data/areas.toml); for a hand-written one, the folder of civ3/ that defines
+it; otherwise the C runtime's within its run of code, its function's for an
+exception-handling funclet, and the game's or the engine's for the rest,
+which are interleaved and not told apart. The libraries that an issue drops
+are listed apart and left out of the totals. Import thunks are not
+functions here. A function's bytes are those of the instructions of its
+CFG, so code that two functions share counts in both.
+
+The frontier is the recompiled functions whose direct callees are all
+hand-written: those that call nothing among them, and those whose indirect
+calls are marked, as their callees are not known.
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import re
+import sys
+import tomllib
+from dataclasses import dataclass
+
+import iced_x86 as ix
+
+from . import overrides
+from .cfg import FUNCINFO_MAGIC, Program, RecompileError
+from .pe import Image
+from .variants import DATA, metadata_for
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
+AREAS = os.path.join(DATA, "areas.toml")
+# The areas of the totals, in order. Hand-written code is in civ3/<folder>.
+ORDER = ("C runtime", "engine", "game", "game or engine", "third party")
+FOLDERS = {"crt": "C runtime", "engine": "engine", "game": "game", "net": "game", "dcl": "third party"}
+COLUMNS = (*overrides.LEVELS, "recompiled")
+# The macros that define a hand-written function (civ3/include/civ3/override.h).
+_DEFINITION = re.compile(r"^CIV3_(?:CDECL|CDECL64|CDECL_X87|STDCALL|STDCALL64|THISCALL|THISCALL_ST0|REGISTERS|ESP)"
+                         r"\((\w+)", re.M)
+
+
+@dataclass
+class Library:
+    name: str
+    title: str
+    issue: int | None
+    functions: set[int]
+    entries: list[int]
+    # Functions of it that code outside it calls, which are not entries.
+    leaks: dict[int, set[int]]
+
+
+def folders(src: str) -> dict[str, str]:
+    """The area of each hand-written function, by the folder of civ3/ that
+    defines it."""
+    out = {}
+    for path in sorted(glob.glob(os.path.join(src, "**", "*.cpp"), recursive=True)):
+        folder = os.path.relpath(path, src).split(os.sep)[0]
+        with open(path) as f:
+            for name in _DEFINITION.findall(f.read()):
+                if folder not in FOLDERS:
+                    raise RecompileError(f"{path}: {name} is in civ3/{folder}, which has no area")
+                out[name] = FOLDERS[folder]
+    return out
+
+
+def edges(prog: Program, fn) -> set[int]:
+    """The functions `fn` calls or tail-jumps to directly."""
+    return set(fn.calls) | {b.target for b in fn.blocks.values() if b.kind in ("tail", "tailcc")}
+
+
+def indirect(prog: Program, fn) -> bool:
+    """Whether `fn` calls or jumps through a pointer, not counting its
+    imports and switch tables."""
+    for b in fn.blocks.values():
+        if b.kind == "jmpi" and not b.switch and not (
+                b.last.i.op0_kind == ix.OpKind.MEMORY and b.last.i.memory_base == ix.Register.NONE and
+                prog.is_import_slot(b.last.i.memory_displacement)):
+            return True
+        for ins in b.insns:
+            i = ins.i
+            if i.flow_control == ix.FlowControl.INDIRECT_CALL and not (
+                    i.op0_kind == ix.OpKind.MEMORY and i.memory_base == ix.Register.NONE and
+                    i.memory_index == ix.Register.NONE and prog.is_import_slot(i.memory_displacement)):
+                return True
+    return False
+
+
+def thunk(prog: Program, fn) -> bool:
+    """An import thunk: `jmp [slot]`."""
+    insns = [ins for b in fn.blocks.values() for ins in b.insns]
+    return len(insns) == 1 and insns[0].i.flow_control == ix.FlowControl.INDIRECT_BRANCH and \
+        insns[0].i.op0_kind == ix.OpKind.MEMORY and prog.is_import_slot(insns[0].i.memory_displacement)
+
+
+def funclet_parents(prog: Program, start: int) -> dict[int, int]:
+    """The function of each funclet at or after `start`: the handler stub
+    that a function's C++ exception frame registers (its prologue pushes
+    it), which is `mov eax, offset FuncInfo; jmp`, and the unwind actions
+    and catch blocks of its FuncInfo."""
+    out = {}
+    img = prog.img
+
+    def u32(va: int) -> int | None:
+        return img.u32(va) if img.contains(va) and img.contains(va + 3) else None
+
+    for va, fn in prog.functions.items():
+        if va >= start:
+            continue
+        for a in (ins for b in fn.blocks.values() for ins in b.insns):
+            if not (a.mn == "push" and a.i.op0_kind == ix.OpKind.IMMEDIATE32):
+                continue
+            stub = a.i.immediate(0) & 0xFFFFFFFF
+            mov = prog.decode(stub) if stub >= start else None
+            if mov is None or mov.mn != "mov" or mov.i.op1_kind != ix.OpKind.IMMEDIATE32:
+                continue
+            fi = mov.i.immediate(1) & 0xFFFFFFFF
+            if u32(fi) not in FUNCINFO_MAGIC:
+                continue
+            out[stub] = va
+            nstates, unwind, ntry, trymap = (u32(fi + k) or 0 for k in (4, 8, 12, 16))
+            for k in range(nstates):
+                if (action := u32(unwind + 8 * k + 4)) and action >= start:
+                    out[action] = va
+            for k in range(ntry):
+                ncatch, handlers = u32(trymap + 20 * k + 12) or 0, u32(trymap + 20 * k + 16) or 0
+                for j in range(ncatch):
+                    if (h := u32(handlers + 16 * j + 12)) and h >= start:
+                        out[h] = va
+    return out
+
+
+def libraries(prog: Program, table: dict, release: str, entries: dict[str, int], crt: tuple[int, int]) \
+        -> list[Library]:
+    """The statically linked libraries of data/areas.toml in this release."""
+    out = []
+    callers: dict[int, set[int]] = {}
+    for va, fn in prog.functions.items():
+        for t in edges(prog, fn):
+            callers.setdefault(t, set()).add(va)
+    for name, spec in table.get("libraries", {}).items():
+        roots = [entries[n] for n in spec.get("entries", ()) if n in entries] + list(spec.get(release, ()))
+        missing = [r for r in roots if r not in prog.functions]
+        if missing:
+            raise RecompileError(f"{AREAS}: library {name} has entries {', '.join(f'{r:08x}' for r in missing)}, "
+                                 f"which are not functions of the {release} release")
+        lib, work = set(), list(roots)
+        while work:
+            va = work.pop()
+            if va in lib or va not in prog.functions or crt[0] <= va < crt[1] or thunk(prog, prog.functions[va]):
+                continue
+            lib.add(va)
+            fn = prog.functions[va]
+            work += edges(prog, fn)
+            # The callbacks it passes on.
+            work += [i.i.immediate(k) & 0xFFFFFFFF for b in fn.blocks.values() for i in b.insns
+                     for k in range(i.i.op_count) if i.i.op_kind(k) == ix.OpKind.IMMEDIATE32]
+        leaks = {va: outside for va in lib - set(roots) if (outside := callers.get(va, set()) - lib)}
+        out.append(Library(name, spec["title"], spec.get("issue"), lib, roots, leaks))
+    return out
+
+
+def release_report(path: str, toml: str, src: str, table: dict) -> dict:
+    img = Image.load(path)
+    release, metadata = metadata_for(img)
+    prog = Program(img, metadata)
+    prog.discover()
+    ovr = overrides.load(toml, release)
+    by_name = {ov.name: va for va, ov in ovr.items()}
+    hand = {va: ov for va, ov in ovr.items() if not ov.recompiled}
+    where = folders(src)
+    for ov in hand.values():
+        if ov.name not in where:
+            raise RecompileError(f"{toml}: [{ov.name}] is hand-written, but nothing in {src} defines it")
+    crt = tuple(table["crt"][release])
+    funclets = table["funclets"][release]
+    libs = libraries(prog, table, release, by_name, crt)
+    lib_of = {va: lib for lib in libs for va in lib.functions}
+    parents = funclet_parents(prog, funclets)
+
+    def area(va: int) -> str:
+        if va in lib_of:
+            return lib_of[va].name
+        if va in hand:
+            return where[hand[va].name]
+        if crt[0] <= va < crt[1]:
+            return "C runtime"
+        if va >= funclets and va in parents:
+            return area(parents[va])
+        return "game or engine"
+
+    size = {va: sum(ins.len for b in fn.blocks.values() for ins in b.insns) for va, fn in prog.functions.items()}
+    kept = {va for va, fn in prog.functions.items() if not thunk(prog, fn)}
+    third_party = {name: "third party" for name in table.get("libraries", {})}
+    totals: dict[str, dict[str, list[int]]] = {}
+    apart: dict[str, dict[str, list[int]]] = {}
+    for va in kept:
+        a = area(va)
+        lib = lib_of.get(va)
+        into = apart if lib is not None and lib.issue is not None else totals
+        key = lib.name if into is apart else third_party.get(a, a)
+        col = hand[va].level if va in hand else "recompiled"
+        cell = into.setdefault(key, {c: [0, 0] for c in COLUMNS})[col]
+        cell[0] += 1
+        cell[1] += size[va]
+    frontier = []
+    for va in sorted(kept - hand.keys() - {v for lib in libs if lib.issue is not None for v in lib.functions}):
+        fn = prog.functions[va]
+        callees = {t for t in edges(prog, fn) if t in kept}
+        if callees <= hand.keys():
+            frontier.append({"entry": va, "name": ovr[va].name if va in ovr else fn.name, "area": third_party.get(
+                area(va), area(va)), "bytes": size[va], "callees": len(callees), "indirect": indirect(prog, fn)})
+    frontier.sort(key=lambda f: (-f["bytes"], f["entry"]))
+    return {
+        "release": release,
+        "areas": {a: totals[a] for a in ORDER if a in totals},
+        "apart": [{"name": lib.name, "title": lib.title, "issue": lib.issue,
+                   "dropped": all(e in hand for e in lib.entries), "columns": apart.get(lib.name, {}),
+                   "entries": lib.entries} for lib in libs if lib.issue is not None],
+        "leaks": {lib.name: {va: sorted(c) for va, c in sorted(lib.leaks.items())} for lib in libs if lib.leaks},
+        "frontier": frontier,
+    }
+
+
+def _cells(columns: dict[str, list[int]]) -> str:
+    out = "".join(f"{columns[c][0]:>7,} {columns[c][1]:>9,}" for c in COLUMNS)
+    hand_written = sum(columns[c][1] for c in overrides.LEVELS)
+    everything = hand_written + columns["recompiled"][1]
+    return out + f"{100 * hand_written / everything if everything else 0:>8.1f}%"
+
+
+def text(r: dict, limit: int) -> str:
+    out = [f"{r['release']}: functions and instruction bytes", f"{'':<16}" + "".join(
+        f"{c:>17}" for c in COLUMNS) + "  hand-written"]
+    total = {c: [0, 0] for c in COLUMNS}
+    for a, columns in r["areas"].items():
+        out.append(f"{a:<16}{_cells(columns)}")
+        for c in COLUMNS:
+            total[c] = [x + y for x, y in zip(total[c], columns[c])]
+    out.append(f"{'total':<16}{_cells(total)}")
+    for lib in r["apart"]:
+        state = "dropped" if lib["dropped"] else "to be dropped"
+        out.append(f"{lib['title']} ({state}, #{lib['issue']}), not in the total:")
+        out.append(f"{'':<16}{_cells(lib['columns'] or {c: [0, 0] for c in COLUMNS})}")
+    for name, leaks in r["leaks"].items():
+        # Code that calls into the library past its entries: an entry
+        # data/areas.toml lacks, or library code that its entries do not
+        # reach (through a table of functions); --json lists them.
+        out.append(f"{name}: {len(leaks)} functions that are not entries are called from "
+                   f"{len({c for callers in leaks.values() for c in callers})} outside it")
+    fr = r["frontier"]
+    out.append(f"frontier: {len(fr)} recompiled functions whose direct callees are all hand-written, "
+               f"{sum(f['callees'] == 0 for f in fr)} of them calling none, "
+               f"{sum(f['indirect'] for f in fr)} with indirect calls; the {min(limit, len(fr))} largest:")
+    for f in fr[:limit]:
+        out.append(f"  {f['entry']:08x} {f['bytes']:>6,} bytes  {f['area']:<15} {f['callees']:>3} callees"
+                   f"{'  indirect' if f['indirect'] else '':<10}  {f['name']}")
+    return "\n".join(out)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m recomp report", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("exe", nargs="+", help="Civ3Conquests.exe of each release to report on")
+    ap.add_argument("--overrides", default=os.path.join(ROOT, "civ3", "overrides.toml"))
+    ap.add_argument("--src", default=os.path.join(ROOT, "civ3"), help="the hand-written code")
+    ap.add_argument("--frontier", type=int, default=30, metavar="N", help="list the N largest of the frontier")
+    ap.add_argument("--json", help="write the whole report here")
+    args = ap.parse_args(argv)
+    with open(AREAS, "rb") as f:
+        table = tomllib.load(f)
+    try:
+        reports = [release_report(path, args.overrides, args.src, table) for path in args.exe]
+    except (RecompileError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print("\n\n".join(text(r, args.frontier) for r in reports))
+    if args.json:
+        with open(args.json, "w") as f:
+            json.dump(reports, f, indent=1)
+    return 0

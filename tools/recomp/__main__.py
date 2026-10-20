@@ -2,6 +2,9 @@
 
     python -m recomp --input Civ3Conquests.exe --metadata recomp/data/steam/Civ3Conquests.exe.json \
         --prefix civ3 --out gen/civ3
+
+`python -m recomp report` is the readable source's progress report
+(report.py).
 """
 
 from __future__ import annotations
@@ -20,6 +23,10 @@ from .variants import metadata_for
 
 
 def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["report"]:
+        from . import report
+        return report.main(argv[1:])
     ap = argparse.ArgumentParser(prog="recomp")
     ap.add_argument("--input", required=True, help="PE file to translate")
     ap.add_argument("--metadata", required=True, help="function metadata (tools/recomp/data/<release>/*.json)")
