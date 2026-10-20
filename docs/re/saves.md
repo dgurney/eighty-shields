@@ -76,35 +76,111 @@ globals, which are next to each other **[guess: one structure]**:
 ## Records
 
 Every object of a saved game, and the scenario, derives from one base class,
-which the game's error messages call DataIO ("DataIO Error"; #52). Its record
-is `uint32 fourcc, uint32 size, size bytes`, and the bytes are the object's
-fields from `block_begin` to `block_end`'s last field, as they are in
-memory. Writing a record (0x00506520 / 0x004fcb60) returns `size + 8`, or 0
-when the size is not positive or `block_begin` is null; reading one
-(0x00506570 / 0x004fcbb0) fails (error 3, "Fourcc mismatch in readData") on
-another FOURCC, and otherwise copies `min(the file's size, its own)` bytes
-and returns the file's size and 8, so a record of another format's length
-still loads.
+which the game's error messages call DataIO ("DataIO Error"). It is
+hand-written (`civ3/engine/dataio.cpp`, `civ3/include/civ3/engine/dataio.h`).
+The code is the same instructions in both releases.
+
+### The object
 
 | Field | Offset | Type | What |
 |---|---|---|---|
-| `vtable` | 0x00 | ptr | below |
-| `last_error` | 0x04 | int32 | 2 past the end, 3 out of sync, 4 a system error; `fail` (0x005065d0 / 0x004fcc10) sets it before its message box |
-| `fourcc` | 0x08 | uint32 | `mmioStringToFOURCCA(name, MMIO_TOUPPER)`; "xxxx" by default |
-| `size` | 0x0c | int32 | the record's bytes |
-| | 0x10 | int32 | zeroed by the constructor; not used here |
-| `block_begin` | 0x14 | ptr | the record's first field |
-| `block_end` | 0x18 | ptr | its last field |
+| `vtable` | 0x00 | ptr | 0x00686064 / 0x00668f48 in the base; below |
+| `last_error` | 0x04 | int32 | `fail` sets it before its message box; the constructor leaves it |
+| `fourcc` | 0x08 | uint32 | the records' FOURCC, the first character in the low byte |
+| `size` | 0x0c | int32 | the bytes of the block the object works on |
+| `reserved` | 0x10 | int32 | zeroed by the constructor; no function of the base uses it |
+| `block_begin` | 0x14 | ptr | the block's first field |
+| `block_end` | 0x18 | ptr | its last field (not past it); nothing of the base reads it |
 
-0x1c bytes **[likely: the derived classes' fields start there]**. The
-constructor is 0x005064e0 / 0x004fcb20, the vtable 0x00686064 / 0x00668f48;
-`set_block(begin, last, last_size)` (0x00506480 / 0x004fcad0, thiscall,
-`ret 0xc`) sets `size = last - begin + last_size` and changes nothing when
-an argument is 0 or `begin > last`. The vtable's slots, each returning the
-bytes written or read and 0 on failure: 0 the scalar deleting destructor,
-1 `serialize(write, bytes)` (0x00506460 / 0x004fcab0, `ret 8`), which calls
-2 `write(bytes)` or 3 `read(bytes)`, and 4 the record's size (pure in the
-base: 0x00668c07, `_amsg_exit(25)`).
+0x1c bytes: the derived classes' fields start there (the GAME's record at
+`+0x1c`), and the inlined copy constructors that some derived classes have
+(Steam 0x004b2700) copy the base's 0x04 to 0x18 and set its vtable.
+
+The object works on one block of its fields at a time. `set_block(begin,
+last, last_size)` sets `block_begin = begin`, `block_end = last` and `size =
+last - begin + last_size`, and returns 0; with an argument 0, or `begin`
+above `last` compared signed, it returns 1 and changes nothing. A derived
+class with several blocks (the GAME, the PLGI, most others) sets each in turn
+and writes or reads each as a record of its own, all under its one FOURCC,
+adding up what each returns to step through the file, so one object can be
+several records in a row (the GAME's "GAME", PLGI, the dates).
+
+### A record
+
+A record is `uint32 fourcc, int32 size, size bytes`: the object's FOURCC,
+the block's size and the block's bytes as they are in memory. There is no
+alignment or padding between records.
+
+- `write(bytes)` writes the record at `bytes` and returns `size + 8`, or 0
+  (writing nothing) when `size` is below 1 or `block_begin` is null. It
+  reads `fourcc`, `size`, then `size` again and `block_begin` after each
+  write before it, and `size` once more after the copy for its result.
+- `read(bytes)` returns 0 when `size` is below 1 or `block_begin` is null.
+  Otherwise it compares the record's FOURCC with the object's; another one
+  sends "Fourcc mismatch in readData\n" to OutputDebugStringA, calls
+  `fail(0, 3)` and returns 0, so the caller reads its next block at the same
+  place. On a match it copies `min(the record's size, size)` bytes (compared
+  signed) into the block and returns the record's size plus 8, so a record
+  of another length (another format) still loads, and the caller steps over
+  all of it. A shorter record leaves the rest of the block as it was; a
+  negative size in the file is a copy of nearly 4 GiB, which faults.
+
+Both copy with `rep movsd` and then `rep movsb` for the remainder: forwards,
+so a block above an overlapping record would read what the copy wrote.
+
+`fail(has_code, code)` (thiscall, `ret 8`) takes `code` as the error (2,
+past the end, when it is 0), or 4, a system error, when `has_code` is 0;
+formats "DataIO operation past End of File: %s", "Out of sync: %s" for 3 or
+"System Error: %s" for any other code with the FOURCC as a string (in its
+frame, with a NUL after it) into a 0x100-byte buffer of its frame with
+`sprintf`; sets `last_error`; and shows the text in a message box captioned
+"DataIO Error" (MB_OK, no owner). It returns MessageBoxA's result. Its only
+callers are `read` and the DATE's old-format read (0x005eeff0 /
+0x005df7a0), both on a FOURCC mismatch and both with `(0, 3)`: so the error
+they set is 4, and the box says "System Error", not "Out of sync". Nothing
+calls it with an error that names an end of file.
+
+The constructor (thiscall, returns `this`) sets the vtable, zeroes `size`,
+0x10, `block_begin` and `block_end`, and sets `fourcc` to
+`mmioStringToFOURCCA("xxxx", MMIO_TOUPPER)`, "XXXX"; the derived classes'
+constructors then set their own. The destructor only puts the base's vtable
+back (the scalar deleting destructor, 0x004b27d0 / 0x004ab880, calls it and
+then `operator delete` when bit 0 of its argument is set).
+
+### The vtable
+
+Each slot is a thiscall method that returns the bytes it wrote or read, and
+0 when it failed:
+
+| Slot | Offset | Method | Base's |
+|---|---|---|---|
+| 0 | 0x00 | scalar deleting destructor (flags) | 0x004b27d0 / 0x004ab880 |
+| 1 | 0x04 | `serialize(write, bytes)`: `write(bytes)` if the low byte of `write` is not 0, else `read(bytes)`, through slots 2 and 3; `ret 8` | 0x00506460 / 0x004fcab0 |
+| 2 | 0x08 | `write(bytes)`, `ret 4` | 0x00506520 / 0x004fcb60 |
+| 3 | 0x0c | `read(bytes)`, `ret 4` | 0x00506570 / 0x004fcbb0 |
+| 4 | 0x10 | the bytes of the object's records, which `save_game` adds up for the file's size | pure: 0x00668c07 / 0x0064a3e7, `_purecall` |
+
+42 vtables of Steam's besides the base's have its `serialize` in slot 1
+(the derived classes found by it). 16 keep its `write` and `read` and have
+one block, and they and one more (0x00683b70, with a `read` of its own) have
+in slot 4 a one-`jmp` function (0x005eb880, in one 0x004f47e0) to
+`record_size` (`size + 8`, 0x005064d0 / 0x004fcb10, 47 direct callers); the
+others write and read several blocks or more than blocks (the arrays and
+nested records of the GAME), calling the base's `set_block`, `write`, `read`
+and `record_size` directly. Some have more slots past 4, as the DATE's
+old-format read in slot 5. `size` (0x005064c0 / 0x005eaa90, 11 direct
+callers) returns `size`; the linker shares its code with a method of another
+class, whose two vtables hold it.
+
+### Writing a save, and reading it
+
+`save_game` asks each object for slot 4, maps a file of the sum, then
+`serialize_game_data(view + 0x1e, 1)` calls each object's `serialize(1, p)`
+and steps `p` by what it returns; a load is the same with 0. `serialize`
+dispatches to the derived class's `write` or `read`, which set their blocks
+and call the base's for each. So every record of a saved game is written by
+the base's `write` and read by its `read`, which the golden master's
+benchmark load runs for each record.
 
 `serialize_game_data(p, write)` (0x0059d690 / 0x00590030, cdecl) writes or
 reads the records in this order:
@@ -239,7 +315,8 @@ sessions may show more such places.
 | compress, decompress a file | 0x006072e0, 0x00607470 | 0x005f7540, 0x005f76c0 | thiscall, `ret 8` |
 | implode, explode (`docs/re/dcl.md`) | 0x00667270, 0x00667d50 | 0x00648920, 0x00649400 | cdecl |
 | mapped file: constructor, destructor, close, create (`ret 0xc`), open (`ret 8`) | 0x0064dd70, 0x0064ddf0, 0x0064e0b0, 0x0064df40, 0x0064de20 | 0x0062ae90, 0x0062aed0, 0x0062b0c0, 0x0062afa0, 0x0062aee0 | thiscall |
-| DataIO: constructor, `set_block`, write a record, read one, `fail`, `serialize` | 0x005064e0, 0x00506480, 0x00506520, 0x00506570, 0x005065d0, 0x00506460 | 0x004fcb20, 0x004fcad0, 0x004fcb60, 0x004fcbb0, 0x004fcc10, 0x004fcab0 | thiscall |
+| DataIO: constructor, destructor, `set_block`, `write`, `read`, `fail`, `serialize` | 0x005064e0, 0x00506510, 0x00506480, 0x00506520, 0x00506570, 0x005065d0, 0x00506460 | 0x004fcb20, 0x004fcb50, 0x004fcad0, 0x004fcb60, 0x004fcbb0, 0x004fcc10, 0x004fcab0 | thiscall |
+| DataIO: `record_size`, `size` | 0x005064d0, 0x005064c0 | 0x004fcb10, 0x005eaa90 | thiscall |
 | PLGI: write, read, size | 0x00542500, 0x00542490, 0x00542570 | 0x00537ed0, 0x00537e60, 0x00537f40 | thiscall |
 
 A mapped file is `vtable` (0x0068f848 / 0x006724ac), the view, the file

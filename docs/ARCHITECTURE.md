@@ -646,6 +646,20 @@ language functions that convert and copy the strings, classify them and
 compare them without ASCII case, give code pages of one byte and of two
 (GetCPInfo's lead bytes), and fail now and then.
 
+The serialisation base class, DataIO (`civ3/engine/dataio.cpp`,
+`docs/re/saves.md`, "Records"), writes and reads every record of a saved
+game and of a scenario: its constructor and destructor, `set_block`, the
+record's `write` and `read`, `serialize`, which calls them through the
+vtable, the record's size and the error message box. They work on the
+objects through the DataIO view (`civ3/include/civ3/engine/dataio.h`) and
+keep the original's frames, also the error's buffer, which `sprintf` (a
+recompiled function) fills. A record copies as `rep movsd` and `rep movsb`
+do, forwards, which differs from `memmove` only where the destination is
+above an overlapping source. Their tests give DataIO objects of edge sizes,
+with and without a block, and records of their FOURCC or another, shorter,
+longer and overlapping the block; the tester stubs `sprintf`, whose call the
+call log keeps.
+
 ### Typed views of game structures
 
 Game code works with structures: the map, cities, units, the rules data. Hand-written

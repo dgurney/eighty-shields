@@ -103,6 +103,16 @@ order and register arguments as "<register>=<kind>":
   cases are 0, 1, the free bytes and one less or more, a growth or more
   beyond them, INT32_MIN, INT32_MAX and -1; it needs one arena, whose edge
   cases it combines with;
+- dataio: the address of a DataIO object (civ3/include/civ3/engine/dataio.h),
+  of random bytes but its FOURCC, size and block, mostly a block of a few
+  hundred bytes, and among the edge cases the sizes of DATAIO_EDGES: 0 to 8
+  bytes, the GAME record's, none, negative ones and one without a block;
+- dataio-record: the address of a record of the object's (`fourcc, size,
+  bytes`), with room for the object's block after it: mostly of its FOURCC
+  and its size, and among the edge cases of the size 0, 1, one less or more,
+  five more and INT32_MAX, and of another FOURCC in the low byte or the high
+  one; in some random states it overlaps the block, either way. It needs one
+  dataio, whose edge cases it combines with;
 - base: a base of strtoul's, mostly 0, 10 or 16, also invalid ones;
 - index: a small index, from 0 to 0x7FF;
 - enum:<n>: a value from 0 to n - 1 (n up to 256), or now and then one
@@ -229,7 +239,7 @@ RESULT_EDGES first.
 The original and its callees are copies of the game's code, except for
 what needs the rest of the process: the Win32 functions they import, and
 the game functions of STUBS (the C runtime's allocator, the functions that
-end the process, _msize, the heap's set-up and WinMain), are stubs that both
+end the process, _msize, the heap's set-up, WinMain and sprintf), are stubs that both
 sides run (hand-written code calls the stub of a function it names). A function of STUBS that is hand-written
 is copied for its own tests, which reach the hand-written function as
 civ3_tested_<name> (civ3/include/civ3/override.h), while the stub takes
@@ -563,8 +573,27 @@ ARENA_EDGES = [(0x400, 0x400, 0), (0x400, 0, 0), (0, 0, 0), (0x400, 0x10, 1), (0
                (HEAP_SIZE - ARENA_GROWTH, 0, 0), (0x7FFFFFF0, 0x10, 0), (0x400, -8 & M32, 0)]
 # arena-or-null's edge states have no arena once after ARENA_EDGES.
 ARENA_KINDS = {"arena": len(ARENA_EDGES), "arena-or-null": len(ARENA_EDGES) + 1, "arena-size": 11}
-# Kinds whose edge states combine: a map or an arena with what is around it.
-COMBINED_KINDS = MAP_KINDS | ARENA_KINDS
+# The serialisation base class (civ3/include/civ3/engine/dataio.h): its
+# FOURCC, its block's size and the block, and a record's header.
+DATAIO_SIZE = 0x1C
+DATAIO_FOURCC, DATAIO_BYTES, DATAIO_BEGIN = 0x8, 0xC, 0x14
+RECORD_HEADER = 8
+# The most bytes of a block that the states give one.
+DATAIO_BLOCK_MAX = 0x400
+# The edge objects: the block's size and whether it has a block. A few
+# bytes around a dword, the GAME record's 0x350, none, negative ones (which
+# are no record) and one without a block.
+DATAIO_EDGES = [(0x10, True), (1, True), (2, True), (3, True), (4, True), (5, True), (8, True), (0x350, True),
+                (0, True), (M32, True), (0x80000000, True), (0x10, False)]
+# The edge records: the size, the object's plus a delta ("rel") or a size of
+# its own ("abs"), and the FOURCC changed in its low or high byte (0 for the
+# object's).
+RECORD_EDGES = [("rel", 0, 0), ("abs", 0, 0), ("abs", 1, 0), ("rel", -1, 0), ("rel", 1, 0), ("rel", 5, 0),
+                ("abs", 0x7FFFFFFF, 0), ("rel", 0, 0x01), ("rel", 0, 0x01000000)]
+DATAIO_KINDS = {"dataio": len(DATAIO_EDGES), "dataio-record": len(RECORD_EDGES)}
+# Kinds whose edge states combine: a map, an arena or a DataIO object with
+# what is around it.
+COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -775,6 +804,9 @@ IMPORT_STUBS = {
     "UnhandledExceptionFilter": Guest(1, RESULT + ("ret 4",)),
     # OK, or what the queue gives.
     "MessageBoxA": Guest(4, RESULT + ("ret 16",)),
+    "OutputDebugStringA": Guest(1, RESULT + ("ret 4",)),
+    # The FOURCC that the queue gives.
+    "mmioStringToFOURCCA": Guest(2, RESULT + ("ret 8",)),
     # No procedure (a zero result), or one that takes a dword.
     "GetProcAddress": Guest(2, RESULT + ("test eax, eax", "jz 3f", "mov eax, offset C_stdcall1", "3:", "ret 8"),
                             callbacks=("stdcall1",)),
@@ -948,6 +980,10 @@ GAME_STUBS = {
     "fast_error_exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret"), recorded=False),
     # The game.
     "WinMain": Guest(4, RESULT + ("ret 16",)),
+    # The C runtime's sprintf, which DataIO's message formats with: the
+    # call log has the buffer, the format and the first argument, whose
+    # bytes the tests compare where they are, and it writes nothing.
+    "sprintf": Guest(3, RESULT + ("ret",)),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -955,12 +991,12 @@ STUBS = {
               0x0066b1b1: "_amsg_exit",
               0x0066cec0: "_heap_init", 0x00668917: "exit", 0x00668928: "_exit",
               0x0066b1d6: "fast_error_exit", 0x005786f0: "WinMain",
-              0x0066daf5: "_msize"},
+              0x0066daf5: "_msize", 0x00668d51: "sprintf"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x0064caf8: "_amsg_exit",
             0x0064e3c5: "_heap_init", 0x0064a10e: "exit", 0x0064a11f: "_exit",
             0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain",
-            0x0064f6f0: "_msize"},
+            0x0064f6f0: "_msize", 0x0064a531: "sprintf"},
 }
 
 
@@ -1152,6 +1188,10 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
         raise ValueError(f"{path}: [{ov.name}] has arena sizes or arenas, which need one arena")
     if any(k.base in ARENA_KINDS and where is not None and where != "ecx" for where, k in parsed):
         raise ValueError(f"{path}: [{ov.name}] has an arena or its size elsewhere than in an argument")
+    if bases.count("dataio") > 1 or "dataio-record" in bases and "dataio" not in bases:
+        raise ValueError(f"{path}: [{ov.name}] has DataIO records or objects, which need one DataIO object")
+    if any(k.base in DATAIO_KINDS and where is not None and where != "ecx" for where, k in parsed):
+        raise ValueError(f"{path}: [{ov.name}] has a DataIO object or record elsewhere than in an argument")
     return parsed
 
 
@@ -1849,6 +1889,13 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 if k2.base == "arena-size":
                     vals[j2] = arena_size(rng, free, picks[j2])
         for j, (_, k) in enumerate(args):
+            if k.base != "dataio":
+                continue
+            records = [j2 for j2, (_, k2) in enumerate(args) if k2.base == "dataio-record"]
+            vals[j], record = dataio_object(rng, lay, st, picks[j], [picks[j2] for j2 in records])
+            for j2, a in zip(records, record):
+                vals[j2] = a
+        for j, (_, k) in enumerate(args):
             if k.base == "function-table-end":
                 table, n = ctx["function-table"]
                 e = index // EDGES["function-table"] % EDGES[k.base] if edge else \
@@ -2437,6 +2484,64 @@ def arena_size(rng: random.Random, free: int, edge: int | None) -> int:
     if r < 0.7:
         return free + rng.randrange(-4, 3 * ARENA_GROWTH) & M32
     return rng.randrange(0x40) if r < 0.85 else rng.getrandbits(32)
+
+
+def dataio_object(rng: random.Random, lay: Layout, st, edge: int | None,
+                  record_edges: list[int | None]) -> tuple[int, list[int]]:
+    """A DataIO object placed in the data region, with its block, and a
+    record of its for each of `record_edges`: DATAIO_EDGES[edge] and
+    RECORD_EDGES[record edge], or random ones. Each record has room for the
+    object's block, and in some random states the first overlaps the
+    block."""
+    if edge is not None:
+        size, has_block = DATAIO_EDGES[edge]
+    else:
+        r = rng.random()
+        size = rng.randrange(1, 0x100) if r < 0.7 else rng.randrange(0x100, DATAIO_BLOCK_MAX + 1) if r < 0.8 else \
+            0 if r < 0.9 else rng.randrange(0x80000000, 1 << 32)
+        has_block = rng.random() >= 0.1
+    fourcc = rng.getrandbits(32)
+    # What a block of the size holds, and what a record of it copies.
+    n = signed(size) if 0 < signed(size) <= DATAIO_BLOCK_MAX else 0
+    sizes, fourccs = [], []
+    for e in record_edges:
+        if e is not None:
+            how, v, change = RECORD_EDGES[e]
+            rsize = v if how == "abs" else max(0, n + v)
+        else:
+            change = 0 if rng.random() < 0.8 else rng.choice((0x01, 0x80, 0x0100, 0x01000000, rng.getrandbits(32)))
+            r = rng.random()
+            rsize = n if r < 0.6 else rng.choice((0, 1, max(0, n - 1), n + 1, rng.randrange(2 * n + 9), 0x7FFFFFFF))
+        sizes.append(rsize)
+        fourccs.append(fourcc ^ change)
+    overlap = edge is None and record_edges and rng.random() < 0.25
+    records = []
+    if overlap:
+        # One region that holds the block and the first record, each at an
+        # offset of its own, so that they overlap either way.
+        region = lay.place(RECORD_HEADER + n + 24, 0)
+        st.write(region, rng.randbytes(RECORD_HEADER + n + 24))
+        # Half of them with the block 1 to 4 bytes above the record's
+        # bytes, which a copy that is not forwards gets wrong.
+        records.append(region + rng.randrange(17))
+        block = records[0] + RECORD_HEADER + rng.randrange(1, 5) if rng.random() < 0.5 else \
+            region + rng.randrange(RECORD_HEADER + 17)
+    else:
+        block = lay.place(max(n, 1), rng.randrange(4))
+        st.write(block, rng.randbytes(max(n, 1)))
+    for _ in range(len(records), len(record_edges)):
+        room = RECORD_HEADER + n + rng.randrange(9)
+        end = DATA_END - rng.randrange(4) if edge is None and rng.random() < 0.25 else None
+        records.append(lay.place(room, rng.randrange(4), end=end))
+        st.write(records[-1], rng.randbytes(room))
+    for a, rsize, rfourcc in zip(records, sizes, fourccs):
+        st.write(a, rfourcc.to_bytes(4, "little") + rsize.to_bytes(4, "little"))
+    data = bytearray(rng.randbytes(DATAIO_SIZE))
+    for off, v in ((DATAIO_FOURCC, fourcc), (DATAIO_BYTES, size), (DATAIO_BEGIN, block if has_block else 0)):
+        data[off:off + 4] = v.to_bytes(4, "little")
+    obj = lay.place(DATAIO_SIZE, 0)
+    st.write(obj, bytes(data))
+    return obj, records
 
 
 def result(rng: random.Random) -> int:

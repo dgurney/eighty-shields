@@ -433,6 +433,10 @@ def planted_flc(*changes: tuple[str, str, int]) -> str:
     return planted_source(os.path.join("engine", "flc.cpp"), *changes)
 
 
+def planted_dataio(*changes: tuple[str, str, int]) -> str:
+    return planted_source(os.path.join("engine", "dataio.cpp"), *changes)
+
+
 # Hand-written functions with a planted bug each (civ3/include/civ3/override.h).
 PLANTED_OVERRIDES = [
     ("strncpy", "pads one byte too few", """CIV3_CDECL(strncpy) {
@@ -947,6 +951,30 @@ CIV3_THISCALL(map_in_bounds, 2) {
     ("arena_new", "shows its message with the caption for the text", planted_memory(
         ("abort_with(c, civ3::globals::str_out_of_heap, civ3::globals::str_aborting,",
          "abort_with(c, civ3::globals::str_aborting, civ3::globals::str_out_of_heap,", 1))),
+    ("dataio_construct", "leaves the reserved field", planted_dataio(
+        ("\tio.reserved() = 0;\n", "", 1))),
+    ("dataio_set_block", "compares begin and last unsigned", planted_dataio(
+        ("static_cast<int32_t>(begin) <= static_cast<int32_t>(last)", "begin <= last", 1))),
+    ("dataio_serialize", "tests the whole flag", planted_dataio(
+        ("const uint8_t write = static_cast<uint8_t>(A(0));", "const uint32_t write = A(0);", 1))),
+    ("dataio_write", "writes the size with the header", planted_dataio(
+        ("rc::wr32(c.mem, bytes + 4, static_cast<uint32_t>(io.size().get()));",
+         "rc::wr32(c.mem, bytes + 4, static_cast<uint32_t>(io.size().get()) + DataIO::header);", 1))),
+    ("dataio_read", "compares the FOURCCs' low bytes", planted_dataio(
+        ("const bool same = io.fourcc() == c.eax;", "const bool same = (io.fourcc() & 0xFF) == (c.eax & 0xFF);", 1))),
+    ("dataio_read", "copies a byte past the block from a longer record", planted_dataio(
+        ("if (static_cast<int32_t>(c.eax) <= static_cast<int32_t>(c.ecx)) c.ecx = c.eax;",
+         "if (static_cast<int32_t>(c.eax) <= static_cast<int32_t>(c.ecx) + 1) c.ecx = c.eax;", 1))),
+    ("dataio_read", "returns the bytes it copied", planted_dataio(
+        ("const uint32_t r = c.eax + DataIO::header;\n\t\t\t\tmovs(c, c.edi, bytes + DataIO::header, c.ecx);",
+         "const uint32_t r = c.ecx + DataIO::header;\n\t\t\t\tmovs(c, c.edi, bytes + DataIO::header, c.ecx);", 1))),
+    ("dataio_read", "copies as memmove does over an overlapping block", planted_dataio(
+        ("\trc::rep_movs<uint32_t>(c, c.mem, c.eax, c.ecx, c.esi, c.edi);\n\tc.ecx = n & 3;\n"
+         "\trc::rep_movs<uint8_t>(c, c.mem, c.eax, c.ecx, c.esi, c.edi);\n",
+         "\tstd::memmove(c.mem + dst, c.mem + src, n);\n\tc.esi = src + n;\n\tc.edi = dst + n;\n\tc.ecx = 0;\n", 1))),
+    ("dataio_fail", "takes the code without has_code", planted_dataio(
+        ("c.esi = !has_code ? DataIO::system : code ? code : DataIO::past_end;",
+         "c.esi = code ? code : DataIO::past_end;", 1))),
     ("floor", "rounds under the caller's control word", planted_math(
         ("civ3::push(c, rc::rd32(c.mem, cw));\n\tciv3::call(c, civ3__ctrlfp, {}, self + 0x18);",
          "civ3::push(c, c.fpu.cw);\n\tciv3::call(c, civ3__ctrlfp, {}, self + 0x18);", 1))),

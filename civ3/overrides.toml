@@ -350,6 +350,18 @@ ctrlbreak_action = { steam = 0x00cf1d90, gog = 0x00ccf738 }
 abort_action = { steam = 0x00cf1d94, gog = 0x00ccf73c }
 term_action = { steam = 0x00cf1d98, gog = 0x00ccf740 }
 
+# The serialisation base class, DataIO (civ3/engine/dataio.cpp,
+# docs/re/saves.md, "Records"): its vtable, the FOURCC its constructor
+# gives, and the strings of its error message and of the debug output
+# before it.
+dataio_vtable = { steam = 0x00686064, gog = 0x00668f48 }
+str_xxxx = { steam = 0x007468fc, gog = 0x00729904, size = 5 }
+str_fourcc_mismatch = { steam = 0x00746904, gog = 0x0072990c, size = 29 }
+str_past_end = { steam = 0x00746934, gog = 0x0072993c, size = 38 }
+str_out_of_sync = { steam = 0x0074695c, gog = 0x00729964, size = 33 }
+str_system_error = { steam = 0x00746980, gog = 0x00729988, size = 34 }
+str_dataio_error = { steam = 0x00746924, gog = 0x0072992c, size = 13 }
+
 [imports]
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
             "GetEnvironmentStrings", "GetEnvironmentStringsW", "GetLastError", "GetModuleFileNameA",
@@ -364,8 +376,9 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "GetTimeZoneInformation", "GetFileSize", "ExitProcess", "TerminateProcess", "GetCurrentProcess",
             "LoadLibraryA", "DeleteCriticalSection", "GetACP", "GetOEMCP",
             "GetCPInfo", "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "CompareStringA",
-            "CompareStringW", "MultiByteToWideChar", "SetEnvironmentVariableA"]
+            "CompareStringW", "MultiByteToWideChar", "SetEnvironmentVariableA", "OutputDebugStringA"]
 user32 = ["MessageBoxA"]
+winmm = ["mmioStringToFOURCCA"]
 
 # Only GOG's exe imports these, for its time().
 [imports.gog]
@@ -1940,6 +1953,65 @@ steam = 0x00607b70
 args = ["string", "string"]
 frame = true
 
+# The serialisation base class, DataIO (civ3/engine/dataio.cpp,
+# docs/re/saves.md, "Records"), the same code in both releases. The dataio
+# kind is an object with its block, and dataio-record a record of its or
+# room for one; serialize's object has write and read in its vtable.
+
+[dataio_construct]
+steam = 0x005064e0
+gog = 0x004fcb20
+args = ["ecx=pointer"]
+frame = true
+
+[dataio_destruct]
+steam = 0x00506510
+gog = 0x004fcb50
+args = ["ecx=pointer"]
+frame = true
+
+[dataio_set_block]
+steam = 0x00506480
+gog = 0x004fcad0
+args = ["ecx=pointer", "int32", "int32", "int32"]
+frame = true
+
+[dataio_serialize]
+steam = 0x00506460
+gog = 0x004fcab0
+args = ["ecx=object:thiscall1@8,thiscall1@12", "enum:2", "pointer"]
+frame = true
+
+[dataio_write]
+steam = 0x00506520
+gog = 0x004fcb60
+args = ["ecx=dataio", "dataio-record"]
+frame = true
+
+[dataio_read]
+steam = 0x00506570
+gog = 0x004fcbb0
+args = ["ecx=dataio", "dataio-record"]
+frame = true
+
+[dataio_fail]
+steam = 0x005065d0
+gog = 0x004fcc10
+args = ["ecx=dataio", "int32", "enum:6"]
+frame = true
+
+[dataio_record_size]
+steam = 0x005064d0
+gog = 0x004fcb10
+args = ["ecx=dataio"]
+frame = true
+
+[dataio_size]
+steam = 0x005064c0
+gog = 0x005eaa90
+args = ["ecx=dataio"]
+frame = true
+
 # Stream buffering (civ3/crt/stdbuf.cpp).
 
 [_getbuf]
@@ -2171,6 +2243,12 @@ recompiled = true
 [realloc]
 steam = 0x00669e0b
 gog = 0x0064b4fa
+recompiled = true
+
+# DataIO's message formats with sprintf.
+[sprintf]
+steam = 0x00668d51
+gog = 0x0064a531
 recompiled = true
 
 # The game's temporary string (temp_str): appending a newline to a string,

@@ -185,7 +185,13 @@ kept, a coordinate wrapped modulo the size or by the other axis's flag, a
 coordinate on the far edge taken as in bounds, an arena that compares sizes
 unsigned, grows when fixed or shows the size asked for as its free bytes,
 an `operator new` that clears `object_arena` when `malloc` fails or shows
-its message with the caption for the text, a floor that rounds under the
+its message with the caption for the text, a DataIO constructor that leaves
+its reserved field, a `set_block` that compares unsigned, a `serialize` that
+tests the whole flag, a record written with the header in its size, read
+with only the FOURCCs' low bytes compared, a byte past the block from a
+longer record, the bytes it copied returned, or copied as `memmove` does
+over an overlapping block, an error message that takes the code without
+`has_code`, a floor that rounds under the
 caller's control word, an overflow that gives infinity rounding towards
 zero, a signalling NaN taken for a quiet one, a sin that leaves its own
 control word, an import called with another lock or its result dropped
@@ -331,7 +337,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   heights, wrap flags and tile counts, with and without their tiles, and
   coordinates and tile indices around them, the engine's arenas with edge
   sizes, free bytes and flags and sizes asked of them around their free
-  bytes, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
+  bytes, DataIO objects of edge sizes, with and without a block, and
+  records of their FOURCC or another, shorter, longer and overlapping the
+  block, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
   infinities and NaNs, but no signalling NaNs on the stack, which QEMU's
   `fld` does not quiet, but for `double-bits`) and the rounding control
@@ -369,7 +377,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   per release (the C runtime's `calloc`, `malloc`, `realloc` (a new block,
   nothing copied) and `free`, whose heap is set up at startup,
   `_heap_init`, `_amsg_exit`, `_msize`, whose heap the stubs' is not,
-  WinMain, which is the game, and `exit`, `_exit` and
+  WinMain, which is the game, `sprintf`, whose call the log keeps (DataIO's
+  error message), and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return, as do those of ExitProcess and of
