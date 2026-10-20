@@ -40,21 +40,30 @@ namespace jgl_surface = civ3::jgl_surface;
 // but for the first font and those that only the constructor clears, which
 // the code writes itself.
 void reset_fields(rc::Cpu& c, const Surface& s) {
-	for (uint32_t k = 0; k < 5; ++k) s.zero_0c()[k] = 0;
+	s.draw_text_hook() = 0;
+	s.paragraph_hook() = 0;
+	s.indent() = 0;
+	s.pending_indent() = 0;
+	s.lines() = 0;
 	s.kind() = 0;
-	s.zero_24() = 0;
-	s.zero_28() = 0;
-	s.minus_one_2c() = -1;
-	for (uint32_t k = 0; k < 4; ++k) s.zero_30()[k] = 0;
-	s.default_40() = rd32(c, civ3::globals::surface_default_40);
-	s.minus_one_44() = -1;
-	for (uint32_t k = 0; k < 3; ++k) s.zero_48()[k] = 0;
+	s.unused_24() = 0;
+	s.pixel_format_set() = 0;
+	s.unused_2c() = -1;
+	s.draw_style() = 0;
+	s.wrap_style() = 0;
+	s.measure_style() = 0;
+	s.tag() = 0;
+	s.markup() = rd32(c, civ3::globals::surface_markup);
+	s.dropdown() = -1;
+	s.wrap_dropdown() = 0;
+	s.measure_dropdown() = 0;
+	s.draw_dropdown() = 0;
 	for (uint32_t k = 0; k < 4; ++k) {
 		if (k) s.fonts()[k] = 0;
-		s.font_6c()[k] = k ? -1 : 0;
-		s.font_7c()[k] = -1;
-		s.font_8c()[k] = 2;
-		s.font_9c()[k] = 2;
+		s.text_colors()[k] = k ? -1 : 0;
+		s.shadow_colors()[k] = -1;
+		s.shadow_dx()[k] = 2;
+		s.shadow_dy()[k] = 2;
 	}
 }
 
@@ -69,8 +78,8 @@ CIV3_HAND_WRITTEN(surface_release);
 CIV3_HAND_WRITTEN(surface_init);
 CIV3_RECOMPILED(table_construct);
 CIV3_RECOMPILED(table_destruct);
-CIV3_RECOMPILED(surface_reset_table_b4);
-CIV3_RECOMPILED(surface_reset_table_254);
+CIV3_RECOMPILED(surface_reset_links);
+CIV3_RECOMPILED(surface_reset_dropdowns);
 CIV3_RECOMPILED(surface_set_font);
 CIV3_RECOMPILED(mapped_file_construct);
 CIV3_RECOMPILED(mapped_file_destruct);
@@ -163,24 +172,24 @@ CIV3_THISCALL(surface_construct, 0) {
 	const uint32_t try_level = frame - 4;
 	c.ecx = s.addr;
 	civ3::call(c, civ3_surface_base_construct, {}, self + 0x29);
-	c.ecx = s.addr + Surface::table_b4_at;
+	c.ecx = s.addr + Surface::link_spots_at;
 	civ3::call(c, civ3_table_construct, {}, self + 0x37);
 	wr32(c, try_level, 0);
-	c.ecx = s.addr + Surface::table_254_at;
+	c.ecx = s.addr + Surface::dropdown_spots_at;
 	civ3::call(c, civ3_table_construct, {}, self + 0x4c);
 	wr8(c, try_level, 1);
 	s.vtable() = civ3::globals::surface_vtable;
 	s.jgl_surface() = 0;
 	for (uint32_t i = 0; i < 0x28; ++i) {
-		s.blocks()[i] = 0;
-		s.minus_two_114()[i] = -2;
+		s.link_names()[i] = 0;
+		s.link_targets()[i] = -2;
 	}
 	wr32(c, frame - 0x14, 0x28);
 	s.own_palette() = nullptr;
 	s.jgl_flags() = 0;
 	reset_fields(c, s);
-	s.zero_54()[0] = 0;
-	s.zero_54()[1] = 0;
+	s.dropdown_arrow() = 0;
+	s.unused_58() = 0;
 	c.eax = c.ecx = c.edx = s.addr;
 	s.fonts()[0] = civ3::call(c, civ3_default_font_get, {}, self + 0x182);
 	wr32(c, try_level, 0xFFFFFFFFu);
@@ -217,10 +226,10 @@ CIV3_THISCALL(surface_destruct, 0) {
 	c.ecx = s.addr;
 	civ3::call(c, civ3_surface_release, {}, self + 0x39);
 	wr8(c, try_level, 0);
-	c.ecx = s.addr + Surface::table_254_at;
+	c.ecx = s.addr + Surface::dropdown_spots_at;
 	civ3::call(c, civ3_table_destruct, {}, self + 0x4b);
 	wr32(c, try_level, 0xFFFFFFFFu);
-	c.ecx = s.addr + Surface::table_b4_at;
+	c.ecx = s.addr + Surface::link_spots_at;
 	const uint32_t r = civ3::call(c, civ3_table_destruct, {}, self + 0x60);
 	leave_registered(c, 0x44);
 	return r;
@@ -228,7 +237,7 @@ CIV3_THISCALL(surface_destruct, 0) {
 
 // release(): the jgl surface destroyed through jgl's object (whose
 // destructor clears `jgl_surface`), the own palette deleted unless
-// surface_create is making a jgl surface, the heap's blocks freed, and the
+// surface_create is making a jgl surface, the links' names freed, and the
 // fields cleared, but for `jgl_flags`, the table's and those only the
 // constructor clears.
 CIV3_THISCALL(surface_release, 0) {
@@ -255,14 +264,14 @@ CIV3_THISCALL(surface_release, 0) {
 	}
 	for (uint32_t i = 0; i < 0x28; ++i) {
 		wr32(c, frame - 8, i);
-		if (const uint32_t block = s.blocks()[i]) {
+		if (const uint32_t block = s.link_names()[i]) {
 			c.eax = s.addr;
 			c.ecx = block;
 			c.edx = i;
 			civ3::call(c, civ3_heap_free, {block}, self + 0xba);
-			s.blocks()[i] = 0;
+			s.link_names()[i] = 0;
 		}
-		s.minus_two_114()[i] = -2;
+		s.link_targets()[i] = -2;
 	}
 	wr32(c, frame - 8, 0x28);
 	reset_fields(c, s);
@@ -312,9 +321,9 @@ CIV3_THISCALL(surface_init, 6) {
 		civ3::call(c, civ3_surface_release, {}, self + 0x8f);
 		return done(r);
 	}
-	civ3::call(c, civ3_surface_reset_table_b4, {}, self + 0x9c);
+	civ3::call(c, civ3_surface_reset_links, {}, self + 0x9c);
 	c.ecx = s.addr;
-	civ3::call(c, civ3_surface_reset_table_254, {}, self + 0xa4);
+	civ3::call(c, civ3_surface_reset_dropdowns, {}, self + 0xa4);
 	// set_font's last three arguments are pushed before the default font is
 	// asked for.
 	push(c, 0);
@@ -561,24 +570,24 @@ CIV3_THISCALL(surface_construct, 0) {
 	c.esi = s.addr;
 	c.ebx = 0;
 	wr32(c, entry - 0x10, s.addr);
-	c.ecx = s.addr + Surface::table_b4_at;
+	c.ecx = s.addr + Surface::link_spots_at;
 	s.vtable() = civ3::globals::surface_base_vtable;
 	s.jgl_surface() = 0;
 	civ3::call(c, civ3_table_construct, {}, self + 0x34);
-	c.ecx = s.addr + Surface::table_254_at;
+	c.ecx = s.addr + Surface::dropdown_spots_at;
 	wr32(c, try_level, 0);
 	civ3::call(c, civ3_table_construct, {}, self + 0x43);
 	s.vtable() = civ3::globals::surface_vtable;
 	s.jgl_surface() = 0;
 	for (uint32_t i = 0; i < 0x28; ++i) {
-		s.blocks()[i] = 0;
-		s.minus_two_114()[i] = -2;
+		s.link_names()[i] = 0;
+		s.link_targets()[i] = -2;
 	}
 	s.own_palette() = nullptr;
 	s.jgl_flags() = 0;
 	reset_fields(c, s);
-	s.zero_54()[0] = 0;
-	s.zero_54()[1] = 0;
+	s.dropdown_arrow() = 0;
+	s.unused_58() = 0;
 	c.edx = rd32(c, civ3::globals::default_font);
 	s.fonts()[0] = c.edx;
 	c.ecx = rd32(c, entry - 0xc);
@@ -619,10 +628,10 @@ CIV3_THISCALL(surface_destruct, 0) {
 	s.vtable() = civ3::globals::surface_vtable;
 	wr32(c, try_level, 1);
 	civ3::call(c, civ3_surface_release, {}, self + 0x30);
-	c.ecx = s.addr + Surface::table_254_at;
+	c.ecx = s.addr + Surface::dropdown_spots_at;
 	wr8(c, try_level, 0);
 	civ3::call(c, civ3_table_destruct, {}, self + 0x40);
-	c.ecx = s.addr + Surface::table_b4_at;
+	c.ecx = s.addr + Surface::link_spots_at;
 	wr32(c, try_level, 0xFFFFFFFFu);
 	const uint32_t r = civ3::call(c, civ3_table_destruct, {}, self + 0x53);
 	c.ecx = rd32(c, entry - 0xc);
@@ -633,7 +642,8 @@ CIV3_THISCALL(surface_destruct, 0) {
 }
 
 // release(), as Steam's (above), with the palette's deleting destructor and
-// the heap's free inlined, `this` in esi, 0 in ebx and the blocks in edi.
+// the heap's free inlined, `this` in esi, 0 in ebx and the links' names in
+// edi.
 CIV3_THISCALL(surface_release, 0) {
 	constexpr uint32_t self = civ3::entries::surface_release;
 	const Surface s(c, c.ecx);
@@ -655,7 +665,7 @@ CIV3_THISCALL(surface_release, 0) {
 			s.own_palette() = nullptr;
 		}
 	}
-	c.edi = s.addr + static_cast<uint32_t>(offsetof(civ3::SurfaceLayout, blocks));
+	c.edi = s.addr + static_cast<uint32_t>(offsetof(civ3::SurfaceLayout, link_names));
 	for (c.ebp = 0x28; c.ebp; --c.ebp, c.edi += 4) {
 		c.eax = rd32(c, c.edi);
 		if (c.eax) {
@@ -717,9 +727,9 @@ CIV3_THISCALL(surface_init, 6) {
 		civ3::call(c, civ3_surface_release, {}, self + 0x5e);
 		return done(c.edi);
 	}
-	civ3::call(c, civ3_surface_reset_table_b4, {}, self + 0x6a);
+	civ3::call(c, civ3_surface_reset_links, {}, self + 0x6a);
 	c.ecx = s.addr;
-	civ3::call(c, civ3_surface_reset_table_254, {}, self + 0x71);
+	civ3::call(c, civ3_surface_reset_dropdowns, {}, self + 0x71);
 	c.edx = rd32(c, civ3::globals::default_font);
 	c.ecx = s.addr;
 	civ3::call(c, civ3_surface_set_font, {c.edx, 0, 0, 0}, self + 0x85);

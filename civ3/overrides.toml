@@ -400,14 +400,14 @@ screen_bits = { steam = 0x00ceed38, gog = 0x00ccc9f4 }
 # surfaces; whether surface_create is making one, when release keeps the
 # surface's own palette; the palette of the engine's palette list that the
 # reader made last, which nothing else reads; what the constructor and
-# release write to the surface's default_40, and the default font; and the
+# release write to the surface's `markup`, and the default font; and the
 # extension the reader gives a name without a dot.
 surface_vtable = { steam = 0x0068e2cc, gog = 0x006711d0, size = 0x14 }
 surface_base_vtable = { steam = 0x0068e2f8, gog = 0x006711e4, size = 0xc }
 jgl = { steam = 0x00ccdb7c, gog = 0x00cab2cc }
 surface_creating = { steam = 0x00ccdb78, gog = 0x00cab2c8 }
 pcx_list_palette = { steam = 0x00ccdb60, gog = 0x00cab2b0 }
-surface_default_40 = { steam = 0x0074ce2c, gog = 0x0072fe68 }
+surface_markup = { steam = 0x0074ce2c, gog = 0x0072fe68 }
 default_font = { steam = 0x00ce6254, gog = 0x00cc3f20 }
 str_pcx = { steam = 0x0069d5a4, gog = 0x00680594, size = 5 }
 
@@ -3713,12 +3713,12 @@ steam = 0x0062abf0
 gog = 0x0060f070
 recompiled = true
 
-[surface_reset_table_b4]
+[surface_reset_links]
 steam = 0x006153b0
 gog = 0x005fff40
 recompiled = true
 
-[surface_reset_table_254]
+[surface_reset_dropdowns]
 steam = 0x00615430
 gog = 0x005fff90
 recompiled = true

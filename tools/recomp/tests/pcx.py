@@ -297,8 +297,8 @@ def stubs(release: str) -> dict:
     from .gen_overrides import Guest
     out = {"table_construct": Guest(0, ("mov eax, ecx", "ret"), this=True),
            "table_destruct": Guest(0, ("ret",), this=True),
-           "surface_reset_table_b4": Guest(0, ("ret",), this=True),
-           "surface_reset_table_254": Guest(0, ("ret",), this=True)}
+           "surface_reset_links": Guest(0, ("ret",), this=True),
+           "surface_reset_dropdowns": Guest(0, ("ret",), this=True)}
     if release == "steam":
         out["palette_destruct"] = Guest(0, ("ret",), this=True)
         out["surface_lock16"] = Guest(0, ("mov ecx, dword ptr [ecx+4]", "test ecx, ecx", "jne 1f", "xor eax, eax",
@@ -549,7 +549,7 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
     w32(places["surface_creating"], case.creating)
     w32(FONT_AT, rng.getrandbits(32), rng.choice((0, 1, rng.getrandbits(32))))
     w32(places["default_font"], FONT_AT)
-    w32(places["surface_default_40"], rng.getrandbits(32))
+    w32(places["surface_markup"], rng.getrandbits(32))
     for g in ("search_path_folder", "search_path_base", "search_path_last"):
         st.write(places[g], b"\0")
     w32(places["default_palette"], case.default_palette)
@@ -844,7 +844,7 @@ def pcx_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
     for f in copied:
         init.update(infos[f][4])
     refs = {places[n]: 4 for n in ("default_palette", "screen_bits", "jgl", "surface_creating", "pcx_list_palette",
-                                   "default_font", "surface_default_40")}
+                                   "default_font", "surface_markup")}
     refs[places["palette_list"]] = 0x20
     for n in ("search_path_folder", "search_path_base", "search_path_last"):
         refs[places[n]] = 0x100

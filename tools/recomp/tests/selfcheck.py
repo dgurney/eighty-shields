@@ -1182,8 +1182,8 @@ CIV3_THISCALL(map_in_bounds, 2) {
          "vcall(c, palette, jgl_palette::lut555, false, {}, self + ret[1]);", 1))),
     # The engine surface's (the pcx test, with the surface's and the reader's
     # cases), each in Steam's code and in GOG's.
-    ("surface_release", "leaves the blocks it frees in the surface", planted_surface(
-        ("\t\t\tciv3::call(c, civ3_heap_free, {block}, self + 0xba);\n\t\t\ts.blocks()[i] = 0;\n",
+    ("surface_release", "leaves the links' names it frees in the surface", planted_surface(
+        ("\t\t\tciv3::call(c, civ3_heap_free, {block}, self + 0xba);\n\t\t\ts.link_names()[i] = 0;\n",
          "\t\t\tciv3::call(c, civ3_heap_free, {block}, self + 0xba);\n", 1),
         ("\t\t\twr32(c, c.edi, 0);\n", "", 1))),
     ("surface_init", "keeps the surface's jgl flags when given others", planted_surface(

@@ -709,24 +709,42 @@ jgl surface.
 | 0x000 | vtable | |
 | 0x004 | pointer | the jgl surface, or null |
 | 0x008 | uint32 | the flags the jgl surface is made with; 0 from the constructor, 1 once one is made unless given others |
-| 0x00c..0x01c | uint32 | cleared by the constructor and release |
-| 0x020 | uint32 | the kind, `surface_init`'s fifth argument; release clears it |
-| 0x024, 0x028 | uint32, byte | cleared by the constructor and release |
-| 0x02c | int32 | -1 from the constructor and release |
-| 0x030..0x03c | uint32 | cleared by the constructor and release |
-| 0x040 | uint32 | the global Steam 0x0074ce2c, GOG 0x0072fe68 (1) from the constructor and release |
-| 0x044 | int32 | -1 from the constructor and release |
-| 0x048..0x050 | uint32 | cleared by the constructor and release |
-| 0x054, 0x058 | uint32 | cleared by the constructor only |
-| 0x05c | 4 pointers | fonts: the default font (Steam 0x00ce6254, GOG 0x00cc3f20) and three nulls from the constructor and release; `surface_set_font` (Steam 0x00611210, GOG 0x005fd320) sets the four, the first only if its second dword is set |
-| 0x06c, 0x07c, 0x08c, 0x09c | 4 int32 each | a value for each font: 0 and -1 three times, -1, 2 and 2, from the constructor and release |
+| 0x00c | code pointer | a hook, cdecl `(text, x, y, length)`, that the text drawing (Steam 0x00611fe0) calls first: if it returns other than 0, that is returned and nothing drawn |
+| 0x010 | code pointer | a hook, cdecl `(text, kind)`, that the paragraph drawing (Steam 0x00611400) calls before each paragraph of its list |
+| 0x014 | int32 | the indent of a wrapped text's lines after the first |
+| 0x018 | int32 | the indent still to apply: set to 0x014's as a wrapped text starts, and cleared once its first line is done, when the width shrinks by it and, in drawing, x grows by it |
+| 0x01c | uint32 | the count of lines that the last wrapped text took, drawn or measured |
+| 0x020 | uint32 | the kind, `surface_init`'s fifth argument; release clears it. The text drawing reads its bit 2 |
+| 0x024 | uint32 | cleared by the constructor and release; nothing in the engine reads it |
+| 0x028 | byte | whether the OpenGL renderer (Steam 0x0064e220) has set the pixel format of the DC that the jgl surface gives it (slot 0x28), which it does once |
+| 0x02c | int32 | -1 from the constructor and release; nothing in the engine reads it |
+| 0x030, 0x034, 0x038 | uint32 | the markup style (below) that drawing, finding where a line wraps (Steam 0x00612920) and measuring (Steam 0x00612f90) are each in; Steam 0x00616440 sets all three (0 to 3, else 0) and clears 0x03c |
+| 0x03c | uint32 | the tag being read, which the three share: 1 in `$LINK<`, 2 in its target, up to `>` |
+| 0x040 | uint32 | whether text is read with markup; the global Steam 0x0074ce2c, GOG 0x0072fe68 (1) from the constructor and release |
+| 0x044 | int32 | the index of the drop-down being drawn, the digit after `$DROPDOWN` or `$DROPLINK`; -1 from the constructor and release |
+| 0x048, 0x04c, 0x050 | uint32 | the drop-down state of finding where a line wraps, measuring and drawing: 1 in one, 2 at its closing `~` |
+| 0x054 | pointer | the sprite that the end of a drop-down is drawn with, or null, which measuring counts as 25 pixels wide (30 without it); cleared by the constructor only |
+| 0x058 | uint32 | cleared by the constructor only; nothing in the engine reads it |
+| 0x05c | 4 pointers | a font for each style: the default font (Steam 0x00ce6254, GOG 0x00cc3f20) and three nulls from the constructor and release; `surface_set_font` (Steam 0x00611210, GOG 0x005fd320) sets the four, the first only if its second dword is set. A style without a font is drawn with the first |
+| 0x06c | 4 int32 | each style's text colour: a palette index, or with bit 31 an RGB colour; 0 and -1 three times from the constructor and release, and a style with -1 takes the first style's colour and shadow |
+| 0x07c | 4 int32 | each style's shadow colour, -1 for none, from the constructor and release |
+| 0x08c, 0x09c | 4 int32 each | each style's shadow offset, x and y, 2 from the constructor and release. Steam 0x00611290, 0x006112d0, 0x00611320 and 0x00611370 set a style's four values (C3X's `PCX_Image_set_text_effects`, the first) |
 | 0x0ac | pointer | the surface's own palette (0x58 bytes, `docs/re/engine.md`, "The objects"), which the reader makes |
-| 0x0b0 | uint32 | cleared by `surface_reset_table_b4` |
-| 0x0b4 | 0x60 bytes | a table (vtable Steam 0x0068e938, constructor 0x0062ab40, destructor 0x0062abf0), which `surface_init` resets to 0x50 entries of 0x20 bytes (Steam 0x006153b0) |
-| 0x114 | 0x28 int32 | -2 from the constructor and release |
-| 0x1b4 | 0x28 pointers | blocks of the heap, which release frees with `heap_free` (GOG's `free`) and `surface_reset_table_b4` forgets without freeing |
-| 0x254 | 0x60 bytes | a table as at 0x0b4, of 10 entries (Steam 0x00615430) |
-| 0x2b4 | uint32 | cleared by `surface_reset_table_254` |
+| 0x0b0 | uint32 | the count of hypertext links of the text drawn since `surface_reset_links`, which clears it; past 0x28, a message box says "Maximum hypertext links exceeded" |
+| 0x0b4 | 0x60 bytes | the links' spots: a table (vtable Steam 0x0068e938, constructor 0x0062ab40, destructor 0x0062abf0) of entries of 0x20 bytes, which Steam 0x0062ad20 adds with the link's index and the rectangle it was drawn in, and `surface_reset_links` (Steam 0x006153b0) resets to 0x50 entries |
+| 0x114 | 0x28 int32 | each link's target: its number, or -1 for a name; -2 from the constructor, release and `surface_reset_links` |
+| 0x1b4 | 0x28 pointers | each link's name, a block of the heap, which release frees with `heap_free` (GOG's `free`) and `surface_reset_links` forgets without freeing |
+| 0x254 | 0x60 bytes | the drop-downs' spots, of their text and of their arrows (Steam 0x00615460): a table as at 0x0b4, which `surface_reset_dropdowns` (Steam 0x00615430) resets to 10 entries |
+| 0x2b4 | uint32 | the count of drop-down spots, which `surface_reset_dropdowns` clears; past 20, a message box says "Maximum drop down spots exceeded!" and the spot is not kept |
+
+Text read with markup (0x040) changes style at `{` (1), `[` (2) and a
+link (3), and back to 0 at `}` and `]`; a doubled bracket stands for
+itself. A link is `$LINK<text=target>`, whose target is a number or a
+name. `$DROPDOWN` and `$DROPLINK`, followed by the drop-down's digit,
+start a drop-down, in the current style or as a link, which `~` ends.
+The constructor and release clear the fields from 0x00c to 0x050 that the
+table gives no other value for. Nothing in the surface's own code sets the
+hooks, the indent or the drop-down's sprite.
 
 ### Making the jgl surface
 
@@ -738,8 +756,8 @@ surface and its own palette:
 
 - release destroys the jgl surface, deletes the own palette unless
   `surface_creating` (Steam 0x00ccdb78, GOG 0x00cab2c8) is set, frees the
-  blocks at 0x1b4, and resets the fields as the constructor does, but for
-  the flags at 0x008, the tables and the fields at 0x054;
+  links' names at 0x1b4, and resets the fields as the constructor does, but
+  for the flags at 0x008, the tables and the fields at 0x054 and 0x058;
 - `surface_init(width, height, bits, flags, kind, unused)` releases the
   surface, takes `flags` for its flags if they are not 0 (or 1 if its flags
   are 0 too), has jgl's object make a jgl surface of them and calls its
