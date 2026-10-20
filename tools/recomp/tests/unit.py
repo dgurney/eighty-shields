@@ -16,6 +16,7 @@ from ..cfg import Program, RecompileError
 from ..emit import emit_module
 from ..overrides import Names, Override, header as names_header, load as load_overrides, names as load_names
 from ..pe import Image, Import, Section
+from .. import registers
 from ..report import folders, libraries
 from ..stack import StackDepths
 
@@ -1268,6 +1269,140 @@ class TesterOverrides(unittest.TestCase):
         relocated = Relocation(SimpleNamespace(imports=[]), {0xcad530: 0x21c, 0x73d538: 0x30}, {0xcad530})
         self.assertEqual([relocated(a) for a in (0xcad530, 0xcad538, 0x73d538)],
                          [OWN_PLACE, OWN_PLACE + 8, 0x2100d538])
+
+
+CALLEE, CALLEE2 = TEXT + 0x80, TEXT + 0xa0
+
+
+class ScratchRegisters(unittest.TestCase):
+    """What callers read of eax, ecx and edx after a call (registers.py)."""
+
+    def reads(self, code: dict[int, bytes], fn: int = CALLEE) -> dict[str, list[str]]:
+        # The callees are entries even where only a jump leads to them.
+        prog = Program(image(code), metadata(functions=[{"entry": f"{va:x}"} for va in (CALLEE, CALLEE2)
+                                                        if va in code]))
+        prog.discover()
+        self.res = registers.analyze(prog)
+        self.prog = prog
+        return registers.levels(self.res.ret[fn])
+
+    def readers(self, fn: int = CALLEE) -> set[tuple[int, str]]:
+        """The instructions that read what `fn` leaves, and how."""
+        return {(ip, how) for (_, ip, how) in self.res.trace(fn, registers.ALL)}
+
+    def test_read_after_call(self):
+        # call CALLEE; mov eax, ecx; ret: ecx is what CALLEE (mov ecx, 1; ret) leaves.
+        self.assertEqual(self.reads({TEXT: call(TEXT, CALLEE) + b"\x8b\xc1\xc3", CALLEE: b"\xb9\x01\0\0\0\xc3"}),
+                         {"known": ["ecx"]})
+        self.assertEqual(self.readers(), {(TEXT + 5, "use")})
+
+    def test_written_first(self):
+        # call CALLEE; xor ecx, ecx; mov eax, ecx; ret
+        self.assertEqual(self.reads({TEXT: call(TEXT, CALLEE) + b"\x33\xc9\x8b\xc1\xc3", CALLEE: b"\xc3"}), {})
+
+    def test_parts(self):
+        # call CALLEE; mov cl, 1; movzx eax, cx; and edx, 0FFFFh; ret: ch, and
+        # dx, which the and keeps.
+        self.assertEqual(self.reads({TEXT: call(TEXT, CALLEE) + b"\xb1\x01\x0f\xb7\xc1\x81\xe2\xff\xff\0\0\xc3",
+                                     CALLEE: b"\xc3"}), {"known": ["ch", "dx"]})
+
+    def test_through_return(self):
+        # TEXT: call CALLEE2; mov eax, edx; ret. CALLEE2: call CALLEE; ret, so
+        # CALLEE's edx is what TEXT reads.
+        code = {TEXT: call(TEXT, CALLEE2) + b"\x8b\xc2\xc3", CALLEE2: call(CALLEE2, CALLEE) + b"\xc3",
+                CALLEE: b"\xc3"}
+        self.assertEqual(self.reads(code), {"known": ["edx"]})
+        self.assertEqual(self.readers(), {(TEXT + 5, "use")})
+
+    def test_tail_jump(self):
+        # CALLEE2: jmp CALLEE, so its callers read what CALLEE leaves.
+        code = {TEXT: call(TEXT, CALLEE2) + b"\x8b\xc2\xc3", CALLEE2: jmp(CALLEE2, CALLEE), CALLEE: b"\xc3"}
+        self.assertEqual(self.reads(code), {"known": ["edx"]})
+        self.assertEqual(self.res.tails, {CALLEE: {CALLEE2}})
+
+    def test_through_callee(self):
+        # call CALLEE; call CALLEE2; mov eax, ecx; ret: CALLEE2 (ret) leaves
+        # ecx as CALLEE left it.
+        code = {TEXT: call(TEXT, CALLEE) + call(TEXT + 5, CALLEE2) + b"\x8b\xc1\xc3", CALLEE: b"\xc3",
+                CALLEE2: b"\xc3"}
+        self.assertEqual(self.reads(code), {"known": ["ecx"]})
+        self.assertEqual(self.reads(code, CALLEE2), {"known": ["ecx"]})
+
+    def test_argument(self):
+        # call CALLEE; call CALLEE2; ret, with CALLEE2: mov eax, [ecx]; ret, a
+        # method whose this is whatever CALLEE left in ecx.
+        code = {TEXT: call(TEXT, CALLEE) + call(TEXT + 5, CALLEE2) + b"\xc3", CALLEE: b"\xc3",
+                CALLEE2: b"\x8b\x01\xc3"}
+        self.assertEqual(self.reads(code), {"known": ["ecx"]})
+        self.assertEqual(self.readers(), {(CALLEE2, "use")})
+
+    def test_push(self):
+        # call CALLEE; push ecx; pop eax; ret: ecx only goes on the stack.
+        self.assertEqual(self.reads({TEXT: call(TEXT, CALLEE) + b"\x51\x58\xc3", CALLEE: b"\xc3"}),
+                         {"pushed": ["ecx"]})
+        self.assertEqual(self.readers(), {(TEXT + 5, "push")})
+
+    def test_indirect(self):
+        # call [DATA+0x10]; mov eax, edx; ret, with CALLEE's address at
+        # DATA+0x10: whatever an indirect call may reach is maybe read.
+        code = {TEXT: b"\xff\x15" + struct.pack("<I", DATA + 0x10) + b"\x8b\xc2\xc3", CALLEE: b"\xc3",
+                DATA + 0x10: struct.pack("<I", CALLEE)}
+        self.assertEqual(self.reads(code), {"maybe": ["edx"]})
+        self.assertIn(CALLEE, self.res.indirect)
+        self.assertEqual(registers.levels(self.res.indirect_reads), {"maybe": ["edx"]})
+
+    def test_import(self):
+        # call CALLEE; call [IAT_SLOT]; mov eax, ecx; ret: the import leaves
+        # its own ecx.
+        code = {TEXT: call(TEXT, CALLEE) + b"\xff\x15" + struct.pack("<I", IAT_SLOT) + b"\x8b\xc1\xc3",
+                CALLEE: b"\xc3"}
+        self.assertEqual(self.reads(code), {})
+
+    def test_overwritten_by_callee(self):
+        # call CALLEE; call CALLEE2; mov eax, ecx; ret, with CALLEE2: mov eax,
+        # [ecx]; mov ecx, 5; ret: CALLEE's ecx is CALLEE2's this, and the read
+        # after CALLEE2 is of CALLEE2's own ecx.
+        code = {TEXT: call(TEXT, CALLEE) + call(TEXT + 5, CALLEE2) + b"\x8b\xc1\xc3", CALLEE: b"\xc3",
+                CALLEE2: b"\x8b\x01\xb9\x05\0\0\0\xc3"}
+        self.assertEqual(self.reads(code), {"known": ["ecx"]})
+        self.assertEqual(self.readers(), {(CALLEE2, "use")})
+        self.assertEqual(self.readers(CALLEE2), {(TEXT + 10, "use")})
+
+    def test_idioms(self):
+        # The instructions whose result does not depend on (some of) a
+        # register: what TEXT reads after CALLEE.
+        for code, read in ((b"\x1b\xc0", {}),  # sbb eax, eax
+                           (b"\x83\xc8\xff", {}),  # or eax, -1
+                           (b"\x80\xe4\x0f", {"known": ["ah"]}),  # and ah, 0Fh
+                           (b"\x80\xe4\x00", {}),  # and ah, 0
+                           (b"\xa9\x00\x00\x01\x00", {"known": ["eax[16:31]"]}),  # test eax, 10000h
+                           (b"\xff\x70\x04", {"known": ["eax"]})):  # push [eax+4]: eax is an address
+            with self.subTest(code=code.hex()):
+                self.assertEqual(self.reads({TEXT: call(TEXT, CALLEE) + code + b"\xc3", CALLEE: b"\xc3"}), read)
+
+    def test_rep(self):
+        # call CALLEE; call CALLEE2; mov eax, ecx; ret, with CALLEE2: rep
+        # movsb; ret, which counts with CALLEE's ecx and leaves its own, 0.
+        code = {TEXT: call(TEXT, CALLEE) + call(TEXT + 5, CALLEE2) + b"\x8b\xc1\xc3", CALLEE: b"\xc3",
+                CALLEE2: b"\xf3\xa4\xc3"}
+        self.assertEqual(self.reads(code), {"known": ["ecx"]})
+        self.assertEqual(self.readers(), {(CALLEE2, "use")})
+
+    def test_switch_tail(self):
+        # CALLEE2: jmp [DATA+0x20+eax*4], a table whose entry is CALLEE: a
+        # tail jump, so CALLEE's callers are CALLEE2's.
+        code = {TEXT: call(TEXT, CALLEE2) + b"\x8b\xc2\xc3",
+                CALLEE2: b"\xff\x24\x85" + struct.pack("<I", DATA + 0x20), CALLEE: b"\xc3",
+                DATA + 0x20: struct.pack("<I", CALLEE)}
+        self.assertEqual(self.reads(code)["known"], ["edx"])
+        self.assertEqual(self.res.tails, {CALLEE: {CALLEE2}})
+        self.assertIn((TEXT + 5, "use"), self.readers())
+
+    def test_names(self):
+        for parts, text in ((registers.ALL, ["eax", "ecx", "edx"]), (0o12, ["ah", "cl"]), (0o400, ["edx[16:31]"]),
+                            (0o3, ["ax"]), (0o5, ["al", "eax[16:31]"])):
+            self.assertEqual(registers.names(parts), text)
+            self.assertEqual(registers.parse(text), parts)
 
 
 class Metadata(unittest.TestCase):

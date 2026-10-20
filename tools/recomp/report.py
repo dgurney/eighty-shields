@@ -33,7 +33,7 @@ from dataclasses import dataclass
 
 import iced_x86 as ix
 
-from . import overrides
+from . import overrides, registers
 from .cfg import FUNCINFO_MAGIC, Program, RecompileError
 from .pe import Image
 from .variants import DATA, metadata_for
@@ -221,6 +221,20 @@ def release_report(path: str, toml: str, src: str, table: dict) -> dict:
             frontier.append({"entry": va, "name": ovr[va].name if va in ovr else fn.name, "area": third_party.get(
                 area(va), area(va)), "bytes": size[va], "callees": len(callees), "indirect": indirect(prog, fn)})
     frontier.sort(key=lambda f: (-f["bytes"], f["entry"]))
+    # What holds a hand-written function at its level: its callers' reads of
+    # the scratch registers it leaves (registers.py).
+    regs = registers.analyze(prog, readers=False)
+    held = []
+    for va, ov in sorted(hand.items(), key=lambda kv: kv[1].name):
+        lv = registers.levels(regs.ret[va] & registers.planes(registers.ECX_EDX))
+        if not lv:
+            continue
+        h = {"entry": va, "name": ov.name, "level": ov.level, "returns": ov.returns, **lv}
+        if "known" in lv:
+            readers = regs.trace(va, registers.parse(lv["known"]))
+            h["readers"] = [{"function": f, "at": ip, "how": how, "parts": registers.names(p)}
+                            for (f, ip, how), p in sorted(readers.items())]
+        held.append(h)
     return {
         "release": release,
         "areas": {a: totals[a] for a in ORDER if a in totals},
@@ -229,6 +243,8 @@ def release_report(path: str, toml: str, src: str, table: dict) -> dict:
                    "entries": lib.entries} for lib in libs if lib.issue is not None],
         "leaks": {lib.name: {va: sorted(c) for va, c in sorted(lib.leaks.items())} for lib in libs if lib.leaks},
         "frontier": frontier,
+        "hand_written": len(hand),
+        "registers": held,
     }
 
 
@@ -265,6 +281,23 @@ def text(r: dict, limit: int) -> str:
     for f in fr[:limit]:
         out.append(f"  {f['entry']:08x} {f['bytes']:>6,} bytes  {f['area']:<15} {f['callees']:>3} callees"
                    f"{'  indirect' if f['indirect'] else '':<10}  {f['name']}")
+    regs = r["registers"]
+    known = [h for h in regs if "known" in h]
+    maybe = [h for h in regs if "known" not in h and "maybe" in h]
+    out.append(f"scratch registers: of {r['hand_written']} hand-written functions, the callers of {len(known)} "
+               f"read ecx or edx after they return, those of {len(maybe)} more may (through an indirect call), and "
+               f"those of {len(regs) - len(known) - len(maybe)} more only push them; the known reads, by the "
+               f"instructions that read them in the end:")
+    for h in known:
+        hows: dict[str, int] = {}
+        for rd in h["readers"]:
+            hows[rd["how"]] = hows.get(rd["how"], 0) + 1
+        result = " (edx:eax result)" if h["returns"] == "edx:eax" and \
+            registers.parse(h["known"]) & registers.parse(["edx"]) else ""
+        pointers = hows.pop("indirect", 0)
+        out.append(f"  {h['entry']:08x} {h['name']:<30} {' '.join(h['known'])}{result}: "
+                   + ", ".join(f"{n} {how}" for how, n in sorted(hows.items()))
+                   + (f", and {pointers} calls and functions reached through pointers may" if pointers else ""))
     return "\n".join(out)
 
 

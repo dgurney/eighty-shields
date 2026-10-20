@@ -941,8 +941,65 @@ and the code addresses it takes, and the report counts the functions of it that 
 outside it calls past them: entries that `areas.toml` lacks, or library code that
 they reach only through tables of functions. Both releases' GameSpy has them; GOG's
 entries there are only its start-up, and #87 finds the rest. The golden master's coverage (#74) is to mark which of the
-frontier the sessions run, and #69 and #70 to say what holds each `faithful`
-function there.
+frontier the sessions run, and #70 to say what of each `faithful` function's frame is
+read. What its callers read of its scratch registers the report already lists, from the
+analysis of the next section: for each hand-written function whose callers read ecx or
+edx after it returns, the parts they read and how many instructions read them in the
+end, by how (`--json` has the instructions).
+
+### Callers' reads of scratch registers
+
+MSVC treats eax, ecx and edx as clobbered by a call, so a caller that reads one of them
+after a call, before writing it, reads what the callee left there: its result, or
+whatever its code paths happen to leave, which a hand-written function must leave too
+(`civ3/game/map.cpp` sets ecx and edx as the original's paths do). The recompiler finds
+those reads in the original code of each module (`tools/recomp/registers.py`) and writes
+them next to the generated code, as `build/gen/civ3/civ3_registers.json` (and
+`jgl_registers.json`); it takes about 3 s of the recompile. It is a liveness of the
+three registers in the parts that `lift.py` writes (the low byte, the high byte and the
+upper half), backwards over each function's CFG and across calls:
+
+- an instruction reads and writes what iced-x86 says it does, but for the idioms whose
+  result does not depend on the register (`xor r, r`, `sbb r, r`, `and r, 0`), the
+  parts of a register that `and`, `test` or `or` with an immediate masks off or sets
+  (`and ecx, 0FFFFh` does not read the upper half), and the rep string instructions,
+  which always leave ecx;
+- a `push` of a register is a read of its own kind, as it only puts the value on the
+  stack, where it matters if something reads the slot before writing it: MSVC reserves
+  a local with `push ecx` (#70);
+- a direct call is its callee's summary: the parts the callee reads on entry, and the
+  parts it may leave as it found them (it writes them on no path to a return), through
+  which a read after the call reaches back past it. An import reads and leaves none;
+- a return passes on what the function's callers read after their calls of it, and a
+  tail jump what the jumping function's callers read;
+- an indirect call can reach any function whose address the code takes (a code pointer
+  of the function discovery, the image's entry, an export, or a switch target that is
+  another function's entry). It is not bounded further: the targets may read what any of them reads on
+  entry and leave what any of them leaves, and every one of them has the reads after
+  every indirect call. Those reads are `maybe`, kept apart from the `known` ones.
+
+So the JSON says, for each function that a caller reads a register of or that is
+reachable through a pointer (`indirect`), what its callers read after it returns
+(`known`, `maybe`, `pushed` or `maybe_pushed`, each part under the strongest), and
+which call sites and tail jumps read it; and for each call site with reads, the first
+instructions that read them, how (`use`, `store`, `push`, `call` for a callee's entry,
+`ret` for the caller's callers, `tail`). `registers.Result.trace` follows `ret`, `call`
+and `tail` to the instructions that read the value in the end, which is what the report
+counts. Each module is analysed alone: its indirect calls into another module (the
+exe's of jgl's interfaces, jgl's of the exe's callbacks) and into the HLE's host
+functions, whose ecx and edx are not Windows', count as calls of its own functions whose
+addresses it takes, and what another module's code reads after calling one of its
+functions is not seen.
+
+The reads are the original's, whatever the caller is: a hand-written caller that keeps
+the original's registers passes them on as the original does. They are of three kinds
+(#71): an upper half that a 16-bit load leaves (`mov cx, [esp+4]; add eax, ecx`, in
+Steam's `tile_at`, whose callers call it back to back, so that it reads the upper half
+of the ecx it left itself) and whose result is truncated later; a private convention
+(`_chkstk` keeps ecx, and the methods with large frames that call it keep `this` in
+ecx past it); and a result (edx of the 64-bit helpers). `python -m recomp.tests.unit`
+has the rules on small images, and `python -m recomp.tests.registers` hand-picked
+functions and sites of both releases.
 
 ## Display and presentation
 

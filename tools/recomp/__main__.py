@@ -15,7 +15,7 @@ import os
 import sys
 import time
 
-from . import overrides
+from . import overrides, registers
 from .cfg import Program, RecompileError
 from .emit import emit_module
 from .pe import Image
@@ -55,13 +55,18 @@ def main(argv=None) -> int:
             names = overrides.names(args.overrides, release, img)
             with open(os.path.join(args.out, f"{args.prefix}_names.h"), "w") as f:
                 f.write(overrides.header(names, f"{os.path.basename(args.overrides)}, {release} release"))
+        t2 = time.time()
+        # Which scratch registers callers read after each call, for the
+        # hand-written code (docs/ARCHITECTURE.md).
+        registers.write(os.path.join(args.out, f"{args.prefix}_registers.json"), prog, registers.analyze(prog),
+                        release)
     except RecompileError as e:
         print(f"error: {args.input}: {e}", file=sys.stderr)
         return 1
-    t2 = time.time()
+    t3 = time.time()
     print(f"{args.prefix}: {stats['functions']} functions, {stats['insns']} instructions, "
           f"{stats['overrides']} hand-written, {stats['files']} files, {stats['warnings']} warnings "
-          f"(discovery {t1 - t0:.1f}s, emission {t2 - t1:.1f}s)")
+          f"(discovery {t1 - t0:.1f}s, emission {t2 - t1:.1f}s, registers {t3 - t2:.1f}s)")
     return 0
 
 
