@@ -44,6 +44,12 @@ def _printable(b: bytes) -> bool:
     return all(0x20 <= c < 0x7F for c in b)
 
 
+def _wide_printable(b: bytes) -> bool:
+    """UTF-16 text of printable ASCII, whose pairs of units can look like
+    code addresses: L"me" is 0x0065006D."""
+    return len(b) >= 4 and all(0x20 <= b[k] < 0x7F and not b[k + 1] for k in range(0, len(b) - 1, 2))
+
+
 def _location(i: ix.Instruction, k: int):
     """Operand k as a 32-bit register or a memory operand key, or None."""
     kind = i.op_kind(k)
@@ -684,7 +690,8 @@ class Program:
                         continue
                     # Text ("ORD\0" is 0x0044524f) does not make an entry, but
                     # may still be a pointer, as in a {char name[4]; fn} table.
-                    if _printable(data[max(0, off - 4):off + 3]):
+                    if _printable(data[max(0, off - 4):off + 3]) or (_wide_printable(data[off:off + 4]) and (
+                            _wide_printable(data[max(0, off - 4):off]) or _wide_printable(data[off + 4:off + 8]))):
                         text_like.add(v)
                     else:
                         candidates.add(v)

@@ -672,9 +672,9 @@ game and of a scenario: its constructor and destructor, `set_block`, the
 record's `write` and `read`, `serialize`, which calls them through the
 vtable, the record's size and the error message box. They work on the
 objects through the DataIO view (`civ3/include/civ3/engine/dataio.h`) and
-keep the original's frames, also the error's buffer, which `sprintf` (a
-recompiled function) fills. A record copies as `rep movsd` and `rep movsb`
-do, forwards, which differs from `memmove` only where the destination is
+keep the original's frames, also the error's buffer, which `sprintf`
+fills. A record copies as `rep movsd` and `rep movsb` do, forwards,
+which differs from `memmove` only where the destination is
 above an overlapping source. Their tests give DataIO objects of edge sizes,
 with and without a block, and records of their FOURCC or another, shorter,
 longer and overlapping the block; the tester stubs `sprintf`, whose call the
@@ -698,6 +698,32 @@ originals' frames and registers. Their test is the `overrides` suite's
 heap test (`test = "heap"`): random and made-up sequences of calls over a
 heap of its own, with stubs of the heap's imports, compared after every
 call (`tools/recomp/tests/README.md`).
+
+The C runtime's formatted output and input (`civ3/crt/output.cpp`,
+`input.cpp`, `cvt.cpp`, `ld12.cpp` and `wchar.cpp`, `docs/re/crt.md`,
+"Formatted output and input"): the printf and scanf families, their
+engines `_output` and `_input`, the conversions of doubles to text and
+back, and the 12-byte arithmetic they are made of. MSVC 6 formats
+differently from the hosts' C libraries (three-digit exponents, 17
+significant digits and zeros after them, `1.#INF` and `-1.#IND`, `%p` as
+eight upper-case digits, `_vsnprintf`'s -1 without a terminator), so
+nothing here calls the host's printf, strtod or `std::to_chars`: the digits
+come from `$I10_OUTPUT` (`I10_OUTPUT` in `overrides.toml`) and
+`__strgtold12` with their tables of powers of ten, as in the original. The
+arguments are the guest's va_list, which the engines walk in guest memory.
+The floating-point conversions are reached only through `_cfltcvt_tab`,
+which `_cfltcvt_init` fills, and are called through it with
+`civ3::call_indirect`. Their tests make formats of MSVC 6's syntax with
+arguments to match, and scanf's input, beginning with the formats the game
+passes, and give `_cfltcvt_tab` the copies of the conversions
+(`tools/recomp/tests/README.md`).
+
+GOG's `write_multi_char` shares its code with an entry that the function
+discovery took from a code-pointer scan: two units of the UTF-16 text
+L"hostname" read as 0x0065006D, an address inside it. The scan now takes
+dwords of UTF-16 text next to more of it for text (`cfg.py`, `_wide_printable`),
+as it already did for ASCII text, which drops that entry and two more like
+it (Steam's 0x0065006C, GOG's 0x00620069), none of which anything calls.
 
 ### Typed views of game structures
 

@@ -11,7 +11,7 @@
 #include "civ3/engine/dataio.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(sprintf);
+CIV3_HAND_WRITTEN(sprintf);
 CIV3_HAND_WRITTEN(dataio_fail);
 
 namespace {

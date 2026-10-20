@@ -9,7 +9,7 @@
 
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(_cfltcvt_init);
+CIV3_HAND_WRITTEN(_cfltcvt_init);
 CIV3_HAND_WRITTEN(_control87);
 CIV3_HAND_WRITTEN(_controlfp);
 CIV3_HAND_WRITTEN(_abstract_cw);

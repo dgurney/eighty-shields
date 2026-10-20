@@ -1,4 +1,4 @@
-# The C runtime's character, conversion, sorting, math, file and time functions, and the compiler's helpers
+# The C runtime's character, conversion, sorting, math, file, time and formatting functions, and the compiler's helpers
 
 Civ3Conquests.exe links MSVC 6's multithreaded C runtime statically. This
 covers the functions hand-written in `civ3/crt/ctype.cpp`, `convert.cpp`,
@@ -16,10 +16,12 @@ end: `exit`, the atexit table and the runtime errors (`onexit.cpp`,
 `exit.cpp`, `message.cpp` and `signal.cpp`, issue #41); and the code
 pages, the wrappers of Windows' national language support and the
 environment setters (`mbctype.cpp`, `nls.cpp` and `environ.cpp`, issue
-#46); and the heap (`heap.cpp`, issue #38). Everything is read from the
-code of both releases; the two have the same code for all of them
-(`recomp.match`), at other addresses, but for `cvtdate` and the heap
-(below).
+#46); the heap (`heap.cpp`, issue #38); and the formatted output and
+input, the printf and scanf families with the conversions of doubles to
+text and back (`output.cpp`, `input.cpp`, `cvt.cpp`, `ld12.cpp` and
+`wchar.cpp`, issue #36). Everything is read from the code of both
+releases; the two have the same code for all of them (`recomp.match`), at
+other addresses, but for `cvtdate` and the heap (below).
 
 ## Addresses
 
@@ -1193,3 +1195,220 @@ size slot, GOG's `calloc` the product and the rounded size in its size
 slot; and they clamp a list's index with `push 3Fh; pop r`, which leaves
 0x3f below esp. eax at each import call is what the original has there
 (the stubs of the tester push it).
+
+## Formatted output and input
+
+The printf and scanf families (`output.cpp`, `input.cpp`), the conversions
+of doubles to text and back that they reach (`cvt.cpp`), the 12-byte
+arithmetic those are made of (`ld12.cpp`) and the wide character
+conversions (`wchar.cpp`), issue #36: MSVC 6's `output.c`, `input.c`,
+`cvt.c`, `fltout.c`, `intrncvt.c`, `strgtold.c`, `mantold.c`, `tenpow.c`,
+`x10fout.c`, `wctomb.c` and `mbtowc.c`. The code is the same in both
+releases (`recomp.match` pairs every function "same", but `_output`, below).
+
+| Function | Steam | GOG |
+|---|---|---|
+| `sprintf`, `vsprintf`, `_vsnprintf` | 0x00668d51, 0x0066ad6a, 0x0066a712 | 0x0064a531, 0x0064c69a, 0x0064c042 |
+| `fprintf`, `printf` | 0x006698fc, 0x00669cb3 | 0x0064b0dc, 0x0064b8b3 |
+| `_output` | 0x0066dc52 | 0x0064f8f6 |
+| `write_char`, `write_multi_char`, `write_string` | 0x0066e393, 0x0066e3c8, 0x0066e3f9 | 0x00650037, 0x0065006c, 0x0065009d |
+| `get_int_arg`, `get_int64_arg`, `get_short_arg` | 0x0066e431, 0x0066e43e, 0x0066e44e | 0x006500d5, 0x006500e2, 0x006500f2 |
+| `sscanf`, `fscanf`, `_input` | 0x006695fc, 0x0066a5ab, 0x0066e763 | 0x0064addc, 0x0064bedb, 0x00650627 |
+| `_hextodec`, `_inc`, `_un_inc`, `_whiteout` | 0x0066f188, 0x0066f1bf, 0x0066f1d9, 0x0066f1f0 | 0x0065104c, 0x00651083, 0x0065109d, 0x006510b4 |
+| `_cfltcvt_init`, `_fptrap` | 0x006687de, 0x00672786 | 0x00649e86, 0x006546d8 |
+| `_cfltcvt`, `_cftoe`, `_cftof`, `_cftog` | 0x0066ce4a, 0x0066cb98, 0x0066ccbb, 0x0066cdb7 | 0x0064e1da, 0x0064df28, 0x0064e04b, 0x0064e147 |
+| `_cftoe2`, `_cftof2`, `_shift`, `_fptostr` | 0x0066cbf9, 0x0066cd10, 0x0066ce9b, 0x006725fd | 0x0064df89, 0x0064e0a0, 0x0064e22b, 0x006544ea |
+| `_forcdecpt`, `_cropzeros`, `_positive`, `_fassign` | 0x0066ca9a, 0x0066caf4, 0x0066cb42, 0x0066cb5a | 0x0064de2a, 0x0064de84, 0x0064ded2, 0x0064deea |
+| `_fltout2`, `__dtold`, `$I10_OUTPUT` | 0x00672674, 0x006726d0, 0x00673c1e | 0x00654561, 0x006545bd, 0x00655a9e |
+| `atof`, `_fltin2`, `__strgtold12` | 0x006695a5, 0x0066e6e4, 0x006728fa | 0x0064ad85, 0x006505a8, 0x0065484a |
+| `_atodbl`, `_atoflt`, `_ld12tod`, `_ld12tof`, `_ld12cvt` | 0x006725a3, 0x006725d0, 0x00672577, 0x0067258d, 0x0067240b | 0x00654490, 0x006544bd, 0x00654464, 0x0065447a, 0x006542f8 |
+| `_ZeroTail`, `_IncMan`, `_RoundMan`, `_CopyMan` | 0x00672211, 0x0067225a, 0x006722b0, 0x0067233c | 0x006540fe, 0x00654147, 0x0065419d, 0x00654229 |
+| `_FillZeroMan`, `_IsZeroMan`, `_ShrMan` | 0x00672357, 0x00672363, 0x0067237e | 0x00654244, 0x00654250, 0x0065426b |
+| `__addl`, `___add_12`, `___shl_12`, `___shr_12` | 0x00673a7d, 0x00673a9e, 0x00673afc, 0x00673b2a | 0x006558fd, 0x0065591e, 0x0065597c, 0x006559aa |
+| `___mtold12`, `___ld12mul`, `___multtenpow12` | 0x00673b57, 0x00673eb1, 0x006740d1 | 0x006559d7, 0x00655d31, 0x00655f51 |
+| `wctomb` / `_wctomb_lk`, `mbtowc` / `_mbtowc_lk` | 0x006727fc / 0x00672855, 0x00672dcb / 0x00672e28 | 0x0065474e / 0x006547a7, 0x00654d1b / 0x00654d78 |
+
+| Global | Steam | GOG |
+|---|---|---|
+| `_cfltcvt_tab` (6 entries) | 0x00756f38 | 0x0073ab98 |
+| `__decimal_point` ("."), `__mb_cur_max` (1) | 0x00756f10, 0x00756f0c | 0x0073ab60, 0x0073ab5c |
+| `__lookuptable` (printf's classes and states, ' ' to 'x') | 0x00690430 | 0x00672ef8 |
+| `__nullstring`, `__wnullstring` ("(null)", L"(null)") | 0x00757018, 0x0075701c | 0x0073cca0, 0x0073cca4 |
+| scanf's `cbrackset` ("]") and `sbrackset` (" \t-\r]") | 0x00757134, 0x0075712c | 0x0073cdc8, 0x0073cdc0 |
+| `_pow10pos`, `_pow10neg` (29 `_LDBL12`s each) | 0x00757b00, 0x00757c60 | 0x0073d760, 0x0073d8c0 |
+| `_IeeeDbl`, `_IeeeFlt` | 0x00757868, 0x00757880 | 0x0073d4d0, 0x0073d4e8 |
+| "1#QNAN", "1#INF", "1#IND", "1#SNAN", "e+000" | 0x00690934, 0x0069093c, 0x00690944, 0x0069094c, 0x00690428 | 0x006733c8, 0x006733d0, 0x006733d8, 0x006733e0, 0x00672ea8 |
+| `__setlc_active`, `__unguarded_readlc_active` | 0x00cf3124, 0x00cf3128 | 0x00cd0ac4, 0x00cd0ac8 |
+
+### What the game formats
+
+The format strings the game passes, from the literals its calls push (the
+printf functions' and the game's own wrappers of `vsprintf` and
+`_vsnprintf`: the text of a message, a debug log, GOG's GameSpy chat) and
+the labels of its text files that it formats with:
+
+- `sprintf` has 112 direct calls in Steam's code, the wrappers 79 more.
+  Nearly all format `%d` (156 of the conversions) and `%s` (155), with
+  `%c`, `%02d`, `%03d` (GOG), `%x` and `%02x` (GOG), `%lu`, `%ld`,
+  `%08lx`, `%I64u` (the Steam lobby's id), `%%` and `%5.1f`, the only
+  floating point (the score's graph). `labels.txt` holds formats with
+  `%s` and `%d`, and texts with a lone `%` before a space or a letter
+  ("30-50% of surface", "% of world population:"), which the game only
+  prints.
+- `sscanf` has three calls in Steam (" = %d" and "%d\n" twice) and five in
+  GOG (with "%x" twice and "HTTP/%d.%d %d %n", GameSpy's), `fscanf` one
+  ("%s %d %d %d %d %d\n"), `atof` one, `printf` two and `fprintf` two
+  (debug output, of "%s %d %d %d %d %d\n" and a copy of a `sprintf`'s
+  text).
+
+The tests go through these, then the rest of the syntax.
+
+### printf
+
+`_output(stream, format, argptr)` is MSVC 6's state machine: each
+character's class (`__lookuptable`'s low nibble for ' ' to 'x', else 0)
+and the state pick the next state (the high nibble of the entry at class
+* 8 + state): normal, percent, flag (`-+ #0`), width (digits or `*`, a
+negative `*` width setting `-`), dot, precision (digits or `*`, a
+negative `*` precision being none), size (`h`, `l`, `w`, `I64`; a lone `I`
+is an ordinary character again) and type. The conversions are those of
+MSVC 6: `c`, `C`, `d`, `i`, `o`, `u`, `x`, `X`, `p` (`%08X`), `e`, `E`, `f`,
+`g`, `G`, `n` (no output; a short with `h`), `s` and `S` (a null pointer
+prints "(null)"), `Z` (a counted string). Any other character after the
+flags and sizes writes the previous conversion's text again (`textlen` and
+`text` are not reset), a quirk of MSVC 6's. Integers are converted by the C
+runtime's 64-bit division, `_aullrem` and `_aulldiv`, into the end of a
+512-byte buffer in the frame; a precision drops the `0` flag; `#` prefixes
+`0x`/`0X` to hex (not to 0) and forces a leading 0 to octal. Wide strings
+and characters go through `wctomb`, and the output ends at the first wide
+character it cannot convert; `%C` of one prints nothing. A failed write
+makes the count -1, which ends the loop at the next character.
+
+Floating point goes through `_cfltcvt_tab`, which `_fpmath` fills with
+`_cfltcvt_init` at startup (until then it holds `_fptrap`, runtime error 2):
+`_cfltcvt(&value, buffer, format, precision, caps)` (the precision 6 when
+none is given, 1 for `%g` with a precision of 0), then `_forcdecpt` for `#` with a
+precision of 0 and `_cropzeros` for `%g` without `#`. A leading '-' in the
+text becomes the sign. The digits are always 17 significant ones from
+`_fltout2`: `__dtold` makes the double an LDOUBLE and `$I10_OUTPUT`
+produces its decimal digits, 17 rounded half up by the 18th, and `_fptostr`
+takes as many as the conversion wants, zeros beyond them, rounding half
+up again. So MSVC 6 writes `1.000000e+005` (the exponent has at least three
+digits, `_cftoe2`'s "e+000" with the digits added in), zeros where a
+correctly rounded conversion would go on (`%.20f` of 0.1 is
+`0.10000000000000001000`), and for infinities and NaNs the mantissa
+`$I10_OUTPUT` names: `1#INF`, `1#IND` (the negative quiet NaN with no
+payload, the x87's indefinite), `1#QNAN` and `1#SNAN`, as `1.#INF00`,
+`-1.#IND00`, `1.#QNAN0` and the like after the point is put in. `%g` uses
+e style for exponents below -4 or from the precision on; a rounding that
+carries into a new digit drops the last one. `_positive` is in the table
+but nothing calls it.
+
+`$I10_OUTPUT(ld, ndigits, flags, fos)` estimates the decimal exponent from
+the binary one (by log10(2) in 16.16 fixed point, from the exponent and the
+mantissa's top byte), scales the number by the power of ten from the tables
+(`___multtenpow12`, one table entry per octal digit of the power, each a
+`___ld12mul`), by 0.1 once more if it is 1 or more, and makes each digit by
+multiplying the fraction by 10 (`___shl_12` twice, `___add_12`,
+`___shl_12`) and taking the byte above it. `___ld12mul` multiplies the
+mantissas in 16-bit pieces into 96 bits, normalises, denormalises with a
+sticky bit, and rounds to nearest even at bit 16. It gives up to 21 digits
+(17 for printf), plus one it rounds with.
+
+The string functions write through a FILE on their stack (`_IOWRT |
+_IOSTRG`, `_cnt` 0x7FFFFFFF or `_vsnprintf`'s count), and put the
+terminator in unless `_cnt` has run out, when `_flsbuf` of a string fails:
+`_vsnprintf` then returns -1 and leaves the buffer without a terminator.
+`fprintf` and `printf` take the stream's lock (`_lock_file`, or
+`_lock_file2(1, stdout)`) and lend stdout and stderr a buffer for the call
+(`_stbuf`, `_ftbuf`); their arguments stay on the stack until the end. The
+engine reads the arguments from the guest's va_list, a double as two
+dwords copied through ecx and eax (not the x87: a signalling NaN keeps its
+bits until `_cftoe` and the others load it).
+
+#### The releases' `_output`
+
+`recomp.match` pairs `_output` "changed" with 99.8% of its instructions
+aligned. Its code is the same in both releases: every instruction and every
+jump and switch-table target lies at the same offset, and the tables it
+reads hold the same bytes. The difference `recomp.match` sees is the operand
+of `mov al, [eax+table-0x20]`, the character class lookup indexed from
+' ': the address 0x20 before `__lookuptable` falls inside a string,
+"rePresent" (of IsProcessorFeaturePresent) in Steam's and "LECT" in GOG's,
+which its normalisation compares as text. No result depends on it.
+
+### scanf
+
+`_input(stream, format, arglist)` reads characters with `_inc` (the
+stream's next byte, `_filbuf` when the buffer is empty) and pushes back
+with `_un_inc` (`_ungetc_lk`, but for EOF), counting both in `charcount`
+for `%n`. White space in the format skips any white space in the input
+(`_whiteout`, by `isspace`); another character must match the input's (both
+bytes of a lead byte's); `%` starts a conversion: `*`, a width, the sizes
+`h`, `l` (and `L`, a long double read as a double), `w`, `I64`, `N`, `F`,
+then the type, any character of which other than the conversions is matched
+as itself, giving back the pointer it took. A width of 0 ends the scan. The
+conversions skip white space first but `%c`, `%[` and `%n`:
+
+- `%d`, `%i` (0x and 0 prefixes), `%o`, `%u`, `%x`, `%X` and `%p` read
+  digits into 32 bits, with I64 into 64 (`_allmul`, `_allshl`; I64's `%p`
+  reads decimal), wrapping without a range check, a `-` negating, and store
+  a short with `h`;
+- `%e`, `%f`, `%g` collect at most 349 characters of a number into a buffer
+  in the frame (sign, digits, the decimal point and digits, and an exponent
+  after `e` or `E` only when digits came before) and `_fassign` converts
+  it: `_atodbl` for `l`, `L` and `h`, `_atoflt` without a size;
+- `%c` (one character by default), `%s` (until white space: the scan set
+  " \t-\r]", that is everything but space and tab to CR, inverted) and
+  `%[...]` (with `^`, ranges either way round, and a `]` first) fill a
+  32-byte bitmap in the frame and read while the character's bit, xored
+  with the inversion, is set; with `l` or `w` (`%C`, `%S`) each character
+  becomes a wide one through `mbtowc`. Only strings get a terminator.
+
+It returns the fields assigned, or EOF when the input ended before any
+conversion or match. `sscanf` reads a string through a FILE on its stack
+(`_IOREAD | _IOSTRG`, `_cnt` its `strlen`), `fscanf` the stream under its
+lock.
+
+`__strgtold12(&ld12, &end, str, mult12, scale, decpt, implicit_E)`, under
+`atof` (through `_fltin2`), `_atodbl` and `_atoflt`, is a state machine
+over white space (space, tab, LF and CR only), a sign, digits, the decimal
+point and an exponent after `e`, `E`, `d` or `D` (or with implicit_E after a
+sign alone). It keeps 25 significant digits; with more, MSVC 6 drops the
+25th and rounds the 24th up by one if it is 5 or more. The exponent
+saturates at 5201, and beyond +-5200 in all the result overflows or
+underflows. `___mtold12` makes the digits a 96-bit integer, and
+`___multtenpow12` scales it. `_ld12tod` and `_ld12tof` round that to a
+double or a float (`_ld12cvt` with `_IeeeDbl` or `_IeeeFlt`): `_RoundMan`
+cuts the mantissa at the format's precision and rounds up only when the
+first bit cut is set and so is another after it (a tie is cut), and
+denormals are rounded again after `_ShrMan`.
+
+### Wide characters
+
+In the C locale `wctomb` makes a wide character up to 0xFF its byte and any
+other EILSEQ (-1), and `mbtowc` makes a byte its wide character, 0 for a
+null one. Both take the locale's read lock around their `_lk` function:
+`InterlockedIncrement` of `__unguarded_readlc_active`, and while
+`__setlc_active` is set (never: `setlocale` is not linked), the locale lock
+(`_lock(0x13)`) instead; the hand-written functions keep both paths.
+
+### Frames and registers
+
+These functions keep their frames and registers (`frame = true`), as the
+game's callers find them on the stack afterwards: `_output`'s 0x248 bytes
+(the 512-byte buffer, the double, the radix of `_aullrem` and the
+conversion's state), `_input`'s 0x1C4 (the number's text and the scan set),
+the callees' frames below them, and the argument slots the originals use as
+variables: `$I10_OUTPUT` its digit count and pointer and a copy of the
+number in the slots of its arguments, `___mtold12` its counter in the
+slot of its result, `___ld12mul` the exponent sum and a counter, `_RoundMan`
+a pointer, `_ld12cvt` the sign, `__dtold` the sign, `__strgtold12` the place
+to go back to, `_fptostr` its counter, `_fassign` a float. The code follows
+the originals' instructions, with the registers they keep their variables
+in, and the pushes they leave below esp: `push 1; pop eax`, a callee's
+arguments popped only after the next call (`_input`'s white space, the
+digits' `_aullrem` and `_aulldiv`), and `printf`'s and `fscanf`'s arguments
+left on the stack under the next call's. The double `_cftoe`, `_cftof` and
+`_cftog` pass on passes through the x87 model (`fld`, `fstp`), and so does
+the one `_fltin2` stores, as in the original.

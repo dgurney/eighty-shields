@@ -200,12 +200,23 @@ order and register arguments as "<register>=<kind>":
 - the time functions' (time_value, time_numeric): time-year, tm-year,
   time-month, time-day, dst-flag, time-offset and filetime-value, numbers
   around their limits; tm, a struct tm; environ, an environment table; and
-  as globals transition, tzinfo, last-tz, tzname and systemtime.
+  as globals transition, tzinfo, last-tz, tzname and systemtime;
+- the formatted output's and input's (formats.py): printf-format,
+  printf-varargs (the arguments on the stack), printf-va-list (a va_list
+  of them) and printf-count (_vsnprintf's count, around the output's
+  length), and scanf-format, scanf-varargs, scanf-va-list, scanf-input
+  (the text) and scanf-stream (a string stream over it), which share one
+  format per state with its arguments, input and targets; the values of
+  the conversions: double-pointer, ldouble (an 80-bit value on the stack),
+  ld12, man12 (a 96-bit mantissa), mantissa-digits, fp-format (_IeeeDbl's
+  or _IeeeFlt's descriptor), float-text, cvt-digits, cvt-text, strflt and
+  va-pointer; and the numbers write-count, cvt-format, cvt-precision,
+  digits-wanted, pow10, digit-count, mantissa-bit, scale and wide-char.
 
 An entry's `globals` sets named globals ([globals] in overrides.toml) the
 same way, to a value of a kind, in every state, in the order it lists them,
 and a dword in one as `<global>+<offset>`; its `thread` sets fields of the
-thread's data block (below) by byte offset. Globals have seven
+thread's data block (below) by byte offset. Globals have eight
 kinds of their own:
 
 - table:<n>:<kind>: n entries of a one-dword kind, each of them null half
@@ -227,7 +238,10 @@ kinds of their own:
 - xcpt-actions: the global is an action table like xcpt-table's;
 - stdio-world: nothing of its own, but the state gets the stdio world,
   which writes the handle table's and the streams' globals (for functions
-  that take none of the world's kinds).
+  that take none of the world's kinds);
+- cfltcvt-table: printf's and scanf's table of conversions, of the copies
+  of the functions _cfltcvt_init puts there (CFLTCVT_TABLE), which the
+  test copies for it.
 
 The first states go through each argument's edge cases: strings and
 buffers start at every alignment, strings end at every alignment, half of
@@ -291,7 +305,7 @@ import iced_x86 as ix
 
 from .. import overrides as overrides_toml
 from . import templates as T
-from . import dcl, files, flc, heap
+from . import dcl, files, flc, formats, heap
 from . import text as text_files
 from .assumptions import Checker
 from .gen_forms import game_programs, game_release
@@ -448,6 +462,8 @@ NUMERIC |= TIME_NUMERIC
 # GB18030), whose lead bytes it asks GetCPInfo for.
 CODE_PAGE_EDGES = [M32 - 1, M32 - 2, M32 - 3, 0, 932, 936, 949, 950, 1361, 1252, 437, 65001, 20932, 54936]
 NUMERIC["code-page"] = CODE_PAGE_EDGES
+# The formatted output's and input's numbers (formats.py).
+NUMERIC |= formats.NUMERIC
 # The code pages GetACP and GetOEMCP report (code_pages()): Windows' own, and
 # then any of CODE_PAGE_EDGES but the pseudo ones.
 SYSTEM_CODE_PAGES = [1252, 437, 932, 936, 949, 950, 1361, 65001, 20932, 54936, 0]
@@ -486,7 +502,10 @@ EDGES = {"string": 32, "similar-string": 16, "substring": 32, "string-or-null": 
 FUNCTION_TABLE_EDGES = [0, 1, 2, 3, 8, 33]
 ONEXIT_EDGES = [0, 1, 2, 31, 32, 33, 40]
 FUNCTIONS = (("cdecl0", None), ("cdecl1", None), ("cdecl2", None))
-EDGES |= {"function-table": len(FUNCTION_TABLE_EDGES), "onexit": len(ONEXIT_EDGES) + 1}
+EDGES |= {"function-table": len(FUNCTION_TABLE_EDGES), "onexit": len(ONEXIT_EDGES) + 1} | formats.KINDS
+# The functions that _cfltcvt_init puts in printf's and scanf's table of
+# conversions (_cfltcvt_tab), whose copies the cfltcvt-table kind gives it.
+CFLTCVT_TABLE = ("_cfltcvt", "_cropzeros", "_fassign", "_forcdecpt", "_positive", "_cfltcvt")
 # The exception codes of the C runtime's action table (_XcptActTab): access
 # violation, illegal and privileged instruction, then the floating-point
 # ones from STATUS_FLOAT_DENORMAL_OPERAND to STATUS_FLOAT_UNDERFLOW.
@@ -824,6 +843,11 @@ IMPORT_STUBS = {
     # A module handle or none (0).
     "LoadLibraryA": Guest(1, RESULT + ("ret 4",)),
     "DeleteCriticalSection": Guest(1, RESULT + ("ret 4",)),
+    # The count after the change (wctomb's and mbtowc's locale read lock).
+    "InterlockedIncrement": Guest(1, ("mov ecx, dword ptr [esp+4]", "mov eax, 1", "lock xadd dword ptr [ecx], eax",
+                                      "inc eax", "ret 4")),
+    "InterlockedDecrement": Guest(1, ("mov ecx, dword ptr [esp+4]", "mov eax, -1", "lock xadd dword ptr [ecx], eax",
+                                      "dec eax", "ret 4")),
     # The code pages and the national language support (code_pages(),
     # cp_info(), nls_copy(), string_type(), compare_string()).
     "GetACP": Guest(0, (f"mov eax, dword ptr [{ACP:#x}]", "ret")),
@@ -1111,7 +1135,7 @@ def parse_kind(text: str) -> Kind:
         if not 1 <= k.n <= TABLE_MAX or k.entry.base not in DWORD_KINDS:
             raise ValueError(text)
         return k
-    if base == "stdio-world" and not param:
+    if base in ("stdio-world", "cfltcvt-table") and not param:
         return Kind(text, base)
     if base == "image":
         if not param:
@@ -1156,7 +1180,7 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
             raise ValueError(f"{path}: [{ov.name}] has a kind {text!r} the tester does not know") from None
         # Tables and the image's data are globals' own; thread fields are
         # dwords.
-        if (k.base in ("table", "image", "xcpt-actions", "stdio-world", "onexit") or
+        if (k.base in ("table", "image", "xcpt-actions", "stdio-world", "onexit", "cfltcvt-table") or
                 k.base in TIME_GLOBALS - {"environ"}) and not isinstance(where, int):
             raise ValueError(f"{path}: [{ov.name}] has the kind {text!r}, which only a global can have")
         if isinstance(where, tuple):
@@ -1369,6 +1393,8 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return file_numeric(rng, k.base)
     if k.base in TIME_NUMERIC:
         return time_numeric(rng, k.base)
+    if k.base in formats.NUMERIC:
+        return formats.numeric(rng, k.base)
     if k.base in ("double", "double-bits"):
         r = rng.random()
         if r < 0.15:
@@ -1861,6 +1887,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             elif k.base == "xcpt-actions":
                 t = xcpt_table(rng, guests)
                 vals[j] = [int.from_bytes(t[o:o + 4], "little") for o in range(0, len(t), 4)]
+            elif k.base in formats.KINDS:
+                vals[j] = formats.value(rng, lay, st, k.base, index if edge else None, ctx)
+            elif k.base == "cfltcvt-table":
+                vals[j] = [guests[f"copy:{n}"].entry for n in CFLTCVT_TABLE]
             elif k.base in DWORD_KINDS:
                 # The edge states call a callback with each first result,
                 # then pass null.
@@ -2812,6 +2842,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     recompiled = {va: ov for t in (game, test_only) for va, ov in t.items() if ov.recompiled}
     by_entry = {va: ov for t in (game, test_only) for va, ov in t.items()}
     noreturn = {va for va, ov in by_entry.items() if ov.noreturn}
+    by_name = {ov.name: va for va, ov in game.items() if not ov.recompiled}
     gnames = game_names(release, img)
     # The flc test's world stubs operator new and delete, whose stubs keep
     # O_<entry>: where another test copies one of them as a root (the heap
@@ -2903,7 +2934,11 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                          for va, ov in sorted(t.items())
                          if not ov.recompiled and not ov.test and (names is None or ov.name in names)]:
         args_ = parse_args(ov, path, globals_at)
-        closure, copied, infos, imports, stub_of = prepare([va], ov)
+        # printf's and scanf's table of conversions holds the copies of
+        # the functions it lists (cfltcvt-table), which the code reaches
+        # only through it.
+        table = [by_name[n] for n in CFLTCVT_TABLE] if any(k.base == "cfltcvt-table" for _, k in args_) else []
+        closure, copied, infos, imports, stub_of = prepare([va] + [f for f in dict.fromkeys(table) if f != va], ov)
         stubs_ = import_stubs(ov, globals_at)
         callbacks = {g: guest(f"C_{g}", CALLBACKS[g])
                      for g in sorted({g for _, k in args_ for g in k.callbacks()}
@@ -2971,7 +3006,9 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         recorded = bool(stub_of or callbacks or stubbed)
         process = frozenset(part for part, users in PROCESS.items() if users & set(stub_of)) | \
             ({"files"} if any(k.base in WORLD_KINDS or k.base == "stdio-world" for _, k in args_) else set())
-        args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks, process=process,
+        copied_guests = {f"copy:{n}": copies[f] for n, f in zip(CFLTCVT_TABLE, table)}
+        args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks | copied_guests,
+                                     process=process,
                                      places=globals_at)
         # The hand-written function's test calls a copy of its own, whose
         # entry the lifted side replaces with the hand-written function.

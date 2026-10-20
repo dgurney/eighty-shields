@@ -1142,6 +1142,27 @@ CIV3_THISCALL(map_in_bounds, 2) {
     ("atol", "saturates on overflow", planted_crt(
         "convert.cpp", ("total = total * 10 + ch - '0';",
                         "total = total > 214748364 ? 0x7FFFFFFF : total * 10 + ch - '0';", 1))),
+    ("_cftoe2", "drops the hundreds of an exponent", planted_crt(
+        "cvt.cpp", ("if (s32(c.ebx) >= 100) {", "if (s32(c.ebx) >= 1000) {", 1))),
+    ("_fptostr", "rounds a 5 down", planted_crt("cvt.cpp", (">= '5'", "> '5'", 1))),
+    ("_cfltcvt_init", "leaves _cropzeros out of the table", planted_crt(
+        "cvt.cpp", ("\twr32(c, tab + 4, civ3::entries::_cropzeros);\n", "", 1))),
+    ("_output", "keeps the 0 flag of an integer with a precision", planted_crt(
+        "output.cpp", ("wr32(c, flags, rd32(c, flags) & ~fl_leadzero);", "", 1))),
+    ("_vsnprintf", "terminates a full buffer", planted_crt(
+        "output.cpp", ("\t\tc.ecx = rd32(c, c.esp - 4);\n\t}\n\tc.eax = c.esi;",
+                       "\t\tc.ecx = rd32(c, c.esp - 4);\n\t\twr8(c, rd32(c, file + f_ptr), 0);\n\t}\n\tc.eax = c.esi;",
+                       1))),
+    ("I10_OUTPUT", "makes 22 digits", planted_crt(
+        "ld12.cpp", ("if (s32(c.edi) > 21) c.edi = push_pop(c, 21);", "if (s32(c.edi) > 22) c.edi = push_pop(c, 22);",
+                     1))),
+    ("__strgtold12", "keeps 26 digits", planted_crt("ld12.cpp", ("if (rd32(c, manlen) < 25) {",
+                                                                 "if (rd32(c, manlen) < 26) {", 2))),
+    ("_RoundMan", "rounds a tie up", planted_crt("ld12.cpp", ("\t\tif (!zero) {", "\t\tif (zero || !zero) {", 1))),
+    ("_input", "reads %d's first character without skipping white space", planted_crt(
+        "input.cpp", ("if (c.esi == 'c' || c.esi == '{') {", "if (c.esi == 'c' || c.esi == '{' || c.esi == 'd') {",
+                      1))),
+    ("wctomb", "takes 0x100 for a byte", planted_crt("wchar.cpp", ("<= 0xFF", "<= 0x100", 1))),
 ]
 
 

@@ -272,6 +272,41 @@ comparestring_scopetable = { steam = 0x00690a78, gog = 0x00673510, size = 0xc }
 # change (civ3/crt/environ.cpp).
 __initenv = { steam = 0x00cf1a2c, gog = 0x00ccf3c8 }
 
+# The formatted output's and input's (civ3/crt/output.cpp, input.cpp,
+# cvt.cpp, ld12.cpp and wchar.cpp): the table of the floating-point
+# conversions that _cfltcvt_init fills (_cfltcvt, _cropzeros, _fassign,
+# _forcdecpt, _positive, _cldcvt), the decimal point (".", which only
+# setlocale changes) and the largest multibyte character (1);
+# printf's character classes and states (__lookuptable, from ' ' to 'x'),
+# what %s and %S print for a null pointer (the pointers, and the strings,
+# "(null)" and L"(null)"), and scanf's scan sets of %c and %s ("]" and
+# " \t-\r]"); the powers of ten, positive and negative (29 _LDBL12s each),
+# the IEEE formats' descriptors {largest exponent, smallest, precision,
+# exponent bits, total bits, bias}, the names of the infinities and NaNs
+# and %e's exponent; and the locale's read lock: whether setlocale is
+# running, and the readers' count.
+_cfltcvt_tab = { steam = 0x00756f38, gog = 0x0073ab98, size = 0x18 }
+__decimal_point = { steam = 0x00756f10, gog = 0x0073ab60 }
+__mb_cur_max = { steam = 0x00756f0c, gog = 0x0073ab5c }
+__lookuptable = { steam = 0x00690430, gog = 0x00672ef8, size = 0x59 }
+__nullstring = { steam = 0x00757018, gog = 0x0073cca0 }
+__wnullstring = { steam = 0x0075701c, gog = 0x0073cca4 }
+str_null = { steam = 0x0069049c, gog = 0x00672f64, size = 7 }
+str_wnull = { steam = 0x0069048c, gog = 0x00672f54, size = 14 }
+cbrackset = { steam = 0x00757134, gog = 0x0073cdc8, size = 2 }
+sbrackset = { steam = 0x0075712c, gog = 0x0073cdc0, size = 7 }
+_pow10pos = { steam = 0x00757b00, gog = 0x0073d760, size = 0x15c }
+_pow10neg = { steam = 0x00757c60, gog = 0x0073d8c0, size = 0x15c }
+_IeeeDbl = { steam = 0x00757868, gog = 0x0073d4d0, size = 0x18 }
+_IeeeFlt = { steam = 0x00757880, gog = 0x0073d4e8, size = 0x18 }
+str_qnan = { steam = 0x00690934, gog = 0x006733c8, size = 7 }
+str_inf = { steam = 0x0069093c, gog = 0x006733d0, size = 6 }
+str_ind = { steam = 0x00690944, gog = 0x006733d8, size = 6 }
+str_snan = { steam = 0x0069094c, gog = 0x006733e0, size = 7 }
+str_e000 = { steam = 0x00690428, gog = 0x00672ea8, size = 6 }
+__setlc_active = { steam = 0x00cf3124, gog = 0x00cd0ac4 }
+__unguarded_readlc_active = { steam = 0x00cf3128, gog = 0x00cd0ac8 }
+
 # PKWARE's Data Compression Library's tables (civ3/dcl/dcl.cpp,
 # docs/re/dcl.md): the CRC-32 table, and implode's and explode's copies of
 # the codes: the distances' high bits (their codes' lengths and the codes),
@@ -428,7 +463,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "GetCPInfo", "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "CompareStringA",
             "CompareStringW", "MultiByteToWideChar", "SetEnvironmentVariableA", "OutputDebugStringA",
             "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize", "VirtualAlloc",
-            "VirtualFree",
+            "VirtualFree", "InterlockedIncrement", "InterlockedDecrement",
             "CreateFileMappingA", "MapViewOfFile", "UnmapViewOfFile"]
 user32 = ["MessageBoxA"]
 winmm = ["mmioStringToFOURCCA"]
@@ -2127,6 +2162,434 @@ args = ["path", "fopen-mode", "shflag", "stream"]
 globals = { _cflush = "int32", _commode = "int32" }
 frame = true
 
+# The C runtime's formatted output and input (civ3/crt/output.cpp,
+# input.cpp, cvt.cpp, ld12.cpp and wchar.cpp, docs/re/crt.md, "Formatted
+# output and input"): the printf and scanf families and their engines, the
+# conversions of doubles to text and back with the 12-byte arithmetic they
+# use, and the wide character conversions. The tester makes formats of
+# MSVC 6's syntax with arguments and input to match (the printf- and
+# scanf- kinds), and gives _cfltcvt_tab the copies of the conversions.
+
+[sprintf]
+steam = 0x00668d51
+gog = 0x0064a531
+args = ["buffer:0x400", "printf-format", "printf-varargs"]
+globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+frame = true
+
+[vsprintf]
+steam = 0x0066ad6a
+gog = 0x0064c69a
+args = ["buffer:0x400", "printf-format", "printf-va-list"]
+globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+frame = true
+
+[_vsnprintf]
+steam = 0x0066a712
+gog = 0x0064c042
+args = ["buffer:0x400", "printf-count", "printf-format", "printf-va-list"]
+globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+frame = true
+
+[fprintf]
+steam = 0x006698fc
+gog = 0x0064b0dc
+args = ["stream", "printf-format", "printf-varargs"]
+globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image", _cflush = "int32", __badioinfo = "image" }
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[printf]
+steam = 0x00669cb3
+gog = 0x0064b8b3
+args = ["printf-format", "printf-varargs"]
+globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image", _cflush = "int32", __badioinfo = "image", __pioinfo = "stdio-world" }
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_output]
+steam = 0x0066dc52
+gog = 0x0064f8f6
+args = ["stream", "printf-format", "printf-va-list"]
+globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image", _cflush = "int32", __badioinfo = "image" }
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[write_char]
+steam = 0x0066e393
+gog = 0x00650037
+args = ["char", "stream", "pointer"]
+globals = { _cflush = "int32", __badioinfo = "image" }
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[write_multi_char]
+steam = 0x0066e3c8
+gog = 0x0065006c
+args = ["char", "write-count", "stream", "pointer"]
+globals = { _cflush = "int32", __badioinfo = "image" }
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[write_string]
+steam = 0x0066e3f9
+gog = 0x0065009d
+args = ["string", "count", "stream", "pointer"]
+globals = { _cflush = "int32", __badioinfo = "image" }
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[get_int_arg]
+steam = 0x0066e431
+gog = 0x006500d5
+args = ["va-pointer"]
+frame = true
+
+[get_int64_arg]
+steam = 0x0066e43e
+gog = 0x006500e2
+args = ["va-pointer"]
+frame = true
+
+[get_short_arg]
+steam = 0x0066e44e
+gog = 0x006500f2
+args = ["va-pointer"]
+frame = true
+
+[_cfltcvt_init]
+steam = 0x006687de
+gog = 0x00649e86
+args = []
+globals = { _cfltcvt_tab = "table:6:int32" }
+frame = true
+
+[_fptrap]
+steam = 0x00672786
+gog = 0x006546d8
+args = []
+frame = true
+
+[_cfltcvt]
+steam = 0x0066ce4a
+gog = 0x0064e1da
+args = ["double-pointer", "buffer:0x200", "cvt-format", "cvt-precision", "enum:2"]
+globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+frame = true
+
+[_cftoe]
+steam = 0x0066cb98
+gog = 0x0064df28
+args = ["double-pointer", "buffer:0x200", "cvt-precision", "enum:2"]
+globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+frame = true
+
+[_cftof]
+steam = 0x0066ccbb
+gog = 0x0064e04b
+args = ["double-pointer", "buffer:0x200", "cvt-precision"]
+globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+frame = true
+
+[_cftog]
+steam = 0x0066cdb7
+gog = 0x0064e147
+args = ["double-pointer", "buffer:0x200", "cvt-precision", "enum:2"]
+globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+frame = true
+
+[_cftoe2]
+steam = 0x0066cbf9
+gog = 0x0064df89
+args = ["cvt-digits", "cvt-precision", "enum:2", "strflt", "enum:2"]
+globals = { str_e000 = "image" }
+frame = true
+
+[_cftof2]
+steam = 0x0066cd10
+gog = 0x0064e0a0
+args = ["cvt-digits", "cvt-precision", "strflt", "enum:2"]
+frame = true
+
+[_fptostr]
+steam = 0x006725fd
+gog = 0x006544ea
+args = ["buffer:0x200", "cvt-precision", "strflt"]
+frame = true
+
+[_shift]
+steam = 0x0066ce9b
+gog = 0x0064e22b
+args = ["cvt-digits", "cvt-precision"]
+frame = true
+
+[_fltout2]
+steam = 0x00672674
+gog = 0x00654561
+args = ["double", "buffer:0x10", "buffer:0x18"]
+globals = { str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", _pow10pos = "image", _pow10neg = "image" }
+frame = true
+
+[__dtold]
+steam = 0x006726d0
+gog = 0x006545bd
+args = ["buffer:0xc", "double-pointer"]
+frame = true
+
+[I10_OUTPUT]
+steam = 0x00673c1e
+gog = 0x00655a9e
+args = ["ldouble", "digits-wanted", "enum:2", "buffer:0x20"]
+globals = { str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", _pow10pos = "image", _pow10neg = "image" }
+frame = true
+
+[___ld12mul]
+steam = 0x00673eb1
+gog = 0x00655d31
+args = ["ld12", "ld12"]
+frame = true
+
+[___multtenpow12]
+steam = 0x006740d1
+gog = 0x00655f51
+args = ["ld12", "pow10", "enum:2"]
+globals = { _pow10pos = "image", _pow10neg = "image" }
+frame = true
+
+[___mtold12]
+steam = 0x00673b57
+gog = 0x006559d7
+args = ["mantissa-digits", "digit-count", "buffer:0xc"]
+frame = true
+
+[__addl]
+steam = 0x00673a7d
+gog = 0x006558fd
+args = ["int32", "int32", "buffer:4"]
+frame = true
+
+[___add_12]
+steam = 0x00673a9e
+gog = 0x0065591e
+args = ["man12", "man12"]
+frame = true
+
+[___shl_12]
+steam = 0x00673afc
+gog = 0x0065597c
+args = ["man12"]
+frame = true
+
+[___shr_12]
+steam = 0x00673b2a
+gog = 0x006559aa
+args = ["man12"]
+frame = true
+
+[_ZeroTail]
+steam = 0x00672211
+gog = 0x006540fe
+args = ["man12", "mantissa-bit"]
+frame = true
+
+[_IncMan]
+steam = 0x0067225a
+gog = 0x00654147
+args = ["man12", "mantissa-bit"]
+frame = true
+
+[_RoundMan]
+steam = 0x006722b0
+gog = 0x0065419d
+args = ["man12", "mantissa-bit"]
+frame = true
+
+[_CopyMan]
+steam = 0x0067233c
+gog = 0x00654229
+args = ["man12", "man12"]
+frame = true
+
+[_FillZeroMan]
+steam = 0x00672357
+gog = 0x00654244
+args = ["man12"]
+frame = true
+
+[_IsZeroMan]
+steam = 0x00672363
+gog = 0x00654250
+args = ["man12"]
+frame = true
+
+[_ShrMan]
+steam = 0x0067237e
+gog = 0x0065426b
+args = ["man12", "mantissa-bit"]
+frame = true
+
+[_ld12cvt]
+steam = 0x0067240b
+gog = 0x006542f8
+args = ["ld12", "buffer:8", "fp-format"]
+frame = true
+
+[_ld12tod]
+steam = 0x00672577
+gog = 0x00654464
+args = ["ld12", "buffer:8"]
+globals = { _IeeeDbl = "image" }
+frame = true
+
+[_ld12tof]
+steam = 0x0067258d
+gog = 0x0065447a
+args = ["ld12", "buffer:4"]
+globals = { _IeeeFlt = "image" }
+frame = true
+
+[_atodbl]
+steam = 0x006725a3
+gog = 0x00654490
+args = ["buffer:8", "float-text"]
+globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image" }
+frame = true
+
+[_atoflt]
+steam = 0x006725d0
+gog = 0x006544bd
+args = ["buffer:4", "float-text"]
+globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeFlt = "image" }
+frame = true
+
+[__strgtold12]
+steam = 0x006728fa
+gog = 0x0065484a
+args = ["buffer:0xc", "buffer:4", "float-text", "enum:2", "scale", "scale", "enum:2"]
+globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image" }
+frame = true
+
+[_fltin2]
+steam = 0x0066e6e4
+gog = 0x006505a8
+args = ["buffer:0x18", "float-text", "int32", "scale", "scale"]
+globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image" }
+frame = true
+
+[atof]
+steam = 0x006695a5
+gog = 0x0064ad85
+args = ["float-text"]
+globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image" }
+frame = true
+
+[_fassign]
+steam = 0x0066cb5a
+gog = 0x0064deea
+args = ["enum:2", "buffer:8", "float-text"]
+globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
+frame = true
+
+[_forcdecpt]
+steam = 0x0066ca9a
+gog = 0x0064de2a
+args = ["cvt-text"]
+globals = { _pctype = "image:-2:0x202" }
+frame = true
+
+[_cropzeros]
+steam = 0x0066caf4
+gog = 0x0064de84
+args = ["cvt-text"]
+frame = true
+
+[_positive]
+steam = 0x0066cb42
+gog = 0x0064ded2
+args = ["double-pointer"]
+frame = true
+
+[wctomb]
+steam = 0x006727fc
+gog = 0x0065474e
+args = ["pointer-or-null", "wide-char"]
+globals = { __setlc_active = "enum:2" }
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_wctomb_lk]
+steam = 0x00672855
+gog = 0x006547a7
+args = ["pointer-or-null", "wide-char"]
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[mbtowc]
+steam = 0x00672dcb
+gog = 0x00654d1b
+args = ["pointer-or-null", "string-or-null", "enum:3"]
+globals = { __setlc_active = "enum:2" }
+frame = true
+
+[_mbtowc_lk]
+steam = 0x00672e28
+gog = 0x00654d78
+args = ["pointer-or-null", "string-or-null", "enum:3"]
+frame = true
+
+[sscanf]
+steam = 0x006695fc
+gog = 0x0064addc
+args = ["scanf-input", "scanf-format", "scanf-varargs"]
+globals = { _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
+frame = true
+
+[fscanf]
+steam = 0x0066a5ab
+gog = 0x0064bedb
+args = ["stream", "scanf-format", "scanf-varargs"]
+globals = { _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image", _cflush = "int32", __badioinfo = "image" }
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_input]
+steam = 0x0066e763
+gog = 0x00650627
+args = ["scanf-stream", "scanf-format", "scanf-va-list"]
+globals = { _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
+frame = true
+
+[_hextodec]
+steam = 0x0066f188
+gog = 0x0065104c
+args = ["char"]
+globals = { _pctype = "image:-2:0x202" }
+frame = true
+
+[_inc]
+steam = 0x0066f1bf
+gog = 0x00651083
+args = ["stream"]
+globals = { _cflush = "int32", __badioinfo = "image" }
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_un_inc]
+steam = 0x0066f1d9
+gog = 0x0065109d
+args = ["char", "stream"]
+globals = { _cflush = "int32" }
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
+[_whiteout]
+steam = 0x0066f1f0
+gog = 0x006510b4
+args = ["pointer", "stream"]
+globals = { _cflush = "int32", __badioinfo = "image", _pctype = "image:-2:0x202" }
+thread = { 8 = "int32", 0xc = "int32" }
+frame = true
+
 # PKWARE's Data Compression Library (civ3/dcl/dcl.cpp, docs/re/dcl.md): its
 # CRC-32, which the game's callbacks run, and implode and explode, which call
 # the game's callbacks and keep their state in a work buffer of the caller's.
@@ -2444,12 +2907,6 @@ frame = true
 
 # Recompiled functions that hand-written ones call.
 
-# The conversion functions of printf and scanf, which _fpmath installs.
-[_cfltcvt_init]
-steam = 0x006687de
-gog = 0x00649e86
-recompiled = true
-
 # WinMain, the SEH handler of the runtime's __try blocks, and GOG's choice
 # of its heap at startup (civ3/crt/heap.cpp).
 [__heap_select]
@@ -2469,12 +2926,6 @@ recompiled = true
 [xtoa]
 steam = 0x0066b004
 gog = 0x0064c94b
-recompiled = true
-
-# DataIO's message formats with sprintf.
-[sprintf]
-steam = 0x00668d51
-gog = 0x0064a531
 recompiled = true
 
 # The game's temporary string (temp_str): appending a newline to a string,

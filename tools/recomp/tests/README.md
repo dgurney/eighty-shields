@@ -235,6 +235,12 @@ HeapSize a flag, a `_heap_init` that destroys another heap (GOG's: that
 keeps another choice), a small-block heap that rounds a size of 16n + 9 a
 block up, forgets which group it defers or pushes another return address
 (the heap's, with the heap test),
+an exponent of %e without its hundreds, a 5 rounded down to fewer
+digits, a conversions' table without `_cropzeros`, an integer with a
+precision padded with zeros, a full `_vsnprintf` buffer terminated, 22
+digits from `$I10_OUTPUT`, 26 kept by `__strgtold12`, a tie rounded up in
+the conversion to a double, a %d read without skipping white space, 0x100
+taken for a byte by `wctomb`,
 and in the test-only overrides a virtual method called twice or with
 another `this`, a COM method with its arguments swapped and another global
 read) while their recompiled
@@ -378,7 +384,14 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   can be -1, characters of a string (also double-byte ones), `_putenv`
   options that add, replace or remove a variable or have no name, wide
   environments, and the environment main was given, environ's own or
-  another; the list is in
+  another, printf and scanf formats of MSVC 6's syntax, the formats the
+  game passes first, with the arguments and the input that go with them
+  (`formats.py`: every conversion with flags, widths, precisions and `*`,
+  integers at their limits, doubles at the edges of each conversion's
+  rounding, infinities, NaNs and denormals, `_vsnprintf`'s counts around
+  the output's length, scanf's targets, sets and malformed fields), the
+  80- and 96-bit numbers of the C runtime's arithmetic, numbers' text and
+  the conversions' digit strings; the list is in
   `gen_overrides.py`): the first states of each test go through the edge
   cases, the others are random. States in which the original traps
   (#DE on a zero divisor) must trap the same way. A copy holds a
@@ -454,14 +467,20 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   `globals` sets named globals in every state to a value of a kind, like an
   argument, in the order it lists them, and a dword in one as
   `<global>+<offset>` (the lock-table lock's entry, which must not be null);
-  globals have five kinds of their own: `table:<n>:<kind>` fills a table,
+  globals have six kinds of their own: `table:<n>:<kind>` fills a table,
   `image:<lo>:<hi>` keeps a pointer into the image's data and the bytes
   around where it points (the ctype table), `image` keeps the global's
   bytes as the image has them (the locale handles, which a copy can reach
   through `lea` and an offset rather than an absolute operand, whose global
   keeps the image's value anyway), `xcpt-actions` fills an exception
-  action table (`_XcptActTab`), and `stdio-world` sets nothing itself but
-  gives the states the stdio world (below). The tests keep the C runtime in the C
+  action table (`_XcptActTab`), `stdio-world` sets nothing itself but
+  gives the states the stdio world (below), and `cfltcvt-table` fills
+  printf's and scanf's table of conversions (`_cfltcvt_tab`) with the
+  copies of the functions `_cfltcvt_init` puts there, which the test then
+  copies too: the code reaches them only through the table. `wctomb` and
+  `mbtowc` count themselves in the locale's readers with
+  `InterlockedIncrement` and `InterlockedDecrement`, whose stubs change
+  the count. The tests keep the C runtime in the C
   locale, which the game never leaves: the stubs of the other locales'
   functions, and of the locks they take (for the character functions' tests
   only), are never called, and a test that called one would fail by the

@@ -98,9 +98,10 @@ KNOWN: list[Known] = [
     Known(r"^block .*\bfld(pi|l2e|l2t|lg2|ln2)\b", "x87 constants have 64-bit precision on the x87, 53 bits in the "
           "double model (and results outside the double range)",
           Allow(FP_RANGE, st=tols(range(8), "ulps", 1) + tols(range(8), "range")), 0, 0),
+    # GOG's default sample of blocks has one of jgl's exp() core (1005994a), whose fscale leaves the double range.
     Known(r"^block .*\bf(i?(add|sub|subr|mul|div|divr)p?|scale)\b", "x87 registers have a 15-bit exponent: "
           "results outside the double range (from random memory operands, or fscale) overflow, underflow or lose "
-          "subnormal bits in the double model", Allow(FP_RANGE, st=tols(range(8), "range")), 0, 0),
+          "subnormal bits in the double model", Allow(FP_RANGE, st=tols(range(8), "range")), 0, 15),
     # x87 modelled with doubles.
     Known(r"^(x87 constants|fldpi|fldl2e|fldl2t|fldlg2|fldln2) \|", "x87 constants have 64-bit precision on the x87, "
           "53 bits in the double model (equal once rounded to a double)", Allow(st=tols([0], "nearest")), 336, 336),
