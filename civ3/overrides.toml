@@ -2233,8 +2233,7 @@ level = "faithful"
 steam = 0x004282f0
 gog = 0x00426710
 args = ["int32", "int32", "int32"]
-frame = true
-level = "faithful"
+level = "readable"
 
 # The network layer's predicates (docs/re/multiplayer.md). Most callers reach
 # is_multiplayer and is_multiplayer_host through a function of the game's
@@ -2246,23 +2245,21 @@ level = "faithful"
 steam = 0x0049f9f0
 gog = 0x00499fe0
 globals = { multiplayer_state = "enum:7" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [is_multiplayer_host]
 steam = 0x0049f9d0
 gog = 0x00499fc0
 globals = { multiplayer_state = "enum:7" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # Calls is_multiplayer.
 [is_single_player]
 steam = 0x0047e9c0
 gog = 0x0047b540
 globals = { multiplayer_state = "enum:7" }
-frame = true
-level = "faithful"
+keeps.gog = { frame = [[-3, 3]] }
+level = "readable"
 
 # The game's own random number generator (docs/re/rand.md). Steam's are
 # compiled without optimisation and GOG's with it; GOG's compiler inlined the
@@ -2271,8 +2268,7 @@ level = "faithful"
 [random_init]
 steam = 0x00626480
 args = ["ecx=pointer"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [random_step]
 steam = 0x006263f0
@@ -2300,36 +2296,35 @@ gog = 0x005d16a0
 args = ["ecx=map", "tile-index"]
 keeps.steam = { frame = [[-3, 3]], registers = ["ch", "ecx[16:31]"] }
 keeps.gog = { frame = [[-4, 4]], registers = ["ecx[16:31]"] }
-level = "faithful"
+level = "readable"
 
 [tile_at]
 steam = 0x00439620
 gog = 0x00437a70
 args = ["map-x", "map-y"]
 globals = { map = "map" }
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-6, 2]] }
+level = "readable"
 
 [map_wrap_x]
 steam = 0x00428340
 gog = 0x00426c00
 args = ["ecx=map", "map-x"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [map_wrap_y]
 steam = 0x00428380
 gog = 0x00426c40
 args = ["ecx=map", "map-y"]
-frame = true
-level = "faithful"
+keeps.registers = ["ecx[16:31]", "edx[16:31]"]
+level = "readable"
 
 [map_in_bounds]
 steam = 0x00428310
 gog = 0x00426bd0
 args = ["ecx=map", "map-x", "map-y"]
-frame = true
-level = "faithful"
+keeps.registers = ["ecx[16:31]"]
+level = "readable"
 
 # The engine's memory helpers (docs/re/engine.md). Steam's are compiled
 # without optimisation; GOG's compiler inlined the wrappers. The arena kind is

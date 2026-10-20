@@ -6,8 +6,10 @@
 //
 // Steam's three functions are compiled without optimisation and GOG's two with
 // it (its compiler inlined the constructor): the frames and scratch registers
-// they leave differ, and the code keeps each release's (override.h,
-// civ3::push).
+// they leave differ, and the step and the draw keep each release's
+// (override.h, civ3::push): later code reads Steam's saved registers, and
+// the draw's locals and the return address of its call of the step
+// (tools/recomp/data/kept.json). GOG's keep nothing that is read.
 
 #include "civ3/game/random.h"
 #include "civ3/override.h"
@@ -35,10 +37,7 @@ CIV3_HAND_WRITTEN(_ftol);
 // The constructor; Steam's only.
 CIV3_THISCALL(random_init, 0) {
 	const civ3::Random rng(c, c.ecx);
-	const uint32_t frame = civ3::enter_frame(c, 0x44);
-	rc::wr32(c.mem, frame - 4, rng.addr);
 	rng.state() = 0;
-	civ3::leave_frame(c);
 	return rng.addr;
 }
 

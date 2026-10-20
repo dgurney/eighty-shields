@@ -56,6 +56,14 @@ inline uint32_t addr(const rc::Cpu& c, const void* p) {
 	rc::trap(c, rc::rd32(c.mem, c.esp), what);
 }
 
+// What a readable function (docs/ARCHITECTURE.md, "Levels of hand-written
+// code"), which keeps no frame, leaves below esp because later code reads it
+// (tools/recomp/data/kept.json): `value` at `offset` from its entry esp, which
+// is c.esp in its body, as it pushes nothing (civ3::call pops what it pushes).
+inline void leave(rc::Cpu& c, int32_t offset, uint32_t value) {
+	rc::wr32(c.mem, c.esp + static_cast<uint32_t>(offset), value);
+}
+
 // The original's pushes and pops. What a function leaves below its esp is
 // dead, but game code that runs on the same stack later can read it (an
 // uninitialised local, or a local that `push ecx` reserves), so a

@@ -78,10 +78,13 @@ All are the same instructions in both releases (`recomp.match`).
 | `map_wrap_y`: the same with bit 1 and `height` | 0x00428380 | 0x00426c40 | thiscall, `ret 4` |
 | `map_in_bounds`: `0 <= x < width && 0 <= y < height` | 0x00428310 | 0x00426bd0 | thiscall, `ret 8` |
 
-They are hand-written, with the scratch registers each path leaves: tile by
-index leaves `tiles` in edx, and below the stack the esi it saves to compare
-with the count; tile at (x, y) leaves the map in ecx; the wraps leave x in
-edx on a map that wraps, and the size in ecx where x is not negative.
+They are hand-written, with what later code reads of what each path leaves
+(`tools/recomp/data/kept.json`): below the stack, the esi that tile by index
+saves to compare with the count, and Steam's return address of tile at (x,
+y)'s call; the wrap of y leaves y in edx on a map that wraps, and the height
+in ecx where y is not negative, whose upper halves its callers read. (The
+original's tile by index leaves `tiles` in edx, tile at (x, y) the map in
+ecx, and the wrap of x what the wrap of y does, which nothing reads.)
 Coordinates and indices are signed. In tile at (x, y) only bit 31 tells the
 arithmetic shift of the width from a logical one, and no bit of the product
 above 15 reaches the index, so for the index the shift could be either;

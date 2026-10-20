@@ -1,24 +1,21 @@
 // The map's coordinate and tile helpers (docs/re/map.md, "The coordinate
 // helpers"), the game's most called functions: tile lookups, wrapping around
-// the map's edges and bounds checks. Coordinates are signed. The helpers
-// keep the scratch registers the original leaves, which differ by path, as
-// its callers' later code can see them.
+// the map's edges and bounds checks. Coordinates are signed. They leave below
+// the stack and in ecx and edx only what later code reads of the original's
+// (tools/recomp/data/kept.json).
 
 #include "civ3/game/map.h"
 #include "civ3/override.h"
 
 namespace {
 
-// Wraps a coordinate around a map `size` tiles across, once, where `wraps`:
+// A coordinate wrapped around a map `size` tiles across, once, where `wraps`:
 // a negative one by adding the size, one at or past the size by subtracting
 // it, so twice the size or more stays outside.
-uint32_t wrap(rc::Cpu& c, bool wraps, const civ3::Field<int32_t>& size) {
-	const uint32_t v = A(0);
+uint32_t wrap(bool wraps, int32_t size, uint32_t v) {
 	if (!wraps) return v;
-	c.edx = v;
-	if (static_cast<int32_t>(v) < 0) return static_cast<uint32_t>(size.get()) + v;
-	c.ecx = static_cast<uint32_t>(size.get());
-	return static_cast<int32_t>(v) >= size ? v - c.ecx : v;
+	if (static_cast<int32_t>(v) < 0) return static_cast<uint32_t>(size) + v;
+	return static_cast<int32_t>(v) >= size ? v - static_cast<uint32_t>(size) : v;
 }
 
 } // namespace
@@ -30,11 +27,9 @@ CIV3_HAND_WRITTEN(map_tile);
 CIV3_THISCALL(map_tile, 1) {
 	const civ3::Map map(c, c.ecx);
 	const auto index = static_cast<int32_t>(A(0));
-	c.edx = map.tiles().get();
 	if (!map.tiles() || index < 0) return civ3::globals::dummy_tile;
-	// The original compares with the count through esi, which it saves.
-	civ3::push(c, c.esi);
-	civ3::pop(c);
+	// The original saves esi there, to compare with the count through it.
+	civ3::leave(c, -4, c.esi);
 	if (index >= map.tile_count()) return civ3::globals::dummy_tile;
 	return map.tiles()[static_cast<uint32_t>(index)].get();
 }
@@ -44,7 +39,8 @@ CIV3_THISCALL(map_tile, 1) {
 // width with an arithmetic shift and x's low word, and keeps the index's
 // low word, whatever that makes of coordinates outside the map. (Only bit 31
 // tells the arithmetic shift from a logical one, and no bit of the product
-// above 15 reaches the index.)
+// above 15 reaches the index.) Later code reads Steam's return address of
+// the call.
 CIV3_CDECL(tile_at) {
 	const civ3::Map map = civ3::the_map(c);
 	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
@@ -56,13 +52,22 @@ CIV3_CDECL(tile_at) {
 // map_wrap_x(x): x wrapped around a map that wraps east to west.
 CIV3_THISCALL(map_wrap_x, 1) {
 	const civ3::Map map(c, c.ecx);
-	return wrap(c, map.wrap_flags() & civ3::Map::wraps_x, map.width());
+	return wrap(map.wrap_flags() & civ3::Map::wraps_x, map.width(), A(0));
 }
 
-// map_wrap_y(y): y wrapped around a map that wraps north to south.
+// map_wrap_y(y): y wrapped around a map that wraps north to south. Its
+// callers read the upper halves of what the original leaves in ecx and edx:
+// y on a map that wraps, and the height where y is not negative.
 CIV3_THISCALL(map_wrap_y, 1) {
 	const civ3::Map map(c, c.ecx);
-	return wrap(c, map.wrap_flags() & civ3::Map::wraps_y, map.height());
+	const bool wraps = map.wrap_flags() & civ3::Map::wraps_y;
+	const int32_t height = map.height();
+	const uint32_t y = A(0);
+	if (wraps) {
+		c.edx = y;
+		if (static_cast<int32_t>(y) >= 0) c.ecx = static_cast<uint32_t>(height);
+	}
+	return wrap(wraps, height, y);
 }
 
 // map_in_bounds(x, y): whether (x, y) is on the map, unwrapped.

@@ -909,10 +909,12 @@ hand-written function and refuses on a recompiled one:
 | `readable` | C++ locals, plain control flow, typed views | its results, its writes to guest memory, its calls in order with their arguments, and only the frame bytes and the parts of ecx and edx that `tools/recomp/data/kept.json` lists for it ("What a hand-written function keeps") |
 | `native` | a C++ signature (views, `bool`, host strings) that hand-written callers call directly (#83) | the guest ABI only in the adapter that recompiled callers and indirect calls use |
 
-Every function is `faithful` so far. A function moves up to `readable` when it keeps
-only what the next section says it has to. The level says how the code is written, and
-`frame` in `overrides.toml` how much of the frame the tester compares: a `faithful`
-function can be compared by its `keeps` alone (`map_tile` and `strncpy` are).
+A function moves up to `readable` when it keeps only what the next section says it has
+to, as the game's (`civ3/game/`, `civ3/net/`) have but Steam's random step and draw. A
+readable function writes the bytes it keeps below the stack with `civ3::leave`, and
+the return addresses of its calls with `civ3::call`. The level says how the code is
+written, and `frame` in `overrides.toml` how much of the frame the tester compares: a
+`faithful` function can be compared by its `keeps` alone (`strncpy` is).
 
 ### What a hand-written function keeps
 
@@ -985,24 +987,26 @@ and the code addresses it takes, and the report counts the functions of it that 
 outside it calls past them: entries that `areas.toml` lacks, or library code that
 they reach only through tables of functions. Both releases' GameSpy has them; GOG's
 entries there are only its start-up, and #87 finds the rest. The golden master's coverage (#74) is to mark which of the
-frontier the sessions run. Which `faithful` functions' frames later code reads,
-the stack audit lists (`docs/re/stack.md`). What its callers read of its scratch
-registers the report already lists, from the
-analysis of the next section: for each hand-written function whose callers read ecx or
-edx after it returns, the parts they read and how many instructions read them in the
-end, by how (`--json` has the instructions).
+frontier the sessions run. The report lists, for each function still at `faithful`,
+the frame bytes and parts of ecx and edx that `kept.json` says later code reads, which
+a `readable` version would have to write too, and counts those that keep nothing and
+those the stack audit predates (`--json` names them). And from the analysis of the next section, for each
+hand-written function whose callers read ecx or edx after it returns, the parts they
+read and how many instructions read them in the end, by how (`--json` has the
+instructions).
 
 ### Callers' reads of scratch registers
 
 MSVC treats eax, ecx and edx as clobbered by a call, so a caller that reads one of them
 after a call, before writing it, reads what the callee left there: its result, or
 whatever its code paths happen to leave, which a hand-written function must leave too
-(`civ3/game/map.cpp` sets ecx and edx as the original's paths do). The recompiler finds
-those reads in the original code of each module (`tools/recomp/registers.py`) and writes
-them next to the generated code, as `build/gen/civ3/civ3_registers.json` (and
-`jgl_registers.json`); it takes about 3 s of the recompile. It is a liveness of the
-three registers in the parts that `lift.py` writes (the low byte, the high byte and the
-upper half), backwards over each function's CFG and across calls:
+(`civ3/game/map.cpp`'s `map_wrap_y` sets ecx and edx as the original's paths do). The
+recompiler finds those reads in the original code of each module
+(`tools/recomp/registers.py`) and writes them next to the generated code, as
+`build/gen/civ3/civ3_registers.json` (and `jgl_registers.json`); it takes about 3 s of
+the recompile. It is a liveness of the three registers in the parts that `lift.py`
+writes (the low byte, the high byte and the upper half), backwards over each function's
+CFG and across calls:
 
 - an instruction reads and writes what iced-x86 says it does, but for the idioms whose
   result does not depend on the register (`xor r, r`, `sbb r, r`, `and r, 0`), the

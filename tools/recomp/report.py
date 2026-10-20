@@ -40,6 +40,9 @@ from .variants import DATA, metadata_for
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
 AREAS = os.path.join(DATA, "areas.toml")
+# What later code reads of each hand-written function's frame and registers
+# (python -m recomp audit --kept, docs/re/stack.md).
+KEPT = os.path.join(DATA, "kept.json")
 # The areas of the totals, in order. Hand-written code is in civ3/<folder>.
 ORDER = ("C runtime", "engine", "game", "game or engine", "third party")
 FOLDERS = {"crt": "C runtime", "engine": "engine", "game": "game", "net": "game", "dcl": "third party"}
@@ -170,7 +173,7 @@ def libraries(prog: Program, table: dict, release: str, entries: dict[str, int],
     return out
 
 
-def release_report(path: str, toml: str, src: str, table: dict) -> dict:
+def release_report(path: str, toml: str, src: str, table: dict, read_later: dict) -> dict:
     img = Image.load(path)
     release, metadata = metadata_for(img)
     prog = Program(img, metadata)
@@ -235,6 +238,21 @@ def release_report(path: str, toml: str, src: str, table: dict) -> dict:
             h["readers"] = [{"function": f, "at": ip, "how": how, "parts": registers.names(p)}
                             for (f, ip, how), p in sorted(readers.items())]
         held.append(h)
+    # What holds a faithful function there: the bytes of its frame and the
+    # register parts that later code reads, which it would keep at readable
+    # too; one that keeps none has nothing to hold it.
+    faithful = {"nothing": [], "kept": [], "unaudited": []}
+    for va, ov in sorted(hand.items(), key=lambda kv: kv[1].name):
+        if ov.level != "faithful":
+            continue
+        k = read_later[release].get(ov.name)
+        if k is None:
+            faithful["unaudited"].append(ov.name)
+        elif k["frame"] or k["registers"]:
+            faithful["kept"].append({"entry": va, "name": ov.name, "frame": k["frame"],
+                                     "bytes": sum(n for _, n in k["frame"]), "registers": k["registers"]})
+        else:
+            faithful["nothing"].append(ov.name)
     return {
         "release": release,
         "areas": {a: totals[a] for a in ORDER if a in totals},
@@ -245,6 +263,7 @@ def release_report(path: str, toml: str, src: str, table: dict) -> dict:
         "frontier": frontier,
         "hand_written": len(hand),
         "registers": held,
+        "faithful": faithful,
     }
 
 
@@ -298,6 +317,14 @@ def text(r: dict, limit: int) -> str:
         out.append(f"  {h['entry']:08x} {h['name']:<30} {' '.join(h['known'])}{result}: "
                    + ", ".join(f"{n} {how}" for how, n in sorted(hows.items()))
                    + (f", and {pointers} calls and functions reached through pointers may" if pointers else ""))
+    f = r["faithful"]
+    out.append(f"faithful: {len(f['nothing'])} functions keep nothing that later code reads (kept.json), "
+               f"{len(f['unaudited'])} are not in it (the stack audit predates them; --json names both), and "
+               f"{len(f['kept'])} keep frame bytes or parts of ecx and edx:")
+    for h in f["kept"]:
+        n = len(h["frame"])
+        what = [f"{h['bytes']} byte{'s' * (h['bytes'] != 1)} in {n} range{'s' * (n != 1)}"] if n else []
+        out.append(f"  {h['entry']:08x} {h['name']:<30} {', '.join(what + h['registers'])}")
     return "\n".join(out)
 
 
@@ -312,8 +339,10 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     with open(AREAS, "rb") as f:
         table = tomllib.load(f)
+    with open(KEPT) as f:
+        kept = json.load(f)
     try:
-        reports = [release_report(path, args.overrides, args.src, table) for path in args.exe]
+        reports = [release_report(path, args.overrides, args.src, table, kept) for path in args.exe]
     except (RecompileError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
