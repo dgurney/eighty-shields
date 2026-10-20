@@ -5,532 +5,520 @@
 
 ## Steam
 
-Sessions: benchmark, doomstacked, load-benchmark_civ3complete, load-doomstack_almost_dead, load-doomstacked_gog, load-idle_workers_gog, menus. 339 instructions in 154 functions read dead stack, 3,338,305,288 times; 168 read ecx or edx that another function left, 62,785,536 times. Counted apart: benchmark: 996,462,430 eax reads, 9,055,003 stale arguments; doomstacked: 474,854,730 eax reads, 10,523,682 stale arguments; load-benchmark_civ3complete: 88,698,373 eax reads, 396,493 stale arguments; load-doomstack_almost_dead: 91,453,383 eax reads, 350,685 stale arguments; load-doomstacked_gog: 92,920,628 eax reads, 363,245 stale arguments; load-idle_workers_gog: 505,200,622 eax reads, 18,152,390 stale arguments; menus: 84,729,623 eax reads, 7,236,906 stale arguments.
+Sessions: benchmark, doomstacked, load-benchmark_civ3complete, load-doomstack_almost_dead, load-doomstacked_gog, load-idle_workers_gog, menus. 326 instructions in 146 functions read dead stack, 3,338,367,850 times; 169 read ecx or edx that another function left, 63,005,938 times. Counted apart: benchmark: 1,002,507,337 eax reads, 9,062,309 stale arguments; doomstacked: 482,337,990 eax reads, 10,540,930 stale arguments; load-benchmark_civ3complete: 89,706,048 eax reads, 397,564 stale arguments; load-doomstack_almost_dead: 93,973,223 eax reads, 351,584 stale arguments; load-doomstacked_gog: 95,491,820 eax reads, 364,074 stale arguments; load-idle_workers_gog: 507,462,151 eax reads, 18,153,291 stale arguments; menus: 88,498,359 eax reads, 7,280,948 stale arguments.
 
 ### Reads of dead stack
 
-Offsets are from the entry esp of the reading function; *dead* bytes were freed since they were written, *stale* ones hold a push of a register that a returned function left. A read the static candidates have is marked ✓.
+Offsets are from the entry esp of the reading function; *dead* bytes were freed since they were written, *stale* ones hold a push of a register that a returned function left. A read the static candidates have is marked ✓. Classes: 321 don't-care, 3 stale, 2 save.
 
-| reader | offset | bytes | kind | written last by | died in | reads | sessions | static |
-|---|---|---|---|---|---|---|---|---|
-| `sub_00404220+ed` | -11 | 4 | dead | sub_00403c30+d | sub_00403c30+26d | 229,376 | 7 | ✓ |
-| `sub_00404220+112` | -7 | 4 | dead | sub_00403c30+2 | sub_00403c30+26d | 229,376 | 7 | ✓ |
-| `sub_00404220+12f` | -3 | 4 | dead | sub_00403c30+78 | sub_00403c30+26d | 229,376 | 7 | ✓ |
-| `sub_00404220+27a` | -3 | 4 | dead | sub_00403c30+78 | sub_00403c30+26d | 229,376 | 7 | ✓ |
-| `sub_00404220+29f` | -7 | 4 | dead | sub_00403c30+2 | sub_00403c30+26d | 229,376 | 7 | ✓ |
-| `sub_00404220+2bc` | -11 | 4 | dead | sub_00403c30+d | sub_00403c30+26d | 229,376 | 7 | ✓ |
-| `sub_00404220+40b` | -3 | 4 | dead | sub_00403c30+78 | sub_00403c30+26d | 229,376 | 7 | ✓ |
-| `sub_00404220+430` | -7 | 4 | dead | sub_00403c30+2 | sub_00403c30+26d | 229,376 | 7 | ✓ |
-| `sub_00404220+44d` | -11 | 4 | dead | sub_00403c30+d | sub_00403c30+26d | 229,376 | 7 | ✓ |
-| `sub_00404220+59c` | -3 | 4 | dead | sub_00403c30+78 | sub_00403c30+26d | 229,376 | 7 | ✓ |
-| `sub_00404220+5c1` | -7 | 4 | dead | sub_00403c30+2 | sub_00403c30+26d | 229,376 | 7 | ✓ |
-| `sub_00404220+5de` | -11 | 4 | dead | sub_00403c30+d | sub_00403c30+26d | 229,376 | 7 | ✓ |
-| `sub_00406350+18` | -17 | 1 | dead | calloc+4c | calloc+55 | 7 | 7 | ✓ |
-| `sub_00406350+45` | -17 | 1 | dead | calloc+4c | calloc+55 | 7 | 7 | ✓ |
-| `sub_00419fe0+1a` | -599, -598, -597 | 4 | dead | jgl!sub_1003ce70+1e; jgl!sub_1003ce70+24; jgl!sub_1003ce70+2a | sub_004c6c10+448 | 9 | 1 | ✓ |
-| `sub_0041a5d0+24` | -655 | 4 | dead | sub_0061c0e0+69 | sub_0061c0e0+c6 | 3 | 1 | ✓ |
-| `sub_0041db20+18` | -25 | 1 | dead | _unlockexit+2 | _unlock+14 | 7 | 7 | ✓ |
-| `sub_00422190+11f` | -7 | 4 | dead | sub_0041a5d0+dd | sub_006189e0+34 | 63 | 1 | ✓ |
-| `sub_00425fb0+1e7` | -771, -770, -769 | 4 | dead | jgl!sub_1003ce70+1e; jgl!sub_1003ce70+24; jgl!sub_1003ce70+2a ... | jgl!sub_10001e00+5f; pcx_decode8+474; sub_004034e0+8a ... | 12 | 1 | ✓ |
-| `sub_00426a10+46` | -715 | 4 | dead | sub_0061c0e0+69; surface_release+ee | sub_00426a10+3be; sub_0061c0e0+c6 | 6 | 1 | ✓ |
-| `sub_00426a10+72` | -715 | 4 | dead | sub_0061c0e0+69; surface_release+ee | sub_00426a10+3be; sub_0061c0e0+c6 | 6 | 1 | ✓ |
-| `sub_00429380+b7` | -268, -267, -266, -265 | 4 | dead | __sbh_alloc_new_group+2d; _input+960; _read_lk+6e ... | __sbh_alloc_new_group+f9; _read_lk+7a; flc_color+1bf ... | 1,110 | 7 | ✓ |
-| `sub_0042e430+c7` | -583 | 4 | dead | flc_chunk+d0; sub_0042e430+a41; surface_release+18a | flc_chunk+201; sub_00434942+e0d; sub_004b3f20+e70 | 42 | 3 | ✓ |
-| `sub_0042e430+fb` | -583 | 4 | dead | flc_chunk+d0; sub_0042e430+a41; surface_release+18a | flc_chunk+201; sub_00434942+e0d; sub_004b3f20+e70 | 42 | 3 | ✓ |
-| `sub_0042e430+12a` | -583 | 4 | dead | flc_chunk+d0; sub_0042e430+a41; surface_release+18a | flc_chunk+201; sub_00434942+e0d; sub_004b3f20+e70 | 42 | 3 | ✓ |
-| `sub_0042e430+177` | -655, -654, -653 | 4 | dead | host code; never written; sub_0042e430+371 ... | host code; search_path_find+1e3; sub_00434942+e0d ... | 44 | 3 | ✓ |
-| `sub_0042e430+1c9` | -655, -654, -653 | 4 | dead | host code; never written; sub_0042e430+371 ... | host code; search_path_find+1e3; sub_00434942+e0d ... | 44 | 3 | ✓ |
-| `sub_0042e430+24c` | -655, -654, -653 | 4 | dead | host code; never written; sub_0042e430+371 ... | host code; search_path_find+1e3; sub_00434942+e0d ... | 44 | 3 | ✓ |
-| `sub_0042e430+27c` | -611, -609 | 4 | dead | jgl!sub_100539f0+67; sub_0042e430+49e; sub_0060ed10+12d ... | jgl!sub_100539f0+532; sub_00434942+e0d; sub_004b3f20+e70 ... | 44 | 3 | ✓ |
-| `sub_0042e430+2ae` | -611, -609 | 4 | dead | jgl!sub_100539f0+67; sub_0042e430+49e; sub_0060ed10+12d ... | jgl!sub_100539f0+532; sub_00434942+e0d; sub_004b3f20+e70 ... | 44 | 3 | ✓ |
-| `sub_0042e430+2e3` | -611, -609 | 4 | dead | jgl!sub_100539f0+67; sub_0042e430+49e; sub_0060ed10+12d ... | jgl!sub_100539f0+532; sub_00434942+e0d; sub_004b3f20+e70 ... | 44 | 3 | ✓ |
-| `sub_0042e430+319` | -611, -609 | 4 | dead | jgl!sub_100539f0+67; sub_0042e430+49e; sub_0060ed10+12d ... | jgl!sub_100539f0+532; sub_00434942+e0d; sub_004b3f20+e70 ... | 44 | 3 | ✓ |
-| `sub_0042e430+34b` | -611, -609 | 4 | dead | jgl!sub_100539f0+67; sub_0042e430+49e; sub_0060ed10+12d ... | jgl!sub_100539f0+532; sub_00434942+e0d; sub_004b3f20+e70 ... | 44 | 3 | ✓ |
-| `sub_0042e430+37d` | -631 | 4 | dead | sub_0042e430+16c1; sub_0042e430+183c; sub_0060ba20+111 ... | sub_00434942+e0d; sub_004b3f20+e70; sub_0060ba20+151 | 42 | 3 | ✓ |
-| `sub_0042e430+3cc` | -631 | 4 | dead | sub_0042e430+16c1; sub_0042e430+183c; sub_0060ba20+111 ... | sub_00434942+e0d; sub_004b3f20+e70; sub_0060ba20+151 | 42 | 3 | ✓ |
-| `sub_0042e430+401` | -631 | 4 | dead | sub_0042e430+16c1; sub_0042e430+183c; sub_0060ba20+111 ... | sub_00434942+e0d; sub_004b3f20+e70; sub_0060ba20+151 | 42 | 3 | ✓ |
-| `sub_0042e430+453` | -631 | 4 | dead | sub_0042e430+16c1; sub_0042e430+183c; sub_0060ba20+111 ... | sub_00434942+e0d; sub_004b3f20+e70; sub_0060ba20+151 | 42 | 3 | ✓ |
-| `sub_0042e430+496` | -631 | 4 | dead | sub_0042e430+16c1; sub_0042e430+183c; sub_0060ba20+111 ... | sub_00434942+e0d; sub_004b3f20+e70; sub_0060ba20+151 | 42 | 3 | ✓ |
-| `sub_0042e430+941` | -631 | 4 | dead | sub_0042e430+16c1; sub_0042e430+183c; sub_0060ba20+111 ... | sub_00434942+e0d; sub_004b3f20+e70; sub_0060ba20+151 | 42 | 3 | ✓ |
-| `sub_0042e430+974` | -631 | 4 | dead | sub_0042e430+16c1; sub_0042e430+183c; sub_0060ba20+111 ... | sub_00434942+e0d; sub_004b3f20+e70; sub_0060ba20+151 | 42 | 3 | ✓ |
-| `sub_0042e430+9a8` | -631 | 4 | dead | sub_0042e430+16c1; sub_0042e430+183c; sub_0060ba20+111 ... | sub_00434942+e0d; sub_004b3f20+e70; sub_0060ba20+151 | 42 | 3 | ✓ |
-| `sub_0042e430+9db` | -539 | 4 | dead | jgl!_memset+12; sub_0042e430+2963; surface_release+248 | jgl!_memset+51; sub_00434942+e0d; sub_004b3f20+e70 | 42 | 3 | ✓ |
-| `sub_0042e430+a14` | -539 | 4 | dead | jgl!_memset+12; sub_0042e430+2963; surface_release+248 | jgl!_memset+51; sub_00434942+e0d; sub_004b3f20+e70 | 42 | 3 | ✓ |
-| `sub_00435960+137` | -11 | 4 | dead | sub_004357d0+18; sub_004357d0+bd | sub_004357d0+181 | 11,763 | 3 | ✓ |
-| `sub_00435960+400` | -11 | 4 | dead | sub_004357d0+18 | sub_004357d0+181 | 2 | 1 |  |
-| `sub_00435960+b1c` | -11 | 4 | dead | sub_004357d0+18; sub_004357d0+bd | sub_004357d0+181 | 14 | 1 |  |
-| `sub_00436740+ac` | -3 | 4 | dead | sub_00447c80+4ef; sub_005f66a0+14d | sub_00438d60+2fe; sub_00447c80+504 | 72 | 2 | ✓ |
-| `sub_00436840+189` | -3 | 4 | dead | sub_00435960+787; sub_00435960+816; sub_00438d60+126 ... | sub_0042df10+515; sub_00438d60+2fe; sub_004bbdb0+18f ... | 207 | 3 | ✓ |
-| `sub_00436a50+be` | -3 | 4 | dead | sub_004b4da0+0 | sub_004b4da0+6d | 1 | 1 | ✓ |
-| `sub_00437d60+c0` | -27 | 4 | dead | sub_00436e30+86; sub_004382a0+9; sub_0058d270+46 ... | sub_004382a0+164; sub_004c2b20+d8; sub_0058d270+c1b ... | 17,036 | 3 | ✓ |
-| `sub_00437d60+f8` | -23 | 4 | dead | map_tile+12; sub_00436e30+83; sub_00436e30+b4 ... | map_tile+1b; sub_004382a0+165; sub_004c2b20+d8 ... | 17,846 | 3 | ✓ |
-| `sub_00437d60+3b7` | -39 | 4 | dead | sub_004382a0+125; sub_004382a0+13a; sub_004382a0+f1 ... | sub_00437630+4d8; sub_00437630+528; sub_00437630+574 ... | 2,049 | 3 | ✓ |
-| `sub_00437d60+3c3` | -15 | 4 | dead | sub_00436e30+6; sub_004382a0+148; sub_00460026+268 ... | sub_00436e30+c5; sub_004382a0+166; sub_005762f0+137 ... | 2,049 | 3 | ✓ |
-| `sub_00437d60+406` | -43 | 4 | dead | sub_004382a0+119; sub_004382a0+13c; sub_004382a0+e8 ... | map_tile+21; sub_00437630+4d8; sub_00437630+528 ... | 2,049 | 3 | ✓ |
-| `sub_00437d60+40e` | -11 | 4 | dead | sub_00436e30+5; sub_004382a0+154; sub_00460026+267 ... | sub_00436e30+c6; sub_004382a0+166; sub_005724c0+129 ... | 2,049 | 3 | ✓ |
-| `sub_00437d60+456` | -7 | 4 | dead | sub_00436e30+4; sub_00438410+19; sub_005724c0+5 | sub_00436e30+c7; sub_00438410+5c; sub_005724c0+12a | 2,049 | 3 | ✓ |
-| `sub_00437d60+4cb` | -3 | 4 | dead | sub_00436e30+3; sub_00438410+8; sub_005724c0+a9 | sub_00436e30+ca; sub_00438410+5d; sub_005724c0+12b | 56 | 2 | ✓ |
-| `sub_00444250+7d9` | -6 | 4 | dead | _heap_alloc+3c | _heap_alloc+45 | 437 | 1 | ✓ |
-| `sub_00444e49+166` | -6 | 4 | dead | _heap_alloc+3c | _heap_alloc+45 | 190 | 1 | ✓ |
-| `sub_00447c80+28d` | -8 | 4 | dead | sub_00448650+2 | sub_00448650+1b48 | 47 | 3 | ✓ |
-| `sub_00447c80+291` | -8 | 4 | dead | sub_00448650+2 | sub_00448650+1b48 | 47 | 3 | ✓ |
-| `sub_0044d240+43` | -7 | 4 | dead | sub_005f66a0+6 | sub_005f66a0+107; sub_005f66a0+129; sub_005f66a0+14c ... | 234 | 1 | ✓ |
-| `sub_0044f660+c6` | -11 | 4 | dead | sub_0044f200+2; sub_0044f350+6; sub_004507d0+e ... | sub_0044f200+13d; sub_0044f350+13a; sub_004507d0+19c ... | 90,611 | 3 | ✓ |
-| `sub_00452860+a31` | -30 | 4 | dead | sub_0056d5e0+b | sub_0056d5e0+48 | 579 | 1 | ✓ |
-| `sub_00452860+a62` | -30 | 4 | dead | sub_0056d5e0+b | sub_0056d5e0+48 | 579 | 1 | ✓ |
-| `sub_00454600+811` | -10 | 4 | dead | sub_005d1f20+37 | sub_0056d5e0+4e | 458 | 2 | ✓ |
-| `sub_00454600+86b` | -10 | 4 | dead | sub_005d1f20+37 | sub_0056d5e0+4e | 44 | 1 | ✓ |
-| `sub_0045a2e0+c1f` | -7 | 4 | dead | sub_005d1f20+0 | sub_005d1f20+9f | 6 | 1 | ✓ |
-| `sub_0045a2e0+1098` | -3 | 4 | dead | sub_00463630+3c | sub_005d1f20+a0 | 6 | 1 | ✓ |
-| `sub_0045ea70+36a` | -10 | 4 | dead | sub_00450980+2; sub_005d1f20+37 | sub_00450980+221; sub_0056d5e0+4e | 649 | 3 | ✓ |
-| `sub_00460026+207` | -10 | 4 | dead | sub_00450980+2; sub_005d1f20+37 | sub_00450980+221; sub_0056d5e0+4e | 146 | 2 | ✓ |
-| `sub_004638c0+538` | -14 | 4 | dead | sub_0056b030+1f; sub_005cb430+1; sub_005fa0a0+b | sub_0056b030+762; sub_005cb430+80; sub_005fa0d0+12 | 37 | 3 |  |
-| `sub_004638c0+700` | -14 | 4 | dead | sub_005cb430+1 | sub_005cb430+80 | 2 | 2 |  |
-| `sub_00466140+22b` | -2 | 4 | dead | sub_005c1970+c; sub_005cd180+4 | sub_005c1970+209; sub_005cd180+137 | 12,024 | 2 | ✓ |
-| `sub_00466820+62b` | -10 | 4 | dead | sub_005c1970+2a; sub_005cd180+c | sub_005c1970+3b; sub_005cb430+82 | 147 | 1 | ✓ |
-| `sub_00466820+b79` | -10 | 4 | dead | sub_005c1970+2a; sub_005cd180+c | sub_005c1970+3b; sub_005cb430+82 | 5,925 | 2 | ✓ |
-| `sub_00466820+10b3` | -10 | 4 | dead | sub_005cd180+c | sub_005cb430+82 | 3,426 | 1 | ✓ |
-| `sub_004a4b50+ae` | -11 | 4 | dead | sub_00503330+2e8; sub_0052a6b0+185; sub_0053f040+11 ... | sub_00503330+37b; sub_0053f040+195; sub_00580f30+75d ... | 10 | 1 | ✓ |
-| `sub_004a4b50+d3` | -7 | 4 | dead | sub_00503330+2ff; sub_0052a6b0+183; sub_0053f040+1 ... | sub_00503330+37b; sub_0053f040+196; sub_00580f30+75d ... | 10 | 1 | ✓ |
-| `sub_004a4b50+f0` | -3 | 4 | dead | sub_00503330+287; sub_0052a6b0+0; sub_0053f040+24 ... | sub_00503330+37b; sub_0052a6b0+19a; sub_0053f040+197 ... | 10 | 1 | ✓ |
-| `sub_004adf40+144` | -12 | 4 | dead | sub_0057a1b0+6 | sub_0057a1b0+290 | 148 | 2 | ✓ |
-| `sub_004adf40+148` | -16 | 4 | dead | sub_0057a1b0+7 | sub_0057a1b0+28f | 148 | 2 | ✓ |
-| `sub_004adf40+2de` | -4 | 4 | dead | sub_004691e0+5 | sub_004691e0+3e; sub_004691e0+61 | 379 | 1 | ✓ |
-| `sub_004adf40+2e2` | -8, -6 | 4 | dead | sub_0057a1b0+0; sub_0057a1b0+24 | sub_0057a1b0+291 | 758 | 1 | ✓ |
-| `sub_004ae370+1e7` | -11 | 4 | dead | sub_005c7a40+182 | sub_005c7a40+1a2 | 6 | 1 |  |
-| `sub_004ae370+20b` | -7 | 4 | dead | sub_004283c0+20; sub_004283c0+35 | sub_005c7a40+1a2 | 6 | 1 |  |
-| `sub_004af6e0+2a` | -1721 | 1 | dead | host code | __crtLCMapStringA+190 | 7 | 7 | ✓ |
-| `sub_004b26f0+15` | +964 | 4 | dead | sub_00644e80+6 | sub_00644e80+7d | 70 | 7 |  |
-| `sub_004b3510+1bd` | -21 | 1 | dead | _heap_alloc+b; _nh_malloc+b | _heap_alloc+4b; _heap_alloc+4d | 965 | 7 | ✓ |
-| `sub_004b3f20+13e` | -1391, -1390, -1389 | 4 | dead | flc_color+119; flc_color+145; flc_color+172 ... | flc_color+1bf; sub_00644f10+71 | 6 | 1 | ✓ |
-| `sub_004b3f20+1a4` | -1391, -1390, -1389 | 4 | dead | flc_color+119; flc_color+145; flc_color+172 ... | flc_color+1bf; sub_00644f10+71 | 6 | 1 | ✓ |
-| `sub_004b3f20+219` | -1391, -1390, -1389 | 4 | dead | flc_color+119; flc_color+145; flc_color+172 ... | flc_color+1bf; sub_004b3f20+e70; sub_004bfd90+469 ... | 23 | 3 | ✓ |
-| `sub_004b3f20+24c` | -1391, -1390, -1389 | 4 | dead | flc_color+119; flc_color+145; flc_color+172 ... | flc_color+1bf; sub_004b3f20+e70; sub_004bfd90+469 ... | 23 | 3 | ✓ |
-| `sub_004b3f20+a53` | -1387, -1386, -1385 | 4 | dead | flc_color+119; flc_color+145; flc_color+172 ... | flc_color+1bf; sub_0062a7f0+37 | 6 | 1 | ✓ |
-| `sub_004b3f20+ddc` | -1371, -1370, -1369 | 4 | dead | flc_color+119; flc_color+145; flc_color+172 ... | flc_color+1bf; sub_004bfd90+469; sub_0056e790+cab ... | 62 | 3 | ✓ |
-| `sub_004b6a70+ca` | -11 | 4 | dead | sub_0042da80+a; sub_0042e430+28 | sub_0042da80+128; sub_00434942+e0d | 34 | 3 | ✓ |
-| `sub_004b6a70+fe` | -11 | 4 | dead | sub_0042e430+28 | sub_00434942+e0d | 16 | 2 | ✓ |
-| `sub_004b7590+70` | -3 | 4 | dead | sub_004b3f20+27e; sub_004b7e30+204; sub_004c1eb0+22e ... | sub_0047d8f0+23; sub_004b3dd0+140; sub_004c28f0+58 ... | 384 | 2 | ✓ |
-| `sub_004b7770+113` | -3 | 4 | dead | sub_004b3f20+27e; sub_004b7e30+204; sub_004c1eb0+22e ... | sub_0047d8f0+23; sub_004b3dd0+140; sub_004c28f0+58 ... | 384 | 2 | ✓ |
-| `sub_004b7770+18b` | -3 | 4 | dead | sub_004b3f20+27e; sub_004b3f20+3d3; sub_004b7500+18 ... | map_tile+21; sub_0047d8f0+23; sub_0047d8f0+28 ... | 8,769 | 3 | ✓ |
-| `sub_004b8140+13d` | -19 | 4 | dead | sub_0042e430+36; sub_004b3af0+152; sub_004b72f0+5 ... | sub_004041d0+7; sub_00434942+e0d; sub_004b3af0+57 ... | 17,526 | 3 | ✓ |
-| `sub_004b8a10+64` | -3 | 4 | dead | sub_004b9d90+6f | sub_004b9d90+96 | 9 | 2 | ✓ |
-| `sub_004b8b00+4b` | -3 | 4 | dead | sub_004b9d90+6f | sub_004b9d90+96 | 6 | 2 | ✓ |
-| `sub_004b8bc0+60` | -11 | 4 | dead | random_int+9; sub_004b8bc0+cb | random_int+30; sub_004b8bc0+175 | 9 | 2 | ✓ |
-| `sub_004b8bc0+fc` | -3 | 4 | dead | sub_004fd670+534 | sub_004fdfd0+2a | 6 | 2 | ✓ |
-| `sub_004b8fb0+191` | -19 | 4 | dead | sub_004c4660+5 | sub_004c4660+3ae; sub_004c4660+40e | 409 | 3 | ✓ |
-| `sub_004b8fb0+1e7` | -19 | 4 | dead | sub_004c4660+5 | sub_004c4660+3ae; sub_004c4660+40e | 74 | 2 | ✓ |
-| `sub_004b8fb0+318` | -19 | 4 | dead | sub_004c4660+5 | sub_004c4660+3ae; sub_004c4660+40e | 4 | 2 | ✓ |
-| `sub_004b9600+5c` | -11 | 4 | dead | sub_004357d0+18; sub_004399d0+b; sub_004c4660+3eb ... | sub_004357d0+181; sub_004c0fb0+161; sub_004c0fb0+1ed ... | 2,558 | 3 | ✓ |
-| `sub_004b9600+168` | -7 | 4 | dead | sub_00435960+753; sub_00435960+8d5; sub_004c5f60+201 | sub_00435960+dcd; sub_004b8fb0+64e | 17 | 2 | ✓ |
-| `sub_004b9600+1b7` | -3 | 4 | dead | sub_00435960+744; sub_00435960+8c6; sub_004c5f60+61 | sub_00435960+af5; sub_00435960+bb1; sub_00435960+be4 ... | 2,558 | 3 | ✓ |
-| `sub_004b9850+488` | -3 | 4 | dead | sub_004c5f60+f | sub_00437000+62d | 9 | 2 | ✓ |
-| `sub_004bcd10+d2` | -3 | 4 | dead | sub_004bc2d0+0 | sub_004bc2d0+a37 | 2 | 1 | ✓ |
-| `sub_004bcd10+105` | -3 | 4 | dead | sub_004bc2d0+0 | sub_004bc2d0+a37 | 4 | 2 | ✓ |
-| `sub_004bfd90+b4` | -23423 | 4 | dead | sub_0062aa50+4b; sub_006452f0+358 | sub_004bfd90+469; sub_0064cef0+9cb | 6 | 1 | ✓ |
-| `sub_004bfd90+ce` | -23431, -23430 | 4 | dead | never written; sub_0062aa50+37; sub_006452f0+82 | host code; sub_004bfd90+469; sub_0064cef0+9cb | 9 | 1 | ✓ |
-| `sub_004bfd90+221` | -23431, -23430 | 4 | dead | never written; sub_006452f0+82 | host code; sub_004bfd90+469 | 6 | 1 | ✓ |
-| `sub_004bfd90+253` | -23431 | 4 | dead | sub_0062aa50+37 | sub_0064cef0+9cb | 3 | 1 | ✓ |
-| `sub_004c0210+37` | -15 | 4 | dead | sub_00435960+8; sub_004b3d30+57; sub_004b8fb0+1b9 ... | sub_00428c90+15; sub_00428c90+25; sub_00435960+af4 ... | 149 | 3 | ✓ |
-| `sub_004c0210+1c0` | -15 | 4 | dead | sub_004b3d30+57 | sub_005766b0+8b | 23 | 3 | ✓ |
-| `sub_004c08e0+2b9` | -9947 | 4 | dead | sub_004b3af0+1; sub_0061a5d0+249; sub_0061a5d0+27d ... | sub_004b3af0+53; sub_004bfd90+469; sub_0056e790+cab ... | 255 | 2 | ✓ |
-| `sub_004c08e0+398` | -9947 | 4 | dead | sub_004b3af0+1; sub_0061a5d0+249; sub_0061a5d0+27d ... | sub_004b3af0+53; sub_004bfd90+469; sub_0056e790+cab ... | 255 | 2 | ✓ |
-| `sub_004c0fb0+c0` | -7 | 4 | dead | sub_00435960+753; sub_00435960+8d5; sub_004c5f60+201 | sub_00435960+af5; sub_00435960+dcd; sub_004b8fb0+64e | 149 | 3 | ✓ |
-| `sub_004c0fb0+f1` | -7 | 4 | dead | sub_00435960+753; sub_00435960+8d5; sub_004c5f60+201 | sub_00435960+bb1; sub_00435960+be4; sub_00435960+c53 ... | 253 | 2 | ✓ |
-| `sub_004c12e0+53` | -19 | 4 | dead | jgl!sub_10002450+2a | jgl!sub_10004050+38f; jgl!sub_10004050+39b | 48 | 5 | ✓ |
-| `sub_004c18a0+344` | -11 | 4 | dead | sub_004b7120+142 | sub_004b3af0+57 | 1 | 1 | ✓ |
-| `sub_004c24f0+61` | -3 | 4 | dead | map_tile+12; sub_00435960+772; sub_00435960+814 ... | map_tile+1b; sub_0042df10+515; sub_004b4da0+6c ... | 4,165 | 3 | ✓ |
-| `sub_004c4a80+cd` | -19 | 4 | dead | sub_004c5220+3b; sub_005667e0+3 | sub_004c5220+18d; sub_005667e0+142 | 28 | 6 | ✓ |
-| `sub_004c4a80+11b` | -15 | 4 | dead | sub_004c5130+5f | sub_004b2e00+13 | 19,130 | 6 | ✓ |
-| `sub_004c4a80+1f7` | -7 | 4 | dead | sub_004c5130+3 | sub_004c5130+d8 | 471 | 6 | ✓ |
-| `sub_004c5d30+4c` | -11 | 4 | dead | sub_004b9850+517; sub_0056e4f0+b; sub_005f66a0+12a ... | sub_00437000+62a; sub_004b9850+52b; sub_005667e0+146 | 17 | 2 | ✓ |
-| `sub_004c7580+19` | -19 | 4 | dead | _itoa+1a; random_int+1a; sub_00435760+e ... | _itoa+28; random_int+30; sub_004b3af0+57 ... | 7,628 | 3 | ✓ |
-| `sub_004c7580+89` | -19 | 4 | dead | sub_00576480+18c; sub_0060a370+9 | sub_005446c0+1b; sub_0060a370+32 | 3 | 1 | ✓ |
-| `sub_004c7580+423` | -7 | 4 | dead | sub_004c5d30+20f; sub_00576480+5 | sub_004c5d30+21d; sub_00576480+223 | 5,930 | 2 | ✓ |
-| `sub_004c8270+a6` | -7 | 4 | dead | random_step+6; sub_00579c40+43; sub_006085d0+9 ... | random_step+45; sub_005fa320+4; sub_006085d0+15f | 1,401 | 6 | ✓ |
-| `sub_004c8270+f3` | -3 | 4 | dead | jgl!sub_1003bd50+21; sub_004ae370+673; sub_006085d0+0 ... | sub_00579c40+6d; sub_006085d0+15f; sub_006085d0+161 | 1,175 | 6 | ✓ |
-| `sub_004c86a0+46` | -7 | 4 | dead | sub_004c28f0+0 | sub_004c28f0+57 | 850 | 5 | ✓ |
-| `sub_004c86a0+ba` | -3 | 4 | dead | sub_00579830+6b | sub_004c28f0+58 | 236 | 4 | ✓ |
-| `sub_004d01c0+9` | +4368 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004d01c0+f` | +4392 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004d01c0+21` | +4396 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004d01c0+4f` | +4384 | 1 | dead | never written | host code | 5 | 1 |  |
-| `sub_004d01c0+6c` | +4388 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004d01c0+88` | +4380 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004d01c0+af` | +4404 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004d01c0+1f1` | +4396 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004d01c0+21d` | +4396 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004d01c0+2a2` | +4404 | 4 | dead | never written | host code | 5 | 1 |  |
-| `sub_004d0930+e` | +4396 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004d0960+0` | +4424 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004e7aa0+d8` | -17 | 1 | dead | _onexit+75 | _unlockexit+8 | 7 | 7 | ✓ |
-| `sub_004ed1a0+1a9` | -567 | 4 | dead | sub_004edeb0+1e0 | sub_004edeb0+157e | 1 | 1 | ✓ |
-| `sub_004ed1a0+901` | -563, -561 | 4 | dead | sub_004edeb0+370; sub_004edeb0+484 | sub_004edeb0+157e | 2 | 1 | ✓ |
-| `sub_004ed1a0+a8b` | -579 | 4 | dead | jgl!sub_1000ada0+8 | jgl!sub_1000ada0+171 | 1 | 1 | ✓ |
-| `sub_004ed1a0+bba` | -575 | 4 | dead | sub_004edeb0+1e0 | sub_004edeb0+157e | 1 | 1 | ✓ |
-| `sub_004ed1a0+c18` | -571 | 4 | dead | sub_004edeb0+1e0 | sub_004edeb0+157e | 1 | 1 | ✓ |
-| `sub_004edeb0+260` | -931 | 4 | dead | jgl!sub_10053120+54 | jgl!sub_10053120+5e | 340 | 3 | ✓ |
-| `sub_004edeb0+397` | -943 | 4 | dead | jgl!sub_10053120+5e | jgl!sub_10053120+5e | 297 | 6 | ✓ |
-| `sub_004edeb0+cc8` | -939 | 4 | dead | jgl!sub_10053120+5d | jgl!sub_10053120+5e | 671 | 7 | ✓ |
-| `sub_004edeb0+ecf` | -947 | 4 | dead | jgl!sub_10050e20+e | jgl!sub_10050e20+e | 671 | 7 | ✓ |
-| `sub_004edeb0+12e6` | -935 | 4 | dead | jgl!sub_10053120+55 | jgl!sub_10053120+5e | 49 | 5 | ✓ |
-| `sub_004f13f0+18` | -29 | 1 | dead | _unlock+0 | _unlock+13 | 7 | 7 | ✓ |
-| `sub_004f67b0+df` | +51 | 4 | dead | _onexit+0 | _onexit+7c | 7,168 | 7 |  |
-| `sub_004f7750+18` | -17 | 1 | dead | sub_00564680+1d | sub_00564680+425 | 7 | 7 | ✓ |
-| `sub_004f7750+3e` | -17 | 1 | dead | sub_00564680+1d | sub_00564680+425 | 7 | 7 | ✓ |
-| `sub_004f7750+5e` | -17 | 1 | dead | sub_00564680+1d | sub_00564680+425 | 7 | 7 | ✓ |
-| `sub_004f7be0+597` | -51 | 4 | dead | __sbh_alloc_block+11; host code; random_int+28 ... | __sbh_alloc_block+306; _ftol+26; jgl!sub_1003c3d0+17a ... | 10,551 | 7 | ✓ |
-| `sub_004f7be0+5eb` | -63, -61 | 4 | dead | __sbh_alloc_block+176; __sbh_alloc_block+19f; _ftol+19 ... | __sbh_alloc_block+17b; __sbh_alloc_block+1a1; _ftol+25 ... | 16,552 | 5 | ✓ |
-| `sub_004f7be0+6b0` | -63, -61 | 4 | dead | __sbh_alloc_block+176; __sbh_alloc_block+19f; _ftol+19 ... | __sbh_alloc_block+17b; __sbh_alloc_block+1a1; _ftol+25 ... | 10,559 | 7 | ✓ |
-| `sub_004fd670+555` | -103, -100, -96, -92, ... | 64 | dead | sub_004411a0+29; sub_004411a0+2d; sub_004411a0+3b2 ... | sub_004411a0+d29; sub_005cb430+7f; sub_005cb430+81 ... | 144 | 3 |  |
-| `sub_004fdfd0+6` | +84 | 4 | dead | sub_004fe5c0+18 | sub_004fe5c0+2ef | 9 | 3 |  |
-| `sub_004ff550+676` | -9923 | 4 | dead | never written | host code | 1 | 1 | ✓ |
-| `sub_00500a10+17` | +76 | 4 | dead | sub_00598e00+0 | sub_00598e00+132 | 10 | 1 |  |
-| `sub_00500a10+1b` | +80 | 4 | dead | sub_005994e0+3 | sub_00598e00+135 | 10 | 1 |  |
-| `sub_00506ef0+27a` | -163 | 4 | dead | sub_00625450+183 | surface_set_font+5a | 4 | 1 | ✓ |
-| `sub_00506ef0+31d` | -167 | 4 | dead | sub_00618dd0+40 | sub_0061c6a0+1fa | 4 | 1 | ✓ |
-| `sub_00506ef0+48c` | -171 | 4 | dead | sub_00623f90+ec | sub_00623f90+cf2 | 4 | 1 | ✓ |
-| `sub_00507730+68` | -135 | 4 | dead | sub_005075d0+1d | sub_005075d0+156 | 4 | 1 | ✓ |
-| `sub_00507b30+18b` | -323 | 4 | dead | jgl!sub_100080f0+1 | jgl!sub_100080f0+133 | 28 | 1 | ✓ |
-| `sub_005372d0+18` | -17 | 1 | dead | _nh_malloc+7 | _nh_malloc+12 | 15 | 7 | ✓ |
-| `sub_00537750+6f` | -305 | 1 | dead | memcpy+33 | sub_005a3a10+1a2 | 7 | 7 | ✓ |
-| `sub_00537d10+6` | +27 | 1 | dead | __sbh_alloc_block+11; _read_lk+6e; _unlock+0 ... | __sbh_alloc_block+306; _read_lk+7a; _unlock+13 ... | 60 | 7 |  |
-| `sub_005443e0+6a` | -7, -6, -5 | 4 | dead | jgl!sub_10001600+b; sub_004b3af0+1; sub_005006f0+1 ... | jgl!sub_10001d00+73; jgl!sub_1003d120+c; map_tile+21 ... | 50,381 | 7 | ✓ |
-| `sub_005443e0+87` | -3 | 4 | dead | jgl!sub_10001600+6; sub_004c9430+6; sub_00552c30+4bc ... | jgl!sub_10001d00+73; sub_004c9430+1ff; sub_005855e0+2ae ... | 50,379 | 7 | ✓ |
-| `sub_00544540+6a` | -7 | 4 | dead | jgl!sub_10002450+0; sub_006142f0+0 | jgl!sub_10002450+2f; sub_006142f0+14e | 1,405 | 7 | ✓ |
-| `sub_00544540+87` | -3 | 4 | dead | sub_004ed1a0+820; sub_004ed1a0+adf; sub_004edeb0+11f8 ... | jgl!sub_10002450+30; sub_006142f0+14f | 1,405 | 7 | ✓ |
-| `sub_005445f0+6a` | -7 | 4 | dead | sub_0064f300+0 | sub_0064f300+9e | 1 | 1 | ✓ |
-| `sub_005445f0+87` | -3 | 4 | dead | sub_00557980+f | sub_0064f300+9f | 1 | 1 | ✓ |
-| `sub_00567820+4a` | -34 | 4 | dead | sub_005e9950+3d | sub_005fa380+2b | 2 | 1 | ✓ |
-| `sub_0056c5a0+93` | -9956 | 4 | dead | never written | host code | 2 | 2 | ✓ |
-| `sub_00572730+412` | -14 | 4 | dead | sub_004f9540+22; sub_005e8570+14 | sub_004f7be0+80e; sub_005a70c0+6e7 | 4 | 1 | ✓ |
-| `sub_00580aa0+48` | -57 | 1 | dead | _unlock+0 | _unlock+13 | 7 | 7 | ✓ |
-| `sub_00580aa0+10f` | -57 | 1 | dead | _unlock+0 | _unlock+13 | 7 | 7 | ✓ |
-| `sub_005849a0+56` | -41 | 1 | dead | sub_00625450+a2 | sub_00625450+19a | 14 | 7 |  |
-| `sub_00585d50+199` | -31 | 4 | dead | free+23; sub_004c9430+3; sub_00586240+1ef ... | free+2a; sub_004c9430+123; sub_004c9430+202 ... | 120,324 | 7 | ✓ |
-| `sub_00585d50+1b5` | -27 | 4 | dead | __sbh_find_block+23; jgl!sub_10001d00+30; sub_004c9430+d ... | free+2a; jgl!sub_10001cb0+16; sub_004c9430+124 ... | 120,324 | 7 | ✓ |
-| `sub_00585d50+1c1` | -23 | 4 | dead | __sbh_free_block+4e; __sbh_free_block+55; jgl!sub_10001d00+5 ... | free+2a; jgl!sub_10001d00+6c; sub_004c9430+124 ... | 120,324 | 7 | ✓ |
-| `sub_00585d50+1de` | -19 | 4 | dead | free+0; jgl!sub_10001d00+2; sub_005855e0+28e ... | free+2d; jgl!sub_10001d00+6d; sub_004c9430+127 ... | 120,324 | 7 | ✓ |
-| `sub_00585d50+203` | -15 | 4 | dead | jgl!sub_10001d00+1; operator_delete+4; sub_005855e0+28d ... | free+2e; jgl!sub_10001d00+6e; sub_004c9430+127 ... | 120,324 | 7 | ✓ |
-| `sub_00585d50+220` | -11 | 4 | dead | sub_005443e0+19 | jgl!sub_1003d060+26 | 120,324 | 7 | ✓ |
-| `sub_00585fb0+fc` | -11 | 4 | dead | sub_005e3bb0+260 | sub_005e3bb0+126a | 351 | 2 | ✓ |
-| `sub_00586440+1db` | -23 | 4 | dead | sub_0059ba30+149; sub_006233c0+8 | sub_0059ba30+3c5; sub_006233c0+42 | 1,656 | 1 | ✓ |
-| `sub_00586440+1e6` | -19 | 4 | dead | sub_0059ba30+14d; sub_006233c0+7 | sub_0059ba30+3c5; sub_006233c0+43 | 1,656 | 1 | ✓ |
-| `sub_00586440+212` | -15 | 4 | dead | sub_005006f0+6; sub_00586970+1cb; sub_006233c0+6 | sub_005006f0+e2; sub_006109c0+74; sub_006233c0+44 | 1,656 | 1 | ✓ |
-| `sub_00586440+237` | -11 | 4 | dead | sub_005443e0+19 | jgl!sub_1003d060+26 | 1,656 | 1 | ✓ |
-| `sub_00586440+254` | -7 | 4 | dead | sub_005443e0+3c | jgl!sub_1003ba10+2 | 1,656 | 1 | ✓ |
-| `sub_0058ac30+1ce` | -18 | 4 | dead | sub_004f7be0+792 | sub_00618c40+44 | 5 | 1 | ✓ |
-| `sub_0058ac30+3c1` | -18 | 4 | dead | sub_00469570+1d3; sub_004f7be0+792; sub_00579cc0+4 ... | sub_00579cc0+152; sub_00598bf0+1f4; sub_005c7a40+108a ... | 71 | 3 | ✓ |
-| `sub_0058b1a0+12e` | -39, -38, -37 | 4 | dead | __sbh_alloc_block+1c9; flc_color+119; flc_color+145 ... | __sbh_alloc_block+307; flc_color+1bf; sub_004c9c10+95 ... | 1,170 | 7 | ✓ |
-| `sub_0058b1a0+1e7` | -43 | 4 | dead | __sbh_alloc_block+11; sub_004b3af0+1; sub_0058a680+c ... | __sbh_alloc_block+306; sub_004b3af0+53; sub_0058a680+53c ... | 53,428 | 7 | ✓ |
-| `sub_0058b1a0+227` | -39 | 4 | dead | __sbh_alloc_block+1c9; sub_0058a680+4; sub_005e5980+8 ... | __sbh_alloc_block+307; sub_004c9c10+95; sub_0058a680+53d ... | 30,293 | 7 | ✓ |
-| `sub_0058b1a0+633` | -39, -38, -37 | 4 | dead | __sbh_alloc_block+1c9; flc_color+119; flc_color+145 ... | __sbh_alloc_block+307; flc_color+1bf; sub_004c9c10+95 ... | 1,170 | 7 | ✓ |
-| `sub_0058f000+2b7` | +12520 | 4 | dead | never written | host code | 31 | 1 |  |
-| `sub_0058f000+3eb` | +12520 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_0058f6f0+14` | +12520 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_0058f940+f9` | +12520 | 4 | dead | never written | host code | 7 | 1 |  |
-| `sub_00590290+1b2` | +12520 | 4 | dead | never written | host code | 8 | 1 |  |
-| `sub_005906d0+d` | +13128 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_00592470+8` | +2020 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_005985f0+41` | -17 | 1 | dead | __sbh_free_block+1bf | free+2a | 14 | 7 | ✓ |
-| `sub_00598710+27` | -25 | 1 | dead | _unlockexit+2 | _unlock+14 | 7 | 7 | ✓ |
-| `sub_00598710+74` | -25 | 1 | dead | _unlockexit+2 | _unlock+14 | 7 | 7 | ✓ |
-| `sub_00598e00+6f` | -29 | 1 | dead | sub_005851f0+398 | sub_005855e0+2b4 | 8 | 1 | ✓ |
-| `sub_0059f9d0+5f4` | -17995, -17994, -17993, -17992, ... | 1 | dead | sub_0062aa50+2d; sub_0062aa50+37; sub_0062aa50+41 ... | sub_0056e790+cab; sub_005a0490+da1 | 110 | 5 |  |
-| `sub_0059f9d0+608` | -17995, -17992, -17988, -17984, ... | 60 | dead | sub_0062aa50+2d; sub_0062aa50+37; sub_0062aa50+41 ... | sub_0056e790+cab; sub_005a0490+da1 | 25 | 5 |  |
-| `sub_005a0490+3ab` | -17995, -17994, -17993, -17992, ... | 1 | dead | never written | host code | 170 | 6 |  |
-| `sub_005a0490+3c3` | -17995 | 40 | dead | never written | host code | 6 | 6 |  |
-| `sub_005a0490+3d3` | -17995, -17994, -17993, -17992, ... | 1 | dead | never written | host code | 170 | 6 |  |
-| `sub_005a0490+3e2` | -17995 | 40 | dead | never written | host code | 6 | 6 |  |
-| `sub_005a9ca0+18` | -21 | 1 | dead | _read+40 | _unlock_fhandle+21 | 987 | 7 | ✓ |
-| `sub_005a9ca0+45` | -21 | 1 | dead | _read+40 | _unlock_fhandle+21 | 987 | 7 | ✓ |
-| `sub_005a9ca0+71` | -21 | 1 | dead | _read+40 | _unlock_fhandle+21 | 987 | 7 | ✓ |
-| `sub_005c0ea0+18` | -65 | 1 | dead | _unlock+d | _unlock+d | 7 | 7 | ✓ |
-| `sub_005c1150+4a` | -21 | 1 | dead | _heap_alloc+b; _nh_malloc+b | _heap_alloc+4b; _heap_alloc+4d | 4,282 | 7 | ✓ |
-| `sub_005c7a40+5ca` | -46 | 4 | dead | _ftol+19; map_tile+12; sub_0044b760+2c3 ... | _ftol+25; dataio_size+3; map_tile+1b ... | 418 | 3 | ✓ |
-| `sub_005c7a40+8df` | -46 | 4 | dead | map_tile+12; sub_00468120+1fb; sub_00468120+1fc ... | map_tile+1b; map_tile+21; sub_005667e0+141 ... | 124 | 3 | ✓ |
-| `sub_005c7a40+8f8` | -46 | 4 | dead | map_tile+12; sub_00468120+1fb; sub_00468120+1fc ... | map_tile+1b; map_tile+21; sub_005667e0+141 ... | 124 | 3 | ✓ |
-| `sub_005c7a40+981` | -38 | 4 | dead | sub_005667e0+1d; sub_0058d270+1a1; sub_0058d270+23e ... | sub_005667e0+143; sub_0058d270+de6; sub_005cb230+162 ... | 111 | 3 | ✓ |
-| `sub_005c7a40+9b6` | -38 | 4 | dead | sub_005667e0+1d; sub_0058d270+1a1; sub_0058d270+23e ... | sub_005667e0+143; sub_0058d270+de6; sub_005cb230+162 ... | 111 | 3 | ✓ |
-| `sub_005c7a40+a48` | -46 | 4 | dead | map_tile+12; sub_00468120+1fb; sub_00468120+1fc ... | map_tile+1b; map_tile+21; sub_005667e0+141 ... | 124 | 3 | ✓ |
-| `sub_005c7a40+a79` | -46 | 4 | dead | map_tile+12; sub_00468120+1fb; sub_00468120+1fc ... | map_tile+1b; map_tile+21; sub_005667e0+141 ... | 124 | 3 | ✓ |
-| `sub_005c7a40+af8` | -38 | 4 | dead | sub_0058d270+1a1; sub_0058d270+23e; sub_0058d270+c6a ... | sub_0058d270+de6; sub_0058d270+de9; sub_005cb230+162 ... | 13 | 1 | ✓ |
-| `sub_005c7a40+b2d` | -38 | 4 | dead | sub_0058d270+1a1; sub_0058d270+23e; sub_0058d270+c6a ... | sub_0058d270+de6; sub_0058d270+de9; sub_005cb230+162 ... | 13 | 1 | ✓ |
-| `sub_005c7a40+e9c` | -46 | 4 | dead | map_tile+12; sub_00468120+1fb; sub_005667e0+6 ... | map_tile+1b; map_tile+21; sub_005667e0+141 ... | 43 | 1 | ✓ |
-| `sub_005e5980+af5` | -2 | 4 | dead | sub_005e0940+9; sub_005e9270+84 | sub_00564590+1f; sub_005f66a0+10a; sub_005f66a0+12c ... | 40,674 | 2 | ✓ |
-| `sub_005e6a20+e2` | -6 | 4 | dead | _ftol+19; sub_004b72f0+9; sub_004c5220+152 ... | _ftol+25; sub_004b2e00+13; sub_004b72f0+12e ... | 75,060 | 3 | ✓ |
-| `sub_005e6a20+1ab` | -6 | 4 | dead | _ftol+19; sub_004b72f0+9; sub_004c5220+179 ... | _ftol+25; sub_004b72f0+12e; sub_004c5220+18c ... | 24,132 | 3 | ✓ |
-| `sub_005e6a20+2eb` | -6 | 4 | dead | _ftol+19; sub_004b72f0+9; sub_004c5220+152 ... | _ftol+25; sub_004b2e00+13; sub_004b72f0+12e ... | 20,010 | 3 | ✓ |
-| `sub_005f13a0+ee` | +84, +85, +86, +87, ... | 1 | dead | never written; sub_005f13a0+176; sub_005f13a0+377 ... | host code; sub_00590c90+e6b; sub_005fc7e0+5a9 ... | 918 | 1 |  |
-| `sub_005f1a90+8c` | -11 | 4 | dead | random_int+14; sub_005f13a0+390 | random_int+30; sub_005f13a0+436 | 312 | 1 | ✓ |
-| `sub_005f1a90+9f` | -7 | 4 | dead | random_int+9; sub_005f13a0+1a1 | random_int+30; sub_005f13a0+436 | 281 | 1 | ✓ |
-| `sub_005f9d30+0` | +104, +105, +106, +107 | 4 | dead | eh_vector_destructor_iterator+20; flc_color+119; flc_color+145 ... | eh_vector_destructor_iterator+63; flc_color+1bf; jgl!sub_1004d490+9a ... | 22 | 7 |  |
-| `sub_005fa380+c` | +120 | 4 | dead | sub_00620300+89; sub_0062aa50+4b; sub_00644f10+9 | sub_0059f9d0+7fe; sub_00610e20+21; sub_00644f10+71 | 16 | 7 |  |
-| `sub_005fb010+cb` | -71 | 4 | dead | sub_005f17e0+bc; sub_005f9d90+5f; sub_00603750+d3 | sub_00439600+10; sub_005e9810+12f; sub_005fc7e0+5a9 | 94 | 1 | ✓ |
-| `sub_005fcd90+63` | -24 | 4 | dead | sub_005f17e0+1ad | sub_005fc7e0+5a9 | 1 | 1 | ✓ |
-| `sub_005fcd90+68` | -28 | 4 | dead | sub_005f17e0+1ad | sub_005fc7e0+5a9 | 1 | 1 | ✓ |
-| `sub_005fcf50+dd` | -44 | 4 | dead | _lock+58 | _lock+58 | 1 | 1 | ✓ |
-| `sub_005fdf10+125` | -31 | 4 | dead | _heap_alloc+3f; sub_005fdf10+562 | _heap_alloc+45; sub_005fdf10+6ae | 6,436 | 1 | ✓ |
-| `sub_005fdf10+142` | -31 | 4 | dead | _heap_alloc+3f; sub_005fdf10+562 | _heap_alloc+45; sub_005fdf10+6ae | 6,436 | 1 | ✓ |
-| `sub_005fdf10+54b` | -22 | 4 | dead | _heap_alloc+3c | _heap_alloc+45 | 484 | 1 | ✓ |
-| `sub_005fe9c0+28b` | -84 | 4 | dead | sub_006503a0+7 | sub_006503a0+a5 | 1 | 1 | ✓ |
-| `sub_005fe9c0+5d4` | -56 | 4 | dead | sub_005e9810+3c | sub_005fa430+91 | 5 | 1 | ✓ |
-| `sub_006011a0+436` | -8483 | 4 | dead | sub_005f19a0+aa | _ftol+26 | 170 | 1 | ✓ |
-| `sub_006011a0+446` | -8483 | 4 | dead | sub_005f19a0+aa | _ftol+26 | 298 | 1 | ✓ |
-| `sub_00601ac0+1a7` | -2 | 4 | dead | random_int+1a; sub_005e9810+0; sub_005eb720+20 | random_int+30; sub_005e9810+12e; sub_005eb710+d | 2,416 | 1 | ✓ |
-| `sub_00604f80+273` | -7 | 4 | dead | sub_00605d20+1; sub_00606120+113 | sub_00605d20+11a; sub_00605d20+16c; sub_00605d20+1a4 ... | 5,024 | 7 | ✓ |
-| `flc_color+6a` | -782, -781 | 4 | dead | __sbh_alloc_block+26; flc_color+119; flc_color+145 ... | __sbh_alloc_block+307; _ftol+26; flc_color+1bd ... | 2,515,124 | 7 | ✓ |
-| `flc_color+102` | -787, -786, -785 | 4 | dead | __sbh_alloc_block+11; __sbh_alloc_block+16; __sbh_alloc_block+176 ... | __sbh_alloc_block+17b; __sbh_alloc_block+1a1; __sbh_alloc_block+304 ... | 453,349,120 | 7 | ✓ |
-| `flc_color+12f` | -787, -786, -785 | 4 | dead | __sbh_alloc_block+11; __sbh_alloc_block+16; __sbh_alloc_block+176 ... | __sbh_alloc_block+17b; __sbh_alloc_block+1a1; __sbh_alloc_block+304 ... | 453,349,120 | 7 | ✓ |
-| `flc_color+15b` | -787, -786, -785 | 4 | dead | __sbh_alloc_block+11; __sbh_alloc_block+16; __sbh_alloc_block+176 ... | __sbh_alloc_block+17b; __sbh_alloc_block+1a1; __sbh_alloc_block+304 ... | 453,349,120 | 7 | ✓ |
-| `flc_delta_flc+3c` | -22, -21 | 4 | dead | flc_byte_run+41; flc_byte_run+d4; flc_chunk+8 ... | flc_byte_run+120; flc_byte_run+e3; flc_chunk+1fb ... | 97,132,197 | 7 | ✓ |
-| `flc_delta_flc+74` | -26, -25 | 4 | dead | flc_byte_run+de; flc_chunk+1ab; flc_chunk+f6 ... | flc_byte_run+123; flc_color+1bf; flc_color+1c2 ... | 98,985,567 | 7 | ✓ |
-| `flc_delta_flc+9b` | -26, -25 | 4 | dead | flc_byte_run+de; flc_chunk+1ab; flc_chunk+f6 ... | flc_byte_run+123; flc_color+1bf; flc_color+1c2 ... | 4,346,962 | 7 | ✓ |
-| `flc_delta_flc+bd` | -26, -25 | 4 | dead | flc_byte_run+de; flc_chunk+1ab; flc_chunk+f6 ... | flc_byte_run+123; flc_color+1bf; flc_color+1c2 ... | 94,638,605 | 7 | ✓ |
-| `flc_delta_flc+103` | -26, -25 | 4 | dead | flc_byte_run+de; flc_chunk+1ab; flc_chunk+f6 ... | flc_byte_run+123; flc_color+1bf; flc_color+1c2 ... | 311,551,779 | 7 | ✓ |
-| `flc_delta_flc+141` | -35, -34, -33 | 4 | dead | flc_chunk+1b3; flc_color+0; flc_color+119 ... | flc_byte_run+123; flc_color+1bf; flc_color+1c1 ... | 237,131,228 | 7 | ✓ |
-| `string_trim_end+35` | +425, +426, +427 | 1 | dead | _read_lk+e; jgl!sub_1000aa50+6; string_trim_end+15 ... | _read_lk+1d6; jgl!sub_1000aa50+268; string_trim_end+4f ... | 4,401 | 7 |  |
-| `sub_0062d1e0+1cb` | -4135, -4134, -4133 | 4 | dead | jgl!sub_1003d090+17; jgl!sub_1003d090+1d; jgl!sub_1003d090+25 ... | fgets+61; host code; jgl!sub_10001e00+5f ... | 531 | 7 | ✓ |
-| `sub_0062d1e0+83c` | -4139, -4138, -4137 | 4 | dead | pcx_decode8+3d1; pcx_decode8+3f5; pcx_decode8+435 ... | pcx_decode8+474; sub_004bfd90+469; sub_0059f9d0+7fe ... | 147 | 2 | ✓ |
-| `sub_0063d500+be` | -11 | 4 | dead | sub_00638bf0+0 | sub_00638bf0+13e | 290 | 5 | ✓ |
-| `sub_0063d770+93f` | -7 | 4 | dead | atol+0; sub_004a67b0+2; sub_005a5e30+3 ... | atol+89; sub_004a67b0+74; sub_005a5e30+569 ... | 607 | 7 | ✓ |
-| `sub_0064c900+49` | -11 | 4 | dead | never written; sub_00610c00+29; sub_00644e80+6 ... | host code; sub_005590c0+91d; sub_00627360+39 ... | 172 | 7 | ✓ |
-| `sub_0064c9a0+2db` | -715 | 4 | dead | jgl!sub_10053360+16; never written; sub_0061aaa0+552 | host code; jgl!sub_10053360+51; sub_005590c0+91d | 16 | 7 | ✓ |
-| `sub_0064cef0+321` | -8523 | 4 | dead | never written; sub_0062aa50+0 | host code; sub_0062aa50+80 | 11 | 7 | ✓ |
-| `sub_0064cef0+5d5` | +5098, +6868, +6869 | 1 | dead | never written; sub_0062aa50+55; surface_release+d4 | host code; sub_0056e790+cab; sub_005a0490+da1 | 11 | 7 |  |
-| `sub_00652980+169` | -43 | 4 | dead | fgets+7; jgl!sub_10001600+6; jgl!sub_10004fd0+53 ... | fgets+5f; jgl!sub_10001600+f; jgl!sub_100016c0+3 ... | 15,922,884 | 7 | ✓ |
-| `sub_00652980+245` | -43 | 4 | dead | fgets+7; jgl!sub_10001600+6; jgl!sub_10004fd0+53 ... | fgets+5f; jgl!sub_10001600+f; jgl!sub_100016c0+3 ... | 11,937,130 | 7 | ✓ |
-| `sub_00652980+31d` | -43 | 4 | dead | fgets+7; jgl!sub_10001600+6; jgl!sub_10004fd0+53 ... | fgets+5f; jgl!sub_10001600+f; jgl!sub_100016c0+3 ... | 45,988,481 | 7 | ✓ |
-| `sub_00652980+3db` | -43 | 4 | dead | fgets+7; jgl!sub_10001600+6; jgl!sub_10004fd0+53 ... | fgets+5f; jgl!sub_10001600+f; jgl!sub_100016c0+3 ... | 50,993,101 | 7 | ✓ |
-| `pcx_decode8+231` | -159 | 4 | dead | host code | search_path_find+1e3 | 156,748,362 | 7 | ✓ |
-| `pcx_decode8+24b` | -159 | 4 | dead | host code | search_path_find+1e3 | 61,133,399 | 7 | ✓ |
-| `pcx_decode8+295` | -155 | 4 | dead | host code | search_path_find+1e3 | 156,748,362 | 7 | ✓ |
-| `pcx_decode8+2a2` | -159 | 4 | dead | host code | search_path_find+1e3 | 156,748,362 | 7 | ✓ |
-| `pcx_decode8+2be` | -155 | 4 | dead | host code | search_path_find+1e3 | 156,748,362 | 7 | ✓ |
-| `pcx_decode8+2d8` | -155 | 4 | dead | host code | search_path_find+1e3 | 156,748,362 | 7 | ✓ |
-| `pcx_decode8+2f1` | -155 | 4 | dead | host code | search_path_find+1e3 | 156,748,362 | 7 | ✓ |
-| `eh_vector_destructor_iterator+23` | -32, -31, -30, -29 | 4 | dead | __sbh_alloc_block+11; __sbh_alloc_block+1c9; __sbh_alloc_block+26 ... | __sbh_alloc_block+306; __sbh_alloc_block+307; __sbh_free_block+326 ... | 32,358 | 7 | ✓ |
-| `sprintf+3b` | +61, +66, +69, +126, ... | 1 | dead | __sbh_alloc_block+11; _lseek+37; _unlock+6 ... | __sbh_alloc_block+306; _lseek+45; _unlock+d ... | 302 | 7 |  |
-| `_chkstk+17` | -442364, -438268, -434172, -430076, ... | 4 | dead | _heap_alloc+b; _sopen+10; _unlock_fhandle+1a ... | _heap_alloc+4b; _sopen+2ca; _unlock_fhandle+1b ... | 19,137 | 7 |  |
-| `_chkstk+24` | -445440, -25336, -23520, -23416, ... | 4 | dead | __crtLCMapStringA+20a; _read+40; _strnicmp+4 ... | __crtLCMapStringA+190; __crtLCMapStringA+20d; _strnicmp+fd ... | 9,837 | 7 |  |
-| `_chkstk+28` | -4 | 4 | stale | host code, the call of LCMapStringW at __crtLCMapStringA+14d; host code, the call of MultiByteToWideChar at __crtGetStringTypeA+c5; host code, the call of MultiByteToWideChar at __crtLCMapStringA+df ... | __crtGetStringTypeA+c5; __crtLCMapStringA+14d; __crtLCMapStringA+df ... | 54 | 7 |  |
-| `strchr+36` | +710, +711, +737, +738 | 4 | dead | never written; sub_0064b6a0+7 | host code; sub_0064b6a0+26 | 10 | 7 |  |
-| `strncpy+96` | +61, +657 | 4 | dead | never written | host code | 12 | 6 |  |
-| `strncpy+9f` | +61, +657 | 4 | dead | never written | host code | 12 | 6 |  |
-| `qsort+22` | -8 | 4 | dead | _nh_malloc+b | _heap_alloc+4d | 15 | 7 | ✓ |
-| `_findfirst+ab` | -292 | 4 | dead | sub_00616960+8 | sub_00616960+29 | 1 | 1 | ✓ |
-| `_findnext+a7` | -292, -289 | 4 | dead | host code; sub_00616960+23 | _findfirst+cb; jgl!sub_10001620+9 | 2 | 1 | ✓ |
-| `strtoxl+7` | -12 | 4 | dead | sub_00644f10+49 | sub_005ec4a0+a2a | 1 | 1 | ✓ |
-| `xtoa+45` | +49, +50, +51, +52, ... | 1 | dead | _ShrMan+76; __sbh_alloc_block+59; __sbh_find_block+23 ... | _heap_alloc+24; _ld12cvt+16a; atoi+9 ... | 3,875 | 7 |  |
-| `strcat+8b` | +75, +78, +234, +235, ... | 4 | dead | flc_chunk+0; flc_chunk+15; flc_chunk+6a ... | flc_chunk+1fe; flc_chunk+200; flc_chunk+201 ... | 11,107 | 7 |  |
-| `strcat+94` | +75, +78, +234, +235, ... | 4 | dead | flc_chunk+0; flc_chunk+15; flc_chunk+6a ... | flc_chunk+1fe; flc_chunk+200; flc_chunk+201 ... | 11,107 | 7 |  |
-| `strcat+1c` | +90, +181, +229, +230, ... | 4 | dead | __sbh_alloc_block+1c9; __sbh_alloc_new_group+8; _fsopen+14 ... | __crtLCMapStringA+190; __sbh_alloc_block+307; __sbh_alloc_new_group+f7 ... | 16,597 | 7 |  |
-| `strcat+34` | +90, +181, +229, +230, ... | 4 | dead | __sbh_alloc_block+1c9; __sbh_alloc_new_group+8; _fsopen+14 ... | __crtLCMapStringA+190; __sbh_alloc_block+307; __sbh_alloc_new_group+f7 ... | 16,458 | 7 |  |
-| `strcat+8b` | +90, +91, +93, +94, ... | 4 | dead | _ShrMan+76; _lseek+3d; _lseek+40 ... | _ld12cvt+16a; _lseek+45; _read_lk+1d4 ... | 2,608 | 7 |  |
-| `strcat+94` | +90, +91, +93, +94, ... | 4 | dead | _ShrMan+76; _lseek+3d; _lseek+40 ... | _ld12cvt+16a; _lseek+45; _read_lk+1d4 ... | 2,608 | 7 |  |
-| `strlen+20` | +73, +122, +126, +127, ... | 4 | dead | __loctotime_t+26; __sbh_alloc_block+19f; __sbh_alloc_block+26 ... | __loctotime_t+84; __sbh_alloc_block+1a1; __sbh_alloc_block+307 ... | 153,986 | 7 |  |
-| `strlen+38` | +73, +122, +126, +127, ... | 4 | dead | __loctotime_t+26; __sbh_alloc_block+19f; __sbh_alloc_block+26 ... | __loctotime_t+84; __sbh_alloc_block+1a1; __sbh_alloc_block+307 ... | 102,587 | 7 |  |
-| `strcmp+10` | +266, +267 | 4 | dead | sub_00644f10+6 | sub_00644f10+70 | 15 | 5 |  |
-| `__sbh_alloc_block+37` | -12 | 4 | dead | __sbh_resize_block+0; _lock+58 | __sbh_resize_block+2f4; _lock+58 | 590,163 | 7 | ✓ |
-| `_output+25` | -20 | 4 | dead | _openfile+13b; _openfile+13f; _output+597 ... | _openfile+146; _output+71f; _sopen+2ce ... | 828 | 7 | ✓ |
-| `_output+75` | -20 | 4 | dead | _openfile+13b; _openfile+13f; _output+597 ... | _openfile+146; _output+71f; _sopen+2ce ... | 828 | 7 |  |
-| `_input+9` | -25 | 1 | dead | _openfile+13b; host code; string_trim+0 | _openfile+146; search_path_find+1e3; string_trim+26 | 559 | 7 | ✓ |
-| `_input+99` | -57 | 1 | dead | _sopen+2a; _unlock_file+1c; sub_006077d0+7 | _sopen+2cd; _unlock_file+22; sub_006077d0+3c | 559 | 7 |  |
-| `_input+9d` | -28 | 1 | dead | _openfile+13b; host code; string_trim+0 | _openfile+146; search_path_find+1e3; string_trim+26 | 559 | 7 |  |
-| `_input+a1` | -27 | 1 | dead | _openfile+13b; host code; string_trim+0 | _openfile+146; search_path_find+1e3; string_trim+26 | 559 | 7 |  |
-| `_input+a5` | -18 | 1 | dead | _openfile+133; host code; text_reader_read_line+86 | _openfile+146; search_path_find+1e3; text_reader_read_line+8c | 559 | 7 |  |
-| `_input+a9` | -19 | 1 | dead | _openfile+133; host code; text_reader_read_line+86 | _openfile+146; search_path_find+1e3; text_reader_read_line+8c | 559 | 7 |  |
-| `_input+ad` | -26 | 1 | dead | _openfile+13b; host code; string_trim+0 | _openfile+146; search_path_find+1e3; string_trim+26 | 559 | 7 |  |
-| `_input+b3` | -9 | 1 | dead | _lock+58; host code; text_reader_read_line+7 | _lock+58; search_path_find+1e3; text_reader_read_line+ab | 559 | 7 |  |
-| `_input+707` | +393 | 1 | dead | jgl!sub_1003b7f0+e | jgl!sub_1003b7f0+e | 1 | 1 |  |
-| `_ioinit+64` | -26 | 2 | dead | calloc+6 | calloc+85 | 7 | 7 | ✓ |
-| `_read_lk+6` | -12, -11, -10, -9 | 4 | dead | _fwrite_lk+32; _fwrite_lk+d8; _get_osfhandle+28 ... | _heap_alloc+45; _lseek+45; _lseek+4a ... | 331,885 | 7 | ✓ |
-| `_control87+9` | -6 | 4 | stale | host code, the call of a pointer at _ms_p5_mp_test_fdiv+21 | _unlock+14 | 7 | 7 |  |
-| `__strgtold12+44e` | -56, -55 | 4 | dead | _ShrMan+52; flc_chunk+7; sub_004295d0+87 ... | _ShrMan+8b; flc_chunk+1fc; sub_004295d0+2f5 | 3,224 | 7 | ✓ |
-| `_sopen+26` | -5 | 1 | dead | __strgtold12+48d; _itoa+1d; _lseek+3d ... | _fltin2+7d; _heap_alloc+4d; _itoa+28 ... | 4,735 | 7 | ✓ |
-| `jgl!sub_1003b170+144` | -291, -285, -283, -278, ... | 156 | dead | __sbh_alloc_block+257; _heap_alloc+1b; _heap_alloc+b ... | _heap_alloc+24; _heap_alloc+4b; _nh_malloc+12 ... | 1,764 | 7 |  |
-| `jgl!sub_10059ce0+24` | -508 | 4 | dead | host code; jgl!sub_1005b730+199; never written | host code; jgl!sub_1005b730+19e; jgl!sub_1005e380+2f1 | 35 | 7 |  |
-| `jgl!sub_10059ce0+28` | -4 | 4 | stale | host code, the call of MultiByteToWideChar at jgl!sub_1005b730+ef; host code, the call of MultiByteToWideChar at jgl!sub_1005e380+105 | jgl!sub_1005b730+ef; jgl!sub_1005e380+105 | 21 | 7 |  |
-| `jgl!sub_1005cbb0+82` | -790 | 1 | dead | host code | search_path_find+1e3 | 7 | 7 |  |
+| reader | offset | bytes | kind | written last by | died in | reads | sessions | static | class |
+|---|---|---|---|---|---|---|---|---|---|
+| `sub_00404220+ed` | -11 | 4 | dead | sub_00403c30+d | sub_00403c30+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00404220+112` | -7 | 4 | dead | sub_00403c30+2 | sub_00403c30+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00404220+12f` | -3 | 4 | dead | sub_00403c30+78 | sub_00403c30+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00404220+27a` | -3 | 4 | dead | sub_00403c30+78 | sub_00403c30+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00404220+29f` | -7 | 4 | dead | sub_00403c30+2 | sub_00403c30+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00404220+2bc` | -11 | 4 | dead | sub_00403c30+d | sub_00403c30+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00404220+40b` | -3 | 4 | dead | sub_00403c30+78 | sub_00403c30+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00404220+430` | -7 | 4 | dead | sub_00403c30+2 | sub_00403c30+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00404220+44d` | -11 | 4 | dead | sub_00403c30+d | sub_00403c30+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00404220+59c` | -3 | 4 | dead | sub_00403c30+78 | sub_00403c30+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00404220+5c1` | -7 | 4 | dead | sub_00403c30+2 | sub_00403c30+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00404220+5de` | -11 | 4 | dead | sub_00403c30+d | sub_00403c30+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00406350+18` | -17 | 1 | dead | calloc+4c | calloc+55 | 7 | 7 | ✓ | don't-care |
+| `sub_00406350+45` | -17 | 1 | dead | calloc+4c | calloc+55 | 7 | 7 | ✓ | don't-care |
+| `sub_00419fe0+1a` | -599, -598, -597 | 4 | dead | jgl!sub_1003ce70+1e; jgl!sub_1003ce70+24; jgl!sub_1003ce70+2a | sub_004c6c10+448 | 9 | 1 | ✓ | don't-care |
+| `sub_0041a5d0+24` | -655 | 4 | dead | sub_0061c0e0+69 | sub_0061c0e0+c6 | 3 | 1 | ✓ | don't-care |
+| `sub_0041db20+18` | -25 | 1 | dead | _unlockexit+2 | _unlock+14 | 7 | 7 | ✓ | don't-care |
+| `sub_00422190+11f` | -7 | 4 | dead | sub_0041a5d0+dd | sub_006189e0+34 | 63 | 1 | ✓ | don't-care |
+| `sub_00425fb0+1e7` | -771, -770, -769 | 4 | dead | jgl!sub_1003ce70+1e; jgl!sub_1003ce70+24; jgl!sub_1003ce70+2a ... | jgl!sub_10001e00+5f; pcx_decode8+474; sub_004034e0+8a ... | 12 | 1 | ✓ | don't-care |
+| `sub_00426a10+46` | -715 | 4 | dead | sub_0061c0e0+69; surface_release+ee | sub_00426a10+3be; sub_0061c0e0+c6 | 6 | 1 | ✓ | don't-care |
+| `sub_00426a10+72` | -715 | 4 | dead | sub_0061c0e0+69; surface_release+ee | sub_00426a10+3be; sub_0061c0e0+c6 | 6 | 1 | ✓ | don't-care |
+| `sub_00429380+b7` | -268, -267, -266, -265 | 4 | dead | __sbh_alloc_new_group+2d; _input+960; _read_lk+6e ... | __sbh_alloc_new_group+f9; _read_lk+7a; flc_color+1bf ... | 1,110 | 7 | ✓ | don't-care |
+| `sub_0042e430+c7` | -583 | 4 | dead | flc_chunk+d0; sub_0042e430+a41; surface_release+18a | flc_chunk+201; sub_00434942+e0d; sub_004b3f20+e70 | 42 | 3 | ✓ | don't-care |
+| `sub_0042e430+fb` | -583 | 4 | dead | flc_chunk+d0; sub_0042e430+a41; surface_release+18a | flc_chunk+201; sub_00434942+e0d; sub_004b3f20+e70 | 42 | 3 | ✓ | don't-care |
+| `sub_0042e430+12a` | -583 | 4 | dead | flc_chunk+d0; sub_0042e430+a41; surface_release+18a | flc_chunk+201; sub_00434942+e0d; sub_004b3f20+e70 | 42 | 3 | ✓ | don't-care |
+| `sub_0042e430+177` | -655 | 4 | dead | host code; sub_0042e430+371; surface_release+10c ... | search_path_find+1e3; sub_00434942+e0d; sub_004b3f20+e70 ... | 42 | 3 | ✓ | don't-care |
+| `sub_0042e430+1c9` | -655 | 4 | dead | host code; sub_0042e430+371; surface_release+10c ... | search_path_find+1e3; sub_00434942+e0d; sub_004b3f20+e70 ... | 42 | 3 | ✓ | don't-care |
+| `sub_0042e430+24c` | -655 | 4 | dead | host code; sub_0042e430+371; surface_release+10c ... | search_path_find+1e3; sub_00434942+e0d; sub_004b3f20+e70 ... | 42 | 3 | ✓ | don't-care |
+| `sub_0042e430+27c` | -611, -609 | 4 | dead | jgl!sub_100539f0+67; sub_0042e430+49e; sub_0060ed10+12d ... | jgl!sub_100539f0+532; sub_00434942+e0d; sub_004b3f20+e70 ... | 44 | 3 | ✓ | don't-care |
+| `sub_0042e430+2ae` | -611, -609 | 4 | dead | jgl!sub_100539f0+67; sub_0042e430+49e; sub_0060ed10+12d ... | jgl!sub_100539f0+532; sub_00434942+e0d; sub_004b3f20+e70 ... | 44 | 3 | ✓ | don't-care |
+| `sub_0042e430+2e3` | -611, -609 | 4 | dead | jgl!sub_100539f0+67; sub_0042e430+49e; sub_0060ed10+12d ... | jgl!sub_100539f0+532; sub_00434942+e0d; sub_004b3f20+e70 ... | 44 | 3 | ✓ | don't-care |
+| `sub_0042e430+319` | -611, -609 | 4 | dead | jgl!sub_100539f0+67; sub_0042e430+49e; sub_0060ed10+12d ... | jgl!sub_100539f0+532; sub_00434942+e0d; sub_004b3f20+e70 ... | 44 | 3 | ✓ | don't-care |
+| `sub_0042e430+34b` | -611, -609 | 4 | dead | jgl!sub_100539f0+67; sub_0042e430+49e; sub_0060ed10+12d ... | jgl!sub_100539f0+532; sub_00434942+e0d; sub_004b3f20+e70 ... | 44 | 3 | ✓ | don't-care |
+| `sub_0042e430+37d` | -631 | 4 | dead | sub_0042e430+16c1; sub_0042e430+183c; sub_0060ba20+111 ... | sub_00434942+e0d; sub_004b3f20+e70; sub_0060ba20+151 | 42 | 3 | ✓ | don't-care |
+| `sub_0042e430+3cc` | -631 | 4 | dead | sub_0042e430+16c1; sub_0042e430+183c; sub_0060ba20+111 ... | sub_00434942+e0d; sub_004b3f20+e70; sub_0060ba20+151 | 42 | 3 | ✓ | don't-care |
+| `sub_0042e430+401` | -631 | 4 | dead | sub_0042e430+16c1; sub_0042e430+183c; sub_0060ba20+111 ... | sub_00434942+e0d; sub_004b3f20+e70; sub_0060ba20+151 | 42 | 3 | ✓ | don't-care |
+| `sub_0042e430+453` | -631 | 4 | dead | sub_0042e430+16c1; sub_0042e430+183c; sub_0060ba20+111 ... | sub_00434942+e0d; sub_004b3f20+e70; sub_0060ba20+151 | 42 | 3 | ✓ | don't-care |
+| `sub_0042e430+496` | -631 | 4 | dead | sub_0042e430+16c1; sub_0042e430+183c; sub_0060ba20+111 ... | sub_00434942+e0d; sub_004b3f20+e70; sub_0060ba20+151 | 42 | 3 | ✓ | don't-care |
+| `sub_0042e430+941` | -631 | 4 | dead | sub_0042e430+16c1; sub_0042e430+183c; sub_0060ba20+111 ... | sub_00434942+e0d; sub_004b3f20+e70; sub_0060ba20+151 | 42 | 3 | ✓ | don't-care |
+| `sub_0042e430+974` | -631 | 4 | dead | sub_0042e430+16c1; sub_0042e430+183c; sub_0060ba20+111 ... | sub_00434942+e0d; sub_004b3f20+e70; sub_0060ba20+151 | 42 | 3 | ✓ | don't-care |
+| `sub_0042e430+9a8` | -631 | 4 | dead | sub_0042e430+16c1; sub_0042e430+183c; sub_0060ba20+111 ... | sub_00434942+e0d; sub_004b3f20+e70; sub_0060ba20+151 | 42 | 3 | ✓ | don't-care |
+| `sub_0042e430+9db` | -539 | 4 | dead | jgl!_memset+12; sub_0042e430+2963; surface_release+248 | jgl!_memset+51; sub_00434942+e0d; sub_004b3f20+e70 | 42 | 3 | ✓ | don't-care |
+| `sub_0042e430+a14` | -539 | 4 | dead | jgl!_memset+12; sub_0042e430+2963; surface_release+248 | jgl!_memset+51; sub_00434942+e0d; sub_004b3f20+e70 | 42 | 3 | ✓ | don't-care |
+| `sub_00435960+137` | -11 | 4 | dead | sub_004357d0+18; sub_004357d0+bd | sub_004357d0+181 | 11,763 | 3 | ✓ | don't-care |
+| `sub_00435960+400` | -11 | 4 | dead | sub_004357d0+18 | sub_004357d0+181 | 2 | 1 |  | don't-care |
+| `sub_00435960+b1c` | -11 | 4 | dead | sub_004357d0+18; sub_004357d0+bd | sub_004357d0+181 | 14 | 1 |  | don't-care |
+| `sub_00436740+ac` | -3 | 4 | dead | sub_00447c80+4ef; sub_005f66a0+14d | sub_00438d60+2fe; sub_00447c80+504 | 72 | 2 | ✓ | don't-care |
+| `sub_00436840+189` | -3 | 4 | dead | sub_00435960+787; sub_00435960+816; sub_00438d60+126 ... | sub_0042df10+515; sub_00438d60+2fe; sub_004bbdb0+18f ... | 207 | 3 | ✓ | don't-care |
+| `sub_00436a50+be` | -3 | 4 | dead | sub_004b4da0+0 | sub_004b4da0+6d | 1 | 1 | ✓ | don't-care |
+| `sub_00437d60+c0` | -27 | 4 | dead | sub_00436e30+86; sub_004382a0+9; sub_0058d270+46 ... | sub_004382a0+164; sub_004c2b20+d8; sub_0058d270+c1b ... | 17,036 | 3 | ✓ | don't-care |
+| `sub_00437d60+f8` | -23 | 4 | dead | map_tile+12; sub_00436e30+83; sub_00436e30+b4 ... | map_tile+1b; sub_004382a0+165; sub_004c2b20+d8 ... | 17,846 | 3 | ✓ | don't-care |
+| `sub_00437d60+3b7` | -39 | 4 | dead | sub_004382a0+125; sub_004382a0+13a; sub_004382a0+f1 ... | sub_00437630+4d8; sub_00437630+528; sub_00437630+574 ... | 2,049 | 3 | ✓ | don't-care |
+| `sub_00437d60+3c3` | -15 | 4 | dead | sub_00436e30+6; sub_004382a0+148; sub_00460026+268 ... | sub_00436e30+c5; sub_004382a0+166; sub_005762f0+137 ... | 2,049 | 3 | ✓ | don't-care |
+| `sub_00437d60+406` | -43 | 4 | dead | sub_004382a0+119; sub_004382a0+13c; sub_004382a0+e8 ... | map_tile+21; sub_00437630+4d8; sub_00437630+528 ... | 2,049 | 3 | ✓ | don't-care |
+| `sub_00437d60+40e` | -11 | 4 | dead | sub_00436e30+5; sub_004382a0+154; sub_00460026+267 ... | sub_00436e30+c6; sub_004382a0+166; sub_005724c0+129 ... | 2,049 | 3 | ✓ | don't-care |
+| `sub_00437d60+456` | -7 | 4 | dead | sub_00436e30+4; sub_00438410+19; sub_005724c0+5 | sub_00436e30+c7; sub_00438410+5c; sub_005724c0+12a | 2,049 | 3 | ✓ | don't-care |
+| `sub_00437d60+4cb` | -3 | 4 | dead | sub_00436e30+3; sub_00438410+8; sub_005724c0+a9 | sub_00436e30+ca; sub_00438410+5d; sub_005724c0+12b | 56 | 2 | ✓ | don't-care |
+| `sub_00444250+7d9` | -6 | 4 | dead | _heap_alloc+3c | _heap_alloc+45 | 437 | 1 | ✓ | don't-care |
+| `sub_00444e49+166` | -6 | 4 | dead | _heap_alloc+3c | _heap_alloc+45 | 190 | 1 | ✓ | don't-care |
+| `sub_00447c80+28d` | -8 | 4 | dead | sub_00448650+2 | sub_00448650+1b48 | 47 | 3 | ✓ | don't-care |
+| `sub_00447c80+291` | -8 | 4 | dead | sub_00448650+2 | sub_00448650+1b48 | 47 | 3 | ✓ | don't-care |
+| `sub_0044d240+43` | -7 | 4 | dead | sub_005f66a0+6 | sub_005f66a0+107; sub_005f66a0+129; sub_005f66a0+14c ... | 234 | 1 | ✓ | don't-care |
+| `sub_0044f660+c6` | -11 | 4 | dead | sub_0044f200+2; sub_0044f350+6; sub_004507d0+e ... | sub_0044f200+13d; sub_0044f350+13a; sub_004507d0+19c ... | 90,611 | 3 | ✓ | don't-care |
+| `sub_00452860+a31` | -30 | 4 | dead | sub_0056d5e0+b | sub_0056d5e0+48 | 579 | 1 | ✓ | don't-care |
+| `sub_00452860+a62` | -30 | 4 | dead | sub_0056d5e0+b | sub_0056d5e0+48 | 579 | 1 | ✓ | don't-care |
+| `sub_00454600+811` | -10 | 4 | dead | sub_005d1f20+37 | sub_0056d5e0+4e | 458 | 2 | ✓ | don't-care |
+| `sub_00454600+86b` | -10 | 4 | dead | sub_005d1f20+37 | sub_0056d5e0+4e | 44 | 1 | ✓ | don't-care |
+| `sub_0045a2e0+c1f` | -7 | 4 | dead | sub_005d1f20+0 | sub_005d1f20+9f | 6 | 1 | ✓ | don't-care |
+| `sub_0045a2e0+1098` | -3 | 4 | dead | sub_00463630+3c | sub_005d1f20+a0 | 6 | 1 | ✓ | don't-care |
+| `sub_0045ea70+36a` | -10 | 4 | dead | sub_00450980+2; sub_005d1f20+37 | sub_00450980+221; sub_0056d5e0+4e | 649 | 3 | ✓ | don't-care |
+| `sub_00460026+207` | -10 | 4 | dead | sub_00450980+2; sub_005d1f20+37 | sub_00450980+221; sub_0056d5e0+4e | 146 | 2 | ✓ | don't-care |
+| `sub_004638c0+538` | -14 | 4 | dead | sub_0056b030+1f; sub_005cb430+1; sub_005fa0a0+b | sub_0056b030+762; sub_005cb430+80; sub_005fa0d0+12 | 37 | 3 |  | don't-care |
+| `sub_004638c0+700` | -14 | 4 | dead | sub_005cb430+1 | sub_005cb430+80 | 2 | 2 |  | don't-care |
+| `sub_00466140+22b` | -2 | 4 | dead | sub_005c1970+c; sub_005cd180+4 | sub_005c1970+209; sub_005cd180+137 | 12,024 | 2 | ✓ | don't-care |
+| `sub_00466820+62b` | -10 | 4 | dead | sub_005c1970+2a; sub_005cd180+c | sub_005c1970+3b; sub_005cb430+82 | 147 | 1 | ✓ | don't-care |
+| `sub_00466820+b79` | -10 | 4 | dead | sub_005c1970+2a; sub_005cd180+c | sub_005c1970+3b; sub_005cb430+82 | 5,925 | 2 | ✓ | don't-care |
+| `sub_00466820+10b3` | -10 | 4 | dead | sub_005cd180+c | sub_005cb430+82 | 3,426 | 1 | ✓ | don't-care |
+| `sub_004a4b50+ae` | -11 | 4 | dead | sub_00503330+2e8; sub_0052a6b0+185; sub_0053f040+11 ... | sub_00503330+37b; sub_0053f040+195; sub_00580f30+75d ... | 10 | 1 | ✓ | don't-care |
+| `sub_004a4b50+d3` | -7 | 4 | dead | sub_00503330+2ff; sub_0052a6b0+183; sub_0053f040+1 ... | sub_00503330+37b; sub_0053f040+196; sub_00580f30+75d ... | 10 | 1 | ✓ | don't-care |
+| `sub_004a4b50+f0` | -3 | 4 | dead | sub_00503330+287; sub_0052a6b0+0; sub_0053f040+24 ... | sub_00503330+37b; sub_0052a6b0+19a; sub_0053f040+197 ... | 10 | 1 | ✓ | don't-care |
+| `sub_004adf40+144` | -12 | 4 | dead | sub_0057a1b0+6 | sub_0057a1b0+290 | 148 | 2 | ✓ | don't-care |
+| `sub_004adf40+148` | -16 | 4 | dead | sub_0057a1b0+7 | sub_0057a1b0+28f | 148 | 2 | ✓ | don't-care |
+| `sub_004adf40+2de` | -4 | 4 | dead | sub_004691e0+5 | sub_004691e0+3e; sub_004691e0+61 | 379 | 1 | ✓ | don't-care |
+| `sub_004adf40+2e2` | -8, -6 | 4 | dead | sub_0057a1b0+0; sub_0057a1b0+24 | sub_0057a1b0+291 | 758 | 1 | ✓ | don't-care |
+| `sub_004ae370+1e7` | -11 | 4 | dead | sub_005c7a40+182 | sub_005c7a40+1a2 | 6 | 1 |  | don't-care |
+| `sub_004ae370+20b` | -7 | 4 | dead | sub_004283c0+20; sub_004283c0+35 | sub_005c7a40+1a2 | 6 | 1 |  | don't-care |
+| `sub_004af6e0+2a` | -1721 | 1 | dead | host code | __crtLCMapStringA+190 | 7 | 7 | ✓ | don't-care |
+| `sub_004b26f0+15` | +964 | 4 | dead | sub_00644e80+6 | sub_00644e80+7d | 70 | 7 |  | don't-care |
+| `sub_004b3510+1bd` | -21 | 1 | dead | _heap_alloc+b; _nh_malloc+b | _heap_alloc+4b; _heap_alloc+4d | 965 | 7 | ✓ | don't-care |
+| `sub_004b3f20+13e` | -1391, -1390, -1389 | 4 | dead | flc_color+119; flc_color+145; flc_color+172 ... | flc_color+1bf; sub_00644f10+71 | 6 | 1 | ✓ | don't-care |
+| `sub_004b3f20+1a4` | -1391, -1390, -1389 | 4 | dead | flc_color+119; flc_color+145; flc_color+172 ... | flc_color+1bf; sub_00644f10+71 | 6 | 1 | ✓ | don't-care |
+| `sub_004b3f20+219` | -1391, -1390, -1389 | 4 | dead | flc_color+119; flc_color+145; flc_color+172 ... | flc_color+1bf; sub_004b3f20+e70; sub_004bfd90+469 ... | 23 | 3 | ✓ | don't-care |
+| `sub_004b3f20+24c` | -1391, -1390, -1389 | 4 | dead | flc_color+119; flc_color+145; flc_color+172 ... | flc_color+1bf; sub_004b3f20+e70; sub_004bfd90+469 ... | 23 | 3 | ✓ | don't-care |
+| `sub_004b3f20+a53` | -1387, -1386, -1385 | 4 | dead | flc_color+119; flc_color+145; flc_color+172 ... | flc_color+1bf; sub_0062a7f0+37 | 6 | 1 | ✓ | don't-care |
+| `sub_004b3f20+ddc` | -1371, -1370, -1369 | 4 | dead | flc_color+119; flc_color+145; flc_color+172 ... | flc_color+1bf; sub_004bfd90+469; sub_0056e790+cab ... | 62 | 3 | ✓ | don't-care |
+| `sub_004b6a70+ca` | -11 | 4 | dead | sub_0042da80+a; sub_0042e430+28 | sub_0042da80+128; sub_00434942+e0d | 34 | 3 | ✓ | don't-care |
+| `sub_004b6a70+fe` | -11 | 4 | dead | sub_0042e430+28 | sub_00434942+e0d | 16 | 2 | ✓ | don't-care |
+| `sub_004b7590+70` | -3 | 4 | dead | sub_004b3f20+27e; sub_004b7e30+204; sub_004c1eb0+22e ... | sub_0047d8f0+23; sub_004b3dd0+140; sub_004c28f0+58 ... | 384 | 2 | ✓ | don't-care |
+| `sub_004b7770+113` | -3 | 4 | dead | sub_004b3f20+27e; sub_004b7e30+204; sub_004c1eb0+22e ... | sub_0047d8f0+23; sub_004b3dd0+140; sub_004c28f0+58 ... | 384 | 2 | ✓ | don't-care |
+| `sub_004b7770+18b` | -3 | 4 | dead | sub_004b3f20+27e; sub_004b3f20+3d3; sub_004b7500+18 ... | map_tile+21; sub_0047d8f0+23; sub_0047d8f0+28 ... | 8,769 | 3 | ✓ | don't-care |
+| `sub_004b8140+13d` | -19 | 4 | dead | sub_0042e430+36; sub_004b3af0+152; sub_004b72f0+5 ... | sub_004041d0+7; sub_00434942+e0d; sub_004b3af0+57 ... | 17,526 | 3 | ✓ | don't-care |
+| `sub_004b8a10+64` | -3 | 4 | dead | sub_004b9d90+6f | sub_004b9d90+96 | 9 | 2 | ✓ | don't-care |
+| `sub_004b8b00+4b` | -3 | 4 | dead | sub_004b9d90+6f | sub_004b9d90+96 | 6 | 2 | ✓ | don't-care |
+| `sub_004b8bc0+60` | -11 | 4 | dead | random_int+9; sub_004b8bc0+cb | random_int+30; sub_004b8bc0+175 | 9 | 2 | ✓ | don't-care |
+| `sub_004b8bc0+fc` | -3 | 4 | dead | sub_004fd670+534 | sub_004fdfd0+2a | 6 | 2 | ✓ | don't-care |
+| `sub_004b8fb0+191` | -19 | 4 | dead | sub_004c4660+5 | sub_004c4660+3ae; sub_004c4660+40e | 409 | 3 | ✓ | don't-care |
+| `sub_004b8fb0+1e7` | -19 | 4 | dead | sub_004c4660+5 | sub_004c4660+3ae; sub_004c4660+40e | 74 | 2 | ✓ | don't-care |
+| `sub_004b8fb0+318` | -19 | 4 | dead | sub_004c4660+5 | sub_004c4660+3ae; sub_004c4660+40e | 4 | 2 | ✓ | don't-care |
+| `sub_004b9600+5c` | -11 | 4 | dead | sub_004357d0+18; sub_004399d0+b; sub_004c4660+3eb ... | sub_004357d0+181; sub_004c0fb0+161; sub_004c0fb0+1ed ... | 2,558 | 3 | ✓ | don't-care |
+| `sub_004b9600+168` | -7 | 4 | dead | sub_00435960+753; sub_00435960+8d5; sub_004c5f60+201 | sub_00435960+dcd; sub_004b8fb0+64e | 17 | 2 | ✓ | don't-care |
+| `sub_004b9600+1b7` | -3 | 4 | dead | sub_00435960+744; sub_00435960+8c6; sub_004c5f60+61 | sub_00435960+af5; sub_00435960+bb1; sub_00435960+be4 ... | 2,558 | 3 | ✓ | don't-care |
+| `sub_004b9850+488` | -3 | 4 | dead | sub_004c5f60+f | sub_00437000+62d | 9 | 2 | ✓ | don't-care |
+| `sub_004bcd10+d2` | -3 | 4 | dead | sub_004bc2d0+0 | sub_004bc2d0+a37 | 2 | 1 | ✓ | don't-care |
+| `sub_004bcd10+105` | -3 | 4 | dead | sub_004bc2d0+0 | sub_004bc2d0+a37 | 4 | 2 | ✓ | don't-care |
+| `sub_004bfd90+b4` | -23423 | 4 | dead | sub_0062aa50+4b; sub_006452f0+358 | sub_004bfd90+469; sub_0064cef0+9cb | 6 | 1 | ✓ | don't-care |
+| `sub_004bfd90+ce` | -23431, -23430, -23429 | 4 | dead | never written; sub_0062aa50+37; sub_006452f0+82 | host code; sub_004bfd90+469; sub_0064cef0+9cb | 12 | 1 | ✓ | don't-care |
+| `sub_004bfd90+221` | -23431, -23430, -23429 | 4 | dead | never written; sub_006452f0+82 | host code; sub_004bfd90+469 | 9 | 1 | ✓ | don't-care |
+| `sub_004bfd90+253` | -23431 | 4 | dead | sub_0062aa50+37 | sub_0064cef0+9cb | 3 | 1 | ✓ | don't-care |
+| `sub_004c0210+37` | -15 | 4 | dead | sub_00435960+8; sub_004b3d30+57; sub_004b8fb0+1b9 ... | sub_00428c90+15; sub_00428c90+25; sub_00435960+af4 ... | 149 | 3 | ✓ | don't-care |
+| `sub_004c0210+1c0` | -15 | 4 | dead | sub_004b3d30+57 | sub_005766b0+8b | 23 | 3 | ✓ | don't-care |
+| `sub_004c08e0+2b9` | -9947 | 4 | dead | sub_004b3af0+1; sub_0061a5d0+249; sub_0061a5d0+27d ... | sub_004b3af0+53; sub_004bfd90+469; sub_0056e790+cab ... | 255 | 2 | ✓ | don't-care |
+| `sub_004c08e0+398` | -9947 | 4 | dead | sub_004b3af0+1; sub_0061a5d0+249; sub_0061a5d0+27d ... | sub_004b3af0+53; sub_004bfd90+469; sub_0056e790+cab ... | 255 | 2 | ✓ | don't-care |
+| `sub_004c0fb0+c0` | -7 | 4 | dead | sub_00435960+753; sub_00435960+8d5; sub_004c5f60+201 | sub_00435960+af5; sub_00435960+dcd; sub_004b8fb0+64e | 149 | 3 | ✓ | don't-care |
+| `sub_004c0fb0+f1` | -7 | 4 | dead | sub_00435960+753; sub_00435960+8d5; sub_004c5f60+201 | sub_00435960+bb1; sub_00435960+be4; sub_00435960+c53 ... | 253 | 2 | ✓ | don't-care |
+| `sub_004c12e0+53` | -19 | 4 | dead | jgl!sub_10002450+2a | jgl!sub_10004050+38f; jgl!sub_10004050+39b | 48 | 5 | ✓ | don't-care |
+| `sub_004c18a0+344` | -11 | 4 | dead | sub_004b7120+142 | sub_004b3af0+57 | 1 | 1 | ✓ | don't-care |
+| `sub_004c24f0+61` | -3 | 4 | dead | map_tile+12; sub_00435960+772; sub_00435960+814 ... | map_tile+1b; sub_0042df10+515; sub_004b4da0+6c ... | 4,165 | 3 | ✓ | don't-care |
+| `sub_004c4a80+cd` | -19 | 4 | dead | sub_004c5220+3b; sub_005667e0+3 | sub_004c5220+18d; sub_005667e0+142 | 28 | 6 | ✓ | don't-care |
+| `sub_004c4a80+11b` | -15 | 4 | dead | sub_004c5130+5f | sub_004b2e00+13 | 19,130 | 6 | ✓ | don't-care |
+| `sub_004c4a80+1f7` | -7 | 4 | dead | sub_004c5130+3 | sub_004c5130+d8 | 471 | 6 | ✓ | don't-care |
+| `sub_004c5d30+4c` | -11 | 4 | dead | sub_004b9850+517; sub_0056e4f0+b; sub_005f66a0+12a ... | sub_00437000+62a; sub_004b9850+52b; sub_005667e0+146 | 17 | 2 | ✓ | don't-care |
+| `sub_004c7580+19` | -19 | 4 | dead | _itoa+1a; random_int+1a; sub_00435760+e ... | _itoa+28; random_int+30; sub_004b3af0+57 ... | 7,628 | 3 | ✓ | don't-care |
+| `sub_004c7580+89` | -19 | 4 | dead | sub_00576480+18c; sub_0060a370+9 | sub_005446c0+1b; sub_0060a370+32 | 3 | 1 | ✓ | don't-care |
+| `sub_004c7580+423` | -7 | 4 | dead | sub_004c5d30+20f; sub_00576480+5 | sub_004c5d30+21d; sub_00576480+223 | 5,930 | 2 | ✓ | don't-care |
+| `sub_004c8270+a6` | -7 | 4 | dead | random_step+6; sub_00579c40+43; sub_006085d0+9 ... | random_step+45; sub_005fa320+4; sub_006085d0+15f | 1,401 | 6 | ✓ | don't-care |
+| `sub_004c8270+f3` | -3 | 4 | dead | jgl!sub_1003bd50+21; sub_004ae370+673; sub_006085d0+0 ... | sub_00579c40+6d; sub_006085d0+15f; sub_006085d0+161 | 1,175 | 6 | ✓ | don't-care |
+| `sub_004c86a0+46` | -7 | 4 | dead | sub_004c28f0+0 | sub_004c28f0+57 | 850 | 5 | ✓ | don't-care |
+| `sub_004c86a0+ba` | -3 | 4 | dead | sub_00579830+6b | sub_004c28f0+58 | 236 | 4 | ✓ | don't-care |
+| `sub_004d01c0+9` | +4368, +4369, +4370, +4371 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004d01c0+f` | +4392, +4393, +4394, +4395 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004d01c0+21` | +4396, +4397, +4398, +4399 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004d01c0+4f` | +4384 | 1 | dead | never written | host code | 5 | 1 |  | don't-care |
+| `sub_004d01c0+6c` | +4388, +4389, +4390, +4391 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004d01c0+88` | +4380, +4381, +4382, +4383 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004d01c0+af` | +4404, +4405, +4406, +4407 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004d01c0+1f1` | +4396, +4397, +4398, +4399 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004d01c0+21d` | +4396, +4397, +4398, +4399 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004d01c0+2a2` | +4404, +4405, +4406, +4407 | 4 | dead | never written | host code | 20 | 1 |  | don't-care |
+| `sub_004d0930+e` | +4396, +4397, +4398, +4399 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004d0960+0` | +4424, +4425, +4426, +4427 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004e7aa0+d8` | -17 | 1 | dead | _onexit+75 | _unlockexit+8 | 7 | 7 | ✓ | don't-care |
+| `sub_004ed1a0+1a9` | -567 | 4 | dead | sub_004edeb0+1e0 | sub_004edeb0+157e | 1 | 1 | ✓ | don't-care |
+| `sub_004ed1a0+901` | -563, -561 | 4 | dead | sub_004edeb0+370; sub_004edeb0+484 | sub_004edeb0+157e | 2 | 1 | ✓ | don't-care |
+| `sub_004ed1a0+a8b` | -579 | 4 | dead | jgl!sub_1000ada0+8 | jgl!sub_1000ada0+171 | 1 | 1 | ✓ | don't-care |
+| `sub_004ed1a0+bba` | -575 | 4 | dead | sub_004edeb0+1e0 | sub_004edeb0+157e | 1 | 1 | ✓ | don't-care |
+| `sub_004ed1a0+c18` | -571 | 4 | dead | sub_004edeb0+1e0 | sub_004edeb0+157e | 1 | 1 | ✓ | don't-care |
+| `sub_004edeb0+260` | -931 | 4 | dead | jgl!sub_10053120+54 | jgl!sub_10053120+5e | 340 | 3 | ✓ | don't-care |
+| `sub_004edeb0+397` | -943 | 4 | dead | jgl!sub_10053120+5e | jgl!sub_10053120+5e | 297 | 6 | ✓ | don't-care |
+| `sub_004edeb0+cc8` | -939 | 4 | dead | jgl!sub_10053120+5d | jgl!sub_10053120+5e | 671 | 7 | ✓ | don't-care |
+| `sub_004edeb0+ecf` | -947 | 4 | dead | jgl!sub_10050e20+e | jgl!sub_10050e20+e | 671 | 7 | ✓ | don't-care |
+| `sub_004edeb0+12e6` | -935 | 4 | dead | jgl!sub_10053120+55 | jgl!sub_10053120+5e | 49 | 5 | ✓ | don't-care |
+| `sub_004f13f0+18` | -29 | 1 | dead | _unlock+0 | _unlock+13 | 7 | 7 | ✓ | don't-care |
+| `sub_004f67b0+df` | +51 | 4 | dead | _onexit+0 | _onexit+7c | 7,168 | 7 |  | don't-care |
+| `sub_004f7750+18` | -17 | 1 | dead | sub_00564680+1d | sub_00564680+425 | 7 | 7 | ✓ | don't-care |
+| `sub_004f7750+3e` | -17 | 1 | dead | sub_00564680+1d | sub_00564680+425 | 7 | 7 | ✓ | don't-care |
+| `sub_004f7750+5e` | -17 | 1 | dead | sub_00564680+1d | sub_00564680+425 | 7 | 7 | ✓ | don't-care |
+| `sub_004f7be0+597` | -51 | 4 | dead | __sbh_alloc_block+11; host code; random_int+28 ... | __sbh_alloc_block+306; _ftol+26; jgl!sub_1003c3d0+17a ... | 10,551 | 7 | ✓ | don't-care |
+| `sub_004f7be0+5eb` | -63, -61 | 4 | dead | __sbh_alloc_block+176; __sbh_alloc_block+19f; _ftol+19 ... | __sbh_alloc_block+17b; __sbh_alloc_block+1a1; _ftol+25 ... | 16,552 | 5 | ✓ | don't-care |
+| `sub_004f7be0+6b0` | -63, -61 | 4 | dead | __sbh_alloc_block+176; __sbh_alloc_block+19f; _ftol+19 ... | __sbh_alloc_block+17b; __sbh_alloc_block+1a1; _ftol+25 ... | 10,559 | 7 | ✓ | don't-care |
+| `sub_004fd670+555` | -103, -100, -96, -92, ... | 64 | dead | sub_004411a0+29; sub_004411a0+2d; sub_004411a0+3b2 ... | sub_004411a0+d29; sub_005cb430+7f; sub_005cb430+81 ... | 144 | 3 |  | save |
+| `sub_004fdfd0+6` | +84 | 4 | dead | sub_004fe5c0+18 | sub_004fe5c0+2ef | 9 | 3 |  | save |
+| `sub_004ff550+676` | -9923, -9922, -9921 | 4 | dead | never written | host code | 3 | 1 | ✓ | don't-care |
+| `sub_00500a10+17` | +76 | 4 | dead | sub_00598e00+0 | sub_00598e00+132 | 10 | 1 |  | don't-care |
+| `sub_00500a10+1b` | +80 | 4 | dead | sub_005994e0+3 | sub_00598e00+135 | 10 | 1 |  | don't-care |
+| `sub_00506ef0+27a` | -163 | 4 | dead | sub_00625450+183 | surface_set_font+5a | 4 | 1 | ✓ | don't-care |
+| `sub_00506ef0+31d` | -167 | 4 | dead | sub_00618dd0+40 | sub_0061c6a0+1fa | 4 | 1 | ✓ | don't-care |
+| `sub_00506ef0+48c` | -171 | 4 | dead | sub_00623f90+ec | sub_00623f90+cf2 | 4 | 1 | ✓ | don't-care |
+| `sub_00507730+68` | -135 | 4 | dead | sub_005075d0+1d | sub_005075d0+156 | 4 | 1 | ✓ | don't-care |
+| `sub_00507b30+18b` | -323 | 4 | dead | jgl!sub_100080f0+1 | jgl!sub_100080f0+133 | 28 | 1 | ✓ | don't-care |
+| `sub_005372d0+18` | -17 | 1 | dead | _nh_malloc+7 | _nh_malloc+12 | 15 | 7 | ✓ | don't-care |
+| `sub_00537750+6f` | -305 | 1 | dead | memcpy+33 | sub_005a3a10+1a2 | 7 | 7 | ✓ | don't-care |
+| `sub_00537d10+6` | +27 | 1 | dead | __sbh_alloc_block+11; _read_lk+6e; _unlock+0 ... | __sbh_alloc_block+306; _read_lk+7a; _unlock+13 ... | 60 | 7 |  | don't-care |
+| `sub_005443e0+6a` | -7, -6, -5 | 4 | dead | jgl!sub_10001600+b; sub_004b3af0+1; sub_005006f0+1 ... | jgl!sub_10001d00+73; jgl!sub_1003d120+c; map_tile+21 ... | 50,381 | 7 | ✓ | don't-care |
+| `sub_005443e0+87` | -3 | 4 | dead | jgl!sub_10001600+6; sub_004c9430+6; sub_00552c30+4bc ... | jgl!sub_10001d00+73; sub_004c9430+1ff; sub_005855e0+2ae ... | 50,379 | 7 | ✓ | don't-care |
+| `sub_00544540+6a` | -7 | 4 | dead | jgl!sub_10002450+0; sub_006142f0+0 | jgl!sub_10002450+2f; sub_006142f0+14e | 1,405 | 7 | ✓ | don't-care |
+| `sub_00544540+87` | -3 | 4 | dead | sub_004ed1a0+820; sub_004ed1a0+adf; sub_004edeb0+11f8 ... | jgl!sub_10002450+30; sub_006142f0+14f | 1,405 | 7 | ✓ | don't-care |
+| `sub_005445f0+6a` | -7 | 4 | dead | sub_0064f300+0 | sub_0064f300+9e | 1 | 1 | ✓ | don't-care |
+| `sub_005445f0+87` | -3 | 4 | dead | sub_00557980+f | sub_0064f300+9f | 1 | 1 | ✓ | don't-care |
+| `sub_00567820+4a` | -34 | 4 | dead | sub_005e9950+3d | sub_005fa380+2b | 2 | 1 | ✓ | don't-care |
+| `sub_0056c5a0+93` | -9956, -9955, -9954, -9953 | 4 | dead | never written | host code | 8 | 2 | ✓ | don't-care |
+| `sub_00572730+412` | -14 | 4 | dead | sub_004f9540+22; sub_005e8570+14 | sub_004f7be0+80e; sub_005a70c0+6e7 | 4 | 1 | ✓ | don't-care |
+| `sub_00580aa0+48` | -57 | 1 | dead | _unlock+0 | _unlock+13 | 7 | 7 | ✓ | don't-care |
+| `sub_00580aa0+10f` | -57 | 1 | dead | _unlock+0 | _unlock+13 | 7 | 7 | ✓ | don't-care |
+| `sub_005849a0+56` | -41 | 1 | dead | sub_00625450+a2 | sub_00625450+19a | 14 | 7 |  | don't-care |
+| `sub_00585d50+199` | -31 | 4 | dead | free+23; sub_004c9430+3; sub_00586240+1ef ... | free+2a; sub_004c9430+123; sub_004c9430+202 ... | 120,324 | 7 | ✓ | don't-care |
+| `sub_00585d50+1b5` | -27 | 4 | dead | free+1d; jgl!sub_10001d00+30; sub_004c9430+d ... | free+2a; jgl!sub_10001cb0+16; sub_004c9430+124 ... | 120,324 | 7 | ✓ | don't-care |
+| `sub_00585d50+1c1` | -23 | 4 | dead | __sbh_free_block+4e; __sbh_free_block+55; jgl!sub_10001d00+5 ... | free+2a; jgl!sub_10001d00+6c; sub_004c9430+124 ... | 120,324 | 7 | ✓ | don't-care |
+| `sub_00585d50+1de` | -19 | 4 | dead | free+0; jgl!sub_10001d00+2; sub_005855e0+28e ... | free+2d; jgl!sub_10001d00+6d; sub_004c9430+127 ... | 120,324 | 7 | ✓ | don't-care |
+| `sub_00585d50+203` | -15 | 4 | dead | jgl!sub_10001d00+1; operator_delete+4; sub_005855e0+28d ... | free+2e; jgl!sub_10001d00+6e; sub_004c9430+127 ... | 120,324 | 7 | ✓ | don't-care |
+| `sub_00585d50+220` | -11 | 4 | dead | sub_005443e0+19 | jgl!sub_1003d060+26 | 120,324 | 7 | ✓ | don't-care |
+| `sub_00585fb0+fc` | -11 | 4 | dead | sub_005e3bb0+260 | sub_005e3bb0+126a | 351 | 2 | ✓ | don't-care |
+| `sub_00586440+1db` | -23 | 4 | dead | sub_0059ba30+149; sub_006233c0+8 | sub_0059ba30+3c5; sub_006233c0+42 | 1,656 | 1 | ✓ | don't-care |
+| `sub_00586440+1e6` | -19 | 4 | dead | sub_0059ba30+14d; sub_006233c0+7 | sub_0059ba30+3c5; sub_006233c0+43 | 1,656 | 1 | ✓ | don't-care |
+| `sub_00586440+212` | -15 | 4 | dead | sub_005006f0+6; sub_00586970+1cb; sub_006233c0+6 | sub_005006f0+e2; sub_006109c0+74; sub_006233c0+44 | 1,656 | 1 | ✓ | don't-care |
+| `sub_00586440+237` | -11 | 4 | dead | sub_005443e0+19 | jgl!sub_1003d060+26 | 1,656 | 1 | ✓ | don't-care |
+| `sub_00586440+254` | -7 | 4 | dead | sub_005443e0+3c | jgl!sub_1003ba10+2 | 1,656 | 1 | ✓ | don't-care |
+| `sub_0058ac30+1ce` | -18 | 4 | dead | sub_004f7be0+792 | sub_00618c40+44 | 5 | 1 | ✓ | don't-care |
+| `sub_0058ac30+3c1` | -18 | 4 | dead | sub_00469570+1d3; sub_004f7be0+792; sub_00579cc0+4 ... | sub_00579cc0+152; sub_00598bf0+1f4; sub_005c7a40+108a ... | 71 | 3 | ✓ | don't-care |
+| `sub_0058b1a0+12e` | -39, -38, -37 | 4 | dead | __sbh_alloc_block+1c9; flc_color+119; flc_color+145 ... | __sbh_alloc_block+307; flc_color+1bf; sub_004c9c10+95 ... | 1,170 | 7 | ✓ | don't-care |
+| `sub_0058b1a0+1e7` | -43 | 4 | dead | __sbh_alloc_block+11; sub_004b3af0+1; sub_0058a680+c ... | __sbh_alloc_block+306; sub_004b3af0+53; sub_0058a680+53c ... | 53,428 | 7 | ✓ | don't-care |
+| `sub_0058b1a0+227` | -39 | 4 | dead | __sbh_alloc_block+1c9; sub_0058a680+4; sub_005e5980+8 ... | __sbh_alloc_block+307; sub_004c9c10+95; sub_0058a680+53d ... | 30,293 | 7 | ✓ | don't-care |
+| `sub_0058b1a0+633` | -39, -38, -37 | 4 | dead | __sbh_alloc_block+1c9; flc_color+119; flc_color+145 ... | __sbh_alloc_block+307; flc_color+1bf; sub_004c9c10+95 ... | 1,170 | 7 | ✓ | don't-care |
+| `sub_0058f000+2b7` | +12520, +12521, +12522, +12523 | 4 | dead | never written | host code | 124 | 1 |  | don't-care |
+| `sub_0058f000+3eb` | +12520, +12521, +12522, +12523 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_0058f6f0+14` | +12520, +12521, +12522, +12523 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_0058f940+f9` | +12520, +12521, +12522, +12523 | 4 | dead | never written | host code | 28 | 1 |  | don't-care |
+| `sub_00590290+1b2` | +12520, +12521, +12522, +12523 | 4 | dead | never written | host code | 32 | 1 |  | don't-care |
+| `sub_005906d0+d` | +13128, +13129, +13130, +13131 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_00592470+8` | +2020, +2021, +2022, +2023 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_005985f0+41` | -17 | 1 | dead | __sbh_free_block+1bf | free+2a | 14 | 7 | ✓ | don't-care |
+| `sub_00598710+27` | -25 | 1 | dead | _unlockexit+2 | _unlock+14 | 7 | 7 | ✓ | don't-care |
+| `sub_00598710+74` | -25 | 1 | dead | _unlockexit+2 | _unlock+14 | 7 | 7 | ✓ | don't-care |
+| `sub_00598e00+6f` | -29 | 1 | dead | sub_005851f0+398 | sub_005855e0+2b4 | 8 | 1 | ✓ | don't-care |
+| `sub_005a9ca0+18` | -21 | 1 | dead | _read+40 | _unlock_fhandle+21 | 987 | 7 | ✓ | don't-care |
+| `sub_005a9ca0+45` | -21 | 1 | dead | _read+40 | _unlock_fhandle+21 | 987 | 7 | ✓ | don't-care |
+| `sub_005a9ca0+71` | -21 | 1 | dead | _read+40 | _unlock_fhandle+21 | 987 | 7 | ✓ | don't-care |
+| `sub_005c0ea0+18` | -65 | 1 | dead | _unlock+d | _unlock+d | 7 | 7 | ✓ | don't-care |
+| `sub_005c1150+4a` | -21 | 1 | dead | _heap_alloc+b; _nh_malloc+b | _heap_alloc+4b; _heap_alloc+4d | 4,282 | 7 | ✓ | don't-care |
+| `sub_005c7a40+5ca` | -46 | 4 | dead | _ftol+19; map_tile+12; sub_0044b760+2c3 ... | _ftol+25; dataio_size+3; map_tile+1b ... | 418 | 3 | ✓ | don't-care |
+| `sub_005c7a40+8df` | -46 | 4 | dead | map_tile+12; sub_00468120+1fb; sub_00468120+1fc ... | map_tile+1b; map_tile+21; sub_005667e0+141 ... | 124 | 3 | ✓ | don't-care |
+| `sub_005c7a40+8f8` | -46 | 4 | dead | map_tile+12; sub_00468120+1fb; sub_00468120+1fc ... | map_tile+1b; map_tile+21; sub_005667e0+141 ... | 124 | 3 | ✓ | don't-care |
+| `sub_005c7a40+981` | -38 | 4 | dead | sub_005667e0+1d; sub_0058d270+1a1; sub_0058d270+23e ... | sub_005667e0+143; sub_0058d270+de6; sub_005cb230+162 ... | 111 | 3 | ✓ | don't-care |
+| `sub_005c7a40+9b6` | -38 | 4 | dead | sub_005667e0+1d; sub_0058d270+1a1; sub_0058d270+23e ... | sub_005667e0+143; sub_0058d270+de6; sub_005cb230+162 ... | 111 | 3 | ✓ | don't-care |
+| `sub_005c7a40+a48` | -46 | 4 | dead | map_tile+12; sub_00468120+1fb; sub_00468120+1fc ... | map_tile+1b; map_tile+21; sub_005667e0+141 ... | 124 | 3 | ✓ | don't-care |
+| `sub_005c7a40+a79` | -46 | 4 | dead | map_tile+12; sub_00468120+1fb; sub_00468120+1fc ... | map_tile+1b; map_tile+21; sub_005667e0+141 ... | 124 | 3 | ✓ | don't-care |
+| `sub_005c7a40+af8` | -38 | 4 | dead | sub_0058d270+1a1; sub_0058d270+23e; sub_0058d270+c6a ... | sub_0058d270+de6; sub_0058d270+de9; sub_005cb230+162 ... | 13 | 1 | ✓ | don't-care |
+| `sub_005c7a40+b2d` | -38 | 4 | dead | sub_0058d270+1a1; sub_0058d270+23e; sub_0058d270+c6a ... | sub_0058d270+de6; sub_0058d270+de9; sub_005cb230+162 ... | 13 | 1 | ✓ | don't-care |
+| `sub_005c7a40+e9c` | -46 | 4 | dead | map_tile+12; sub_00468120+1fb; sub_005667e0+6 ... | map_tile+1b; map_tile+21; sub_005667e0+141 ... | 43 | 1 | ✓ | don't-care |
+| `sub_005e5980+af5` | -2 | 4 | dead | sub_005e0940+9; sub_005e9270+84 | sub_00564590+1f; sub_005f66a0+10a; sub_005f66a0+12c ... | 40,674 | 2 | ✓ | don't-care |
+| `sub_005e6a20+e2` | -6 | 4 | dead | _ftol+19; sub_004b72f0+9; sub_004c5220+152 ... | _ftol+25; sub_004b2e00+13; sub_004b72f0+12e ... | 75,060 | 3 | ✓ | don't-care |
+| `sub_005e6a20+1ab` | -6 | 4 | dead | _ftol+19; sub_004b72f0+9; sub_004c5220+179 ... | _ftol+25; sub_004b72f0+12e; sub_004c5220+18c ... | 24,132 | 3 | ✓ | don't-care |
+| `sub_005e6a20+2eb` | -6 | 4 | dead | _ftol+19; sub_004b72f0+9; sub_004c5220+152 ... | _ftol+25; sub_004b2e00+13; sub_004b72f0+12e ... | 20,010 | 3 | ✓ | don't-care |
+| `sub_005f13a0+ee` | +84, +85, +86, +87, ... | 1 | dead | never written; sub_005f13a0+176; sub_005f13a0+377 ... | host code; sub_00590c90+e6b; sub_005fc7e0+5a9 ... | 918 | 1 |  | don't-care |
+| `sub_005f1a90+8c` | -11 | 4 | dead | random_int+14; sub_005f13a0+390 | random_int+30; sub_005f13a0+436 | 312 | 1 | ✓ | don't-care |
+| `sub_005f1a90+9f` | -7 | 4 | dead | random_int+9; sub_005f13a0+1a1 | random_int+30; sub_005f13a0+436 | 281 | 1 | ✓ | don't-care |
+| `sub_005f9d30+0` | +104, +105, +106, +107 | 4 | dead | eh_vector_destructor_iterator+20; flc_color+119; flc_color+145 ... | eh_vector_destructor_iterator+63; flc_color+1bf; jgl!sub_1004d490+9a ... | 22 | 7 |  | don't-care |
+| `sub_005fa380+c` | +120 | 4 | dead | sub_00620300+89; sub_0062aa50+4b; sub_00644f10+9 | sub_0059f9d0+7fe; sub_00610e20+21; sub_00644f10+71 | 16 | 7 |  | don't-care |
+| `sub_005fb010+cb` | -71 | 4 | dead | sub_005f17e0+bc; sub_005f9d90+5f; sub_00603750+d3 | sub_00439600+10; sub_005e9810+12f; sub_005fc7e0+5a9 | 94 | 1 | ✓ | don't-care |
+| `sub_005fcd90+63` | -24 | 4 | dead | sub_005f17e0+1ad | sub_005fc7e0+5a9 | 1 | 1 | ✓ | don't-care |
+| `sub_005fcd90+68` | -28 | 4 | dead | sub_005f17e0+1ad | sub_005fc7e0+5a9 | 1 | 1 | ✓ | don't-care |
+| `sub_005fcf50+dd` | -44 | 4 | dead | _lock+58 | _lock+58 | 1 | 1 | ✓ | don't-care |
+| `sub_005fdf10+125` | -31 | 4 | dead | _heap_alloc+3f; sub_005fdf10+562 | _heap_alloc+45; sub_005fdf10+6ae | 6,436 | 1 | ✓ | don't-care |
+| `sub_005fdf10+142` | -31 | 4 | dead | _heap_alloc+3f; sub_005fdf10+562 | _heap_alloc+45; sub_005fdf10+6ae | 6,436 | 1 | ✓ | don't-care |
+| `sub_005fdf10+54b` | -22 | 4 | dead | _heap_alloc+3c | _heap_alloc+45 | 484 | 1 | ✓ | don't-care |
+| `sub_005fe9c0+28b` | -84 | 4 | dead | sub_006503a0+7 | sub_006503a0+a5 | 1 | 1 | ✓ | don't-care |
+| `sub_005fe9c0+5d4` | -56 | 4 | dead | sub_005e9810+3c | sub_005fa430+91 | 5 | 1 | ✓ | don't-care |
+| `sub_006011a0+436` | -8483 | 4 | dead | sub_005f19a0+aa | _ftol+26 | 170 | 1 | ✓ | don't-care |
+| `sub_006011a0+446` | -8483 | 4 | dead | sub_005f19a0+aa | _ftol+26 | 298 | 1 | ✓ | don't-care |
+| `sub_00601ac0+1a7` | -2 | 4 | dead | random_int+1a; sub_005e9810+0; sub_005eb720+20 | random_int+30; sub_005e9810+12e; sub_005eb710+d | 2,416 | 1 | ✓ | don't-care |
+| `sub_00604f80+273` | -7 | 4 | dead | sub_00605d20+1; sub_00606120+113 | sub_00605d20+11a; sub_00605d20+16c; sub_00605d20+1a4 ... | 5,024 | 7 | ✓ | don't-care |
+| `flc_color+6a` | -782, -781 | 4 | dead | __sbh_alloc_block+26; flc_color+119; flc_color+145 ... | __sbh_alloc_block+307; _ftol+26; flc_color+1bd ... | 2,515,128 | 7 | ✓ | don't-care |
+| `flc_color+102` | -787, -786, -785 | 4 | dead | __sbh_alloc_block+11; __sbh_alloc_block+16; __sbh_alloc_block+176 ... | __sbh_alloc_block+17b; __sbh_alloc_block+1a1; __sbh_alloc_block+304 ... | 453,350,144 | 7 | ✓ | don't-care |
+| `flc_color+12f` | -787, -786, -785 | 4 | dead | __sbh_alloc_block+11; __sbh_alloc_block+16; __sbh_alloc_block+176 ... | __sbh_alloc_block+17b; __sbh_alloc_block+1a1; __sbh_alloc_block+304 ... | 453,350,144 | 7 | ✓ | don't-care |
+| `flc_color+15b` | -787, -786, -785 | 4 | dead | __sbh_alloc_block+11; __sbh_alloc_block+16; __sbh_alloc_block+176 ... | __sbh_alloc_block+17b; __sbh_alloc_block+1a1; __sbh_alloc_block+304 ... | 453,350,144 | 7 | ✓ | don't-care |
+| `flc_delta_flc+3c` | -22, -21 | 4 | dead | flc_byte_run+41; flc_byte_run+d4; flc_chunk+8 ... | flc_byte_run+120; flc_byte_run+e3; flc_chunk+1fb ... | 97,132,197 | 7 | ✓ | don't-care |
+| `flc_delta_flc+74` | -26, -25 | 4 | dead | flc_byte_run+de; flc_chunk+1ab; flc_chunk+f6 ... | flc_byte_run+123; flc_color+1bf; flc_color+1c2 ... | 98,985,567 | 7 | ✓ | don't-care |
+| `flc_delta_flc+9b` | -26, -25 | 4 | dead | flc_byte_run+de; flc_chunk+1ab; flc_chunk+f6 ... | flc_byte_run+123; flc_color+1bf; flc_color+1c2 ... | 4,346,962 | 7 | ✓ | don't-care |
+| `flc_delta_flc+bd` | -26, -25 | 4 | dead | flc_byte_run+de; flc_chunk+1ab; flc_chunk+f6 ... | flc_byte_run+123; flc_color+1bf; flc_color+1c2 ... | 94,638,605 | 7 | ✓ | don't-care |
+| `flc_delta_flc+103` | -26, -25 | 4 | dead | flc_byte_run+de; flc_chunk+1ab; flc_chunk+f6 ... | flc_byte_run+123; flc_color+1bf; flc_color+1c2 ... | 311,551,779 | 7 | ✓ | don't-care |
+| `flc_delta_flc+141` | -35, -34, -33 | 4 | dead | flc_chunk+1b3; flc_color+0; flc_color+119 ... | flc_byte_run+123; flc_color+1bf; flc_color+1c1 ... | 237,131,228 | 7 | ✓ | don't-care |
+| `string_trim_end+35` | +425, +426, +427 | 1 | dead | _read_lk+e; jgl!sub_1000aa50+6; string_trim_end+15 ... | _read_lk+1d6; jgl!sub_1000aa50+268; string_trim_end+4f ... | 4,401 | 7 |  | don't-care |
+| `sub_0062d1e0+1cb` | -4135, -4134, -4133 | 4 | dead | jgl!sub_1003d090+17; jgl!sub_1003d090+1d; jgl!sub_1003d090+25 ... | fgets+61; host code; jgl!sub_10001e00+5f ... | 555 | 7 | ✓ | don't-care |
+| `sub_0062d1e0+83c` | -4139, -4138, -4137 | 4 | dead | pcx_decode8+3d1; pcx_decode8+3f5; pcx_decode8+435 ... | pcx_decode8+474; sub_004bfd90+469; sub_0059f9d0+7fe ... | 147 | 2 | ✓ | don't-care |
+| `sub_0063d500+be` | -11 | 4 | dead | sub_00638bf0+0 | sub_00638bf0+13e | 290 | 5 | ✓ | don't-care |
+| `sub_0063d770+93f` | -7 | 4 | dead | atol+0; sub_004a67b0+2; sub_005a5e30+3 ... | atol+89; sub_004a67b0+74; sub_005a5e30+569 ... | 607 | 7 | ✓ | don't-care |
+| `sub_0064c900+49` | -11, -10, -9 | 4 | dead | never written; sub_00610c00+29; sub_00644e80+6 ... | host code; sub_005590c0+91d; sub_00627360+39 ... | 188 | 7 | ✓ | don't-care |
+| `sub_0064c9a0+2db` | -715, -714, -713 | 4 | dead | jgl!sub_10053360+16; never written; sub_0061aaa0+552 | host code; jgl!sub_10053360+51; sub_005590c0+91d | 24 | 7 | ✓ | don't-care |
+| `sub_0064cef0+321` | -8523, -8522, -8521 | 4 | dead | never written; sub_0062aa50+0 | host code; sub_0062aa50+80 | 31 | 7 | ✓ | don't-care |
+| `sub_00652980+169` | -43 | 4 | dead | fgets+7; jgl!sub_10001600+6; jgl!sub_10004fd0+53 ... | fgets+5f; jgl!sub_10001600+f; jgl!sub_100016c0+3 ... | 15,922,884 | 7 | ✓ | don't-care |
+| `sub_00652980+245` | -43 | 4 | dead | fgets+7; jgl!sub_10001600+6; jgl!sub_10004fd0+53 ... | fgets+5f; jgl!sub_10001600+f; jgl!sub_100016c0+3 ... | 11,937,130 | 7 | ✓ | don't-care |
+| `sub_00652980+31d` | -43 | 4 | dead | fgets+7; jgl!sub_10001600+6; jgl!sub_10004fd0+53 ... | fgets+5f; jgl!sub_10001600+f; jgl!sub_100016c0+3 ... | 45,988,481 | 7 | ✓ | don't-care |
+| `sub_00652980+3db` | -43 | 4 | dead | fgets+7; jgl!sub_10001600+6; jgl!sub_10004fd0+53 ... | fgets+5f; jgl!sub_10001600+f; jgl!sub_100016c0+3 ... | 50,993,101 | 7 | ✓ | don't-care |
+| `pcx_decode8+231` | -159 | 4 | dead | host code | search_path_find+1e3 | 156,748,362 | 7 | ✓ | don't-care |
+| `pcx_decode8+24b` | -159 | 4 | dead | host code | search_path_find+1e3 | 61,133,399 | 7 | ✓ | don't-care |
+| `pcx_decode8+295` | -155 | 4 | dead | host code | search_path_find+1e3 | 156,748,362 | 7 | ✓ | don't-care |
+| `pcx_decode8+2a2` | -159 | 4 | dead | host code | search_path_find+1e3 | 156,748,362 | 7 | ✓ | don't-care |
+| `pcx_decode8+2be` | -155 | 4 | dead | host code | search_path_find+1e3 | 156,748,362 | 7 | ✓ | don't-care |
+| `pcx_decode8+2d8` | -155 | 4 | dead | host code | search_path_find+1e3 | 156,748,362 | 7 | ✓ | don't-care |
+| `pcx_decode8+2f1` | -155 | 4 | dead | host code | search_path_find+1e3 | 156,748,362 | 7 | ✓ | don't-care |
+| `eh_vector_destructor_iterator+23` | -32, -31, -30, -29 | 4 | dead | __sbh_alloc_block+11; __sbh_alloc_block+1c9; __sbh_alloc_block+26 ... | __sbh_alloc_block+306; __sbh_alloc_block+307; __sbh_free_block+326 ... | 32,381 | 7 | ✓ | don't-care |
+| `sprintf+3b` | +61, +66, +69, +126, ... | 1 | dead | __sbh_alloc_block+11; _lseek+37; _unlock+6 ... | __sbh_alloc_block+306; _lseek+45; _unlock+d ... | 302 | 7 |  | don't-care |
+| `_chkstk+17` | -442364, -442363, -442362, -442361, ... | 4 | dead | _heap_alloc+b; _sopen+10; _unlock_fhandle+1a ... | _heap_alloc+4b; _sopen+2ca; _unlock_fhandle+1b ... | 70,338 | 7 |  | don't-care |
+| `_chkstk+24` | -445440, -445439, -445438, -445437, ... | 4 | dead | __crtLCMapStringA+20a; _read+40; _strnicmp+4 ... | __crtLCMapStringA+190; __crtLCMapStringA+20d; _strnicmp+fd ... | 19,177 | 7 |  | don't-care |
+| `_chkstk+28` | -4 | 4 | stale | host code, the call of LCMapStringW at __crtLCMapStringA+14d; host code, the call of MultiByteToWideChar at __crtGetStringTypeA+c5; host code, the call of MultiByteToWideChar at __crtLCMapStringA+df ... | __crtGetStringTypeA+c5; __crtLCMapStringA+14d; __crtLCMapStringA+df ... | 54 | 7 |  | stale |
+| `strchr+36` | +710, +711, +737, +738, ... | 4 | dead | never written; sub_0064b6a0+7 | host code; sub_0064b6a0+26 | 17 | 7 |  | don't-care |
+| `strncpy+96` | +61, +62, +63, +657, ... | 4 | dead | never written | host code | 36 | 6 |  | don't-care |
+| `strncpy+9f` | +61, +62, +63, +657, ... | 4 | dead | never written | host code | 36 | 6 |  | don't-care |
+| `qsort+22` | -8 | 4 | dead | _nh_malloc+b | _heap_alloc+4d | 15 | 7 | ✓ | don't-care |
+| `strtoxl+7` | -12 | 4 | dead | sub_00644f10+49 | sub_005ec4a0+a2a | 1 | 1 | ✓ | don't-care |
+| `xtoa+45` | +49, +50, +51, +52, ... | 1 | dead | _ShrMan+76; __sbh_alloc_block+59; __sbh_free_block+f5 ... | _heap_alloc+24; _ld12cvt+16a; atoi+9 ... | 3,875 | 7 |  | don't-care |
+| `strcat+8b` | +234, +235, +237, +238, ... | 4 | dead | flc_chunk+0; flc_chunk+15; flc_chunk+6a ... | flc_chunk+1fe; flc_chunk+200; flc_chunk+201 ... | 11,106 | 7 |  | don't-care |
+| `strcat+94` | +234, +235, +237, +238, ... | 4 | dead | flc_chunk+0; flc_chunk+15; flc_chunk+6a ... | flc_chunk+1fe; flc_chunk+200; flc_chunk+201 ... | 11,106 | 7 |  | don't-care |
+| `strcat+1c` | +90, +91, +181, +229, ... | 4 | dead | __sbh_alloc_block+1c9; __sbh_alloc_new_group+8; _fsopen+14 ... | __crtLCMapStringA+190; __sbh_alloc_block+307; __sbh_alloc_new_group+f7 ... | 16,552 | 7 |  | don't-care |
+| `strcat+34` | +90, +91, +181, +229, ... | 4 | dead | __sbh_alloc_block+1c9; __sbh_alloc_new_group+8; _fsopen+14 ... | __crtLCMapStringA+190; __sbh_alloc_block+307; __sbh_alloc_new_group+f7 ... | 16,552 | 7 |  | don't-care |
+| `strcat+8b` | +90, +91, +93, +94, ... | 4 | dead | _ShrMan+76; _lseek+3d; _lseek+40 ... | _ld12cvt+16a; _lseek+45; _read_lk+1d4 ... | 2,550 | 7 |  | don't-care |
+| `strcat+94` | +90, +91, +93, +94, ... | 4 | dead | _ShrMan+76; _lseek+3d; _lseek+40 ... | _ld12cvt+16a; _lseek+45; _read_lk+1d4 ... | 2,550 | 7 |  | don't-care |
+| `strlen+20` | +73, +122, +126, +127, ... | 4 | dead | __loctotime_t+26; __sbh_alloc_block+19f; __sbh_alloc_block+26 ... | __loctotime_t+84; __sbh_alloc_block+1a1; __sbh_alloc_block+307 ... | 154,422 | 7 |  | don't-care |
+| `strlen+38` | +73, +122, +126, +127, ... | 4 | dead | __loctotime_t+26; __sbh_alloc_block+19f; __sbh_alloc_block+26 ... | __loctotime_t+84; __sbh_alloc_block+1a1; __sbh_alloc_block+307 ... | 103,026 | 7 |  | don't-care |
+| `__sbh_alloc_block+37` | -12 | 4 | dead | __sbh_resize_block+0; _lock+58 | __sbh_resize_block+2f4; _lock+58 | 590,163 | 7 | ✓ | don't-care |
+| `_output+25` | -20 | 4 | dead | _openfile+13b; _openfile+13f; _output+597 ... | _openfile+146; _output+71f; _sopen+2ce ... | 828 | 7 | ✓ | don't-care |
+| `_output+75` | -20 | 4 | dead | _openfile+13b; _openfile+13f; _output+597 ... | _openfile+146; _output+71f; _sopen+2ce ... | 828 | 7 |  | don't-care |
+| `_input+9` | -25 | 1 | dead | _openfile+13b; host code; string_trim+0 | _openfile+146; search_path_find+1e3; string_trim+26 | 559 | 7 | ✓ | don't-care |
+| `_input+99` | -57 | 1 | dead | _sopen+2a; _unlock_file+1c; sub_006077d0+7 | _sopen+2cd; _unlock_file+22; sub_006077d0+3c | 559 | 7 |  | don't-care |
+| `_input+9d` | -28 | 1 | dead | _openfile+13b; host code; string_trim+0 | _openfile+146; search_path_find+1e3; string_trim+26 | 559 | 7 |  | don't-care |
+| `_input+a1` | -27 | 1 | dead | _openfile+13b; host code; string_trim+0 | _openfile+146; search_path_find+1e3; string_trim+26 | 559 | 7 |  | don't-care |
+| `_input+a5` | -18 | 1 | dead | _openfile+133; host code; text_reader_read_line+86 | _openfile+146; search_path_find+1e3; text_reader_read_line+8c | 559 | 7 |  | don't-care |
+| `_input+a9` | -19 | 1 | dead | _openfile+133; host code; text_reader_read_line+86 | _openfile+146; search_path_find+1e3; text_reader_read_line+8c | 559 | 7 |  | don't-care |
+| `_input+ad` | -26 | 1 | dead | _openfile+13b; host code; string_trim+0 | _openfile+146; search_path_find+1e3; string_trim+26 | 559 | 7 |  | don't-care |
+| `_input+b3` | -9 | 1 | dead | _lock+58; host code; text_reader_read_line+7 | _lock+58; search_path_find+1e3; text_reader_read_line+ab | 559 | 7 |  | don't-care |
+| `_input+707` | +393 | 1 | dead | jgl!sub_1003b7f0+e | jgl!sub_1003b7f0+e | 1 | 1 |  | don't-care |
+| `_read_lk+6` | -12, -11, -10, -9 | 4 | dead | _fwrite_lk+32; _fwrite_lk+d8; _heap_alloc+3f ... | _heap_alloc+45; _lseek+45; _lseek+4a ... | 331,927 | 7 | ✓ | don't-care |
+| `_control87+9` | -6 | 4 | stale | host code, the call of a pointer at _ms_p5_mp_test_fdiv+21 | _unlock+14 | 7 | 7 |  | stale |
+| `__strgtold12+44e` | -56, -55 | 4 | dead | _ShrMan+52; flc_chunk+7; sub_004295d0+87 ... | _ShrMan+8b; flc_chunk+1fc; sub_004295d0+2f5 | 3,224 | 7 | ✓ | don't-care |
+| `_sopen+26` | -5 | 1 | dead | _nh_malloc+b; _read+40; _sopen+18 ... | _heap_alloc+4d; _sopen+2cd; _unlock_fhandle+21 ... | 4,735 | 7 | ✓ | don't-care |
+| `jgl!sub_10059ce0+24` | -508, -507, -506, -505 | 4 | dead | host code; jgl!sub_1005b730+199; never written | host code; jgl!sub_1005b730+19e; jgl!sub_1005e380+2f1 | 77 | 7 |  | don't-care |
+| `jgl!sub_10059ce0+28` | -4 | 4 | stale | host code, the call of MultiByteToWideChar at jgl!sub_1005b730+ef; host code, the call of MultiByteToWideChar at jgl!sub_1005e380+105 | jgl!sub_1005b730+ef; jgl!sub_1005e380+105 | 21 | 7 |  | stale |
 
 ### ecx and edx that another function left
 
-*left*: written by a function that has returned since; *through*: the reader's own, or its caller's, kept through a call that did not write it.
+*left*: written by a function that has returned since; *through*: the reader's own, or its caller's, kept through a call that did not write it. Classes: 66 convention, 55 merge, 31 pushed, 15 result, 2 reserved.
 
-| reader | parts | how | kind | left by | reads | sessions |
-|---|---|---|---|---|---|---|
-| `sub_0042e430+155` | ch ecx[16:31] | use | left | sub_0047da70+0 | 42 | 3 |
-| `sub_0042e430+1a5` | ch ecx[16:31] | use | left | sub_00569140+1ce; sub_00569140+e9 | 42 | 3 |
-| `sub_00435960+107` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00435960+cc | 16,960 | 3 |
-| `sub_00437000+250` | edx[16:31] | use | through | the call of map_wrap_y at sub_00437000+220 | 77,500 | 3 |
-| `sub_00438a90+22a` | ch ecx[16:31] | use | through | the call of sub_004c9310 at sub_00438a90+216 | 6 | 2 |
-| `tile_at+14` | ecx[16:31] | use | through | the call of a pointer at sub_0042e430+820; the call of a pointer at sub_005f9f30+5; the call of map_in_bounds at sub_0042e430+809 ... | 45,626,789 | 7 |
-| `sub_00444250+47` | ecx[16:31] | use | left | sub_00603000+1a0 | 36,563 | 3 |
-| `sub_00446980+89` | edx[16:31] | use | left | sub_0056d5e0+41 | 11 | 2 |
-| `sub_00447c80+327` | dh edx[16:31] | push | left | _ftol+22 | 47 | 3 |
-| `sub_0044ee40+53` | ecx[16:31] | use | through | the call of map_in_bounds at sub_0044ee40+36 | 26,410 | 2 |
-| `sub_00451b80+1ac` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00451b80+15f | 216 | 1 |
-| `sub_00452860+554` | edx[16:31] | use | left | sub_004b3af0+43 | 3 | 1 |
-| `sub_00452860+55a` | ecx[16:31] | use | left | sub_004b8f10+98 | 3 | 1 |
-| `sub_00454600+7bf` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00454600+772 | 5,472 | 2 |
-| `sub_00457310+1f5` | ch ecx[16:31] | push | left | sub_005f4750+2 | 87 | 2 |
-| `sub_0045c380+18be` | edx[16:31] | use | left | map_tile+0 | 170 | 2 |
-| `sub_0045c380+1903` | ecx[16:31] | use | through | the call of map_tile at sub_0045c380+18d9 | 138 | 2 |
-| `sub_0045c380+1c8b` | edx[16:31] | use | left | map_tile+0 | 24 | 1 |
-| `sub_0045c380+1c91` | ecx[16:31] | use | through | the call of map_tile at sub_0045c380+1c6b | 24 | 1 |
-| `sub_0045c380+1cc8` | edx[16:31] | use | left | map_tile+0 | 24 | 1 |
-| `sub_0045c380+1cce` | ecx[16:31] | use | through | the call of map_tile at sub_0045c380+1c9e | 24 | 1 |
-| `sub_0045ea70+5a` | ch ecx[16:31] | push | left | sub_005f4750+2 | 109 | 3 |
-| `sub_0045ea70+102d` | edx[16:31] | use | through | the call of a pointer at sub_0045ea70+ff1 | 816 | 2 |
-| `sub_0045ea70+1066` | ecx[16:31] | use | through | the call of map_tile at sub_0045ea70+1040 | 816 | 2 |
-| `sub_0045ea70+11d3` | edx[16:31] | use | through | the call of a pointer at sub_0045ea70+1197 | 2,473 | 2 |
-| `sub_0045ea70+120c` | ecx[16:31] | use | through | the call of map_tile at sub_0045ea70+11e6 | 2,473 | 2 |
-| `sub_004638c0+b6` | ch ecx[16:31] | push | left | sub_005f4750+2 | 122 | 3 |
-| `sub_00466820+5ec` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00466820+5a3 | 318 | 1 |
-| `sub_004688a0+20e` | edx[16:31] | use | left | map_wrap_x+10 | 320 | 1 |
-| `sub_004adf40+1ae` | edx | push | left | _allmul+14 | 586 | 2 |
-| `sub_004adf40+1b5` | edx | use | left | _alldiv+55 | 586 | 2 |
-| `sub_004adf40+1f8` | edx | use | left | _allmul+14 | 304 | 2 |
-| `sub_004adf40+263` | edx | push | left | _allmul+14 | 156 | 2 |
-| `sub_004adf40+26a` | edx | use | left | _alldiv+55 | 156 | 2 |
-| `sub_004adf40+285` | edx | push | left | _allmul+14 | 156 | 2 |
-| `sub_004adf40+28e` | edx | use | left | _alldiv+55 | 156 | 2 |
-| `sub_004adf40+33b` | edx | push | left | _allmul+14 | 1,506 | 1 |
-| `sub_004adf40+342` | edx | use | left | _alldiv+55 | 1,506 | 1 |
-| `sub_004adf40+385` | edx | use | left | _allmul+14 | 1,145 | 1 |
-| `sub_004adf40+3f3` | edx | push | left | _allmul+14 | 766 | 1 |
-| `sub_004adf40+402` | edx | use | left | _alldiv+55 | 766 | 1 |
-| `sub_004adf40+41c` | edx | push | left | _allmul+14 | 766 | 1 |
-| `sub_004adf40+425` | edx | use | left | _alldiv+55 | 766 | 1 |
-| `sub_004b3dd0+50` | edx[16:31] | use | left | sub_004c96b0+21 | 12 | 2 |
-| `sub_004b3dd0+50` | edx[16:31] | use | through | the call of sub_004c96b0 at sub_004b3dd0+34 | 12 | 3 |
-| `sub_004b3dd0+56` | ecx[16:31] | use | left | sub_004c96b0+1e | 12 | 2 |
-| `sub_004b3dd0+56` | ecx[16:31] | use | through | the call of sub_004c96b0 at sub_004b3dd0+34 | 12 | 3 |
-| `sub_004b4da0+5` | dh edx[16:31] | use | through | the call of a pointer at sub_005fa370+2 | 1 | 1 |
-| `sub_004b4e10+c9` | dh edx[16:31] | use | left | sub_0056a7f0+5e | 234,797 | 7 |
-| `sub_004b8140+110` | ch ecx[16:31] | use | left | sub_004b3af0+28 | 17,526 | 3 |
-| `sub_004b9f00+143` | ecx[16:31] | use | through | the call of a pointer at sub_005fa370+2 | 2 | 2 |
-| `sub_004bb970+20` | ecx | use | left | _chkstk+28 | 413 | 3 |
-| `sub_004bc2d0+23` | ecx | use | left | _chkstk+28 | 102 | 3 |
-| `sub_004bfd90+22` | ecx | use | left | _chkstk+28 | 6 | 1 |
-| `sub_004c08e0+22` | ecx | use | left | _chkstk+28 | 255 | 2 |
-| `sub_004c08e0+45d` | ch ecx[16:31] | use | left | sub_004b6a70+4d6; sub_004b6a70+4ee; sub_00565ff0+2b | 17 | 2 |
-| `sub_004c08e0+50c` | ecx[16:31] | use | left | sub_004ef460+f9 | 3 | 1 |
-| `sub_004c5410+7c` | edx[16:31] | use | left | sub_005ef120+11 | 20,694 | 5 |
-| `sub_004c5410+7c` | edx[16:31] | use | through | the call of a pointer at sub_004c5410+cc | 691 | 2 |
-| `sub_004c5410+b0` | edx[16:31] | use | through | the call of a pointer at sub_004c5410+98 | 21,848 | 5 |
-| `sub_004c5410+b6` | ecx[16:31] | use | through | the call of a pointer at sub_004c5410+98 | 21,848 | 5 |
-| `sub_004c5a40+15e` | edx[16:31] | use | left | sub_0047d8f0+0 | 2 | 1 |
-| `sub_004cb000+55` | ecx[16:31] | use | left | sub_00579c40+49 | 791 | 7 |
-| `sub_004cc360+3e` | edx[16:31] | use | through | the call of sub_0047e9b0 at sub_004cc360+5 | 1,746 | 7 |
-| `sub_004cc7a0+319` | ecx[16:31] | use | through | the call of map_wrap_y at sub_004cc7a0+2b9 | 101,774 | 7 |
-| `sub_004dd2b0+19f` | ch ecx[16:31] | push | left | strcat+96 | 1 | 1 |
-| `sub_004e2610+23` | ecx | use | left | _chkstk+28 | 1 | 1 |
-| `sub_004e2610+32f` | ecx[16:31] | use | left | sub_004ef460+f9 | 1 | 1 |
-| `sub_004e61e0+28a` | ecx[16:31] | use | left | sub_005e3610+cd | 12 | 1 |
-| `sub_004e61e0+400` | edx[16:31] | use | left | sub_005f66a0+102; sub_005f66a0+11e; sub_005f66a0+13e ... | 12 | 1 |
-| `sub_004e8ad0+20` | ecx | use | left | _chkstk+28 | 1 | 1 |
-| `sub_004ec6e0+73` | ecx[16:31] | use | through | the call of map_in_bounds at sub_004ec6e0+56 | 1,709,655 | 7 |
-| `sub_004ed1a0+244` | edx[16:31] | use | through | the call of a pointer at sub_004ed1a0+226 | 1 | 1 |
-| `sub_004ed1a0+24a` | ecx[16:31] | use | through | the call of a pointer at sub_004ed1a0+226 | 1 | 1 |
-| `sub_004f4020+29f` | edx[16:31] | use | left | sub_004ec6e0+3af | 1 | 1 |
-| `sub_004f74e0+b1` | ecx[16:31] | use | through | the call of map_in_bounds at sub_004f74e0+93 | 1 | 1 |
-| `sub_004f8b60+fe` | ecx[16:31] | use | left | sub_00579c40+49 | 13,516 | 7 |
-| `sub_004f9020+b6` | edx | push | left | _allmul+14 | 28,142 | 4 |
-| `sub_004f9020+bd` | edx | use | left | _alldiv+55 | 28,142 | 4 |
-| `sub_004fe8c0+0` | ecx | push | left | host code, the call of PeekMessageA at jgl!sub_1003d140+1c; host code, the call of a pointer at sub_00540370+7c | 11 | 3 |
-| `sub_005590c0+409` | ch ecx[16:31] | push | left | sub_0058e0b0+115 | 1 | 1 |
-| `sub_005599f0+74` | ch ecx[16:31] | push | left | sub_005ebe40+16d | 1 | 1 |
-| `sub_005674c0+10c` | ecx[16:31] | use | left | sub_005f4750+2 | 219 | 1 |
-| `sub_0056b030+249` | ecx[16:31] | use | through | the call of sub_004a6790 at sub_0056b030+b | 12,275 | 5 |
-| `sub_0056b030+28f` | edx[16:31] | use | through | the call of sub_004a6790 at sub_0056b030+b | 17,688 | 5 |
-| `sub_0056b030+338` | edx[16:31] | use | through | the call of sub_004a6790 at sub_0056b030+b | 81 | 5 |
-| `sub_0056b030+37a` | ecx[16:31] | use | through | the call of sub_004a6790 at sub_0056b030+b | 78 | 5 |
-| `sub_0056b030+48f` | ecx[16:31] | use | through | the call of sub_004a6790 at sub_0056b030+b | 39,609 | 5 |
-| `sub_0056c5a0+22` | ecx | use | left | _chkstk+28 | 56 | 3 |
-| `sub_0056e790+20` | ecx | use | left | _chkstk+28 | 6 | 3 |
-| `sub_005799c0+b7` | edx[16:31] | use | through | the call of a pointer at sub_005799c0+d3; the call of a pointer at sub_005fa370+2 | 87 | 4 |
-| `sub_0057a180+14` | ecx[16:31] | use | through | the call of a pointer at sub_005e9370+9 | 4,044,291 | 2 |
-| `sub_0057a1b0+0` | ecx | push | through | the call of a pointer at sub_00452860+164e; the call of a pointer at sub_005fa370+2 | 1,402,931 | 2 |
-| `sub_0057a1b0+276` | ch ecx[16:31] | use | through | the call of map_tile at sub_0057a1b0+26a | 4,728,120 | 4 |
-| `sub_005858a0+b6` | ch ecx[16:31] | use | left | surface_lock16+0 | 2 | 1 |
-| `sub_00585b20+5a` | edx[16:31] | use | left | host code, the call of a pointer at sub_0057ae00+16e; jgl!sub_10001c80+14; sub_00579c40+3f | 84,012 | 7 |
-| `sub_00585b20+5a` | edx[16:31] | use | through | the call of a pointer at sub_00586f50+52; the call of a pointer at sub_005fa190+2 | 17 | 7 |
-| `sub_00586f50+41` | edx[16:31] | use | left | sub_005443e0+96; sub_00585d50+237; sub_005fa280+10 | 43,738 | 7 |
-| `sub_00586f50+41` | edx[16:31] | use | through | the call of a pointer at sub_00586f50+52 | 54,646 | 7 |
-| `sub_0058a680+142` | edx[16:31] | use | left | map_tile+0; sub_005e95c0+48; sub_005eb820+0 | 124 | 2 |
-| `sub_0058a680+263` | edx[16:31] | use | left | map_tile+0 | 557,279 | 7 |
-| `sub_0058b070+50` | edx[16:31] | use | left | sub_0058a680+513 | 12 | 1 |
-| `sub_0058b070+50` | edx[16:31] | use | through | the call of sub_004c2880 at sub_00437000+1ca | 1 | 1 |
-| `sub_00590c90+28` | ecx | use | left | _chkstk+28 | 3 | 1 |
-| `sub_005a8b60+28` | ecx | use | left | _chkstk+28 | 6 | 6 |
-| `sub_005b7910+23` | ecx | use | left | _chkstk+28 | 1 | 1 |
-| `sub_005c3710+115` | ecx[16:31] | use | left | sub_0056f450+59 | 2 | 1 |
-| `sub_005c40e0+21` | ecx | use | left | _chkstk+28 | 8,390 | 3 |
-| `sub_005c5670+345` | edx[16:31] | use | left | sub_005cd420+141 | 1 | 1 |
-| `sub_005c75a0+236` | edx[16:31] | use | left | sub_00579c40+3f | 6 | 1 |
-| `sub_005c7a40+1a8` | ecx[16:31] | use | left | sub_00579c40+49 | 540 | 3 |
-| `sub_005ca720+612` | ecx[16:31] | use | left | sub_00565f30+2b | 25 | 3 |
-| `sub_005d3e40+1b0` | ecx[16:31] | use | through | the call of map_in_bounds at sub_005d3e40+185 | 47 | 1 |
-| `sub_005d50e0+20` | ecx | use | left | _chkstk+28 | 1 | 1 |
-| `sub_005dbb50+a0` | ecx[16:31] | use | left | sub_005fa280+12 | 294,828 | 2 |
-| `sub_005dbb50+246` | ecx[16:31] | use | left | sub_005d3e40+2d5; sub_005f66a0+52; sub_005f66a0+6e ... | 272,369 | 2 |
-| `sub_005dbb50+246` | ecx[16:31] | use | through | the call of a pointer at sub_005fa370+2 | 25,225 | 2 |
-| `sub_005e65e0+40` | ecx[16:31] | use | through | the call of sub_005fa2f0 at sub_005eb820+c | 82,814 | 3 |
-| `sub_005e6a20+47` | edx[16:31] | use | left | sub_005eb820+0 | 75,060 | 3 |
-| `sub_005e6f30+43` | edx[16:31] | use | left | sub_005eb820+0 | 75,122 | 3 |
-| `sub_005e79b0+163` | ecx[16:31] | use | left | sub_005f66a0+52; sub_005f66a0+6e; sub_005f66a0+8a ... | 1,443 | 1 |
-| `sub_005e9080+103` | dh edx[16:31] | push | left | dataio_read+4a | 45,600 | 6 |
-| `sub_005fadd0+223` | dh edx[16:31] | push | left | host code, the call of DispatchMessageA at jgl!sub_1003d290+2e | 1 | 1 |
-| `sub_005fc7e0+d` | ecx | use | left | _chkstk+28 | 1 | 1 |
-| `sub_005fd560+c` | ecx | use | left | _chkstk+28 | 1 | 1 |
-| `sub_005fd7e0+1c6` | edx[16:31] | push | through | the call of a pointer at sub_005fd7e0+1ac | 163 | 1 |
-| `sub_005fdf10+fb` | ecx[16:31] | use | left | sub_005fa010+12 | 1,260 | 1 |
-| `sub_005fdf10+fb` | ecx[16:31] | use | through | the call of a pointer at sub_005fa370+2 | 256 | 1 |
-| `sub_005fdf10+239` | ecx[16:31] | use | left | sub_005fa010+12 | 3,606 | 1 |
-| `sub_005fdf10+239` | ecx[16:31] | use | through | the call of a pointer at sub_005fa370+2 | 516 | 1 |
-| `sub_005fdf10+420` | edx[16:31] | use | through | the call of a pointer at sub_005fdf10+3e9 | 344 | 1 |
-| `sub_005fff40+6d` | dh edx[16:31] | push | left | sub_005eb720+13 | 36 | 1 |
-| `sub_00600020+6d` | dh edx[16:31] | push | left | sub_005eb720+13 | 19 | 1 |
-| `sub_006003d0+3b` | ecx[16:31] | use | left | operator_new+c | 1 | 1 |
-| `sub_006011a0+d` | ecx | use | left | _chkstk+28 | 1 | 1 |
-| `sub_00606120+74` | edx[16:31] | use | through | the call of a pointer at sub_005fa370+2 | 2,192 | 7 |
-| `sub_0062d1e0+10` | ecx | use | left | _chkstk+28 | 27 | 7 |
-| `sub_00647c80+10` | ecx | use | left | _chkstk+28 | 88 | 7 |
-| `sub_00649d50+10` | ecx | use | left | _chkstk+28 | 7 | 5 |
-| `sub_0064cef0+25` | ecx | use | left | _chkstk+28 | 11 | 7 |
-| `sub_00650770+0` | ecx | push | left | host code, the call of SetFileAttributesA at _chmod+21 | 7 | 7 |
-| `sub_006519f0+0` | ecx | push | left | host code, the call of Sleep at sub_00650b80+13c; host code, the call of Sleep at sub_00650b80+99 | 14 | 7 |
-| `sub_006519f0+f` | ecx | use | left | host code, the call of Sleep at sub_00650b80+13c; host code, the call of Sleep at sub_00650b80+99 | 14 | 7 |
-| `sub_00659040+3` | ecx | push | left | host code, the call of SetFileAttributesA at _chmod+21 | 7 | 7 |
-| `sub_006590d0+56` | ecx | use | left | sub_00659040+d | 7 | 7 |
-| `sub_006591a0+4c` | ecx | use | left | sub_00659040+d | 14 | 7 |
-| `_chkstk+0` | ecx | push | left | host code, the call of LCMapStringW at __crtLCMapStringA+14d; host code, the call of MultiByteToWideChar at __crtGetStringTypeA+c5; host code, the call of MultiByteToWideChar at __crtLCMapStringA+df ... | 54 | 7 |
-| `_chkstk+0` | ecx | push | through | the call of sub_005bf3e0 at sub_0055a5e0+577 | 6 | 6 |
-| `_strupr+3` | ch ecx[16:31] | push | through | the call of _strupr at sub_004d3810+216 | 126 | 7 |
-| `_strupr+4` | ch ecx[16:31] | push | through | the call of _strupr at sub_004d3810+216 | 126 | 7 |
-| `floor+3` | ecx | push | through | the call of a pointer at jgl!sub_100080f0+12d | 25 | 1 |
-| `floor+4` | ecx | push | through | the call of a pointer at jgl!sub_100080f0+12d | 25 | 1 |
-| `__inittime+25` | edx | use | left | _allmul+2e | 7 | 7 |
-| `__sbh_alloc_new_group+3` | ecx | push | left | host code, the call of VirtualAlloc at __sbh_alloc_new_region+76 | 39 | 7 |
-| `_output+5ce` | edx | use | left | _aulldiv+1e | 635 | 7 |
-| `_ctrlfp+3` | ecx | push | through | the call of a pointer at jgl!sub_100080f0+12d | 25 | 1 |
-| `__crtGetEnvironmentStringsA+0` | ecx | push | left | host code, the call of GetCommandLineA at WinMainCRTStartup+86 | 7 | 7 |
-| `__crtGetEnvironmentStringsA+1` | ecx | push | left | host code, the call of GetCommandLineA at WinMainCRTStartup+86 | 7 | 7 |
-| `_control87+3` | ecx | push | left | host code, the call of a pointer at _ms_p5_mp_test_fdiv+21 | 7 | 7 |
-| `jgl!sub_1004d5d0+3` | ecx | push | through | the call of jgl!sub_10001260 at jgl!sub_10001250+0; the call of jgl!sub_1003ac90 at jgl!sub_1003ac80+0; the call of jgl!sub_1003ad30 at jgl!sub_1003ad20+0 ... | 28 | 7 |
-| `jgl!sub_1004e840+1a8` | ch ecx[16:31] | push | left | jgl!sub_1004ed90+14 | 966,510 | 7 |
-| `jgl!FID_conflict:AtlIsValidAddress+3` | ecx | push | left | host code, the call of EnterCriticalSection at jgl!sub_10050d80+8d | 28 | 7 |
-| `jgl!FID_conflict:AtlIsValidAddress+3` | ecx | push | through | the call of a pointer at jgl!sub_1004e840+60 | 966,510 | 7 |
-| `jgl!sub_1004f210+3` | ecx | push | left | host code, the call of EnterCriticalSection at jgl!sub_10050d80+8d | 28 | 7 |
-| `jgl!sub_1004f210+3` | ecx | push | through | the call of a pointer at jgl!sub_1004e840+60 | 966,510 | 7 |
-| `jgl!sub_10050d80+3` | ecx | push | left | host code, the call of CreatePalette at jgl!sub_1003cf00+e2; host code, the call of EnterCriticalSection at jgl!sub_10050d80+8d; host code, the call of LeaveCriticalSection at jgl!sub_10050e20+e ... | 49 | 7 |
-| `jgl!sub_10050d80+3` | ecx | push | through | the call of jgl!sub_10001260 at jgl!sub_10001250+0; the call of jgl!sub_1003ac90 at jgl!sub_1003ac80+0; the call of jgl!sub_1003ad30 at jgl!sub_1003ad20+0 ... | 28 | 7 |
-| `jgl!sub_10059ce0+0` | ecx | push | left | host code, the call of MultiByteToWideChar at jgl!sub_1005b730+ef; host code, the call of MultiByteToWideChar at jgl!sub_1005e380+105 | 21 | 7 |
+| reader | parts | how | kind | left by | reads | sessions | class |
+|---|---|---|---|---|---|---|---|
+| `sub_0042e430+155` | ch ecx[16:31] | use | merge | sub_0047da70+0 | 42 | 3 | merge |
+| `sub_0042e430+1a5` | ch ecx[16:31] | use | merge | sub_00569140+1ce; sub_00569140+e9 | 42 | 3 | merge |
+| `sub_00435960+107` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00435960+cc | 16,960 | 3 | convention |
+| `sub_00437000+250` | edx[16:31] | use | through | the call of map_wrap_y at sub_00437000+220 | 77,500 | 3 | convention |
+| `sub_00438a90+22a` | ch ecx[16:31] | use | through | the call of sub_004c9310 at sub_00438a90+216 | 6 | 2 | convention |
+| `tile_at+14` | ecx[16:31] | use | through | the call of a pointer at sub_0042e430+820; the call of a pointer at sub_005f9f30+5; the call of map_in_bounds at sub_0042e430+809 ... | 45,626,793 | 7 | convention |
+| `sub_00444250+47` | ecx[16:31] | use | merge | sub_00603000+1a0 | 36,563 | 3 | merge |
+| `sub_00446980+89` | edx[16:31] | use | merge | sub_0056d5e0+41 | 11 | 2 | merge |
+| `sub_00447c80+327` | dh edx[16:31] | push | merge | _ftol+22 | 47 | 3 | merge |
+| `sub_0044ee40+53` | ecx[16:31] | use | through | the call of map_in_bounds at sub_0044ee40+36 | 26,410 | 2 | convention |
+| `sub_00451b80+1ac` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00451b80+15f | 216 | 1 | convention |
+| `sub_00452860+554` | edx[16:31] | use | merge | sub_004b3af0+43 | 3 | 1 | merge |
+| `sub_00452860+55a` | ecx[16:31] | use | merge | sub_004b8f10+98 | 3 | 1 | merge |
+| `sub_00454600+7bf` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00454600+772 | 5,472 | 2 | convention |
+| `sub_00457310+1f5` | ch ecx[16:31] | push | merge | sub_005f4750+2 | 87 | 2 | merge |
+| `sub_0045c380+18be` | edx[16:31] | use | merge | map_tile+0 | 170 | 2 | merge |
+| `sub_0045c380+1903` | ecx[16:31] | use | through | the call of map_tile at sub_0045c380+18d9 | 138 | 2 | convention |
+| `sub_0045c380+1c8b` | edx[16:31] | use | merge | map_tile+0 | 24 | 1 | merge |
+| `sub_0045c380+1c91` | ecx[16:31] | use | through | the call of map_tile at sub_0045c380+1c6b | 24 | 1 | convention |
+| `sub_0045c380+1cc8` | edx[16:31] | use | merge | map_tile+0 | 24 | 1 | merge |
+| `sub_0045c380+1cce` | ecx[16:31] | use | through | the call of map_tile at sub_0045c380+1c9e | 24 | 1 | convention |
+| `sub_0045ea70+5a` | ch ecx[16:31] | push | merge | sub_005f4750+2 | 109 | 3 | merge |
+| `sub_0045ea70+102d` | edx[16:31] | use | through | the call of a pointer at sub_0045ea70+ff1 | 816 | 2 | convention |
+| `sub_0045ea70+1066` | ecx[16:31] | use | through | the call of map_tile at sub_0045ea70+1040 | 816 | 2 | convention |
+| `sub_0045ea70+11d3` | edx[16:31] | use | through | the call of a pointer at sub_0045ea70+1197 | 2,473 | 2 | convention |
+| `sub_0045ea70+120c` | ecx[16:31] | use | through | the call of map_tile at sub_0045ea70+11e6 | 2,473 | 2 | convention |
+| `sub_004638c0+b6` | ch ecx[16:31] | push | merge | sub_005f4750+2 | 122 | 3 | merge |
+| `sub_00466820+5ec` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00466820+5a3 | 318 | 1 | convention |
+| `sub_004688a0+20e` | edx[16:31] | use | merge | map_wrap_x+10 | 320 | 1 | merge |
+| `sub_004adf40+1ae` | edx | push | left | _allmul+14 | 586 | 2 | pushed |
+| `sub_004adf40+1b5` | edx | use | left | _alldiv+55 | 586 | 2 | result |
+| `sub_004adf40+1f8` | edx | use | left | _allmul+14 | 304 | 2 | result |
+| `sub_004adf40+263` | edx | push | left | _allmul+14 | 156 | 2 | pushed |
+| `sub_004adf40+26a` | edx | use | left | _alldiv+55 | 156 | 2 | result |
+| `sub_004adf40+285` | edx | push | left | _allmul+14 | 156 | 2 | pushed |
+| `sub_004adf40+28e` | edx | use | left | _alldiv+55 | 156 | 2 | result |
+| `sub_004adf40+33b` | edx | push | left | _allmul+14 | 1,506 | 1 | pushed |
+| `sub_004adf40+342` | edx | use | left | _alldiv+55 | 1,506 | 1 | result |
+| `sub_004adf40+385` | edx | use | left | _allmul+14 | 1,145 | 1 | result |
+| `sub_004adf40+3f3` | edx | push | left | _allmul+14 | 766 | 1 | pushed |
+| `sub_004adf40+402` | edx | use | left | _alldiv+55 | 766 | 1 | result |
+| `sub_004adf40+41c` | edx | push | left | _allmul+14 | 766 | 1 | pushed |
+| `sub_004adf40+425` | edx | use | left | _alldiv+55 | 766 | 1 | result |
+| `sub_004b3dd0+50` | edx[16:31] | use | merge | sub_004c96b0+21 | 12 | 2 | merge |
+| `sub_004b3dd0+50` | edx[16:31] | use | through | the call of sub_004c96b0 at sub_004b3dd0+34 | 12 | 3 | convention |
+| `sub_004b3dd0+56` | ecx[16:31] | use | merge | sub_004c96b0+1e | 12 | 2 | merge |
+| `sub_004b3dd0+56` | ecx[16:31] | use | through | the call of sub_004c96b0 at sub_004b3dd0+34 | 12 | 3 | convention |
+| `sub_004b4da0+5` | dh edx[16:31] | use | through | the call of a pointer at sub_005fa280+5; the call of a pointer at sub_005fa370+2; the call of a pointer at sub_005fe8a0+ac | 3 | 1 | convention |
+| `sub_004b4e10+c9` | dh edx[16:31] | use | merge | sub_0056a7f0+5e | 234,797 | 7 | merge |
+| `sub_004b8140+110` | ch ecx[16:31] | use | merge | sub_004b3af0+28 | 17,526 | 3 | merge |
+| `sub_004b9f00+143` | ecx[16:31] | use | through | the call of a pointer at sub_004b9f00+10b; the call of a pointer at sub_005fa280+5; the call of a pointer at sub_005fa370+2 | 6 | 2 | convention |
+| `sub_004bb970+20` | ecx | use | left | _chkstk+28 | 413 | 3 | convention |
+| `sub_004bc2d0+23` | ecx | use | left | _chkstk+28 | 102 | 3 | convention |
+| `sub_004bfd90+22` | ecx | use | left | _chkstk+28 | 6 | 1 | convention |
+| `sub_004c08e0+22` | ecx | use | left | _chkstk+28 | 255 | 2 | convention |
+| `sub_004c08e0+45d` | ch ecx[16:31] | use | merge | sub_004b6a70+4d6; sub_004b6a70+4ee; sub_00565ff0+2b | 17 | 2 | merge |
+| `sub_004c08e0+50c` | ecx[16:31] | use | merge | sub_004ef460+f9 | 3 | 1 | merge |
+| `sub_004c5410+7c` | edx[16:31] | use | merge | sub_005ef120+11 | 20,694 | 5 | merge |
+| `sub_004c5410+7c` | edx[16:31] | use | through | the call of a pointer at sub_004c5410+cc | 691 | 2 | convention |
+| `sub_004c5410+b0` | edx[16:31] | use | through | the call of a pointer at sub_004c5410+98 | 21,848 | 5 | convention |
+| `sub_004c5410+b6` | ecx[16:31] | use | through | the call of a pointer at sub_004c5410+98 | 21,848 | 5 | convention |
+| `sub_004c5a40+15e` | edx[16:31] | use | merge | sub_0047d8f0+0 | 2 | 1 | merge |
+| `sub_004cb000+55` | ecx[16:31] | use | merge | sub_00579c40+49 | 791 | 7 | merge |
+| `sub_004cc360+3e` | edx[16:31] | use | through | the call of sub_0047e9b0 at sub_004cc360+5 | 1,746 | 7 | convention |
+| `sub_004cc7a0+319` | ecx[16:31] | use | through | the call of map_wrap_y at sub_004cc7a0+2b9 | 101,774 | 7 | convention |
+| `sub_004dd2b0+19f` | ch ecx[16:31] | push | merge | strcat+96 | 1 | 1 | merge |
+| `sub_004e2610+23` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
+| `sub_004e2610+32f` | ecx[16:31] | use | merge | sub_004ef460+f9 | 1 | 1 | merge |
+| `sub_004e61e0+28a` | ecx[16:31] | use | merge | sub_005e3610+cd | 12 | 1 | merge |
+| `sub_004e61e0+400` | edx[16:31] | use | merge | sub_005f66a0+102; sub_005f66a0+11e; sub_005f66a0+13e ... | 12 | 1 | merge |
+| `sub_004e8ad0+20` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
+| `sub_004ec6e0+73` | ecx[16:31] | use | through | the call of map_in_bounds at sub_004ec6e0+56 | 1,709,655 | 7 | convention |
+| `sub_004ed1a0+244` | edx[16:31] | use | through | the call of a pointer at sub_004ed1a0+226 | 1 | 1 | convention |
+| `sub_004ed1a0+24a` | ecx[16:31] | use | through | the call of a pointer at sub_004ed1a0+226 | 1 | 1 | convention |
+| `sub_004f4020+29f` | edx[16:31] | use | merge | sub_004ec6e0+3af | 1 | 1 | merge |
+| `sub_004f74e0+b1` | ecx[16:31] | use | through | the call of map_in_bounds at sub_004f74e0+93 | 1 | 1 | convention |
+| `sub_004f8b60+fe` | ecx[16:31] | use | merge | sub_00579c40+49 | 13,516 | 7 | merge |
+| `sub_004f9020+b6` | edx | push | left | _allmul+14 | 28,142 | 4 | pushed |
+| `sub_004f9020+bd` | edx | use | left | _alldiv+55 | 28,142 | 4 | result |
+| `sub_004fe8c0+0` | ecx | push | left | host code, the call of PeekMessageA at jgl!sub_1003d140+1c; host code, the call of a pointer at sub_00540370+7c | 11 | 3 | pushed |
+| `sub_005590c0+409` | ch ecx[16:31] | push | merge | sub_0058e0b0+115 | 1 | 1 | merge |
+| `sub_005599f0+74` | ch ecx[16:31] | push | merge | sub_005ebe40+16d | 1 | 1 | merge |
+| `sub_005674c0+10c` | ecx[16:31] | use | merge | sub_005f4750+2 | 219 | 1 | merge |
+| `sub_0056b030+249` | ecx[16:31] | use | through | the call of sub_004a6790 at sub_0056b030+b | 12,275 | 5 | convention |
+| `sub_0056b030+28f` | edx[16:31] | use | through | the call of sub_004a6790 at sub_0056b030+b | 17,688 | 5 | convention |
+| `sub_0056b030+338` | edx[16:31] | use | through | the call of sub_004a6790 at sub_0056b030+b | 81 | 5 | convention |
+| `sub_0056b030+37a` | ecx[16:31] | use | through | the call of sub_004a6790 at sub_0056b030+b | 78 | 5 | convention |
+| `sub_0056b030+48f` | ecx[16:31] | use | through | the call of sub_004a6790 at sub_0056b030+b | 39,609 | 5 | convention |
+| `sub_0056c5a0+22` | ecx | use | left | _chkstk+28 | 56 | 3 | convention |
+| `sub_0056e790+20` | ecx | use | left | _chkstk+28 | 6 | 3 | convention |
+| `sub_005799c0+b7` | edx[16:31] | use | through | the call of a pointer at sub_00567820+6d; the call of a pointer at sub_005799c0+d3; the call of a pointer at sub_005fa280+5 ... | 91 | 4 | convention |
+| `sub_0057a180+14` | ecx[16:31] | use | through | the call of a pointer at sub_005e9370+9 | 4,044,291 | 2 | convention |
+| `sub_0057a1b0+0` | ecx | push | through | the call of a pointer at sub_00452860+164e; the call of a pointer at sub_005cd780+4e; the call of a pointer at sub_005fa280+5 ... | 1,403,055 | 2 | pushed |
+| `sub_0057a1b0+276` | ch ecx[16:31] | use | through | the call of map_tile at sub_0057a1b0+26a | 4,728,120 | 4 | convention |
+| `sub_005858a0+b6` | ch ecx[16:31] | use | merge | surface_lock16+0 | 2 | 1 | merge |
+| `sub_00585b20+5a` | edx[16:31] | use | left | host code, the call of a pointer at sub_0057ae00+16e | 1 | 1 | result |
+| `sub_00585b20+5a` | edx[16:31] | use | merge | jgl!sub_10001c80+14; sub_00579c40+3f | 84,011 | 7 | merge |
+| `sub_00585b20+5a` | edx[16:31] | use | through | the call of a pointer at sub_00586f50+52; the call of a pointer at sub_005e2330+49; the call of a pointer at sub_005fa190+2 | 18 | 7 | convention |
+| `sub_00586f50+41` | edx[16:31] | use | merge | sub_005443e0+96; sub_00585d50+237; sub_005fa280+10 | 43,738 | 7 | merge |
+| `sub_00586f50+41` | edx[16:31] | use | through | the call of a pointer at sub_00586f50+52 | 54,646 | 7 | convention |
+| `sub_0058a680+142` | edx[16:31] | use | merge | map_tile+0; sub_005e95c0+48; sub_005eb820+0 | 124 | 2 | merge |
+| `sub_0058a680+263` | edx[16:31] | use | merge | map_tile+0 | 557,279 | 7 | merge |
+| `sub_0058b070+50` | edx[16:31] | use | merge | sub_0058a680+513 | 12 | 1 | merge |
+| `sub_0058b070+50` | edx[16:31] | use | through | the call of sub_004c2880 at sub_00437000+1ca; the call of sub_004c2880 at sub_00437000+541 | 2 | 1 | convention |
+| `sub_00590c90+28` | ecx | use | left | _chkstk+28 | 3 | 1 | convention |
+| `sub_005a8b60+28` | ecx | use | left | _chkstk+28 | 6 | 6 | convention |
+| `sub_005b7910+23` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
+| `sub_005c3710+115` | ecx[16:31] | use | merge | sub_0056f450+59 | 2 | 1 | merge |
+| `sub_005c40e0+21` | ecx | use | left | _chkstk+28 | 8,390 | 3 | convention |
+| `sub_005c5670+345` | edx[16:31] | use | merge | sub_005cd420+141 | 1 | 1 | merge |
+| `sub_005c75a0+236` | edx[16:31] | use | merge | sub_00579c40+3f | 6 | 1 | merge |
+| `sub_005c7a40+1a8` | ecx[16:31] | use | merge | sub_00579c40+49 | 540 | 3 | merge |
+| `sub_005ca720+612` | ecx[16:31] | use | merge | sub_00565f30+2b | 25 | 3 | merge |
+| `sub_005d3e40+1b0` | ecx[16:31] | use | through | the call of map_in_bounds at sub_005d3e40+185 | 47 | 1 | convention |
+| `sub_005d50e0+20` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
+| `sub_005dbb50+a0` | ecx[16:31] | use | merge | sub_005fa280+12 | 294,828 | 2 | merge |
+| `sub_005dbb50+246` | ecx[16:31] | use | merge | sub_005d3e40+2d5; sub_005f66a0+52; sub_005f66a0+6e ... | 272,369 | 2 | merge |
+| `sub_005dbb50+246` | ecx[16:31] | use | through | the call of a pointer at sub_005dbb50+82; the call of a pointer at sub_005dbb50+b6; the call of a pointer at sub_005fa280+5 ... | 75,675 | 2 | convention |
+| `sub_005e65e0+40` | ecx[16:31] | use | through | the call of a pointer at sub_005e65e0+1b; the call of a pointer at sub_005fa0d0+7; the call of sub_005fa2f0 at sub_005eb820+c | 248,442 | 3 | convention |
+| `sub_005e6a20+47` | edx[16:31] | use | merge | sub_005eb820+0 | 75,060 | 3 | merge |
+| `sub_005e6f30+43` | edx[16:31] | use | merge | sub_005eb820+0 | 75,122 | 3 | merge |
+| `sub_005e79b0+163` | ecx[16:31] | use | merge | sub_005f66a0+52; sub_005f66a0+6e; sub_005f66a0+8a ... | 1,443 | 1 | merge |
+| `sub_005e9080+103` | dh edx[16:31] | push | merge | dataio_read+4a | 45,600 | 6 | merge |
+| `sub_005fadd0+223` | dh edx[16:31] | push | left | host code, the call of DispatchMessageA at jgl!sub_1003d290+2e | 1 | 1 | pushed |
+| `sub_005fc7e0+d` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
+| `sub_005fd560+c` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
+| `sub_005fd7e0+1c6` | edx[16:31] | push | through | the call of a pointer at sub_005fd7e0+1ac | 163 | 1 | pushed |
+| `sub_005fdf10+fb` | ecx[16:31] | use | merge | sub_005fa010+12 | 1,260 | 1 | merge |
+| `sub_005fdf10+fb` | ecx[16:31] | use | through | the call of a pointer at sub_005fa010+5; the call of a pointer at sub_005fa370+2; the call of a pointer at sub_005fdf10+dc | 768 | 1 | convention |
+| `sub_005fdf10+239` | ecx[16:31] | use | merge | sub_005fa010+12 | 3,606 | 1 | merge |
+| `sub_005fdf10+239` | ecx[16:31] | use | through | the call of a pointer at sub_005fa010+5; the call of a pointer at sub_005fa370+2; the call of a pointer at sub_005fdf10+21c | 1,548 | 1 | convention |
+| `sub_005fdf10+420` | edx[16:31] | use | through | the call of a pointer at sub_005fdf10+3e9; the call of a pointer at sub_005fdf10+3f6 | 688 | 1 | convention |
+| `sub_005fff40+6d` | dh edx[16:31] | push | merge | sub_005eb720+13 | 36 | 1 | merge |
+| `sub_00600020+6d` | dh edx[16:31] | push | merge | sub_005eb720+13 | 19 | 1 | merge |
+| `sub_006003d0+3b` | ecx[16:31] | use | merge | operator_new+c | 1 | 1 | merge |
+| `sub_006011a0+d` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
+| `sub_00606120+74` | edx[16:31] | use | through | the call of a pointer at sub_005fa370+2; the call of a pointer at sub_00606120+30; the call of a pointer at sub_00606120+3f ... | 4,488 | 7 | convention |
+| `sub_0062d1e0+10` | ecx | use | left | _chkstk+28 | 27 | 7 | convention |
+| `sub_00647c80+10` | ecx | use | left | _chkstk+28 | 88 | 7 | convention |
+| `sub_00649d50+10` | ecx | use | left | _chkstk+28 | 7 | 5 | convention |
+| `sub_0064cef0+25` | ecx | use | left | _chkstk+28 | 11 | 7 | convention |
+| `sub_00650770+0` | ecx | push | left | host code, the call of SetFileAttributesA at _chmod+21 | 7 | 7 | reserved |
+| `sub_006519f0+0` | ecx | push | left | host code, the call of Sleep at sub_00650b80+13c; host code, the call of Sleep at sub_00650b80+99 | 14 | 7 | reserved |
+| `sub_006519f0+f` | ecx | use | left | host code, the call of Sleep at sub_00650b80+13c; host code, the call of Sleep at sub_00650b80+99 | 14 | 7 | result |
+| `sub_00659040+3` | ecx | push | left | host code, the call of SetFileAttributesA at _chmod+21 | 7 | 7 | pushed |
+| `sub_006590d0+56` | ecx | use | left | sub_00659040+d | 7 | 7 | result |
+| `sub_006591a0+4c` | ecx | use | left | sub_00659040+d | 14 | 7 | result |
+| `_chkstk+0` | ecx | push | left | host code, the call of LCMapStringW at __crtLCMapStringA+14d; host code, the call of MultiByteToWideChar at __crtGetStringTypeA+c5; host code, the call of MultiByteToWideChar at __crtLCMapStringA+df ... | 54 | 7 | pushed |
+| `_chkstk+0` | ecx | push | through | the call of sub_005bf3e0 at sub_0055a5e0+577 | 6 | 6 | pushed |
+| `_strupr+3` | ch ecx[16:31] | push | through | the call of _strupr at sub_004d3810+216 | 126 | 7 | pushed |
+| `_strupr+4` | ch ecx[16:31] | push | through | the call of _strupr at sub_004d3810+216 | 126 | 7 | pushed |
+| `floor+3` | ecx | push | through | the call of a pointer at jgl!sub_100080f0+12d | 25 | 1 | pushed |
+| `floor+4` | ecx | push | through | the call of a pointer at jgl!sub_100080f0+12d | 25 | 1 | pushed |
+| `__inittime+25` | edx | use | left | _allmul+2e | 7 | 7 | result |
+| `__sbh_alloc_new_group+3` | ecx | push | left | host code, the call of VirtualAlloc at __sbh_alloc_new_region+76 | 39 | 7 | pushed |
+| `_output+5ce` | edx | use | left | _aulldiv+1e | 635 | 7 | result |
+| `_ctrlfp+3` | ecx | push | through | the call of a pointer at jgl!sub_100080f0+12d | 25 | 1 | pushed |
+| `__crtGetEnvironmentStringsA+0` | ecx | push | left | host code, the call of GetCommandLineA at WinMainCRTStartup+86 | 7 | 7 | pushed |
+| `__crtGetEnvironmentStringsA+1` | ecx | push | left | host code, the call of GetCommandLineA at WinMainCRTStartup+86 | 7 | 7 | pushed |
+| `_control87+3` | ecx | push | left | host code, the call of a pointer at _ms_p5_mp_test_fdiv+21 | 7 | 7 | pushed |
+| `jgl!sub_1004d5d0+3` | ecx | push | through | the call of jgl!sub_10001260 at jgl!sub_10001250+0; the call of jgl!sub_1003ac90 at jgl!sub_1003ac80+0; the call of jgl!sub_1003ad30 at jgl!sub_1003ad20+0 ... | 28 | 7 | pushed |
+| `jgl!sub_1004e840+1a8` | ch ecx[16:31] | push | merge | jgl!sub_1004ed90+14 | 966,510 | 7 | merge |
+| `jgl!FID_conflict:AtlIsValidAddress+3` | ecx | push | left | host code, the call of EnterCriticalSection at jgl!sub_10050d80+8d | 28 | 7 | pushed |
+| `jgl!FID_conflict:AtlIsValidAddress+3` | ecx | push | through | the call of a pointer at jgl!sub_1004e840+60 | 966,510 | 7 | pushed |
+| `jgl!sub_1004f210+3` | ecx | push | left | host code, the call of EnterCriticalSection at jgl!sub_10050d80+8d | 28 | 7 | pushed |
+| `jgl!sub_1004f210+3` | ecx | push | through | the call of a pointer at jgl!sub_1004e840+60 | 966,510 | 7 | pushed |
+| `jgl!sub_10050d80+3` | ecx | push | left | host code, the call of CreatePalette at jgl!sub_1003cf00+e2; host code, the call of EnterCriticalSection at jgl!sub_10050d80+8d; host code, the call of LeaveCriticalSection at jgl!sub_10050e20+e ... | 49 | 7 | pushed |
+| `jgl!sub_10050d80+3` | ecx | push | through | the call of jgl!sub_10001260 at jgl!sub_10001250+0; the call of jgl!sub_1003ac90 at jgl!sub_1003ac80+0; the call of jgl!sub_1003ad30 at jgl!sub_1003ad20+0 ... | 28 | 7 | pushed |
+| `jgl!sub_10059ce0+0` | ecx | push | left | host code, the call of MultiByteToWideChar at jgl!sub_1005b730+ef; host code, the call of MultiByteToWideChar at jgl!sub_1005e380+105 | 21 | 7 | pushed |
 
 ### Static candidates
 
-3487 reads in 736 functions of the exe (frame.py), 264 of them confirmed by the runs (**bold**), of the runs' 335 readers in the exe; `*` marks a slot at or above an address the function takes. Each is the reading instruction and its offset. 101 functions whose stack depths frame.py cannot follow are left out.
+3487 reads in 736 functions of the exe (frame.py), 261 of them confirmed by the runs (**bold**), of the runs' 324 readers in the exe; `*` marks a slot at or above an address the function takes. Each is the reading instruction and its offset. 101 functions whose stack depths frame.py cannot follow are left out.
 
 - sub_00404220 (00404220): **0040430d -12**, 00404313 -8, **00404332 -8**, **0040434f -4**, **0040449a -4**, 004044a0 -8, **004044bf -8**, **004044dc -12**, **0040462b -4**, 00404631 -8, **00404650 -8**, **0040466d -12**, **004047bc -4**, 004047c2 -8, **004047e1 -8**, **004047fe -12**
 - sub_00406350 (00406350): **00406368 -17**, **00406395 -17**
@@ -1238,8 +1226,8 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - eh_vector_destructor_iterator (00668a63): **00668a86 -32**
 - _CxxThrowException (00669227): 0066924c* -20, 0066924f* -32, 00669252* -36, 0066925c* -36
 - qsort (0066a17f): **0066a1a1* -8**
-- _findfirst (0066a7af): 0066a813* -324, 0066a825* -324, **0066a85a* -292**
-- _findnext (0066a87c): 0066a8dc* -324, 0066a8ee* -324, **0066a923* -292**
+- _findfirst (0066a7af): 0066a813* -324, 0066a825* -324, 0066a85a* -292
+- _findnext (0066a87c): 0066a8dc* -324, 0066a8ee* -324, 0066a923* -292
 - __timet_from_ft (0066a964): 0066a999* -16, 0066a9a0* -18, 0066a9a5* -20, 0066a9aa* -22, 0066a9af* -26, 0066a9b4* -28
 - strtoxl (0066adbb): **0066adc2 -12**
 - WinMainCRTStartup (0066b0a9): 0066b113 -104
@@ -1253,7 +1241,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - _output (0066dc52): **0066dc77 -20**
 - _fltin2 (0066e6e4): 0066e74d* -8, 0066e753* -16
 - _input (0066e763): **0066e76c* -25**, 0066e949 -472, 0066eaa4* -16, 0066eaa7* -16, 0066eaae* -32, 0066eb09* -16, 0066eb0c* -16, 0066eb4b* -16, 0066eb4e* -16, 0066eb55* -32, 0066eb73* -18, 0066eb8a* -17, 0066eb8e* -48, 0066ecf7* -57, 0066ed68* -64, 0066ed74* -48, 0066ed7b* -24, 0066edb6* -28, 0066edcc* -18, 0066edd2* -26, 0066ef66* -32, 0066ef6d* -44, 0066ef70* -40, 0066ef73* -36, 0066ef79* -16
-- _ioinit (0066f44c): **0066f4b0* -26**, 0066f4bb* -24
+- _ioinit (0066f44c): 0066f4b0* -26, 0066f4bb* -24
 - _write_lk (0066f778): 0066f849* -16, 0066f8ae* -16
 - _read_lk (0066fdb8): **0066fdbe* -12**, 0066fe77* -16, 0066ff16* -16, 0066ff25* -5, 0066ff3d* -5, 0066ff57* -5
 - _except1 (006702c6): 006702e5* -36
@@ -1269,599 +1257,1045 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - I10_OUTPUT (00673c1e): 00673d3c* -20
 - ___multtenpow12 (006740d1): 00674130* -14
 
+### ecx and edx that callers read (registers.py)
+
+The instructions that read, in the end, the ecx or edx that a function leaves its callers, known reads only. Classes: 207 merge, 81 convention, 39 pushed, 23 result, 13 reserved, 6 cpuid, 4 independent, 2 unreachable.
+
+| reader | parts | how | left by | class |
+|---|---|---|---|---|
+| `sub_004137f0+27e` | ecx[16:31] | push | random_step | reserved |
+| `sub_004137f0+310` | ecx[16:31] | push | random_step | reserved |
+| `sub_004137f0+3a1` | ecx[16:31] | push | random_step | reserved |
+| `sub_004137f0+439` | ecx[16:31] | push | random_step | reserved |
+| `sub_004137f0+4d3` | ecx[16:31] | push | random_step | reserved |
+| `sub_004137f0+56b` | ecx[16:31] | push | random_step | reserved |
+| `sub_004137f0+603` | ecx[16:31] | push | random_step | reserved |
+| `sub_004137f0+69c` | ecx[16:31] | push | random_step | reserved |
+| `sub_004137f0+72c` | ecx[16:31] | push | random_step | reserved |
+| `sub_00421a90+17a` | ecx[16:31] | merge | clamp_int, sub_004c6c10 | merge |
+| `sub_004239c0+21` | ecx | use | _chkstk | convention |
+| `sub_00424150+21` | ecx | use | _chkstk | convention |
+| `sub_0042e430+155` | ch ecx[16:31] | merge | sub_0047da70, sub_00569df0 | merge |
+| `sub_0042e430+1a5` | ch ecx[16:31] | merge | sub_00569140 | merge |
+| `sub_00435960+107` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_00437000+250` | edx[16:31] | merge | map_wrap_y | merge |
+| `sub_00438640+54` | ch ecx[16:31] | merge | sub_004399d0, sub_004b3af0, sub_004b4e10 ... | merge |
+| `sub_00438a90+130` | ch ecx[16:31] | merge | sub_004c9310 | merge |
+| `sub_00438a90+22a` | ch ecx[16:31] | merge | sub_004c9310 | merge |
+| `sub_00438d60+285` | edx[16:31] | merge | map_in_bounds, map_wrap_x, map_wrap_y ... | merge |
+| `tile_at+14` | ecx[16:31] | merge | clamp_int, is_multiplayer, is_single_player ... | merge |
+| `sub_0043a540+6f` | edx[16:31] | merge | sub_005ef150 | merge |
+| `sub_0043b090+72` | edx[16:31] | merge | _ftol, random_int, sub_0043af90 ... | merge |
+| `sub_0043b5a0+81e` | ecx[16:31] | merge | is_multiplayer, sub_0047e9b0, sub_0056d5e0 | merge |
+| `sub_004401d0+28e` | edx[16:31] | merge | sub_0050af60 | merge |
+| `sub_004401d0+342` | edx[16:31] | merge | sub_0050af60 | merge |
+| `sub_00444250+47` | ecx[16:31] | merge | sub_00603000 | merge |
+| `sub_00445d70+444` | edx[16:31] | merge | map_in_bounds, map_wrap_x, map_wrap_y ... | merge |
+| `sub_00445d70+665` | edx[16:31] | merge | map_tile, sub_00579700, sub_005eb500 ... | merge |
+| `sub_00445d70+66b` | ecx[16:31] | merge | sub_00579700 | merge |
+| `sub_00446980+89` | edx[16:31] | merge | sub_0056d5e0 | merge |
+| `sub_00447c80+327` | dh edx[16:31] | merge | _ftol, random_int | merge |
+| `sub_00448650+bb1` | edx[16:31] | merge | _ftol, random_int, sub_0050ab90 | merge |
+| `sub_00448650+1595` | ch ecx[16:31] | merge | is_multiplayer, sub_0047da70, sub_0047e9b0 ... | merge |
+| `sub_00448650+184e` | ecx[16:31] | merge | is_multiplayer, sub_0047e9b0, sub_0056d5e0 | merge |
+| `sub_0044a6f0+274` | edx[16:31] | merge | map_tile, sub_00579700, sub_005eb500 ... | merge |
+| `sub_0044a6f0+27a` | ecx[16:31] | merge | sub_00579700 | merge |
+| `sub_0044b4b0+7b` | edx[16:31] | merge | sub_0044b4b0, sub_0050c9d0 | merge |
+| `sub_0044bc60+61` | edx[16:31] | merge | map_tile, map_wrap_x, map_wrap_y ... | merge |
+| `sub_0044c300+cb` | edx[16:31] | merge | sub_00579c40 | merge |
+| `sub_0044cfb0+6b` | ecx[16:31] | merge | clamp_int, is_multiplayer, map_in_bounds ... | merge |
+| `sub_0044e8e0+146` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_0044ee40+53` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_0044f9e0+266` | edx[16:31] | merge | map_in_bounds, sub_004283c0, sub_00543650 ... | merge |
+| `sub_0044f9e0+26f` | ecx[16:31] | merge | map_in_bounds, sub_004283c0, sub_005b4350 | merge |
+| `sub_004510e0+108` | edx[16:31] | merge | map_tile, sub_004b3af0, sub_004b8f10 ... | merge |
+| `sub_004510e0+10e` | ecx[16:31] | merge | sub_004b8f10, sub_005d3c40, sub_005f9f10 | merge |
+| `sub_00451800+c8` | edx[16:31] | merge | map_tile, sub_004b3af0, sub_004b8f10 ... | merge |
+| `sub_00451800+ce` | ecx[16:31] | merge | sub_004b8f10, sub_005d3c40, sub_005f9f10 | merge |
+| `sub_00451b80+1ac` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_00452860+554` | edx[16:31] | merge | sub_004b3af0, sub_004b8f10, sub_0056d5a0 ... | merge |
+| `sub_00452860+55a` | ecx[16:31] | merge | sub_004b8f10 | merge |
+| `sub_00454600+7bf` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_00454600+1361` | edx[16:31] | merge | map_in_bounds, sub_004283c0, sub_00543650 ... | merge |
+| `sub_00454600+136a` | ecx[16:31] | merge | map_in_bounds, sub_004283c0, sub_005b4350 | merge |
+| `sub_00457310+1f5` | ecx[16:31] | merge | sub_005cb430, sub_005f4750 | merge |
+| `sub_00458a50+10ab` | edx[16:31] | merge | sub_0056d5e0, sub_005d61c0 | merge |
+| `sub_00458a50+10b4` | ecx[16:31] | merge | sub_0056d5e0, sub_005d61c0 | merge |
+| `sub_00459bb0+677` | edx[16:31] | merge | sub_0056d5e0, sub_005d61c0 | merge |
+| `sub_00459bb0+680` | ecx[16:31] | merge | sub_0056d5e0, sub_005d61c0 | merge |
+| `sub_0045a2e0+ff` | edx[16:31] | merge | map_wrap_y, sub_00579c40 | merge |
+| `sub_0045a2e0+108` | ecx[16:31] | merge | sub_00579c40 | merge |
+| `sub_0045a2e0+23a` | edx[16:31] | merge | map_wrap_y, sub_00579c40 | merge |
+| `sub_0045a2e0+243` | ecx[16:31] | merge | sub_00579c40 | merge |
+| `sub_0045c380+1890` | edx[16:31] | merge | map_in_bounds, sub_004283c0 | merge |
+| `sub_0045c380+1899` | ecx[16:31] | merge | map_in_bounds, sub_004283c0 | merge |
+| `sub_0045c380+18be` | edx[16:31] | merge | map_tile | merge |
+| `sub_0045c380+1903` | ecx[16:31] | merge | map_tile | merge |
+| `sub_0045c380+1c8b` | edx[16:31] | merge | map_tile | merge |
+| `sub_0045c380+1c91` | ecx[16:31] | merge | map_tile | merge |
+| `sub_0045c380+1cc8` | edx[16:31] | merge | map_tile | merge |
+| `sub_0045c380+1cce` | ecx[16:31] | merge | map_tile | merge |
+| `sub_0045e2b0+2b3` | edx[16:31] | merge | map_wrap_y | merge |
+| `sub_0045ea70+5a` | ecx[16:31] | merge | sub_005cb430, sub_005f4750 | merge |
+| `sub_0045ea70+1066` | ecx[16:31] | merge | map_tile | merge |
+| `sub_0045ea70+120c` | ecx[16:31] | merge | map_tile | merge |
+| `sub_004619a0+57b` | edx[16:31] | merge | default_font_get, map_in_bounds, map_tile ... | merge |
+| `sub_004622a0+100` | edx[16:31] | merge | sub_005cb430, sub_005f4750 | merge |
+| `sub_00462a20+210` | edx[16:31] | merge | _alldiv, _callnewh, _ftol ... | merge |
+| `sub_00463300+be` | edx[16:31] | merge | sub_005cb430, sub_005f4750 | merge |
+| `sub_004638c0+b6` | ecx[16:31] | merge | sub_005cb430, sub_005f4750 | merge |
+| `sub_00464b10+55a` | ecx[16:31] | merge | map_tile | merge |
+| `sub_00464b10+a2f` | ecx[16:31] | merge | map_tile | merge |
+| `sub_00466820+5ec` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_004688a0+20e` | edx[16:31] | merge | map_wrap_x, map_wrap_y, sub_005f66a0 | merge |
+| `sub_0046c360+8` | ecx | use | _chkstk | convention |
+| `sub_0046e740+c3a` | dh edx[16:31] | merge | __doserrno, _callnewh, _chkstk ... | merge |
+| `sub_0046f760+23` | ecx | use | _chkstk | convention |
+| `sub_00471570+7a` | dh edx[16:31] | merge | __doserrno, _callnewh, _chkstk ... | merge |
+| `sub_00471a60+29` | ecx | use | _chkstk | convention |
+| `sub_00473540+f8` | edx | use | sub_0047e830, sub_00488ee0, sub_00488f10 ... | independent |
+| `sub_00473540+107` | ecx | use | _aullshr, sub_0047e830, sub_00488f10 ... | independent |
+| `sub_00475840+10` | ecx | store | _chkstk | convention |
+| `sub_004791b0+d` | ecx | use | _chkstk | convention |
+| `sub_0047a650+28` | ecx | use | _chkstk | convention |
+| `sub_0047c010+21` | ecx | use | _chkstk | convention |
+| `sub_0047c3a0+23` | ecx | use | _chkstk | convention |
+| `sub_00487c30+2e` | ecx | use | _chkstk | convention |
+| `sub_0048a950+23` | ecx | use | _chkstk | convention |
+| `sub_00490bb0+21` | ecx | use | _chkstk | convention |
+| `sub_00493950+2a` | ecx | use | _chkstk | convention |
+| `sub_00496400+2a` | ecx | use | _chkstk | convention |
+| `sub_004a6970+ed` | edx[16:31] | merge | is_multiplayer, sub_0047e9b0, sub_004e80e0 ... | merge |
+| `sub_004a9290+185` | edx[16:31] | merge | sub_004ef460 | merge |
+| `sub_004a9290+191` | ecx[16:31] | merge | sub_004ef460 | merge |
+| `sub_004a9f70+dd` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_004adf40+1ae` | edx | push | _allmul | pushed |
+| `sub_004adf40+1b5` | edx | use | _alldiv | result |
+| `sub_004adf40+1f8` | edx | use | _allmul | result |
+| `sub_004adf40+263` | edx | push | _allmul | pushed |
+| `sub_004adf40+26a` | edx | store | _alldiv | result |
+| `sub_004adf40+285` | edx | push | _allmul | pushed |
+| `sub_004adf40+28e` | edx | use | _alldiv | result |
+| `sub_004adf40+33b` | edx | push | _allmul | pushed |
+| `sub_004adf40+342` | edx | use | _alldiv | result |
+| `sub_004adf40+385` | edx | use | _allmul | result |
+| `sub_004adf40+3f3` | edx | push | _allmul | pushed |
+| `sub_004adf40+402` | edx | store | _alldiv | result |
+| `sub_004adf40+41c` | edx | push | _allmul | pushed |
+| `sub_004adf40+425` | edx | use | _alldiv | result |
+| `sub_004b1880+20` | ecx | use | _chkstk | convention |
+| `sub_004b3dd0+50` | edx[16:31] | merge | sub_004c96b0 | merge |
+| `sub_004b3dd0+56` | ecx[16:31] | merge | sub_004c96b0 | merge |
+| `sub_004b4da0+5` | dh edx[16:31] | merge | __doserrno, _aulldiv, _callnewh ... | merge |
+| `sub_004b4e10+c9` | dh edx[16:31] | merge | sub_0056a7f0 | merge |
+| `sub_004b5c80+398` | edx[16:31] | merge | map_tile, map_wrap_x, map_wrap_y ... | merge |
+| `sub_004b5c80+5d8` | edx[16:31] | merge | sub_00585fb0 | merge |
+| `sub_004b5c80+5de` | ecx[16:31] | merge | sub_00585fb0 | merge |
+| `sub_004b6590+29` | ecx | use | _chkstk | convention |
+| `sub_004b8140+110` | ch ecx[16:31] | merge | sub_004b3af0, sub_004b3c60, sub_0056d5a0 ... | merge |
+| `sub_004b8fb0+c9` | edx[16:31] | merge | sub_004ef460 | merge |
+| `sub_004b8fb0+d5` | ecx[16:31] | merge | sub_004ef460 | merge |
+| `sub_004b8fb0+121` | ecx[16:31] | merge | sub_004ef460 | merge |
+| `sub_004ba6e0+21` | ecx | use | _chkstk | convention |
+| `sub_004bac00+3f3` | edx[16:31] | merge | _callnewh, _chkstk, _ftol ... | merge |
+| `sub_004bac00+3f9` | ecx[16:31] | merge | _fsopen, _getstream, _strnicmp ... | merge |
+| `sub_004bb0b0+20` | ecx | use | _chkstk | convention |
+| `sub_004bb970+20` | ecx | use | _chkstk | convention |
+| `sub_004bc2d0+23` | ecx | use | _chkstk | convention |
+| `sub_004bfd90+22` | ecx | use | _chkstk | convention |
+| `sub_004c0210+388` | ecx[16:31] | merge | sub_004ef460 | merge |
+| `sub_004c0210+415` | ecx[16:31] | merge | sub_004ef460 | merge |
+| `sub_004c08e0+22` | ecx | use | _chkstk | convention |
+| `sub_004c08e0+2ed` | dh edx[16:31] | merge | sub_004399d0, sub_004b3af0, sub_00543600 ... | merge |
+| `sub_004c08e0+45d` | ch ecx[16:31] | merge | sub_0041d310, sub_004a67a0, sub_004b6590 ... | merge |
+| `sub_004c08e0+50c` | ecx[16:31] | merge | sub_004ef460 | merge |
+| `sub_004c14b0+d` | dh edx[16:31] | merge | sub_0047d8f0, sub_004bbdb0, sub_0056d5e0 ... | merge |
+| `sub_004c2fb0+29` | ecx | use | _chkstk | convention |
+| `sub_004c5410+7c` | edx[16:31] | merge | sub_004b3af0, sub_005666f0, sub_0056d5a0 ... | merge |
+| `sub_004c5520+13` | edx[16:31] | merge | sub_0063b9f0, sub_0063cac0 | merge |
+| `sub_004c5a40+15e` | edx[16:31] | merge | _callnewh, _chkstk, _ftol ... | merge |
+| `sub_004c5a40+164` | ecx[16:31] | merge | sub_00403580, sub_004070a0 | merge |
+| `sub_004c6350+29` | ecx | use | _chkstk | convention |
+| `sub_004c6640+22` | ecx | use | _chkstk | convention |
+| `sub_004c7580+497` | edx[16:31] | merge | sub_00576010, sub_00603680, sub_00603750 | merge |
+| `sub_004c7580+49d` | ecx[16:31] | merge | sub_0056d5a0, sub_005e9710 | merge |
+| `sub_004c8b40+27` | ecx | use | _chkstk | convention |
+| `sub_004c8eb0+21` | ecx | use | _chkstk | convention |
+| `sub_004cb000+55` | ecx[16:31] | merge | is_multiplayer, sub_0047e9b0, sub_00579c40 | merge |
+| `sub_004cc360+3e` | edx[16:31] | merge | is_multiplayer, sub_0047e9b0 | merge |
+| `sub_004cc7a0+319` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_004d6b80+1aa` | ecx[16:31] | merge | _fsopen, _getstream, _strnicmp ... | merge |
+| `sub_004d8ac0+1ac` | ecx[16:31] | merge | _fsopen, _getstream, _strnicmp ... | merge |
+| `sub_004db440+1bb` | ecx[16:31] | merge | _fsopen, _getstream, _strnicmp ... | merge |
+| `sub_004dc600+1b7` | ecx[16:31] | merge | _fsopen, _getstream, _strnicmp ... | merge |
+| `sub_004dd2b0+19f` | ecx[16:31] | merge | _fsopen, _getstream, _strnicmp ... | merge |
+| `sub_004e0910+1f` | ecx | use | _chkstk | convention |
+| `sub_004e0c30+1f` | ecx | use | _chkstk | convention |
+| `sub_004e2610+23` | ecx | use | _chkstk | convention |
+| `sub_004e2610+32f` | ecx[16:31] | merge | sub_004ef460 | merge |
+| `sub_004e2df0+28` | ecx | use | _chkstk | convention |
+| `sub_004e2df0+78` | ecx[16:31] | merge | sub_005cb430, sub_005f4750 | merge |
+| `sub_004e4fb0+23` | ecx | use | _chkstk | convention |
+| `sub_004e5870+28` | ecx | use | _chkstk | convention |
+| `sub_004e61e0+28a` | ecx[16:31] | merge | sub_005e3610 | merge |
+| `sub_004e61e0+400` | edx[16:31] | merge | sub_005f66a0 | merge |
+| `sub_004e7290+23` | ecx | store | _chkstk | convention |
+| `sub_004e7750+20` | ecx | use | _chkstk | convention |
+| `sub_004e87d0+21` | ecx | use | _chkstk | convention |
+| `sub_004e8ad0+20` | ecx | store | _chkstk | convention |
+| `sub_004ebed0+22` | ecx | use | _chkstk | convention |
+| `sub_004ec6e0+73` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_004ef6a0+2c` | ecx[16:31] | merge | sub_004ef460 | merge |
+| `sub_004ef820+4af` | edx[16:31] | merge | is_multiplayer, sub_0047e9b0 | merge |
+| `sub_004ef820+508` | edx[16:31] | merge | is_multiplayer, sub_0047e9b0 | merge |
+| `sub_004f14e0+31` | ecx | use | _chkstk | convention |
+| `sub_004f4020+1ef` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_004f4020+29f` | edx[16:31] | merge | is_multiplayer, map_in_bounds, sub_004283c0 ... | merge |
+| `sub_004f44a0+8b` | edx[16:31] | merge | sub_004ec4b0 | merge |
+| `sub_004f4850+32` | ecx | store | _chkstk | convention |
+| `sub_004f4850+52e` | ecx[16:31] | merge | map_tile | merge |
+| `sub_004f4850+5da` | ecx[16:31] | merge | map_tile | merge |
+| `sub_004f5460+22` | ecx | use | _chkstk | convention |
+| `sub_004f5a90+33` | ecx | store | _chkstk | convention |
+| `sub_004f74e0+b1` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_004f8b60+fe` | ecx[16:31] | merge | sub_00579c40 | merge |
+| `sub_004f9020+b6` | edx | push | _allmul | pushed |
+| `sub_004f9020+bd` | edx | use | _alldiv | result |
+| `sub_004fd330+0` | ecx[16:31] | push | _ftol, random_int, random_step | pushed |
+| `sub_004fd670+1f4` | ecx[16:31] | merge | sub_00500900, sub_00500930 | merge |
+| `sub_004fd670+4b0` | edx[16:31] | merge | sub_00403f80, sub_004041d0, sub_005e9b50 | merge |
+| `sub_004fe000+1d1` | ecx[16:31] | merge | _ftol, random_int, random_step | merge |
+| `sub_004fe8c0+0` | ecx[16:31] | push | is_multiplayer, sub_0047e9b0 | pushed |
+| `sub_0050d990+22` | ecx | use | _chkstk | convention |
+| `sub_0050fd30+23` | ecx | use | _chkstk | convention |
+| `sub_00511470+23` | ecx | use | _chkstk | convention |
+| `sub_0051fa50+36e` | edx[16:31] | merge | map_wrap_y | merge |
+| `sub_00520a10+19` | ecx | use | _chkstk | convention |
+| `sub_00525fb0+c` | ecx | use | _chkstk | convention |
+| `sub_0052e1e0+28` | ecx | use | _chkstk | convention |
+| `sub_0052e600+29` | ecx | use | _chkstk | convention |
+| `sub_0052eb00+21` | ecx | use | _chkstk | convention |
+| `sub_0052f4c0+29` | ecx | use | _chkstk | convention |
+| `sub_0052fb60+20` | ecx | use | _chkstk | convention |
+| `sub_00530130+22` | ecx | use | _chkstk | convention |
+| `sub_00530630+20` | ecx | use | _chkstk | convention |
+| `sub_00530b20+21` | ecx | use | _chkstk | convention |
+| `sub_00530b20+2a5` | ch ecx[16:31] | merge | sub_00577cd0 | merge |
+| `sub_005326b0+3d9` | ch ecx[16:31] | merge | strcat, string_append, sub_004a67a0 ... | merge |
+| `sub_00532b20+36c` | ch ecx[16:31] | merge | sub_004a67a0, sub_00562220, sub_0061a050 ... | merge |
+| `sub_00533a80+1504` | edx | use | strcat, string_append, strlen ... | independent |
+| `sub_00538240+15` | ecx[16:31] | push | operator_new | reserved |
+| `sub_0053d030+21` | ecx | use | _chkstk | convention |
+| `sub_0053fcc0+21` | ecx | use | _chkstk | convention |
+| `sub_0055a370+0` | ch ecx[16:31] | push | sub_006231a0 | pushed |
+| `sub_00567300+69` | edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
+| `sub_005674c0+10c` | ecx[16:31] | merge | map_in_bounds, sub_004283c0, sub_005c8ad0 ... | merge |
+| `sub_0056b030+249` | ecx[16:31] | merge | sub_004a6790 | merge |
+| `sub_0056b030+28f` | edx[16:31] | merge | map_in_bounds, sub_004a6790 | merge |
+| `sub_0056b030+338` | edx[16:31] | merge | map_in_bounds, sub_004a6790 | merge |
+| `sub_0056b030+37a` | ecx[16:31] | merge | sub_004a6790 | merge |
+| `sub_0056b030+48f` | ecx[16:31] | merge | sub_004a6790 | merge |
+| `sub_0056c5a0+22` | ecx | use | _chkstk | convention |
+| `sub_0056e4f0+256` | ecx[16:31] | merge | is_multiplayer, sub_0047e9b0 | merge |
+| `sub_0056e790+20` | ecx | use | _chkstk | convention |
+| `sub_00574d60+556` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_00576f90+23` | ecx | store | _chkstk | convention |
+| `WinMain+42c` | edx | store | _atoi64 | result |
+| `sub_00579700+0` | ecx[16:31] | push | map_in_bounds, sub_004283c0, sub_005f4750 ... | pushed |
+| `sub_00579830+0` | ecx[16:31] | push | sub_00579700 | reserved |
+| `sub_005799c0+b7` | edx[16:31] | merge | _callnewh, _ftol, _heap_alloc ... | merge |
+| `sub_0057a150+14` | ecx[16:31] | merge | sub_005f4750, sub_005f6580, sub_005f66a0 ... | merge |
+| `sub_0057a180+14` | ecx[16:31] | merge | sub_0057a150 | merge |
+| `sub_0057a1b0+0` | ecx[16:31] | push | clamp_int, map_in_bounds, map_wrap_y ... | pushed |
+| `sub_0057a1b0+276` | ch ecx[16:31] | merge | map_tile | merge |
+| `sub_0057d9e0+21` | ecx | use | _chkstk | convention |
+| `sub_0057ddd0+28` | ecx | use | _chkstk | convention |
+| `sub_00580880+43` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_00584560+15` | ecx[16:31] | push | operator_new | reserved |
+| `sub_005858a0+b6` | ch ecx[16:31] | merge | surface_lock16 | merge |
+| `sub_00585b20+5a` | edx[16:31] | merge | _unlock, _unlock_file, dataio_destruct ... | merge |
+| `sub_00586f50+41` | edx[16:31] | merge | _unlock, _unlock_file, default_font_get ... | merge |
+| `sub_00588de0+27` | ecx | use | _chkstk | convention |
+| `sub_0058a680+142` | edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
+| `sub_0058a680+263` | edx[16:31] | merge | map_tile | merge |
+| `sub_0058b070+50` | edx[16:31] | merge | default_font_get, map_in_bounds, map_tile ... | merge |
+| `sub_0058c080+3f9` | ecx[16:31] | merge | sub_0056d5e0, sub_005cb430, sub_005f4750 | merge |
+| `sub_00590c90+28` | ecx | use | _chkstk | convention |
+| `sub_00597ee0+e6` | edx | use | _allshl | result |
+| `sub_00597ee0+111` | edx | use | _allshl | result |
+| `sub_00597ee0+174` | edx | store | _allmul | result |
+| `sub_005a5e30+517` | ecx | use | __doserrno, _access, _getptd | independent |
+| `sub_005a8b60+28` | ecx | use | _chkstk | convention |
+| `sub_005b3d00+22` | ecx | use | _chkstk | convention |
+| `sub_005b7910+23` | ecx | use | _chkstk | convention |
+| `sub_005b8f40+40f` | edx[16:31] | merge | mapped_file_close, mapped_file_destruct, pcx_read ... | merge |
+| `sub_005b8f40+45e` | edx[16:31] | merge | sub_005e65e0, sub_005f9f10 | merge |
+| `sub_005b8f40+4b2` | edx[16:31] | merge | sub_005e6a20 | merge |
+| `sub_005b8f40+7f7` | ecx[16:31] | merge | strcat, string_append, strlen ... | merge |
+| `sub_005bd180+12c` | edx[16:31] | merge | map_tile | merge |
+| `sub_005bd180+132` | ecx[16:31] | merge | map_tile | merge |
+| `sub_005bd450+467` | edx[16:31] | merge | map_tile | merge |
+| `sub_005bd450+46d` | ecx[16:31] | merge | map_tile | merge |
+| `sub_005c3500+f9` | ecx[16:31] | merge | is_multiplayer, sub_0047e9b0, sub_0050bbb0 ... | merge |
+| `sub_005c3710+115` | ecx[16:31] | merge | sub_0056f450 | merge |
+| `sub_005c40e0+21` | ecx | use | _chkstk | convention |
+| `sub_005c4620+166` | ecx[16:31] | merge | sub_005cb430, sub_005cd2c0, sub_005f4750 | merge |
+| `sub_005c5670+345` | edx[16:31] | merge | sub_005cd420 | merge |
+| `sub_005c5670+102c` | edx[16:31] | merge | sub_005cb430, sub_005f4750 | merge |
+| `sub_005c5670+1403` | edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
+| `sub_005c75a0+46` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_005c75a0+236` | edx[16:31] | merge | is_multiplayer, sub_0047e9b0, sub_004ac060 ... | merge |
+| `sub_005c7a40+1a8` | ecx[16:31] | merge | sub_00579c40 | merge |
+| `sub_005c96e0+203` | edx | push | _allmul | pushed |
+| `sub_005c96e0+214` | edx | use | _alldiv | result |
+| `sub_005ca720+612` | ecx[16:31] | merge | sub_00565f30 | merge |
+| `sub_005ce700+20f` | edx[16:31] | merge | sub_004f6e70 | merge |
+| `sub_005ce700+4d1` | ecx[16:31] | merge | is_multiplayer, sub_0047e9b0, sub_005cb430 ... | merge |
+| `sub_005cf9c0+362` | ecx[16:31] | merge | sub_005c40e0 | merge |
+| `sub_005d2140+16a` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_005d3180+18a` | ecx[16:31] | merge | sub_00579c40 | merge |
+| `sub_005d3e40+ad` | ecx[16:31] | merge | sub_005f4750 | merge |
+| `sub_005d3e40+1b0` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_005d4740+37` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_005d50e0+20` | ecx | use | _chkstk | convention |
+| `sub_005d5700+1cc` | ecx[16:31] | merge | is_multiplayer, sub_0047e9b0, sub_005cd420 | merge |
+| `sub_005d5700+69a` | ecx[16:31] | merge | _ftol, is_multiplayer, random_int ... | merge |
+| `sub_005d6400+a6` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_005d6d50+a3` | edx[16:31] | merge | map_wrap_y | merge |
+| `sub_005d7160+3b4` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_005d7160+486` | dh edx[16:31] | merge | map_tile | merge |
+| `sub_005d7160+4f9` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_005d7160+5cb` | dh edx[16:31] | merge | map_tile | merge |
+| `sub_005d7a50+471` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_005d7a50+543` | dh edx[16:31] | merge | map_tile | merge |
+| `sub_005d7a50+6db` | dh edx[16:31] | merge | map_tile | merge |
+| `sub_005d8e50+54d` | edx[16:31] | merge | is_multiplayer, sub_00403f80, sub_004041d0 ... | merge |
+| `sub_005d8e50+674` | edx[16:31] | merge | sub_004041d0 | merge |
+| `sub_005d97a0+473` | ecx[16:31] | merge | sub_005f66a0 | merge |
+| `sub_005d97a0+48c` | edx[16:31] | merge | is_multiplayer, sub_00403f80, sub_004041d0 ... | merge |
+| `sub_005dbb50+246` | ecx[16:31] | merge | sub_005d3e40, sub_005f6580, sub_005f66a0 ... | merge |
+| `sub_005e2bf0+17` | dh edx[16:31] | merge | sub_00579c40 | merge |
+| `sub_005e79b0+163` | ecx[16:31] | merge | sub_005f66a0 | merge |
+| `sub_005e8590+2fc` | ecx[16:31] | merge | dataio_set_block, operator_new, sub_004d0e40 | merge |
+| `sub_005e9080+103` | dh edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
+| `sub_005fadd0+223` | dh edx[16:31] | merge | _callnewh, _ftol, _heap_alloc ... | merge |
+| `sub_005fc7e0+d` | ecx | use | _chkstk | convention |
+| `sub_005fd560+c` | ecx | use | _chkstk | convention |
+| `sub_006003d0+3b` | ecx[16:31] | merge | operator_new | merge |
+| `sub_006011a0+d` | ecx | use | _chkstk | convention |
+| `sub_0062d1e0+10` | ecx | store | _chkstk | convention |
+| `sub_00647c80+10` | ecx | store | _chkstk | convention |
+| `sub_00649d50+10` | ecx | store | _chkstk | convention |
+| `sub_0064ae00+10` | ecx | store | _chkstk | convention |
+| `sub_0064cef0+25` | ecx | store | _chkstk | convention |
+| `sub_00650ad0+0` | ecx | push | sub_00659040, sub_006591a0 | reserved |
+| `sub_00650ad0+f` | ecx | use | sub_00659040, sub_006591a0 | cpuid |
+| `sub_00650dd0+21` | ecx | use | sub_00650b10, sub_00651040, sub_00651310 | cpuid |
+| `sub_00650e70+1c2` | edx | store | _ftol | result |
+| `sub_00651040+1b` | ecx | use | sub_00651310 | cpuid |
+| `sub_00651a10+3` | ecx | push | sub_00658f90 | pushed |
+| `sub_00651a10+25` | ecx | use | sub_00658f90 | cpuid |
+| `sub_006550b0+25` | ecx | store | _chkstk | convention |
+| `sub_006560c0+25` | ecx | store | _chkstk | convention |
+| `sub_00659040+3` | ecx | push | sub_00658f90, sub_00659040 | pushed |
+| `sub_006590d0+56` | ecx | use | sub_00659040 | cpuid |
+| `sub_006591a0+4c` | ecx | use | sub_00659040 | cpuid |
+| `sub_006591a0+91` | edx | use | sub_00659040 | convention |
+| `sub_00659240+39` | ecx edx | push | sub_00659040, sub_006591a0 | pushed |
+| `sub_00659350+3` | ecx | push | sub_00659040 | pushed |
+| `sub_00659390+3` | ecx[16:31] | push | sub_00659040 | pushed |
+| `sub_006593e0+3` | ecx[16:31] | push | sub_00659040 | pushed |
+| `sub_00659430+3` | ecx[16:31] | push | sub_00659040 | pushed |
+| `sub_00668431+3` | ecx | push | _getptd | pushed |
+| `sub_00668431+4` | ecx | push | _getptd | pushed |
+| `sub_0066865a+3` | ecx | push | _getptd | pushed |
+| `sub_00668ae3+1d` | ecx | push | _aullshr, _unlock_file, operator_new ... | pushed |
+| `sub_00668ae3+1e` | ecx | push | _aullshr, _unlock_file, operator_new ... | pushed |
+| `_tolower_lk+3` | ecx | push | __doserrno, _access, _fsopen ... | pushed |
+| `_chkstk+0` | ecx | push | __doserrno, _access, _chkstk ... | pushed |
+| `_atoi64+92` | edx | use | _allmul | result |
+| `floor+3` | ecx | push | _ftol, _getptd | pushed |
+| `floor+4` | ecx | push | _ftol, _getptd | pushed |
+| `ceil+3` | ecx | push | _getptd | pushed |
+| `ceil+4` | ecx | push | _getptd | pushed |
+| `_except_handler3+7d` | ecx | use | sub_006687ae | unreachable |
+| `_except_handler3+83` | ecx | use | sub_006687ae | unreachable |
+| `__inittime+25` | edx | use | _allmul | result |
+| `_isctype+3` | ecx | push | __doserrno, _access, _fsopen ... | pushed |
+| `sub_0066c96a+1d` | ecx | push | _getptd | pushed |
+| `sub_0066c96a+1e` | ecx | push | _getptd | pushed |
+| `sub_0066c9cb+1d` | ecx | push | _getptd | pushed |
+| `sub_0066c9cb+1e` | ecx | push | _getptd | pushed |
+| `_output+549` | edx | use | get_int64_arg | result |
+| `_output+555` | edx | use | get_int64_arg | result |
+| `_output+566` | edx | use | get_int64_arg | result |
+| `_output+5ce` | edx | use | _aulldiv | result |
+| `_input+7a0` | edx | store | _allshl | result |
+| `_input+800` | edx | store | _allmul, _allshl | result |
+| `_openfile+3` | ecx[16:31] | push | _getstream | pushed |
+| `_openfile+4` | ecx[16:31] | push | _getstream | pushed |
+| `_ctrlfp+3` | ecx | push | _ftol, _getptd | pushed |
+| `___ld12mul+25` | ecx[16:31] | merge | ___multtenpow12 | merge |
+| `___ld12mul+30` | ecx[16:31] | merge | ___multtenpow12 | merge |
+| `___ld12mul+3c` | ecx[16:31] | merge | ___multtenpow12 | merge |
+
+### What the hand-written functions keep
+
+The bytes of each hand-written function's frames that the runs read after it returns, as offset from its entry esp and length, and the parts of ecx and edx that its callers read as results, by convention, pushed or in merges that change the game.
+
+| function | frame bytes | registers |
+|---|---|---|
+| _ShrMan | -8..-7 |  |
+| __crtLCMapStringA | -1116..-1113 |  |
+| __loctotime_t | -49 |  |
+| __sbh_alloc_block | -40..-37, -35..-33, -28..-17, +5 |  |
+| __sbh_alloc_new_group | -14..-13, -8..-5 |  |
+| __sbh_free_block | -36..-29, -24..-17, +8..+11 |  |
+| __sbh_resize_block | -4..-1 |  |
+| _alldiv |  | edx |
+| _allmul |  | edx |
+| _allshl |  | edx |
+| _atoi64 |  | edx |
+| _aulldiv |  | edx |
+| _chkstk |  | ecx |
+| _fsopen | -23..-21, -19..-17 |  |
+| _ftol | -14..-13, -11..-9, -3..-1 | edx |
+| _fwrite_lk | +16..+19 |  |
+| _heap_alloc | -24..-17, -10..-5 |  |
+| _itoa | -15..-13 |  |
+| _lock | -16..-13 |  |
+| _lseek | -32..-5 |  |
+| _lseek_lk | -25..-13 |  |
+| _nh_malloc | -8..-5, -1 |  |
+| _onexit | -5, -1 |  |
+| _openfile | -44..-41, -36..-33, -27..-26 |  |
+| _output | -609, -606..-589, -31..-29, -20..-17 |  |
+| _read | -32..-25, -23..-21, -19..-17 |  |
+| _read_lk | -52..-21, -17, +12..+15 |  |
+| _set_osfhnd | -11..-5 |  |
+| _sopen | -73, -71..-69, -51..-49, -44..-41, -39..-37, -35..-33, -28..-25, -21..-17 |  |
+| _stricmp | -13, -6..-5, -3..-1 |  |
+| _strnicmp | -12..-9 |  |
+| _unlock | -11..-9, -5..-1 |  |
+| _unlock_fhandle | -8..-1 |  |
+| _unlock_file | -1 |  |
+| _unlockexit | -5 |  |
+| atoi | -5, -3..-2 |  |
+| atol | -11..-1 |  |
+| calloc | -13 |  |
+| eh_vector_constructor_iterator | -48..-45 |  |
+| eh_vector_destructor_iterator | -36..-29 |  |
+| fclose | -10..-9 |  |
+| fgets | -10..-9, -7..-5, -3..-1 |  |
+| flc_byte_run | -124..-121, -118..-117, -22..-21 |  |
+| flc_chunk | -131..-129, -126..-121, -118..-115, -23..-21, -19..-9, -7..-1 |  |
+| flc_color | -884..-881, -879..-877, -875..-873, -870..-869, -867..-865, -862..-857, -792..-788, -779..-777, -775..-773, -771..-769, -767..-765, -763..-761, -759..-757, -755..-753, -751..-749, -747..-745, -742..-741, -739..-737, -735..-721, -719..-717, -715..-713, -711..-709, -707..-705, -702..-701, -699..-697, -694..-693, -679..-677, -674..-673, -671..-669, -667..-665, -662..-661, -658..-657, -655..-653, -650..-649, -647..-645, -642..-641, -639, -627..-409, -399..-397, -375..-373, -370..-369, -216..-197, -164..-145, -58..-53, -50..-41, -36..-33, -30..-13, -3..-1 |  |
+| flc_decode_frame | -108..-105, -7..-5 |  |
+| flc_delta_flc | -119..-117, -114..-113 |  |
+| flc_next_frame | -100..-97 |  |
+| free | -16..-13, -11..-9, -7..-5, -3..-1 |  |
+| get_int64_arg |  | edx |
+| heap_free | -78..-69 |  |
+| map_in_bounds |  | ecx[16:31] |
+| map_tile | -3..-1 | ch ecx[16:31] |
+| map_wrap_y |  | ecx[16:31] edx[16:31] |
+| memcpy | -12..-1 |  |
+| operator_delete | -7..-5, -3 |  |
+| pcx_decode | -244..-241 |  |
+| pcx_decode8 | -1152..-1149, -928..-925, -863..-861, -858..-857, -823..-821, -762..-761, -759..-757, -739..-737, -712..-709, -639..-637, -635..-633, -619..-617, -600..-597, -589, -587..-585, -583..-581, -387..-385, -347..-345, -339..-337, -299..-297, -295..-293, -287..-285 |  |
+| pcx_read | -420..-417 |  |
+| random_int | -99..-97, -95..-93, -87, -15..-13, -11..-9, -7..-5 |  |
+| random_step | -89, -85, -83..-81 |  |
+| rewind | -28..-25 |  |
+| search_path_find | -415..-413 |  |
+| string_append | -91..-89, -83..-69 |  |
+| string_clear | -72..-69 |  |
+| string_strip_newline | -6..-5 |  |
+| string_trim | -84..-81, -77, -71..-69, -4..-1 |  |
+| string_trim_end | -94..-93, -11..-9 |  |
+| string_trim_start | -92..-89, -87..-81, -76..-73, -7..-1 |  |
+| strrchr | -7..-5 |  |
+| strtoxl | -32..-29 |  |
+| surface_construct | -102..-101 |  |
+| surface_destruct | -91..-89 |  |
+| surface_init | -78..-77, -9, -3..-1 |  |
+| surface_release | -102..-101, -98..-97 |  |
+| text_reader_close | -7 |  |
+| text_reader_open | -183..-181, -176..-173, -168..-165 |  |
+| text_reader_read_line | -100..-97, -87..-86, -83..-81, -77 |  |
+| tile_at | -6..-5 |  |
+| write_char | -4..-1 |  |
+| write_string | -28..-25 |  |
+
 ## GOG
 
-Sessions: benchmark, doomstacked, load-benchmark_civ3complete, load-doomstack_almost_dead, load-doomstacked_gog, load-idle_workers_gog, menus. 349 instructions in 158 functions read dead stack, 602,412,268 times; 223 read ecx or edx that another function left, 55,795,450 times. Counted apart: benchmark: 990,672,788 eax reads, 8,389,433 stale arguments; doomstacked: 464,951,411 eax reads, 10,184,540 stale arguments; load-benchmark_civ3complete: 84,127,920 eax reads, 155,422 stale arguments; load-doomstack_almost_dead: 87,119,918 eax reads, 110,728 stale arguments; load-doomstacked_gog: 88,509,192 eax reads, 121,547 stale arguments; load-idle_workers_gog: 500,937,202 eax reads, 17,912,815 stale arguments; menus: 73,704,803 eax reads, 2,037,679 stale arguments.
+Sessions: benchmark, doomstacked, load-benchmark_civ3complete, load-doomstack_almost_dead, load-doomstacked_gog, load-idle_workers_gog, menus. 325 instructions in 147 functions read dead stack, 613,257,825 times; 223 read ecx or edx that another function left, 55,933,818 times. Counted apart: benchmark: 996,571,153 eax reads, 8,391,534 stale arguments; doomstacked: 472,265,506 eax reads, 10,199,681 stale arguments; load-benchmark_civ3complete: 85,120,116 eax reads, 155,497 stale arguments; load-doomstack_almost_dead: 89,686,405 eax reads, 110,792 stale arguments; load-doomstacked_gog: 91,099,546 eax reads, 121,580 stale arguments; load-idle_workers_gog: 503,245,172 eax reads, 17,912,866 stale arguments; menus: 77,182,063 eax reads, 2,038,800 stale arguments.
 
 ### Reads of dead stack
 
-Offsets are from the entry esp of the reading function; *dead* bytes were freed since they were written, *stale* ones hold a push of a register that a returned function left. A read the static candidates have is marked ✓.
+Offsets are from the entry esp of the reading function; *dead* bytes were freed since they were written, *stale* ones hold a push of a register that a returned function left. A read the static candidates have is marked ✓. Classes: 320 don't-care, 3 stale, 2 save.
 
-| reader | offset | bytes | kind | written last by | died in | reads | sessions | static |
-|---|---|---|---|---|---|---|---|---|
-| `sub_00403d10+d2` | -3 | 4 | dead | sub_00403730+78 | sub_00403730+26d | 229,376 | 7 | ✓ |
-| `sub_00403d10+d6` | -7 | 4 | dead | sub_00403730+2 | sub_00403730+26d | 229,376 | 7 | ✓ |
-| `sub_00403d10+ec` | -11 | 4 | dead | sub_00403730+d | sub_00403730+26d | 229,376 | 7 | ✓ |
-| `sub_00403d10+24e` | -11 | 4 | dead | sub_00403730+d | sub_00403730+26d | 229,376 | 7 | ✓ |
-| `sub_00403d10+252` | -7 | 4 | dead | sub_00403730+2 | sub_00403730+26d | 229,376 | 7 | ✓ |
-| `sub_00403d10+268` | -3 | 4 | dead | sub_00403730+78 | sub_00403730+26d | 229,376 | 7 | ✓ |
-| `sub_00403d10+3ce` | -11 | 4 | dead | sub_00403730+d | sub_00403730+26d | 229,376 | 7 | ✓ |
-| `sub_00403d10+3d2` | -7 | 4 | dead | sub_00403730+2 | sub_00403730+26d | 229,376 | 7 | ✓ |
-| `sub_00403d10+3e8` | -3 | 4 | dead | sub_00403730+78 | sub_00403730+26d | 229,376 | 7 | ✓ |
-| `sub_00403d10+54e` | -11 | 4 | dead | sub_00403730+d | sub_00403730+26d | 229,376 | 7 | ✓ |
-| `sub_00403d10+552` | -7 | 4 | dead | sub_00403730+2 | sub_00403730+26d | 229,376 | 7 | ✓ |
-| `sub_00403d10+568` | -3 | 4 | dead | sub_00403730+78 | sub_00403730+26d | 229,376 | 7 | ✓ |
-| `sub_00405d40+18` | -17 | 1 | dead | calloc+a | calloc+13b | 7 | 7 | ✓ |
-| `sub_00405d40+45` | -17 | 1 | dead | calloc+a | calloc+13b | 7 | 7 | ✓ |
-| `sub_004191c0+1b` | -611, -610, -609 | 4 | dead | jgl!sub_1003d190+1e; jgl!sub_1003d190+24; jgl!sub_1003d190+2a | sub_004bf660+438 | 9 | 1 | ✓ |
-| `sub_004196f0+24` | -655 | 4 | dead | flc_color+d0 | flc_color+12b | 3 | 1 | ✓ |
-| `sub_0041c850+18` | -25 | 1 | dead | _unlockexit+2 | _unlock+14 | 7 | 7 | ✓ |
-| `sub_00420c40+11b` | -7 | 4 | dead | sub_004196f0+dd | sub_00600010+3b | 63 | 1 |  |
-| `sub_004249d0+1e2` | -775, -774, -773 | 4 | dead | flc_color+d0; jgl!sub_1003d3a0+17; jgl!sub_1003d3a0+1d ... | flc_color+12b; jgl!sub_10001ca0+5f; pcx_decode8+300 ... | 14 | 1 | ✓ |
-| `sub_00425300+46` | -715 | 4 | dead | sub_0061c5a0+47; surface_release+78 | sub_00425300+3b6; sub_0061c5a0+73 | 6 | 1 | ✓ |
-| `sub_00425300+72` | -715 | 4 | dead | sub_0061c5a0+47; surface_release+78 | sub_00425300+3b6; sub_0061c5a0+73 | 6 | 1 | ✓ |
-| `sub_00427b00+6a` | -268, -267, -266, -265 | 4 | dead | _input+960; flc_color+d0; jgl!sub_10001a40+c ... | flc_color+12b; jgl!sub_10001a40+ca; jgl!sub_10001ca0+5f ... | 1,131 | 7 | ✓ |
-| `sub_00427cf0+6a` | -264, -263, -262, -261 | 4 | dead | _ShrMan+9; ___ld12mul+11b; _read+33 ... | _ShrMan+8a; ___multtenpow12+6f; _read+45 ... | 10,744 | 7 | ✓ |
-| `sub_0042bee0+5a` | -3 | 4 | dead | sub_00436fe0+7a | sub_00436fe0+85 | 4 | 1 | ✓ |
-| `sub_0042bee0+eb` | -3 | 4 | dead | sub_00436fe0+7a | sub_00436fe0+85 | 10 | 1 | ✓ |
-| `sub_0042c8a0+ca` | -511 | 4 | dead | flc_color+d0; sub_0042c8a0+a8b; surface_release+10d | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+104` | -511 | 4 | dead | flc_color+d0; sub_0042c8a0+a8b; surface_release+10d | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+139` | -511 | 4 | dead | flc_color+d0; sub_0042c8a0+a8b; surface_release+10d | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+18c` | -651 | 4 | dead | flc_color+d0; sub_0042c8a0+16f8; surface_release+7b | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+1de` | -651 | 4 | dead | flc_color+d0; sub_0042c8a0+16f8; surface_release+7b | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+264` | -651 | 4 | dead | flc_color+d0; sub_0042c8a0+16f8; surface_release+7b | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+294` | -611 | 4 | dead | flc_color+d0; sub_0042c8a0+2042; sub_0042c8a0+2a1a ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+2c9` | -611 | 4 | dead | flc_color+d0; sub_0042c8a0+2042; sub_0042c8a0+2a1a ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+2fe` | -611 | 4 | dead | flc_color+d0; sub_0042c8a0+2042; sub_0042c8a0+2a1a ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+334` | -611 | 4 | dead | flc_color+d0; sub_0042c8a0+2042; sub_0042c8a0+2a1a ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+366` | -611 | 4 | dead | flc_color+d0; sub_0042c8a0+2042; sub_0042c8a0+2a1a ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+398` | -635 | 4 | dead | flc_color+d0; sub_0042c8a0+15ca; sub_0042c8a0+2a59 ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+3ea` | -635 | 4 | dead | flc_color+d0; sub_0042c8a0+15ca; sub_0042c8a0+2a59 ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+41e` | -635 | 4 | dead | flc_color+d0; sub_0042c8a0+15ca; sub_0042c8a0+2a59 ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+471` | -635 | 4 | dead | flc_color+d0; sub_0042c8a0+15ca; sub_0042c8a0+2a59 ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+4b4` | -635 | 4 | dead | flc_color+d0; sub_0042c8a0+15ca; sub_0042c8a0+2a59 ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+986` | -635 | 4 | dead | flc_color+d0; sub_0042c8a0+15ca; surface_release+87 | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 30 | 3 | ✓ |
-| `sub_0042c8a0+9bc` | -635 | 4 | dead | flc_color+d0; sub_0042c8a0+15ca; surface_release+87 | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 30 | 3 | ✓ |
-| `sub_0042c8a0+9f0` | -635 | 4 | dead | flc_color+d0; sub_0042c8a0+15ca; surface_release+87 | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 30 | 3 | ✓ |
-| `sub_0042c8a0+a23` | -467 | 4 | dead | sub_0042c8a0+129a; sub_005fa090+96; sub_00620550+0 | operator_new+d; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_0042c8a0+a5c` | -467 | 4 | dead | sub_0042c8a0+129a; sub_005fa090+96; sub_00620550+0 | operator_new+d; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ |
-| `sub_00433ee0+137` | -11 | 4 | dead | sub_00433d40+1c; sub_00433d40+cd | sub_00433d40+193 | 11,763 | 3 | ✓ |
-| `sub_00433ee0+3ee` | -11 | 4 | dead | sub_00433d40+1c | sub_00433d40+193 | 2 | 1 |  |
-| `sub_00433ee0+aa2` | -11 | 4 | dead | sub_00433d40+1c; sub_00433d40+cd | sub_00433d40+193 | 14 | 1 |  |
-| `sub_00434c40+b6` | -3 | 4 | dead | sub_00445ea0+4d0; sub_005e6e50+14d | sub_004371d0+2ea; sub_00445ea0+4e5 | 72 | 2 | ✓ |
-| `sub_00434e41+ab` | -3 | 4 | dead | sub_00433ee0+72f; sub_00433ee0+7be; sub_004371d0+13e ... | sub_0042c3a0+4f4; sub_004371d0+2ea; sub_004b4dd0+18f ... | 212 | 3 | ✓ |
-| `sub_00434f70+c9` | -3 | 4 | dead | sub_004addc0+0 | sub_004addc0+6d | 1 | 1 | ✓ |
-| `sub_004362d0+c1` | -27 | 4 | dead | sub_00435340+87; sub_00435340+b8; sub_00436830+9 ... | sub_00436830+164; sub_004bb4d0+d5; sub_00580540+c20 ... | 17,017 | 3 | ✓ |
-| `sub_004362d0+f9` | -23 | 4 | dead | map_tile+12; sub_00435340+85; sub_00435340+b4 ... | map_tile+1b; sub_00436830+165; sub_004bb4d0+d5 ... | 17,826 | 3 | ✓ |
-| `sub_004362d0+3c8` | -39 | 4 | dead | sub_00436830+125; sub_00436830+13a; sub_00436830+f1 ... | sub_00435ba0+4db; sub_00435ba0+52f; sub_00435ba0+57f ... | 2,042 | 3 | ✓ |
-| `sub_004362d0+3dd` | -15 | 4 | dead | sub_00435340+a; sub_00436830+148; sub_0045c750+18b8 ... | sub_00435340+d2; sub_00436830+166; sub_00569e80+130 ... | 2,042 | 3 | ✓ |
-| `sub_004362d0+41b` | -43 | 4 | dead | sub_00436830+119; sub_00436830+13c; sub_00436830+e8 ... | map_tile+21; sub_00435ba0+4db; sub_00435ba0+52f ... | 2,042 | 3 | ✓ |
-| `sub_004362d0+423` | -11 | 4 | dead | sub_00435340+4; sub_00436830+154; sub_0045c750+18b7 ... | sub_00435340+d3; sub_00436830+166; sub_00566140+129 ... | 2,042 | 3 | ✓ |
-| `sub_004362d0+46b` | -7 | 4 | dead | sub_00435340+3; sub_004369a0+19; sub_00566140+5 | sub_00435340+d6; sub_004369a0+5c; sub_00566140+12a | 2,042 | 3 | ✓ |
-| `sub_004362d0+4e2` | -3 | 4 | dead | sub_00435340+c7; sub_004369a0+8; sub_00566140+a9 | sub_00435340+d7; sub_004369a0+5d; sub_00566140+12b | 56 | 2 | ✓ |
-| `sub_00442480+7dd` | -2 | 4 | dead | _heap_alloc+3 | _heap_alloc+fa | 437 | 1 | ✓ |
-| `sub_00442480+d5d` | -2 | 4 | dead | _heap_alloc+3 | _heap_alloc+fa | 190 | 1 | ✓ |
-| `sub_0044b2a0+43` | -7 | 4 | dead | sub_005e6e50+6 | sub_005e6e50+107; sub_005e6e50+129; sub_005e6e50+14c ... | 234 | 1 | ✓ |
-| `sub_0044c340+14c` | -42 | 4 | dead | sub_0044c340+4b5; sub_0044c340+4cc; sub_005bc8b0+0 | sub_0044c340+56c; sub_005bc8b0+81 | 26 | 1 | ✓ |
-| `sub_0044c340+17b` | -42 | 4 | dead | sub_0044c340+4b5; sub_0044c340+4cc; sub_005bc8b0+0 | sub_0044c340+56c; sub_005bc8b0+81 | 160 | 2 | ✓ |
-| `sub_0044c340+2ff` | -42 | 4 | dead | sub_0044c340+4b5; sub_0044c340+4cc; sub_005bc8b0+0 | sub_0044c340+56c; sub_005bc8b0+81 | 127 | 1 | ✓ |
-| `sub_0044d610+c6` | -11 | 4 | dead | sub_0044d1d0+3; sub_0044d310+f; sub_0044e730+e ... | sub_0044d1d0+129; sub_0044d310+132; sub_0044e730+19c ... | 90,607 | 3 | ✓ |
-| `sub_004507b0+9ea` | -30 | 4 | dead | sub_00561480+3 | sub_00561480+48 | 579 | 1 | ✓ |
-| `sub_004507b0+a15` | -30 | 4 | dead | sub_00561480+3 | sub_00561480+48 | 579 | 1 | ✓ |
-| `sub_00452510+836` | -26 | 4 | dead | sub_00561480+2 | sub_00561480+49 | 44 | 1 | ✓ |
-| `sub_00452510+861` | -26 | 4 | dead | sub_00561480+2 | sub_00561480+49 | 44 | 1 | ✓ |
-| `sub_00458120+c10` | -11 | 4 | dead | sub_005c32f0+37 | sub_00561480+4e | 6 | 1 | ✓ |
-| `sub_00458120+107a` | -3 | 4 | dead | sub_004611f0+3c | sub_005c32f0+a0 | 6 | 1 | ✓ |
-| `sub_0045c750+39a` | -14 | 4 | dead | sub_0044e8e0+3; sub_005c32f0+52 | sub_0044e8e0+220; sub_00561480+4e | 643 | 3 | ✓ |
-| `sub_0045c750+a69` | -14 | 4 | dead | sub_0044e8e0+3; sub_005c32f0+52 | sub_0044e8e0+220; sub_00561480+4e | 51 | 3 | ✓ |
-| `sub_0045c750+1857` | -14 | 4 | dead | sub_0044e8e0+3; sub_005c32f0+52 | sub_0044e8e0+220; sub_00561480+4e | 146 | 2 | ✓ |
-| `sub_00461470+518` | -18 | 4 | dead | sub_0055efa0+9; sub_005bc8b0+2; sub_005dc300+a | sub_0055efa0+763; sub_005bc8b0+7f; sub_005eaab0+3 | 36 | 3 |  |
-| `sub_00461470+6e7` | -18 | 4 | dead | sub_005bc8b0+2 | sub_005bc8b0+7f | 2 | 2 |  |
-| `sub_00464270+634` | -46 | 4 | dead | sub_005bc8b0+69; sub_005cddf0+8 | sub_005cddf0+a4; sub_005e4ef0+1b | 103 | 1 | ✓ |
-| `sub_00464270+8a0` | -46 | 4 | dead | sub_0053a960+47; sub_0055a8d0+3; sub_005bc8b0+69 ... | sub_0053a960+c5; sub_0055a8d0+12a; sub_005cddf0+a4 ... | 732 | 2 | ✓ |
-| `sub_00464270+9e1` | -46 | 4 | dead | sub_0053a960+47; sub_0055a8d0+3; sub_005bc8b0+69 ... | sub_0053a960+c5; sub_0055a8d0+12a; sub_005cddf0+a4 ... | 553 | 2 | ✓ |
-| `sub_00464270+a3f` | -46 | 4 | dead | sub_0053a960+47; sub_005bc8b0+69; sub_005bc8b0+7a ... | sub_0053a960+c5; sub_005cddf0+a4; sub_005e4ef0+1b | 239 | 1 | ✓ |
-| `sub_00464270+bb4` | -46 | 4 | dead | sub_0053a960+47; sub_0055a8d0+3; sub_005bc8b0+69 ... | sub_0053a960+c5; sub_0055a8d0+12a; sub_005cddf0+a4 ... | 144 | 2 | ✓ |
-| `sub_00464270+1082` | -46 | 4 | dead | sub_0055a8d0+3 | sub_0055a8d0+12a | 3,426 | 1 | ✓ |
-| `sub_0049e0f0+9d` | -3 | 4 | dead | sub_004f9480+0; sub_005206c0+0; sub_00533fa0+0 ... | sub_004f9480+172; sub_005206c0+19a; sub_00533fa0+145 ... | 10 | 1 | ✓ |
-| `sub_0049e0f0+a1` | -7 | 4 | dead | sub_004f9480+1; sub_005206c0+183; sub_00533fa0+1 ... | sub_004f9480+171; sub_00533fa0+144; sub_005736d0+448 ... | 10 | 1 | ✓ |
-| `sub_0049e0f0+b7` | -11 | 4 | dead | sub_004f9480+2; sub_005206c0+185; sub_00533fa0+2 ... | sub_004f9480+170; sub_00533fa0+143; sub_005736d0+447 ... | 10 | 1 | ✓ |
-| `sub_004a7280+144` | -12 | 4 | dead | sub_0056d7d0+6 | sub_0056d7d0+28c | 148 | 2 | ✓ |
-| `sub_004a7280+148` | -16 | 4 | dead | sub_0056d7d0+7 | sub_0056d7d0+28b | 148 | 2 | ✓ |
-| `sub_004a7280+2dc` | -4 | 4 | dead | sub_00466bb0+9 | sub_00466bb0+3e; sub_00466bb0+5d | 379 | 1 | ✓ |
-| `sub_004a7280+2e0` | -8 | 4 | dead | sub_0056d7d0+0 | sub_0056d7d0+28d | 379 | 1 | ✓ |
-| `sub_004a76b0+1f0` | -11 | 4 | dead | sub_005b8fc0+182 | sub_005b8fc0+1a5 | 6 | 1 |  |
-| `sub_004a76b0+214` | -7 | 4 | dead | sub_00426c80+20; sub_00426c80+35 | sub_005b8fc0+1a5 | 6 | 1 |  |
-| `sub_004a76b0+263` | -22 | 4 | dead | sub_0056d2c0+43 | sub_005eaae0+4 | 6 | 1 |  |
-| `sub_004a89d0+2a` | -1721 | 1 | dead | host code | __crtLCMapStringA+190 | 7 | 7 | ✓ |
-| `sub_004ab7a0+15` | +964 | 4 | dead | host code | setSBUpLow+183 | 70 | 7 |  |
-| `sub_004ac590+1ae` | -25 | 1 | dead | _heap_alloc+0; _heap_alloc+5 | _heap_alloc+fa | 965 | 7 | ✓ |
-| `sub_004acf40+13e` | -1391 | 4 | dead | flc_color+d0; sub_004acf40+180; sub_005fdaa0+11d | flc_color+12b; sub_004acf40+e6c; sub_005fdaa0+580 | 4 | 1 | ✓ |
-| `sub_004acf40+21d` | -1391 | 4 | dead | sub_004acf40+501; sub_00603890+25f; sub_00603d20+3b ... | sub_004acf40+e6c; sub_004b8740+44d; sub_005625d0+bd4 ... | 17 | 2 | ✓ |
-| `sub_004acf40+250` | -1391 | 4 | dead | sub_004acf40+501; sub_00603890+25f; sub_00603d20+3b ... | sub_004acf40+e6c; sub_004b8740+44d; sub_005625d0+bd4 ... | 17 | 2 | ✓ |
-| `sub_004acf40+a49` | -1387 | 4 | dead | flc_color+d0; jgl!__ftol+19 | flc_color+12b; jgl!__ftol+25 | 4 | 1 | ✓ |
-| `sub_004acf40+dd8` | -1371 | 4 | dead | jgl!__ftol+19; jgl!sub_1003d010+11; sub_00603890+299 ... | jgl!__ftol+25; jgl!sub_1003d010+74; sub_004b8740+44d ... | 60 | 3 | ✓ |
-| `sub_004adf90+3f` | -3 | 4 | dead | sub_004e5580+10cf; sub_004e5580+1260; sub_004e5580+12b1 ... | map_tile+21; sub_004b9c60+1d7; sub_005f82e0+e8 ... | 695 | 6 | ✓ |
-| `sub_004ae030+3f` | -3 | 4 | dead | sub_0042c8a0+1342; sub_004e5580+10cf; sub_004e5580+1260 ... | map_tile+21; sub_0042c8a0+135c; sub_004b9c60+1d7 ... | 996 | 6 | ✓ |
-| `sub_004ae0d0+3f` | -3 | 4 | dead | sub_004e5580+10cf; sub_004e5580+1260; sub_004e5580+12b1 | sub_004b9c60+1d7; sub_005f82e0+e8; sub_005ff1f0+ef | 73 | 5 | ✓ |
-| `sub_004afab0+ce` | -11 | 4 | dead | sub_0042bee0+b; sub_0042c8a0+36 | sub_0042bee0+13a; sub_0042c8a0+741f | 34 | 3 | ✓ |
-| `sub_004afab0+102` | -11 | 4 | dead | sub_0042c8a0+36 | sub_0042c8a0+741f | 16 | 2 | ✓ |
-| `sub_004b05d0+74` | -3 | 4 | dead | sub_004acf40+282; sub_004b0e80+204; sub_004ba850+22d ... | sub_00437870+23; sub_004acdf0+14b; sub_004bb2a0+58 ... | 384 | 2 | ✓ |
-| `sub_004b07c0+11e` | -3 | 4 | dead | sub_004acf40+282; sub_004b0e80+204; sub_004ba850+22d ... | sub_00437870+23; sub_004acdf0+14b; sub_004bb2a0+58 ... | 384 | 2 | ✓ |
-| `sub_004b07c0+19f` | -3 | 4 | dead | sub_004acf40+282; sub_004acf40+3da; sub_004b0540+18 ... | map_tile+21; sub_00437870+23; sub_00437870+28 ... | 8,765 | 3 | ✓ |
-| `sub_004b1190+13b` | -15, -14, -13 | 4 | dead | _ftol+19; jgl!sub_1003d1d0+0; sub_004030e0+0 ... | _ftol+25; jgl!sub_1003d1d0+3f; sub_004030e0+37 ... | 17,522 | 3 | ✓ |
-| `sub_004b1a50+6a` | -7 | 4 | dead | sub_004b2e10+7b | sub_004b2e10+96 | 9 | 2 | ✓ |
-| `sub_004b1b40+57` | -7 | 4 | dead | sub_004b2e10+7b | sub_004b2e10+96 | 6 | 2 | ✓ |
-| `sub_004b1c10+69` | -7 | 4 | dead | map_tile+12 | map_tile+1b | 9 | 2 | ✓ |
-| `sub_004b1c10+115` | -7 | 4 | dead | map_tile+12 | map_tile+1b | 6 | 2 | ✓ |
-| `sub_004b1dc0+54` | -3 | 4 | dead | dataio_size+0; sub_0042b670+105; sub_004ae280+e ... | sub_00426c80+2a; sub_00426c80+3f; sub_004b0330+131 ... | 5,068 | 3 | ✓ |
-| `sub_004b1dc0+146` | -3 | 4 | dead | dataio_size+0; sub_0042b670+105; sub_004ae280+e ... | sub_00426c80+2a; sub_00426c80+3f; sub_004b0330+131 ... | 3,963 | 3 | ✓ |
-| `sub_004b1f90+42` | -3 | 4 | dead | map_tile+12; sub_0042c8a0+1433; sub_0042c8a0+22ec ... | map_tile+1b; sub_004ade30+134; sub_004c04e0+4a ... | 1,814 | 6 | ✓ |
-| `sub_004b2030+177` | -15 | 4 | dead | sub_004bcff0+3 | sub_004bcff0+3c1; sub_004bcff0+41c | 409 | 3 |  |
-| `sub_004b2030+1cc` | -15 | 4 | dead | sub_004bcff0+3 | sub_004bcff0+3c1; sub_004bcff0+41c | 74 | 2 |  |
-| `sub_004b2030+303` | -15 | 4 | dead | sub_004bcff0+3 | sub_004bcff0+3c1; sub_004bcff0+41c | 4 | 2 |  |
-| `sub_004b2680+5c` | -11 | 4 | dead | sub_00433d40+1c; sub_00437e30+18; sub_004bd9b0+102 | sub_00433d40+193; sub_004b9950+155; sub_004b9950+1d0 ... | 2,558 | 3 | ✓ |
-| `sub_004b2680+16a` | -7 | 4 | dead | sub_00437e30+b; sub_004bcff0+c6 | sub_004b9950+155; sub_004b9950+1d0; sub_004bcff0+3c5 ... | 17 | 2 | ✓ |
-| `sub_004b2680+1b8` | -3 | 4 | dead | sub_00433ee0+6fc; sub_00433ee0+869; sub_004bcff0+13b ... | sub_00433ee0+b37; sub_00433ee0+b6a; sub_00433ee0+bd9 ... | 2,558 | 3 | ✓ |
-| `sub_004b28d0+48f` | -3 | 4 | dead | sub_004be970+e | sub_00435520+677 | 9 | 2 | ✓ |
-| `sub_004b5ca0+d0` | -3 | 4 | dead | sub_004b5290+0 | sub_004b5290+9f8 | 2 | 1 | ✓ |
-| `sub_004b5ca0+103` | -3 | 4 | dead | sub_004b5290+0 | sub_004b5290+9f8 | 4 | 2 | ✓ |
-| `sub_004b8740+b4` | -23423 | 4 | dead | sub_00603890+3ca; sub_00620c80+261 | sub_004b8740+44d; sub_00629ee0+cd7 | 6 | 1 | ✓ |
-| `sub_004b8740+ce` | -23427 | 4 | dead | sub_00603890+3c4; sub_00620c80+25a | sub_004b8740+44d; sub_00629ee0+cd7 | 6 | 1 | ✓ |
-| `sub_004b8740+205` | -23427 | 4 | dead | sub_00620c80+25a | sub_004b8740+44d | 3 | 1 | ✓ |
-| `sub_004b8740+239` | -23427 | 4 | dead | sub_00603890+3c4 | sub_00629ee0+cd7 | 3 | 1 | ✓ |
-| `sub_004b8ba0+3a` | -11 | 4 | dead | sub_004acd70+1b; sub_0056a210+7 | sub_0056a210+79; sub_0056a210+8b | 149 | 3 |  |
-| `sub_004b8ba0+1c6` | -11 | 4 | dead | sub_004acd70+1b | sub_0056a210+8b | 23 | 3 |  |
-| `sub_004b9270+2bd` | -9947 | 4 | dead | sub_004acb50+1; sub_006035a0+18d; sub_00603890+326 ... | sub_004acb50+53; sub_004b8740+44d; sub_005625d0+bd4 ... | 255 | 2 | ✓ |
-| `sub_004b9270+39c` | -9947 | 4 | dead | sub_004acb50+1; sub_006035a0+18d; sub_00603890+326 ... | sub_004acb50+53; sub_004b8740+44d; sub_005625d0+bd4 ... | 255 | 2 | ✓ |
-| `sub_004b9950+c0` | -3 | 4 | dead | sub_00433ee0+6fc; sub_00433ee0+869; sub_004bcff0+13b ... | sub_00434942+19; sub_00434942+2f1; sub_004bcff0+3c5 ... | 149 | 3 | ✓ |
-| `sub_004b9950+f3` | -3 | 4 | dead | sub_00433ee0+6fc; sub_00433ee0+869; sub_004bcff0+13b ... | sub_00433ee0+b37; sub_00433ee0+b6a; sub_00433ee0+bd9 ... | 253 | 2 | ✓ |
-| `sub_004b9c60+55` | -19 | 4 | dead | jgl!sub_10002320+2a | jgl!sub_100040c0+362; jgl!sub_100040c0+36e | 48 | 5 | ✓ |
-| `sub_004ba230+355` | -11 | 4 | dead | sub_004b0160+e | sub_004b0160+1c2 | 1 | 1 | ✓ |
-| `sub_004baea0+64` | -3 | 4 | dead | map_tile+12; sub_00433ee0+71a; sub_00433ee0+7bc ... | map_tile+1b; sub_0042c3a0+4f4; sub_004addc0+6c ... | 4,130 | 3 | ✓ |
-| `sub_004bd420+cd` | -19 | 4 | dead | sub_004bdbe0+37; sub_0055a8d0+3 | sub_004bdbe0+19e; sub_0055a8d0+12a | 28 | 6 | ✓ |
-| `sub_004bd420+11b` | -15 | 4 | dead | sub_004bdad0+66 | sub_004abe70+13 | 19,130 | 6 | ✓ |
-| `sub_004bd420+1f7` | -7 | 4 | dead | sub_004bdad0+4 | sub_004bdad0+e7 | 471 | 6 | ✓ |
-| `sub_004be730+52` | -15 | 4 | dead | sub_004b28d0+1ee; sub_00562380+a; sub_005e6e50+12a ... | sub_00435520+674; sub_004b28d0+532; sub_0055a8d0+12e | 17 | 2 | ✓ |
-| `sub_004bff80+19` | -19 | 4 | dead | sub_0042a9b0+9; sub_00433cd0+e; sub_004b1f90+1c ... | sub_0042a9b0+881; sub_004acb50+57; sub_004accc0+20 ... | 7,628 | 3 | ✓ |
-| `sub_004bff80+8d` | -19 | 4 | dead | sub_0042a9b0+9; sub_00569fe0+18c | sub_0042a9b0+881; sub_0053a080+1b | 4 | 1 | ✓ |
-| `sub_004c002c+388` | -7 | 4 | dead | sub_004be730+226; sub_00569fe0+5 | sub_004be730+234; sub_00569fe0+223 | 5,930 | 2 | ✓ |
-| `sub_004c0c70+a6` | -7 | 4 | dead | jgl!sub_1003c100+e; sub_0056d2c0+43; sub_005f8130+3 ... | sub_005eaae0+4; sub_005f8130+11e; sub_005f8130+122 ... | 1,401 | 6 | ✓ |
-| `sub_004c0c70+f3` | -3 | 4 | dead | jgl!sub_1003c100+21; sub_004a76b0+67b; sub_004c4ac0+183 ... | sub_0056d2c0+6d; sub_005f8130+11f; sub_005f8130+123 ... | 1,175 | 6 | ✓ |
-| `sub_004c10b0+4a` | -7 | 4 | dead | sub_004bb2a0+0 | sub_004bb2a0+57 | 850 | 5 | ✓ |
-| `sub_004c10b0+be` | -3 | 4 | dead | sub_0056ceb0+6b | sub_004bb2a0+58 | 236 | 4 | ✓ |
-| `sub_004c85a0+9` | +4288 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004c85a0+f` | +4312 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004c85a0+21` | +4316 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004c85a0+4f` | +4304 | 1 | dead | never written | host code | 5 | 1 |  |
-| `sub_004c85a0+6c` | +4308 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004c85a0+88` | +4300 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004c85a0+af` | +4324 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004c85a0+1f1` | +4316 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004c85a0+21d` | +4316 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004c85a0+2a2` | +4324 | 4 | dead | never written | host code | 5 | 1 |  |
-| `sub_004c8d10+e` | +4316 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004c8d40+0` | +4344 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_004df0d0+d8` | -17 | 1 | dead | _onexit+75 | _unlockexit+8 | 7 | 7 | ✓ |
-| `sub_004e48d0+1a1` | -563, -561 | 4 | dead | sub_004e5580+31b; sub_004e5580+3f8 | sub_004e5580+1447 | 2 | 1 | ✓ |
-| `sub_004e48d0+8ae` | -583, -582 | 4 | dead | sub_005fc040+57; surface_release+84 | sub_004c3b40+161; sub_0060a0f0+a2f | 2 | 1 | ✓ |
-| `sub_004e48d0+a3d` | -567 | 4 | dead | sub_004e5580+1fc | sub_004e5580+1447 | 1 | 1 | ✓ |
-| `sub_004e48d0+b58` | -575 | 4 | dead | sub_004e5580+1fc | sub_004e5580+1447 | 1 | 1 | ✓ |
-| `sub_004e48d0+bc1` | -571 | 4 | dead | sub_004e5580+1fc | sub_004e5580+1447 | 1 | 1 | ✓ |
-| `sub_004e5580+24d` | -947, -946, -945 | 4 | dead | flc_color+d0; jgl!__heap_alloc_base+15; jgl!sub_10001800+1cb ... | flc_color+12b; jgl!sub_10001a40+d3; jgl!sub_1003d1d0+3c ... | 610 | 3 |  |
-| `sub_004e5580+340` | -943, -942, -941 | 4 | dead | flc_chunk+e; flc_color+d0; host code ... | flc_chunk+112; flc_color+12b; host code ... | 523 | 6 |  |
-| `sub_004e5580+bfb` | -935, -934, -933 | 4 | dead | flc_chunk+13; flc_color+d0; host code ... | flc_chunk+116; flc_color+12b; host code ... | 1,271 | 7 |  |
-| `sub_004e5580+df6` | -951, -950, -949 | 4 | dead | flc_chunk+bf; flc_color+10; flc_color+d0 ... | flc_chunk+110; flc_color+12b; host code ... | 1,279 | 7 |  |
-| `sub_004e5580+11bd` | -939, -938, -937 | 4 | dead | flc_color+d0; jgl!__ftol+19; jgl!sub_10001800+8 ... | flc_color+12b; host code; jgl!__ftol+25 ... | 77 | 5 |  |
-| `sub_004e8760+18` | -29 | 1 | dead | _unlock+0 | _unlock+13 | 7 | 7 | ✓ |
-| `sub_004ed880+df` | +51 | 4 | dead | _onexit+0 | _onexit+7c | 7,168 | 7 |  |
-| `sub_004ee7c0+18` | -17 | 1 | dead | sub_005587e0+1d | sub_005587e0+425 | 7 | 7 | ✓ |
-| `sub_004ee7c0+3e` | -17 | 1 | dead | sub_005587e0+1d | sub_005587e0+425 | 7 | 7 | ✓ |
-| `sub_004ee7c0+5e` | -17 | 1 | dead | sub_005587e0+1d | sub_005587e0+425 | 7 | 7 | ✓ |
-| `sub_004eec40+561` | -63 | 4 | dead | _heap_alloc+e1; _lock+58; host code ... | _heap_alloc+e7; _lock+58; jgl!sub_10002410+d3 ... | 10,551 | 7 | ✓ |
-| `sub_004eec40+5b5` | -51 | 4 | dead | _heap_alloc+22; _unlock+0; host code ... | _heap_alloc+f7; _unlock+13; is_multiplayer+11 ... | 16,538 | 5 | ✓ |
-| `sub_004eec40+654` | -63 | 4 | dead | _heap_alloc+e1; _lock+58; host code ... | _heap_alloc+e7; _lock+58; jgl!sub_1003d7f0+24 ... | 16,538 | 5 | ✓ |
-| `sub_004eec40+674` | -51 | 4 | dead | _heap_alloc+22; _unlock+0; host code ... | _heap_alloc+f7; _unlock+13; is_multiplayer+11 ... | 10,551 | 7 | ✓ |
-| `sub_004f4380+527` | -103, -100, -96, -92, ... | 64 | dead | host code, the call of a pointer at jgl!sub_1003d4c0+46; jgl!sub_1003d4c0+18; jgl!sub_1003d4c0+4d ... | jgl!sub_1003d4c0+5d; jgl!sub_1003d4c0+63; jgl!sub_1003d4c0+64 ... | 144 | 3 |  |
-| `sub_004f4c80+6` | +72 | 4 | dead | sub_004f5250+18 | sub_004f5250+2ef | 9 | 3 |  |
-| `sub_004f61b0+69` | -9923 | 4 | dead | never written | host code | 8 | 7 | ✓ |
-| `sub_004fd530+272` | -167 | 4 | dead | sub_00604b10+1 | sub_00604b10+7f | 4 | 1 | ✓ |
-| `sub_004fd530+319` | -171 | 4 | dead | sub_00604b10+4 | sub_00604b10+7e | 4 | 1 | ✓ |
-| `sub_004fd530+480` | -163 | 4 | dead | sub_00604b10+0 | sub_00604b10+80 | 4 | 1 | ✓ |
-| `sub_004fdd70+68` | -135 | 4 | dead | sub_004fdc10+1d | sub_004fdc10+14c | 4 | 1 | ✓ |
-| `sub_004fe170+1a3` | -323 | 4 | dead | jgl!sub_1000ada0+8 | jgl!sub_1000ada0+251 | 28 | 1 | ✓ |
-| `sub_0052ce40+18` | -17 | 1 | dead | _nh_malloc+7 | _nh_malloc+12 | 15 | 7 | ✓ |
-| `sub_0052d2c0+6f` | -305 | 1 | dead | memcpy+33 | sub_005961f0+1a2 | 7 | 7 | ✓ |
-| `sub_0052d870+6` | +27 | 1 | dead | jgl!sub_1003d010+10; jgl!sub_1004e120+a; memcpy+33 ... | host code; jgl!sub_1003d010+75; jgl!sub_1004e188+34 ... | 60 | 7 |  |
-| `sub_00539da0+42` | -3, -2, -1 | 4 | dead | flc_color+d0; jgl!sub_10001bc0+0; jgl!sub_1003c730+3e9 ... | flc_color+12b; jgl!sub_10001bc0+72; jgl!sub_1003c730+3ed ... | 50,937 | 7 | ✓ |
-| `sub_00539da0+46` | -7 | 4 | dead | jgl!sub_10001bc0+1; jgl!sub_1003c730+3ea; sub_00547fb0+4c4 ... | jgl!sub_10001bc0+6e; jgl!sub_1003c730+3ed; map_tile+21 ... | 50,760 | 7 | ✓ |
-| `sub_00539f00+42` | -3 | 4 | dead | sub_004e48d0+7d3; sub_004e48d0+a8b; sub_004e5580+10d3 ... | jgl!sub_10002320+30; sub_005ff1f0+ef | 1,405 | 7 | ✓ |
-| `sub_00539f00+46` | -7 | 4 | dead | _itoa+0; jgl!sub_10002320+0; sub_004e48d0+a0e ... | _itoa+2b; jgl!sub_10002320+2f; sub_005fd360+22 | 1,405 | 7 | ✓ |
-| `sub_00539fb0+42` | -3 | 4 | dead | sub_0054cad0+f | sub_0062bd60+4a | 1 | 1 | ✓ |
-| `sub_00539fb0+46` | -7 | 4 | dead | sub_0062bd60+9 | sub_0062bd60+49 | 1 | 1 | ✓ |
-| `sub_0055b8b0+4a` | -26 | 4 | dead | sub_005da3e0+39 | sub_005eab40+2b | 1 | 1 | ✓ |
-| `sub_005663c0+3d6` | -22 | 4 | dead | sub_0048bdc0+15; sub_0056d040+19f | sub_00437970+38; sub_004eec40+7bd | 4 | 1 | ✓ |
-| `sub_005663c0+3f8` | -22 | 4 | dead | sub_0048bdc0+15; sub_0056d040+19f | sub_00437970+38; sub_004eec40+7bd | 4 | 1 | ✓ |
-| `sub_005663c0+540` | -22 | 4 | dead | sub_0048bdc0+15; sub_0056d040+19f | sub_00437970+38; sub_004eec40+7bd | 4 | 1 |  |
-| `sub_005663c0+56b` | -22 | 4 | dead | sub_0048bdc0+15; sub_0056d040+19f | sub_00437970+38; sub_004eec40+7bd | 4 | 1 |  |
-| `sub_00573d30+48` | -57 | 1 | dead | surface_construct+3a | surface_construct+12e | 7 | 7 | ✓ |
-| `sub_00573d30+10d` | -57 | 1 | dead | surface_construct+3a | surface_construct+12e | 7 | 7 | ✓ |
-| `sub_005778e0+56` | -41 | 1 | dead | sub_006021e0+3d | sub_00602030+1a6 | 14 | 7 |  |
-| `sub_00578c30+19f` | -31 | 4 | dead | free+a; sub_00579120+1ef; sub_0057aff0+d ... | free+e7; sub_0057aff0+120; sub_0057aff0+1ff ... | 120,324 | 7 | ✓ |
-| `sub_00578c30+1bb` | -27 | 4 | dead | free+5; sub_005784c0+248; sub_00579120+1ee ... | free+e7; sub_005784c0+266; sub_0057aff0+120 ... | 120,324 | 7 | ✓ |
-| `sub_00578c30+1c7` | -23 | 4 | dead | free+3; sub_005784c0+296; sub_00579120+1e7 ... | free+e7; sub_0057aff0+123; sub_0057aff0+202 ... | 120,324 | 7 | ✓ |
-| `sub_00578c30+1e1` | -11 | 4 | dead | sub_00539da0+19 | jgl!sub_1003d370+26 | 120,324 | 7 | ✓ |
-| `sub_00578c30+1e5` | -15 | 4 | dead | jgl!sub_10001bc0+30; operator_delete+4; sub_005784c0+28d ... | free+e8; jgl!sub_10001b70+16; sub_0057aff0+123 ... | 120,324 | 7 | ✓ |
-| `sub_00578c30+1fb` | -19 | 4 | dead | free+0; sub_005784c0+295; sub_00579120+1d2 ... | free+e7; sub_0057aff0+123; sub_0057aff0+202 ... | 120,324 | 7 | ✓ |
-| `sub_00578e90+fb` | -11 | 4 | dead | sub_005d4830+84b | sub_005d4830+11a5 | 351 | 2 | ✓ |
-| `sub_00579320+1db` | -23 | 4 | dead | sub_0058e560+144; sub_006027c0+c | sub_0058e560+393; sub_00609ba0+b | 1,656 | 1 | ✓ |
-| `sub_00579320+1e6` | -19 | 4 | dead | sub_0058e560+148; sub_006027c0+0 | sub_0058e560+393; sub_006027c0+53 | 1,656 | 1 | ✓ |
-| `sub_00579320+20f` | -7 | 4 | dead | sub_00539da0+3c | jgl!sub_1003bf10+2 | 1,656 | 1 | ✓ |
-| `sub_00579320+213` | -11 | 4 | dead | sub_00539da0+19 | jgl!sub_1003d370+26 | 1,656 | 1 | ✓ |
-| `sub_00579320+229` | -15 | 4 | dead | jgl!sub_1003c730+3ed; sub_00579840+1cb; sub_0058bf70+6 | jgl!sub_1003c730+3ed; sub_0058bf70+e2; sub_005fcc80+60 | 1,656 | 1 | ✓ |
-| `sub_0057def0+1d5` | -18 | 4 | dead | sub_006025f0+3 | sub_006025f0+50 | 5 | 1 | ✓ |
-| `sub_0057def0+409` | -18 | 4 | dead | sub_0056d340+4; sub_0058b5d0+18; sub_005b8fc0+10b ... | sub_0056d340+138; sub_0058b5d0+1ce; sub_005b8fc0+1040 ... | 67 | 3 | ✓ |
-| `sub_0057e450+141` | -43 | 4 | dead | _heap_alloc+de; _heap_alloc+e1; flc_color+124 ... | _heap_alloc+e7; free+e7; jgl!sub_1003baa0+bb ... | 1,092 | 7 | ✓ |
-| `sub_0057e450+1ff` | -39 | 4 | dead | _heap_alloc+22; _heap_alloc+df; jgl!sub_1003baa0+5 ... | _heap_alloc+e7; _heap_alloc+f7; free+e8 ... | 53,392 | 7 | ✓ |
-| `sub_0057e450+232` | -43 | 4 | dead | _heap_alloc+de; _heap_alloc+e1; free+0 ... | _heap_alloc+e7; free+e7; jgl!sub_1003baa0+bb ... | 30,281 | 7 | ✓ |
-| `sub_0057e450+648` | -43 | 4 | dead | _heap_alloc+de; _heap_alloc+e1; flc_color+124 ... | _heap_alloc+e7; free+e7; jgl!sub_1003baa0+bb ... | 1,092 | 7 | ✓ |
-| `sub_005822b0+2b6` | +12444 | 4 | dead | never written | host code | 31 | 1 |  |
-| `sub_005822b0+3d4` | +12444 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_00582950+14` | +12436 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_00582b70+f9` | +12444 | 4 | dead | never written | host code | 7 | 1 |  |
-| `sub_00583470+1ba` | +12444 | 4 | dead | never written | host code | 8 | 1 |  |
-| `sub_00583840+d` | +12608 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_00585280+8` | +1940 | 4 | dead | never written | host code | 1 | 1 |  |
-| `sub_0058b000+41` | -17 | 1 | dead | sub_0058b2e0+9 | sub_0058b2e0+ac | 14 | 7 | ✓ |
-| `sub_0058b110+27` | -25 | 1 | dead | _unlockexit+2 | _unlock+14 | 7 | 7 | ✓ |
-| `sub_0058b110+74` | -25 | 1 | dead | _unlockexit+2 | _unlock+14 | 7 | 7 | ✓ |
-| `sub_0058b7b0+6f` | -29 | 1 | dead | sub_005780e0+38c | sub_005784c0+2bc | 8 | 1 | ✓ |
-| `sub_0058c360+17` | +76 | 4 | dead | sub_0058b7b0+0 | sub_0058b7b0+125 | 10 | 1 |  |
-| `sub_0058c360+1b` | +80 | 4 | dead | sub_0058be80+3 | sub_0058b7b0+128 | 10 | 1 |  |
-| `sub_00592380+586` | -17995, -17994, -17993, -17992, ... | 1 | dead | sub_00601f80+52; sub_00601f80+58; sub_00601f80+5e ... | sub_005625d0+bd4; sub_00592d90+d07 | 110 | 5 |  |
-| `sub_00592d90+373` | -17995, -17994, -17993, -17992, ... | 1 | dead | never written | host code | 170 | 6 |  |
-| `sub_00592d90+388` | -17995, -17994, -17993, -17992, ... | 1 | dead | never written | host code | 170 | 6 |  |
-| `sub_0059c070+18` | -21 | 1 | dead | _read+40 | _unlock_fhandle+21 | 987 | 7 | ✓ |
-| `sub_0059c070+45` | -21 | 1 | dead | _read+40 | _unlock_fhandle+21 | 987 | 7 | ✓ |
-| `sub_0059c070+71` | -21 | 1 | dead | _read+40 | _unlock_fhandle+21 | 987 | 7 | ✓ |
-| `sub_005b2590+18` | -65 | 1 | dead | sub_00601e20+1a | sub_00601e20+be | 7 | 7 | ✓ |
-| `sub_005b2850+4a` | -21 | 1 | dead | _heap_alloc+3; _nh_malloc+b | _heap_alloc+fa; _heap_alloc+fb | 4,281 | 7 | ✓ |
-| `sub_005b8fc0+1cc` | -46 | 4 | dead | sub_00426c80+3; sub_00449810+c; sub_00463bd0+2eb ... | dataio_size+3; map_tile+21; sub_00426c80+25 ... | 529 | 3 | ✓ |
-| `sub_005b8fc0+5c6` | -46 | 4 | dead | sub_00426c80+3; sub_00449810+c; sub_00463bd0+2eb ... | dataio_size+3; map_tile+21; sub_00426c80+25 ... | 407 | 3 | ✓ |
-| `sub_005b8fc0+89c` | -46 | 4 | dead | sub_00426c80+3; sub_00465b00+1ff; sub_00465b00+200 ... | map_tile+21; sub_00426c80+25; sub_0055a8d0+12a ... | 124 | 3 | ✓ |
-| `sub_005b8fc0+8c0` | -46 | 4 | dead | sub_00426c80+3; sub_00465b00+1ff; sub_00465b00+200 ... | map_tile+21; sub_00426c80+25; sub_0055a8d0+12a ... | 124 | 3 | ✓ |
-| `sub_005b8fc0+959` | -34 | 4 | dead | sub_004a0ed0+2c9; sub_004a1ae0+129; sub_0056d630+9 ... | sub_0055a8d0+12e; sub_0056d630+12f; sub_00580540+c20 ... | 111 | 3 | ✓ |
-| `sub_005b8fc0+97c` | -34 | 4 | dead | sub_004a0ed0+2c9; sub_004a1ae0+129; sub_0056d630+9 ... | sub_0055a8d0+12e; sub_0056d630+12f; sub_00580540+c20 ... | 111 | 3 | ✓ |
-| `sub_005b8fc0+a06` | -46 | 4 | dead | sub_00426c80+3; sub_00465b00+1ff; sub_00465b00+200 ... | map_tile+21; sub_00426c80+25; sub_0055a8d0+12a ... | 124 | 3 | ✓ |
-| `sub_005b8fc0+a3c` | -46 | 4 | dead | sub_00426c80+3; sub_00465b00+1ff; sub_00465b00+200 ... | map_tile+21; sub_00426c80+25; sub_0055a8d0+12a ... | 124 | 3 | ✓ |
-| `sub_005b8fc0+ac6` | -34 | 4 | dead | sub_00465b00+1fc; sub_00580540+275; sub_00580540+59b ... | sub_00580540+c20; sub_00580540+de6; sub_00580540+de9 ... | 13 | 1 | ✓ |
-| `sub_005b8fc0+ae9` | -34 | 4 | dead | sub_00465b00+1fc; sub_00580540+275; sub_00580540+59b ... | sub_00580540+c20; sub_00580540+de6; sub_00580540+de9 ... | 13 | 1 | ✓ |
-| `sub_005b8fc0+e49` | -46 | 4 | dead | sub_00426c80+3; sub_00465b00+1ff; sub_0055a8d0+3 ... | map_tile+21; sub_00426c80+25; sub_0055a8d0+12a ... | 43 | 1 | ✓ |
-| `sub_005bd220+260` | -7 | 4 | dead | sub_0056d2c0+3a; sub_005b3040+4; sub_005be5b0+4 | map_tile+21; sub_005b3040+1f2; sub_005be5b0+11c | 243 | 3 | ✓ |
-| `sub_005bd220+5d0` | -7 | 4 | dead | sub_0056d2c0+3a; sub_005b3040+4; sub_005b6630+63 | map_tile+21; sub_005b3040+1f2; sub_005e4ef0+1b | 258 | 3 | ✓ |
-| `sub_005c0e20+230` | -7 | 4 | dead | sub_0044c340+37 | sub_0044c340+e3 | 1 | 1 |  |
-| `sub_005ce920+8ee` | -243 | 4 | dead | sub_005fcc50+1f | sub_005fcd30+84 | 31 | 1 | ✓ |
-| `sub_005d6500+b11` | -2 | 4 | dead | sub_005d16e0+9; sub_005d9d90+84 | sub_005e6e50+10a; sub_005e6e50+12c; sub_005e6e50+14f ... | 40,674 | 2 | ✓ |
-| `sub_005d7180+2a0` | -2 | 4 | dead | _ftol+7; jgl!sub_10001ec0+9d; sub_00402480+40 ... | _ftol+25; jgl!sub_10001ec0+a6; sub_00402480+190 ... | 20,885 | 3 | ✓ |
-| `sub_005d75f0+1a1` | -2 | 4 | dead | _ftol+7; sub_0042b820+1a; sub_0042c8a0+1a ... | _ftol+25; sub_0042b820+389; sub_0042b820+f5 ... | 24,127 | 3 | ✓ |
-| `sub_005d75f0+2ec` | -2 | 4 | dead | _ftol+7; jgl!sub_10001ec0+9d; sub_00402480+40 ... | _ftol+25; jgl!sub_10001ec0+a6; sub_00402480+190 ... | 20,008 | 3 | ✓ |
-| `sub_005d7ad0+ae` | -6 | 4 | dead | sub_005d7180+b9; sub_005d75f0+ca; sub_005d75f0+d6 | sub_005d7180+460; sub_005d75f0+4d9 | 5,326 | 3 | ✓ |
-| `sub_005d7ad0+196` | -6 | 4 | dead | sub_005d75f0+ca; sub_005d75f0+d6 | sub_005d75f0+4d9 | 52,526 | 3 | ✓ |
-| `sub_005d7ad0+276` | -6 | 4 | dead | sub_005d7180+b9; sub_005d75f0+ca; sub_005d75f0+d6 | sub_005d7180+460; sub_005d75f0+4d9 | 20,011 | 3 | ✓ |
-| `sub_005e1b60+f3` | +88, +89, +91, +93, ... | 65 | dead | never written; sub_005e1b60+170; sub_005e1b60+3af ... | host code; sub_00583e10+be4; sub_005eceb0+57e ... | 274 | 1 |  |
-| `sub_005e2280+90` | -11, -10 | 4 | dead | _ftol+12; _ftol+7; sub_005e1b60+148 | _ftol+25; sub_005e1b60+466 | 335 | 1 | ✓ |
-| `sub_005e2280+ab` | -7 | 4 | dead | _ftol+0; sub_005e1b60+3e8 | _ftol+25; sub_005e1b60+466 | 281 | 1 | ✓ |
-| `sub_005ea4e0+0` | +104 | 4 | dead | flc_color+d0; host code; jgl!sub_1003c600+1e ... | flc_color+12b; host code; jgl!sub_1003c600+57 ... | 16 | 7 |  |
-| `sub_005eab40+c` | +120, +128 | 4 | dead | flc_color+d0; jgl!sub_1003c600+3; never written ... | flc_color+12b; host code; jgl!sub_1003c600+58 ... | 17 | 7 |  |
-| `sub_005eb7d0+cd` | -71 | 4 | dead | sub_005e1fd0+bc; sub_005ea540+59; sub_005f38c0+db | sub_00437a50+10; sub_005da2a0+130; sub_005eceb0+57e | 94 | 1 | ✓ |
-| `sub_005ee470+129` | -31 | 4 | dead | _heap_alloc+15; sub_005ee470+544 | _heap_alloc+fa; sub_005ee470+687 | 6,436 | 1 | ✓ |
-| `sub_005ee470+148` | -31 | 4 | dead | _heap_alloc+15; sub_005ee470+544 | _heap_alloc+fa; sub_005ee470+687 | 6,436 | 1 | ✓ |
-| `sub_005ee470+529` | -22 | 4 | dead | _heap_alloc+5 | _heap_alloc+fa | 484 | 1 | ✓ |
-| `sub_005f1480+3fe` | -8487 | 4 | dead | sub_005e2180+b6 | _ftol+26 | 170 | 1 | ✓ |
-| `sub_005f1480+40e` | -8487 | 4 | dead | sub_005e2180+b6 | _ftol+26 | 298 | 1 | ✓ |
-| `sub_005f1ce0+1ab` | -2 | 4 | dead | _ftol+19; sub_005da2a0+0; sub_005dc1c0+20 | _ftol+25; sub_005da2a0+12f; sub_005dc1b0+d | 2,416 | 1 | ✓ |
-| `sub_005f5110+281` | -7 | 4 | dead | sub_005f5f80+1; sub_005f6370+113 | sub_005f5f80+11a; sub_005f5f80+16c; sub_005f5f80+1a2 ... | 5,024 | 7 | ✓ |
-| `sub_005fdaa0+218` | -279 | 4 | dead | sub_005fdaa0+450; sub_005fdaa0+533 | sub_005fdaa0+580 | 314 | 7 | ✓ |
-| `sub_005fdaa0+399` | -279, -278, -277 | 4 | dead | _heap_alloc+5; _heap_alloc+e1; _heap_alloc+e7 ... | _fltin2+7d; _heap_alloc+e7; _heap_alloc+fa ... | 21,126 | 7 | ✓ |
-| `flc_color+81` | -799, -798, -797, -795, ... | 4 | dead | _itoa+17; _itoa+1a; _itoa+1d ... | _itoa+28; _read_lk+1d6; _read_lk+1d7 ... | 1,192,698 | 7 |  |
-| `flc_delta_flc+b7` | -7 | 4 | dead | flc_byte_run+77; flc_byte_run+cd; flc_chunk+149 ... | flc_byte_run+db; flc_byte_run+de; flc_color+12b ... | 196,694,128 | 7 | ✓ |
-| `string_trim_end+12` | +351 | 1 | dead | _openfile+133; flc_color+d0 | _openfile+146; flc_color+12b | 3,969 | 7 |  |
-| `sub_0061bca0+385` | -328 | 4 | dead | host code | search_path_find+1ac | 3 | 1 | ✓ |
-| `sub_00629210+47` | +3556, +3557, +3558, +3559, ... | 1 | dead | sub_0060efa0+5; sub_0060efa0+8; surface_construct+5a ... | sub_005625d0+bd4; sub_00592d90+d07 | 85 | 5 |  |
-| `sub_00629210+5e` | +3556, +3560, +3564, +3568 | 16 | dead | sub_0060efa0+5; sub_0060efa0+8; surface_construct+5a ... | sub_005625d0+bd4; sub_00592d90+d07 | 17 | 5 |  |
-| `sub_00629210+6c` | +3572 | 2 | dead | surface_construct+5a; surface_release+62 | sub_005625d0+bd4; sub_00592d90+d07 | 5 | 5 |  |
-| `sub_00629440+47` | +5300, +5301, +5302, +5303, ... | 1 | dead | never written | host code | 102 | 6 |  |
-| `sub_00629440+5e` | +5300 | 16 | dead | never written | host code | 6 | 6 |  |
-| `sub_00629440+6c` | +5316 | 2 | dead | never written | host code | 6 | 6 |  |
-| `sub_006297f0+1e` | +3662, +3663, +3664, +3665, ... | 1 | dead | never written; sub_00620500+2c; sub_006207b0+14 ... | host code; sub_005625d0+bd4; sub_00592d90+d07 | 93 | 7 |  |
-| `sub_006297f0+46` | +3662, +3663, +3664, +3665, ... | 1 | dead | never written; sub_00620500+2c; sub_006207b0+14 ... | host code; sub_005625d0+bd4; sub_00592d90+d07 | 93 | 7 |  |
-| `sub_006297f0+5d` | +3662, +3664, +5406 | 24, 28 | dead | never written; sub_00620500+2c; sub_006207b0+14 ... | host code; sub_005625d0+bd4; sub_00592d90+d07 | 16 | 7 |  |
-| `sub_006297f0+65` | +5416 | 2, 3 | dead | never written | host code | 6 | 6 |  |
-| `sub_00629ee0+644` | +4489, +4490, +4491, +4492, ... | 1 | dead | never written; sub_00601f80+52; sub_00601f80+58 ... | host code; sub_005625d0+bd4; sub_00592d90+d07 | 280 | 7 |  |
-| `sub_00629ee0+650` | +4510, +6200, +6201 | 1 | dead | never written; sub_00601f80+70; surface_construct+5a | host code; sub_005625d0+bd4; sub_00592d90+d07 | 11 | 7 |  |
-| `sub_00629ee0+663` | +4489, +4490, +4491, +4492, ... | 1 | dead | never written; sub_00601f80+52; sub_00601f80+58 ... | host code; sub_005625d0+bd4; sub_00592d90+d07 | 280 | 7 |  |
-| `sub_00629ee0+687` | +4489, +4490, +4491, +4492, ... | 1 | dead | never written; sub_00601f80+52; sub_00601f80+58 ... | host code; sub_005625d0+bd4; sub_00592d90+d07 | 280 | 7 |  |
-| `sub_0062b790+18` | +53, +54, +55, +56, ... | 1 | dead | _free_osfhnd+4; _get_osfhandle+28; _heap_alloc+e1 ... | _free_osfhnd+7d; _heap_alloc+e7; _lseek_lk+2a ... | 315,370 | 7 |  |
-| `sub_0062b790+2c` | +53, +54, +55, +56, ... | 1 | dead | _free_osfhnd+4; _get_osfhandle+28; _heap_alloc+e1 ... | _free_osfhnd+7d; _heap_alloc+e7; _lseek_lk+2a ... | 3,726 | 7 |  |
-| `sub_0062c090+1c0` | -1839, -1838, -1837 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 20,643,840 | 7 | ✓ |
-| `sub_0062c090+1c4` | -1843, -1842, -1841 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 20,643,840 | 7 | ✓ |
-| `sub_0062c090+1da` | -1847, -1846, -1845 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 20,643,840 | 7 | ✓ |
-| `sub_0062c090+3c9` | -1847, -1846, -1845 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 22,020,096 | 7 | ✓ |
-| `sub_0062c090+3cd` | -1843, -1842, -1841 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 22,020,096 | 7 | ✓ |
-| `sub_0062c090+3e3` | -1839, -1838, -1837 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 22,020,096 | 7 | ✓ |
-| `pcx_decode8+1bc` | -1195, -1194, -1193 | 4 | dead | _close+28; _unlock+6; host code ... | _close+42; _unlock+d; host code ... | 271,551,160 | 7 | ✓ |
-| `eh_vector_destructor_iterator+23` | -32, -31, -30, -29 | 4 | dead | _heap_alloc+df; _read_lk+77; eh_vector_constructor_iterator+22 ... | _heap_alloc+e7; _read_lk+7a; eh_vector_constructor_iterator+63 ... | 19,101 | 7 | ✓ |
-| `sprintf+3b` | +38, +39, +40, +57, ... | 1 | dead | _heap_alloc+0; _heap_alloc+20; _heap_alloc+22 ... | _heap_alloc+e7; _heap_alloc+f7; _heap_alloc+f9 ... | 302 | 7 |  |
-| `_chkstk+17` | -442364, -438268, -434172, -430076, ... | 4 | dead | _close+35; _free_osfhnd+4; _heap_alloc+a ... | _close+3d; _free_osfhnd+7d; _heap_alloc+fa ... | 19,154 | 7 |  |
-| `_chkstk+24` | -445436, -25332, -23520, -23412, ... | 4 | dead | __crtLCMapStringA+20a; _heap_alloc+de; _read+0 ... | __crtLCMapStringA+190; __crtLCMapStringA+20d; _heap_alloc+e7 ... | 9,808 | 7 |  |
-| `_chkstk+28` | -4 | 4 | stale | host code, the call of HeapCreate at _heap_init+11; host code, the call of LCMapStringW at __crtLCMapStringA+14d; host code, the call of MultiByteToWideChar at __crtGetStringTypeA+c5 ... | __crtGetStringTypeA+c5; __crtLCMapStringA+14d; __crtLCMapStringA+df ... | 62 | 7 |  |
-| `strchr+36` | +82, +83, +109, +110 | 4 | dead | never written; sub_0060fdf0+3fa | host code; sub_0054e140+8ee | 10 | 7 |  |
-| `strncpy+96` | +65, +661 | 4 | dead | jgl!sub_10002740+53; never written | host code; jgl!sub_10001bc0+73 | 12 | 6 |  |
-| `strncpy+9f` | +65, +661 | 4 | dead | jgl!sub_10002740+53; never written | host code; jgl!sub_10001bc0+73 | 12 | 6 |  |
-| `qsort+22` | -8 | 4 | dead | _nh_malloc+b | _heap_alloc+fb | 142 | 7 | ✓ |
-| `_findfirst+ab` | -289 | 4 | dead | jgl!sub_10001800+6 | jgl!sub_10001800+1e1 | 1 | 1 | ✓ |
-| `strtoxl+7` | -12 | 4 | dead | host code | jgl!sub_1003d450+57 | 1 | 1 | ✓ |
-| `xtoa+45` | +49, +50, +51, +52, ... | 1 | dead | _close_lk+51; _heap_alloc+20; _heap_alloc+df ... | _free_osfhnd+7e; _heap_alloc+e7; _heap_alloc+f9 ... | 3,874 | 7 |  |
-| `_output+25` | -20 | 4 | dead | _openfile+13b; _openfile+13f; _output+75 ... | _openfile+146; _output+71f; _sopen+2ce ... | 828 | 7 | ✓ |
-| `_output+75` | -20 | 4 | dead | _openfile+13b; _openfile+13f; _output+75 ... | _openfile+146; _output+71f; _sopen+2ce ... | 828 | 7 |  |
-| `strcat+8b` | +72, +75, +76, +78, ... | 4 | dead | host code; sub_005ec2d0+54; sub_005ec2d0+b8 | _findfirst+cb; _findnext+c6; sub_005ec2d0+5b3 | 53 | 1 |  |
-| `strcat+94` | +72, +75, +76, +78, ... | 4 | dead | host code; sub_005ec2d0+54; sub_005ec2d0+b8 | _findfirst+cb; _findnext+c6; sub_005ec2d0+5b3 | 53 | 1 |  |
-| `strlen+20` | +73, +714 | 4 | dead | flc_color+d0; jgl!sub_10001a40+bb; string_trim_start+37 ... | flc_color+12b; jgl!sub_10001a40+bb; sub_004b8740+44d ... | 3,062 | 7 |  |
-| `strlen+38` | +73, +714 | 4 | dead | flc_color+d0; jgl!sub_10001a40+bb; string_trim_start+37 ... | flc_color+12b; jgl!sub_10001a40+bb; sub_004b8740+44d ... | 3,062 | 7 |  |
-| `_input+9` | -25 | 1 | dead | _heap_alloc+20; _read+40; _sopen+226 ... | _heap_alloc+f9; _openfile+146; _unlock_fhandle+21 ... | 562 | 7 | ✓ |
-| `_input+99` | -57 | 1 | dead | _input+99; _read_lk+70; _sopen+18 ... | _input+a23; _read_lk+7a; _sopen+2cd ... | 562 | 7 |  |
-| `_input+9d` | -28 | 1 | dead | _heap_alloc+20; _openfile+13c; _read+40 ... | _heap_alloc+f9; _openfile+146; _unlock_fhandle+21 ... | 562 | 7 |  |
-| `_input+a1` | -27 | 1 | dead | _heap_alloc+20; _openfile+13c; _read+40 ... | _heap_alloc+f9; _openfile+146; _unlock_fhandle+21 ... | 562 | 7 |  |
-| `_input+a5` | -18 | 1 | dead | _input+a5; _openfile+138; _read+37 ... | _input+a23; _openfile+146; _read+45 ... | 562 | 7 |  |
-| `_input+a9` | -19 | 1 | dead | _input+193; _openfile+138; _read+37 ... | _input+a23; _openfile+146; _read+45 ... | 562 | 7 |  |
-| `_input+ad` | -26 | 1 | dead | _heap_alloc+20; _openfile+13c; _read+40 ... | _heap_alloc+f9; _openfile+146; _unlock_fhandle+21 ... | 562 | 7 |  |
-| `_input+b3` | -9 | 1 | dead | _input+1a7; _lock+58; _read_lk+110 ... | _input+a23; _lock+58; _read+45 ... | 562 | 7 |  |
-| `_input+707` | +388, +389 | 1 | dead | sub_00604a70+1e | sub_00604b10+81 | 2 | 1 |  |
-| `_ioinit+64` | -25 | 2 | dead | calloc+5 | calloc+13b | 7 | 7 | ✓ |
-| `_read_lk+6` | -12, -11, -10, -9 | 4 | dead | _fwrite_lk+32; _fwrite_lk+d8; _get_osfhandle+28 ... | _heap_alloc+e7; _heap_alloc+fa; _lseek+45 ... | 331,814 | 7 | ✓ |
-| `_control87+9` | -6 | 4 | stale | host code, the call of a pointer at _ms_p5_mp_test_fdiv+21 | free+e7 | 7 | 7 |  |
-| `__strgtold12+44e` | -56, -55 | 4 | dead | _ShrMan+52; flc_color+d0; sub_00427cf0+66 ... | _ShrMan+8b; flc_color+12b; sub_00427cf0+292 | 3,224 | 7 | ✓ |
-| `_sopen+26` | -5 | 1 | dead | _nh_malloc+b; _sopen+18; _write_lk+a ... | _heap_alloc+fb; _sopen+2cd; _write_lk+187 ... | 4,734 | 7 | ✓ |
-| `jgl!sub_1003b560+144` | -290, -275, -269, -267, ... | 148 | dead | _lock+58; _lseek_lk+0; _lseek_lk+1f ... | _lock+58; _lseek_lk+2a; _lseek_lk+70 ... | 1,596 | 7 |  |
-| `jgl!sub_1003c3e0+b3` | -260, -259, -258, -257 | 1 | dead | host code | jgl!sub_1003c3e0+1ac | 8,260 | 7 |  |
-| `jgl!sub_1003c3e0+d8` | -260, -259, -258, -257 | 1 | dead | host code | jgl!sub_1003c3e0+1ac | 8,260 | 7 |  |
-| `jgl!sub_1005bc00+17` | -4092 | 4 | dead | never written | host code | 7 | 7 |  |
-| `jgl!sub_1005bc00+24` | -4660, -508 | 4 | dead | host code; jgl!sub_1005da60+199; never written | host code; jgl!sub_1005da60+19e; jgl!sub_100606b0+2f1 | 42 | 7 |  |
-| `jgl!sub_1005bc00+28` | -4 | 4 | stale | host code, the call of HeapCreate at jgl!sub_10056be0+14; host code, the call of MultiByteToWideChar at jgl!sub_1005da60+ef; host code, the call of MultiByteToWideChar at jgl!sub_100606b0+105 | jgl!sub_10056be0+14; jgl!sub_1005da60+ef; jgl!sub_100606b0+105 | 28 | 7 |  |
+| reader | offset | bytes | kind | written last by | died in | reads | sessions | static | class |
+|---|---|---|---|---|---|---|---|---|---|
+| `sub_00403d10+d2` | -3 | 4 | dead | sub_00403730+78 | sub_00403730+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00403d10+d6` | -7 | 4 | dead | sub_00403730+2 | sub_00403730+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00403d10+ec` | -11 | 4 | dead | sub_00403730+d | sub_00403730+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00403d10+24e` | -11 | 4 | dead | sub_00403730+d | sub_00403730+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00403d10+252` | -7 | 4 | dead | sub_00403730+2 | sub_00403730+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00403d10+268` | -3 | 4 | dead | sub_00403730+78 | sub_00403730+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00403d10+3ce` | -11 | 4 | dead | sub_00403730+d | sub_00403730+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00403d10+3d2` | -7 | 4 | dead | sub_00403730+2 | sub_00403730+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00403d10+3e8` | -3 | 4 | dead | sub_00403730+78 | sub_00403730+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00403d10+54e` | -11 | 4 | dead | sub_00403730+d | sub_00403730+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00403d10+552` | -7 | 4 | dead | sub_00403730+2 | sub_00403730+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00403d10+568` | -3 | 4 | dead | sub_00403730+78 | sub_00403730+26d | 229,376 | 7 | ✓ | don't-care |
+| `sub_00405d40+18` | -17 | 1 | dead | calloc+a | calloc+13b | 7 | 7 | ✓ | don't-care |
+| `sub_00405d40+45` | -17 | 1 | dead | calloc+a | calloc+13b | 7 | 7 | ✓ | don't-care |
+| `sub_004191c0+1b` | -611, -610, -609 | 4 | dead | jgl!sub_1003d190+1e; jgl!sub_1003d190+24; jgl!sub_1003d190+2a | sub_004bf660+438 | 9 | 1 | ✓ | don't-care |
+| `sub_004196f0+24` | -655 | 4 | dead | flc_color+d0 | flc_color+12b | 3 | 1 | ✓ | don't-care |
+| `sub_0041c850+18` | -25 | 1 | dead | _unlockexit+2 | _unlock+14 | 7 | 7 | ✓ | don't-care |
+| `sub_00420c40+11b` | -7 | 4 | dead | sub_004196f0+dd | sub_00600010+3b | 63 | 1 |  | don't-care |
+| `sub_004249d0+1e2` | -775, -774, -773 | 4 | dead | flc_color+d0; jgl!sub_1003d3a0+17; jgl!sub_1003d3a0+1d ... | flc_color+12b; jgl!sub_10001ca0+5f; pcx_decode8+300 ... | 14 | 1 | ✓ | don't-care |
+| `sub_00425300+46` | -715 | 4 | dead | sub_0061c5a0+47; surface_release+78 | sub_00425300+3b6; sub_0061c5a0+73 | 6 | 1 | ✓ | don't-care |
+| `sub_00425300+72` | -715 | 4 | dead | sub_0061c5a0+47; surface_release+78 | sub_00425300+3b6; sub_0061c5a0+73 | 6 | 1 | ✓ | don't-care |
+| `sub_00427b00+6a` | -268, -267, -266, -265 | 4 | dead | _input+960; flc_color+d0; jgl!sub_10001a40+c ... | flc_color+12b; jgl!sub_10001a40+ca; jgl!sub_10001ca0+5f ... | 1,131 | 7 | ✓ | don't-care |
+| `sub_00427cf0+6a` | -264, -263, -262, -261 | 4 | dead | _ShrMan+9; ___ld12mul+11b; _read+33 ... | _ShrMan+8a; ___multtenpow12+6f; _read+45 ... | 10,753 | 7 | ✓ | don't-care |
+| `sub_0042bee0+5a` | -3 | 4 | dead | sub_00436fe0+7a | sub_00436fe0+85 | 4 | 1 | ✓ | don't-care |
+| `sub_0042bee0+eb` | -3 | 4 | dead | sub_00436fe0+7a | sub_00436fe0+85 | 10 | 1 | ✓ | don't-care |
+| `sub_0042c8a0+ca` | -511 | 4 | dead | flc_color+d0; sub_0042c8a0+a8b; surface_release+10d | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+104` | -511 | 4 | dead | flc_color+d0; sub_0042c8a0+a8b; surface_release+10d | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+139` | -511 | 4 | dead | flc_color+d0; sub_0042c8a0+a8b; surface_release+10d | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+18c` | -651 | 4 | dead | flc_color+d0; sub_0042c8a0+16f8; surface_release+7b | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+1de` | -651 | 4 | dead | flc_color+d0; sub_0042c8a0+16f8; surface_release+7b | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+264` | -651 | 4 | dead | flc_color+d0; sub_0042c8a0+16f8; surface_release+7b | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+294` | -611 | 4 | dead | flc_color+d0; sub_0042c8a0+2042; sub_0042c8a0+2a1a ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+2c9` | -611 | 4 | dead | flc_color+d0; sub_0042c8a0+2042; sub_0042c8a0+2a1a ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+2fe` | -611 | 4 | dead | flc_color+d0; sub_0042c8a0+2042; sub_0042c8a0+2a1a ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+334` | -611 | 4 | dead | flc_color+d0; sub_0042c8a0+2042; sub_0042c8a0+2a1a ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+366` | -611 | 4 | dead | flc_color+d0; sub_0042c8a0+2042; sub_0042c8a0+2a1a ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+398` | -635 | 4 | dead | flc_color+d0; sub_0042c8a0+15ca; sub_0042c8a0+2a59 ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+3ea` | -635 | 4 | dead | flc_color+d0; sub_0042c8a0+15ca; sub_0042c8a0+2a59 ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+41e` | -635 | 4 | dead | flc_color+d0; sub_0042c8a0+15ca; sub_0042c8a0+2a59 ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+471` | -635 | 4 | dead | flc_color+d0; sub_0042c8a0+15ca; sub_0042c8a0+2a59 ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+4b4` | -635 | 4 | dead | flc_color+d0; sub_0042c8a0+15ca; sub_0042c8a0+2a59 ... | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+986` | -635 | 4 | dead | flc_color+d0; sub_0042c8a0+15ca; surface_release+87 | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 30 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+9bc` | -635 | 4 | dead | flc_color+d0; sub_0042c8a0+15ca; surface_release+87 | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 30 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+9f0` | -635 | 4 | dead | flc_color+d0; sub_0042c8a0+15ca; surface_release+87 | flc_color+12b; sub_0042c8a0+741f; sub_004acf40+e6c | 30 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+a23` | -467 | 4 | dead | sub_0042c8a0+129a; sub_005fa090+96; sub_00620550+0 | operator_new+d; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_0042c8a0+a5c` | -467 | 4 | dead | sub_0042c8a0+129a; sub_005fa090+96; sub_00620550+0 | operator_new+d; sub_0042c8a0+741f; sub_004acf40+e6c | 42 | 3 | ✓ | don't-care |
+| `sub_00433ee0+137` | -11 | 4 | dead | sub_00433d40+1c; sub_00433d40+cd | sub_00433d40+193 | 11,763 | 3 | ✓ | don't-care |
+| `sub_00433ee0+3ee` | -11 | 4 | dead | sub_00433d40+1c | sub_00433d40+193 | 2 | 1 |  | don't-care |
+| `sub_00433ee0+aa2` | -11 | 4 | dead | sub_00433d40+1c; sub_00433d40+cd | sub_00433d40+193 | 14 | 1 |  | don't-care |
+| `sub_00434c40+b6` | -3 | 4 | dead | sub_00445ea0+4d0; sub_005e6e50+14d | sub_004371d0+2ea; sub_00445ea0+4e5 | 72 | 2 | ✓ | don't-care |
+| `sub_00434e41+ab` | -3 | 4 | dead | sub_00433ee0+72f; sub_00433ee0+7be; sub_004371d0+13e ... | sub_0042c3a0+4f4; sub_004371d0+2ea; sub_004b4dd0+18f ... | 212 | 3 | ✓ | don't-care |
+| `sub_00434f70+c9` | -3 | 4 | dead | sub_004addc0+0 | sub_004addc0+6d | 1 | 1 | ✓ | don't-care |
+| `sub_004362d0+c1` | -27 | 4 | dead | sub_00435340+87; sub_00435340+b8; sub_00436830+9 ... | sub_00436830+164; sub_004bb4d0+d5; sub_00580540+c20 ... | 17,017 | 3 | ✓ | don't-care |
+| `sub_004362d0+f9` | -23 | 4 | dead | map_tile+12; sub_00435340+85; sub_00435340+b4 ... | map_tile+1b; sub_00436830+165; sub_004bb4d0+d5 ... | 17,826 | 3 | ✓ | don't-care |
+| `sub_004362d0+3c8` | -39 | 4 | dead | sub_00436830+125; sub_00436830+13a; sub_00436830+f1 ... | sub_00435ba0+4db; sub_00435ba0+52f; sub_00435ba0+57f ... | 2,042 | 3 | ✓ | don't-care |
+| `sub_004362d0+3dd` | -15 | 4 | dead | sub_00435340+a; sub_00436830+148; sub_0045c750+18b8 ... | sub_00435340+d2; sub_00436830+166; sub_00569e80+130 ... | 2,042 | 3 | ✓ | don't-care |
+| `sub_004362d0+41b` | -43 | 4 | dead | sub_00436830+119; sub_00436830+13c; sub_00436830+e8 ... | map_tile+21; sub_00435ba0+4db; sub_00435ba0+52f ... | 2,042 | 3 | ✓ | don't-care |
+| `sub_004362d0+423` | -11 | 4 | dead | sub_00435340+4; sub_00436830+154; sub_0045c750+18b7 ... | sub_00435340+d3; sub_00436830+166; sub_00566140+129 ... | 2,042 | 3 | ✓ | don't-care |
+| `sub_004362d0+46b` | -7 | 4 | dead | sub_00435340+3; sub_004369a0+19; sub_00566140+5 | sub_00435340+d6; sub_004369a0+5c; sub_00566140+12a | 2,042 | 3 | ✓ | don't-care |
+| `sub_004362d0+4e2` | -3 | 4 | dead | sub_00435340+c7; sub_004369a0+8; sub_00566140+a9 | sub_00435340+d7; sub_004369a0+5d; sub_00566140+12b | 56 | 2 | ✓ | don't-care |
+| `sub_00442480+7dd` | -2 | 4 | dead | _heap_alloc+3 | _heap_alloc+fa | 437 | 1 | ✓ | don't-care |
+| `sub_00442480+d5d` | -2 | 4 | dead | _heap_alloc+3 | _heap_alloc+fa | 190 | 1 | ✓ | don't-care |
+| `sub_0044b2a0+43` | -7 | 4 | dead | sub_005e6e50+6 | sub_005e6e50+107; sub_005e6e50+129; sub_005e6e50+14c ... | 234 | 1 | ✓ | don't-care |
+| `sub_0044c340+14c` | -42 | 4 | dead | sub_0044c340+4b5; sub_0044c340+4cc; sub_005bc8b0+0 | sub_0044c340+56c; sub_005bc8b0+81 | 26 | 1 | ✓ | don't-care |
+| `sub_0044c340+17b` | -42 | 4 | dead | sub_0044c340+4b5; sub_0044c340+4cc; sub_005bc8b0+0 | sub_0044c340+56c; sub_005bc8b0+81 | 160 | 2 | ✓ | don't-care |
+| `sub_0044c340+2ff` | -42 | 4 | dead | sub_0044c340+4b5; sub_0044c340+4cc; sub_005bc8b0+0 | sub_0044c340+56c; sub_005bc8b0+81 | 127 | 1 | ✓ | don't-care |
+| `sub_0044d610+c6` | -11 | 4 | dead | sub_0044d1d0+3; sub_0044d310+f; sub_0044e730+e ... | sub_0044d1d0+129; sub_0044d310+132; sub_0044e730+19c ... | 90,607 | 3 | ✓ | don't-care |
+| `sub_004507b0+9ea` | -30 | 4 | dead | sub_00561480+3 | sub_00561480+48 | 579 | 1 | ✓ | don't-care |
+| `sub_004507b0+a15` | -30 | 4 | dead | sub_00561480+3 | sub_00561480+48 | 579 | 1 | ✓ | don't-care |
+| `sub_00452510+836` | -26 | 4 | dead | sub_00561480+2 | sub_00561480+49 | 44 | 1 | ✓ | don't-care |
+| `sub_00452510+861` | -26 | 4 | dead | sub_00561480+2 | sub_00561480+49 | 44 | 1 | ✓ | don't-care |
+| `sub_00458120+c10` | -11 | 4 | dead | sub_005c32f0+37 | sub_00561480+4e | 6 | 1 | ✓ | don't-care |
+| `sub_00458120+107a` | -3 | 4 | dead | sub_004611f0+3c | sub_005c32f0+a0 | 6 | 1 | ✓ | don't-care |
+| `sub_0045c750+39a` | -14 | 4 | dead | sub_0044e8e0+3; sub_005c32f0+52 | sub_0044e8e0+220; sub_00561480+4e | 643 | 3 | ✓ | don't-care |
+| `sub_0045c750+a69` | -14 | 4 | dead | sub_0044e8e0+3; sub_005c32f0+52 | sub_0044e8e0+220; sub_00561480+4e | 51 | 3 | ✓ | don't-care |
+| `sub_0045c750+1857` | -14 | 4 | dead | sub_0044e8e0+3; sub_005c32f0+52 | sub_0044e8e0+220; sub_00561480+4e | 146 | 2 | ✓ | don't-care |
+| `sub_00461470+518` | -18 | 4 | dead | sub_0055efa0+9; sub_005bc8b0+2; sub_005dc300+a | sub_0055efa0+763; sub_005bc8b0+7f; sub_005eaab0+3 | 36 | 3 |  | don't-care |
+| `sub_00461470+6e7` | -18 | 4 | dead | sub_005bc8b0+2 | sub_005bc8b0+7f | 2 | 2 |  | don't-care |
+| `sub_00464270+634` | -46 | 4 | dead | sub_005bc8b0+69; sub_005cddf0+8 | sub_005cddf0+a4; sub_005e4ef0+1b | 103 | 1 | ✓ | don't-care |
+| `sub_00464270+8a0` | -46 | 4 | dead | sub_0053a960+47; sub_0055a8d0+3; sub_005bc8b0+69 ... | sub_0053a960+c5; sub_0055a8d0+12a; sub_005cddf0+a4 ... | 732 | 2 | ✓ | don't-care |
+| `sub_00464270+9e1` | -46 | 4 | dead | sub_0053a960+47; sub_0055a8d0+3; sub_005bc8b0+69 ... | sub_0053a960+c5; sub_0055a8d0+12a; sub_005cddf0+a4 ... | 553 | 2 | ✓ | don't-care |
+| `sub_00464270+a3f` | -46 | 4 | dead | sub_0053a960+47; sub_005bc8b0+69; sub_005bc8b0+7a ... | sub_0053a960+c5; sub_005cddf0+a4; sub_005e4ef0+1b | 239 | 1 | ✓ | don't-care |
+| `sub_00464270+bb4` | -46 | 4 | dead | sub_0053a960+47; sub_0055a8d0+3; sub_005bc8b0+69 ... | sub_0053a960+c5; sub_0055a8d0+12a; sub_005cddf0+a4 ... | 144 | 2 | ✓ | don't-care |
+| `sub_00464270+1082` | -46 | 4 | dead | sub_0055a8d0+3 | sub_0055a8d0+12a | 3,426 | 1 | ✓ | don't-care |
+| `sub_0049e0f0+9d` | -3 | 4 | dead | sub_004f9480+0; sub_005206c0+0; sub_00533fa0+0 ... | sub_004f9480+172; sub_005206c0+19a; sub_00533fa0+145 ... | 10 | 1 | ✓ | don't-care |
+| `sub_0049e0f0+a1` | -7 | 4 | dead | sub_004f9480+1; sub_005206c0+183; sub_00533fa0+1 ... | sub_004f9480+171; sub_00533fa0+144; sub_005736d0+448 ... | 10 | 1 | ✓ | don't-care |
+| `sub_0049e0f0+b7` | -11 | 4 | dead | sub_004f9480+2; sub_005206c0+185; sub_00533fa0+2 ... | sub_004f9480+170; sub_00533fa0+143; sub_005736d0+447 ... | 10 | 1 | ✓ | don't-care |
+| `sub_004a7280+144` | -12 | 4 | dead | sub_0056d7d0+6 | sub_0056d7d0+28c | 148 | 2 | ✓ | don't-care |
+| `sub_004a7280+148` | -16 | 4 | dead | sub_0056d7d0+7 | sub_0056d7d0+28b | 148 | 2 | ✓ | don't-care |
+| `sub_004a7280+2dc` | -4 | 4 | dead | sub_00466bb0+9 | sub_00466bb0+3e; sub_00466bb0+5d | 379 | 1 | ✓ | don't-care |
+| `sub_004a7280+2e0` | -8 | 4 | dead | sub_0056d7d0+0 | sub_0056d7d0+28d | 379 | 1 | ✓ | don't-care |
+| `sub_004a76b0+1f0` | -11 | 4 | dead | sub_005b8fc0+182 | sub_005b8fc0+1a5 | 6 | 1 |  | don't-care |
+| `sub_004a76b0+214` | -7 | 4 | dead | sub_00426c80+20; sub_00426c80+35 | sub_005b8fc0+1a5 | 6 | 1 |  | don't-care |
+| `sub_004a76b0+263` | -22 | 4 | dead | sub_0056d2c0+43 | sub_005eaae0+4 | 6 | 1 |  | don't-care |
+| `sub_004a89d0+2a` | -1721 | 1 | dead | host code | __crtLCMapStringA+190 | 7 | 7 | ✓ | don't-care |
+| `sub_004ab7a0+15` | +964 | 4 | dead | host code | setSBUpLow+183 | 70 | 7 |  | don't-care |
+| `sub_004ac590+1ae` | -25 | 1 | dead | _heap_alloc+0; _heap_alloc+5 | _heap_alloc+fa | 965 | 7 | ✓ | don't-care |
+| `sub_004acf40+13e` | -1391 | 4 | dead | flc_color+d0; sub_004acf40+180; sub_005fdaa0+11d | flc_color+12b; sub_004acf40+e6c; sub_005fdaa0+580 | 4 | 1 | ✓ | don't-care |
+| `sub_004acf40+21d` | -1391 | 4 | dead | sub_004acf40+501; sub_00603890+25f; sub_00603d20+3b ... | sub_004acf40+e6c; sub_004b8740+44d; sub_005625d0+bd4 ... | 17 | 2 | ✓ | don't-care |
+| `sub_004acf40+250` | -1391 | 4 | dead | sub_004acf40+501; sub_00603890+25f; sub_00603d20+3b ... | sub_004acf40+e6c; sub_004b8740+44d; sub_005625d0+bd4 ... | 17 | 2 | ✓ | don't-care |
+| `sub_004acf40+a49` | -1387 | 4 | dead | flc_color+d0; jgl!__ftol+19 | flc_color+12b; jgl!__ftol+25 | 4 | 1 | ✓ | don't-care |
+| `sub_004acf40+dd8` | -1371 | 4 | dead | jgl!__ftol+19; jgl!sub_1003d010+11; sub_00603890+299 ... | jgl!__ftol+25; jgl!sub_1003d010+74; sub_004b8740+44d ... | 60 | 3 | ✓ | don't-care |
+| `sub_004adf90+3f` | -3 | 4 | dead | sub_004e5580+10cf; sub_004e5580+1260; sub_004e5580+12b1 ... | map_tile+21; sub_004b9c60+1d7; sub_005f82e0+e8 ... | 695 | 6 | ✓ | don't-care |
+| `sub_004ae030+3f` | -3 | 4 | dead | sub_0042c8a0+1342; sub_004e5580+10cf; sub_004e5580+1260 ... | map_tile+21; sub_0042c8a0+135c; sub_004b9c60+1d7 ... | 996 | 6 | ✓ | don't-care |
+| `sub_004ae0d0+3f` | -3 | 4 | dead | sub_004e5580+10cf; sub_004e5580+1260; sub_004e5580+12b1 | sub_004b9c60+1d7; sub_005f82e0+e8; sub_005ff1f0+ef | 73 | 5 | ✓ | don't-care |
+| `sub_004afab0+ce` | -11 | 4 | dead | sub_0042bee0+b; sub_0042c8a0+36 | sub_0042bee0+13a; sub_0042c8a0+741f | 34 | 3 | ✓ | don't-care |
+| `sub_004afab0+102` | -11 | 4 | dead | sub_0042c8a0+36 | sub_0042c8a0+741f | 16 | 2 | ✓ | don't-care |
+| `sub_004b05d0+74` | -3 | 4 | dead | sub_004acf40+282; sub_004b0e80+204; sub_004ba850+22d ... | sub_00437870+23; sub_004acdf0+14b; sub_004bb2a0+58 ... | 384 | 2 | ✓ | don't-care |
+| `sub_004b07c0+11e` | -3 | 4 | dead | sub_004acf40+282; sub_004b0e80+204; sub_004ba850+22d ... | sub_00437870+23; sub_004acdf0+14b; sub_004bb2a0+58 ... | 384 | 2 | ✓ | don't-care |
+| `sub_004b07c0+19f` | -3 | 4 | dead | sub_004acf40+282; sub_004acf40+3da; sub_004b0540+18 ... | map_tile+21; sub_00437870+23; sub_00437870+28 ... | 8,765 | 3 | ✓ | don't-care |
+| `sub_004b1190+13b` | -15, -14, -13 | 4 | dead | _ftol+19; jgl!sub_1003d1d0+0; sub_004030e0+0 ... | _ftol+25; jgl!sub_1003d1d0+3f; sub_004030e0+37 ... | 17,522 | 3 | ✓ | don't-care |
+| `sub_004b1a50+6a` | -7 | 4 | dead | sub_004b2e10+7b | sub_004b2e10+96 | 9 | 2 | ✓ | don't-care |
+| `sub_004b1b40+57` | -7 | 4 | dead | sub_004b2e10+7b | sub_004b2e10+96 | 6 | 2 | ✓ | don't-care |
+| `sub_004b1c10+69` | -7 | 4 | dead | map_tile+12 | map_tile+1b | 9 | 2 | ✓ | don't-care |
+| `sub_004b1c10+115` | -7 | 4 | dead | map_tile+12 | map_tile+1b | 6 | 2 | ✓ | don't-care |
+| `sub_004b1dc0+54` | -3 | 4 | dead | sub_0042b670+105; sub_00433ee0+1f1; sub_004ae280+e ... | sub_00426c80+2a; sub_00426c80+3f; sub_004b0330+131 ... | 5,068 | 3 | ✓ | don't-care |
+| `sub_004b1dc0+146` | -3 | 4 | dead | sub_0042b670+105; sub_00433ee0+1f1; sub_004ae280+e ... | sub_00426c80+2a; sub_00426c80+3f; sub_004b0330+131 ... | 3,963 | 3 | ✓ | don't-care |
+| `sub_004b1f90+42` | -3 | 4 | dead | map_tile+12; sub_0042c8a0+1433; sub_0042c8a0+22ec ... | map_tile+1b; sub_004ade30+134; sub_004c04e0+4a ... | 1,814 | 6 | ✓ | don't-care |
+| `sub_004b2030+177` | -15 | 4 | dead | sub_004bcff0+3 | sub_004bcff0+3c1; sub_004bcff0+41c | 409 | 3 |  | don't-care |
+| `sub_004b2030+1cc` | -15 | 4 | dead | sub_004bcff0+3 | sub_004bcff0+3c1; sub_004bcff0+41c | 74 | 2 |  | don't-care |
+| `sub_004b2030+303` | -15 | 4 | dead | sub_004bcff0+3 | sub_004bcff0+3c1; sub_004bcff0+41c | 4 | 2 |  | don't-care |
+| `sub_004b2680+5c` | -11 | 4 | dead | sub_00433d40+1c; sub_00437e30+18; sub_004bd9b0+102 | sub_00433d40+193; sub_004b9950+155; sub_004b9950+1d0 ... | 2,558 | 3 | ✓ | don't-care |
+| `sub_004b2680+16a` | -7 | 4 | dead | sub_00437e30+b; sub_004bcff0+c6 | sub_004b9950+155; sub_004b9950+1d0; sub_004bcff0+3c5 ... | 17 | 2 | ✓ | don't-care |
+| `sub_004b2680+1b8` | -3 | 4 | dead | sub_00433ee0+6fc; sub_00433ee0+869; sub_004bcff0+13b ... | sub_00433ee0+b37; sub_00433ee0+b6a; sub_00433ee0+bd9 ... | 2,558 | 3 | ✓ | don't-care |
+| `sub_004b28d0+48f` | -3 | 4 | dead | sub_004be970+e | sub_00435520+677 | 9 | 2 | ✓ | don't-care |
+| `sub_004b5ca0+d0` | -3 | 4 | dead | sub_004b5290+0 | sub_004b5290+9f8 | 2 | 1 | ✓ | don't-care |
+| `sub_004b5ca0+103` | -3 | 4 | dead | sub_004b5290+0 | sub_004b5290+9f8 | 4 | 2 | ✓ | don't-care |
+| `sub_004b8740+b4` | -23423 | 4 | dead | sub_00603890+3ca; sub_00620c80+261 | sub_004b8740+44d; sub_00629ee0+cd7 | 6 | 1 | ✓ | don't-care |
+| `sub_004b8740+ce` | -23427 | 4 | dead | sub_00603890+3c4; sub_00620c80+25a | sub_004b8740+44d; sub_00629ee0+cd7 | 6 | 1 | ✓ | don't-care |
+| `sub_004b8740+205` | -23427 | 4 | dead | sub_00620c80+25a | sub_004b8740+44d | 3 | 1 | ✓ | don't-care |
+| `sub_004b8740+239` | -23427 | 4 | dead | sub_00603890+3c4 | sub_00629ee0+cd7 | 3 | 1 | ✓ | don't-care |
+| `sub_004b8ba0+3a` | -11 | 4 | dead | sub_004acd70+1b; sub_0056a210+7 | sub_0056a210+79; sub_0056a210+8b | 149 | 3 |  | don't-care |
+| `sub_004b8ba0+1c6` | -11 | 4 | dead | sub_004acd70+1b | sub_0056a210+8b | 23 | 3 |  | don't-care |
+| `sub_004b9270+2bd` | -9947 | 4 | dead | sub_004acb50+1; sub_006035a0+18d; sub_00603890+326 ... | sub_004acb50+53; sub_004b8740+44d; sub_005625d0+bd4 ... | 255 | 2 | ✓ | don't-care |
+| `sub_004b9270+39c` | -9947 | 4 | dead | sub_004acb50+1; sub_006035a0+18d; sub_00603890+326 ... | sub_004acb50+53; sub_004b8740+44d; sub_005625d0+bd4 ... | 255 | 2 | ✓ | don't-care |
+| `sub_004b9950+c0` | -3 | 4 | dead | sub_00433ee0+6fc; sub_00433ee0+869; sub_004bcff0+13b ... | sub_00434942+19; sub_00434942+2f1; sub_004bcff0+3c5 ... | 149 | 3 | ✓ | don't-care |
+| `sub_004b9950+f3` | -3 | 4 | dead | sub_00433ee0+6fc; sub_00433ee0+869; sub_004bcff0+13b ... | sub_00433ee0+b37; sub_00433ee0+b6a; sub_00433ee0+bd9 ... | 253 | 2 | ✓ | don't-care |
+| `sub_004b9c60+55` | -19 | 4 | dead | jgl!sub_10002320+2a | jgl!sub_100040c0+362; jgl!sub_100040c0+36e | 48 | 5 | ✓ | don't-care |
+| `sub_004ba230+355` | -11 | 4 | dead | sub_004b0160+e | sub_004b0160+1c2 | 1 | 1 | ✓ | don't-care |
+| `sub_004baea0+64` | -3 | 4 | dead | map_tile+12; sub_00433ee0+71a; sub_00433ee0+7bc ... | map_tile+1b; sub_0042c3a0+4f4; sub_004addc0+6c ... | 4,130 | 3 | ✓ | don't-care |
+| `sub_004bd420+cd` | -19 | 4 | dead | sub_004bdbe0+37; sub_0055a8d0+3 | sub_004bdbe0+19e; sub_0055a8d0+12a | 28 | 6 | ✓ | don't-care |
+| `sub_004bd420+11b` | -15 | 4 | dead | sub_004bdad0+66 | sub_004abe70+13 | 19,130 | 6 | ✓ | don't-care |
+| `sub_004bd420+1f7` | -7 | 4 | dead | sub_004bdad0+4 | sub_004bdad0+e7 | 471 | 6 | ✓ | don't-care |
+| `sub_004be730+52` | -15 | 4 | dead | sub_004b28d0+1ee; sub_00562380+a; sub_005e6e50+12a ... | sub_00435520+674; sub_004b28d0+532; sub_0055a8d0+12e | 17 | 2 | ✓ | don't-care |
+| `sub_004bff80+19` | -19 | 4 | dead | sub_0042a9b0+9; sub_00433cd0+e; sub_004b1f90+1c ... | sub_0042a9b0+881; sub_004acb50+57; sub_004accc0+20 ... | 7,628 | 3 | ✓ | don't-care |
+| `sub_004bff80+8d` | -19 | 4 | dead | sub_0042a9b0+9; sub_00569fe0+18c | sub_0042a9b0+881; sub_0053a080+1b | 4 | 1 | ✓ | don't-care |
+| `sub_004c002c+388` | -7 | 4 | dead | sub_004be730+226; sub_00569fe0+5 | sub_004be730+234; sub_00569fe0+223 | 5,930 | 2 | ✓ | don't-care |
+| `sub_004c0c70+a6` | -7 | 4 | dead | jgl!sub_1003c100+e; sub_0056d2c0+43; sub_005f8130+3 ... | sub_005eaae0+4; sub_005f8130+11e; sub_005f8130+122 ... | 1,401 | 6 | ✓ | don't-care |
+| `sub_004c0c70+f3` | -3 | 4 | dead | jgl!sub_1003c100+21; sub_004a76b0+67b; sub_004c4ac0+183 ... | sub_0056d2c0+6d; sub_005f8130+11f; sub_005f8130+123 ... | 1,175 | 6 | ✓ | don't-care |
+| `sub_004c10b0+4a` | -7 | 4 | dead | sub_004bb2a0+0 | sub_004bb2a0+57 | 850 | 5 | ✓ | don't-care |
+| `sub_004c10b0+be` | -3 | 4 | dead | sub_0056ceb0+6b | sub_004bb2a0+58 | 236 | 4 | ✓ | don't-care |
+| `sub_004c85a0+9` | +4288, +4289, +4290, +4291 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004c85a0+f` | +4312, +4313, +4314, +4315 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004c85a0+21` | +4316, +4317, +4318, +4319 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004c85a0+4f` | +4304 | 1 | dead | never written | host code | 5 | 1 |  | don't-care |
+| `sub_004c85a0+6c` | +4308, +4309, +4310, +4311 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004c85a0+88` | +4300, +4301, +4302, +4303 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004c85a0+af` | +4324, +4325, +4326, +4327 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004c85a0+1f1` | +4316, +4317, +4318, +4319 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004c85a0+21d` | +4316, +4317, +4318, +4319 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004c85a0+2a2` | +4324, +4325, +4326, +4327 | 4 | dead | never written | host code | 20 | 1 |  | don't-care |
+| `sub_004c8d10+e` | +4316, +4317, +4318, +4319 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004c8d40+0` | +4344, +4345, +4346, +4347 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_004df0d0+d8` | -17 | 1 | dead | _onexit+75 | _unlockexit+8 | 7 | 7 | ✓ | don't-care |
+| `sub_004e48d0+1a1` | -563, -561 | 4 | dead | sub_004e5580+31b; sub_004e5580+3f8 | sub_004e5580+1447 | 2 | 1 | ✓ | don't-care |
+| `sub_004e48d0+8ae` | -583, -582 | 4 | dead | sub_005fc040+57; surface_release+84 | sub_004c3b40+161; sub_0060a0f0+a2f | 2 | 1 | ✓ | don't-care |
+| `sub_004e48d0+a3d` | -567 | 4 | dead | sub_004e5580+1fc | sub_004e5580+1447 | 1 | 1 | ✓ | don't-care |
+| `sub_004e48d0+b58` | -575 | 4 | dead | sub_004e5580+1fc | sub_004e5580+1447 | 1 | 1 | ✓ | don't-care |
+| `sub_004e48d0+bc1` | -571 | 4 | dead | sub_004e5580+1fc | sub_004e5580+1447 | 1 | 1 | ✓ | don't-care |
+| `sub_004e5580+24d` | -947, -946, -945 | 4 | dead | flc_color+d0; jgl!__heap_alloc_base+15; jgl!sub_10001800+1cb ... | flc_color+12b; jgl!sub_10001a40+d3; jgl!sub_1003d1d0+3c ... | 610 | 3 |  | don't-care |
+| `sub_004e5580+340` | -943, -942, -941 | 4 | dead | flc_chunk+e; flc_color+d0; host code ... | flc_chunk+112; flc_color+12b; host code ... | 527 | 6 |  | don't-care |
+| `sub_004e5580+bfb` | -935, -934, -933 | 4 | dead | flc_chunk+13; flc_color+d0; host code ... | flc_chunk+116; flc_color+12b; host code ... | 1,285 | 7 |  | don't-care |
+| `sub_004e5580+df6` | -951, -950, -949 | 4 | dead | flc_chunk+bf; flc_color+10; flc_color+d0 ... | flc_chunk+110; flc_color+12b; host code ... | 1,293 | 7 |  | don't-care |
+| `sub_004e5580+11bd` | -939, -938, -937 | 4 | dead | flc_color+d0; jgl!__ftol+19; jgl!sub_10001800+8 ... | flc_color+12b; host code; jgl!__ftol+25 ... | 79 | 5 |  | don't-care |
+| `sub_004e8760+18` | -29 | 1 | dead | _unlock+0 | _unlock+13 | 7 | 7 | ✓ | don't-care |
+| `sub_004ed880+df` | +51 | 4 | dead | _onexit+0 | _onexit+7c | 7,168 | 7 |  | don't-care |
+| `sub_004ee7c0+18` | -17 | 1 | dead | sub_005587e0+1d | sub_005587e0+425 | 7 | 7 | ✓ | don't-care |
+| `sub_004ee7c0+3e` | -17 | 1 | dead | sub_005587e0+1d | sub_005587e0+425 | 7 | 7 | ✓ | don't-care |
+| `sub_004ee7c0+5e` | -17 | 1 | dead | sub_005587e0+1d | sub_005587e0+425 | 7 | 7 | ✓ | don't-care |
+| `sub_004eec40+561` | -63 | 4 | dead | _heap_alloc+e1; _lock+58; host code ... | _heap_alloc+e7; _lock+58; jgl!sub_10002410+d3 ... | 10,551 | 7 | ✓ | don't-care |
+| `sub_004eec40+5b5` | -51 | 4 | dead | _heap_alloc+22; _unlock+0; host code ... | _heap_alloc+f7; _unlock+13; is_multiplayer+11 ... | 16,538 | 5 | ✓ | don't-care |
+| `sub_004eec40+654` | -63 | 4 | dead | _heap_alloc+e1; _lock+58; host code ... | _heap_alloc+e7; _lock+58; jgl!sub_1003d7f0+24 ... | 16,538 | 5 | ✓ | don't-care |
+| `sub_004eec40+674` | -51 | 4 | dead | _heap_alloc+22; _unlock+0; host code ... | _heap_alloc+f7; _unlock+13; is_multiplayer+11 ... | 10,551 | 7 | ✓ | don't-care |
+| `sub_004f4380+527` | -103, -100, -96, -92, ... | 64 | dead | jgl!sub_1003d4c0+18; jgl!sub_1003d4c0+4c; jgl!sub_1003d4c0+4d ... | jgl!sub_1003d4c0+5d; jgl!sub_1003d4c0+63; jgl!sub_1003d4c0+64 ... | 144 | 3 |  | save |
+| `sub_004f4c80+6` | +72 | 4 | dead | sub_004f5250+18 | sub_004f5250+2ef | 9 | 3 |  | save |
+| `sub_004f61b0+69` | -9923, -9922, -9921 | 4 | dead | never written | host code | 24 | 7 | ✓ | don't-care |
+| `sub_004fd530+272` | -167 | 4 | dead | sub_00604b10+1 | sub_00604b10+7f | 4 | 1 | ✓ | don't-care |
+| `sub_004fd530+319` | -171 | 4 | dead | sub_00604b10+4 | sub_00604b10+7e | 4 | 1 | ✓ | don't-care |
+| `sub_004fd530+480` | -163 | 4 | dead | sub_00604b10+0 | sub_00604b10+80 | 4 | 1 | ✓ | don't-care |
+| `sub_004fdd70+68` | -135 | 4 | dead | sub_004fdc10+1d | sub_004fdc10+14c | 4 | 1 | ✓ | don't-care |
+| `sub_004fe170+1a3` | -323 | 4 | dead | jgl!sub_1000ada0+8 | jgl!sub_1000ada0+251 | 28 | 1 | ✓ | don't-care |
+| `sub_0052ce40+18` | -17 | 1 | dead | _nh_malloc+7 | _nh_malloc+12 | 15 | 7 | ✓ | don't-care |
+| `sub_0052d2c0+6f` | -305 | 1 | dead | memcpy+33 | sub_005961f0+1a2 | 7 | 7 | ✓ | don't-care |
+| `sub_0052d870+6` | +27 | 1 | dead | host code; jgl!sub_1003d010+10; jgl!sub_1004e120+a ... | jgl!sub_1003d010+75; jgl!sub_1004e188+34; search_path_find+91 ... | 60 | 7 |  | don't-care |
+| `sub_00539da0+42` | -3, -2, -1 | 4 | dead | flc_color+d0; jgl!sub_10001bc0+0; jgl!sub_1003c730+3e9 ... | flc_color+12b; jgl!sub_10001bc0+72; jgl!sub_1003c730+3ed ... | 51,064 | 7 | ✓ | don't-care |
+| `sub_00539da0+46` | -7 | 4 | dead | jgl!sub_10001bc0+1; jgl!sub_1003c730+3ea; sub_00547fb0+4c4 ... | jgl!sub_10001bc0+6e; jgl!sub_1003c730+3ed; map_tile+21 ... | 50,887 | 7 | ✓ | don't-care |
+| `sub_00539f00+42` | -3 | 4 | dead | sub_004e48d0+7d3; sub_004e48d0+a8b; sub_004e5580+10d3 ... | jgl!sub_10002320+30; sub_005ff1f0+ef | 1,405 | 7 | ✓ | don't-care |
+| `sub_00539f00+46` | -7 | 4 | dead | _itoa+0; jgl!sub_10002320+0; sub_004e48d0+a0e ... | _itoa+2b; jgl!sub_10002320+2f; sub_005fd360+22 | 1,405 | 7 | ✓ | don't-care |
+| `sub_00539fb0+42` | -3 | 4 | dead | sub_0054cad0+f | sub_0062bd60+4a | 1 | 1 | ✓ | don't-care |
+| `sub_00539fb0+46` | -7 | 4 | dead | sub_0062bd60+9 | sub_0062bd60+49 | 1 | 1 | ✓ | don't-care |
+| `sub_0055b8b0+4a` | -26 | 4 | dead | sub_005da3e0+39 | sub_005eab40+2b | 1 | 1 | ✓ | don't-care |
+| `sub_005663c0+3d6` | -22 | 4 | dead | sub_0048bdc0+15; sub_0056d040+19f | sub_00437970+38; sub_004eec40+7bd | 4 | 1 | ✓ | don't-care |
+| `sub_005663c0+3f8` | -22 | 4 | dead | sub_0048bdc0+15; sub_0056d040+19f | sub_00437970+38; sub_004eec40+7bd | 4 | 1 | ✓ | don't-care |
+| `sub_005663c0+540` | -22 | 4 | dead | sub_0048bdc0+15; sub_0056d040+19f | sub_00437970+38; sub_004eec40+7bd | 4 | 1 |  | don't-care |
+| `sub_005663c0+56b` | -22 | 4 | dead | sub_0048bdc0+15; sub_0056d040+19f | sub_00437970+38; sub_004eec40+7bd | 4 | 1 |  | don't-care |
+| `sub_00573d30+48` | -57 | 1 | dead | surface_construct+3a | surface_construct+12e | 7 | 7 | ✓ | don't-care |
+| `sub_00573d30+10d` | -57 | 1 | dead | surface_construct+3a | surface_construct+12e | 7 | 7 | ✓ | don't-care |
+| `sub_005778e0+56` | -41 | 1 | dead | sub_006021e0+3d | sub_00602030+1a6 | 14 | 7 |  | don't-care |
+| `sub_00578c30+19f` | -31 | 4 | dead | free+a; sub_00579120+1ef; sub_0057aff0+d ... | free+e7; sub_0057aff0+120; sub_0057aff0+1ff ... | 120,324 | 7 | ✓ | don't-care |
+| `sub_00578c30+1bb` | -27 | 4 | dead | free+5; sub_005784c0+248; sub_00579120+1ee ... | free+e7; sub_005784c0+266; sub_0057aff0+120 ... | 120,324 | 7 | ✓ | don't-care |
+| `sub_00578c30+1c7` | -23 | 4 | dead | free+3; sub_005784c0+296; sub_00579120+1e7 ... | free+e7; sub_0057aff0+123; sub_0057aff0+202 ... | 120,324 | 7 | ✓ | don't-care |
+| `sub_00578c30+1e1` | -11 | 4 | dead | sub_00539da0+19 | jgl!sub_1003d370+26 | 120,324 | 7 | ✓ | don't-care |
+| `sub_00578c30+1e5` | -15 | 4 | dead | jgl!sub_10001bc0+30; operator_delete+4; sub_005784c0+28d ... | free+e8; jgl!sub_10001b70+16; sub_0057aff0+123 ... | 120,324 | 7 | ✓ | don't-care |
+| `sub_00578c30+1fb` | -19 | 4 | dead | free+0; sub_005784c0+295; sub_00579120+1d2 ... | free+e7; sub_0057aff0+123; sub_0057aff0+202 ... | 120,324 | 7 | ✓ | don't-care |
+| `sub_00578e90+fb` | -11 | 4 | dead | sub_005d4830+84b | sub_005d4830+11a5 | 351 | 2 | ✓ | don't-care |
+| `sub_00579320+1db` | -23 | 4 | dead | sub_0058e560+144; sub_006027c0+c | sub_0058e560+393; sub_00609ba0+b | 1,656 | 1 | ✓ | don't-care |
+| `sub_00579320+1e6` | -19 | 4 | dead | sub_0058e560+148; sub_006027c0+0 | sub_0058e560+393; sub_006027c0+53 | 1,656 | 1 | ✓ | don't-care |
+| `sub_00579320+20f` | -7 | 4 | dead | sub_00539da0+3c | jgl!sub_1003bf10+2 | 1,656 | 1 | ✓ | don't-care |
+| `sub_00579320+213` | -11 | 4 | dead | sub_00539da0+19 | jgl!sub_1003d370+26 | 1,656 | 1 | ✓ | don't-care |
+| `sub_00579320+229` | -15 | 4 | dead | jgl!sub_1003c730+3ed; sub_00579840+1cb; sub_0058bf70+6 | jgl!sub_1003c730+3ed; sub_0058bf70+e2; sub_005fcc80+60 | 1,656 | 1 | ✓ | don't-care |
+| `sub_0057def0+1d5` | -18 | 4 | dead | sub_006025f0+3 | sub_006025f0+50 | 5 | 1 | ✓ | don't-care |
+| `sub_0057def0+409` | -18 | 4 | dead | sub_0056d340+4; sub_0058b5d0+18; sub_005b8fc0+10b ... | sub_0056d340+138; sub_0058b5d0+1ce; sub_005b8fc0+1040 ... | 67 | 3 | ✓ | don't-care |
+| `sub_0057e450+141` | -43 | 4 | dead | _heap_alloc+de; _heap_alloc+e1; flc_color+124 ... | _heap_alloc+e7; free+e7; jgl!sub_1003baa0+bb ... | 1,092 | 7 | ✓ | don't-care |
+| `sub_0057e450+1ff` | -39 | 4 | dead | _heap_alloc+22; _heap_alloc+df; jgl!sub_1003baa0+5 ... | _heap_alloc+e7; _heap_alloc+f7; free+e8 ... | 53,392 | 7 | ✓ | don't-care |
+| `sub_0057e450+232` | -43 | 4 | dead | _heap_alloc+de; _heap_alloc+e1; free+0 ... | _heap_alloc+e7; free+e7; jgl!sub_1003baa0+bb ... | 30,281 | 7 | ✓ | don't-care |
+| `sub_0057e450+648` | -43 | 4 | dead | _heap_alloc+de; _heap_alloc+e1; flc_color+124 ... | _heap_alloc+e7; free+e7; jgl!sub_1003baa0+bb ... | 1,092 | 7 | ✓ | don't-care |
+| `sub_005822b0+2b6` | +12444, +12445, +12446, +12447 | 4 | dead | never written | host code | 124 | 1 |  | don't-care |
+| `sub_005822b0+3d4` | +12444, +12445, +12446, +12447 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_00582950+14` | +12436, +12437, +12438, +12439 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_00582b70+f9` | +12444, +12445, +12446, +12447 | 4 | dead | never written | host code | 28 | 1 |  | don't-care |
+| `sub_00583470+1ba` | +12444, +12445, +12446, +12447 | 4 | dead | never written | host code | 32 | 1 |  | don't-care |
+| `sub_00583840+d` | +12608, +12609, +12610, +12611 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_00585280+8` | +1940, +1941, +1942, +1943 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
+| `sub_0058b000+41` | -17 | 1 | dead | sub_0058b2e0+9 | sub_0058b2e0+ac | 14 | 7 | ✓ | don't-care |
+| `sub_0058b110+27` | -25 | 1 | dead | _unlockexit+2 | _unlock+14 | 7 | 7 | ✓ | don't-care |
+| `sub_0058b110+74` | -25 | 1 | dead | _unlockexit+2 | _unlock+14 | 7 | 7 | ✓ | don't-care |
+| `sub_0058b7b0+6f` | -29 | 1 | dead | sub_005780e0+38c | sub_005784c0+2bc | 8 | 1 | ✓ | don't-care |
+| `sub_0058c360+17` | +76 | 4 | dead | sub_0058b7b0+0 | sub_0058b7b0+125 | 10 | 1 |  | don't-care |
+| `sub_0058c360+1b` | +80 | 4 | dead | sub_0058be80+3 | sub_0058b7b0+128 | 10 | 1 |  | don't-care |
+| `sub_0059c070+18` | -21 | 1 | dead | _read+40 | _unlock_fhandle+21 | 987 | 7 | ✓ | don't-care |
+| `sub_0059c070+45` | -21 | 1 | dead | _read+40 | _unlock_fhandle+21 | 987 | 7 | ✓ | don't-care |
+| `sub_0059c070+71` | -21 | 1 | dead | _read+40 | _unlock_fhandle+21 | 987 | 7 | ✓ | don't-care |
+| `sub_005b2590+18` | -65 | 1 | dead | sub_00601e20+1a | sub_00601e20+be | 7 | 7 | ✓ | don't-care |
+| `sub_005b2850+4a` | -21 | 1 | dead | _heap_alloc+3; _nh_malloc+b | _heap_alloc+fa; _heap_alloc+fb | 4,281 | 7 | ✓ | don't-care |
+| `sub_005b8fc0+1cc` | -46 | 4 | dead | sub_00426c80+3; sub_00449810+c; sub_00463bd0+2eb ... | dataio_size+3; map_tile+21; sub_00426c80+25 ... | 529 | 3 | ✓ | don't-care |
+| `sub_005b8fc0+5c6` | -46 | 4 | dead | sub_00426c80+3; sub_00449810+c; sub_00463bd0+2eb ... | dataio_size+3; map_tile+21; sub_00426c80+25 ... | 407 | 3 | ✓ | don't-care |
+| `sub_005b8fc0+89c` | -46 | 4 | dead | sub_00426c80+3; sub_00465b00+1ff; sub_00465b00+200 ... | map_tile+21; sub_00426c80+25; sub_0055a8d0+12a ... | 124 | 3 | ✓ | don't-care |
+| `sub_005b8fc0+8c0` | -46 | 4 | dead | sub_00426c80+3; sub_00465b00+1ff; sub_00465b00+200 ... | map_tile+21; sub_00426c80+25; sub_0055a8d0+12a ... | 124 | 3 | ✓ | don't-care |
+| `sub_005b8fc0+959` | -34 | 4 | dead | sub_004a0ed0+2c9; sub_004a1ae0+129; sub_0056d630+9 ... | sub_0055a8d0+12e; sub_0056d630+12f; sub_00580540+c20 ... | 111 | 3 | ✓ | don't-care |
+| `sub_005b8fc0+97c` | -34 | 4 | dead | sub_004a0ed0+2c9; sub_004a1ae0+129; sub_0056d630+9 ... | sub_0055a8d0+12e; sub_0056d630+12f; sub_00580540+c20 ... | 111 | 3 | ✓ | don't-care |
+| `sub_005b8fc0+a06` | -46 | 4 | dead | sub_00426c80+3; sub_00465b00+1ff; sub_00465b00+200 ... | map_tile+21; sub_00426c80+25; sub_0055a8d0+12a ... | 124 | 3 | ✓ | don't-care |
+| `sub_005b8fc0+a3c` | -46 | 4 | dead | sub_00426c80+3; sub_00465b00+1ff; sub_00465b00+200 ... | map_tile+21; sub_00426c80+25; sub_0055a8d0+12a ... | 124 | 3 | ✓ | don't-care |
+| `sub_005b8fc0+ac6` | -34 | 4 | dead | sub_00465b00+1fc; sub_00580540+275; sub_00580540+59b ... | sub_00580540+c20; sub_00580540+de6; sub_00580540+de9 ... | 13 | 1 | ✓ | don't-care |
+| `sub_005b8fc0+ae9` | -34 | 4 | dead | sub_00465b00+1fc; sub_00580540+275; sub_00580540+59b ... | sub_00580540+c20; sub_00580540+de6; sub_00580540+de9 ... | 13 | 1 | ✓ | don't-care |
+| `sub_005b8fc0+e49` | -46 | 4 | dead | sub_00426c80+3; sub_00465b00+1ff; sub_0055a8d0+3 ... | map_tile+21; sub_00426c80+25; sub_0055a8d0+12a ... | 43 | 1 | ✓ | don't-care |
+| `sub_005bd220+260` | -7 | 4 | dead | sub_0056d2c0+3a; sub_005b3040+4; sub_005be5b0+4 | map_tile+21; sub_005b3040+1f2; sub_005be5b0+11c | 243 | 3 | ✓ | don't-care |
+| `sub_005bd220+5d0` | -7 | 4 | dead | sub_0056d2c0+3a; sub_005b3040+4; sub_005b6630+63 | map_tile+21; sub_005b3040+1f2; sub_005e4ef0+1b | 258 | 3 | ✓ | don't-care |
+| `sub_005c0e20+230` | -7 | 4 | dead | sub_0044c340+37 | sub_0044c340+e3 | 1 | 1 |  | don't-care |
+| `sub_005ce920+8ee` | -243 | 4 | dead | sub_005fcc50+1f | sub_005fcd30+84 | 31 | 1 | ✓ | don't-care |
+| `sub_005d6500+b11` | -2 | 4 | dead | sub_005d16e0+9; sub_005d9d90+84 | sub_005e6e50+10a; sub_005e6e50+12c; sub_005e6e50+14f ... | 40,674 | 2 | ✓ | don't-care |
+| `sub_005d7180+2a0` | -2 | 4 | dead | _ftol+7; jgl!sub_10001ec0+9d; sub_00402480+40 ... | _ftol+25; jgl!sub_10001ec0+a6; sub_00402480+190 ... | 20,885 | 3 | ✓ | don't-care |
+| `sub_005d75f0+1a1` | -2 | 4 | dead | _ftol+7; sub_0042b820+1a; sub_0042c8a0+1a ... | _ftol+25; sub_0042b820+389; sub_0042b820+f5 ... | 24,127 | 3 | ✓ | don't-care |
+| `sub_005d75f0+2ec` | -2 | 4 | dead | _ftol+7; jgl!sub_10001ec0+9d; sub_00402480+40 ... | _ftol+25; jgl!sub_10001ec0+a6; sub_00402480+190 ... | 20,008 | 3 | ✓ | don't-care |
+| `sub_005d7ad0+ae` | -6 | 4 | dead | sub_005d7180+b9; sub_005d75f0+ca; sub_005d75f0+d6 | sub_005d7180+460; sub_005d75f0+4d9 | 5,326 | 3 | ✓ | don't-care |
+| `sub_005d7ad0+196` | -6 | 4 | dead | sub_005d75f0+ca; sub_005d75f0+d6 | sub_005d75f0+4d9 | 52,526 | 3 | ✓ | don't-care |
+| `sub_005d7ad0+276` | -6 | 4 | dead | sub_005d7180+b9; sub_005d75f0+ca; sub_005d75f0+d6 | sub_005d7180+460; sub_005d75f0+4d9 | 20,011 | 3 | ✓ | don't-care |
+| `sub_005e1b60+f3` | +88, +89, +91, +93, ... | 65 | dead | never written; sub_005e1b60+170; sub_005e1b60+3af ... | host code; sub_00583e10+be4; sub_005eceb0+57e ... | 472 | 1 |  | don't-care |
+| `sub_005e2280+90` | -11, -10 | 4 | dead | _ftol+12; _ftol+7; sub_005e1b60+148 | _ftol+25; sub_005e1b60+466 | 335 | 1 | ✓ | don't-care |
+| `sub_005e2280+ab` | -7 | 4 | dead | _ftol+0; sub_005e1b60+3e8 | _ftol+25; sub_005e1b60+466 | 281 | 1 | ✓ | don't-care |
+| `sub_005ea4e0+0` | +104, +105, +106, +107 | 4 | dead | flc_color+d0; host code; jgl!sub_1003c600+1e ... | flc_color+12b; host code; jgl!sub_1003c600+57 ... | 19 | 7 |  | don't-care |
+| `sub_005eab40+c` | +120, +121, +122, +123, ... | 4 | dead | flc_color+d0; jgl!sub_1003c600+3; never written ... | flc_color+12b; host code; jgl!sub_1003c600+58 ... | 20 | 7 |  | don't-care |
+| `sub_005eb7d0+cd` | -71 | 4 | dead | sub_005e1fd0+bc; sub_005ea540+59; sub_005f38c0+db | sub_00437a50+10; sub_005da2a0+130; sub_005eceb0+57e | 94 | 1 | ✓ | don't-care |
+| `sub_005ee470+129` | -31 | 4 | dead | _heap_alloc+15; sub_005ee470+544 | _heap_alloc+fa; sub_005ee470+687 | 6,436 | 1 | ✓ | don't-care |
+| `sub_005ee470+148` | -31 | 4 | dead | _heap_alloc+15; sub_005ee470+544 | _heap_alloc+fa; sub_005ee470+687 | 6,436 | 1 | ✓ | don't-care |
+| `sub_005ee470+529` | -22 | 4 | dead | _heap_alloc+5 | _heap_alloc+fa | 484 | 1 | ✓ | don't-care |
+| `sub_005f1480+3fe` | -8487 | 4 | dead | sub_005e2180+b6 | _ftol+26 | 170 | 1 | ✓ | don't-care |
+| `sub_005f1480+40e` | -8487 | 4 | dead | sub_005e2180+b6 | _ftol+26 | 298 | 1 | ✓ | don't-care |
+| `sub_005f1ce0+1ab` | -2 | 4 | dead | _ftol+19; sub_005da2a0+0; sub_005dc1c0+20 | _ftol+25; sub_005da2a0+12f; sub_005dc1b0+d | 2,416 | 1 | ✓ | don't-care |
+| `sub_005f5110+281` | -7 | 4 | dead | sub_005f5f80+1; sub_005f6370+113 | sub_005f5f80+11a; sub_005f5f80+16c; sub_005f5f80+1a2 ... | 5,024 | 7 | ✓ | don't-care |
+| `sub_005fdaa0+218` | -279 | 4 | dead | sub_005fdaa0+450; sub_005fdaa0+533 | sub_005fdaa0+580 | 314 | 7 | ✓ | don't-care |
+| `sub_005fdaa0+399` | -279, -278, -277 | 4 | dead | _heap_alloc+5; _heap_alloc+e1; _heap_alloc+e7 ... | _fltin2+7d; _heap_alloc+e7; _heap_alloc+fa ... | 21,963 | 7 | ✓ | don't-care |
+| `flc_color+81` | -799, -798, -797, -795, ... | 4 | dead | _itoa+17; _itoa+1a; _itoa+1d ... | _itoa+28; _read_lk+1d6; _read_lk+1d7 ... | 1,192,707 | 7 |  | don't-care |
+| `flc_delta_flc+b7` | -7 | 4 | dead | flc_byte_run+77; flc_byte_run+cd; flc_chunk+149 ... | flc_byte_run+db; flc_byte_run+de; flc_color+12b ... | 196,694,128 | 7 | ✓ | don't-care |
+| `string_trim_end+12` | +351 | 1 | dead | _openfile+133; flc_color+d0 | _openfile+146; flc_color+12b | 3,969 | 7 |  | don't-care |
+| `sub_0061bca0+385` | -328 | 4 | dead | host code | search_path_find+1ac | 3 | 1 | ✓ | don't-care |
+| `sub_0062b790+18` | +53, +54, +55, +56, ... | 1 | dead | _free_osfhnd+4; _heap_alloc+e1; _heap_alloc+e7 ... | _free_osfhnd+7d; _heap_alloc+e7; _lseek_lk+2a ... | 323,715 | 7 |  | don't-care |
+| `sub_0062b790+2c` | +53, +54, +55, +56, ... | 1 | dead | _free_osfhnd+4; _heap_alloc+e1; _heap_alloc+e7 ... | _free_osfhnd+7d; _heap_alloc+e7; _lseek_lk+2a ... | 3,741 | 7 |  | don't-care |
+| `sub_0062c090+1c0` | -1839, -1838, -1837 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 20,643,840 | 7 | ✓ | don't-care |
+| `sub_0062c090+1c4` | -1843, -1842, -1841 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 20,643,840 | 7 | ✓ | don't-care |
+| `sub_0062c090+1da` | -1847, -1846, -1845 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 20,643,840 | 7 | ✓ | don't-care |
+| `sub_0062c090+3c9` | -1847, -1846, -1845 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 22,020,096 | 7 | ✓ | don't-care |
+| `sub_0062c090+3cd` | -1843, -1842, -1841 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 22,020,096 | 7 | ✓ | don't-care |
+| `sub_0062c090+3e3` | -1839, -1838, -1837 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 22,020,096 | 7 | ✓ | don't-care |
+| `pcx_decode8+1bc` | -1195, -1194, -1193 | 4 | dead | _close+28; _unlock+6; host code ... | _close+42; _unlock+d; host code ... | 282,346,122 | 7 | ✓ | don't-care |
+| `eh_vector_destructor_iterator+23` | -32, -31, -30, -29 | 4 | dead | _heap_alloc+df; _read_lk+77; eh_vector_constructor_iterator+22 ... | _heap_alloc+e7; _read_lk+7a; eh_vector_constructor_iterator+63 ... | 19,101 | 7 | ✓ | don't-care |
+| `sprintf+3b` | +38, +39, +40, +57, ... | 1 | dead | _heap_alloc+0; _heap_alloc+20; _heap_alloc+22 ... | _heap_alloc+e7; _heap_alloc+f7; _heap_alloc+f9 ... | 302 | 7 |  | don't-care |
+| `_chkstk+17` | -442364, -442363, -442362, -442361, ... | 4 | dead | _close+35; _free_osfhnd+4; _heap_alloc+a ... | _close+3d; _free_osfhnd+7d; _heap_alloc+fa ... | 70,310 | 7 |  | don't-care |
+| `_chkstk+24` | -445436, -445435, -445434, -445433, ... | 4 | dead | __crtLCMapStringA+20a; _heap_alloc+de; _read+0 ... | __crtLCMapStringA+190; __crtLCMapStringA+20d; _heap_alloc+e7 ... | 19,124 | 7 |  | don't-care |
+| `_chkstk+28` | -4 | 4 | stale | host code, the call of HeapCreate at _heap_init+11; host code, the call of LCMapStringW at __crtLCMapStringA+14d; host code, the call of MultiByteToWideChar at __crtGetStringTypeA+c5 ... | __crtGetStringTypeA+c5; __crtLCMapStringA+14d; __crtLCMapStringA+df ... | 62 | 7 |  | stale |
+| `strchr+36` | +82, +83, +109, +110, ... | 4 | dead | never written; sub_0060fdf0+3fa | host code; sub_0054e140+8ee | 17 | 7 |  | don't-care |
+| `strncpy+96` | +65, +661, +662, +663 | 4 | dead | jgl!sub_10002740+53; never written | host code; jgl!sub_10001bc0+73 | 24 | 6 |  | don't-care |
+| `strncpy+9f` | +65, +661, +662, +663 | 4 | dead | jgl!sub_10002740+53; never written | host code; jgl!sub_10001bc0+73 | 24 | 6 |  | don't-care |
+| `qsort+22` | -8 | 4 | dead | _nh_malloc+b | _heap_alloc+fb | 142 | 7 | ✓ | don't-care |
+| `strtoxl+7` | -12 | 4 | dead | host code | jgl!sub_1003d450+57 | 1 | 1 | ✓ | don't-care |
+| `xtoa+45` | +49, +50, +51, +52, ... | 1 | dead | _close_lk+51; _heap_alloc+20; _heap_alloc+df ... | _free_osfhnd+7e; _heap_alloc+e7; _heap_alloc+f9 ... | 3,874 | 7 |  | don't-care |
+| `_output+25` | -20 | 4 | dead | _openfile+13b; _openfile+13f; _output+75 ... | _openfile+146; _output+71f; _sopen+2ce ... | 828 | 7 | ✓ | don't-care |
+| `_output+75` | -20 | 4 | dead | _openfile+13b; _openfile+13f; _output+75 ... | _openfile+146; _output+71f; _sopen+2ce ... | 828 | 7 |  | don't-care |
+| `strlen+20` | +73, +714 | 4 | dead | flc_color+d0; jgl!sub_10001a40+bb; string_trim_start+37 ... | flc_color+12b; jgl!sub_10001a40+bb; sub_004b8740+44d ... | 3,062 | 7 |  | don't-care |
+| `strlen+38` | +73, +714 | 4 | dead | flc_color+d0; jgl!sub_10001a40+bb; string_trim_start+37 ... | flc_color+12b; jgl!sub_10001a40+bb; sub_004b8740+44d ... | 3,062 | 7 |  | don't-care |
+| `_input+9` | -25 | 1 | dead | _heap_alloc+20; _read+40; _sopen+226 ... | _heap_alloc+f9; _openfile+146; _unlock_fhandle+21 ... | 563 | 7 | ✓ | don't-care |
+| `_input+99` | -57 | 1 | dead | _input+99; _read_lk+70; _sopen+18 ... | _input+a23; _read_lk+7a; _sopen+2cd ... | 563 | 7 |  | don't-care |
+| `_input+9d` | -28 | 1 | dead | _heap_alloc+20; _openfile+13c; _read+40 ... | _heap_alloc+f9; _openfile+146; _unlock_fhandle+21 ... | 563 | 7 |  | don't-care |
+| `_input+a1` | -27 | 1 | dead | _heap_alloc+20; _openfile+13c; _read+40 ... | _heap_alloc+f9; _openfile+146; _unlock_fhandle+21 ... | 563 | 7 |  | don't-care |
+| `_input+a5` | -18 | 1 | dead | _input+a5; _openfile+138; _read+37 ... | _input+a23; _openfile+146; _read+45 ... | 563 | 7 |  | don't-care |
+| `_input+a9` | -19 | 1 | dead | _input+193; _openfile+138; _read+37 ... | _input+a23; _openfile+146; _read+45 ... | 563 | 7 |  | don't-care |
+| `_input+ad` | -26 | 1 | dead | _heap_alloc+20; _openfile+13c; _read+40 ... | _heap_alloc+f9; _openfile+146; _unlock_fhandle+21 ... | 563 | 7 |  | don't-care |
+| `_input+b3` | -9 | 1 | dead | _input+1a7; _lock+58; _read_lk+110 ... | _input+a23; _lock+58; _read+45 ... | 563 | 7 |  | don't-care |
+| `_input+707` | +388, +389 | 1 | dead | sub_00604a70+1e | sub_00604b10+81 | 2 | 1 |  | don't-care |
+| `_read_lk+6` | -12, -11, -10, -9 | 4 | dead | _fwrite_lk+32; _fwrite_lk+d8; _heap_alloc+15 ... | _heap_alloc+e7; _heap_alloc+fa; _lseek+45 ... | 331,856 | 7 | ✓ | don't-care |
+| `_control87+9` | -6 | 4 | stale | host code, the call of a pointer at _ms_p5_mp_test_fdiv+21 | free+e7 | 7 | 7 |  | stale |
+| `__strgtold12+44e` | -56, -55 | 4 | dead | _ShrMan+52; flc_color+d0; sub_00427cf0+66 ... | _ShrMan+8b; flc_color+12b; sub_00427cf0+292 | 3,224 | 7 | ✓ | don't-care |
+| `_sopen+26` | -5 | 1 | dead | _nh_malloc+b; _sopen+18; free+22 ... | _heap_alloc+fb; _sopen+2cd; free+e4 ... | 4,734 | 7 | ✓ | don't-care |
+| `jgl!sub_1005bc00+17` | -4092, -4091, -4090, -4089 | 4 | dead | never written | host code | 28 | 7 |  | don't-care |
+| `jgl!sub_1005bc00+24` | -4660, -4659, -4658, -4657, ... | 4 | dead | host code; jgl!sub_1005da60+199; never written | host code; jgl!sub_1005da60+19e; jgl!sub_100606b0+2f1 | 105 | 7 |  | don't-care |
+| `jgl!sub_1005bc00+28` | -4 | 4 | stale | host code, the call of HeapCreate at jgl!sub_10056be0+14; host code, the call of MultiByteToWideChar at jgl!sub_1005da60+ef; host code, the call of MultiByteToWideChar at jgl!sub_100606b0+105 | jgl!sub_10056be0+14; jgl!sub_1005da60+ef; jgl!sub_100606b0+105 | 28 | 7 |  | stale |
 
 ### ecx and edx that another function left
 
-*left*: written by a function that has returned since; *through*: the reader's own, or its caller's, kept through a call that did not write it.
+*left*: written by a function that has returned since; *through*: the reader's own, or its caller's, kept through a call that did not write it. Classes: 114 convention, 56 merge, 35 pushed, 16 result, 2 reserved.
 
-| reader | parts | how | kind | left by | reads | sessions |
-|---|---|---|---|---|---|---|
-| `sub_0042c8a0+16a` | ch ecx[16:31] | use | left | sub_0055dd50+1e3 | 42 | 3 |
-| `sub_0042c8a0+1ba` | ch ecx[16:31] | use | left | sub_0055d0b0+1ce; sub_0055d0b0+e9 | 42 | 3 |
-| `sub_00433ee0+107` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00433ee0+cc | 16,960 | 3 |
-| `sub_00435520+268` | edx[16:31] | use | through | the call of map_wrap_y at sub_00435520+238 | 77,460 | 3 |
-| `sub_00436fe0+14a` | ch ecx[16:31] | use | through | the call of sub_004c1d50 at sub_00436fe0+135 | 6 | 2 |
-| `tile_at+14` | ecx[16:31] | use | through | the call of a pointer at sub_005ea6e0+5; the call of map_in_bounds at sub_0042c8a0+83a; the call of map_in_bounds at sub_0044b6b0+1f ... | 45,612,223 | 7 |
-| `sub_00444b80+89` | edx[16:31] | use | left | sub_00561480+41 | 11 | 2 |
-| `sub_00445ea0+303` | dh edx[16:31] | push | left | _ftol+22 | 47 | 3 |
-| `sub_00446840+b9c` | edx[16:31] | use | left | sub_00500f50+5f | 1 | 1 |
-| `sub_0044ce50+58` | edx[16:31] | use | left | sub_005d8520+f7; sub_005eaa30+10 | 26,410 | 2 |
-| `sub_0044fae0+1ac` | ecx[16:31] | use | through | the call of map_wrap_y at sub_0044fae0+15f | 216 | 1 |
-| `sub_004507b0+508` | edx[16:31] | use | left | sub_004acb50+43 | 3 | 1 |
-| `sub_004507b0+50e` | ecx[16:31] | use | left | sub_004acb50+28 | 3 | 1 |
-| `sub_00455140+1ee` | dh edx[16:31] | push | left | sub_005e4ef0+10 | 87 | 2 |
-| `sub_0045a170+17d3` | edx[16:31] | use | left | map_tile+0 | 170 | 2 |
-| `sub_0045a170+17d9` | ecx[16:31] | use | through | the call of map_tile at sub_0045a170+17b3 | 170 | 2 |
-| `sub_0045a170+1810` | edx[16:31] | use | left | map_tile+0 | 170 | 2 |
-| `sub_0045a170+1816` | ecx[16:31] | use | through | the call of map_tile at sub_0045a170+17e6 | 138 | 2 |
-| `sub_0045a170+1ba2` | edx[16:31] | use | left | map_tile+0 | 24 | 1 |
-| `sub_0045a170+1ba8` | ecx[16:31] | use | through | the call of map_tile at sub_0045a170+1b82 | 24 | 1 |
-| `sub_0045a170+1bdf` | edx[16:31] | use | left | map_tile+0 | 24 | 1 |
-| `sub_0045a170+1be5` | ecx[16:31] | use | through | the call of map_tile at sub_0045a170+1bb5 | 24 | 1 |
-| `sub_0045c750+5a` | dh edx[16:31] | push | left | sub_005e4ef0+10 | 108 | 3 |
-| `sub_0045c750+1093` | edx[16:31] | use | through | the call of a pointer at sub_0045c750+1053 | 816 | 2 |
-| `sub_0045c750+10cc` | ecx[16:31] | use | through | the call of map_tile at sub_0045c750+10a6 | 816 | 2 |
-| `sub_0045c750+124e` | edx[16:31] | use | through | the call of a pointer at sub_0045c750+120e | 2,473 | 2 |
-| `sub_0045c750+127a` | edx[16:31] | use | left | map_tile+0 | 2,473 | 2 |
-| `sub_0045c750+1283` | ecx[16:31] | use | through | the call of map_tile at sub_0045c750+1261 | 2,473 | 2 |
-| `sub_00461470+b3` | ch ecx[16:31] | push | left | sub_005e4ef0+2 | 122 | 3 |
-| `sub_00464270+119` | dh edx[16:31] | push | left | sub_005e4ef0+10 | 42 | 2 |
-| `sub_00464270+5f5` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00464270+5ac | 160 | 1 |
-| `sub_00467130+22b` | edx[16:31] | use | through | the call of sub_005b3030 at sub_00467130+1f6 | 741 | 5 |
-| `sub_00467130+3d2` | ecx[16:31] | use | through | the call of sub_005b2b20 at sub_00467130+373 | 42 | 3 |
-| `sub_0049b030+0` | ch ecx[16:31] | push | left | host code, the call of GetCommandLineA at sub_0058aad0+5f | 7 | 7 |
-| `sub_004a7280+1ae` | edx | push | left | _allmul+14 | 586 | 2 |
-| `sub_004a7280+1b5` | edx | use | left | _alldiv+55 | 586 | 2 |
-| `sub_004a7280+1f8` | edx | use | left | _allmul+14 | 304 | 2 |
-| `sub_004a7280+261` | edx | push | left | _allmul+14 | 156 | 2 |
-| `sub_004a7280+268` | edx | use | left | _alldiv+55 | 156 | 2 |
-| `sub_004a7280+283` | edx | push | left | _allmul+14 | 156 | 2 |
-| `sub_004a7280+28c` | edx | use | left | _alldiv+55 | 156 | 2 |
-| `sub_004a7280+339` | edx | push | left | _allmul+14 | 1,506 | 1 |
-| `sub_004a7280+340` | edx | use | left | _alldiv+55 | 1,506 | 1 |
-| `sub_004a7280+383` | edx | use | left | _allmul+14 | 1,145 | 1 |
-| `sub_004a7280+3f1` | edx | push | left | _allmul+14 | 766 | 1 |
-| `sub_004a7280+400` | edx | use | left | _alldiv+55 | 766 | 1 |
-| `sub_004a7280+41a` | edx | push | left | _allmul+14 | 766 | 1 |
-| `sub_004a7280+423` | edx | use | left | _alldiv+55 | 766 | 1 |
-| `sub_004acd70+0` | ecx | push | through | the call of sub_004b0ab0 at sub_004b5290+778; the call of sub_004b0ab0 at sub_004b5ca0+4f | 12 | 3 |
-| `sub_004acd70+1` | ecx | use | through | the call of sub_004b0ab0 at sub_004b5290+778; the call of sub_004b0ab0 at sub_004b5ca0+4f | 12 | 3 |
-| `sub_004acd70+4` | ecx | use | through | the call of sub_004b0ab0 at sub_004b5290+778; the call of sub_004b0ab0 at sub_004b5ca0+4f | 12 | 3 |
-| `sub_004acd70+12` | ecx | use | through | the call of sub_004b0ab0 at sub_004b5290+778; the call of sub_004b0ab0 at sub_004b5ca0+4f | 8 | 2 |
-| `sub_004acd70+42` | ecx | use | through | the call of sub_004b0ab0 at sub_004b5ca0+4f | 4 | 2 |
-| `sub_004acdf0+50` | edx[16:31] | use | left | sub_004c1f80+21 | 12 | 2 |
-| `sub_004acdf0+50` | edx[16:31] | use | through | the call of sub_004c1f80 at sub_004acdf0+34 | 12 | 3 |
-| `sub_004acdf0+56` | ecx[16:31] | use | left | sub_004c1f80+1e | 12 | 2 |
-| `sub_004acdf0+56` | ecx[16:31] | use | through | the call of sub_004c1f80 at sub_004acdf0+34 | 12 | 3 |
-| `sub_004addc0+5` | dh edx[16:31] | use | left | host code, the call of a pointer at jgl!sub_1003c600+51 | 2 | 1 |
-| `sub_004addc0+5` | dh edx[16:31] | use | through | the call of a pointer at sub_005eab30+2 | 1 | 1 |
-| `sub_004ade30+c9` | dh edx[16:31] | use | left | sub_0055e730+5e | 234,606 | 7 |
-| `sub_004ae2a0+398` | ecx[16:31] | use | left | sub_0058b5d0+1bf | 4 | 1 |
-| `sub_004b05d0+5` | ecx | use | through | the call of sub_004b0540 at sub_004ba230+44e | 7 | 2 |
-| `sub_004b1190+b` | ecx | use | through | the call of sub_004b0540 at sub_004ba230+44e | 7 | 2 |
-| `sub_004b1190+23` | ecx | use | through | the call of sub_004b0540 at sub_004ba230+44e | 7 | 2 |
-| `sub_004b1190+39` | ecx | use | through | the call of sub_004b0540 at sub_004ba230+44e | 7 | 2 |
-| `sub_004b1190+10e` | ch ecx[16:31] | use | left | sub_004acb50+28 | 17,518 | 3 |
-| `sub_004b2f80+13d` | ecx[16:31] | use | through | the call of a pointer at sub_005eab30+2 | 2 | 2 |
-| `sub_004b4970+20` | ecx | use | left | _chkstk+28 | 413 | 3 |
-| `sub_004b5290+23` | ecx | use | left | _chkstk+28 | 100 | 3 |
-| `sub_004b5290+237` | edx | use | through | the call of sub_004b0ab0 at sub_004b5290+232 | 90 | 2 |
-| `sub_004b5290+77d` | edx | use | through | the call of sub_004b0ab0 at sub_004b5290+778 | 6 | 1 |
-| `sub_004b5ca0+56` | edx | use | through | the call of sub_004b0ab0 at sub_004b5ca0+4f | 6 | 2 |
-| `sub_004b8740+22` | ecx | use | left | _chkstk+28 | 6 | 1 |
-| `sub_004b8ba0+30` | edx | use | through | the call of sub_004b0ab0 at sub_004b8ba0+27 | 149 | 3 |
-| `sub_004b9270+22` | ecx | use | left | _chkstk+28 | 255 | 2 |
-| `sub_004b9270+462` | ch ecx[16:31] | use | left | sub_004afab0+4de; sub_004afab0+4f6; sub_0055a0e0+2b | 17 | 2 |
-| `sub_004b9270+510` | ecx[16:31] | use | left | sub_004e69f0+fb | 3 | 1 |
-| `sub_004bdde0+ac` | edx[16:31] | use | left | map_tile+0 | 21,848 | 5 |
-| `sub_004bdde0+b2` | ecx[16:31] | use | through | the call of map_tile at sub_004bdde0+96 | 21,848 | 5 |
-| `sub_004be440+15e` | edx[16:31] | use | left | sub_00437870+0 | 2 | 1 |
-| `sub_004c3780+55` | ecx[16:31] | use | left | sub_0056d2c0+49 | 791 | 7 |
-| `sub_004c4ac0+3e` | edx[16:31] | use | through | the call of sub_0047b530 at sub_004c4ac0+5 | 1,746 | 7 |
-| `sub_004c4ef0+30b` | ecx[16:31] | use | through | the call of map_wrap_y at sub_004c4ef0+2ab | 102,702 | 7 |
-| `sub_004d4b10+195` | ch ecx[16:31] | push | left | text_reader_open+bb | 1 | 1 |
-| `sub_004d9c80+23` | ecx | use | left | _chkstk+28 | 1 | 1 |
-| `sub_004d9c80+31c` | ecx[16:31] | use | left | sub_004e69f0+fb | 1 | 1 |
-| `sub_004dd800+2a8` | edx[16:31] | use | left | sub_0056d2c0+3f | 12 | 1 |
-| `sub_004dd800+40e` | ecx[16:31] | use | left | sub_005e6e50+120; sub_005e6e50+144; sub_005e6e50+d6 ... | 12 | 1 |
-| `sub_004e0130+21` | ecx | use | left | _chkstk+28 | 1 | 1 |
-| `sub_004e3e90+71` | ecx[16:31] | use | through | the call of map_in_bounds at sub_004e3e90+54 | 1,709,655 | 7 |
-| `sub_004e48d0+240` | edx[16:31] | use | through | the call of a pointer at sub_004e48d0+222 | 1 | 1 |
-| `sub_004e48d0+246` | ecx[16:31] | use | through | the call of a pointer at sub_004e48d0+222 | 1 | 1 |
-| `sub_004ee590+8a` | ecx[16:31] | use | through | the call of map_in_bounds at sub_004ee590+6c | 1 | 1 |
-| `sub_004efb70+102` | edx[16:31] | use | left | sub_0056d2c0+3f | 13,516 | 7 |
-| `sub_004f0010+b7` | edx | push | left | _allmul+14 | 28,142 | 4 |
-| `sub_004f0010+be` | edx | use | left | _alldiv+55 | 28,142 | 4 |
-| `sub_004f5550+0` | ecx | push | left | host code, the call of PeekMessageA at jgl!sub_1003d450+10; host code, the call of a pointer at sub_00535d80+7c | 11 | 3 |
-| `sub_0054ca10+0` | ecx | push | left | host code, the call of GetLastError at _access+f | 7 | 7 |
-| `sub_0054ca70+0` | ecx | push | left | host code, the call of GetLastError at _access+f | 7 | 7 |
-| `sub_0054f370+0` | ecx | push | left | host code, the call of a pointer at sub_005fa6e0+49 | 8 | 7 |
-| `sub_0055a560+1ac` | edx[16:31] | use | through | the call of sub_00539030 at sub_0055a560+c9 | 16 | 6 |
-| `sub_0055b540+111` | ecx[16:31] | use | left | sub_005e4ef0+2 | 175 | 1 |
-| `sub_0055c890+0` | ecx | use | through | the call of sub_0055d750 at sub_00569e80+68 | 861 | 7 |
-| `sub_0055d310+4` | ecx | use | through | the call of sub_0055d6f0 at sub_005604b0+cf0 | 10 | 3 |
-| `sub_0055efa0+245` | ecx[16:31] | use | through | the call of sub_0049fc50 at sub_0055efa0+d | 12,275 | 5 |
-| `sub_0055efa0+28b` | edx[16:31] | use | through | the call of sub_0049fc50 at sub_0055efa0+d | 17,681 | 5 |
-| `sub_0055efa0+337` | edx[16:31] | use | through | the call of sub_0049fc50 at sub_0055efa0+d | 81 | 5 |
-| `sub_0055efa0+379` | ecx[16:31] | use | through | the call of sub_0049fc50 at sub_0055efa0+d | 78 | 5 |
-| `sub_0055efa0+48e` | ecx[16:31] | use | through | the call of sub_0049fc50 at sub_0055efa0+d | 39,595 | 5 |
-| `sub_005604b0+22` | ecx | use | left | _chkstk+28 | 56 | 3 |
-| `sub_005625d0+21` | ecx | use | left | _chkstk+28 | 6 | 3 |
-| `sub_00567a90+10` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 415 | 1 |
-| `sub_00567a90+1c` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 415 | 1 |
-| `sub_00567a90+27` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 415 | 1 |
-| `sub_00567a90+32` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 415 | 1 |
-| `sub_00567a90+40` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 415 | 1 |
-| `sub_00567a90+60` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 705 | 1 |
-| `sub_00567a90+6c` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 705 | 1 |
-| `sub_00567a90+77` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 705 | 1 |
-| `sub_00567a90+98` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 50 | 1 |
-| `sub_00567a90+c1` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 4,160 | 1 |
-| `sub_00567a90+cf` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 4,160 | 1 |
-| `sub_00567a90+d9` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 4,160 | 1 |
-| `sub_00567a90+e5` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 130 | 1 |
-| `sub_0056d7a0+14` | ecx[16:31] | use | through | the call of a pointer at sub_005d9e90+9 | 4,044,291 | 2 |
-| `sub_0056d7d0+0` | ecx | push | through | the call of a pointer at sub_005eab30+2 | 62 | 2 |
-| `sub_005784c0+133` | dh edx[16:31] | use | left | jgl!sub_100026c0+3 | 15 | 7 |
-| `sub_00578780+ba` | dh edx[16:31] | use | left | jgl!sub_100026c0+3 | 2 | 1 |
-| `sub_00578a00+5a` | edx[16:31] | use | left | host code, the call of a pointer at sub_0056e420+16e; jgl!sub_10001b40+14; sub_0056d2c0+3f | 84,012 | 7 |
-| `sub_00578a00+5a` | edx[16:31] | use | through | the call of a pointer at sub_00579e20+52; the call of a pointer at sub_005ea940+2 | 17 | 7 |
-| `sub_00579e20+41` | edx[16:31] | use | left | sub_00539da0+56; sub_00578c30+237 | 43,738 | 7 |
-| `sub_00579e20+41` | edx[16:31] | use | through | the call of a pointer at sub_00579e20+52 | 54,646 | 7 |
-| `sub_0057d980+13a` | edx[16:31] | use | left | map_tile+0; sub_005da060+48; sub_005dc300+0 | 124 | 2 |
-| `sub_0057d980+1d6` | edx[16:31] | use | left | sub_005da060+48; sub_005dc300+0 | 17 | 2 |
-| `sub_0057d980+251` | edx[16:31] | use | left | map_tile+0 | 557,279 | 7 |
-| `sub_0057e320+50` | edx[16:31] | use | left | sub_0057d980+4da | 12 | 1 |
-| `sub_0057e320+50` | edx[16:31] | use | through | the call of sub_004bb230 at sub_00435520+1de | 1 | 1 |
-| `sub_00583e10+28` | ecx | use | left | _chkstk+28 | 3 | 1 |
-| `sub_0059b030+29` | ecx | use | left | _chkstk+28 | 6 | 6 |
-| `sub_005a9390+23` | ecx | use | left | _chkstk+28 | 1 | 1 |
-| `sub_005b4dc0+10a` | ecx[16:31] | use | left | sub_005631b0+59 | 2 | 1 |
-| `sub_005b5790+21` | ecx | use | left | _chkstk+28 | 8,390 | 3 |
-| `sub_005b8b50+21a` | edx[16:31] | use | left | sub_0056d2c0+3f | 6 | 1 |
-| `sub_005b8fc0+143` | ecx[16:31] | use | through | the call of map_in_bounds at sub_005b8fc0+126 | 529 | 3 |
-| `sub_005b8fc0+1a3` | ecx[16:31] | use | left | sub_0056d2c0+49 | 529 | 3 |
-| `sub_005bbbc0+632` | ecx[16:31] | use | left | sub_0055a020+2b | 25 | 3 |
-| `sub_005c0e20+260` | ecx[16:31] | use | left | sub_0052c850+142 | 1 | 1 |
-| `sub_005c5160+1af` | ecx[16:31] | use | through | the call of map_in_bounds at sub_005c5160+184 | 47 | 1 |
-| `sub_005c6290+20` | ecx | use | left | _chkstk+28 | 1 | 1 |
-| `sub_005ccbb0+a2` | ecx[16:31] | use | left | sub_005eaa30+12 | 294,828 | 2 |
-| `sub_005ccbb0+24c` | ecx[16:31] | use | left | sub_005c5160+2b1; sub_005e6e50+52; sub_005e6e50+6e ... | 272,369 | 2 |
-| `sub_005ccbb0+24c` | ecx[16:31] | use | through | the call of a pointer at sub_005eab30+2 | 25,225 | 2 |
-| `sub_005d7180+44` | ecx[16:31] | use | through | the call of a pointer at sub_005ea880+7 | 82,773 | 3 |
-| `sub_005d8520+163` | ecx[16:31] | use | left | sub_005e6e50+52; sub_005e6e50+6e; sub_005e6e50+8a ... | 1,443 | 1 |
-| `sub_005d9ba0+103` | dh edx[16:31] | push | left | dataio_read+4a | 45,600 | 6 |
-| `sub_005eb580+21f` | dh edx[16:31] | push | left | host code, the call of DispatchMessageA at jgl!sub_1003d5a0+2e | 1 | 1 |
-| `sub_005eceb0+d` | ecx | use | left | _chkstk+28 | 1 | 1 |
-| `sub_005edb70+c` | ecx | use | left | _chkstk+28 | 1 | 1 |
-| `sub_005eddb0+195` | edx[16:31] | push | through | the call of a pointer at sub_005eddb0+17c | 163 | 1 |
-| `sub_005ee470+ff` | ecx[16:31] | use | left | sub_005ea7c0+12 | 3,304 | 1 |
-| `sub_005ee470+ff` | ecx[16:31] | use | through | the call of a pointer at sub_005eab30+2 | 604 | 1 |
-| `sub_005ee470+238` | ecx[16:31] | use | left | sub_005ea7c0+12 | 3,606 | 1 |
-| `sub_005ee470+238` | ecx[16:31] | use | through | the call of a pointer at sub_005eab30+2 | 516 | 1 |
-| `sub_005ee470+406` | edx[16:31] | use | through | the call of a pointer at sub_005ee470+3cf | 344 | 1 |
-| `sub_005f07d0+3f` | ecx[16:31] | use | left | operator_new+c | 1 | 1 |
-| `sub_005f1480+d` | ecx | use | left | _chkstk+28 | 1 | 1 |
-| `sub_005f6370+74` | edx[16:31] | use | through | the call of a pointer at sub_005eab30+2 | 2,192 | 7 |
-| `sub_005f7870+b` | ecx | use | through | the call of sub_005f7850 at sub_005f7870+6 | 2,499 | 7 |
-| `sub_005fbad0+50` | dh edx[16:31] | push | left | host code, the call of a pointer at sub_005f9e90+f | 12,469 | 7 |
-| `sub_005ff610+56` | edx | use | through | the call of sub_005fe8a0 at sub_005ff610+d5 | 16 | 5 |
-| `sub_005ff610+66` | edx | use | through | the call of sub_005fe8a0 at sub_005ff610+d5 | 16 | 5 |
-| `sub_005ff610+7d` | edx | use | through | the call of sub_005fe8a0 at sub_005ff610+d5 | 16 | 5 |
-| `sub_005ff610+eb` | edx | use | through | the call of sub_005fe8a0 at sub_005ff610+d5 | 115 | 5 |
-| `sub_005ff610+10b` | edx | use | through | the call of sub_005fe8a0 at sub_005ff610+d5 | 115 | 5 |
-| `sub_005ff610+118` | edx | use | through | the call of sub_005fe8a0 at sub_005ff610+d5 | 99 | 5 |
-| `sub_005ff750+31` | edx | use | through | the call of sub_005fe8a0 at sub_005ff750+9e | 938 | 1 |
-| `sub_005ff750+48` | edx | use | through | the call of sub_005fe8a0 at sub_005ff750+9e | 938 | 1 |
-| `sub_005ff750+b4` | edx | use | through | the call of sub_005fe8a0 at sub_005ff750+9e | 2,062 | 1 |
-| `sub_005ff750+d4` | edx | use | through | the call of sub_005fe8a0 at sub_005ff750+9e | 2,062 | 1 |
-| `sub_005ff9e0+a2` | edx | use | through | the call of sub_005fe8a0 at sub_005ff9e0+92 | 248 | 1 |
-| `sub_005ff9e0+b7` | edx | use | through | the call of sub_005fe8a0 at sub_005ff9e0+92 | 248 | 1 |
-| `sub_005ffbb0+21` | edx | use | through | the call of sub_005fe8a0 at sub_005ffbb0+e | 26 | 2 |
-| `sub_005ffbb0+25` | edx | use | through | the call of sub_005fe8a0 at sub_005ffbb0+e | 26 | 2 |
-| `sub_005ffbb0+2e` | edx | use | through | the call of sub_005fe8a0 at sub_005ffbb0+e | 26 | 2 |
-| `sub_005ffbb0+31` | edx | use | through | the call of sub_005fe8a0 at sub_005ffbb0+e | 26 | 2 |
-| `sub_005ffbb0+34` | edx | use | through | the call of sub_005fe8a0 at sub_005ffbb0+e | 26 | 2 |
-| `sub_005ffbb0+37` | edx | use | through | the call of sub_005fe8a0 at sub_005ffbb0+e | 26 | 2 |
-| `sub_005ffc50+13a` | edx | use | through | the call of sub_005fe8a0 at sub_005ffc50+124 | 12 | 2 |
-| `flc_open+440` | ecx[16:31] | push | left | flc_load+161; flc_load+d8 | 1,250 | 7 |
-| `flc_open+441` | edx[16:31] | push | left | flc_load+168; flc_load+26 | 1,250 | 7 |
-| `sub_00610df0+21` | ecx | use | left | _chkstk+28 | 27 | 7 |
-| `sub_00619c10+63` | ecx | use | through | the call of sub_00619bf0 at sub_00619c10+5e | 3,328 | 7 |
-| `sub_00619c10+66` | edx | use | through | the call of sub_00619bf0 at sub_00619c10+5e | 3,328 | 7 |
-| `sub_00623cd0+c` | ecx | use | left | _chkstk+28 | 88 | 7 |
-| `sub_006250f0+15` | ecx | use | left | _chkstk+28 | 7 | 5 |
-| `sub_00629ee0+22` | ecx | use | left | _chkstk+28 | 11 | 7 |
-| `sub_0062ce00+0` | ecx | push | left | host code, the call of SetFileAttributesA at _chmod+21 | 7 | 7 |
-| `sub_0062e080+0` | ecx | push | left | host code, the call of Sleep at sub_0062d210+13c; host code, the call of Sleep at sub_0062d210+99 | 14 | 7 |
-| `sub_0062e080+f` | ecx | use | left | host code, the call of Sleep at sub_0062d210+13c; host code, the call of Sleep at sub_0062d210+99 | 14 | 7 |
-| `sub_00642010+3` | ecx | push | left | host code, the call of SetFileAttributesA at _chmod+21 | 7 | 7 |
-| `sub_006420a0+56` | ecx | use | left | sub_00642010+d | 7 | 7 |
-| `sub_00642170+4c` | ecx | use | left | sub_00642010+d | 14 | 7 |
-| `_chkstk+0` | ecx | push | left | host code, the call of HeapCreate at _heap_init+11; host code, the call of LCMapStringW at __crtLCMapStringA+14d; host code, the call of MultiByteToWideChar at __crtGetStringTypeA+c5 ... | 62 | 7 |
-| `_chkstk+0` | ecx | push | through | the call of sub_005b0b00 at sub_0054f5d0+53a | 6 | 6 |
-| `_strupr+3` | ch ecx[16:31] | push | through | the call of _strupr at sub_004cb810+1d7 | 126 | 7 |
-| `_strupr+4` | ch ecx[16:31] | push | through | the call of _strupr at sub_004cb810+1d7 | 126 | 7 |
-| `strcspn+11` | ecx | use | left | host code, the call of FindFirstFileA at sub_00629ee0+6d4 | 5 | 5 |
-| `__inittime+25` | edx | use | left | _allmul+2e | 7 | 7 |
-| `_output+5ce` | edx | use | left | _aulldiv+1e | 635 | 7 |
-| `__crtGetEnvironmentStringsA+0` | ecx | push | left | host code, the call of GetCommandLineA at WinMainCRTStartup+86 | 7 | 7 |
-| `__crtGetEnvironmentStringsA+1` | ecx | push | left | host code, the call of GetCommandLineA at WinMainCRTStartup+86 | 7 | 7 |
-| `_control87+3` | ecx | push | left | host code, the call of a pointer at _ms_p5_mp_test_fdiv+21 | 7 | 7 |
-| `jgl!sub_1004d8a0+3` | ecx | push | through | the call of jgl!sub_10001260 at jgl!sub_10001250+0; the call of jgl!sub_1003b080 at jgl!sub_1003b070+0; the call of jgl!sub_1003b120 at jgl!sub_1003b110+0 ... | 28 | 7 |
-| `jgl!operator_new+3` | ecx | push | left | host code, the call of GetProcAddress at sub_006343d0+20 | 7 | 7 |
-| `jgl!_malloc+3` | ecx | push | through | the call of a pointer at jgl!sub_1000aa60+b; the call of jgl!sub_1003d350 at jgl!sub_1003d220+2 | 280,280 | 7 |
-| `jgl!__malloc_dbg+3` | ecx | push | left | host code, the call of FreeEnvironmentStringsW at jgl!sub_10058190+150; host code, the call of SetHandleCount at jgl!sub_10057760+31a | 14 | 7 |
-| `jgl!sub_1004ec70+1a8` | ch ecx[16:31] | push | left | jgl!sub_1004f1f0+14 | 966,310 | 7 |
-| `jgl!FID_conflict:AtlIsValidAddress+3` | ecx | push | left | host code, the call of EnterCriticalSection at jgl!sub_10051340+8d | 28 | 7 |
-| `jgl!FID_conflict:AtlIsValidAddress+3` | ecx | push | through | the call of a pointer at jgl!sub_1004ec70+60 | 966,310 | 7 |
-| `jgl!entry+3` | ecx | push | left | host code, the call of OutputDebugStringA at WinMain+370 | 7 | 7 |
-| `jgl!sub_10051340+3` | ecx | push | left | host code, the call of CreatePalette at jgl!sub_1003d220+e1; host code, the call of EnterCriticalSection at jgl!sub_10051340+8d; host code, the call of SetHandleCount at jgl!sub_10057760+31a | 42 | 7 |
-| `jgl!sub_10051340+3` | ecx | push | through | the call of jgl!sub_10001260 at jgl!sub_10001250+0; the call of jgl!sub_1003b080 at jgl!sub_1003b070+0; the call of jgl!sub_1003b120 at jgl!sub_1003b110+0 ... | 28 | 7 |
-| `jgl!sub_1005bc00+0` | ecx | push | left | host code, the call of HeapCreate at jgl!sub_10056be0+14; host code, the call of MultiByteToWideChar at jgl!sub_1005da60+ef; host code, the call of MultiByteToWideChar at jgl!sub_100606b0+105 | 28 | 7 |
+| reader | parts | how | kind | left by | reads | sessions | class |
+|---|---|---|---|---|---|---|---|
+| `sub_0042c8a0+16a` | ch ecx[16:31] | use | merge | sub_0055dd50+1e3 | 42 | 3 | merge |
+| `sub_0042c8a0+1ba` | ch ecx[16:31] | use | merge | sub_0055d0b0+1ce; sub_0055d0b0+e9 | 42 | 3 | merge |
+| `sub_00433ee0+107` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00433ee0+cc | 16,960 | 3 | convention |
+| `sub_00435520+268` | edx[16:31] | use | through | the call of map_wrap_y at sub_00435520+238 | 77,460 | 3 | convention |
+| `sub_00436fe0+14a` | ch ecx[16:31] | use | through | the call of sub_004c1d50 at sub_00436fe0+135 | 6 | 2 | convention |
+| `tile_at+14` | ecx[16:31] | use | through | the call of a pointer at sub_005ea6e0+5; the call of map_in_bounds at sub_0042c8a0+83a; the call of map_in_bounds at sub_0044b6b0+1f ... | 45,612,227 | 7 | convention |
+| `sub_00444b80+89` | edx[16:31] | use | merge | sub_00561480+41 | 11 | 2 | merge |
+| `sub_00445ea0+303` | dh edx[16:31] | push | merge | _ftol+22 | 47 | 3 | merge |
+| `sub_00446840+b9c` | edx[16:31] | use | merge | sub_00500f50+5f | 1 | 1 | merge |
+| `sub_0044ce50+58` | edx[16:31] | use | merge | sub_005d8520+f7; sub_005eaa30+10 | 26,410 | 2 | merge |
+| `sub_0044fae0+1ac` | ecx[16:31] | use | through | the call of map_wrap_y at sub_0044fae0+15f | 216 | 1 | convention |
+| `sub_004507b0+508` | edx[16:31] | use | merge | sub_004acb50+43 | 3 | 1 | merge |
+| `sub_004507b0+50e` | ecx[16:31] | use | merge | sub_004acb50+28 | 3 | 1 | merge |
+| `sub_00455140+1ee` | dh edx[16:31] | push | merge | sub_005e4ef0+10 | 87 | 2 | merge |
+| `sub_0045a170+17d3` | edx[16:31] | use | merge | map_tile+0 | 170 | 2 | merge |
+| `sub_0045a170+17d9` | ecx[16:31] | use | through | the call of map_tile at sub_0045a170+17b3 | 170 | 2 | convention |
+| `sub_0045a170+1810` | edx[16:31] | use | merge | map_tile+0 | 170 | 2 | merge |
+| `sub_0045a170+1816` | ecx[16:31] | use | through | the call of map_tile at sub_0045a170+17e6 | 138 | 2 | convention |
+| `sub_0045a170+1ba2` | edx[16:31] | use | merge | map_tile+0 | 24 | 1 | merge |
+| `sub_0045a170+1ba8` | ecx[16:31] | use | through | the call of map_tile at sub_0045a170+1b82 | 24 | 1 | convention |
+| `sub_0045a170+1bdf` | edx[16:31] | use | merge | map_tile+0 | 24 | 1 | merge |
+| `sub_0045a170+1be5` | ecx[16:31] | use | through | the call of map_tile at sub_0045a170+1bb5 | 24 | 1 | convention |
+| `sub_0045c750+5a` | dh edx[16:31] | push | merge | sub_005e4ef0+10 | 108 | 3 | merge |
+| `sub_0045c750+1093` | edx[16:31] | use | through | the call of a pointer at sub_0045c750+1053 | 816 | 2 | convention |
+| `sub_0045c750+10cc` | ecx[16:31] | use | through | the call of map_tile at sub_0045c750+10a6 | 816 | 2 | convention |
+| `sub_0045c750+124e` | edx[16:31] | use | through | the call of a pointer at sub_0045c750+120e | 2,473 | 2 | convention |
+| `sub_0045c750+127a` | edx[16:31] | use | merge | map_tile+0 | 2,473 | 2 | merge |
+| `sub_0045c750+1283` | ecx[16:31] | use | through | the call of map_tile at sub_0045c750+1261 | 2,473 | 2 | convention |
+| `sub_00461470+b3` | ch ecx[16:31] | push | merge | sub_005e4ef0+2 | 122 | 3 | merge |
+| `sub_00464270+119` | dh edx[16:31] | push | merge | sub_005e4ef0+10 | 42 | 2 | merge |
+| `sub_00464270+5f5` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00464270+5ac | 160 | 1 | convention |
+| `sub_00467130+22b` | edx[16:31] | use | through | the call of sub_005b3030 at sub_00467130+1f6 | 741 | 5 | convention |
+| `sub_00467130+3d2` | ecx[16:31] | use | through | the call of sub_005b2b20 at sub_00467130+373 | 42 | 3 | convention |
+| `sub_0049b030+0` | ch ecx[16:31] | push | left | host code, the call of GetCommandLineA at sub_0058aad0+5f | 7 | 7 | pushed |
+| `sub_004a7280+1ae` | edx | push | left | _allmul+14 | 586 | 2 | pushed |
+| `sub_004a7280+1b5` | edx | use | left | _alldiv+55 | 586 | 2 | result |
+| `sub_004a7280+1f8` | edx | use | left | _allmul+14 | 304 | 2 | result |
+| `sub_004a7280+261` | edx | push | left | _allmul+14 | 156 | 2 | pushed |
+| `sub_004a7280+268` | edx | use | left | _alldiv+55 | 156 | 2 | result |
+| `sub_004a7280+283` | edx | push | left | _allmul+14 | 156 | 2 | pushed |
+| `sub_004a7280+28c` | edx | use | left | _alldiv+55 | 156 | 2 | result |
+| `sub_004a7280+339` | edx | push | left | _allmul+14 | 1,506 | 1 | pushed |
+| `sub_004a7280+340` | edx | use | left | _alldiv+55 | 1,506 | 1 | result |
+| `sub_004a7280+383` | edx | use | left | _allmul+14 | 1,145 | 1 | result |
+| `sub_004a7280+3f1` | edx | push | left | _allmul+14 | 766 | 1 | pushed |
+| `sub_004a7280+400` | edx | use | left | _alldiv+55 | 766 | 1 | result |
+| `sub_004a7280+41a` | edx | push | left | _allmul+14 | 766 | 1 | pushed |
+| `sub_004a7280+423` | edx | use | left | _alldiv+55 | 766 | 1 | result |
+| `sub_004acd70+0` | ecx | push | through | the call of sub_004b0ab0 at sub_004b5290+778; the call of sub_004b0ab0 at sub_004b5ca0+4f | 12 | 3 | pushed |
+| `sub_004acd70+1` | ecx | use | through | the call of sub_004b0ab0 at sub_004b5290+778; the call of sub_004b0ab0 at sub_004b5ca0+4f | 12 | 3 | convention |
+| `sub_004acd70+4` | ecx | use | through | the call of sub_004b0ab0 at sub_004b5290+778; the call of sub_004b0ab0 at sub_004b5ca0+4f | 12 | 3 | convention |
+| `sub_004acd70+12` | ecx | use | through | the call of sub_004b0ab0 at sub_004b5290+778; the call of sub_004b0ab0 at sub_004b5ca0+4f | 8 | 2 | convention |
+| `sub_004acd70+42` | ecx | use | through | the call of sub_004b0ab0 at sub_004b5ca0+4f | 4 | 2 | convention |
+| `sub_004acdf0+50` | edx[16:31] | use | merge | sub_004c1f80+21 | 12 | 2 | merge |
+| `sub_004acdf0+50` | edx[16:31] | use | through | the call of sub_004c1f80 at sub_004acdf0+34 | 12 | 3 | convention |
+| `sub_004acdf0+56` | ecx[16:31] | use | merge | sub_004c1f80+1e | 12 | 2 | merge |
+| `sub_004acdf0+56` | ecx[16:31] | use | through | the call of sub_004c1f80 at sub_004acdf0+34 | 12 | 3 | convention |
+| `sub_004addc0+5` | dh edx[16:31] | use | left | host code, the call of a pointer at jgl!sub_1003c600+51 | 2 | 1 | result |
+| `sub_004addc0+5` | dh edx[16:31] | use | through | the call of a pointer at sub_005eaa30+5; the call of a pointer at sub_005eab30+2; the call of a pointer at sub_005eedb0+b0 | 3 | 1 | convention |
+| `sub_004ade30+c9` | dh edx[16:31] | use | merge | sub_0055e730+5e | 234,606 | 7 | merge |
+| `sub_004ae2a0+398` | ecx[16:31] | use | merge | sub_0058b5d0+1bf | 4 | 1 | merge |
+| `sub_004b05d0+5` | ecx | use | through | the call of sub_004b0540 at sub_004ba230+44e | 7 | 2 | convention |
+| `sub_004b1190+b` | ecx | use | through | the call of sub_004b0540 at sub_004ba230+44e | 7 | 2 | convention |
+| `sub_004b1190+23` | ecx | use | through | the call of sub_004b0540 at sub_004ba230+44e | 7 | 2 | convention |
+| `sub_004b1190+39` | ecx | use | through | the call of sub_004b0540 at sub_004ba230+44e | 7 | 2 | convention |
+| `sub_004b1190+10e` | ch ecx[16:31] | use | merge | sub_004acb50+28 | 17,518 | 3 | merge |
+| `sub_004b2f80+13d` | ecx[16:31] | use | through | the call of a pointer at sub_004b2f80+109; the call of a pointer at sub_005eaa30+5; the call of a pointer at sub_005eab30+2 | 6 | 2 | convention |
+| `sub_004b4970+20` | ecx | use | left | _chkstk+28 | 413 | 3 | convention |
+| `sub_004b5290+23` | ecx | use | left | _chkstk+28 | 100 | 3 | convention |
+| `sub_004b5290+237` | edx | use | through | the call of sub_004b0ab0 at sub_004b5290+232 | 90 | 2 | convention |
+| `sub_004b5290+77d` | edx | use | through | the call of sub_004b0ab0 at sub_004b5290+778 | 6 | 1 | convention |
+| `sub_004b5ca0+56` | edx | use | through | the call of sub_004b0ab0 at sub_004b5ca0+4f | 6 | 2 | convention |
+| `sub_004b8740+22` | ecx | use | left | _chkstk+28 | 6 | 1 | convention |
+| `sub_004b8ba0+30` | edx | use | through | the call of sub_004b0ab0 at sub_004b8ba0+27 | 149 | 3 | convention |
+| `sub_004b9270+22` | ecx | use | left | _chkstk+28 | 255 | 2 | convention |
+| `sub_004b9270+462` | ch ecx[16:31] | use | merge | sub_004afab0+4de; sub_004afab0+4f6; sub_0055a0e0+2b | 17 | 2 | merge |
+| `sub_004b9270+510` | ecx[16:31] | use | merge | sub_004e69f0+fb | 3 | 1 | merge |
+| `sub_004bdde0+ac` | edx[16:31] | use | merge | map_tile+0 | 21,848 | 5 | merge |
+| `sub_004bdde0+b2` | ecx[16:31] | use | through | the call of map_tile at sub_004bdde0+96 | 21,848 | 5 | convention |
+| `sub_004be440+15e` | edx[16:31] | use | merge | sub_00437870+0 | 2 | 1 | merge |
+| `sub_004c3780+55` | ecx[16:31] | use | merge | sub_0056d2c0+49 | 791 | 7 | merge |
+| `sub_004c4ac0+3e` | edx[16:31] | use | through | the call of sub_0047b530 at sub_004c4ac0+5 | 1,746 | 7 | convention |
+| `sub_004c4ef0+30b` | ecx[16:31] | use | through | the call of map_wrap_y at sub_004c4ef0+2ab | 102,702 | 7 | convention |
+| `sub_004d4b10+195` | ch ecx[16:31] | push | merge | text_reader_open+bb | 1 | 1 | merge |
+| `sub_004d9c80+23` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
+| `sub_004d9c80+31c` | ecx[16:31] | use | merge | sub_004e69f0+fb | 1 | 1 | merge |
+| `sub_004dd800+2a8` | edx[16:31] | use | merge | sub_0056d2c0+3f | 12 | 1 | merge |
+| `sub_004dd800+40e` | ecx[16:31] | use | merge | sub_005e6e50+120; sub_005e6e50+144; sub_005e6e50+d6 ... | 12 | 1 | merge |
+| `sub_004e0130+21` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
+| `sub_004e3e90+71` | ecx[16:31] | use | through | the call of map_in_bounds at sub_004e3e90+54 | 1,709,655 | 7 | convention |
+| `sub_004e48d0+240` | edx[16:31] | use | through | the call of a pointer at sub_004e48d0+222 | 1 | 1 | convention |
+| `sub_004e48d0+246` | ecx[16:31] | use | through | the call of a pointer at sub_004e48d0+222 | 1 | 1 | convention |
+| `sub_004ee590+8a` | ecx[16:31] | use | through | the call of map_in_bounds at sub_004ee590+6c | 1 | 1 | convention |
+| `sub_004efb70+102` | edx[16:31] | use | merge | sub_0056d2c0+3f | 13,516 | 7 | merge |
+| `sub_004f0010+b7` | edx | push | left | _allmul+14 | 28,142 | 4 | pushed |
+| `sub_004f0010+be` | edx | use | left | _alldiv+55 | 28,142 | 4 | result |
+| `sub_004f5550+0` | ecx | push | left | host code, the call of PeekMessageA at jgl!sub_1003d450+10; host code, the call of a pointer at sub_00535d80+7c | 11 | 3 | pushed |
+| `sub_0054ca10+0` | ecx | push | left | host code, the call of GetLastError at _access+f | 7 | 7 | pushed |
+| `sub_0054ca70+0` | ecx | push | left | host code, the call of GetLastError at _access+f | 7 | 7 | pushed |
+| `sub_0054f370+0` | ecx | push | left | host code, the call of a pointer at sub_005fa6e0+49 | 8 | 7 | pushed |
+| `sub_0055a560+1ac` | edx[16:31] | use | through | the call of sub_00539030 at sub_0055a560+c9 | 16 | 6 | convention |
+| `sub_0055b540+111` | ecx[16:31] | use | merge | sub_005e4ef0+2 | 175 | 1 | merge |
+| `sub_0055c890+0` | ecx | use | through | the call of sub_0055d750 at sub_00569e80+68 | 861 | 7 | convention |
+| `sub_0055d310+4` | ecx | use | through | the call of sub_0055d6f0 at sub_005604b0+cf0 | 10 | 3 | convention |
+| `sub_0055efa0+245` | ecx[16:31] | use | through | the call of sub_0049fc50 at sub_0055efa0+d | 12,275 | 5 | convention |
+| `sub_0055efa0+28b` | edx[16:31] | use | through | the call of sub_0049fc50 at sub_0055efa0+d | 17,681 | 5 | convention |
+| `sub_0055efa0+337` | edx[16:31] | use | through | the call of sub_0049fc50 at sub_0055efa0+d | 81 | 5 | convention |
+| `sub_0055efa0+379` | ecx[16:31] | use | through | the call of sub_0049fc50 at sub_0055efa0+d | 78 | 5 | convention |
+| `sub_0055efa0+48e` | ecx[16:31] | use | through | the call of sub_0049fc50 at sub_0055efa0+d | 39,595 | 5 | convention |
+| `sub_005604b0+22` | ecx | use | left | _chkstk+28 | 56 | 3 | convention |
+| `sub_005625d0+21` | ecx | use | left | _chkstk+28 | 6 | 3 | convention |
+| `sub_00567a90+10` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 415 | 1 | convention |
+| `sub_00567a90+1c` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 415 | 1 | convention |
+| `sub_00567a90+27` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 415 | 1 | convention |
+| `sub_00567a90+32` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 415 | 1 | convention |
+| `sub_00567a90+40` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 415 | 1 | convention |
+| `sub_00567a90+60` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 705 | 1 | convention |
+| `sub_00567a90+6c` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 705 | 1 | convention |
+| `sub_00567a90+77` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 705 | 1 | convention |
+| `sub_00567a90+98` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 50 | 1 | convention |
+| `sub_00567a90+c1` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 4,160 | 1 | convention |
+| `sub_00567a90+cf` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 4,160 | 1 | convention |
+| `sub_00567a90+d9` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 4,160 | 1 | convention |
+| `sub_00567a90+e5` | ecx | use | through | the call of sub_00567a90 at sub_00567c80+65a | 130 | 1 | convention |
+| `sub_0056d7a0+14` | ecx[16:31] | use | through | the call of a pointer at sub_005d9e90+9 | 4,044,291 | 2 | convention |
+| `sub_0056d7d0+0` | ecx | push | through | the call of a pointer at sub_005beb60+4e; the call of a pointer at sub_005eaa30+5; the call of a pointer at sub_005eab30+2 | 186 | 2 | pushed |
+| `sub_005784c0+133` | dh edx[16:31] | use | merge | jgl!sub_100026c0+3 | 15 | 7 | merge |
+| `sub_00578780+ba` | dh edx[16:31] | use | merge | jgl!sub_100026c0+3 | 2 | 1 | merge |
+| `sub_00578a00+5a` | edx[16:31] | use | left | host code, the call of a pointer at sub_0056e420+16e | 1 | 1 | result |
+| `sub_00578a00+5a` | edx[16:31] | use | merge | jgl!sub_10001b40+14; sub_0056d2c0+3f | 84,011 | 7 | merge |
+| `sub_00578a00+5a` | edx[16:31] | use | through | the call of a pointer at sub_00579e20+52; the call of a pointer at sub_005d3030+41; the call of a pointer at sub_005ea940+2 | 18 | 7 | convention |
+| `sub_00579e20+41` | edx[16:31] | use | merge | sub_00539da0+56; sub_00578c30+237 | 43,738 | 7 | merge |
+| `sub_00579e20+41` | edx[16:31] | use | through | the call of a pointer at sub_00579e20+52 | 54,646 | 7 | convention |
+| `sub_0057d980+13a` | edx[16:31] | use | merge | map_tile+0; sub_005da060+48; sub_005dc300+0 | 124 | 2 | merge |
+| `sub_0057d980+1d6` | edx[16:31] | use | merge | sub_005da060+48; sub_005dc300+0 | 17 | 2 | merge |
+| `sub_0057d980+251` | edx[16:31] | use | merge | map_tile+0 | 557,279 | 7 | merge |
+| `sub_0057e320+50` | edx[16:31] | use | merge | sub_0057d980+4da | 12 | 1 | merge |
+| `sub_0057e320+50` | edx[16:31] | use | through | the call of sub_004bb230 at sub_00435520+1de; the call of sub_004bb230 at sub_00435520+583 | 2 | 1 | convention |
+| `sub_00583e10+28` | ecx | use | left | _chkstk+28 | 3 | 1 | convention |
+| `sub_0059b030+29` | ecx | use | left | _chkstk+28 | 6 | 6 | convention |
+| `sub_005a9390+23` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
+| `sub_005b4dc0+10a` | ecx[16:31] | use | merge | sub_005631b0+59 | 2 | 1 | merge |
+| `sub_005b5790+21` | ecx | use | left | _chkstk+28 | 8,390 | 3 | convention |
+| `sub_005b8b50+21a` | edx[16:31] | use | merge | sub_0056d2c0+3f | 6 | 1 | merge |
+| `sub_005b8fc0+143` | ecx[16:31] | use | through | the call of map_in_bounds at sub_005b8fc0+126 | 529 | 3 | convention |
+| `sub_005b8fc0+1a3` | ecx[16:31] | use | merge | sub_0056d2c0+49 | 529 | 3 | merge |
+| `sub_005bbbc0+632` | ecx[16:31] | use | merge | sub_0055a020+2b | 25 | 3 | merge |
+| `sub_005c0e20+260` | ecx[16:31] | use | merge | sub_0052c850+142 | 1 | 1 | merge |
+| `sub_005c5160+1af` | ecx[16:31] | use | through | the call of map_in_bounds at sub_005c5160+184 | 47 | 1 | convention |
+| `sub_005c6290+20` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
+| `sub_005ccbb0+a2` | ecx[16:31] | use | merge | sub_005eaa30+12 | 294,828 | 2 | merge |
+| `sub_005ccbb0+24c` | ecx[16:31] | use | merge | sub_005c5160+2b1; sub_005e6e50+52; sub_005e6e50+6e ... | 272,369 | 2 | merge |
+| `sub_005ccbb0+24c` | ecx[16:31] | use | through | the call of a pointer at sub_005ccbb0+82; the call of a pointer at sub_005ccbb0+b8; the call of a pointer at sub_005eaa30+5 ... | 75,675 | 2 | convention |
+| `sub_005d7180+44` | ecx[16:31] | use | through | the call of a pointer at sub_005d7180+1d; the call of a pointer at sub_005ea880+7 | 165,546 | 3 | convention |
+| `sub_005d8520+163` | ecx[16:31] | use | merge | sub_005e6e50+52; sub_005e6e50+6e; sub_005e6e50+8a ... | 1,443 | 1 | merge |
+| `sub_005d9ba0+103` | dh edx[16:31] | push | merge | dataio_read+4a | 45,600 | 6 | merge |
+| `sub_005eb580+21f` | dh edx[16:31] | push | left | host code, the call of DispatchMessageA at jgl!sub_1003d5a0+2e | 1 | 1 | pushed |
+| `sub_005eceb0+d` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
+| `sub_005edb70+c` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
+| `sub_005eddb0+195` | edx[16:31] | push | through | the call of a pointer at sub_005eddb0+17c | 163 | 1 | pushed |
+| `sub_005ee470+ff` | ecx[16:31] | use | merge | sub_005ea7c0+12 | 3,304 | 1 | merge |
+| `sub_005ee470+ff` | ecx[16:31] | use | through | the call of a pointer at sub_005ea7c0+5; the call of a pointer at sub_005eab30+2; the call of a pointer at sub_005ee470+21b ... | 1,812 | 1 | convention |
+| `sub_005ee470+238` | ecx[16:31] | use | merge | sub_005ea7c0+12 | 3,606 | 1 | merge |
+| `sub_005ee470+238` | ecx[16:31] | use | through | the call of a pointer at sub_005ea7c0+5; the call of a pointer at sub_005eab30+2; the call of a pointer at sub_005ee470+21b | 1,548 | 1 | convention |
+| `sub_005ee470+406` | edx[16:31] | use | through | the call of a pointer at sub_005ee470+3cf; the call of a pointer at sub_005ee470+3dc | 688 | 1 | convention |
+| `sub_005f07d0+3f` | ecx[16:31] | use | merge | operator_new+c | 1 | 1 | merge |
+| `sub_005f1480+d` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
+| `sub_005f6370+74` | edx[16:31] | use | through | the call of a pointer at sub_005eab30+2; the call of a pointer at sub_005f6370+30; the call of a pointer at sub_005f6370+3f ... | 4,488 | 7 | convention |
+| `sub_005f7870+b` | ecx | use | through | the call of sub_005f7850 at sub_005f7870+6 | 2,499 | 7 | convention |
+| `sub_005fbad0+50` | dh edx[16:31] | push | left | host code, the call of a pointer at sub_005f9e90+f | 12,469 | 7 | pushed |
+| `sub_005ff610+56` | edx | use | through | the call of sub_005fe8a0 at sub_005ff610+d5 | 1 | 1 | convention |
+| `sub_005ff610+66` | edx | use | through | the call of sub_005fe8a0 at sub_005ff610+d5 | 1 | 1 | convention |
+| `sub_005ff610+7d` | edx | use | through | the call of sub_005fe8a0 at sub_005ff610+d5 | 1 | 1 | convention |
+| `sub_005ff610+eb` | edx | use | through | the call of sub_005fe8a0 at sub_005ff610+d5 | 85 | 1 | convention |
+| `sub_005ff610+10b` | edx | use | through | the call of sub_005fe8a0 at sub_005ff610+d5 | 85 | 1 | convention |
+| `sub_005ff610+118` | edx | use | through | the call of sub_005fe8a0 at sub_005ff610+d5 | 84 | 1 | convention |
+| `sub_005ff750+31` | edx | use | through | the call of sub_005fe8a0 at sub_005ff750+9e | 938 | 1 | convention |
+| `sub_005ff750+48` | edx | use | through | the call of sub_005fe8a0 at sub_005ff750+9e | 938 | 1 | convention |
+| `sub_005ff750+b4` | edx | use | through | the call of sub_005fe8a0 at sub_005ff750+9e | 2,189 | 1 | convention |
+| `sub_005ff750+d4` | edx | use | through | the call of sub_005fe8a0 at sub_005ff750+9e | 2,189 | 1 | convention |
+| `sub_005ff9e0+a2` | edx | use | through | the call of sub_005fe8a0 at sub_005ff9e0+92 | 248 | 1 | convention |
+| `sub_005ff9e0+b7` | edx | use | through | the call of sub_005fe8a0 at sub_005ff9e0+92 | 248 | 1 | convention |
+| `sub_005ffbb0+21` | edx | use | through | the call of sub_005fe8a0 at sub_005ffbb0+e | 26 | 2 | convention |
+| `sub_005ffbb0+25` | edx | use | through | the call of sub_005fe8a0 at sub_005ffbb0+e | 26 | 2 | convention |
+| `sub_005ffbb0+2e` | edx | use | through | the call of sub_005fe8a0 at sub_005ffbb0+e | 26 | 2 | convention |
+| `sub_005ffbb0+31` | edx | use | through | the call of sub_005fe8a0 at sub_005ffbb0+e | 26 | 2 | convention |
+| `sub_005ffbb0+34` | edx | use | through | the call of sub_005fe8a0 at sub_005ffbb0+e | 26 | 2 | convention |
+| `sub_005ffbb0+37` | edx | use | through | the call of sub_005fe8a0 at sub_005ffbb0+e | 26 | 2 | convention |
+| `sub_005ffc50+13a` | edx | use | through | the call of sub_005fe8a0 at sub_005ffc50+124 | 12 | 2 | convention |
+| `flc_open+440` | ecx[16:31] | push | merge | flc_load+161; flc_load+d8 | 1,250 | 7 | merge |
+| `flc_open+441` | edx[16:31] | push | merge | flc_load+168; flc_load+26 | 1,250 | 7 | merge |
+| `sub_00610df0+21` | ecx | use | left | _chkstk+28 | 27 | 7 | convention |
+| `sub_00619c10+63` | ecx | use | through | the call of sub_00619bf0 at sub_00619c10+5e | 3,328 | 7 | convention |
+| `sub_00619c10+66` | edx | use | through | the call of sub_00619bf0 at sub_00619c10+5e | 3,328 | 7 | convention |
+| `sub_00623cd0+c` | ecx | use | left | _chkstk+28 | 88 | 7 | convention |
+| `sub_006250f0+15` | ecx | use | left | _chkstk+28 | 7 | 5 | convention |
+| `sub_00629ee0+22` | ecx | use | left | _chkstk+28 | 11 | 7 | convention |
+| `sub_0062ce00+0` | ecx | push | left | host code, the call of SetFileAttributesA at _chmod+21 | 7 | 7 | reserved |
+| `sub_0062e080+0` | ecx | push | left | host code, the call of Sleep at sub_0062d210+13c; host code, the call of Sleep at sub_0062d210+99 | 14 | 7 | reserved |
+| `sub_0062e080+f` | ecx | use | left | host code, the call of Sleep at sub_0062d210+13c; host code, the call of Sleep at sub_0062d210+99 | 14 | 7 | result |
+| `sub_00642010+3` | ecx | push | left | host code, the call of SetFileAttributesA at _chmod+21 | 7 | 7 | pushed |
+| `sub_006420a0+56` | ecx | use | left | sub_00642010+d | 7 | 7 | result |
+| `sub_00642170+4c` | ecx | use | left | sub_00642010+d | 14 | 7 | result |
+| `_chkstk+0` | ecx | push | left | host code, the call of HeapCreate at _heap_init+11; host code, the call of LCMapStringW at __crtLCMapStringA+14d; host code, the call of MultiByteToWideChar at __crtGetStringTypeA+c5 ... | 62 | 7 | pushed |
+| `_chkstk+0` | ecx | push | through | the call of sub_005b0b00 at sub_0054f5d0+53a | 6 | 6 | pushed |
+| `_strupr+3` | ch ecx[16:31] | push | through | the call of _strupr at sub_004cb810+1d7 | 126 | 7 | pushed |
+| `_strupr+4` | ch ecx[16:31] | push | through | the call of _strupr at sub_004cb810+1d7 | 126 | 7 | pushed |
+| `__inittime+25` | edx | use | left | _allmul+2e | 7 | 7 | result |
+| `_output+5ce` | edx | use | left | _aulldiv+1e | 635 | 7 | result |
+| `__crtGetEnvironmentStringsA+0` | ecx | push | left | host code, the call of GetCommandLineA at WinMainCRTStartup+86 | 7 | 7 | pushed |
+| `__crtGetEnvironmentStringsA+1` | ecx | push | left | host code, the call of GetCommandLineA at WinMainCRTStartup+86 | 7 | 7 | pushed |
+| `_control87+3` | ecx | push | left | host code, the call of a pointer at _ms_p5_mp_test_fdiv+21 | 7 | 7 | pushed |
+| `jgl!sub_1004d8a0+3` | ecx | push | through | the call of jgl!sub_10001260 at jgl!sub_10001250+0; the call of jgl!sub_1003b080 at jgl!sub_1003b070+0; the call of jgl!sub_1003b120 at jgl!sub_1003b110+0 ... | 28 | 7 | pushed |
+| `jgl!operator_new+3` | ecx | push | left | host code, the call of GetProcAddress at sub_006343d0+20 | 7 | 7 | pushed |
+| `jgl!_malloc+3` | ecx | push | through | the call of a pointer at jgl!sub_1000aa60+b; the call of jgl!sub_1003d350 at jgl!sub_1003d220+2 | 280,280 | 7 | pushed |
+| `jgl!__malloc_dbg+3` | ecx | push | left | host code, the call of FreeEnvironmentStringsW at jgl!sub_10058190+150; host code, the call of SetHandleCount at jgl!sub_10057760+31a | 14 | 7 | pushed |
+| `jgl!sub_1004ec70+1a8` | ch ecx[16:31] | push | merge | jgl!sub_1004f1f0+14 | 966,310 | 7 | merge |
+| `jgl!FID_conflict:AtlIsValidAddress+3` | ecx | push | left | host code, the call of EnterCriticalSection at jgl!sub_10051340+8d | 28 | 7 | pushed |
+| `jgl!FID_conflict:AtlIsValidAddress+3` | ecx | push | through | the call of a pointer at jgl!sub_1004ec70+60 | 966,310 | 7 | pushed |
+| `jgl!entry+3` | ecx | push | left | host code, the call of OutputDebugStringA at WinMain+370 | 7 | 7 | pushed |
+| `jgl!sub_10051340+3` | ecx | push | left | host code, the call of CreatePalette at jgl!sub_1003d220+e1; host code, the call of EnterCriticalSection at jgl!sub_10051340+8d; host code, the call of SetHandleCount at jgl!sub_10057760+31a | 42 | 7 | pushed |
+| `jgl!sub_10051340+3` | ecx | push | through | the call of jgl!sub_10001260 at jgl!sub_10001250+0; the call of jgl!sub_1003b080 at jgl!sub_1003b070+0; the call of jgl!sub_1003b120 at jgl!sub_1003b110+0 ... | 28 | 7 | pushed |
+| `jgl!sub_1005bc00+0` | ecx | push | left | host code, the call of HeapCreate at jgl!sub_10056be0+14; host code, the call of MultiByteToWideChar at jgl!sub_1005da60+ef; host code, the call of MultiByteToWideChar at jgl!sub_100606b0+105 | 28 | 7 | pushed |
 
 ### Static candidates
 
-3177 reads in 688 functions of the exe (frame.py), 249 of them confirmed by the runs (**bold**), of the runs' 343 readers in the exe; `*` marks a slot at or above an address the function takes. Each is the reading instruction and its offset. 118 functions whose stack depths frame.py cannot follow are left out.
+3177 reads in 688 functions of the exe (frame.py), 247 of them confirmed by the runs (**bold**), of the runs' 322 readers in the exe; `*` marks a slot at or above an address the function takes. Each is the reading instruction and its offset. 118 functions whose stack depths frame.py cannot follow are left out.
 
 - sub_00403d10 (00403d10): **00403de2 -4**, **00403de6 -8**, **00403dfc -12**, **00403f5e -12**, **00403f62 -8**, **00403f78 -4**, **004040de -12**, **004040e2 -8**, **004040f8 -4**, **0040425e -12**, **00404262 -8**, **00404278 -4**
 - sub_00405d40 (00405d40): **00405d58 -17**, **00405d85 -17**
@@ -2518,7 +2952,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - _CxxThrowException (0064aa07): 0064aa2c* -20, 0064aa2f* -32, 0064aa32* -36, 0064aa3c* -36
 - realloc (0064b4fa): 0064b6f6 -48, 0064b6f9 -60, 0064b73a -48, 0064b73d -60, 0064b74b -40, 0064b781 -48, 0064b784 -60
 - qsort (0064baaf): **0064bad1* -8**
-- _findfirst (0064c0df): 0064c143* -324, 0064c155* -324, **0064c18a* -292**
+- _findfirst (0064c0df): 0064c143* -324, 0064c155* -324, 0064c18a* -292
 - _findnext (0064c1ac): 0064c20c* -324, 0064c21e* -324, 0064c253* -292
 - __timet_from_ft (0064c294): 0064c2c9* -16, 0064c2d0* -18, 0064c2d5* -20, 0064c2da* -22, 0064c2df* -26, 0064c2e4* -28
 - strtoxl (0064c702): **0064c709 -12**
@@ -2537,7 +2971,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - _output (0064f8f6): **0064f91b -20**
 - _fltin2 (006505a8): 00650611* -8, 00650617* -16
 - _input (00650627): **00650630* -25**, 0065080d -472, 00650968* -16, 0065096b* -16, 00650972* -32, 006509cd* -16, 006509d0* -16, 00650a0f* -16, 00650a12* -16, 00650a19* -32, 00650a37* -18, 00650a4e* -17, 00650a52* -48, 00650bbb* -57, 00650c2c* -64, 00650c38* -48, 00650c3f* -24, 00650c7a* -28, 00650c90* -18, 00650c96* -26, 00650e2a* -32, 00650e31* -44, 00650e34* -40, 00650e37* -36, 00650e3d* -16
-- _ioinit (00651310): **00651374* -26**, 0065137f* -24
+- _ioinit (00651310): 00651374* -26, 0065137f* -24
 - _write_lk (0065163c): 0065170d* -16, 00651772* -16
 - _read_lk (00651fba): **00651fc0* -12**, 00652079* -16, 00652118* -16, 00652127* -5, 0065213f* -5, 00652159* -5
 - _except1 (006524c8): 006524e7* -36
@@ -2551,3 +2985,536 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - ___mtold12 (006559d7): 00655a25* -16, 00655a29* -12
 - I10_OUTPUT (00655a9e): 00655bbc* -20
 - ___multtenpow12 (00655f51): 00655fb0* -14
+
+### ecx and edx that callers read (registers.py)
+
+The instructions that read, in the end, the ecx or edx that a function leaves its callers, known reads only. Classes: 214 merge, 149 convention, 44 pushed, 22 result, 14 reserved, 6 cpuid, 2 independent, 2 unreachable.
+
+| reader | parts | how | left by | class |
+|---|---|---|---|---|
+| `sub_004076b0+88` | edx | use | sub_00407070 | convention |
+| `sub_004076b0+a0` | edx | use | sub_00407070 | convention |
+| `sub_004076b0+ef` | edx | use | sub_00407070 | convention |
+| `sub_004076b0+134` | edx | use | sub_00407070 | convention |
+| `sub_004117d0+5d4` | edx | use | sub_00407070 | convention |
+| `sub_004117d0+6d8` | edx | use | sub_00407070 | convention |
+| `sub_004117d0+9cb` | edx | use | sub_00407070 | convention |
+| `sub_00412c20+286` | ecx[16:31] | push | random_step | reserved |
+| `sub_00412c20+333` | ecx[16:31] | push | random_step | reserved |
+| `sub_00412c20+3de` | ecx[16:31] | push | random_step | reserved |
+| `sub_00412c20+477` | ecx[16:31] | push | random_step | reserved |
+| `sub_00412c20+4d2` | ecx[16:31] | push | random_step | reserved |
+| `sub_00412c20+56b` | ecx[16:31] | push | random_step | reserved |
+| `sub_00412c20+618` | ecx[16:31] | push | random_step | reserved |
+| `sub_00412c20+6af` | ecx[16:31] | push | random_step | reserved |
+| `sub_00412c20+743` | ecx[16:31] | push | random_step | reserved |
+| `sub_00415cf0+b6` | edx | use | sub_00407070 | convention |
+| `sub_004205b0+172` | ecx[16:31] | merge | clamp_int, sub_004bf660 | merge |
+| `sub_00422440+21` | ecx | use | _chkstk | convention |
+| `sub_00422b90+22` | ecx | use | _chkstk | convention |
+| `sub_0042c8a0+16a` | ch ecx[16:31] | merge | sub_0055dd50 | merge |
+| `sub_0042c8a0+1ba` | ch ecx[16:31] | merge | sub_0055d0b0 | merge |
+| `sub_00433ee0+107` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_00435520+268` | edx[16:31] | merge | map_wrap_y | merge |
+| `sub_00436fe0+14a` | ch ecx[16:31] | merge | sub_004c1d50 | merge |
+| `sub_004371d0+289` | edx[16:31] | merge | map_in_bounds, map_wrap_x, map_wrap_y ... | merge |
+| `tile_at+14` | ecx[16:31] | merge | is_multiplayer, is_single_player, map_in_bounds ... | merge |
+| `sub_004389a0+77` | edx[16:31] | merge | sub_005df900 | merge |
+| `sub_00439510+7a` | edx[16:31] | merge | _ftol, random_int, sub_00439410 ... | merge |
+| `sub_00439a10+7f4` | ecx[16:31] | merge | is_multiplayer, sub_0047b530 | merge |
+| `sub_0043e470+28b` | edx[16:31] | merge | sub_00501320 | merge |
+| `sub_0043e470+33f` | edx[16:31] | merge | sub_00501320 | merge |
+| `sub_00443f80+44d` | edx[16:31] | merge | map_in_bounds, map_wrap_x, map_wrap_y ... | merge |
+| `sub_00443f80+643` | edx[16:31] | merge | map_tile, sub_0056cd80, sub_005dbfb0 ... | merge |
+| `sub_00443f80+649` | ecx[16:31] | merge | sub_0056cd80 | merge |
+| `sub_00444b80+89` | edx[16:31] | merge | sub_00561480 | merge |
+| `sub_00445ea0+303` | dh edx[16:31] | merge | _ftol, random_int | merge |
+| `sub_00446840+b9c` | edx[16:31] | merge | _ftol, random_int, sub_00500f50 | merge |
+| `sub_00446840+134a` | dh edx[16:31] | merge | _callnewh, _chkstk, _ftol ... | merge |
+| `sub_00446840+1790` | ecx[16:31] | merge | is_multiplayer, sub_0047b530, sub_00561480 | merge |
+| `sub_004487f0+24a` | edx[16:31] | merge | map_tile, sub_0056cd80, sub_005dbfb0 ... | merge |
+| `sub_004487f0+250` | ecx[16:31] | merge | sub_0056cd80 | merge |
+| `sub_0044a380+cb` | edx[16:31] | merge | sub_0056d2c0 | merge |
+| `sub_0044b010+6b` | ecx[16:31] | merge | sub_005c1ad0 | merge |
+| `sub_0044b6b0+16d` | edx[16:31] | merge | map_in_bounds, sub_00426c80, sub_0056d630 ... | merge |
+| `sub_0044c8e0+146` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_0044ce50+58` | edx[16:31] | merge | map_in_bounds, sub_00426c80, sub_0056d630 ... | merge |
+| `sub_0044d980+257` | edx[16:31] | merge | map_in_bounds, sub_00426c80, sub_00539030 ... | merge |
+| `sub_0044d980+260` | ecx[16:31] | merge | map_in_bounds, sub_00426c80, sub_005a6060 ... | merge |
+| `sub_0044f040+108` | edx[16:31] | merge | map_tile, sub_004acb50, sub_004b1f90 ... | merge |
+| `sub_0044f040+10e` | ecx[16:31] | merge | sub_004acb50, sub_004b1f90, sub_00561440 ... | merge |
+| `sub_0044f760+c8` | edx[16:31] | merge | map_tile, sub_004acb50, sub_004b1f90 ... | merge |
+| `sub_0044f760+ce` | ecx[16:31] | merge | sub_004acb50, sub_004b1f90, sub_00561440 ... | merge |
+| `sub_0044fae0+1ac` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_004507b0+508` | edx[16:31] | merge | sub_004acb50, sub_004b1f90, sub_00561440 ... | merge |
+| `sub_004507b0+50e` | ecx[16:31] | merge | sub_004acb50, sub_004b1f90, sub_00561440 ... | merge |
+| `sub_00452510+130b` | edx[16:31] | merge | map_in_bounds, sub_00426c80, sub_00539030 ... | merge |
+| `sub_00452510+1314` | ecx[16:31] | merge | map_in_bounds, sub_00426c80, sub_005a6060 ... | merge |
+| `sub_00455140+1ee` | edx[16:31] | merge | sub_005bc8b0, sub_005e4ef0 | merge |
+| `sub_00456840+10e3` | edx[16:31] | merge | sub_00561480, sub_005c7320 | merge |
+| `sub_00456840+10ec` | ecx[16:31] | merge | sub_00561480, sub_005c7320 | merge |
+| `sub_004579e0+679` | edx[16:31] | merge | sub_00561480, sub_005c7320 | merge |
+| `sub_004579e0+682` | ecx[16:31] | merge | sub_00561480, sub_005c7320 | merge |
+| `sub_00458120+103` | edx[16:31] | merge | map_wrap_x, map_wrap_y, sub_0056d2c0 ... | merge |
+| `sub_00458120+10c` | ecx[16:31] | merge | sub_0056d2c0 | merge |
+| `sub_00458120+246` | edx[16:31] | merge | map_wrap_x, map_wrap_y, sub_0056d2c0 ... | merge |
+| `sub_00458120+24f` | ecx[16:31] | merge | sub_0056d2c0 | merge |
+| `sub_0045a170+179d` | edx[16:31] | merge | map_in_bounds, sub_00426c80 | merge |
+| `sub_0045a170+17a6` | ecx[16:31] | merge | map_in_bounds, sub_00426c80 | merge |
+| `sub_0045a170+17d3` | edx[16:31] | merge | map_tile | merge |
+| `sub_0045a170+17d9` | ecx[16:31] | merge | map_tile | merge |
+| `sub_0045a170+1810` | edx[16:31] | merge | map_tile | merge |
+| `sub_0045a170+1816` | ecx[16:31] | merge | map_tile | merge |
+| `sub_0045a170+1ba2` | edx[16:31] | merge | map_tile | merge |
+| `sub_0045a170+1ba8` | ecx[16:31] | merge | map_tile | merge |
+| `sub_0045a170+1bdf` | edx[16:31] | merge | map_tile | merge |
+| `sub_0045a170+1be5` | ecx[16:31] | merge | map_tile | merge |
+| `sub_0045c750+5a` | edx[16:31] | merge | sub_005bc8b0, sub_005e4ef0 | merge |
+| `sub_0045c750+10cc` | ecx[16:31] | merge | map_tile | merge |
+| `sub_0045c750+127a` | edx[16:31] | merge | map_tile | merge |
+| `sub_0045c750+1283` | ecx[16:31] | merge | map_tile | merge |
+| `sub_0045f630+551` | edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
+| `sub_00460620+1fc` | edx[16:31] | merge | __crtGetStringTypeA, __crtLCMapStringA, __doserrno ... | merge |
+| `sub_00461470+b3` | ecx[16:31] | merge | sub_005bc8b0, sub_005e4ef0 | merge |
+| `sub_00461c90+27b` | edx[16:31] | merge | clamp_int, debug_trace, is_multiplayer ... | merge |
+| `sub_00462670+536` | ecx[16:31] | merge | map_tile | merge |
+| `sub_00462670+9ee` | ecx[16:31] | merge | map_tile | merge |
+| `sub_00464270+119` | edx[16:31] | merge | sub_005bc8b0, sub_005e4ef0 | merge |
+| `sub_00464270+5f5` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_00467130+22b` | edx[16:31] | merge | sub_005b3030 | merge |
+| `sub_00467130+3d2` | ecx[16:31] | merge | sub_005b2b20 | merge |
+| `sub_004677e0+249` | edx[16:31] | merge | sub_005bc8b0, sub_005e4ef0 | merge |
+| `sub_00469b70+8` | ecx | use | _chkstk | convention |
+| `sub_00469b70+1ab` | ecx[16:31] | merge | sub_004dba70, sub_005b2820 | merge |
+| `sub_0046bf10+c4a` | dh edx[16:31] | merge | __crtGetStringTypeA, __crtLCMapStringA, __doserrno ... | merge |
+| `sub_0046cf40+23` | ecx | use | _chkstk | convention |
+| `sub_0046eb30+7a` | dh edx[16:31] | merge | __crtGetStringTypeA, __crtLCMapStringA, __doserrno ... | merge |
+| `sub_0046f020+28` | ecx | use | _chkstk | convention |
+| `sub_00472a90+12` | ecx | store | _chkstk | convention |
+| `sub_00476330+f` | ecx | use | _chkstk | convention |
+| `sub_00477740+28` | ecx | use | _chkstk | convention |
+| `sub_00478fe0+22` | ecx | use | _chkstk | convention |
+| `sub_00479370+23` | ecx | use | _chkstk | convention |
+| `sub_00483960+2c` | ecx | use | _chkstk | convention |
+| `sub_00485d30+23` | ecx | use | _chkstk | convention |
+| `sub_0048bdf0+21` | ecx | use | _chkstk | convention |
+| `sub_0048f7d0+2a` | ecx | use | _chkstk | convention |
+| `sub_00491db0+29` | ecx | use | _chkstk | convention |
+| `sub_0049fe20+ed` | edx[16:31] | merge | is_multiplayer, sub_0047b530, sub_004df700 ... | merge |
+| `sub_004a2650+185` | edx[16:31] | merge | sub_004e69f0 | merge |
+| `sub_004a2650+191` | ecx[16:31] | merge | sub_004e69f0 | merge |
+| `sub_004a3320+e5` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_004a7280+1ae` | edx | push | _allmul | pushed |
+| `sub_004a7280+1b5` | edx | use | _alldiv | result |
+| `sub_004a7280+1f8` | edx | use | _allmul | result |
+| `sub_004a7280+261` | edx | push | _allmul | pushed |
+| `sub_004a7280+268` | edx | store | _alldiv | result |
+| `sub_004a7280+283` | edx | push | _allmul | pushed |
+| `sub_004a7280+28c` | edx | use | _alldiv | result |
+| `sub_004a7280+339` | edx | push | _allmul | pushed |
+| `sub_004a7280+340` | edx | use | _alldiv | result |
+| `sub_004a7280+383` | edx | use | _allmul | result |
+| `sub_004a7280+3f1` | edx | push | _allmul | pushed |
+| `sub_004a7280+400` | edx | store | _alldiv | result |
+| `sub_004a7280+41a` | edx | push | _allmul | pushed |
+| `sub_004a7280+423` | edx | use | _alldiv | result |
+| `sub_004aaa70+20` | ecx | use | _chkstk | convention |
+| `sub_004acd70+0` | ecx | push | sub_004b0ab0 | pushed |
+| `sub_004acd70+1` | ecx | use | sub_004b0ab0 | convention |
+| `sub_004acd70+4` | ecx | use | sub_004b0ab0 | convention |
+| `sub_004acd70+12` | ecx | use | sub_004b0ab0 | convention |
+| `sub_004acd70+42` | ecx | use | sub_004b0ab0 | convention |
+| `sub_004acdf0+50` | edx[16:31] | merge | sub_004c1f80 | merge |
+| `sub_004acdf0+56` | ecx[16:31] | merge | sub_004c1f80 | merge |
+| `sub_004addc0+5` | dh edx[16:31] | merge | __crtGetStringTypeA, __crtLCMapStringA, __doserrno ... | merge |
+| `sub_004ade30+c9` | dh edx[16:31] | merge | sub_0055e730 | merge |
+| `sub_004ae2a0+398` | ecx[16:31] | merge | sub_0058b5d0 | merge |
+| `sub_004aecc0+5ce` | edx[16:31] | merge | sub_00578e90 | merge |
+| `sub_004aecc0+5d4` | ecx[16:31] | merge | sub_00578e90 | merge |
+| `sub_004af5d0+29` | ecx | use | _chkstk | convention |
+| `sub_004b05d0+5` | ecx | use | sub_004b0540 | convention |
+| `sub_004b1190+b` | ecx | store | sub_004b0540 | convention |
+| `sub_004b1190+23` | ecx | use | sub_004b0540 | convention |
+| `sub_004b1190+39` | ecx | use | sub_004b0540 | convention |
+| `sub_004b1190+10e` | ch ecx[16:31] | merge | sub_004acb50, sub_004accc0, sub_00561440 ... | merge |
+| `sub_004b2030+ca` | edx[16:31] | merge | sub_004e69f0 | merge |
+| `sub_004b2030+d6` | ecx[16:31] | merge | sub_004e69f0 | merge |
+| `sub_004b2030+120` | ecx[16:31] | merge | sub_004e69f0 | merge |
+| `sub_004b3700+21` | ecx | use | _chkstk | convention |
+| `sub_004b3c30+3e1` | edx[16:31] | merge | __crtGetStringTypeA, __crtLCMapStringA, __doserrno ... | merge |
+| `sub_004b3c30+3e7` | ecx[16:31] | merge | __crtLCMapStringA, _fsopen, _getstream ... | merge |
+| `sub_004b40d0+20` | ecx | use | _chkstk | convention |
+| `sub_004b4970+20` | ecx | use | _chkstk | convention |
+| `sub_004b5290+23` | ecx | use | _chkstk | convention |
+| `sub_004b5290+237` | edx | use | sub_004b0ab0 | convention |
+| `sub_004b5290+77d` | edx | use | sub_004b0ab0 | convention |
+| `sub_004b5ca0+56` | edx | use | sub_004b0ab0 | convention |
+| `sub_004b8740+22` | ecx | use | _chkstk | convention |
+| `sub_004b8ba0+30` | edx | use | sub_004b0ab0 | convention |
+| `sub_004b8ba0+38a` | ecx[16:31] | merge | sub_004e69f0 | merge |
+| `sub_004b8ba0+41c` | ecx[16:31] | merge | sub_004e69f0 | merge |
+| `sub_004b9270+22` | ecx | use | _chkstk | convention |
+| `sub_004b9270+2f1` | dh edx[16:31] | merge | sub_00437e30, sub_004acb50, sub_00538fe0 ... | merge |
+| `sub_004b9270+462` | ch ecx[16:31] | merge | sub_0041c0b0, sub_0049fc60, sub_004af5d0 ... | merge |
+| `sub_004b9270+510` | ecx[16:31] | merge | sub_004e69f0 | merge |
+| `sub_004b9e40+d` | dh edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
+| `sub_004bb950+29` | ecx | use | _chkstk | convention |
+| `sub_004bdde0+ac` | edx[16:31] | merge | map_tile | merge |
+| `sub_004bdde0+b2` | ecx[16:31] | merge | map_tile | merge |
+| `sub_004bdf10+13` | edx[16:31] | merge | debug_trace, sub_00604a20, sub_006051c0 ... | merge |
+| `sub_004be440+15e` | edx[16:31] | merge | __crtGetStringTypeA, __crtLCMapStringA, __doserrno ... | merge |
+| `sub_004be440+164` | ecx[16:31] | merge | sub_004030e0, sub_00406200 | merge |
+| `sub_004bed80+22` | ecx | use | _chkstk | convention |
+| `sub_004bf080+22` | ecx | use | _chkstk | convention |
+| `sub_004c002c+403` | edx[16:31] | merge | sub_00569bb0, sub_005f37f0, sub_005f38c0 | merge |
+| `sub_004c002c+409` | ecx[16:31] | merge | sub_00561440, sub_005da1a0 | merge |
+| `sub_004c002c+403` | edx[16:31] | merge | sub_00569bb0, sub_005f37f0, sub_005f38c0 | merge |
+| `sub_004c002c+409` | ecx[16:31] | merge | sub_00561440, sub_005da1a0 | merge |
+| `sub_004c1590+28` | ecx | use | _chkstk | convention |
+| `sub_004c18f0+21` | ecx | use | _chkstk | convention |
+| `sub_004c3780+55` | ecx[16:31] | merge | is_multiplayer, sub_0047b530, sub_0056d2c0 | merge |
+| `sub_004c4ac0+3e` | edx[16:31] | merge | is_multiplayer, sub_0047b530 | merge |
+| `sub_004c4ef0+30b` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_004ce910+1a0` | ecx[16:31] | merge | __crtLCMapStringA, _fsopen, _getstream ... | merge |
+| `sub_004d06b0+1a2` | ecx[16:31] | merge | __crtLCMapStringA, _fsopen, _getstream ... | merge |
+| `sub_004d2db0+1b1` | ecx[16:31] | merge | __crtLCMapStringA, _fsopen, _getstream ... | merge |
+| `sub_004d3e70+1b1` | ecx[16:31] | merge | __crtLCMapStringA, _fsopen, _getstream ... | merge |
+| `sub_004d4b10+195` | ecx[16:31] | merge | __crtLCMapStringA, _fsopen, _getstream ... | merge |
+| `sub_004d7f90+1f` | ecx | use | _chkstk | convention |
+| `sub_004d82b0+1f` | ecx | use | _chkstk | convention |
+| `sub_004d9c80+23` | ecx | use | _chkstk | convention |
+| `sub_004d9c80+31c` | ecx[16:31] | merge | sub_004e69f0 | merge |
+| `sub_004da440+28` | ecx | use | _chkstk | convention |
+| `sub_004da440+78` | ecx[16:31] | merge | sub_005bc8b0, sub_005e4ef0 | merge |
+| `sub_004dc5c0+23` | ecx | use | _chkstk | convention |
+| `sub_004dce90+28` | ecx | use | _chkstk | convention |
+| `sub_004dd800+2a8` | edx[16:31] | merge | map_wrap_y, sub_0056d2c0, sub_005d3850 ... | merge |
+| `sub_004dd800+40e` | ecx[16:31] | merge | sub_005e6e50 | merge |
+| `sub_004de8b0+22` | ecx | use | _chkstk | convention |
+| `sub_004ded80+20` | ecx | use | _chkstk | convention |
+| `sub_004dfe30+21` | ecx | use | _chkstk | convention |
+| `sub_004e0130+21` | ecx | store | _chkstk | convention |
+| `sub_004e3680+22` | ecx | use | _chkstk | convention |
+| `sub_004e3e90+71` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_004e6c30+2c` | ecx[16:31] | merge | sub_004e69f0 | merge |
+| `sub_004e6db0+4aa` | edx[16:31] | merge | is_multiplayer, sub_0047b530 | merge |
+| `sub_004e6db0+503` | edx[16:31] | merge | is_multiplayer, sub_0047b530 | merge |
+| `sub_004e8850+31` | ecx | use | _chkstk | convention |
+| `sub_004eb1d0+1da` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_004eb630+8d` | edx[16:31] | merge | sub_004e3c60 | merge |
+| `sub_004eb9c0+31` | ecx | store | _chkstk | convention |
+| `sub_004eb9c0+4df` | ecx[16:31] | merge | map_tile | merge |
+| `sub_004eb9c0+58b` | ecx[16:31] | merge | map_tile | merge |
+| `sub_004ec5a0+22` | ecx | use | _chkstk | convention |
+| `sub_004ecbd0+33` | ecx | store | _chkstk | convention |
+| `sub_004ee590+8a` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_004efb70+102` | edx[16:31] | merge | map_wrap_x, map_wrap_y, sub_0056d2c0 ... | merge |
+| `sub_004f0010+b7` | edx | push | _allmul | pushed |
+| `sub_004f0010+be` | edx | use | _alldiv | result |
+| `sub_004f4380+1d1` | edx[16:31] | merge | sub_004f7290, sub_004f72b0, sub_004f72e0 | merge |
+| `sub_004f4380+482` | edx[16:31] | merge | sub_00403a70, sub_00403cc0, sub_005da5e0 | merge |
+| `sub_004f4cb0+1b2` | dh edx[16:31] | merge | _ftol, random_int | merge |
+| `sub_004f5550+0` | ecx[16:31] | push | is_multiplayer, sub_0047b530 | pushed |
+| `sub_00501390+a1` | edx[16:31] | merge | map_tile | merge |
+| `sub_00501390+a7` | ecx[16:31] | merge | map_tile | merge |
+| `sub_00503ce0+22` | ecx | use | _chkstk | convention |
+| `sub_00505f40+23` | ecx | use | _chkstk | convention |
+| `sub_00507600+23` | ecx | use | _chkstk | convention |
+| `sub_00516260+369` | edx[16:31] | merge | map_wrap_y | merge |
+| `sub_005171f0+19` | ecx | use | _chkstk | convention |
+| `sub_0051c300+c` | ecx | use | _chkstk | convention |
+| `sub_005240e0+29` | ecx | use | _chkstk | convention |
+| `sub_00524500+29` | ecx | use | _chkstk | convention |
+| `sub_005249b0+21` | ecx | use | _chkstk | convention |
+| `sub_005252f0+29` | ecx | use | _chkstk | convention |
+| `sub_00525920+20` | ecx | use | _chkstk | convention |
+| `sub_00525ea0+22` | ecx | use | _chkstk | convention |
+| `sub_005263a0+20` | ecx | use | _chkstk | convention |
+| `sub_005266a0+3` | ecx | use | sub_00524410 | convention |
+| `sub_00526870+21` | ecx | use | _chkstk | convention |
+| `sub_00526870+2a5` | ch ecx[16:31] | merge | sub_0056b7d0 | merge |
+| `sub_00528800+33e` | ch ecx[16:31] | merge | sub_0049fc60, sub_005565b0, sub_00607b30 ... | merge |
+| `sub_00529740+1434` | edx | use | sub_005fdaa0, sub_005fe040, sub_005fe090 ... | independent |
+| `sub_00532c10+21` | ecx | use | _chkstk | convention |
+| `sub_005356d0+22` | ecx | use | _chkstk | convention |
+| `sub_0054ca10+0` | ecx | push | __doserrno, _access, _fsopen ... | pushed |
+| `sub_0054ca70+0` | ecx | push | __doserrno, _access, _fsopen ... | pushed |
+| `sub_0054f370+0` | ch ecx[16:31] | push | sub_00609ba0 | pushed |
+| `sub_0054f5d0+cee` | dh edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
+| `sub_0055a560+1ac` | edx[16:31] | merge | sub_00539030 | merge |
+| `sub_0055b540+111` | ecx[16:31] | merge | map_in_bounds, sub_00426c80, sub_005ba010 ... | merge |
+| `sub_0055c890+0` | ecx | use | sub_0055d750 | convention |
+| `sub_0055c890+16` | ecx | use | sub_0055d750 | convention |
+| `sub_0055d310+4` | ecx | use | sub_0055d6f0 | convention |
+| `sub_0055efa0+245` | ecx[16:31] | merge | sub_0049fc50 | merge |
+| `sub_0055efa0+28b` | edx[16:31] | merge | map_in_bounds, sub_0049fc50 | merge |
+| `sub_0055efa0+337` | edx[16:31] | merge | map_in_bounds, sub_0049fc50 | merge |
+| `sub_0055efa0+379` | ecx[16:31] | merge | sub_0049fc50 | merge |
+| `sub_0055efa0+48e` | ecx[16:31] | merge | sub_0049fc50 | merge |
+| `sub_005604b0+22` | ecx | use | _chkstk | convention |
+| `sub_00562380+225` | edx[16:31] | merge | is_multiplayer, sub_0047b530 | merge |
+| `sub_005625d0+21` | ecx | use | _chkstk | convention |
+| `sub_00567a90+10` | ecx | use | sub_00567a90 | convention |
+| `sub_00567a90+1c` | ecx | use | sub_00567a90 | convention |
+| `sub_00567a90+27` | ecx | use | sub_00567a90 | convention |
+| `sub_00567a90+32` | ecx | use | sub_00567a90 | convention |
+| `sub_00567a90+40` | ecx | use | sub_00567a90 | convention |
+| `sub_00567a90+60` | ecx | use | sub_00567a90 | convention |
+| `sub_00567a90+6c` | ecx | use | sub_00567a90 | convention |
+| `sub_00567a90+77` | ecx | use | sub_00567a90 | convention |
+| `sub_00567a90+98` | ecx | use | sub_00567a90 | convention |
+| `sub_00567a90+c1` | ecx | use | sub_00567a90 | convention |
+| `sub_00567a90+cf` | ecx | use | sub_00567a90 | convention |
+| `sub_00567a90+d9` | ecx | use | sub_00567a90 | convention |
+| `sub_00567a90+e5` | ecx | use | sub_00567a90 | convention |
+| `sub_00568950+52f` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_0056aae0+23` | ecx | store | _chkstk | convention |
+| `sub_0056cd80+0` | ecx[16:31] | push | map_in_bounds, sub_00426c80, sub_005e4ef0 ... | pushed |
+| `sub_0056ceb0+0` | ecx[16:31] | push | sub_0056cd80 | reserved |
+| `sub_0056d770+14` | ecx[16:31] | merge | sub_005e4ef0, sub_005e6d20, sub_005e6e50 ... | merge |
+| `sub_0056d7a0+14` | ecx[16:31] | merge | sub_0056d770 | merge |
+| `sub_0056d7d0+0` | ecx[16:31] | push | clamp_int, map_in_bounds, map_wrap_y ... | pushed |
+| `sub_00570e20+21` | ecx | use | _chkstk | convention |
+| `sub_005711c0+28` | ecx | use | _chkstk | convention |
+| `sub_00573b20+43` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_00577630+15` | ecx[16:31] | push | operator_new | reserved |
+| `sub_005784c0+133` | dh edx[16:31] | merge | sub_0057b230, surface_init, surface_release ... | merge |
+| `sub_00578780+ba` | dh edx[16:31] | merge | __crtGetStringTypeA, __crtLCMapStringA, __doserrno ... | merge |
+| `sub_00578a00+5a` | edx[16:31] | merge | __crtGetStringTypeA, __crtLCMapStringA, __doserrno ... | merge |
+| `sub_00579e20+41` | edx[16:31] | merge | sub_00539da0, sub_0055a3a0, sub_005784c0 ... | merge |
+| `sub_0057c0d0+27` | ecx | use | _chkstk | convention |
+| `sub_0057d980+13a` | edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
+| `sub_0057d980+1d6` | edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
+| `sub_0057d980+251` | edx[16:31] | merge | map_tile | merge |
+| `sub_0057e320+50` | edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
+| `sub_0057f360+3ed` | ecx[16:31] | merge | sub_00561480, sub_005bc8b0, sub_005e4ef0 | merge |
+| `sub_0057f360+7ef` | ecx[16:31] | merge | sub_005bc8b0, sub_005e4ef0 | merge |
+| `sub_00583e10+28` | ecx | use | _chkstk | convention |
+| `sub_0058a940+ef` | edx | use | _allshl | result |
+| `sub_0058a940+11d` | edx | use | _allshl | result |
+| `sub_0058a940+16f` | edx | store | _allmul | result |
+| `sub_00598580+4b6` | ecx | use | __doserrno, _access, _getptd | independent |
+| `sub_0059b030+29` | ecx | use | _chkstk | convention |
+| `sub_005a5a40+22` | ecx | use | _chkstk | convention |
+| `sub_005a9390+23` | ecx | use | _chkstk | convention |
+| `sub_005aa820+3f2` | edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
+| `sub_005aa820+43f` | edx[16:31] | merge | sub_005d7180, sub_005ea6c0 | merge |
+| `sub_005aa820+493` | edx[16:31] | merge | sub_005d75f0 | merge |
+| `sub_005aa820+745` | ecx[16:31] | merge | sub_005fdaa0, sub_005fe8d0, sub_005fef70 ... | merge |
+| `sub_005ae8a0+13c` | edx[16:31] | merge | map_tile | merge |
+| `sub_005ae8a0+142` | ecx[16:31] | merge | map_tile | merge |
+| `sub_005aeb80+47a` | edx[16:31] | merge | map_tile | merge |
+| `sub_005aeb80+480` | ecx[16:31] | merge | map_tile | merge |
+| `sub_005b4bb0+fb` | ecx[16:31] | merge | is_multiplayer, sub_0047b530, sub_00501f20 ... | merge |
+| `sub_005b4dc0+10a` | ecx[16:31] | merge | sub_005631b0 | merge |
+| `sub_005b5790+21` | ecx | use | _chkstk | convention |
+| `sub_005b5cd0+166` | ecx[16:31] | merge | sub_005bc8b0, sub_005be6e0, sub_005e4ef0 | merge |
+| `sub_005b6ce0+fd3` | ecx[16:31] | merge | sub_005bc8b0, sub_005e4ef0 | merge |
+| `sub_005b6ce0+13a1` | ecx[16:31] | merge | sub_005694d0, sub_0056a7c0, sub_0056afb0 ... | merge |
+| `sub_005b8b50+49` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_005b8b50+21a` | edx[16:31] | merge | is_multiplayer, sub_0047b530, sub_0056d2c0 | merge |
+| `sub_005b8fc0+143` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_005b8fc0+1a3` | ecx[16:31] | merge | sub_0056d2c0 | merge |
+| `sub_005babb0+203` | edx | push | _allmul | pushed |
+| `sub_005babb0+214` | edx | use | _alldiv | result |
+| `sub_005bbbc0+632` | ecx[16:31] | merge | sub_0055a020 | merge |
+| `sub_005bfb60+84` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_005bfb60+21d` | ecx[16:31] | merge | sub_004edf20 | merge |
+| `sub_005bfb60+4eb` | edx[16:31] | merge | is_multiplayer, sub_00403cc0, sub_0047b530 ... | merge |
+| `sub_005c0e20+260` | ecx[16:31] | merge | sub_0052c850, sub_005be5b0 | merge |
+| `sub_005c0e20+364` | ecx[16:31] | merge | sub_005b5790 | merge |
+| `sub_005c3510+15c` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_005c44e0+109` | ecx[16:31] | merge | clamp_int, sub_004c0f00, sub_005be5b0 ... | merge |
+| `sub_005c44e0+16e` | ecx[16:31] | merge | sub_0056d2c0 | merge |
+| `sub_005c5160+a8` | ecx[16:31] | merge | sub_005e4ef0 | merge |
+| `sub_005c5160+1af` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_005c59b0+37` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_005c6290+20` | ecx | use | _chkstk | convention |
+| `sub_005c68a0+1b5` | ecx[16:31] | merge | is_multiplayer, sub_0047b530, sub_005be820 | merge |
+| `sub_005c68a0+674` | ecx[16:31] | merge | _ftol, is_multiplayer, random_int ... | merge |
+| `sub_005c7570+a2` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_005c7e90+a3` | edx[16:31] | merge | map_wrap_y | merge |
+| `sub_005c8280+387` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_005c8280+455` | dh edx[16:31] | merge | map_tile | merge |
+| `sub_005c8280+4c5` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_005c8280+593` | dh edx[16:31] | merge | map_tile | merge |
+| `sub_005c8b30+44e` | ecx[16:31] | merge | map_wrap_y | merge |
+| `sub_005c8b30+51c` | dh edx[16:31] | merge | map_tile | merge |
+| `sub_005c9f10+556` | dh edx[16:31] | merge | __crtGetStringTypeA, __crtLCMapStringA, __doserrno ... | merge |
+| `sub_005c9f10+67b` | edx[16:31] | merge | sub_00403cc0 | merge |
+| `sub_005ca860+482` | ecx[16:31] | merge | sub_005e6e50 | merge |
+| `sub_005ca860+49b` | dh edx[16:31] | merge | __crtGetStringTypeA, __crtLCMapStringA, __doserrno ... | merge |
+| `sub_005ccbb0+24c` | ecx[16:31] | merge | sub_005c5160, sub_005e6d20, sub_005e6e50 ... | merge |
+| `sub_005d3850+17` | dh edx[16:31] | merge | sub_0056d2c0 | merge |
+| `sub_005d8520+163` | ecx[16:31] | merge | sub_005e6e50 | merge |
+| `sub_005d9ba0+103` | dh edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
+| `sub_005eb580+21f` | dh edx[16:31] | merge | _callnewh, _ftol, _heap_alloc ... | merge |
+| `sub_005eceb0+d` | ecx | use | _chkstk | convention |
+| `sub_005edb70+c` | ecx | use | _chkstk | convention |
+| `sub_005f07d0+3f` | ecx[16:31] | merge | operator_new | merge |
+| `sub_005f1480+d` | ecx | use | _chkstk | convention |
+| `sub_005f7870+b` | ecx | use | sub_005f7850 | convention |
+| `sub_005f9f80+15` | ecx | push | sub_005fa280 | reserved |
+| `sub_005f9f80+17` | ecx | use | sub_005fa280 | convention |
+| `sub_005ff610+56` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ff610+66` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ff610+7d` | edx | store | sub_005fe8a0 | convention |
+| `sub_005ff610+eb` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ff610+108` | edx | store | sub_005fe8a0 | convention |
+| `sub_005ff610+10b` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ff610+118` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ff750+31` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ff750+48` | edx | store | sub_005fe8a0 | convention |
+| `sub_005ff750+b4` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ff750+d1` | edx | store | sub_005fe8a0 | convention |
+| `sub_005ff750+d4` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ff9e0+27` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ff9e0+3a` | edx | store | sub_005fe8a0 | convention |
+| `sub_005ff9e0+a2` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ff9e0+ae` | edx | store | sub_005fe8a0 | convention |
+| `sub_005ff9e0+b7` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ffbb0+21` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ffbb0+25` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ffbb0+2e` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ffbb0+31` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ffbb0+34` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ffbb0+37` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ffc50+13a` | edx | use | sub_005fe8a0 | convention |
+| `sub_005ffc50+15d` | edx | store | sub_005fe8a0 | convention |
+| `flc_open+441` | edx[16:31] | merge | __doserrno, _access, _callnewh ... | merge |
+| `sub_00610df0+21` | ecx | use | _chkstk | convention |
+| `sub_00619c10+63` | ecx | use | sub_00619bf0 | convention |
+| `sub_00619c10+66` | edx | use | sub_00619bf0 | convention |
+| `sub_00623cd0+c` | ecx | use | _chkstk | convention |
+| `sub_006250f0+15` | ecx | use | _chkstk | convention |
+| `sub_00625bc0+15` | ecx | use | _chkstk | convention |
+| `sub_00629ee0+22` | ecx | use | _chkstk | convention |
+| `sub_0062d160+0` | ecx | push | sub_00642010, sub_00642170 | reserved |
+| `sub_0062d160+f` | ecx | use | sub_00642010, sub_00642170 | cpuid |
+| `sub_0062d460+21` | ecx | use | sub_0062d1a0, sub_0062d6d0, sub_0062d9a0 | cpuid |
+| `sub_0062d500+1c2` | edx | store | _ftol | result |
+| `sub_0062d6d0+1b` | ecx | use | sub_0062d9a0 | cpuid |
+| `sub_0062e0a0+3` | ecx | push | sub_00641f60 | pushed |
+| `sub_0062e0a0+25` | ecx | use | sub_00641f60 | cpuid |
+| `sub_00630ac0+22` | ecx | use | _chkstk | convention |
+| `sub_00632390+22` | ecx | use | _chkstk | convention |
+| `sub_006340f0+0` | ecx[16:31] | push | __crtLCMapStringA, _fsopen, _getstream ... | reserved |
+| `sub_0063a850+0` | ecx | push | sub_0063a840 | pushed |
+| `sub_0063a850+3` | ecx | use | sub_0063a840 | convention |
+| `sub_00642010+3` | ecx | push | sub_00641f60, sub_00642010 | pushed |
+| `sub_006420a0+56` | ecx | use | sub_00642010 | cpuid |
+| `sub_00642170+4c` | ecx | use | sub_00642010 | cpuid |
+| `sub_00642170+91` | edx | use | sub_00642010 | convention |
+| `sub_00642210+39` | ecx edx | push | sub_00642010, sub_00642170 | pushed |
+| `sub_00642320+3` | ecx | push | sub_00642010 | pushed |
+| `sub_00642360+3` | ecx[16:31] | push | sub_00642010 | pushed |
+| `sub_006423b0+3` | ecx[16:31] | push | sub_00642010 | pushed |
+| `sub_00642400+3` | ecx[16:31] | push | sub_00642010 | pushed |
+| `sub_00644be0+0` | ecx[16:31] | push | __crtLCMapStringA, _lock, _stricmp ... | pushed |
+| `sub_00646170+5d` | edx | use | sub_00646160 | convention |
+| `sub_00649adb+3` | ecx | push | _getptd | pushed |
+| `sub_00649adb+4` | ecx | push | _getptd | pushed |
+| `sub_00649d04+3` | ecx | push | _getptd | pushed |
+| `sub_0064a2d7+1d` | ecx | push | _unlock_file, operator_new, sub_005f7850 | pushed |
+| `sub_0064a2d7+1e` | ecx | push | _unlock_file, operator_new, sub_005f7850 | pushed |
+| `_tolower_lk+3` | ecx | push | __crtLCMapStringA, __doserrno, _access ... | pushed |
+| `_chkstk+0` | ecx | push | __crtLCMapStringA, __doserrno, _access ... | pushed |
+| `floor+3` | ecx | push | _getptd, sub_005fdaa0, sub_005fe8d0 ... | pushed |
+| `floor+4` | ecx | push | _getptd, sub_005fdaa0, sub_005fe8d0 ... | pushed |
+| `_isctype+3` | ecx | push | __crtLCMapStringA, __doserrno, _access ... | pushed |
+| `ceil+3` | ecx | push | _getptd | pushed |
+| `ceil+4` | ecx | push | _getptd | pushed |
+| `clock+27` | edx | use | _allmul | result |
+| `__inittime+25` | edx | use | _allmul | result |
+| `_except_handler3+7d` | ecx | use | sub_00649e56 | unreachable |
+| `_except_handler3+83` | ecx | use | sub_00649e56 | unreachable |
+| `sub_0064dcfa+1d` | ecx | push | _getptd | pushed |
+| `sub_0064dcfa+1e` | ecx | push | _getptd | pushed |
+| `sub_0064dd5b+1d` | ecx | push | _getptd | pushed |
+| `sub_0064dd5b+1e` | ecx | push | _getptd | pushed |
+| `_output+549` | edx | use | get_int64_arg | result |
+| `_output+555` | edx | use | get_int64_arg | result |
+| `_output+566` | edx | use | get_int64_arg | result |
+| `_output+5ce` | edx | use | _aulldiv | result |
+| `_input+7a0` | edx | store | _allshl | result |
+| `_input+800` | edx | store | _allmul, _allshl | result |
+| `_openfile+3` | ecx[16:31] | push | _getstream | pushed |
+| `_openfile+4` | ecx[16:31] | push | _getstream | pushed |
+| `_ctrlfp+3` | ecx | push | _getptd, sub_005fdaa0, sub_005fe8d0 ... | pushed |
+| `___ld12mul+25` | ecx[16:31] | merge | ___multtenpow12 | merge |
+| `___ld12mul+30` | ecx[16:31] | merge | ___multtenpow12 | merge |
+| `___ld12mul+3c` | ecx[16:31] | merge | ___multtenpow12 | merge |
+| `__wtomb_environ+0` | ecx[16:31] | push | _lock | pushed |
+
+### What the hand-written functions keep
+
+The bytes of each hand-written function's frames that the runs read after it returns, as offset from its entry esp and length, and the parts of ecx and edx that its callers read as results, by convention, pushed or in merges that change the game.
+
+| function | frame bytes | registers |
+|---|---|---|
+| _ShrMan | -20..-17, -8..-7 |  |
+| ___ld12mul | +8..+11 |  |
+| __crtLCMapStringA | -1116..-1113 |  |
+| _alldiv |  | edx |
+| _allmul |  | edx |
+| _allshl |  | edx |
+| _aulldiv |  | edx |
+| _chkstk |  | ecx |
+| _close | -20..-17, -7..-5 |  |
+| _close_lk | -15 |  |
+| _free_osfhnd | -4..-1 |  |
+| _ftol | -15..-13, -10..-9, -7..-5, -3..-1 | edx |
+| _fwrite_lk | +16..+19 |  |
+| _heap_alloc | -60..-45, -43..-41, -36..-33, -20..-13, -11..-9, -6..-5, -2..-1 |  |
+| _input | -57, -19..-18, -9 |  |
+| _itoa | -19..-17, -15..-13, -11..-9, -3..-1 |  |
+| _lock | -15..-13 |  |
+| _lseek | -32..-9 |  |
+| _lseek_lk | -28..-17 |  |
+| _nh_malloc | -8..-5, -2..-1 |  |
+| _onexit | -5, -1 |  |
+| _openfile | -44..-38, -36..-33, -31..-30, -25 |  |
+| _output | -616..-613, -20..-17 |  |
+| _read | -32..-25, -23..-22, -20..-17, -4..-1 |  |
+| _read_lk | -48..-21, -19..-17, +12..+15 |  |
+| _sopen | -28..-25, +7 |  |
+| _strnicmp | -8..-5, -1 |  |
+| _unlock | -12..-9, -7..-1 |  |
+| _unlock_fhandle | -8..-1 |  |
+| _unlock_file | -7..-5 |  |
+| _unlockexit | -5 |  |
+| atof | -38..-37, -35 |  |
+| atoi | -3..-1 |  |
+| atol | -15, -13, -3..-2 |  |
+| calloc | -13 |  |
+| dataio_read | -9 |  |
+| eh_vector_constructor_iterator | -48..-45 |  |
+| eh_vector_destructor_iterator | -40..-37, -32..-29 |  |
+| fclose | -18, -16..-13, -7..-5 |  |
+| fgets | -24..-21 |  |
+| flc_byte_run | -32..-29, -27..-25, -7..-5 |  |
+| flc_chunk | -20..-17, -11..-9, -3..-1 |  |
+| flc_color | -831..-829, -827..-825, -819..-817, -815..-813, -811..-809, -807..-805, -791, -787..-785, -779..-777, -775..-773, -771..-769, -767..-765, -763..-761, -759..-757, -743..-633, -628..-541, -539..-537, -535..-533, -527..-525, -523..-521, -519..-517, -511, -481..-417, -415..-414, -386..-333, -279..-277, -271..-269, -267..-265, -263..-261, -247..-241, -235..-233, -231..-229, -200..-40, -27..-25, -15..-13, -5..-3 |  |
+| flc_decode_frame | -27..-25, -6 |  |
+| flc_load |  | ecx edx |
+| free | -72..-45, -20..-13, -11..-9, -7..-5, -3..-1 |  |
+| get_int64_arg |  | edx |
+| is_single_player | -3..-1 |  |
+| map_in_bounds |  | ecx[16:31] |
+| map_tile | -4..-1 | ecx[16:31] |
+| map_wrap_y |  | ecx[16:31] edx[16:31] |
+| operator_delete | -7..-1 |  |
+| operator_new | -9, -1 |  |
+| pcx_decode | -103..-101, -79..-77 |  |
+| pcx_decode8 | -1232..-1229, -1223..-1221, -1216..-1213, -1207..-1205, -1200..-1197, -1192..-1189, -1187..-1185, -1183..-1181, -1175..-1173, -1167..-1165, -1163..-1161, -963..-961, -755..-753, -735..-733, -595..-593, -587..-585, -583..-581, -579..-577, -540..-537, -523..-521, -519..-517, -515..-513, -511..-509, -507..-505, -479..-477, -475..-473, -455..-453, -447..-445, -442..-441, -431..-429, -423..-421, -395..-393, -324..-321, -308..-305, -263..-261, -242..-241, -239..-237, -235..-233, -226..-225, -215..-213, -206..-205, -180..-177, -175..-173, -169, -157, -135..-133, -110..-109, -66, -47..-45, -26..-25, -22..-21, -15..-13 |  |
+| qsort | -270 |  |
+| shortsort | -32..-29, -20..-19, -7..-5 |  |
+| string_trim_start | -15..-14 |  |
+| strncpy | -11..-9 |  |
+| strstr | -11..-9 |  |
+| surface_construct | -1 |  |
+| surface_init | -4..-1 |  |
+| swap | -8..-1 |  |
+| text_reader_close | -4..-1 |  |
+| text_reader_open | -100..-93, -91..-81, -65..-58 |  |
+| write_string | -7..-6 |  |

@@ -121,7 +121,7 @@ HLE_API("kernel32", FileTimeToSystemTime, 2) {
 
 HLE_API("kernel32", GetTimeZoneInformation, 1) {
 	const uint32_t p = A(0);
-	std::memset(gm() + p, 0, 172);
+	std::memset(gw(p, 172), 0, 172);
 	wr32(p, static_cast<uint32_t>(-utc_offset_seconds() / 60)); // Bias, minutes
 	return 0; // TIME_ZONE_ID_UNKNOWN
 }

@@ -290,7 +290,7 @@ HLE_API("gdi32", GetTextMetricsA, 2) {
 	auto fi = impl_of(dc->hfont);
 	if (!fi) return 0;
 	const uint32_t p = A(1);
-	std::memset(gm() + p, 0, 56);
+	std::memset(gw(p, 56), 0, 56);
 	wr32(p + 0, static_cast<uint32_t>(fi->height));
 	wr32(p + 4, static_cast<uint32_t>(fi->ascent));
 	wr32(p + 8, static_cast<uint32_t>(fi->descent));

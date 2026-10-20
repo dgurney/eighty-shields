@@ -195,6 +195,7 @@ HLE_API("kernel32", ReadFile, 5) {
 			return 0;
 		}
 		if (r == 0) break;
+		written(buf + done, static_cast<size_t>(r));
 		done += static_cast<uint32_t>(r);
 	}
 	wrnz32(out, done);
@@ -375,7 +376,7 @@ struct Find : KObject {
 };
 
 void fill_find_data(uint32_t p, const Find::Entry& e) {
-	std::memset(gm() + p, 0, 320);
+	std::memset(gw(p, 320), 0, 320);
 	struct stat st {};
 	::stat(e.path.c_str(), &st);
 	wr32(p + 0, attributes(e.path, st));
@@ -517,7 +518,7 @@ HLE_API("kernel32", MapViewOfFile, 5) {
 		return 0;
 	}
 	rc::vm_commit(a, size);
-	if (m->file && pread(m->file->fd, gm() + a, size, static_cast<off_t>(off)) < 0) {
+	if (m->file && pread(m->file->fd, gw(a, size), size, static_cast<off_t>(off)) < 0) {
 		set_last_error(errno_to_win(errno));
 		rc::vm_release(a);
 		return 0;
@@ -631,7 +632,7 @@ HLE_API("kernel32", GetPrivateProfileStringA, 6) {
 		uint32_t n = 0;
 		for (auto& s : list) {
 			if (n + s.size() + 2 > size) break;
-			std::memcpy(gm() + buf + n, s.data(), s.size());
+			std::memcpy(gw(buf + n, s.size()), s.data(), s.size());
 			n += static_cast<uint32_t>(s.size());
 			wr8(buf + n++, 0);
 		}

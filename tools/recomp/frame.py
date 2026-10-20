@@ -312,6 +312,38 @@ def _block(fn, va, state, st: _State | None, frame: _Frame, depths: StackDepths,
     return written, filled, frozenset(regs)
 
 
+def arguments_end(prog: Program, fn: Function, depths: StackDepths | None = None) -> int | None:
+    """Where the stack arguments that the function addresses end, from its
+    entry esp (4 for none): through esp in the blocks whose depths the walk
+    follows, and through ebp in a function that starts `push ebp; mov ebp,
+    esp`, which keeps ebp 4 below its entry esp. None if neither applies."""
+    depths = depths or StackDepths(prog)
+    single = _states(depths, fn)
+    entry = fn.blocks[fn.entry].insns
+    ebp_frame = len(entry) > 1 and entry[0].mn == "push" and entry[0].i.op0_kind == OK.REGISTER and \
+        entry[0].i.op0_register == R.EBP and entry[1].mn == "mov" and entry[1].i.op0_kind == OK.REGISTER and \
+        entry[1].i.op0_register == R.EBP and entry[1].i.op1_kind == OK.REGISTER and entry[1].i.op1_register == R.ESP
+    if single is None and not ebp_frame:
+        return None
+    end = 4
+
+    def note(i: ix.Instruction, s: int | None):
+        nonlocal end
+        if s is not None and s >= 4:
+            end = max(end, s + (ix.MemorySizeExt.size(i.memory_size) or 4))
+
+    for va, st in (single or {}).items():
+        for ins, esp, ebp, _, _ in _run(depths, fn.blocks[va].insns, st):
+            if any(ins.i.op_kind(k) == OK.MEMORY for k in range(ins.i.op_count)):
+                note(ins.i, _slot(ins.i, esp, ebp))
+    if ebp_frame:
+        for b in fn.blocks.values():
+            for ins in b.insns:
+                if any(ins.i.op_kind(k) == OK.MEMORY for k in range(ins.i.op_count)):
+                    note(ins.i, _slot(ins.i, None, -4))
+    return end
+
+
 def all_candidates(prog: Program) -> tuple[list[Candidate], list[int]]:
     """Every function's candidates, and the functions whose depths cannot be
     followed."""

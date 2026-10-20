@@ -6,14 +6,15 @@
 // Each guest stack has a shadow with a state per byte: live (written since
 // it was last below esp), dead (below esp at some time since), or stale (a
 // push of a register that a returned function left, as MSVC reserves a local
-// with `push ecx`), with the instruction that wrote it last and the one at
-// which it died. The recompiled code (`recomp --stack-audit`) tells the
+// with `push ecx`), with the instruction that wrote it last, the one at
+// which it died, and for a push of such a register, its writer. The recompiled code (`recomp --stack-audit`) tells the
 // audit the instruction it runs and the registers it reads and writes, and
 // every time esp may have risen; guest memory accesses (rc/guest.h) check
 // and update the shadow. Each register's parts carry the frame that wrote
 // them, so a read of a part that a callee left, or that was in the register
 // before a call that kept it, is noted too. The HLE's code runs as "host":
-// its reads are not checked, and what it writes is live.
+// its reads are not checked, and what it writes through the accessors, or
+// tells of with hle::written, is live.
 #pragma once
 
 #include <cstdint>
@@ -22,12 +23,15 @@
 namespace rc::audit {
 
 // A byte's state: its kind in the top two bits, and the instruction that
-// wrote it (or, stale, the one that left the pushed register) below.
+// wrote it below.
 inline constexpr uint32_t live = 0, dead = 1u << 30, stale = 2u << 30, kind_mask = 3u << 30;
 // The writer of a byte nothing has written, and the flag of a register
 // part an import or other host code left (with the call's address); guest
 // code is below 0x20000000.
 inline constexpr uint32_t never = 0x1FFFFFFF, host = 1u << 29;
+// A pushed byte's source: the register pushed, 1 + its number (eax, ecx,
+// edx), above the writer of its part.
+inline constexpr uint32_t source_register = 30;
 
 struct Frame {
 	uint64_t serial; // frames that start later have larger serials
@@ -39,6 +43,9 @@ struct Thread {
 	uint32_t lo = 0, size = 0;       // the stack, [lo, lo + size)
 	std::vector<uint32_t> state;     // per byte: kind | writer
 	std::vector<uint32_t> death;     // per byte: the instruction at which it died
+	std::vector<int32_t> place;      // per byte: its offset from the writing frame's entry esp
+	std::vector<uint32_t> source;    // per byte: a push's register (source_register) | its part's writer, or 0
+	uint32_t frame_esp = 0;          // the entry esp of the frame on top
 	uint32_t live_lo = 0;            // no byte below it is live
 	uint32_t ip = 0;                 // the recompiled instruction that runs, 0 in host code
 	uint32_t call = 0;               // the last call, whose callee may be host code
@@ -47,22 +54,33 @@ struct Thread {
 	std::vector<Frame> frames;
 	// Per register part (eax, ecx, edx; low byte, high byte, upper half):
 	// the serial of the frame that wrote it, the instruction (or host |
-	// call), and the call it lived through unwritten, if any.
+	// call), and the calls it lived through unwritten, each of which kept it.
 	uint64_t reg_serial[9] = {};
-	uint32_t reg_writer[9] = {}, reg_through[9] = {};
+	uint32_t reg_writer[9] = {};
+	std::vector<uint32_t> reg_through[9];
+	uint32_t reg_used = 0; // the parts a returned function left that the code has read since
 };
 
 extern thread_local Thread* t;
 // Up to four guest addresses whose writers the audit notes
 // (CIV3R_STACK_AUDIT_WATCH); unused entries are 0.
 extern uint32_t watched[4];
+// What the poison option (CIV3R_STACK_AUDIT_POISON) gives the reads it
+// changes, or -1: the reads of dead stack, and the merges: the first reads
+// of the parts of a register that a returned function left, above a part
+// the code replaced itself (`mov cx, [m]; add eax, ecx`); only by the
+// instructions in [poison_from, poison_to) (CIV3R_STACK_AUDIT_POISON_AT, all
+// by default).
+extern int poison_stack, poison_registers;
+extern uint32_t poison_from, poison_to;
 
 void attach(uint32_t lo, uint32_t size);
 void detach();
 void read_slow(Thread& s, uint32_t a, uint32_t n);
-void reg_read(Thread& s, uint32_t parts, bool push);
+uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push);
 void kill(Thread& s, uint32_t esp);
 void watch_hit(uint32_t addr);
+void poison(uint32_t ip, uint32_t& eax, uint32_t& ecx, uint32_t& edx, uint32_t merges);
 
 // Guest memory accesses (rc/guest.h).
 inline void on_read(uint32_t a, uint32_t n) {
@@ -84,31 +102,47 @@ inline void on_write(uint32_t a, uint32_t n) {
 		if (w - a < n) watch_hit(w);
 	const uint32_t off = a - s->lo;
 	if (off >= s->size) return;
-	for (uint32_t k = 0; k < n && off + k < s->size; ++k) s->state[off + k] = s->ip;
+	for (uint32_t k = 0; k < n && off + k < s->size; ++k) {
+		s->state[off + k] = s->ip;
+		s->place[off + k] = static_cast<int32_t>(a + k - s->frame_esp);
+		s->source[off + k] = 0;
+	}
 	if (a < s->live_lo) s->live_lo = a;
 }
 
 // The recompiled code's hooks (tools/recomp/lift.py). `rd`, `rp` and `wr`
 // are the register parts the instruction reads as values, pushes and
-// writes (tools/recomp/registers.py, instruction_masks).
-inline void insn(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr) {
+// writes, `keep` those it changes bit by bit (and, or, xor, not), whose
+// values stay what they were derived from, and `merges` those it reads that
+// can merge with a part below (tools/recomp/registers.py).
+inline void insn(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep, uint32_t merges) {
 	Thread* s = t;
 	if (!s) return;
 	s->ip = ip;
 	const uint64_t cur = s->frames.empty() ? 0 : s->frames.back().serial;
+	uint32_t left = 0, through = 0;
 	for (uint32_t m = rd | rp; m; m &= m - 1) {
 		const int p = __builtin_ctz(m);
-		if (s->reg_serial[p] > cur || s->reg_through[p]) {
-			if (rd) reg_read(*s, rd, false);
-			if (rp) reg_read(*s, rp, true);
-			break;
-		}
+		if (s->reg_serial[p] > cur) left |= 1u << p;
+		else if (!s->reg_through[p].empty()) through |= 1u << p;
+	}
+	if (left | through) {
+		// A merged part stays the leftover it was: a later read merges it too.
+		uint32_t merged = 0;
+		if (rd) merged |= reg_read(*s, rd, merges, false);
+		if (rp) merged |= reg_read(*s, rp, merges, true);
+		s->reg_used |= left & ~merged;
 	}
 	for (uint32_t m = wr; m; m &= m - 1) {
 		const int p = __builtin_ctz(m);
+		// A part that the instruction changes bit by bit from what a returned
+		// function left (`and al, 0FEh` after the call) is still that
+		// function's.
+		if (keep >> p & 1 && s->reg_serial[p] > cur) continue;
 		s->reg_serial[p] = cur;
 		s->reg_writer[p] = ip;
-		s->reg_through[p] = 0;
+		s->reg_through[p].clear();
+		s->reg_used &= ~(1u << p);
 	}
 }
 // After an instruction that may raise esp: what is below it is dead.
@@ -132,11 +166,11 @@ void returned(uint32_t esp, uint32_t call, bool by_host);
 // After a host function that the recompiled call at `call` reached through
 // a pointer returns (rc::call_indirect).
 void host_returned(uint32_t call);
-// `push r32` of eax, ecx or edx: the slot at esp is stale where the parts
-// pushed were left by a returned function.
+// After `push r32` of eax, ecx or edx: the slot at esp is stale where the
+// parts pushed were left by a returned function, whose writer it notes.
 void pushed(uint32_t esp, uint32_t parts);
-// Before `pop r32` from the slot at esp: a stale slot leaves its producer
-// as the writer of the register's parts.
+// Before `pop r32` from the slot at esp: a stale slot leaves the register's
+// parts to the writer of what was pushed.
 void pop(uint32_t esp, uint32_t parts);
 // A return: the function's frame is dead and the code that runs next may
 // be the host's.
@@ -150,8 +184,8 @@ inline void ret(uint32_t esp) {
 // writes guest memory past rc/guest.h too (ReadFile reads into it), so the
 // dead and stale bytes of the caller's frame, and of the 0x40 bytes above it
 // where its arguments mostly are, that the call changes are live afterwards.
-// A buffer further up the stack that the host code fills stays dead, and so
-// does a byte it writes with the value it had.
+// Further up the stack, only what the HLE tells of (hle::written) is, and a
+// byte it writes with the value it had stays dead.
 class HostCall {
 public:
 	explicit HostCall(uint32_t esp);
@@ -166,13 +200,23 @@ private:
 // The frame of a recompiled function, from its entry to its return.
 struct Scope {
 	explicit Scope(uint32_t esp, uint32_t entry) {
-		if (Thread* s = t) s->frames.push_back({s->next_serial++, esp, entry});
+		if (Thread* s = t) {
+			s->frames.push_back({s->next_serial++, esp, entry});
+			outer_ = s->frame_esp;
+			s->frame_esp = esp;
+		}
 	}
 	~Scope() {
-		if (Thread* s = t) s->frames.pop_back();
+		if (Thread* s = t) {
+			s->frames.pop_back();
+			s->frame_esp = outer_;
+		}
 	}
 	Scope(const Scope&) = delete;
 	Scope& operator=(const Scope&) = delete;
+
+private:
+	uint32_t outer_ = 0;
 };
 
 } // namespace rc::audit

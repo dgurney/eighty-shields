@@ -89,7 +89,7 @@ uint64_t ticks_ms() { return clock::now_us() / 1000; }
 uint32_t copy_out(uint32_t buf, uint32_t size, std::string_view s) {
 	if (!buf || !size) return 0;
 	const uint32_t n = std::min<uint32_t>(static_cast<uint32_t>(s.size()), size - 1);
-	std::memcpy(gm() + buf, s.data(), n);
+	std::memcpy(gw(buf, n), s.data(), n);
 	wr8(buf + n, 0);
 	return n;
 }
@@ -118,7 +118,7 @@ HLE_API("kernel32", GetVersionExA, 1) {
 	const uint32_t p = A(0);
 	const uint32_t sz = rd32(p);
 	if (sz < 148) return 0;
-	std::memset(gm() + p + 4, 0, sz - 4);
+	std::memset(gw(p + 4, sz - 4), 0, sz - 4);
 	wr32(p + 4, 5);    // major
 	wr32(p + 8, 1);    // minor
 	wr32(p + 12, 2600); // build
@@ -136,7 +136,7 @@ HLE_API("kernel32", GetCommandLineA, 0) {
 
 HLE_API("kernel32", GetStartupInfoA, 1) {
 	const uint32_t p = A(0);
-	std::memset(gm() + p, 0, 68);
+	std::memset(gw(p, 68), 0, 68);
 	wr32(p, 68);
 	return 0;
 }
@@ -145,7 +145,7 @@ HLE_API("kernel32", GetEnvironmentStrings, 0) {
 	if (!g_env_a) {
 		static const char env[] = "WINDIR=C:\\Windows\0SystemRoot=C:\\Windows\0\0";
 		g_env_a = galloc(sizeof env);
-		std::memcpy(gm() + g_env_a, env, sizeof env);
+		std::memcpy(gw(g_env_a, sizeof env), env, sizeof env);
 	}
 	return g_env_a;
 }
@@ -249,7 +249,7 @@ static uint32_t process_entry(uint32_t h, uint32_t p, bool first) {
 		return 0;
 	}
 	const uint32_t size = rd32(p);
-	std::memset(gm() + p + 4, 0, size - 4);
+	std::memset(gw(p + 4, size - 4), 0, size - 4);
 	wr32(p + 8, 0x1000);  // th32ProcessID
 	wr32(p + 20, 1);      // cntThreads
 	wr32(p + 28, 8);      // pcPriClassBase

@@ -894,7 +894,7 @@ HLE_API("user32", BeginPaint, 2) {
 	const Rect upd = w->has_update ? w->update : Rect{};
 	bool erased = false;
 	if (w->erase) erased = send(w->hwnd, WM_ERASEBKGND, hdc, 0) != 0;
-	std::memset(gm() + ps, 0, 64);
+	std::memset(gw(ps, 64), 0, 64);
 	wr32(ps, hdc);
 	wr32(ps + 4, w->erase && !erased ? 1 : 0);
 	gdi::write_rect(ps + 8, upd);
@@ -1177,7 +1177,8 @@ constexpr uint32_t kDevModeFilled = 124;
 void write_devmode(uint32_t p, const display::Mode& m) {
 	const uint16_t declared = rd16(p + 36);
 	const bool valid = declared == kDevModeSize || declared == kDevModeSizeOld;
-	std::memset(gm() + p, 0, valid ? declared : kDevModeFilled);
+	const uint32_t n = valid ? declared : kDevModeFilled;
+	std::memset(gw(p, n), 0, n);
 	rc::write_cstr(p, "Civ3 Remaster Display");
 	wr16(p + 32, 0x0401);
 	wr16(p + 36, valid ? declared : kDevModeSize);

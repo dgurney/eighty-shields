@@ -44,8 +44,9 @@
 #               (docs/ARCHITECTURE.md, "Levels of hand-written code"):
 #               "faithful" keeps its frame and locals in guest memory, the
 #               scratch registers and the return addresses; "readable" keeps
-#               only what is known to be read; "native" has a C++ signature
-#               that hand-written callers call directly
+#               only the frame bytes and registers that
+#               tools/recomp/data/kept.json lists for it; "native" has a C++
+#               signature that hand-written callers call directly
 #
 # Addresses are the entries Ghidra names in tools/recomp/data/<release>/.
 #

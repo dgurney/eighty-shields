@@ -84,6 +84,14 @@ void register_host_dll(const char* name, std::initializer_list<std::pair<const c
 
 // Guest memory access shorthands.
 inline uint8_t* gm() { return rc::mem(); }
+// What host code writes to guest memory past the accessors below (memset, a
+// file's read), which the stack audit has to hear of (rc/audit.h): `n` bytes
+// at `a` were written, and gw gives the place to write them.
+inline void written(uint32_t a, size_t n) { RC_AUDIT_WRITE(a, static_cast<uint32_t>(n)); }
+inline uint8_t* gw(uint32_t a, size_t n) {
+	written(a, n);
+	return rc::mem() + a;
+}
 inline uint32_t rd32(uint32_t a) { return rc::rd32(rc::mem(), a); }
 inline uint16_t rd16(uint32_t a) { return rc::rd16(rc::mem(), a); }
 inline uint8_t rd8(uint32_t a) { return rc::rd8(rc::mem(), a); }

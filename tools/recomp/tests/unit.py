@@ -1296,6 +1296,13 @@ class ScratchRegisters(unittest.TestCase):
                          {"known": ["ecx"]})
         self.assertEqual(self.readers(), {(TEXT + 5, "use")})
 
+    def test_noreturn(self):
+        # As test_read_after_call, with CALLEE one that never returns.
+        self.reads({TEXT: call(TEXT, CALLEE) + b"\x8b\xc1\xc3", CALLEE: b"\xb9\x01\0\0\0\xc3"})
+        ecx = registers.MASK[registers.R.ECX]
+        self.assertEqual(self.res.trace(CALLEE, ecx, {CALLEE}), {})
+        self.assertEqual(self.res.trace(CALLEE, ecx), {(TEXT, TEXT + 5, "use"): ecx})
+
     def test_written_first(self):
         # call CALLEE; xor ecx, ecx; mov eax, ecx; ret
         self.assertEqual(self.reads({TEXT: call(TEXT, CALLEE) + b"\x33\xc9\x8b\xc1\xc3", CALLEE: b"\xc3"}), {})
@@ -1388,6 +1395,43 @@ class ScratchRegisters(unittest.TestCase):
         self.assertEqual(self.reads(code), {"known": ["ecx"]})
         self.assertEqual(self.readers(), {(CALLEE2, "use")})
 
+    def test_merge(self):
+        # call CALLEE; mov cx, 1; add eax, ecx: the upper half that CALLEE
+        # left is merged with a lower half the code replaced. call CALLEE2;
+        # and dl, 0FEh; mov eax, edx: the and changes CALLEE2's dl bit by bit,
+        # so edx is still its value.
+        code = {TEXT: call(TEXT, CALLEE) + b"\x66\xb9\x01\x00\x03\xc1" + call(TEXT + 11, CALLEE2) +
+                b"\x80\xe2\xfe\x8b\xc2\xc3", CALLEE: b"\xc3", CALLEE2: b"\xc3"}
+        self.reads(code)
+        ecx, edx = registers.MASK[registers.R.ECX], registers.MASK[registers.R.EDX]
+        self.assertEqual(self.res.trace(CALLEE, ecx), {(TEXT, TEXT + 9, "merge"): registers.parse(["ecx[16:31]"])})
+        self.assertEqual(self.res.trace(CALLEE2, edx), {(TEXT, TEXT + 16, "use"): registers.parse(["dl"]),
+                                                        (TEXT, TEXT + 19, "use"): edx})
+
+    def test_no_merge(self):
+        # Reads of an upper part above a part the code replaced that are no
+        # merges: CALLEE's ch alone (mov cl, 1; mov [DATA], ch), and its upper
+        # half moved down (mov cx, ax; shr ecx, 16).
+        ch, upper = registers.parse(["ch"]), registers.parse(["ecx[16:31]"])
+        ecx = registers.MASK[registers.R.ECX]
+        for code, how, parts in ((b"\xb1\x01\x88\x2d" + struct.pack("<I", DATA), "store", ch),
+                                 (b"\x66\x8b\xc8\xc1\xe9\x10", "use", upper)):
+            with self.subTest(code=code.hex()):
+                self.reads({TEXT: call(TEXT, CALLEE) + code + b"\xc3", CALLEE: b"\xc3"})
+                self.assertEqual({k[2]: v for k, v in self.res.trace(CALLEE, ecx).items()}, {how: parts})
+
+    def test_minus_one(self):
+        # call CALLEE; cmp eax, -1; jne +3; or ecx, eax; ret; mov ecx, 1;
+        # ret: the or gives -1 whatever CALLEE's ecx is, so its read is
+        # independent (audit.py). Not with je, or with eax written after the
+        # cmp (mov eax, 5 before the jne).
+        for code, independent in ((b"\x83\xf8\xff\x75\x03", True), (b"\x83\xf8\xff\x74\x03", False),
+                                  (b"\x83\xf8\xff\xb8\x05\0\0\0\x75\x03", False)):
+            with self.subTest(code=code.hex()):
+                self.reads({TEXT: call(TEXT, CALLEE) + code + b"\x0b\xc8\xc3\xb9\x01\0\0\0\xc3", CALLEE: b"\xc3"})
+                ins = self.prog.decode(TEXT + 5 + len(code))
+                self.assertEqual(self.res.analysis.minus_one(ins), independent)
+
     def test_switch_tail(self):
         # CALLEE2: jmp [DATA+0x20+eax*4], a table whose entry is CALLEE: a
         # tail jump, so CALLEE's callers are CALLEE2's.
@@ -1421,6 +1465,61 @@ class Metadata(unittest.TestCase):
                        metadata(computed=[{"at": f"{TEXT:x}", "kind": "jump", "targets": [f"{IAT_SLOT:x}"]}]))
         self.assertNotIn(TEXT, prog.switch)
         self.assertEqual(warnings_of(prog), [])
+
+
+class Audit(unittest.TestCase):
+    """The stack audit's report (audit.py)."""
+
+    def test_overwritten(self):
+        from ..audit import overwritten
+        # push ecx; fstp dword ptr [esp]: the push only reserves the slot.
+        # push ecx; mov al, [esp]: it reads what was pushed.
+        for code, whole in ((b"\x51\xd9\x1c\x24\xc3", True), (b"\x51\x8a\x04\x24\xc3", False)):
+            with self.subTest(code=code.hex()):
+                prog = Program(image({TEXT: code}), metadata())
+                prog.discover()
+                self.assertEqual(overwritten(prog, TEXT), whole)
+
+    def test_arguments_end(self):
+        from ..frame import arguments_end
+        # mov [esp+8], eax; ret: the second argument, reused. push ebp; mov
+        # ebp, esp; mov al, [ebp+0Ch]; pop ebp; ret: the second's low byte.
+        for code, end in ((b"\x89\x44\x24\x08\xc3", 12), (b"\x55\x8b\xec\x8a\x45\x0c\x5d\xc3", 9),
+                          (b"\xc3", 4)):
+            with self.subTest(code=code.hex()):
+                prog = Program(image({TEXT: code}), metadata())
+                prog.discover()
+                self.assertEqual(arguments_end(prog, prog.functions[TEXT]), end)
+
+    def test_logs_and_frame_keeps(self):
+        from ..audit import NEVER, frame_keeps, load_logs
+        # HELPER (ret 4) wrote [-8, -4), its argument and its caller's bytes
+        # at +40; OTHER (cdecl, two arguments) its second argument; TEXT pushed
+        # ecx that MID left, which a later read finds stale and then dead.
+        push, left = TEXT + 3, MID + 1
+        source = 2 << 30 | left  # ecx, rc/audit.h's source_register
+        lines = [
+            f"stack\tdead\t{OTHER:08x}\t{OTHER + 9:08x}\t-40\t4\t4\t{HELPER + 2:08x}\t{HELPER + 9:08x}\t-8\t0\t3",
+            f"stack\tdead\t{OTHER:08x}\t{OTHER + 12:08x}\t-30\t4\t4\t{HELPER + 5:08x}\t{HELPER + 9:08x}\t4\t0\t1",
+            f"stack\tdead\t{OTHER:08x}\t{OTHER + 15:08x}\t-20\t4\t4\t{HELPER + 6:08x}\t{HELPER + 9:08x}\t40\t0\t1",
+            f"stack\tstale\t{TEXT:08x}\t{TEXT + 8:08x}\t-4\t4\t4\t{push:08x}\t0\t-4\t{source:08x}\t2",
+            f"stack\tdead\t{OTHER:08x}\t{OTHER + 18:08x}\t-50\t4\t4\t{push:08x}\t{TEXT + 20:08x}\t-4\t{source:08x}\t1",
+            f"stack\tdead\t{TEXT:08x}\t{TEXT + 24:08x}\t-70\t4\t4\t{OTHER + 2:08x}\t{OTHER + 9:08x}\t8\t0\t1",
+            f"stack\tdead\t{OTHER:08x}\t{OTHER + 21:08x}\t-60\t4\t4\t{NEVER:08x}\t0\t0\t0\t1",
+        ]
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "session.tsv")
+            with open(path, "w") as f:
+                f.write("# stack: ...\n" + "\n".join(lines) + "\n")
+            reads, _, _, stale = load_logs([path])
+        self.assertEqual(stale, {(left, 1)})
+        self.assertEqual(reads[(TEXT, TEXT + 8)].writers, {left})
+        places = [p for r in reads.values() for p in r.places]
+        function_of = {HELPER + k: HELPER for k in range(16)} | {push: TEXT, OTHER + 2: OTHER}
+        # Bytes above HELPER's argument are its caller's; the stale read is
+        # TEXT's own slot, but its read after TEXT returned is TEXT's.
+        self.assertEqual(frame_keeps(places, function_of.get, {HELPER: 8, TEXT: 4, OTHER: 12}),
+                         {HELPER: [[-8, 4], [4, 4]], TEXT: [[-4, 4]], OTHER: [[8, 4]]})
 
 
 if __name__ == "__main__":

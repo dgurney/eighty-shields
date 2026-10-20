@@ -249,10 +249,12 @@ matters more than it seems: what a function leaves below its esp is dead,
 but game code that later runs on the same stack reads it, through an
 uninitialised local or a local that `push ecx` reserves (the golden master
 changed with hand-written `_lock` and `_unlock` that did not keep their
-frames; `docs/re/exe-os.md` section 1.1 has the bytes it read). So a
-hand-written function that calls others keeps the original's frame and
-registers: `civ3::push` and `civ3::pop` do its pushes and pops
-(saved registers, `push 1; pop eax`), its calls push the original's return
+frames; `docs/re/exe-os.md` section 1.1 has the bytes it read, and
+`docs/re/stack.md` all such reads). So a `faithful` hand-written function
+(below) that calls others keeps the original's frame and registers, and a
+`readable` one the parts of them that later code reads ("What a hand-written
+function keeps"). In a `faithful` one, `civ3::push` and `civ3::pop` do its
+pushes and pops (saved registers, `push 1; pop eax`), its calls push the original's return
 addresses, `civ3::entries::<function>` (its entry in the release, from
 `civ3_names.h`) plus the offset of the instruction after the call, and it
 sets the registers its callees save (they push them) and what it leaves in
@@ -902,12 +904,50 @@ hand-written function and refuses on a recompiled one:
 | Level | The code | What it still keeps of the original |
 |---|---|---|
 | `faithful` | the frame and locals in guest memory (`civ3::push`), register by register where the original is | the frame, the scratch registers, the return addresses its calls push |
-| `readable` | C++ locals, plain control flow, typed views | its results, its writes to guest memory, its calls in order with their arguments, and only the frame bytes and registers known to be read (#71) |
+| `readable` | C++ locals, plain control flow, typed views | its results, its writes to guest memory, its calls in order with their arguments, and only the frame bytes and the parts of ecx and edx that `tools/recomp/data/kept.json` lists for it ("What a hand-written function keeps") |
 | `native` | a C++ signature (views, `bool`, host strings) that hand-written callers call directly (#83) | the guest ABI only in the adapter that recompiled callers and indirect calls use |
 
-Every function is `faithful` so far. A function moves up when nothing reads what it
-would stop keeping, which #69 (callers' reads of scratch registers) and #70 (reads of
-dead stack) find.
+Every function is `faithful` so far. A function moves up to `readable` when it keeps
+only what the next section says it has to.
+
+### What a hand-written function keeps
+
+What a function leaves below its esp and in ecx and edx is read later: by
+uninitialised locals and slots that `push ecx` reserves in code that runs later on
+the same stack, and by callers (`docs/re/stack.md`). The stack audit and
+`registers.py` find those reads, and the stack audit's poison experiment what they
+change: of the dead stack, only the bytes that a stack temporary carries into the
+game's date, which every save holds; of the registers' merges, nothing. The reads'
+classes are in `docs/re/stack.md`, "Classes". Decisions:
+
+- **Don't-care bytes stay in the golden master and `savediff.py`.** They change
+  neither the game's course nor its saves, but some reach memory that the golden
+  master hashes, at addresses that move (heap objects), and a list of exceptions
+  would hide a real difference there. So a function that drops its frame still
+  writes the bytes of it that later code reads, whatever their class: those of
+  `tools/recomp/data/kept.json`, which the runs give (`python -m recomp audit
+  --kept`). They are about 1100 bytes of 72 functions in Steam and 57 in GOG,
+  mostly saved registers and locals of the engine's decoders and the C runtime
+  at the depths an uninitialised local higher up finds, and the tester compares
+  just those (#72).
+- **Bytes that matter** (the date's) are among them, as the runs read them.
+- **Registers**: a function leaves in ecx and edx what its callers read as a
+  result or by convention, and what they push to a slot that a run reads
+  (`kept.json`, from `registers.py`'s known reads and the runs'), as part of its
+  convention. Merges, pushes that only reserve a slot, the CPU-info library's
+  `cpuid`, `or r, -1` and unreachable code need nothing. That merges change
+  nothing is known for those the runs reach; the others are merges by the
+  same rule (`registers.py`).
+- **The evidence may be dynamic only.** A function may drop the frame bytes no run
+  reads, and the register parts its callers may read only through a pointer
+  (`maybe`) when no run reads them, though the runs do not cover all its callers'
+  paths (#74 measures how much they do). What an uncovered path reads is what
+  happens to be at that depth, as for the reads the runs saw, which change nothing
+  but the date; the golden master's sessions would show a difference in what they
+  cover; and when the sessions grow, rerunning the audit adds to `kept.json` what
+  they read, which the tester then requires. The static candidates
+  (`docs/re/stack.md`) list the reads no run reaches, to look at where a function's
+  callers have such paths.
 
 The report of how far this has got is a subcommand of the recompiler, as it needs the
 call graph of each release:
@@ -1107,15 +1147,25 @@ functions and sites of both releases.
   (`rc/guest.h`); the HLE's code counts as host code, whose reads are not
   checked and whose writes are live. `CIV3R_STACK_AUDIT=<file>` writes the
   reads at exit, by reading instruction and function, frame offset, writer
-  and death; `CIV3R_STACK_AUDIT_WATCH=<hex address>,...` (up to four) adds
-  the instructions that write those addresses. `tools/tests/stack-audit.sh`
+  (with the byte's offset in the writer's frame) and death;
+  `CIV3R_STACK_AUDIT_WATCH=<hex address>,...` (up to four) adds the
+  instructions that write those addresses. `CIV3R_STACK_AUDIT_POISON` changes
+  what reads get, to find out which reads change the game:
+  `stack:<byte>` fills the dead bytes a read gets with the byte, and
+  `registers:<byte>` the parts of a merge (the first read of a register part
+  that a returned function left, together with a part below it that the code
+  replaced: `mov cx, [m]; add eax, ecx`); `CIV3R_STACK_AUDIT_POISON_AT=<from>-<to>` limits it
+  to the reading instructions in that range. `tools/tests/stack-poison.sh`
+  runs the audit's sessions with and without poison and compares their
+  hashes and saved games. `tools/tests/stack-audit.sh`
   runs its sessions and `python -m recomp audit` makes the tables of
   `docs/re/stack-sites.md`. The audit only watches: the golden master gives
   the same hashes with it. The HLE writes guest memory past `rc/guest.h` too
   (`ReadFile` reads into it), so around each call of host code the dead bytes
   of the calling frame and of the 0x40 bytes above it are compared, and those
-  that changed are live; a buffer further up the stack that host code fills
-  stays dead. With overrides, hand-written functions run as host code too.
+  that changed are live; further up the stack, only what the HLE tells of
+  (`hle::written`, `hle::gw`) is. With overrides, hand-written functions run
+  as host code too.
 - Guest traps print the guest address, registers, stack and a host
   backtrace. Generated function names (`civ3_00412345`) map directly to
   addresses in the Ghidra project.

@@ -190,6 +190,7 @@ std::u16string read_wstr(uint32_t a, size_t max) {
 }
 
 void write_cstr(uint32_t a, std::string_view s) {
+	RC_AUDIT_WRITE(a, static_cast<uint32_t>(s.size() + 1));
 	std::memcpy(g_mem + a, s.data(), s.size());
 	g_mem[static_cast<uint32_t>(a + s.size())] = 0;
 }

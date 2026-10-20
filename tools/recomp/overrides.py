@@ -311,6 +311,22 @@ def runs(fn, noreturn: set[int]) -> list:
     return out
 
 
+def popped(fn, noreturn: set[int]) -> int:
+    """The argument bytes the function's `ret` pops, of the rets it can reach
+    with `noreturn` the functions that do not return (runs()); for a
+    function that reaches none (the C runtime's entry, which ends in exit),
+    of all of them; none for one that has none (fast_error_exit, which ends
+    in ExitProcess)."""
+    reached = {ins.ip for ins in runs(fn, noreturn)}
+    rets = [b for b in fn.blocks.values() if b.kind == "ret"]
+    if not rets:
+        return 0
+    ns = {b.last.i.immediate(0) if b.last.i.op_count else 0 for b in [b for b in rets if b.last.ip in reached] or rets}
+    if len(ns) != 1:
+        raise RecompileError(f"{fn.entry:08x} returns with ret {', '.join(map(str, sorted(ns)))}")
+    return ns.pop()
+
+
 def reachable(prog: Program, owners: dict[int, set[int]]) -> set[int]:
     """The functions that can run: those whose code the image's entry, an
     export, a code pointer (in data or an immediate) or a switch table

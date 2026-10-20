@@ -1,0 +1,26 @@
+# The reads of dead stack and of scratch registers that change the game
+# (docs/re/stack.md, "What the reads change"), by release: what the stack
+# audit's poison experiment (tools/tests/stack-poison.sh) found, bisected to
+# the reading instructions. `python -m recomp audit` gives them their class.
+#
+#   save   reads of dead stack whose bytes reach a saved game
+#   game   reads of the upper parts of a register that a returned function
+#          left, merged with a lower part the code wrote itself, whose
+#          value the game's course depends on
+#   restore
+#          functions (civ3/overrides.toml's names) that save a scratch
+#          register and restore it before they return, which their callers
+#          rely on: their reads of it are a convention, not results
+
+[steam]
+# The game's date (Game+0x370, the DATE record) is copied from a stack
+# temporary of 0x40 bytes that nothing sets in full (rep movsd), and the
+# date's copy reads a temporary's field nothing set.
+save = [0x004fdbc5, 0x004fdfd6]
+game = []
+restore = ["_chkstk"]
+
+[gog]
+save = [0x004f48a7, 0x004f4c86]
+game = []
+restore = ["_chkstk"]

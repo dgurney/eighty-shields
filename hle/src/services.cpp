@@ -199,7 +199,7 @@ constexpr uint32_t WSAENETDOWN = 10050;
 HLE_API("wsock32", WSAStartup, 2) {
 	const uint32_t p = A(1);
 	if (p) {
-		std::memset(gm() + p, 0, 400);
+		std::memset(gw(p, 400), 0, 400);
 		wr16(p, 0x0101);
 		wr16(p + 2, 0x0202);
 		rc::write_cstr(p + 4, "Civ3 Remaster sockets (disabled)");

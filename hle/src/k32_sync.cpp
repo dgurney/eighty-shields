@@ -35,7 +35,7 @@ std::recursive_mutex& cs_mutex(uint32_t cs) {
 
 HLE_API("kernel32", InitializeCriticalSection, 1) {
 	const uint32_t cs = A(0);
-	std::memset(gm() + cs, 0, 24);
+	std::memset(gw(cs, 24), 0, 24);
 	wr32(cs + 4, 0xFFFFFFFF); // LockCount
 	std::lock_guard lk(g_cs_lock);
 	uint32_t index;

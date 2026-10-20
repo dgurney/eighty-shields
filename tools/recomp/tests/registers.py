@@ -64,10 +64,10 @@ class Sites(unittest.TestCase):
 
     def test_tile_at(self):
         # Steam's tile_at loads x with `mov cx, [esp+4]` and adds ecx, whose
-        # upper half is what the previous call of tile_at left; the sum's
-        # low word is kept.
+        # upper half is what the previous call of tile_at left: a merge,
+        # whose sum's low word is kept.
         self.check("steam", 0x00439620, {"known": ["ecx[16:31]"], "maybe": ["edx"]},
-                   (0x00439620, 0x00439634, "use"))
+                   (0x00439620, 0x00439634, "merge"))
 
     def test_allmul(self):
         # The 64-bit product is the result in edx:eax: adc ecx, edx.

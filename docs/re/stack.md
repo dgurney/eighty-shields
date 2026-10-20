@@ -61,16 +61,16 @@ writes the tables. The runs take about 8 minutes per release, most of it
 
 | | Steam | GOG |
 |---|---|---|
-| instructions that read dead stack (functions) | 339 (154) | 349 (158) |
-| of them in jgl.dll | 4 | 6 |
-| of them reading bytes nothing ever wrote (fresh stack) | 27 | 27 |
+| instructions that read dead stack (functions) | 326 (146) | 325 (147) |
+| of them in jgl.dll | 2 | 3 |
+| of them reading bytes nothing ever wrote (fresh stack) | 23 | 21 |
 | of them stale slots | 3 | 3 |
-| instructions that read ecx or edx another function left: left / through | 110 / 58 | 119 / 104 |
-| hand-written functions whose frames those reads read | 80 | 66 |
-| hand-written functions whose ecx or edx they read | 13 | 13 |
+| instructions that read ecx or edx another function left: left (merges) / through | 111 (55) / 58 | 119 (56) / 104 |
+| hand-written functions whose frames those reads read (bytes, `kept.json`) | 72 (1074) | 57 (1163) |
+| hand-written functions that keep parts of ecx or edx (`kept.json`) | 11 | 11 |
 | static candidates (functions), of them escaping | 3487 (736), 3026 | 3177 (688), 2703 |
 | functions whose depths the static pass cannot follow | 101 | 118 |
-| the runs' readers in the exe the static candidates have | 264 of 335 | 249 of 343 |
+| the runs' readers in the exe the static candidates have | 261 of 324 | 247 of 322 |
 
 The readers are spread over the game, the engine and the C runtime. The
 writers are concentrated: the frames read most are those of the engine's
@@ -99,12 +99,88 @@ The static candidates (`tools/recomp/frame.py`) are a superset to triage, not
 a verdict: every read of a function's own frame through `[esp+x]`, `[ebp-x]`,
 a pop or `leave` that some path reaches before a write to all its bytes. 87%
 (Steam) and 85% (GOG) of them are slots at or above an address the function
-takes, which a callee may write through the pointer. A `push ecx` counts as a write unless a callee
-left ecx, as for the audit, so a local reserved at the entry with the caller's
-ecx (often `this`) is taken for written. The pass covers the exe only, not
+takes, which a callee may write through the pointer. A `push ecx` counts as a
+write unless a callee left ecx, as for the audit, so a local reserved at the
+entry with the caller's ecx (often `this`) is taken for written. The pass covers the exe only, not
 jgl.dll, and leaves out the functions whose stack depths it cannot follow
 (its guess at what a call through a pointer pops, or a frame it cannot size).
-Of the runs' readers in the exe, it misses 71 in Steam and 94 in GOG: reads of
+Of the runs' readers in the exe, it misses 63 in Steam and 75 in GOG: reads of
 a stack object through a pointer (`mov ecx, [ecx+8]` in a method of a local
 object, the positive offsets in the tables), string instructions over stack
 buffers, blocks reached at more than one depth, and those functions.
+
+## What the reads change
+
+The audit's poison option (`CIV3R_STACK_AUDIT_POISON`, `docs/ARCHITECTURE.md`,
+"Testing aids") gives the reads other values than the original's, and
+`tools/tests/stack-poison.sh` compares the sessions with and without it:
+
+- `stack:a5` fills every dead byte that recompiled code reads with 0xa5. In
+  both releases every session plays as before and every saved game is the
+  same but for 63 bytes of one record, the game's date (DATE, `Game+0x370`,
+  "What varies" in `docs/re/saves.md`): the date is copied from a stack
+  temporary of 0x40 bytes that nothing sets in full (`rep movsd`, Steam
+  0x004fdbc5, GOG 0x004f48a7), and the date's copy reads a temporary's field
+  nothing set (Steam 0x004fdfd6, GOG 0x004f4c86). The state hashes change:
+  other dead bytes reach the memory the golden master hashes (the allocators
+  of the constructors above), without changing what the game does.
+- `registers:a5` fills the parts of every merge with 0xa5: the first read of
+  an upper part of eax, ecx or edx that a returned function left, together
+  with a part below it that the code replaced (`mov cx, [esp+4]; add eax,
+  ecx` in Steam's `tile_at`). Nothing changes in either release: the hashes
+  and saved games are the same. A merge of what an import left is its
+  result, not a merge (GOG's 0x005b97b9 reads the key state's high byte, in
+  ah, that GetKeyState returned; poisoned, the AI's turn went otherwise),
+  and so is a part that the code changed bit by bit (`call clamp_int; and
+  al, 0FEh; mov [m], eax`) or read before, a part read alone (`mov cl, 1;
+  mov [m], ch`) and one that a shift or rotate moves down (`mov cx, ax; shr
+  ecx, 16`).
+
+Stale slots are not poisoned: the register a returned function left that a
+function pushes is as often its result, which the function keeps on the
+stack, as a local it reserves.
+
+## Classes
+
+`docs/re/stack-sites.md` gives every read its class (`python -m recomp
+audit`, from `tools/recomp/data/reads.toml`, which records what the poison
+experiment found, and the instruction):
+
+- reads of dead stack: **save** where the bytes reach a saved game (the
+  date's two reads above), which matters; **don't-care** for the rest of the
+  runs' reads, which change neither the game's course nor a saved game, but
+  can reach hashed memory; **stale** for a stale slot read, which is the
+  read of the register pushed. The static candidates that no run reached are
+  not classified: what they read depends on what ran before them;
+- reads of ecx and edx, in the runs and as `registers.py` finds them: a
+  **result** where the code uses what the function left as a value (the
+  64-bit helpers' edx, GOG's functions that return in edx); a **convention**
+  where the function keeps what its caller had there, by leaving it (GOG's
+  optimised code calls functions it knows keep ecx) or restoring it
+  (`_chkstk`'s ecx, the `restore` of `reads.toml`), or where a read reaches
+  past a call that did not write the register (`through` in the runs);
+  **pushed** where it goes on the stack, as an argument or a local, which is
+  taken for a use where a run reads the slot (a stale slot above);
+  **reserved** for a push whose slot the code writes whole before anything
+  reads it (`push ecx` before `fstp dword ptr [esp]`); a **merge** (above),
+  which changes nothing where the runs reach it, and is taken to elsewhere;
+  **cpuid** for ecx that the CPU-info library's `cpuid` reads, as a subleaf
+  that none of its leaves takes (those set next to the `cpuid` are 0, 2 and
+  0x80000000; the others are taken to be too; the library is to be dropped,
+  #86); **independent** for `or r, eax` that a `jne` after `cmp eax, -1`
+  falls through to; **unreachable** for code in an exception handler,
+  which guest exceptions never reach; and **game**, a merge that changes the
+  game, which the experiment found none of. Code after a call that does not
+  return (`exit`) is not followed.
+
+What a hand-written function has to keep, by class, is in
+`docs/ARCHITECTURE.md`, "What a hand-written function keeps", and the bytes
+and registers that this gives each one are in `tools/recomp/data/kept.json`,
+which `python -m recomp audit --kept` writes from the runs: the bytes of its
+frames that any run read after it returned, as offsets from its entry esp
+(up to the end of its arguments, which it may reuse as locals: above them
+are its callers' bytes, which it writes through pointers as results), and the parts of ecx and edx
+its callers read as results, by convention, or by pushing them to a slot
+that a run reads. The bytes of a slot that a push of a register filled are
+the pusher's, and the register part its writer's. Every hand-written
+function is listed, so that one missing is one added since the runs.

@@ -18,7 +18,7 @@ from __future__ import annotations
 import iced_x86 as ix
 
 from .cfg import MNEMONIC, REGISTER, Block, Function, Insn, Program, RecompileError
-from .registers import MASK as REGISTER_PARTS, instruction_masks
+from .registers import MASK as REGISTER_PARTS, instruction_masks, kept, mergeable
 from .stack import StackDepths
 
 OK = ix.OpKind
@@ -71,6 +71,8 @@ JCC = {"jo", "jno", "jb", "jae", "je", "jne", "jbe", "ja", "js", "jns", "jp", "j
 LOWERS_ESP = {"push", "pushad", "pushfd", "pushf", "call", "enter"}
 # The stack audit's parts of eax, ecx and edx (registers.py).
 AUDIT_PARTS = {r: REGISTER_PARTS[r] for r in (R.EAX, R.ECX, R.EDX)}
+# The parts above each register's low byte.
+POISONABLE = 0o666
 _INFO = ix.InstructionInfoFactory()
 
 TRAP_MNEMONICS = {
@@ -656,7 +658,12 @@ class FunctionLifter:
         address and the register parts it reads, pushes and writes."""
         if self.mod.audit:
             rd, rp, wr = instruction_masks(ins)
-            self.w(f"rc::audit::insn({hexu(ins.ip)}, {rd:#x}, {rp:#x}, {wr:#x});")
+            merges = mergeable(ins, rd) | mergeable(ins, rp)
+            if merges & POISONABLE:
+                # The poison option's (rc/audit.h), before the instruction reads.
+                self.w(f"rc::audit::poison({hexu(ins.ip)}, eax, ecx, edx, {merges:#x});")
+            self.w(f"rc::audit::insn({hexu(ins.ip)}, {rd:#x}, {rp:#x}, {wr:#x}, {kept(ins, rd, wr):#x}, "
+                   f"{merges:#x});")
 
     def audit_calling(self) -> str:
         return "rc::audit::calling(); " if self.mod.audit else ""

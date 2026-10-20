@@ -9,6 +9,10 @@
 #   setup, game and end-of-game screens (tools/tests/menus.txt);
 # - load-<save>: each save of saves/ loaded and saved again.
 #
+# The saved games each session makes are kept as <out>/saves/<session>.SAV,
+# and golden.sh's hashes as <out>/golden.txt, for comparing the runs with
+# the audit's poison option (CIV3R_STACK_AUDIT_POISON, docs/re/stack.md)
+# against those without.
 #   tools/tests/stack-audit.sh <build> <out>
 #
 # Needs CIV3_DIR, as golden.sh. `python -m recomp audit` reads the logs.
@@ -24,16 +28,17 @@ if ! grep -q '^CIV3_STACK_AUDIT:BOOL=ON' "$build/CMakeCache.txt"; then
 fi
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
-rm -f "$out"/*.tsv
+rm -rf "$out"/*.tsv "$out/saves"
+mkdir -p "$out/saves"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 # Plays `script` as the session `name`, from an overlay whose "Latest Save"
-# is `save` (if any), as golden.sh does. Afterwards the saves' folders but
-# for the autosaves' must hold `saves` saved games.
+# is `save` (if any), as golden.sh does. The session must save one game, but
+# for the autosaves, which is kept.
 failed=0
 play() {
-	local name=$1 save=$2 script=$3 saves=$4 dir=$work/$1
+	local name=$1 save=$2 script=$3 dir=$work/$1
 	mkdir -p "$dir/overlay/Conquests/Saves/Audit"
 	[[ -n $save ]] && cp "$repo/$save" "$dir/overlay/Conquests/Saves/Audit/audit.SAV"
 	printf '[Conquests]\r\nLatest Save=C:\\Civ3\\Conquests\\Saves\\Audit\\audit\r\n' \
@@ -50,11 +55,13 @@ play() {
 		return 1
 	fi
 	local found
-	found=$(find "$dir/overlay/Conquests/Saves" -path '*/Saves/Auto' -prune -o -iname '*.sav' -print | wc -l)
-	if ((found != saves)); then
-		echo "stack-audit.sh: $name: expected $saves saved games, found $found" >&2
+	mapfile -t found < <(find "$dir/overlay/Conquests/Saves" -path '*/Saves/Auto' -prune -o -iname '*.sav' \
+		! -name audit.SAV -print)
+	if ((${#found[@]} != 1)); then
+		echo "stack-audit.sh: $name: expected one saved game, found ${#found[@]}" >&2
 		return 1
 	fi
+	cp "${found[0]}" "$out/saves/$name.SAV"
 	echo "$name: $(grep -c . "$out/$name.tsv") lines"
 }
 
@@ -62,17 +69,17 @@ load="wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wa
 load+=";click 726 232;wait idle;key ctrl+s;wait idle;key RETURN;wait idle;quit"
 
 pids=()
-CIV3_DIR=$CIV3_DIR STACK_AUDIT_DIR=$out "$repo/tools/tests/golden.sh" "$build" >"$work/golden.txt" &
+CIV3_DIR=$CIV3_DIR STACK_AUDIT_DIR=$out "$repo/tools/tests/golden.sh" "$build" "$out/saves" >"$out/golden.txt" &
 pids+=($!)
-play menus "" "@$repo/tools/tests/menus.txt" 1 &
+play menus "" "@$repo/tools/tests/menus.txt" &
 pids+=($!)
 for save in "$repo"/saves/*.[Ss][Aa][Vv]; do
 	name=${save##*/}
-	play "load-${name%.*}" "saves/$name" "$load" 2 &
+	play "load-${name%.*}" "saves/$name" "$load" &
 	pids+=($!)
 done
 for pid in "${pids[@]}"; do
 	wait "$pid" || failed=1
 done
-sed 's/^/golden: /' "$work/golden.txt"
+sed 's/^/golden: /' "$out/golden.txt"
 exit $failed

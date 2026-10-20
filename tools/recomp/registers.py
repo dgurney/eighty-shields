@@ -158,6 +158,8 @@ def instruction_masks(ins) -> tuple[int, int, int]:
         if u.access in _KILL:
             wr |= m
     mn = ins.mn
+    if _same(i, mn):
+        return 0, 0, 0
     if mn in ("pushad", "pusha") or (mn == "push" and i.op0_kind == OK.REGISTER):
         return 0, rd, wr
     reg0 = i.op_count == 2 and i.op0_kind == OK.REGISTER and MASK.get(i.op0_register)
@@ -174,6 +176,28 @@ def instruction_masks(ins) -> tuple[int, int, int]:
     if (i.has_rep_prefix or i.has_repne_prefix) and i.is_string_instruction:
         wr |= MASK[R.ECX]  # 0, or the count left by repe/repne
     return rd, 0, wr
+
+
+# The instructions that change a register bit by bit, so that what each part
+# holds afterwards comes from what it held.
+BITWISE = ("and", "or", "xor", "not")
+
+
+def kept(ins, rd: int, wr: int) -> int:
+    """The parts an instruction changes bit by bit (BITWISE), whose values
+    stay those of what they were."""
+    return rd & wr if ins.mn in BITWISE else 0
+
+
+def _same(i: ix.Instruction, mn: str) -> bool:
+    """A padding instruction that leaves its register as it is: `mov r, r`,
+    `xchg r, r` or `lea r, [r]` (of 32-bit registers)."""
+    if i.op_count != 2 or i.op0_kind != OK.REGISTER or ix.RegisterInfo(i.op0_register).size != 4:
+        return False
+    r = i.op0_register
+    if mn in ("mov", "xchg"):
+        return i.op1_kind == OK.REGISTER and i.op1_register == r
+    return mn == "lea" and i.memory_base == r and i.memory_index == R.NONE and i.memory_displacement == 0
 
 
 def _unread(mn: str, reg: int, imm: int) -> int:
@@ -196,6 +220,33 @@ def _unread(mn: str, reg: int, imm: int) -> int:
 
 def _gen_kill(rd: int, rp: int, wr: int) -> tuple[int, int]:
     return value(rd) | pushed(rp), FULL & ~planes(wr)
+
+
+# The instructions that move a register's upper parts into its low ones,
+# whose reads of them are no merges.
+DOWNWARD = ("shr", "sar", "ror", "rol", "rcr", "rcl", "shrd", "bswap")
+
+
+def mergeable(ins, read: int) -> int:
+    """The parts of `read`, what the instruction reads as values or pushes,
+    that can merge (_merged)."""
+    return 0 if ins.mn in DOWNWARD else read
+
+
+def _merged(read: int, replaced: int, merges: int) -> int:
+    """The parts of `read` that merge a value the call left with one the
+    code put in the part below it since: an upper part that the instruction
+    reads together with a lower part the code replaced (`mov cx, [m]` before
+    `add eax, ecx`), its `merges` (mergeable). rc::audit's merged() is the
+    same."""
+    out = 0
+    for k in range(3):
+        for part in (2, 4):
+            bit = part << (3 * k)
+            below = (part - 1) << (3 * k)
+            if read & merges & bit and merges & replaced & below:
+                out |= bit
+    return out
 
 
 def _reader_kind(ins, parts: int) -> str:
@@ -237,14 +288,15 @@ class Result:
     readers: dict[tuple[int, int], dict[tuple, int]] = field(default_factory=dict)
     by_target: dict[int, list[Site]] = field(default_factory=dict)  # the direct call sites of each function
 
-    def trace(self, fva: int, parts: int) -> dict[tuple[int, int, str], int]:
+    def trace(self, fva: int, parts: int, noreturn: set[int] = frozenset()) -> dict[tuple[int, int, str], int]:
         """The instructions that read, in the end, the parts that function
         `fva` leaves its callers: from its call sites and those of the
         functions that tail-jump to it, through returns to their callers'
         call sites and through calls and tail jumps to their targets' entries,
-        as (function, instruction, how) -> parts, how being use, store or
-        push, or `indirect` where a call or jump through a pointer may read
-        them."""
+        as (function, instruction, how) -> parts, how being use, store,
+        push or merge, or `indirect` where a call or jump through a pointer
+        may read them. The functions of `noreturn` never return, so what
+        follows their calls is not reached through them."""
         a = self.analysis
         prog = a.prog
         out: dict[tuple[int, int, str], int] = defaultdict(int)
@@ -257,6 +309,8 @@ class Result:
             seen.add(item)
             what, va, pend = item
             if what == "ret":
+                if va in noreturn:
+                    continue
                 if va in self.indirect and live(self.indirect_reads) & pend:
                     out[(va, va, "indirect")] |= live(self.indirect_reads) & pend
                 for s in self.by_target.get(va, ()):
@@ -273,7 +327,7 @@ class Result:
                 caller = va
                 found = a.readers(prog.functions[va], None, pend)
             for (ip, how, target), p in found.items():
-                if how in ("use", "store", "push"):
+                if how in ("use", "store", "push", "merge"):
                     out[(caller, ip, how)] |= p
                 elif how == "call":
                     if target is None:
@@ -534,6 +588,27 @@ class _Analysis:
             dirty |= raised
         return ret, ind
 
+    def minus_one(self, ins) -> bool:
+        """`or r, eax` where eax is -1: it falls through a `jne` after `cmp
+        eax, -1`, with nothing between them that writes eax or the flags, so
+        the result is -1 whatever r held."""
+        i = ins.i
+        if ins.mn != "or" or i.op1_kind != OK.REGISTER or i.op1_register != R.EAX:
+            return False
+        for a in range(ins.ip - 16, ins.ip):
+            p = self.prog.decode(a)
+            if p is None or p.mn != "cmp" or p.i.op0_kind != OK.REGISTER or p.i.op0_register != R.EAX or \
+                    p.i.op1_kind not in _IMMEDIATES or p.i.immediate(1) & 0xFFFFFFFF != 0xFFFFFFFF:
+                continue
+            q = self.prog.decode(p.next)
+            while q is not None and q.next < ins.ip and q.i.flow_control == F.NEXT and \
+                    not q.i.rflags_modified and not self.ins_masks(q)[2] & MASK[R.EAX]:
+                q = self.prog.decode(q.next)
+            if q is not None and q.next == ins.ip and q.i.condition_code == ix.ConditionCode.NE and \
+                    q.i.flow_control == F.CONDITIONAL_BRANCH:
+                return True
+        return False
+
     def _block_of(self, fn: Function) -> dict[int, int]:
         """The block of each call in the function."""
         m = self.call_blocks.get(fn.entry)
@@ -546,22 +621,27 @@ class _Analysis:
         """The instructions that read the parts `pending` left by the call
         at `ip` (or that the function finds on entry, for none) before
         anything writes them: (ip, how, target) -> parts.
-        `how` is push, store or use; `call` for a callee that reads them on
+        `how` is push, store or use, or merge for an upper part read whose
+        lower part the code replaced (_merged); `call` for a callee that reads them on
         entry (target: its entry, or none for an indirect call); `ret` for
         the function's callers and `tail` for a tail jump's target and its
         callers."""
         out: dict[tuple, int] = defaultdict(int)
+        # Along each path, besides the parts still pending: those the code
+        # replaced since (merges read what is above them), and those it has
+        # read (a later read of one is the same value's).
         if ip is None:
-            work = [(fn.entry, pending, None)]
+            work = [(fn.entry, pending, 0, 0, None)]
         else:
-            work = [(self._block_of(fn)[ip], pending, ip)]
+            work = [(self._block_of(fn)[ip], pending, 0, 0, ip)]
         seen = set()
         while work:
-            va, pend, skip = work.pop()
+            item = work.pop()
+            va, pend, repl, used, skip = item
             b = fn.blocks.get(va)
-            if b is None or (va, pend, skip) in seen:
+            if b is None or item in seen:
                 continue
-            seen.add((va, pend, skip))
+            seen.add(item)
             insns = b.insns
             if skip is not None:
                 insns = insns[next(k for k, ins in enumerate(insns) if ins.ip == skip) + 1:]
@@ -580,11 +660,22 @@ class _Analysis:
                     pend &= live(hi)
                     continue
                 rd, rp, wr = self.ins_masks(ins)
-                if rd & pend:
-                    out[(ins.ip, _reader_kind(ins, rd & pend), None)] |= rd & pend
-                if rp & pend:
-                    out[(ins.ip, "push", None)] |= rp & pend
-                pend &= ~wr
+                merges = mergeable(ins, rd) | mergeable(ins, rp)
+                for parts, how in ((rd & pend, None), (rp & pend, "push")):
+                    if not parts:
+                        continue
+                    merged = _merged(parts & ~used, repl, merges)
+                    if merged:
+                        out[(ins.ip, "merge", None)] |= merged
+                    if parts & ~merged:
+                        out[(ins.ip, how or _reader_kind(ins, parts & ~merged), None)] |= parts & ~merged
+                    # A merged part stays the leftover it was: a later read
+                    # merges it too.
+                    used |= parts & ~merged
+                replaced = wr & ~(0 if self.minus_one(ins) else kept(ins, rd, wr))
+                pend &= ~replaced
+                repl |= replaced
+                used &= ~replaced
             if not pend:
                 continue
             if b.kind == "ret":
@@ -595,7 +686,7 @@ class _Analysis:
             if b.kind == "jmpi" and not b.switch and self._import(b.last.i) is None:
                 out[(b.last.ip, "tail", None)] |= pend
             for s in b.succs:
-                work.append((s, pend, None))
+                work.append((s, pend, repl, used, None))
         return dict(out)
 
 

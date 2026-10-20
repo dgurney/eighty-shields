@@ -2649,22 +2649,6 @@ def arg_addr(k: int) -> int:
     return ESP0 - T.ESP_SHIFT + 4 * k
 
 
-def popped(fn, noreturn: set[int]) -> int:
-    """The argument bytes the function's `ret` pops, of the rets it can reach
-    with `noreturn` the functions that do not return (overrides.runs); for a
-    function that reaches none (the C runtime's entry, which ends in exit),
-    of all of them; none for one that has none (fast_error_exit, which ends
-    in ExitProcess)."""
-    reached = {ins.ip for ins in overrides_toml.runs(fn, noreturn)}
-    rets = [b for b in fn.blocks.values() if b.kind == "ret"]
-    if not rets:
-        return 0
-    ns = {b.last.i.immediate(0) if b.last.i.op_count else 0 for b in [b for b in rets if b.last.ip in reached] or rets}
-    if len(ns) != 1:
-        raise RuntimeError(f"{fn.entry:08x} returns with ret {', '.join(map(str, sorted(ns)))}")
-    return ns.pop()
-
-
 def sealed(fn, info):
     """function_info's copy of `fn`, with a jump to itself after it if it
     ends in a call that does not return (ExitProcess, _exit), where the CFG
@@ -3071,7 +3055,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         # entry the lifted side replaces with the hand-written function.
         own = copy_snippet(EXE, va, infos[va], prefix=f"H_{ov.name}", callees="O")
         hand_written[own.name] = f"civ3_tested_{ov.name}"
-        dead = (STACK, ESP0 - T.ESP_SHIFT + 4 + popped(prog.functions[va], noreturn))
+        dead = (STACK, ESP0 - T.ESP_SHIFT + 4 + overrides_toml.popped(prog.functions[va], noreturn))
         # ecx and edx are scratch, but what a function that keeps its frame
         # leaves in them can reach memory too (override.h, civ3::push).
         gpr = {} if ov.frame else {ECX: 0} | ({} if ov.returns == "edx:eax" else {EDX: 0}) | \

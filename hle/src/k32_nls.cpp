@@ -47,7 +47,7 @@ HLE_API("kernel32", GetOEMCP, 0) { return 437; }
 
 HLE_API("kernel32", GetCPInfo, 2) {
 	const uint32_t p = A(1);
-	std::memset(gm() + p, 0, 20);
+	std::memset(gw(p, 20), 0, 20);
 	wr32(p, 1);       // MaxCharSize
 	wr8(p + 4, '?');  // DefaultChar
 	return 1;

@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# The stack audit's poison experiment (docs/re/stack.md, "What the reads
+# change"): runs tools/tests/stack-audit.sh's sessions on a stack audit build
+# without poison and with each poison given (CIV3R_STACK_AUDIT_POISON, rc/audit.h),
+# all at once, and compares each poisoned run's golden-master hashes and saved
+# games with the clean run's.
+#
+#   tools/tests/stack-poison.sh <build> <out> [<poison>...]
+#
+# The poisons default to stack:a5 and registers:a5. Each run's logs and saves
+# stay in <out>/clean and <out>/<poison>. Needs CIV3_DIR. Prints what
+# differs, and exits 1 if a session failed or a poisoned one saved no game
+# or one that savediff.py cannot compare.
+set -euo pipefail
+
+build=${1:?usage: $0 <build> <out> [<poison>...]}
+out=${2:?usage: $0 <build> <out> [<poison>...]}
+shift 2
+(($# == 0)) && set -- stack:a5 registers:a5
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+mkdir -p "$out"
+
+run() {
+	local name=$1 poison=$2
+	if ! CIV3R_STACK_AUDIT_POISON=$poison "$repo/tools/tests/stack-audit.sh" "$build" "$out/$name" \
+		>"$out/$name.txt" 2>&1; then
+		cat "$out/$name.txt" >&2
+		echo "stack-poison.sh: the $name run failed" >&2
+		return 1
+	fi
+}
+
+pids=()
+run clean "" &
+pids+=($!)
+for p in "$@"; do
+	run "${p//:/-}" "$p" &
+	pids+=($!)
+done
+failed=0
+for pid in "${pids[@]}"; do
+	wait "$pid" || failed=1
+done
+((failed)) && exit 1
+
+for p in "$@"; do
+	dir=$out/${p//:/-}
+	if diff -u --label clean --label "$p" "$out/clean/golden.txt" "$dir/golden.txt"; then
+		echo "$p: the golden master's hashes and saves are the same"
+	fi
+	for save in "$out/clean/saves"/*.SAV; do
+		name=${save##*/}
+		if [[ ! -f $dir/saves/$name ]]; then
+			echo "stack-poison.sh: the $p run saved no $name" >&2
+			failed=1
+		elif cmp -s "$save" "$dir/saves/$name"; then
+			echo "$p: $name is the same"
+		else
+			echo "$p: $name differs:"
+			# 1 is a difference, which this reports; anything else a failure.
+			status=0
+			python3 "$repo/tools/tests/savediff.py" "$save" "$dir/saves/$name" || status=$?
+			((status == 1)) || failed=1
+		fi
+	done
+done
+exit "$failed"
