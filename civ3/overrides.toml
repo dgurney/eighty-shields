@@ -377,6 +377,25 @@ pcx_magic8 = { steam = 0x007556d4, gog = 0x00738f18, size = 27 }
 default_palette = { steam = 0x00ccd70c, gog = 0x00caae68 }
 screen_bits = { steam = 0x00ceed38, gog = 0x00ccc9f4 }
 
+# The engine's surface (civ3/engine/surface.cpp, docs/re/engine.md): its
+# vtable, and its base's, which GOG's constructor writes first (Steam's
+# calls the base's constructor), with their slots (in Steam, the tester
+# gives them places of their own: theirs would overlap temp_str's, which the
+# pcx test's palette list reaches); jgl's object, which makes and destroys jgl
+# surfaces; whether surface_create is making one, when release keeps the
+# surface's own palette; the palette of the engine's palette list that the
+# reader made last, which nothing else reads; what the constructor and
+# release write to the surface's default_40, and the default font; and the
+# extension the reader gives a name without a dot.
+surface_vtable = { steam = 0x0068e2cc, gog = 0x006711d0, size = 0x14 }
+surface_base_vtable = { steam = 0x0068e2f8, gog = 0x006711e4, size = 0xc }
+jgl = { steam = 0x00ccdb7c, gog = 0x00cab2cc }
+surface_creating = { steam = 0x00ccdb78, gog = 0x00cab2c8 }
+pcx_list_palette = { steam = 0x00ccdb60, gog = 0x00cab2b0 }
+surface_default_40 = { steam = 0x0074ce2c, gog = 0x0072fe68 }
+default_font = { steam = 0x00ce6254, gog = 0x00cc3f20 }
+str_pcx = { steam = 0x0069d5a4, gog = 0x00680594, size = 5 }
+
 # The C runtime's end (civ3/crt/onexit.cpp, exit.cpp, message.cpp and
 # signal.cpp): the atexit table, a block in the heap, and its end; whether
 # exit has reached ExitProcess (_C_Exit_Done), has started
@@ -2964,6 +2983,54 @@ gog = 0x0062f550
 test = "pcx"
 frame = true
 
+# The engine's surface (civ3/engine/surface.cpp, docs/re/engine.md): its
+# constructor, destructors and release, the making of its jgl surface
+# (surface_init, and surface_create, which the decoders call), and the PCX
+# reader, through which the game loads most of its art. The pcx test runs
+# them with the decoders.
+
+[surface_construct]
+steam = 0x0060fc10
+gog = 0x005fc420
+test = "pcx"
+frame = true
+
+[surface_delete]
+steam = 0x0060fea0
+gog = 0x005fc560
+test = "pcx"
+frame = true
+
+[surface_destruct]
+steam = 0x0060fee0
+gog = 0x005fc580
+test = "pcx"
+frame = true
+
+[surface_release]
+steam = 0x0060ff60
+gog = 0x005fc5f0
+test = "pcx"
+frame = true
+
+[surface_init]
+steam = 0x006101f0
+gog = 0x005fc710
+test = "pcx"
+frame = true
+
+[surface_create]
+steam = 0x006102c0
+gog = 0x005fc7b0
+test = "pcx"
+frame = true
+
+[pcx_read]
+steam = 0x00610360
+gog = 0x005fc820
+test = "pcx"
+frame = true
+
 # Recompiled functions that hand-written ones call.
 
 # WinMain, the SEH handler of the runtime's __try blocks, and GOG's choice
@@ -3096,7 +3163,7 @@ gog = 0x005f98b0
 recompiled = true
 
 # The PCX decoders': the screen's bits a pixel (which reads screen_bits),
-# the surface's creation, the palette's copy (which does nothing), its load
+# the palette's copy (which does nothing), its load
 # of a BITMAPINFO's colours and the surface's taking of a palette, the fill
 # of 16-bit pixels, and the exception handler of the 16-bit decoder's local
 # palette; and Steam's methods of the surface and palette that GOG's
@@ -3107,11 +3174,6 @@ recompiled = true
 [screen_depth]
 steam = 0x00652f90
 gog = 0x0062f2e0
-recompiled = true
-
-[surface_create]
-steam = 0x006102c0
-gog = 0x005fc7b0
 recompiled = true
 
 [palette_assign]
@@ -3181,4 +3243,69 @@ recompiled = true
 
 [palette_lut565]
 steam = 0x00619dd0
+recompiled = true
+
+# The engine surface's: Steam's constructor of its base (GOG's compiler
+# inlined it), the constructor and destructor of the two tables it holds
+# and its resets of them, the default font (Steam's function, GOG's
+# compiler read the global), the setting of its fonts, the mapped file's
+# destructor, GOG's add of the palette list's template (Steam's
+# palette_list_add calls its own, which GOG's reader inlined), and the
+# exception handlers that the constructor's, the destructor's and the
+# reader's frames hold.
+[surface_base_construct]
+steam = 0x00612f20
+recompiled = true
+
+[table_construct]
+steam = 0x0062ab40
+gog = 0x0060eff0
+recompiled = true
+
+[table_destruct]
+steam = 0x0062abf0
+gog = 0x0060f070
+recompiled = true
+
+[surface_reset_table_b4]
+steam = 0x006153b0
+gog = 0x005fff40
+recompiled = true
+
+[surface_reset_table_254]
+steam = 0x00615430
+gog = 0x005fff90
+recompiled = true
+
+[default_font_get]
+steam = 0x006111f0
+recompiled = true
+
+[surface_set_font]
+steam = 0x00611210
+gog = 0x005fd320
+recompiled = true
+
+[mapped_file_destruct]
+steam = 0x0064ddf0
+gog = 0x0062aed0
+recompiled = true
+
+[palette_list_template_add]
+gog = 0x004017e0
+recompiled = true
+
+[surface_construct_unwind]
+steam = 0x0068129e
+gog = 0x00662e8e
+recompiled = true
+
+[surface_destruct_unwind]
+steam = 0x006812ce
+gog = 0x00662ebc
+recompiled = true
+
+[pcx_read_unwind]
+steam = 0x006812f7
+gog = 0x00662ee9
 recompiled = true

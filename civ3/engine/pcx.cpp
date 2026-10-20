@@ -75,7 +75,7 @@ constexpr Side bottom = [](const Clip& r) { return r.bottom().get(); };
 } // namespace
 
 CIV3_RECOMPILED(screen_depth);
-CIV3_RECOMPILED(surface_create);
+CIV3_HAND_WRITTEN(surface_create);
 CIV3_RECOMPILED(palette_construct);
 CIV3_RECOMPILED(palette_destruct);
 CIV3_RECOMPILED(palette_assign);

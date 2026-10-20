@@ -452,6 +452,10 @@ def planted_pcx(*changes: tuple[str, str, int]) -> str:
     return planted_source(os.path.join("engine", "pcx.cpp"), *changes)
 
 
+def planted_surface(*changes: tuple[str, str, int]) -> str:
+    return planted_source(os.path.join("engine", "surface.cpp"), *changes)
+
+
 # Hand-written functions with a planted bug each (civ3/include/civ3/override.h).
 PLANTED_OVERRIDES = [
     ("strncpy", "pads one byte too few", """CIV3_CDECL(strncpy) {
@@ -1156,6 +1160,24 @@ CIV3_THISCALL(map_in_bounds, 2) {
          "const uint32_t table = !c.edx ? civ3::call(c, civ3_palette_lut565, {}, self + ret[3])", 1),
         ("vcall(c, palette, jgl_palette::lut565, false, {}, self + ret[1]);",
          "vcall(c, palette, jgl_palette::lut555, false, {}, self + ret[1]);", 1))),
+    # The engine surface's (the pcx test, with the surface's and the reader's
+    # cases), each in Steam's code and in GOG's.
+    ("surface_release", "leaves the blocks it frees in the surface", planted_surface(
+        ("\t\t\tciv3::call(c, civ3_heap_free, {block}, self + 0xba);\n\t\t\ts.blocks()[i] = 0;\n",
+         "\t\t\tciv3::call(c, civ3_heap_free, {block}, self + 0xba);\n", 1),
+        ("\t\t\twr32(c, c.edi, 0);\n", "", 1))),
+    ("surface_init", "keeps the surface's jgl flags when given others", planted_surface(
+        ("\t\ts.jgl_flags() = flags;\n", "", 1),
+        ("\t\ts.jgl_flags() = c.eax;\n", "", 1))),
+    ("surface_create", "pushes its first call's return address for the delegate's", planted_surface(
+        ("Surface::delegate_create, {}, self + 0x4c);", "Surface::delegate_create, {}, self + 0x3e);", 1),
+        ("self + 0x35);", "self + 0x1d);", 1))),
+    ("pcx_read", "adds the extension to a name with a dot", planted_surface(
+        ("if (p == name) civ3::call(c, civ3_string_append", "civ3::call(c, civ3_string_append", 1),
+        ("\t\t\t\textension = false;\n", "", 1))),
+    ("pcx_read", "gives the jgl surface the list's palette without a palette mode", planted_surface(
+        ("} else if ((c.eax = flags & 3)) {", "} else if ((c.eax = flags | 3)) {", 1),
+        ("else if (!(c.eax & 3)) set = false;", "else if (false) set = false;", 1))),
     ("memmove", "copies forwards over a destination above its source", planted_crt(
         "string.cpp", ("\tstd::memmove(civ3::ptr(c, dst), civ3::ptr(c, src), n);\n",
                        "\tfor (uint32_t k = 0; k < n; ++k) rc::wr8(c.mem, dst + k, rc::rd8(c.mem, src + k));\n", 1))),

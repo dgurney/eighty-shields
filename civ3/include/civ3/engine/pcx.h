@@ -1,8 +1,10 @@
-// The engine's PCX decoders (docs/re/engine.md, "PCX images"): the file's
-// header, and the engine's surface that the pixels are decoded into, which
-// holds one of jgl's surfaces (docs/re/jgl.md, 2.4).
+// The engine's PCX decoders and its surface (docs/re/engine.md, "PCX images"
+// and "The engine's surface"): the file's header, and the engine's surface
+// that the pixels are decoded into and the PCX reader reads files into,
+// which holds one of jgl's surfaces (docs/re/jgl.md, 2.4).
 #pragma once
 
+#include "civ3/engine/flc.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -51,28 +53,114 @@ struct PcxHeader : View<PcxHeader, PcxHeaderLayout> {
 	static constexpr uint8_t run = 0xc0, run_count = 0x3f;
 };
 
-// The engine's surface, which holds one of jgl's surfaces and is what the
-// decoders and the dotted lines draw into; its methods are thiscall.
+// The engine's surface (vtable Steam 0x0068e2cc, GOG 0x006711d0), 0x2b8
+// bytes, which holds one of jgl's surfaces and is what the decoders and the
+// dotted lines draw into, and what the PCX reader reads a file into; its
+// methods are thiscall. jgl's surface keeps it as its owner, and jgl's
+// destructor clears its `jgl_surface` (docs/re/jgl.md, 2.3).
 struct SurfaceLayout {
-	static constexpr bool partial = true;
-
-	uint32_t vtable;                   // 0x00, slot Surface::delegate
+	uint32_t vtable;                   // 0x00, slots below
 	uint32_t jgl_surface;              // 0x04, or null; jgl_surface's slots below
+	uint32_t jgl_flags;                // 0x08, which the jgl surface is made with; 1 once one is made
+	uint32_t zero_0c[5];               // 0x0c, cleared by the constructor and release
+	uint32_t kind;                     // 0x20, surface_init's fifth argument
+	uint32_t zero_24;                  // 0x24, cleared by the constructor and release
+	uint8_t zero_28;                   // 0x28, as zero_24
+	uint8_t pad0[3];                   // 0x29
+	int32_t minus_one_2c;              // 0x2c, -1 from the constructor and release
+	uint32_t zero_30[4];               // 0x30, as zero_24
+	uint32_t default_40;               // 0x40, surface_default_40 from the constructor and release
+	int32_t minus_one_44;              // 0x44, as minus_one_2c
+	uint32_t zero_48[3];               // 0x48, as zero_24
+	uint32_t zero_54[2];               // 0x54, cleared by the constructor only
+	// Four fonts, the first the default font, which surface_set_font sets,
+	// and four values for each, which the constructor and release set: 0
+	// and -1 three times, -1, 2 and 2.
+	uint32_t fonts[4];                 // 0x5c
+	int32_t font_6c[4];                // 0x6c
+	int32_t font_7c[4];                // 0x7c
+	int32_t font_8c[4];                // 0x8c
+	int32_t font_9c[4];                // 0x9c
+	gaddr<Palette> own_palette;        // 0xac, that the reader made, or null
+	uint32_t zero_b0;                  // 0xb0, cleared by surface_reset_table_b4
+	uint32_t table_b4[0x18];           // 0xb4, an object of 0x60 bytes (table_construct)
+	int32_t minus_two_114[0x28];       // 0x114, -2 from the constructor and release
+	uint32_t blocks[0x28];             // 0x1b4, blocks of the heap, which release frees
+	uint32_t table_254[0x18];          // 0x254, as table_b4
+	uint32_t zero_2b4;                 // 0x2b4, cleared by surface_reset_table_254
 };
 static_assert(offsetof(SurfaceLayout, jgl_surface) == 0x04);
+static_assert(offsetof(SurfaceLayout, jgl_flags) == 0x08);
+static_assert(offsetof(SurfaceLayout, zero_0c) == 0x0c);
+static_assert(offsetof(SurfaceLayout, kind) == 0x20);
+static_assert(offsetof(SurfaceLayout, zero_24) == 0x24);
+static_assert(offsetof(SurfaceLayout, zero_28) == 0x28);
+static_assert(offsetof(SurfaceLayout, minus_one_2c) == 0x2c);
+static_assert(offsetof(SurfaceLayout, zero_30) == 0x30);
+static_assert(offsetof(SurfaceLayout, default_40) == 0x40);
+static_assert(offsetof(SurfaceLayout, minus_one_44) == 0x44);
+static_assert(offsetof(SurfaceLayout, zero_48) == 0x48);
+static_assert(offsetof(SurfaceLayout, zero_54) == 0x54);
+static_assert(offsetof(SurfaceLayout, fonts) == 0x5c);
+static_assert(offsetof(SurfaceLayout, font_6c) == 0x6c);
+static_assert(offsetof(SurfaceLayout, font_7c) == 0x7c);
+static_assert(offsetof(SurfaceLayout, font_8c) == 0x8c);
+static_assert(offsetof(SurfaceLayout, font_9c) == 0x9c);
+static_assert(offsetof(SurfaceLayout, own_palette) == 0xac);
+static_assert(offsetof(SurfaceLayout, zero_b0) == 0xb0);
+static_assert(offsetof(SurfaceLayout, table_b4) == 0xb4);
+static_assert(offsetof(SurfaceLayout, minus_two_114) == 0x114);
+static_assert(offsetof(SurfaceLayout, blocks) == 0x1b4);
+static_assert(offsetof(SurfaceLayout, table_254) == 0x254);
+static_assert(offsetof(SurfaceLayout, zero_2b4) == 0x2b4);
+static_assert(sizeof(SurfaceLayout) == 0x2b8);
 
 struct Surface : View<Surface, SurfaceLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(jgl_surface)
+	CIV3_FIELD(vtable) CIV3_FIELD(jgl_surface) CIV3_FIELD(jgl_flags) CIV3_FIELD(zero_0c) CIV3_FIELD(kind)
+	CIV3_FIELD(zero_24) CIV3_FIELD(zero_28) CIV3_FIELD(minus_one_2c) CIV3_FIELD(zero_30) CIV3_FIELD(default_40)
+	CIV3_FIELD(minus_one_44) CIV3_FIELD(zero_48) CIV3_FIELD(zero_54) CIV3_FIELD(fonts) CIV3_FIELD(font_6c)
+	CIV3_FIELD(font_7c) CIV3_FIELD(font_8c) CIV3_FIELD(font_9c) CIV3_FIELD(own_palette) CIV3_FIELD(zero_b0)
+	CIV3_FIELD(minus_two_114) CIV3_FIELD(blocks)
 
-	// Slot 4 (): another surface that this one stands for, or null; the
-	// decoders decode into 16 bits only through one.
-	static constexpr uint32_t delegate = 0x10;
+	static constexpr uint32_t size = 0x2b8;
+	static constexpr uint32_t table_b4_at = 0xb4, table_254_at = 0x254;
+	// The vtable's slots: 0 (width, height, bits, flags), which is
+	// surface_init's with a kind of 0; 1 surface_create (width, height,
+	// bits); 2 release (); 3 the scalar deleting destructor (flags); and 4
+	// (): another surface that this one stands for, or null (none for the
+	// engine's surface itself). The decoders decode into 16 bits only
+	// through one, and surface_create has it make the jgl surface, through
+	// its slot 3 (width, height, 1, bits).
+	static constexpr uint32_t delegate = 0x10, delegate_create = 0x0c;
+	// The reader's flags: the palette is the surface's own (`own_palette`;
+	// it must be given none), or a new one of the engine's palette list;
+	// otherwise the palette it is given, or none. With either, the jgl
+	// surface takes the palette's jgl palette once the file is decoded.
+	static constexpr uint32_t own_palette_mode = 1, from_list = 2;
+
+	// What surface_init and the reader return, besides jgl's and the
+	// decoders' errors.
+	enum Error : uint32_t {
+		ok = 0,
+		bad_argument = 3,    // no path, or a palette given with own_palette_mode
+		out_of_memory = 4,   // the own palette not made
+		not_found = 6,       // the file not mapped
+	};
 };
+
+// The vtable slots of jgl's object (docs/re/jgl.md, 2.2), which the global
+// `jgl` points to, that the surface's methods call, thiscall: a new jgl
+// surface of an owner (owner, flags), and the destruction of one (surface).
+namespace jgl_object {
+inline constexpr uint32_t new_surface = 0x7c;
+inline constexpr uint32_t destroy_surface = 0x8c;
+} // namespace jgl_object
 
 // The vtable slots of jgl's surfaces (docs/re/jgl.md, 2.4) that the decoders
 // and the lines call, all thiscall.
 namespace jgl_surface {
+inline constexpr uint32_t create = 0x04;      // (width, height, bits, flags, which jgl ignores): 0, or an error
 inline constexpr uint32_t pixel8 = 0x14;      // (x, y): the pixel's address
 inline constexpr uint32_t bits8 = 0x18;       // (): the pixels, locked
 inline constexpr uint32_t pixel16 = 0x1c;     // (x, y), as pixel8
@@ -81,6 +169,7 @@ inline constexpr uint32_t unlock = 0x24;      // (1), after the caller has writt
 inline constexpr uint32_t clip = 0xcc;        // (): the clip RECT
 inline constexpr uint32_t pitch = 0xe0;       // (): in pixels
 inline constexpr uint32_t format = 0xe4;      // (): its pixel format, the bits at +0 and the colour format at +4
+inline constexpr uint32_t set_palette = 0xec; // (jgl palette)
 } // namespace jgl_surface
 
 // The clip RECT that jgl_surface::clip gives, and the pixel format that

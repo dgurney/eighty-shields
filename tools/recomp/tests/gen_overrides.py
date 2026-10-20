@@ -938,6 +938,9 @@ TEST_IMPORT_STUBS = {
     "heap": heap.import_stubs(),
     "text": {name: Guest(nargs, body)
              for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()},
+    # The pcx test's reader (pcx.py) maps the file of its world, which it
+    # finds by its whole name.
+    "pcx": {name: Guest(nargs, body) for name, (body, nargs) in pcx.import_stub_bodies(LAST_ERROR).items()},
     "_lock": {"EnterCriticalSection": lock_race},
     # The environment setters convert the wide environment's strings, which
     # their states have (wenviron), to blocks they then read.

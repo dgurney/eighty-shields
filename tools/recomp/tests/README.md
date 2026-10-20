@@ -221,6 +221,11 @@ code and in GOG's), a PCX run one pixel longer, a negative palette entry
 loaded at its low byte, a try level left at 0 around a destructor, a 16-bit
 line converted through the other format's table or pushing its last call's
 own address as the return address (the PCX decoders', the same way), a
+release that leaves the blocks it frees in the surface, an init that keeps
+the surface's jgl flags when given others, a create that pushes its first
+call's return address for the delegate's, a reader that adds the extension
+to a name with a dot or gives the jgl surface the list's palette without a
+palette mode (the engine surface's, the same way), a
 `memmove` that copies forwards over a destination above its source, a
 `strncat` that writes no terminator when the count runs out, an
 `_isctype` that looks 256 up in the ctype table, an `atol` that saturates,
@@ -663,25 +668,37 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   `__heap_select` chooses the process heap.
 
   The PCX decoders and the dotted lines (`civ3/engine/pcx.cpp`,
-  `docs/re/engine.md`; `test = "pcx"`) have a test of their own in the same
-  way (`pcx.py`): a world in the BIG region of the engine's surface, its
-  jgl surface (pixels, pixel addresses, pitch, format, clip RECT, LockBits
-  and unlock, which notes a hash of the pixels), palettes with a jgl
-  palette and its lookup tables (SetRGB notes a hash of the colours), and
-  stubs of the surface's creation (which sizes the jgl surface, or fails),
-  Steam's palette destructor and Steam's LockBits of 16 bits, whose tail
-  jump through the vtable the tester cannot copy (the stub calls instead).
-  The palette's constructor and GOG's destructor are the flc test's stubs,
-  as stubs are shared by entry: the world keeps that test's places for
-  them, and the constructor gives the palette the jgl palette of a world
-  dword, none in the flc test, as the game's does. A driver runs a script
-  of the front end, the decoders and the lines, noting eax, ecx and edx
-  after each call and a hash of the jgl surface's fields; a call writes
-  over the frame of the one before, so each state makes one. The states
-  decode every PCX under the `--corpus` paths, each content once (3349 in
-  the installs, in tests of about 4 MiB of files each), through the front
-  end into 8 bits or (for one in four, by the file's hash) into 16, with or
-  without a palette; and edge cases: made-up files of runs of every count,
+  `docs/re/engine.md`; `test = "pcx"`), and the engine's surface with its
+  PCX reader (`civ3/engine/surface.cpp`), have a test of their own in the
+  same way (`pcx.py`): a world in the BIG region of the engine's surfaces,
+  jgl's object (which makes the world's jgl surface, its owner the surface,
+  and destroys it, clearing the owner's pointer as jgl's destructor does),
+  the jgl surface (its creation, which sizes it or fails, pixels, pixel
+  addresses, pitch, format, clip RECT, LockBits and unlock, which notes a
+  hash of the pixels), a delegate whose slot 3 sizes the jgl surface,
+  palettes with a jgl palette and its lookup tables (SetRGB notes a hash of
+  the colours), the default font, the engine's palette list as the flc
+  test's (empty or not, with an arena or its virtual base's), the file's
+  bytes, and stubs of the tables the surface holds, Steam's palette
+  destructor and Steam's LockBits of 16 bits, whose tail jump through the
+  vtable the tester cannot copy (the stub calls instead). operator new and
+  delete, the mapped file's constructor, and the palette's constructor and
+  destructors are the flc test's stubs, as stubs are shared by entry: the
+  world keeps that test's places for them, and the constructor gives the
+  palette the jgl palette of a world dword, none in the flc test, as the
+  game's does. The mapped file's open runs on the test's own stubs of the
+  Win32 functions it calls: FindFirstFileA and CreateFileA find the world's
+  file by its whole name, if the world says it opens, and
+  CreateFileMappingA and MapViewOfFile map its bytes or fail as the world
+  says. A driver runs a script of the front end, the decoders, the lines,
+  the surface's methods and the reader, noting eax, ecx and edx after each
+  call and hashes of two areas, the jgl surface's fields and the engine's
+  surface; a call writes over the frame of the one before, so most states
+  make one. The states read every PCX under the `--corpus` paths, each
+  content once (3349 in the installs, in tests of about 4 MiB of files
+  each), through the reader with the surface's own palette, a new one of
+  the list or the one given (or none), into 8 bits or (for one in four, by
+  the file's hash) into 16 through the delegate; and edge cases: made-up files of runs of every count,
   literal bytes and runs across lines and the image's end, in sizes and
   pitches and both formats, the prefix, headers of other manufacturers,
   encodings, versions, bits and planes, palettes loaded at offsets that
@@ -689,11 +706,21 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   failing (also with the game's local palette, which has no lookup table),
   files cut short; and lines of both depths around and across clip RECTs
   inside and beyond the surface, of both formats or another, through the
-  default palette or none, and without a jgl surface. Lines whose clipped
+  default palette or none, and without a jgl surface; the surface
+  constructed over random bytes, released, destroyed and deleted with and
+  without its jgl surface, own palette and blocks of the heap, while
+  surface_create is making a jgl surface or not, init's flags, kinds and
+  failures, create through init or the delegate; and the reader's palette
+  modes and other flags, with a palette given or not, the own palette made,
+  kept or deleted and its allocation failing, names with and without a
+  dot, a dot first or in a folder, none, the file missing, its mapping or
+  view failing, the decoder failing, files read one after another into the
+  same surface and into one without a jgl surface. Lines whose clipped
   ends are one pixel are left out, as the original writes on until it
   faults; so are palettes loaded from entries whose load would read a
-  return address in the frame, the copy's in the test: GOG's past 255 and
-  those from -40.
+  return address in the frame, the copy's in the test: GOG's past 255,
+  those from -40 and a negative count, whose load hands jgl's palette a
+  buffer it left unfilled.
 
   The text reader's, the search path's and the mapped file's functions, and
   the string functions that trim the reader's lines (`civ3/engine/files.cpp`,

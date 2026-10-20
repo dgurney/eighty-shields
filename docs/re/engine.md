@@ -1,8 +1,10 @@
 # The engine in Civ3Conquests.exe
 
 Firaxis's engine ("jackal", linked after the game code), as far as `civ3/`
-hand-writes it: the memory helpers (`civ3/engine/memory.cpp`) and the FLC
-decoder (`civ3/engine/flc.cpp`), with their structures in
+hand-writes it: the memory helpers (`civ3/engine/memory.cpp`), the FLC
+decoder (`civ3/engine/flc.cpp`), the files (`civ3/engine/files.cpp`), the
+PCX decoders (`civ3/engine/pcx.cpp`) and the surface with its PCX reader
+(`civ3/engine/surface.cpp`), with their structures in
 `civ3/include/civ3/engine/`. Addresses are Steam's, then GOG's
 (`docs/re/gog.md`). **[guess]** marks inference; everything else is read
 from the code of both releases. Steam's engine is compiled without
@@ -541,16 +543,15 @@ similarity, as GOG's compiler inlined the surface's methods, strlen,
 memcpy and memset.
 
 The PCX reader (Steam 0x00610360, GOG 0x005fc820), the engine's method that
-the game's 377 calls go through, maps the file (`docs/re/exe-os.md`, 4)
-and calls the front end with its view and size; it stays recompiled. The
+the game's 377 calls go through, maps the file and calls the front end with
+its view and size ("The engine's surface", below). The
 lines are not PCX code: the engine draws a dotted rectangle with them
 (Steam 0x006165d0, through 0x00615700 and 0x00615770, which pick the 8-
 or 16-bit line by the surface's bits), and they sit next to the decoders.
 
 The callees that stay recompiled are the screen's bits (`screen_depth`,
-Steam 0x00652f90, GOG 0x0062f2e0, 8 when its global is 0), the surface's
-creation (`surface_create(width, height, bits)`, 0x006102c0, 0x005fc7b0),
-the palette's constructor and destructor (0x0060f580 and 0x0060f620,
+Steam 0x00652f90, GOG 0x0062f2e0, 8 when its global is 0), the palette's
+constructor and destructor (0x0060f580 and 0x0060f620,
 0x005fbfa0 and 0x005fbfe0) and a method of it that does nothing
 (0x0060f650, 0x005fbff0: returns `this`), its load of a BITMAPINFO's colours
 (0x0060f820, 0x005fc0b0), the surface's taking of a palette (0x00615340,
@@ -610,6 +611,9 @@ construction is inside a `__try` whose handler (Steam 0x00681c7c, GOG
 0x00663aeb) destroys it, which the hand-written code registers in its frame
 but leaves out otherwise.
 
+The surface's creation (`surface_create(width, height, bits)`, below) gives
+the decoders their jgl surface.
+
 `decode8` writes each byte with memset, and then, with a palette given,
 loads the file's 256 colours (its last 0x300 bytes, after the 0x0c that
 marks them) into it: entries `first` to `first + count - 1`, each as an
@@ -644,3 +648,148 @@ slot (the hlines' y, the vlines' reserved local) and the vlines' pitch into
 x's slot. GOG's 8-bit decoder keeps the data and size past the prefix in
 their argument slots, as Steam's three do; GOG's front end and 16-bit
 decoder keep them in registers.
+
+## The engine's surface
+
+The engine's object around one of jgl's surfaces (`docs/re/jgl.md`, 2.4),
+which the PCX decoders and the dotted lines draw on and most of the game's
+art is loaded into; C3X calls it `PCX_Image`. jgl's surface keeps it as its
+owner, and the screen (Steam 0x00ccf900, `docs/re/jgl.md`, 2.3) is one.
+`civ3/engine/surface.cpp` hand-writes the constructor, the destructors and
+release, the making of the jgl surface and the PCX reader, and
+`civ3/include/civ3/engine/pcx.h` declares the object. The rest of the class
+(its drawing, fills and palettes, which follow the reader in the code, from
+Steam 0x00610710) stays recompiled.
+
+### The functions
+
+All are methods, thiscall:
+
+| Function (`civ3/engine/surface.cpp`) | Steam | GOG | `ret` |
+|---|---|---|---|
+| `surface_construct()`: the base's and the tables' constructors, the fields cleared | 0x0060fc10 | 0x005fc420 | |
+| `surface_delete(flags)`: the scalar deleting destructor (vtable slot 3) | 0x0060fea0 | 0x005fc560 | 4 |
+| `surface_destruct()`: release, and the tables' destructors | 0x0060fee0 | 0x005fc580 | |
+| `surface_release()`: everything the surface holds let go (below) | 0x0060ff60 | 0x005fc5f0 | |
+| `surface_init(width, height, bits, flags, kind, unused)`: a new jgl surface (below) | 0x006101f0 | 0x005fc710 | 0x18 |
+| `surface_create(width, height, bits)`: the decoders' (below) | 0x006102c0 | 0x005fc7b0 | 0xc |
+| `pcx_read(path, palette, first, count, flags)`: the PCX reader (below) | 0x00610360 | 0x005fc820 | 0x14 |
+
+The GOG partners were checked by hand, C3X's table's among them (its
+constructor and reader): GOG's constructor and destructor write the same
+vtable (0x006711d0), whose slots lead to GOG's functions of the table, and
+the other functions call each other as Steam's do, with GOG's compiler's
+inlining: the base's constructor, the default font (Steam's
+`default_font_get`, 0x006111f0), the mapped file's size and view, the
+palettes' deleting destructor, the reader's `strcat` and `strlen` (string
+instructions) and the palette list's `add` but for the template's (GOG
+0x004017e0, `palette_list_template_add`, Steam 0x004019d0, which Steam's
+`palette_list_add` 0x006134d0 calls).
+
+The vtable (Steam 0x0068e2cc, GOG 0x006711d0):
+
+| Slot | Steam | GOG | |
+|---|---|---|---|
+| 0 | 0x00415520 | 0x00414910 | `(width, height, bits, flags)`: `surface_init` with a kind of 0 |
+| 1 | 0x00415540 | 0x00414930 | `surface_create`, Steam's through a copy of its arguments, GOG's a `jmp` |
+| 2 | 0x00415560 | 0x00414940 | `jmp surface_release` |
+| 3 | 0x0060fea0 | 0x005fc560 | `surface_delete` |
+| 4 | 0x004cf6b0 | 0x005f9930 | the delegate: `xor eax, eax; ret`, none. A derived class's gives the object it stands for, whose slot 3 makes the jgl surface |
+
+The base's vtable (Steam 0x0068e2f8, GOG 0x006711e4) has `_purecall` in
+three slots; its constructor (Steam 0x00612f20) writes it and clears the
+jgl surface.
+
+### The object
+
+0x2b8 bytes (the game makes arrays of them of that size, Steam 0x00423e6b):
+
+| Offset | Type | Field |
+|---|---|---|
+| 0x000 | vtable | |
+| 0x004 | pointer | the jgl surface, or null |
+| 0x008 | uint32 | the flags the jgl surface is made with; 0 from the constructor, 1 once one is made unless given others |
+| 0x00c..0x01c | uint32 | cleared by the constructor and release |
+| 0x020 | uint32 | the kind, `surface_init`'s fifth argument; release clears it |
+| 0x024, 0x028 | uint32, byte | cleared by the constructor and release |
+| 0x02c | int32 | -1 from the constructor and release |
+| 0x030..0x03c | uint32 | cleared by the constructor and release |
+| 0x040 | uint32 | the global Steam 0x0074ce2c, GOG 0x0072fe68 (1) from the constructor and release |
+| 0x044 | int32 | -1 from the constructor and release |
+| 0x048..0x050 | uint32 | cleared by the constructor and release |
+| 0x054, 0x058 | uint32 | cleared by the constructor only |
+| 0x05c | 4 pointers | fonts: the default font (Steam 0x00ce6254, GOG 0x00cc3f20) and three nulls from the constructor and release; `surface_set_font` (Steam 0x00611210, GOG 0x005fd320) sets the four, the first only if its second dword is set |
+| 0x06c, 0x07c, 0x08c, 0x09c | 4 int32 each | a value for each font: 0 and -1 three times, -1, 2 and 2, from the constructor and release |
+| 0x0ac | pointer | the surface's own palette (0x58 bytes, `docs/re/engine.md`, "The objects"), which the reader makes |
+| 0x0b0 | uint32 | cleared by `surface_reset_table_b4` |
+| 0x0b4 | 0x60 bytes | a table (vtable Steam 0x0068e938, constructor 0x0062ab40, destructor 0x0062abf0), which `surface_init` resets to 0x50 entries of 0x20 bytes (Steam 0x006153b0) |
+| 0x114 | 0x28 int32 | -2 from the constructor and release |
+| 0x1b4 | 0x28 pointers | blocks of the heap, which release frees with `heap_free` (GOG's `free`) and `surface_reset_table_b4` forgets without freeing |
+| 0x254 | 0x60 bytes | a table as at 0x0b4, of 10 entries (Steam 0x00615430) |
+| 0x2b4 | uint32 | cleared by `surface_reset_table_254` |
+
+### Making the jgl surface
+
+jgl's object (the global `jgl`, Steam 0x00ccdb7c, GOG 0x00cab2cc,
+`docs/re/jgl.md`, 2.2) makes a jgl surface of an owner with its slot 0x7c
+`(owner, flags)` and destroys one with its slot 0x8c `(surface)`, whose
+destructor clears the owner's pointer to it. The surface owns its jgl
+surface and its own palette:
+
+- release destroys the jgl surface, deletes the own palette unless
+  `surface_creating` (Steam 0x00ccdb78, GOG 0x00cab2c8) is set, frees the
+  blocks at 0x1b4, and resets the fields as the constructor does, but for
+  the flags at 0x008, the tables and the fields at 0x054;
+- `surface_init(width, height, bits, flags, kind, unused)` releases the
+  surface, takes `flags` for its flags if they are not 0 (or 1 if its flags
+  are 0 too), has jgl's object make a jgl surface of them and calls its
+  slot 1, Create(width, height, bits, flags). An error is returned after
+  release again; otherwise the tables are reset, the fonts set to the
+  default font and three 0s, and the kind kept. The last argument is not
+  read;
+- `surface_create(width, height, bits)` sets `surface_creating` meanwhile,
+  so that release keeps the palette that the decoder is loading the file's
+  colours into, and makes the jgl surface through `surface_init(width,
+  height, bits, 0, kind, 0)` with the surface's kind, or, with a delegate,
+  through the delegate's slot 3 `(width, height, 1, bits)`. Steam's code
+  pushes those arguments before it asks for the delegate, MSVC's order
+  without optimisation, and GOG's after.
+
+So a second read into a surface releases the first's jgl surface and makes
+another of the new image's size and bits, but keeps its own palette, and
+the jgl surface that the game's art lives in is replaced whatever its size.
+
+### The reader
+
+`pcx_read(path, palette, first, count, flags)` returns 0 once the file is
+decoded into the surface, or an error, with the mapped file (a local)
+destroyed either way:
+- without a path, 3;
+- the palette that the file's colours `first` to `first + count - 1` are
+  loaded into (`docs/re/engine.md`, "The decoders") is, with flags bit 0,
+  the surface's own: 3 if `palette` is given, else made once (operator new
+  of 0x58 and its constructor, 4 if new fails) and its slot 0 called, which
+  makes its jgl palette; with bit 1 (and not bit 0), a new one of the
+  engine's palette list (the own one deleted first), whose slot 0 is called
+  too and which is kept in `pcx_list_palette` (Steam 0x00ccdb60, GOG
+  0x00cab2b0), which nothing else reads; otherwise `palette`, which may be
+  null. Most of the game's 377 direct calls (Steam; 383 in GOG) pass 1 or
+  2, about half each, and a few 0;
+- the name is `path` copied into a local of 0x104 bytes with `strcat`, and
+  ".pcx" added if the search for a dot, back from its end, does not find one
+  before it reaches the first byte: so a dot in a folder's name is taken for
+  the extension's, and one in the first byte is not;
+- the mapped file opens it with `mapped_file_open(name, 1)`, which finds it
+  along the search path ("The search path", above): 6 if that fails, which
+  is all the game sees of a missing file, one the mapping cannot open or an
+  empty one. Nothing is shown;
+- the front end decodes the file's view and size into the surface, which
+  surface_create gives a jgl surface of the image's size and bits; its error
+  is returned. With either palette mode the jgl surface then takes the
+  palette's jgl palette (its slot 0xec). A mode 3 is mode 1, and the
+  reader's test of `flags & 3` after the two bits is always false; other
+  bits are not read.
+
+GOG's reader inlines the mapped file's size (GetFileSize through the
+import table) and view, and the template's add's wrapper: it clears the
+list's `made` itself, calls the template's add and reads `made` back.

@@ -50,7 +50,7 @@ headers, for example), as `hle/src/autotest.cpp` does for the `.data` section.
 | `hle/` | `hle::` Win32 reimplementation, one file per DLL area, plus the platform layer (`display.cpp`, `config.cpp`). |
 | `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below), and the typed views of the game's structures (`include/civ3/game/`). |
 | `src/main.cpp` | Launcher. |
-| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md` (Steam addresses), `gog.md` (the GOG release), `rand.md`, `multiplayer.md`, `crt.md`, `engine.md` (the memory arena), `dcl.md` (the saves' compression), and the game's structures: `map.md`, `bic.md` (the scenario), `saves.md`. |
+| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md` (Steam addresses), `gog.md` (the GOG release), `rand.md`, `multiplayer.md`, `crt.md`, `engine.md` (the engine's memory, FLC and PCX decoders, files and surface), `dcl.md` (the saves' compression), and the game's structures: `map.md`, `bic.md` (the scenario), `saves.md`. |
 | `re/` (ignored) | Ghidra project and exports. Regenerate with the scripts in `tools/ghidra`. |
 
 ## The guest machine
@@ -622,6 +622,27 @@ the `overrides` suite's pcx test (`test = "pcx"`): a world of guest
 objects and stubs around the decoders, in which a driver decodes every PCX
 of both installs through the front end, into 8 bits or 16, and made-up,
 malformed and cut files, and draws lines around and across the clip RECT
+(`tools/recomp/tests/README.md`).
+
+The engine's surface (`civ3/engine/surface.cpp`, `docs/re/engine.md`, "The
+engine's surface"), which holds one of jgl's surfaces, and its PCX reader,
+through which the game loads most of its art: the constructor, the
+destructors and release, the making of the jgl surface through jgl's
+object (`surface_init`, and `surface_create`, which the decoders call), and
+the reader, which maps the file, gives the decoders the palette that its
+flags pick (the surface's own, a new one of the engine's palette list or the
+one it is given) and has the jgl surface take it. The surface owns its jgl
+surface and its own palette, which release lets go of, but for the palette
+while `surface_create` is making the jgl surface, so a second read replaces
+the jgl surface and keeps the palette. Allocations go through the
+hand-written heap in the original's order, and every function keeps each
+release's frames, Steam's with the arguments of the delegate's call pushed
+before the delegate is asked for, as MSVC compiles them without
+optimisation. Its test is the pcx test's: the world gains jgl's object and
+the delegate, the palette list and the mapped file's Win32 functions,
+whose stubs find the world's file by its whole name, and the states read
+every PCX of both installs through the reader with each palette mode, and
+run the surface's methods and the reader's failures
 (`tools/recomp/tests/README.md`).
 
 The helpers that the compiler calls on its own (`civ3/crt/helpers.cpp`,
