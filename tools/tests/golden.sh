@@ -28,6 +28,9 @@
 #   late game with the AI winning a war with large stacks, whose AI turn runs
 #   far more combat and AI code. The game autosaves when it ends.
 #
+# With STACK_AUDIT_DIR set, each session of a stack audit build writes its log
+# there as <session>.tsv (tools/tests/stack-audit.sh).
+#
 # Needs CIV3_DIR (the Civ3 Complete install the build was made from). Nothing in the install is
 # modified: the save and all of the game's writes live in a temporary overlay.
 # The sessions run at the same time, each in its own overlay.
@@ -55,8 +58,9 @@ play() {
 	cp "$repo/$save" "$dir/overlay/Conquests/Saves/Golden/golden.SAV"
 	printf '[Conquests]\r\nLatest Save=C:\\Civ3\\Conquests\\Saves\\Golden\\golden\r\n' \
 		>"$dir/overlay/Conquests/conquests.ini"
-	if ! SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_DETERMINISTIC=1 \
+	if ! env SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_DETERMINISTIC=1 \
 		CIV3R_OVERLAY="$dir/overlay" CIV3R_SCRIPT="$script" CIV3_DIR="$CIV3_DIR" \
+		${STACK_AUDIT_DIR:+"CIV3R_STACK_AUDIT=$STACK_AUDIT_DIR/$name.tsv"} \
 		"$build/Civ3Remaster" >"$dir/log" 2>&1; then
 		echo "the game failed" >"$dir/error"
 	fi

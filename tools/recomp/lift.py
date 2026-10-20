@@ -18,6 +18,7 @@ from __future__ import annotations
 import iced_x86 as ix
 
 from .cfg import MNEMONIC, REGISTER, Block, Function, Insn, Program, RecompileError
+from .registers import MASK as REGISTER_PARTS, instruction_masks
 from .stack import StackDepths
 
 OK = ix.OpKind
@@ -65,6 +66,12 @@ CC_GENERIC = {
 # Mnemonics that end a block with a conditional branch on a condition code.
 JCC = {"jo", "jno", "jb", "jae", "je", "jne", "jbe", "ja", "js", "jns", "jp", "jnp",
        "jl", "jge", "jle", "jg"}
+
+# The instructions that lower esp, which the stack audit need not hear of.
+LOWERS_ESP = {"push", "pushad", "pushfd", "pushf", "call", "enter"}
+# The stack audit's parts of eax, ecx and edx (registers.py).
+AUDIT_PARTS = {r: REGISTER_PARTS[r] for r in (R.EAX, R.ECX, R.EDX)}
+_INFO = ix.InstructionInfoFactory()
 
 TRAP_MNEMONICS = {
     "int3", "int", "int1", "into", "hlt", "ud2", "ud0", "ud1", "in", "out", "insb", "insw", "insd",
@@ -431,6 +438,12 @@ class FunctionLifter:
             for r in fn.resumes:
                 if self.livein[r]:
                     self.warn(f"{r:08x}: resume point reads flags {', '.join(sorted(self.livein[r]))} (assumed false)")
+        audit_scope = f"    const rc::audit::Scope audit_scope(c.esp, {hexu(fn.entry)});"
+        if self.mod.audit:
+            # A body that a resume enters again keeps its call's scope, in
+            # the wrapper below; the frames the resume left are dead. Before
+            # the resume points' switch, which jumps past it.
+            hdr.insert(3, "    rc::audit::freed(c.esp);" if framed else audit_scope)
         if fn.entry in self.prog.flag_entry_funcs:
             # Reads flags its caller set before the call (published in c.rflags).
             hdr.append("    rc::split_eflags(c, c.rflags, cf, pf, zf, sf, of);")
@@ -459,12 +472,13 @@ class FunctionLifter:
             frame_pointer = self.prog.has_frame_pointer(fn.entry)
             points = ", ".join(f"{{{hexu(r)}, {self.resume_depth(r, frame_pointer)}u}}" for r in fn.resumes)
             tail += [f"static const rc::ResumePoint {name}_resumes[] = {{{points}}};",
-                     f"void {name}(rc::Cpu& c) {{",
+                     f"void {name}(rc::Cpu& c) {{", *([audit_scope] if self.mod.audit else []),
                      f"    rc::run_resumable(c, {name}_body, {name}_resumes, {len(fn.resumes)}u, "
                      f"{'true' if frame_pointer else 'false'});",
                      "}", ""]
         elif framed:
-            tail += [f"void {name}(rc::Cpu& c) {{", f"    rc::run_resumable(c, {name}_body, nullptr, 0u, false);",
+            tail += [f"void {name}(rc::Cpu& c) {{", *([audit_scope] if self.mod.audit else []),
+                     f"    rc::run_resumable(c, {name}_body, nullptr, 0u, false);",
                      "}", ""]
         return "\n".join(hdr + body + tail)
 
@@ -502,6 +516,8 @@ class FunctionLifter:
         k = b.kind
         mn = ins.mn
         i = ins.i
+        if k not in ("fall", "trap", "noret"):  # those lift their last instruction with lift_insn
+            self.audit_insn(ins)
         if k in ("fall", "trap", "noret"):
             # Last instruction is an ordinary one (or a call).
             if k == "trap" and (mn in TRAP_MNEMONICS or i.flow_control in (
@@ -533,7 +549,7 @@ class FunctionLifter:
         if k == "tail":
             self.publish_entry_flags(b.target)
             self.w("RC_SYNC_OUT;")
-            self.w(f"{self.mod.fname(b.target)}(c);")
+            self.w(f"{self.audit_calling()}{self.mod.fname(b.target)}(c);{self.audit_tail(ins, b.target)}")
             self.w("return;")
             return
         if k in ("jcc", "tailcc", "trapcc"):
@@ -543,7 +559,8 @@ class FunctionLifter:
                 self.w(f"if ({cexpr}) {self.goto(b.target)}")
             elif k == "tailcc":
                 pub = self.publish_entry_flags(b.target, emit=False)
-                self.w(f"if ({cexpr}) {{ {pub}RC_SYNC_OUT; {self.mod.fname(b.target)}(c); return; }}")
+                self.w(f"if ({cexpr}) {{ {pub}RC_SYNC_OUT; {self.audit_calling()}{self.mod.fname(b.target)}(c);"
+                       f"{self.audit_tail(ins, b.target)} return; }}")
             else:
                 self.w(f"if ({cexpr}) {{ RC_SYNC_OUT; rc::trap(c, {hexu(ins.ip)}, \"branch outside code\"); }}")
             fall = ins.next
@@ -556,6 +573,8 @@ class FunctionLifter:
                 self.materialize()
                 self.w("c.rflags = rc::make_eflags(c, cf, pf, zf, sf, of);")
             self.w(f"esp += {4 + n}u;")
+            if self.mod.audit:
+                self.w("rc::audit::ret(esp);")
             self.w("RC_SYNC_OUT;")
             if (self.fn.entry, ins.ip) not in self.prog.far_rets:
                 self.w("return;")
@@ -572,7 +591,8 @@ class FunctionLifter:
             imp = self.import_slot(i)
             if imp is not None:
                 self.w("RC_SYNC_OUT;")
-                self.w(f"{self.mod.import_call(imp)};")
+                self.w(f"{self.audit_calling()}{self.audit_import(self.mod.import_call(imp))}"
+                       f"{self.audit_returned(ins, True, 'c.esp')}")
                 self.w("return;")
                 return
             ea = self.load_ea(i)
@@ -587,7 +607,7 @@ class FunctionLifter:
                 self.w("default: break;")
                 self.w("}")
             self.w("RC_SYNC_OUT;")
-            self.w(f"rc::call_indirect(c, {tv});")
+            self.w(f"{self.audit_calling()}rc::call_indirect(c, {tv});")
             self.w("return;")
             return
         raise LiftError(f"unknown terminator kind {k}")
@@ -631,10 +651,50 @@ class FunctionLifter:
 
     # ---------------------------------------------------------- instructions
 
+    def audit_insn(self, ins: Insn):
+        """The stack audit's hook before an instruction (rc/audit.h): its
+        address and the register parts it reads, pushes and writes."""
+        if self.mod.audit:
+            rd, rp, wr = instruction_masks(ins)
+            self.w(f"rc::audit::insn({hexu(ins.ip)}, {rd:#x}, {rp:#x}, {wr:#x});")
+
+    def audit_calling(self) -> str:
+        return "rc::audit::calling(); " if self.mod.audit else ""
+
+    def audit_import(self, call: str) -> str:
+        """An import call, which writes guest memory past the audit's hooks
+        (rc::audit::HostCall)."""
+        return f"{{ const rc::audit::HostCall host(c.esp); {call}; }}" if self.mod.audit else f"{call};"
+
+    def audit_returned(self, ins: Insn, host: bool, esp: str = "esp") -> str:
+        """After a call returns: what the callee left below esp is dead, and
+        `host` for a callee whose writes to the registers the audit does not
+        see (an import, a hand-written function)."""
+        if not self.mod.audit:
+            return ""
+        return f" rc::audit::returned({esp}, {hexu(ins.ip)}, {'true' if host else 'false'});"
+
+    def audit_tail(self, ins: Insn, target: int) -> str:
+        """After a tail call of a hand-written function: as audit_returned.
+        A recompiled target tells the audit itself, and the caller's call site
+        notes what it keeps."""
+        return self.audit_returned(ins, True, "c.esp") if target in self.mod.hand_written else ""
+
     def lift_insn(self, ins: Insn):
         i = ins.i
         mn = ins.mn
         self.w(f"// {ins.ip:08x} {i}")
+        self.audit_insn(ins)
+        h = self.lift_insn_body(ins)
+        if self.mod.audit and mn not in LOWERS_ESP and any(
+                u.register == R.ESP and u.access in (ix.OpAccess.WRITE, ix.OpAccess.READ_WRITE)
+                for u in _INFO.info(i).used_registers()):
+            self.w("rc::audit::freed(esp);")
+        return h
+
+    def lift_insn_body(self, ins: Insn):
+        i = ins.i
+        mn = ins.mn
         if i.has_lock_prefix and mn not in ("xadd", "cmpxchg", "inc", "dec", "add", "sub", "or",
                                             "and", "xor", "xchg", "bts", "btr", "btc", "neg", "not"):
             raise LiftError(f"lock prefix on {mn}")
@@ -751,12 +811,16 @@ class FunctionLifter:
         bits = self.op_bits(i, 0)
         ea = self.load_ea(i)
         self.push_expr(self.rd(i, 0, bits, ea), bits)
+        if self.mod.audit and kind == OK.REGISTER and i.op_register(0) in AUDIT_PARTS:
+            self.w(f"rc::audit::pushed(esp, {AUDIT_PARTS[i.op_register(0)]:#x});")
 
     def op_pop(self, ins):
         i = ins.i
         if i.op_kind(0) == OK.REGISTER and i.op_register(0) in SEGREG:
             self.w("esp += 4u; /* pop segment register ignored */")
             return
+        if self.mod.audit and i.op_kind(0) == OK.REGISTER and i.op_register(0) in AUDIT_PARTS:
+            self.w(f"rc::audit::pop(esp, {AUDIT_PARTS[i.op_register(0)]:#x});")
         bits = self.op_bits(i, 0)
         v = self.t("p")
         self.w(f"const {U[bits]} {v} = rd{bits}(m, esp);")
@@ -815,7 +879,8 @@ class FunctionLifter:
                 self.w(f"rc::trap(c, {hexu(ins.ip)}, \"call to unknown target {t:08x}\");")
                 return
             self.publish_entry_flags(t)
-            self.w(f"esp -= 4u; wr32(m, esp, {ret}); RC_SYNC_OUT; {self.mod.fname(t)}(c); RC_SYNC_IN;")
+            self.w(f"esp -= 4u; wr32(m, esp, {ret}); RC_SYNC_OUT; {self.audit_calling()}{self.mod.fname(t)}(c); "
+                   f"RC_SYNC_IN;{self.audit_returned(ins, t in self.mod.hand_written)}")
             if ins.ip in self.prog.flag_call_sites:
                 # The callee returns a result in the flags (hand-written CRT code).
                 self.w("rc::split_eflags(c, c.rflags, cf, pf, zf, sf, of);")
@@ -824,12 +889,16 @@ class FunctionLifter:
         else:
             imp = self.import_slot(i)
             if imp is not None:
-                self.w(f"esp -= 4u; wr32(m, esp, {ret}); RC_SYNC_OUT; {self.mod.import_call(imp)}; RC_SYNC_IN;")
+                self.w(f"esp -= 4u; wr32(m, esp, {ret}); RC_SYNC_OUT; {self.audit_calling()}"
+                       f"{self.audit_import(self.mod.import_call(imp))} RC_SYNC_IN;{self.audit_returned(ins, True)}")
             else:
                 ea = self.load_ea(i)
                 tv = self.t("ct")
                 self.w(f"const uint32_t {tv} = {self.rd(i, 0, 32, ea)};")
-                self.w(f"esp -= 4u; wr32(m, esp, {ret}); RC_SYNC_OUT; rc::call_indirect(c, {tv}); RC_SYNC_IN;")
+                # A host function that the call reaches tells the audit itself
+                # (rc::call_indirect).
+                self.w(f"esp -= 4u; wr32(m, esp, {ret}); RC_SYNC_OUT; {self.audit_calling()}"
+                       f"rc::call_indirect(c, {tv}); RC_SYNC_IN;{self.audit_returned(ins, False)}")
         self.clobber_flags()
 
     # -- ALU

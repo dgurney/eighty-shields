@@ -4,7 +4,7 @@
         --prefix civ3 --out gen/civ3
 
 `python -m recomp report` is the readable source's progress report
-(report.py).
+(report.py), and `python -m recomp audit` the stack audit's (audit.py).
 """
 
 from __future__ import annotations
@@ -27,6 +27,9 @@ def main(argv=None) -> int:
     if argv[:1] == ["report"]:
         from . import report
         return report.main(argv[1:])
+    if argv[:1] == ["audit"]:
+        from . import audit
+        return audit.main(argv[1:])
     ap = argparse.ArgumentParser(prog="recomp")
     ap.add_argument("--input", required=True, help="PE file to translate")
     ap.add_argument("--metadata", required=True, help="function metadata (tools/recomp/data/<release>/*.json)")
@@ -34,6 +37,8 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True, help="output directory for generated C++")
     ap.add_argument("--overrides", help="hand-written functions that take the place of recompiled ones "
                                         "(civ3/overrides.toml)")
+    ap.add_argument("--stack-audit", action="store_true",
+                    help="tell the stack audit (rc/audit.h) what the code reads and writes")
     args = ap.parse_args(argv)
 
     t0 = time.time()
@@ -49,7 +54,7 @@ def main(argv=None) -> int:
         release = metadata_for(img)[0]
         ovr = overrides.load(args.overrides, release) if args.overrides else {}
         t1 = time.time()
-        stats = emit_module(prog, args.prefix, args.out, ovr)
+        stats = emit_module(prog, args.prefix, args.out, ovr, audit=args.stack_audit)
         if args.overrides:
             # The named globals and imports that hand-written code uses.
             names = overrides.names(args.overrides, release, img)

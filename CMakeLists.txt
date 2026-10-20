@@ -52,6 +52,11 @@ message(STATUS "Civilization III Complete release: ${CIV3_RELEASE}")
 set(CIV3_METADATA "${CMAKE_SOURCE_DIR}/tools/recomp/data/${CIV3_RELEASE}")
 
 include(cmake/Dependencies.cmake)
+
+# The stack audit (docs/ARCHITECTURE.md, "Testing aids"): the recompiled code
+# tells the runtime what it reads and writes, which notes reads of stack that
+# nothing wrote since it was freed. Slow; for finding those reads only.
+option(CIV3_STACK_AUDIT "Log reads of dead stack and of registers other functions left" OFF)
 include(cmake/Recompile.cmake)
 
 # Hand-written functions (civ3/) take the place of the recompiled ones that
@@ -88,6 +93,7 @@ target_include_directories(recompiled PRIVATE runtime/include ${RECOMP_OUT}/civ3
 target_compile_options(recompiled PRIVATE -w -O2 -fno-strict-aliasing)
 
 add_library(rcruntime STATIC
+	runtime/src/audit.cpp
 	runtime/src/cpu.cpp
 	runtime/src/dispatch.cpp
 	runtime/src/loader.cpp
@@ -126,6 +132,15 @@ if(CIV3_OVERRIDES)
 	target_compile_definitions(handwritten PRIVATE CIV3_RELEASE_${release_upper})
 	target_compile_options(handwritten PRIVATE -Wall -Wextra)
 	target_link_libraries(Civ3Remaster PRIVATE handwritten)
+endif()
+# The game's code and everything that touches guest memory under it, and so
+# the tests that link the runtime.
+if(CIV3_STACK_AUDIT)
+	target_compile_definitions(rcruntime PUBLIC RC_STACK_AUDIT)
+	target_compile_definitions(recompiled PRIVATE RC_STACK_AUDIT)
+	if(CIV3_OVERRIDES)
+		target_compile_definitions(handwritten PRIVATE RC_STACK_AUDIT)
+	endif()
 endif()
 # Exported symbols give trap backtraces the generated function names.
 set_target_properties(Civ3Remaster PROPERTIES ENABLE_EXPORTS ON)

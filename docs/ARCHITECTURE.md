@@ -50,7 +50,7 @@ headers, for example), as `hle/src/autotest.cpp` does for the `.data` section.
 | `hle/` | `hle::` Win32 reimplementation, one file per DLL area, plus the platform layer (`display.cpp`, `config.cpp`). |
 | `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below), and the typed views of the game's structures (`include/civ3/game/`). |
 | `src/main.cpp` | Launcher. |
-| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md` (Steam addresses), `gog.md` (the GOG release), `rand.md`, `multiplayer.md`, `crt.md`, `engine.md` (the engine's memory, FLC and PCX decoders, files and surface), `dcl.md` (the saves' compression), and the game's structures: `map.md`, `bic.md` (the scenario), `saves.md`. |
+| `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md` (Steam addresses), `gog.md` (the GOG release), `rand.md`, `multiplayer.md`, `crt.md`, `engine.md` (the engine's memory, FLC and PCX decoders, files and surface), `dcl.md` (the saves' compression), `stack.md` (reads of dead stack and of scratch registers, with the tables of `stack-sites.md`), and the game's structures: `map.md`, `bic.md` (the scenario), `saves.md`. |
 | `re/` (ignored) | Ghidra project and exports. Regenerate with the scripts in `tools/ghidra`. |
 
 ## The guest machine
@@ -941,8 +941,9 @@ and the code addresses it takes, and the report counts the functions of it that 
 outside it calls past them: entries that `areas.toml` lacks, or library code that
 they reach only through tables of functions. Both releases' GameSpy has them; GOG's
 entries there are only its start-up, and #87 finds the rest. The golden master's coverage (#74) is to mark which of the
-frontier the sessions run, and #70 to say what of each `faithful` function's frame is
-read. What its callers read of its scratch registers the report already lists, from the
+frontier the sessions run. Which `faithful` functions' frames later code reads,
+the stack audit lists (`docs/re/stack.md`). What its callers read of its scratch
+registers the report already lists, from the
 analysis of the next section: for each hand-written function whose callers read ecx or
 edx after it returns, the parts they read and how many instructions read them in the
 end, by how (`--json` has the instructions).
@@ -1092,6 +1093,29 @@ functions and sites of both releases.
   of large stacks (golden-master testing, see `docs/ROADMAP.md`), and hashes
   the game's autosave after each AI turn too; `tools/tests/savediff.py` shows
   where two such saves differ, by record (`docs/re/saves.md`, "What varies").
+- The stack audit: a build configured with `-DCIV3_STACK_AUDIT=ON` (best with
+  `-DCIV3_OVERRIDES=OFF`, so that only the original's code runs) finds where
+  recompiled code reads stack that nothing wrote since it was freed, and
+  scratch registers that another function left (`docs/re/stack.md`). The
+  recompiler (`--stack-audit`) makes each instruction tell the runtime its
+  address and the register parts it reads and writes (`registers.py`), and
+  every time esp may have risen; `rc/audit.h` keeps a shadow of each guest
+  stack, a state per byte (live, dead since esp rose above it, or stale: a
+  push of a register a returned function left) with the instruction that wrote
+  it and the one at which it died, and the frame that wrote each part of eax,
+  ecx and edx. Every guest memory access checks or updates the shadow
+  (`rc/guest.h`); the HLE's code counts as host code, whose reads are not
+  checked and whose writes are live. `CIV3R_STACK_AUDIT=<file>` writes the
+  reads at exit, by reading instruction and function, frame offset, writer
+  and death; `CIV3R_STACK_AUDIT_WATCH=<hex address>,...` (up to four) adds
+  the instructions that write those addresses. `tools/tests/stack-audit.sh`
+  runs its sessions and `python -m recomp audit` makes the tables of
+  `docs/re/stack-sites.md`. The audit only watches: the golden master gives
+  the same hashes with it. The HLE writes guest memory past `rc/guest.h` too
+  (`ReadFile` reads into it), so around each call of host code the dead bytes
+  of the calling frame and of the 0x40 bytes above it are compared, and those
+  that changed are live; a buffer further up the stack that host code fills
+  stays dead. With overrides, hand-written functions run as host code too.
 - Guest traps print the guest address, registers, stack and a host
   backtrace. Generated function names (`civ3_00412345`) map directly to
   addresses in the Ghidra project.

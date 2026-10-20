@@ -80,6 +80,19 @@ HostFn lookup_function(uint32_t addr) {
 void call_indirect(Cpu& c, uint32_t target) {
 	resume_if_live(c, target);
 	if (HostFn fn = lookup_function(target)) {
+#ifdef RC_STACK_AUDIT
+		// The stack audit does not see what a host function leaves in the
+		// registers.
+		if (target - kThunkBase < kThunkSize && audit::t) {
+			const uint32_t call = audit::t->call;
+			{
+				const audit::HostCall host(c.esp);
+				fn(c);
+			}
+			audit::host_returned(call);
+			return;
+		}
+#endif
 		fn(c);
 		return;
 	}

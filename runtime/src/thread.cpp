@@ -108,6 +108,9 @@ GuestThread* attach_thread(uint32_t stack_size, const char* name) {
 	t->cpu.esp = top - 16;
 	t->cpu.thread = t;
 	t_thread = t;
+#ifdef RC_STACK_AUDIT
+	audit::attach(t->stack_base + 0x10000, stack_size);
+#endif
 	install_altstack();
 	RC_DEBUG("attached guest thread %u '%s' (stack %08x-%08x, teb %08x)", t->id, t->name.c_str(),
 	         t->stack_base + 0x10000, top, t->teb);
@@ -118,6 +121,9 @@ void detach_thread() {
 	GuestThread* t = t_thread;
 	if (!t) return;
 	t_thread = nullptr;
+#ifdef RC_STACK_AUDIT
+	audit::detach();
+#endif
 	vm_release(t->stack_base);
 	vm_release(t->teb);
 	delete t;
@@ -137,6 +143,9 @@ uint32_t guest_call(Cpu& c, uint32_t addr, std::initializer_list<uint32_t> args,
 	wr32(c.mem, c.esp, return_to_host);
 	call_indirect(c, addr);
 	if (cc == CallConv::cdecl_) c.esp += 4 * static_cast<uint32_t>(args.size());
+#ifdef RC_STACK_AUDIT
+	audit::freed(c.esp);
+#endif
 	if (c.esp != saved_esp) {
 		// The host used the wrong calling convention or argument count for
 		// this callback; the guest has already read the wrong arguments.

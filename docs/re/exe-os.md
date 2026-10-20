@@ -125,9 +125,10 @@ The C runtime's part of this is hand-written (`civ3/crt/startup.cpp`,
 - Game code reads stack memory below esp that earlier calls left there: the
   golden master changed when hand-written `_lock` and `_unlock` did not
   write the original's saved registers and return addresses, through bytes
-  at 00a13f70, 00b67ed0, 00b67eec and 00cc88a8 (Steam). Those look like the
-  one-byte allocators of MSVC 6's `std::vector`s, which constructors copy
-  from uninitialised stack bytes **[guess]**.
+  at 00a13f70, 00b67ed0, 00b67eec and 00cc88a8 (Steam). Three static
+  constructors copy them from an uninitialised byte of their frames into
+  the one-byte allocators of MSVC 6's `std::vector`s, which the stack
+  audit found (`docs/re/stack.md`).
 
 ### 1.2 Static constructors with OS side effects (they run before WinMain)
 

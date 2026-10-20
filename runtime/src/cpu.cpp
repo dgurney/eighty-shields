@@ -63,10 +63,8 @@ void fpu_precision_changed(Cpu& c, uint16_t cw) {
 // ------------------------------------------------- 80-bit extended format
 
 double rdf80(const uint8_t* m, uint32_t a) {
-	uint64_t mant;
-	uint16_t se;
-	std::memcpy(&mant, m + a, 8);
-	std::memcpy(&se, m + a + 8, 2);
+	const uint64_t mant = rd64(m, a);
+	const uint16_t se = rd16(m, a + 8);
 	const bool neg = se & 0x8000;
 	const int exp = se & 0x7FFF;
 	double v;
@@ -91,12 +89,13 @@ void wrf80(uint8_t* m, uint32_t a, double v) {
 		mant = static_cast<uint64_t>(std::ldexp(f, 64));
 		se |= static_cast<uint16_t>(e - 1 + 16383);
 	}
-	std::memcpy(m + a, &mant, 8);
-	std::memcpy(m + a + 8, &se, 2);
+	wr64(m, a, mant);
+	wr16(m, a + 8, se);
 }
 
 // 32-bit protected-mode FPU environment (28 bytes).
 void fnstenv(Cpu& c, uint8_t* m, uint32_t a) {
+	RC_AUDIT_WRITE(a, 28);
 	std::memset(m + a, 0, 28);
 	wr32(m, a + 0, c.fpu.cw | 0xFFFF0000u);
 	wr32(m, a + 4, fsw(c) | 0xFFFF0000u);

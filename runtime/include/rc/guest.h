@@ -16,6 +16,16 @@
 #include <numbers>
 #include <type_traits>
 
+// The stack audit's hooks in every guest memory access (rc/audit.h).
+#ifdef RC_STACK_AUDIT
+#include "rc/audit.h"
+#define RC_AUDIT_READ(a, n) ::rc::audit::on_read((a), (n))
+#define RC_AUDIT_WRITE(a, n) ::rc::audit::on_write((a), (n))
+#else
+#define RC_AUDIT_READ(a, n) ((void)0)
+#define RC_AUDIT_WRITE(a, n) ((void)0)
+#endif
+
 namespace rc {
 
 // Host CPU differences the model handles (docs/ARCHITECTURE.md, "Host CPU").
@@ -93,19 +103,29 @@ template <class F> inline F nan_flip(F v) {
 	return v;
 }
 
-inline uint8_t rd8(const uint8_t* m, uint32_t a) { return m[a]; }
-inline uint16_t rd16(const uint8_t* m, uint32_t a) { uint16_t v; std::memcpy(&v, m + a, 2); return v; }
-inline uint32_t rd32(const uint8_t* m, uint32_t a) { uint32_t v; std::memcpy(&v, m + a, 4); return v; }
-inline uint64_t rd64(const uint8_t* m, uint32_t a) { uint64_t v; std::memcpy(&v, m + a, 8); return v; }
+template <class T> inline T rdT(const uint8_t* m, uint32_t a) {
+	RC_AUDIT_READ(a, sizeof(T));
+	T v;
+	std::memcpy(&v, m + a, sizeof(T));
+	return v;
+}
+template <class T> inline void wrT(uint8_t* m, uint32_t a, T v) {
+	RC_AUDIT_WRITE(a, sizeof(T));
+	std::memcpy(m + a, &v, sizeof(T));
+}
+inline uint8_t rd8(const uint8_t* m, uint32_t a) { return rdT<uint8_t>(m, a); }
+inline uint16_t rd16(const uint8_t* m, uint32_t a) { return rdT<uint16_t>(m, a); }
+inline uint32_t rd32(const uint8_t* m, uint32_t a) { return rdT<uint32_t>(m, a); }
+inline uint64_t rd64(const uint8_t* m, uint32_t a) { return rdT<uint64_t>(m, a); }
 // x87 loads and stores (the model's representation, see nan_flip).
-inline float rdf32(const uint8_t* m, uint32_t a) { float v; std::memcpy(&v, m + a, 4); return nan_flip(v); }
-inline double rdf64(const uint8_t* m, uint32_t a) { double v; std::memcpy(&v, m + a, 8); return nan_flip(v); }
-inline void wr8(uint8_t* m, uint32_t a, uint8_t v) { m[a] = v; }
-inline void wr16(uint8_t* m, uint32_t a, uint16_t v) { std::memcpy(m + a, &v, 2); }
-inline void wr32(uint8_t* m, uint32_t a, uint32_t v) { std::memcpy(m + a, &v, 4); }
-inline void wr64(uint8_t* m, uint32_t a, uint64_t v) { std::memcpy(m + a, &v, 8); }
-inline void wrf32(uint8_t* m, uint32_t a, float v) { v = nan_flip(v); std::memcpy(m + a, &v, 4); }
-inline void wrf64(uint8_t* m, uint32_t a, double v) { v = nan_flip(v); std::memcpy(m + a, &v, 8); }
+inline float rdf32(const uint8_t* m, uint32_t a) { return nan_flip(rdT<float>(m, a)); }
+inline double rdf64(const uint8_t* m, uint32_t a) { return nan_flip(rdT<double>(m, a)); }
+inline void wr8(uint8_t* m, uint32_t a, uint8_t v) { wrT(m, a, v); }
+inline void wr16(uint8_t* m, uint32_t a, uint16_t v) { wrT(m, a, v); }
+inline void wr32(uint8_t* m, uint32_t a, uint32_t v) { wrT(m, a, v); }
+inline void wr64(uint8_t* m, uint32_t a, uint64_t v) { wrT(m, a, v); }
+inline void wrf32(uint8_t* m, uint32_t a, float v) { wrT(m, a, nan_flip(v)); }
+inline void wrf64(uint8_t* m, uint32_t a, double v) { wrT(m, a, nan_flip(v)); }
 
 // ----------------------------------------------------------------- flags
 
@@ -303,6 +323,8 @@ template <class T> inline bool atomic_misaligned(const uint8_t* p) {
 #define RC_ATOMIC_FETCH(op, bits, expr)                                                                  \
 	inline uint##bits##_t atomic_fetch_##op##bits(uint8_t* m, uint32_t a, uint##bits##_t v) {            \
 		using T = uint##bits##_t;                                                                        \
+		RC_AUDIT_READ(a, sizeof(T));                                                                     \
+		RC_AUDIT_WRITE(a, sizeof(T));                                                                    \
 		if (atomic_misaligned<T>(m + a)) [[unlikely]]                                                    \
 			return atomic_update_unaligned<T>(m + a, [v](T o) { return static_cast<T>(expr); });         \
 		return __atomic_fetch_##op(gp<T>(m, a), v, __ATOMIC_SEQ_CST);                                    \
@@ -310,12 +332,16 @@ template <class T> inline bool atomic_misaligned(const uint8_t* p) {
 #define RC_ATOMIC_OPS(bits)                                                                              \
 	inline uint##bits##_t atomic_xchg##bits(uint8_t* m, uint32_t a, uint##bits##_t v) {                  \
 		using T = uint##bits##_t;                                                                        \
+		RC_AUDIT_READ(a, sizeof(T));                                                                     \
+		RC_AUDIT_WRITE(a, sizeof(T));                                                                    \
 		if (atomic_misaligned<T>(m + a)) [[unlikely]]                                                    \
 			return atomic_update_unaligned<T>(m + a, [v](T) { return v; });                              \
 		return __atomic_exchange_n(gp<T>(m, a), v, __ATOMIC_SEQ_CST);                                    \
 	}                                                                                                    \
 	inline uint##bits##_t atomic_cmpxchg##bits(uint8_t* m, uint32_t a, uint##bits##_t e, uint##bits##_t n) { \
 		using T = uint##bits##_t;                                                                        \
+		RC_AUDIT_READ(a, sizeof(T));                                                                     \
+		RC_AUDIT_WRITE(a, sizeof(T));                                                                    \
 		if (atomic_misaligned<T>(m + a)) [[unlikely]]                                                    \
 			return atomic_update_unaligned<T>(m + a, [e, n](T o) { return o == e ? n : o; });            \
 		__atomic_compare_exchange_n(gp<T>(m, a), &e, n, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);      \
@@ -342,8 +368,6 @@ void rdtsc(uint32_t& eax, uint32_t& edx);
 #define RC_STR_ARGS Cpu &c, uint8_t *m, uint32_t &eax, uint32_t &ecx, uint32_t &esi, uint32_t &edi
 #define RC_STR_FLAGS bool &cf, bool &pf, bool &zf, bool &sf, bool &of
 
-template <class T> inline T rdT(const uint8_t* m, uint32_t a) { T v; std::memcpy(&v, m + a, sizeof(T)); return v; }
-template <class T> inline void wrT(uint8_t* m, uint32_t a, T v) { std::memcpy(m + a, &v, sizeof(T)); }
 template <class T> inline void setacc(uint32_t& eax, T v) {
 	if constexpr (sizeof(T) == 4) eax = v;
 	else if constexpr (sizeof(T) == 2) eax = (eax & 0xFFFF0000u) | v;
@@ -364,6 +388,8 @@ template <class T> inline void rep_movs(RC_STR_ARGS) {
 	const uint64_t bytes = static_cast<uint64_t>(ecx) * sizeof(T);
 	if (!c.df && bytes && esi + bytes <= 0x100000000ull && edi + bytes <= 0x100000000ull &&
 	    (edi <= esi || edi - esi >= bytes)) {
+		RC_AUDIT_READ(esi, static_cast<uint32_t>(bytes));
+		RC_AUDIT_WRITE(edi, static_cast<uint32_t>(bytes));
 		std::memmove(m + edi, m + esi, bytes);
 		esi += static_cast<uint32_t>(bytes); edi += static_cast<uint32_t>(bytes); ecx = 0;
 		return;
@@ -378,6 +404,7 @@ template <class T> inline void stos(RC_STR_ARGS) {
 template <class T> inline void rep_stos(RC_STR_ARGS) {
 	if constexpr (sizeof(T) == 1) {
 		if (!c.df && ecx && edi + static_cast<uint64_t>(ecx) <= 0x100000000ull) {
+			RC_AUDIT_WRITE(edi, ecx);
 			std::memset(m + edi, static_cast<uint8_t>(eax), ecx);
 			edi += ecx; ecx = 0;
 			return;

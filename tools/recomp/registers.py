@@ -67,8 +67,8 @@ _PARTS = {
     R.ECX: (1, 7), R.CX: (1, 3), R.CL: (1, 1), R.CH: (1, 2),
     R.EDX: (2, 7), R.DX: (2, 3), R.DL: (2, 1), R.DH: (2, 2),
 }
-_MASK = {r: parts << (3 * k) for r, (k, parts) in _PARTS.items()}
-ECX_EDX = _MASK[R.ECX] | _MASK[R.EDX]
+MASK = {r: parts << (3 * k) for r, (k, parts) in _PARTS.items()}
+ECX_EDX = MASK[R.ECX] | MASK[R.EDX]
 ALL = 0x1FF
 # The planes of a level vector: read as a value, known and any; read by a
 # push, known and any.
@@ -150,7 +150,7 @@ def instruction_masks(ins) -> tuple[int, int, int]:
     i = ins.i
     rd = wr = 0
     for u in _INFO.info(i).used_registers():
-        m = _MASK.get(u.register)
+        m = MASK.get(u.register)
         if not m:
             continue
         if u.access in _READ:
@@ -160,7 +160,7 @@ def instruction_masks(ins) -> tuple[int, int, int]:
     mn = ins.mn
     if mn in ("pushad", "pusha") or (mn == "push" and i.op0_kind == OK.REGISTER):
         return 0, rd, wr
-    reg0 = i.op_count == 2 and i.op0_kind == OK.REGISTER and _MASK.get(i.op0_register)
+    reg0 = i.op_count == 2 and i.op0_kind == OK.REGISTER and MASK.get(i.op0_register)
     if reg0:
         # The value does not depend on the register (iced already counts
         # `xor r, r` and `sub r, r` as writes alone), or on the parts of it
@@ -172,7 +172,7 @@ def instruction_masks(ins) -> tuple[int, int, int]:
         elif mn in ("and", "test", "or") and i.op1_kind in _IMMEDIATES:
             rd &= ~_unread(mn, i.op0_register, i.immediate(1))
     if (i.has_rep_prefix or i.has_repne_prefix) and i.is_string_instruction:
-        wr |= _MASK[R.ECX]  # 0, or the count left by repe/repne
+        wr |= MASK[R.ECX]  # 0, or the count left by repe/repne
     return rd, 0, wr
 
 
@@ -203,7 +203,7 @@ def _reader_kind(ins, parts: int) -> str:
     memory, otherwise `use` (pushes are told apart by instruction_masks)."""
     i = ins.i
     if i.op_count == 2 and i.op0_kind == OK.MEMORY and i.op1_kind == OK.REGISTER and \
-            _MASK.get(i.op1_register, 0) & parts:
+            MASK.get(i.op1_register, 0) & parts:
         return "store"
     return "use"
 

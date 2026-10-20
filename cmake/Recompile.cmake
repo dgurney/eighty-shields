@@ -30,11 +30,14 @@ function(recompile_module prefix input metadata)
 		list(APPEND deps "${arg_OVERRIDES}")
 		set(extra_args --overrides "${arg_OVERRIDES}")
 	endif()
+	if(CIV3_STACK_AUDIT)
+		list(APPEND extra_args --stack-audit)
+	endif()
 	# The stamp holds the input's MD5, so switching installs regenerates even
 	# when the other install's files are older than the stamp, and the
-	# overrides list, so turning overrides on or off does too.
+	# overrides list and the audit, so turning either on or off does too.
 	file(MD5 "${input}" input_md5)
-	set(stamp_text "${input_md5} ${arg_OVERRIDES}")
+	set(stamp_text "${input_md5} ${arg_OVERRIDES} ${CIV3_STACK_AUDIT}")
 	set(stale FALSE)
 	if(NOT EXISTS "${stamp}")
 		set(stale TRUE)
