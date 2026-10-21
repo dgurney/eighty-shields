@@ -1121,8 +1121,7 @@ args = ["double", "cw=control"]
 returns = "st0"
 globals = { _matherr_flag = "enum:1" }
 precision = [24, 53, 64]
-frame = true
-level = "faithful"
+level = "readable"
 
 [ceil]
 steam = 0x0066babe
@@ -1131,8 +1130,7 @@ args = ["double", "cw=control"]
 returns = "st0"
 globals = { _matherr_flag = "enum:1" }
 precision = [24, 53, 64]
-frame = true
-level = "faithful"
+level = "readable"
 
 [sin]
 steam = 0x0066b2e4
@@ -1140,8 +1138,7 @@ args = ["double", "cw=control"]
 returns = "st0"
 globals = { _matherr_flag = "enum:1", _fastflag = "enum:1" }
 precision = [24, 53, 64]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_frnd]
 steam = 0x0067092a
@@ -1149,27 +1146,23 @@ gog = 0x00652b2c
 args = ["double", "cw=rounding"]
 returns = "st0"
 precision = [24, 53, 64]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_ctrlfp]
 steam = 0x00670a9d
 gog = 0x00652c9f
 args = ["control", "control"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_statfp]
 steam = 0x00670a80
 gog = 0x00652c82
-frame = true
-level = "faithful"
+level = "readable"
 
 [_clrfp]
 steam = 0x00670a8e
 gog = 0x00652c90
-frame = true
-level = "faithful"
+level = "readable"
 
 # Under rounding to nearest only: the model keeps x87 values as doubles, so
 # its overflowing store gives infinity whatever the rounding, where the x87
@@ -1178,31 +1171,27 @@ level = "faithful"
 steam = 0x00670ac0
 gog = 0x00652cc2
 args = ["enum:0x40"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_sptype]
 steam = 0x00670965
 gog = 0x00652b67
 args = ["double-bits"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_decomp]
 steam = 0x006709bf
 gog = 0x00652bc1
 args = ["double", "buffer:4"]
 returns = "st0"
-frame = true
-level = "faithful"
+level = "readable"
 
 [_set_exp]
 steam = 0x0067093c
 gog = 0x00652b3e
 args = ["double", "int32"]
 returns = "st0"
-frame = true
-level = "faithful"
+level = "readable"
 
 [_handle_qnan1]
 steam = 0x00670272
@@ -1210,8 +1199,7 @@ gog = 0x00652474
 args = ["enum:0x25", "double", "control"]
 returns = "st0"
 globals = { _matherr_flag = "enum:1" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_except1]
 steam = 0x006702c6
@@ -1219,79 +1207,68 @@ gog = 0x006524c8
 args = ["enum:0x40", "enum:0x25", "double", "double", "control"]
 returns = "st0"
 globals = { _matherr_flag = "enum:1" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_raise_exc]
 steam = 0x0067035e
 gog = 0x00652560
 args = ["buffer:0x58", "pointer", "enum:0x40", "enum:0x25", "pointer", "pointer"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_handle_exc]
 steam = 0x00670611
 gog = 0x00652813
 args = ["enum:0x40", "pointer", "control"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_umatherr]
 steam = 0x00670828
 gog = 0x00652a2a
 args = ["enum:8", "enum:0x25", "double", "double", "double", "control"]
 returns = "st0"
-frame = true
-level = "faithful"
+level = "readable"
 
 [_set_errno]
 steam = 0x006708b0
 gog = 0x00652ab2
 args = ["enum:5"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_get_fname]
 steam = 0x006708d8
 gog = 0x00652ada
 args = ["enum:0x25"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_errcode]
 steam = 0x006708fd
 gog = 0x00652aff
 args = ["enum:0x40"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_matherr]
 steam = 0x006732af
 gog = 0x006551ff
 args = ["pointer"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_convertTOStoQNaN]
 steam = 0x0067174c
 args = ["eax=int32", "st0=double"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_startOneArgErrorHandling]
 steam = 0x006716d7
 args = ["eax=enum:9", "ecx=pointer", "edx=enum:0x25", "control", "int32", "double", "st0=double"]
 returns = "st0"
 globals = { _matherr_flag = "enum:1" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_87except]
 steam = 0x00673771
 args = ["enum:0x25", "exception", "pointer"]
 globals = { _matherr_flag = "enum:1" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # The command line and the environment.
 

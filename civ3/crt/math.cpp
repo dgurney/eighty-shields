@@ -7,12 +7,16 @@
 // The model sets no exception flags, so where the original reads them
 // (_statfp, _math_exit's inexact check) it reads what the recompiled code
 // reads. The code is the same in both releases but for sin, which GOG's
-// compiler inlined as fsin, and its helpers. Each function keeps the
-// original's frame and registers (civ3::push in civ3/include/civ3/override.h).
+// compiler inlined as fsin, and its helpers. Later code reads nothing of
+// these functions' frames or of the ecx and edx they leave
+// (tools/recomp/data/kept.json), so they keep neither, but call at the
+// originals' depths and keep the locals whose addresses they pass on where
+// the originals have them.
 
 #include "civ3/override.h"
-#include "civ3/view.h"
 
+#include <bit>
+#include <cstring>
 #include <utility>
 
 CIV3_HAND_WRITTEN(_errno);
@@ -48,8 +52,7 @@ constexpr uint32_t fp_o = 0x1, fp_u = 0x2, fp_z = 0x4, fp_i = 0x8, fp_p = 0x10;
 // the status word (_set_statfp's argument).
 constexpr uint32_t x87_im = 0x1, x87_zm = 0x4, x87_om = 0x8, x87_um = 0x10, x87_pm = 0x20;
 constexpr uint32_t x87_ie = 0x1, x87_ze = 0x4, x87_oe = 0x8, x87_ue = 0x10, x87_pe = 0x20;
-// The status word's condition codes as sahf puts them in the flags: C0 in
-// CF, C2 in PF, C3 in ZF.
+// The status word's condition codes: C0 (below), C2 and C3 (equal).
 constexpr uint16_t c0 = 0x100, c2 = 0x400, c3 = 0x4000;
 // The operation codes of the math functions (_get_fname's table).
 constexpr uint32_t op_floor = 0xB, op_ceil = 0xC;
@@ -57,6 +60,10 @@ constexpr uint32_t op_floor = 0xB, op_ceil = 0xC;
 constexpr uint32_t domain = 1, edom = 0x21, erange = 0x22;
 // The whole control word for _ctrlfp.
 constexpr uint32_t all_bits = 0xFFFF;
+
+uint32_t rd32(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
+void wr32(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
+uint32_t sext16(uint32_t v) { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(v))); }
 
 // The x87 instructions on qword memory, as the recompiled code runs them:
 // fld quiets a signalling NaN, fcomp compares what is in memory.
@@ -69,25 +76,47 @@ void fcomp(rc::Cpu& c, uint32_t a) {
 	rc::fcom(c, FST(0), rc::rdf64(c.mem, a));
 	rc::fpop(c);
 }
-// fnstsw ax, for a sahf.
-uint16_t fnstsw_ax(rc::Cpu& c) {
-	const uint16_t sw = rc::fsw(c);
-	c.eax = (c.eax & 0xFFFF0000u) | sw;
-	return sw;
+// fstp and fld of a qword that the code keeps in a C++ local: its bits as
+// rc::wrf64 stores them and rc::ldf64 loads them.
+uint64_t fstp_bits(rc::Cpu& c) {
+	const uint64_t bits = std::bit_cast<uint64_t>(rc::nan_flip(FST(0)));
+	rc::fpop(c);
+	return bits;
 }
-// push ecx; push ecx; fstp qword [esp]: a double argument.
-void push_double(rc::Cpu& c) {
-	civ3::push(c, c.ecx);
-	civ3::push(c, c.ecx);
-	fstp(c, c.esp);
+void fld_bits(rc::Cpu& c, uint64_t bits) { rc::fpush(c, rc::fquiet(rc::nan_flip(std::bit_cast<double>(bits)))); }
+
+// A double argument as the originals push it, `push ecx; push ecx; fstp
+// qword [esp]`: ST(0) popped, as the two dwords it stores.
+struct Double {
+	uint32_t lo, hi;
+};
+Double fstp_arg(rc::Cpu& c) {
+	const uint64_t bits = fstp_bits(c);
+	return {static_cast<uint32_t>(bits), static_cast<uint32_t>(bits >> 32)};
 }
-// push n; pop eax: the original's short way to load a small constant, which
-// leaves it below esp.
-uint32_t push_pop(rc::Cpu& c, uint32_t n) {
-	rc::wr32(c.mem, c.esp - 4, n);
-	return n;
+// The double at `a`, loaded and pushed on, which quiets a signalling NaN.
+Double copy_arg(rc::Cpu& c, uint32_t a) {
+	fld(c, a);
+	return fstp_arg(c);
 }
-uint32_t sext16(uint32_t v) { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(v))); }
+
+// _umatherr(type, op, arg, 0.0, result, cw) from `depth`, its doubles
+// pushed in the originals' order: the result, the second argument, the
+// first.
+void umatherr(rc::Cpu& c, uint32_t depth, uint32_t type, uint32_t op, uint32_t arg, uint32_t result, uint32_t cw) {
+	const Double r = copy_arg(c, result);
+	rc::fpush(c, 0.0);
+	const Double zero = fstp_arg(c);
+	const Double a = copy_arg(c, arg);
+	civ3::call_at(c, depth, civ3__umatherr, {type, op, a.lo, a.hi, zero.lo, zero.hi, r.lo, r.hi, cw});
+}
+
+// The control word cw back with _ctrlfp from `depth`, and the double at
+// `result` loaded as the function's result.
+void restore(rc::Cpu& c, uint32_t depth, uint32_t cw, uint32_t result) {
+	civ3::call_at(c, depth, civ3__ctrlfp, {cw, all_bits});
+	fld(c, result);
+}
 
 // _raise_exc's _FPIEEE_RECORD: the cause bit of each FP_* flag and the
 // Windows exception code it raises, in the order it tests them; its status
@@ -110,104 +139,58 @@ constexpr std::pair<uint32_t, uint32_t> enable_masks[] = {
 // through _handle_qnan1 (the load quiets a signalling one, so _sptype sees a
 // quiet NaN), and an inexact result with the precision exception unmasked
 // through _except1.
-void round_with(rc::Cpu& c, uint32_t self, uint32_t cw, uint32_t op) {
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx);
-	civ3::push(c, c.ecx);
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	const uint32_t x = c.ebp + 8, result = c.ebp - 8;
-	c.esi = all_bits;
-	civ3::push(c, c.esi);
-	civ3::push(c, rc::rd32(c.mem, cw));
-	civ3::call(c, civ3__ctrlfp, {}, self + 0x18);
-	fld(c, x);
-	c.ecx = civ3::pop(c);
-	c.ebx = c.eax;
-	c.eax = rc::rd32(c.mem, x + 6);
-	c.ecx = civ3::pop(c);
-	civ3::push(c, c.ecx);
-	c.eax &= 0xFFFF7FF0u;
-	civ3::push(c, c.ecx);
-	fstp(c, c.esp);
-	const auto restore = [&](uint32_t ret, uint32_t value) {
-		civ3::push(c, c.esi);
-		civ3::push(c, c.ebx);
-		civ3::call(c, civ3__ctrlfp, {}, self + ret);
-		fld(c, value);
-		c.ecx = civ3::pop(c);
-		c.ecx = civ3::pop(c);
-	};
+void round_with(rc::Cpu& c, uint32_t cw, uint32_t op) {
+	// Below the saved ebp, the rounded result and the saved ebx and esi.
+	constexpr uint32_t depth = 0x14;
+	const uint32_t x = c.esp + 4;
+	const uint32_t caller_cw = civ3::call_at(c, depth, civ3__ctrlfp, {rd32(c, cw), all_bits});
+	const Double arg = copy_arg(c, x);
+	// _except1 with the value in ST(0) as the result.
 	const auto except = [&](uint32_t flags) {
-		push_double(c);
-		fld(c, x);
-		push_double(c);
-		civ3::push(c, op);
-		civ3::push(c, flags);
-		civ3::call(c, civ3__except1, {}, self + 0xc8);
-		c.esp += 0x1C;
+		const Double result = fstp_arg(c);
+		const Double a = copy_arg(c, x);
+		civ3::call_at(c, depth, civ3__except1, {flags, op, a.lo, a.hi, result.lo, result.hi, caller_cw});
 	};
-	if ((c.eax & 0xFFFF) == 0x7FF0) {
-		civ3::call(c, civ3__sptype, {}, self + 0x36);
-		c.ecx = civ3::pop(c);
-		c.ecx = civ3::pop(c);
-		const auto type = static_cast<int32_t>(c.eax);
+	if ((rc::rd16(c.mem, x + 6) & 0x7FF0) == 0x7FF0) {
+		const auto type = static_cast<int32_t>(civ3::call_at(c, depth, civ3__sptype, {arg.lo, arg.hi}));
 		if (type > 0 && type <= 2) {
-			restore(0x62, x);
+			restore(c, depth, caller_cw, x);
 		} else if (type == 3) {
-			fld(c, x);
-			civ3::push(c, c.ebx);
-			push_double(c);
-			civ3::push(c, op);
-			civ3::call(c, civ3__handle_qnan1, {}, self + 0x56);
-			c.esp += 0x10;
+			const Double a = copy_arg(c, x);
+			civ3::call_at(c, depth, civ3__handle_qnan1, {op, a.lo, a.hi, caller_cw});
 		} else {
 			// A signalling NaN, quieted by the addition.
 			fld(c, x);
 			rc::farith(c, 0, rc::rdf64(c.mem, civ3::globals::math_one), '+', false);
-			civ3::push(c, c.ebx);
 			except(fp_i);
 		}
-	} else {
-		civ3::call(c, civ3__frnd, {}, self + 0x8b);
-		fstp(c, result);
-		fld(c, result);
-		fcomp(c, x);
-		c.ecx = civ3::pop(c);
-		c.ecx = civ3::pop(c);
-		if (fnstsw_ax(c) & c3 || c.ebx & x87_pm) {
-			restore(0xa2, result);
-		} else {
-			fld(c, result);
-			civ3::push(c, c.ebx);
-			except(fp_p);
-		}
+		return;
 	}
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
+	civ3::call_at(c, depth, civ3__frnd, {arg.lo, arg.hi});
+	const uint64_t result = fstp_bits(c);
+	fld_bits(c, result);
+	fcomp(c, x);
+	if (rc::fsw(c) & c3 || caller_cw & x87_pm) {
+		civ3::call_at(c, depth, civ3__ctrlfp, {caller_cw, all_bits});
+		fld_bits(c, result);
+	} else {
+		fld_bits(c, result);
+		except(fp_p);
+	}
 }
 
 } // namespace
 
 // floor(x) and ceil(x).
-CIV3_CDECL_X87(floor) { round_with(c, civ3::entries::floor, civ3::globals::floor_cw, op_floor); }
-CIV3_CDECL_X87(ceil) { round_with(c, civ3::entries::ceil, civ3::globals::ceil_cw, op_ceil); }
+CIV3_CDECL_X87(floor) { round_with(c, civ3::globals::floor_cw, op_floor); }
+CIV3_CDECL_X87(ceil) { round_with(c, civ3::globals::ceil_cw, op_ceil); }
 
-// x rounded under the control word's rounding control, through memory.
+// x rounded under the control word's rounding control, through a double in
+// memory.
 CIV3_CDECL_X87(_frnd) {
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx);
-	civ3::push(c, c.ecx);
-	fld(c, c.ebp + 8);
+	fld(c, c.esp + 4);
 	FST(0) = rc::fround(c, FST(0));
-	fstp(c, c.ebp - 8);
-	fld(c, c.ebp - 8);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
+	fld_bits(c, fstp_bits(c));
 }
 
 // _ctrlfp(new, mask): sets the bits of the control word that `mask` selects
@@ -215,43 +198,21 @@ CIV3_CDECL_X87(_frnd) {
 // keeps the old word in a local that `push ecx` reserves, so the new word's
 // high half is ecx's, and writes it over its `mask` argument to load it.
 CIV3_CDECL(_ctrlfp) {
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx);
-	rc::wr16(c.mem, c.ebp - 4, c.fpu.cw);
-	const uint32_t mask = rc::rd32(c.mem, c.ebp + 0xC);
-	c.eax = mask & rc::rd32(c.mem, c.ebp + 8);
-	c.ecx = (~mask & rc::rd32(c.mem, c.ebp - 4)) | c.eax;
-	rc::wr32(c.mem, c.ebp + 0xC, c.ecx);
-	rc::fldcw(c, rc::rd16(c.mem, c.ebp + 0xC));
-	const uint32_t r = sext16(rc::rd16(c.mem, c.ebp - 4));
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return r;
+	const uint32_t mask = A(1);
+	const uint32_t old = (c.ecx & 0xFFFF0000u) | c.fpu.cw;
+	const uint32_t cw = (~mask & old) | (mask & A(0));
+	wr32(c, c.esp + 8, cw);
+	rc::fldcw(c, static_cast<uint16_t>(cw));
+	return sext16(old);
 }
 
 // The status word, sign-extended; _clrfp clears its exceptions after.
-CIV3_CDECL(_statfp) {
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx);
-	rc::wr16(c.mem, c.ebp - 2, rc::fsw(c));
-	const uint32_t r = sext16(rc::rd16(c.mem, c.ebp - 2));
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return r;
-}
+CIV3_CDECL(_statfp) { return sext16(rc::fsw(c)); }
 
 CIV3_CDECL(_clrfp) {
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx);
-	rc::wr16(c.mem, c.ebp - 2, rc::fsw(c));
+	const uint32_t sw = rc::fsw(c);
 	c.fpu.sw &= 0x7F00; // fnclex
-	const uint32_t r = sext16(rc::rd16(c.mem, c.ebp - 2));
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return r;
+	return sext16(sw);
 }
 
 // _set_statfp(flags): raises the x87 exceptions of the status-word flags by
@@ -261,26 +222,21 @@ CIV3_CDECL(_clrfp) {
 // goes over the argument. It leaves eax but for the overflow, after which ax
 // is the status word.
 CIV3_CDECL(_set_statfp) {
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx);
-	civ3::push(c, c.ecx);
-	const uint32_t flags = rc::rd8(c.mem, c.ebp + 8);
-	c.ecx = (c.ecx & 0xFFFFFF00u) | flags;
+	const uint8_t flags = rc::rd8(c.mem, c.esp + 4);
+	uint32_t r = c.eax;
 	if (flags & x87_ie) {
 		rc::fpush(c, rc::rdf80(c.mem, civ3::globals::statfp_huge));
-		rc::wr32(c.mem, c.ebp + 8, static_cast<uint32_t>(rc::fist<int32_t>(c, FST(0))));
+		wr32(c, c.esp + 4, static_cast<uint32_t>(rc::fist<int32_t>(c, FST(0))));
 		rc::fpop(c);
 	}
 	if (flags & x87_oe) {
-		fnstsw_ax(c);
 		rc::fpush(c, rc::rdf80(c.mem, civ3::globals::statfp_huge));
-		fstp(c, c.ebp - 8);
-		fnstsw_ax(c);
+		fstp_bits(c);
+		r = (r & 0xFFFF0000u) | rc::fsw(c);
 	}
 	if (flags & x87_ue) {
 		rc::fpush(c, rc::rdf80(c.mem, civ3::globals::statfp_tiny));
-		fstp(c, c.ebp - 8);
+		fstp_bits(c);
 	}
 	if (flags & x87_ze) {
 		rc::fpush(c, 0.0);
@@ -291,114 +247,70 @@ CIV3_CDECL(_set_statfp) {
 	}
 	if (flags & x87_pe) {
 		rc::fpush(c, 3.141592653589793238);
-		fstp(c, c.ebp - 8);
+		fstp_bits(c);
 	}
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return c.eax;
+	return r;
 }
 
 // _sptype(x): 1 for +inf, 2 for -inf, 3 for a quiet NaN, 4 for a signalling
-// one, 0 for anything else. It looks at the high word for the NaNs, and
-// leaves it masked in ecx; edx is 0.
+// one, 0 for anything else.
 CIV3_CDECL(_sptype) {
-	civ3::push(c, c.ebp);
-	const uint32_t lo = rc::rd32(c.mem, c.esp + 8), hi = rc::rd32(c.mem, c.esp + 0xC);
-	c.edx = 0;
-	uint32_t r = 0;
-	if (hi == 0x7FF00000u && !lo) {
-		r = push_pop(c, 1);
-	} else if (hi == 0xFFF00000u && !lo) {
-		r = push_pop(c, 2);
-	} else {
-		c.ecx = rc::rd32(c.mem, c.esp + 0xE) & 0x7FF8;
-		if (c.ecx == 0x7FF8) r = push_pop(c, 3);
-		else if (c.ecx == 0x7FF0 && (hi & 0x7FFFF || lo)) r = push_pop(c, 4);
-	}
-	c.ebp = civ3::pop(c);
-	return r;
+	const uint32_t lo = A(0), hi = A(1);
+	if (hi == 0x7FF00000u && !lo) return 1;
+	if (hi == 0xFFF00000u && !lo) return 2;
+	const uint32_t nan = hi >> 16 & 0x7FF8;
+	if (nan == 0x7FF8) return 3;
+	if (nan == 0x7FF0 && (hi & 0x7FFFF || lo)) return 4;
+	return 0;
 }
 
 // _set_exp(x, exp): x with its exponent field exp + 0x3FE, which carries
 // into the sign above 0x7FF.
 CIV3_CDECL_X87(_set_exp) {
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx);
-	civ3::push(c, c.ecx);
-	c.eax = rc::rd32(c.mem, c.ebp + 0x10);
-	c.ecx = rc::rd32(c.mem, c.ebp + 0xE);
-	fld(c, c.ebp + 8);
-	c.eax += 0x3FE;
-	c.ecx &= 0xFFFF800Fu;
-	fstp(c, c.ebp - 8);
-	c.eax = c.eax << 4 | c.ecx;
-	rc::wr16(c.mem, c.ebp - 2, static_cast<uint16_t>(c.eax));
-	fld(c, c.ebp - 8);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
+	fld(c, c.esp + 4);
+	const uint64_t bits = fstp_bits(c);
+	const uint64_t top =
+		static_cast<uint16_t>((A(2) + 0x3FE) << 4 | (rc::rd16(c.mem, c.esp + 0xA) & 0x800F));
+	fld_bits(c, (bits & 0x0000FFFFFFFFFFFFull) | top << 48);
 }
 
 // _decomp(x, &exp): the mantissa of x from 0.5 to 1, and its exponent. A
 // denormal is normalised in place, over the argument. Zero (and a NaN, which
 // compares as equal) gives 0 and 0.
 CIV3_CDECL_X87(_decomp) {
-	constexpr uint32_t self = civ3::entries::_decomp;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx);
-	civ3::push(c, c.ecx);
-	const uint32_t x = c.ebp + 8, mantissa = c.ebp - 8;
+	// Below the saved ebp, the mantissa and the saved esi.
+	constexpr uint32_t depth = 0x10;
+	const uint32_t x = c.esp + 4;
 	fld(c, x);
 	fcomp(c, civ3::globals::math_zero);
-	civ3::push(c, c.esi);
-	if (fnstsw_ax(c) & c3) {
+	int32_t exponent = 0;
+	uint64_t mantissa;
+	if (rc::fsw(c) & c3) {
 		rc::fpush(c, 0.0);
-		c.esi = 0;
-		fstp(c, mantissa);
+		mantissa = fstp_bits(c);
 	} else {
-		c.ecx = 0;
-		const bool denormal = !(rc::rd16(c.mem, x + 6) & 0x7FF0) &&
-		                      (rc::rd32(c.mem, x + 4) & 0xFFFFF || rc::rd32(c.mem, x));
-		const auto set_exp = [&](uint32_t ret) {
-			fld(c, x);
-			civ3::push(c, c.ecx);
-			civ3::push(c, c.ecx);
-			civ3::push(c, c.ecx);
-			fstp(c, c.esp);
-			civ3::call(c, civ3__set_exp, {}, self + ret);
-		};
+		const bool denormal = !(rc::rd16(c.mem, x + 6) & 0x7FF0) && (rd32(c, x + 4) & 0xFFFFF || rd32(c, x));
 		if (denormal) {
 			fld(c, x);
 			fcomp(c, civ3::globals::math_zero);
-			c.esi = static_cast<uint32_t>(-0x3FD);
-			c.eax = fnstsw_ax(c) & c0 ? push_pop(c, 1) : 0;
+			const bool negative = rc::fsw(c) & c0;
+			exponent = -0x3FD;
 			while (!(rc::rd8(c.mem, x + 6) & 0x10)) {
-				rc::wr32(c.mem, x + 4, rc::rd32(c.mem, x + 4) << 1);
-				if (rc::rd8(c.mem, x + 3) & 0x80) rc::wr32(c.mem, x + 4, rc::rd32(c.mem, x + 4) | 1);
-				rc::wr32(c.mem, x, rc::rd32(c.mem, x) << 1);
-				--c.esi;
+				wr32(c, x + 4, rd32(c, x + 4) << 1 | rd32(c, x) >> 31);
+				wr32(c, x, rd32(c, x) << 1);
+				--exponent;
 			}
 			rc::wr16(c.mem, x + 6, rc::rd16(c.mem, x + 6) & 0xFFEF);
-			if (c.eax != c.ecx) rc::wr8(c.mem, x + 7, rc::rd8(c.mem, x + 7) | 0x80);
-			set_exp(0x87);
-			fstp(c, mantissa);
-			c.esp += 0xC;
+			if (negative) rc::wr8(c.mem, x + 7, rc::rd8(c.mem, x + 7) | 0x80);
 		} else {
-			set_exp(0x9d);
-			c.eax = rc::rd32(c.mem, x + 6);
-			c.esp += 0xC;
-			fstp(c, mantissa);
-			c.eax = (c.eax >> 4 & 0xFFFF0000u) | (c.eax >> 4 & 0x7FF);
-			c.esi = sext16(c.eax) - 0x3FE;
+			exponent = (rc::rd16(c.mem, x + 6) >> 4 & 0x7FF) - 0x3FE;
 		}
+		const Double arg = copy_arg(c, x);
+		civ3::call_at(c, depth, civ3__set_exp, {arg.lo, arg.hi, 0});
+		mantissa = fstp_bits(c);
 	}
-	c.eax = rc::rd32(c.mem, c.ebp + 0x10);
-	fld(c, mantissa);
-	rc::wr32(c.mem, c.eax, c.esi);
-	c.esi = civ3::pop(c);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
+	fld_bits(c, mantissa);
+	wr32(c, A(2), static_cast<uint32_t>(exponent));
 }
 
 // _handle_qnan1(op, x, cw): a quiet NaN argument of a one-argument function:
@@ -406,33 +318,15 @@ CIV3_CDECL_X87(_decomp) {
 // (_matherr_flag 0), else errno EDOM; either way the control word cw and x as
 // the result.
 CIV3_CDECL_X87(_handle_qnan1) {
-	constexpr uint32_t self = civ3::entries::_handle_qnan1;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	const uint32_t op = c.ebp + 8, x = c.ebp + 0xC, cw = c.ebp + 0x14;
-	if (!rc::rd32(c.mem, civ3::globals::_matherr_flag)) {
-		civ3::push(c, rc::rd32(c.mem, cw));
-		fld(c, x);
-		push_double(c);
-		rc::fpush(c, 0.0);
-		push_double(c);
-		fld(c, x);
-		push_double(c);
-		civ3::push(c, rc::rd32(c.mem, op));
-		civ3::push(c, domain);
-		civ3::call(c, civ3__umatherr, {}, self + 0x30);
-		c.esp += 0x24;
+	// Below the saved ebp.
+	constexpr uint32_t depth = 4;
+	const uint32_t op = A(0), x = c.esp + 8, cw = A(3);
+	if (!rd32(c, civ3::globals::_matherr_flag)) {
+		umatherr(c, depth, domain, op, x, x, cw);
 	} else {
-		const uint32_t err = civ3::call(c, civ3__errno, {}, self + 0x3a);
-		civ3::push(c, all_bits);
-		rc::wr32(c.mem, err, edom);
-		civ3::push(c, rc::rd32(c.mem, cw));
-		civ3::call(c, civ3__ctrlfp, {}, self + 0x4d);
-		fld(c, x);
-		c.ecx = civ3::pop(c);
-		c.ecx = civ3::pop(c);
+		wr32(c, civ3::call_at(c, depth, civ3__errno), edom);
+		restore(c, depth, cw, x);
 	}
-	c.ebp = civ3::pop(c);
 }
 
 // _except1(flags, op, arg, result, cw): an exception of a one-argument
@@ -441,59 +335,23 @@ CIV3_CDECL_X87(_handle_qnan1) {
 // traps there). Then, as _handle_qnan1, _umatherr or errno, and the result
 // with the control word cw.
 CIV3_CDECL_X87(_except1) {
-	constexpr uint32_t self = civ3::entries::_except1;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0x58;
-	const uint32_t flags = c.ebp + 8, op = c.ebp + 0xC, arg = c.ebp + 0x10, result = c.ebp + 0x18,
-	               cw = c.ebp + 0x20, record = c.ebp - 0x58;
-	civ3::push(c, rc::rd32(c.mem, cw));
-	civ3::push(c, result);
-	civ3::push(c, rc::rd32(c.mem, flags));
-	civ3::call(c, civ3__handle_exc, {}, self + 0x15);
-	c.esp += 0xC;
-	if (!c.eax) {
-		c.eax = result;
-		rc::wr32(c.mem, c.ebp - 0x20, rc::rd32(c.mem, c.ebp - 0x20) & ~1u);
-		civ3::push(c, c.eax);
-		c.eax = arg;
-		civ3::push(c, c.eax);
-		c.eax = cw;
-		civ3::push(c, rc::rd32(c.mem, op));
-		civ3::push(c, rc::rd32(c.mem, flags));
-		civ3::push(c, c.eax);
-		c.eax = record;
-		civ3::push(c, c.eax);
-		civ3::call(c, civ3__raise_exc, {}, self + 0x3b);
-		c.esp += 0x18;
+	// Below the saved ebp, the _FPIEEE_RECORD that _raise_exc fills.
+	constexpr uint32_t depth = 0x5C;
+	const uint32_t flags = A(0), op = A(1), arg = c.esp + 0xC, result = c.esp + 0x14, cw = c.esp + 0x1C,
+	               record = c.esp - 0x5C;
+	if (!civ3::call_at(c, depth, civ3__handle_exc, {flags, result, rd32(c, cw)})) {
+		// The operand's format, a dword the original leaves as it is but for
+		// that bit.
+		wr32(c, record + 0x38, rd32(c, record + 0x38) & ~1u);
+		civ3::call_at(c, depth, civ3__raise_exc, {record, cw, flags, op, arg, result});
 	}
-	civ3::push(c, rc::rd32(c.mem, flags));
-	civ3::call(c, civ3__errcode, {}, self + 0x46);
-	c.ecx = civ3::pop(c);
-	if (!rc::rd32(c.mem, civ3::globals::_matherr_flag) && c.eax) {
-		civ3::push(c, rc::rd32(c.mem, cw));
-		fld(c, result);
-		push_double(c);
-		rc::fpush(c, 0.0);
-		push_double(c);
-		fld(c, arg);
-		push_double(c);
-		civ3::push(c, rc::rd32(c.mem, op));
-		civ3::push(c, c.eax);
-		civ3::call(c, civ3__umatherr, {}, self + 0x77);
-		c.esp += 0x24;
+	const uint32_t type = civ3::call_at(c, depth, civ3__errcode, {flags});
+	if (!rd32(c, civ3::globals::_matherr_flag) && type) {
+		umatherr(c, depth, type, op, arg, result, rd32(c, cw));
 	} else {
-		civ3::push(c, c.eax);
-		civ3::call(c, civ3__set_errno, {}, self + 0x82);
-		rc::wr32(c.mem, c.esp, all_bits);
-		civ3::push(c, rc::rd32(c.mem, cw));
-		civ3::call(c, civ3__ctrlfp, {}, self + 0x91);
-		fld(c, result);
-		c.ecx = civ3::pop(c);
-		c.ecx = civ3::pop(c);
+		civ3::call_at(c, depth, civ3__set_errno, {type});
+		restore(c, depth, rd32(c, cw), result);
 	}
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
 }
 
 // _raise_exc(record, &cw, flags, op, &arg, &result): fills the
@@ -503,128 +361,83 @@ CIV3_CDECL_X87(_except1) {
 // RaiseException, and takes back what a handler left in the record: the
 // masks, rounding and precision into *cw, and the result. Its rounding
 // and precision go to the wrong fields of the control word, the
-// original's bug.
+// original's bug. The code it raises goes over its flags argument.
 CIV3_CDECL(_raise_exc) {
-	constexpr uint32_t self = civ3::entries::_raise_exc;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	const uint32_t code = c.ebp + 0x10;
-	const auto rec = [&] { return rc::rd32(c.mem, c.ebp + 8); };
-	const auto set = [&](uint32_t off, uint32_t v) { rc::wr32(c.mem, rec() + off, v); };
-	const auto get = [&](uint32_t off) { return rc::rd32(c.mem, rec() + off); };
-	c.ecx = rec();
-	c.eax = 0;
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
+	// Below the saved ebp, ebx, esi and edi.
+	constexpr uint32_t depth = 0x10;
+	const uint32_t rec = A(0), pcw = A(1), code = c.esp + 0xC;
+	const auto get = [&](uint32_t off) { return rd32(c, rec + off); };
+	const auto set = [&](uint32_t off, uint32_t v) { wr32(c, rec + off, v); };
+	// The control word, read where the original reads it, as the record's
+	// writes may reach it.
+	const auto cw = [&] { return rd32(c, pcw); };
 	set(4, 0);
-	civ3::push(c, c.edi);
-	civ3::push(c, 1);
 	set(8, 0);
-	c.ebx = civ3::pop(c);
 	set(0xC, 0);
-	c.ecx = (rec() & 0xFFFFFF00u) | rc::rd8(c.mem, code);
-	const uint32_t flags = c.ecx & 0xFF;
 	// The cause, and the exception code to raise: the last of these.
+	const uint8_t flags = rc::rd8(c.mem, code);
 	for (const ExceptionCause& e : exception_causes) {
 		if (!(flags & e.flag)) continue;
-		c.eax = rec();
-		rc::wr32(c.mem, code, e.status);
+		wr32(c, code, e.status);
 		set(4, get(4) | e.cause);
 	}
 	// The enable bits: the exceptions the control word unmasks.
-	c.esi = rc::rd32(c.mem, c.ebp + 0xC);
-	const auto cw = [&] { return rc::rd32(c.mem, c.esi); };
-	c.eax = rec();
-	civ3::push(c, 2);
-	c.edx = get(8) & ~0x10u;
-	c.ecx = (~cw() & c.ebx) << 4 | c.edx;
-	c.edi = civ3::pop(c);
-	set(8, c.ecx);
-	const auto enable = [&](uint32_t bit, uint32_t v) {
-		c.eax = rec();
-		c.edx = get(8) & ~bit;
-		c.ecx = v | c.edx;
-		set(8, c.ecx);
-	};
-	enable(8, (~cw() & 4) << 1);
+	const auto enable = [&](uint32_t bit, uint32_t on) { set(8, (get(8) & ~bit) | on); };
+	enable(0x10, (~cw() & x87_im) << 4);
+	enable(8, (~cw() & x87_zm) << 1);
 	enable(4, ~cw() >> 1 & 4);
-	enable(2, ~cw() >> 3 & c.edi);
-	enable(1, ~cw() >> 5 & c.ebx);
+	enable(2, ~cw() >> 3 & 2);
+	enable(1, ~cw() >> 5 & 1);
 	// The status: the exceptions the status word has.
-	c.eax = civ3::call(c, civ3__statfp, {}, self + 0xfb);
-	const uint32_t sw = c.eax;
-	for (const auto& [flag, status] : status_bits) {
-		if (!(sw & flag)) continue;
-		if (flag == x87_pe) c.eax = rec();
-		else c.ecx = rec();
-		set(0xC, get(0xC) | status);
-	}
+	const uint32_t sw = civ3::call_at(c, depth, civ3__statfp);
+	for (const auto& [flag, status] : status_bits)
+		if (sw & flag) set(0xC, get(0xC) | status);
 	// The rounding.
-	c.eax = cw() & 0xC00;
-	c.ecx = 0xC00;
-	switch (c.eax) {
-	case 0: c.eax = rec(); set(0, get(0) & ~3u); break;
-	case 0x400: c.eax = rec(); c.ecx = (get(0) & ~2u) | c.ebx; set(0, c.ecx); break;
-	case 0x800: c.eax = rec(); c.ecx = (get(0) & ~1u) | c.edi; set(0, c.ecx); break;
-	default: c.eax = rec(); set(0, get(0) | 3); break;
+	switch (cw() & 0xC00) {
+	case 0: set(0, get(0) & ~3u); break;
+	case 0x400: set(0, (get(0) & ~2u) | 1); break;
+	case 0x800: set(0, (get(0) & ~1u) | 2); break;
+	default: set(0, get(0) | 3); break;
 	}
 	// The precision.
-	c.eax = cw() & 0x300;
-	c.ecx = 0x300;
-	switch (c.eax) {
-	case 0: c.eax = rec(); c.ecx = (get(0) & 0xFFFFFFEBu) | 8; set(0, c.ecx); break;
-	case 0x200: c.eax = rec(); c.ecx = (get(0) & 0xFFFFFFE7u) | 4; set(0, c.ecx); break;
-	case 0x300: c.eax = rec(); set(0, get(0) & 0xFFFFFFE3u); break;
+	switch (cw() & 0x300) {
+	case 0: set(0, (get(0) & 0xFFFFFFEBu) | 8); break;
+	case 0x200: set(0, (get(0) & 0xFFFFFFE7u) | 4); break;
+	case 0x300: set(0, get(0) & 0xFFFFFFE3u); break;
 	}
 	// The operation, the operand's and the result's formats, the operand and
 	// the result.
-	c.eax = rec();
-	c.edx = get(0) & 0xFFFE001Fu;
-	c.ecx = (rc::rd32(c.mem, c.ebp + 0x14) & 0xFFF) << 5 | c.edx;
-	set(0, c.ecx);
-	c.eax = rec();
-	set(0x20, get(0x20) | c.ebx);
-	c.ecx = (get(0x20) & 0xFFFFFFE3u) | c.edi;
-	set(0x20, c.ecx);
-	c.eax = rc::rd32(c.mem, c.ebp + 0x18);
-	fld(c, c.eax);
-	c.eax = rec();
-	fstp(c, c.eax + 0x10);
-	set(0x50, get(0x50) | c.ebx);
-	c.ecx = (get(0x50) & 0xFFFFFFE3u) | c.edi;
-	c.edi = rc::rd32(c.mem, c.ebp + 0x1C);
-	set(0x50, c.ecx);
-	c.eax = rec();
-	fld(c, c.edi);
-	fstp(c, c.eax + 0x40);
-	civ3::call(c, civ3__clrfp, {}, self + 0x20b);
-	c.eax = c.ebp + 8;
-	civ3::call_import(c, civ3::imports::RaiseException, {rc::rd32(c.mem, code), 0, c.ebx, c.eax}, self + 0x21b);
+	set(0, (get(0) & 0xFFFE001Fu) | (A(3) & 0xFFF) << 5);
+	set(0x20, get(0x20) | 1);
+	set(0x20, (get(0x20) & 0xFFFFFFE3u) | 2);
+	fld(c, A(4));
+	fstp(c, rec + 0x10);
+	set(0x50, get(0x50) | 1);
+	set(0x50, (get(0x50) & 0xFFFFFFE3u) | 2);
+	const uint32_t presult = A(5);
+	fld(c, presult);
+	fstp(c, rec + 0x40);
+	civ3::call_at(c, depth, civ3__clrfp);
+	// Its one argument is the record's address, from its argument slot.
+	civ3::call_indirect_at(c, depth, rd32(c, civ3::imports::RaiseException), {rd32(c, code), 0, 1, c.esp + 4});
 	// What the handler left: the masks it disabled, the rounding and the
 	// precision.
-	c.eax = rec();
 	for (const auto& [enable_bit, mask] : enable_masks)
-		if (get(8) & enable_bit) rc::wr32(c.mem, c.esi, cw() & ~mask);
-	c.edx = 0xFFFFF3FFu;
+		if (get(8) & enable_bit) wr32(c, pcw, cw() & ~mask);
 	switch (get(0) & 3) {
-	case 0: c.ecx = 0; rc::wr32(c.mem, c.esi, cw() & c.edx); break;
-	case 1: c.ecx = (cw() & 0xFFFFF7FFu) | 0x400; rc::wr32(c.mem, c.esi, c.ecx); break;
-	case 2: c.ecx = (cw() & 0xFFFFFBFFu) | 0x800; rc::wr32(c.mem, c.esi, c.ecx); break;
-	default: c.ecx = 0; rc::wr8(c.mem, c.esi + 1, rc::rd8(c.mem, c.esi + 1) | 0xC); break;
+	case 0: wr32(c, pcw, cw() & 0xFFFFF3FFu); break;
+	case 1: wr32(c, pcw, (cw() & 0xFFFFF7FFu) | 0x400); break;
+	case 2: wr32(c, pcw, (cw() & 0xFFFFFBFFu) | 0x800); break;
+	default: rc::wr8(c.mem, pcw + 1, rc::rd8(c.mem, pcw + 1) | 0xC); break;
 	}
-	switch (const uint32_t precision = get(0) >> 2 & 7) {
-	case 0: c.ecx = (cw() & c.edx) | 0x300; rc::wr32(c.mem, c.esi, c.ecx); break;
-	case 1: c.ecx = (cw() & c.edx) | 0x200; rc::wr32(c.mem, c.esi, c.ecx); break;
-	case 2: c.ecx = 0; rc::wr32(c.mem, c.esi, cw() & c.edx); break;
-	default: c.ecx = precision - 2; break;
+	switch (get(0) >> 2 & 7) {
+	case 0: wr32(c, pcw, (cw() & 0xFFFFF3FFu) | 0x300); break;
+	case 1: wr32(c, pcw, (cw() & 0xFFFFF3FFu) | 0x200); break;
+	case 2: wr32(c, pcw, cw() & 0xFFFFF3FFu); break;
 	}
-	fld(c, c.eax + 0x40);
-	fstp(c, c.edi);
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	c.ebp = civ3::pop(c);
-	return c.eax;
+	fld(c, rec + 0x40);
+	fstp(c, presult);
+	return rec;
 }
 
 // _handle_exc(flags, &result, cw): the results of the exceptions that cw
@@ -634,138 +447,96 @@ CIV3_CDECL(_raise_exc) {
 // underflow denormalises the result (and is inexact if that loses bits or
 // gives zero). 1 if every exception of the flags was masked, so handled.
 CIV3_CDECL(_handle_exc) {
-	constexpr uint32_t self = civ3::entries::_handle_exc;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0xC;
-	const uint32_t presult = c.ebp + 0xC, cw = c.ebp + 0x10, value = c.ebp - 0xC;
-	c.eax = rc::rd32(c.mem, c.ebp + 8);
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.edi);
-	c.edi = c.eax & 0x1F;
-	civ3::push(c, 1);
-	c.ebx = civ3::pop(c);
-	const auto raise = [&](uint32_t flag, uint32_t ret) {
-		civ3::push(c, flag);
-		civ3::call(c, civ3__set_statfp, {}, self + ret);
-		c.ecx = civ3::pop(c);
-	};
-	const auto masked = [&](uint32_t mask) { return rc::rd32(c.mem, cw) & mask; };
-	if (c.eax & fp_i && masked(x87_im)) {
-		raise(x87_ie, 0x22);
-		c.edi &= ~fp_i;
-	} else if (c.eax & fp_z && masked(x87_zm)) {
-		raise(x87_ze, 0x3c);
-		c.edi &= ~fp_z;
-	} else if (c.eax & fp_o && masked(x87_om)) {
-		raise(x87_oe, 0x5e);
-		c.eax = 0xC00;
+	// Below the saved ebp, the value, _decomp's exponent and the saved ebx
+	// and edi.
+	constexpr uint32_t depth = 0x18;
+	const uint32_t flags = A(0), exponent = c.esp - 8;
+	uint32_t unhandled = flags & 0x1F;
+	const auto masked = [&](uint32_t mask) { return A(2) & mask; };
+	const auto raise = [&](uint32_t flag) { civ3::call_at(c, depth, civ3__set_statfp, {flag}); };
+	if (flags & fp_i && masked(x87_im)) {
+		raise(x87_ie);
+		unhandled &= ~fp_i;
+	} else if (flags & fp_z && masked(x87_zm)) {
+		raise(x87_ze);
+		unhandled &= ~fp_z;
+	} else if (flags & fp_o && masked(x87_om)) {
+		raise(x87_oe);
 		// The result by the rounding and the sign: the largest double or
 		// infinity. To nearest and towards zero, the original loads it
 		// before it looks at the comparison.
-		const uint32_t rounding = rc::rd32(c.mem, cw) & c.eax;
+		const uint32_t rounding = A(2) & 0xC00;
 		const uint32_t big = civ3::globals::math_dbl_max, inf = civ3::globals::math_infinity;
-		c.ecx = rc::rd32(c.mem, presult);
-		fld(c, c.ecx);
+		const uint32_t presult = A(1);
+		fld(c, presult);
 		fcomp(c, civ3::globals::math_zero);
-		const auto above = [&] { return !(fnstsw_ax(c) & (c0 | c3)); };
+		const bool above = !(rc::fsw(c) & (c0 | c3));
 		switch (rounding) {
 		case 0:
 		case 0xC00:
 			fld(c, rounding ? big : inf);
-			if (!above()) FST(0) = -FST(0);
+			if (!above) FST(0) = -FST(0);
 			break;
 		case 0x400: // down
-			if (above()) {
-				fld(c, big);
-			} else {
-				fld(c, inf);
-				FST(0) = -FST(0);
-			}
+			fld(c, above ? big : inf);
+			if (!above) FST(0) = -FST(0);
 			break;
 		default: // up
-			if (above()) {
-				fld(c, inf);
-			} else {
-				fld(c, big);
-				FST(0) = -FST(0);
-			}
+			fld(c, above ? inf : big);
+			if (!above) FST(0) = -FST(0);
 			break;
 		}
-		fstp(c, value);
-		fld(c, value);
-		fstp(c, c.ecx);
-		c.edi &= ~fp_o;
-	} else if (c.eax & fp_u && masked(x87_um)) {
-		civ3::push(c, c.esi);
-		c.esi = 0;
-		if (c.eax & fp_p) c.esi = c.ebx;
-		c.eax = rc::rd32(c.mem, presult);
-		fld(c, c.eax);
-		fstp(c, value);
-		fld(c, value);
+		fld_bits(c, fstp_bits(c));
+		fstp(c, presult);
+		unhandled &= ~fp_o;
+	} else if (flags & fp_u && masked(x87_um)) {
+		bool inexact = flags & fp_p;
+		fld(c, A(1));
+		uint64_t value = fstp_bits(c);
+		fld_bits(c, value);
 		fcomp(c, civ3::globals::math_zero);
-		if (fnstsw_ax(c) & c3) {
-			c.esi = c.ebx;
+		if (rc::fsw(c) & c3) {
+			inexact = true;
 		} else {
-			fld(c, value);
-			c.eax = c.ebp - 4;
-			civ3::push(c, c.eax);
-			push_double(c);
-			civ3::call(c, civ3__decomp, {}, self + 0x165);
-			c.eax = rc::rd32(c.mem, c.ebp - 4);
-			c.esp += 0xC;
-			fstp(c, value);
-			c.ecx = c.eax - 0x600;
-			if (static_cast<int32_t>(c.ecx) < -0x432) {
+			// The original saves esi there, below which it calls _decomp.
+			fld_bits(c, value);
+			const Double arg = fstp_arg(c);
+			civ3::call_at(c, depth + 4, civ3__decomp, {arg.lo, arg.hi, exponent});
+			value = fstp_bits(c);
+			const auto e = static_cast<int32_t>(rd32(c, exponent) - 0x600);
+			if (e < -0x432) {
 				// Below the denormals: zero, and inexact.
 				rc::fpush(c, 0.0);
-				c.esi = c.ebx;
-				fstp(c, value);
+				inexact = true;
+				value = fstp_bits(c);
 			} else {
-				fld(c, value);
+				fld_bits(c, value);
 				fcomp(c, civ3::globals::math_zero);
-				c.edx = fnstsw_ax(c) & c0 ? c.ebx : 0;
+				const bool negative = rc::fsw(c) & c0;
 				// The mantissa with its hidden bit, shifted right into the
 				// denormals; a bit shifted out makes it inexact.
-				c.eax = (rc::rd8(c.mem, c.ebp - 6) & 0xF) | 0x10;
-				rc::wr16(c.mem, c.ebp - 6, static_cast<uint16_t>(c.eax));
-				c.eax = static_cast<uint32_t>(-0x3FD);
-				if (static_cast<int32_t>(c.ecx) < static_cast<int32_t>(c.eax)) {
-					c.eax -= c.ecx;
-					do {
-						if (rc::rd8(c.mem, value) & c.ebx && !c.esi) c.esi = c.ebx;
-						rc::wr32(c.mem, value, rc::rd32(c.mem, value) >> 1);
-						if (rc::rd8(c.mem, value + 4) & c.ebx)
-							rc::wr8(c.mem, value + 3, rc::rd8(c.mem, value + 3) | 0x80);
-						rc::wr32(c.mem, value + 4, rc::rd32(c.mem, value + 4) >> 1);
-					} while (--c.eax);
+				value = (value & 0x0000FFFFFFFFFFFFull) | (value >> 48 & 0xF | 0x10) << 48;
+				for (int32_t n = e < -0x3FD ? -0x3FD - e : 0; n; --n) {
+					if (value & 1) inexact = true;
+					value >>= 1;
 				}
-				if (c.edx) {
-					fld(c, value);
+				if (negative) {
+					fld_bits(c, value);
 					FST(0) = -FST(0);
-					fstp(c, value);
+					value = fstp_bits(c);
 				}
 			}
-			fld(c, value);
-			c.eax = rc::rd32(c.mem, presult);
-			fstp(c, c.eax);
+			fld_bits(c, value);
+			fstp(c, A(1));
 		}
-		const bool inexact = c.esi;
-		c.esi = civ3::pop(c);
-		if (inexact) raise(x87_ue, 0x1f1);
-		c.edi &= ~fp_u;
+		if (inexact) raise(x87_ue);
+		unhandled &= ~fp_u;
 	}
-	if (rc::rd8(c.mem, c.ebp + 8) & fp_p && masked(x87_pm)) {
-		raise(x87_pe, 0x208);
-		c.edi &= ~fp_p;
+	if (rc::rd8(c.mem, c.esp + 4) & fp_p && masked(x87_pm)) {
+		raise(x87_pe);
+		unhandled &= ~fp_p;
 	}
-	const uint32_t r = !c.edi;
-	c.edi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return r;
+	return !unhandled;
 }
 
 // _umatherr(type, op, arg1, arg2, result, cw): the program's matherr gets
@@ -773,85 +544,45 @@ CIV3_CDECL(_handle_exc) {
 // restored, and errno is set unless it handles it; its result is the
 // function's. For an unknown function, errno and the result as it is.
 CIV3_CDECL_X87(_umatherr) {
-	constexpr uint32_t self = civ3::entries::_umatherr;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0x20;
-	const uint32_t exc = c.ebp - 0x20, cw = c.ebp + 0x28;
-	civ3::push(c, rc::rd32(c.mem, c.ebp + 0xC));
-	c.eax = civ3::call(c, civ3__get_fname, {}, self + 0xe);
-	c.ecx = civ3::pop(c);
-	rc::wr32(c.mem, exc + 4, c.eax);
-	if (c.eax) {
-		// The type, arg1, arg2 and the result, by dwords, in the original's
-		// order.
-		c.eax = rc::rd32(c.mem, c.ebp + 0x10);
-		civ3::push(c, c.esi);
-		rc::wr32(c.mem, exc + 8, c.eax);
-		c.eax = rc::rd32(c.mem, c.ebp + 0x14);
-		rc::wr32(c.mem, exc + 0xC, c.eax);
-		c.eax = rc::rd32(c.mem, c.ebp + 0x18);
-		c.esi = rc::rd32(c.mem, c.ebp + 8);
-		rc::wr32(c.mem, exc + 0x10, c.eax);
-		c.eax = rc::rd32(c.mem, c.ebp + 0x1C);
-		civ3::push(c, all_bits);
-		civ3::push(c, rc::rd32(c.mem, cw));
-		rc::wr32(c.mem, exc + 0x14, c.eax);
-		c.eax = rc::rd32(c.mem, c.ebp + 0x20);
-		rc::wr32(c.mem, exc, c.esi);
-		rc::wr32(c.mem, exc + 0x18, c.eax);
-		c.eax = rc::rd32(c.mem, c.ebp + 0x24);
-		rc::wr32(c.mem, exc + 0x1C, c.eax);
-		civ3::call(c, civ3__ctrlfp, {}, self + 0x4e);
-		c.eax = exc;
-		civ3::push(c, c.eax);
-		civ3::call(c, civ3__matherr, {}, self + 0x57);
-		c.esp += 0xC;
-		if (!c.eax) {
-			civ3::push(c, c.esi);
-			civ3::call(c, civ3__set_errno, {}, self + 0x64);
-			c.ecx = civ3::pop(c);
-		}
-		fld(c, exc + 0x18);
-		c.esi = civ3::pop(c);
-	} else {
-		civ3::push(c, all_bits);
-		civ3::push(c, rc::rd32(c.mem, cw));
-		civ3::call(c, civ3__ctrlfp, {}, self + 0x78);
-		civ3::push(c, rc::rd32(c.mem, c.ebp + 8));
-		civ3::call(c, civ3__set_errno, {}, self + 0x80);
-		fld(c, c.ebp + 0x20);
-		c.esp += 0xC;
+	// Below the saved ebp, the _exception that matherr gets.
+	constexpr uint32_t depth = 0x24;
+	const uint32_t type = A(0), exc = c.esp - 0x24, cw = A(8);
+	const uint32_t name = civ3::call_at(c, depth, civ3__get_fname, {A(1)});
+	wr32(c, exc + 4, name);
+	if (!name) {
+		civ3::call_at(c, depth, civ3__ctrlfp, {cw, all_bits});
+		// The original pops _ctrlfp's arguments only after the next call.
+		civ3::call_at(c, depth + 8, civ3__set_errno, {type});
+		fld(c, c.esp + 0x1C);
+		return;
 	}
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
+	// The type, and arg1, arg2 and the result by dwords.
+	wr32(c, exc, type);
+	for (uint32_t k = 8; k < 0x20; k += 4) wr32(c, exc + k, rd32(c, c.esp + 4 + k));
+	// The original saves esi there, which keeps the type, and pops _ctrlfp's
+	// arguments only after the next call.
+	civ3::call_at(c, depth + 4, civ3__ctrlfp, {cw, all_bits});
+	if (!civ3::call_at(c, depth + 0xC, civ3__matherr, {exc})) civ3::call_at(c, depth + 4, civ3__set_errno, {type});
+	fld(c, exc + 0x18);
 }
 
 // _set_errno(type): EDOM for a domain error, ERANGE for a singularity, an
-// overflow or an underflow, nothing for the others.
+// overflow or an underflow, nothing for the others (whose result is the
+// type).
 CIV3_CDECL(_set_errno) {
-	constexpr uint32_t self = civ3::entries::_set_errno;
 	const auto type = static_cast<int32_t>(A(0));
-	if (type == 1) {
-		const uint32_t err = civ3::call(c, civ3__errno, {}, self + 0x21);
-		rc::wr32(c.mem, err, edom);
-		return err;
-	}
 	if (type < 1 || type > 3) return A(0);
-	const uint32_t err = civ3::call(c, civ3__errno, {}, self + 0x15);
-	rc::wr32(c.mem, err, erange);
+	const uint32_t err = civ3::call(c, civ3__errno);
+	wr32(c, err, type == 1 ? edom : erange);
 	return err;
 }
 
 // _get_fname(op): the name of the math function with that operation code, or
-// null. It leaves the entry's index in ecx (the number of entries if none)
-// and the last code it compared in edx.
+// null.
 CIV3_CDECL(_get_fname) {
 	constexpr uint32_t table = civ3::globals::_fnametab, entries = 27;
-	for (c.ecx = 0; c.ecx < entries; ++c.ecx) {
-		c.edx = rc::rd32(c.mem, table + 8 * c.ecx);
-		if (c.edx == A(0)) return rc::rd32(c.mem, table + 8 * c.ecx + 4);
-	}
+	for (uint32_t k = 0; k < entries; ++k)
+		if (rd32(c, table + 8 * k) == A(0)) return rd32(c, table + 8 * k + 4);
 	return 0;
 }
 
@@ -860,13 +591,12 @@ CIV3_CDECL(_get_fname) {
 // operation, a singularity for a division by zero, an overflow, an
 // underflow, and 0.
 CIV3_CDECL(_errcode) {
-	const uint32_t flags = A(0) & 0xFF;
-	c.eax = (c.eax & 0xFFFFFF00u) | flags;
-	if (flags & 0x20) return push_pop(c, 5);
-	if (flags & fp_i) return push_pop(c, 1);
-	if (flags & fp_z) return push_pop(c, 2);
-	if (flags & fp_o) return push_pop(c, 3);
-	return (flags & fp_u) << 1;
+	const uint32_t flags = A(0);
+	if (flags & 0x20) return 5;
+	if (flags & fp_i) return 1;
+	if (flags & fp_z) return 2;
+	if (flags & fp_o) return 3;
+	return flags & fp_u ? 4 : 0;
 }
 
 // The C runtime's default matherr: the program has none, so nothing is
@@ -878,104 +608,74 @@ CIV3_CDECL(_matherr) {
 
 #ifdef CIV3_RELEASE_STEAM
 
-namespace {
-
-// sin's exits, which return from it with the control word it saved below its
-// return address (with the high half of edx, which it pops into edx).
-// _fast_exit restores the control word.
-void fast_exit(rc::Cpu& c) {
-	if (rc::rd16(c.mem, c.esp) != 0x27F) rc::fldcw(c, rc::rd16(c.mem, c.esp));
-	c.edx = civ3::pop(c);
-}
-
-// _math_exit: the same, but when the precision exception is masked and the
-// status word has it, which on the model it only has if it had it before
-// (fsin raises nothing), it goes through the error handling as an inexact
-// result.
-void math_exit(rc::Cpu& c) {
-	const uint16_t cw = rc::rd16(c.mem, c.esp);
-	c.eax = (c.eax & 0xFFFF0000u) | cw;
-	if (cw == 0x27F) {
-		c.edx = civ3::pop(c);
-		return;
-	}
-	c.eax &= 0xFFFF0020u;
-	if (c.eax & 0x20) {
-		c.eax = (c.eax & 0xFFFF0000u) | (rc::fsw(c) & 0x20);
-		if (c.eax & 0x20) {
-			c.eax = 8;
-			// _math_exit's call, which follows _startOneArgErrorHandling.
-			civ3::call(c, civ3__startOneArgErrorHandling, {}, civ3::entries::_startOneArgErrorHandling + 0x117);
-			c.edx = civ3::pop(c);
-			return;
-		}
-	}
-	rc::fldcw(c, cw);
-	c.edx = civ3::pop(c);
-}
-
-} // namespace
-
 // sin(x) (Steam's; GOG's compiler emits fsin inline): fsin under the
 // control word 0x27F, with the argument reduced by 2pi with fprem1 when it
 // is beyond fsin's range. A NaN or an infinity goes through the error
 // handling as a domain error, with a NaN quieted (a quiet one is no error),
 // an infinity giving the real indefinite. _fload_withFB, which loads the
-// argument and says in ZF whether it is one of those, and the exits are
-// done here: they return in the flags, or from sin.
+// argument and says in ZF whether it is one of those, and the exits, which
+// return from sin, are done here.
 CIV3_CDECL_X87(sin) {
-	constexpr uint32_t self = civ3::entries::sin;
 	constexpr uint32_t op_sin = 0x1E;
-	// lea edx, [esp+4]; call _fload_withFB, whose frame is below sin's.
-	c.edx = c.esp + 4;
-	rc::wr32(c.mem, c.esp - 4, self + 0x9);
-	c.eax = rc::rd32(c.mem, c.edx + 4) & 0x7FF00000u;
-	const bool special = c.eax == 0x7FF00000u;
+	const uint32_t lo = A(0), hi = A(1);
+	const bool special = (hi & 0x7FF00000u) == 0x7FF00000u;
 	if (special) {
 		// The double as an 80-bit value with the exponent all ones, which
 		// loads without quieting a signalling NaN.
-		const uint32_t hi = rc::rd32(c.mem, c.edx + 4), lo = rc::rd32(c.mem, c.edx), at = c.esp - 0xE;
-		rc::wr32(c.mem, at + 6, hi | 0x7FFF0000u);
-		c.ecx = lo << 11;
-		rc::wr32(c.mem, at + 4, hi << 11 | lo >> 21);
-		rc::wr32(c.mem, at, c.ecx);
-		rc::fpush(c, rc::rdf80(c.mem, at));
-		c.eax = hi;
+		uint8_t f80[10];
+		const uint64_t mantissa = uint64_t{hi << 11 | lo >> 21} << 32 | lo << 11;
+		const uint16_t sign_exponent = (hi | 0x7FFF0000u) >> 16;
+		std::memcpy(f80, &mantissa, 8);
+		std::memcpy(f80 + 8, &sign_exponent, 2);
+		rc::fpush(c, rc::rdf80(f80, 0));
 	} else {
-		fld(c, c.edx);
+		fld(c, c.esp + 4);
 	}
-	// The body: the control word saved over edx's low half.
-	civ3::push(c, c.edx);
-	rc::wr16(c.mem, c.esp, c.fpu.cw);
+	// The body saves the control word below the return address, over the low
+	// half of edx (the argument's address), where its exits find it and
+	// _startOneArgErrorHandling takes it as its caller's.
+	const uint16_t cw = c.fpu.cw;
+	const uint32_t saved = ((c.esp + 4) & 0xFFFF0000u) | cw;
+	const auto error = [&](uint32_t type) {
+		c.eax = type;
+		c.ecx = civ3::globals::str_sin;
+		c.edx = op_sin;
+		civ3::call_at(c, 0, civ3__startOneArgErrorHandling, {saved});
+	};
+	// _fast_exit, and _math_exit's restore.
+	const auto restore_cw = [&] {
+		if (cw != 0x27F) rc::fldcw(c, cw);
+	};
 	if (!special) {
-		if (rc::rd16(c.mem, c.esp) != 0x27F) rc::fldcw(c, rc::rd16(c.mem, civ3::globals::sin_cw));
+		if (cw != 0x27F) rc::fldcw(c, rc::rd16(c.mem, civ3::globals::sin_cw));
 		rc::fsin(c);
-		if (fnstsw_ax(c) & c2) {
+		if (rc::fsw(c) & c2) {
 			rc::fpush(c, rc::rdf80(c.mem, civ3::globals::sin_two_pi));
 			std::swap(FST(0), FST(1));
 			do rc::fprem(c, true);
-			while (fnstsw_ax(c) & c2);
+			while (rc::fsw(c) & c2);
 			FST(1) = FST(0);
 			rc::fpop(c);
 			rc::fsin(c);
 		}
-		if (rc::rd32(c.mem, civ3::globals::_fastflag)) return fast_exit(c);
-		c.edx = op_sin;
-		c.ecx = civ3::globals::str_sin;
-		return math_exit(c);
+		if (rd32(c, civ3::globals::_fastflag)) return restore_cw();
+		// _math_exit: an inexact result where the precision exception is
+		// masked and the status word has it, which on the model it only has
+		// if it had it before (fsin raises nothing).
+		if (cw != 0x27F && cw & x87_pm && rc::fsw(c) & x87_pe) return error(8);
+		return restore_cw();
 	}
-	if (c.eax & 0xFFFFF || rc::rd32(c.mem, c.esp + 8)) {
-		civ3::call(c, civ3__convertTOStoQNaN, {}, self + 0x5e);
+	uint32_t type = 1;
+	if (hi & 0xFFFFF || lo) {
+		// The original calls it below the saved control word.
+		c.eax = hi;
+		type = civ3::call_at(c, 4, civ3__convertTOStoQNaN);
 	} else {
 		rc::fpop(c);
 		rc::fpush(c, rc::rdf80(c.mem, civ3::globals::real_indefinite));
-		c.eax = 1;
 	}
-	if (rc::rd32(c.mem, civ3::globals::_fastflag)) return fast_exit(c);
-	c.edx = op_sin;
-	c.ecx = civ3::globals::str_sin;
-	civ3::call(c, civ3__startOneArgErrorHandling, {}, self + 0x98);
-	c.edx = civ3::pop(c);
+	if (rd32(c, civ3::globals::_fastflag)) return restore_cw();
+	error(type);
 }
 
 // The NaN in ST(0), whose high dword is in eax: 7 for a quiet one, which is
@@ -996,121 +696,63 @@ CIV3_REGISTERS(_convertTOStoQNaN) {
 // one-argument function leaves alone), and the result comes back with the
 // caller's control word.
 CIV3_REGISTERS(_startOneArgErrorHandling) {
-	constexpr uint32_t self = civ3::entries::_startOneArgErrorHandling;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0x20;
-	const uint32_t exc = c.ebp - 0x20, result = c.ebp - 8, cw = c.ebp + 8;
-	rc::wr32(c.mem, exc, c.eax);
-	fstp(c, result);
-	rc::wr32(c.mem, exc + 4, c.ecx);
-	c.eax = rc::rd32(c.mem, c.ebp + 0x10);
-	c.ecx = rc::rd32(c.mem, c.ebp + 0x14);
-	rc::wr32(c.mem, exc + 8, c.eax);
-	rc::wr32(c.mem, exc + 0xC, c.ecx);
-	c.eax = cw;
-	c.ecx = exc;
-	civ3::push(c, c.eax);
-	civ3::push(c, c.ecx);
-	civ3::push(c, c.edx);
-	civ3::call(c, civ3__87except, {}, self + 0x29);
-	c.esp += 0xC;
-	fld(c, result);
+	// Below the saved ebp, the _exception.
+	constexpr uint32_t depth = 0x24;
+	const uint32_t exc = c.esp - 0x24, cw = c.esp + 4;
+	wr32(c, exc, c.eax);
+	fstp(c, exc + 0x18);
+	wr32(c, exc + 4, c.ecx);
+	wr32(c, exc + 8, rd32(c, c.esp + 0xC));
+	wr32(c, exc + 0xC, rd32(c, c.esp + 0x10));
+	civ3::call_at(c, depth, civ3__87except, {c.edx, exc, cw});
+	fld(c, exc + 0x18);
 	if (rc::rd16(c.mem, cw) != 0x27F) rc::fldcw(c, rc::rd16(c.mem, cw));
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
 }
 
 // _87except(op, &exc, &cw): the error of the _exception as the x87
 // exceptions it stands for, through _handle_exc and, unmasked, _raise_exc;
 // then the control word restored, and matherr or errno as _umatherr does. A
-// quiet NaN argument (type 7) is a domain error with no exception.
+// quiet NaN argument (type 7) is a domain error with no exception. The
+// control word goes over its &cw argument.
 CIV3_CDECL(_87except) {
-	constexpr uint32_t self = civ3::entries::_87except;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0x58;
-	const uint32_t op = c.ebp + 8, cw = c.ebp + 0x10, record = c.ebp - 0x58;
-	c.eax = rc::rd32(c.mem, cw);
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	c.esi = rc::rd32(c.mem, c.ebp + 0xC);
-	c.ecx = rc::rd16(c.mem, c.eax);
-	c.eax = rc::rd32(c.mem, c.esi);
-	civ3::push(c, c.edi);
-	rc::wr32(c.mem, cw, c.ecx);
+	// Below the saved ebp, the _FPIEEE_RECORD that _raise_exc fills, and the
+	// saved ebx, esi and edi.
+	constexpr uint32_t depth = 0x68;
+	const uint32_t exc = A(1), cw = c.esp + 0xC, record = c.esp - 0x5C;
+	const uint32_t control = rc::rd16(c.mem, A(2)), type = rd32(c, exc);
+	wr32(c, cw, control);
 	uint32_t flags = 0;
-	switch (c.eax) {
+	switch (type) {
 	case 1: case 5: flags = fp_i; break;
 	case 2: flags = fp_z; break;
 	case 3: flags = fp_o | fp_p; break;
 	case 4: flags = fp_u | fp_p; break;
-	case 7: rc::wr32(c.mem, c.esi, domain); break;
+	case 7: wr32(c, exc, domain); break;
 	case 8: flags = fp_p; break;
 	}
-	// The original picks the flags with a chain of decrements, which leaves 0
-	// for the types it knows, and the type less 8 for the others.
-	const uint32_t type = c.eax;
-	c.eax = type >= 1 && type <= 8 && type != 6 ? 0 : type - 8;
-	if (flags) {
-		civ3::push(c, flags);
-		c.ebx = civ3::pop(c);
-		c.edi = c.esi + 0x18;
-		civ3::push(c, c.ecx);
-		civ3::push(c, c.edi);
-		civ3::push(c, c.ebx);
-		civ3::call(c, civ3__handle_exc, {}, self + 0x53);
-		c.esp += 0xC;
-		if (!c.eax) {
-			c.eax = rc::rd32(c.mem, op);
-			if (c.eax == 0x10 || c.eax == 0x16 || c.eax == 0x1D) {
-				// The two-argument functions atan2, fmod and pow: both
-				// operands.
-				c.ecx = rc::rd32(c.mem, c.ebp - 0x20);
-				fld(c, c.esi + 0x10);
-				c.ecx &= 0xFFFFFFE3u;
-				fstp(c, c.ebp - 0x30);
-				c.ecx |= 3;
-				rc::wr32(c.mem, c.ebp - 0x20, c.ecx);
-			} else {
-				rc::wr32(c.mem, c.ebp - 0x20, rc::rd32(c.mem, c.ebp - 0x20) & ~1u);
-			}
-			c.ecx = c.esi + 8;
-			civ3::push(c, c.edi);
-			civ3::push(c, c.ecx);
-			civ3::push(c, c.eax);
-			c.eax = cw;
-			civ3::push(c, c.ebx);
-			civ3::push(c, c.eax);
-			c.eax = record;
-			civ3::push(c, c.eax);
-			civ3::call(c, civ3__raise_exc, {}, self + 0x98);
-			c.esp += 0x18;
+	if (flags && !civ3::call_at(c, depth, civ3__handle_exc, {flags, exc + 0x18, control})) {
+		const uint32_t op = A(0);
+		// The operand's format, a dword the original leaves as it is but for
+		// its bits: the two-argument functions atan2, fmod and pow have both
+		// operands.
+		const uint32_t format = rd32(c, record + 0x38);
+		if (op == 0x10 || op == 0x16 || op == 0x1D) {
+			fld(c, exc + 0x10);
+			fstp(c, record + 0x28);
+			wr32(c, record + 0x38, (format & 0xFFFFFFE3u) | 3);
+		} else {
+			wr32(c, record + 0x38, format & ~1u);
 		}
+		civ3::call_at(c, depth, civ3__raise_exc, {record, cw, flags, op, exc + 8, exc + 0x18});
 	}
-	civ3::push(c, all_bits);
-	civ3::push(c, rc::rd32(c.mem, cw));
-	civ3::call(c, civ3__ctrlfp, {}, self + 0xa8);
-	c.ecx = civ3::pop(c);
-	c.ecx = civ3::pop(c);
+	uint32_t r = civ3::call_at(c, depth, civ3__ctrlfp, {rd32(c, cw), all_bits});
 	bool handled = false;
-	if (rc::rd32(c.mem, c.esi) != 8 && !rc::rd32(c.mem, civ3::globals::_matherr_flag)) {
-		civ3::push(c, c.esi);
-		civ3::call(c, civ3__matherr, {}, self + 0xbe);
-		c.ecx = civ3::pop(c);
-		handled = c.eax;
+	if (rd32(c, exc) != 8 && !rd32(c, civ3::globals::_matherr_flag)) {
+		r = civ3::call_at(c, depth, civ3__matherr, {exc});
+		handled = r;
 	}
-	if (!handled) {
-		civ3::push(c, rc::rd32(c.mem, c.esi));
-		civ3::call(c, civ3__set_errno, {}, self + 0xca);
-		c.ecx = civ3::pop(c);
-	}
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return c.eax;
+	if (!handled) r = civ3::call_at(c, depth, civ3__set_errno, {rd32(c, exc)});
+	return r;
 }
 
 #endif

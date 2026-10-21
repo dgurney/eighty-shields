@@ -496,7 +496,9 @@ they share (`civ3/crt/math.cpp`, `docs/re/crt.md`, "Math functions"), are
 callee leaves on the x87 stack. They run every load, store, compare and
 rounding through the model's operations, as the recompiled instructions
 do, and so `sin` computes `fsin` with the host's libm as the recompiled
-`fsin` does, not with `std::sin` of its own. The error path ends in
+`fsin` does, not with `std::sin` of its own. Later code reads nothing of
+their frames or of the ecx and edx they leave, so they are `readable` and
+keep neither, but call at the originals' depths. The error path ends in
 `RaiseException`, where the HLE traps, only for an exception that the
 caller's control word unmasks; `_raise_exc` reads the status word there,
 which the model's arithmetic never changes, so it reads what the
