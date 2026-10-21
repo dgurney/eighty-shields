@@ -78,6 +78,9 @@ CIV3_CDECL(_getptd) {
 	const uint32_t error = import(civ3::imports::GetLastError);
 	uint32_t ptd = import(civ3::imports::TlsGetValue, {tls_index(c)});
 	if (!ptd) {
+		// The original keeps the last error in edi, which GOG's calloc saves
+		// where later code reads it.
+		const civ3::Holding edi(c, &rc::Cpu::edi, error);
 		ptd = civ3::call_at(c, 8, civ3_calloc, {1, ptd_size});
 		if (ptd && import(civ3::imports::TlsSetValue, {tls_index(c), ptd})) own_block(c, 8, ptd);
 		else civ3::call_at(c, 8, civ3__amsg_exit, {rt_thread});
