@@ -1,23 +1,218 @@
 // The map and its tiles (docs/re/map.md). The map is part of the scenario
 // (civ3/game/scenario.h), at the same offset in both releases, and the
-// coordinate helpers (civ3/game/map.cpp) take it in ecx.
+// coordinate helpers (civ3/game/map.cpp) take it in ecx. The tiles' methods
+// are in civ3/game/tile.cpp.
 #pragma once
 
+#include "civ3/engine/dataio.h"
 #include "civ3/view.h"
 
 namespace civ3 {
 
-// A tile. Its fields are not declared yet; its size is the constructor's and
-// the static dummy tile's.
+// A tile, the same in both releases (docs/re/map.md, "Tiles"): a class with a
+// base of its own, laid out flat. The base's fields (0x04 to 0x3b) are the
+// tile's terrain and what is on it, the DataIO at 0x3c saves them with the
+// tile's own (0x58 to 0xd7), which are the players' view of it. The base's
+// constructor writes the base's fields, and reset (Tile::reset) the tile's;
+// the tile's constructor only its vtables, FOURCC and `effect`.
 struct TileLayout {
-	uint32_t vtable;                   // 0x00
-	uint8_t pad0[0xdc - 0x04];
+	uint32_t vtable;                   // 0x00, Tile's, or TileBase's while the base's constructor runs
+	uint8_t rivers;                    // 0x04, a bit per river edge [guess]; 0 for none
+	uint8_t territory;                 // 0x05, the player whose territory it is, 0 for none
+	int16_t unknown_06;                // 0x06, nothing of the tile's writes it; saved
+	int32_t resource;                  // 0x08, a GOOD record's index, or -1
+	int32_t unit;                      // 0x0c, the id of a unit on it, or -1
+	int32_t art;                       // 0x10, 0 from reset [guess: the terrain art, sheet << 8 | sprite]
+	uint32_t old_flags;                // 0x14, the flags of a record before version 4, which upgrade splits
+	int16_t barbarian_tribe;           // 0x18, -1, or 0x4b where a camp is added [guess: the camp's tribe]
+	int16_t city;                      // 0x1a, the id of the city on it, or -1
+	int16_t building;                  // 0x1c, the id of the colony, airbase, radar tower or outpost on it, or -1
+	int16_t landmass;                  // 0x1e, its CONT record's index
+	int8_t version;                    // 0x20, the record's: Tile::current_version as written
+	uint8_t unknown_21;                // 0x21, nothing of the tile's writes it; saved
+	int16_t unknown_22;                // 0x22, -1 from reset
+	int32_t unknown_24;                // 0x24, 0 from reset and wherever a city, building, camp or hut is added
+	uint32_t flags[3];                 // 0x28, by Tile::Flags: Tile::overlays, terrain and features
+	int32_t unknown_34;                // 0x34, 0 from reset and from the upgrade of a record before version 5
+	int32_t unknown_38;                // 0x38, 0 from reset; not saved
+	embed<DataIO> io;                  // 0x3c, "TILE": four records, 0x04 to 0x27, 0x28 to 0x33, 0x34 and 0x58 to 0xd7
+	uint32_t explored;                 // 0x58, a bit per player [guess: the players who have seen it]
+	uint32_t visible[3];               // 0x5c, a bit per player in each [guess: who sees it now, by what]
+	uint32_t unknown_68;               // 0x68
+	int16_t city_area;                 // 0x6c, the id of the city whose area it is in, or -1
+	int16_t connected_city[32];        // 0x6e, per player, -1 from reset [guess: the city it is connected to]
+	uint8_t seen_overlays[32];         // 0xae, per player, the low byte of the overlays they last saw
+	uint8_t pad0[0xd0 - 0xce];
+	uint32_t visible_too;              // 0xd0, a bit per player, with `visible`
+	uint32_t unknown_d4;               // 0xd4
+	uint32_t effect;                   // 0xd8, an animated effect on it, which reset releases, or 0; not saved
 };
+static_assert(offsetof(TileLayout, rivers) == 0x04);
+static_assert(offsetof(TileLayout, territory) == 0x05);
+static_assert(offsetof(TileLayout, unknown_06) == 0x06);
+static_assert(offsetof(TileLayout, resource) == 0x08);
+static_assert(offsetof(TileLayout, unit) == 0x0c);
+static_assert(offsetof(TileLayout, art) == 0x10);
+static_assert(offsetof(TileLayout, old_flags) == 0x14);
+static_assert(offsetof(TileLayout, barbarian_tribe) == 0x18);
+static_assert(offsetof(TileLayout, city) == 0x1a);
+static_assert(offsetof(TileLayout, building) == 0x1c);
+static_assert(offsetof(TileLayout, landmass) == 0x1e);
+static_assert(offsetof(TileLayout, version) == 0x20);
+static_assert(offsetof(TileLayout, unknown_21) == 0x21);
+static_assert(offsetof(TileLayout, unknown_22) == 0x22);
+static_assert(offsetof(TileLayout, unknown_24) == 0x24);
+static_assert(offsetof(TileLayout, flags) == 0x28);
+static_assert(offsetof(TileLayout, unknown_34) == 0x34);
+static_assert(offsetof(TileLayout, unknown_38) == 0x38);
+static_assert(offsetof(TileLayout, io) == 0x3c);
+static_assert(offsetof(TileLayout, explored) == 0x58);
+static_assert(offsetof(TileLayout, visible) == 0x5c);
+static_assert(offsetof(TileLayout, unknown_68) == 0x68);
+static_assert(offsetof(TileLayout, city_area) == 0x6c);
+static_assert(offsetof(TileLayout, connected_city) == 0x6e);
+static_assert(offsetof(TileLayout, seen_overlays) == 0xae);
+static_assert(offsetof(TileLayout, visible_too) == 0xd0);
+static_assert(offsetof(TileLayout, unknown_d4) == 0xd4);
+static_assert(offsetof(TileLayout, effect) == 0xd8);
 static_assert(sizeof(TileLayout) == 0xdc);
 
 struct Tile : View<Tile, TileLayout> {
 	using View::View;
-	CIV3_FIELD(vtable)
+	CIV3_FIELD(vtable) CIV3_FIELD(rivers) CIV3_FIELD(territory) CIV3_FIELD(unknown_06) CIV3_FIELD(resource)
+	CIV3_FIELD(unit) CIV3_FIELD(art) CIV3_FIELD(old_flags) CIV3_FIELD(barbarian_tribe) CIV3_FIELD(city)
+	CIV3_FIELD(building) CIV3_FIELD(landmass) CIV3_FIELD(version) CIV3_FIELD(unknown_21) CIV3_FIELD(unknown_22)
+	CIV3_FIELD(unknown_24) CIV3_FIELD(flags) CIV3_FIELD(unknown_34) CIV3_FIELD(unknown_38) CIV3_FIELD(io)
+	CIV3_FIELD(explored) CIV3_FIELD(visible) CIV3_FIELD(unknown_68) CIV3_FIELD(city_area)
+	CIV3_FIELD(connected_city) CIV3_FIELD(seen_overlays) CIV3_FIELD(visible_too) CIV3_FIELD(unknown_d4)
+	CIV3_FIELD(effect)
+
+	// The record version the game writes, which reading a record and reset
+	// set. Reads skip the second record before version 3 and the third before
+	// 5, and a record of version 6 from a saved game before minor 8 has 12
+	// bytes more before the fourth.
+	static constexpr int8_t current_version = 6;
+
+	// The flags, by their index in `flags` (the methods' `kind`).
+	enum Flags : uint32_t {
+		overlays = 0, // what is built or found on it: Tile::Overlay; seen_overlays has the low byte
+		terrain = 1,  // the terrain: the type in bits 12 to 15, the base in 8 to 11 (Tile::Terrain)
+		features = 2, // bits 16 to 31: rivers (24 to 27, which reset clears), landmarks, pine forests [guess]
+	};
+	// Bits of the overlays, as their methods name them.
+	enum Overlay : uint32_t {
+		road = 1u << 0,
+		railroad = 1u << 1,
+		mine = 1u << 2,
+		irrigation = 1u << 3,
+		fortress = 1u << 4,
+		goody_hut = 1u << 5,
+		pollution = 1u << 6,
+		camp = 1u << 7, // a barbarian camp
+		craters = 1u << 8,
+		barricade = 1u << 28,
+		airfield = 1u << 29,
+		radar = 1u << 30,
+		outpost = 1u << 31,
+	};
+	// The terrain types, as the TERR records are ordered; set_terrain takes
+	// `any` for the tile's base.
+	enum Terrain : int32_t {
+		desert, plains, grassland, tundra, flood_plain, hills, mountains, forest, jungle, marsh, volcano, coast,
+		sea, ocean, any,
+	};
+
+	// The vtable's slots (thiscall), as their methods do. `player` is the
+	// player who looks (0 for what is there), whose seen_overlays the tile's
+	// overlays() answers with where it is out of that player's sight.
+	enum Slot : uint32_t {
+		terrain_flags = 0x000,           // () -> flags[terrain]
+		set_land_base = 0x004,           // (type): the base, a land type below flood_plain, else grassland
+		set_water_base = 0x008,          // (type): the base, a water type, else coast below it, ocean above
+		set_terrain = 0x00c,             // (type), or `any` for the base
+		scalar_deleting_destructor = 0x010, // (flags)
+		upgrade = 0x014,                 // (old_format): after reading a record of an older version
+		has_airfield = 0x018,            // (player) -> bool
+		has_camp = 0x01c,                // (player) -> bool
+		has_feature_23 = 0x020,          // () -> bool, bit 23 of the features
+		stage = 0x024,                   // () -> `version` where it is 2 to 4, else 0 [what for: not known]
+		in_stage = 0x028,                // () -> bool, `version` is 2 to 4
+		set_stage = 0x02c,               // (v): `version` = v where it is 2 to 4, else 0
+		is_pine_forest = 0x030,          // () -> 0 or 1, forest with bit 21 of the features
+		has_fortress = 0x034,            // (player) -> bool
+		has_barricade = 0x038,           // (player) -> bool
+		has_goody_hut = 0x03c,           // (player) -> bool
+		is_hills_or_mountains = 0x040,   // () -> 0 or 1
+		has_irrigation = 0x044,          // (player) -> bool
+		has_mine = 0x048,                // (player) -> bool
+		has_outpost = 0x04c,             // (player) -> bool
+		has_pollution = 0x050,           // (player) -> bool
+		has_craters = 0x054,             // (player) -> bool
+		has_pollution_or_craters = 0x058, // (player) -> 0 or 1
+		has_railroad = 0x05c,            // (player) -> bool; a tile's own: none on a city's or colony's whose owner lacks the tech
+		has_river = 0x060,               // () -> 0 or 1
+		has_road = 0x064,                // (player) -> bool; as has_railroad
+		has_building = 0x068,            // () -> bool
+		has_feature_16 = 0x06c,          // () -> bool
+		has_feature_15 = 0x070,          // () -> bool
+		is_snowcapped = 0x074,           // () -> 0 or 1, mountains with bit 20 of the features
+		is_landmark = 0x078,             // () -> 0 or 1, bit 29 of the features
+		set_landmark = 0x07c,            // (bool)
+		has_feature_19 = 0x080,          // () -> bool
+		has_radar = 0x084,               // (player) -> bool
+		has_unknown_22 = 0x088,          // () -> bool, unknown_22 is not -1
+		is_water = 0x08c,                // () -> 0 or 1, coast, sea or ocean
+		get_unknown_24 = 0x090,          // () -> unknown_24
+		get_rivers = 0x094,              // () -> rivers, in al
+		get_territory = 0x098,           // () -> territory, in al
+		get_resource = 0x09c,            // () -> resource
+		get_unit = 0x0a0,                // () -> unit
+		get_art = 0x0a4,                 // () -> art
+		get_overlays = 0x0a8,            // (player) -> the overlays as the player knows them (a byte if out of sight)
+		get_features = 0x0ac,            // () -> flags[features]
+		get_barbarian_tribe = 0x0b0,     // () -> barbarian_tribe, in ax
+		get_city = 0x0b4,                // () -> city, in ax
+		get_landmass = 0x0b8,            // () -> landmass, in ax
+		get_building = 0x0bc,            // () -> building, in ax
+		get_unknown_22 = 0x0c0,          // () -> unknown_22, in ax
+		base_terrain = 0x0c4,            // () -> bits 8 to 11 of the terrain
+		terrain_type = 0x0c8,            // () -> bits 12 to 15 of the terrain
+		clear_flags = 0x0cc,             // (kind, mask, x, y); a tile's own updates the map's display at (x, y)
+		clear_rivers = 0x0d0,            // (mask): remove_river once none is left
+		remove_river = 0x0d4,            // (): rivers and their features, and a flood plain becomes desert
+		set_art = 0x0d8,                 // (v)
+		set_barbarian_tribe = 0x0dc,     // (v)
+		set_flags = 0x0e0,               // (kind, mask, x, y); as clear_flags
+		set_city = 0x0e4,                // (id): unknown_24 = 0 for one that is not -1
+		set_landmass = 0x0e8,            // (v)
+		set_resource = 0x0ec,            // (v); a tile's own updates the city whose area it is in
+		set_unknown_24 = 0x0f0,          // (v)
+		add_rivers = 0x0f4,              // (mask): a desert becomes a flood plain
+		set_building = 0x0f8,            // (id): as set_city
+		get_unknown_34 = 0x0fc,          // () -> unknown_34
+		set_unknown_34 = 0x100,          // (v)
+		set_unit = 0x104,                // (id)
+		set_territory = 0x108,           // (player)
+		set_unknown_22 = 0x10c,          // (v)
+		has_improvement = 0x110,         // (which, 0 to 0x11) -> bool, through the has_ methods for player 0
+		city_owner = 0x114,              // () -> the owner of the city on it, or -1; the base's -1
+		building_owner = 0x118,          // () -> the owner of the building on it, or -1; the base's -1
+		terrain_rule_70 = 0x11c,         // () -> from the TERR record's 0x70 [what: not known]
+		terrain_rule_74 = 0x120,         // () -> from the TERR record's 0x74 [what: not known]
+		add_improvement = 0x124,         // (which, 1 to 0x11)
+		set_terrain_at = 0x128,          // (type, x, y): set_*_base and set_terrain, and the map told
+		reset = 0x12c,                   // (arg): the tile's fields, then the base's reset (Tile::base_reset)
+		remove_improvement = 0x130,      // (which, 0 to 0x11)
+	};
+	static constexpr uint32_t slot_count = 0x134 / 4;
+
+	// The vtable's methods, through the vtable.
+	bool overlay(rc::Cpu& c, Slot has, uint32_t player) const {
+		return static_cast<uint8_t>(call_virtual(c, has, {player})) != 0;
+	}
+	int16_t landmass_of(rc::Cpu& c) const { return static_cast<int16_t>(call_virtual(c, get_landmass)); }
+	int32_t terrain_of(rc::Cpu& c) const { return static_cast<int32_t>(call_virtual(c, terrain_type)); }
+	uint32_t overlays_seen_by(rc::Cpu& c, uint32_t player) const { return call_virtual(c, get_overlays, {player}); }
 };
 
 // A row holds width / 2 tiles (tiles exist where x + y is even, most

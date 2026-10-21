@@ -367,6 +367,26 @@ void game_views() {
 	CHECK_EQ(g.date().io().fourcc().addr, 0x10000u + 0x370 + 8);
 	CHECK(g.flags().addr == 0x10000 + 0x24);
 
+	// A tile: its base's fields, its DataIO and its own, and the vtable's
+	// slots by byte offset.
+	Tile t(m, 0x20100);
+	t.landmass() = 9;
+	t.version() = Tile::current_version;
+	t.flags()[Tile::terrain] = Tile::ocean << 12;
+	t.connected_city()[31] = -1;
+	t.seen_overlays()[1] = Tile::road | Tile::irrigation;
+	CHECK_EQ(rc::rd16(m, 0x20100 + 0x1e), 9u);
+	CHECK_EQ(rc::rd8(m, 0x20100 + 0x20), 6u);
+	CHECK_EQ(rc::rd32(m, 0x20100 + 0x2c), 0xd000u);
+	CHECK_EQ(rc::rd16(m, 0x20100 + 0x6e + 62), 0xffffu);
+	CHECK_EQ(rc::rd8(m, 0x20100 + 0xaf), 9u);
+	CHECK_EQ(t.io().fourcc().addr, 0x20100u + 0x3c + 8);
+	CHECK_EQ(t.effect().addr, 0x20100u + 0xd8);
+	CHECK_EQ(Tile::get_landmass, 0xb8u);
+	CHECK_EQ(Tile::has_camp, 0x1cu);
+	CHECK_EQ(Tile::reset, 0x12cu);
+	CHECK_EQ(Tile::slot_count, 77u);
+
 	rc::Cpu c;
 	c.mem = m;
 	CHECK_EQ(the_map(c).addr, globals::map);

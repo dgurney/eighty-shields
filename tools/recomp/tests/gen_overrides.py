@@ -200,7 +200,19 @@ order and register arguments as "<register>=<kind>":
   handler;
 - object:<guest>@<offset>[,<guest>@<offset>...]: an object of random bytes
   whose vtable has the guest functions at those byte offsets, and random
-  words elsewhere;
+  words elsewhere; object:<size>:<guest>@<offset>,... one of <size> bytes,
+  0x20 without, with dwords of 0 and -1 now and then (world.random_object);
+- tile-io: the address of a tile's DataIO (world.TILE, at its `io`), the
+  ecx of the tile's record functions: a tile of random bytes whose vtable
+  has callbacks where the record's upgrade calls (terrain_type,
+  set_water_base, set_terrain), with an effect or none among the edge cases;
+- tile-records: the address of a tile's four records (`fourcc, size,
+  bytes`, world.TILE_BLOCKS), one after the other, with room for them: of
+  the tile's FOURCC and their sizes but in the edge cases of TILE_RECORD_EDGES,
+  which go through the versions in the first record, each record a byte
+  shorter, longer or empty, another FOURCC in each, and the 12 bytes that
+  saved games before minor 8 have before the fourth. It needs one tile-io,
+  whose edge cases it combines with;
 - the C runtime's file functions' (files.py): fh, fh-in-table, stream,
   stream-or-null, stream-index, path, fopen-mode, find-spec, find-handle
   and filetime from the state's stdio world (world_value), which any of
@@ -228,8 +240,13 @@ order and register arguments as "<register>=<kind>":
 An entry's `globals` sets named globals ([globals] in overrides.toml) the
 same way, to a value of a kind, in every state, in the order it lists them,
 and a dword in one as `<global>+<offset>`; its `thread` sets fields of the
-thread's data block (below) by byte offset. Globals have eight
+thread's data block (below) by byte offset. Globals have nine
 kinds of their own:
+
+- vtable:<guest>@<offset>[,<guest>@<offset>...]: the global is a vtable
+  (its `size` in overrides.toml) with the guest functions at those byte
+  offsets and random words elsewhere, for code that stores a vtable's
+  address in an object and then calls through it (a constructor);
 
 - table:<n>:<kind>: n entries of a one-dword kind, each of them null half
   the time if the kind can be;
@@ -265,7 +282,8 @@ RESULT_EDGES first.
 The original and its callees are copies of the game's code, except for
 what needs the rest of the process: the Win32 functions they import, and
 the game functions of STUBS (the C runtime's allocator, the functions that
-end the process, _msize, the heap's set-up, WinMain and sprintf), are stubs that both
+end the process, _msize, the heap's set-up, WinMain, sprintf and the tiles'
+effects' removal), are stubs that both
 sides run (hand-written code calls the stub of a function it names). A function of STUBS that is hand-written
 is copied for its own tests, which reach the hand-written function as
 civ3_tested_<name> (civ3/include/civ3/override.h), while the stub takes
@@ -321,7 +339,7 @@ from .. import frame
 from .. import overrides as overrides_toml
 from .. import registers
 from . import templates as T
-from . import dcl, files, flc, formats, heap, pcx
+from . import dcl, files, flc, formats, heap, pcx, world
 from . import text as text_files
 from .assumptions import Checker
 from .gen_forms import game_programs, game_release
@@ -641,9 +659,19 @@ DATAIO_EDGES = [(0x10, True), (1, True), (2, True), (3, True), (4, True), (5, Tr
 RECORD_EDGES = [("rel", 0, 0), ("abs", 0, 0), ("abs", 1, 0), ("rel", -1, 0), ("rel", 1, 0), ("rel", 5, 0),
                 ("abs", 0x7FFFFFFF, 0), ("rel", 0, 0x01), ("rel", 0, 0x01000000)]
 DATAIO_KINDS = {"dataio": len(DATAIO_EDGES), "dataio-record": len(RECORD_EDGES)}
-# Kinds whose edge states combine: a map, an arena or a DataIO object with
-# what is around it.
-COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS
+# A tile's record functions (world.TILE): the vtable slots its upgrade calls
+# through, and the edge records: the version in the first, the record whose
+# size changes and by how much, the record with another FOURCC, and whether
+# the 12 bytes of an older save are before the fourth.
+TILE_IO_GUESTS = (("thiscall0", 0xC8), ("thiscall1", 0x08), ("thiscall1", 0x0C))
+TILE_RECORD_EDGES = ([(v, None, 0, None, False) for v in (6, 0, 1, 2, 3, 4, 5, 7, -1, 0x7F, -0x80)]
+                     + [(6, k, d, None, False) for k in range(4) for d in (-1, 1, "empty")]
+                     + [(6, None, 0, k, False) for k in range(4)] + [(6, None, 0, None, True)])
+# The edge tiles: without an effect, and with one.
+TILE_KINDS = {"tile-io": 2, "tile-records": len(TILE_RECORD_EDGES)}
+# Kinds whose edge states combine: a map, an arena, a DataIO object or a
+# tile with what is around it.
+COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1006,6 +1034,9 @@ CALLBACKS = {
     "stdcall4": Guest(4, RESULT + ("ret 16",), game=True, saves=SAVED),
     "thiscall0": Guest(0, RESULT + ("ret",), game=True, saves=SAVED, this=True),
     "thiscall1": Guest(1, RESULT + ("ret 4",), game=True, saves=SAVED, this=True),
+    "thiscall2": Guest(2, RESULT + ("ret 8",), game=True, saves=SAVED, this=True),
+    "thiscall3": Guest(3, RESULT + ("ret 12",), game=True, saves=SAVED, this=True),
+    "thiscall4": Guest(4, RESULT + ("ret 16",), game=True, saves=SAVED, this=True),
     "compare": Guest(2, ("mov eax, dword ptr [esp+4]", "mov edx, dword ptr [esp+8]", "movzx eax, byte ptr [eax]",
                          "movzx edx, byte ptr [edx]", "sub eax, edx", "ret"), game=True, saves=SAVED),
 }
@@ -1066,6 +1097,9 @@ GAME_STUBS = {
     # call log has the buffer, the format and the first argument, whose
     # bytes the tests compare where they are, and it writes nothing.
     "sprintf": Guest(3, RESULT + ("ret",), game=True),
+    # The tiles' animated effects' list (civ3/game/tile.cpp): removing one,
+    # which the call log has with the list and its arguments.
+    "tile_effects_remove": Guest(2, RESULT + ("ret 8",), this=True, game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1074,13 +1108,13 @@ STUBS = {
               0x0066b1b1: "_amsg_exit",
               0x0066cec0: "_heap_init", 0x00668917: "exit", 0x00668928: "_exit",
               0x0066b1d6: "fast_error_exit", 0x005786f0: "WinMain",
-              0x0066daf5: "_msize", 0x00668d51: "sprintf"},
+              0x0066daf5: "_msize", 0x00668d51: "sprintf", 0x004f89d0: "tile_effects_remove"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit",
             0x0064e3c5: "_heap_init", 0x0064a10e: "exit", 0x0064a11f: "_exit",
             0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain",
-            0x0064f6f0: "_msize", 0x0064a531: "sprintf"},
+            0x0064f6f0: "_msize", 0x0064a531: "sprintf", 0x004ef9f0: "tile_effects_remove"},
 }
 
 
@@ -1175,6 +1209,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, FUNCTIONS)
     if base == "function-table-end" and not param:
         return Kind(text, base)
+    if base == "tile-io" and not param:
+        return Kind(text, base, TILE_IO_GUESTS)
     if base in ("xcpt-code", *COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object"):
@@ -1190,15 +1226,23 @@ def parse_kind(text: str) -> Kind:
         if param not in CALLBACKS:
             raise ValueError(text)
         return Kind(text, base, ((param, None),))
-    if base == "object":
+    if base in ("object", "vtable"):
         guests = []
+        n = 0
+        size, colon, rest = param.partition(":")
+        if base == "object" and colon:
+            n, param = int(size, 0), rest
+            if not 4 <= n <= ARRAY_MAX:
+                raise ValueError(text)
         for slot in param.split(","):
             g, at, off = slot.partition("@")
             o = int(off, 0)
             if g not in CALLBACKS or not at or not 0 <= o < VTABLE_MAX or o % 4 or o in {x for _, x in guests}:
                 raise ValueError(text)
             guests.append((g, o))
-        return Kind(text, base, tuple(guests))
+        if n and max(o for _, o in guests) >= VTABLE_MAX:
+            raise ValueError(text)
+        return Kind(text, base, tuple(guests), n=n)
     if base == "table":
         n, _, entry = param.partition(":")
         k = Kind(text, base, n=int(n, 0), entry=parse_kind(entry))
@@ -1250,7 +1294,7 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
             raise ValueError(f"{path}: [{ov.name}] has a kind {text!r} the tester does not know") from None
         # Tables and the image's data are globals' own; thread fields are
         # dwords.
-        if (k.base in ("table", "image", "xcpt-actions", "stdio-world", "onexit", "cfltcvt-table") or
+        if (k.base in ("table", "image", "xcpt-actions", "stdio-world", "onexit", "cfltcvt-table", "vtable") or
                 k.base in TIME_GLOBALS - {"environ"}) and not isinstance(where, int):
             raise ValueError(f"{path}: [{ov.name}] has the kind {text!r}, which only a global can have")
         if isinstance(where, tuple):
@@ -1293,6 +1337,10 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
         raise ValueError(f"{path}: [{ov.name}] has DataIO records or objects, which need one DataIO object")
     if any(k.base in DATAIO_KINDS and where is not None and where != "ecx" for where, k in parsed):
         raise ValueError(f"{path}: [{ov.name}] has a DataIO object or record elsewhere than in an argument")
+    if bases.count("tile-io") > 1 or "tile-records" in bases and "tile-io" not in bases:
+        raise ValueError(f"{path}: [{ov.name}] has tile records or tiles, which need one tile-io")
+    if any(k.base in TILE_KINDS and isinstance(where, int) for where, k in parsed):
+        raise ValueError(f"{path}: [{ov.name}] has a tile or its records in a global")
     return parsed
 
 
@@ -1688,14 +1736,23 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
         return guests[k.guests[0][0]].entry
     # An object. The vtable's other slots hold random words, so that a call
     # through another slot fails.
-    table = bytearray(rng.randbytes(max(o for _, o in k.guests) + 4))
-    for g, o in k.guests:
-        table[o:o + 4] = guests[g].entry.to_bytes(4, "little")
-    vtable = lay.place(len(table), 0)
-    st.write(vtable, bytes(table))
-    obj = lay.place(0x20, 0)
-    st.write(obj, vtable.to_bytes(4, "little") + rng.randbytes(0x1C))
+    words = vtable_words(rng, k, guests)
+    vtable = lay.place(4 * len(words), 0)
+    st.write(vtable, b"".join(w.to_bytes(4, "little") for w in words))
+    data = world.random_object(rng, world.Struct("object", k.n, {})) if k.n else bytearray(rng.randbytes(0x20))
+    data[0:4] = vtable.to_bytes(4, "little")
+    obj = lay.place(len(data), 0)
+    st.write(obj, bytes(data))
     return obj
+
+
+def vtable_words(rng: random.Random, k: Kind, guests: dict[str, Snippet]) -> list[int]:
+    """A vtable as far as its last guest, with the guests of `k` at their
+    offsets and random words elsewhere."""
+    words = [rng.getrandbits(32) for _ in range((max(o for _, o in k.guests) + 4) // 4)]
+    for g, o in k.guests:
+        words[o // 4] = guests[g].entry
+    return words
 
 
 def overlap_args(rng: random.Random, lay: Layout, st, bases: list[str], edge: int | None) -> dict[int, int]:
@@ -1991,6 +2048,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 vals[j] = formats.value(rng, lay, st, k.base, index if edge else None, ctx)
             elif k.base == "cfltcvt-table":
                 vals[j] = [guests[f"copy:{n}"].entry for n in CFLTCVT_TABLE]
+            elif k.base == "vtable":
+                vals[j] = vtable_words(rng, k, guests)
             elif k.base in DWORD_KINDS:
                 # The edge states call a callback with each first result,
                 # then pass null.
@@ -2030,6 +2089,13 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 continue
             records = [j2 for j2, (_, k2) in enumerate(args) if k2.base == "dataio-record"]
             vals[j], record = dataio_object(rng, lay, st, picks[j], [picks[j2] for j2 in records])
+            for j2, a in zip(records, record):
+                vals[j2] = a
+        for j, (_, k) in enumerate(args):
+            if k.base != "tile-io":
+                continue
+            records = [j2 for j2, (_, k2) in enumerate(args) if k2.base == "tile-records"]
+            vals[j], record = tile_io_object(rng, lay, st, k, guests, picks[j], [picks[j2] for j2 in records])
             for j2, a in zip(records, record):
                 vals[j2] = a
         for j, (_, k) in enumerate(args):
@@ -2679,6 +2745,50 @@ def dataio_object(rng: random.Random, lay: Layout, st, edge: int | None,
     obj = lay.place(DATAIO_SIZE, 0)
     st.write(obj, bytes(data))
     return obj, records
+
+
+def tile_io_object(rng: random.Random, lay: Layout, st, k: Kind, guests: dict[str, Snippet], edge: int | None,
+                   record_edges: list[int | None]) -> tuple[int, list[int]]:
+    """A tile (world.TILE) placed in the data region, with the callbacks of
+    `k` in its vtable, and the address of its DataIO; and its four records
+    for each of `record_edges` (TILE_RECORD_EDGES, or random ones), one
+    after the other with room after them."""
+    t = world.TILE
+    data = world.random_object(rng, t)
+    has_effect = edge == 1 if edge is not None else rng.random() < 0.5
+    t.set(data, "effect", rng.getrandbits(32) | 1 if has_effect else 0)
+    fourcc = world.TILE_FOURCC if rng.random() < 0.8 else rng.getrandbits(32)
+    t.set(data, "io", fourcc, world.DATAIO.offset("fourcc") // 4)
+    vtable = lay.place(4 * len(words := vtable_words(rng, k, guests)), 0)
+    st.write(vtable, b"".join(w.to_bytes(4, "little") for w in words))
+    t.set(data, "vtable", vtable)
+    obj = lay.place(t.size, 0)
+    st.write(obj, bytes(data))
+    records = []
+    for e in record_edges:
+        if e is not None:
+            version, changed, delta, other, gap = TILE_RECORD_EDGES[e]
+        else:
+            version = 6 if rng.random() < 0.7 else rng.choice((0, 2, 3, 4, 5, 7, -1, rng.getrandbits(8)))
+            changed = rng.randrange(4) if rng.random() < 0.15 else None
+            delta = rng.choice((-1, 1, "empty", rng.randrange(-4, 9)))
+            other = rng.randrange(4) if rng.random() < 0.1 else None
+            gap = rng.random() < 0.3
+        out = bytearray()
+        for n, (_, size) in enumerate(world.TILE_BLOCKS):
+            if n == 3 and gap:
+                out += rng.randbytes(12)
+            if n == changed:
+                size = 0 if delta == "empty" else max(0, size + delta)
+            body = bytearray(rng.randbytes(size))
+            if n == 0 and size > 0x1C:
+                body[0x1C] = version & 0xFF
+            out += (fourcc ^ (rng.getrandbits(32) | 1 if n == other else 0)).to_bytes(4, "little")
+            out += size.to_bytes(4, "little") + body
+        out += rng.randbytes(16)
+        records.append(lay.place(len(out), rng.randrange(4)))
+        st.write(records[-1], bytes(out))
+    return obj + world.TILE_IO, records
 
 
 def result(rng: random.Random) -> int:

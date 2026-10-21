@@ -188,6 +188,22 @@ _Num_FPE = { steam = 0x007576dc, gog = 0x0073d37c }
 scenario = { steam = 0x009e5d08, gog = 0x009c3508 }
 map = { steam = 0x009e9b6c, gog = 0x009c736c }
 dummy_tile = { steam = 0x00cccb98, gog = 0x00caa330, size = 0xdc }
+# The tiles' (civ3/game/tile.cpp, docs/re/map.md, "Tiles"): the vtables of
+# the tile, of its DataIO and of its base; the FOURCC's string; the version
+# that the first tile read gives the others' records, -1 before; the map
+# that the tiles' methods ask about the rules and tell of changes; and the
+# list of animated effects on tiles.
+tile_vtable = { steam = 0x0068d274, gog = 0x006701c8, size = 0x134 }
+tile_dataio_vtable = { steam = 0x0068d260, gog = 0x006701b0, size = 0x14 }
+tile_base_vtable = { steam = 0x0068d730, gog = 0x00670690, size = 0x134 }
+str_tile = { steam = 0x0074c670, gog = 0x0072f62c, size = 5 }
+tile_record_version = { steam = 0x00cccb90, gog = 0x00caa32c }
+tile_map = { steam = 0x00ccd08c, gog = 0x00caa830 }
+tile_effects = { steam = 0x00a490b8, gog = 0x00a268b8 }
+# The scenario's old_format, which the tiles' read passes to their upgrade:
+# a field of the scenario, named for the tester, which sets globals of a
+# size only. The byte is followed by the scenario's padding.
+scenario_old_format = { steam = 0x009e68a8, gog = 0x009c40a8, size = 4 }
 game = { steam = 0x00a74e50, gog = 0x00a52658, size = 0x518 }
 # A saved game's format and GUID, as the loader reads them from its header.
 save_guid = { steam = 0x00a553b8, gog = 0x00a32bb4, size = 16 }
@@ -1495,7 +1511,7 @@ gog = 0x00654f30
 args = ["path", "oflag", "shflag", "pmode"]
 globals = { _fmode = "file-mode", _umaskval = "pmode" }
 thread = { 8 = "int32", 0xC = "int32" }
-keeps.steam = { frame = [[-73, 1], [-71, 3], [-51, 3], [-44, 4], [-39, 3], [-35, 3], [-28, 4], [-21, 5]] }
+keeps.steam = { frame = [[-73, 1], [-71, 3], [-51, 3], [-47, 7], [-39, 3], [-35, 3], [-28, 4], [-21, 5]] }
 keeps.gog = { frame = [[-28, 4], [7, 1]] }
 level = "faithful"
 
@@ -2172,6 +2188,85 @@ gog = 0x00426bd0
 args = ["ecx=map", "map-x", "map-y"]
 keeps.registers = ["ecx[16:31]"]
 level = "readable"
+
+# The tiles (civ3/game/tile.cpp, docs/re/map.md, "Tiles"), the same code in
+# both releases but for the constructor's scheduling. The base's reset calls
+# the tile's methods through its vtable, and so does the base's
+# set_terrain_at, which it calls: the constructors' through the base's
+# vtable, of callbacks, the resets' through the object's. The record
+# functions get the tile's DataIO, tile-io, and its records, tile-records.
+
+[tile_construct]
+steam = 0x005e8f70
+gog = 0x005d9aa0
+args = ["ecx=pointer:0xdc"]
+globals = { tile_base_vtable = "vtable:thiscall1@0x2c,thiscall4@0xcc,thiscall0@0xc8,thiscall1@0xc,thiscall1@0x100,thiscall0@0x60,thiscall1@0x4,thiscall1@0x8,thiscall0@0xc4", tile_map = "object:thiscall2@0x3c" }
+level = "readable"
+
+[tile_base_construct]
+steam = 0x005f90a0
+gog = 0x005e9850
+args = ["ecx=pointer:0xdc"]
+globals = { tile_base_vtable = "vtable:thiscall1@0x2c,thiscall4@0xcc,thiscall0@0xc8,thiscall1@0xc,thiscall1@0x100,thiscall0@0x60,thiscall1@0x4,thiscall1@0x8,thiscall0@0xc4", tile_map = "object:thiscall2@0x3c" }
+level = "readable"
+
+[tile_base_reset]
+steam = 0x005f90f0
+gog = 0x005e98a0
+args = ["ecx=object:0xdc:thiscall1@0x2c,thiscall4@0xcc,thiscall0@0xc8,thiscall1@0xc,thiscall1@0x100,thiscall0@0x60,thiscall1@0x4,thiscall1@0x8,thiscall0@0xc4", "enum:0x10"]
+globals = { tile_map = "object:thiscall2@0x3c" }
+keeps.gog = { frame = [[-14, 1]] }
+level = "readable"
+
+[tile_reset]
+steam = 0x005eb7a0
+gog = 0x005dc280
+args = ["ecx=object:0xdc:thiscall1@0x2c,thiscall4@0xcc,thiscall0@0xc8,thiscall1@0xc,thiscall1@0x100,thiscall0@0x60,thiscall1@0x4,thiscall1@0x8,thiscall0@0xc4", "enum:0x10"]
+globals = { tile_map = "object:thiscall2@0x3c" }
+level = "readable"
+
+[tile_record_size]
+steam = 0x005e9010
+gog = 0x005d9b30
+args = ["ecx=tile-io"]
+level = "readable"
+
+[tile_write]
+steam = 0x005e91d0
+gog = 0x005d9cf0
+args = ["ecx=tile-io", "tile-records"]
+level = "readable"
+
+[tile_read]
+steam = 0x005e9080
+gog = 0x005d9ba0
+args = ["ecx=tile-io", "tile-records"]
+globals = { save_major = "enum:0x20", save_minor = "enum:0x10", tile_record_version = "enum:8", scenario_old_format = "enum:2" }
+level = "readable"
+
+# What the tiles' functions call: the base's set_terrain_at, which the
+# reset calls directly, the upgrade of an older record, the removal of an
+# animated effect, which the tester stubs, and the constructor's exception
+# handler.
+[tile_base_set_terrain_at]
+steam = 0x005f9190
+gog = 0x005e9940
+recompiled = true
+
+[tile_upgrade]
+steam = 0x005f9c60
+gog = 0x005ea410
+recompiled = true
+
+[tile_effects_remove]
+steam = 0x004f89d0
+gog = 0x004ef9f0
+recompiled = true
+
+[tile_construct_unwind]
+steam = 0x00680748
+gog = 0x006623d8
+recompiled = true
 
 # The engine's memory helpers (docs/re/engine.md). Steam's are compiled
 # without optimisation; GOG's compiler inlined the wrappers. The arena kind is
