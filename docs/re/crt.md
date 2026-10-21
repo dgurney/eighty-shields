@@ -767,12 +767,12 @@ does not fix, but the game's only caller of `_findfirst` and `_findnext`
 ### Helpers that keep their frames now
 
 The time functions' frames depend on what `strncpy`, `strcmp` and
-`_aulldiv` leave on the stack and in ecx and edx, so those are now ports of
-the originals' loops that keep their frames too (`frame = true`): `strncpy`
-saves edi, esi and ebx; `strcmp` leaves the strings' positions in edx and
-ecx. `_aulldiv` saves ebx and esi and leaves the divisor's low dword or its
-estimate in ecx, but later code reads only its result, so the readable one
-leaves nothing else.
+`_aulldiv` leave on the stack and in ecx and edx: `strncpy` saves edi, esi
+and ebx; `strcmp` leaves the strings' positions in edx and ecx; `_aulldiv`
+saves ebx and esi and leaves the divisor's low dword or its estimate in
+ecx. Later code reads only `_aulldiv`'s result, and of `strncpy` the ebx
+GOG's saves (`tools/recomp/data/kept.json`), so the readable ones keep only
+that.
 
 ## Compiler helpers
 

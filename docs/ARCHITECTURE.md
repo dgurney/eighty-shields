@@ -363,21 +363,16 @@ difference can be bisected against. Every override is checked twice:
 
 The first overrides are the statically linked C runtime's string functions
 and 64-bit arithmetic helpers (`civ3/crt/`), on the host's C library but
-for `strlen`, `strncpy`, `strcmp` and `memchr` (below). They return what MSVC 6's return: comparisons give -1, 0 or 1, comparing bytes
-as unsigned, `strncpy` pads with NULs and copies forwards (for a destination
-below an overlapping source the bytes come out the same; one above it, where
-the original reads what it wrote, is beyond what they promise), and the
-64-bit helpers give 0 for shift counts from 64 on, divide the magnitudes
-(INT64_MIN / -1 is INT64_MIN, as in the original) and trap on a zero
-divisor. The originals read a dword at a time past a terminator but never
-across a page, and so does the host's C library. These leaf functions call
-nothing. Of the 64-bit helpers later code reads only the results
-(`tools/recomp/data/kept.json`), so they leave nothing else; the string
-functions keep the originals' frames: the registers they push and the
-scratch registers their loops leave, which follow from the
-result where the host's functions do the work, and otherwise from the
-originals' loops, which the code then follows (`memchr`, `docs/re/crt.md`,
-"Frames and registers").
+for those that follow the originals' loops (below). They return what MSVC 6's
+return: comparisons give -1, 0 or 1, comparing bytes as unsigned, `strncpy` pads
+with NULs and copies forwards a dword at a time as the original does, so that a
+destination that overlaps its source gets the original's bytes, and the 64-bit
+helpers give 0 for shift counts from 64 on, divide the magnitudes (INT64_MIN / -1
+is INT64_MIN, as in the original) and trap on a zero divisor. The originals read a
+dword at a time past a terminator but never across a page, and so does the host's
+C library. They leave below the stack and in edx only what later code reads
+(`tools/recomp/data/kept.json`): some of the registers the string functions push,
+and the 64-bit helpers' results in edx:eax.
 
 The C runtime's `rand` and `srand` call `_getptd`. Their state is in the
 calling thread's data block, which `_getptd` returns (and allocates on the
@@ -395,10 +390,7 @@ x87 operations, so the x87 registers and status word are the recompiled
 code's. The command line and environment (`_setargv`,
 `_setenvp`, `_wincmdln`, `__crtGetEnvironmentStringsA`,
 `civ3/crt/cmdline.cpp`) allocate their copies in the guest heap in the
-original's order. `strlen` (which runs the original's dword loop),
-`strncpy`, `strcmp` and `memset` leave ecx, edx and
-their frames as the originals do, for the hand-written functions that call
-them (`memset` the edi it pushes, for the FLC decoder below).
+original's order.
 
 The rest of the startup is in `civ3/crt/startup.cpp`, the entry
 (`WinMainCRTStartup`) among it: `src/main.cpp` starts the entry's address
@@ -442,16 +434,14 @@ what else a caller can see (`docs/re/crt.md`):
   only what later code reads of the originals' frames and call at the
   originals' depths.
 
-The C runtime's other string, memory and number functions (`memcpy`,
-`memmove`, `strcpy`, `strcat`, `strncat`, `strchr`, `strstr`, `_stricmp`,
-`_isctype`, `docs/re/crt.md`) keep their frames
-and scratch registers (`frame = true`), as hand-written functions that keep
-theirs call several of them (the file, time and FLC functions). They are
-ports of the originals' loops, but for `memcpy` and `memmove`, which are the
-same code and copy backwards over an overlapping destination above its
-source: the host's `memmove` copies their bytes (never the host's `memcpy`,
-whose overlapping copies are undefined) and the code works out the registers
-their paths leave. `strcpy` jumps into `strcat`'s copy, and `strstr` into
+The C runtime's other number functions (`_itoa`, `atol` and `atoi`,
+`docs/re/crt.md`) and its other string and memory functions (`memcpy`,
+`memmove`, `strcpy`, `strcat`, `strncat`, `strchr`, `strstr`, `_stricmp` and
+`_isctype`) keep only what later code reads too. Those that copy as they read
+(`strcpy`, `strcat` and `strncat`) follow the originals' loops; `memcpy` and
+`memmove`, which are the same code and copy backwards over an overlapping
+destination above its source, copy with the host's `memmove` (never the
+host's `memcpy`, whose overlapping copies are undefined). `strcpy` jumps into `strcat`'s copy, and `strstr` into
 `strchr` for a needle of one character, so each pair is hand-written
 together (the recompiler's check allows code shared with a hand-written
 function, above). `_isctype` asks Windows (`__crtGetStringTypeA`) for the
@@ -939,7 +929,7 @@ to, as the game's (`civ3/game/`, `civ3/net/`) have but Steam's random step and d
 readable function writes the bytes it keeps below the stack with `civ3::leave`, and
 the return addresses of its calls with `civ3::call`. The level says how the code is
 written, and `frame` in `overrides.toml` how much of the frame the tester compares: a
-`faithful` function can be compared by its `keeps` alone (`strncpy` is).
+`faithful` function can be compared by its `keeps` alone.
 
 ### What a hand-written function keeps
 

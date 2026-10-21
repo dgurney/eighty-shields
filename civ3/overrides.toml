@@ -531,50 +531,45 @@ kernel32 = ["GetLocalTime", "GetSystemTime"]
 steam = 0x0066b520
 gog = 0x00650440
 args = ["string"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [strncpy]
 steam = 0x00669a90
 gog = 0x0064b120
 args = ["buffer", "string", "count"]
 keeps.gog = { frame = [[-11, 3]] }
-level = "faithful"
+level = "readable"
 
 [memset]
 steam = 0x0066b8e0
 gog = 0x00654680
 args = ["buffer", "byte", "count"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [strncmp]
 steam = 0x006696a0
 gog = 0x0064ae80
 args = ["string", "similar-string", "count"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [strrchr]
 steam = 0x00668be0
 gog = 0x0064a3c0
 args = ["string", "byte"]
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-7, 3]] }
+level = "readable"
 
 [strcmp]
 steam = 0x0066b9f0
 gog = 0x006504c0
 args = ["string", "similar-string"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [memchr]
 steam = 0x0066b940
 gog = 0x0064cb50
 args = ["string", "byte", "count"]
-frame = true
-level = "faithful"
+level = "readable"
 
 # memcpy and memmove are the same code, which copies backwards over an
 # overlapping destination above its source.
@@ -582,15 +577,14 @@ level = "faithful"
 steam = 0x0066b5a0
 gog = 0x006517d0
 args = ["move-dest", "move-source", "move-count"]
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-12, 12]] }
+level = "readable"
 
 [memmove]
 steam = 0x00669270
 gog = 0x0064aa50
 args = ["move-dest", "move-source", "move-count"]
-frame = true
-level = "faithful"
+level = "readable"
 
 # strcpy jumps into strcat's copy, and strstr into strchr for a needle of one
 # character: each pair is hand-written together.
@@ -598,36 +592,32 @@ level = "faithful"
 steam = 0x0066b430
 gog = 0x00650350
 args = ["copy-dest", "cat-source"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [strcat]
 steam = 0x0066b440
 gog = 0x00650360
 args = ["cat-dest", "cat-source"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [strncat]
 steam = 0x00669b90
 gog = 0x0064b2c0
 args = ["cat-dest", "cat-source", "cat-count"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [strchr]
 steam = 0x00669060
 gog = 0x0064a840
 args = ["string", "byte"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [strstr]
 steam = 0x00668b60
 gog = 0x0064a340
 args = ["string", "substring"]
-frame = true
-level = "faithful"
+keeps.gog = { frame = [[-11, 3]] }
+level = "readable"
 
 [_allmul]
 steam = 0x0066a0a0
@@ -766,46 +756,43 @@ steam = 0x0066a34d
 gog = 0x0064bc7d
 args = ["string"]
 globals = { __lc_handle = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_strnicmp]
 steam = 0x0066bea0
 gog = 0x0064cfc0
 args = ["string", "similar-string", "count"]
 globals = { __lc_handle = "image" }
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-12, 4]] }
+keeps.gog = { frame = [[-8, 4], [-1, 1]] }
+level = "readable"
 
 [_stricmp]
 steam = 0x0066bd20
 gog = 0x0064ccc0
 args = ["string", "similar-string"]
 globals = { __lc_handle = "image" }
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-13, 1], [-6, 2], [-3, 3]] }
+level = "readable"
 
 [strcspn]
 steam = 0x0066ba80
 gog = 0x0064cc00
 args = ["string", "string"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [wcslen]
 steam = 0x00669fcd
 gog = 0x0064b8f4
 args = ["wide-string"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [strtok]
 steam = 0x0066bfa1
 gog = 0x0064d1f5
 args = ["string-or-null", "string"]
 thread = { 0x18 = "string" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # Conversions.
 
