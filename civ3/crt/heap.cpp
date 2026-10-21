@@ -39,13 +39,6 @@ namespace {
 uint32_t rd(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 void wr(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 
-// An import's call from `depth` bytes below the entry esp, through its IAT
-// slot.
-uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args,
-                   uint32_t ret = rc::return_to_host) {
-	return civ3::call_indirect_at(c, depth, rd(c, slot), args, ret);
-}
-
 // The heap's lock (_HEAP_LOCK).
 constexpr uint32_t heap_lock = 9;
 // The largest size malloc tries (_HEAP_MAXREQ): sizes are rounded up to 16
@@ -209,7 +202,7 @@ CIV3_CDECL(free) {
 		return civ3::call_at(c, 12, civ3__unlock, {heap_lock});
 	}
 	civ3::call_at(c, 4, civ3__unlock, {heap_lock});
-	return import_at(c, 4, civ3::imports::HeapFree, {rd(c, g::_crtheap), 0, block});
+	return civ3::import_at(c, 4, civ3::imports::HeapFree, {rd(c, g::_crtheap), 0, block});
 }
 
 // _heap_alloc(size): from the small-block heap up to its threshold, and
@@ -226,17 +219,17 @@ CIV3_CDECL(_heap_alloc) {
 		civ3::call_at(c, 16, civ3__unlock, {heap_lock}, self + 0x24);
 		if (block) return block;
 	}
-	return import_at(c, 8, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), 0, round_up(size)}, self + 0x4b);
+	return civ3::import_at(c, 8, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), 0, round_up(size)}, self + 0x4b);
 }
 
 // _heap_init(mtflag): the process heap, serialised unless mtflag, and the
 // small-block heap's headers. 1, or 0 if either fails.
 CIV3_CDECL(_heap_init) {
-	const uint32_t heap = import_at(c, 0, civ3::imports::HeapCreate, {A(0) == 0 ? 1u : 0u, heap_initial, 0});
+	const uint32_t heap = civ3::import_at(c, 0, civ3::imports::HeapCreate, {A(0) == 0 ? 1u : 0u, heap_initial, 0});
 	wr(c, g::_crtheap, heap);
 	if (!heap) return 0;
 	if (!civ3::call(c, civ3___sbh_heap_init)) {
-		import_at(c, 0, civ3::imports::HeapDestroy, {rd(c, g::_crtheap)});
+		civ3::import_at(c, 0, civ3::imports::HeapDestroy, {rd(c, g::_crtheap)});
 		return 0;
 	}
 	return 1;
@@ -246,7 +239,7 @@ CIV3_CDECL(_heap_init) {
 // them at first, empty. 1, or 0 if the process heap has no room.
 CIV3_CDECL(__sbh_heap_init) {
 	const uint32_t headers =
-		import_at(c, 0, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), 0, sbh::headers_growth * header_bytes});
+		civ3::import_at(c, 0, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), 0, sbh::headers_growth * header_bytes});
 	wr(c, g::__sbh_pHeaderList, headers);
 	if (!headers) return 0;
 	wr(c, g::__sbh_pHeaderDefer, 0);
@@ -485,7 +478,7 @@ CIV3_CDECL(__sbh_free_block) {
 			// Every group of its region is decommitted: the region goes, and its
 			// header comes out of the array.
 			civ3::call_indirect_at(c, 36, virtual_free, {other.data().get(), 0, mem_release});
-			import_at(c, 36, civ3::imports::HeapFree, {rd(c, g::_crtheap), 0, other.region().get()});
+			civ3::import_at(c, 36, civ3::imports::HeapFree, {rd(c, g::_crtheap), 0, other.region().get()});
 			const uint32_t list_end = rd(c, g::__sbh_cntHeaderList) * header_bytes + rd(c, g::__sbh_pHeaderList);
 			civ3::call_at(c, 36, civ3_memmove, {defer, defer + header_bytes, list_end - defer - header_bytes});
 			wr(c, g::__sbh_cntHeaderList, rd(c, g::__sbh_cntHeaderList) - 1);
@@ -574,7 +567,7 @@ CIV3_CDECL(__sbh_alloc_new_region) {
 	uint32_t count = rd(c, g::__sbh_cntHeaderList);
 	const uint32_t room = rd(c, g::__sbh_sizeHeaderList);
 	if (count == room) {
-		const uint32_t headers = import_at(c, 8, civ3::imports::HeapReAlloc,
+		const uint32_t headers = civ3::import_at(c, 8, civ3::imports::HeapReAlloc,
 		                                   {rd(c, g::_crtheap), 0, rd(c, g::__sbh_pHeaderList),
 		                                    (room + sbh::headers_growth) * header_bytes});
 		if (!headers) return 0;
@@ -583,15 +576,15 @@ CIV3_CDECL(__sbh_alloc_new_region) {
 		count = rd(c, g::__sbh_cntHeaderList);
 	}
 	const SbhHeader header(c, rd(c, g::__sbh_pHeaderList) + count * header_bytes);
-	const uint32_t region = import_at(c, 8, civ3::imports::HeapAlloc,
+	const uint32_t region = civ3::import_at(c, 8, civ3::imports::HeapAlloc,
 	                                  {rd(c, g::_crtheap), heap_zero_memory, sizeof(civ3::SbhRegionLayout)});
 	header.region().set(region);
 	if (!region) return 0;
 	const uint32_t data =
-		import_at(c, 8, civ3::imports::VirtualAlloc, {0, sbh::region_bytes, mem_reserve, page_readwrite});
+		civ3::import_at(c, 8, civ3::imports::VirtualAlloc, {0, sbh::region_bytes, mem_reserve, page_readwrite});
 	header.data().set(data);
 	if (!data) {
-		import_at(c, 8, civ3::imports::HeapFree, {rd(c, g::_crtheap), 0, header.region().get()});
+		civ3::import_at(c, 8, civ3::imports::HeapFree, {rd(c, g::_crtheap), 0, header.region().get()});
 		return 0;
 	}
 	header.uncommitted() = 0xFFFFFFFFu;
@@ -626,7 +619,7 @@ CIV3_CDECL(__sbh_alloc_new_group) {
 		group.head(i).next().set(group.head(i).addr);
 	}
 	const uint32_t base = (index << 15) + header.data().get();
-	if (!import_at(c, 20, civ3::imports::VirtualAlloc, {base, sbh::group_bytes, mem_commit, page_readwrite}))
+	if (!civ3::import_at(c, 20, civ3::imports::VirtualAlloc, {base, sbh::group_bytes, mem_commit, page_readwrite}))
 		return 0xFFFFFFFFu;
 	const uint32_t last_page = base + sbh::group_bytes - sbh::page_bytes;
 	if (base <= last_page) {
@@ -713,14 +706,14 @@ CIV3_CDECL(realloc) {
 				}
 				if (!moved) {
 					size = round_up(size);
-					moved = import_at(c, 16, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), 0, size});
+					moved = civ3::import_at(c, 16, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), 0, size});
 					if (moved) move_block(c, header, block, size, moved);
 				}
 				call(16, civ3__unlock, {heap_lock});
 			} else {
 				call(16, civ3__unlock, {heap_lock});
 				size = round_up(size);
-				moved = import_at(c, 16, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, size});
+				moved = civ3::import_at(c, 16, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, size});
 			}
 			if (moved) return moved;
 		}
@@ -755,7 +748,7 @@ CIV3_CDECL(calloc) {
 					return block;
 				}
 			}
-			block = import_at(c, 12, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), heap_zero_memory, size});
+			block = civ3::import_at(c, 12, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), heap_zero_memory, size});
 			if (block) return block;
 		}
 		if (!rd(c, g::_newmode) || !call(12, civ3__callnewh, {size})) return 0;
@@ -774,7 +767,7 @@ CIV3_CDECL(_msize) {
 		return size;
 	}
 	civ3::call_at(c, 4, civ3__unlock, {heap_lock});
-	return import_at(c, 4, civ3::imports::HeapSize, {rd(c, g::_crtheap), 0, block});
+	return civ3::import_at(c, 4, civ3::imports::HeapSize, {rd(c, g::_crtheap), 0, block});
 }
 
 #else // GOG's
@@ -831,7 +824,7 @@ CIV3_CDECL(free) {
 	leave_saved(c, locals);
 	const uint32_t block = A(0);
 	if (!block) return unlink_seh(c, r);
-	return unlink_seh(c, import_at(c, registration + locals + 12, civ3::imports::HeapFree,
+	return unlink_seh(c, civ3::import_at(c, registration + locals + 12, civ3::imports::HeapFree,
 	                               {rd(c, g::_crtheap), 0, block}, civ3::entries::free + 0xda));
 }
 
@@ -842,7 +835,7 @@ CIV3_CDECL(_heap_alloc) {
 	constexpr uint32_t locals = 0xc;
 	link_seh(c, g::heap_alloc_scopetable);
 	leave_saved(c, locals);
-	return unlink_seh(c, import_at(c, registration + locals + 12, civ3::imports::HeapAlloc,
+	return unlink_seh(c, civ3::import_at(c, registration + locals + 12, civ3::imports::HeapAlloc,
 	                               {rd(c, g::_crtheap), 0, round_up(A(0))}, civ3::entries::_heap_alloc + 0xed));
 }
 
@@ -851,7 +844,7 @@ CIV3_CDECL(_heap_alloc) {
 CIV3_CDECL(_heap_init) {
 	constexpr uint32_t self = civ3::entries::_heap_init;
 	constexpr uint32_t system_heap = 1;
-	const uint32_t heap = import_at(c, 0, civ3::imports::HeapCreate, {A(0) == 0 ? 1u : 0u, heap_initial, 0});
+	const uint32_t heap = civ3::import_at(c, 0, civ3::imports::HeapCreate, {A(0) == 0 ? 1u : 0u, heap_initial, 0});
 	wr(c, g::_crtheap, heap);
 	if (!heap) return 0;
 	const uint32_t chosen = civ3::call(c, civ3___heap_select);
@@ -881,7 +874,7 @@ CIV3_CDECL(realloc) {
 			r = 0;
 			if (size <= max_request) {
 				size = round_up(size);
-				r = import_at(c, depth, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, size});
+				r = civ3::import_at(c, depth, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, size});
 			}
 			if (r || !rd(c, g::_newmode)) break;
 			const civ3::Holding esi(c, &rc::Cpu::esi, size);
@@ -915,7 +908,7 @@ CIV3_CDECL(calloc) {
 	for (;;) {
 		block = 0;
 		if (size <= max_request)
-			block = import_at(c, depth, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), heap_zero_memory, size});
+			block = civ3::import_at(c, depth, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), heap_zero_memory, size});
 		if (block || !rd(c, g::_newmode) || !civ3::call_at(c, depth, civ3__callnewh, {size})) break;
 	}
 	return unlink_seh(c, block);
@@ -924,7 +917,7 @@ CIV3_CDECL(calloc) {
 // _msize(block): HeapSize's.
 CIV3_CDECL(_msize) {
 	link_seh(c, g::msize_scopetable);
-	return unlink_seh(c, import_at(c, registration + 0x1c + 12, civ3::imports::HeapSize,
+	return unlink_seh(c, civ3::import_at(c, registration + 0x1c + 12, civ3::imports::HeapSize,
 	                               {rd(c, g::_crtheap), 0, A(0)}));
 }
 

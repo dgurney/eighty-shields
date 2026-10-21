@@ -48,10 +48,6 @@ constexpr uint32_t cp_max_char_size = 0, cp_lead_byte = 6;
 // ebx, esi and edi. Its calls are below those.
 constexpr uint32_t frame_depth(uint32_t locals) { return 4 + 0x10 + locals + 0xC; }
 
-uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args) {
-	return civ3::call_indirect_at(c, depth, rd32(c, slot), args);
-}
-
 // _alloca(size) from `depth` below the entry esp: _chkstk probes the stack
 // and moves esp down past the bytes, which the call's return address goes
 // below. Returns the new depth, where the buffer starts.
@@ -107,9 +103,9 @@ CIV3_CDECL(__crtLCMapStringA) {
 	uint32_t depth = frame_depth(0x1c);
 	if (rd32(c, civ3::globals::lcmap_use) == use_unknown) {
 		// The lower case of an empty string, which either API maps.
-		if (import_at(c, depth, civ3::imports::LCMapStringW, {0, lcmap_lowercase, civ3::globals::wide_empty, 1, 0, 0}))
+		if (civ3::import_at(c, depth, civ3::imports::LCMapStringW, {0, lcmap_lowercase, civ3::globals::wide_empty, 1, 0, 0}))
 			wr32(c, civ3::globals::lcmap_use, use_w);
-		else if (import_at(c, depth, civ3::imports::LCMapStringA,
+		else if (civ3::import_at(c, depth, civ3::imports::LCMapStringA,
 		                   {0, lcmap_lowercase, civ3::globals::ansi_empty, 1, 0, 0}))
 			wr32(c, civ3::globals::lcmap_use, use_a);
 		else
@@ -117,32 +113,33 @@ CIV3_CDECL(__crtLCMapStringA) {
 	}
 	const uint32_t cch = count(c, depth, src, c.esp + 0x10);
 	const uint32_t use = rd32(c, civ3::globals::lcmap_use);
-	if (use == use_a) return import_at(c, depth, civ3::imports::LCMapStringA, {lcid, flags, src, cch, dst, cch_dst});
+	if (use == use_a) return civ3::import_at(c, depth, civ3::imports::LCMapStringA, {lcid, flags, src, cch, dst, cch_dst});
 	if (use != use_w) return 0;
 	const uint32_t cp = code_page(c, c.esp + 0x1c);
 	const uint32_t wide_count =
-		import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_flags(error), src, cch, 0, 0});
+		civ3::import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_flags(error), src, cch, 0, 0});
 	if (!wide_count) return 0;
 	depth = stack_alloc(c, depth, wide_bytes(wide_count));
 	const uint32_t wide = c.esp - depth;
-	if (!import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed, src, cch, wide, wide_count}))
+	if (!civ3::import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed, src, cch, wide, wide_count}))
 		return 0;
-	const uint32_t mapped_count = import_at(c, depth, civ3::imports::LCMapStringW, {lcid, flags, wide, wide_count, 0, 0});
+	const uint32_t mapped_count =
+	    civ3::import_at(c, depth, civ3::imports::LCMapStringW, {lcid, flags, wide, wide_count, 0, 0});
 	if (!mapped_count) return 0;
 	if (flags & lcmap_sortkey) {
 		// A sort key is bytes: mapped into the destination as they are.
 		if (!cch_dst) return mapped_count;
 		if (s32(mapped_count) > s32(cch_dst)) return 0;
-		return import_at(c, depth, civ3::imports::LCMapStringW, {lcid, flags, wide, wide_count, dst, cch_dst})
+		return civ3::import_at(c, depth, civ3::imports::LCMapStringW, {lcid, flags, wide, wide_count, dst, cch_dst})
 		           ? mapped_count
 		           : 0;
 	}
 	depth = stack_alloc(c, depth, wide_bytes(mapped_count));
 	const uint32_t mapped = c.esp - depth;
-	if (!import_at(c, depth, civ3::imports::LCMapStringW, {lcid, flags, wide, wide_count, mapped, mapped_count}))
+	if (!civ3::import_at(c, depth, civ3::imports::LCMapStringW, {lcid, flags, wide, wide_count, mapped, mapped_count}))
 		return 0;
 	// The characters back in the code page, or the bytes they need.
-	return import_at(c, depth, civ3::imports::WideCharToMultiByte,
+	return civ3::import_at(c, depth, civ3::imports::WideCharToMultiByte,
 	                 {cp, wc_flags, mapped, mapped_count, cch_dst ? dst : 0, cch_dst, 0, 0});
 }
 
@@ -157,29 +154,29 @@ CIV3_CDECL(__crtGetStringTypeA) {
 		// CT_CTYPE1 of an empty string, which either API classifies, into a
 		// local of the original's frame.
 		const uint32_t probe = c.esp - 4 - 0x1c;
-		if (import_at(c, depth, civ3::imports::GetStringTypeW, {1, civ3::globals::wide_empty, 1, probe}))
+		if (civ3::import_at(c, depth, civ3::imports::GetStringTypeW, {1, civ3::globals::wide_empty, 1, probe}))
 			use = use_w;
-		else if (import_at(c, depth, civ3::imports::GetStringTypeA, {0, 1, civ3::globals::ansi_empty, 1, probe}))
+		else if (civ3::import_at(c, depth, civ3::imports::GetStringTypeA, {0, 1, civ3::globals::ansi_empty, 1, probe}))
 			use = use_a;
 		else
 			return 0;
 		wr32(c, civ3::globals::stringtype_use, use);
 	}
 	if (use == use_a)
-		return import_at(c, depth, civ3::imports::GetStringTypeA,
+		return civ3::import_at(c, depth, civ3::imports::GetStringTypeA,
 		                 {lcid ? lcid : rd32(c, civ3::globals::__lc_handle + 8), info, src, cch, types});
 	if (use != use_w) return 0;
 	const uint32_t cp = code_page(c, c.esp + 0x14);
 	const uint32_t wide_count =
-		import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_flags(error), src, cch, 0, 0});
+		civ3::import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_flags(error), src, cch, 0, 0});
 	if (!wide_count) return 0;
 	depth = stack_alloc(c, depth, wide_bytes(wide_count));
 	const uint32_t wide = c.esp - depth;
 	civ3::call_at(c, depth, civ3_memset, {wide, 0, 2 * wide_count});
 	const uint32_t n =
-		import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed, src, cch, wide, wide_count});
+		civ3::import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed, src, cch, wide, wide_count});
 	if (!n) return 0;
-	return import_at(c, depth, civ3::imports::GetStringTypeW, {info, wide, n, types});
+	return civ3::import_at(c, depth, civ3::imports::GetStringTypeW, {info, wide, n, types});
 }
 
 // CompareStringA(lcid, flags, s1, n1, s2, n2) in the code page cp (0: the
@@ -194,16 +191,16 @@ CIV3_CDECL(__crtCompareStringA) {
 	if (rd32(c, civ3::globals::comparestring_use) == use_unknown) {
 		// Two empty strings, which either API compares.
 		const uint32_t w = civ3::globals::wide_empty, a = civ3::globals::ansi_empty;
-		if (import_at(c, depth, civ3::imports::CompareStringW, {0, 0, w, 1, w, 1}))
+		if (civ3::import_at(c, depth, civ3::imports::CompareStringW, {0, 0, w, 1, w, 1}))
 			wr32(c, civ3::globals::comparestring_use, use_w);
-		else if (import_at(c, depth, civ3::imports::CompareStringA, {0, 0, a, 1, a, 1}))
+		else if (civ3::import_at(c, depth, civ3::imports::CompareStringA, {0, 0, a, 1, a, 1}))
 			wr32(c, civ3::globals::comparestring_use, use_a);
 		else
 			return 0;
 	}
 	const uint32_t n1 = count(c, depth, s1, c.esp + 0x10), n2 = count(c, depth, s2, c.esp + 0x18);
 	const uint32_t use = rd32(c, civ3::globals::comparestring_use);
-	if (use == use_a) return import_at(c, depth, civ3::imports::CompareStringA, {lcid, flags, s1, n1, s2, n2});
+	if (use == use_a) return civ3::import_at(c, depth, civ3::imports::CompareStringA, {lcid, flags, s1, n1, s2, n2});
 	if (use != use_w) return 0;
 	const uint32_t cp = code_page(c, c.esp + 0x1c);
 	if (!n1 || !n2) {
@@ -212,7 +209,7 @@ CIV3_CDECL(__crtCompareStringA) {
 		if (s32(n1) > 1) return cstr_greater_than;
 		// The original's CPINFO, a local of its frame.
 		const uint32_t info = c.esp - 4 - 0x3c;
-		if (!import_at(c, depth, civ3::imports::GetCPInfo, {cp, info})) return 0;
+		if (!civ3::import_at(c, depth, civ3::imports::GetCPInfo, {cp, info})) return 0;
 		// Whether the first byte of the string at `s` is a lead byte by the
 		// CPINFO's ranges.
 		const auto lead = [&](uint32_t s) {
@@ -229,18 +226,18 @@ CIV3_CDECL(__crtCompareStringA) {
 		if (s32(n2) > 0) return lead(s2) ? cstr_equal : cstr_less_than;
 	}
 	const uint32_t wide1_count =
-		import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed_err, s1, n1, 0, 0});
+		civ3::import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed_err, s1, n1, 0, 0});
 	if (!wide1_count) return 0;
 	depth = stack_alloc(c, depth, wide_bytes(wide1_count));
 	const uint32_t wide1 = c.esp - depth;
-	if (!import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed, s1, n1, wide1, wide1_count}))
+	if (!civ3::import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed, s1, n1, wide1, wide1_count}))
 		return 0;
 	const uint32_t wide2_count =
-		import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed_err, s2, n2, 0, 0});
+		civ3::import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed_err, s2, n2, 0, 0});
 	if (!wide2_count) return 0;
 	depth = stack_alloc(c, depth, wide_bytes(wide2_count));
 	const uint32_t wide2 = c.esp - depth;
-	if (!import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed, s2, n2, wide2, wide2_count}))
+	if (!civ3::import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed, s2, n2, wide2, wide2_count}))
 		return 0;
-	return import_at(c, depth, civ3::imports::CompareStringW, {lcid, flags, wide1, wide1_count, wide2, wide2_count});
+	return civ3::import_at(c, depth, civ3::imports::CompareStringW, {lcid, flags, wide1, wide1_count, wide2, wide2_count});
 }

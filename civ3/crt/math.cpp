@@ -426,7 +426,7 @@ CIV3_CDECL(_raise_exc) {
 	fstp(c, rec + 0x40);
 	civ3::call_at(c, depth, civ3__clrfp);
 	// Its one argument is the record's address, from its argument slot.
-	civ3::call_indirect_at(c, depth, rd32(c, civ3::imports::RaiseException), {rd32(c, code), 0, 1, c.esp + 4});
+	civ3::import_at(c, depth, civ3::imports::RaiseException, {rd32(c, code), 0, 1, c.esp + 4});
 	// What the handler left: the masks it disabled, the rounding and the
 	// precision.
 	for (const auto& [enable_bit, mask] : enable_masks)

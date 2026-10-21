@@ -113,7 +113,7 @@ CIV3_CDECL(__crtMessageBoxA) {
 	const civ3::Holding ebx(c, &rc::Cpu::ebx, 0), esi(c, &rc::Cpu::esi, c.esi), edi(c, &rc::Cpu::edi, c.edi);
 	if (!rd(c, civ3::globals::pfnMessageBoxA)) {
 		const uint32_t user32 = c.edi =
-			civ3::call_indirect_at(c, depth, rd(c, civ3::imports::LoadLibraryA), {civ3::globals::str_user32});
+			civ3::import_at(c, depth, civ3::imports::LoadLibraryA, {civ3::globals::str_user32});
 		if (!user32) return 0;
 		const uint32_t get_proc = c.esi = rd(c, civ3::imports::GetProcAddress);
 		const uint32_t message_box = civ3::call_indirect_at(c, depth, get_proc, {user32, civ3::globals::str_MessageBoxA});

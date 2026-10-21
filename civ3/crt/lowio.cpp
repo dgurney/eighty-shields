@@ -108,13 +108,6 @@ bool is_open(const rc::Cpu& c, uint32_t fh) {
 	return fh < rd32(c, civ3::globals::_nhandle) && Entry(c, fh).osfile() & fopen;
 }
 
-// The import `slot` called as the original's `call [slot]` at `depth` below
-// the entry esp.
-uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args = {},
-                   uint32_t ret = rc::return_to_host) {
-	return civ3::call_indirect_at(c, depth, rd32(c, slot), args, ret);
-}
-
 // errno through _errno and _doserrno through __doserrno, called at `depth`.
 void set_errno(rc::Cpu& c, uint32_t depth, uint32_t error, uint32_t ret = rc::return_to_host) {
 	wr32(c, civ3::call_at(c, depth, civ3__errno, {}, ret), error);
@@ -180,8 +173,8 @@ CIV3_CDECL(_close_lk) {
 	uint32_t error = 0;
 	if (close) {
 		const uint32_t handle = civ3::call_at(c, depth, civ3__get_osfhandle, {fh}, self + 0x38);
-		if (!import_at(c, depth, civ3::imports::CloseHandle, {handle}, self + 0x40))
-			error = import_at(c, depth, civ3::imports::GetLastError);
+		if (!civ3::import_at(c, depth, civ3::imports::CloseHandle, {handle}, self + 0x40))
+			error = civ3::import_at(c, depth, civ3::imports::GetLastError);
 	}
 	c.edi = error;
 	civ3::call_at(c, depth, civ3__free_osfhnd, {fh}, self + 0x56);
@@ -209,8 +202,9 @@ CIV3_CDECL(_lseek_lk) {
 		set_errno(c, depth, ebadf);
 		return failed;
 	}
-	const uint32_t pos = import_at(c, depth, civ3::imports::SetFilePointer, {handle, offset, 0, origin}, self + 0x30);
-	const uint32_t error = pos == failed ? import_at(c, depth, civ3::imports::GetLastError) : 0;
+	const uint32_t pos =
+	    civ3::import_at(c, depth, civ3::imports::SetFilePointer, {handle, offset, 0, origin}, self + 0x30);
+	const uint32_t error = pos == failed ? civ3::import_at(c, depth, civ3::imports::GetLastError) : 0;
 	if (error) {
 		civ3::call_at(c, depth, civ3__dosmaperr, {error}, self + 0x4b);
 		return failed;
@@ -265,8 +259,8 @@ CIV3_CDECL(_read_lk) {
 			wr8(c, entry.at(ioinfo_pipech), lf);
 		}
 	}
-	if (!import_at(c, depth, civ3::imports::ReadFile, {entry.handle(), to, count, done_at, 0}, self + 0x80)) {
-		const uint32_t error = import_at(c, depth, civ3::imports::GetLastError, {}, self + 0x8a);
+	if (!civ3::import_at(c, depth, civ3::imports::ReadFile, {entry.handle(), to, count, done_at, 0}, self + 0x80)) {
+		const uint32_t error = civ3::import_at(c, depth, civ3::imports::GetLastError, {}, self + 0x8a);
 		// The original compares it through esi, which `push 5; pop esi` sets
 		// and leaves the 5 on the stack.
 		civ3::leave(c, -0x20, error_access_denied);
@@ -314,9 +308,9 @@ CIV3_CDECL(_read_lk) {
 			// The CR ends what was read: one more byte says whether LF
 			// follows.
 			++src;
-			const bool read = import_at(c, depth, civ3::imports::ReadFile, {entry.handle(), peek_at, 1, done_at, 0},
+			const bool read = civ3::import_at(c, depth, civ3::imports::ReadFile, {entry.handle(), peek_at, 1, done_at, 0},
 			                            self + 0x150);
-			if ((!read && import_at(c, depth, civ3::imports::GetLastError, {}, self + 0x15a)) || !rd32(c, done_at)) {
+			if ((!read && civ3::import_at(c, depth, civ3::imports::GetLastError, {}, self + 0x15a)) || !rd32(c, done_at)) {
 				wr8(c, out++, cr);
 				continue;
 			}
@@ -388,8 +382,8 @@ CIV3_CDECL(_write_lk) {
 				if (static_cast<int32_t>(to - lfbuf) >= static_cast<int32_t>(lfbuf_size)) break;
 			}
 			const uint32_t chunk = to - lfbuf;
-			if (!import_at(c, depth, civ3::imports::WriteFile, {entry.handle(), lfbuf, chunk, done_at, 0})) {
-				error = import_at(c, depth, civ3::imports::GetLastError);
+			if (!civ3::import_at(c, depth, civ3::imports::WriteFile, {entry.handle(), lfbuf, chunk, done_at, 0})) {
+				error = civ3::import_at(c, depth, civ3::imports::GetLastError);
 				wr32(c, error_at, error);
 				break;
 			}
@@ -398,10 +392,10 @@ CIV3_CDECL(_write_lk) {
 			if (static_cast<int32_t>(done) < static_cast<int32_t>(chunk)) break;
 		} while (src - buf < count);
 	} else {
-		if (import_at(c, depth, civ3::imports::WriteFile, {entry.handle(), buf, count, done_at, 0}))
+		if (civ3::import_at(c, depth, civ3::imports::WriteFile, {entry.handle(), buf, count, done_at, 0}))
 			total = rd32(c, done_at);
 		else
-			error = import_at(c, depth, civ3::imports::GetLastError);
+			error = civ3::import_at(c, depth, civ3::imports::GetLastError);
 		wr32(c, error_at, error);
 	}
 
@@ -486,10 +480,10 @@ CIV3_CDECL(_chsize_lk) {
 		// _lseek_lk's arguments stay on the stack under _get_osfhandle's.
 		civ3::call_at(c, inner, civ3__lseek_lk, {fh, size, seek_set});
 		const uint32_t handle = civ3::call_at(c, inner + 12, civ3__get_osfhandle, {fh});
-		if (!import_at(c, inner, civ3::imports::SetEndOfFile, {handle})) {
+		if (!civ3::import_at(c, inner, civ3::imports::SetEndOfFile, {handle})) {
 			c.esi = r = failed;
 			set_errno(c, inner, eacces);
-			c.edi = import_at(c, inner, civ3::imports::GetLastError);
+			c.edi = civ3::import_at(c, inner, civ3::imports::GetLastError);
 			set_doserrno(c, inner, c.edi);
 		}
 	}

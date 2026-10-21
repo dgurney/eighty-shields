@@ -845,7 +845,7 @@ CIV3_THISCALL(flc_load, 1) {
 		return r;
 	};
 	if (!flc.file()) return Flc::not_loaded;
-	flc.file_size() = civ3::call_indirect_at(c, depth, rd32(c, civ3::imports::GetFileSize),
+	flc.file_size() = civ3::import_at(c, depth, civ3::imports::GetFileSize,
 	                                         {civ3::MappedFile(c, flc.file().get()).handle(), 0});
 	const uint32_t view = civ3::MappedFile(c, flc.file().get()).view().get();
 	flc.header().set(view);

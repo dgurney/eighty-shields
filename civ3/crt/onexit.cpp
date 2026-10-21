@@ -48,12 +48,6 @@ constexpr uint32_t f_flag = 0xc, f_in_use = 0x83, iob_entries = 20, stream_lock 
 
 uint32_t rd(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 
-// An import's call from `depth` bytes below the entry esp, through its IAT
-// slot.
-uint32_t call_import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
-	return civ3::call_indirect_at(c, depth, rd(c, slot), args);
-}
-
 // _fcloseall, which the function discovery does not take for a function of
 // its own: its one caller, __endstdio, jumps to it (a tail jump), so it is
 // that one's code. It runs with __endstdio's esp, its return address on
@@ -77,7 +71,7 @@ uint32_t fcloseall(rc::Cpu& c) {
 		}
 		if (i >= static_cast<int32_t>(iob_entries)) {
 			const civ3::Holding ebx(c, &rc::Cpu::ebx, closed);
-			call_import_at(c, 12, civ3::imports::DeleteCriticalSection,
+			civ3::import_at(c, 12, civ3::imports::DeleteCriticalSection,
 			               {rd(c, offset + rd(c, civ3::globals::__piob)) + stream_lock});
 			civ3::call_at(c, 12, civ3_free, {rd(c, offset + rd(c, civ3::globals::__piob))});
 			rc::wr32(c.mem, offset + rd(c, civ3::globals::__piob), 0);
@@ -177,8 +171,8 @@ CIV3_CDECL(doexit) {
 	civ3::call_at(c, 4, civ3__lockexit);
 	const civ3::Holding edi(c, &rc::Cpu::edi, 1);
 	if (rd(c, civ3::globals::_C_Exit_Done) == 1) {
-		const uint32_t process = call_import_at(c, 8, civ3::imports::GetCurrentProcess);
-		call_import_at(c, 4, civ3::imports::TerminateProcess, {process, code});
+		const uint32_t process = civ3::import_at(c, 8, civ3::imports::GetCurrentProcess);
+		civ3::import_at(c, 4, civ3::imports::TerminateProcess, {process, code});
 	}
 	rc::wr32(c.mem, civ3::globals::_C_Termination_Done, 1);
 	rc::wr8(c.mem, civ3::globals::_exitflag, static_cast<uint8_t>(retcaller));
@@ -203,7 +197,7 @@ CIV3_CDECL(doexit) {
 	}
 	if (retcaller) return civ3::call_at(c, 4, civ3__unlockexit);
 	rc::wr32(c.mem, civ3::globals::_C_Exit_Done, 1);
-	call_import_at(c, 4, civ3::imports::ExitProcess, {code});
+	civ3::import_at(c, 4, civ3::imports::ExitProcess, {code});
 	rc::trap(c, civ3::entries::doexit + 0xa3, "ExitProcess returned");
 }
 

@@ -87,10 +87,6 @@ uint32_t pioinfo_slot(uint32_t fh) {
 uint32_t rd(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 void wr(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 
-uint32_t call_import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args) {
-	return civ3::call_indirect_at(c, depth, rd(c, slot), args);
-}
-
 // errno for a failed search, from GetLastError's `error`, with _errno
 // called at `depth`: ENOENT for no match or no such path, ENOMEM, or
 // EINVAL. The original keeps ENOENT in esi (`push 2; pop esi`), which
@@ -288,9 +284,9 @@ CIV3_CDECL(_commit) {
 	uint32_t r = failed;
 	if (open()) {
 		const uint32_t handle = civ3::call_at(c, 0xc, civ3__get_osfhandle, {fh});
-		const uint32_t error = call_import_at(c, 0xc, civ3::imports::FlushFileBuffers, {handle})
+		const uint32_t error = civ3::import_at(c, 0xc, civ3::imports::FlushFileBuffers, {handle})
 		                           ? 0
-		                           : call_import_at(c, 0xc, civ3::imports::GetLastError, {});
+		                           : civ3::import_at(c, 0xc, civ3::imports::GetLastError, {});
 		if (error)
 			wr(c, civ3::call_at(c, 0xc, civ3___doserrno), error);
 		else
@@ -353,10 +349,10 @@ CIV3_CDECL(rename) { return win32_result(c, civ3::call_import(c, civ3::imports::
 // original's frame has it.
 CIV3_CDECL(_findfirst) {
 	const uint32_t data = c.esp - 4 - find_data_size;
-	const uint32_t handle = call_import_at(c, 0x14c, civ3::imports::FindFirstFileA, {A(0), data});
+	const uint32_t handle = civ3::import_at(c, 0x14c, civ3::imports::FindFirstFileA, {A(0), data});
 	// The callees save edi, which holds the search's handle.
 	const civ3::Holding edi(c, &rc::Cpu::edi, handle);
-	if (handle == failed) return find_error(c, 0x14c, call_import_at(c, 0x14c, civ3::imports::GetLastError, {}));
+	if (handle == failed) return find_error(c, 0x14c, civ3::import_at(c, 0x14c, civ3::imports::GetLastError, {}));
 	fill_finddata(c, 0x14c, A(1), data);
 	return handle;
 }
@@ -366,8 +362,8 @@ CIV3_CDECL(_findfirst) {
 // original's frame has it.
 CIV3_CDECL(_findnext) {
 	const uint32_t data = c.esp - 4 - find_data_size;
-	if (!call_import_at(c, 0x148, civ3::imports::FindNextFileA, {A(0), data}))
-		return find_error(c, 0x148, call_import_at(c, 0x148, civ3::imports::GetLastError, {}));
+	if (!civ3::import_at(c, 0x148, civ3::imports::FindNextFileA, {A(0), data}))
+		return find_error(c, 0x148, civ3::import_at(c, 0x148, civ3::imports::GetLastError, {}));
 	fill_finddata(c, 0x148, A(1), data);
 	return 0;
 }

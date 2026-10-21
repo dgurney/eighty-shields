@@ -87,10 +87,6 @@ uint32_t tzinfo(uint32_t field) { return civ3::globals::tzinfo + field; }
 uint32_t rd(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 void wr(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 
-uint32_t call_import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args) {
-	return civ3::call_indirect_at(c, depth, rd(c, slot), args);
-}
-
 uint32_t tz_name(const rc::Cpu& c, int i) {
 	return rc::rd32(c.mem, civ3::globals::_tzname + 4 * static_cast<uint32_t>(i));
 }
@@ -104,8 +100,8 @@ uint32_t tz_name(const rc::Cpu& c, int i) {
 CIV3_CDECL(__timet_from_ft) {
 	const uint32_t ft = A(0), local = c.esp - 0xc, st = c.esp - 0x1c;
 	if (!rd(c, ft) && !rd(c, ft + 4)) return 0xFFFFFFFFu;
-	if (!call_import_at(c, 0x1c, civ3::imports::FileTimeToLocalFileTime, {ft, local})) return 0xFFFFFFFFu;
-	if (!call_import_at(c, 0x1c, civ3::imports::FileTimeToSystemTime, {local, st})) return 0xFFFFFFFFu;
+	if (!civ3::import_at(c, 0x1c, civ3::imports::FileTimeToLocalFileTime, {ft, local})) return 0xFFFFFFFFu;
+	if (!civ3::import_at(c, 0x1c, civ3::imports::FileTimeToSystemTime, {local, st})) return 0xFFFFFFFFu;
 	const auto word = [&](uint32_t field) -> uint32_t { return rc::rd16(c.mem, st + field); };
 	return civ3::call_at(c, 0x1c, civ3___loctotime_t,
 	                     {word(st_year), word(st_month), word(st_day), word(st_hour), word(st_minute),
@@ -204,7 +200,7 @@ CIV3_CDECL(_tzset_lk) {
 
 	if (!tz) {
 		unlock(0x18);
-		if (call_import_at(c, 0x18, civ3::imports::GetTimeZoneInformation, {civ3::globals::tzinfo}) ==
+		if (civ3::import_at(c, 0x18, civ3::imports::GetTimeZoneInformation, {civ3::globals::tzinfo}) ==
 		    time_zone_id_invalid)
 			return time_zone_id_invalid;
 		const uint32_t standard_bias = rd(c, tzinfo(tz_standard_bias));
@@ -227,7 +223,7 @@ CIV3_CDECL(_tzset_lk) {
 		// the conversion fails or needs the default character.
 		for (int i = 0; i < 2; ++i) {
 			const uint32_t name = tzinfo(i ? tz_daylight_name : tz_standard_name);
-			const uint32_t ok = call_import_at(
+			const uint32_t ok = civ3::import_at(
 				c, 0x18, civ3::imports::WideCharToMultiByte,
 				{rd(c, civ3::globals::__lc_codepage), wc_flags, name, 0xFFFFFFFFu, tz_name(c, i), 0x3F, 0, used_default});
 			rc::wr8(c.mem, ok && !rd(c, used_default) ? tz_name(c, i) + 0x3F : tz_name(c, i), 0);
@@ -442,7 +438,7 @@ CIV3_CDECL(_getenv_lk) {
 // stays where the original's frame has it.
 CIV3_CDECL(clock) {
 	const uint32_t now = c.esp - 0xc; // low dword first
-	call_import_at(c, 0x10, civ3::imports::GetSystemTimeAsFileTime, {now});
+	civ3::import_at(c, 0x10, civ3::imports::GetSystemTimeAsFileTime, {now});
 	civ3::call_at(c, 0x10, civ3__allmul, {rd(c, now + 4), 0, 0, 1});
 	const uint64_t start = rd(c, civ3::globals::_start_time) | uint64_t{rd(c, civ3::globals::_start_time + 4)} << 32;
 	const uint64_t ticks = (uint64_t{c.edx} << 32 | c.eax) - start + rd(c, now);
@@ -459,8 +455,8 @@ CIV3_CDECL(clock) {
 CIV3_CDECL(time) {
 	const uint32_t timeptr = A(0);
 	const uint32_t local = c.esp - 0x14, utc = c.esp - 0x24, info = c.esp - 0xd0;
-	call_import_at(c, 0xd0, civ3::imports::GetLocalTime, {local});
-	call_import_at(c, 0xd0, civ3::imports::GetSystemTime, {utc});
+	civ3::import_at(c, 0xd0, civ3::imports::GetLocalTime, {local});
+	civ3::import_at(c, 0xd0, civ3::imports::GetSystemTime, {utc});
 	bool cached = true;
 	for (const uint32_t field : {st_minute, st_hour, st_day, st_month, st_year})
 		if (rc::rd16(c.mem, utc + field) != rc::rd16(c.mem, civ3::globals::gmt_cache + field)) {
@@ -469,7 +465,7 @@ CIV3_CDECL(time) {
 		}
 	uint32_t dstflag = rd(c, civ3::globals::dstflag_cache);
 	if (!cached) {
-		const uint32_t state = call_import_at(c, 0xd0, civ3::imports::GetTimeZoneInformation, {info});
+		const uint32_t state = civ3::import_at(c, 0xd0, civ3::imports::GetTimeZoneInformation, {info});
 		if (state == time_zone_id_invalid)
 			dstflag = 0xFFFFFFFFu;
 		else

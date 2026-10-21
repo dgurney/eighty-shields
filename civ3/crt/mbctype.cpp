@@ -74,10 +74,6 @@ void unlock_at(rc::Cpu& c, uint32_t depth) {
 	civ3::call_at(c, depth, civ3__unlock, {mb_cp_lock});
 }
 
-uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args) {
-	return civ3::call_indirect_at(c, depth, rd32(c, slot), args);
-}
-
 } // namespace
 
 // Whether the byte c is a lead byte of the code page: _ismbbtype(c, 0, _M1).
@@ -147,7 +143,7 @@ CIV3_CDECL(setSBUpLow) {
 	const uint32_t types = ebp - 0x514, upper = ebp - 0x314, lower = ebp - 0x214, chars = ebp - 0x114,
 	               info = ebp - 0x14;
 	constexpr uint32_t depth = 4 + 0x514 + 4;
-	if (import_at(c, depth, civ3::imports::GetCPInfo, {rd32(c, civ3::globals::__mbcodepage), info}) != 1) {
+	if (civ3::import_at(c, depth, civ3::imports::GetCPInfo, {rd32(c, civ3::globals::__mbcodepage), info}) != 1) {
 		for (uint32_t b = 0; b < bytes; ++b) {
 			if (b >= 'A' && b <= 'Z') {
 				set_flags(c, b, sbup);
@@ -231,7 +227,7 @@ CIV3_CDECL(_setmbcp) {
 				wr32(c, civ3::globals::__mbulinfo + k, rd32(c, entry + cpinfo_mbulinfo + k));
 			wr32(c, civ3::globals::__mblcid, lcid);
 			up_low();
-		} else if (import_at(c, depth, civ3::imports::GetCPInfo, {cp, info}) == 1) {
+		} else if (civ3::import_at(c, depth, civ3::imports::GetCPInfo, {cp, info}) == 1) {
 			wr32(c, civ3::globals::__mblcid, 0);
 			clear_mbctype(c);
 			wr32(c, civ3::globals::__mbcodepage, cp);
