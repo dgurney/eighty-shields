@@ -1515,6 +1515,21 @@ class Audit(unittest.TestCase):
                 prog.discover()
                 self.assertEqual(overwritten(prog, TEXT), whole)
 
+    def test_exposure(self):
+        from ..frame import Exposure
+        # TEXT: push ebx; mov esi, 1; push esi; call HELPER; pop esi; pop ebx;
+        # ret. HELPER: push edi; pop edi; ret. TEXT saves its caller's ebx at
+        # -4, but its esi only after writing it; HELPER saves the edi TEXT
+        # leaves alone.
+        code = {TEXT: b"\x53\xbe\x01\0\0\0\x56" + call(TEXT + 7, HELPER) + b"\x5e\x5b\xc3", HELPER: b"\x57\x5f\xc3"}
+        prog = Program(image(code), metadata())
+        prog.discover()
+        ebx, esi, edi = 1, 2, 4
+        self.assertEqual(Exposure(prog, {}).of(TEXT), ebx | edi)
+        # Hand-written: only what is saved in kept bytes counts.
+        self.assertEqual(Exposure(prog, {TEXT: {-4, -3, -2, -1}, HELPER: set()}).of(TEXT), ebx)
+        self.assertEqual(Exposure(prog, {TEXT: set(), HELPER: set()}).of(TEXT), 0)
+
     def test_arguments_end(self):
         from ..frame import arguments_end
         # mov [esp+8], eax; ret: the second argument, reused. push ebp; mov
