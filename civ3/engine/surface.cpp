@@ -434,13 +434,15 @@ CIV3_THISCALL(surface_init, 6) {
 	const Surface s(c, c.ecx);
 	const uint32_t width = A(0), height = A(1), bits = A(2), flags = A(3), kind = A(4);
 	// Later code reads the esi the original saves; it holds the surface in
-	// esi.
+	// esi, which its callees save.
 	civ3::leave(c, -4, c.esi);
 	const civ3::Holding esi(c, &rc::Cpu::esi, s.addr);
 	method_at(c, depth, civ3_surface_release, s.addr);
 	s.jgl_surface() = virtual_at(c, depth, rd32(c, civ3::globals::jgl), jgl_object::new_surface,
 	                             {s.addr, jgl_flags(s, flags)});
 	const uint32_t r = virtual_at(c, depth, s.jgl_surface(), jgl_surface::create, {width, height, bits, s.jgl_flags()});
+	// And the jgl surface's result in edi, from then on.
+	const civ3::Holding edi(c, &rc::Cpu::edi, r);
 	if (r) {
 		method_at(c, depth, civ3_surface_release, s.addr);
 		return r;
