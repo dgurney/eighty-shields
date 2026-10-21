@@ -1555,11 +1555,15 @@ void run_test(const Test& t, int max_print) {
 		}
 		Final l = run_lifted(t, s, fn);
 		// A stub of a function that ends the process (exit) reads kExit as
-		// its first instruction: both runs stop there with the registers
-		// and memory of the call, which are compared as a return's.
+		// its first instruction: both runs stop there with esp and memory
+		// of the call, which are compared as a return's. Nothing sees the
+		// other registers that the process ends with.
 		auto exits = [&] {
-			if (l.status == "fault" && u.status == "fault" && l.fault == kExit && u.fault == kExit)
+			if (l.status == "fault" && u.status == "fault" && l.fault == kExit && u.fault == kExit) {
 				l.status = u.status = "ok";
+				for (int r = 0; r < 8; ++r)
+					if (r != 4) l.regs[r] = u.regs[r];
+			}
 		};
 		exits();
 		// Unicorn's memory is needed only where diff compares it: when both

@@ -488,8 +488,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   error message), and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
-  stop there as those of a return, as do those of ExitProcess and of
-  TerminateProcess of the current process);
+  stop there as those of a return, but for the registers other than esp,
+  which nothing sees once the process ends, as do those of ExitProcess and
+  of TerminateProcess of the current process);
   hand-written code that calls one of those calls its stub. Those that are
   hand-written (`_amsg_exit`, the three that end the process and the
   allocator's, which the heap test runs) are copied for their own tests,
