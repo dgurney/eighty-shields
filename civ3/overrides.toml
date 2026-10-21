@@ -634,48 +634,46 @@ steam = 0x0066a0a0
 gog = 0x0064b9d0
 args = ["int64", "int64"]
 returns = "edx:eax"
-frame = true
-level = "faithful"
+keeps.registers = ["edx"]
+level = "readable"
 
 [_alldiv]
 steam = 0x00669ff0
 gog = 0x0064b920
 args = ["int64", "divisor64"]
 returns = "edx:eax"
-frame = true
-level = "faithful"
+keeps.registers = ["edx"]
+level = "readable"
 
 [_aulldiv]
 steam = 0x00670c70
 gog = 0x00652e70
 args = ["int64", "divisor64"]
 returns = "edx:eax"
-frame = true
-level = "faithful"
+keeps.registers = ["edx"]
+level = "readable"
 
 [_aullrem]
 steam = 0x00670ce0
 gog = 0x00652ee0
 args = ["int64", "divisor64"]
 returns = "edx:eax"
-frame = true
-level = "faithful"
+level = "readable"
 
 [_allshl]
 steam = 0x0066a790
 gog = 0x0064c0c0
 args = ["edx:eax=int64", "ecx=shift64"]
 returns = "edx:eax"
-frame = true
-level = "faithful"
+keeps.registers = ["edx"]
+level = "readable"
 
 [_aullshr]
 steam = 0x0066a770
 gog = 0x0064c0a0
 args = ["edx:eax=int64", "ecx=shift64"]
 returns = "edx:eax"
-frame = true
-level = "faithful"
+level = "readable"
 
 [srand]
 steam = 0x00668a0a

@@ -187,7 +187,9 @@ the return address down.
   leave ecx as `_aulldiv` does (below): the divisor's low dword where its
   high one is 0, else the high one times the first estimate of the
   quotient. `_allshl` and `_aullshr` leave cl & 31 in cl for counts from
-  32 to 63.
+  32 to 63. Later code reads none of this of the 64-bit helpers, only
+  their results (`tools/recomp/data/kept.json`), so the hand-written ones
+  leave nothing else.
 - `swap` pushes esi, and ebx when it swaps; it leaves its pointers past the
   elements in eax and ecx (the elements themselves if `a == b`) and the
   width less one in edx, with the first element's last byte in dl.
@@ -763,8 +765,9 @@ The time functions' frames depend on what `strncpy`, `strcmp` and
 `_aulldiv` leave on the stack and in ecx and edx, so those are now ports of
 the originals' loops that keep their frames too (`frame = true`): `strncpy`
 saves edi, esi and ebx; `strcmp` leaves the strings' positions in edx and
-ecx; `_aulldiv` saves ebx and esi and leaves the divisor's low dword or its
-estimate in ecx.
+ecx. `_aulldiv` saves ebx and esi and leaves the divisor's low dword or its
+estimate in ecx, but later code reads only its result, so the readable one
+leaves nothing else.
 
 ## Compiler helpers
 

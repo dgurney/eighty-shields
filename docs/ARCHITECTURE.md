@@ -363,7 +363,7 @@ difference can be bisected against. Every override is checked twice:
 
 The first overrides are the statically linked C runtime's string functions
 and 64-bit arithmetic helpers (`civ3/crt/`), on the host's C library but
-for `strlen`, `strncpy`, `strcmp`, `memchr`, `_allmul` and `_aulldiv` (below). They return what MSVC 6's return: comparisons give -1, 0 or 1, comparing bytes
+for `strlen`, `strncpy`, `strcmp` and `memchr` (below). They return what MSVC 6's return: comparisons give -1, 0 or 1, comparing bytes
 as unsigned, `strncpy` pads with NULs and copies forwards (for a destination
 below an overlapping source the bytes come out the same; one above it, where
 the original reads what it wrote, is beyond what they promise), and the
@@ -371,9 +371,10 @@ the original reads what it wrote, is beyond what they promise), and the
 (INT64_MIN / -1 is INT64_MIN, as in the original) and trap on a zero
 divisor. The originals read a dword at a time past a terminator but never
 across a page, and so does the host's C library. These leaf functions call
-nothing, but they keep the originals' frames: the registers they push,
-the operands `_alldiv` negates in its argument slots (which its `ret 16`
-pops), and the scratch registers their loops leave, which follow from the
+nothing. Of the 64-bit helpers later code reads only the results
+(`tools/recomp/data/kept.json`), so they leave nothing else; the string
+functions keep the originals' frames: the registers they push and the
+scratch registers their loops leave, which follow from the
 result where the host's functions do the work, and otherwise from the
 originals' loops, which the code then follows (`memchr`, `docs/re/crt.md`,
 "Frames and registers").
@@ -392,7 +393,7 @@ recompiled code's. The command line and environment (`_setargv`,
 `_setenvp`, `_wincmdln`, `__crtGetEnvironmentStringsA`,
 `civ3/crt/cmdline.cpp`) allocate their copies in the guest heap in the
 original's order. `strlen` (which runs the original's dword loop),
-`strncpy`, `strcmp`, `_allmul`, `_aulldiv` and `memset` leave ecx, edx and
+`strncpy`, `strcmp` and `memset` leave ecx, edx and
 their frames as the originals do, for the hand-written functions that call
 them (`memset` the edi it pushes, for the FLC decoder below).
 
