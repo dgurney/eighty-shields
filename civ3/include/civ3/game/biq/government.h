@@ -1,7 +1,9 @@
 // A scenario's GOVT record, a government (docs/re/bic.md, "BLDG, TECH,
 // GOVT, RACE and CTZN"): a class with a vtable, laid out flat, whose fields
-// from 0x08 on are as in the BIQ file but for the relations, which it keeps
-// in an array of its own. The same in both releases; its functions are in
+// from 0x08 on are the BIQ record's, not all in the file's order (the
+// reader reads xenophobic and force_resettlement last, and relation_count
+// before the relations), with the relations in an array of their own. The
+// same in both releases; its functions are in
 // civ3/game/biq/government.cpp.
 #pragma once
 

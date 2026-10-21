@@ -36,7 +36,9 @@ constexpr uint32_t record_size = sizeof(Terrain::Layout);
 constexpr uint32_t name_size = sizeof(Terrain::Layout::name);
 
 // The bytes of `count` bits, as the original rounds them (`sar`).
-uint32_t bit_bytes(int32_t count) { return static_cast<uint32_t>((count + 7) >> 3); }
+uint32_t bit_bytes(int32_t count) {
+	return static_cast<uint32_t>(static_cast<int32_t>(static_cast<uint32_t>(count) + 7) >> 3);
+}
 
 // The new bits zeroed as the original's `rep stosd` and `rep stosb` zero
 // them; returns where they leave edi, their end.
@@ -217,13 +219,13 @@ CIV3_THISCALL(terrain_read, 1) {
 	// The argument's slot, where the original keeps the count of resources
 	// and reads the dword the record has before its flags.
 	const uint32_t slot = c.esp + 4;
-	const civ3::biq::RecordReader in(c, depth, stream, t.unread().addr);
+	civ3::biq::RecordReader in(c, depth, stream, t.unread().addr);
 	const Holding ebx(c, &Cpu::ebx, stream), ebp(c, &Cpu::ebp, t.addr), esi(c, &Cpu::esi, t.unread().addr),
 		edi(c, &Cpu::edi, c.edi);
-	in.length();
-	if (in.fits(4)) {
+	in.read_length();
+	if (in.left() >= 4) {
 		c.edi = t.resource_count().addr;
-		in.read(t.resource_count().addr, 4);
+		in.field(t.resource_count().addr, 4);
 		const int32_t count = t.resource_count();
 		rc::wr32(c.mem, slot, static_cast<uint32_t>(count));
 		free_bits(c, depth, t);
@@ -237,17 +239,17 @@ CIV3_THISCALL(terrain_read, 1) {
 		}
 	}
 	if (t.resource_count() && t.resource_bits())
-		in.read(t.resource_bits().get(), bit_bytes(t.resource_count()));
-	if (in.read(t.name().addr, name_size)) in.read(t.civilopedia_entry().addr, name_size);
-	in.run({{t.irrigation_bonus().addr, 4},
+		in.field(t.resource_bits().get(), bit_bytes(t.resource_count()));
+	if (in.field(t.name().addr, name_size)) in.field(t.civilopedia_entry().addr, name_size);
+	in.group({{t.irrigation_bonus().addr, 4},
 	        {t.mining_bonus().addr, 4},
 	        {t.road_bonus().addr, 4},
 	        {t.defence_bonus().addr, 4},
 	        {t.movement_cost().addr, 4}});
 	// The yields as one read.
-	in.read(t.food().addr, 0xc);
-	in.run({{t.worker_job().addr, 4}, {t.pollution_effect().addr, 4}});
-	in.run({{t.allow_cities().addr, 1},
+	in.field(t.food().addr, 0xc);
+	in.group({{t.worker_job().addr, 4}, {t.pollution_effect().addr, 4}});
+	in.group({{t.allow_cities().addr, 1},
 	        {t.allow_colonies().addr, 1},
 	        {t.impassable().addr, 1},
 	        {t.impassable_by_wheeled().addr, 1},
@@ -255,9 +257,9 @@ CIV3_THISCALL(terrain_read, 1) {
 	        {t.allow_forts().addr, 1},
 	        {t.allow_outposts().addr, 1},
 	        {t.allow_radar_towers().addr, 1}});
-	if (!in.read(t.unknown_80().addr, 4)) t.unknown_80() = 0;
-	in.read(t.landmark_enabled().addr, 1);
-	in.run({{t.landmark_food().addr, 4},
+	if (!in.field(t.unknown_80().addr, 4)) t.unknown_80() = 0;
+	in.field(t.landmark_enabled().addr, 1);
+	in.group({{t.landmark_food().addr, 4},
 	        {t.landmark_shields().addr, 4},
 	        {t.landmark_commerce().addr, 4},
 	        {t.landmark_irrigation_bonus().addr, 4},
@@ -265,22 +267,22 @@ CIV3_THISCALL(terrain_read, 1) {
 	        {t.landmark_road_bonus().addr, 4},
 	        {t.landmark_movement_cost().addr, 4},
 	        {t.landmark_defence_bonus().addr, 4}});
-	if (in.read(t.landmark_name().addr, name_size)) in.read(t.landmark_civilopedia_entry().addr, name_size);
+	if (in.field(t.landmark_name().addr, name_size)) in.field(t.landmark_civilopedia_entry().addr, name_size);
 	// A dword that nothing keeps, then the flags.
-	if (!in.run({{slot, 4}, {t.flags().addr, 4}})) {
+	if (!in.group({{slot, 4}, {t.flags().addr, 4}})) {
 		uint32_t flags = t.flags();
 		flags = t.impassable() ? flags | Terrain::impassable_flag : flags & ~Terrain::impassable_flag;
 		flags = t.impassable_by_wheeled() ? flags | Terrain::impassable_by_wheeled_flag
 		                                  : flags & ~Terrain::impassable_by_wheeled_flag;
 		t.flags() = flags & ~(Terrain::causes_disease | Terrain::disease_cured);
 	}
-	if (in.fits(4)) {
+	if (in.left() >= 4) {
 		c.ebp = t.disease_strength().addr;
-		in.read(t.disease_strength().addr, 4);
+		in.field(t.disease_strength().addr, 4);
 	} else {
 		t.disease_strength() = Terrain::default_disease_strength;
 	}
-	return in.skip();
+	return in.finish();
 }
 
 // resize(count), the scenario's (records.h); the TERR section's reader
@@ -342,8 +344,9 @@ CIV3_THISCALL(terrains_read, 1) {
 		eax = static_cast<uint32_t>(count);
 	}
 	// The version, as a float in the stream's argument slot.
-	const civ3::biq::Version version(c, s, c.esp + 4, true);
-	if (version.at_most_unrounded(eax, 12.03f)) {
+	civ3::biq::Version version(c, s);
+	version.keep(c.esp + 4);
+	if (version.unrounded_at_most(eax, 12.03f)) {
 		const auto disease = [&](uint32_t index, bool cured) {
 			civ3::method_at(c, depth, civ3_terrain_set_causes_disease, terrain(index).addr, {1});
 			civ3::method_at(c, depth, civ3_terrain_set_disease_strength, terrain(index).addr,

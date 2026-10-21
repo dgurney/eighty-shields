@@ -12,12 +12,12 @@
 // box of its key. Their calls and those of the resize functions and readers
 // are at the originals' depths with the registers the originals hold there.
 //
-// The version is computed on the x87 as the originals do, `fild` of the
-// minor version (as a qword: it is unsigned), `fmul` by 0.01f and `fiadd` of
-// the major, and compared with each threshold by `fcomp`; some keep it as a
-// float first (`fst`) and compare that after their first comparison. Their
-// result is what `fnstsw ax` and the fix-ups leave in eax.
+// The version is computed on the x87 as the originals do (version.h) and
+// compared with each threshold; some keep it as a float first (`fst`) and
+// compare that after their first comparison. Their result is what `fnstsw
+// ax` and the fix-ups leave in eax.
 
+#include "version.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 
@@ -66,30 +66,6 @@ void count_error(Cpu& c, uint32_t depth, const Scenario& s, uint32_t expected, u
 	civ3::call_at(c, depth, civ3_text_param_int, {0, expected});
 	civ3::call_at(c, depth + 8, civ3_text_param_string, {0, s.load_path().addr, 0xFFFFFFFFu, 0xFFFFFFFFu});
 	civ3::call_at(c, depth + 0x18, civ3_error_message, {key, 1});
-}
-
-// The version on the x87 stack: the original's `fild`, `fmul` and `fiadd`.
-void load_version(Cpu& c, const Scenario& s) {
-	rc::fpush(c, static_cast<double>(static_cast<uint32_t>(s.version().minor())));
-	rc::farith(c, 0, static_cast<double>(0.01f), '*', false);
-	rc::farith(c, 0, static_cast<double>(static_cast<int32_t>(s.version().major())), '+', false);
-}
-
-// `fcomp` of ST(0) with `threshold`, `fnstsw ax` into `eax`, and whether the
-// original takes it as below: Steam's `test ah, 1; je` (C0), GOG's
-// `test ah, 5; jp` (C0 but not C2).
-bool below(Cpu& c, float threshold, uint32_t& eax) {
-	rc::fcom(c, FST(0), static_cast<double>(threshold));
-	rc::fpop(c);
-	eax = (eax & 0xFFFF0000u) | rc::fsw(c);
-	const uint32_t ah = eax >> 8 & 0xff;
-	return civ3::release_is_gog ? (ah & 5) == 1 || (ah & 5) == 4 : (ah & 1) != 0;
-}
-
-// The same for a version kept as a float, which the original loads again.
-bool below(Cpu& c, uint32_t kept, float threshold, uint32_t& eax) {
-	rc::fpush(c, rc::ldf32(c.mem, kept));
-	return below(c, threshold, eax);
 }
 
 // OutputDebugStringA of the message that a fix-up starts with.
@@ -145,13 +121,12 @@ CIV3_THISCALL(scenario_read_difficulties, 1) {
 		wr32(c, s.difficulties().get() + record * civ3::elem_size<biq::Difficulty> + field, v);
 	};
 	uint32_t eax = 0;
-	load_version(c, s);
-	// fst: the version as a float, in the original's argument slot.
-	const uint32_t kept = c.esp + 4;
-	rc::wrf32(c.mem, kept, static_cast<float>(FST(0)));
+	// The version as a float too, in the original's argument slot.
+	biq::Version version(c, s);
+	version.keep(c.esp + 4);
 	c.ebx = rd32(c, civ3::imports::OutputDebugStringA);
 	c.ebp = 100;
-	if (below(c, 2.06f, eax)) {
+	if (version.unrounded_below(eax, 2.06f)) {
 		debug_message(c, depth, civ3::globals::str_diff_2_06);
 		uint32_t pushed = 0;
 		for (const Clamped& k : clamped_2_06) {
@@ -170,13 +145,13 @@ CIV3_THISCALL(scenario_read_difficulties, 1) {
 		for (uint32_t k = 0; k < 6; ++k) wr32(c, level(k) + 0x68, static_cast<uint32_t>(cost[k]));
 		eax = s.difficulties().get();
 	}
-	if (below(c, kept, 2.07f, eax)) {
+	if (version.below(eax, 2.07f)) {
 		debug_message(c, depth, civ3::globals::str_diff_2_07);
 		constexpr int32_t optimal[6] = {100, 94, 88, 81, 75, 69};
 		for (uint32_t k = 0; k < 6; ++k) wr32(c, level(k) + 0x6c, static_cast<uint32_t>(optimal[k]));
 		eax = s.difficulties().get();
 	}
-	if (below(c, kept, 3.06f, eax)) {
+	if (version.below(eax, 3.06f)) {
 		debug_message(c, depth, civ3::globals::str_diff_3_06);
 		for (uint32_t k = 0; k < 6; ++k) wr32(c, level(k) + 0x70, 110 + 10 * k);
 		eax = s.difficulties().get();
@@ -207,8 +182,7 @@ CIV3_THISCALL(scenario_read_espionage, 1) {
 		}
 	}
 	uint32_t eax = 0;
-	load_version(c, s);
-	if (below(c, 2.10f, eax)) {
+	if (biq::Version(c, s).unrounded_below(eax, 2.10f)) {
 		debug_message(c, depth, civ3::globals::str_espn_2_10);
 		constexpr int32_t costs[9] = {20, 10, 10, 1, 60, 10, 100, 10, 80};
 		for (uint32_t k = 0; k < 9; ++k)
@@ -266,11 +240,10 @@ CIV3_THISCALL(scenario_read_rules, 1) {
 	civ3::method_at(c, depth, civ3_biq_rules_reset, r.addr);
 	civ3::method_at(c, depth, civ3_biq_rules_read, r.addr, {f});
 	uint32_t eax = 0;
-	load_version(c, s);
-	const uint32_t kept = c.esp + 4;
-	rc::wrf32(c.mem, kept, static_cast<float>(FST(0)));
+	biq::Version version(c, s);
+	version.keep(c.esp + 4);
 	c.edi = rd32(c, civ3::imports::OutputDebugStringA);
-	if (below(c, 2.09f, eax)) {
+	if (version.unrounded_below(eax, 2.09f)) {
 		eax = debug_message(c, depth, civ3::globals::str_rule_2_09);
 		r.future_tech_cost() = 400;
 		r.min_research_turns() = 4;
@@ -278,7 +251,7 @@ CIV3_THISCALL(scenario_read_rules, 1) {
 		r.golden_age_turns() = 20;
 		r.border_factor() = 10;
 	}
-	if (below(c, kept, 12.05f, eax)) {
+	if (version.below(eax, 12.05f)) {
 		eax = debug_message(c, depth, civ3::globals::str_rule_12_05);
 		r.upgrade_cost() = 4;
 	}
@@ -353,8 +326,7 @@ CIV3_THISCALL(scenario_read_worker_jobs, 1) {
 		c.ebp = static_cast<uint32_t>(i) + 1;
 		c.edi = static_cast<uint32_t>(i + 1) * civ3::elem_size<biq::WorkerJob>;
 	}
-	load_version(c, s);
-	if (below(c, 11.15f, eax)) {
+	if (biq::Version(c, s).unrounded_below(eax, 11.15f)) {
 		eax = debug_message(c, depth, civ3::globals::str_tfrm_11_15);
 		if (count == static_cast<uint32_t>(biq::WorkerJob::count_before_11_15)) {
 			add_job(c, s, biq::WorkerJob::airfield, civ3::globals::str_tfrm_airfield, 58);
@@ -384,8 +356,7 @@ CIV3_THISCALL(scenario_read_units, 1) {
 		c.edi = static_cast<uint32_t>(i) + 1;
 	}
 	uint32_t eax = 0;
-	load_version(c, s);
-	if (below(c, 11.07f, eax)) {
+	if (biq::Version(c, s).unrounded_below(eax, 11.07f)) {
 		debug_message(c, depth, civ3::globals::str_unit_11_07);
 		eax = static_cast<uint32_t>(s.unit_count().get());
 		for (int32_t i = 0; i < s.unit_count(); ++i) {

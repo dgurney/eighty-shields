@@ -85,17 +85,17 @@ CIV3_THISCALL(resources_resize, 1) {
 // fseek's result.
 CIV3_THISCALL(resource_read, 1) {
 	const Resource r(c, c.ecx);
-	const civ3::biq::RecordReader in(c, 8, A(0), r.unread().addr);
-	const Holding esi(c, &Cpu::esi, r.addr), edi(c, &Cpu::edi, in.stream());
-	in.length();
-	in.read(r.name().addr, sizeof(Resource::Layout::name));
-	in.read(r.civilopedia_entry().addr, sizeof(Resource::Layout::civilopedia_entry));
-	in.run({{r.type().addr, 4},
+	civ3::biq::RecordReader in(c, 8, A(0), r.unread().addr);
+	const Holding esi(c, &Cpu::esi, r.addr), edi(c, &Cpu::edi, in.file());
+	in.read_length();
+	in.field(r.name().addr, sizeof(Resource::Layout::name));
+	in.field(r.civilopedia_entry().addr, sizeof(Resource::Layout::civilopedia_entry));
+	in.group({{r.type().addr, 4},
 	        {r.appearance_ratio().addr, 4},
 	        {r.disappearance_probability().addr, 4},
 	        {r.icon().addr, 4},
 	        {r.required_tech().addr, 4}});
 	// The yields as one read.
-	in.read(r.food().addr, 0xc);
-	return in.skip();
+	in.field(r.food().addr, 0xc);
+	return in.finish();
 }

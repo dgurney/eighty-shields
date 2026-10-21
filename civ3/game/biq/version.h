@@ -1,10 +1,10 @@
 // The scenario's version as the section readers compare it (docs/re/bic.md,
-// "PRTO, TERR and GOOD"): `major + minor * 0.01f` on the x87, stored as a
-// float, which they load and compare with float constants, one test per
-// older version they set up records for. The code goes through the x87
-// model as the original's instructions do, so that its registers and status
-// word end as the original's; the releases test the status word in other
-// ways, which differ only for a NaN.
+// "The readers"): `major + minor * 0.01f` on the x87, which they compare
+// with float constants, one test per older version they set up records
+// for, unrounded or after storing it as a float. The code goes
+// through the x87 model as the original's instructions do, so that its
+// registers and status word end as the original's; the releases test the
+// status word in other ways, which differ only for a NaN.
 #pragma once
 
 #include "civ3/game/scenario.h"
@@ -15,15 +15,29 @@ namespace civ3::biq {
 class Version {
 public:
 	// `fild qword` of the minor version (as an unsigned dword), `fmul` by
-	// 0.01f, `fiadd` of the major (signed), and `fstp` of the float to
-	// `slot`; with `keep`, `fst`, which leaves the unrounded sum on the
-	// stack for at_most.
-	Version(rc::Cpu& c, const Scenario& s, uint32_t slot, bool keep = false) : c_(c), slot_(slot) {
+	// 0.01f and `fiadd` of the major (signed): the version on the x87 stack.
+	Version(rc::Cpu& c, const Scenario& s) : c_(c) {
 		rc::fpush(c, static_cast<double>(static_cast<int64_t>(s.version().minor().get())));
 		rc::farith(c, 0, static_cast<double>(0.01f), '*', false);
 		rc::farith(c, 0, static_cast<double>(static_cast<int32_t>(s.version().major().get())), '+', false);
+	}
+
+	// The version a caller computed, as a float at `slot` (GAME's reader's
+	// argument).
+	Version(rc::Cpu& c, uint32_t slot) : c_(c), slot_(slot) {}
+
+	// `fst` to `slot`: the float that `below` and `at_most` load, with the
+	// unrounded version left on the stack.
+	void keep(uint32_t slot) {
+		rc::Cpu& c = c_;
+		slot_ = slot;
 		rc::wrf32(c.mem, slot, static_cast<float>(FST(0)));
-		if (!keep) rc::fpop(c);
+	}
+
+	// `fstp` to `slot`.
+	void store(uint32_t slot) {
+		keep(slot);
+		rc::fpop(c_);
 	}
 
 	// The float's bits, as the readers pass them on.
@@ -34,14 +48,23 @@ public:
 	// as Steam's `test ah, 1; je` and GOG's `test ah, 5; jp` read it.
 	bool below(uint32_t& eax, float limit) const {
 		rc::fpush(c_, rc::ldf32(c_.mem, slot_));
+		return unrounded_below(eax, limit);
+	}
+
+	// The same with `test ah, 0x41` and Steam's `je` or GOG's `jp`: whether
+	// the version is at most `limit`.
+	bool at_most(uint32_t& eax, float limit) const {
+		rc::fpush(c_, rc::ldf32(c_.mem, slot_));
+		return unrounded_at_most(eax, limit);
+	}
+
+	// The tests of the unrounded version on the stack, which their `fcomp`
+	// pops.
+	bool unrounded_below(uint32_t& eax, float limit) const {
 		const uint8_t ah = compare(eax, limit);
 		return release_is_gog ? ((ah & c0) != 0) != ((ah & c2) != 0) : (ah & c0) != 0;
 	}
-
-	// `fcomp` of the unrounded sum that `keep` left with `limit`: whether
-	// the version is at most it, as `test ah, 0x41` and Steam's `je` or
-	// GOG's `jp` read it.
-	bool at_most_unrounded(uint32_t& eax, float limit) const {
+	bool unrounded_at_most(uint32_t& eax, float limit) const {
 		const uint8_t ah = compare(eax, limit);
 		return release_is_gog ? ((ah & c0) != 0) != ((ah & c3) != 0) : (ah & (c0 | c3)) != 0;
 	}
@@ -60,7 +83,7 @@ private:
 	}
 
 	rc::Cpu& c_;
-	uint32_t slot_;
+	uint32_t slot_ = 0;
 };
 
 } // namespace civ3::biq

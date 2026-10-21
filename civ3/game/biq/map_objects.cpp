@@ -5,10 +5,10 @@
 // scheduling.
 //
 // They call at the originals' depths with the registers that their callees
-// save there as the originals hold them: GOG's strncpy keeps the ebx it
-// saves (tools/recomp/data/kept.json). The readers (civ3/game/biq/reader.h)
-// keep what is left of the length in their argument's slot, which the
-// length is read into.
+// save there as the originals hold them: GOG's strncpy keeps the ebx it saves
+// (tools/recomp/data/kept.json). The readers
+// (civ3/include/civ3/game/biq/reader.h) keep what is left of the length in
+// their argument's slot, which the length is read into.
 
 #include "civ3/game/biq/map_objects.h"
 #include "civ3/game/biq/reader.h"

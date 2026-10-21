@@ -6,7 +6,7 @@
 // is the same in both releases but for the base constructor's scheduling.
 
 #include "civ3/game/scenario.h"
-#include "reader.h"
+#include "records.h"
 
 CIV3_HAND_WRITTEN(biq_civilization_base_construct);
 CIV3_HAND_WRITTEN(biq_civilization_construct);
@@ -77,7 +77,7 @@ uint32_t set_list(Cpu& c, const List& l) {
 // The reader's list: its count, the old list freed and a new one allocated
 // for it, as the setter's inline copy does, with ebp at the count. The count
 // is kept at `kept` too, where the original keeps it.
-void read_list_count(Cpu& c, const civ3::biq::FieldReader& r, uint32_t self, const List& l, uint32_t kept) {
+void read_list_count(Cpu& c, civ3::biq::RecordReader& r, uint32_t self, const List& l, uint32_t kept) {
 	c.ebp = self + l.count;
 	r.read(c.ebp, 4);
 	const uint32_t count = rd(c, self, l.count);
@@ -93,7 +93,7 @@ void read_list_count(Cpu& c, const civ3::biq::FieldReader& r, uint32_t self, con
 }
 
 // The list's names, if they are allocated and all fit.
-void read_list(const civ3::biq::FieldReader& r, const Cpu& c, uint32_t self, const List& l) {
+void read_list(civ3::biq::RecordReader& r, const Cpu& c, uint32_t self, const List& l) {
 	const uint32_t count = rd(c, self, l.count), names = rd(c, self, l.names), bytes = count * l.name_size;
 	if (count && names && r.left() >= bytes) r.read(names, bytes);
 }
@@ -230,8 +230,8 @@ CIV3_THISCALL(biq_civilization_read, 1) {
 	const uint32_t file = A(0), arg = c.esp + 4, local = c.esp - 4;
 	const Holding ebx(c, &Cpu::ebx, file), edi(c, &Cpu::edi, r.addr), esi(c, &Cpu::esi, r.unread().addr),
 		ebp(c, &Cpu::ebp, c.ebp);
-	const civ3::biq::FieldReader f(c, 0x14, file, r.unread().addr);
-	f.length();
+	civ3::biq::RecordReader f(c, 0x14, file, r.unread().addr);
+	f.read_length();
 	// The original keeps the lists' counts in its argument's slot, and the
 	// last's in the slot its `push ecx` reserves.
 	if (f.left() >= 4) read_list_count(c, f, r.addr, city_names, arg);
@@ -273,7 +273,7 @@ CIV3_THISCALL(biq_civilization_read, 1) {
 		}
 		r.format() = Civilization::current_format;
 	}
-	return f.skip();
+	return f.finish();
 }
 
 // assign(src): src's fields, its texts through its name getters (virtual), its
@@ -350,8 +350,6 @@ CIV3_THISCALL(biq_civilization_assign, 1) {
 	r.flavours() = src.flavours().get();
 	r.format() = src.format().get();
 	r.diplomacy_text() = src.diplomacy_text().get();
-	c.ecx = static_cast<uint32_t>(src.format().get());
-	c.edx = static_cast<uint32_t>(src.diplomacy_text().get());
 	return r.addr;
 }
 
@@ -360,42 +358,11 @@ CIV3_THISCALL(biq_civilization_assign, 1) {
 // allocation fails. The count is stored anyway. Returns what the original's
 // path leaves in eax.
 CIV3_THISCALL(scenario_resize_civilizations, 1) {
-	constexpr uint32_t depth = 0x18;
 	const Scenario s(c, c.ecx);
-	const int32_t count = static_cast<int32_t>(A(0));
-	const civ3::Registration registration(c, c.esp - 0xc, civ3::entries::scenario_resize_civilizations_unwind);
-	const Holding ebx(c, &Cpu::ebx, s.addr), edi(c, &Cpu::edi, 0), esi(c, &Cpu::esi, c.esi);
-	uint32_t result = s.civilizations().get();
-	if (const uint32_t array = result) {
-		c.esi = array - 4;
-		civ3::call_at(c, depth, civ3_eh_vector_destructor_iterator,
-		              {array, record_size, rc::rd32(c.mem, array - 4), civ3::entries::biq_civilization_destruct});
-		result = civ3::call_at(c, depth, civ3_operator_delete, {array - 4});
-	}
-	c.esi = static_cast<uint32_t>(count);
-	s.civilizations() = nullptr;
-	if (count > 0) {
-		const uint32_t n = static_cast<uint32_t>(count);
-		const uint32_t block = civ3::call_at(c, depth, civ3_operator_new, {n * record_size + 4});
-		// The original keeps the block in its argument's slot, for its unwind.
-		rc::wr32(c.mem, c.esp + 4, block);
-		registration.state(0);
-		result = block;
-		uint32_t array = 0;
-		if (block) {
-			rc::wr32(c.mem, block, n);
-			array = block + 4;
-			c.edi = array;
-			result = civ3::call_at(c, depth, civ3_eh_vector_constructor_iterator,
-			                       {array, record_size, n, civ3::entries::biq_civilization_construct,
-			                        civ3::entries::biq_civilization_destruct});
-		}
-		s.civilizations().set(array);
-	}
-	s.civilization_count() = count;
-	// What the original's unlinking of its registration leaves in ecx.
-	c.ecx = rc::rd32(c.mem, c.esp - 0xc);
-	return result;
+	return civ3::biq::resize_array(c, s.addr, s.civilizations().addr, s.civilization_count().addr,
+	                               static_cast<int32_t>(A(0)), record_size, civ3::entries::biq_civilization_construct,
+	                               civ3::entries::biq_civilization_destruct,
+	                               civ3::entries::scenario_resize_civilizations_unwind);
 }
 
 // The section's reader(file): a local record of the base class, the tag and

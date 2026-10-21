@@ -8,7 +8,8 @@
 // there, which their callees save.
 
 #include "civ3/game/scenario.h"
-#include "reader.h"
+#include "records.h"
+#include "version.h"
 
 CIV3_HAND_WRITTEN(biq_building_init);
 CIV3_HAND_WRITTEN(biq_building_read);
@@ -37,15 +38,6 @@ constexpr bool pops_after[15] = {false, false, false, true, false, false, false,
 // The scenario versions (major + minor / 100) before which the section's
 // reader converts what a version added or removed.
 constexpr float added_in = 2.08f, removed_in = 11.18f;
-
-// Whether the x87's last compare found the version below the bound, as the
-// original tests the status word: Steam's `test ah, 1` takes a NaN as below,
-// GOG's `test ah, 5; jp` as not.
-bool below(const Cpu& c) {
-	const uint32_t conditions = c.fpu.sw >> 8 & 5;
-	if constexpr (civ3::release_is_gog) return conditions == 1 || conditions == 4;
-	return conditions & 1;
-}
 
 } // namespace
 
@@ -108,8 +100,8 @@ CIV3_THISCALL(biq_building_read, 1) {
 	const Building b(c, c.ecx);
 	const uint32_t file = A(0);
 	const Holding esi(c, &Cpu::esi, b.addr), edi(c, &Cpu::edi, file), ebx(c, &Cpu::ebx, c.ebx);
-	const civ3::biq::FieldReader r(c, 0xc, file, b.unread().addr);
-	r.length();
+	civ3::biq::RecordReader r(c, 0xc, file, b.unread().addr);
+	r.read_length();
 	r.field(b.description().addr, 0x40);
 	r.field(b.name().addr, 0x20) && r.field(b.civilopedia().addr, 0x20);
 	for (uint32_t at = b.doubles_happiness_of().addr; at <= b.obsolete_by().addr; at += 4)
@@ -142,7 +134,7 @@ CIV3_THISCALL(biq_building_read, 1) {
 		b.small_wonder_flags() = small & ~0x200u;
 	}
 	b.format() = Building::current_format;
-	return r.skip();
+	return r.finish();
 }
 
 // resize(count): the array freed and a new one of `count` records, each
@@ -151,33 +143,9 @@ CIV3_THISCALL(biq_building_read, 1) {
 // original's path leaves in eax.
 CIV3_THISCALL(scenario_resize_buildings, 1) {
 	const Scenario s(c, c.ecx);
-	const int32_t count = static_cast<int32_t>(A(0));
-	const civ3::Registration registration(c, c.esp - 0xc, civ3::entries::scenario_resize_buildings_unwind);
-	const Holding ebp(c, &Cpu::ebp, s.addr), esi(c, &Cpu::esi, 0);
-	uint32_t result = s.buildings().get();
-	if (result) result = civ3::call_at(c, 0x1c, civ3_operator_delete, {result});
-	s.buildings() = nullptr;
-	const Holding edi(c, &Cpu::edi, static_cast<uint32_t>(count));
-	if (count > 0) {
-		const uint32_t block = civ3::call_at(c, 0x20, civ3_operator_new, {static_cast<uint32_t>(count) * 0x110});
-		// The original keeps the block in its argument's slot, for its unwind.
-		rc::wr32(c.mem, c.esp + 4, block);
-		registration.state(0);
-		result = block;
-		if (block) {
-			const Holding ebx(c, &Cpu::ebx, block);
-			for (int32_t k = 0; k < count; ++k) {
-				c.esi = block + static_cast<uint32_t>(k) * 0x110;
-				c.ebp = static_cast<uint32_t>(count - k);
-				result = civ3::method_at(c, 0x20, civ3_biq_building_init, c.esi);
-			}
-		}
-		s.buildings().set(block);
-	}
-	s.building_count() = count;
-	// What the original's unlinking of its registration leaves in ecx.
-	c.ecx = rc::rd32(c.mem, c.esp - 0xc);
-	return result;
+	return civ3::biq::resize_records(c, s.addr, s.buildings().addr, s.building_count().addr, static_cast<int32_t>(A(0)),
+	                                 civ3::elem_size<Building>, civ3_biq_building_init,
+	                                 civ3::entries::scenario_resize_buildings_unwind);
 }
 
 // The section's reader(file): the tag and count, the array resized, each
@@ -203,7 +171,7 @@ CIV3_THISCALL(scenario_read_buildings, 1) {
 	rc::wr8(c.mem, arg, 0);
 	for (int32_t k = 0; k < s.building_count(); ++k) {
 		c.ebx = static_cast<uint32_t>(k);
-		c.edi = static_cast<uint32_t>(k) * 0x110;
+		c.edi = static_cast<uint32_t>(k) * civ3::elem_size<Building>;
 		civ3::method_at(c, depth, civ3_biq_building_read, s.buildings()[c.ebx].addr, {file});
 		const Building b = s.buildings()[c.ebx];
 		if (b.flags() & Building::center_of_empire) {
@@ -213,15 +181,10 @@ CIV3_THISCALL(scenario_read_buildings, 1) {
 		if (b.spaceship_part() < -1) b.spaceship_part() = -1;
 	}
 	if (s.building_count() > 0) c.ebx = static_cast<uint32_t>(s.building_count().get());
-	const uint32_t major = s.version().major(), minor = s.version().minor();
-	rc::fpush(c, static_cast<double>(static_cast<int64_t>(minor)));
-	rc::farith(c, 0, static_cast<double>(0.01f), '*', false);
-	rc::farith(c, 0, static_cast<double>(static_cast<int32_t>(major)), '+', false);
-	rc::wrf32(c.mem, arg, static_cast<float>(FST(0)));
-	rc::fcom(c, FST(0), static_cast<double>(added_in));
-	rc::fpop(c);
-	uint32_t eax = rc::fsw(c);
-	if (below(c)) {
+	civ3::biq::Version version(c, s);
+	version.keep(arg);
+	uint32_t eax = 0;
+	if (version.unrounded_below(eax, added_in)) {
 		civ3::import_at(c, depth, civ3::imports::OutputDebugStringA, {civ3::globals::str_buildings_added_2_08});
 		const int32_t n = s.building_count();
 		eax = static_cast<uint32_t>(n);
@@ -230,16 +193,12 @@ CIV3_THISCALL(scenario_read_buildings, 1) {
 			if (b.small_wonder_flags() & 1) b.small_wonder_flags() |= Building::requires_victorious_army;
 			if (b.small_wonder_flags() & 2) b.small_wonder_flags() |= Building::requires_victorious_army;
 			if (b.small_wonder_flags() & Building::builds_larger_armies) b.armies_required() = 3;
-			eax = static_cast<uint32_t>(k + 1) * 0x110;
+			eax = static_cast<uint32_t>(k + 1) * civ3::elem_size<Building>;
 		}
 		c.edi = n > 0 ? Building::requires_victorious_army : c.edi;
 		c.ebx = n > 0 ? (c.ebx & ~0xFFu) | 2 : c.ebx;
 	}
-	rc::fpush(c, rc::ldf32(c.mem, arg));
-	rc::fcom(c, FST(0), static_cast<double>(removed_in));
-	rc::fpop(c);
-	eax = (eax & 0xFFFF0000u) | rc::fsw(c);
-	if (below(c)) {
+	if (version.below(eax, removed_in)) {
 		civ3::import_at(c, depth, civ3::imports::OutputDebugStringA, {civ3::globals::str_buildings_removed_11_18});
 		eax = static_cast<uint32_t>(s.building_count().get());
 		for (int32_t k = 0; k < s.building_count(); ++k)

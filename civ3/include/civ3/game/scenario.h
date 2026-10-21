@@ -76,47 +76,14 @@ struct BiqHeader : View<BiqHeader, BiqHeaderLayout> {
 	BiqVersion version() const { return {mem, addr + static_cast<uint32_t>(offsetof(Layout, length))}; }
 };
 
-namespace biq {
-
-// The records of a scenario's sections, as the loader allocates them, one
-// array per section, with their fields as in the file. Most readers keep
-// what is left of the record's length in the file in the record, at its
-// start, as they read the fields (a field only while enough is left), so it
-// is 0 once they have read them all; those of the map's sections keep it in
-// a local, and GOVT's, TERR's and RACE's further in. Every section's record
-// is declared in civ3/include/civ3/game/biq/, and so are the GAME and RULE
-// objects.
-template <uint32_t Tag, uint32_t Size> struct RecordLayout {
-	uint32_t unread;                   // 0x00
-	uint8_t pad0[Size - 4];
-};
-
-template <uint32_t Tag, uint32_t Size> struct Record : View<Record<Tag, Size>, RecordLayout<Tag, Size>> {
-	using Base = View<Record<Tag, Size>, RecordLayout<Tag, Size>>;
-	using Base::Base;
-	using Layout = typename Base::Layout;
-	static constexpr uint32_t tag = Tag;
-	CIV3_FIELD(unread)
-};
-
-// A record whose reader keeps the length elsewhere.
-template <uint32_t Tag, uint32_t Size> struct OpaqueRecordLayout {
-	uint8_t pad0[Size];
-};
-
-template <uint32_t Tag, uint32_t Size>
-struct OpaqueRecord : View<OpaqueRecord<Tag, Size>, OpaqueRecordLayout<Tag, Size>> {
-	using Base = View<OpaqueRecord<Tag, Size>, OpaqueRecordLayout<Tag, Size>>;
-	using Base::Base;
-	static constexpr uint32_t tag = Tag;
-};
-
-
-} // namespace biq
-
 // The scenario object, 0x24f68 to 0x24f88 bytes. Its fields are declared up
 // to the start of the map, which it holds to its end. The section counts are
-// signed, and each array is the count's records, or null.
+// signed, and each array is the count's records, or null. The records have
+// their fields as in the file (civ3/include/civ3/game/biq/), and so do the
+// GAME and RULE objects. Most readers keep what is left of a record's length
+// at its start as they read the fields (a field only while enough is left),
+// GOVT's, TERR's and RACE's further in, and those of the map's sections and
+// GAME's in their file's argument slot.
 struct ScenarioLayout {
 	static constexpr bool partial = true;
 

@@ -18,9 +18,9 @@ CIV3_THISCALL(biq_era_clear_researchers, 0) {
 	return r.researcher_names().addr + 5 * 32;
 }
 
-// The record reader (civ3/game/biq/reader.h), the same code in both
-// releases: the names alone, then the counts as one group. Returns fseek's
-// result.
+// The record reader (civ3/include/civ3/game/biq/reader.h), the same code in
+// both releases: the names alone, then the counts as one group. Returns
+// fseek's result.
 CIV3_THISCALL(biq_era_read, 1) {
 	const civ3::biq::Era r(c, c.ecx);
 	const uint32_t f = A(0);

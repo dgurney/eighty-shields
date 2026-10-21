@@ -26,9 +26,6 @@ struct Era : View<Era, EraLayout> {
 	static constexpr uint32_t tag = fourcc("ERAS");
 	CIV3_FIELD(unread) CIV3_FIELD(name) CIV3_FIELD(civilopedia_entry) CIV3_FIELD(researcher_names)
 	CIV3_FIELD(researcher_name_count) CIV3_FIELD(unknown_108)
-
-	// The count the loader expects, which it only reports an error for.
-	static constexpr int32_t expected_count = 4;
 };
 
 } // namespace civ3::biq

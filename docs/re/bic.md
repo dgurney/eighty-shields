@@ -586,7 +586,7 @@ without `allocate`).
 | 0x14 | 0x00403b50 / 0x00403660 | 0x005aa380 / 0x0059c6c0 | `get_leader_title()`: as 0x10 |
 | 0x18 | 0x00403b60 / 0x00403670 | 0x005aa3a0 / 0x0059c6e0 | `get_noun()`: as 0x0c |
 | 0x1c | 0x00403b70 / 0x00403680 | 0x005446e0 / 0x0053a0a0 | `get_free_tech(i)` (`ret 4`) |
-| 0x20 | | 0x005446f0 / 0x0053a0b0 | `effective_aggression()`: `aggression` for the game's difficulty and settings, -2 to 2 |
+| 0x20 | | 0x005446f0 / 0x0053a0b0 | `effective_aggression()`: `aggression` less the scenario's DIFF count / 6, plus the game's dword at 0x2c / 2, then for the game's dword at 0x4e8 of 0 to 4 -2, one less, as is, one more or 2, clamped to -2 to 2: for the game's difficulty and AI aggression setting **[guess]** |
 
 ### Testing
 

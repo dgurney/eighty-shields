@@ -21,9 +21,6 @@ struct Experience : View<Experience, ExperienceLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("EXPR");
 	CIV3_FIELD(unread) CIV3_FIELD(name) CIV3_FIELD(base_hit_points) CIV3_FIELD(retreat_bonus)
-
-	// The count the loader expects, which it only reports an error for.
-	static constexpr int32_t expected_count = 4;
 };
 
 } // namespace civ3::biq

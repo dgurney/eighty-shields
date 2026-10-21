@@ -4,7 +4,7 @@
 // in both releases.
 
 #include "civ3/game/scenario.h"
-#include "reader.h"
+#include "records.h"
 
 CIV3_HAND_WRITTEN(biq_government_construct);
 CIV3_HAND_WRITTEN(biq_government_destruct);
@@ -127,8 +127,8 @@ CIV3_THISCALL(biq_government_read, 1) {
 	const Government g(c, c.ecx);
 	const uint32_t file = A(0);
 	const Holding ebx(c, &Cpu::ebx, file), edi(c, &Cpu::edi, g.addr), esi(c, &Cpu::esi, g.unread().addr);
-	civ3::biq::FieldReader r(c, 0xc, file, g.unread().addr);
-	r.length();
+	civ3::biq::RecordReader r(c, 0xc, file, g.unread().addr);
+	r.read_length();
 	r.field(g.is_default().addr, 4) && r.field(g.is_transition().addr, 4) &&
 		r.field(g.requires_maintenance().addr, 4) && r.field(g.unknown_18().addr, 4) &&
 		r.field(g.tile_penalty().addr, 4) && r.field(g.trade_bonus().addr, 4);
@@ -140,11 +140,11 @@ CIV3_THISCALL(biq_government_read, 1) {
 		// The original pushes ebp around the count's read and keeps the
 		// count's address in it.
 		const Holding ebp(c, &Cpu::ebp, g.relation_count().addr);
-		r.at_depth(0x10);
+		r.set_depth(0x10);
 		r.read(g.relation_count().addr, 4);
 		civ3::method_at(c, 0x10, civ3_biq_government_set_relations, g.addr,
 		                {static_cast<uint32_t>(g.relation_count().get()), 1});
-		r.at_depth(0xc);
+		r.set_depth(0xc);
 	}
 	const uint32_t bytes = static_cast<uint32_t>(g.relation_count().get()) * relation_size;
 	if (g.relation_count() && g.relations() && r.left() >= bytes) r.read(g.relations().get(), bytes);
@@ -157,7 +157,7 @@ CIV3_THISCALL(biq_government_read, 1) {
 		c.edi = g.force_resettlement().addr;
 		r.read(g.force_resettlement().addr, 4);
 	}
-	return r.skip();
+	return r.finish();
 }
 
 // resize(count): the array destroyed through its vtable and a new one of

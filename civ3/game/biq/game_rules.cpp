@@ -14,6 +14,7 @@
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/override.h"
+#include "version.h"
 
 #include <cstring>
 
@@ -295,14 +296,14 @@ CIV3_THISCALL(biq_rules_scalar_deleting_destructor, 1) {
 	return r.addr;
 }
 
-// The GAME record's reader (civ3/game/biq/reader.h), given the version as a
-// float: the playable civilizations reallocated by the setter from the count
-// in the file, the timescale and the folders, then for a version above 11.19
-// the rest of Conquests' fields, mostly alone, in the file's order, else one
-// dword for map_visible. unknown_1a72 is cleared where the record ends before
-// it, eruption_period 5000 where it or unknown_1b90 is missing. What is left
-// of the length is kept in the file's argument slot, which the length is read
-// into. Returns fseek's result.
+// The GAME record's reader (civ3/include/civ3/game/biq/reader.h), given the
+// version as a float: the playable civilizations reallocated by the setter
+// from the count in the file, the timescale and the folders, then for a
+// version above 11.19 the rest of Conquests' fields, mostly alone, in the
+// file's order, else one dword for map_visible. unknown_1a72 is cleared where
+// the record ends before it, eruption_period 5000 where it or unknown_1b90 is
+// missing. What is left of the length is kept in the file's argument slot,
+// which the length is read into. Returns fseek's result.
 //
 // The original holds the file in edi, the object in esi and 1 in ebp
 // throughout; ebx holds the count's address while it reads it and sets the
@@ -329,15 +330,10 @@ CIV3_THISCALL(biq_game_setup_read, 2) {
 	          {g.start_year().addr, 4}, {g.minute_time_limit().addr, 4}, {g.turn_limit().addr, 4}});
 	in.group({{g.turns_per_timescale_part().addr, 0x1c}, {g.time_units_per_turn().addr, 0x1c}});
 	in.field(g.search_folders().addr, 0x1450);
-	// fld, fcomp with 11.19f and fnstsw ax: Steam's `test ah, 0x41; je` and
-	// GOG's `jp` take the newer format for a greater version, and GOG's for a
-	// NaN too.
-	rc::fpush(c, rc::ldf32(c.mem, c.esp + 8));
-	rc::fcom(c, FST(0), static_cast<double>(11.19f));
-	rc::fpop(c);
-	const uint32_t conditions = c.fpu.sw >> 8 & 0x41;
-	const bool newer = civ3::release_is_gog ? conditions == 0 || conditions == 0x41 : conditions == 0;
-	if (!newer) {
+	// The newer format for a greater version, and in GOG for a NaN too. What
+	// the compare leaves in ax is overwritten by the next call.
+	uint32_t ax = 0;
+	if (civ3::biq::Version(c, c.esp + 8).at_most(ax, 11.19f)) {
 		if (in.left() >= 4) {
 			in.field(c.esp + 8, 4);
 			g.map_visible() = rc::rd32(c.mem, c.esp + 8) != 0;
@@ -374,10 +370,11 @@ CIV3_THISCALL(biq_game_setup_read, 2) {
 	return in.finish();
 }
 
-// The RULE record's reader (civ3/game/biq/reader.h), which keeps what is left
-// of the length in `unread`: the spaceship parts and the culture levels'
-// names reallocated from their counts in the file (the parts' clamped to 0 to
-// 100), the rest in groups in the file's order. Returns fseek's result.
+// The RULE record's reader (civ3/include/civ3/game/biq/reader.h), which keeps
+// what is left of the length in `unread`: the spaceship parts and the culture
+// levels' names reallocated from their counts in the file (the parts' clamped
+// to 0 to 100), the rest in groups in the file's order. Returns fseek's
+// result.
 //
 // The original holds the file in ebx, the object in edi and `unread`'s
 // address in esi; between the names and the culture levels' count it saves

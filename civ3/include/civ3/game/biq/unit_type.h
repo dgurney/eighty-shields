@@ -67,7 +67,7 @@ struct UnitTypeLayout {
 	int32_t required_tech;             // 0x074, a TECH record's index, or -1
 	int32_t upgrade_to;                // 0x078, a PRTO record's index, or -1
 	int32_t required_resources[3];     // 0x07c, GOOD records' indexes, or -1
-	uint32_t abilities;                // 0x088, a bit per ability, UnitType::has_ability's first 32
+	uint32_t abilities;                // 0x088, a bit per ability: has_ability's 0 to 31
 	uint32_t ai_strategies;            // 0x08c, a bit per strategy
 	uint32_t available_to;             // 0x090, a bit per civilization
 	uint32_t old_orders;               // 0x094, a file's before 10.0, which the reader moves to `actions`
@@ -89,7 +89,7 @@ struct UnitTypeLayout {
 	uint8_t creates_craters;           // 0x128
 	uint8_t pad1[3];
 	float worker_strength;             // 0x12c
-	uint32_t more_abilities;           // 0x130, UnitType::has_ability's from 32 on
+	uint32_t more_abilities;           // 0x130, has_ability's from 32 on
 	int32_t air_defence;               // 0x134
 };
 static_assert(offsetof(UnitTypeLayout, zone_of_control) == 0x004);
@@ -156,8 +156,8 @@ struct UnitType : View<UnitType, UnitTypeLayout> {
 	static constexpr uint32_t action_bits = 0x0fffffff;
 	// Abilities, by the index has_ability takes.
 	static constexpr uint32_t immobile = 10;
-	// Strategies, by bit of ai_strategies.
-	static constexpr uint32_t terraform = 12, settle = 13;
+	// The strategy of ai_strategies that the reader gives a worker strength.
+	static constexpr uint32_t terraform = 12;
 	// The cost_format a record has after it is read; the reader multiplies the
 	// cost of a record of an older one by 10.
 	static constexpr int32_t current_cost_format = 7;

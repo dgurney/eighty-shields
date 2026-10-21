@@ -43,7 +43,15 @@ constexpr uint32_t record_size = sizeof(UnitType::Layout);
 // gives none: those of terraforming.
 constexpr uint32_t terraforming_actions = 0x1e7fd;
 
-uint32_t vector_size(const IntVector& v) { return v.first().get() ? (v.last().get() - v.first().get()) >> 2 : 0; }
+// The vector's ints, as the original counts them (`sar`), which it compares
+// unsigned.
+uint32_t vector_size(const IntVector& v) {
+	if (!v.first()) return 0;
+	return static_cast<uint32_t>(static_cast<int32_t>(v.last().get() - v.first().get()) >> 2);
+}
+
+// A unit type's `actions`, the words the version fix-ups set bits in.
+using ActionWords = civ3::Array<civ3::Field<uint32_t>, 5>;
 
 } // namespace
 
@@ -73,9 +81,9 @@ CIV3_THISCALL(int_list_read, 2) {
 	// The argument slots, which the original keeps its numbers in: the 0
 	// that new ints are, and where it reads each int.
 	const uint32_t stream_slot = c.esp + 4, record_slot = c.esp + 8;
-	const civ3::biq::RecordReader in(c, depth, stream, record);
+	civ3::biq::RecordReader in(c, depth, stream, record);
 	const Holding esi(c, &Cpu::esi, record);
-	if (!in.fits(4)) {
+	if (in.left() < 4) {
 		list.unknown_0() = 1;
 		list.count() = 0;
 		rc::wr32(c.mem, stream_slot, 0);
@@ -95,11 +103,11 @@ CIV3_THISCALL(int_list_read, 2) {
 		return last;
 	}
 	const Holding ebx(c, &Cpu::ebx, list.addr), ebp(c, &Cpu::ebp, stream);
-	in.read(list.unknown_0().addr, 4);
-	if (!in.fits(4)) return in.left();
+	in.field(list.unknown_0().addr, 4);
+	if (in.left() < 4) return in.left();
 	{
 		const Holding edi(c, &Cpu::edi, list.count().addr);
-		in.read(list.count().addr, 4);
+		in.field(list.count().addr, 4);
 	}
 	rc::wr32(c.mem, record_slot, 0);
 	const uint32_t count = list.count();
@@ -121,7 +129,7 @@ CIV3_THISCALL(int_list_read, 2) {
 	const uint32_t slot = civ3::release_is_gog ? record_slot : stream_slot;
 	for (int32_t i = 0; i < list.count(); ++i) {
 		const Holding edi_i(c, &Cpu::edi, static_cast<uint32_t>(i));
-		if (in.read(slot, 4)) v.first()[static_cast<uint32_t>(i)] = static_cast<int32_t>(rc::rd32(c.mem, slot));
+		if (in.field(slot, 4)) v.first()[static_cast<uint32_t>(i)] = static_cast<int32_t>(rc::rd32(c.mem, slot));
 	}
 	return list.count();
 }
@@ -274,13 +282,13 @@ CIV3_THISCALL(unit_type_upgrade_actions, 0) {
 CIV3_THISCALL(unit_type_read, 2) {
 	constexpr uint32_t depth = civ3::release_is_gog ? 0xc : 0x10;
 	const UnitType t(c, c.ecx);
-	const civ3::biq::RecordReader in(c, depth, A(0), t.unread().addr);
-	const Holding esi(c, &Cpu::esi, t.addr), edi(c, &Cpu::edi, in.stream());
-	in.length();
-	in.read(t.zone_of_control().addr, 4);
-	if (in.read(t.name().addr, sizeof(UnitType::Layout::name)))
-		in.read(t.civilopedia_entry().addr, sizeof(UnitType::Layout::civilopedia_entry));
-	in.run({{t.bombard_strength().addr, 4},
+	civ3::biq::RecordReader in(c, depth, A(0), t.unread().addr);
+	const Holding esi(c, &Cpu::esi, t.addr), edi(c, &Cpu::edi, in.file());
+	in.read_length();
+	in.field(t.zone_of_control().addr, 4);
+	if (in.field(t.name().addr, sizeof(UnitType::Layout::name)))
+		in.field(t.civilopedia_entry().addr, sizeof(UnitType::Layout::civilopedia_entry));
+	in.group({{t.bombard_strength().addr, 4},
 	        {t.bombard_range().addr, 4},
 	        {t.capacity().addr, 4},
 	        {t.shield_cost().addr, 4},
@@ -293,8 +301,8 @@ CIV3_THISCALL(unit_type_read, 2) {
 	        {t.movement().addr, 4},
 	        {t.required_tech().addr, 4},
 	        {t.upgrade_to().addr, 4}});
-	in.read(t.required_resources().addr, 0xc);
-	in.run({{t.abilities().addr, 4},
+	in.field(t.required_resources().addr, 0xc);
+	in.group({{t.abilities().addr, 4},
 	        {t.ai_strategies().addr, 4},
 	        {t.available_to().addr, 4},
 	        {t.old_orders().addr, 4},
@@ -302,30 +310,30 @@ CIV3_THISCALL(unit_type_read, 2) {
 	        {t.unit_class().addr, 4},
 	        {t.base_type().addr, 4},
 	        {t.hit_point_bonus().addr, 4}});
-	in.read(t.actions().addr, 0x14);
-	in.read(t.bombard_effects().addr, 4);
-	in.read(t.ignore_movement_cost().addr, 0xe);
-	in.read(t.requires_support().addr, 4);
+	in.field(t.actions().addr, 0x14);
+	in.field(t.bombard_effects().addr, 4);
+	in.field(t.ignore_movement_cost().addr, 0xe);
+	in.field(t.requires_support().addr, 4);
 	// From here Steam's ebx is 0, and both releases' ebp the cost format.
 	const Holding ebx(c, &Cpu::ebx, civ3::release_is_gog ? c.ebx : 0),
 		ebp(c, &Cpu::ebp, t.cost_format().addr);
-	if (!in.read(t.cost_format().addr, 4)) t.cost_format() = 0;
-	if (!in.read(t.unknown_d8().addr, 4)) t.unknown_d8() = 0;
-	civ3::method_at(c, depth, civ3_int_list_read, t.unit_telepads().addr, {in.stream(), t.addr});
-	if (!in.read(t.enslave_results_in().addr, 4)) t.enslave_results_in() = -1;
-	civ3::method_at(c, depth, civ3_int_list_read, t.stealth_targets().addr, {in.stream(), t.addr});
-	civ3::method_at(c, depth, civ3_int_list_read, t.building_telepads().addr, {in.stream(), t.addr});
-	if (!in.read(t.creates_craters().addr, 1)) t.creates_craters() = 0;
-	if (!in.read(t.worker_strength().addr, 4)) {
+	if (!in.field(t.cost_format().addr, 4)) t.cost_format() = 0;
+	if (!in.field(t.unknown_d8().addr, 4)) t.unknown_d8() = 0;
+	civ3::method_at(c, depth, civ3_int_list_read, t.unit_telepads().addr, {in.file(), t.addr});
+	if (!in.field(t.enslave_results_in().addr, 4)) t.enslave_results_in() = -1;
+	civ3::method_at(c, depth, civ3_int_list_read, t.stealth_targets().addr, {in.file(), t.addr});
+	civ3::method_at(c, depth, civ3_int_list_read, t.building_telepads().addr, {in.file(), t.addr});
+	if (!in.field(t.creates_craters().addr, 1)) t.creates_craters() = 0;
+	if (!in.field(t.worker_strength().addr, 4)) {
 		const bool worker = t.ai_strategies() >> UnitType::terraform & 1 ||
 		                    t.actions()[UnitType::worker_actions] & terraforming_actions;
 		t.worker_strength() = worker ? 1.0f : 0.0f;
 	}
-	if (!in.read(t.more_abilities().addr, 4)) t.more_abilities() = 0;
-	if (!in.read(t.air_defence().addr, 4)) t.air_defence() = 0;
-	if (t.cost_format() < UnitType::current_cost_format) t.shield_cost() = t.shield_cost() * 10;
+	if (!in.field(t.more_abilities().addr, 4)) t.more_abilities() = 0;
+	if (!in.field(t.air_defence().addr, 4)) t.air_defence() = 0;
+	if (t.cost_format() < UnitType::current_cost_format) t.shield_cost() *= 10;
 	t.cost_format() = UnitType::current_cost_format;
-	return in.skip();
+	return in.finish();
 }
 
 // resize(count), the scenario's (records.h).
@@ -352,7 +360,8 @@ CIV3_THISCALL(unit_types_read, 1) {
 	civ3::call_at(c, depth + 0x10, civ3_fread, {count, 4, 1, stream});
 	civ3::method_at(c, depth, civ3_unit_types_resize, s.addr, {rc::rd32(c.mem, count)});
 	// The version, as a float in the stream's argument slot.
-	const civ3::biq::Version version(c, s, c.esp + 4);
+	civ3::biq::Version version(c, s);
+	version.store(c.esp + 4);
 	s.base_unit_type_count() = 0;
 	uint32_t eax = s.unit_type_count();
 	{
@@ -380,7 +389,7 @@ CIV3_THISCALL(unit_types_read, 1) {
 	if (version.below(eax, 2.11f)) {
 		note(civ3::globals::str_prto_v2_11);
 		each([&](const UnitType& t) {
-			const auto a = t.actions();
+			const ActionWords a = t.actions();
 			const uint32_t special = a[UnitType::special_actions], worker = a[UnitType::worker_actions],
 						   air = a[UnitType::air_missions];
 			const auto add = [&](bool on, uint32_t bit) {
@@ -408,7 +417,7 @@ CIV3_THISCALL(unit_types_read, 1) {
 	if (version.below(eax, 11.0f)) {
 		note(civ3::globals::str_prto_v11_00);
 		each([&](const UnitType& t) {
-			const auto a = t.actions();
+			const ActionWords a = t.actions();
 			if (a[UnitType::orders] >> 2 & 1) a[UnitType::orders] |= 0x40;
 			if (t.ai_strategies() >> 3 & 1) a[UnitType::orders] |= 0x20;
 			if (!immobile(t) && t.attack() > 0 && t.unit_class() == UnitType::land)

@@ -105,12 +105,13 @@ CIV3_THISCALL(biq_leader_destruct, 0) {
 	return civ3::method_at(c, 4, civ3_biq_leader_set_start_unit_count, c.esi, {0});
 }
 
-// The reader (civ3/game/biq/reader.h): the arrays of starting units and
-// techs reallocated from their counts in the file as the setters do, the
-// group from the difficulty to skip_first_turn, which clears the latter if
-// it stops early, and start_embassies, cleared where the record ends before
-// it. A record whose unknown_64 is below 1, as the reader clears it before
-// reading, gets the default difficulty for 6. Returns fseek's result.
+// The reader (civ3/include/civ3/game/biq/reader.h): the arrays of starting
+// units and techs reallocated from their counts in the file as the setters
+// do, the group from the difficulty to skip_first_turn, which clears the
+// latter if it stops early, and start_embassies, cleared where the record
+// ends before it. A record whose unknown_64 is below 1, as the reader clears
+// it before reading, gets the default difficulty for 6. Returns fseek's
+// result.
 //
 // Steam keeps the file in ebp and the counts' addresses in edi while it reads
 // them, GOG the other way round; ebx holds each count once read. Both save

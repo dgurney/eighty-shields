@@ -1,5 +1,6 @@
 // The scenario's EXPR records (docs/re/bic.md, "The other sections"): their
-// reader (civ3/game/biq/reader.h), the same code in both releases.
+// reader (civ3/include/civ3/game/biq/reader.h), the same code in both
+// releases.
 
 #include "civ3/game/biq/experience.h"
 #include "civ3/game/biq/reader.h"

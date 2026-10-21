@@ -4,7 +4,7 @@
 // which stays recompiled. The code is the same in both releases.
 
 #include "civ3/game/scenario.h"
-#include "reader.h"
+#include "records.h"
 
 CIV3_HAND_WRITTEN(biq_citizen_construct);
 CIV3_HAND_WRITTEN(biq_citizen_read);
@@ -45,14 +45,14 @@ CIV3_THISCALL(biq_citizen_read, 1) {
 	const Citizen z(c, c.ecx);
 	const uint32_t file = A(0);
 	const Holding esi(c, &Cpu::esi, z.addr), edi(c, &Cpu::edi, file);
-	const civ3::biq::FieldReader r(c, 8, file, z.unread().addr);
-	r.length();
+	civ3::biq::RecordReader r(c, 8, file, z.unread().addr);
+	r.read_length();
 	r.field(z.is_default().addr, 4);
 	r.field(z.name().addr, 0x20) && r.field(z.civilopedia().addr, 0x20) && r.field(z.plural().addr, 0x20);
 	r.field(z.required_tech().addr, 4);
 	r.field(z.luxury().addr, 0xc);
 	r.field(z.corruption().addr, 4) && r.field(z.construction().addr, 4);
-	return r.skip();
+	return r.finish();
 }
 
 // resize(count): the array freed and a new one of `count` records, each
@@ -61,31 +61,7 @@ CIV3_THISCALL(biq_citizen_read, 1) {
 // path leaves in eax.
 CIV3_THISCALL(scenario_resize_citizens, 1) {
 	const Scenario s(c, c.ecx);
-	const int32_t count = static_cast<int32_t>(A(0));
-	const civ3::Registration registration(c, c.esp - 0xc, civ3::entries::scenario_resize_citizens_unwind);
-	const Holding ebp(c, &Cpu::ebp, s.addr), esi(c, &Cpu::esi, 0);
-	uint32_t result = s.citizens().get();
-	if (result) result = civ3::call_at(c, 0x1c, civ3_operator_delete, {result});
-	s.citizens() = nullptr;
-	const Holding edi(c, &Cpu::edi, static_cast<uint32_t>(count));
-	if (count > 0) {
-		const uint32_t block = civ3::call_at(c, 0x20, civ3_operator_new, {static_cast<uint32_t>(count) << 7});
-		// The original keeps the block in its argument's slot, for its unwind.
-		rc::wr32(c.mem, c.esp + 4, block);
-		registration.state(0);
-		result = block;
-		if (block) {
-			const Holding ebx(c, &Cpu::ebx, block);
-			for (int32_t k = 0; k < count; ++k) {
-				c.esi = block + (static_cast<uint32_t>(k) << 7);
-				c.ebp = static_cast<uint32_t>(count - k);
-				result = civ3::method_at(c, 0x20, civ3_biq_citizen_construct, c.esi);
-			}
-		}
-		s.citizens().set(block);
-	}
-	s.citizen_count() = count;
-	// What the original's unlinking of its registration leaves in ecx.
-	c.ecx = rc::rd32(c.mem, c.esp - 0xc);
-	return result;
+	return civ3::biq::resize_records(c, s.addr, s.citizens().addr, s.citizen_count().addr, static_cast<int32_t>(A(0)),
+	                                 civ3::elem_size<Citizen>, civ3_biq_citizen_construct,
+	                                 civ3::entries::scenario_resize_citizens_unwind);
 }

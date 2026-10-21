@@ -31,10 +31,6 @@ struct Culture : View<Culture, CultureLayout> {
 	CIV3_FIELD(unread) CIV3_FIELD(name) CIV3_FIELD(propaganda_chance) CIV3_FIELD(ratio_percent)
 	CIV3_FIELD(ratio_denominator) CIV3_FIELD(ratio_numerator) CIV3_FIELD(initial_resistance_chance)
 	CIV3_FIELD(continued_resistance_chance)
-
-	// The bytes a section before version 4.00 has between its tag and its
-	// count, which the loader skips.
-	static constexpr int32_t gap_before_4_00 = 8;
 };
 
 } // namespace civ3::biq
