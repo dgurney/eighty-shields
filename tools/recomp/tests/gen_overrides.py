@@ -190,8 +190,8 @@ order and register arguments as "<register>=<kind>":
   touches fault (STACK_SIZE_EDGES);
 - function-table, function-table-end: a table of function pointers (the C
   runtime's initialisers' and terminators'): each null now and then or one
-  of the callbacks cdecl0, cdecl1 and cdecl2, whose calls the call log tells
-  apart, so that their order shows, with a null after them; among the edge
+  of the callbacks cdecl0 and stdcall0, which take no arguments and whose
+  calls the call log tells apart, so that their order shows, with a null after them; among the edge
   cases none, one, a few and more than 32; function-table-end is its end,
   and now and then its start, one entry short or before its start;
 - signal: a signal number, mostly one of raise's seven, with numbers that
@@ -526,10 +526,12 @@ EDGES = {"string": 32, "similar-string": 16, "substring": 32, "string-or-null": 
          "mbchar": 6, "env-option": 6, "initenv": 3, "wenviron": 4} | WORLD_KINDS | TIME_KINDS
 # Function tables: their numbers of entries among the edge cases (_initterm's
 # tables, of none to more than a few), and the atexit table's (which _onexit
-# grows past 32) with one with no table after them; the callbacks they hold.
+# grows past 32) with one with no table after them; the callbacks they hold,
+# which take no arguments, as the initialisers and terminators take none:
+# what is above their return addresses is their callers' frames.
 FUNCTION_TABLE_EDGES = [0, 1, 2, 3, 8, 33]
 ONEXIT_EDGES = [0, 1, 2, 31, 32, 33, 40]
-FUNCTIONS = (("cdecl0", None), ("cdecl1", None), ("cdecl2", None))
+FUNCTIONS = (("cdecl0", None), ("stdcall0", None))
 EDGES |= {"function-table": len(FUNCTION_TABLE_EDGES), "onexit": len(ONEXIT_EDGES) + 1} | formats.KINDS
 # The functions that _cfltcvt_init puts in printf's and scanf's table of
 # conversions (_cfltcvt_tab), whose copies the cfltcvt-table kind gives it.
