@@ -58,8 +58,13 @@ uint32_t construct(rc::Cpu& c, uint32_t scopetable, bool vbase) {
 	// Later code reads the edi the original saves.
 	civ3::leave(c, -0x30, c.edi);
 	const uint32_t previous = link(c, scopetable);
+	// The constructors run with the original's ebp frame, the element in
+	// esi and, for a virtual base's, its argument 1 in edi.
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
+	const civ3::Holding edi(c, &rc::Cpu::edi, vbase ? 1 : c.edi);
 	int32_t index = 0;
 	for (uint32_t element = array; index < count; element += size, ++index) {
+		const civ3::Holding esi(c, &rc::Cpu::esi, element);
 		// The call pops a virtual base's argument, as a constructor does.
 		c.ecx = element;
 		if (vbase)
@@ -94,6 +99,9 @@ CIV3_STDCALL(eh_vector_destructor_iterator, 4) {
 	civ3::leave(c, -0x20, 1);
 	const uint32_t previous = link(c, civ3::globals::vector_destructor_scopetable);
 	uint32_t r = size * count;
+	// The destructors run with the original's ebp frame and the size in esi.
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
+	const civ3::Holding esi(c, &rc::Cpu::esi, size);
 	// The original decrements the count until it is negative: a count of
 	// INT_MIN wraps to INT_MAX first.
 	for (uint32_t n = count - 1; static_cast<int32_t>(n) >= 0; --n) {
