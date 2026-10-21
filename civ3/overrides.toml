@@ -2805,8 +2805,7 @@ steam = 0x006695fc
 gog = 0x0064addc
 args = ["scanf-input", "scanf-format", "scanf-varargs"]
 globals = { _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [fscanf]
 steam = 0x0066a5ab
@@ -2814,24 +2813,22 @@ gog = 0x0064bedb
 args = ["stream", "scanf-format", "scanf-varargs"]
 globals = { _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image", _cflush = "int32", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_input]
 steam = 0x0066e763
 gog = 0x00650627
 args = ["scanf-stream", "scanf-format", "scanf-va-list"]
 globals = { _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
-frame = true
-level = "faithful"
+keeps.gog = { frame = [[-57, 1], [-19, 2], [-9, 1]] }
+level = "readable"
 
 [_hextodec]
 steam = 0x0066f188
 gog = 0x0065104c
 args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_inc]
 steam = 0x0066f1bf
@@ -2839,8 +2836,7 @@ gog = 0x00651083
 args = ["stream"]
 globals = { _cflush = "int32", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_un_inc]
 steam = 0x0066f1d9
@@ -2848,8 +2844,7 @@ gog = 0x0065109d
 args = ["char", "stream"]
 globals = { _cflush = "int32" }
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_whiteout]
 steam = 0x0066f1f0
@@ -2857,8 +2852,7 @@ gog = 0x006510b4
 args = ["pointer", "stream"]
 globals = { _cflush = "int32", __badioinfo = "image", _pctype = "image:-2:0x202" }
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # PKWARE's Data Compression Library (civ3/dcl/dcl.cpp, docs/re/dcl.md): its
 # CRC-32, which the game's callbacks run, and implode and explode, which call

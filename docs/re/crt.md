@@ -1477,36 +1477,40 @@ null one. Both take the locale's read lock around their `_lk` function:
 
 ### Frames and registers
 
-The printf functions (`output.cpp`) keep only what later code reads of the
-originals' frames (`kept.json`): `_output`'s precision, and in Steam its
-saved registers and the upper bytes of the prefix's length; `write_char`'s
-saved ebp and `write_string`'s return address in Steam, and its saved esi
-in GOG. They call at the originals' depths, with the game's return
-addresses where later code reads those, and with the registers there that
-the callees save where later code reads them: `_output`'s ebp for
-`write_char`, the padding's count in esi for `write_string`, and the stream
-and `_stbuf`'s result in esi and edi that `fprintf` and `printf` pass on to
-`_output`. What the callees read or write through pointers stays at its
-place in the frame: `_output`'s 512-byte buffer, the double, the wide
-character's bytes, the prefix and the count of characters written, and the
+The printf and scanf functions (`output.cpp`, `input.cpp`) keep only what
+later code reads of the originals' frames (`kept.json`): `_output`'s
+precision, and in Steam its saved registers and the upper bytes of the
+prefix's length; `write_char`'s saved ebp and `write_string`'s return
+address in Steam, and its saved esi in GOG; in GOG `_input`'s flags of the
+conversion `prevchar`, `done_flag`, `suppress` and `wide`. They call at the
+originals' depths, with the game's return addresses where later code reads
+those, and with the registers there that the callees save where later code
+reads them: `_output`'s ebp for `write_char`, the padding's count in esi
+for `write_string`, the stream and `_stbuf`'s result in esi and edi that
+`fprintf` and `printf` pass on to `_output`; `fscanf`'s ebp for `_unlock`,
+`_input`'s for `_unlock_fhandle`, and the ebx and edi that `_input` and
+`_whiteout` (which keeps the character in edi) hold at their reads, which
+`_read_lk` saves under `_filbuf`. What the callees read or write through
+pointers stays at its place in the frame: `_output`'s 512-byte buffer, the
+double, the wide character's bytes, the prefix and the count of characters
+written, `_input`'s text of a floating-point field, the scan set, the
+multibyte character, its wide one and the count of characters read, and the
 string functions' FILE. A conversion with no text of its own writes the
-last one's again, which before the first is what the frame held there, and
-`_output` reads the stream and the format's place from their argument slots,
-as callees can write there.
+last one's again, which before the first is what the frame held there, as
+`_input`'s last character is before it reads one; and the engines read the
+stream and the format's place from their argument slots where the originals
+do, as callees can write there.
 
 The others keep their frames and registers (`frame = true`), as the game's
-callers find them on the stack afterwards: `_input`'s 0x1C4 bytes (the
-number's text and the scan set), the callees' frames below them, and the
-argument slots the originals use as variables: `$I10_OUTPUT` its digit count and pointer and a copy of the
+callers find them on the stack afterwards: the callees' frames below them,
+and the argument slots the originals use as variables: `$I10_OUTPUT` its digit count and pointer and a copy of the
 number in the slots of its arguments, `___mtold12` its counter in the
 slot of its result, `___ld12mul` the exponent sum and a counter, `_RoundMan`
 a pointer, `_ld12cvt` the sign, `__dtold` the sign, `__strgtold12` the place
 to go back to. The code follows
 the originals' instructions, with the registers they keep their variables
-in, and the pushes they leave below esp: `push 1; pop eax`, a callee's
-arguments popped only after the next call (`_input`'s white space, the
-digits' `_aullrem` and `_aulldiv`), and `fscanf`'s arguments left on the
-stack under the next call's. The conversions of `cvt.cpp` are
+in, and the pushes they leave below esp: `push 1; pop eax` and a callee's
+arguments popped only after the next call. The conversions of `cvt.cpp` are
 readable instead: later code reads nothing of their frames and registers
 but two bytes of GOG's `atof`, of `_fltin2`'s last two arguments
 (`tools/recomp/data/kept.json`), so they keep only those, and call at the
