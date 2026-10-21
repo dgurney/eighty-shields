@@ -188,6 +188,7 @@ _Num_FPE = { steam = 0x007576dc, gog = 0x0073d37c }
 scenario = { steam = 0x009e5d08, gog = 0x009c3508 }
 map = { steam = 0x009e9b6c, gog = 0x009c736c }
 dummy_tile = { steam = 0x00cccb98, gog = 0x00caa330, size = 0xdc }
+game = { steam = 0x00a74e50, gog = 0x00a52658, size = 0x518 }
 # The tiles' (civ3/game/tile.cpp, docs/re/map.md, "Tiles"): the vtables of
 # the tile, of its DataIO and of its base; the FOURCC's string; the version
 # that the first tile read gives the others' records, -1 before; the map
@@ -331,7 +332,6 @@ str_tfrm_radar_tower = { steam = 0x0074b104, gog = 0x0072e0ac, size = 17 }
 str_tfrm_outpost = { steam = 0x0074b0f4, gog = 0x0072e09c, size = 13 }
 text_labels = { steam = 0x00cd0504, gog = 0x00cadc0c }
 text_buffer = { steam = 0x00cd04e0, gog = 0x00cadbf0, size = 0x24 }
-game = { steam = 0x00a74e50, gog = 0x00a52658, size = 0x518 }
 # A saved game's format and GUID, as the loader reads them from its header.
 save_guid = { steam = 0x00a553b8, gog = 0x00a32bb4, size = 16 }
 save_major = { steam = 0x00a553c8, gog = 0x00a32bc4 }
@@ -2879,10 +2879,11 @@ level = "readable"
 
 # What they call: MSVC 6's vector<int> methods of the unit types' lists
 # (insert(where, n, &value), destroy(first, last), resize(n, &value),
-# erase(first, last) and size()) and the copy of ints they use; the text
-# parameters and error message of the TERR section's reader, which the
-# tester stubs; and the exception handlers of the resizes and of the unit
-# type's constructor.
+# erase(first, last) and size()), which the cities' lists use too, and the
+# copy of ints they use; the popup's parameters and the error box of a count
+# that the TERR section's reader and the other sections' readers do not
+# expect, which the tester stubs; and the exception handlers of the resizes
+# and of the unit type's constructor.
 [int_vector_insert]
 steam = 0x004c9430
 gog = 0x0057aff0
@@ -2911,6 +2912,41 @@ recompiled = true
 [int_vector_size]
 steam = 0x004c9410
 gog = 0x004f0cb0
+recompiled = true
+
+[text_param_int]
+steam = 0x0063e350
+gog = 0x0061c570
+recompiled = true
+
+[text_param_string]
+steam = 0x0063e390
+gog = 0x0061c5a0
+recompiled = true
+
+[error_message]
+steam = 0x005dcab0
+gog = 0x005cdac0
+recompiled = true
+
+[unit_types_resize_unwind]
+steam = 0x0067f6fb
+gog = 0x0066138b
+recompiled = true
+
+[unit_type_construct_unwind]
+steam = 0x0067f75b
+gog = 0x006613eb
+recompiled = true
+
+[terrains_resize_unwind]
+steam = 0x0067f7fb
+gog = 0x0066148b
+recompiled = true
+
+[resources_resize_unwind]
+steam = 0x0067f69b
+gog = 0x0066132b
 recompiled = true
 
 # The scenario's rules of group 2 (civ3/game/biq/, docs/re/bic.md, "BLDG,
@@ -3113,15 +3149,13 @@ steam = 0x0067f539
 gog = 0x006611c9
 recompiled = true
 
-[text_param_int]
-steam = 0x0063e350
-gog = 0x0061c570
-recompiled = true
-
 # The scenario's other sections (civ3/game/biq/, docs/re/bic.md, "The other
 # sections"): their records' constructors, resets and setters, the resize
 # functions that allocate the arrays, the record readers and the sections'
-# readers, and the GAME and RULE objects'.
+# readers, and the GAME and RULE objects'. Their kinds are sections.py's: a
+# record of random bytes with its arrays (section-object), the scenario with
+# the sections' arrays and a version (section-scenario), and a stream on a
+# file of a record or of a section (section-file).
 
 [biq_city_reset]
 steam = 0x005f0040
@@ -3495,9 +3529,10 @@ args = ["ecx=section-scenario", "section-file:world_size:section"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "readable"
 
-# What they call: the resize functions' exception handlers and the empty
-# destructor that CLNY's, SLOC's and UNIT's pass the array iterators.
-
+# What they call: the resize functions' exception handlers, the empty
+# destructor that CLNY's, SLOC's and UNIT's resizes pass the array
+# iterators, and the text labels' check of TFRM's added names, which the
+# tester stubs.
 [scenario_resize_eras_unwind]
 steam = 0x0067f67b
 gog = 0x0066130b
@@ -3538,38 +3573,6 @@ steam = 0x00403a40
 gog = 0x005f9920
 recompiled = true
 
-# What the section readers call: the popup's parameters and the error box
-# of a count they do not expect, and the text labels' check of TFRM's added
-# names, which the tester stubs.
-[text_param_string]
-steam = 0x0063e390
-gog = 0x0061c5a0
-recompiled = true
-
-[error_message]
-steam = 0x005dcab0
-gog = 0x005cdac0
-recompiled = true
-
-[unit_types_resize_unwind]
-steam = 0x0067f6fb
-gog = 0x0066138b
-recompiled = true
-
-[unit_type_construct_unwind]
-steam = 0x0067f75b
-gog = 0x006613eb
-recompiled = true
-
-[terrains_resize_unwind]
-steam = 0x0067f7fb
-gog = 0x0066148b
-recompiled = true
-
-[resources_resize_unwind]
-steam = 0x0067f69b
-gog = 0x0066132b
-recompiled = true
 [text_buffer_check_ptr]
 steam = 0x0062b460
 gog = 0x0060f6a0
