@@ -24,8 +24,8 @@ Each state is a script of calls that a driver runs: the FLC's constructor,
 open, decode_frame and close, and writes of dwords between them (the
 objects the FLC owns for close, another player). After each call it notes
 the result and a hash of the FLC or of the player the call played, and
-keeps of ecx and edx what the function keeps (all of them with
-`frame = true`, else the parts its `keeps` lists). The states are:
+masks ecx and edx to the parts of them that the function keeps (its
+`keeps`). The states are:
 - every FLC of the installs (the one tested and the checkout's game_steam/
   and game_gog/), each content once, opened and decoded frame by frame,
   every direction through its ring frame back to its first, each a test of
