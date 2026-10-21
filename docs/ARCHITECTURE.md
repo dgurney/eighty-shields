@@ -1134,7 +1134,8 @@ functions and sites of both releases.
   `ChangeDisplaySettings`), the SDL window, and presentation scaled to the
   window. By default the game resolution is the window's pixel size divided
   by the desktop scale factor, and `force_keep_res` makes the game use it.
-  Settings live in `civ3remaster.ini` next to the executable.
+  Settings live in `civ3remaster.ini` next to the executable, or in the
+  user's folder for the macOS app (below).
 - Presentation does not wait for vblank or for frames in flight (remaining
   stalls: `docs/presentation.md`), so the display never makes the game wait.
   The game's blit to its window has a modelled cost instead, 1/60 s for the
@@ -1205,6 +1206,15 @@ functions and sites of both releases.
 - `CIV3R_OVERLAY=<dir>` sends every file the game writes (saves, autosaves,
   `conquests.ini`, its temporary files) to `<dir>` instead of the install, so
   tests never modify the install and each run starts from the same files.
+- The macOS app (`ninja app`, `tools/bundle-macos.sh`) carries the install in
+  `Contents/Resources/game`, which `src/main.cpp` uses when neither
+  `--game-dir` nor `CIV3_DIR` names one. The bundle is signed and may be
+  read-only, so the overlay is then `~/Library/Application Support/Civ3Remaster`
+  (`SDL_GetPrefPath`), with `civ3remaster.ini` at its top; `CIV3R_OVERLAY`
+  still takes its place for tests. The bundle leaves out everything the game
+  writes (saves, `conquests.ini`, the Hall of Fame, temporary files), which
+  would otherwise be the builder's, and would come back at every start after
+  the game deleted it (the overlay's deletions last for the session).
 - `CIV3R_DETERMINISTIC=1` replaces the clock with a virtual one (advanced by
   time queries, Sleep and idle waits), runs timers on the main thread and seeds
   everything else, so a scripted session is exactly reproducible. The script

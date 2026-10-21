@@ -148,6 +148,16 @@ set_target_properties(Civ3Remaster PROPERTIES ENABLE_EXPORTS ON)
 # Drop-in install: `cmake --install build --strip --prefix "<install>/Conquests"`
 # puts the executable next to Civ3Conquests.exe.
 install(TARGETS Civ3Remaster RUNTIME DESTINATION .)
+# macOS: `ninja app` makes Civ3Remaster.app, which carries CIV3_DIR's install
+# and runs from anywhere (tools/bundle-macos.sh).
+if(APPLE)
+	add_custom_target(app
+		COMMAND "${CMAKE_SOURCE_DIR}/tools/bundle-macos.sh" "$<TARGET_FILE:Civ3Remaster>" "${CIV3_DIR}"
+			"${CMAKE_BINARY_DIR}/Civ3Remaster.app"
+		DEPENDS Civ3Remaster
+		USES_TERMINAL
+		VERBATIM)
+endif()
 
 # Unit tests (`ctest --test-dir build`).
 enable_testing()

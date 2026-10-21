@@ -87,9 +87,27 @@ in `build/`) or, with `--gog`, `./game_gog` (built in `build-gog/`).
 
 Press F12 to save a screenshot to the `Conquests` folder.
 
+### macOS app
+
+On macOS a build can also make a self-contained `Civ3Remaster.app`, which carries
+the game files of its `CIV3_DIR` (GOG's, as Steam doesn't offer the Windows
+release on macOS) and the Homebrew libraries it needs. It leaves out the saves,
+settings and other files the game writes, so a played-in install can be used:
+
+```sh
+ninja -C build app   # build/Civ3Remaster.app, which can go in /Applications
+```
+The app never writes inside itself: settings (`civ3remaster.ini`), saves
+(`Conquests/Saves`), `conquests.ini` and screenshots go to
+`~/Library/Application Support/Civ3Remaster`, laid out like the install.
+It is signed ad hoc (`CODESIGN_IDENTITY` names another identity): that is enough
+on the Mac that made it, but Gatekeeper blocks a downloaded copy that lacks a
+Developer ID signature and notarisation.
+
 ## Settings
 
-`civ3remaster.ini` is created next to the executable on first run.
+`civ3remaster.ini` is created next to the executable on first run (for the macOS
+app, in `~/Library/Application Support/Civ3Remaster`).
 
 | Setting | Meaning |
 |---|---|

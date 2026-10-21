@@ -36,8 +36,18 @@ fs::path self_dir() {
 	return base;
 }
 
-// The Conquests directory: next to us (drop-in install), or given explicitly.
-fs::path find_conquests_dir(int argc, char** argv) {
+// A macOS app bundle (tools/bundle-macos.sh) carries the install in
+// Contents/Resources/game, and SDL_GetBasePath is then Contents/Resources.
+std::optional<fs::path> bundled_conquests_dir() {
+	const fs::path dir = self_dir() / "game" / "Conquests";
+	std::error_code ec;
+	if (!fs::exists(dir / civ3_module.name, ec)) return std::nullopt;
+	return dir;
+}
+
+// The Conquests directory: given explicitly, carried by the app bundle, or
+// next to us (drop-in install).
+fs::path find_conquests_dir(int argc, char** argv, const std::optional<fs::path>& bundled) {
 	std::optional<fs::path> game_dir;
 	for (int i = 1; i < argc; ++i) {
 		if (std::strcmp(argv[i], "--game-dir") != 0) usage_error((std::string("unknown argument: ") + argv[i]).c_str());
@@ -46,6 +56,7 @@ fs::path find_conquests_dir(int argc, char** argv) {
 	}
 	if (game_dir) return *game_dir / "Conquests";
 	if (const char* env = std::getenv("CIV3_DIR")) return fs::path(env) / "Conquests";
+	if (bundled) return *bundled;
 	return self_dir();
 }
 
@@ -61,11 +72,8 @@ void set_log_level_from_env() {
 	else usage_error("CIV3R_LOG must be one of trace, debug, info, warn, error");
 }
 
-// CIV3R_OVERLAY (tests): where file writes go instead of the install.
-std::optional<fs::path> overlay_from_env() {
-	const char* v = std::getenv("CIV3R_OVERLAY");
-	if (!v) return std::nullopt;
-	if (!*v) usage_error("CIV3R_OVERLAY is set but empty");
+// Where file writes go instead of the install.
+fs::path make_overlay(const char* v) {
 	// Canonical, so one directory always gets the same lock files and cache keys.
 	std::error_code ec;
 	fs::create_directories(v, ec);
@@ -77,14 +85,40 @@ std::optional<fs::path> overlay_from_env() {
 	return dir;
 }
 
+// CIV3R_OVERLAY (tests).
+std::optional<fs::path> overlay_from_env() {
+	const char* v = std::getenv("CIV3R_OVERLAY");
+	if (!v) return std::nullopt;
+	if (!*v) usage_error("CIV3R_OVERLAY is set but empty");
+	return make_overlay(v);
+}
+
+// The app bundle is signed and may be read-only (in /Applications, or
+// translocated by Gatekeeper), so its settings, saves and everything else the
+// game writes go to the user's folder (~/Library/Application Support/Civ3Remaster),
+// laid out like the install.
+fs::path user_data_dir() {
+	char* pref = SDL_GetPrefPath("", "Civ3Remaster");
+	if (!pref) {
+		std::fprintf(stderr, "cannot find a folder for settings and saves: %s\n", SDL_GetError());
+		std::exit(1);
+	}
+	const fs::path dir = make_overlay(pref);
+	SDL_free(pref);
+	return dir;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
 	set_log_level_from_env();
-	const std::optional<fs::path> overlay = overlay_from_env();
-	const fs::path conquests = fs::weakly_canonical(find_conquests_dir(argc, argv));
-	const fs::path exe = conquests / civ3_module.name;
+	const std::optional<fs::path> bundled = bundled_conquests_dir();
+	const fs::path conquests = fs::weakly_canonical(find_conquests_dir(argc, argv, bundled));
 	std::error_code ec;
+	const bool in_bundle = bundled && fs::equivalent(conquests, *bundled, ec);
+	std::optional<fs::path> overlay = overlay_from_env();
+	if (!overlay && in_bundle) overlay = user_data_dir();
+	const fs::path exe = conquests / civ3_module.name;
 	if (!fs::exists(exe, ec)) {
 		std::fprintf(stderr,
 		             "Civ3Conquests.exe not found in %s.\n"
@@ -96,7 +130,8 @@ int main(int argc, char** argv) {
 	const fs::path root = conquests.parent_path();
 	RC_INFO("Civilization III Complete (%s release) at %s", CIV3R_RELEASE, root.string().c_str());
 
-	hle::load_config((self_dir() / "civ3remaster.ini").string());
+	// The bundle's settings sit with its saves, at the top of the overlay.
+	hle::load_config(((in_bundle ? *overlay : self_dir()) / "civ3remaster.ini").string());
 	hle::autotest::init();
 	SDL_SetAppMetadata("Civilization III Remaster", "0.1", "dev.gurney.civ3remaster");
 	if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
