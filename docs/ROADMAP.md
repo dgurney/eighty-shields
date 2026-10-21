@@ -64,11 +64,14 @@ every step, as OpenRCT2 did:
    calls. The first ones are the C runtime's string and 64-bit helpers,
    `rand` and `srand`, and the runtime's startup down to the entry, with its
    per-thread data, locks and floating-point initialisation.
-2. **Typed views of guest memory.** Game structures (cities, units, leaders, the
-   BIC rules data, ...) get C++ declarations laid out exactly like the original, so
-   readable code can work with `City*` instead of offsets. The community's
-   reverse-engineering (C3X's `Civ3Conquests.h`, Antal1987's headers) can guide
-   this, but it can't be copied verbatim (it has no licence).
+2. **Typed views of guest memory** (done, `docs/ARCHITECTURE.md`, "Typed views of
+   game structures"). Game structures get C++ declarations laid out exactly like the
+   original, so readable code works with `city.owner()` instead of offsets: the tiles,
+   units, cities, players and every record of the scenario's rules are declared, with
+   their constructors and saved records hand-written and documented in `docs/re/`.
+   The community's reverse-engineering (C3X's `Civ3Conquests.h`, Antal1987's headers)
+   guided this, but it can't be copied verbatim (it has no licence). Generating the
+   declarations from a schema is to follow (#61).
 3. **Verification of every replacement.** A replaced function must leave the game
    state bit-identical:
    - **deterministic replay:** `CIV3R_DETERMINISTIC=1` plus scripted sessions over
