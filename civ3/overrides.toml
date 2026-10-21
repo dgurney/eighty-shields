@@ -2340,69 +2340,62 @@ steam = 0x0067278f
 gog = 0x006546e1
 args = ["stream"]
 globals = { _cflush = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_freebuf]
 steam = 0x0066f6e8
 gog = 0x006515ac
 args = ["stream"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_flush]
 steam = 0x0066ac61
 gog = 0x0064c591
 args = ["stream"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_filbuf]
 steam = 0x0066fc77
 gog = 0x00651e79
 args = ["stream"]
 globals = { _cflush = "int32", __badioinfo = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_flsbuf]
 steam = 0x0066db3a
 gog = 0x0064f7de
 args = ["char", "stream"]
 globals = { _cflush = "int32", __badioinfo = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_stbuf]
 steam = 0x0066fbc0
 gog = 0x00651dc2
 args = ["stream"]
 globals = { _cflush = "int32", _stdbuf = "table:2:pointer-or-null" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_ftbuf]
 steam = 0x0066fc4d
 gog = 0x00651e4f
 args = ["int32", "stream"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_ungetc_lk]
 steam = 0x00672ef1
 gog = 0x00654e41
 args = ["char", "stream"]
 globals = { _cflush = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_openfile]
 steam = 0x0066f903
 gog = 0x00651b05
 args = ["path", "fopen-mode", "shflag", "stream"]
 globals = { _cflush = "int32", _commode = "int32" }
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-44, 4], [-36, 4], [-27, 2]] }
+keeps.gog = { frame = [[-44, 7], [-36, 4], [-31, 2], [-25, 1]] }
+level = "readable"
 
 # The C runtime's formatted output and input (civ3/crt/output.cpp,
 # input.cpp, cvt.cpp, ld12.cpp and wchar.cpp, docs/re/crt.md, "Formatted
