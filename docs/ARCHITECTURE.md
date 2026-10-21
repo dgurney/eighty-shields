@@ -363,7 +363,23 @@ difference can be bisected against. Every override is checked twice:
   overrides on and off (or against a baseline from before the override), on
   the same machine, for each release. `tools/tests/golden-check.sh` brings
   both releases' builds with and without overrides up to date, runs all
-  four at once and compares them.
+  four at once and compares them. Its hashes are of memory and by value
+  ("Testing aids"), which must agree: a change that leaves one the same and
+  not the other is reported as a failure.
+
+The memory hashes hold for as long as hand-written code keeps the
+original's memory, which it must while recompiled code reads what it
+leaves. The finished program keeps only the original's game logic, so the
+first change that has to leave memory otherwise (the heap, a call site of
+#102 whose frame later code reads, game objects on the host) switches the
+check: from then on a change must give the same value hashes and saves
+without the bytes the game never set (`GOLDEN_BY=value
+tools/tests/golden-check.sh`, `docs/re/heap.md`), and the memory hashes and
+`CIV3R_STATE_DUMP` are aids for finding where two runs differ. That change
+records the switch here and in `docs/ROADMAP.md`. What a heap with another
+layout has to keep of the original's is in `docs/re/heap.md`, "What the game
+reads". The `overrides` suite compares guest state under Unicorn, which
+holds until whole subsystems are native.
 
 The first overrides are the statically linked C runtime's string functions
 and 64-bit arithmetic helpers (`civ3/crt/`), on the host's C library but

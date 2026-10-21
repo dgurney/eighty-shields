@@ -9,7 +9,14 @@
 #
 # By default the pairs are build and build-off-steam, build-gog and
 # build-off-gog. Each build plays the install it was configured with
-# (CIV3_DIR). Exits 1 if a pair differs or a session failed.
+# (CIV3_DIR). Exits 1 if a pair differs or a session failed. A pair whose
+# memory hashes agree but whose value hashes don't, or the other way round,
+# is reported as such: while hand-written code keeps the original's memory,
+# the two hashes must agree on every change (#103).
+#
+# With GOLDEN_BY=value, only the value hashes and the saves, without the
+# bytes the game never set (GOLDEN_UNSET=ignore), are compared: the check
+# for a change that leaves memory otherwise than the original.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -42,10 +49,14 @@ for b in "${builds[@]}"; do
 	ninja -C "$b"
 done
 
+by_value=0 unset_bytes=
+if [[ ${GOLDEN_BY:-} == value ]]; then
+	by_value=1 unset_bytes=ignore
+fi
 pids=()
 for k in "${!builds[@]}"; do
-	CIV3_DIR=$(cached "${builds[k]}" CIV3_DIR) "$repo/tools/tests/golden.sh" "${builds[k]}" "$work/$k" \
-		>"$work/$k.txt" 2>"$work/$k.err" &
+	CIV3_DIR=$(cached "${builds[k]}" CIV3_DIR) GOLDEN_UNSET=$unset_bytes \
+		"$repo/tools/tests/golden.sh" "${builds[k]}" "$work/$k" >"$work/$k.txt" 2>"$work/$k.err" &
 	pids+=($!)
 done
 failed=0
@@ -58,10 +69,25 @@ for k in "${!builds[@]}"; do
 done
 ((failed)) && exit 1
 
+# The lines of a run that are compared: by value, its memory hashes are not.
+compared() {
+	if ((by_value)); then grep -v ': state hash ' "$1"; else cat "$1"; fi
+}
+# Whether two runs' hashes of a kind (state or value) are the same.
+same() { cmp -s <(grep ": $1 hash " "$2") <(grep ": $1 hash " "$3"); }
 for ((k = 0; k < $#; k += 2)); do
 	on=${builds[k]} off=${builds[k + 1]}
-	if diff -u --label "$off" --label "$on" "$work/$((k + 1)).txt" "$work/$k.txt"; then
-		echo "$on and $off: same hashes and saves ($(grep -c . "$work/$k.txt") lines)"
+	if ! ((by_value)); then
+		memory=0 value=0
+		same state "$work/$k.txt" "$work/$((k + 1)).txt" || memory=1
+		same value "$work/$k.txt" "$work/$((k + 1)).txt" || value=1
+		if ((memory != value)); then
+			echo "$on and $off: the memory and value hashes disagree" >&2
+			failed=1
+		fi
+	fi
+	if diff -u --label "$off" --label "$on" <(compared "$work/$((k + 1)).txt") <(compared "$work/$k.txt"); then
+		echo "$on and $off: same hashes and saves ($(compared "$work/$k.txt" | grep -c .) lines)"
 		continue
 	fi
 	failed=1
