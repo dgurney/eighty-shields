@@ -136,17 +136,9 @@ CIV3_HAND_WRITTEN(strlen);
 namespace {
 
 // Steam's functions start with `push ebp; mov ebp, esp`, and their callees,
-// compiled alike, save that ebp: it points at the saved one, just below the
-// entry esp, while the function runs. Their locals and the ebx, esi and edi
-// they save below them put their calls `locals` + 0x10 bytes below the entry
-// esp, 0xc more with an exception registration, which is at ebp - 0xc.
-class Frame {
-public:
-	explicit Frame(rc::Cpu& c) : ebp_(c, &rc::Cpu::ebp, c.esp - 4) {}
-
-private:
-	civ3::Holding ebp_;
-};
+// compiled alike, save that ebp (civ3::frame_pointer). Their locals and the
+// ebx, esi and edi they save below them put their calls `locals` + 0x10
+// bytes below the entry esp, or 0xc more with an exception registration.
 
 // A virtual call of jgl's object.
 uint32_t call_jgl(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args) {
@@ -161,7 +153,7 @@ CIV3_THISCALL(surface_construct, 0) {
 	constexpr uint32_t self = civ3::entries::surface_construct;
 	constexpr uint32_t depth = 0x64;
 	const Surface s(c, c.ecx);
-	const Frame frame(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const civ3::Registration registration(c, c.esp - 0x10, civ3::entries::surface_construct_unwind);
 	method_at(c, depth, civ3_surface_base_construct, s.addr);
 	method_at(c, depth, civ3_table_construct, s.addr + Surface::link_spots_at);
@@ -177,7 +169,7 @@ CIV3_THISCALL(surface_construct, 0) {
 CIV3_THISCALL(surface_delete, 1) {
 	constexpr uint32_t depth = 0x54;
 	const uint32_t s = c.ecx, flags = A(0);
-	const Frame frame(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	method_at(c, depth, civ3_surface_destruct, s);
 	if (flags & 1) civ3::call_at(c, depth, civ3_operator_delete, {s});
 	return s;
@@ -189,7 +181,7 @@ CIV3_THISCALL(surface_destruct, 0) {
 	const Surface s(c, c.ecx);
 	// Later code reads the esi the original saves.
 	civ3::leave(c, -0x5c, c.esi);
-	const Frame frame(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const civ3::Registration registration(c, c.esp - 0x10, civ3::entries::surface_destruct_unwind);
 	s.vtable() = civ3::globals::surface_vtable;
 	method_at(c, depth, civ3_surface_release, s.addr);
@@ -208,7 +200,7 @@ CIV3_THISCALL(surface_release, 0) {
 	const Surface s(c, c.ecx);
 	// Later code reads the edi the original saves.
 	civ3::leave(c, -0x64, c.edi);
-	const Frame frame(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	if (const uint32_t jgl = s.jgl_surface()) call_jgl(c, depth, jgl_object::destroy_surface, {jgl});
 	if (!rd32(c, civ3::globals::surface_creating)) {
 		if (const uint32_t palette = s.own_palette().get()) {
@@ -242,7 +234,7 @@ CIV3_THISCALL(surface_init, 6) {
 	// surface's result.
 	civ3::leave(c, -4, c.ebp);
 	civ3::leave(c, -0x50, c.ebx);
-	const Frame frame(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	method_at(c, depth, civ3_surface_release, s.addr);
 	s.jgl_surface() = call_jgl(c, depth, jgl_object::new_surface, {s.addr, jgl_flags(s, flags)});
 	const uint32_t r = virtual_at(c, depth, s.jgl_surface(), jgl_surface::create, {width, height, bits, s.jgl_flags()});
@@ -269,7 +261,7 @@ CIV3_THISCALL(surface_create, 3) {
 	constexpr uint32_t depth = 0x5c;
 	const Surface s(c, c.ecx);
 	const uint32_t width = A(0), height = A(1), bits = A(2);
-	const Frame frame(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	wr32(c, civ3::globals::surface_creating, 1);
 	uint32_t r;
 	if (virtual_at(c, depth, s.addr, Surface::delegate)) {
@@ -299,7 +291,7 @@ CIV3_THISCALL(pcx_read, 5) {
 	const uint32_t path = A(0), given = A(1), first = A(2), count = A(3), flags = A(4);
 	// Later code reads the ebx the original saves.
 	civ3::leave(c, -0x1a4, c.ebx);
-	const Frame frame(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const civ3::Registration registration(c, c.esp - 0x10, civ3::entries::pcx_read_unwind);
 	// The mapped file and the name, whose addresses the original passes on.
 	const uint32_t file = c.esp - 0x28, name = c.esp - 0x130;
@@ -365,6 +357,9 @@ CIV3_THISCALL(surface_construct, 0) {
 	constexpr uint32_t depth = 0x18;
 	const Surface s(c, c.ecx);
 	const civ3::Registration registration(c, c.esp - 0xc, civ3::entries::surface_construct_unwind);
+	// It holds the surface in esi and 0 in ebx, which the tables'
+	// constructors save.
+	const civ3::Holding esi(c, &rc::Cpu::esi, s.addr), ebx(c, &rc::Cpu::ebx, 0);
 	s.vtable() = civ3::globals::surface_base_vtable;
 	s.jgl_surface() = 0;
 	method_at(c, depth, civ3_table_construct, s.addr + Surface::link_spots_at);
@@ -377,19 +372,23 @@ CIV3_THISCALL(surface_construct, 0) {
 	return s.addr;
 }
 
-// The scalar deleting destructor, as Steam's (above).
+// The scalar deleting destructor, as Steam's (above), with the surface in
+// esi, which its callees save.
 CIV3_THISCALL(surface_delete, 1) {
 	const uint32_t s = c.ecx, flags = A(0);
+	const civ3::Holding esi(c, &rc::Cpu::esi, s);
 	method_at(c, 4, civ3_surface_destruct, s);
 	if (flags & 1) civ3::call_at(c, 4, civ3_operator_delete, {s});
 	return s;
 }
 
-// The destructor, as Steam's (above).
+// The destructor, as Steam's (above), with the surface in esi, which its
+// callees save.
 CIV3_THISCALL(surface_destruct, 0) {
 	constexpr uint32_t depth = 0x14;
 	const Surface s(c, c.ecx);
 	const civ3::Registration registration(c, c.esp - 0xc, civ3::entries::surface_destruct_unwind);
+	const civ3::Holding esi(c, &rc::Cpu::esi, s.addr);
 	s.vtable() = civ3::globals::surface_vtable;
 	method_at(c, depth, civ3_surface_release, s.addr);
 	method_at(c, depth, civ3_table_destruct, s.addr + Surface::dropdown_spots_at);
@@ -401,12 +400,11 @@ CIV3_THISCALL(surface_destruct, 0) {
 CIV3_THISCALL(surface_release, 0) {
 	constexpr uint32_t depth = 0x10;
 	const Surface s(c, c.ecx);
-	const civ3::CalleeSaved saved(c);
 	// The original holds 0 in ebx and the surface in esi, the own palette
 	// in edi, then each name's slot, with the names left in ebp, which free
 	// saves.
-	c.ebx = 0;
-	c.esi = s.addr;
+	const civ3::Holding ebx(c, &rc::Cpu::ebx, 0), esi(c, &rc::Cpu::esi, s.addr), edi(c, &rc::Cpu::edi, c.edi),
+		ebp(c, &rc::Cpu::ebp, c.ebp);
 	if (const uint32_t jgl = s.jgl_surface())
 		virtual_at(c, depth, rd32(c, civ3::globals::jgl), jgl_object::destroy_surface, {jgl});
 	if (!rd32(c, civ3::globals::surface_creating)) {
@@ -481,16 +479,14 @@ CIV3_THISCALL(pcx_read, 5) {
 	const Surface s(c, c.ecx);
 	const uint32_t path = A(0), given = A(1), first = A(2), count = A(3), flags = A(4);
 	const civ3::Registration registration(c, c.esp - 0xc, civ3::entries::pcx_read_unwind);
-	const civ3::CalleeSaved saved(c);
 	// The mapped file and the name.
 	const uint32_t file = c.esp - 0x124, name = c.esp - 0x110;
+	// The original holds the surface in ebx, then the path in edi and the
+	// palette in ebp, 0 until it has one, which its callees save, the mapped
+	// file's destructor among them, and esi as it goes.
+	const civ3::Holding ebx(c, &rc::Cpu::ebx, s.addr);
 	method_at(c, depth, civ3_mapped_file_construct, file);
-	// The original holds the surface in ebx, the path in edi and the palette
-	// in ebp, 0 until it has one, which its callees save, the mapped file's
-	// destructor among them.
-	c.ebx = s.addr;
-	c.edi = path;
-	c.ebp = 0;
+	const civ3::Holding edi(c, &rc::Cpu::edi, path), ebp(c, &rc::Cpu::ebp, 0), esi(c, &rc::Cpu::esi, c.esi);
 	const uint32_t r = [&]() -> uint32_t {
 		if (!path) return Surface::bad_argument;
 		uint32_t palette = given;

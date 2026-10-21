@@ -258,21 +258,4 @@ inline constexpr uint32_t lut555 = 0x18;      // ()
 inline constexpr uint32_t lut565 = 0x1c;      // ()
 } // namespace jgl_palette
 
-// The caller's ebx, esi, edi and ebp, given back at the end of the scope:
-// GOG's functions keep their variables in them, and the code sets them as
-// the original holds them where its callees save them below the stack.
-struct CalleeSaved {
-	rc::Cpu& c;
-	const uint32_t ebx, esi, edi, ebp;
-	explicit CalleeSaved(rc::Cpu& c) : c(c), ebx(c.ebx), esi(c.esi), edi(c.edi), ebp(c.ebp) {}
-	~CalleeSaved() {
-		c.ebx = ebx;
-		c.esi = esi;
-		c.edi = edi;
-		c.ebp = ebp;
-	}
-	CalleeSaved(const CalleeSaved&) = delete;
-	CalleeSaved& operator=(const CalleeSaved&) = delete;
-};
-
 } // namespace civ3
