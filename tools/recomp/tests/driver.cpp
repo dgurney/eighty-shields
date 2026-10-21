@@ -705,6 +705,9 @@ struct UcHookState {
 	std::vector<std::pair<uint32_t, size_t>> frames;
 	const Test::Copy* copy = nullptr;
 	uint32_t copy_esp = 0;
+	// The esp that code that is no copy (a stub, a callback) was entered
+	// with from a copy: what it writes below it is its own frame.
+	uint32_t stub_esp = 0;
 	std::vector<uint8_t> kept;
 } g_hook;
 
@@ -735,16 +738,19 @@ const Test::Copy* copy_at(const Test& t, uint32_t ip) {
 
 // B ... writers: notes for each byte of the dead frame a write reaches
 // whether its writer keeps it, from the copy the block that runs is in (a
-// block never spans two) and that copy's frame: what other code writes
-// there is compared, and so are the bytes above a copy's arguments, its
-// callers', which it writes through pointers.
+// block never spans two) and that copy's frame: the bytes above a copy's
+// arguments, its callers', which it writes through pointers, are
+// compared. So is what other code writes there, but for the frames of the
+// stubs and callbacks, which stand for the HLE's imports and the rest of
+// the process: what they push is the tester's own, and the HLE leaves
+// nothing below the guest's esp.
 void uc_on_dead_write(uc_engine*, uc_mem_type, uint64_t address, int size, int64_t, void*) {
 	const Test& t = *g_hook.writers;
 	const Test::Copy* c = g_hook.copy;
 	for (int k = 0; k < size; ++k) {
 		const uint32_t a = static_cast<uint32_t>(address) + static_cast<uint32_t>(k);
 		if (a - t.dead_lo >= t.dead_hi - t.dead_lo) continue;
-		bool keep = true;
+		bool keep = c || a >= g_hook.stub_esp;
 		if (c && !c->all) {
 			const auto offset = static_cast<int32_t>(a - g_hook.copy_esp);
 			keep = offset >= c->end || std::any_of(c->keeps.begin(), c->keeps.end(), [&](const auto& r) {
@@ -763,6 +769,7 @@ void uc_on_block(uc_engine* uc, uint64_t address, uint32_t, void*) {
 		const uint32_t esp = static_cast<uint32_t>(g_uc_regs[4]);
 		auto& frames = g_hook.frames;
 		while (!frames.empty() && frames.back().first < esp) frames.pop_back();
+		if (g_hook.copy && !copy_at(*t, static_cast<uint32_t>(address))) g_hook.stub_esp = esp;
 		g_hook.copy = nullptr;
 		if (const Test::Copy* c = copy_at(*t, static_cast<uint32_t>(address))) {
 			const auto k = static_cast<size_t>(c - t->copies.data());

@@ -375,7 +375,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   copy's entry esp. A copy of a function whose entry has `frame = true`
   keeps its whole frame (`docs/ARCHITECTURE.md`, "Hand-written
   functions"), as does a copy of a recompiled function, which runs as its
-  copy on the lifted side too, and code that is no copy; one without it
+  copy on the lifted side too, and code that is no copy, but for the
+  frames of the stubs and callbacks below the esp a copy calls them with
+  (what they push is the tester's, and the HLE's imports they stand for
+  leave nothing below the guest's esp); one without it
   keeps what its `keeps` lists, `keeps = { frame = [[offset, length], ...],
   registers = ["ecx[16:31]", ...] }`, the frame's bytes by offset from its
   entry esp, and what it writes above its arguments, its callers' bytes
