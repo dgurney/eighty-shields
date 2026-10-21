@@ -814,8 +814,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   open, read_line and close, the global reader's thunks, the search path's
   find and fopen, the mapped file's open and close), with writes of dwords
   between them, and notes each call's result, hashes of the object it
-  worked on and of the reader's line, and the ecx and edx it returns with;
-  a read is skipped when the reader has no file, which would read through a
+  worked on and of the reader's line, and of the ecx and edx it returns
+  with what the function keeps (all of them with `frame = true`, else the
+  parts its `keeps` lists); a read is skipped when the reader has no file, which would read through a
   null stream. The scripts read every
   text file under the `--corpus` paths, each content once (121 in the
   installs), whole through the global reader, then look up its keys out of

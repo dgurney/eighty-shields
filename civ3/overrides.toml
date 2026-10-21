@@ -3054,71 +3054,67 @@ level = "readable"
 steam = 0x00629e10
 gog = 0x0060e730
 test = "text"
-frame = true
-level = "faithful"
+level = "readable"
 
 [text_reader_close]
 steam = 0x00629fd0
 gog = 0x0060e840
 test = "text"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-7, 1]] }
+keeps.gog = { frame = [[-4, 4]] }
+level = "readable"
 
 [text_reader_open]
 steam = 0x0062a010
 gog = 0x0060e870
 test = "text"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-183, 3], [-176, 4], [-168, 4]] }
+keeps.gog = { frame = [[-100, 8], [-91, 11], [-65, 8]] }
+level = "readable"
 
 [text_reader_read_line]
 steam = 0x0062a2d0
 gog = 0x0060eae0
 test = "text"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-100, 4], [-87, 2], [-83, 3], [-77, 1]] }
+level = "readable"
 
 [text_open]
 steam = 0x00629d20
 gog = 0x0060e6b0
 test = "text"
-frame = true
-level = "faithful"
+level = "readable"
 
 [text_read_line]
 steam = 0x00629d50
 gog = 0x0060e6d0
 test = "text"
-frame = true
-level = "faithful"
+level = "readable"
 
 [search_path_find]
 steam = 0x006521a0
 gog = 0x0062e6f0
 test = "text"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-415, 3]] }
+level = "readable"
 
 [search_path_fopen]
 steam = 0x00657e80
 gog = 0x006340b0
 test = "text"
-frame = true
-level = "faithful"
+level = "readable"
 
 [mapped_file_open]
 steam = 0x0064de20
 gog = 0x0062aee0
 test = "text"
-frame = true
-level = "faithful"
+level = "readable"
 
 [mapped_file_close]
 steam = 0x0064e0b0
 gog = 0x0062b0c0
 test = "text"
-frame = true
-level = "faithful"
+level = "readable"
 
 # The string functions that the text reader trims its lines with: the last
 # LF cut off, and the white space at both ends. The text test runs them on
@@ -3128,29 +3124,30 @@ level = "faithful"
 steam = 0x00618060
 gog = 0x00601de0
 test = "text"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-6, 2]] }
+level = "readable"
 
 [string_trim]
 steam = 0x00618030
 gog = 0x00601dc0
 test = "text"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-84, 4], [-77, 1], [-71, 3], [-4, 4]] }
+level = "readable"
 
 [string_trim_end]
 steam = 0x00617fd0
 gog = 0x00601d80
 test = "text"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-94, 2], [-11, 3]] }
+level = "readable"
 
 [string_trim_start]
 steam = 0x00617f80
 gog = 0x00601d30
 test = "text"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-92, 4], [-87, 7], [-76, 4], [-7, 7]] }
+keeps.gog = { frame = [[-15, 2]] }
+level = "readable"
 
 # The engine's PCX decoders (civ3/engine/pcx.cpp, docs/re/engine.md): the
 # front end that skips the files' prefix and picks a decoder, the decoders

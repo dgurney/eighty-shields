@@ -382,7 +382,8 @@ checked by hand: the thunks name the global reader (Steam 0x00ccfe18, GOG
 but for what GOG's compiler inlined. Steam's `string_clear` and
 `string_append` (above) build the search path's paths; GOG's compiler
 inlined them, and `strlen`, `strcpy` and `strcat` in the reader's open, as
-string instructions, whose registers the code keeps. GOG's `text_read_line`
+string instructions, which leave in esi and edi what the callees after them
+save (`civ3/engine/files.cpp` sets them so). GOG's `text_read_line`
 is `mov ecx, reader; jmp read_line`, and its `search_path_fopen` writes the
 path into its own argument's slot and jumps to `fopen`.
 

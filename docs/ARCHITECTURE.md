@@ -618,8 +618,12 @@ goes round only for a file open already or a key whose offset the key
 indexes give, and Steam's open that reads its locals back from its frame,
 where a long key runs into them. They read
 through the hand-written C runtime's streams and call Windows' file and
-mapping functions through the import table; GOG's inlined string functions
-leave their registers as the original's string instructions do. Their test
+mapping functions through the import table. They are `readable`: they
+leave what later code reads of the original's frames (Steam's open keeps
+its locals in its frame for the long key, and GOG's the key's buffer),
+call at the original's depths, and give the callees the registers the
+original holds, also where GOG's inlined string functions leave them.
+Their test
 is the `overrides` suite's text test (`test = "text"`): the C runtime's
 streams over the in-memory file system, with every text file of both
 installs and their scenarios read whole and searched for its keys, and

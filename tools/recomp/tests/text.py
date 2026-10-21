@@ -55,6 +55,7 @@ import struct
 import types
 from dataclasses import dataclass, field
 
+from .. import registers
 from . import files as F
 from . import templates as T
 from .gen_funcs import copy_snippet, globals_init
@@ -178,12 +179,12 @@ CALLS = {OP_CONSTRUCT: ("text_reader_construct", 0, False, False),
 READS = (OP_READ, OP_READ_ALL, OP_GREAD, OP_GREAD_ALL)
 
 
-def driver(name: str, targets: dict[str, str]) -> Snippet:
+def driver(name: str, targets: dict[str, str], kept: dict[str, tuple[int, int]]) -> Snippet:
     """The driver at label `name`: it runs the script at SCRIPT, calling
     targets[fn] for the operations, and notes each call (TEXT_note) with its
     index, its result, the hashes of the operation's two areas (TEXT_hash)
-    and the ecx and edx it returned with. It returns the number of
-    operations."""
+    and of the ecx and edx it returned with the bits kept[fn], what the
+    function keeps of them. It returns the number of operations."""
     lines = [f"{name}:", "push ebx", "push esi", "push edi", "push ebp", f"mov esi, {SCRIPT:#x}", "xor ebp, ebp",
              "10:", "mov eax, dword ptr [esi]", f"cmp eax, {OP_END}", "je 19f", f"cmp eax, {OP_SET}", "jne 11f",
              "mov ecx, dword ptr [esi+4]", "mov edx, dword ptr [esi+8]", "mov dword ptr [ecx], edx", "jmp 18f", "11:"]
@@ -195,6 +196,7 @@ def driver(name: str, targets: dict[str, str]) -> Snippet:
         lines += [f"cmp eax, {op}", f"jne {100 + op}f"] + skip + \
                  [f"push dword ptr [esi+{8 + 4 * k}]" for k in reversed(range(nargs))] + \
                  ["mov ecx, dword ptr [esi+4]", f"call {targets[fn]}"] + \
+                 [f"and {r}, {m:#x}" for r, m in zip(("ecx", "edx"), kept[fn]) if m != M32] + \
                  ([f"add esp, {4 * nargs}"] if cdecl and nargs else []) + ["jmp 17f", f"{100 + op}:"]
     repeats = [op for op, (_, _, _, again) in CALLS.items() if again]
     lines += ["jmp 18f",
@@ -695,13 +697,20 @@ def text_tests(game: dict, release: str, img, prepare, data_places, check_places
     slots = {relocated(a): stub_of[n] for a, n in imports.items()}
     helpers = [guest(n, g) for n, g in driver_guests().items()]
 
+    # The bits of ecx and edx that each driven function keeps.
+    kept = {}
+    for n in DRIVEN:
+        ov = by_name[n][1]
+        parts = registers.ALL if ov.frame else registers.parse(ov.keeps_registers)
+        kept[n] = (registers.part_bits(parts >> 3 & 7), registers.part_bits(parts >> 6 & 7))
     own_copies = {n: copy_snippet(EXE, by_name[n][0], infos[by_name[n][0]], prefix=f"X_{n}", callees="O")
                   for n in DRIVEN}
     for n, s in own_copies.items():
         hand_written[s.name] = f"civ3_tested_{n}"
-    sides = [("hand-written", driver("TEXT_drive_hand_written", {n: s.name for n, s in own_copies.items()}),
+    sides = [("hand-written", driver("TEXT_drive_hand_written", {n: s.name for n, s in own_copies.items()}, kept),
               list(own_copies.values())),
-             ("recompiled", driver("TEXT_drive_recompiled", {n: label(EXE, by_name[n][0], "O") for n in DRIVEN}), [])]
+             ("recompiled", driver("TEXT_drive_recompiled", {n: label(EXE, by_name[n][0], "O") for n in DRIVEN},
+                                   kept), [])]
 
     os.makedirs(data_dir, exist_ok=True)
     rng = random.Random(f"text:{release}")
