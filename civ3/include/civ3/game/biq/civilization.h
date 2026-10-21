@@ -20,7 +20,7 @@ static_assert(sizeof(CityNameLayout) == 24);
 
 struct CityName : View<CityName, CityNameLayout> {
 	using View::View;
-	CIV3_FIELD(text)
+	CIV3_FIELDS(text)
 };
 
 struct LeaderNameLayout {
@@ -30,7 +30,7 @@ static_assert(sizeof(LeaderNameLayout) == 32);
 
 struct LeaderName : View<LeaderName, LeaderNameLayout> {
 	using View::View;
-	CIV3_FIELD(text)
+	CIV3_FIELDS(text)
 };
 
 struct CivilizationLayout {
@@ -115,16 +115,12 @@ static_assert(sizeof(CivilizationLayout) == 0x974);
 struct Civilization : View<Civilization, CivilizationLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("RACE");
-	CIV3_FIELD(vtable) CIV3_FIELD(city_names_borrowed) CIV3_FIELD(military_leaders_borrowed)
-	CIV3_FIELD(scientific_leaders_borrowed) CIV3_FIELD(unread) CIV3_FIELD(city_names) CIV3_FIELD(military_leaders)
-	CIV3_FIELD(leader_name) CIV3_FIELD(leader_title) CIV3_FIELD(civilopedia) CIV3_FIELD(adjective) CIV3_FIELD(name)
-	CIV3_FIELD(noun) CIV3_FIELD(forward_animations) CIV3_FIELD(reverse_animations) CIV3_FIELD(culture_group)
-	CIV3_FIELD(leader_gender) CIV3_FIELD(gender) CIV3_FIELD(aggression) CIV3_FIELD(id)
-	CIV3_FIELD(shunned_government) CIV3_FIELD(favourite_government) CIV3_FIELD(city_name_count)
-	CIV3_FIELD(military_leader_count) CIV3_FIELD(default_colour) CIV3_FIELD(unique_colour) CIV3_FIELD(free_techs)
-	CIV3_FIELD(traits) CIV3_FIELD(governor_settings) CIV3_FIELD(build_never) CIV3_FIELD(build_often)
-	CIV3_FIELD(plurality) CIV3_FIELD(king_unit) CIV3_FIELD(flavours) CIV3_FIELD(format) CIV3_FIELD(diplomacy_text)
-	CIV3_FIELD(scientific_leader_count) CIV3_FIELD(scientific_leaders)
+	CIV3_FIELDS(vtable, city_names_borrowed, military_leaders_borrowed, scientific_leaders_borrowed, unread,
+	            city_names, military_leaders, leader_name, leader_title, civilopedia, adjective, name, noun,
+	            forward_animations, reverse_animations, culture_group, leader_gender, gender, aggression, id,
+	            shunned_government, favourite_government, city_name_count, military_leader_count, default_colour,
+	            unique_colour, free_techs, traits, governor_settings, build_never, build_often, plurality,
+	            king_unit, flavours, format, diplomacy_text, scientific_leader_count, scientific_leaders)
 
 	// The vtable's slots (thiscall). The base class has the first eight, the
 	// scenario's class all nine; its name getters also set the grammar's

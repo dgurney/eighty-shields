@@ -23,7 +23,7 @@ static_assert(sizeof(DateLayout) == 0x70);
 
 struct Date : View<Date, DateLayout> {
 	using View::View;
-	CIV3_FIELD(io) CIV3_FIELD(year)
+	CIV3_FIELDS(io, year)
 };
 
 // Most likely 0x518 bytes: nothing reads or writes it past 0x514. The GAME
@@ -77,10 +77,9 @@ static_assert(sizeof(GameLayout) <= 0x518);
 
 struct Game : View<Game, GameLayout> {
 	using View::View;
-	CIV3_FIELD(io) CIV3_FIELD(save_nonce) CIV3_FIELD(flags) CIV3_FIELD(unit_count) CIV3_FIELD(city_count)
-	CIV3_FIELD(colony_count) CIV3_FIELD(random) CIV3_FIELD(human_players) CIV3_FIELD(airbase_count)
-	CIV3_FIELD(victory_location_count) CIV3_FIELD(radar_tower_count) CIV3_FIELD(outpost_count)
-	CIV3_FIELD(play_time) CIV3_FIELD(record_version) CIV3_FIELD(date) CIV3_FIELD(ticks_at_save)
+	CIV3_FIELDS(io, save_nonce, flags, unit_count, city_count, colony_count, random, human_players, airbase_count,
+	            victory_location_count, radar_tower_count, outpost_count, play_time, record_version, date,
+	            ticks_at_save)
 
 	// flags: loading a saved game keeps its random state, where otherwise the
 	// generator is seeded from timeGetTime.

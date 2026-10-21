@@ -16,7 +16,7 @@ static_assert(sizeof(AnimationLayout) == 0x188);
 
 struct Animation : View<Animation, AnimationLayout> {
 	using View::View;
-	CIV3_FIELD(vtable)
+	CIV3_FIELDS(vtable)
 };
 
 } // namespace civ3

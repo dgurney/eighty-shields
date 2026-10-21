@@ -19,7 +19,7 @@ static_assert(sizeof(IdSlotLayout) == 0x8);
 
 struct IdSlot : View<IdSlot, IdSlotLayout> {
 	using View::View;
-	CIV3_FIELD(next_free) CIV3_FIELD(item)
+	CIV3_FIELDS(next_free, item)
 };
 
 // The list, the same in both releases.
@@ -40,8 +40,7 @@ static_assert(sizeof(IdListLayout) == 0x18);
 
 struct IdList : View<IdList, IdListLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(slots) CIV3_FIELD(free_head) CIV3_FIELD(free_count) CIV3_FIELD(last)
-	CIV3_FIELD(capacity)
+	CIV3_FIELDS(vtable, slots, free_head, free_count, last, capacity)
 
 	// Where the objects' list-item base is, whose address a slot holds.
 	static constexpr uint32_t item_base = 0x1c;

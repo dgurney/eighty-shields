@@ -59,7 +59,7 @@ static_assert(sizeof(InnerLayout) == 8);
 
 struct Inner : View<Inner, InnerLayout> {
 	using View::View;
-	CIV3_FIELD(x) CIV3_FIELD(y) CIV3_FIELD(flags)
+	CIV3_FIELDS(x, y, flags)
 };
 
 struct OuterLayout {
@@ -98,10 +98,8 @@ static_assert(sizeof(OuterLayout) == off(0x78, 0x80));
 
 struct Outer : View<Outer, OuterLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(byte) CIV3_FIELD(sbyte) CIV3_FIELD(word) CIV3_FIELD(count)
-	CIV3_FIELD(kind) CIV3_FIELD(scale) CIV3_FIELD(weight) CIV3_FIELD(big) CIV3_FIELD(inner_ptr)
-	CIV3_FIELD(inner_ptrs) CIV3_FIELD(values) CIV3_FIELD(opaque) CIV3_FIELD(inner) CIV3_FIELD(inners)
-	CIV3_FIELD(grid) CIV3_FIELD(name) CIV3_FIELD(names) CIV3_FIELD(tail)
+	CIV3_FIELDS(vtable, byte, sbyte, word, count, kind, scale, weight, big, inner_ptr, inner_ptrs, values, opaque,
+	            inner, inners, grid, name, names, tail)
 };
 
 // The proxies each layout type gives.

@@ -27,7 +27,7 @@ static_assert(sizeof(TripleNodeLayout) == 0x18);
 
 struct TripleNode : View<TripleNode, TripleNodeLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(item) CIV3_FIELD(next) CIV3_FIELD(prev)
+	CIV3_FIELDS(vtable, item, next, prev)
 };
 
 // A list of three-dword items, of which a player has three arrays of 32, one
@@ -46,7 +46,7 @@ static_assert(sizeof(TripleListLayout) == 0x10);
 
 struct TripleList : View<TripleList, TripleListLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(count) CIV3_FIELD(head) CIV3_FIELD(tail)
+	CIV3_FIELDS(vtable, count, head, tail)
 };
 
 // A player's culture: a record of its own, "CULT", of 0x1c to 0x2b, with
@@ -66,7 +66,7 @@ static_assert(sizeof(CultureLayout) == 0x2c);
 
 struct Culture : View<Culture, CultureLayout> {
 	using View::View;
-	CIV3_FIELD(io) CIV3_FIELD(unknown_1c) CIV3_FIELD(total) CIV3_FIELD(unknown_24) CIV3_FIELD(unknown_28)
+	CIV3_FIELDS(io, unknown_1c, total, unknown_24, unknown_28)
 };
 
 // A player's espionage, of two kinds: a record of its own, "ESPN", of 0x1c
@@ -86,8 +86,7 @@ static_assert(sizeof(EspionageLayout) == 0x3c);
 
 struct Espionage : View<Espionage, EspionageLayout> {
 	using View::View;
-	CIV3_FIELD(io) CIV3_FIELD(unknown_1c) CIV3_FIELD(unknown_20) CIV3_FIELD(unknown_24) CIV3_FIELD(kind)
-	CIV3_FIELD(unknown_2c)
+	CIV3_FIELDS(io, unknown_1c, unknown_20, unknown_24, kind, unknown_2c)
 };
 
 // A queue of up to 256 dwords in a ring; its methods are not identified.
@@ -107,7 +106,7 @@ static_assert(sizeof(RingLayout) == 0x410);
 
 struct Ring : View<Ring, RingLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(changed) CIV3_FIELD(start) CIV3_FIELD(count) CIV3_FIELD(items)
+	CIV3_FIELDS(vtable, changed, start, count, items)
 };
 
 // A hash table, not saved; its methods are not identified.
@@ -122,7 +121,7 @@ static_assert(sizeof(PlayerHashLayout) == 0x14);
 
 struct PlayerHash : View<PlayerHash, PlayerHashLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(buckets) CIV3_FIELD(count) CIV3_FIELD(bucket_count) CIV3_FIELD(mask)
+	CIV3_FIELDS(vtable, buckets, count, bucket_count, mask)
 };
 
 // A player, of a class with an abstract base (docs/re/players.md): the base
@@ -347,32 +346,21 @@ static_assert(sizeof(PlayerLayout) == 0x20e4);
 
 struct Player : View<Player, PlayerLayout> {
 	using View::View;
-	CIV3_FIELD(io) CIV3_FIELD(id) CIV3_FIELD(race) CIV3_FIELD(unknown_24) CIV3_FIELD(unknown_28)
-	CIV3_FIELD(capital) CIV3_FIELD(difficulty) CIV3_FIELD(government_timer) CIV3_FIELD(unknown_38)
-	CIV3_FIELD(golden_age_end) CIV3_FIELD(flags) CIV3_FIELD(gold_key) CIV3_FIELD(gold_rest)
-	CIV3_FIELD(unknown_4c) CIV3_FIELD(unknown_50) CIV3_FIELD(unknown_9c) CIV3_FIELD(government)
-	CIV3_FIELD(mobilized) CIV3_FIELD(tiles_discovered) CIV3_FIELD(unknown_ac) CIV3_FIELD(unknown_ad)
-	CIV3_FIELD(unknown_f0) CIV3_FIELD(era) CIV3_FIELD(research_bulbs) CIV3_FIELD(research)
-	CIV3_FIELD(research_turns) CIV3_FIELD(unknown_104) CIV3_FIELD(units_by_strategy) CIV3_FIELD(unknown_148)
-	CIV3_FIELD(unknown_188) CIV3_FIELD(unit_count) CIV3_FIELD(military_unit_count) CIV3_FIELD(city_count)
-	CIV3_FIELD(unknown_198) CIV3_FIELD(landmass_count) CIV3_FIELD(unknown_1a0) CIV3_FIELD(luxury_rate)
-	CIV3_FIELD(science_rate) CIV3_FIELD(tax_rate) CIV3_FIELD(relations) CIV3_FIELD(unknown_b30)
-	CIV3_FIELD(unknown_bb0) CIV3_FIELD(unknown_c30) CIV3_FIELD(unknown_cb0) CIV3_FIELD(at_war)
-	CIV3_FIELD(unknown_d50) CIV3_FIELD(unknown_d70) CIV3_FIELD(unknown_d90) CIV3_FIELD(unknown_db0)
-	CIV3_FIELD(unknown_e30) CIV3_FIELD(contact) CIV3_FIELD(unknown_f30) CIV3_FIELD(unknown_fb0)
-	CIV3_FIELD(unknown_1030) CIV3_FIELD(unknown_10b0) CIV3_FIELD(unknown_10f8) CIV3_FIELD(customisation)
-	CIV3_FIELD(arrays_allocated) CIV3_FIELD(unknown_11b5) CIV3_FIELD(unknown_11b8) CIV3_FIELD(unknown_11c8)
-	CIV3_FIELD(unknown_11e4) CIV3_FIELD(password) CIV3_FIELD(unknown_130c) CIV3_FIELD(unknown_130d)
-	CIV3_FIELD(unknown_1330) CIV3_FIELD(unknown_13b0) CIV3_FIELD(unknown_1430) CIV3_FIELD(unknown_14b0)
-	CIV3_FIELD(unknown_14d0) CIV3_FIELD(unknown_14f0) CIV3_FIELD(unknown_1510) CIV3_FIELD(unknown_1530)
-	CIV3_FIELD(record_version) CIV3_FIELD(unknown_15b4) CIV3_FIELD(unknown_15b8) CIV3_FIELD(unknown_15c8)
-	CIV3_FIELD(unknown_15cc) CIV3_FIELD(unknown_15d0) CIV3_FIELD(unknown_15d4) CIV3_FIELD(unknown_15d8)
-	CIV3_FIELD(building_counts) CIV3_FIELD(unknown_15e0) CIV3_FIELD(unknown_15e4) CIV3_FIELD(unknown_15e8)
-	CIV3_FIELD(unknown_15ec) CIV3_FIELD(unit_type_counts) CIV3_FIELD(unknown_15f4) CIV3_FIELD(unknown_15f8)
-	CIV3_FIELD(unknown_15fc) CIV3_FIELD(unknown_1600) CIV3_FIELD(unknown_1604) CIV3_FIELD(unknown_1608)
-	CIV3_FIELD(unknown_160c) CIV3_FIELD(cities_on_landmass) CIV3_FIELD(unknown_1614) CIV3_FIELD(unknown_1618)
-	CIV3_FIELD(lists) CIV3_FIELD(culture) CIV3_FIELD(espionage) CIV3_FIELD(ring) CIV3_FIELD(lists_1cd0)
-	CIV3_FIELD(lists_1ed0) CIV3_FIELD(hash)
+	CIV3_FIELDS(io, id, race, unknown_24, unknown_28, capital, difficulty, government_timer, unknown_38,
+	            golden_age_end, flags, gold_key, gold_rest, unknown_4c, unknown_50, unknown_9c, government,
+	            mobilized, tiles_discovered, unknown_ac, unknown_ad, unknown_f0, era, research_bulbs, research,
+	            research_turns, unknown_104, units_by_strategy, unknown_148, unknown_188, unit_count,
+	            military_unit_count, city_count, unknown_198, landmass_count, unknown_1a0, luxury_rate,
+	            science_rate, tax_rate, relations, unknown_b30, unknown_bb0, unknown_c30, unknown_cb0, at_war,
+	            unknown_d50, unknown_d70, unknown_d90, unknown_db0, unknown_e30, contact, unknown_f30, unknown_fb0,
+	            unknown_1030, unknown_10b0, unknown_10f8, customisation, arrays_allocated, unknown_11b5,
+	            unknown_11b8, unknown_11c8, unknown_11e4, password, unknown_130c, unknown_130d, unknown_1330,
+	            unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0, unknown_14f0, unknown_1510, unknown_1530,
+	            record_version, unknown_15b4, unknown_15b8, unknown_15c8, unknown_15cc, unknown_15d0, unknown_15d4,
+	            unknown_15d8, building_counts, unknown_15e0, unknown_15e4, unknown_15e8, unknown_15ec,
+	            unit_type_counts, unknown_15f4, unknown_15f8, unknown_15fc, unknown_1600, unknown_1604,
+	            unknown_1608, unknown_160c, cities_on_landmass, unknown_1614, unknown_1618, lists, culture,
+	            espionage, ring, lists_1cd0, lists_1ed0, hash)
 
 	// The record version the game writes; reading a record before major 0x16
 	// leaves it 0. From version 1 on, the record ends with more dwords.

@@ -48,8 +48,7 @@ static_assert(sizeof(BiqVersionLayout) == 0x2d4);
 
 struct BiqVersion : View<BiqVersion, BiqVersionLayout> {
 	using View::View;
-	CIV3_FIELD(unread) CIV3_FIELD(unknown_4) CIV3_FIELD(unknown_8) CIV3_FIELD(major) CIV3_FIELD(minor)
-	CIV3_FIELD(description) CIV3_FIELD(title)
+	CIV3_FIELDS(unread, unknown_4, unknown_8, major, minor, description, title)
 };
 
 // The start of a BIQ file (after DCL decompression), where it is in guest
@@ -70,7 +69,7 @@ static_assert(sizeof(BiqHeaderLayout) == 0x2e0);
 
 struct BiqHeader : View<BiqHeader, BiqHeaderLayout> {
 	using View::View;
-	CIV3_FIELD(magic) CIV3_FIELD(section) CIV3_FIELD(count) CIV3_FIELD(length)
+	CIV3_FIELDS(magic, section, count, length)
 
 	// The record as the scenario keeps it: from the length on, it is the same.
 	BiqVersion version() const { return {mem, addr + static_cast<uint32_t>(offsetof(Layout, length))}; }
@@ -214,22 +213,15 @@ static_assert(sizeof(ScenarioLayout) <= 0x24f68);
 
 struct Scenario : View<Scenario, ScenarioLayout> {
 	using View::View;
-	CIV3_FIELD(io) CIV3_FIELD(biq_size) CIV3_FIELD(path) CIV3_FIELD(path_changed) CIV3_FIELD(load_path)
-	CIV3_FIELD(sections_loaded) CIV3_FIELD(default_citizen) CIV3_FIELD(lowest_culture_ratio)
-	CIV3_FIELD(lowest_culture_ratio_index) CIV3_FIELD(default_government) CIV3_FIELD(first_human_player)
-	CIV3_FIELD(base_unit_type_count)
-	CIV3_FIELD(building_count) CIV3_FIELD(city_count) CIV3_FIELD(citizen_count) CIV3_FIELD(colony_count)
-	CIV3_FIELD(culture_count) CIV3_FIELD(difficulty_count) CIV3_FIELD(era_count) CIV3_FIELD(espionage_count)
-	CIV3_FIELD(experience_count) CIV3_FIELD(resource_count) CIV3_FIELD(government_count)
-	CIV3_FIELD(leader_count) CIV3_FIELD(unit_type_count) CIV3_FIELD(civilization_count)
-	CIV3_FIELD(start_location_count) CIV3_FIELD(tech_count) CIV3_FIELD(worker_job_count)
-	CIV3_FIELD(terrain_count) CIV3_FIELD(unit_count) CIV3_FIELD(world_size_count) CIV3_FIELD(transition_government)
-	CIV3_FIELD(version) CIV3_FIELD(old_format)
-	CIV3_FIELD(buildings) CIV3_FIELD(citizens) CIV3_FIELD(cities) CIV3_FIELD(colonies) CIV3_FIELD(cultures)
-	CIV3_FIELD(difficulties) CIV3_FIELD(eras) CIV3_FIELD(espionage) CIV3_FIELD(experience) CIV3_FIELD(game_setup)
-	CIV3_FIELD(civilizations) CIV3_FIELD(resources) CIV3_FIELD(governments) CIV3_FIELD(leaders)
-	CIV3_FIELD(unit_types) CIV3_FIELD(rules) CIV3_FIELD(start_locations) CIV3_FIELD(techs) CIV3_FIELD(worker_jobs)
-	CIV3_FIELD(terrains) CIV3_FIELD(units) CIV3_FIELD(world_sizes) CIV3_FIELD(map)
+	CIV3_FIELDS(io, biq_size, path, path_changed, load_path, sections_loaded, default_citizen, lowest_culture_ratio,
+	            lowest_culture_ratio_index, default_government, first_human_player, base_unit_type_count,
+	            building_count, city_count, citizen_count, colony_count, culture_count, difficulty_count, era_count,
+	            espionage_count, experience_count, resource_count, government_count, leader_count, unit_type_count,
+	            civilization_count, start_location_count, tech_count, worker_job_count, terrain_count, unit_count,
+	            world_size_count, transition_government, version, old_format, buildings, citizens, cities, colonies,
+	            cultures, difficulties, eras, espionage, experience, game_setup, civilizations, resources,
+	            governments, leaders, unit_types, rules, start_locations, techs, worker_jobs, terrains, units,
+	            world_sizes, map)
 
 	// The magics a BIQ file can start with: the loader takes all three, and
 	// the writer writes BICQ.

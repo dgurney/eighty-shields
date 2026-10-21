@@ -16,7 +16,7 @@ static_assert(sizeof(RandomLayout) == 0x4);
 
 struct Random : View<Random, RandomLayout> {
 	using View::View;
-	CIV3_FIELD(state)
+	CIV3_FIELDS(state)
 };
 
 // Its methods (civ3/game/random.cpp), native functions (civ3/native.h).

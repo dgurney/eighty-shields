@@ -128,17 +128,26 @@ target_compile_definitions(Civ3Remaster PRIVATE CIV3R_RELEASE="${CIV3_RELEASE}")
 # in the recompiler's tester (civ3/include/civ3/override.h), and the
 # release's named globals and imports, which the recompiler writes to
 # civ3_names.h.
+string(TOUPPER "${CIV3_RELEASE}" release_upper)
 if(CIV3_OVERRIDES)
 	file(GLOB_RECURSE CIV3_SOURCES CONFIGURE_DEPENDS civ3/*.cpp)
-	list(FILTER CIV3_SOURCES EXCLUDE REGEX "/civ3/test/")
+	list(FILTER CIV3_SOURCES EXCLUDE REGEX "/civ3/(test|state)/")
 	add_library(handwritten OBJECT ${CIV3_SOURCES})
 	target_include_directories(handwritten PRIVATE runtime/include civ3/include ${RECOMP_OUT}/civ3)
 	# The structures' layouts are the release's (civ3/include/civ3/view.h).
-	string(TOUPPER "${CIV3_RELEASE}" release_upper)
 	target_compile_definitions(handwritten PRIVATE CIV3_RELEASE_${release_upper})
 	target_compile_options(handwritten PRIVATE -Wall -Wextra)
 	target_link_libraries(Civ3Remaster PRIVATE handwritten)
 endif()
+# The golden master's state hash by value (civ3/state/value_hash.cpp), a
+# testing aid that builds without overrides too: it walks the typed views,
+# with the release's globals.
+add_library(valuehash OBJECT civ3/state/value_hash.cpp)
+target_include_directories(valuehash PRIVATE civ3/include hle/include ${RECOMP_OUT}/civ3)
+target_link_libraries(valuehash PRIVATE rcruntime)
+target_compile_definitions(valuehash PRIVATE CIV3_RELEASE_${release_upper})
+target_compile_options(valuehash PRIVATE -Wall -Wextra)
+target_link_libraries(Civ3Remaster PRIVATE valuehash)
 # The game's code and everything that touches guest memory under it, and so
 # the tests that link the runtime.
 if(CIV3_STACK_AUDIT)

@@ -39,8 +39,7 @@ static_assert(sizeof(PcxHeaderLayout) == 0x80);
 
 struct PcxHeader : View<PcxHeader, PcxHeaderLayout> {
 	using View::View;
-	CIV3_FIELD(manufacturer) CIV3_FIELD(version) CIV3_FIELD(encoding) CIV3_FIELD(bits_per_pixel) CIV3_FIELD(xmin)
-	CIV3_FIELD(ymin) CIV3_FIELD(xmax) CIV3_FIELD(ymax) CIV3_FIELD(planes) CIV3_FIELD(bytes_per_line)
+	CIV3_FIELDS(manufacturer, version, encoding, bits_per_pixel, xmin, ymin, xmax, ymax, planes, bytes_per_line)
 
 	static constexpr uint32_t size = 0x80;
 	static constexpr uint8_t zsoft = 0x0a, rle = 1;
@@ -170,14 +169,11 @@ static_assert(sizeof(SurfaceLayout) == 0x2b8);
 
 struct Surface : View<Surface, SurfaceLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(jgl_surface) CIV3_FIELD(jgl_flags) CIV3_FIELD(draw_text_hook)
-	CIV3_FIELD(paragraph_hook) CIV3_FIELD(indent) CIV3_FIELD(pending_indent) CIV3_FIELD(lines) CIV3_FIELD(kind)
-	CIV3_FIELD(unused_24) CIV3_FIELD(pixel_format_set) CIV3_FIELD(unused_2c) CIV3_FIELD(draw_style)
-	CIV3_FIELD(wrap_style) CIV3_FIELD(measure_style) CIV3_FIELD(tag) CIV3_FIELD(markup) CIV3_FIELD(dropdown)
-	CIV3_FIELD(wrap_dropdown) CIV3_FIELD(measure_dropdown) CIV3_FIELD(draw_dropdown) CIV3_FIELD(dropdown_arrow)
-	CIV3_FIELD(unused_58) CIV3_FIELD(fonts) CIV3_FIELD(text_colors) CIV3_FIELD(shadow_colors) CIV3_FIELD(shadow_dx)
-	CIV3_FIELD(shadow_dy) CIV3_FIELD(own_palette) CIV3_FIELD(link_count) CIV3_FIELD(link_targets)
-	CIV3_FIELD(link_names) CIV3_FIELD(dropdown_count)
+	CIV3_FIELDS(vtable, jgl_surface, jgl_flags, draw_text_hook, paragraph_hook, indent, pending_indent, lines, kind,
+	            unused_24, pixel_format_set, unused_2c, draw_style, wrap_style, measure_style, tag, markup,
+	            dropdown, wrap_dropdown, measure_dropdown, draw_dropdown, dropdown_arrow, unused_58, fonts,
+	            text_colors, shadow_colors, shadow_dx, shadow_dy, own_palette, link_count, link_targets, link_names,
+	            dropdown_count)
 
 	static constexpr uint32_t size = 0x2b8;
 	static constexpr uint32_t link_spots_at = 0xb4, dropdown_spots_at = 0x254;
@@ -236,7 +232,7 @@ struct ClipLayout {
 static_assert(sizeof(ClipLayout) == 0x10);
 struct Clip : View<Clip, ClipLayout> {
 	using View::View;
-	CIV3_FIELD(left) CIV3_FIELD(top) CIV3_FIELD(right) CIV3_FIELD(bottom)
+	CIV3_FIELDS(left, top, right, bottom)
 };
 
 struct PixelFormatLayout {
@@ -248,7 +244,7 @@ struct PixelFormatLayout {
 static_assert(offsetof(PixelFormatLayout, rgb565) == 0x04);
 struct PixelFormat : View<PixelFormat, PixelFormatLayout> {
 	using View::View;
-	CIV3_FIELD(bits) CIV3_FIELD(rgb565)
+	CIV3_FIELDS(bits, rgb565)
 };
 
 // jgl's palette's lookup tables of 256 pixels (docs/re/jgl.md, 2.6), which

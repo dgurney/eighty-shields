@@ -22,7 +22,7 @@ static_assert(sizeof(CrtFileLayout) <= 0x20);
 
 struct CrtFile : View<CrtFile, CrtFileLayout> {
 	using View::View;
-	CIV3_FIELD(flag)
+	CIV3_FIELDS(flag)
 
 	// _IOEOF: a read has reached the end of the file.
 	static constexpr uint32_t eof = 0x10;
@@ -50,8 +50,7 @@ static_assert(sizeof(TextReaderLayout) == 0x21c);
 
 struct TextReader : View<TextReader, TextReaderLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(name) CIV3_FIELD(path) CIV3_FIELD(next) CIV3_FIELD(stream) CIV3_FIELD(line)
-	CIV3_FIELD(field)
+	CIV3_FIELDS(vtable, name, path, next, stream, line, field)
 
 	// What fgets is asked for: a line of up to 0x1fe bytes and its NUL.
 	static constexpr uint32_t line_max = 0x1ff;
@@ -74,7 +73,7 @@ static_assert(sizeof(MappedFileLayout) == 0x14);
 
 struct MappedFile : View<MappedFile, MappedFileLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(view) CIV3_FIELD(handle) CIV3_FIELD(mapping) CIV3_FIELD(file_size)
+	CIV3_FIELDS(vtable, view, handle, mapping, file_size)
 
 	// open(path, sequential): non-zero for a file read from start to end,
 	// FILE_FLAG_SEQUENTIAL_SCAN, rather than FILE_FLAG_RANDOM_ACCESS.

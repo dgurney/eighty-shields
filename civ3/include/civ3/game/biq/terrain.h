@@ -91,16 +91,13 @@ static_assert(sizeof(TerrainLayout) == 0xf0);
 struct Terrain : View<Terrain, TerrainLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("TERR");
-	CIV3_FIELD(resource_bits_borrowed) CIV3_FIELD(unread) CIV3_FIELD(resource_bits) CIV3_FIELD(name)
-	CIV3_FIELD(civilopedia_entry) CIV3_FIELD(irrigation_bonus) CIV3_FIELD(mining_bonus) CIV3_FIELD(road_bonus)
-	CIV3_FIELD(defence_bonus) CIV3_FIELD(movement_cost) CIV3_FIELD(resource_count) CIV3_FIELD(food)
-	CIV3_FIELD(shields) CIV3_FIELD(commerce) CIV3_FIELD(worker_job) CIV3_FIELD(pollution_effect)
-	CIV3_FIELD(allow_cities) CIV3_FIELD(allow_colonies) CIV3_FIELD(impassable) CIV3_FIELD(impassable_by_wheeled)
-	CIV3_FIELD(allow_airfields) CIV3_FIELD(allow_forts) CIV3_FIELD(allow_outposts) CIV3_FIELD(allow_radar_towers)
-	CIV3_FIELD(unknown_80) CIV3_FIELD(landmark_enabled) CIV3_FIELD(landmark_food) CIV3_FIELD(landmark_shields)
-	CIV3_FIELD(landmark_commerce) CIV3_FIELD(landmark_irrigation_bonus) CIV3_FIELD(landmark_mining_bonus)
-	CIV3_FIELD(landmark_road_bonus) CIV3_FIELD(landmark_movement_cost) CIV3_FIELD(landmark_defence_bonus)
-	CIV3_FIELD(landmark_name) CIV3_FIELD(landmark_civilopedia_entry) CIV3_FIELD(flags) CIV3_FIELD(disease_strength)
+	CIV3_FIELDS(resource_bits_borrowed, unread, resource_bits, name, civilopedia_entry, irrigation_bonus,
+	            mining_bonus, road_bonus, defence_bonus, movement_cost, resource_count, food, shields, commerce,
+	            worker_job, pollution_effect, allow_cities, allow_colonies, impassable, impassable_by_wheeled,
+	            allow_airfields, allow_forts, allow_outposts, allow_radar_towers, unknown_80, landmark_enabled,
+	            landmark_food, landmark_shields, landmark_commerce, landmark_irrigation_bonus,
+	            landmark_mining_bonus, landmark_road_bonus, landmark_movement_cost, landmark_defence_bonus,
+	            landmark_name, landmark_civilopedia_entry, flags, disease_strength)
 
 	// The bits of `flags`; the others are what the file has.
 	enum Flags : uint32_t {

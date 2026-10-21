@@ -17,7 +17,7 @@ static_assert(sizeof(StartUnitLayout) == 0x8);
 
 struct StartUnit : View<StartUnit, StartUnitLayout> {
 	using View::View;
-	CIV3_FIELD(count) CIV3_FIELD(unit_type)
+	CIV3_FIELDS(count, unit_type)
 };
 
 // The arrays are their counts', allocated by the setters (or the reader's
@@ -65,11 +65,9 @@ static_assert(sizeof(LeaderLayout) == 0x6c);
 struct Leader : View<Leader, LeaderLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("LEAD");
-	CIV3_FIELD(unread) CIV3_FIELD(custom_civ_data) CIV3_FIELD(human) CIV3_FIELD(name) CIV3_FIELD(start_units)
-	CIV3_FIELD(gender) CIV3_FIELD(start_techs) CIV3_FIELD(difficulty) CIV3_FIELD(initial_era)
-	CIV3_FIELD(start_cash) CIV3_FIELD(government) CIV3_FIELD(start_tech_count) CIV3_FIELD(start_unit_count)
-	CIV3_FIELD(civ) CIV3_FIELD(color) CIV3_FIELD(skip_first_turn) CIV3_FIELD(unknown_64)
-	CIV3_FIELD(start_embassies)
+	CIV3_FIELDS(unread, custom_civ_data, human, name, start_units, gender, start_techs, difficulty, initial_era,
+	            start_cash, government, start_tech_count, start_unit_count, civ, color, skip_first_turn, unknown_64,
+	            start_embassies)
 
 	// Reset's difficulty and civ, and the difficulty of a record whose
 	// unknown_64 is below 1 that the reader turns into the first.

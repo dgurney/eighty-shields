@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdio>
 #include <string>
 
 namespace rc {
@@ -23,5 +24,10 @@ void polled(const rc::Cpu& c);
 // is not work: it does not count towards the gaps between looks for input.
 void charged(uint64_t us);
 bool save_screenshot(const std::string& path);
+// The state hash by value (civ3/state/value_hash.cpp), which `hash` logs
+// beside the memory's: with `dump`, it writes each value's path and value
+// there; it counts the pointers it could only hash as not null.
+using ValueHash = uint64_t (*)(std::FILE* dump, uint64_t& elsewhere);
+void set_value_hash(ValueHash fn);
 
 } // namespace hle::autotest

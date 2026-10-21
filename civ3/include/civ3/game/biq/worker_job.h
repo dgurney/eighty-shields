@@ -26,8 +26,7 @@ static_assert(sizeof(WorkerJobLayout) == 0x74);
 struct WorkerJob : View<WorkerJob, WorkerJobLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("TFRM");
-	CIV3_FIELD(unread) CIV3_FIELD(name) CIV3_FIELD(civilopedia_entry) CIV3_FIELD(turns) CIV3_FIELD(required_tech)
-	CIV3_FIELD(required_resources) CIV3_FIELD(order)
+	CIV3_FIELDS(unread, name, civilopedia_entry, turns, required_tech, required_resources, order)
 
 	// The jobs the loader allocates, whatever the file's count: more than
 	// that only reports an error, and the reader reads them past the array.

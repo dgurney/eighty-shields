@@ -69,10 +69,8 @@ static_assert(sizeof(ImplodeWorkLayout) == 0x8dd8);
 
 struct ImplodeWork : View<ImplodeWork, ImplodeWorkLayout> {
 	using View::View;
-	CIV3_FIELD(distance) CIV3_FIELD(out_bytes) CIV3_FIELD(out_bits) CIV3_FIELD(dict_bits) CIV3_FIELD(dict_mask)
-	CIV3_FIELD(mode) CIV3_FIELD(dict_size) CIV3_FIELD(dist_bits) CIV3_FIELD(dist_codes) CIV3_FIELD(code_bits)
-	CIV3_FIELD(codes) CIV3_FIELD(param) CIV3_FIELD(read_buf) CIV3_FIELD(write_buf) CIV3_FIELD(next)
-	CIV3_FIELD(pair_index) CIV3_FIELD(out_buf) CIV3_FIELD(window) CIV3_FIELD(pair_offsets)
+	CIV3_FIELDS(distance, out_bytes, out_bits, dict_bits, dict_mask, mode, dict_size, dist_bits, dist_codes,
+	            code_bits, codes, param, read_buf, write_buf, next, pair_index, out_buf, window, pair_offsets)
 };
 
 // explode's work buffer, 0x3134 bytes. The decoding tables take the low
@@ -127,12 +125,9 @@ static_assert(sizeof(ExplodeWorkLayout) == 0x3134);
 
 struct ExplodeWork : View<ExplodeWork, ExplodeWorkLayout> {
 	using View::View;
-	CIV3_FIELD(mode) CIV3_FIELD(out_pos) CIV3_FIELD(dict_bits) CIV3_FIELD(dict_mask) CIV3_FIELD(bit_buf)
-	CIV3_FIELD(extra_bits) CIV3_FIELD(in_pos) CIV3_FIELD(in_bytes) CIV3_FIELD(param) CIV3_FIELD(read_buf)
-	CIV3_FIELD(write_buf) CIV3_FIELD(out_buf) CIV3_FIELD(in_buf) CIV3_FIELD(dist_pos_codes)
-	CIV3_FIELD(length_codes) CIV3_FIELD(ascii_codes) CIV3_FIELD(ascii_codes_4) CIV3_FIELD(ascii_codes_6)
-	CIV3_FIELD(ascii_codes_8) CIV3_FIELD(ascii_bits) CIV3_FIELD(dist_bits) CIV3_FIELD(len_bits)
-	CIV3_FIELD(ex_len_bits) CIV3_FIELD(len_base)
+	CIV3_FIELDS(mode, out_pos, dict_bits, dict_mask, bit_buf, extra_bits, in_pos, in_bytes, param, read_buf,
+	            write_buf, out_buf, in_buf, dist_pos_codes, length_codes, ascii_codes, ascii_codes_4, ascii_codes_6,
+	            ascii_codes_8, ascii_bits, dist_bits, len_bits, ex_len_bits, len_base)
 };
 
 } // namespace civ3

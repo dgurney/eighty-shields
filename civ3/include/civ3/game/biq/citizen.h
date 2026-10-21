@@ -36,9 +36,8 @@ static_assert(sizeof(CitizenLayout) == 0x80);
 struct Citizen : View<Citizen, CitizenLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("CTZN");
-	CIV3_FIELD(unread) CIV3_FIELD(is_default) CIV3_FIELD(name) CIV3_FIELD(civilopedia) CIV3_FIELD(plural)
-	CIV3_FIELD(required_tech) CIV3_FIELD(luxury) CIV3_FIELD(research) CIV3_FIELD(tax) CIV3_FIELD(corruption)
-	CIV3_FIELD(construction)
+	CIV3_FIELDS(unread, is_default, name, civilopedia, plural, required_tech, luxury, research, tax, corruption,
+	            construction)
 };
 
 } // namespace civ3::biq

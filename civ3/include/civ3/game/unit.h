@@ -37,8 +37,7 @@ static_assert(sizeof(UnitEscortersLayout) == 0x34);
 
 struct UnitEscorters : View<UnitEscorters, UnitEscortersLayout> {
 	using View::View;
-	CIV3_FIELD(io) CIV3_FIELD(unknown_1c) CIV3_FIELD(count) CIV3_FIELD(allocator) CIV3_FIELD(first)
-	CIV3_FIELD(last) CIV3_FIELD(end)
+	CIV3_FIELDS(io, unknown_1c, count, allocator, first, last, end)
 };
 
 // A unit, the same in both releases (docs/re/units.md): a class whose base
@@ -193,21 +192,14 @@ static_assert(sizeof(UnitLayout) == 0x404);
 
 struct Unit : View<Unit, UnitLayout> {
 	using View::View;
-	CIV3_FIELD(io) CIV3_FIELD(item_vtable) CIV3_FIELD(id) CIV3_FIELD(x) CIV3_FIELD(y) CIV3_FIELD(previous_x)
-	CIV3_FIELD(previous_y) CIV3_FIELD(owner) CIV3_FIELD(race) CIV3_FIELD(barbarian_tribe) CIV3_FIELD(type)
-	CIV3_FIELD(experience) CIV3_FIELD(status) CIV3_FIELD(damage) CIV3_FIELD(moves_used) CIV3_FIELD(job_progress)
-	CIV3_FIELD(job) CIV3_FIELD(selected) CIV3_FIELD(unknown_5d) CIV3_FIELD(container) CIV3_FIELD(state)
-	CIV3_FIELD(automated) CIV3_FIELD(recon_x) CIV3_FIELD(recon_y) CIV3_FIELD(name) CIV3_FIELD(goto_x)
-	CIV3_FIELD(goto_y) CIV3_FIELD(target_x) CIV3_FIELD(target_y) CIV3_FIELD(path) CIV3_FIELD(path_length)
-	CIV3_FIELD(escortee) CIV3_FIELD(ai_city) CIV3_FIELD(unknown_1cc) CIV3_FIELD(army_top_defender)
-	CIV3_FIELD(army_size) CIV3_FIELD(old_escorter) CIV3_FIELD(unknown_1dc) CIV3_FIELD(bombard_x)
-	CIV3_FIELD(bombard_y) CIV3_FIELD(group_move) CIV3_FIELD(captive_type) CIV3_FIELD(captive_race)
-	CIV3_FIELD(unknown_1ed) CIV3_FIELD(record_version) CIV3_FIELD(leader_kind) CIV3_FIELD(escorters)
-	CIV3_FIELD(unknown_22c) CIV3_FIELD(unknown_230) CIV3_FIELD(unknown_234) CIV3_FIELD(unknown_238)
-	CIV3_FIELD(unknown_23c) CIV3_FIELD(unknown_240) CIV3_FIELD(unknown_244) CIV3_FIELD(unknown_248)
-	CIV3_FIELD(unknown_24c) CIV3_FIELD(unknown_24d) CIV3_FIELD(unknown_24e) CIV3_FIELD(unknown_24f)
-	CIV3_FIELD(unknown_250) CIV3_FIELD(unknown_254) CIV3_FIELD(unknown_258) CIV3_FIELD(unknown_259)
-	CIV3_FIELD(screen_rect) CIV3_FIELD(unknown_26c) CIV3_FIELD(animation)
+	CIV3_FIELDS(io, item_vtable, id, x, y, previous_x, previous_y, owner, race, barbarian_tribe, type, experience,
+	            status, damage, moves_used, job_progress, job, selected, unknown_5d, container, state, automated,
+	            recon_x, recon_y, name, goto_x, goto_y, target_x, target_y, path, path_length, escortee, ai_city,
+	            unknown_1cc, army_top_defender, army_size, old_escorter, unknown_1dc, bombard_x, bombard_y,
+	            group_move, captive_type, captive_race, unknown_1ed, record_version, leader_kind, escorters,
+	            unknown_22c, unknown_230, unknown_234, unknown_238, unknown_23c, unknown_240, unknown_244,
+	            unknown_248, unknown_24c, unknown_24d, unknown_24e, unknown_24f, unknown_250, unknown_254,
+	            unknown_258, unknown_259, screen_rect, unknown_26c, animation)
 
 	// The UNIT record's format that the game writes: from 2 on, the escorters
 	// follow it.

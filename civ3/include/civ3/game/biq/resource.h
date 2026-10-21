@@ -37,9 +37,8 @@ static_assert(sizeof(ResourceLayout) == 0x5c);
 struct Resource : View<Resource, ResourceLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("GOOD");
-	CIV3_FIELD(unread) CIV3_FIELD(name) CIV3_FIELD(civilopedia_entry) CIV3_FIELD(type)
-	CIV3_FIELD(appearance_ratio) CIV3_FIELD(disappearance_probability) CIV3_FIELD(icon) CIV3_FIELD(required_tech)
-	CIV3_FIELD(food) CIV3_FIELD(shields) CIV3_FIELD(commerce)
+	CIV3_FIELDS(unread, name, civilopedia_entry, type, appearance_ratio, disappearance_probability, icon,
+	            required_tech, food, shields, commerce)
 
 	enum Type : int32_t { bonus = 0, luxury = 1, strategic = 2 };
 };

@@ -90,17 +90,12 @@ static_assert(sizeof(BuildingLayout) == 0x110);
 struct Building : View<Building, BuildingLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("BLDG");
-	CIV3_FIELD(unread) CIV3_FIELD(description) CIV3_FIELD(name) CIV3_FIELD(civilopedia)
-	CIV3_FIELD(doubles_happiness_of) CIV3_FIELD(gain_in_every_city) CIV3_FIELD(gain_on_continent)
-	CIV3_FIELD(required_building) CIV3_FIELD(cost) CIV3_FIELD(culture) CIV3_FIELD(bombard_defence)
-	CIV3_FIELD(naval_bombard_defence) CIV3_FIELD(defence_bonus) CIV3_FIELD(naval_defence_bonus)
-	CIV3_FIELD(maintenance) CIV3_FIELD(happy_all_cities) CIV3_FIELD(happy) CIV3_FIELD(unhappy_all_cities)
-	CIV3_FIELD(unhappy) CIV3_FIELD(required_building_count) CIV3_FIELD(air_power) CIV3_FIELD(naval_power)
-	CIV3_FIELD(pollution) CIV3_FIELD(production) CIV3_FIELD(required_government) CIV3_FIELD(spaceship_part)
-	CIV3_FIELD(required_tech) CIV3_FIELD(obsolete_by) CIV3_FIELD(required_resources) CIV3_FIELD(flags)
-	CIV3_FIELD(characteristics) CIV3_FIELD(small_wonder_flags) CIV3_FIELD(wonder_flags)
-	CIV3_FIELD(armies_required) CIV3_FIELD(flavours) CIV3_FIELD(format) CIV3_FIELD(unit_produced)
-	CIV3_FIELD(unit_frequency)
+	CIV3_FIELDS(unread, description, name, civilopedia, doubles_happiness_of, gain_in_every_city, gain_on_continent,
+	            required_building, cost, culture, bombard_defence, naval_bombard_defence, defence_bonus,
+	            naval_defence_bonus, maintenance, happy_all_cities, happy, unhappy_all_cities, unhappy,
+	            required_building_count, air_power, naval_power, pollution, production, required_government,
+	            spaceship_part, required_tech, obsolete_by, required_resources, flags, characteristics,
+	            small_wonder_flags, wonder_flags, armies_required, flavours, format, unit_produced, unit_frequency)
 
 	// The format the reader leaves in `format`; it converts a record of an
 	// older one (below 3, below 4, and 0).

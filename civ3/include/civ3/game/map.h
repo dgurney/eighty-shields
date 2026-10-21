@@ -80,13 +80,10 @@ static_assert(sizeof(TileLayout) == 0xdc);
 
 struct Tile : View<Tile, TileLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(rivers) CIV3_FIELD(territory) CIV3_FIELD(unknown_06) CIV3_FIELD(resource)
-	CIV3_FIELD(unit) CIV3_FIELD(art) CIV3_FIELD(old_flags) CIV3_FIELD(barbarian_tribe) CIV3_FIELD(city)
-	CIV3_FIELD(building) CIV3_FIELD(landmass) CIV3_FIELD(version) CIV3_FIELD(unknown_21) CIV3_FIELD(unknown_22)
-	CIV3_FIELD(unknown_24) CIV3_FIELD(flags) CIV3_FIELD(unknown_34) CIV3_FIELD(unknown_38) CIV3_FIELD(io)
-	CIV3_FIELD(explored) CIV3_FIELD(visible) CIV3_FIELD(unknown_68) CIV3_FIELD(city_area)
-	CIV3_FIELD(connected_city) CIV3_FIELD(seen_overlays) CIV3_FIELD(visible_too) CIV3_FIELD(unknown_d4)
-	CIV3_FIELD(effect)
+	CIV3_FIELDS(vtable, rivers, territory, unknown_06, resource, unit, art, old_flags, barbarian_tribe, city,
+	            building, landmass, version, unknown_21, unknown_22, unknown_24, flags, unknown_34, unknown_38, io,
+	            explored, visible, unknown_68, city_area, connected_city, seen_overlays, visible_too, unknown_d4,
+	            effect)
 
 	// The record version the game writes, which reading a record and reset
 	// set. Reads skip the second record before version 3 and the third before
@@ -243,8 +240,7 @@ static_assert(sizeof(MapLayout) <= 0x21104);
 
 struct Map : View<Map, MapLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(tile_count) CIV3_FIELD(tiles) CIV3_FIELD(height) CIV3_FIELD(width)
-	CIV3_FIELD(wrap_flags)
+	CIV3_FIELDS(vtable, tile_count, tiles, height, width, wrap_flags)
 
 	// wrap_flags: the map wraps around east to west, and north to south. The
 	// constructor sets 5, so bit 2 is set too; what it means is not known.

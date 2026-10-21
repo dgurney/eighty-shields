@@ -29,7 +29,7 @@ static_assert(sizeof(SbhEntryLayout) == 0xc);
 
 struct SbhEntry : View<SbhEntry, SbhEntryLayout> {
 	using View::View;
-	CIV3_FIELD(size_front) CIV3_FIELD(next) CIV3_FIELD(prev)
+	CIV3_FIELDS(size_front, next, prev)
 
 	// The size again in the free block's last dword, `size` bytes on.
 	Field<int32_t> size_back(uint32_t size) const { return {mem, addr + size - 4}; }
@@ -46,7 +46,7 @@ static_assert(sizeof(SbhListLayout) == 0x8);
 
 struct SbhList : View<SbhList, SbhListLayout> {
 	using View::View;
-	CIV3_FIELD(next) CIV3_FIELD(prev)
+	CIV3_FIELDS(next, prev)
 };
 
 // A group: the number of its blocks in use, and a free list per size
@@ -60,7 +60,7 @@ static_assert(sizeof(SbhGroupLayout) == 0x204);
 
 struct SbhGroup : View<SbhGroup, SbhGroupLayout> {
 	using View::View;
-	CIV3_FIELD(entries) CIV3_FIELD(lists)
+	CIV3_FIELDS(entries, lists)
 
 	// List i's head as the entry whose links it holds.
 	SbhEntry head(uint32_t i) const { return {mem, addr + 8 * i}; }
@@ -85,7 +85,7 @@ static_assert(sizeof(SbhRegionLayout) == 0x41c4);
 
 struct SbhRegion : View<SbhRegion, SbhRegionLayout> {
 	using View::View;
-	CIV3_FIELD(group_in_use) CIV3_FIELD(size_counts) CIV3_FIELD(group_hi) CIV3_FIELD(group_lo) CIV3_FIELD(groups)
+	CIV3_FIELDS(group_in_use, size_counts, group_hi, group_lo, groups)
 };
 
 // A region's header: the sizes any of its groups has free blocks of (as
@@ -106,7 +106,7 @@ static_assert(sizeof(SbhHeaderLayout) == 0x14);
 
 struct SbhHeader : View<SbhHeader, SbhHeaderLayout> {
 	using View::View;
-	CIV3_FIELD(entry_hi) CIV3_FIELD(entry_lo) CIV3_FIELD(uncommitted) CIV3_FIELD(data) CIV3_FIELD(region)
+	CIV3_FIELDS(entry_hi, entry_lo, uncommitted, data, region)
 };
 
 namespace sbh {

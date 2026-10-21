@@ -26,7 +26,7 @@ static_assert(sizeof(ArenaLayout) == 0x18);
 
 struct Arena : View<Arena, ArenaLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(flags) CIV3_FIELD(buffer) CIV3_FIELD(next) CIV3_FIELD(size) CIV3_FIELD(free)
+	CIV3_FIELDS(vtable, flags, buffer, next, size, free)
 
 	// The arena does not grow: an allocation that does not fit fails.
 	static constexpr uint8_t fixed = 0x01;

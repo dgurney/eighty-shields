@@ -37,8 +37,7 @@ static_assert(sizeof(TechLayout) == 0x74);
 struct Tech : View<Tech, TechLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("TECH");
-	CIV3_FIELD(unread) CIV3_FIELD(name) CIV3_FIELD(civilopedia) CIV3_FIELD(cost) CIV3_FIELD(era) CIV3_FIELD(icon)
-	CIV3_FIELD(x) CIV3_FIELD(y) CIV3_FIELD(prerequisites) CIV3_FIELD(flags) CIV3_FIELD(flavours) CIV3_FIELD(format)
+	CIV3_FIELDS(unread, name, civilopedia, cost, era, icon, x, y, prerequisites, flags, flavours, format)
 
 	// A format of 0 kept the flavours in bits 10 to 16; the reader moves them
 	// to 0 to 6 and sets this one.

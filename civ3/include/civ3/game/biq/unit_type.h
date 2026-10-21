@@ -26,7 +26,7 @@ static_assert(sizeof(IntVectorLayout) == 0x10);
 
 struct IntVector : View<IntVector, IntVectorLayout> {
 	using View::View;
-	CIV3_FIELD(allocator) CIV3_FIELD(first) CIV3_FIELD(last) CIV3_FIELD(end)
+	CIV3_FIELDS(allocator, first, last, end)
 };
 
 // A list of a unit type's record, as the file has it: a field of its own,
@@ -42,7 +42,7 @@ static_assert(sizeof(IntListLayout) == 0x18);
 
 struct IntList : View<IntList, IntListLayout> {
 	using View::View;
-	CIV3_FIELD(unknown_0) CIV3_FIELD(count) CIV3_FIELD(items)
+	CIV3_FIELDS(unknown_0, count, items)
 };
 
 // A unit type. What the movement cost and the path search read of it:
@@ -136,17 +136,12 @@ static_assert(sizeof(UnitTypeLayout) == 0x138);
 struct UnitType : View<UnitType, UnitTypeLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("PRTO");
-	CIV3_FIELD(unread) CIV3_FIELD(zone_of_control) CIV3_FIELD(name) CIV3_FIELD(civilopedia_entry)
-	CIV3_FIELD(bombard_strength) CIV3_FIELD(bombard_range) CIV3_FIELD(capacity) CIV3_FIELD(shield_cost)
-	CIV3_FIELD(defence) CIV3_FIELD(icon) CIV3_FIELD(attack) CIV3_FIELD(operational_range)
-	CIV3_FIELD(population_cost) CIV3_FIELD(rate_of_fire) CIV3_FIELD(movement) CIV3_FIELD(required_tech)
-	CIV3_FIELD(upgrade_to) CIV3_FIELD(required_resources) CIV3_FIELD(abilities) CIV3_FIELD(ai_strategies)
-	CIV3_FIELD(available_to) CIV3_FIELD(old_orders) CIV3_FIELD(old_air_missions) CIV3_FIELD(unit_class)
-	CIV3_FIELD(base_type) CIV3_FIELD(hit_point_bonus) CIV3_FIELD(actions) CIV3_FIELD(bombard_effects)
-	CIV3_FIELD(ignore_movement_cost) CIV3_FIELD(requires_support) CIV3_FIELD(cost_format)
-	CIV3_FIELD(unknown_d8) CIV3_FIELD(unit_telepads) CIV3_FIELD(enslave_results_in)
-	CIV3_FIELD(stealth_targets) CIV3_FIELD(building_telepads) CIV3_FIELD(creates_craters)
-	CIV3_FIELD(worker_strength) CIV3_FIELD(more_abilities) CIV3_FIELD(air_defence)
+	CIV3_FIELDS(unread, zone_of_control, name, civilopedia_entry, bombard_strength, bombard_range, capacity,
+	            shield_cost, defence, icon, attack, operational_range, population_cost, rate_of_fire, movement,
+	            required_tech, upgrade_to, required_resources, abilities, ai_strategies, available_to, old_orders,
+	            old_air_missions, unit_class, base_type, hit_point_bonus, actions, bombard_effects,
+	            ignore_movement_cost, requires_support, cost_format, unknown_d8, unit_telepads, enslave_results_in,
+	            stealth_targets, building_telepads, creates_craters, worker_strength, more_abilities, air_defence)
 
 	// unit_class.
 	enum Class : int32_t { land = 0, sea = 1, air = 2 };

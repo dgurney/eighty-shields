@@ -23,7 +23,7 @@ static_assert(sizeof(GovernmentRelationLayout) == 0x0c);
 
 struct GovernmentRelation : View<GovernmentRelation, GovernmentRelationLayout> {
 	using View::View;
-	CIV3_FIELD(unknown_0) CIV3_FIELD(bribery_modifier) CIV3_FIELD(resistance_modifier)
+	CIV3_FIELDS(unknown_0, bribery_modifier, resistance_modifier)
 };
 
 struct GovernmentLayout {
@@ -102,15 +102,12 @@ static_assert(sizeof(GovernmentLayout) == 0x1e8);
 struct Government : View<Government, GovernmentLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("GOVT");
-	CIV3_FIELD(vtable) CIV3_FIELD(relations_borrowed) CIV3_FIELD(unread) CIV3_FIELD(is_default)
-	CIV3_FIELD(is_transition) CIV3_FIELD(requires_maintenance) CIV3_FIELD(unknown_18) CIV3_FIELD(tile_penalty)
-	CIV3_FIELD(trade_bonus) CIV3_FIELD(xenophobic) CIV3_FIELD(force_resettlement) CIV3_FIELD(name)
-	CIV3_FIELD(civilopedia) CIV3_FIELD(ruler_titles) CIV3_FIELD(corruption) CIV3_FIELD(immune_to)
-	CIV3_FIELD(diplomat_level) CIV3_FIELD(spy_level) CIV3_FIELD(relations) CIV3_FIELD(hurrying)
-	CIV3_FIELD(assimilation) CIV3_FIELD(draft_limit) CIV3_FIELD(military_police_limit) CIV3_FIELD(relation_count)
-	CIV3_FIELD(ruler_title_pairs) CIV3_FIELD(required_tech) CIV3_FIELD(rate_cap) CIV3_FIELD(worker_rate)
-	CIV3_FIELD(unknown_1c4) CIV3_FIELD(free_units) CIV3_FIELD(free_units_per_town) CIV3_FIELD(free_units_per_city)
-	CIV3_FIELD(free_units_per_metropolis) CIV3_FIELD(unit_cost) CIV3_FIELD(war_weariness)
+	CIV3_FIELDS(vtable, relations_borrowed, unread, is_default, is_transition, requires_maintenance, unknown_18,
+	            tile_penalty, trade_bonus, xenophobic, force_resettlement, name, civilopedia, ruler_titles,
+	            corruption, immune_to, diplomat_level, spy_level, relations, hurrying, assimilation, draft_limit,
+	            military_police_limit, relation_count, ruler_title_pairs, required_tech, rate_cap, worker_rate,
+	            unknown_1c4, free_units, free_units_per_town, free_units_per_city, free_units_per_metropolis,
+	            unit_cost, war_weariness)
 
 	// The vtable's one slot (thiscall).
 	enum Slot : uint32_t {

@@ -27,7 +27,7 @@ static_assert(sizeof(SaveHeaderLayout) == 0x1e);
 
 struct SaveHeader : View<SaveHeader, SaveHeaderLayout> {
 	using View::View;
-	CIV3_FIELD(magic) CIV3_FIELD(end_of_text) CIV3_FIELD(major) CIV3_FIELD(minor) CIV3_FIELD(guid)
+	CIV3_FIELDS(magic, end_of_text, major, minor, guid)
 
 	// The format the game writes. The loader refuses majors below 0x0e and the
 	// minor 1.

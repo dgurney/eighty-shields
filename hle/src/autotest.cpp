@@ -8,9 +8,9 @@
 //   key shift+RETURN            press and release a key (SDL key name, optional
 //                               shift+/ctrl+/alt+ modifiers)
 //   type hello                  type letters and digits
-//   hash                        log a hash of the game's memory (with
-//                               CIV3R_DETERMINISTIC=1, identical runs give
-//                               identical hashes)
+//   hash                        log a hash of the game's memory, and one of
+//                               its state by value (with CIV3R_DETERMINISTIC=1,
+//                               identical runs give identical hashes)
 //   wait 500                    let 500 ms of game time pass
 //   wait idle [timeout]         until the game waits for input (timeout 600000 ms)
 //   wait change [timeout]       until the screen differs from the last shot, or
@@ -72,6 +72,8 @@
 namespace hle::autotest {
 
 namespace {
+
+ValueHash g_value_hash = nullptr;
 
 constexpr uint64_t kIdleTimeoutMs = 600000, kScreenTimeoutMs = 60000, kStableMs = 500;
 // The game is idle once it has looked for input and found none for kIdleUs,
@@ -241,11 +243,9 @@ std::pair<uint32_t, uint32_t> exe_data_section() {
 // original code writes, which the game never reads, is hashed as zeros, as
 // a build without that code leaves it (rc::ModuleDesc::unhashed).
 // With CIV3R_STATE_DUMP=<dir>, the hashed memory is also written there (one
-// file per region, named by address) so two runs can be diffed.
-uint64_t state_hash() {
-	static int n_dump = 0;
-	const char* dump_dir = std::getenv("CIV3R_STATE_DUMP");
-	const int dump_id = n_dump++;
+// file per region, named by the hash's number and the address) so two runs
+// can be diffed.
+uint64_t state_hash(const char* dump_dir, int dump_id) {
 	uint64_t h = rc::kFnvBasis;
 	std::vector<uint8_t> copy;
 	auto mix = [&](uint32_t a, uint32_t n) {
@@ -602,10 +602,39 @@ void start(Step st) {
 		input_queued();
 		finish(st, now, true, {});
 	} else if (st.cmd == "hash") {
+		static int n_dump = 0;
+		const char* dump_dir = std::getenv("CIV3R_STATE_DUMP");
+		const int dump_id = n_dump++;
 		char hex[17];
-		std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(state_hash()));
+		std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(state_hash(dump_dir, dump_id)));
 		RC_INFO("autotest: state hash %s", hex);
-		finish(st, now, true, hex);
+		std::string result = hex;
+		if (g_value_hash) {
+			// The values' dump is <n>_values.txt, beside the memory's, or in
+			// CIV3R_VALUE_DUMP without it.
+			const char* values_dir = std::getenv("CIV3R_VALUE_DUMP");
+			if (!values_dir) values_dir = dump_dir;
+			std::FILE* dump = nullptr;
+			std::string path;
+			if (values_dir) {
+				path = std::string(values_dir) + "/" + std::to_string(dump_id) + "_values.txt";
+				if (!(dump = std::fopen(path.c_str(), "w"))) {
+					RC_ERROR("value dump: cannot write %s", path.c_str());
+					rc::process_exit(1);
+				}
+			}
+			uint64_t elsewhere = 0;
+			std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(g_value_hash(dump, elsewhere)));
+			if (dump && std::fclose(dump) != 0) {
+				RC_ERROR("value dump: cannot write %s", path.c_str());
+				rc::process_exit(1);
+			}
+			RC_INFO("autotest: value hash %s (%llu pointers hashed as not null)", hex,
+			        static_cast<unsigned long long>(elsewhere));
+			result += " ";
+			result += hex;
+		}
+		finish(st, now, true, result);
 	} else if (st.cmd == "state") {
 		finish(st, now, true, report());
 	} else if (st.cmd == "quit") {
@@ -792,6 +821,8 @@ void wait_end() {
 void polled(const rc::Cpu& c) { looked(c); }
 
 void charged(uint64_t us) { g_idle.last_us += us; }
+
+void set_value_hash(ValueHash fn) { g_value_hash = fn; }
 
 bool save_screenshot(const std::string& path) {
 	const auto mode = display::current_mode();

@@ -28,9 +28,8 @@ static_assert(sizeof(CultureLayout) == 0x5c);
 struct Culture : View<Culture, CultureLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("CULT");
-	CIV3_FIELD(unread) CIV3_FIELD(name) CIV3_FIELD(propaganda_chance) CIV3_FIELD(ratio_percent)
-	CIV3_FIELD(ratio_denominator) CIV3_FIELD(ratio_numerator) CIV3_FIELD(initial_resistance_chance)
-	CIV3_FIELD(continued_resistance_chance)
+	CIV3_FIELDS(unread, name, propaganda_chance, ratio_percent, ratio_denominator, ratio_numerator,
+	            initial_resistance_chance, continued_resistance_chance)
 };
 
 } // namespace civ3::biq

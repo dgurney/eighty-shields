@@ -30,8 +30,7 @@ static_assert(sizeof(WorldSizeLayout) == 0x54);
 struct WorldSize : View<WorldSize, WorldSizeLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("WSIZ");
-	CIV3_FIELD(unread) CIV3_FIELD(optimal_cities) CIV3_FIELD(tech_rate) CIV3_FIELD(unknown_0c) CIV3_FIELD(name)
-	CIV3_FIELD(height) CIV3_FIELD(civ_distance) CIV3_FIELD(civ_count) CIV3_FIELD(width)
+	CIV3_FIELDS(unread, optimal_cities, tech_rate, unknown_0c, name, height, civ_distance, civ_count, width)
 
 	// The count the loader expects, which it only reports an error for.
 	static constexpr int32_t expected_count = 5;

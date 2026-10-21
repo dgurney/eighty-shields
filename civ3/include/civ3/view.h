@@ -23,7 +23,7 @@
 //   static_assert(offsetof(MapLayout, height) == 0x154);
 //   struct Map : View<Map, MapLayout> {
 //       using View::View;
-//       CIV3_FIELD(height) CIV3_FIELD(tiles)
+//       CIV3_FIELDS(height, tiles)
 //   };
 //
 //   const int32_t h = map.height();           // or map.height().get()
@@ -369,3 +369,25 @@ template <class Derived, class L> struct View {
 	::civ3::detail::ref_t<::civ3::proxy_t<decltype(Layout::name)>> name() const {         \
 		return {this->mem, this->addr + static_cast<uint32_t>(offsetof(Layout, name))}; \
 	}
+
+// The accessors of all of a view's layout fields (its padding has none), and
+// for_each_field(f), which calls f(name, accessor's result) for each in their
+// order: what walks a structure by its fields (civ3/state/value_hash.cpp).
+// A view lists its fields in one CIV3_FIELDS, in the layout's order.
+#define CIV3_FIELDS(...)                                   \
+	CIV3_FOR_EACH(CIV3_FIELD, __VA_ARGS__)                 \
+	template <class F> void for_each_field(F&& f) const { \
+		CIV3_FOR_EACH(CIV3_VISIT_FIELD, __VA_ARGS__)       \
+	}
+#define CIV3_VISIT_FIELD(name) f(#name, name());
+
+// m(x) for each argument, for up to 256 of them.
+#define CIV3_FOR_EACH(m, ...) __VA_OPT__(CIV3_EXPAND(CIV3_FOR_EACH_1(m, __VA_ARGS__)))
+#define CIV3_FOR_EACH_1(m, x, ...) m(x) __VA_OPT__(CIV3_FOR_EACH_AGAIN CIV3_PARENS(m, __VA_ARGS__))
+#define CIV3_FOR_EACH_AGAIN() CIV3_FOR_EACH_1
+#define CIV3_PARENS ()
+#define CIV3_EXPAND(...) CIV3_EXPAND4(CIV3_EXPAND4(CIV3_EXPAND4(CIV3_EXPAND4(__VA_ARGS__))))
+#define CIV3_EXPAND4(...) CIV3_EXPAND3(CIV3_EXPAND3(CIV3_EXPAND3(CIV3_EXPAND3(__VA_ARGS__))))
+#define CIV3_EXPAND3(...) CIV3_EXPAND2(CIV3_EXPAND2(CIV3_EXPAND2(CIV3_EXPAND2(__VA_ARGS__))))
+#define CIV3_EXPAND2(...) CIV3_EXPAND1(CIV3_EXPAND1(CIV3_EXPAND1(CIV3_EXPAND1(__VA_ARGS__))))
+#define CIV3_EXPAND1(...) __VA_ARGS__

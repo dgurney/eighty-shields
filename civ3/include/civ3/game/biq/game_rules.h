@@ -138,25 +138,18 @@ static_assert(sizeof(GameSetupLayout) == 0x3100);
 struct GameSetup : View<GameSetup, GameSetupLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("GAME");
-	CIV3_FIELD(use_default_rules) CIV3_FIELD(default_victory_conditions) CIV3_FIELD(playable_civs)
-	CIV3_FIELD(civ_alliances) CIV3_FIELD(playable_civ_count) CIV3_FIELD(rules) CIV3_FIELD(place_captured_units)
-	CIV3_FIELD(auto_place_kings) CIV3_FIELD(auto_place_victory_locations) CIV3_FIELD(debug_mode)
-	CIV3_FIELD(use_time_limit) CIV3_FIELD(base_time_unit) CIV3_FIELD(start_month) CIV3_FIELD(start_week)
-	CIV3_FIELD(start_year) CIV3_FIELD(minute_time_limit) CIV3_FIELD(turn_limit)
-	CIV3_FIELD(turns_per_timescale_part) CIV3_FIELD(time_units_per_turn) CIV3_FIELD(victory_point_limit)
-	CIV3_FIELD(city_elimination_count) CIV3_FIELD(one_city_culture_win_limit)
-	CIV3_FIELD(all_cities_culture_win_limit) CIV3_FIELD(domination_terrain_percent)
-	CIV3_FIELD(domination_population_percent) CIV3_FIELD(wonder_vp) CIV3_FIELD(defeating_unit_vp)
-	CIV3_FIELD(advancement_vp) CIV3_FIELD(city_conquest_vp) CIV3_FIELD(victory_location_vp)
-	CIV3_FIELD(capture_special_unit_vp) CIV3_FIELD(gold_for_capture) CIV3_FIELD(unknown_b0)
-	CIV3_FIELD(search_folders) CIV3_FIELD(alliance_names) CIV3_FIELD(alliance_wars)
-	CIV3_FIELD(alliance_victory_type) CIV3_FIELD(respawn_flag_units) CIV3_FIELD(capture_any_flag)
-	CIV3_FIELD(map_visible) CIV3_FIELD(unknown_1a72) CIV3_FIELD(plague_name) CIV3_FIELD(permit_plagues)
-	CIV3_FIELD(plague_earliest_start) CIV3_FIELD(plague_variation) CIV3_FIELD(plague_duration)
-	CIV3_FIELD(plague_strength) CIV3_FIELD(plague_grace_period) CIV3_FIELD(plague_max_occurrences)
-	CIV3_FIELD(unknown_1b90) CIV3_FIELD(unknown_1b94) CIV3_FIELD(unknown_name) CIV3_FIELD(retain_culture)
-	CIV3_FIELD(eruption_period) CIV3_FIELD(search_path) CIV3_FIELD(mp_base_time) CIV3_FIELD(mp_city_time)
-	CIV3_FIELD(mp_unit_time)
+	CIV3_FIELDS(use_default_rules, default_victory_conditions, playable_civs, civ_alliances, playable_civ_count,
+	            rules, place_captured_units, auto_place_kings, auto_place_victory_locations, debug_mode,
+	            use_time_limit, base_time_unit, start_month, start_week, start_year, minute_time_limit, turn_limit,
+	            turns_per_timescale_part, time_units_per_turn, victory_point_limit, city_elimination_count,
+	            one_city_culture_win_limit, all_cities_culture_win_limit, domination_terrain_percent,
+	            domination_population_percent, wonder_vp, defeating_unit_vp, advancement_vp, city_conquest_vp,
+	            victory_location_vp, capture_special_unit_vp, gold_for_capture, unknown_b0, search_folders,
+	            alliance_names, alliance_wars, alliance_victory_type, respawn_flag_units, capture_any_flag,
+	            map_visible, unknown_1a72, plague_name, permit_plagues, plague_earliest_start, plague_variation,
+	            plague_duration, plague_strength, plague_grace_period, plague_max_occurrences, unknown_1b90,
+	            unknown_1b94, unknown_name, retain_culture, eruption_period, search_path, mp_base_time,
+	            mp_city_time, mp_unit_time)
 
 	// The bit of `rules` that the loader sets for a scenario before 12.08
 	// [what it enables: not known].
@@ -171,7 +164,7 @@ static_assert(sizeof(CultureLevelNameLayout) == 0x40);
 
 struct CultureLevelName : View<CultureLevelName, CultureLevelNameLayout> {
 	using View::View;
-	CIV3_FIELD(text)
+	CIV3_FIELDS(text)
 };
 
 // The RULE section's object, the scenario's at 0x3cdc: a class with a
@@ -288,22 +281,17 @@ static_assert(sizeof(RulesLayout) == 0x138);
 struct Rules : View<Rules, RulesLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("RULE");
-	CIV3_FIELD(vtable) CIV3_FIELD(unread) CIV3_FIELD(city_level_names) CIV3_FIELD(spaceship_parts)
-	CIV3_FIELD(advanced_barbarian) CIV3_FIELD(basic_barbarian) CIV3_FIELD(barbarian_sea_unit)
-	CIV3_FIELD(cities_per_army) CIV3_FIELD(hurry_turn_penalty) CIV3_FIELD(draft_turn_penalty)
-	CIV3_FIELD(shield_cost_in_gold) CIV3_FIELD(fortress_defence_bonus) CIV3_FIELD(citizens_per_happy_face)
-	CIV3_FIELD(unknown_90) CIV3_FIELD(unknown_94) CIV3_FIELD(forest_shields) CIV3_FIELD(shield_value_in_gold)
-	CIV3_FIELD(citizen_value_in_shields) CIV3_FIELD(default_difficulty) CIV3_FIELD(battle_created_unit)
-	CIV3_FIELD(build_army_unit) CIV3_FIELD(building_defence_bonus) CIV3_FIELD(citizen_defence_bonus)
-	CIV3_FIELD(default_money_resource) CIV3_FIELD(air_intercept_chance) CIV3_FIELD(stealth_intercept_chance)
-	CIV3_FIELD(spaceship_part_count) CIV3_FIELD(starting_treasury) CIV3_FIELD(unknown_cc)
-	CIV3_FIELD(food_per_citizen) CIV3_FIELD(river_defence_bonus) CIV3_FIELD(riot_chance) CIV3_FIELD(scout_unit)
-	CIV3_FIELD(captured_unit) CIV3_FIELD(road_movement_rate) CIV3_FIELD(start_unit_1) CIV3_FIELD(start_unit_2)
-	CIV3_FIELD(love_king_min_population) CIV3_FIELD(city_level_defence_bonus) CIV3_FIELD(city_level_max_size)
-	CIV3_FIELD(fortification_defence_bonus) CIV3_FIELD(culture_level_names)
-	CIV3_FIELD(border_expansion_multiplier) CIV3_FIELD(culture_level_count) CIV3_FIELD(border_factor)
-	CIV3_FIELD(future_tech_cost) CIV3_FIELD(golden_age_turns) CIV3_FIELD(max_research_turns)
-	CIV3_FIELD(min_research_turns) CIV3_FIELD(flag_unit) CIV3_FIELD(upgrade_cost)
+	CIV3_FIELDS(vtable, unread, city_level_names, spaceship_parts, advanced_barbarian, basic_barbarian,
+	            barbarian_sea_unit, cities_per_army, hurry_turn_penalty, draft_turn_penalty, shield_cost_in_gold,
+	            fortress_defence_bonus, citizens_per_happy_face, unknown_90, unknown_94, forest_shields,
+	            shield_value_in_gold, citizen_value_in_shields, default_difficulty, battle_created_unit,
+	            build_army_unit, building_defence_bonus, citizen_defence_bonus, default_money_resource,
+	            air_intercept_chance, stealth_intercept_chance, spaceship_part_count, starting_treasury, unknown_cc,
+	            food_per_citizen, river_defence_bonus, riot_chance, scout_unit, captured_unit, road_movement_rate,
+	            start_unit_1, start_unit_2, love_king_min_population, city_level_defence_bonus, city_level_max_size,
+	            fortification_defence_bonus, culture_level_names, border_expansion_multiplier, culture_level_count,
+	            border_factor, future_tech_cost, golden_age_turns, max_research_turns, min_research_turns,
+	            flag_unit, upgrade_cost)
 
 	// The vtable's one slot (thiscall).
 	enum Slot : uint32_t {

@@ -24,8 +24,7 @@ static_assert(sizeof(EraLayout) == 0x10c);
 struct Era : View<Era, EraLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("ERAS");
-	CIV3_FIELD(unread) CIV3_FIELD(name) CIV3_FIELD(civilopedia_entry) CIV3_FIELD(researcher_names)
-	CIV3_FIELD(researcher_name_count) CIV3_FIELD(unknown_108)
+	CIV3_FIELDS(unread, name, civilopedia_entry, researcher_names, researcher_name_count, unknown_108)
 };
 
 } // namespace civ3::biq

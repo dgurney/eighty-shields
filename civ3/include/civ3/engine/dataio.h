@@ -31,8 +31,7 @@ static_assert(sizeof(DataIOLayout) == 0x1c);
 
 struct DataIO : View<DataIO, DataIOLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(last_error) CIV3_FIELD(fourcc) CIV3_FIELD(size) CIV3_FIELD(reserved)
-	CIV3_FIELD(block_begin) CIV3_FIELD(block_end)
+	CIV3_FIELDS(vtable, last_error, fourcc, size, reserved, block_begin, block_end)
 
 	// What last_error says went wrong, as the "DataIO Error" message box
 	// names it.

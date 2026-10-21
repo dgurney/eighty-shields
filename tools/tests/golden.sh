@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # Golden-master check: replays scripted sessions, most of them over saved
-# games, in deterministic mode and prints game-state hashes, and a hash of
-# each game the game saves itself during a session (its autosaves). Identical
+# games, in deterministic mode and prints game-state hashes, of memory and
+# by value, and a hash of each game the game saves itself during a session
+# (its autosaves). Identical
 # builds give identical output; a change in game behaviour (e.g. after a recompiler fix, or
 # when a recompiled function is replaced by hand-written code) changes it.
 # The state hashes cover guest memory (including rendered DIB sections), so
 # they are only comparable between runs on the same machine and library
 # versions, and of the same release (Steam and GOG lay out memory
-# differently). A saved game is the game's state without most of that, so a
+# differently). The value hashes cover the game's state as its typed views
+# declare it, by value (civ3/state/value_hash.cpp), which does not depend on
+# where memory is; they too are of one release, whose layouts they walk. A saved game is the game's state without most of that, so a
 # function that allocates or lays out memory differently while the game
 # behaves the same changes the state hashes but not the save. It is not free of
 # memory noise either: some records carry memory the game never initialised
@@ -18,6 +21,8 @@
 #
 # With a save dir, the saves are kept there as <session>.SAV, for
 # tools/tests/savediff.py to show where they differ from a baseline's.
+# With VALUE_DUMP_DIR set, each session writes the values its value hashes
+# hash, with their paths, to <dir>/<session>/<n>_values.txt, for diffing.
 # With GOLDEN_UNSET=ignore, a save hashes without the bytes the game saves
 # without having set them (savediff.py --hash --unset, docs/re/saves.md,
 # "What varies"), which a heap that lays out memory otherwise changes.
@@ -93,6 +98,7 @@ play() {
 	# this save, so the install's saves don't affect the hashes either. An empty
 	# Hall of Fame (a line per score) hides the install's.
 	mkdir -p "$dir/overlay/Conquests"
+	[[ -n ${VALUE_DUMP_DIR:-} ]] && mkdir -p "$VALUE_DUMP_DIR/$name"
 	: >"$dir/overlay/Conquests/HighScores.cv3"
 	if [[ -n $save ]]; then
 		mkdir -p "$dir/overlay/Conquests/Saves/Golden"
@@ -107,13 +113,14 @@ play() {
 		${STACK_AUDIT_DIR:+"CIV3R_STACK_AUDIT=$STACK_AUDIT_DIR/$name.tsv"} \
 		${HEAP_AUDIT_DIR:+"CIV3R_HEAP_AUDIT=$HEAP_AUDIT_DIR/$name.tsv"} \
 		${COVERAGE_DIR:+"CIV3R_COVERAGE=$COVERAGE_DIR/$name.tsv"} \
+		${VALUE_DUMP_DIR:+"CIV3R_VALUE_DUMP=$VALUE_DUMP_DIR/$name"} \
 		"$build/Civ3Remaster" >"$dir/log" 2>&1; then
 		echo "the game failed" >"$dir/error"
 	fi
 }
 
 # Prints the hashes of the session `name` that play() ran: its state hashes,
-# of which there must be `hashes`, then those of its autosaves, of which
+# of which there must be `hashes`, each with its value hash, then those of its autosaves, of which
 # there must be `autosaves` (one by default). A session that went otherwise
 # prints what it has and fails.
 failed=0
@@ -125,11 +132,11 @@ report() {
 		failed=1
 		return
 	fi
-	found=$(grep -o 'state hash [0-9a-f]*' "$dir/log" || true)
+	found=$(grep -o '\(state\|value\) hash [0-9a-f]*' "$dir/log" || true)
 	[[ -n $found ]] && sed "s/^/$name: /" <<<"$found"
-	if [[ $(grep -c . <<<"$found") -ne $hashes ]]; then
+	if [[ $(grep -c 'state hash' <<<"$found") -ne $hashes || $(grep -c 'value hash' <<<"$found") -ne $hashes ]]; then
 		tail -20 "$dir/log" >&2
-		echo "golden.sh: $name: expected $hashes state hashes" >&2
+		echo "golden.sh: $name: expected $hashes state and value hashes" >&2
 		failed=1
 		return
 	fi

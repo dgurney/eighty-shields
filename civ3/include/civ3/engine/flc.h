@@ -73,10 +73,8 @@ static_assert(sizeof(FlcHeaderLayout) == 0x80);
 
 struct FlcHeader : View<FlcHeader, FlcHeaderLayout> {
 	using View::View;
-	CIV3_FIELD(size) CIV3_FIELD(magic) CIV3_FIELD(frames) CIV3_FIELD(width) CIV3_FIELD(height) CIV3_FIELD(depth)
-	CIV3_FIELD(creator) CIV3_FIELD(oframe1) CIV3_FIELD(civ3_58) CIV3_FIELD(civ3_5c) CIV3_FIELD(directions)
-	CIV3_FIELD(frames_per_direction) CIV3_FIELD(left) CIV3_FIELD(top) CIV3_FIELD(sprite_width)
-	CIV3_FIELD(sprite_height) CIV3_FIELD(direction_mask)
+	CIV3_FIELDS(size, magic, frames, width, height, depth, creator, oframe1, civ3_58, civ3_5c, directions,
+	            frames_per_direction, left, top, sprite_width, sprite_height, direction_mask)
 
 	static constexpr uint16_t flc_magic = 0xaf12;
 	static constexpr uint32_t civ3_creator = 0xf1f1f2f2;
@@ -99,7 +97,7 @@ static_assert(sizeof(FlcChunkLayout) == 0x08);
 
 struct FlcChunk : View<FlcChunk, FlcChunkLayout> {
 	using View::View;
-	CIV3_FIELD(size) CIV3_FIELD(type) CIV3_FIELD(count)
+	CIV3_FIELDS(size, type, count)
 
 	// The chunk types the decoder knows; it skips the others.
 	enum Type : uint16_t {
@@ -132,7 +130,7 @@ static_assert(sizeof(SpriteLayout) <= 0x2c);
 
 struct Sprite : View<Sprite, SpriteLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(jgl_sprite)
+	CIV3_FIELDS(vtable, jgl_sprite)
 
 	// The size of one, as the players' caches have them in an array.
 	static constexpr uint32_t size = 0x2c;
@@ -171,7 +169,7 @@ static_assert(sizeof(FlcPlayerLayout) == 0x44);
 
 struct FlcPlayer : View<FlcPlayer, FlcPlayerLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(flc) CIV3_FIELD(cache) CIV3_FIELD(chunk) CIV3_FIELD(frame) CIV3_FIELD(direction)
+	CIV3_FIELDS(vtable, flc, cache, chunk, frame, direction)
 
 	static constexpr uint32_t sprite_at = static_cast<uint32_t>(offsetof(FlcPlayerLayout, sprite));
 	Sprite sprite() const { return {mem, addr + sprite_at}; }
@@ -190,7 +188,7 @@ static_assert(sizeof(PaletteLayout) <= 0x58);
 
 struct Palette : View<Palette, PaletteLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(jgl_palette)
+	CIV3_FIELDS(vtable, jgl_palette)
 
 	static constexpr uint32_t size = 0x58;
 	// Its vtable's slot 0, and jgl's palette's GetRGB and SetRGB
@@ -239,10 +237,8 @@ static_assert(sizeof(FlcLayout) == 0x84);
 
 struct Flc : View<Flc, FlcLayout> {
 	using View::View;
-	CIV3_FIELD(player) CIV3_FIELD(data) CIV3_FIELD(directions) CIV3_FIELD(frames) CIV3_FIELD(load_flags)
-	CIV3_FIELD(file) CIV3_FIELD(header) CIV3_FIELD(owned_5c) CIV3_FIELD(owned_60) CIV3_FIELD(owned_64)
-	CIV3_FIELD(owned_68) CIV3_FIELD(owned_6c) CIV3_FIELD(owned_70) CIV3_FIELD(palette) CIV3_FIELD(own_palette)
-	CIV3_FIELD(file_size)
+	CIV3_FIELDS(player, data, directions, frames, load_flags, file, header, owned_5c, owned_60, owned_64, owned_68,
+	            owned_6c, owned_70, palette, own_palette, file_size)
 
 	// open's and load's flags: keep a copy of the file rather than its view
 	// (`copy`), and give the player a cache of each direction's first frame
@@ -289,8 +285,7 @@ static_assert(sizeof(PaletteListLayout) == 0x20);
 
 struct PaletteList : View<PaletteList, PaletteListLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(vbtable) CIV3_FIELD(head) CIV3_FIELD(current) CIV3_FIELD(count) CIV3_FIELD(last)
-	CIV3_FIELD(arena) CIV3_FIELD(made)
+	CIV3_FIELDS(vtable, vbtable, head, current, count, last, arena, made)
 
 	// The arena of the list's virtual base, which nodes and items are made in
 	// when the list has none of its own: the base's second dword, the base at
@@ -320,8 +315,7 @@ static_assert(sizeof(PaletteListNodeLayout) == 0x1c);
 
 struct PaletteListNode : View<PaletteListNode, PaletteListNodeLayout> {
 	using View::View;
-	CIV3_FIELD(vbtable) CIV3_FIELD(key) CIV3_FIELD(item) CIV3_FIELD(next) CIV3_FIELD(prev) CIV3_FIELD(base_vtable)
-	CIV3_FIELD(base_arena)
+	CIV3_FIELDS(vbtable, key, item, next, prev, base_vtable, base_arena)
 
 	static constexpr uint32_t size = 0x1c;
 	// An item's size.

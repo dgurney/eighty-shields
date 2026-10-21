@@ -26,7 +26,7 @@ static_assert(sizeof(BuildingEntryLayout) == 0xc);
 
 struct BuildingEntry : View<BuildingEntry, BuildingEntryLayout> {
 	using View::View;
-	CIV3_FIELD(year) CIV3_FIELD(civ) CIV3_FIELD(culture)
+	CIV3_FIELDS(year, civ, culture)
 };
 
 struct CityBuildingsLayout {
@@ -40,7 +40,7 @@ static_assert(sizeof(CityBuildingsLayout) == 0x24);
 
 struct CityBuildings : View<CityBuildings, CityBuildingsLayout> {
 	using View::View;
-	CIV3_FIELD(io) CIV3_FIELD(entries) CIV3_FIELD(count)
+	CIV3_FIELDS(io, entries, count)
 };
 
 // The city's size ("POPD"): its record is both fields; saved games before
@@ -56,7 +56,7 @@ static_assert(sizeof(CityPopulationLayout) == 0x24);
 
 struct CityPopulation : View<CityPopulation, CityPopulationLayout> {
 	using View::View;
-	CIV3_FIELD(io) CIV3_FIELD(unknown_1c) CIV3_FIELD(size)
+	CIV3_FIELDS(io, unknown_1c, size)
 };
 
 // A set of up to 256 bits ("BITM"), one per improvement in a city's: its
@@ -74,7 +74,7 @@ static_assert(sizeof(BitmapLayout) == 0x44);
 
 struct Bitmap : View<Bitmap, BitmapLayout> {
 	using View::View;
-	CIV3_FIELD(io) CIV3_FIELD(bits) CIV3_FIELD(bit_count) CIV3_FIELD(byte_count)
+	CIV3_FIELDS(io, bits, bit_count, byte_count)
 };
 
 // A part of the city of its own ("CTPG", two records: 0x1c, and 0x20 to
@@ -97,8 +97,7 @@ static_assert(sizeof(CityCtpgLayout) == 0x30);
 
 struct CityCtpg : View<CityCtpg, CityCtpgLayout> {
 	using View::View;
-	CIV3_FIELD(io) CIV3_FIELD(unknown_1c) CIV3_FIELD(unknown_20) CIV3_FIELD(year) CIV3_FIELD(unknown_28)
-	CIV3_FIELD(unknown_2c)
+	CIV3_FIELDS(io, unknown_1c, unknown_20, year, unknown_28, unknown_2c)
 };
 
 // One of a city's citizens (`new 0x14c`, "CTZN"), in its city's citizens
@@ -134,9 +133,8 @@ static_assert(sizeof(CitizenLayout) == 0x14c);
 
 struct Citizen : View<Citizen, CitizenLayout> {
 	using View::View;
-	CIV3_FIELD(io) CIV3_FIELD(item_vtable) CIV3_FIELD(unknown_20) CIV3_FIELD(unknown_128) CIV3_FIELD(unknown_12c)
-	CIV3_FIELD(unknown_130) CIV3_FIELD(unknown_134) CIV3_FIELD(index) CIV3_FIELD(unknown_13c)
-	CIV3_FIELD(unknown_140) CIV3_FIELD(unknown_144) CIV3_FIELD(unknown_148)
+	CIV3_FIELDS(io, item_vtable, unknown_20, unknown_128, unknown_12c, unknown_130, unknown_134, index, unknown_13c,
+	            unknown_140, unknown_144, unknown_148)
 };
 
 // What a city builds, or has queued.
@@ -148,7 +146,7 @@ static_assert(sizeof(CityOrderLayout) == 0x8);
 
 struct CityOrder : View<CityOrder, CityOrderLayout> {
 	using View::View;
-	CIV3_FIELD(id) CIV3_FIELD(type)
+	CIV3_FIELDS(id, type)
 };
 
 // A city, the same in both releases (docs/re/cities.md): a class derived from
@@ -287,20 +285,13 @@ static_assert(sizeof(CityLayout) == 0x544);
 
 struct City : View<City, CityLayout> {
 	using View::View;
-	CIV3_FIELD(io) CIV3_FIELD(item_vtable) CIV3_FIELD(id) CIV3_FIELD(x) CIV3_FIELD(y) CIV3_FIELD(owner)
-	CIV3_FIELD(unknown_29) CIV3_FIELD(upkeep) CIV3_FIELD(status) CIV3_FIELD(governor) CIV3_FIELD(unknown_38)
-	CIV3_FIELD(unknown_3c) CIV3_FIELD(food) CIV3_FIELD(shields) CIV3_FIELD(pollution) CIV3_FIELD(order)
-	CIV3_FIELD(old_founding_year) CIV3_FIELD(unknown_58) CIV3_FIELD(unknown_5c) CIV3_FIELD(unknown_60)
-	CIV3_FIELD(unknown_68) CIV3_FIELD(unknown_69) CIV3_FIELD(unknown_6c) CIV3_FIELD(unknown_70)
-	CIV3_FIELD(variants) CIV3_FIELD(variants_too) CIV3_FIELD(resources) CIV3_FIELD(unknown_a0)
-	CIV3_FIELD(unknown_a1) CIV3_FIELD(animation_id) CIV3_FIELD(buildings) CIV3_FIELD(unknown_cc)
-	CIV3_FIELD(unknown_d8) CIV3_FIELD(citizens) CIV3_FIELD(unknown_f4) CIV3_FIELD(population)
-	CIV3_FIELD(unknown_13c) CIV3_FIELD(culture) CIV3_FIELD(unknown_1c0) CIV3_FIELD(unknown_1c4)
-	CIV3_FIELD(tile_yields) CIV3_FIELD(unknown_1d4) CIV3_FIELD(unknown_1d8) CIV3_FIELD(unknown_1dc)
-	CIV3_FIELD(name) CIV3_FIELD(queue_count) CIV3_FIELD(queue) CIV3_FIELD(yields) CIV3_FIELD(improvements)
-	CIV3_FIELD(improvements_too) CIV3_FIELD(founded) CIV3_FIELD(unknown_36c) CIV3_FIELD(record_version)
-	CIV3_FIELD(timer_count) CIV3_FIELD(timers_allocator) CIV3_FIELD(timers) CIV3_FIELD(timers_last)
-	CIV3_FIELD(timers_end) CIV3_FIELD(ctpg) CIV3_FIELD(extra_shields) CIV3_FIELD(animation)
+	CIV3_FIELDS(io, item_vtable, id, x, y, owner, unknown_29, upkeep, status, governor, unknown_38, unknown_3c,
+	            food, shields, pollution, order, old_founding_year, unknown_58, unknown_5c, unknown_60, unknown_68,
+	            unknown_69, unknown_6c, unknown_70, variants, variants_too, resources, unknown_a0, unknown_a1,
+	            animation_id, buildings, unknown_cc, unknown_d8, citizens, unknown_f4, population, unknown_13c,
+	            culture, unknown_1c0, unknown_1c4, tile_yields, unknown_1d4, unknown_1d8, unknown_1dc, name,
+	            queue_count, queue, yields, improvements, improvements_too, founded, unknown_36c, record_version,
+	            timer_count, timers_allocator, timers, timers_last, timers_end, ctpg, extra_shields, animation)
 
 	// The CITY record's version the game writes. Reads skip the timers before
 	// version 2 (and give one per improvement, 0), set CTPG up before 3 and

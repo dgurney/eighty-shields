@@ -24,8 +24,7 @@ static_assert(sizeof(EspionageLayout) == 0xec);
 struct Espionage : View<Espionage, EspionageLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("ESPN");
-	CIV3_FIELD(unread) CIV3_FIELD(description) CIV3_FIELD(name) CIV3_FIELD(civilopedia_entry)
-	CIV3_FIELD(performed_by) CIV3_FIELD(base_cost)
+	CIV3_FIELDS(unread, description, name, civilopedia_entry, performed_by, base_cost)
 
 	// The count the loader expects, which it only reports an error for, and
 	// the records whose base_cost it sets for a file before 2.10.

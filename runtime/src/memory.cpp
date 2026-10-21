@@ -6,6 +6,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <mutex>
@@ -20,8 +21,12 @@ constexpr uint32_t kPage = 0x1000; // guest (Windows) page; the host's may be la
 constexpr uint32_t kGranularity = 0x10000;
 // Allocations without a fixed address are placed in this range, which keeps
 // clear of the exe image at 0x400000 and DLL images at 0x10000000.
+// CIV3R_DYNAMIC_BASE raises its start, which moves the heaps and stacks: the
+// golden master's value hash must not change with it (docs/ARCHITECTURE.md,
+// "Testing aids").
 constexpr uint32_t kDynamicLow = 0x20000000;
 constexpr uint32_t kDynamicHigh = 0x7F000000;
+uint32_t g_dynamic_low = kDynamicLow;
 
 uint8_t* g_mem = nullptr;
 uint32_t g_host_page = kPage;
@@ -63,6 +68,14 @@ void memory_init() {
 	g_mem = static_cast<uint8_t*>(p);
 	g_host_page = static_cast<uint32_t>(sysconf(_SC_PAGESIZE));
 	g_committed.assign(kSpace / kPage / 64, 0);
+	if (const char* b = std::getenv("CIV3R_DYNAMIC_BASE")) {
+		char* end;
+		const unsigned long v = std::strtoul(b, &end, 16);
+		if (!*b || *end || v < kDynamicLow || v >= kDynamicHigh || v % kGranularity)
+			fatal("CIV3R_DYNAMIC_BASE: %s is not a multiple of %x from %x to %x in hex", b, kGranularity, kDynamicLow,
+			      kDynamicHigh);
+		g_dynamic_low = static_cast<uint32_t>(v);
+	}
 	RC_DEBUG("guest memory at host %p", p);
 }
 
@@ -74,7 +87,7 @@ uint32_t vm_reserve(uint32_t at, uint32_t size, const char* tag) {
 		at &= ~(kGranularity - 1);
 		if (overlaps(at, size)) return 0;
 	} else {
-		uint32_t cand = kDynamicLow;
+		uint32_t cand = g_dynamic_low;
 		for (auto& [b, r] : g_regions) {
 			if (b + r.size <= cand) continue;
 			if (b >= cand + static_cast<uint64_t>(size)) break;

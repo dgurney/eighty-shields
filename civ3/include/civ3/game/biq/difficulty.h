@@ -44,11 +44,10 @@ static_assert(sizeof(DifficultyLayout) == 0x7c);
 struct Difficulty : View<Difficulty, DifficultyLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("DIFF");
-	CIV3_FIELD(unread) CIV3_FIELD(name) CIV3_FIELD(content_citizens) CIV3_FIELD(max_government_transition)
-	CIV3_FIELD(ai_defensive_start_units) CIV3_FIELD(ai_offensive_start_units) CIV3_FIELD(extra_start_unit_1)
-	CIV3_FIELD(extra_start_unit_2) CIV3_FIELD(additional_free_support) CIV3_FIELD(bonus_per_city)
-	CIV3_FIELD(barbarian_attack_bonus) CIV3_FIELD(cost_factor) CIV3_FIELD(optimal_cities_percent)
-	CIV3_FIELD(ai_trade_rate) CIV3_FIELD(corruption_percent) CIV3_FIELD(quelled_citizens)
+	CIV3_FIELDS(unread, name, content_citizens, max_government_transition, ai_defensive_start_units,
+	            ai_offensive_start_units, extra_start_unit_1, extra_start_unit_2, additional_free_support,
+	            bonus_per_city, barbarian_attack_bonus, cost_factor, optimal_cities_percent, ai_trade_rate,
+	            corruption_percent, quelled_citizens)
 };
 
 } // namespace civ3::biq

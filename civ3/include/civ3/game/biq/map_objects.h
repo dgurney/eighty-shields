@@ -46,9 +46,8 @@ static_assert(sizeof(CityLayout) == 0x48);
 struct City : View<City, CityLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("CITY");
-	CIV3_FIELD(has_walls) CIV3_FIELD(has_palace) CIV3_FIELD(name) CIV3_FIELD(owner_type) CIV3_FIELD(buildings)
-	CIV3_FIELD(culture) CIV3_FIELD(building_count) CIV3_FIELD(owner) CIV3_FIELD(size) CIV3_FIELD(x) CIV3_FIELD(y)
-	CIV3_FIELD(city_level) CIV3_FIELD(border_level) CIV3_FIELD(use_auto_name)
+	CIV3_FIELDS(has_walls, has_palace, name, owner_type, buildings, culture, building_count, owner, size, x, y,
+	            city_level, border_level, use_auto_name)
 };
 
 // A colony, airfield, radar tower or outpost of the scenario.
@@ -68,7 +67,7 @@ static_assert(sizeof(ColonyLayout) == 0x14);
 struct Colony : View<Colony, ColonyLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("CLNY");
-	CIV3_FIELD(owner_type) CIV3_FIELD(owner) CIV3_FIELD(x) CIV3_FIELD(y) CIV3_FIELD(improvement)
+	CIV3_FIELDS(owner_type, owner, x, y, improvement)
 };
 
 // A player's starting location.
@@ -86,7 +85,7 @@ static_assert(sizeof(StartLocationLayout) == 0x10);
 struct StartLocation : View<StartLocation, StartLocationLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("SLOC");
-	CIV3_FIELD(owner_type) CIV3_FIELD(owner) CIV3_FIELD(x) CIV3_FIELD(y)
+	CIV3_FIELDS(owner_type, owner, x, y)
 };
 
 // A unit of the scenario.
@@ -117,8 +116,7 @@ static_assert(sizeof(UnitLayout) == 0x7c);
 struct Unit : View<Unit, UnitLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("UNIT");
-	CIV3_FIELD(name) CIV3_FIELD(owner_type) CIV3_FIELD(experience) CIV3_FIELD(owner) CIV3_FIELD(unit_type)
-	CIV3_FIELD(ai_strategy) CIV3_FIELD(x) CIV3_FIELD(y) CIV3_FIELD(custom_name) CIV3_FIELD(use_civ_king)
+	CIV3_FIELDS(name, owner_type, experience, owner, unit_type, ai_strategy, x, y, custom_name, use_civ_king)
 
 	// Reset's owner [what it stands for: not known].
 	static constexpr int32_t default_owner = 75;

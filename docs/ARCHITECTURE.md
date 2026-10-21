@@ -875,7 +875,7 @@ elsewhere: bytewise little-endian, with no unaligned host access and no
 - **One `Layout` struct per structure is the one declaration of its layout.** It is a
   plain struct with explicit padding, `static_assert`ed field by field against the
   documented offsets (`offsetof`) and in size. No code reads memory through it. It is
-  what the view's accessors are derived from, one `CIV3_FIELD(name)` per field; the type
+  what the view's accessors are derived from, by one `CIV3_FIELDS(name, ...)` of its fields; the type
   to cast to in a debugger; and the real structure once no recompiled code is left.
   MSVC 6 aligns fields naturally, as the hosts' compilers do, and the asserts catch any
   difference.
@@ -1305,6 +1305,42 @@ functions and sites of both releases.
   and leaves out the bytes the game saves without having set them with
   `--unset`, as `golden.sh` hashes the saves with `GOLDEN_UNSET=ignore`.
   It reads the saves the game compresses too, which it explodes.
+- The value hash: `hash` also logs a hash of the game's state by value
+  (`civ3/state/value_hash.cpp`), which does not depend on where memory is,
+  so that the golden master can check a change that leaves memory otherwise
+  than the original (#103). It walks the typed views from the game's static
+  objects (the game, the scenario with its sections and map, the players,
+  the unit and city lists and their objects, the C runtime's `rand`), each
+  view's fields in order (`CIV3_FIELDS` gives every view `for_each_field`):
+  integers and floats as their bytes, strings up to their NUL, arrays as
+  their elements; the layouts' padding is left out. A pointer hashes as
+  null, an address in an image, or the object of the walk it points into by
+  kind, index and offset (`unit[12]+0x1c`); any other only as not null, and
+  the log counts those. The containers that own heap blocks (the map's
+  tiles, the lists by id, the vectors, the scenario's sections, the players'
+  arrays) hash as their elements. The fields that hold what the heap held
+  where the game made the object, which nothing writes (`docs/re/heap.md`),
+  are left out: those that the heap audit finds unset in the golden
+  master's sessions (a stack audit build marks them `(unset)` in the dump),
+  among them every DataIO's `last_error` and a unit's path past its length.
+  `CIV3R_VALUE_DUMP=<dir>` (or `CIV3R_STATE_DUMP`) writes each hash's values
+  with their paths to `<n>_values.txt`, and `golden.sh` keeps them per
+  session with `VALUE_DUMP_DIR`. What the views don't declare is not in it:
+  of the exe's data (Steam 0x0069d000 to 0x00cf315c, GOG 0x00680000 to
+  0x00cd0b04) it walks the game object's first 0x4f0 bytes (Steam
+  0x00a74e50, GOG 0x00a52658), the unit and city lists (0x00a75680 and
+  0x00a75668, GOG 0x00a52e80 and 0x00a52e68), the players (0x00a75698, GOG
+  0x00a52e98, 0x41c80 bytes) and the scenario up to its map's first 0x1f4
+  bytes (0x009e5d08, GOG 0x009c3508, 0x4058 bytes), and what they point to;
+  the rest, the AI's and the interface's state among it, stays under the
+  memory hash until it is declared. `CIV3R_DYNAMIC_BASE=<hex>` places the
+  allocations without a fixed address higher (from 0x20000000 by
+  default), which moves the heaps and stacks: every memory hash of the
+  golden master changes with it, and no value hash or save (but for its
+  unset bytes) does. Changes to hand-written code that the golden master
+  should catch change it too: a unit's field off by one after its read, in
+  each session that loads a save, and a player's lists' first two items
+  swapped.
 - The stack audit: a build configured with `-DCIV3_STACK_AUDIT=ON` (best with
   `-DCIV3_OVERRIDES=OFF`, so that only the original's code runs) finds where
   recompiled code reads stack that nothing wrote since it was freed, and
