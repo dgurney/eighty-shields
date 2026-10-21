@@ -222,13 +222,15 @@ void append_number(rc::Cpu& c, uint32_t label, uint32_t bytes, uint32_t value, u
 // The message as Steam's makes it, in the temporary string, before it ends the
 // process. The calls' arguments stay on the stack until the last _itoa's are
 // popped together. The callees save the registers as the original holds
-// them: the arena allocation's ebx and ebp, and in esi and edi where the
-// last copy read and wrote, which append_newline sees one past the string's
-// NUL. It never returns, so they stay.
+// them: the arena allocation's size in ebx and arena in ebp, and in esi and
+// edi where the last copy read and wrote, which append_newline sees one past
+// the string's NUL. It never returns, so they stay.
 [[noreturn]] void heap_shortage(rc::Cpu& c, const civ3::Arena& arena, uint32_t size) {
 	// "Heap shortage..." is copied as 33 bytes, the labels as 12 and
 	// "Requested size: " as 17, with their NULs.
 	constexpr uint32_t shortage_bytes = 33, label_bytes = 12, requested_bytes = 17;
+	c.ebx = size;
+	c.ebp = arena.addr;
 	rc::wr8(c.mem, text, 0);
 	copy(c, text, civ3::globals::str_heap_shortage, shortage_bytes);
 	c.esi = civ3::globals::str_heap_shortage + shortage_bytes;
@@ -244,13 +246,12 @@ void append_number(rc::Cpu& c, uint32_t label, uint32_t bytes, uint32_t value, u
 
 } // namespace
 
-// arena_alloc(size), as Steam's (above). It holds the size in ebx, the
-// arena in ebp and the growth in esi, which realloc's callees save.
+// arena_alloc(size), as Steam's (above). Its registers matter only to the
+// message's callees (heap_shortage): realloc's save none where later code
+// reads them.
 CIV3_THISCALL(arena_alloc, 1) {
 	const auto size = static_cast<int32_t>(A(0));
 	const civ3::Arena arena(c, c.ecx);
-	const civ3::Holding ebx(c, &rc::Cpu::ebx, static_cast<uint32_t>(size)), ebp(c, &rc::Cpu::ebp, arena.addr),
-		esi(c, &rc::Cpu::esi, static_cast<uint32_t>(civ3::Arena::growth));
 	while (arena.free() < size) {
 		if (arena.flags() & civ3::Arena::fixed) return 0;
 		const uint32_t buffer = arena.buffer().get();
