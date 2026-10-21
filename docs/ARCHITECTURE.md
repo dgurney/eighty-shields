@@ -765,6 +765,35 @@ dwords of UTF-16 text next to more of it for text (`cfg.py`, `_wide_printable`),
 as it already did for ASCII text, which drops that entry and two more like
 it (Steam's 0x0065006C, GOG's 0x00620069), none of which anything calls.
 
+### Dropped libraries
+
+Statically linked third-party code that the game doesn't need is dropped rather than
+rewritten (`docs/ROADMAP.md`, goal 1): Intel's CPU-info library (#86) and the GameSpy
+SDK (#87). `tools/recomp/data/areas.toml` lists each with its issue and its entries,
+and `civ3/libs/` hand-writes each entry as what the original does on Windows today,
+without the library's work: the CPU-info library's entry returns what the original
+returns, and keeps only its two calls of `Sleep(0)`, as each advances the
+deterministic mode's virtual clock, which saved games' play time is read from
+(`docs/re/exe-os.md`, section 11). An entry has `dropped = true` in
+`overrides.toml`, and the recompiler (`tools/recomp/libraries.py`):
+
+- leaves out the library's other functions once each of its entries has it: what the
+  entries reach by calls, tail jumps and the code addresses they take, short of the C
+  runtime. It refuses a library that code outside it calls past its entries, or whose
+  functions' addresses that code takes;
+- writes the library's `output` in `areas.toml`, what its original code writes that
+  the game doesn't need, to the module's descriptor (`rc::ModuleDesc::unhashed`),
+  with hand-written code or without. The golden master's state hash takes those bytes
+  for zeros, as they are where the library doesn't run, so the hashes of a build that
+  drops it and of one that runs it (`-DCIV3_OVERRIDES=OFF`) can be compared. A list of
+  addresses hides a difference there, as "What a hand-written function keeps" says,
+  but nothing else refers to them.
+
+The tester doesn't call such an entry, as it doesn't do the original's work; the
+golden master's saved games check it, as the roadmap says of online-service code. The
+recompiler and runtime keep what the library's code needs (`cpuid`, `rdtsc`, its SSE
+forms), as the build without hand-written code still runs it.
+
 ### Exceptions
 
 Guest exceptions are fatal: the runtime never dispatches one, and the
@@ -1088,14 +1117,15 @@ both. The areas (`tools/recomp/data/areas.toml`):
   defines them (`engine/`; `game/` and `net/`). The linker interleaved the two, so
   the recompiled rest is one area, **game or engine**;
 - **third party**: PKWARE's DCL, the functions that its entries (`crc32`, `implode`,
-  `explode`) reach, short of the C runtime;
+  `explode`) reach, short of the C runtime, and `civ3/libs/`, the dropped libraries'
+  entries, which the report lists apart;
 - the exception-handling funclets after everything else (`.text$x`) count in their
   function's area: the one whose C++ exception frame registers the handler stub whose
   FuncInfo lists them.
 
 Intel's CPU-info library and the GameSpy SDK are dropped rather than rewritten (#86,
-#87): the report lists them apart, out of the totals, and as dropped once their
-entries are all hand-written. A library is what its entries reach by calls, tail jumps
+#87, "Dropped libraries"): the report lists them apart, out of the totals, and as
+dropped once their entries are all hand-written. A library is what its entries reach by calls, tail jumps
 and the code addresses it takes, and the report counts the functions of it that code
 outside it calls past them: entries that `areas.toml` lacks, or library code that
 they reach only through tables of functions. Both releases' GameSpy has them; GOG's
@@ -1258,7 +1288,8 @@ functions and sites of both releases.
 - `CIV3R_DETERMINISTIC=1` replaces the clock with a virtual one (advanced by
   time queries, Sleep and idle waits), runs timers on the main thread and seeds
   everything else, so a scripted session is exactly reproducible. The script
-  command `hash` logs a hash of the game state (exe data + guest heaps), and
+  command `hash` logs a hash of the game state (exe data + guest heaps, but for
+  what the dropped libraries wrote, "Dropped libraries"), and
   `CIV3R_STATE_DUMP=<dir>` also writes the hashed memory for diffing.
   `tools/tests/golden.sh` replays sessions this way (golden-master testing,
   see `docs/ROADMAP.md`): an AI turn of the benchmark and of a war of large

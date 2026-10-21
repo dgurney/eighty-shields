@@ -87,7 +87,7 @@ Functional differences found (all outside the rules of the game):
 | Base game and PTW folders | constants `..\` and `..\Civ3PTW` (00557920, 00557950) | registry `Install_Path` (0054ca10, 0054ca70), section 3.1 |
 | Online play | Steam lobbies, P2P and voice chat (`docs/re/exe-os.md` 8.1) | GameSpy, and a "Direct IP" button in the lobby |
 | Start-up | `SteamAPI_Init`, "Steam must be running" message on failure | nothing |
-| CPU-info library result | unused | SSE2 flag used by the FLC palette copy, which is hand-written now (section 3.3) |
+| CPU-info library result | unused | SSE2 flag used by the FLC palette copy; the library is dropped (section 3.3) |
 
 ## 3. What the platform layer does for GOG
 
@@ -134,11 +134,17 @@ probe (00642290: `xorpd xmm0, xmm0` inside `__try`) does not fault, even though 
 `tools/recomp/lift.py`).
 
 Both paths give the same palette, and the loader is hand-written now (`civ3/engine/flc.cpp`,
-`docs/re/engine.md`, "FLC animations"): it copies plainly, and leaves in its frame what the
-SSE2 path, which every run of the game takes, leaves there for later code. So nothing reads
-the flag any more.
-The CPU-info code stays recompiled and keeps setting it, and the tester's flc test sets it
-(`cpu_sse2` in `civ3/overrides.toml`), as the original loader it compares with reads it.
+`docs/re/engine.md`, "FLC animations"). The library is dropped (#86, `civ3/libs/cpu_info.cpp`,
+`docs/ARCHITECTURE.md`, "Dropped libraries"), so the flag stays 0 and the loader takes the plain
+path, as the original does on a CPU without SSE2. The two paths leave different values in one
+slot of the frame, `[esp+0Ch]`: each packet stores its byte count there (`count*3`, 006018ed),
+and the SSE2 path, when the count is at least 16, overwrites it with what is left after the
+16-byte blocks (`count*3 & 0xF`, 0060192d). The hand-written loader leaves the count, the
+plain path's, and the tester's flc test leaves the flag at 0. The SSE2 path also left its last
+block in xmm0, which nothing else reads: the only other code with xmm registers was the
+library's own probes, which ran before any FLC is loaded. The recompiler keeps `movdqu` for the
+build without hand-written code (`-DCIV3_OVERRIDES=OFF`), which runs the original library and
+loader.
 
 ### 3.4 Steam presented as offline
 

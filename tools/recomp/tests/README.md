@@ -350,7 +350,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   `civ3/overrides.toml` (`docs/ARCHITECTURE.md`, "Hand-written functions"),
   compiled from `civ3/` into the driver, and its recompiled original, each
   against the original's bytes under Unicorn, in two tests from the same
-  states. Compared is what the calling convention makes visible: eax (edx
+  states; but not the entries of dropped libraries (`dropped = true`), which
+  leave the original's work out (`docs/ARCHITECTURE.md`, "Dropped
+  libraries"). Compared is what the calling convention makes visible: eax (edx
   for 64-bit results, the x87 stack for ST(0) results), esp after the return, the callee-saved registers and
   memory, but not the called function's dead frame below the esp it returns
   with, nor ecx, edx otherwise or the flags. Of that dead frame, which
@@ -739,8 +741,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   FLC owns, headers without directions or frames (which divide by zero),
   corrupt chunk sizes, counts and lines, chunks cut short, and files cut
   after a frame, followed by empty frames that the decoder reads on into.
-  Their states set GOG's SSE2 flag, as every run of the game does
-  (`docs/re/gog.md`, 3.3).
+  Their states leave GOG's SSE2 flag at 0, as the game does now that the
+  CPU-info library that set it is dropped (`docs/re/gog.md`, 3.3).
 
   The C runtime's heap (`civ3/crt/heap.cpp`, `docs/re/crt.md`, "The heap";
   `test = "heap"`) has a test of its own too (`heap.py`): the heap keeps its

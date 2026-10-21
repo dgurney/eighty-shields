@@ -168,7 +168,7 @@ experiment found, and the instruction):
   which changes nothing where the runs reach it, and is taken to elsewhere;
   **cpuid** for ecx that the CPU-info library's `cpuid` reads, as a subleaf
   that none of its leaves takes (those set next to the `cpuid` are 0, 2 and
-  0x80000000; the others are taken to be too; the library is to be dropped,
+  0x80000000; the others are taken to be too; the library is dropped,
   #86); **independent** for `or r, eax` that a `jne` after `cmp eax, -1`
   falls through to; **unreachable** for code in an exception handler,
   which guest exceptions never reach; and **game**, a merge that changes the

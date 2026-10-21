@@ -2986,8 +2986,9 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         all_kept = json.load(f)
     kept = all_kept[release]
     check_test_only(game, test_only)
+    # An entry of a dropped library keeps nothing of the library's frames.
     for ov in game.values():
-        if not ov.recompiled and not ov.frame:
+        if not ov.recompiled and not ov.frame and not ov.dropped:
             check_keeps(TOML, ov, kept.get(ov.name))
     recompiled = {va: ov for t in (game, test_only) for va, ov in t.items() if ov.recompiled}
     by_entry = {va: ov for t in (game, test_only) for va, ov in t.items()}
@@ -3118,7 +3119,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
 
     for path, va, ov in [(path, va, ov) for path, t in ((TOML, game), (TEST_TOML, test_only))
                          for va, ov in sorted(t.items())
-                         if not ov.recompiled and not ov.test and (names is None or ov.name in names)]:
+                         if not ov.recompiled and not ov.test and not ov.dropped and
+                         (names is None or ov.name in names)]:
         args_ = parse_args(ov, path, globals_at)
         # printf's and scanf's table of conversions holds the copies of
         # the functions it lists (cfltcvt-table), which the code reaches

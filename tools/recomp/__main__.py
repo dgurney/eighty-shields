@@ -15,7 +15,7 @@ import os
 import sys
 import time
 
-from . import overrides, registers
+from . import libraries, overrides, registers
 from .cfg import Program, RecompileError
 from .emit import emit_module
 from .pe import Image
@@ -54,8 +54,17 @@ def main(argv=None) -> int:
         prog.discover()
         release = metadata_for(img)[0]
         ovr = overrides.load(args.overrides, release) if args.overrides else {}
+        # The exe's libraries that are dropped rather than rewritten
+        # (libraries.py): what is left of them once their entries are
+        # hand-written is not recompiled, and what their original code
+        # writes is left out of the state hash, with overrides or without.
+        exe = os.path.basename(args.input).lower() == "civ3conquests.exe"
+        areas = libraries.load_areas() if exe else {}
+        dropped = libraries.dropped(prog, areas, release, ovr) if exe else set()
+        unhashed = libraries.unhashed(areas, release) if exe else []
         t1 = time.time()
-        stats = emit_module(prog, args.prefix, args.out, ovr, audit=args.stack_audit, coverage=args.coverage)
+        stats = emit_module(prog, args.prefix, args.out, ovr, audit=args.stack_audit, coverage=args.coverage,
+                            dropped=dropped, unhashed=unhashed)
         if args.overrides:
             # The named globals and imports that hand-written code uses.
             names = overrides.names(args.overrides, release, img)

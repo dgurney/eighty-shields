@@ -157,7 +157,7 @@ Found by scanning the `__xc_a` table at 0069d000.
 | 3 | @0057876a | `FUN_0049f380`: InitializeCriticalSection x4 (009d2400/009d2418/009d23e8/009d23d0, the network queues) | |
 | 4 | @00578778 | `CreateMutexA(NULL, TRUE, "smciv3PTW21030")`. If GetLastError()==ERROR_ALREADY_EXISTS (0xb7), it calls ReleaseMutex and returns 0 (single instance). | |
 | 5 | @005787b9, @005787ca | `_chmod("conquests.biq", _S_IREAD)`, `_chmod("conquests.mb", _S_IREAD)` (`FUN_0066a6a7`: GetFileAttributesA/SetFileAttributesA, sets FILE_ATTRIBUTE_READONLY) | Writes to the install dir. Can be a no-op. |
-| 6 | @005787d6 | `FUN_00650770(0, &DAT_00b651b8)`: Intel CPU-info library (cpuid, HT detection with Get/SetProcessAffinityMask). The **result is never used** (section 11). | |
+| 6 | @005787d6 | `FUN_00650770(0, &DAT_00b651b8)`: Intel CPU-info library (cpuid, HT detection with Get/SetProcessAffinityMask). The **result is never used**, and the library is dropped (section 11). | |
 | 7 | @005787de..00578b29 | Command-line parse (GetCommandLineA). `+connect_lobby <u64>` -> `DAT_00b64e38/3c` (Steam lobby id, `_atoi64`), `DAT_00b651b6=1`. Otherwise `+host` -> `DAT_00b65150=0x0101`; `+connect <addr>` -> `DAT_00b64e40` and `DAT_00b65150=0x0100`; `+name <s>` -> `DAT_00b64f44`; `+room <s>` -> `DAT_00b65048`; `+type <n>` -> `DAT_00b6514c`. Quotes are stripped. These are GameSpy-Arcade and Steam-invite launch options. | |
 | 8 | @00578b2f, @00578b36 | `timeGetTime()` -> `DAT_00a74eac`; `srand(timeGetTime())` (`FUN_00668a0a`) | |
 | 9 | @00578b56..00578bdb | INI reads: `Video Mode`, `KeepRes`, `QuickStart`, `NoSound`, `Refresh`, `Yumbo` (==907 sets `DAT_00b651b7`, which nothing reads), `NoForceFeedback`, `NoAIPatrol`(default 1) | Ghidra drops the QuickStart result. It actually goes to `[esp+0x18]` and becomes the 3rd argument of `FUN_004d0d90`. |
@@ -751,8 +751,8 @@ The only BinkBuffer fields the exe reads are +0x04 (Height), +0x10 (SurfaceType)
   `FUN_00649d50`). Map to SDL_SetClipboardText/SDL_GetClipboardText.
 - CreateToolhelp32Snapshot/Process32First/Next/OpenProcess/TerminateProcess: only the
   restarter (8.1). The CRT abort path uses GetCurrentProcess + TerminateProcess.
-- Get/SetProcessAffinityMask: only the HT detection in the CPU-info library (11). The
-  original mask is restored. Emulate as mask=1 and success.
+- Get/SetProcessAffinityMask: only the HT detection in the CPU-info library (11), which is
+  dropped. The original mask is restored. Emulate as mask=1 and success.
 - IFC23 (Immersion TouchSense / Logitech iFeel): static import; init at 1.3 #17.
   `CImmProject::Start(effect,...)` (`FUN_006267b0`) on mouse-over events ("mouseoverleft",
   "mouseoverright", "mousescroll", ...), and `Stop` (`FUN_00626820`). Stub
@@ -815,7 +815,7 @@ The only BinkBuffer fields the exe reads are +0x04 (Height), +0x10 (SurfaceType)
 - SEH `__try/__except` (`__except_handler3` = `LAB_0066bc44`): CRT only (entry, `_XcptFilter`
   via UnhandledExceptionFilter @00670e89, locale and heap helpers), plus the CPU-detection
   functions `FUN_00659240` and `FUN_006592c0` (they probe SSE/SSE2 OS support by executing
-  `orps`/`xorpd` and catching #UD). Return "feature absent" there.
+  `orps`/`xorpd` and catching #UD), which are dropped with the library (11).
 - `RtlUnwind`: only in the EH runtime (00668431, 006686d8, 006749a8).
 - `IsBadReadPtr`/`IsBadWritePtr`/`IsBadCodePtr`: only in the C++ EH runtime validation helpers
   (`FUN_00672044`/`FUN_00672060`/`FUN_0067207c`, called only from the EH runtime functions `FUN_0066c0e0` and `FUN_0066c5f8`). The game itself does
@@ -842,9 +842,16 @@ The only BinkBuffer fields the exe reads are +0x04 (Height), +0x10 (SurfaceType)
   are data or jump tables decoded as code. The only real SSE instructions are the two
   probes in `FUN_00659240`/`FUN_006592c0`. **There are no SIMD code paths in the exe.**
   The x87 FPU is used normally (`_ms_p5_test_fdiv` via IsProcessorFeaturePresent).
-- Recommendation: replace `FUN_00650770` with `return 1` (or let the recompiler emit cpuid
-  returning a plain Pentium II/III signature). Get/SetProcessAffinityMask: mask=1,
-  success.
+- **Dropped** (#86): the entry is hand-written as what it returns, 1 for any result to fill
+  (`civ3/libs/cpu_info.cpp`), with the two `Sleep(0)` calls that the HT detection
+  (`FUN_00650b80`) makes on the HLE's one processor, as each advances the deterministic
+  clock, from which saved games take their play time; and the rest of the library is not recompiled
+  (`docs/ARCHITECTURE.md`, "Dropped libraries"). What it wrote, the result at `DAT_00b651b8`
+  (0x98 bytes), its own block of `.bss` (00ce6318..00cee830) and 00cf1dc0, the golden
+  master's state hash takes for zeros (`tools/recomp/data/areas.toml`). GOG's is the same
+  at 0062ce00, writing 00b42998, 00cc3fd8..00ccc4f0 and 00ccf768; its SSE2 flag was the only
+  part that anything read (`docs/re/gog.md` 3.3). The runtime's `cpuid` and `rdtsc` and the
+  lifter's SSE forms stay for the build without hand-written code, which still runs it.
 
 ---
 

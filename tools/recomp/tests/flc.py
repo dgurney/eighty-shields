@@ -565,8 +565,6 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
     w32(lst, VT_LIST, LIST_BASE, nodes[0] if nodes else rng.getrandbits(32), nodes[-1] if nodes else 0,
         len(nodes), len(nodes) - 1, ARENA_AT if case.list_arena else 0, rng.getrandbits(32))
     w32(places["flc_list_palette"], rng.choice((POOL, rng.getrandbits(32))))
-    if release == "gog":
-        w32(places["cpu_sse2"], 1)
     path = b"Art\\Units\\Test\\Test.flc\0"
     st.write(PATH, path)
     st.write(SCRIPT, case.script.bytes())
@@ -740,7 +738,7 @@ def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
     init = {}
     for f in copied:
         init.update(infos[f][4])
-    refs = {places[n]: 4 for n in ("palette_list", "flc_list_palette") + (("cpu_sse2",) if release == "gog" else ())}
+    refs = {places[n]: 4 for n in ("palette_list", "flc_list_palette")}
     refs[places["palette_list"]] = 0x20
     # The list's constructors inlined in its add take their vbtables'
     # addresses as immediates and read the virtual base's offset through

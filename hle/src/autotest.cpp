@@ -237,7 +237,9 @@ std::pair<uint32_t, uint32_t> exe_data_section() {
 }
 
 // FNV-1a over the exe's writable data and every guest heap page: a cheap
-// fingerprint of the complete game state.
+// fingerprint of the complete game state. What the dropped libraries'
+// original code writes, which the game never reads, is hashed as zeros, as
+// a build without that code leaves it (rc::ModuleDesc::unhashed).
 // With CIV3R_STATE_DUMP=<dir>, the hashed memory is also written there (one
 // file per region, named by address) so two runs can be diffed.
 uint64_t state_hash() {
@@ -245,8 +247,22 @@ uint64_t state_hash() {
 	const char* dump_dir = std::getenv("CIV3R_STATE_DUMP");
 	const int dump_id = n_dump++;
 	uint64_t h = rc::kFnvBasis;
+	std::vector<uint8_t> copy;
 	auto mix = [&](uint32_t a, uint32_t n) {
 		const uint8_t* p = rc::mem() + a;
+		for (const rc::LoadedModule* m : rc::loaded_modules()) {
+			if (!m->desc) continue;
+			for (uint32_t i = 0; i < m->desc->unhashed_count; ++i) {
+				const rc::MemRange& r = m->desc->unhashed[i];
+				const uint32_t from = std::max(a, r.addr), to = std::min(a + n, r.addr + r.size);
+				if (from >= to) continue;
+				if (p != copy.data()) {
+					copy.assign(p, p + n);
+					p = copy.data();
+				}
+				std::fill(copy.begin() + (from - a), copy.begin() + (to - a), uint8_t{0});
+			}
+		}
 		h = rc::fnv1a64(p, n, h);
 		if (dump_dir) {
 			char name[64];

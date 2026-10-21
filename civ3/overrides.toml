@@ -45,6 +45,13 @@
 #               (tools/recomp/tests/pcx.py) or "text"
 #               (tools/recomp/tests/text.py); such an entry has no args,
 #               returns, globals, thread or precision
+#   dropped     true for an entry of a library that is dropped rather than
+#               rewritten (tools/recomp/data/areas.toml, its `issue`): it
+#               does what the original does on Windows today, without the
+#               library's work, so the tester does not call it; the golden
+#               master's saved games check it. Once each of the library's
+#               entries has it, the library's other functions are not
+#               recompiled. Such an entry has only its level otherwise
 #   level       how far a hand-written function has got from a
 #               transcription of the original, which every one has
 #               (docs/ARCHITECTURE.md, "Levels of hand-written code"):
@@ -429,11 +436,6 @@ flc_list_palette = { steam = 0x00ccdb84, gog = 0x00cab2d0 }
 palette_node_vbtable = { gog = 0x006653e4 }
 palette_node_base_vtable = { gog = 0x006653c8 }
 palette_node_vtable = { gog = 0x006653e0 }
-# GOG's flag that its CPU-info code sets when its probe finds SSE2, which
-# the FLC decoder's palette loader read (docs/re/gog.md, 3.3); the tester
-# sets it, as every run of the game does.
-cpu_sse2 = { gog = 0x00b429ac }
-
 # The engine's text files, search path and mapped files (civ3/engine/files.cpp,
 # docs/re/engine.md): the global text reader, which the thunks use, and its
 # class's vtable; the four key indexes, which give the offsets of a file's
@@ -537,7 +539,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "CreateDirectoryA", "FindFirstFileA", "FindClose", "GetFileSize", "GetACP", "GetOEMCP", "GetCPInfo",
             "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",
             "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
-            "VirtualAlloc", "VirtualFree", "CreateFileMappingA", "MapViewOfFile", "UnmapViewOfFile"]
+            "VirtualAlloc", "VirtualFree", "CreateFileMappingA", "MapViewOfFile", "UnmapViewOfFile", "Sleep"]
 user32 = ["MessageBoxA"]
 winmm = ["mmioStringToFOURCCA"]
 
@@ -3281,6 +3283,15 @@ gog = 0x006510b4
 args = ["pointer", "stream"]
 globals = { _cflush = "int32", __badioinfo = "image", _pctype = "image:-2:0x202" }
 thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+# Intel's CPU-info library (civ3/libs/cpu_info.cpp), which is dropped: what
+# its entry leaves out, the golden master's saved games check, and its state
+# hashes leave out what the library writes (tools/recomp/data/areas.toml).
+[cpu_info]
+steam = 0x00650770
+gog = 0x0062ce00
+dropped = true
 level = "readable"
 
 # PKWARE's Data Compression Library (civ3/dcl/dcl.cpp, docs/re/dcl.md): its

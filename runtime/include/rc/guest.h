@@ -802,6 +802,11 @@ struct ExportDesc {
 	uint32_t addr;
 };
 
+// Guest memory [addr, addr + size).
+struct MemRange {
+	uint32_t addr, size;
+};
+
 struct ModuleDesc {
 	const char* name; // file name, e.g. "Civ3Conquests.exe"
 	const char* md5;  // of the original file the code was translated from
@@ -815,6 +820,11 @@ struct ModuleDesc {
 	uint32_t import_count;
 	const ExportDesc* exports;
 	uint32_t export_count;
+	// What the dropped libraries' original code writes and the game never
+	// reads, which the golden master's state hash leaves out
+	// (tools/recomp/data/areas.toml).
+	const MemRange* unhashed;
+	uint32_t unhashed_count;
 };
 
 } // namespace rc

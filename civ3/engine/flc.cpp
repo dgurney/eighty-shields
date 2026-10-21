@@ -1102,11 +1102,12 @@ CIV3_THISCALL(flc_chunk, 3) {
 
 // color(chunk), as Steam's (above), but each packet's entries are copied at
 // once, and the palette's methods inlined. The frame is aligned to 16 bytes
-// below the saved ebp, for the copy's blocks: it copies 16 bytes at a time
-// with movdqu when the CPU-info code at start-up has found SSE2, which it
-// does on every host, and the rest by dwords and bytes (docs/re/gog.md,
-// 3.3). Later code reads the frame's locals, which hold the original's
-// values here: the bytes left after the blocks, the index, where the
+// below the saved ebp, for the copy's blocks: the original copies 16 bytes
+// at a time with movdqu when the CPU-info library at start-up has found
+// SSE2, and the rest by dwords and bytes (docs/re/gog.md, 3.3). The library
+// is dropped (civ3/libs/cpu_info.cpp), so its flag stays 0, and this is the
+// copy by dwords and bytes. Later code reads the frame's locals, which hold
+// the original's values here: the packet's bytes, the index, where the
 // packets end, the packets left and `this`. The original keeps the frame
 // pointer in ebp, `this` in edi and in esi where the packets start, then
 // the palette.
@@ -1115,7 +1116,7 @@ CIV3_THISCALL(flc_color, 1) {
 	const uint32_t chunk = A(0);
 	const Flc flc(c, c.ecx);
 	const uint32_t entry = c.esp, top = (entry - 4) & ~0xFu, depth = entry - (top - 0x320);
-	const uint32_t at_left = top - 0x314, at_index = top - 0x310, at_p = top - 0x30c, at_packets = top - 0x308,
+	const uint32_t at_bytes = top - 0x314, at_index = top - 0x310, at_p = top - 0x30c, at_packets = top - 0x308,
 	               at_this = top - 0x304, entries = top - 0x300;
 	civ3::leave(c, -4, c.ebp);
 	wr32(c, top - 0x31c, c.esi);
@@ -1141,7 +1142,7 @@ CIV3_THISCALL(flc_color, 1) {
 			p += bytes;
 			wr8(c, at_index, index);
 			wr32(c, at_p, p);
-			wr32(c, at_left, bytes >= 16 ? bytes & 0xF : bytes);
+			wr32(c, at_bytes, bytes);
 		}
 		wr32(c, at_packets, 0);
 	}

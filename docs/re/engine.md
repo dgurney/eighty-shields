@@ -327,11 +327,11 @@ which Steam's overwrites with the direction and the frame it decodes.
 GOG's colour loader copies each packet's entries at once from the
 packet's first, so a packet past entry 255 writes past its buffer, into
 its own frame; Steam's wraps the index around entry by entry. It copies 16
-bytes at a time with `movdqu` when the CPU-info code at start-up has set
-its SSE2 flag (0x00b429ac), which it does on every host (`docs/re/gog.md`,
-3.3), and leaves what is left of the count after the blocks in its frame;
-the hand-written loader copies plainly and leaves in its frame what that
-path does.
+bytes at a time with `movdqu` when the CPU-info library at start-up has
+set its SSE2 flag (0x00b429ac), and leaves what is left of the count after
+the blocks in its frame. The library is dropped, so the flag stays 0
+(`docs/re/gog.md`, 3.3): the hand-written loader copies plainly and leaves
+the packet's byte count there, as the plain path does.
 
 The hand-written functions keep of the originals' frames only what later
 code reads (`tools/recomp/data/kept.json`): mostly saved registers, `this`

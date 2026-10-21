@@ -17,7 +17,8 @@ from ..emit import emit_module
 from ..overrides import Names, Override, header as names_header, load as load_overrides, names as load_names
 from ..pe import Image, Import, Section
 from .. import registers
-from ..report import folders, libraries
+from ..libraries import dropped, libraries, unhashed
+from ..report import folders
 from ..stack import StackDepths
 
 BASE = 0x400000
@@ -746,6 +747,8 @@ class OverridesList(unittest.TestCase):
                             ("[f]\nsteam = 1\nrecompiled = true\nnoreturn = 1\n", "noreturn = 1, not true"),
                             ('[f]\nsteam = 1\ntest = "x"\n', "test = 'x', not one of dcl"),
                             ('[f]\nsteam = 1\ntest = "dcl"\nargs = []\n', "unknown keys args"),
+                            ('[f]\nsteam = 1\ndropped = true\nargs = []\n', "unknown keys args"),
+                            ('[f]\nsteam = 1\ndropped = 1\n', "has dropped = 1, not true or false"),
                             ("[f]\nsteam = 1\n[g]\nsteam = 1\n", r"\[g\] and \[f\] are both 00000001")]:
             with self.subTest(error), self.assertRaisesRegex(RecompileError, error):
                 self.load(text)
@@ -874,12 +877,73 @@ class Report(unittest.TestCase):
                               inner: call(inner, crt) + call(inner + 5, leaked) + b"\xc3",
                               callback: b"\xc3", leaked: b"\xc3", crt: b"\xc3"}), metadata())
         prog.discover()
-        (got,) = libraries(prog, {"libraries": {"x": {"title": "X", "steam": [lib]}}}, "steam", {},
-                           (crt, crt + 0x100))
+        areas = {"crt": {"steam": [crt, crt + 0x100]}}
+        (got,) = libraries(prog, areas | {"libraries": {"x": {"title": "X", "steam": [lib]}}}, "steam", {})
         self.assertEqual((got.functions, got.leaks), ({lib, inner, callback, leaked}, {leaked: {TEXT}}))
         with self.assertRaisesRegex(RecompileError, "library x has entries 00404123, which are not functions"):
-            libraries(prog, {"libraries": {"x": {"title": "X", "steam": [lib + 0x23]}}}, "steam", {},
-                      (crt, crt + 0x100))
+            libraries(prog, areas | {"libraries": {"x": {"title": "X", "steam": [lib + 0x23]}}}, "steam", {})
+        with self.assertRaisesRegex(RecompileError, "library x has entries lib, which civ3/overrides.toml does"):
+            libraries(prog, areas | {"libraries": {"x": {"title": "X", "entries": ["lib"]}}}, "steam", {})
+
+
+class Dropped(unittest.TestCase):
+    """The libraries that are dropped rather than rewritten (libraries.py)."""
+
+    LIB, INNER, CRT = TEXT + 0x100, TEXT + 0x120, TEXT + 0x200
+
+    def areas(self, output=()) -> dict:
+        return {"crt": {"steam": [self.CRT, self.CRT + 0x100]},
+                "libraries": {"x": {"title": "X", "issue": 1, "entries": ["lib"], "output": {"steam": list(output)}}}}
+
+    def program(self, game: bytes = b"") -> Program:
+        # The game calls the library's entry, which calls a function of its
+        # own and the C runtime.
+        prog = Program(image({TEXT: call(TEXT, self.LIB) + game + b"\xc3",
+                              self.LIB: call(self.LIB, self.INNER) + b"\xc3",
+                              self.INNER: call(self.INNER, self.CRT) + b"\xc3", self.CRT: b"\xc3"}), metadata())
+        prog.discover()
+        return prog
+
+    def entry(self, is_dropped: bool = True) -> dict[int, Override]:
+        return {self.LIB: Override("lib", self.LIB, (), "eax", level="readable", dropped=is_dropped)}
+
+    def test_dropped(self):
+        prog = self.program()
+        self.assertEqual(dropped(prog, self.areas(), "steam", self.entry()), {self.INNER})
+        # Not until every entry has dropped = true, and not without overrides.
+        self.assertEqual(dropped(prog, self.areas(), "steam", self.entry(False)), set())
+        self.assertEqual(dropped(prog, self.areas(), "steam", {}), set())
+        with tempfile.TemporaryDirectory() as out:
+            emit_module(prog, "ut", out, self.entry(), dropped={self.INNER})
+            code = ""
+            for n in sorted(os.listdir(out)):
+                if "_part_" in n or n.endswith(("_module.cpp", "_funcs.h")):
+                    with open(os.path.join(out, n)) as f:
+                        code += f.read()
+        self.assertIn(f"{{0x{self.LIB:08x}u, ut_lib}},", code)
+        self.assertNotIn(f"ut_{self.INNER:08x}", code)
+        self.assertIn(f"ut_{self.CRT:08x}", code)
+
+    def test_refused(self):
+        # Game code that calls the library past its entry, or takes the
+        # address of one of its functions, keeps it.
+        prog = self.program(call(TEXT + 5, self.INNER))
+        with self.assertRaisesRegex(RecompileError, f"{TEXT:08x}, outside it, calls its {self.INNER:08x}"):
+            dropped(prog, self.areas(), "steam", self.entry())
+        prog = self.program(b"\x68" + struct.pack("<I", self.INNER) + b"\x58")
+        with self.assertRaisesRegex(RecompileError, f"{TEXT:08x}, outside it, takes the address of its "
+                                                    f"{self.INNER:08x}"):
+            dropped(prog, self.areas(), "steam", self.entry())
+        with self.assertRaisesRegex(RecompileError, r"\[crt\] has dropped = true, but it is the entry of no "):
+            dropped(prog, self.areas(), "steam",
+                    self.entry() | {self.CRT: Override("crt", self.CRT, (), "eax", level="readable", dropped=True)})
+
+    def test_unhashed(self):
+        self.assertEqual(unhashed(self.areas([[0x500010, 4], [0x500000, 8]]), "steam"),
+                         [(0x500000, 8), (0x500010, 4)])
+        self.assertEqual(unhashed(self.areas(), "gog"), [])
+        with self.assertRaisesRegex(RecompileError, r"library x has output \[5242880\], not"):
+            unhashed(self.areas([[0x500000]]), "steam")
 
     def test_folders(self):
         with tempfile.TemporaryDirectory() as src:

@@ -34,40 +34,29 @@ import json
 import os
 import re
 import sys
-import tomllib
 from dataclasses import dataclass
 
 import iced_x86 as ix
 
 from . import overrides, registers
 from .cfg import FUNCINFO_MAGIC, Program, RecompileError
+from .libraries import dropped, edges, libraries, load_areas, thunk
 from .pe import Image
 from .variants import DATA, metadata_for
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
-AREAS = os.path.join(DATA, "areas.toml")
 # What later code reads of each hand-written function's frame and registers
 # (python -m recomp audit --kept, docs/re/stack.md).
 KEPT = os.path.join(DATA, "kept.json")
 # The areas of the totals, in order. Hand-written code is in civ3/<folder>.
 ORDER = ("C runtime", "engine", "game", "game or engine", "third party")
-FOLDERS = {"crt": "C runtime", "engine": "engine", "game": "game", "net": "game", "dcl": "third party"}
+FOLDERS = {"crt": "C runtime", "engine": "engine", "game": "game", "net": "game", "dcl": "third party",
+           "libs": "third party"}
 COLUMNS = (*overrides.LEVELS, "recompiled")
 # The macros that define a hand-written function (civ3/include/civ3/override.h,
 # and the adapter of a native one, civ3/include/civ3/native.h).
 _DEFINITION = re.compile(r"^CIV3_(?:CDECL|CDECL64|CDECL_X87|STDCALL|STDCALL64|THISCALL|REGISTERS|ESP|ADAPTER)"
                          r"\((\w+)", re.M)
-
-
-@dataclass
-class Library:
-    name: str
-    title: str
-    issue: int | None
-    functions: set[int]
-    entries: list[int]
-    # Functions of it that code outside it calls, which are not entries.
-    leaks: dict[int, set[int]]
 
 
 def folders(src: str) -> dict[str, str]:
@@ -82,11 +71,6 @@ def folders(src: str) -> dict[str, str]:
                     raise RecompileError(f"{path}: {name} is in civ3/{folder}, which has no area")
                 out[name] = FOLDERS[folder]
     return out
-
-
-def edges(prog: Program, fn) -> set[int]:
-    """The functions `fn` calls or tail-jumps to directly."""
-    return set(fn.calls) | {b.target for b in fn.blocks.values() if b.kind in ("tail", "tailcc")}
 
 
 def indirect(prog: Program, fn) -> bool:
@@ -104,13 +88,6 @@ def indirect(prog: Program, fn) -> bool:
                     i.memory_index == ix.Register.NONE and prog.is_import_slot(i.memory_displacement)):
                 return True
     return False
-
-
-def thunk(prog: Program, fn) -> bool:
-    """An import thunk: `jmp [slot]`."""
-    insns = [ins for b in fn.blocks.values() for ins in b.insns]
-    return len(insns) == 1 and insns[0].i.flow_control == ix.FlowControl.INDIRECT_BRANCH and \
-        insns[0].i.op0_kind == ix.OpKind.MEMORY and prog.is_import_slot(insns[0].i.memory_displacement)
 
 
 def funclet_parents(prog: Program, start: int) -> dict[int, int]:
@@ -147,36 +124,6 @@ def funclet_parents(prog: Program, start: int) -> dict[int, int]:
                 for j in range(ncatch):
                     if (h := u32(handlers + 16 * j + 12)) and h >= start:
                         out[h] = va
-    return out
-
-
-def libraries(prog: Program, table: dict, release: str, entries: dict[str, int], crt: tuple[int, int]) \
-        -> list[Library]:
-    """The statically linked libraries of data/areas.toml in this release."""
-    out = []
-    callers: dict[int, set[int]] = {}
-    for va, fn in prog.functions.items():
-        for t in edges(prog, fn):
-            callers.setdefault(t, set()).add(va)
-    for name, spec in table.get("libraries", {}).items():
-        roots = [entries[n] for n in spec.get("entries", ()) if n in entries] + list(spec.get(release, ()))
-        missing = [r for r in roots if r not in prog.functions]
-        if missing:
-            raise RecompileError(f"{AREAS}: library {name} has entries {', '.join(f'{r:08x}' for r in missing)}, "
-                                 f"which are not functions of the {release} release")
-        lib, work = set(), list(roots)
-        while work:
-            va = work.pop()
-            if va in lib or va not in prog.functions or crt[0] <= va < crt[1] or thunk(prog, prog.functions[va]):
-                continue
-            lib.add(va)
-            fn = prog.functions[va]
-            work += edges(prog, fn)
-            # The callbacks it passes on.
-            work += [i.i.immediate(k) & 0xFFFFFFFF for b in fn.blocks.values() for i in b.insns
-                     for k in range(i.i.op_count) if i.i.op_kind(k) == ix.OpKind.IMMEDIATE32]
-        leaks = {va: outside for va in lib - set(roots) if (outside := callers.get(va, set()) - lib)}
-        out.append(Library(name, spec["title"], spec.get("issue"), lib, roots, leaks))
     return out
 
 
@@ -221,7 +168,7 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
             raise RecompileError(f"{toml}: [{ov.name}] is hand-written, but nothing in {src} defines it")
     crt = tuple(table["crt"][release])
     funclets = table["funclets"][release]
-    libs = libraries(prog, table, release, by_name, crt)
+    libs = libraries(prog, table, release, by_name)
     lib_of = {va: lib for lib in libs for va in lib.functions}
     parents = funclet_parents(prog, funclets)
 
@@ -237,7 +184,9 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
         return "game or engine"
 
     size = {va: sum(ins.len for b in fn.blocks.values() for ins in b.insns) for va, fn in prog.functions.items()}
-    kept = {va for va, fn in prog.functions.items() if not thunk(prog, fn)}
+    # The dropped libraries' functions but their entries are not recompiled.
+    gone = dropped(prog, table, release, ovr)
+    kept = {va for va, fn in prog.functions.items() if not thunk(prog, fn) and va not in gone}
     third_party = {name: "third party" for name in table.get("libraries", {})}
     totals: dict[str, dict[str, list[int]]] = {}
     apart: dict[str, dict[str, list[int]]] = {}
@@ -294,7 +243,7 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
         reached = [{va for va, n in ss.calls[exe].items() if n and va in kept} for ss in sessions]
         everywhere = set().union(*reached)
         # The sessions' own counts are of the totals, as the areas' are.
-        dropped = {va for lib in libs if lib.issue is not None for va in lib.functions}
+        apart_functions = {va for lib in libs if lib.issue is not None for va in lib.functions}
         calls = {va: sum(ss.calls[exe].get(va, 0) for ss in sessions) for va in everywhere}
         by_area: dict[str, dict[str, list[int]]] = {}
         for va in kept:
@@ -314,7 +263,7 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
                 unreached.setdefault(where[ov.name], []).append(ov.name)
         per_session = []
         for k, (ss, mine) in enumerate(zip(sessions, reached)):
-            mine = mine - dropped
+            mine = mine - apart_functions
             alone = mine - set().union(*(r for j, r in enumerate(reached) if j != k))
             per_session.append({"name": ss.name, "functions": len(mine), "bytes": sum(size[va] for va in mine),
                                 "alone": len(alone), "alone_bytes": sum(size[va] for va in alone)})
@@ -456,8 +405,7 @@ def main(argv=None) -> int:
     ap.add_argument("--coverage", nargs="+", default=[], metavar="TSV",
                     help="the call counts of a coverage build's sessions (CIV3R_COVERAGE)")
     args = ap.parse_args(argv)
-    with open(AREAS, "rb") as f:
-        table = tomllib.load(f)
+    table = load_areas()
     with open(KEPT) as f:
         kept = json.load(f)
     try:

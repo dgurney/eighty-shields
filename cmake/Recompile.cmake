@@ -14,8 +14,9 @@ if(NOT uv_check EQUAL 0)
 endif()
 set(RECOMP_PYTHON "${RECOMP_DIR}/.venv/bin/python")
 file(GLOB RECOMP_TOOL_SOURCES CONFIGURE_DEPENDS "${RECOMP_DIR}/recomp/*.py")
-# The decoder's version decides the output too.
-list(APPEND RECOMP_TOOL_SOURCES "${RECOMP_DIR}/uv.lock")
+# The decoder's version decides the output too, and the libraries that are
+# dropped (tools/recomp/libraries.py) what is recompiled.
+list(APPEND RECOMP_TOOL_SOURCES "${RECOMP_DIR}/uv.lock" "${RECOMP_DIR}/recomp/data/areas.toml")
 
 # recompile_module(<prefix> <input> <metadata> [OVERRIDES <file>]): OVERRIDES
 # lists hand-written functions that take the place of recompiled ones

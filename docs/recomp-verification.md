@@ -180,7 +180,9 @@ shape, prefixes, same-register flag).
   `cpuid`/`rdtsc`, which the runtime emulates as a specific CPU; and
   `fxsave` (not translated), `orps` and `xorpd` in the CPU-feature probes
   0x650a70, 0x659240 and 0x6592a0, behind a `cpuid` check the runtime
-  answers with "no". The other forms excluded before (`in`, `out`, `iretd`,
+  answers with "no". All of these but the traps are the CPU-info library's,
+  which only the build without hand-written code still runs: the others
+  drop it (`docs/re/exe-os.md`, section 11). The other forms excluded before (`in`, `out`, `iretd`,
   `retf`, `into`, `sti`, `str`, `aam`, `salc`) only occurred in data decoded
   as code, which the stricter code-pointer scan (fix 10) no longer finds.
 
@@ -585,8 +587,8 @@ turns without a trap.
     in ring 0, where `popfd` may clear IF, and compared only the arithmetic
     flags and DF). In the game, the 286 check 0x6593e0 sets bits 12-15 with
     `popf` and sees a 286 where none stick, which the runtime made it do;
-    it is part of the CPU-info code whose output nothing reads
-    (`docs/re/exe-os.md`, section 11).
+    it is part of the CPU-info code whose output nothing reads, which is
+    dropped now (`docs/re/exe-os.md`, section 11).
 
 25. **`fscale` and `fxtract` special values** (`runtime/include/rc/guest.h`).
     `fscale(+-0, +inf)` and `fscale(+-inf, -inf)` gave +-0 and +-inf where

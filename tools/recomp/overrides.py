@@ -84,6 +84,10 @@ class Override:
     test: str = ""
     # Its level (LEVELS), or "" for a recompiled function.
     level: str = ""
+    # An entry of a library that is dropped rather than rewritten
+    # (libraries.py): it does what the original does on Windows without the
+    # library's work, which the tester does not compare.
+    dropped: bool = False
 
 
 @dataclass(frozen=True)
@@ -232,7 +236,12 @@ def load(path: str, release: str) -> dict[int, Override]:
         # A recompiled function is not called by the tester, and one that a
         # dedicated test covers gets no states of its own.
         test = spec.get("test", "")
+        # The tester calls no entry of a dropped library either.
+        dropped = spec.get("dropped", False)
+        if dropped is not True and dropped is not False:
+            raise RecompileError(f"{path}: [{name}] has dropped = {dropped!r}, not true or false")
         unknown = set(spec) - {*RELEASES, "recompiled"} - ({"noreturn"} if recompiled else
+                                                           {"dropped", "level"} if dropped else
                                                            {"test", "frame", "keeps", "level"} if test else
                                                            {"args", "returns", "globals", "thread", "frame",
                                                             "keeps", "precision", "test", "noreturn", "level"})
@@ -290,7 +299,7 @@ def load(path: str, release: str) -> dict[int, Override]:
             raise RecompileError(f"{path}: [{name}] and [{out[entry].name}] are both {entry:08x}")
         out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled, tuple(sets.items()),
                               tuple(thread), frame, keeps_frame, keeps_registers, tuple(precision), noreturn, test,
-                              level)
+                              level, dropped)
     return out
 
 

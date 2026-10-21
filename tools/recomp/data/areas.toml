@@ -20,7 +20,14 @@
 #                functions they reach by calls, tail jumps and the code
 #                addresses its code takes, short of the C runtime. `issue`
 #                is the issue that drops it: the report lists it apart, and
-#                as dropped once its entries are all hand-written.
+#                as dropped once its entries are all hand-written. Once
+#                civ3/overrides.toml has each entry with `dropped = true`,
+#                the recompiler leaves its other functions out
+#                (tools/recomp/libraries.py). `output` is what its original
+#                code writes that the game doesn't need, as [address, size]
+#                in each release: the golden master's state hash takes it
+#                for zeros (rc::ModuleDesc::unhashed), as it is in a build
+#                that drops the library.
 
 [crt]
 steam = [0x006683d6, 0x00674930]
@@ -36,12 +43,16 @@ title = "PKWARE DCL"
 entries = ["crc32", "implode", "explode"]
 
 # Intel's CPU-info and hyper-threading detection library, which WinMain
-# calls once (docs/re/exe-os.md 11).
+# calls once (docs/re/exe-os.md 11). Its output is the result it copies to
+# WinMain's global (0x98 bytes), its own block of .bss, which nothing else
+# refers to, and the dword its cpuid checks keep; GOG's FLC palette loader
+# read the result's SSE2 flag, which no longer matters (docs/re/gog.md 3.3).
 [libraries.cpu_info]
 title = "Intel CPU-info"
 issue = 86
-steam = [0x00650770]
-gog = [0x0062ce00]
+entries = ["cpu_info"]
+output.steam = [[0x00b651b8, 0x98], [0x00ce6318, 0x8518], [0x00cf1dc0, 4]]
+output.gog = [[0x00b42998, 0x98], [0x00cc3fd8, 0x8518], [0x00ccf768, 4]]
 
 # The GameSpy SDK: Steam's query reporting, from the functions of its code
 # (0x00659cc0 to 0x0065ebb0) that game code calls, qr_init (0x0065a600)

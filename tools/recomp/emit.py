@@ -165,16 +165,20 @@ def analyze_returns(prog: Program, warnings: list[str]):
 
 
 def emit_module(prog: Program, prefix: str, out_dir: str, overrides: dict[int, Override] | None = None,
-                insns_per_file: int = 12000, audit: bool = False, coverage: bool = False) -> dict:
+                insns_per_file: int = 12000, audit: bool = False, coverage: bool = False,
+                dropped: set[int] = frozenset(), unhashed: list[tuple[int, int]] = ()) -> dict:
     """Overridden functions (overrides.py) get a declaration and a dispatch
     entry, but no body: the hand-written code defines them. The recompiled
-    functions that overrides.py names keep theirs, under that name. `audit`
-    adds the stack audit's hooks, and `coverage` a counter of each
-    function's calls (rc/coverage.h)."""
+    functions that overrides.py names keep theirs, under that name. The
+    functions of `dropped` (the dropped libraries', libraries.py) get
+    nothing, and `unhashed` ([address, size]) are the ranges the module
+    descriptor lists for the state hash to leave out. `audit` adds the stack
+    audit's hooks, and `coverage` a counter of each function's calls
+    (rc/coverage.h)."""
     os.makedirs(out_dir, exist_ok=True)
     overrides = overrides or {}
     hand_written = {va for va, ov in overrides.items() if not ov.recompiled}
-    funcs = [prog.functions[va] for va in sorted(prog.functions)]
+    funcs = [prog.functions[va] for va in sorted(prog.functions) if va not in dropped]
     mod = ModuleInfo(prog, prefix, {va: f"{prefix}_{ov.name}" for va, ov in overrides.items()}, hand_written, audit,
                      {fn.entry: k for k, fn in enumerate(funcs)} if coverage else None)
     img = prog.img
@@ -249,6 +253,12 @@ def emit_module(prog: Program, prefix: str, out_dir: str, overrides: dict[int, O
         if not img.exports:
             f.write("    {nullptr, 0},\n")
         f.write("};\n\n")
+        f.write("static const rc::MemRange unhashed[] = {\n")
+        for a, n in unhashed:
+            f.write(f"    {{0x{a:08x}u, 0x{n:x}u}},\n")
+        if not unhashed:
+            f.write("    {0, 0},\n")
+        f.write("};\n\n")
         f.write(f"const rc::ModuleDesc {prefix}_module = {{\n")
         f.write(f"    {cstr(os.path.basename(img.path))}, {cstr(img.md5)},\n")
         f.write(f"    {img.file_size}ull, 0x{img.fnv1a:016x}ull,\n")
@@ -256,6 +266,7 @@ def emit_module(prog: Program, prefix: str, out_dir: str, overrides: dict[int, O
         f.write(f"    functions, {len(funcs)}u,\n")
         f.write(f"    imports, {prefix}_imports, {len(img.imports)}u,\n")
         f.write(f"    exports, {len(img.exports)}u,\n")
+        f.write(f"    unhashed, {len(unhashed)}u,\n")
         f.write("};\n")
         if coverage:
             f.write(f"\nuint64_t {prefix}_coverage[{len(funcs)}];\n")
