@@ -325,14 +325,6 @@ def log_eax() -> list[str]:
             "mov dword ptr [edx], eax", f"add dword ptr [{LOG_PTR:#x}], 4", "9:"]
 
 
-def with_registers(body: tuple[str, ...]) -> tuple[str, ...]:
-    """`body` after code that also logs eax and edx, which the call log does
-    not record (only ecx and the arguments), so that the registers at each
-    call to the world are compared (the pcx test's)."""
-    return ("push edx", "push eax", *log_eax(), "mov eax, dword ptr [esp+4]", *log_eax(), "pop eax", "pop edx",
-            *body)
-
-
 def hash_bytes(address: str, count: str) -> list[str]:
     """Code that leaves in eax an FNV-1a hash of `count` bytes (a register
     other than eax, ecx and esi, which it clears) at `address`, by dwords
@@ -391,7 +383,7 @@ def stubs(release: str) -> dict:
            f"mov dword ptr [{W_HEAP:#x}], edx", "jmp 1f", "2:", "xor eax, eax", "1:", "ret")
     out = {
         "operator_new": Guest(1, new),
-        "operator_delete": Guest(1, ("ret",)),
+        "operator_delete": Guest(1, ("mov eax, 1", "ret")),
         "mapped_file_construct": Guest(0, (f"mov dword ptr [ecx], {VT_FILE:#x}", "mov dword ptr [ecx+4], 0",
                                            "mov dword ptr [ecx+8], -1", "mov dword ptr [ecx+12], 0", "mov eax, ecx",
                                            "ret"), this=True),

@@ -448,10 +448,6 @@ def keys_of(data: bytes) -> list[bytes]:
     return [ln[1:] for ln in text_lines(data) if ln.startswith(b"#") and 0 < len(ln) - 1 < 0x40]
 
 
-def short_name(k: int) -> bytes:
-    return b"t\\%c" % (ord("a") + k)
-
-
 def corpus_files(roots: list[str]) -> list[tuple[str, int]]:
     """The text files under `roots` (files or directories), each content
     once, smallest first: (path, size)."""
