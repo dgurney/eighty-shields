@@ -10,6 +10,7 @@
 // (tools/recomp/data/kept.json). The file system is the HLE's, through the
 // import table.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(_dosmaperr);
@@ -73,20 +74,20 @@ uint32_t win32_result(rc::Cpu& c, uint32_t ok) {
 // __badioinfo, for a stream without a handle), lets an update stream read
 // or write next, and seeks to the start. What the seek returns is lost:
 // eax is what _unlock_file leaves.
-CIV3_CDECL(rewind) {
-	const uint32_t stream = A(0), fh = rd(c, stream + file_file);
+void civ3::crt::rewind(rc::Cpu& c, gaddr<CrtFile> stream_) {
+	const uint32_t stream = stream_.addr, fh = rd(c, stream + file_file);
 	// The callees save esi and edi, which hold the stream and its handle.
-	const civ3::Holding esi(c, &rc::Cpu::esi, stream), edi(c, &rc::Cpu::edi, fh);
-	civ3::call_at(c, 8, civ3__lock_file, {stream});
-	civ3::call_at(c, 0xc, civ3__flush, {stream});
+	const Holding esi(c, &rc::Cpu::esi, stream), edi(c, &rc::Cpu::edi, fh);
+	call_at(c, 8, civ3__lock_file, {stream});
+	call_at(c, 0xc, civ3__flush, {stream});
 	wr(c, stream + file_flag, rd(c, stream + file_flag) & ~(ioerr | ioeof));
 	const uint32_t info = fh == 0xFFFFFFFFu ? civ3::globals::__badioinfo : rd(c, pioinfo_slot(fh)) + (fh & 31) * ioinfo_size;
 	rc::wr8(c.mem, info + ioinfo_osfile, rc::rd8(c.mem, info + ioinfo_osfile) & ~feoflag);
 	const uint32_t flag = rd(c, stream + file_flag);
 	if (flag & iorw) wr(c, stream + file_flag, flag & ~(ioread | iowrt));
-	civ3::call_at(c, 8, civ3__lseek, {fh, 0, 0});
+	call_at(c, 8, civ3__lseek, {fh, 0, 0});
 	// Later code reads the return address of the unlock's call (Steam's).
-	return civ3::call_at(c, 0x14, civ3__unlock_file, {stream}, civ3::entries::rewind + 0x5e);
+	call_at(c, 0x14, civ3__unlock_file, {stream}, entries::rewind + 0x5e);
 }
 
 // Reads up to n - 1 characters, through a newline, which it keeps, and
@@ -94,14 +95,14 @@ CIV3_CDECL(rewind) {
 // the stream or writing the buffer) or when the stream ends before a
 // character is read (the buffer then stays as it was). A stream that ends
 // or fails after some characters returns them as a line. The original counts
-// n down in its own argument slot.
-CIV3_CDECL(fgets) {
-	const uint32_t buf = A(0), stream = A(2), count = c.esp + 8;
+// n down in its own argument slot, which holds n at a direct call too.
+civ3::gaddr<char> civ3::crt::fgets(rc::Cpu& c, gaddr<char> buffer, int32_t n, gaddr<CrtFile> stream_) {
+	const uint32_t buf = buffer.addr, stream = stream_.addr, count = c.esp + 8;
 	// Later code reads what the original saves of ebp, ebx and edi (Steam's).
-	civ3::leave(c, -4, c.ebp);
-	civ3::leave(c, -8, c.ebx);
-	civ3::leave(c, -0xc, c.edi);
-	if (static_cast<int32_t>(rd(c, count)) <= 0) return 0;
+	leave(c, -4, c.ebp);
+	leave(c, -8, c.ebx);
+	leave(c, -0xc, c.edi);
+	if (n <= 0) return 0;
 	// The callees save ebp, the original's frame pointer, and ebx, edi and
 	// esi, which hold the line to return, where the next character goes and
 	// the stream.
@@ -143,6 +144,9 @@ CIV3_CDECL(fgets) {
 	c.ecx = stream;
 	return c.ebx;
 }
+
+CIV3_ADAPTER(rewind, civ3::crt::rewind);
+CIV3_ADAPTER(fgets, civ3::crt::fgets);
 
 // fflush(NULL) flushes every stream being written (flsall); otherwise the
 // stream, under its lock. Returns 0, or -1 if a flush failed.

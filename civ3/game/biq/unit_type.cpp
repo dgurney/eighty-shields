@@ -10,10 +10,10 @@
 
 #include "records.h"
 #include "version.h"
+#include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 
-CIV3_HAND_WRITTEN(strncpy);
 CIV3_HAND_WRITTEN(int_list_read);
 CIV3_HAND_WRITTEN(int_list_reset);
 CIV3_HAND_WRITTEN(unit_type_read);
@@ -147,12 +147,11 @@ CIV3_THISCALL(unit_type_reset, 0) {
 	t.zone_of_control() = 0;
 	// The calls' arguments stay on the stack, two strncpys' and four
 	// clamps', then six clamps'.
-	civ3::call_at(c, depth, civ3_strncpy,
-	              {t.name().addr, civ3::globals::str_new_proto, sizeof(UnitType::Layout::name) - 1});
+	civ3::direct<civ3::crt::strncpy>(c, depth, t.name().addr, civ3::globals::str_new_proto,
+	                                 sizeof(UnitType::Layout::name) - 1);
 	t.name().bytes()[sizeof(UnitType::Layout::name) - 1] = 0;
-	civ3::call_at(c, depth + 0xc, civ3_strncpy,
-	              {t.civilopedia_entry().addr, civ3::globals::ansi_empty,
-	               sizeof(UnitType::Layout::civilopedia_entry) - 1});
+	civ3::direct<civ3::crt::strncpy>(c, depth + 0xc, t.civilopedia_entry().addr, civ3::globals::ansi_empty,
+	                                 sizeof(UnitType::Layout::civilopedia_entry) - 1);
 	t.civilopedia_entry().bytes()[sizeof(UnitType::Layout::civilopedia_entry) - 1] = 0;
 	t.bombard_strength() = clamped(c, depth + 0x18, 0, 0, 1000);
 	t.bombard_range() = clamped(c, depth + 0x24, 0, 0, 362);
@@ -241,7 +240,8 @@ CIV3_THISCALL(unit_type_destruct, 0) {
 		// The calls' arguments stay on the stack; edi is 0 from the first
 		// free on.
 		const Holding edi(c, &Cpu::edi, k ? 0 : c.edi);
-		result = civ3::call_at(c, depth + 4 * k, civ3_operator_delete, {vectors[k].first().get()});
+		civ3::direct<civ3::crt::operator_delete>(c, depth + 4 * k, vectors[k].first().get());
+		result = c.eax;
 		vectors[k].first().set(0);
 		vectors[k].last().set(0);
 		vectors[k].end().set(0);
@@ -356,8 +356,8 @@ CIV3_THISCALL(unit_types_read, 1) {
 	// The tag and the count, which fread fills.
 	const uint32_t tag = c.esp - 0xc, count = c.esp - 0x10;
 	const Holding ebp(c, &Cpu::ebp, stream), esi(c, &Cpu::esi, s.addr);
-	civ3::call_at(c, depth, civ3_fread, {tag, 4, 1, stream});
-	civ3::call_at(c, depth + 0x10, civ3_fread, {count, 4, 1, stream});
+	civ3::direct<civ3::crt::fread>(c, depth, tag, 4, 1, stream);
+	civ3::direct<civ3::crt::fread>(c, depth + 0x10, count, 4, 1, stream);
 	civ3::method_at(c, depth, civ3_unit_types_resize, s.addr, {rc::rd32(c.mem, count)});
 	// The version, as a float in the stream's argument slot.
 	civ3::biq::Version version(c, s);

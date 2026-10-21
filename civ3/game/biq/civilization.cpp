@@ -5,6 +5,7 @@
 // local one and assigns it to the scenario's at the index it names. The code
 // is the same in both releases but for the base constructor's scheduling.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
 #include "records.h"
 
@@ -17,8 +18,6 @@ CIV3_HAND_WRITTEN(biq_civilization_set_scientific_leaders);
 CIV3_HAND_WRITTEN(biq_civilization_read);
 CIV3_HAND_WRITTEN(biq_civilization_assign);
 CIV3_HAND_WRITTEN(scenario_resize_civilizations);
-CIV3_HAND_WRITTEN(eh_vector_constructor_iterator);
-CIV3_HAND_WRITTEN(eh_vector_destructor_iterator);
 
 namespace {
 
@@ -58,7 +57,7 @@ uint32_t set_list(Cpu& c, const List& l) {
 	const Holding esi(c, &Cpu::esi, self);
 	if (const uint32_t old = rd(c, self, l.names)) {
 		c.ecx = rd(c, self, l.borrowed);
-		if (!c.ecx) civ3::call_at(c, 4, civ3_operator_delete, {old});
+		if (!c.ecx) civ3::direct<civ3::crt::operator_delete>(c, 4, old);
 	}
 	wr(c, self, l.names, 0);
 	wr(c, self, l.count, count);
@@ -68,7 +67,7 @@ uint32_t set_list(Cpu& c, const List& l) {
 		wr(c, self, l.borrowed, 1);
 		return count;
 	}
-	const uint32_t names = civ3::call_at(c, 4, civ3_operator_new, {count * l.name_size});
+	const uint32_t names = civ3::direct<civ3::crt::operator_new>(c, 4, count * l.name_size).addr;
 	wr(c, self, l.names, names);
 	wr(c, self, l.borrowed, 0);
 	return names;
@@ -83,11 +82,11 @@ void read_list_count(Cpu& c, civ3::biq::RecordReader& r, uint32_t self, const Li
 	const uint32_t count = rd(c, self, l.count);
 	rc::wr32(c.mem, kept, count);
 	if (const uint32_t old = rd(c, self, l.names); old && !rd(c, self, l.borrowed))
-		civ3::call_at(c, 0x14, civ3_operator_delete, {old});
+		civ3::direct<civ3::crt::operator_delete>(c, 0x14, old);
 	wr(c, self, l.names, 0);
 	wr(c, self, l.count, rc::rd32(c.mem, kept));
 	if (const uint32_t n = rc::rd32(c.mem, kept)) {
-		wr(c, self, l.names, civ3::call_at(c, 0x14, civ3_operator_new, {n * l.name_size}));
+		wr(c, self, l.names, civ3::direct<civ3::crt::operator_new>(c, 0x14, n * l.name_size).addr);
 		wr(c, self, l.borrowed, 0);
 	}
 }
@@ -105,7 +104,7 @@ void assign_list(Cpu& c, uint32_t self, uint32_t src, const List& l, bool last) 
 	const uint32_t count = rd(c, src, l.count);
 	c.esi = count;
 	const uint32_t old = rd(c, self, l.names);
-	if (old && !rd(c, self, l.borrowed)) civ3::call_at(c, 0x14, civ3_operator_delete, {old});
+	if (old && !rd(c, self, l.borrowed)) civ3::direct<civ3::crt::operator_delete>(c, 0x14, old);
 	wr(c, self, l.names, 0);
 	wr(c, self, l.count, count);
 	if (rd(c, src, l.borrowed)) {
@@ -114,7 +113,7 @@ void assign_list(Cpu& c, uint32_t self, uint32_t src, const List& l, bool last) 
 		return;
 	}
 	if (count) {
-		wr(c, self, l.names, civ3::call_at(c, 0x14, civ3_operator_new, {count * l.name_size}));
+		wr(c, self, l.names, civ3::direct<civ3::crt::operator_new>(c, 0x14, count * l.name_size).addr);
 		wr(c, self, l.borrowed, 0);
 	}
 	if (const uint32_t n = rd(c, self, l.count)) {
@@ -384,8 +383,8 @@ CIV3_THISCALL(scenario_read_civilizations, 1) {
 	c.ebx = file;
 	registration.state(0);
 	// The two reads' arguments pile up.
-	civ3::call_at(c, depth, civ3_fread, {tag, 4, 1, file});
-	civ3::call_at(c, depth + 0x10, civ3_fread, {count_at, 4, 1, file});
+	civ3::direct<civ3::crt::fread>(c, depth, tag, 4, 1, file);
+	civ3::direct<civ3::crt::fread>(c, depth + 0x10, count_at, 4, 1, file);
 	const int32_t count = static_cast<int32_t>(rc::rd32(c.mem, count_at));
 	const int32_t n = count < Civilization::most ? count : Civilization::most;
 	c.esi = static_cast<uint32_t>(n);
@@ -394,23 +393,25 @@ CIV3_THISCALL(scenario_read_civilizations, 1) {
 		const Holding ebp(c, &Cpu::ebp, c.ebp);
 		if (const uint32_t array = s.civilizations().get()) {
 			c.ebp = array - 4;
-			civ3::call_at(c, depth + 4, civ3_eh_vector_destructor_iterator,
-			              {array, record_size, rc::rd32(c.mem, array - 4), civ3::entries::biq_civilization_destruct});
-			civ3::call_at(c, depth + 4, civ3_operator_delete, {array - 4});
+			civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, depth + 4, array, record_size,
+			                                                       rc::rd32(c.mem, array - 4),
+			                                                       civ3::entries::biq_civilization_destruct);
+			civ3::direct<civ3::crt::operator_delete>(c, depth + 4, array - 4);
 		}
 		c.ebp = 0;
 		s.civilizations() = nullptr;
 		if (n > 0) {
 			const uint32_t size = static_cast<uint32_t>(n) * record_size + 4;
-			const uint32_t block = civ3::call_at(c, depth + 4, civ3_operator_new, {size});
+			const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, depth + 4, size).addr;
 			rc::wr32(c.mem, block_at, block);
 			rc::wr8(c.mem, c.esp - 4, 1);
 			if (block) {
 				rc::wr32(c.mem, block, static_cast<uint32_t>(n));
 				c.ebp = block + 4;
-				civ3::call_at(c, depth + 4, civ3_eh_vector_constructor_iterator,
-				              {c.ebp, record_size, static_cast<uint32_t>(n),
-				               civ3::entries::biq_civilization_construct, civ3::entries::biq_civilization_destruct});
+				civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, depth + 4, c.ebp, record_size,
+				                                                        static_cast<uint32_t>(n),
+				                                                        civ3::entries::biq_civilization_construct,
+				                                                        civ3::entries::biq_civilization_destruct);
 			}
 			rc::wr8(c.mem, c.esp - 4, 0);
 			s.civilizations().set(c.ebp);

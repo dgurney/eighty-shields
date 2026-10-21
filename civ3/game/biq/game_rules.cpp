@@ -11,6 +11,7 @@
 // the originals' depths, as their argument pushes accumulate until a pop of
 // several. GOG's strncpy keeps the ebx it saves (kept.json).
 
+#include "civ3/crt/runtime.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/override.h"
@@ -18,10 +19,7 @@
 
 #include <cstring>
 
-CIV3_HAND_WRITTEN(strncpy);
 CIV3_HAND_WRITTEN(clamp_int);
-CIV3_HAND_WRITTEN(operator_new);
-CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(biq_game_setup_reset);
 CIV3_HAND_WRITTEN(biq_game_setup_set_playable_civ_count);
 
@@ -62,15 +60,16 @@ CIV3_THISCALL(biq_game_setup_set_playable_civ_count, 1) {
 	const GameSetup g(c, c.ecx);
 	const uint32_t n = A(0);
 	const Holding esi(c, &Cpu::esi, g.addr);
-	if (const uint32_t civs = g.playable_civs().get()) civ3::call_at(c, 4, civ3_operator_delete, {civs});
-	if (const uint32_t alliances = g.civ_alliances().get()) civ3::call_at(c, 4, civ3_operator_delete, {alliances});
+	if (const uint32_t civs = g.playable_civs().get()) civ3::direct<civ3::crt::operator_delete>(c, 4, civs);
+	if (const uint32_t alliances = g.civ_alliances().get()) civ3::direct<civ3::crt::operator_delete>(c, 4, alliances);
 	g.playable_civs() = nullptr;
 	g.civ_alliances() = nullptr;
 	g.playable_civ_count() = static_cast<int32_t>(n);
 	if (!n) return 0;
-	g.playable_civs().set(civ3::call_at(c, 4, civ3_operator_new, {n << 2}));
+	g.playable_civs().set(civ3::direct<civ3::crt::operator_new>(c, 4, n << 2).addr);
 	// The second below the first's argument, which the original pops after.
-	g.civ_alliances().set(civ3::call_at(c, 8, civ3_operator_new, {static_cast<uint32_t>(g.playable_civ_count()) << 2}));
+	g.civ_alliances().set(
+		civ3::direct<civ3::crt::operator_new>(c, 8, static_cast<uint32_t>(g.playable_civ_count()) << 2).addr);
 	int32_t i = 0;
 	while (i < g.playable_civ_count()) {
 		g.playable_civs()[static_cast<uint32_t>(i)] = -1;
@@ -156,7 +155,7 @@ CIV3_THISCALL(biq_game_setup_reset, 0) {
 	g.capture_special_unit_vp() = 1000;
 	g.unknown_1a72() = 0;
 	g.gold_for_capture() = 0;
-	civ3::call_at(c, depth + 48, civ3_strncpy, {g.search_folders().addr, civ3::globals::ansi_empty, 0x144f});
+	civ3::direct<civ3::crt::strncpy>(c, depth + 48, g.search_folders().addr, civ3::globals::ansi_empty, 0x144f);
 	g.search_folders().bytes()[0x144f] = 0;
 	for (uint32_t k = 0; k < 5; ++k)
 		for (uint32_t b = 0; b < 256; ++b) g.alliance_names()[k].bytes()[b] = 0;
@@ -171,7 +170,7 @@ CIV3_THISCALL(biq_game_setup_reset, 0) {
 	g.plague_variation() = 0;
 	g.plague_duration() = 0;
 	g.plague_strength() = 0;
-	civ3::call_at(c, depth + 60, civ3_strncpy, {g.plague_name().addr, civ3::globals::str_black_death, 0x103});
+	civ3::direct<civ3::crt::strncpy>(c, depth + 60, g.plague_name().addr, civ3::globals::str_black_death, 0x103);
 	g.plague_grace_period() = 1;
 	g.plague_max_occurrences() = 1;
 	g.unknown_1b90() = -1;
@@ -219,7 +218,7 @@ CIV3_THISCALL(biq_rules_reset, 0) {
 		// ebx is -1 from the unit types on, which GOG's strncpy saves below.
 		const Holding ebx(c, &Cpu::ebx, 0xFFFFFFFFu), edi(c, &Cpu::edi, 0);
 		if (const uint32_t names = r.culture_level_names().get())
-			civ3::call_at(c, depth, civ3_operator_delete, {names});
+			civ3::direct<civ3::crt::operator_delete>(c, depth, names);
 		r.culture_level_names() = nullptr;
 		r.culture_level_count() = 0;
 		// ebp saved below the frame from here.
@@ -237,7 +236,8 @@ CIV3_THISCALL(biq_rules_reset, 0) {
 				edi_k(c, &Cpu::edi, r.city_level_max_size()[k].addr);
 			r.city_level_defence_bonus()[k] = clamp_at(c, inner, 0, 0, 1000);
 			r.city_level_max_size()[k] = clamp_at(c, inner + 12, 0, 0, 1000);
-			civ3::call_at(c, inner + 24, civ3_strncpy, {r.city_level_names()[k].addr, civ3::globals::ansi_empty, 0x1f});
+			civ3::direct<civ3::crt::strncpy>(c, inner + 24, r.city_level_names()[k].addr, civ3::globals::ansi_empty,
+			                                 0x1f);
 			r.city_level_names()[k].bytes()[0x1f] = 0;
 		}
 		r.default_money_resource() = -1;
@@ -246,11 +246,11 @@ CIV3_THISCALL(biq_rules_reset, 0) {
 	}
 	const Holding ebx(c, &Cpu::ebx, 0), edi(c, &Cpu::edi, 1);
 	r.citizen_value_in_shields() = 1;
-	if (const uint32_t parts = r.spaceship_parts().get()) civ3::call_at(c, depth, civ3_operator_delete, {parts});
+	if (const uint32_t parts = r.spaceship_parts().get()) civ3::direct<civ3::crt::operator_delete>(c, depth, parts);
 	r.spaceship_parts() = nullptr;
 	r.spaceship_part_count() = clamp_at(c, depth, 0, 0, Rules::max_spaceship_part_count);
 	if (const uint32_t n = static_cast<uint32_t>(r.spaceship_part_count().get()))
-		r.spaceship_parts().set(civ3::call_at(c, depth, civ3_operator_new, {n << 2}));
+		r.spaceship_parts().set(civ3::direct<civ3::crt::operator_new>(c, depth, n << 2).addr);
 	const int32_t cost = clamp_at(c, depth, 1, 1, 1000);
 	r.upgrade_cost() = 1;
 	r.border_factor() = 1;
@@ -269,11 +269,14 @@ CIV3_THISCALL(biq_rules_destruct, 0) {
 	const Rules r(c, c.ecx);
 	const Holding esi(c, &Cpu::esi, r.addr), edi(c, &Cpu::edi, 0);
 	r.vtable() = civ3::globals::rules_vtable;
-	if (const uint32_t names = r.culture_level_names().get()) civ3::call_at(c, 8, civ3_operator_delete, {names});
+	if (const uint32_t names = r.culture_level_names().get()) civ3::direct<civ3::crt::operator_delete>(c, 8, names);
 	r.culture_level_names() = nullptr;
 	r.culture_level_count() = 0;
 	uint32_t result = r.spaceship_parts().get();
-	if (result) result = civ3::call_at(c, 8, civ3_operator_delete, {result});
+	if (result) {
+		civ3::direct<civ3::crt::operator_delete>(c, 8, result);
+		result = c.eax;
+	}
 	r.spaceship_parts() = nullptr;
 	r.spaceship_part_count() = 0;
 	return result;
@@ -286,13 +289,13 @@ CIV3_THISCALL(biq_rules_scalar_deleting_destructor, 1) {
 	const uint32_t flags = A(0);
 	const Holding esi(c, &Cpu::esi, r.addr), edi(c, &Cpu::edi, 0);
 	r.vtable() = civ3::globals::rules_vtable;
-	if (const uint32_t names = r.culture_level_names().get()) civ3::call_at(c, 8, civ3_operator_delete, {names});
+	if (const uint32_t names = r.culture_level_names().get()) civ3::direct<civ3::crt::operator_delete>(c, 8, names);
 	r.culture_level_names() = nullptr;
 	r.culture_level_count() = 0;
-	if (const uint32_t parts = r.spaceship_parts().get()) civ3::call_at(c, 8, civ3_operator_delete, {parts});
+	if (const uint32_t parts = r.spaceship_parts().get()) civ3::direct<civ3::crt::operator_delete>(c, 8, parts);
 	r.spaceship_parts() = nullptr;
 	r.spaceship_part_count() = 0;
-	if (flags & 1) civ3::call_at(c, 8, civ3_operator_delete, {r.addr});
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, 8, r.addr);
 	return r.addr;
 }
 
@@ -394,12 +397,12 @@ CIV3_THISCALL(biq_rules_read, 1) {
 			c.ebp = r.spaceship_part_count().addr;
 			in.field(r.spaceship_part_count().addr, 4);
 			const int32_t n = r.spaceship_part_count();
-			if (const uint32_t old = r.spaceship_parts().get()) civ3::call_at(c, 0x10, civ3_operator_delete, {old});
+			if (const uint32_t old = r.spaceship_parts().get()) civ3::direct<civ3::crt::operator_delete>(c, 0x10, old);
 			r.spaceship_parts() = nullptr;
 			constexpr int32_t most = Rules::max_spaceship_part_count;
 			r.spaceship_part_count() = n < 0 ? 0 : n > most ? most : n;
 			if (const uint32_t m = static_cast<uint32_t>(r.spaceship_part_count().get()))
-				r.spaceship_parts().set(civ3::call_at(c, 0x10, civ3_operator_new, {m << 2}));
+				r.spaceship_parts().set(civ3::direct<civ3::crt::operator_new>(c, 0x10, m << 2).addr);
 		}
 		if (const uint32_t n = static_cast<uint32_t>(r.spaceship_part_count().get()); n && r.spaceship_parts())
 			in.field(r.spaceship_parts().get(), n << 2);
@@ -422,10 +425,10 @@ CIV3_THISCALL(biq_rules_read, 1) {
 			in.field(r.culture_level_count().addr, 4);
 			const uint32_t n = static_cast<uint32_t>(r.culture_level_count().get());
 			if (const uint32_t old = r.culture_level_names().get())
-				civ3::call_at(c, 0x10, civ3_operator_delete, {old});
+				civ3::direct<civ3::crt::operator_delete>(c, 0x10, old);
 			r.culture_level_names() = nullptr;
 			r.culture_level_count() = static_cast<int32_t>(n);
-			if (n) r.culture_level_names().set(civ3::call_at(c, 0x10, civ3_operator_new, {n << 6}));
+			if (n) r.culture_level_names().set(civ3::direct<civ3::crt::operator_new>(c, 0x10, n << 6).addr);
 		}
 	}
 	in.set_depth(0xc);

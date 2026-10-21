@@ -18,6 +18,7 @@
 // the palettes' deleting destructor, the reader's string functions and the
 // palette list's `add` but for the template's.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/override.h"
 
@@ -104,8 +105,6 @@ bool has_extension(const rc::Cpu& c, uint32_t name, uint32_t length) {
 
 } // namespace
 
-CIV3_HAND_WRITTEN(operator_new);
-CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(mapped_file_open);
 CIV3_HAND_WRITTEN(pcx_decode);
 CIV3_HAND_WRITTEN(surface_destruct);
@@ -131,7 +130,6 @@ CIV3_RECOMPILED(palette_list_add);
 CIV3_HAND_WRITTEN(heap_free);
 CIV3_HAND_WRITTEN(string_clear);
 CIV3_HAND_WRITTEN(string_append);
-CIV3_HAND_WRITTEN(strlen);
 
 namespace {
 
@@ -171,7 +169,7 @@ CIV3_THISCALL(surface_delete, 1) {
 	const uint32_t s = c.ecx, flags = A(0);
 	const civ3::Holding ebp = civ3::frame_pointer(c);
 	method_at(c, depth, civ3_surface_destruct, s);
-	if (flags & 1) civ3::call_at(c, depth, civ3_operator_delete, {s});
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, depth, s);
 	return s;
 }
 
@@ -302,7 +300,7 @@ CIV3_THISCALL(pcx_read, 5) {
 		if (flags & Surface::own_palette_mode) {
 			if (given) return Surface::bad_argument;
 			if (!s.own_palette()) {
-				const uint32_t block = civ3::call_at(c, depth, civ3_operator_new, {Palette::size});
+				const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, depth, Palette::size).addr;
 				s.own_palette().set(block ? method_at(c, depth, civ3_palette_construct, block) : 0);
 				if (!s.own_palette()) return Surface::out_of_memory;
 			}
@@ -319,7 +317,7 @@ CIV3_THISCALL(pcx_read, 5) {
 		}
 		civ3::call_at(c, depth, civ3_string_clear, {name});
 		civ3::call_at(c, depth, civ3_string_append, {name, path});
-		if (!has_extension(c, name, civ3::call_at(c, depth, civ3_strlen, {path})))
+		if (!has_extension(c, name, civ3::direct<civ3::crt::strlen>(c, depth, path)))
 			civ3::call_at(c, depth, civ3_string_append, {name, civ3::globals::str_pcx});
 		if (!method_at(c, depth, civ3_mapped_file_open, file, {name, MappedFile::sequential}))
 			return Surface::not_found;
@@ -340,14 +338,13 @@ CIV3_THISCALL(pcx_read, 5) {
 
 CIV3_RECOMPILED(palette_destruct);
 CIV3_RECOMPILED(palette_list_template_add);
-CIV3_HAND_WRITTEN(free);
 
 namespace {
 
 // The palette deleted, its destructor and operator delete inlined.
 void delete_palette(rc::Cpu& c, uint32_t depth, uint32_t palette) {
 	method_at(c, depth, civ3_palette_destruct, palette);
-	civ3::call_at(c, depth, civ3_operator_delete, {palette});
+	civ3::direct<civ3::crt::operator_delete>(c, depth, palette);
 }
 
 } // namespace
@@ -378,7 +375,7 @@ CIV3_THISCALL(surface_delete, 1) {
 	const uint32_t s = c.ecx, flags = A(0);
 	const civ3::Holding esi(c, &rc::Cpu::esi, s);
 	method_at(c, 4, civ3_surface_destruct, s);
-	if (flags & 1) civ3::call_at(c, 4, civ3_operator_delete, {s});
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, 4, s);
 	return s;
 }
 
@@ -418,7 +415,7 @@ CIV3_THISCALL(surface_release, 0) {
 		if (const uint32_t block = s.link_names()[i]) {
 			c.edi = s.addr + static_cast<uint32_t>(offsetof(civ3::SurfaceLayout, link_names)) + 4 * i;
 			c.ebp = 0x28 - i;
-			civ3::call_at(c, depth, civ3_free, {block});
+			civ3::direct<civ3::crt::free>(c, depth, block);
 			s.link_names()[i] = 0;
 		}
 		s.link_targets()[i] = -2;
@@ -495,7 +492,7 @@ CIV3_THISCALL(pcx_read, 5) {
 		if (flags & Surface::own_palette_mode) {
 			if (given) return Surface::bad_argument;
 			if (!s.own_palette()) {
-				const uint32_t block = civ3::call_at(c, depth, civ3_operator_new, {Palette::size});
+				const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, depth, Palette::size).addr;
 				s.own_palette().set(block ? method_at(c, depth, civ3_palette_construct, block) : 0);
 				if (!s.own_palette()) return Surface::out_of_memory;
 			}

@@ -5,10 +5,10 @@
 // code is the same in both releases.
 
 #include "records.h"
+#include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 
-CIV3_HAND_WRITTEN(strncpy);
 CIV3_HAND_WRITTEN(resource_construct);
 
 namespace {
@@ -29,12 +29,11 @@ CIV3_THISCALL(resource_construct, 0) {
 	const Holding esi(c, &Cpu::esi, r.addr), ebx(c, &Cpu::ebx, 0);
 	r.unread() = 0;
 	// The calls' arguments stay on the stack until both are made.
-	civ3::call_at(c, depth, civ3_strncpy,
-	              {r.name().addr, civ3::globals::str_good_name, sizeof(Resource::Layout::name) - 1});
+	civ3::direct<civ3::crt::strncpy>(c, depth, r.name().addr, civ3::globals::str_good_name,
+	                                 sizeof(Resource::Layout::name) - 1);
 	r.name().bytes()[sizeof(Resource::Layout::name) - 1] = 0;
-	civ3::call_at(c, depth + 0xc, civ3_strncpy,
-	              {r.civilopedia_entry().addr, civ3::globals::ansi_empty,
-	               sizeof(Resource::Layout::civilopedia_entry) - 1});
+	civ3::direct<civ3::crt::strncpy>(c, depth + 0xc, r.civilopedia_entry().addr, civ3::globals::ansi_empty,
+	                                 sizeof(Resource::Layout::civilopedia_entry) - 1);
 	r.civilopedia_entry().bytes()[sizeof(Resource::Layout::civilopedia_entry) - 1] = 0;
 	r.type() = 0;
 	r.appearance_ratio() = 0;
@@ -58,11 +57,15 @@ CIV3_THISCALL(resources_resize, 1) {
 	const civ3::Registration registration(c, c.esp - 0xc, civ3::entries::resources_resize_unwind);
 	const Holding ebp(c, &Cpu::ebp, s.addr), esi(c, &Cpu::esi, 0);
 	uint32_t result = s.resources().get();
-	if (result) result = civ3::call_at(c, 0x1c, civ3_operator_delete, {s.resources().get()});
+	if (result) {
+		civ3::direct<civ3::crt::operator_delete>(c, 0x1c, s.resources().get());
+		result = c.eax;
+	}
 	s.resources().set(0);
 	if (count > 0) {
 		const Holding edi(c, &Cpu::edi, static_cast<uint32_t>(count));
-		const uint32_t records = civ3::call_at(c, 0x20, civ3_operator_new, {static_cast<uint32_t>(count) * record_size});
+		const uint32_t records = civ3::direct<civ3::crt::operator_new>(c, 0x20,
+		                                                               static_cast<uint32_t>(count) * record_size).addr;
 		// The original keeps the block in its argument's slot.
 		rc::wr32(c.mem, c.esp + 4, records);
 		registration.state(0);

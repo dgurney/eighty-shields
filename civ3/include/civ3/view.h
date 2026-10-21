@@ -86,9 +86,14 @@ consteval uint32_t fourcc(const char (&s)[5]) {
 }
 
 // Layout field types: a 32-bit guest pointer to V, and a V in place (V is a
-// view, or for gaddr a field type).
+// view, or for gaddr a field type). A gaddr is also how a native function
+// (civ3/native.h) takes and returns a guest pointer: gaddr<const char> for a
+// string, gaddr<void> for bytes, from the address.
 template <class V> struct gaddr {
-	uint32_t address;
+	uint32_t addr;
+
+	gaddr() = default;
+	constexpr gaddr(uint32_t a) : addr(a) {}
 };
 template <class V> struct embed {
 	typename V::Layout value;

@@ -11,10 +11,9 @@
 // ebp, which the callees save in their frames. The unlocked variants leave
 // in their argument slots what the original keeps there.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 
-CIV3_HAND_WRITTEN(free);
-CIV3_HAND_WRITTEN(memcpy);
 CIV3_HAND_WRITTEN(_errno);
 CIV3_HAND_WRITTEN(__doserrno);
 CIV3_HAND_WRITTEN(_dosmaperr);
@@ -95,7 +94,9 @@ uint32_t locked(rc::Cpu& c, uint32_t stream, rc::HostFn unlocked, std::initializ
 } // namespace
 
 // fopen(name, mode): _fsopen with no sharing denied.
-CIV3_CDECL(fopen) { return civ3::call(c, civ3__fsopen, {A(0), A(1), sh_denyno}); }
+civ3::gaddr<civ3::CrtFile> civ3::crt::fopen(rc::Cpu& c, gaddr<const char> name, gaddr<const char> mode) {
+	return call(c, civ3__fsopen, {name.addr, mode.addr, sh_denyno});
+}
 
 // _fsopen(name, mode, shflag): a free stream, which _getstream returns
 // locked, opened by _openfile; NULL when there is no free stream, or what
@@ -111,21 +112,21 @@ CIV3_CDECL(_fsopen) {
 
 // fclose(stream): 0, or EOF if the flush or the close failed. A string
 // stream (sprintf's) is only marked free, and gives EOF.
-CIV3_CDECL(fclose) {
-	const uint32_t stream = A(0);
+int32_t civ3::crt::fclose(rc::Cpu& c, gaddr<CrtFile> stream_) {
+	const uint32_t stream = stream_.addr;
 	// Later code reads what the original saves of edi (GOG's).
-	civ3::leave(c, -8, c.edi);
+	leave(c, -8, c.edi);
 	if (rc::rd8(c.mem, stream + file_flag) & iostrg) {
 		wr(c, stream + file_flag, 0);
-		return eof;
+		return -1;
 	}
 	// The original holds EOF, then the result, in edi, which malloc saves
 	// when _lock makes the stream's lock.
-	const civ3::Holding edi(c, &rc::Cpu::edi, eof);
-	civ3::call_at(c, 8, civ3__lock_file, {stream});
-	const uint32_t r = c.edi = civ3::call_at(c, 0xc, civ3__fclose_lk, {stream});
-	civ3::call_at(c, 0x10, civ3__unlock_file, {stream});
-	return r;
+	const Holding edi(c, &rc::Cpu::edi, eof);
+	call_at(c, 8, civ3__lock_file, {stream});
+	const uint32_t r = c.edi = call_at(c, 0xc, civ3__fclose_lk, {stream});
+	call_at(c, 0x10, civ3__unlock_file, {stream});
+	return static_cast<int32_t>(r);
 }
 
 // A stream in use is flushed, its buffer freed and its handle closed, and a
@@ -151,7 +152,9 @@ CIV3_CDECL(_fclose_lk) {
 }
 
 // fread(buffer, size, count, stream).
-CIV3_CDECL(fread) { return locked(c, A(3), civ3__fread_lk, {A(0), A(1), A(2), A(3)}); }
+uint32_t civ3::crt::fread(rc::Cpu& c, gaddr<void> buffer, uint32_t size, uint32_t count, gaddr<CrtFile> stream) {
+	return locked(c, stream.addr, civ3__fread_lk, {buffer.addr, size, count, stream.addr});
+}
 
 // Reads size * count bytes (the product wraps at 32 bits, and a product of 0
 // reads nothing): from the buffer while it holds some, straight into the
@@ -289,7 +292,15 @@ CIV3_CDECL(_fwrite_lk) {
 }
 
 // fseek(stream, offset, origin).
-CIV3_CDECL(fseek) { return locked(c, A(0), civ3__fseek_lk, {A(0), A(1), A(2)}); }
+int32_t civ3::crt::fseek(rc::Cpu& c, gaddr<CrtFile> stream, int32_t offset, int32_t origin) {
+	return static_cast<int32_t>(locked(c, stream.addr, civ3__fseek_lk,
+	                                   {stream.addr, static_cast<uint32_t>(offset), static_cast<uint32_t>(origin)}));
+}
+
+CIV3_ADAPTER(fopen, civ3::crt::fopen);
+CIV3_ADAPTER(fclose, civ3::crt::fclose);
+CIV3_ADAPTER(fread, civ3::crt::fread);
+CIV3_ADAPTER(fseek, civ3::crt::fseek);
 
 // Clears _IOEOF, makes a SEEK_CUR offset absolute with _ftell_lk (whose -1
 // it adds as well), flushes, gives a read-write stream back its choice of

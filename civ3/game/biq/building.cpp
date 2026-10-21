@@ -7,6 +7,7 @@
 // the original's depths with the callee-saved registers the original holds
 // there, which their callees save.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
 #include "records.h"
 #include "version.h"
@@ -162,8 +163,8 @@ CIV3_THISCALL(scenario_read_buildings, 1) {
 	const Holding esi(c, &Cpu::esi, s.addr), ebp(c, &Cpu::ebp, file), ebx(c, &Cpu::ebx, c.ebx),
 		edi(c, &Cpu::edi, c.edi);
 	// The two reads' arguments pile up.
-	civ3::call_at(c, depth, civ3_fread, {tag, 4, 1, file});
-	civ3::call_at(c, depth + 0x10, civ3_fread, {count, 4, 1, file});
+	civ3::direct<civ3::crt::fread>(c, depth, tag, 4, 1, file);
+	civ3::direct<civ3::crt::fread>(c, depth + 0x10, count, 4, 1, file);
 	civ3::method_at(c, depth, civ3_scenario_resize_buildings, s.addr, {rc::rd32(c.mem, count)});
 	c.ebx = 0;
 	// Whether a building has kept center_of_empire: a byte of the argument's

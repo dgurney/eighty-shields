@@ -7,6 +7,7 @@
 // model. Of the original's frames and scratch registers, only _ftol's are
 // read later (tools/recomp/data/kept.json).
 
+#include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(_cfltcvt_init);
@@ -158,14 +159,15 @@ CIV3_CDECL(_fpmath) {
 // register holds.
 // Later code reads nearly all of the original's frame: the saved ebp, the
 // two control words and the 64-bit result.
-CIV3_REGISTERS(_ftol) {
+int64_t civ3::crt::_ftol(rc::Cpu& c) {
 	const uint16_t cw = c.fpu.cw, chop = cw | x87_rc_chop;
 	const auto r = static_cast<uint64_t>(rc::fist_trunc<int64_t>(c, FST(0)));
 	rc::fpop(c);
-	c.eax = static_cast<uint32_t>(r);
-	c.edx = static_cast<uint32_t>(r >> 32);
-	civ3::leave(c, -4, c.ebp);
-	civ3::leave(c, -8, uint32_t{cw} << 16 | chop);
-	civ3::leave(c, -0xc, c.edx);
-	civ3::leave(c, -0x10, c.eax);
+	leave(c, -4, c.ebp);
+	leave(c, -8, uint32_t{cw} << 16 | chop);
+	leave(c, -0xc, static_cast<uint32_t>(r >> 32));
+	leave(c, -0x10, static_cast<uint32_t>(r));
+	return static_cast<int64_t>(r);
 }
+
+CIV3_ADAPTER(_ftol, civ3::crt::_ftol);

@@ -7,6 +7,7 @@
 // The record is one DataIO record of the block 0x1c to 0x15b7 and raw data
 // after it, which the functions step through themselves.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/game/player.h"
 #include "civ3/game/save.h"
 #include "civ3/override.h"
@@ -16,8 +17,6 @@ CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(dataio_size);
-CIV3_HAND_WRITTEN(eh_vector_constructor_iterator);
-CIV3_HAND_WRITTEN(operator_new);
 CIV3_HAND_WRITTEN(player_base_construct);
 CIV3_RECOMPILED(espionage_construct);
 CIV3_RECOMPILED(triple_list_append);
@@ -186,9 +185,9 @@ CIV3_THISCALL(player_base_construct, 0) {
 	p.unknown_ad().bytes()[0x20] = 0;
 	p.unknown_f0() = -1;
 	const auto lists = [&](const civ3::Array<TripleList, list_count>& l) {
-		civ3::call_at(c, depth, civ3_eh_vector_constructor_iterator,
-		              {l.addr, sizeof(civ3::TripleListLayout), list_count, civ3::entries::triple_list_construct,
-		               civ3::entries::triple_list_destruct});
+		civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, depth, l.addr, sizeof(civ3::TripleListLayout),
+		                                                        list_count, civ3::entries::triple_list_construct,
+		                                                        civ3::entries::triple_list_destruct);
 	};
 	lists(p.lists());
 	registration.state(1);
@@ -556,7 +555,8 @@ CIV3_THISCALL(player_read, 1) {
 		const civ3::Ptr<civ3::Field<int32_t>> arrays[5] = {p.unknown_1600(), p.unknown_1604(), p.unknown_1608(),
 		                                                    p.unknown_160c(), p.cities_on_landmass()};
 		// The arguments stay pushed until the last call.
-		for (uint32_t k = 0; k < 5; ++k) arrays[k].set(civ3::call_at(c, depth + 4 * k, civ3_operator_new, {size}));
+		for (uint32_t k = 0; k < 5; ++k)
+			arrays[k].set(civ3::direct<civ3::crt::operator_new>(c, depth + 4 * k, size).addr);
 	}
 	for (int32_t i = 0; i < landmasses; ++i) {
 		const uint32_t i4 = 4 * static_cast<uint32_t>(i);

@@ -549,33 +549,33 @@ winmm = ["mmioStringToFOURCCA"]
 steam = 0x0066b520
 gog = 0x00650440
 args = ["string"]
-level = "readable"
+level = "native"
 
 [strncpy]
 steam = 0x00669a90
 gog = 0x0064b120
 args = ["buffer", "string", "count"]
 keeps.gog = { frame = [[-11, 3]] }
-level = "readable"
+level = "native"
 
 [memset]
 steam = 0x0066b8e0
 gog = 0x00654680
 args = ["buffer", "byte", "count"]
-level = "readable"
+level = "native"
 
 [strncmp]
 steam = 0x006696a0
 gog = 0x0064ae80
 args = ["string", "similar-string", "count"]
-level = "readable"
+level = "native"
 
 [strrchr]
 steam = 0x00668be0
 gog = 0x0064a3c0
 args = ["string", "byte"]
 keeps.steam = { frame = [[-7, 3]] }
-level = "readable"
+level = "native"
 
 [strcmp]
 steam = 0x0066b9f0
@@ -596,7 +596,7 @@ steam = 0x0066b5a0
 gog = 0x006517d0
 args = ["move-dest", "move-source", "move-count"]
 keeps.steam = { frame = [[-12, 12]] }
-level = "readable"
+level = "native"
 
 [memmove]
 steam = 0x00669270
@@ -610,13 +610,13 @@ level = "readable"
 steam = 0x0066b430
 gog = 0x00650350
 args = ["copy-dest", "cat-source"]
-level = "readable"
+level = "native"
 
 [strcat]
 steam = 0x0066b440
 gog = 0x00650360
 args = ["cat-dest", "cat-source"]
-level = "readable"
+level = "native"
 
 [strncat]
 steam = 0x00669b90
@@ -628,7 +628,7 @@ level = "readable"
 steam = 0x00669060
 gog = 0x0064a840
 args = ["string", "byte"]
-level = "readable"
+level = "native"
 
 [strstr]
 steam = 0x00668b60
@@ -712,7 +712,7 @@ steam = 0x0066a129
 gog = 0x0064ba59
 args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
-level = "readable"
+level = "native"
 
 [_strupr]
 steam = 0x0066a34d
@@ -728,7 +728,7 @@ args = ["string", "similar-string", "count"]
 globals = { __lc_handle = "image" }
 keeps.steam = { frame = [[-12, 4]] }
 keeps.gog = { frame = [[-8, 4], [-1, 1]] }
-level = "readable"
+level = "native"
 
 [_stricmp]
 steam = 0x0066bd20
@@ -736,7 +736,7 @@ gog = 0x0064ccc0
 args = ["string", "similar-string"]
 globals = { __lc_handle = "image" }
 keeps.steam = { frame = [[-13, 1], [-6, 2], [-3, 3]] }
-level = "readable"
+level = "native"
 
 # Conversions.
 
@@ -746,7 +746,7 @@ gog = 0x0064c91e
 args = ["int32", "buffer:33", "radix"]
 keeps.steam = { frame = [[-15, 3]] }
 keeps.gog = { frame = [[-19, 3], [-15, 3], [-11, 3], [-3, 3]] }
-level = "readable"
+level = "native"
 
 [atol]
 steam = 0x00669938
@@ -771,7 +771,7 @@ level = "readable"
 [abs]
 steam = 0x0066b1fa
 args = ["int32"]
-level = "readable"
+level = "native"
 
 # qsort and its helpers.
 
@@ -806,14 +806,14 @@ gog = 0x0064a257
 args = ["array", "element-size", "elements", "callback:thiscall0"]
 keeps.steam = { frame = [[-36, 8]] }
 keeps.gog = { frame = [[-40, 4], [-32, 4]] }
-level = "readable"
+level = "native"
 
 [eh_vector_constructor_iterator]
 steam = 0x00668ccf
 gog = 0x0064a4af
 args = ["array", "element-size", "elements", "callback:thiscall0", "callback-or-null:thiscall0"]
 keeps.frame = [[-48, 4]]
-level = "readable"
+level = "native"
 
 # Its constructors take 1 and pop it.
 [eh_vector_vbase_constructor_iterator]
@@ -934,7 +934,7 @@ returns = "edx:eax"
 precision = [24, 53, 64]
 keeps.steam = { frame = [[-14, 2], [-11, 3], [-3, 3]], registers = ["edx"] }
 keeps.gog = { frame = [[-15, 3], [-10, 2], [-7, 3], [-3, 3]], registers = ["edx"] }
-level = "readable"
+level = "native"
 
 # The math functions and their error handling (docs/re/crt.md, "Math
 # functions"). Steam's sin is its only one, as GOG's compiler emits fsin
@@ -1196,7 +1196,7 @@ steam = 0x006698bf
 gog = 0x0064b09f
 args = ["path", "fopen-mode"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [_fsopen]
 steam = 0x0066988e
@@ -1213,7 +1213,7 @@ args = ["stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 keeps.steam = { frame = [[-10, 2]] }
 keeps.gog = { frame = [[-18, 1], [-16, 4], [-7, 3]] }
-level = "readable"
+level = "native"
 
 [_fclose_lk]
 steam = 0x00669709
@@ -1227,7 +1227,7 @@ steam = 0x00669cf4
 gog = 0x0064b3e3
 args = ["io-buffer", "io-size", "io-elements", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [_fread_lk]
 steam = 0x00669d23
@@ -1256,7 +1256,7 @@ steam = 0x0066ab4b
 gog = 0x0064c47b
 args = ["stream", "file-offset", "seek-origin"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [_fseek_lk]
 steam = 0x0066ab77
@@ -1303,7 +1303,7 @@ gog = 0x0064ae10
 args = ["stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 keeps.steam = { frame = [[-28, 4]] }
-level = "readable"
+level = "native"
 
 [fgets]
 steam = 0x0066a503
@@ -1312,7 +1312,7 @@ args = ["io-buffer", "io-count", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 keeps.steam = { frame = [[-10, 2], [-7, 3], [-3, 3]] }
 keeps.gog = { frame = [[-24, 4]] }
-level = "readable"
+level = "native"
 
 [fflush]
 steam = 0x0066ac04
@@ -3431,7 +3431,7 @@ steam = 0x006683e1
 gog = 0x00649a8b
 test = "heap"
 keeps.gog = { frame = [[-9, 1], [-1, 1]] }
-level = "readable"
+level = "native"
 
 [operator_delete]
 steam = 0x006683d6
@@ -3439,13 +3439,13 @@ gog = 0x00649a80
 test = "heap"
 keeps.steam = { frame = [[-7, 3], [-3, 1]] }
 keeps.gog = { frame = [[-7, 7]] }
-level = "readable"
+level = "native"
 
 [malloc]
 steam = 0x0066885e
 gog = 0x00649fa7
 test = "heap"
-level = "readable"
+level = "native"
 
 [_nh_malloc]
 steam = 0x00668870
@@ -3474,13 +3474,13 @@ gog = 0x00649ebe
 test = "heap"
 keeps.steam = { frame = [[-16, 4], [-11, 3], [-7, 3], [-3, 3]] }
 keeps.gog = { frame = [[-72, 28], [-20, 8], [-11, 3], [-7, 3], [-3, 3]] }
-level = "readable"
+level = "native"
 
 [realloc]
 steam = 0x00669e0b
 gog = 0x0064b4fa
 test = "heap"
-level = "readable"
+level = "native"
 
 [calloc]
 steam = 0x006718ac

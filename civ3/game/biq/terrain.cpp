@@ -7,10 +7,10 @@
 
 #include "records.h"
 #include "version.h"
+#include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 
-CIV3_HAND_WRITTEN(strncpy);
 CIV3_HAND_WRITTEN(terrain_construct);
 CIV3_HAND_WRITTEN(terrain_destruct);
 CIV3_HAND_WRITTEN(terrain_set_resource_count);
@@ -53,7 +53,7 @@ uint32_t zero(Cpu& c, uint32_t at, uint32_t n) {
 // The bits a terrain owns are freed; borrowed ones are not.
 void free_bits(Cpu& c, uint32_t depth, const Terrain& t) {
 	if (t.resource_bits() && !t.resource_bits_borrowed())
-		civ3::call_at(c, depth, civ3_operator_delete, {t.resource_bits().get()});
+		civ3::direct<civ3::crt::operator_delete>(c, depth, t.resource_bits().get());
 }
 
 // Of the 13 first terrains, those with a landmark (Terrain::Index).
@@ -78,9 +78,10 @@ CIV3_THISCALL(terrain_construct, 0) {
 	t.resource_bits().set(0);
 	// The calls' arguments stay on the stack, two strncpys' and four
 	// clamps', then one clamp's.
-	civ3::call_at(c, depth, civ3_strncpy, {t.name().addr, civ3::globals::ansi_empty, name_size - 1});
+	civ3::direct<civ3::crt::strncpy>(c, depth, t.name().addr, civ3::globals::ansi_empty, name_size - 1);
 	t.name().bytes()[name_size - 1] = 0;
-	civ3::call_at(c, depth + 0xc, civ3_strncpy, {t.civilopedia_entry().addr, civ3::globals::ansi_empty, name_size - 1});
+	civ3::direct<civ3::crt::strncpy>(c, depth + 0xc, t.civilopedia_entry().addr, civ3::globals::ansi_empty,
+	                                 name_size - 1);
 	t.civilopedia_entry().bytes()[name_size - 1] = 0;
 	t.irrigation_bonus() = clamped(c, depth + 0x18, 0, 0, 25);
 	t.mining_bonus() = clamped(c, depth + 0x24, 0, 0, 25);
@@ -130,7 +131,7 @@ CIV3_THISCALL(terrain_set_resource_count, 2) {
 		t.resource_bits_borrowed() = 1;
 		return static_cast<uint32_t>(count);
 	}
-	const uint32_t bits = civ3::call_at(c, depth, civ3_operator_new, {bit_bytes(count)});
+	const uint32_t bits = civ3::direct<civ3::crt::operator_new>(c, depth, bit_bytes(count)).addr;
 	t.resource_bits_borrowed() = 0;
 	t.resource_bits().set(bits);
 	zero(c, bits, bit_bytes(count));
@@ -150,7 +151,7 @@ CIV3_THISCALL(terrain_share_resource_count, 1) {
 	t.resource_count() = count;
 	if (!count) return 0;
 	const Holding esi(c, &Cpu::esi, t.addr);
-	const uint32_t bits = civ3::call_at(c, depth, civ3_operator_new, {bit_bytes(count)});
+	const uint32_t bits = civ3::direct<civ3::crt::operator_new>(c, depth, bit_bytes(count)).addr;
 	t.resource_bits_borrowed() = 0;
 	t.resource_bits().set(bits);
 	zero(c, bits, bit_bytes(count));
@@ -179,9 +180,9 @@ CIV3_THISCALL(terrain_default_landmark, 1) {
 	t.landmark_movement_cost() = t.movement_cost();
 	t.landmark_mining_bonus() = t.mining_bonus();
 	t.landmark_defence_bonus() = t.defence_bonus();
-	civ3::call_at(c, depth, civ3_strncpy, {t.landmark_name().addr, t.name().addr, name_size - 1});
-	civ3::call_at(c, depth + 0xc, civ3_strncpy,
-	              {t.landmark_civilopedia_entry().addr, t.civilopedia_entry().addr, name_size - 1});
+	civ3::direct<civ3::crt::strncpy>(c, depth, t.landmark_name().addr, t.name().addr, name_size - 1);
+	civ3::direct<civ3::crt::strncpy>(c, depth + 0xc, t.landmark_civilopedia_entry().addr, t.civilopedia_entry().addr,
+	                                 name_size - 1);
 	t.landmark_enabled() = index < Terrain::ocean && has_landmark(index);
 	return index;
 }
@@ -232,7 +233,7 @@ CIV3_THISCALL(terrain_read, 1) {
 		t.resource_bits().set(0);
 		t.resource_count() = count;
 		if (count) {
-			const uint32_t bits = civ3::call_at(c, depth, civ3_operator_new, {bit_bytes(count)});
+			const uint32_t bits = civ3::direct<civ3::crt::operator_new>(c, depth, bit_bytes(count)).addr;
 			t.resource_bits_borrowed() = 0;
 			t.resource_bits().set(bits);
 			c.edi = zero(c, bits, bit_bytes(count));
@@ -308,10 +309,10 @@ CIV3_THISCALL(terrains_read, 1) {
 	// The tag and the count, which fread fills.
 	const uint32_t tag = c.esp - 0xc, count_at = c.esp - 0x10;
 	const Holding esi(c, &Cpu::esi, s.addr), edi(c, &Cpu::edi, stream);
-	civ3::call_at(c, depth, civ3_fread, {tag, 4, 1, stream});
+	civ3::direct<civ3::crt::fread>(c, depth, tag, 4, 1, stream);
 	const Holding ebx(c, &Cpu::ebx, 0), ebp(c, &Cpu::ebp, c.ebp);
 	s.old_format() = 0;
-	civ3::call_at(c, depth + 0x10, civ3_fread, {count_at, 4, 1, stream});
+	civ3::direct<civ3::crt::fread>(c, depth + 0x10, count_at, 4, 1, stream);
 	const int32_t count = static_cast<int32_t>(rc::rd32(c.mem, count_at));
 	const auto terrain = [&](uint32_t index) { return s.terrains()[index]; };
 	const auto read = [&](uint32_t index) { civ3::method_at(c, depth, civ3_terrain_read, terrain(index).addr, {stream}); };
@@ -387,11 +388,12 @@ CIV3_THISCALL(terrains_read, 1) {
 		// The calls' arguments stay on the stack.
 		{
 			const Holding edi_volcano(c, &Cpu::edi, volcano.addr);
-			civ3::call_at(c, depth, civ3_strncpy, {volcano.name().addr, civ3::globals::str_volcano, name_size - 1});
+			civ3::direct<civ3::crt::strncpy>(c, depth, volcano.name().addr, civ3::globals::str_volcano, name_size - 1);
 			volcano.name().bytes()[name_size - 1] = 0;
 		}
 		const Holding edi_marsh(c, &Cpu::edi, marsh.addr);
-		eax = civ3::call_at(c, depth + 0xc, civ3_strncpy, {marsh.name().addr, civ3::globals::str_marsh, name_size - 1});
+		eax = civ3::direct<civ3::crt::strncpy>(c, depth + 0xc, marsh.name().addr, civ3::globals::str_marsh,
+		                                       name_size - 1).addr;
 		marsh.name().bytes()[name_size - 1] = 0;
 	}
 	if (version.below(eax, 12.02f)) {

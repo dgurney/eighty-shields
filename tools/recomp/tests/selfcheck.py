@@ -347,8 +347,8 @@ def check_flag_passing(b: Build) -> int:
 
 
 # random_int, with its mask of the limit and its multiplication planted.
-RANDOM_INT = """#include "civ3/game/random.h"
-CIV3_HAND_WRITTEN(_ftol);
+RANDOM_INT = """#include "civ3/crt/runtime.h"
+#include "civ3/game/random.h"
 namespace planted_random_int {{
 int32_t draw(rc::Cpu& c, civ3::Random rng, uint32_t limit) {{
 	limit &= {mask};
@@ -356,7 +356,7 @@ int32_t draw(rc::Cpu& c, civ3::Random rng, uint32_t limit) {{
 		rc::fpush(c, civ3::direct<civ3::random::step>(c, {{0, civ3::entries::random_int + 0x5}}, rng));
 		rc::wr32(c.mem, c.esp + 4, limit);
 		{multiply}
-		return static_cast<int32_t>(civ3::call(c, civ3__ftol, {{}}, civ3::entries::random_int + 0x1d));
+		return static_cast<int32_t>(civ3::direct<civ3::crt::_ftol>(c, {{0, civ3::entries::random_int + 0x1d}}));
 	}}
 	const uint32_t frame = civ3::enter_frame(c, 0x50);
 	rc::wr32(c.mem, frame - 4, rng.addr);
@@ -364,12 +364,12 @@ int32_t draw(rc::Cpu& c, civ3::Random rng, uint32_t limit) {{
 	rc::wrf64(c.mem, frame - 0x10, limit);
 	rc::fpush(c, civ3::direct<civ3::random::step>(c, {{0, civ3::entries::random_int + 0x25}}, rng));
 	{multiply}
-	civ3::call(c, civ3__ftol, {{}}, civ3::entries::random_int + 0x2d);
+	const auto r = static_cast<int32_t>(civ3::direct<civ3::crt::_ftol>(c, {{0, civ3::entries::random_int + 0x2d}}));
 	civ3::leave_frame(c);
-	return static_cast<int32_t>(c.eax);
+	return r;
 }}
 }}
-CIV3_NATIVE(thiscall, planted_random_int::draw);
+CIV3_NATIVE(thiscall, planted_random_int::draw, random_int);
 CIV3_ADAPTER(random_int, planted_random_int::draw);"""
 
 # _ftol, with its conversion and its pop planted.
@@ -399,7 +399,7 @@ civ3::Tile tile(rc::Cpu& c, civ3::Map map, int32_t index) {{
 	return *map.tiles()[static_cast<uint32_t>(index)];
 }}
 }}
-CIV3_NATIVE(thiscall, planted_map_tile::tile);
+CIV3_NATIVE(thiscall, planted_map_tile::tile, map_tile);
 CIV3_ADAPTER(map_tile, planted_map_tile::tile);"""
 
 # tile_at, with its half of x and the mask of its index planted.
@@ -413,7 +413,7 @@ civ3::Tile tile_at(rc::Cpu& c, int32_t x_, int32_t y_) {{
 	return civ3::direct<civ3::map::tile>(c, {{0, civ3::entries::tile_at + 0x26}}, map, static_cast<int32_t>(index));
 }}
 }}
-CIV3_NATIVE(cdecl, planted_tile_at::tile_at);
+CIV3_NATIVE(cdecl, planted_tile_at::tile_at, tile_at);
 CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"""
 
 
@@ -507,14 +507,12 @@ PLANTED_OVERRIDES = [
 	}
 }"""),
     ("strncmp", "compares the bytes as signed", planted_crt("string.cpp", (
-        "CIV3_CDECL(strncmp) { return sign(std::strncmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)), A(2))); }",
-        """CIV3_CDECL(strncmp) {
-	const signed char* a = civ3::ptr<signed char>(c, A(0));
-	const signed char* b = civ3::ptr<signed char>(c, A(1));
-	for (uint32_t k = 0; k < A(2); ++k)
-		if (a[k] != b[k] || !a[k]) return sign(a[k] - b[k]);
-	return 0;
-}""", 1))),
+        "\treturn static_cast<int32_t>(sign(std::strncmp(ptr(c, a.addr), ptr(c, b.addr), n)));",
+        """\tconst signed char* x = ptr<signed char>(c, a.addr);
+	const signed char* y = ptr<signed char>(c, b.addr);
+	for (uint32_t k = 0; k < n; ++k)
+		if (x[k] != y[k] || !x[k]) return static_cast<int32_t>(sign(x[k] - y[k]));
+	return 0;""", 1))),
     ("strcmp", "clobbers esi", """CIV3_CDECL(strcmp) {
 	const int r = std::strcmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)));
 	c.esi = 0;
@@ -541,15 +539,15 @@ CIV3_CDECL(srand) {
         "CIV3_CDECL(tolower) { return to_lower(A(0) & 0xFF) + (A(0) & ~0xFFu); }", 1))),
     # _stricmp has the same loop, which returns rather than breaks.
     ("_strnicmp", "compares the bytes as signed", planted_crt("string.cpp", (
-        "if (x != y) return x < y ? 0xFFFFFFFFu : 1;\n\t\tif (!x) break;",
-        "if (x != y) return static_cast<int8_t>(x) < static_cast<int8_t>(y) ? 0xFFFFFFFFu : 1;\n\t\tif (!x) break;",
+        "if (x != y) return x < y ? -1 : 1;\n\t\tif (!x) break;",
+        "if (x != y) return static_cast<int8_t>(x) < static_cast<int8_t>(y) ? -1 : 1;\n\t\tif (!x) break;",
         1))),
     ("_strnicmp", "folds the letters to upper case", planted_crt("string.cpp", (
-        "k < n; ++k) {\n\t\tconst uint32_t x = civ3::crt::to_lower(a[k]), y = civ3::crt::to_lower(b[k]);",
-        "k < n; ++k) {\n\t\tconst uint32_t x = civ3::crt::to_upper(a[k]), y = civ3::crt::to_upper(b[k]);", 1))),
+        "k < n; ++k) {\n\t\tconst uint32_t x = to_lower(a[k]), y = to_lower(b[k]);",
+        "k < n; ++k) {\n\t\tconst uint32_t x = to_upper(a[k]), y = to_upper(b[k]);", 1))),
     ("isspace", "reads the table's high byte", planted_crt("ctype.cpp", (
-        "return ctype_byte(c, A(0)) & space;",
-        "return rc::rd8(c.mem, rc::rd32(c.mem, civ3::globals::_pctype) + 2 * A(0) + 1) & space;", 1))),
+        "return ctype_byte(c, static_cast<uint32_t>(ch)) & space;",
+        "return rc::rd8(c.mem, rc::rd32(c.mem, globals::_pctype) + 2 * static_cast<uint32_t>(ch) + 1) & space;", 1))),
     ("qsort", "compares the pivot with the element, not the element with the pivot", planted_crt("qsort.cpp", (
         "comp, loguy, lo));\n\t\t\t\t\tif (static_cast<int32_t>(left) > 0) break;",
         "comp, lo, loguy));\n\t\t\t\t\tif (static_cast<int32_t>(left) < 0) break;", 1))),
@@ -841,10 +839,10 @@ CIV3_CDECL(is_single_player) {
         ("!civ3::call(c, civ3__callnewh, {size}, self + 0x24)) return 0;",
          "(civ3::call(c, civ3__callnewh, {size}, self + 0x24), true)) return 0;", 1))),
     ("operator_new", "asks for no new handler", planted_heap(
-        ("{A(0), 1}, civ3::entries::operator_new", "{A(0), 0}, civ3::entries::operator_new", 1))),
+        ("{size, 1}, entries::operator_new", "{size, 0}, entries::operator_new", 1))),
     ("free", "never merges with a free block before it, or (GOG's) frees nothing", planted_heap(
         ("const uint32_t prev_used = prev_size & 1;", "const uint32_t prev_used = 1;", 1),
-        ("\tif (!block) return unlink_seh(c, r);", "\tif (block) return unlink_seh(c, r);", 1))),
+        ("c.eax = unlink_seh(c, block.addr ? import_at", "c.eax = unlink_seh(c, !block.addr ? import_at", 1))),
     ("realloc", "grows into a block in use, or (GOG's) leaves the size unrounded", planted_heap(
         ("if (next_size & 1) return 0;", "if (next_size & 2) return 0;", 1),
         ("civ3::import_at(c, depth, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, size}",
@@ -907,7 +905,7 @@ double step(rc::Cpu& c, civ3::Random rng) {
 	return bits * 0x1p-15;
 }
 }
-CIV3_NATIVE(thiscall, planted_random_step::step);
+CIV3_NATIVE(thiscall, planted_random_step::step, random_step);
 CIV3_ADAPTER(random_step, planted_random_step::step);"""),
     ("random_int", "multiplies in double precision whatever the precision control", RANDOM_INT.format(
         mask="0xFFFF", multiply="FST(0) = FST(0) * limit;")),
@@ -929,7 +927,7 @@ int32_t wrap_x(rc::Cpu&, civ3::Map map, int32_t x) {
 	return x < 0 ? w + x : x % w;
 }
 }
-CIV3_NATIVE(thiscall, planted_map_wrap_x::wrap_x);
+CIV3_NATIVE(thiscall, planted_map_wrap_x::wrap_x, map_wrap_x);
 CIV3_ADAPTER(map_wrap_x, planted_map_wrap_x::wrap_x);"""),
     ("map_wrap_y", "tests the flag for wrapping x", """#include "civ3/game/map.h"
 namespace planted_map_wrap_y {
@@ -942,7 +940,7 @@ int32_t wrap_y(rc::Cpu& c, civ3::Map map, int32_t y) {
 	return y >= h ? y - h : y;
 }
 }
-CIV3_NATIVE(thiscall, planted_map_wrap_y::wrap_y);
+CIV3_NATIVE(thiscall, planted_map_wrap_y::wrap_y, map_wrap_y);
 CIV3_ADAPTER(map_wrap_y, planted_map_wrap_y::wrap_y);"""),
     ("map_in_bounds", "takes a coordinate on the far edge as in", """#include "civ3/game/map.h"
 namespace planted_map_in_bounds {
@@ -950,7 +948,7 @@ bool in_bounds(rc::Cpu&, civ3::Map map, int32_t x, int32_t y) {
 	return x >= 0 && x <= map.width() && y >= 0 && y < map.height();
 }
 }
-CIV3_NATIVE(thiscall, planted_map_in_bounds::in_bounds);
+CIV3_NATIVE(thiscall, planted_map_in_bounds::in_bounds, map_in_bounds);
 CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("arena_alloc", "compares the sizes unsigned", planted_memory(
         ("while (arena.free() < size) {",
@@ -1012,10 +1010,13 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         "\tciv3::import_at(c, 0, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock},\n"
         "\t                civ3::entries::_unlock_fhandle + 0x21);\n\treturn 0;\n", 1))),
     ("eh_vector_destructor_iterator", "destroys the elements from the first", planted_crt(
-        "helpers.cpp", ("c.ecx = array + n * size;", "c.ecx = array + (count - 1 - n) * size;", 1))),
+        "helpers.cpp", ("c.ecx = array.addr + n * size;",
+                        "c.ecx = array.addr + (static_cast<uint32_t>(count) - 1 - n) * size;", 1))),
     ("eh_vector_destructor_iterator", "pops no arguments", planted_crt(
-        "helpers.cpp", ("CIV3_STDCALL(eh_vector_destructor_iterator, 4)", "CIV3_STDCALL(eh_vector_destructor_iterator, 0)",
-                        1))),
+        "helpers.cpp", ("CIV3_ADAPTER(eh_vector_destructor_iterator, civ3::crt::eh_vector_destructor_iterator);",
+                        """CIV3_REGISTERS(eh_vector_destructor_iterator) {
+	c.eax = civ3::crt::eh_vector_destructor_iterator(c, A(0), A(1), static_cast<int32_t>(A(2)), A(3));
+}""", 1))),
     ("_chkstk", "returns with esp four bytes too high", planted_crt(
         "helpers.cpp", ("\tc.esp = top;\n", "\tc.esp = top + 4;\n", 1))),
     # The DCL's (the dcl test, with the edge cases only).
@@ -1045,22 +1046,22 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     # The text reader's, the search path's and the mapped file's (the text
     # test, with its edge cases only), each in Steam's code and in GOG's.
     ("text_reader_open", "does not go round from the start", planted_files(
-        ("\t\t\tcall(civ3_rewind, {stream()}, 0x1e9);\n", "", 1),
-        ("\t\t\tciv3::call_at(c, depth, civ3_rewind, {stream()});\n", "", 1))),
+        ("\t\t\tciv3::direct<crt::rewind>(c, here(0x1e9), stream());\n", "", 1),
+        ("\t\t\tciv3::direct<civ3::crt::rewind>(c, depth, stream());\n", "", 1))),
     ("text_reader_open", "compares keys with their case", planted_files(
-        ("CIV3_HAND_WRITTEN(_stricmp);", "CIV3_HAND_WRITTEN(_stricmp);\nCIV3_HAND_WRITTEN(strcmp);", 1),
-        ("call(civ3__stricmp, {key_buffer, self.line().get()}, 0x289)",
+        ("#include \"civ3/override.h\"\n", "#include \"civ3/override.h\"\nCIV3_HAND_WRITTEN(strcmp);\n", 1),
+        ("civ3::direct<crt::_stricmp>(c, here(0x289), key_buffer, self.line().get())",
          "call(civ3_strcmp, {key_buffer, self.line().get()}, 0x289)", 1),
-        ("civ3::call_at(c, depth, civ3__stricmp, {key_buffer, reader.line().get()})",
+        ("civ3::direct<civ3::crt::_stricmp>(c, depth, key_buffer, reader.line().get())",
          "civ3::call_at(c, depth, civ3_strcmp, {key_buffer, reader.line().get()})", 1))),
     ("text_reader_read_line", "keeps the white space around a line", planted_files(
         ("\tciv3::call_at(c, depth, civ3_string_trim, {reader.line().get()});\n", "", 1),
         ("\tciv3::call_at(c, 8, civ3_string_trim, {reader.line().get()});\n", "", 1))),
     ("string_trim_end", "stops at the string's start", planted_files(
-        ("while (civ3::call_at(c, depth, civ3_isspace, {rd8(c, p)}, self + 0x3d))",
-         "while (p >= s && civ3::call_at(c, depth, civ3_isspace, {rd8(c, p)}, self + 0x3d))", 1),
-        ("while (civ3::call_at(c, 8, civ3_isspace, {rd8(c, p)})) wr8",
-         "while (p >= s && civ3::call_at(c, 8, civ3_isspace, {rd8(c, p)})) wr8", 1))),
+        ("while (civ3::direct<civ3::crt::isspace>(c, {depth, self + 0x3d}, rd8(c, p)))",
+         "while (p >= s && civ3::direct<civ3::crt::isspace>(c, {depth, self + 0x3d}, rd8(c, p)))", 1),
+        ("while (civ3::direct<civ3::crt::isspace>(c, 8, rd8(c, p))) wr8",
+         "while (p >= s && civ3::direct<civ3::crt::isspace>(c, 8, rd8(c, p))) wr8", 1))),
     ("search_path_find", "never looks in the last folder", planted_files(
         ("search_try(c, civ3::globals::search_path_last, name, data, 0x1bb)", "false", 1),
         ("found_in(civ3::globals::search_path_last)", "false", 1))),
@@ -1080,7 +1081,8 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     # cases), each in Steam's code and in GOG's.
     ("surface_release", "leaves the links' names it frees in the surface", planted_surface(
         ("civ3_heap_free, {block});\n\t\t\ts.link_names()[i] = 0;\n", "civ3_heap_free, {block});\n", 1),
-        ("civ3_free, {block});\n\t\t\ts.link_names()[i] = 0;\n", "civ3_free, {block});\n", 1))),
+        ("civ3::direct<civ3::crt::free>(c, depth, block);\n\t\t\ts.link_names()[i] = 0;\n",
+         "civ3::direct<civ3::crt::free>(c, depth, block);\n", 1))),
     ("surface_init", "keeps the surface's jgl flags when given others", planted_surface(
         ("if (flags) s.jgl_flags() = flags;\n\telse if (!s.jgl_flags())", "if (!flags && !s.jgl_flags())", 1))),
     ("pcx_read", "adds the extension to a name with a dot", planted_surface(
@@ -1090,7 +1092,7 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         ("!decoded && flags & (Surface::own_palette_mode | Surface::from_list)", "!decoded", 1),
         ("!c.esi && flags & (Surface::own_palette_mode | Surface::from_list)", "!c.esi", 1))),
     ("memmove", "copies forwards over a destination above its source", planted_crt(
-        "string.cpp", ("CIV3_CDECL(memmove) { return move(c); }", """CIV3_CDECL(memmove) {
+        "string.cpp", ("CIV3_CDECL(memmove) { return move(c, A(0), A(1), A(2)); }", """CIV3_CDECL(memmove) {
 	for (uint32_t k = 0; k < A(2); ++k) wr8(c, A(0) + k, rd8(c, A(1) + k));
 	return A(0);
 }""", 1))),

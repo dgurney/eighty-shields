@@ -277,8 +277,8 @@ bool in_bounds(rc::Cpu& c, Map map, int32_t x, int32_t y);
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::map::tile);
-CIV3_NATIVE(cdecl, civ3::map::tile_at);
-CIV3_NATIVE(thiscall, civ3::map::wrap_x);
-CIV3_NATIVE(thiscall, civ3::map::wrap_y);
-CIV3_NATIVE(thiscall, civ3::map::in_bounds);
+CIV3_NATIVE(thiscall, civ3::map::tile, map_tile);
+CIV3_NATIVE(cdecl, civ3::map::tile_at, tile_at);
+CIV3_NATIVE(thiscall, civ3::map::wrap_x, map_wrap_x);
+CIV3_NATIVE(thiscall, civ3::map::wrap_y, map_wrap_y);
+CIV3_NATIVE(thiscall, civ3::map::in_bounds, map_in_bounds);

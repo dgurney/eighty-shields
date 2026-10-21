@@ -8,6 +8,7 @@
 // leave only what later code reads (tools/recomp/data/kept.json). The code
 // is the same in both releases, at other addresses.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 
 namespace {
@@ -47,9 +48,8 @@ void unlink(rc::Cpu& c, uint32_t previous) { rc::wr32(c.mem, c.fs_base, previous
 // its virtual bases too. The elements are constructed from the first to the
 // last; the count is signed, and none is constructed for one below 1.
 // Returns the count of the elements constructed.
-uint32_t construct(rc::Cpu& c, uint32_t scopetable, bool vbase) {
-	const uint32_t array = A(0), size = A(1), ctor = A(3);
-	const auto count = static_cast<int32_t>(A(2));
+uint32_t construct(rc::Cpu& c, uint32_t scopetable, bool vbase, uint32_t array, uint32_t size, int32_t count,
+                   uint32_t ctor) {
 	// Later code reads the edi the original saves.
 	civ3::leave(c, -0x30, c.edi);
 	const uint32_t previous = link(c, scopetable);
@@ -85,23 +85,23 @@ void touch(const rc::Cpu& c, uint32_t a) {
 // destroys the elements from the last to the first. The count is signed,
 // and none is destroyed for one below 1. Returns what the last destructor
 // returned, or the size times the count if none ran.
-CIV3_STDCALL(eh_vector_destructor_iterator, 4) {
-	const uint32_t array = A(0), size = A(1), count = A(2), dtor = A(3);
+uint32_t civ3::crt::eh_vector_destructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count,
+                                                  uint32_t dtor) {
 	// Later code reads the ebx (Steam) and esi (GOG) the original saves and
 	// its flag that the __try finished.
-	civ3::leave(c, -0x24, c.ebx);
-	civ3::leave(c, -0x28, c.esi);
-	civ3::leave(c, -0x20, 1);
-	const uint32_t previous = link(c, civ3::globals::vector_destructor_scopetable);
-	uint32_t r = size * count;
+	leave(c, -0x24, c.ebx);
+	leave(c, -0x28, c.esi);
+	leave(c, -0x20, 1);
+	const uint32_t previous = link(c, globals::vector_destructor_scopetable);
+	uint32_t r = size * static_cast<uint32_t>(count);
 	// The destructors run with the original's ebp frame and the size in esi.
-	const civ3::Holding ebp = civ3::frame_pointer(c);
-	const civ3::Holding esi(c, &rc::Cpu::esi, size);
+	const Holding ebp = frame_pointer(c);
+	const Holding esi(c, &rc::Cpu::esi, size);
 	// The original decrements the count until it is negative: a count of
 	// INT_MIN wraps to INT_MAX first.
-	for (uint32_t n = count - 1; static_cast<int32_t>(n) >= 0; --n) {
-		c.ecx = array + n * size;
-		r = civ3::call_indirect_at(c, 0x2c, dtor);
+	for (uint32_t n = static_cast<uint32_t>(count) - 1; static_cast<int32_t>(n) >= 0; --n) {
+		c.ecx = array.addr + n * size;
+		r = call_indirect_at(c, 0x2c, dtor);
 	}
 	unlink(c, previous);
 	return r;
@@ -109,14 +109,19 @@ CIV3_STDCALL(eh_vector_destructor_iterator, 4) {
 
 // `eh vector constructor iterator'(array, element size, count, constructor,
 // destructor).
-CIV3_STDCALL(eh_vector_constructor_iterator, 5) {
-	return construct(c, civ3::globals::vector_constructor_scopetable, false);
+uint32_t civ3::crt::eh_vector_constructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count,
+                                                   uint32_t ctor, uint32_t) {
+	return construct(c, globals::vector_constructor_scopetable, false, array.addr, size, count, ctor);
 }
+
+CIV3_ADAPTER(eh_vector_destructor_iterator, civ3::crt::eh_vector_destructor_iterator);
+CIV3_ADAPTER(eh_vector_constructor_iterator, civ3::crt::eh_vector_constructor_iterator);
 
 // `eh vector vbase constructor iterator'(array, element size, count,
 // constructor, destructor), for classes with virtual bases.
 CIV3_STDCALL(eh_vector_vbase_constructor_iterator, 5) {
-	return construct(c, civ3::globals::vector_vbase_constructor_scopetable, true);
+	return construct(c, civ3::globals::vector_vbase_constructor_scopetable, true, A(0), A(1),
+	                 static_cast<int32_t>(A(2)), A(3));
 }
 
 // _chkstk (_alloca_probe): allocates eax bytes of stack for its caller's

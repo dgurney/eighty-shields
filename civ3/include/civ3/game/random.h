@@ -33,6 +33,6 @@ int32_t draw(rc::Cpu& c, Random rng, uint32_t limit);
 
 } // namespace civ3
 
-CIV3_NATIVE(thiscall, civ3::random::init);
-CIV3_NATIVE(thiscall, civ3::random::step);
-CIV3_NATIVE(thiscall, civ3::random::draw);
+CIV3_NATIVE(thiscall, civ3::random::init, random_init);
+CIV3_NATIVE(thiscall, civ3::random::step, random_step);
+CIV3_NATIVE(thiscall, civ3::random::draw, random_int);

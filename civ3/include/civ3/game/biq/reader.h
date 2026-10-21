@@ -10,13 +10,11 @@
 // jump past the rest of the group.
 #pragma once
 
+#include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 
 #include <initializer_list>
 #include <utility>
-
-CIV3_HAND_WRITTEN(fread);
-CIV3_HAND_WRITTEN(fseek);
 
 namespace civ3::biq {
 
@@ -37,7 +35,7 @@ public:
 	// The record's length, `fread(&length, 4, 1, f)`, into `at`: where the
 	// reader keeps it, or a local of the original's in guest memory.
 	void read_length(uint32_t at) {
-		call_at(c_, depth_, civ3_fread, {at, 4, 1, f_});
+		direct<crt::fread>(c_, depth_, at, 4, 1, f_);
 		if (!left_at_) left_ = rc::rd32(c_.mem, at);
 	}
 	// The same into the record's field that keeps it.
@@ -53,7 +51,7 @@ public:
 	// `size` bytes at `at` whatever is left, where the original has tested
 	// it in its own way (a list's bytes, a field after a test of more).
 	void read(uint32_t at, uint32_t size) {
-		const uint32_t n = call_at(c_, depth_, civ3_fread, {at, 1, size, f_});
+		const uint32_t n = direct<crt::fread>(c_, depth_, at, 1, size, f_);
 		set_left(left() - n);
 	}
 
@@ -66,7 +64,7 @@ public:
 	}
 
 	// The seek past the rest of the record. Returns fseek's result.
-	uint32_t finish() { return call_at(c_, depth_, civ3_fseek, {f_, left(), seek_cur}); }
+	uint32_t finish() { return direct<crt::fseek>(c_, depth_, f_, left(), seek_cur); }
 
 private:
 	static constexpr uint32_t seek_cur = 1;

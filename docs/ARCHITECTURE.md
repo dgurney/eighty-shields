@@ -209,7 +209,7 @@ definition (`tools/recomp/overrides.py`). It is defined with a macro from
 `civ3/include/civ3/override.h`, in the manner of `HLE_API`:
 
 ```cpp
-CIV3_CDECL(strlen) { return std::strlen(civ3::ptr(c, A(0))); }        // result in eax, caller pops
+CIV3_CDECL(strcmp) { return sign(std::strcmp(civ3::ptr(c, A(0)), ...)); } // result in eax, caller pops
 CIV3_STDCALL(eh_vector_destructor_iterator, 4) { ... }                  // pops 4 dwords, result in eax
 CIV3_STDCALL64(_alldiv, 4) { ... A64(0) ... A64(2) ...; }              // pops 4 dwords, result in edx:eax
 CIV3_REGISTERS(_ftol) { ... c.eax, c.edx ...; }                         // registers in and out
@@ -911,11 +911,12 @@ hand-written function and refuses on a recompiled one:
 |---|---|---|
 | `faithful` | the frame and locals in guest memory (`civ3::push`), register by register where the original is | the frame, the scratch registers, the return addresses its calls push |
 | `readable` | C++ locals, plain control flow, typed views; in guest memory only the locals whose addresses it passes on | its results, its writes to guest memory (the argument slots the original uses as variables among them), its calls in order with their arguments at the original's depths, the callee-saved registers where its callees save them in bytes that are read or compared, and only the frame bytes and the parts of ecx and edx that `tools/recomp/data/kept.json` lists for it ("What a hand-written function keeps") |
-| `native` | a C++ signature (views, integers, `bool`) that hand-written callers call directly (#83, "Native functions") | the guest ABI only in the adapter that recompiled callers and indirect calls use |
+| `native` | a C++ signature (views, integers, `bool`, guest pointers) that hand-written callers call directly (#83, "Native functions") | the guest ABI only in the adapter that recompiled callers and indirect calls use |
 
 A function moves up to `readable` when it keeps only what the next section says it has
 to, and to `native` when it also has a C++ signature ("Native functions" below): the
-map's coordinate and tile helpers and the random generator's constructor are. A
+map's coordinate and tile helpers, the random generator's constructor and the C
+runtime's functions that hand-written code outside `civ3/crt/` calls are. A
 function's level is the lowest that describes its code. Three functions stay
 `faithful`, as a readable version would have to keep nearly as much of the original:
 `_sopen`, of whose frame later code reads most, and Steam's random step and draw,
@@ -939,7 +940,7 @@ through the adapter. `civ3/include/civ3/native.h` has the mechanism:
 namespace civ3::map {
 Tile tile(rc::Cpu& c, Map map, int32_t index);
 }
-CIV3_NATIVE(thiscall, civ3::map::tile);            // the guest convention: cdecl, stdcall or thiscall
+CIV3_NATIVE(thiscall, civ3::map::tile, map_tile);  // the guest convention, and overrides.toml's name
 
 // civ3/game/map.cpp
 CIV3_ADAPTER(map_tile, civ3::map::tile);           // civ3_map_tile, for overrides.toml's map_tile
@@ -952,7 +953,8 @@ const Tile t = civ3::direct<civ3::map::tile>(c, depth, map, index);
   C++ signature and the convention that `CIV3_NATIVE` declares next to it, so the types
   are written only once, in C++. The adapter reads each parameter from ecx (`this`) or
   its stack slot and converts it: an integer or an enum keeps the low bytes, `bool` is
-  the low byte, as MSVC tests one, and a view is the structure at the address. Then it
+  the low byte, as MSVC tests one, a view is the structure at the address and a `gaddr`
+  is the address. Then it
   calls the function, puts the result where the convention puts it (eax, edx:eax for 64
   bits, ST(0) for a double) and pops what the original's `ret` pops. `overrides.toml`
   keeps its `args`, which are the tester's argument kinds, not C++ types.
@@ -966,14 +968,22 @@ const Tile t = civ3::direct<civ3::map::tile>(c, depth, map, index);
   writes the stack arguments and the return address where the original's call pushes
   them, `at` bytes below c.esp (`civ3::At{depth, ret}` for the original's return
   address), and sets ecx to `this` for thiscall. Then it calls the function as C++ and
-  returns its result as C++. A switch from `civ3::call_at` or `civ3::method_at` to
-  `civ3::direct` changes no guest byte. This is needed: later code reads argument slots
+  returns its result as C++, which it also leaves in eax (edx:eax for 64 bits) as the
+  adapter does. A switch from `civ3::call_at` or `civ3::method_at` to `civ3::direct`
+  changes no guest byte and no register. This is needed: later code reads argument slots
   and return addresses of direct calls (`player_find_enemy_near` keeps a byte of its
   calls' argument slot, and Steam's `tile_at` keeps the return address of its call of
   `map_tile`), and the tester compares them by the caller's keeps. A plain C++ call
   that leaves nothing would be correct only where nothing of the call is kept. Checking
   that per call site is not worth it until enough of the game is hand-written that the
-  readers are gone.
+  readers are gone. A function without a result leaves eax as its code leaves it, and
+  callers that pass that on read `c.eax` (operator delete's, which free's path sets).
+- **In the tester a direct call goes through the adapter**, `civ3_<name>`, which
+  `CIV3_NATIVE` names: there a stub takes the place of a function that needs the rest
+  of the process (the allocator and the array iterators, `gen_overrides.STUBS`), and a
+  planted bug the place of the function it is planted in, for its callers as for its
+  own tests. The adapter leaves the call as a direct call does, so the two paths give
+  the same state. The coverage build counts direct calls as calls of the adapter.
 - **Exceptions and `longjmp`** need nothing new. A direct call is a C++ call, as
   `civ3::call` is: guest exceptions are fatal ("Exceptions" above), and `rc::Resume` and
   `rc::Return` unwind through a native function as they unwind through any hand-written
@@ -982,10 +992,15 @@ const Tile t = civ3::direct<civ3::map::tile>(c, depth, map, index);
 - **Parameter types.** Game objects are views, integers are the original's widths,
   `bool` is used only where the original's eax is 0 or 1 (`map::in_bounds`), and a view
   is returned by its address. A guest string or buffer stays a guest address, not a host
-  pointer, because a recompiled callee needs the address. `std::string_view` is allowed
-  only for read-only input that never goes back to the guest. The type for guest
-  pointers is chosen with the C runtime's signatures (#85), which are the first to need
-  one. The adapter takes only parameters of one dword for now.
+  pointer, because a recompiled callee needs the address: a `gaddr<T>`
+  (`civ3/view.h`), the layouts' guest pointer, with `const` for what the function only
+  reads (`gaddr<const char>` for a C string, `gaddr<void>` for bytes, `gaddr<CrtFile>`
+  for a stream), which converts from a `uint32_t` address and gives it back as `.addr`.
+  `std::string_view` is allowed only for read-only input that never goes back to the
+  guest. A guest function's address (a constructor that an iterator calls) is a
+  `uint32_t`. The adapter takes only parameters of one dword for now, so `sprintf`,
+  whose arguments after the format are a guest va_list that the formatting walks in
+  guest memory, keeps its guest ABI (`civ3/crt/output.cpp`).
 - **Overrides that only hand-written code calls** keep their address in
   `overrides.toml` as the link to the original, and their adapter only for the dispatch
   table. None of today's does: recompiled code calls all of them.

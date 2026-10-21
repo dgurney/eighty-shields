@@ -322,7 +322,9 @@ functions call on other objects, a city's animation's set-up and the deferred
 deletion of a listed object, the game's error message, the C runtime's
 iterators over arrays of objects, the popup's parameters of an unexpected
 count and the text labels' check), are stubs that both
-sides run (hand-written code calls the stub of a function it names). A function of STUBS that is hand-written
+sides run (hand-written code calls the stub of a function it names, a
+native function's direct calls too, which the tester makes through its
+adapter's name). A function of STUBS that is hand-written
 is copied for its own tests, which reach the hand-written function as
 civ3_tested_<name> (civ3/include/civ3/override.h), while the stub takes
 civ3_<name>'s place for its callers. Their state is one thread's (TLS

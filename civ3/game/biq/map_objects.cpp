@@ -10,14 +10,12 @@
 // (civ3/include/civ3/game/biq/reader.h) keep what is left of the length in
 // their argument's slot, which the length is read into.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/game/biq/map_objects.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/override.h"
 
-CIV3_HAND_WRITTEN(strncpy);
 CIV3_HAND_WRITTEN(clamp_int);
-CIV3_HAND_WRITTEN(operator_new);
-CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(biq_city_reset);
 CIV3_HAND_WRITTEN(biq_city_set_building_count);
 CIV3_HAND_WRITTEN(biq_colony_reset);
@@ -42,11 +40,11 @@ CIV3_THISCALL(biq_city_reset, 0) {
 	const Holding esi(c, &Cpu::esi, r.addr), ebx(c, &Cpu::ebx, 0);
 	r.has_palace() = 0;
 	r.has_walls() = 0;
-	civ3::call_at(c, depth, civ3_strncpy, {r.name().addr, civ3::globals::ansi_empty, 0x17});
+	civ3::direct<civ3::crt::strncpy>(c, depth, r.name().addr, civ3::globals::ansi_empty, 0x17);
 	r.name().bytes()[0x17] = 0;
 	r.owner_type() = 2;
 	r.owner() = 0;
-	if (const uint32_t buildings = r.buildings().get()) civ3::call_at(c, depth, civ3_operator_delete, {buildings});
+	if (const uint32_t buildings = r.buildings().get()) civ3::direct<civ3::crt::operator_delete>(c, depth, buildings);
 	r.buildings() = nullptr;
 	r.building_count() = 0;
 	r.culture() = 0;
@@ -66,11 +64,11 @@ CIV3_THISCALL(biq_city_set_building_count, 1) {
 	const civ3::biq::City r(c, c.ecx);
 	const uint32_t n = A(0);
 	const Holding esi(c, &Cpu::esi, r.addr);
-	if (const uint32_t buildings = r.buildings().get()) civ3::call_at(c, 4, civ3_operator_delete, {buildings});
+	if (const uint32_t buildings = r.buildings().get()) civ3::direct<civ3::crt::operator_delete>(c, 4, buildings);
 	r.buildings() = nullptr;
 	r.building_count() = static_cast<int32_t>(n);
 	if (!n) return n;
-	uint32_t edi = civ3::call_at(c, 8, civ3_operator_new, {n << 2});
+	uint32_t edi = civ3::direct<civ3::crt::operator_new>(c, 8, n << 2).addr;
 	r.buildings().set(edi);
 	// `rep stosd` of the count's bytes, as the original fills them.
 	uint32_t eax = 0xFFFFFFFFu, count = (n << 2) >> 2, esi_unused = 0;
@@ -134,7 +132,7 @@ CIV3_THISCALL(biq_unit_reset, 0) {
 	constexpr uint32_t depth = 8;
 	const civ3::biq::Unit r(c, c.ecx);
 	const Holding esi(c, &Cpu::esi, r.addr);
-	civ3::call_at(c, depth, civ3_strncpy, {r.name().addr, civ3::globals::ansi_empty, 0x1f});
+	civ3::direct<civ3::crt::strncpy>(c, depth, r.name().addr, civ3::globals::ansi_empty, 0x1f);
 	r.owner_type() = 1;
 	r.experience() = 1;
 	r.ai_strategy() = -1;
@@ -146,7 +144,7 @@ CIV3_THISCALL(biq_unit_reset, 0) {
 	r.unit_type() = 0;
 	// Below the first call's arguments, which the original pops after both.
 	const uint32_t result =
-		civ3::call_at(c, depth + 0xc, civ3_strncpy, {r.custom_name().addr, civ3::globals::ansi_empty, 0x38});
+		civ3::direct<civ3::crt::strncpy>(c, depth + 0xc, r.custom_name().addr, civ3::globals::ansi_empty, 0x38).addr;
 	r.custom_name().bytes()[0x38] = 0;
 	r.use_civ_king() = 0;
 	return result;
@@ -179,10 +177,10 @@ CIV3_THISCALL(biq_city_read, 1) {
 		in.field(r.building_count().addr, 4);
 		const uint32_t n = static_cast<uint32_t>(r.building_count().get());
 		c.edi = edi = n;
-		if (const uint32_t old = r.buildings().get()) civ3::call_at(c, 0x10, civ3_operator_delete, {old});
+		if (const uint32_t old = r.buildings().get()) civ3::direct<civ3::crt::operator_delete>(c, 0x10, old);
 		r.buildings() = nullptr;
 		if (n) {
-			edi = civ3::call_at(c, 0x10, civ3_operator_new, {n << 2});
+			edi = civ3::direct<civ3::crt::operator_new>(c, 0x10, n << 2).addr;
 			r.buildings().set(edi);
 			uint32_t eax = 0xFFFFFFFFu, count = (n << 2) >> 2, esi_unused = 0;
 			rc::rep_stos<uint32_t>(c, c.mem, eax, count, esi_unused, edi);

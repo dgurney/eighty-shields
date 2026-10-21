@@ -18,11 +18,10 @@
 // ax` and the fix-ups leave in eax.
 
 #include "version.h"
+#include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 
-CIV3_HAND_WRITTEN(fread);
-CIV3_HAND_WRITTEN(strncpy);
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(scenario_resize_difficulties);
 CIV3_HAND_WRITTEN(scenario_resize_espionage);
@@ -56,8 +55,8 @@ void wr32(Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 // The section's tag and count, `fread(&x, 4, 1, f)` each, the second below
 // the first's arguments. Returns the count.
 uint32_t read_header(Cpu& c, uint32_t depth, uint32_t f, uint32_t tag_at, uint32_t count_at) {
-	civ3::call_at(c, depth, civ3_fread, {tag_at, 4, 1, f});
-	civ3::call_at(c, depth + 0x10, civ3_fread, {count_at, 4, 1, f});
+	civ3::direct<civ3::crt::fread>(c, depth, tag_at, 4, 1, f);
+	civ3::direct<civ3::crt::fread>(c, depth + 0x10, count_at, 4, 1, f);
 	return rd32(c, count_at);
 }
 
@@ -278,10 +277,10 @@ void add_job(Cpu& c, const Scenario& s, uint32_t index, uint32_t entry, int32_t 
 	};
 	const uint32_t name = label(0);
 	c.edi = job().addr;
-	civ3::call_at(c, depth, civ3_strncpy, {job().name().addr, name, 0x1f});
+	civ3::direct<civ3::crt::strncpy>(c, depth, job().name().addr, name, 0x1f);
 	job().name().bytes()[0x1f] = 0;
 	c.edi = job().addr;
-	civ3::call_at(c, depth + 12, civ3_strncpy, {job().civilopedia_entry().addr, entry, 0x1f});
+	civ3::direct<civ3::crt::strncpy>(c, depth + 12, job().civilopedia_entry().addr, entry, 0x1f);
 	c.ebp = 1;
 	job().civilopedia_entry().bytes()[0x1f] = 0;
 	if (index == biq::WorkerJob::airfield) {
@@ -294,7 +293,7 @@ void add_job(Cpu& c, const Scenario& s, uint32_t index, uint32_t entry, int32_t 
 	for (uint32_t k = 0; k < 2; ++k) job().required_resources()[k] = -1;
 	const uint32_t order = label(1);
 	c.edi = job().addr;
-	civ3::call_at(c, depth, civ3_strncpy, {job().order().addr, order, 0x1f});
+	civ3::direct<civ3::crt::strncpy>(c, depth, job().order().addr, order, 0x1f);
 	job().order().bytes()[0x1f] = 0;
 }
 
@@ -364,10 +363,10 @@ CIV3_THISCALL(scenario_read_units, 1) {
 			c.ebx = static_cast<uint32_t>(i);
 			c.ebp = static_cast<uint32_t>(i) * civ3::elem_size<biq::Unit>;
 			c.edi = u.addr;
-			civ3::call_at(c, depth, civ3_strncpy, {u.custom_name().addr, u.name().addr, 0x38});
+			civ3::direct<civ3::crt::strncpy>(c, depth, u.custom_name().addr, u.name().addr, 0x38);
 			u.custom_name().bytes()[0x38] = 0;
 			c.edi = s.units()[static_cast<uint32_t>(i)].addr;
-			civ3::call_at(c, depth + 12, civ3_strncpy, {c.edi, civ3::globals::ansi_empty, 0x1f});
+			civ3::direct<civ3::crt::strncpy>(c, depth + 12, c.edi, civ3::globals::ansi_empty, 0x1f);
 			s.units()[static_cast<uint32_t>(i)].name().bytes()[0x1f] = 0;
 			eax = static_cast<uint32_t>(s.unit_count().get());
 		}

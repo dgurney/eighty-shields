@@ -3,6 +3,7 @@
 // reader, the array's resize and the section's reader. The code is the same
 // in both releases.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
 #include "records.h"
 
@@ -11,7 +12,6 @@ CIV3_HAND_WRITTEN(biq_government_destruct);
 CIV3_HAND_WRITTEN(biq_government_set_relations);
 CIV3_HAND_WRITTEN(biq_government_read);
 CIV3_HAND_WRITTEN(scenario_resize_governments);
-CIV3_HAND_WRITTEN(eh_vector_constructor_iterator);
 
 namespace {
 
@@ -93,14 +93,14 @@ CIV3_THISCALL(biq_government_set_relations, 2) {
 	const Holding esi(c, &Cpu::esi, g.addr), ebx(c, &Cpu::ebx, 0);
 	g.relation_count() = static_cast<int32_t>(count);
 	if (const uint32_t old = g.relations().get(); old && !g.relations_borrowed())
-		civ3::call_at(c, 8, civ3_operator_delete, {old});
+		civ3::direct<civ3::crt::operator_delete>(c, 8, old);
 	g.relations() = nullptr;
 	if (count) {
 		if (!allocate) {
 			g.relations_borrowed() = 1;
 			return count;
 		}
-		g.relations().set(civ3::call_at(c, 8, civ3_operator_new, {count * relation_size}));
+		g.relations().set(civ3::direct<civ3::crt::operator_new>(c, 8, count * relation_size).addr);
 		g.relations_borrowed() = 0;
 	}
 	uint32_t result = static_cast<uint32_t>(g.relation_count().get());
@@ -179,7 +179,7 @@ CIV3_THISCALL(scenario_resize_governments, 1) {
 	const Holding esi(c, &Cpu::esi, static_cast<uint32_t>(count));
 	if (count > 0) {
 		const uint32_t n = static_cast<uint32_t>(count);
-		const uint32_t block = civ3::call_at(c, depth, civ3_operator_new, {n * record_size + 4});
+		const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, depth, n * record_size + 4).addr;
 		// The original keeps the block in its argument's slot, for its unwind.
 		rc::wr32(c.mem, c.esp + 4, block);
 		registration.state(0);
@@ -189,9 +189,9 @@ CIV3_THISCALL(scenario_resize_governments, 1) {
 			rc::wr32(c.mem, block, n);
 			array = block + 4;
 			c.edi = array;
-			result = civ3::call_at(c, depth, civ3_eh_vector_constructor_iterator,
-			                       {array, record_size, n,
-			                        civ3::entries::biq_government_construct, civ3::entries::biq_government_destruct});
+			result = civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, depth, array, record_size, n,
+			                                                                 civ3::entries::biq_government_construct,
+			                                                                 civ3::entries::biq_government_destruct);
 		}
 		s.governments().set(array);
 	}
@@ -213,8 +213,8 @@ CIV3_THISCALL(scenario_read_governments, 1) {
 		edi(c, &Cpu::edi, c.edi);
 	// The two reads' arguments pile up; the count goes to the argument's
 	// slot, as the original's file is in ebp.
-	civ3::call_at(c, depth, civ3_fread, {tag, 4, 1, file});
-	civ3::call_at(c, depth + 0x10, civ3_fread, {count, 4, 1, file});
+	civ3::direct<civ3::crt::fread>(c, depth, tag, 4, 1, file);
+	civ3::direct<civ3::crt::fread>(c, depth + 0x10, count, 4, 1, file);
 	civ3::method_at(c, depth, civ3_scenario_resize_governments, s.addr, {rc::rd32(c.mem, count)});
 	c.edi = 0;
 	c.ebx = 0;

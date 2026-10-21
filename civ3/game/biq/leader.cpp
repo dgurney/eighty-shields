@@ -4,13 +4,11 @@
 // destructor's scheduling and the reader's registers. GOG's strncpy keeps the
 // ebx it saves (kept.json).
 
+#include "civ3/crt/runtime.h"
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/override.h"
 
-CIV3_HAND_WRITTEN(strncpy);
-CIV3_HAND_WRITTEN(operator_new);
-CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(biq_leader_reset);
 CIV3_HAND_WRITTEN(biq_leader_set_start_tech_count);
 CIV3_HAND_WRITTEN(biq_leader_set_start_unit_count);
@@ -29,18 +27,21 @@ CIV3_THISCALL(biq_leader_reset, 1) {
 	const Holding esi(c, &Cpu::esi, r.addr), ebx(c, &Cpu::ebx, 0);
 	r.custom_civ_data() = 0;
 	r.human() = static_cast<int32_t>(human);
-	civ3::call_at(c, depth, civ3_strncpy, {r.name().addr, civ3::globals::ansi_empty, 0x27});
+	civ3::direct<civ3::crt::strncpy>(c, depth, r.name().addr, civ3::globals::ansi_empty, 0x27);
 	r.name().bytes()[0x27] = 0;
 	r.gender() = 0;
 	r.difficulty() = Leader::default_difficulty;
 	r.initial_era() = 0;
 	r.start_cash() = 0;
 	r.government() = -1;
-	if (const uint32_t techs = r.start_techs().get()) civ3::call_at(c, depth, civ3_operator_delete, {techs});
+	if (const uint32_t techs = r.start_techs().get()) civ3::direct<civ3::crt::operator_delete>(c, depth, techs);
 	r.start_techs() = nullptr;
 	r.start_tech_count() = 0;
 	uint32_t result = r.start_units().get();
-	if (result) result = civ3::call_at(c, depth, civ3_operator_delete, {result});
+	if (result) {
+		civ3::direct<civ3::crt::operator_delete>(c, depth, result);
+		result = c.eax;
+	}
 	r.start_units() = nullptr;
 	r.start_unit_count() = 0;
 	r.civ() = Leader::default_civ;
@@ -57,11 +58,11 @@ CIV3_THISCALL(biq_leader_set_start_tech_count, 1) {
 	const Leader r(c, c.ecx);
 	const uint32_t n = A(0);
 	const Holding esi(c, &Cpu::esi, r.addr);
-	if (const uint32_t techs = r.start_techs().get()) civ3::call_at(c, 4, civ3_operator_delete, {techs});
+	if (const uint32_t techs = r.start_techs().get()) civ3::direct<civ3::crt::operator_delete>(c, 4, techs);
 	r.start_techs() = nullptr;
 	r.start_tech_count() = static_cast<int32_t>(n);
 	if (!n) return 0;
-	r.start_techs().set(civ3::call_at(c, 4, civ3_operator_new, {n << 2}));
+	r.start_techs().set(civ3::direct<civ3::crt::operator_new>(c, 4, n << 2).addr);
 	int32_t i = 0;
 	while (i < r.start_tech_count()) r.start_techs()[static_cast<uint32_t>(i++)] = -1;
 	return static_cast<uint32_t>(i);
@@ -74,11 +75,11 @@ CIV3_THISCALL(biq_leader_set_start_unit_count, 1) {
 	const Leader r(c, c.ecx);
 	const uint32_t n = A(0);
 	const Holding esi(c, &Cpu::esi, r.addr);
-	if (const uint32_t units = r.start_units().get()) civ3::call_at(c, 4, civ3_operator_delete, {units});
+	if (const uint32_t units = r.start_units().get()) civ3::direct<civ3::crt::operator_delete>(c, 4, units);
 	r.start_units() = nullptr;
 	r.start_unit_count() = static_cast<int32_t>(n);
 	if (!n) return 0;
-	r.start_units().set(civ3::call_at(c, 4, civ3_operator_new, {n << 3}));
+	r.start_units().set(civ3::direct<civ3::crt::operator_new>(c, 4, n << 3).addr);
 	int32_t i = 0;
 	while (i < r.start_unit_count()) {
 		r.start_units()[static_cast<uint32_t>(i)].count() = 1;
@@ -137,11 +138,11 @@ CIV3_THISCALL(biq_leader_read, 1) {
 			in.field(count_at, 4);
 			const uint32_t n = rc::rd32(c.mem, count_at);
 			c.ebx = n;
-			if (const uint32_t old = rc::rd32(c.mem, array_at)) civ3::call_at(c, 0x10, civ3_operator_delete, {old});
+			if (const uint32_t old = rc::rd32(c.mem, array_at)) civ3::direct<civ3::crt::operator_delete>(c, 0x10, old);
 			rc::wr32(c.mem, array_at, 0);
 			rc::wr32(c.mem, count_at, n);
 			if (!n) return;
-			rc::wr32(c.mem, array_at, civ3::call_at(c, 0x10, civ3_operator_new, {n << shift}));
+			rc::wr32(c.mem, array_at, civ3::direct<civ3::crt::operator_new>(c, 0x10, n << shift).addr);
 			for (int32_t i = 0; i < static_cast<int32_t>(rc::rd32(c.mem, count_at)); ++i)
 				init(rc::rd32(c.mem, array_at), static_cast<uint32_t>(i));
 		};

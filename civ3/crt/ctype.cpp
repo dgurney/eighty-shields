@@ -9,10 +9,13 @@
 // (tools/recomp/data/kept.json).
 
 #include "c_locale.h"
+#include "civ3/crt/runtime.h"
 
 using namespace civ3::crt;
 
 CIV3_CDECL(toupper) { return to_upper(A(0)); }
 CIV3_CDECL(tolower) { return to_lower(A(0)); }
 CIV3_CDECL(isdigit) { return ctype_byte(c, A(0)) & digit; }
-CIV3_CDECL(isspace) { return ctype_byte(c, A(0)) & space; }
+int32_t civ3::crt::isspace(rc::Cpu& c, int32_t ch) { return ctype_byte(c, static_cast<uint32_t>(ch)) & space; }
+
+CIV3_ADAPTER(isspace, civ3::crt::isspace);

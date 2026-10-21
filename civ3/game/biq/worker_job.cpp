@@ -2,11 +2,10 @@
 // constructor and reader, the same code in both releases. GOG's strncpy
 // keeps the ebx it saves (kept.json), the caller's here.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/override.h"
-
-CIV3_HAND_WRITTEN(strncpy);
 
 using civ3::Holding;
 using rc::Cpu;
@@ -17,17 +16,17 @@ CIV3_THISCALL(biq_worker_job_construct, 0) {
 	const civ3::biq::WorkerJob r(c, c.ecx);
 	const Holding esi(c, &Cpu::esi, r.addr);
 	r.unread() = 0;
-	civ3::call_at(c, depth, civ3_strncpy, {r.name().addr, civ3::globals::ansi_empty, 0x1f});
+	civ3::direct<civ3::crt::strncpy>(c, depth, r.name().addr, civ3::globals::ansi_empty, 0x1f);
 	r.name().bytes()[0x1f] = 0;
 	// Each call below the arguments of those before, which the original pops
 	// after the third.
-	civ3::call_at(c, depth + 12, civ3_strncpy, {r.civilopedia_entry().addr, civ3::globals::ansi_empty, 0x1f});
+	civ3::direct<civ3::crt::strncpy>(c, depth + 12, r.civilopedia_entry().addr, civ3::globals::ansi_empty, 0x1f);
 	r.civilopedia_entry().bytes()[0x1f] = 0;
 	r.turns() = 1;
 	r.required_tech() = -1;
 	r.required_resources()[0] = -1;
 	r.required_resources()[1] = -1;
-	civ3::call_at(c, depth + 24, civ3_strncpy, {r.order().addr, civ3::globals::ansi_empty, 0x1f});
+	civ3::direct<civ3::crt::strncpy>(c, depth + 24, r.order().addr, civ3::globals::ansi_empty, 0x1f);
 	r.order().bytes()[0x1f] = 0;
 	return r.addr;
 }

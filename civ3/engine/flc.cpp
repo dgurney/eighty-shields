@@ -21,6 +21,7 @@
 // memset, and the palette list's `add` into open: the code keeps each
 // release's.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/engine/flc.h"
 #include "civ3/override.h"
 
@@ -95,8 +96,6 @@ bool direction_of(rc::Cpu& c, const FlcHeader& header, int32_t& direction, int32
 CIV3_RECOMPILED(flc_player_construct);
 CIV3_RECOMPILED(flc_player_attach);
 CIV3_RECOMPILED(sprite_copy);
-CIV3_HAND_WRITTEN(operator_new);
-CIV3_HAND_WRITTEN(operator_delete);
 CIV3_RECOMPILED(mapped_file_construct);
 CIV3_HAND_WRITTEN(mapped_file_open);
 CIV3_RECOMPILED(palette_construct);
@@ -128,9 +127,6 @@ CIV3_RECOMPILED(palette_delete);
 CIV3_RECOMPILED(palette_get);
 CIV3_RECOMPILED(palette_set);
 CIV3_RECOMPILED(palette_list_add);
-CIV3_HAND_WRITTEN(memcpy);
-CIV3_HAND_WRITTEN(memset);
-CIV3_HAND_WRITTEN(abs);
 
 namespace {
 
@@ -202,15 +198,15 @@ CIV3_THISCALL(flc_close, 0) {
 	}
 	// The data, unless it is the file's view, and the tables.
 	if (const uint32_t data = flc.data().get()) {
-		civ3::call_at(c, depth, civ3_operator_delete, {data});
+		civ3::direct<civ3::crt::operator_delete>(c, depth, data);
 		flc.data() = nullptr;
 	}
 	if (const uint32_t table = flc.directions().get()) {
-		civ3::call_at(c, depth, civ3_operator_delete, {table});
+		civ3::direct<civ3::crt::operator_delete>(c, depth, table);
 		flc.directions() = nullptr;
 	}
 	if (const uint32_t table = flc.frames().get()) {
-		civ3::call_at(c, depth, civ3_operator_delete, {table});
+		civ3::direct<civ3::crt::operator_delete>(c, depth, table);
 		flc.frames() = nullptr;
 	}
 	flc.load_flags() = 0;
@@ -240,7 +236,7 @@ CIV3_THISCALL(flc_load, 1) {
 		flc.data().set(method_at(c, depth, civ3_mapped_file_view, flc.file().get()));
 	} else {
 		// A copy of the file's bytes, after which the file is deleted.
-		flc.data().set(civ3::call_at(c, depth, civ3_operator_new, {flc.file_size()}));
+		flc.data().set(civ3::direct<civ3::crt::operator_new>(c, depth, flc.file_size()).addr);
 		if (!flc.data()) {
 			method_at(c, depth, civ3_flc_close, flc.addr);
 			return Flc::out_of_memory;
@@ -248,7 +244,7 @@ CIV3_THISCALL(flc_load, 1) {
 		// memcpy's size is pushed before the view is asked for.
 		const uint32_t size = flc.file_size();
 		const uint32_t view = method_at(c, depth + 4, civ3_mapped_file_view, flc.file().get());
-		civ3::call_at(c, depth, civ3_memcpy, {flc.data().get(), view, size});
+		civ3::direct<civ3::crt::memcpy>(c, depth, flc.data().get(), view, size);
 		if (const uint32_t file = flc.file().get()) virtual_at(c, depth, file, 0, {1});
 		flc.file() = nullptr;
 	}
@@ -281,10 +277,10 @@ CIV3_THISCALL(flc_index, 2) {
 	const Flc flc(c, c.ecx);
 	const civ3::Holding ebp = civ3::frame_pointer(c);
 	if (!flc.data()) return Flc::not_loaded;
-	if (const uint32_t old = flc.directions().get()) civ3::call_at(c, depth, civ3_operator_delete, {old});
-	flc.directions().set(civ3::call_at(c, depth, civ3_operator_new, {directions * 4}));
-	flc.frames().set(civ3::call_at(c, depth, civ3_operator_new, {directions * frames * 4}));
-	civ3::call_at(c, depth, civ3_memset, {flc.frames().get(), 0, directions * frames});
+	if (const uint32_t old = flc.directions().get()) civ3::direct<civ3::crt::operator_delete>(c, depth, old);
+	flc.directions().set(civ3::direct<civ3::crt::operator_new>(c, depth, directions * 4).addr);
+	flc.frames().set(civ3::direct<civ3::crt::operator_new>(c, depth, directions * frames * 4).addr);
+	civ3::direct<civ3::crt::memset>(c, depth, flc.frames().get(), 0, directions * frames);
 	if (!flc.directions()) return Flc::out_of_memory;
 
 	uint32_t p = flc.data().get() + flc.header()->oframe1();
@@ -329,7 +325,7 @@ CIV3_THISCALL(flc_open, 4) {
 			virtual_at(c, depth, file, 0, {1});
 			flc.file() = nullptr;
 		}
-		const uint32_t block = civ3::call_at(c, depth, civ3_operator_new, {civ3::MappedFile::size});
+		const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, depth, civ3::MappedFile::size).addr;
 		flc.file().set(block ? method_at(c, depth, civ3_mapped_file_construct, block) : 0);
 		if (!method_at(c, depth, civ3_mapped_file_open, flc.file().get(), {path, civ3::MappedFile::sequential}))
 			return fail(Flc::not_found);
@@ -338,7 +334,7 @@ CIV3_THISCALL(flc_open, 4) {
 		if (mode & Flc::own_palette_mode) {
 			if (palette) return fail(Flc::has_palette);
 			if (!flc.own_palette()) {
-				const uint32_t made = civ3::call_at(c, depth, civ3_operator_new, {Palette::size});
+				const uint32_t made = civ3::direct<civ3::crt::operator_new>(c, depth, Palette::size).addr;
 				flc.own_palette().set(made ? method_at(c, depth, civ3_palette_construct, made) : 0);
 				if (!flc.own_palette()) return fail(Flc::out_of_memory);
 			}
@@ -544,7 +540,7 @@ CIV3_THISCALL(flc_delta_flc, 3) {
 			op = rd16(c, p);
 			p += 2;
 			if ((op & 0xC000) != 0xC000) break;
-			line += (civ3::call_at(c, depth, civ3_abs, {sx16(op)}) & 0xFFFF) * width();
+			line += (civ3::direct<civ3::crt::abs>(c, depth, sx16(op)) & 0xFFFF) * width();
 		}
 		if (op & 0x8000) {
 			wr8(c, line + width() - 1, op);
@@ -563,7 +559,7 @@ CIV3_THISCALL(flc_delta_flc, 3) {
 				for (int32_t k = 0; k < static_cast<int8_t>(-count); ++k, dst += 2) wr16(c, dst, fill);
 			} else if (count) {
 				const auto bytes = static_cast<uint32_t>(count) * 2;
-				civ3::call_at(c, depth, civ3_memcpy, {dst, p, bytes});
+				civ3::direct<civ3::crt::memcpy>(c, depth, dst, p, bytes);
 				dst += bytes;
 				p += bytes;
 			}
@@ -590,7 +586,7 @@ CIV3_THISCALL(flc_black, 3) {
 	}
 	const uint32_t size = width * height;
 	const civ3::Holding esi(c, &rc::Cpu::esi, size);
-	civ3::call_at(c, depth, civ3_memset, {pixels, 0, size});
+	civ3::direct<civ3::crt::memset>(c, depth, pixels, 0, size);
 	sprite_at(c, depth, target, jgl_sprite::written, {1});
 	return 0;
 }
@@ -616,13 +612,12 @@ CIV3_THISCALL(flc_byte_run, 3) {
 			if (n < 0) {
 				// -128 stays -128: a copy of 0xFFFFFF80 bytes.
 				count = static_cast<int8_t>(-n);
-				civ3::call_at(c, depth, civ3_memcpy, {dst, p, static_cast<uint32_t>(count)}, self + 0xa2);
+				civ3::direct<civ3::crt::memcpy>(c, {depth, self + 0xa2}, dst, p, static_cast<uint32_t>(count));
 				p += static_cast<uint32_t>(count);
 			} else {
 				count = n;
 				const auto value = static_cast<int8_t>(rd8(c, p++));
-				civ3::call_at(c, depth, civ3_memset, {dst, static_cast<uint32_t>(int32_t{value}), static_cast<uint32_t>(count)},
-				              self + 0xe3);
+				civ3::direct<civ3::crt::memset>(c, {depth, self + 0xe3}, dst, int32_t{value}, static_cast<uint32_t>(count));
 			}
 			dst += static_cast<uint32_t>(count);
 			left -= static_cast<uint32_t>(count);
@@ -650,7 +645,7 @@ CIV3_THISCALL(flc_fli_copy, 3) {
 	}
 	const uint32_t size = width * height;
 	const civ3::Holding esi(c, &rc::Cpu::esi, size);
-	civ3::call_at(c, depth, civ3_memcpy, {pixels, chunk + FlcChunk::data, size});
+	civ3::direct<civ3::crt::memcpy>(c, depth, pixels, chunk + FlcChunk::data, size);
 	sprite_at(c, depth, target, jgl_sprite::written, {1});
 	return 0;
 }
@@ -687,7 +682,7 @@ void fill(rc::Cpu& c, uint32_t dst, uint8_t byte, uint32_t n) {
 // inlined.
 void delete_palette(rc::Cpu& c, uint32_t depth, uint32_t palette) {
 	method_at(c, depth, civ3_palette_destruct, palette);
-	civ3::call_at(c, depth, civ3_operator_delete, {palette});
+	civ3::direct<civ3::crt::operator_delete>(c, depth, palette);
 }
 
 // GOG's inlined add of the palette list (Steam's palette_list_add, which
@@ -811,16 +806,17 @@ CIV3_THISCALL(flc_close, 0) {
 		if (deleted(flc.own_palette().get())) flc.own_palette() = nullptr;
 	}
 	if (const uint32_t data = flc.data().get()) {
-		civ3::call_at(c, 8, civ3_operator_delete, {data});
+		civ3::direct<civ3::crt::operator_delete>(c, 8, data);
 		flc.data() = nullptr;
 	}
 	if (const uint32_t table = flc.directions().get()) {
-		civ3::call_at(c, 8, civ3_operator_delete, {table});
+		civ3::direct<civ3::crt::operator_delete>(c, 8, table);
 		flc.directions() = nullptr;
 	}
 	uint32_t r = 0;
 	if (const uint32_t table = flc.frames().get()) {
-		r = civ3::call_at(c, 8, civ3_operator_delete, {table});
+		civ3::direct<civ3::crt::operator_delete>(c, 8, table);
+		r = c.eax;
 		flc.frames() = nullptr;
 	}
 	flc.load_flags() = 0;
@@ -860,7 +856,7 @@ CIV3_THISCALL(flc_load, 1) {
 		flc.header().set(flc.data().get());
 		return leaving(flc.data().get(), file, flc.data() ? Flc::ok : Flc::not_loaded);
 	}
-	flc.data().set(civ3::call_at(c, depth, civ3_operator_new, {flc.file_size()}));
+	flc.data().set(civ3::direct<civ3::crt::operator_new>(c, depth, flc.file_size()).addr);
 	if (!flc.data()) {
 		method_at(c, depth, civ3_flc_close, flc.addr);
 		return Flc::out_of_memory;
@@ -903,13 +899,13 @@ CIV3_THISCALL(flc_index, 2) {
 	const Flc flc(c, c.ecx);
 	const civ3::Holding this_in(c, esi, flc.addr);
 	if (!flc.data()) return Flc::not_loaded;
-	if (const uint32_t old = flc.directions().get()) civ3::call_at(c, 16, civ3_operator_delete, {old});
+	if (const uint32_t old = flc.directions().get()) civ3::direct<civ3::crt::operator_delete>(c, 16, old);
 	{
 		const civ3::Holding count(c, ebp, directions);
-		flc.directions().set(civ3::call_at(c, 16, civ3_operator_new, {directions * 4}));
+		flc.directions().set(civ3::direct<civ3::crt::operator_new>(c, 16, directions * 4).addr);
 		// The first block's size stays pushed over the second's call.
 		const civ3::Holding entries(c, ebx, directions * frames);
-		flc.frames().set(civ3::call_at(c, 20, civ3_operator_new, {directions * frames * 4}));
+		flc.frames().set(civ3::direct<civ3::crt::operator_new>(c, 20, directions * frames * 4).addr);
 	}
 	fill(c, flc.frames().get(), 0, directions * frames);
 	if (!flc.directions()) return Flc::out_of_memory;
@@ -952,7 +948,7 @@ CIV3_THISCALL(flc_open, 4) {
 			virtual_at(c, depth, file, 0, {1});
 			flc.file() = nullptr;
 		}
-		const uint32_t block = civ3::call_at(c, depth, civ3_operator_new, {civ3::MappedFile::size});
+		const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, depth, civ3::MappedFile::size).addr;
 		const uint32_t file = block ? method_at(c, depth, civ3_mapped_file_construct, block) : 0;
 		c.ebp = 0xFFFFFFFFu;
 		flc.file().set(file);
@@ -963,7 +959,7 @@ CIV3_THISCALL(flc_open, 4) {
 		if (mode & Flc::own_palette_mode) {
 			if (palette) return fail(Flc::has_palette);
 			if (!flc.own_palette()) {
-				const uint32_t made = civ3::call_at(c, depth, civ3_operator_new, {Palette::size});
+				const uint32_t made = civ3::direct<civ3::crt::operator_new>(c, depth, Palette::size).addr;
 				flc.own_palette().set(made ? method_at(c, depth, civ3_palette_construct, made) : 0);
 				if (!flc.own_palette()) return fail(Flc::out_of_memory);
 			}

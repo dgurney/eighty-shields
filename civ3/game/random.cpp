@@ -11,6 +11,7 @@
 // the draw's locals and the return address of its call of the step
 // (tools/recomp/data/kept.json). GOG's keep nothing that is read.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/game/random.h"
 #include "civ3/override.h"
 
@@ -30,8 +31,6 @@ uint32_t advance(const civ3::Random& rng) {
 double fraction(uint32_t bits) { return bits * 0x1p-15; }
 
 } // namespace
-
-CIV3_HAND_WRITTEN(_ftol);
 
 namespace civ3::random {
 
@@ -72,7 +71,7 @@ int32_t draw(rc::Cpu& c, Random rng, uint32_t limit) {
 		// The original masks its argument in place for `fild dword`.
 		rc::wr32(c.mem, c.esp + 4, limit);
 		rc::farith(c, 0, limit, '*', false);
-		return static_cast<int32_t>(call(c, civ3__ftol, {}, entries::random_int + 0x1d));
+		return static_cast<int32_t>(direct<crt::_ftol>(c, {0, entries::random_int + 0x1d}));
 	}
 	const uint32_t frame = enter_frame(c, 0x50);
 	rc::wr32(c.mem, frame - 4, rng.addr);
@@ -80,9 +79,9 @@ int32_t draw(rc::Cpu& c, Random rng, uint32_t limit) {
 	rc::wrf64(c.mem, frame - 0x10, limit);
 	rc::fpush(c, direct<step>(c, {0, entries::random_int + 0x25}, rng));
 	rc::farith(c, 0, limit, '*', false);
-	call(c, civ3__ftol, {}, entries::random_int + 0x2d);
+	const auto r = static_cast<int32_t>(direct<crt::_ftol>(c, {0, entries::random_int + 0x2d}));
 	leave_frame(c);
-	return static_cast<int32_t>(c.eax);
+	return r;
 }
 
 } // namespace civ3::random

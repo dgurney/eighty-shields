@@ -14,6 +14,7 @@
 // lines return nothing, but each path returns what the original leaves in
 // eax: its last call's result or the value it compared last.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/override.h"
 
@@ -168,7 +169,6 @@ CIV3_RECOMPILED(fill16);
 CIV3_RECOMPILED(pcx_decode16_unwind);
 CIV3_HAND_WRITTEN(pcx_decode16);
 CIV3_HAND_WRITTEN(pcx_decode8);
-CIV3_HAND_WRITTEN(strncmp);
 
 #ifdef CIV3_RELEASE_STEAM
 
@@ -183,9 +183,6 @@ CIV3_RECOMPILED(surface_pixel8);
 CIV3_RECOMPILED(surface_pixel16);
 CIV3_RECOMPILED(palette_lut555);
 CIV3_RECOMPILED(palette_lut565);
-CIV3_HAND_WRITTEN(strlen);
-CIV3_HAND_WRITTEN(memcpy);
-CIV3_HAND_WRITTEN(memset);
 
 namespace {
 
@@ -198,15 +195,15 @@ namespace {
 // its size past it and its NUL. The original asks strlen for its length each
 // time it uses it.
 void skip_prefix(rc::Cpu& c, uint32_t depth, uint32_t magic, uint32_t& data, uint32_t& size) {
-	const uint32_t n = civ3::call_at(c, depth, civ3_strlen, {magic});
-	if (civ3::call_at(c, depth, civ3_strncmp, {data, magic, n})) return;
-	data += civ3::call_at(c, depth, civ3_strlen, {magic}) + 1;
-	size -= civ3::call_at(c, depth, civ3_strlen, {magic}) + 1;
+	const uint32_t n = civ3::direct<civ3::crt::strlen>(c, depth, magic);
+	if (civ3::direct<civ3::crt::strncmp>(c, depth, data, magic, n)) return;
+	data += civ3::direct<civ3::crt::strlen>(c, depth, magic) + 1;
+	size -= civ3::direct<civ3::crt::strlen>(c, depth, magic) + 1;
 }
 
 // The header copied into the frame at `to`, where memcpy writes it.
 PcxHeader copy_header(rc::Cpu& c, uint32_t depth, uint32_t to, uint32_t data) {
-	civ3::call_at(c, depth, civ3_memcpy, {to, data, PcxHeader::size});
+	civ3::direct<civ3::crt::memcpy>(c, depth, to, data, PcxHeader::size);
 	return PcxHeader(c, to);
 }
 
@@ -325,7 +322,7 @@ CIV3_THISCALL(pcx_decode8, 5) {
 		if (!dst) return 7;
 		decode_runs(
 		    c, data + PcxHeader::size, dst, line, line * height, first, 1,
-		    [&](uint32_t at, uint32_t b, uint32_t n) { civ3::call_at(c, depth, civ3_memset, {at, b, n}); },
+		    [&](uint32_t at, uint32_t b, uint32_t n) { civ3::direct<civ3::crt::memset>(c, depth, at, b, n); },
 		    [&] { return method_at(c, depth, civ3_surface_pitch, surface); });
 		method_at(c, depth, civ3_surface_unlock, surface, {1});
 		load_quads(c, quads, data + size - PcxHeader::palette_bytes, first, count, 0);
@@ -453,7 +450,7 @@ bool prefixed(rc::Cpu& c, uint32_t depth, uint32_t magic, uint32_t data, uint32_
 	const uint32_t n = prefix_length(c, magic);
 	c.*data_in = data;
 	c.edi = magic + n + 1;
-	return civ3::call_at(c, depth, civ3_strncmp, {data, magic, n}) == 0;
+	return civ3::direct<civ3::crt::strncmp>(c, depth, data, magic, n) == 0;
 }
 
 // The header copied into the frame at `to` (`rep movsd`), where later code
