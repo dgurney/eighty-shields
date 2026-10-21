@@ -135,13 +135,15 @@ CIV3_CDECL(__initstdio) {
 
 // The low-level I/O handles: the first block of them, those a parent
 // runtime passed in the STARTUPINFO, and the standard handles where those
-// did not have them. Returns what SetHandleCount returns.
+// did not have them. Returns what SetHandleCount returns. The original
+// holds its ebp frame, which the heap saves.
 CIV3_CDECL(_ioinit) {
 	// The STARTUPINFO, whose address GetStartupInfoA is given, where the
 	// original's frame has it; the calls are from below the frame's 0x48
 	// bytes and three saved registers.
 	constexpr uint32_t depth = 0x58;
 	const uint32_t startup = c.esp - 0x4c;
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
 	const auto call_import = [&](uint32_t slot, std::initializer_list<uint32_t> args) {
 		return civ3::call_indirect_at(c, depth, rc::rd32(c.mem, slot), args);
 	};
@@ -162,7 +164,11 @@ CIV3_CDECL(_ioinit) {
 		uint32_t handle_at = flags_at + static_cast<uint32_t>(count);
 		if (count >= static_cast<int32_t>(max_handles)) count = max_handles;
 		if (static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::_nhandle)) < count) {
+			// The heap saves the flags, the count and the slot, which the
+			// original holds in ebx, edi and esi.
+			const civ3::Holding ebx(c, &rc::Cpu::ebx, flags_at), edi(c, &rc::Cpu::edi, static_cast<uint32_t>(count));
 			for (uint32_t slot = civ3::globals::__pioinfo + 4;; slot += 4) {
+				const civ3::Holding esi(c, &rc::Cpu::esi, slot);
 				const uint32_t block = civ3::call_at(c, depth, civ3_malloc, {ioinfo_block});
 				if (!block) {
 					count = static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::_nhandle));
@@ -230,11 +236,15 @@ CIV3_CDECL(xcptlookup) {
 // runs the __except block, and one with no entry or SIG_DFL goes to
 // UnhandledExceptionFilter. Only exception dispatch, which the runtime does
 // not do, calls it. Its calls are from below a local and two saved
-// registers.
+// registers, with its ebp frame, then the thread's data in esi and the
+// handler in ebx, as the original holds them where handlers save them.
 CIV3_CDECL(_XcptFilter) {
 	constexpr uint32_t depth = 0x10;
 	const uint32_t xcptnum = A(0), pointers = A(1);
+	const uint32_t caller_esi = c.esi;
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
 	const uint32_t ptd = civ3::call_at(c, depth, civ3__getptd);
+	const civ3::Holding esi(c, &rc::Cpu::esi, ptd);
 	const uint32_t entry = civ3::call_at(c, depth, civ3_xcptlookup, {xcptnum, rc::rd32(c.mem, ptd + ptd_xcptacttab)});
 	uint32_t action = 0;
 	if (entry) {
@@ -249,6 +259,7 @@ CIV3_CDECL(_XcptFilter) {
 		return 1;
 	}
 	if (action == sig_ign) return 0xFFFFFFFFu;
+	const civ3::Holding ebx(c, &rc::Cpu::ebx, action);
 	const uint32_t saved_pointers = rc::rd32(c.mem, ptd + ptd_tpxcptinfoptrs);
 	rc::wr32(c.mem, ptd + ptd_tpxcptinfoptrs, pointers);
 	const uint32_t sig = rc::rd32(c.mem, entry + act_sigdes);
@@ -277,7 +288,8 @@ CIV3_CDECL(_XcptFilter) {
 				rc::wr32(c.mem, ptd + ptd_tfpecode, f.code);
 				break;
 			}
-		// Below the saved edi.
+		// Below the saved edi, which holds the code to restore.
+		const civ3::Holding edi(c, &rc::Cpu::edi, saved_fpecode);
 		civ3::call_indirect_at(c, depth + 4, action, {sigfpe, rc::rd32(c.mem, ptd + ptd_tfpecode)});
 		rc::wr32(c.mem, ptd + ptd_tfpecode, saved_fpecode);
 	} else {
@@ -285,7 +297,7 @@ CIV3_CDECL(_XcptFilter) {
 		// The esi that the original saves is above the one argument, where
 		// the tester's stub of a handler, which takes two as SIGFPE's does,
 		// reads its second.
-		civ3::leave(c, -depth, c.esi);
+		civ3::leave(c, -depth, caller_esi);
 		civ3::call_indirect_at(c, depth, action, {sig});
 	}
 	rc::wr32(c.mem, ptd + ptd_tpxcptinfoptrs, saved_pointers);
