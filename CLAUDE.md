@@ -2,7 +2,8 @@
 
 Read `docs/ARCHITECTURE.md` first, then `docs/ROADMAP.md`. Reverse-engineering
 specs are in `docs/re/` (`jgl.md`, `sound.md`, `exe-os.md`, `gog.md`, `rand.md`,
-`multiplayer.md`, `crt.md`, `map.md`, `bic.md`, `saves.md`, `engine.md`, `dcl.md`, `stack.md`); subsystem docs are in `docs/*.md`.
+`multiplayer.md`, `crt.md`, `map.md`, `bic.md`, `saves.md`, `players.md`, `engine.md`, `dcl.md`,
+`stack.md`); subsystem docs are in `docs/*.md`.
 Bugs and review findings are tracked as GitHub issues (`gh issue list`), not in
 the docs.
 

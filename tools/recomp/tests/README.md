@@ -443,11 +443,14 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   block, tiles (`world.py` describes the game's objects by field name) and
   their four records, of the versions that change how they read, each
   shorter, longer, empty or of another FOURCC, objects of a given size and
-  vtables in globals whose slots
-  are callbacks, for the virtual calls of the code under test, small worlds
-  (a map whose tiles call copies of the game's tile methods, and players),
-  flags and choices among a few values whose edge cases meet every other
-  argument's, the C++ runtime's exceptions that own, borrow or lack their
+  vtables in globals whose slots are callbacks, for the virtual calls of the
+  code under test, small worlds (a map whose tiles call copies of the
+  game's tile methods, and players), flags and choices among a few values
+  whose edge cases meet every other argument's, players (`players.py`) with
+  their lists, arrays and records, the buffer their write writes and the
+  record their read reads, made for each save format and with each part
+  failing, short or empty in an edge state, the C++ runtime's exceptions
+  that own, borrow or lack their
   message, references to strings and `type_info`s with and without their
   cached name, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
@@ -499,7 +502,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   error message), the removal of a tile's animated effect, which works on a
   list of the game's, the queries of who holds a tile and how many units
   are on it, which search the game's lists and answer from the queue (-1 or
-  a small player index, small counts), and `exit`, `_exit` and
+  a small player index, small counts), the C++ runtime's vector
+  constructor, which the players' constructor passes the game's list
+  constructor (an address the copies do not relocate), and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return, but for the registers other than esp,

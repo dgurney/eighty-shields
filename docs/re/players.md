@@ -1,0 +1,326 @@
+# Players in Civ3Conquests.exe
+
+The 32 players, which the community calls Leader, as far as
+`civ3/include/civ3/game/player.h` declares them, and their saved record,
+LEAD. Their constructors and the record's write, read and size are
+hand-written in `civ3/game/player.cpp`. Not to be confused with the
+scenario's LEAD records (`docs/re/bic.md`), from which a game's players
+are set up. Addresses are Steam's, then GOG's (`docs/re/gog.md`).
+**[guess]** marks inference; everything else is read from the code of both
+releases, and the offsets were checked in the benchmark save
+(`saves/benchmark_civ3complete.SAV`), loaded, in both.
+
+## The object
+
+A player is 0x20e4 bytes, the same layout in both releases: the static
+initialiser constructs 32 of them, 0x20e4 apart, the destructor's last
+field (the hash table at 0x20d0) is 0x14 bytes, and the destructors, the
+static initialiser and every offset that code reaches through the array
+are the same in both. It is a class derived from an abstract base, whose
+vtable has the first five slots and `_purecall` in the other 36: the base
+has all the fields, the constructor's body and the record's functions; the
+class only overrides the virtual methods. The base derives from DataIO
+(`docs/re/saves.md`, "Records") at 0. Code reaches a player through the
+array, `players + i * 0x20e4`.
+
+| | Steam | GOG |
+|---|---|---|
+| the 32 players (`players`) | 0x00a75698 | 0x00a52e98 |
+| static initialiser (`__xc_a` slot 0x0069d170 / 0x00680164), destructor thunk | 0x00542370, 0x005423a0 | 0x00537d40, 0x00537d70 |
+| vtable (43 slots), the base's (41) | 0x00689c24, 0x00689d1c | 0x0066cb38, 0x0066cc30 |
+| constructor (thiscall, returns `this`) | 0x00543fb0 | 0x00539990 |
+| the base's constructor (thiscall, returns `this`), its exception handler | 0x00564ac0, 0x0067db2e | 0x00558c20, 0x0065f7be |
+| destructor, the base's (the same code), and their scalar deleting destructors (`ret 4`) | 0x00543fd0, 0x005441f0, 0x00544380, 0x005441d0 | 0x005399b0, 0x00539bb0, 0x00539d40, 0x00539b90 |
+| the record's write, read (thiscall, `ret 4`), size (vtable slots 2, 3 and 4) | 0x00564f00, 0x005654b0, 0x00565d30 | 0x00559040, 0x005595e0, 0x00559e30 |
+| free, allocate and initialise the arrays by type (thiscall) | 0x00573c20, 0x00573d50, 0x00573e90 | 0x00567830, 0x00567960, 0x00567a90 |
+| free the arrays by landmass (thiscall; zeroes `landmass_count`) | 0x00573ff0 | 0x00567bf0 |
+| set the treasury (thiscall, `ret 4`) | 0x004c9b30 | 0x004c2350 |
+
+The static initialiser calls `eh_vector_constructor_iterator(players,
+0x20e4, 32, constructor, destructor)` and registers the thunk with
+`atexit`, which calls `eh_vector_destructor_iterator(players, 0x20e4, 32,
+destructor)`. Nothing else allocates a player.
+
+The constructor calls the base's and sets the class's vtable. The base's,
+under an exception registration (state 0 to 9 as the members are made):
+DataIO's constructor; `unknown_ac`, `unknown_ad[0]`, the byte at 0xcd and
+`unknown_f0` (-1); the 32 lists at 0x161c (`eh_vector_constructor_iterator`
+with the lists' constructor 0x00526500 / 0x0051c800 and destructor
+0x00443a40 / 0x00441c60); the culture (DataIO's constructor, its vtable,
+0, 0, 0, -1, the FOURCC from "Cult" and its block); the two espionages
+(their constructor 0x005780d0 / 0x0056bbc0 with the kinds 1 and 2, then
+their vtables); the ring (vtable, start, count and `changed` 0); the lists
+at 0x1cd0 and 0x1ed0; the hash table (0, 0, 0, its vtable, 0x1f); the
+base's vtable and the FOURCC "LEAD" (from "lead", `MMIO_TOUPPER`); the ring
+again with `changed` 1; bit 0 of `unknown_15d0` cleared, all its other
+bits kept; the 16 array pointers 0; `arrays_allocated` 0, `unknown_11b5`
+-1, `unknown_11b8` 0, `unknown_130c` and `password[0]` 0, `unknown_15c8` 0,
+`unknown_15cc` -1; and for each other player the bytes of the byte arrays
+0, the int arrays -1 and the two later lists emptied (their nodes deleted
+through their vtables, though there are none yet). Everything else it
+leaves: the array is static, so zero. Steam tests the FOURCCs' string
+constants for null before the calls, which GOG does not; otherwise the
+two differ in scheduling only.
+
+The destructor (not hand-written) frees the arrays (0x00573c20, 0x00573ff0),
+the hash table's buckets, destroys the lists, the ring, the espionages,
+the culture and the DataIO.
+
+### Fields
+
+"Other" is another player's index. Benchmark values are player 1's, the
+human (Persia, `Game+0x64` = 2, the human players' bits).
+
+| Field | Offset | Type | What |
+|---|---|---|---|
+| `io` | 0x0000 | DataIO | "LEAD"; its vtable is the player's; the block's record is 0x1c to 0x15b7 |
+| `id` | 0x001c | int32 | the player's own index: `players[i].id == i` for all 32; the path search's enemy scan (0x0044b760 / 0x00449810) compares a unit's owner with it, and `has_tech` (0x0056d5a0) tests bit `id` of a tech's mask |
+| `race` | 0x0020 | int32 | a RACE record's index (0x974 bytes from scenario+0x3cc8, 0x00544b80); -1 for the unused players. 12, the Persians |
+| `unknown_24` | 0x0024 | int32 | compared with 0x1f (0x0043afee) **[guess: power rank, 31 the strongest]**; 30 |
+| `unknown_28` | 0x0028 | int32 | 56823; 0 for the dead and unused |
+| `capital` | 0x002c | int32 | a city's id: 0x00531b23 indexes the city list with it; -1 for none |
+| `difficulty` | 0x0030 | int32 | a DIFF record's index (0x7c bytes from scenario+0xbb8, 0x004a7bac); 0, and 2 for the AIs |
+| `government_timer` | 0x0034 | int32 | slot 0x20: when not above 0, the AI picks a government (slot 0x1c) and sets it to 16 (8 with the race's trait 4) plus `unknown_9c`; slot 0x24 counts it down |
+| `golden_age_end` | 0x003c | int32 | compared with -1 (0x0046933e) and with a turn (0x005611c1) **[guess]**; 179 |
+| `flags` | 0x0040 | uint32 | bits 2 and 6 tested and set (0x00461a54, 0x0058b558); 0x1fc |
+| `gold_key`, `gold_rest` | 0x0044, 0x0048 | int32 | the treasury is their sum: set_treasury stores `rand() % amount - 0x3039` (or `% 0xd431 - 0x8235` for 0 or less) in the first and the rest in the second. -9847 + 12823 = 2976 |
+| `unknown_4c` | 0x004c | float | `fld`/`fstp` at 0x004fa112 |
+| `unknown_50` | 0x0050 | uint8[0x4c] | set to 1 when a barbarian attack is reported (0x005c4c13), indexed by the attacker's field 0x3c **[guess: the length]** |
+| `unknown_9c` | 0x009c | int32 | added to `government_timer` |
+| `government` | 0x00a0 | int32 | a GOVT record's index; slot 0x20 compares it with the transition government (scenario+0x8c8). 5, Democracy |
+| `mobilized` | 0x00a4 | int32 | compared with 1 (0x004b6c6c); slot 0x28 sets 1 **[guess]** |
+| `tiles_discovered` | 0x00a8 | int32 | 12797 **[guess]** |
+| `unknown_ac`, `unknown_ad`, `unknown_f0` | 0x00ac, 0x00ad, 0x00f0 | uint8, char[0x21], int32 | where a tech equals `research`, 0x005b7cb6 sets the byte to 1, `strcpy`s another player's civilisation noun to 0xad, clears 0xcd and stores the tech in 0xf0 **[guess: the tech came from that player]** |
+| `era` | 0x00f4 | int32 | compared with 3 (0x00410a3b); 2 |
+| `research_bulbs` | 0x00f8 | int32 | 2456 |
+| `research` | 0x00fc | int32 | the tech being researched, or -1; 60 |
+| `research_turns` | 0x0100 | int32 | 4 **[guess]** |
+| `units_by_strategy` | 0x0108 | int16[32] | its units by AI strategy (accessor 0x004397a0 / 0x00437bf0): their sum, 211, is `unit_count`. Saves before minor 1 have 18 |
+| `unknown_148` | 0x0148 | int16[32] | the same kind of array (accessor 0x004397b0 / 0x00437c00) **[guess: in production]**; 18 in old saves |
+| `unit_count` | 0x018c | int32 | 211 (= the sum of `unit_type_counts`); decremented as a unit goes (0x005cac30). The save's load adds a negative one's magnitude to `Game+0x34` and clears it |
+| `military_unit_count` | 0x0190 | int32 | 188 |
+| `city_count` | 0x0194 | int32 | 59 (= the sum of `cities_on_landmass`) |
+| `landmass_count` | 0x019c | int32 | the arrays at 0x1600 to 0x1610 have as many; 26 (the map's) |
+| `luxury_rate`, `science_rate`, `tax_rate` | 0x01a4, 0x01a8, 0x01ac | int32 | in tenths: 1, 4, 5 |
+| `relations` | 0x01b0 | int32[32][19] | by other: slot 0x98 reads `relations[other][0]` and the other's `relations[id][0]` |
+| `unknown_b30` | 0x0b30 | int32[32] | by other: slot 0x74 sets 0x20 |
+| `unknown_c30` | 0x0c30 | int32[32] | by other: slot 0x90 adds an amount where the sum stays above 0 |
+| `unknown_cb0` | 0x0cb0 | int32[32] | compared with 0x3c (0x004403f7) **[guess: war weariness]**; 44 against player 4 |
+| `at_war` | 0x0d30 | uint8[32] | by other, not 0 at war: the enemy scan tests it (0x0044b98f); declaring war sets it (0x0050bd2c). 1 for players 0 (the barbarians) and 4 |
+| `unknown_d50`, `unknown_d70`, `unknown_d90` | 0x0d50 | uint8[32] each | by other (0x00574e86, 0x00531bb4, 0x00531b70) |
+| `unknown_bb0`, `unknown_db0`, `unknown_e30`, `unknown_f30` | | int32[32] each | by other |
+| `contact` | 0x0eb0 | uint32[32] | by other, bits: 1 contact (slot 0x80 negotiates only with those), 2, 4 and 0x20 are tested too. 1 for players 2 to 8 |
+| `unknown_fb0`, `unknown_1030` | 0x0fb0, 0x1030 | uint32[32] each | bit masks (0x0044329f, 0x0044330c) |
+| `unknown_10b0` | 0x10b0 | int32[9][2] | copied from a dialog's list, the rest's second dwords zeroed (0x00420dfe) |
+| `customisation` | 0x10fc | 0xb8 bytes | copied as 0x2e dwords from the new game's screen (0x005ae026); 0x004fed49 formats it as a name |
+| `arrays_allocated` | 0x11b4 | uint8 | the arrays at 0x15dc to 0x15fc, 0x1614 and 0x1618 are allocated: their allocation sets it, their release clears it, and the record has them only with it set |
+| `unknown_11b8` | 0x11b8 | float[4] | `fld` at 0x00551ba8 to 0x00551f55 |
+| `password` | 0x1204 | char | compared with an entered text (0x004fe9da), "MP_RETRIEVE_PASSWORD" **[guess: its length, to 0x130b]** |
+| `unknown_1330`, `unknown_13b0`, `unknown_1430`, `unknown_1530` | | int32[32] each | -1 from the constructor |
+| `unknown_11e4`, `unknown_130d`, `unknown_14b0` to `unknown_1510` | | uint8[32] each | 0 from the constructor |
+| `record_version` | 0x15b0 | int32 | the record's: the write sets 4; the read sets 0 and then reads it with the block (only the current format's has it) |
+| `unknown_15b8` to `unknown_15d8` | 0x15b8 | int32 ×9 | after the block in the record, by version |
+| `building_counts` | 0x15dc | int16* | by BLDG record: Palace 1, Barracks 13, ... |
+| `unknown_15e0`, `unknown_15e4` | 0x15e0 | int16* | by BLDG record |
+| `unknown_15e8` | 0x15e8 | int32* | by BLDG record, -1 from the initialisation |
+| `unknown_15ec` | 0x15ec | uint8* | by BLDG record |
+| `unit_type_counts` | 0x15f0 | int16* | by PRTO record; the sum is 211 |
+| `unknown_15f4`, `unknown_15f8` | 0x15f4 | int16* | by PRTO record |
+| `unknown_15fc` | 0x15fc | int16* | by a count of the RULE section's (scenario+0x3da0, 10) **[guess: spaceship parts]** |
+| `unknown_1600` to `unknown_160c`, `cities_on_landmass` | 0x1600 | int32* ×5 | by landmass; the read sets 0, 0, -1, -1, 0 before reading them; `cities_on_landmass` is 58 and 1 in the benchmark |
+| `unknown_1614`, `unknown_1618` | 0x1614 | uint8* | by GOOD record, 32 players by 3 bytes each in the first |
+| `lists` | 0x161c | TripleList[32] | by other **[guess: deals]**; nodes of three dwords |
+| `culture` | 0x181c | Culture | a DataIO of "CULT": its record is 0x1c to 0x2b; `total` (0x20) is 93789 **[guess: culture points]** |
+| `espionage` | 0x1848 | Espionage[2] | DataIOs of "ESPN" of 0x3c bytes, of kinds 1 and 2, records 0x1c to 0x3b |
+| `ring` | 0x18c0 | Ring | up to 256 dwords from `start`, `count` of them (the i'th at `(start + i) % 256`, C's remainder, so before the items for a negative start) **[guess: research goals: it holds 60, the tech researched]** |
+| `lists_1cd0`, `lists_1ed0` | 0x1cd0, 0x1ed0 | TripleList[32] each | by other |
+| `hash` | 0x20d0 | 0x14 bytes | a hash table: 2 items in 0x20 buckets, mask 0x1f; not saved |
+
+The embedded classes are declared as far as the record functions and the
+constructor use them, their methods are not hand-written: a TripleList is
+`vtable` (1 slot, 0x00683b18 / 0x00666ac0), `count`, `head`, `tail`, its
+nodes `vtable` (1 slot), three items, `next`, `prev` (0x18 bytes,
+`append` 0x00443b30 / 0x00441d50, thiscall `ret 0xc` with the items by
+value); the ring's vtable is 0x00683b88 / 0x00666b30 (2 slots); the
+espionages' 0x0068ad3c and 0x0068ad20 / 0x0066dc54 and 0x0066dc38 (7: the
+DataIO's five and two of their own), their base's 0x00689ce4 / 0x0066cbf8;
+the culture's 0x00689cd0 / 0x0066cbe4 (DataIO's five); the hash table's
+0x0068ad04 / 0x0066dc1c (7), its base's 0x00689d00 / 0x0066cc14.
+
+## The record
+
+serialize_game_data (0x0059d690 / 0x00590030) calls DataIO's `serialize` on
+each player in turn, which calls slot 2 or 3. The record is one DataIO
+record of the block and raw data after it, without headers, which the
+functions step through themselves:
+
+1. the block's record, `set_block(+0x1c, +0x15b4, 4)`: 0x159c bytes;
+2. the 32 lists at 0x161c: a count each, then 12 bytes per item for a
+   count above 0 (compared signed);
+3. with `arrays_allocated`, the arrays that are allocated, by the
+   scenario's counts: BLDG ×2, ×2, ×2, ×4, ×1; PRTO ×2, ×2, ×2; the RULE
+   count ×2; GOOD ×0x60, ×1;
+4. with a `landmass_count`, the five arrays by landmass that are allocated,
+   4 bytes each;
+5. the records of the culture and the two espionages, through their
+   vtables;
+6. the ring: its count and its items, or 0;
+7. the lists at 0x1cd0 and at 0x1ed0, as 2;
+8. the nine dwords 0x15b8 to 0x15d8.
+
+The write sets `record_version` to 4 first, and returns 0 as soon as the
+block's or a nested record's write does. It tests `arrays_allocated` again
+before each group of arrays, and writes the array at 0x160c whatever the
+format.
+
+The size is `record_size()` of the block plus the rest, as the write
+writes it, but for the lists' counts, which it compares unsigned (12 bytes
+per item for a negative count too), and the array at 0x160c, which it
+counts from major 0xf on (`save_game` sets the current format before it
+asks).
+
+The read (`save_major` 0x00a553c8 / 0x00a32bc4, `save_minor` 0x00a553cc /
+0x00a32bc8) clears `record_version`, then reads the block by format:
+
+| Format | Block |
+|---|---|
+| minor 0 (before major 0x11) | a record of 0x1c to 0x12b (`set_block(+0x1c, +0x108, 0x24)`), stepping by its own `record_size()`, not the record's; then 0x24 bytes to 0x148 and 0x1040 bytes to 0x188, raw, by `set_block` and `size()`: the two int16 arrays have 18 items, and 0x12c to 0x147, 0x16c to 0x187 and 0x11c8 on are not read |
+| before major 0x16 | 0x1c to 0x15af (`(+0x1c, +0x1530, 0x80)`) |
+| from major 0x16 | 0x1c to 0x15b7 |
+
+Then the lists: emptied (their nodes deleted through their vtables) and
+appended to. With `arrays_allocated` as read, it frees, allocates and
+initialises the arrays by type again and reads those whose count is not 0
+and that are allocated: PRTO's from major 0x11, before it PRTO's count for
+a scenario version below 3.0 and the base unit types' (scenario+0x874)
+from 3.0, where the version is `fild qword` of the minor (zero-extended),
+`fmul` 0.01f and `fiadd` the major, compared with 3.0f, at the x87's
+precision. The allocation uses PRTO's count, so an older save's other count
+copies past the arrays or short of them. The landmasses' arrays it frees,
+allocates again with `new(count * 4)` (five calls, whose arguments stay
+pushed until the last), sets 0, 0, -1, -1, 0 and reads, the one at 0x160c
+from major 0xf on. The nested records; the ring, emptied if it has items,
+then appended to (a negative count runs through 4 G items); the later
+lists, emptied, then read from minor 3 on (0x1cd0) and minor 6 on
+(0x1ed0); and the dwords of the record's version: 0x15b8 to 0x15c4 from 1,
+0x15c8 and 0x15cc from 2, 0x15d0 and 0x15d4 from 3, 0x15d8 from 4. It
+returns the bytes it read, or 0 when the block's or a nested record fails.
+
+## The vtable
+
+The class's slots (thiscall), named in `Player::Slot` where their code says
+what they do; Steam's and GOG's are the same functions at the same index.
+The base's vtable has slots 0 to 0x10 (its scalar deleting destructor, then
+the same four) and `_purecall` for the rest.
+
+| Slot | Steam | GOG | `ret` | What |
+|---|---|---|---|---|
+| 0x00 | 0x00544380 | 0x00539d40 | 4 | scalar deleting destructor |
+| 0x04 | 0x00506460 | 0x004fcab0 | 8 | DataIO's serialize |
+| 0x08, 0x0c, 0x10 | 0x00564f00, 0x005654b0, 0x00565d30 | 0x00559040, 0x005595e0, 0x00559e30 | 4, 4, 0 | the record's write, read, size |
+| 0x14, 0x18 | 0x00445870, 0x00445960 | 0x00443a60, 0x00443b60 | 4 | (city) |
+| 0x1c `best_government` | 0x004466f0 | 0x004448f0 | 0 | the GOVT of the best value (0x004464c0) of those whose tech it has, not the transition government |
+| 0x20 `update_government` | 0x00446760 | 0x00444970 | 0 | `government_timer`, above |
+| 0x24 | 0x00446800 | 0x00444a10 | 0 | counts `government_timer` down, among more |
+| 0x28 | 0x00446980 | 0x00444b80 | 0 | may set `mobilized` |
+| 0x2c, 0x30 | 0x00446ac0, 0x00447290 | 0x00444cc0, 0x00445490 | 0 | |
+| 0x34 | 0x00447530 | 0x00445730 | 0 | returns a unit |
+| 0x38 | 0x0043b420 | 0x004398b0 | 0xc | |
+| 0x3c, 0x40 `begin_turn` **[guess]** | 0x00447c80, 0x00448650 | 0x00445ea0, 0x00446840 | 0 | |
+| 0x44 | 0x0044a3b0 | 0x004484c0 | 4 | the landmass arrays and tiles |
+| 0x48 `cities_method_4c` | 0x0044a690 | 0x00448790 | 0 | each of its cities' virtual method 0x4c |
+| 0x4c, 0x50 | 0x0044a6f0, 0x0044aa20 | 0x004487f0, 0x00448b00 | 4, 0 | |
+| 0x54 `tech_value` **[guess]** | 0x0044ab10 | 0x00448bf0 | 0xc | (tech, a, b) |
+| 0x58 `choose_research` | 0x0044b450 | 0x00449530 | 4 | the researchable tech of the best `tech_value(tech, 1, a)` |
+| 0x5c | 0x0044b4b0 | 0x00449590 | 8 | |
+| 0x60 `run_unit_orders` | 0x0044ba90 | 0x00449b20 | 4 | its units' standing orders (#63) |
+| 0x64 `best_tech_from` | 0x0044c540 | 0x0044a5b0 | 4 | the tech of other's it values most and can research |
+| 0x68, 0x6c, 0x70 | 0x0044c5b0, 0x0044c780, 0x0043c340 | 0x0044a630, 0x0044a800, 0x0043a790 | 4, 4, 0 | 0x70 goes through `lists` |
+| 0x74 | 0x0043fd30 | 0x0043dfd0 | 8 | sets `unknown_b30[other]` to 0x20 |
+| 0x78 | 0x004401d0 | 0x0043e470 | 4 | (other) |
+| 0x7c `negotiate_with` | 0x004411a0 | 0x0043f3f0 | 4 | (other) |
+| 0x80 `negotiate_all` | 0x00441120 | 0x0043f370 | 0 | `negotiate_with` each live AI it has contact with |
+| 0x84 `attitude_toward` **[guess]** | 0x00441ed0 | 0x00440100 | 8 | |
+| 0x88 `mood_toward` | 0x004428b0 | 0x00440ad0 | 8 | 0 to 4 from `attitude_toward` and the map's size |
+| 0x8c | 0x00442940 | 0x00440b60 | 4 | |
+| 0x90 `spend_concession` | 0x00442c80 | 0x00440e90 | 8 | `unknown_c30`, above |
+| 0x94 | 0x00442cd0 | 0x00440ee0 | 0x28 | ten arguments |
+| 0x98 `relation_score` | 0x00544320 | 0x00539ce0 | 4 | `((relations[o][0] + players[o].relations[id][0] + 1) / 2) * 8` |
+| 0x9c `eight` | 0x00544370 | 0x00539d30 | 0 | 8 |
+| 0xa0, 0xa4 | 0x0043fec0, 0x00439b20 | 0x0043e160, 0x00437f80 | 4, 8 | |
+| 0xa8 `compare_races` | 0x00442850 | 0x00440a70 | 4 | compares the RACE records' 0x960 (0x00537c00) |
+
+## Hand-written
+
+`player_construct`, `player_base_construct`, `player_write`,
+`player_read` and `player_record_size`, at `readable`: they keep no frame
+(kept.json lists nothing of theirs) but call at the original's depths
+with the callee-saved registers the original holds at each call, which
+the callees save. Those differ between the releases in the read: Steam
+clears esi at the start and after each list it empties, GOG does neither;
+GOG's ring loop leaves the count in edi. Both load each array's pointer
+into esi (write) or edi (read) before testing it, so a null one leaves 0
+there.
+
+The tester (`tools/recomp/tests/players.py`) gives them a player with
+lists, arrays and DataIOs whose vtables are callbacks returning their size
+plus 8, the buffer the write writes and the records the read reads for the
+format it sets, and stubs the vector constructor, as the copies of the
+originals do not relocate the list constructor's address that the base's
+constructor passes it.
+
+Not hand-written: the destructors, the static initialiser, the embedded
+classes' methods and the array functions the read calls.
+
+## The enemy scan
+
+`find_enemy_near(x, y, by_sight, at_war_only, at_peace_only, barbarians,
+camps_need_units, neighbours, int* found)` (Steam 0x0044b760, GOG
+0x00449810; thiscall on the player, `ret 0x24`, the result in al) is
+hand-written (`civ3/game/enemy_scan.cpp`). The path search's movement cost
+calls it for every tile it explores (#63), about 8600 times per pass of the
+turn loop in `saves/idle_workers_gog.SAV`.
+
+It looks at the neighbours 1 to `neighbours - 1` of (x, y), in the order of
+`neighbor_offset` (0x005f66a0 / 0x005e6e50: rings around the tile, (x, y)
+itself being 0), wrapped as the map wraps, and skips those off the map or on
+another landmass than (x, y) (`Tile::get_landmass`, slot 0xb8). Then:
+
+- for a player whose bit `Game::human_players` has, a tile it has not
+  explored is skipped; on a tile it does not see now (`visible` and
+  `visible_too`, through three calls of tile at (x, y)), the holder is the
+  owner of a city (0x0057a150 / 0x0056d770) or else of a building
+  (0x0057a180 / 0x0056d7a0) on it, or else the barbarians where it has a
+  camp (`has_camp(player)`, slot 0x1c), and the tile is skipped without one;
+- otherwise the holder is the tile's occupier, with `by_sight` the one its
+  combat would meet (0x00579cc0 / 0x0056d340, else 0x00579ff0 /
+  0x0056d630), and the tile is skipped without one.
+
+A holder counts unless it is the player itself, with `at_war_only` one it
+is not at war with (`at_war[holder]`), with `at_peace_only` one it is at
+war with, without `barbarians` the barbarians (0), or with
+`camps_need_units` a barbarian camp (`has_camp(0)`) that at most one unit
+holds (0x005b4350 / 0x005a6060 with (x, y, 0, -1, -1, -1)). The first that
+counts gives true, and its neighbour's index in `*found` (0 otherwise). The
+rest of eax is what the original leaves: the high bytes of `found` with
+true, of the loop's counter with false.
+
+The two releases differ only in the registers their variables are in
+(Steam keeps the player in edi, x in ebp and half of x in bx, GOG in ebx,
+edi and bp; y in esi), which the hand-written function keeps where the
+original does, as its callees save them. Later code reads three bytes of
+its frame (`kept.json`): the return address of a landmass call where it is
+the last call, in Steam, and its saved edi in GOG.
+
+The tester runs it over a world (`tools/recomp/tests/world.py`): a small
+map whose tiles hold copies of the game's methods it calls, a player, the
+human players' mask, and stubs of the queries of who holds a tile.
+
+## Open questions
+
+- The meaning of most of the diplomacy arrays, the relation's 19 fields,
+  `unknown_10b0`, the floats and ints at 0x11b8, the arrays at 0x1330 to
+  0x1530, the three arrays of lists and the ring: their shape is certain,
+  their meaning is a guess or unknown.
+- `password`'s length.
+- The unnamed vtable slots.

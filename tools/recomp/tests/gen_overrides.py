@@ -138,8 +138,9 @@ order and register arguments as "<register>=<kind>":
   index, apart from the other kinds', which take its digits in the order of
   the arguments and globals, so that they go through their combinations
   wherever they are among them;
-- player: the address of a player (world.PLAYER) of index 0, 1 or 31 among
-  the edge cases, mostly one of the first four, at war with most others;
+- world-player: the address of a player of a world (world.player_object):
+  of index 0, 1 or 31 among the edge cases, mostly one of the first four,
+  at war with most others;
 - enum:<n>: a value from 0 to n - 1 (n up to 256), or now and then one
   outside (n, -1 and each value with the high word set among the edge
   cases, which catch a dword read as a byte or a word);
@@ -226,6 +227,15 @@ order and register arguments as "<register>=<kind>":
   shorter, longer or empty, another FOURCC in each, and the 12 bytes that
   saved games before minor 8 have before the fourth. It needs one tile-io,
   whose edge cases it combines with;
+- player: a player (world.PLAYER, players.py) in ecx, with lists of nodes
+  whose vtable has a callback, the arrays its counts give or none, and the
+  DataIOs of its culture and espionages with vtables of record0 and
+  record1; player-buffer: the buffer for its record that its write
+  writes; player-records: the record its read reads, made for the format
+  and the player; player-count: a global that the player sets, of the
+  save's format, the scenario's counts and its version (players.GLOBALS).
+  They need one player, whose edge cases (players.EDGES) go through each
+  part of it;
 - the C runtime's file functions' (files.py): fh, fh-in-table, stream,
   stream-or-null, stream-index, path, fopen-mode, find-spec, find-handle
   and filetime from the state's stdio world (world_value), which any of
@@ -296,8 +306,8 @@ The original and its callees are copies of the game's code, except for
 what needs the rest of the process: the Win32 functions they import, and
 the game functions of STUBS (the C runtime's allocator, the functions that
 end the process, _msize, the heap's set-up, WinMain, sprintf, the tiles'
-effects' removal and the queries of who holds a tile, which search the
-game's lists), are stubs that both
+effects' removal, the queries of who holds a tile, which search the
+game's lists, and the C++ runtime's vector constructor), are stubs that both
 sides run (hand-written code calls the stub of a function it names). A function of STUBS that is hand-written
 is copied for its own tests, which reach the hand-written function as
 civ3_tested_<name> (civ3/include/civ3/override.h), while the stub takes
@@ -353,7 +363,7 @@ from .. import frame
 from .. import overrides as overrides_toml
 from .. import registers
 from . import templates as T
-from . import dcl, files, flc, formats, heap, pcx
+from . import dcl, files, flc, formats, heap, pcx, players
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -556,7 +566,7 @@ EDGES = {"string": 32, "similar-string": 16, "substring": 32, "string-or-null": 
          "callback": 1, "callback-or-null": 1, "object": 1, "command-line": 1, "environment": 1, "xcpt-table": 1,
          "exception": EXCEPTION_TYPES, "string-ref": CXX_STRING_EDGES,
          "cxx-exception": len(CXX_EXCEPTION_EDGES) * CXX_STRING_EDGES, "type-info": 2, "io-buffer": 4, "signal-action": 1, "function-table-end": 4, "cch": 9,
-         "mbchar": 6, "env-option": 6, "initenv": 3, "wenviron": 4, "player": 3, "bool": 2} | WORLD_KINDS | TIME_KINDS
+         "mbchar": 6, "env-option": 6, "initenv": 3, "wenviron": 4, "world-player": 3, "bool": 2} | WORLD_KINDS | TIME_KINDS
 # Function tables: their numbers of entries among the edge cases (_initterm's
 # tables, of none to more than a few), and the atexit table's (which _onexit
 # grows past 32) with one with no table after them; the callbacks they hold,
@@ -687,9 +697,14 @@ TILE_RECORD_EDGES = ([(v, None, 0, None, False) for v in (6, 0, 1, 2, 3, 4, 5, 7
                      + [(6, None, 0, k, False) for k in range(4)] + [(6, None, 0, None, True)])
 # The edge tiles: without an effect, and with one.
 TILE_KINDS = {"tile-io": 2, "tile-records": len(TILE_RECORD_EDGES)}
-# Kinds whose edge states combine: a map, an arena, a DataIO object or a
-# tile with what is around it.
-COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS
+# A player (players.py), with the buffer its write writes, the records its
+# read reads and the globals of the save's format and the scenario that it
+# sets, which go with it.
+PLAYER_KINDS = {"player": len(players.EDGES)}
+PLAYER_PARTS = ("player-buffer", "player-records", "player-count")
+# Kinds whose edge states combine: a map, an arena, a DataIO object, a tile
+# or a player with what is around it.
+COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1055,6 +1070,12 @@ CALLBACKS = {
     "thiscall2": Guest(2, RESULT + ("ret 8",), game=True, saves=SAVED, this=True),
     "thiscall3": Guest(3, RESULT + ("ret 12",), game=True, saves=SAVED, this=True),
     "thiscall4": Guest(4, RESULT + ("ret 16",), game=True, saves=SAVED, this=True),
+    # A DataIO's record methods as a record of its size would have them: the
+    # size plus 8, its record's bytes, from size() and write(bytes) or
+    # read(bytes); 0 for a size of -8, a failure (players.py).
+    "record0": Guest(0, ("mov eax, dword ptr [ecx+12]", "add eax, 8", "ret"), game=True, saves=SAVED, this=True),
+    "record1": Guest(1, ("mov eax, dword ptr [ecx+12]", "add eax, 8", "ret 4"), game=True, saves=SAVED,
+                     this=True),
     "compare": Guest(2, ("mov eax, dword ptr [esp+4]", "mov edx, dword ptr [esp+8]", "movzx eax, byte ptr [eax]",
                          "movzx edx, byte ptr [edx]", "sub eax, edx", "ret"), game=True, saves=SAVED),
 }
@@ -1134,6 +1155,16 @@ GAME_STUBS = {
     # The units on a tile, of a player and kinds: 0 to 3, around the counts
     # its callers compare with, or with bit 8 of the queue's any.
     "count_units_at": Guest(6, RESULT + ("test eax, 0x100", "jnz 5f", "and eax, 3", "5:", "ret"), game=True),
+    # The C++ runtime's vector constructor, which the players' constructor
+    # gives the game's list constructor (an immediate, which the copies do
+    # not relocate): it empties each element of the lists' fields as the
+    # list constructor does, and the call log has its arguments.
+    "eh_vector_constructor_iterator": Guest(5, ("push edi", "push esi", "mov edi, dword ptr [esp+12]",
+                                                "mov esi, dword ptr [esp+20]", "test esi, esi", "jle 3f", "2:",
+                                                "mov dword ptr [edi+4], 0", "mov dword ptr [edi+8], 0",
+                                                "mov dword ptr [edi+12], 0", "add edi, dword ptr [esp+16]",
+                                                "dec esi", "jnz 2b", "3:", "pop esi", "pop edi", "ret 20"),
+                                            game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1144,7 +1175,8 @@ STUBS = {
               0x0066b1d6: "fast_error_exit", 0x005786f0: "WinMain",
               0x0066daf5: "_msize", 0x00668d51: "sprintf", 0x004f89d0: "tile_effects_remove",
               0x0057a150: "city_owner_at", 0x0057a180: "building_owner_at", 0x00579cc0: "combat_occupier_at",
-              0x00579ff0: "occupier_at", 0x005b4350: "count_units_at"},
+              0x00579ff0: "occupier_at", 0x005b4350: "count_units_at",
+              0x00668ccf: "eh_vector_constructor_iterator"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit",
@@ -1152,7 +1184,8 @@ STUBS = {
             0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain",
             0x0064f6f0: "_msize", 0x0064a531: "sprintf", 0x004ef9f0: "tile_effects_remove",
             0x0056d770: "city_owner_at", 0x0056d7a0: "building_owner_at", 0x0056d340: "combat_occupier_at",
-            0x0056d630: "occupier_at", 0x005a6060: "count_units_at"},
+            0x0056d630: "occupier_at", 0x005a6060: "count_units_at",
+            0x0064a4af: "eh_vector_constructor_iterator"},
 }
 
 
@@ -1254,6 +1287,10 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, values=tuple(int(v, 0) & M32 for v in param.split(",")))
     if base == "tile-io" and not param:
         return Kind(text, base, TILE_IO_GUESTS)
+    if base == "player" and not param:
+        return Kind(text, base, players.GUESTS)
+    if base in PLAYER_PARTS and not param:
+        return Kind(text, base)
     if base in ("xcpt-code", *COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object"):
@@ -1379,6 +1416,11 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
         raise ValueError(f"{path}: [{ov.name}] has DataIO records or objects, which need one DataIO object")
     if any(k.base in DATAIO_KINDS and where is not None and where != "ecx" for where, k in parsed):
         raise ValueError(f"{path}: [{ov.name}] has a DataIO object or record elsewhere than in an argument")
+    if bases.count("player") > 1 or {"player-buffer", "player-records"} & set(bases) and "player" not in bases:
+        raise ValueError(f"{path}: [{ov.name}] has a player's buffer or records, which need one player")
+    if any((k.base == "player-count") != isinstance(where, int) and k.base in ("player-count", "player")
+           for where, k in parsed):
+        raise ValueError(f"{path}: [{ov.name}] has a player in a global or a player-count in an argument")
     if bases.count("tile-io") > 1 or "tile-records" in bases and "tile-io" not in bases:
         raise ValueError(f"{path}: [{ov.name}] has tile records or tiles, which need one tile-io")
     if any(k.base in TILE_KINDS and isinstance(where, int) for where, k in parsed):
@@ -2042,7 +2084,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             elif k.base == "one-of":
                 vals[j] = one_of(rng, k, apart % len(k.values) if edge else None)
                 apart //= len(k.values)
-            elif k.base == "player":
+            elif k.base == "world-player":
                 vals[j] = lay.place(objects.PLAYER.size, 0)
                 st.write(vals[j], bytes(objects.player_object(rng, index % EDGES[k.base] if edge else None)))
             elif k.base == "string-ref":
@@ -2159,6 +2201,17 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             vals[j], record = tile_io_object(rng, lay, st, k, guests, picks[j], [picks[j2] for j2 in records])
             for j2, a in zip(records, record):
                 vals[j2] = a
+        for j, (_, k) in enumerate(args):
+            if k.base != "player":
+                continue
+            obj, buf, recs, values = players.make(rng, lay, st, guests, picks[j], "player-buffer" in bases,
+                                                  "player-records" in bases)
+            vals[j] = obj
+            named = {a: n for n, a in (places or {}).items()}
+            for j2, (dest, k2) in enumerate(args):
+                if k2.base in PLAYER_PARTS:
+                    vals[j2] = buf if k2.base == "player-buffer" else recs if k2.base == "player-records" else \
+                        values.get(named.get(dest), 0)
         for j, (_, k) in enumerate(args):
             if k.base == "function-table-end":
                 table, n = ctx["function-table"]

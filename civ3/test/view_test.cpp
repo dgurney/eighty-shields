@@ -12,6 +12,7 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
+#include "civ3/game/player.h"
 #include "civ3/game/save.h"
 #include "civ3/game/scenario.h"
 
@@ -387,8 +388,35 @@ void game_views() {
 	CHECK_EQ(Tile::reset, 0x12cu);
 	CHECK_EQ(Tile::slot_count, 77u);
 
+	// A player: the fields the path search reads, the arrays of structures
+	// and of lists, the records after the block, and the vtable's slots.
+	Player p(m, 0x3a000);
+	p.id() = 7;
+	p.at_war()[4] = 1;
+	CHECK_EQ(rc::rd32(m, 0x3a000 + 0x1c), 7u);
+	CHECK_EQ(rc::rd8(m, 0x3a000 + 0xd34), 1u);
+	CHECK(p.is_at_war_with(4) && !p.is_at_war_with(5));
+	p.relations()[1][18] = -2;
+	CHECK_EQ(rc::rd32(m, 0x3a000 + 0x1b0 + 0x4c + 0x48), 0xfffffffeu);
+	p.lists()[31].count() = 3;
+	CHECK_EQ(rc::rd32(m, 0x3a000 + 0x161c + 0x1f0 + 4), 3u);
+	CHECK_EQ(p.lists_1ed0()[0].head().addr, 0x3a000u + 0x1ed8);
+	CHECK_EQ(p.espionage()[1].kind().addr, 0x3a000u + 0x1884 + 0x28);
+	CHECK_EQ(p.culture().io().fourcc().addr, 0x3a000u + 0x181c + 8);
+	CHECK_EQ(p.ring().items()[255].addr, 0x3a000u + 0x18d0 + 0x3fc);
+	CHECK_EQ(p.hash().mask().addr, 0x3a000u + 0x20e0);
+	p.password() = "abc";
+	CHECK(p.password().get() == "abc");
+	CHECK_EQ(p.unknown_ad().bytes()[0x20].addr, 0x3a000u + 0xcd);
+	CHECK_EQ(Player::run_unit_orders, 0x60u);
+	CHECK_EQ(Player::compare_races, 0xa8u);
+	CHECK_EQ(Player::slot_count, 43u);
+	CHECK_EQ(Player::base_slot_count, 41u);
+
 	rc::Cpu c;
 	c.mem = m;
+	CHECK_EQ(the_players(c)[1].addr, globals::players + 0x20e4);
+	CHECK_EQ(player(c, 31).id().addr, globals::players + 31 * 0x20e4 + 0x1c);
 	CHECK_EQ(the_map(c).addr, globals::map);
 	CHECK_EQ(the_scenario(c).addr, globals::scenario);
 	CHECK_EQ(the_game(c).addr, globals::game);

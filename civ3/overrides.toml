@@ -204,6 +204,33 @@ tile_effects = { steam = 0x00a490b8, gog = 0x00a268b8 }
 # a field of the scenario, named for the tester, which sets globals of a
 # size only. The byte is followed by the scenario's padding.
 scenario_old_format = { steam = 0x009e68a8, gog = 0x009c40a8, size = 4 }
+# The players' (civ3/game/player.cpp, docs/re/players.md): the 32 players,
+# 0x20e4 bytes each (no size: the tester has no room for one of 0x41c80);
+# the vtables of the class, its base, the culture, the two kinds of
+# espionage, the ring and the hash table, which the code only stores (no
+# size: they would overlap the strings' places in the tester); the FOURCCs'
+# strings; and the
+# scenario's fields that size the record's arrays, by the tester's names:
+# the counts of base unit types (0x874), BLDG, GOOD and PRTO records, the
+# BIQ's version (0x8d8 and 0x8dc) and a count of the RULE section's
+# (0x3da0, 10 in Conquests) [guess: spaceship parts].
+players = { steam = 0x00a75698, gog = 0x00a52e98 }
+player_vtable = { steam = 0x00689c24, gog = 0x0066cb38 }
+player_base_vtable = { steam = 0x00689d1c, gog = 0x0066cc30 }
+culture_vtable = { steam = 0x00689cd0, gog = 0x0066cbe4 }
+espionage_vtable_1 = { steam = 0x0068ad3c, gog = 0x0066dc54 }
+espionage_vtable_2 = { steam = 0x0068ad20, gog = 0x0066dc38 }
+ring_vtable = { steam = 0x00683b88, gog = 0x00666b30 }
+player_hash_vtable = { steam = 0x0068ad04, gog = 0x0066dc1c }
+str_cult = { steam = 0x007498bc, gog = 0x0072c948, size = 5 }
+str_lead = { steam = 0x007498b4, gog = 0x0072c940, size = 5 }
+scenario_base_unit_type_count = { steam = 0x009e657c, gog = 0x009c3d7c }
+scenario_building_count = { steam = 0x009e6580, gog = 0x009c3d80 }
+scenario_good_count = { steam = 0x009e65a4, gog = 0x009c3da4 }
+scenario_unit_type_count = { steam = 0x009e65b0, gog = 0x009c3db0 }
+scenario_biq_major = { steam = 0x009e65e0, gog = 0x009c3de0 }
+scenario_biq_minor = { steam = 0x009e65e4, gog = 0x009c3de4 }
+scenario_spaceship_part_count = { steam = 0x009e9aa8, gog = 0x009c72a8 }
 game = { steam = 0x00a74e50, gog = 0x00a52658, size = 0x518 }
 # A saved game's format and GUID, as the loader reads them from its header.
 save_guid = { steam = 0x00a553b8, gog = 0x00a32bb4, size = 16 }
@@ -2276,7 +2303,7 @@ recompiled = true
 [player_find_enemy_near]
 steam = 0x0044b760
 gog = 0x00449810
-args = ["ecx=player", "map-x", "map-y", "bool", "bool", "bool", "bool", "bool", "index", "pointer-or-null"]
+args = ["ecx=world-player", "map-x", "map-y", "bool", "bool", "bool", "bool", "bool", "index", "pointer-or-null"]
 globals = { map = "map-world", "game+0x64" = "one-of:0,0xffffffff,5,0xa" }
 keeps.steam = { frame = [[-47, 3]] }
 keeps.gog = { frame = [[-43, 3]] }
@@ -2326,6 +2353,97 @@ recompiled = true
 [tile_base_get_overlays]
 steam = 0x005fa2f0
 gog = 0x005eaab0
+recompiled = true
+
+# The players (civ3/game/player.cpp, docs/re/players.md), the same code in
+# both releases but for scheduling and registers. The tester's player is a
+# player with lists, arrays and records of its own (player.py); its write
+# writes to a player-buffer, and its read reads player-records, which set
+# the save's format, the scenario's counts and its version too. The
+# constructors' arrays of lists are made by the tester's stub of the C++
+# runtime's vector constructor.
+
+[player_construct]
+steam = 0x00543fb0
+gog = 0x00539990
+args = ["ecx=pointer:0x20e4"]
+level = "readable"
+
+[player_base_construct]
+steam = 0x00564ac0
+gog = 0x00558c20
+args = ["ecx=pointer:0x20e4"]
+level = "readable"
+
+[player_record_size]
+steam = 0x00565d30
+gog = 0x00559e30
+args = ["ecx=player"]
+globals = { save_major = "enum:0x20", scenario_building_count = "player-count", scenario_unit_type_count = "player-count", scenario_base_unit_type_count = "player-count", scenario_good_count = "player-count", scenario_spaceship_part_count = "player-count" }
+level = "readable"
+
+[player_write]
+steam = 0x00564f00
+gog = 0x00559040
+args = ["ecx=player", "player-buffer"]
+globals = { scenario_building_count = "player-count", scenario_unit_type_count = "player-count", scenario_base_unit_type_count = "player-count", scenario_good_count = "player-count", scenario_spaceship_part_count = "player-count" }
+level = "readable"
+
+[player_read]
+steam = 0x005654b0
+gog = 0x005595e0
+args = ["ecx=player", "player-records"]
+globals = { save_major = "player-count", save_minor = "player-count", scenario_biq_major = "player-count", scenario_biq_minor = "player-count", scenario_building_count = "player-count", scenario_unit_type_count = "player-count", scenario_base_unit_type_count = "player-count", scenario_good_count = "player-count", scenario_spaceship_part_count = "player-count" }
+level = "readable"
+
+# What the players' functions call: the lists' constructor and destructor,
+# which the constructor passes to the vector constructor, and append; the
+# espionage's constructor; the allocation, initialisation and release of
+# the arrays by type and by landmass; and the constructor's exception
+# handler.
+[triple_list_construct]
+steam = 0x00526500
+gog = 0x0051c800
+recompiled = true
+
+[triple_list_destruct]
+steam = 0x00443a40
+gog = 0x00441c60
+recompiled = true
+
+[triple_list_append]
+steam = 0x00443b30
+gog = 0x00441d50
+recompiled = true
+
+[espionage_construct]
+steam = 0x005780d0
+gog = 0x0056bbc0
+recompiled = true
+
+[player_free_arrays]
+steam = 0x00573c20
+gog = 0x00567830
+recompiled = true
+
+[player_allocate_arrays]
+steam = 0x00573d50
+gog = 0x00567960
+recompiled = true
+
+[player_clear_arrays]
+steam = 0x00573e90
+gog = 0x00567a90
+recompiled = true
+
+[player_free_landmass_arrays]
+steam = 0x00573ff0
+gog = 0x00567bf0
+recompiled = true
+
+[player_base_construct_unwind]
+steam = 0x0067db2e
+gog = 0x0065f7be
 recompiled = true
 
 # The engine's memory helpers (docs/re/engine.md). Steam's are compiled

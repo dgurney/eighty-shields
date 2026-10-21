@@ -191,7 +191,7 @@ reads the records in this order:
 | 2 | always | the game, 0x00a74e50 / 0x00a52658; on write, first `Game+0x1c = rand() % 1024` | "GAME" |
 | 3 | always | 0x00a1b474 / 0x009f8c74 | "CNSL" |
 | 4 | minor 9 on | the map's world, 0x009e9d60 / 0x009c7560 (map + 0x1f4) | "WRLD" |
-| 5 | always | 32 players at 0x00a75698 / 0x00a52e98, 0x20e4 bytes apart; a negative `player+0x18c` is added to `Game+0x34` as its absolute value and cleared ("Fixing corrupt saved game") | "LEAD" |
+| 5 | always | 32 players at 0x00a75698 / 0x00a52e98, 0x20e4 bytes apart (`docs/re/players.md`, with the record's blocks); a negative `player+0x18c` is added to `Game+0x34` as its absolute value and cleared ("Fixing corrupt saved game") | "LEAD" |
 | 6 | before minor 9 | the map | |
 | 7 | | the units (`Game+0x34` of them, `new 0x404`), cities (+0x38, `new 0x544`), colonies (+0x3c), airbases (+0x148), victory locations (+0x14c), radar towers (+0x150) and outposts (+0x154) | UNIT, CITY, CLNY, AIBS, VLOC, RADT, OUTP |
 
@@ -255,7 +255,7 @@ The GAME record in a file, from the benchmark (record version 5):
 |---|---|---|
 | 0x22bb | 8 | "GAME", 0x350 |
 | 0x22c3 | 0x350 | `Game+0x1c` to `+0x36b`: `random` is at 0x2303 |
-| 0x2613 | | the arrays: int32[`+0x140`] from `+0x4f0`, int32[techs] `+0x4f4`, int32[improvements] `+0x4f8`, uint8[improvements] `+0x4fc`, int32[improvements] `+0x500` and `+0x504`, int32[unit types] `+0x508` and `+0x50c`, int32[techs] `+0x510`, by the scenario's counts (0x8b4, 0x878, 0x8a8; before major 0x11 the unit types are 0x874's for a BIQ version below 3.0) |
+| 0x2613 | | the arrays: int32[`+0x140`] from `+0x4f0`, int32[techs] `+0x4f4`, int32[improvements] `+0x4f8`, uint8[improvements] `+0x4fc`, int32[improvements] `+0x500` and `+0x504`, int32[unit types] `+0x508` and `+0x50c`, int32[techs] `+0x510`, by the scenario's counts (0x8b4, 0x878, 0x8a8; before major 0x11 the unit types are 0x874's for a BIQ version of 3.0 or more, `major + minor * 0.01f` as the x87 has it, and 0x8a8's below) |
 | 0x31b2 | 0x5c | DATE (`+0x370`); a record of version 1 is read with the vtable's slot 5 |
 | 0x320e, 0x321a | 0xc, 0x10 | PLGI: 4 bytes from `PLGI+0x1c`, then 8 from `+0x20` |
 | 0x322a, 0x3286 | 0x5c each | DATE (`+0x408`, `+0x478`) |

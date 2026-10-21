@@ -1,26 +1,443 @@
-// The players (docs/re/players.md): 32 static objects, as far as the enemy
-// scan needs them.
+// The players (docs/re/players.md): 32 of them in a static array, which the
+// community calls Leader. Not to be confused with the scenario's LEAD
+// records (civ3/game/scenario.h), from which a game's players are set up.
+// The layout is the same in both releases. The constructor and the saved
+// record's write, read and size are in civ3/game/player.cpp.
 #pragma once
 
+#include "civ3/engine/dataio.h"
 #include "civ3/view.h"
 
 namespace civ3 {
 
-struct PlayerLayout {
-	static constexpr bool partial = true;
+struct TripleNode;
 
-	uint32_t vtable;                   // 0x000
-	uint8_t pad0[0x01c - 0x004];
-	int32_t id;                        // 0x01c, its index among the players
-	uint8_t pad1[0xd30 - 0x020];
-	uint8_t at_war[32];                // 0xd30, by player
+// A node of a TripleList: three dwords, linked both ways.
+struct TripleNodeLayout {
+	uint32_t vtable;                   // 0x00, 1 slot: its scalar deleting destructor
+	int32_t item[3];                   // 0x04
+	gaddr<TripleNode> next;            // 0x10
+	gaddr<TripleNode> prev;            // 0x14
 };
-static_assert(offsetof(PlayerLayout, id) == 0x01c);
-static_assert(offsetof(PlayerLayout, at_war) == 0xd30);
+static_assert(offsetof(TripleNodeLayout, item) == 0x04);
+static_assert(offsetof(TripleNodeLayout, next) == 0x10);
+static_assert(offsetof(TripleNodeLayout, prev) == 0x14);
+static_assert(sizeof(TripleNodeLayout) == 0x18);
+
+struct TripleNode : View<TripleNode, TripleNodeLayout> {
+	using View::View;
+	CIV3_FIELD(vtable) CIV3_FIELD(item) CIV3_FIELD(next) CIV3_FIELD(prev)
+};
+
+// A list of three-dword items, of which a player has three arrays of 32, one
+// list per other player. Its methods are not hand-written: the record
+// functions call its append (civ3/overrides.toml, triple_list_append).
+struct TripleListLayout {
+	uint32_t vtable;                   // 0x00, 1 slot: its scalar deleting destructor
+	int32_t count;                     // 0x04
+	gaddr<TripleNode> head;            // 0x08
+	gaddr<TripleNode> tail;            // 0x0c
+};
+static_assert(offsetof(TripleListLayout, count) == 0x04);
+static_assert(offsetof(TripleListLayout, head) == 0x08);
+static_assert(offsetof(TripleListLayout, tail) == 0x0c);
+static_assert(sizeof(TripleListLayout) == 0x10);
+
+struct TripleList : View<TripleList, TripleListLayout> {
+	using View::View;
+	CIV3_FIELD(vtable) CIV3_FIELD(count) CIV3_FIELD(head) CIV3_FIELD(tail)
+};
+
+// A player's culture: a record of its own, "CULT", of 0x1c to 0x2b, with
+// the base DataIO's vtable methods.
+struct CultureLayout {
+	embed<DataIO> io;                  // 0x00
+	int32_t unknown_1c;                // 0x1c
+	int32_t total;                     // 0x20, the culture points [guess]
+	int32_t unknown_24;                // 0x24
+	int32_t unknown_28;                // 0x28, -1 from the constructor
+};
+static_assert(offsetof(CultureLayout, unknown_1c) == 0x1c);
+static_assert(offsetof(CultureLayout, total) == 0x20);
+static_assert(offsetof(CultureLayout, unknown_24) == 0x24);
+static_assert(offsetof(CultureLayout, unknown_28) == 0x28);
+static_assert(sizeof(CultureLayout) == 0x2c);
+
+struct Culture : View<Culture, CultureLayout> {
+	using View::View;
+	CIV3_FIELD(io) CIV3_FIELD(unknown_1c) CIV3_FIELD(total) CIV3_FIELD(unknown_24) CIV3_FIELD(unknown_28)
+};
+
+// A player's espionage, of two kinds: a record of its own, "ESPN", of 0x1c
+// to 0x3b. Its constructor is not hand-written.
+struct EspionageLayout {
+	embed<DataIO> io;                  // 0x00
+	int32_t unknown_1c;                // 0x1c, -1 from the constructor
+	int32_t unknown_20;                // 0x20
+	int32_t unknown_24;                // 0x24
+	int32_t kind;                      // 0x28, the constructor's argument: 1 or 2
+	int32_t unknown_2c[4];             // 0x2c
+};
+static_assert(offsetof(EspionageLayout, unknown_1c) == 0x1c);
+static_assert(offsetof(EspionageLayout, kind) == 0x28);
+static_assert(offsetof(EspionageLayout, unknown_2c) == 0x2c);
+static_assert(sizeof(EspionageLayout) == 0x3c);
+
+struct Espionage : View<Espionage, EspionageLayout> {
+	using View::View;
+	CIV3_FIELD(io) CIV3_FIELD(unknown_1c) CIV3_FIELD(unknown_20) CIV3_FIELD(unknown_24) CIV3_FIELD(kind)
+	CIV3_FIELD(unknown_2c)
+};
+
+// A queue of up to 256 dwords in a ring; its methods are not identified.
+struct RingLayout {
+	uint32_t vtable;                   // 0x000, 2 slots
+	uint8_t changed;                   // 0x004
+	uint8_t pad0[3];
+	int32_t start;                     // 0x008, the first item's index
+	int32_t count;                     // 0x00c
+	int32_t items[256];                // 0x010, the i'th of them at (start + i) % 256
+};
+static_assert(offsetof(RingLayout, changed) == 0x004);
+static_assert(offsetof(RingLayout, start) == 0x008);
+static_assert(offsetof(RingLayout, count) == 0x00c);
+static_assert(offsetof(RingLayout, items) == 0x010);
+static_assert(sizeof(RingLayout) == 0x410);
+
+struct Ring : View<Ring, RingLayout> {
+	using View::View;
+	CIV3_FIELD(vtable) CIV3_FIELD(changed) CIV3_FIELD(start) CIV3_FIELD(count) CIV3_FIELD(items)
+};
+
+// A hash table, not saved; its methods are not identified.
+struct PlayerHashLayout {
+	uint32_t vtable;                   // 0x00, 7 slots
+	uint32_t buckets;                  // 0x04, freed by the destructor
+	int32_t count;                     // 0x08
+	int32_t bucket_count;              // 0x0c
+	uint32_t mask;                     // 0x10, 0x1f from the constructor
+};
+static_assert(sizeof(PlayerHashLayout) == 0x14);
+
+struct PlayerHash : View<PlayerHash, PlayerHashLayout> {
+	using View::View;
+	CIV3_FIELD(vtable) CIV3_FIELD(buckets) CIV3_FIELD(count) CIV3_FIELD(bucket_count) CIV3_FIELD(mask)
+};
+
+// A player, of a class with an abstract base (docs/re/players.md): the base
+// has all the fields and the record functions, the class only overrides the
+// virtual methods. The record is the DataIO's block, 0x1c to 0x15b7, and raw
+// data after it: the lists, the arrays the pointers at 0x15dc to 0x1618
+// hold, the three records of the culture and espionage, the ring and nine
+// dwords. "Other" indexes another player.
+struct PlayerLayout {
+	embed<DataIO> io;                  // 0x0000, "LEAD"; its vtable is the player's
+	int32_t id;                        // 0x001c, the player's own index, 0 to 31
+	int32_t race;                      // 0x0020, a RACE record's index, -1 for none
+	int32_t unknown_24;                // 0x0024, compared with 0x1f [guess: power rank]
+	int32_t unknown_28;                // 0x0028
+	int32_t capital;                   // 0x002c, a city's id, -1 for none
+	int32_t difficulty;                // 0x0030, a DIFF record's index
+	int32_t government_timer;          // 0x0034, the AI's: when it is not above 0, it picks a government
+	int32_t unknown_38;                // 0x0038
+	int32_t golden_age_end;            // 0x003c, a turn, or -1 [guess]
+	uint32_t flags;                    // 0x0040
+	int32_t gold_key;                  // 0x0044, the treasury is gold_key + gold_rest
+	int32_t gold_rest;                 // 0x0048
+	float unknown_4c;                  // 0x004c
+	uint8_t unknown_50[0x9c - 0x50];   // 0x0050, bytes set when a barbarian attack is reported [guess]
+	int32_t unknown_9c;                // 0x009c, added to government_timer
+	int32_t government;                // 0x00a0, a GOVT record's index
+	int32_t mobilized;                 // 0x00a4 [guess]
+	int32_t tiles_discovered;          // 0x00a8 [guess]
+	uint8_t unknown_ac;                // 0x00ac
+	char unknown_ad[0x21];             // 0x00ad, a civilisation's noun, copied unbounded, then 0xcd cleared
+	uint8_t pad0[0xf0 - 0xce];
+	int32_t unknown_f0;                // 0x00f0, -1 from the constructor: a tech
+	int32_t era;                       // 0x00f4
+	int32_t research_bulbs;            // 0x00f8
+	int32_t research;                  // 0x00fc, a TECH record's index, or -1
+	int32_t research_turns;            // 0x0100 [guess]
+	int32_t unknown_104;               // 0x0104
+	int16_t units_by_strategy[32];     // 0x0108, units by AI strategy; saves before minor 1 have 18
+	int16_t unknown_148[32];           // 0x0148, the same; saves before minor 1 have 18
+	int32_t unknown_188;               // 0x0188
+	int32_t unit_count;                // 0x018c
+	int32_t military_unit_count;       // 0x0190
+	int32_t city_count;                // 0x0194
+	int32_t unknown_198;               // 0x0198
+	int32_t landmass_count;            // 0x019c, of the arrays at 0x1600 to 0x1610
+	int32_t unknown_1a0;               // 0x01a0
+	int32_t luxury_rate;               // 0x01a4, in tenths
+	int32_t science_rate;              // 0x01a8
+	int32_t tax_rate;                  // 0x01ac
+	int32_t relations[32][19];         // 0x01b0, by other
+	int32_t unknown_b30[32];           // 0x0b30, by other
+	int32_t unknown_bb0[32];           // 0x0bb0
+	int32_t unknown_c30[32];           // 0x0c30
+	int32_t unknown_cb0[32];           // 0x0cb0 [guess: war weariness]
+	uint8_t at_war[32];                // 0x0d30, by other: not 0 when at war
+	uint8_t unknown_d50[32];           // 0x0d50
+	uint8_t unknown_d70[32];           // 0x0d70
+	uint8_t unknown_d90[32];           // 0x0d90
+	int32_t unknown_db0[32];           // 0x0db0
+	int32_t unknown_e30[32];           // 0x0e30
+	uint32_t contact[32];              // 0x0eb0, by other: Player::Contact bits
+	int32_t unknown_f30[32];           // 0x0f30
+	uint32_t unknown_fb0[32];          // 0x0fb0
+	uint32_t unknown_1030[32];         // 0x1030
+	int32_t unknown_10b0[9][2];        // 0x10b0
+	int32_t unknown_10f8;              // 0x10f8
+	uint8_t customisation[0xb8];       // 0x10fc, as the new game's screen sets it
+	uint8_t arrays_allocated;          // 0x11b4, whether the arrays at 0x15dc to 0x15fc, 0x1614 and 0x1618 are
+	int8_t unknown_11b5;               // 0x11b5, -1 from the constructor
+	uint8_t pad1[2];
+	float unknown_11b8[4];             // 0x11b8
+	int32_t unknown_11c8[7];           // 0x11c8
+	uint8_t unknown_11e4[32];          // 0x11e4
+	char password[0x108];              // 0x1204, a multiplayer game's [guess: its length]
+	uint8_t unknown_130c;              // 0x130c
+	uint8_t unknown_130d[32];          // 0x130d
+	uint8_t pad2[3];
+	int32_t unknown_1330[32];          // 0x1330, -1 from the constructor
+	int32_t unknown_13b0[32];          // 0x13b0, -1
+	int32_t unknown_1430[32];          // 0x1430, -1
+	uint8_t unknown_14b0[32];          // 0x14b0
+	uint8_t unknown_14d0[32];          // 0x14d0
+	uint8_t unknown_14f0[32];          // 0x14f0
+	uint8_t unknown_1510[32];          // 0x1510
+	int32_t unknown_1530[32];          // 0x1530, -1; the last field of saves before major 0x16
+	int32_t record_version;            // 0x15b0, Player::current_record_version as written
+	int32_t unknown_15b4;              // 0x15b4, the block's last field
+	int32_t unknown_15b8[4];           // 0x15b8, saved after the block from record version 1
+	int32_t unknown_15c8;              // 0x15c8, from version 2
+	int32_t unknown_15cc;              // 0x15cc, -1 from the constructor; from version 2
+	uint32_t unknown_15d0;             // 0x15d0, the constructor clears bit 0; from version 3
+	int32_t unknown_15d4;              // 0x15d4, from version 3
+	int32_t unknown_15d8;              // 0x15d8, from version 4
+	gaddr<int16_t> building_counts;    // 0x15dc, by BLDG record
+	gaddr<int16_t> unknown_15e0;       // 0x15e0, by BLDG record
+	gaddr<int16_t> unknown_15e4;       // 0x15e4, by BLDG record
+	gaddr<int32_t> unknown_15e8;       // 0x15e8, by BLDG record, -1 from the allocation
+	gaddr<uint8_t> unknown_15ec;       // 0x15ec, by BLDG record
+	gaddr<int16_t> unit_type_counts;   // 0x15f0, by PRTO record
+	gaddr<int16_t> unknown_15f4;       // 0x15f4, by PRTO record
+	gaddr<int16_t> unknown_15f8;       // 0x15f8, by PRTO record
+	gaddr<int16_t> unknown_15fc;       // 0x15fc, by spaceship part [guess]
+	gaddr<int32_t> unknown_1600;       // 0x1600, by landmass
+	gaddr<int32_t> unknown_1604;       // 0x1604, by landmass
+	gaddr<int32_t> unknown_1608;       // 0x1608, by landmass, -1 from the record's read
+	gaddr<int32_t> unknown_160c;       // 0x160c, by landmass, -1 from the record's read
+	gaddr<int32_t> cities_on_landmass; // 0x1610, by landmass
+	gaddr<uint8_t> unknown_1614;       // 0x1614, by GOOD record, 32 players and 3 bytes each
+	gaddr<uint8_t> unknown_1618;       // 0x1618, by GOOD record
+	embed<TripleList> lists[32];       // 0x161c, by other [guess: deals]
+	embed<Culture> culture;            // 0x181c
+	embed<Espionage> espionage[2];     // 0x1848, of kinds 1 and 2
+	embed<Ring> ring;                  // 0x18c0 [guess: research goals]
+	embed<TripleList> lists_1cd0[32];  // 0x1cd0, by other; saved from minor 3 on
+	embed<TripleList> lists_1ed0[32];  // 0x1ed0, by other; saved from minor 6 on
+	embed<PlayerHash> hash;            // 0x20d0, not saved
+};
+static_assert(offsetof(PlayerLayout, id) == 0x001c);
+static_assert(offsetof(PlayerLayout, race) == 0x0020);
+static_assert(offsetof(PlayerLayout, unknown_24) == 0x0024);
+static_assert(offsetof(PlayerLayout, unknown_28) == 0x0028);
+static_assert(offsetof(PlayerLayout, capital) == 0x002c);
+static_assert(offsetof(PlayerLayout, difficulty) == 0x0030);
+static_assert(offsetof(PlayerLayout, government_timer) == 0x0034);
+static_assert(offsetof(PlayerLayout, unknown_38) == 0x0038);
+static_assert(offsetof(PlayerLayout, golden_age_end) == 0x003c);
+static_assert(offsetof(PlayerLayout, flags) == 0x0040);
+static_assert(offsetof(PlayerLayout, gold_key) == 0x0044);
+static_assert(offsetof(PlayerLayout, gold_rest) == 0x0048);
+static_assert(offsetof(PlayerLayout, unknown_4c) == 0x004c);
+static_assert(offsetof(PlayerLayout, unknown_50) == 0x0050);
+static_assert(offsetof(PlayerLayout, unknown_9c) == 0x009c);
+static_assert(offsetof(PlayerLayout, government) == 0x00a0);
+static_assert(offsetof(PlayerLayout, mobilized) == 0x00a4);
+static_assert(offsetof(PlayerLayout, tiles_discovered) == 0x00a8);
+static_assert(offsetof(PlayerLayout, unknown_ac) == 0x00ac);
+static_assert(offsetof(PlayerLayout, unknown_ad) == 0x00ad);
+static_assert(offsetof(PlayerLayout, unknown_f0) == 0x00f0);
+static_assert(offsetof(PlayerLayout, era) == 0x00f4);
+static_assert(offsetof(PlayerLayout, research_bulbs) == 0x00f8);
+static_assert(offsetof(PlayerLayout, research) == 0x00fc);
+static_assert(offsetof(PlayerLayout, research_turns) == 0x0100);
+static_assert(offsetof(PlayerLayout, unknown_104) == 0x0104);
+static_assert(offsetof(PlayerLayout, units_by_strategy) == 0x0108);
+static_assert(offsetof(PlayerLayout, unknown_148) == 0x0148);
+static_assert(offsetof(PlayerLayout, unknown_188) == 0x0188);
+static_assert(offsetof(PlayerLayout, unit_count) == 0x018c);
+static_assert(offsetof(PlayerLayout, military_unit_count) == 0x0190);
+static_assert(offsetof(PlayerLayout, city_count) == 0x0194);
+static_assert(offsetof(PlayerLayout, unknown_198) == 0x0198);
+static_assert(offsetof(PlayerLayout, landmass_count) == 0x019c);
+static_assert(offsetof(PlayerLayout, unknown_1a0) == 0x01a0);
+static_assert(offsetof(PlayerLayout, luxury_rate) == 0x01a4);
+static_assert(offsetof(PlayerLayout, science_rate) == 0x01a8);
+static_assert(offsetof(PlayerLayout, tax_rate) == 0x01ac);
+static_assert(offsetof(PlayerLayout, relations) == 0x01b0);
+static_assert(offsetof(PlayerLayout, unknown_b30) == 0x0b30);
+static_assert(offsetof(PlayerLayout, unknown_bb0) == 0x0bb0);
+static_assert(offsetof(PlayerLayout, unknown_c30) == 0x0c30);
+static_assert(offsetof(PlayerLayout, unknown_cb0) == 0x0cb0);
+static_assert(offsetof(PlayerLayout, at_war) == 0x0d30);
+static_assert(offsetof(PlayerLayout, unknown_d50) == 0x0d50);
+static_assert(offsetof(PlayerLayout, unknown_d70) == 0x0d70);
+static_assert(offsetof(PlayerLayout, unknown_d90) == 0x0d90);
+static_assert(offsetof(PlayerLayout, unknown_db0) == 0x0db0);
+static_assert(offsetof(PlayerLayout, unknown_e30) == 0x0e30);
+static_assert(offsetof(PlayerLayout, contact) == 0x0eb0);
+static_assert(offsetof(PlayerLayout, unknown_f30) == 0x0f30);
+static_assert(offsetof(PlayerLayout, unknown_fb0) == 0x0fb0);
+static_assert(offsetof(PlayerLayout, unknown_1030) == 0x1030);
+static_assert(offsetof(PlayerLayout, unknown_10b0) == 0x10b0);
+static_assert(offsetof(PlayerLayout, unknown_10f8) == 0x10f8);
+static_assert(offsetof(PlayerLayout, customisation) == 0x10fc);
+static_assert(offsetof(PlayerLayout, arrays_allocated) == 0x11b4);
+static_assert(offsetof(PlayerLayout, unknown_11b5) == 0x11b5);
+static_assert(offsetof(PlayerLayout, unknown_11b8) == 0x11b8);
+static_assert(offsetof(PlayerLayout, unknown_11c8) == 0x11c8);
+static_assert(offsetof(PlayerLayout, unknown_11e4) == 0x11e4);
+static_assert(offsetof(PlayerLayout, password) == 0x1204);
+static_assert(offsetof(PlayerLayout, unknown_130c) == 0x130c);
+static_assert(offsetof(PlayerLayout, unknown_130d) == 0x130d);
+static_assert(offsetof(PlayerLayout, unknown_1330) == 0x1330);
+static_assert(offsetof(PlayerLayout, unknown_13b0) == 0x13b0);
+static_assert(offsetof(PlayerLayout, unknown_1430) == 0x1430);
+static_assert(offsetof(PlayerLayout, unknown_14b0) == 0x14b0);
+static_assert(offsetof(PlayerLayout, unknown_14d0) == 0x14d0);
+static_assert(offsetof(PlayerLayout, unknown_14f0) == 0x14f0);
+static_assert(offsetof(PlayerLayout, unknown_1510) == 0x1510);
+static_assert(offsetof(PlayerLayout, unknown_1530) == 0x1530);
+static_assert(offsetof(PlayerLayout, record_version) == 0x15b0);
+static_assert(offsetof(PlayerLayout, unknown_15b4) == 0x15b4);
+static_assert(offsetof(PlayerLayout, unknown_15b8) == 0x15b8);
+static_assert(offsetof(PlayerLayout, unknown_15c8) == 0x15c8);
+static_assert(offsetof(PlayerLayout, unknown_15cc) == 0x15cc);
+static_assert(offsetof(PlayerLayout, unknown_15d0) == 0x15d0);
+static_assert(offsetof(PlayerLayout, unknown_15d4) == 0x15d4);
+static_assert(offsetof(PlayerLayout, unknown_15d8) == 0x15d8);
+static_assert(offsetof(PlayerLayout, building_counts) == 0x15dc);
+static_assert(offsetof(PlayerLayout, unknown_15e0) == 0x15e0);
+static_assert(offsetof(PlayerLayout, unknown_15e4) == 0x15e4);
+static_assert(offsetof(PlayerLayout, unknown_15e8) == 0x15e8);
+static_assert(offsetof(PlayerLayout, unknown_15ec) == 0x15ec);
+static_assert(offsetof(PlayerLayout, unit_type_counts) == 0x15f0);
+static_assert(offsetof(PlayerLayout, unknown_15f4) == 0x15f4);
+static_assert(offsetof(PlayerLayout, unknown_15f8) == 0x15f8);
+static_assert(offsetof(PlayerLayout, unknown_15fc) == 0x15fc);
+static_assert(offsetof(PlayerLayout, unknown_1600) == 0x1600);
+static_assert(offsetof(PlayerLayout, unknown_1604) == 0x1604);
+static_assert(offsetof(PlayerLayout, unknown_1608) == 0x1608);
+static_assert(offsetof(PlayerLayout, unknown_160c) == 0x160c);
+static_assert(offsetof(PlayerLayout, cities_on_landmass) == 0x1610);
+static_assert(offsetof(PlayerLayout, unknown_1614) == 0x1614);
+static_assert(offsetof(PlayerLayout, unknown_1618) == 0x1618);
+static_assert(offsetof(PlayerLayout, lists) == 0x161c);
+static_assert(offsetof(PlayerLayout, culture) == 0x181c);
+static_assert(offsetof(PlayerLayout, espionage) == 0x1848);
+static_assert(offsetof(PlayerLayout, ring) == 0x18c0);
+static_assert(offsetof(PlayerLayout, lists_1cd0) == 0x1cd0);
+static_assert(offsetof(PlayerLayout, lists_1ed0) == 0x1ed0);
+static_assert(offsetof(PlayerLayout, hash) == 0x20d0);
+static_assert(sizeof(PlayerLayout) == 0x20e4);
 
 struct Player : View<Player, PlayerLayout> {
 	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(id) CIV3_FIELD(at_war)
+	CIV3_FIELD(io) CIV3_FIELD(id) CIV3_FIELD(race) CIV3_FIELD(unknown_24) CIV3_FIELD(unknown_28)
+	CIV3_FIELD(capital) CIV3_FIELD(difficulty) CIV3_FIELD(government_timer) CIV3_FIELD(unknown_38)
+	CIV3_FIELD(golden_age_end) CIV3_FIELD(flags) CIV3_FIELD(gold_key) CIV3_FIELD(gold_rest)
+	CIV3_FIELD(unknown_4c) CIV3_FIELD(unknown_50) CIV3_FIELD(unknown_9c) CIV3_FIELD(government)
+	CIV3_FIELD(mobilized) CIV3_FIELD(tiles_discovered) CIV3_FIELD(unknown_ac) CIV3_FIELD(unknown_ad)
+	CIV3_FIELD(unknown_f0) CIV3_FIELD(era) CIV3_FIELD(research_bulbs) CIV3_FIELD(research)
+	CIV3_FIELD(research_turns) CIV3_FIELD(unknown_104) CIV3_FIELD(units_by_strategy) CIV3_FIELD(unknown_148)
+	CIV3_FIELD(unknown_188) CIV3_FIELD(unit_count) CIV3_FIELD(military_unit_count) CIV3_FIELD(city_count)
+	CIV3_FIELD(unknown_198) CIV3_FIELD(landmass_count) CIV3_FIELD(unknown_1a0) CIV3_FIELD(luxury_rate)
+	CIV3_FIELD(science_rate) CIV3_FIELD(tax_rate) CIV3_FIELD(relations) CIV3_FIELD(unknown_b30)
+	CIV3_FIELD(unknown_bb0) CIV3_FIELD(unknown_c30) CIV3_FIELD(unknown_cb0) CIV3_FIELD(at_war)
+	CIV3_FIELD(unknown_d50) CIV3_FIELD(unknown_d70) CIV3_FIELD(unknown_d90) CIV3_FIELD(unknown_db0)
+	CIV3_FIELD(unknown_e30) CIV3_FIELD(contact) CIV3_FIELD(unknown_f30) CIV3_FIELD(unknown_fb0)
+	CIV3_FIELD(unknown_1030) CIV3_FIELD(unknown_10b0) CIV3_FIELD(unknown_10f8) CIV3_FIELD(customisation)
+	CIV3_FIELD(arrays_allocated) CIV3_FIELD(unknown_11b5) CIV3_FIELD(unknown_11b8) CIV3_FIELD(unknown_11c8)
+	CIV3_FIELD(unknown_11e4) CIV3_FIELD(password) CIV3_FIELD(unknown_130c) CIV3_FIELD(unknown_130d)
+	CIV3_FIELD(unknown_1330) CIV3_FIELD(unknown_13b0) CIV3_FIELD(unknown_1430) CIV3_FIELD(unknown_14b0)
+	CIV3_FIELD(unknown_14d0) CIV3_FIELD(unknown_14f0) CIV3_FIELD(unknown_1510) CIV3_FIELD(unknown_1530)
+	CIV3_FIELD(record_version) CIV3_FIELD(unknown_15b4) CIV3_FIELD(unknown_15b8) CIV3_FIELD(unknown_15c8)
+	CIV3_FIELD(unknown_15cc) CIV3_FIELD(unknown_15d0) CIV3_FIELD(unknown_15d4) CIV3_FIELD(unknown_15d8)
+	CIV3_FIELD(building_counts) CIV3_FIELD(unknown_15e0) CIV3_FIELD(unknown_15e4) CIV3_FIELD(unknown_15e8)
+	CIV3_FIELD(unknown_15ec) CIV3_FIELD(unit_type_counts) CIV3_FIELD(unknown_15f4) CIV3_FIELD(unknown_15f8)
+	CIV3_FIELD(unknown_15fc) CIV3_FIELD(unknown_1600) CIV3_FIELD(unknown_1604) CIV3_FIELD(unknown_1608)
+	CIV3_FIELD(unknown_160c) CIV3_FIELD(cities_on_landmass) CIV3_FIELD(unknown_1614) CIV3_FIELD(unknown_1618)
+	CIV3_FIELD(lists) CIV3_FIELD(culture) CIV3_FIELD(espionage) CIV3_FIELD(ring) CIV3_FIELD(lists_1cd0)
+	CIV3_FIELD(lists_1ed0) CIV3_FIELD(hash)
+
+	// The record version the game writes; reading a record before major 0x16
+	// leaves it 0. From version 1 on, the record ends with more dwords.
+	static constexpr int32_t current_record_version = 4;
+	static constexpr uint32_t count = 32;
+
+	// Bits of `contact`.
+	enum Contact : uint32_t {
+		has_contact = 1u << 0, // the AIs negotiate only with players they have it with
+	};
+
+	// The vtable's slots (thiscall), named where their code says what they do.
+	// The base's vtable has the first five and _purecall for the others.
+	enum Slot : uint32_t {
+		scalar_deleting_destructor = 0x00, // (flags)
+		serialize = 0x04,                  // (write, bytes), DataIO's
+		write = 0x08,                      // (bytes) -> the bytes written, or 0
+		read = 0x0c,                       // (bytes) -> the bytes read, or 0
+		record_size = 0x10,                // () -> the record's bytes
+		slot_14 = 0x14,                    // (city)
+		slot_18 = 0x18,                    // (city)
+		best_government = 0x1c,            // () -> the GOVT the AI would pick, of those it has the tech for
+		update_government = 0x20,          // (): picks one through best_government when government_timer is out
+		slot_24 = 0x24,                    // ()
+		slot_28 = 0x28,                    // (): may set mobilized
+		slot_2c = 0x2c,                    // ()
+		slot_30 = 0x30,                    // ()
+		slot_34 = 0x34,                    // () -> a unit
+		slot_38 = 0x38,                    // (a, b, other)
+		slot_3c = 0x3c,                    // ()
+		begin_turn = 0x40,                 // () [guess]
+		slot_44 = 0x44,                    // (a)
+		cities_method_4c = 0x48,           // (): each of its cities' virtual method 0x4c
+		slot_4c = 0x4c,                    // (unit)
+		slot_50 = 0x50,                    // ()
+		tech_value = 0x54,                 // (tech, a, b) -> the AI's value of the tech [guess]
+		choose_research = 0x58,            // (a) -> the tech of the highest tech_value(tech, 1, a) it can research
+		slot_5c = 0x5c,                    // (a, b)
+		run_unit_orders = 0x60,            // (a): its units' standing orders (#63)
+		best_tech_from = 0x64,             // (other) -> the tech of other's it values most and can research
+		slot_68 = 0x68,                    // (a)
+		slot_6c = 0x6c,                    // (a)
+		slot_70 = 0x70,                    // (): goes through `lists`
+		slot_74 = 0x74,                    // (other, a): sets unknown_b30[other] to 0x20
+		slot_78 = 0x78,                    // (other)
+		negotiate_with = 0x7c,             // (other)
+		negotiate_all = 0x80,              // (): negotiate_with each AI in contact
+		attitude_toward = 0x84,            // (other, a) [guess]
+		mood_toward = 0x88,                // (other, a) -> 0 to 4, from attitude_toward and the map's size
+		slot_8c = 0x8c,                    // (a)
+		spend_concession = 0x90,           // (other, amount) -> bool: unknown_c30[other] += amount if it stays above 0
+		slot_94 = 0x94,                    // (10 arguments)
+		relation_score = 0x98,             // (other) -> 8 * the mean of relations' first fields both ways
+		eight = 0x9c,                      // () -> 8
+		slot_a0 = 0xa0,                    // (a)
+		slot_a4 = 0xa4,                    // (tech, other)
+		compare_races = 0xa8,              // (other): compares the RACE records' 0x960
+	};
+	static constexpr uint32_t slot_count = 0xac / 4;
+	static constexpr uint32_t base_slot_count = 0xa4 / 4;
+
+	bool is_at_war_with(uint32_t other) const { return at_war()[other] != 0; }
 };
+
+// The 32 players, constructed in place by a static initialiser.
+inline Array<Player, Player::count> the_players(const rc::Cpu& c) { return {c.mem, globals::players}; }
+inline Player player(const rc::Cpu& c, uint32_t i) { return the_players(c)[i]; }
 
 } // namespace civ3

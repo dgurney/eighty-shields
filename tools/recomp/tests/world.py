@@ -79,12 +79,29 @@ def random_object(rng: random.Random, s: Struct) -> bytearray:
             data[o:o + 4] = (0 if r < 0.1 else 0xFFFFFFFF).to_bytes(4, "little")
     return data
 
-
-# A player (civ3/include/civ3/game/player.h), as far as the states need it:
-# its index and whom it is at war with.
+# A player (civ3/include/civ3/game/player.h), with its DataIO at `io`; the
+# lists are TRIPLE_LIST each, the culture and espionage DataIOs with fields
+# after them.
 PLAYER = Struct("Player", 0x20E4, {
-    "vtable": (0x00, "I", 1), "id": (0x1C, "i", 1), "at_war": (0xD30, "B", 32),
+    "io": (0x0000, "I", 7), "id": (0x001C, "i", 1), "landmass_count": (0x019C, "i", 1),
+    "arrays_allocated": (0x11B4, "B", 1), "record_version": (0x15B0, "i", 1),
+    "building_counts": (0x15DC, "I", 1), "unknown_15e0": (0x15E0, "I", 1), "unknown_15e4": (0x15E4, "I", 1),
+    "unknown_15e8": (0x15E8, "I", 1), "unknown_15ec": (0x15EC, "I", 1), "unit_type_counts": (0x15F0, "I", 1),
+    "unknown_15f4": (0x15F4, "I", 1), "unknown_15f8": (0x15F8, "I", 1), "unknown_15fc": (0x15FC, "I", 1),
+    "unknown_1600": (0x1600, "I", 1), "unknown_1604": (0x1604, "I", 1), "unknown_1608": (0x1608, "I", 1),
+    "unknown_160c": (0x160C, "I", 1), "cities_on_landmass": (0x1610, "I", 1), "unknown_1614": (0x1614, "I", 1),
+    "unknown_1618": (0x1618, "I", 1), "lists": (0x161C, "I", 4 * 32), "culture": (0x181C, "I", 0x2C // 4),
+    "espionage": (0x1848, "I", 2 * 0x3C // 4), "ring_start": (0x18C8, "i", 1), "ring_count": (0x18CC, "i", 1),
+    "ring_items": (0x18D0, "i", 256), "lists_1cd0": (0x1CD0, "I", 4 * 32), "lists_1ed0": (0x1ED0, "I", 4 * 32),
+    "at_war": (0x0D30, "B", 32),
 })
+# The DataIOs of its records after the block: the culture's and the two
+# espionages'.
+PLAYER_RECORDS = (0x181C, 0x1848, 0x1884)
+# A TripleList: vtable, count, head and tail; its nodes, of a vtable, three
+# items, next and prev.
+TRIPLE_LIST, TRIPLE_NODE = 0x10, 0x18
+PLAYER_FOURCC = int.from_bytes(b"LEAD", "little")
 
 # The slots of a world's tiles' vtable whose methods the tests copy from the
 # game (overrides.toml names them, recompiled): the others hold random words,
