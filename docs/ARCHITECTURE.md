@@ -699,7 +699,12 @@ code, called through `civ3::call_indirect`. The process ends in the
 imported `ExitProcess`, which the HLE never returns from
 (`rc::process_exit` ends the host process without unwinding the host's
 stack), so the hand-written code traps after it, as after any call that
-cannot return. `abort`, `raise` and `siglookup` are hand-written too,
+cannot return. The end's functions in `onexit.cpp` and `exit.cpp` are
+`readable`: of their frames they keep what later code reads (`_onexit`'s
+saved esi and the top bytes of its last return address, and of
+`_unlockexit`'s), and they keep in esi, edi and ebx what the original keeps
+there where the functions they call save those registers.
+`abort`, `raise` and `siglookup` are hand-written too,
 though only the C++ runtime's `terminate` reaches them. The tester's
 `overrides` suite keeps stubbing `exit`, `_exit`, `fast_error_exit` and
 `_amsg_exit` for their callers' tests: it builds `civ3/` with weak

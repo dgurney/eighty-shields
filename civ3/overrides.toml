@@ -1842,44 +1842,40 @@ level = "readable"
 steam = 0x006689f0
 gog = 0x0064a1e7
 args = ["function-table", "function-table-end"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_lockexit]
 steam = 0x006689de
 gog = 0x0064a1d5
 globals = { _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_unlockexit]
 steam = 0x006689e7
 gog = 0x0064a1de
 globals = { _locktable = "table:0x30:pointer-or-null" }
-frame = true
-level = "faithful"
+keeps.frame = [[-5, 1]]
+level = "readable"
 
 [__onexitinit]
 steam = 0x00668ca0
 gog = 0x0064a480
-frame = true
-level = "faithful"
+level = "readable"
 
 [_onexit]
 steam = 0x00668c10
 gog = 0x0064a3f0
 args = ["int32"]
 globals = { __onexitend = "onexit", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-frame = true
-level = "faithful"
+keeps.frame = [[-5, 1], [-1, 1]]
+level = "readable"
 
 [atexit]
 steam = 0x00668c8e
 gog = 0x0064a46e
 args = ["int32"]
 globals = { __onexitend = "onexit", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # doexit(code, quick, retcaller).
 [doexit]
@@ -1887,8 +1883,7 @@ steam = 0x00668939
 gog = 0x0064a130
 args = ["int32", "enum:2", "enum:2"]
 globals = { _C_Exit_Done = "enum:2", __onexitend = "onexit", __xp_a = "table:2:callback-or-null:cdecl0", __xt_a = "table:2:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [exit]
 steam = 0x00668917
@@ -1914,16 +1909,14 @@ steam = 0x0066f2bc
 gog = 0x00651180
 globals = { _exitflag = "enum:2", __pioinfo = "stdio-world" }
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_flushall]
 steam = 0x0066acbd
 gog = 0x0064c5ed
 globals = { __pioinfo = "stdio-world" }
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # The runtime errors' numbers: every byte, among them the texts' numbers,
 # _RT_CRNL (0xfc) and _RT_BANNER (0xff).

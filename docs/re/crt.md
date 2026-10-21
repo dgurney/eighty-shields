@@ -974,8 +974,7 @@ with `_exitflag`, jumps to `_fcloseall`, which closes every stream from
 the fourth on and frees those beyond `_iob` with their critical sections.
 Nothing else reaches `_fcloseall`, which the function discovery does not
 take for a function of its own: it is `__endstdio`'s code, hand-written as
-part of it with its own entry's return addresses. The game never sets
-`_exitflag`.
+part of it. The game never sets `_exitflag`.
 
 ### Runtime errors
 

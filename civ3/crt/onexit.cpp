@@ -10,13 +10,14 @@
 // returns from: rc::process_exit ends the host process without unwinding,
 // so the code after it is never reached, here as in the original.
 //
-// Like the rest of the runtime's hand-written functions these keep the
-// original's frames (civ3::push): their saved registers, return addresses
-// (the entry plus the offset after each call), the registers their callees
-// see and what they leave in ecx.
+// Later code reads little of what they leave below the stack
+// (tools/recomp/data/kept.json): bytes of _onexit's saved esi and of the
+// return addresses of its last call and of _unlockexit's. Their
+// callees' frames are where the original's calls leave them, and the
+// functions they call that save registers (the game's, in the tables, and
+// the stdio's and the heap's) see in them what they see in the original.
 
 #include "civ3/override.h"
-#include "civ3/view.h"
 
 CIV3_HAND_WRITTEN(malloc);
 CIV3_HAND_WRITTEN(free);
@@ -47,50 +48,40 @@ constexpr uint32_t f_flag = 0xc, f_in_use = 0x83, iob_entries = 20, stream_lock 
 
 uint32_t rd(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 
+// An import's call from `depth` bytes below the entry esp, through its IAT
+// slot.
+uint32_t call_import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
+	return civ3::call_indirect_at(c, depth, rd(c, slot), args);
+}
+
 // _fcloseall, which the function discovery does not take for a function of
 // its own: its one caller, __endstdio, jumps to it (a tail jump), so it is
 // that one's code. It runs with __endstdio's esp, its return address on
-// top. Its return addresses are its own entry's offsets.
+// top. The original keeps the count of streams closed in ebx, the stream's
+// index in edi and its offset in __piob in esi, which fclose and free save.
 uint32_t fcloseall(rc::Cpu& c) {
-	constexpr uint32_t self = civ3::entries::__endstdio + civ3::off(0x3ca3, 0x3d2f);
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.edi);
+	const uint32_t ebx = c.ebx, esi = c.esi, edi = c.edi;
 	c.ebx = 0;
-	civ3::call(c, civ3__lock, {iob_scan_lock}, self + 0xb);
-	civ3::pop_ecx(c);
-	civ3::push(c, 3);
-	c.edi = civ3::pop(c);
-	if (static_cast<int32_t>(rd(c, civ3::globals::_nstream)) > static_cast<int32_t>(c.edi)) {
-		civ3::push(c, c.esi);
-		do {
-			c.esi = c.edi << 2;
-			c.eax = rd(c, c.esi + rd(c, civ3::globals::__piob));
-			if (c.eax) {
-				if (rc::rd8(c.mem, c.eax + f_flag) & f_in_use) {
-					c.eax = civ3::call(c, civ3_fclose, {c.eax}, self + 0x35);
-					civ3::pop_ecx(c);
-					if (c.eax != 0xFFFFFFFFu) ++c.ebx;
-				}
-				if (static_cast<int32_t>(c.edi) >= static_cast<int32_t>(iob_entries)) {
-					c.eax = rd(c, c.esi + rd(c, civ3::globals::__piob)) + stream_lock;
-					civ3::call_import(c, civ3::imports::DeleteCriticalSection, {c.eax}, self + 0x53);
-					c.eax = rd(c, civ3::globals::__piob);
-					civ3::call(c, civ3_free, {rd(c, c.esi + c.eax)}, self + 0x60);
-					c.eax = rd(c, civ3::globals::__piob);
-					civ3::pop_ecx(c);
-					rc::wr32(c.mem, c.esi + c.eax, 0);
-				}
-			}
-			++c.edi;
-		} while (static_cast<int32_t>(c.edi) < static_cast<int32_t>(rd(c, civ3::globals::_nstream)));
-		c.esi = civ3::pop(c);
+	civ3::call_at(c, 8, civ3__lock, {iob_scan_lock});
+	for (c.edi = 3; static_cast<int32_t>(c.edi) < static_cast<int32_t>(rd(c, civ3::globals::_nstream)); ++c.edi) {
+		c.esi = c.edi << 2;
+		const uint32_t stream = rd(c, c.esi + rd(c, civ3::globals::__piob));
+		if (!stream) continue;
+		if (rc::rd8(c.mem, stream + f_flag) & f_in_use && civ3::call_at(c, 12, civ3_fclose, {stream}) != 0xFFFFFFFFu)
+			++c.ebx;
+		if (static_cast<int32_t>(c.edi) >= static_cast<int32_t>(iob_entries)) {
+			call_import_at(c, 12, civ3::imports::DeleteCriticalSection,
+			                     {rd(c, c.esi + rd(c, civ3::globals::__piob)) + stream_lock});
+			civ3::call_at(c, 12, civ3_free, {rd(c, c.esi + rd(c, civ3::globals::__piob))});
+			rc::wr32(c.mem, c.esi + rd(c, civ3::globals::__piob), 0);
+		}
 	}
-	civ3::call(c, civ3__unlock, {iob_scan_lock}, self + 0x7b);
-	civ3::pop_ecx(c);
-	c.eax = c.ebx;
-	c.edi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	return c.eax;
+	civ3::call_at(c, 8, civ3__unlock, {iob_scan_lock});
+	const uint32_t closed = c.ebx;
+	c.ebx = ebx;
+	c.esi = esi;
+	c.edi = edi;
+	return closed;
 }
 
 } // namespace
@@ -98,99 +89,74 @@ uint32_t fcloseall(rc::Cpu& c) {
 // The C initialisers' and terminators' loop: each entry of a table of
 // function pointers that is not null, in order. The end is read from its
 // argument slot each time. Returns what the last call or entry leaves in eax.
+// The functions are the game's: the original keeps the entry in esi, which
+// they may save.
 CIV3_CDECL(_initterm) {
-	const uint32_t begin_slot = c.esp + 4, end_slot = c.esp + 8;
-	civ3::push(c, c.esi);
-	c.esi = rd(c, begin_slot);
-	while (c.esi < rd(c, end_slot)) {
+	const uint32_t esi = c.esi;
+	for (c.esi = A(0); c.esi < A(1); c.esi += 4) {
 		c.eax = rd(c, c.esi);
-		if (c.eax) civ3::call_indirect(c, c.eax, {}, civ3::entries::_initterm + 0x13);
-		c.esi += 4;
+		if (c.eax) civ3::call_indirect_at(c, 4, c.eax);
 	}
-	c.esi = civ3::pop(c);
+	c.esi = esi;
 	return c.eax;
 }
 
 // Returns what _lock leaves in eax.
-CIV3_CDECL(_lockexit) {
-	const uint32_t r = civ3::call(c, civ3__lock, {exit_lock}, civ3::entries::_lockexit + 7);
-	civ3::pop_ecx(c);
-	return r;
-}
+CIV3_CDECL(_lockexit) { return civ3::call(c, civ3__lock, {exit_lock}); }
 
-CIV3_CDECL(_unlockexit) {
-	const uint32_t r = civ3::call(c, civ3__unlock, {exit_lock}, civ3::entries::_unlockexit + 7);
-	civ3::pop_ecx(c);
-	return r;
-}
+// Later code reads the top byte of the call's return address.
+CIV3_CDECL(_unlockexit) { return civ3::call(c, civ3__unlock, {exit_lock}, civ3::entries::_unlockexit + 7); }
 
 // The atexit table, [__onexitbegin, __onexitend), for the C++ static
 // constructors' destructors: 32 entries in a block of 0x80 bytes, which
 // _onexit grows by 4 entries when it is full.
 CIV3_CDECL(__onexitinit) {
-	constexpr uint32_t self = civ3::entries::__onexitinit;
-	c.eax = civ3::call(c, civ3_malloc, {0x80}, self + 0xa);
-	civ3::pop_ecx(c);
-	rc::wr32(c.mem, civ3::globals::__onexitbegin, c.eax);
-	if (!c.eax) {
-		civ3::call(c, civ3__amsg_exit, {rt_onexit}, self + 0x1b);
-		c.eax = rd(c, civ3::globals::__onexitbegin);
-		civ3::pop_ecx(c);
-	}
-	rc::wr32(c.mem, c.eax, 0);
-	c.eax = rd(c, civ3::globals::__onexitbegin);
-	rc::wr32(c.mem, civ3::globals::__onexitend, c.eax);
-	return c.eax;
+	constexpr uint32_t begin = civ3::globals::__onexitbegin;
+	const uint32_t table = civ3::call(c, civ3_malloc, {0x80});
+	rc::wr32(c.mem, begin, table);
+	if (!table) civ3::call(c, civ3__amsg_exit, {rt_onexit});
+	rc::wr32(c.mem, rd(c, begin), 0);
+	const uint32_t first = rd(c, begin);
+	rc::wr32(c.mem, civ3::globals::__onexitend, first);
+	return first;
 }
 
 // Appends a function to the atexit table, which grows by 4 entries when
 // its block (_msize) has no room for one more. Returns the function, or 0
-// if the table cannot grow.
+// if the table cannot grow. Later code reads the esi the original saves.
 CIV3_CDECL(_onexit) {
-	constexpr uint32_t self = civ3::entries::_onexit;
-	const uint32_t func_slot = c.esp + 4;
 	constexpr uint32_t begin = civ3::globals::__onexitbegin, end = civ3::globals::__onexitend;
-	civ3::push(c, c.esi);
-	civ3::call(c, civ3__lockexit, {}, self + 6);
-	c.eax = civ3::call(c, civ3__msize, {rd(c, begin)}, self + 0x11);
-	c.edx = rd(c, begin);
-	civ3::pop_ecx(c);
-	c.ecx = rd(c, end);
-	c.esi = c.ecx - c.edx + 4;
-	bool stored = true;
-	if (c.eax < c.esi) {
-		civ3::push(c, c.edx);
-		c.eax = civ3::call(c, civ3__msize, {}, self + 0x2f) + 0x10;
-		c.eax = civ3::call(c, civ3_realloc, {rd(c, begin), c.eax}, self + 0x3e);
-		c.esp += 4;
-		if (!c.eax) {
-			c.esi = 0;
-			stored = false;
+	const uint32_t func = A(0);
+	civ3::leave(c, -4, c.esi);
+	civ3::call_at(c, 4, civ3__lockexit);
+	const uint32_t room = civ3::call_at(c, 4, civ3__msize, {rd(c, begin)});
+	const uint32_t first = rd(c, begin);
+	uint32_t last = rd(c, end);
+	uint32_t r = 0;
+	bool full = false;
+	if (room < last - first + 4) {
+		const uint32_t size = civ3::call_at(c, 4, civ3__msize, {first}) + 0x10;
+		// The first _msize's argument stays below realloc's.
+		if (const uint32_t table = civ3::call_at(c, 8, civ3_realloc, {rd(c, begin), size})) {
+			const auto used = static_cast<int32_t>(rd(c, end) - rd(c, begin));
+			rc::wr32(c.mem, begin, table);
+			last = table + static_cast<uint32_t>(used >> 2) * 4;
+			rc::wr32(c.mem, end, last);
 		} else {
-			c.ecx = rd(c, end) - rd(c, begin);
-			rc::wr32(c.mem, begin, c.eax);
-			c.ecx = c.eax + static_cast<uint32_t>(static_cast<int32_t>(c.ecx) >> 2) * 4;
-			rc::wr32(c.mem, end, c.ecx);
+			full = true;
 		}
 	}
-	if (stored) {
-		c.eax = rd(c, func_slot);
-		rc::wr32(c.mem, c.ecx, c.eax);
+	if (!full) {
+		rc::wr32(c.mem, last, func);
 		rc::wr32(c.mem, end, rd(c, end) + 4);
-		c.esi = c.eax;
+		r = func;
 	}
-	civ3::call(c, civ3__unlockexit, {}, self + 0x7a);
-	c.eax = c.esi;
-	c.esi = civ3::pop(c);
-	return c.eax;
+	civ3::call_at(c, 4, civ3__unlockexit, {}, civ3::entries::_onexit + 0x7a);
+	return r;
 }
 
 // 0, or -1 if the table cannot grow (or the function is null).
-CIV3_CDECL(atexit) {
-	const uint32_t r = civ3::call(c, civ3__onexit, {A(0)}, civ3::entries::atexit + 9);
-	civ3::pop_ecx(c);
-	return r ? 0 : 0xFFFFFFFFu;
-}
+CIV3_CDECL(atexit) { return civ3::call(c, civ3__onexit, {A(0)}) ? 0 : 0xFFFFFFFFu; }
 
 // exit's work: unless `quick` (_exit), the atexit table in reverse and the
 // pre-terminators (__xp_a.., the stdio's end), then the terminators
@@ -198,58 +164,44 @@ CIV3_CDECL(atexit) {
 // (only _cexit and _c_exit ask for that, and the game links neither). An
 // exit once the first has reached ExitProcess (another thread's, while the
 // process ends) terminates the process at once. Returns what _unlockexit
-// leaves in eax when it returns.
+// leaves in eax when it returns. The functions in the tables are the game's,
+// which may save the registers the original keeps retcaller in (ebx), 1 in
+// edi and the atexit entry in esi.
 CIV3_CDECL(doexit) {
-	constexpr uint32_t self = civ3::entries::doexit;
-	const uint32_t code_slot = c.esp + 4, quick_slot = c.esp + 8, retcaller_slot = c.esp + 12;
-	civ3::push(c, c.edi);
-	civ3::call(c, civ3__lockexit, {}, self + 6);
-	civ3::push(c, 1);
-	c.edi = civ3::pop(c);
-	if (rd(c, civ3::globals::_C_Exit_Done) == c.edi) {
-		civ3::push(c, rd(c, code_slot));
-		c.eax = civ3::call_import(c, civ3::imports::GetCurrentProcess, {}, self + 0x1b);
-		civ3::push(c, c.eax);
-		// TerminateProcess is stdcall: it pops both.
-		civ3::call_import(c, civ3::imports::TerminateProcess, {}, self + 0x22);
-		c.esp += 8;
+	const uint32_t code = A(0), quick = A(1), retcaller = A(2);
+	civ3::call_at(c, 4, civ3__lockexit);
+	const uint32_t ebx = c.ebx, esi = c.esi, edi = c.edi;
+	c.edi = 1;
+	if (rd(c, civ3::globals::_C_Exit_Done) == 1) {
+		const uint32_t process = call_import_at(c, 8, civ3::imports::GetCurrentProcess);
+		call_import_at(c, 4, civ3::imports::TerminateProcess, {process, code});
 	}
-	const bool quick = rd(c, quick_slot) != 0;
-	civ3::push(c, c.ebx);
-	c.ebx = rd(c, retcaller_slot);
-	rc::wr32(c.mem, civ3::globals::_C_Termination_Done, c.edi);
-	rc::wr8(c.mem, civ3::globals::_exitflag, static_cast<uint8_t>(c.ebx));
+	c.ebx = retcaller;
+	rc::wr32(c.mem, civ3::globals::_C_Termination_Done, 1);
+	rc::wr8(c.mem, civ3::globals::_exitflag, static_cast<uint8_t>(retcaller));
 	if (!quick) {
-		c.eax = rd(c, civ3::globals::__onexitbegin);
-		if (c.eax) {
-			c.ecx = rd(c, civ3::globals::__onexitend);
-			civ3::push(c, c.esi);
-			c.esi = c.ecx - 4;
-			if (c.esi >= c.eax) {
+		if (const uint32_t first = rd(c, civ3::globals::__onexitbegin)) {
+			c.esi = rd(c, civ3::globals::__onexitend) - 4;
+			if (c.esi >= first) {
 				do {
-					c.eax = rd(c, c.esi);
-					if (c.eax) civ3::call_indirect(c, c.eax, {}, self + 0x59);
+					if (const uint32_t f = rd(c, c.esi)) civ3::call_indirect_at(c, 12, f);
 					c.esi -= 4;
 				} while (c.esi >= rd(c, civ3::globals::__onexitbegin));
 			}
-			c.esi = civ3::pop(c);
+			c.esi = esi;
 		}
-		civ3::call(c, civ3__initterm, {civ3::globals::__xp_a, civ3::globals::__xp_z}, self + 0x74);
-		civ3::pop_ecx(c);
+		civ3::call_at(c, 8, civ3__initterm, {civ3::globals::__xp_a, civ3::globals::__xp_z});
 	}
-	civ3::call(c, civ3__initterm, {civ3::globals::__xt_a, civ3::globals::__xt_z}, self + 0x85);
-	civ3::pop_ecx(c);
-	const uint32_t retcaller = c.ebx;
-	c.ebx = civ3::pop(c);
+	civ3::call_at(c, 8, civ3__initterm, {civ3::globals::__xt_a, civ3::globals::__xt_z});
+	c.ebx = ebx;
 	if (retcaller) {
-		const uint32_t r = civ3::call(c, civ3__unlockexit, {}, self + 0x91);
-		c.edi = civ3::pop(c);
+		const uint32_t r = civ3::call_at(c, 4, civ3__unlockexit);
+		c.edi = edi;
 		return r;
 	}
-	civ3::push(c, rd(c, code_slot));
-	rc::wr32(c.mem, civ3::globals::_C_Exit_Done, c.edi);
-	civ3::call_import(c, civ3::imports::ExitProcess, {}, self + 0xa3);
-	rc::trap(c, self + 0xa3, "ExitProcess returned");
+	rc::wr32(c.mem, civ3::globals::_C_Exit_Done, 1);
+	call_import_at(c, 4, civ3::imports::ExitProcess, {code});
+	rc::trap(c, civ3::entries::doexit + 0xa3, "ExitProcess returned");
 }
 
 // The stdio's pre-terminator (in __xp_a..): every stream flushed, and with
@@ -258,14 +210,10 @@ CIV3_CDECL(doexit) {
 // those beyond _iob freed with their locks. Returns what flushing leaves in
 // eax, or the number of streams closed.
 CIV3_CDECL(__endstdio) {
-	civ3::call(c, civ3__flushall, {}, civ3::entries::__endstdio + 5);
+	const uint32_t r = civ3::call(c, civ3__flushall);
 	if (rc::rd8(c.mem, civ3::globals::_exitflag)) return fcloseall(c);
-	return c.eax;
+	return r;
 }
 
 // The number of streams flushed (flsall's FLUSHALL).
-CIV3_CDECL(_flushall) {
-	const uint32_t r = civ3::call(c, civ3_flsall, {1}, civ3::entries::_flushall + 7);
-	civ3::pop_ecx(c);
-	return r;
-}
+CIV3_CDECL(_flushall) { return civ3::call(c, civ3_flsall, {1}); }
