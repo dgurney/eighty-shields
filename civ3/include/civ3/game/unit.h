@@ -7,6 +7,7 @@
 #pragma once
 
 #include "civ3/engine/dataio.h"
+#include "civ3/game/id_list.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -284,49 +285,11 @@ struct Unit : View<Unit, UnitLayout> {
 	uint32_t run_standing_orders(rc::Cpu& c, uint32_t pass) const { return call_virtual(c, standing_orders, {pass}); }
 };
 
-// The unit list, a static object (`Game+0x830` in Steam, `+0x828` in GOG):
-// an array of entries indexed by the units' ids, whose free ones are linked.
-struct UnitListEntryLayout {
-	int32_t next_free;                 // 0x0, the next free entry, -1 for the last or a used one
-	uint32_t item;                     // 0x4, the unit + Unit::item_offset, or 0
-};
-static_assert(offsetof(UnitListEntryLayout, item) == 0x4);
-static_assert(sizeof(UnitListEntryLayout) == 0x8);
+// The unit list, a static object (`Game+0x830` in Steam, `+0x828` in GOG),
+// an IdList of the units by id.
+static_assert(Unit::item_offset == IdList::item_base);
+inline Unit find_unit(const IdList& units, int32_t id) { return {units.mem, units.object(id)}; }
 
-struct UnitListEntry : View<UnitListEntry, UnitListEntryLayout> {
-	using View::View;
-	CIV3_FIELD(next_free) CIV3_FIELD(item)
-};
-
-struct UnitListLayout {
-	uint32_t vtable;                   // 0x00
-	gaddr<UnitListEntry> entries;      // 0x04, `capacity` of them, or null before the first unit
-	int32_t free_head;                 // 0x08, the first free entry, -1 for none
-	int32_t free_count;                // 0x0c
-	int32_t last;                      // 0x10, the highest id in use, -1 for none
-	int32_t capacity;                  // 0x14
-};
-static_assert(offsetof(UnitListLayout, entries) == 0x04);
-static_assert(offsetof(UnitListLayout, free_head) == 0x08);
-static_assert(offsetof(UnitListLayout, free_count) == 0x0c);
-static_assert(offsetof(UnitListLayout, last) == 0x10);
-static_assert(offsetof(UnitListLayout, capacity) == 0x14);
-static_assert(sizeof(UnitListLayout) == 0x18);
-
-struct UnitList : View<UnitList, UnitListLayout> {
-	using View::View;
-	CIV3_FIELD(vtable) CIV3_FIELD(entries) CIV3_FIELD(free_head) CIV3_FIELD(free_count) CIV3_FIELD(last)
-	CIV3_FIELD(capacity)
-
-	// The unit of an id, or a null view, as the game's code finds it: the id
-	// is compared with `last` (signed), not with `capacity`.
-	Unit find(int32_t id) const {
-		if (!entries() || id < 0 || id > last()) return {mem, 0};
-		const uint32_t item = entries()[static_cast<uint32_t>(id)].item();
-		return {mem, item ? item - Unit::item_offset : 0};
-	}
-};
-
-inline UnitList the_units(const rc::Cpu& c) { return {c, globals::units}; }
+inline IdList the_units(const rc::Cpu& c) { return {c, globals::units}; }
 
 } // namespace civ3

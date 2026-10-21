@@ -68,6 +68,27 @@ TILE_IO = TILE.offset("io")
 TILE_BLOCKS = [(0x04, 0x24), (0x28, 0x0C), (0x34, 0x04), (0x58, 0x80)]
 TILE_FOURCC = int.from_bytes(b"TILE", "little")
 
+# A city's id list (civ3/include/civ3/game/id_list.h), and a city
+# (civ3/include/civ3/game/city.h), with its parts as dwords: each starts
+# with its DataIO, whose vtable the record functions call through.
+ID_LIST = Struct("IdList", 0x18, {
+    "vtable": (0x00, "I", 1), "slots": (0x04, "I", 1), "free_head": (0x08, "i", 1), "free_count": (0x0C, "i", 1),
+    "last": (0x10, "i", 1), "capacity": (0x14, "i", 1),
+})
+CITY = Struct("City", 0x544, {
+    "io": (0x000, "I", 7), "list_vtable": (0x01C, "I", 1), "id": (0x020, "i", 1), "sprite_id": (0x0A4, "i", 1),
+    "buildings": (0x0A8, "I", 9), "citizens": (0x0DC, "I", 6), "population": (0x118, "I", 7),
+    "population_size": (0x138, "i", 1), "improvements": (0x274, "I", 17), "founded": (0x2FC, "I", 28),
+    "record_version": (0x370, "i", 1), "timer_count": (0x374, "i", 1), "timers": (0x37C, "I", 1),
+    "timers_last": (0x380, "I", 1), "timers_end": (0x384, "I", 1), "ctpg": (0x388, "I", 12),
+})
+CITY_PARTS = ("population", "buildings", "improvements", "founded", "ctpg")
+CITY_FOURCC = int.from_bytes(b"CITY", "little")
+# The CITY records of the city's own blocks before its parts (city.cpp).
+CITY_HEAD_BLOCKS = [0x88, 0x10, 0x24, 0xA4, 0x94]
+# A citizen's record, and where its index is in it.
+CITIZEN_RECORD, CITIZEN_INDEX = 0x12C, 0x138 - 0x20
+
 
 def random_object(rng: random.Random, s: Struct) -> bytearray:
     """An object of random bytes, with dwords of 0 and -1 now and then, as

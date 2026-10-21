@@ -193,7 +193,7 @@ reads the records in this order:
 | 4 | minor 9 on | the map's world, 0x009e9d60 / 0x009c7560 (map + 0x1f4) | "WRLD" |
 | 5 | always | 32 players at 0x00a75698 / 0x00a52e98, 0x20e4 bytes apart (`docs/re/players.md`, with the record's blocks); a negative `player+0x18c` is added to `Game+0x34` as its absolute value and cleared ("Fixing corrupt saved game") | "LEAD" |
 | 6 | before minor 9 | the map | |
-| 7 | | the units (`Game+0x34` of them, `new 0x404`, `docs/re/units.md`), cities (+0x38, `new 0x544`), colonies (+0x3c), airbases (+0x148), victory locations (+0x14c), radar towers (+0x150) and outposts (+0x154) | UNIT, CITY, CLNY, AIBS, VLOC, RADT, OUTP |
+| 7 | | the units (`Game+0x34` of them, `new 0x404`, `docs/re/units.md`), cities (+0x38, `new 0x544`, `docs/re/cities.md`), colonies (+0x3c), airbases (+0x148), victory locations (+0x14c), radar towers (+0x150) and outposts (+0x154) | UNIT, CITY, CLNY, AIBS, VLOC, RADT, OUTP |
 
 In the benchmark save, "BIC " is at 0x1e with 0x20c bytes, then 0x2089 bytes
 of BIQ data (the scenario's `biq_size`, 8329), and "GAME" at 0x22bb.

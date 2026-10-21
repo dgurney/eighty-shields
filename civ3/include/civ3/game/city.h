@@ -1,0 +1,354 @@
+// The cities (docs/re/cities.md): the city object, its parts that are records
+// of their own, its citizens and the list of the game's cities. Not to be
+// confused with biq::City (civ3/game/scenario.h), a scenario's CITY section
+// record, from which a scenario's cities are made. The constructor and the
+// CITY record's functions are in civ3/game/city.cpp.
+#pragma once
+
+#include "civ3/engine/dataio.h"
+#include "civ3/game/game.h"
+#include "civ3/game/id_list.h"
+#include "civ3/view.h"
+
+namespace civ3 {
+
+// What a city has of each improvement, one per BLDG record ("BINF"): its
+// record is the count, and the array follows it raw.
+struct BuildingEntryLayout {
+	int32_t year;                      // 0x0, the year it was built in (a DATE's year), 0 if not
+	int32_t civ;                       // 0x4, the player who built it, -1 if none
+	int32_t culture;                   // 0x8, culture it has earned [likely]
+};
+static_assert(offsetof(BuildingEntryLayout, civ) == 0x4);
+static_assert(offsetof(BuildingEntryLayout, culture) == 0x8);
+static_assert(sizeof(BuildingEntryLayout) == 0xc);
+
+struct BuildingEntry : View<BuildingEntry, BuildingEntryLayout> {
+	using View::View;
+	CIV3_FIELD(year) CIV3_FIELD(civ) CIV3_FIELD(culture)
+};
+
+struct CityBuildingsLayout {
+	embed<DataIO> io;                  // 0x00, "BINF": a record of `count`, then the entries
+	gaddr<BuildingEntry> entries;      // 0x1c, `count` of them, or null
+	int32_t count;                     // 0x20, the scenario's building count
+};
+static_assert(offsetof(CityBuildingsLayout, entries) == 0x1c);
+static_assert(offsetof(CityBuildingsLayout, count) == 0x20);
+static_assert(sizeof(CityBuildingsLayout) == 0x24);
+
+struct CityBuildings : View<CityBuildings, CityBuildingsLayout> {
+	using View::View;
+	CIV3_FIELD(io) CIV3_FIELD(entries) CIV3_FIELD(count)
+};
+
+// The city's size ("POPD"): its record is both fields; saved games before
+// major 0x0b have them as two bytes.
+struct CityPopulationLayout {
+	embed<DataIO> io;                  // 0x00, "POPD"
+	int32_t unknown_1c;                // 0x1c, 0 to 10 in the benchmark
+	int32_t size;                      // 0x20, the number of citizens
+};
+static_assert(offsetof(CityPopulationLayout, unknown_1c) == 0x1c);
+static_assert(offsetof(CityPopulationLayout, size) == 0x20);
+static_assert(sizeof(CityPopulationLayout) == 0x24);
+
+struct CityPopulation : View<CityPopulation, CityPopulationLayout> {
+	using View::View;
+	CIV3_FIELD(io) CIV3_FIELD(unknown_1c) CIV3_FIELD(size)
+};
+
+// A set of up to 256 bits ("BITM"), one per improvement in a city's: its
+// record is 0x1c to 0x43.
+struct BitmapLayout {
+	embed<DataIO> io;                  // 0x00, "BITM"
+	uint8_t bits[32];                  // 0x1c, bit i in bits[i / 8]
+	int32_t bit_count;                 // 0x3c
+	int32_t byte_count;                // 0x40, (bit_count + 7) / 8
+};
+static_assert(offsetof(BitmapLayout, bits) == 0x1c);
+static_assert(offsetof(BitmapLayout, bit_count) == 0x3c);
+static_assert(offsetof(BitmapLayout, byte_count) == 0x40);
+static_assert(sizeof(BitmapLayout) == 0x44);
+
+struct Bitmap : View<Bitmap, BitmapLayout> {
+	using View::View;
+	CIV3_FIELD(io) CIV3_FIELD(bits) CIV3_FIELD(bit_count) CIV3_FIELD(byte_count)
+};
+
+// A part of the city of its own ("CTPG", two records: 0x1c, and 0x20 to
+// 0x2f). What it is is not known.
+struct CityCtpgLayout {
+	embed<DataIO> io;                  // 0x00, "CTPG"
+	int32_t unknown_1c;                // 0x1c, 1 when set up
+	int32_t unknown_20;                // 0x20, 0 when set up
+	int32_t year;                      // 0x24, a new DATE's year (1 for 0) when set up
+	uint8_t unknown_28;                // 0x28, 0 when set up
+	uint8_t pad0[0x2c - 0x29];
+	int32_t unknown_2c;                // 0x2c, 0 when set up
+};
+static_assert(offsetof(CityCtpgLayout, unknown_1c) == 0x1c);
+static_assert(offsetof(CityCtpgLayout, unknown_20) == 0x20);
+static_assert(offsetof(CityCtpgLayout, year) == 0x24);
+static_assert(offsetof(CityCtpgLayout, unknown_28) == 0x28);
+static_assert(offsetof(CityCtpgLayout, unknown_2c) == 0x2c);
+static_assert(sizeof(CityCtpgLayout) == 0x30);
+
+struct CityCtpg : View<CityCtpg, CityCtpgLayout> {
+	using View::View;
+	CIV3_FIELD(io) CIV3_FIELD(unknown_1c) CIV3_FIELD(unknown_20) CIV3_FIELD(year) CIV3_FIELD(unknown_28)
+	CIV3_FIELD(unknown_2c)
+};
+
+// One of a city's citizens (`new 0x14c`, "CTZN"), in its city's citizens
+// list at `index`. Its record is 0x20 to 0x14b; what is in it is not known
+// beyond what the CITY read's constructor sets.
+struct CitizenLayout {
+	embed<DataIO> io;                  // 0x000, "CTZN"
+	uint32_t list_vtable;              // 0x01c, the list-item base's
+	uint8_t unknown_20[3];             // 0x020, 0 when made
+	uint8_t pad0[0x128 - 0x23];
+	int32_t unknown_128;               // 0x128, 1 when made
+	int32_t unknown_12c;               // 0x12c, 0 when made
+	int32_t unknown_130;               // 0x130, 0 when made
+	int32_t unknown_134;               // 0x134, -1 when made
+	int32_t index;                     // 0x138, its slot in the city's citizens; -1 when made
+	int32_t unknown_13c;               // 0x13c, 0 when made
+	int32_t unknown_140;               // 0x140, 0 when made
+	int32_t unknown_144;               // 0x144, -1 when made
+	int32_t unknown_148;               // 0x148, -1 when made
+};
+static_assert(offsetof(CitizenLayout, list_vtable) == 0x01c);
+static_assert(offsetof(CitizenLayout, unknown_20) == 0x020);
+static_assert(offsetof(CitizenLayout, unknown_128) == 0x128);
+static_assert(offsetof(CitizenLayout, unknown_12c) == 0x12c);
+static_assert(offsetof(CitizenLayout, unknown_130) == 0x130);
+static_assert(offsetof(CitizenLayout, unknown_134) == 0x134);
+static_assert(offsetof(CitizenLayout, index) == 0x138);
+static_assert(offsetof(CitizenLayout, unknown_13c) == 0x13c);
+static_assert(offsetof(CitizenLayout, unknown_140) == 0x140);
+static_assert(offsetof(CitizenLayout, unknown_144) == 0x144);
+static_assert(offsetof(CitizenLayout, unknown_148) == 0x148);
+static_assert(sizeof(CitizenLayout) == 0x14c);
+
+struct Citizen : View<Citizen, CitizenLayout> {
+	using View::View;
+	CIV3_FIELD(io) CIV3_FIELD(list_vtable) CIV3_FIELD(unknown_20) CIV3_FIELD(unknown_128) CIV3_FIELD(unknown_12c)
+	CIV3_FIELD(unknown_130) CIV3_FIELD(unknown_134) CIV3_FIELD(index) CIV3_FIELD(unknown_13c)
+	CIV3_FIELD(unknown_140) CIV3_FIELD(unknown_144) CIV3_FIELD(unknown_148)
+};
+
+// What a city builds, or has queued.
+struct CityOrderLayout {
+	int32_t id;                        // 0x0, an improvement's or a unit type's index
+	int32_t type;                      // 0x4, City::OrderType
+};
+static_assert(sizeof(CityOrderLayout) == 0x8);
+
+struct CityOrder : View<CityOrder, CityOrderLayout> {
+	using View::View;
+	CIV3_FIELD(id) CIV3_FIELD(type)
+};
+
+// A city, the same in both releases (docs/re/cities.md): a class derived from
+// an abstract base, laid out flat. The base holds every field; the derived
+// class gives the base's pure methods (the AI's) and the two vptrs. The
+// constructor writes the parts' vtables and FOURCCs and few fields, the
+// new-city setup (Steam 0x004b5280) the others; the CITY record saves 0x20 to
+// 0x273 but for the parts in it, which are records of their own, and then
+// the parts and 0x36c to 0x3bb.
+struct CityLayout {
+	embed<DataIO> io;                  // 0x000, "CITY": several records
+	uint32_t list_vtable;              // 0x01c, the list-item base's, whose address the city list holds
+	int32_t id;                        // 0x020, its slot in the city list
+	int16_t x;                         // 0x024
+	int16_t y;                         // 0x026
+	uint8_t owner;                     // 0x028, a player
+	uint8_t unknown_29[3];             // 0x029, saved; nothing of the city's writes it
+	int32_t upkeep;                    // 0x02c, the improvements' maintenance, added to as they are
+	uint32_t status;                   // 0x030, flags [guess]
+	uint32_t governor;                 // 0x034, the governor's settings, a bit each [likely]
+	uint32_t unknown_38;               // 0x038
+	uint32_t unknown_3c;               // 0x03c
+	int32_t food;                      // 0x040, stored [likely]
+	int32_t shields;                   // 0x044, stored toward the order
+	int32_t pollution;                 // 0x048, the improvements' [likely]
+	embed<CityOrder> order;            // 0x04c, what it builds
+	int32_t old_founding_year;         // 0x054, the founding date's year in saved games before minor 4 [likely]
+	int32_t unknown_58;                // 0x058
+	int32_t unknown_5c;                // 0x05c, 1 in a new city
+	uint8_t unknown_60[8];             // 0x060
+	uint8_t unknown_68;                // 0x068, 0 in a new city
+	uint8_t unknown_69[3];             // 0x069
+	int32_t unknown_6c;                // 0x06c, 0 in a new city
+	int32_t unknown_70;                // 0x070, 0 in a new city
+	int32_t variants[6];               // 0x074, distinct rand() % 8 in a new city [guess: art]
+	int32_t variants_too[4];           // 0x08c, the first four of `variants`
+	uint32_t resources;                // 0x09c, a bit per GOOD record it has
+	uint8_t unknown_a0;                // 0x0a0, 0 in a new city
+	uint8_t unknown_a1[3];             // 0x0a1
+	int32_t sprite_id;                 // 0x0a4, its sprite's animation [likely]; reading the record sets the sprite up
+	embed<CityBuildings> buildings;    // 0x0a8
+	uint8_t unknown_cc[12];            // 0x0cc
+	int32_t unknown_d8;                // 0x0d8, 0 in a new city
+	embed<IdList> citizens;            // 0x0dc, of Citizen
+	int32_t unknown_f4[9];             // 0x0f4, -1 in a new city
+	embed<CityPopulation> population;  // 0x118
+	int32_t unknown_13c;               // 0x13c [likely: the culture it earns a turn]
+	int32_t culture[32];               // 0x140, per player [likely]
+	int32_t unknown_1c0;               // 0x1c0, 0 in a new city
+	int32_t unknown_1c4;               // 0x1c4, 0 in a new city
+	int32_t tile_yields[3];            // 0x1c8, food, shields and commerce of its tiles [likely]
+	int32_t unknown_1d4;               // 0x1d4, 0 from the constructor
+	int32_t unknown_1d8;               // 0x1d8, -1 in a new city
+	int32_t unknown_1dc;               // 0x1dc, -1 in a new city
+	char name[24];                     // 0x1e0
+	int32_t queue_count;               // 0x1f8, 0 to 9
+	embed<CityOrder> queue[9];         // 0x1fc
+	int32_t yields[12];                // 0x244, what it makes a turn, recomputed; the first is the food it eats
+	embed<Bitmap> improvements;        // 0x274, the improvements it has
+	embed<Bitmap> improvements_too;    // 0x2b8, set with `improvements`; not saved, a copy of it when read
+	embed<Date> founded;               // 0x2fc
+	int32_t unknown_36c;               // 0x36c
+	int32_t record_version;            // 0x370, the CITY record's: City::current_record_version as written
+	int32_t timer_count;               // 0x374, the timers' when written
+	uint8_t timers_allocator;          // 0x378, the vector's (empty) allocator: a byte of the constructor's frame
+	uint8_t pad0[0x37c - 0x379];
+	gaddr<int32_t> timers;             // 0x37c, a std::vector<int32_t>, one per improvement: turns toward its unit
+	gaddr<int32_t> timers_last;        // 0x380, past the last
+	gaddr<int32_t> timers_end;         // 0x384, past the storage
+	embed<CityCtpg> ctpg;              // 0x388
+	int32_t extra_shields;             // 0x3b8, added to `shields` toward an improvement [guess]
+	uint8_t sprite[0x188];             // 0x3bc, its sprite on the map, an object of its own (units have one)
+};
+static_assert(offsetof(CityLayout, list_vtable) == 0x01c);
+static_assert(offsetof(CityLayout, id) == 0x020);
+static_assert(offsetof(CityLayout, x) == 0x024);
+static_assert(offsetof(CityLayout, y) == 0x026);
+static_assert(offsetof(CityLayout, owner) == 0x028);
+static_assert(offsetof(CityLayout, unknown_29) == 0x029);
+static_assert(offsetof(CityLayout, upkeep) == 0x02c);
+static_assert(offsetof(CityLayout, status) == 0x030);
+static_assert(offsetof(CityLayout, governor) == 0x034);
+static_assert(offsetof(CityLayout, unknown_38) == 0x038);
+static_assert(offsetof(CityLayout, unknown_3c) == 0x03c);
+static_assert(offsetof(CityLayout, food) == 0x040);
+static_assert(offsetof(CityLayout, shields) == 0x044);
+static_assert(offsetof(CityLayout, pollution) == 0x048);
+static_assert(offsetof(CityLayout, order) == 0x04c);
+static_assert(offsetof(CityLayout, old_founding_year) == 0x054);
+static_assert(offsetof(CityLayout, unknown_58) == 0x058);
+static_assert(offsetof(CityLayout, unknown_5c) == 0x05c);
+static_assert(offsetof(CityLayout, unknown_60) == 0x060);
+static_assert(offsetof(CityLayout, unknown_68) == 0x068);
+static_assert(offsetof(CityLayout, unknown_69) == 0x069);
+static_assert(offsetof(CityLayout, unknown_6c) == 0x06c);
+static_assert(offsetof(CityLayout, unknown_70) == 0x070);
+static_assert(offsetof(CityLayout, variants) == 0x074);
+static_assert(offsetof(CityLayout, variants_too) == 0x08c);
+static_assert(offsetof(CityLayout, resources) == 0x09c);
+static_assert(offsetof(CityLayout, unknown_a0) == 0x0a0);
+static_assert(offsetof(CityLayout, unknown_a1) == 0x0a1);
+static_assert(offsetof(CityLayout, sprite_id) == 0x0a4);
+static_assert(offsetof(CityLayout, buildings) == 0x0a8);
+static_assert(offsetof(CityLayout, unknown_cc) == 0x0cc);
+static_assert(offsetof(CityLayout, unknown_d8) == 0x0d8);
+static_assert(offsetof(CityLayout, citizens) == 0x0dc);
+static_assert(offsetof(CityLayout, unknown_f4) == 0x0f4);
+static_assert(offsetof(CityLayout, population) == 0x118);
+static_assert(offsetof(CityLayout, unknown_13c) == 0x13c);
+static_assert(offsetof(CityLayout, culture) == 0x140);
+static_assert(offsetof(CityLayout, unknown_1c0) == 0x1c0);
+static_assert(offsetof(CityLayout, unknown_1c4) == 0x1c4);
+static_assert(offsetof(CityLayout, tile_yields) == 0x1c8);
+static_assert(offsetof(CityLayout, unknown_1d4) == 0x1d4);
+static_assert(offsetof(CityLayout, unknown_1d8) == 0x1d8);
+static_assert(offsetof(CityLayout, unknown_1dc) == 0x1dc);
+static_assert(offsetof(CityLayout, name) == 0x1e0);
+static_assert(offsetof(CityLayout, queue_count) == 0x1f8);
+static_assert(offsetof(CityLayout, queue) == 0x1fc);
+static_assert(offsetof(CityLayout, yields) == 0x244);
+static_assert(offsetof(CityLayout, improvements) == 0x274);
+static_assert(offsetof(CityLayout, improvements_too) == 0x2b8);
+static_assert(offsetof(CityLayout, founded) == 0x2fc);
+static_assert(offsetof(CityLayout, unknown_36c) == 0x36c);
+static_assert(offsetof(CityLayout, record_version) == 0x370);
+static_assert(offsetof(CityLayout, timer_count) == 0x374);
+static_assert(offsetof(CityLayout, timers_allocator) == 0x378);
+static_assert(offsetof(CityLayout, timers) == 0x37c);
+static_assert(offsetof(CityLayout, timers_last) == 0x380);
+static_assert(offsetof(CityLayout, timers_end) == 0x384);
+static_assert(offsetof(CityLayout, ctpg) == 0x388);
+static_assert(offsetof(CityLayout, extra_shields) == 0x3b8);
+static_assert(offsetof(CityLayout, sprite) == 0x3bc);
+static_assert(sizeof(CityLayout) == 0x544);
+
+struct City : View<City, CityLayout> {
+	using View::View;
+	CIV3_FIELD(io) CIV3_FIELD(list_vtable) CIV3_FIELD(id) CIV3_FIELD(x) CIV3_FIELD(y) CIV3_FIELD(owner)
+	CIV3_FIELD(unknown_29) CIV3_FIELD(upkeep) CIV3_FIELD(status) CIV3_FIELD(governor) CIV3_FIELD(unknown_38)
+	CIV3_FIELD(unknown_3c) CIV3_FIELD(food) CIV3_FIELD(shields) CIV3_FIELD(pollution) CIV3_FIELD(order)
+	CIV3_FIELD(old_founding_year) CIV3_FIELD(unknown_58) CIV3_FIELD(unknown_5c) CIV3_FIELD(unknown_60)
+	CIV3_FIELD(unknown_68) CIV3_FIELD(unknown_69) CIV3_FIELD(unknown_6c) CIV3_FIELD(unknown_70)
+	CIV3_FIELD(variants) CIV3_FIELD(variants_too) CIV3_FIELD(resources) CIV3_FIELD(unknown_a0)
+	CIV3_FIELD(unknown_a1) CIV3_FIELD(sprite_id) CIV3_FIELD(buildings) CIV3_FIELD(unknown_cc)
+	CIV3_FIELD(unknown_d8) CIV3_FIELD(citizens) CIV3_FIELD(unknown_f4) CIV3_FIELD(population)
+	CIV3_FIELD(unknown_13c) CIV3_FIELD(culture) CIV3_FIELD(unknown_1c0) CIV3_FIELD(unknown_1c4)
+	CIV3_FIELD(tile_yields) CIV3_FIELD(unknown_1d4) CIV3_FIELD(unknown_1d8) CIV3_FIELD(unknown_1dc)
+	CIV3_FIELD(name) CIV3_FIELD(queue_count) CIV3_FIELD(queue) CIV3_FIELD(yields) CIV3_FIELD(improvements)
+	CIV3_FIELD(improvements_too) CIV3_FIELD(founded) CIV3_FIELD(unknown_36c) CIV3_FIELD(record_version)
+	CIV3_FIELD(timer_count) CIV3_FIELD(timers_allocator) CIV3_FIELD(timers) CIV3_FIELD(timers_last)
+	CIV3_FIELD(timers_end) CIV3_FIELD(ctpg) CIV3_FIELD(extra_shields) CIV3_FIELD(sprite)
+
+	// The CITY record's version the game writes. Reads skip the timers before
+	// version 2 (and give one per improvement, 0), set CTPG up before 3 and
+	// clear extra_shields before 4.
+	static constexpr int32_t current_record_version = 4;
+
+	// What `order` and the queue's entries are.
+	enum OrderType : int32_t { nothing = 0, improvement = 1, unit = 2 };
+
+	// The vtable's slots (thiscall). The base's are pure from 0x14 on; the
+	// derived class gives them, mostly the AI's. Arguments are by the `ret`.
+	enum Slot : uint32_t {
+		scalar_deleting_destructor = 0x00, // (flags)
+		serialize = 0x04,                  // (write, bytes): DataIO's
+		write = 0x08,                      // (bytes) -> bytes written, 0 on a failure
+		read = 0x0c,                       // (bytes) -> bytes read, 0 on a failure
+		record_size = 0x10,                // () -> the records' bytes
+		method_14 = 0x14,                  // (): improvements that others replace [guess]
+		method_18 = 0x18,                  // ()
+		best_unit_type = 0x1c,             // () -> a unit type it can build, of a strategy (PRTO 0x8c bit 0), or -1
+		method_20 = 0x20,                  // (a, b)
+		method_24 = 0x24,                  // ()
+		method_28 = 0x28,                  // (a)
+		method_2c = 0x2c,                  // ()
+		method_30 = 0x30,                  // () -> about the tiles around it
+		method_34 = 0x34,                  // ()
+		method_38 = 0x38,                  // (a)
+		method_3c = 0x3c,                  // (a, b, c, d)
+		method_40 = 0x40,                  // (a, b)
+		method_44 = 0x44,                  // (a)
+		supported_units = 0x48,            // () -> the units of its owner whose home it is [likely]
+		method_4c = 0x4c,                  // ()
+		method_50 = 0x50,                  // (): sets its production
+		method_54 = 0x54,                  // ()
+		method_58 = 0x58,                  // (a)
+		method_5c = 0x5c,                  // ()
+		is_metropolis = 0x60,              // () -> bool: population above the scenario's second limit [likely]
+		is_city_or_larger = 0x64,          // () -> bool: above the first [likely]
+		method_68 = 0x68,                  // (a, b, c)
+		method_6c = 0x6c,                  // (a, b)
+	};
+	static constexpr uint32_t slot_count = 0x70 / 4;
+
+	int32_t supported_unit_count(rc::Cpu& c) const { return static_cast<int32_t>(call_virtual(c, supported_units)); }
+	bool metropolis(rc::Cpu& c) const { return call_virtual(c, is_metropolis) != 0; }
+	bool city_or_larger(rc::Cpu& c) const { return call_virtual(c, is_city_or_larger) != 0; }
+};
+
+// The game's cities by id (a static object, not the game's).
+inline IdList the_city_list(const rc::Cpu& c) { return {c, globals::city_list}; }
+inline City city_by_id(const rc::Cpu& c, int32_t id) { return {c, the_city_list(c).object(id)}; }
+
+} // namespace civ3

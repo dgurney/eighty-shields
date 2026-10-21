@@ -1,0 +1,59 @@
+// The game's lists of objects by id (docs/re/cities.md, "The city list"): a
+// growable array of slots, each free (on a list of the free ones) or holding
+// an object. The cities, the units and each city's citizens are kept in one;
+// an object's id is its slot. The objects derive from a base with only a
+// vptr, whose address the slot holds: it is at `item_base` in each of them.
+#pragma once
+
+#include "civ3/view.h"
+
+namespace civ3 {
+
+// A slot: in use with next_free -1, else the next free slot or -1.
+struct IdSlotLayout {
+	int32_t next_free;                 // 0x0
+	uint32_t item;                     // 0x4, the object's list-item base, or 0
+};
+static_assert(offsetof(IdSlotLayout, item) == 0x4);
+static_assert(sizeof(IdSlotLayout) == 0x8);
+
+struct IdSlot : View<IdSlot, IdSlotLayout> {
+	using View::View;
+	CIV3_FIELD(next_free) CIV3_FIELD(item)
+};
+
+// The list, the same in both releases.
+struct IdListLayout {
+	uint32_t vtable;                   // 0x00, one slot: the scalar deleting destructor
+	gaddr<IdSlot> slots;               // 0x04, `capacity` of them, or null
+	int32_t free_head;                 // 0x08, the first free slot below `last`, or -1
+	int32_t free_count;                // 0x0c
+	int32_t last;                      // 0x10, the highest slot in use, or -1
+	int32_t capacity;                  // 0x14
+};
+static_assert(offsetof(IdListLayout, slots) == 0x04);
+static_assert(offsetof(IdListLayout, free_head) == 0x08);
+static_assert(offsetof(IdListLayout, free_count) == 0x0c);
+static_assert(offsetof(IdListLayout, last) == 0x10);
+static_assert(offsetof(IdListLayout, capacity) == 0x14);
+static_assert(sizeof(IdListLayout) == 0x18);
+
+struct IdList : View<IdList, IdListLayout> {
+	using View::View;
+	CIV3_FIELD(vtable) CIV3_FIELD(slots) CIV3_FIELD(free_head) CIV3_FIELD(free_count) CIV3_FIELD(last)
+	CIV3_FIELD(capacity)
+
+	// Where the objects' list-item base is, whose address a slot holds.
+	static constexpr uint32_t item_base = 0x1c;
+
+	// The object with the id, or 0, as the game's lookup does it (Steam
+	// 0x0047d8f0, GOG 0x00437870, and inlined at hundreds of places): none
+	// without slots, below 0, above `last` or in an empty slot.
+	uint32_t object(int32_t id) const {
+		if (!slots().get() || id < 0 || id > last()) return 0;
+		const uint32_t item = slots()[static_cast<uint32_t>(id)].item();
+		return item ? item - item_base : 0;
+	}
+};
+
+} // namespace civ3

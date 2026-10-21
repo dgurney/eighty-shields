@@ -10,7 +10,9 @@
 #include "civ3/engine/files.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
+#include "civ3/game/city.h"
 #include "civ3/game/game.h"
+#include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/save.h"
@@ -439,20 +441,60 @@ void game_views() {
 	CHECK_EQ(Unit::take_turn, 0x54u);
 	CHECK_EQ(Unit::standing_orders, 0x58u);
 	CHECK_EQ(Unit::slot_count, 28u);
-	UnitList units(m, kUnits);
-	units.entries().set(kEntries);
+	IdList units(m, kUnits);
+	units.slots().set(kEntries);
 	units.last() = 4;
 	rc::wr32(m, kEntries + 3 * 8 + 4, kUnit + Unit::item_offset);
-	CHECK(units.find(3) == u);
-	CHECK(!units.find(2));
-	CHECK(!units.find(5));
-	CHECK(!units.find(-1));
-	CHECK_EQ(units.entries()[3].next_free().addr, kEntries + 3 * 8);
+	CHECK(find_unit(units, 3) == u);
+	CHECK(!find_unit(units, 2));
+	CHECK(!find_unit(units, 5));
+	CHECK(!find_unit(units, -1));
+	CHECK_EQ(units.slots()[3].next_free().addr, kEntries + 3 * 8);
+
+	// A city: its fields, its parts by their DataIOs, its citizens' list and
+	// the queue, and the lookup by id through a list's slots.
+	constexpr uint32_t kCity = 0x3a001, kSlots = 0x3c000;
+	City city(m, kCity);
+	city.owner() = 31;
+	city.y() = -2;
+	city.order().type() = City::unit;
+	city.queue()[8].id() = 7;
+	city.population().size() = 12;
+	city.improvements().bits()[10] = 0x80;
+	city.timers().set(0x3d000);
+	city.extra_shields() = 3;
+	city.name().set("Persepolis");
+	CHECK_EQ(rc::rd8(m, kCity + 0x28), 31u);
+	CHECK_EQ(rc::rd16(m, kCity + 0x26), 0xfffeu);
+	CHECK_EQ(rc::rd32(m, kCity + 0x50), 2u);
+	CHECK_EQ(rc::rd32(m, kCity + 0x1fc + 8 * 8), 7u);
+	CHECK_EQ(rc::rd32(m, kCity + 0x138), 12u);
+	CHECK_EQ(rc::rd8(m, kCity + 0x274 + 0x1c + 10), 0x80u);
+	CHECK_EQ(rc::rd32(m, kCity + 0x37c), 0x3d000u);
+	CHECK_EQ(rc::rd32(m, kCity + 0x3b8), 3u);
+	CHECK_EQ(rc::rd8(m, kCity + 0x1e0), static_cast<uint8_t>('P'));
+	CHECK_EQ(city.buildings().io().fourcc().addr, kCity + 0xa8 + 8);
+	CHECK_EQ(city.ctpg().year().addr, kCity + 0x388 + 0x24);
+	CHECK_EQ(city.founded().io().addr, kCity + 0x2fc);
+	CHECK_EQ(city.sprite().addr, kCity + 0x3bc);
+	city.citizens().slots().set(kSlots);
+	city.citizens().last() = 1;
+	city.citizens().slots()[1].item() = kCity + IdList::item_base;
+	CHECK_EQ(city.citizens().object(1), kCity);
+	CHECK_EQ(city.citizens().object(0), 0u);
+	CHECK_EQ(city.citizens().object(2), 0u);
+	CHECK_EQ(city.citizens().object(-1), 0u);
+	CHECK_EQ(rc::rd32(m, kSlots + 8 + 4), kCity + 0x1c);
+	Citizen citizen(m, 0x3e000);
+	citizen.index() = 4;
+	CHECK_EQ(rc::rd32(m, 0x3e000 + 0x138), 4u);
+	CHECK_EQ(City::read, 0x0cu);
+	CHECK_EQ(City::is_metropolis, 0x60u);
+	CHECK_EQ(City::slot_count, 28u);
 
 	rc::Cpu c;
 	c.mem = m;
-	CHECK_EQ(the_players(c)[1].addr, globals::players + 0x20e4);
-	CHECK_EQ(player(c, 31).id().addr, globals::players + 31 * 0x20e4 + 0x1c);
+	CHECK_EQ(the_city_list(c).addr, globals::city_list);
 	CHECK_EQ(the_map(c).addr, globals::map);
 	CHECK_EQ(the_scenario(c).addr, globals::scenario);
 	CHECK_EQ(the_game(c).addr, globals::game);

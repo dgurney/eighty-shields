@@ -451,7 +451,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   record their read reads, made for each save format and with each part
   failing, short or empty in an edge state, units with their escorters'
   ids and UNIT records of every save format's size, of version 2, 1 and
-  others, the C++ runtime's exceptions that own, borrow or lack their
+  others, cities whose parts and citizens have callbacks for their record
+  methods, and their records of every version and format, the citizens in
+  each order and a failure at each record (`cities.py`), the C++ runtime's
+  exceptions that own, borrow or lack their
   message, references to strings and `type_info`s with and without their
   cached name, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
@@ -507,7 +510,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   constructor, which the players' constructor passes the game's list
   constructor (an address the copies do not relocate), the units'
   escorters' reset, a unit's animation's constructor, `set_escortee` and
-  `add_escorter`, which work on other objects, and `exit`, `_exit` and
+  `add_escorter`, which work on other objects, a city's sprite's set-up,
+  which works on the game's animations, the deferred deletion of an object
+  a list held, which works on a list of the game's, and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return, but for the registers other than esp,

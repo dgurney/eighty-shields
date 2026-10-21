@@ -247,6 +247,19 @@ order and register arguments as "<register>=<kind>":
   world.UNIT_RECORD_EDGES, the older formats' sizes, a byte shorter or
   longer, empty, of version 1 and of another FOURCC. It needs one unit,
   whose edge cases it combines with;
+- city: a city (world.CITY, cities.py), the ecx of its record functions:
+  one of random bytes whose parts and citizens share a vtable of callbacks
+  for their record methods (record_write, record_read, thiscall0 for the
+  size), with citizens' lists, timers and sizes of cities.CITY_EDGES among
+  the edge cases;
+- city-records: the address of the records a city's read reads, with room
+  for its write: of the city's blocks, and for its parts and citizens
+  records their callbacks step over (a citizen's gives its index), for the
+  format and version of cities.CITY_RECORD_EDGES (every version, formats
+  before 0x14.0 and 0x18.4, the citizens in each order the list's insertion
+  handles, a failure at each record), whose globals it sets (save_major,
+  save_minor, the scenario's building count, the citizens' list's first
+  capacity). It needs one city, whose edge cases it combines with;
 - the C runtime's file functions' (files.py): fh, fh-in-table, stream,
   stream-or-null, stream-index, path, fopen-mode, find-spec, find-handle
   and filetime from the state's stdio world (world_value), which any of
@@ -318,8 +331,9 @@ what needs the rest of the process: the Win32 functions they import, and
 the game functions of STUBS (the C runtime's allocator, the functions that
 end the process, _msize, the heap's set-up, WinMain, sprintf, the tiles'
 effects' removal, the queries of who holds a tile, which search the
-game's lists, the C++ runtime's vector constructor and what the units'
-functions call on other objects), are stubs that both
+game's lists, the C++ runtime's vector constructor, what the units'
+functions call on other objects, a city's sprite's set-up and the deferred
+deletion of a listed object), are stubs that both
 sides run (hand-written code calls the stub of a function it names). A function of STUBS that is hand-written
 is copied for its own tests, which reach the hand-written function as
 civ3_tested_<name> (civ3/include/civ3/override.h), while the stub takes
@@ -375,7 +389,7 @@ from .. import frame
 from .. import overrides as overrides_toml
 from .. import registers
 from . import templates as T
-from . import dcl, files, flc, formats, heap, pcx, players
+from . import cities, dcl, files, flc, formats, heap, pcx, players
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -718,9 +732,13 @@ PLAYER_PARTS = ("player-buffer", "player-records", "player-count")
 # that they call (write, read, record_size), and the edge units and records.
 UNIT_GUESTS = (("thiscall1", 0x08), ("thiscall1", 0x0C), ("thiscall0", 0x10))
 UNIT_KINDS = {"unit": len(objects.UNIT_EDGES), "unit-record": len(objects.UNIT_RECORD_EDGES)}
-# Kinds whose edge states combine: a map, an arena, a DataIO object, a tile, a
-# player or a unit with what is around it.
-COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS
+# A city's record functions (cities.py): the callbacks of its parts' and
+# citizens' vtable, write, read and size; the edge cities and records.
+CITY_GUESTS = (("record_write", 0x08), ("record_read", 0x0C), ("thiscall0", 0x10))
+CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RECORD_EDGES)}
+# Kinds whose edge states combine: a map, an arena, a DataIO object, a tile,
+# a player, a unit or a city with what is around it.
+COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1094,6 +1112,17 @@ CALLBACKS = {
                      this=True),
     "compare": Guest(2, ("mov eax, dword ptr [esp+4]", "mov edx, dword ptr [esp+8]", "movzx eax, byte ptr [eax]",
                          "movzx edx, byte ptr [edx]", "sub eax, edx", "ret"), game=True, saves=SAVED),
+    # The record methods of a city's parts and citizens (cities.py): a write
+    # that writes nothing and returns up to 0x3c bytes, 0 now and then; a
+    # read that steps over the record at its argument, returning its size
+    # with the header (0 for a size of -8); and a citizen's, which also takes
+    # the citizen's index from the record.
+    "record_write": Guest(1, RESULT + ("and eax, 0x3c", "ret 4"), game=True, saves=SAVED, this=True),
+    "record_read": Guest(1, ("mov eax, dword ptr [esp+4]", "mov eax, dword ptr [eax+4]", "add eax, 8", "ret 4"),
+                         game=True, saves=SAVED, this=True),
+    "citizen_read": Guest(1, ("mov eax, dword ptr [esp+4]", f"mov edx, dword ptr [eax+{8 + objects.CITIZEN_INDEX:#x}]",
+                              f"mov dword ptr [ecx+{0x20 + objects.CITIZEN_INDEX:#x}], edx",
+                              "mov eax, dword ptr [eax+4]", "add eax, 8", "ret 4"), game=True, saves=SAVED, this=True),
 }
 
 
@@ -1186,9 +1215,15 @@ GAME_STUBS = {
     # escortee's change and an escorter's addition, which work on other
     # units. The call log has their objects and arguments.
     "unit_escorters_reset": Guest(0, RESULT + ("ret",), this=True, game=True),
-    "unit_animation_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "animation_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
     "unit_set_escortee": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "unit_add_escorter": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    # A city's sprite's set-up after a read (civ3/game/city.cpp), which
+    # works on the game's animations and draws a random number, and the
+    # deferred deletion of an object a list held, which works on a list of
+    # the game's: the call log has them with their arguments.
+    "city_sprite_setup": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    "deferred_delete": Guest(0, RESULT + ("ret",), this=True, game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1201,8 +1236,9 @@ STUBS = {
               0x0057a150: "city_owner_at", 0x0057a180: "building_owner_at", 0x00579cc0: "combat_occupier_at",
               0x00579ff0: "occupier_at", 0x005b4350: "count_units_at",
               0x00668ccf: "eh_vector_constructor_iterator",
-              0x005c0c70: "unit_escorters_reset", 0x00402720: "unit_animation_construct",
-              0x005c1840: "unit_set_escortee", 0x005c15f0: "unit_add_escorter"},
+              0x005c0c70: "unit_escorters_reset", 0x00402720: "animation_construct",
+              0x005c1840: "unit_set_escortee", 0x005c15f0: "unit_add_escorter",
+              0x004c8090: "city_sprite_setup", 0x005bec70: "deferred_delete"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit",
@@ -1212,8 +1248,9 @@ STUBS = {
             0x0056d770: "city_owner_at", 0x0056d7a0: "building_owner_at", 0x0056d340: "combat_occupier_at",
             0x0056d630: "occupier_at", 0x005a6060: "count_units_at",
             0x0064a4af: "eh_vector_constructor_iterator",
-            0x005b2370: "unit_escorters_reset", 0x00402270: "unit_animation_construct",
-            0x005b2f10: "unit_set_escortee", 0x005b2cd0: "unit_add_escorter"},
+            0x005b2370: "unit_escorters_reset", 0x00402270: "animation_construct",
+            0x005b2f10: "unit_set_escortee", 0x005b2cd0: "unit_add_escorter",
+            0x004c0ac0: "city_sprite_setup", 0x005b0380: "deferred_delete"},
 }
 
 
@@ -1321,6 +1358,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base)
     if base == "unit" and not param:
         return Kind(text, base, UNIT_GUESTS)
+    if base == "city" and not param:
+        return Kind(text, base, CITY_GUESTS)
     if base in ("xcpt-code", *COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object"):
@@ -1459,6 +1498,10 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
         raise ValueError(f"{path}: [{ov.name}] has unit records or units, which need one unit")
     if any(k.base in UNIT_KINDS and isinstance(where, int) for where, k in parsed):
         raise ValueError(f"{path}: [{ov.name}] has a unit or its records in a global")
+    if bases.count("city") > 1 or "city-records" in bases and "city" not in bases:
+        raise ValueError(f"{path}: [{ov.name}] has city records or cities, which need one city")
+    if any(k.base in CITY_KINDS and isinstance(where, int) for where, k in parsed):
+        raise ValueError(f"{path}: [{ov.name}] has a city or its records in a global")
     return parsed
 
 
@@ -2251,6 +2294,16 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 continue
             records = [j2 for j2, (_, k2) in enumerate(args) if k2.base == "unit-record"]
             vals[j], record = unit_object(rng, lay, st, k, guests, picks[j], [picks[j2] for j2 in records])
+            for j2, a in zip(records, record):
+                vals[j2] = a
+        for j, (_, k) in enumerate(args):
+            if k.base != "city":
+                continue
+            records = [j2 for j2, (_, k2) in enumerate(args) if k2.base == "city-records"]
+            vtable = lay.place(4 * len(words := vtable_words(rng, k, guests)), 0)
+            st.write(vtable, b"".join(w.to_bytes(4, "little") for w in words))
+            vals[j], record = cities.city_object(rng, lay, st, vtable, picks[j], [picks[j2] for j2 in records],
+                                                 places)
             for j2, a in zip(records, record):
                 vals[j2] = a
         for j, (_, k) in enumerate(args):

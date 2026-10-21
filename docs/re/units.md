@@ -249,7 +249,7 @@ pops. C3X's names are guides where noted.
 ## The unit list
 
 A static object at 0x00a75680 / 0x00a52e80 (`Game+0x830`, `+0x828`),
-`civ3::UnitList`, with a vtable of one slot (0x00689bd8 / 0x0066cae8, its
+`civ3::IdList` (`civ3/include/civ3/game/id_list.h`, `docs/re/cities.md`), with a vtable of one slot (0x00689bd8 / 0x0066cae8, its
 scalar deleting destructor 0x00543c10 / 0x005395f0; 0x00689bd0 and
 0x00689bd4 are other lists of the same template). Its static initialiser,
 0x00542230 / 0x00537c00, sets it empty and registers its destructor,
@@ -267,7 +267,7 @@ scalar deleting destructor 0x00543c10 / 0x005395f0; 0x00689bd0 and
 1165 ids less 58 free are the 1107 of `Game+0x34`. The code finds a unit by
 id inline, in about 450 places: `entries` not null, `0 <= id <= last`
 (signed; not checked against `capacity`), the item not null, and the unit
-`item - 0x1c` (`UnitList::find`); 0x005c1120 / 0x005b2820 is the one
+`item - 0x1c` (`civ3::find_unit`); 0x005c1120 / 0x005b2820 is the one
 function that does it, for an id at `this+0x1c`. The code goes through the
 units with `for (id = 0; id <= last; id++)` and the same checks. A list
 with no entries gets 100 (0x004d0e40 / 0x0056bc60), and grows by doubling

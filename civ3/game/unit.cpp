@@ -19,7 +19,7 @@ CIV3_HAND_WRITTEN(dataio_size);
 CIV3_RECOMPILED(unit_escorters_reset);
 CIV3_RECOMPILED(unit_set_escortee);
 CIV3_RECOMPILED(unit_add_escorter);
-CIV3_RECOMPILED(unit_animation_construct);
+CIV3_RECOMPILED(animation_construct);
 
 namespace {
 
@@ -114,7 +114,7 @@ CIV3_THISCALL(unit_base_construct, 0) {
 		u.unknown_234() = 0;
 		u.unknown_238() = 0;
 		u.unknown_244() = 0;
-		civ3::method_at(c, depth, civ3_unit_animation_construct, u.animation().addr);
+		civ3::method_at(c, depth, civ3_animation_construct, u.animation().addr);
 		registration.state(made_animation);
 		u.io().vtable() = civ3::globals::unit_base_vtable;
 		u.item_vtable() = civ3::globals::unit_base_item_vtable;
@@ -193,7 +193,7 @@ CIV3_THISCALL(unit_read, 1) {
 	const Unit u(c, c.ecx);
 	const UnitEscorters e = u.escorters();
 	const uint32_t bytes = A(0);
-	const civ3::UnitList units = civ3::the_units(c);
+	const civ3::IdList units = civ3::the_units(c);
 	const Holding ebx(c, &Cpu::ebx, u.addr);
 	// esi counts the escorters, then holds what is read.
 	uint32_t i = 0;
@@ -206,7 +206,7 @@ CIV3_THISCALL(unit_read, 1) {
 		if (i >= size) break;
 		const int32_t id = static_cast<int32_t>(rc::rd32(c.mem, first + 4 * i));
 		if (id != -1)
-			if (const Unit escorter = units.find(id)) {
+			if (const Unit escorter = civ3::find_unit(units, id)) {
 				const Holding esi(c, &Cpu::esi, i);
 				civ3::method_at(c, depth, civ3_unit_set_escortee, escorter.addr, {0xFFFFFFFFu});
 			}
