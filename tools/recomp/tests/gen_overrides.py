@@ -317,6 +317,7 @@ from dataclasses import dataclass
 
 import iced_x86 as ix
 
+from .. import frame
 from .. import overrides as overrides_toml
 from .. import registers
 from . import templates as T
@@ -684,7 +685,7 @@ THREAD_STATES = 3 * THREAD_EDGES
 
 
 # The callee-saved registers, which game code may save in its frame
-# (Guest.saves).
+# (Guest.saves), in the bits of frame.Exposure.
 SAVED = ("ebx", "esi", "edi", "ebp")
 
 
@@ -699,9 +700,10 @@ class Guest:
     callbacks: tuple[str, ...] = ()  # the CALLBACKS whose labels (C_<name>) the body uses
     # Whether each call is recorded.
     recorded: bool = True
-    # For game code, whose frame later code may read, the callee-saved
-    # registers it saves there: the call log also has them and the esp it is
-    # called with, which its frame is below.
+    # Whether it stands for game code, whose frame later code may read: the
+    # call log also has the esp it is called with, which its frame is below,
+    # and the callee-saved registers it saves there, `saves`.
+    game: bool = False
     saves: tuple[str, ...] = ()
 
 
@@ -992,17 +994,17 @@ TEST_IMPORT_STUBS = {
 # comparator (qsort's) that orders elements by their first byte, unsigned,
 # so that sorted, reversed and equal elements behave as with a real one.
 CALLBACKS = {
-    "cdecl0": Guest(0, RESULT + ("ret",), saves=SAVED),
-    "cdecl1": Guest(1, RESULT + ("ret",), saves=SAVED),
-    "cdecl2": Guest(2, RESULT + ("ret",), saves=SAVED),
-    "stdcall0": Guest(0, RESULT + ("ret",), saves=SAVED),
-    "stdcall1": Guest(1, RESULT + ("ret 4",), saves=SAVED),
-    "stdcall3": Guest(3, RESULT + ("ret 12",), saves=SAVED),
-    "stdcall4": Guest(4, RESULT + ("ret 16",), saves=SAVED),
-    "thiscall0": Guest(0, RESULT + ("ret",), saves=SAVED, this=True),
-    "thiscall1": Guest(1, RESULT + ("ret 4",), saves=SAVED, this=True),
+    "cdecl0": Guest(0, RESULT + ("ret",), game=True, saves=SAVED),
+    "cdecl1": Guest(1, RESULT + ("ret",), game=True, saves=SAVED),
+    "cdecl2": Guest(2, RESULT + ("ret",), game=True, saves=SAVED),
+    "stdcall0": Guest(0, RESULT + ("ret",), game=True, saves=SAVED),
+    "stdcall1": Guest(1, RESULT + ("ret 4",), game=True, saves=SAVED),
+    "stdcall3": Guest(3, RESULT + ("ret 12",), game=True, saves=SAVED),
+    "stdcall4": Guest(4, RESULT + ("ret 16",), game=True, saves=SAVED),
+    "thiscall0": Guest(0, RESULT + ("ret",), game=True, saves=SAVED, this=True),
+    "thiscall1": Guest(1, RESULT + ("ret 4",), game=True, saves=SAVED, this=True),
     "compare": Guest(2, ("mov eax, dword ptr [esp+4]", "mov edx, dword ptr [esp+8]", "movzx eax, byte ptr [eax]",
-                         "movzx edx, byte ptr [edx]", "sub eax, edx", "ret"), saves=SAVED),
+                         "movzx edx, byte ptr [edx]", "sub eax, edx", "ret"), game=True, saves=SAVED),
 }
 
 
@@ -1033,44 +1035,34 @@ def alloc(zero: bool) -> tuple[str, ...]:
 # _amsg_exit and the functions that end the process are hand-written too:
 # their own tests copy them (generate).
 GAME_STUBS = {
-    "calloc": Guest(2, ("mov ecx, dword ptr [esp+4]", "imul ecx, dword ptr [esp+8]") + alloc(True) + ("ret",)),
-    "malloc": Guest(1, ("mov ecx, dword ptr [esp+4]",) + alloc(False) + ("ret",)),
+    "calloc": Guest(2, ("mov ecx, dword ptr [esp+4]", "imul ecx, dword ptr [esp+8]") + alloc(True) + ("ret",), game=True),
+    "malloc": Guest(1, ("mov ecx, dword ptr [esp+4]",) + alloc(False) + ("ret",), game=True),
     # HeapFree's result, rather than the eax of the call, which a hand-written
     # caller need not keep.
-    "free": Guest(1, ("mov eax, 1", "ret")),
+    "free": Guest(1, ("mov eax, 1", "ret"), game=True),
     # operator new is _nh_malloc's, which malloc's stub stands for, and
     # operator delete free's.
-    "operator_new": Guest(1, ("mov ecx, dword ptr [esp+4]",) + alloc(False) + ("ret",)),
-    "operator_delete": Guest(1, ("mov eax, 1", "ret")),
+    "operator_new": Guest(1, ("mov ecx, dword ptr [esp+4]",) + alloc(False) + ("ret",), game=True),
+    "operator_delete": Guest(1, ("mov eax, 1", "ret"), game=True),
     # A new block of the size, whose bytes it leaves, or 0: the heap's
     # blocks are not the game's, so there is nothing to copy.
-    "realloc": Guest(2, ("mov ecx, dword ptr [esp+8]",) + alloc(False) + ("ret",)),
+    "realloc": Guest(2, ("mov ecx, dword ptr [esp+8]",) + alloc(False) + ("ret",), game=True),
     "_amsg_exit": Guest(1, ("ret",)),
     # The size of a block, which the heap's blocks do not keep: what the
     # queue gives.
-    "_msize": Guest(1, RESULT + ("ret",)),
+    "_msize": Guest(1, RESULT + ("ret",), game=True),
     # The heap that the allocator stubs stand for.
-    "_heap_init": Guest(1, RESULT + ("ret",)),
+    "_heap_init": Guest(1, RESULT + ("ret",), game=True),
     # These end the process.
     "exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret")),
     "_exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret")),
     "fast_error_exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret")),
     # The game.
-    "WinMain": Guest(4, RESULT + ("ret 16",), saves=SAVED),
+    "WinMain": Guest(4, RESULT + ("ret 16",), game=True, saves=SAVED),
     # The C runtime's sprintf, which DataIO's message formats with: the
     # call log has the buffer, the format and the first argument, whose
     # bytes the tests compare where they are, and it writes nothing.
-    "sprintf": Guest(3, RESULT + ("ret",)),
-}
-# The registers of their callers that the hand-written heap and _output save
-# in bytes later code reads (kept.json), by release: the call log has them
-# (Guest.saves). The heap's are in _heap_alloc's and __sbh_alloc_block's
-# frames and in free's.
-STUB_SAVES = {
-    "steam": {"malloc": ("ebx", "edi"), "operator_new": ("ebx", "edi"), "realloc": ("ebx", "edi"), "free": ("esi",),
-              "operator_delete": ("esi",), "sprintf": ("esi", "edi")},
-    "gog": {"malloc": ("ebx", "edi", "ebp"), "operator_new": ("ebx", "edi", "ebp"), "realloc": ("ebx", "edi", "ebp"),
-            "free": SAVED, "operator_delete": SAVED},
+    "sprintf": Guest(3, RESULT + ("ret",), game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1111,7 +1103,7 @@ def record(tag: int, g: Guest) -> list[str]:
     values = [f"mov eax, {tag:#x}"] + (["mov eax, ecx"] if g.this else [])
     # After the two pushes, the first argument is at esp + 12.
     values += [f"mov eax, dword ptr [esp+{12 + 4 * k}]" for k in range(g.nargs)]
-    if g.saves:
+    if g.game:
         values += ["lea eax, [esp+8]"] + [f"mov eax, {r}" for r in g.saves]
     out = ["push eax", "push edx", f"inc dword ptr [{LOG_COUNT:#x}]"]
     for v in values:
@@ -2939,6 +2931,10 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     # Each frame-less function's kept bytes, and where its frame ends: above
     # the arguments its ret pops is its callers' memory, which they read, a
     # cdecl function's arguments among it (which it may use as variables).
+    # The callee-saved registers that the functions the game stubs stand for
+    # save where later code reads them (frame.Exposure).
+    exposure = frame.Exposure(prog, {va: {o + k for o, n in kept[ov.name]["frame"] for k in range(n)}
+                                     for va, ov in game.items() if not ov.recompiled and ov.name in kept})
     keeps = {va: (4 + overrides_toml.popped(prog.functions[va], noreturn), ranges)
              for va, ranges in overrides_toml.frame_keeps(game, test_only).items()}
     by_name = {ov.name: va for va, ov in game.items() if not ov.recompiled}
@@ -3009,8 +3005,9 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             if (f in stubbed or f in stubs and f in reached) and f not in copies:
                 name = label(EXE, f, "O")
                 tag, g = own[f] if f in own else (stubs[f], GAME_STUBS[stubs[f]])
-                if f not in own and stubs[f] in STUB_SAVES[release]:
-                    g = dataclasses.replace(g, saves=STUB_SAVES[release][stubs[f]])
+                if f not in own and g.game:
+                    g = dataclasses.replace(g, saves=tuple(r for r, bit in zip(SAVED, (1, 2, 4, 8))
+                                                           if exposure.of(f) & bit))
                 copies[f] = guest_snippet(name, g, tag=tag)
                 # Hand-written code calls the stub where the game has the
                 # recompiled function, or the hand-written one, whose own

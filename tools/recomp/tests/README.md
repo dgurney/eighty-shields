@@ -582,11 +582,15 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   arguments, with the number of calls and a hash of all of them. Those
   that stand for game code, whose frames later code reads, also note the
   esp they are called with and the callee-saved registers that code saves
-  in its frame: the callbacks all of ebx, esi, edi and ebp, and the stubs
-  of the hand-written heap and `sprintf` those whose saved copies later
-  code reads (`STUB_SAVES`), and jgl's pixel methods all four, so a caller that calls them at another depth
-  or with other values there fails. The stubs that end the process note
-  their calls too, before they stop the run. The log is
+  there: the callbacks and jgl's pixel methods all of ebx, esi, edi and
+  ebp, and the game functions' stubs those that the function they stand
+  for, or its callees, save while they still hold its caller's values,
+  into the bytes `kept.json` lists for a hand-written function or anywhere
+  in a recompiled one's frame (`frame.Exposure`; calls through pointers,
+  such as the allocator's new handler, are not followed). So a caller
+  that calls them at another depth or with other values there fails. The
+  stubs that end the process note their calls too, before they stop the
+  run. The log is
   memory, so both sides compare it: a callback called with other arguments,
   another `this` or more often, an import called with another handle, or
   an allocation of another size, fails the state. Callbacks, and stubs that

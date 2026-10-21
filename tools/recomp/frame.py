@@ -344,6 +344,104 @@ def arguments_end(prog: Program, fn: Function, depths: StackDepths | None = None
     return end
 
 
+class Exposure:
+    """The callee-saved registers (bits of _SAVED) whose values at a
+    function's entry it may save where later code reads them, as the call
+    log's stubs of it note them (tests/gen_overrides.py): in the bytes of its
+    frame that `kept` lists for a hand-written function (offsets from its
+    entry esp), anywhere in the frame of a recompiled one, which the tester
+    compares whole, or in its callees', where it calls them with the value
+    still there. Calls through pointers are not followed: their code is not
+    known (the allocator's new handler, which runs only when memory runs
+    out), and the tester's callbacks note all of them where the tests reach
+    one. A function whose depths cannot be followed may save any of them."""
+
+    ALL = sum(_SAVED.values())
+
+    def __init__(self, prog: Program, kept: dict[int, set[int]]):
+        self.prog = prog
+        self.kept = kept
+        self.depths = StackDepths(prog)
+        # Per function: what it saves itself, and its direct calls and tail
+        # jumps as (target, the registers that still hold their entry values
+        # there).
+        self._own: dict[int, tuple[int, list[tuple[int, int]]]] = {}
+        self._of: dict[int, int] = {}
+
+    def _scan(self, va: int) -> tuple[int, list[tuple[int, int]]]:
+        if va in self._own:
+            return self._own[va]
+        fn = self.prog.functions[va]
+        kept = self.kept.get(va)
+        single = _states(self.depths, fn)
+        # Without the depths, the slots it saves to are not known: a function
+        # that keeps nothing saves nothing where it is read, any other may.
+        own = 0 if single is not None or kept == set() else self.ALL
+        calls = []
+        # The registers that may still hold their values at the entry, at
+        # each block's start (any path).
+        pristine = {fn.entry: self.ALL}
+        work = [fn.entry]
+        while work:
+            b_va = work.pop()
+            b = fn.blocks.get(b_va)
+            if b is None:
+                continue
+            p = pristine[b_va]
+            st = single.get(b_va) if single is not None else None
+            steps = _run(self.depths, b.insns, st) if st is not None else ((ins, None, None, None, None)
+                                                                             for ins in b.insns)
+            for ins, esp, ebp, nesp, _ in steps:
+                i = ins.i
+                saved = None
+                if ins.mn == "push" and i.op0_kind == OK.REGISTER and i.op0_register in _SAVED and nesp is not None:
+                    saved, at, size = i.op0_register, nesp, 4
+                elif ins.mn == "mov" and i.op0_kind == OK.MEMORY and i.op1_kind == OK.REGISTER and \
+                        i.op1_register in _SAVED:
+                    at = _slot(i, esp, ebp)
+                    saved, size = (i.op1_register, 4) if at is not None else (None, 0)
+                if saved is not None and p & _SAVED[saved] and \
+                        (kept is None or any(o in kept for o in range(at, at + size))):
+                    own |= _SAVED[saved]
+                if i.flow_control == F.CALL and i.op0_kind == OK.NEAR_BRANCH32:
+                    calls.append((i.near_branch_target, p))
+                for u in _INFO.info(i).used_registers():
+                    if u.access in _WRITES and _full(u.register) in _SAVED:
+                        p &= ~_SAVED[_full(u.register)]
+            if b.kind in ("tail", "tailcc") and b.target is not None:
+                calls.append((b.target, p))
+            for s_va in b.succs:
+                if s_va not in pristine or pristine[s_va] | p != pristine[s_va]:
+                    pristine[s_va] = pristine.get(s_va, 0) | p
+                    work.append(s_va)
+        self._own[va] = (own, calls)
+        return self._own[va]
+
+    def of(self, va: int) -> int:
+        """The registers of `va`, computed with those of everything it calls,
+        to a fixed point over recursion."""
+        reached, work = [], [va]
+        while work:
+            f = work.pop()
+            if f in self._of or f in reached or f not in self.prog.functions:
+                continue
+            reached.append(f)
+            work += [t for t, _ in self._scan(f)[1]]
+        for f in reached:
+            self._of[f] = self._scan(f)[0]
+        changed = True
+        while changed:
+            changed = False
+            for f in reached:
+                own, calls = self._scan(f)
+                e = own
+                for t, p in calls:
+                    e |= p & self._of.get(t, 0)
+                if e != self._of[f]:
+                    self._of[f], changed = e, True
+        return self._of[va]
+
+
 def all_candidates(prog: Program) -> tuple[list[Candidate], list[int]]:
     """Every function's candidates, and the functions whose depths cannot be
     followed."""

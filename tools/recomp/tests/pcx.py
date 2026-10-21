@@ -267,8 +267,8 @@ def guests():
         # The delegate's slot 3 (width, height, 1, bits) sizes the jgl
         # surface that the engine's surface holds, as if it made it.
         "delegate_create": (Guest(4, sizing(f"{JGL_SURF:#x}", 16), this=True), 0x0c, VT_DELEGATE),
-        "jgl_pixel8": (Guest(2, pixel(0), this=True, saves=SAVED), 0x14, VT_JGL),
-        "jgl_pixel16": (Guest(2, pixel(1), this=True, saves=SAVED), 0x1c, VT_JGL),
+        "jgl_pixel8": (Guest(2, pixel(0), this=True, game=True, saves=SAVED), 0x14, VT_JGL),
+        "jgl_pixel16": (Guest(2, pixel(1), this=True, game=True, saves=SAVED), 0x1c, VT_JGL),
         "jgl_bits8": (Guest(0, (f"mov eax, dword ptr [ecx+{J_LOCK}]", "ret"), this=True), 0x18, VT_JGL),
         "jgl_bits16": (Guest(0, (f"mov eax, dword ptr [ecx+{J_LOCK}]", "ret"), this=True), 0x20, VT_JGL),
         "jgl_unlock": (Guest(1, unlock, this=True), 0x24, VT_JGL),
