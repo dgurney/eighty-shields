@@ -86,3 +86,69 @@ an override would be the same body under a second name.
 The golden master's benchmark is a single-player game, state 0
 throughout; the `overrides` suite gives the global every state, and values
 outside 0 to 6, in every test (`tools/recomp/tests/README.md`).
+
+## LAN games and GameSpy
+
+LAN games are DirectPlay 8's alone, in both releases. The layer's setup
+(Steam 0x0047e9e0, GOG 0x0047b560), which the multiplayer menu runs for
+every kind of multiplayer game, ends by calling 0x004a0100 / 0x0049a6e0 with
+(0, 0), which clears the list of found hosts and calls
+`IDirectPlay8Peer::EnumHosts` (vtable +0x64): without a host address it
+enumerates the device's network, a broadcast on the LAN with TCP/IP; with
+one (through 0x0049ffe0) it asks that host. The message handler's
+`DPN_MSGID_ENUM_HOSTS_RESPONSE` case (Steam 0x004a1220) adds each answer to
+the list (Steam 0x009d216c, GOG 0x009afa1c), keyed by the application
+description's `guidInstance`. Joining and hosting are `Connect` and `Host`
+(above).
+
+The GameSpy SDK, statically linked into both releases, is dropped (#87,
+`civ3/libs/gamespy.cpp`, `docs/ARCHITECTURE.md`, "Dropped libraries"): its
+servers are gone, and LAN play doesn't need it. Its code
+(`tools/recomp/data/areas.toml`) is one run in Steam's exe, 0x00659b40 to
+0x00667230 (353 functions), and seven runs between the game's objects in
+GOG's (639 functions). It calls nothing outside itself but the C runtime and
+its imports: all of WSOCK32, which nothing else uses, and in GOG's
+`RegCreateKeyExA` and `RegSetValueExA`. Game code enters it at 13 functions
+in Steam and 39 in GOG, of which these are reached:
+
+- **Steam: query reporting**, for external server browsers such as GameSpy
+  Arcade. The staging screen's setup (0x0049c140, through 0x0049c970 from
+  the multiplayer menu 0x0055a5e0) calls `qr_init` (0x0065a600) and the menu
+  `qr_shutdown` (0x0065a9f0) after it; two staging handlers (0x0049e2a0,
+  0x0049e820) call `qr_send_statechanged` (0x0065a9b0). On Windows `qr_init`
+  succeeds wherever a UDP socket binds on a port from 26900: the master
+  server's name lookup (0x0065aa60) ignores failure. Nothing calls
+  `qr_think`, so the exe never answers a query. The peer object
+  (0x0093197c) is never created, so the rest (peer, chat, pinger) is never
+  reached.
+- **GOG: the lobby's connect**, on every entry to the lobby (0x0047f3e0)
+  while its flag +0x141810 is 0 (which the Esc handler clears), for
+  Internet and LAN games alike: 0x0047ede0 calls `peerInitialize`
+  (0x00622390), which only allocates, and `peerSetTitle` (0x00622630), which
+  needs no network either; then the "connecting" popup (0x0053a490) calls
+  `peerConnect` (0x00622450), which fails at the name lookup of
+  `peerchat.gamespy.com` and reports it on the next `peerThink` (0x00622970)
+  that the popup's tick (0x0053a790) calls, to the callback 0x0053a4f0. The
+  lobby then shows `GAMESPY_WIN_FAILED` ("No Multiplayer support
+  present..."), calls `peerShutdown` (0x00622840), sets `Location` (lobby
+  +0x130fac) to 0 and lists the LAN's games. The staging screen calls
+  `qr_init` (0x00626aa0), `qr_think` (0x00626d40) every frame, `ptTrackUsage`
+  (0x00626270) and, from the menu, `qr_shutdown` (0x00626ec0), as Steam's
+  does; under the HLE staging is never reached, as DirectPlay is missing.
+
+The hand-written entries do what those do on Windows today, without the
+network: `qr_init` succeeds with a record of 0 that the other query
+functions ignore, and the lobby's connect fails on the popup's first tick.
+The other entries are reached only through a peer that is connected, and
+trap. On Windows `peerSetTitle`'s pinger (`piPingInit`, 0x006388e0) binds
+UDP port 13139 and then calls `srand(GetTickCount())` (0x006389de), which
+restarts the C runtime's `rand`; under the HLE `socket` fails and it
+doesn't. The replacement leaves it out: the game seeds `rand` from the clock
+at start-up already, and nothing needs a second seed (`docs/re/rand.md`).
+
+Under the HLE Winsock fails (`hle/src/services.cpp`), which only the build
+without hand-written code (`-DCIV3_OVERRIDES=OFF`) still calls, with the
+SDK's registry key (`docs/re/gog.md` 3.1). Its lobby makes about 3,800
+allocations of the SDK's and frees them, and reads the clock, so the state
+hashes and the virtual clock of that build differ from the other's after
+a visit to the lobby, but not the game.

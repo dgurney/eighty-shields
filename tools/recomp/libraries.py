@@ -1,13 +1,14 @@
 """The statically linked libraries of Civ3Conquests.exe (data/areas.toml):
-the code their entries reach, which the progress report counts apart
-(report.py), and the libraries that are dropped rather than rewritten,
-which the recompiler leaves out (docs/ARCHITECTURE.md, "Dropped
-libraries").
+the code their entries reach, or the runs of code areas.toml gives them,
+which the progress report counts apart (report.py), and the libraries
+that are dropped rather than rewritten, which the recompiler leaves out
+(docs/ARCHITECTURE.md, "Dropped libraries").
 
-A library is dropped once overrides.toml has each of its entries with
-`dropped = true`. Its other functions are then unreachable, unless code
-outside it calls them past its entries or takes their addresses, which
-dropped() refuses.
+A library is dropped once each of its entries is either in overrides.toml
+with `dropped = true` or one that areas.toml says nothing reaches
+(`unreachable`), which keeps only a body that traps. Its other functions
+are then unreachable, unless code outside it calls them past its entries
+or takes their addresses, which dropped() refuses.
 """
 
 from __future__ import annotations
@@ -33,6 +34,16 @@ class Library:
     entries: list[int]
     # Functions of it that code outside it calls, which are not entries.
     leaks: dict[int, set[int]]
+    # The entries that nothing reaches (`unreachable`), among `entries`.
+    unreachable: set[int]
+
+
+@dataclass
+class Dropped:
+    """What the recompiler leaves out of the dropped libraries: functions
+    it emits nothing for, and unreachable entries it emits a trap for."""
+    gone: set[int]
+    traps: set[int]
 
 
 def load_areas() -> dict:
@@ -69,16 +80,24 @@ def libraries(prog: Program, table: dict, release: str, entries: dict[str, int])
         for t in edges(prog, fn):
             callers.setdefault(t, set()).add(va)
     for name, spec in table.get("libraries", {}).items():
-        unknown = [n for n in spec.get("entries", ()) if n not in entries]
-        if unknown:
-            raise RecompileError(f"{AREAS}: library {name} has entries {', '.join(unknown)}, which "
-                                 f"civ3/overrides.toml does not name")
-        roots = [entries[n] for n in spec.get("entries", ())] + list(spec.get(release, ()))
+        unreachable = set(spec.get("unreachable", {}).get(release, ()))
+        # An entry the release lacks, as a function it inlined, has no
+        # address in it.
+        roots = [entries[n] for n in spec.get("entries", ()) if n in entries] + list(spec.get(release, ())) + \
+            sorted(unreachable)
         missing = [r for r in roots if r not in prog.functions]
         if missing:
             raise RecompileError(f"{AREAS}: library {name} has entries {', '.join(f'{r:08x}' for r in missing)}, "
                                  f"which are not functions of the {release} release")
         lib, work = set(), list(roots)
+        if code := spec.get("code", {}).get(release):
+            # Its runs of code, entries and all: what nothing reaches among
+            # them is the library's too.
+            lib = {va for va in prog.functions if any(a <= va < b for a, b in code)}
+            if outside := [r for r in roots if r not in lib]:
+                raise RecompileError(f"{AREAS}: library {name} has entries {', '.join(f'{r:08x}' for r in outside)} "
+                                     f"outside its code")
+            work = []
         while work:
             va = work.pop()
             if va in lib or va not in prog.functions or crt[0] <= va < crt[1] or thunk(prog, prog.functions[va]):
@@ -89,19 +108,19 @@ def libraries(prog: Program, table: dict, release: str, entries: dict[str, int])
             # The callbacks it passes on.
             work += taken(fn)
         leaks = {va: outside for va in lib - set(roots) if (outside := callers.get(va, set()) - lib)}
-        out.append(Library(name, spec["title"], spec.get("issue"), lib, roots, leaks))
+        out.append(Library(name, spec["title"], spec.get("issue"), lib, roots, leaks, unreachable))
     return out
 
 
-def dropped(prog: Program, table: dict, release: str, overrides: dict) -> set[int]:
-    """The functions of the dropped libraries in this release, which the
-    recompiler leaves out: those of each library whose entries overrides.toml
-    all has with `dropped = true`, but for the entries, which are
-    hand-written. An override with `dropped = true` must be an entry of a
-    library that an issue drops, and code outside the library must reach
-    only its entries."""
+def dropped(prog: Program, table: dict, release: str, overrides: dict) -> Dropped:
+    """What the recompiler leaves out of the dropped libraries in this
+    release: each library whose entries overrides.toml all has with
+    `dropped = true`, but for those nothing reaches, which trap. The other
+    functions of it get nothing. An override with `dropped = true` must be
+    an entry of a library that an issue drops, and code outside the library
+    must reach only its entries."""
     if not overrides:
-        return set()
+        return Dropped(set(), set())
     by_name = {ov.name: va for va, ov in overrides.items()}
     libs = libraries(prog, table, release, by_name)
     entry_of = {va: lib for lib in libs if lib.issue is not None for va in lib.entries}
@@ -109,9 +128,13 @@ def dropped(prog: Program, table: dict, release: str, overrides: dict) -> set[in
         if ov.dropped and va not in entry_of:
             raise RecompileError(f"[{ov.name}] has dropped = true, but it is the entry of no library that "
                                  f"{AREAS} has an issue drop")
-    out = set()
+        if va in entry_of and va in entry_of[va].unreachable:
+            raise RecompileError(f"[{ov.name}] is hand-written, but {AREAS} has library {entry_of[va].name}'s "
+                                 f"{va:08x} as an entry nothing reaches")
+    out = Dropped(set(), set())
     for lib in libs:
-        if lib.issue is None or not all(va in overrides and overrides[va].dropped for va in lib.entries):
+        if lib.issue is None or not all(va in lib.unreachable or va in overrides and overrides[va].dropped
+                                        for va in lib.entries):
             continue
         if lib.leaks:
             va, outside = min(lib.leaks.items())
@@ -122,7 +145,8 @@ def dropped(prog: Program, table: dict, release: str, overrides: dict) -> set[in
             if va not in lib.functions and (refs := inner.intersection(taken(fn))):
                 raise RecompileError(f"library {lib.name} cannot be dropped: {va:08x}, outside it, takes the "
                                      f"address of its {min(refs):08x}, which is not an entry")
-        out |= inner
+        out.gone |= inner - lib.unreachable
+        out.traps |= lib.unreachable
     return out
 
 

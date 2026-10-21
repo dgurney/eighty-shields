@@ -3294,6 +3294,70 @@ gog = 0x0062ce00
 dropped = true
 level = "readable"
 
+# The GameSpy SDK's entries that game code reaches (civ3/libs/gamespy.cpp),
+# which is dropped. Steam's linker left out peerInitialize, qr_think and
+# ptTrackUsage, which nothing in its game code calls.
+[gamespy_qr_init]
+steam = 0x0065a600
+gog = 0x00626aa0
+dropped = true
+level = "readable"
+
+[gamespy_qr_think]
+gog = 0x00626d40
+dropped = true
+level = "readable"
+
+[gamespy_qr_send_statechanged]
+steam = 0x0065a9b0
+gog = 0x00626e80
+dropped = true
+level = "readable"
+
+[gamespy_qr_shutdown]
+steam = 0x0065a9f0
+gog = 0x00626ec0
+dropped = true
+level = "readable"
+
+[gamespy_pt_track_usage]
+gog = 0x00626270
+dropped = true
+level = "readable"
+
+[gamespy_peer_initialize]
+gog = 0x00622390
+dropped = true
+level = "readable"
+
+[gamespy_peer_set_title]
+gog = 0x00622630
+dropped = true
+level = "readable"
+
+[gamespy_peer_connect]
+gog = 0x00622450
+dropped = true
+level = "readable"
+
+[gamespy_peer_think]
+steam = 0x00659e20
+gog = 0x00622970
+dropped = true
+level = "readable"
+
+[gamespy_peer_is_connected]
+steam = 0x00659bf0
+gog = 0x00622620
+dropped = true
+level = "readable"
+
+[gamespy_peer_shutdown]
+steam = 0x00659cf0
+gog = 0x00622840
+dropped = true
+level = "readable"
+
 # PKWARE's Data Compression Library (civ3/dcl/dcl.cpp, docs/re/dcl.md): its
 # CRC-32, which the game's callbacks run, and implode and explode, which call
 # the game's callbacks and keep their state in a work buffer of the caller's.

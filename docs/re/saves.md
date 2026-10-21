@@ -303,6 +303,12 @@ it. In both sessions every differing byte is in one of four places
 | RPLE (0x0a) | 0x08 and 0x09, and in a few 0x07 | 353 of 7910 / 162 of 3417 | two bytes that change by a fixed step from one differing record to the next (GOG adds 0x3e0, Steam mostly subtracts 0x330) **[guess: the low half of an address]** |
 | DATE (0x54) | 0x01 to 0x3f, in pieces | the GAME's (`Game+0x370`) | addresses in each release's image (Steam 0x00683b18, GOG 0x00666ac0) and of the guest's stacks or heaps **[likely: a date copied from a stack temporary with fields nothing set]** |
 
+A GOG session that visits the multiplayer lobby before a new game adds two
+more: in the TILE records `unknown_21` and the padding at 0xce
+(`docs/re/map.md`), which nothing sets, hold what the GameSpy SDK's
+allocations left in the heap in the build that still runs it
+(`docs/re/multiplayer.md`, "LAN games and GameSpy").
+
 So a hand-written function that leaves the heap or the stack otherwise than
 the original can change a save without changing the game: a difference
 confined to these places is that, one elsewhere is the game's state. Other

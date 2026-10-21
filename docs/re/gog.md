@@ -104,6 +104,8 @@ are relative (`..\Sounds\...`).
 
 GOG's GameSpy code (00637580) keeps a generated key in `HKCU\Software\GameSpy\GameSpy 3D
 Registration\Crypt` with `RegCreateKeyExA`/`RegSetValueExA`. The HLE refuses to create keys.
+The SDK is dropped (`docs/re/multiplayer.md`, "LAN games and GameSpy"), so only the build
+without hand-written code still asks.
 
 ### 3.2 jgl.dll (2004)
 
@@ -154,8 +156,8 @@ interfaces are NULL (`hle/src/services.cpp`; the alternative `docs/re/exe-os.md`
 describes). The game then starts without the "Steam must be running" message (which the HLE
 used to suppress by its text) and never uses Steam. Choosing Internet play shows each
 release's own message and falls back to local games: "Failed to connect to Steam..." in
-Steam's, "No Multiplayer support present..." in GOG's (GameSpy's `connect` fails, as all of
-Winsock does in the HLE).
+Steam's, "No Multiplayer support present..." in GOG's (GameSpy's connect fails, as it does on
+Windows now that GameSpy's servers are gone; the SDK is dropped, `docs/re/multiplayer.md`).
 
 ### 3.5 Other
 

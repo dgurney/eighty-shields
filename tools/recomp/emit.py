@@ -166,12 +166,14 @@ def analyze_returns(prog: Program, warnings: list[str]):
 
 def emit_module(prog: Program, prefix: str, out_dir: str, overrides: dict[int, Override] | None = None,
                 insns_per_file: int = 12000, audit: bool = False, coverage: bool = False,
-                dropped: set[int] = frozenset(), unhashed: list[tuple[int, int]] = ()) -> dict:
+                dropped: set[int] = frozenset(), traps: set[int] = frozenset(),
+                unhashed: list[tuple[int, int]] = ()) -> dict:
     """Overridden functions (overrides.py) get a declaration and a dispatch
     entry, but no body: the hand-written code defines them. The recompiled
     functions that overrides.py names keep theirs, under that name. The
     functions of `dropped` (the dropped libraries', libraries.py) get
-    nothing, and `unhashed` ([address, size]) are the ranges the module
+    nothing, those of `traps` (their entries that nothing reaches) a body
+    that traps, and `unhashed` ([address, size]) are the ranges the module
     descriptor lists for the state hash to leave out. `audit` adds the stack
     audit's hooks, and `coverage` a counter of each function's calls
     (rc/coverage.h)."""
@@ -221,6 +223,10 @@ def emit_module(prog: Program, prefix: str, out_dir: str, overrides: dict[int, O
 
     for fn in funcs:
         if fn.entry in hand_written:
+            continue
+        if fn.entry in traps:
+            cur.append(f"void {mod.fname(fn.entry)}(rc::Cpu& c) {{\n    rc::trap(c, 0x{fn.entry:08x}u, "
+                       f"\"an entry of a dropped library that nothing should reach\");\n}}\n")
             continue
         fl = lifters[fn.entry]
         code = fl.lift()

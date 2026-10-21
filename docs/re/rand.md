@@ -35,9 +35,13 @@ the other `_getptd` callers use other fields.
 Seeding:
 - Startup: Steam 0x00578b39, GOG 0x0056c1fa, `srand(timeGetTime())`, just
   after the game generator's state gets another `timeGetTime()` (below).
-- GOG only: 0x006389de, in the GameSpy initialisation (0x006388e0),
-  `srand(GetTickCount())`. It restarts the sequence of the thread that runs
-  it, presumably the main one **[guess]**.
+- GOG only: 0x006389de, in the GameSpy SDK's `piPingInit` (0x006388e0),
+  which `peerSetTitle` calls when the lobby connects to GameSpy,
+  `srand(GetTickCount())`, once its pinger has bound a UDP port. It
+  restarts the sequence of the thread that runs it, presumably the main one
+  **[guess]**. Under the HLE `socket` fails and the pinger returns before
+  it. The SDK is dropped, without this second seed, which nothing needs
+  (`docs/re/multiplayer.md`, "LAN games and GameSpy").
 
 Nothing calls `rand` indirectly: its address is in no data and no
 instruction but the 70 direct `call`s. They are in 39 functions in each

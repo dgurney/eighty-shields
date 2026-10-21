@@ -60,11 +60,11 @@ def main(argv=None) -> int:
         # writes is left out of the state hash, with overrides or without.
         exe = os.path.basename(args.input).lower() == "civ3conquests.exe"
         areas = libraries.load_areas() if exe else {}
-        dropped = libraries.dropped(prog, areas, release, ovr) if exe else set()
+        dropped = libraries.dropped(prog, areas, release, ovr) if exe else libraries.Dropped(set(), set())
         unhashed = libraries.unhashed(areas, release) if exe else []
         t1 = time.time()
         stats = emit_module(prog, args.prefix, args.out, ovr, audit=args.stack_audit, coverage=args.coverage,
-                            dropped=dropped, unhashed=unhashed)
+                            dropped=dropped.gone, traps=dropped.traps, unhashed=unhashed)
         if args.overrides:
             # The named globals and imports that hand-written code uses.
             names = overrides.names(args.overrides, release, img)

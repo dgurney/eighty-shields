@@ -662,7 +662,9 @@ buffer of 0x200 bytes.
 | `_getenv_lk` | 0x00673841 | 0x006556c1 |
 | `clock`, `time`, `_strlwr` | none | 0x0064ce5f, 0x0064ced7, 0x0064d0c1 |
 
-`clock`, `time` and `_strlwr` are GOG's only: its GameSpy code calls them.
+`clock`, `time` and `_strlwr` are GOG's only: its GameSpy code calls them, and
+`strtok` in both releases. The SDK is dropped (`docs/re/multiplayer.md`), so
+only the build without hand-written code still calls them.
 `_tzset_lk` calls `atol`, and `_getenv_lk` calls
 `_mbsnbicoll`, which compares with the locale's CompareString, and
 `__wtomb_environ` when there is only the wide environment (below). The time zone's

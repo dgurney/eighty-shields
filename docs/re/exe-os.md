@@ -277,7 +277,7 @@ re-applies ClipCursor), +0x30 `FUN_006548b0` (**timer message 0x401**), +0x34
 | @0049f521 | Sleep(100) during multiplayer shutdown |
 | @00650c19, @00650cbc | Sleep(0) after SetProcessAffinityMask (HT detection) |
 | @00654d6a | Sleep(0) in dead network-layer teardown |
-| @0065cc95 | GameSpy `msleep` |
+| @0065cc95 | GameSpy `msleep` (dropped, #87) |
 
 - `GetLocalTime`: date-based easter eggs only. `FUN_005a63a0`/`FUN_005a6810` swap unit
   art on Jan 8 ("The King"), Mar 17 (Leprechaun), Oct 31 (Zombie) and Dec 25 (Santa).
@@ -735,10 +735,14 @@ The only BinkBuffer fields the exe reads are +0x04 (Height), +0x10 (SurfaceType)
 - **CoCreateGuid**: `FUN_00475e20`, `FUN_0059f1d0`, `FUN_0059f710` (unique ids for
   multiplayer and saves). Map it to random bytes.
 - **WSOCK32** (by ordinal: 115 WSAStartup, 23 socket, 2 bind, 20 sendto, 17 recvfrom,
-  18 select, 52 gethostbyname, ...), code at 00659cc0..0065ebb0. This is the **GameSpy SDK**
-  (`master.gamespy.com`, `\heartbeat\%d\gamename\%s`, query-reporting with secret key
-  "h4D8Wc" on UDP port 26900, `qr_init` = `FUN_0065a600`, called from `FUN_0049c140`)
-  plus an "IPLogfile.txt". Internet/LAN game hosting only. Stub it, or use real BSD sockets.
+  18 select, 52 gethostbyname, ...; GOG's adds `connect`, `ioctlsocket` and `setsockopt`),
+  used only by the **GameSpy SDK**, code at 00659b40..00667230 (`master.gamespy.com`,
+  `\heartbeat\%d\gamename\%s`, query-reporting with secret key "h4D8Wc" on UDP port
+  26900, `qr_init` = `FUN_0065a600`, called from `FUN_0049c140`). The SDK is **dropped**
+  (#87): LAN games are DirectPlay's, and what each release does with GameSpy is in
+  `docs/re/multiplayer.md`, "LAN games and GameSpy". The HLE's Winsock, where every call
+  fails, stays for the build without hand-written code. "IPLogfile.txt" (0x0047aea0) is
+  game code, not GameSpy's.
 
 ### 8.3 Shell, comdlg, clipboard, process, IFC23
 

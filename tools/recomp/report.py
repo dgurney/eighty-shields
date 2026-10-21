@@ -184,9 +184,10 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
         return "game or engine"
 
     size = {va: sum(ins.len for b in fn.blocks.values() for ins in b.insns) for va, fn in prog.functions.items()}
-    # The dropped libraries' functions but their entries are not recompiled.
+    # The dropped libraries' functions but their hand-written entries are not recompiled.
     gone = dropped(prog, table, release, ovr)
-    kept = {va for va, fn in prog.functions.items() if not thunk(prog, fn) and va not in gone}
+    kept = {va for va, fn in prog.functions.items()
+            if not thunk(prog, fn) and va not in gone.gone and va not in gone.traps}
     third_party = {name: "third party" for name in table.get("libraries", {})}
     totals: dict[str, dict[str, list[int]]] = {}
     apart: dict[str, dict[str, list[int]]] = {}
@@ -278,7 +279,7 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
         "release": release,
         "areas": {a: totals[a] for a in ORDER if a in totals},
         "apart": [{"name": lib.name, "title": lib.title, "issue": lib.issue,
-                   "dropped": all(e in hand for e in lib.entries), "columns": apart.get(lib.name, {}),
+                   "dropped": all(e in hand or e in lib.unreachable for e in lib.entries), "columns": apart.get(lib.name, {}),
                    "entries": lib.entries} for lib in libs if lib.issue is not None],
         "leaks": {lib.name: {va: sorted(c) for va, c in sorted(lib.leaks.items())} for lib in libs if lib.leaks},
         "frontier": frontier,

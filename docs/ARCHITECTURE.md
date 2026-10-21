@@ -770,16 +770,21 @@ it (Steam's 0x0065006C, GOG's 0x00620069), none of which anything calls.
 Statically linked third-party code that the game doesn't need is dropped rather than
 rewritten (`docs/ROADMAP.md`, goal 1): Intel's CPU-info library (#86) and the GameSpy
 SDK (#87). `tools/recomp/data/areas.toml` lists each with its issue and its entries,
-and `civ3/libs/` hand-writes each entry as what the original does on Windows today,
-without the library's work: the CPU-info library's entry returns what the original
+and its code where that is not just what the entries reach (GameSpy's has code that
+nothing reaches, and GOG's is in runs between the game's objects). `civ3/libs/`
+hand-writes each entry that game code reaches as what the original does on Windows
+today, without the library's work, and the entries that only a test that never
+passes reaches (GameSpy's behind a peer that never connects) are `unreachable` in
+`areas.toml`, for which the recompiler emits a body that traps: the CPU-info library's entry returns what the original
 returns, and keeps only its two calls of `Sleep(0)`, as each advances the
 deterministic mode's virtual clock, which saved games' play time is read from
-(`docs/re/exe-os.md`, section 11). An entry has `dropped = true` in
-`overrides.toml`, and the recompiler (`tools/recomp/libraries.py`):
+(`docs/re/exe-os.md`, section 11); GameSpy's entries fail to connect as the
+original does without GameSpy's servers (`docs/re/multiplayer.md`). An entry has
+`dropped = true` in `overrides.toml`, and the recompiler (`tools/recomp/libraries.py`):
 
-- leaves out the library's other functions once each of its entries has it: what the
-  entries reach by calls, tail jumps and the code addresses they take, short of the C
-  runtime. It refuses a library that code outside it calls past its entries, or whose
+- leaves out the library's other functions once each of its entries has it or is
+  `unreachable`: what the entries reach by calls, tail jumps and the code addresses
+  they take, short of the C runtime, or its code. It refuses a library that code outside it calls past its entries, or whose
   functions' addresses that code takes;
 - writes the library's `output` in `areas.toml`, what its original code writes that
   the game doesn't need, to the module's descriptor (`rc::ModuleDesc::unhashed`),
@@ -791,8 +796,8 @@ deterministic mode's virtual clock, which saved games' play time is read from
 
 The tester doesn't call such an entry, as it doesn't do the original's work; the
 golden master's saved games check it, as the roadmap says of online-service code. The
-recompiler and runtime keep what the library's code needs (`cpuid`, `rdtsc`, its SSE
-forms), as the build without hand-written code still runs it.
+recompiler, runtime and HLE keep what the libraries' code needs (`cpuid`, `rdtsc`,
+SSE forms, Winsock), as the build without hand-written code still runs it.
 
 ### Exceptions
 
@@ -1125,11 +1130,11 @@ both. The areas (`tools/recomp/data/areas.toml`):
 
 Intel's CPU-info library and the GameSpy SDK are dropped rather than rewritten (#86,
 #87, "Dropped libraries"): the report lists them apart, out of the totals, and as
-dropped once their entries are all hand-written. A library is what its entries reach by calls, tail jumps
-and the code addresses it takes, and the report counts the functions of it that code
+dropped once their entries are all hand-written or unreachable. A library is what its
+entries reach by calls, tail jumps and the code addresses it takes, or the code
+`areas.toml` gives it, and the report counts the functions of it that code
 outside it calls past them: entries that `areas.toml` lacks, or library code that
-they reach only through tables of functions. Both releases' GameSpy has them; GOG's
-entries there are only its start-up, and #87 finds the rest. With `--coverage` and the counts of a coverage build's
+they reach only through tables of functions. With `--coverage` and the counts of a coverage build's
 sessions ("Testing aids"), it also says what the golden master's sessions run. The report lists, for each function still at `faithful`,
 the frame bytes and parts of ecx and edx that `kept.json` says later code reads, which
 a `readable` version would have to write too, and counts those that keep nothing and

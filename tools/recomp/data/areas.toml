@@ -6,7 +6,7 @@
 # interleaved, then the statically linked libraries, the C runtime, the
 # import thunks and last the compiler's exception-handling funclets
 # (.text$x). Only the C runtime and the funclets are runs of code of their
-# own; a library is the code its entries reach.
+# own; a library is the code its entries reach, or runs of code given.
 #
 #   [crt]        the C runtime's code, [start, end): from operator delete,
 #                after the import thunks of the last library before it, to
@@ -18,11 +18,15 @@
 #                by the names civ3/overrides.toml gives them (`entries`) or
 #                by address in each release (`steam`, `gog`). It is the
 #                functions they reach by calls, tail jumps and the code
-#                addresses its code takes, short of the C runtime. `issue`
+#                addresses its code takes, short of the C runtime, or
+#                with `code`, the functions in its runs [start, end) in each
+#                release, those that nothing reaches among them. `issue`
 #                is the issue that drops it: the report lists it apart, and
 #                as dropped once its entries are all hand-written. Once
 #                civ3/overrides.toml has each entry with `dropped = true`,
-#                the recompiler leaves its other functions out
+#                but those that nothing reaches (`unreachable`, by address
+#                in each release), which get a body that traps, the
+#                recompiler leaves its other functions out
 #                (tools/recomp/libraries.py). `output` is what its original
 #                code writes that the game doesn't need, as [address, size]
 #                in each release: the golden master's state hash takes it
@@ -54,13 +58,22 @@ entries = ["cpu_info"]
 output.steam = [[0x00b651b8, 0x98], [0x00ce6318, 0x8518], [0x00cf1dc0, 4]]
 output.gog = [[0x00b42998, 0x98], [0x00cc3fd8, 0x8518], [0x00ccf768, 4]]
 
-# The GameSpy SDK: Steam's query reporting, from the functions of its code
-# (0x00659cc0 to 0x0065ebb0) that game code calls, qr_init (0x0065a600)
-# among them; GOG's start-up and its registry key, which reach only part of
-# GOG's SDK: #87 finds the other entries.
+# The GameSpy SDK (docs/re/multiplayer.md): its code, its entries that
+# game code reaches, by name, and those that it reaches only behind a test
+# that never passes (a peer object that Steam never creates and GOG never
+# connects), which trap. Steam's is one run of code; GOG's was compiled
+# with the game's objects, in seven runs between them.
 [libraries.gamespy]
 title = "GameSpy SDK"
 issue = 87
-steam = [0x00659cf0, 0x00659e20, 0x00659e50, 0x00659e70, 0x00659f00, 0x00659f80, 0x00659fd0, 0x0065a040,
-         0x0065a600, 0x0065a9b0, 0x0065a9f0]
-gog = [0x00637580, 0x006388e0]
+entries = ["gamespy_qr_init", "gamespy_qr_think", "gamespy_qr_send_statechanged", "gamespy_qr_shutdown",
+           "gamespy_pt_track_usage", "gamespy_peer_initialize", "gamespy_peer_set_title", "gamespy_peer_connect",
+           "gamespy_peer_think", "gamespy_peer_is_connected", "gamespy_peer_shutdown"]
+code.steam = [[0x00659b40, 0x00667230]]
+code.gog = [[0x00622390, 0x00623700], [0x00625fc0, 0x00626830], [0x00626aa0, 0x00628af0], [0x00634420, 0x0063a5a0],
+            [0x0063acb0, 0x00641f60], [0x00642710, 0x00648510], [0x006486d0, 0x006488e0]]
+unreachable.steam = [0x00659bb0, 0x00659e50, 0x00659e70, 0x00659f00, 0x00659f80, 0x00659fd0, 0x0065a040]
+unreachable.gog = [0x006225e0, 0x006229a0, 0x006229c0, 0x006229e0, 0x00622a70, 0x00622d50, 0x00622d80, 0x00622ee0,
+                   0x00622f40, 0x00622fb0, 0x00623030, 0x00623080, 0x006231a0, 0x00623210, 0x00623240, 0x00623250,
+                   0x00623320, 0x00623370, 0x006233b0, 0x00623480, 0x006234d0, 0x00623540, 0x00623620, 0x00625fc0,
+                   0x006266a0, 0x006266d0, 0x00626760, 0x006285e0]

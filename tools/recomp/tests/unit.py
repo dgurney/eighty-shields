@@ -17,7 +17,7 @@ from ..emit import emit_module
 from ..overrides import Names, Override, header as names_header, load as load_overrides, names as load_names
 from ..pe import Image, Import, Section
 from .. import registers
-from ..libraries import dropped, libraries, unhashed
+from ..libraries import Dropped, dropped, libraries, unhashed
 from ..report import folders
 from ..stack import StackDepths
 
@@ -882,11 +882,21 @@ class Report(unittest.TestCase):
         self.assertEqual((got.functions, got.leaks), ({lib, inner, callback, leaked}, {leaked: {TEXT}}))
         with self.assertRaisesRegex(RecompileError, "library x has entries 00404123, which are not functions"):
             libraries(prog, areas | {"libraries": {"x": {"title": "X", "steam": [lib + 0x23]}}}, "steam", {})
-        with self.assertRaisesRegex(RecompileError, "library x has entries lib, which civ3/overrides.toml does"):
-            libraries(prog, areas | {"libraries": {"x": {"title": "X", "entries": ["lib"]}}}, "steam", {})
+
+    def test_folders(self):
+        with tempfile.TemporaryDirectory() as src:
+            os.makedirs(os.path.join(src, "crt"))
+            with open(os.path.join(src, "crt", "a.cpp"), "w") as f:
+                f.write("CIV3_HAND_WRITTEN(_getptd);\nCIV3_CDECL(strlen) {\n}\nCIV3_THISCALL(f, 1) {\n}\n")
+            self.assertEqual(folders(src), {"strlen": "C runtime", "f": "C runtime"})
+            os.makedirs(os.path.join(src, "ui"))
+            with open(os.path.join(src, "ui", "b.cpp"), "w") as f:
+                f.write("CIV3_ESP(g) {\n}\n")
+            with self.assertRaisesRegex(RecompileError, "g is in civ3/ui, which has no area"):
+                folders(src)
 
 
-class Dropped(unittest.TestCase):
+class DroppedLibraries(unittest.TestCase):
     """The libraries that are dropped rather than rewritten (libraries.py)."""
 
     LIB, INNER, CRT = TEXT + 0x100, TEXT + 0x120, TEXT + 0x200
@@ -909,10 +919,10 @@ class Dropped(unittest.TestCase):
 
     def test_dropped(self):
         prog = self.program()
-        self.assertEqual(dropped(prog, self.areas(), "steam", self.entry()), {self.INNER})
+        self.assertEqual(dropped(prog, self.areas(), "steam", self.entry()), Dropped({self.INNER}, set()))
         # Not until every entry has dropped = true, and not without overrides.
-        self.assertEqual(dropped(prog, self.areas(), "steam", self.entry(False)), set())
-        self.assertEqual(dropped(prog, self.areas(), "steam", {}), set())
+        self.assertEqual(dropped(prog, self.areas(), "steam", self.entry(False)), Dropped(set(), set()))
+        self.assertEqual(dropped(prog, self.areas(), "steam", {}), Dropped(set(), set()))
         with tempfile.TemporaryDirectory() as out:
             emit_module(prog, "ut", out, self.entry(), dropped={self.INNER})
             code = ""
@@ -938,24 +948,41 @@ class Dropped(unittest.TestCase):
             dropped(prog, self.areas(), "steam",
                     self.entry() | {self.CRT: Override("crt", self.CRT, (), "eax", level="readable", dropped=True)})
 
+    def test_code(self):
+        # A library given by its code is all of it, what nothing reaches
+        # too, and an entry that nothing reaches keeps a body that traps.
+        dead = TEXT + 0x180
+        prog = Program(image({TEXT: call(TEXT, self.LIB) + call(TEXT + 5, self.INNER) + b"\xc3",
+                              self.LIB: call(self.LIB, self.CRT) + b"\xc3", self.INNER: b"\xc3",
+                              dead: call(dead, self.LIB) + b"\xc3", self.CRT: b"\xc3"}),
+                       metadata(functions=[{"entry": f"{dead:x}"}]))
+        prog.discover()
+        areas = self.areas()
+        areas["libraries"]["x"] |= {"code": {"steam": [[self.LIB, self.CRT]]}, "unreachable": {"steam": [self.INNER]}}
+        self.assertEqual(dropped(prog, areas, "steam", self.entry()), Dropped({dead}, {self.INNER}))
+        with tempfile.TemporaryDirectory() as out:
+            emit_module(prog, "ut", out, self.entry(), dropped={dead}, traps={self.INNER})
+            code = ""
+            for n in sorted(os.listdir(out)):
+                if "_part_" in n:
+                    with open(os.path.join(out, n)) as f:
+                        code += f.read()
+        self.assertIn(f"rc::trap(c, 0x{self.INNER:08x}u, \"an entry of a dropped library", code)
+        self.assertNotIn(f"ut_{dead:08x}", code)
+        with self.assertRaisesRegex(RecompileError, r"\[lib\] is hand-written, but .* as an entry nothing reaches"):
+            areas["libraries"]["x"]["unreachable"]["steam"].append(self.LIB)
+            dropped(prog, areas, "steam", self.entry())
+        areas["libraries"]["x"]["unreachable"]["steam"] = [self.INNER]
+        areas["libraries"]["x"]["code"]["steam"] = [[self.INNER, self.CRT]]
+        with self.assertRaisesRegex(RecompileError, f"library x has entries {self.LIB:08x} outside its code"):
+            dropped(prog, areas, "steam", self.entry())
+
     def test_unhashed(self):
         self.assertEqual(unhashed(self.areas([[0x500010, 4], [0x500000, 8]]), "steam"),
                          [(0x500000, 8), (0x500010, 4)])
         self.assertEqual(unhashed(self.areas(), "gog"), [])
         with self.assertRaisesRegex(RecompileError, r"library x has output \[5242880\], not"):
             unhashed(self.areas([[0x500000]]), "steam")
-
-    def test_folders(self):
-        with tempfile.TemporaryDirectory() as src:
-            os.makedirs(os.path.join(src, "crt"))
-            with open(os.path.join(src, "crt", "a.cpp"), "w") as f:
-                f.write("CIV3_HAND_WRITTEN(_getptd);\nCIV3_CDECL(strlen) {\n}\nCIV3_THISCALL(f, 1) {\n}\n")
-            self.assertEqual(folders(src), {"strlen": "C runtime", "f": "C runtime"})
-            os.makedirs(os.path.join(src, "ui"))
-            with open(os.path.join(src, "ui", "b.cpp"), "w") as f:
-                f.write("CIV3_ESP(g) {\n}\n")
-            with self.assertRaisesRegex(RecompileError, "g is in civ3/ui, which has no area"):
-                folders(src)
 
 
 class TesterOverrides(unittest.TestCase):
