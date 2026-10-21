@@ -348,6 +348,9 @@ CIV3_CDECL(rename) { return win32_result(c, civ3::call_import(c, civ3::imports::
 // ENOMEM or EINVAL (anything else). The WIN32_FIND_DATAA stays where the
 // original's frame has it.
 CIV3_CDECL(_findfirst) {
+	// Steam's calloc, which errno's first use reaches, saves the frame
+	// pointer where later code reads it.
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const uint32_t data = c.esp - 4 - find_data_size;
 	const uint32_t handle = civ3::import_at(c, 0x14c, civ3::imports::FindFirstFileA, {A(0), data});
 	// The callees save edi, which holds the search's handle.
@@ -361,6 +364,9 @@ CIV3_CDECL(_findfirst) {
 // (ENOENT once there are no more). The WIN32_FIND_DATAA stays where the
 // original's frame has it.
 CIV3_CDECL(_findnext) {
+	// Steam's calloc, which errno's first use reaches, saves the frame
+	// pointer where later code reads it.
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const uint32_t data = c.esp - 4 - find_data_size;
 	if (!civ3::import_at(c, 0x148, civ3::imports::FindNextFileA, {A(0), data}))
 		return find_error(c, 0x148, civ3::import_at(c, 0x148, civ3::imports::GetLastError, {}));
