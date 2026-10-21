@@ -327,10 +327,10 @@ PRTO and TERR sections' readers, at `readable`. They call the vector's
 methods, which stay recompiled, as the original does. GOOD's section stays
 in the recompiled loader, and the writers are recompiled. The tester stubs
 the C runtime's array iterators, which call the copies of the constructors
-and destructors that the code passes by their game entries,
-`default_landmark` and the error message (`tools/recomp/tests/README.md`):
-the copies cannot reach the table of indexes in `default_landmark`'s code.
-So `default_landmark`'s own tests compare only indexes above 12.
+and destructors that the code passes by their game entries, and the error
+message (`tools/recomp/tests/README.md`); the copies of `default_landmark`
+hold its switch's table of indexes, so that its tests and those of TERR's
+reader run it.
 
 ## BLDG, TECH, GOVT, RACE and CTZN
 

@@ -7,21 +7,23 @@ docs/re/bic.md, "The other sections").
 
 Kinds (README.md, "overrides"):
 
-- section-object:<record>: a record of RECORDS (or the GAME or RULE object) of
+- section-object:<record>: a record of OBJECTS (or the GAME or RULE object) of
   random bytes, its arrays allocated (a small one, an empty one or none)
   with their counts, or a count without one;
 - section-scenario: the scenario object as far as the RULE object (SCENARIO),
   of random bytes but the counts and arrays of the sections here, from none
   to a few records, the arrays of the map's sections with their count
   before them (new[] of objects with a destructor), and a version that is
-  among the edge cases at each version the readers compare;
+  among the edge cases at each version the readers compare, or has a minor
+  or major that is negative as a signed dword;
 - section-file:<record>[:section]: a stream of the stdio world reading from
   the start of a file of one record of the reader's format, or with
   `section` a section (tag, count and records): every field of the format,
   the record's length shorter at each field, longer, empty, and the file
-  ending before it, and counts of arrays and sections at their edges;
+  ending before it, and counts of arrays and sections at their edges (a
+  section's records each ending where its length says, but for the last);
 - section-version: a float version, as the loader passes the GAME reader:
-  those on each side of 11.19, and others;
+  those on each side of 11.19, a NaN, and others;
 - section-count: a count of records for a resize function: mostly a few, and
   among the edge cases those the loader expects or allocates, negative ones
   and one too many to allocate;
@@ -72,10 +74,13 @@ COUNT_EDGES = [0, 1, 3, 101, M32, 0x40000001]
 # few bytes into it.
 LENGTH_EDGES = ["full", 1, 0x10, "empty", 3, "eof"]
 # The counts of a section's records, by its expected count: that, none,
-# one, one more and negative.
-SECTION_COUNT_EDGES = ["expected", 0, 1, "more", M32]
+# one, one more, too many (more than the array that TFRM's reader makes,
+# which it only shows an error for, apart from its fix-up's 10) and
+# negative.
+SECTION_COUNT_EDGES = ["expected", 0, 1, "more", "too-many", M32]
 EXPECTED = {"difficulty": 8, "espionage": 9, "worker_job": 10, "world_size": 5, "leader": 3, "unit": 3,
             "experience": 4, "era": 4, "culture": 6, "rules": 1}
+TOO_MANY = {"worker_job": 14}
 
 # The scenario object's fields that the code here uses (scenario.h).
 SCENARIO = world.Struct("Scenario", 0x3E30, {
@@ -104,11 +109,16 @@ SECTIONS = {
     "world_size": ("world_size_count", "world_sizes", 0x54, False),
 }
 # The versions the edge states give the scenario: on each side of every
-# version the readers compare (major, minor), and the current.
+# version the readers compare (major, minor), the current, and those whose
+# minor is negative as a signed dword or major is, which the readers' `fild
+# qword` and `fiadd` take as unsigned and signed.
 VERSIONS = [(12, 8), (2, 5), (2, 6), (2, 7), (2, 8), (2, 9), (2, 10), (3, 5), (3, 6), (3, 99), (4, 0), (11, 6),
-            (11, 7), (11, 14), (11, 15), (11, 18), (11, 19), (11, 20), (12, 4), (12, 5), (12, 7), (0, 0)]
-# The float versions of section-version: each side of 11.19 and others.
-FLOAT_VERSIONS = [12.08, 11.19, 11.190001, 11.189999, 12.8, 2.0, 0.0, -1.0]
+            (11, 7), (11, 14), (11, 15), (11, 18), (11, 19), (11, 20), (12, 4), (12, 5), (12, 7), (0, 0),
+            (2, 0x80000000), (11, 0xFFFFFFF0), (M32, 50)]
+# The float versions of section-version: each side of 11.19, a NaN, which
+# the releases test apart, and others. The GAME reader's edge states reach
+# each of the first five with each record and cut of section-file:game.
+FLOAT_VERSIONS = [12.08, 11.19, 11.190001, 11.189999, float("nan"), 12.8, 2.0, 0.0, -1.0]
 LABELS = 0x314  # the labels' table, as far as TFRM's reader indexes it
 
 # The counts of section-count: few, those the loader expects or allocates,
@@ -239,68 +249,23 @@ def record_file(rng: random.Random, name: str, edge: int | None, small: bool = F
 
 
 def section_file(rng: random.Random, name: str, edge: int | None) -> bytes:
-    """A section: its tag, a count of SECTION_COUNT_EDGES and its records."""
+    """A section: its tag, a count of SECTION_COUNT_EDGES and as many
+    records. Each but the last ends where its length says, so that the next
+    one starts there: a record cut short or extended is one of a shorter or
+    longer length, rather than bytes that its next would start inside."""
     e = edge % len(SECTION_COUNT_EDGES) if edge is not None else 0 if rng.random() < 0.6 else \
         rng.randrange(len(SECTION_COUNT_EDGES))
     expected = EXPECTED[name]
     v = SECTION_COUNT_EDGES[e]
-    n = expected if v == "expected" else expected + 1 if v == "more" else v
+    n = expected if v == "expected" else expected + 1 if v == "more" else \
+        TOO_MANY.get(name, expected + 2) if v == "too-many" else v
     out = TAGS[name] + (n & M32).to_bytes(4, "little")
-    for i in range(min(n, expected + 1) if n != M32 else 0):
+    count = min(n, 16) if n != M32 else 0
+    for i in range(count):
         rec, have = record_file(rng, name, None if rng.random() < 0.8 else (edge or 0) + i, small=True)
-        out += rec[:have]
+        end = 4 + int.from_bytes(rec[:4], "little")
+        out += rec[:have] if i == count - 1 else (rec + rng.randbytes(max(0, end - len(rec))))[:end]
     return out + rng.randbytes(8)
-
-
-def stream(rng: random.Random, lay, st, w: files.World, data: bytes) -> int:
-    """A stream of the stdio world reading a file of `data` from its start:
-    a handle of the table, redirected to a handle record on the file, and
-    the stream's buffer the C runtime's own (empty), the program's or none."""
-    if w is None:
-        raise RuntimeError("a section-file needs the stdio world")
-    blob = lay.place(len(data) + 0x10, 0)
-    st.write(blob, data)
-    i = rng.randrange(files.NFILES)
-    rec = bytearray(files.FILE_SIZE)
-    rec[files.F_NAME:files.F_NAME + 6] = b"x.biq\0"
-    for off, v in ((files.F_ATTR, files.ATTR_ARCHIVE), (files.F_SIZE, len(data)), (files.F_DATA, blob),
-                   (files.F_CAP, len(data)), (files.F_TYPE, files.TYPE_DISK)):
-        rec[off:off + 4] = v.to_bytes(4, "little")
-    st.write(w.fs + i * files.FILE_SIZE, bytes(rec))
-    h = files.NHANDLES - 1
-    hrec = bytearray(files.HANDLE_SIZE)
-    for off, v in ((files.H_FILE, w.fs + i * files.FILE_SIZE), (files.H_POS, 0), (files.H_ACCESS, files.GENERIC_READ),
-                   (files.H_KIND, 1)):
-        hrec[off:off + 4] = v.to_bytes(4, "little")
-    st.write(w.fs + files.FS_HANDLES + h * files.HANDLE_SIZE, bytes(hrec))
-    fh = rng.choice(w.open_fhs) if w.open_fhs else 0
-    entry = bytearray(rng.randbytes(files.IOINFO_SIZE))
-    entry[0:4] = (files.HANDLE_BASE + h).to_bytes(4, "little")
-    entry[files.IOINFO_OSFILE] = files.FOPEN
-    entry[files.IOINFO_PIPECH] = 10
-    entry[files.IOINFO_LOCKINIT:files.IOINFO_LOCKINIT + 4] = rng.choice((0, 1)).to_bytes(4, "little")
-    st.write(w.pioinfo[fh >> 5] + (fh & 31) * files.IOINFO_SIZE, bytes(entry))
-    # No failing ReadFile: the readers' paths, not the C runtime's.
-    st.write(w.fs + files.FS_FAIL, bytes(4))
-    f = bytearray(rng.randbytes(files.FILEX))
-    r = rng.random()
-    if r < 0.4:
-        # The C runtime's own buffer, of fseek's small size, as the region
-        # has little room to spare.
-        flag, size = files.IOREAD | files.IOMYBUF, 0x200
-    elif r < 0.6:
-        flag, size = files.IOREAD | files.IOYOURBUF, 0x10
-    elif r < 0.8:
-        flag, size = files.IOREAD | files.IONBF, 2
-    else:
-        flag, size = files.IOREAD, 0
-    a = lay.place(files.FILEX, 0)
-    base = (a + files.S_CHARBUF if flag & files.IONBF else lay.place(size, 0)) if size else 0
-    for off, v in ((files.S_PTR, base), (files.S_CNT, 0), (files.S_BASE, base), (files.S_FLAG, flag),
-                   (files.S_FILE, fh), (files.S_BUFSIZ, size), (files.S_TMPFNAME, 0)):
-        f[off:off + 4] = v.to_bytes(4, "little")
-    st.write(a, bytes(f))
-    return a
 
 
 def labels(rng: random.Random, lay, st) -> int:
@@ -334,7 +299,7 @@ def value(rng: random.Random, lay, st, w: files.World | None, text: str, edge: i
         else:
             rec, have = record_file(rng, name, edge)
             data = rec[:have]
-        return stream(rng, lay, st, w, data)
+        return files.read_stream(rng, lay, st, w, data)
     if base == "section-labels":
         return labels(rng, lay, st)
     if base == "section-count":

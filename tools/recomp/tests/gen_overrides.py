@@ -284,14 +284,14 @@ order and register arguments as "<register>=<kind>":
   rules-scenario, the scenario's fields that the sections' readers and
   resizes use, of each version the readers tell apart; and record-count and
   resource-count, the numbers of the resizes and the terrains' bits;
-- section-object:<record>, section-scenario, section-file:<record>[:section],
-  section-count and section-version (sections.py): the scenario's records and its GAME
-  and RULE objects with their arrays, the scenario object with its
-  sections' arrays and a version at each one its readers compare, BIQ
-  records and sections on a stream of the stdio world, of every length
-  up to each field and counts at their edges, record counts for the resize
-  functions, and the GAME reader's float versions; section-labels (a global),
-  the text labels' table;
+- section-object:<record>, section-scenario,
+  section-file:<record>[:section], section-count and section-version
+  (sections.py): the scenario's records and its GAME and RULE objects with
+  their arrays, the scenario object with its sections' arrays and a version
+  at each one its readers compare, BIQ records and sections on a stream of
+  the stdio world, of every length up to each field and counts at their
+  edges, record counts for the resize functions, and the GAME reader's
+  float versions; section-labels (a global), the text labels' table;
 - the C runtime's file functions' (files.py): fh, fh-in-table, stream,
   stream-or-null, stream-index, path, fopen-mode, find-spec, find-handle
   and filetime from the state's stdio world (world_value), which any of
@@ -368,10 +368,9 @@ end the process, _msize, the heap's set-up, WinMain, sprintf, the tiles'
 effects' removal, the queries of who holds a tile, which search the
 game's lists, what the units'
 functions call on other objects, a city's animation's set-up and the deferred
-deletion of a listed object, a terrain's default landmark, the game's
-error message, the C runtime's iterators over arrays of objects, the
-popup's parameters of an unexpected count and the text labels' check), are
-stubs that both
+deletion of a listed object, the game's error message, the C runtime's
+iterators over arrays of objects, the popup's parameters of an unexpected
+count and the text labels' check), are stubs that both
 sides run (hand-written code calls the stub of a function it names). A function of STUBS that is hand-written
 is copied for its own tests, which reach the hand-written function as
 civ3_tested_<name> (civ3/include/civ3/override.h), while the stub takes
@@ -1293,10 +1292,6 @@ GAME_STUBS = {
     # terrains it does not take), a dialog box: the call log has its text's
     # key and whether it is fatal.
     "error_message": Guest(2, RESULT + ("ret",), game=True),
-    # A terrain's default landmark (civ3/game/biq/terrain.cpp), whose switch
-    # reads a table of indexes in the game's code, which the copies cannot
-    # reach: the call log has the terrain and the index, which it returns.
-    "terrain_default_landmark": Guest(1, ("mov eax, dword ptr [esp+4]", "ret 4"), this=True, game=True),
     # The C runtime's iterators over arrays of objects (`eh vector constructor
     # iterator'(array, size, count, constructor, destructor), `eh vector
     # destructor iterator'(array, size, count, destructor)), as the game's do
@@ -1337,7 +1332,7 @@ STUBS = {
               0x005c0c70: "unit_escorters_reset", 0x00402720: "animation_construct",
               0x005c15f0: "unit_add_escorter",
               0x004c8090: "city_animation_setup", 0x005bec70: "deferred_delete",
-              0x005dcab0: "error_message", 0x005f8680: "terrain_default_landmark",
+              0x005dcab0: "error_message",
               0x00668ccf: "eh_vector_constructor_iterator", 0x00668a63: "eh_vector_destructor_iterator",
               0x0063e350: "text_param_int", 0x0063e390: "text_param_string",
               0x0062b460: "text_buffer_check_ptr"},
@@ -1352,7 +1347,7 @@ STUBS = {
             0x005b2370: "unit_escorters_reset", 0x00402270: "animation_construct",
             0x005b2cd0: "unit_add_escorter",
             0x004c0ac0: "city_animation_setup", 0x005b0380: "deferred_delete",
-            0x005cdac0: "error_message", 0x005e8e30: "terrain_default_landmark",
+            0x005cdac0: "error_message",
             0x0064a4af: "eh_vector_constructor_iterator", 0x0064a257: "eh_vector_destructor_iterator",
             0x0061c570: "text_param_int", 0x0061c5a0: "text_param_string",
             0x0060f6a0: "text_buffer_check_ptr"},

@@ -89,32 +89,8 @@ CITY_HEAD_BLOCKS = [0x88, 0x10, 0x24, 0xA4, 0x94]
 # A city's citizen's record, and where its index is in it.
 CITY_CITIZEN_RECORD, CITY_CITIZEN_INDEX = 0x12C, 0x138 - 0x20
 
-# The scenario's records of group 2 (civ3/include/civ3/game/biq/).
-BUILDING = Struct("Building", 0x110, {
-    "unread": (0x00, "I", 1), "description": (0x04, "B", 64), "name": (0x44, "B", 32),
-    "civilopedia": (0x64, "B", 32), "doubles_happiness_of": (0x84, "i", 1), "gain_in_every_city": (0x88, "i", 1),
-    "gain_on_continent": (0x8C, "i", 1), "required_building": (0x90, "i", 1), "cost": (0x94, "i", 1),
-    "culture": (0x98, "i", 1), "bombard_defence": (0x9C, "i", 1), "naval_bombard_defence": (0xA0, "i", 1),
-    "defence_bonus": (0xA4, "i", 1), "naval_defence_bonus": (0xA8, "i", 1), "maintenance": (0xAC, "i", 1),
-    "happy_all_cities": (0xB0, "i", 1), "happy": (0xB4, "i", 1), "unhappy_all_cities": (0xB8, "i", 1),
-    "unhappy": (0xBC, "i", 1), "required_building_count": (0xC0, "i", 1), "air_power": (0xC4, "i", 1),
-    "naval_power": (0xC8, "i", 1), "pollution": (0xCC, "i", 1), "production": (0xD0, "i", 1),
-    "required_government": (0xD4, "i", 1), "spaceship_part": (0xD8, "i", 1), "required_tech": (0xDC, "i", 1),
-    "obsolete_by": (0xE0, "i", 1), "required_resources": (0xE4, "i", 2), "flags": (0xEC, "I", 1),
-    "characteristics": (0xF0, "I", 1), "small_wonder_flags": (0xF4, "I", 1), "wonder_flags": (0xF8, "I", 1),
-    "armies_required": (0xFC, "i", 1), "flavours": (0x100, "I", 1), "format": (0x104, "i", 1),
-    "unit_produced": (0x108, "i", 1), "unit_frequency": (0x10C, "i", 1),
-})
-TECH = Struct("Tech", 0x74, {
-    "unread": (0x00, "I", 1), "name": (0x04, "B", 32), "civilopedia": (0x24, "B", 32), "cost": (0x44, "i", 1),
-    "era": (0x48, "i", 1), "icon": (0x4C, "i", 1), "x": (0x50, "i", 1), "y": (0x54, "i", 1),
-    "prerequisites": (0x58, "i", 4), "flags": (0x68, "I", 1), "flavours": (0x6C, "I", 1), "format": (0x70, "i", 1),
-})
-CITIZEN = Struct("Citizen", 0x80, {
-    "unread": (0x00, "I", 1), "is_default": (0x04, "i", 1), "name": (0x08, "B", 32), "civilopedia": (0x28, "B", 32),
-    "plural": (0x48, "B", 32), "required_tech": (0x68, "i", 1), "luxury": (0x6C, "i", 1), "research": (0x70, "i", 1),
-    "tax": (0x74, "i", 1), "corruption": (0x78, "i", 1), "construction": (0x7C, "i", 1),
-})
+# The scenario's GOVT and RACE records (civ3/include/civ3/game/biq/), with
+# the lists that biq.py gives them.
 GOVERNMENT = Struct("Government", 0x1E8, {
     "vtable": (0x00, "I", 1), "relations_borrowed": (0x04, "I", 1), "unread": (0x08, "I", 1),
     "is_default": (0x0C, "i", 1), "is_transition": (0x10, "i", 1), "requires_maintenance": (0x14, "i", 1),

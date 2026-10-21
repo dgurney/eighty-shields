@@ -219,6 +219,25 @@ class SwitchCopy(unittest.TestCase):
         self.assertEqual(snip.switches, {f"{name}_j7": [f"{name}_c{t - TEXT:x}" for t in CASES],
                                          f"{name}_j11": [f"{name}_c{t - TEXT:x}" for t in CASES[1:]]})
 
+    def test_index_table_copied(self):
+        from .assumptions import Checker
+        from .gen_funcs import copy_snippet, function_info
+        # A sparse switch: cmp eax, 3; ja +14; movzx ecx, byte [eax+INDEXES];
+        # jmp [ecx*4+TABLE]; ret, with the indexes in the code after it, up
+        # to a byte that is no index of the table (padding).
+        indexes = TEXT + 0x60
+        code = b"\x83\xf8\x03\x77\x0e\x0f\xb6\x88" + struct.pack("<I", indexes) + b"\xff\x24\x8d" + \
+            struct.pack("<I", TABLE) + b"\xc3"
+        prog = Program(switch_image(code, {indexes: bytes([0, 2, 1, 3, 0x90])}), metadata())
+        info = function_info(prog.img, prog.build_function(TEXT), Checker(prog, "unit", {}))
+        self.assertEqual(info[6], {15: CASES})
+        self.assertEqual(info[8], {8: bytes([0, 2, 1, 3])})
+        lines = copy_snippet("unit.exe", TEXT, info, prefix="C").lines
+        name = f"C_unit_{TEXT:08x}"
+        self.assertIn(f".long {name}_b8", lines)
+        at = lines.index(f"{name}_b8:")
+        self.assertEqual(lines[at + 1], ".byte 0x00, 0x02, 0x01, 0x03")
+
     def test_table_entries_stop_at_other_values(self):
         from .assumptions import Checker
         from .gen_funcs import function_info

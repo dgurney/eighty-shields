@@ -457,12 +457,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   version and format, the citizens in each order and a failure at each
   record (`cities.py`), the scenario's
   records and objects (`biq.py`, `rules.py`, `sections.py`) in files that
-  streams read, whole, cut
-  short at each field or past the file's end, of each count, and its arrays
-  of them, the scenario's fields of each version their readers tell apart,
-  the C++ runtime's
-  exceptions that own, borrow or lack their
-  message, references to strings and `type_info`s with and without their
+  streams read (`files.read_stream`), whole, cut short at each field or
+  past the file's end, of each count, and its arrays of them, the
+  scenario's fields of each version their readers tell apart, the C++
+  runtime's exceptions that own, borrow or lack their message, references to strings and `type_info`s with and without their
   cached name, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
   infinities and NaNs, but no signalling NaNs on the stack, which QEMU's
@@ -520,8 +518,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   escorters' reset, the animation's constructor (units' and cities') and
   `add_escorter`, which work on other objects, a city's animation's set-up,
   which works on the game's animations, the deferred deletion of an object
-  a list held, which works on a list of the game's, a terrain's default
-  landmark, whose switch reads a table in the game's code, the game's error
+  a list held, which works on a list of the game's, the game's error
   message, a dialog box, the C runtime's iterators over arrays of objects,
   which call the copies of the constructors and destructors the code passes
   by their game entries (from a table of the test's, as the copies push the
@@ -645,8 +642,11 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   of the game's table, as far as they are the targets the CFG resolved,
   also those before the table's address and after entries that are not
   targets, for jumps that index back from a table's end or never take its
-  first entry, as `memcpy`'s do); the lifter gets the jumps' targets from
-  the copy, as the game's build gets them from the metadata. A tail jump
+  first entry, as `memcpy`'s do), and the byte tables that a sparse
+  switch's index is loaded from before its jump (`mov cl, [eax+table]`, a
+  terrain's `default_landmark`), as far as their bytes are indexes of the
+  jump's table; the lifter gets the jumps' targets from the copy, as the
+  game's build gets them from the metadata. A tail jump
   to an import (`jmp [slot]`, `getSystemCP`'s) reaches its stub, and other
   indirect jumps (tail jumps through pointers) are refused.
   A copy may restore esp from ebp with `lea esp, [ebp-n]`, the epilogue of
@@ -906,7 +906,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
 ```
 
 checks function discovery, switch-table bounds and the tester's copies of
-switch tables, resume points (`setjmp`
+switch tables and their byte tables of indexes, resume points (`setjmp`
 returns, `__except` blocks, catch continuations), returns past the caller
 (which `ret`s return far and which calls they can leave), the recompiler's
 diagnostics (warnings and metadata errors), the checks on flags passed

@@ -29,9 +29,8 @@ combined ones, whose edge cases combine:
 - record-count, resource-count: counts for the resizes and the terrains'
   bits (NUMERIC).
 
-A stream is one of its own, buffered by a buffer of the program's, on a
-file of the stdio world's file system that it rewrites, through a handle
-and an entry of the handle table that no stream of the world uses."""
+A stream is one of its own on a file of the stdio world's file system that
+it rewrites (files.read_stream)."""
 
 from __future__ import annotations
 
@@ -258,53 +257,6 @@ def terrain(rng: random.Random, lay, st, edge: int | None) -> bytes:
     return bytes(data)
 
 
-def stream(rng: random.Random, lay, st, w: F.World, data: bytes) -> int:
-    """A stream reading `data` from its start: the world's first file
-    rewritten to hold it, opened through the last handle record and the
-    handle table's entry 31, which no stream of the world reads, with a
-    buffer of the program's or none."""
-    if w is None:
-        raise RuntimeError("a stream of BIQ data needs the stdio world")
-    blob = place(lay, st, data + rng.randbytes(16))
-    rec = bytearray(F.FILE_SIZE)
-    rec[F.F_NAME:F.F_NAME + 10] = b"rules.biq\0"
-    for off, v in ((F.F_ATTR, F.ATTR_ARCHIVE), (F.F_SIZE, len(data)), (F.F_DATA, blob),
-                   (F.F_CAP, len(data) + 16), (F.F_TYPE, F.TYPE_DISK)):
-        rec[off:off + 4] = v.to_bytes(4, "little")
-    st.write(w.fs, bytes(rec))
-    handle = F.NHANDLES - 1
-    h = bytearray(F.HANDLE_SIZE)
-    for off, v in ((F.H_FILE, w.fs), (F.H_POS, 0), (F.H_ACCESS, F.GENERIC_READ), (F.H_KIND, 1)):
-        h[off:off + 4] = v.to_bytes(4, "little")
-    st.write(w.fs + F.FS_HANDLES + handle * F.HANDLE_SIZE, bytes(h))
-    # No failure of the file system's countdown: the reads' errors are the
-    # C runtime's tests'.
-    st.write(w.fs + F.FS_FAIL, bytes(4))
-    fh = F.IOINFO_BLOCK - 1
-    entry = bytearray(F.IOINFO_SIZE)
-    entry[0:4] = (F.HANDLE_BASE + handle).to_bytes(4, "little")
-    entry[F.IOINFO_OSFILE] = F.FOPEN
-    entry[F.IOINFO_PIPECH] = 10
-    st.write(w.pioinfo[0] + fh * F.IOINFO_SIZE, bytes(entry))
-    f = bytearray(rng.randbytes(F.FILEX))
-    r = rng.random()
-    if r < 0.8:
-        size = rng.choice((0x200, 0x40, 0x13))
-        base = place(lay, st, rng.randbytes(size))
-        flag = F.IOREAD | F.IOYOURBUF
-    else:
-        size, flag = 2, F.IOREAD | F.IONBF
-        base = 0
-    a = lay.place(F.FILEX, 0)
-    if not base:
-        base = a + F.S_CHARBUF
-    for off, v in ((F.S_PTR, base), (F.S_CNT, 0), (F.S_BASE, base), (F.S_FLAG, flag), (F.S_FILE, fh),
-                   (F.S_BUFSIZ, size), (F.S_TMPFNAME, 0)):
-        f[off:off + 4] = v.to_bytes(4, "little")
-    st.write(a, bytes(f))
-    return a
-
-
 def record_stream_data(rng: random.Random, base: str, edge: int | None) -> bytes:
     """A record of unit-type-stream, terrain-stream or resource-stream: in
     the edge states each of the edge records, then one whose file ends
@@ -335,7 +287,9 @@ def record_stream_data(rng: random.Random, base: str, edge: int | None) -> bytes
 
 
 def section_data(rng: random.Random, base: str, edge: int | None) -> bytes:
-    """A section: its tag, its count and the records, each mostly whole."""
+    """A section: its tag, its count and the records, each mostly whole, the
+    others of a shorter or longer length, each ending where its length says,
+    so that the next one starts there."""
     edges = UNIT_SECTION_EDGES if base == "unit-types-stream" else TERRAIN_SECTION_EDGES
     count, short = edges[edge] if edge is not None else (rng.choice([c for c, _ in edges]), rng.random() < 0.05)
     n = count if count < 0x80000000 else 0
@@ -349,7 +303,8 @@ def section_data(rng: random.Random, base: str, edge: int | None) -> bytes:
         length = None
         if rng.random() < 0.15:
             length = rng.choice(cuts(fields))
-        out += record(rng, fields, length)
+        rec = record(rng, fields, length)
+        out += rec if length is None else (rec + rng.randbytes(9))[:4 + length]
     return out + rng.randbytes(16)
 
 
@@ -408,7 +363,7 @@ def value(rng: random.Random, lay, st, w: F.World | None, base: str, edge: int |
         count = INT_LIST_COUNTS[edge] if edge is not None else rng.choice(INT_LIST_COUNTS + [small(rng) % 16])
         data = b"".join(int_list_fields(rng, count))
         ctx["int-list"] = (count, len(data))
-        return stream(rng, lay, st, w, data + rng.randbytes(rng.choice((0, 8))))
+        return F.read_stream(rng, lay, st, w, data + rng.randbytes(rng.choice((0, 8))))
     if base == "biq-unread":
         count, total = ctx.get("int-list", (rng.randrange(4), 0))
         e = edge if edge is not None else rng.randrange(UNREAD_EDGES + 2)
@@ -416,5 +371,5 @@ def value(rng: random.Random, lay, st, w: F.World | None, base: str, edge: int |
             rng.getrandbits(32) if e == UNREAD_EDGES else rng.randrange(total + 8)
         return place(lay, st, i32(max(v, 0)))
     if base in ("unit-types-stream", "terrains-stream"):
-        return stream(rng, lay, st, w, section_data(rng, base, edge))
-    return stream(rng, lay, st, w, record_stream_data(rng, base, edge))
+        return F.read_stream(rng, lay, st, w, section_data(rng, base, edge))
+    return F.read_stream(rng, lay, st, w, record_stream_data(rng, base, edge))

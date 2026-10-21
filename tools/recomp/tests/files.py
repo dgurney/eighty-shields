@@ -441,7 +441,6 @@ class World:
         self.iob_streams: list[int] = []  # _iob's
         self.std_streams: list[int] = []  # stdin, stdout and stderr
         self.table: list[int] = []  # __piob's entries
-        self.pioinfo: list[int] = []  # __pioinfo's blocks of the handle table, as fh >> 5 indexes them
         self.iob = 0  # _iob's place, whose streams are there whatever __piob holds
         self.find_handles: list[int] = []  # directory searches, some at their end
         self.pioinfo: list[int] = []  # __pioinfo's blocks of ioinfo entries, by fh >> 5
@@ -689,6 +688,54 @@ def make_streams(rng: random.Random, lay, st, places: dict[str, int], w: World):
     st.write(piob, b"".join(p.to_bytes(4, "little") for p in table + [0] * (nstream - len(table))))
     st.write(places["__piob"], piob.to_bytes(4, "little"))
     st.write(places["_nstream"], nstream.to_bytes(4, "little"))
+
+
+def read_stream(rng: random.Random, lay, st, w: World | None, data: bytes) -> int:
+    """A stream that reads a file of `data` from its start, for the readers
+    of a file's records (biq.py, rules.py, sections.py): one of the world's
+    files rewritten to hold it, with bytes after its size that a read must
+    not reach, opened for reading through the last handle record and an
+    entry of the handle table's first block, with the stream's buffer not
+    made yet, the C runtime's own (of fseek's small size, as the region has
+    little room to spare), the program's or none. No ReadFile fails: the
+    reads' errors are the C runtime's tests'."""
+    if w is None:
+        raise RuntimeError("a stream of a file's records needs the stdio world")
+    i = rng.randrange(NFILES)
+    blob = lay.place(len(data) + 0x10, 0)
+    st.write(blob, data + rng.randbytes(0x10))
+    rec = bytearray(FILE_SIZE)
+    rec[F_NAME:F_NAME + 6] = b"r.biq\0"
+    for off, v in ((F_ATTR, ATTR_ARCHIVE), (F_SIZE, len(data)), (F_DATA, blob),
+                   (F_CAP, len(data) + rng.choice((0, 0x10))), (F_TYPE, TYPE_DISK)):
+        rec[off:off + 4] = v.to_bytes(4, "little")
+    st.write(w.fs + i * FILE_SIZE, bytes(rec))
+    h = NHANDLES - 1
+    hrec = bytearray(HANDLE_SIZE)
+    for off, v in ((H_FILE, w.fs + i * FILE_SIZE), (H_POS, 0), (H_ACCESS, GENERIC_READ), (H_KIND, 1)):
+        hrec[off:off + 4] = v.to_bytes(4, "little")
+    st.write(w.fs + FS_HANDLES + h * HANDLE_SIZE, bytes(hrec))
+    st.write(w.fs + FS_FAIL, bytes(4))
+    fh = rng.randrange(IOINFO_BLOCK)
+    entry = bytearray(rng.randbytes(IOINFO_SIZE))
+    entry[0:4] = (HANDLE_BASE + h).to_bytes(4, "little")
+    entry[IOINFO_OSFILE] = FOPEN
+    entry[IOINFO_PIPECH] = 10
+    entry[IOINFO_LOCKINIT:IOINFO_LOCKINIT + 4] = rng.choice((0, 1)).to_bytes(4, "little")
+    st.write(w.pioinfo[0] + fh * IOINFO_SIZE, bytes(entry))
+    f = bytearray(rng.randbytes(FILEX))
+    flag, size = rng.choices(((IOREAD, 0), (IOREAD | IOMYBUF, 0x200), (IOREAD | IOYOURBUF, 0x200),
+                              (IOREAD | IOYOURBUF, 0x40), (IOREAD | IOYOURBUF, 0x13), (IOREAD | IONBF, 2)),
+                             (2, 2, 1, 1, 2, 2))[0]
+    a = lay.place(FILEX, 0)
+    base = (a + S_CHARBUF if flag & IONBF else lay.place(size, 0)) if size else 0
+    if flag & IOYOURBUF:
+        st.write(base, rng.randbytes(size))
+    for off, v in ((S_PTR, base), (S_CNT, 0), (S_BASE, base), (S_FLAG, flag), (S_FILE, fh), (S_BUFSIZ, size),
+                   (S_TMPFNAME, 0)):
+        f[off:off + 4] = v.to_bytes(4, "little")
+    st.write(a, bytes(f))
+    return a
 
 
 # Time zones as GetTimeZoneInformation gives them: the bias in minutes, the

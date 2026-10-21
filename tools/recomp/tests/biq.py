@@ -30,16 +30,17 @@ from .harness import DATA, DATA_SIZE
 
 M32 = 0xFFFFFFFF
 TAGS = ("BLDG", "TECH", "CTZN", "GOVT", "RACE")
-STRUCTS = {"BLDG": world.BUILDING, "TECH": world.TECH, "CTZN": world.CITIZEN, "GOVT": world.GOVERNMENT,
-           "RACE": world.CIVILIZATION}
 # The scenario's count and array of each section, and the window of its
 # fields that the code uses: the counts, the defaults and the version.
 COUNT = {"BLDG": 0x878, "CTZN": 0x880, "GOVT": 0x8A0, "RACE": 0x8AC, "TECH": 0x8B4}
 ARRAY = {"BLDG": 0xBA4, "CTZN": 0xBA8, "GOVT": 0x3CD0, "RACE": 0x3CC8, "TECH": 0x3E18}
 WINDOW = (0x848, 0x8E0)
 VERSION_MAJOR, VERSION_MINOR = 0x8D8, 0x8DC
-# Versions (major, minor) around 2.08 and 11.18, and the game's 12.8.
-VERSIONS = [(12, 8), (2, 7), (2, 8), (2, 9), (11, 17), (11, 18), (11, 19), (0, 0), (4, 0), (0x80000000, 5)]
+# Versions (major, minor) around 2.08 and 11.18, the game's 12.8, and those
+# whose major or minor is negative as a signed dword (`fiadd` takes the
+# major as signed, `fild qword` the minor as unsigned).
+VERSIONS = [(12, 8), (2, 7), (2, 8), (2, 9), (11, 17), (11, 18), (11, 19), (0, 0), (4, 0), (0x80000000, 5),
+            (2, 0x80000000), (11, 0xFFFFFFF0)]
 
 COUNT_EDGES = [0, 1, 2, 3, 5, 8, M32, 0x80000000, 0xFFFFFFF0]
 RECORD_EDGES = 3
@@ -177,7 +178,9 @@ def fields(rng: random.Random, tag: str, case: int) -> list[bytes]:
     dw = [d(dword(rng)) for _ in range(40)]
     if tag == "BLDG":
         out = [text(rng, 0x40), text(rng, 0x20), text(rng, 0x20)]
-        out += [d(rng.choice((-1, -2, -0x80000000, 0, 3, dword(rng)))) if k == 20 else dw[k] for k in range(24)]
+        # The spaceship part (the 22nd dword) around the -1 that the section's
+        # reader makes of one below it.
+        out += [d(rng.choice((-1, -2, -0x80000000, 0, 3, dword(rng)))) if k == 21 else dw[k] for k in range(24)]
         out.append(dw[24] + dw[25])
         flags = rng.getrandbits(32)
         out += [d(flags), d(rng.getrandbits(32)), d(rng.getrandbits(32)), d(rng.getrandbits(32)), dw[26], dw[27],
@@ -238,11 +241,11 @@ def record(rng: random.Random, tag: str, edge: int | None, rid: int | None = Non
 
 def section(rng: random.Random, tag: str, edge: int | None) -> bytes:
     """The section: its tag (or another), its count and its records; each
-    record of RACE names an id around the count, or the count is above 32
-    with empty records."""
+    record of RACE names an id, mostly its own, or the count is above 32 with
+    empty records (whose array of 32 the tester's heap does not hold)."""
     e = edge if edge is not None else None
     n = [0, 1, 2, 3, M32][e % 5] if e is not None else rng.choices((0, 1, 2, 3, M32), (1, 4, 3, 2, 1))[0]
-    big = tag == "RACE" and (e == 5 if e is not None else rng.random() < 0.1)
+    big = tag == "RACE" and (e == 5 if e is not None else rng.random() < 0.03)
     if big:
         n = rng.choice((33, 34))
     out = (tag.encode() if rng.random() < 0.9 else rng.randbytes(4)) + d(n)
@@ -251,48 +254,18 @@ def section(rng: random.Random, tag: str, edge: int | None) -> bytes:
         if big:
             out += d(0)
             continue
-        rid = rng.choice((k, k, 0, count_, count_ + 1, -1, 40)) if tag == "RACE" else None
-        out += record(rng, tag, edge if k == 0 else None, rid)
+        # Mostly its own id, so that most states assign each record; now and
+        # then one past the array (the count), beyond it or negative, which
+        # the reader writes through as the original does.
+        rid = rng.choices((k, 0, count_, count_ + 1, -1, 40), (12, 2, 1, 1, 1, 1))[0] if tag == "RACE" else None
+        data = record(rng, tag, edge if k == 0 else None, rid)
+        # Only the last record ends before its length: the next starts where
+        # the length says.
+        end = 4 + int.from_bytes(data[:4], "little")
+        out += data if k == count_ - 1 else data + rng.randbytes(max(0, end - len(data)))
     if rng.random() < 0.1:
         out = out[:rng.randrange(len(out) + 1)]
     return out
-
-
-def stream(rng: random.Random, lay, st, w: files.World, data: bytes) -> int:
-    """A stream reading `data` from its start: a file of the world's file
-    system holding it, opened for reading on the last handle record, and an
-    fh of the first ioinfo block on that, without a buffer yet."""
-    i = rng.randrange(files.NFILES)
-    cap = len(data) + rng.choice((0, 0, 16))
-    at = lay.place(max(cap, 4), 0)
-    st.write(at, data + rng.randbytes(max(cap, 4) - len(data)))
-    rec = bytearray(files.FILE_SIZE)
-    rec[files.F_NAME:files.F_NAME + 6] = b"r.biq\0"
-    for off, v in ((files.F_ATTR, files.ATTR_NORMAL), (files.F_SIZE, len(data)), (files.F_DATA, at),
-                   (files.F_CAP, max(cap, 4)), (files.F_TYPE, files.TYPE_DISK)):
-        rec[off:off + 4] = v.to_bytes(4, "little")
-    file_rec = w.fs + i * files.FILE_SIZE
-    st.write(file_rec, bytes(rec))
-    h = files.NHANDLES - 1
-    hrec = bytearray(files.HANDLE_SIZE)
-    for off, v in ((files.H_FILE, file_rec), (files.H_POS, 0), (files.H_ACCESS, files.GENERIC_READ),
-                   (files.H_KIND, 1)):
-        hrec[off:off + 4] = v.to_bytes(4, "little")
-    st.write(w.fs + files.FS_HANDLES + h * files.HANDLE_SIZE, bytes(hrec))
-    fh = rng.randrange(files.IOINFO_BLOCK)
-    entry = bytearray(rng.randbytes(files.IOINFO_SIZE))
-    entry[0:4] = (files.HANDLE_BASE + h).to_bytes(4, "little")
-    entry[files.IOINFO_OSFILE] = files.FOPEN
-    entry[files.IOINFO_PIPECH] = 10
-    entry[files.IOINFO_LOCKINIT:files.IOINFO_LOCKINIT + 4] = bytes(4)
-    st.write(w.pioinfo[0] + fh * files.IOINFO_SIZE, bytes(entry))
-    f = bytearray(rng.randbytes(files.FILEX))
-    for off, v in ((files.S_PTR, 0), (files.S_CNT, 0), (files.S_BASE, 0), (files.S_FLAG, files.IOREAD),
-                   (files.S_FILE, fh), (files.S_BUFSIZ, 0), (files.S_TMPFNAME, 0)):
-        f[off:off + 4] = v.to_bytes(4, "little")
-    s = lay.place(files.FILEX, 0)
-    st.write(s, bytes(f))
-    return s
 
 
 def value(rng: random.Random, lay, st, text_: str, edge: int | None, w: files.World | None,
@@ -318,11 +291,9 @@ def value(rng: random.Random, lay, st, text_: str, edge: int | None, w: files.Wo
         st.write(vtable, d(entry["thiscall1"] if param == "GOVT" else rng.getrandbits(32)))
         return scenario(rng, lay, st, param, edge, vtable)
     if base == "biq-stream":
-        if w is None:
-            raise RuntimeError("a biq-stream needs the stdio world")
         tag, _, whole = param.partition("-")
         data = section(rng, tag, edge) if whole else record(rng, tag, edge)
-        return stream(rng, lay, st, w, data)
+        return files.read_stream(rng, lay, st, w, data)
     raise ValueError(text_)
 
 
