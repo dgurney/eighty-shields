@@ -119,8 +119,11 @@ CIV3_CDECL(fclose) {
 		wr(c, stream + file_flag, 0);
 		return eof;
 	}
+	// The original holds EOF, then the result, in edi, which _lock saves
+	// (Steam) when it makes the stream's lock.
+	const civ3::Holding edi(c, &rc::Cpu::edi, eof);
 	civ3::call_at(c, 8, civ3__lock_file, {stream});
-	const uint32_t r = civ3::call_at(c, 0xc, civ3__fclose_lk, {stream});
+	const uint32_t r = c.edi = civ3::call_at(c, 0xc, civ3__fclose_lk, {stream});
 	civ3::call_at(c, 0x10, civ3__unlock_file, {stream});
 	return r;
 }
@@ -180,10 +183,11 @@ CIV3_CDECL(_fread_lk) {
 		const uint32_t buffered = rd(c, stream + file_cnt);
 		if (rd(c, stream + file_flag) & anybuf && buffered) {
 			const uint32_t n = left < buffered ? left : buffered;
-			// memcpy sees the count in edi.
-			c.edi = n;
-			civ3::call_at(c, 0x14, civ3_memcpy, {dest, rd(c, stream + file_ptr), n});
-			c.edi = total;
+			{
+				// memcpy sees the count in edi.
+				const civ3::Holding count_in_edi(c, &rc::Cpu::edi, n);
+				civ3::call_at(c, 0x14, civ3_memcpy, {dest, rd(c, stream + file_ptr), n});
+			}
 			left -= n;
 			wr(c, stream + file_cnt, rd(c, stream + file_cnt) - n);
 			wr(c, stream + file_ptr, rd(c, stream + file_ptr) + n);
@@ -246,10 +250,11 @@ CIV3_CDECL(_fwrite_lk) {
 		const uint32_t room = rd(c, stream + file_cnt);
 		if (buffered && room) {
 			const uint32_t n = left < room ? left : room;
-			// memcpy sees the count in edi.
-			c.edi = n;
-			civ3::call_at(c, 0x14, civ3_memcpy, {rd(c, stream + file_ptr), data, n});
-			c.edi = total;
+			{
+				// memcpy sees the count in edi.
+				const civ3::Holding count_in_edi(c, &rc::Cpu::edi, n);
+				civ3::call_at(c, 0x14, civ3_memcpy, {rd(c, stream + file_ptr), data, n});
+			}
 			wr(c, stream + file_cnt, rd(c, stream + file_cnt) - n);
 			wr(c, stream + file_ptr, rd(c, stream + file_ptr) + n);
 			left -= n;
@@ -257,10 +262,11 @@ CIV3_CDECL(_fwrite_lk) {
 		} else if (left >= bufsize) {
 			if (buffered && civ3::call_at(c, 0x14, civ3__flush, {stream})) return failed();
 			const uint32_t n = bufsize ? left - left % bufsize : left;
-			// _write sees the count in edi.
-			c.edi = n;
-			const uint32_t put = civ3::call_at(c, 0x14, civ3__write, {rd(c, stream + file_file), data, n});
-			c.edi = total;
+			const uint32_t put = [&] {
+				// _write sees the count in edi.
+				const civ3::Holding count_in_edi(c, &rc::Cpu::edi, n);
+				return civ3::call_at(c, 0x14, civ3__write, {rd(c, stream + file_file), data, n});
+			}();
 			if (put != eof) {
 				data += put;
 				left -= put;
