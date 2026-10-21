@@ -1983,8 +1983,7 @@ steam = 0x00673a40
 gog = 0x006558c0
 args = ["signal", "xcpt-table"]
 globals = { _XcptActTabCount = "enum:11" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # The action table keeps the runtime's 10 entries (siglookup's tests vary the
 # count), so that more states find an entry.
@@ -1994,16 +1993,14 @@ gog = 0x0065573e
 args = ["signal"]
 globals = { ctrlc_action = "signal-action", ctrlbreak_action = "signal-action", abort_action = "signal-action", term_action = "signal-action", _Num_FPE = "enum:11", _First_FPE_Indx = "enum:11", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 thread = { 0x50 = "xcpt-table", 0x54 = "int32", 0x58 = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [abort]
 steam = 0x00672094
 gog = 0x00653f81
 globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", ctrlc_action = "signal-action", ctrlbreak_action = "signal-action", abort_action = "signal-action", term_action = "signal-action", _Num_FPE = "enum:11", _First_FPE_Indx = "enum:11", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 thread = { 0x50 = "xcpt-table", 0x54 = "int32", 0x58 = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # The code page tables, set up at startup for the ANSI code page that
 # Windows reports (civ3/crt/mbctype.cpp), and the wrappers of Windows'
