@@ -70,6 +70,9 @@ configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=cla
   command; `tools/tests/golden.sh` (compare against a baseline from the same machine
   and release), which also hashes each session's autosave; keep the saves with its
   second argument and compare them with `tools/tests/savediff.py`.
+- Coverage of the golden master: `tools/tests/coverage.sh <build> <out>` on a
+  `-DCIV3_COVERAGE=ON` build lists what its sessions run, and the hand-written
+  functions they don't reach.
 - Recompiler instruction tests: `tools/recomp/tests/` (differential against Unicorn;
   `--game ../game_gog` for GOG).
 

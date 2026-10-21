@@ -1020,7 +1020,8 @@ classes are in `docs/re/stack.md`, "Classes". Decisions:
 - **The evidence may be dynamic only.** A function may drop the frame bytes no run
   reads, and the register parts its callers may read only through a pointer
   (`maybe`) when no run reads them, though the runs do not cover all its callers'
-  paths (#74 measures how much they do). What an uncovered path reads is what
+  paths (coverage, "Testing aids", says which functions they reach, though not
+  which paths). What an uncovered path reads is what
   happens to be at that depth, as for the reads the runs saw, which change nothing
   but the date; the golden master's sessions would show a difference in what they
   cover; and when the sessions grow, rerunning the audit adds to `kept.json` what
@@ -1033,7 +1034,8 @@ call graph of each release:
 
 ```sh
 cd tools && .venv/bin/python -m recomp report ../game_steam/Conquests/Civ3Conquests.exe \
-    ../game_gog/Conquests/Civ3Conquests.exe [--frontier N] [--json out.json]
+    ../game_gog/Conquests/Civ3Conquests.exe [--frontier N] [--json out.json] \
+    [--coverage <session>.tsv ...]
 ```
 
 For each release given, it counts functions and instruction bytes by level (and
@@ -1059,8 +1061,8 @@ entries are all hand-written. A library is what its entries reach by calls, tail
 and the code addresses it takes, and the report counts the functions of it that code
 outside it calls past them: entries that `areas.toml` lacks, or library code that
 they reach only through tables of functions. Both releases' GameSpy has them; GOG's
-entries there are only its start-up, and #87 finds the rest. The golden master's coverage (#74) is to mark which of the
-frontier the sessions run. The report lists, for each function still at `faithful`,
+entries there are only its start-up, and #87 finds the rest. With `--coverage` and the counts of a coverage build's
+sessions ("Testing aids"), it also says what the golden master's sessions run. The report lists, for each function still at `faithful`,
 the frame bytes and parts of ecx and edx that `kept.json` says later code reads, which
 a `readable` version would have to write too, and counts those that keep nothing and
 those the stack audit predates (`--json` names them). And from the analysis of the next section, for each
@@ -1257,6 +1259,25 @@ functions and sites of both releases.
   that changed are live; further up the stack, only what the HLE tells of
   (`hle::written`, `hle::gw`) is. With overrides, hand-written functions run
   as host code too.
+- Coverage: a build configured with `-DCIV3_COVERAGE=ON` counts the calls of
+  every function of the recompiled modules, and `CIV3R_COVERAGE=<file>` writes
+  the counts at exit, with each called function's address and name
+  (`rc/coverage.h`). The recompiler (`--coverage`) gives each module an array
+  of counters, one per entry of its function table, which each recompiled
+  function adds to on entry (a function that `rc::run_resumable` runs, in its
+  wrapper, which a resume doesn't enter again); a hand-written function's
+  `CIV3_*` wrapper finds its counter by its host function the first time it
+  runs. A call counts where it reaches `civ3_<name>`: calls, tail jumps and
+  indirect calls alike. The counters are host memory, so the golden master
+  gives the same hashes and saves with them. With `COVERAGE_DIR` set,
+  `golden.sh` keeps each session's counts there as `<session>.tsv`;
+  `tools/tests/coverage.sh <build> <out>` does that and runs the progress
+  report with them (`--coverage`, "Toward readable source"), which sums up
+  what the sessions run: functions and instruction bytes reached by area and
+  by session (with what no other session reaches), how much of the frontier
+  they run, with each listed frontier function's calls, and the hand-written
+  functions that no session reaches, which the golden master doesn't check.
+  The `overrides` suite tests those all the same.
 - Guest traps print the guest address, registers, stack and a host
   backtrace. Generated function names (`civ3_00412345`) map directly to
   addresses in the Ghidra project.

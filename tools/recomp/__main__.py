@@ -39,6 +39,7 @@ def main(argv=None) -> int:
                                         "(civ3/overrides.toml)")
     ap.add_argument("--stack-audit", action="store_true",
                     help="tell the stack audit (rc/audit.h) what the code reads and writes")
+    ap.add_argument("--coverage", action="store_true", help="count each function's calls (rc/coverage.h)")
     args = ap.parse_args(argv)
 
     t0 = time.time()
@@ -54,7 +55,7 @@ def main(argv=None) -> int:
         release = metadata_for(img)[0]
         ovr = overrides.load(args.overrides, release) if args.overrides else {}
         t1 = time.time()
-        stats = emit_module(prog, args.prefix, args.out, ovr, audit=args.stack_audit)
+        stats = emit_module(prog, args.prefix, args.out, ovr, audit=args.stack_audit, coverage=args.coverage)
         if args.overrides:
             # The named globals and imports that hand-written code uses.
             names = overrides.names(args.overrides, release, img)

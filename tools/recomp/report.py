@@ -18,6 +18,12 @@ CFG, so code that two functions share counts in both.
 The frontier is the recompiled functions whose direct callees are all
 hand-written: those that call nothing among them, and those whose indirect
 calls are marked, as their callees are not known.
+
+With --coverage, the call counts of a coverage build's sessions
+(tools/tests/coverage.sh) say what the sessions run: the functions and bytes
+reached by area and by session, the hand-written functions that no session
+reaches, and which of the frontier they run. A file counts for the release
+whose Civ3Conquests.exe its build was made from.
 """
 
 from __future__ import annotations
@@ -173,7 +179,34 @@ def libraries(prog: Program, table: dict, release: str, entries: dict[str, int],
     return out
 
 
-def release_report(path: str, toml: str, src: str, table: dict, read_later: dict) -> dict:
+@dataclass
+class Session:
+    name: str
+    # The modules' MD5s, and each function's calls by module and entry.
+    md5: dict[str, str]
+    calls: dict[str, dict[int, int]]
+
+
+def read_coverage(path: str) -> Session:
+    """A session's counts, as rc/coverage.h writes them."""
+    md5, calls = {}, {}
+    with open(path) as f:
+        for line in f:
+            if line.startswith("#"):
+                continue
+            kind, module, *rest = line.rstrip("\n").split("\t")
+            if kind == "module":
+                md5[module] = rest[0]
+                calls.setdefault(module, {})
+            elif kind == "function":
+                calls.setdefault(module, {})[int(rest[0], 16)] = int(rest[1])
+            else:
+                raise ValueError(f"{path}: {kind} is not a line of a coverage log")
+    return Session(os.path.splitext(os.path.basename(path))[0], md5, calls)
+
+
+def release_report(path: str, toml: str, src: str, table: dict, read_later: dict,
+                   sessions: list[Session] = ()) -> dict:
     img = Image.load(path)
     release, metadata = metadata_for(img)
     prog = Program(img, metadata)
@@ -253,6 +286,44 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
                                      "bytes": sum(n for _, n in k["frame"]), "registers": k["registers"]})
         else:
             faithful["nothing"].append(ov.name)
+    exe = os.path.basename(img.path)
+    sessions = [ss for ss in sessions if ss.md5.get(exe) == img.md5]
+    coverage = None
+    if sessions:
+        reached = [{va for va, n in ss.calls[exe].items() if n and va in kept} for ss in sessions]
+        everywhere = set().union(*reached)
+        # The sessions' own counts are of the totals, as the areas' are.
+        dropped = {va for lib in libs if lib.issue is not None for va in lib.functions}
+        calls = {va: sum(ss.calls[exe].get(va, 0) for ss in sessions) for va in everywhere}
+        by_area: dict[str, dict[str, list[int]]] = {}
+        for va in kept:
+            a = area(va)
+            lib = lib_of.get(va)
+            key = lib.name if lib is not None and lib.issue is not None else third_party.get(a, a)
+            cell = by_area.setdefault(key, {"all": [0, 0], "reached": [0, 0], "hand-written": [0, 0],
+                                            "hand-written reached": [0, 0]})
+            for col, inside in (("all", True), ("reached", va in everywhere), ("hand-written", va in hand),
+                                ("hand-written reached", va in hand and va in everywhere)):
+                if inside:
+                    cell[col][0] += 1
+                    cell[col][1] += size[va]
+        unreached: dict[str, list[str]] = {}
+        for va, ov in sorted(hand.items(), key=lambda kv: kv[1].name):
+            if va not in everywhere:
+                unreached.setdefault(where[ov.name], []).append(ov.name)
+        per_session = []
+        for k, (ss, mine) in enumerate(zip(sessions, reached)):
+            mine = mine - dropped
+            alone = mine - set().union(*(r for j, r in enumerate(reached) if j != k))
+            per_session.append({"name": ss.name, "functions": len(mine), "bytes": sum(size[va] for va in mine),
+                                "alone": len(alone), "alone_bytes": sum(size[va] for va in alone)})
+        for f in frontier:
+            f["calls"] = calls.get(f["entry"], 0)
+        coverage = {"sessions": per_session,
+                    "areas": {a: by_area[a] for a in ORDER if a in by_area},
+                    "apart": {lib.title: by_area[lib.name] for lib in libs if lib.name in by_area},
+                    "unreached": {a: unreached[a] for a in ORDER if a in unreached},
+                    "calls": {f"{va:08x}": n for va, n in sorted(calls.items())}}
     return {
         "release": release,
         "areas": {a: totals[a] for a in ORDER if a in totals},
@@ -264,6 +335,7 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
         "hand_written": len(hand),
         "registers": held,
         "faithful": faithful,
+        "coverage": coverage,
     }
 
 
@@ -297,9 +369,13 @@ def text(r: dict, limit: int) -> str:
     out.append(f"frontier: {len(fr)} recompiled functions whose direct callees are all hand-written, "
                f"{sum(f['callees'] == 0 for f in fr)} of them calling none, "
                f"{sum(f['indirect'] for f in fr)} with indirect calls; the {min(limit, len(fr))} largest:")
+    cov = r["coverage"]
+    if cov:
+        out[-1] = out[-1].removesuffix(":") + ", and the calls the sessions make of them:"
     for f in fr[:limit]:
+        calls = f"{f['calls']:>12,} calls" if cov else ""
         out.append(f"  {f['entry']:08x} {f['bytes']:>6,} bytes  {f['area']:<15} {f['callees']:>3} callees"
-                   f"{'  indirect' if f['indirect'] else '':<10}  {f['name']}")
+                   f"{'  indirect' if f['indirect'] else '':<10}{calls}  {f['name']}")
     regs = r["registers"]
     known = [h for h in regs if "known" in h]
     maybe = [h for h in regs if "known" not in h and "maybe" in h]
@@ -325,7 +401,47 @@ def text(r: dict, limit: int) -> str:
         n = len(h["frame"])
         what = [f"{h['bytes']} byte{'s' * (h['bytes'] != 1)} in {n} range{'s' * (n != 1)}"] if n else []
         out.append(f"  {h['entry']:08x} {h['name']:<30} {', '.join(what + h['registers'])}")
+    if cov:
+        out += coverage_text(cov, fr)
     return "\n".join(out)
+
+
+def coverage_text(cov: dict, frontier: list[dict]) -> list[str]:
+    names = ", ".join(ss["name"] for ss in cov["sessions"])
+    out = [f"coverage of the sessions ({names}): functions and instruction bytes reached",
+           f"{'':<16}{'reached':>17}{'all':>17}{'bytes':>9}{'reached hw':>17}{'hand-written':>17}"]
+    total = {c: [0, 0] for c in ("all", "reached", "hand-written", "hand-written reached")}
+    for cells in cov["areas"].values():
+        for c in total:
+            total[c] = [x + y for x, y in zip(total[c], cells[c])]
+
+    def row(cells: dict[str, list[int]]) -> str:
+        share = 100 * cells["reached"][1] / cells["all"][1] if cells["all"][1] else 0
+        return "".join(f"{cells[c][0]:>7,} {cells[c][1]:>9,}" for c in ("reached", "all")) + f"{share:>8.1f}%" + \
+            "".join(f"{cells[c][0]:>7,} {cells[c][1]:>9,}" for c in ("hand-written reached", "hand-written"))
+
+    for a, cells in [*cov["areas"].items(), ("total", total)]:
+        out.append(f"{a:<16}{row(cells)}")
+    for title, cells in cov["apart"].items():
+        out.append(f"{title}, not in the total:")
+        out.append(f"{'':<16}{row(cells)}")
+    for ss in cov["sessions"]:
+        out.append(f"  {ss['name']}: {ss['functions']:,} functions, {ss['bytes']:,} bytes; "
+                   f"{ss['alone']:,} functions, {ss['alone_bytes']:,} bytes that no other session reaches")
+    run = [f for f in frontier if f["calls"]]
+    out.append(f"frontier: the sessions run {len(run)} of its {len(frontier)} functions, "
+               f"{sum(f['bytes'] for f in run):,} of its {sum(f['bytes'] for f in frontier):,} bytes")
+    n = sum(len(v) for v in cov["unreached"].values())
+    out.append(f"hand-written functions that no session reaches: {n}")
+    for a, fns in cov["unreached"].items():
+        line = f"  {a} ({len(fns)}):"
+        for name in fns:
+            if len(line) + len(name) + 1 > 100:
+                out.append(line)
+                line = "   "
+            line += f" {name}"
+        out.append(line)
+    return out
 
 
 def main(argv=None) -> int:
@@ -336,13 +452,20 @@ def main(argv=None) -> int:
     ap.add_argument("--src", default=os.path.join(ROOT, "civ3"), help="the hand-written code")
     ap.add_argument("--frontier", type=int, default=30, metavar="N", help="list the N largest of the frontier")
     ap.add_argument("--json", help="write the whole report here")
+    ap.add_argument("--coverage", nargs="+", default=[], metavar="TSV",
+                    help="the call counts of a coverage build's sessions (CIV3R_COVERAGE)")
     args = ap.parse_args(argv)
     with open(AREAS, "rb") as f:
         table = tomllib.load(f)
     with open(KEPT) as f:
         kept = json.load(f)
     try:
-        reports = [release_report(path, args.overrides, args.src, table, kept) for path in args.exe]
+        sessions = [read_coverage(p) for p in args.coverage]
+        reports = [release_report(path, args.overrides, args.src, table, kept, sessions) for path in args.exe]
+        md5s = {Image.load(path).md5 for path in args.exe}
+        for path, ss in zip(args.coverage, sessions):
+            if not md5s & set(ss.md5.values()):
+                raise ValueError(f"{path} is from a build of none of the releases given")
     except (RecompileError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

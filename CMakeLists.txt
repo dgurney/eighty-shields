@@ -57,6 +57,10 @@ include(cmake/Dependencies.cmake)
 # tells the runtime what it reads and writes, which notes reads of stack that
 # nothing wrote since it was freed. Slow; for finding those reads only.
 option(CIV3_STACK_AUDIT "Log reads of dead stack and of registers other functions left" OFF)
+# Coverage (docs/ARCHITECTURE.md, "Testing aids"): every function counts its
+# calls, which CIV3R_COVERAGE=<file> writes at exit, for finding the code
+# the golden master's sessions run.
+option(CIV3_COVERAGE "Count the calls of each recompiled and hand-written function" OFF)
 include(cmake/Recompile.cmake)
 
 # Hand-written functions (civ3/) take the place of the recompiled ones that
@@ -94,6 +98,7 @@ target_compile_options(recompiled PRIVATE -w -O2 -fno-strict-aliasing)
 
 add_library(rcruntime STATIC
 	runtime/src/audit.cpp
+	runtime/src/coverage.cpp
 	runtime/src/cpu.cpp
 	runtime/src/dispatch.cpp
 	runtime/src/loader.cpp
@@ -141,6 +146,9 @@ if(CIV3_STACK_AUDIT)
 	if(CIV3_OVERRIDES)
 		target_compile_definitions(handwritten PRIVATE RC_STACK_AUDIT)
 	endif()
+endif()
+if(CIV3_COVERAGE AND CIV3_OVERRIDES)
+	target_compile_definitions(handwritten PRIVATE CIV3_COVERAGE)
 endif()
 # Exported symbols give trap backtraces the generated function names.
 set_target_properties(Civ3Remaster PROPERTIES ENABLE_EXPORTS ON)

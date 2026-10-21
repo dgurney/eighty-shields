@@ -28,6 +28,9 @@
 
 #include "civ3_names.h"
 #include "rc/guest.h"
+#ifdef CIV3_COVERAGE
+#include "rc/coverage.h"
+#endif
 #include "rc/log.h"
 
 #include <cstdint>
@@ -301,11 +304,24 @@ inline uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initia
 #define CIV3_TESTER_ENTRY(name)
 #endif
 
+// The coverage build (CIV3_COVERAGE, rc/coverage.h) counts the calls of
+// `civ3_<name>` in the counter of its entry in the function table.
+#ifdef CIV3_COVERAGE
+#define CIV3_COVERAGE_HIT(name)                                                                   \
+	static uint64_t& coverage_ = ::rc::coverage::counter(CIV3_CAT(civ3_, name));                   \
+	::rc::coverage::hit(coverage_);
+#else
+#define CIV3_COVERAGE_HIT(name)
+#endif
+
 // `civ3_<name>`, which runs the body that follows (the wrapper of a macro
 // below).
 #define CIV3_ENTRY(name)                                                                           \
 	static void CIV3_CAT(wrap_, name)(::rc::Cpu & c);                                               \
-	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) { CIV3_CAT(wrap_, name)(c); }             \
+	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {                                         \
+		CIV3_COVERAGE_HIT(name)                                                                     \
+		CIV3_CAT(wrap_, name)(c);                                                                   \
+	}                                                                                               \
 	CIV3_TESTER_ENTRY(name)                                                                         \
 	static void CIV3_CAT(wrap_, name)(::rc::Cpu & c)
 

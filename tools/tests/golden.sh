@@ -30,6 +30,8 @@
 #
 # With STACK_AUDIT_DIR set, each session of a stack audit build writes its log
 # there as <session>.tsv (tools/tests/stack-audit.sh).
+# With COVERAGE_DIR set, each session of a coverage build writes its counts
+# there as <session>.tsv (tools/tests/coverage.sh).
 #
 # Needs CIV3_DIR (the Civ3 Complete install the build was made from). Nothing in the install is
 # modified: the save and all of the game's writes live in a temporary overlay.
@@ -61,6 +63,7 @@ play() {
 	if ! env SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_DETERMINISTIC=1 \
 		CIV3R_OVERLAY="$dir/overlay" CIV3R_SCRIPT="$script" CIV3_DIR="$CIV3_DIR" \
 		${STACK_AUDIT_DIR:+"CIV3R_STACK_AUDIT=$STACK_AUDIT_DIR/$name.tsv"} \
+		${COVERAGE_DIR:+"CIV3R_COVERAGE=$COVERAGE_DIR/$name.tsv"} \
 		"$build/Civ3Remaster" >"$dir/log" 2>&1; then
 		echo "the game failed" >"$dir/error"
 	fi

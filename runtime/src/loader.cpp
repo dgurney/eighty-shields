@@ -3,6 +3,8 @@
 
 #include "rc/runtime.h"
 
+#include "rc/coverage.h"
+
 #include <array>
 #include <fstream>
 #include <map>
@@ -55,6 +57,7 @@ uint32_t u32(const std::vector<uint8_t>& d, size_t o) { return u16(d, o) | (stat
 void register_module(const ModuleDesc* desc) {
 	std::lock_guard lk(g_mod_lock);
 	g_registered[lower(desc->name)] = desc;
+	coverage::attach(desc);
 }
 
 const ModuleDesc* find_registered_module(std::string_view file_name) {

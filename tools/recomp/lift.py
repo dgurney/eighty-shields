@@ -446,6 +446,11 @@ class FunctionLifter:
             # the wrapper below; the frames the resume left are dead. Before
             # the resume points' switch, which jumps past it.
             hdr.insert(3, "    rc::audit::freed(c.esp);" if framed else audit_scope)
+        # A framed function counts its calls in its wrapper, which a resume
+        # does not enter again.
+        hit = self.mod.coverage_hit(fn.entry)
+        if not framed:
+            hdr[3:3] = hit
         if fn.entry in self.prog.flag_entry_funcs:
             # Reads flags its caller set before the call (published in c.rflags).
             hdr.append("    rc::split_eflags(c, c.rflags, cf, pf, zf, sf, of);")
@@ -474,12 +479,12 @@ class FunctionLifter:
             frame_pointer = self.prog.has_frame_pointer(fn.entry)
             points = ", ".join(f"{{{hexu(r)}, {self.resume_depth(r, frame_pointer)}u}}" for r in fn.resumes)
             tail += [f"static const rc::ResumePoint {name}_resumes[] = {{{points}}};",
-                     f"void {name}(rc::Cpu& c) {{", *([audit_scope] if self.mod.audit else []),
+                     f"void {name}(rc::Cpu& c) {{", *hit, *([audit_scope] if self.mod.audit else []),
                      f"    rc::run_resumable(c, {name}_body, {name}_resumes, {len(fn.resumes)}u, "
                      f"{'true' if frame_pointer else 'false'});",
                      "}", ""]
         elif framed:
-            tail += [f"void {name}(rc::Cpu& c) {{", *([audit_scope] if self.mod.audit else []),
+            tail += [f"void {name}(rc::Cpu& c) {{", *hit, *([audit_scope] if self.mod.audit else []),
                      f"    rc::run_resumable(c, {name}_body, nullptr, 0u, false);",
                      "}", ""]
         return "\n".join(hdr + body + tail)
