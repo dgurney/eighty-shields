@@ -9,7 +9,7 @@
 // decimal point is the runtime's, which only setlocale (not linked)
 // changes. The doubles pass through the x87 model as the originals' fld and
 // fstp do, which quiets a signalling NaN. Later code reads nothing of these
-// functions' frames or of the ecx and edx they leave but two bytes of
+// functions' frames or of the ecx and edx they leave but three bytes of
 // GOG's atof (tools/recomp/data/kept.json), so they keep only those, but
 // call at the originals' depths and keep the locals whose addresses they
 // pass on where the originals have them.
@@ -172,7 +172,7 @@ CIV3_CDECL(_cftof) {
 // when there are none), the point and ndec digits, zeros shifted in after
 // it for a negative exponent. With g_fmt, a number that rounding carried
 // to one more digit (decpt - 1 == ndec) is "0" at the end. The number of
-// zeros goes over ndec.
+// zeros is written over ndec's slot.
 CIV3_CDECL(_cftof2) {
 	// Below the saved ebp, ebx, esi and edi.
 	constexpr uint32_t depth = 0x10;

@@ -745,14 +745,10 @@ CIV3_CDECL(_87except) {
 		}
 		civ3::call_at(c, depth, civ3__raise_exc, {record, cw, flags, op, exc + 8, exc + 0x18});
 	}
-	uint32_t r = civ3::call_at(c, depth, civ3__ctrlfp, {rd32(c, cw), all_bits});
-	bool handled = false;
-	if (rd32(c, exc) != 8 && !rd32(c, civ3::globals::_matherr_flag)) {
-		r = civ3::call_at(c, depth, civ3__matherr, {exc});
-		handled = r;
-	}
-	if (!handled) r = civ3::call_at(c, depth, civ3__set_errno, {rd32(c, exc)});
-	return r;
+	civ3::call_at(c, depth, civ3__ctrlfp, {rd32(c, cw), all_bits});
+	if (rd32(c, exc) != 8 && !rd32(c, civ3::globals::_matherr_flag))
+		if (const uint32_t handled = civ3::call_at(c, depth, civ3__matherr, {exc})) return handled;
+	return civ3::call_at(c, depth, civ3__set_errno, {rd32(c, exc)});
 }
 
 #endif
