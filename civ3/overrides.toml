@@ -1895,18 +1895,16 @@ steam = 0x00668917
 gog = 0x0064a10e
 args = ["int32"]
 globals = { _C_Exit_Done = "enum:2", __onexitend = "onexit", __xp_a = "table:2:callback-or-null:cdecl0", __xt_a = "table:2:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-frame = true
 noreturn = true
-level = "faithful"
+level = "readable"
 
 [_exit]
 steam = 0x00668928
 gog = 0x0064a11f
 args = ["int32"]
 globals = { _C_Exit_Done = "enum:2", __onexitend = "onexit", __xp_a = "table:2:callback-or-null:cdecl0", __xt_a = "table:2:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-frame = true
 noreturn = true
-level = "faithful"
+level = "readable"
 
 # _exitflag is a byte; the dword the tester sets covers the padding after
 # it. With it set, __endstdio runs _fcloseall, which it jumps to: that is its
@@ -1934,16 +1932,14 @@ steam = 0x0066b1b1
 gog = 0x0064caf8
 args = ["enum:0x100"]
 globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", _adbgmsg = "callback-or-null:cdecl0", _aexit_rtn = "callback:cdecl1" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [fast_error_exit]
 steam = 0x0066b1d6
 gog = 0x0064cb1d
 args = ["enum:0x100"]
 globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", _adbgmsg = "callback-or-null:cdecl0" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_FF_MSGBANNER]
 steam = 0x0067135d
