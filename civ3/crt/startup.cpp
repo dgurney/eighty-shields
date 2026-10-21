@@ -143,7 +143,7 @@ CIV3_CDECL(_ioinit) {
 	// bytes and three saved registers.
 	constexpr uint32_t depth = 0x58;
 	const uint32_t startup = c.esp - 0x4c;
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const auto call_import = [&](uint32_t slot, std::initializer_list<uint32_t> args) {
 		return civ3::call_indirect_at(c, depth, rc::rd32(c.mem, slot), args);
 	};
@@ -242,7 +242,7 @@ CIV3_CDECL(_XcptFilter) {
 	constexpr uint32_t depth = 0x10;
 	const uint32_t xcptnum = A(0), pointers = A(1);
 	const uint32_t caller_esi = c.esi;
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const uint32_t ptd = civ3::call_at(c, depth, civ3__getptd);
 	const civ3::Holding esi(c, &rc::Cpu::esi, ptd);
 	const uint32_t entry = civ3::call_at(c, depth, civ3_xcptlookup, {xcptnum, rc::rd32(c.mem, ptd + ptd_xcptacttab)});

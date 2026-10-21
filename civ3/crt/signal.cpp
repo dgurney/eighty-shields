@@ -156,6 +156,6 @@ CIV3_CDECL(siglookup) {
 // -1 for a signal it does not know.
 CIV3_CDECL(raise) {
 	// Its callees save ebp, the original's frame pointer.
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	return raise_signal(c, A(0));
 }

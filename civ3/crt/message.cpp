@@ -96,8 +96,8 @@ CIV3_CDECL(_NMSG_WRITE) {
 	civ3::call_at(c, 0x1c8, civ3_strcat, {outmsg, text});
 	// The original holds its ebp frame, the entry's offset in the table in
 	// esi and the name in edi.
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), esi(c, &rc::Cpu::esi, entry - table),
-		edi(c, &rc::Cpu::edi, name);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
+	const civ3::Holding esi(c, &rc::Cpu::esi, entry - table), edi(c, &rc::Cpu::edi, name);
 	return civ3::call_at(c, 0x1d0, civ3___crtMessageBoxA, {outmsg, civ3::globals::str_runtime_library, mb_style});
 }
 

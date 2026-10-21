@@ -122,7 +122,8 @@ CIV3_CDECL(_lock) {
 	if (!rc::rd32(c.mem, slot)) {
 		// The callees save the original's frame pointer, the slot (esi) and the
 		// new section (edi) below the stack, where later code reads them.
-		const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), esi(c, &rc::Cpu::esi, slot);
+		const civ3::Holding ebp = civ3::frame_pointer(c);
+		const civ3::Holding esi(c, &rc::Cpu::esi, slot);
 		const uint32_t section = civ3::call_at(c, 12, civ3_malloc, {critical_section_size});
 		const civ3::Holding edi(c, &rc::Cpu::edi, section);
 		if (!section) civ3::call_at(c, 12, civ3__amsg_exit, {rt_lock});

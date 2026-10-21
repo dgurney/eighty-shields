@@ -236,7 +236,8 @@ CIV3_CDECL(_setargv) {
 	// registers.
 	constexpr uint32_t depth = 0x18;
 	const uint32_t numargs = c.esp - 8, numchars = c.esp - 0xc;
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), ebx(c, &rc::Cpu::ebx, 0);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
+	const civ3::Holding ebx(c, &rc::Cpu::ebx, 0);
 	initmbctable(c, depth);
 	constexpr uint32_t pgmname = civ3::globals::_pgmname;
 	const civ3::Holding esi(c, &rc::Cpu::esi, pgmname);
