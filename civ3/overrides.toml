@@ -1267,37 +1267,32 @@ level = "readable"
 steam = 0x00670ecd
 gog = 0x006530cd
 globals = { _acmdln = "command-line", __mbctype_initialized = "enum:2", _mbctype = "table:0x40:int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_setenvp]
 steam = 0x00670f25
 gog = 0x00653125
 globals = { _aenvptr = "environment", __mbctype_initialized = "enum:2" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [parse_cmdline]
 steam = 0x00671077
 gog = 0x00653277
 args = ["command-line", "pointer-or-null:0x800", "pointer-or-null:0x800", "pointer", "pointer"]
 globals = { _mbctype = "table:0x40:int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_setargv]
 steam = 0x00670fde
 gog = 0x006531de
 globals = { _acmdln = "command-line", __mbctype_initialized = "enum:2", _mbctype = "table:0x40:int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [__crtGetEnvironmentStringsA]
 steam = 0x0067122b
 gog = 0x0065342b
 globals = { f_use_env = "enum:3" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # The startup: the initialisers, the I/O handles and streams, the entry and
 # the filter of its __try.
