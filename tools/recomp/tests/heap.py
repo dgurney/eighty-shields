@@ -30,8 +30,9 @@ is a guest function that returns 1 as many times as the state says, then
 0.
 
 After each call the driver notes in the call log the call's index, every
-register it leaves but ebp (eax, ecx, edx, ebx, esi, edi and esp) and a
-hash of the heap's bookkeeping: the stubs' state, and
+register it leaves but ebp (eax, ebx, esi, edi and esp, and of ecx and edx
+what the function keeps: all of them with `frame = true`, else the parts
+its `keeps` lists) and a hash of the heap's bookkeeping: the stubs' state, and
 Steam's small-block heap's globals, its region headers, and the
 bookkeeping of the region it allocated from last with that region's group
 in use, so that a difference shows at the call that makes it. The rest of
@@ -62,6 +63,7 @@ import random
 import types
 from dataclasses import dataclass
 
+from .. import registers
 from . import templates as T
 from .gen_funcs import copy_snippet, globals_init
 from .harness import BIG, BIG_SIZE, M32, OPT_FUNC, OPT_NO_DEMAND, Snippet, StateGen, Test
@@ -224,15 +226,16 @@ def hash_function(places: dict[str, int], sbh: bool) -> tuple[str, ...]:
     return tuple(out + ["9:", "pop ebx", "pop esi", "ret"])
 
 
-def driver(name: str, targets: dict[str, str]) -> Snippet:
+def driver(name: str, targets: dict[str, str], kept: dict[str, tuple[int, int]]) -> Snippet:
     """The driver at label `name`: it runs the script at SCRIPT, calling
     targets[fn] for the operations on the stack of each (window 0 for those
     before W_WINDOWED, then one each), keeps each result in SLOTS, and notes
-    each call (HEAP_note) with its index, the registers it left (REGS) and
-    HEAP_hash's hash. A block argument is an earlier result, which free and delete use
-    up, and realloc too unless it fails; a used one is null. _msize of a
-    null block is not called (its result is -1). It stops after a failed
-    _heap_init, and returns the number of operations run."""
+    each call (HEAP_note) with its index, the registers it left (REGS, of
+    ecx and edx the bits kept[fn]) and HEAP_hash's hash. A block argument
+    is an earlier result, which free and delete use up, and realloc too
+    unless it fails; a used one is null. _msize of a null block is not
+    called (its result is -1). It stops after a failed _heap_init, and
+    returns the number of operations run."""
     lines = [f"{name}:", "push ebx", "push esi", "push edi", "push ebp", f"mov dword ptr [{W_ESP:#x}], esp",
              f"mov esi, {SCRIPT:#x}", "xor ebp, ebp",
              "10:", f"cmp ebp, dword ptr [{W_OPS:#x}]", "jae 19f",
@@ -256,7 +259,9 @@ def driver(name: str, targets: dict[str, str]) -> Snippet:
             lines += ["push dword ptr [esi+8]", "push dword ptr [esi+4]"]
         else:
             lines += ["push dword ptr [esi+4]"]
-        lines += [f"call {targets[fn]}", "jmp 15f", f"{30 + op}:"]
+        lines += [f"call {targets[fn]}"]
+        lines += [f"and {r}, {m:#x}" for r, m in zip(("ecx", "edx"), kept[fn]) if m != M32]
+        lines += ["jmp 15f", f"{30 + op}:"]
     lines += ["jmp 19f",
               "15:", *(f"mov dword ptr [{W_REGS + 4 * k:#x}], {r}" for k, r in enumerate(REGS)),
               f"mov esp, dword ptr [{W_ESP:#x}]",
@@ -626,13 +631,19 @@ def heap_tests(game: dict, release: str, places: dict[str, int], prepare, data_p
     def copy_of(va: int) -> Snippet:
         return copies[-va] if -va in copies else copies[va]
 
+    # The bits of ecx and edx that each driven function keeps.
+    kept = {}
+    for n in DRIVEN:
+        ov = by_name[n][1]
+        parts = 0o77 << 3 if ov.frame else registers.parse(ov.keeps_registers)
+        kept[n] = (registers.part_bits(parts >> 3 & 7), registers.part_bits(parts >> 6 & 7))
     own = {n: copy_snippet(EXE, by_name[n][0], infos[by_name[n][0]], prefix=f"HP_{n}", callees="O")
            for n in DRIVEN}
     for n, s in own.items():
         hand_written[s.name] = f"civ3_tested_{n}"
-    sides = [("hand-written", driver("HEAP_drive_hand_written", {n: s.name for n, s in own.items()}),
+    sides = [("hand-written", driver("HEAP_drive_hand_written", {n: s.name for n, s in own.items()}, kept),
               list(own.values())),
-             ("recompiled", driver("HEAP_drive_recompiled", {n: copy_of(by_name[n][0]).name for n in DRIVEN}),
+             ("recompiled", driver("HEAP_drive_recompiled", {n: copy_of(by_name[n][0]).name for n in DRIVEN}, kept),
               [])]
     # The copies of the closure, and the stubs that they reach of the roots
     # that the other tests stub.
