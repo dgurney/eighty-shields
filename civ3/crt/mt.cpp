@@ -7,13 +7,10 @@
 // sections are the HLE's, reached through the import table as the original
 // reaches them.
 //
-// These functions run under almost every other part of the runtime, so they
-// keep the original's frames (civ3::push): its saved registers, arguments and
-// return addresses (the entry plus the offset after each call), the
-// registers its callees see and what it leaves in ecx (civ3::pop_ecx). The
-// locks keep only what later code reads of theirs (tools/recomp/data/
+// These functions run under almost every other part of the runtime, and keep
+// only what later code reads of the original's frames (tools/recomp/data/
 // kept.json), which game code that runs on the same stack later finds there
-// (docs/re/stack.md).
+// (docs/re/stack.md), calling where the originals call.
 
 #include "civ3/override.h"
 
@@ -47,14 +44,12 @@ uint32_t tls_index(const rc::Cpu& c) { return rc::rd32(c.mem, civ3::globals::__t
 
 uint32_t lock_slot(uint32_t n) { return civ3::globals::_locktable + 4 * n; }
 
-// A new thread's block (esi), once it is in its TLS slot: the thread's id,
-// and no handle (the runtime's _beginthread would set one). The original's
-// return addresses from the calls are at `at` and `at` + 7.
-void own_block(rc::Cpu& c, uint32_t at) {
-	const uint32_t ptd = c.esi;
-	civ3::call(c, civ3__initptd, {ptd}, at);
-	civ3::pop_ecx(c);
-	const uint32_t id = civ3::call_import(c, civ3::imports::GetCurrentThreadId, {}, at + 7);
+// A new thread's block, once it is in its TLS slot: the thread's id, and no
+// handle (the runtime's _beginthread would set one). Its caller calls from
+// `depth` below its entry esp.
+void own_block(rc::Cpu& c, uint32_t depth, uint32_t ptd) {
+	civ3::call_at(c, depth, civ3__initptd, {ptd});
+	const uint32_t id = civ3::call_indirect_at(c, depth, rc::rd32(c.mem, civ3::imports::GetCurrentThreadId));
 	rc::wr32(c.mem, ptd + thandle, 0xFFFFFFFFu);
 	rc::wr32(c.mem, ptd + tid, id);
 }
@@ -72,65 +67,44 @@ CIV3_CDECL(_initptd) {
 // The calling thread's block, allocated on its first call. A thread that
 // cannot have one is a runtime error. The last error is kept, as callers
 // such as rand are called between a failing Win32 call and GetLastError.
+// The original calls below the esi and edi it saves.
 CIV3_CDECL(_getptd) {
-	constexpr uint32_t self = civ3::entries::_getptd;
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	c.edi = civ3::call_import(c, civ3::imports::GetLastError, {}, self + 0x8);
-	c.esi = civ3::call_import(c, civ3::imports::TlsGetValue, {tls_index(c)}, self + 0x16);
-	if (!c.esi) {
-		c.esi = civ3::call(c, civ3_calloc, {1, ptd_size}, self + 0x25);
-		civ3::pop_ecx(c);
-		if (c.esi && civ3::call_import(c, civ3::imports::TlsSetValue, {tls_index(c), c.esi}, self + 0x3a)) {
-			own_block(c, self + 0x44);
-		} else {
-			civ3::call(c, civ3__amsg_exit, {rt_thread}, self + 0x5a);
-			civ3::pop_ecx(c);
-		}
+	const auto import = [&](uint32_t slot, std::initializer_list<uint32_t> args = {}) {
+		return civ3::call_indirect_at(c, 8, rc::rd32(c.mem, slot), args);
+	};
+	const uint32_t error = import(civ3::imports::GetLastError);
+	uint32_t ptd = import(civ3::imports::TlsGetValue, {tls_index(c)});
+	if (!ptd) {
+		ptd = civ3::call_at(c, 8, civ3_calloc, {1, ptd_size});
+		if (ptd && import(civ3::imports::TlsSetValue, {tls_index(c), ptd})) own_block(c, 8, ptd);
+		else civ3::call_at(c, 8, civ3__amsg_exit, {rt_thread});
 	}
-	civ3::call_import(c, civ3::imports::SetLastError, {c.edi}, self + 0x62);
-	const uint32_t ptd = c.esi;
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
+	import(civ3::imports::SetLastError, {error});
 	return ptd;
 }
 
 // Returns what the last InitializeCriticalSection leaves in eax, as the
-// original does. The original loads the import's address into esi once.
+// original does, which calls below the esi it saves.
 CIV3_CDECL(_mtinitlocks) {
-	constexpr uint32_t self = civ3::entries::_mtinitlocks;
-	civ3::push(c, c.esi);
-	c.esi = rc::rd32(c.mem, civ3::imports::InitializeCriticalSection);
-	uint32_t r = 0, ret = self + 0xf;
-	for (const uint32_t n : static_locks) {
-		r = civ3::call_indirect(c, c.esi, {rc::rd32(c.mem, lock_slot(n))}, ret);
-		ret += 8;
-	}
-	c.esi = civ3::pop(c);
+	const uint32_t initialize = rc::rd32(c.mem, civ3::imports::InitializeCriticalSection);
+	uint32_t r = 0;
+	for (const uint32_t n : static_locks) r = civ3::call_indirect_at(c, 4, initialize, {rc::rd32(c.mem, lock_slot(n))});
 	return r;
 }
 
 // The startup thread's TLS slot and block: 1, or 0 if there is none, which
-// the entry reports as a runtime error.
+// the entry reports as a runtime error. The original calls below the esi it
+// saves.
 CIV3_CDECL(_mtinit) {
-	constexpr uint32_t self = civ3::entries::_mtinit;
-	civ3::push(c, c.esi);
-	civ3::call(c, civ3__mtinitlocks, {}, self + 0x6);
-	const uint32_t index = civ3::call_import(c, civ3::imports::TlsAlloc, {}, self + 0xc);
+	civ3::call_at(c, 4, civ3__mtinitlocks);
+	const uint32_t index = civ3::call_indirect_at(c, 4, rc::rd32(c.mem, civ3::imports::TlsAlloc));
 	rc::wr32(c.mem, civ3::globals::__tlsindex, index);
-	uint32_t r = 0;
-	if (index != 0xFFFFFFFFu) { // TLS_OUT_OF_INDEXES
-		c.esi = civ3::call(c, civ3_calloc, {1, ptd_size}, self + 0x1f);
-		civ3::pop_ecx(c);
-		if (c.esi && civ3::call_import(c, civ3::imports::TlsSetValue, {tls_index(c), c.esi}, self + 0x34)) {
-			own_block(c, self + 0x3e);
-			// mov eax, 1 as push 1; pop eax.
-			civ3::push(c, 1);
-			r = civ3::pop(c);
-		}
-	}
-	c.esi = civ3::pop(c);
-	return r;
+	if (index == 0xFFFFFFFFu) return 0; // TLS_OUT_OF_INDEXES
+	const uint32_t ptd = civ3::call_at(c, 4, civ3_calloc, {1, ptd_size});
+	if (!ptd || !civ3::call_indirect_at(c, 4, rc::rd32(c.mem, civ3::imports::TlsSetValue), {tls_index(c), ptd}))
+		return 0;
+	own_block(c, 4, ptd);
+	return 1;
 }
 
 // A lock's critical section is made on its first use, under the lock-table

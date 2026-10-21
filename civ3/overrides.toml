@@ -973,29 +973,25 @@ level = "readable"
 steam = 0x0066c8f0
 gog = 0x0064dc80
 args = ["pointer"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_getptd]
 steam = 0x0066c903
 gog = 0x0064dc93
 globals = { __tlsindex = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_mtinitlocks]
 steam = 0x0066cefc
 gog = 0x0064f636
 globals = { _locktable = "table:0x30:pointer-or-null" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_mtinit]
 steam = 0x0066c89c
 gog = 0x0064dc2c
 globals = { _locktable = "table:0x30:pointer-or-null", __tlsindex = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # The lock-table lock (0x11) always has its critical section, as in the
 # game: _lock takes it to make the others.
@@ -2129,7 +2125,7 @@ gog = 0x0060ba80
 args = ["ecx=random-state"]
 returns = "st0"
 precision = [24, 53, 64]
-frame = true
+keeps.steam = { frame = [[-89, 1], [-85, 1], [-83, 3]] }
 level = "faithful"
 
 [random_int]
@@ -2137,7 +2133,7 @@ steam = 0x00626440
 gog = 0x0060bab0
 args = ["ecx=random-state", "limit"]
 precision = [24, 53, 64]
-frame = true
+keeps.steam = { frame = [[-99, 3], [-95, 3], [-87, 1], [-15, 3], [-11, 3], [-7, 3]] }
 level = "faithful"
 
 # The map's coordinate and tile helpers (docs/re/map.md). The map kind is a
