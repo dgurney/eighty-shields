@@ -8,7 +8,8 @@
 // calls of the comparator (a guest function) in the same order.
 //
 // The calls are made at the originals' depths, with the values the
-// originals keep in ebx, esi and edi, which the callees save: later code
+// originals keep in ebx, esi and edi and their ebp frames, which the callees
+// save: later code
 // reads some of what swap and shortsort save (tools/recomp/data/kept.json),
 // and the game's comparators save them too. None of the three returns
 // anything, but each leaves a value in eax that a caller could see, as the
@@ -21,41 +22,28 @@ namespace {
 // Partitions of up to this many elements go to shortsort.
 constexpr uint32_t cutoff = 8;
 
-// What the original holds in ebx, esi and edi at a call.
+// What the original holds in ebx, esi, edi and ebp, its frame, at a call.
 struct Registers {
-	uint32_t ebx, esi, edi;
+	uint32_t ebx, esi, edi, ebp;
 };
 
-// Puts `regs` in ebx, esi and edi for the duration of a call.
-class With {
-public:
-	With(rc::Cpu& c, const Registers& regs) : c_(c), saved_{c.ebx, c.esi, c.edi} {
-		c.ebx = regs.ebx;
-		c.esi = regs.esi;
-		c.edi = regs.edi;
-	}
-	~With() {
-		c_.ebx = saved_.ebx;
-		c_.esi = saved_.esi;
-		c_.edi = saved_.edi;
-	}
-	With(const With&) = delete;
-	With& operator=(const With&) = delete;
-
-private:
-	rc::Cpu& c_;
-	const Registers saved_;
+// Holds `regs` for the duration of a call.
+struct Held {
+	Held(rc::Cpu& c, const Registers& regs)
+		: ebx(c, &rc::Cpu::ebx, regs.ebx), esi(c, &rc::Cpu::esi, regs.esi), edi(c, &rc::Cpu::edi, regs.edi),
+		  ebp(c, &rc::Cpu::ebp, regs.ebp) {}
+	const civ3::Holding ebx, esi, edi, ebp;
 };
 
 // A call of the hand-written `fn` at `depth` below the entry esp with
 // `regs`, and the comparator's result for the elements `a` and `b`.
 uint32_t call(rc::Cpu& c, const Registers& regs, uint32_t depth, rc::HostFn fn, std::initializer_list<uint32_t> args,
               uint32_t ret = rc::return_to_host) {
-	const With with(c, regs);
+	const Held held(c, regs);
 	return civ3::call_at(c, depth, fn, args, ret);
 }
 int32_t compare(rc::Cpu& c, const Registers& regs, uint32_t depth, uint32_t comp, uint32_t a, uint32_t b) {
-	const With with(c, regs);
+	const Held held(c, regs);
 	return static_cast<int32_t>(civ3::call_indirect_at(c, depth, comp, {a, b}));
 }
 
@@ -96,12 +84,13 @@ CIV3_CDECL(shortsort) {
 	rc::wr32(c.mem, c.esp + 8, first);
 	// Below its ebp frame and three saved registers.
 	constexpr uint32_t depth = 0x10;
+	const uint32_t ebp = c.esp - 4;
 	uint32_t left;
 	do {
 		uint32_t largest = lo, p = first;
 		for (; p <= end; p += width)
-			if (compare(c, {largest, p, end}, depth, comp, p, largest) > 0) largest = p;
-		left = call(c, {largest, p, end}, depth, civ3_swap, {largest, end, width}, civ3::entries::shortsort + 0x3e);
+			if (compare(c, {largest, p, end, ebp}, depth, comp, p, largest) > 0) largest = p;
+		left = call(c, {largest, p, end, ebp}, depth, civ3_swap, {largest, end, width}, civ3::entries::shortsort + 0x3e);
 		end -= width;
 	} while (end > lo);
 	return left;
@@ -129,28 +118,28 @@ CIV3_CDECL(qsort) {
 		// comes off the stacks.
 		bool done = true;
 		if (size <= cutoff) {
-			left = call(c, {lo, hi, width}, depth, civ3_shortsort, {lo, hi, width, comp});
+			left = call(c, {lo, hi, width, ebp}, depth, civ3_shortsort, {lo, hi, width, comp});
 		} else {
 			// The middle element is the pivot, swapped to the front.
-			left = call(c, {lo, hi, width}, depth, civ3_swap, {lo + (size >> 1) * width, lo, width});
+			left = call(c, {lo, hi, width, ebp}, depth, civ3_swap, {lo + (size >> 1) * width, lo, width});
 			uint32_t loguy = lo, higuy = hi + width;
 			for (;;) {
 				for (;;) {
 					left = loguy += width;
 					if (loguy > hi) break;
-					left = static_cast<uint32_t>(compare(c, {lo, hi, higuy}, depth, comp, loguy, lo));
+					left = static_cast<uint32_t>(compare(c, {lo, hi, higuy, ebp}, depth, comp, loguy, lo));
 					if (static_cast<int32_t>(left) > 0) break;
 				}
 				for (;;) {
 					higuy -= width;
 					if (higuy <= lo) break;
-					left = static_cast<uint32_t>(compare(c, {lo, hi, higuy}, depth, comp, higuy, lo));
+					left = static_cast<uint32_t>(compare(c, {lo, hi, higuy, ebp}, depth, comp, higuy, lo));
 					if (static_cast<int32_t>(left) < 0) break;
 				}
 				if (higuy < loguy) break;
-				left = call(c, {lo, hi, higuy}, depth, civ3_swap, {loguy, higuy, width});
+				left = call(c, {lo, hi, higuy, ebp}, depth, civ3_swap, {loguy, higuy, width});
 			}
-			call(c, {lo, hi, higuy}, depth, civ3_swap, {lo, higuy, width});
+			call(c, {lo, hi, higuy, ebp}, depth, civ3_swap, {lo, higuy, width});
 			left = loguy;
 			// The parts' sizes as the original compares them, as signed
 			// differences: the smaller part is sorted next, the other one
