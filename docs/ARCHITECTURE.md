@@ -385,7 +385,10 @@ thread's first call), so it stays in guest memory where the original
 keeps it (`docs/re/rand.md`). `_getptd`, `_initptd` and the locks
 (`_lock`, `_unlock`, `_mtinitlocks`, and `_mtinit`, which makes the
 startup thread's block) are in `civ3/crt/mt.cpp`; they keep their frames,
-as described above. The floating-point initialisation (`civ3/crt/fp.cpp`)
+as described above, but for `_lock` and `_unlock`, which are `readable` and
+keep what later code reads of theirs: the return address of `_lock`'s
+EnterCriticalSection and the ebp `_unlock` saves, with the return address
+of its LeaveCriticalSection. The floating-point initialisation (`civ3/crt/fp.cpp`)
 writes the x87 control word through the model (`rc::fldcw`), as the
 recompiled `fldcw` does, and runs the Pentium FDIV check with the model's
 x87 operations, so the x87 registers and status word are the recompiled

@@ -10,7 +10,10 @@
 // These functions run under almost every other part of the runtime, so they
 // keep the original's frames (civ3::push): its saved registers, arguments and
 // return addresses (the entry plus the offset after each call), the
-// registers its callees see and what it leaves in ecx (civ3::pop_ecx).
+// registers its callees see and what it leaves in ecx (civ3::pop_ecx). The
+// locks keep only what later code reads of theirs (tools/recomp/data/
+// kept.json), which game code that runs on the same stack later finds there
+// (docs/re/stack.md).
 
 #include "civ3/override.h"
 
@@ -133,51 +136,41 @@ CIV3_CDECL(_mtinit) {
 // A lock's critical section is made on its first use, under the lock-table
 // lock. Another thread may make it first, while this one allocates or waits
 // for the lock-table lock: then the new one is freed. Returns what
-// EnterCriticalSection leaves in eax, as the original does.
+// EnterCriticalSection leaves in eax, as the original does. Later code reads
+// the return address of that call below the stack; the original's frame,
+// ebp, esi and edi, is 12 bytes deep at the other calls.
 CIV3_CDECL(_lock) {
 	constexpr uint32_t self = civ3::entries::_lock;
-	const uint32_t n = A(0);
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.eax = n;
-	civ3::push(c, c.esi);
-	c.esi = lock_slot(n);
-	if (!rc::rd32(c.mem, c.esi)) {
-		civ3::push(c, c.edi);
-		c.edi = civ3::call(c, civ3_malloc, {critical_section_size}, self + 0x20);
-		civ3::pop_ecx(c);
-		if (!c.edi) {
-			civ3::call(c, civ3__amsg_exit, {rt_lock}, self + 0x2e);
-			civ3::pop_ecx(c);
-		}
-		civ3::call(c, civ3__lock, {locktab_lock}, self + 0x36);
-		civ3::pop_ecx(c);
-		if (!rc::rd32(c.mem, c.esi)) {
-			civ3::call_import(c, civ3::imports::InitializeCriticalSection, {c.edi}, self + 0x43);
-			rc::wr32(c.mem, c.esi, c.edi);
+	const uint32_t slot = lock_slot(A(0));
+	if (!rc::rd32(c.mem, slot)) {
+		// The callees save the original's frame pointer, the slot (esi) and the
+		// new section (edi) below the stack, where later code reads them.
+		const uint32_t ebp = c.ebp, esi = c.esi, edi = c.edi;
+		c.ebp = c.esp - 4;
+		c.esi = slot;
+		const uint32_t section = civ3::call_at(c, 12, civ3_malloc, {critical_section_size});
+		c.edi = section;
+		if (!section) civ3::call_at(c, 12, civ3__amsg_exit, {rt_lock});
+		civ3::call_at(c, 12, civ3__lock, {locktab_lock});
+		if (!rc::rd32(c.mem, slot)) {
+			civ3::call_indirect_at(c, 12, rc::rd32(c.mem, civ3::imports::InitializeCriticalSection), {section});
+			rc::wr32(c.mem, slot, section);
 		} else {
-			civ3::call(c, civ3_free, {c.edi}, self + 0x4c);
-			civ3::pop_ecx(c);
+			civ3::call_at(c, 12, civ3_free, {section});
 		}
-		civ3::call(c, civ3__unlock, {locktab_lock}, self + 0x54);
-		civ3::pop_ecx(c);
-		c.edi = civ3::pop(c);
+		civ3::call_at(c, 12, civ3__unlock, {locktab_lock});
+		c.ebp = ebp;
+		c.esi = esi;
+		c.edi = edi;
 	}
-	const uint32_t r =
-		civ3::call_import(c, civ3::imports::EnterCriticalSection, {rc::rd32(c.mem, c.esi)}, self + 0x5e);
-	c.esi = civ3::pop(c);
-	c.ebp = civ3::pop(c);
-	return r;
+	return civ3::call_indirect_at(c, 8, rc::rd32(c.mem, civ3::imports::EnterCriticalSection),
+	                              {rc::rd32(c.mem, slot)}, self + 0x5e);
 }
 
 // Returns what LeaveCriticalSection leaves in eax, as the original does.
+// Later code reads the ebp it saves and the return address of the call.
 CIV3_CDECL(_unlock) {
-	const uint32_t n = A(0);
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.eax = n;
-	const uint32_t r = civ3::call_import(c, civ3::imports::LeaveCriticalSection, {rc::rd32(c.mem, lock_slot(n))},
-	                                     civ3::entries::_unlock + 0x13);
-	c.ebp = civ3::pop(c);
-	return r;
+	civ3::leave(c, -4, c.ebp);
+	return civ3::call_indirect_at(c, 4, rc::rd32(c.mem, civ3::imports::LeaveCriticalSection),
+	                              {rc::rd32(c.mem, lock_slot(A(0)))}, civ3::entries::_unlock + 0x13);
 }

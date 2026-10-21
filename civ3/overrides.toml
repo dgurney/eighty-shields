@@ -1026,16 +1026,18 @@ steam = 0x0066cf25
 gog = 0x0064f65f
 args = ["enum:0x30"]
 globals = { _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-16, 4]] }
+keeps.gog = { frame = [[-15, 3]] }
+level = "readable"
 
 [_unlock]
 steam = 0x0066cf86
 gog = 0x0064f6c0
 args = ["enum:0x30"]
 globals = { _locktable = "table:0x30:pointer-or-null" }
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-11, 3], [-5, 5]] }
+keeps.gog = { frame = [[-12, 4], [-7, 7]] }
+level = "readable"
 
 # Floating-point initialisation, the control word and the float-to-integer
 # conversion.
