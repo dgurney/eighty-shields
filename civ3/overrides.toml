@@ -1533,7 +1533,7 @@ level = "readable"
 [random_init]
 steam = 0x00626480
 args = ["ecx=pointer"]
-level = "readable"
+level = "native"
 
 [random_step]
 steam = 0x006263f0
@@ -1561,7 +1561,7 @@ gog = 0x005d16a0
 args = ["ecx=map", "tile-index"]
 keeps.steam = { frame = [[-3, 3]], registers = ["ch", "ecx[16:31]"] }
 keeps.gog = { frame = [[-4, 4]], registers = ["ecx[16:31]"] }
-level = "readable"
+level = "native"
 
 [tile_at]
 steam = 0x00439620
@@ -1569,27 +1569,27 @@ gog = 0x00437a70
 args = ["map-x", "map-y"]
 globals = { map = "map" }
 keeps.steam = { frame = [[-6, 2]] }
-level = "readable"
+level = "native"
 
 [map_wrap_x]
 steam = 0x00428340
 gog = 0x00426c00
 args = ["ecx=map", "map-x"]
-level = "readable"
+level = "native"
 
 [map_wrap_y]
 steam = 0x00428380
 gog = 0x00426c40
 args = ["ecx=map", "map-y"]
 keeps.registers = ["ecx[16:31]", "edx[16:31]"]
-level = "readable"
+level = "native"
 
 [map_in_bounds]
 steam = 0x00428310
 gog = 0x00426bd0
 args = ["ecx=map", "map-x", "map-y"]
 keeps.registers = ["ecx[16:31]"]
-level = "readable"
+level = "native"
 
 # The tiles (civ3/game/tile.cpp, docs/re/map.md, "Tiles"), the same code in
 # both releases but for the constructor's scheduling. The base's reset calls

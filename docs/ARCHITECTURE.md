@@ -214,16 +214,18 @@ CIV3_STDCALL(eh_vector_destructor_iterator, 4) { ... }                  // pops 
 CIV3_STDCALL64(_alldiv, 4) { ... A64(0) ... A64(2) ...; }              // pops 4 dwords, result in edx:eax
 CIV3_REGISTERS(_ftol) { ... c.eax, c.edx ...; }                         // registers in and out
 CIV3_ESP(_chkstk) { ... c.esp = ...; }                                  // esp too: the body returns
-CIV3_THISCALL(random_int, 1) { ... c.ecx ... A(0) ...; }               // this in ecx, pops 1 dword
-CIV3_THISCALL_ST0(random_step, 0) { ...; return fraction; }             // result pushed on the x87 stack
+CIV3_THISCALL(biq_building_read, 1) { ... c.ecx ... A(0) ...; }        // this in ecx, pops 1 dword
 CIV3_CDECL_X87(atof) { ... rc::fpush(c, ...) ...; }                      // result left on the x87 stack
+CIV3_ADAPTER(map_tile, civ3::map::tile);                                 // a native function's adapter
 ```
 
 The body sees `c` at the call, with the return address at esp; the
 wrapper sets the result and pops what the original's `ret` pops. A result
 in ST(0) is pushed onto the x87 model's stack, rounded by the body as the
 original's arithmetic rounds it, under the guest's precision control
-(`rc::fprec`, or the model's own operations such as `rc::farith`).
+(`rc::fprec`, or the model's own operations such as `rc::farith`). A
+function with a C++ signature instead (`native`, "Native functions" below)
+gets its wrapper from `CIV3_ADAPTER`.
 Hand-written code reads guest memory through `c.mem` (`civ3::ptr`,
 `civ3::addr`) and includes nothing but `rc/guest.h` and the log
 (`rc/log.h`), because it also runs in the tester, which has guest memory
@@ -909,18 +911,87 @@ hand-written function and refuses on a recompiled one:
 |---|---|---|
 | `faithful` | the frame and locals in guest memory (`civ3::push`), register by register where the original is | the frame, the scratch registers, the return addresses its calls push |
 | `readable` | C++ locals, plain control flow, typed views; in guest memory only the locals whose addresses it passes on | its results, its writes to guest memory (the argument slots the original uses as variables among them), its calls in order with their arguments at the original's depths, the callee-saved registers where its callees save them in bytes that are read or compared, and only the frame bytes and the parts of ecx and edx that `tools/recomp/data/kept.json` lists for it ("What a hand-written function keeps") |
-| `native` | a C++ signature (views, `bool`, host strings) that hand-written callers call directly (#83) | the guest ABI only in the adapter that recompiled callers and indirect calls use |
+| `native` | a C++ signature (views, integers, `bool`) that hand-written callers call directly (#83, "Native functions") | the guest ABI only in the adapter that recompiled callers and indirect calls use |
 
 A function moves up to `readable` when it keeps only what the next section says it has
-to. Every hand-written function is `readable` but three, which stay `faithful`, as a
-readable version would have to keep nearly as much of the original: `_sopen`,
-of whose frame later code reads most, and Steam's random step and draw, compiled without
-optimisation, of which later code reads the saved registers, the draw's locals and the
-return address of its call of the step. A readable function writes the bytes it keeps
+to, and to `native` when it also has a C++ signature ("Native functions" below): the
+map's coordinate and tile helpers and the random generator's constructor are. A
+function's level is the lowest that describes its code. Three functions stay
+`faithful`, as a readable version would have to keep nearly as much of the original:
+`_sopen`, of whose frame later code reads most, and Steam's random step and draw,
+compiled without optimisation, of which later code reads the saved registers, the
+draw's locals and the return address of its call of the step. The step and the draw have
+C++ signatures, but their Steam code still keeps the original's frame. A readable function writes the bytes it keeps
 below the stack with `civ3::leave`, and calls with `civ3::call_at` and its variants,
 which push the original's return address where a kept byte holds it. The level says
 how the code is written, not what the tester compares: it compares every function by
 its `keeps`, a `faithful` one too.
+
+### Native functions
+
+A `native` function (#84) is a C++ function in a namespace, with C++ parameters and
+result, which hand-written callers call directly. Only its adapter, `civ3_<name>`, has
+the guest ABI, and recompiled callers, indirect calls and the tester reach the function
+through the adapter. `civ3/include/civ3/native.h` has the mechanism:
+
+```cpp
+// civ3/include/civ3/game/map.h
+namespace civ3::map {
+Tile tile(rc::Cpu& c, Map map, int32_t index);
+}
+CIV3_NATIVE(thiscall, civ3::map::tile);            // the guest convention: cdecl, stdcall or thiscall
+
+// civ3/game/map.cpp
+CIV3_ADAPTER(map_tile, civ3::map::tile);           // civ3_map_tile, for overrides.toml's map_tile
+
+// a hand-written caller
+const Tile t = civ3::direct<civ3::map::tile>(c, depth, map, index);
+```
+
+- **Adapters are templates**, not generated by the recompiler. They are deduced from the
+  C++ signature and the convention that `CIV3_NATIVE` declares next to it, so the types
+  are written only once, in C++. The adapter reads each parameter from ecx (`this`) or
+  its stack slot and converts it: an integer or an enum keeps the low bytes, `bool` is
+  the low byte, as MSVC tests one, and a view is the structure at the address. Then it
+  calls the function, puts the result where the convention puts it (eax, edx:eax for 64
+  bits, ST(0) for a double) and pops what the original's `ret` pops. `overrides.toml`
+  keeps its `args`, which are the tester's argument kinds, not C++ types.
+- **The first parameter is `rc::Cpu& c`.** The function works on guest memory and calls
+  recompiled code through it, and it runs with c.esp at the original's return address,
+  whether it is reached through its adapter or directly. So it keeps what a `readable`
+  function keeps, in the same places: its kept bytes with `civ3::leave`, its calls at the
+  original's depths, and the registers its callers read (`map::wrap_y` still sets ecx
+  and edx as the original's paths leave them).
+- **A direct call leaves the original's call image.** `civ3::direct<fn>(c, at, args...)`
+  writes the stack arguments and the return address where the original's call pushes
+  them, `at` bytes below c.esp (`civ3::At{depth, ret}` for the original's return
+  address), and sets ecx to `this` for thiscall. Then it calls the function as C++ and
+  returns its result as C++. A switch from `civ3::call_at` or `civ3::method_at` to
+  `civ3::direct` changes no guest byte. This is needed: later code reads argument slots
+  and return addresses of direct calls (`player_find_enemy_near` keeps a byte of its
+  calls' argument slot, and Steam's `tile_at` keeps the return address of its call of
+  `map_tile`), and the tester compares them by the caller's keeps. A plain C++ call
+  that leaves nothing would be correct only where nothing of the call is kept. Checking
+  that per call site is not worth it until enough of the game is hand-written that the
+  readers are gone.
+- **Exceptions and `longjmp`** need nothing new. A direct call is a C++ call, as
+  `civ3::call` is: guest exceptions are fatal ("Exceptions" above), and `rc::Resume` and
+  `rc::Return` unwind through a native function as they unwind through any hand-written
+  one. The exe has no `setjmp` (only jgl's libpng does), and the recompiler refuses an
+  override with a `setjmp` return.
+- **Parameter types.** Game objects are views, integers are the original's widths,
+  `bool` is used only where the original's eax is 0 or 1 (`map::in_bounds`), and a view
+  is returned by its address. A guest string or buffer stays a guest address, not a host
+  pointer, because a recompiled callee needs the address. `std::string_view` is allowed
+  only for read-only input that never goes back to the guest. The type for guest
+  pointers is chosen with the C runtime's signatures (#85), which are the first to need
+  one. The adapter takes only parameters of one dword for now.
+- **Overrides that only hand-written code calls** keep their address in
+  `overrides.toml` as the link to the original, and their adapter only for the dispatch
+  table. None of today's does: recompiled code calls all of them.
+
+The self-check's planted bugs in native functions are native functions with adapters
+too, so it checks the adapters' conversions.
 
 ### What a hand-written function keeps
 

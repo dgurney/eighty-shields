@@ -347,28 +347,30 @@ def check_flag_passing(b: Build) -> int:
 
 
 # random_int, with its mask of the limit and its multiplication planted.
-RANDOM_INT = """#include "civ3/view.h"
-CIV3_HAND_WRITTEN(random_step);
+RANDOM_INT = """#include "civ3/game/random.h"
 CIV3_HAND_WRITTEN(_ftol);
-CIV3_THISCALL(random_int, 1) {{
-	const uint32_t limit = A(0) & {mask};
+namespace planted_random_int {{
+int32_t draw(rc::Cpu& c, civ3::Random rng, uint32_t limit) {{
+	limit &= {mask};
 	if constexpr (civ3::release_is_gog) {{
-		civ3::call(c, civ3_random_step, {{}}, civ3::entries::random_int + 0x5);
+		rc::fpush(c, civ3::direct<civ3::random::step>(c, {{0, civ3::entries::random_int + 0x5}}, rng));
 		rc::wr32(c.mem, c.esp + 4, limit);
 		{multiply}
-		civ3::call(c, civ3__ftol, {{}}, civ3::entries::random_int + 0x1d);
-		return c.eax;
+		return static_cast<int32_t>(civ3::call(c, civ3__ftol, {{}}, civ3::entries::random_int + 0x1d));
 	}}
 	const uint32_t frame = civ3::enter_frame(c, 0x50);
-	rc::wr32(c.mem, frame - 4, c.ecx);
+	rc::wr32(c.mem, frame - 4, rng.addr);
 	rc::wr32(c.mem, frame - 8, limit);
 	rc::wrf64(c.mem, frame - 0x10, limit);
-	civ3::call(c, civ3_random_step, {{}}, civ3::entries::random_int + 0x25);
+	rc::fpush(c, civ3::direct<civ3::random::step>(c, {{0, civ3::entries::random_int + 0x25}}, rng));
 	{multiply}
 	civ3::call(c, civ3__ftol, {{}}, civ3::entries::random_int + 0x2d);
 	civ3::leave_frame(c);
-	return c.eax;
-}}"""
+	return static_cast<int32_t>(c.eax);
+}}
+}}
+CIV3_NATIVE(thiscall, planted_random_int::draw);
+CIV3_ADAPTER(random_int, planted_random_int::draw);"""
 
 # _ftol, with its conversion and its pop planted.
 FTOL = """CIV3_REGISTERS(_ftol) {{
@@ -389,27 +391,30 @@ FTOL = """CIV3_REGISTERS(_ftol) {{
 
 # map_tile, with the count it compares the index with planted.
 MAP_TILE = """#include "civ3/game/map.h"
-CIV3_THISCALL(map_tile, 1) {{
-	const civ3::Map map(c, c.ecx);
-	const auto index = static_cast<int32_t>(A(0));
-	c.edx = map.tiles().get();
-	if (!map.tiles(){sign}) return civ3::globals::dummy_tile;
-	civ3::push(c, c.esi);
-	civ3::pop(c);
-	if (index >= static_cast<int32_t>({count})) return civ3::globals::dummy_tile;
-	return map.tiles()[static_cast<uint32_t>(index)].get();
-}}"""
+namespace planted_map_tile {{
+civ3::Tile tile(rc::Cpu& c, civ3::Map map, int32_t index) {{
+	if (!map.tiles(){sign}) return civ3::dummy_tile(c);
+	civ3::leave(c, -4, c.esi);
+	if (index >= static_cast<int32_t>({count})) return civ3::dummy_tile(c);
+	return *map.tiles()[static_cast<uint32_t>(index)];
+}}
+}}
+CIV3_NATIVE(thiscall, planted_map_tile::tile);
+CIV3_ADAPTER(map_tile, planted_map_tile::tile);"""
 
 # tile_at, with its half of x and the mask of its index planted.
 TILE_AT = """#include "civ3/game/map.h"
-CIV3_HAND_WRITTEN(map_tile);
-CIV3_CDECL(tile_at) {{
+namespace planted_tile_at {{
+civ3::Tile tile_at(rc::Cpu& c, int32_t x_, int32_t y_) {{
+	const auto x = static_cast<uint32_t>(x_), y = static_cast<uint32_t>(y_);
 	const civ3::Map map = civ3::the_map(c);
 	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
-	const uint32_t index = (half_width * A(1) + ({x})) & {mask};
-	c.ecx = map.addr;
-	return civ3::call(c, civ3_map_tile, {{index}}, civ3::entries::tile_at + 0x26);
-}}"""
+	const uint32_t index = (half_width * y + ({x})) & {mask};
+	return civ3::direct<civ3::map::tile>(c, {{0, civ3::entries::tile_at + 0x26}}, map, static_cast<int32_t>(index));
+}}
+}}
+CIV3_NATIVE(cdecl, planted_tile_at::tile_at);
+CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"""
 
 
 
@@ -880,26 +885,30 @@ CIV3_CDECL(is_single_player) {
     ("_unlock_fhandle", "leaves the lock of the block's first handle", planted_crt("osfhandle.cpp", (
         "LeaveCriticalSection, {entry(c, fh) + ioinfo_lock},", "LeaveCriticalSection, {rd32(c, block_slot(fh)) + ioinfo_lock},",
         1))),
-    ("random_step", "takes the bits from the state before the step", """#include "civ3/view.h"
-CIV3_THISCALL_ST0(random_step, 0) {
-	const uint32_t self = c.ecx, old = rc::rd32(c.mem, self);
-	rc::wr32(c.mem, self, old * 0x41C64E6Du + 0x3039u);
+    ("random_step", "takes the bits from the state before the step", """#include "civ3/game/random.h"
+namespace planted_random_step {
+double step(rc::Cpu& c, civ3::Random rng) {
+	const uint32_t old = rng.state();
+	rng.state() = old * 0x41C64E6Du + 0x3039u;
 	const uint32_t bits = old >> 16 & 0x7FFF;
 	if constexpr (civ3::release_is_gog) {
 		rc::wr32(c.mem, c.esp - 4, bits);
-		c.eax = rc::rd32(c.mem, self);
+		c.eax = rng.state();
 		c.ecx = bits;
 		return bits * 0x1p-15;
 	}
 	const uint32_t frame = civ3::enter_frame(c, 0x4c);
-	rc::wr32(c.mem, frame - 4, self);
+	rc::wr32(c.mem, frame - 4, rng.addr);
 	rc::wr32(c.mem, frame - 0xc, bits);
 	rc::wr32(c.mem, frame - 8, 0);
 	civ3::leave_frame(c);
-	c.eax = c.edx = self;
+	c.eax = c.edx = rng.addr;
 	c.ecx = bits;
 	return bits * 0x1p-15;
-}"""),
+}
+}
+CIV3_NATIVE(thiscall, planted_random_step::step);
+CIV3_ADAPTER(random_step, planted_random_step::step);"""),
     ("random_int", "multiplies in double precision whatever the precision control", RANDOM_INT.format(
         mask="0xFFFF", multiply="FST(0) = FST(0) * limit;")),
     ("random_int", "uses the limit's high word too", RANDOM_INT.format(
@@ -910,34 +919,39 @@ CIV3_THISCALL_ST0(random_step, 0) {
     ("map_tile", "reads the tile count as a dword", MAP_TILE.format(sign=" || index < 0",
                                                                     count="rc::rd32(c.mem, map.addr + 0x40)")),
     ("map_tile", "takes a negative index", MAP_TILE.format(sign="", count="map.tile_count()")),
-    ("tile_at", "halves x before taking its low word", TILE_AT.format(x="A(0) >> 1 & 0xFFFF", mask="0xFFFF")),
-    ("tile_at", "keeps the index's high word", TILE_AT.format(x="(A(0) & 0xFFFF) >> 1", mask="0xFFFFFFFF")),
+    ("tile_at", "halves x before taking its low word", TILE_AT.format(x="x >> 1 & 0xFFFF", mask="0xFFFF")),
+    ("tile_at", "keeps the index's high word", TILE_AT.format(x="(x & 0xFFFF) >> 1", mask="0xFFFFFFFF")),
     ("map_wrap_x", "wraps modulo the width", """#include "civ3/game/map.h"
-CIV3_THISCALL(map_wrap_x, 1) {
-	const civ3::Map map(c, c.ecx);
-	const int32_t x = static_cast<int32_t>(A(0)), w = map.width();
-	if (!(map.wrap_flags() & 1)) return A(0);
-	c.edx = A(0);
-	if (x < 0) return static_cast<uint32_t>(w + x);
-	c.ecx = static_cast<uint32_t>(w);
-	return static_cast<uint32_t>(x % w);
-}"""),
+namespace planted_map_wrap_x {
+int32_t wrap_x(rc::Cpu&, civ3::Map map, int32_t x) {
+	const int32_t w = map.width();
+	if (!(map.wrap_flags() & 1)) return x;
+	return x < 0 ? w + x : x % w;
+}
+}
+CIV3_NATIVE(thiscall, planted_map_wrap_x::wrap_x);
+CIV3_ADAPTER(map_wrap_x, planted_map_wrap_x::wrap_x);"""),
     ("map_wrap_y", "tests the flag for wrapping x", """#include "civ3/game/map.h"
-CIV3_THISCALL(map_wrap_y, 1) {
-	const civ3::Map map(c, c.ecx);
-	const int32_t y = static_cast<int32_t>(A(0)), h = map.height();
-	if (!(map.wrap_flags() & 1)) return A(0);
-	c.edx = A(0);
-	if (y < 0) return static_cast<uint32_t>(h + y);
+namespace planted_map_wrap_y {
+int32_t wrap_y(rc::Cpu& c, civ3::Map map, int32_t y) {
+	const int32_t h = map.height();
+	if (!(map.wrap_flags() & 1)) return y;
+	c.edx = static_cast<uint32_t>(y);
+	if (y < 0) return h + y;
 	c.ecx = static_cast<uint32_t>(h);
-	return static_cast<uint32_t>(y >= h ? y - h : y);
-}"""),
+	return y >= h ? y - h : y;
+}
+}
+CIV3_NATIVE(thiscall, planted_map_wrap_y::wrap_y);
+CIV3_ADAPTER(map_wrap_y, planted_map_wrap_y::wrap_y);"""),
     ("map_in_bounds", "takes a coordinate on the far edge as in", """#include "civ3/game/map.h"
-CIV3_THISCALL(map_in_bounds, 2) {
-	const civ3::Map map(c, c.ecx);
-	const auto x = static_cast<int32_t>(A(0)), y = static_cast<int32_t>(A(1));
+namespace planted_map_in_bounds {
+bool in_bounds(rc::Cpu&, civ3::Map map, int32_t x, int32_t y) {
 	return x >= 0 && x <= map.width() && y >= 0 && y < map.height();
-}"""),
+}
+}
+CIV3_NATIVE(thiscall, planted_map_in_bounds::in_bounds);
+CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("arena_alloc", "compares the sizes unsigned", planted_memory(
         ("while (arena.free() < size) {",
          "while (static_cast<uint32_t>(arena.free().get()) < static_cast<uint32_t>(size)) {", 2))),

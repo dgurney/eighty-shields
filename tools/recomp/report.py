@@ -53,8 +53,9 @@ KEPT = os.path.join(DATA, "kept.json")
 ORDER = ("C runtime", "engine", "game", "game or engine", "third party")
 FOLDERS = {"crt": "C runtime", "engine": "engine", "game": "game", "net": "game", "dcl": "third party"}
 COLUMNS = (*overrides.LEVELS, "recompiled")
-# The macros that define a hand-written function (civ3/include/civ3/override.h).
-_DEFINITION = re.compile(r"^CIV3_(?:CDECL|CDECL64|CDECL_X87|STDCALL|STDCALL64|THISCALL|THISCALL_ST0|REGISTERS|ESP)"
+# The macros that define a hand-written function (civ3/include/civ3/override.h,
+# and the adapter of a native one, civ3/include/civ3/native.h).
+_DEFINITION = re.compile(r"^CIV3_(?:CDECL|CDECL64|CDECL_X87|STDCALL|STDCALL64|THISCALL|REGISTERS|ESP|ADAPTER)"
                          r"\((\w+)", re.M)
 
 

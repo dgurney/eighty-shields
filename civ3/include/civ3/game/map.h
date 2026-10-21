@@ -1,10 +1,11 @@
 // The map and its tiles (docs/re/map.md). The map is part of the scenario
 // (civ3/game/scenario.h), at the same offset in both releases, and the
-// coordinate helpers (civ3/game/map.cpp) take it in ecx. The tiles' methods
-// are in civ3/game/tile.cpp.
+// coordinate helpers (civ3/game/map.cpp, civ3::map) take it as `this`. The
+// tiles' methods are in civ3/game/tile.cpp.
 #pragma once
 
 #include "civ3/engine/dataio.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -256,4 +257,28 @@ struct Map : View<Map, MapLayout> {
 inline Map the_map(const rc::Cpu& c) { return {c, globals::map}; }
 inline Tile dummy_tile(const rc::Cpu& c) { return {c, globals::dummy_tile}; }
 
+// The coordinate and tile helpers (civ3/game/map.cpp), native functions
+// (civ3/native.h).
+namespace map {
+
+// The tile at an index of the map's tiles, or the dummy tile for an index
+// outside them, or for a map without its tiles.
+Tile tile(rc::Cpu& c, Map map, int32_t index);
+// The tile at (x, y) on the game's map.
+Tile tile_at(rc::Cpu& c, int32_t x, int32_t y);
+// x wrapped around a map that wraps east to west, and y around one that wraps
+// north to south.
+int32_t wrap_x(rc::Cpu& c, Map map, int32_t x);
+int32_t wrap_y(rc::Cpu& c, Map map, int32_t y);
+// Whether (x, y) is on the map, unwrapped.
+bool in_bounds(rc::Cpu& c, Map map, int32_t x, int32_t y);
+
+} // namespace map
+
 } // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::map::tile);
+CIV3_NATIVE(cdecl, civ3::map::tile_at);
+CIV3_NATIVE(thiscall, civ3::map::wrap_x);
+CIV3_NATIVE(thiscall, civ3::map::wrap_y);
+CIV3_NATIVE(thiscall, civ3::map::in_bounds);

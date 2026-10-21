@@ -377,18 +377,6 @@ inline uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initia
 	}                                                             \
 	static uint32_t CIV3_CAT(impl_, name)(::rc::Cpu & c)
 
-// thiscall, result in ST(0): the wrapper pushes the value the body returns
-// onto the x87 model's stack, which the body has rounded as the original's
-// arithmetic would (rc::fprec). eax is what the body leaves in it.
-#define CIV3_THISCALL_ST0(name, nargs)                            \
-	static double CIV3_CAT(impl_, name)(::rc::Cpu & c);           \
-	CIV3_ENTRY(name) {                                            \
-		const double r_ = CIV3_CAT(impl_, name)(c);               \
-		::rc::fpush(c, r_);                                       \
-		c.esp += 4 + 4 * (nargs);                                 \
-	}                                                             \
-	static double CIV3_CAT(impl_, name)(::rc::Cpu & c)
-
 // cdecl, result in ST(0) that the body leaves on the x87 model's stack itself,
 // as the original's last load or a callee leaves it there; eax is what the
 // body leaves in it. The C runtime's math functions.
