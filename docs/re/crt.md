@@ -1481,4 +1481,11 @@ arguments popped only after the next call (`_input`'s white space, the
 digits' `_aullrem` and `_aulldiv`), and `printf`'s and `fscanf`'s arguments
 left on the stack under the next call's. The double `_cftoe`, `_cftof` and
 `_cftog` pass on passes through the x87 model (`fld`, `fstp`), and so does
-the one `_fltin2` stores, as in the original.
+the one `_fltin2` stores, as in the original. The 12-byte arithmetic
+(`ld12.cpp`) is readable instead: of its frames later code reads only
+`_ShrMan`'s saved ebx and counter (GOG) or the counter's low word (Steam)
+and the counter GOG's `___ld12mul` leaves in the slot of y
+(`tools/recomp/data/kept.json`). It still writes the argument slots the
+originals use as variables, keeps the numbers whose addresses they pass on
+at their places in the frames, calls at the originals' depths, and gives
+`_ShrMan` the exponent in ebx, which `_ld12cvt` holds there.

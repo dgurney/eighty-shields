@@ -2700,162 +2700,143 @@ level = "faithful"
 steam = 0x006726d0
 gog = 0x006545bd
 args = ["buffer:0xc", "double-pointer"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [I10_OUTPUT]
 steam = 0x00673c1e
 gog = 0x00655a9e
 args = ["ldouble", "digits-wanted", "enum:2", "buffer:0x20"]
 globals = { str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", _pow10pos = "image", _pow10neg = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [___ld12mul]
 steam = 0x00673eb1
 gog = 0x00655d31
 args = ["ld12", "ld12"]
-frame = true
-level = "faithful"
+keeps.gog = { frame = [[8, 4]] }
+level = "readable"
 
 [___multtenpow12]
 steam = 0x006740d1
 gog = 0x00655f51
 args = ["ld12", "pow10", "enum:2"]
 globals = { _pow10pos = "image", _pow10neg = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [___mtold12]
 steam = 0x00673b57
 gog = 0x006559d7
 args = ["mantissa-digits", "digit-count", "buffer:0xc"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [__addl]
 steam = 0x00673a7d
 gog = 0x006558fd
 args = ["int32", "int32", "buffer:4"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [___add_12]
 steam = 0x00673a9e
 gog = 0x0065591e
 args = ["man12", "man12"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [___shl_12]
 steam = 0x00673afc
 gog = 0x0065597c
 args = ["man12"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [___shr_12]
 steam = 0x00673b2a
 gog = 0x006559aa
 args = ["man12"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_ZeroTail]
 steam = 0x00672211
 gog = 0x006540fe
 args = ["man12", "mantissa-bit"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_IncMan]
 steam = 0x0067225a
 gog = 0x00654147
 args = ["man12", "mantissa-bit"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_RoundMan]
 steam = 0x006722b0
 gog = 0x0065419d
 args = ["man12", "mantissa-bit"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_CopyMan]
 steam = 0x0067233c
 gog = 0x00654229
 args = ["man12", "man12"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_FillZeroMan]
 steam = 0x00672357
 gog = 0x00654244
 args = ["man12"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_IsZeroMan]
 steam = 0x00672363
 gog = 0x00654250
 args = ["man12"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_ShrMan]
 steam = 0x0067237e
 gog = 0x0065426b
 args = ["man12", "mantissa-bit"]
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-8, 2]] }
+keeps.gog = { frame = [[-20, 4], [-8, 2]] }
+level = "readable"
 
 [_ld12cvt]
 steam = 0x0067240b
 gog = 0x006542f8
 args = ["ld12", "buffer:8", "fp-format"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_ld12tod]
 steam = 0x00672577
 gog = 0x00654464
 args = ["ld12", "buffer:8"]
 globals = { _IeeeDbl = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_ld12tof]
 steam = 0x0067258d
 gog = 0x0065447a
 args = ["ld12", "buffer:4"]
 globals = { _IeeeFlt = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_atodbl]
 steam = 0x006725a3
 gog = 0x00654490
 args = ["buffer:8", "float-text"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_atoflt]
 steam = 0x006725d0
 gog = 0x006544bd
 args = ["buffer:4", "float-text"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeFlt = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [__strgtold12]
 steam = 0x006728fa
 gog = 0x0065484a
 args = ["buffer:0xc", "buffer:4", "float-text", "enum:2", "scale", "scale", "enum:2"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_fltin2]
 steam = 0x0066e6e4
