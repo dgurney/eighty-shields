@@ -100,7 +100,8 @@ CIV3_CDECL(_freebuf) {
 	const uint32_t stream = A(0);
 	const uint32_t flags = get(c, stream, f_flag);
 	if (!(flags & inuse) || !(flags & iomybuf)) return flags;
-	// The original saves esi first.
+	// The original saves esi and holds the stream in it, which free saves.
+	const civ3::Holding esi(c, &rc::Cpu::esi, stream);
 	civ3::call_at(c, 4, civ3_free, {get(c, stream, f_base)});
 	set(c, stream, f_flag, get(c, stream, f_flag) & ~(iomybuf | iosetvbuf));
 	set(c, stream, f_ptr, 0);
@@ -121,9 +122,7 @@ CIV3_CDECL(_flush) {
 		const uint32_t base = get(c, stream, f_base);
 		const uint32_t n = get(c, stream, f_ptr) - base;
 		if (static_cast<int32_t>(n) > 0) {
-			// The original saves three registers, and holds the count in
-			// edi.
-			const civ3::Holding edi(c, &rc::Cpu::edi, n);
+			// The original saves three registers.
 			if (civ3::call_at(c, 0xc, civ3__write, {get(c, stream, f_file), base, n}) == n) {
 				if (get(c, stream, f_flag) & iorw) set(c, stream, f_flag, get(c, stream, f_flag) & ~iowrt);
 			} else {
@@ -226,9 +225,10 @@ CIV3_CDECL(_flsbuf) {
 	rc::wr32(c.mem, written_at, 0);
 	flags = (flags & ~ioeof) | iowrt;
 	set(c, stream, f_flag, flags);
-	// The original holds its frame pointer in ebp, which _lock saves, and
-	// the bytes it writes in edi, which the I/O functions save.
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
+	// The original holds its frame pointer in ebp, which _lock saves, the
+	// handle in ebx, which the heap saves, and the bytes it writes in edi,
+	// which the I/O functions save.
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), ebx(c, &rc::Cpu::ebx, fh);
 	if (!(flags & anybuf)) {
 		const bool console = (stream == stdout_stream() || stream == stderr_stream()) &&
 		                     civ3::call_at(c, depth, civ3__isatty, {fh}) != 0;
@@ -278,6 +278,9 @@ CIV3_CDECL(_stbuf) {
 	if (get(c, stream, f_flag) & anybuf) return 0;
 	uint32_t buffer = rd32(c, slot);
 	if (!buffer) {
+		// The original holds the size in ebx and the slot in edi, which the
+		// heap saves.
+		const civ3::Holding ebx(c, &rc::Cpu::ebx, internal_bufsiz), edi(c, &rc::Cpu::edi, slot);
 		buffer = civ3::call_at(c, 0xc, civ3_malloc, {internal_bufsiz});
 		rc::wr32(c.mem, slot, buffer);
 	}
@@ -323,8 +326,12 @@ CIV3_CDECL(_ungetc_lk) {
 	if (ch == eof) return eof;
 	const uint32_t flags = get(c, stream, f_flag);
 	if (!(flags & ioread) && (!(flags & iorw) || (flags & iowrt))) return eof;
-	// The original saves ebx and esi.
-	if (!get(c, stream, f_base)) civ3::call_at(c, 8, civ3__getbuf, {stream});
+	// The original saves ebx and esi, and holds the character in ebx, which
+	// the heap saves.
+	if (!get(c, stream, f_base)) {
+		const civ3::Holding ebx(c, &rc::Cpu::ebx, ch);
+		civ3::call_at(c, 8, civ3__getbuf, {stream});
+	}
 	const uint32_t ptr = get(c, stream, f_ptr);
 	if (ptr == get(c, stream, f_base)) {
 		if (get(c, stream, f_cnt)) return eof;
