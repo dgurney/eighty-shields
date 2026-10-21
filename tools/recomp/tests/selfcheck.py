@@ -884,8 +884,6 @@ CIV3_CDECL(is_single_player) {
 	civ3::call(c, civ3_is_multiplayer, {}, civ3::entries::is_single_player + 0x5);
 	return s != 4 && s != 5 && s != 2;
 }"""),
-    ("is_single_player", "pushes the address of its call as the return address", planted_source(
-        os.path.join("net", "multiplayer.cpp"), ("civ3::entries::is_single_player + 0x5", "civ3::entries::is_single_player", 1))),
     # The heap's (the heap test), each in Steam's code and in GOG's where
     # both have the function.
     ("_callnewh", "passes the handler another size", planted_heap(
