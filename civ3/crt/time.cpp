@@ -305,8 +305,6 @@ CIV3_CDECL(_isindst) {
 CIV3_CDECL(_isindst_lk) {
 	const uint32_t tb = A(0);
 	if (!rd(c, civ3::globals::_daylight)) return 0;
-	// The callees save ebx, esi and edi, which hold 1, tb and 0.
-	const civ3::Holding ebx(c, &rc::Cpu::ebx, 1), esi(c, &rc::Cpu::esi, tb), edi(c, &rc::Cpu::edi, 0);
 	const uint32_t year = rd(c, tb + tm_year);
 	if (year != rd(c, civ3::globals::dststart + tr_year) || year != rd(c, civ3::globals::dstend + tr_year)) {
 		if (rd(c, civ3::globals::tzapiused)) {
@@ -363,8 +361,9 @@ CIV3_CDECL(cvtdate) {
 	               date = A(6), hour = A(7), minute = A(8), second = A(9), msec = A(10);
 	uint32_t yday;
 	if (datetype == use_rule) {
-		const uint32_t leap = year & 3;
-		wr(c, c.esp + 0xc, leap);
+		// Nonzero in a common year (year_days).
+		const uint32_t common_year = year & 3;
+		wr(c, c.esp + 0xc, common_year);
 		const uint32_t first = year_days(c, year, month - 1) + 1;
 		// The weekday of the month's first day: 1970-01-01 (day 25567
 		// from 1900) was a Thursday.
@@ -374,7 +373,7 @@ CIV3_CDECL(cvtdate) {
 		else before = wday < s32(dayofweek);
 		yday = first + week * 7 - static_cast<uint32_t>(wday) + dayofweek - (before ? 7 : 0);
 		if (week == 5) {
-			const uint32_t last = leap ? days(c, month) : lpdays(c, month);
+			const uint32_t last = common_year ? days(c, month) : lpdays(c, month);
 			if (s32(yday) > s32(last)) yday -= 7;
 		}
 	} else {
@@ -444,13 +443,9 @@ CIV3_CDECL(_getenv_lk) {
 CIV3_CDECL(clock) {
 	const uint32_t now = c.esp - 0xc; // low dword first
 	call_import_at(c, 0x10, civ3::imports::GetSystemTimeAsFileTime, {now});
-	// The callees save ebp, the original's frame pointer, and _aulldiv's
-	// edi, which holds 0.
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
 	civ3::call_at(c, 0x10, civ3__allmul, {rd(c, now + 4), 0, 0, 1});
 	const uint64_t start = rd(c, civ3::globals::_start_time) | uint64_t{rd(c, civ3::globals::_start_time + 4)} << 32;
 	const uint64_t ticks = (uint64_t{c.edx} << 32 | c.eax) - start + rd(c, now);
-	const civ3::Holding edi(c, &rc::Cpu::edi, 0);
 	return civ3::call_at(c, 0x10, civ3__aulldiv,
 	                     {static_cast<uint32_t>(ticks), static_cast<uint32_t>(ticks >> 32), 10000, 0});
 }
