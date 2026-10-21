@@ -45,7 +45,7 @@ namespace {
 constexpr uint32_t ioinfo_osfhnd = 0, ioinfo_osfile = 4, ioinfo_pipech = 5;
 // osfile: FOPEN, FEOFLAG (Ctrl-Z read), FCRLF (the last read ended in LF),
 // FPIPE, FNOINHERIT, FAPPEND, FDEV and FTEXT.
-constexpr uint8_t fopen = 0x01, feoflag = 0x02, fcrlf = 0x04, fpipe = 0x08, fnoinherit = 0x10, fappend = 0x20,
+constexpr uint8_t f_open = 0x01, feoflag = 0x02, fcrlf = 0x04, fpipe = 0x08, fnoinherit = 0x10, fappend = 0x20,
                   fdev = 0x40, ftext = 0x80;
 
 // _open's flags.
@@ -105,7 +105,7 @@ struct Entry {
 // The locking functions' test that the handle is below _nhandle (unsigned)
 // and open.
 bool is_open(const rc::Cpu& c, uint32_t fh) {
-	return fh < rd32(c, civ3::globals::_nhandle) && Entry(c, fh).osfile() & fopen;
+	return fh < rd32(c, civ3::globals::_nhandle) && Entry(c, fh).osfile() & f_open;
 }
 
 // errno through _errno and _doserrno through __doserrno, called at `depth`.
@@ -621,7 +621,7 @@ CIV3_CDECL(_sopen) {
 		c.eax = static_cast<uint32_t>(static_cast<int32_t>(c.ebx) >> 5);
 		c.ecx = civ3::pop(c);
 		c.ecx = civ3::pop(c);
-		const uint8_t flags = rd8(c, flags_at) | fopen;
+		const uint8_t flags = rd8(c, flags_at) | f_open;
 		set_low_byte(c.ecx, flags);
 		c.edi = civ3::globals::__pioinfo + 4 * c.eax; // the block's slot
 		c.eax = c.ebx & 31;
