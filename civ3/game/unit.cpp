@@ -193,7 +193,7 @@ CIV3_THISCALL(unit_read, 1) {
 	const Unit u(c, c.ecx);
 	const UnitEscorters e = u.escorters();
 	const uint32_t bytes = A(0);
-	const civ3::IdList units = civ3::the_units(c);
+	const civ3::IdList units = civ3::the_unit_list(c);
 	const Holding ebx(c, &Cpu::ebx, u.addr);
 	// esi counts the escorters, then holds what is read.
 	uint32_t i = 0;

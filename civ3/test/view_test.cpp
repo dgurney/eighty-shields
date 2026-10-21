@@ -663,7 +663,7 @@ void game_views() {
 	CHECK_EQ(the_scenario(c).addr, globals::scenario);
 	CHECK_EQ(the_game(c).addr, globals::game);
 	CHECK_EQ(save_major(c).addr, globals::save_major);
-	CHECK_EQ(the_units(c).addr, globals::units);
+	CHECK_EQ(the_unit_list(c).addr, globals::units);
 }
 
 } // namespace

@@ -917,11 +917,16 @@ Two rules for code that uses views:
 
 The structures live in one header per subsystem next to the hand-written code
 (`civ3/include/civ3/game/map.h`, `engine/dataio.h`), and each is documented in `docs/re/`
-(`map.md`, `bic.md`, `saves.md`), with the evidence for each field. The first are the
-map's fields that its coordinate helpers use (`civ3/game/map.cpp`), the saved game's and the scenario's
-file headers, the serialisation base class that every saved object derives from, and
-what the save and scenario loaders read first of the game and scenario objects. Each
-global object has an accessor (`the_map(c)`, `the_game(c)`, `the_scenario(c)`) from its
+(`map.md`, `bic.md`, `saves.md`, `units.md`, `cities.md`, `players.md`), with the
+evidence for each field. They declare the map's fields that its coordinate helpers use
+(`civ3/game/map.cpp`), the saved game's and the scenario's file headers, the serialisation
+base class that every saved object derives from, the game and scenario objects as far as
+their loaders read them, and the objects that game logic works on: tiles (`map.h`),
+units (`unit.h`), cities and their citizens (`city.h`), the players (`player.h`), the
+game's lists of objects by id (`id_list.h`) and every section's record of the scenario
+(`biq/`), each with its vtable's slots as an enum and its constructor and records
+hand-written. Each global object has an accessor (`the_map(c)`, `the_game(c)`,
+`the_scenario(c)`, `the_players(c)`, `the_unit_list(c)`, `the_city_list(c)`) from its
 `[globals]` name. A layout that declares a structure only up to its last known field
 says `static constexpr bool partial = true;` and asserts its size as at most the
 structure's: an array of it does not compile, as its size is not the structure's stride,
