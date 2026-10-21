@@ -454,7 +454,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   others, cities whose parts and citizens have callbacks for their record
   methods, and their records of every version and format, the citizens in
   each order and a failure at each record (`cities.py`), the scenario's
-  records (`biq.py`, `rules.py`) in files that streams read, whole, cut
+  records and objects (`biq.py`, `rules.py`, `sections.py`) in files that
+  streams read, whole, cut
   short at each field or past the file's end, of each count, and its arrays
   of them, the scenario's fields of each version their readers tell apart,
   the C++ runtime's
@@ -522,7 +523,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   message, a dialog box, the C runtime's iterators over arrays of objects,
   which zero the elements rather than construct them, as the constructors
   read what deeper frames left in theirs, which the copies' frames are not,
-  and `exit`, `_exit` and
+  the scenario's resize functions of LEAD and UNIT, which allocate zeroed
+  records, the popup and error box of an unexpected count in a scenario
+  and the text labels' check, and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return, but for the registers other than esp,

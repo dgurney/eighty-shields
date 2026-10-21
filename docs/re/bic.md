@@ -37,22 +37,22 @@ Its size is 0x24f68 to 0x24f88 bytes, to the next global (0x00a0ac90 /
 | `load_path` | 0x63f | char[0x104] | the file the loader reads (`lstrcpynA`); `save0.tmp` after a saved game's load |
 | `sections_loaded` | 0x848 | uint32[5] | a bit per section as it loads, as in the loader's request mask (below): -1 from the constructor, 0 from the reset |
 | `default_citizen` | 0x85c | int32 | the last CTZN record whose first field is set |
+| `lowest_culture_ratio`, `lowest_culture_ratio_index` | 0x860, 0x864 | int32 | the lowest CULT `ratio_percent` and its record (the first of equal ones), which CULT's load sets to 0 and -1 and then finds (0x005a7000 / 0x00599550); 33 and 5 in the benchmark |
 | `default_government` | 0x868 | int32 | the last GOVT record whose `is_default` is set, else 0: Despotism, 1, in the benchmark |
+| `first_human_player` | 0x86c | int32 | the first LEAD record whose `human` is set; -1 without LEAD records (the benchmark's); with records but none human, record 0 is made human and it is 0 |
 | `base_unit_type_count` | 0x874 | int32 | the PRTO records whose `base_type` is -1, which the PRTO reader counts ("PRTO, TERR and GOOD"); a saved game's GAME record of a format before 0x11 sizes an array by it; 124 in the benchmark |
 | counts | 0x878 to 0x8c4 | int32 | one per section (below), compared signed |
 | `transition_government` | 0x8c8 | int32 | the last GOVT record whose `is_transition` is set, else -1: Anarchy, 0 |
 | `version` | 0x8cc | 0x2d4 bytes | the VER# record (below) |
 | `old_format` | 0xba0 | uint8 | set for a version below 12.03 (`major + minor * 0.01`), or 12 TERR records, which the loader converts to 14; the TILE reader reads it |
 | arrays | 0xba4 to 0x3e28 | pointers | one per section (below) |
+| `game_setup` | 0xbc8 | 0x3100 bytes | the GAME section's object ("The other sections") |
+| `rules` | 0x3cdc | 0x138 bytes | the RULE section's object ("The other sections") |
 
 Not declared: a byte at 0x1c that reading the "BIC " record sets; a char[0x104]
-at 0x22c, in the record; at 0x860 and 0x864 dwords that CULT's load sets to
-0 and -1; at
-0x86c the first LEAD record with 0x08 set, else 0 **[guess: the human
-player]**; at 0x870 the TECH records whose era is not -1; the GAME
-section's object at 0xbc8, the RULE section's at 0x3cdc (vtable
-0x0068775c / 0x0066a650), and at 0x3e2c the pointer to the FLAV section's
-records, which are nested.
+at 0x22c, in the record; at 0x870 the TECH records whose era is not -1;
+and at 0x3e2c the pointer to the FLAV section's records, which are
+nested ("The other sections").
 
 ## Sections
 
@@ -75,9 +75,9 @@ a local, and their records start with a field. The bit is the one in
 | CLNY | 0x884 | 0xbb0 | 0x14 | - | 1, 1 | 0x005a9490 / 0x0059b8d0 |
 | CULT | 0x888 | 0xbb4 | 0x5c | 0x00 | 0, 2 | 0x005a9550 / 0x0059b990 |
 | DIFF | 0x88c | 0xbb8 | 0x7c | 0x00 | 0, 3 | 0x005a9620 / 0x0059ba50 |
-| ERAS | 0x890 | 0xbbc | 0x10c | 0x00 | 0, 4 | 0x005a96f0 / 0x0059bb20; the count must be 4 |
-| ESPN | 0x894 | 0xbc0 | 0xec | 0x00 | 0, 5 | 0x005a97e0 / 0x0059bc10 |
-| EXPR | 0x898 | 0xbc4 | 0x2c | 0x00 | 0, 6 | 0x005a98d0 / 0x0059bcf0; the count must be 4 |
+| ERAS | 0x890 | 0xbbc | 0x10c | 0x00 | 0, 4 | 0x005a96f0 / 0x0059bb20; a count other than 4 shows an error |
+| ESPN | 0x894 | 0xbc0 | 0xec | 0x00 | 0, 5 | 0x005a97e0 / 0x0059bc10; a count other than 9 shows an error |
+| EXPR | 0x898 | 0xbc4 | 0x2c | 0x00 | 0, 6 | 0x005a98d0 / 0x0059bcf0; a count other than 4 shows an error |
 | GOOD | 0x89c | 0x3ccc | 0x5c | 0x00 | 0, 7 | 0x005a9980 / 0x0059bd90 |
 | GOVT | 0x8a0 | 0x3cd0 | 0x1e8 | 0x08 | 0, 8 | 0x005a9a70 / 0x0059be40 |
 | LEAD | 0x8a4 | 0x3cd4 | 0x6c | 0x00 | 2, 1 | 0x005a9b10 / 0x0059bee0 |
@@ -85,10 +85,10 @@ a local, and their records start with a field. The bit is the one in
 | RACE | 0x8ac | 0x3cc8 | 0x974 | 0x10 | 0, 11 | 0x005a9d90 / 0x0059c150, which its reader inlines with the count at most 32 |
 | SLOC | 0x8b0 | 0x3e14 | 0x10 | - | 1, 2 | 0x005a9e50 / 0x0059c210 |
 | TECH | 0x8b4 | 0x3e18 | 0x74 | 0x00 | 0, 12 | 0x005a9f00 / 0x0059c2c0 |
-| TFRM | 0x8b8 | 0x3e1c | 0x74 | 0x00 | 0, 14 | 0x005a9ff0 / 0x0059c370 |
+| TFRM | 0x8b8 | 0x3e1c | 0x74 | 0x00 | 0, 14 | 0x005a9ff0 / 0x0059c370; always 13 |
 | TERR | 0x8bc | 0x3e20 | 0xf0 | 0x04 | 0, 13 | 0x005aa0e0 / 0x0059c420; always 14 |
 | UNIT | 0x8c0 | 0x3e24 | 0x7c | - | 1, 3 | 0x005aa190 / 0x0059c4d0 |
-| WSIZ | 0x8c4 | 0x3e28 | 0x54 | 0x00 | 0, 15 | 0x005aa250 / 0x0059c590 |
+| WSIZ | 0x8c4 | 0x3e28 | 0x54 | 0x00 | 0, 15 | 0x005aa250 / 0x0059c590; a count other than 5 shows an error |
 
 The other sections: VER# (4, 0) goes to `version`, GAME (2, 0) to the
 object at 0xbc8, RULE (0, 9) to the one at 0x3cdc, FLAV (0, 16) through the
@@ -598,6 +598,276 @@ RACE's 32. The copies of the resizes and of RACE's section reader push the
 records' constructors and destructors, which the tester points at their
 copies, as the lifted side reaches them by their game entries.
 
+## The other sections
+
+The records of CULT, DIFF, ERAS, ESPN, EXPR, LEAD, TFRM and WSIZ, of the
+map's CITY, CLNY, SLOC and UNIT, and the GAME and RULE sections' objects,
+as `civ3/include/civ3/game/biq/` declares them. The fields are read from
+their readers, constructors and the fix-ups of older files, in both
+releases, and checked in the benchmark save's rules (identical in both
+releases but for heap pointers). conquests.biq has no map and no players:
+the CITY, CLNY, SLOC, UNIT and LEAD fields were checked in the scenarios
+of `Conquests/Scenarios/` instead, whose records the readers' order parses
+to their lengths (`9 MP WWII in the Pacific.biq` has all of them).
+Names from the community's BIQ documents and the C3X header, whose order
+the readers confirm, are **[community]**: what such a field does in the
+game is not traced.
+
+The hand-written functions are in `civ3/game/biq/`. Each section's reader
+reads `tag, count` (a section the loader reads itself the same way), the
+resize function frees the array and allocates `count` records, storing the
+count as given even when it is not positive or the allocation fails, and
+each record's reader keeps what is left of the length (the *Left* of the
+table above, or the argument slot of its file for the map's records and
+GAME's) as it reads a field only while that holds it. Fields come in
+groups, which the original's checks leave at the first that does not fit
+(`civ3/include/civ3/game/biq/reader.h`); the end seeks past what is left,
+which stays in the record. A file that ends early leaves the rest of the
+length to the seek. The fix-ups of older files write records by their
+index, without checking the count.
+
+| What | Steam | GOG | Hand-written |
+|---|---|---|---|
+| CULT reader, find_lowest_culture_ratio | 0x005f09c0, 0x005a7000 | 0x005e1180, 0x00599550 | yes |
+| DIFF reader, section reader | 0x005f0ca0, 0x005a2af0 | 0x005e1460, 0x005952c0 | yes |
+| ERAS reader, clear_researchers | 0x005f0fd0, 0x005f0ec0 | 0x005e1790, 0x005e1680 | yes |
+| ESPN reader, section reader | 0x005f1190, 0x005a3120 | 0x005e1950, 0x005958f0 | yes |
+| EXPR reader | 0x005f1310 | 0x005e1ad0 | yes |
+| TFRM constructor, reader, section reader | 0x005f7fe0, 0x005f8140, 0x005a41b0 | 0x005e8790, 0x005e88f0, 0x00596990 | yes |
+| WSIZ reader, section reader | 0x00607130, 0x005a4800 | 0x005f7390, 0x00596fd0 | yes |
+| resize: CULT, DIFF, ERAS, ESPN, EXPR, TFRM, WSIZ | the table above | | yes |
+| LEAD constructor, reset `(human)`, destructor, reader, section reader | 0x005a9bc0, 0x005f3c60, 0x00403a50, 0x005f3cf0, 0x005a33b0 | 0x0059bf90, 0x005e4400, 0x00403570, 0x005e4490, 0x00595b80 | yes |
+| LEAD set_start_tech_count, set_start_unit_count `(n)` | 0x005f4240, 0x005f4320 | 0x005e49e0, 0x005e4ac0 | yes |
+| CITY constructor, reset, destructor, set_building_count `(n)`, reader | 0x005a9380, 0x005f0040, 0x00403a30, 0x005f04b0, 0x005f00c0 | 0x0059b800, 0x005e07f0, 0x00403560, 0x005e0c60, 0x005e0870 | yes |
+| CLNY constructor, reset, reader | 0x005a9540, 0x005f0540, 0x005f0560 | 0x0059b980, 0x005e0cf0, 0x005e0d10 | yes |
+| SLOC constructor, reset, reader | 0x005a9070, 0x005f7ac0, 0x005f7ae0 | 0x0059b530, 0x005e8270, 0x005e8290 | yes |
+| UNIT constructor, reset, reader, section reader | 0x005aa240, 0x005fa590, 0x005fa5f0, 0x005a4610 | 0x0059c580, 0x005ead40, 0x005eada0, 0x00596de0 | yes |
+| resize: CITY, CLNY, LEAD, SLOC, UNIT | the table above | | no (below) |
+| the records' destructor with nothing to free | 0x00403a40 | 0x005f9920 | no: an empty function |
+| GAME constructor, reset, destructor, set_playable_civ_count `(n)`, reader `(file, float version)` | 0x005f1b70, 0x005f1c60, 0x004d1100, 0x005f2e70, 0x005f1f40 | 0x005e2360, 0x005e2450, 0x004c94b0, 0x005e3610, 0x005e26e0 | yes |
+| RULE reset, destructor, scalar deleting destructor (its vtable's one slot), reader, section reader | 0x005f6870, 0x004d1050, 0x004d10a0, 0x005f7130, 0x005a3bc0 | 0x005e7020, 0x004c9400, 0x004c9450, 0x005e78e0, 0x005963a0 | yes |
+
+All are thiscall; the readers pop their file (`ret 4`), GAME's its version
+too (`ret 8`). The record functions of a section are the same code in both
+releases but for scheduling: GOG's compiler folds Steam's `_ftol` of the
+CULT constructor's ratio to 100, calls the GAME reset's clamp once for
+equal values and copies "Unknown" a byte at a time, and the readers'
+version tests differ for a NaN only, as the loader's do (below).
+
+The resize functions of CITY, CLNY, LEAD, SLOC and UNIT stay recompiled:
+their arrays are new[] of objects with destructors, which the C++
+runtime's iterators construct and destroy (a count before the records), and
+the originals pass the records' constructor and destructor to them as
+immediates, which the `overrides` suite's copies of the originals cannot
+relocate. Their section readers' tests stub them (an array of zeroed
+records).
+
+A count the loader does not expect (EXPR 4, ERAS 4, ESPN 9, WSIZ 5, more
+than 13 TFRM) only shows an error: `text_param_int(0, expected)`
+(0x0063e350 / 0x0061c570), `text_param_string(0, load_path, -1, -1)`
+(0x0063e390 / 0x0061c5a0) and the error box of its key, "BIC_ERROR_<tag>"
+(0x005dcab0 / 0x005cdac0), all cdecl; the file's count is used, but TFRM's
+array is always resized to 13 and a larger count is not resized at all,
+and read past the array.
+
+### GAME
+
+The GAME section's object, the scenario's at 0xbc8, 0x3100 bytes to the
+RACE array: no vtable. Its record is as in the file but for `search_path`,
+and the reader reads `gold_for_capture`, the flags at 0x1a70 to 0x1a72,
+`unknown_1b90` and `eruption_period` out of order. A version up to 11.19
+ends the record after `search_folders` with one dword for `map_visible`
+(its truth) and clears `unknown_1a72`; for later ones a record that ends
+before them clears `unknown_1a72` and sets `eruption_period` to 5000 (as
+the older format does). The loader reads the section's count but one
+record, resets the object first, passes the version as a float, and for a
+version before 12.08 sets 0x40000 in `rules`. `set_playable_civ_count`
+frees both arrays and allocates the count's, the civilizations -1 and the
+alliances 0. Reset sets what the table gives; the constructor clears the
+arrays and `unknown_b0` and resets.
+
+| Field | Offset | Type | Reset | Bench | What |
+|---|---|---|---|---|---|
+| `use_default_rules` | 0x0000 | int32 | 1 | 1 | **[community]** |
+| `default_victory_conditions` | 0x0004 | int32 | 1 | 1 | **[community]** |
+| `playable_civs` | 0x0008 | int32* | | 1 to 31 | RACE indices, `new int[playable_civ_count]` |
+| `civ_alliances` | 0x000c | int32* | | 0 ×31 | the alliance of each, read only after 11.19 **[community]** |
+| `playable_civ_count` | 0x0010 | int32 | 0 | 31 | |
+| `rules` | 0x0014 | uint32 | 0 | 0x40000 | bits **[community: victory conditions and rules]** |
+| `place_captured_units`, `auto_place_kings`, `auto_place_victory_locations` | 0x0018 to 0x0020 | int32 | 1 | 1 | **[community]** |
+| `debug_mode`, `use_time_limit`, `base_time_unit` | 0x0024 to 0x002c | int32 | 0 | 0 | **[community]** |
+| `start_month`, `start_week`, `start_year` | 0x0030 to 0x0038 | int32 | 1, 1, -4000 | same | clamped to 1..12, 1..52, ±10000 (0 becomes 1) |
+| `minute_time_limit`, `turn_limit` | 0x003c, 0x0040 | int32 | 0, 540 | same | |
+| `turns_per_timescale_part` | 0x0044 | int32[7] | 25, 25, 40, 50, 100, 100, 100 | same | |
+| `time_units_per_turn` | 0x0060 | int32[7] | 50, 40, 25, 20, 10, 5, 2 | same | |
+| `victory_point_limit` to `capture_special_unit_vp` | 0x007c to 0x00a8 | int32 ×12 | 50000, 1, 20000, 100000, 66, 66, 10, 10, 5, 100, 25, 1000 | the same but `defeating_unit_vp` 5 | victory point limit, cities to eliminate, one city's and all cities' culture to win, domination's terrain and population percentages, and the points of a wonder, a unit defeated, an advance, a city conquered, a victory location and a special unit captured **[community]** |
+| `gold_for_capture` | 0x00ac | int32 | 0 | 0 | **[community]** |
+| `unknown_b0` | 0x00b0 | int32 | (constructor 0) | 0 | read after `capture_special_unit_vp`; 1 makes the file finder (0x005a5e30) search "Fantasy" too **[guess: a fantasy scenario]** |
+| `search_folders` | 0x00b4 | char[0x1450] | "" | "" | the scenario's folders, which the file finder searches |
+| `alliance_names` | 0x1504 | char[5][256] | zeroed | "" | |
+| `alliance_wars` | 0x1a04 | int32[5][5] | zeroed | 0 | 1 where two alliances are at war **[community]** |
+| `alliance_victory_type` | 0x1a68 | int32 | 0 | 0 | **[community]** |
+| `respawn_flag_units` | 0x1a6c | int32 | 1 | 1 | **[community]** |
+| `capture_any_flag`, `map_visible` | 0x1a70, 0x1a71 | uint8 | 0 | 0 | **[community]** |
+| `unknown_1a72` | 0x1a72 | uint8 | 0 | 0 | read after `unknown_b0`; read by some twenty functions (0x00407e80, 0x0041a5d0, 0x004f9fb0, 0x00558700, ...) and set by 0x005afa50 |
+| `plague_name` | 0x1a73 | char[260] | "Black Death" | "Plague" | |
+| `permit_plagues` | 0x1b77 | uint8 | 0 | 0 | **[community]** |
+| `plague_earliest_start` to `plague_max_occurrences` | 0x1b78 to 0x1b8c | int32 ×6 | 0, 0, 0, 0, 1, 1 | -700, 5, 100, 80, 1000, 3 | earliest start, variation, duration, strength, grace period and most occurrences **[community]**, which 0x004fe5c0 reads |
+| `unknown_1b90` | 0x1b90 | int32 | -1 | -1 | read with `eruption_period` |
+| `unknown_1b94` | 0x1b94 | int32 | 0 | 0 | |
+| `unknown_name` | 0x1b98 | char[260] | "Unknown" | "conquests" | |
+| `retain_culture` | 0x1c9c | uint8 | 0 | 0 | **[community]** |
+| `eruption_period` | 0x1ca0 | int32 | 5000 | 5000 | **[community]** |
+| `search_path` | 0x1ca4 | char[0x1450] | | "" | not in the file: the file finder builds its path here |
+| `mp_base_time`, `mp_city_time`, `mp_unit_time` | 0x30f4 to 0x30fc | int32 | 24, 3, 1 | same | **[community]** |
+
+### RULE
+
+The RULE section's object, the scenario's at 0x3cdc, 0x138 bytes to the
+SLOC array: a class whose vtable (0x0068775c / 0x0066a650) has one slot,
+the scalar deleting destructor. The scenario's base constructor stores
+the vtable, clears the arrays and resets it; its destructor frees the
+arrays. The reader keeps what is left at 0x04; it reads
+`spaceship_part_count` before the parts (clamped to 0..100 before they are
+allocated) and `culture_level_count` before the names, each array freed and
+allocated again from its count. The section's reader resets the object and
+reads the one record, then for a version before 2.09 sets the future tech
+cost (400), the research turns (40 and 4), the golden age (20) and the
+border factor (10), and before 12.05 the upgrade cost (4). Reset clamps
+most fields to ranges (`civ3/game/biq/game_rules.cpp`) and leaves
+`unknown_90`, `unknown_94` and `unknown_cc`. The fields' order is
+`General`'s of the C3X header, the names **[community]**.
+
+| Field | Offset | Type | Reset | Bench |
+|---|---|---|---|---|
+| `vtable`, `unread` | 0x000, 0x004 | | | |
+| `city_level_names` | 0x008 | char[3][32] | "" | Town, City, Metropolis |
+| `spaceship_parts` | 0x068 | int32* | 0 | ten 1s |
+| `advanced_barbarian`, `basic_barbarian`, `barbarian_sea_unit` | 0x06c to 0x074 | int32 | -1 | 11, 6, 29 |
+| `cities_per_army`, `hurry_turn_penalty`, `draft_turn_penalty`, `shield_cost_in_gold`, `fortress_defence_bonus`, `citizens_per_happy_face` | 0x078 to 0x08c | int32 | 1, 0, 0, 1, 0, 1 | 4, 20, 20, 4, 50, 1 |
+| `unknown_90`, `unknown_94` | 0x090, 0x094 | int32 | | 50, 2 |
+| `forest_shields`, `shield_value_in_gold`, `citizen_value_in_shields`, `default_difficulty` | 0x098 to 0x0a4 | int32 | 0, 1, 1, 0 | 10, 4, 20, 2 |
+| `battle_created_unit`, `build_army_unit` | 0x0a8, 0x0ac | int32 | -1 | 47, 48 |
+| `building_defence_bonus`, `citizen_defence_bonus` | 0x0b0, 0x0b4 | int32 | 0 | 16, 16 |
+| `default_money_resource` | 0x0b8 | int32 | -1 | -1 |
+| `air_intercept_chance`, `stealth_intercept_chance` | 0x0bc, 0x0c0 | int32 | 0 | 50, 5 |
+| `spaceship_part_count` | 0x0c4 | int32 | 0 | 10 |
+| `starting_treasury` | 0x0c8 | int32 | 0 | 10 |
+| `unknown_cc` | 0x0cc | int32 | | 16 |
+| `food_per_citizen`, `river_defence_bonus`, `riot_chance` | 0x0d0 to 0x0d8 | int32 | 1, 0, 0 | 2, 25, 20 |
+| `scout_unit`, `captured_unit` | 0x0dc, 0x0e0 | int32 | -1 | 2, 1 |
+| `road_movement_rate` | 0x0e4 | int32 | 1 | 3 |
+| `start_unit_1`, `start_unit_2` | 0x0e8, 0x0ec | int32 | -1 | 0, 1 |
+| `love_king_min_population` | 0x0f0 | int32 | 0 | 6 |
+| `city_level_defence_bonus` | 0x0f4 | int32[3] | 0 | 0, 50, 100 |
+| `city_level_max_size` | 0x100 | int32[3] | 0 | 6, 12, 1000 |
+| `fortification_defence_bonus` | 0x10c | int32 | 0 | 25 |
+| `culture_level_names` | 0x110 | char(*)[64] | 0 | Fledgling, Weak, Fragile, Solid, Strong, Glorious |
+| `border_expansion_multiplier` | 0x114 | int32 | 1 | 1000 |
+| `culture_level_count` | 0x118 | int32 | 0 | 6 |
+| `border_factor`, `future_tech_cost`, `golden_age_turns` | 0x11c to 0x124 | int32 | 1, 0, 0 | 10, 400, 20 |
+| `max_research_turns`, `min_research_turns` | 0x128, 0x12c | int32 | 1 | 50, 4 |
+| `flag_unit`, `upgrade_cost` | 0x130, 0x134 | int32 | -1, 1 | 76, 3 |
+
+### The sections' records
+
+The records' fields, in the file's order but where noted, with what their
+constructors (in the resize functions) or resets set, and the benchmark's
+records. *Groups* are the reader's: a group stops at its first field that
+does not fit.
+
+- **CULT** (0x5c): `unread` 0x00; `name` char[64] 0x04; `propaganda_chance`
+  0x44, `ratio_percent` 0x48, `ratio_denominator` 0x4c, `ratio_numerator`
+  0x50, `initial_resistance_chance` 0x54, `continued_resistance_chance`
+  0x58 (int32, one group) **[community but for the ratio]**. The
+  constructor makes a ratio of 1:1 at 100 percent; in the files
+  `ratio_percent` is the ratio's percentage (300 for 3:1, 33 for 1:3). The
+  benchmark's: "in awe of" to "disdainful of", 300 to 33 percent.
+- **DIFF** (0x7c): `unread`; `name` char[64]; then one group of int32:
+  `content_citizens` 0x44, `max_government_transition` 0x48,
+  `ai_defensive_start_units` 0x4c, `ai_offensive_start_units` 0x50,
+  `extra_start_unit_1` 0x54, `extra_start_unit_2` 0x58,
+  `additional_free_support` 0x5c, `bonus_per_city` 0x60,
+  `barbarian_attack_bonus` 0x64, `cost_factor` 0x68 (1 from the
+  constructor), `optimal_cities_percent` 0x6c, `ai_trade_rate` 0x70,
+  `corruption_percent` 0x74 (100 each), `quelled_citizens` 0x78 (1)
+  **[community]**. The benchmark's: Chieftain to Sid, content citizens 4 to
+  1, cost factors 20 to 4. Before 2.06, 2.07 and 3.06 the section's reader
+  sets these for records 0 to 4 and 6 (a game of six levels in
+  Conquests' eight, Demigod's left alone): the transition, start units,
+  support and city bonus (clamped to 0..100), barbarian bonus and cost
+  factor; the optimal cities; the AI's trade rate.
+- **ERAS** (0x10c): `unread`; `name` char[64] 0x04; `civilopedia_entry`
+  char[32] 0x44; `researcher_names` char[5][32] 0x64; then one group:
+  `researcher_name_count` 0x104 and `unknown_108` (1 from the constructor
+  and in conquests.biq). The constructor's clear_researchers clears the
+  count and each name's first byte. The benchmark's: Ancient Times to
+  Modern Times, 3, 3, 3 and 5 researcher names.
+- **ESPN** (0xec): `unread`; `description` char[128] 0x04, the prompt;
+  `name` char[64] 0x84; `civilopedia_entry` char[32] 0xc4; then
+  `performed_by` 0xe4 (1 for the embassy, 3 for investigating a city and
+  stealing a tech, 2 for the rest) **[guess: diplomats 1, spies 2]** and
+  `base_cost` 0xe8. Before 2.10 the section's reader sets the nine
+  missions' costs, the benchmark's.
+- **EXPR** (0x2c): `unread`; `name` char[32]; `base_hit_points` 0x24 (1
+  from the constructor) and `retreat_bonus` 0x28: Conscript 2/34 to Elite
+  5/66.
+- **TFRM** (0x74): `unread`; `name` and `civilopedia_entry` char[32] (one
+  group); `turns` 0x44 (1) and `required_tech` 0x48 (-1, one group);
+  `required_resources` int32[2] 0x4c (-1, one field); `order` char[32] 0x54.
+  Before 11.15, a file of ten jobs gets the airfield, the radar tower and
+  the outpost at 9 to 11, their names and orders from the text labels
+  (`TextBuffer::check_ptr` 0x0062b460 / 0x0060f6a0 of the table at
+  0x00cd0504 / 0x00cadc0c, at byte offsets 0xc38 to 0xc4c in Steam's and
+  0xc34 to 0xc48 in GOG's: the releases' tables differ by an entry).
+- **WSIZ** (0x54): `unread`; `optimal_cities` 0x04 (16) and `tech_rate`
+  0x08 (1000), one group; `unknown_0c` 24 bytes (one field, which the
+  constructor leaves; 0 in the files seen); `name` char[32] 0x24; then
+  `height` 0x44 (100), `civ_distance` 0x48 (1), `civ_count` 0x4c (8) and
+  `width` 0x50 (100): Tiny 60 by 60 for 4 to Huge 160 by 160 for 16.
+- **LEAD** (0x6c): `unread`; `custom_civ_data` 0x04 and `human` 0x08 (one
+  group); `name` char[40] 0x0c, one field, which reset clears **[community:
+  a name of 32 and two dwords]**; `start_unit_count` 0x54 and
+  `start_units` 0x34, pairs of `count` (1) and `unit_type` (-1); `gender`
+  0x38 and `start_tech_count` 0x50 (one group) and `start_techs` 0x3c (-1
+  each); then one group: `difficulty` 0x40 (-2), `initial_era` 0x44,
+  `start_cash` 0x48, `government` 0x4c (-1), `civ` 0x58 (-3), `color` 0x5c
+  and `skip_first_turn` 0x60, cleared if the group stops early;
+  `unknown_64` 0x64 (1 from reset, cleared before the reader reads it: a
+  record without it, or 0 in it, has difficulty 6 turned into -2); and
+  `start_embassies` 0x68, a byte, cleared if missing. The arrays are
+  reallocated as the setters do. WWII's: era 3, cash 600 to 1000.
+- **CITY** (0x48): `has_walls` 0x00 and `has_palace` 0x01 (bytes, one
+  group); `name` char[24] 0x02; `owner_type` 0x1c (2 from reset) and
+  `building_count` 0x28 (one group, the buildings reallocated, -1 each);
+  `buildings` 0x20; `culture` 0x24, `owner` 0x2c and `size` 0x30 (1, one
+  group); `x`, `y` 0x34 (-1, one field); then `city_level` 0x3c **[community]**,
+  `border_level` 0x40 (1) and `use_auto_name` 0x44 (one group). WWII's
+  first: Lanchow, walls, culture 100, size 9 at (7, 25).
+- **CLNY** (0x14): `owner_type` (2) and `owner`, one group; `x`, `y` (-1);
+  `improvement` 0x10 **[guess: colony, airfield, radar tower or outpost]**.
+- **SLOC** (0x10): `owner_type` (0) and `owner`, one group; `x`, `y` (-1).
+- **UNIT** (0x7c): `name` char[32]; then one group: `owner_type` 0x20 (1),
+  `experience` 0x24 (an EXPR index, 1), `owner` 0x28 (75 from reset, 1 to
+  5 in WWII's 455 units), `unit_type` 0x2c, `ai_strategy` 0x30 (-1); `x`,
+  `y` 0x34 (-1); `custom_name` char[57] 0x3c; `use_civ_king` 0x78
+  **[community]**. Before 11.07 the section's reader moves each unit's name
+  to its custom name.
+
+Owner types: the resets give CITY and CLNY 2, SLOC 0 and UNIT 1, and all
+of WWII's are 2 **[community: 0 none, 1 barbarians, 2 a civilization, 3 a
+player]**.
+
+### FLAV
+
+Not declared: the pointer at 0x3e2c is to a heap object (vtable 0x006899f0
+/ 0x0066c900) whose `std::vector` holds the flavours, 0x118 bytes each: a
+dword that must be 1, a name of 256 bytes, a count (7 by default) and a
+`std::vector<int>` of relations. Its reader (0x00537750 / 0x0052d2c0, the
+flavour's 0x00537150 / 0x0052ccc0) throws on a group count or flavour other
+than 1 and resizes the vectors with the C++ library's helpers; the
+benchmark has one group of seven flavours.
+
 ## The file
 
 A `.biq` file is PKWARE DCL imploded (`conquests.biq` is). The load sequence
@@ -606,8 +876,9 @@ A `.biq` file is PKWARE DCL imploded (`conquests.biq` is). The load sequence
 magic, a file is sections, in any order (the loader dispatches on the tag):
 `tag, int32 count`, and count records of `uint32 length` and that many
 bytes. A section whose bit the request mask (uint32[3], the loader's second
-argument) does not have is skipped. Before version 4.00 a CULT record has 8
-bytes more.
+argument) does not have is skipped. Before version 4.00 a CULT section has
+8 bytes more between its tag and its count, which the loader skips whether
+it reads the section or not.
 
 | File offset | Size | What |
 |---|---|---|

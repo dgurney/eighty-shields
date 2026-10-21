@@ -277,6 +277,14 @@ order and register arguments as "<register>=<kind>":
   rules-scenario, the scenario's fields that the sections' readers and
   resizes use, of each version the readers tell apart; and record-count and
   resource-count, the numbers of the resizes and the terrains' bits;
+- section-object:<record>, section-scenario, section-file:<record>[:section],
+  section-count and section-version (sections.py): the scenario's records and its GAME
+  and RULE objects with their arrays, the scenario object with its
+  sections' arrays and a version at each one its readers compare, BIQ
+  records and sections on a stream of the stdio world, of every length
+  up to each field and counts at their edges, record counts for the resize
+  functions, and the GAME reader's float versions; section-labels (a global),
+  the text labels' table;
 - the C runtime's file functions' (files.py): fh, fh-in-table, stream,
   stream-or-null, stream-index, path, fopen-mode, find-spec, find-handle
   and filetime from the state's stdio world (world_value), which any of
@@ -354,8 +362,9 @@ effects' removal, the queries of who holds a tile, which search the
 game's lists, what the units'
 functions call on other objects, a city's sprite's set-up and the deferred
 deletion of a listed object, a terrain's default landmark, the game's
-error message and the C runtime's iterators over arrays of objects), are
-stubs that both
+error message, the C runtime's iterators over arrays of objects, the
+scenario's resize functions of LEAD and UNIT, the popup's parameters of an
+unexpected count and the text labels' check), are stubs that both
 sides run (hand-written code calls the stub of a function it names). A function of STUBS that is hand-written
 is copied for its own tests, which reach the hand-written function as
 civ3_tested_<name> (civ3/include/civ3/override.h), while the stub takes
@@ -411,7 +420,7 @@ from .. import frame
 from .. import overrides as overrides_toml
 from .. import registers
 from . import templates as T
-from . import biq, cities, dcl, files, flc, formats, heap, pcx, players, rules
+from . import biq, cities, dcl, files, flc, formats, heap, pcx, players, rules, sections
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -626,6 +635,8 @@ FUNCTION_TABLE_EDGES = [0, 1, 2, 3, 8, 33]
 ONEXIT_EDGES = [0, 1, 2, 31, 32, 33, 40]
 FUNCTIONS = (("cdecl0", None), ("stdcall0", None))
 EDGES |= {"function-table": len(FUNCTION_TABLE_EDGES), "onexit": len(ONEXIT_EDGES) + 1} | formats.KINDS
+# The scenario's records, objects and files (biq.py).
+EDGES |= sections.KINDS
 # The functions that _cfltcvt_init puts in printf's and scanf's table of
 # conversions (_cfltcvt_tab), whose copies the cfltcvt-table kind gives it.
 CFLTCVT_TABLE = ("_cfltcvt", "_cropzeros", "_fassign", "_forcdecpt", "_positive", "_cfltcvt")
@@ -1263,6 +1274,16 @@ GAME_STUBS = {
                                                 "mov ecx, dword ptr [esp+12]", "imul ecx, dword ptr [esp+16]",
                                                 "xor eax, eax", "rep stosb", "pop edi", "ret 20"), game=True),
     "eh_vector_destructor_iterator": Guest(3, ("ret 16",), game=True),
+    # The scenario's section readers (civ3/game/biq/sections.cpp): the
+    # resize functions of LEAD and UNIT, whose records' constructors the
+    # tester cannot pass (sections.resize_stub), the popup's parameters of a
+    # count they do not expect (whose error box is error_message), and the
+    # text labels' check, which returns the label.
+    "scenario_resize_leaders": Guest(1, sections.resize_stub(0x8A4, 0x3CD4, 0x6C, alloc(True)), this=True, game=True),
+    "scenario_resize_units": Guest(1, sections.resize_stub(0x8C0, 0x3E24, 0x7C, alloc(True)), this=True, game=True),
+    "text_param_int": Guest(2, RESULT + ("ret",), game=True),
+    "text_param_string": Guest(4, RESULT + ("ret",), game=True),
+    "text_buffer_check_ptr": Guest(1, ("mov eax, dword ptr [esp+4]", "ret 4"), this=True, game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1278,7 +1299,10 @@ STUBS = {
               0x005c1840: "unit_set_escortee", 0x005c15f0: "unit_add_escorter",
               0x004c8090: "city_sprite_setup", 0x005bec70: "deferred_delete",
               0x005dcab0: "error_message", 0x005f8680: "terrain_default_landmark",
-              0x00668ccf: "eh_vector_constructor_iterator", 0x00668a63: "eh_vector_destructor_iterator"},
+              0x00668ccf: "eh_vector_constructor_iterator", 0x00668a63: "eh_vector_destructor_iterator",
+              0x005a9b10: "scenario_resize_leaders", 0x005aa190: "scenario_resize_units",
+              0x0063e350: "text_param_int", 0x0063e390: "text_param_string",
+              0x0062b460: "text_buffer_check_ptr"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit",
@@ -1291,7 +1315,10 @@ STUBS = {
             0x005b2f10: "unit_set_escortee", 0x005b2cd0: "unit_add_escorter",
             0x004c0ac0: "city_sprite_setup", 0x005b0380: "deferred_delete",
             0x005cdac0: "error_message", 0x005e8e30: "terrain_default_landmark",
-            0x0064a4af: "eh_vector_constructor_iterator", 0x0064a257: "eh_vector_destructor_iterator"},
+            0x0064a4af: "eh_vector_constructor_iterator", 0x0064a257: "eh_vector_destructor_iterator",
+            0x0059bee0: "scenario_resize_leaders", 0x0059c4d0: "scenario_resize_units",
+            0x0061c570: "text_param_int", 0x0061c5a0: "text_param_string",
+            0x0060f6a0: "text_buffer_check_ptr"},
 }
 
 
@@ -1404,6 +1431,8 @@ def parse_kind(text: str) -> Kind:
     if base in biq.KINDS:
         biq.check(text)
         return Kind(text, base, biq.guests(text))
+    if base in sections.KINDS:
+        return Kind(text, base)
     if base in ("xcpt-code", *COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object"):
@@ -2271,6 +2300,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 vals[j] = [int.from_bytes(t[o:o + 4], "little") for o in range(0, len(t), 4)]
             elif k.base in formats.KINDS:
                 vals[j] = formats.value(rng, lay, st, k.base, index if edge else None, ctx)
+            elif k.base in sections.KINDS:
+                vals[j] = sections.value(rng, lay, st, world, k.text, index % EDGES[k.base] if edge else None)
             elif k.base == "cfltcvt-table":
                 vals[j] = [guests[f"copy:{n}"].entry for n in CFLTCVT_TABLE]
             elif k.base == "vtable":
@@ -3542,7 +3573,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         recorded = bool(stub_of or callbacks or stubbed)
         process = frozenset(part for part, users in PROCESS.items() if users & set(stub_of)) | \
             ({"files"} if any(k.base in WORLD_KINDS or k.base in rules.STREAM_KINDS or
-                              k.base in ("stdio-world", "biq-stream") for _, k in args_) else set())
+                              k.base in ("stdio-world", "biq-stream", "section-file") for _, k in args_) else set())
         copied_guests = {f"copy:{n}": copies[f] for n, f in zip(CFLTCVT_TABLE, table)} | \
             {f"copy:{n}": copies[f] for n, f in zip(objects.TILE_WORLD_SLOTS.values(), tile_methods)}
         args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks | copied_guests,

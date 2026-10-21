@@ -441,7 +441,7 @@ class World:
         self.iob_streams: list[int] = []  # _iob's
         self.std_streams: list[int] = []  # stdin, stdout and stderr
         self.table: list[int] = []  # __piob's entries
-        self.pioinfo: list[int] = []  # __pioinfo's blocks
+        self.pioinfo: list[int] = []  # __pioinfo's blocks of the handle table, as fh >> 5 indexes them
         self.iob = 0  # _iob's place, whose streams are there whatever __piob holds
         self.find_handles: list[int] = []  # directory searches, some at their end
         self.pioinfo: list[int] = []  # __pioinfo's blocks of ioinfo entries, by fh >> 5

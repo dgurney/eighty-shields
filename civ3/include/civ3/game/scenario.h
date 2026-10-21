@@ -7,11 +7,21 @@
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/citizen.h"
 #include "civ3/game/biq/civilization.h"
+#include "civ3/game/biq/culture.h"
+#include "civ3/game/biq/difficulty.h"
+#include "civ3/game/biq/era.h"
+#include "civ3/game/biq/espionage.h"
+#include "civ3/game/biq/experience.h"
+#include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/government.h"
-#include "civ3/game/biq/tech.h"
+#include "civ3/game/biq/leader.h"
+#include "civ3/game/biq/map_objects.h"
 #include "civ3/game/biq/resource.h"
+#include "civ3/game/biq/tech.h"
 #include "civ3/game/biq/terrain.h"
 #include "civ3/game/biq/unit_type.h"
+#include "civ3/game/biq/worker_job.h"
+#include "civ3/game/biq/world_size.h"
 #include "civ3/game/map.h"
 #include "civ3/view.h"
 
@@ -73,10 +83,9 @@ namespace biq {
 // what is left of the record's length in the file in the record, at its
 // start, as they read the fields (a field only while enough is left), so it
 // is 0 once they have read them all; those of the map's sections keep it in
-// a local. The records declared in civ3/game/biq/ are the unit types',
-// terrains', resources', buildings', techs', citizens', governments' and
-// civilizations' (GOVT's, TERR's and RACE's keep it further in); the other
-// records' fields are not declared yet.
+// a local, and GOVT's, TERR's and RACE's further in. Every section's record
+// is declared in civ3/include/civ3/game/biq/, and so are the GAME and RULE
+// objects.
 template <uint32_t Tag, uint32_t Size> struct RecordLayout {
 	uint32_t unread;                   // 0x00
 	uint8_t pad0[Size - 4];
@@ -102,18 +111,6 @@ struct OpaqueRecord : View<OpaqueRecord<Tag, Size>, OpaqueRecordLayout<Tag, Size
 	static constexpr uint32_t tag = Tag;
 };
 
-using City = OpaqueRecord<fourcc("CITY"), 0x48>;
-using Colony = OpaqueRecord<fourcc("CLNY"), 0x14>;
-using Culture = Record<fourcc("CULT"), 0x5c>;
-using Difficulty = Record<fourcc("DIFF"), 0x7c>;
-using Era = Record<fourcc("ERAS"), 0x10c>;
-using Espionage = Record<fourcc("ESPN"), 0xec>;
-using Experience = Record<fourcc("EXPR"), 0x2c>;
-using Player = Record<fourcc("LEAD"), 0x6c>;
-using StartLocation = OpaqueRecord<fourcc("SLOC"), 0x10>;
-using WorkerJob = Record<fourcc("TFRM"), 0x74>;
-using Unit = OpaqueRecord<fourcc("UNIT"), 0x7c>;
-using WorldSize = Record<fourcc("WSIZ"), 0x54>;
 
 } // namespace biq
 
@@ -134,9 +131,11 @@ struct ScenarioLayout {
 	uint8_t pad3[0x848 - 0x743];
 	uint32_t sections_loaded[5];       // 0x0848, by the bits of the loader's request mask
 	int32_t default_citizen;           // 0x085c, the last CTZN record whose first field is set
-	uint8_t pad4[0x868 - 0x860];
+	int32_t lowest_culture_ratio;      // 0x0860, the lowest CULT ratio_percent, 0 before the CULT records are read
+	int32_t lowest_culture_ratio_index; // 0x0864, its record's index, -1 before
 	int32_t default_government;        // 0x0868, the last GOVT record that is_default, else 0
-	uint8_t pad5[0x874 - 0x86c];
+	int32_t first_human_player;        // 0x086c, the first LEAD record that is human, or -1 without records
+	uint8_t pad4[0x874 - 0x870];
 	int32_t base_unit_type_count;      // 0x0874, the PRTO records that are no other's strategy
 	int32_t building_count;            // 0x0878, BLDG
 	int32_t city_count;                // 0x087c, CITY
@@ -149,7 +148,7 @@ struct ScenarioLayout {
 	int32_t experience_count;          // 0x0898, EXPR: always 4
 	int32_t resource_count;            // 0x089c, GOOD
 	int32_t government_count;          // 0x08a0, GOVT
-	int32_t player_count;              // 0x08a4, LEAD
+	int32_t leader_count;              // 0x08a4, LEAD
 	int32_t unit_type_count;           // 0x08a8, PRTO
 	int32_t civilization_count;        // 0x08ac, RACE: at most 32
 	int32_t start_location_count;      // 0x08b0, SLOC
@@ -161,7 +160,7 @@ struct ScenarioLayout {
 	int32_t transition_government;     // 0x08c8, the last GOVT record that is_transition, else -1
 	embed<BiqVersion> version;         // 0x08cc, VER#
 	uint8_t old_format;                // 0x0ba0, a version before 12.03, or 12 terrains
-	uint8_t pad6[0xba4 - 0xba1];
+	uint8_t pad5[0xba4 - 0xba1];
 	gaddr<biq::Building> buildings;    // 0x0ba4
 	gaddr<biq::Citizen> citizens;      // 0x0ba8
 	gaddr<biq::City> cities;           // 0x0bac
@@ -171,20 +170,20 @@ struct ScenarioLayout {
 	gaddr<biq::Era> eras;              // 0x0bbc
 	gaddr<biq::Espionage> espionage;   // 0x0bc0
 	gaddr<biq::Experience> experience; // 0x0bc4
-	uint8_t pad7[0x3cc8 - 0xbc8];      // 0x0bc8: the GAME section's object
+	embed<biq::GameSetup> game_setup;  // 0x0bc8, GAME
 	gaddr<biq::Civilization> civilizations; // 0x3cc8
 	gaddr<biq::Resource> resources;    // 0x3ccc
 	gaddr<biq::Government> governments; // 0x3cd0
-	gaddr<biq::Player> players;        // 0x3cd4
+	gaddr<biq::Leader> leaders;        // 0x3cd4
 	gaddr<biq::UnitType> unit_types;   // 0x3cd8
-	uint8_t pad8[0x3e14 - 0x3cdc];     // 0x3cdc: the RULE section's object
+	embed<biq::Rules> rules;           // 0x3cdc, RULE
 	gaddr<biq::StartLocation> start_locations; // 0x3e14
 	gaddr<biq::Tech> techs;            // 0x3e18
 	gaddr<biq::WorkerJob> worker_jobs; // 0x3e1c
 	gaddr<biq::Terrain> terrains;      // 0x3e20
 	gaddr<biq::Unit> units;            // 0x3e24
 	gaddr<biq::WorldSize> world_sizes; // 0x3e28
-	uint8_t pad9[0x3e64 - 0x3e2c];     // 0x3e2c: the FLAV section's pointer
+	uint8_t pad6[0x3e64 - 0x3e2c];     // 0x3e2c: the FLAV section's pointer
 	embed<Map> map;                    // 0x3e64
 };
 static_assert(offsetof(ScenarioLayout, biq_size) == 0x0124);
@@ -193,7 +192,10 @@ static_assert(offsetof(ScenarioLayout, path_changed) == 0x0330);
 static_assert(offsetof(ScenarioLayout, load_path) == 0x063f);
 static_assert(offsetof(ScenarioLayout, sections_loaded) == 0x0848);
 static_assert(offsetof(ScenarioLayout, default_citizen) == 0x085c);
+static_assert(offsetof(ScenarioLayout, lowest_culture_ratio) == 0x0860);
+static_assert(offsetof(ScenarioLayout, lowest_culture_ratio_index) == 0x0864);
 static_assert(offsetof(ScenarioLayout, default_government) == 0x0868);
+static_assert(offsetof(ScenarioLayout, first_human_player) == 0x086c);
 static_assert(offsetof(ScenarioLayout, base_unit_type_count) == 0x0874);
 static_assert(offsetof(ScenarioLayout, building_count) == 0x0878);
 static_assert(offsetof(ScenarioLayout, city_count) == 0x087c);
@@ -206,7 +208,7 @@ static_assert(offsetof(ScenarioLayout, espionage_count) == 0x0894);
 static_assert(offsetof(ScenarioLayout, experience_count) == 0x0898);
 static_assert(offsetof(ScenarioLayout, resource_count) == 0x089c);
 static_assert(offsetof(ScenarioLayout, government_count) == 0x08a0);
-static_assert(offsetof(ScenarioLayout, player_count) == 0x08a4);
+static_assert(offsetof(ScenarioLayout, leader_count) == 0x08a4);
 static_assert(offsetof(ScenarioLayout, unit_type_count) == 0x08a8);
 static_assert(offsetof(ScenarioLayout, civilization_count) == 0x08ac);
 static_assert(offsetof(ScenarioLayout, start_location_count) == 0x08b0);
@@ -227,11 +229,13 @@ static_assert(offsetof(ScenarioLayout, difficulties) == 0x0bb8);
 static_assert(offsetof(ScenarioLayout, eras) == 0x0bbc);
 static_assert(offsetof(ScenarioLayout, espionage) == 0x0bc0);
 static_assert(offsetof(ScenarioLayout, experience) == 0x0bc4);
+static_assert(offsetof(ScenarioLayout, game_setup) == 0x0bc8);
 static_assert(offsetof(ScenarioLayout, civilizations) == 0x3cc8);
 static_assert(offsetof(ScenarioLayout, resources) == 0x3ccc);
 static_assert(offsetof(ScenarioLayout, governments) == 0x3cd0);
-static_assert(offsetof(ScenarioLayout, players) == 0x3cd4);
+static_assert(offsetof(ScenarioLayout, leaders) == 0x3cd4);
 static_assert(offsetof(ScenarioLayout, unit_types) == 0x3cd8);
+static_assert(offsetof(ScenarioLayout, rules) == 0x3cdc);
 static_assert(offsetof(ScenarioLayout, start_locations) == 0x3e14);
 static_assert(offsetof(ScenarioLayout, techs) == 0x3e18);
 static_assert(offsetof(ScenarioLayout, worker_jobs) == 0x3e1c);
@@ -244,19 +248,20 @@ static_assert(sizeof(ScenarioLayout) <= 0x24f68);
 struct Scenario : View<Scenario, ScenarioLayout> {
 	using View::View;
 	CIV3_FIELD(io) CIV3_FIELD(biq_size) CIV3_FIELD(path) CIV3_FIELD(path_changed) CIV3_FIELD(load_path)
-	CIV3_FIELD(sections_loaded) CIV3_FIELD(default_citizen) CIV3_FIELD(default_government)
+	CIV3_FIELD(sections_loaded) CIV3_FIELD(default_citizen) CIV3_FIELD(lowest_culture_ratio)
+	CIV3_FIELD(lowest_culture_ratio_index) CIV3_FIELD(default_government) CIV3_FIELD(first_human_player)
 	CIV3_FIELD(base_unit_type_count)
 	CIV3_FIELD(building_count) CIV3_FIELD(city_count) CIV3_FIELD(citizen_count) CIV3_FIELD(colony_count)
 	CIV3_FIELD(culture_count) CIV3_FIELD(difficulty_count) CIV3_FIELD(era_count) CIV3_FIELD(espionage_count)
 	CIV3_FIELD(experience_count) CIV3_FIELD(resource_count) CIV3_FIELD(government_count)
-	CIV3_FIELD(player_count) CIV3_FIELD(unit_type_count) CIV3_FIELD(civilization_count)
+	CIV3_FIELD(leader_count) CIV3_FIELD(unit_type_count) CIV3_FIELD(civilization_count)
 	CIV3_FIELD(start_location_count) CIV3_FIELD(tech_count) CIV3_FIELD(worker_job_count)
 	CIV3_FIELD(terrain_count) CIV3_FIELD(unit_count) CIV3_FIELD(world_size_count) CIV3_FIELD(transition_government)
 	CIV3_FIELD(version) CIV3_FIELD(old_format)
 	CIV3_FIELD(buildings) CIV3_FIELD(citizens) CIV3_FIELD(cities) CIV3_FIELD(colonies) CIV3_FIELD(cultures)
-	CIV3_FIELD(difficulties) CIV3_FIELD(eras) CIV3_FIELD(espionage) CIV3_FIELD(experience)
-	CIV3_FIELD(civilizations) CIV3_FIELD(resources) CIV3_FIELD(governments) CIV3_FIELD(players)
-	CIV3_FIELD(unit_types) CIV3_FIELD(start_locations) CIV3_FIELD(techs) CIV3_FIELD(worker_jobs)
+	CIV3_FIELD(difficulties) CIV3_FIELD(eras) CIV3_FIELD(espionage) CIV3_FIELD(experience) CIV3_FIELD(game_setup)
+	CIV3_FIELD(civilizations) CIV3_FIELD(resources) CIV3_FIELD(governments) CIV3_FIELD(leaders)
+	CIV3_FIELD(unit_types) CIV3_FIELD(rules) CIV3_FIELD(start_locations) CIV3_FIELD(techs) CIV3_FIELD(worker_jobs)
 	CIV3_FIELD(terrains) CIV3_FIELD(units) CIV3_FIELD(world_sizes) CIV3_FIELD(map)
 
 	// The magics a BIQ file can start with: the loader takes all three, and

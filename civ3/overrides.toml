@@ -302,6 +302,34 @@ str_terr_v3_09 = { steam = 0x0074b09c, gog = 0x0072e044, size = 56 }
 str_terr_v3_13 = { steam = 0x0074b064, gog = 0x0072e00c, size = 56 }
 str_terr_v11_10 = { steam = 0x0074b028, gog = 0x0072dfd0, size = 57, apart = true }
 str_terr_v11_12 = { steam = 0x0074afec, gog = 0x0072df94, size = 57 }
+# The scenario's other sections (civ3/game/biq/, docs/re/bic.md, "The other
+# sections"): the RULE object's vtable, the GAME object's default plague and
+# its unknown name.
+rules_vtable = { steam = 0x0068775c, gog = 0x0066a650, size = 4 }
+str_black_death = { steam = 0x0074cb44, gog = 0x0072fb08, size = 12 }
+str_unknown = { steam = 0x0074cb3c, gog = 0x0072fb00, size = 8 }
+# The constants of Steam's CULT constructor, which GOG's compiler folded.
+float_100 = { steam = 0x006861a0, size = 4 }
+float_half = { steam = 0x00682414, size = 4 }
+# The section readers' messages of the data they set up for older files,
+# the error keys of counts they do not expect, the text labels' table and
+# buffer, and the civilopedia entries of the jobs TFRM's reader adds.
+str_diff_2_06 = { steam = 0x0074ad80, gog = 0x0072dd28, size = 56 }
+str_diff_2_07 = { steam = 0x0074ad48, gog = 0x0072dcf0, size = 56 }
+str_diff_3_06 = { steam = 0x0074ad10, gog = 0x0072dcb8, size = 56 }
+str_espn_2_10 = { steam = 0x0074adb8, gog = 0x0072dd60, size = 56 }
+str_rule_2_09 = { steam = 0x0074afb4, gog = 0x0072df5c, size = 56 }
+str_rule_12_05 = { steam = 0x0074af78, gog = 0x0072df20, size = 58 }
+str_tfrm_11_15 = { steam = 0x0074b128, gog = 0x0072e0d0, size = 57 }
+str_unit_11_07 = { steam = 0x0074b174, gog = 0x0072e11c, size = 57 }
+str_bic_error_espn = { steam = 0x0074adf0, gog = 0x0072dd98, size = 15 }
+str_bic_error_tfrm = { steam = 0x0074b164, gog = 0x0072e10c, size = 15 }
+str_bic_error_wsiz = { steam = 0x0074b1b0, gog = 0x0072e158, size = 15 }
+str_tfrm_airfield = { steam = 0x0074b118, gog = 0x0072e0c0, size = 14 }
+str_tfrm_radar_tower = { steam = 0x0074b104, gog = 0x0072e0ac, size = 17 }
+str_tfrm_outpost = { steam = 0x0074b0f4, gog = 0x0072e09c, size = 13 }
+text_labels = { steam = 0x00cd0504, gog = 0x00cadc0c }
+text_buffer = { steam = 0x00cd04e0, gog = 0x00cadbf0, size = 0x24 }
 game = { steam = 0x00a74e50, gog = 0x00a52658, size = 0x518 }
 # A saved game's format and GUID, as the loader reads them from its header.
 save_guid = { steam = 0x00a553b8, gog = 0x00a32bb4, size = 16 }
@@ -3090,6 +3118,378 @@ steam = 0x0063e350
 gog = 0x0061c570
 recompiled = true
 
+# The scenario's other sections (civ3/game/biq/, docs/re/bic.md, "The other
+# sections"): their records' constructors, resets and setters, the resize
+# functions that allocate the arrays, the record readers and the sections'
+# readers, and the GAME and RULE objects'.
+
+[biq_city_reset]
+steam = 0x005f0040
+gog = 0x005e07f0
+args = ["ecx=pointer:0x48"]
+level = "readable"
+
+[biq_city_set_building_count]
+steam = 0x005f04b0
+gog = 0x005e0c60
+args = ["ecx=pointer:0x48", "enum:0x20"]
+level = "readable"
+
+[biq_city_construct]
+steam = 0x005a9380
+gog = 0x0059b800
+args = ["ecx=pointer:0x48"]
+level = "readable"
+
+[biq_city_destruct]
+steam = 0x00403a30
+gog = 0x00403560
+args = ["ecx=pointer:0x48"]
+level = "readable"
+
+[biq_colony_reset]
+steam = 0x005f0540
+gog = 0x005e0cf0
+args = ["ecx=pointer:0x14"]
+level = "readable"
+
+[biq_colony_construct]
+steam = 0x005a9540
+gog = 0x0059b980
+args = ["ecx=pointer:0x14"]
+level = "readable"
+
+[biq_start_location_reset]
+steam = 0x005f7ac0
+gog = 0x005e8270
+args = ["ecx=pointer:0x10"]
+level = "readable"
+
+[biq_start_location_construct]
+steam = 0x005a9070
+gog = 0x0059b530
+args = ["ecx=pointer:0x10"]
+level = "readable"
+
+[biq_unit_reset]
+steam = 0x005fa590
+gog = 0x005ead40
+args = ["ecx=pointer:0x7c"]
+level = "readable"
+
+[biq_unit_construct]
+steam = 0x005aa240
+gog = 0x0059c580
+args = ["ecx=pointer:0x7c"]
+level = "readable"
+
+[biq_leader_reset]
+steam = 0x005f3c60
+gog = 0x005e4400
+args = ["ecx=pointer:0x6c", "enum:2"]
+level = "readable"
+
+[biq_leader_set_start_tech_count]
+steam = 0x005f4240
+gog = 0x005e49e0
+args = ["ecx=pointer:0x6c", "enum:0x20"]
+level = "readable"
+
+[biq_leader_set_start_unit_count]
+steam = 0x005f4320
+gog = 0x005e4ac0
+args = ["ecx=pointer:0x6c", "enum:0x20"]
+level = "readable"
+
+[biq_leader_construct]
+steam = 0x005a9bc0
+gog = 0x0059bf90
+args = ["ecx=pointer:0x6c"]
+level = "readable"
+
+[biq_leader_destruct]
+steam = 0x00403a50
+gog = 0x00403570
+args = ["ecx=pointer:0x6c"]
+level = "readable"
+
+[biq_worker_job_construct]
+steam = 0x005f7fe0
+gog = 0x005e8790
+args = ["ecx=pointer:0x74"]
+level = "readable"
+
+[biq_era_clear_researchers]
+steam = 0x005f0ec0
+gog = 0x005e1680
+args = ["ecx=pointer:0x10c"]
+level = "readable"
+
+[biq_rules_reset]
+steam = 0x005f6870
+gog = 0x005e7020
+args = ["ecx=pointer:0x138"]
+level = "readable"
+
+[biq_rules_destruct]
+steam = 0x004d1050
+gog = 0x004c9400
+args = ["ecx=pointer:0x138"]
+level = "readable"
+
+[biq_rules_scalar_deleting_destructor]
+steam = 0x004d10a0
+gog = 0x004c9450
+args = ["ecx=pointer:0x138", "enum:2"]
+level = "readable"
+
+[biq_game_setup_construct]
+steam = 0x005f1b70
+gog = 0x005e2360
+args = ["ecx=section-object:game"]
+globals = { str_unknown = "image", str_black_death = "image" }
+level = "readable"
+
+[biq_game_setup_reset]
+steam = 0x005f1c60
+gog = 0x005e2450
+args = ["ecx=section-object:game"]
+globals = { str_unknown = "image", str_black_death = "image" }
+level = "readable"
+
+[biq_game_setup_set_playable_civ_count]
+steam = 0x005f2e70
+gog = 0x005e3610
+args = ["ecx=section-object:game", "enum:0x20"]
+level = "readable"
+
+[biq_game_setup_destruct]
+steam = 0x004d1100
+gog = 0x004c94b0
+args = ["ecx=section-object:game"]
+level = "readable"
+
+[biq_culture_read]
+steam = 0x005f09c0
+gog = 0x005e1180
+args = ["ecx=pointer:0x5c", "section-file:culture"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[biq_difficulty_read]
+steam = 0x005f0ca0
+gog = 0x005e1460
+args = ["ecx=pointer:0x7c", "section-file:difficulty"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[biq_era_read]
+steam = 0x005f0fd0
+gog = 0x005e1790
+args = ["ecx=pointer:0x10c", "section-file:era"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[biq_espionage_read]
+steam = 0x005f1190
+gog = 0x005e1950
+args = ["ecx=pointer:0xec", "section-file:espionage"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[biq_experience_read]
+steam = 0x005f1310
+gog = 0x005e1ad0
+args = ["ecx=pointer:0x2c", "section-file:experience"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[biq_worker_job_read]
+steam = 0x005f8140
+gog = 0x005e88f0
+args = ["ecx=pointer:0x74", "section-file:worker_job"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[biq_world_size_read]
+steam = 0x00607130
+gog = 0x005f7390
+args = ["ecx=pointer:0x54", "section-file:world_size"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[biq_city_read]
+steam = 0x005f00c0
+gog = 0x005e0870
+args = ["ecx=pointer:0x48", "section-file:city"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[biq_colony_read]
+steam = 0x005f0560
+gog = 0x005e0d10
+args = ["ecx=pointer:0x14", "section-file:colony"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[biq_start_location_read]
+steam = 0x005f7ae0
+gog = 0x005e8290
+args = ["ecx=pointer:0x10", "section-file:start_location"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[biq_unit_read]
+steam = 0x005fa5f0
+gog = 0x005eada0
+args = ["ecx=pointer:0x7c", "section-file:unit"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[biq_leader_read]
+steam = 0x005f3cf0
+gog = 0x005e4490
+args = ["ecx=section-object:leader", "section-file:leader"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[biq_rules_read]
+steam = 0x005f7130
+gog = 0x005e78e0
+args = ["ecx=section-object:rules", "section-file:rules"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[biq_game_setup_read]
+steam = 0x005f1f40
+gog = 0x005e26e0
+args = ["ecx=section-object:game", "section-file:game", "section-version"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[scenario_find_lowest_culture_ratio]
+steam = 0x005a7000
+gog = 0x00599550
+args = ["ecx=section-scenario"]
+level = "readable"
+
+[scenario_resize_cultures]
+steam = 0x005a9550
+gog = 0x0059b990
+args = ["ecx=section-scenario", "section-count"]
+level = "readable"
+
+[scenario_resize_difficulties]
+steam = 0x005a9620
+gog = 0x0059ba50
+args = ["ecx=section-scenario", "section-count"]
+level = "readable"
+
+[scenario_resize_eras]
+steam = 0x005a96f0
+gog = 0x0059bb20
+args = ["ecx=section-scenario", "section-count"]
+level = "readable"
+
+[scenario_resize_espionage]
+steam = 0x005a97e0
+gog = 0x0059bc10
+args = ["ecx=section-scenario", "section-count"]
+level = "readable"
+
+[scenario_resize_experience]
+steam = 0x005a98d0
+gog = 0x0059bcf0
+args = ["ecx=section-scenario", "section-count"]
+level = "readable"
+
+[scenario_resize_worker_jobs]
+steam = 0x005a9ff0
+gog = 0x0059c370
+args = ["ecx=section-scenario", "section-count"]
+level = "readable"
+
+[scenario_resize_world_sizes]
+steam = 0x005aa250
+gog = 0x0059c590
+args = ["ecx=section-scenario", "section-count"]
+level = "readable"
+
+[scenario_read_difficulties]
+steam = 0x005a2af0
+gog = 0x005952c0
+args = ["ecx=section-scenario", "section-file:difficulty:section"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[scenario_read_espionage]
+steam = 0x005a3120
+gog = 0x005958f0
+args = ["ecx=section-scenario", "section-file:espionage:section"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[scenario_read_leaders]
+steam = 0x005a33b0
+gog = 0x00595b80
+args = ["ecx=section-scenario", "section-file:leader:section"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[scenario_read_rules]
+steam = 0x005a3bc0
+gog = 0x005963a0
+args = ["ecx=section-scenario", "section-file:rules:section"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[scenario_read_worker_jobs]
+steam = 0x005a41b0
+gog = 0x00596990
+args = ["ecx=section-scenario", "section-file:worker_job:section"]
+globals = { text_labels = "section-labels", str_tfrm_airfield = "image", str_tfrm_radar_tower = "image", str_tfrm_outpost = "image" }
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[scenario_read_units]
+steam = 0x005a4610
+gog = 0x00596de0
+args = ["ecx=section-scenario", "section-file:unit:section"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+[scenario_read_world_sizes]
+steam = 0x005a4800
+gog = 0x00596fd0
+args = ["ecx=section-scenario", "section-file:world_size:section"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "readable"
+
+# What they call: the resize functions' exception handlers.
+
+[scenario_resize_eras_unwind]
+steam = 0x0067f67b
+gog = 0x0066130b
+recompiled = true
+
+[scenario_resize_worker_jobs_unwind]
+steam = 0x0067f7db
+gog = 0x0066146b
+recompiled = true
+
+# What the section readers call: LEAD's and UNIT's resize functions, the
+# popup's parameters and the error box of a count they do not expect, and
+# the text labels' check of TFRM's added names, which the tester stubs.
+[scenario_resize_leaders]
+steam = 0x005a9b10
+gog = 0x0059bee0
+recompiled = true
+
+[scenario_resize_units]
+steam = 0x005aa190
+gog = 0x0059c4d0
+recompiled = true
+
 [text_param_string]
 steam = 0x0063e390
 gog = 0x0061c5a0
@@ -3118,6 +3518,10 @@ recompiled = true
 [resources_resize_unwind]
 steam = 0x0067f69b
 gog = 0x0066132b
+recompiled = true
+[text_buffer_check_ptr]
+steam = 0x0062b460
+gog = 0x0060f6a0
 recompiled = true
 
 # The engine's memory helpers (docs/re/engine.md). Steam's are compiled

@@ -603,6 +603,58 @@ void game_views() {
 	CHECK_EQ(s.resources()[25].addr, 0x2c000u + 25 * 0x5c);
 	s.base_unit_type_count() = 124;
 	CHECK_EQ(rc::rd32(m, kScenario + 0x874), 124u);
+	// The scenario's GAME and RULE objects, and records of the other
+	// sections behind its pointers.
+	CHECK_EQ(s.game_setup().addr, kScenario + 0xbc8);
+	CHECK_EQ(s.rules().addr, kScenario + 0x3cdc);
+	s.game_setup().plague_name() = "Black Death";
+	s.game_setup().alliance_wars()[1][2] = 1;
+	s.game_setup().mp_unit_time() = 1;
+	CHECK(std::memcmp(m + kScenario + 0xbc8 + 0x1a73, "Black Death", 12) == 0);
+	CHECK_EQ(rc::rd32(m, kScenario + 0xbc8 + 0x1a04 + 4 * 7), 1u);
+	CHECK_EQ(rc::rd32(m, kScenario + 0xbc8 + 0x30fc), 1u);
+	s.rules().culture_level_count() = 6;
+	s.rules().culture_level_names().set(0x31000);
+	s.rules().culture_level_names()[5].text() = "Glorious";
+	s.rules().city_level_max_size()[2] = 1000;
+	s.rules().city_level_names()[2] = "Metropolis";
+	CHECK(std::memcmp(m + 0x31000 + 5 * 64, "Glorious", 9) == 0);
+	CHECK_EQ(rc::rd32(m, kScenario + 0x3cdc + 0x108), 1000u);
+	CHECK(std::memcmp(m + kScenario + 0x3cdc + 0x48, "Metropolis", 11) == 0);
+	CHECK_EQ(s.rules().upgrade_cost().addr, kScenario + 0x3cdc + 0x134);
+	s.first_human_player() = -1;
+	CHECK_EQ(rc::rd32(m, kScenario + 0x86c), 0xffffffffu);
+
+	s.leaders().set(0x32000);
+	s.leaders()[1].start_units().set(0x33000);
+	s.leaders()[1].start_units()[2].unit_type() = 7;
+	CHECK_EQ(rc::rd32(m, 0x32000 + 0x6c + 0x34), 0x33000u);
+	CHECK_EQ(rc::rd32(m, 0x33000 + 2 * 8 + 4), 7u);
+	s.difficulties().set(0x34000);
+	s.difficulties()[7].quelled_citizens() = 1;
+	CHECK_EQ(rc::rd32(m, 0x34000 + 7 * 0x7c + 0x78), 1u);
+	s.eras().set(0x35000);
+	s.eras()[3].researcher_names()[4] = "Contractors";
+	CHECK(std::memcmp(m + 0x35000 + 3 * 0x10c + 0x64 + 4 * 32, "Contractors", 12) == 0);
+	CHECK_EQ(s.experience()[1].addr - s.experience()[0].addr, 0x2cu);
+	CHECK_EQ(s.espionage()[1].addr - s.espionage()[0].addr, 0xecu);
+	CHECK_EQ(s.cultures()[1].addr - s.cultures()[0].addr, 0x5cu);
+	CHECK_EQ(s.worker_jobs()[1].addr - s.worker_jobs()[0].addr, 0x74u);
+	CHECK_EQ(s.world_sizes()[1].addr - s.world_sizes()[0].addr, 0x54u);
+	s.units().set(0x36000);
+	s.units()[1].custom_name() = "Ieyasu";
+	s.units()[1].use_civ_king() = 1;
+	CHECK(std::memcmp(m + 0x36000 + 0x7c + 0x3c, "Ieyasu", 7) == 0);
+	CHECK_EQ(rc::rd32(m, 0x36000 + 0x7c + 0x78), 1u);
+	s.cities().set(0x37000);
+	s.cities()[1].name() = "Chunking";
+	s.cities()[1].border_level() = 3;
+	CHECK(std::memcmp(m + 0x37000 + 0x48 + 2, "Chunking", 9) == 0);
+	CHECK_EQ(rc::rd32(m, 0x37000 + 0x48 + 0x40), 3u);
+	CHECK_EQ(s.colonies()[2].improvement().addr - s.colonies().get(), 2u * 0x14 + 0x10);
+	CHECK_EQ(s.start_locations()[3].y().addr - s.start_locations().get(), 3u * 0x10 + 0xc);
+	CHECK_EQ(biq::Leader::tag, fourcc("LEAD"));
+	CHECK_EQ(biq::GameSetup::tag, fourcc("GAME"));
 
 	rc::Cpu c;
 	c.mem = m;
