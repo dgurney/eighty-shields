@@ -997,7 +997,9 @@ box, but never for `_RT_CRNL`, the message is "Runtime Error!\n\nProgram:
 Library" and MB_OK | MB_ICONHAND | MB_SETFOREGROUND | MB_TASKMODAL. A path
 of 60 bytes or more with its NUL is cut to its last 59 after "...", written
 over the path's own bytes. The arguments of the string calls stay on the
-stack until the end. `__crtMessageBoxA` loads user32 with LoadLibraryA and
+stack until the end, so each call is deeper than the one before. Of its
+frame, the hand-written one keeps only the buffers of the path (ebp-0x1A4)
+and the message (ebp-0xA0), whose addresses it passes. `__crtMessageBoxA` loads user32 with LoadLibraryA and
 finds MessageBoxA, GetActiveWindow and GetLastActivePopup with
 GetProcAddress on its first call, keeping them in globals; the box's owner
 is the active window's last active popup. Without user32 or MessageBoxA it

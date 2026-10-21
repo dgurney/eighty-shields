@@ -1959,24 +1959,21 @@ level = "faithful"
 steam = 0x0067135d
 gog = 0x0065355d
 globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", _adbgmsg = "callback-or-null:cdecl0" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_NMSG_WRITE]
 steam = 0x00671396
 gog = 0x00653596
 args = ["enum:0x100"]
 globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [__crtMessageBoxA]
 steam = 0x006736e8
 gog = 0x00655638
 args = ["string", "string", "int32"]
 globals = { pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [siglookup]
 steam = 0x00673a40
