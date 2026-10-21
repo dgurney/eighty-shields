@@ -34,6 +34,7 @@ void wr32(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 uint32_t length(const rc::Cpu& c, uint32_t s) { return static_cast<uint32_t>(std::strlen(civ3::ptr(c, s))); }
 
 using civ3::CrtFile;
+using civ3::import_at;
 using civ3::MappedFile;
 using civ3::TextReader;
 
@@ -53,13 +54,6 @@ constexpr uint32_t name_field = offsetof(civ3::TextReaderLayout, name);
 constexpr uint32_t path_field = offsetof(civ3::TextReaderLayout, path);
 
 bool at_eof(const rc::Cpu& c, uint32_t stream) { return CrtFile(c, stream).flag() & CrtFile::eof; }
-
-// An import called `depth` bytes below the entry esp, where the original's
-// call writes its arguments.
-uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args = {},
-                   uint32_t ret = rc::return_to_host) {
-	return civ3::call_indirect_at(c, depth, rd32(c, slot), args, ret);
-}
 
 } // namespace
 
@@ -91,7 +85,8 @@ CIV3_HAND_WRITTEN(string_trim_start);
 
 // open(path, sequential): what it had closed, the file found along the
 // search path (or `path` itself) opened and mapped whole; returns the view,
-// or 0, with nothing open. The callees keep nothing of the registers.
+// or 0, with nothing open. It holds none of the original's registers for its
+// callees: later code reads nothing they save of them.
 CIV3_THISCALL(mapped_file_open, 2) {
 	constexpr uint32_t depth = civ3::release_is_gog ? 0xc : 0x60;
 	const MappedFile file(c, c.ecx);
@@ -143,20 +138,11 @@ CIV3_THISCALL(text_reader_construct, 0) {
 CIV3_HAND_WRITTEN(string_clear);
 CIV3_HAND_WRITTEN(string_append);
 
-namespace {
-
-// Steam's frame pointer, `push ebp; mov ebp, esp`, which the callees save,
-// for the scope of the variable that holds it.
-civ3::Holding frame_pointer(rc::Cpu& c) { return {c, &rc::Cpu::ebp, c.esp - 4}; }
-
-} // namespace
-
 // ------------------------------------------------------------ strings
 
 // strip_newline(s): the last LF in s cut off, with what follows it. Later
 // code reads where it was, which the original keeps in its frame.
 CIV3_CDECL(string_strip_newline) {
-	const civ3::Holding ebp = frame_pointer(c);
 	const uint32_t lf = civ3::call_at(c, 0x54, civ3_strrchr, {A(0), '\n'});
 	civ3::leave(c, -8, lf);
 	if (lf) wr8(c, lf, 0);
@@ -170,7 +156,7 @@ CIV3_CDECL(string_strip_newline) {
 CIV3_CDECL(string_trim_end) {
 	constexpr uint32_t self = civ3::entries::string_trim_end, depth = 0x58;
 	const uint32_t s = A(0);
-	const uint32_t n = civ3::call_at(c, depth, civ3_strlen, {s}, self + 0x12);
+	const uint32_t n = civ3::call_at(c, depth, civ3_strlen, {s});
 	civ3::leave(c, -0xc, n);
 	uint32_t p = s + n - 1;
 	while (civ3::call_at(c, depth, civ3_isspace, {rd8(c, p)}, self + 0x3d)) wr8(c, p--, 0);
@@ -202,7 +188,7 @@ CIV3_CDECL(string_trim) {
 	civ3::leave(c, -4, c.ebp);
 	civ3::leave(c, -0x48, c.ebx);
 	civ3::leave(c, -0x50, c.edi);
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	civ3::call_at(c, depth, civ3_string_trim_end, {s});
 	return civ3::call_at(c, depth, civ3_string_trim_start, {s});
 }
@@ -215,15 +201,14 @@ constexpr uint32_t search_depth = 0x194;
 
 // One of the search path's tries: `dir` and the name in the search buffer,
 // and whether FindFirstFileA finds it, into the find data at `data`. Later
-// code reads the return addresses of the calls with two arguments, which
-// follow from the first append's, `at`.
+// code reads the return address of FindFirstFileA's call, at `at`.
 bool search_try(rc::Cpu& c, uint32_t dir, uint32_t name, uint32_t data, uint32_t at) {
 	constexpr uint32_t self = civ3::entries::search_path_find;
 	civ3::call_at(c, search_depth, civ3_string_clear, {search_buffer});
-	civ3::call_at(c, search_depth, civ3_string_append, {search_buffer, dir}, self + at);
-	civ3::call_at(c, search_depth, civ3_string_append, {search_buffer, name}, self + at + 0x11);
+	civ3::call_at(c, search_depth, civ3_string_append, {search_buffer, dir});
+	civ3::call_at(c, search_depth, civ3_string_append, {search_buffer, name});
 	const uint32_t handle =
-		import_at(c, search_depth, civ3::imports::FindFirstFileA, {search_buffer, data}, self + at + 0x26);
+		import_at(c, search_depth, civ3::imports::FindFirstFileA, {search_buffer, data}, self + at);
 	if (handle == invalid_handle) return false;
 	import_at(c, search_depth, civ3::imports::FindClose, {handle});
 	return true;
@@ -243,16 +228,16 @@ CIV3_CDECL(search_path_find) {
 	const uint32_t data = c.esp - 0x144;
 	if (rd8(c, name + 1) == ':') {
 		civ3::call_at(c, search_depth, civ3_string_clear, {search_buffer});
-		civ3::call_at(c, search_depth, civ3_string_append, {search_buffer, name}, self + 0x53);
+		civ3::call_at(c, search_depth, civ3_string_append, {search_buffer, name});
 		const uint32_t handle =
 			import_at(c, search_depth, civ3::imports::FindFirstFileA, {search_buffer, data}, self + 0x68);
 		import_at(c, search_depth, civ3::imports::FindClose, {handle});
 		return handle != invalid_handle ? search_buffer : 0;
 	}
-	if (rd8(c, civ3::globals::search_path_folder) && search_try(c, civ3::globals::search_path_folder, name, data, 0xb9))
+	if (rd8(c, civ3::globals::search_path_folder) && search_try(c, civ3::globals::search_path_folder, name, data, 0xdf))
 		return search_buffer;
-	if (search_try(c, civ3::globals::search_path_base, name, data, 0x121)) return search_buffer;
-	return rd8(c, civ3::globals::search_path_last) && search_try(c, civ3::globals::search_path_last, name, data, 0x195)
+	if (search_try(c, civ3::globals::search_path_base, name, data, 0x147)) return search_buffer;
+	return rd8(c, civ3::globals::search_path_last) && search_try(c, civ3::globals::search_path_last, name, data, 0x1bb)
 	           ? search_buffer
 	           : 0;
 }
@@ -262,7 +247,7 @@ CIV3_CDECL(search_path_find) {
 CIV3_CDECL(search_path_fopen) {
 	constexpr uint32_t depth = 0x54;
 	const uint32_t name = A(0), mode = A(1);
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	uint32_t path = civ3::call_at(c, depth, civ3_search_path_find, {name});
 	if (!path) path = name;
 	return civ3::call_at(c, depth, civ3_fopen, {path, mode});
@@ -299,7 +284,7 @@ CIV3_THISCALL(text_reader_close, 0) {
 	const TextReader reader(c, c.ecx);
 	civ3::leave(c, -8, reader.addr);
 	if (const uint32_t stream = reader.stream().get()) {
-		const civ3::Holding ebp = frame_pointer(c);
+		const civ3::Holding ebp = civ3::frame_pointer(c);
 		civ3::call_at(c, 0x54, civ3_fclose, {stream});
 		reader.stream() = nullptr;
 	}
@@ -336,7 +321,7 @@ uint32_t reader_open(rc::Cpu& c) {
 	civ3::leave(c, -0xa8, c.esi);
 	wr32(c, this_slot, reader.addr);
 	wr32(c, found, 0);
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const uint32_t own_name = reader.addr + name_field;
 	const bool other_name =
 		name && call(civ3__strnicmp, {name, own_name, call(civ3_strlen, {name}, 0x29)}, 0x3d) != 0;
@@ -410,7 +395,7 @@ CIV3_THISCALL(text_reader_read_line, 0) {
 		wr8(c, reader.line().get(), 0);
 		return 0;
 	}
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	if (!civ3::call_at(c, depth, civ3_fgets, {reader.line().get(), TextReader::line_max, reader.stream().get()},
 	                   civ3::entries::text_reader_read_line + 0x4d)) {
 		wr8(c, reader.line().get(), 0);
@@ -450,12 +435,9 @@ struct Copied {
 // strcat(dst, src) as GOG inlines it: src's bytes counted, with the NUL, then
 // copied to dst's end forwards, a dword at a time and then the bytes left.
 Copied inline_strcat(rc::Cpu& c, uint32_t dst, uint32_t src) {
-	const uint32_t n = length(c, src) + 1;
-	uint32_t eax = 0, from = src, to = dst + length(c, dst), count = n >> 2;
-	rc::rep_movs<uint32_t>(c, c.mem, eax, count, from, to);
-	count = n & 3;
-	rc::rep_movs<uint8_t>(c, c.mem, eax, count, from, to);
-	return {from, to};
+	const uint32_t n = length(c, src) + 1, to = dst + length(c, dst);
+	civ3::copy_forward(c, to, src, n);
+	return {src + n, to + n};
 }
 
 // strcpy(dst, src) as GOG inlines it: a byte at a time, forwards. Returns
@@ -507,19 +489,16 @@ CIV3_CDECL(string_trim) {
 // ------------------------------------------------------------ the search path
 
 // find(name), as Steam's (above), with the string functions inlined. The
-// find data is in the frame. The strcat of the name leaves its bytes, with
-// the NUL, in edx, which the faithful callers of the mapped file's open (the
-// FLC's and the PCX reader's) pass on.
+// find data is in the frame.
 CIV3_CDECL(search_path_find) {
 	constexpr uint32_t depth = 0x150;
 	const uint32_t name = A(0);
 	if (!name) return 0;
 	if (name == search_buffer) return search_buffer;
-	const uint32_t data = c.esp - 0x140, name_bytes = length(c, name) + 1;
+	const uint32_t data = c.esp - 0x140;
 	if (rd8(c, name + 1) == ':') {
 		wr8(c, search_buffer, 0);
 		inline_strcat(c, search_buffer, name);
-		c.edx = name_bytes;
 		const uint32_t handle = import_at(c, depth, civ3::imports::FindFirstFileA, {search_buffer, data});
 		import_at(c, depth, civ3::imports::FindClose, {handle});
 		return handle != invalid_handle ? search_buffer : 0;
@@ -528,7 +507,6 @@ CIV3_CDECL(search_path_find) {
 		wr8(c, search_buffer, 0);
 		inline_strcat(c, search_buffer, dir);
 		inline_strcat(c, search_buffer, name);
-		c.edx = name_bytes;
 		const uint32_t handle = import_at(c, depth, civ3::imports::FindFirstFileA, {search_buffer, data});
 		if (handle == invalid_handle) return false;
 		import_at(c, depth, civ3::imports::FindClose, {handle});
@@ -678,15 +656,13 @@ CIV3_THISCALL(text_reader_open, 2) {
 	return done(0);
 }
 
-// read_line(), as Steam's (above). The callees save the esi it holds `this`
-// in.
+// read_line(), as Steam's (above).
 CIV3_THISCALL(text_reader_read_line, 0) {
 	const TextReader reader(c, c.ecx);
 	if (at_eof(c, reader.stream().get())) {
 		wr8(c, reader.line().get(), 0);
 		return 0;
 	}
-	const civ3::Holding esi(c, &rc::Cpu::esi, reader.addr);
 	if (!civ3::call_at(c, 4, civ3_fgets, {reader.line().get(), TextReader::line_max, reader.stream().get()})) {
 		wr8(c, reader.line().get(), 0);
 		return reader.line().get();

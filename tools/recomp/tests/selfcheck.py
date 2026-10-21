@@ -1113,7 +1113,7 @@ CIV3_THISCALL(map_in_bounds, 2) {
         ("while (civ3::call_at(c, 8, civ3_isspace, {rd8(c, p)})) wr8",
          "while (p >= s && civ3::call_at(c, 8, civ3_isspace, {rd8(c, p)})) wr8", 1))),
     ("search_path_find", "never looks in the last folder", planted_files(
-        ("search_try(c, civ3::globals::search_path_last, name, data, 0x195)", "false", 1),
+        ("search_try(c, civ3::globals::search_path_last, name, data, 0x1bb)", "false", 1),
         ("found_in(civ3::globals::search_path_last)", "false", 1))),
     ("mapped_file_open", "opens for random access when asked for sequential", planted_files(
         ("(A(1) ? sequential_scan : random_access)", "random_access", 1))),
