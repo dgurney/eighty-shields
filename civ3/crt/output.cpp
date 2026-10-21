@@ -16,7 +16,8 @@
 //
 // The string functions write through a FILE of their own on the stack
 // (_IOWRT | _IOSTRG, the count left in _cnt), whose _flsbuf fails when it
-// runs out: _vsnprintf then returns -1 and writes no terminator. fprintf
+// runs out: _vsnprintf returns -1 when the output does not fit, and the
+// count when it fills it exactly, with no terminator in either. fprintf
 // and printf hold the stream's lock and lend stdout or stderr a buffer for
 // the call (_stbuf, _ftbuf). These functions leave below the stack only what
 // later code reads of the originals' frames (tools/recomp/data/kept.json),
@@ -97,37 +98,36 @@ CIV3_CDECL(sprintf) { return string_output(c, A(0), 0x7FFFFFFF, A(1), c.esp + 0x
 // vsprintf(buffer, format, args).
 CIV3_CDECL(vsprintf) { return string_output(c, A(0), 0x7FFFFFFF, A(1), A(2)); }
 
-// _vsnprintf(buffer, count, format, args): -1 when the output and its
-// terminator do not fit, with as many characters as fit and no terminator.
+// _vsnprintf(buffer, count, format, args): -1 when the output does not fit,
+// with as many characters as fit; no terminator when it fills the count
+// exactly, which is returned then.
 CIV3_CDECL(_vsnprintf) { return string_output(c, A(0), A(1), A(2), A(3)); }
 
 // fprintf(stream, format, ...), under the stream's lock. The original keeps
 // the stream in esi and _stbuf's result in edi, which _output saves where
 // later code reads them; it pops its callees' arguments only at the end.
 CIV3_CDECL(fprintf) {
-	const uint32_t stream = A(0), esi = c.esi, edi = c.edi;
-	c.esi = stream;
+	const uint32_t stream = A(0);
+	const civ3::Holding esi(c, &rc::Cpu::esi, stream);
 	civ3::call_at(c, 0xC, civ3__lock_file, {stream});
-	c.edi = civ3::call_at(c, 0x10, civ3__stbuf, {stream});
+	const uint32_t lent = civ3::call_at(c, 0x10, civ3__stbuf, {stream});
+	const civ3::Holding edi(c, &rc::Cpu::edi, lent);
 	const uint32_t written = civ3::call_at(c, 0x14, civ3__output, {stream, A(1), c.esp + 0xC});
-	civ3::call_at(c, 0x20, civ3__ftbuf, {c.edi, stream});
+	civ3::call_at(c, 0x20, civ3__ftbuf, {lent, stream});
 	civ3::call_at(c, 0x28, civ3__unlock_file, {stream});
-	c.esi = esi;
-	c.edi = edi;
 	return written;
 }
 
 // printf(format, ...) on stdout, under its lock, as fprintf.
 CIV3_CDECL(printf) {
-	const uint32_t stream = civ3::globals::_iob + 0x20, esi = c.esi, edi = c.edi;
-	c.esi = stream;
+	const uint32_t stream = civ3::globals::_iob + 0x20;
+	const civ3::Holding esi(c, &rc::Cpu::esi, stream);
 	civ3::call_at(c, 0xC, civ3__lock_file2, {1, stream});
-	c.edi = civ3::call_at(c, 0x14, civ3__stbuf, {stream});
+	const uint32_t lent = civ3::call_at(c, 0x14, civ3__stbuf, {stream});
+	const civ3::Holding edi(c, &rc::Cpu::edi, lent);
 	const uint32_t written = civ3::call_at(c, 0x18, civ3__output, {stream, A(0), c.esp + 8});
-	civ3::call_at(c, 0x24, civ3__ftbuf, {c.edi, stream});
+	civ3::call_at(c, 0x24, civ3__ftbuf, {lent, stream});
 	civ3::call_at(c, 0x2C, civ3__unlock_file2, {1, stream});
-	c.esi = esi;
-	c.edi = edi;
 	return written;
 }
 
@@ -160,8 +160,10 @@ CIV3_CDECL(write_multi_char) {
 	// The original's esi and edi.
 	constexpr uint32_t depth = 8;
 	for (uint32_t left = A(1); s32(left) > 0; --left) {
-		// The original reads the character and the stream from their slots
-		// for each.
+		// The original holds the count after this one in edi, which the
+		// heap saves (below _flsbuf), and reads the character and the
+		// stream from their slots for each.
+		const civ3::Holding edi(c, &rc::Cpu::edi, left - 1);
 		const uint32_t r = civ3::call_at(c, depth, civ3_write_char, {A(0), A(2), pnumwritten});
 		if (rd32(c, pnumwritten) == 0xFFFFFFFFu) return r;
 	}
@@ -177,6 +179,9 @@ CIV3_CDECL(write_string) {
 	constexpr uint32_t depth = 0xC;
 	civ3::leave(c, -8, c.esi);
 	uint32_t s = A(0);
+	// The original holds pnumwritten in edi, which the heap saves (below
+	// _flsbuf).
+	const civ3::Holding edi(c, &rc::Cpu::edi, pnumwritten);
 	for (uint32_t left = len; s32(left) > 0; --left) {
 		// The original reads the stream from its slot for each character.
 		const uint32_t r = civ3::call_at(c, depth, civ3_write_char, {sx8(rd8(c, s++)), A(2), pnumwritten},
@@ -224,7 +229,7 @@ CIV3_CDECL(get_short_arg) {
 CIV3_CDECL(_output) {
 	constexpr uint32_t self = civ3::entries::_output;
 	constexpr uint32_t depth = 0x258;
-	const uint32_t frame = c.esp - 4, ebx = c.ebx, esi = c.esi, edi = c.edi, ebp = c.ebp;
+	const uint32_t frame = c.esp - 4, ebx = c.ebx, esi = c.esi, edi = c.edi;
 	const uint32_t buffer = frame - 0x248, buffer_end = frame - 0x49, dbl = frame - 0x48, mbchar = frame - 0x38,
 	               prefix = frame - 0x16, charsout = frame - 0x14;
 	// The original reads the stream, the format's place and the va_list's
@@ -236,10 +241,15 @@ CIV3_CDECL(_output) {
 	civ3::leave(c, -0x254, esi);
 	civ3::leave(c, -0x258, edi);
 	// The callees save the original's ebp, and write_string esi (below).
-	c.ebp = frame;
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, frame);
 
+	// The format's place, which the original keeps in edi past its calls.
+	uint32_t format = 0;
 	const auto int_arg = [&](uint32_t ret) { return civ3::call_at(c, depth, civ3_get_int_arg, {argptr}, self + ret); };
+	// A character of the format, with its place in edi, which the heap saves
+	// (below _flsbuf).
 	const auto write_char = [&](uint8_t ch, uint32_t ret) {
+		const civ3::Holding edi_format(c, &rc::Cpu::edi, format);
 		civ3::call_at(c, depth, civ3_write_char, {sx8(ch), stream(), charsout}, self + ret);
 	};
 	const auto pad = [&](uint8_t ch, uint32_t n, uint32_t ret) {
@@ -258,9 +268,7 @@ CIV3_CDECL(_output) {
 	uint32_t text = rd32(c, frame - 8);
 	bool capexp = false, no_output = false, bufferiswide = false, converted = false;
 
-	// The format's place, which the original keeps in edi past its calls,
-	// and the next character, from its slot.
-	uint32_t format = 0;
+	// The next character of the format, from its slot.
 	const auto next_char = [&] {
 		format = rd32(c, format_slot);
 		const uint8_t ch = rd8(c, format++);
@@ -494,10 +502,10 @@ CIV3_CDECL(_output) {
 			for (;;) {
 				const uint32_t digits_left = precision--;
 				if (s32(digits_left) <= 0 && !v) break;
+				// The radix's high half is 0 (the original's cdq of 8, 10 or 16).
 				const uint32_t lo = static_cast<uint32_t>(v), hi = static_cast<uint32_t>(v >> 32);
-				const uint32_t rhi = s32(radix) < 0 ? 0xFFFFFFFFu : 0;
-				uint32_t digit = civ3::call_at(c, depth, civ3__aullrem, {lo, hi, radix, rhi}, self + 0x5b7) + '0';
-				v = civ3::call_at(c, depth, civ3__aulldiv, {lo, hi, radix, rhi}, self + 0x5c9) |
+				uint32_t digit = civ3::call_at(c, depth, civ3__aullrem, {lo, hi, radix, 0}, self + 0x5b7) + '0';
+				v = civ3::call_at(c, depth, civ3__aulldiv, {lo, hi, radix, 0}, self + 0x5c9) |
 				    uint64_t{c.edx} << 32;
 				if (s32(digit) > '9') digit += hexadd;
 				wr8(c, text--, digit);
@@ -525,7 +533,7 @@ CIV3_CDECL(_output) {
 				}
 			}
 			const uint32_t padding = fldwidth - prefixlen - textlen;
-			c.esi = padding;
+			const civ3::Holding padding_in_esi(c, &rc::Cpu::esi, padding);
 			if (!(flags & (fl_left | fl_leadzero))) pad(' ', padding, 0x65f);
 			write(prefix, prefixlen, 0x675);
 			if (flags & fl_leadzero && !(flags & fl_left)) pad('0', padding, 0x691);
@@ -545,7 +553,6 @@ CIV3_CDECL(_output) {
 				write(text, textlen, 0x6ed);
 			}
 			if (flags & fl_left) pad(' ', padding, 0x705);
-			c.esi = esi;
 		}
 		continue;
 
@@ -564,6 +571,5 @@ CIV3_CDECL(_output) {
 		civ3::leave(c, -0x14, precision);
 		civ3::leave(c, -0x20, prefixlen);
 	}
-	c.ebp = ebp;
 	return rd32(c, charsout);
 }

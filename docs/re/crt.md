@@ -1406,7 +1406,8 @@ sticky bit, and rounds to nearest even at bit 16. It gives up to 21 digits
 The string functions write through a FILE on their stack (`_IOWRT |
 _IOSTRG`, `_cnt` 0x7FFFFFFF or `_vsnprintf`'s count), and put the
 terminator in unless `_cnt` has run out, when `_flsbuf` of a string fails:
-`_vsnprintf` then returns -1 and leaves the buffer without a terminator.
+`_vsnprintf` returns -1 when the output does not fit, and the count when it
+fills it exactly, both without a terminator.
 `fprintf` and `printf` take the stream's lock (`_lock_file`, or
 `_lock_file2(1, stdout)`) and lend stdout and stderr a buffer for the call
 (`_stbuf`, `_ftbuf`); their arguments stay on the stack until the end. The
