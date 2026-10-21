@@ -18,10 +18,12 @@
 // (_IOWRT | _IOSTRG, the count left in _cnt), whose _flsbuf fails when it
 // runs out: _vsnprintf then returns -1 and writes no terminator. fprintf
 // and printf hold the stream's lock and lend stdout or stderr a buffer for
-// the call (_stbuf, _ftbuf). Like the rest of the runtime's hand-written
-// functions these keep the originals' frames and registers (override.h,
-// civ3::push): the 512-byte buffer of the conversions stays in _output's
-// frame, where the game's next calls find it.
+// the call (_stbuf, _ftbuf). These functions leave below the stack only what
+// later code reads of the originals' frames (tools/recomp/data/kept.json),
+// and call where the originals call, as later code reads their callees'
+// frames too; what the callees pass to each other stays in guest memory at
+// the originals' places (the FILE, _output's buffer of a conversion's text
+// and the count of characters written).
 
 #include "c_locale.h"
 
@@ -52,8 +54,7 @@ uint8_t rd8(const rc::Cpu& c, uint32_t a) { return rc::rd8(c.mem, a); }
 void wr8(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr8(c.mem, a, static_cast<uint8_t>(v)); }
 int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 uint32_t sx8(uint32_t v) { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int8_t>(v))); }
-
-void call_pushed(rc::Cpu& c, rc::HostFn fn, uint32_t ret) { civ3::call(c, fn, {}, ret); }
+uint32_t sx16(uint32_t v) { return static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(v))); }
 
 // FILE's fields, and the string functions' flags: _IOWRT | _IOSTRG.
 constexpr uint32_t f_ptr = 0, f_cnt = 4, f_base = 8, f_flag = 0xC, string_flags = 0x42;
@@ -66,234 +67,123 @@ constexpr uint32_t fl_sign = 0x1, fl_signsp = 0x2, fl_left = 0x4, fl_leadzero = 
 // The parser's states.
 enum State : uint32_t { normal, percent, flag, width, dot, precis, size, type };
 
-// sprintf, vsprintf and _vsnprintf: the string's FILE at ebp - 0x20, which
-// the frame leaves _output's three arguments below; then the terminator,
-// or _flsbuf's failure when the count ran out. Returns _output's count.
-uint32_t string_end(rc::Cpu& c, uint32_t self, uint32_t flsbuf_ret) {
-	const uint32_t file = c.ebp - 0x20;
-	c.esp += 0xC;
-	wr32(c, file + f_cnt, rd32(c, file + f_cnt) - 1);
-	c.esi = c.eax;
-	if (s32(rd32(c, file + f_cnt)) >= 0) {
-		c.eax = rd32(c, file + f_ptr);
-		wr8(c, c.eax, 0);
+// sprintf, vsprintf and _vsnprintf: _output through a FILE over the buffer,
+// where the original's ebp frame has it, then the terminator, or _flsbuf's
+// failure when the count ran out. Returns _output's count.
+uint32_t string_output(rc::Cpu& c, uint32_t buffer, uint32_t count, uint32_t format, uint32_t argptr) {
+	// The ebp frame of 0x20 bytes and esi.
+	constexpr uint32_t depth = 0x28;
+	const uint32_t file = c.esp - 0x24;
+	wr32(c, file + f_ptr, buffer);
+	wr32(c, file + f_base, buffer);
+	wr32(c, file + f_cnt, count);
+	wr32(c, file + f_flag, string_flags);
+	const uint32_t written = civ3::call_at(c, depth, civ3__output, {file, format, argptr});
+	const uint32_t left = rd32(c, file + f_cnt) - 1;
+	wr32(c, file + f_cnt, left);
+	if (s32(left) >= 0) {
+		wr8(c, rd32(c, file + f_ptr), 0);
 	} else {
-		c.eax = civ3::call(c, civ3__flsbuf, {0, file}, self + flsbuf_ret);
-		c.ecx = rd32(c, c.esp - 4);
+		civ3::call_at(c, depth, civ3__flsbuf, {0, file});
 	}
-	c.eax = c.esi;
-	c.esi = civ3::pop(c);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return c.eax;
+	return written;
 }
 
 } // namespace
 
 // sprintf(buffer, format, ...): no limit (_cnt 0x7FFFFFFF).
-CIV3_CDECL(sprintf) {
-	constexpr uint32_t self = civ3::entries::sprintf;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0x20;
-	const uint32_t file = c.ebp - 0x20;
-	c.eax = rd32(c, c.ebp + 8);
-	civ3::push(c, c.esi);
-	wr32(c, file + f_base, c.eax);
-	wr32(c, file + f_ptr, c.eax);
-	c.eax = c.ebp + 0x10;
-	wr32(c, file + f_flag, string_flags);
-	civ3::push(c, c.eax);
-	civ3::push(c, rd32(c, c.ebp + 0xC));
-	wr32(c, file + f_cnt, 0x7FFFFFFF);
-	c.eax = file;
-	civ3::push(c, c.eax);
-	call_pushed(c, civ3__output, self + 0x2e);
-	return string_end(c, self, 0x4b);
-}
+CIV3_CDECL(sprintf) { return string_output(c, A(0), 0x7FFFFFFF, A(1), c.esp + 0xC); }
 
 // vsprintf(buffer, format, args).
-CIV3_CDECL(vsprintf) {
-	constexpr uint32_t self = civ3::entries::vsprintf;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0x20;
-	const uint32_t file = c.ebp - 0x20;
-	c.eax = rd32(c, c.ebp + 8);
-	civ3::push(c, c.esi);
-	civ3::push(c, rd32(c, c.ebp + 0x10));
-	wr32(c, file + f_base, c.eax);
-	wr32(c, file + f_ptr, c.eax);
-	c.eax = file;
-	civ3::push(c, rd32(c, c.ebp + 0xC));
-	wr32(c, file + f_flag, string_flags);
-	wr32(c, file + f_cnt, 0x7FFFFFFF);
-	civ3::push(c, c.eax);
-	call_pushed(c, civ3__output, self + 0x2d);
-	return string_end(c, self, 0x4a);
-}
+CIV3_CDECL(vsprintf) { return string_output(c, A(0), 0x7FFFFFFF, A(1), A(2)); }
 
 // _vsnprintf(buffer, count, format, args): -1 when the output and its
 // terminator do not fit, with as many characters as fit and no terminator.
-CIV3_CDECL(_vsnprintf) {
-	constexpr uint32_t self = civ3::entries::_vsnprintf;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0x20;
-	const uint32_t file = c.ebp - 0x20;
-	c.eax = rd32(c, c.ebp + 8);
-	civ3::push(c, c.esi);
-	civ3::push(c, rd32(c, c.ebp + 0x14));
-	wr32(c, file + f_base, c.eax);
-	wr32(c, file + f_ptr, c.eax);
-	c.eax = rd32(c, c.ebp + 0xC);
-	civ3::push(c, rd32(c, c.ebp + 0x10));
-	wr32(c, file + f_cnt, c.eax);
-	c.eax = file;
-	wr32(c, file + f_flag, string_flags);
-	civ3::push(c, c.eax);
-	call_pushed(c, civ3__output, self + 0x2c);
-	return string_end(c, self, 0x49);
-}
+CIV3_CDECL(_vsnprintf) { return string_output(c, A(0), A(1), A(2), A(3)); }
 
-// fprintf(stream, format, ...), under the stream's lock.
+// fprintf(stream, format, ...), under the stream's lock. The original keeps
+// the stream in esi and _stbuf's result in edi, which _output saves where
+// later code reads them; it pops its callees' arguments only at the end.
 CIV3_CDECL(fprintf) {
-	constexpr uint32_t self = civ3::entries::fprintf;
-	const uint32_t entry = c.esp, stream = A(0);
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
+	const uint32_t stream = A(0), esi = c.esi, edi = c.edi;
 	c.esi = stream;
-	civ3::push(c, c.edi);
-	civ3::push(c, c.esi);
-	call_pushed(c, civ3__lock_file, self + 0xd);
-	civ3::push(c, c.esi);
-	call_pushed(c, civ3__stbuf, self + 0x13);
-	c.edi = c.eax;
-	c.eax = entry + 0xC;
-	civ3::push(c, c.eax);
-	civ3::push(c, rd32(c, entry + 8));
-	civ3::push(c, c.esi);
-	call_pushed(c, civ3__output, self + 0x24);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	c.ebx = c.eax;
-	call_pushed(c, civ3__ftbuf, self + 0x2d);
-	civ3::push(c, c.esi);
-	call_pushed(c, civ3__unlock_file, self + 0x33);
-	c.esp += 0x20;
-	c.eax = c.ebx;
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	return c.eax;
+	civ3::call_at(c, 0xC, civ3__lock_file, {stream});
+	c.edi = civ3::call_at(c, 0x10, civ3__stbuf, {stream});
+	const uint32_t written = civ3::call_at(c, 0x14, civ3__output, {stream, A(1), c.esp + 0xC});
+	civ3::call_at(c, 0x20, civ3__ftbuf, {c.edi, stream});
+	civ3::call_at(c, 0x28, civ3__unlock_file, {stream});
+	c.esi = esi;
+	c.edi = edi;
+	return written;
 }
 
-// printf(format, ...) on stdout, under its lock.
+// printf(format, ...) on stdout, under its lock, as fprintf.
 CIV3_CDECL(printf) {
-	constexpr uint32_t self = civ3::entries::printf;
-	const uint32_t entry = c.esp;
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	c.esi = civ3::globals::_iob + 0x20;
-	civ3::push(c, c.edi);
-	civ3::push(c, c.esi);
-	civ3::push(c, 1);
-	call_pushed(c, civ3__lock_file2, self + 0x10);
-	civ3::push(c, c.esi);
-	call_pushed(c, civ3__stbuf, self + 0x16);
-	c.edi = c.eax;
-	c.eax = entry + 8;
-	civ3::push(c, c.eax);
-	civ3::push(c, rd32(c, entry + 4));
-	civ3::push(c, c.esi);
-	call_pushed(c, civ3__output, self + 0x27);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	c.ebx = c.eax;
-	call_pushed(c, civ3__ftbuf, self + 0x30);
-	civ3::push(c, c.esi);
-	civ3::push(c, 1);
-	call_pushed(c, civ3__unlock_file2, self + 0x38);
-	c.esp += 0x28;
-	c.eax = c.ebx;
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	return c.eax;
+	const uint32_t stream = civ3::globals::_iob + 0x20, esi = c.esi, edi = c.edi;
+	c.esi = stream;
+	civ3::call_at(c, 0xC, civ3__lock_file2, {1, stream});
+	c.edi = civ3::call_at(c, 0x14, civ3__stbuf, {stream});
+	const uint32_t written = civ3::call_at(c, 0x18, civ3__output, {stream, A(0), c.esp + 8});
+	civ3::call_at(c, 0x24, civ3__ftbuf, {c.edi, stream});
+	civ3::call_at(c, 0x2C, civ3__unlock_file2, {1, stream});
+	c.esi = esi;
+	c.edi = edi;
+	return written;
 }
 
 // Writes a character to the stream (into a string's buffer directly, else
 // through _flsbuf) and counts it in *pnumwritten, or sets that to -1 when
-// the write fails. Returns pnumwritten, with the stream in ecx.
+// the write fails. Returns pnumwritten. Later code reads the ebp the
+// original saves (Steam).
 CIV3_CDECL(write_char) {
-	constexpr uint32_t self = civ3::entries::write_char;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	const uint32_t ch = rd32(c, c.ebp + 8);
-	c.ecx = rd32(c, c.ebp + 0xC);
-	wr32(c, c.ecx + f_cnt, rd32(c, c.ecx + f_cnt) - 1);
-	if (s32(rd32(c, c.ecx + f_cnt)) >= 0) {
-		c.edx = rd32(c, c.ecx + f_ptr);
-		c.eax = (c.eax & 0xFFFFFF00u) | (ch & 0xFF);
-		wr8(c, c.edx, c.eax);
-		wr32(c, c.ecx + f_ptr, rd32(c, c.ecx + f_ptr) + 1);
-		c.eax &= 0xFF;
+	const uint32_t ch = A(0), stream = A(1);
+	civ3::leave(c, -4, c.ebp);
+	uint32_t result;
+	const uint32_t left = rd32(c, stream + f_cnt) - 1;
+	wr32(c, stream + f_cnt, left);
+	if (s32(left) >= 0) {
+		wr8(c, rd32(c, stream + f_ptr), ch);
+		wr32(c, stream + f_ptr, rd32(c, stream + f_ptr) + 1);
+		result = ch & 0xFF;
 	} else {
-		c.eax = civ3::call(c, civ3__flsbuf, {ch, c.ecx}, self + 0x22);
-		c.ecx = rd32(c, c.esp - 4);
+		result = civ3::call_at(c, 4, civ3__flsbuf, {ch, stream});
 	}
-	const bool failed = c.eax == 0xFFFFFFFFu;
-	c.eax = rd32(c, c.ebp + 0x10);
-	wr32(c, c.eax, failed ? 0xFFFFFFFFu : rd32(c, c.eax) + 1);
-	c.ebp = civ3::pop(c);
-	return c.eax;
+	const uint32_t pnumwritten = A(2);
+	wr32(c, pnumwritten, result == 0xFFFFFFFFu ? 0xFFFFFFFFu : rd32(c, pnumwritten) + 1);
+	return pnumwritten;
 }
 
-// Writes `num` copies of a character, until a write fails.
+// Writes `num` copies of a character, until a write fails. Returns what is
+// left of the count, or write_char's result where a write failed.
 CIV3_CDECL(write_multi_char) {
-	constexpr uint32_t self = civ3::entries::write_multi_char;
-	const uint32_t ch = A(0), num = A(1), stream = A(2), pnum = A(3);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	c.edi = num;
-	c.eax = c.edi--;
-	if (s32(c.eax) > 0) {
-		c.esi = pnum;
-		do {
-			civ3::call(c, civ3_write_char, {ch, stream, c.esi}, self + 0x1f);
-			if (rd32(c, c.esi) == 0xFFFFFFFFu) break;
-			c.eax = c.edi--;
-		} while (s32(c.eax) > 0);
+	const uint32_t pnumwritten = A(3);
+	// The original's esi and edi.
+	constexpr uint32_t depth = 8;
+	for (uint32_t left = A(1); s32(left) > 0; --left) {
+		// The original reads the character and the stream from their slots
+		// for each.
+		const uint32_t r = civ3::call_at(c, depth, civ3_write_char, {A(0), A(2), pnumwritten});
+		if (rd32(c, pnumwritten) == 0xFFFFFFFFu) return r;
 	}
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	return c.eax;
+	return s32(A(1)) > 0 ? 0 : A(1);
 }
 
-// Writes `len` characters of a string, until a write fails.
+// Writes `len` characters of a string, until a write fails, returning as
+// write_multi_char. Later code reads the esi the original saves (GOG) and
+// the return address of its call of write_char (Steam).
 CIV3_CDECL(write_string) {
-	constexpr uint32_t self = civ3::entries::write_string;
-	const uint32_t string = A(0), len = A(1), stream = A(2), pnum = A(3);
-	civ3::push(c, c.ebx);
-	c.ebx = len;
-	c.eax = c.ebx--;
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	if (s32(c.eax) > 0) {
-		c.edi = pnum;
-		c.esi = string;
-		do {
-			c.eax = sx8(rd8(c, c.esi));
-			c.esi++;
-			civ3::call(c, civ3_write_char, {c.eax, stream, c.edi}, self + 0x25);
-			if (rd32(c, c.edi) == 0xFFFFFFFFu) break;
-			c.eax = c.ebx--;
-		} while (s32(c.eax) > 0);
+	const uint32_t len = A(1), pnumwritten = A(3);
+	// The original's ebx, esi and edi.
+	constexpr uint32_t depth = 0xC;
+	civ3::leave(c, -8, c.esi);
+	uint32_t s = A(0);
+	for (uint32_t left = len; s32(left) > 0; --left) {
+		// The original reads the stream from its slot for each character.
+		const uint32_t r = civ3::call_at(c, depth, civ3_write_char, {sx8(rd8(c, s++)), A(2), pnumwritten},
+		                                 civ3::entries::write_string + 0x25);
+		if (rd32(c, pnumwritten) == 0xFFFFFFFFu) return r;
 	}
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	return c.eax;
+	return s32(len) > 0 ? 0 : len;
 }
 
 // The next argument of a va_list, which moves on past it.
@@ -303,502 +193,377 @@ CIV3_CDECL(get_int_arg) {
 	return rd32(c, rd32(c, pargptr) - 4);
 }
 
-// A 64-bit one, with the va_list's new place in ecx.
+// A 64-bit one.
 CIV3_CDECL64(get_int64_arg) {
 	const uint32_t pargptr = A(0);
 	wr32(c, pargptr, rd32(c, pargptr) + 8);
-	c.ecx = rd32(c, pargptr);
-	return rd32(c, c.ecx - 8) | uint64_t{rd32(c, c.ecx - 4)} << 32;
+	const uint32_t p = rd32(c, pargptr);
+	return rd32(c, p - 8) | uint64_t{rd32(c, p - 4)} << 32;
 }
 
 // A 16-bit one, in ax: the high half of eax is the va_list's place's.
 CIV3_CDECL(get_short_arg) {
 	const uint32_t pargptr = A(0);
 	wr32(c, pargptr, rd32(c, pargptr) + 4);
-	c.eax = rd32(c, pargptr);
-	return (c.eax & 0xFFFF0000u) | rc::rd16(c.mem, c.eax - 4);
+	const uint32_t p = rd32(c, pargptr);
+	return (p & 0xFFFF0000u) | rc::rd16(c.mem, p - 4);
 }
 
 // The engine: writes `format` with the arguments of the va_list `argptr`
 // to `stream`, and returns the characters written, or -1 once a write has
 // failed (which ends it at the next character of the format).
+//
+// The original's ebp frame holds, from its entry esp down, its saved ebp,
+// the conversion's state, the bytes of a wide character, the double and the
+// radix of the one at hand and the 512-byte buffer of its text; then it
+// saves ebx, esi and edi, and calls from below them. The buffer, the double,
+// the wide character's bytes, the prefix and the count of characters
+// written stay there, as the callees write or read them; the rest are
+// locals here. Later code reads the precision and (Steam) the prefix's
+// length, the saved registers (Steam), and what the calls push.
 CIV3_CDECL(_output) {
 	constexpr uint32_t self = civ3::entries::_output;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0x248;
-	const uint32_t ebp = c.ebp;
-	// The frame: the buffer of a conversion's text, the double and the
-	// radix of the one at hand, the bytes of a wide character, then the
-	// conversion's state.
-	const uint32_t buffer = ebp - 0x248, buffer_end = ebp - 0x49, dbl = ebp - 0x48, radix = ebp - 0x40,
-	               mbchar = ebp - 0x38, capexp = ebp - 0x34, state = ebp - 0x30, hexadd = ebp - 0x2C,
-	               no_output = ebp - 0x28, bufferiswide = ebp - 0x24, fldwidth = ebp - 0x20, prefixlen = ebp - 0x1C,
-	               prefix = ebp - 0x16, charsout = ebp - 0x14, precision = ebp - 0x10, textlen = ebp - 0xC,
-	               text = ebp - 8, flags = ebp - 4;
-	const uint32_t stream = ebp + 8, format_slot = ebp + 0xC, argptr = ebp + 0x10;
+	constexpr uint32_t depth = 0x258;
+	const uint32_t frame = c.esp - 4, ebx = c.ebx, esi = c.esi, edi = c.edi, ebp = c.ebp;
+	const uint32_t buffer = frame - 0x248, buffer_end = frame - 0x49, dbl = frame - 0x48, mbchar = frame - 0x38,
+	               prefix = frame - 0x16, charsout = frame - 0x14;
+	// The original reads the stream, the format's place and the va_list's
+	// from their argument slots, which its callees' writes can reach.
+	const uint32_t stream_slot = c.esp + 4, format_slot = c.esp + 8, argptr = c.esp + 0xC;
+	const auto stream = [&] { return rd32(c, stream_slot); };
 	const uint32_t tab = civ3::globals::_cfltcvt_tab;
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
+	civ3::leave(c, -0x250, ebx);
+	civ3::leave(c, -0x254, esi);
+	civ3::leave(c, -0x258, edi);
+	// The callees save the original's ebp, and write_string esi (below).
+	c.ebp = frame;
 
-	const auto bl = [&] { return static_cast<uint8_t>(c.ebx); };
-	const auto set_bl = [&](uint8_t v) { c.ebx = (c.ebx & 0xFFFFFF00u) | v; };
-	const auto or_flags = [&](uint32_t bits) { wr32(c, flags, rd32(c, flags) | bits); };
-	const auto has = [&](uint32_t bits) { return (rd32(c, flags) & bits) != 0; };
-	// get_int_arg(&argptr) and its pop ecx.
-	const auto int_arg = [&](uint32_t ret) {
-		civ3::push(c, argptr);
-		call_pushed(c, civ3_get_int_arg, self + ret);
-		c.ecx = civ3::pop(c);
-		return c.eax;
+	const auto int_arg = [&](uint32_t ret) { return civ3::call_at(c, depth, civ3_get_int_arg, {argptr}, self + ret); };
+	const auto write_char = [&](uint8_t ch, uint32_t ret) {
+		civ3::call_at(c, depth, civ3_write_char, {sx8(ch), stream(), charsout}, self + ret);
 	};
-	// write_multi_char(ch, n, stream, &charsout).
-	const auto pad = [&](uint32_t ch, uint32_t n, uint32_t ret) {
-		civ3::call(c, civ3_write_multi_char, {ch, n, rd32(c, stream), charsout}, self + ret);
+	const auto pad = [&](uint8_t ch, uint32_t n, uint32_t ret) {
+		civ3::call_at(c, depth, civ3_write_multi_char, {ch, n, stream(), charsout}, self + ret);
 	};
 	const auto write = [&](uint32_t s, uint32_t n, uint32_t ret) {
-		civ3::call(c, civ3_write_string, {s, n, rd32(c, stream), charsout}, self + ret);
+		civ3::call_at(c, depth, civ3_write_string, {s, n, stream(), charsout}, self + ret);
 	};
+	const auto length = [&](uint32_t s) { return civ3::call_at(c, depth, civ3_strlen, {s}, self + 0x405); };
 
-	c.edi = rd32(c, format_slot);
-	c.esi = 0;
-	set_bl(rd8(c, c.edi));
-	c.edi++;
-	wr32(c, textlen, c.esi);
-	wr32(c, charsout, c.esi);
-	wr32(c, format_slot, c.edi);
-	if (!bl()) goto done;
-	c.ecx = rd32(c, precision);
-	c.edx = 0;
-	goto check;
-	for (;;) {
-		c.ecx = rd32(c, precision);
-		c.esi = rd32(c, state);
-		c.edx = 0;
-	check:
-		if (s32(rd32(c, charsout)) < 0) goto done;
-		{
-			// The character's class (by __lookuptable's low nibble, 0 outside
-			// ' ' to 'x'), then the next state (the high nibble of the entry
-			// for the class and the state).
-			const int8_t ch = static_cast<int8_t>(bl());
-			c.eax = ch >= ' ' && ch <= 'x'
-			            ? rd8(c, civ3::globals::__lookuptable + static_cast<uint32_t>(ch - ' ')) & 0xF
-			            : 0;
-			c.eax = static_cast<uint32_t>(
-				static_cast<int32_t>(static_cast<int8_t>(rd8(c, civ3::globals::__lookuptable + c.esi + c.eax * 8)))
-				>> 4);
-		}
-		wr32(c, state, c.eax);
-		switch (c.eax) {
+	// The conversion's state. A conversion that has no text of its own
+	// writes the last one's again, which before the first is whatever the
+	// original's frame holds there.
+	State state = normal;
+	uint32_t flags = 0, fldwidth = 0, precision = 0, prefixlen = 0, hexadd = 0, textlen = 0;
+	uint32_t text = rd32(c, frame - 8);
+	bool capexp = false, no_output = false, bufferiswide = false, converted = false;
+
+	// The format's place, which the original keeps in edi past its calls,
+	// and the next character, from its slot.
+	uint32_t format = 0;
+	const auto next_char = [&] {
+		format = rd32(c, format_slot);
+		const uint8_t ch = rd8(c, format++);
+		wr32(c, format_slot, format);
+		return ch;
+	};
+	wr32(c, charsout, 0);
+	for (uint8_t ch; (ch = next_char()) && s32(rd32(c, charsout)) >= 0;) {
+		// The character's class (by __lookuptable's low nibble, 0 outside
+		// ' ' to 'x'), then the next state (the high nibble of the entry for
+		// the class and the state).
+		const int8_t sch = static_cast<int8_t>(ch);
+		const uint32_t cls =
+			sch >= ' ' && sch <= 'x' ? rd8(c, civ3::globals::__lookuptable + static_cast<uint32_t>(sch - ' ')) & 0xF : 0;
+		state = static_cast<State>(static_cast<uint32_t>(
+			static_cast<int32_t>(static_cast<int8_t>(rd8(c, civ3::globals::__lookuptable + state + cls * 8))) >> 4));
+		switch (state) {
 		case normal:
 			goto normal_char;
 		case percent:
-			wr32(c, precision, 0xFFFFFFFFu);
-			for (const uint32_t v : {capexp, no_output, fldwidth, prefixlen, flags, bufferiswide}) wr32(c, v, c.edx);
-			break;
+			converted = true;
+			precision = 0xFFFFFFFFu;
+			capexp = no_output = bufferiswide = false;
+			fldwidth = prefixlen = flags = 0;
+			continue;
 		case flag:
-			switch (bl()) {
-			case ' ': or_flags(fl_signsp); break;
-			case '#': or_flags(fl_alternate); break;
-			case '+': or_flags(fl_sign); break;
-			case '-': or_flags(fl_left); break;
-			case '0': or_flags(fl_leadzero); break;
+			switch (ch) {
+			case ' ': flags |= fl_signsp; break;
+			case '#': flags |= fl_alternate; break;
+			case '+': flags |= fl_sign; break;
+			case '-': flags |= fl_left; break;
+			case '0': flags |= fl_leadzero; break;
 			}
-			break;
+			continue;
 		case width:
-			if (bl() == '*') {
-				c.eax = int_arg(0xea);
-				wr32(c, fldwidth, c.eax);
-				if (s32(c.eax) < 0) {
-					or_flags(fl_left);
-					c.eax = 0 - c.eax;
-					wr32(c, fldwidth, c.eax);
+			if (ch == '*') {
+				// A negative width is a '-' flag.
+				fldwidth = int_arg(0xea);
+				if (s32(fldwidth) < 0) {
+					flags |= fl_left;
+					fldwidth = 0 - fldwidth;
 				}
 			} else {
-				c.ecx = sx8(bl());
-				c.eax = c.ecx + rd32(c, fldwidth) * 10 - '0';
-				wr32(c, fldwidth, c.eax);
+				fldwidth = fldwidth * 10 + sx8(ch) - '0';
 			}
-			break;
+			continue;
 		case dot:
-			wr32(c, precision, c.edx);
-			break;
+			precision = 0;
+			continue;
 		case precis:
-			if (bl() == '*') {
-				c.eax = int_arg(0x129);
-				wr32(c, precision, c.eax);
-				if (s32(c.eax) < 0) wr32(c, precision, 0xFFFFFFFFu);
+			if (ch == '*') {
+				// A negative precision is none.
+				precision = int_arg(0x129);
+				if (s32(precision) < 0) precision = 0xFFFFFFFFu;
 			} else {
-				c.eax = c.ecx * 5;
-				c.ecx = sx8(bl());
-				c.eax = c.ecx + c.eax * 2 - '0';
-				wr32(c, precision, c.eax);
+				precision = precision * 10 + sx8(ch) - '0';
 			}
-			break;
+			continue;
 		case size:
-			switch (bl()) {
+			switch (ch) {
 			case 'I':
-				if (rd8(c, c.edi) == '6' && rd8(c, c.edi + 1) == '4') {
-					c.edi += 2;
-					or_flags(fl_i64);
-					wr32(c, format_slot, c.edi);
-					break;
+				if (rd8(c, format) == '6' && rd8(c, format + 1) == '4') {
+					format += 2;
+					wr32(c, format_slot, format);
+					flags |= fl_i64;
+					continue;
 				}
 				// A lone I is an ordinary character.
-				wr32(c, state, c.edx);
+				state = normal;
 				goto normal_char;
-			case 'h': or_flags(fl_short); break;
-			case 'l': or_flags(fl_long); break;
-			case 'w': or_flags(fl_widechar); break;
+			case 'h': flags |= fl_short; break;
+			case 'l': flags |= fl_long; break;
+			case 'w': flags |= fl_widechar; break;
 			}
-			break;
+			continue;
 		case type:
-			goto conversion;
+			break;
+		default:
+			continue;
 		}
-		goto next;
 
-	normal_char:
-		wr32(c, state, c.edx);
-		c.ecx = rd32(c, civ3::globals::_pctype);
-		wr32(c, bufferiswide, c.edx);
-		c.eax = bl();
-		if (rd8(c, c.ecx + c.eax * 2 + 1) & 0x80) {
-			// A lead byte: it and the next character are written as they are.
-			civ3::call(c, civ3_write_char, {sx8(bl()), rd32(c, stream), charsout}, self + 0x1c2);
-			set_bl(rd8(c, c.edi));
-			c.edi++;
-			wr32(c, format_slot, c.edi);
-		}
-		civ3::call(c, civ3_write_char, {sx8(bl()), rd32(c, stream), charsout}, self + 0x1db);
-		goto next;
-
-	conversion:
-		c.eax = sx8(bl());
-		switch (bl()) {
+		// A conversion.
+		switch (ch) {
 		case 'S':
-			if (!(rd32(c, flags) & (fl_short | fl_long | fl_widechar))) or_flags(fl_widechar);
+			if (!(flags & (fl_short | fl_long | fl_widechar))) flags |= fl_widechar;
 			[[fallthrough]];
 		case 's': {
-			c.esi = rd32(c, precision);
-			if (c.esi == 0xFFFFFFFFu) c.esi = 0x7FFFFFFF;
-			c.eax = int_arg(0x243);
-			c.ecx = c.eax;
-			wr32(c, text, c.ecx);
-			if (has(fl_long | fl_widechar)) {
-				if (!c.ecx) {
-					c.ecx = rd32(c, civ3::globals::__wnullstring);
-					wr32(c, text, c.ecx);
-				}
-				wr32(c, bufferiswide, 1);
-				c.eax = c.ecx;
-				for (;;) {
-					c.edx = c.esi--;
-					if (!c.edx || !rc::rd16(c.mem, c.eax)) break;
-					c.eax += 2;
-				}
-				c.eax = static_cast<uint32_t>(s32(c.eax - c.ecx) >> 1);
+			// At most `precision` characters, up to the terminator.
+			uint32_t max = precision == 0xFFFFFFFFu ? 0x7FFFFFFF : precision;
+			text = int_arg(0x243);
+			uint32_t p;
+			if (flags & (fl_long | fl_widechar)) {
+				if (!text) text = rd32(c, civ3::globals::__wnullstring);
+				bufferiswide = true;
+				for (p = text; max-- && rc::rd16(c.mem, p); p += 2) {}
+				textlen = static_cast<uint32_t>(s32(p - text) >> 1);
 			} else {
-				if (!c.ecx) {
-					c.ecx = rd32(c, civ3::globals::__nullstring);
-					wr32(c, text, c.ecx);
-				}
-				c.eax = c.ecx;
-				for (;;) {
-					c.edx = c.esi--;
-					if (!c.edx || !rd8(c, c.eax)) break;
-					c.eax++;
-				}
-				c.eax -= c.ecx;
+				if (!text) text = rd32(c, civ3::globals::__nullstring);
+				for (p = text; max-- && rd8(c, p); ++p) {}
+				textlen = p - text;
 			}
-			goto set_textlen;
+			break;
 		}
 		case 'C':
-			if (!(rd32(c, flags) & (fl_short | fl_long | fl_widechar))) or_flags(fl_widechar);
+			if (!(flags & (fl_short | fl_long | fl_widechar))) flags |= fl_widechar;
 			[[fallthrough]];
 		case 'c':
-			civ3::push(c, argptr);
-			if (has(fl_long | fl_widechar)) {
-				call_pushed(c, civ3_get_short_arg, self + 0x2cc);
-				civ3::push(c, c.eax);
-				c.eax = buffer;
-				civ3::push(c, c.eax);
-				call_pushed(c, civ3_wctomb, self + 0x2d9);
-				c.esp += 0xC;
-				wr32(c, textlen, c.eax);
-				if (s32(c.eax) < 0) wr32(c, no_output, 1);
+			if (flags & (fl_long | fl_widechar)) {
+				// The original leaves get_short_arg's argument on the stack
+				// under wctomb's.
+				const uint32_t wc = civ3::call_at(c, depth, civ3_get_short_arg, {argptr}, self + 0x2cc);
+				textlen = civ3::call_at(c, depth + 4, civ3_wctomb, {buffer, wc}, self + 0x2d9);
+				if (s32(textlen) < 0) no_output = true;
 			} else {
-				call_pushed(c, civ3_get_int_arg, self + 0x307);
-				c.ecx = civ3::pop(c);
-				wr8(c, buffer, c.eax);
-				wr32(c, textlen, 1);
+				wr8(c, buffer, int_arg(0x307));
+				textlen = 1;
 			}
-			c.eax = buffer;
-			wr32(c, text, c.eax);
-			goto output;
+			text = buffer;
+			break;
 		case 'Z': {
-			// A counted string (ANSI_STRING or UNICODE_STRING: lengths,
-			// then the buffer).
-			c.eax = int_arg(0x32c);
-			if (c.eax && (c.ecx = rd32(c, c.eax + 4))) {
-				if (has(fl_widechar)) {
-					c.eax = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(rc::rd16(c.mem, c.eax))));
-					c.eax >>= 1;
-					wr32(c, text, c.ecx);
-					wr32(c, textlen, c.eax);
-					wr32(c, bufferiswide, 1);
-					goto output;
-				}
-				wr32(c, bufferiswide, 0);
-				wr32(c, text, c.ecx);
-				c.eax = static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(rc::rd16(c.mem, c.eax))));
-				goto set_textlen;
+			// A counted string (ANSI_STRING or UNICODE_STRING: lengths, then
+			// the buffer).
+			const uint32_t counted = int_arg(0x32c);
+			const uint32_t s = counted ? rd32(c, counted + 4) : 0;
+			if (!s) {
+				text = rd32(c, civ3::globals::__nullstring);
+				textlen = length(text);
+			} else if (flags & fl_widechar) {
+				text = s;
+				textlen = sx16(rc::rd16(c.mem, counted)) >> 1;
+				bufferiswide = true;
+			} else {
+				bufferiswide = false;
+				text = s;
+				textlen = sx16(rc::rd16(c.mem, counted));
 			}
-			c.eax = rd32(c, civ3::globals::__nullstring);
-			wr32(c, text, c.eax);
-			civ3::push(c, c.eax);
-			goto text_strlen;
+			break;
 		}
 		case 'E':
 		case 'G':
-			wr32(c, capexp, 1);
-			set_bl(static_cast<uint8_t>(bl() + 0x20));
+			capexp = true;
+			ch += 'a' - 'A';
 			[[fallthrough]];
 		case 'e':
 		case 'f':
 		case 'g': {
-			or_flags(fl_signed);
-			c.edi = buffer;
-			wr32(c, text, c.edi);
-			if (s32(c.ecx) < s32(c.edx)) {
-				wr32(c, precision, 6);
-			} else if (c.ecx == c.edx && bl() == 'g') {
-				wr32(c, precision, 1);
+			flags |= fl_signed;
+			text = buffer;
+			if (s32(precision) < 0) {
+				precision = 6;
+			} else if (!precision && ch == 'g') {
+				precision = 1;
 			}
-			c.eax = rd32(c, argptr);
-			civ3::push(c, rd32(c, capexp));
-			c.eax += 8;
-			wr32(c, argptr, c.eax);
-			civ3::push(c, rd32(c, precision));
-			c.ecx = rd32(c, c.eax - 8);
-			wr32(c, dbl, c.ecx);
-			c.eax = rd32(c, c.eax - 4);
-			wr32(c, dbl + 4, c.eax);
-			c.eax = sx8(bl());
-			civ3::push(c, c.eax);
-			c.eax = buffer;
-			civ3::push(c, c.eax);
-			c.eax = dbl;
-			civ3::push(c, c.eax);
-			civ3::call_indirect(c, rd32(c, tab), {}, self + 0x3b0);
-			c.esi = rd32(c, flags);
-			c.esp += 0x14;
-			c.esi &= fl_alternate;
-			if (c.esi && !rd32(c, precision)) {
-				c.eax = buffer;
-				civ3::push(c, c.eax);
-				civ3::call_indirect(c, rd32(c, tab + 0xC), {}, self + 0x3d1);
-				c.ecx = civ3::pop(c);
-			}
-			if (bl() == 'g' && !c.esi) {
-				c.eax = buffer;
-				civ3::push(c, c.eax);
-				civ3::call_indirect(c, rd32(c, tab + 4), {}, self + 0x3e8);
-				c.ecx = civ3::pop(c);
-			}
+			const uint32_t arg = rd32(c, argptr);
+			wr32(c, argptr, arg + 8);
+			wr32(c, dbl, rd32(c, arg));
+			wr32(c, dbl + 4, rd32(c, arg + 4));
+			civ3::call_indirect_at(c, depth, rd32(c, tab), {dbl, buffer, sx8(ch), precision, capexp}, self + 0x3b0);
+			const bool alternate = flags & fl_alternate;
+			if (alternate && !precision) civ3::call_indirect_at(c, depth, rd32(c, tab + 0xC), {buffer}, self + 0x3d1);
+			if (ch == 'g' && !alternate) civ3::call_indirect_at(c, depth, rd32(c, tab + 4), {buffer}, self + 0x3e8);
 			if (rd8(c, buffer) == '-') {
-				or_flags(fl_negative);
-				c.edi = buffer + 1;
-				wr32(c, text, c.edi);
+				flags |= fl_negative;
+				text = buffer + 1;
 			}
-			civ3::push(c, c.edi);
-			goto text_strlen;
+			textlen = length(text);
+			break;
 		}
-		case 'n':
+		case 'n': {
 			// The characters written so far, to the int (or with h the short)
 			// the argument points to; nothing is written.
-			c.eax = int_arg(0x4c4);
-			if (has(fl_short)) {
-				c.ecx = (c.ecx & 0xFFFF0000u) | rc::rd16(c.mem, charsout);
-				rc::wr16(c.mem, c.eax, static_cast<uint16_t>(c.ecx));
+			const uint32_t p = int_arg(0x4c4);
+			if (flags & fl_short) {
+				rc::wr16(c.mem, p, rc::rd16(c.mem, charsout));
 			} else {
-				c.ecx = rd32(c, charsout);
-				wr32(c, c.eax, c.ecx);
+				wr32(c, p, rd32(c, charsout));
 			}
-			wr32(c, no_output, 1);
-			goto next;
+			no_output = true;
+			continue;
+		}
 		case 'p':
-			// Eight upper-case hex digits.
-			wr32(c, precision, 8);
-			[[fallthrough]];
 		case 'X':
-			wr32(c, hexadd, 7);
-			goto hex;
 		case 'x':
-			wr32(c, hexadd, 0x27);
-		hex:
-			wr32(c, textlen, 0x10);
-			if (has(fl_alternate)) {
-				c.eax = (c.eax & 0xFFFFFF00u) | rd8(c, hexadd);
-				wr8(c, prefix, '0');
-				c.eax = (c.eax & 0xFFFFFF00u) | static_cast<uint8_t>(c.eax + 0x51);
-				wr32(c, prefixlen, 2);
-				wr8(c, prefix + 1, c.eax);
-			}
-			goto number;
 		case 'o':
-			wr32(c, textlen, 8);
-			if (has(fl_alternate)) or_flags(fl_forceoctal);
-			goto number;
 		case 'd':
 		case 'i':
-			or_flags(fl_signed);
-			[[fallthrough]];
-		case 'u':
-			wr32(c, textlen, 10);
-			goto number;
-		default:
-			goto output;
-		}
-
-	number: {
-		// The radix is in textlen until the digits are made.
-		if (has(fl_i64)) {
-			civ3::push(c, argptr);
-			call_pushed(c, civ3_get_int64_arg, self + 0x4ff);
-			c.ecx = civ3::pop(c);
-		} else if (has(fl_short)) {
-			const bool is_signed = has(fl_signed);
-			civ3::push(c, argptr);
-			call_pushed(c, civ3_get_int_arg, self + (is_signed ? 0x517 : 0x523));
-			c.ecx = civ3::pop(c);
-			c.eax = is_signed ? static_cast<uint32_t>(static_cast<int32_t>(static_cast<int16_t>(c.eax)))
-			                  : c.eax & 0xFFFF;
-			c.edx = s32(c.eax) < 0 ? 0xFFFFFFFFu : 0;
-		} else if (has(fl_signed)) {
-			c.eax = int_arg(0x538);
-			c.edx = s32(c.eax) < 0 ? 0xFFFFFFFFu : 0;
-		} else {
-			c.eax = int_arg(0x540);
-			c.edx = 0;
-		}
-		uint64_t v = c.eax | uint64_t{c.edx} << 32;
-		if (has(fl_signed) && static_cast<int64_t>(v) < 0) {
-			v = 0 - v;
-			c.eax = static_cast<uint32_t>(v);
-			c.edx = static_cast<uint32_t>(v >> 32);
-			or_flags(fl_negative);
-		}
-		c.esi = static_cast<uint32_t>(v);
-		c.edi = static_cast<uint32_t>(v >> 32);
-		if (!has(fl_i64)) c.edi = 0;
-		if (s32(rd32(c, precision)) < 0) {
-			wr32(c, precision, 1);
-		} else {
-			wr32(c, flags, rd32(c, flags) & ~fl_leadzero);
-		}
-		c.eax = c.esi | c.edi;
-		if (!c.eax) wr32(c, prefixlen, 0);
-		c.eax = buffer_end;
-		wr32(c, text, c.eax);
-		// The digits from the last, at least `precision` of them.
-		for (;;) {
-			c.eax = rd32(c, precision);
-			wr32(c, precision, c.eax - 1);
-			if (s32(c.eax) <= 0) {
-				c.eax = c.esi | c.edi;
-				if (!c.eax) break;
+		case 'u': {
+			uint32_t radix = 10;
+			if (ch == 'p') precision = 8;
+			if (ch == 'p' || ch == 'X' || ch == 'x') {
+				hexadd = ch == 'x' ? 0x27 : 7;
+				radix = 16;
+				if (flags & fl_alternate) {
+					// 0x or 0X.
+					wr8(c, prefix, '0');
+					wr8(c, prefix + 1, hexadd + 0x51);
+					prefixlen = 2;
+				}
+			} else if (ch == 'o') {
+				radix = 8;
+				if (flags & fl_alternate) flags |= fl_forceoctal;
+			} else if (ch != 'u') {
+				flags |= fl_signed;
 			}
-			c.eax = rd32(c, textlen);
-			c.edx = s32(c.eax) < 0 ? 0xFFFFFFFFu : 0;
-			wr32(c, radix, c.eax);
-			wr32(c, radix + 4, c.edx);
-			civ3::call(c, civ3__aullrem, {c.esi, c.edi, c.eax, c.edx}, self + 0x5b7);
-			c.ebx = c.eax + '0';
-			civ3::call(c, civ3__aulldiv, {c.esi, c.edi, rd32(c, radix), rd32(c, radix + 4)}, self + 0x5c9);
-			c.esi = c.eax;
-			c.edi = c.edx;
-			if (s32(c.ebx) > '9') c.ebx += rd32(c, hexadd);
-			c.eax = rd32(c, text);
-			wr32(c, text, c.eax - 1);
-			wr8(c, c.eax, c.ebx);
+			uint64_t v;
+			if (flags & fl_i64) {
+				v = civ3::call_at(c, depth, civ3_get_int64_arg, {argptr}, self + 0x4ff) | uint64_t{c.edx} << 32;
+			} else if (flags & fl_short) {
+				const bool is_signed = flags & fl_signed;
+				const uint32_t a = civ3::call_at(c, depth, civ3_get_int_arg, {argptr}, self + (is_signed ? 0x517 : 0x523));
+				v = is_signed ? static_cast<uint64_t>(static_cast<int16_t>(a)) : a & 0xFFFF;
+			} else if (flags & fl_signed) {
+				v = static_cast<uint64_t>(static_cast<int32_t>(int_arg(0x538)));
+			} else {
+				v = int_arg(0x540);
+			}
+			if (flags & fl_signed && static_cast<int64_t>(v) < 0) {
+				v = 0 - v;
+				flags |= fl_negative;
+			}
+			if (!(flags & fl_i64)) v &= 0xFFFFFFFFu;
+			// A precision drops the 0 flag.
+			if (s32(precision) < 0) {
+				precision = 1;
+			} else {
+				flags &= ~fl_leadzero;
+			}
+			if (!v) prefixlen = 0;
+			// The digits from the last, at least `precision` of them.
+			text = buffer_end;
+			for (;;) {
+				const uint32_t digits_left = precision--;
+				if (s32(digits_left) <= 0 && !v) break;
+				const uint32_t lo = static_cast<uint32_t>(v), hi = static_cast<uint32_t>(v >> 32);
+				const uint32_t rhi = s32(radix) < 0 ? 0xFFFFFFFFu : 0;
+				uint32_t digit = civ3::call_at(c, depth, civ3__aullrem, {lo, hi, radix, rhi}, self + 0x5b7) + '0';
+				v = civ3::call_at(c, depth, civ3__aulldiv, {lo, hi, radix, rhi}, self + 0x5c9) |
+				    uint64_t{c.edx} << 32;
+				if (s32(digit) > '9') digit += hexadd;
+				wr8(c, text--, digit);
+			}
+			textlen = buffer_end - text++;
+			// # forces a leading 0 to octal.
+			if (flags & fl_forceoctal && (rd8(c, text) != '0' || !textlen)) {
+				wr8(c, --text, '0');
+				++textlen;
+			}
+			break;
 		}
-		c.eax = buffer_end - rd32(c, text);
-		wr32(c, text, rd32(c, text) + 1);
-		wr32(c, textlen, c.eax);
-		if (!has(fl_forceoctal)) goto output;
-		c.ecx = rd32(c, text);
-		if (rd8(c, c.ecx) == '0' && c.eax) goto output;
-		wr32(c, text, rd32(c, text) - 1);
-		c.eax++;
-		c.ecx = rd32(c, text);
-		wr8(c, c.ecx, '0');
-		goto set_textlen;
-	}
+		default:
+			break;
+		}
 
-	text_strlen:
-		call_pushed(c, civ3_strlen, self + 0x405);
-		c.ecx = civ3::pop(c);
-	set_textlen:
-		wr32(c, textlen, c.eax);
-	output:
-		if (!rd32(c, no_output)) {
-			c.ebx = rd32(c, flags);
-			if (c.ebx & fl_signed) {
-				uint8_t sign = 0;
-				if (c.ebx & fl_negative) sign = '-';
-				else if (c.ebx & fl_sign) sign = '+';
-				else if (c.ebx & fl_signsp) sign = ' ';
+		// The conversion's text, with its sign or prefix and padded to the
+		// width.
+		if (!no_output) {
+			if (flags & fl_signed) {
+				const uint8_t sign = flags & fl_negative ? '-' : flags & fl_sign ? '+' : flags & fl_signsp ? ' ' : 0;
 				if (sign) {
 					wr8(c, prefix, sign);
-					wr32(c, prefixlen, 1);
+					prefixlen = 1;
 				}
 			}
-			c.esi = rd32(c, fldwidth) - rd32(c, prefixlen) - rd32(c, textlen);
-			if (!(c.ebx & (fl_left | fl_leadzero))) pad(' ', c.esi, 0x65f);
-			c.eax = prefix;
-			write(c.eax, rd32(c, prefixlen), 0x675);
-			if (c.ebx & fl_leadzero && !(c.ebx & fl_left)) pad('0', c.esi, 0x691);
-			if (rd32(c, bufferiswide) && s32(rd32(c, textlen)) > 0) {
-				// Each wide character as the multibyte one wctomb makes of it.
-				c.eax = rd32(c, textlen);
-				c.ebx = rd32(c, text);
-				c.edi = c.eax - 1;
-				for (;;) {
-					c.eax = (c.eax & 0xFFFF0000u) | rc::rd16(c.mem, c.ebx);
-					c.ebx++;
-					civ3::push(c, c.eax);
-					c.eax = mbchar;
-					civ3::push(c, c.eax);
-					c.ebx++;
-					call_pushed(c, civ3_wctomb, self + 0x6b8);
-					c.ecx = civ3::pop(c);
-					c.ecx = civ3::pop(c);
-					if (s32(c.eax) <= 0) break;
-					c.ecx = charsout;
-					civ3::call(c, civ3_write_string, {mbchar, c.eax, rd32(c, stream), c.ecx}, self + 0x6cf);
-					c.eax = c.edi--;
-					if (!c.eax) break;
+			const uint32_t padding = fldwidth - prefixlen - textlen;
+			c.esi = padding;
+			if (!(flags & (fl_left | fl_leadzero))) pad(' ', padding, 0x65f);
+			write(prefix, prefixlen, 0x675);
+			if (flags & fl_leadzero && !(flags & fl_left)) pad('0', padding, 0x691);
+			if (bufferiswide && s32(textlen) > 0) {
+				// Each wide character as the multibyte one wctomb makes of
+				// it. The original pushes the character in eax, whose high
+				// half is that of the count of those left.
+				uint32_t p = text;
+				for (uint32_t left = textlen; left; --left) {
+					const uint32_t wc = (left & 0xFFFF0000u) | rc::rd16(c.mem, p);
+					p += 2;
+					const uint32_t n = civ3::call_at(c, depth, civ3_wctomb, {mbchar, wc}, self + 0x6b8);
+					if (s32(n) <= 0) break;
+					write(mbchar, n, 0x6cf);
 				}
 			} else {
-				write(rd32(c, text), rd32(c, textlen), 0x6ed);
+				write(text, textlen, 0x6ed);
 			}
-			if (rd32(c, flags) & fl_left) pad(' ', c.esi, 0x705);
+			if (flags & fl_left) pad(' ', padding, 0x705);
+			c.esi = esi;
 		}
-	next:
-		c.edi = rd32(c, format_slot);
-		set_bl(rd8(c, c.edi));
-		c.edi++;
-		wr32(c, format_slot, c.edi);
-		if (!bl()) break;
+		continue;
+
+	normal_char:
+		bufferiswide = false;
+		if (rd8(c, rd32(c, civ3::globals::_pctype) + 2 * uint32_t{ch} + 1) & 0x80) {
+			// A lead byte: it and the next character are written as they are.
+			write_char(ch, 0x1c2);
+			ch = rd8(c, format++);
+			wr32(c, format_slot, format);
+		}
+		write_char(ch, 0x1db);
 	}
-done:
-	c.eax = rd32(c, charsout);
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return c.eax;
+
+	if (converted) {
+		civ3::leave(c, -0x14, precision);
+		civ3::leave(c, -0x20, prefixlen);
+	}
+	c.ebp = ebp;
+	return rd32(c, charsout);
 }

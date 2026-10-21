@@ -2424,24 +2424,21 @@ steam = 0x00668d51
 gog = 0x0064a531
 args = ["buffer:0x400", "printf-format", "printf-varargs"]
 globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [vsprintf]
 steam = 0x0066ad6a
 gog = 0x0064c69a
 args = ["buffer:0x400", "printf-format", "printf-va-list"]
 globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_vsnprintf]
 steam = 0x0066a712
 gog = 0x0064c042
 args = ["buffer:0x400", "printf-count", "printf-format", "printf-va-list"]
 globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [fprintf]
 steam = 0x006698fc
@@ -2449,8 +2446,7 @@ gog = 0x0064b0dc
 args = ["stream", "printf-format", "printf-varargs"]
 globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image", _cflush = "int32", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [printf]
 steam = 0x00669cb3
@@ -2458,8 +2454,7 @@ gog = 0x0064b8b3
 args = ["printf-format", "printf-varargs"]
 globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image", _cflush = "int32", __badioinfo = "image", __pioinfo = "stdio-world" }
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_output]
 steam = 0x0066dc52
@@ -2467,8 +2462,9 @@ gog = 0x0064f8f6
 args = ["stream", "printf-format", "printf-va-list"]
 globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image", _cflush = "int32", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-609, 1], [-606, 18], [-31, 3], [-20, 4]] }
+keeps.gog = { frame = [[-616, 4], [-20, 4]] }
+level = "readable"
 
 [write_char]
 steam = 0x0066e393
@@ -2476,8 +2472,8 @@ gog = 0x00650037
 args = ["char", "stream", "pointer"]
 globals = { _cflush = "int32", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-4, 4]] }
+level = "readable"
 
 [write_multi_char]
 steam = 0x0066e3c8
@@ -2485,8 +2481,7 @@ gog = 0x0065006c
 args = ["char", "write-count", "stream", "pointer"]
 globals = { _cflush = "int32", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [write_string]
 steam = 0x0066e3f9
@@ -2494,29 +2489,28 @@ gog = 0x0065009d
 args = ["string", "count", "stream", "pointer"]
 globals = { _cflush = "int32", __badioinfo = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-28, 4]] }
+keeps.gog = { frame = [[-7, 2]] }
+level = "readable"
 
 [get_int_arg]
 steam = 0x0066e431
 gog = 0x006500d5
 args = ["va-pointer"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [get_int64_arg]
 steam = 0x0066e43e
 gog = 0x006500e2
 args = ["va-pointer"]
-frame = true
-level = "faithful"
+keeps.registers = ["edx"]
+level = "readable"
 
 [get_short_arg]
 steam = 0x0066e44e
 gog = 0x006500f2
 args = ["va-pointer"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_cfltcvt_init]
 steam = 0x006687de
