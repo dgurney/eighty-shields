@@ -8,8 +8,11 @@
 // program with a wide main: the game's environ is set up at startup
 // (_setenvp, civ3/crt/cmdline.cpp) and nothing calls _putenv. The functions
 // are here because getenv's code reaches them, so that no recompiled copy
-// of them is left. They keep the original's frames and registers, as the
-// rest of the runtime does.
+// of them is left. Later code reads nothing of their frames; they call at
+// the original's depths, with the registers that their callees save.
+// __crtsetenv and __wtomb_environ keep the original's frames and registers
+// (civ3::push), as their callees save nearly every register they keep a
+// variable in.
 
 #include "civ3/override.h"
 
@@ -40,6 +43,16 @@ constexpr uint32_t cp_oemcp = 1;
 // _amsg_exit's _RT_SPACEENV: no memory for the environment.
 constexpr uint32_t rt_spaceenv = 9;
 constexpr uint32_t failed = 0xFFFFFFFFu;
+
+// Calls `fn` at `depth` with edi set to `edi` for it to save, as the
+// original's edi is there.
+uint32_t call_with_edi(rc::Cpu& c, uint32_t edi, uint32_t depth, rc::HostFn fn, std::initializer_list<uint32_t> args) {
+	const uint32_t saved = c.edi;
+	c.edi = edi;
+	civ3::call_at(c, depth, fn, args);
+	c.edi = saved;
+	return c.eax;
+}
 
 } // namespace
 
@@ -218,112 +231,60 @@ CIV3_CDECL(__crtsetenv) {
 // same but for case, by the code page's locale) in environ, or minus the
 // number of variables when there is none.
 CIV3_CDECL(findenv) {
-	constexpr uint32_t self = civ3::entries::findenv;
 	const uint32_t name = A(0), len = A(1);
-	civ3::push(c, c.esi);
-	c.esi = rd32(c, civ3::globals::_environ);
-	civ3::push(c, c.edi);
-	const auto index = [&] {
-		return static_cast<uint32_t>(s32(c.esi - rd32(c, civ3::globals::_environ)) >> 2);
-	};
-	uint32_t r = 0;
-	c.eax = rd32(c, c.esi);
+	const uint32_t env = rd32(c, civ3::globals::_environ);
+	// The comparison's callees save esi and edi, which hold the entry and
+	// len in the original.
+	const uint32_t esi = c.esi, edi = c.edi;
+	c.edi = len;
+	uint32_t at = env;
 	bool found = false;
-	if (c.eax) {
-		c.edi = len;
-		do {
-			const uint32_t differs = civ3::call(c, civ3__mbsnbicoll, {name, c.eax, c.edi}, self + 0x1d);
-			if (!differs) {
-				c.eax = rd32(c, c.esi);
-				c.eax = (c.eax & 0xFFFFFF00u) | rd8(c, c.eax + c.edi);
-				const uint8_t after = static_cast<uint8_t>(c.eax);
-				if (after == '=' || after == 0) {
-					found = true;
-					break;
-				}
-			}
-			c.eax = rd32(c, c.esi + 4);
-			c.esi += 4;
-		} while (c.eax);
+	for (uint32_t var; !found && (var = rd32(c, at)) != 0;) {
+		c.esi = at;
+		// Below the two saved registers.
+		if (!civ3::call_at(c, 8, civ3__mbsnbicoll, {name, var, len})) {
+			const uint8_t after = rd8(c, rd32(c, at) + len);
+			found = after == '=' || after == 0;
+		}
+		if (!found) at += 4;
 	}
-	r = found ? index() : 0 - index();
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	return r;
+	c.esi = esi;
+	c.edi = edi;
+	const auto index = static_cast<uint32_t>(s32(at - rd32(c, civ3::globals::_environ)) >> 2);
+	return found ? index : 0 - index;
 }
 
 // A copy of the environment env in the heap: the table, and each string
 // with _strdup. Null for no env; _amsg_exit when the table cannot be
-// allocated.
+// allocated. Its calls are from below four saved registers.
 CIV3_CDECL(copy_environ) {
-	constexpr uint32_t self = civ3::entries::copy_environ;
+	constexpr uint32_t depth = 0x10;
 	const uint32_t env = A(0);
-	civ3::push(c, c.edi);
-	c.edi = env;
-	c.ecx = 0;
-	if (!c.edi) {
-		c.eax = 0;
-		c.edi = civ3::pop(c);
-		return c.eax;
+	if (!env) return 0;
+	uint32_t count = 0;
+	if (rd32(c, env)) {
+		do ++count;
+		while (rd32(c, env + 4 * count));
 	}
-	c.eax = c.edi + 4;
-	if (rd32(c, c.edi)) {
-		do {
-			c.edx = rd32(c, c.eax);
-			++c.ecx;
-			c.eax += 4;
-		} while (c.edx);
+	const uint32_t table = civ3::call_at(c, depth, civ3_malloc, {count * 4 + 4});
+	if (!table) civ3::call_at(c, depth, civ3__amsg_exit, {rt_spaceenv});
+	uint32_t out = table;
+	for (uint32_t at = env, var; (var = rd32(c, at)) != 0; out += 4) {
+		at += 4;
+		// _strdup's strcpy saves edi, which holds env in the original.
+		wr32(c, out, call_with_edi(c, env, depth, civ3__strdup, {var}));
 	}
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.ebp);
-	c.eax = c.ecx * 4 + 4;
-	civ3::push(c, c.esi);
-	c.esi = civ3::call(c, civ3_malloc, {c.eax}, self + 0x31);
-	civ3::pop_ecx(c);
-	c.ebp = c.esi;
-	if (!c.esi) {
-		civ3::call(c, civ3__amsg_exit, {rt_spaceenv}, self + 0x41);
-		civ3::pop_ecx(c);
-	}
-	c.eax = rd32(c, c.edi);
-	c.ebx = c.edi;
-	while (c.eax) {
-		c.ebx += 4;
-		c.eax = civ3::call(c, civ3__strdup, {c.eax}, self + 0x53);
-		wr32(c, c.esi, c.eax);
-		c.eax = rd32(c, c.ebx);
-		civ3::pop_ecx(c);
-		c.esi += 4;
-	}
-	wr32(c, c.esi, 0);
-	c.eax = c.ebp;
-	c.esi = civ3::pop(c);
-	c.ebp = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	c.edi = civ3::pop(c);
-	return c.eax;
+	wr32(c, out, 0);
+	return table;
 }
 
 // A copy of the string s in the heap, or null for none or when it cannot be
-// allocated.
+// allocated. Its calls are from below a saved register.
 CIV3_CDECL(_strdup) {
-	constexpr uint32_t self = civ3::entries::_strdup;
 	const uint32_t s = A(0);
-	civ3::push(c, c.esi);
-	c.esi = s;
-	uint32_t r = 0;
-	if (c.esi) {
-		civ3::push(c, c.esi);
-		c.eax = civ3::call(c, civ3_strlen, {}, self + 0xf) + 1;
-		civ3::push(c, c.eax);
-		c.eax = civ3::call(c, civ3_malloc, {}, self + 0x16);
-		c.ecx = civ3::pop(c);
-		c.ecx = civ3::pop(c);
-		if (c.eax) {
-			r = civ3::call(c, civ3_strcpy, {c.eax, c.esi}, self + 0x23);
-			civ3::pop_ecx(c);
-		}
-	}
-	c.esi = civ3::pop(c);
-	return r;
+	if (!s) return 0;
+	// malloc is called with strlen's argument still pushed.
+	const uint32_t copy = civ3::call_at(c, 8, civ3_malloc, {civ3::call_at(c, 4, civ3_strlen, {s}) + 1});
+	if (!copy) return 0;
+	return civ3::call_at(c, 4, civ3_strcpy, {copy, s});
 }
