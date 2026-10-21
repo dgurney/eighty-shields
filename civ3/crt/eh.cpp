@@ -10,8 +10,8 @@
 //
 // The code is the same in both releases. The members run in the game's
 // frames (the standard library's subscript checks construct and destroy
-// exceptions), so they keep the original's frames and registers
-// (override.h, civ3::push).
+// exceptions); later code reads nothing of their own frames, but they call
+// at the original's depths, where their callees' frames are read.
 
 #include "civ3/crt/eh.h"
 #include "civ3/override.h"
@@ -36,39 +36,32 @@ constexpr uint32_t typeinfo_lock = 0x1b;
 // The EXCEPTION_RECORD that _CxxThrowException raises: code, flags, the
 // nested record, the address, the parameter count and its three parameters
 // (the magic number, the object and its ThrowInfo), at these offsets.
-constexpr uint32_t record_size = 0x20, record_flags = 0x4, record_params = 0x10, record_info = 0x14;
-constexpr uint32_t info_object = 0x18, info_throw_info = 0x1c;
+constexpr uint32_t record_flags = 0x4, record_params = 0x10, record_info = 0x14;
 
-// A copy of the string at `src`, from the heap, for the object `e`: strlen,
-// then operator new of its length plus 1, the copy's address in `what`, and
-// strcpy into it if the allocation did not fail. The caller has pushed `src`
-// for strlen; the slot is popped into ecx, as the original's second `pop
-// ecx` does. `at` is where each call returns to.
-void copy_what(rc::Cpu& c, const CxxException& e, uint32_t self, uint32_t at_strlen, uint32_t at_new,
-               uint32_t at_strcpy, uint32_t src_field) {
-	c.eax = civ3::call(c, civ3_strlen, {}, self + at_strlen) + 1;
-	c.eax = civ3::call(c, civ3_operator_new, {c.eax}, self + at_new);
-	civ3::pop_ecx(c);
-	e.what().set(c.eax);
-	c.ecx = civ3::pop(c);
-	if (c.eax) {
-		civ3::call(c, civ3_strcpy, {c.eax, rc::rd32(c.mem, src_field)}, self + at_strcpy);
-		civ3::pop_ecx(c);
+// A copy of the string that `src` points to, from the heap, for the object
+// `e`: strlen, then operator new of its length plus 1, the copy's address in
+// `what`, and strcpy into it if the allocation did not fail. Both callers
+// call from below their two saved registers. strcpy keeps its frame, where
+// it saves edi, which holds `other` in the original.
+void copy_what(rc::Cpu& c, const CxxException& e, uint32_t src, uint32_t other) {
+	const uint32_t size = civ3::call_at(c, 8, civ3_strlen, {rc::rd32(c.mem, src)}) + 1;
+	// The original allocates with strlen's argument still pushed.
+	const uint32_t copy = civ3::call_at(c, 12, civ3_operator_new, {size});
+	e.what().set(copy);
+	if (copy) {
+		const uint32_t edi = c.edi;
+		c.edi = other;
+		civ3::call_at(c, 8, civ3_strcpy, {copy, rc::rd32(c.mem, src)});
+		c.edi = edi;
 	}
 }
 
 // A scalar deleting destructor: the destructor, then operator delete if bit
 // 0 of the flags is set. Returns the object.
-uint32_t scalar_delete(rc::Cpu& c, rc::HostFn destruct, uint32_t self) {
+uint32_t scalar_delete(rc::Cpu& c, rc::HostFn destruct) {
 	const uint32_t obj = c.ecx;
-	civ3::push(c, c.esi);
-	c.esi = obj;
-	civ3::call(c, destruct, {}, self + 8);
-	if (rc::rd8(c.mem, c.esp + 8) & 1) {
-		civ3::call(c, civ3_operator_delete, {obj}, self + 0x15);
-		civ3::pop_ecx(c);
-	}
-	c.esi = civ3::pop(c);
+	civ3::call_at(c, 4, destruct);
+	if (A(0) & 1) civ3::call_at(c, 4, civ3_operator_delete, {obj});
 	return obj;
 }
 
@@ -77,43 +70,24 @@ uint32_t scalar_delete(rc::Cpu& c, rc::HostFn destruct, uint32_t self) {
 // exception::exception(const char* const& what): a copy of the message,
 // which the object owns, even when the copy could not be allocated.
 CIV3_THISCALL(exception_construct, 1) {
-	constexpr uint32_t self = civ3::entries::exception_construct;
 	const CxxException e(c, c.ecx);
-	const uint32_t what = A(0);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	c.edi = what;
-	c.esi = e.addr;
 	e.vtable() = civ3::globals::exception_vtable;
-	civ3::push(c, rc::rd32(c.mem, c.edi));
-	copy_what(c, e, self, 0x15, 0x1c, 0x2d, c.edi);
+	copy_what(c, e, A(0), A(0));
 	e.owns_what() = 1;
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
 	return e.addr;
 }
 
 // exception::exception(const exception& other): a copy of the message if the
 // other owns its own, else the other's pointer.
 CIV3_THISCALL(exception_copy, 1) {
-	constexpr uint32_t self = civ3::entries::exception_copy;
 	const CxxException e(c, c.ecx), other(c, A(0));
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	c.edi = other.addr;
-	c.esi = e.addr;
 	e.vtable() = civ3::globals::exception_vtable;
-	c.eax = static_cast<uint32_t>(other.owns_what().get());
-	e.owns_what() = static_cast<int32_t>(c.eax);
-	if (c.eax) {
-		civ3::push(c, other.what().get());
-		copy_what(c, e, self, 0x20, 0x27, 0x39, other.addr + offsetof(CxxException::Layout, what));
-	} else {
-		c.eax = other.what().get();
-		e.what().set(c.eax);
-	}
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
+	const int32_t owns = other.owns_what();
+	e.owns_what() = owns;
+	if (owns)
+		copy_what(c, e, other.addr + offsetof(CxxException::Layout, what), other.addr);
+	else
+		e.what().set(other.what().get());
 	return e.addr;
 }
 
@@ -123,17 +97,12 @@ CIV3_THISCALL(exception_destruct, 0) {
 	const CxxException e(c, c.ecx);
 	const bool owns = e.owns_what() != 0;
 	e.vtable() = civ3::globals::exception_vtable;
-	if (owns) {
-		civ3::call(c, civ3_operator_delete, {e.what().get()}, civ3::entries::exception_destruct + 0x14);
-		civ3::pop_ecx(c);
-	}
+	if (owns) civ3::call(c, civ3_operator_delete, {e.what().get()});
 	return c.eax;
 }
 
 // exception's scalar deleting destructor (flags), its vtable's first slot.
-CIV3_THISCALL(exception_delete, 1) {
-	return scalar_delete(c, civ3_exception_destruct, civ3::entries::exception_delete);
-}
+CIV3_THISCALL(exception_delete, 1) { return scalar_delete(c, civ3_exception_destruct); }
 
 // exception::what, its vtable's second slot: the message, or "Unknown
 // exception" if it has none.
@@ -145,59 +114,30 @@ CIV3_THISCALL(exception_what, 0) {
 // type_info::~type_info: frees the cached undecorated name, under the lock.
 // eax is _unlock's.
 CIV3_THISCALL(type_info_destruct, 0) {
-	constexpr uint32_t self = civ3::entries::type_info_destruct;
 	const TypeInfo t(c, c.ecx);
-	civ3::push(c, c.esi);
-	c.esi = t.addr;
-	civ3::push(c, typeinfo_lock);
 	t.vtable() = civ3::globals::type_info_vtable;
-	civ3::call(c, civ3__lock, {}, self + 0x10);
-	c.esi = t.undecorated().get();
-	c.ecx = civ3::pop(c);
-	if (c.esi) {
-		civ3::call(c, civ3_free, {c.esi}, self + 0x1e);
-		civ3::pop_ecx(c);
-	}
-	civ3::call(c, civ3__unlock, {typeinfo_lock}, self + 0x26);
-	civ3::pop_ecx(c);
-	c.esi = civ3::pop(c);
-	return c.eax;
+	civ3::call_at(c, 4, civ3__lock, {typeinfo_lock});
+	if (const uint32_t name = t.undecorated().get()) civ3::call_at(c, 4, civ3_free, {name});
+	return civ3::call_at(c, 4, civ3__unlock, {typeinfo_lock});
 }
 
 // type_info's scalar deleting destructor (flags), its vtable's one slot.
-CIV3_THISCALL(type_info_delete, 1) {
-	return scalar_delete(c, civ3_type_info_destruct, civ3::entries::type_info_delete);
-}
+CIV3_THISCALL(type_info_delete, 1) { return scalar_delete(c, civ3_type_info_destruct); }
 
 // _CxxThrowException(object, throw_info), which `throw` calls: raises the
 // C++ exception (0xE06D7363, not continuable) with the object and its
 // ThrowInfo, whose catchable types name what was thrown. RaiseException
-// does not return; the code after it is the original's all the same.
+// does not return.
 CIV3_STDCALL(_CxxThrowException, 2) {
-	const uint32_t object = A(0), throw_info = A(1);
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= record_size;
-	const uint32_t record = c.ebp - record_size;
-	c.eax = object;
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	// The template, copied with `rep movsd`.
-	c.esi = civ3::globals::cxx_exception_record;
-	c.edi = record;
-	c.ecx = record_size / 4;
-	rc::rep_movs<uint32_t>(c, c.mem, c.eax, c.ecx, c.esi, c.edi);
-	rc::wr32(c.mem, record + info_object, object);
-	c.eax = throw_info;
-	rc::wr32(c.mem, record + info_throw_info, c.eax);
-	c.eax = record + record_info;
-	civ3::call_import(c, civ3::imports::RaiseException,
-	                  {rc::rd32(c.mem, record), rc::rd32(c.mem, record + record_flags),
-	                   rc::rd32(c.mem, record + record_params), c.eax},
-	                  civ3::entries::_CxxThrowException + 0x34);
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return c.eax;
+	constexpr uint32_t record = civ3::globals::cxx_exception_record;
+	// The parameters are where the original's copy of the record has them
+	// in its frame, as RaiseException is given their address; the original
+	// calls from below the record and two saved registers.
+	const uint32_t params = c.esp - 0x24 + record_info;
+	rc::wr32(c.mem, params, rc::rd32(c.mem, record + record_info));
+	rc::wr32(c.mem, params + 4, A(0));
+	rc::wr32(c.mem, params + 8, A(1));
+	return civ3::call_indirect_at(c, 0x2c, rc::rd32(c.mem, civ3::imports::RaiseException),
+	                              {rc::rd32(c.mem, record), rc::rd32(c.mem, record + record_flags),
+	                               rc::rd32(c.mem, record + record_params), params});
 }

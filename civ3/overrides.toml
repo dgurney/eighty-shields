@@ -943,59 +943,51 @@ level = "readable"
 steam = 0x00669227
 gog = 0x0064aa07
 args = ["pointer", "pointer"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [exception_construct]
 steam = 0x00669138
 gog = 0x0064a918
 args = ["ecx=pointer", "string-ref"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [exception_copy]
 steam = 0x00669175
 gog = 0x0064a955
 args = ["ecx=pointer", "cxx-exception"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [exception_destruct]
 steam = 0x006691bf
 gog = 0x0064a99f
 args = ["ecx=cxx-exception"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [exception_delete]
 steam = 0x0066911c
 gog = 0x0064a8fc
 args = ["ecx=cxx-exception", "enum:2"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [exception_what]
 steam = 0x006691d5
 gog = 0x0064a9b5
 args = ["ecx=cxx-exception"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [type_info_destruct]
 steam = 0x006691e2
 gog = 0x0064a9c2
 args = ["ecx=type-info"]
 globals = { _locktable = "table:0x30:pointer" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [type_info_delete]
 steam = 0x0066920b
 gog = 0x0064a9eb
 args = ["ecx=type-info", "enum:2"]
 globals = { _locktable = "table:0x30:pointer" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # Per-thread data and locks.
 

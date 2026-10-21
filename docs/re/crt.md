@@ -892,6 +892,8 @@ record there with `rep movsd` (code 0xE06D7363, flags 1, not continuable,
 three parameters, the first the magic number 0x19930520), stores the object
 and the ThrowInfo as the other two parameters, and calls
 `RaiseException(code, flags, 3, &parameters)`, which does not return. The
+hand-written one writes only the parameters, where the original's record
+has them, as RaiseException is given their address. The
 ThrowInfo's catchable-type array names the thrown type first, then its
 bases.
 
