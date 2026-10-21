@@ -2594,84 +2594,73 @@ steam = 0x006687de
 gog = 0x00649e86
 args = []
 globals = { _cfltcvt_tab = "table:6:int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_fptrap]
 steam = 0x00672786
 gog = 0x006546d8
 args = []
-frame = true
-level = "faithful"
+level = "readable"
 
 [_cfltcvt]
 steam = 0x0066ce4a
 gog = 0x0064e1da
 args = ["double-pointer", "buffer:0x200", "cvt-format", "cvt-precision", "enum:2"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_cftoe]
 steam = 0x0066cb98
 gog = 0x0064df28
 args = ["double-pointer", "buffer:0x200", "cvt-precision", "enum:2"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_cftof]
 steam = 0x0066ccbb
 gog = 0x0064e04b
 args = ["double-pointer", "buffer:0x200", "cvt-precision"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_cftog]
 steam = 0x0066cdb7
 gog = 0x0064e147
 args = ["double-pointer", "buffer:0x200", "cvt-precision", "enum:2"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_cftoe2]
 steam = 0x0066cbf9
 gog = 0x0064df89
 args = ["cvt-digits", "cvt-precision", "enum:2", "strflt", "enum:2"]
 globals = { str_e000 = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_cftof2]
 steam = 0x0066cd10
 gog = 0x0064e0a0
 args = ["cvt-digits", "cvt-precision", "strflt", "enum:2"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_fptostr]
 steam = 0x006725fd
 gog = 0x006544ea
 args = ["buffer:0x200", "cvt-precision", "strflt"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_shift]
 steam = 0x0066ce9b
 gog = 0x0064e22b
 args = ["cvt-digits", "cvt-precision"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_fltout2]
 steam = 0x00672674
 gog = 0x00654561
 args = ["double", "buffer:0x10", "buffer:0x18"]
 globals = { str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", _pow10pos = "image", _pow10neg = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [__dtold]
 steam = 0x006726d0
@@ -2820,46 +2809,41 @@ steam = 0x0066e6e4
 gog = 0x006505a8
 args = ["buffer:0x18", "float-text", "int32", "scale", "scale"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [atof]
 steam = 0x006695a5
 gog = 0x0064ad85
 args = ["float-text"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image" }
-frame = true
-level = "faithful"
+keeps.gog = { frame = [[-38, 2], [-35, 1]] }
+level = "readable"
 
 [_fassign]
 steam = 0x0066cb5a
 gog = 0x0064deea
 args = ["enum:2", "buffer:8", "float-text"]
 globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_forcdecpt]
 steam = 0x0066ca9a
 gog = 0x0064de2a
 args = ["cvt-text"]
 globals = { _pctype = "image:-2:0x202" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_cropzeros]
 steam = 0x0066caf4
 gog = 0x0064de84
 args = ["cvt-text"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_positive]
 steam = 0x0066cb42
 gog = 0x0064ded2
 args = ["double-pointer"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [wctomb]
 steam = 0x006727fc

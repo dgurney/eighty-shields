@@ -1474,15 +1474,21 @@ variables: `$I10_OUTPUT` its digit count and pointer and a copy of the
 number in the slots of its arguments, `___mtold12` its counter in the
 slot of its result, `___ld12mul` the exponent sum and a counter, `_RoundMan`
 a pointer, `_ld12cvt` the sign, `__dtold` the sign, `__strgtold12` the place
-to go back to, `_fptostr` its counter, `_fassign` a float. The code follows
+to go back to. The code follows
 the originals' instructions, with the registers they keep their variables
 in, and the pushes they leave below esp: `push 1; pop eax`, a callee's
 arguments popped only after the next call (`_input`'s white space, the
 digits' `_aullrem` and `_aulldiv`), and `printf`'s and `fscanf`'s arguments
-left on the stack under the next call's. The double `_cftoe`, `_cftof` and
-`_cftog` pass on passes through the x87 model (`fld`, `fstp`), and so does
-the one `_fltin2` stores, as in the original. The 12-byte arithmetic
-(`ld12.cpp`) is readable instead: of its frames later code reads only
+left on the stack under the next call's. The conversions of `cvt.cpp` are
+readable instead: later code reads nothing of their frames and registers
+but two bytes of GOG's `atof`, of `_fltin2`'s last two arguments
+(`tools/recomp/data/kept.json`), so they keep only those, and call at the
+originals' depths, with the locals their callees fill where the originals
+have them. They keep the argument slots the originals use as variables:
+`_fptostr` its counter, `_fassign` a float. The double `_cftoe`, `_cftof`
+and `_cftog` pass on passes through the x87 model (`fld`, `fstp`), and so
+does the one `_fltin2` stores, as in the original. The 12-byte arithmetic
+(`ld12.cpp`) is readable too: of its frames later code reads only
 `_ShrMan`'s saved ebx and counter (GOG) or the counter's low word (Steam)
 and the counter GOG's `___ld12mul` leaves in the slot of y
 (`tools/recomp/data/kept.json`). It still writes the argument slots the
