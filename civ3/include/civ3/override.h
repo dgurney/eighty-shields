@@ -83,6 +83,48 @@ private:
 	uint32_t own_;
 };
 
+// The frame pointer of a function that starts with `push ebp; mov ebp, esp`,
+// which its callees save: it points at the saved ebp, just below the entry
+// esp, while the function runs (`const Holding ebp = frame_pointer(c);`).
+inline Holding frame_pointer(rc::Cpu& c) { return {c, &rc::Cpu::ebp, c.esp - 4}; }
+
+// The exception registration of a function with objects to destroy, at `at`
+// in its frame: the previous registration, the function's handler and its
+// state, -1 for none. It is linked into fs:[0] while it lives, as code that
+// the function calls links its own registrations to it and saves the link in
+// its frame. Guest exceptions are never dispatched (docs/ARCHITECTURE.md,
+// "Exceptions"), so nothing reads the state that the original updates as
+// its objects are made and destroyed, but where later code reads it below
+// the stack (`state`).
+class Registration {
+public:
+	Registration(rc::Cpu& c, uint32_t at, uint32_t handler) : c_(c), at_(at), previous_(rc::rd32(c.mem, c.fs_base)) {
+		rc::wr32(c.mem, at, previous_);
+		rc::wr32(c.mem, at + 4, handler);
+		state(0xFFFFFFFFu);
+		rc::wr32(c.mem, c.fs_base, at);
+	}
+	~Registration() { rc::wr32(c_.mem, c_.fs_base, previous_); }
+	Registration(const Registration&) = delete;
+	Registration& operator=(const Registration&) = delete;
+
+	void state(uint32_t s) const { rc::wr32(c_.mem, at_ + 8, s); }
+
+private:
+	rc::Cpu& c_;
+	uint32_t at_, previous_;
+};
+
+// `rep movsd` then `rep movsb`, as the compiler inlines memcpy and the string
+// copies: n bytes from src to dst, forwards and a dword at a time, so that a
+// destination above an overlapping source reads what the copy wrote.
+inline void copy_forward(rc::Cpu& c, uint32_t dst, uint32_t src, uint32_t n) {
+	uint32_t eax = 0, count = n >> 2;
+	rc::rep_movs<uint32_t>(c, c.mem, eax, count, src, dst);
+	count = n & 3;
+	rc::rep_movs<uint8_t>(c, c.mem, eax, count, src, dst);
+}
+
 // The original's pushes and pops. What a function leaves below its esp is
 // dead, but game code that runs on the same stack later can read it (an
 // uninitialised local, or a local that `push ecx` reserves), so a
@@ -210,6 +252,24 @@ inline uint32_t call_virtual(rc::Cpu& c, uint32_t self, uint32_t slot, std::init
 inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uint32_t> args = {},
                             uint32_t ret = rc::return_to_host) {
 	return call_indirect(c, rc::rd32(c.mem, slot), args, ret);
+}
+
+// The same from `depth` bytes below the entry esp (civ3::call_at): the
+// thiscall method `fn` of `self`, the method at byte offset `slot` of the
+// vtable of `self`, and an import through its IAT slot.
+inline uint32_t method_at(rc::Cpu& c, uint32_t depth, rc::HostFn fn, uint32_t self,
+                          std::initializer_list<uint32_t> args = {}, uint32_t ret = rc::return_to_host) {
+	c.ecx = self;
+	return call_at(c, depth, fn, args, ret);
+}
+inline uint32_t virtual_at(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t slot,
+                           std::initializer_list<uint32_t> args = {}, uint32_t ret = rc::return_to_host) {
+	c.ecx = self;
+	return call_indirect_at(c, depth, rc::rd32(c.mem, rc::rd32(c.mem, self) + slot), args, ret);
+}
+inline uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args = {},
+                          uint32_t ret = rc::return_to_host) {
+	return call_indirect_at(c, depth, rc::rd32(c.mem, slot), args, ret);
 }
 
 } // namespace civ3

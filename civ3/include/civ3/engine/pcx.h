@@ -258,48 +258,6 @@ inline constexpr uint32_t lut555 = 0x18;      // ()
 inline constexpr uint32_t lut565 = 0x1c;      // ()
 } // namespace jgl_palette
 
-// The exception registration of a function with objects to destroy, at `at`
-// in its frame: the previous registration, the function's handler and its
-// state, -1 for none. It is linked into fs:[0] while it lives, as code that
-// the function calls links its own registrations to it and saves the link in
-// its frame. Guest exceptions are never dispatched (docs/ARCHITECTURE.md,
-// "Exceptions"), so nothing reads the state that the original updates as
-// its objects are made and destroyed, but where later code reads it below
-// the stack (`state`).
-class Registration {
-public:
-	Registration(rc::Cpu& c, uint32_t at, uint32_t handler) : c_(c), at_(at), previous_(rc::rd32(c.mem, c.fs_base)) {
-		rc::wr32(c.mem, at, previous_);
-		rc::wr32(c.mem, at + 4, handler);
-		state(0xFFFFFFFFu);
-		rc::wr32(c.mem, c.fs_base, at);
-	}
-	~Registration() { rc::wr32(c_.mem, c_.fs_base, previous_); }
-	Registration(const Registration&) = delete;
-	Registration& operator=(const Registration&) = delete;
-
-	void state(uint32_t s) const { rc::wr32(c_.mem, at_ + 8, s); }
-
-private:
-	rc::Cpu& c_;
-	uint32_t at_, previous_;
-};
-
-// The method at byte offset `slot` of the vtable of the guest object `self`,
-// called `depth` bytes below the entry esp (civ3::call_at).
-inline uint32_t virtual_at(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t slot,
-                           std::initializer_list<uint32_t> args = {}) {
-	c.ecx = self;
-	return call_indirect_at(c, depth, rc::rd32(c.mem, rc::rd32(c.mem, self) + slot), args);
-}
-
-// The recompiled or hand-written method `fn` of `self`, called the same way.
-inline uint32_t method_at(rc::Cpu& c, uint32_t depth, rc::HostFn fn, uint32_t self,
-                          std::initializer_list<uint32_t> args = {}, uint32_t ret = rc::return_to_host) {
-	c.ecx = self;
-	return call_at(c, depth, fn, args, ret);
-}
-
 // The caller's ebx, esi, edi and ebp, given back at the end of the scope:
 // GOG's functions keep their variables in them, and the code sets them as
 // the original holds them where its callees save them below the stack.
