@@ -554,10 +554,13 @@ counts, with coordinates and indices around them.
 The engine's memory arena and `operator new(size, arena)`
 (`civ3/engine/memory.cpp`, `docs/re/engine.md`) serve objects all over
 the game, and Steam's wrappers of `malloc`, `realloc`, `free` and `strcat`
-go with them (GOG's compiler inlined those). Both keep each release's
-frames, also on the path where the arena cannot grow, shows its message
-and calls `exit`: GOG's builds the message with inlined string
-instructions, whose registers the code keeps. The `overrides` suite gives
+go with them (GOG's compiler inlined those). They are `readable`: they
+leave only the saved registers and return address that later code reads
+of Steam's wrappers' frames, and call at the original's depths with the
+registers the original holds, which the callees save, also on the path
+where the arena cannot grow, shows its message and calls `exit`, where
+GOG's builds the message with inlined string instructions and passes
+`_itoa` a buffer of its frame. The `overrides` suite gives
 them arenas of edge sizes and flags, with sizes around their free bytes,
 and a `realloc` that fails in some states. Named globals that the tester
 would otherwise put in a larger one's place (Steam's `object_arena`, in the

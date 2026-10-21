@@ -2185,46 +2185,42 @@ steam = 0x00607970
 gog = 0x005f7920
 args = ["ecx=arena", "arena-size"]
 globals = { str_heap_shortage = "image", str_base_size = "image", str_free_size = "image", str_requested_size = "image", str_heap_notice = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [arena_new]
 steam = 0x00607660
 gog = 0x00601810
 args = ["arena-size", "arena-or-null"]
 globals = { object_arena = "int32", str_heap_shortage = "image", str_base_size = "image", str_free_size = "image", str_requested_size = "image", str_heap_notice = "image", str_out_of_heap = "image", str_aborting = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [heap_alloc]
 steam = 0x006076e0
 args = ["index"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [heap_realloc]
 steam = 0x00607ae0
 args = ["pointer-or-null", "index"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [heap_free]
 steam = 0x00607700
 args = ["pointer-or-null"]
-frame = true
-level = "faithful"
+keeps.frame = [[-78, 10]]
+level = "readable"
 
 [string_clear]
 steam = 0x00607b20
 args = ["string"]
-frame = true
-level = "faithful"
+keeps.frame = [[-72, 4]]
+level = "readable"
 
 [string_append]
 steam = 0x00607b70
 args = ["string", "string"]
-frame = true
-level = "faithful"
+keeps.frame = [[-91, 3], [-83, 15]]
+level = "readable"
 
 # The serialisation base class, DataIO (civ3/engine/dataio.cpp,
 # docs/re/saves.md, "Records"), the same code in both releases. The dataio
