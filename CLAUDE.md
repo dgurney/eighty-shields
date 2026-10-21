@@ -33,6 +33,8 @@ The two releases are different builds with different addresses (`docs/re/gog.md`
 a build is for the release of its `CIV3_DIR`, and platform code must work for
 both. Configure reruns the recompiler when `tools/recomp/*.py`, its metadata or
 the input binaries change.
+Check that a change compiles with both GCC and Clang (where the system has GCC):
+configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++`.
 
 ## Testing
 - Headless: `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`.
