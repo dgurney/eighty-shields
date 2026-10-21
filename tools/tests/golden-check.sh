@@ -17,6 +17,9 @@
 # With GOLDEN_BY=value, only the value hashes and the saves, without the
 # bytes the game never set (GOLDEN_UNSET=ignore), are compared: the check
 # for a change that leaves memory otherwise than the original.
+# Bash reads a script as it runs it: as one command, this one is read
+# whole first, so that editing it during a run does not change the run.
+{
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -100,3 +103,5 @@ for ((k = 0; k < $#; k += 2)); do
 	done
 done
 exit $failed
+exit
+}

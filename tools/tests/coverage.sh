@@ -8,6 +8,9 @@
 #   tools/tests/coverage.sh <build> <out>
 #
 # Needs CIV3_DIR, as golden.sh: the install the build was made from.
+# Bash reads a script as it runs it: as one command, this one is read
+# whole first, so that editing it during a run does not change the run.
+{
 set -euo pipefail
 
 build=${1:?usage: $0 <build> <out>}
@@ -26,3 +29,5 @@ cd "$repo/tools"
 .venv/bin/python -m recomp report "$CIV3_DIR/Conquests/Civ3Conquests.exe" --coverage "$out"/*.tsv \
 	--json "$out/report.json" >"$out/report.txt"
 sed -n '/^coverage of the sessions/,$p' "$out/report.txt"
+exit
+}

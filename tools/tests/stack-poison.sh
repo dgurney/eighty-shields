@@ -14,6 +14,9 @@
 # stay in <out>/clean and <out>/<poison>. Needs CIV3_DIR. Prints what
 # differs, and exits 1 if a session failed or a poisoned one saved no game
 # or one that savediff.py cannot compare.
+# Bash reads a script as it runs it: as one command, this one is read
+# whole first, so that editing it during a run does not change the run.
+{
 set -euo pipefail
 
 build=${1:?usage: $0 <build> <out> [<poison>...]}
@@ -72,3 +75,5 @@ for p in "$@"; do
 	done
 done
 exit "$failed"
+exit
+}

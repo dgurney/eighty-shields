@@ -17,6 +17,9 @@
 # ~/.cache/civ3-container), and everything is built there. The install
 # (CIV3_DIR, default game_steam/) is mounted read-only. QEMU_CPU picks the emulated
 # CPU (e.g. cortex-a72, which has neither LSE nor LSE2); JOBS defaults to 8.
+# Bash reads a script as it runs it: as one command, this one is read
+# whole first, so that editing it during a run does not change the run.
+{
 set -euo pipefail
 
 arch=${1:-}
@@ -85,3 +88,5 @@ exec podman run --rm "${tty[@]}" --arch "$arch" --security-opt label=disable \
 	-v "$repo:/repo:ro" -v "$(realpath "${CIV3_DIR:-$repo/game_steam}"):/game:ro" -v "$root:/work" \
 	-e HOME=/work/home -e XDG_CACHE_HOME=/work/cache -e CIV3_DIR=/game -e JOBS="${JOBS:-8}" \
 	${QEMU_CPU:+-e QEMU_CPU="$QEMU_CPU"} -w /work/src "$image" bash -c "$sync && $script" bash "$@"
+exit
+}

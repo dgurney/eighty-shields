@@ -17,6 +17,9 @@
 #   tools/tests/stack-audit.sh <build> <out>
 #
 # Needs CIV3_DIR, as golden.sh. `python -m recomp audit` reads the logs.
+# Bash reads a script as it runs it: as one command, this one is read
+# whole first, so that editing it during a run does not change the run.
+{
 set -euo pipefail
 
 build=${1:?usage: $0 <build> <out>}
@@ -85,3 +88,5 @@ for pid in "${pids[@]}"; do
 done
 sed 's/^/golden: /' "$out/golden.txt"
 exit $failed
+exit
+}

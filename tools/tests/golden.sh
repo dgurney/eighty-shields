@@ -68,6 +68,9 @@
 # Needs CIV3_DIR (the Civ3 Complete install the build was made from). Nothing in the install is
 # modified: the save and all of the game's writes live in a temporary overlay.
 # The sessions run at the same time, each in its own overlay.
+# Bash reads a script as it runs it: as one command, this one is read
+# whole first, so that editing it during a run does not change the run.
+{
 set -euo pipefail
 
 build=${1:-build}
@@ -227,3 +230,5 @@ report victory 2
 report defeat 2
 report skirmish 1
 exit $failed
+exit
+}
