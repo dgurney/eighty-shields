@@ -197,7 +197,7 @@ HLE_API("kernel32", UnhandledExceptionFilter, 1) {
 HLE_API("kernel32", OutputDebugStringA, 1) {
 	std::string s = cstr(A(0));
 	while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
-	if (!s.empty()) RC_INFO("guest debug: %s", s.c_str());
+	if (!s.empty()) RC_INFO("OutputDebugStringA: %s", s.c_str());
 	return 0;
 }
 
