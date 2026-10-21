@@ -1301,35 +1301,30 @@ level = "readable"
 steam = 0x006688ea
 gog = 0x0064a0e1
 globals = { _FPinit = "callback-or-null:cdecl0", __xi_a = "table:6:callback-or-null:cdecl0", __xc_a = "table:0xf5:callback-or-null:cdecl0" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [__inittime]
 steam = 0x0066bdf0
 gog = 0x0064cea2
-frame = true
-level = "faithful"
+level = "readable"
 
 [__initstdio]
 steam = 0x0066f214
 gog = 0x006510d8
 globals = { _nstream = "enum:0x40", __pioinfo = "table:4:pointer:0x80" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_ioinit]
 steam = 0x0066f44c
 gog = 0x00651310
-frame = true
-level = "faithful"
+level = "readable"
 
 [xcptlookup]
 steam = 0x00670e93
 gog = 0x00653093
 args = ["xcpt-code", "xcpt-table"]
 globals = { _XcptActTabCount = "enum:11" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # The action table keeps the runtime's 10 entries (xcptlookup's tests vary
 # the count), so that more states find an entry; _Num_FPE comes first, so
@@ -1340,15 +1335,13 @@ gog = 0x00652f55
 args = ["xcpt-code", "int32"]
 globals = { _Num_FPE = "enum:11", _First_FPE_Indx = "enum:11", _XcptActTab = "xcpt-actions" }
 thread = { 0x50 = "xcpt-table" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [WinMainCRTStartup]
 steam = 0x0066b0a9
 gog = 0x0064c9f0
 globals = { _FPinit = "callback-or-null:cdecl0", __xi_a = "table:6:callback-or-null:cdecl0", __xc_a = "table:0xf5:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", __mbctype_initialized = "enum:2", f_use_env = "enum:3" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # errno, the low-level I/O handle table and the locks of handles and
 # streams (civ3/crt/osfhandle.cpp).

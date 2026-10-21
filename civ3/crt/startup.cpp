@@ -2,10 +2,11 @@
 // runtime starts the game with, its initialisers, the low-level I/O handles
 // and the stdio streams, and the filter of its __try around WinMain.
 //
-// Like the rest of the runtime's hand-written functions these keep the
-// original's frames and registers (civ3::push in
-// civ3/include/civ3/override.h): the entry's frame stays under the whole
-// game, and what the others leave on the stack is what later code finds.
+// Later code reads nothing of their frames, but they call at the original's
+// depths, as it reads what their callees leave there, and keep the locals
+// whose addresses they pass where the original's frames have them. The
+// entry's frame stays under the whole game, with its exception
+// registration.
 
 #include "civ3/override.h"
 
@@ -80,237 +81,146 @@ uint32_t ioinfo(const rc::Cpu& c, uint32_t fh) {
 // then the C initialisers __xi_a.. and the C++ constructors __xc_a.. .
 // Returns what the last _initterm leaves in eax.
 CIV3_CDECL(_cinit) {
-	constexpr uint32_t self = civ3::entries::_cinit;
-	c.eax = rc::rd32(c.mem, civ3::globals::_FPinit);
-	if (c.eax) civ3::call_indirect(c, c.eax, {}, self + 0xb);
-	// Both pairs of arguments stay on the stack until the end.
-	civ3::push(c, civ3::globals::__xi_z);
-	civ3::push(c, civ3::globals::__xi_a);
-	civ3::call(c, civ3__initterm, {}, self + 0x1a);
-	civ3::push(c, civ3::globals::__xc_z);
-	civ3::push(c, civ3::globals::__xc_a);
-	const uint32_t r = civ3::call(c, civ3__initterm, {}, self + 0x29);
-	c.esp += 0x10;
-	return r;
+	if (const uint32_t fpinit = rc::rd32(c.mem, civ3::globals::_FPinit)) civ3::call_indirect(c, fpinit);
+	civ3::call(c, civ3__initterm, {civ3::globals::__xi_a, civ3::globals::__xi_z});
+	// The first call's arguments are still pushed.
+	return civ3::call_at(c, 8, civ3__initterm, {civ3::globals::__xc_a, civ3::globals::__xc_z});
 }
 
 // The time the program started, for clock(): the system time as a 64-bit
 // count of 100 ns, its high dword multiplied out by _allmul as the original
-// does. Returns it in edx:eax.
+// does. Returns its low dword.
 CIV3_CDECL(__inittime) {
-	constexpr uint32_t self = civ3::entries::__inittime;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx);
-	civ3::push(c, c.ecx);
-	const uint32_t time = c.ebp - 8; // a FILETIME, low dword first
-	c.eax = time;
-	civ3::push(c, c.esi);
-	civ3::call_import(c, civ3::imports::GetSystemTimeAsFileTime, {time}, self + 0x10);
-	const uint32_t high = rc::rd32(c.mem, time + 4);
-	civ3::call(c, civ3__allmul, {high, 0, 0, 1}, self + 0x1e);
-	c.ecx = rc::rd32(c.mem, time);
-	const uint64_t start = (uint64_t{c.edx} << 32 | c.eax) + c.ecx;
-	c.eax = static_cast<uint32_t>(start);
-	c.edx = static_cast<uint32_t>(start >> 32);
-	rc::wr32(c.mem, civ3::globals::_start_time, c.eax);
-	rc::wr32(c.mem, civ3::globals::_start_time + 4, c.edx);
-	c.esi = civ3::pop(c);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return c.eax;
+	// The FILETIME (low dword first), whose address GetSystemTimeAsFileTime
+	// is given, where the original's frame has it; the calls are from below
+	// it and a saved register.
+	constexpr uint32_t depth = 0x10;
+	const uint32_t time = c.esp - 0xc;
+	civ3::call_indirect_at(c, depth, rc::rd32(c.mem, civ3::imports::GetSystemTimeAsFileTime), {time});
+	civ3::call_at(c, depth, civ3__allmul, {rc::rd32(c.mem, time + 4), 0, 0, 1});
+	const uint64_t start = (uint64_t{c.edx} << 32 | c.eax) + rc::rd32(c.mem, time);
+	rc::wr32(c.mem, civ3::globals::_start_time, static_cast<uint32_t>(start));
+	rc::wr32(c.mem, civ3::globals::_start_time + 4, static_cast<uint32_t>(start >> 32));
+	return static_cast<uint32_t>(start);
 }
 
 // The table of stdio streams (__piob) and the standard ones: stdin, stdout
 // and stderr have no file handle (_file -1) where the low-level I/O has
-// none. Returns what the original leaves in eax, stderr's OS handle.
+// none. Returns stderr's OS handle, which the original leaves in eax. Its
+// calls are from below a saved register.
 CIV3_CDECL(__initstdio) {
-	constexpr uint32_t self = civ3::entries::__initstdio;
-	c.eax = rc::rd32(c.mem, civ3::globals::_nstream);
-	civ3::push(c, c.esi);
-	civ3::push(c, iob_entries);
-	c.esi = civ3::pop(c);
-	if (!c.eax) {
-		c.eax = nstream_default;
-		rc::wr32(c.mem, civ3::globals::_nstream, c.eax);
-	} else if (static_cast<int32_t>(c.eax) < static_cast<int32_t>(c.esi)) {
-		c.eax = c.esi;
-		rc::wr32(c.mem, civ3::globals::_nstream, c.eax);
+	uint32_t n = rc::rd32(c.mem, civ3::globals::_nstream);
+	if (!n || static_cast<int32_t>(n) < static_cast<int32_t>(iob_entries)) {
+		n = n ? iob_entries : nstream_default;
+		rc::wr32(c.mem, civ3::globals::_nstream, n);
 	}
-	uint32_t piob = civ3::call(c, civ3_calloc, {c.eax, 4}, self + 0x27);
-	civ3::pop_ecx(c);
+	uint32_t piob = civ3::call_at(c, 4, civ3_calloc, {n, 4});
 	rc::wr32(c.mem, civ3::globals::__piob, piob);
 	if (!piob) {
-		rc::wr32(c.mem, civ3::globals::_nstream, c.esi);
-		piob = civ3::call(c, civ3_calloc, {c.esi, 4}, self + 0x40);
-		civ3::pop_ecx(c);
+		rc::wr32(c.mem, civ3::globals::_nstream, iob_entries);
+		piob = civ3::call_at(c, 4, civ3_calloc, {iob_entries, 4});
 		rc::wr32(c.mem, civ3::globals::__piob, piob);
-		if (!piob) {
-			civ3::call(c, civ3__amsg_exit, {rt_stdioinit}, self + 0x52);
-			civ3::pop_ecx(c);
-		}
+		if (!piob) civ3::call_at(c, 4, civ3__amsg_exit, {rt_stdioinit});
 	}
-	c.ecx = 0;
-	c.eax = civ3::globals::_iob;
-	do {
-		c.edx = rc::rd32(c.mem, civ3::globals::__piob);
-		rc::wr32(c.mem, c.ecx + c.edx, c.eax);
-		c.eax += file_size;
-		c.ecx += 4;
-	} while (static_cast<int32_t>(c.eax) < static_cast<int32_t>(civ3::globals::_iob + iob_entries * file_size));
-	c.ecx = 0;
-	c.edx = civ3::globals::_iob + file_file;
-	do {
-		c.esi = rc::rd32(c.mem, civ3::globals::__pioinfo + 4 * (static_cast<int32_t>(c.ecx) >> 5));
-		c.eax = rc::rd32(c.mem, c.esi + (c.ecx & 31) * ioinfo_size);
-		if (c.eax == 0xFFFFFFFFu || c.eax == 0) rc::wr32(c.mem, c.edx, 0xFFFFFFFFu);
-		c.edx += file_size;
-		++c.ecx;
-	} while (static_cast<int32_t>(c.edx) <
-	         static_cast<int32_t>(civ3::globals::_iob + file_file + std_streams * file_size));
-	c.esi = civ3::pop(c);
-	return c.eax;
+	for (uint32_t i = 0; i < iob_entries; ++i)
+		rc::wr32(c.mem, rc::rd32(c.mem, civ3::globals::__piob) + 4 * i, civ3::globals::_iob + i * file_size);
+	uint32_t handle = 0;
+	for (uint32_t i = 0; i < std_streams; ++i) {
+		handle = rc::rd32(c.mem, ioinfo(c, i));
+		if (handle == 0xFFFFFFFFu || handle == 0)
+			rc::wr32(c.mem, civ3::globals::_iob + i * file_size + file_file, 0xFFFFFFFFu);
+	}
+	return handle;
 }
 
 // The low-level I/O handles: the first block of them, those a parent
 // runtime passed in the STARTUPINFO, and the standard handles where those
 // did not have them. Returns what SetHandleCount returns.
 CIV3_CDECL(_ioinit) {
-	constexpr uint32_t self = civ3::entries::_ioinit;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0x48;
-	const uint32_t startup = c.ebp - 0x48, handle_at = c.ebp - 4;
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	c.esi = civ3::call(c, civ3_malloc, {ioinfo_block}, self + 0x13);
-	civ3::pop_ecx(c);
-	if (!c.esi) {
-		civ3::call(c, civ3__amsg_exit, {rt_lowioinit}, self + 0x21);
-		civ3::pop_ecx(c);
-	}
-	rc::wr32(c.mem, civ3::globals::__pioinfo, c.esi);
+	// The STARTUPINFO, whose address GetStartupInfoA is given, where the
+	// original's frame has it; the calls are from below the frame's 0x48
+	// bytes and three saved registers.
+	constexpr uint32_t depth = 0x58;
+	const uint32_t startup = c.esp - 0x4c;
+	const auto call_import = [&](uint32_t slot, std::initializer_list<uint32_t> args) {
+		return civ3::call_indirect_at(c, depth, rc::rd32(c.mem, slot), args);
+	};
+	const uint32_t first = civ3::call_at(c, depth, civ3_malloc, {ioinfo_block});
+	if (!first) civ3::call_at(c, depth, civ3__amsg_exit, {rt_lowioinit});
+	rc::wr32(c.mem, civ3::globals::__pioinfo, first);
 	rc::wr32(c.mem, civ3::globals::_nhandle, 32);
-	for (c.eax = c.esi + ioinfo_block; c.esi < c.eax;) {
-		initialize_ioinfo(c, c.esi);
-		c.eax = rc::rd32(c.mem, civ3::globals::__pioinfo) + ioinfo_block;
-		c.esi += ioinfo_size;
-	}
+	for (uint32_t e = first; e < rc::rd32(c.mem, civ3::globals::__pioinfo) + ioinfo_block; e += ioinfo_size)
+		initialize_ioinfo(c, e);
 
-	c.eax = startup;
-	civ3::call_import(c, civ3::imports::GetStartupInfoA, {startup}, self + 0x64);
-	if (rc::rd16(c.mem, startup + si_reserved2_size) && (c.eax = rc::rd32(c.mem, startup + si_reserved2))) {
+	call_import(civ3::imports::GetStartupInfoA, {startup});
+	const uint32_t reserved = rc::rd32(c.mem, startup + si_reserved2);
+	if (rc::rd16(c.mem, startup + si_reserved2_size) && reserved) {
 		// lpReserved2: the number of handles, a byte of osfile flags for
 		// each, then the handles.
-		c.edi = rc::rd32(c.mem, c.eax);
-		c.ebx = c.eax + 4;
-		rc::wr32(c.mem, handle_at, c.ebx + c.edi);
-		c.eax = max_handles;
-		if (static_cast<int32_t>(c.edi) >= static_cast<int32_t>(c.eax)) c.edi = c.eax;
-		if (static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::_nhandle)) < static_cast<int32_t>(c.edi)) {
-			c.esi = civ3::globals::__pioinfo + 4;
-			for (;;) {
-				c.eax = civ3::call(c, civ3_malloc, {ioinfo_block}, self + 0xa7);
-				civ3::pop_ecx(c);
-				if (!c.eax) {
-					c.edi = rc::rd32(c.mem, civ3::globals::_nhandle);
+		auto count = static_cast<int32_t>(rc::rd32(c.mem, reserved));
+		uint32_t flags_at = reserved + 4;
+		uint32_t handle_at = flags_at + static_cast<uint32_t>(count);
+		if (count >= static_cast<int32_t>(max_handles)) count = max_handles;
+		if (static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::_nhandle)) < count) {
+			for (uint32_t slot = civ3::globals::__pioinfo + 4;; slot += 4) {
+				const uint32_t block = civ3::call_at(c, depth, civ3_malloc, {ioinfo_block});
+				if (!block) {
+					count = static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::_nhandle));
 					break;
 				}
 				rc::wr32(c.mem, civ3::globals::_nhandle, rc::rd32(c.mem, civ3::globals::_nhandle) + 32);
-				rc::wr32(c.mem, c.esi, c.eax);
-				for (c.ecx = c.eax + ioinfo_block; c.eax < c.ecx;) {
-					initialize_ioinfo(c, c.eax);
-					c.ecx = rc::rd32(c.mem, c.esi) + ioinfo_block;
-					c.eax += ioinfo_size;
-				}
-				c.esi += 4;
-				if (static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::_nhandle)) >= static_cast<int32_t>(c.edi))
-					break;
+				rc::wr32(c.mem, slot, block);
+				for (uint32_t e = block; e < rc::rd32(c.mem, slot) + ioinfo_block; e += ioinfo_size)
+					initialize_ioinfo(c, e);
+				if (static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::_nhandle)) >= count) break;
 			}
 		}
-		c.esi = 0;
-		if (static_cast<int32_t>(c.edi) > 0) {
-			do {
-				c.eax = rc::rd32(c.mem, handle_at);
-				c.ecx = rc::rd32(c.mem, c.eax);
-				if (c.ecx != 0xFFFFFFFFu) {
-					const uint8_t flags = rc::rd8(c.mem, c.ebx);
-					c.eax = (c.eax & 0xFFFFFF00u) | flags;
-					// Open, and a pipe or a device or a file that is still
-					// there.
-					if (flags & fopen &&
-					    (flags & fpipe || civ3::call_import(c, civ3::imports::GetFileType, {c.ecx}, self + 0x10f))) {
-						c.eax = ioinfo(c, c.esi);
-						c.ecx = rc::rd32(c.mem, rc::rd32(c.mem, handle_at));
-						rc::wr32(c.mem, c.eax, c.ecx);
-						c.ecx = (c.ecx & 0xFFFFFF00u) | rc::rd8(c.mem, c.ebx);
-						rc::wr8(c.mem, c.eax + ioinfo_osfile, static_cast<uint8_t>(c.ecx));
-					}
-				}
-				rc::wr32(c.mem, handle_at, rc::rd32(c.mem, handle_at) + 4);
-				++c.esi;
-				++c.ebx;
-			} while (static_cast<int32_t>(c.esi) < static_cast<int32_t>(c.edi));
+		for (int32_t fh = 0; fh < count; ++fh, handle_at += 4, ++flags_at) {
+			const uint32_t handle = rc::rd32(c.mem, handle_at);
+			if (handle == 0xFFFFFFFFu) continue;
+			const uint8_t flags = rc::rd8(c.mem, flags_at);
+			// Open, and a pipe or a device or a file that is still there.
+			if (flags & fopen && (flags & fpipe || call_import(civ3::imports::GetFileType, {handle}))) {
+				const uint32_t e = ioinfo(c, static_cast<uint32_t>(fh));
+				rc::wr32(c.mem, e, rc::rd32(c.mem, handle_at));
+				rc::wr8(c.mem, e + ioinfo_osfile, rc::rd8(c.mem, flags_at));
+			}
 		}
 	}
 
-	// stdin, stdout and stderr, unless they came from the parent.
-	for (c.ebx = 0; c.ebx < std_streams; ++c.ebx) {
-		c.ecx = rc::rd32(c.mem, civ3::globals::__pioinfo);
-		c.eax = c.ebx * 9;
-		c.esi = c.ecx + c.eax * 4;
-		if (rc::rd32(c.mem, c.esi) != 0xFFFFFFFFu) {
-			rc::wr8(c.mem, c.esi + ioinfo_osfile, rc::rd8(c.mem, c.esi + ioinfo_osfile) | ftext);
+	// stdin, stdout and stderr, unless they came from the parent: from
+	// STD_INPUT_HANDLE, STD_OUTPUT_HANDLE and STD_ERROR_HANDLE.
+	for (uint32_t fh = 0; fh < std_streams; ++fh) {
+		const uint32_t e = rc::rd32(c.mem, civ3::globals::__pioinfo) + fh * ioinfo_size;
+		if (rc::rd32(c.mem, e) != 0xFFFFFFFFu) {
+			rc::wr8(c.mem, e + ioinfo_osfile, rc::rd8(c.mem, e + ioinfo_osfile) | ftext);
 			continue;
 		}
-		rc::wr8(c.mem, c.esi + ioinfo_osfile, fopen | ftext);
-		// STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE; the first as
-		// push -10; pop eax.
-		if (c.ebx == 0) {
-			civ3::push(c, 0xFFFFFFF6u);
-			c.eax = civ3::pop(c);
-		} else {
-			c.eax = c.ebx == 1 ? 0xFFFFFFF5u : 0xFFFFFFF4u;
-		}
-		c.edi = civ3::call_import(c, civ3::imports::GetStdHandle, {c.eax}, self + 0x172);
+		rc::wr8(c.mem, e + ioinfo_osfile, fopen | ftext);
+		const uint32_t handle = call_import(civ3::imports::GetStdHandle, {0xFFFFFFF6u - fh});
 		uint8_t type = fdev;
-		if (c.edi != 0xFFFFFFFFu && civ3::call_import(c, civ3::imports::GetFileType, {c.edi}, self + 0x180)) {
-			c.eax &= 0xFF;
-			rc::wr32(c.mem, c.esi, c.edi);
-			type = c.eax == file_type_char ? fdev : c.eax == file_type_pipe ? fpipe : 0;
+		if (handle != 0xFFFFFFFFu) {
+			if (const uint32_t file_type = call_import(civ3::imports::GetFileType, {handle})) {
+				rc::wr32(c.mem, e, handle);
+				type = (file_type & 0xFF) == file_type_char ? fdev : (file_type & 0xFF) == file_type_pipe ? fpipe : 0;
+			}
 		}
-		rc::wr8(c.mem, c.esi + ioinfo_osfile, rc::rd8(c.mem, c.esi + ioinfo_osfile) | type);
+		rc::wr8(c.mem, e + ioinfo_osfile, rc::rd8(c.mem, e + ioinfo_osfile) | type);
 	}
-	const uint32_t r =
-		civ3::call_import(c, civ3::imports::SetHandleCount, {rc::rd32(c.mem, civ3::globals::_nhandle)}, self + 0x1b7);
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return r;
+	return call_import(civ3::imports::SetHandleCount, {rc::rd32(c.mem, civ3::globals::_nhandle)});
 }
 
-// The entry of an exception's code in a thread's action table, or 0. The
-// original leaves the table's end in ecx.
+// The entry of an exception's code in a thread's action table, or 0: the
+// first entry is compared before the count is.
 CIV3_CDECL(xcptlookup) {
 	const uint32_t xcptnum = A(0), table = A(1);
-	const uint32_t count = rc::rd32(c.mem, civ3::globals::_XcptActTabCount);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	c.edx = table;
-	c.esi = xcptnum;
-	uint32_t p = table;
-	if (rc::rd32(c.mem, p) != xcptnum) {
-		c.edi = table + count * act_size;
-		do p += act_size;
-		while (p < c.edi && rc::rd32(c.mem, p) != xcptnum);
+	const uint32_t end = table + rc::rd32(c.mem, civ3::globals::_XcptActTabCount) * act_size;
+	uint32_t e = table;
+	if (rc::rd32(c.mem, e) != xcptnum) {
+		do e += act_size;
+		while (e < end && rc::rd32(c.mem, e) != xcptnum);
 	}
-	c.ecx = table + count * act_size;
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	return p < c.ecx && rc::rd32(c.mem, p) == xcptnum ? p : 0;
+	return e < end && rc::rd32(c.mem, e) == xcptnum ? e : 0;
 }
 
 // The filter of the entry's __try around WinMain: an exception with a
@@ -319,89 +229,67 @@ CIV3_CDECL(xcptlookup) {
 // SIG_IGN is ignored, one with SIG_DIE has its action reset to SIG_DFL and
 // runs the __except block, and one with no entry or SIG_DFL goes to
 // UnhandledExceptionFilter. Only exception dispatch, which the runtime does
-// not do, calls it.
+// not do, calls it. Its calls are from below a local and two saved
+// registers.
 CIV3_CDECL(_XcptFilter) {
-	constexpr uint32_t self = civ3::entries::_XcptFilter;
+	constexpr uint32_t depth = 0x10;
 	const uint32_t xcptnum = A(0), pointers = A(1);
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx);
-	const uint32_t saved_pointers = c.ebp - 4, action_slot = c.ebp + 8;
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	c.esi = civ3::call(c, civ3__getptd, {}, self + 0xb);
-	const uint32_t entry =
-		civ3::call(c, civ3_xcptlookup, {xcptnum, rc::rd32(c.mem, c.esi + ptd_xcptacttab)}, self + 0x18);
-	civ3::pop_ecx(c);
-	uint32_t r;
-	if (entry && (c.ebx = rc::rd32(c.mem, entry + act_action), rc::wr32(c.mem, action_slot, c.ebx), c.ebx)) {
-		if (c.ebx == sig_die) {
-			rc::wr32(c.mem, entry + act_action, sig_dfl);
-			civ3::push(c, 1);
-			r = civ3::pop(c);
-		} else if (c.ebx == sig_ign) {
-			r = 0xFFFFFFFFu;
-		} else {
-			c.ecx = rc::rd32(c.mem, c.esi + ptd_tpxcptinfoptrs);
-			rc::wr32(c.mem, saved_pointers, c.ecx);
-			c.ecx = pointers;
-			rc::wr32(c.mem, c.esi + ptd_tpxcptinfoptrs, c.ecx);
-			c.ecx = rc::rd32(c.mem, entry + act_sigdes);
-			if (c.ecx == sigfpe) {
-				// Every floating-point exception's action goes back to
-				// SIG_DFL, then the handler gets the FPE code of this one.
-				c.edx = rc::rd32(c.mem, civ3::globals::_First_FPE_Indx);
-				c.ecx = rc::rd32(c.mem, civ3::globals::_Num_FPE) + c.edx;
-				civ3::push(c, c.edi);
-				if (static_cast<int32_t>(c.edx) < static_cast<int32_t>(c.ecx)) {
-					c.ecx = c.edx * act_size;
-					do {
-						c.edi = rc::rd32(c.mem, c.esi + ptd_xcptacttab);
-						c.ecx += act_size;
-						rc::wr32(c.mem, c.ecx + c.edi - 4, sig_dfl);
-						c.edi = rc::rd32(c.mem, civ3::globals::_First_FPE_Indx);
-						c.ebx = rc::rd32(c.mem, civ3::globals::_Num_FPE) + c.edi;
-						++c.edx;
-					} while (static_cast<int32_t>(c.edx) < static_cast<int32_t>(c.ebx));
-					c.ebx = rc::rd32(c.mem, action_slot);
-				}
-				c.eax = rc::rd32(c.mem, entry);
-				c.edi = rc::rd32(c.mem, c.esi + ptd_tfpecode);
-				// The FPE codes of float.h: _FPE_DENORMAL, _FPE_ZERODIVIDE,
-				// _FPE_INEXACT, _FPE_INVALID, _FPE_OVERFLOW, _FPE_STACKOVERFLOW
-				// (as _FPE_STACKOVERFLOW's code, 0x8a), _FPE_UNDERFLOW.
-				struct Fpe {
-					uint32_t xcptnum, code;
-				};
-				constexpr Fpe fpe[] = {{0xC000008Eu, 0x83}, {0xC0000090u, 0x81}, {0xC0000091u, 0x84},
-				                       {0xC0000093u, 0x85}, {0xC000008Du, 0x82}, {0xC000008Fu, 0x86},
-				                       {0xC0000092u, 0x8A}};
-				for (const Fpe& f : fpe)
-					if (c.eax == f.xcptnum) {
-						rc::wr32(c.mem, c.esi + ptd_tfpecode, f.code);
-						break;
-					}
-				civ3::call_indirect(c, c.ebx, {sigfpe, rc::rd32(c.mem, c.esi + ptd_tfpecode)}, self + 0x116);
-				civ3::pop_ecx(c);
-				rc::wr32(c.mem, c.esi + ptd_tfpecode, c.edi);
-				c.edi = civ3::pop(c);
-			} else {
-				rc::wr32(c.mem, entry + act_action, sig_dfl);
-				civ3::call_indirect(c, c.ebx, {c.ecx}, self + 0x125);
-				civ3::pop_ecx(c);
-			}
-			c.eax = rc::rd32(c.mem, saved_pointers);
-			rc::wr32(c.mem, c.esi + ptd_tpxcptinfoptrs, c.eax);
-			r = 0xFFFFFFFFu;
-		}
-	} else {
-		r = civ3::call_import(c, civ3::imports::UnhandledExceptionFilter, {pointers}, self + 0x13a);
+	const uint32_t ptd = civ3::call_at(c, depth, civ3__getptd);
+	const uint32_t entry = civ3::call_at(c, depth, civ3_xcptlookup, {xcptnum, rc::rd32(c.mem, ptd + ptd_xcptacttab)});
+	uint32_t action = 0;
+	if (entry) {
+		action = rc::rd32(c.mem, entry + act_action);
+		// The original keeps it in its first argument's slot.
+		rc::wr32(c.mem, c.esp + 4, action);
 	}
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return r;
+	if (action == sig_dfl)
+		return civ3::call_indirect_at(c, depth, rc::rd32(c.mem, civ3::imports::UnhandledExceptionFilter), {pointers});
+	if (action == sig_die) {
+		rc::wr32(c.mem, entry + act_action, sig_dfl);
+		return 1;
+	}
+	if (action == sig_ign) return 0xFFFFFFFFu;
+	const uint32_t saved_pointers = rc::rd32(c.mem, ptd + ptd_tpxcptinfoptrs);
+	rc::wr32(c.mem, ptd + ptd_tpxcptinfoptrs, pointers);
+	const uint32_t sig = rc::rd32(c.mem, entry + act_sigdes);
+	if (sig == sigfpe) {
+		// Every floating-point exception's action goes back to SIG_DFL; the
+		// original reads the range again at each step.
+		for (auto i = static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::_First_FPE_Indx));
+		     i < static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::_First_FPE_Indx) +
+		                              rc::rd32(c.mem, civ3::globals::_Num_FPE));
+		     ++i)
+			rc::wr32(c.mem, rc::rd32(c.mem, ptd + ptd_xcptacttab) + static_cast<uint32_t>(i) * act_size + act_action,
+			         sig_dfl);
+		// Then the handler gets the FPE code of this one: those of float.h,
+		// _FPE_DENORMAL, _FPE_ZERODIVIDE, _FPE_INEXACT, _FPE_INVALID,
+		// _FPE_OVERFLOW, _FPE_STACKOVERFLOW (as _FPE_STACKOVERFLOW's code,
+		// 0x8a) and _FPE_UNDERFLOW.
+		struct Fpe {
+			uint32_t xcptnum, code;
+		};
+		constexpr Fpe fpe[] = {{0xC000008Eu, 0x83}, {0xC0000090u, 0x81}, {0xC0000091u, 0x84}, {0xC0000093u, 0x85},
+		                       {0xC000008Du, 0x82}, {0xC000008Fu, 0x86}, {0xC0000092u, 0x8A}};
+		const uint32_t code = rc::rd32(c.mem, entry);
+		const uint32_t saved_fpecode = rc::rd32(c.mem, ptd + ptd_tfpecode);
+		for (const Fpe& f : fpe)
+			if (code == f.xcptnum) {
+				rc::wr32(c.mem, ptd + ptd_tfpecode, f.code);
+				break;
+			}
+		// Below the saved edi.
+		civ3::call_indirect_at(c, depth + 4, action, {sigfpe, rc::rd32(c.mem, ptd + ptd_tfpecode)});
+		rc::wr32(c.mem, ptd + ptd_tfpecode, saved_fpecode);
+	} else {
+		rc::wr32(c.mem, entry + act_action, sig_dfl);
+		// The esi that the original saves is above the one argument, where
+		// the tester's stub of a handler, which takes two as SIGFPE's does,
+		// reads its second.
+		civ3::leave(c, -depth, c.esi);
+		civ3::call_indirect_at(c, depth, action, {sig});
+	}
+	rc::wr32(c.mem, ptd + ptd_tpxcptinfoptrs, saved_pointers);
+	return 0xFFFFFFFFu;
 }
 
 // The entry, WinMainCRTStartup: the Windows version, the heap, the thread's
@@ -415,78 +303,61 @@ CIV3_CDECL(_XcptFilter) {
 // below it (the CPU probes' own __try) links to it and saves the link on
 // its stack. exit does not return: it ends the process.
 CIV3_REGISTERS(WinMainCRTStartup) {
-	constexpr uint32_t self = civ3::entries::WinMainCRTStartup;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	// The registration: the try level (-1, outside the __try), the scope
-	// table, _except_handler3, and the previous registration.
-	civ3::push(c, 0xFFFFFFFFu);
-	civ3::push(c, civ3::globals::entry_scopetable);
-	civ3::push(c, civ3::entries::_except_handler3);
-	c.eax = rc::rd32(c.mem, c.fs_base);
-	civ3::push(c, c.eax);
-	rc::wr32(c.mem, c.fs_base, c.esp);
-	c.esp -= 0x58;
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	const uint32_t try_level = c.ebp - 4, saved_esp = c.ebp - 0x18, startup = c.ebp - 0x5c,
-	               cmdline = c.ebp - 0x64, show = startup + si_show_window, flags = startup + si_flags;
-	rc::wr32(c.mem, saved_esp, c.esp);
+	// The calls are from below the registration, the frame's 0x58 bytes and
+	// three saved registers.
+	constexpr uint32_t depth = 0x78;
+	const auto call_import = [&](uint32_t slot, std::initializer_list<uint32_t> args = {}) {
+		return civ3::call_indirect_at(c, depth, rc::rd32(c.mem, slot), args);
+	};
+	// The registration: the previous one, _except_handler3, the scope table
+	// and the try level, -1 outside the __try.
+	const uint32_t registration = c.esp - 0x14, try_level = registration + 0xc;
+	rc::wr32(c.mem, registration, rc::rd32(c.mem, c.fs_base));
+	rc::wr32(c.mem, registration + 4, civ3::entries::_except_handler3);
+	rc::wr32(c.mem, registration + 8, civ3::globals::entry_scopetable);
+	rc::wr32(c.mem, try_level, 0xFFFFFFFFu);
+	rc::wr32(c.mem, c.fs_base, registration);
+	// The STARTUPINFO, whose address GetStartupInfoA is given, where the
+	// original's frame has it.
+	const uint32_t startup = c.esp - 0x60;
 
 	// GetVersion: the major version in its low byte, the minor one in the
 	// next, the build number in the high word.
-	c.eax = civ3::call_import(c, civ3::imports::GetVersion, {}, self + 0x2c);
-	c.edx = c.eax >> 8 & 0xFF;
-	rc::wr32(c.mem, civ3::globals::_winminor, c.edx);
-	c.ecx = c.eax & 0xFF;
-	rc::wr32(c.mem, civ3::globals::_winmajor, c.ecx);
-	c.ecx = (c.ecx << 8) + c.edx;
-	rc::wr32(c.mem, civ3::globals::_winver, c.ecx);
-	c.eax >>= 16;
-	rc::wr32(c.mem, civ3::globals::_osver, c.eax);
+	const uint32_t version = call_import(civ3::imports::GetVersion);
+	const uint32_t major = version & 0xFF, minor = version >> 8 & 0xFF;
+	rc::wr32(c.mem, civ3::globals::_winminor, minor);
+	rc::wr32(c.mem, civ3::globals::_winmajor, major);
+	rc::wr32(c.mem, civ3::globals::_winver, (major << 8) + minor);
+	rc::wr32(c.mem, civ3::globals::_osver, version >> 16);
 
 	// The heap and the thread's data, without which the runtime cannot even
 	// report an error the usual way.
-	if (!civ3::call(c, civ3__heap_init, {1}, self + 0x5e)) {
-		civ3::pop_ecx(c);
-		civ3::call(c, civ3_fast_error_exit, {rt_heapinit}, self + 0x6a);
-	}
-	civ3::pop_ecx(c);
-	if (!civ3::call(c, civ3__mtinit, {}, self + 0x70)) {
-		civ3::call(c, civ3_fast_error_exit, {rt_thread}, self + 0x7b);
-		civ3::pop_ecx(c);
-	}
+	if (!civ3::call_at(c, depth, civ3__heap_init, {1})) civ3::call_at(c, depth, civ3_fast_error_exit, {rt_heapinit});
+	if (!civ3::call_at(c, depth, civ3__mtinit)) civ3::call_at(c, depth, civ3_fast_error_exit, {rt_thread});
 
+	// The __try. From here the original keeps 0 in esi, which its callees
+	// save, as WinMain saves its frame pointer too; it never returns to
+	// restore its caller's.
 	c.esi = 0;
-	rc::wr32(c.mem, try_level, c.esi);
-	civ3::call(c, civ3__ioinit, {}, self + 0x86);
-	rc::wr32(c.mem, civ3::globals::_acmdln, civ3::call_import(c, civ3::imports::GetCommandLineA, {}, self + 0x8c));
-	rc::wr32(c.mem, civ3::globals::_aenvptr, civ3::call(c, civ3___crtGetEnvironmentStringsA, {}, self + 0x96));
-	civ3::call(c, civ3__setargv, {}, self + 0xa0);
-	civ3::call(c, civ3__setenvp, {}, self + 0xa5);
-	civ3::call(c, civ3__cinit, {}, self + 0xaa);
+	c.ebp = c.esp - 4;
+	rc::wr32(c.mem, try_level, 0);
+	civ3::call_at(c, depth, civ3__ioinit);
+	rc::wr32(c.mem, civ3::globals::_acmdln, call_import(civ3::imports::GetCommandLineA));
+	rc::wr32(c.mem, civ3::globals::_aenvptr, civ3::call_at(c, depth, civ3___crtGetEnvironmentStringsA));
+	civ3::call_at(c, depth, civ3__setargv);
+	civ3::call_at(c, depth, civ3__setenvp);
+	civ3::call_at(c, depth, civ3__cinit);
 
 	// WinMain(GetModuleHandleA(NULL), NULL, lpCmdLine, nShowCmd), its
 	// arguments pushed around the call to GetModuleHandleA.
-	rc::wr32(c.mem, flags, c.esi);
-	c.eax = startup;
-	civ3::call_import(c, civ3::imports::GetStartupInfoA, {startup}, self + 0xb7);
-	rc::wr32(c.mem, cmdline, civ3::call(c, civ3__wincmdln, {}, self + 0xbc));
-	if (rc::rd8(c.mem, flags) & startf_useshowwindow) {
-		c.eax = rc::rd16(c.mem, show);
-	} else {
-		civ3::push(c, sw_showdefault);
-		c.eax = civ3::pop(c);
-	}
-	civ3::push(c, c.eax);
-	civ3::push(c, rc::rd32(c.mem, cmdline));
-	civ3::push(c, c.esi);
-	const uint32_t instance = civ3::call_import(c, civ3::imports::GetModuleHandleA, {c.esi}, self + 0xda);
-	civ3::push(c, instance);
-	const uint32_t result = civ3::call(c, civ3_WinMain, {}, self + 0xe0);
-	c.esp += 16; // WinMain is stdcall: civ3::call left its arguments
-	rc::wr32(c.mem, c.ebp - 0x60, result);
-	civ3::call(c, civ3_exit, {result}, self + 0xe9);
-	rc::trap(c, self + 0xe9, "exit returned");
+	rc::wr32(c.mem, startup + si_flags, 0);
+	call_import(civ3::imports::GetStartupInfoA, {startup});
+	const uint32_t cmdline = civ3::call_at(c, depth, civ3__wincmdln);
+	const uint32_t show =
+		rc::rd8(c.mem, startup + si_flags) & startf_useshowwindow ? rc::rd16(c.mem, startup + si_show_window) : sw_showdefault;
+	const uint32_t instance =
+		civ3::call_indirect_at(c, depth + 0xc, rc::rd32(c.mem, civ3::imports::GetModuleHandleA), {0});
+	const uint32_t result = civ3::call_at(c, depth, civ3_WinMain, {instance, 0, cmdline, show});
+	civ3::call_at(c, depth, civ3_exit, {result});
+	rc::trap(c, civ3::entries::WinMainCRTStartup + 0xe9, "exit returned");
 }

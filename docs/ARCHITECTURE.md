@@ -406,6 +406,10 @@ process. Its `__try` around WinMain is gone with its `__except` (above), but
 its frame keeps the original's exception registration, linked into
 `fs:[0]`: the frames that later `__try` blocks register below it (the CPU
 probes') save that link, so the stack holds what it holds in the original.
+Of their frames, the startup's functions keep only that and the locals
+whose addresses they pass (the STARTUPINFO, `_setargv`'s counts), as later
+code reads nothing else of them, and they call at the original's depths
+(`readable`, below).
 
 The C runtime's character, conversion and sorting functions (`ctype.cpp`,
 `convert.cpp`, `qsort.cpp` and more of `string.cpp` in `civ3/crt/`) show
@@ -427,7 +431,7 @@ what else a caller can see (`docs/re/crt.md`):
   original's order, which decides the order of equal elements. `strtok`
   keeps its position in the thread's data block, like `rand`. `strtoul`
   calls `_errno`, and `_ultoa` the recompiled `xtoa`, by name.
-- Like the startup's functions, those that call others (`qsort`,
+- Those that call others (`qsort`,
   `shortsort`, `strtok`, `strtoxl`, `strtoul` and `_ultoa`) keep the
   original's frame and registers, which the game's comparators and the
   functions they call see: `qsort`, `shortsort`, `strtok`, `strtoxl` and
