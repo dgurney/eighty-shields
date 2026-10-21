@@ -1957,59 +1957,51 @@ steam = 0x006732b2
 gog = 0x00655202
 args = ["char"]
 globals = { _mbctype = "table:0x41:int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_ismbbtype]
 steam = 0x006732c3
 gog = 0x00655213
 args = ["char", "int32", "char"]
 globals = { _mbctype = "table:0x41:int32", _ctype = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [getSystemCP]
 steam = 0x006734a1
 gog = 0x006553f1
 args = ["code-page"]
 globals = { __lc_codepage = "code-page" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [CPtoLCID]
 steam = 0x006734eb
 gog = 0x0065543b
 args = ["code-page"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [setSBCS]
 steam = 0x0067351e
 gog = 0x0065546e
-frame = true
-level = "faithful"
+level = "readable"
 
 [setSBUpLow]
 steam = 0x00673547
 gog = 0x00655497
 globals = { __mbcodepage = "code-page", __mblcid = "int32", _mbctype = "table:0x41:int32", lcmap_use = "enum:3", stringtype_use = "enum:3", __lc_codepage = "code-page", __lc_handle = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_setmbcp]
 steam = 0x006732f4
 gog = 0x00655244
 args = ["code-page"]
 globals = { __mbcodepage = "code-page", __lc_codepage = "code-page", lcmap_use = "enum:3", stringtype_use = "enum:3", __rgcpinfo = "image", __rgctypeflag = "image", __lc_handle = "image", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [__initmbctable]
 steam = 0x006736cc
 gog = 0x0065561c
 globals = { __mbctype_initialized = "enum:2", __mbcodepage = "code-page", __lc_codepage = "code-page", lcmap_use = "enum:3", stringtype_use = "enum:3", __rgcpinfo = "image", __rgctypeflag = "image", __lc_handle = "image", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [__crtLCMapStringA]
 steam = 0x0066e45c
@@ -2047,16 +2039,14 @@ steam = 0x00674272
 gog = 0x006560f2
 args = ["string", "similar-string", "count"]
 globals = { __mbcodepage = "code-page", __mblcid = "int32", comparestring_use = "enum:3", __lc_codepage = "code-page" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_mbschr]
 steam = 0x0067486e
 gog = 0x006566c3
 args = ["string", "mbchar"]
 globals = { __ismbcodepage = "enum:2", _mbctype = "table:0x41:int32", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # The environment setters, which nothing in the game reaches
 # (civ3/crt/environ.cpp).
