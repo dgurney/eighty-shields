@@ -521,9 +521,12 @@ streams"), carry the game's file I/O: saves, the scenario, text and art
 files. Their state stays where the original keeps it, in guest memory: the
 streams (`_iob` and those `__piob` points to), their buffers from the guest
 heap, and the handle table's blocks. They call the HLE's file functions
-through the import table and keep every frame, including the 0x400-byte
-buffer `_write_lk` translates text into and the argument slots that
-`fread`, `fwrite`, `_sopen` and `_flsbuf` use as variables. They are tested
+through the import table. The streams' functions of `stdio.cpp` keep of
+their frames what later code reads, call at the originals' depths with the
+registers their callees save, and leave the argument slots that `fread` and
+`fwrite` use as variables as the originals do; the others keep every
+frame, including the 0x400-byte buffer `_write_lk` translates text into and
+the argument slots that `_sopen` and `_flsbuf` use as variables. They are tested
 over an in-memory file system written in guest code, whose stubs of
 CreateFileA, ReadFile, WriteFile, SetFilePointer and the others keep
 Windows' rules where the C runtime sees them (`tools/recomp/tests/files.py`):

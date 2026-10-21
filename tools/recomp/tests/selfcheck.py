@@ -1059,7 +1059,7 @@ CIV3_THISCALL(map_in_bounds, 2) {
     ("_flsbuf", "seeks an appending handle to its start", planted_crt(
         "stdbuf.cpp", ("{c.ebx, 0, seek_end}, self + 0xd5", "{c.ebx, 0, 0}, self + 0xd5", 1))),
     ("_fseek_lk", "refuses SEEK_END", planted_crt(
-        "stdio.cpp", ("c.edi != seek_cur && c.edi != seek_end", "c.edi != seek_cur", 1))),
+        "stdio.cpp", ("origin != seek_cur && origin != seek_end", "origin != seek_cur", 1))),
     ("_isindst_lk", "takes a southern zone's winter for daylight time", planted_crt(
         "time.cpp", ("if (yday < end || yday > start) return finish(c.ebx);",
                      "if (yday < end || yday > start) return finish(0);", 1))),

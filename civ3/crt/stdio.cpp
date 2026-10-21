@@ -4,14 +4,15 @@
 // The FILEs, their buffers and the low-level handle table stay in guest
 // memory, where the game holds its FILE*s and the state hashes see them; the
 // files are the HLE's, reached through the low-level I/O (_read, _write,
-// _lseek, _close) and the imports. Each function keeps the original's frame
-// (civ3::push in civ3/include/civ3/override.h): the game's 1100-odd calls of
-// fread and fwrite run on stacks that other code reads afterwards. Where the
-// original pushes the arguments of several calls before it pops them, so do
-// these, and the unlocked variants use their argument slots as variables as
-// the original does.
+// _lseek, _close) and the imports. The game's 1100-odd calls of fread and
+// fwrite run on stacks that other code reads afterwards, so these leave there
+// what later code reads of the original's frames (tools/recomp/data/kept.json)
+// and call at the original's depths, with the original's ebx, esi, edi and
+// ebp, which the callees save in their frames. The unlocked variants leave
+// in their argument slots what the original keeps there.
 
 #include "civ3/override.h"
+#include "held.h"
 
 CIV3_HAND_WRITTEN(free);
 CIV3_HAND_WRITTEN(memcpy);
@@ -79,91 +80,33 @@ uint32_t pioinfo_slot(uint32_t fh) {
 	return civ3::globals::__pioinfo + 4 * static_cast<uint32_t>(static_cast<int32_t>(fh) >> 5);
 }
 
-// The arguments of a call that stay on the stack after it, pushed right to
-// left; civ3::call then gets none, and the caller pops them later.
-void push_args(rc::Cpu& c, std::initializer_list<uint32_t> args) {
-	for (auto it = args.end(); it != args.begin();) civ3::push(c, *--it);
-}
-
-// The epilogue of the functions with an ebp frame and ebx, esi and edi
-// saved below it.
-uint32_t leave_ebx_esi_edi(rc::Cpu& c, uint32_t r) {
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	civ3::leave_frame(c);
-	return r;
-}
-
 // fread, fwrite and fseek: the stream locked around the unlocked variant,
-// in a frame `push ebp; mov ebp, esp; push esi`, with every call's
-// arguments left on the stack to the end. `stream` and `args` (the
-// unlocked variant's arguments) are ebp offsets of the arguments. The
-// lock's call returns to +0xc; each push of an [ebp+n] is three bytes, and
-// the unlock's call returns ten bytes after the unlocked variant's.
-uint32_t locked(rc::Cpu& c, uint32_t self, uint32_t stream, rc::HostFn unlocked, std::initializer_list<uint32_t> args) {
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.esi);
-	const uint32_t n = static_cast<uint32_t>(args.size());
-	civ3::push(c, rd(c, c.ebp + stream));
-	civ3::call(c, civ3__lock_file, {}, self + 0xc);
-	for (auto it = args.end(); it != args.begin();) civ3::push(c, rd(c, c.ebp + *--it));
-	c.eax = civ3::call(c, unlocked, {}, self + 0xc + 3 * n + 5);
-	civ3::push(c, rd(c, c.ebp + stream));
-	c.esi = c.eax;
-	civ3::call(c, civ3__unlock_file, {}, self + 0xc + 3 * n + 5 + 0xa);
-	c.esp += 4 * (n + 2);
-	c.eax = c.esi;
-	c.esi = civ3::pop(c);
-	c.ebp = civ3::pop(c);
-	return c.eax;
-}
-
-// fclose and ftell: the stream (esi) locked around the unlocked variant,
-// whose result goes to edi, with every call's argument left on the stack
-// to the end. `ret` is the offset of the unlocked variant's return address;
-// the lock's is six bytes before it and the unlock's eight after.
-uint32_t lock_unlock(rc::Cpu& c, uint32_t ret, rc::HostFn unlocked) {
-	civ3::push(c, c.esi);
-	civ3::call(c, civ3__lock_file, {}, ret - 6);
-	civ3::push(c, c.esi);
-	c.eax = civ3::call(c, unlocked, {}, ret);
-	civ3::push(c, c.esi);
-	c.edi = c.eax;
-	civ3::call(c, civ3__unlock_file, {}, ret + 8);
-	c.esp += 0xc;
-	return c.edi;
+// called with `args`. The callees save ebp, the original's frame pointer
+// (`push ebp; mov ebp, esp; push esi`), and esi, which holds the result for
+// the unlock.
+uint32_t locked(rc::Cpu& c, uint32_t stream, rc::HostFn unlocked, std::initializer_list<uint32_t> args) {
+	const civ3::Held ebp(c.ebp, c.esp - 4);
+	civ3::call_at(c, 8, civ3__lock_file, {stream});
+	const uint32_t r = civ3::call_at(c, 0xc, unlocked, args);
+	const civ3::Held esi(c.esi, r);
+	civ3::call_at(c, 0xc + 4 * static_cast<uint32_t>(args.size()), civ3__unlock_file, {stream});
+	return r;
 }
 
 } // namespace
 
 // fopen(name, mode): _fsopen with no sharing denied.
-CIV3_CDECL(fopen) {
-	return civ3::call(c, civ3__fsopen, {A(0), A(1), sh_denyno}, civ3::entries::fopen + 0xf);
-}
+CIV3_CDECL(fopen) { return civ3::call(c, civ3__fsopen, {A(0), A(1), sh_denyno}); }
 
 // _fsopen(name, mode, shflag): a free stream, which _getstream returns
 // locked, opened by _openfile; NULL when there is no free stream, or what
 // _openfile returns.
 CIV3_CDECL(_fsopen) {
-	constexpr uint32_t self = civ3::entries::_fsopen;
 	const uint32_t name = A(0), mode = A(1), shflag = A(2);
-	civ3::push(c, c.esi);
-	c.esi = civ3::call(c, civ3__getstream, {}, self + 0x6);
-	if (!c.esi) {
-		c.esi = civ3::pop(c);
-		return 0;
-	}
-	civ3::push(c, c.edi);
-	push_args(c, {name, mode, shflag, c.esi});
-	c.edi = civ3::call(c, civ3__openfile, {}, self + 0x21);
-	civ3::push(c, c.esi);
-	civ3::call(c, civ3__unlock_file, {}, self + 0x29);
-	c.esp += 0x14;
-	const uint32_t r = c.edi;
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
+	const uint32_t stream = civ3::call_at(c, 4, civ3__getstream);
+	if (!stream) return 0;
+	const uint32_t r = civ3::call_at(c, 8, civ3__openfile, {name, mode, shflag, stream});
+	civ3::call_at(c, 0x18, civ3__unlock_file, {stream});
 	return r;
 }
 
@@ -171,17 +114,15 @@ CIV3_CDECL(_fsopen) {
 // stream (sprintf's) is only marked free, and gives EOF.
 CIV3_CDECL(fclose) {
 	const uint32_t stream = A(0);
-	civ3::push(c, c.esi);
-	c.esi = stream;
-	civ3::push(c, c.edi);
-	c.edi = eof;
-	if (rc::rd8(c.mem, c.esi + file_flag) & iostrg)
-		wr(c, c.esi + file_flag, 0);
-	else
-		lock_unlock(c, civ3::entries::fclose + 0x21, civ3__fclose_lk);
-	const uint32_t r = c.edi;
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
+	// Later code reads what the original saves of edi (GOG's).
+	civ3::leave(c, -8, c.edi);
+	if (rc::rd8(c.mem, stream + file_flag) & iostrg) {
+		wr(c, stream + file_flag, 0);
+		return eof;
+	}
+	civ3::call_at(c, 8, civ3__lock_file, {stream});
+	const uint32_t r = civ3::call_at(c, 0xc, civ3__fclose_lk, {stream});
+	civ3::call_at(c, 0x10, civ3__unlock_file, {stream});
 	return r;
 }
 
@@ -190,124 +131,86 @@ CIV3_CDECL(fclose) {
 // ends free (_flag 0). Returns the flush's result, EOF if the close failed,
 // or EOF for a stream not in use.
 CIV3_CDECL(_fclose_lk) {
-	constexpr uint32_t self = civ3::entries::_fclose_lk;
 	const uint32_t stream = A(0);
-	civ3::push(c, c.esi);
-	c.esi = stream;
-	civ3::push(c, c.edi);
-	c.edi = eof;
-	if (rc::rd8(c.mem, c.esi + file_flag) & inuse) {
-		civ3::push(c, c.esi);
-		c.edi = civ3::call(c, civ3__flush, {}, self + 0x15);
-		civ3::push(c, c.esi);
-		civ3::call(c, civ3__freebuf, {}, self + 0x1d);
-		civ3::push(c, rd(c, c.esi + file_file));
-		c.eax = civ3::call(c, civ3__close, {}, self + 0x25);
-		c.esp += 0xc;
-		if (static_cast<int32_t>(c.eax) < 0) {
+	// The callees save esi and edi, which hold the stream and the result.
+	const civ3::Held esi(c.esi, stream), result(c.edi, eof);
+	if (rc::rd8(c.mem, stream + file_flag) & inuse) {
+		c.edi = civ3::call_at(c, 8, civ3__flush, {stream});
+		civ3::call_at(c, 0xc, civ3__freebuf, {stream});
+		if (static_cast<int32_t>(civ3::call_at(c, 0x10, civ3__close, {rd(c, stream + file_file)})) < 0) {
 			c.edi = eof;
-		} else if ((c.eax = rd(c, c.esi + file_tmpfname))) {
-			civ3::call(c, civ3_free, {c.eax}, self + 0x3e);
-			wr(c, c.esi + file_tmpfname, 0);
-			civ3::pop_ecx(c);
+		} else if (const uint32_t name = rd(c, stream + file_tmpfname)) {
+			civ3::call_at(c, 8, civ3_free, {name});
+			wr(c, stream + file_tmpfname, 0);
 		}
 	}
-	wr(c, c.esi + file_flag, 0);
-	const uint32_t r = c.edi;
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	return r;
+	wr(c, stream + file_flag, 0);
+	return c.edi;
 }
 
 // fread(buffer, size, count, stream).
-CIV3_CDECL(fread) { return locked(c, civ3::entries::fread, 0x14, civ3__fread_lk, {8, 0xc, 0x10, 0x14}); }
+CIV3_CDECL(fread) { return locked(c, A(3), civ3__fread_lk, {A(0), A(1), A(2), A(3)}); }
 
 // Reads size * count bytes (the product wraps at 32 bits, and a product of 0
 // reads nothing): from the buffer while it holds some, straight into the
 // caller's buffer in whole multiples of the buffer size (all that is left
 // when that size is 0), and otherwise a byte at a time through _filbuf,
 // which refills the buffer. Returns count, or the number of whole elements
-// read when a read reaches the end (_IOEOF) or fails (_IOERR).
+// read when a read reaches the end (_IOEOF) or fails (_IOERR). The original
+// keeps the bytes still to read in the buffer argument's slot and the
+// buffer size in the stream argument's, where they stay.
 CIV3_CDECL(_fread_lk) {
-	constexpr uint32_t self = civ3::entries::_fread_lk;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx); // the total's slot
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	// The buffer argument's slot holds the bytes still to read, and the
-	// stream argument's the buffer size, once each argument is read.
-	const uint32_t left_at = c.ebp + 8, size_at = c.ebp + 0xc, count_at = c.ebp + 0x10, bufsize_at = c.ebp + 0x14,
-	               total_at = c.ebp - 4;
+	const uint32_t buffer = A(0), size = A(1), count = A(2), stream = A(3);
+	const uint32_t left_slot = c.esp + 4, bufsize_slot = c.esp + 0x10;
+	const uint32_t total = size * count;
+	wr(c, left_slot, total);
+	if (!total) return 0;
+	// The callees save ebp, the original's frame pointer, and ebx, esi and
+	// edi, which hold where the bytes go, the stream and the total.
+	const civ3::Held ebp(c.ebp, c.esp - 4), ebx(c.ebx, buffer), esi(c.esi, stream), edi(c.edi, total);
 	uint32_t& dest = c.ebx;
-	c.edi = rd(c, size_at) * rd(c, count_at);
-	dest = rd(c, left_at);
-	c.ecx = c.edi;
-	wr(c, total_at, c.edi);
-	wr(c, left_at, c.ecx);
-	if (!c.edi) return leave_ebx_esi_edi(c, 0);
-
-	// The elements read in full by a read that ends early: edi is the total.
-	auto read_so_far = [&] {
-		c.eax = c.edi - rd(c, left_at);
-		const uint32_t size = rd(c, size_at);
-		c.edx = c.eax % size;
-		return leave_ebx_esi_edi(c, c.eax / size);
+	uint32_t left = total;
+	uint32_t bufsize = rd(c, stream + file_flag) & anybuf ? rd(c, stream + file_bufsiz) : internal_bufsiz;
+	const auto finish = [&](uint32_t r) {
+		wr(c, left_slot, left);
+		wr(c, bufsize_slot, bufsize);
+		return r;
 	};
-
-	const uint32_t stream = c.esi = rd(c, bufsize_at);
-	if (rd(c, stream + file_flag) & anybuf) {
-		c.eax = rd(c, stream + file_bufsiz);
-		wr(c, bufsize_at, c.eax);
-	} else {
-		wr(c, bufsize_at, internal_bufsiz);
-	}
 	do {
-		c.ecx = rd(c, left_at);
-		const uint32_t flag = rd(c, stream + file_flag);
-		if (flag & anybuf && (c.eax = rd(c, stream + file_cnt))) {
-			c.edi = c.ecx < c.eax ? c.ecx : c.eax;
-			civ3::call(c, civ3_memcpy, {dest, rd(c, stream + file_ptr), c.edi}, self + 0x63);
-			wr(c, left_at, rd(c, left_at) - c.edi);
-			wr(c, stream + file_cnt, rd(c, stream + file_cnt) - c.edi);
-			wr(c, stream + file_ptr, rd(c, stream + file_ptr) + c.edi);
-			dest += c.edi;
-			c.edi = rd(c, total_at);
-		} else if (c.ecx >= rd(c, bufsize_at)) {
-			const uint32_t bufsize = rd(c, bufsize_at);
-			c.eax = c.ecx;
-			if (bufsize) {
-				c.edx = c.ecx % bufsize;
-				c.eax = c.ecx - c.edx;
+		const uint32_t buffered = rd(c, stream + file_cnt);
+		if (rd(c, stream + file_flag) & anybuf && buffered) {
+			const uint32_t n = left < buffered ? left : buffered;
+			// memcpy sees the count in edi.
+			c.edi = n;
+			civ3::call_at(c, 0x14, civ3_memcpy, {dest, rd(c, stream + file_ptr), n});
+			c.edi = total;
+			left -= n;
+			wr(c, stream + file_cnt, rd(c, stream + file_cnt) - n);
+			wr(c, stream + file_ptr, rd(c, stream + file_ptr) + n);
+			dest += n;
+		} else if (left >= bufsize) {
+			const uint32_t n = bufsize ? left - left % bufsize : left;
+			const uint32_t got = civ3::call_at(c, 0x14, civ3__read, {rd(c, stream + file_file), dest, n});
+			if (!got || got == eof) {
+				wr(c, stream + file_flag, rd(c, stream + file_flag) | (got ? ioerr : ioeof));
+				return finish((total - left) / size);
 			}
-			c.eax = civ3::call(c, civ3__read, {rd(c, stream + file_file), dest, c.eax}, self + 0x95);
-			if (!c.eax) {
-				wr(c, stream + file_flag, rd(c, stream + file_flag) | ioeof);
-				return read_so_far();
-			}
-			if (c.eax == eof) {
-				wr(c, stream + file_flag, rd(c, stream + file_flag) | ioerr);
-				return read_so_far();
-			}
-			wr(c, left_at, rd(c, left_at) - c.eax);
-			dest += c.eax;
+			left -= got;
+			dest += got;
 		} else {
-			c.eax = civ3::call(c, civ3__filbuf, {stream}, self + 0xae);
-			civ3::pop_ecx(c);
-			if (c.eax == eof) return read_so_far();
-			rc::wr8(c.mem, dest, static_cast<uint8_t>(c.eax));
-			c.eax = rd(c, stream + file_bufsiz);
+			const uint32_t ch = civ3::call_at(c, 0x14, civ3__filbuf, {stream});
+			if (ch == eof) return finish((total - left) / size);
+			rc::wr8(c.mem, dest, static_cast<uint8_t>(ch));
 			++dest;
-			wr(c, left_at, rd(c, left_at) - 1);
-			wr(c, bufsize_at, c.eax);
+			--left;
+			bufsize = rd(c, stream + file_bufsiz);
 		}
-	} while (rd(c, left_at));
-	return leave_ebx_esi_edi(c, rd(c, count_at));
+	} while (left);
+	return finish(count);
 }
 
 // fwrite(buffer, size, count, stream).
-CIV3_CDECL(fwrite) { return locked(c, civ3::entries::fwrite, 0x14, civ3__fwrite_lk, {8, 0xc, 0x10, 0x14}); }
+CIV3_CDECL(fwrite) { return locked(c, A(3), civ3__fwrite_lk, {A(0), A(1), A(2), A(3)}); }
 
 // Writes size * count bytes (wrapping at 32 bits; a product of 0 writes
 // nothing): into the buffer while it has room, straight to the handle in
@@ -316,151 +219,109 @@ CIV3_CDECL(fwrite) { return locked(c, civ3::entries::fwrite, 0x14, civ3__fwrite_
 // _flsbuf, which makes or flushes the buffer. Returns count, or the number
 // of whole elements written when a flush or a write fails: a short write
 // sets _IOERR and counts what the earlier steps wrote, a failed flush or
-// _flsbuf counts up to that step.
+// _flsbuf counts up to that step. The original keeps where the data still
+// to write starts in the buffer argument's slot and the buffer size in the
+// stream argument's, which later code reads.
 CIV3_CDECL(_fwrite_lk) {
-	constexpr uint32_t self = civ3::entries::_fwrite_lk;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx); // the total's slot
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	// The buffer argument's slot holds where the data still to write starts,
-	// and the stream argument's the buffer size, once each is read.
-	const uint32_t data_at = c.ebp + 8, size_at = c.ebp + 0xc, count_at = c.ebp + 0x10, bufsize_at = c.ebp + 0x14,
-	               total_at = c.ebp - 4;
+	const uint32_t size = A(1), count = A(2), stream = A(3);
+	const uint32_t data_slot = c.esp + 4, bufsize_slot = c.esp + 0x10;
+	const uint32_t total = size * count;
+	if (!total) return 0;
+	// The callees save ebp, the original's frame pointer, and ebx, esi and
+	// edi, which hold the bytes left, the stream and the total.
+	const civ3::Held ebp(c.ebp, c.esp - 4), ebx(c.ebx, total), esi(c.esi, stream), edi(c.edi, total);
 	uint32_t& left = c.ebx;
-	c.edi = rd(c, size_at) * rd(c, count_at);
-	c.eax = rd(c, data_at);
-	wr(c, total_at, c.edi);
-	wr(c, data_at, c.eax);
-	left = c.edi;
-	if (!c.edi) return leave_ebx_esi_edi(c, 0);
-
-	// The elements written in full when a step fails, of the `upto` bytes
-	// the original counts from.
-	auto written_of = [&](uint32_t upto) {
-		c.eax = upto - left;
-		const uint32_t size = rd(c, size_at);
-		c.edx = c.eax % size;
-		return leave_ebx_esi_edi(c, c.eax / size);
+	uint32_t data = A(0);
+	uint32_t bufsize = rd(c, stream + file_flag) & anybuf ? rd(c, stream + file_bufsiz) : internal_bufsiz;
+	const auto finish = [&](uint32_t r) {
+		wr(c, data_slot, data);
+		wr(c, bufsize_slot, bufsize);
+		return r;
 	};
-
-	const uint32_t stream = c.esi = rd(c, bufsize_at);
-	if (rd(c, stream + file_flag) & anybuf) {
-		c.eax = rd(c, stream + file_bufsiz);
-		wr(c, bufsize_at, c.eax);
-	} else {
-		wr(c, bufsize_at, internal_bufsiz);
-	}
+	// A failed step counts the elements written in full of all of them.
+	const auto failed = [&] { return finish((total - left) / size); };
 	do {
-		c.ecx = rd(c, stream + file_flag) & bigbuf;
-		if (c.ecx && (c.eax = rd(c, stream + file_cnt))) {
-			c.edi = left < c.eax ? left : c.eax;
-			civ3::call(c, civ3_memcpy, {rd(c, stream + file_ptr), rd(c, data_at), c.edi}, self + 0x63);
-			wr(c, stream + file_cnt, rd(c, stream + file_cnt) - c.edi);
-			wr(c, stream + file_ptr, rd(c, stream + file_ptr) + c.edi);
-			left -= c.edi;
-			wr(c, data_at, rd(c, data_at) + c.edi);
-			c.edi = rd(c, total_at);
-		} else if (left >= rd(c, bufsize_at)) {
-			if (c.ecx) {
-				c.eax = civ3::call(c, civ3__flush, {stream}, self + 0x81);
-				civ3::pop_ecx(c);
-				if (c.eax) return written_of(c.edi);
+		const bool buffered = rd(c, stream + file_flag) & bigbuf;
+		const uint32_t room = rd(c, stream + file_cnt);
+		if (buffered && room) {
+			const uint32_t n = left < room ? left : room;
+			// memcpy sees the count in edi.
+			c.edi = n;
+			civ3::call_at(c, 0x14, civ3_memcpy, {rd(c, stream + file_ptr), data, n});
+			c.edi = total;
+			wr(c, stream + file_cnt, rd(c, stream + file_cnt) - n);
+			wr(c, stream + file_ptr, rd(c, stream + file_ptr) + n);
+			left -= n;
+			data += n;
+		} else if (left >= bufsize) {
+			if (buffered && civ3::call_at(c, 0x14, civ3__flush, {stream})) return failed();
+			const uint32_t n = bufsize ? left - left % bufsize : left;
+			// _write sees the count in edi.
+			c.edi = n;
+			const uint32_t put = civ3::call_at(c, 0x14, civ3__write, {rd(c, stream + file_file), data, n});
+			c.edi = total;
+			if (put != eof) {
+				data += put;
+				left -= put;
 			}
-			const uint32_t bufsize = rd(c, bufsize_at);
-			if (bufsize) {
-				c.eax = left / bufsize;
-				c.edx = left % bufsize;
-				c.edi = left - c.edx;
-			} else {
-				c.edi = left;
-			}
-			c.eax = civ3::call(c, civ3__write, {rd(c, stream + file_file), rd(c, data_at), c.edi}, self + 0xa7);
-			if (c.eax != eof) {
-				wr(c, data_at, rd(c, data_at) + c.eax);
-				left -= c.eax;
-			}
-			if (c.eax == eof || c.eax < c.edi) {
+			if (put == eof || put < n) {
 				wr(c, stream + file_flag, rd(c, stream + file_flag) | ioerr);
-				return written_of(rd(c, total_at));
+				return failed();
 			}
-			c.edi = rd(c, total_at);
 		} else {
 			// The byte goes to _flsbuf as a signed char.
-			c.eax = static_cast<uint32_t>(static_cast<int8_t>(rc::rd8(c.mem, rd(c, data_at))));
-			c.eax = civ3::call(c, civ3__flsbuf, {c.eax, stream}, self + 0xca);
-			civ3::pop_ecx(c);
-			if (c.eax == eof) return written_of(c.edi);
-			wr(c, data_at, rd(c, data_at) + 1);
-			c.eax = rd(c, stream + file_bufsiz);
+			const auto ch = static_cast<uint32_t>(static_cast<int8_t>(rc::rd8(c.mem, data)));
+			if (civ3::call_at(c, 0x14, civ3__flsbuf, {ch, stream}) == eof) return failed();
+			++data;
 			--left;
-			wr(c, bufsize_at, static_cast<int32_t>(c.eax) > 0 ? c.eax : 1);
+			const auto b = static_cast<int32_t>(rd(c, stream + file_bufsiz));
+			bufsize = b > 0 ? static_cast<uint32_t>(b) : 1;
 		}
 	} while (left);
-	return leave_ebx_esi_edi(c, rd(c, count_at));
+	return finish(count);
 }
 
 // fseek(stream, offset, origin).
-CIV3_CDECL(fseek) { return locked(c, civ3::entries::fseek, 8, civ3__fseek_lk, {8, 0xc, 0x10}); }
+CIV3_CDECL(fseek) { return locked(c, A(0), civ3__fseek_lk, {A(0), A(1), A(2)}); }
 
 // Clears _IOEOF, makes a SEEK_CUR offset absolute with _ftell_lk (whose -1
 // it adds as well), flushes, gives a read-write stream back its choice of
 // direction and a read stream with its own buffer the small buffer size,
 // and seeks the handle. Returns 0, or -1 if _lseek failed; a stream not in
 // use or an origin other than SEEK_SET, SEEK_CUR and SEEK_END is EINVAL.
+// The absolute offset goes to the offset argument's slot.
 CIV3_CDECL(_fseek_lk) {
-	constexpr uint32_t self = civ3::entries::_fseek_lk;
-	const uint32_t offset_at = c.esp + 8, origin_at = c.esp + 0xc;
-	const uint32_t stream = A(0);
-	civ3::push(c, c.esi);
-	c.esi = stream;
-	civ3::push(c, c.edi);
-	auto finish = [&](uint32_t r) {
-		c.edi = civ3::pop(c);
-		c.esi = civ3::pop(c);
-		return r;
-	};
-	c.eax = rd(c, stream + file_flag);
-	if (c.eax & inuse) c.edi = rd(c, origin_at);
-	if (!(c.eax & inuse) || (c.edi != seek_set && c.edi != seek_cur && c.edi != seek_end)) {
-		c.eax = civ3::call(c, civ3__errno, {}, self + 0x81);
-		wr(c, c.eax, einval);
-		return finish(0xFFFFFFFFu);
+	const uint32_t stream = A(0), offset_slot = c.esp + 8;
+	uint32_t origin = A(2);
+	uint32_t flag = rd(c, stream + file_flag);
+	const bool in_use = flag & inuse;
+	// The callees save esi and edi, which hold the stream and, once the
+	// stream is in use, the origin.
+	const civ3::Held esi(c.esi, stream), edi(c.edi, in_use ? origin : c.edi);
+	if (!in_use || (origin != seek_set && origin != seek_cur && origin != seek_end)) {
+		wr(c, civ3::call_at(c, 8, civ3__errno), einval);
+		return eof;
 	}
-	c.eax &= ~ioeof;
-	wr(c, stream + file_flag, c.eax);
-	if (c.edi == seek_cur) {
-		c.eax = civ3::call(c, civ3__ftell_lk, {stream}, self + 0x2f);
-		wr(c, offset_at, rd(c, offset_at) + c.eax);
-		civ3::pop_ecx(c);
-		c.edi = seek_set;
+	wr(c, stream + file_flag, flag & ~ioeof);
+	if (origin == seek_cur) {
+		wr(c, offset_slot, rd(c, offset_slot) + civ3::call_at(c, 8, civ3__ftell_lk, {stream}));
+		c.edi = origin = seek_set;
 	}
-	civ3::call(c, civ3__flush, {stream}, self + 0x37);
-	c.eax = rd(c, stream + file_flag);
-	civ3::pop_ecx(c);
-	if (c.eax & iorw) {
-		c.eax &= ~(ioread | iowrt);
-		wr(c, stream + file_flag, c.eax);
-	} else if (c.eax & ioread && c.eax & iomybuf && !(c.eax & iosetvbuf)) {
+	civ3::call_at(c, 8, civ3__flush, {stream});
+	flag = rd(c, stream + file_flag);
+	if (flag & iorw)
+		wr(c, stream + file_flag, flag & ~(ioread | iowrt));
+	else if (flag & ioread && flag & iomybuf && !(flag & iosetvbuf))
 		wr(c, stream + file_bufsiz, small_bufsiz);
-	}
-	c.eax = civ3::call(c, civ3__lseek, {rd(c, stream + file_file), rd(c, offset_at), c.edi}, self + 0x6c);
-	c.ecx = c.eax == eof ? 0xFFFFFFFFu : 0;
-	c.eax = c.ecx;
-	return finish(c.eax);
+	return civ3::call_at(c, 8, civ3__lseek, {rd(c, stream + file_file), rd(c, offset_slot), origin}) == eof ? eof : 0;
 }
 
 // ftell(stream).
 CIV3_CDECL(ftell) {
 	const uint32_t stream = A(0);
-	civ3::push(c, c.esi);
-	c.esi = stream;
-	civ3::push(c, c.edi);
-	const uint32_t r = lock_unlock(c, civ3::entries::ftell + 0x12, civ3__ftell_lk);
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
+	civ3::call_at(c, 8, civ3__lock_file, {stream});
+	const uint32_t r = civ3::call_at(c, 0xc, civ3__ftell_lk, {stream});
+	civ3::call_at(c, 0x10, civ3__unlock_file, {stream});
 	return r;
 }
 
@@ -473,99 +334,75 @@ CIV3_CDECL(ftell) {
 // that can be the stream's), plus one for a CR held back (FCRLF), with the
 // handle sought back to where it was. Returns -1 where _lseek fails, and is
 // EINVAL for a buffered stream not in use. A negative _cnt becomes 0 first.
+// The bytes the buffer was filled with go to the stream argument's slot.
 CIV3_CDECL(_ftell_lk) {
-	constexpr uint32_t self = civ3::entries::_ftell_lk;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0xc;
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	// The stream argument's slot holds the bytes the buffer was filled with
-	// (rdcnt), once it is read.
-	const uint32_t rdcnt_at = c.ebp + 8, filepos_at = c.ebp - 4, offset_at = c.ebp - 8, fd_at = c.ebp - 0xc;
-	const uint32_t stream = c.edi = rd(c, c.ebp + 8);
-	c.ebx = 0;
-	c.esi = rd(c, stream + file_file);
+	const uint32_t stream = A(0), rdcnt_slot = c.esp + 4;
+	const uint32_t fd = rd(c, stream + file_file);
 	if (static_cast<int32_t>(rd(c, stream + file_cnt)) < 0) wr(c, stream + file_cnt, 0);
-	wr(c, fd_at, c.esi);
-	c.eax = civ3::call(c, civ3__lseek, {c.esi, 0, seek_cur}, self + 0x25);
-	wr(c, filepos_at, c.eax);
-	if (static_cast<int32_t>(c.eax) < 0) return leave_ebx_esi_edi(c, 0xFFFFFFFFu);
-	c.ecx = rd(c, stream + file_flag);
-	if (!(c.ecx & bigbuf)) return leave_ebx_esi_edi(c, c.eax - rd(c, stream + file_cnt));
+	// The callees save ebp, the original's frame pointer, and ebx, esi and
+	// edi, which hold 0, the handle and the stream at the first call.
+	const civ3::Held ebp(c.ebp, c.esp - 4), ebx(c.ebx, 0), esi(c.esi, fd), edi(c.edi, stream);
+	uint32_t filepos = civ3::call_at(c, 0x1c, civ3__lseek, {fd, 0, seek_cur});
+	if (static_cast<int32_t>(filepos) < 0) return eof;
+	const uint32_t flag = rd(c, stream + file_flag);
+	if (!(flag & bigbuf)) return filepos - rd(c, stream + file_cnt);
 
-	// The offset in the buffer, at first ptr - base.
-	c.eax = rd(c, stream + file_ptr);
-	c.edx = rd(c, stream + file_base);
-	c.ebx = c.eax - c.edx;
-	wr(c, offset_at, c.ebx);
-	if (c.ecx & (ioread | iowrt)) {
-		c.ebx = rd(c, pioinfo_slot(c.esi));
-		c.ecx = (c.esi & 31) * 9;
-		if (rc::rd8(c.mem, c.ebx + c.ecx * 4 + ioinfo_osfile) & ftext) {
-			for (c.ecx = c.edx; c.ecx < c.eax; ++c.ecx)
-				if (rc::rd8(c.mem, c.ecx) == '\n') wr(c, offset_at, rd(c, offset_at) + 1);
-		}
-	} else if (!(c.ecx & iorw)) {
-		c.eax = civ3::call(c, civ3__errno, {}, self + 0x88);
-		wr(c, c.eax, einval);
-		return leave_ebx_esi_edi(c, 0xFFFFFFFFu);
+	const auto osfile = [&] {
+		return rc::rd8(c.mem, rd(c, pioinfo_slot(fd)) + (fd & 31) * ioinfo_size + ioinfo_osfile);
+	};
+	const uint32_t ptr = rd(c, stream + file_ptr), base = rd(c, stream + file_base);
+	uint32_t offset = ptr - base;
+	if (flag & (ioread | iowrt)) {
+		if (osfile() & ftext)
+			for (uint32_t p = base; p < ptr; ++p)
+				if (rc::rd8(c.mem, p) == '\n') ++offset;
+	} else if (!(flag & iorw)) {
+		c.ebx = offset;
+		wr(c, civ3::call_at(c, 0x1c, civ3__errno), einval);
+		return eof;
 	}
-	if (!rd(c, filepos_at)) return leave_ebx_esi_edi(c, rd(c, offset_at));
+	if (!filepos) return offset;
 
-	if (rc::rd8(c.mem, stream + file_flag) & ioread) {
-		c.ecx = rd(c, stream + file_cnt);
-		if (!c.ecx) {
-			wr(c, offset_at, 0);
+	if (flag & ioread) {
+		const uint32_t buffered = rd(c, stream + file_cnt);
+		if (!buffered) {
+			offset = 0;
 		} else {
-			c.eax = c.eax - c.edx + c.ecx;
-			wr(c, rdcnt_at, c.eax);
-			c.ebx = pioinfo_slot(c.esi);
-			c.esi = (c.esi & 31) * ioinfo_size;
-			c.eax = rd(c, c.ebx);
-			if (rc::rd8(c.mem, c.esi + c.eax + ioinfo_osfile) & ftext) {
-				c.eax = civ3::call(c, civ3__lseek, {rd(c, fd_at), 0, seek_end}, self + 0xf0);
-				if (c.eax == rd(c, filepos_at)) {
-					// The bound is the buffer's end before the newlines
-					// are counted.
-					c.eax = rd(c, stream + file_base);
-					c.ecx = rd(c, rdcnt_at) + c.eax;
-					for (; c.eax < c.ecx; ++c.eax)
-						if (rc::rd8(c.mem, c.eax) == '\n') wr(c, rdcnt_at, rd(c, rdcnt_at) + 1);
-					if (rd(c, stream + file_flag) & ioctrlz) wr(c, rdcnt_at, rd(c, rdcnt_at) + 1);
+			uint32_t rdcnt = ptr - base + buffered;
+			// The seeks see the handle's block's slot in ebx and its entry's
+			// offset in esi.
+			c.ebx = pioinfo_slot(fd);
+			c.esi = (fd & 31) * ioinfo_size;
+			if (osfile() & ftext) {
+				if (civ3::call_at(c, 0x1c, civ3__lseek, {fd, 0, seek_end}) == filepos) {
+					// The bound is the buffer's end before the newlines are
+					// counted.
+					const uint32_t start = rd(c, stream + file_base), end = start + rdcnt;
+					for (uint32_t p = start; p < end; ++p)
+						if (rc::rd8(c.mem, p) == '\n') ++rdcnt;
+					if (rd(c, stream + file_flag) & ioctrlz) ++rdcnt;
 				} else {
-					civ3::call(c, civ3__lseek, {rd(c, fd_at), rd(c, filepos_at), seek_set}, self + 0x122);
-					c.eax = small_bufsiz;
-					bool small = false;
-					if (rd(c, rdcnt_at) <= small_bufsiz) {
-						c.ecx = rd(c, stream + file_flag);
-						small = c.ecx & iomybuf && !(c.ecx & iosetvbuf);
-					}
-					if (!small) c.eax = rd(c, stream + file_bufsiz);
-					wr(c, rdcnt_at, c.eax);
-					c.eax = rd(c, c.ebx);
-					if (rc::rd8(c.mem, c.esi + c.eax + ioinfo_osfile) & fcrlf) wr(c, rdcnt_at, rd(c, rdcnt_at) + 1);
+					civ3::call_at(c, 0x1c, civ3__lseek, {fd, filepos, seek_set});
+					const uint32_t f = rd(c, stream + file_flag);
+					const bool small = rdcnt <= small_bufsiz && f & iomybuf && !(f & iosetvbuf);
+					rdcnt = small ? small_bufsiz : rd(c, stream + file_bufsiz);
+					if (osfile() & fcrlf) ++rdcnt;
 				}
 			}
-			c.eax = rd(c, rdcnt_at);
-			wr(c, filepos_at, rd(c, filepos_at) - c.eax);
+			wr(c, rdcnt_slot, rdcnt);
+			filepos -= rdcnt;
 		}
 	}
-	c.eax = rd(c, offset_at);
-	c.ecx = rd(c, filepos_at);
-	return leave_ebx_esi_edi(c, c.eax + c.ecx);
+	return offset + filepos;
 }
 
 // remove(path): 0, or -1 with errno from DeleteFileA's error. A failure
 // whose last error is 0 counts as success.
 CIV3_CDECL(remove) {
-	constexpr uint32_t self = civ3::entries::remove;
-	c.eax = civ3::call_import(c, civ3::imports::DeleteFileA, {A(0)}, self + 0xa);
-	c.eax = c.eax ? 0 : civ3::call_import(c, civ3::imports::GetLastError, {}, self + 0x14);
-	if (!c.eax) return 0;
-	civ3::call(c, civ3__dosmaperr, {c.eax}, self + 0x22);
-	civ3::pop_ecx(c);
+	if (civ3::call_import(c, civ3::imports::DeleteFileA, {A(0)})) return 0;
+	const uint32_t error = civ3::call_import(c, civ3::imports::GetLastError);
+	if (!error) return 0;
+	civ3::call(c, civ3__dosmaperr, {error});
 	return 0xFFFFFFFFu;
 }
 
@@ -574,20 +411,14 @@ CIV3_CDECL(remove) {
 // -1 with errno from GetFileAttributesA's error, or EACCES and _doserrno
 // ERROR_ACCESS_DENIED. A directory passes like a file.
 CIV3_CDECL(_access) {
-	constexpr uint32_t self = civ3::entries::_access;
-	const uint32_t mode_at = c.esp + 8;
-	c.eax = civ3::call_import(c, civ3::imports::GetFileAttributesA, {A(0)}, self + 0xa);
-	if (c.eax == invalid_file_attributes) {
-		c.eax = civ3::call_import(c, civ3::imports::GetLastError, {}, self + 0x15);
-		civ3::call(c, civ3__dosmaperr, {c.eax}, self + 0x1b);
-		civ3::pop_ecx(c);
+	const uint32_t attributes = civ3::call_import(c, civ3::imports::GetFileAttributesA, {A(0)});
+	if (attributes == invalid_file_attributes) {
+		civ3::call(c, civ3__dosmaperr, {civ3::call_import(c, civ3::imports::GetLastError)});
 		return 0xFFFFFFFFu;
 	}
-	if (c.eax & file_attribute_readonly && rc::rd8(c.mem, mode_at) & access_write) {
-		c.eax = civ3::call(c, civ3__errno, {}, self + 0x30);
-		wr(c, c.eax, eacces);
-		c.eax = civ3::call(c, civ3___doserrno, {}, self + 0x3b);
-		wr(c, c.eax, error_access_denied);
+	if (attributes & file_attribute_readonly && A(1) & access_write) {
+		wr(c, civ3::call(c, civ3__errno), eacces);
+		wr(c, civ3::call(c, civ3___doserrno), error_access_denied);
 		return 0xFFFFFFFFu;
 	}
 	return 0;

@@ -1576,112 +1576,102 @@ steam = 0x006698bf
 gog = 0x0064b09f
 args = ["path", "fopen-mode"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_fsopen]
 steam = 0x0066988e
 gog = 0x0064b06e
 args = ["path", "fopen-mode", "shflag"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-23, 3], [-19, 3]] }
+level = "readable"
 
 [fclose]
 steam = 0x006696d8
 gog = 0x0064aeb8
 args = ["stream"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-10, 2]] }
+keeps.gog = { frame = [[-18, 1], [-16, 4], [-7, 3]] }
+level = "readable"
 
 [_fclose_lk]
 steam = 0x00669709
 gog = 0x0064aee9
 args = ["stream"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [fread]
 steam = 0x00669cf4
 gog = 0x0064b3e3
 args = ["io-buffer", "io-size", "io-elements", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_fread_lk]
 steam = 0x00669d23
 gog = 0x0064b412
 args = ["io-buffer", "io-size", "io-elements", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [fwrite]
 steam = 0x00669755
 gog = 0x0064af35
 args = ["io-buffer", "io-size", "io-elements", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_fwrite_lk]
 steam = 0x00669784
 gog = 0x0064af64
 args = ["io-buffer", "io-size", "io-elements", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+keeps.frame = [[16, 4]]
+level = "readable"
 
 [fseek]
 steam = 0x0066ab4b
 gog = 0x0064c47b
 args = ["stream", "file-offset", "seek-origin"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_fseek_lk]
 steam = 0x0066ab77
 gog = 0x0064c4a7
 args = ["stream", "file-offset", "seek-origin"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [ftell]
 steam = 0x0066a9c8
 gog = 0x0064c2f8
 args = ["stream"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_ftell_lk]
 steam = 0x0066a9ea
 gog = 0x0064c31a
 args = ["stream"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [remove]
 steam = 0x006698d2
 gog = 0x0064b0b2
 args = ["path"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_access]
 steam = 0x0066a565
 gog = 0x0064be95
 args = ["path", "access-mode"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # Streams' rewind, line reads and flushes, the handles' commit and length,
 # and the file system's attributes, directories, renames and searches
