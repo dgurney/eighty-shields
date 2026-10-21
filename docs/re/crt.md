@@ -142,7 +142,12 @@ the hand-written functions write the same values:
 What these functions leave below their return address and in ecx and edx,
 on the C locale's path, which the hand-written functions keep
 (`docs/ARCHITECTURE.md`, "Hand-written functions"). Pushes are listed from
-the return address down.
+the return address down. The hand-written string, character and sort
+functions keep only what later code reads of it
+(`tools/recomp/data/kept.json`): some of the registers that `memcpy`,
+`_stricmp`, `strrchr`, `_strnicmp`, `strncpy`, `strstr`, `swap` and
+`shortsort` save, in one release or both, and what `shortsort`'s last call
+of `swap` leaves.
 
 - `toupper` and `tolower` push ebx; `_toupper_lk` ebp, ecx (a local) and
   ebx; `_tolower_lk` ebp, ecx, ebx, esi and edi. None changes ecx or edx.

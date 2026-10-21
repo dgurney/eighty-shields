@@ -7,13 +7,12 @@
 // too. So this is the original's algorithm step for step, with the same
 // calls of the comparator (a guest function) in the same order.
 //
-// The game's comparators run on the stack below these functions' frames and
-// see their registers, which they may push, so the three keep the
-// originals' frames and registers (override.h, civ3::push): each works in
-// the registers the original keeps its variables in, and qsort and
-// shortsort call each other as the originals do, with their return
-// addresses. None of the three returns anything, but each leaves a value in
-// eax that a caller could see, as the originals leave it.
+// The calls are made at the originals' depths, with the values the
+// originals keep in ebx, esi and edi, which the callees save: later code
+// reads some of what swap and shortsort save (tools/recomp/data/kept.json),
+// and the game's comparators save them too. None of the three returns
+// anything, but each leaves a value in eax that a caller could see, as the
+// originals leave it.
 
 #include "civ3/override.h"
 
@@ -22,40 +21,61 @@ namespace {
 // Partitions of up to this many elements go to shortsort.
 constexpr uint32_t cutoff = 8;
 
-uint32_t rd(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
-void wr(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
+// What the original holds in ebx, esi and edi at a call.
+struct Registers {
+	uint32_t ebx, esi, edi;
+};
 
-// The comparator's result for the elements `a` and `b`, called as the
-// original does from the instruction before `ret`; `pop ecx` twice leaves
-// the slot of `b` in ecx.
-int32_t compare(rc::Cpu& c, uint32_t comp, uint32_t a, uint32_t b, uint32_t ret) {
-	const auto r = static_cast<int32_t>(civ3::call_indirect(c, comp, {a, b}, ret));
-	civ3::pop_ecx(c);
-	return r;
+// Puts `regs` in ebx, esi and edi for the duration of a call.
+class With {
+public:
+	With(rc::Cpu& c, const Registers& regs) : c_(c), saved_{c.ebx, c.esi, c.edi} {
+		c.ebx = regs.ebx;
+		c.esi = regs.esi;
+		c.edi = regs.edi;
+	}
+	~With() {
+		c_.ebx = saved_.ebx;
+		c_.esi = saved_.esi;
+		c_.edi = saved_.edi;
+	}
+	With(const With&) = delete;
+	With& operator=(const With&) = delete;
+
+private:
+	rc::Cpu& c_;
+	const Registers saved_;
+};
+
+// A call of the hand-written `fn` at `depth` below the entry esp with
+// `regs`, and the comparator's result for the elements `a` and `b`.
+uint32_t call(rc::Cpu& c, const Registers& regs, uint32_t depth, rc::HostFn fn, std::initializer_list<uint32_t> args,
+              uint32_t ret = rc::return_to_host) {
+	const With with(c, regs);
+	return civ3::call_at(c, depth, fn, args, ret);
+}
+int32_t compare(rc::Cpu& c, const Registers& regs, uint32_t depth, uint32_t comp, uint32_t a, uint32_t b) {
+	const With with(c, regs);
+	return static_cast<int32_t>(civ3::call_indirect_at(c, depth, comp, {a, b}));
 }
 
 } // namespace
 
 // Swaps `width` bytes a byte at a time, forwards, as the original does, so
-// that overlapping elements come out the same. The original pushes esi, and
-// ebx when it swaps, and leaves its pointers past the elements in eax and
-// ecx, the count less one with the first element's last byte in edx.
+// that overlapping elements come out the same. GOG's later code reads the
+// registers it saves: esi, and ebx when it swaps. It leaves its pointer
+// past the first element in eax.
 CIV3_CDECL(swap) {
 	const uint32_t a = A(0), b = A(1), width = A(2);
-	wr(c, c.esp - 4, c.esi);
-	c.eax = a;
-	c.ecx = b;
-	if (a == b) return c.eax;
-	c.edx = width - 1;
-	if (!width) return c.eax;
-	wr(c, c.esp - 8, c.ebx);
+	civ3::leave(c, -4, c.esi);
+	if (a == b || !width) return a;
+	civ3::leave(c, -8, c.ebx);
 	for (uint32_t k = 0; k < width; ++k) {
-		const uint8_t x = rc::rd8(c.mem, c.ecx), y = rc::rd8(c.mem, c.eax);
-		rc::wr8(c.mem, c.eax++, x);
-		rc::wr8(c.mem, c.ecx++, y);
-		c.edx = (c.edx & ~0xFFu) | y;
+		const uint8_t x = rc::rd8(c.mem, b + k), y = rc::rd8(c.mem, a + k);
+		rc::wr8(c.mem, a + k, x);
+		rc::wr8(c.mem, b + k, y);
 	}
-	return c.eax;
+	return a + width;
 }
 
 // Sorts the elements from `lo` to `hi` (the last one, not one past it) by
@@ -64,139 +84,104 @@ CIV3_CDECL(swap) {
 // ebx, the one it compares in esi and the end in edi, and its first pointer
 // (lo + width) in the argument slot of `hi` when there is anything to sort,
 // which the caller sees. It leaves what the last swap leaves, or `lo` if
-// there is nothing to sort.
+// there is nothing to sort. GOG's later code reads edi, which it saves, and
+// what the last call of swap leaves on the stack, its return address
+// included.
 CIV3_CDECL(shortsort) {
-	constexpr uint32_t self = civ3::entries::shortsort;
-	const uint32_t esp = c.esp, ebx = c.ebx, esi = c.esi, edi = c.edi, ebp = c.ebp;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	const uint32_t lo = rd(c, c.ebp + 8), first = c.ebp + 0xc, width = c.ebp + 0x10, comp = c.ebp + 0x14;
-	c.eax = lo;
-	civ3::push(c, c.edi);
-	c.edi = rd(c, first);
-	if (c.edi > c.eax) {
-		c.ecx = rd(c, width);
-		civ3::push(c, c.ebx);
-		c.eax += c.ecx;
-		civ3::push(c, c.esi);
-		wr(c, first, c.eax);
-		do {
-			c.ebx = rd(c, c.ebp + 8);
-			for (c.esi = rd(c, first); c.esi <= c.edi; c.esi += rd(c, width))
-				if (compare(c, rd(c, comp), c.esi, c.ebx, self + 0x27) > 0) c.ebx = c.esi;
-			civ3::call(c, civ3_swap, {c.ebx, c.edi, rd(c, width)}, self + 0x3e);
-			c.edi -= rd(c, width);
-		} while (c.edi > rd(c, c.ebp + 8));
-	}
-	c.ebx = ebx;
-	c.esi = esi;
-	c.edi = edi;
-	c.ebp = ebp;
-	c.esp = esp;
-	return c.eax;
+	const uint32_t lo = A(0), width = A(2), comp = A(3);
+	uint32_t end = A(1);
+	civ3::leave(c, -8, c.edi);
+	if (end <= lo) return lo;
+	const uint32_t first = lo + width;
+	rc::wr32(c.mem, c.esp + 8, first);
+	// Below its ebp frame and three saved registers.
+	constexpr uint32_t depth = 0x10;
+	uint32_t left;
+	do {
+		uint32_t largest = lo, p = first;
+		for (; p <= end; p += width)
+			if (compare(c, {largest, p, end}, depth, comp, p, largest) > 0) largest = p;
+		left = call(c, {largest, p, end}, depth, civ3_swap, {largest, end, width}, civ3::entries::shortsort + 0x3e);
+		end -= width;
+	} while (end > lo);
+	return left;
 }
 
-// The original keeps lo in ebx and hi in esi, its frame pointer 4 below the
-// esp of its entry, the stack pointer at -4 from it, the stack of highs at
-// -0x80 and that of lows at -0xF8, and its pointers to their tops in the
-// argument slots of `base` and `num`, which the caller sees: once the stack
-// is empty they point one entry below the stacks.
+// The original keeps lo in ebx, hi in esi and the width or the upper
+// partition's pointer in edi, the stacks of the partitions still to sort in
+// its frame, and its pointers to their tops in the argument slots of `base`
+// and `num`, which the caller sees: once the stacks are empty they point one
+// entry below them.
 CIV3_CDECL(qsort) {
-	constexpr uint32_t self = civ3::entries::qsort;
-	const uint32_t esp = c.esp, ebx = c.ebx, esi = c.esi, edi = c.edi, ebp = c.ebp;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	const uint32_t highs = c.ebp + 8, lows = c.ebp + 0xc, width = c.ebp + 0x10, comp = c.ebp + 0x14;
-	const uint32_t stkptr = c.ebp - 4, loguy = c.ebp - 8;
-	c.esp -= 0xF8;
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	c.esi = rd(c, lows);
-	civ3::push(c, c.edi);
-	if (c.esi >= 2 && rd(c, width)) {
-		wr(c, stkptr, 0);
-		c.esi = (c.esi - 1) * rd(c, width);
-		c.ebx = rd(c, highs);
-		wr(c, highs, c.ebp - 0x80);
-		c.esi += c.ebx;
-		wr(c, lows, c.ebp - 0xF8);
-		for (;;) {
-			// The partition from ebx to esi.
-			c.edi = rd(c, width);
-			c.eax = (c.esi - c.ebx) / c.edi + 1;
-			c.edx = (c.esi - c.ebx) % c.edi;
-			bool pop = true;
-			if (c.eax <= cutoff) {
-				c.eax = civ3::call(c, civ3_shortsort, {c.ebx, c.esi, c.edi, rd(c, comp)}, self + 0x5b);
-			} else {
-				// The middle element is the pivot, swapped to the front.
-				c.eax = civ3::call(c, civ3_swap, {(c.eax >> 1) * c.edi + c.ebx, c.ebx, c.edi}, self + 0x8e);
-				wr(c, loguy, c.ebx);
-				c.edi += c.esi;
+	const uint32_t base = A(0), num = A(1), width = A(2), comp = A(3);
+	uint32_t left = c.eax;
+	if (num < 2 || !width) return left;
+	// Below its ebp frame, 0xF8 bytes of locals and three saved registers;
+	// the stacks of highs and lows are at -0x80 and -0xF8 from its ebp.
+	constexpr uint32_t depth = 0x108;
+	const uint32_t ebp = c.esp - 4;
+	uint32_t lows[30], highs[30];
+	int32_t top = 0;
+	uint32_t lo = base, hi = base + (num - 1) * width;
+	for (;;) {
+		const uint32_t size = (hi - lo) / width + 1;
+		// Whether the partition from lo to hi is done, so that the next one
+		// comes off the stacks.
+		bool done = true;
+		if (size <= cutoff) {
+			left = call(c, {lo, hi, width}, depth, civ3_shortsort, {lo, hi, width, comp});
+		} else {
+			// The middle element is the pivot, swapped to the front.
+			left = call(c, {lo, hi, width}, depth, civ3_swap, {lo + (size >> 1) * width, lo, width});
+			uint32_t loguy = lo, higuy = hi + width;
+			for (;;) {
 				for (;;) {
-					do {
-						c.eax = rd(c, loguy) + rd(c, width);
-						wr(c, loguy, c.eax);
-					} while (c.eax <= c.esi && compare(c, rd(c, comp), c.eax, c.ebx, self + 0xa8) <= 0);
-					do c.edi -= rd(c, width);
-					while (c.edi > c.ebx && compare(c, rd(c, comp), c.edi, c.ebx, self + 0xba) >= 0);
-					if (c.edi < rd(c, loguy)) break;
-					c.eax = civ3::call(c, civ3_swap, {rd(c, loguy), c.edi, rd(c, width)}, self + 0xd1);
+					left = loguy += width;
+					if (loguy > hi) break;
+					left = static_cast<uint32_t>(compare(c, {lo, hi, higuy}, depth, comp, loguy, lo));
+					if (static_cast<int32_t>(left) > 0) break;
 				}
-				civ3::call(c, civ3_swap, {c.ebx, c.edi, rd(c, width)}, self + 0xdc);
-				c.eax = rd(c, loguy);
-				// The sizes of the parts as the original compares them, as
-				// signed differences.
-				c.ecx = c.edi - c.ebx - 1;
-				c.edx = c.esi - c.eax;
-				if (static_cast<int32_t>(c.ecx) >= static_cast<int32_t>(c.edx)) {
-					c.ecx = rd(c, width);
-					c.edx = c.ebx + c.ecx;
-					if (c.edx < c.edi) {
-						c.edx = rd(c, lows);
-						wr(c, lows, c.edx + 4);
-						c.edi -= c.ecx;
-						c.ecx = rd(c, highs);
-						wr(c, stkptr, rd(c, stkptr) + 1);
-						wr(c, highs, c.ecx + 4);
-						wr(c, c.edx, c.ebx);
-						wr(c, c.ecx, c.edi);
-					}
-					if (c.eax < c.esi) {
-						c.ebx = c.eax;
-						pop = false;
-					}
-				} else {
-					if (c.eax < c.esi) {
-						c.ecx = rd(c, lows);
-						wr(c, stkptr, rd(c, stkptr) + 1);
-						wr(c, lows, c.ecx + 4);
-						wr(c, c.ecx, c.eax);
-						c.eax = rd(c, highs);
-						wr(c, highs, c.eax + 4);
-						wr(c, c.eax, c.esi);
-					}
-					c.eax = rd(c, width) + c.ebx;
-					if (c.eax < c.edi) {
-						c.edi -= rd(c, width);
-						c.esi = c.edi;
-						pop = false;
-					}
+				for (;;) {
+					higuy -= width;
+					if (higuy <= lo) break;
+					left = static_cast<uint32_t>(compare(c, {lo, hi, higuy}, depth, comp, higuy, lo));
+					if (static_cast<int32_t>(left) < 0) break;
+				}
+				if (higuy < loguy) break;
+				left = call(c, {lo, hi, higuy}, depth, civ3_swap, {loguy, higuy, width});
+			}
+			call(c, {lo, hi, higuy}, depth, civ3_swap, {lo, higuy, width});
+			left = loguy;
+			// The parts' sizes as the original compares them, as signed
+			// differences: the smaller part is sorted next, the other one
+			// pushed.
+			if (static_cast<int32_t>(higuy - lo - 1) >= static_cast<int32_t>(hi - loguy)) {
+				if (lo + width < higuy) {
+					lows[top] = lo;
+					highs[top++] = higuy - width;
+				}
+				if (loguy < hi) {
+					lo = loguy;
+					done = false;
+				}
+			} else {
+				if (loguy < hi) {
+					lows[top] = loguy;
+					highs[top++] = hi;
+				}
+				left = lo + width;
+				if (left < higuy) {
+					hi = higuy - width;
+					done = false;
 				}
 			}
-			if (!pop) continue;
-			wr(c, stkptr, rd(c, stkptr) - 1);
-			wr(c, lows, rd(c, lows) - 4);
-			wr(c, highs, rd(c, highs) - 4);
-			if (static_cast<int32_t>(rd(c, stkptr)) < 0) break;
-			c.ebx = rd(c, rd(c, lows));
-			c.esi = rd(c, rd(c, highs));
 		}
+		if (!done) continue;
+		if (--top < 0) break;
+		lo = lows[top];
+		hi = highs[top];
 	}
-	c.ebx = ebx;
-	c.esi = esi;
-	c.edi = edi;
-	c.ebp = ebp;
-	c.esp = esp;
-	return c.eax;
+	rc::wr32(c.mem, c.esp + 4, ebp - 0x80 - 4);
+	rc::wr32(c.mem, c.esp + 8, ebp - 0xF8 - 4);
+	return left;
 }

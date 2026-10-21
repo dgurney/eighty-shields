@@ -855,22 +855,22 @@ level = "readable"
 steam = 0x0066a17f
 gog = 0x0064baaf
 args = ["array", "elements", "element-size", "callback:compare"]
-frame = true
-level = "faithful"
+keeps.gog = { frame = [[-270, 1]] }
+level = "readable"
 
 [shortsort]
 steam = 0x0066a2d3
 gog = 0x0064bc03
 args = ["array", "last-element", "element-size", "callback:compare"]
-frame = true
-level = "faithful"
+keeps.gog = { frame = [[-32, 4], [-20, 2], [-7, 3]] }
+level = "readable"
 
 [swap]
 steam = 0x0066a321
 gog = 0x0064bc51
 args = ["element", "element", "element-size"]
-frame = true
-level = "faithful"
+keeps.gog = { frame = [[-8, 8]] }
+level = "readable"
 
 # Helpers the compiler calls on its own (civ3/crt/helpers.cpp): the
 # iterators over arrays of objects, the stack probe and the handler of pure

@@ -426,13 +426,12 @@ what else a caller can see (`docs/re/crt.md`):
   original's order, which decides the order of equal elements. `strtok`
   keeps its position in the thread's data block, like `rand`. `strtoul`
   calls `_errno`, and `_ultoa` the recompiled `xtoa`, by name.
-- Those that call others (`qsort`, `shortsort` and `strtok`) keep the
-  original's frame and registers, which the game's comparators and the
-  functions they call see: they follow the originals' loops in the registers
-  the originals keep their variables in, and call each other with their
-  return addresses. The conversions (`convert.cpp`) are `readable`: they keep
-  only what later code reads of the originals' frames and call at the
-  originals' depths.
+- Those that call others (`qsort`, `shortsort`, `strtok` and the conversions
+  of `convert.cpp`) keep only what later code reads of the originals' frames,
+  but make their calls where the originals do, and `qsort` and `shortsort`
+  with the values the originals keep in ebx, esi and edi, which their callees
+  save: later code reads some of what `swap` and `shortsort` save, and the
+  game's comparators save them too.
 
 The C runtime's other number functions (`_itoa`, `atol` and `atoi`,
 `docs/re/crt.md`) and its other string and memory functions (`memcpy`,
