@@ -556,7 +556,7 @@ CIV3_CDECL(srand) {
         ("c.edx = string ? string : rc::rd32(c.mem, ptd + token);", "c.edx = string ? string : next;", 1),
         ("rc::wr32(c.mem, ptd + token, c.edx);", "next = c.edx;", 1))),
     ("strtoul", "saturates without setting errno", planted_crt("convert.cpp", (
-        "wr(civ3::call(c, civ3__errno, {}, self + 0x1b7), erange);", "", 1))),
+        "rc::wr32(c.mem, errno_ptr, erange);", "static_cast<void>(errno_ptr);", 1))),
     ("qsort", "compares the pivot with the element, not the element with the pivot", planted_crt("qsort.cpp", (
         "compare(c, rd(c, comp), c.eax, c.ebx, self + 0xa8) <= 0",
         "compare(c, rd(c, comp), c.ebx, c.eax, self + 0xa8) >= 0", 1))),
@@ -1215,11 +1215,10 @@ CIV3_THISCALL(map_in_bounds, 2) {
     ("_cfltcvt_init", "leaves _cropzeros out of the table", planted_crt(
         "cvt.cpp", ("\twr32(c, tab + 4, civ3::entries::_cropzeros);\n", "", 1))),
     ("_output", "keeps the 0 flag of an integer with a precision", planted_crt(
-        "output.cpp", ("wr32(c, flags, rd32(c, flags) & ~fl_leadzero);", "", 1))),
+        "output.cpp", ("flags &= ~fl_leadzero;", "", 1))),
     ("_vsnprintf", "terminates a full buffer", planted_crt(
-        "output.cpp", ("\t\tc.ecx = rd32(c, c.esp - 4);\n\t}\n\tc.eax = c.esi;",
-                       "\t\tc.ecx = rd32(c, c.esp - 4);\n\t\twr8(c, rd32(c, file + f_ptr), 0);\n\t}\n\tc.eax = c.esi;",
-                       1))),
+        "output.cpp", ("civ3::call_at(c, depth, civ3__flsbuf, {0, file});",
+                       "civ3::call_at(c, depth, civ3__flsbuf, {0, file});\n\t\twr8(c, rd32(c, file + f_ptr), 0);", 1))),
     ("I10_OUTPUT", "makes 22 digits", planted_crt(
         "ld12.cpp", ("if (s32(c.edi) > 21) c.edi = push_pop(c, 21);", "if (s32(c.edi) > 22) c.edi = push_pop(c, 22);",
                      1))),
@@ -1227,7 +1226,7 @@ CIV3_THISCALL(map_in_bounds, 2) {
                                                                  "if (rd32(c, manlen) < 26) {", 2))),
     ("_RoundMan", "rounds a tie up", planted_crt("ld12.cpp", ("\t\tif (!zero) {", "\t\tif (zero || !zero) {", 1))),
     ("_input", "reads %d's first character without skipping white space", planted_crt(
-        "input.cpp", ("if (c.esi == 'c' || c.esi == '{') {", "if (c.esi == 'c' || c.esi == '{' || c.esi == 'd') {",
+        "input.cpp", ("if (comchr == 'c' || comchr == '{') {", "if (comchr == 'c' || comchr == '{' || comchr == 'd') {",
                       1))),
     ("wctomb", "takes 0x100 for a byte", planted_crt("wchar.cpp", ("<= 0xFF", "<= 0x100", 1))),
 ]
