@@ -168,10 +168,10 @@ CIV3_REGISTERS(_ftol) {
 	const uint16_t cw = c.fpu.cw, chop = cw | x87_rc_chop;
 	const auto r = static_cast<uint64_t>(rc::fist_trunc<int64_t>(c, FST(0)));
 	rc::fpop(c);
-	civ3::leave(c, -4, c.ebp);
-	rc::wr16(c.mem, c.esp - 6, cw);
-	rc::wr16(c.mem, c.esp - 8, chop);
-	rc::wr64(c.mem, c.esp - 0x10, r);
 	c.eax = static_cast<uint32_t>(r);
 	c.edx = static_cast<uint32_t>(r >> 32);
+	civ3::leave(c, -4, c.ebp);
+	civ3::leave(c, -8, uint32_t{cw} << 16 | chop);
+	civ3::leave(c, -0xc, c.edx);
+	civ3::leave(c, -0x10, c.eax);
 }
