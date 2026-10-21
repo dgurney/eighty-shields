@@ -591,11 +591,25 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   there: the callbacks and jgl's pixel methods all of ebx, esi, edi and
   ebp, and the game functions' stubs those that the function they stand
   for, or its callees, save while they still hold its caller's values,
-  into the bytes `kept.json` lists for a hand-written function or anywhere
-  in a recompiled one's frame (`frame.Exposure`; calls through pointers,
-  such as the allocator's new handler, are not followed, nor calls of the
-  functions that end the process, after which nothing reads a frame). So a caller
-  that calls them at another depth or with other values there fails. The
+  into the bytes of its frame that `kept.json` lists, the stack audit's
+  reads of a hand-written or a recompiled function (`frame.Exposure`;
+  calls through pointers are not followed, nor calls of the functions that
+  end the process, after which nothing reads a frame). So a caller
+  that calls them at another depth or with other values there fails.
+  Two gaps are left, and are harmless where the runs go. The calls through
+  pointers that the stubbed functions reach are mostly virtual methods,
+  whose slots give no useful bound (slot 0x18 holds 124 methods),
+  and stubs that noted all four registers wherever one is reached fail
+  hand-written code that passes otherwise (16 overrides in Steam, 18 in
+  GOG). The world's methods in the flc and pcx tests, but for jgl's pixel
+  methods, note no registers, and noting all four fails GOG's pcx tests
+  on the palettes' slot 0. What the registers reach is dead stack:
+  the stack audit's poison run (`docs/re/stack.md`, "What the reads
+  change") gives every dead byte that the runs read another value, and the
+  game plays as before with only the saved game's date changed, which the
+  golden master's autosaves compare with and without the hand-written
+  functions. The new handler, the one pointer the heap's functions call,
+  is never set (`docs/re/crt.md`, "The heap"). The
   stubs that end the process note their calls too, before they stop the
   run. The log is
   memory, so both sides compare it: a callback called with other arguments,

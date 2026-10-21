@@ -2998,11 +2998,6 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     # Each frame-less function's kept bytes, and where its frame ends: above
     # the arguments its ret pops is its callers' memory, which they read, a
     # cdecl function's arguments among it (which it may use as variables).
-    # The callee-saved registers that the functions the game stubs stand for
-    # save where later code reads them (frame.Exposure).
-    exposure = frame.Exposure(prog, {va: {o + k for o, n in kept[ov.name]["frame"] for k in range(n)}
-                                     for va, ov in game.items() if not ov.recompiled and ov.name in kept},
-                              noreturn | {va for va, ov in game.items() if ov.name in ENDS})
     keeps = {va: (4 + overrides_toml.popped(prog.functions[va], noreturn), ranges)
              for va, ranges in overrides_toml.frame_keeps(game, test_only).items()}
     # A recompiled function's copy keeps what later code reads of its frame
@@ -3018,6 +3013,13 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             keeps[va] = (4 + overrides_toml.popped(fn, noreturn), read_of.get(va, ()))
         except RecompileError:
             pass
+    # The callee-saved registers that the functions the game stubs stand for
+    # save where later code reads them (frame.Exposure): in what the stack
+    # audit found read of their frames and their callees'.
+    read = {va: ranges for va, (_, ranges) in keeps.items() if va not in by_entry or by_entry[va].recompiled}
+    read |= {va: kept[ov.name]["frame"] for va, ov in game.items() if not ov.recompiled and ov.name in kept}
+    exposure = frame.Exposure(prog, {va: {o + k for o, n in ranges for k in range(n)} for va, ranges in read.items()},
+                              noreturn | {va for va, ov in game.items() if ov.name in ENDS})
     all_names = {ov.name: va for va, ov in game.items()}
     gnames = game_names(release, img)
     # The flc test's world stubs operator new and delete, whose stubs keep

@@ -348,15 +348,17 @@ class Exposure:
     """The callee-saved registers (bits of _SAVED) whose values at a
     function's entry it may save where later code reads them, as the call
     log's stubs of it note them (tests/gen_overrides.py): in the bytes of its
-    frame that `kept` lists for a hand-written function (offsets from its
-    entry esp), anywhere in the frame of a recompiled one, which the tester
-    compares whole, or in its callees', where it calls them with the value
-    still there. Calls through pointers are not followed: their code is not
-    known (the allocator's new handler, which runs only when memory runs
-    out), and the tester's callbacks note all of them where the tests reach
-    one. Nor are calls of `ends`, which end the process, after which nothing
-    reads a frame. A save at a depth the walk cannot follow counts wherever
-    it may be."""
+    frame that `kept` lists (offsets from its entry esp: the bytes the stack
+    audit found read, of hand-written and recompiled functions alike, which
+    the tester compares), anywhere in the frame of one that `kept` lacks, or
+    in its callees', where it calls them with the value still there. Calls
+    through pointers are not followed: their code is not known (the
+    allocator's new handler, which runs only when memory runs out, a
+    virtual method), and the tester's callbacks note all of them where the
+    tests reach one (tests/README.md has why the rest are harmless). Nor
+    are calls of `ends`, which end the process, after which nothing reads a
+    frame. A save at a depth the walk cannot follow counts wherever it may
+    be."""
 
     ALL = sum(_SAVED.values())
     # The registers by name, in _SAVED's order.
