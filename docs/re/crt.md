@@ -246,7 +246,8 @@ depends on this exact sequence of comparisons and swaps.
 The hand-written file, time and FLC functions call `memcpy`, `strcpy`,
 `strcat`, `_itoa` and `atol`, and keep their own frames, so these keep the
 originals' frames and the ecx and edx their paths leave (`frame = true`),
-and so do the others of issue #32.
+and so do the others of issue #32; `_itoa` and `atol` now keep only what
+later code reads of them (`keeps`).
 
 - `memcpy` and `memmove` are the same code (MSVC 6's `memcpy.asm`, built
   twice). Issue #32's table has their addresses the other way round:

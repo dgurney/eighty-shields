@@ -434,17 +434,17 @@ what else a caller can see (`docs/re/crt.md`):
   original's order, which decides the order of equal elements. `strtok`
   keeps its position in the thread's data block, like `rand`. `strtoul`
   calls `_errno`, and `_ultoa` the recompiled `xtoa`, by name.
-- Those that call others (`qsort`,
-  `shortsort`, `strtok`, `strtoxl`, `strtoul` and `_ultoa`) keep the
+- Those that call others (`qsort`, `shortsort` and `strtok`) keep the
   original's frame and registers, which the game's comparators and the
-  functions they call see: `qsort`, `shortsort`, `strtok`, `strtoxl` and
-  `_atoi64` follow the originals' loops in the registers the originals
-  keep their variables in, and call each other with their return
-  addresses.
+  functions they call see: they follow the originals' loops in the registers
+  the originals keep their variables in, and call each other with their
+  return addresses. The conversions (`convert.cpp`) are `readable`: they keep
+  only what later code reads of the originals' frames and call at the
+  originals' depths.
 
 The C runtime's other string, memory and number functions (`memcpy`,
 `memmove`, `strcpy`, `strcat`, `strncat`, `strchr`, `strstr`, `_stricmp`,
-`_isctype`, `_itoa`, `atol` and `atoi`, `docs/re/crt.md`) keep their frames
+`_isctype`, `docs/re/crt.md`) keep their frames
 and scratch registers (`frame = true`), as hand-written functions that keep
 theirs call several of them (the file, time and FLC functions). They are
 ports of the originals' loops, but for `memcpy` and `memmove`, which are the
