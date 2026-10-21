@@ -1392,8 +1392,6 @@ gog = 0x00651194
 args = ["stream"]
 level = "readable"
 
-# Keeps ecx too, which the text reader's tests read through fclose and
-# fgets, as kept.json's runs do not.
 [_unlock_file]
 steam = 0x0066f322
 gog = 0x006511e6

@@ -119,8 +119,8 @@ CIV3_CDECL(fclose) {
 		wr(c, stream + file_flag, 0);
 		return eof;
 	}
-	// The original holds EOF, then the result, in edi, which _lock saves
-	// (Steam) when it makes the stream's lock.
+	// The original holds EOF, then the result, in edi, which malloc saves
+	// when _lock makes the stream's lock.
 	const civ3::Holding edi(c, &rc::Cpu::edi, eof);
 	civ3::call_at(c, 8, civ3__lock_file, {stream});
 	const uint32_t r = c.edi = civ3::call_at(c, 0xc, civ3__fclose_lk, {stream});
