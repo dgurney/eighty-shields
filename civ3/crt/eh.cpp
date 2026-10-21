@@ -41,25 +41,23 @@ constexpr uint32_t record_flags = 0x4, record_params = 0x10, record_info = 0x14;
 // A copy of the string that `src` points to, from the heap, for the object
 // `e`: strlen, then operator new of its length plus 1, the copy's address in
 // `what`, and strcpy into it if the allocation did not fail. Both callers
-// call from below their two saved registers. strcpy keeps its frame, where
-// it saves edi, which holds `other` in the original.
+// call from below their two saved registers, which hold the object in esi
+// and `other` in edi, where the heap saves them.
 void copy_what(rc::Cpu& c, const CxxException& e, uint32_t src, uint32_t other) {
+	const civ3::Holding esi(c, &rc::Cpu::esi, e.addr), edi(c, &rc::Cpu::edi, other);
 	const uint32_t size = civ3::call_at(c, 8, civ3_strlen, {rc::rd32(c.mem, src)}) + 1;
 	// The original allocates with strlen's argument still pushed.
 	const uint32_t copy = civ3::call_at(c, 12, civ3_operator_new, {size});
 	e.what().set(copy);
-	if (copy) {
-		const uint32_t edi = c.edi;
-		c.edi = other;
-		civ3::call_at(c, 8, civ3_strcpy, {copy, rc::rd32(c.mem, src)});
-		c.edi = edi;
-	}
+	if (copy) civ3::call_at(c, 8, civ3_strcpy, {copy, rc::rd32(c.mem, src)});
 }
 
 // A scalar deleting destructor: the destructor, then operator delete if bit
-// 0 of the flags is set. Returns the object.
+// 0 of the flags is set. Returns the object, which the original holds in
+// esi, where the heap saves it.
 uint32_t scalar_delete(rc::Cpu& c, rc::HostFn destruct) {
 	const uint32_t obj = c.ecx;
+	const civ3::Holding esi(c, &rc::Cpu::esi, obj);
 	civ3::call_at(c, 4, destruct);
 	if (A(0) & 1) civ3::call_at(c, 4, civ3_operator_delete, {obj});
 	return obj;
@@ -113,11 +111,16 @@ CIV3_THISCALL(exception_what, 0) {
 
 // type_info::~type_info: frees the cached undecorated name, under the lock.
 // eax is _unlock's.
+// The original holds the object in esi, then the name, where the heap saves
+// it.
 CIV3_THISCALL(type_info_destruct, 0) {
 	const TypeInfo t(c, c.ecx);
 	t.vtable() = civ3::globals::type_info_vtable;
+	const civ3::Holding esi(c, &rc::Cpu::esi, t.addr);
 	civ3::call_at(c, 4, civ3__lock, {typeinfo_lock});
-	if (const uint32_t name = t.undecorated().get()) civ3::call_at(c, 4, civ3_free, {name});
+	const uint32_t name = t.undecorated().get();
+	c.esi = name;
+	if (name) civ3::call_at(c, 4, civ3_free, {name});
 	return civ3::call_at(c, 4, civ3__unlock, {typeinfo_lock});
 }
 
