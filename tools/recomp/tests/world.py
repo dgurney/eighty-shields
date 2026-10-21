@@ -76,7 +76,7 @@ ID_LIST = Struct("IdList", 0x18, {
     "last": (0x10, "i", 1), "capacity": (0x14, "i", 1),
 })
 CITY = Struct("City", 0x544, {
-    "io": (0x000, "I", 7), "list_vtable": (0x01C, "I", 1), "id": (0x020, "i", 1), "sprite_id": (0x0A4, "i", 1),
+    "io": (0x000, "I", 7), "item_vtable": (0x01C, "I", 1), "id": (0x020, "i", 1), "animation_id": (0x0A4, "i", 1),
     "buildings": (0x0A8, "I", 9), "citizens": (0x0DC, "I", 6), "population": (0x118, "I", 7),
     "population_size": (0x138, "i", 1), "improvements": (0x274, "I", 17), "founded": (0x2FC, "I", 28),
     "record_version": (0x370, "i", 1), "timer_count": (0x374, "i", 1), "timers": (0x37C, "I", 1),
@@ -86,8 +86,8 @@ CITY_PARTS = ("population", "buildings", "improvements", "founded", "ctpg")
 CITY_FOURCC = int.from_bytes(b"CITY", "little")
 # The CITY records of the city's own blocks before its parts (city.cpp).
 CITY_HEAD_BLOCKS = [0x88, 0x10, 0x24, 0xA4, 0x94]
-# A citizen's record, and where its index is in it.
-CITIZEN_RECORD, CITIZEN_INDEX = 0x12C, 0x138 - 0x20
+# A city's citizen's record, and where its index is in it.
+CITY_CITIZEN_RECORD, CITY_CITIZEN_INDEX = 0x12C, 0x138 - 0x20
 
 # The scenario's records of group 2 (civ3/include/civ3/game/biq/).
 BUILDING = Struct("Building", 0x110, {
@@ -251,14 +251,48 @@ UNIT_RECORD = (0x20, 0x1D8)
 # The edge units: the record's version, and the escorters' ids: none (no
 # vector), the ten free slots of a reset, some ids of units and of none, and
 # an empty vector. Few enough that the edge states reach every save format
-# (save_major) after them.
+# (save_major) after them. Random units also have vectors whose last is
+# below their first now and then, which the read takes for a huge size.
 UNIT_EDGES = [(2, "none"), (2, "free"), (2, "ids"), (2, "empty"), (1, "ids"), (0, "ids"), (-1, "ids")]
+# The unit list's slots that its places of the escorters, which the read
+# lets go, can use: the tests give it a table of 0x80 bytes.
+UNIT_LIST_SLOTS = 0x80 // 8
+# What an escorter in the unit list holds (escorter_object): its id and the
+# id of the unit it escorts.
+ESCORTER_SIZE = UNIT.offset("escortee") + 4
 # The edge records: the size of the block, the record's version in it, and
 # whether its FOURCC is another.
 UNIT_RECORD_EDGES = ([(n, 2, False) for n in (0x1D8, 0x1CE, 0x1CD, 0x74, 0x1D7, 0x1D9, 0)]
                      + [(0x1D8, 1, False), (0x1D8, 2, True)])
 # Room after a record for what the oldest formats copy without a header.
 UNIT_RECORD_ROOM = 0x200
+
+
+def escorter_objects(rng: random.Random, place, write, unit: int, ids: list[int], slots: int, last: int):
+    """Puts `unit` in the unit list whose slots are at `slots` (none if 0)
+    and whose last is `last`, and escorters at some of the ids `ids` (its
+    escorters' vector) that the list has: objects with an id and the id of
+    the unit they escort, mostly `unit`'s. An escorter's own id is its
+    slot's, or one that comes later in `ids`, which a unit's escortee's
+    change frees in the vector before the read gets there."""
+    usable = range(min(UNIT_LIST_SLOTS, last + 1 if last < 0x80000000 else 0))
+    if not slots or not usable:
+        return
+
+    def item(k: int, a: int):
+        write(slots + 8 * k, struct.pack("<iI", -1, a))
+    own = rng.choice(usable)
+    item(own, unit + UNIT.offset("item_vtable"))
+    for k in sorted({x for x in ids if x in usable and x != own}):
+        if rng.random() < 0.25:
+            continue
+        data = bytearray(rng.randbytes(ESCORTER_SIZE))
+        UNIT.set(data, "escortee", own if rng.random() < 0.8 else rng.choice((-1, k, rng.randrange(-1, 18))))
+        later = [x for x in ids[ids.index(k) + 1:] if x != k]
+        UNIT.set(data, "id", rng.choice(later) if later and rng.random() < 0.5 else k)
+        esc = place(ESCORTER_SIZE, 0)
+        write(esc, bytes(data))
+        item(k, esc + UNIT.offset("item_vtable"))
 
 
 def escorter_ids(rng: random.Random, kind: str) -> list[int]:
@@ -273,34 +307,40 @@ def escorter_ids(rng: random.Random, kind: str) -> list[int]:
 
 
 def unit_object(rng: random.Random, place, write, vtable: list[int], edge: int | None,
-                record_edges: list[int | None]) -> tuple[int, list[int]]:
+                record_edges: list[int | None], unit_list: tuple[int, int] | None = None) -> tuple[int, list[int]]:
     """A unit of random bytes placed with `place(size, align)` and
     `write(address, bytes)`, its escorters' vtable `vtable` (words), its
     escorters' ids in a vector of their own; and its records for each of
     `record_edges` (UNIT_RECORD_EDGES, or random ones), each with room after
-    it."""
+    it. With `unit_list`, the slots and last of the test's unit list, the
+    unit is in the list most of the time, with escorters of its own at ids
+    its vector has (escorter_objects)."""
     u = UNIT
     data = random_object(rng, u)
     version, ids = UNIT_EDGES[edge] if edge is not None else (
         2 if rng.random() < 0.7 else rng.choice((0, 1, 3, -1, rng.getrandbits(32))),
-        rng.choice(("none", "free", "free", "ids", "ids", "empty")))
+        rng.choice(("none", "free", "free", "ids", "ids", "empty", "backwards")))
     u.set(data, "record_version", version)
     own = UNIT_FOURCC if rng.random() < 0.8 else rng.getrandbits(32)
     u.set(data, "io", own, DATAIO.offset("fourcc") // 4)
     table = place(4 * len(vtable), 0)
     write(table, b"".join(w.to_bytes(4, "little") for w in vtable))
     u.set(data, "escorters", table)
+    elements = []
     if ids == "none":
         u.set(data, "escorters_first", 0)
     else:
         elements = escorter_ids(rng, ids)
         first = place(max(4 * len(elements), 4), 0)
         write(first, b"".join((x & 0xFFFFFFFF).to_bytes(4, "little") for x in elements) or b"\0" * 4)
+        last = first - 4 * rng.randrange(1, 3) if ids == "backwards" else first + 4 * len(elements)
         u.set(data, "escorters_first", first)
-        u.set(data, "escorters_last", first + 4 * len(elements))
+        u.set(data, "escorters_last", last)
         u.set(data, "escorters_end", first + 4 * len(elements))
     obj = place(u.size, 0)
     write(obj, bytes(data))
+    if unit_list and rng.random() < 0.8:
+        escorter_objects(rng, place, write, obj, elements, *unit_list)
     records = []
     for e in record_edges:
         size, version, other = UNIT_RECORD_EDGES[e] if e is not None else (

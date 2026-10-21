@@ -2545,7 +2545,8 @@ recompiled = true
 # which all three places that make a unit call (two inline the unit's own),
 # and the unit's, and the UNIT record's size, write and read. The unit kind
 # is a unit with its escorters' vtable of callbacks, and unit-record its
-# records.
+# records; the read's states also set the unit list, where the unit kind
+# puts the unit and escorters of its own.
 
 [unit_base_construct]
 steam = 0x005c1150
@@ -2578,10 +2579,11 @@ args = ["ecx=unit", "unit-record"]
 globals = { save_major = "enum:0x1a", save_minor = "one-of:0,1,0x10000", "unit_list+4" = "pointer-or-null:0x80", "unit_list+0x10" = "one-of:0xffffffff,0,7,15,0x10005" }
 level = "readable"
 
-# What the units' functions call, which the tester stubs: the escorters'
-# reset to ten free slots, a unit's escortee's change, an escorter's
-# addition, the animation's constructor, and the base constructor's
-# exception handler.
+# What the units' functions call: the escorters' reset to ten free slots,
+# a unit's escortee's change, which the tester copies (it lets go of the
+# escorter in its escortee's escorters, which the tester's unit list can
+# hold), an escorter's addition, the animation's constructor, and the base
+# constructor's exception handler. The others the tester stubs.
 [unit_escorters_reset]
 steam = 0x005c0c70
 gog = 0x005b2370

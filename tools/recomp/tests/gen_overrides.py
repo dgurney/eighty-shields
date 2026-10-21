@@ -240,7 +240,11 @@ order and register arguments as "<register>=<kind>":
   vtable has callbacks where the record functions call (write, read,
   record_size), with the escorters' ids in a vector of their own: none,
   ten free slots, ids of units and of none, or an empty one, with records
-  of version 2, 1 and others among the edge cases (world.UNIT_EDGES);
+  of version 2, 1 and others among the edge cases (world.UNIT_EDGES), and
+  now and then one whose last is below its first. Where the test sets the
+  unit list's slots and last (unit_list+4, unit_list+0x10), it puts the
+  unit there with escorters of its own at ids its vector has
+  (world.escorter_objects);
 - unit-record: the address of a UNIT record (`fourcc, size, bytes`) with
   room after it for what the oldest formats copy without a header: of the
   unit's FOURCC and today's size but in the edge cases of
@@ -250,11 +254,14 @@ order and register arguments as "<register>=<kind>":
 - city: a city (world.CITY, cities.py), the ecx of its record functions:
   one of random bytes whose parts and citizens share a vtable of callbacks
   for their record methods (record_write, record_read, thiscall0 for the
-  size), with citizens' lists, timers and sizes of cities.CITY_EDGES among
-  the edge cases;
+  size), the parts' blocks as the constructor sets them up, with
+  citizens' lists, timers and sizes of cities.CITY_EDGES among the edge
+  cases;
 - city-records: the address of the records a city's read reads, with room
   for its write: of the city's blocks, and for its parts and citizens
-  records their callbacks step over (a citizen's gives its index), for the
+  records their callbacks step over (the parts' copy theirs into their
+  blocks, the population's with the city's size; a citizen's gives its
+  index), for the
   format and version of cities.CITY_RECORD_EDGES (every version, formats
   before 0x14.0 and 0x18.4, the citizens in each order the list's insertion
   handles, a failure at each record), whose globals it sets (save_major,
@@ -360,7 +367,7 @@ the game functions of STUBS (the C runtime's allocator, the functions that
 end the process, _msize, the heap's set-up, WinMain, sprintf, the tiles'
 effects' removal, the queries of who holds a tile, which search the
 game's lists, what the units'
-functions call on other objects, a city's sprite's set-up and the deferred
+functions call on other objects, a city's animation's set-up and the deferred
 deletion of a listed object, a terrain's default landmark, the game's
 error message, the C runtime's iterators over arrays of objects, the
 scenario's resize functions of LEAD and UNIT, the popup's parameters of an
@@ -1169,13 +1176,18 @@ CALLBACKS = {
     # The record methods of a city's parts and citizens (cities.py): a write
     # that writes nothing and returns up to 0x3c bytes, 0 now and then; a
     # read that steps over the record at its argument, returning its size
-    # with the header (0 for a size of -8); and a citizen's, which also takes
-    # the citizen's index from the record.
+    # with the header (0 for a size of -8), and copies its bytes to the
+    # part's block, as many as both have (DataIO's size and block_begin);
+    # and a citizen's, which takes the citizen's index from the record.
     "record_write": Guest(1, RESULT + ("and eax, 0x3c", "ret 4"), game=True, saves=SAVED, this=True),
-    "record_read": Guest(1, ("mov eax, dword ptr [esp+4]", "mov eax, dword ptr [eax+4]", "add eax, 8", "ret 4"),
+    "record_read": Guest(1, ("push esi", "push edi", "mov esi, dword ptr [esp+12]", "mov eax, dword ptr [esi+4]",
+                             "test eax, eax", "js 5f", "mov edx, dword ptr [ecx+12]", "cmp edx, eax", "jbe 6f",
+                             "mov edx, eax", "6:", "mov edi, dword ptr [ecx+0x14]", "add esi, 8", "mov ecx, edx",
+                             "rep movsb", "5:", "add eax, 8", "pop edi", "pop esi", "ret 4"),
                          game=True, saves=SAVED, this=True),
-    "citizen_read": Guest(1, ("mov eax, dword ptr [esp+4]", f"mov edx, dword ptr [eax+{8 + objects.CITIZEN_INDEX:#x}]",
-                              f"mov dword ptr [ecx+{0x20 + objects.CITIZEN_INDEX:#x}], edx",
+    "citizen_read": Guest(1, ("mov eax, dword ptr [esp+4]",
+                              f"mov edx, dword ptr [eax+{8 + objects.CITY_CITIZEN_INDEX:#x}]",
+                              f"mov dword ptr [ecx+{0x20 + objects.CITY_CITIZEN_INDEX:#x}], edx",
                               "mov eax, dword ptr [eax+4]", "add eax, 8", "ret 4"), game=True, saves=SAVED, this=True),
 }
 
@@ -1264,18 +1276,18 @@ GAME_STUBS = {
     # its callers compare with, or with bit 8 of the queue's any.
     "count_units_at": Guest(6, RESULT + ("test eax, 0x100", "jnz 5f", "and eax, 3", "5:", "ret"), game=True),
     # What the units' functions call (civ3/game/unit.cpp): the escorters'
-    # reset and the animation's constructor, which allocate, and a unit's
-    # escortee's change and an escorter's addition, which work on other
-    # units. The call log has their objects and arguments.
+    # reset and the animation's constructor, which allocate, and an
+    # escorter's addition, which works on other units and the map. The call
+    # log has their objects and arguments. (A unit's escortee's change is
+    # copied: it works on the unit list, which the tests have.)
     "unit_escorters_reset": Guest(0, RESULT + ("ret",), this=True, game=True),
     "animation_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
-    "unit_set_escortee": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "unit_add_escorter": Guest(1, RESULT + ("ret 4",), this=True, game=True),
-    # A city's sprite's set-up after a read (civ3/game/city.cpp), which
+    # A city's animation's set-up after a read (civ3/game/city.cpp), which
     # works on the game's animations and draws a random number, and the
     # deferred deletion of an object a list held, which works on a list of
     # the game's: the call log has them with their arguments.
-    "city_sprite_setup": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    "city_animation_setup": Guest(3, RESULT + ("ret 12",), this=True, game=True),
     "deferred_delete": Guest(0, RESULT + ("ret",), this=True, game=True),
     # The game's error message (the TERR section's reader's, for a count of
     # terrains it does not take), a dialog box: the call log has its text's
@@ -1327,8 +1339,8 @@ STUBS = {
               0x0057a150: "city_owner_at", 0x0057a180: "building_owner_at", 0x00579cc0: "combat_occupier_at",
               0x00579ff0: "occupier_at", 0x005b4350: "count_units_at",
               0x005c0c70: "unit_escorters_reset", 0x00402720: "animation_construct",
-              0x005c1840: "unit_set_escortee", 0x005c15f0: "unit_add_escorter",
-              0x004c8090: "city_sprite_setup", 0x005bec70: "deferred_delete",
+              0x005c15f0: "unit_add_escorter",
+              0x004c8090: "city_animation_setup", 0x005bec70: "deferred_delete",
               0x005dcab0: "error_message", 0x005f8680: "terrain_default_landmark",
               0x00668ccf: "eh_vector_constructor_iterator", 0x00668a63: "eh_vector_destructor_iterator",
               0x005a9b10: "scenario_resize_leaders", 0x005aa190: "scenario_resize_units",
@@ -1343,8 +1355,8 @@ STUBS = {
             0x0056d770: "city_owner_at", 0x0056d7a0: "building_owner_at", 0x0056d340: "combat_occupier_at",
             0x0056d630: "occupier_at", 0x005a6060: "count_units_at",
             0x005b2370: "unit_escorters_reset", 0x00402270: "animation_construct",
-            0x005b2f10: "unit_set_escortee", 0x005b2cd0: "unit_add_escorter",
-            0x004c0ac0: "city_sprite_setup", 0x005b0380: "deferred_delete",
+            0x005b2cd0: "unit_add_escorter",
+            0x004c0ac0: "city_animation_setup", 0x005b0380: "deferred_delete",
             0x005cdac0: "error_message", 0x005e8e30: "terrain_default_landmark",
             0x0064a4af: "eh_vector_constructor_iterator", 0x0064a257: "eh_vector_destructor_iterator",
             0x0059bee0: "scenario_resize_leaders", 0x0059c4d0: "scenario_resize_units",
@@ -2414,7 +2426,11 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             if k.base != "unit":
                 continue
             records = [j2 for j2, (_, k2) in enumerate(args) if k2.base == "unit-record"]
-            vals[j], record = unit_object(rng, lay, st, k, guests, picks[j], [picks[j2] for j2 in records])
+            # The unit list's slots and last where the test sets them.
+            listed = {dest - places["unit_list"]: vals[j2] for j2, (dest, _) in enumerate(args)
+                      if places and isinstance(dest, int) and dest - places.get("unit_list", 0) in (4, 0x10)}
+            vals[j], record = unit_object(rng, lay, st, k, guests, picks[j], [picks[j2] for j2 in records],
+                                          (listed[4], listed[0x10]) if len(listed) == 2 else None)
             for j2, a in zip(records, record):
                 vals[j2] = a
         for j, (_, k) in enumerate(args):
@@ -3172,10 +3188,12 @@ def one_of(rng: random.Random, k: Kind, edge: int | None) -> int:
 
 
 def unit_object(rng: random.Random, lay: Layout, st, k: Kind, guests: dict[str, Snippet], edge: int | None,
-                record_edges: list[int | None]) -> tuple[int, list[int]]:
+                record_edges: list[int | None], unit_list: tuple[int, int] | None) -> tuple[int, list[int]]:
     """A unit (world.unit_object) with the callbacks of `k` in its
-    escorters' vtable, and its records."""
-    return objects.unit_object(rng, lay.place, st.write, vtable_words(rng, k, guests), edge, record_edges)
+    escorters' vtable, its records, and escorters in the unit list whose
+    slots and last are `unit_list`."""
+    return objects.unit_object(rng, lay.place, st.write, vtable_words(rng, k, guests), edge, record_edges,
+                               unit_list)
 
 
 def result(rng: random.Random) -> int:

@@ -18,8 +18,10 @@ with something in each part: each format, the arrays' flag, the block's
 record shorter, longer, empty or of another FOURCC, each record version,
 each of the three records failing, empty lists, negative counts and counts
 below the nodes there are, no counts, the game's counts, landmasses, the
-ring empty, wrapping and starting below 0, and the scenario versions about
-3.0 that decide the unit types' count of the oldest saves."""
+ring empty, wrapping and starting below 0 with items and without (the read
+keeps the start of an empty ring, and stores below the items), and the
+scenario versions about 3.0 that decide the unit types' count of the oldest
+saves."""
 
 from __future__ import annotations
 
@@ -53,7 +55,7 @@ EDGES = ([{"format": f} for f in range(1, len(FORMATS))] + [{"flag": 0}, {"flag"
          + [{"version": v} for v in (0, 1, 2, 3, 5, -1)] + [{"fails": k} for k in range(3)]
          + [{"lists": m} for m in ("empty", "negative", "fewer")]
          + [{"counts": m} for m in ("zero", "game", "bases")] + [{"landmasses": n} for n in (0, 1, 4)]
-         + [{"ring": m} for m in ("empty", "wraps", "below")]
+         + [{"ring": m} for m in ("empty", "wraps", "below", "below-empty")]
          + [{"format": 1, "biq": b} for b in range(1, len(BIQ_VERSIONS))])
 M32 = 0xFFFFFFFF
 
@@ -69,7 +71,7 @@ def choices(rng: random.Random, edge: int | None) -> dict:
             "fails": rng.randrange(3) if rng.random() < 0.15 else None,
             "lists": rng.choice(("some", "some", "empty", "negative", "fewer")),
             "counts": rng.choice(("small", "small", "small", "zero", "game", "bases")),
-            "landmasses": rng.choice((0, 1, 2, 3, 4)), "ring": rng.choice(("some", "empty", "wraps", "below")),
+            "landmasses": rng.choice((0, 1, 2, 3, 4)), "ring": rng.choice(("some", "empty", "wraps", "below", "below-empty")),
             "biq": rng.randrange(len(BIQ_VERSIONS))}
 
 
@@ -155,8 +157,9 @@ def make(rng: random.Random, lay, st, guests: dict, edge: int | None, buffer: bo
     for i, at in enumerate(world.PLAYER_RECORDS):
         struct.pack_into("<Ii", data, at, record_vt, 0)
         struct.pack_into("<i", data, at + 0xC, -8 if ch["fails"] == i else rng.choice((0x10, 0x20, 0x10, 0)))
-    start = {"below": -rng.randrange(1, 256), "wraps": rng.randrange(200, 256)}.get(ch["ring"], rng.randrange(256))
-    ring = {"empty": 0, "wraps": rng.randrange(60, 300)}.get(ch["ring"], rng.randrange(1, 6))
+    start = -rng.randrange(1, 256) if ch["ring"].startswith("below") else \
+        {"wraps": rng.randrange(200, 256)}.get(ch["ring"], rng.randrange(256))
+    ring = {"empty": 0, "below-empty": 0, "wraps": rng.randrange(60, 300)}.get(ch["ring"], rng.randrange(1, 6))
     P.set(data, "ring_start", start)
     P.set(data, "ring_count", ring)
     st.write(player, bytes(data))

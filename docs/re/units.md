@@ -290,8 +290,15 @@ depths with the registers the originals hold. The escorters' reset and
 records, the animation's constructor, `set_escortee` and `add_escorter`
 stay recompiled: they are other objects' code (the vector's insert, the
 animation's, the map's distances), which the views of those objects will
-bring. In the `overrides` suite they are stubs whose calls the call log
-keeps, and the escorters' records are callbacks in their vtable.
+bring. In the `overrides` suite the reset, the animation's constructor and
+`add_escorter` are stubs whose calls the call log keeps, and the escorters'
+records are callbacks in their vtable. `set_escortee` runs as the game's
+code: the read's tests put the unit in the unit list with escorters of its
+own (`tools/recomp/tests/world.py`, `escorter_objects`), whose change frees
+an id in the unit's escorters that the read's loop may find later. A unit
+whose escorters' `last` is below their `first` makes the read take a huge
+size (`sar`, compared unsigned) and read past the vector until it faults,
+as the game's would: the tester only sees both sides trap.
 
 ## Open questions
 

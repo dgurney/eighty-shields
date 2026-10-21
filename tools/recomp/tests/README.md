@@ -451,9 +451,11 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   record their read reads, made for each save format and with each part
   failing, short or empty in an edge state, units with their escorters'
   ids and UNIT records of every save format's size, of version 2, 1 and
-  others, cities whose parts and citizens have callbacks for their record
-  methods, and their records of every version and format, the citizens in
-  each order and a failure at each record (`cities.py`), the scenario's
+  others, in the unit list with escorters of their own there, cities whose
+  parts and citizens have callbacks for their record methods (the parts'
+  read copies the record into the part), and their records of every
+  version and format, the citizens in each order and a failure at each
+  record (`cities.py`), the scenario's
   records and objects (`biq.py`, `rules.py`, `sections.py`) in files that
   streams read, whole, cut
   short at each field or past the file's end, of each count, and its arrays
@@ -515,8 +517,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   list of the game's, the queries of who holds a tile and how many units
   are on it, which search the game's lists and answer from the queue (-1 or
   a small player index, small counts), the units'
-  escorters' reset, a unit's animation's constructor, `set_escortee` and
-  `add_escorter`, which work on other objects, a city's sprite's set-up,
+  escorters' reset, the animation's constructor (units' and cities') and
+  `add_escorter`, which work on other objects, a city's animation's set-up,
   which works on the game's animations, the deferred deletion of an object
   a list held, which works on a list of the game's, a terrain's default
   landmark, whose switch reads a table in the game's code, the game's error

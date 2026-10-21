@@ -1,7 +1,9 @@
 """The overrides suite's cities (gen_overrides.py's city and city-records
 kinds): a city (world.CITY) whose parts and citizens have the same vtable of
 callbacks for their record methods, and the records its read reads, which
-the callbacks of the parts step over by their size and the citizens' read
+the callbacks of the parts step over by their size and copy into the
+parts' blocks (the population's size, which the citizens are read by, and
+the improvements' bits, which the read copies), and the citizens' read
 takes the index from.
 
 The read's course depends on the saved game's format and the record's
@@ -49,6 +51,10 @@ CITY_RECORD_EDGES = ([(0x18, 0x0A, v, "each", None, 83) for v in (4, 3, 2, 1, 0,
 RECORDS_ROOM = 0x1000
 # The parts' records, as their callbacks step over them: their bytes.
 PART_SIZES = {"population": 8, "buildings": 4 + 12 * 3, "improvements": 0x28, "founded": 0x54, "ctpg": 0x1C}
+# The parts' blocks as the constructor sets them up, which the read callback
+# copies a record into: the first field's offset in the part and the bytes.
+PART_BLOCKS = {"population": (0x1C, 8), "buildings": (0x20, 4), "improvements": (0x1C, 0x28), "founded": (0x1C, 0x54),
+               "ctpg": (0x20, 0x10)}
 
 
 def w32(st, a: int, v: int):
@@ -62,28 +68,33 @@ def city_object(rng: random.Random, lay, st, vtable: int, edge: int | None, reco
     its records, with the globals they are read with."""
     c = world.CITY
     data = world.random_object(rng, c)
+    obj = lay.place(c.size, 0)
     fourcc = world.CITY_FOURCC if rng.random() < 0.9 else rng.getrandbits(32)
     c.set(data, "io", fourcc, world.DATAIO.offset("fourcc") // 4)
     for part in world.CITY_PARTS:
         c.set(data, part, vtable)
+        first, n = PART_BLOCKS[part]
+        for f, v in (("size", n), ("block_begin", obj + c.offset(part) + first),
+                     ("block_end", obj + c.offset(part) + first + n - 4)):
+            c.set(data, part, v, world.DATAIO.offset(f) // 4)
     if edge is not None:
         slots, last, timers, size = CITY_EDGES[edge]
     else:
         n = rng.randrange(13)
         slots = None if rng.random() < 0.15 else [rng.choice((1, 1, 0, "base")) for _ in range(n)]
-        last = rng.randrange(-1, len(slots)) if slots else rng.choice((-1, 2))
+        last = rng.randrange(-1, len(slots)) if slots is not None else rng.choice((-1, 2))
         timers = None if rng.random() < 0.15 else rng.choice((0, 1, 83, rng.randrange(100)))
         size = rng.choice((-1, 0, 1, 2, rng.randrange(10)))
     capacity = len(slots) if slots is not None else rng.randrange(9)
     if slots is not None:
         table = bytearray()
         for item in slots:
-            obj = 0
+            citizen = 0
             if item == 1:
-                obj = lay.place(0x20, 0)
-                st.write(obj, vtable.to_bytes(4, "little") + rng.randbytes(0x1C))
+                citizen = lay.place(0x20, 0)
+                st.write(citizen, vtable.to_bytes(4, "little") + rng.randbytes(0x1C))
             table += struct.pack("<iI", -1 if rng.random() < 0.7 else rng.randrange(-1, 8),
-                                 obj + 0x1C if item == 1 else 0x1C if item == "base" else 0)
+                                 citizen + 0x1C if item == 1 else 0x1C if item == "base" else 0)
         at = lay.place(max(len(table), 4), 0)
         st.write(at, bytes(table) or rng.randbytes(4))
     else:
@@ -99,9 +110,9 @@ def city_object(rng: random.Random, lay, st, vtable: int, edge: int | None, reco
         c.set(data, "timers", first)
         c.set(data, "timers_last", first + 4 * timers)
         c.set(data, "timers_end", first + 4 * timers + 4 * rng.randrange(4))
-    c.set(data, "population_size", size)
-    c.set(data, "sprite_id", 0 if rng.random() < 0.6 else rng.getrandbits(32))
-    obj = lay.place(c.size, 0)
+    # The size before the read, which the read's POPD replaces.
+    c.set(data, "population_size", size if rng.random() < 0.2 else rng.choice((-1, 0, 1, size + 1, rng.randrange(10))))
+    c.set(data, "animation_id", 0 if rng.random() < 0.6 else rng.getrandbits(32))
     st.write(obj, bytes(data))
     records = []
     for e in record_edges:
@@ -140,21 +151,22 @@ def city_records(rng: random.Random, edge: int | None, size: int, timers: int, p
         out.extend(struct.pack("<II", fourcc & M32, n & M32))
         out.extend(body if body is not None else rng.randbytes(max(n, 0)))
 
-    def part(name: str, n: int):
+    def part(name: str, n: int, body: bytes | None = None):
         # A callback steps over a record by its size, and fails on -8.
-        record(rng.getrandbits(32), -8 if fail == ("part", name) else n)
+        failed = fail == ("part", name)
+        record(rng.getrandbits(32), -8 if failed else n, b"" if failed else body)
 
     for k, n in enumerate(world.CITY_HEAD_BLOCKS):
         if edge is None and rng.random() < 0.05:
             n += rng.choice((-1, 1, 4))
         record(world.CITY_FOURCC, n, failed=("block", k))
-    part("population", PART_SIZES["population"])
+    part("population", PART_SIZES["population"], rng.randbytes(4) + struct.pack("<i", size))
     indices = {"each": lambda i: i, "reversed": lambda i: size - 1 - i, "occupied": lambda i: i // 2,
                "far": lambda i: 3 * i + 7, "free": lambda i: [5, 2, 9, 0, 3, 12, 1, 7, 4][i % 9]}[order]
     for i in range(max(size, 0)):
-        body = bytearray(rng.randbytes(world.CITIZEN_RECORD))
-        struct.pack_into("<i", body, world.CITIZEN_INDEX, indices(i))
-        n = -8 if fail == ("part", "citizen") and i == size - 1 else world.CITIZEN_RECORD
+        body = bytearray(rng.randbytes(world.CITY_CITIZEN_RECORD))
+        struct.pack_into("<i", body, world.CITY_CITIZEN_INDEX, indices(i))
+        n = -8 if fail == ("part", "citizen") and i == size - 1 else world.CITY_CITIZEN_RECORD
         record(rng.getrandbits(32), n, bytes(body) if n > 0 else b"")
     for name in ("buildings", "improvements"):
         part(name, PART_SIZES[name])

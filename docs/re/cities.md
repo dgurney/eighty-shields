@@ -310,8 +310,11 @@ as the original does.
 The `overrides` suite's tests make cities whose parts and citizens have
 callbacks for their record methods (`tools/recomp/tests/cities.py`), and the
 records the read reads, for every version and format, the citizens in each
-order the list's insertion handles, and a failure at each record. The
-animation's constructor and set-up and the deferred deletion are stubbed.
+order the list's insertion handles, and a failure at each record. The parts'
+read copies its record into the part's block, so that the population's size
+that the read goes by and the improvements' bits that it copies are the
+record's. The animation's constructor and set-up and the deferred deletion
+are stubbed.
 
 ## Open questions
 
