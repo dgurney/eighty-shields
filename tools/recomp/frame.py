@@ -359,6 +359,8 @@ class Exposure:
     it may be."""
 
     ALL = sum(_SAVED.values())
+    # The registers by name, in _SAVED's order.
+    NAMES = ("ebx", "esi", "edi", "ebp")
 
     def __init__(self, prog: Program, kept: dict[int, set[int]], ends: set[int]):
         self.prog = prog
@@ -421,7 +423,7 @@ class Exposure:
     @staticmethod
     def names(registers: int) -> tuple[str, ...]:
         """The registers of a mask of _SAVED's bits, in its order."""
-        return tuple(name for name, bit in zip(("ebx", "esi", "edi", "ebp"), _SAVED.values()) if registers & bit)
+        return tuple(name for name, bit in zip(Exposure.NAMES, _SAVED.values()) if registers & bit)
 
     def of(self, va: int) -> int:
         """The registers of `va`, computed with those of everything it calls,

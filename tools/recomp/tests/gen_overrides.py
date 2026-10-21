@@ -686,7 +686,10 @@ THREAD_STATES = 3 * THREAD_EDGES
 
 # The callee-saved registers, which game code may save in its frame
 # (Guest.saves).
-SAVED = ("ebx", "esi", "edi", "ebp")
+SAVED = frame.Exposure.NAMES
+# The functions that end the process besides those overrides.toml calls
+# noreturn, whose tests' stubs return: nothing reads a frame after them.
+ENDS = ("_amsg_exit", "fast_error_exit")
 
 
 @dataclass(frozen=True)
@@ -2935,7 +2938,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     # save where later code reads them (frame.Exposure).
     exposure = frame.Exposure(prog, {va: {o + k for o, n in kept[ov.name]["frame"] for k in range(n)}
                                      for va, ov in game.items() if not ov.recompiled and ov.name in kept},
-                              noreturn)
+                              noreturn | {va for va, ov in game.items() if ov.name in ENDS})
     keeps = {va: (4 + overrides_toml.popped(prog.functions[va], noreturn), ranges)
              for va, ranges in overrides_toml.frame_keeps(game, test_only).items()}
     by_name = {ov.name: va for va, ov in game.items() if not ov.recompiled}

@@ -299,15 +299,15 @@ def stubs(release: str) -> dict:
     for its tail jump through the jgl surface's vtable, which the tester
     cannot copy, here a call."""
     from .gen_overrides import Guest
-    out = {"table_construct": Guest(0, ("mov eax, ecx", "ret"), this=True),
-           "table_destruct": Guest(0, ("ret",), this=True),
-           "surface_reset_links": Guest(0, ("ret",), this=True),
-           "surface_reset_dropdowns": Guest(0, ("ret",), this=True)}
+    out = {"table_construct": Guest(0, ("mov eax, ecx", "ret"), this=True, game=True),
+           "table_destruct": Guest(0, ("ret",), this=True, game=True),
+           "surface_reset_links": Guest(0, ("ret",), this=True, game=True),
+           "surface_reset_dropdowns": Guest(0, ("ret",), this=True, game=True)}
     if release == "steam":
-        out["palette_destruct"] = Guest(0, ("ret",), this=True)
+        out["palette_destruct"] = Guest(0, ("ret",), this=True, game=True)
         out["surface_lock16"] = Guest(0, ("mov ecx, dword ptr [ecx+4]", "test ecx, ecx", "jne 1f", "xor eax, eax",
                                           "ret", "1:", "mov eax, dword ptr [ecx]", "call dword ptr [eax+0x20]",
-                                          "ret"), this=True)
+                                          "ret"), this=True, game=True)
     shared = flc.stubs(release)
     return out | {n: shared[n] for n in ("palette_construct", "palette_destruct", "palette_delete", "operator_new",
                                          "operator_delete", "mapped_file_construct") if n in shared}
