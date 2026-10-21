@@ -1476,7 +1476,10 @@ other EILSEQ (-1), and `mbtowc` makes a byte its wide character, 0 for a
 null one. Both take the locale's read lock around their `_lk` function:
 `InterlockedIncrement` of `__unguarded_readlc_active`, and while
 `__setlc_active` is set (never: `setlocale` is not linked), the locale lock
-(`_lock(0x13)`) instead; the hand-written functions keep both paths.
+(`_lock(0x13)`) instead; the hand-written functions keep both paths. Later
+code reads nothing of their frames, but they make their calls where the
+originals do, below their frames, and with the frame pointer that `_unlock`
+saves where later code reads it.
 
 ### Frames and registers
 

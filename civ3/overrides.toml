@@ -2725,31 +2725,27 @@ gog = 0x0065474e
 args = ["pointer-or-null", "wide-char"]
 globals = { __setlc_active = "enum:2" }
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_wctomb_lk]
 steam = 0x00672855
 gog = 0x006547a7
 args = ["pointer-or-null", "wide-char"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [mbtowc]
 steam = 0x00672dcb
 gog = 0x00654d1b
 args = ["pointer-or-null", "string-or-null", "enum:3"]
 globals = { __setlc_active = "enum:2" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_mbtowc_lk]
 steam = 0x00672e28
 gog = 0x00654d78
 args = ["pointer-or-null", "string-or-null", "enum:3"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [sscanf]
 steam = 0x006695fc
