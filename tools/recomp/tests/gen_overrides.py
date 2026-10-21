@@ -260,6 +260,15 @@ order and register arguments as "<register>=<kind>":
   handles, a failure at each record), whose globals it sets (save_major,
   save_minor, the scenario's building count, the citizens' list's first
   capacity). It needs one city, whose edge cases it combines with;
+- the scenario's records of group 2 (biq.py): biq-count, an array's or a
+  list's count around what the allocator holds; biq-government and
+  biq-civilization, records whose lists are null, their own or borrowed,
+  and biq-civilization-source, one with getters (the callback `getter`
+  answers with the object); biq-scenario:<tag>, the scenario's fields that
+  the section's code uses, with an old array and versions around 2.08 and
+  11.18; biq-stream:<tag> and biq-stream:<tag>-section, a stream of the
+  stdio world over a file of a record, or of the section, cut short,
+  longer or past the file's end, of each format;
 - the C runtime's file functions' (files.py): fh, fh-in-table, stream,
   stream-or-null, stream-index, path, fopen-mode, find-spec, find-handle
   and filetime from the state's stdio world (world_value), which any of
@@ -326,12 +335,15 @@ there), the numeric arguments go through every combination of edge values
 (up to 128 of them, or all of one enum), and callbacks return each of
 RESULT_EDGES first.
 
-The original and its callees are copies of the game's code, except for
+The original and its callees are copies of the game's code, and where a
+copy pushes the address of a hand-written function (an array iterator's
+constructor), the address of that function's copy, which the lifted side
+also reaches by its game entry, as hand-written code calls it; except for
 what needs the rest of the process: the Win32 functions they import, and
 the game functions of STUBS (the C runtime's allocator, the functions that
 end the process, _msize, the heap's set-up, WinMain, sprintf, the tiles'
 effects' removal, the queries of who holds a tile, which search the
-game's lists, the C++ runtime's vector constructor, what the units'
+game's lists, what the units'
 functions call on other objects, a city's sprite's set-up and the deferred
 deletion of a listed object), are stubs that both
 sides run (hand-written code calls the stub of a function it names). A function of STUBS that is hand-written
@@ -389,7 +401,7 @@ from .. import frame
 from .. import overrides as overrides_toml
 from .. import registers
 from . import templates as T
-from . import cities, dcl, files, flc, formats, heap, pcx, players
+from . import biq, cities, dcl, files, flc, formats, heap, pcx, players
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -737,8 +749,10 @@ UNIT_KINDS = {"unit": len(objects.UNIT_EDGES), "unit-record": len(objects.UNIT_R
 CITY_GUESTS = (("record_write", 0x08), ("record_read", 0x0C), ("thiscall0", 0x10))
 CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RECORD_EDGES)}
 # Kinds whose edge states combine: a map, an arena, a DataIO object, a tile,
-# a player, a unit or a city with what is around it.
-COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS
+# a player, a unit, a city or a scenario's record (biq.py) with what is around
+# it.
+COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
+    biq.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1110,6 +1124,9 @@ CALLBACKS = {
     "record0": Guest(0, ("mov eax, dword ptr [ecx+12]", "add eax, 8", "ret"), game=True, saves=SAVED, this=True),
     "record1": Guest(1, ("mov eax, dword ptr [ecx+12]", "add eax, 8", "ret 4"), game=True, saves=SAVED,
                      this=True),
+    # A getter of an object's field, which answers with the object itself
+    # (a civilization's texts, biq.py).
+    "getter": Guest(0, ("mov eax, ecx", "ret"), game=True, saves=SAVED, this=True),
     "compare": Guest(2, ("mov eax, dword ptr [esp+4]", "mov edx, dword ptr [esp+8]", "movzx eax, byte ptr [eax]",
                          "movzx edx, byte ptr [edx]", "sub eax, edx", "ret"), game=True, saves=SAVED),
     # The record methods of a city's parts and citizens (cities.py): a write
@@ -1200,16 +1217,6 @@ GAME_STUBS = {
     # The units on a tile, of a player and kinds: 0 to 3, around the counts
     # its callers compare with, or with bit 8 of the queue's any.
     "count_units_at": Guest(6, RESULT + ("test eax, 0x100", "jnz 5f", "and eax, 3", "5:", "ret"), game=True),
-    # The C++ runtime's vector constructor, which the players' constructor
-    # gives the game's list constructor (an immediate, which the copies do
-    # not relocate): it empties each element of the lists' fields as the
-    # list constructor does, and the call log has its arguments.
-    "eh_vector_constructor_iterator": Guest(5, ("push edi", "push esi", "mov edi, dword ptr [esp+12]",
-                                                "mov esi, dword ptr [esp+20]", "test esi, esi", "jle 3f", "2:",
-                                                "mov dword ptr [edi+4], 0", "mov dword ptr [edi+8], 0",
-                                                "mov dword ptr [edi+12], 0", "add edi, dword ptr [esp+16]",
-                                                "dec esi", "jnz 2b", "3:", "pop esi", "pop edi", "ret 20"),
-                                            game=True),
     # What the units' functions call (civ3/game/unit.cpp): the escorters'
     # reset and the animation's constructor, which allocate, and a unit's
     # escortee's change and an escorter's addition, which work on other
@@ -1235,7 +1242,6 @@ STUBS = {
               0x0066daf5: "_msize", 0x00668d51: "sprintf", 0x004f89d0: "tile_effects_remove",
               0x0057a150: "city_owner_at", 0x0057a180: "building_owner_at", 0x00579cc0: "combat_occupier_at",
               0x00579ff0: "occupier_at", 0x005b4350: "count_units_at",
-              0x00668ccf: "eh_vector_constructor_iterator",
               0x005c0c70: "unit_escorters_reset", 0x00402720: "animation_construct",
               0x005c1840: "unit_set_escortee", 0x005c15f0: "unit_add_escorter",
               0x004c8090: "city_sprite_setup", 0x005bec70: "deferred_delete"},
@@ -1247,7 +1253,6 @@ STUBS = {
             0x0064f6f0: "_msize", 0x0064a531: "sprintf", 0x004ef9f0: "tile_effects_remove",
             0x0056d770: "city_owner_at", 0x0056d7a0: "building_owner_at", 0x0056d340: "combat_occupier_at",
             0x0056d630: "occupier_at", 0x005a6060: "count_units_at",
-            0x0064a4af: "eh_vector_constructor_iterator",
             0x005b2370: "unit_escorters_reset", 0x00402270: "animation_construct",
             0x005b2f10: "unit_set_escortee", 0x005b2cd0: "unit_add_escorter",
             0x004c0ac0: "city_sprite_setup", 0x005b0380: "deferred_delete"},
@@ -1360,6 +1365,9 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, UNIT_GUESTS)
     if base == "city" and not param:
         return Kind(text, base, CITY_GUESTS)
+    if base in biq.KINDS:
+        biq.check(text)
+        return Kind(text, base, biq.guests(text))
     if base in ("xcpt-code", *COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object"):
@@ -2306,6 +2314,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                                                  places)
             for j2, a in zip(records, record):
                 vals[j2] = a
+        for j, (_, k) in enumerate(args):
+            if k.base in biq.KINDS:
+                vals[j] = biq.value(rng, lay, st, k.text, picks[j], world, {g: guests[g].entry for g, _ in k.guests})
         for j, (_, k) in enumerate(args):
             if k.base == "function-table-end":
                 table, n = ctx["function-table"]
@@ -3293,6 +3304,15 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             check_keeps(TOML, ov, kept.get(ov.name))
     recompiled = {va: ov for t in (game, test_only) for va, ov in t.items() if ov.recompiled}
     by_entry = {va: ov for t in (game, test_only) for va, ov in t.items()}
+    # The hand-written functions whose addresses code pushes, as an array
+    # iterator's constructor and destructor. (Recompiled ones that are pushed
+    # are exception handlers, which never run.)
+    pointers = frozenset(va for va, ov in by_entry.items() if not ov.recompiled or ov.pushed)
+
+    def pointed(fn) -> set[int]:
+        return {ins.i.immediate32 for b in fn.blocks.values() for ins in b.insns
+                if ins.i.mnemonic == ix.Mnemonic.PUSH and ins.len == 5 and ins.i.op_kind(0) == ix.OpKind.IMMEDIATE32
+                and ins.i.immediate32 in pointers}
     noreturn = {va for va, ov in by_entry.items() if ov.noreturn}
     # Each frame-less function's kept bytes, and where its frame ends: above
     # the arguments its ret pops is its callers' memory, which they read, a
@@ -3344,13 +3364,19 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             if f not in closure:
                 closure.append(f)
                 if f not in stubbed:
-                    work += sorted(targets(prog.functions[f]))
+                    work += sorted(targets(prog.functions[f]) | pointed(prog.functions[f]))
         copied = [f for f in closure if f not in stubbed]
         imports = import_calls(prog, ov, copied)
         infos = {f: sealed(prog.functions[f], function_info(img, prog.functions[f], ch,
                                                              lambda *a: relocate(*a, relocated), COPY_MAX,
-                                                             frame_lea=True))
+                                                             frame_lea=True, pointers=pointers))
                  for f in copied}
+        # The functions the copies push (iterators' constructors), which
+        # hand-written code calls by their game entries: the lifted side
+        # reaches their copies there too (aliases).
+        for f in copied:
+            for t in pointed(prog.functions[f]):
+                POINTED[label(EXE, t, "O")] = t
         # A function that its callers only tail-jump to returns from them
         # through their return address (Steam's sin's exits), as in the game.
         called = set(roots) | {t for f in copied for t in prog.functions[f].calls}
@@ -3474,7 +3500,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             raise ValueError(f"{path}: [{ov.name}] sets thread fields, but it uses no thread")
         recorded = bool(stub_of or callbacks or stubbed)
         process = frozenset(part for part, users in PROCESS.items() if users & set(stub_of)) | \
-            ({"files"} if any(k.base in WORLD_KINDS or k.base == "stdio-world" for _, k in args_) else set())
+            ({"files"} if any(k.base in WORLD_KINDS or k.base in ("stdio-world", "biq-stream") for _, k in args_)
+             else set())
         copied_guests = {f"copy:{n}": copies[f] for n, f in zip(CFLTCVT_TABLE, table)} | \
             {f"copy:{n}": copies[f] for n, f in zip(objects.TILE_WORLD_SLOTS.values(), tile_methods)}
         args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks | copied_guests,
@@ -3600,6 +3627,18 @@ def sequence_tests(game: dict, prepare, data_places, copies: dict[int, Snippet],
                           ret_label=ret, functions=tuple((EXE, f) for f in copied), state_key="overrides:sequence",
                           dead=(STACK, ESP0 - T.ESP_SHIFT + 4)))
     return tests
+
+
+# The copies of functions whose addresses copies push, by label: their game
+# entries (generate).
+POINTED: dict[str, int] = {}
+
+
+def aliases(snippets: list[Snippet]) -> dict[int, int]:
+    """The game entries of the functions copies push (POINTED), by which
+    hand-written code calls them, and their copies' entries."""
+    entry = {s.name: s.entry for s in snippets if s.name}
+    return {game: entry[n] for n, game in POINTED.items() if n in entry}
 
 
 def resolve(names_: dict[str, str], snippets: list[Snippet]) -> dict[int, str]:

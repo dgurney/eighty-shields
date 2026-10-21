@@ -1,0 +1,125 @@
+// A scenario's BLDG record, a building type (docs/re/bic.md, "BLDG, TECH,
+// GOVT, RACE and CTZN"): its fields as in the BIQ file, which the record's
+// reader (civ3/game/biq/building.cpp) reads from the length on. The same in
+// both releases.
+#pragma once
+
+#include "civ3/view.h"
+
+namespace civ3::biq {
+
+struct BuildingLayout {
+	uint32_t unread;                   // 0x000, the record's length, then what is left of it
+	char description[64];              // 0x004
+	char name[32];                     // 0x044
+	char civilopedia[32];              // 0x064, the Civilopedia's key, BLDG_Palace
+	int32_t doubles_happiness_of;      // 0x084, a building, or -1
+	int32_t gain_in_every_city;        // 0x088, a building, or -1
+	int32_t gain_on_continent;         // 0x08c, a building, or -1
+	int32_t required_building;         // 0x090, or -1
+	int32_t cost;                      // 0x094, in tens of shields
+	int32_t culture;                   // 0x098
+	int32_t bombard_defence;           // 0x09c
+	int32_t naval_bombard_defence;     // 0x0a0
+	int32_t defence_bonus;             // 0x0a4
+	int32_t naval_defence_bonus;       // 0x0a8
+	int32_t maintenance;               // 0x0ac
+	int32_t happy_all_cities;          // 0x0b0
+	int32_t happy;                     // 0x0b4
+	int32_t unhappy_all_cities;        // 0x0b8
+	int32_t unhappy;                   // 0x0bc
+	int32_t required_building_count;   // 0x0c0, 1 to 25
+	int32_t air_power;                 // 0x0c4
+	int32_t naval_power;               // 0x0c8
+	int32_t pollution;                 // 0x0cc
+	int32_t production;                // 0x0d0
+	int32_t required_government;       // 0x0d4, or -1
+	int32_t spaceship_part;            // 0x0d8, or -1 (the section's reader makes anything below -1)
+	int32_t required_tech;             // 0x0dc, or -1
+	int32_t obsolete_by;               // 0x0e0, a tech, or -1
+	int32_t required_resources[2];     // 0x0e4, GOOD records, or -1; read as one field
+	uint32_t flags;                    // 0x0ec, Building::Flag
+	uint32_t characteristics;          // 0x0f0, Building::Characteristic
+	uint32_t small_wonder_flags;       // 0x0f4
+	uint32_t wonder_flags;             // 0x0f8
+	int32_t armies_required;           // 0x0fc
+	uint32_t flavours;                 // 0x100, a bit per flavour
+	int32_t format;                    // 0x104, the record's: Building::current_format once read
+	int32_t unit_produced;             // 0x108, a PRTO record, or -1
+	int32_t unit_frequency;            // 0x10c
+};
+static_assert(offsetof(BuildingLayout, description) == 0x004);
+static_assert(offsetof(BuildingLayout, name) == 0x044);
+static_assert(offsetof(BuildingLayout, civilopedia) == 0x064);
+static_assert(offsetof(BuildingLayout, doubles_happiness_of) == 0x084);
+static_assert(offsetof(BuildingLayout, gain_in_every_city) == 0x088);
+static_assert(offsetof(BuildingLayout, gain_on_continent) == 0x08c);
+static_assert(offsetof(BuildingLayout, required_building) == 0x090);
+static_assert(offsetof(BuildingLayout, cost) == 0x094);
+static_assert(offsetof(BuildingLayout, culture) == 0x098);
+static_assert(offsetof(BuildingLayout, bombard_defence) == 0x09c);
+static_assert(offsetof(BuildingLayout, naval_bombard_defence) == 0x0a0);
+static_assert(offsetof(BuildingLayout, defence_bonus) == 0x0a4);
+static_assert(offsetof(BuildingLayout, naval_defence_bonus) == 0x0a8);
+static_assert(offsetof(BuildingLayout, maintenance) == 0x0ac);
+static_assert(offsetof(BuildingLayout, happy_all_cities) == 0x0b0);
+static_assert(offsetof(BuildingLayout, happy) == 0x0b4);
+static_assert(offsetof(BuildingLayout, unhappy_all_cities) == 0x0b8);
+static_assert(offsetof(BuildingLayout, unhappy) == 0x0bc);
+static_assert(offsetof(BuildingLayout, required_building_count) == 0x0c0);
+static_assert(offsetof(BuildingLayout, air_power) == 0x0c4);
+static_assert(offsetof(BuildingLayout, naval_power) == 0x0c8);
+static_assert(offsetof(BuildingLayout, pollution) == 0x0cc);
+static_assert(offsetof(BuildingLayout, production) == 0x0d0);
+static_assert(offsetof(BuildingLayout, required_government) == 0x0d4);
+static_assert(offsetof(BuildingLayout, spaceship_part) == 0x0d8);
+static_assert(offsetof(BuildingLayout, required_tech) == 0x0dc);
+static_assert(offsetof(BuildingLayout, obsolete_by) == 0x0e0);
+static_assert(offsetof(BuildingLayout, required_resources) == 0x0e4);
+static_assert(offsetof(BuildingLayout, flags) == 0x0ec);
+static_assert(offsetof(BuildingLayout, characteristics) == 0x0f0);
+static_assert(offsetof(BuildingLayout, small_wonder_flags) == 0x0f4);
+static_assert(offsetof(BuildingLayout, wonder_flags) == 0x0f8);
+static_assert(offsetof(BuildingLayout, armies_required) == 0x0fc);
+static_assert(offsetof(BuildingLayout, flavours) == 0x100);
+static_assert(offsetof(BuildingLayout, format) == 0x104);
+static_assert(offsetof(BuildingLayout, unit_produced) == 0x108);
+static_assert(offsetof(BuildingLayout, unit_frequency) == 0x10c);
+static_assert(sizeof(BuildingLayout) == 0x110);
+
+struct Building : View<Building, BuildingLayout> {
+	using View::View;
+	static constexpr uint32_t tag = fourcc("BLDG");
+	CIV3_FIELD(unread) CIV3_FIELD(description) CIV3_FIELD(name) CIV3_FIELD(civilopedia)
+	CIV3_FIELD(doubles_happiness_of) CIV3_FIELD(gain_in_every_city) CIV3_FIELD(gain_on_continent)
+	CIV3_FIELD(required_building) CIV3_FIELD(cost) CIV3_FIELD(culture) CIV3_FIELD(bombard_defence)
+	CIV3_FIELD(naval_bombard_defence) CIV3_FIELD(defence_bonus) CIV3_FIELD(naval_defence_bonus)
+	CIV3_FIELD(maintenance) CIV3_FIELD(happy_all_cities) CIV3_FIELD(happy) CIV3_FIELD(unhappy_all_cities)
+	CIV3_FIELD(unhappy) CIV3_FIELD(required_building_count) CIV3_FIELD(air_power) CIV3_FIELD(naval_power)
+	CIV3_FIELD(pollution) CIV3_FIELD(production) CIV3_FIELD(required_government) CIV3_FIELD(spaceship_part)
+	CIV3_FIELD(required_tech) CIV3_FIELD(obsolete_by) CIV3_FIELD(required_resources) CIV3_FIELD(flags)
+	CIV3_FIELD(characteristics) CIV3_FIELD(small_wonder_flags) CIV3_FIELD(wonder_flags)
+	CIV3_FIELD(armies_required) CIV3_FIELD(flavours) CIV3_FIELD(format) CIV3_FIELD(unit_produced)
+	CIV3_FIELD(unit_frequency)
+
+	// The format the reader leaves in `format`; it converts a record of an
+	// older one (below 3, below 4, and 0).
+	static constexpr int32_t current_format = 4;
+
+	// The bits of `flags` that code here names.
+	enum Flag : uint32_t {
+		center_of_empire = 1u << 0, // the palace: the section's reader leaves it on the first building only
+		removed_in_11_18 = 1u << 26, // cleared in a scenario before 11.18
+		from_wonder_bit_15 = 1u << 30, // a format before 3 had it in wonder_flags' bit 15
+		from_small_wonder_bit_9 = 1u << 31, // a format before 4 had it in small_wonder_flags' bit 9
+	};
+	// The bits of `characteristics` that a format of 0 kept the flavours in
+	// (bits 10 to 16, now flavours' 0 to 6).
+	static constexpr uint32_t old_flavours = 0x1fc00;
+	// The bits of small_wonder_flags that a scenario before 2.08 sets
+	// `requires_victorious_army` for, and the one it gives armies_required 3 for.
+	static constexpr uint32_t requires_victorious_army = 1u << 10;
+	static constexpr uint32_t builds_larger_armies = 1u << 2;
+};
+
+} // namespace civ3::biq

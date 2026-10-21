@@ -491,6 +491,59 @@ void game_views() {
 	CHECK_EQ(City::read, 0x0cu);
 	CHECK_EQ(City::is_metropolis, 0x60u);
 	CHECK_EQ(City::slot_count, 28u);
+	// The rules' records of group 2: fields through the scenario's arrays,
+	// arrays in place, a government's relations and a civilization's lists
+	// through their pointers, and the vtables' slots.
+	constexpr uint32_t kGovernment = 0x31000, kCivilization = 0x32000, kNames = 0x33000, kTech = 0x33800,
+		kCitizen = 0x33900;
+	const biq::Building b = s.buildings()[1];
+	b.required_resources()[1] = -1;
+	b.flags() |= biq::Building::center_of_empire;
+	b.format() = biq::Building::current_format;
+	CHECK_EQ(rc::rd32(m, kBuildings + 0x110 + 0xe8), 0xffffffffu);
+	CHECK_EQ(rc::rd32(m, kBuildings + 0x110 + 0xec), 1u);
+	CHECK_EQ(b.unit_frequency().addr, kBuildings + 0x110 + 0x10c);
+	s.techs().set(kTech);
+	s.techs()[0].prerequisites()[3] = 7;
+	s.techs()[0].format() = biq::Tech::current_format;
+	CHECK_EQ(rc::rd32(m, kTech + 0x64), 7u);
+	CHECK_EQ(rc::rd32(m, kTech + 0x70), 1u);
+	s.citizens().set(kCitizen);
+	s.citizens()[0].plural() = "Laborers";
+	s.citizens()[0].construction() = 2;
+	CHECK(std::memcmp(m + kCitizen + 0x48, "Laborers", 9) == 0);
+	CHECK_EQ(rc::rd32(m, kCitizen + 0x7c), 2u);
+	s.governments().set(kGovernment);
+	const biq::Government gv = s.governments()[0];
+	gv.ruler_titles()[3][1] = "Queen";
+	gv.relations().set(kNames);
+	gv.relations()[2].resistance_modifier() = -5;
+	gv.war_weariness() = 2;
+	s.default_government() = 1;
+	s.transition_government() = 0;
+	CHECK(std::memcmp(m + kGovernment + 0x8c + 3 * 0x40 + 0x20, "Queen", 6) == 0);
+	CHECK_EQ(rc::rd32(m, kNames + 2 * 0xc + 8), 0xfffffffbu);
+	CHECK_EQ(rc::rd32(m, kGovernment + 0x1e4), 2u);
+	CHECK_EQ(rc::rd32(m, kScenario + 0x868), 1u);
+	CHECK_EQ(rc::rd32(m, kScenario + 0x8c8), 0u);
+	CHECK_EQ(biq::Government::deleting_destructor, 0u);
+	s.civilizations().set(kCivilization);
+	const biq::Civilization cv = s.civilizations()[0];
+	cv.reverse_animations()[3] = "Art\\Flics\\Xe_D02.flc";
+	cv.city_names().set(kNames + 0x100);
+	cv.city_names()[1].text() = "Pasargadae";
+	cv.scientific_leaders().set(kNames + 0x200);
+	cv.scientific_leaders()[2].text() = "AL-Farghani";
+	cv.free_techs()[1] = 1;
+	cv.format() = biq::Civilization::current_format;
+	CHECK(std::memcmp(m + kCivilization + 0x4fc + 3 * 0x104, "Art\\Flics\\Xe_D02.flc", 21) == 0);
+	CHECK(std::memcmp(m + kNames + 0x100 + 24, "Pasargadae", 11) == 0);
+	CHECK(std::memcmp(m + kNames + 0x200 + 64, "AL-Farghani", 12) == 0);
+	CHECK_EQ(rc::rd32(m, kCivilization + 0x93c), 1u);
+	CHECK_EQ(rc::rd32(m, kCivilization + 0x964), 3u);
+	CHECK_EQ(s.civilizations()[1].addr, kCivilization + 0x974);
+	CHECK_EQ(biq::Civilization::get_free_tech, 0x1cu);
+	CHECK_EQ(biq::Civilization::effective_aggression, 0x20u);
 
 	rc::Cpu c;
 	c.mem = m;

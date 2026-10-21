@@ -446,7 +446,7 @@ class Build:
     # -- compilation
 
     def compile(self, code_bin: bytes, funcs: dict[int, str], planted: list[str] | None = None,
-                names_header: str = "") -> str:
+                names_header: str = "", aliases: dict[int, int] | None = None) -> str:
         """Compiles the lifted functions and the driver, and with hand-written
         functions (lift) the sources that define them, all of civ3/ and the
         test-only ones (tests/overrides), with `names_header` as their
@@ -458,7 +458,8 @@ class Build:
         process takes its place for its callers (gen_overrides.STUBS); each
         hand-written function's tests call it as `civ3_tested_<name>`
         (CIV3_TESTER in civ3/include/civ3/override.h), which only a planted
-        bug's takes the place of."""
+        bug's takes the place of. `aliases` are game entries that reach the
+        lifted copy at an entry (gen_overrides.aliases)."""
         entries = sorted(funcs)
         hand = sorted(self.hand_written.items())
         lifted = {e: self.named.get(e, f"dt_{e:08x}") for e in entries}
@@ -475,8 +476,9 @@ class Build:
             srcs.append(self.write_if_changed(os.path.join(self.dir, f"dt_part_{k:03d}.cpp"), text))
         table = ["#include \"dt_funcs.h\"", "", "struct DifftestFn { uint32_t addr; rc::HostFn fn; };",
                  "extern const DifftestFn difftest_functions[] = {"]
-        table += [f"    {{0x{e:08x}u, {name}}}," for e, name in sorted(list(lifted.items()) + hand)]
-        table += ["};", f"extern const uint32_t difftest_function_count = {len(entries) + len(hand)}u;", ""]
+        rows = sorted(list(lifted.items()) + hand + [(g, lifted[e]) for g, e in (aliases or {}).items() if e in lifted])
+        table += [f"    {{0x{e:08x}u, {name}}}," for e, name in rows]
+        table += ["};", f"extern const uint32_t difftest_function_count = {len(rows)}u;", ""]
         srcs.append(self.write_if_changed(os.path.join(self.dir, "dt_table.cpp"), "\n".join(table)))
 
         rt = os.path.join(self.root, "runtime")

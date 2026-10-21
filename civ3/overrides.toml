@@ -36,6 +36,10 @@
 #   recompiled  true for a recompiled function that hand-written ones call
 #               (CIV3_RECOMPILED): it keeps its body, under the name
 #               `civ3_<name>`, and has no args, returns, globals or thread
+#   pushed      true for a recompiled function whose address game code pushes
+#               for another to call (a constructor of the C++ runtime's array
+#               iterators): the tester points the copies' push at its copy,
+#               as it does for a hand-written function
 #   noreturn    true for a function that never returns (exit): the
 #               recompiler does not take the code after a call to it for the
 #               caller's when it checks a hand-written caller
@@ -270,6 +274,18 @@ str_ctpg = { steam = 0x006a3130, gog = 0x00686138, size = 5 }
 str_ctzn = { steam = 0x006a3380, gog = 0x00686388, size = 5 }
 citizen_list_capacity = { steam = 0x00686080, gog = 0x00668f64 }
 city_list = { steam = 0x00a75668, gog = 0x00a52e68, size = 0x18 }
+# The scenario's rules of group 2 (civ3/game/biq/, docs/re/bic.md, "BLDG,
+# TECH, GOVT, RACE and CTZN"): the vtables of the governments and of the
+# civilizations (the scenario's class and its base), the names the records'
+# constructors give and the messages the buildings' reader tells the
+# debugger.
+government_vtable = { steam = 0x006824c4, gog = 0x00665454, size = 4 }
+civilization_base_vtable = { steam = 0x006824cc, gog = 0x0066545c, size = 0x20 }
+civilization_vtable = { steam = 0x0068baf8, gog = 0x0066ea24, size = 0x24 }
+str_new_building = { steam = 0x0074ca1c, gog = 0x0072f9e0, size = 13 }
+str_tech_name = { steam = 0x0074cc58, gog = 0x0072fc1c, size = 10 }
+str_buildings_added_2_08 = { steam = 0x0074acd8, gog = 0x0072dc80, size = 56 }
+str_buildings_removed_11_18 = { steam = 0x0074ac9c, gog = 0x0072dc44, size = 59 }
 game = { steam = 0x00a74e50, gog = 0x00a52658, size = 0x518 }
 # A saved game's format and GUID, as the loader reads them from its header.
 save_guid = { steam = 0x00a553b8, gog = 0x00a32bb4, size = 16 }
@@ -2398,9 +2414,7 @@ recompiled = true
 # both releases but for scheduling and registers. The tester's player is a
 # player with lists, arrays and records of its own (player.py); its write
 # writes to a player-buffer, and its read reads player-records, which set
-# the save's format, the scenario's counts and its version too. The
-# constructors' arrays of lists are made by the tester's stub of the C++
-# runtime's vector constructor.
+# the save's format, the scenario's counts and its version too.
 
 [player_construct]
 steam = 0x00543fb0
@@ -2444,11 +2458,13 @@ level = "readable"
 steam = 0x00526500
 gog = 0x0051c800
 recompiled = true
+pushed = true
 
 [triple_list_destruct]
 steam = 0x00443a40
 gog = 0x00441c60
 recompiled = true
+pushed = true
 
 [triple_list_append]
 steam = 0x00443b30
@@ -2682,6 +2698,206 @@ recompiled = true
 [city_read_unwind]
 steam = 0x0067840e
 gog = 0x0065a07e
+recompiled = true
+
+# The scenario's rules of group 2 (civ3/game/biq/, docs/re/bic.md, "BLDG,
+# TECH, GOVT, RACE and CTZN"), the same code in both releases but for the
+# buildings' version test (a NaN) and scheduling. The records' readers get a
+# stream over a file of one record of their section (biq-stream), the
+# section's readers one of the section, and they and the resizes a
+# scenario with that section's array (biq-scenario). The TECH and CTZN
+# sections' readers are inline in the scenario's loader, which stays
+# recompiled.
+
+[biq_building_init]
+steam = 0x005ef170
+gog = 0x005df920
+args = ["ecx=pointer:0x110"]
+level = "readable"
+
+[biq_building_read]
+steam = 0x005ef790
+gog = 0x005dff40
+args = ["ecx=pointer:0x110", "biq-stream:BLDG"]
+level = "readable"
+
+[scenario_resize_buildings]
+steam = 0x005a91e0
+gog = 0x0059b6a0
+args = ["ecx=biq-scenario:BLDG", "biq-count"]
+level = "readable"
+
+[scenario_read_buildings]
+steam = 0x005a2820
+gog = 0x00594ff0
+args = ["ecx=biq-scenario:BLDG", "biq-stream:BLDG-section"]
+level = "readable"
+
+[biq_tech_init]
+steam = 0x005f7c30
+gog = 0x005e83e0
+args = ["ecx=pointer:0x74"]
+level = "readable"
+
+[biq_tech_read]
+steam = 0x005f7e00
+gog = 0x005e85b0
+args = ["ecx=pointer:0x74", "biq-stream:TECH"]
+level = "readable"
+
+[scenario_resize_techs]
+steam = 0x005a9f00
+gog = 0x0059c2c0
+args = ["ecx=biq-scenario:TECH", "biq-count"]
+level = "readable"
+
+[biq_citizen_construct]
+steam = 0x005efd90
+gog = 0x005e0540
+args = ["ecx=pointer:0x80"]
+level = "readable"
+
+[biq_citizen_read]
+steam = 0x005eff20
+gog = 0x005e06d0
+args = ["ecx=pointer:0x80", "biq-stream:CTZN"]
+level = "readable"
+
+[scenario_resize_citizens]
+steam = 0x005a93a0
+gog = 0x0059b820
+args = ["ecx=biq-scenario:CTZN", "biq-count"]
+level = "readable"
+
+[biq_government_construct]
+steam = 0x005f3280
+gog = 0x005e3a20
+args = ["ecx=biq-government"]
+level = "readable"
+
+[biq_government_destruct]
+steam = 0x004039a0
+gog = 0x004034d0
+args = ["ecx=biq-government"]
+level = "readable"
+
+[biq_government_set_relations]
+steam = 0x005f31e0
+gog = 0x005e3980
+args = ["ecx=biq-government", "biq-count", "enum:2"]
+level = "readable"
+
+[biq_government_read]
+steam = 0x005f36e0
+gog = 0x005e3e80
+args = ["ecx=biq-government", "biq-stream:GOVT"]
+level = "readable"
+
+[scenario_resize_governments]
+steam = 0x005a9a70
+gog = 0x0059be40
+args = ["ecx=biq-scenario:GOVT", "biq-count"]
+level = "readable"
+
+[scenario_read_governments]
+steam = 0x005a3310
+gog = 0x00595ae0
+args = ["ecx=biq-scenario:GOVT", "biq-stream:GOVT-section"]
+level = "readable"
+
+[biq_civilization_base_construct]
+steam = 0x005f5420
+gog = 0x005e5bc0
+args = ["ecx=biq-civilization"]
+keeps.steam = { frame = [[-80, 4]] }
+keeps.gog = { frame = [[-80, 4]] }
+level = "readable"
+
+[biq_civilization_construct]
+steam = 0x005aa320
+gog = 0x0059c660
+args = ["ecx=biq-civilization"]
+level = "readable"
+
+[biq_civilization_destruct]
+steam = 0x005a9040
+gog = 0x0059b500
+args = ["ecx=biq-civilization"]
+level = "readable"
+
+[biq_civilization_set_city_names]
+steam = 0x005f5610
+gog = 0x005e5db0
+args = ["ecx=biq-civilization", "biq-count", "enum:2"]
+level = "readable"
+
+[biq_civilization_set_military_leaders]
+steam = 0x005f5670
+gog = 0x005e5e10
+args = ["ecx=biq-civilization", "biq-count", "enum:2"]
+level = "readable"
+
+[biq_civilization_set_scientific_leaders]
+steam = 0x005f56d0
+gog = 0x005e5e70
+args = ["ecx=biq-civilization", "biq-count", "enum:2"]
+level = "readable"
+
+[biq_civilization_read]
+steam = 0x005f5b60
+gog = 0x005e6300
+args = ["ecx=biq-civilization", "biq-stream:RACE"]
+level = "readable"
+
+[biq_civilization_assign]
+steam = 0x005f6160
+gog = 0x005e6900
+args = ["ecx=biq-civilization", "biq-civilization-source"]
+level = "readable"
+
+[scenario_resize_civilizations]
+steam = 0x005a9d90
+gog = 0x0059c150
+args = ["ecx=biq-scenario:RACE", "biq-count"]
+level = "readable"
+
+[scenario_read_civilizations]
+steam = 0x005a3a10
+gog = 0x005961f0
+args = ["ecx=biq-scenario:RACE", "biq-stream:RACE-section"]
+globals = { civilization_base_vtable = "vtable:getter@0x8,getter@0xc,getter@0x10,getter@0x14,getter@0x18,thiscall1@0x1c" }
+level = "readable"
+
+# Their exception handlers, of the resizes' new arrays and the
+# civilizations' reader's local record.
+[scenario_resize_buildings_unwind]
+steam = 0x0067f5fb
+gog = 0x0066128b
+recompiled = true
+
+[scenario_resize_techs_unwind]
+steam = 0x0067f7bb
+gog = 0x0066144b
+recompiled = true
+
+[scenario_resize_citizens_unwind]
+steam = 0x0067f63b
+gog = 0x006612cb
+recompiled = true
+
+[scenario_resize_governments_unwind]
+steam = 0x0067f6bb
+gog = 0x0066134b
+recompiled = true
+
+[scenario_resize_civilizations_unwind]
+steam = 0x0067f77b
+gog = 0x0066140b
+recompiled = true
+
+[scenario_read_civilizations_unwind]
+steam = 0x0067f539
+gog = 0x006611c9
 recompiled = true
 
 # The engine's memory helpers (docs/re/engine.md). Steam's are compiled

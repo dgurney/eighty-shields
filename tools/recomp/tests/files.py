@@ -443,6 +443,7 @@ class World:
         self.table: list[int] = []  # __piob's entries
         self.iob = 0  # _iob's place, whose streams are there whatever __piob holds
         self.find_handles: list[int] = []  # directory searches, some at their end
+        self.pioinfo: list[int] = []  # __pioinfo's blocks of ioinfo entries, by fh >> 5
         self.now = b""  # the SYSTEMTIME of the time now, in UTC
         self.times: list[int] = []  # the files' FILETIMEs
 
@@ -596,6 +597,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
         st.write(pioinfo[b], bytes(block))
     if every:
         pioinfo = [pioinfo[b % blocks] for b in range(PIOINFO_ENTRIES)]
+    w.pioinfo = pioinfo
     w.nhandle = (PIOINFO_ENTRIES if every else blocks) * IOINFO_BLOCK
     st.write(places["__pioinfo"], b"".join(p.to_bytes(4, "little") for p in pioinfo))
     st.write(places["_nhandle"], w.nhandle.to_bytes(4, "little"))

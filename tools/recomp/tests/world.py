@@ -89,6 +89,68 @@ CITY_HEAD_BLOCKS = [0x88, 0x10, 0x24, 0xA4, 0x94]
 # A citizen's record, and where its index is in it.
 CITIZEN_RECORD, CITIZEN_INDEX = 0x12C, 0x138 - 0x20
 
+# The scenario's records of group 2 (civ3/include/civ3/game/biq/).
+BUILDING = Struct("Building", 0x110, {
+    "unread": (0x00, "I", 1), "description": (0x04, "B", 64), "name": (0x44, "B", 32),
+    "civilopedia": (0x64, "B", 32), "doubles_happiness_of": (0x84, "i", 1), "gain_in_every_city": (0x88, "i", 1),
+    "gain_on_continent": (0x8C, "i", 1), "required_building": (0x90, "i", 1), "cost": (0x94, "i", 1),
+    "culture": (0x98, "i", 1), "bombard_defence": (0x9C, "i", 1), "naval_bombard_defence": (0xA0, "i", 1),
+    "defence_bonus": (0xA4, "i", 1), "naval_defence_bonus": (0xA8, "i", 1), "maintenance": (0xAC, "i", 1),
+    "happy_all_cities": (0xB0, "i", 1), "happy": (0xB4, "i", 1), "unhappy_all_cities": (0xB8, "i", 1),
+    "unhappy": (0xBC, "i", 1), "required_building_count": (0xC0, "i", 1), "air_power": (0xC4, "i", 1),
+    "naval_power": (0xC8, "i", 1), "pollution": (0xCC, "i", 1), "production": (0xD0, "i", 1),
+    "required_government": (0xD4, "i", 1), "spaceship_part": (0xD8, "i", 1), "required_tech": (0xDC, "i", 1),
+    "obsolete_by": (0xE0, "i", 1), "required_resources": (0xE4, "i", 2), "flags": (0xEC, "I", 1),
+    "characteristics": (0xF0, "I", 1), "small_wonder_flags": (0xF4, "I", 1), "wonder_flags": (0xF8, "I", 1),
+    "armies_required": (0xFC, "i", 1), "flavours": (0x100, "I", 1), "format": (0x104, "i", 1),
+    "unit_produced": (0x108, "i", 1), "unit_frequency": (0x10C, "i", 1),
+})
+TECH = Struct("Tech", 0x74, {
+    "unread": (0x00, "I", 1), "name": (0x04, "B", 32), "civilopedia": (0x24, "B", 32), "cost": (0x44, "i", 1),
+    "era": (0x48, "i", 1), "icon": (0x4C, "i", 1), "x": (0x50, "i", 1), "y": (0x54, "i", 1),
+    "prerequisites": (0x58, "i", 4), "flags": (0x68, "I", 1), "flavours": (0x6C, "I", 1), "format": (0x70, "i", 1),
+})
+CITIZEN = Struct("Citizen", 0x80, {
+    "unread": (0x00, "I", 1), "is_default": (0x04, "i", 1), "name": (0x08, "B", 32), "civilopedia": (0x28, "B", 32),
+    "plural": (0x48, "B", 32), "required_tech": (0x68, "i", 1), "luxury": (0x6C, "i", 1), "research": (0x70, "i", 1),
+    "tax": (0x74, "i", 1), "corruption": (0x78, "i", 1), "construction": (0x7C, "i", 1),
+})
+GOVERNMENT = Struct("Government", 0x1E8, {
+    "vtable": (0x00, "I", 1), "relations_borrowed": (0x04, "I", 1), "unread": (0x08, "I", 1),
+    "is_default": (0x0C, "i", 1), "is_transition": (0x10, "i", 1), "requires_maintenance": (0x14, "i", 1),
+    "unknown_18": (0x18, "i", 1), "tile_penalty": (0x1C, "i", 1), "trade_bonus": (0x20, "i", 1),
+    "xenophobic": (0x24, "i", 1), "force_resettlement": (0x28, "i", 1), "name": (0x2C, "B", 64),
+    "civilopedia": (0x6C, "B", 32), "ruler_titles": (0x8C, "B", 256), "corruption": (0x18C, "i", 1),
+    "immune_to": (0x190, "i", 1), "diplomat_level": (0x194, "i", 1), "spy_level": (0x198, "i", 1),
+    "relations": (0x19C, "I", 1), "hurrying": (0x1A0, "i", 1), "assimilation": (0x1A4, "i", 1),
+    "draft_limit": (0x1A8, "i", 1), "military_police_limit": (0x1AC, "i", 1), "relation_count": (0x1B0, "i", 1),
+    "ruler_title_pairs": (0x1B4, "i", 1), "required_tech": (0x1B8, "i", 1), "rate_cap": (0x1BC, "i", 1),
+    "worker_rate": (0x1C0, "i", 1), "unknown_1c4": (0x1C4, "i", 3), "free_units": (0x1D0, "i", 5),
+    "war_weariness": (0x1E4, "i", 1),
+})
+GOVERNMENT_RELATION = 0x0C
+CIVILIZATION = Struct("Civilization", 0x974, {
+    "vtable": (0x000, "I", 1), "city_names_borrowed": (0x004, "I", 1), "military_leaders_borrowed": (0x008, "I", 1),
+    "scientific_leaders_borrowed": (0x00C, "I", 1), "unread": (0x010, "I", 1), "city_names": (0x014, "I", 1),
+    "military_leaders": (0x018, "I", 1), "leader_name": (0x01C, "B", 32), "leader_title": (0x03C, "B", 24),
+    "civilopedia": (0x054, "B", 32), "adjective": (0x074, "B", 40), "name": (0x09C, "B", 40),
+    "noun": (0x0C4, "B", 40), "forward_animations": (0x0EC, "B", 0x410), "reverse_animations": (0x4FC, "B", 0x410),
+    "culture_group": (0x90C, "i", 1), "leader_gender": (0x910, "i", 1), "gender": (0x914, "i", 1),
+    "aggression": (0x918, "i", 1), "id": (0x91C, "i", 1), "shunned_government": (0x920, "i", 1),
+    "favourite_government": (0x924, "i", 1), "city_name_count": (0x928, "i", 1),
+    "military_leader_count": (0x92C, "i", 1), "default_colour": (0x930, "i", 1), "unique_colour": (0x934, "i", 1),
+    "free_techs": (0x938, "i", 4), "traits": (0x948, "I", 1), "governor_settings": (0x94C, "I", 1),
+    "build_never": (0x950, "I", 1), "build_often": (0x954, "I", 1), "plurality": (0x958, "i", 1),
+    "king_unit": (0x95C, "i", 1), "flavours": (0x960, "I", 1), "format": (0x964, "i", 1),
+    "diplomacy_text": (0x968, "i", 1), "scientific_leader_count": (0x96C, "i", 1),
+    "scientific_leaders": (0x970, "I", 1),
+})
+# A civilization's lists of names: its pointer, borrowed flag and count, and
+# the bytes of a name.
+CIVILIZATION_LISTS = [("city_names", "city_names_borrowed", "city_name_count", 24),
+                      ("military_leaders", "military_leaders_borrowed", "military_leader_count", 32),
+                      ("scientific_leaders", "scientific_leaders_borrowed", "scientific_leader_count", 32)]
+
 
 def random_object(rng: random.Random, s: Struct) -> bytearray:
     """An object of random bytes, with dwords of 0 and -1 now and then, as

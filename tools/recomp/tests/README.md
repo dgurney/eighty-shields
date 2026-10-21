@@ -453,7 +453,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   ids and UNIT records of every save format's size, of version 2, 1 and
   others, cities whose parts and citizens have callbacks for their record
   methods, and their records of every version and format, the citizens in
-  each order and a failure at each record (`cities.py`), the C++ runtime's
+  each order and a failure at each record (`cities.py`), the scenario's
+  records (`biq.py`) in files that streams read, whole, cut short or past
+  the file's end, and its arrays of them, the C++ runtime's
   exceptions that own, borrow or lack their
   message, references to strings and `type_info`s with and without their
   cached name, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
@@ -494,7 +496,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   may return through the slot of its source's return address (`sin`'s
   exits). A recompiled function that hand-written code calls
   (`recompiled = true`) is copied like the others and lifted under its
-  name. What the copies would need the rest of the process for is stubbed
+  name. A hand-written function whose address a copy pushes (the scenario's
+  records' constructors, which array iterators call) is copied too, the
+  push points at the copy, and the lifted side reaches the copy by the
+  function's game entry, which hand-written code passes. What the copies would need the rest of the process for is stubbed
   on both sides: the Win32 functions they import (through their relocated
   IAT slots, whether a copy calls through the slot or loads it into a
   register first) and the game functions of `gen_overrides.STUBS`, by entry
@@ -506,9 +511,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   error message), the removal of a tile's animated effect, which works on a
   list of the game's, the queries of who holds a tile and how many units
   are on it, which search the game's lists and answer from the queue (-1 or
-  a small player index, small counts), the C++ runtime's vector
-  constructor, which the players' constructor passes the game's list
-  constructor (an address the copies do not relocate), the units'
+  a small player index, small counts), the units'
   escorters' reset, a unit's animation's constructor, `set_escortee` and
   `add_escorter`, which work on other objects, a city's sprite's set-up,
   which works on the game's animations, the deferred deletion of an object

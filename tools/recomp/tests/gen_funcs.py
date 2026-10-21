@@ -210,12 +210,16 @@ def collect(game_dir: str):
     return out
 
 
-def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTES, frame_lea: bool = False):
+def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTES, frame_lea: bool = False,
+                  pointers: frozenset[int] = frozenset()):
     """(lo, bytes, branches{offset: (opcode, target)}, has_x87, globals, entry
-    problem or None, tables{offset: [target, ...]}, starts{offset: entries})
-    for a copy of a function (one whose code is simple, or with switch
-    tables), or None if it cannot be copied. The branches are the calls and
-    tail jumps, with their opcode bytes before the 32-bit offset. The tables
+    problem or None, tables{offset: [target, ...]}, starts{offset: entries},
+    pointed{offset: target}) for a copy of a function (one whose code is
+    simple, or with switch tables), or None if it cannot be copied. The
+    branches are the calls and tail jumps, with their opcode bytes before the
+    32-bit offset; `pointed` are the entries of `pointers` that it pushes as
+    `push imm32` (an iterator's constructor), by the immediate's offset,
+    which the copy points at their copies. The tables
     are the switch tables of its `jmp [reg*4+table]`s, by the offset of the
     table's address in the jump: the copy has a copy of each table, of its
     targets in the copy (None for an entry that is not one), and the
@@ -234,6 +238,7 @@ def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTE
     branches = {}
     tables = {}
     starts = {}  # the entries of a table before its address, if any
+    pointed = {}
     has_x87 = False
     globals_ = {}  # relocated address -> the game's initial bytes there
     for b in fn.blocks.values():
@@ -292,6 +297,9 @@ def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTE
                     return None
                 branches[off] = (bytes(raw[off:off + n]), ins.i.near_branch_target)
                 continue
+            if raw[off] == 0x68 and ins.len == 5 and ins.i.immediate32 in pointers:
+                pointed[off + 1] = ins.i.immediate32
+                continue
             old = bytes(raw[off:off + ins.len])
             if relocate:
                 new, init = relocate(img, ins.i, old)
@@ -305,7 +313,7 @@ def function_info(img, fn, ch: Checker, relocate=None, max_bytes: int = MAX_BYTE
             if len(new) != ins.len:
                 return None
             raw[off:off + ins.len] = new
-    return lo, bytes(raw), branches, has_x87, globals_, entry_problem(fn, ch, frame_lea), tables, starts
+    return lo, bytes(raw), branches, has_x87, globals_, entry_problem(fn, ch, frame_lea), tables, starts, pointed
 
 
 def label(exe: str, va: int, prefix: str = "G") -> str:
@@ -315,10 +323,12 @@ def label(exe: str, va: int, prefix: str = "G") -> str:
 def copy_snippet(exe: str, va: int, info, prefix: str = "G", callees: str = "G") -> Snippet:
     """A copy of a game function, entered at label(exe, va, prefix); its calls
     and tail jumps go to the copies of the targets, labelled with `callees`,
-    and its switch tables follow it, of its own case labels."""
+    as do the function addresses it pushes (function_info's `pointed`), and
+    its switch tables follow it, of its own case labels."""
     lo, raw, branches = info[:3]
     tables = info[6] if len(info) > 6 else {}
     starts = info[7] if len(info) > 7 else {}
+    pointed = info[8] if len(info) > 8 else {}
     name = label(exe, va, prefix)
     cases = {t - lo for entries in tables.values() for t in entries if t is not None}
     lines = []
@@ -326,7 +336,7 @@ def copy_snippet(exe: str, va: int, info, prefix: str = "G", callees: str = "G")
     entry_off = va - lo
     # A switch's `jmp [reg*4+table]` starts 3 bytes before the table's address.
     jumps = {off - 3: off for off in tables}
-    marks = sorted(set(branches) | set(tables) | cases | set(jumps) | {entry_off})
+    marks = sorted(set(branches) | set(tables) | cases | set(jumps) | set(pointed) | {entry_off})
     for off in marks:
         if off > pos:
             lines.append(byte_line(raw[pos:off]))
@@ -343,6 +353,9 @@ def copy_snippet(exe: str, va: int, info, prefix: str = "G", callees: str = "G")
             pos = off + len(op) + 4
         elif off in tables:
             lines.append(f".long {name}_t{off:x}")
+            pos = off + 4
+        elif off in pointed:
+            lines.append(f".long {label(exe, pointed[off], callees)}")
             pos = off + 4
     if pos < len(raw):
         lines.append(byte_line(raw[pos:]))
