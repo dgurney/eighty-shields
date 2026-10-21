@@ -45,6 +45,8 @@ Check that a change compiles with both GCC and Clang (where the system has GCC):
 configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++`.
 
 ## Testing
+
+- Before anything else, check: are running the tests actually needed? Can the change be verified without a lengthy test cycle?
 - Headless: `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`.
 - Always set `CIV3R_OVERLAY=<scratch dir>` for test runs, so the install is never
   written. Don't run two instances without separate overlays: the game deletes and
