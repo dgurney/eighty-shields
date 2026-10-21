@@ -277,14 +277,9 @@ CIV3_CDECL(flsall) {
 // _doserrno. A flush that fails with last error 0 counts as a success.
 CIV3_CDECL(_commit) {
 	const uint32_t fh = A(0);
-	// The callees save ebx, the handle, and once it is in range edi and
-	// esi, its block's slot and its entry's offset in the block.
-	const civ3::Holding ebx(c, &rc::Cpu::ebx, fh), edi(c, &rc::Cpu::edi, c.edi), esi(c, &rc::Cpu::esi, c.esi);
-	const auto open = [&] { return rc::rd8(c.mem, rd(c, c.edi) + c.esi + ioinfo_osfile) & fopen_bit; };
-	if (fh < rd(c, civ3::globals::_nhandle)) {
-		c.edi = pioinfo_slot(fh);
-		c.esi = (fh & 31) * ioinfo_size;
-	}
+	const auto open = [&] {
+		return rc::rd8(c.mem, rd(c, pioinfo_slot(fh)) + (fh & 31) * ioinfo_size + ioinfo_osfile) & fopen_bit;
+	};
 	if (fh >= rd(c, civ3::globals::_nhandle) || !open()) {
 		wr(c, civ3::call_at(c, 0xc, civ3__errno), ebadf);
 		return failed;
@@ -293,18 +288,15 @@ CIV3_CDECL(_commit) {
 	uint32_t r = failed;
 	if (open()) {
 		const uint32_t handle = civ3::call_at(c, 0xc, civ3__get_osfhandle, {fh});
-		c.esi = call_import_at(c, 0xc, civ3::imports::FlushFileBuffers, {handle})
-		            ? 0
-		            : call_import_at(c, 0xc, civ3::imports::GetLastError, {});
-		if (c.esi)
-			wr(c, civ3::call_at(c, 0xc, civ3___doserrno), c.esi);
+		const uint32_t error = call_import_at(c, 0xc, civ3::imports::FlushFileBuffers, {handle})
+		                           ? 0
+		                           : call_import_at(c, 0xc, civ3::imports::GetLastError, {});
+		if (error)
+			wr(c, civ3::call_at(c, 0xc, civ3___doserrno), error);
 		else
 			r = 0;
 	}
-	if (r) {
-		wr(c, civ3::call_at(c, 0xc, civ3__errno), ebadf);
-		c.esi = failed;
-	}
+	if (r) wr(c, civ3::call_at(c, 0xc, civ3__errno), ebadf);
 	civ3::call_at(c, 0xc, civ3__unlock_fhandle, {fh});
 	return r;
 }
@@ -315,25 +307,21 @@ CIV3_CDECL(_commit) {
 // Unlike _commit it does not check the handle again once it has its lock.
 CIV3_CDECL(_filelength) {
 	const uint32_t fh = A(0);
-	// The callees save esi, the handle, and ebx and edi, the size and the
-	// position.
-	const civ3::Holding esi(c, &rc::Cpu::esi, fh);
 	if (fh >= rd(c, civ3::globals::_nhandle) ||
 	    !(rc::rd8(c.mem, rd(c, pioinfo_slot(fh)) + (fh & 31) * ioinfo_size + ioinfo_osfile) & fopen_bit)) {
 		wr(c, civ3::call_at(c, 4, civ3__errno), ebadf);
 		wr(c, civ3::call_at(c, 4, civ3___doserrno), 0);
 		return failed;
 	}
-	const civ3::Holding size(c, &rc::Cpu::ebx, c.ebx), here(c, &rc::Cpu::edi, c.edi);
 	civ3::call_at(c, 0xc, civ3__lock_fhandle, {fh});
-	c.edi = civ3::call_at(c, 0x10, civ3__lseek_lk, {fh, 0, seek_cur});
-	c.ebx = failed;
-	if (c.edi != failed) {
-		c.ebx = civ3::call_at(c, 0xc, civ3__lseek_lk, {fh, 0, seek_end});
-		if (c.ebx != c.edi) civ3::call_at(c, 0xc, civ3__lseek_lk, {fh, c.edi, seek_set});
+	const uint32_t here = civ3::call_at(c, 0x10, civ3__lseek_lk, {fh, 0, seek_cur});
+	uint32_t size = failed;
+	if (here != failed) {
+		size = civ3::call_at(c, 0xc, civ3__lseek_lk, {fh, 0, seek_end});
+		if (size != here) civ3::call_at(c, 0xc, civ3__lseek_lk, {fh, here, seek_set});
 	}
 	civ3::call_at(c, 0xc, civ3__unlock_fhandle, {fh});
-	return c.ebx;
+	return size;
 }
 
 // Sets or clears a file's read-only attribute, by whether the mode has
@@ -366,9 +354,8 @@ CIV3_CDECL(rename) { return win32_result(c, civ3::call_import(c, civ3::imports::
 CIV3_CDECL(_findfirst) {
 	const uint32_t data = c.esp - 4 - find_data_size;
 	const uint32_t handle = call_import_at(c, 0x14c, civ3::imports::FindFirstFileA, {A(0), data});
-	// The callees save ebp, the original's frame pointer, and edi, which
-	// holds the search's handle.
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), edi(c, &rc::Cpu::edi, handle);
+	// The callees save edi, which holds the search's handle.
+	const civ3::Holding edi(c, &rc::Cpu::edi, handle);
 	if (handle == failed) return find_error(c, 0x14c, call_import_at(c, 0x14c, civ3::imports::GetLastError, {}));
 	fill_finddata(c, 0x14c, A(1), data);
 	return handle;
@@ -379,8 +366,6 @@ CIV3_CDECL(_findfirst) {
 // original's frame has it.
 CIV3_CDECL(_findnext) {
 	const uint32_t data = c.esp - 4 - find_data_size;
-	// The callees save ebp, the original's frame pointer.
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
 	if (!call_import_at(c, 0x148, civ3::imports::FindNextFileA, {A(0), data}))
 		return find_error(c, 0x148, call_import_at(c, 0x148, civ3::imports::GetLastError, {}));
 	fill_finddata(c, 0x148, A(1), data);
