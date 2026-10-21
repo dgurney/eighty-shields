@@ -1061,8 +1061,7 @@ CIV3_THISCALL(map_in_bounds, 2) {
     ("_fseek_lk", "refuses SEEK_END", planted_crt(
         "stdio.cpp", ("origin != seek_cur && origin != seek_end", "origin != seek_cur", 1))),
     ("_isindst_lk", "takes a southern zone's winter for daylight time", planted_crt(
-        "time.cpp", ("if (yday < end || yday > start) return finish(c.ebx);",
-                     "if (yday < end || yday > start) return finish(0);", 1))),
+        "time.cpp", ("if (yday < end || yday > start) return 1;", "if (yday < end || yday > start) return 0;", 1))),
     ("__loctotime_t", "counts the leap days from 1900", planted_crt(
         "time.cpp", ("yday + static_cast<uint32_t>(s32(year - 1) >> 2)", "yday + static_cast<uint32_t>(s32(year) >> 2)",
                      1))),

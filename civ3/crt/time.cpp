@@ -5,16 +5,17 @@
 // GameSpy code calls, with GOG's _strlwr.
 //
 // The time zone stays in the runtime's globals in guest memory, where the
-// original keeps it, set once per process by the first conversion. Like
-// the rest of the runtime's hand-written functions these keep the
-// original's frames and registers (civ3::push in
-// civ3/include/civ3/override.h): __loctotime_t hands _isindst a struct tm
-// on its stack of which it sets only some fields, and _isindst reads two
-// it does not set on the days the clocks change, so what earlier calls left
-// there decides the result.
+// original keeps it, set once per process by the first conversion. These
+// leave below the stack only what later code reads of the originals' frames
+// (tools/recomp/data/kept.json), and call at the originals' depths, with the
+// originals' ebx, esi, edi and ebp, which the callees save in their frames.
+// __loctotime_t hands _isindst a struct tm on its stack of which it sets
+// only some fields, and _isindst reads two it does not set on the days the
+// clocks change, so what earlier calls left there decides the result.
 
 #include "civ3/override.h"
 #include "civ3/view.h"
+#include "held.h"
 
 CIV3_HAND_WRITTEN(malloc);
 CIV3_HAND_WRITTEN(free);
@@ -84,6 +85,13 @@ uint32_t year_days(const rc::Cpu& c, uint32_t year, uint32_t i) {
 }
 
 uint32_t tzinfo(uint32_t field) { return civ3::globals::tzinfo + field; }
+uint32_t rd(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
+void wr(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
+
+uint32_t call_import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args) {
+	return civ3::call_indirect_at(c, depth, rd(c, slot), args);
+}
+
 uint32_t tz_name(const rc::Cpu& c, int i) {
 	return rc::rd32(c.mem, civ3::globals::_tzname + 4 * static_cast<uint32_t>(i));
 }
@@ -93,32 +101,16 @@ uint32_t tz_name(const rc::Cpu& c, int i) {
 // A FILETIME (UTC) as a time_t, through the local time Windows makes of it,
 // which __loctotime_t takes back to UTC by the C runtime's time zone. -1
 // for a time of 0, one Windows cannot convert or a year outside 1970-2038.
+// The FILETIME and SYSTEMTIME stay where the original's frame has them.
 CIV3_CDECL(__timet_from_ft) {
-	constexpr uint32_t self = civ3::entries::__timet_from_ft;
-	const uint32_t ft = A(0);
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0x18;
-	const uint32_t local = c.ebp - 8, st = c.ebp - 0x18;
-	c.eax = ft;
-	uint32_t r = 0xFFFFFFFFu;
-	if (rc::rd32(c.mem, ft) || rc::rd32(c.mem, ft + 4)) {
-		c.ecx = local;
-		if (civ3::call_import(c, civ3::imports::FileTimeToLocalFileTime, {ft, local}, self + 0x1f)) {
-			c.eax = local;
-			if (civ3::call_import(c, civ3::imports::FileTimeToSystemTime, {local, st}, self + 0x31)) {
-				const auto word = [&](uint32_t field) -> uint32_t { return rc::rd16(c.mem, st + field); };
-				c.eax = word(st_year);
-				r = civ3::call(c, civ3___loctotime_t,
-				               {word(st_year), word(st_month), word(st_day), word(st_hour), word(st_minute),
-				                word(st_second), 0xFFFFFFFFu},
-				               self + 0x5a);
-			}
-		}
-	}
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return r;
+	const uint32_t ft = A(0), local = c.esp - 0xc, st = c.esp - 0x1c;
+	if (!rd(c, ft) && !rd(c, ft + 4)) return 0xFFFFFFFFu;
+	if (!call_import_at(c, 0x1c, civ3::imports::FileTimeToLocalFileTime, {ft, local})) return 0xFFFFFFFFu;
+	if (!call_import_at(c, 0x1c, civ3::imports::FileTimeToSystemTime, {local, st})) return 0xFFFFFFFFu;
+	const auto word = [&](uint32_t field) -> uint32_t { return rc::rd16(c.mem, st + field); };
+	return civ3::call_at(c, 0x1c, civ3___loctotime_t,
+	                     {word(st_year), word(st_month), word(st_day), word(st_hour), word(st_minute),
+	                      word(st_second), 0xFFFFFFFFu});
 }
 
 // A local date and time as a time_t: the seconds since 1970 by the
@@ -128,73 +120,57 @@ CIV3_CDECL(__timet_from_ft) {
 // outside 1970-2038; nothing else is checked, and a time past 2038-01-19
 // wraps. The year's argument slot ends up holding the standard-time result.
 CIV3_CDECL(__loctotime_t) {
-	constexpr uint32_t self = civ3::entries::__loctotime_t;
 	const uint32_t yr = A(0), month = A(1), day = A(2), hour = A(3), minute = A(4), second = A(5),
 	               dstflag = A(6);
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0x24;
-	const uint32_t tb = c.ebp - 0x24, result_slot = c.ebp + 8;
-	civ3::push(c, c.ebx);
-	c.ebx = yr - 1900;
-	if (s32(c.ebx) < 70 || s32(c.ebx) > 138) {
-		c.ebx = civ3::pop(c);
-		c.esp = c.ebp;
-		c.ebp = civ3::pop(c);
-		return 0xFFFFFFFFu;
+	const uint32_t year = yr - 1900; // tm_year
+	if (s32(year) < 70 || s32(year) > 138) return 0xFFFFFFFFu;
+	// Later code reads the top byte of what the original saves of edi
+	// (Steam's), or where it calls _isindst, of that call's return address,
+	// which takes its place.
+	civ3::leave(c, -0x34, c.edi);
+	uint32_t yday = days(c, month - 1) + day;
+	if (!(year & 3) && s32(month) > 2) ++yday;
+	// The callees save ebp, the original's frame pointer, and ebx, which
+	// holds the year, and for __tzset esi and edi, the day of the year and
+	// the month.
+	const civ3::Held ebp(c.ebp, c.esp - 4), ebx(c.ebx, year);
+	{
+		const civ3::Held esi(c.esi, yday), edi(c.edi, month);
+		civ3::call_at(c, 0x34, civ3___tzset);
 	}
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	c.edi = month;
-	c.esi = days(c, month - 1) + day;
-	if (!(c.ebx & 3) && s32(month) > 2) ++c.esi;
-	civ3::call(c, civ3___tzset, {}, self + 0x44);
 
-	// Only these fields of the tm are set: _isindst also reads tm_min and
-	// tm_sec, which keep what the stack held.
-	const uint32_t yday = c.esi, year = c.ebx;
-	rc::wr32(c.mem, tb + tm_yday, yday);
-	rc::wr32(c.mem, tb + tm_year, year);
-	rc::wr32(c.mem, tb + tm_hour, hour);
-	rc::wr32(c.mem, tb + tm_mon, month - 1);
+	// The struct tm stays where the original's frame has it, with only these
+	// fields set: _isindst also reads tm_min and tm_sec, which keep what the
+	// stack held.
+	const uint32_t tb = c.esp - 0x28;
+	wr(c, tb + tm_yday, yday);
+	wr(c, tb + tm_year, year);
+	wr(c, tb + tm_hour, hour);
+	wr(c, tb + tm_mon, month - 1);
 	const uint32_t elapsed_days = year * 365 + yday + static_cast<uint32_t>(s32(year - 1) >> 2);
-	c.eax = hour;
-	c.edx = second;
-	c.ecx = ((elapsed_days * 24 + hour) * 60 + minute) * 60 + rc::rd32(c.mem, civ3::globals::_timezone);
-	c.ecx += second + minus_epoch_seconds;
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	rc::wr32(c.mem, result_slot, c.ecx);
-
-	if (dstflag == 1) {
-		c.ecx += rc::rd32(c.mem, civ3::globals::_dstbias);
-	} else if (dstflag == 0xFFFFFFFFu && rc::rd32(c.mem, civ3::globals::_daylight)) {
-		c.eax = tb;
-		const uint32_t dst = civ3::call(c, civ3__isindst, {tb}, self + 0xaa);
-		civ3::pop_ecx(c);
-		c.ecx = rc::rd32(c.mem, result_slot);
-		if (dst) c.ecx += rc::rd32(c.mem, civ3::globals::_dstbias);
-	}
-	c.ebx = civ3::pop(c);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return c.ecx;
+	const uint32_t standard = ((elapsed_days * 24 + hour) * 60 + minute) * 60 + rd(c, civ3::globals::_timezone) +
+	                          second + minus_epoch_seconds;
+	wr(c, c.esp + 4, standard);
+	if (dstflag == 1) return standard + rd(c, civ3::globals::_dstbias);
+	if (dstflag == 0xFFFFFFFFu && rd(c, civ3::globals::_daylight) &&
+	    civ3::call_at(c, 0x2c, civ3__isindst, {tb}, civ3::entries::__loctotime_t + 0xaa))
+		return standard + rd(c, civ3::globals::_dstbias);
+	return standard;
 }
 
 // Sets the time zone up on the first call only, under the time lock.
 // Returns eax as it finds it then, else what _unlock leaves.
 CIV3_CDECL(__tzset) {
-	constexpr uint32_t self = civ3::entries::__tzset;
-	if (rc::rd32(c.mem, civ3::globals::tz_first_time)) return c.eax;
-	civ3::call(c, civ3__lock, {time_lock}, self + 0x10);
+	if (rd(c, civ3::globals::tz_first_time)) return c.eax;
+	civ3::call(c, civ3__lock, {time_lock});
+	// _tzset_lk's local that WideCharToMultiByte may leave unset holds ecx:
+	// what the original's `pop ecx` takes off the stack after the lock.
 	civ3::pop_ecx(c);
-	if (!rc::rd32(c.mem, civ3::globals::tz_first_time)) {
-		civ3::call(c, civ3__tzset_lk, {}, self + 0x1f);
-		rc::wr32(c.mem, civ3::globals::tz_first_time, rc::rd32(c.mem, civ3::globals::tz_first_time) + 1);
+	if (!rd(c, civ3::globals::tz_first_time)) {
+		civ3::call(c, civ3__tzset_lk);
+		wr(c, civ3::globals::tz_first_time, rd(c, civ3::globals::tz_first_time) + 1);
 	}
-	const uint32_t r = civ3::call(c, civ3__unlock, {time_lock}, self + 0x2c);
-	civ3::pop_ecx(c);
-	return r;
+	return civ3::call(c, civ3__unlock, {time_lock});
 }
 
 // The time zone, from the TZ variable if it is set and not empty, else from
@@ -207,184 +183,113 @@ CIV3_CDECL(__tzset) {
 // where it has a daylight date and a daylight bias, by its dates; the names
 // are converted from UTF-16 by the runtime's code page, or empty where they
 // cannot be exactly. Either way the cached transition dates are dropped.
+// Returns the daylight name's buffer, -1 if Windows does not know the zone,
+// or what _unlock leaves where TZ changes nothing.
 CIV3_CDECL(_tzset_lk) {
-	constexpr uint32_t self = civ3::entries::_tzset_lk;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx);
-	civ3::push(c, c.ecx);
-	const uint32_t used_default = c.ebp - 4, negative = c.ebp - 8;
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	civ3::push(c, env_lock);
-	c.edi = civ3::pop(c);
-	c.ebx = 0;
-	// The lock's argument stays on the stack as the slot of the calls that
-	// follow.
-	civ3::push(c, c.edi);
-	rc::wr32(c.mem, negative, 0);
-	civ3::call(c, civ3__lock, {}, self + 0x16);
-	rc::wr32(c.mem, civ3::globals::dstend + tr_year, 0xFFFFFFFFu);
-	rc::wr32(c.mem, civ3::globals::dststart + tr_year, 0xFFFFFFFFu);
-	rc::wr32(c.mem, civ3::globals::tzapiused, 0);
-	rc::wr32(c.mem, c.esp, civ3::globals::str_TZ);
-	c.esi = civ3::call(c, civ3__getenv_lk, {}, self + 0x36);
-	c.ecx = civ3::pop(c);
+	// Where WideCharToMultiByte says whether it used the default character:
+	// a local that the original reserves with `push ecx`, so that it holds
+	// ecx where the call does not set it.
+	const uint32_t used_default = c.esp - 8;
+	wr(c, used_default, c.ecx);
+	// The callees save ebp, the original's frame pointer, and ebx, esi and
+	// edi, which hold 0, TZ and the lock's number.
+	const civ3::Held ebp(c.ebp, c.esp - 4), ebx(c.ebx, 0), esi(c.esi, c.esi), edi(c.edi, env_lock);
+	uint32_t& tz = c.esi;
+	civ3::call_at(c, 0x18, civ3__lock, {env_lock});
+	wr(c, civ3::globals::dstend + tr_year, 0xFFFFFFFFu);
+	wr(c, civ3::globals::dststart + tr_year, 0xFFFFFFFFu);
+	wr(c, civ3::globals::tzapiused, 0);
+	tz = civ3::call_at(c, 0x18, civ3__getenv_lk, {civ3::globals::str_TZ});
+	const auto unlock = [&](uint32_t depth) { return civ3::call_at(c, depth, civ3__unlock, {env_lock}); };
 
-	const auto finish = [&] {
-		c.edi = civ3::pop(c);
-		c.esi = civ3::pop(c);
-		c.ebx = civ3::pop(c);
-		c.esp = c.ebp;
-		c.ebp = civ3::pop(c);
-		return c.eax;
-	};
-	const auto unlock_and_finish = [&] {
-		c.eax = civ3::call(c, civ3__unlock, {c.edi}, self + 0x281);
-		civ3::pop_ecx(c);
-		return finish();
-	};
-
-	if (!c.esi) {
-		civ3::push(c, c.edi);
-		civ3::call(c, civ3__unlock, {}, self + 0x47);
-		rc::wr32(c.mem, c.esp, civ3::globals::tzinfo);
-		// GetTimeZoneInformation pops the slot.
-		c.esp += 4;
-		c.eax = civ3::call_import(c, civ3::imports::GetTimeZoneInformation, {civ3::globals::tzinfo}, self + 0x54);
-		if (c.eax == time_zone_id_invalid) return finish();
-		c.eax = rc::rd32(c.mem, tzinfo(tz_bias)) * 60;
-		c.ecx = rc::rd32(c.mem, tzinfo(tz_standard_bias));
-		civ3::push(c, 1);
-		c.edx = civ3::pop(c);
-		rc::wr32(c.mem, civ3::globals::_timezone, c.eax);
-		rc::wr32(c.mem, civ3::globals::tzapiused, c.edx);
+	if (!tz) {
+		unlock(0x18);
+		if (call_import_at(c, 0x18, civ3::imports::GetTimeZoneInformation, {civ3::globals::tzinfo}) ==
+		    time_zone_id_invalid)
+			return time_zone_id_invalid;
+		const uint32_t standard_bias = rd(c, tzinfo(tz_standard_bias));
+		uint32_t timezone = rd(c, tzinfo(tz_bias)) * 60;
+		wr(c, civ3::globals::_timezone, timezone);
+		wr(c, civ3::globals::tzapiused, 1);
 		if (rc::rd16(c.mem, tzinfo(tz_standard_date + st_month))) {
-			c.esi = c.ecx * 60;
-			c.eax += c.esi;
-			rc::wr32(c.mem, civ3::globals::_timezone, c.eax);
+			timezone += standard_bias * 60;
+			wr(c, civ3::globals::_timezone, timezone);
 		}
-		if (rc::rd16(c.mem, tzinfo(tz_daylight_date + st_month)) &&
-		    (c.eax = rc::rd32(c.mem, tzinfo(tz_daylight_bias)))) {
-			rc::wr32(c.mem, civ3::globals::_daylight, c.edx);
-			c.eax = (c.eax - c.ecx) * 60;
-			rc::wr32(c.mem, civ3::globals::_dstbias, c.eax);
+		const uint32_t daylight_bias = rd(c, tzinfo(tz_daylight_bias));
+		if (rc::rd16(c.mem, tzinfo(tz_daylight_date + st_month)) && daylight_bias) {
+			wr(c, civ3::globals::_daylight, 1);
+			wr(c, civ3::globals::_dstbias, (daylight_bias - standard_bias) * 60);
 		} else {
-			rc::wr32(c.mem, civ3::globals::_daylight, 0);
-			rc::wr32(c.mem, civ3::globals::_dstbias, 0);
+			wr(c, civ3::globals::_daylight, 0);
+			wr(c, civ3::globals::_dstbias, 0);
 		}
 		// Each name into its 64-byte buffer: cut at 63 bytes, or empty if
 		// the conversion fails or needs the default character.
-		c.esi = rc::rd32(c.mem, civ3::imports::WideCharToMultiByte);
-		c.edi = wc_flags;
-		uint32_t ret = self + 0xe6;
 		for (int i = 0; i < 2; ++i) {
 			const uint32_t name = tzinfo(i ? tz_daylight_name : tz_standard_name);
-			c.eax = used_default;
-			const uint32_t ok = civ3::call_indirect(
-				c, c.esi,
-				{rc::rd32(c.mem, civ3::globals::__lc_codepage), c.edi, name, 0xFFFFFFFFu, tz_name(c, i), 0x3F, c.ebx,
-			     used_default},
-				ret);
-			c.eax = tz_name(c, i);
-			rc::wr8(c.mem, ok && !rc::rd32(c.mem, used_default) ? c.eax + 0x3F : c.eax, 0);
-			ret = self + 0x11f;
+			const uint32_t ok = call_import_at(
+				c, 0x18, civ3::imports::WideCharToMultiByte,
+				{rd(c, civ3::globals::__lc_codepage), wc_flags, name, 0xFFFFFFFFu, tz_name(c, i), 0x3F, 0, used_default});
+			rc::wr8(c.mem, ok && !rd(c, used_default) ? tz_name(c, i) + 0x3F : tz_name(c, i), 0);
 		}
-		return finish();
+		return tz_name(c, 1);
 	}
 
-	if (!rc::rd8(c.mem, c.esi)) return unlock_and_finish();
-	c.eax = rc::rd32(c.mem, civ3::globals::lastTZ);
-	if (c.eax) {
-		const uint32_t differ = civ3::call(c, civ3_strcmp, {c.esi, c.eax}, self + 0x157);
-		civ3::pop_ecx(c);
-		if (!differ) return unlock_and_finish();
-	}
+	if (!rc::rd8(c.mem, tz)) return unlock(0x18);
+	if (const uint32_t last = rd(c, civ3::globals::lastTZ); last && !civ3::call_at(c, 0x18, civ3_strcmp, {tz, last}))
+		return unlock(0x18);
 	// free, strlen and malloc leave their arguments on the stack until the
 	// add esp after them.
-	const uint32_t esp = c.esp;
-	civ3::push(c, rc::rd32(c.mem, civ3::globals::lastTZ));
-	civ3::call(c, civ3_free, {}, self + 0x16c);
-	civ3::push(c, c.esi);
-	c.eax = civ3::call(c, civ3_strlen, {}, self + 0x172) + 1;
-	civ3::push(c, c.eax);
-	c.eax = civ3::call(c, civ3_malloc, {}, self + 0x179);
-	c.esp = esp;
-	rc::wr32(c.mem, civ3::globals::lastTZ, c.eax);
-	if (!c.eax) return unlock_and_finish();
-	civ3::push(c, c.esi);
-	civ3::push(c, c.eax);
-	civ3::call(c, civ3_strcpy, {}, self + 0x190);
-	civ3::push(c, c.edi);
-	civ3::call(c, civ3__unlock, {}, self + 0x196);
-	civ3::call(c, civ3_strncpy, {tz_name(c, 0), c.esi, 3}, self + 0x1a4);
-	c.esp = esp;
-	c.eax = tz_name(c, 0);
-	c.esi += 3;
-	rc::wr8(c.mem, c.eax + 3, 0);
-	if (rc::rd8(c.mem, c.esi) == '-') {
-		rc::wr32(c.mem, negative, 1);
-		++c.esi;
-	}
+	civ3::call_at(c, 0x18, civ3_free, {rd(c, civ3::globals::lastTZ)});
+	const uint32_t size = civ3::call_at(c, 0x1c, civ3_strlen, {tz}) + 1;
+	const uint32_t copy = civ3::call_at(c, 0x20, civ3_malloc, {size});
+	wr(c, civ3::globals::lastTZ, copy);
+	if (!copy) return unlock(0x18);
+	civ3::call_at(c, 0x18, civ3_strcpy, {copy, tz});
+	unlock(0x20);
+	civ3::call_at(c, 0x24, civ3_strncpy, {tz_name(c, 0), tz, 3});
+	rc::wr8(c.mem, tz_name(c, 0) + 3, 0);
+	tz += 3;
+	const bool negative = rc::rd8(c.mem, tz) == '-';
+	if (negative) ++tz;
 
 	// The hours, then minutes and seconds after colons. The original
-	// compares signed bytes, which gives the same as unsigned for digits.
+	// compares signed bytes, which gives the same as unsigned for digits,
+	// against '0' in bl, which the callees after the first save.
 	const auto is_digit = [&](uint8_t b) { return b >= '0' && b <= '9'; };
-	c.eax = civ3::call(c, civ3_atol, {c.esi}, self + 0x1c6);
-	civ3::pop_ecx(c);
-	c.ebx = (c.ebx & 0xFFFFFF00u) | '0';
-	c.ecx = c.eax * 3600;
-	rc::wr32(c.mem, civ3::globals::_timezone, c.ecx);
-	for (uint8_t b; (b = rc::rd8(c.mem, c.esi)) == '+' || is_digit(b);) ++c.esi;
-	uint32_t ret = self + 0x1f4;
-	for (int part = 0; part < 2 && rc::rd8(c.mem, c.esi) == ':'; ++part) {
-		++c.esi;
-		c.eax = civ3::call(c, civ3_atol, {c.esi}, ret);
-		civ3::pop_ecx(c);
-		if (!part) c.eax *= 60;
-		c.ecx = rc::rd32(c.mem, civ3::globals::_timezone) + c.eax;
-		rc::wr32(c.mem, civ3::globals::_timezone, c.ecx);
-		while (is_digit(rc::rd8(c.mem, c.esi))) ++c.esi;
-		ret = self + 0x21f;
+	uint32_t timezone = civ3::call_at(c, 0x18, civ3_atol, {tz}) * 3600;
+	c.ebx = '0';
+	wr(c, civ3::globals::_timezone, timezone);
+	for (uint8_t b; (b = rc::rd8(c.mem, tz)) == '+' || is_digit(b);) ++tz;
+	for (int part = 0; part < 2 && rc::rd8(c.mem, tz) == ':'; ++part) {
+		++tz;
+		const uint32_t n = civ3::call_at(c, 0x18, civ3_atol, {tz});
+		timezone = rd(c, civ3::globals::_timezone) + (part ? n : n * 60);
+		wr(c, civ3::globals::_timezone, timezone);
+		while (is_digit(rc::rd8(c.mem, tz))) ++tz;
 	}
-	if (rc::rd32(c.mem, negative)) {
-		c.ecx = 0 - c.ecx;
-		rc::wr32(c.mem, civ3::globals::_timezone, c.ecx);
-	}
+	if (negative) wr(c, civ3::globals::_timezone, 0 - timezone);
 
 	// Any character after the offset turns daylight time on: _daylight is
 	// that character, sign-extended.
-	c.eax = static_cast<uint32_t>(static_cast<int8_t>(rc::rd8(c.mem, c.esi)));
-	rc::wr32(c.mem, civ3::globals::_daylight, c.eax);
-	if (c.eax) {
-		civ3::call(c, civ3_strncpy, {tz_name(c, 1), c.esi, 3}, self + 0x263);
-		c.eax = tz_name(c, 1);
-		rc::wr8(c.mem, c.eax + 3, 0);
+	const auto daylight = static_cast<uint32_t>(static_cast<int8_t>(rc::rd8(c.mem, tz)));
+	wr(c, civ3::globals::_daylight, daylight);
+	if (daylight) {
+		civ3::call_at(c, 0x18, civ3_strncpy, {tz_name(c, 1), tz, 3});
+		rc::wr8(c.mem, tz_name(c, 1) + 3, 0);
 	} else {
-		c.eax = tz_name(c, 1);
-		rc::wr8(c.mem, c.eax, 0);
+		rc::wr8(c.mem, tz_name(c, 1), 0);
 	}
-	return finish();
+	return tz_name(c, 1);
 }
 
 // Whether the local time in `tb` is daylight time, under the time lock.
 CIV3_CDECL(_isindst) {
-	constexpr uint32_t self = civ3::entries::_isindst;
 	const uint32_t tb = A(0);
-	civ3::push(c, c.esi);
-	// The lock's argument stays on the stack until the end.
-	civ3::push(c, time_lock);
-	civ3::call(c, civ3__lock, {}, self + 0x8);
-	civ3::push(c, tb);
-	const uint32_t dst = civ3::call(c, civ3__isindst_lk, {}, self + 0x11);
-	civ3::push(c, time_lock);
-	c.esi = dst;
-	civ3::call(c, civ3__unlock, {}, self + 0x1a);
-	c.esp += 0xC;
-	c.eax = c.esi;
-	c.esi = civ3::pop(c);
-	return c.eax;
+	civ3::call_at(c, 4, civ3__lock, {time_lock});
+	const uint32_t dst = civ3::call_at(c, 8, civ3__isindst_lk, {tb});
+	civ3::call_at(c, 0xc, civ3__unlock, {time_lock});
+	return dst;
 }
 
 // 1 if the zone has daylight time and the local time in `tb` (tm_year,
@@ -398,74 +303,50 @@ CIV3_CDECL(_isindst) {
 // them. Both are compared by day of the year first and by the time of day
 // only on those days.
 CIV3_CDECL(_isindst_lk) {
-	constexpr uint32_t self = civ3::entries::_isindst_lk;
 	const uint32_t tb = A(0);
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	c.edi = 0;
-	const auto finish = [&](uint32_t r) {
-		c.edi = civ3::pop(c);
-		c.esi = civ3::pop(c);
-		c.ebx = civ3::pop(c);
-		return r;
-	};
-	if (!rc::rd32(c.mem, civ3::globals::_daylight)) return finish(0);
-	c.esi = tb;
-	civ3::push(c, 1);
-	c.ebx = civ3::pop(c);
-	c.eax = rc::rd32(c.mem, c.esi + tm_year);
-	if (c.eax != rc::rd32(c.mem, civ3::globals::dststart + tr_year) ||
-	    c.eax != rc::rd32(c.mem, civ3::globals::dstend + tr_year)) {
-		if (rc::rd32(c.mem, civ3::globals::tzapiused)) {
+	if (!rd(c, civ3::globals::_daylight)) return 0;
+	// The callees save ebx, esi and edi, which hold 1, tb and 0.
+	const civ3::Held ebx(c.ebx, 1), esi(c.esi, tb), edi(c.edi, 0);
+	const uint32_t year = rd(c, tb + tm_year);
+	if (year != rd(c, civ3::globals::dststart + tr_year) || year != rd(c, civ3::globals::dstend + tr_year)) {
+		if (rd(c, civ3::globals::tzapiused)) {
 			// A SYSTEMTIME's date with a year of 0 is a rule: wDay is the
 			// week of the month (5 the last) and wDayOfWeek the day.
-			const auto convert = [&](uint32_t trantype, uint32_t date, uint32_t year, uint32_t ret) {
+			const auto convert = [&](uint32_t trantype, uint32_t date) {
 				const auto word = [&](uint32_t field) -> uint32_t { return rc::rd16(c.mem, date + field); };
-				const uint32_t month = word(st_month);
-				if (!rc::rd16(c.mem, date + st_year))
-					civ3::call(c, civ3_cvtdate,
-					           {trantype, use_rule, year, month, word(st_day), word(st_day_of_week), 0, word(st_hour),
-					            word(st_minute), word(st_second), word(st_milliseconds)},
-					           ret);
+				const uint32_t y = rd(c, tb + tm_year);
+				if (!word(st_year))
+					civ3::call_at(c, 0xc, civ3_cvtdate,
+					              {trantype, use_rule, y, word(st_month), word(st_day), word(st_day_of_week), 0,
+					               word(st_hour), word(st_minute), word(st_second), word(st_milliseconds)});
 				else
-					civ3::call(c, civ3_cvtdate,
-					           {trantype, use_day, year, month, 0, 0, word(st_day), word(st_hour), word(st_minute),
-					            word(st_second), word(st_milliseconds)},
-					           ret);
+					civ3::call_at(c, 0xc, civ3_cvtdate,
+					              {trantype, use_day, y, word(st_month), 0, 0, word(st_day), word(st_hour),
+					               word(st_minute), word(st_second), word(st_milliseconds)});
 			};
-			convert(start_of_dst, tzinfo(tz_daylight_date), c.eax, self + 0x9e);
-			convert(end_of_dst, tzinfo(tz_standard_date), rc::rd32(c.mem, c.esi + tm_year), self + 0xed);
+			convert(start_of_dst, tzinfo(tz_daylight_date));
+			convert(end_of_dst, tzinfo(tz_standard_date));
 		} else {
-			// Both calls' arguments stay on the stack until the end.
-			const auto push_args = [&](std::initializer_list<uint32_t> args) {
-				for (auto it = args.end(); it != args.begin();) civ3::push(c, *--it);
-			};
-			push_args({start_of_dst, use_rule, c.eax, 4, 1, 0, 0, 2, 0, 0, 0});
-			civ3::call(c, civ3_cvtdate, {}, self + 0x11c);
-			push_args({end_of_dst, use_rule, rc::rd32(c.mem, c.esi + tm_year), 10, 5, 0, 0, 2, 0, 0, 0});
-			civ3::call(c, civ3_cvtdate, {}, self + 0x131);
-			c.esp += 0x58;
+			// The first call's arguments stay on the stack under the second's.
+			civ3::call_at(c, 0xc, civ3_cvtdate, {start_of_dst, use_rule, year, 4, 1, 0, 0, 2, 0, 0, 0});
+			civ3::call_at(c, 0x38, civ3_cvtdate,
+			              {end_of_dst, use_rule, rd(c, tb + tm_year), 10, 5, 0, 0, 2, 0, 0, 0});
 		}
 	}
 
-	c.edx = rc::rd32(c.mem, civ3::globals::dststart + tr_yday);
-	c.eax = rc::rd32(c.mem, civ3::globals::dstend + tr_yday);
-	c.ecx = rc::rd32(c.mem, c.esi + tm_yday);
-	const int32_t start = s32(c.edx), end = s32(c.eax), yday = s32(c.ecx);
+	const int32_t start = s32(rd(c, civ3::globals::dststart + tr_yday)),
+	              end = s32(rd(c, civ3::globals::dstend + tr_yday)), yday = s32(rd(c, tb + tm_yday));
 	if (start < end) {
-		if (yday < start || yday > end) return finish(0);
-		if (yday > start && yday < end) return finish(c.ebx);
+		if (yday < start || yday > end) return 0;
+		if (yday > start && yday < end) return 1;
 	} else {
-		if (yday < end || yday > start) return finish(c.ebx);
-		if (yday > end && yday < start) return finish(0);
+		if (yday < end || yday > start) return 1;
+		if (yday > end && yday < start) return 0;
 	}
-	const uint32_t ms = ((rc::rd32(c.mem, c.esi + tm_hour) * 60 + rc::rd32(c.mem, c.esi + tm_min)) * 60 +
-	                     rc::rd32(c.mem, c.esi + tm_sec)) *
-	                    1000;
-	if (yday == start) c.ecx = s32(ms) >= s32(rc::rd32(c.mem, civ3::globals::dststart + tr_ms));
-	else c.ecx = s32(ms) < s32(rc::rd32(c.mem, civ3::globals::dstend + tr_ms));
-	return finish(c.ecx);
+	const uint32_t ms =
+		((rd(c, tb + tm_hour) * 60 + rd(c, tb + tm_min)) * 60 + rd(c, tb + tm_sec)) * 1000;
+	if (yday == start) return s32(ms) >= s32(rd(c, civ3::globals::dststart + tr_ms));
+	return s32(ms) < s32(rd(c, civ3::globals::dstend + tr_ms));
 }
 
 // Sets the start (trantype 1) or the end (any other) of daylight time in
@@ -476,74 +357,52 @@ CIV3_CDECL(_isindst_lk) {
 // that crosses midnight. Steam's original has MSVC 6's bug: the first
 // such day of a month that starts on that day of the week is taken a week
 // late (wday < dayofweek where it means <=); GOG's has the fix. The year's
-// argument slot holds year & 3 after a rule.
+// argument slot holds year & 3 after a rule. Returns the milliseconds.
 CIV3_CDECL(cvtdate) {
 	const uint32_t trantype = A(0), datetype = A(1), year = A(2), month = A(3), week = A(4), dayofweek = A(5),
 	               date = A(6), hour = A(7), minute = A(8), second = A(9), msec = A(10);
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ebx);
-	c.ebx = year;
-	civ3::push(c, c.esi);
+	uint32_t yday;
 	if (datetype == use_rule) {
-		c.eax = month;
-		const uint32_t leap_slot = c.ebp + 0x10; // the year's
-		rc::wr32(c.mem, leap_slot, year & 3);
-		c.esi = month << 2;
+		const uint32_t leap = year & 3;
+		wr(c, c.esp + 0xc, leap);
 		const uint32_t first = year_days(c, year, month - 1) + 1;
-		c.ecx = first;
-		c.edx = year * 365;
-		civ3::push(c, c.edi);
 		// The weekday of the month's first day: 1970-01-01 (day 25567
 		// from 1900) was a Thursday.
-		civ3::push(c, 7);
-		civ3::pop(c);
-		const int32_t elapsed = s32(c.edx + first + static_cast<uint32_t>(s32(year - 1) >> 2) - 25563);
-		c.edx = static_cast<uint32_t>(elapsed % 7);
-		c.eax = week;
-		civ3::pop(c);
+		const int32_t wday = s32(year * 365 + first + static_cast<uint32_t>(s32(year - 1) >> 2) - 25563) % 7;
 		bool before;
-		if constexpr (civ3::release_is_gog) before = s32(c.edx) <= s32(dayofweek);
-		else before = s32(c.edx) < s32(dayofweek);
-		c.eax = week * 7 - c.edx + dayofweek;
-		c.ecx += before ? c.eax - 7 : c.eax;
+		if constexpr (civ3::release_is_gog) before = wday <= s32(dayofweek);
+		else before = wday < s32(dayofweek);
+		yday = first + week * 7 - static_cast<uint32_t>(wday) + dayofweek - (before ? 7 : 0);
 		if (week == 5) {
-			c.esi = rc::rd32(c.mem, leap_slot) ? days(c, month) : lpdays(c, month);
-			if (s32(c.ecx) > s32(c.esi)) c.ecx -= 7;
+			const uint32_t last = leap ? days(c, month) : lpdays(c, month);
+			if (s32(yday) > s32(last)) yday -= 7;
 		}
 	} else {
-		c.eax = month;
-		c.ecx = year_days(c, year, month - 1) + date;
+		yday = year_days(c, year, month - 1) + date;
 	}
 	if (trantype == start_of_dst) {
-		c.eax = ((hour * 60 + minute) * 60 + second) * 1000 + msec;
-		rc::wr32(c.mem, civ3::globals::dststart + tr_yday, c.ecx);
-		rc::wr32(c.mem, civ3::globals::dststart + tr_year, c.ebx);
-		rc::wr32(c.mem, civ3::globals::dststart + tr_ms, c.eax);
-	} else {
-		rc::wr32(c.mem, civ3::globals::dstend + tr_yday, c.ecx);
-		c.eax = ((hour * 60 + minute) * 60 + rc::rd32(c.mem, civ3::globals::_dstbias) + second) * 1000 + msec;
-		rc::wr32(c.mem, civ3::globals::dstend + tr_ms, c.eax);
-		if (s32(c.eax) < 0) {
-			c.eax += ms_per_day;
-			--c.ecx;
-			rc::wr32(c.mem, civ3::globals::dstend + tr_ms, c.eax);
-			rc::wr32(c.mem, civ3::globals::dstend + tr_yday, c.ecx);
-		} else {
-			c.edx = ms_per_day;
-			if (s32(c.eax) >= s32(c.edx)) {
-				c.eax -= c.edx;
-				++c.ecx;
-				rc::wr32(c.mem, civ3::globals::dstend + tr_ms, c.eax);
-				rc::wr32(c.mem, civ3::globals::dstend + tr_yday, c.ecx);
-			}
-		}
-		rc::wr32(c.mem, civ3::globals::dstend + tr_year, c.ebx);
+		const uint32_t ms = ((hour * 60 + minute) * 60 + second) * 1000 + msec;
+		wr(c, civ3::globals::dststart + tr_yday, yday);
+		wr(c, civ3::globals::dststart + tr_year, year);
+		wr(c, civ3::globals::dststart + tr_ms, ms);
+		return ms;
 	}
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	c.ebp = civ3::pop(c);
-	return c.eax;
+	uint32_t ms = ((hour * 60 + minute) * 60 + rd(c, civ3::globals::_dstbias) + second) * 1000 + msec;
+	wr(c, civ3::globals::dstend + tr_yday, yday);
+	wr(c, civ3::globals::dstend + tr_ms, ms);
+	if (s32(ms) < 0 || s32(ms) >= s32(ms_per_day)) {
+		if (s32(ms) < 0) {
+			ms += ms_per_day;
+			--yday;
+		} else {
+			ms -= ms_per_day;
+			++yday;
+		}
+		wr(c, civ3::globals::dstend + tr_ms, ms);
+		wr(c, civ3::globals::dstend + tr_yday, yday);
+	}
+	wr(c, civ3::globals::dstend + tr_year, year);
+	return ms;
 }
 
 // The value of the environment variable `option` (only "TZ" is asked
@@ -552,165 +411,92 @@ CIV3_CDECL(cvtdate) {
 // Without environ, the wide environment is converted first, if there is
 // one; before the environment is set up there is nothing.
 CIV3_CDECL(_getenv_lk) {
-	constexpr uint32_t self = civ3::entries::_getenv_lk;
 	const uint32_t option = A(0);
-	const bool initialized = rc::rd32(c.mem, civ3::globals::__env_initialized);
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	c.esi = rc::rd32(c.mem, civ3::globals::_environ);
-	civ3::push(c, c.edi);
-	const auto finish = [&](uint32_t r) {
-		c.edi = civ3::pop(c);
-		c.esi = civ3::pop(c);
-		c.ebx = civ3::pop(c);
-		return r;
-	};
-	if (!initialized) return finish(0);
-	if (!c.esi) {
-		if (!rc::rd32(c.mem, civ3::globals::_wenviron)) return finish(0);
-		if (civ3::call(c, civ3___wtomb_environ, {}, self + 0x23)) return finish(0);
-		c.esi = rc::rd32(c.mem, civ3::globals::_environ);
-		if (!c.esi) return finish(0);
+	if (!rd(c, civ3::globals::__env_initialized)) return 0;
+	// The callees save esi, ebx and edi, which hold the entry of environ,
+	// the option and its length.
+	const civ3::Held esi(c.esi, rd(c, civ3::globals::_environ)), ebx(c.ebx, c.ebx), edi(c.edi, c.edi);
+	uint32_t& entry = c.esi;
+	if (!entry) {
+		if (!rd(c, civ3::globals::_wenviron) || civ3::call_at(c, 0xc, civ3___wtomb_environ)) return 0;
+		entry = rd(c, civ3::globals::_environ);
+		if (!entry) return 0;
 	}
+	if (!option) return 0;
 	c.ebx = option;
-	if (!c.ebx) return finish(0);
-	c.edi = civ3::call(c, civ3_strlen, {c.ebx}, self + 0x3f);
-	civ3::pop_ecx(c);
-	for (; (c.eax = rc::rd32(c.mem, c.esi)); c.esi += 4) {
-		const uint32_t length = civ3::call(c, civ3_strlen, {c.eax}, self + 0x4e);
-		civ3::pop_ecx(c);
-		c.eax = length;
-		if (length <= c.edi) continue;
-		c.eax = rc::rd32(c.mem, c.esi);
-		if (rc::rd8(c.mem, c.eax + c.edi) != '=') continue;
-		if (!civ3::call(c, civ3__mbsnbicoll, {c.eax, c.ebx, c.edi}, self + 0x63))
-			return finish(rc::rd32(c.mem, c.esi) + c.edi + 1);
+	const uint32_t length = c.edi = civ3::call_at(c, 0xc, civ3_strlen, {option});
+	for (uint32_t s; (s = rd(c, entry)); entry += 4) {
+		if (civ3::call_at(c, 0xc, civ3_strlen, {s}) <= length) continue;
+		if (rc::rd8(c.mem, rd(c, entry) + length) != '=') continue;
+		if (!civ3::call_at(c, 0xc, civ3__mbsnbicoll, {rd(c, entry), option, length}))
+			return rd(c, entry) + length + 1;
 	}
-	return finish(0);
+	return 0;
 }
 
 #ifdef CIV3_RELEASE_GOG
 
 // The milliseconds since the program started (__inittime), from the system
 // time as a 64-bit count of 100 ns, its high dword multiplied out by
-// _allmul as the original does; the low dword of the quotient.
+// _allmul as the original does; the low dword of the quotient. The FILETIME
+// stays where the original's frame has it.
 CIV3_CDECL(clock) {
-	constexpr uint32_t self = civ3::entries::clock;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx);
-	civ3::push(c, c.ecx);
-	const uint32_t now = c.ebp - 8; // a FILETIME, low dword first
-	c.eax = now;
-	civ3::push(c, c.edi);
-	civ3::call_import(c, civ3::imports::GetSystemTimeAsFileTime, {now}, self + 0x10);
-	civ3::call(c, civ3__allmul, {rc::rd32(c.mem, now + 4), 0, 0, 1}, self + 0x1e);
-	const uint64_t start =
-		rc::rd32(c.mem, civ3::globals::_start_time) | uint64_t{rc::rd32(c.mem, civ3::globals::_start_time + 4)} << 32;
-	c.ecx = rc::rd32(c.mem, now);
-	c.edi = 0;
-	const uint64_t ticks = (uint64_t{c.edx} << 32 | c.eax) - start + c.ecx;
-	c.eax = static_cast<uint32_t>(ticks);
-	c.edx = static_cast<uint32_t>(ticks >> 32);
-	const uint32_t r = civ3::call(c, civ3__aulldiv, {c.eax, c.edx, 10000, c.edi}, self + 0x40);
-	c.edi = civ3::pop(c);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return r;
+	const uint32_t now = c.esp - 0xc; // low dword first
+	call_import_at(c, 0x10, civ3::imports::GetSystemTimeAsFileTime, {now});
+	// The callees save ebp, the original's frame pointer, and _aulldiv's
+	// edi, which holds 0.
+	const civ3::Held ebp(c.ebp, c.esp - 4);
+	civ3::call_at(c, 0x10, civ3__allmul, {rd(c, now + 4), 0, 0, 1});
+	const uint64_t start = rd(c, civ3::globals::_start_time) | uint64_t{rd(c, civ3::globals::_start_time + 4)} << 32;
+	const uint64_t ticks = (uint64_t{c.edx} << 32 | c.eax) - start + rd(c, now);
+	const civ3::Held edi(c.edi, 0);
+	return civ3::call_at(c, 0x10, civ3__aulldiv,
+	                     {static_cast<uint32_t>(ticks), static_cast<uint32_t>(ticks >> 32), 10000, 0});
 }
 
 // The time now as a time_t: the local time, taken back to UTC by
 // __loctotime_t with Windows' daylight flag (1 in daylight time where the
 // zone has a daylight date and bias, 0 otherwise, -1 if Windows does not
 // know). The flag is asked again only when the UTC minute changes. Stores
-// the result at `timeptr` too, if there is one.
+// the result at `timeptr` too, if there is one. The SYSTEMTIMEs and the
+// TIME_ZONE_INFORMATION stay where the original's frame has them.
 CIV3_CDECL(time) {
-	constexpr uint32_t self = civ3::entries::time;
 	const uint32_t timeptr = A(0);
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0xCC;
-	const uint32_t local = c.ebp - 0x10, utc = c.ebp - 0x20, info = c.ebp - 0xCC;
-	c.eax = local;
-	civ3::call_import(c, civ3::imports::GetLocalTime, {local}, self + 0x13);
-	c.eax = utc;
-	civ3::call_import(c, civ3::imports::GetSystemTime, {utc}, self + 0x1d);
+	const uint32_t local = c.esp - 0x14, utc = c.esp - 0x24, info = c.esp - 0xd0;
+	call_import_at(c, 0xd0, civ3::imports::GetLocalTime, {local});
+	call_import_at(c, 0xd0, civ3::imports::GetSystemTime, {utc});
 	bool cached = true;
-	for (const uint32_t field : {st_minute, st_hour, st_day, st_month, st_year}) {
-		const uint16_t w = rc::rd16(c.mem, utc + field);
-		c.eax = (c.eax & 0xFFFF0000u) | w;
-		if (w != rc::rd16(c.mem, civ3::globals::gmt_cache + field)) {
+	for (const uint32_t field : {st_minute, st_hour, st_day, st_month, st_year})
+		if (rc::rd16(c.mem, utc + field) != rc::rd16(c.mem, civ3::globals::gmt_cache + field)) {
 			cached = false;
 			break;
 		}
-	}
-	if (cached) {
-		c.eax = rc::rd32(c.mem, civ3::globals::dstflag_cache);
-	} else {
-		c.eax = info;
-		const uint32_t state = civ3::call_import(c, civ3::imports::GetTimeZoneInformation, {info}, self + 0x72);
-		if (state == time_zone_id_invalid) {
-			c.eax = 0xFFFFFFFFu;
-		} else if (state == time_zone_id_daylight && rc::rd16(c.mem, info + tz_daylight_date + st_month) &&
-		           rc::rd32(c.mem, info + tz_daylight_bias)) {
-			civ3::push(c, 1);
-			c.eax = civ3::pop(c);
-		} else {
-			c.eax = 0;
-		}
-		civ3::push(c, c.esi);
-		civ3::push(c, c.edi);
-		for (uint32_t k = 0; k < systemtime_size; k += 4)
-			rc::wr32(c.mem, civ3::globals::gmt_cache + k, rc::rd32(c.mem, utc + k));
-		c.edi = civ3::pop(c);
-		rc::wr32(c.mem, civ3::globals::dstflag_cache, c.eax);
-		c.esi = civ3::pop(c);
+	uint32_t dstflag = rd(c, civ3::globals::dstflag_cache);
+	if (!cached) {
+		const uint32_t state = call_import_at(c, 0xd0, civ3::imports::GetTimeZoneInformation, {info});
+		if (state == time_zone_id_invalid)
+			dstflag = 0xFFFFFFFFu;
+		else
+			dstflag = state == time_zone_id_daylight && rc::rd16(c.mem, info + tz_daylight_date + st_month) &&
+			          rd(c, info + tz_daylight_bias);
+		for (uint32_t k = 0; k < systemtime_size; k += 4) wr(c, civ3::globals::gmt_cache + k, rd(c, utc + k));
+		wr(c, civ3::globals::dstflag_cache, dstflag);
 	}
 	const auto word = [&](uint32_t field) -> uint32_t { return rc::rd16(c.mem, local + field); };
-	const uint32_t dstflag = c.eax;
-	c.eax = word(st_year);
-	const uint32_t r = civ3::call(c, civ3___loctotime_t,
-	                              {word(st_year), word(st_month), word(st_day), word(st_hour), word(st_minute),
-	                               word(st_second), dstflag},
-	                              self + 0xce);
-	c.ecx = timeptr;
-	if (c.ecx) rc::wr32(c.mem, c.ecx, r);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
+	const uint32_t r = civ3::call_at(c, 0xd0, civ3___loctotime_t,
+	                                 {word(st_year), word(st_month), word(st_day), word(st_hour), word(st_minute),
+	                                  word(st_second), dstflag});
+	if (timeptr) wr(c, timeptr, r);
 	return r;
 }
 
 // In the C locale (civ3/crt/c_locale.h), which the game never leaves: ASCII
 // letters only, and like the original it writes only those. Returns the
-// string, with the last byte it looked at in cl and the terminator's address
-// in edx.
+// string.
 CIV3_CDECL(_strlwr) {
 	const uint32_t s = A(0);
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx);
-	civ3::push(c, c.ecx);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	// The buffer the other locales' path would free.
-	rc::wr32(c.mem, c.ebp - 8, 0);
-	c.eax = s;
-	c.edx = s;
-	if (rc::rd8(c.mem, s)) {
-		do {
-			uint8_t b = rc::rd8(c.mem, c.edx);
-			if (b >= 'A' && b <= 'Z') {
-				b += 0x20;
-				rc::wr8(c.mem, c.edx, b);
-			}
-			c.ecx = (c.ecx & 0xFFFFFF00u) | b;
-			++c.edx;
-		} while (rc::rd8(c.mem, c.edx));
-	}
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
+	for (uint32_t p = s; const uint8_t b = rc::rd8(c.mem, p); ++p)
+		if (b >= 'A' && b <= 'Z') rc::wr8(c.mem, p, b + 0x20);
 	return s;
 }
 

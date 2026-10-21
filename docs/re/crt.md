@@ -718,7 +718,8 @@ check, and writes the standard-time result into its year's argument slot.
 It sets only `tm_hour`, `tm_mon`, `tm_year` and `tm_yday` of the struct tm
 it gives `_isindst`, which on a day of a change also reads `tm_min` and
 `tm_sec`: what earlier code left on the stack decides there, which is why
-these functions keep their frames.
+the hand-written functions keep the struct tm where the original has it
+and call at the originals' depths.
 
 `_tzset_lk` takes the zone from TZ (through `_getenv_lk`) or from Windows:
 

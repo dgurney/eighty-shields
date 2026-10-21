@@ -1783,46 +1783,41 @@ steam = 0x0066a964
 gog = 0x0064c294
 args = ["filetime"]
 globals = { tz_first_time = "enum:2", _timezone = "time-offset", _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition", _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", __lc_codepage = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [__loctotime_t]
 steam = 0x00670b16
 gog = 0x00652d18
 args = ["time-year", "time-month", "time-day", "enum:24", "enum:60", "enum:60", "dst-flag"]
 globals = { tz_first_time = "enum:2", _timezone = "time-offset", _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition", _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", __lc_codepage = "int32" }
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-49, 1]] }
+level = "readable"
 
 [__tzset]
 steam = 0x00671a82
 gog = 0x0065396f
 globals = { tz_first_time = "enum:2", _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", _dstbias = "time-offset", __lc_codepage = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_tzset_lk]
 steam = 0x00671ab0
 gog = 0x0065399d
 globals = { _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", _dstbias = "time-offset", __lc_codepage = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_isindst]
 steam = 0x00671d37
 gog = 0x00653c24
 args = ["tm"]
 globals = { _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_isindst_lk]
 steam = 0x00671d58
 gog = 0x00653c45
 args = ["tm"]
 globals = { _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [cvtdate]
 steam = 0x00671f04
@@ -1830,36 +1825,31 @@ gog = 0x00653df1
 args = ["enum:2", "enum:2", "tm-year", "time-month", "enum:6", "enum:7", "time-day", "enum:24", "enum:60",
         "enum:60", "int32"]
 globals = { _dstbias = "time-offset" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_getenv_lk]
 steam = 0x00673841
 gog = 0x006556c1
 args = ["string-or-null"]
 globals = { _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [clock]
 gog = 0x0064ce5f
 globals = { _start_time = "filetime-value" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [time]
 gog = 0x0064ced7
 args = ["pointer-or-null"]
 globals = { tz_first_time = "enum:2", _timezone = "time-offset", _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition", _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", __lc_codepage = "int32", gmt_cache = "systemtime", dstflag_cache = "dst-flag" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_strlwr]
 gog = 0x0064d0c1
 args = ["string"]
 globals = { __lc_handle = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # The end: the atexit table, exit and what it runs (civ3/crt/onexit.cpp and
 # exit.cpp), the runtime errors (exit.cpp and message.cpp) and the signals
