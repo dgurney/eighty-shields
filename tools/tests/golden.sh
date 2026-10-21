@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Golden-master check: replays scripted sessions over two saved games in
-# deterministic mode and prints game-state hashes, and a hash of the game the
-# game saves itself at the end of each session's AI turn. Identical builds give
-# identical output; a change in game behaviour (e.g. after a recompiler fix, or
+# Golden-master check: replays scripted sessions, most of them over saved
+# games, in deterministic mode and prints game-state hashes, and a hash of
+# each game the game saves itself during a session (its autosaves). Identical
+# builds give identical output; a change in game behaviour (e.g. after a recompiler fix, or
 # when a recompiled function is replaced by hand-written code) changes it.
 # The state hashes cover guest memory (including rendered DIB sections), so
 # they are only comparable between runs on the same machine and library
@@ -27,6 +27,29 @@
 # - doomstacked: saves/doomstacked_gog.SAV (GOG, and Steam loads it too), a
 #   late game with the AI winning a war with large stacks, whose AI turn runs
 #   far more combat and AI code. The game autosaves when it ends.
+# - newgame: Quick Start from the main menu, which generates a map. The
+#   player founds a city, changes its production and citizens on the city
+#   screen, automates the worker and plays on to 3750 BC, autosaving at the
+#   start of each turn.
+# - idleworkers: saves/idle_workers_gog.SAV, whose end-of-turn wait runs the
+#   path search of two idle automated workers on every pass of the turn loop
+#   (#63), then the AI's turn.
+# - victory: saves/hiewatha_close_to_score_win.SAV. The last turn ends in a
+#   win on score; the session goes through the end-of-game screens (the
+#   replay, demographics, victory status, Historical Ranking, Hall of Fame),
+#   plays on and autosaves.
+# - defeat: saves/doomstack_almost_dead.sav. The AI asks for an audience and
+#   offers peace, which the player accepts, and on the next AI turn takes the
+#   player's last city.
+# - skirmish: saves/doomstacked_gog.SAV again. The player attacks with a
+#   knight and moves into German territory, and ends the turn: Germany
+#   demands the troops leave, the player asks for a right of passage, is
+#   refused and apologises, and the AI plays its turn.
+#
+# The sessions that load a save open it from a folder of its own, so that the
+# install's saves don't affect the hashes. The sessions only save by
+# autosaving: the Save dialog opens on the install's Saves folder, whose
+# listing would affect them.
 #
 # With STACK_AUDIT_DIR set, each session of a stack audit build writes its log
 # there as <session>.tsv (tools/tests/stack-audit.sh).
@@ -49,17 +72,24 @@ sha256() {
 	if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1
 }
 
-# Plays `script` over `save` as the session `name`, with `hashes` state
-# hashes expected, in $work/<name>.
+# Plays `script` as the session `name` in $work/<name>, over `save` unless
+# it is empty.
 play() {
 	local name=$1 save=$2 script=$3 dir=$work/$1
 	# The overlay's own conquests.ini keeps the install's preferences out of the
 	# run, and its "Latest Save" opens the Load dialog in a folder that holds only
-	# this save, so the install's saves don't affect the hashes either.
-	mkdir -p "$dir/overlay/Conquests/Saves/Golden"
-	cp "$repo/$save" "$dir/overlay/Conquests/Saves/Golden/golden.SAV"
-	printf '[Conquests]\r\nLatest Save=C:\\Civ3\\Conquests\\Saves\\Golden\\golden\r\n' \
-		>"$dir/overlay/Conquests/conquests.ini"
+	# this save, so the install's saves don't affect the hashes either. An empty
+	# Hall of Fame (a line per score) hides the install's.
+	mkdir -p "$dir/overlay/Conquests"
+	: >"$dir/overlay/Conquests/HighScores.cv3"
+	if [[ -n $save ]]; then
+		mkdir -p "$dir/overlay/Conquests/Saves/Golden"
+		cp "$repo/$save" "$dir/overlay/Conquests/Saves/Golden/golden.SAV"
+		printf '[Conquests]\r\nLatest Save=C:\\Civ3\\Conquests\\Saves\\Golden\\golden\r\n' \
+			>"$dir/overlay/Conquests/conquests.ini"
+	else
+		printf '[Conquests]\r\n' >"$dir/overlay/Conquests/conquests.ini"
+	fi
 	if ! env SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_DETERMINISTIC=1 \
 		CIV3R_OVERLAY="$dir/overlay" CIV3R_SCRIPT="$script" CIV3_DIR="$CIV3_DIR" \
 		${STACK_AUDIT_DIR:+"CIV3R_STACK_AUDIT=$STACK_AUDIT_DIR/$name.tsv"} \
@@ -70,11 +100,12 @@ play() {
 }
 
 # Prints the hashes of the session `name` that play() ran: its state hashes,
-# of which there must be `hashes`, then its autosave's, of which there must
-# be one. A session that went otherwise prints what it has and fails.
+# of which there must be `hashes`, then those of its autosaves, of which
+# there must be `autosaves` (one by default). A session that went otherwise
+# prints what it has and fails.
 failed=0
 report() {
-	local name=$1 hashes=$2 dir=$work/$1 found autosaves
+	local name=$1 hashes=$2 expected=${3:-1} dir=$work/$1 found autosaves k
 	if [[ -e $dir/error ]]; then
 		tail -20 "$dir/log" >&2
 		echo "golden.sh: $name: $(cat "$dir/error")" >&2
@@ -92,16 +123,22 @@ report() {
 	shopt -s nullglob
 	autosaves=("$dir"/overlay/Conquests/Saves/Auto/*.SAV)
 	shopt -u nullglob
-	if [[ ${#autosaves[@]} -ne 1 ]]; then
-		echo "golden.sh: $name: expected one autosave, found ${#autosaves[@]}" >&2
+	if [[ ${#autosaves[@]} -ne $expected ]]; then
+		echo "golden.sh: $name: expected $expected autosaves, found ${#autosaves[@]}" >&2
 		failed=1
 		return
 	fi
-	echo "$name: save $(sha256 "${autosaves[0]}") ${autosaves[0]##*/}"
-	if [[ -n $saves ]]; then
-		mkdir -p "$saves"
-		cp "${autosaves[0]}" "$saves/$name.SAV"
-	fi
+	for k in "${!autosaves[@]}"; do
+		echo "$name: save $(sha256 "${autosaves[k]}") ${autosaves[k]##*/}"
+		if [[ -n $saves ]]; then
+			mkdir -p "$saves"
+			if ((expected == 1)); then
+				cp "${autosaves[k]}" "$saves/$name.SAV"
+			else
+				cp "${autosaves[k]}" "$saves/$name-$k.SAV"
+			fi
+		fi
+	done
 }
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
@@ -118,9 +155,55 @@ benchmark+=";hash;quit"
 doomstacked="wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle"
 doomstacked+=";click 726 232;wait idle;hash;key shift+RETURN;wait idle;hash;quit"
 
+# The sessions after these two wait for the game at every step. `load` opens
+# the save and dismisses its summary, as doomstacked does; `returns n` presses
+# Return n times, which ends the turn, answers the advisors and dialogs with
+# their defaults and dismisses the map's messages.
+load="wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle"
+load+=";click 726 232;wait idle"
+returns() {
+	local steps= k
+	for ((k = 0; k < $1; k++)); do steps+=";key RETURN;wait idle"; done
+	echo "$steps"
+}
+# Quick Start, found the city (b, then Return takes the offered name), open
+# it: choose Worker from the production menu, make the citizen an entertainer
+# (clicking its tile), a tax collector (clicking its face) and put it on
+# another tile, close the city, automate the worker (a).
+newgame="wait idle;click 287 383;wait idle;click 287 383;wait idle;click 785 256;wait idle"
+newgame+=";key b;wait idle;key RETURN;wait idle;click 512 372;wait idle"
+newgame+=";click 963 560;wait idle;click 875 255;wait idle;click 640 318;wait idle"
+newgame+=";click 486 460;wait idle;click 600 345;wait idle;key ESCAPE;wait idle;hash"
+newgame+=";key a;wait idle$(returns 8);hash;quit"
+# Mouse moves make the turn loop handle messages, each pass with the workers'
+# path searches.
+idleworkers="$load;hash;move 500 300;wait idle;move 510 310;wait idle$(returns 3);hash;quit"
+# After the win: close the leaders' screen, skip to the end of the replay,
+# close the next four screens (the Historical Ranking ignores clicks until its
+# animation is over) and the Hall of Fame, and play on.
+victory="$load;hash$(returns 7);click 1010 18;wait idle;wait 10000;click 628 407;wait idle"
+for _ in {1..4}; do victory+=";click 988 742;wait idle;wait 10000"; done
+victory+=";click 995 740;wait idle;click 360 224;wait idle;key RETURN;wait idle;hash;quit"
+# Ends on the screen of the defeat.
+defeat="$load;hash$(returns 11);wait 10000;hash;quit"
+# Select the knight north of Cologne, attack the enemy horseman south-west of
+# it with go-to (g), end the turn, ask for a right of passage, apologise.
+skirmish="$load;click 258 168;wait idle;key g;wait idle;click 447 392;wait idle"
+skirmish+=";key shift+RETURN;wait idle;click 465 508;wait idle$(returns 12);hash;quit"
+
 play benchmark saves/benchmark_civ3complete.SAV "$benchmark" &
 play doomstacked saves/doomstacked_gog.SAV "$doomstacked" &
+play newgame "" "$newgame" &
+play idleworkers saves/idle_workers_gog.SAV "$idleworkers" &
+play victory saves/hiewatha_close_to_score_win.SAV "$victory" &
+play defeat saves/doomstack_almost_dead.sav "$defeat" &
+play skirmish saves/doomstacked_gog.SAV "$skirmish" &
 wait
 report benchmark 5
 report doomstacked 2
+report newgame 2 6
+report idleworkers 2
+report victory 2
+report defeat 2
+report skirmish 1
 exit $failed

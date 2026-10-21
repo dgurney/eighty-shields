@@ -4,7 +4,7 @@
 # for the original's reads alone, -DCIV3_OVERRIDES=OFF), and keeps each
 # session's log as <out>/<session>.tsv:
 #
-# - golden.sh's sessions, benchmark and doomstacked;
+# - golden.sh's sessions;
 # - menus: a new game played for a few turns and retired, through the
 #   setup, game and end-of-game screens (tools/tests/menus.txt);
 # - load-<save>: each save of saves/ loaded and saved again.

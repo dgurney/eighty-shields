@@ -1245,9 +1245,11 @@ functions and sites of both releases.
   everything else, so a scripted session is exactly reproducible. The script
   command `hash` logs a hash of the game state (exe data + guest heaps), and
   `CIV3R_STATE_DUMP=<dir>` also writes the hashed memory for diffing.
-  `tools/tests/golden.sh` replays two saves this way, the benchmark and a war
-  of large stacks (golden-master testing, see `docs/ROADMAP.md`), and hashes
-  the game's autosave after each AI turn too; `tools/tests/savediff.py` shows
+  `tools/tests/golden.sh` replays sessions this way (golden-master testing,
+  see `docs/ROADMAP.md`): an AI turn of the benchmark and of a war of large
+  stacks, a new game from Quick Start with the city screen, the path search
+  of idle automated workers, a win and a defeat with the end-of-game screens,
+  and human combat and diplomacy. It hashes the game's autosaves too; `tools/tests/savediff.py` shows
   where two such saves differ, by record (`docs/re/saves.md`, "What varies").
 - The stack audit: a build configured with `-DCIV3_STACK_AUDIT=ON` (best with
   `-DCIV3_OVERRIDES=OFF`, so that only the original's code runs) finds where

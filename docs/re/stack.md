@@ -37,8 +37,8 @@ over the sessions below, both releases, with the static candidates beside it.
 `-DCIV3_STACK_AUDIT=ON -DCIV3_OVERRIDES=OFF`, so that the original's code alone
 writes and reads:
 
-- `benchmark` and `doomstacked`: `tools/tests/golden.sh`'s sessions, an AI turn
-  of each of its saves;
+- `tools/tests/golden.sh`'s sessions (`benchmark`, `doomstacked`, `newgame`,
+  `idleworkers`, `victory`, `defeat`, `skirmish`);
 - `menus`: a new game on a tiny map through the setup screens, a few turns with
   the city screen, the advisors and the Civilopedia, a save, the preferences,
   retiring through the end-of-game screens, and the Hall of Fame
@@ -56,7 +56,7 @@ cd tools && .venv/bin/python -m recomp audit --release ../game_steam/Conquests/C
 ```
 
 writes the tables. The runs take about 8 minutes per release, most of it
-`golden.sh`'s doomstacked session.
+`golden.sh`'s doomstacked and skirmish sessions.
 
 ## Results
 
