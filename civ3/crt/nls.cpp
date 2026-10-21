@@ -95,8 +95,6 @@ CIV3_CDECL(strncnt) {
 	const uint32_t s = A(0), n = A(1);
 	uint32_t k = 0;
 	while (k < n && rd8(c, s + k)) ++k;
-	// The original reads the byte it stops at, also the one past the count.
-	static_cast<void>(rd8(c, s + k));
 	return k;
 }
 
