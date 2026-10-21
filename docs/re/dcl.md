@@ -141,15 +141,21 @@ reconstruction of it, with the same work buffer offsets (zlib's
 - **The callbacks are the game's.** They are guest functions that take
   guest pointers into the work buffer, and run `fread` and `fwrite` on the
   same stack, whose dead frames later code reads (`docs/ARCHITECTURE.md`,
-  "Hand-written functions"). So the library's frames, its pushes and the
-  callee-saved registers its callees see must be the original's, which
-  only code written against the original's machine code gives.
+  "Hand-written functions"). So the library's calls must be at the
+  original's depths, with the callee-saved registers its callees push,
+  which only code written against the original's machine code gives.
 - **Whether pklib's implode writes the original's bytes** would be one
   more thing to check; the hand-written code follows the original's.
 
-So the code is the original's, function by function, as readable C++ over
-guest memory: the work buffers through typed views, every frame and saved
-register as the original leaves them.
+So the code is the original's, function by function, as C++ over guest
+memory, the work buffers through typed views. `crc32`, `implode` and
+`explode` are `readable`: later code reads nothing of their frames
+(`tools/recomp/data/kept.json`), so they keep none, but they call at the
+original's depths with the registers their callees push. The internal
+functions keep the original's frames and saved registers: they are not
+overrides, so the stack audit, which says what later code reads by the
+function that wrote it, does not cover them, and the tester compares their
+frames whole.
 
 ## Verification
 
@@ -159,7 +165,8 @@ register as the original leaves them.
   compressed save and scenario of both installs, their `Civ3XInf.dat` and
   the checkout's saves (explode, and implode of what it decompresses to),
   edge cases and random streams; the output, the return codes, the work
-  buffer, the callbacks' calls and the frames are compared. It passes on
+  buffer, the callbacks' calls and the dead frames by what their writers
+  keep are compared. It passes on
   both releases.
 - `tools/tests/golden.sh` gives the same state hashes and the same saved
   games as before, on both releases.

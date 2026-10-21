@@ -6,12 +6,16 @@
 // (civ3/include/civ3/dcl/dcl.h), and the game frees it right after the call,
 // but the heap keeps its bytes, which the state hashes see: so the code keeps
 // that state where the original does, field by field. The callbacks are the
-// game's, which read and write files through the C runtime on the same stack,
-// so every function keeps the original's frame and the registers its callees
-// push (civ3::push in override.h). The library's other functions are only
-// called from inside it; they are not overrides, and their recompiled copies
-// stay, unused. The code is the same in both releases, at the same offsets
-// from crc32, the library's first function, which give the return addresses.
+// game's, which read and write files through the C runtime on the same stack.
+// crc32, implode and explode keep nothing of their own frames
+// (tools/recomp/data/kept.json), but call at the original's depths with the
+// registers their callees push. The library's other functions are only
+// called from inside it; they are not overrides, so the stack audit does not
+// say what later code reads of their frames, and they keep the original's
+// frames and the registers their callees push (civ3::push in override.h).
+// Their recompiled copies stay, unused. The code is the same in both
+// releases, at the same offsets from crc32, the library's first function,
+// which give the return addresses.
 
 #include "civ3/dcl/dcl.h"
 #include "civ3/override.h"
@@ -28,9 +32,8 @@ void wr8(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr8(c.mem, a, static_cast<uin
 void wr16(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr16(c.mem, a, static_cast<uint16_t>(v)); }
 void wr32(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 
-// A register with its low byte or word replaced, as `mov bl, ...` leaves it.
+// A register with its low byte replaced, as `mov bl, ...` leaves it.
 uint32_t low8(uint32_t r, uint32_t v) { return (r & ~0xFFu) | (v & 0xFF); }
-uint32_t low16(uint32_t r, uint32_t v) { return (r & ~0xFFFFu) | (v & 0xFFFF); }
 // x86 shifts take their count modulo 32.
 uint32_t shl(uint32_t v, uint32_t n) { return v << (n & 31); }
 uint32_t shr(uint32_t v, uint32_t n) { return v >> (n & 31); }
@@ -722,25 +725,33 @@ void gen_asc_tabs(rc::Cpu& c) {
 	pop_ebp_edi_esi_ebx(c);
 }
 
+// The registers that the library's functions and the callbacks push (the
+// game's push esi and edi), whose slots later code may read: implode and
+// explode set them for their calls as the original leaves them, and give the
+// caller's back when they return. They call `depth` bytes below the entry
+// esp, below the slots where the original saves them.
+struct CallerRegisters {
+	rc::Cpu& c;
+	const uint32_t ebx = c.ebx, esi = c.esi, edi = c.edi, ebp = c.ebp;
+	~CallerRegisters() {
+		c.ebx = ebx;
+		c.esi = esi;
+		c.edi = edi;
+		c.ebp = ebp;
+	}
+};
+constexpr uint32_t implode_depth = 16, explode_depth = 12;
+
 } // namespace
 
 // crc32(buffer, &size, &crc): the CRC-32 of the buffer's bytes, continued
 // from *crc, by the reflected polynomial's table but without the usual
 // inversions before and after. *crc is left alone: the result is returned.
 CIV3_CDECL(crc32) {
-	const uint32_t buffer = A(0), size = A(1);
+	const uint32_t buffer = A(0), size = rd32(c, A(1));
 	uint32_t crc = rd32(c, A(2));
-	push(c, c.esi);
-	uint32_t n = rd32(c, size);
-	c.ecx = size;
-	c.edx = n;
-	if (n) {
-		c.edx = buffer;
-		for (; n; --n, ++c.edx)
-			crc = rd32(c, civ3::globals::dcl_crc_table + 4 * ((rd8(c, c.edx) ^ crc) & 0xFF)) ^ crc >> 8;
-		c.ecx = 0;
-	}
-	c.esi = pop(c);
+	for (uint32_t k = 0; k < size; ++k)
+		crc = rd32(c, civ3::globals::dcl_crc_table + 4 * ((rd8(c, buffer + k) ^ crc) & 0xFF)) ^ crc >> 8;
 	return crc;
 }
 
@@ -750,28 +761,17 @@ CIV3_CDECL(crc32) {
 // (the literals' own codes), and of the lengths; 0, or invalid_dictsize or
 // invalid_mode.
 CIV3_CDECL(implode) {
-	constexpr uint32_t self = civ3::entries::implode;
-	const uint32_t read_buf = A(0), write_buf = A(1), work = A(2), param = A(3), mode = A(4), dict_size = A(5);
-	push(c, c.ebx);
-	push(c, c.esi);
-	push(c, c.edi);
-	push(c, c.ebp);
-	c.esi = work;
+	const uint32_t work = A(2), mode = A(4), dict_size = A(5);
 	const civ3::ImplodeWork w(c, work);
-	w.read_buf() = read_buf;
-	w.write_buf() = write_buf;
+	w.read_buf() = A(0);
+	w.write_buf() = A(1);
 	w.dict_size() = rd32(c, dict_size);
-	c.ebx = rd32(c, mode);
-	w.mode() = c.ebx;
-	w.param() = param;
+	w.mode() = rd32(c, mode);
+	w.param() = A(3);
 	w.dict_bits() = 4;
 	w.dict_mask() = 0xf;
-	c.ecx = mode;
-	c.edx = dict_size;
-	auto done = [&](uint32_t r) {
-		pop_ebp_edi_esi_ebx(c);
-		return r;
-	};
+	// The size and the mode are read again after those writes, as the
+	// original reads them.
 	switch (rd32(c, dict_size)) {
 	case 0x1000:
 		++w.dict_bits();
@@ -784,61 +784,51 @@ CIV3_CDECL(implode) {
 	case 0x400:
 		break;
 	default:
-		return done(civ3::dcl::invalid_dictsize);
+		return civ3::dcl::invalid_dictsize;
 	}
-	const uint32_t code_bits = work + implode_code_bits, codes = work + implode_codes;
 	// The literals' codes are shifted left by one: a 0 bit before them, as
 	// the lengths' have a 1 bit.
 	uint32_t i = 0;
 	switch (rd32(c, mode)) {
 	case civ3::dcl::binary:
 		for (; i < 0x100; ++i) {
-			wr8(c, code_bits + i, 9);
-			wr16(c, codes + 2 * i, 2 * i);
+			w.code_bits()[i] = 9;
+			w.codes()[i] = static_cast<uint16_t>(2 * i);
 		}
-		c.ecx = 9;
-		c.edi = 2 * i;
 		break;
 	case civ3::dcl::ascii:
 		for (; i < 0x100; ++i) {
-			c.ecx = low8(c.ecx, rd8(c, civ3::globals::implode_ascii_bits + i) + 1);
-			wr8(c, code_bits + i, c.ecx);
-			c.ecx = low16(c.ecx, 2 * rd16(c, civ3::globals::implode_ascii_codes + 2 * i));
-			wr16(c, codes + 2 * i, c.ecx);
+			w.code_bits()[i] = static_cast<uint8_t>(rd8(c, civ3::globals::implode_ascii_bits + i) + 1);
+			w.codes()[i] = static_cast<uint16_t>(2 * rd16(c, civ3::globals::implode_ascii_codes + 2 * i));
 		}
-		c.edi = civ3::globals::implode_ascii_codes + 2 * i;
 		break;
 	default:
-		return done(civ3::dcl::invalid_mode);
+		return civ3::dcl::invalid_mode;
 	}
 	// The lengths' codes: a 1 bit, the code of the lengths' group, then the
 	// length's offset in the group in the group's extra bits.
-	const uint32_t len_bits = civ3::globals::implode_len_bits, ex_len_bits = civ3::globals::implode_ex_len_bits,
-	               len_codes = civ3::globals::implode_len_codes;
+	uint32_t group = 0;
 	for (uint32_t k = 0; k < 16; ++k) {
-		c.ebx = 0;
-		c.edi = codes + 2 * i;
-		do {
-			c.ecx = low8(c.ecx, rd8(c, ex_len_bits + k) + rd8(c, len_bits + k) + 1);
-			c.ebp = c.ebx;
-			++c.ebx;
-			c.edi += 2;
-			wr8(c, code_bits + i, c.ecx);
-			++i;
-			c.ecx = low8(c.ecx, rd8(c, len_bits + k) + 1);
-			c.ebp = low16(c.ebp, shl(c.ebp & 0xFFFF, c.ecx & 0xFF));
-			c.ecx = low8(c.ecx, rd8(c, len_codes + k)) & 0xFFFF00FFu;
-			c.ecx = low16(c.ecx, 2 * (c.ecx & 0xFF));
-			c.ebp = low16(c.ebp, c.ebp | c.ecx | 1);
-			wr16(c, c.edi - 2, c.ebp);
-			c.ecx = low8(c.ecx, rd8(c, ex_len_bits + k));
-			c.ebp = shl(1, c.ecx & 0xFF);
-		} while (c.ebp > c.ebx);
+		const uint32_t extra = rd8(c, civ3::globals::implode_ex_len_bits + k),
+		               bits = rd8(c, civ3::globals::implode_len_bits + k) + 1,
+		               code = rd8(c, civ3::globals::implode_len_codes + k);
+		group = shl(1, extra);
+		for (uint32_t offset = 0; offset < group; ++offset, ++i) {
+			w.code_bits()[i] = static_cast<uint8_t>(extra + bits);
+			w.codes()[i] = static_cast<uint16_t>(shl(offset, bits & 0xFF) | code << 1 | 1);
+		}
 	}
-	civ3::call(c, copy, {w.dist_codes().addr, civ3::globals::implode_dist_codes, 0x40}, self + 0x176);
-	civ3::call(c, copy, {w.dist_bits().addr, civ3::globals::implode_dist_bits, 0x40}, self + 0x189);
-	civ3::call(c, write_cmp_data, {c.esi}, self + 0x192);
-	return done(civ3::dcl::ok);
+	// copy and write_cmp_data push the registers as the original's loops
+	// leave them: the last group's size, the work buffer and the end of the
+	// codes.
+	const CallerRegisters caller{c};
+	c.ebx = c.ebp = group;
+	c.esi = work;
+	c.edi = w.codes()[i].addr;
+	civ3::call_at(c, implode_depth, copy, {w.dist_codes().addr, civ3::globals::implode_dist_codes, 0x40});
+	civ3::call_at(c, implode_depth, copy, {w.dist_bits().addr, civ3::globals::implode_dist_bits, 0x40});
+	civ3::call_at(c, implode_depth, write_cmp_data, {work});
+	return civ3::dcl::ok;
 }
 
 // explode(read_buf, write_buf, work, param): decompresses what read_buf
@@ -846,57 +836,50 @@ CIV3_CDECL(implode) {
 // it, into what it passes write_buf; 0, or bad_data, invalid_dictsize,
 // invalid_mode or aborted (the data ended early or is corrupt).
 CIV3_CDECL(explode) {
-	constexpr uint32_t self = civ3::entries::explode;
-	const uint32_t read_buf = A(0), write_buf = A(1), work = A(2), param = A(3);
-	push(c, c.ebx);
-	push(c, c.esi);
-	c.esi = work;
-	push(c, c.edi);
+	const uint32_t work = A(2);
 	const civ3::ExplodeWork w(c, work);
-	auto done = [&](uint32_t r) {
-		c.edi = pop(c);
-		c.esi = pop(c);
-		c.ebx = pop(c);
-		return r;
-	};
+	// The read callback and the library's functions push the registers: the
+	// work buffer, its input and the field or table the original fills next.
+	const CallerRegisters caller{c};
+	c.esi = work;
+	c.ebx = w.in_buf().addr;
 	c.edi = w.in_pos().addr;
-	c.ebx = work + explode_in_buf;
-	w.read_buf() = read_buf;
-	w.write_buf() = write_buf;
-	w.param() = param;
+	w.read_buf() = A(0);
+	w.write_buf() = A(1);
+	w.param() = A(3);
 	w.in_pos() = 0x800;
-	const uint32_t got = civ3::call_indirect(c, w.read_buf(), {c.ebx, c.edi, w.param()}, self + 0x34);
+	const uint32_t got =
+		civ3::call_indirect_at(c, explode_depth, w.read_buf(), {w.in_buf().addr, w.in_pos().addr, w.param()});
 	w.in_bytes() = got;
-	if (got <= 4) return done(civ3::dcl::bad_data);
-	w.mode() = rd8(c, c.ebx);
-	c.ecx = rd8(c, work + explode_in_buf + 1);
-	w.dict_bits() = c.ecx;
-	w.bit_buf() = rd8(c, work + explode_in_buf + 2);
+	if (got <= 4) return civ3::dcl::bad_data;
+	w.mode() = w.in_buf()[0];
+	w.dict_bits() = w.in_buf()[1];
+	w.bit_buf() = w.in_buf()[2];
 	w.extra_bits() = 0;
 	w.in_pos() = 3;
-	c.edx = w.dict_bits();
-	if (c.edx < 4 || c.edx > 6) return done(civ3::dcl::invalid_dictsize);
-	c.ecx = low8(c.ecx, 0x10 - c.edx);
-	w.dict_mask() = 0xFFFFu >> (c.ecx & 31);
+	const uint32_t dict_bits = w.dict_bits();
+	if (dict_bits < 4 || dict_bits > 6) return civ3::dcl::invalid_dictsize;
+	w.dict_mask() = 0xFFFFu >> (16 - dict_bits);
 	switch (w.mode()) {
 	case civ3::dcl::binary:
 		break;
 	case civ3::dcl::ascii:
-		civ3::call(c, copy, {w.ascii_bits().addr, civ3::globals::explode_ascii_bits, 0x100}, self + 0xc0);
-		civ3::call(c, gen_asc_tabs, {c.esi}, self + 0xc9);
+		civ3::call_at(c, explode_depth, copy, {w.ascii_bits().addr, civ3::globals::explode_ascii_bits, 0x100});
+		civ3::call_at(c, explode_depth, gen_asc_tabs, {work});
 		break;
 	default:
-		return done(civ3::dcl::invalid_mode);
+		return civ3::dcl::invalid_mode;
 	}
 	c.edi = w.len_bits().addr;
-	civ3::call(c, copy, {c.edi, civ3::globals::explode_len_bits, 0x10}, self + 0xdf);
-	civ3::call(c, gen_decode_tabs, {0x10, c.edi, civ3::globals::explode_len_codes, w.length_codes().addr}, self + 0xf6);
-	civ3::call(c, copy, {w.ex_len_bits().addr, civ3::globals::explode_ex_len_bits, 0x10}, self + 0x10c);
+	civ3::call_at(c, explode_depth, copy, {w.len_bits().addr, civ3::globals::explode_len_bits, 0x10});
+	civ3::call_at(c, explode_depth, gen_decode_tabs,
+	              {0x10, w.len_bits().addr, civ3::globals::explode_len_codes, w.length_codes().addr});
+	civ3::call_at(c, explode_depth, copy, {w.ex_len_bits().addr, civ3::globals::explode_ex_len_bits, 0x10});
 	c.edi = w.dist_bits().addr;
-	civ3::call(c, copy, {w.len_base().addr, civ3::globals::explode_len_base, 0x20}, self + 0x128);
-	civ3::call(c, copy, {c.edi, civ3::globals::explode_dist_bits, 0x40}, self + 0x138);
-	civ3::call(c, gen_decode_tabs, {0x40, c.edi, civ3::globals::explode_dist_codes, w.dist_pos_codes().addr},
-	           self + 0x14f);
-	const uint32_t r = civ3::call(c, expand, {c.esi}, self + 0x158);
-	return done(r == civ3::dcl::decode_error ? civ3::dcl::aborted : civ3::dcl::ok);
+	civ3::call_at(c, explode_depth, copy, {w.len_base().addr, civ3::globals::explode_len_base, 0x20});
+	civ3::call_at(c, explode_depth, copy, {w.dist_bits().addr, civ3::globals::explode_dist_bits, 0x40});
+	civ3::call_at(c, explode_depth, gen_decode_tabs,
+	              {0x40, w.dist_bits().addr, civ3::globals::explode_dist_codes, w.dist_pos_codes().addr});
+	const uint32_t r = civ3::call_at(c, explode_depth, expand, {work});
+	return r == civ3::dcl::decode_error ? civ3::dcl::aborted : civ3::dcl::ok;
 }

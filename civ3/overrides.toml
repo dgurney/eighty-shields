@@ -2885,22 +2885,19 @@ level = "faithful"
 steam = 0x00667230
 gog = 0x006488e0
 test = "dcl"
-frame = true
-level = "faithful"
+level = "readable"
 
 [implode]
 steam = 0x00667270
 gog = 0x00648920
 test = "dcl"
-frame = true
-level = "faithful"
+level = "readable"
 
 [explode]
 steam = 0x00667d50
 gog = 0x00649400
 test = "dcl"
-frame = true
-level = "faithful"
+level = "readable"
 
 # The engine's FLC decoder (civ3/engine/flc.cpp, docs/re/engine.md): the
 # FLC's constructor, close, open and the functions open calls, the frame

@@ -659,9 +659,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   keep the count in their param's slot and run `crc32` over every buffer
   (the game's skip an empty one; the hand-written `crc32` in the
   hand-written tests), and log each call with the library's ebx, esi,
-  edi and ebp, the arguments and `*size`; with the frames compared (`frame
-  = true`), the output, the return code, the work buffer, the CRCs and the
-  log are compared.
+  edi and ebp, the arguments and `*size`; the output, the return code, the
+  work buffer, the CRCs, the log and the dead frames by their writers'
+  keeps are compared.
 
   The FLC decoder's functions (`civ3/engine/flc.cpp`, `docs/re/engine.md`;
   `test = "flc"`) have a test of their own too (`flc.py`): they work on

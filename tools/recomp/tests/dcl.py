@@ -48,9 +48,10 @@ import struct
 import sys
 from dataclasses import dataclass
 
+from .. import registers
 from . import templates as T
 from .gen_funcs import copy_snippet, globals_init, label
-from .harness import BIG, BIG_SIZE, ESP0, M32, OPT_FUNC, OPT_NO_DEMAND, STACK, Snippet, StateGen, Test
+from .harness import BIG, BIG_SIZE, ECX, EDX, ESP0, M32, OPT_FUNC, OPT_NO_DEMAND, STACK, Snippet, StateGen, Test
 
 EXE = "Civ3Conquests.exe"
 NAMES = ("crc32", "implode", "explode")
@@ -547,6 +548,13 @@ def dcl_tests(game: dict, img, places: dict[str, int], sizes: dict[str, int], pr
             lambda rng_, st, cbs, p=raw, n=os.path.getsize(raw), m=data[0], s=DICT_SIZES[data[1]]:
             setup(rng_, st, "implode", p, n, 0, cbs, m, s)])
 
+    # ecx and edx as gen_overrides compares them: all of them with `frame`,
+    # else the parts each function's `keeps` lists.
+    gprs = {}
+    for fn, (_, ov) in by_name.items():
+        parts = registers.ALL if ov.frame else registers.parse(ov.keeps_registers)
+        gprs[fn] = {r: registers.part_bits(p) for r, p in ((ECX, parts >> 3 & 7), (EDX, parts >> 6 & 7)) if p != 7}
+
     tests = []
     for fn, desc, makers in cases:
         va = by_name[fn][0]
@@ -563,7 +571,7 @@ def dcl_tests(game: dict, img, places: dict[str, int], sizes: dict[str, int], pr
             tests.append(Test(snip, "overrides", "dcl", f"{who} {fn} {desc}", gen, opts=OPT_FUNC | OPT_NO_DEMAND,
                               nstates=len(makers), ret_label=ret, functions=tuple((EXE, f) for f in copied),
                               state_key=f"overrides:dcl:{fn}:{desc}", dead=(STACK, ESP0 - T.ESP_SHIFT + 4),
-                              keeps=keeps, big=True, limits=LIMITS))
+                              keeps=keeps, gpr_masks=dict(gprs[fn]), big=True, limits=LIMITS))
     # The longest first, so that the driver processes share them out evenly.
     return sorted(tests, key=lambda t_: -t_.nstates if "edge cases" in t_.desc else 0)
 

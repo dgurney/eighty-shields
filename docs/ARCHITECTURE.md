@@ -574,10 +574,10 @@ C runtime's constructor table) get places of their own
 PKWARE's Data Compression Library, which compresses the saves and
 scenarios (`civ3/dcl/dcl.cpp`, `docs/re/dcl.md`), is the first library
 hand-written whole: `implode`, `explode` and the `crc32` that the game's
-callbacks run are the overrides, and the library's other functions are
-C++ functions of the file that keep the frames of the originals, whose
-return addresses are their offsets from `crc32` (the code is the same in
-both releases). The library keeps all of its state in the caller's work
+callbacks run are the overrides, which are `readable` and keep none of
+their frames, and the library's other functions are C++ functions of the
+file that keep the frames of the originals, whose return addresses are
+their offsets from `crc32` (the code is the same in both releases). The library keeps all of its state in the caller's work
 buffer, which the code reads and writes through typed views
 (`civ3/include/civ3/dcl/dcl.h`) as the original does, so that the heap
 holds the same bytes afterwards. StormLib's `pklib`, a reconstruction of
