@@ -236,6 +236,17 @@ order and register arguments as "<register>=<kind>":
   save's format, the scenario's counts and its version (players.GLOBALS).
   They need one player, whose edge cases (players.EDGES) go through each
   part of it;
+- unit: the address of a unit (world.UNIT) of random bytes whose escorters'
+  vtable has callbacks where the record functions call (write, read,
+  record_size), with the escorters' ids in a vector of their own: none,
+  ten free slots, ids of units and of none, or an empty one, with records
+  of version 2, 1 and others among the edge cases (world.UNIT_EDGES);
+- unit-record: the address of a UNIT record (`fourcc, size, bytes`) with
+  room after it for what the oldest formats copy without a header: of the
+  unit's FOURCC and today's size but in the edge cases of
+  world.UNIT_RECORD_EDGES, the older formats' sizes, a byte shorter or
+  longer, empty, of version 1 and of another FOURCC. It needs one unit,
+  whose edge cases it combines with;
 - the C runtime's file functions' (files.py): fh, fh-in-table, stream,
   stream-or-null, stream-index, path, fopen-mode, find-spec, find-handle
   and filetime from the state's stdio world (world_value), which any of
@@ -307,7 +318,8 @@ what needs the rest of the process: the Win32 functions they import, and
 the game functions of STUBS (the C runtime's allocator, the functions that
 end the process, _msize, the heap's set-up, WinMain, sprintf, the tiles'
 effects' removal, the queries of who holds a tile, which search the
-game's lists, and the C++ runtime's vector constructor), are stubs that both
+game's lists, the C++ runtime's vector constructor and what the units'
+functions call on other objects), are stubs that both
 sides run (hand-written code calls the stub of a function it names). A function of STUBS that is hand-written
 is copied for its own tests, which reach the hand-written function as
 civ3_tested_<name> (civ3/include/civ3/override.h), while the stub takes
@@ -702,9 +714,13 @@ TILE_KINDS = {"tile-io": 2, "tile-records": len(TILE_RECORD_EDGES)}
 # sets, which go with it.
 PLAYER_KINDS = {"player": len(players.EDGES)}
 PLAYER_PARTS = ("player-buffer", "player-records", "player-count")
-# Kinds whose edge states combine: a map, an arena, a DataIO object, a tile
-# or a player with what is around it.
-COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS
+# A unit's record functions (world.UNIT): the slots of its escorters' vtable
+# that they call (write, read, record_size), and the edge units and records.
+UNIT_GUESTS = (("thiscall1", 0x08), ("thiscall1", 0x0C), ("thiscall0", 0x10))
+UNIT_KINDS = {"unit": len(objects.UNIT_EDGES), "unit-record": len(objects.UNIT_RECORD_EDGES)}
+# Kinds whose edge states combine: a map, an arena, a DataIO object, a tile, a
+# player or a unit with what is around it.
+COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1165,6 +1181,14 @@ GAME_STUBS = {
                                                 "mov dword ptr [edi+12], 0", "add edi, dword ptr [esp+16]",
                                                 "dec esi", "jnz 2b", "3:", "pop esi", "pop edi", "ret 20"),
                                             game=True),
+    # What the units' functions call (civ3/game/unit.cpp): the escorters'
+    # reset and the animation's constructor, which allocate, and a unit's
+    # escortee's change and an escorter's addition, which work on other
+    # units. The call log has their objects and arguments.
+    "unit_escorters_reset": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_animation_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_set_escortee": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "unit_add_escorter": Guest(1, RESULT + ("ret 4",), this=True, game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1176,7 +1200,9 @@ STUBS = {
               0x0066daf5: "_msize", 0x00668d51: "sprintf", 0x004f89d0: "tile_effects_remove",
               0x0057a150: "city_owner_at", 0x0057a180: "building_owner_at", 0x00579cc0: "combat_occupier_at",
               0x00579ff0: "occupier_at", 0x005b4350: "count_units_at",
-              0x00668ccf: "eh_vector_constructor_iterator"},
+              0x00668ccf: "eh_vector_constructor_iterator",
+              0x005c0c70: "unit_escorters_reset", 0x00402720: "unit_animation_construct",
+              0x005c1840: "unit_set_escortee", 0x005c15f0: "unit_add_escorter"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit",
@@ -1185,7 +1211,9 @@ STUBS = {
             0x0064f6f0: "_msize", 0x0064a531: "sprintf", 0x004ef9f0: "tile_effects_remove",
             0x0056d770: "city_owner_at", 0x0056d7a0: "building_owner_at", 0x0056d340: "combat_occupier_at",
             0x0056d630: "occupier_at", 0x005a6060: "count_units_at",
-            0x0064a4af: "eh_vector_constructor_iterator"},
+            0x0064a4af: "eh_vector_constructor_iterator",
+            0x005b2370: "unit_escorters_reset", 0x00402270: "unit_animation_construct",
+            0x005b2f10: "unit_set_escortee", 0x005b2cd0: "unit_add_escorter"},
 }
 
 
@@ -1291,6 +1319,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, players.GUESTS)
     if base in PLAYER_PARTS and not param:
         return Kind(text, base)
+    if base == "unit" and not param:
+        return Kind(text, base, UNIT_GUESTS)
     if base in ("xcpt-code", *COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object"):
@@ -1425,6 +1455,10 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
         raise ValueError(f"{path}: [{ov.name}] has tile records or tiles, which need one tile-io")
     if any(k.base in TILE_KINDS and isinstance(where, int) for where, k in parsed):
         raise ValueError(f"{path}: [{ov.name}] has a tile or its records in a global")
+    if bases.count("unit") > 1 or "unit-record" in bases and "unit" not in bases:
+        raise ValueError(f"{path}: [{ov.name}] has unit records or units, which need one unit")
+    if any(k.base in UNIT_KINDS and isinstance(where, int) for where, k in parsed):
+        raise ValueError(f"{path}: [{ov.name}] has a unit or its records in a global")
     return parsed
 
 
@@ -2213,6 +2247,13 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     vals[j2] = buf if k2.base == "player-buffer" else recs if k2.base == "player-records" else \
                         values.get(named.get(dest), 0)
         for j, (_, k) in enumerate(args):
+            if k.base != "unit":
+                continue
+            records = [j2 for j2, (_, k2) in enumerate(args) if k2.base == "unit-record"]
+            vals[j], record = unit_object(rng, lay, st, k, guests, picks[j], [picks[j2] for j2 in records])
+            for j2, a in zip(records, record):
+                vals[j2] = a
+        for j, (_, k) in enumerate(args):
             if k.base == "function-table-end":
                 table, n = ctx["function-table"]
                 e = index // EDGES["function-table"] % EDGES[k.base] if edge else \
@@ -2748,8 +2789,8 @@ def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, gues
                      places: dict[str, int]) -> tuple[bytes, int, int, int]:
     """A world's map, as map_object's: WORLD_MAP_EDGES[edge] or a random small
     one, with as many tiles as its size gives, each one of a pool of tiles
-    (world.world_tile) whose vtable holds the copies of the game's methods
-    of world.TILE_WORLD_SLOTS; and the dummy tile, which the lookups give
+    (objects.world_tile) whose vtable holds the copies of the game's methods
+    of objects.TILE_WORLD_SLOTS; and the dummy tile, which the lookups give
     off the map, such a tile too."""
     if edge is not None:
         width, height, flags = WORLD_MAP_EDGES[edge]
@@ -2941,6 +2982,13 @@ def one_of(rng: random.Random, k: Kind, edge: int | None) -> int:
     if edge is not None:
         return k.values[edge]
     return rng.choice(k.values) if rng.random() < 0.9 else rng.getrandbits(32)
+
+
+def unit_object(rng: random.Random, lay: Layout, st, k: Kind, guests: dict[str, Snippet], edge: int | None,
+                record_edges: list[int | None]) -> tuple[int, list[int]]:
+    """A unit (world.unit_object) with the callbacks of `k` in its
+    escorters' vtable, and its records."""
+    return objects.unit_object(rng, lay.place, st.write, vtable_words(rng, k, guests), edge, record_edges)
 
 
 def result(rng: random.Random) -> int:

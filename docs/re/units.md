@@ -1,0 +1,300 @@
+# Units
+
+The units of a game in progress: the objects that a saved game's UNIT
+records hold, `Game+0x34` of them (`docs/re/saves.md`, "Writing a save, and
+reading it"), and the list that holds them by id. Not the scenario's UNIT
+records (`docs/re/bic.md`, `biq::Unit` in `civ3/include/civ3/game/scenario.h`),
+a section of a scenario's map, which share the FOURCC. The layout is
+`civ3::Unit` (`civ3/include/civ3/game/unit.h`); the constructors and the
+record's size, write and read are hand-written (`civ3/game/unit.cpp`).
+
+Evidence is instruction addresses (Steam unless marked GOG) and the
+benchmark save loaded (`saves/benchmark_civ3complete.SAV`, save format
+0x18, minor 0xa: 1107 units, ids 0 to 1164), whose units hold the same
+bytes in both releases but for pointers and vtables.
+
+## The object
+
+A unit is `new 0x404` (0x0059d9c9, 0x005759ae, 0x00575b97), the same
+layout in both releases: three classes, laid out flat. The unit's base
+derives from DataIO, at 0, with the FOURCC "UNIT", and from a class with
+one virtual method (its scalar deleting destructor) at 0x1c, whose objects
+the game's lists hold: the unit list's items point at 0x1c, so the code
+finds a unit as `item - 0x1c`. The unit's methods take the unit itself.
+Only the unit derives from the base, whose vtable has DataIO's five slots
+and 23 pure ones. Inside it are the ids of its escorters, a record of their
+own (IDLS, at 0x1f8), and the animation, an object of the engine's
+(0x27c, 0x188 bytes, to the end).
+
+| | Steam | GOG |
+|---|---|---|
+| the unit's vtable (28 slots), its list item's at 0x1c (1) | 0x0068add0, 0x0068adcc | 0x0066dcf0, 0x0066dce8 |
+| the base's (28, 5 to 27 `_purecall`), its list item's | 0x0068cb98, 0x0068cb94 | 0x0066fae0, 0x0066fad8 |
+| the list item's own (1), which the base's constructor stores first | 0x00686170 | 0x00669058 |
+| the escorters' (5: DataIO's slots) | 0x0068cb80 | 0x0066fac4 |
+| the unit's constructor (thiscall, returns `this`) | 0x00578230 | 0x0056be00 |
+| the base's constructor, its exception handler | 0x005c1150, 0x00680192 | 0x005b2850, 0x00661e22 |
+| the unit's destructor, scalar deleting destructor (`ret 4`), the item's thunk (`sub ecx, 0x1c; jmp`) | 0x00578310, 0x005782f0, 0x005780b0 | 0x0056bee0, 0x0056bec0, 0x0056bd00 |
+| the base's destructor (exception handler 0x006801eb / 0x00661e7b), scalar deleting destructor, thunk | 0x005c12f0, 0x005c12d0, 0x005dc7f0 | 0x005b29e0, 0x005b29c0, 0x005cd820 |
+| the record's size, write, read (slots 4, 2 and 3; thiscall, write and read `ret 4`) | 0x005dbfc0, 0x005dc000, 0x005dc050 | 0x005cd010, 0x005cd050, 0x005cd0a0 |
+| `init(id, type, owner, barbarian_tribe)` (`ret 0x10`): the game's fields, then `set_state(0)` | 0x005ca540 | 0x005bb9e0 |
+| `Leader::spawn_unit(type, x, y, barbarian_tribe, id, flag, leader_kind, race)` (`ret 0x20`, C3X's name) | 0x00575900 | 0x005694d0 |
+| the escorters' reset to ten free slots, write, read, size, scalar deleting destructor | 0x005c0c70, 0x005c0e30, 0x005c0d50, 0x005c0d20, 0x005c0a70 | 0x005b2370, 0x005b2520, 0x005b2450, 0x005b2420, 0x005b2160 |
+| `set_escortee(id)` (`ret 4`): takes the unit out of its escortee's escorters, sets `escortee` | 0x005c1840 | 0x005b2f10 |
+| `add_escorter(id)` (`ret 4`): adds an escorter, the farthest one out when there are `escorts_needed` already | 0x005c15f0 | 0x005b2cd0 |
+| `set_state(state)` (`ret 4`), `escortee()` (`mov eax, [ecx+0x1c4]`), `set_leader_kind(k)` (`ret 4`) | 0x005c1970, 0x005c1960, 0x005c4f80 | 0x005b3040, 0x005b3030, 0x005b6620 |
+| `pop_next_move_from_path()`, `max_move_points()`, `max_hit_points()`, `containing_army()` | 0x005c1be0, 0x005cd030, 0x005cd180, 0x005cb620 | 0x005b3290, 0x005be470, 0x005be5b0, 0x005bca90 |
+| `add_to_army(Unit*)` (`ret 4`, `this` the army), `move(x, y)` (`ret 8`, C3X's name) | 0x005cb840, 0x005cbde0 | 0x005bcc90, 0x005bd220 |
+| the go-to (#63) | 0x00464110 | 0x00461c90 |
+| the animation's constructor, destructor | 0x00402720, 0x00402850 | 0x00402270, 0x004023a0 |
+
+The constructors put three units together: `spawn_unit` calls the unit's
+constructor for a new id (0x00575bb6), but inlines it for a given id
+(0x005759cf), and so does the load (0x0059d9ee, GOG 0x005903a1): all three
+call the base's constructor.
+
+### Construction
+
+The base's constructor makes the DataIO, the list item (its vtable), the
+escorters and the animation, then sets the base's vtables, the FOURCC
+`mmioStringToFOURCCA("unit", MMIO_TOUPPER)`, the block `set_block(+0x20,
++0x1ed, 1)` (the record of the save formats 0x13 to 0x17, which every
+write and read sets again) and the fields of the table below that it
+gives. It registers its exception handler (states 0, 1, 3, 4 and 5 as the
+parts are made). The escorters are a DataIO of the FOURCC "idls", whose
+vector is empty, then reset to ten free slots (-1), with 1 at their 0x1c.
+The vector's allocator, an empty class whose byte the vector keeps at 0x24,
+is copied from the top byte of a local of the constructor's frame that
+nothing writes ([esp+0x13], 0x005c119a), so it holds what the stack held
+there. The unit's constructor then sets the unit's vtables.
+
+Neither constructor writes the game's fields (0x20 to 0x1d8 and the others
+the table says nothing of): `init` sets them when a unit is spawned, and
+the record when one is read. A unit spawned in a session keeps there what
+the memory held before, which its record saves: the stale bytes that
+`tools/tests/savediff.py` finds in UNIT records (`docs/re/saves.md`, "What
+varies") are those of the pads, the name past its NUL, the path past its
+length and `unknown_1cc`.
+
+The base's constructor and the read differ between the releases in
+scheduling and registers only, and GOG's constructor does not test the
+string's address before calling `mmioStringToFOURCCA`, as Steam's does.
+
+### Fields
+
+"init" is `init` 0x005ca540, "ctor" the base's constructor; "rec" a field
+in the record.
+
+| Field | Offset | Type | What |
+|---|---|---|---|
+| `io` | 0x000 | DataIO | "UNIT"; the benchmark's: size 0x1d8, block +0x20 to +0x1f4 (a read's) |
+| `item_vtable` | 0x01c | ptr | the list item's vtable; the unit list points here |
+| `id` | 0x020 | int32 | rec; its index in the unit list: init 0x005ca570; the load puts the unit at `entries[id]` (0x0059dabb); equal to the index in all 1107 units |
+| `x`, `y` | 0x024, 0x028 | int32 | rec; init -1; `move` 0x005cbe2b, 0x005cbe31; the tile is `(width / 2) * y + x / 2` (0x0059dbeb); 4 to 154 and 10 to 157 in the benchmark (160 wide) |
+| `previous_x`, `previous_y` | 0x02c, 0x030 | int32 | rec; `move` copies `x` and `y` there (0x005cbe20, 0x005cbe2e); init -1, as 736 units have |
+| `owner` | 0x034 | int32 | rec; the player, an index into the players at 0x00a75698 / 0x00a52e98 (0x20e4 apart, 0x0059dce0); 0 to 8 in the benchmark |
+| `race` | 0x038 | int32 | rec; init from the owner's `+0x20` (0x005ca591); `spawn_unit` gives its own (0x00575dc2); 0 to 31 |
+| `barbarian_tribe` | 0x03c | int32 | rec; init's argument, or 0x4b for player 0's when it is -1 (0x005ca552) |
+| `type` | 0x040 | int32 | rec; a PRTO record's index: the scenario's `unit_types` (0x009e99e0) times 0x138 (0x00578266); 1 to 140 in the benchmark, of 141 |
+| `experience` | 0x044 | int32 | rec; an EXPR record's index (0x009e68cc, 0x2c apart, whose 0x24 is the hit points, 0x005cd281); init 1; 0 to 3 |
+| `status` | 0x048 | uint32 | rec; flags: init 0; bit 2 tested (0x005c2404, C3X: attacked this turn), bit 3 set by the air recon (0x005d6341), bits 7 and 8 cleared by `clear_orders` (0x005782b3, C3X: sentry) |
+| `damage` | 0x04c | int32 | rec; hit points lost: `max_hit_points() - damage`, signed (`js`, 0x004643ed); an army's adds up its units' (0x005cb85f); init 0 |
+| `moves_used` | 0x050 | int32 | rec; `max_move_points() - moves_used` (0x0044bae0); the go-to sets it to the maximum (0x004642f2); init 0; 0 to 18 in the benchmark (thirds) |
+| `job_progress` | 0x054 | int32 | rec; a worker's turns of work on its job: 2 to 36 on the benchmark's workers at work; `set_state` and `move` zero it (0x005c1b3a, 0x005cbe34) |
+| `job` | 0x058 | int32 | rec; the worker's job, the map's index of it: state 2 has 0, 3 1, 5 3, 6 4, 9 7, 24 8 in the benchmark; `set_state` and `move` set -1 (0x005c1b33, 0x005cbe3b) |
+| `selected` | 0x05c | uint8 | rec; the unit selection (0x004e4440) clears the last one's and sets the new one's (0x004e447c, 0x004e4483); the load selects the last unit read with it (0x0059dd8c, 0x0059f1ab); init 0 |
+| `unknown_5d` | 0x05d | uint8 | rec; init 0; set and cleared in 0x005c96e0, 0x005c9990 and 0x005c9d50, read in 0x005c917a for a unit of the human player without moves |
+| | 0x05e | 2 bytes | padding, in the record |
+| `container` | 0x060 | int32 | rec; the id of the army it is in, or -1: `max_move_points` adds up the units whose `container` is the army's id (0x005cd0cf), `containing_army` 0x005cb620; init -1, as all units in the benchmark **[guess: a transport's too, as C3X has it]** |
+| `state` | 0x064 | int32 | rec; its orders (below): `set_state` writes it (0x005c1b36, 0x005c1b76); the load adds 3 to a state from 0xb on in a save of minor 0 (0x0059dd75) |
+| `automated` | 0x068 | uint8 | rec; the go-to's path flags (0x00464265), the standing orders (0x0044bc1b); `clear_orders` clears it (0x005782b9); init 0 |
+| | 0x069 | 3 bytes | padding, in the record |
+| `recon_x`, `recon_y` | 0x06c, 0x070 | int32 | rec; the tile of its last air recon (C3X's `perform_air_recon`, 0x005d6330, with `status` bit 3); init -1 |
+| `name` | 0x074 | char[0x3c] | rec; a name of its own, empty from init (0x005ca611); `spawn_unit` copies a great leader's name in (0x00575f82); the records before the format 0x12 hold its first 0x20 bytes **[guess: 0x3c bytes, to the next field]** |
+| `goto_x`, `goto_y` | 0x0b0, 0x0b4 | int32 | rec; the go-to's destination: the go-to passes it to `Trade_Net_set_unit_path` (0x0046427f to 0x004642ab) and compares it with `x` and `y` (0x004643cc); `set_state` sets -1 (0x005c1a04); -1 in 1105 units of the benchmark, the automated workers' (-1, -1) of #63 |
+| `target_x`, `target_y` | 0x0b8, 0x0bc | int32 | rec; `set_target` (slot 0x60) sets them to its tile when the type has bit 13 of PRTO+0x8c and 0x0044f4a0 agrees; `clear_orders` and init -1; read by 0x005d0d46; -1 in the benchmark **[guess: what for]** |
+| `path` | 0x0c0 | int8[0x100] | rec; the go-to's path, directions to the next tile taken from the end: `path[path_length - 1]` (`movsx`, 0x005c1c2d, 0x005c1cf5) |
+| `path_length` | 0x1c0 | int32 | rec; signed (`jg`, 0x005c1bef); `set_state` and the go-to zero it (0x005c1a12, 0x0046416c); 0 to 23 in the benchmark |
+| `escortee` | 0x1c4 | int32 | rec; the id of the unit it escorts, or -1: `set_escortee`, `escortee()`; in the benchmark each escortee's escorters list the unit (162 and 388, 513 and 689, 612 and 32, 1036 and 467) |
+| `ai_city` | 0x1c8 | int32 | rec; a city's id, which the AI's worker code (0x0045ea70, 0x00456430 to 0x00456f50) looks up in the city list (0x0045ebef); init and `clear_orders` -1; 6 to 262 on workers in the benchmark **[guess: the city it works for]** |
+| `unknown_1cc` | 0x1cc | int32 | rec; nothing of the unit's writes it: stale in the benchmark |
+| `army_top_defender` | 0x1d0 | int32 | rec; an army's best defender's id, which `add_to_army` sets (0x005cb9eb, 0x005cb9f9) and `move` reads (0x005cbed5); init -1 |
+| `army_size` | 0x1d4 | int32 | rec; the units added to an army (0x005cb896); init 0 |
+| `old_escorter` | 0x1d8 | int32 | rec; the escorter of a record before the format 0x18, which the read adds again; a record of version 1 sets -1; init -1; nothing else uses it |
+| `unknown_1dc` | 0x1dc | uint8 | rec; set to 1, then 0, around calls in 0x005c1e10, 0x005c3bf0 and 0x005c5670; init and the base's destructor 0 **[guess: busy]** |
+| | 0x1dd | 3 bytes | padding, in the record |
+| `bombard_x`, `bombard_y` | 0x1e0, 0x1e4 | int32 | rec; the tile its automatic bombardment aims at: 0x00468fd0 (from `carry_out_orders`) checks it and bombards it; ctor and init -1 |
+| `group_move` | 0x1e8 | uint8 | rec; `take_turn` of a unit with it goes up its escortees to the first and takes that one's turn, or the go-to's (0x0046976b to 0x00469860); 0x005dc2c0 lets the group go and clears it (0x005dc43e); ctor and init 0 **[guess: it moves with the units it escorts]** |
+| | 0x1e9 | 1 byte | padding, in the record |
+| `captive_type` | 0x1ea | int16 | rec; the PRTO index of a unit it carries, which 0x005c5670 spawns where it is brought (0x005c5823 to 0x005c5850) and then sets -1; ctor and init -1 **[guess: the princesses of capture-the-princess scenarios]** |
+| `captive_race` | 0x1ec | int8 | rec; that unit's race (`movsx`, 0x005c5859), -1 for none (0x005c5733); ctor and init -1 |
+| `unknown_1ed` | 0x1ed | uint8 | rec; ctor and init 0; cleared at the start of 0x005d65b0 **[guess: the unit's turn's start]**, and by a read of a record of the format 0x12 |
+| | 0x1ee | 2 bytes | padding, in the record |
+| `record_version` | 0x1f0 | int32 | rec; 2 (`Unit::current_record_version`) from ctor, init and write; a read of a record below 2 (signed) reads no escorters |
+| `leader_kind` | 0x1f4 | int32 | rec, the last field; bits: 1 a military great leader, 2 a scientific one (C3X's names): `set_leader_kind` (from `spawn_unit`), tested at 0x005cec70 (`& 3`) and 0x005cef11 (`& 2`); 0 in the benchmark |
+| `escorters` | 0x1f8 | IDLS | the escorters (below) |
+| `unknown_22c` | 0x22c | int32 | ctor 0; read by 0x005d53c4. Not in the record, nor anything after it |
+| `unknown_230` | 0x230 | int32 | ctor -1 |
+| `unknown_234` to `unknown_240` | 0x234 to 0x240 | int32 | ctor 0 |
+| `unknown_244` | 0x244 | uint8 | ctor 0 (0x245 to 0x247 are padding) |
+| `unknown_248` | 0x248 | int32 | ctor -1 |
+| `unknown_24c` | 0x24c | uint8 | ctor 0; 0 or 1 in the benchmark |
+| `unknown_24d` | 0x24d | uint8 | ctor and init 0; `set_state` picks an animation by it (0x005c1b47) |
+| `unknown_24e`, `unknown_24f`, `unknown_250` | 0x24e to 0x250 | uint8 | ctor and init 0 |
+| `unknown_254` | 0x254 | int32 | ctor -1 |
+| `unknown_258`, `unknown_259` | 0x258, 0x259 | uint8 | ctor 1 and 0 |
+| `screen_rect` | 0x25c | int32[4] | nothing of ctor or init: (740, 201, 792, 267) in some units of the benchmark, stale in others **[guess: where it was last drawn]** |
+| `unknown_26c` | 0x26c | int32[4] | init: the dwords at 0x009e9b38 and 0x009e9b3c, then 0 and 0 |
+| `animation` | 0x27c | object (0x188) | the engine's animation (vtable 0x006824b4 / 0x00665444): constructed with the unit, which the load and `spawn_unit` place at the unit's tile (its 0x10, 0x14 and 0x134, 0x0059dd35) |
+
+The states that the code compares with: 0 no orders (`set_state(0)`, as
+`clear_orders` gives), 1 fortified **[guess]**, 2 to 0xe workers' jobs (the
+first pass of the standing orders, below), 0x10 go-to, 0x22 exhausted
+(`set_state` gives it to a unit without moves left, 0x005c19f0). C3X's
+enum names the others (0xf intercept, 0x11 to 0x19 automation, 0x1a
+explore, 0x1f to 0x21 automatic bombardment).
+
+### The escorters (IDLS)
+
+0x34 bytes at 0x1f8, a DataIO of their own whose record is `set_block(+0x1c,
++0x20, 4)`, 8 bytes, followed by `count` ids without a header.
+
+| Field | Offset | Type | What |
+|---|---|---|---|
+| `io` | 0x00 | DataIO | "IDLS" |
+| `unknown_1c` | 0x1c | int32 | 1 from the constructor; in the record |
+| `count` | 0x20 | int32 | the ids the record has; the reset sets it to the vector's size, 10 |
+| `allocator` | 0x24 | uint8 | the vector's allocator (above) |
+| `first`, `last`, `end` | 0x28 to 0x30 | ptr | a `std::vector<int>` of MSVC's: the ids, -1 for a free slot |
+
+In the benchmark every unit has 10 of 10, as the reset gives. The write
+writes the record, then `count` ids; the read reads the record, resizes the
+vector to its `count` (growing with 0x004c9430 / 0x0057aff0), then reads
+the ids; the size is the record's and four bytes per id. The reset
+(0x005c0c70) sizes the vector to 10 and fills it with -1. `next_escorter_id`
+(0x005c1440 / 0x005b2b20) and the escorters' own iterator (0x005c0af0 /
+0x005b21e0) step over the free slots.
+
+## The UNIT record
+
+In a saved game: `"UNIT", 0x1d8`, the fields 0x20 to 0x1f7, then the
+escorters' `"IDLS", 8` and their ids, 0x218 bytes with ten. The load reads
+each into a new unit (`docs/re/saves.md`), puts it at its id in the list,
+links it into the tile's units, and places its animation.
+
+- **size** (`ret`): `set_block(+0x20, +0x1f4, 4)`, then DataIO's
+  `record_size` plus the escorters' size, through their vtable (slot 4).
+- **write** (`ret 4`): sets `record_version` to 2, `set_block(+0x20,
+  +0x1f4, 4)`, DataIO's `write(bytes)`, then the escorters' write through
+  their vtable (slot 2) after what it wrote, also after a write that failed
+  (0); returns the sum.
+- **read** (`ret 4`): first lets go of the units its escorters list (each
+  id that is not -1 and whose unit the list has gets `set_escortee(-1)`)
+  and resets the escorters. Then by the save format (`save_major`, signed):
+  - from 0x18: `set_block(+0x20, +0x1f4, 4)` and DataIO's `read`; a
+    `record_version` from 2 on is followed by the escorters' read (slot 3)
+    and the sum returned, a lower one sets `old_escorter` and `escortee`
+    to -1;
+  - 0x13 to 0x17: `set_block(+0x20, +0x1ed, 1)`, `read`,
+    `add_escorter(old_escorter)`;
+  - 0x12: `set_block(+0x20, +0x1ec, 1)`, `read`, `unknown_1ed` = 0,
+    `add_escorter(old_escorter)`;
+  - before: `set_block(+0x20, +0x74, 0x20)` and `read` (what it returns is
+    not used), then from `record_size()` on, without headers: from 0x10
+    the bytes from 0xb0 on, before 0x10 the 0x90 bytes from 0xb0 (a path
+    of 0x80 bytes) and then those from 0x1c0 on, each to 0x1dc in a save of
+    minor 0 and to 0x1ec otherwise, as `set_block` sets them and
+    DataIO's `size` gives; then `add_escorter(old_escorter)`, and returns
+    their sum. The bytes copied are `rep movsd` and `rep movsb`.
+
+The read loads `save_minor` only for the oldest formats.
+
+## The vtable
+
+Each slot is thiscall; the base's are DataIO's and `_purecall`. Names from
+callers where they show it; the others' arguments are what their `ret`
+pops. C3X's names are guides where noted.
+
+| Slot | Method | Steam / GOG | What |
+|---|---|---|---|
+| 0x00 | `scalar_deleting_destructor` | 0x005782f0 / 0x0056bec0 | (flags) |
+| 0x04 | `serialize` | 0x00506460 / 0x004fcab0 | DataIO's |
+| 0x08 | `write` | 0x005dc000 / 0x005cd050 | (bytes) |
+| 0x0c | `read` | 0x005dc050 / 0x005cd0a0 | (bytes) |
+| 0x10 | `record_size` | 0x005dbfc0 / 0x005cd010 | () |
+| 0x14 | `escorts_needed` | 0x0044c930 / 0x0044a990 | () -> how many escorters it wants: `add_escorter` compares its escorters with it (0x005c1784) |
+| 0x18 | `unknown_18` | 0x0044ccf0 / 0x0044ad50 | () (C3X: eval_cost_per_defense) |
+| 0x1c | `unknown_1c` | 0x0044cda0 / 0x0044ae00 | () (C3X: eval_total_defense) |
+| 0x20 | `has_enough_escorts` | 0x0044cde0 / 0x0044ae40 | () -> bool: its escorters against `escorts_needed` |
+| 0x24 | `unknown_24` | 0x0044cee0 / 0x0044af40 | (a, b) (C3X: check_escorter_health, of two bool pointers) |
+| 0x28 | `unknown_28` | 0x0044cfb0 / 0x0044b010 | (a, b) (C3X: pillage_if_ai_army(x, y)) |
+| 0x2c | `unknown_2c` | 0x0044ded0 / 0x0044bef0 | (a, b, c) |
+| 0x30 | `unknown_30` | 0x0044dc40 / 0x0044bc60 | (a, b) |
+| 0x34 | `unknown_34` | 0x004690d0 / 0x00466aa0 | () (C3X: get_sea_id) |
+| 0x38 | `unknown_38` | 0x00469160 / 0x00466b30 | (a) (C3X: ai_is_good_army_addition(Unit*)) |
+| 0x3c | `is_enemy_of_player` | 0x004691e0 / 0x00466bb0 | (player, bool) -> bool **[guess, C3X's]** |
+| 0x40 | `is_enemy_of_unit` | 0x00469290 / 0x00466c60 | (Unit*, bool) -> bool, through slot 0x3c **[guess, C3X's]** |
+| 0x44 | `unknown_44` | 0x004692f0 / 0x00466cc0 | (): may upgrade the unit (0x005cf2e0) |
+| 0x48 | `unknown_48` | 0x0044c9e0 / 0x0044aa40 | (a) |
+| 0x4c | `step` | 0x00469570 / 0x00466f40 | (direction, flag): moves to the neighbouring tile (0x005c7a40); the go-to's (0x004642de, with 0) |
+| 0x50 | `teleport` | 0x00469360 / 0x00466d30 | (x, y, Unit*) **[guess, C3X's]** |
+| 0x54 | `take_turn` | 0x00469760 / 0x00467130 | (): the unit's turn (#63): the standing orders' first pass calls it for states 2 to 14 (0x0044bb35); it ends in the go-to for a unit with somewhere to go |
+| 0x58 | `standing_orders` | 0x00469bd0 / 0x00467590 | (pass, 0 to 14): through a table of the passes (0x00469e54), `take_turn` if the type's AI strategies (PRTO+0x8c) have the pass's bit; the turn loop's 15 passes (0x0044ba90 with 0) call it for each unit with moves left |
+| 0x5c | `carry_out_orders` | 0x00469e90 / 0x004677e0 | (): what `state` asks, the automatic bombardment (0x00468fd0) among it (C3X: work) |
+| 0x60 | `set_target` | 0x00578250 / 0x0056be20 | (x, y): `target_x` and `target_y`, above |
+| 0x64 | `unknown_64` | 0x0044ce70 / 0x0044aed0 | (): goes through its escorters |
+| 0x68 | `clear_orders` | 0x005782a0 / 0x0056be70 | (): `set_state(0)`, `status` bits 7 and 8 cleared, not automated, the group let go, `target` and `ai_city` -1, `set_escortee(-1)` |
+| 0x6c | `unknown_6c` | 0x0044d420 / 0x0044b470 | (Unit*): compares the two units' types' PRTO values |
+
+## The unit list
+
+A static object at 0x00a75680 / 0x00a52e80 (`Game+0x830`, `+0x828`),
+`civ3::UnitList`, with a vtable of one slot (0x00689bd8 / 0x0066cae8, its
+scalar deleting destructor 0x00543c10 / 0x005395f0; 0x00689bd0 and
+0x00689bd4 are other lists of the same template). Its static initialiser,
+0x00542230 / 0x00537c00, sets it empty and registers its destructor,
+0x00542270 / 0x00537c40, with `atexit`.
+
+| Field | Offset | What | Benchmark |
+|---|---|---|---|
+| `vtable` | 0x00 | | |
+| `entries` | 0x04 | `capacity` entries `{next_free, item}`, by id: `item` is the unit + 0x1c, or 0; `next_free` the next free entry, -1 for a used one | |
+| `free_head` | 0x08 | the first free entry, -1 for none | 949 |
+| `free_count` | 0x0c | | 58 |
+| `last` | 0x10 | the highest id in use, -1 for none | 1164 |
+| `capacity` | 0x14 | | 1600 |
+
+1165 ids less 58 free are the 1107 of `Game+0x34`. The code finds a unit by
+id inline, in about 450 places: `entries` not null, `0 <= id <= last`
+(signed; not checked against `capacity`), the item not null, and the unit
+`item - 0x1c` (`UnitList::find`); 0x005c1120 / 0x005b2820 is the one
+function that does it, for an id at `this+0x1c`. The code goes through the
+units with `for (id = 0; id <= last; id++)` and the same checks. A list
+with no entries gets 100 (0x004d0e40 / 0x0056bc60), and grows by doubling
+(0x004c9a90 / 0x004c22c0).
+
+## Hand-written
+
+The base's constructor, the unit's and the record's size, write and read
+are `readable` (`civ3/game/unit.cpp`): later code reads nothing of their
+frames or of the ecx and edx they leave (`tools/recomp/data/kept.json`), so
+they keep only the base constructor's exception registration (linked into
+fs:[0] while it runs, with the original's states) and the allocator's byte,
+which they read where the original does, and they call at the originals'
+depths with the registers the originals hold. The escorters' reset and
+records, the animation's constructor, `set_escortee` and `add_escorter`
+stay recompiled: they are other objects' code (the vector's insert, the
+animation's, the map's distances), which the views of those objects will
+bring. In the `overrides` suite they are stubs whose calls the call log
+keeps, and the escorters' records are callbacks in their vtable.
+
+## Open questions
+
+- What `unknown_5d`, `target_x` and `target_y`, `unknown_1cc`,
+  `unknown_1dc`, `unknown_1ed` and the fields from 0x22c on are for;
+  `unknown_1cc` seems unused.
+- The name's length: 0x3c is the room to the next field; nothing found
+  copies a name with a bound.
+- Whether `container` holds a transport too, and the states that C3X names
+  but the code here was not seen to compare.
+- The slots named `unknown_` and C3X's guesses.

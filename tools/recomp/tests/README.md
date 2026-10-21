@@ -449,8 +449,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   whose edge cases meet every other argument's, players (`players.py`) with
   their lists, arrays and records, the buffer their write writes and the
   record their read reads, made for each save format and with each part
-  failing, short or empty in an edge state, the C++ runtime's exceptions
-  that own, borrow or lack their
+  failing, short or empty in an edge state, units with their escorters'
+  ids and UNIT records of every save format's size, of version 2, 1 and
+  others, the C++ runtime's exceptions that own, borrow or lack their
   message, references to strings and `type_info`s with and without their
   cached name, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
@@ -504,7 +505,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   are on it, which search the game's lists and answer from the queue (-1 or
   a small player index, small counts), the C++ runtime's vector
   constructor, which the players' constructor passes the game's list
-  constructor (an address the copies do not relocate), and `exit`, `_exit` and
+  constructor (an address the copies do not relocate), the units'
+  escorters' reset, a unit's animation's constructor, `set_escortee` and
+  `add_escorter`, which work on other objects, and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return, but for the registers other than esp,

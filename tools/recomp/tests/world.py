@@ -146,3 +146,85 @@ def player_object(rng: random.Random, edge: int | None) -> bytearray:
     for k in range(32):
         p.set(data, "at_war", rng.choice((0, 1, 1)) if rng.random() < 0.9 else rng.getrandbits(8), k)
     return data
+
+# A unit (civ3/include/civ3/game/unit.h): the fields its record functions
+# use, with its DataIO at 0 and its escorters' (IDLS) at `escorters`.
+UNIT = Struct("Unit", 0x404, {
+    "io": (0x00, "I", 7), "item_vtable": (0x1C, "I", 1), "id": (0x20, "i", 1),
+    "escortee": (0x1C4, "i", 1), "old_escorter": (0x1D8, "i", 1), "unknown_1ed": (0x1ED, "B", 1),
+    "record_version": (0x1F0, "i", 1), "leader_kind": (0x1F4, "i", 1),
+    "escorters": (0x1F8, "I", 7), "escorters_unknown_1c": (0x214, "i", 1), "escorters_count": (0x218, "i", 1),
+    "escorters_first": (0x220, "I", 1), "escorters_last": (0x224, "I", 1), "escorters_end": (0x228, "I", 1),
+    "animation": (0x27C, "I", 1),
+})
+UNIT_ESCORTERS = UNIT.offset("escorters")
+UNIT_FOURCC = int.from_bytes(b"UNIT", "little")
+# The UNIT record of today: its first field and its bytes; the older formats'
+# blocks are 0x1ce, 0x1cd and 0x74 bytes (docs/re/units.md).
+UNIT_RECORD = (0x20, 0x1D8)
+# The edge units: the record's version, and the escorters' ids: none (no
+# vector), the ten free slots of a reset, some ids of units and of none, and
+# an empty vector. Few enough that the edge states reach every save format
+# (save_major) after them.
+UNIT_EDGES = [(2, "none"), (2, "free"), (2, "ids"), (2, "empty"), (1, "ids"), (0, "ids"), (-1, "ids")]
+# The edge records: the size of the block, the record's version in it, and
+# whether its FOURCC is another.
+UNIT_RECORD_EDGES = ([(n, 2, False) for n in (0x1D8, 0x1CE, 0x1CD, 0x74, 0x1D7, 0x1D9, 0)]
+                     + [(0x1D8, 1, False), (0x1D8, 2, True)])
+# Room after a record for what the oldest formats copy without a header.
+UNIT_RECORD_ROOM = 0x200
+
+
+def escorter_ids(rng: random.Random, kind: str) -> list[int]:
+    """The ids in a unit's escorters: free slots (-1), ids of units the
+    tester's unit list has or lacks, and others."""
+    if kind == "free":
+        return [-1] * 10
+    if kind == "empty":
+        return []
+    n = rng.choice((1, 2, 5, 10, 10, 12))
+    return [rng.choice((-1, -1, -1, rng.randrange(18), rng.randrange(18), -2, 0x7FFFFFFF)) for _ in range(n)]
+
+
+def unit_object(rng: random.Random, place, write, vtable: list[int], edge: int | None,
+                record_edges: list[int | None]) -> tuple[int, list[int]]:
+    """A unit of random bytes placed with `place(size, align)` and
+    `write(address, bytes)`, its escorters' vtable `vtable` (words), its
+    escorters' ids in a vector of their own; and its records for each of
+    `record_edges` (UNIT_RECORD_EDGES, or random ones), each with room after
+    it."""
+    u = UNIT
+    data = random_object(rng, u)
+    version, ids = UNIT_EDGES[edge] if edge is not None else (
+        2 if rng.random() < 0.7 else rng.choice((0, 1, 3, -1, rng.getrandbits(32))),
+        rng.choice(("none", "free", "free", "ids", "ids", "empty")))
+    u.set(data, "record_version", version)
+    own = UNIT_FOURCC if rng.random() < 0.8 else rng.getrandbits(32)
+    u.set(data, "io", own, DATAIO.offset("fourcc") // 4)
+    table = place(4 * len(vtable), 0)
+    write(table, b"".join(w.to_bytes(4, "little") for w in vtable))
+    u.set(data, "escorters", table)
+    if ids == "none":
+        u.set(data, "escorters_first", 0)
+    else:
+        elements = escorter_ids(rng, ids)
+        first = place(max(4 * len(elements), 4), 0)
+        write(first, b"".join((x & 0xFFFFFFFF).to_bytes(4, "little") for x in elements) or b"\0" * 4)
+        u.set(data, "escorters_first", first)
+        u.set(data, "escorters_last", first + 4 * len(elements))
+        u.set(data, "escorters_end", first + 4 * len(elements))
+    obj = place(u.size, 0)
+    write(obj, bytes(data))
+    records = []
+    for e in record_edges:
+        size, version, other = UNIT_RECORD_EDGES[e] if e is not None else (
+            UNIT_RECORD[1] if rng.random() < 0.6 else rng.choice((0x1CE, 0x1CD, 0x74, rng.randrange(0x200))),
+            2 if rng.random() < 0.6 else rng.choice((0, 1, 1, 3)), rng.random() < 0.1)
+        body = bytearray(rng.randbytes(size + UNIT_RECORD_ROOM))
+        if size >= 0x1D4:
+            struct.pack_into("<i", body, u.offset("record_version") - UNIT_RECORD[0], version)
+        fourcc = own ^ (rng.getrandbits(32) | 1 if other else 0)
+        out = fourcc.to_bytes(4, "little") + size.to_bytes(4, "little") + bytes(body)
+        records.append(place(len(out), rng.randrange(4)))
+        write(records[-1], out)
+    return obj, records

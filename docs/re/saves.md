@@ -193,7 +193,7 @@ reads the records in this order:
 | 4 | minor 9 on | the map's world, 0x009e9d60 / 0x009c7560 (map + 0x1f4) | "WRLD" |
 | 5 | always | 32 players at 0x00a75698 / 0x00a52e98, 0x20e4 bytes apart (`docs/re/players.md`, with the record's blocks); a negative `player+0x18c` is added to `Game+0x34` as its absolute value and cleared ("Fixing corrupt saved game") | "LEAD" |
 | 6 | before minor 9 | the map | |
-| 7 | | the units (`Game+0x34` of them, `new 0x404`), cities (+0x38, `new 0x544`), colonies (+0x3c), airbases (+0x148), victory locations (+0x14c), radar towers (+0x150) and outposts (+0x154) | UNIT, CITY, CLNY, AIBS, VLOC, RADT, OUTP |
+| 7 | | the units (`Game+0x34` of them, `new 0x404`, `docs/re/units.md`), cities (+0x38, `new 0x544`), colonies (+0x3c), airbases (+0x148), victory locations (+0x14c), radar towers (+0x150) and outposts (+0x154) | UNIT, CITY, CLNY, AIBS, VLOC, RADT, OUTP |
 
 In the benchmark save, "BIC " is at 0x1e with 0x20c bytes, then 0x2089 bytes
 of BIQ data (the scenario's `biq_size`, 8329), and "GAME" at 0x22bb.
@@ -295,7 +295,7 @@ it. In both sessions every differing byte is in one of four places
 
 | Record (size) | Bytes of its data | Records that differ (benchmark / doomstacked) | What |
 |---|---|---|---|
-| UNIT (0x1d8) | 0x3e to 0x1cf, in pieces | 11 of 1112 / 13 of 557 | stale heap memory: in Steam 0xff fill and the dword 0x0068e934 (in its image) every 0x20 bytes, in GOG addresses in its image and heap and text from the game's files **[likely: units made during the session, whose object `new 0x404` does not clear]** |
+| UNIT (0x1d8) | 0x3e to 0x1cf, in pieces | 11 of 1112 / 13 of 557 | stale heap memory: in Steam 0xff fill and the dword 0x0068e934 (in its image) every 0x20 bytes, in GOG addresses in its image and heap and text from the game's files from units made during the session, whose constructors write none of the game's fields (`docs/re/units.md`) |
 | CTZN (0x12c) | 0x03 to 0x107 | 7 of 2415 / 5 of 971 | the same kinds of stale memory |
 | RPLE (0x0a) | 0x08 and 0x09, and in a few 0x07 | 353 of 7910 / 162 of 3417 | two bytes that change by a fixed step from one differing record to the next (GOG adds 0x3e0, Steam mostly subtracts 0x330) **[guess: the low half of an address]** |
 | DATE (0x54) | 0x01 to 0x3f, in pieces | the GAME's (`Game+0x370`) | addresses in each release's image (Steam 0x00683b18, GOG 0x00666ac0) and of the guest's stacks or heaps **[likely: a date copied from a stack temporary with fields nothing set]** |

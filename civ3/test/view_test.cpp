@@ -15,6 +15,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/save.h"
 #include "civ3/game/scenario.h"
+#include "civ3/game/unit.h"
 
 #include <cmath>
 #include <cstdio>
@@ -413,6 +414,41 @@ void game_views() {
 	CHECK_EQ(Player::slot_count, 43u);
 	CHECK_EQ(Player::base_slot_count, 41u);
 
+	// A unit: its fields, its escorters' vector, its animation at the end,
+	// and the list that finds it by id through the item at 0x1c.
+	constexpr uint32_t kUnit = 0x24001, kUnits = 0x25001, kEntries = 0x26001;
+	Unit u(m, kUnit);
+	u.id() = 3;
+	u.goto_x() = -1;
+	u.captive_type() = -1;
+	u.captive_race() = -1;
+	u.path()[0xff] = -8;
+	u.name().set("Ike");
+	u.escorters().first().set(u.escorters().addr);
+	u.record_version() = Unit::current_record_version;
+	CHECK_EQ(rc::rd32(m, kUnit + 0x20), 3u);
+	CHECK_EQ(rc::rd32(m, kUnit + 0xb0), 0xffffffffu);
+	CHECK_EQ(rc::rd16(m, kUnit + 0x1ea), 0xffffu);
+	CHECK_EQ(rc::rd8(m, kUnit + 0x1ec), 0xffu);
+	CHECK_EQ(rc::rd8(m, kUnit + 0x1bf), 0xf8u);
+	CHECK_EQ(rc::rd8(m, kUnit + 0x76), static_cast<uint32_t>('e'));
+	CHECK_EQ(rc::rd32(m, kUnit + 0x220), kUnit + 0x1f8);
+	CHECK_EQ(rc::rd32(m, kUnit + 0x1f0), 2u);
+	CHECK_EQ(u.escorters().io().fourcc().addr, kUnit + 0x1f8 + 8);
+	CHECK_EQ(u.animation().vtable().addr, kUnit + 0x27c);
+	CHECK_EQ(Unit::take_turn, 0x54u);
+	CHECK_EQ(Unit::standing_orders, 0x58u);
+	CHECK_EQ(Unit::slot_count, 28u);
+	UnitList units(m, kUnits);
+	units.entries().set(kEntries);
+	units.last() = 4;
+	rc::wr32(m, kEntries + 3 * 8 + 4, kUnit + Unit::item_offset);
+	CHECK(units.find(3) == u);
+	CHECK(!units.find(2));
+	CHECK(!units.find(5));
+	CHECK(!units.find(-1));
+	CHECK_EQ(units.entries()[3].next_free().addr, kEntries + 3 * 8);
+
 	rc::Cpu c;
 	c.mem = m;
 	CHECK_EQ(the_players(c)[1].addr, globals::players + 0x20e4);
@@ -421,6 +457,7 @@ void game_views() {
 	CHECK_EQ(the_scenario(c).addr, globals::scenario);
 	CHECK_EQ(the_game(c).addr, globals::game);
 	CHECK_EQ(save_major(c).addr, globals::save_major);
+	CHECK_EQ(the_units(c).addr, globals::units);
 }
 
 } // namespace
