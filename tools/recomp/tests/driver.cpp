@@ -769,7 +769,9 @@ void uc_on_block(uc_engine* uc, uint64_t address, uint32_t, void*) {
 		const uint32_t esp = static_cast<uint32_t>(g_uc_regs[4]);
 		auto& frames = g_hook.frames;
 		while (!frames.empty() && frames.back().first < esp) frames.pop_back();
-		if (g_hook.copy && !copy_at(*t, static_cast<uint32_t>(address))) g_hook.stub_esp = esp;
+		// A stub or callback entered from a running copy; the test's own
+		// code, which a returning copy goes back to, is no stub.
+		if (g_hook.copy && !copy_at(*t, static_cast<uint32_t>(address))) g_hook.stub_esp = frames.empty() ? 0 : esp;
 		g_hook.copy = nullptr;
 		if (const Test::Copy* c = copy_at(*t, static_cast<uint32_t>(address))) {
 			const auto k = static_cast<size_t>(c - t->copies.data());

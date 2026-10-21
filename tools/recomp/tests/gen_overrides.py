@@ -306,6 +306,7 @@ a hand-written game override has no test-only one.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import math
 import os
@@ -684,6 +685,11 @@ THREAD_EDGES = 1 + len(INT32_EDGES)
 THREAD_STATES = 3 * THREAD_EDGES
 
 
+# The callee-saved registers, which game code may save in its frame
+# (Guest.saves).
+SAVED = ("ebx", "esi", "edi", "ebp")
+
+
 @dataclass(frozen=True)
 class Guest:
     """A guest function that the tester maps for the rest of the process, an
@@ -693,9 +699,12 @@ class Guest:
     body: tuple[str, ...]
     this: bool = False  # thiscall: ecx is recorded too
     callbacks: tuple[str, ...] = ()  # the CALLBACKS whose labels (C_<name>) the body uses
-    # Whether each call is recorded; the stubs that end the process are
-    # not: their run stops there, with the registers of the call.
+    # Whether each call is recorded.
     recorded: bool = True
+    # For game code, whose frame later code may read, the callee-saved
+    # registers it saves there: the call log also has them and the esp it is
+    # called with, which its frame is below.
+    saves: tuple[str, ...] = ()
 
 
 # The next result from the queue in eax; the queue wraps around, so that a
@@ -866,7 +875,7 @@ IMPORT_STUBS = {
     # only the current one (GetCurrentProcess's -1, one of its results),
     # and otherwise returns what the queue gives. The load's result is
     # returned, so that the lifter does not drop it as dead.
-    "ExitProcess": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret 4"), recorded=False),
+    "ExitProcess": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret 4")),
     "TerminateProcess": Guest(2, ("cmp dword ptr [esp+4], -1", "jne 3f", f"mov eax, dword ptr [{EXIT:#x}]", "ret 8",
                                   "3:") + RESULT + ("ret 8",)),
     "GetCurrentProcess": Guest(0, RESULT + ("ret",)),
@@ -985,17 +994,17 @@ TEST_IMPORT_STUBS = {
 # comparator (qsort's) that orders elements by their first byte, unsigned,
 # so that sorted, reversed and equal elements behave as with a real one.
 CALLBACKS = {
-    "cdecl0": Guest(0, RESULT + ("ret",)),
-    "cdecl1": Guest(1, RESULT + ("ret",)),
-    "cdecl2": Guest(2, RESULT + ("ret",)),
-    "stdcall0": Guest(0, RESULT + ("ret",)),
-    "stdcall1": Guest(1, RESULT + ("ret 4",)),
-    "stdcall3": Guest(3, RESULT + ("ret 12",)),
-    "stdcall4": Guest(4, RESULT + ("ret 16",)),
-    "thiscall0": Guest(0, RESULT + ("ret",), this=True),
-    "thiscall1": Guest(1, RESULT + ("ret 4",), this=True),
+    "cdecl0": Guest(0, RESULT + ("ret",), saves=SAVED),
+    "cdecl1": Guest(1, RESULT + ("ret",), saves=SAVED),
+    "cdecl2": Guest(2, RESULT + ("ret",), saves=SAVED),
+    "stdcall0": Guest(0, RESULT + ("ret",), saves=SAVED),
+    "stdcall1": Guest(1, RESULT + ("ret 4",), saves=SAVED),
+    "stdcall3": Guest(3, RESULT + ("ret 12",), saves=SAVED),
+    "stdcall4": Guest(4, RESULT + ("ret 16",), saves=SAVED),
+    "thiscall0": Guest(0, RESULT + ("ret",), saves=SAVED, this=True),
+    "thiscall1": Guest(1, RESULT + ("ret 4",), saves=SAVED, this=True),
     "compare": Guest(2, ("mov eax, dword ptr [esp+4]", "mov edx, dword ptr [esp+8]", "movzx eax, byte ptr [eax]",
-                         "movzx edx, byte ptr [edx]", "sub eax, edx", "ret")),
+                         "movzx edx, byte ptr [edx]", "sub eax, edx", "ret"), saves=SAVED),
 }
 
 
@@ -1045,15 +1054,25 @@ GAME_STUBS = {
     # The heap that the allocator stubs stand for.
     "_heap_init": Guest(1, RESULT + ("ret",)),
     # These end the process.
-    "exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret"), recorded=False),
-    "_exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret"), recorded=False),
-    "fast_error_exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret"), recorded=False),
+    "exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret")),
+    "_exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret")),
+    "fast_error_exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret")),
     # The game.
-    "WinMain": Guest(4, RESULT + ("ret 16",)),
+    "WinMain": Guest(4, RESULT + ("ret 16",), saves=SAVED),
     # The C runtime's sprintf, which DataIO's message formats with: the
     # call log has the buffer, the format and the first argument, whose
     # bytes the tests compare where they are, and it writes nothing.
     "sprintf": Guest(3, RESULT + ("ret",)),
+}
+# The registers of their callers that the hand-written heap and _output save
+# in bytes later code reads (kept.json), by release: the call log has them
+# (Guest.saves). The heap's are in _heap_alloc's and __sbh_alloc_block's
+# frames and in free's.
+STUB_SAVES = {
+    "steam": {"malloc": ("ebx", "edi"), "operator_new": ("ebx", "edi"), "free": ("esi",),
+              "operator_delete": ("esi",), "sprintf": ("esi", "edi")},
+    "gog": {"malloc": ("ebx", "edi", "ebp"), "operator_new": ("ebx", "edi", "ebp"), "free": SAVED,
+            "operator_delete": SAVED},
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1089,11 +1108,13 @@ def check_keeps(path: str, ov, read: dict | None):
 
 def record(tag: int, g: Guest) -> list[str]:
     """Code that appends a call of `g` to the call log: `tag`, then ecx if
-    it is thiscall, then its stack arguments. It keeps every register but
-    the flags."""
+    it is thiscall, then its stack arguments, and for game code its esp and
+    callee-saved registers. It keeps every register but the flags."""
     values = [f"mov eax, {tag:#x}"] + (["mov eax, ecx"] if g.this else [])
     # After the two pushes, the first argument is at esp + 12.
     values += [f"mov eax, dword ptr [esp+{12 + 4 * k}]" for k in range(g.nargs)]
+    if g.saves:
+        values += ["lea eax, [esp+8]"] + [f"mov eax, {r}" for r in g.saves]
     out = ["push eax", "push edx", f"inc dword ptr [{LOG_COUNT:#x}]"]
     for v in values:
         out += [v, f"mov edx, dword ptr [{LOG_HASH:#x}]", "xor edx, eax", f"imul edx, edx, {FNV_PRIME:#x}",
@@ -2991,6 +3012,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             if (f in stubbed or f in stubs and f in reached) and f not in copies:
                 name = label(EXE, f, "O")
                 tag, g = own[f] if f in own else (stubs[f], GAME_STUBS[stubs[f]])
+                if f not in own and stubs[f] in STUB_SAVES[release]:
+                    g = dataclasses.replace(g, saves=STUB_SAVES[release][stubs[f]])
                 copies[f] = guest_snippet(name, g, tag=tag)
                 # Hand-written code calls the stub where the game has the
                 # recompiled function, or the hand-written one, whose own

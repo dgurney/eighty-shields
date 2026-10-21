@@ -377,8 +377,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   functions"), as does a copy of a recompiled function, which runs as its
   copy on the lifted side too, and code that is no copy, but for the
   frames of the stubs and callbacks below the esp a copy calls them with
-  (what they push is the tester's, and the HLE's imports they stand for
-  leave nothing below the guest's esp); one without it
+  (what they push is the tester's: the HLE's imports they stand for leave
+  nothing below the guest's esp, and what game code that stubs and
+  callbacks stand for saves the call log has, below); one without it
   keeps what its `keeps` lists, `keeps = { frame = [[offset, length], ...],
   registers = ["ecx[16:31]", ...] }`, the frame's bytes by offset from its
   entry esp, and what it writes above its arguments, its callers' bytes
@@ -575,7 +576,14 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   whose vtable has them at those offsets; `compare` is a comparator for
   arrays) are guest functions that append each call to a call log in the
   data region: a tag for the function, ecx for thiscall ones and the stack
-  arguments, with the number of calls and a hash of all of them. The log is
+  arguments, with the number of calls and a hash of all of them. Those
+  that stand for game code, whose frames later code reads, also note the
+  esp they are called with and the callee-saved registers that code saves
+  in its frame: the callbacks all of ebx, esi, edi and ebp, and the stubs
+  of the hand-written heap and `sprintf` those whose saved copies later
+  code reads (`STUB_SAVES`), so a caller that calls them at another depth
+  or with other values there fails. The stubs that end the process note
+  their calls too, before they stop the run. The log is
   memory, so both sides compare it: a callback called with other arguments,
   another `this` or more often, an import called with another handle, or
   an allocation of another size, fails the state. Callbacks, and stubs that
