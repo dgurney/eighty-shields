@@ -664,11 +664,12 @@ The helpers that the compiler calls on its own (`civ3/crt/helpers.cpp`,
 `docs/re/crt.md`, "Compiler helpers") are the iterators that construct and
 destroy arrays of objects, the stack probe `_chkstk` and `_purecall`. The
 iterators are stdcall functions (`CIV3_STDCALL`) that call each element's
-constructor or destructor with `civ3::call_thiscall`, the destructors from
-the last element to the first; they keep their frames, with the exception
-registration of their `__try` linked into `fs:[0]`, but leave out its
-`__finally`, which destroys what was built only when a constructor throws,
-which guest exceptions never do. `_chkstk` returns with esp lowered by the
+constructor or destructor at the original's depth, the destructors from
+the last element to the first. Of their frames they keep the saved
+registers and the flag that later code reads, and the exception
+registration of their `__try`, linked into `fs:[0]` while the elements'
+code runs, but they leave out its `__finally`, which destroys what was
+built only when a constructor throws, which guest exceptions never do. `_chkstk` returns with esp lowered by the
 size it is asked for, its return address moved to the new top, so its body
 sets esp itself (`CIV3_ESP`, whose wrapper pops nothing); it reads the
 pages it touches as the original does, and its callers' stack depths are

@@ -819,9 +819,12 @@ called with the element in ecx and the iterator's ebp in ebp:
   count or index, dtor)` only when the flag is 0, so only when a
   constructor or destructor threw. Guest exceptions are never dispatched,
   so that cannot happen, and the hand-written iterators leave the
-  `__finally` out but for the return address its call leaves in the frame
-  (at ebp-0x2C, ebp-0x30 in the constructor iterators). The registration is unlinked through ecx (`mov ecx,
-  [ebp-10h]`), which the iterators return with.
+  `__finally` out. The registration is unlinked through ecx (`mov ecx,
+  [ebp-10h]`), which the iterators return with. Of the frame, later code
+  reads only the saved edi of the constructor iterator, and the destructor
+  iterator's done flag with its saved ebx (Steam) or esi (GOG), which the
+  hand-written iterators write; they keep the registration, which
+  `fs:[0]` points to while the elements' code runs.
 
 `_chkstk` takes the frame's size in eax: `push ecx`, then from the
 caller's esp after the return down, a `test` of each page while eax is at

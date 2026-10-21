@@ -902,23 +902,23 @@ level = "faithful"
 steam = 0x00668a63
 gog = 0x0064a257
 args = ["array", "element-size", "elements", "callback:thiscall0"]
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-36, 8]] }
+keeps.gog = { frame = [[-40, 4], [-32, 4]] }
+level = "readable"
 
 [eh_vector_constructor_iterator]
 steam = 0x00668ccf
 gog = 0x0064a4af
 args = ["array", "element-size", "elements", "callback:thiscall0", "callback-or-null:thiscall0"]
-frame = true
-level = "faithful"
+keeps.frame = [[-48, 4]]
+level = "readable"
 
 # Its constructors take 1 and pop it.
 [eh_vector_vbase_constructor_iterator]
 steam = 0x0066a481
 gog = 0x0064bdb1
 args = ["array", "element-size", "elements", "callback:thiscall1", "callback-or-null:thiscall1"]
-frame = true
-level = "faithful"
+level = "readable"
 
 # The stack probe touches each page of a large frame in turn (eax bytes)
 # and returns with esp below it.
@@ -926,14 +926,13 @@ level = "faithful"
 steam = 0x00669020
 gog = 0x0064a800
 args = ["eax=stack-size"]
-frame = true
-level = "faithful"
+keeps.registers = ["ecx"]
+level = "readable"
 
 [_purecall]
 steam = 0x00668c07
 gog = 0x0064a3e7
-frame = true
-level = "faithful"
+level = "readable"
 
 # The C++ runtime's throw and the members of exception and type_info
 # (civ3/crt/eh.cpp). Strings are any bytes; an exception owns its message,
