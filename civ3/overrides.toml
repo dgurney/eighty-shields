@@ -683,64 +683,56 @@ steam = 0x00668da3
 gog = 0x0064a583
 args = ["char"]
 globals = { __lc_handle = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_toupper_lk]
 steam = 0x00668e12
 gog = 0x0064a5f2
 args = ["char"]
 globals = { __lc_handle = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [tolower]
 steam = 0x00668ede
 gog = 0x0064a6be
 args = ["char"]
 globals = { __lc_handle = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_tolower_lk]
 steam = 0x00668f4d
 gog = 0x0064a72d
 args = ["char"]
 globals = { __lc_handle = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [isdigit]
 steam = 0x0066a0d4
 gog = 0x0064ba04
 args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [isxdigit]
 steam = 0x0066a0fc
 gog = 0x0064ba2c
 args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [isspace]
 steam = 0x0066a129
 gog = 0x0064ba59
 args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [isprint]
 steam = 0x0066a151
 gog = 0x0064ba81
 args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # Ints outside -1 to 255 are characters whose type it asks Windows for.
 [_isctype]
@@ -748,8 +740,7 @@ steam = 0x0066be25
 gog = 0x0064cc3e
 args = ["char", "int32"]
 globals = { _pctype = "image:-2:0x202" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_strupr]
 steam = 0x0066a34d

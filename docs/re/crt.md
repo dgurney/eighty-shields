@@ -244,10 +244,9 @@ depends on this exact sequence of comparisons and swaps.
 ## Copies, searches and the other conversions
 
 The hand-written file, time and FLC functions call `memcpy`, `strcpy`,
-`strcat`, `_itoa` and `atol`, and keep their own frames, so these keep the
-originals' frames and the ecx and edx their paths leave (`frame = true`),
-and so do the others of issue #32; `_itoa` and `atol` now keep only what
-later code reads of them (`keeps`).
+`strcat`, `_itoa` and `atol`, and keep their own frames; they and the
+others of issue #32 now keep only what later code reads of them
+(`tools/recomp/data/kept.json`).
 
 - `memcpy` and `memmove` are the same code (MSVC 6's `memcpy.asm`, built
   twice). Issue #32's table has their addresses the other way round:
