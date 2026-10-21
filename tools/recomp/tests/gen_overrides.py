@@ -12,9 +12,10 @@ memory, except the called function's frame below the esp it returns with,
 which is dead (the original's pushes and the arguments a `ret n` pops; the
 game's state hashes leave stacks out too), but for the bytes of it that
 their last writers keep (harness.Test.keeps): those of a function with
-`frame = true` (civ3::push in override.h), of a recompiled one and of other
-code, all, and of one without it, the bytes its `keeps` lists, which must
-hold what later code reads (kept.json). ecx, edx otherwise and the flags
+`frame = true` (civ3::push in override.h) and of code that is no copy, all;
+of a hand-written one without it, the bytes its `keeps` lists, which must
+hold what later code reads (kept.json); and of a recompiled one, the bytes
+that the stack audit found read (kept.json's "<release> recompiled"). ecx, edx otherwise and the flags
 are scratch, but for what a function keeps of them: all with `frame = true`,
 else the parts its `keeps` lists. A hand-written function pushes the game's
 return addresses, where the copies of the originals push their own, so a
@@ -45,8 +46,6 @@ order and register arguments as "<register>=<kind>":
 - substring: a needle for strstr in the previous string: empty, one of its
   characters or one it lacks, two or more of them in a run, such a run
   with its last or a middle byte changed, all of it and more, or random;
-- wide-string: a string of 16-bit units ending with a zero unit, also units
-  with a zero byte, at any alignment;
 - buffer: a destination of `count` bytes; buffer:<n> of n bytes;
 - move-dest, move-source, move-count: memcpy's and memmove's destination,
   source and count, the source apart or at an offset from the destination
@@ -63,19 +62,9 @@ order and register arguments as "<register>=<kind>":
 - count: a byte count around the first string's length (0, 1, the length
   and one less or more, up to 200 more); cch: the same, or -1, which the
   national language functions take for the length with the terminator;
-- mbchar: a character of the first string, one of its bytes or two
-  (lead << 8 | trail), its terminator, one it lacks, or any;
 - code-page: a code page of CODE_PAGE_EDGES (_setmbcp's pseudo ones, the C
   runtime's own, single-byte ones and double-byte ones it asks GetCPInfo
   about), or now and then any;
-- env-option: the address of an option of _putenv, "name=value" with a
-  name of ENV_NAMES, "name=", a name alone, one that starts with '=', an
-  empty one or random text;
-- wenviron: _wenviron, a table of wide "name=value" strings, or an empty
-  one;
-- initenv: __initenv, the environment main was given: the environ kind's
-  value (which _putenv then copies), another environment or none;
-- string-or-null: a string, or 0 in some states;
 - int32: a 32-bit value;
 - radix: a radix of _itoa's, from 2 to 36, now and then an invalid one (0,
   1, 37 and above);
@@ -121,16 +110,6 @@ order and register arguments as "<register>=<kind>":
   five more and INT32_MAX, and of another FOURCC in the low byte or the high
   one; in some random states it overlaps the block, either way. It needs one
   dataio, whose edge cases it combines with;
-- string-ref: the address of a dword that holds a string's address (a
-  `const char* const&`): among the edge cases an empty one, a few bytes
-  around a dword, 64 bytes and bytes from 0x80 up;
-- cxx-exception: the address of a C++ `exception` (civ3/include/civ3/crt/eh.h)
-  with a random vtable: a message it owns, one it borrows, none, none
-  but the owner flag set, or a flag other than 1, each with every string
-  of string-ref's edge cases;
-- type-info: the address of a `type_info` with a random vtable and its
-  decorated name, with or without a cached undecorated name;
-- base:a base of strtoul's, mostly 0, 10 or 16, also invalid ones;
 - index: a small index, from 0 to 0x7FF;
 - bool: a byte's flag, 0 or 1, now and then with random high bytes;
 - one-of:<value>,...: one of the values (mostly, in random states); the
@@ -156,21 +135,9 @@ order and register arguments as "<register>=<kind>":
   ones of every magnitude and any bits; on the stack, never a signalling
   NaN, which QEMU's fld keeps signalling where the x87 and the model quiet
   it (README.md, "blocks");
-- double-bits: a double on the stack like double's, signalling NaNs among
-  them, for code that reads its bits without loading it;
 - rounding: the control word's rounding control (cw=rounding): to nearest,
   down, up or towards zero, the edge states each with every other edge
   combination;
-- control: an x87 control word, a stack argument or the state's
-  (cw=control, which keeps the precision control of the test): Windows',
-  each rounding and precision control, floor's and ceil's, and with the
-  invalid-operation or the precision exception or all of them unmasked
-  (CONTROL_EDGES), and random ones, mostly with every exception masked;
-- exception: the address of a C runtime math _exception (type, name,
-  arg1, arg2 and result), of each type from 0 to 9 among the edge cases, of
-  1 to 8 mostly, with doubles of the double kind;
-- shift64: a shift count in cl (0, 31, 32, 63, 64 and above), with random
-  bits in the rest of ecx;
 - pointer, pointer-or-null: 0x20 random bytes (or as many as a parameter
   gives: pointer-or-null:0x800) with dwords of 0 and -1 now and then, or
   for pointer-or-null 0 in some states;
@@ -179,11 +146,6 @@ order and register arguments as "<register>=<kind>":
 - environment: an environment block, NUL-terminated "name=value" strings
   (some starting with '=', as Windows' current directories of the drives)
   and an empty one at the end;
-- xcpt-code: one of the exception codes of the C runtime's action table
-  (XCPT_CODES), or now and then any;
-- xcpt-table: an action table of the C runtime, 10 entries {code, signal,
-  action} with codes of XCPT_CODES and actions SIG_DFL, SIG_IGN, SIG_DIE
-  or a cdecl2 callback;
 - array, elements, element-size: an array of `elements` elements of
   `element-size` bytes each (qsort's), random bytes whose first byte of
   each element is a key from 0 to 7, the keys random, all equal, sorted,
@@ -208,10 +170,6 @@ order and register arguments as "<register>=<kind>":
   calls the call log tells apart, so that their order shows, with a null after them; among the edge
   cases none, one, a few and more than 32; function-table-end is its end,
   and now and then its start, one entry short or before its start;
-- signal: a signal number, mostly one of raise's seven, with numbers that
-  are none among the edge cases;
-- signal-action: the action of a signal: SIG_DFL, SIG_IGN or a cdecl2
-  handler;
 - object:<guest>@<offset>[,<guest>@<offset>...]: an object of random bytes
   whose vtable has the guest functions at those byte offsets, and random
   words elsewhere; object:<size>:<guest>@<offset>,... one of <size> bytes,
@@ -293,33 +251,26 @@ order and register arguments as "<register>=<kind>":
   edges, record counts for the resize functions, and the GAME reader's
   float versions; section-labels (a global), the text labels' table;
 - the C runtime's file functions' (files.py): fh, fh-in-table, stream,
-  stream-or-null, stream-index, path, fopen-mode, find-spec, find-handle
-  and filetime from the state's stdio world (world_value), which any of
-  them sets up;
+  stream-or-null, stream-index, path and fopen-mode from the state's stdio
+  world (world_value), which any of them sets up;
   oflag, shflag, pmode, access-mode, seek-origin, dos-error, file-mode,
   io-size, io-elements, io-count and file-offset, numbers around their
   limits (FILE_NUMERIC); io-buffer, a buffer of text as large as the
   io-count or io-size times io-elements;
-- the time functions' (time_value, time_numeric): time-year, tm-year,
-  time-month, time-day, dst-flag, time-offset and filetime-value, numbers
-  around their limits; tm, a struct tm; environ, an environment table; and
-  as globals transition, tzinfo, last-tz, tzname and systemtime;
 - the formatted output's and input's (formats.py): printf-format,
-  printf-varargs (the arguments on the stack), printf-va-list (a va_list
-  of them) and printf-count (_vsnprintf's count, around the output's
-  length), and scanf-format, scanf-varargs, scanf-va-list, scanf-input
-  (the text) and scanf-stream (a string stream over it), which share one
-  format per state with its arguments, input and targets; the values of
-  the conversions: double-pointer, ldouble (an 80-bit value on the stack),
-  ld12, man12 (a 96-bit mantissa), mantissa-digits, fp-format (_IeeeDbl's
-  or _IeeeFlt's descriptor), float-text, cvt-digits, cvt-text, strflt and
-  va-pointer; and the numbers write-count, cvt-format, cvt-precision,
-  digits-wanted, pow10, digit-count, mantissa-bit, scale and wide-char.
+  printf-varargs (the arguments on the stack) and printf-va-list (a
+  va_list of them), and scanf-format, scanf-varargs, scanf-va-list,
+  scanf-input (the text) and scanf-stream (a string stream over it), which
+  share one format per state with its arguments, input and targets; the
+  values of the conversions: ld12, man12 (a 96-bit mantissa),
+  mantissa-digits, fp-format (_IeeeDbl's or _IeeeFlt's descriptor),
+  float-text and va-pointer; and the numbers write-count, pow10,
+  digit-count, mantissa-bit and scale.
 
 An entry's `globals` sets named globals ([globals] in overrides.toml) the
 same way, to a value of a kind, in every state, in the order it lists them,
 and a dword in one as `<global>+<offset>`; its `thread` sets fields of the
-thread's data block (below) by byte offset. Globals have nine
+thread's data block (below) by byte offset. Globals have eight
 kinds of their own:
 
 - vtable:<guest>@<offset>[,<guest>@<offset>...]: the global is a vtable
@@ -338,12 +289,12 @@ kinds of their own:
   this is for those they reach otherwise (`lea` and an offset);
 - image:strings: like image, but its dwords that point into the image's
   data point to strings there, which the tester copies to their relocated
-  places, and the dwords to those (the C runtime's runtime error messages);
+  places, and the dwords to those (what printf's %s and %S print for a null
+  pointer);
 - onexit: the C runtime's atexit table: the global (__onexitend) and the
   one after it (__onexitbegin) are its end and its start, a function-table
   with room for one more entry, of none to more than 32 entries among the
   edge cases, or both are null;
-- xcpt-actions: the global is an action table like xcpt-table's;
 - stdio-world: nothing of its own, but the state gets the stdio world,
   which writes the handle table's and the streams' globals (for functions
   that take none of the world's kinds);
@@ -425,6 +376,7 @@ import iced_x86 as ix
 from .. import frame
 from .. import overrides as overrides_toml
 from .. import registers
+from ..cfg import RecompileError
 from . import templates as T
 from . import biq, cities, dcl, files, flc, formats, heap, pcx, players, rules, sections
 from . import world as objects
@@ -458,7 +410,6 @@ INT32_EDGES = [0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF]
 INDEX_EDGES = [0, 1, 31, 32, 0x7FF]
 INT64_EDGES = [0, 1, M64, 1 << 63, (1 << 63) - 1, 0xFFFFFFFF, 1 << 32, -(1 << 32) & M64]
 DIVISOR64_EDGES = [0, 1, M64, 1 << 63, 2, -2 & M64, 0xFFFFFFFF, 1 << 32]
-SHIFT64_EDGES = [0, 1, 31, 32, 33, 63, 64, 65, 127, 128, 255]
 # Arrays (qsort's): none, one element, around qsort's cutoff of 8 below
 # which it sorts by insertion, and more; elements of any size.
 ELEMENTS_EDGES = [0, 1, 2, 3, 7, 8, 9, 40]
@@ -469,8 +420,6 @@ ELEMENT_SIZE_EDGES = [0, 1, 2, 3, 4, 8, 12, 0x34]
 # what it allocates); beyond that, its touches and its push fault on both
 # sides, as they would below a thread's stack in the game.
 STACK_SIZE_EDGES = [0, 4, 0xFFF, 0x1000, 0x1001, 0x1FFC, 0x2000, 0x3000]
-# strtoul's bases: the common ones first, then invalid ones.
-BASE_EDGES = [10, 16, 0, 8, 2, 36, 1, 37, M32]
 # _itoa's and _ultoa's radices: 10, which _itoa gives a sign, invalid ones
 # (0 divides by zero, 1 never ends, beyond 36 the digits go past 'z'), then
 # the others.
@@ -506,35 +455,14 @@ DOUBLE_EDGES = [dbits(v) for v in (0.0, -0.0, 0.5, -0.5, 1.5, -1.5, 2.5, -2.5, m
                                    math.inf, -math.inf)] + [0x7FF8000000000000, 0xFFF8000000000000, 0x7FF0000000000001]
 # The rounding controls: to nearest, down, up and towards zero.
 ROUNDING_EDGES = [0, 1, 2, 3]
-# x87 control words: Windows', 24- and 64-bit precision, rounding down, up and
-# towards zero, floor's and ceil's (all masked, 64-bit precision), and
-# Windows' with the invalid-operation exception, the precision exception and
-# all of them unmasked.
-CONTROL_EDGES = [0x027F, 0x007F, 0x037F, 0x067F, 0x0A7F, 0x0E7F, 0x173F, 0x1B3F, 0x027E, 0x025F, 0x0240]
-# The _exception types (math.h's _DOMAIN to _PLOSS, and what the x87 error
-# handling adds) of the exception kind's edge states, and its size.
-EXCEPTION_TYPES, EXCEPTION_SIZE = 10, 0x20
-# The C++ runtime's objects (civ3/include/civ3/crt/eh.h): an exception's
-# message (none, an empty one, short ones, ones around a dword, a long one,
-# high bytes, random ones) and whether the exception owns it (own, borrow,
-# none owned and borrowed, and an owner flag that is not 1), and whether a
-# type_info has its undecorated name.
-CXX_STRING_EDGES = 8
-CXX_EXCEPTION_EDGES = [(True, 1), (True, 0), (False, 0), (False, 1), (True, 0x80000000)]
-CXX_EXCEPTION_SIZE, TYPE_INFO_SIZE = 0xc, 0x18
-# The signals of raise and the C runtime's action tables: SIGINT, SIGILL,
-# SIGFPE, SIGSEGV, SIGTERM, SIGBREAK and SIGABRT, then numbers that are none.
-SIGNALS = [2, 4, 8, 11, 15, 21, 22]
-SIGNAL_EDGES = SIGNALS + [0, 1, 3, 23, 0x10008, M32]
 NUMERIC = {"int32": INT32_EDGES, "index": INDEX_EDGES, "int64": INT64_EDGES, "divisor64": DIVISOR64_EDGES,
-           "shift64": SHIFT64_EDGES, "elements": ELEMENTS_EDGES, "last-element": ELEMENTS_EDGES,
-           "element-size": ELEMENT_SIZE_EDGES, "stack-size": STACK_SIZE_EDGES, "radix": RADIX_EDGES, "base": BASE_EDGES,
-           "char": CHAR_EDGES, "random-state": RANDOM_STATE_EDGES, "limit": LIMIT_EDGES, "double": DOUBLE_EDGES,
-           "rounding": ROUNDING_EDGES, "control": CONTROL_EDGES, "double-bits": DOUBLE_EDGES,
-           "signal": SIGNAL_EDGES}
+           "elements": ELEMENTS_EDGES, "last-element": ELEMENTS_EDGES, "element-size": ELEMENT_SIZE_EDGES,
+           "stack-size": STACK_SIZE_EDGES, "radix": RADIX_EDGES, "char": CHAR_EDGES,
+           "random-state": RANDOM_STATE_EDGES, "limit": LIMIT_EDGES, "double": DOUBLE_EDGES,
+           "rounding": ROUNDING_EDGES}
 # Where the x87 kinds go: the stack's top, and the control word's rounding
-# control or all of it but the precision control.
-X87_ARGS = {"st0": ("double",), "cw": ("rounding", "control")}
+# control.
+X87_ARGS = {"st0": ("double",), "cw": ("rounding",)}
 # Numbers that strtoul and atoi read: the limits of 32 and 64 bits, signed
 # and unsigned, from both sides, prefixes and signs without digits, octal
 # digits that are not, and white space.
@@ -577,18 +505,6 @@ NUMERIC |= FILE_NUMERIC
 FOPEN_MODES = [b"r", b"rb", b"w", b"wb", b"a", b"ab", b"r+", b"r+b", b"rb+", b"w+", b"w+b", b"a+", b"a+b", b"rt",
                b"wt", b"at", b"r+t", b"rbt", b"rbb", b"r++", b"wc", b"rn", b"wS", b"rR", b"wT", b"wD", b"rSR",
                b"wTT", b"x", b"", b"+r", b"rq"]
-# The time functions' numbers: years (in full and as struct tm has them)
-# around 1970, 2038 and leap years, months and days with those just outside
-# them, the daylight flag of __loctotime_t (yes, no, ask _isindst, other),
-# time zone offsets in seconds, and clock's start time as a FILETIME.
-TIME_YEAR_EDGES = [1970, 1969, 1971, 1996, 2000, 2037, 2038, 2039, 1900, 2100, 0]
-TIME_NUMERIC = {"time-year": TIME_YEAR_EDGES, "tm-year": [y - 1900 & M32 for y in TIME_YEAR_EDGES],
-                "time-month": [1, 2, 3, 4, 9, 10, 11, 12, 0, 13], "time-day": [1, 0, 28, 29, 30, 31, 32],
-                "dst-flag": [M32, 0, 1, 2, 0x80000000],
-                "time-offset": [v & M32 for v in (0, 3600, -3600, 1, -1, 18000, -36000, 0x7FFFFFFF, -(1 << 31),
-                                                  1800, -19800)],
-                "filetime-value": [0, 0x01D0000000000000, M64, 1 << 63]}
-NUMERIC |= TIME_NUMERIC
 # Code pages: _setmbcp's pseudo ones (_MB_CP_OEM, _MB_CP_ANSI and
 # _MB_CP_LOCALE), none, the C runtime's own East Asian ones (__rgcpinfo),
 # Western, US and UTF-8, and double-byte ones it does not know (EUC-JP and
@@ -606,32 +522,15 @@ SYSTEM_CODE_PAGES = [1252, 437, 932, 936, 949, 950, 1361, 65001, 20932, 54936, 0
 # does, and those of the code pages it gives no lead bytes.
 LEAD_BYTES = {932: b"\x81\x9f\xe0\xfc", 20932: b"\x8e\x8e\xa1\xfe", 936: b"\x81\xfe", 949: b"\x81\xfe",
               950: b"\x81\xfe", 54936: b"\x81\xfe", 1361: b"\x84\xd3\xd8\xde\xe0\xf9"}
-# Names of environment variables: environ's (time_value) and others, in
-# another case and new.
-ENV_NAMES = [b"WINDIR", b"PATH", b"TZA", b"TZ", b"tz", b"path", b"Windir", b"NEW", b"X"]
-# TZ variables: the US's, ones without daylight time, east of Greenwich, with
-# minutes and seconds, one too short, and an empty one.
-TZ_VALUES = [b"PST8PDT", b"EST5", b"CET-1CEST", b"GMT0", b"XYZ+12:30:15ABC", b"IST-5:30", b"NZST-12NZDT", b"A",
-             b"", b"EST5EDT", b"AB"]
-# The time functions' structures (time_value), with how many edge cases
-# each goes through: a FILETIME from the stdio world's files, a struct tm,
-# and globals: a cached daylight transition {year, day, milliseconds}, a
-# TIME_ZONE_INFORMATION, environ, the TZ it was last set from, the time
-# zone's two names and a SYSTEMTIME.
-TIME_KINDS = {"filetime": 4, "tm": 4, "transition": 4, "tzinfo": len(files.ZONES) + 2, "environ": 6,
-              "last-tz": 3, "tzname": 1, "systemtime": 2}
-TIME_GLOBALS = {"transition", "tzinfo", "environ", "last-tz", "tzname", "systemtime"}
 # The kinds that need the stdio world (files.make_world): handles, streams
 # and file names.
 WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "stream-index": 6, "path": 6,
-               "fopen-mode": len(FOPEN_MODES), "find-spec": 7, "find-handle": 5, "filetime": 4}
+               "fopen-mode": len(FOPEN_MODES)}
 # Edge cases of the other kinds, gone through in turn.
-EDGES = {"string": 32, "similar-string": 16, "substring": 32, "string-or-null": 32, "number": len(NUMBER_EDGES),
-         "wide-string": 16, "byte": 4, "count": 8, "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2,
-         "callback": 1, "callback-or-null": 1, "object": 1, "command-line": 1, "environment": 1, "xcpt-table": 1,
-         "exception": EXCEPTION_TYPES, "string-ref": CXX_STRING_EDGES,
-         "cxx-exception": len(CXX_EXCEPTION_EDGES) * CXX_STRING_EDGES, "type-info": 2, "io-buffer": 4, "signal-action": 1, "function-table-end": 4, "cch": 9,
-         "mbchar": 6, "env-option": 6, "initenv": 3, "wenviron": 4, "world-player": 3, "bool": 2} | WORLD_KINDS | TIME_KINDS
+EDGES = {"string": 32, "similar-string": 16, "substring": 32, "number": len(NUMBER_EDGES), "byte": 4, "count": 8,
+         "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2, "callback": 1,
+         "callback-or-null": 1, "object": 1, "command-line": 1, "environment": 1, "io-buffer": 4,
+         "function-table-end": 4, "cch": 9, "world-player": 3, "bool": 2} | WORLD_KINDS
 # Function tables: their numbers of entries among the edge cases (_initterm's
 # tables, of none to more than a few), and the atexit table's (which _onexit
 # grows past 32) with one with no table after them; the callbacks they hold,
@@ -644,13 +543,6 @@ EDGES |= {"function-table": len(FUNCTION_TABLE_EDGES), "onexit": len(ONEXIT_EDGE
 # The functions that _cfltcvt_init puts in printf's and scanf's table of
 # conversions (_cfltcvt_tab), whose copies the cfltcvt-table kind gives it.
 CFLTCVT_TABLE = ("_cfltcvt", "_cropzeros", "_fassign", "_forcdecpt", "_positive", "_cfltcvt")
-# The exception codes of the C runtime's action table (_XcptActTab): access
-# violation, illegal and privileged instruction, then the floating-point
-# ones from STATUS_FLOAT_DENORMAL_OPERAND to STATUS_FLOAT_UNDERFLOW.
-XCPT_CODES = [0xC0000005, 0xC000001D, 0xC0000096] + list(range(0xC000008D, 0xC0000094))
-# Their signals there: SIGSEGV, SIGILL and SIGFPE.
-XCPT_SIGNALS = [11, 4, 4] + [8] * 7
-XCPT_ENTRIES, XCPT_ENTRY = 10, 12
 # The map (civ3/include/civ3/game/map.h) as its coordinate helpers read it:
 # its fields up to the wrap flags, and random bytes between them.
 MAP_SIZE = 0x1F4
@@ -679,7 +571,7 @@ ARENA_GROWTH = 0x400
 # The edge states of a test with a map go through every combination of its
 # edge maps and coordinates, up to this many.
 MAP_STATES_MAX = 2048
-STRINGS = ("string", "similar-string", "string-or-null", "number", "wide-string", "substring")
+STRINGS = ("string", "similar-string", "number", "substring")
 # Copies whose source and destination can overlap (overlap_args): memcpy's
 # and memmove's (move-dest, move-source, move-count), and strcpy's, strcat's
 # and strncat's (copy-dest or cat-dest, cat-source and cat-count). Their edge
@@ -694,9 +586,8 @@ CAT_COUNT_EDGES = 8
 # Kinds of one dword that need no other argument: what a table's entries
 # can be, and with strings, a field of the thread's data block.
 DWORD_KINDS = {"int32", "index", "enum", "char", "one-of", "pointer", "pointer-or-null", "callback", "callback-or-null",
-               "object", "command-line", "environment", "xcpt-code", "xcpt-table", "signal-action"} | \
-    set(FILE_NUMERIC)
-THREAD_KINDS = DWORD_KINDS | {"string", "string-or-null"}
+               "object", "command-line", "environment"} | set(FILE_NUMERIC)
+THREAD_KINDS = DWORD_KINDS | {"string"}
 ENUM_MAX, TABLE_MAX, IMAGE_MAX, VTABLE_MAX, BUFFER_MAX = 0x100, 0x400, 0x1000, 0x1000, 0x1000
 # The most bytes of an array (elements times element-size), and of what
 # pointer-or-null points to.
@@ -1080,35 +971,9 @@ PROCESS = {"environment": {"GetEnvironmentStrings", "GetEnvironmentStringsW"}, "
            "files": set(files.stub_bodies(0, ())) - {"SetStdHandle", "GetFileType"}}
 
 
-# The runtime error messages' (_NMSG_WRITE's): user32's functions by name,
-# each a callback that takes its arguments (GetActiveWindow none,
-# GetLastActivePopup one, MessageBoxA four), told apart by the name's fourth
-# byte, or none; and the program's path: none, a short one, one whose length
-# with its NUL is 60 bytes or one more, around where the message keeps the
-# last 60 bytes of it, or as long as MAX_PATH allows.
-MESSAGE_PROCS = Guest(2, RESULT + ("test eax, eax", "jz 3f", "mov eax, dword ptr [esp+8]",
-                                   "movzx eax, byte ptr [eax+3]", "cmp eax, 0x41", "jne 6f",
-                                   "mov eax, offset C_stdcall0", "jmp 3f", "6:", "cmp eax, 0x4C", "jne 7f",
-                                   "mov eax, offset C_stdcall1", "jmp 3f", "7:", "mov eax, offset C_stdcall4", "3:",
-                                   "ret 8"), callbacks=("stdcall0", "stdcall1", "stdcall4"))
-
-
-def program_path(n: int) -> bytes:
-    tail = b"\\Conquests\\Civ3Conquests.exe"
-    return b"C:\\" + b"Civ3" * ((n - len(tail) - 3) // 4) + b"x" * ((n - len(tail) - 3) % 4) + tail + b"\0"
-
-
-MESSAGE_PATHS = [b"C:\\Civ 3\\civ3.exe\0", program_path(59), program_path(60), program_path(0x103)]
-MESSAGE_MODULE = Guest(3, RESULT + ("test eax, eax", "jz 6f", "and eax, 3", "cmp eax, 1", "je 7f", "cmp eax, 2",
-                                    "je 8f", "cmp eax, 3", "je 9f") + copy_out(MESSAGE_PATHS[3], 8, 12)
-                       + ("jmp 6f", "7:") + copy_out(MESSAGE_PATHS[0], 8, 12) + ("jmp 6f", "8:")
-                       + copy_out(MESSAGE_PATHS[1], 8, 12) + ("jmp 6f", "9:") + copy_out(MESSAGE_PATHS[2], 8, 12)
-                       + ("6:", "ret 12"))
-
 # Imports stubbed otherwise for some overrides' tests, by the override's
 # name, as the stub or as a function of the places of the named globals
-# (civ3_names.h) that makes it: _lock's EnterCriticalSection, the runtime
-# error messages' GetProcAddress and GetModuleFileNameA (above), and the
+# (civ3_names.h) that makes it: _lock's EnterCriticalSection, and the
 # locale locks of the C runtime's character functions, so that a copy of
 # another function that takes those is refused rather than stubbed
 # unawares.
@@ -1125,14 +990,7 @@ TEST_IMPORT_STUBS = {
     # finds by its whole name.
     "pcx": {name: Guest(nargs, body) for name, (body, nargs) in pcx.import_stub_bodies(LAST_ERROR).items()},
     "_lock": {"EnterCriticalSection": lock_race},
-    # The environment setters convert the wide environment's strings, which
-    # their states have (wenviron), to blocks they then read.
-    "__wtomb_environ": {"WideCharToMultiByte": Guest(8, nls_copy(True, False, 16, 8))},
-    "__crtsetenv": {"WideCharToMultiByte": Guest(8, nls_copy(True, False, 16, 8))},
-} | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strlwr", "_strnicmp", "_stricmp", "strtoxl",
-                                     "strtoul")} \
-  | {name: {"GetProcAddress": MESSAGE_PROCS, "GetModuleFileNameA": MESSAGE_MODULE}
-     for name in ("_amsg_exit", "fast_error_exit", "_FF_MSGBANNER", "_NMSG_WRITE", "__crtMessageBoxA", "abort")}
+} | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strnicmp", "_stricmp")}
 # Guest functions that arguments and globals point to (callback:<name>), by
 # calling convention: they return the next result. compare(a, b) is a
 # comparator (qsort's) that orders elements by their first byte, unsigned,
@@ -1415,8 +1273,6 @@ class Kind:
             # Each value again with the high word set: code that reads a
             # dword enum as a byte or a word sees a value in range there.
             return list(range(self.n)) + [self.n, M32] + [v | 0x10000 for v in range(self.n)]
-        if self.base == "xcpt-code":
-            return XCPT_CODES + [0]
         return NUMERIC.get(self.base)
 
     def edge_count(self) -> int:
@@ -1442,8 +1298,6 @@ def parse_kind(text: str) -> Kind:
         if not 0 < n <= ARRAY_MAX:
             raise ValueError(text)
         return Kind(text, base, n=n)
-    if base in ("xcpt-table", "xcpt-actions", "signal-action") and not param:
-        return Kind(text, base, (("cdecl2", None),))
     if base in ("function-table", "onexit") and not param:
         return Kind(text, base, FUNCTIONS)
     if base == "function-table-end" and not param:
@@ -1467,7 +1321,7 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, biq.guests(text))
     if base in sections.KINDS:
         return Kind(text, base)
-    if base in ("xcpt-code", *COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
+    if base in (*COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object"):
         if param:
@@ -1528,13 +1382,12 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
         reg, _, kind = a.rpartition("=")
         if reg and reg not in ("edx:eax", "eax", "ecx", "edx", *X87_ARGS):
             raise ValueError(f"{path}: [{ov.name}] has an argument {a!r} the tester does not know")
-        # A double and a control word can be stack arguments too.
+        # A double can be a stack argument too.
         if reg in X87_ARGS and kind not in X87_ARGS[reg] or kind == "rounding" and reg != "cw" or \
-                kind == "double" and reg not in ("", "st0") or kind == "control" and reg not in ("", "cw") or \
-                kind == "double-bits" and reg:
+                kind == "double" and reg not in ("", "st0"):
             raise ValueError(f"{path}: [{ov.name}] has an argument {a!r}: the x87 kinds are "
                              + ", ".join(f"{r}={'|'.join(k)}" for r, k in X87_ARGS.items())
-                             + ", and a double or a control word on the stack")
+                             + ", and a double on the stack")
         out.append((reg or None, kind))
     for g, kind in ov.globals:
         name, offset = overrides_toml.global_field(path, ov.name, g)
@@ -1548,8 +1401,8 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
             raise ValueError(f"{path}: [{ov.name}] has a kind {text!r} the tester does not know") from None
         # Tables and the image's data are globals' own; thread fields are
         # dwords.
-        if (k.base in ("table", "image", "xcpt-actions", "stdio-world", "onexit", "cfltcvt-table", "vtable") or
-                k.base in TIME_GLOBALS - {"environ"}) and not isinstance(where, int):
+        if k.base in ("table", "image", "stdio-world", "onexit", "cfltcvt-table", "vtable") and \
+                not isinstance(where, int):
             raise ValueError(f"{path}: [{ov.name}] has the kind {text!r}, which only a global can have")
         if isinstance(where, tuple):
             if k.base not in THREAD_KINDS:
@@ -1679,18 +1532,6 @@ def number_text(rng: random.Random, edge: int | None) -> bytearray:
     return out + text(rng, rng.choice((0, 0, 1, 4)))
 
 
-def wide_text(rng: random.Random, n: int) -> bytearray:
-    """n 16-bit units, none of them 0: ASCII, ones with a zero low byte, and
-    any."""
-    out = bytearray()
-    for _ in range(n):
-        r = rng.random()
-        u = rng.randrange(0x20, 0x7F) if r < 0.4 else rng.randrange(1, 0x100) << 8 if r < 0.6 else \
-            rng.randrange(1, 0x10000) if r < 0.9 else 0xFFFF
-        out += u.to_bytes(2, "little")
-    return out
-
-
 def substring(rng: random.Random, s: bytes, edge: int | None) -> bytearray:
     """A needle for strstr in `s`, by edge case: empty, a character of it or
     one it lacks (which strchr finds), two of its characters, more of them,
@@ -1737,8 +1578,6 @@ def int64(rng: random.Random, divisor: bool) -> int:
 
 def numeric(rng: random.Random, k: Kind) -> int:
     """A random value of a numeric kind."""
-    if k.base == "shift64":
-        return rng.randrange(64) if rng.random() < 0.7 else rng.randrange(64, 256)
     if k.base == "int32":
         return rng.getrandbits(32)
     if k.base == "index":
@@ -1752,10 +1591,6 @@ def numeric(rng: random.Random, k: Kind) -> int:
         r = rng.random()
         return rng.randrange(0x100) if r < 0.75 else rng.getrandbits(24) << 8 | rng.choice(CHAR_LOW_BYTES) \
             if r < 0.9 else rng.getrandbits(32)
-    if k.base == "xcpt-code":
-        return rng.choice(XCPT_CODES) if rng.random() < 0.75 else rng.getrandbits(32)
-    if k.base == "signal":
-        return rng.choice(SIGNALS) if rng.random() < 0.85 else rng.randrange(32)
     if k.base == "code-page":
         return rng.choice(CODE_PAGE_EDGES) if rng.random() < 0.85 else rng.getrandbits(16)
     if k.base == "random-state":
@@ -1768,22 +1603,17 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return rng.randrange(10) if rng.random() < 0.3 else rng.randrange(10, 160)
     if k.base == "radix":
         return rng.randrange(2, 37) if rng.random() < 0.95 else rng.choice(RADIX_EDGES[1:6])
-    if k.base == "base":
-        r = rng.random()
-        return rng.choice((0, 10, 16)) if r < 0.6 else rng.randrange(37) if r < 0.9 else rng.getrandbits(32)
     if k.base == "element-size":
         return rng.choice((1, 2, 4, 8, 12, 16)) if rng.random() < 0.7 else rng.randrange(1, 0x40)
     if k.base == "stack-size":
         return rng.randrange(0x1FFD) if rng.random() < 0.9 else rng.randrange(0x1FFD, 0x4000)
     if k.base in FILE_NUMERIC:
         return file_numeric(rng, k.base)
-    if k.base in TIME_NUMERIC:
-        return time_numeric(rng, k.base)
     if k.base in formats.NUMERIC:
         return formats.numeric(rng, k.base)
     if k.base in rules.NUMERIC:
         return rules.numeric(rng, k.base)
-    if k.base in ("double", "double-bits"):
+    if k.base == "double":
         r = rng.random()
         if r < 0.15:
             return rng.choice(DOUBLE_EDGES)
@@ -1793,11 +1623,6 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return rng.getrandbits(64) if r < 0.4 else dbits(rand_double(rng, rng.choice((None, "class", "range"))))
     if k.base == "rounding":
         return rng.randrange(4)
-    if k.base == "control":
-        if rng.random() < 0.3:
-            return rng.choice(CONTROL_EDGES)
-        masks = 0x3F if rng.random() < 0.75 else rng.getrandbits(6)
-        return masks | 0x40 | rng.getrandbits(4) << 8 | (rng.random() < 0.5) << 12
     return int64(rng, k.base == "divisor64")
 
 
@@ -1831,24 +1656,6 @@ def file_numeric(rng: random.Random, base: str) -> int:
     return rng.randrange(-0x100, 0x1C80) & M32 if r < 0.85 else rng.getrandbits(32)
 
 
-def time_numeric(rng: random.Random, base: str) -> int:
-    """A random value of one of TIME_NUMERIC's kinds."""
-    r = rng.random()
-    if r < 0.15:
-        return rng.choice(TIME_NUMERIC[base])
-    if base in ("time-year", "tm-year"):
-        return rng.randrange(1965, 2046) - (1900 if base == "tm-year" else 0)
-    if base == "time-month":
-        return rng.randrange(1, 13)
-    if base == "time-day":
-        return rng.randrange(1, 32)
-    if base == "dst-flag":
-        return rng.choice((M32, 0, 1))
-    if base == "time-offset":
-        return 900 * rng.randrange(-56, 57) & M32 if r < 0.9 else rng.getrandbits(32)
-    return files.filetime(rng)
-
-
 def command_line(rng: random.Random) -> bytes:
     """A command line: the program's name, quoted now and then, and words
     with the blanks, quotes and backslashes the C runtime's parsing treats
@@ -1877,53 +1684,6 @@ def code_pages(rng: random.Random, edge: int | None) -> tuple[int, int]:
         cp = SYSTEM_CODE_PAGES[edge % len(SYSTEM_CODE_PAGES)]
         return cp, cp
     return tuple(rng.choice(SYSTEM_CODE_PAGES) if rng.random() < 0.9 else rng.getrandbits(16) for _ in range(2))
-
-
-def env_option(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
-    """An option of _putenv, the address of "name=value": a name of
-    ENV_NAMES with a value, with none ("name=", which removes it), without
-    '=', with '=' first, an empty one, or random text."""
-    e = edge if edge is not None else rng.choices(range(6), (5, 2, 1, 1, 1, 1))[0]
-    name = rng.choice(ENV_NAMES)
-    data = [name + b"=" + text(rng, rng.randrange(1, 12)).replace(b"=", b"v"), name + b"=", name,
-            b"=" + text(rng, rng.randrange(4)), b"", text(rng, rng.randrange(1, 16))][e] + b"\0"
-    a = lay.place(len(data), rng.randrange(4))
-    st.write(a, data)
-    return a
-
-
-def wide_environ(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
-    """_wenviron: a table of wide "name=value" strings (some of them
-    removals, "name=") and a null, empty now and then; the address of the
-    table."""
-    e = edge if edge is not None else rng.choices(range(4), (4, 1, 1, 2))[0]
-    n = [rng.randrange(1, 6), 0, 1, rng.randrange(1, 9)][e]
-    table = []
-    for _ in range(n):
-        name = rng.choice(ENV_NAMES)
-        value = b"" if rng.random() < 0.2 else text(rng, rng.randrange(1, 10)).replace(b"=", b"v")
-        data = b"".join(bytes([b, 0]) for b in name + b"=" + value) + b"\0\0"
-        a = lay.place(len(data), 2 * rng.randrange(2))
-        st.write(a, data)
-        table.append(a)
-    data = b"".join(a.to_bytes(4, "little") for a in table + [0])
-    a = lay.place(len(data), 0)
-    st.write(a, data)
-    return a
-
-
-def xcpt_table(rng: random.Random, guests: dict[str, Snippet]) -> bytes:
-    """An action table: each entry an exception code, a signal (SIGSEGV,
-    SIGILL, SIGFPE or another) and an action (SIG_DFL, SIG_IGN, SIG_DIE or a
-    handler)."""
-    out = bytearray()
-    for _ in range(XCPT_ENTRIES):
-        code = rng.randrange(len(XCPT_CODES))
-        signal = XCPT_SIGNALS[code] if rng.random() < 0.8 else rng.choice((11, 4, 8, 2))
-        action = rng.choice((0, 1, 5, guests["cdecl2"].entry, guests["cdecl2"].entry))
-        for v in (XCPT_CODES[code], signal, action):
-            out += v.to_bytes(4, "little")
-    return bytes(out)
 
 
 def function_table(rng: random.Random, lay: Layout, st, guests: dict[str, Snippet], n: int) -> int:
@@ -1963,17 +1723,6 @@ def startup_info(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
     return a
 
 
-def cxx_string(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
-    """A string placed for the C++ runtime's kinds: the edge'th of
-    CXX_STRING_EDGES, or a random one. Its address."""
-    e = edge if edge is not None else rng.randrange(CXX_STRING_EDGES)
-    n = [0, 1, 3, 4, 5, 64, rng.randrange(1, 40), rng.randrange(1, 200)][e]
-    s = bytes(rng.randrange(0x80, 256) if e == 6 else rng.randrange(1, 256) for _ in range(n))
-    a = lay.place(n + 1, rng.randrange(4))
-    st.write(a, s + b"\0")
-    return a
-
-
 def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippet], null: bool) -> int:
     """A value of one of DWORD_KINDS, 0 if it can be null and `null`."""
     if k.edges() is not None:
@@ -1982,8 +1731,6 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
         return one_of(rng, k, None)
     if k.base in ("pointer-or-null", "callback-or-null") and null:
         return 0
-    if k.base == "signal-action":
-        return rng.choice((0, 1, guests[k.guests[0][0]].entry))
     if k.base in ("pointer", "pointer-or-null"):
         # Random bytes, with dwords of 0 and -1 now and then, which the C
         # runtime takes for none (a handle).
@@ -1999,10 +1746,6 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
         data = command_line(rng) if k.base == "command-line" else environment(rng)
         a = lay.place(len(data), rng.randrange(4))
         st.write(a, data)
-        return a
-    if k.base == "xcpt-table":
-        a = lay.place(XCPT_ENTRIES * XCPT_ENTRY, 0)
-        st.write(a, xcpt_table(rng, guests))
         return a
     if k.base in ("callback", "callback-or-null"):
         return guests[k.guests[0][0]].entry
@@ -2147,7 +1890,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
     def f(rng: random.Random, st, index: int):
         edge = index < enumerated
         lay = Layout(rng, compact="files" in process)
-        ctx: dict[str, object] = {}  # what one time kind tells those after it
+        ctx: dict[str, object] = {}  # what one kind tells those after it
         # The heap first, while the region has room for it in one piece,
         # and a parent's handles, which can take a fifth of the region.
         heap = lay.place(heap_size, 0) if thread else 0
@@ -2166,15 +1909,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             if k.base not in STRINGS:
                 continue
             e = index % EDGES[k.base]
-            term = b"\0"
-            if k.base == "wide-string":
-                # Units at any alignment, the zero unit ending in the region's
-                # last dword half of the time.
-                s, term = wide_text(rng, length(rng)), b"\0\0"
-                at_end = e >= 8 if edge else rng.random() < 0.2
-                end = DATA_END - (e % 4 if edge else rng.randrange(4)) if at_end else None
-                a = lay.place(len(s) + 2, e % 4 if edge else rng.randrange(4), end=end)
-            elif k.base == "substring" and strings:
+            if k.base == "substring" and strings:
                 s = substring(rng, strings[0], e % 8 if edge else None)
                 a = lay.place(len(s) + 1, (e // 8) % 4 if edge else rng.randrange(4))
             elif k.base not in ("similar-string", "substring") or not strings:
@@ -2218,11 +1953,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     s[p] = [s[p] ^ 0x80, s[p] ^ 0x20, rng.randrange(0x5B, 0x61),
                             (s[p] + rng.randrange(1, 255)) % 256][change] or 1
                 a = lay.place(len(s) + 1, (e // 4) % 4 if edge else rng.randrange(4))
-            st.write(a, bytes(s) + term)
+            st.write(a, bytes(s) + b"\0")
             strings.append(bytes(s))
-            # The edge states go through the strings, then pass null.
-            null = index // EDGES[k.base] % 2 == 1 if edge else rng.random() < 0.25
-            vals[j] = 0 if k.base == "string-or-null" and null else a
+            vals[j] = a
         first = strings[0] if strings else b""
         n = len(first)
         digit = index
@@ -2246,8 +1979,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     digit //= len(edges)
                 else:
                     vals[j] = numeric(rng, k)
-                if k.base in ("time-year", "tm-year"):
-                    ctx["tm_year"] = (vals[j] - (1900 if k.base == "time-year" else 0)) & M32
             elif k.base in COMBINED_KINDS and j not in picks:
                 picks[j] = digit % COMBINED_KINDS[k.base] if edge else None
                 digit //= COMBINED_KINDS[k.base]
@@ -2262,15 +1993,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 else:
                     b = 0 if e == 1 else first[0]
                 vals[j] = rng.getrandbits(24) << 8 | b
-            elif k.base == "exception":
-                # Its type, a name, arg1, arg2 and the result.
-                t = index % EDGES[k.base] if edge else rng.randrange(1, 9) if rng.random() < 0.9 else \
-                    rng.getrandbits(32)
-                kd = Kind("double", "double")
-                data = t.to_bytes(4, "little") + rng.randbytes(4) + b"".join(
-                    numeric(rng, kd).to_bytes(8, "little") for _ in range(3))
-                vals[j] = lay.place(EXCEPTION_SIZE, 0)
-                st.write(vals[j], data)
             elif k.base == "bool":
                 # Now and then with the high bytes set, which the code ignores.
                 v = apart & 1 if edge else rng.randrange(2)
@@ -2283,27 +2005,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 vals[j] = lay.place(objects.PLAYER.size, 0)
                 st.write(vals[j], bytes(objects.player_object(rng, apart % EDGES[k.base] if edge else None)))
                 apart //= EDGES[k.base]
-            elif k.base == "string-ref":
-                # A pointer to a string's pointer.
-                vals[j] = lay.place(4, 0)
-                st.write(vals[j], cxx_string(rng, lay, st, index % CXX_STRING_EDGES if edge else None)
-                         .to_bytes(4, "little"))
-            elif k.base == "cxx-exception":
-                e = index % EDGES[k.base] if edge else None
-                has_what, flag = CXX_EXCEPTION_EDGES[e // CXX_STRING_EDGES] if edge else \
-                    rng.choice(CXX_EXCEPTION_EDGES)
-                what = cxx_string(rng, lay, st, e % CXX_STRING_EDGES if edge else None) if has_what else 0
-                vals[j] = lay.place(CXX_EXCEPTION_SIZE, 0)
-                st.write(vals[j], rng.randbytes(4) + what.to_bytes(4, "little") + flag.to_bytes(4, "little"))
-            elif k.base == "type-info":
-                # Its vtable, its undecorated name or none and the decorated
-                # name, which the tests do not read.
-                named = index % 2 == 0 if edge else rng.random() < 0.5
-                name = cxx_string(rng, lay, st, None) if named else 0
-                vals[j] = lay.place(TYPE_INFO_SIZE, 0)
-                st.write(vals[j], rng.randbytes(4) + name.to_bytes(4, "little") + b".?AVexception@@\0")
-            elif k.base in TIME_KINDS:
-                vals[j] = time_value(rng, lay, st, world, k.base, index % TIME_KINDS[k.base] if edge else None, ctx)
             elif k.base in WORLD_KINDS:
                 vals[j] = world_value(rng, lay, st, world, k.base, index % WORLD_KINDS[k.base] if edge else None)
             elif k.base in ("count", "cch"):
@@ -2311,19 +2012,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 e = index % EDGES[k.base] if edge else rng.randrange(EDGES[k.base])
                 vals[j] = M32 if e == 8 else max(0, [0, 1, n - 1, n, n + 1, n + rng.randrange(2, 17),
                                                      rng.randrange(2 * n + 9), n + rng.randrange(17, 201)][e])
-            elif k.base == "mbchar":
-                # A character of the string, one byte or the two of a
-                # double-byte one, its terminator, one it lacks, or any.
-                e = index % EDGES[k.base] if edge else rng.randrange(EDGES[k.base])
-                at = rng.randrange(len(first)) if first else 0
-                vals[j] = [first[at] if first else 0,
-                           first[at] << 8 | first[at + 1] if at + 1 < len(first) else 0, 0,
-                           next((x for x in rng.sample(range(1, 256), 255) if x not in first), 0),
-                           rng.getrandbits(16), rng.getrandbits(32)][e]
-            elif k.base == "env-option":
-                vals[j] = env_option(rng, lay, st, index % EDGES[k.base] if edge else None)
-            elif k.base == "wenviron":
-                vals[j] = wide_environ(rng, lay, st, index % EDGES[k.base] if edge else None)
             elif k.base == "table":
                 vals[j] = [dword(rng, st, lay, k.entry, guests, rng.random() < 0.5) for _ in range(k.n)]
             elif k.base == "function-table":
@@ -2339,9 +2027,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     n = ONEXIT_EDGES[e] if edge else rng.randrange(48)
                     begin = function_table(rng, lay, st, guests, n)
                     vals[j] = [begin + 4 * n, begin]
-            elif k.base == "xcpt-actions":
-                t = xcpt_table(rng, guests)
-                vals[j] = [int.from_bytes(t[o:o + 4], "little") for o in range(0, len(t), 4)]
             elif k.base in formats.KINDS:
                 vals[j] = formats.value(rng, lay, st, k.base, index if edge else None, ctx)
             elif k.base == "cfltcvt-table":
@@ -2444,13 +2129,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 e = index // EDGES["function-table"] % EDGES[k.base] if edge else \
                     rng.choices(range(EDGES[k.base]), (5, 1, 1, 1))[0]
                 vals[j] = [table + 4 * n, table, table + 4 * n - 4, table - 4][e] & M32
-            elif k.base == "initenv":
-                # The environment main was given: environ's own, which _putenv
-                # then copies, another, or none.
-                env = next((vals[j2] for j2, (_, k2) in enumerate(args) if k2.base == "environ"), 0)
-                e = index % EDGES[k.base] if edge else rng.choices(range(3), (2, 1, 1))[0]
-                vals[j] = env if e == 0 else 0 if e == 2 else \
-                    time_value(rng, lay, st, world, "environ", None, {})
         for j, (_, k) in enumerate(args):
             if k.base == "random-state":
                 # The generator, whose state is its one dword.
@@ -2535,7 +2213,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     v & 0x000FFFFFFFFFFFFF and not v & 0x0008000000000000:
                 v |= 0x0008000000000000  # quieted
             words = v if isinstance(v, list) else [v & 0xFFFFFFFF, v >> 32] \
-                if k.base in ("int64", "divisor64", "double", "double-bits", "filetime-value") else [v]
+                if k.base in ("int64", "divisor64", "double") else [v]
             if dest == "edx:eax":
                 st.regs[EAX], st.regs[EDX] = v & 0xFFFFFFFF, v >> 32
             elif dest in X87_ARGS:
@@ -2550,8 +2228,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 else:
                     cw = cw & 0x300 | v & ~0x300
                 st.x87 = (cw, sw, tag, regs)
-            elif dest == "ecx" and k.base == "shift64":
-                st.regs[ECX] = rng.getrandbits(24) << 8 | v
             elif isinstance(dest, tuple):
                 fields[dest[1]] = v
             elif isinstance(dest, int):
@@ -2624,102 +2300,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
     return f, enumerated
 
 
-def time_value(rng: random.Random, lay: Layout, st, w: files.World | None, base: str, edge: int | None,
-               ctx: dict) -> int | list[int]:
-    """A value of one of TIME_KINDS: in an edge state the edge'th of the
-    kind's cases. `ctx` carries what one kind tells another: the year of a
-    struct tm, which a transition matches now and then (the cache of
-    _isindst), and the TZ in environ, which the last TZ equals now and
-    then.
-
-    - filetime: the address of a FILETIME: one of the stdio world's files'
-      times (whose SYSTEMTIMEs FileTimeToSystemTime knows), 0, one off by a
-      second or any;
-    - tm: the address of a struct tm: a year around the transition cache's,
-      a day of the year mostly around the days daylight time starts and
-      ends, any time of day;
-    - transition: {year, day of the year, milliseconds}: the struct tm's
-      year, -1 (none yet), another year or any;
-    - tzinfo: one of files.ZONES, random bytes with months to 12, or zeros;
-    - environ: an environment of name=value strings with or without TZ (of
-      TZ_VALUES), an empty one, none (null), an empty TZ or a tz in lower
-      case;
-    - last-tz: null, a heap copy of environ's TZ or another string;
-    - tzname: two buffers of 64 bytes;
-    - systemtime: the world's time now in UTC, or any date."""
-    def place(data: bytes, align: int = 0) -> int:
-        a = lay.place(max(len(data), 1), align)
-        st.write(a, data)
-        return a
-
-    def words(data: bytes) -> list[int]:
-        return [int.from_bytes(data[o:o + 4], "little") for o in range(0, len(data), 4)]
-
-    if base == "filetime":
-        e = edge if edge is not None else rng.choices(range(4), (6, 1, 1, 2))[0]
-        times = w.times if w is not None else []
-        t = rng.choice(times) if e == 0 and times else 0 if e == 1 else \
-            (rng.choice(times) if times else files.filetime(rng)) + rng.choice((-10_000_000, 10_000_000)) \
-            if e == 2 else files.filetime(rng)
-        return place((t & M64).to_bytes(8, "little"))
-    if base == "tm":
-        e = edge if edge is not None else rng.choices(range(4), (6, 2, 1, 1))[0]
-        year = ctx.get("tm_year") if isinstance(ctx.get("tm_year"), int) and rng.random() < 0.5 else \
-            rng.randrange(69, 140)
-        ctx["tm_year"] = year
-        yday = [rng.choice((rng.randrange(55, 110), rng.randrange(260, 320))), rng.randrange(366), 0, 365][e]
-        tm = [rng.randrange(60), rng.randrange(60), rng.randrange(24), rng.randrange(1, 32), rng.randrange(12), year,
-              rng.randrange(7), yday, rng.choice((0, 1, M32))]
-        return place(b"".join((v & M32).to_bytes(4, "little") for v in tm))
-    if base == "transition":
-        e = edge if edge is not None else rng.choices(range(4), (5, 2, 2, 1))[0]
-        year = ctx.get("tm_year", rng.randrange(69, 140))
-        yr = [year, M32, (year + rng.choice((-1, 1))) & M32, rng.getrandbits(32)][e]
-        ms = rng.choice((0, 3_600_000, 7_200_000, 86_399_999, 86_400_000, rng.randrange(86_400_000)))
-        return [yr, rng.randrange(366), ms]
-    if base == "tzinfo":
-        n = len(files.ZONES)
-        e = edge if edge is not None else rng.choices((rng.randrange(n), n, n + 1), (8, 1, 1))[0]
-        if e < n:
-            data = files.tzi_bytes(files.ZONES[e])
-        elif e == n:
-            data = bytearray(rng.randbytes(files.TZI_SIZE))
-            for at in (0x44, 0x98):  # the months, which index tables
-                data[at + 2:at + 4] = rng.randrange(13).to_bytes(2, "little")
-                data[at + 6:at + 8] = rng.randrange(1, 6).to_bytes(2, "little")
-            data = bytes(data)
-        else:
-            data = bytes(files.TZI_SIZE)
-        return words(data)
-    if base == "environ":
-        e = edge if edge is not None else rng.choices(range(6), (4, 1, 1, 4, 1, 1))[0]
-        if e == 2:
-            ctx["tz"] = None
-            return 0
-        tz = None if e in (0, 1) else b"" if e == 4 else rng.choice(TZ_VALUES)
-        ctx["tz"] = tz if e != 5 else None
-        entries = [] if e == 1 else [b"WINDIR=C:\\Windows", b"=C:=C:\\Civ3", b"PATH=x", b"TZA=PST8PDT"]
-        if tz is not None:
-            entries.insert(rng.randrange(len(entries) + 1), (b"tz=" if e == 5 else b"TZ=") + tz)
-        table = [place(n + b"\0", rng.randrange(4)) for n in entries] + [0]
-        return place(b"".join(a.to_bytes(4, "little") for a in table))
-    if base == "last-tz":
-        e = edge if edge is not None else rng.choices(range(3), (3, 4, 2))[0]
-        tz = ctx.get("tz")
-        if e == 0:
-            return 0
-        return place((tz if e == 1 and isinstance(tz, bytes) else rng.choice(TZ_VALUES)) + b"\0")
-    if base == "tzname":
-        return [place(rng.randbytes(64)), place(rng.randbytes(64))]
-    # systemtime
-    e = edge if edge is not None else rng.randrange(2)
-    if e == 0 and w is not None:
-        return words(w.now)
-    return words(files.systemtime(rng.randrange(1980, 2038), rng.randrange(1, 13), rng.randrange(7),
-                                  rng.randrange(1, 29), rng.randrange(24), rng.randrange(60), rng.randrange(60),
-                                  rng.randrange(1000)))
-
-
 def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base: str, edge: int | None) -> int:
     """A value of one of WORLD_KINDS from the state's stdio world: in an edge
     state the edge'th of the kind's cases, otherwise mostly the usual one.
@@ -2733,12 +2313,7 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
       last, -1 or INT32_MAX;
     - path: the name of a file, one that no file has, a directory, a
       read-only file, another name, or "";
-    - fopen-mode: one of FOPEN_MODES, or random letters;
-    - find-spec: _findfirst's pattern: a file's name, with wildcards in
-      it, in a directory, "*", one that matches nothing, one too long for
-      the file system, or "";
-    - find-handle: a directory search under way, one closed, -1, 0 or
-      any."""
+    - fopen-mode: one of FOPEN_MODES, or random letters."""
     if w is None:
         raise RuntimeError(f"a {base} argument needs the stdio world")
     if base == "fh-in-table":
@@ -2754,20 +2329,7 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
         if e == 0 and used:
             return rng.choice(used)
         return [0, 19, 20, len(w.table) - 1, M32, 0x7FFFFFFF][e] & M32
-    if base == "find-handle":
-        e = edge if edge is not None else rng.choices(range(5), (8, 2, 1, 1, 1))[0]
-        if e == 0 and w.find_handles:
-            return rng.choice(w.find_handles)
-        return [files.HANDLE_BASE + files.NHANDLES - 1, M32, 0, rng.getrandbits(32)][max(e, 1) - 1]
-    if base == "find-spec":
-        e = edge if edge is not None else rng.choices(range(7), (4, 6, 2, 2, 2, 1, 1))[0]
-        name = rng.choice([n for n, attr, _ in w.files if attr] or files.FILE_NAMES)
-        if e == 1:
-            name = bytes(rng.choice((b, b, ord("?"))) for b in name)
-            cut = rng.randrange(len(name) + 1) if name else 0
-            name = name[:cut] + b"*" + name[cut + rng.randrange(len(name) - cut + 1):]
-        name = [name, name, b"Saves\\" + name, b"*", b"q*z", b"a name too long *", b""][e]
-    elif base == "fh":
+    if base == "fh":
         e = edge if edge is not None else rng.choices(range(6), (12, 3, 1, 1, 1, 2))[0]
         if e == 0 and w.open_fhs:
             return rng.choice(w.open_fhs)
@@ -2816,18 +2378,11 @@ SEQUENCE = {
     "rewind": ("stream",),
     "fgets": ("io-buffer", "io-count", "stream"),
     "fflush": ("stream-or-null",),
-    "_filelength": ("fh",),
-    "_commit": ("fh",),
     "_chmod": ("path", "pmode"),
     "_mkdir": ("path",),
-    "rename": ("path", "path"),
-    "_findfirst": ("find-spec", "io-buffer"),
-    "_findnext": ("find-handle", "io-buffer"),
-    "_findclose": ("find-handle",),
 }
 # How often each is called, relative to the others.
-SEQUENCE_WEIGHTS = {"fopen": 6, "fclose": 2, "fread": 8, "fwrite": 8, "fseek": 6, "ftell": 3, "fgets": 4,
-                    "_findnext": 3}
+SEQUENCE_WEIGHTS = {"fopen": 6, "fclose": 2, "fread": 8, "fwrite": 8, "fseek": 6, "ftell": 3, "fgets": 4}
 # Where the driver finds its operations (SEQ_OP dwords each: the function's
 # index and its arguments), their number, and the results of those run.
 SEQ_OPS, SEQ_COUNT, SEQ_SLOTS = DATA + 0x60, DATA + 0x64, DATA + 0x68
@@ -2900,7 +2455,6 @@ def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: lis
     st.write(io, files.text_bytes(rng, SEQ_IO + 0x400))
     weights = [SEQUENCE_WEIGHTS.get(f, 1) for f in names]
     opened: list[int] = []  # the operations that are fopen's
-    searches: list[int] = []  # and _findfirst's
     ops = bytearray()
     for i in range(n):
         f = names.index("fopen") if "fopen" in names and (i < 2 or not opened and rng.random() < 0.5) else \
@@ -2919,9 +2473,6 @@ def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: lis
             elif k.base == "fh":
                 v = TAG_FILE | rng.choice(opened) if opened and rng.random() < 0.7 else \
                     world_value(rng, lay, st, w, "fh", None)
-            elif k.base == "find-handle":
-                v = TAG_RESULT | rng.choice(searches) if searches and rng.random() < 0.8 else \
-                    world_value(rng, lay, st, w, k.base, None)
             elif k.base in WORLD_KINDS:
                 v = world_value(rng, lay, st, w, k.base, None)
             elif k.base == "io-buffer":
@@ -2935,8 +2486,6 @@ def sequence_ops(rng: random.Random, lay: Layout, st, w: files.World, names: lis
             vals.append(v & M32)
         if names[f] == "fopen":
             opened.append(i)
-        elif names[f] == "_findfirst":
-            searches.append(i)
         vals += [rng.getrandbits(32) for _ in range(SEQ_ARGS - len(vals))]
         ops += b"".join(v.to_bytes(4, "little") for v in [f] + vals)
     at = lay.place(len(ops), 0)
@@ -3428,7 +2977,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     named: dict[str, str] = {}  # copy label -> C++ name of a recompiled function overrides.toml names
     game, test_only = overrides_toml.load(TOML, release), overrides_toml.load(TEST_TOML, release)
     with open(KEPT) as f:
-        kept = json.load(f)[release]
+        all_kept = json.load(f)
+    kept = all_kept[release]
     check_test_only(game, test_only)
     for ov in game.values():
         if not ov.recompiled and not ov.frame:
@@ -3455,7 +3005,19 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                               noreturn | {va for va, ov in game.items() if ov.name in ENDS})
     keeps = {va: (4 + overrides_toml.popped(prog.functions[va], noreturn), ranges)
              for va, ranges in overrides_toml.frame_keeps(game, test_only).items()}
-    by_name = {ov.name: va for va, ov in game.items() if not ov.recompiled}
+    # A recompiled function's copy keeps what later code reads of its frame
+    # (kept.json's "<release> recompiled", from the stack audit), nothing for
+    # one whose frames the runs never read, as a hand-written function keeps
+    # its `keeps`. One whose rets pop different sizes keeps all of it.
+    read_of = {int(a, 16): tuple(tuple(x) for x in ranges)
+               for a, ranges in all_kept[f"{release} recompiled"].items()}
+    for va, fn in prog.functions.items():
+        if va in keeps or va in by_entry and not by_entry[va].recompiled:
+            continue
+        try:
+            keeps[va] = (4 + overrides_toml.popped(fn, noreturn), read_of.get(va, ()))
+        except RecompileError:
+            pass
     all_names = {ov.name: va for va, ov in game.items()}
     gnames = game_names(release, img)
     # The flc test's world stubs operator new and delete, whose stubs keep
@@ -3553,7 +3115,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         # printf's and scanf's table of conversions holds the copies of
         # the functions it lists (cfltcvt-table), which the code reaches
         # only through it.
-        table = [by_name[n] for n in CFLTCVT_TABLE] if any(k.base == "cfltcvt-table" for _, k in args_) else []
+        table = [all_names[n] for n in CFLTCVT_TABLE] if any(k.base == "cfltcvt-table" for _, k in args_) else []
         # A world's tiles hold copies of the game's methods in their vtable.
         tile_methods = [all_names[n] for n in objects.TILE_WORLD_SLOTS.values()] \
             if any(k.base == "map-world" for _, k in args_) else []
@@ -3606,8 +3168,6 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                 init[where] = img.read(a, named_places[a])
             elif k.base == "onexit":
                 refs[a] = max(refs[a], 8)
-            elif k.base == "xcpt-actions":
-                refs[a] = max(refs[a], XCPT_ENTRIES * XCPT_ENTRY)
             elif k.base in ("map", "map-world"):
                 refs[a] = max(refs[a], MAP_SIZE)
             elif k.base == "image":

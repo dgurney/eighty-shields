@@ -518,8 +518,6 @@ PLANTED_OVERRIDES = [
     ("_alldiv", "pops no arguments", planted_crt("int64.cpp", ("CIV3_STDCALL64(_alldiv, 4)",
                                                               "CIV3_STDCALL64(_alldiv, 0)", 1))),
     ("_aulldiv", "returns 0 for a zero divisor", """CIV3_STDCALL64(_aulldiv, 4) { return A64(2) ? A64(0) / A64(2) : 0; }"""),
-    ("_allshl", "masks the count to 6 bits", planted_crt("int64.cpp", (
-        "set_regs64(c, n < 64 ? regs64(c) << n : 0);", "set_regs64(c, regs64(c) << (n & 63));", 1))),
     ("rand", "keeps its state in host memory", """CIV3_HAND_WRITTEN(_getptd);
 CIV3_CDECL(rand) {
 	static uint32_t state = 1;
@@ -544,18 +542,9 @@ CIV3_CDECL(srand) {
     ("_strnicmp", "folds the letters to upper case", planted_crt("string.cpp", (
         "k < n; ++k) {\n\t\tconst uint32_t x = civ3::crt::to_lower(a[k]), y = civ3::crt::to_lower(b[k]);",
         "k < n; ++k) {\n\t\tconst uint32_t x = civ3::crt::to_upper(a[k]), y = civ3::crt::to_upper(b[k]);", 1))),
-    ("_toupper_lk", "folds the argument's low byte", planted_crt("ctype.cpp", (
-        "CIV3_CDECL(_toupper_lk) { return to_upper(A(0)); }",
-        "CIV3_CDECL(_toupper_lk) { return to_upper(A(0) & 0xFF) + (A(0) & ~0xFFu); }", 1))),
     ("isspace", "reads the table's high byte", planted_crt("ctype.cpp", (
         "return ctype_byte(c, A(0)) & space;",
         "return rc::rd8(c.mem, rc::rd32(c.mem, civ3::globals::_pctype) + 2 * A(0) + 1) & space;", 1))),
-    ("strtok", "keeps its position in host memory", planted_crt(
-        "string.cpp", ("constexpr uint32_t token = 0x18;", "constexpr uint32_t token = 0x18;\nuint32_t next;", 1),
-        ("string ? string : rd32(c, ptd + token);", "string ? string : next;", 1),
-        ("wr32(c, ptd + token, p);", "next = p;", 1))),
-    ("strtoul", "saturates without setting errno", planted_crt("convert.cpp", (
-        "rc::wr32(c.mem, errno_ptr, erange);", "static_cast<void>(errno_ptr);", 1))),
     ("qsort", "compares the pivot with the element, not the element with the pivot", planted_crt("qsort.cpp", (
         "comp, loguy, lo));\n\t\t\t\t\tif (static_cast<int32_t>(left) > 0) break;",
         "comp, lo, loguy));\n\t\t\t\t\tif (static_cast<int32_t>(left) < 0) break;", 1))),
@@ -691,17 +680,6 @@ CIV3_CDECL(_mtinit) {
 	c.edx = 0x300;
 	return r;
 }"""),
-    ("_ms_p5_test_fdiv", "compares on the host, leaving the x87's condition codes", """CIV3_CDECL(_ms_p5_test_fdiv) {
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	const volatile double divisor = 3145727.0, dividend = 4195835.0;
-	const double result = dividend - dividend / divisor * divisor;
-	rc::wrf64(c.mem, c.ebp - 8, divisor);
-	rc::wrf64(c.mem, c.ebp - 0x10, dividend);
-	rc::wrf64(c.mem, c.ebp - 0x18, result);
-	c.ebp = civ3::pop(c);
-	return result > 1.0;
-}"""),
     ("_fpmath", "leaves the x87's exception flags", """CIV3_RECOMPILED(_cfltcvt_init);
 CIV3_HAND_WRITTEN(_ms_p5_mp_test_fdiv);
 CIV3_HAND_WRITTEN(_setdefaultprecision);
@@ -791,24 +769,6 @@ CIV3_CDECL(_wincmdln) {
 	c.esi = civ3::pop(c);
 	return p;
 }"""),
-    ("xcptlookup", "looks at one entry past the table", """CIV3_CDECL(xcptlookup) {
-	const uint32_t xcptnum = A(0), table = A(1);
-	const uint32_t count = rc::rd32(c.mem, civ3::globals::_XcptActTabCount) + 1;
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	c.edx = table;
-	c.esi = xcptnum;
-	uint32_t p = table;
-	if (rc::rd32(c.mem, p) != xcptnum) {
-		c.edi = table + count * 12;
-		do p += 12;
-		while (p < c.edi && rc::rd32(c.mem, p) != xcptnum);
-	}
-	c.ecx = table + (count - 1) * 12;
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	return p < c.ecx + 12 && rc::rd32(c.mem, p) == xcptnum ? p : 0;
-}"""),
     ("__inittime", "stores the time's dwords swapped", """CIV3_HAND_WRITTEN(_allmul);
 CIV3_CDECL(__inittime) {
 	constexpr uint32_t self = civ3::entries::__inittime;
@@ -872,8 +832,6 @@ CIV3_CDECL(is_single_player) {
 }"""),
     # The heap's (the heap test), each in Steam's code and in GOG's where
     # both have the function.
-    ("_callnewh", "passes the handler another size", planted_heap(
-        ("civ3::call_indirect(c, handler, {A(0)})", "civ3::call_indirect(c, handler, {A(0) + 1})", 1))),
     ("_nh_malloc", "gives up after the new handler freed something", planted_heap(
         ("!civ3::call(c, civ3__callnewh, {size}, self + 0x24)) return 0;",
          "(civ3::call(c, civ3__callnewh, {size}, self + 0x24), true)) return 0;", 1))),
@@ -1016,15 +974,6 @@ CIV3_THISCALL(map_in_bounds, 2) {
     ("dataio_fail", "takes the code without has_code", planted_dataio(
         ("const uint32_t error = !has_code ? DataIO::system : code ? code : DataIO::past_end;",
          "const uint32_t error = (static_cast<void>(has_code), code ? code : DataIO::past_end);", 1))),
-    ("floor", "rounds under the caller's control word", planted_math(
-        ("caller_cw = civ3::call_at(c, depth, civ3__ctrlfp, {rd32(c, cw), all_bits});",
-         "caller_cw = civ3::call_at(c, depth, civ3__ctrlfp, {c.fpu.cw, all_bits});", 1))),
-    ("_handle_exc", "overflows to infinity rounding towards zero", planted_math(
-        ("fld(c, rounding ? big : inf);", "fld(c, rounding == 0xC00 ? inf : rounding ? big : inf);", 1))),
-    ("_sptype", "takes a signalling NaN for a quiet one", planted_math(
-        ("if (nan == 0x7FF8) return 3;", "if (nan == 0x7FF8 || nan == 0x7FF0 && lo) return 3;", 1))),
-    ("sin", "leaves the control word it computes under", planted_math(
-        ("\t\tif (cw != 0x27F) rc::fldcw(c, cw);\n\t};", "\t};", 1))),
     ("_dosmaperr", "takes the last error of the EACCES range for EINVAL", planted_crt(
         "osfhandle.cpp", ("oserrno <= max_eacces_range", "oserrno < max_eacces_range", 1))),
     ("_read_lk", "keeps the CR of a CR LF in text mode", planted_crt(
@@ -1036,22 +985,8 @@ CIV3_THISCALL(map_in_bounds, 2) {
         "stdbuf.cpp", ("civ3__lseek, {fh, 0, seek_end}", "civ3__lseek, {fh, 0, 0}", 1))),
     ("_fseek_lk", "refuses SEEK_END", planted_crt(
         "stdio.cpp", ("origin != seek_cur && origin != seek_end", "origin != seek_cur", 1))),
-    ("_isindst_lk", "takes a southern zone's winter for daylight time", planted_crt(
-        "time.cpp", ("if (yday < end || yday > start) return 1;", "if (yday < end || yday > start) return 0;", 1))),
-    ("__loctotime_t", "counts the leap days from 1900", planted_crt(
-        "time.cpp", ("yday + static_cast<uint32_t>(s32(year - 1) >> 2)", "yday + static_cast<uint32_t>(s32(year) >> 2)",
-                     1))),
-    ("_findfirst", "keeps FILE_ATTRIBUTE_NORMAL", planted_crt(
-        "fileops.cpp", ("attributes == file_attribute_normal ? 0 : attributes", "attributes", 1))),
-    ("doexit", "skips the last function of the atexit table", planted_crt(
-        "onexit.cpp", ("uint32_t entry = rd(c, civ3::globals::__onexitend) - 4;",
-                       "uint32_t entry = rd(c, civ3::globals::__onexitend) - 8;", 1))),
     ("_onexit", "grows the atexit table by one entry, not 4", planted_crt(
         "onexit.cpp", ("civ3__msize, {first}) + 0x10;", "civ3__msize, {first}) + 4;", 1))),
-    ("_NMSG_WRITE", "keeps a program name of 60 bytes whole", planted_crt(
-        "message.cpp", ("+ 1 > max_progname) {", "+ 1 > max_progname + 1) {", 1))),
-    ("raise", "leaves the FPE code of a SIGFPE it raises", planted_crt(
-        "signal.cpp", ("\t\t\trc::wr32(c.mem, ptd + ptd_tfpecode, fpe_explicitgen);\n", "", 1))),
     ("_setmbcp", "leaves the last byte of GetCPInfo's lead-byte ranges out", planted_crt(
         "mbctype.cpp", ("b <= rd8(c, p + 1); ++b) set_flags(c, b, m1);", "b < rd8(c, p + 1); ++b) set_flags(c, b, m1);", 1))),
     ("getSystemCP", "calls GetACP rather than jumping to it", planted_crt(
@@ -1148,23 +1083,13 @@ CIV3_THISCALL(map_in_bounds, 2) {
     ("strncat", "writes no terminator when the count runs out", planted_crt(
         "string.cpp", ("if (!--n) {\n\t\t\twr8(c, d, 0);\n", "if (!--n) {\n", 1),
         ("\t}\n\twr8(c, d, 0);\n\treturn dst;\n}", "\t}\n\treturn dst;\n}", 1))),
-    ("_isctype", "looks 256 up in the table", planted_crt(
-        "ctype.cpp", ("if (ch + 1 <= 0x100) return", "if (ch + 1 <= 0x101) return", 1))),
     ("atol", "saturates on overflow", planted_crt(
         "convert.cpp", ("total = total * 10 + ch - '0';",
                         "total = total > 214748364 ? 0x7FFFFFFF : total * 10 + ch - '0';", 1))),
-    ("_cftoe2", "drops the hundreds of an exponent", planted_crt(
-        "cvt.cpp", ("if (exponent >= 100) {", "if (exponent >= 1000) {", 1))),
-    ("_fptostr", "rounds a 5 down", planted_crt("cvt.cpp", (">= '5'", "> '5'", 1))),
     ("_cfltcvt_init", "leaves _cropzeros out of the table", planted_crt(
         "cvt.cpp", ("\twr32(c, tab + 4, civ3::entries::_cropzeros);\n", "", 1))),
     ("_output", "keeps the 0 flag of an integer with a precision", planted_crt(
         "output.cpp", ("flags &= ~fl_leadzero;", "", 1))),
-    ("_vsnprintf", "terminates a full buffer", planted_crt(
-        "output.cpp", ("civ3::call_at(c, depth, civ3__flsbuf, {0, file});",
-                       "civ3::call_at(c, depth, civ3__flsbuf, {0, file});\n\t\twr8(c, rd32(c, file + f_ptr), 0);", 1))),
-    ("I10_OUTPUT", "makes 22 digits", planted_crt(
-        "ld12.cpp", ("if (n > 21) n = 21;", "if (n > 22) n = 22;", 1))),
     ("__strgtold12", "keeps 26 digits", planted_crt("ld12.cpp", ("manlen < 25", "manlen < 26", 2))),
     ("_RoundMan", "rounds a tie up", planted_crt("ld12.cpp", (
         "&& !civ3::call_at(c, 24, civ3__ZeroTail, {man, nbit + 1}))",
@@ -1172,7 +1097,6 @@ CIV3_THISCALL(map_in_bounds, 2) {
     ("_input", "reads %d's first character without skipping white space", planted_crt(
         "input.cpp", ("if (comchr == 'c' || comchr == '{') {", "if (comchr == 'c' || comchr == '{' || comchr == 'd') {",
                       1))),
-    ("wctomb", "takes 0x100 for a byte", planted_crt("wchar.cpp", ("<= 0xFF", "<= 0x100", 1))),
 ]
 
 

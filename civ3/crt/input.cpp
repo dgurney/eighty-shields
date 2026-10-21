@@ -28,17 +28,15 @@ CIV3_HAND_WRITTEN(_input);
 CIV3_HAND_WRITTEN(_inc);
 CIV3_HAND_WRITTEN(_un_inc);
 CIV3_HAND_WRITTEN(_whiteout);
-CIV3_HAND_WRITTEN(_hextodec);
+CIV3_RECOMPILED(_hextodec);
 CIV3_HAND_WRITTEN(isspace);
 CIV3_HAND_WRITTEN(memset);
-CIV3_HAND_WRITTEN(mbtowc);
+CIV3_RECOMPILED(mbtowc);
 CIV3_HAND_WRITTEN(strlen);
-CIV3_HAND_WRITTEN(_allshl);
+CIV3_RECOMPILED(_allshl);
 CIV3_HAND_WRITTEN(_allmul);
 CIV3_HAND_WRITTEN(_filbuf);
 CIV3_HAND_WRITTEN(_ungetc_lk);
-CIV3_HAND_WRITTEN(_lock_file);
-CIV3_HAND_WRITTEN(_unlock_file);
 
 using namespace civ3::crt;
 
@@ -68,24 +66,6 @@ CIV3_CDECL(sscanf) {
 	wr32(c, file, string);
 	wr32(c, file + 4, civ3::call_at(c, 0x24, civ3_strlen, {string}));
 	return civ3::call_at(c, 0x28, civ3__input, {file, A(1), c.esp + 0xC});
-}
-
-// fscanf(stream, format, ...), under the stream's lock. The original's ebp
-// frame saves esi, and leaves its callees' arguments on the stack until it
-// returns; _unlock saves its ebp where later code reads it.
-CIV3_CDECL(fscanf) {
-	const civ3::Holding ebp = civ3::frame_pointer(c);
-	civ3::call_at(c, 8, civ3__lock_file, {A(0)});
-	const uint32_t r = civ3::call_at(c, 0xC, civ3__input, {A(0), A(1), c.esp + 0xC});
-	civ3::call_at(c, 0x18, civ3__unlock_file, {A(0)});
-	return r;
-}
-
-// A hex digit's value plus '0' (letters folded to upper case), which the
-// caller subtracts '0' from.
-CIV3_CDECL(_hextodec) {
-	const uint32_t ch = A(0);
-	return ctype_byte(c, ch) & digit ? ch : (ch & ~0x20u) - 7;
 }
 
 // The next character of the stream, getc's: from its buffer, else

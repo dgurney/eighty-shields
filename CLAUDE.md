@@ -16,6 +16,13 @@ the docs.
   (Ghidra project, exports) and `re/thirdparty/` (C3X has no licence: read, don't copy).
 - Use existing libraries (SDL3, miniaudio, FFmpeg, FreeType, TLSF) rather
   than reimplementing them.
+- Don't hand-write C runtime functions without a practical reason: the
+  platform needs one, or a hand-written caller does. The goal is to rewrite
+  the whole program, and the rewritten callers will mostly use the host's C
+  library, with the original's quirks only where game state or files depend
+  on them (`qsort`'s order, `rand`, number formatting). Most of the runtime
+  is plumbing a native program won't have, and its recompiled code is exact
+  already (`docs/ROADMAP.md`, "Toward readable source").
 
 ## Build and run
 ```sh

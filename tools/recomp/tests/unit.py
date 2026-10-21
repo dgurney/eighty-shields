@@ -773,8 +773,8 @@ class OverridesList(unittest.TestCase):
         text = self.GLOBALS + self.IMPORTS + '[f]\nsteam = 0x401000\nglobals = { mode = "int32" }\n'
         self.assertEqual(self.load(text), {0x401000: Override("f", 0x401000, (), "eax", False,
                                                               (("mode", "int32"),), level="faithful")})
-        self.assertEqual(self.load('[f]\nsteam = 0x401000\nthread = { 0x18 = "string-or-null" }\n'),
-                         {0x401000: Override("f", 0x401000, (), "eax", thread=((0x18, "string-or-null"),),
+        self.assertEqual(self.load('[f]\nsteam = 0x401000\nthread = { 0x18 = "pointer-or-null" }\n'),
+                         {0x401000: Override("f", 0x401000, (), "eax", thread=((0x18, "pointer-or-null"),),
                                              level="faithful")})
         # A dword in a global, after the global.
         text2 = self.GLOBALS + '[f]\nsteam = 0x401000\nglobals = { steam_only = "int32", "steam_only+0x3c" = "pointer" }\n'
@@ -904,10 +904,10 @@ class TesterOverrides(unittest.TestCase):
     def test_kinds(self):
         from .gen_overrides import M32
         got = self.kinds("string", "ecx=object:thiscall0@0", "edx:eax=int64", sets=(("g", "int32"),),
-                         thread=((0x18, "string-or-null"),))
+                         thread=((0x18, "pointer-or-null"),))
         self.assertEqual([(where, k.text) for where, k in got],
                          [(None, "string"), ("ecx", "object:thiscall0@0"), ("edx:eax", "int64"),
-                          (0x21000010, "int32"), (("thread", 0x18), "string-or-null")])
+                          (0x21000010, "int32"), (("thread", 0x18), "pointer-or-null")])
         (where, k), = self.kinds(sets=(("g+0x44", "pointer"),))
         self.assertEqual((where, k.base), (0x21000054, "pointer"))
         (_, obj), = self.kinds("object:thiscall0@0xc8,stdcall3@0")
@@ -921,23 +921,20 @@ class TesterOverrides(unittest.TestCase):
         self.assertIsNone(image.span)
         for kind in ("object:thiscall0@0x0", "callback:cdecl1", "callback-or-null:cdecl1", "callback:compare",
                      "enum:0x100", "pointer-or-null", "pointer", "callback:cdecl0", "pointer-or-null:0x800",
-                     "command-line", "environment", "number", "wide-string", "buffer:33", "radix", "char"):
+                     "command-line", "environment", "number", "buffer:33", "radix", "char"):
             with self.subTest(kind):
                 self.kinds(kind)
         self.kinds("array", "elements", "element-size", "callback:compare")
         self.kinds("array", "last-element", "element-size", "callback:compare")
         self.kinds("array", "element", "element-size")
         self.kinds("element", "element", "element-size")
-        (_, base), = self.kinds("base")
-        self.assertEqual(base.edges()[:3], [10, 16, 0])
 
     def test_unknown_kinds(self):
         for kind in ("strings", "object:thiscall0", "object:thiscall0@2", "object:thiscall0@x", "callback:cdecl1@4",
                      "callback:cdecl9", "callback", "esi=int32", "int32:1", "enum:0", "enum:0x101",
                      "object:thiscall0@0,cdecl1@0", "object:thiscall0@0x1000", "pointer:0", "pointer:0x4000",
                      "command-line:1", "buffer:0", "buffer:0x1001", "radix:2", "st1=double", "st0=int32",
-                     "cw=enum:4", "rounding", "eax=double", "cw=double", "st0=rounding", "double:1",
-                     "st0=control", "ecx=control", "cw=double-bits", "control:1", "exception:1"):
+                     "cw=enum:4", "rounding", "eax=double", "cw=double", "st0=rounding", "double:1"):
             with self.subTest(kind), self.assertRaisesRegex(ValueError, r"\[f\] has (a kind|an argument)"):
                 self.kinds(kind)
         for kind in ("table:0x30:string", "table:0:int32", "table:4", "image:4:4", "image:0:0x1001"):
@@ -975,7 +972,7 @@ class TesterOverrides(unittest.TestCase):
         from .gen_overrides import (ARRAY_MAX, DATA, DATA_SIZE, M32, PTD_SIZE, TLS, arg_addr, make_args)
         from .harness import State
         args = self.kinds("array", "elements", "element-size", "callback:compare",
-                          sets=(("g", "table:4:object:thiscall0@0,cdecl1@8"),), thread=((0x18, "string-or-null"),))
+                          sets=(("g", "table:4:object:thiscall0@0,cdecl1@8"),), thread=((0x18, "pointer-or-null"),))
         guests = {g: SimpleNamespace(entry=0x30000000 + 0x100 * k) for k, g in enumerate(("compare", "thiscall0",
                                                                                            "cdecl1"))}
         f, enumerated = make_args(args, thread=True, recorded=True, guests=guests)
@@ -1069,41 +1066,17 @@ class TesterOverrides(unittest.TestCase):
             if index < enumerated:
                 seen.add((got[top], cw >> 10 & 3))
         self.assertEqual(seen, {(d, r) for d in DOUBLE_EDGES for r in ROUNDING_EDGES})
-        # On the stack a signalling NaN is quieted, but for double-bits.
+        # On the stack a signalling NaN is quieted.
         quiet = {d | 1 << 51 if d >> 52 & 0x7FF == 0x7FF and d & (1 << 52) - 1 else d for d in DOUBLE_EDGES}
-        for kind, expected in (("double", quiet), ("double-bits", set(DOUBLE_EDGES))):
-            f, enumerated = make_args(self.kinds(kind))
-            self.assertEqual(enumerated, len(DOUBLE_EDGES))
-            values = set()
-            for index in range(enumerated):
-                st = State(seed=0, regs=[0] * 8, eflags=0)
-                f(rng, st, index)
-                writes = dict(st.writes)
-                values.add(int.from_bytes(writes[arg_addr(1)] + writes[arg_addr(2)], "little"))
-            self.assertEqual(values, expected)
-
-    def test_control_states(self):
-        # The state's control word takes all of a control kind's bits but
-        # the precision control, which is the test's; a stack argument all
-        # of them. An exception kind points to an _exception of each type.
-        import random
-        from .gen_overrides import CONTROL_EDGES, EXCEPTION_SIZE, EXCEPTION_TYPES, arg_addr, make_args
-        from .harness import State
-        f, enumerated = make_args(self.kinds("cw=control", "control", "exception"))
-        rng = random.Random(7)
-        words, types = set(), set()
+        f, enumerated = make_args(self.kinds("double"))
+        self.assertEqual(enumerated, len(DOUBLE_EDGES))
+        values = set()
         for index in range(enumerated):
-            st = State(seed=0, regs=[0] * 8, eflags=0, x87=(0x037F, 0, 0xFFFF, [0] * 8))
+            st = State(seed=0, regs=[0] * 8, eflags=0)
             f(rng, st, index)
-            cw = st.x87[0]
-            self.assertEqual(cw & 0x300, 0x300)
             writes = dict(st.writes)
-            words.add((cw & ~0x300, int.from_bytes(writes[arg_addr(1)], "little")))
-            exc = writes[int.from_bytes(writes[arg_addr(2)], "little")]
-            self.assertEqual(len(exc), EXCEPTION_SIZE)
-            types.add(int.from_bytes(exc[:4], "little"))
-        self.assertLessEqual({(a & ~0x300, b) for a in CONTROL_EDGES for b in CONTROL_EDGES}, words)
-        self.assertEqual(types, set(range(EXCEPTION_TYPES)))
+            values.add(int.from_bytes(writes[arg_addr(1)] + writes[arg_addr(2)], "little"))
+        self.assertEqual(values, quiet)
 
     def test_map_states(self):
         # A map argument points to a map whose fields are those the
@@ -1226,24 +1199,11 @@ class TesterOverrides(unittest.TestCase):
         self.assertEqual(before, {"overlapping", "apart"})
 
     def test_string_states(self):
-        # A wide string ends with its first zero unit; numbers start with
-        # their edge cases.
+        # Numbers start with their edge cases.
         import random
-        from .gen_overrides import DATA, DATA_SIZE, NUMBER_EDGES, arg_addr, make_args
+        from .gen_overrides import NUMBER_EDGES, arg_addr, make_args
         from .harness import State
         rng = random.Random(3)
-        f, enumerated = make_args(self.kinds("wide-string"))
-        at_end = 0
-        for index in range(enumerated + 64):
-            st = State(seed=0, regs=[0] * 8, eflags=0)
-            f(rng, st, index)
-            writes = dict(st.writes)
-            a = int.from_bytes(writes[arg_addr(1)], "little")
-            units = [int.from_bytes(writes[a][k:k + 2], "little") for k in range(0, len(writes[a]), 2)]
-            self.assertEqual(len(writes[a]) % 2, 0)
-            self.assertEqual(units.index(0), len(units) - 1)
-            at_end += a + len(writes[a]) > DATA + DATA_SIZE - 4
-        self.assertGreater(at_end, 0)
         f, _ = make_args(self.kinds("number"))
         for index, want in enumerate(NUMBER_EDGES):
             st = State(seed=0, regs=[0] * 8, eflags=0)

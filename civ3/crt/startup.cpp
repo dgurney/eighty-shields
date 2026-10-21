@@ -1,6 +1,6 @@
 // The C runtime's startup (MSVC 6, multithreaded): the entry, which the
 // runtime starts the game with, its initialisers, the low-level I/O handles
-// and the stdio streams, and the filter of its __try around WinMain.
+// and the stdio streams.
 //
 // Later code reads nothing of their frames, but they call at the original's
 // depths, as it reads what their callees leave there, and keep the locals
@@ -14,13 +14,11 @@ CIV3_HAND_WRITTEN(malloc);
 CIV3_HAND_WRITTEN(calloc);
 CIV3_HAND_WRITTEN(_heap_init);
 CIV3_RECOMPILED(WinMain);
-CIV3_HAND_WRITTEN(_amsg_exit);
+CIV3_RECOMPILED(_amsg_exit);
 CIV3_HAND_WRITTEN(_initterm);
-CIV3_HAND_WRITTEN(fast_error_exit);
-CIV3_HAND_WRITTEN(exit);
+CIV3_RECOMPILED(fast_error_exit);
+CIV3_RECOMPILED(exit);
 CIV3_HAND_WRITTEN(_allmul);
-CIV3_HAND_WRITTEN(_getptd);
-CIV3_HAND_WRITTEN(xcptlookup);
 CIV3_HAND_WRITTEN(_mtinit);
 CIV3_HAND_WRITTEN(_ioinit);
 CIV3_HAND_WRITTEN(__crtGetEnvironmentStringsA);
@@ -55,13 +53,6 @@ constexpr uint32_t file_size = 0x20, file_file = 0x10, iob_entries = 20, std_str
 // The pointers to streams __initstdio allocates: _NSTREAM_, and at least
 // _IOB_ENTRIES.
 constexpr uint32_t nstream_default = 0x200;
-
-// The exception action table's entries {xcptnum, sigdes, action}, and the
-// actions SIG_DFL, SIG_IGN and SIG_DIE; SIGFPE.
-constexpr uint32_t act_size = 12, act_sigdes = 4, act_action = 8;
-constexpr uint32_t sig_dfl = 0, sig_ign = 1, sig_die = 5, sigfpe = 8;
-// The thread's data block: its action table, exception pointers and FPE code.
-constexpr uint32_t ptd_xcptacttab = 0x50, ptd_tpxcptinfoptrs = 0x54, ptd_tfpecode = 0x58;
 
 void initialize_ioinfo(rc::Cpu& c, uint32_t entry) {
 	rc::wr8(c.mem, entry + ioinfo_osfile, 0);
@@ -214,94 +205,6 @@ CIV3_CDECL(_ioinit) {
 		rc::wr8(c.mem, e + ioinfo_osfile, rc::rd8(c.mem, e + ioinfo_osfile) | type);
 	}
 	return call_import(civ3::imports::SetHandleCount, {rc::rd32(c.mem, civ3::globals::_nhandle)});
-}
-
-// The entry of an exception's code in a thread's action table, or 0: the
-// first entry is compared before the count is.
-CIV3_CDECL(xcptlookup) {
-	const uint32_t xcptnum = A(0), table = A(1);
-	const uint32_t end = table + rc::rd32(c.mem, civ3::globals::_XcptActTabCount) * act_size;
-	uint32_t e = table;
-	if (rc::rd32(c.mem, e) != xcptnum) {
-		do e += act_size;
-		while (e < end && rc::rd32(c.mem, e) != xcptnum);
-	}
-	return e < end && rc::rd32(c.mem, e) == xcptnum ? e : 0;
-}
-
-// The filter of the entry's __try around WinMain: an exception with a
-// signal handler of the thread's action table calls it (a floating-point one
-// with its FPE code, after resetting the floating-point actions), one with
-// SIG_IGN is ignored, one with SIG_DIE has its action reset to SIG_DFL and
-// runs the __except block, and one with no entry or SIG_DFL goes to
-// UnhandledExceptionFilter. Only exception dispatch, which the runtime does
-// not do, calls it. Its calls are from below a local and two saved
-// registers, with its ebp frame, then the thread's data in esi and the
-// handler in ebx, as the original holds them where handlers save them.
-CIV3_CDECL(_XcptFilter) {
-	constexpr uint32_t depth = 0x10;
-	const uint32_t xcptnum = A(0), pointers = A(1);
-	const uint32_t caller_esi = c.esi;
-	const civ3::Holding ebp = civ3::frame_pointer(c);
-	const uint32_t ptd = civ3::call_at(c, depth, civ3__getptd);
-	const civ3::Holding esi(c, &rc::Cpu::esi, ptd);
-	const uint32_t entry = civ3::call_at(c, depth, civ3_xcptlookup, {xcptnum, rc::rd32(c.mem, ptd + ptd_xcptacttab)});
-	uint32_t action = 0;
-	if (entry) {
-		action = rc::rd32(c.mem, entry + act_action);
-		// The original keeps it in its first argument's slot.
-		rc::wr32(c.mem, c.esp + 4, action);
-	}
-	if (action == sig_dfl)
-		return civ3::call_indirect_at(c, depth, rc::rd32(c.mem, civ3::imports::UnhandledExceptionFilter), {pointers});
-	if (action == sig_die) {
-		rc::wr32(c.mem, entry + act_action, sig_dfl);
-		return 1;
-	}
-	if (action == sig_ign) return 0xFFFFFFFFu;
-	const civ3::Holding ebx(c, &rc::Cpu::ebx, action);
-	const uint32_t saved_pointers = rc::rd32(c.mem, ptd + ptd_tpxcptinfoptrs);
-	rc::wr32(c.mem, ptd + ptd_tpxcptinfoptrs, pointers);
-	const uint32_t sig = rc::rd32(c.mem, entry + act_sigdes);
-	if (sig == sigfpe) {
-		// Every floating-point exception's action goes back to SIG_DFL; the
-		// original reads the range again at each step.
-		for (auto i = static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::_First_FPE_Indx));
-		     i < static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::_First_FPE_Indx) +
-		                              rc::rd32(c.mem, civ3::globals::_Num_FPE));
-		     ++i)
-			rc::wr32(c.mem, rc::rd32(c.mem, ptd + ptd_xcptacttab) + static_cast<uint32_t>(i) * act_size + act_action,
-			         sig_dfl);
-		// Then the handler gets the FPE code of this one: those of float.h,
-		// _FPE_DENORMAL, _FPE_ZERODIVIDE, _FPE_INEXACT, _FPE_INVALID,
-		// _FPE_OVERFLOW, _FPE_STACKOVERFLOW (as _FPE_STACKOVERFLOW's code,
-		// 0x8a) and _FPE_UNDERFLOW.
-		struct Fpe {
-			uint32_t xcptnum, code;
-		};
-		constexpr Fpe fpe[] = {{0xC000008Eu, 0x83}, {0xC0000090u, 0x81}, {0xC0000091u, 0x84}, {0xC0000093u, 0x85},
-		                       {0xC000008Du, 0x82}, {0xC000008Fu, 0x86}, {0xC0000092u, 0x8A}};
-		const uint32_t code = rc::rd32(c.mem, entry);
-		const uint32_t saved_fpecode = rc::rd32(c.mem, ptd + ptd_tfpecode);
-		for (const Fpe& f : fpe)
-			if (code == f.xcptnum) {
-				rc::wr32(c.mem, ptd + ptd_tfpecode, f.code);
-				break;
-			}
-		// Below the saved edi, which holds the code to restore.
-		const civ3::Holding edi(c, &rc::Cpu::edi, saved_fpecode);
-		civ3::call_indirect_at(c, depth + 4, action, {sigfpe, rc::rd32(c.mem, ptd + ptd_tfpecode)});
-		rc::wr32(c.mem, ptd + ptd_tfpecode, saved_fpecode);
-	} else {
-		rc::wr32(c.mem, entry + act_action, sig_dfl);
-		// The esi that the original saves is above the one argument, where
-		// the tester's stub of a handler, which takes two as SIGFPE's does,
-		// reads its second.
-		civ3::leave(c, -depth, caller_esi);
-		civ3::call_indirect_at(c, depth, action, {sig});
-	}
-	rc::wr32(c.mem, ptd + ptd_tpxcptinfoptrs, saved_pointers);
-	return 0xFFFFFFFFu;
 }
 
 // The entry, WinMainCRTStartup: the Windows version, the heap, the thread's

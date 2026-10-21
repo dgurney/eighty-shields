@@ -86,8 +86,8 @@ Conventions
 | exit | @0066b18d `FUN_00668917` | atexit table, then ExitProcess |
 
 The C runtime's part of this is hand-written (`civ3/crt/startup.cpp`,
-`mt.cpp`, `fp.cpp`, `cmdline.cpp`, and `exit.cpp` and `onexit.cpp` for
-`exit`, `docs/re/crt.md`, "The end"). Details found on the way (Steam, then GOG):
+`mt.cpp`, `fp.cpp`, `cmdline.cpp` and `onexit.cpp`) but for `exit`, which
+stays recompiled (`docs/re/crt.md`, "The end"). Details found on the way (Steam, then GOG):
 
 - The entry registers an `_except_handler3` frame (scope table 00690368 /
   00672de0, handler 0066bc44 / 0064d2a4) and links it into fs:[0]; the try

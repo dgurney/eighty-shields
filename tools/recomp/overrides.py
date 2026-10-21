@@ -425,8 +425,8 @@ def check(prog: Program, overrides: dict[int, Override]):
 
     Code shared with a function that is hand-written too keeps no
     recompiled copy, and one that nothing can reach (reachable()) keeps one
-    that never runs: Steam's sin falls into the body that _CIsin calls,
-    which nothing calls."""
+    that never runs: Steam's sin, were it hand-written, falls into the
+    body that _CIsin calls, which nothing calls."""
     noreturn = {va for va, ov in overrides.items() if ov.noreturn}
     owners: dict[int, set[int]] = {}  # instruction -> functions whose CFG has it
     for va, fn in prog.functions.items():

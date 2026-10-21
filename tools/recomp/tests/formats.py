@@ -1,5 +1,5 @@
 """The overrides suite's kinds for the C runtime's formatted output and
-input (civ3/crt/output.cpp, input.cpp, cvt.cpp, ld12.cpp, wchar.cpp):
+input (civ3/crt/output.cpp, input.cpp, cvt.cpp, ld12.cpp):
 printf and scanf formats of MSVC 6's syntax with the arguments and the
 input that go with them, and the values of the conversions between doubles
 and text, from the 12-byte numbers to the digit strings.
@@ -7,8 +7,7 @@ and text, from the 12-byte numbers to the digit strings.
 A test's printf- kinds share one format per state (printf_case): the
 format string, its arguments (as the dwords of a va_list, which the
 printf-varargs kind puts on the stack and printf-va-list in the data
-region), and a guess of the output's length that printf-count, _vsnprintf's
-count, goes around. The scanf- kinds likewise share a format, the input it
+region). The scanf- kinds likewise share a format, the input it
 reads (scanf-input, a string, or scanf-stream, a string stream over it) and
 the pointers its conversions assign through. The first states go through
 the formats the game passes (the survey of docs/re/crt.md), then edge cases
@@ -36,13 +35,6 @@ def dbits(v: float) -> int:
 NUMERIC = {
     # write_multi_char's counts: none, a few, negative.
     "write-count": [0, 1, 2, 3, 0x10, M32, 0x80000000],
-    # _cfltcvt's format characters: its own, then those it takes for %g.
-    "cvt-format": [ord(ch) for ch in "efgEG"] + [ord("F"), 0, ord("a"), 0x165],
-    # Precisions, digit counts and shift distances of the conversions: around
-    # 17 significant digits, none, negative and large.
-    "cvt-precision": [0, 1, 2, 5, 6, 15, 16, 17, 18, 20, 40, M32, -5 & M32, 100],
-    # $I10_OUTPUT's digits: around its 21 and the 17 of _fltout2, negative.
-    "digits-wanted": [0, 1, 2, 16, 17, 18, 20, 21, 22, M32, -17 & M32, -21 & M32, 0x7FFFFFFF],
     # ___multtenpow12's powers: each octal digit's table entries, the
     # extended range and the most __strgtold12 passes.
     "pow10": [v & M32 for v in (0, 1, 7, 8, 9, 63, 64, 65, 511, 512, 4096, 4932, 5200, -1, -7, -8, -64, -4096,
@@ -55,9 +47,6 @@ NUMERIC = {
     "mantissa-bit": [0, 1, 23, 24, 25, 31, 32, 33, 52, 53, 54, 63, 64, 65, 95, 96, M32],
     # __strgtold12's scale and decpt.
     "scale": [v & M32 for v in (0, 1, -1, 5, -5, 300, -300, 0x1450, -0x1450, 0x1451, -0x1451)],
-    # wctomb's wide characters: bytes, beyond a byte, and junk in the high
-    # word of the argument (wchar_t is its low word).
-    "wide-char": [0, 0x41, 0x7F, 0x80, 0xFF, 0x100, 0x1234, 0xFFFF, 0x10041, 0xFFFF00FF, M32],
 }
 
 
@@ -67,22 +56,14 @@ def numeric(rng: random.Random, base: str) -> int:
         return rng.choice(NUMERIC[base])
     if base == "write-count":
         return rng.randrange(0x41)
-    if base == "cvt-format":
-        return rng.choice(b"efgEG") if r < 0.9 else rng.getrandbits(8)
-    if base == "cvt-precision":
-        return rng.randrange(25) if r < 0.85 else rng.randrange(-8, 121) & M32
-    if base == "digits-wanted":
-        return rng.randrange(-25, 30) & M32
     if base == "pow10":
         return rng.randrange(-5300, 5301) & M32 if r < 0.7 else rng.randrange(-400, 401) & M32
     if base == "digit-count":
         return rng.randrange(1, 26)
     if base == "mantissa-bit":
         return rng.randrange(97)
-    if base == "scale":
-        return rng.randrange(-40, 41) & M32 if r < 0.9 else rng.randrange(-6000, 6001) & M32
-    # wide-char
-    return rng.randrange(0x100) if r < 0.6 else rng.randrange(0x10000) if r < 0.9 else rng.getrandbits(32)
+    # scale
+    return rng.randrange(-40, 41) & M32 if r < 0.9 else rng.randrange(-6000, 6001) & M32
 
 
 # ------------------------------------------------------------- doubles
@@ -220,31 +201,6 @@ def float_text(rng: random.Random, edge: int | None) -> bytes:
 FLOAT_TEXT_EDGES = 60
 
 
-def cvt_text(rng: random.Random, edge: int | None) -> bytes:
-    """What printf's floating-point conversions write before _forcdecpt and
-    _cropzeros see it: digits with and without a point and zeros, an
-    exponent, a sign, the infinities' and NaNs' names."""
-    edges = [b"123", b"-123", b"1.2300", b"1.0000", b"100.000", b"0.000", b"1.2300e+005", b"1.000000e-005",
-             b"-1.2e+000", b"1e+005", b"0", b"1#INF", b"-1#IND", b"1.#INF00", b"1.#QNAN0", b"10", b"1.5E+300",
-             b"0.000100", b"", b"-0.000"]
-    if edge is not None and edge < len(edges):
-        return edges[edge]
-    if rng.random() < 0.3:
-        return rng.choice(edges)
-    out = bytearray(rng.choice((b"", b"-")))
-    out += str(rng.randrange(10 ** rng.randrange(1, 6))).encode()
-    if rng.random() < 0.7:
-        out += b"." + bytes(rng.choice(b"0123456789000") for _ in range(rng.randrange(8)))
-    if rng.random() < 0.4:
-        out += rng.choice(b"eE").to_bytes(1, "little") + rng.choice(b"+-").to_bytes(1, "little") + \
-            b"%03d" % rng.randrange(400)
-    return bytes(out)
-
-
-def digits(rng: random.Random, n: int) -> bytes:
-    return bytes(rng.choice(b"0123456789") for _ in range(n))
-
-
 # ------------------------------------------------------------- printf
 
 # The formats the game passes (docs/re/crt.md, "Formatted output and
@@ -293,13 +249,11 @@ def text_value(rng: random.Random, n: int) -> bytes:
 
 class Case:
     """A format with the data it needs in place: `fmt` its address, `words`
-    the dwords of its arguments, `length` the output's length as far as the
-    tester can tell (printf), `input` the scanned text (scanf)."""
+    the dwords of its arguments, `input` the scanned text (scanf)."""
 
     def __init__(self):
         self.fmt = 0
         self.words: list[int] = []
-        self.length = 0
         self.input = b""
 
 
@@ -309,28 +263,27 @@ def place(lay, st, data: bytes, align: int | None = None, rng: random.Random | N
     return a
 
 
-def printf_arg(rng: random.Random, lay, st, kind: str, words: list[int]) -> int:
+def printf_arg(rng: random.Random, lay, st, kind: str, words: list[int]):
     """Appends an argument of `kind` (GAME_PRINTF's letters, and S a wide
-    string, Z and Y counted strings, n a %n target) to `words`; returns its
-    output's length, as far as it is known."""
+    string, Z and Y counted strings, n a %n target) to `words`."""
     if kind in "iuc":
         words.append(int_value(rng) if kind != "c" else rng.randrange(0x20, 0x7F))
-        return 11
+        return
     if kind == "q":
         v = rng.choice(INT64_EDGES) if rng.random() < 0.4 else rng.getrandbits(64)
         words += [v & M32, v >> 32]
-        return 20
+        return
     if kind == "f":
         b = double_bits(rng)
         words += [b & M32, b >> 32]
-        return 24
+        return
     if kind == "n":
         words.append(place(lay, st, rng.randbytes(4), 0))
-        return 0
+        return
     if kind in "sS":
         if rng.random() < 0.08:
             words.append(0)
-            return 6
+            return
         n = rng.choice((0, 1, 3, 8, 20, 40))
         if kind == "s":
             words.append(place(lay, st, text_value(rng, n) + b"\0", rng=rng))
@@ -339,17 +292,16 @@ def printf_arg(rng: random.Random, lay, st, kind: str, words: list[int]) -> int:
                      for _ in range(n)]
             words.append(place(lay, st, b"".join(u.to_bytes(2, "little") for u in units) + b"\0\0",
                                rng.randrange(2) * 2))
-        return n
+        return
     # A counted string: {Length, MaximumLength, Buffer}, wide for Y.
     r = rng.random()
     if r < 0.1:
         words.append(0)
-        return 6
+        return
     n = rng.choice((0, 1, 5, 12))
     data = text_value(rng, n) if kind == "Z" else b"".join(bytes([c, 0]) for c in text_value(rng, n))
     buf = 0 if r < 0.2 else place(lay, st, data + b"\0\0", 0)
     words.append(place(lay, st, struct.pack("<HHI", len(data), len(data) + 2, buf), 0))
-    return n
 
 
 def printf_conversion(rng: random.Random) -> tuple[bytes, str]:
@@ -405,28 +357,16 @@ def printf_case(rng: random.Random, lay, st, edge: int | None) -> Case:
             fmt += spec
             kinds += k
         fmt = bytes(fmt)
-    length = len(fmt)
     for k in kinds:
         if k in "wp":
             # A '*' width or precision: small, now and then negative.
             v = rng.choice((0, 1, 5, 10, 20, M32, -5 & M32, -20 & M32)) if k == "w" else \
                 rng.choice((0, 1, 3, 6, 17, 30, M32, -2 & M32))
             case.words.append(v)
-            length += v if v < 100 else 0
         else:
-            length += printf_arg(rng, lay, st, k, case.words)
-    case.length = length
+            printf_arg(rng, lay, st, k, case.words)
     case.fmt = place(lay, st, fmt + b"\0", rng=rng)
     return case
-
-
-def printf_count(rng: random.Random, case: Case, edge: int | None) -> int:
-    """_vsnprintf's count, around the output's length."""
-    n = case.length
-    picks = [0, 1, n - 2, n - 1, n, n + 1, n + 2, 0x7FFFFFFF, M32, 0x400]
-    if edge is not None:
-        return picks[edge % len(picks)] & M32
-    return max(0, n + rng.randint(-4, 4)) if rng.random() < 0.7 else rng.choice(picks) & M32
 
 
 # ------------------------------------------------------------- scanf
@@ -541,13 +481,12 @@ def scanf_case(rng: random.Random, lay, st, edge: int | None) -> Case:
 
 # The kinds of arguments that this module places (value()), with their
 # numbers of edge cases.
-KINDS = {"printf-format": PRINTF_EDGES, "printf-varargs": 1, "printf-va-list": 1, "printf-count": 10,
+KINDS = {"printf-format": PRINTF_EDGES, "printf-varargs": 1, "printf-va-list": 1,
          "scanf-format": SCANF_EDGES, "scanf-varargs": 1, "scanf-va-list": 1, "scanf-input": 1, "scanf-stream": 1,
-         "double-pointer": EDGE_DOUBLE_COUNT, "ldouble": 18 + EDGE_DOUBLE_COUNT, "ld12": 18 + EDGE_DOUBLE_COUNT,
-         "man12": 10, "mantissa-digits": 4, "fp-format": 2, "float-text": FLOAT_TEXT_EDGES, "cvt-digits": 6,
-         "cvt-text": 20, "strflt": 12, "va-pointer": 1}
+         "ld12": 18 + EDGE_DOUBLE_COUNT, "man12": 10, "mantissa-digits": 4, "fp-format": 2,
+         "float-text": FLOAT_TEXT_EDGES, "va-pointer": 1}
 # Those that are lists of stack dwords.
-LISTS = {"printf-varargs", "scanf-varargs", "ldouble"}
+LISTS = {"printf-varargs", "scanf-varargs"}
 # The IEEE formats' descriptors, as _IeeeDbl and _IeeeFlt hold them.
 FP_FORMATS = [(0x400, -0x3FF & M32, 0x35, 0xB, 0x40, 0x3FF), (0x80, -0x7F & M32, 0x18, 8, 0x20, 0x7F)]
 # A string FILE for reading (_IOREAD | _IOSTRG), sscanf's.
@@ -566,8 +505,6 @@ def value(rng: random.Random, lay, st, base: str, index: int | None, ctx: dict) 
             return case.fmt
         if base == "printf-varargs":
             return list(case.words)
-        if base == "printf-count":
-            return printf_count(rng, case, edge)
         # Room after the arguments: a malformed format reads on.
         return place(lay, st, b"".join(w.to_bytes(4, "little") for w in case.words) + rng.randbytes(0x20), 0)
     if base.startswith("scanf-"):
@@ -585,11 +522,6 @@ def value(rng: random.Random, lay, st, base: str, index: int | None, ctx: dict) 
         # _ptr, _cnt, _base, _flag, _file, _charbuf, _bufsiz, _tmpfname.
         return place(lay, st, struct.pack("<IiIIIIII", text, len(case.input), text, STRING_READ, M32,
                                           rng.getrandbits(32), 0, 0), 0)
-    if base == "double-pointer":
-        return place(lay, st, double_bits(rng, edge).to_bytes(8, "little") + rng.randbytes(8), 0)
-    if base == "ldouble":
-        data = ldouble_bytes(rng, edge) + rng.randbytes(2)
-        return [int.from_bytes(data[o:o + 4], "little") for o in range(0, 12, 4)]
     if base == "ld12":
         return place(lay, st, ld12_bytes(rng, edge) + rng.randbytes(4), 0)
     if base == "man12":
@@ -605,24 +537,6 @@ def value(rng: random.Random, lay, st, base: str, index: int | None, ctx: dict) 
         return place(lay, st, struct.pack("<6I", *f), 0)
     if base == "float-text":
         return place(lay, st, float_text(rng, edge) + b"\0", rng=rng)
-    if base == "cvt-digits":
-        # A digit string with room to move it on by the shifts.
-        n = [0, 1, 2, 17, 21, 40][edge] if edge is not None else rng.randrange(30)
-        data = digits(rng, n) + b"\0"
-        return place(lay, st, data + rng.randbytes(0x200 - len(data)), 0)
-    if base == "cvt-text":
-        data = cvt_text(rng, edge) + b"\0"
-        return place(lay, st, data + rng.randbytes(0x20), rng=rng)
-    if base == "strflt":
-        # STRFLT {sign, decpt, flag, mantissa}: _fltout2's, and others.
-        e = edge if edge is not None else rng.randrange(12)
-        mant = digits(rng, rng.choice((1, 5, 17, 17))) if e < 9 else [b"", b"1#INF", b"9" * 17][e - 9]
-        if e == 0:
-            mant = b"0"
-        man = place(lay, st, mant + b"\0" + rng.randbytes(8), rng=rng)
-        sign = rng.choice((ord("-"), ord(" "))) if e != 5 else rng.getrandbits(32)
-        decpt = [rng.randrange(-5, 25), 1, 0, -1, 309, -307, rng.randrange(-330, 330), 17, 21][e % 9]
-        return place(lay, st, struct.pack("<IiII", sign, decpt, rng.randrange(2), man), 0)
     # va-pointer: a va_list's place, pointing into arguments.
     args = rng.randbytes(0x40)
     block = place(lay, st, args, 0)

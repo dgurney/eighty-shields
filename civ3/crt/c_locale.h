@@ -9,8 +9,6 @@
 // is not linked, and _setmbcp, which sets up the code page at startup, fills
 // only the multibyte tables (civ3/crt/mbctype.cpp). So only the C locale's
 // path is here.
-// _isctype's call of __crtGetStringTypeA for ints outside -1 to 255 is not
-// that path, which the game's own calls can take, so it is kept (ctype.cpp).
 //
 // The table stays in guest memory, read through its pointer (_pctype) as
 // the original reads it, rather than the host's <cctype>, whose results

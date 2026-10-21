@@ -1,6 +1,6 @@
 // The C runtime's formatted output (MSVC 6's output.c and the printf
-// family): _output, the engine behind sprintf, vsprintf, _vsnprintf, fprintf
-// and printf, with its helpers.
+// family): _output, the engine behind sprintf and the rest of the family,
+// with its helpers.
 //
 // The format is MSVC 6's: flags "-+ #0", a width and a precision of digits
 // or '*', the sizes h, l, w, I64 (a lone I is written out as text), and the
@@ -14,12 +14,8 @@
 // stack, which the engine walks as the original does (a double is two
 // slots).
 //
-// The string functions write through a FILE of their own on the stack
-// (_IOWRT | _IOSTRG, the count left in _cnt), whose _flsbuf fails when it
-// runs out: _vsnprintf returns -1 when the output does not fit, and the
-// count when it fills it exactly, with no terminator in either. fprintf
-// and printf hold the stream's lock and lend stdout or stderr a buffer for
-// the call (_stbuf, _ftbuf). These functions leave below the stack only what
+// sprintf writes through a FILE of its own on the stack (_IOWRT | _IOSTRG,
+// the count left in _cnt). These functions leave below the stack only what
 // later code reads of the originals' frames (tools/recomp/data/kept.json),
 // and call where the originals call, as later code reads their callees'
 // frames too; what the callees pass to each other stays in guest memory at
@@ -33,19 +29,13 @@ CIV3_HAND_WRITTEN(write_char);
 CIV3_HAND_WRITTEN(write_multi_char);
 CIV3_HAND_WRITTEN(write_string);
 CIV3_HAND_WRITTEN(get_int_arg);
-CIV3_HAND_WRITTEN(get_int64_arg);
-CIV3_HAND_WRITTEN(get_short_arg);
-CIV3_HAND_WRITTEN(wctomb);
+CIV3_RECOMPILED(get_int64_arg);
+CIV3_RECOMPILED(get_short_arg);
+CIV3_RECOMPILED(wctomb);
 CIV3_HAND_WRITTEN(strlen);
 CIV3_HAND_WRITTEN(_aullrem);
 CIV3_HAND_WRITTEN(_aulldiv);
 CIV3_HAND_WRITTEN(_flsbuf);
-CIV3_HAND_WRITTEN(_lock_file);
-CIV3_HAND_WRITTEN(_unlock_file);
-CIV3_HAND_WRITTEN(_lock_file2);
-CIV3_HAND_WRITTEN(_unlock_file2);
-CIV3_HAND_WRITTEN(_stbuf);
-CIV3_HAND_WRITTEN(_ftbuf);
 
 namespace {
 
@@ -68,7 +58,7 @@ constexpr uint32_t fl_sign = 0x1, fl_signsp = 0x2, fl_left = 0x4, fl_leadzero = 
 // The parser's states.
 enum State : uint32_t { normal, percent, flag, width, dot, precis, size, type };
 
-// sprintf, vsprintf and _vsnprintf: _output through a FILE over the buffer,
+// The string functions' work: _output through a FILE over the buffer,
 // where the original's ebp frame has it, then the terminator, or _flsbuf's
 // failure when the count ran out. Returns _output's count.
 uint32_t string_output(rc::Cpu& c, uint32_t buffer, uint32_t count, uint32_t format, uint32_t argptr) {
@@ -94,42 +84,6 @@ uint32_t string_output(rc::Cpu& c, uint32_t buffer, uint32_t count, uint32_t for
 
 // sprintf(buffer, format, ...): no limit (_cnt 0x7FFFFFFF).
 CIV3_CDECL(sprintf) { return string_output(c, A(0), 0x7FFFFFFF, A(1), c.esp + 0xC); }
-
-// vsprintf(buffer, format, args).
-CIV3_CDECL(vsprintf) { return string_output(c, A(0), 0x7FFFFFFF, A(1), A(2)); }
-
-// _vsnprintf(buffer, count, format, args): -1 when the output does not fit,
-// with as many characters as fit; no terminator when it fills the count
-// exactly, which is returned then.
-CIV3_CDECL(_vsnprintf) { return string_output(c, A(0), A(1), A(2), A(3)); }
-
-// fprintf(stream, format, ...), under the stream's lock. The original keeps
-// the stream in esi and _stbuf's result in edi, which _output saves where
-// later code reads them; it pops its callees' arguments only at the end.
-CIV3_CDECL(fprintf) {
-	const uint32_t stream = A(0);
-	const civ3::Holding esi(c, &rc::Cpu::esi, stream);
-	civ3::call_at(c, 0xC, civ3__lock_file, {stream});
-	const uint32_t lent = civ3::call_at(c, 0x10, civ3__stbuf, {stream});
-	const civ3::Holding edi(c, &rc::Cpu::edi, lent);
-	const uint32_t written = civ3::call_at(c, 0x14, civ3__output, {stream, A(1), c.esp + 0xC});
-	civ3::call_at(c, 0x20, civ3__ftbuf, {lent, stream});
-	civ3::call_at(c, 0x28, civ3__unlock_file, {stream});
-	return written;
-}
-
-// printf(format, ...) on stdout, under its lock, as fprintf.
-CIV3_CDECL(printf) {
-	const uint32_t stream = civ3::globals::_iob + 0x20;
-	const civ3::Holding esi(c, &rc::Cpu::esi, stream);
-	civ3::call_at(c, 0xC, civ3__lock_file2, {1, stream});
-	const uint32_t lent = civ3::call_at(c, 0x14, civ3__stbuf, {stream});
-	const civ3::Holding edi(c, &rc::Cpu::edi, lent);
-	const uint32_t written = civ3::call_at(c, 0x18, civ3__output, {stream, A(0), c.esp + 8});
-	civ3::call_at(c, 0x24, civ3__ftbuf, {lent, stream});
-	civ3::call_at(c, 0x2C, civ3__unlock_file2, {1, stream});
-	return written;
-}
 
 // Writes a character to the stream (into a string's buffer directly, else
 // through _flsbuf) and counts it in *pnumwritten, or sets that to -1 when
@@ -196,22 +150,6 @@ CIV3_CDECL(get_int_arg) {
 	const uint32_t pargptr = A(0);
 	wr32(c, pargptr, rd32(c, pargptr) + 4);
 	return rd32(c, rd32(c, pargptr) - 4);
-}
-
-// A 64-bit one.
-CIV3_CDECL64(get_int64_arg) {
-	const uint32_t pargptr = A(0);
-	wr32(c, pargptr, rd32(c, pargptr) + 8);
-	const uint32_t p = rd32(c, pargptr);
-	return rd32(c, p - 8) | uint64_t{rd32(c, p - 4)} << 32;
-}
-
-// A 16-bit one, in ax: the high half of eax is the va_list's place's.
-CIV3_CDECL(get_short_arg) {
-	const uint32_t pargptr = A(0);
-	wr32(c, pargptr, rd32(c, pargptr) + 4);
-	const uint32_t p = rd32(c, pargptr);
-	return (p & 0xFFFF0000u) | rc::rd16(c.mem, p - 4);
 }
 
 // The engine: writes `format` with the arguments of the va_list `argptr`

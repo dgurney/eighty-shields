@@ -25,7 +25,7 @@ CIV3_HAND_WRITTEN(_errno);
 CIV3_HAND_WRITTEN(__doserrno);
 CIV3_HAND_WRITTEN(_lock_fhandle);
 CIV3_HAND_WRITTEN(_lock_file2);
-CIV3_HAND_WRITTEN(_unlock_file2);
+CIV3_RECOMPILED(_unlock_file2);
 
 namespace {
 
@@ -41,12 +41,12 @@ constexpr uint32_t min_eacces_range = 0x13, max_eacces_range = 0x24, min_exec_er
 // The error table's 45 entries: {Win32 error, errno}.
 constexpr uint32_t errtable_entry = 8, errtable_errno = 4, errtable_entries = 45;
 
-// The ioinfo entries, 32 to a block: the OS handle, its flags (FOPEN,
-// FDEV), the byte a pipe read ahead, whether the lock is made, and the lock.
+// The ioinfo entries, 32 to a block: the OS handle, its flags (FOPEN), the
+// byte a pipe read ahead, whether the lock is made, and the lock.
 constexpr uint32_t ioinfo_size = 0x24, ioinfo_block = 32 * ioinfo_size, ioinfo_blocks = 64;
 constexpr uint32_t ioinfo_osfhnd = 0, ioinfo_osfile = 4, ioinfo_pipech = 5, ioinfo_lockinitflag = 8,
                    ioinfo_lock = 0xC;
-constexpr uint8_t fopen = 0x01, fdev = 0x40;
+constexpr uint8_t fopen = 0x01;
 constexpr uint32_t no_handle = 0xFFFFFFFFu; // INVALID_HANDLE_VALUE, a free entry's
 constexpr uint32_t failed = 0xFFFFFFFFu;
 
@@ -286,14 +286,6 @@ CIV3_CDECL(_unlock_fhandle) {
 	                       civ3::entries::_unlock_fhandle + 0x21);
 }
 
-// _isatty(fh): whether the handle is a character device, as FDEV (0x40)
-// rather than 1; 0 for a handle out of range, open or not.
-CIV3_CDECL(_isatty) {
-	const uint32_t fh = A(0);
-	if (fh >= nhandle(c)) return 0;
-	return rd8(c, entry(c, fh) + ioinfo_osfile) & fdev;
-}
-
 // _lock_file(stream): an _iob stream takes its lock of the lock table,
 // another stream its own critical section. Returns what
 // EnterCriticalSection leaves in eax.
@@ -319,12 +311,6 @@ CIV3_CDECL(_lock_file2) {
 	const auto i = static_cast<int32_t>(A(0));
 	if (i < static_cast<int32_t>(iob_entries)) return civ3::call(c, civ3__lock, {A(0) + stream_locks});
 	return civ3::import_at(c, 0, civ3::imports::EnterCriticalSection, {A(1) + file_lock});
-}
-
-CIV3_CDECL(_unlock_file2) {
-	const auto i = static_cast<int32_t>(A(0));
-	if (i < static_cast<int32_t>(iob_entries)) return civ3::call(c, civ3__unlock, {A(0) + stream_locks});
-	return civ3::import_at(c, 0, civ3::imports::LeaveCriticalSection, {A(1) + file_lock});
 }
 
 // _getstream(): a free stream for fopen, locked: the first of __piob's

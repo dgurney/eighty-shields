@@ -94,3 +94,15 @@ every step, as OpenRCT2 did:
    hand-written code"), and `python -m recomp report` counts the functions and bytes
    at each level, by release and area, and lists the frontier of recompiled
    functions whose callees are all hand-written.
+
+The C runtime is the exception to growing outwards. Most of it is plumbing
+that a program without the original's code doesn't have (startup, exit and
+runtime errors, exceptions, signals, the environment, locales), and where its
+results do matter, a rewrite of its callers can mostly use the host's C
+library, with the original's quirks only where game state or files depend on
+them (`qsort`'s order of equal elements, `rand`, the formatting of numbers).
+So the hand-written C runtime is limited to functions that the golden
+master's sessions run, and a new one is written only when the platform or a
+hand-written caller needs it. The rest stays recompiled, which is exact by
+construction, and `docs/re/crt.md` keeps what it does for when a caller
+needs it.

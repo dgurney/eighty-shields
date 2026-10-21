@@ -1,8 +1,7 @@
 // Helpers that MSVC 6 calls on its own (docs/re/crt.md, "Compiler helpers"):
 // the iterators that construct and destroy the elements of arrays of
-// objects (its runtime's ehvec.cpp), the stack probe that functions with
-// large frames call (chkstk.asm) and the handler of pure virtual calls
-// (purevirt.c).
+// objects (its runtime's ehvec.cpp) and the stack probe that functions with
+// large frames call (chkstk.asm).
 //
 // The iterators call the elements' constructors and destructors, game code
 // that runs on their stack, at the original's depths; of their frames they
@@ -11,12 +10,8 @@
 
 #include "civ3/override.h"
 
-CIV3_HAND_WRITTEN(_amsg_exit);
-
 namespace {
 
-// _RT_PUREVIRT, the runtime error of a pure virtual call.
-constexpr uint32_t rt_purevirt = 0x19;
 // _chkstk's page: it touches the stack a page at a time.
 constexpr uint32_t page = 0x1000;
 
@@ -146,8 +141,3 @@ CIV3_ESP(_chkstk) {
 	c.eax = ret;
 	c.esp = top;
 }
-
-// _purecall, which the vtables of abstract classes hold for their pure
-// virtual functions: a runtime error, which ends the process. It returns
-// what _amsg_exit leaves in eax, if that returns.
-CIV3_CDECL(_purecall) { return civ3::call(c, civ3__amsg_exit, {rt_purevirt}); }

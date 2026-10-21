@@ -250,10 +250,10 @@ def register_class(r: RegRead, game: set[int], restored: bool, reserves: bool) -
 
 
 def frame_keeps(places, function_of, ends: dict[int, int]) -> dict[int, list[list[int]]]:
-    """The bytes of each hand-written function's frames that the runs read
+    """The bytes of the frames of each function of `ends` that the runs read
     after it returned, as [offset from its entry esp, length], merged:
     `places` are the reads' (kind, writer, offset, length), `ends` where each
-    hand-written function's arguments end, from its entry esp. A read of a
+    function's arguments end, from its entry esp. A read of a
     slot while it is stale is the pusher's own; bytes above its arguments
     (which it may reuse as locals) are its callers', which it writes through
     pointers as results."""
@@ -374,6 +374,20 @@ def release_report(exe: str, logs: str) -> dict:
         found = frame_keeps([p for r in reads.values() for p in r.places], names.function_of, ends)
         return {ovr[f].name: ranges for f, ranges in sorted(found.items())}
 
+    def recompiled_keeps() -> dict[str, list[list[int]]]:
+        """The same of the exe's recompiled functions, by entry: the tester
+        compares those bytes of a recompiled callee's frame, not all of it
+        (tools/recomp/tests/README.md). Only those whose frames the runs
+        read are listed."""
+        places = [p for r in reads.values() for p in r.places]
+        writers = {names.function_of(w) for kind, w, _, _ in places
+                   if kind == "dead" and w and w != NEVER and not w & HOST}
+        others = {}
+        for va in sorted(f for f in writers if f is not None and f not in hand and img.contains(f)):
+            addressed = frame.arguments_end(prog, prog.functions[va], depths)
+            others[va] = max(4 + overrides.popped(prog.functions[va], noreturn), addressed or 4)
+        return {f"{f:08x}": ranges for f, ranges in sorted(frame_keeps(places, names.function_of, others).items())}
+
     def register_keeps() -> dict[str, list[str]]:
         """The parts of ecx and edx that each hand-written function leaves
         and its callers read (KEEP), statically or in the runs."""
@@ -446,6 +460,7 @@ def release_report(exe: str, logs: str) -> dict:
             for _, r in sorted(regs.items())],
         "static_registers": static_regs,
         "keeps": keeps(),
+        "recompiled_keeps": recompiled_keeps(),
         "register_keeps": register_keeps(),
         "hand_written": sorted(ovr[va].name for va in ends),
         "static": [{"function": c.function, "name": names.name(c.function), "ip": c.ip, "offset": c.offset,
@@ -549,7 +564,8 @@ def main(argv=None) -> int:
                     help="a release's Civ3Conquests.exe and the directory of its runs' logs")
     ap.add_argument("--markdown", help="write the tables here (docs/re/stack-sites.md)")
     ap.add_argument("--json", help="write the whole report here")
-    ap.add_argument("--kept", help="write what each hand-written function keeps here (tools/recomp/data/kept.json)")
+    ap.add_argument("--kept", help="write what each hand-written function keeps, and what later code reads of the "
+                    "recompiled ones' frames, here (tools/recomp/data/kept.json)")
     args = ap.parse_args(argv)
     try:
         reports = [release_report(exe, logs) for exe, logs in args.release]
@@ -583,7 +599,9 @@ def kept(reports: list[dict]) -> dict:
     frames that the stack audit's runs read after it returns, as [offset
     from its entry esp, length], and the parts of ecx and edx that its
     callers read as results, by convention, pushed to a slot a run reads,
-    or in merges that change the game."""
+    or in merges that change the game. Then, as "<release> recompiled",
+    the bytes of the recompiled functions' frames that the runs read, by
+    entry: those of a function not listed are read nowhere."""
     out = {"generated": "python -m recomp audit --kept (tools/recomp/audit.py); docs/re/stack.md explains it"}
     # Every hand-written function, so that one missing is one the runs
     # predate.
@@ -591,4 +609,6 @@ def kept(reports: list[dict]) -> dict:
         fk, rk = r["keeps"], r["register_keeps"]
         out[r["release"]] = {name: {"frame": fk.get(name, []), "registers": rk.get(name, [])}
                              for name in r["hand_written"]}
+    for r in reports:
+        out[f"{r['release']} recompiled"] = r["recompiled_keeps"]
     return out

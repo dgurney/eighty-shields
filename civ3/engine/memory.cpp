@@ -19,7 +19,7 @@
 
 CIV3_HAND_WRITTEN(malloc);
 CIV3_RECOMPILED(append_newline);
-CIV3_HAND_WRITTEN(exit);
+CIV3_RECOMPILED(exit);
 CIV3_HAND_WRITTEN(arena_alloc);
 
 namespace {

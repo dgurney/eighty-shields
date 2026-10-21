@@ -123,8 +123,6 @@ CIV3_CDECL(_controlfp) { return civ3::call(c, civ3__control87, {A(0), A(1) & em_
 // computes in.
 CIV3_CDECL(_setdefaultprecision) { return civ3::call(c, civ3__controlfp, {pc_53, mcw_pc}); }
 
-CIV3_CDECL(_ms_p5_test_fdiv) { return p5_test_fdiv(c); }
-
 // Asks Windows whether the CPU has the flawed FDIV (PF_FLOATING_POINT_
 // PRECISION_ERRATA), and runs the test itself where it cannot ask: the
 // original jumps to _ms_p5_test_fdiv.
@@ -149,10 +147,6 @@ CIV3_CDECL(_fpmath) {
 	c.fpu.sw &= 0x7F00; // fnclex
 	return r;
 }
-
-// An empty function, in the _FPmtinit and _FPmtterm pointers [names: guess]:
-// nothing calls them in this program. It leaves eax as it is.
-CIV3_CDECL(_fpmtnop) { return c.eax; }
 
 // The float-to-integer conversion of every cast: ST(0) truncated towards zero
 // and popped, in edx:eax. The original sets the rounding control to chop

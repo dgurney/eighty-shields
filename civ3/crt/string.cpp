@@ -15,7 +15,6 @@
 #include <cstring>
 
 // The calling thread's data block (_tiddata), allocated by its first call.
-CIV3_HAND_WRITTEN(_getptd);
 
 namespace {
 
@@ -256,17 +255,6 @@ CIV3_CDECL(memchr) {
 	return p ? civ3::addr(c, p) : 0;
 }
 
-CIV3_CDECL(strcspn) { return static_cast<uint32_t>(std::strcspn(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)))); }
-
-// Counts 16-bit units, which the original reads two bytes at a time at any
-// alignment.
-CIV3_CDECL(wcslen) {
-	const uint32_t s = A(0);
-	uint32_t n = 0;
-	while (rc::rd16(c.mem, s + 2 * n)) ++n;
-	return n;
-}
-
 // In the C locale (civ3/crt/c_locale.h): ASCII letters only, and like the
 // original it writes only those. Returns the string.
 CIV3_CDECL(_strupr) {
@@ -297,37 +285,3 @@ CIV3_CDECL(_strnicmp) {
 	return 0;
 }
 
-namespace {
-
-constexpr uint32_t token = 0x18; // strtok's position, in the thread's data block
-
-} // namespace
-
-// The position in the string stays where the original keeps it, in the
-// thread's data block, so that each thread tokenizes its own string. It
-// skips the delimiters, ends the token at the next one with a 0, and
-// returns null for a token that would be empty. The original keeps the
-// block in its argument slot of the delimiters, which the caller sees.
-CIV3_CDECL(strtok) {
-	const uint32_t string = A(0), delims = A(1);
-	// The original calls it below its ebp, a bitmap of 0x20 bytes and three
-	// saved registers; the allocator it may reach saves the ebp where later
-	// code reads it.
-	const civ3::Holding ebp = civ3::frame_pointer(c);
-	const uint32_t ptd = civ3::call_at(c, 0x30, civ3__getptd);
-	wr32(c, c.esp + 8, ptd);
-	// The terminator is one too.
-	bool delimiter[0x100] = {true};
-	for (uint32_t p = delims; const uint8_t ch = rd8(c, p); ++p) delimiter[ch] = true;
-	uint32_t p = string ? string : rd32(c, ptd + token);
-	while (rd8(c, p) && delimiter[rd8(c, p)]) ++p;
-	const uint32_t start = p;
-	for (; const uint8_t ch = rd8(c, p); ++p) {
-		if (delimiter[ch]) {
-			wr8(c, p++, 0);
-			break;
-		}
-	}
-	wr32(c, ptd + token, p);
-	return start == p ? 0 : start;
-}

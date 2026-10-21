@@ -1,7 +1,7 @@
 // The C runtime's arithmetic on 12-byte floating-point numbers (MSVC 6's
-// tenbyte.c, mantold.c, cvt.c and intrncvt.c), with which it converts
-// between doubles and decimal digits: printf's digits come from
-// $I10_OUTPUT, scanf's and atof's doubles from __strgtold12 and _ld12tod.
+// tenbyte.c, mantold.c and intrncvt.c), with which it converts decimal
+// digits to doubles: scanf's and atof's come from __strgtold12 and
+// _ld12tod.
 //
 // The 12-byte numbers are the runtime's _LDBL12 (a mantissa of 96 bits,
 // three dwords from the least significant up) and its LDOUBLE (the x87's
@@ -20,22 +20,18 @@
 CIV3_HAND_WRITTEN(__addl);
 CIV3_HAND_WRITTEN(___add_12);
 CIV3_HAND_WRITTEN(___shl_12);
-CIV3_HAND_WRITTEN(___shr_12);
+CIV3_RECOMPILED(___shr_12);
 CIV3_HAND_WRITTEN(___ld12mul);
 CIV3_HAND_WRITTEN(___multtenpow12);
 CIV3_HAND_WRITTEN(___mtold12);
-CIV3_HAND_WRITTEN(_ZeroTail);
-CIV3_HAND_WRITTEN(_IncMan);
+CIV3_RECOMPILED(_ZeroTail);
+CIV3_RECOMPILED(_IncMan);
 CIV3_HAND_WRITTEN(_RoundMan);
 CIV3_HAND_WRITTEN(_CopyMan);
-CIV3_HAND_WRITTEN(_FillZeroMan);
-CIV3_HAND_WRITTEN(_IsZeroMan);
+CIV3_RECOMPILED(_FillZeroMan);
+CIV3_RECOMPILED(_IsZeroMan);
 CIV3_HAND_WRITTEN(_ShrMan);
 CIV3_HAND_WRITTEN(_ld12cvt);
-CIV3_HAND_WRITTEN(_ld12tod);
-CIV3_HAND_WRITTEN(_ld12tof);
-CIV3_HAND_WRITTEN(__strgtold12);
-CIV3_HAND_WRITTEN(strcpy);
 
 namespace {
 
@@ -95,16 +91,6 @@ CIV3_CDECL(___shl_12) {
 	wr32(c, x, lo << 1);
 	wr32(c, x + 4, mid << 1 | lo >> 31);
 	wr32(c, x + 8, hi << 1 | mid >> 31);
-	return x;
-}
-
-// x >>= 1, 96 bits; returns x.
-CIV3_CDECL(___shr_12) {
-	const uint32_t x = A(0);
-	const uint32_t lo = rd32(c, x), mid = rd32(c, x + 4), hi = rd32(c, x + 8);
-	wr32(c, x + 4, mid >> 1 | hi << 31);
-	wr32(c, x + 8, hi >> 1);
-	wr32(c, x, lo >> 1 | mid << 31);
 	return x;
 }
 
@@ -312,185 +298,6 @@ CIV3_CDECL(___multtenpow12) {
 	return r;
 }
 
-// The decimal digits of an LDOUBLE (the three dwords of the original's
-// stack argument, of which it reads ten bytes) into `fos`: {exponent word,
-// sign ('-' or ' '), digit count, digits} for printf, rounded to
-// `ndigits` significant ones (at most 21), or with the flag 1 to as many
-// after the decimal point. The exponent is estimated from the binary one
-// (by log10(2) in 16.16), the number scaled by 10^-estimate and once more
-// by 0.1 if it is 1 or more, and the digits come out of its fraction by
-// multiplying by 10. Infinities and NaNs give 1#INF, 1#IND (the indefinite),
-// 1#QNAN and 1#SNAN and return 0, others 1. The original's argument slots
-// are its variables once read: the 12-byte copy of the number for the times
-// ten, the digit count and the digit pointer.
-CIV3_CDECL(I10_OUTPUT) {
-	const uint32_t man_lo = A(0), man_hi = A(1), sign = A(2) & 0x8000, exp = A(2) & 0x7FFF, fos = A(5);
-	const int32_t ndigits = s32(A(3));
-	const bool after_point = A(4) & 1;
-	const uint32_t digits = fos + 4;
-	const uint32_t copy = c.esp + 4, count_slot = c.esp + 0x10, p_slot = c.esp + 0x18;
-	// The number and 0.1, at their places in the original's frame.
-	const uint32_t tmp = c.esp - 0x14, one_tenth = c.esp - 0x20;
-	const auto zero = [&] {
-		wr16(c, fos, 0);
-		wr8(c, fos + 2, ' ');
-		wr8(c, fos + 3, 1);
-		wr8(c, digits, '0');
-		wr8(c, digits + 1, 0);
-		return 1u;
-	};
-
-	wr8(c, fos + 2, sign ? '-' : ' ');
-	if (!exp && !man_hi && !man_lo) return zero();
-	if (exp == 0x7FFF) {
-		uint32_t str, len;
-		wr16(c, fos, 1);
-		if ((man_hi != 0x80000000u || man_lo) && !(man_hi & 0x40000000u)) {
-			str = civ3::globals::str_snan, len = 6;
-		} else if (sign && man_hi == 0xC0000000u && !man_lo) {
-			str = civ3::globals::str_ind, len = 5;
-		} else if (man_hi == 0x80000000u && !man_lo) {
-			str = civ3::globals::str_inf, len = 5;
-		} else {
-			str = civ3::globals::str_qnan, len = 6;
-		}
-		civ3::call_at(c, 44, civ3_strcpy, {digits, str});
-		wr8(c, fos + 3, len);
-		return 0;
-	}
-
-	// The decimal exponent's estimate, in 16.16 by log10(2):
-	// (exp * 0x4D10 + (exp >> 8 + top byte of the mantissa * 2) * 0x4D
-	// - 0x134312F4) >> 16.
-	uint32_t estimate = u32(s32(((exp >> 8) + (man_hi >> 24) * 2) * 0x4D + exp * 0x4D10 - 0x134312F4u) >> 16);
-	// The number as a _LDBL12, with its mantissa at the top.
-	wr16(c, tmp, 0);
-	wr32(c, tmp + 2, man_lo);
-	wr32(c, tmp + 6, man_hi);
-	wr16(c, tmp + 0xA, exp);
-	civ3::call_at(c, 44, civ3____multtenpow12, {tmp, u32(-static_cast<int16_t>(estimate)), 1});
-	if (rd16(c, tmp + 0xA) >= 0x3FFF) {
-		estimate++;
-		// 0.1 as a _LDBL12: 0x3FFB, CCCC...
-		for (uint32_t k = 0; k < 10; ++k) wr8(c, one_tenth + k, 0xCC);
-		wr8(c, one_tenth + 10, 0xFB);
-		wr8(c, one_tenth + 11, 0x3F);
-		civ3::call_at(c, 44, civ3____ld12mul, {tmp, one_tenth});
-	}
-	wr16(c, fos, estimate);
-	int32_t n = ndigits;
-	if (after_point) {
-		n += static_cast<int16_t>(estimate);
-		if (n <= 0) return zero();
-	}
-	if (n > 21) n = 21;
-
-	// The fraction as a fixed point number with 8 bits of integer part in the
-	// top byte: 8 shifts left, then right by the exponent.
-	const int32_t shift = s32(rd16(c, tmp + 0xA)) - 0x3FFE;
-	wr16(c, tmp + 0xA, 0);
-	for (int k = 0; k < 8; ++k) civ3::call_at(c, 44, civ3____shl_12, {tmp});
-	if (shift < 0)
-		for (uint32_t k = u32(-shift) & 0xFF; k; --k) civ3::call_at(c, 44, civ3____shr_12, {tmp});
-	uint32_t p = digits;
-	if (n + 1 > 0) {
-		for (int32_t k = 0; k < n + 1; ++k) {
-			// tmp * 10 = (tmp * 4 + tmp) * 2; the digit is the top byte.
-			copy12(c, copy, tmp);
-			civ3::call_at(c, 44, civ3____shl_12, {tmp});
-			civ3::call_at(c, 48, civ3____shl_12, {tmp});
-			civ3::call_at(c, 52, civ3____add_12, {tmp, copy});
-			civ3::call_at(c, 60, civ3____shl_12, {tmp});
-			const uint8_t digit = rd8(c, tmp + 0xB);
-			wr8(c, tmp + 0xB, 0);
-			wr8(c, p++, digit + '0');
-		}
-		wr32(c, count_slot, 0);
-	}
-	wr32(c, p_slot, p);
-
-	// Rounded at the last digit made, which is dropped.
-	uint32_t q = p - 2;
-	if (static_cast<int8_t>(rd8(c, p - 1)) >= '5') {
-		for (;; --q) {
-			if (q < digits) {
-				q++;
-				wr16(c, fos, rd16(c, fos) + 1);
-				break;
-			}
-			if (rd8(c, q) != '9') break;
-			wr8(c, q, '0');
-		}
-		wr8(c, q, rd8(c, q) + 1);
-	} else {
-		while (q >= digits && rd8(c, q) == '0') q--;
-		if (q < digits) return zero();
-	}
-	const auto count = static_cast<int8_t>(q - fos - 3);
-	wr8(c, fos + 3, u32(count));
-	wr8(c, digits + u32(count), 0);
-	return 1;
-}
-
-// A double as an LDOUBLE: the 52-bit fraction shifted up to 64 bits with
-// the integer bit, the exponent rebiased, a denormal normalised; infinities
-// and NaNs keep the top exponent. Returns ld. The original keeps the sign in
-// the slot of the double's pointer.
-CIV3_CDECL(__dtold) {
-	const uint32_t ld = A(0), d = A(1);
-	const uint32_t top = rd16(c, d + 6), sign = top & 0x8000, biased = top >> 4 & 0x7FF;
-	const uint32_t frac_hi = rd32(c, d + 4) & 0xFFFFF, frac_lo = rd32(c, d);
-	wr32(c, c.esp + 8, sign);
-	uint32_t integer_bit = 0x80000000u;
-	uint16_t exp;
-	if (biased) {
-		exp = static_cast<uint16_t>(biased == 0x7FF ? 0x7FFF : biased + 0x3C00);
-	} else {
-		if (!frac_hi && !frac_lo) {
-			wr32(c, ld + 4, 0);
-			wr32(c, ld, 0);
-			wr16(c, ld + 8, 0);
-			return ld;
-		}
-		exp = 0x3C01;
-		integer_bit = 0;
-	}
-	uint64_t man = uint64_t{frac_hi << 11 | frac_lo >> 21 | integer_bit} << 32 | frac_lo << 11;
-	while (!(man >> 63)) {
-		man <<= 1;
-		exp = static_cast<uint16_t>(exp - 1);
-	}
-	wr32(c, ld + 4, static_cast<uint32_t>(man >> 32));
-	wr32(c, ld, static_cast<uint32_t>(man));
-	wr16(c, ld + 8, sign | exp);
-	return ld;
-}
-
-// Whether the mantissa's bits below bit `nbit` (from the top, 0 to 95) are
-// all clear.
-CIV3_CDECL(_ZeroTail) {
-	const uint32_t man = A(0);
-	const int32_t nbit = s32(A(1));
-	if (rd32(c, man_word(man, nbit)) & ~shl(0xFFFFFFFFu, bit_shift(nbit))) return 0;
-	for (int32_t k = nbit / 32 + 1; k < 3; ++k)
-		if (rd32(c, man + u32(k) * 4)) return 0;
-	return 1;
-}
-
-// Adds 1 at bit `nbit` (from the top) of the mantissa, carrying up; returns
-// the carry out of the top.
-CIV3_CDECL(_IncMan) {
-	const uint32_t man = A(0);
-	const int32_t nbit = s32(A(1));
-	const uint32_t first = man_word(man, nbit);
-	uint32_t carry = civ3::call_at(c, 12, civ3___addl, {rd32(c, first), shl(1, bit_shift(nbit)), first});
-	for (int32_t k = nbit / 32 - 1; k >= 0 && carry; --k) {
-		const uint32_t p = man + u32(k) * 4;
-		carry = civ3::call_at(c, 12, civ3___addl, {rd32(c, p), 1, p});
-	}
-	return carry;
-}
-
 // Cuts the mantissa to its top `nbit` bits, rounding up when the first bit
 // cut is set and so is any bit after it (a tie is cut, not rounded to
 // even); returns the carry out of the top. The original keeps the address
@@ -512,19 +319,6 @@ CIV3_CDECL(_CopyMan) {
 	const uint32_t dst = A(0), src = A(1);
 	copy12(c, dst, src);
 	return src + 12;
-}
-
-CIV3_CDECL(_FillZeroMan) {
-	const uint32_t man = A(0);
-	for (uint32_t k = 0; k < 12; k += 4) wr32(c, man + k, 0);
-	return 0;
-}
-
-CIV3_CDECL(_IsZeroMan) {
-	const uint32_t man = A(0);
-	for (uint32_t k = 0; k < 12; k += 4)
-		if (rd32(c, man + k)) return 0;
-	return 1;
 }
 
 // The mantissa shifted right by n bits (n below 0 or above 95 is what the
@@ -634,25 +428,6 @@ CIV3_CDECL(_ld12cvt) {
 }
 
 CIV3_CDECL(_ld12tod) { return civ3::call(c, civ3__ld12cvt, {A(0), A(1), civ3::globals::_IeeeDbl}); }
-
-CIV3_CDECL(_ld12tof) { return civ3::call(c, civ3__ld12cvt, {A(0), A(1), civ3::globals::_IeeeFlt}); }
-
-namespace {
-
-// _atodbl and _atoflt: the string's number as a double or float at `out`,
-// through an LDOUBLE in the frame; the string's slot gets the end of the
-// number. Returns the conversion's status.
-uint32_t atoreal(rc::Cpu& c, rc::HostFn convert) {
-	const uint32_t out = A(0), str = A(1);
-	const uint32_t ld = c.esp - 0x10;
-	civ3::call_at(c, 16, civ3___strgtold12, {ld, c.esp + 8, str, 0, 0, 0, 0});
-	return civ3::call_at(c, 44, convert, {ld, out});
-}
-
-} // namespace
-
-CIV3_CDECL(_atodbl) { return atoreal(c, civ3__ld12tod); }
-CIV3_CDECL(_atoflt) { return atoreal(c, civ3__ld12tof); }
 
 // The number at the start of `str` as an LDOUBLE: white space (space, tab,
 // LF, CR), a sign, digits with a decimal point, and an exponent after 'e',

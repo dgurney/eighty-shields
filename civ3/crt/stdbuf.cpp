@@ -1,7 +1,6 @@
 // The C runtime's stream buffering (MSVC 6, multithreaded): filling and
-// flushing a stream's buffer, allocating and freeing it, the temporary buffer
-// stdout and stderr get on a console for the length of one call, ungetc's
-// work, and opening a stream on a file.
+// flushing a stream's buffer, allocating and freeing it, ungetc's work, and
+// opening a stream on a file.
 //
 // The FILE entries stay in guest memory (_iob, and those __piob points to
 // beyond it), and their buffers in the guest heap, where the game's other
@@ -21,9 +20,8 @@ CIV3_HAND_WRITTEN(_read);
 CIV3_HAND_WRITTEN(_write);
 CIV3_HAND_WRITTEN(_lseek);
 CIV3_HAND_WRITTEN(_sopen);
-CIV3_HAND_WRITTEN(_isatty);
+CIV3_RECOMPILED(_isatty);
 CIV3_HAND_WRITTEN(_getbuf);
-CIV3_HAND_WRITTEN(_flush);
 
 namespace {
 
@@ -33,7 +31,7 @@ constexpr uint32_t f_ptr = 0, f_cnt = 4, f_base = 8, f_flag = 0xc, f_file = 0x10
 constexpr uint32_t file_size = 0x20;
 // _flag bits.
 constexpr uint32_t ioread = 0x1, iowrt = 0x2, ionbf = 0x4, iomybuf = 0x8, ioeof = 0x10, ioerr = 0x20, iostrg = 0x40,
-                   iorw = 0x80, ioyourbuf = 0x100, iosetvbuf = 0x400, ioflrtn = 0x1000, ioctrlz = 0x2000,
+                   iorw = 0x80, ioyourbuf = 0x100, iosetvbuf = 0x400, ioctrlz = 0x2000,
                    iocommit = 0x4000;
 // A stream in use (inuse()), and one with a buffer of any kind (anybuf()).
 constexpr uint32_t inuse = ioread | iowrt | iorw, anybuf = iomybuf | ionbf | ioyourbuf;
@@ -260,60 +258,6 @@ CIV3_CDECL(_flsbuf) {
 		return eof;
 	}
 	return rd32(c, ch_at) & 0xFF;
-}
-
-// Before printf and the like write to stdout or stderr on a console, which
-// have no buffer of their own (_flsbuf), lends them one of the two buffers
-// in _stdbuf, allocated on first use, or the two bytes of _charbuf if there
-// is no memory, until _ftbuf takes it back (_IOFLRTN). Returns 1 if it lent
-// one, else 0. The count of buffers (_cflush) goes up for a console's stdout
-// or stderr even when the stream has a buffer already.
-CIV3_CDECL(_stbuf) {
-	const uint32_t stream = A(0);
-	// The original saves esi, then ebx and edi.
-	if (!civ3::call_at(c, 4, civ3__isatty, {get(c, stream, f_file)})) return 0;
-	if (stream != stdout_stream() && stream != stderr_stream()) return 0;
-	const uint32_t slot = civ3::globals::_stdbuf + (stream == stdout_stream() ? 0 : 4);
-	count_buffer(c);
-	if (get(c, stream, f_flag) & anybuf) return 0;
-	uint32_t buffer = rd32(c, slot);
-	if (!buffer) {
-		// The original holds the size in ebx and the slot in edi, which the
-		// heap saves.
-		const civ3::Holding ebx(c, &rc::Cpu::ebx, internal_bufsiz), edi(c, &rc::Cpu::edi, slot);
-		buffer = civ3::call_at(c, 0xc, civ3_malloc, {internal_bufsiz});
-		rc::wr32(c.mem, slot, buffer);
-	}
-	if (buffer) {
-		// Read again from the slot, as the original does.
-		buffer = rd32(c, slot);
-		set(c, stream, f_bufsiz, internal_bufsiz);
-		set(c, stream, f_base, buffer);
-		set(c, stream, f_ptr, buffer);
-		set(c, stream, f_cnt, internal_bufsiz);
-	} else {
-		set(c, stream, f_base, stream + f_charbuf);
-		set(c, stream, f_ptr, stream + f_charbuf);
-		set(c, stream, f_bufsiz, charbuf_size);
-		set(c, stream, f_cnt, charbuf_size);
-	}
-	set(c, stream, f_flag, get(c, stream, f_flag) | ioflrtn | ioyourbuf | iowrt);
-	return 1;
-}
-
-// After the call _stbuf lent a buffer for (flag is its result), writes the
-// buffer out and takes it back. Returns _flush's result then, and otherwise
-// leaves eax as it was.
-CIV3_CDECL(_ftbuf) {
-	const uint32_t flag = A(0), stream = A(1);
-	if (!flag || !(get(c, stream, f_flag) & ioflrtn)) return c.eax;
-	// The original saves esi first.
-	const uint32_t r = civ3::call_at(c, 4, civ3__flush, {stream});
-	set(c, stream, f_flag, get(c, stream, f_flag) & ~(ioflrtn | ioyourbuf));
-	set(c, stream, f_bufsiz, 0);
-	set(c, stream, f_ptr, 0);
-	set(c, stream, f_base, 0);
-	return r;
 }
 
 // Puts a character back into a stream that is read, or a read-write one not

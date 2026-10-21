@@ -1,27 +1,26 @@
 # The C runtime's character, conversion, sorting, math, file, time and formatting functions, and the compiler's helpers
 
 Civ3Conquests.exe links MSVC 6's multithreaded C runtime statically. This
-covers the functions hand-written in `civ3/crt/ctype.cpp`, `convert.cpp`,
-`qsort.cpp` and `string.cpp` (issue #44), and what they share: the locale
-and the ctype table; the float-to-integer conversion `_ftol`
-(`civ3/crt/fp.cpp`, issue #30); the math functions `floor`, `ceil` and
-`sin` with their error handling (`civ3/crt/math.cpp`, issue #43); and the
-file functions, from `fopen`, `fread` and `fwrite` down to the handle table
-(`osfhandle.cpp`, `lowio.cpp`, `stdbuf.cpp` and `stdio.cpp`, issue #37);
-and the file system, directory search and time functions (`fileops.cpp` and
-`time.cpp`, issue #45); the other string, memory and number functions
-(more of `string.cpp`, `ctype.cpp` and `convert.cpp`, issue #32); the
-helpers the compiler calls on its own (`helpers.cpp`, issue #40); and the
-end: `exit`, the atexit table and the runtime errors (`onexit.cpp`,
-`exit.cpp`, `message.cpp` and `signal.cpp`, issue #41); and the code
-pages, the wrappers of Windows' national language support and the
-environment setters (`mbctype.cpp`, `nls.cpp` and `environ.cpp`, issue
-#46); the heap (`heap.cpp`, issue #38); and the formatted output and
-input, the printf and scanf families with the conversions of doubles to
-text and back (`output.cpp`, `input.cpp`, `cvt.cpp`, `ld12.cpp` and
-`wchar.cpp`, issue #36). Everything is read from the code of both
-releases; the two have the same code for all of them (`recomp.match`), at
-other addresses, but for `cvtdate` and the heap (below).
+describes the behaviour of its functions as the original code has it: the
+character, string, number and sorting functions and what they share (the
+locale and the ctype table), the float-to-integer conversion `_ftol`, the
+math functions, the file functions from `fopen`, `fread` and `fwrite` down
+to the handle table, the file system, directory search and time functions,
+the helpers the compiler calls on its own, the end (`exit`, the atexit table
+and the runtime errors), the code pages, the wrappers of Windows' national
+language support and the environment, the heap, and the formatted output
+and input. Everything is read from the code of both releases; the two have
+the same code for all of them (`recomp.match`), at other addresses, but for
+`cvtdate` and the heap (below).
+
+Only the functions that the golden master's sessions run are hand-written,
+in `civ3/crt/` (`civ3/overrides.toml` lists them): the rest stay
+recompiled, whatever they do, until a hand-written caller needs them. What
+is said here of those is the reference for that rewrite. A rewrite of the
+callers will mostly use the host's C library, with the original's quirks
+only where game state or files depend on them (`qsort`'s order, `rand`,
+the heap's addresses while the golden master hashes guest memory, the
+formatting of numbers).
 
 ## Addresses
 
@@ -110,7 +109,7 @@ ASCII: entries 0x80 to 0xFF are 0.
 
 Some of these use their own argument slots as variables. The slots of a
 cdecl function are in its caller's frame, which the caller could read, so
-the hand-written functions write the same values:
+a hand-written function writes the same values:
 
 - `qsort` keeps its two stack pointers in the slots of `base` (the stack of
   highs, at `ebp - 0x80`) and `num` (the stack of lows, at `ebp - 0xF8`).
@@ -247,7 +246,7 @@ depends on this exact sequence of comparisons and swaps.
 
 ## Copies, searches and the other conversions
 
-The hand-written file, time and FLC functions call `memcpy`, `strcpy`,
+The hand-written file and FLC functions call `memcpy`, `strcpy`,
 `strcat`, `_itoa` and `atol`, which keep only what later code reads of
 them, as the others of issue #32 do (`tools/recomp/data/kept.json`).
 
@@ -477,12 +476,9 @@ Steam's `sin` is MSVC 6's x87 version:
   `_raise_exc` as `_except1` does, and then to `matherr` or `errno`.
 
 `_fload_withFB` and `_checkTOS_withFB` return in the flags, and the exits
-return from `sin`, so the hand-written `sin` does their work itself. The
-recompiler accepts it although `sin` shares the body with `_CIsin`, because
-nothing reaches `_CIsin` (docs/ARCHITECTURE.md, "Hand-written functions").
-The model's `fsin` is the host's libm `sin` of a double, as is QEMU's, and
-the hand-written `sin` uses the model's, so it gives what the recompiled
-one gives. Beyond 2^63 the model's `fprem1` reduces by 2pi rounded to a
+return from `sin`, so a hand-written `sin` has to do their work itself;
+`sin` shares its body with `_CIsin`, which nothing reaches. The model's
+`fsin` is the host's libm `sin` of a double, as is QEMU's. Beyond 2^63 the model's `fprem1` reduces by 2pi rounded to a
 double in one exact step, so its results there are far from the x87's, as
 the recompiled code's are; the game's table needs none of that.
 
@@ -720,8 +716,8 @@ and `_dstbias` where its daylight flag is 1, or -1 with `_daylight` set and
 check, and writes the standard-time result into its year's argument slot.
 It sets only `tm_hour`, `tm_mon`, `tm_year` and `tm_yday` of the struct tm
 it gives `_isindst`, which on a day of a change also reads `tm_min` and
-`tm_sec`: what earlier code left on the stack decides there, which is why
-the hand-written functions keep the struct tm where the original has it
+`tm_sec`: what earlier code left on the stack decides there, so a rewrite
+that keeps the results has to keep the struct tm where the original has it
 and call at the originals' depths.
 
 `_tzset_lk` takes the zone from TZ (through `_getenv_lk`) or from Windows:
@@ -748,7 +744,7 @@ between the end and the start. On the day of a change it compares the
 milliseconds into the day. Steam's `cvtdate` has MSVC 6's bug of comparing
 the month's first weekday with `<`: a rule for the first such weekday of a
 month that begins on it comes out a week late. GOG's compares with `<=`,
-the fixed code; the hand-written function keeps each release's.
+the fixed code.
 
 GOG's `clock` is the FILETIME now less `_start_time`, in milliseconds (the
 low dword of the 64-bit division); its `time` puts GetLocalTime through
@@ -845,7 +841,7 @@ call"), which ends the process; nothing calls it directly.
 
 ## C++ exceptions
 
-The throw and the classes it uses (`civ3/crt/eh.cpp`, issue #47; the
+The throw and the classes it uses (the
 runtime's `throw.cpp`, `stdexcpt.cpp` and `typinfo.cpp`). Nothing in the
 game catches what it throws, so guest exceptions are fatal and the rest of
 the C++ runtime cannot run (`docs/ARCHITECTURE.md`, "Exceptions", which
@@ -895,8 +891,6 @@ record there with `rep movsd` (code 0xE06D7363, flags 1, not continuable,
 three parameters, the first the magic number 0x19930520), stores the object
 and the ThrowInfo as the other two parameters, and calls
 `RaiseException(code, flags, 3, &parameters)`, which does not return. The
-hand-written one writes only the parameters, where the original's record
-has them, as RaiseException is given their address. The
 ThrowInfo's catchable-type array names the thrown type first, then its
 bases.
 
@@ -969,15 +963,14 @@ reading the start again after each call, then the pre-terminators; then the
 terminators, and ExitProcess. Under the HLE ExitProcess is
 `rc::process_exit`, which runs the host's handlers (`rc::at_process_exit`)
 and ends the host process with `std::_Exit`, without unwinding the host
-stack: no code after the call runs, and the hand-written `doexit` traps
-there.
+stack: no code after the call runs.
 
 `__endstdio` flushes every stream (`_flushall`, `flsall(FLUSHALL)`) and,
 with `_exitflag`, jumps to `_fcloseall`, which closes every stream from
 the fourth on and frees those beyond `_iob` with their critical sections.
 Nothing else reaches `_fcloseall`, which the function discovery does not
-take for a function of its own: it is `__endstdio`'s code, hand-written as
-part of it. The game never sets `_exitflag`.
+take for a function of its own: it is `__endstdio`'s code. The game never
+sets `_exitflag`.
 
 ### Runtime errors
 
@@ -999,9 +992,8 @@ box, but never for `_RT_CRNL`, the message is "Runtime Error!\n\nProgram:
 Library" and MB_OK | MB_ICONHAND | MB_SETFOREGROUND | MB_TASKMODAL. A path
 of 60 bytes or more with its NUL is cut to its last 59 after "...", written
 over the path's own bytes. The arguments of the string calls stay on the
-stack until the end, so each call is deeper than the one before. Of its
-frame, the hand-written one keeps only the buffers of the path (ebp-0x1A4)
-and the message (ebp-0xA0), whose addresses it passes. `__crtMessageBoxA` loads user32 with LoadLibraryA and
+stack until the end, so each call is deeper than the one before.
+`__crtMessageBoxA` loads user32 with LoadLibraryA and
 finds MessageBoxA, GetActiveWindow and GetLastActivePopup with
 GetProcAddress on its first call, keeping them in globals; the box's owner
 is the active window's last active popup. Without user32 or MessageBoxA it
@@ -1284,10 +1276,9 @@ the block). Of ecx and edx later code reads nothing.
 
 ## Formatted output and input
 
-The printf and scanf families (`output.cpp`, `input.cpp`), the conversions
-of doubles to text and back that they reach (`cvt.cpp`), the 12-byte
-arithmetic those are made of (`ld12.cpp`) and the wide character
-conversions (`wchar.cpp`), issue #36: MSVC 6's `output.c`, `input.c`,
+The printf and scanf families, the conversions of doubles to text and back
+that they reach, the 12-byte arithmetic those are made of and the wide
+character conversions, issue #36: MSVC 6's `output.c`, `input.c`,
 `cvt.c`, `fltout.c`, `intrncvt.c`, `strgtold.c`, `mantold.c`, `tenpow.c`,
 `x10fout.c`, `wctomb.c` and `mbtowc.c`. The code is the same in both
 releases (`recomp.match` pairs every function "same", but `_output`, below).
@@ -1478,10 +1469,9 @@ other EILSEQ (-1), and `mbtowc` makes a byte its wide character, 0 for a
 null one. Both take the locale's read lock around their `_lk` function:
 `InterlockedIncrement` of `__unguarded_readlc_active`, and while
 `__setlc_active` is set (never: `setlocale` is not linked), the locale lock
-(`_lock(0x13)`) instead; the hand-written functions keep both paths. Later
-code reads nothing of their frames, but they make their calls where the
-originals do, below their frames, and with the frame pointer that `_unlock`
-saves where later code reads it.
+(`_lock(0x13)`) instead. Later code reads nothing of their frames, but
+what their callees leave below them, and the frame pointer that `_unlock`
+saves.
 
 ### Frames and registers
 
@@ -1494,9 +1484,7 @@ conversion `prevchar`, `done_flag`, `suppress` and `wide`. They call at the
 originals' depths, with the game's return addresses where later code reads
 those, and with the registers there that the callees save where later code
 reads them: `_output`'s ebp for `write_char`, the padding's count in esi
-for `write_string`, the stream and `_stbuf`'s result in esi and edi that
-`fprintf` and `printf` pass on to `_output`; `fscanf`'s ebp for `_unlock`,
-`_input`'s for `_unlock_fhandle`, and the ebx and edi that `_input` and
+for `write_string`; `_input`'s ebp for `_unlock_fhandle`, and the ebx and edi that `_input` and
 `_whiteout` (which keeps the character in edi) hold at their reads, which
 `_read_lk` saves under `_filbuf`. What the callees read or write through
 pointers stays at its place in the frame: `_output`'s 512-byte buffer, the
@@ -1509,22 +1497,21 @@ last one's again, which before the first is what the frame held there, as
 stream and the format's place from their argument slots where the originals
 do, as callees can write there.
 
-The conversions of `cvt.cpp` keep only what later code reads of their
-frames and registers: two bytes of GOG's `atof`, of `_fltin2`'s last two
-arguments (`tools/recomp/data/kept.json`). They call at the originals'
-depths, with the locals their callees fill where the originals have them,
-and write the argument slots the originals use as variables: `_fptostr`
-its counter, `_fassign` a float. The double `_cftoe`, `_cftof` and
-`_cftog` pass on passes through the x87 model (`fld`, `fstp`), and so does
-the one `_fltin2` stores, as in the original. Of the 12-byte arithmetic's
+The conversions of `cvt.cpp` (`_fltin2` and `atof`) keep only what later
+code reads of their frames and registers: two bytes of GOG's `atof`, of
+`_fltin2`'s last two arguments (`tools/recomp/data/kept.json`). They call
+at the originals' depths, with the locals their callees fill where the
+originals have them. The double `_fltin2` stores passes through the x87
+model (`fld`, `fstp`), as in the original. Of the recompiled conversions,
+`_fptostr` keeps its counter in an argument slot and `_fassign` a float. Of the 12-byte arithmetic's
 frames (`ld12.cpp`) later code reads only `_ShrMan`'s saved ebx and counter
 (GOG) or the counter's low word (Steam) and the counter GOG's `___ld12mul`
 leaves in the slot of y (`tools/recomp/data/kept.json`). Its functions
 write the argument slots the originals use as variables, which their
-callers see: `$I10_OUTPUT` its digit count and pointer and a copy of the
-number in the slots of its arguments, `___mtold12` its counter in the slot
-of its result, `___ld12mul` the exponent sum and a counter, `_RoundMan` a
-pointer, `_ld12cvt` the sign, `__dtold` the sign, `__strgtold12` the place
-to go back to. They keep the numbers whose addresses they pass on at their
+callers see: `___mtold12` its counter in the slot of its result,
+`___ld12mul` the exponent sum and a counter, `_RoundMan` a pointer,
+`_ld12cvt` the sign, `__strgtold12` the place to go back to (and the
+recompiled `$I10_OUTPUT` its digit count and pointer and a copy of the
+number, `__dtold` the sign). They keep the numbers whose addresses they pass on at their
 places in the frames, call at the originals' depths, and give `_ShrMan`
 the exponent in ebx, which `_ld12cvt` holds there.

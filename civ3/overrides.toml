@@ -8,8 +8,7 @@
 #               (tools/recomp/tests/gen_overrides.py): the stack arguments in
 #               order, and register arguments as "<register>=<kind>", the x87
 #               stack's top as "st0=double" and the control word's rounding
-#               control as "cw=rounding" or all of it but the precision
-#               control as "cw=control"
+#               control as "cw=rounding"
 #   returns     "eax" (the default), "edx:eax" or "st0" (the x87 stack's
 #               top, which the tester compares where the code uses the x87);
 #               the tester compares these, esp and the callee-saved
@@ -127,14 +126,6 @@ entry_scopetable = { steam = 0x00690368, gog = 0x00672de0, size = 0xc }
 vector_destructor_scopetable = { steam = 0x006902e0, gog = 0x00672d38, size = 0xc }
 vector_constructor_scopetable = { steam = 0x00690300, gog = 0x00672d58, size = 0xc }
 vector_vbase_constructor_scopetable = { steam = 0x00690358, gog = 0x00672dc8, size = 0xc }
-# The C++ runtime's (civ3/crt/eh.cpp): the vtables of exception and
-# type_info, what() of an exception without a message, and the
-# EXCEPTION_RECORD that _CxxThrowException copies before it fills in the
-# object and its ThrowInfo.
-exception_vtable = { steam = 0x00690310, gog = 0x00672d68, size = 8 }
-str_unknown_exception = { steam = 0x00690318, gog = 0x00672d70, size = 18 }
-type_info_vtable = { steam = 0x00690330, gog = 0x00672d88 }
-cxx_exception_record = { steam = 0x00690338, gog = 0x00672d90, size = 0x20 }
 # _cinit's: the floating-point initialisation (_fpmath, if the program uses
 # floating point), and the tables of C initialisers and C++ constructors
 # with their ends.
@@ -164,22 +155,16 @@ __app_type = { steam = 0x00756cb4, gog = 0x0073a944 }
 # The ioinfo entry of handles that have none (__badioinfo: no OS handle,
 # FTEXT), which _osfile_safe reads for a stream's handle of -1; how many
 # streams have been given a buffer or opened (_cflush), which exit's flush
-# looks at; the buffers _stbuf lends stdout and stderr (_stdbuf[2]); and the
-# commit flag new streams start with (_commode: 0 or _IOCOMMIT).
+# looks at; and the commit flag new streams start with (_commode: 0 or
+# _IOCOMMIT).
 __badioinfo = { steam = 0x007573b8, gog = 0x0073d050, size = 0x24 }
 _cflush = { steam = 0x00cf1b14, gog = 0x00ccf4bc }
-_stdbuf = { steam = 0x00cf1b18, gog = 0x00ccf4c0, size = 8 }
 _commode = { steam = 0x00cf1d78, gog = 0x00ccf720 }
 # The default file mode for _open and fopen without O_TEXT or O_BINARY
 # (_O_TEXT 0x4000 or _O_BINARY 0x8000; anything but _O_BINARY is text),
 # and the umask that a new file's permissions are masked with.
 _fmode = { steam = 0x00cf1db0, gog = 0x00ccf758 }
 _umaskval = { steam = 0x00cf1a08, gog = 0x00ccf3a4 }
-# The exception actions: the number of entries of _XcptActTab, and its
-# floating-point ones.
-_XcptActTabCount = { steam = 0x007576e4, gog = 0x0073d384 }
-_First_FPE_Indx = { steam = 0x007576d8, gog = 0x0073d378 }
-_Num_FPE = { steam = 0x007576dc, gog = 0x0073d37c }
 # The game's static objects (civ3/include/civ3/game/): the scenario, whose
 # map is at 0x3e64 (docs/re/bic.md, docs/re/map.md), the tile the map's
 # lookups return outside it, and the game (docs/re/saves.md). The scenario
@@ -349,64 +334,9 @@ str_requested_size = { steam = 0x0068da40, gog = 0x0072fdf4, size = 17 }
 str_heap_notice = { steam = 0x0068da30, gog = 0x0072fde4, size = 14 }
 str_out_of_heap = { steam = 0x0069d410, gog = 0x00680400, size = 34 }
 str_aborting = { steam = 0x0069d434, gog = 0x00680424, size = 9 }
-# The math functions' (civ3/crt/math.cpp): the doubles 0.0 and 1.0 they load,
-# floor's and ceil's control words, _matherr_flag (9876 while the program has
-# no matherr of its own, as here), the names of the functions by operation
-# code (27 entries of a code and a name), infinity and the largest double,
-# and the 80-bit values whose stores _set_statfp raises an overflow and an
-# underflow with [names: guess].
-math_zero = { steam = 0x00682450, gog = 0x00672ea0, size = 8 }
-math_one = { steam = 0x00682460, gog = 0x00672dd8, size = 8 }
-floor_cw = { steam = 0x00756ca0, gog = 0x0073a930 }
-ceil_cw = { steam = 0x00756cf0, gog = 0x0073ab70 }
-_matherr_flag = { steam = 0x007578a0, gog = 0x0073d500 }
-_fnametab = { steam = 0x00757548, gog = 0x0073d1e8, size = 0xd8 }
-math_infinity = { steam = 0x00757620, gog = 0x0073d2c0, size = 8 }
-math_dbl_max = { steam = 0x00757630, gog = 0x0073d2d0, size = 8 }
-statfp_huge = { steam = 0x00757648, gog = 0x0073d2e8, size = 10 }
-statfp_tiny = { steam = 0x00757654, gog = 0x0073d2f4, size = 10 }
-# Steam's sin: whether the math functions skip their error handling
-# (_fastflag), sin's name for it, the control word it computes under
-# (0x27F), 2pi as an 80-bit value, the x87's real indefinite, and the 1.0
-# that quiets a NaN.
-_fastflag = { steam = 0x00cf1a00 }
-str_sin = { steam = 0x00756cd0, size = 4 }
-sin_cw = { steam = 0x00690868, size = 2 }
-sin_two_pi = { steam = 0x0069086a, size = 10 }
-real_indefinite = { steam = 0x00757780, size = 10 }
-sin_qnan_one = { steam = 0x00690860, size = 8 }
-
-# The time functions' (civ3/crt/time.cpp): the days of the year before each
-# month's last day (-1, 30, 59, ...), for leap years and others, 13 entries
-# each, which the code indexes from the entry before (month - 1); the time
-# zone: _timezone (seconds, UTC = local + _timezone), _daylight (whether it
-# has daylight time), _dstbias (seconds added in daylight time) and the two
-# names' pointers to 64-byte buffers (_tzname); the cached start and end of
-# daylight time {tm_year, day of the year, milliseconds into it}; whether
-# __tzset has run (first_time), whether the zone came from Windows
-# (tzapiused), Windows' TIME_ZONE_INFORMATION, the TZ value it was last
-# set from (lastTZ, a heap copy); the code page the names are converted
-# with, the wide environment (_wenviron) and "TZ".
-_lpdays = { steam = 0x007578a4, gog = 0x0073d504, size = 0x34 }
-_days = { steam = 0x007578d8, gog = 0x0073d538, size = 0x34 }
-_timezone = { steam = 0x007577b0, gog = 0x0073d418 }
-_daylight = { steam = 0x007577b4, gog = 0x0073d41c }
-_dstbias = { steam = 0x007577b8, gog = 0x0073d420 }
-_tzname = { steam = 0x0075783c, gog = 0x0073d4a4, size = 8 }
-dststart = { steam = 0x00757848, gog = 0x0073d4b0, size = 0xc }
-dstend = { steam = 0x00757858, gog = 0x0073d4c0, size = 0xc }
-tz_first_time = { steam = 0x00cf1ce8, gog = 0x00ccf690 }
-tzapiused = { steam = 0x00cf1c30, gog = 0x00ccf5d8 }
-tzinfo = { steam = 0x00cf1c38, gog = 0x00ccf5e0, size = 0xac }
-lastTZ = { steam = 0x00cf1ce4, gog = 0x00ccf68c }
+# The locale's code page (LC_CTYPE's), which the national language support
+# wrappers and getSystemCP fall back on.
 __lc_codepage = { steam = 0x00cf1b04, gog = 0x00ccf4ac }
-_wenviron = { steam = 0x00cf1a30, gog = 0x00ccf3cc }
-str_TZ = { steam = 0x006908f4, gog = 0x00673388, size = 3 }
-# GOG's time(): the UTC time (a SYSTEMTIME) it last asked Windows for the
-# daylight flag at, and that flag.
-gmt_cache = { gog = 0x00ccf408, size = 0x10 }
-dstflag_cache = { gog = 0x00ccf400 }
-
 # The code page tables' (civ3/crt/mbctype.cpp): the code page and whether it
 # has lead bytes (__ismbcodepage), its locale, its __mbulinfo (three dwords
 # of the case map's information), the case map of each byte, whether
@@ -429,18 +359,12 @@ _ctype = { steam = 0x00756d08, gog = 0x0073a958, size = 0x202 }
 # __try blocks.
 lcmap_use = { steam = 0x00cf1b0c, gog = 0x00ccf4b4 }
 stringtype_use = { steam = 0x00cf1c2c, gog = 0x00ccf5d4 }
-comparestring_use = { steam = 0x00cf1dbc, gog = 0x00ccf764 }
 wide_empty = { steam = 0x006904a4, gog = 0x00672f6c, size = 2 }
 ansi_empty = { steam = 0x00764ba8, gog = 0x0074a808, size = 1 }
 lcmap_scopetable = { steam = 0x006904a8, gog = 0x00672f70, size = 0xc }
 stringtype_scopetable = { steam = 0x006908a8, gog = 0x00673320, size = 0xc }
-comparestring_scopetable = { steam = 0x00690a78, gog = 0x00673510, size = 0xc }
-# The environment main was given, which _putenv copies before its first
-# change (civ3/crt/environ.cpp).
-__initenv = { steam = 0x00cf1a2c, gog = 0x00ccf3c8 }
-
 # The formatted output's and input's (civ3/crt/output.cpp, input.cpp,
-# cvt.cpp, ld12.cpp and wchar.cpp): the table of the floating-point
+# cvt.cpp and ld12.cpp): the table of the floating-point
 # conversions that _cfltcvt_init fills (_cfltcvt, _cropzeros, _fassign,
 # _forcdecpt, _positive, _cldcvt), the decimal point (".", which only
 # setlocale changes) and the largest multibyte character (1);
@@ -450,8 +374,7 @@ __initenv = { steam = 0x00cf1a2c, gog = 0x00ccf3c8 }
 # " \t-\r]"); the powers of ten, positive and negative (29 _LDBL12s each),
 # the IEEE formats' descriptors {largest exponent, smallest, precision,
 # exponent bits, total bits, bias}, the names of the infinities and NaNs
-# and %e's exponent; and the locale's read lock: whether setlocale is
-# running, and the readers' count.
+# and %e's exponent.
 _cfltcvt_tab = { steam = 0x00756f38, gog = 0x0073ab98, size = 0x18 }
 __decimal_point = { steam = 0x00756f10, gog = 0x0073ab60 }
 __mb_cur_max = { steam = 0x00756f0c, gog = 0x0073ab5c }
@@ -471,8 +394,6 @@ str_inf = { steam = 0x0069093c, gog = 0x006733d0, size = 6 }
 str_ind = { steam = 0x00690944, gog = 0x006733d8, size = 6 }
 str_snan = { steam = 0x0069094c, gog = 0x006733e0, size = 7 }
 str_e000 = { steam = 0x00690428, gog = 0x00672ea8, size = 6 }
-__setlc_active = { steam = 0x00cf3124, gog = 0x00cd0ac4 }
-__unguarded_readlc_active = { steam = 0x00cf3128, gog = 0x00cd0ac8 }
 
 # PKWARE's Data Compression Library's tables (civ3/dcl/dcl.cpp,
 # docs/re/dcl.md): the CRC-32 table, and implode's and explode's copies of
@@ -562,47 +483,9 @@ surface_markup = { steam = 0x0074ce2c, gog = 0x0072fe68 }
 default_font = { steam = 0x00ce6254, gog = 0x00cc3f20 }
 str_pcx = { steam = 0x0069d5a4, gog = 0x00680594, size = 5 }
 
-# The C runtime's end (civ3/crt/onexit.cpp, exit.cpp, message.cpp and
-# signal.cpp): the atexit table, a block in the heap, and its end; whether
-# exit has reached ExitProcess (_C_Exit_Done), has started
-# (_C_Termination_Done) and is to return to its caller (_exitflag, a
-# byte); the tables of pre-terminators and terminators that exit runs, with
-# their ends; where runtime errors go (__error_mode: 0 by the kind of
-# program, 1 stderr, 2 a message box), the debugger's hook before a banner
-# (_adbgmsg), and what _amsg_exit ends the process with (_aexit_rtn,
-# _exit); the runtime errors' numbers and texts (_NMSG_TEXT, 18 entries of
-# {number, text}) and the strings of the message box; user32's functions as
-# __crtMessageBoxA finds them; and the actions of the signals that are not
-# exceptions: SIGINT, SIGBREAK, SIGABRT and SIGTERM.
+# The atexit table (civ3/crt/onexit.cpp), a block in the heap, and its end.
 __onexitbegin = { steam = 0x00cf3158, gog = 0x00cd0b00 }
 __onexitend = { steam = 0x00cf3154, gog = 0x00cd0afc }
-_C_Exit_Done = { steam = 0x00cf1a48, gog = 0x00ccf3e4 }
-_C_Termination_Done = { steam = 0x00cf1a44, gog = 0x00ccf3e0 }
-_exitflag = { steam = 0x00cf1a40, gog = 0x00ccf3dc }
-__xp_a = { steam = 0x0069d3f4, gog = 0x006803e4, size = 8 }
-__xp_z = { steam = 0x0069d3fc, gog = 0x006803ec }
-__xt_a = { steam = 0x0069d400, gog = 0x006803f0, size = 8 }
-__xt_z = { steam = 0x0069d408, gog = 0x006803f8 }
-__error_mode = { steam = 0x00cf1a54, gog = 0x00ccf3f0 }
-_adbgmsg = { steam = 0x00cf1c28, gog = 0x00ccf5d0 }
-_aexit_rtn = { steam = 0x00756cb0, gog = 0x0073a940 }
-rterrs = { steam = 0x007576e8, gog = 0x0073d388, size = 0x90 }
-str_program_name_unknown = { steam = 0x00690848, gog = 0x00673308, size = 23 }
-str_ellipsis = { steam = 0x006a1edc, gog = 0x00684eec, size = 4 }
-str_runtime_error = { steam = 0x0069082c, gog = 0x006732ec, size = 26 }
-str_two_newlines = { steam = 0x00690828, gog = 0x00739b00, size = 3 }
-str_runtime_library = { steam = 0x00690800, gog = 0x006732c4, size = 37 }
-str_user32 = { steam = 0x00690928, gog = 0x006733bc, size = 11 }
-str_MessageBoxA = { steam = 0x0069091c, gog = 0x006733b0, size = 12 }
-str_GetActiveWindow = { steam = 0x0069090c, gog = 0x006733a0, size = 16 }
-str_GetLastActivePopup = { steam = 0x006908f8, gog = 0x0067338c, size = 19 }
-pfnMessageBoxA = { steam = 0x00cf1d80, gog = 0x00ccf728 }
-pfnGetActiveWindow = { steam = 0x00cf1d84, gog = 0x00ccf72c }
-pfnGetLastActivePopup = { steam = 0x00cf1d88, gog = 0x00ccf730 }
-ctrlc_action = { steam = 0x00cf1d8c, gog = 0x00ccf734 }
-ctrlbreak_action = { steam = 0x00cf1d90, gog = 0x00ccf738 }
-abort_action = { steam = 0x00cf1d94, gog = 0x00ccf73c }
-term_action = { steam = 0x00cf1d98, gog = 0x00ccf740 }
 
 # The serialisation base class, DataIO (civ3/engine/dataio.cpp,
 # docs/re/saves.md, "Records"): its vtable, the FOURCC its constructor
@@ -646,27 +529,19 @@ calloc_scopetable = { gog = 0x00673330, size = 0x18 }
 [imports]
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
             "GetEnvironmentStrings", "GetEnvironmentStringsW", "GetLastError", "GetModuleFileNameA",
-            "GetModuleHandleA", "GetProcAddress", "InitializeCriticalSection", "LeaveCriticalSection", "SetLastError",
-            "TlsAlloc", "TlsGetValue", "TlsSetValue", "WideCharToMultiByte", "GetSystemTimeAsFileTime",
-            "GetStartupInfoA", "GetFileType", "GetStdHandle", "SetHandleCount", "UnhandledExceptionFilter",
-            "GetVersion", "GetCommandLineA", "RaiseException", "SetStdHandle", "CloseHandle", "CreateFileA",
-            "ReadFile", "WriteFile", "SetFilePointer", "SetEndOfFile", "DeleteFileA",
-            "GetFileAttributesA",
-            "FlushFileBuffers", "SetFileAttributesA", "CreateDirectoryA", "MoveFileA", "FindFirstFileA",
-            "FindNextFileA", "FindClose", "FileTimeToLocalFileTime", "FileTimeToSystemTime",
-            "GetTimeZoneInformation", "GetFileSize", "ExitProcess", "TerminateProcess", "GetCurrentProcess",
-            "LoadLibraryA", "DeleteCriticalSection", "GetACP", "GetOEMCP",
-            "GetCPInfo", "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "CompareStringA",
-            "CompareStringW", "MultiByteToWideChar", "SetEnvironmentVariableA", "OutputDebugStringA",
-            "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize", "VirtualAlloc",
-            "VirtualFree", "InterlockedIncrement", "InterlockedDecrement",
-            "CreateFileMappingA", "MapViewOfFile", "UnmapViewOfFile"]
+            "GetModuleHandleA", "GetProcAddress", "InitializeCriticalSection", "LeaveCriticalSection",
+            "SetLastError", "TlsAlloc", "TlsGetValue", "TlsSetValue", "WideCharToMultiByte",
+            "GetSystemTimeAsFileTime", "GetStartupInfoA", "GetFileType", "GetStdHandle", "SetHandleCount",
+            "GetVersion", "GetCommandLineA", "SetStdHandle", "CloseHandle", "CreateFileA", "ReadFile",
+            "WriteFile", "SetFilePointer", "DeleteFileA", "GetFileAttributesA", "SetFileAttributesA",
+            "CreateDirectoryA", "FindFirstFileA", "FindClose", "GetFileSize", "GetACP", "GetOEMCP", "GetCPInfo",
+            "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",
+            "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
+            "VirtualAlloc", "VirtualFree", "CreateFileMappingA", "MapViewOfFile", "UnmapViewOfFile"]
 user32 = ["MessageBoxA"]
 winmm = ["mmioStringToFOURCCA"]
 
 # Only GOG's exe imports these, for its time().
-[imports.gog]
-kernel32 = ["GetLocalTime", "GetSystemTime"]
 
 # The statically linked C runtime (MSVC 6).
 
@@ -796,17 +671,7 @@ level = "readable"
 [_allshl]
 steam = 0x0066a790
 gog = 0x0064c0c0
-args = ["edx:eax=int64", "ecx=shift64"]
-returns = "edx:eax"
-keeps.registers = ["edx"]
-level = "readable"
-
-[_aullshr]
-steam = 0x0066a770
-gog = 0x0064c0a0
-args = ["edx:eax=int64", "ecx=shift64"]
-returns = "edx:eax"
-level = "readable"
+recompiled = true
 
 [srand]
 steam = 0x00668a0a
@@ -828,23 +693,9 @@ args = ["char"]
 globals = { __lc_handle = "image" }
 level = "readable"
 
-[_toupper_lk]
-steam = 0x00668e12
-gog = 0x0064a5f2
-args = ["char"]
-globals = { __lc_handle = "image" }
-level = "readable"
-
 [tolower]
 steam = 0x00668ede
 gog = 0x0064a6be
-args = ["char"]
-globals = { __lc_handle = "image" }
-level = "readable"
-
-[_tolower_lk]
-steam = 0x00668f4d
-gog = 0x0064a72d
 args = ["char"]
 globals = { __lc_handle = "image" }
 level = "readable"
@@ -856,32 +707,10 @@ args = ["char"]
 globals = { _pctype = "image:-2:0x202" }
 level = "readable"
 
-[isxdigit]
-steam = 0x0066a0fc
-gog = 0x0064ba2c
-args = ["char"]
-globals = { _pctype = "image:-2:0x202" }
-level = "readable"
-
 [isspace]
 steam = 0x0066a129
 gog = 0x0064ba59
 args = ["char"]
-globals = { _pctype = "image:-2:0x202" }
-level = "readable"
-
-[isprint]
-steam = 0x0066a151
-gog = 0x0064ba81
-args = ["char"]
-globals = { _pctype = "image:-2:0x202" }
-level = "readable"
-
-# Ints outside -1 to 255 are characters whose type it asks Windows for.
-[_isctype]
-steam = 0x0066be25
-gog = 0x0064cc3e
-args = ["char", "int32"]
 globals = { _pctype = "image:-2:0x202" }
 level = "readable"
 
@@ -909,47 +738,7 @@ globals = { __lc_handle = "image" }
 keeps.steam = { frame = [[-13, 1], [-6, 2], [-3, 3]] }
 level = "readable"
 
-[strcspn]
-steam = 0x0066ba80
-gog = 0x0064cc00
-args = ["string", "string"]
-level = "readable"
-
-[wcslen]
-steam = 0x00669fcd
-gog = 0x0064b8f4
-args = ["wide-string"]
-level = "readable"
-
-[strtok]
-steam = 0x0066bfa1
-gog = 0x0064d1f5
-args = ["string-or-null", "string"]
-thread = { 0x18 = "string" }
-level = "readable"
-
 # Conversions.
-
-[strtoxl]
-steam = 0x0066adbb
-gog = 0x0064c702
-args = ["number", "pointer-or-null", "base", "enum:16"]
-globals = { _pctype = "image:-2:0x202", __lc_handle = "image" }
-keeps.steam = { frame = [[-32, 4]] }
-level = "readable"
-
-[strtoul]
-steam = 0x0066afc0
-gog = 0x0064c907
-args = ["number", "pointer-or-null", "base"]
-globals = { _pctype = "image:-2:0x202", __lc_handle = "image" }
-level = "readable"
-
-[_ultoa]
-steam = 0x0066b060
-gog = 0x0064c9a7
-args = ["int32", "buffer:33", "radix"]
-level = "readable"
 
 [_itoa]
 steam = 0x0066afd7
@@ -978,14 +767,6 @@ keeps.gog = { frame = [[-3, 3]] }
 level = "readable"
 
 # Steam's only: GOG's compiler inlined abs, and GOG has no _atoi64.
-
-[_atoi64]
-steam = 0x006699ce
-args = ["number"]
-returns = "edx:eax"
-globals = { _pctype = "image:-2:0x202" }
-keeps.registers = ["edx"]
-level = "readable"
 
 [abs]
 steam = 0x0066b1fa
@@ -1050,65 +831,10 @@ args = ["eax=stack-size"]
 keeps.registers = ["ecx"]
 level = "readable"
 
-[_purecall]
-steam = 0x00668c07
-gog = 0x0064a3e7
-level = "readable"
-
 # The C++ runtime's throw and the members of exception and type_info
 # (civ3/crt/eh.cpp). Strings are any bytes; an exception owns its message,
 # borrows it or has none, and new can fail. The type_info destructor's lock
 # exists, as it does after startup.
-
-[_CxxThrowException]
-steam = 0x00669227
-gog = 0x0064aa07
-args = ["pointer", "pointer"]
-level = "readable"
-
-[exception_construct]
-steam = 0x00669138
-gog = 0x0064a918
-args = ["ecx=pointer", "string-ref"]
-level = "readable"
-
-[exception_copy]
-steam = 0x00669175
-gog = 0x0064a955
-args = ["ecx=pointer", "cxx-exception"]
-level = "readable"
-
-[exception_destruct]
-steam = 0x006691bf
-gog = 0x0064a99f
-args = ["ecx=cxx-exception"]
-level = "readable"
-
-[exception_delete]
-steam = 0x0066911c
-gog = 0x0064a8fc
-args = ["ecx=cxx-exception", "enum:2"]
-level = "readable"
-
-[exception_what]
-steam = 0x006691d5
-gog = 0x0064a9b5
-args = ["ecx=cxx-exception"]
-level = "readable"
-
-[type_info_destruct]
-steam = 0x006691e2
-gog = 0x0064a9c2
-args = ["ecx=type-info"]
-globals = { _locktable = "table:0x30:pointer" }
-level = "readable"
-
-[type_info_delete]
-steam = 0x0066920b
-gog = 0x0064a9eb
-args = ["ecx=type-info", "enum:2"]
-globals = { _locktable = "table:0x30:pointer" }
-level = "readable"
 
 # Per-thread data and locks.
 
@@ -1164,19 +890,9 @@ steam = 0x006687c6
 gog = 0x00649e6e
 level = "readable"
 
-[_fpmtnop]
-steam = 0x006687dd
-gog = 0x00649e85
-level = "readable"
-
 [_setdefaultprecision]
 steam = 0x0066ca21
 gog = 0x0064ddb1
-level = "readable"
-
-[_ms_p5_test_fdiv]
-steam = 0x0066ca33
-gog = 0x0064ddc3
 level = "readable"
 
 [_ms_p5_mp_test_fdiv]
@@ -1223,162 +939,6 @@ level = "readable"
 # The math functions and their error handling (docs/re/crt.md, "Math
 # functions"). Steam's sin is its only one, as GOG's compiler emits fsin
 # inline; its helpers that return in the flags or from sin are part of it.
-
-[floor]
-steam = 0x0066a5d8
-gog = 0x0064bf08
-args = ["double", "cw=control"]
-returns = "st0"
-globals = { _matherr_flag = "enum:1" }
-precision = [24, 53, 64]
-level = "readable"
-
-[ceil]
-steam = 0x0066babe
-gog = 0x0064cd90
-args = ["double", "cw=control"]
-returns = "st0"
-globals = { _matherr_flag = "enum:1" }
-precision = [24, 53, 64]
-level = "readable"
-
-[sin]
-steam = 0x0066b2e4
-args = ["double", "cw=control"]
-returns = "st0"
-globals = { _matherr_flag = "enum:1", _fastflag = "enum:1" }
-precision = [24, 53, 64]
-level = "readable"
-
-[_frnd]
-steam = 0x0067092a
-gog = 0x00652b2c
-args = ["double", "cw=rounding"]
-returns = "st0"
-precision = [24, 53, 64]
-level = "readable"
-
-[_ctrlfp]
-steam = 0x00670a9d
-gog = 0x00652c9f
-args = ["control", "control"]
-level = "readable"
-
-[_statfp]
-steam = 0x00670a80
-gog = 0x00652c82
-level = "readable"
-
-[_clrfp]
-steam = 0x00670a8e
-gog = 0x00652c90
-level = "readable"
-
-# Under rounding to nearest only: the model keeps x87 values as doubles, so
-# its overflowing store gives infinity whatever the rounding, where the x87
-# gives the largest double rounding down or towards zero.
-[_set_statfp]
-steam = 0x00670ac0
-gog = 0x00652cc2
-args = ["enum:0x40"]
-level = "readable"
-
-[_sptype]
-steam = 0x00670965
-gog = 0x00652b67
-args = ["double-bits"]
-level = "readable"
-
-[_decomp]
-steam = 0x006709bf
-gog = 0x00652bc1
-args = ["double", "buffer:4"]
-returns = "st0"
-level = "readable"
-
-[_set_exp]
-steam = 0x0067093c
-gog = 0x00652b3e
-args = ["double", "int32"]
-returns = "st0"
-level = "readable"
-
-[_handle_qnan1]
-steam = 0x00670272
-gog = 0x00652474
-args = ["enum:0x25", "double", "control"]
-returns = "st0"
-globals = { _matherr_flag = "enum:1" }
-level = "readable"
-
-[_except1]
-steam = 0x006702c6
-gog = 0x006524c8
-args = ["enum:0x40", "enum:0x25", "double", "double", "control"]
-returns = "st0"
-globals = { _matherr_flag = "enum:1" }
-level = "readable"
-
-[_raise_exc]
-steam = 0x0067035e
-gog = 0x00652560
-args = ["buffer:0x58", "pointer", "enum:0x40", "enum:0x25", "pointer", "pointer"]
-level = "readable"
-
-[_handle_exc]
-steam = 0x00670611
-gog = 0x00652813
-args = ["enum:0x40", "pointer", "control"]
-level = "readable"
-
-[_umatherr]
-steam = 0x00670828
-gog = 0x00652a2a
-args = ["enum:8", "enum:0x25", "double", "double", "double", "control"]
-returns = "st0"
-level = "readable"
-
-[_set_errno]
-steam = 0x006708b0
-gog = 0x00652ab2
-args = ["enum:5"]
-level = "readable"
-
-[_get_fname]
-steam = 0x006708d8
-gog = 0x00652ada
-args = ["enum:0x25"]
-level = "readable"
-
-[_errcode]
-steam = 0x006708fd
-gog = 0x00652aff
-args = ["enum:0x40"]
-level = "readable"
-
-[_matherr]
-steam = 0x006732af
-gog = 0x006551ff
-args = ["pointer"]
-level = "readable"
-
-[_convertTOStoQNaN]
-steam = 0x0067174c
-args = ["eax=int32", "st0=double"]
-level = "readable"
-
-[_startOneArgErrorHandling]
-steam = 0x006716d7
-args = ["eax=enum:9", "ecx=pointer", "edx=enum:0x25", "control", "int32", "double", "st0=double"]
-returns = "st0"
-globals = { _matherr_flag = "enum:1" }
-level = "readable"
-
-[_87except]
-steam = 0x00673771
-args = ["enum:0x25", "exception", "pointer"]
-globals = { _matherr_flag = "enum:1" }
-level = "readable"
 
 # The command line and the environment.
 
@@ -1436,24 +996,6 @@ level = "readable"
 [_ioinit]
 steam = 0x0066f44c
 gog = 0x00651310
-level = "readable"
-
-[xcptlookup]
-steam = 0x00670e93
-gog = 0x00653093
-args = ["xcpt-code", "xcpt-table"]
-globals = { _XcptActTabCount = "enum:11" }
-level = "readable"
-
-# The action table keeps the runtime's 10 entries (xcptlookup's tests vary
-# the count), so that more states find an entry; _Num_FPE comes first, so
-# that the edge states reset some floating-point actions.
-[_XcptFilter]
-steam = 0x00670d55
-gog = 0x00652f55
-args = ["xcpt-code", "int32"]
-globals = { _Num_FPE = "enum:11", _First_FPE_Indx = "enum:11", _XcptActTab = "xcpt-actions" }
-thread = { 0x50 = "xcpt-table" }
 level = "readable"
 
 [WinMainCRTStartup]
@@ -1526,8 +1068,7 @@ level = "readable"
 [_isatty]
 steam = 0x006727d3
 gog = 0x00654725
-args = ["fh"]
-level = "readable"
+recompiled = true
 
 [_lock_file]
 steam = 0x0066f2d0
@@ -1552,8 +1093,7 @@ level = "readable"
 [_unlock_file2]
 steam = 0x0066f351
 gog = 0x00651215
-args = ["stream-index", "stream"]
-level = "readable"
+recompiled = true
 
 [_getstream]
 steam = 0x0066fa73
@@ -1645,16 +1185,7 @@ level = "faithful"
 [_chsize_lk]
 steam = 0x0067414d
 gog = 0x00655fcd
-args = ["fh-in-table", "file-offset"]
-thread = { 8 = "int32", 0xC = "int32" }
-level = "readable"
-
-[_setmode_lk]
-steam = 0x0067431f
-gog = 0x0065619f
-args = ["fh-in-table", "file-mode"]
-thread = { 8 = "int32" }
-level = "readable"
+recompiled = true
 
 # The stream API: opening, closing, reading, writing and seeking streams,
 # and deleting and testing files. errno and _doserrno (fields 8 and 0xc of
@@ -1797,28 +1328,15 @@ args = ["stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "readable"
 
-# FFLUSHNULL, FLUSHALL and a mode that flushes nothing.
 [flsall]
 steam = 0x0066acc6
 gog = 0x0064c5f6
-args = ["enum:3"]
-globals = { __pioinfo = "stdio-world" }
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+recompiled = true
 
 [_commit]
 steam = 0x00670bd8
 gog = 0x00652dda
-args = ["fh"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
-
-[_filelength]
-steam = 0x00669f43
-gog = 0x0064b829
-args = ["fh"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+recompiled = true
 
 [_chmod]
 steam = 0x0066a6a7
@@ -1834,111 +1352,9 @@ args = ["path"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "readable"
 
-[rename]
-steam = 0x0066b07b
-gog = 0x0064c9c2
-args = ["path", "path"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
-
-# A _finddata_t is 0x118 bytes.
-[_findfirst]
-steam = 0x0066a7af
-gog = 0x0064c0df
-args = ["find-spec", "buffer:0x118"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
-
-[_findnext]
-steam = 0x0066a87c
-gog = 0x0064c1ac
-args = ["find-handle", "buffer:0x118"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
-
-[_findclose]
-steam = 0x0066a944
-gog = 0x0064c274
-args = ["find-handle"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
-
 # The time functions: a file's time as a time_t, the time zone and the
 # daylight-saving test, and GOG's clock, time and _strlwr, which only its
 # GameSpy code calls.
-
-[__timet_from_ft]
-steam = 0x0066a964
-gog = 0x0064c294
-args = ["filetime"]
-globals = { tz_first_time = "enum:2", _timezone = "time-offset", _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition", _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", __lc_codepage = "int32" }
-level = "readable"
-
-[__loctotime_t]
-steam = 0x00670b16
-gog = 0x00652d18
-args = ["time-year", "time-month", "time-day", "enum:24", "enum:60", "enum:60", "dst-flag"]
-globals = { tz_first_time = "enum:2", _timezone = "time-offset", _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition", _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", __lc_codepage = "int32" }
-keeps.steam = { frame = [[-49, 1]] }
-level = "readable"
-
-[__tzset]
-steam = 0x00671a82
-gog = 0x0065396f
-globals = { tz_first_time = "enum:2", _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", _dstbias = "time-offset", __lc_codepage = "int32" }
-level = "readable"
-
-[_tzset_lk]
-steam = 0x00671ab0
-gog = 0x0065399d
-globals = { _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", _dstbias = "time-offset", __lc_codepage = "int32" }
-level = "readable"
-
-[_isindst]
-steam = 0x00671d37
-gog = 0x00653c24
-args = ["tm"]
-globals = { _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition" }
-level = "readable"
-
-[_isindst_lk]
-steam = 0x00671d58
-gog = 0x00653c45
-args = ["tm"]
-globals = { _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition" }
-level = "readable"
-
-[cvtdate]
-steam = 0x00671f04
-gog = 0x00653df1
-args = ["enum:2", "enum:2", "tm-year", "time-month", "enum:6", "enum:7", "time-day", "enum:24", "enum:60",
-        "enum:60", "int32"]
-globals = { _dstbias = "time-offset" }
-level = "readable"
-
-[_getenv_lk]
-steam = 0x00673841
-gog = 0x006556c1
-args = ["string-or-null"]
-globals = { _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null" }
-level = "readable"
-
-[clock]
-gog = 0x0064ce5f
-globals = { _start_time = "filetime-value" }
-level = "readable"
-
-[time]
-gog = 0x0064ced7
-args = ["pointer-or-null"]
-globals = { tz_first_time = "enum:2", _timezone = "time-offset", _daylight = "enum:2", _dstbias = "time-offset", tzapiused = "enum:2", tzinfo = "tzinfo", dststart = "transition", dstend = "transition", _environ = "environ", __env_initialized = "enum:2", _wenviron = "pointer-or-null", lastTZ = "last-tz", _tzname = "tzname", __lc_codepage = "int32", gmt_cache = "systemtime", dstflag_cache = "dst-flag" }
-level = "readable"
-
-[_strlwr]
-gog = 0x0064d0c1
-args = ["string"]
-globals = { __lc_handle = "image" }
-level = "readable"
 
 # The end: the atexit table, exit and what it runs (civ3/crt/onexit.cpp and
 # exit.cpp), the runtime errors (exit.cpp and message.cpp) and the signals
@@ -1985,106 +1401,21 @@ args = ["int32"]
 globals = { __onexitend = "onexit", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 level = "readable"
 
-# doexit(code, quick, retcaller).
-[doexit]
-steam = 0x00668939
-gog = 0x0064a130
-args = ["int32", "enum:2", "enum:2"]
-globals = { _C_Exit_Done = "enum:2", __onexitend = "onexit", __xp_a = "table:2:callback-or-null:cdecl0", __xt_a = "table:2:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-level = "readable"
-
 [exit]
 steam = 0x00668917
 gog = 0x0064a10e
-args = ["int32"]
-globals = { _C_Exit_Done = "enum:2", __onexitend = "onexit", __xp_a = "table:2:callback-or-null:cdecl0", __xt_a = "table:2:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 noreturn = true
-level = "readable"
+recompiled = true
 
-[_exit]
-steam = 0x00668928
-gog = 0x0064a11f
-args = ["int32"]
-globals = { _C_Exit_Done = "enum:2", __onexitend = "onexit", __xp_a = "table:2:callback-or-null:cdecl0", __xt_a = "table:2:callback-or-null:cdecl0", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-noreturn = true
-level = "readable"
-
-# _exitflag is a byte; the dword the tester sets covers the padding after
-# it. With it set, __endstdio runs _fcloseall, which it jumps to: that is its
-# code (civ3/crt/onexit.cpp).
-[__endstdio]
-steam = 0x0066f2bc
-gog = 0x00651180
-globals = { _exitflag = "enum:2", __pioinfo = "stdio-world" }
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
-
-[_flushall]
-steam = 0x0066acbd
-gog = 0x0064c5ed
-globals = { __pioinfo = "stdio-world" }
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
-
-# The runtime errors' numbers: every byte, among them the texts' numbers,
-# _RT_CRNL (0xfc) and _RT_BANNER (0xff).
 [_amsg_exit]
 steam = 0x0066b1b1
 gog = 0x0064caf8
-args = ["enum:0x100"]
-globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", _adbgmsg = "callback-or-null:cdecl0", _aexit_rtn = "callback:cdecl1" }
-level = "readable"
+recompiled = true
 
 [fast_error_exit]
 steam = 0x0066b1d6
 gog = 0x0064cb1d
-args = ["enum:0x100"]
-globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", _adbgmsg = "callback-or-null:cdecl0" }
-level = "readable"
-
-[_FF_MSGBANNER]
-steam = 0x0067135d
-gog = 0x0065355d
-globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", _adbgmsg = "callback-or-null:cdecl0" }
-level = "readable"
-
-[_NMSG_WRITE]
-steam = 0x00671396
-gog = 0x00653596
-args = ["enum:0x100"]
-globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1" }
-level = "readable"
-
-[__crtMessageBoxA]
-steam = 0x006736e8
-gog = 0x00655638
-args = ["string", "string", "int32"]
-globals = { pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image" }
-level = "readable"
-
-[siglookup]
-steam = 0x00673a40
-gog = 0x006558c0
-args = ["signal", "xcpt-table"]
-globals = { _XcptActTabCount = "enum:11" }
-level = "readable"
-
-# The action table keeps the runtime's 10 entries (siglookup's tests vary the
-# count), so that more states find an entry.
-[raise]
-steam = 0x006738be
-gog = 0x0065573e
-args = ["signal"]
-globals = { ctrlc_action = "signal-action", ctrlbreak_action = "signal-action", abort_action = "signal-action", term_action = "signal-action", _Num_FPE = "enum:11", _First_FPE_Indx = "enum:11", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-thread = { 0x50 = "xcpt-table", 0x54 = "int32", 0x58 = "int32" }
-level = "readable"
-
-[abort]
-steam = 0x00672094
-gog = 0x00653f81
-globals = { __error_mode = "enum:3", __app_type = "enum:3", rterrs = "image:strings", str_program_name_unknown = "image", str_ellipsis = "image", str_runtime_error = "image", str_two_newlines = "image", str_runtime_library = "image", str_user32 = "image", str_MessageBoxA = "image", str_GetActiveWindow = "image", str_GetLastActivePopup = "image", pfnMessageBoxA = "callback-or-null:stdcall4", pfnGetActiveWindow = "callback-or-null:stdcall0", pfnGetLastActivePopup = "callback-or-null:stdcall1", ctrlc_action = "signal-action", ctrlbreak_action = "signal-action", abort_action = "signal-action", term_action = "signal-action", _Num_FPE = "enum:11", _First_FPE_Indx = "enum:11", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-thread = { 0x50 = "xcpt-table", 0x54 = "int32", 0x58 = "int32" }
-level = "readable"
+recompiled = true
 
 # The code page tables, set up at startup for the ANSI code page that
 # Windows reports (civ3/crt/mbctype.cpp), and the wrappers of Windows'
@@ -2113,13 +1444,12 @@ level = "readable"
 [CPtoLCID]
 steam = 0x006734eb
 gog = 0x0065543b
-args = ["code-page"]
-level = "readable"
+recompiled = true
 
 [setSBCS]
 steam = 0x0067351e
 gog = 0x0065546e
-level = "readable"
+recompiled = true
 
 [setSBUpLow]
 steam = 0x00673547
@@ -2155,65 +1485,10 @@ args = ["int32", "string", "cch", "buffer:0x800", "code-page", "int32", "enum:2"
 globals = { stringtype_use = "enum:3", __lc_codepage = "code-page", __lc_handle = "image" }
 level = "readable"
 
-[__crtCompareStringA]
-steam = 0x00674380
-gog = 0x00656200
-args = ["int32", "int32", "string", "cch", "similar-string", "cch", "code-page"]
-globals = { comparestring_use = "enum:3", __lc_codepage = "code-page" }
-level = "readable"
-
 [strncnt]
 steam = 0x006745fd
 gog = 0x00650324
 args = ["string", "cch"]
-level = "readable"
-
-[_mbsnbicoll]
-steam = 0x00674272
-gog = 0x006560f2
-args = ["string", "similar-string", "count"]
-globals = { __mbcodepage = "code-page", __mblcid = "int32", comparestring_use = "enum:3", __lc_codepage = "code-page" }
-level = "readable"
-
-[_mbschr]
-steam = 0x0067486e
-gog = 0x006566c3
-args = ["string", "mbchar"]
-globals = { __ismbcodepage = "enum:2", _mbctype = "table:0x41:int32", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
-level = "readable"
-
-# The environment setters, which nothing in the game reaches
-# (civ3/crt/environ.cpp).
-[__wtomb_environ]
-steam = 0x006742b1
-gog = 0x00656131
-globals = { _environ = "environ", __initenv = "initenv", _wenviron = "wenviron", __ismbcodepage = "enum:2", _mbctype = "table:0x41:int32", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer", __mbcodepage = "code-page", __mblcid = "int32", comparestring_use = "enum:3", __lc_codepage = "code-page" }
-level = "readable"
-
-[__crtsetenv]
-steam = 0x00674628
-gog = 0x0065647d
-args = ["env-option", "enum:2"]
-globals = { _environ = "environ", __initenv = "initenv", _wenviron = "wenviron", __ismbcodepage = "enum:2", _mbctype = "table:0x41:int32", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer", __mbcodepage = "code-page", __mblcid = "int32", comparestring_use = "enum:3", __lc_codepage = "code-page" }
-level = "faithful"
-
-[findenv]
-steam = 0x006747af
-gog = 0x00656604
-args = ["env-option", "enum:8"]
-globals = { _environ = "environ", __mbcodepage = "code-page", __mblcid = "int32", comparestring_use = "enum:3", __lc_codepage = "code-page" }
-level = "readable"
-
-[copy_environ]
-steam = 0x00674807
-gog = 0x0065665c
-args = ["environ"]
-level = "readable"
-
-[_strdup]
-steam = 0x00674905
-gog = 0x0065675a
-args = ["string-or-null"]
 level = "readable"
 
 # Game code.
@@ -3720,19 +2995,6 @@ args = ["char", "stream"]
 globals = { _cflush = "int32", __badioinfo = "image" }
 level = "readable"
 
-[_stbuf]
-steam = 0x0066fbc0
-gog = 0x00651dc2
-args = ["stream"]
-globals = { _cflush = "int32", _stdbuf = "table:2:pointer-or-null" }
-level = "readable"
-
-[_ftbuf]
-steam = 0x0066fc4d
-gog = 0x00651e4f
-args = ["int32", "stream"]
-level = "readable"
-
 [_ungetc_lk]
 steam = 0x00672ef1
 gog = 0x00654e41
@@ -3762,36 +3024,6 @@ steam = 0x00668d51
 gog = 0x0064a531
 args = ["buffer:0x400", "printf-format", "printf-varargs"]
 globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-level = "readable"
-
-[vsprintf]
-steam = 0x0066ad6a
-gog = 0x0064c69a
-args = ["buffer:0x400", "printf-format", "printf-va-list"]
-globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-level = "readable"
-
-[_vsnprintf]
-steam = 0x0066a712
-gog = 0x0064c042
-args = ["buffer:0x400", "printf-count", "printf-format", "printf-va-list"]
-globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-level = "readable"
-
-[fprintf]
-steam = 0x006698fc
-gog = 0x0064b0dc
-args = ["stream", "printf-format", "printf-varargs"]
-globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image", _cflush = "int32", __badioinfo = "image" }
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
-
-[printf]
-steam = 0x00669cb3
-gog = 0x0064b8b3
-args = ["printf-format", "printf-varargs"]
-globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image", _cflush = "int32", __badioinfo = "image", __pioinfo = "stdio-world" }
-thread = { 8 = "int32", 0xc = "int32" }
 level = "readable"
 
 [_output]
@@ -3840,15 +3072,12 @@ level = "readable"
 [get_int64_arg]
 steam = 0x0066e43e
 gog = 0x006500e2
-args = ["va-pointer"]
-keeps.registers = ["edx"]
-level = "readable"
+recompiled = true
 
 [get_short_arg]
 steam = 0x0066e44e
 gog = 0x006500f2
-args = ["va-pointer"]
-level = "readable"
+recompiled = true
 
 [_cfltcvt_init]
 steam = 0x006687de
@@ -3857,84 +3086,10 @@ args = []
 globals = { _cfltcvt_tab = "table:6:int32" }
 level = "readable"
 
-[_fptrap]
-steam = 0x00672786
-gog = 0x006546d8
-args = []
-level = "readable"
-
 [_cfltcvt]
 steam = 0x0066ce4a
 gog = 0x0064e1da
-args = ["double-pointer", "buffer:0x200", "cvt-format", "cvt-precision", "enum:2"]
-globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-level = "readable"
-
-[_cftoe]
-steam = 0x0066cb98
-gog = 0x0064df28
-args = ["double-pointer", "buffer:0x200", "cvt-precision", "enum:2"]
-globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-level = "readable"
-
-[_cftof]
-steam = 0x0066ccbb
-gog = 0x0064e04b
-args = ["double-pointer", "buffer:0x200", "cvt-precision"]
-globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-level = "readable"
-
-[_cftog]
-steam = 0x0066cdb7
-gog = 0x0064e147
-args = ["double-pointer", "buffer:0x200", "cvt-precision", "enum:2"]
-globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
-level = "readable"
-
-[_cftoe2]
-steam = 0x0066cbf9
-gog = 0x0064df89
-args = ["cvt-digits", "cvt-precision", "enum:2", "strflt", "enum:2"]
-globals = { str_e000 = "image" }
-level = "readable"
-
-[_cftof2]
-steam = 0x0066cd10
-gog = 0x0064e0a0
-args = ["cvt-digits", "cvt-precision", "strflt", "enum:2"]
-level = "readable"
-
-[_fptostr]
-steam = 0x006725fd
-gog = 0x006544ea
-args = ["buffer:0x200", "cvt-precision", "strflt"]
-level = "readable"
-
-[_shift]
-steam = 0x0066ce9b
-gog = 0x0064e22b
-args = ["cvt-digits", "cvt-precision"]
-level = "readable"
-
-[_fltout2]
-steam = 0x00672674
-gog = 0x00654561
-args = ["double", "buffer:0x10", "buffer:0x18"]
-globals = { str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", _pow10pos = "image", _pow10neg = "image" }
-level = "readable"
-
-[__dtold]
-steam = 0x006726d0
-gog = 0x006545bd
-args = ["buffer:0xc", "double-pointer"]
-level = "readable"
-
-[I10_OUTPUT]
-steam = 0x00673c1e
-gog = 0x00655a9e
-args = ["ldouble", "digits-wanted", "enum:2", "buffer:0x20"]
-globals = { str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", _pow10pos = "image", _pow10neg = "image" }
-level = "readable"
+recompiled = true
 
 [___ld12mul]
 steam = 0x00673eb1
@@ -3977,20 +3132,17 @@ level = "readable"
 [___shr_12]
 steam = 0x00673b2a
 gog = 0x006559aa
-args = ["man12"]
-level = "readable"
+recompiled = true
 
 [_ZeroTail]
 steam = 0x00672211
 gog = 0x006540fe
-args = ["man12", "mantissa-bit"]
-level = "readable"
+recompiled = true
 
 [_IncMan]
 steam = 0x0067225a
 gog = 0x00654147
-args = ["man12", "mantissa-bit"]
-level = "readable"
+recompiled = true
 
 [_RoundMan]
 steam = 0x006722b0
@@ -4007,14 +3159,12 @@ level = "readable"
 [_FillZeroMan]
 steam = 0x00672357
 gog = 0x00654244
-args = ["man12"]
-level = "readable"
+recompiled = true
 
 [_IsZeroMan]
 steam = 0x00672363
 gog = 0x00654250
-args = ["man12"]
-level = "readable"
+recompiled = true
 
 [_ShrMan]
 steam = 0x0067237e
@@ -4035,27 +3185,6 @@ steam = 0x00672577
 gog = 0x00654464
 args = ["ld12", "buffer:8"]
 globals = { _IeeeDbl = "image" }
-level = "readable"
-
-[_ld12tof]
-steam = 0x0067258d
-gog = 0x0065447a
-args = ["ld12", "buffer:4"]
-globals = { _IeeeFlt = "image" }
-level = "readable"
-
-[_atodbl]
-steam = 0x006725a3
-gog = 0x00654490
-args = ["buffer:8", "float-text"]
-globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image" }
-level = "readable"
-
-[_atoflt]
-steam = 0x006725d0
-gog = 0x006544bd
-args = ["buffer:4", "float-text"]
-globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeFlt = "image" }
 level = "readable"
 
 [__strgtold12]
@@ -4083,70 +3212,38 @@ level = "readable"
 [_fassign]
 steam = 0x0066cb5a
 gog = 0x0064deea
-args = ["enum:2", "buffer:8", "float-text"]
-globals = { _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
-level = "readable"
+recompiled = true
 
 [_forcdecpt]
 steam = 0x0066ca9a
 gog = 0x0064de2a
-args = ["cvt-text"]
-globals = { _pctype = "image:-2:0x202" }
-level = "readable"
+recompiled = true
 
 [_cropzeros]
 steam = 0x0066caf4
 gog = 0x0064de84
-args = ["cvt-text"]
-level = "readable"
+recompiled = true
 
 [_positive]
 steam = 0x0066cb42
 gog = 0x0064ded2
-args = ["double-pointer"]
-level = "readable"
+recompiled = true
 
 [wctomb]
 steam = 0x006727fc
 gog = 0x0065474e
-args = ["pointer-or-null", "wide-char"]
-globals = { __setlc_active = "enum:2" }
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
-
-[_wctomb_lk]
-steam = 0x00672855
-gog = 0x006547a7
-args = ["pointer-or-null", "wide-char"]
-thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+recompiled = true
 
 [mbtowc]
 steam = 0x00672dcb
 gog = 0x00654d1b
-args = ["pointer-or-null", "string-or-null", "enum:3"]
-globals = { __setlc_active = "enum:2" }
-level = "readable"
-
-[_mbtowc_lk]
-steam = 0x00672e28
-gog = 0x00654d78
-args = ["pointer-or-null", "string-or-null", "enum:3"]
-level = "readable"
+recompiled = true
 
 [sscanf]
 steam = 0x006695fc
 gog = 0x0064addc
 args = ["scanf-input", "scanf-format", "scanf-varargs"]
 globals = { _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
-level = "readable"
-
-[fscanf]
-steam = 0x0066a5ab
-gog = 0x0064bedb
-args = ["stream", "scanf-format", "scanf-varargs"]
-globals = { _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image", _cflush = "int32", __badioinfo = "image" }
-thread = { 8 = "int32", 0xc = "int32" }
 level = "readable"
 
 [_input]
@@ -4160,9 +3257,7 @@ level = "readable"
 [_hextodec]
 steam = 0x0066f188
 gog = 0x0065104c
-args = ["char"]
-globals = { _pctype = "image:-2:0x202" }
-level = "readable"
+recompiled = true
 
 [_inc]
 steam = 0x0066f1bf
@@ -4371,8 +3466,7 @@ level = "readable"
 [_callnewh]
 steam = 0x0066dada
 gog = 0x0064f6d5
-test = "heap"
-level = "readable"
+recompiled = true
 
 [free]
 steam = 0x00668816

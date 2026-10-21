@@ -1,7 +1,6 @@
 // The C runtime's stream and file-system helpers (MSVC 6, multithreaded):
-// rewinding a stream, reading a line from one and flushing streams,
-// committing and measuring low-level handles, and the file system's
-// attributes, directories, renames and directory searches.
+// rewinding a stream, reading a line from one and flushing streams, and
+// the file system's attributes and directories.
 //
 // The streams' and handles' locks, the buffering, the low-level I/O and
 // errno are the runtime's other functions, called as the original calls
@@ -13,69 +12,38 @@
 
 #include "civ3/override.h"
 
-CIV3_HAND_WRITTEN(strcpy);
-CIV3_HAND_WRITTEN(_errno);
-CIV3_HAND_WRITTEN(__doserrno);
 CIV3_HAND_WRITTEN(_dosmaperr);
-CIV3_HAND_WRITTEN(_lock);
-CIV3_HAND_WRITTEN(_unlock);
 CIV3_HAND_WRITTEN(_lock_file);
 CIV3_HAND_WRITTEN(_unlock_file);
-CIV3_HAND_WRITTEN(_lock_file2);
-CIV3_HAND_WRITTEN(_unlock_file2);
-CIV3_HAND_WRITTEN(_lock_fhandle);
-CIV3_HAND_WRITTEN(_unlock_fhandle);
-CIV3_HAND_WRITTEN(_get_osfhandle);
 CIV3_HAND_WRITTEN(_lseek);
-CIV3_HAND_WRITTEN(_lseek_lk);
 CIV3_HAND_WRITTEN(_flush);
 CIV3_HAND_WRITTEN(_filbuf);
-CIV3_HAND_WRITTEN(__timet_from_ft);
 CIV3_HAND_WRITTEN(_fflush_lk);
-CIV3_HAND_WRITTEN(_commit);
-CIV3_HAND_WRITTEN(flsall);
+CIV3_RECOMPILED(_commit);
+CIV3_RECOMPILED(flsall);
 
 namespace {
 
 constexpr uint32_t eof = 0xFFFFFFFFu, failed = 0xFFFFFFFFu;
-constexpr uint32_t seek_set = 0, seek_cur = 1, seek_end = 2;
 
 // FILE's fields.
 constexpr uint32_t file_ptr = 0, file_cnt = 4, file_flag = 0xc, file_file = 0x10;
 // _flag bits: _IOREAD, _IOWRT, _IOEOF, _IOERR, _IORW and _IOCOMMIT (fopen's
-// "c", which makes a flush commit the file to disk too). A stream is in use
-// while it has any of the first two or _IORW.
+// "c", which makes a flush commit the file to disk too).
 constexpr uint32_t ioread = 0x1, iowrt = 0x2, ioeof = 0x10, ioerr = 0x20, iorw = 0x80, iocommit = 0x4000;
-constexpr uint32_t ioinuse = ioread | iowrt | iorw;
 
 // The ioinfo entries of the low-level handles, 32 to a block of __pioinfo;
-// osfile's FOPEN and FEOFLAG bits.
+// osfile's FEOFLAG bit.
 constexpr uint32_t ioinfo_size = 0x24, ioinfo_osfile = 4;
-constexpr uint8_t fopen_bit = 0x01, feoflag = 0x02;
+constexpr uint8_t feoflag = 0x02;
 
-// errno values: ENOENT, EBADF, ENOMEM, EINVAL.
-constexpr uint32_t enoent = 2, ebadf = 9, enomem = 0xc, einval = 0x16;
+// flsall's mode FFLUSHNULL (fflush(NULL): the streams being written, and
+// whether any failed).
+constexpr uint32_t fflushnull = 0;
 
-// flsall's modes: FFLUSHNULL (fflush(NULL): the streams being written, and
-// whether any failed) and FLUSHALL (_flushall: every stream, and how many
-// were flushed). The lock of the stream table (_IOB_SCAN_LOCK).
-constexpr uint32_t fflushnull = 0, flushall = 1;
-constexpr uint32_t iob_scan_lock = 2;
-
-// _chmod's _S_IWRITE, and the attributes it and the searches look at.
+// _chmod's _S_IWRITE, and the attribute it sets.
 constexpr uint32_t s_iwrite = 0x80;
-constexpr uint32_t file_attribute_readonly = 0x01, file_attribute_normal = 0x80;
-
-// WIN32_FIND_DATAA, which the searches keep on their stack, and the
-// _finddata_t they fill from it.
-constexpr uint32_t find_data_size = 0x140;
-constexpr uint32_t fd_attributes = 0, fd_creation = 4, fd_access = 0xc, fd_write = 0x14, fd_size_low = 0x20,
-                   fd_name = 0x2c;
-constexpr uint32_t fi_attrib = 0, fi_time_create = 4, fi_time_access = 8, fi_time_write = 0xc, fi_size = 0x10,
-                   fi_name = 0x14;
-// The Win32 errors a failed search maps to ENOENT and ENOMEM.
-constexpr uint32_t error_file_not_found = 2, error_path_not_found = 3, error_not_enough_memory = 8,
-                   error_no_more_files = 0x12;
+constexpr uint32_t file_attribute_readonly = 0x01;
 
 // The address of the slot of __pioinfo that holds a handle's block: the
 // original shifts the handle arithmetically, so a negative one indexes below
@@ -86,40 +54,6 @@ uint32_t pioinfo_slot(uint32_t fh) {
 
 uint32_t rd(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 void wr(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
-
-// errno for a failed search, from GetLastError's `error`, with _errno
-// called at `depth`: ENOENT for no match or no such path, ENOMEM, or
-// EINVAL. The original keeps ENOENT in esi (`push 2; pop esi`), which
-// _errno's callees save. Returns -1.
-uint32_t find_error(rc::Cpu& c, uint32_t depth, uint32_t error) {
-	const civ3::Holding esi(c, &rc::Cpu::esi, enoent);
-	uint32_t e = einval;
-	if (error == error_file_not_found || error == error_path_not_found || error == error_no_more_files)
-		e = enoent;
-	else if (error == error_not_enough_memory)
-		e = enomem;
-	wr(c, civ3::call_at(c, depth, civ3__errno), e);
-	return failed;
-}
-
-// Fills the caller's _finddata_t from the WIN32_FIND_DATAA at `data`, with
-// the calls at `depth`, whose arguments the original leaves on the stack
-// to the end: "normal" files have no attributes, the times are converted to
-// time_t (local time) and only the low dword of the size is kept. The
-// callees see the _finddata_t's address in esi, as the original holds it
-// there, and its name's for strcpy.
-void fill_finddata(rc::Cpu& c, uint32_t depth, uint32_t finddata, uint32_t data) {
-	const civ3::Holding esi(c, &rc::Cpu::esi, finddata);
-	const uint32_t attributes = rd(c, data + fd_attributes);
-	wr(c, finddata + fi_attrib, attributes == file_attribute_normal ? 0 : attributes);
-	const uint32_t times[] = {fd_creation, fd_access, fd_write};
-	const uint32_t fields[] = {fi_time_create, fi_time_access, fi_time_write};
-	for (uint32_t i = 0; i < 3; ++i)
-		wr(c, finddata + fields[i], civ3::call_at(c, depth + 4 * i, civ3___timet_from_ft, {data + times[i]}));
-	wr(c, finddata + fi_size, rd(c, data + fd_size_low));
-	c.esi = finddata + fi_name;
-	civ3::call_at(c, depth + 0xc, civ3_strcpy, {finddata + fi_name, data + fd_name});
-}
 
 // Win32 calls whose failure the runtime maps to errno: returns 0, or -1
 // with errno from the Win32 error, unless that error is 0, which counts as
@@ -236,90 +170,6 @@ CIV3_CDECL(_fflush_lk) {
 	return civ3::call_at(c, 4, civ3__commit, {rd(c, stream + file_file)}) ? failed : 0;
 }
 
-// Flushes the streams in use, each under its lock, holding the stream
-// table's lock throughout. FLUSHALL flushes every one and returns how many
-// were flushed; FFLUSHNULL flushes those being written and returns -1 if
-// any failed, else 0. Any other mode flushes none and returns 0.
-CIV3_CDECL(flsall) {
-	const uint32_t mode = A(0);
-	// The callees save ebx, esi and edi, which hold the streams flushed,
-	// the stream's index and the result of FFLUSHNULL.
-	const civ3::Holding flushed(c, &rc::Cpu::ebx, 0), esi(c, &rc::Cpu::esi, c.esi), result(c, &rc::Cpu::edi, 0);
-	civ3::call_at(c, 0xc, civ3__lock, {iob_scan_lock});
-	const auto stream_at = [&](uint32_t i) { return rd(c, rd(c, civ3::globals::__piob) + 4 * i); };
-	uint32_t& i = c.esi;
-	for (i = 0; static_cast<int32_t>(i) < static_cast<int32_t>(rd(c, civ3::globals::_nstream)); ++i) {
-		const uint32_t stream = stream_at(i);
-		if (!stream || !(rc::rd8(c.mem, stream + file_flag) & ioinuse)) continue;
-		civ3::call_at(c, 0xc, civ3__lock_file2, {i, stream});
-		// Another thread may have closed or replaced it meanwhile.
-		const uint32_t now = stream_at(i), flag = rd(c, now + file_flag);
-		if (flag & ioinuse) {
-			if (mode == flushall) {
-				if (civ3::call_at(c, 0xc, civ3__fflush_lk, {now}) != failed) ++c.ebx;
-			} else if (mode == fflushnull && flag & iowrt) {
-				if (civ3::call_at(c, 0xc, civ3__fflush_lk, {now}) == failed) c.edi = failed;
-			}
-		}
-		civ3::call_at(c, 0xc, civ3__unlock_file2, {i, stream_at(i)});
-	}
-	civ3::call_at(c, 0xc, civ3__unlock, {iob_scan_lock});
-	return mode == flushall ? c.ebx : c.edi;
-}
-
-// Commits an open handle's file to disk (FlushFileBuffers). Returns 0, or -1
-// with errno EBADF for a handle that is not open (or was closed before its
-// lock was taken) and for a failed flush, whose Win32 error goes to
-// _doserrno. A flush that fails with last error 0 counts as a success.
-CIV3_CDECL(_commit) {
-	const uint32_t fh = A(0);
-	const auto open = [&] {
-		return rc::rd8(c.mem, rd(c, pioinfo_slot(fh)) + (fh & 31) * ioinfo_size + ioinfo_osfile) & fopen_bit;
-	};
-	if (fh >= rd(c, civ3::globals::_nhandle) || !open()) {
-		wr(c, civ3::call_at(c, 0xc, civ3__errno), ebadf);
-		return failed;
-	}
-	civ3::call_at(c, 0xc, civ3__lock_fhandle, {fh});
-	uint32_t r = failed;
-	if (open()) {
-		const uint32_t handle = civ3::call_at(c, 0xc, civ3__get_osfhandle, {fh});
-		const uint32_t error = civ3::import_at(c, 0xc, civ3::imports::FlushFileBuffers, {handle})
-		                       ? 0
-		                       : civ3::import_at(c, 0xc, civ3::imports::GetLastError, {});
-		if (error)
-			wr(c, civ3::call_at(c, 0xc, civ3___doserrno), error);
-		else
-			r = 0;
-	}
-	if (r) wr(c, civ3::call_at(c, 0xc, civ3__errno), ebadf);
-	civ3::call_at(c, 0xc, civ3__unlock_fhandle, {fh});
-	return r;
-}
-
-// An open handle's file size: it seeks to the end and back to where it was.
-// Returns -1 with errno EBADF and _doserrno 0 for a handle that is not open;
-// -1 if a seek fails (with the position unchanged if the first does).
-// Unlike _commit it does not check the handle again once it has its lock.
-CIV3_CDECL(_filelength) {
-	const uint32_t fh = A(0);
-	if (fh >= rd(c, civ3::globals::_nhandle) ||
-	    !(rc::rd8(c.mem, rd(c, pioinfo_slot(fh)) + (fh & 31) * ioinfo_size + ioinfo_osfile) & fopen_bit)) {
-		wr(c, civ3::call_at(c, 4, civ3__errno), ebadf);
-		wr(c, civ3::call_at(c, 4, civ3___doserrno), 0);
-		return failed;
-	}
-	civ3::call_at(c, 0xc, civ3__lock_fhandle, {fh});
-	const uint32_t here = civ3::call_at(c, 0x10, civ3__lseek_lk, {fh, 0, seek_cur});
-	uint32_t size = failed;
-	if (here != failed) {
-		size = civ3::call_at(c, 0xc, civ3__lseek_lk, {fh, 0, seek_end});
-		if (size != here) civ3::call_at(c, 0xc, civ3__lseek_lk, {fh, here, seek_set});
-	}
-	civ3::call_at(c, 0xc, civ3__unlock_fhandle, {fh});
-	return size;
-}
-
 // Sets or clears a file's read-only attribute, by whether the mode has
 // _S_IWRITE, and keeps its other attributes. Returns 0, or -1 with errno from
 // the Win32 error.
@@ -338,45 +188,3 @@ CIV3_CDECL(_chmod) {
 
 // Makes a directory (CreateDirectoryA, without security attributes).
 CIV3_CDECL(_mkdir) { return win32_result(c, civ3::call_import(c, civ3::imports::CreateDirectoryA, {A(0), 0})); }
-
-// MoveFileA, which renames across directories (and volumes for a file) but
-// does not replace an existing file.
-CIV3_CDECL(rename) { return win32_result(c, civ3::call_import(c, civ3::imports::MoveFileA, {A(0), A(1)})); }
-
-// Starts a search and fills the _finddata_t with the first match. Returns
-// the search's handle, or -1 with errno ENOENT (no match, no such path),
-// ENOMEM or EINVAL (anything else). The WIN32_FIND_DATAA stays where the
-// original's frame has it.
-CIV3_CDECL(_findfirst) {
-	// Steam's calloc, which errno's first use reaches, saves the frame
-	// pointer where later code reads it.
-	const civ3::Holding ebp = civ3::frame_pointer(c);
-	const uint32_t data = c.esp - 4 - find_data_size;
-	const uint32_t handle = civ3::import_at(c, 0x14c, civ3::imports::FindFirstFileA, {A(0), data});
-	// The callees save edi, which holds the search's handle.
-	const civ3::Holding edi(c, &rc::Cpu::edi, handle);
-	if (handle == failed) return find_error(c, 0x14c, civ3::import_at(c, 0x14c, civ3::imports::GetLastError, {}));
-	fill_finddata(c, 0x14c, A(1), data);
-	return handle;
-}
-
-// The search's next match. Returns 0, or -1 with errno as _findfirst's
-// (ENOENT once there are no more). The WIN32_FIND_DATAA stays where the
-// original's frame has it.
-CIV3_CDECL(_findnext) {
-	// Steam's calloc, which errno's first use reaches, saves the frame
-	// pointer where later code reads it.
-	const civ3::Holding ebp = civ3::frame_pointer(c);
-	const uint32_t data = c.esp - 4 - find_data_size;
-	if (!civ3::import_at(c, 0x148, civ3::imports::FindNextFileA, {A(0), data}))
-		return find_error(c, 0x148, civ3::import_at(c, 0x148, civ3::imports::GetLastError, {}));
-	fill_finddata(c, 0x148, A(1), data);
-	return 0;
-}
-
-// Returns 0, or -1 with errno EINVAL.
-CIV3_CDECL(_findclose) {
-	if (civ3::call_import(c, civ3::imports::FindClose, {A(0)})) return 0;
-	wr(c, civ3::call(c, civ3__errno), einval);
-	return failed;
-}

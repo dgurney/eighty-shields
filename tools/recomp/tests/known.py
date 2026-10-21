@@ -132,14 +132,6 @@ KNOWN: list[Known] = [
     Known(r"^fprem1? partial remainders \|", "fprem/fprem1 always compute the complete remainder; the x87 stops "
           "after 63 bits of exponent with C2=1, and the CRT loops until C2 clears (see the loop tests)",
           Allow(fsw=0x4700, st=tols([0], "any")), 96, 96),
-    # Hand-written functions, against the original under Unicorn: their
-    # recompiled originals show the same differences.
-    Known(r"^override sin \|", "Steam's sin reduces arguments from 2^63 on by 2pi with fprem1 until C2 clears: the "
-          "model's 2pi is a double and its fprem1 one exact step (its quotient bits in the status word and ax), the "
-          "x87's 2pi has 64 bits; and the model's 80-bit loads give a NaN without its payload",
-          Allow(REGS | MEM, fsw=0x4500, st=tols([0], "any")), 1584, 0),
-    Known(r"^override _except1 \|", "the model sets no exception flags, so _raise_exc's record has none of the "
-          "statuses that _handle_exc's division by zero raises on the x87", Allow(MEM), 64, 64),
 ]
 _COMPILED = [(re.compile(k.pattern), k) for k in KNOWN]
 

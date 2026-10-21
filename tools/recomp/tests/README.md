@@ -201,21 +201,19 @@ publish entry flags, flag returns not passed on to tail-jump targets,
 entry flags not passed on through calls), also with Unicorn's results all
 kept from the run without a bug, that the `overrides` suite fails
 hand-written functions with planted bugs (an off-by-one, a missed `ret n`,
-a clobbered callee-saved register, signed byte compares, a shift count
-masked to 6 bits, no trap on a zero divisor, a read past the terminator, a
-character folded by its low byte, the ctype table's other byte, `strtok`'s
-position in host memory, no `errno` on overflow, a comparator called with
-its arguments swapped, an argument slot the original writes left alone,
+a clobbered callee-saved register, signed byte compares, no trap on a zero
+divisor, a read past the terminator, a character folded by its low byte,
+the ctype table's other byte, a comparator called with its arguments
+swapped, an argument slot the original writes left alone,
 unsigned compares, predicates of a global true or false in one state too
 many or reading it as a byte or a word, imports called in another order, a
 block another thread's lock made unneeded not freed, the last error lost, a
 failed TLS index kept out of its global, a frame without its saved ebp and
 another ecx on return, a call's return address pushed as the call's own
-address, swapped rounding modes, 64-bit precision, x87
-condition codes not set, x87 exception flags not cleared, OS handle 0 taken
+address, swapped rounding modes, 64-bit precision, x87 exception flags not
+cleared, OS handle 0 taken
 for a handle, the blanks after the program's name kept, a host strlen's ecx
-and edx, an action table searched past its end, constructors run before
-the C initialisers, the start time's dwords swapped, a random step that
+and edx, constructors run before the C initialisers, the start time's dwords swapped, a random step that
 takes the bits from the state before it, a float-to-integer conversion
 that rounds to nearest or leaves ST(0) on the stack, random numbers multiplied
 whatever the precision control or of the limit's high word too, a tile
@@ -231,18 +229,13 @@ tests the whole flag, a record written with the header in its size, read
 with only the FOURCCs' low bytes compared, a byte past the block from a
 longer record, the bytes it copied returned, or copied as `memmove` does
 over an overlapping block, an error message that takes the code without
-`has_code`, a floor that rounds under the
-caller's control word, an overflow that gives infinity rounding towards
-zero, a signalling NaN taken for a quiet one, a sin that leaves its own
-control word, an import called with another lock or its result dropped
+`has_code`, an import called with another lock or its result dropped
 (`_unlock_fhandle`), a Win32 error at the end of the EACCES range taken for
 EINVAL, a text-mode read that keeps the CR of a CR LF, the end of a file
 taken for an error, an append that seeks to the start, SEEK_END refused,
-a southern zone's winter taken for daylight time, leap days counted from
-1900, a search that keeps FILE_ATTRIBUTE_NORMAL, a code page's lead-byte
+a code page's lead-byte
 ranges without their last byte, GetACP called rather than jumped to, a try
-level left after an allocation, a lone lead byte taken for greater than an
-empty string, a CRC-32 inverted before,
+level left after an allocation, a CRC-32 inverted before,
 repetitions extended only from 12 bytes, data that ends right after the
 end code refused, a frame with ebp where the bit reader saves edi
 (the DCL's, with its edge cases only), a DELTA_FLC count of -128 that
@@ -267,15 +260,12 @@ call's return address for the delegate's, a reader that adds the extension
 to a name with a dot or gives the jgl surface the list's palette without a
 palette mode (the engine surface's, the same way), a
 `memmove` that copies forwards over a destination above its source, a
-`strncat` that writes no terminator when the count runs out, an
-`_isctype` that looks 256 up in the ctype table, an `atol` that saturates,
+`strncat` that writes no terminator when the count runs out, an `atol`
+that saturates,
 an array's destructors run from its first element, an array
 iterator that pops no arguments, a stack probe that returns with esp four
 bytes too high,
-an atexit table whose last function is not called, one grown by
-one entry rather than 4, a program name of 60 bytes kept whole in a runtime
-error's message, a SIGFPE raised without its FPE code, a new handler
-passed another size, a `_nh_malloc` that gives up after the new handler
+an atexit table grown by one entry rather than 4, a `_nh_malloc` that gives up after the new handler
 freed something, an `operator new` without the new handler, a free that
 never merges with the free block before it (GOG's: that frees nothing), a
 realloc that grows into a block in use (GOG's: that leaves the size
@@ -284,12 +274,9 @@ HeapSize a flag, a `_heap_init` that destroys another heap (GOG's: that
 keeps another choice), a small-block heap that rounds a size of 16n + 9 a
 block up, forgets which group it defers or pushes another return address
 (the heap's, with the heap test),
-an exponent of %e without its hundreds, a 5 rounded down to fewer
-digits, a conversions' table without `_cropzeros`, an integer with a
-precision padded with zeros, a full `_vsnprintf` buffer terminated, 22
-digits from `$I10_OUTPUT`, 26 kept by `__strgtold12`, a tie rounded up in
-the conversion to a double, a %d read without skipping white space, 0x100
-taken for a byte by `wctomb`,
+a conversions' table without `_cropzeros`, an integer with a precision
+padded with zeros, 26 digits kept by `__strgtold12`, a tie rounded up in
+the conversion to a double, a %d read without skipping white space,
 and in the test-only overrides a virtual method called twice or with
 another `this`, a COM method with its arguments swapped and another global
 read) while their recompiled
@@ -380,9 +367,13 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   memory, which they read: a cdecl function's arguments, which it may use
   as variables, and what it writes through pointers (where its frame ends
   is in the `O` line). A copy of a recompiled function, which runs as its
-  copy on the lifted side too, keeps its whole frame, as does code that is
-  no copy, but for the frames of the stubs and callbacks below the esp a
-  copy calls them with (what they push is the tester's: the HLE's imports
+  copy on the lifted side too, keeps what the stack audit's runs read of
+  its frames (`kept.json`'s `"<release> recompiled"`, `docs/re/stack.md`),
+  nothing for one whose frames they never read, as a hand-written
+  function's `keeps` holds what they read of it; one whose `ret`s pop
+  different sizes keeps its whole frame, as does code that is no copy,
+  but for the frames of the stubs and callbacks below the esp a copy calls
+  them with (what they push is the tester's: the HLE's imports
   they stand for leave nothing below the guest's esp, and what game code
   that stubs and callbacks stand for saves the call log has, below); so
   would the copy of an entry with `frame = true`, which no entry has. So a
@@ -459,45 +450,29 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   records and objects (`biq.py`, `rules.py`, `sections.py`) in files that
   streams read (`files.read_stream`), whole, cut short at each field or
   past the file's end, of each count, and its arrays of them, the
-  scenario's fields of each version their readers tell apart, the C++
-  runtime's exceptions that own, borrow or lack their message, references to strings and `type_info`s with and without their
-  cached name, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
+  scenario's fields of each version their readers tell apart, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
   infinities and NaNs, but no signalling NaNs on the stack, which QEMU's
-  `fld` does not quiet, but for `double-bits`) and the rounding control
-  (`cw=rounding`), each double under every rounding control, x87 control
-  words, also the state's (`cw=control`), with exceptions masked and
-  unmasked, the C runtime's `_exception` records, null pointers, and the
+  `fld` does not quiet) and the rounding control
+  (`cw=rounding`), each double under every rounding control, null pointers, and the
   file functions' handles, streams, file names, fopen modes, open flags,
-  byte counts, offsets, seek origins, Win32 errors and directory searches,
-  and the time functions' years around 1970 and 2038, months, days,
-  daylight flags, offsets, FILETIMEs, struct tms around the changes of
-  daylight time, cached transitions of the same year or not, time zones
-  and environments with TZ variables of every form (below), tables of
+  byte counts, offsets, seek origins, Win32 errors, tables of
   function pointers (the C runtime's initialisers' and terminators', and
   its atexit table of none to more than 32 entries), whose callbacks the
-  call log tells apart so that their order shows, signals and their
-  actions, and the runtime errors' table with the strings it points to, code pages
+  call log tells apart so that their order shows, code pages
   (the pseudo ones of `_setmbcp`, those the C runtime knows, single-byte
   ones and double-byte ones it asks GetCPInfo about), string counts that
-  can be -1, characters of a string (also double-byte ones), `_putenv`
-  options that add, replace or remove a variable or have no name, wide
-  environments, and the environment main was given, environ's own or
-  another, printf and scanf formats of MSVC 6's syntax, the formats the
+  can be -1, printf and scanf formats of MSVC 6's syntax, the formats the
   game passes first, with the arguments and the input that go with them
   (`formats.py`: every conversion with flags, widths, precisions and `*`,
   integers at their limits, doubles at the edges of each conversion's
-  rounding, infinities, NaNs and denormals, `_vsnprintf`'s counts around
-  the output's length, scanf's targets, sets and malformed fields), the
-  80- and 96-bit numbers of the C runtime's arithmetic, numbers' text and
-  the conversions' digit strings; the list is in
+  rounding, infinities, NaNs and denormals, scanf's targets, sets and malformed fields), the 96-bit numbers of the C runtime's arithmetic and numbers' text; the
+  list is in
   `gen_overrides.py`): the first states of each test go through the edge
   cases, the others are random. States in which the original traps
   (#DE on a zero divisor) must trap the same way. A copy holds a
-  function's bytes from its first to its last, up to 32 KiB (Steam's `sin`
-  ends in an exit 25 KiB on), and a function that the copies only jump to
-  may return through the slot of its source's return address (`sin`'s
-  exits). A recompiled function that hand-written code calls
+  function's bytes from its first to its last, up to 32 KiB, and a function that the copies only jump to
+  may return through the slot of its source's return address. A recompiled function that hand-written code calls
   (`recompiled = true`) is copied like the others and lifted under its
   name. A hand-written function whose address a copy pushes (the scenario's
   records' constructors and destructors, which the array iterators call) is
@@ -530,9 +505,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   stop there as those of a return, but for the registers other than esp,
   which nothing sees once the process ends, as do those of ExitProcess and
   of TerminateProcess of the current process);
-  hand-written code that calls one of those calls its stub. Those that are
-  hand-written (`_amsg_exit`, the three that end the process and the
-  allocator's, which the heap test runs) are copied for their own tests,
+  hand-written code that calls one of those calls its stub. Those that are hand-written (the allocator's, which the heap
+  test runs) are copied for their own tests,
   where other copies that call one reach its stub, as hand-written code
   does: the tester builds `civ3/` with weak definitions, so
   that the stubs take their names (`civ3_<name>`) for the other functions'
@@ -558,9 +532,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   LCMapStringA and LCMapStringW convert and copy as many units as fit
   (a count of -1 counts the terminator; with no room they give the size),
   GetStringTypeA and GetStringTypeW classify each unit by its low two bits,
-  and CompareStringA and CompareStringW compare without ASCII case; the
-  environment setters' WideCharToMultiByte converts too (elsewhere it gives
-  the queue's result). The slot is either empty, so that the C runtime
+  and CompareStringA and CompareStringW compare without ASCII case;
+  WideCharToMultiByte gives the queue's result. The slot is either empty, so that the C runtime
   allocates the thread's data block on the first call, or holds a block,
   whose fields an entry's `thread` can set like arguments. In some states
   an allocation or `TlsSetValue` fails, so that the runtime's error paths
@@ -591,17 +564,13 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   around where it points (the ctype table), `image` keeps the global's
   bytes as the image has them (the locale handles, which a copy can reach
   through `lea` and an offset rather than an absolute operand, whose global
-  keeps the image's value anyway), `xcpt-actions` fills an exception
-  action table (`_XcptActTab`), `stdio-world` sets nothing itself but
+  keeps the image's value anyway), `stdio-world` sets nothing itself but
   gives the states the stdio world (below), and `cfltcvt-table` fills
   printf's and scanf's table of conversions (`_cfltcvt_tab`) with the
   copies of the functions `_cfltcvt_init` puts there, which the test then
   copies too: the code reaches them only through the table. The other two
   are `image:strings`, like `image` with the strings its dwords point to,
-  and `onexit`, the C runtime's atexit table. `wctomb` and
-  `mbtowc` count themselves in the locale's readers with
-  `InterlockedIncrement` and `InterlockedDecrement`, whose stubs change
-  the count. The tests keep the C runtime in the C
+  and `onexit`, the C runtime's atexit table. The tests keep the C runtime in the C
   locale, which the game never leaves: the stubs of the other locales'
   functions, and of the locks they take (for the character functions' tests
   only), are never called, and a test that called one would fail by the
@@ -609,9 +578,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   replace some of them for one override's tests, such as `_lock`'s
   `EnterCriticalSection`, which fills the empty entries of the lock table as
   other threads would while `_lock` waits for the lock-table lock, and
-  `GAME_STUBS`; `GetProcAddress` gives no procedure or a callback, and
-  for the runtime errors' messages user32's functions by name, with the
-  program's path around the length the message cuts it at) and the
+  `GAME_STUBS`; `GetProcAddress` gives no procedure or a callback) and the
   callbacks that
   arguments and globals point to (`CALLBACKS`: `callback:<name>`,
   `callback-or-null:<name>`, and `object:<name>@<offset>,...` for an object

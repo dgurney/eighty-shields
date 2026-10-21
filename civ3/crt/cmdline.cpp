@@ -15,7 +15,7 @@ CIV3_HAND_WRITTEN(__initmbctable);
 CIV3_HAND_WRITTEN(_ismbblead);
 CIV3_HAND_WRITTEN(malloc);
 CIV3_HAND_WRITTEN(free);
-CIV3_HAND_WRITTEN(_amsg_exit);
+CIV3_RECOMPILED(_amsg_exit);
 CIV3_HAND_WRITTEN(strcpy);
 CIV3_HAND_WRITTEN(memcpy);
 CIV3_HAND_WRITTEN(strlen);

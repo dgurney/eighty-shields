@@ -212,12 +212,11 @@ definition (`tools/recomp/overrides.py`). It is defined with a macro from
 CIV3_CDECL(strlen) { return std::strlen(civ3::ptr(c, A(0))); }        // result in eax, caller pops
 CIV3_STDCALL(eh_vector_destructor_iterator, 4) { ... }                  // pops 4 dwords, result in eax
 CIV3_STDCALL64(_alldiv, 4) { ... A64(0) ... A64(2) ...; }              // pops 4 dwords, result in edx:eax
-CIV3_CDECL64(_atoi64) { ... }                                           // result in edx:eax, caller pops
-CIV3_REGISTERS(_allshl) { ... c.eax, c.edx, c.ecx ...; }               // registers in and out
+CIV3_REGISTERS(_ftol) { ... c.eax, c.edx ...; }                         // registers in and out
 CIV3_ESP(_chkstk) { ... c.esp = ...; }                                  // esp too: the body returns
 CIV3_THISCALL(random_int, 1) { ... c.ecx ... A(0) ...; }               // this in ecx, pops 1 dword
 CIV3_THISCALL_ST0(random_step, 0) { ...; return fraction; }             // result pushed on the x87 stack
-CIV3_CDECL_X87(floor) { ... rc::fpush(c, ...) ...; }                     // result left on the x87 stack
+CIV3_CDECL_X87(atof) { ... rc::fpush(c, ...) ...; }                      // result left on the x87 stack
 ```
 
 The body sees `c` at the call, with the return address at esp; the
@@ -414,8 +413,7 @@ The C runtime's character, conversion and sorting functions (`ctype.cpp`,
 what else a caller can see (`docs/re/crt.md`):
 
 - Some originals use their own argument slots as variables (`qsort` its
-  stack pointers, `strtok` the thread's data block, `strtoxl` its base and
-  flags, `_atoi64` the last digit). For a cdecl function those slots are in
+  stack pointers, `shortsort` its first pointer). For a cdecl function those slots are in
   the caller's frame, above the esp it returns with, so the hand-written
   function writes the same values there.
 - A function that returns nothing still leaves something in eax, which the
@@ -426,11 +424,10 @@ what else a caller can see (`docs/re/crt.md`):
   (`civ3::globals::_pctype`), not the host's `<cctype>`
   (`civ3/crt/c_locale.h`).
 - `qsort` calls the game's comparator with `civ3::call_indirect` in the
-  original's order, which decides the order of equal elements. `strtok`
-  keeps its position in the thread's data block, like `rand`. `strtoul`
-  calls `_errno`, and `_ultoa` the recompiled `xtoa`, by name.
-- Those that call others (`qsort`, `shortsort`, `strtok` and the conversions
-  of `convert.cpp`) keep only what later code reads of the originals' frames,
+  original's order, which decides the order of equal elements. `_itoa`
+  calls the recompiled `xtoa` by name.
+- Those that call others (`qsort`, `shortsort` and the conversions of
+  `convert.cpp`) keep only what later code reads of the originals' frames,
   but make their calls where the originals do, and `qsort` and `shortsort`
   with the values the originals keep in ebx, esi and edi, which their callees
   save: later code reads some of what `swap` and `shortsort` save, and the
@@ -438,17 +435,15 @@ what else a caller can see (`docs/re/crt.md`):
 
 The C runtime's other number functions (`_itoa`, `atol` and `atoi`,
 `docs/re/crt.md`) and its other string and memory functions (`memcpy`,
-`memmove`, `strcpy`, `strcat`, `strncat`, `strchr`, `strstr`, `_stricmp` and
-`_isctype`) keep only what later code reads too. Those that copy as they read
+`memmove`, `strcpy`, `strcat`, `strncat`, `strchr`, `strstr` and `_stricmp`)
+keep only what later code reads too. Those that copy as they read
 (`strcpy`, `strcat` and `strncat`) follow the originals' loops; `memcpy` and
 `memmove`, which are the same code and copy backwards over an overlapping
 destination above its source, copy with the host's `memmove` (never the
 host's `memcpy`, whose overlapping copies are undefined). `strcpy` jumps into `strcat`'s copy, and `strstr` into
 `strchr` for a needle of one character, so each pair is hand-written
 together (the recompiler's check allows code shared with a hand-written
-function, above). `_isctype` asks Windows (`__crtGetStringTypeA`) for the
-type of an int outside -1 to 255, which is no other locale's path, and reads
-it from its own argument slots, where Windows writes it. The tester's copies
+function, above). The tester's copies
 of `memcpy` and `memmove` hold their switch tables, which some of their jumps
 index back from the table's end or past an entry they never take, with the
 targets the game's metadata gives (`tools/recomp/tests/README.md`).
@@ -491,30 +486,6 @@ tests (`st0=double`, `cw=rounding`) go through doubles around integers and
 the integer limits, denormals, infinities and NaNs under every rounding and
 precision control.
 
-The C runtime's `floor`, `ceil` and Steam's `sin`, and the error handling
-they share (`civ3/crt/math.cpp`, `docs/re/crt.md`, "Math functions"), are
-`CIV3_CDECL_X87` functions: their results are what their last load or a
-callee leaves on the x87 stack. They run every load, store, compare and
-rounding through the model's operations, as the recompiled instructions
-do, and so `sin` computes `fsin` with the host's libm as the recompiled
-`fsin` does, not with `std::sin` of its own. Later code reads nothing of
-their frames or of the ecx and edx they leave, so they are `readable` and
-keep neither, but call at the originals' depths. The error path ends in
-`RaiseException`, where the HLE traps, only for an exception that the
-caller's control word unmasks; `_raise_exc` reads the status word there,
-which the model's arithmetic never changes, so it reads what the
-recompiled code reads. `sin`'s argument loader and exits return in the
-flags or from `sin` itself, so the hand-written `sin` does their work, and
-the body it shares with `_CIsin`, which nothing calls, keeps its unreachable
-recompiled copy (above). Their tests give the doubles on the stack (`double`;
-never a signalling NaN, which QEMU's `fld` does not quiet as the x87 does),
-whole control words (`control`, also the state's: `cw=control`) with the
-exceptions masked and unmasked, and `_exception` records; the differences
-from the x87 that the recompiled originals show too are known differences
-(`tools/recomp/tests/known.py`): `sin` beyond 2^63, whose argument the model
-reduces by a double 2pi, and the exception flags that the x87 sets in
-`_except1`'s record.
-
 The C runtime's file functions, from `fopen`, `fread`, `fwrite`, `fseek`
 and `fclose` down to the low-level handles and errno (`civ3/crt/stdio.cpp`,
 `stdbuf.cpp`, `lowio.cpp` and `osfhandle.cpp`, `docs/re/crt.md`, "Files and
@@ -528,7 +499,7 @@ frame, and call at the originals' depths with the registers their callees
 save. The buffers they
 pass on stay at the original's places on the stack, among them the 0x400
 bytes `_write_lk` translates text into, and so do the argument slots that
-`fread`, `fwrite`, `_read_lk`, `_write_lk`, `_chsize_lk`, `_sopen` and
+`fread`, `fwrite`, `_read_lk`, `_write_lk`, `_sopen` and
 `_flsbuf` use as variables. They are tested
 over an in-memory file system written in guest code, whose stubs of
 CreateFileA, ReadFile, WriteFile, SetFilePointer and the others keep
@@ -538,18 +509,10 @@ streams in every state of buffering), and all of them together in random
 call sequences, which note each call's result, errno and a hash of the
 streams, the handle table and the files.
 
-The file system's and the time's functions (`civ3/crt/fileops.cpp`,
-`time.cpp`, `docs/re/crt.md`, "File system, directory search and time"):
-`rewind`, `fgets`, `fflush`, `_commit`, `_chmod`, `_mkdir`, `rename`, the
-directory search of `_findfirst` and `_findnext`, and the conversion of a
-file's time to a `time_t` through the time zone, which `_tzset` takes from
-TZ or from Windows, with daylight time decided by `_isindst`. Their
-results depend on the zone the HLE reports, which deterministic mode fixes
-at UTC. The tester runs them over the same in-memory file system, which
-also has directory searches and a time zone of its own in each state (with
-and without daylight time, in both hemispheres, by rule and by date), with
-the struct tm, cached transitions and TZ variables that reach the changes
-of daylight time.
+The file system's functions (`civ3/crt/fileops.cpp`, `docs/re/crt.md`,
+"File system, directory search and time"): `rewind`, `fgets`, `fflush`,
+`_chmod` and `_mkdir`. The tester runs them over the same in-memory file
+system.
 
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that
@@ -685,7 +648,7 @@ run the surface's methods and the reader's failures
 
 The helpers that the compiler calls on its own (`civ3/crt/helpers.cpp`,
 `docs/re/crt.md`, "Compiler helpers") are the iterators that construct and
-destroy arrays of objects, the stack probe `_chkstk` and `_purecall`. The
+destroy arrays of objects and the stack probe `_chkstk`. The
 iterators are stdcall functions (`CIV3_STDCALL`) that call each element's
 constructor or destructor at the original's depth, the destructors from
 the last element to the first. Of their frames they keep the saved
@@ -697,52 +660,43 @@ size it is asked for, its return address moved to the new top, so its body
 sets esp itself (`CIV3_ESP`, whose wrapper pops nothing); it reads the
 pages it touches as the original does, and its callers' stack depths are
 followed by its first bytes in the image (`tools/recomp/stack.py`), which
-the override does not change. `_purecall`, which only vtables hold, is
-`_amsg_exit(25)`. The tester gives the iterators arrays of 0 to 40
+the override does not change. The tester gives the iterators arrays of 0 to 40
 elements, also of sizes that are not multiples of 4, with constructors and
 destructors that log ecx at each call, and `_chkstk` sizes around a page
 and as large as its stack holds or larger.
 
-The C runtime's end (`civ3/crt/onexit.cpp`, `exit.cpp`, `message.cpp` and
-`signal.cpp`, `docs/re/crt.md`, "The end"): `_initterm`, which runs the C
-initialisers and the 244 C++ static constructors at startup, the atexit
-table, which those constructors fill with their destructors, `exit` with
-the functions it runs, and the runtime errors with their messages. The
-table stays in the guest heap, grown with `realloc` and `_msize` as the
-original grows it, so later blocks land where they do in the original; the
-functions in it and in the initialisers' and terminators' tables are guest
-code, called through `civ3::call_indirect`. The process ends in the
-imported `ExitProcess`, which the HLE never returns from
-(`rc::process_exit` ends the host process without unwinding the host's
-stack), so the hand-written code traps after it, as after any call that
-cannot return. The end's functions in `onexit.cpp` and `exit.cpp` are
-`readable`: of their frames they keep what later code reads (`_onexit`'s
-saved esi and the top bytes of its last return address, and of
+The C runtime's start and end tables (`civ3/crt/onexit.cpp`,
+`docs/re/crt.md`, "The end"): `_initterm`, which runs the C initialisers and
+the 244 C++ static constructors at startup, and the atexit table, which
+those constructors fill with their destructors. The table stays in the
+guest heap, grown with `realloc` and `_msize` as the original grows it, so
+later blocks land where they do in the original; the functions in the
+initialisers' tables are guest code, called through `civ3::call_indirect`.
+They are `readable`: of their frames they keep what later code reads
+(`_onexit`'s saved esi and the top bytes of its last return address, and of
 `_unlockexit`'s), and they keep in esi, edi and ebx what the original keeps
-there where the functions they call save those registers.
-`abort`, `raise` and `siglookup` are hand-written too,
-though only the C++ runtime's `terminate` reaches them. The tester's
+there where the functions they call save those registers. `exit` and the
+runtime errors stay recompiled: the process ends in the imported
+`ExitProcess`, which the HLE never returns from (`rc::process_exit` ends
+the host process without unwinding the host's stack), so the hand-written
+code that calls them traps after the call, as after any call that cannot
+return. The tester's
 `overrides` suite keeps stubbing `exit`, `_exit`, `fast_error_exit` and
 `_amsg_exit` for their callers' tests: it builds `civ3/` with weak
 definitions, so that the stubs take their names, and each hand-written
 function's own tests call it as `civ3_tested_<name>`, an entry that the
 tester's build of `override.h`'s macros adds (`CIV3_TESTER`).
 
-The C runtime's code page tables (`civ3/crt/mbctype.cpp`), its wrappers of
-Windows' national language support (`civ3/crt/nls.cpp`) and its
-environment setters (`civ3/crt/environ.cpp`, `docs/re/crt.md`, "Code pages,
-national language support and the environment") run at startup or inside
-other functions of the runtime: `_setmbcp` sets up `_mbctype` for the code
+The C runtime's code page tables (`civ3/crt/mbctype.cpp`) and its wrappers of
+Windows' national language support (`civ3/crt/nls.cpp`, `docs/re/crt.md`,
+"Code pages, national language support and the environment") run at startup: `_setmbcp` sets up `_mbctype` for the code
 page GetACP reports, and asks `__crtGetStringTypeA` and `__crtLCMapStringA`
 for each byte's case. The wrappers allocate their buffers with `_alloca` in
 a `__try` whose `__except` only a stack overflow enters; the hand-written
 functions leave the `__try` out (above), and with it the exception
 registration, of which later code reads nothing. `getSystemCP` tail-jumps to GetACP: it
 calls the import with esp at its own return address, so that the import
-returns as if called by `getSystemCP`'s caller. The environment setters
-(`_putenv`'s work, and `__wtomb_environ`, which getenv runs for a program
-with only a wide environment) never run in the game, but getenv's code
-reaches them. Their tests run over stubs of the code page and national
+returns as if called by `getSystemCP`'s caller. Their tests run over stubs of the code page and national
 language functions that convert and copy the strings, classify them and
 compare them without ASCII case, give code pages of one byte and of two
 (GetCPInfo's lead bytes), and fail now and then.
@@ -784,16 +738,16 @@ heap of its own, with stubs of the heap's imports, compared after every
 call (`tools/recomp/tests/README.md`).
 
 The C runtime's formatted output and input (`civ3/crt/output.cpp`,
-`input.cpp`, `cvt.cpp`, `ld12.cpp` and `wchar.cpp`, `docs/re/crt.md`,
-"Formatted output and input"): the printf and scanf families, their
-engines `_output` and `_input`, the conversions of doubles to text and
-back, and the 12-byte arithmetic they are made of. MSVC 6 formats
+`input.cpp`, `cvt.cpp` and `ld12.cpp`, `docs/re/crt.md`, "Formatted output
+and input"): `sprintf` and `sscanf`, their engines `_output` and `_input`,
+the conversion of text to doubles, and the 12-byte arithmetic it is made
+of. MSVC 6 formats
 differently from the hosts' C libraries (three-digit exponents, 17
 significant digits and zeros after them, `1.#INF` and `-1.#IND`, `%p` as
 eight upper-case digits, `_vsnprintf`'s -1 without a terminator), so
-nothing here calls the host's printf, strtod or `std::to_chars`: the digits
-come from `$I10_OUTPUT` (`I10_OUTPUT` in `overrides.toml`) and
-`__strgtold12` with their tables of powers of ten, as in the original. The
+nothing here calls the host's printf, strtod or `std::to_chars`: the
+numbers read come from `__strgtold12` with its tables of powers of ten, as
+in the original, and the conversions of doubles to text stay recompiled. The
 arguments are the guest's va_list, which the engines walk in guest memory.
 The floating-point conversions are reached only through `_cfltcvt_tab`,
 which `_cfltcvt_init` fills, and are called through it with
@@ -841,11 +795,10 @@ then its unhandled-exception filter, which calls `terminate()`. The
 HLE reports the thrown type (from the ThrowInfo's first catchable type)
 and, for an `int`, its value, or for an `exception`, its message.
 
-So the C++ runtime is hand-written only as far as it runs:
-`_CxxThrowException`, which builds the exception record and calls
-`RaiseException` as the original does, and the members of `exception` and
-`type_info` (`civ3/crt/eh.cpp`, `docs/re/crt.md`, "C++ exceptions"). The
-handlers, unwinders and filters (`__CxxFrameHandler` and what it calls,
+So none of the C++ runtime is hand-written. `_CxxThrowException`, which
+builds the exception record and calls `RaiseException`, and the members of
+`exception` and `type_info` (`docs/re/crt.md`, "C++ exceptions") run only
+on the way to a fatal throw, and stay recompiled. The handlers, unwinders and filters (`__CxxFrameHandler` and what it calls,
 `_except_handler3`, `__global_unwind2`, `__local_unwind2`, the array
 iterators' `__ArrayUnwind`, `__CxxUnhandledExceptionFilter`, `terminate`)
 are unreachable and stay recompiled: they switch `fs:[0]` frames, call
@@ -959,10 +912,9 @@ hand-written function and refuses on a recompiled one:
 | `native` | a C++ signature (views, `bool`, host strings) that hand-written callers call directly (#83) | the guest ABI only in the adapter that recompiled callers and indirect calls use |
 
 A function moves up to `readable` when it keeps only what the next section says it has
-to. Every hand-written function is `readable` but four, which stay `faithful`, as a
+to. Every hand-written function is `readable` but three, which stay `faithful`, as a
 readable version would have to keep nearly as much of the original: `_sopen`,
-of whose frame later code reads most; `__crtsetenv`, whose callees save nearly every
-register it keeps a variable in; and Steam's random step and draw, compiled without
+of whose frame later code reads most, and Steam's random step and draw, compiled without
 optimisation, of which later code reads the saved registers, the draw's locals and the
 return address of its call of the step. A readable function writes the bytes it keeps
 below the stack with `civ3::leave`, and calls with `civ3::call_at` and its variants,

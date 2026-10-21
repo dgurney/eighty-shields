@@ -30,7 +30,7 @@ CIV3_HAND_WRITTEN(_lock);
 CIV3_HAND_WRITTEN(_unlock);
 CIV3_HAND_WRITTEN(_nh_malloc);
 CIV3_HAND_WRITTEN(_heap_alloc);
-CIV3_HAND_WRITTEN(_callnewh);
+CIV3_RECOMPILED(_callnewh);
 CIV3_HAND_WRITTEN(malloc);
 CIV3_HAND_WRITTEN(free);
 
@@ -82,13 +82,6 @@ CIV3_CDECL(_nh_malloc) {
 		if (const uint32_t block = civ3::call(c, civ3__heap_alloc, {size}, self + 0x10)) return block;
 		if (!A(1) || !civ3::call(c, civ3__callnewh, {size}, self + 0x24)) return 0;
 	}
-}
-
-// _callnewh(size): 1 if there is a new handler (_pnhHeap) and it returns
-// nonzero, else 0. Nothing in the game sets one.
-CIV3_CDECL(_callnewh) {
-	const uint32_t handler = rd(c, civ3::globals::_pnhHeap);
-	return handler && civ3::call_indirect(c, handler, {A(0)}) ? 1 : 0;
 }
 
 #ifdef CIV3_RELEASE_STEAM

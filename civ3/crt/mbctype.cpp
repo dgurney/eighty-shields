@@ -1,7 +1,6 @@
 // The C runtime's code page tables (MSVC 6, multithreaded): _setmbcp and its
-// helpers, which __initmbctable runs at startup for the ANSI code page, the
-// lead-byte tests on the tables, and the two multibyte string functions the
-// runtime itself calls, _mbschr and _mbsnbicoll.
+// helpers, which __initmbctable runs at startup for the ANSI code page, and
+// the lead-byte tests on the tables.
 //
 // _setmbcp fills _mbctype (each byte's lead-byte and case flags), the case
 // map, __mbcodepage, __ismbcodepage, __mblcid and __mbulinfo: from the
@@ -21,18 +20,16 @@
 
 #include <cstring>
 
-CIV3_HAND_WRITTEN(strchr);
 CIV3_HAND_WRITTEN(_lock);
 CIV3_HAND_WRITTEN(_unlock);
 CIV3_HAND_WRITTEN(getSystemCP);
-CIV3_HAND_WRITTEN(CPtoLCID);
-CIV3_HAND_WRITTEN(setSBCS);
+CIV3_RECOMPILED(CPtoLCID);
+CIV3_RECOMPILED(setSBCS);
 CIV3_HAND_WRITTEN(setSBUpLow);
 CIV3_HAND_WRITTEN(_setmbcp);
 CIV3_HAND_WRITTEN(_ismbbtype);
 CIV3_HAND_WRITTEN(__crtLCMapStringA);
 CIV3_HAND_WRITTEN(__crtGetStringTypeA);
-CIV3_HAND_WRITTEN(__crtCompareStringA);
 
 namespace {
 
@@ -107,29 +104,6 @@ CIV3_CDECL(getSystemCP) {
 		return rd32(c, civ3::globals::__lc_codepage);
 	}
 	return cp;
-}
-
-// The locale of the East Asian code pages: Japanese, Simplified Chinese,
-// Korean and Traditional Chinese; 0 for any other.
-CIV3_CDECL(CPtoLCID) {
-	switch (A(0)) {
-	case 932: return 0x411;
-	case 936: return 0x804;
-	case 949: return 0x412;
-	case 950: return 0x404;
-	default: return 0;
-	}
-}
-
-// The single-byte code page of no code page: no flags, no case map
-// information, no locale.
-CIV3_CDECL(setSBCS) {
-	clear_mbctype(c);
-	wr32(c, civ3::globals::__mbcodepage, 0);
-	wr32(c, civ3::globals::__ismbcodepage, 0);
-	wr32(c, civ3::globals::__mblcid, 0);
-	std::memset(civ3::ptr(c, civ3::globals::__mbulinfo), 0, 12);
-	return 0;
 }
 
 // The case flags and case map of the code page's single-byte characters: by
@@ -263,52 +237,4 @@ CIV3_CDECL(__initmbctable) {
 	const uint32_t r = civ3::call(c, civ3__setmbcp, {mb_cp_ansi});
 	wr32(c, civ3::globals::__mbctype_initialized, 1);
 	return r;
-}
-
-// The first occurrence of the character c in the string s (a double-byte
-// one as lead << 8 | trail), its terminator for c 0, or null; strchr's
-// where the code page has no lead bytes. A lead byte before the terminator
-// ends the search with null.
-CIV3_CDECL(_mbschr) {
-	const uint32_t s = A(0), ch = A(1);
-	// Below its ebp frame, ebx and esi.
-	constexpr uint32_t depth = 0xC;
-	if (!rd32(c, civ3::globals::__ismbcodepage)) return civ3::call_at(c, depth, civ3_strchr, {s, ch});
-	civ3::call_at(c, depth, civ3__lock, {mb_cp_lock});
-	uint32_t r, p = s;
-	for (;; ++p) {
-		const uint8_t b = rd8(c, p);
-		if (!b) {
-			r = ch ? 0 : p;
-			break;
-		}
-		if (rd8(c, mbctype(b)) & m1) {
-			const uint8_t trail = rd8(c, ++p);
-			if (!trail) {
-				r = 0;
-				break;
-			}
-			if (ch == (uint32_t{b} << 8 | trail)) {
-				r = p - 1;
-				break;
-			}
-		} else if (ch == b) {
-			r = p;
-			break;
-		}
-	}
-	unlock_at(c, depth);
-	return r;
-}
-
-// Compares the first n bytes of s1 and s2 without case, by the locale of the
-// code page: below 0, 0 or above 0, or INT_MAX when the comparison fails.
-CIV3_CDECL(_mbsnbicoll) {
-	const uint32_t s1 = A(0), s2 = A(1), n = A(2);
-	if (!n) return 0;
-	// NORM_IGNORECASE, below the original's ebp.
-	const uint32_t r = civ3::call_at(c, 4, civ3___crtCompareStringA,
-	                                 {rd32(c, civ3::globals::__mblcid), 1, s1, n, s2, n,
-	                                  rd32(c, civ3::globals::__mbcodepage)});
-	return r ? r - 2 : 0x7FFFFFFFu;
 }

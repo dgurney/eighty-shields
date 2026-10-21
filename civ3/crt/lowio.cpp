@@ -1,6 +1,5 @@
 // The C runtime's low-level I/O on handles (MSVC 6, multithreaded): open,
-// close, seek, read and write over the ioinfo table, and the size and mode
-// changes that open needs for a text file ending in Ctrl-Z.
+// close, seek, read and write over the ioinfo table.
 //
 // The table (__pioinfo, blocks of 32 entries) stays in guest memory, where
 // the stdio layer above and the state hashes see it, and the files are the
@@ -20,7 +19,6 @@
 
 #include <algorithm>
 
-CIV3_HAND_WRITTEN(memset);
 CIV3_HAND_WRITTEN(_errno);
 CIV3_HAND_WRITTEN(__doserrno);
 CIV3_HAND_WRITTEN(_dosmaperr);
@@ -35,8 +33,7 @@ CIV3_HAND_WRITTEN(_close_lk);
 CIV3_HAND_WRITTEN(_lseek_lk);
 CIV3_HAND_WRITTEN(_read_lk);
 CIV3_HAND_WRITTEN(_write_lk);
-CIV3_HAND_WRITTEN(_chsize_lk);
-CIV3_HAND_WRITTEN(_setmode_lk);
+CIV3_RECOMPILED(_chsize_lk);
 
 namespace {
 
@@ -57,7 +54,7 @@ constexpr uint32_t o_accmode = 3, o_rdonly = 0, o_wronly = 1, o_rdwr = 2, o_appe
 constexpr uint32_t sh_denyrw = 0x10, sh_denywr = 0x20, sh_denyrd = 0x30, sh_denyno = 0x40, s_iwrite = 0x80;
 
 // errno values and Win32 errors.
-constexpr uint32_t ebadf = 9, eacces = 0xd, einval = 0x16, emfile = 0x18, enospc = 0x1c;
+constexpr uint32_t ebadf = 9, einval = 0x16, emfile = 0x18, enospc = 0x1c;
 constexpr uint32_t error_access_denied = 5, error_broken_pipe = 0x6d, error_negative_seek = 0x83;
 
 // CreateFileA's access rights, share modes, dispositions and attributes.
@@ -75,8 +72,8 @@ constexpr uint32_t seek_set = 0, seek_cur = 1, seek_end = 2;
 constexpr uint8_t lf = '\n', cr = '\r', ctrl_z = 0x1a;
 constexpr uint32_t failed = 0xFFFFFFFFu;
 
-// _write_lk's buffer of translated text, and _chsize_lk's of zeros.
-constexpr uint32_t lfbuf_size = 0x400, blanks_size = 0x1000;
+// _write_lk's buffer of translated text.
+constexpr uint32_t lfbuf_size = 0x400;
 
 uint32_t rd32(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 uint8_t rd8(const rc::Cpu& c, uint32_t a) { return rc::rd8(c.mem, a); }
@@ -417,75 +414,6 @@ CIV3_CDECL(_write_lk) {
 }
 
 CIV3_CDECL(_write) { return under_lock(c, civ3::entries::_write, civ3__write_lk, {A(0), A(1), A(2)}); }
-
-// The mode before, O_TEXT or O_BINARY, or -1 with errno EINVAL for another
-// mode (which _chsize_lk, its one caller, never passes). The handle is not
-// checked.
-CIV3_CDECL(_setmode_lk) {
-	const uint32_t fh = A(0), mode = A(1);
-	const uint32_t osfile_at = Entry(c, fh).at(ioinfo_osfile);
-	const uint8_t flags = rd8(c, osfile_at);
-	if (mode == o_binary) {
-		wr8(c, osfile_at, flags & ~ftext);
-	} else if (mode == o_text) {
-		wr8(c, osfile_at, flags | ftext);
-	} else {
-		set_errno(c, 4, einval);
-		return failed;
-	}
-	return flags & ftext ? o_text : o_binary;
-}
-
-// 0, or -1: the file grows by zeros written in binary mode (EACCES for
-// ERROR_ACCESS_DENIED, else what _write_lk set) or shrinks with
-// SetEndOfFile (EACCES and the OS error). -1 also when it cannot be seeked,
-// with what _lseek_lk set. The position is restored after a change.
-CIV3_CDECL(_chsize_lk) {
-	constexpr uint32_t self = civ3::entries::_chsize_lk;
-	// The original's frame: ebp, the position and the zeros, and ebx and
-	// esi, then edi.
-	constexpr uint32_t depth = 0x1010, inner = depth + 4;
-	const uint32_t blanks = c.esp - 0x1008;
-	// The size's slot holds the mode before, while the file grows.
-	const uint32_t mode_at = c.esp + 8;
-	const uint32_t fh = A(0), size = A(1);
-	// The frame pointer is for errno's first use, as in _write_lk.
-	const civ3::Holding ebp = civ3::frame_pointer(c);
-	const uint32_t pos = civ3::call_at(c, depth, civ3__lseek_lk, {fh, 0, seek_cur});
-	if (pos == failed) return failed;
-	const uint32_t end = civ3::call_at(c, depth, civ3__lseek_lk, {fh, 0, seek_end});
-	if (end == failed) return failed;
-	auto more = static_cast<int32_t>(size - end);
-	uint32_t r = 0;
-	if (more > 0) {
-		// memset's arguments stay on the stack under _setmode_lk's.
-		civ3::call_at(c, inner, civ3_memset, {blanks, 0, blanks_size});
-		wr32(c, mode_at, civ3::call_at(c, inner + 12, civ3__setmode_lk, {fh, o_binary}));
-		do {
-			const auto n = static_cast<uint32_t>(std::min(more, static_cast<int32_t>(blanks_size)));
-			const uint32_t written = civ3::call_at(c, inner, civ3__write_lk, {fh, blanks, n});
-			if (written == failed) {
-				if (rd32(c, civ3::call_at(c, inner, civ3___doserrno)) == error_access_denied)
-					set_errno(c, inner, eacces);
-				r = failed;
-				break;
-			}
-			more = static_cast<int32_t>(static_cast<uint32_t>(more) - written);
-		} while (more > 0);
-		civ3::call_at(c, inner, civ3__setmode_lk, {fh, rd32(c, mode_at)});
-	} else if (more < 0) {
-		// _lseek_lk's arguments stay on the stack under _get_osfhandle's.
-		civ3::call_at(c, inner, civ3__lseek_lk, {fh, size, seek_set});
-		const uint32_t handle = civ3::call_at(c, inner + 12, civ3__get_osfhandle, {fh});
-		if (!civ3::import_at(c, inner, civ3::imports::SetEndOfFile, {handle})) {
-			r = failed;
-			set_errno(c, inner, eacces);
-			set_doserrno(c, inner, civ3::import_at(c, inner, civ3::imports::GetLastError));
-		}
-	}
-	civ3::call_at(c, inner, civ3__lseek_lk, {fh, pos, seek_set});
-	return r;
-}
 
 // A new handle for the file, or -1 with errno: EINVAL for an access mode of
 // 3 or another share flag (no OS error), EMFILE with no handle left, else
