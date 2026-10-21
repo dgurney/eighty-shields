@@ -1,8 +1,11 @@
-// The stack audit's shadow of the guest stacks and its log (rc/audit.h).
+// The stack audit's shadow of the guest stacks and its log, and the heap
+// audit's (rc/audit.h).
 
 #include "rc/runtime.h"
 
 #ifdef RC_STACK_AUDIT
+
+#include <sys/mman.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -19,6 +22,7 @@ thread_local Thread* t = nullptr;
 uint32_t watched[4] = {};
 int poison_stack = -1, poison_registers = -1;
 uint32_t poison_from = 0, poison_to = 0xFFFFFFFF;
+uint8_t* heap_shadow = nullptr;
 
 namespace {
 
@@ -58,6 +62,35 @@ std::map<ReadKey, uint64_t> g_reads;
 std::map<RegKey, uint64_t> g_regs;
 std::map<WatchKey, uint64_t> g_watches;
 
+// A read of marked heap bytes: the state of a run of them, the reading
+// instruction (for the host's reads, the call of the host code) and the
+// function it runs in, that function's return address, the block they are in
+// (the return address of the call that allocated it, its size, the run's
+// offset in it), the run's length, its offset in the read and the read's
+// size, and whether the host read it.
+struct HeapKey {
+	uint32_t state, entry, ip, caller, site, size, offset, run, pos, read, host;
+	auto operator<=>(const HeapKey&) const = default;
+};
+std::map<HeapKey, uint64_t> g_heap_reads;
+
+// The heap's blocks, live and freed, as pieces by their start: a freed block
+// that a later one overlaps keeps the pieces outside it. `base` and `size`
+// are the whole block's, `site` the return address of the call that
+// allocated it.
+struct Piece {
+	uint32_t end, base, size, site;
+	bool live;
+};
+std::map<uint32_t, Piece> g_pieces;
+uint64_t g_heap_blocks = 0;
+// What the heap poison (CIV3R_HEAP_AUDIT_POISON) fills the bytes handed out
+// and taken back with, or -1, for the blocks allocated by calls whose return
+// addresses are in [poison_site_from, poison_site_to)
+// (CIV3R_HEAP_AUDIT_POISON_SITES, all by default).
+int poison_alloc = -1, poison_free = -1;
+uint32_t poison_site_from = 0, poison_site_to = 0xFFFFFFFF;
+
 const char* kind_name(uint32_t k) { return k == dead ? "dead" : k == stale ? "stale" : "live"; }
 
 void write_log() {
@@ -89,8 +122,129 @@ void write_log() {
 	std::fclose(f);
 }
 
+const char* state_name(uint32_t st) {
+	switch (st) {
+	case heap_unset: return "unset";
+	case heap_freed: return "freed";
+	case heap_unset | heap_copied: return "unset-copied";
+	case heap_freed | heap_copied: return "freed-copied";
+	}
+	return "mixed";
+}
+
+void write_heap_log() {
+	const char* path = std::getenv("CIV3R_HEAP_AUDIT");
+	std::lock_guard lk(g_lock);
+	if (!g_heap_blocks)
+		RC_WARN("heap audit: no heap function ran (the hand-written heap has no hooks: build with "
+		        "-DCIV3_OVERRIDES=OFF)");
+	if (!path) return;
+	FILE* f = std::fopen(path, "w");
+	if (!f) {
+		RC_ERROR("heap audit: cannot write %s", path);
+		return;
+	}
+	std::fprintf(f, "# heap: state by function reader caller site size offset run pos read count\n");
+	for (const auto& [k, n] : g_heap_reads)
+		std::fprintf(f, "heap\t%s\t%s\t%08x\t%08x\t%08x\t%08x\t%u\t%u\t%u\t%u\t%u\t%llu\n",
+		             state_name(k.state), k.host ? "host" : "guest", k.entry, k.ip, k.caller, k.site, k.size, k.offset,
+		             k.run, k.pos, k.read, static_cast<unsigned long long>(n));
+	std::fprintf(f, "# blocks %llu\n", static_cast<unsigned long long>(g_heap_blocks));
+	std::fclose(f);
+}
+
+uint32_t raw32(uint32_t a) {
+	uint32_t v;
+	std::memcpy(&v, mem() + a, 4);
+	return v;
+}
+
+// The piece of a block that holds a, or null.
+Piece* piece_at(uint32_t a) {
+	auto it = g_pieces.upper_bound(a);
+	if (it == g_pieces.begin()) return nullptr;
+	--it;
+	return a < it->second.end ? &it->second : nullptr;
+}
+
+// The live block that starts at a, or null.
+Piece* block_at(uint32_t a) {
+	Piece* p = piece_at(a);
+	return p && p->live && p->base == a ? p : nullptr;
+}
+
+// Takes [lo, hi) out of the pieces.
+void carve(uint32_t lo, uint32_t hi) {
+	auto it = g_pieces.upper_bound(lo);
+	if (it != g_pieces.begin()) {
+		auto prev = std::prev(it);
+		if (prev->second.end > lo) {
+			const Piece whole = prev->second;
+			prev->second.end = lo;
+			if (prev->first == lo) g_pieces.erase(prev);
+			if (whole.end > hi) {
+				g_pieces.emplace(hi, whole);
+				return;
+			}
+		}
+	}
+	while (it != g_pieces.end() && it->first < hi) {
+		if (it->second.end > hi) {
+			const Piece rest = it->second;
+			g_pieces.erase(it);
+			g_pieces.emplace(hi, rest);
+			return;
+		}
+		it = g_pieces.erase(it);
+	}
+}
+
+// Notes a block of n bytes at a, and returns how many bytes it takes in the
+// shadow: up to the end of its last dword, which the C runtime's string
+// functions read whole, as they read the string's dwords.
+uint32_t add_block(uint32_t a, uint32_t n, uint32_t site) {
+	++g_heap_blocks;
+	if (!n || a + static_cast<uint64_t>(n) + 3 > 0xFFFFFFFFu) return 0;
+	const uint32_t end = (a + n + 3) & ~3u;
+	carve(a, end);
+	g_pieces.emplace(a, Piece{end, a, n, site, true});
+	return end - a;
+}
+
+// The return address of the call into the heap that the heap's frames on
+// top of the stack began with: who allocated or freed the block.
+uint32_t heap_site() {
+	const Thread* s = t;
+	if (!s || s->frames.empty()) return 0;
+	size_t k = s->frames.size();
+	while (k > 0 && s->frames[k - 1].heap) --k;
+	return k < s->frames.size() ? raw32(s->frames[k].entry_esp) : 0;
+}
+
+bool poisons(int value, uint32_t site) { return value >= 0 && site - poison_site_from < poison_site_to - poison_site_from; }
+
+// CIV3R_HEAP_AUDIT_POISON: `<byte>` for both, or `alloc:<byte>`,
+// `free:<byte>`, comma-separated.
+void parse_heap_poison(const char* p) {
+	for (std::string_view rest = p; !rest.empty();) {
+		const std::string_view item = rest.substr(0, rest.find(','));
+		rest.remove_prefix(std::min(rest.size(), item.size() + 1));
+		const size_t colon = item.find(':');
+		const std::string_view what = colon == item.npos ? "" : item.substr(0, colon);
+		if (colon != item.npos && what != "alloc" && what != "free")
+			fatal("CIV3R_HEAP_AUDIT_POISON: %s is not <byte>, alloc:<byte> or free:<byte>", p);
+		const std::string value(colon == item.npos ? item : item.substr(colon + 1));
+		char* end;
+		const unsigned long v = std::strtoul(value.c_str(), &end, 16);
+		if (value.empty() || *end || v > 0xFF) fatal("CIV3R_HEAP_AUDIT_POISON: %s is not a byte in hex", p);
+		if (what != "free") poison_alloc = static_cast<int>(v);
+		if (what != "alloc") poison_free = static_cast<int>(v);
+	}
+}
+
+
 const Frame& top(const Thread& s) {
-	static const Frame none{0, 0, 0};
+	static const Frame none{0, 0, 0, false};
 	return s.frames.empty() ? none : s.frames.back();
 }
 
@@ -122,12 +276,31 @@ void part_bytes(int p, uint32_t& first, uint32_t& n) {
 	n = first == 2 ? 2 : 1;
 }
 
+void heap_init() {
+	const char* poison = std::getenv("CIV3R_HEAP_AUDIT_POISON");
+	if (!std::getenv("CIV3R_HEAP_AUDIT") && !poison) return;
+	void* p = mmap(nullptr, 1ull << 32, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+	if (p == MAP_FAILED) fatal("heap audit: cannot reserve its shadow of the address space");
+	heap_shadow = static_cast<uint8_t*>(p);
+	if (poison) parse_heap_poison(poison);
+	if (const char* r = std::getenv("CIV3R_HEAP_AUDIT_POISON_SITES")) {
+		const std::string_view range = r;
+		const size_t dash = range.find('-');
+		if (dash == range.npos) fatal("CIV3R_HEAP_AUDIT_POISON_SITES: %s is not <from>-<to>", r);
+		poison_site_from = parse_hex("CIV3R_HEAP_AUDIT_POISON_SITES", std::string(range.substr(0, dash)), 0xFFFFFFFF);
+		poison_site_to = parse_hex("CIV3R_HEAP_AUDIT_POISON_SITES", std::string(range.substr(dash + 1)), 0xFFFFFFFF);
+		if (poison_site_from >= poison_site_to) fatal("CIV3R_HEAP_AUDIT_POISON_SITES: %s is an empty range", r);
+	}
+	at_process_exit(write_heap_log);
+}
+
 } // namespace
 
 void attach(uint32_t lo, uint32_t size) {
 	static std::once_flag once;
 	std::call_once(once, [] {
 		at_process_exit(write_log);
+		heap_init();
 		if (const char* w = std::getenv("CIV3R_STACK_AUDIT_WATCH")) {
 			int k = 0;
 			for (char* end; *w && k < 4; w = *end ? end + 1 : end)
@@ -344,6 +517,123 @@ void pop(uint32_t esp, uint32_t parts) {
 			s->reg_writer[p] = s->source[k] & ((1u << source_register) - 1);
 			s->quiet = true;
 		}
+	}
+}
+
+void heap_read(Thread& s, uint32_t a, uint32_t n, bool host) {
+	const Frame& f = top(s);
+	const uint32_t caller = s.frames.empty() ? 0 : raw32(f.entry_esp);
+	const uint32_t ip = host ? s.call : s.ip;
+	if (n > 0xFFFFFFFFu - a) n = 0xFFFFFFFFu - a;
+	std::lock_guard lk(g_lock);
+	for (uint32_t k = 0; k < n;) {
+		const uint8_t st = heap_shadow[a + k];
+		if (!st) {
+			++k;
+			continue;
+		}
+		const Piece* p = piece_at(a + k);
+		uint32_t run = 1;
+		while (k + run < n && heap_shadow[a + k + run] == st && piece_at(a + k + run) == p) ++run;
+		++g_heap_reads[{st, f.entry, ip, caller, p ? p->site : 0, p ? p->size : 0, p ? a + k - p->base : 0, run, k,
+		                n, host}];
+		k += run;
+	}
+}
+
+void heap_copy(uint32_t dst, uint32_t src, uint32_t n) {
+	if (n > 0xFFFFFFFFu - dst) n = 0xFFFFFFFFu - dst;
+	if (n > 0xFFFFFFFFu - src) n = 0xFFFFFFFFu - src;
+	std::memmove(heap_shadow + dst, heap_shadow + src, n);
+	for (uint8_t* p = heap_shadow + dst; p < heap_shadow + dst + n; ++p)
+		if (*p) *p |= heap_copied;
+}
+
+HeapScope::HeapScope(const Cpu& c, HeapRole role) : c_(c), role_(role) {
+	if (!heap_shadow) return;
+	const auto arg = [&](int k) { return raw32(c.esp + 4 + 4 * k); };
+	switch (role) {
+	case HeapRole::alloc: size_ = arg(0); break;
+	case HeapRole::calloc:
+		block_ = arg(0);
+		size_ = arg(1);
+		break;
+	case HeapRole::realloc: {
+		block_ = arg(0);
+		size_ = arg(1);
+		if (!block_ || !size_) break;
+		std::lock_guard lk(g_lock);
+		if (const Piece* p = block_at(block_)) {
+			old_size_ = p->size;
+			old_.assign(heap_shadow + block_, heap_shadow + p->end);
+		}
+		break;
+	}
+	case HeapRole::copy: {
+		block_ = arg(0);
+		size_ = arg(2);
+		const uint32_t src = arg(1);
+		if (size_ > 0xFFFFFFFFu - src || size_ > 0xFFFFFFFFu - block_) size_ = 0;
+		old_.assign(heap_shadow + src, heap_shadow + src + size_);
+		break;
+	}
+	case HeapRole::free: {
+		// Before the heap writes its own links into the block.
+		block_ = arg(0);
+		std::lock_guard lk(g_lock);
+		if (Piece* p = block_at(block_)) {
+			p->live = false;
+			std::memset(heap_shadow + block_, heap_freed, p->end - block_);
+			if (poisons(poison_free, p->site)) std::memset(mem() + block_, poison_free, p->size);
+		}
+		break;
+	}
+	}
+}
+
+HeapScope::~HeapScope() {
+	if (!heap_shadow) return;
+	const uint32_t r = c_.eax;
+	const uint32_t site = heap_site();
+	std::lock_guard lk(g_lock);
+	switch (role_) {
+	case HeapRole::alloc: {
+		if (!r) break;
+		const uint32_t n = add_block(r, size_, site);
+		std::memset(heap_shadow + r, heap_unset, n);
+		if (poisons(poison_alloc, site)) std::memset(mem() + r, poison_alloc, std::min(size_, n));
+		break;
+	}
+	case HeapRole::calloc: {
+		const uint32_t product = block_ * size_;
+		if (!r) break;
+		const uint32_t n = add_block(r, product, site);
+		std::memset(heap_shadow + r, 0, std::min(product, n));
+		if (product < n) std::memset(heap_shadow + r + product, heap_unset, n - product);
+		break;
+	}
+	case HeapRole::realloc: {
+		// A null block or a size of 0 went to malloc or free, which did it.
+		if (!block_ || !size_ || !r) break;
+		if (r != block_ && !old_.empty()) {
+			std::memset(heap_shadow + block_, heap_freed, old_.size());
+			if (Piece* p = block_at(block_)) p->live = false;
+		}
+		const uint32_t n = add_block(r, size_, site);
+		// A block the audit did not see allocated is taken as written.
+		const uint32_t kept = old_.empty() ? n : std::min({old_size_, size_, n});
+		if (!old_.empty()) std::memcpy(heap_shadow + r, old_.data(), kept);
+		else std::memset(heap_shadow + r, 0, kept);
+		std::memset(heap_shadow + r + kept, heap_unset, n - kept);
+		if (poisons(poison_alloc, site) && kept < size_) std::memset(mem() + r + kept, poison_alloc, std::min(size_, n) - kept);
+		break;
+	}
+	case HeapRole::copy:
+		std::memcpy(heap_shadow + block_, old_.data(), old_.size());
+		for (uint8_t* p = heap_shadow + block_; p < heap_shadow + block_ + old_.size(); ++p)
+			if (*p) *p |= heap_copied;
+		break;
+	case HeapRole::free: break;
 	}
 }
 

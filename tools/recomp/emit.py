@@ -7,22 +7,25 @@ from collections import Counter, defaultdict
 
 from .cfg import Program, RecompileError
 from .lift import FunctionLifter
-from .overrides import Override, check as check_overrides
+from .overrides import Override, check as check_overrides, load as load_overrides
 from .stack import StackDepths
 
 
 class ModuleInfo:
     def __init__(self, prog: Program, prefix: str, names: dict[int, str] | None = None,
                  hand_written: set[int] | None = None, audit: bool = False,
-                 coverage: dict[int, int] | None = None):
+                 coverage: dict[int, int] | None = None, heap: dict[int, str] | None = None):
         self.prog = prog
         self.prefix = prefix
         # Entry -> C++ name of the functions overrides.py names: the
         # hand-written ones and the recompiled ones that those call.
         self.names = names or {}
         self.hand_written = hand_written or set()
-        # The stack audit's hooks (rc/audit.h, docs/ARCHITECTURE.md).
+        # The stack audit's hooks (rc/audit.h, docs/ARCHITECTURE.md), and
+        # the heap audit's: entry -> the HeapRole of a heap function, or
+        # "wrapper" for one that only calls them.
         self.audit = audit
+        self.heap = heap or {}
         # Entry -> its counter in the coverage build (rc/coverage.h), the
         # index of its entry in the module's function table.
         self.coverage = coverage
@@ -164,10 +167,34 @@ def analyze_returns(prog: Program, warnings: list[str]):
                                          f"{flagged[0]:08x}, whose callers read flags it returns")
 
 
+# The heap audit's functions of the exe by their names in civ3/overrides.toml:
+# those that hand out and take back blocks or copy them, by their roles
+# (rc::audit::HeapRole), and those that only call them, which the audit
+# passes over to find who allocated a block.
+HEAP_ROLES = {"_heap_alloc": "alloc", "calloc": "calloc", "realloc": "realloc", "free": "free", "memcpy": "copy",
+              "memmove": "copy"}
+HEAP_WRAPPERS = {"operator_new", "operator_delete", "malloc", "_nh_malloc", "_msize", "heap_alloc", "heap_realloc",
+                 "heap_free", "arena_new"}
+
+
+def heap_functions(path: str, release: str) -> dict[int, str]:
+    """Entry -> role of the exe's heap functions in a release, from the
+    overrides list at `path` whether or not the build overrides them."""
+    out = {}
+    for va, ov in load_overrides(path, release).items():
+        if ov.name in HEAP_ROLES:
+            out[va] = HEAP_ROLES[ov.name]
+        elif ov.name in HEAP_WRAPPERS or ov.name.startswith("__sbh_"):
+            out[va] = "wrapper"
+    if sorted(set(out.values())) != ["alloc", "calloc", "copy", "free", "realloc", "wrapper"]:
+        raise RecompileError(f"{path}: the heap audit's functions are not all there for {release}")
+    return out
+
+
 def emit_module(prog: Program, prefix: str, out_dir: str, overrides: dict[int, Override] | None = None,
                 insns_per_file: int = 12000, audit: bool = False, coverage: bool = False,
                 dropped: set[int] = frozenset(), traps: set[int] = frozenset(),
-                unhashed: list[tuple[int, int]] = ()) -> dict:
+                unhashed: list[tuple[int, int]] = (), heap: dict[int, str] | None = None) -> dict:
     """Overridden functions (overrides.py) get a declaration and a dispatch
     entry, but no body: the hand-written code defines them. The recompiled
     functions that overrides.py names keep theirs, under that name. The
@@ -175,14 +202,15 @@ def emit_module(prog: Program, prefix: str, out_dir: str, overrides: dict[int, O
     nothing, those of `traps` (their entries that nothing reaches) a body
     that traps, and `unhashed` ([address, size]) are the ranges the module
     descriptor lists for the state hash to leave out. `audit` adds the stack
-    audit's hooks, and `coverage` a counter of each function's calls
+    audit's hooks, and the heap audit's to the functions of `heap` (entry ->
+    role, heap_functions), and `coverage` a counter of each function's calls
     (rc/coverage.h)."""
     os.makedirs(out_dir, exist_ok=True)
     overrides = overrides or {}
     hand_written = {va for va, ov in overrides.items() if not ov.recompiled}
     funcs = [prog.functions[va] for va in sorted(prog.functions) if va not in dropped]
     mod = ModuleInfo(prog, prefix, {va: f"{prefix}_{ov.name}" for va, ov in overrides.items()}, hand_written, audit,
-                     {fn.entry: k for k, fn in enumerate(funcs)} if coverage else None)
+                     {fn.entry: k for k, fn in enumerate(funcs)} if coverage else None, heap if audit else None)
     img = prog.img
     hdr = f"{prefix}_funcs.h"
 

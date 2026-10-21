@@ -21,9 +21,13 @@
 #include "rc/audit.h"
 #define RC_AUDIT_READ(a, n) ::rc::audit::on_read((a), (n))
 #define RC_AUDIT_WRITE(a, n) ::rc::audit::on_write((a), (n))
+#define RC_AUDIT_COPY(d, s, n) ::rc::audit::on_copy((d), (s), (n))
+#define RC_AUDIT_HOST_READ(a, n) ::rc::audit::on_host_read((a), (n))
 #else
-#define RC_AUDIT_READ(a, n) ((void)0)
-#define RC_AUDIT_WRITE(a, n) ((void)0)
+#define RC_AUDIT_READ(a, n) ((void)(a), (void)(n))
+#define RC_AUDIT_WRITE(a, n) ((void)(a), (void)(n))
+#define RC_AUDIT_COPY(d, s, n) ((void)(d), (void)(s), (void)(n))
+#define RC_AUDIT_HOST_READ(a, n) ((void)(a), (void)(n))
 #endif
 
 namespace rc {
@@ -388,8 +392,7 @@ template <class T> inline void rep_movs(RC_STR_ARGS) {
 	const uint64_t bytes = static_cast<uint64_t>(ecx) * sizeof(T);
 	if (!c.df && bytes && esi + bytes <= 0x100000000ull && edi + bytes <= 0x100000000ull &&
 	    (edi <= esi || edi - esi >= bytes)) {
-		RC_AUDIT_READ(esi, static_cast<uint32_t>(bytes));
-		RC_AUDIT_WRITE(edi, static_cast<uint32_t>(bytes));
+		RC_AUDIT_COPY(edi, esi, static_cast<uint32_t>(bytes));
 		std::memmove(m + edi, m + esi, bytes);
 		esi += static_cast<uint32_t>(bytes); edi += static_cast<uint32_t>(bytes); ecx = 0;
 		return;

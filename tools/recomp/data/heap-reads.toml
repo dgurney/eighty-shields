@@ -1,0 +1,35 @@
+# The classes of the heap audit's readers that their instruction alone does
+# not give (docs/re/heap.md, "Classes"), by release and reading instruction,
+# from their code and from what the heap poison (tools/tests/stack-poison.sh
+# heap:a5) changed. `python -m recomp heap-audit` gives them their class.
+#
+#   copy    copies the bytes into another object or a temporary, which a
+#           later reader is listed for if anything reads them there
+#   saved   copies them into a saved game (the compressor's window)
+#   masked  changes some bits of the bytes and leaves the others as they
+#           were: the field keeps what the heap held until a later write
+#   game    a value the game computes with or compares (docs/re/heap.md,
+#           "What the game reads")
+
+[steam]
+# The CITY read copies the improvements' DataIO header (its last_error,
+# which the constructor leaves) to the copy of the improvements; the date's
+# copy, a CTPG's; the TILE record's write, the tile's, to a temporary.
+copy = [0x004c395e, 0x004fdfd6, 0x005e8d14]
+# DCL's memcpy (docs/re/dcl.md), from the save's buffer to its window.
+saved = [0x00667b78]
+# A new terrain record's flags (+0xe8) keep their upper 28 bits; a new tile's
+# flags keep what clear_flags' mask leaves, and its terrain is read through
+# its getter before reset sets it.
+masked = [0x005f8418, 0x005fa38c, 0x005f9d30]
+# A new city's order (+0x4c, the id) and its tiles' yields (+0x1c8 to
+# +0x1d0), and a new unit's state (+0x64), before anything sets them.
+game = [0x004399e5, 0x004b3d4a, 0x004b6a85, 0x004b6ac3, 0x0056a77c, 0x004b4c35, 0x004b759a, 0x004b75ac,
+        0x004b7782, 0x004b8115, 0x005c1979, 0x005c1a22]
+
+[gog]
+copy = [0x004bc2f1, 0x004f4c86, 0x005d984f]
+saved = [0x00649228]
+masked = [0x005e8bc8, 0x005eab4c, 0x005ea4e0]
+game = [0x00437e45, 0x004acd74, 0x004afac5, 0x004afb03, 0x0055e6bc, 0x004adc52, 0x004b05d9, 0x004b05e5,
+        0x004b07cb, 0x004b1165, 0x005b304a, 0x005b30eb]

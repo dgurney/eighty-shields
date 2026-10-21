@@ -216,6 +216,7 @@ HLE_API("kernel32", WriteFile, 5) {
 		wrnz32(out, n);
 		return 1;
 	}
+	reading(buf, n);
 	uint32_t done = 0;
 	while (done < n) {
 		const ssize_t r = ::write(f->fd, gm() + buf + done, n - done);
@@ -518,6 +519,7 @@ HLE_API("kernel32", MapViewOfFile, 5) {
 		return 0;
 	}
 	rc::vm_commit(a, size);
+	if (!m->file) written(a, size);
 	if (m->file && pread(m->file->fd, gw(a, size), size, static_cast<off_t>(off)) < 0) {
 		set_last_error(errno_to_win(errno));
 		rc::vm_release(a);
@@ -537,6 +539,7 @@ HLE_API("kernel32", UnmapViewOfFile, 1) {
 		v = it->second;
 		g_views.erase(it);
 	}
+	if (v.writable && v.map->file) reading(A(0), v.size);
 	const bool ok = !v.writable || !v.map->file ||
 	                pwrite(v.map->file->fd, gm() + A(0), v.size, static_cast<off_t>(v.offset)) == static_cast<ssize_t>(v.size);
 	if (!ok) {

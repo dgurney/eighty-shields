@@ -18,6 +18,9 @@
 #
 # With a save dir, the saves are kept there as <session>.SAV, for
 # tools/tests/savediff.py to show where they differ from a baseline's.
+# With GOLDEN_UNSET=ignore, a save hashes without the bytes the game saves
+# without having set them (savediff.py --hash --unset, docs/re/saves.md,
+# "What varies"), which a heap that lays out memory otherwise changes.
 #
 # The sessions:
 # - benchmark: saves/benchmark_civ3complete.SAV, a late game (Steam). The
@@ -52,7 +55,8 @@
 # listing would affect them.
 #
 # With STACK_AUDIT_DIR set, each session of a stack audit build writes its log
-# there as <session>.tsv (tools/tests/stack-audit.sh).
+# there as <session>.tsv (tools/tests/stack-audit.sh), and with HEAP_AUDIT_DIR
+# its heap audit's log there as <session>.tsv.
 # With COVERAGE_DIR set, each session of a coverage build writes its counts
 # there as <session>.tsv (tools/tests/coverage.sh).
 #
@@ -70,6 +74,14 @@ trap 'rm -rf "$work"' EXIT
 
 sha256() {
 	if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1
+}
+
+save_hash() {
+	if [[ ${GOLDEN_UNSET:-} == ignore ]]; then
+		python3 "$repo/tools/tests/savediff.py" --hash --unset "$1"
+	else
+		sha256 "$1"
+	fi
 }
 
 # Plays `script` as the session `name` in $work/<name>, over `save` unless
@@ -93,6 +105,7 @@ play() {
 	if ! env SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_DETERMINISTIC=1 \
 		CIV3R_OVERLAY="$dir/overlay" CIV3R_SCRIPT="$script" CIV3_DIR="$CIV3_DIR" \
 		${STACK_AUDIT_DIR:+"CIV3R_STACK_AUDIT=$STACK_AUDIT_DIR/$name.tsv"} \
+		${HEAP_AUDIT_DIR:+"CIV3R_HEAP_AUDIT=$HEAP_AUDIT_DIR/$name.tsv"} \
 		${COVERAGE_DIR:+"CIV3R_COVERAGE=$COVERAGE_DIR/$name.tsv"} \
 		"$build/Civ3Remaster" >"$dir/log" 2>&1; then
 		echo "the game failed" >"$dir/error"
@@ -129,7 +142,7 @@ report() {
 		return
 	fi
 	for k in "${!autosaves[@]}"; do
-		echo "$name: save $(sha256 "${autosaves[k]}") ${autosaves[k]##*/}"
+		echo "$name: save $(save_hash "${autosaves[k]}") ${autosaves[k]##*/}"
 		if [[ -n $saves ]]; then
 			mkdir -p "$saves"
 			if ((expected == 1)); then

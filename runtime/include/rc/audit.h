@@ -15,10 +15,23 @@
 // before a call that kept it, is noted too. The HLE's code runs as "host":
 // its reads are not checked, and what it writes through the accessors, or
 // tells of with hle::written, is live.
+//
+// The heap audit, in the same build, finds where code reads bytes of the
+// C runtime's heap blocks that nothing wrote since malloc, operator new or
+// realloc returned them, or since free (CIV3R_HEAP_AUDIT, docs/re/heap.md).
+// The recompiler gives the exe's heap functions a HeapScope, which marks
+// what each one hands out or takes back in a shadow of the address space,
+// a state per byte; writes clear it, `rep movs` copies it, and reads of
+// marked bytes are noted.
 #pragma once
 
 #include <cstdint>
+#include <cstring>
 #include <vector>
+
+namespace rc {
+struct Cpu;
+}
 
 namespace rc::audit {
 
@@ -37,6 +50,7 @@ struct Frame {
 	uint64_t serial; // frames that start later have larger serials
 	uint32_t entry_esp;
 	uint32_t entry;
+	bool heap; // a function of the heap or a wrapper of it (HeapScope)
 };
 
 struct Thread {
@@ -59,6 +73,7 @@ struct Thread {
 	uint32_t reg_writer[9] = {};
 	std::vector<uint32_t> reg_through[9];
 	uint32_t reg_used = 0; // the parts a returned function left that the code has read since
+	uint32_t in_heap = 0;  // the heap's frames on the stack, whose reads the heap audit leaves out
 };
 
 extern thread_local Thread* t;
@@ -74,6 +89,11 @@ extern uint32_t watched[4];
 extern int poison_stack, poison_registers;
 extern uint32_t poison_from, poison_to;
 
+// The heap audit's shadow, a byte per guest address (heap_unset, heap_freed,
+// with heap_copied for what `rep movs` copied), or null when it is off.
+inline constexpr uint8_t heap_unset = 1, heap_freed = 2, heap_copied = 4;
+extern uint8_t* heap_shadow;
+
 void attach(uint32_t lo, uint32_t size);
 void detach();
 void read_slow(Thread& s, uint32_t a, uint32_t n);
@@ -81,11 +101,28 @@ uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push);
 void kill(Thread& s, uint32_t esp);
 void watch_hit(uint32_t addr);
 void poison(uint32_t ip, uint32_t& eax, uint32_t& ecx, uint32_t& edx, uint32_t merges);
+void heap_read(Thread& s, uint32_t a, uint32_t n, bool host);
+void heap_copy(uint32_t dst, uint32_t src, uint32_t n);
+
+// Whether any of n bytes at a has a state in the heap's shadow.
+inline bool heap_marked(uint32_t a, uint32_t n) {
+	const uint8_t* p = heap_shadow + a;
+	if (n > 0x100000000ull - a) n = static_cast<uint32_t>(0x100000000ull - a);
+	for (; n >= 8; p += 8, n -= 8) {
+		uint64_t w;
+		std::memcpy(&w, p, 8);
+		if (w) return true;
+	}
+	for (; n; ++p, --n)
+		if (*p) return true;
+	return false;
+}
 
 // Guest memory accesses (rc/guest.h).
 inline void on_read(uint32_t a, uint32_t n) {
 	Thread* s = t;
 	if (!s || !s->ip) return;
+	if (heap_shadow && !s->in_heap && heap_marked(a, n)) heap_read(*s, a, n, false);
 	const uint32_t off = a - s->lo;
 	if (off >= s->size) return;
 	for (uint32_t k = 0; k < n && off + k < s->size; ++k)
@@ -96,6 +133,8 @@ inline void on_read(uint32_t a, uint32_t n) {
 	s->quiet = false;
 }
 inline void on_write(uint32_t a, uint32_t n) {
+	if (heap_shadow && heap_marked(a, n))
+		std::memset(heap_shadow + a, 0, n > 0x100000000ull - a ? static_cast<size_t>(0x100000000ull - a) : n);
 	Thread* s = t;
 	if (!s) return;
 	for (uint32_t w : watched)
@@ -108,6 +147,26 @@ inline void on_write(uint32_t a, uint32_t n) {
 		s->source[off + k] = 0;
 	}
 	if (a < s->live_lo) s->live_lo = a;
+}
+
+// `rep movs`: a read and a write, but for the heap's shadow, which goes
+// with the bytes instead of noting the read (a copy of a structure with
+// unset padding), as the reads of what was copied are what matter.
+inline void on_copy(uint32_t dst, uint32_t src, uint32_t n) {
+	Thread* s = t;
+	const uint32_t in_heap = s ? s->in_heap : 0;
+	const bool marked = heap_shadow && heap_marked(src, n);
+	if (s && marked) ++s->in_heap;
+	on_read(src, n);
+	if (s && marked) s->in_heap = in_heap;
+	on_write(dst, n);
+	if (marked) heap_copy(dst, src, n);
+}
+// What host code reads of guest memory past the accessors (WriteFile's
+// buffer), which the heap audit notes as the host's reads (hle::reading).
+inline void on_host_read(uint32_t a, uint32_t n) {
+	Thread* s = t;
+	if (s && heap_shadow && heap_marked(a, n)) heap_read(*s, a, n, true);
 }
 
 // The recompiled code's hooks (tools/recomp/lift.py). `rd`, `rp` and `wr`
@@ -197,17 +256,21 @@ private:
 	std::vector<std::pair<uint32_t, uint8_t>> dead_;
 };
 
-// The frame of a recompiled function, from its entry to its return.
+// The frame of a recompiled function, from its entry to its return; `heap`
+// for a function of the heap or a wrapper of it, which the heap audit
+// passes over to find who allocated a block, and whose reads it leaves out.
 struct Scope {
-	explicit Scope(uint32_t esp, uint32_t entry) {
+	explicit Scope(uint32_t esp, uint32_t entry, bool heap = false) {
 		if (Thread* s = t) {
-			s->frames.push_back({s->next_serial++, esp, entry});
+			s->frames.push_back({s->next_serial++, esp, entry, heap});
 			outer_ = s->frame_esp;
 			s->frame_esp = esp;
+			s->in_heap += heap;
 		}
 	}
 	~Scope() {
 		if (Thread* s = t) {
+			s->in_heap -= s->frames.back().heap;
 			s->frames.pop_back();
 			s->frame_esp = outer_;
 		}
@@ -217,6 +280,31 @@ struct Scope {
 
 private:
 	uint32_t outer_ = 0;
+};
+
+// What a heap function does to the blocks it is called with and returns
+// (cdecl arguments, the result in eax): `alloc` (_heap_alloc) hands out
+// `size` unset bytes, `calloc` count * size written ones, `realloc` moves a
+// block's states with it and hands out the rest unset, and `free` takes a
+// block back; `copy` (memcpy, memmove) copies the states with the bytes, as
+// `rep movs` does. The recompiler gives each of the exe's a HeapScope after its
+// Scope (tools/recomp/lift.py). The poison option (CIV3R_HEAP_AUDIT_POISON)
+// fills what they hand out and what free takes back.
+enum class HeapRole { alloc, calloc, realloc, free, copy };
+
+class HeapScope {
+public:
+	HeapScope(const Cpu& c, HeapRole role);
+	~HeapScope();
+	HeapScope(const HeapScope&) = delete;
+	HeapScope& operator=(const HeapScope&) = delete;
+
+private:
+	const Cpu& c_;
+	HeapRole role_;
+	uint32_t block_ = 0, size_ = 0; // the arguments
+	uint32_t old_size_ = 0;         // realloc's block's size
+	std::vector<uint8_t> old_;      // and its states, or those of copy's source
 };
 
 } // namespace rc::audit

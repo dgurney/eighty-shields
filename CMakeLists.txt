@@ -71,7 +71,8 @@ if(CIV3_OVERRIDES)
 	recompile_module(civ3 "${CIV3_EXE}" "${CIV3_METADATA}/Civ3Conquests.exe.json"
 		OVERRIDES "${CMAKE_SOURCE_DIR}/civ3/overrides.toml")
 else()
-	recompile_module(civ3 "${CIV3_EXE}" "${CIV3_METADATA}/Civ3Conquests.exe.json")
+	recompile_module(civ3 "${CIV3_EXE}" "${CIV3_METADATA}/Civ3Conquests.exe.json"
+		NAMES "${CMAKE_SOURCE_DIR}/civ3/overrides.toml")
 endif()
 recompile_module(jgl "${CIV3_JGL}" "${CIV3_METADATA}/jgl.dll.json")
 

@@ -18,11 +18,13 @@ file(GLOB RECOMP_TOOL_SOURCES CONFIGURE_DEPENDS "${RECOMP_DIR}/recomp/*.py")
 # dropped (tools/recomp/libraries.py) what is recompiled.
 list(APPEND RECOMP_TOOL_SOURCES "${RECOMP_DIR}/uv.lock" "${RECOMP_DIR}/recomp/data/areas.toml")
 
-# recompile_module(<prefix> <input> <metadata> [OVERRIDES <file>]): OVERRIDES
-# lists hand-written functions that take the place of recompiled ones
-# (tools/recomp/overrides.py).
+# recompile_module(<prefix> <input> <metadata> [OVERRIDES <file>] [NAMES
+# <file>]): OVERRIDES lists hand-written functions that take the place of
+# recompiled ones (tools/recomp/overrides.py); NAMES is such a list whose
+# functions are not overridden, only named: for the header of its globals
+# and imports, and the heap audit's functions (rc/audit.h).
 function(recompile_module prefix input metadata)
-	cmake_parse_arguments(PARSE_ARGV 3 arg "" "OVERRIDES" "")
+	cmake_parse_arguments(PARSE_ARGV 3 arg "" "OVERRIDES;NAMES" "")
 	set(out "${RECOMP_OUT}/${prefix}")
 	set(stamp "${out}/.stamp")
 	set(deps ${RECOMP_TOOL_SOURCES} "${metadata}" "${input}")
@@ -30,6 +32,10 @@ function(recompile_module prefix input metadata)
 	if(arg_OVERRIDES)
 		list(APPEND deps "${arg_OVERRIDES}")
 		set(extra_args --overrides "${arg_OVERRIDES}")
+	endif()
+	if(arg_NAMES)
+		list(APPEND deps "${arg_NAMES}")
+		list(APPEND extra_args --names "${arg_NAMES}")
 	endif()
 	if(CIV3_STACK_AUDIT)
 		list(APPEND extra_args --stack-audit)
@@ -42,7 +48,7 @@ function(recompile_module prefix input metadata)
 	# overrides list, the audit and coverage, so turning any of them on or off
 	# does too.
 	file(MD5 "${input}" input_md5)
-	set(stamp_text "${input_md5} ${arg_OVERRIDES} ${CIV3_STACK_AUDIT} ${CIV3_COVERAGE}")
+	set(stamp_text "${input_md5} ${arg_OVERRIDES} ${arg_NAMES} ${CIV3_STACK_AUDIT} ${CIV3_COVERAGE}")
 	set(stale FALSE)
 	if(NOT EXISTS "${stamp}")
 		set(stale TRUE)

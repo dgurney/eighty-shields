@@ -440,7 +440,12 @@ class FunctionLifter:
             for r in fn.resumes:
                 if self.livein[r]:
                     self.warn(f"{r:08x}: resume point reads flags {', '.join(sorted(self.livein[r]))} (assumed false)")
-        audit_scope = f"    const rc::audit::Scope audit_scope(c.esp, {hexu(fn.entry)});"
+        # A function of the heap is also the heap audit's (rc/audit.h).
+        heap = self.mod.heap.get(fn.entry)
+        audit_scope = (f"    const rc::audit::Scope audit_scope(c.esp, {hexu(fn.entry)}, true);"
+                       + (f" const rc::audit::HeapScope heap_scope(c, rc::audit::HeapRole::{heap});"
+                          if heap != "wrapper" else "") if heap else
+                       f"    const rc::audit::Scope audit_scope(c.esp, {hexu(fn.entry)});")
         if self.mod.audit:
             # A body that a resume enters again keeps its call's scope, in
             # the wrapper below; the frames the resume left are dead. Before

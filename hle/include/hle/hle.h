@@ -92,6 +92,9 @@ inline uint8_t* gw(uint32_t a, size_t n) {
 	written(a, n);
 	return rc::mem() + a;
 }
+// What host code reads of guest memory past the accessors (a file's write),
+// which the heap audit notes (rc/audit.h).
+inline void reading(uint32_t a, size_t n) { RC_AUDIT_HOST_READ(a, static_cast<uint32_t>(n)); }
 inline uint32_t rd32(uint32_t a) { return rc::rd32(rc::mem(), a); }
 inline uint16_t rd16(uint32_t a) { return rc::rd16(rc::mem(), a); }
 inline uint8_t rd8(uint32_t a) { return rc::rd8(rc::mem(), a); }

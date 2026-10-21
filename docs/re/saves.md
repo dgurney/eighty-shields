@@ -309,6 +309,17 @@ more: in the TILE records `unknown_21` and the padding at 0xce
 allocations left in the heap in the build that still runs it
 (`docs/re/multiplayer.md`, "LAN games and GameSpy").
 
+The heap audit's poison (`docs/re/heap.md`, "The saves") gives every byte
+that the game saves from heap memory it never set, over the golden master's
+and the stack audit's sessions in both releases: the four places above, the
+RPLE records' 0x07 to 0x09 among them (so the guess holds), and in the
+sessions that found cities and play turns of a new game parts of the CITY,
+CTPG and TILE records too (the lobby's TILE bytes among them).
+`tools/tests/savediff.py --unset` leaves them all out, by record and size,
+and `golden.sh` hashes the saves without them with `GOLDEN_UNSET=ignore`.
+A date's unset bytes can come from the stack too (`docs/re/stack.md`, "What
+the reads change").
+
 So a hand-written function that leaves the heap or the stack otherwise than
 the original can change a save without changing the game: a difference
 confined to these places is that, one elsewhere is the game's state. Other

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Runs the sessions of the stack audit (docs/ARCHITECTURE.md, "Testing aids";
 # docs/re/stack.md) on a build configured with -DCIV3_STACK_AUDIT=ON (and,
-# for the original's reads alone, -DCIV3_OVERRIDES=OFF), and keeps each
-# session's log as <out>/<session>.tsv:
+# for the original's reads alone, -DCIV3_OVERRIDES=OFF, which the heap audit
+# needs), and keeps each session's log as <out>/<session>.tsv, and its heap
+# audit's (docs/re/heap.md) as <out>/heap/<session>.tsv:
 #
 # - golden.sh's sessions;
 # - menus: a new game played for a few turns and retired, through the
@@ -11,8 +12,8 @@
 #
 # The saved games each session makes are kept as <out>/saves/<session>.SAV,
 # and golden.sh's hashes as <out>/golden.txt, for comparing the runs with
-# the audit's poison option (CIV3R_STACK_AUDIT_POISON, docs/re/stack.md)
-# against those without.
+# the audits' poison options (CIV3R_STACK_AUDIT_POISON, docs/re/stack.md;
+# CIV3R_HEAP_AUDIT_POISON, docs/re/heap.md) against those without.
 #   tools/tests/stack-audit.sh <build> <out>
 #
 # Needs CIV3_DIR, as golden.sh. `python -m recomp audit` reads the logs.
@@ -28,8 +29,8 @@ if ! grep -q '^CIV3_STACK_AUDIT:BOOL=ON' "$build/CMakeCache.txt"; then
 fi
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
-rm -rf "$out"/*.tsv "$out/saves"
-mkdir -p "$out/saves"
+rm -rf "$out"/*.tsv "$out/heap" "$out/saves"
+mkdir -p "$out/saves" "$out/heap"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -45,7 +46,8 @@ play() {
 		>"$dir/overlay/Conquests/conquests.ini"
 	if ! SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_DETERMINISTIC=1 \
 		CIV3R_OVERLAY="$dir/overlay" CIV3R_SCRIPT="$script" CIV3_DIR="$CIV3_DIR" \
-		CIV3R_STACK_AUDIT="$out/$name.tsv" "$build/Civ3Remaster" >"$dir/log" 2>&1; then
+		CIV3R_STACK_AUDIT="$out/$name.tsv" CIV3R_HEAP_AUDIT="$out/heap/$name.tsv" "$build/Civ3Remaster" \
+		>"$dir/log" 2>&1; then
 		tail -20 "$dir/log" >&2
 		echo "stack-audit.sh: $name: the game failed" >&2
 		return 1
@@ -69,7 +71,7 @@ load="wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wa
 load+=";click 726 232;wait idle;key ctrl+s;wait idle;key RETURN;wait idle;quit"
 
 pids=()
-CIV3_DIR=$CIV3_DIR STACK_AUDIT_DIR=$out "$repo/tools/tests/golden.sh" "$build" "$out/saves" >"$out/golden.txt" &
+CIV3_DIR=$CIV3_DIR STACK_AUDIT_DIR=$out HEAP_AUDIT_DIR=$out/heap "$repo/tools/tests/golden.sh" "$build" "$out/saves" >"$out/golden.txt" &
 pids+=($!)
 play menus "" "@$repo/tools/tests/menus.txt" &
 pids+=($!)

@@ -4,7 +4,8 @@
         --prefix civ3 --out gen/civ3
 
 `python -m recomp report` is the readable source's progress report
-(report.py), and `python -m recomp audit` the stack audit's (audit.py).
+(report.py), `python -m recomp audit` the stack audit's (audit.py), and
+`python -m recomp heap-audit` the heap audit's (heap_audit.py).
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import time
 
 from . import libraries, overrides, registers
 from .cfg import Program, RecompileError
-from .emit import emit_module
+from .emit import emit_module, heap_functions
 from .pe import Image
 from .variants import metadata_for
 
@@ -30,6 +31,9 @@ def main(argv=None) -> int:
     if argv[:1] == ["audit"]:
         from . import audit
         return audit.main(argv[1:])
+    if argv[:1] == ["heap-audit"]:
+        from . import heap_audit
+        return heap_audit.main(argv[1:])
     ap = argparse.ArgumentParser(prog="recomp")
     ap.add_argument("--input", required=True, help="PE file to translate")
     ap.add_argument("--metadata", required=True, help="function metadata (tools/recomp/data/<release>/*.json)")
@@ -40,6 +44,8 @@ def main(argv=None) -> int:
     ap.add_argument("--stack-audit", action="store_true",
                     help="tell the stack audit (rc/audit.h) what the code reads and writes")
     ap.add_argument("--coverage", action="store_true", help="count each function's calls (rc/coverage.h)")
+    ap.add_argument("--names", help="an overrides list (civ3/overrides.toml) whose functions are not overridden, "
+                                     "for the names of its globals and imports, and the heap audit's functions")
     args = ap.parse_args(argv)
 
     t0 = time.time()
@@ -63,13 +69,15 @@ def main(argv=None) -> int:
         dropped = libraries.dropped(prog, areas, release, ovr) if exe else libraries.Dropped(set(), set())
         unhashed = libraries.unhashed(areas, release) if exe else []
         t1 = time.time()
+        listed = args.overrides or args.names
+        heap = heap_functions(listed, release) if args.stack_audit and listed else None
         stats = emit_module(prog, args.prefix, args.out, ovr, audit=args.stack_audit, coverage=args.coverage,
-                            dropped=dropped.gone, traps=dropped.traps, unhashed=unhashed)
-        if args.overrides:
+                            dropped=dropped.gone, traps=dropped.traps, unhashed=unhashed, heap=heap)
+        if listed:
             # The named globals and imports that hand-written code uses.
-            names = overrides.names(args.overrides, release, img)
+            names = overrides.names(listed, release, img)
             with open(os.path.join(args.out, f"{args.prefix}_names.h"), "w") as f:
-                f.write(overrides.header(names, f"{os.path.basename(args.overrides)}, {release} release"))
+                f.write(overrides.header(names, f"{os.path.basename(listed)}, {release} release"))
         t2 = time.time()
         # Which scratch registers callers read after each call, for the
         # hand-written code (docs/ARCHITECTURE.md).

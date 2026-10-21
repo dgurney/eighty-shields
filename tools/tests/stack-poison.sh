@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # The stack audit's poison experiment (docs/re/stack.md, "What the reads
-# change"): runs tools/tests/stack-audit.sh's sessions on a stack audit build
-# without poison and with each poison given (CIV3R_STACK_AUDIT_POISON, rc/audit.h),
-# all at once, and compares each poisoned run's golden-master hashes and saved
-# games with the clean run's.
+# change"), and the heap audit's (docs/re/heap.md): runs
+# tools/tests/stack-audit.sh's sessions on a stack audit build without poison
+# and with each poison given (CIV3R_STACK_AUDIT_POISON, or for heap:<byte>,
+# CIV3R_HEAP_AUDIT_POISON=<byte>, rc/audit.h), all at once, and compares each
+# poisoned run's golden-master hashes and saved games with the clean run's.
+# The heap poison changes guest memory wherever the heap hands out or takes
+# back a block, and so every state hash: its saves are what tells.
 #
 #   tools/tests/stack-poison.sh <build> <out> [<poison>...]
 #
@@ -22,8 +25,12 @@ mkdir -p "$out"
 
 run() {
 	local name=$1 poison=$2
-	if ! CIV3R_STACK_AUDIT_POISON=$poison "$repo/tools/tests/stack-audit.sh" "$build" "$out/$name" \
-		>"$out/$name.txt" 2>&1; then
+	local stack=$poison heap=
+	if [[ $poison == heap:* ]]; then
+		stack= heap=${poison#heap:}
+	fi
+	if ! CIV3R_STACK_AUDIT_POISON=$stack CIV3R_HEAP_AUDIT_POISON=$heap "$repo/tools/tests/stack-audit.sh" "$build" \
+		"$out/$name" >"$out/$name.txt" 2>&1; then
 		cat "$out/$name.txt" >&2
 		echo "stack-poison.sh: the $name run failed" >&2
 		return 1

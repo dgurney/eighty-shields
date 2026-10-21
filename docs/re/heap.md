@@ -1,0 +1,172 @@
+# Reads of heap memory nothing wrote
+
+The C runtime's heap keeps every block where the original puts it, with its
+algorithms and bookkeeping in guest memory (`civ3/crt/heap.cpp`), because the
+game may read what a reused block still holds. This finds those reads in the
+code that runs: the heap audit (`docs/ARCHITECTURE.md`, "Testing aids") over
+the stack audit's sessions, both releases, and the heap poison, which gives
+the unset bytes other values and shows what that changes. Its outcome decides
+what a heap with another layout has to keep (#103): it is the stack audit's
+question (`docs/re/stack.md`) asked of the heap.
+`docs/re/heap-sites.md` has the tables, generated; this explains them.
+
+## What is read
+
+A block's bytes are **unset** from the time `malloc`, `operator new` or
+`realloc` hands them out (`realloc`'s new bytes past the old size) until
+something writes them, and **freed** from `free` (or the block `realloc`
+moves from) until something writes them; `calloc`'s are written. A read of
+such a byte gets what the heap held there: an earlier block's data, or the
+heap's own links. A heap that lays out memory otherwise gives it something
+else.
+
+The audit follows the C runtime's heap only. jgl.dll links the debug C
+runtime, whose heap fills new blocks with 0xCD and freed ones with 0xDD
+(`docs/re/jgl.md`), so what its code reads of them does not depend on where
+they are. The engine's arena (`docs/re/engine.md`) hands out pieces of a
+block of the heap, and is followed as that block. The exe's only call of an
+allocator past the C runtime's heap is a GlobalAlloc for the clipboard
+(Steam 0x00649350).
+
+## The audit
+
+A stack audit build (`-DCIV3_STACK_AUDIT=ON -DCIV3_OVERRIDES=OFF`, as the
+heap's functions have to be the original's, recompiled) runs the heap audit
+when `CIV3R_HEAP_AUDIT=<file>` names its log. The recompiler gives the exe's
+heap functions, by their names in `civ3/overrides.toml`, a hook of the audit
+(`rc::audit::HeapScope`, `rc/audit.h`): `_heap_alloc`, which `malloc` and
+`operator new` go through, marks the bytes it hands out unset, `calloc` its
+bytes written, `realloc` moves the block's states with it and marks the rest
+unset, and `free` marks the block freed before the heap writes its links into
+it. A block's bytes are taken to the end of its last dword, which the C
+runtime's string functions read whole. The states are a shadow of the
+address space, a byte per guest byte, that every write through the guest
+accessors clears (`rc/guest.h`), as `hle::written` does for what the HLE
+writes itself (a file's read). `rep movs`, `memcpy` and `memmove` copy the
+states with the bytes, marked *-copied*, rather than noting their reads: a
+copy of a structure with unset padding matters only where something reads
+the copy. Reads inside the heap's own functions and their wrappers (`malloc`,
+`operator new`, `operator delete`, the engine's `heap_alloc` and the like)
+are left out, and those wrappers are passed over to name who allocated a
+block: the return address of the call into the heap. What the HLE writes to
+a file from guest memory (WriteFile, a mapped file's view) is noted as the
+host's read.
+
+The log has a line per reading instruction, the function it is in and that
+function's return address, the block (its allocation's return address, size
+and the read's offset in it), the state and the read's size and part, with a
+count. `tools/tests/stack-audit.sh` writes one per session to
+`<out>/heap/<session>.tsv`, beside the stack audit's, and
+
+```sh
+cd tools && .venv/bin/python -m recomp heap-audit --release ../game_steam/Conquests/Civ3Conquests.exe /tmp/audit-steam/heap \
+    --release ../game_gog/Conquests/Civ3Conquests.exe /tmp/audit-gog/heap --markdown ../docs/re/heap-sites.md
+```
+
+writes the tables. The audit only watches: the golden master gives the same
+hashes and saves with it.
+
+## Results
+
+| | Steam | GOG |
+|---|---|---|
+| blocks handed out in the sessions | 1,270,549 | 1,273,967 |
+| instructions that read heap bytes nothing wrote (functions) | 36 (25) | 32 (23) |
+| of them reading freed bytes | 0 | 0 |
+| of them in the game's code (not the C runtime's) | 18 | 18 |
+
+No run reads a freed byte: what the game reads of a reused block is always
+of a block it was handed since, so the heap's own links never reach it. The
+reads are of new objects' fields before anything sets them, and they are the
+same in both releases, at the same places of the same functions.
+
+## What the reads change
+
+The heap poison (`CIV3R_HEAP_AUDIT_POISON`, `docs/ARCHITECTURE.md`, "Testing
+aids") fills every block the heap hands out, and every block `free` takes
+back, with a byte, and `tools/tests/stack-poison.sh <build> <out> heap:a5`
+compares the stack audit's sessions with and without it. In both releases
+every session plays as before: the same steps, waits and autosaves, and every
+saved game is the same but for the bytes below, where the clean run's saves
+hold text of the game's files (`script.txt`, the `.txt` rules) and addresses
+of an earlier block, and the poisoned run's 0xa5. The saves of
+`load-<save>`, which load a save and save it again, are identical: a game
+read from a file has every byte of its records set. The state hashes all
+change, as the poison changes memory wherever the heap hands out a block.
+
+So no read of the runs changes the game's course with another heap, and the
+bytes the game saves without having set them are those of the next section.
+The runs only show the paths they take, though, and the game's readers below
+depend on what the memory holds in ways that a heap whose stale memory held
+other values could reach.
+
+## The saves
+
+The bytes of the records that the poison changes, by record and size (a
+record's parts share its FOURCC), are the same in both releases' saves
+(`tools/tests/savediff.py`'s `UNSET`, which `--unset` leaves out, and
+`docs/re/saves.md`, "What varies"):
+
+| Record (size) | Bytes of its data | The object's fields |
+|---|---|---|
+| UNIT (0x1d8) | 0x3e-0x3f, 0x49-0x4b, 0x55-0x8f, 0xa0-0x19f, 0x1ac-0x1af, 0x1bd-0x1bf, 0x1c9, 0x1ce-0x1cf | the padding, the name past its first byte, the go-to's path, `unknown_1cc` (`docs/re/units.md`) |
+| CTZN (0x12c) | 0x03-0x107 | the citizen's bytes from 0x23 to 0x127, of which only `unknown_20` is declared |
+| CITY (0x88), the city's fields from 0x20 | 0x09-0x0b, 0x34-0x37, 0x40-0x47, 0x49-0x4b, 0x81-0x83 | `unknown_29`, `old_founding_year`, `unknown_60`, `unknown_69`, `unknown_a1` (`docs/re/cities.md`) |
+| CITY (0x94) | 0x03-0x17 | |
+| CITY (0x10), CTPG (0x10) | 0x09-0x0b | the CTPG's padding at 0x29 |
+| DATE (0x54) | 0x01-0x3f | the date's fields, not declared, of a city's founding date and the game's |
+| RPLE (0x0a) | 0x07-0x09 | the replay's entries' last bytes |
+| TILE (0x24), the tile's base | 0x02-0x03, 0x1d | `unknown_06`, `unknown_21` (`docs/re/map.md`) |
+| TILE (0x80), the tile's own | 0x76-0x77 | the padding at 0xce |
+
+## What the game reads
+
+The readers by what they read, with Steam's addresses (GOG's are in the
+tables):
+
+- **A new city's order** (`City+0x4c`, the id of what it builds). The order's
+  setter (0x004b6a70, `(type, id)`) returns at once when the type and the id
+  are what the city has: the city's set-up writes the type first, so for the
+  city's first order the id it compares with is the heap's. Where that dword
+  happens to be the id the city is given, the setter returns without setting
+  the order; otherwise it keeps the old id (in `ebx`) for what follows. The
+  order's getters (0x004399d0, 0x004b3d30, 0x0056a680) read it in the same
+  set-up. A later heap has to keep this: the dword's value, or at least that
+  it is not the id the city's first order sets.
+- **A new city's tiles' yields** (`City+0x1c8` to `+0x1d0`). The new city's
+  set-up (0x004b3f20) and the yields' update (0x004b80a0, 0x004b7590,
+  0x004b7770) compute the city's yields from them before the tiles' yields
+  are counted, and no saved yield differs with the poison: the counting
+  overwrites them, and what was computed from them, before the runs save.
+- **A new unit's state** (`Unit+0x64`). set_state (0x005c1970, `(state)`)
+  returns at once when the state is the one asked for, and later compares it
+  with the go-to's (0x10); the unit's spawning (0x005ca540) calls it before
+  anything sets the state. Where the dword happens to be the new state, the
+  go-to's destination, the path's length and the rest that set_state resets
+  keep what the heap held, which is why the path's bytes reach the saves.
+  Where it is 0x10, the unit of the player whose turn it is takes the go-to's
+  branch. A later heap has to keep the dword's value, or that it is neither.
+
+The others don't depend on what they read:
+
+- **string's last dword**: `strlen`, `strcpy`, `strcat` and `strchr` read a
+  string a dword at a time, and so the bytes after its NUL in its last
+  dword; what they return does not depend on them;
+- **overwritten**: `and m, 0` and `or m, -1`, which replace what they read
+  (the C runtime's start-up, `fgets`' terminator);
+- **copy**: the bytes copied to another object or a temporary (the CITY
+  read's copy of the improvements' DataIO header, whose `last_error` the
+  constructor leaves; the date's copy; the TILE record's write), which a
+  later reader would be listed for if anything read them there;
+- **masked**: a read that changes some bits and keeps the others, which keep
+  what the heap held until the field is written whole (a new terrain
+  record's flags at `+0xe8`, a new tile's flags through clear_flags and its
+  terrain's getter before reset sets them); no saved byte shows them;
+- **saved**: DCL's memcpy (`docs/re/dcl.md`), from the save's buffer into
+  the compressor's window: the compressed save holds the bytes, as the
+  uncompressed one does;
+- **written to a file**: the HLE's writes of a file from guest memory (an
+  autosave's mapped view, WriteFile), which take the bytes of the saves.
+
+`tools/recomp/data/heap-reads.toml` records the classes that the instruction
+alone does not give.

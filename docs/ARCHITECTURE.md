@@ -1301,7 +1301,10 @@ functions and sites of both releases.
   stacks, a new game from Quick Start with the city screen, the path search
   of idle automated workers, a win and a defeat with the end-of-game screens,
   and human combat and diplomacy. It hashes the game's autosaves too; `tools/tests/savediff.py` shows
-  where two such saves differ, by record (`docs/re/saves.md`, "What varies").
+  where two such saves differ, by record (`docs/re/saves.md`, "What varies"),
+  and leaves out the bytes the game saves without having set them with
+  `--unset`, as `golden.sh` hashes the saves with `GOLDEN_UNSET=ignore`.
+  It reads the saves the game compresses too, which it explodes.
 - The stack audit: a build configured with `-DCIV3_STACK_AUDIT=ON` (best with
   `-DCIV3_OVERRIDES=OFF`, so that only the original's code runs) finds where
   recompiled code reads stack that nothing wrote since it was freed, and
@@ -1335,6 +1338,25 @@ functions and sites of both releases.
   that changed are live; further up the stack, only what the HLE tells of
   (`hle::written`, `hle::gw`) is. With overrides, hand-written functions run
   as host code too.
+- The heap audit, in a stack audit build without overrides: with
+  `CIV3R_HEAP_AUDIT=<file>`, it finds where code reads bytes of the C
+  runtime's heap blocks that nothing wrote since the heap handed them out or
+  took them back (`docs/re/heap.md`). The recompiler gives the exe's heap
+  functions a hook (`rc::audit::HeapScope`, by their names in
+  `civ3/overrides.toml`), which marks the bytes they hand out unset and those
+  `free` takes back freed in a shadow of the address space; writes through
+  the accessors and `hle::written` clear the marks, `rep movs`, `memcpy` and
+  `memmove` copy them, and reads of marked bytes are logged at exit by reading
+  instruction, with the block's size, offset and the return address of the
+  call that allocated it. `hle::reading` tells it what the HLE writes to a
+  file from guest memory. `CIV3R_HEAP_AUDIT_POISON=<byte>` (or
+  `alloc:<byte>`, `free:<byte>`) fills what the heap hands out and takes back
+  with the byte, for the blocks allocated by calls whose return addresses are
+  in `CIV3R_HEAP_AUDIT_POISON_SITES=<from>-<to>` (all by default);
+  `tools/tests/stack-poison.sh <build> <out> heap:<byte>` compares the audit's
+  sessions with and without it. `tools/tests/stack-audit.sh` writes each
+  session's log to `<out>/heap/`, and `python -m recomp heap-audit` makes the
+  tables of `docs/re/heap-sites.md`.
 - Coverage: a build configured with `-DCIV3_COVERAGE=ON` counts the calls of
   every function of the recompiled modules, and `CIV3R_COVERAGE=<file>` writes
   the counts at exit, with each called function's address and name
