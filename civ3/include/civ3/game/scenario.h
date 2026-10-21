@@ -9,6 +9,9 @@
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/game/biq/tech.h"
+#include "civ3/game/biq/resource.h"
+#include "civ3/game/biq/terrain.h"
+#include "civ3/game/biq/unit_type.h"
 #include "civ3/game/map.h"
 #include "civ3/view.h"
 
@@ -69,9 +72,11 @@ namespace biq {
 // array per section, with their fields as in the file. Most readers keep
 // what is left of the record's length in the file in the record, at its
 // start, as they read the fields (a field only while enough is left), so it
-// is 0 once they have read them all; TERR's keeps it further in, and those of
-// the map's sections in a local. Of the records declared in biq/, GOVT's and
-// RACE's keep it further in too. The other fields are not declared yet.
+// is 0 once they have read them all; those of the map's sections keep it in
+// a local. The records declared in civ3/game/biq/ are the unit types',
+// terrains', resources', buildings', techs', citizens', governments' and
+// civilizations' (GOVT's, TERR's and RACE's keep it further in); the other
+// records' fields are not declared yet.
 template <uint32_t Tag, uint32_t Size> struct RecordLayout {
 	uint32_t unread;                   // 0x00
 	uint8_t pad0[Size - 4];
@@ -97,20 +102,6 @@ struct OpaqueRecord : View<OpaqueRecord<Tag, Size>, OpaqueRecordLayout<Tag, Size
 	static constexpr uint32_t tag = Tag;
 };
 
-struct TerrainLayout {
-	uint8_t pad0[0x04];
-	uint32_t unread;                   // 0x04
-	uint8_t pad1[0xf0 - 0x08];
-};
-static_assert(offsetof(TerrainLayout, unread) == 0x04);
-static_assert(sizeof(TerrainLayout) == 0xf0);
-
-struct Terrain : View<Terrain, TerrainLayout> {
-	using View::View;
-	static constexpr uint32_t tag = fourcc("TERR");
-	CIV3_FIELD(unread)
-};
-
 using City = OpaqueRecord<fourcc("CITY"), 0x48>;
 using Colony = OpaqueRecord<fourcc("CLNY"), 0x14>;
 using Culture = Record<fourcc("CULT"), 0x5c>;
@@ -118,9 +109,7 @@ using Difficulty = Record<fourcc("DIFF"), 0x7c>;
 using Era = Record<fourcc("ERAS"), 0x10c>;
 using Espionage = Record<fourcc("ESPN"), 0xec>;
 using Experience = Record<fourcc("EXPR"), 0x2c>;
-using Resource = Record<fourcc("GOOD"), 0x5c>;
 using Player = Record<fourcc("LEAD"), 0x6c>;
-using UnitType = Record<fourcc("PRTO"), 0x138>;
 using StartLocation = OpaqueRecord<fourcc("SLOC"), 0x10>;
 using WorkerJob = Record<fourcc("TFRM"), 0x74>;
 using Unit = OpaqueRecord<fourcc("UNIT"), 0x7c>;
@@ -147,7 +136,8 @@ struct ScenarioLayout {
 	int32_t default_citizen;           // 0x085c, the last CTZN record whose first field is set
 	uint8_t pad4[0x868 - 0x860];
 	int32_t default_government;        // 0x0868, the last GOVT record that is_default, else 0
-	uint8_t pad5[0x878 - 0x86c];
+	uint8_t pad5[0x874 - 0x86c];
+	int32_t base_unit_type_count;      // 0x0874, the PRTO records that are no other's strategy
 	int32_t building_count;            // 0x0878, BLDG
 	int32_t city_count;                // 0x087c, CITY
 	int32_t citizen_count;             // 0x0880, CTZN
@@ -204,6 +194,7 @@ static_assert(offsetof(ScenarioLayout, load_path) == 0x063f);
 static_assert(offsetof(ScenarioLayout, sections_loaded) == 0x0848);
 static_assert(offsetof(ScenarioLayout, default_citizen) == 0x085c);
 static_assert(offsetof(ScenarioLayout, default_government) == 0x0868);
+static_assert(offsetof(ScenarioLayout, base_unit_type_count) == 0x0874);
 static_assert(offsetof(ScenarioLayout, building_count) == 0x0878);
 static_assert(offsetof(ScenarioLayout, city_count) == 0x087c);
 static_assert(offsetof(ScenarioLayout, citizen_count) == 0x0880);
@@ -254,6 +245,7 @@ struct Scenario : View<Scenario, ScenarioLayout> {
 	using View::View;
 	CIV3_FIELD(io) CIV3_FIELD(biq_size) CIV3_FIELD(path) CIV3_FIELD(path_changed) CIV3_FIELD(load_path)
 	CIV3_FIELD(sections_loaded) CIV3_FIELD(default_citizen) CIV3_FIELD(default_government)
+	CIV3_FIELD(base_unit_type_count)
 	CIV3_FIELD(building_count) CIV3_FIELD(city_count) CIV3_FIELD(citizen_count) CIV3_FIELD(colony_count)
 	CIV3_FIELD(culture_count) CIV3_FIELD(difficulty_count) CIV3_FIELD(era_count) CIV3_FIELD(espionage_count)
 	CIV3_FIELD(experience_count) CIV3_FIELD(resource_count) CIV3_FIELD(government_count)

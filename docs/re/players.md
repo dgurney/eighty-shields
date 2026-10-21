@@ -265,9 +265,8 @@ there.
 The tester (`tools/recomp/tests/players.py`) gives them a player with
 lists, arrays and DataIOs whose vtables are callbacks returning their size
 plus 8, the buffer the write writes and the records the read reads for the
-format it sets. The base's constructor passes the list constructor's
-address to the C++ runtime's vector constructor, which the tester points at
-the list constructor's copy (`pushed` in `civ3/overrides.toml`).
+format it sets, and stubs the C++ runtime's vector constructor, which the
+base's constructor passes the list constructor (the stub zeroes the lists).
 
 Not hand-written: the destructors, the static initialiser, the embedded
 classes' methods and the array functions the read calls.

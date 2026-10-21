@@ -269,6 +269,14 @@ order and register arguments as "<register>=<kind>":
   11.18; biq-stream:<tag> and biq-stream:<tag>-section, a stream of the
   stdio world over a file of a record, or of the section, cut short,
   longer or past the file's end, of each format;
+- the scenario's rules (rules.py, which describes them): unit-type,
+  int-list and terrain, records with valid lists and resource bits;
+  unit-type-stream, terrain-stream, resource-stream and int-list-stream,
+  streams on a record's bytes, and biq-unread, the bytes of a record left;
+  unit-types-stream and terrains-stream, streams on a section; and
+  rules-scenario, the scenario's fields that the sections' readers and
+  resizes use, of each version the readers tell apart; and record-count and
+  resource-count, the numbers of the resizes and the terrains' bits;
 - the C runtime's file functions' (files.py): fh, fh-in-table, stream,
   stream-or-null, stream-index, path, fopen-mode, find-spec, find-handle
   and filetime from the state's stdio world (world_value), which any of
@@ -345,7 +353,9 @@ end the process, _msize, the heap's set-up, WinMain, sprintf, the tiles'
 effects' removal, the queries of who holds a tile, which search the
 game's lists, what the units'
 functions call on other objects, a city's sprite's set-up and the deferred
-deletion of a listed object), are stubs that both
+deletion of a listed object, a terrain's default landmark, the game's
+error message and the C runtime's iterators over arrays of objects), are
+stubs that both
 sides run (hand-written code calls the stub of a function it names). A function of STUBS that is hand-written
 is copied for its own tests, which reach the hand-written function as
 civ3_tested_<name> (civ3/include/civ3/override.h), while the stub takes
@@ -401,7 +411,7 @@ from .. import frame
 from .. import overrides as overrides_toml
 from .. import registers
 from . import templates as T
-from . import biq, cities, dcl, files, flc, formats, heap, pcx, players
+from . import biq, cities, dcl, files, flc, formats, heap, pcx, players, rules
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -572,6 +582,8 @@ CODE_PAGE_EDGES = [M32 - 1, M32 - 2, M32 - 3, 0, 932, 936, 949, 950, 1361, 1252,
 NUMERIC["code-page"] = CODE_PAGE_EDGES
 # The formatted output's and input's numbers (formats.py).
 NUMERIC |= formats.NUMERIC
+# The scenario's rules' counts (rules.py).
+NUMERIC |= rules.NUMERIC
 # The code pages GetACP and GetOEMCP report (code_pages()): Windows' own, and
 # then any of CODE_PAGE_EDGES but the pseudo ones.
 SYSTEM_CODE_PAGES = [1252, 437, 932, 936, 949, 950, 1361, 65001, 20932, 54936, 0]
@@ -749,10 +761,10 @@ UNIT_KINDS = {"unit": len(objects.UNIT_EDGES), "unit-record": len(objects.UNIT_R
 CITY_GUESTS = (("record_write", 0x08), ("record_read", 0x0C), ("thiscall0", 0x10))
 CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RECORD_EDGES)}
 # Kinds whose edge states combine: a map, an arena, a DataIO object, a tile,
-# a player, a unit, a city or a scenario's record (biq.py) with what is around
-# it.
+# a player, a unit, a city or a scenario's record (biq.py, rules.py) with
+# what is around it.
 COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
-    biq.KINDS
+    biq.KINDS | rules.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1231,6 +1243,26 @@ GAME_STUBS = {
     # the game's: the call log has them with their arguments.
     "city_sprite_setup": Guest(3, RESULT + ("ret 12",), this=True, game=True),
     "deferred_delete": Guest(0, RESULT + ("ret",), this=True, game=True),
+    # The game's error message (the TERR section's reader's, for a count of
+    # terrains it does not take), a dialog box: the call log has its text's
+    # key and whether it is fatal.
+    "error_message": Guest(2, RESULT + ("ret",), game=True),
+    # A terrain's default landmark (civ3/game/biq/terrain.cpp), whose switch
+    # reads a table of indexes in the game's code, which the copies cannot
+    # reach: the call log has the terrain and the index, which it returns.
+    "terrain_default_landmark": Guest(1, ("mov eax, dword ptr [esp+4]", "ret 4"), this=True, game=True),
+    # The C runtime's iterators over arrays of objects, which call the
+    # objects' constructor or destructor on each. The constructors read
+    # bytes of their frames that nothing of theirs writes, which are what
+    # deeper frames left before (the unit types'), and those of the copies
+    # are not the hand-written code's. So the constructor's zeroes the
+    # elements, and the destructor's does nothing; the call log has the
+    # array, the element's size and the count, but not the functions, whose
+    # copies' addresses are not the game's.
+    "eh_vector_constructor_iterator": Guest(3, ("push edi", "mov edi, dword ptr [esp+8]",
+                                                "mov ecx, dword ptr [esp+12]", "imul ecx, dword ptr [esp+16]",
+                                                "xor eax, eax", "rep stosb", "pop edi", "ret 20"), game=True),
+    "eh_vector_destructor_iterator": Guest(3, ("ret 16",), game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1244,7 +1276,9 @@ STUBS = {
               0x00579ff0: "occupier_at", 0x005b4350: "count_units_at",
               0x005c0c70: "unit_escorters_reset", 0x00402720: "animation_construct",
               0x005c1840: "unit_set_escortee", 0x005c15f0: "unit_add_escorter",
-              0x004c8090: "city_sprite_setup", 0x005bec70: "deferred_delete"},
+              0x004c8090: "city_sprite_setup", 0x005bec70: "deferred_delete",
+              0x005dcab0: "error_message", 0x005f8680: "terrain_default_landmark",
+              0x00668ccf: "eh_vector_constructor_iterator", 0x00668a63: "eh_vector_destructor_iterator"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit",
@@ -1255,7 +1289,9 @@ STUBS = {
             0x0056d630: "occupier_at", 0x005a6060: "count_units_at",
             0x005b2370: "unit_escorters_reset", 0x00402270: "animation_construct",
             0x005b2f10: "unit_set_escortee", 0x005b2cd0: "unit_add_escorter",
-            0x004c0ac0: "city_sprite_setup", 0x005b0380: "deferred_delete"},
+            0x004c0ac0: "city_sprite_setup", 0x005b0380: "deferred_delete",
+            0x005cdac0: "error_message", 0x005e8e30: "terrain_default_landmark",
+            0x0064a4af: "eh_vector_constructor_iterator", 0x0064a257: "eh_vector_destructor_iterator"},
 }
 
 
@@ -1682,6 +1718,8 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return time_numeric(rng, k.base)
     if k.base in formats.NUMERIC:
         return formats.numeric(rng, k.base)
+    if k.base in rules.NUMERIC:
+        return rules.numeric(rng, k.base)
     if k.base in ("double", "double-bits"):
         r = rng.random()
         if r < 0.15:
@@ -2245,6 +2283,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 else:
                     null = index % 2 == 1 if edge else rng.random() < 0.25
                 vals[j] = dword(rng, st, lay, k, guests, null)
+        for j, (_, k) in enumerate(args):
+            if k.base in rules.KINDS:
+                vals[j] = rules.value(rng, lay, st, world, k.base, picks[j], ctx)
         for j, (dest, k) in enumerate(args):
             if k.base not in ("map", "map-world"):
                 continue
@@ -3307,7 +3348,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     # The hand-written functions whose addresses code pushes, as an array
     # iterator's constructor and destructor. (Recompiled ones that are pushed
     # are exception handlers, which never run.)
-    pointers = frozenset(va for va, ov in by_entry.items() if not ov.recompiled or ov.pushed)
+    pointers = frozenset(va for va, ov in by_entry.items() if not ov.recompiled)
 
     def pointed(fn) -> set[int]:
         return {ins.i.immediate32 for b in fn.blocks.values() for ins in b.insns
@@ -3500,8 +3541,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             raise ValueError(f"{path}: [{ov.name}] sets thread fields, but it uses no thread")
         recorded = bool(stub_of or callbacks or stubbed)
         process = frozenset(part for part, users in PROCESS.items() if users & set(stub_of)) | \
-            ({"files"} if any(k.base in WORLD_KINDS or k.base in ("stdio-world", "biq-stream") for _, k in args_)
-             else set())
+            ({"files"} if any(k.base in WORLD_KINDS or k.base in rules.STREAM_KINDS or
+                              k.base in ("stdio-world", "biq-stream") for _, k in args_) else set())
         copied_guests = {f"copy:{n}": copies[f] for n, f in zip(CFLTCVT_TABLE, table)} | \
             {f"copy:{n}": copies[f] for n, f in zip(objects.TILE_WORLD_SLOTS.values(), tile_methods)}
         args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks | copied_guests,

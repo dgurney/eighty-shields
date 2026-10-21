@@ -454,8 +454,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   others, cities whose parts and citizens have callbacks for their record
   methods, and their records of every version and format, the citizens in
   each order and a failure at each record (`cities.py`), the scenario's
-  records (`biq.py`) in files that streams read, whole, cut short or past
-  the file's end, and its arrays of them, the C++ runtime's
+  records (`biq.py`, `rules.py`) in files that streams read, whole, cut
+  short at each field or past the file's end, of each count, and its arrays
+  of them, the scenario's fields of each version their readers tell apart,
+  the C++ runtime's
   exceptions that own, borrow or lack their
   message, references to strings and `type_info`s with and without their
   cached name, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
@@ -515,7 +517,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   escorters' reset, a unit's animation's constructor, `set_escortee` and
   `add_escorter`, which work on other objects, a city's sprite's set-up,
   which works on the game's animations, the deferred deletion of an object
-  a list held, which works on a list of the game's, and `exit`, `_exit` and
+  a list held, which works on a list of the game's, a terrain's default
+  landmark, whose switch reads a table in the game's code, the game's error
+  message, a dialog box, the C runtime's iterators over arrays of objects,
+  which zero the elements rather than construct them, as the constructors
+  read what deeper frames left in theirs, which the copies' frames are not,
+  and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return, but for the registers other than esp,

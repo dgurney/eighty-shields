@@ -36,10 +36,6 @@
 #   recompiled  true for a recompiled function that hand-written ones call
 #               (CIV3_RECOMPILED): it keeps its body, under the name
 #               `civ3_<name>`, and has no args, returns, globals or thread
-#   pushed      true for a recompiled function whose address game code pushes
-#               for another to call (a constructor of the C++ runtime's array
-#               iterators): the tester points the copies' push at its copy,
-#               as it does for a hand-written function
 #   noreturn    true for a function that never returns (exit): the
 #               recompiler does not take the code after a call to it for the
 #               caller's when it checks a hand-written caller
@@ -286,6 +282,26 @@ str_new_building = { steam = 0x0074ca1c, gog = 0x0072f9e0, size = 13 }
 str_tech_name = { steam = 0x0074cc58, gog = 0x0072fc1c, size = 10 }
 str_buildings_added_2_08 = { steam = 0x0074acd8, gog = 0x0072dc80, size = 56 }
 str_buildings_removed_11_18 = { steam = 0x0074ac9c, gog = 0x0072dc44, size = 59 }
+# The scenario's unit types, terrains and resources (civ3/game/biq/,
+# docs/re/bic.md, "PRTO, TERR and GOOD"): the names their constructors give,
+# the terrains that a file of 12 lacks, the error a file of another number
+# of terrains shows, and the readers' notes of the versions they set up;
+# the tester keeps one apart, which would overlap GOG's text globals.
+str_new_proto = { steam = 0x0074cbbc, gog = 0x0072fb80, size = 10 }
+str_good_name = { steam = 0x0074cb68, gog = 0x0072fb2c, size = 10 }
+str_volcano = { steam = 0x0074b0dc, gog = 0x0072e084, size = 8 }
+str_marsh = { steam = 0x0074b0d4, gog = 0x0072e07c, size = 6 }
+str_bic_error_terr = { steam = 0x0074b0e4, gog = 0x0072e08c, size = 15 }
+str_prto_translating = { steam = 0x0074af28, gog = 0x0072ded0, size = 77 }
+str_prto_v2_11 = { steam = 0x0074aef0, gog = 0x0072de98, size = 56 }
+str_prto_v11_00 = { steam = 0x0074aeb4, gog = 0x0072de5c, size = 57 }
+str_prto_v11_01 = { steam = 0x0074ae78, gog = 0x0072de20, size = 57 }
+str_prto_v11_03 = { steam = 0x0074ae3c, gog = 0x0072dde4, size = 57 }
+str_prto_v11_05 = { steam = 0x0074ae00, gog = 0x0072dda8, size = 57 }
+str_terr_v3_09 = { steam = 0x0074b09c, gog = 0x0072e044, size = 56 }
+str_terr_v3_13 = { steam = 0x0074b064, gog = 0x0072e00c, size = 56 }
+str_terr_v11_10 = { steam = 0x0074b028, gog = 0x0072dfd0, size = 57, apart = true }
+str_terr_v11_12 = { steam = 0x0074afec, gog = 0x0072df94, size = 57 }
 game = { steam = 0x00a74e50, gog = 0x00a52658, size = 0x518 }
 # A saved game's format and GUID, as the loader reads them from its header.
 save_guid = { steam = 0x00a553b8, gog = 0x00a32bb4, size = 16 }
@@ -2414,7 +2430,9 @@ recompiled = true
 # both releases but for scheduling and registers. The tester's player is a
 # player with lists, arrays and records of its own (player.py); its write
 # writes to a player-buffer, and its read reads player-records, which set
-# the save's format, the scenario's counts and its version too.
+# the save's format, the scenario's counts and its version too. The
+# constructors' arrays of lists are zeroed by the tester's stub of the C++
+# runtime's vector constructor.
 
 [player_construct]
 steam = 0x00543fb0
@@ -2458,13 +2476,11 @@ level = "readable"
 steam = 0x00526500
 gog = 0x0051c800
 recompiled = true
-pushed = true
 
 [triple_list_destruct]
 steam = 0x00443a40
 gog = 0x00441c60
 recompiled = true
-pushed = true
 
 [triple_list_append]
 steam = 0x00443b30
@@ -2650,24 +2666,193 @@ steam = 0x004c8090
 gog = 0x004c0ac0
 recompiled = true
 
-[int_vector_resize]
-steam = 0x00583600
-gog = 0x00576770
-recompiled = true
+# The scenario's unit types, terrains and resources (civ3/game/biq/,
+# docs/re/bic.md, "PRTO, TERR and GOOD"), the same code in both releases but
+# for the registers some readers hold. Their records and sections are read
+# from streams of the stdio world on BIQ data (rules.py's kinds), the
+# sections' readers and the resizes take the scenario's fields where it has
+# them, rules-scenario, of each version the readers tell apart, and the
+# records' methods records of their own with valid lists and bits.
 
+[unit_types_read]
+steam = 0x005a3470
+gog = 0x00595c40
+args = ["ecx=rules-scenario", "unit-types-stream"]
+level = "readable"
+
+[unit_type_read]
+steam = 0x005f4d20
+gog = 0x005e54b0
+args = ["ecx=unit-type", "unit-type-stream", "int32"]
+level = "readable"
+
+[int_list_read]
+steam = 0x005f43d0
+gog = 0x005e4b70
+args = ["ecx=int-list", "int-list-stream", "biq-unread"]
+level = "readable"
+
+[int_list_reset]
+steam = 0x005f4380
+gog = 0x005e4b20
+args = ["ecx=int-list"]
+level = "readable"
+
+[unit_types_resize]
+steam = 0x005a9be0
+gog = 0x0059bfb0
+args = ["ecx=rules-scenario", "record-count"]
+level = "readable"
+
+[unit_type_construct]
+steam = 0x005a9ca0
+gog = 0x0059c070
+args = ["ecx=pointer:0x138"]
+level = "readable"
+
+[unit_type_reset]
+steam = 0x005f4560
+gog = 0x005e4d00
+args = ["ecx=unit-type"]
+level = "readable"
+
+[unit_type_destruct]
+steam = 0x00403a70
+gog = 0x00403590
+args = ["ecx=unit-type"]
+level = "readable"
+
+[unit_type_has_ability]
+steam = 0x005f4750
+gog = 0x005e4ef0
+args = ["ecx=pointer:0x138", "int32"]
+level = "readable"
+
+[unit_type_upgrade_actions]
+steam = 0x005f5310
+gog = 0x005e5ab0
+args = ["ecx=pointer:0x138"]
+level = "readable"
+
+[terrains_read]
+steam = 0x005a3cb0
+gog = 0x00596490
+args = ["ecx=rules-scenario", "terrains-stream"]
+level = "readable"
+
+[terrain_read]
+steam = 0x005f8b50
+gog = 0x005e9300
+args = ["ecx=terrain", "terrain-stream"]
+level = "readable"
+
+[terrains_resize]
+steam = 0x005aa0e0
+gog = 0x0059c420
+args = ["ecx=rules-scenario", "record-count"]
+level = "readable"
+
+[terrain_construct]
+steam = 0x005f8340
+gog = 0x005e8af0
+args = ["ecx=pointer:0xf0"]
+keeps.steam = { frame = [[-58, 2]] }
+level = "readable"
+
+[terrain_destruct]
+steam = 0x00403b80
+gog = 0x00403690
+args = ["ecx=terrain"]
+level = "readable"
+
+[terrain_set_resource_count]
+steam = 0x005f8600
+gog = 0x005e8db0
+args = ["ecx=terrain", "resource-count", "enum:2"]
+level = "readable"
+
+[terrain_share_resource_count]
+steam = 0x005f8460
+gog = 0x005e8c10
+args = ["ecx=terrain", "terrain"]
+level = "readable"
+
+[terrain_default_landmark]
+steam = 0x005f8680
+gog = 0x005e8e30
+args = ["ecx=pointer:0xf0", "enum:0x10"]
+level = "readable"
+
+[terrain_set_causes_disease]
+steam = 0x005f8570
+gog = 0x005e8d20
+args = ["ecx=pointer:0xf0", "int32"]
+level = "readable"
+
+[terrain_set_disease_strength]
+steam = 0x005f85b0
+gog = 0x005e8d60
+args = ["ecx=pointer:0xf0", "int32"]
+level = "readable"
+
+[terrain_set_disease_cured]
+steam = 0x005f85d0
+gog = 0x005e8d80
+args = ["ecx=pointer:0xf0", "int32"]
+level = "readable"
+
+[resource_read]
+steam = 0x005f30c0
+gog = 0x005e3860
+args = ["ecx=pointer:0x5c", "resource-stream"]
+level = "readable"
+
+[resources_resize]
+steam = 0x005a9980
+gog = 0x0059bd90
+args = ["ecx=rules-scenario", "record-count"]
+level = "readable"
+
+[resource_construct]
+steam = 0x005f2f00
+gog = 0x005e36a0
+args = ["ecx=pointer:0x5c"]
+level = "readable"
+
+# What they call: MSVC 6's vector<int> methods of the unit types' lists
+# (insert(where, n, &value), destroy(first, last), resize(n, &value),
+# erase(first, last) and size()) and the copy of ints they use; the text
+# parameters and error message of the TERR section's reader, which the
+# tester stubs; and the exception handlers of the resizes and of the unit
+# type's constructor.
 [int_vector_insert]
 steam = 0x004c9430
 gog = 0x0057aff0
 recompiled = true
 
-[int_vector_size]
-steam = 0x004c9410
-gog = 0x004f0cb0
+[int_vector_destroy]
+steam = 0x004c9640
+gog = 0x004c1e80
+recompiled = true
+
+[int_copy]
+steam = 0x00584200
+gog = 0x0052dd80
+recompiled = true
+
+[int_vector_resize]
+steam = 0x00583600
+gog = 0x00576770
 recompiled = true
 
 [int_vector_erase]
 steam = 0x00584af0
 gog = 0x004c1e50
+recompiled = true
+
+[int_vector_size]
+steam = 0x004c9410
+gog = 0x004f0cb0
 recompiled = true
 
 [id_list_reset]
@@ -2898,6 +3083,41 @@ recompiled = true
 [scenario_read_civilizations_unwind]
 steam = 0x0067f539
 gog = 0x006611c9
+recompiled = true
+
+[text_param_int]
+steam = 0x0063e350
+gog = 0x0061c570
+recompiled = true
+
+[text_param_string]
+steam = 0x0063e390
+gog = 0x0061c5a0
+recompiled = true
+
+[error_message]
+steam = 0x005dcab0
+gog = 0x005cdac0
+recompiled = true
+
+[unit_types_resize_unwind]
+steam = 0x0067f6fb
+gog = 0x0066138b
+recompiled = true
+
+[unit_type_construct_unwind]
+steam = 0x0067f75b
+gog = 0x006613eb
+recompiled = true
+
+[terrains_resize_unwind]
+steam = 0x0067f7fb
+gog = 0x0066148b
+recompiled = true
+
+[resources_resize_unwind]
+steam = 0x0067f69b
+gog = 0x0066132b
 recompiled = true
 
 # The engine's memory helpers (docs/re/engine.md). Steam's are compiled

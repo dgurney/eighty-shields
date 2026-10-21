@@ -311,3 +311,51 @@ def unit_object(rng: random.Random, place, write, vtable: list[int], edge: int |
         records.append(place(len(out), rng.randrange(4)))
         write(records[-1], out)
     return obj, records
+
+# The scenario's records (civ3/include/civ3/game/biq/): a unit type with its
+# three lists, a list on its own (MSVC 6's vector<int> at its `items`), a
+# terrain and a resource.
+INT_LIST = Struct("IntList", 0x18, {
+    "unknown_0": (0x00, "i", 1), "count": (0x04, "i", 1), "allocator": (0x08, "B", 1), "first": (0x0C, "I", 1),
+    "last": (0x10, "I", 1), "end": (0x14, "I", 1),
+})
+UNIT_TYPE_LISTS = (0xDC, 0xF8, 0x110)
+UNIT_TYPE = Struct("UnitType", 0x138, {
+    "unread": (0x000, "I", 1), "zone_of_control": (0x004, "i", 1), "name": (0x008, "B", 32),
+    "civilopedia_entry": (0x028, "B", 32), "bombard_strength": (0x048, "i", 1), "bombard_range": (0x04C, "i", 1),
+    "capacity": (0x050, "i", 1), "shield_cost": (0x054, "i", 1), "defence": (0x058, "i", 1), "icon": (0x05C, "i", 1),
+    "attack": (0x060, "i", 1), "operational_range": (0x064, "i", 1), "population_cost": (0x068, "i", 1),
+    "rate_of_fire": (0x06C, "i", 1), "movement": (0x070, "i", 1), "required_tech": (0x074, "i", 1),
+    "upgrade_to": (0x078, "i", 1), "required_resources": (0x07C, "i", 3), "abilities": (0x088, "I", 1),
+    "ai_strategies": (0x08C, "I", 1), "available_to": (0x090, "I", 1), "old_orders": (0x094, "I", 1),
+    "old_air_missions": (0x098, "I", 1), "unit_class": (0x09C, "i", 1), "base_type": (0x0A0, "i", 1),
+    "hit_point_bonus": (0x0A4, "i", 1), "actions": (0x0A8, "I", 5), "bombard_effects": (0x0BC, "i", 1),
+    "ignore_movement_cost": (0x0C0, "B", 14), "requires_support": (0x0D0, "i", 1), "cost_format": (0x0D4, "i", 1),
+    "unknown_d8": (0x0D8, "i", 1), "unit_telepads": (0x0DC, "I", 6), "enslave_results_in": (0x0F4, "i", 1),
+    "stealth_targets": (0x0F8, "I", 6), "building_telepads": (0x110, "I", 6), "creates_craters": (0x128, "B", 1),
+    "worker_strength": (0x12C, "f", 1), "more_abilities": (0x130, "I", 1), "air_defence": (0x134, "i", 1),
+})
+TERRAIN = Struct("Terrain", 0xF0, {
+    "resource_bits_borrowed": (0x00, "I", 1), "unread": (0x04, "I", 1), "resource_bits": (0x08, "I", 1),
+    "name": (0x0C, "B", 32), "civilopedia_entry": (0x2C, "B", 32), "irrigation_bonus": (0x4C, "i", 1),
+    "mining_bonus": (0x50, "i", 1), "road_bonus": (0x54, "i", 1), "defence_bonus": (0x58, "i", 1),
+    "movement_cost": (0x5C, "i", 1), "resource_count": (0x60, "i", 1), "food": (0x64, "i", 1),
+    "shields": (0x68, "i", 1), "commerce": (0x6C, "i", 1), "worker_job": (0x70, "i", 1),
+    "pollution_effect": (0x74, "i", 1), "allow_cities": (0x78, "B", 1), "impassable": (0x7A, "B", 1),
+    "impassable_by_wheeled": (0x7B, "B", 1), "allow_radar_towers": (0x7F, "B", 1), "unknown_80": (0x80, "i", 1),
+    "landmark_enabled": (0x84, "B", 1), "landmark_food": (0x88, "i", 1), "landmark_defence_bonus": (0xA4, "i", 1),
+    "landmark_name": (0xA8, "B", 32), "landmark_civilopedia_entry": (0xC8, "B", 32), "flags": (0xE8, "I", 1),
+    "disease_strength": (0xEC, "i", 1),
+})
+RESOURCE = Struct("Resource", 0x5C, {
+    "unread": (0x00, "I", 1), "name": (0x04, "B", 24), "civilopedia_entry": (0x1C, "B", 32), "type": (0x3C, "i", 1),
+    "appearance_ratio": (0x40, "i", 1), "disappearance_probability": (0x44, "i", 1), "icon": (0x48, "i", 1),
+    "required_tech": (0x4C, "i", 1), "food": (0x50, "i", 1), "shields": (0x54, "i", 1), "commerce": (0x58, "i", 1),
+})
+# The scenario's fields that the sections' readers and resizes use (they
+# are spread over its 0x24f68 bytes, which the tester does not have room
+# for: the kind places just these).
+SCENARIO_FIELDS = {"load_path": (0x63F, 0x104), "base_unit_type_count": (0x874, 4), "resource_count": (0x89C, 4),
+                   "unit_type_count": (0x8A8, 4), "terrain_count": (0x8BC, 4), "version_major": (0x8D8, 4),
+                   "version_minor": (0x8DC, 4), "old_format": (0xBA0, 4), "resources": (0x3CCC, 4),
+                   "unit_types": (0x3CD8, 4), "terrains": (0x3E20, 4)}

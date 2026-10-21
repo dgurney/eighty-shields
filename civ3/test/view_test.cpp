@@ -544,6 +544,65 @@ void game_views() {
 	CHECK_EQ(s.civilizations()[1].addr, kCivilization + 0x974);
 	CHECK_EQ(biq::Civilization::get_free_tech, 0x1cu);
 	CHECK_EQ(biq::Civilization::effective_aggression, 0x20u);
+	// The rules' records, as the scenario's arrays hold them, with values of
+	// conquests.biq (docs/re/bic.md, "PRTO, TERR and GOOD"): the second unit
+	// type, the hills and the first resource.
+	s.unit_types().set(0x28000);
+	const biq::UnitType worker = s.unit_types()[1];
+	CHECK_EQ(worker.addr, 0x28000u + 0x138);
+	worker.name() = "Worker";
+	worker.shield_cost() = 10;
+	worker.movement() = 1;
+	worker.ai_strategies() = 1u << biq::UnitType::terraform;
+	worker.actions()[biq::UnitType::worker_actions] = 0x1fffd;
+	worker.worker_strength() = 1.0f;
+	worker.stealth_targets().count() = 2;
+	worker.stealth_targets().items().last().set(0x29000);
+	worker.air_defence() = 3;
+	CHECK(std::memcmp(m + 0x28138 + 8, "Worker", 7) == 0);
+	CHECK_EQ(rc::rd32(m, 0x28138 + 0x54), 10u);
+	CHECK_EQ(rc::rd32(m, 0x28138 + 0x70), 1u);
+	CHECK_EQ(rc::rd32(m, 0x28138 + 0x8c), 0x1000u);
+	CHECK_EQ(rc::rd32(m, 0x28138 + 0xb0), 0x1fffdu);
+	CHECK_EQ(rc::rd32(m, 0x28138 + 0x12c), 0x3f800000u);
+	CHECK_EQ(rc::rd32(m, 0x28138 + 0xfc), 2u);
+	CHECK_EQ(rc::rd32(m, 0x28138 + 0x108), 0x29000u);
+	CHECK_EQ(rc::rd32(m, 0x28138 + 0x134), 3u);
+	CHECK_EQ(worker.ignore_movement_cost()[13].addr, 0x28138u + 0xcd);
+	CHECK_EQ(biq::UnitType::tag, fourcc("PRTO"));
+
+	s.terrains().set(0x2a000);
+	const biq::Terrain hills = s.terrains()[biq::Terrain::hills];
+	CHECK_EQ(hills.addr, 0x2a000u + 5 * 0xf0);
+	hills.defence_bonus() = 50;
+	hills.movement_cost() = 2;
+	hills.landmark_movement_cost() = 2;
+	hills.resource_count() = 26;
+	hills.resource_bits().set(0x2b000);
+	hills.resource_bits()[3] = 0x02;
+	hills.flags() = biq::Terrain::impassable_by_wheeled_flag;
+	hills.disease_strength() = biq::Terrain::default_disease_strength;
+	CHECK_EQ(rc::rd32(m, 0x2a4b0 + 0x58), 50u);
+	CHECK_EQ(rc::rd32(m, 0x2a4b0 + 0x5c), 2u);
+	CHECK_EQ(rc::rd32(m, 0x2a4b0 + 0xa0), 2u);
+	CHECK_EQ(rc::rd32(m, 0x2a4b0 + 0x60), 26u);
+	CHECK_EQ(rc::rd8(m, 0x2b003), 2u);
+	CHECK_EQ(rc::rd32(m, 0x2a4b0 + 0xe8), 2u);
+	CHECK_EQ(rc::rd32(m, 0x2a4b0 + 0xec), 50u);
+
+	s.resources().set(0x2c000);
+	const biq::Resource horses = s.resources()[0];
+	horses.name() = "Horses";
+	horses.type() = biq::Resource::strategic;
+	horses.required_tech() = 4;
+	horses.commerce() = 1;
+	CHECK(std::memcmp(m + 0x2c000 + 4, "Horses", 7) == 0);
+	CHECK_EQ(rc::rd32(m, 0x2c000 + 0x3c), 2u);
+	CHECK_EQ(rc::rd32(m, 0x2c000 + 0x4c), 4u);
+	CHECK_EQ(rc::rd32(m, 0x2c000 + 0x58), 1u);
+	CHECK_EQ(s.resources()[25].addr, 0x2c000u + 25 * 0x5c);
+	s.base_unit_type_count() = 124;
+	CHECK_EQ(rc::rd32(m, kScenario + 0x874), 124u);
 
 	rc::Cpu c;
 	c.mem = m;

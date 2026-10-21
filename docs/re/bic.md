@@ -38,6 +38,7 @@ Its size is 0x24f68 to 0x24f88 bytes, to the next global (0x00a0ac90 /
 | `sections_loaded` | 0x848 | uint32[5] | a bit per section as it loads, as in the loader's request mask (below): -1 from the constructor, 0 from the reset |
 | `default_citizen` | 0x85c | int32 | the last CTZN record whose first field is set |
 | `default_government` | 0x868 | int32 | the last GOVT record whose `is_default` is set, else 0: Despotism, 1, in the benchmark |
+| `base_unit_type_count` | 0x874 | int32 | the PRTO records whose `base_type` is -1, which the PRTO reader counts ("PRTO, TERR and GOOD"); a saved game's GAME record of a format before 0x11 sizes an array by it; 124 in the benchmark |
 | counts | 0x878 to 0x8c4 | int32 | one per section (below), compared signed |
 | `transition_government` | 0x8c8 | int32 | the last GOVT record whose `is_transition` is set, else -1: Anarchy, 0 |
 | `version` | 0x8cc | 0x2d4 bytes | the VER# record (below) |
@@ -48,9 +49,7 @@ Not declared: a byte at 0x1c that reading the "BIC " record sets; a char[0x104]
 at 0x22c, in the record; at 0x860 and 0x864 dwords that CULT's load sets to
 0 and -1; at
 0x86c the first LEAD record with 0x08 set, else 0 **[guess: the human
-player]**; at 0x870 the TECH records whose era is not -1; at 0x874 the PRTO
-records with 0xa0 equal to -1 (a saved game's GAME record of a format
-before 0x11 sizes an array by it **[guess: base unit types]**); the GAME
+player]**; at 0x870 the TECH records whose era is not -1; the GAME
 section's object at 0xbc8, the RULE section's at 0x3cdc (vtable
 0x0068775c / 0x0066a650), and at 0x3e2c the pointer to the FLAV section's
 records, which are nested.
@@ -98,6 +97,239 @@ to the map. After the benchmark save's load, the words are 0x1ffff, 0, 1, 0
 and 1. The BLDG record's name is at 0x44 (char[32]; the constructor sets
 "New Building" with `strncpy` of 31 and a NUL): the benchmark's are Palace,
 Barracks, Granary, Temple and so on to Secret Police HQ, the 83rd.
+
+## PRTO, TERR and GOOD
+
+The unit types, the terrains and the resources: the rules that units, tiles
+and the path search read (`civ3/include/civ3/game/biq/unit_type.h`,
+`terrain.h` and `resource.h`). A unit's type, a tile's terrain and a tile's
+resource are indexes in their arrays. The records' code is the same in
+both releases, but for the registers some of the readers hold. The fields
+are from the readers and constructors of both releases, and from
+`conquests.biq` (decompressed: GOOD records of 88 bytes, TERR records of
+233 and PRTO records of 255 bytes and 4 per int of their lists, as the
+fields below add up to). The benchmark's values below are the same in
+both releases after the save's load.
+
+| Function | Steam | GOG | Convention |
+|---|---|---|---|
+| PRTO's reader `(stream)`: the section | 0x005a3470 | 0x00595c40 | thiscall on the scenario, `ret 4` |
+| a unit type's read `(stream, version)` (the version is not used), constructor, reset, destructor | 0x005f4d20, 0x005a9ca0, 0x005f4560, 0x00403a70 | 0x005e54b0, 0x0059c070, 0x005e4d00, 0x00403590 | thiscall, `ret 8`, `ret`, `ret`, `ret` |
+| a list's read `(stream, record)`, reset | 0x005f43d0, 0x005f4380 | 0x005e4b70, 0x005e4b20 | thiscall, `ret 8`, `ret` |
+| `has_ability(index)`: bit `index` of `abilities`, from 32 of `more_abilities` | 0x005f4750 | 0x005e4ef0 | thiscall, `ret 4`; a bool in al |
+| the translation of a file's actions before 10.0 | 0x005f5310 | 0x005e5ab0 | thiscall |
+| a unit type's write `(stream)` | 0x005f4790 | 0x005e4f20 | thiscall, `ret 4` |
+| TERR's reader `(stream)` | 0x005a3cb0 | 0x00596490 | thiscall on the scenario, `ret 4` |
+| a terrain's read `(stream)`, constructor, destructor | 0x005f8b50, 0x005f8340, 0x00403b80 | 0x005e9300, 0x005e8af0, 0x00403690 | thiscall, `ret 4`, `ret`, `ret` |
+| `set_resource_count(count, allocate)`, `share_resource_count(Terrain*)`, `default_landmark(index)` | 0x005f8600, 0x005f8460, 0x005f8680 | 0x005e8db0, 0x005e8c10, 0x005e8e30 | thiscall, `ret 8`, `ret 4`, `ret 4` |
+| the flags' setters: causes disease, cured, disease strength | 0x005f8570, 0x005f85d0, 0x005f85b0 | 0x005e8d20, 0x005e8d80, 0x005e8d60 | thiscall, `ret 4` |
+| TERR's writer, a terrain's write `(stream)` | 0x005a53c0, 0x005f8740 | 0x00597b30, 0x005e8ef0 | thiscall, `ret 4` |
+| a resource's read `(stream)`, constructor, write `(stream)` | 0x005f30c0, 0x005f2f00, 0x005f2fa0 | 0x005e3860, 0x005e36a0, 0x005e3740 | thiscall, `ret 4`, `ret`, `ret 4` |
+
+GOOD's section has no reader of its own: the loader (0x005a1ab0 / 0x00594290)
+reads it inline, at 0x005a1d6d / 0x0059454b: the tag again, the count, the
+resize and each record's read. The writer (0x005a48a0 / 0x00597070) writes
+PRTO's and GOOD's inline and TERR's with its own function. A terrain is not
+always an array's: the object of vtable 0x0068814c / 0x0066b04c that
+0x004dadf0 / 0x004d2800 constructs has one of its own, from `new(0xf0)`, at
++0x130.
+
+### The resizes
+
+PRTO's and TERR's resizes (above, "Sections") free the array with the C
+runtime's `eh_vector_destructor_iterator` and the records' destructor, then
+`delete` the block with its count before the array; then for a count above
+0 they make `new(count * size + 4)`, write the count first and construct
+the records with `eh_vector_constructor_iterator`. They keep the block in
+their argument's slot and set the count whatever happens, with no array for
+a count of 0 or less or a failed allocation. GOOD's resize frees its array
+with a plain `delete` (no destructors, no count before it), makes
+`new(count * 0x5c)` and runs the constructor on each record itself. The
+exception handlers of the three and of the unit type's constructor are
+0x0067f6fb, 0x0067f7fb, 0x0067f69b and 0x0067f75b / 0x0066138b, 0x0066148b,
+0x0066132b and 0x006613eb.
+
+### The readers
+
+A record's reader reads its length (`fread(&unread, 4, 1)`, which it does
+not count), then each field with `fread(field, 1, size)` if `unread >=
+size`, taking off what fread returns; at the end it seeks past what is left
+(`fseek(stream, unread, SEEK_CUR)`) and leaves that in the record. In a
+*run* of fields, the first that does not fit skips the rest of the run; the
+other fields are tested on their own. A field that is not read keeps the
+constructor's value, but for those with a *default* below, which the reader
+stores instead.
+
+The PRTO reader reads the tag again, the count, resizes the array and reads
+each record. It counts the records whose `base_type` is -1 in
+`base_unit_type_count`, then sets up what older versions lack. The version
+is `major + minor * 0.01f`: on the x87, `fild qword` of the minor version as
+an unsigned dword, `fmul` by 0.01f and `fiadd` of the major. It is stored
+as a float, which each test loads and compares with a float constant
+(Steam: `test ah, 1; je`, GOG: `test ah, 5; jp`). Each test of a version
+below 10.0, 2.11, 11.0, 11.01, 11.03 and 11.05 notes it with
+OutputDebugStringA ("[Scenario::loadPRTO()]: Setting up data added in
+v2.11", and so on), then goes over the records:
+
+- below 10.0: the translation of `old_orders` and `old_air_missions`
+  (bits 0 to 4 to `actions[0]`, 5 to 13 to `[1]`, 14 to 26 to `[2]`; of the
+  air missions 0 to 4 to `[3]` and 5 to 18 to `[4]`, after clearing them),
+  which then zeroes both;
+- below 2.11: bits of `actions[4]` from the others (from `[1]` bit 4, `[2]`
+  bits 0 or 2, 2, 3, 2, 6, 7, 8, 10, 11, 11 and `[3]` bits 0 and 4, to bits
+  1 to 13 in turn);
+- below 11.0: `actions[0]` bit 6 from its bit 2, bit 5 from the AI's bit 3;
+  `actions[1]` bit 9 for a land unit with an attack that is not immobile;
+  `actions[2]` bits 13 to 15 for the terraformers; `actions[4]` bit 0 from
+  `actions[0]` bit 6, bit 14 from `actions[2]` bit 11, and bit 15 from
+  `actions[0]` bit 4 or `actions[3]` bit 3;
+- below 11.01: `actions[0]` bit 5 for those that are not immobile;
+- below 11.03: `actions[4]` bit 16 for all;
+- below 11.05: `bombard_effects` 1 for those with a bombard strength.
+
+The TERR reader reads the tag and the count, sets `old_format` to 0 and
+always makes 14 records. A count of 14 reads them in order. A count of 12
+reads the first 9 to 0 to 8 and the last 3 to 11 to 13, and sets
+`old_format`: the marsh and the volcano stay as constructed. Any other count
+shows the error BIC_ERROR_TERR (the text parameters 0 = 14 and 0 = the
+file's path, 0x0063e350 and 0x0063e390 / 0x0061c570 and 0x0061c5a0, then
+0x005dcab0 / 0x005cdac0 `(key, 1)`) and then reads that many records into
+the 14, past them for more than 14, as the original does. Its version is
+stored with `fst`, so that its first test compares the unrounded sum
+(`test ah, 0x41`, Steam's `je`, GOG's `jp`); for a 12.03 file that is above
+12.03f, and the test does not hold:
+
+- at most 12.03: the marsh and the jungle cause disease of strength 50,
+  not cured, and the flood plain causes it, cured;
+- below 12.0: the marsh and the volcano get bits of the desert's count of
+  resources (if they have none), the flags 0, 0, 1, 1, 0, 0, 0, 0 (volcano)
+  and 0, 0, 0, 1, 0, 1, 1, 0 (marsh) from `allow_cities` on, movement costs
+  9 and 2 and their names;
+- below 12.02: each terrain's `default_landmark(index)`: the landmark's
+  fields from the terrain's, the names copied with `strncpy` of 31 (no NUL
+  after), and `landmark_enabled` for desert, plains, grassland, hills,
+  mountains, forest and sea;
+- below 3.09 (noted): no cities on mountains, coast, sea and ocean;
+- below 3.13 (noted): no colonies on coast, sea and ocean;
+- below 11.10 (noted): mountains and jungle impassable by wheeled units;
+- below 11.12 (noted): no airfields, forts, outposts or radar on coast, sea
+  and ocean.
+
+The writers write the same fields in the same order with `fwrite(field, 1,
+size)` (each a record's length placeholder first, then its fields, then
+the length, the bytes written, over the placeholder). They keep the length
+in the stream's argument slot. TERR's writes `landmark_mining_bonus` again
+in the place of the dword that its reader does not keep; `conquests.biq`
+has that.
+
+### Unit types
+
+0x138 bytes (the resize's `new(count * 0x138 + 4)`, the readers' stride).
+*File* is the field's offset in the file's record from its length on,
+which is the record's own up to the padding after `ignore_movement_cost`;
+after the first list it depends on the lists' counts.
+
+| Field | Offset | Type | File | Default | What |
+|---|---|---|---|---|---|
+| `unread` | 0x000 | uint32 | length | | what is left of the length; 0 in the benchmark |
+| `zone_of_control` | 0x004 | int32 | 0x04 | | *zoneOfControl*: 1 for Cavalry, Tank, Mech Infantry, Modern Armor, Army, Panzer, Cossack and the rest of 16 |
+| `name`, `civilopedia_entry` | 0x008, 0x028 | char[32] | 0x08, 0x28 | | "Settler", "PRTO_Settler"; read only together (the entry only if the name was); the constructor gives "New Proto" (0x0074cbbc / 0x0072fb80) and "" with `strncpy` of 31 and a NUL |
+| `bombard_strength`, `bombard_range` | 0x048, 0x04c | int32 | 0x48 | | a run of 13 to `upgrade_to`; Catapult 4 and 1, Bomber 12 |
+| `capacity` | 0x050 | int32 | 0x50 | | units it carries: Galleon 4, Army 3 |
+| `shield_cost` | 0x054 | int32 | 0x54 | | Settler 30, Army 400; ×10 for a record of `cost_format` below 7 |
+| `defence`, `icon`, `attack`, `operational_range`, `population_cost` | 0x058 to 0x068 | int32 | 0x58 to 0x68 | | Galleon's defence 2; icon mostly the record's index; Bomber's range 10; Settler's population 2 |
+| `rate_of_fire` | 0x06c | int32 | 0x6c | | Bomber 3; the constructor's clamp gives 0 (at most 10) |
+| `movement` | 0x070 | int32 | 0x70 | | whole moves: Galleon 4, Leader 3; the constructor's clamp gives 1 (1 to 100) |
+| `required_tech`, `upgrade_to` | 0x074, 0x078 | int32 | 0x74, 0x78 | | TECH and PRTO indexes or -1: Explorer's tech 32, Catapult's upgrade 109 |
+| `required_resources` | 0x07c | int32[3] | 0x7c | | GOOD indexes or -1: Bomber's {4, -1, -1} |
+| `abilities` | 0x088 | uint32 | 0x88 | | `has_ability`'s first 32 (a run of 8 to `hit_point_bonus`); Warrior 0x2, Explorer 0x10 (all terrain as roads **[guess, C3X]**); 10 is immobile **[guess, C3X]** |
+| `ai_strategies` | 0x08c | uint32 | 0x8c | | a bit per strategy: Settler 0x2000 (13, settle), Worker 0x1000 (12, terraform), which the movement cost tests |
+| `available_to` | 0x090 | uint32 | 0x90 | | 0xfffffffe **[guess: a bit per RACE record]** |
+| `old_orders`, `old_air_missions` | 0x094, 0x098 | uint32 | 0x94, 0x98 | | a file's actions before 10.0 (*standardOrdersSpecialActions*, *airMissions*); 0 once translated; the constructor leaves them |
+| `unit_class` | 0x09c | int32 | 0x9c | | 0 land, 1 sea, 2 air (112, 21 and 8 of them), which the movement cost compares |
+| `base_type` | 0x0a0 | int32 | 0xa0 | | *otherStrategy*: -1, or the PRTO record of which this one is a copy with another AI strategy (records 124 to 140) |
+| `hit_point_bonus` | 0x0a4 | int32 | 0xa4 | | 2 have 1 |
+| `actions` | 0x0a8 | uint32[5] | 0xa8 (20 bytes) | | a word each of orders, special actions, worker actions, air missions and *actionsMix*: an action's id has its word in the top 4 bits; Settler 0x7f, 0x1, 0x1002, 0, 0x18001; the constructor's words 0, and the orders' 0x0fffffff |
+| `bombard_effects` | 0x0bc | int32 | 0xbc | | 16 have 1 |
+| `ignore_movement_cost` | 0x0c0 | uint8[14] | 0xc0 | | per terrain; 0x005cb3b0 / 0x005bc830 reads it for the movement cost; 86 records have [12] set |
+| `requires_support` | 0x0d0 | int32 | 0xce | | 110 have 1; the constructor gives 1 (the two bytes before are padding) |
+| `cost_format` | 0x0d4 | int32 | 0xd2 | 0 | *useExactCost* in the community's notes; the reader multiplies `shield_cost` by 10 below 7 and then sets 7; 7 everywhere |
+| `unknown_d8` | 0x0d8 | int32 | 0xd6 | 0 | 0 everywhere **[guess: *telepadRange*]** |
+| `unit_telepads` | 0x0dc | IntList | 0xda | | empty everywhere |
+| `enslave_results_in` | 0x0f4 | int32 | | -1 | Man-O-War 63, Privateer 65, Javelin Thrower 1 |
+| `stealth_targets` | 0x0f8 | IntList | | | Submarine's 18 types, Stealth Fighter's 92 |
+| `building_telepads` | 0x110 | IntList | | | empty everywhere; the reset leaves it |
+| `creates_craters` | 0x128 | uint8 | | 0 | 19 have 1; 3 bytes of padding |
+| `worker_strength` | 0x12c | float | | 1.0 or 0 | Worker 1.0; the default is 1.0 for the terraformers (`ai_strategies` bit 12) and those with any of `actions[2]` bits 0, 2 to 10 and 13 to 16 |
+| `more_abilities` | 0x130 | uint32 | | 0 | `has_ability` from 32 on; 0 everywhere |
+| `air_defence` | 0x134 | int32 | | 0 | Flak 2, Mobile SAM 4, AEGIS Cruiser 3 |
+
+A list (`biq::IntList`, 0x18 bytes) is the file's int, count and ints: its
+`unknown_0` (1 everywhere; the reset gives 1), `count`, and an MSVC 6
+`std::vector<int>` at 0x08 (its allocator's byte, then the start, end and
+capacity of its block). Its reader reads the first field, then the count;
+it resizes the vector to the count (`insert(end, n, &zero)` 0x004c9430 /
+0x0057aff0 or `destroy(first + count, end)` 0x004c9640 / 0x004c1e80), then
+reads each int while 4 bytes are left: an int not read keeps its value, 0
+for a new one. With less than 4 bytes left it resets the list. The
+constructor copies an uninitialised byte of its frame into each vector's
+allocator byte (0 in the benchmark).
+
+### Terrains
+
+0xf0 bytes, in the order of the tiles' terrain types: desert, plains,
+grassland, tundra, flood plain, hills, mountains, forest, jungle, marsh,
+volcano, coast, sea, ocean. *File* is the field's offset in the file's
+record from its length on; the bits' bytes move the fields after them.
+
+| Field | Offset | Type | File | Default | What |
+|---|---|---|---|---|---|
+| `resource_bits_borrowed` | 0x00 | uint32 | | | 0 while `resource_bits` are the terrain's own, which it frees; `set_resource_count(n, false)` sets 1 and no bits |
+| `unread` | 0x04 | uint32 | length | | |
+| `resource_bits` | 0x08 | uint8* | 0x08 | | a bit per GOOD record that can appear: `(count + 7) >> 3` bytes (`sar`), read if the count is not 0 and that many bytes are left. Desert 14 08 00 01: saltpeter, oil, incense, oasis |
+| `resource_count` | 0x60 | int32 | 0x04 | | 26; reading it frees the bits (if owned) and makes zeroed new ones for a count other than 0. The reader keeps it in its stream's argument slot |
+| `name`, `civilopedia_entry` | 0x0c, 0x2c | char[32] | | | "Desert", "TERR_Desert"; read together |
+| `irrigation_bonus`, `mining_bonus`, `road_bonus` | 0x4c to 0x54 | int32 | | | a run of 5 to `movement_cost`; hills' mining 2 |
+| `defence_bonus` | 0x58 | int32 | | | percent: hills 50, mountains 100, volcano 80; the constructor's clamp allows -100 to 1000 |
+| `movement_cost` | 0x5c | int32 | | | hills 2, mountains 3, which the tile's movement cost (0x005eb4b0 / 0x005dbf60) returns for a tile without a landmark |
+| `food`, `shields`, `commerce` | 0x64 to 0x6c | int32 | | | read as 12 bytes: grassland's food 2, forest's shields 2, coast's commerce 2 |
+| `worker_job`, `pollution_effect` | 0x70, 0x74 | int32 | | | a run of two: plains 5 and 0, forest 6 and 14, marsh 7 and 11, others -1 **[guess: *workerJob* (TFRM) and *pollutionEffect* (TERR)]** |
+| `allow_cities` to `allow_radar_towers` | 0x78 to 0x7f | uint8 ×8 | | | a run: cities, colonies, impassable, impassable by wheeled, airfields, forts, outposts, radar towers. The constructor gives 1 but 0 for the two impassabilities |
+| `unknown_80` | 0x80 | int32 | | 0 | 3 everywhere; the constructor gives 3 |
+| `landmark_enabled` | 0x84 | uint8 | | | 3 bytes of padding |
+| `landmark_food` to `landmark_defence_bonus` | 0x88 to 0xa4 | int32 ×8 | | | a run: food, shields, commerce, irrigation, mining, road, movement cost, defence; the constructor leaves them |
+| `landmark_name`, `landmark_civilopedia_entry` | 0xa8, 0xc8 | char[32] | | | "LM Desert", "TERR_Desert" |
+| (none) | | int32 | | | a dword that the reader reads into its stream's argument slot and drops; the writer writes `landmark_mining_bonus` |
+| `flags` | 0xe8 | uint32 | | | read only after that dword. Bit 0 impassable, 1 impassable by wheeled, 2 causes disease (0x005f8560, which the city's disease 0x004bb590 / 0x004b45a0 counts), 3 cured by a building of flag 8 **[guess: an aqueduct]** (0x005f85c0); the higher bits are what the editor left, 0xcccccccX in conquests.biq. The default sets bits 0 and 1 from the impassabilities and clears 2 and 3; the constructor clears the low 4 and leaves the rest |
+| `disease_strength` | 0xec | int32 | | 50 | 50 everywhere |
+
+### Resources
+
+0x5c bytes, `new(count * 0x5c)`.
+
+| Field | Offset | Type | What |
+|---|---|---|---|
+| `unread` | 0x00 | uint32 | |
+| `name` | 0x04 | char[24] | "Horses"; the constructor gives "Good Name" (0x0074cb68 / 0x0072fb2c) with `strncpy` of 23 and a NUL |
+| `civilopedia_entry` | 0x1c | char[32] | "GOOD_Horses" |
+| `type` | 0x3c | int32 | 0 bonus, 1 luxury, 2 strategic (a run of 5 to `required_tech`) |
+| `appearance_ratio`, `disappearance_probability`, `icon` | 0x40 to 0x48 | int32 | Horses 160, Iron's 800, 0 to 25 |
+| `required_tech` | 0x4c | int32 | TECH index or -1: Horses 4; the constructor gives -1 |
+| `food`, `shields`, `commerce` | 0x50 to 0x58 | int32 | read as 12 bytes: Whales 1, 1, 2; Gems' commerce 4 |
+
+### Hand-written
+
+`civ3/game/biq/` hand-writes the records' readers, constructors, resets,
+destructors and the methods the readers call, the three resizes, and the
+PRTO and TERR sections' readers, at `readable`. They call the vector's
+methods, which stay recompiled, as the original does. GOOD's section stays
+in the recompiled loader, and the writers are recompiled. The tester stubs
+`eh_vector_constructor_iterator` (zeroing the records),
+`eh_vector_destructor_iterator`, `default_landmark` and the error message
+for the resizes' and the sections' tests: the copies cannot reach the
+constructors and destructors through the game's addresses that they pass,
+nor the table of indexes in `default_landmark`'s code. So
+`default_landmark`'s own tests compare only indexes above 12.
 
 ## BLDG, TECH, GOVT, RACE and CTZN
 

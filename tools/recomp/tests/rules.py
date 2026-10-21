@@ -1,0 +1,420 @@
+"""The scenario's rules for the overrides suite (gen_overrides.py): unit
+types, terrains and resources (civ3/game/biq/, docs/re/bic.md, "PRTO, TERR
+and GOOD"), their records as a BIQ file has them, which a stream of the
+stdio world reads (files.py), and the scenario's fields that the sections'
+readers and resizes use. gen_overrides registers the kinds among its
+combined ones, whose edge cases combine:
+
+- unit-type: a unit type of random bytes whose three lists' vectors
+  (world.INT_LIST) are null or hold a few ints in the data region, by
+  LIST_EDGES each;
+- int-list: one such list on its own;
+- terrain: a terrain of random bytes whose resource bits are null or a
+  block of the bytes its count needs, its own or borrowed (TERRAIN_EDGES);
+- unit-type-stream, terrain-stream, resource-stream: a stream on a file
+  that holds a record, its length and its fields, with what follows it:
+  each record of every length up to its fields' and beyond, cut at each
+  field and within each, with lists of several counts and resource bits of
+  several counts, and of a file that ends early;
+- int-list-stream: a stream on a list's bytes, its field, its count and
+  its ints, of several counts; biq-unread, an argument after it, the bytes
+  of the record left (a dword it points to), each around the list's;
+- unit-types-stream, terrains-stream: a stream on a section: its tag, a
+  count and the records (of 12, 13, 14 and other counts of terrains,
+  records cut short among them, and a file with fewer than its count);
+- rules-scenario: the scenario's fields (world.SCENARIO_FIELDS), placed
+  where the scenario would have them, of each version that the readers
+  tell apart (and those around them), with arrays of unit types and
+  terrains to free or none;
+- record-count, resource-count: counts for the resizes and the terrains'
+  bits (NUMERIC).
+
+A stream is one of its own, buffered by a buffer of the program's, on a
+file of the stdio world's file system that it rewrites, through a handle
+and an entry of the handle table that no stream of the world uses."""
+
+from __future__ import annotations
+
+import random
+import struct
+
+from . import files as F
+from . import world
+from .harness import DATA, DATA_SIZE
+
+M32 = 0xFFFFFFFF
+
+# The counts the resizes take: none, a few, the terrains' and resources',
+# negative ones, and one that no allocation gives.
+RECORD_COUNT_EDGES = [0, 1, 2, 3, 14, 26, M32, 0x80000000, 0x10000]
+# The terrains' counts of resources: none, around a byte's bits, the
+# scenario's 26, and negative ones whose bytes round to none.
+RESOURCE_COUNT_EDGES = [0, 1, 7, 8, 9, 26, 64, M32, (-7) & M32]
+NUMERIC = {"record-count": RECORD_COUNT_EDGES, "resource-count": RESOURCE_COUNT_EDGES}
+
+
+def numeric(rng: random.Random, base: str) -> int:
+    if rng.random() < 0.2:
+        return rng.choice(NUMERIC[base])
+    return rng.randrange(0, 20 if base == "record-count" else 80)
+
+
+# A list's vector: (capacity, size) in ints, or None for no block.
+LIST_EDGES = [None, (0, 0), (2, 2), (3, 1), (5, 5), (8, 3)]
+# Unit types' lists: the three lists' states.
+UNIT_EDGES = [(None, None, None), ((0, 0), None, (3, 1)), ((2, 2), (5, 5), (8, 3)), ((8, 3), (0, 0), (2, 2))]
+# Terrains: the count of resources, whether it has bits and whether they
+# are borrowed.
+TERRAIN_EDGES = [(0, False, 0), (26, True, 0), (26, True, 1), (9, True, 0), (1, False, 1), (64, True, 0),
+                 ((-1) & M32, True, 0)]
+# The versions the readers tell apart, (major, minor), and those next to
+# them: the readers compare major + minor * 0.01f with 12.03, 12.0 and
+# 12.02 (TERR), 3.09, 3.13, 11.10 and 11.12 (TERR), and 10.0, 2.11, 11.0,
+# 11.01, 11.03 and 11.05 (PRTO).
+VERSION_EDGES = [(12, 8), (12, 3), (12, 2), (12, 1), (12, 0), (11, 12), (11, 11), (11, 10), (11, 5), (11, 4),
+                 (11, 3), (11, 2), (11, 1), (11, 0), (10, 0), (9, 99), (3, 13), (3, 12), (3, 9), (3, 8), (2, 11),
+                 (2, 10), (0, 0), (M32, 0), (12, M32), (11, 103)]
+# The scenario's old arrays: the unit types' and terrains' records.
+SCENARIO_EDGES = [(v, old) for v in VERSION_EDGES for old in (0, 2)]
+# The sections: their counts of records, and whether the file ends before
+# them.
+UNIT_SECTION_EDGES = [(1, False), (0, False), (2, False), (3, False), (M32, False), (3, True)]
+TERRAIN_SECTION_EDGES = [(14, False), (12, False), (13, False), (0, False), (1, False), (M32, False), (14, True)]
+
+
+def place(lay, st, data: bytes, align: int = 0) -> int:
+    a = lay.place(max(len(data), 4), align)
+    st.write(a, data)
+    return a
+
+
+def name(rng: random.Random, n: int) -> bytes:
+    """A name field of n bytes: a name and NULs, or now and then n bytes of
+    text without a NUL."""
+    if rng.random() < 0.1:
+        return bytes(rng.choice(b"abcdefXYZ_ ") for _ in range(n))
+    s = bytes(rng.choice(b"abcdefXYZ_ ") for _ in range(rng.randrange(n)))
+    return s + bytes(n - len(s))
+
+
+def i32(v: int) -> bytes:
+    return (v & M32).to_bytes(4, "little")
+
+
+def small(rng: random.Random) -> int:
+    r = rng.random()
+    return rng.choice((0, 1, 2, 3, 10, 100, M32)) if r < 0.6 else rng.randrange(-5, 50) if r < 0.9 else \
+        rng.getrandbits(32)
+
+
+def bits(rng: random.Random) -> int:
+    r = rng.random()
+    return rng.getrandbits(32) & rng.getrandbits(32) if r < 0.7 else rng.choice((0, M32, 1 << rng.randrange(32)))
+
+
+def int_list_fields(rng: random.Random, count: int) -> list[bytes]:
+    return [i32(1 if rng.random() < 0.8 else small(rng)), i32(count)] + [i32(small(rng)) for _ in range(count)]
+
+
+def unit_type_fields(rng: random.Random, lists: tuple[int, int, int]) -> list[bytes]:
+    """A unit type's fields in the file, one bytes object each (a list's
+    first field, count and each int apart)."""
+    f = [i32(rng.choice((0, 1))), name(rng, 32), name(rng, 32)]
+    f += [i32(small(rng)) for _ in range(13)]
+    f += [b"".join(i32(small(rng)) for _ in range(3))]
+    f += [i32(bits(rng)) for _ in range(5)] + [i32(small(rng)) for _ in range(3)]
+    f += [b"".join(i32(bits(rng)) for _ in range(5)), i32(small(rng)), bytes(rng.choice((0, 0, 1)) for _ in range(14))]
+    cost_format = 7 if rng.random() < 0.6 else rng.choice((0, 6, 8, M32, small(rng)))
+    f += [i32(rng.choice((0, 1))), i32(cost_format), i32(small(rng))]
+    f += int_list_fields(rng, lists[0]) + [i32(small(rng))] + int_list_fields(rng, lists[1]) + \
+        int_list_fields(rng, lists[2])
+    strength = rng.choice((0.0, 1.0, 0.5, 2.0)) if rng.random() < 0.9 else struct.unpack("<f", rng.randbytes(4))[0]
+    f += [bytes([rng.choice((0, 1))]), struct.pack("<f", strength), i32(bits(rng)), i32(small(rng))]
+    return f
+
+
+def terrain_fields(rng: random.Random, count: int) -> list[bytes]:
+    n = (count + 7 >> 3) if count < 0x80000000 else max(0, (count - (1 << 32) + 7) >> 3)
+    f = [i32(count), rng.randbytes(n), name(rng, 32), name(rng, 32)]
+    f += [i32(small(rng)) for _ in range(5)] + [b"".join(i32(small(rng)) for _ in range(3))]
+    f += [i32(small(rng)) for _ in range(2)] + [bytes([rng.choice((0, 1))]) for _ in range(8)]
+    f += [i32(3 if rng.random() < 0.8 else small(rng)), bytes([rng.choice((0, 1))])]
+    f += [i32(small(rng)) for _ in range(8)] + [name(rng, 32), name(rng, 32), i32(small(rng)), i32(bits(rng)),
+                                                  i32(rng.choice((50, 0, small(rng))))]
+    return f
+
+
+def resource_fields(rng: random.Random) -> list[bytes]:
+    f = [name(rng, 24), name(rng, 32)] + [i32(small(rng)) for _ in range(5)]
+    return f + [b"".join(i32(small(rng)) for _ in range(3))]
+
+
+def cuts(fields: list[bytes]) -> list[int]:
+    """The lengths of a record cut at each field and within each."""
+    out, total = [], 0
+    for f in fields:
+        out.append(total)
+        if len(f) > 1:
+            out.append(total + rng_free_middle(len(f)))
+        total += len(f)
+    return out + [total, total + 1, total + 9]
+
+
+def rng_free_middle(n: int) -> int:
+    # A cut within a field, the same for every state.
+    return max(1, n // 2)
+
+
+def record(rng: random.Random, fields: list[bytes], length: int | None) -> bytes:
+    """A record's bytes: its length (all its fields' if None), its fields,
+    and bytes after them."""
+    body = b"".join(fields)
+    return i32(len(body) if length is None else length) + body
+
+
+# The edge records of each stream: the lists' or resources' counts and
+# the record's length (None: its fields').
+UNIT_LISTS = [(0, 0, 0), (2, 0, 1), (0, 3, 0)]
+TERRAIN_COUNTS = [26, 0, 9, 1, (-1) & M32]
+
+
+def unit_record_edges() -> list[tuple]:
+    rng = random.Random(0)
+    return [(lists, cut) for lists in UNIT_LISTS for cut in cuts(unit_type_fields(rng, lists))]
+
+
+def terrain_record_edges() -> list[tuple]:
+    rng = random.Random(0)
+    return [(count, cut) for count in TERRAIN_COUNTS for cut in cuts(terrain_fields(rng, count))]
+
+
+def resource_record_edges() -> list[tuple]:
+    return [(None, cut) for cut in cuts(resource_fields(random.Random(0)))]
+
+
+UNIT_RECORD_EDGES = unit_record_edges()
+TERRAIN_RECORD_EDGES = terrain_record_edges()
+RESOURCE_RECORD_EDGES = resource_record_edges()
+# A list's count of ints, then the bytes left of the record (biq-unread):
+# none, less than its field, its field, less than the count, the count, as
+# far as each int, all, and more.
+INT_LIST_COUNTS = [0, 1, 2, 3, 5, 9]
+UNREAD_EDGES = 9
+
+KINDS = {"unit-type": len(UNIT_EDGES), "int-list": len(LIST_EDGES), "terrain": len(TERRAIN_EDGES),
+         "unit-type-stream": len(UNIT_RECORD_EDGES) + 2, "terrain-stream": len(TERRAIN_RECORD_EDGES) + 2,
+         "resource-stream": len(RESOURCE_RECORD_EDGES) + 2, "int-list-stream": len(INT_LIST_COUNTS),
+         "biq-unread": UNREAD_EDGES, "unit-types-stream": len(UNIT_SECTION_EDGES),
+         "terrains-stream": len(TERRAIN_SECTION_EDGES), "rules-scenario": len(SCENARIO_EDGES)}
+STREAM_KINDS = {"unit-type-stream", "terrain-stream", "resource-stream", "int-list-stream", "unit-types-stream",
+                "terrains-stream"}
+
+
+def vector(rng: random.Random, lay, st, state) -> tuple[int, int, int]:
+    """A vector's first, last and end: null, or a block of `capacity` ints
+    holding `size`."""
+    if state is None:
+        return 0, 0, 0
+    capacity, size = state
+    block = place(lay, st, b"".join(i32(small(rng)) for _ in range(max(capacity, 1))))
+    return block, block + 4 * size, block + 4 * capacity
+
+
+def random_list_state(rng: random.Random):
+    if rng.random() < 0.4:
+        return None
+    capacity = rng.randrange(8)
+    return capacity, rng.randrange(capacity + 1)
+
+
+def list_bytes(rng: random.Random, lay, st, state) -> bytes:
+    first, last, end = vector(rng, lay, st, state)
+    data = bytearray(rng.randbytes(world.INT_LIST.size))
+    s = world.INT_LIST
+    s.set(data, "first", first)
+    s.set(data, "last", last)
+    s.set(data, "end", end)
+    s.set(data, "count", rng.choice((0, 1, 3, small(rng))))
+    return bytes(data)
+
+
+def unit_type(rng: random.Random, lay, st, edge: int | None) -> bytes:
+    lists = UNIT_EDGES[edge] if edge is not None else tuple(random_list_state(rng) for _ in range(3))
+    data = world.random_object(rng, world.UNIT_TYPE)
+    for at, state in zip(world.UNIT_TYPE_LISTS, lists):
+        data[at:at + world.INT_LIST.size] = list_bytes(rng, lay, st, state)
+    return bytes(data)
+
+
+def terrain(rng: random.Random, lay, st, edge: int | None) -> bytes:
+    count, has_bits, borrowed = TERRAIN_EDGES[edge] if edge is not None else \
+        (rng.choice(RESOURCE_COUNT_EDGES[:7]), rng.random() < 0.7, rng.random() < 0.2)
+    t = world.TERRAIN
+    data = world.random_object(rng, t)
+    t.set(data, "resource_count", count)
+    n = (count + 7 >> 3) if count < 0x80000000 else 0
+    t.set(data, "resource_bits", place(lay, st, rng.randbytes(n)) if has_bits else 0)
+    t.set(data, "resource_bits_borrowed", borrowed)
+    return bytes(data)
+
+
+def stream(rng: random.Random, lay, st, w: F.World, data: bytes) -> int:
+    """A stream reading `data` from its start: the world's first file
+    rewritten to hold it, opened through the last handle record and the
+    handle table's entry 31, which no stream of the world reads, with a
+    buffer of the program's or none."""
+    if w is None:
+        raise RuntimeError("a stream of BIQ data needs the stdio world")
+    blob = place(lay, st, data + rng.randbytes(16))
+    rec = bytearray(F.FILE_SIZE)
+    rec[F.F_NAME:F.F_NAME + 10] = b"rules.biq\0"
+    for off, v in ((F.F_ATTR, F.ATTR_ARCHIVE), (F.F_SIZE, len(data)), (F.F_DATA, blob),
+                   (F.F_CAP, len(data) + 16), (F.F_TYPE, F.TYPE_DISK)):
+        rec[off:off + 4] = v.to_bytes(4, "little")
+    st.write(w.fs, bytes(rec))
+    handle = F.NHANDLES - 1
+    h = bytearray(F.HANDLE_SIZE)
+    for off, v in ((F.H_FILE, w.fs), (F.H_POS, 0), (F.H_ACCESS, F.GENERIC_READ), (F.H_KIND, 1)):
+        h[off:off + 4] = v.to_bytes(4, "little")
+    st.write(w.fs + F.FS_HANDLES + handle * F.HANDLE_SIZE, bytes(h))
+    # No failure of the file system's countdown: the reads' errors are the
+    # C runtime's tests'.
+    st.write(w.fs + F.FS_FAIL, bytes(4))
+    fh = F.IOINFO_BLOCK - 1
+    entry = bytearray(F.IOINFO_SIZE)
+    entry[0:4] = (F.HANDLE_BASE + handle).to_bytes(4, "little")
+    entry[F.IOINFO_OSFILE] = F.FOPEN
+    entry[F.IOINFO_PIPECH] = 10
+    st.write(w.pioinfo[0] + fh * F.IOINFO_SIZE, bytes(entry))
+    f = bytearray(rng.randbytes(F.FILEX))
+    r = rng.random()
+    if r < 0.8:
+        size = rng.choice((0x200, 0x40, 0x13))
+        base = place(lay, st, rng.randbytes(size))
+        flag = F.IOREAD | F.IOYOURBUF
+    else:
+        size, flag = 2, F.IOREAD | F.IONBF
+        base = 0
+    a = lay.place(F.FILEX, 0)
+    if not base:
+        base = a + F.S_CHARBUF
+    for off, v in ((F.S_PTR, base), (F.S_CNT, 0), (F.S_BASE, base), (F.S_FLAG, flag), (F.S_FILE, fh),
+                   (F.S_BUFSIZ, size), (F.S_TMPFNAME, 0)):
+        f[off:off + 4] = v.to_bytes(4, "little")
+    st.write(a, bytes(f))
+    return a
+
+
+def record_stream_data(rng: random.Random, base: str, edge: int | None) -> bytes:
+    """A record of unit-type-stream, terrain-stream or resource-stream: in
+    the edge states each of the edge records, then one whose file ends
+    early and one whose length is 0, and otherwise mostly a whole one."""
+    edges = {"unit-type-stream": UNIT_RECORD_EDGES, "terrain-stream": TERRAIN_RECORD_EDGES,
+             "resource-stream": RESOURCE_RECORD_EDGES}[base]
+    if edge is not None and edge < len(edges):
+        shape, length = edges[edge]
+        early = False
+    else:
+        shape = rng.choice([s for s, _ in edges]) if base != "unit-type-stream" else \
+            tuple(rng.choice((0, 0, 0, 1, 2, 4)) for _ in range(3))
+        r = rng.random()
+        length = None if r < 0.6 else rng.choice([c for _, c in edges]) if r < 0.9 else rng.getrandbits(8)
+        early = edge == len(edges) if edge is not None else rng.random() < 0.05
+        if edge == len(edges) + 1:
+            length = 0
+    if base == "unit-type-stream":
+        fields = unit_type_fields(rng, shape)
+    elif base == "terrain-stream":
+        fields = terrain_fields(rng, shape)
+    else:
+        fields = resource_fields(rng)
+    data = record(rng, fields, length)
+    if early:
+        data = data[:rng.randrange(len(data) + 1)]
+    return data + rng.randbytes(rng.choice((0, 8, 64)))
+
+
+def section_data(rng: random.Random, base: str, edge: int | None) -> bytes:
+    """A section: its tag, its count and the records, each mostly whole."""
+    edges = UNIT_SECTION_EDGES if base == "unit-types-stream" else TERRAIN_SECTION_EDGES
+    count, short = edges[edge] if edge is not None else (rng.choice([c for c, _ in edges]), rng.random() < 0.05)
+    n = count if count < 0x80000000 else 0
+    tag = b"PRTO" if base == "unit-types-stream" else b"TERR"
+    out = tag + i32(count)
+    for k in range(n - 1 if short else n):
+        if base == "unit-types-stream":
+            fields = unit_type_fields(rng, tuple(rng.choice((0, 0, 0, 1, 3)) for _ in range(3)))
+        else:
+            fields = terrain_fields(rng, 26 if rng.random() < 0.8 else rng.choice(TERRAIN_COUNTS))
+        length = None
+        if rng.random() < 0.15:
+            length = rng.choice(cuts(fields))
+        out += record(rng, fields, length)
+    return out + rng.randbytes(16)
+
+
+def old_array(rng: random.Random, lay, st, n: int, size: int, make) -> int:
+    """An array of n records with its count before it, or null for none."""
+    if not n:
+        return 0
+    data = i32(n) + b"".join(make() for _ in range(n))
+    return place(lay, st, data) + 4
+
+
+def scenario(rng: random.Random, lay, st, edge: int | None) -> int:
+    """The scenario's fields where the scenario would have them: an address
+    whose fields (world.SCENARIO_FIELDS) are all free in the data region, so
+    that the code reads and writes them there; the rest of the scenario is
+    other placements, which the code does not touch."""
+    (major, minor), old = SCENARIO_EDGES[edge] if edge is not None else \
+        ((rng.choice(VERSION_EDGES) if rng.random() < 0.8 else (rng.randrange(13), rng.randrange(20))),
+         rng.choice((0, 1, 2)))
+    last = max(o + n for o, n in world.SCENARIO_FIELDS.values())
+    for _ in range(4000):
+        base = DATA + rng.randrange(0x100, DATA_SIZE - 0x100 - last) & ~3
+        if all(lay.free(base + o, base + o + n) for o, n in world.SCENARIO_FIELDS.values()):
+            break
+    else:
+        raise RuntimeError("no room in the data region for the scenario's fields")
+    for o, n in world.SCENARIO_FIELDS.values():
+        lay.used.append((base + o, base + o + n))
+    f = world.SCENARIO_FIELDS
+    path = b"C:\\Civ3\\Conquests\\Scenarios\\x.biq"[:rng.randrange(1, 40)]
+    st.write(base + f["load_path"][0], path + b"\0" + rng.randbytes(f["load_path"][1] - len(path) - 1))
+    st.write(base + f["version_major"][0], i32(major))
+    st.write(base + f["version_minor"][0], i32(minor))
+    for field in ("base_unit_type_count", "resource_count", "unit_type_count", "terrain_count", "old_format"):
+        st.write(base + f[field][0], i32(small(rng)))
+    units = old_array(rng, lay, st, old, world.UNIT_TYPE.size, lambda: unit_type(rng, lay, st, None))
+    terrains = old_array(rng, lay, st, old, world.TERRAIN.size, lambda: terrain(rng, lay, st, None))
+    st.write(base + f["unit_types"][0], i32(units))
+    st.write(base + f["terrains"][0], i32(terrains))
+    st.write(base + f["resources"][0], i32(rng.choice((0, DATA + rng.randrange(DATA_SIZE)))))
+    return base
+
+
+def value(rng: random.Random, lay, st, w: F.World | None, base: str, edge: int | None, ctx: dict) -> int:
+    """A value of one of KINDS, with the edge'th case in edge states."""
+    if base == "unit-type":
+        return place(lay, st, unit_type(rng, lay, st, edge))
+    if base == "int-list":
+        return place(lay, st, list_bytes(rng, lay, st, LIST_EDGES[edge] if edge is not None else
+                                         random_list_state(rng)))
+    if base == "terrain":
+        return place(lay, st, terrain(rng, lay, st, edge))
+    if base == "rules-scenario":
+        return scenario(rng, lay, st, edge)
+    if base == "int-list-stream":
+        count = INT_LIST_COUNTS[edge] if edge is not None else rng.choice(INT_LIST_COUNTS + [small(rng) % 16])
+        data = b"".join(int_list_fields(rng, count))
+        ctx["int-list"] = (count, len(data))
+        return stream(rng, lay, st, w, data + rng.randbytes(rng.choice((0, 8))))
+    if base == "biq-unread":
+        count, total = ctx.get("int-list", (rng.randrange(4), 0))
+        e = edge if edge is not None else rng.randrange(UNREAD_EDGES + 2)
+        v = [0, 3, 4, 7, 8, 8 + 4 * (count // 2) + 2, total - 1, total, total + 4][e] if e < UNREAD_EDGES else \
+            rng.getrandbits(32) if e == UNREAD_EDGES else rng.randrange(total + 8)
+        return place(lay, st, i32(max(v, 0)))
+    if base in ("unit-types-stream", "terrains-stream"):
+        return stream(rng, lay, st, w, section_data(rng, base, edge))
+    return stream(rng, lay, st, w, record_stream_data(rng, base, edge))

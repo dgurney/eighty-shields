@@ -1,0 +1,166 @@
+// The scenario's unit types, its PRTO section (docs/re/bic.md, "PRTO, TERR
+// and GOOD"): one record per unit type, whose fields are the file's from the
+// record's length on, the same in both releases. A unit's type is its index
+// in the scenario's array. The readers and the constructor are in
+// civ3/game/biq/unit_type.cpp.
+#pragma once
+
+#include "civ3/view.h"
+
+namespace civ3::biq {
+
+// MSVC 6's std::vector<int>: its allocator, which is empty and takes a byte,
+// and the start, end and capacity of its block of ints, all null when it has
+// none.
+struct IntVectorLayout {
+	uint8_t allocator;                 // 0x00
+	uint8_t pad0[3];
+	gaddr<int32_t> first;              // 0x04
+	gaddr<int32_t> last;               // 0x08
+	gaddr<int32_t> end;                // 0x0c
+};
+static_assert(offsetof(IntVectorLayout, first) == 0x04);
+static_assert(offsetof(IntVectorLayout, last) == 0x08);
+static_assert(offsetof(IntVectorLayout, end) == 0x0c);
+static_assert(sizeof(IntVectorLayout) == 0x10);
+
+struct IntVector : View<IntVector, IntVectorLayout> {
+	using View::View;
+	CIV3_FIELD(allocator) CIV3_FIELD(first) CIV3_FIELD(last) CIV3_FIELD(end)
+};
+
+// A list of a unit type's record, as the file has it: a field of its own,
+// then the count and the ints, which the vector holds.
+struct IntListLayout {
+	int32_t unknown_0;                 // 0x00, 1 in every record of conquests.biq
+	int32_t count;                     // 0x04
+	embed<IntVector> items;            // 0x08
+};
+static_assert(offsetof(IntListLayout, count) == 0x04);
+static_assert(offsetof(IntListLayout, items) == 0x08);
+static_assert(sizeof(IntListLayout) == 0x18);
+
+struct IntList : View<IntList, IntListLayout> {
+	using View::View;
+	CIV3_FIELD(unknown_0) CIV3_FIELD(count) CIV3_FIELD(items)
+};
+
+// A unit type. What the movement cost and the path search read of it:
+// `movement`, `unit_class`, `abilities`, `ai_strategies` (the workers' and
+// the settlers' bits) and `ignore_movement_cost`.
+struct UnitTypeLayout {
+	uint32_t unread;                   // 0x000, of the record's length, the bytes not read
+	int32_t zone_of_control;           // 0x004, 1 for the units that exert one
+	char name[32];                     // 0x008
+	char civilopedia_entry[32];        // 0x028
+	int32_t bombard_strength;          // 0x048
+	int32_t bombard_range;             // 0x04c
+	int32_t capacity;                  // 0x050, the units it carries
+	int32_t shield_cost;               // 0x054
+	int32_t defence;                   // 0x058
+	int32_t icon;                      // 0x05c
+	int32_t attack;                    // 0x060
+	int32_t operational_range;         // 0x064
+	int32_t population_cost;           // 0x068
+	int32_t rate_of_fire;              // 0x06c
+	int32_t movement;                  // 0x070, in whole moves
+	int32_t required_tech;             // 0x074, a TECH record's index, or -1
+	int32_t upgrade_to;                // 0x078, a PRTO record's index, or -1
+	int32_t required_resources[3];     // 0x07c, GOOD records' indexes, or -1
+	uint32_t abilities;                // 0x088, a bit per ability, UnitType::has_ability's first 32
+	uint32_t ai_strategies;            // 0x08c, a bit per strategy
+	uint32_t available_to;             // 0x090, a bit per civilization
+	uint32_t old_orders;               // 0x094, a file's before 10.0, which the reader moves to `actions`
+	uint32_t old_air_missions;         // 0x098, the same
+	int32_t unit_class;                // 0x09c, UnitType::land, sea or air
+	int32_t base_type;                 // 0x0a0, the PRTO record it is a strategy of, or -1 for a type of its own
+	int32_t hit_point_bonus;           // 0x0a4
+	uint32_t actions[5];               // 0x0a8, a bit per action, by UnitType::Actions
+	int32_t bombard_effects;           // 0x0bc
+	uint8_t ignore_movement_cost[14];  // 0x0c0, per TERR record
+	uint8_t pad0[2];
+	int32_t requires_support;          // 0x0d0
+	int32_t cost_format;               // 0x0d4, UnitType::current_cost_format: older ones count in tens
+	int32_t unknown_d8;                // 0x0d8
+	embed<IntList> unit_telepads;      // 0x0dc
+	int32_t enslave_results_in;        // 0x0f4, a PRTO record's index, or -1
+	embed<IntList> stealth_targets;    // 0x0f8, PRTO records' indexes
+	embed<IntList> building_telepads;  // 0x110
+	uint8_t creates_craters;           // 0x128
+	uint8_t pad1[3];
+	float worker_strength;             // 0x12c
+	uint32_t more_abilities;           // 0x130, UnitType::has_ability's from 32 on
+	int32_t air_defence;               // 0x134
+};
+static_assert(offsetof(UnitTypeLayout, zone_of_control) == 0x004);
+static_assert(offsetof(UnitTypeLayout, name) == 0x008);
+static_assert(offsetof(UnitTypeLayout, civilopedia_entry) == 0x028);
+static_assert(offsetof(UnitTypeLayout, bombard_strength) == 0x048);
+static_assert(offsetof(UnitTypeLayout, bombard_range) == 0x04c);
+static_assert(offsetof(UnitTypeLayout, capacity) == 0x050);
+static_assert(offsetof(UnitTypeLayout, shield_cost) == 0x054);
+static_assert(offsetof(UnitTypeLayout, defence) == 0x058);
+static_assert(offsetof(UnitTypeLayout, icon) == 0x05c);
+static_assert(offsetof(UnitTypeLayout, attack) == 0x060);
+static_assert(offsetof(UnitTypeLayout, operational_range) == 0x064);
+static_assert(offsetof(UnitTypeLayout, population_cost) == 0x068);
+static_assert(offsetof(UnitTypeLayout, rate_of_fire) == 0x06c);
+static_assert(offsetof(UnitTypeLayout, movement) == 0x070);
+static_assert(offsetof(UnitTypeLayout, required_tech) == 0x074);
+static_assert(offsetof(UnitTypeLayout, upgrade_to) == 0x078);
+static_assert(offsetof(UnitTypeLayout, required_resources) == 0x07c);
+static_assert(offsetof(UnitTypeLayout, abilities) == 0x088);
+static_assert(offsetof(UnitTypeLayout, ai_strategies) == 0x08c);
+static_assert(offsetof(UnitTypeLayout, available_to) == 0x090);
+static_assert(offsetof(UnitTypeLayout, old_orders) == 0x094);
+static_assert(offsetof(UnitTypeLayout, old_air_missions) == 0x098);
+static_assert(offsetof(UnitTypeLayout, unit_class) == 0x09c);
+static_assert(offsetof(UnitTypeLayout, base_type) == 0x0a0);
+static_assert(offsetof(UnitTypeLayout, hit_point_bonus) == 0x0a4);
+static_assert(offsetof(UnitTypeLayout, actions) == 0x0a8);
+static_assert(offsetof(UnitTypeLayout, bombard_effects) == 0x0bc);
+static_assert(offsetof(UnitTypeLayout, ignore_movement_cost) == 0x0c0);
+static_assert(offsetof(UnitTypeLayout, requires_support) == 0x0d0);
+static_assert(offsetof(UnitTypeLayout, cost_format) == 0x0d4);
+static_assert(offsetof(UnitTypeLayout, unknown_d8) == 0x0d8);
+static_assert(offsetof(UnitTypeLayout, unit_telepads) == 0x0dc);
+static_assert(offsetof(UnitTypeLayout, enslave_results_in) == 0x0f4);
+static_assert(offsetof(UnitTypeLayout, stealth_targets) == 0x0f8);
+static_assert(offsetof(UnitTypeLayout, building_telepads) == 0x110);
+static_assert(offsetof(UnitTypeLayout, creates_craters) == 0x128);
+static_assert(offsetof(UnitTypeLayout, worker_strength) == 0x12c);
+static_assert(offsetof(UnitTypeLayout, more_abilities) == 0x130);
+static_assert(offsetof(UnitTypeLayout, air_defence) == 0x134);
+static_assert(sizeof(UnitTypeLayout) == 0x138);
+
+struct UnitType : View<UnitType, UnitTypeLayout> {
+	using View::View;
+	static constexpr uint32_t tag = fourcc("PRTO");
+	CIV3_FIELD(unread) CIV3_FIELD(zone_of_control) CIV3_FIELD(name) CIV3_FIELD(civilopedia_entry)
+	CIV3_FIELD(bombard_strength) CIV3_FIELD(bombard_range) CIV3_FIELD(capacity) CIV3_FIELD(shield_cost)
+	CIV3_FIELD(defence) CIV3_FIELD(icon) CIV3_FIELD(attack) CIV3_FIELD(operational_range)
+	CIV3_FIELD(population_cost) CIV3_FIELD(rate_of_fire) CIV3_FIELD(movement) CIV3_FIELD(required_tech)
+	CIV3_FIELD(upgrade_to) CIV3_FIELD(required_resources) CIV3_FIELD(abilities) CIV3_FIELD(ai_strategies)
+	CIV3_FIELD(available_to) CIV3_FIELD(old_orders) CIV3_FIELD(old_air_missions) CIV3_FIELD(unit_class)
+	CIV3_FIELD(base_type) CIV3_FIELD(hit_point_bonus) CIV3_FIELD(actions) CIV3_FIELD(bombard_effects)
+	CIV3_FIELD(ignore_movement_cost) CIV3_FIELD(requires_support) CIV3_FIELD(cost_format)
+	CIV3_FIELD(unknown_d8) CIV3_FIELD(unit_telepads) CIV3_FIELD(enslave_results_in)
+	CIV3_FIELD(stealth_targets) CIV3_FIELD(building_telepads) CIV3_FIELD(creates_craters)
+	CIV3_FIELD(worker_strength) CIV3_FIELD(more_abilities) CIV3_FIELD(air_defence)
+
+	// unit_class.
+	enum Class : int32_t { land = 0, sea = 1, air = 2 };
+	// The words of `actions`. An action's id has the word in its top 4 bits
+	// and the action's bit below them.
+	enum Actions : uint32_t { orders = 0, special_actions = 1, worker_actions = 2, air_missions = 3, actions_mix = 4 };
+	static constexpr uint32_t action_bits = 0x0fffffff;
+	// Abilities, by the index has_ability takes.
+	static constexpr uint32_t immobile = 10;
+	// Strategies, by bit of ai_strategies.
+	static constexpr uint32_t terraform = 12, settle = 13;
+	// The cost_format a record has after it is read; the reader multiplies the
+	// cost of a record of an older one by 10.
+	static constexpr int32_t current_cost_format = 7;
+};
+
+} // namespace civ3::biq
