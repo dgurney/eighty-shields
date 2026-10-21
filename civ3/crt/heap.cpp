@@ -46,20 +46,6 @@ uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_l
 	return civ3::call_indirect_at(c, depth, rd(c, slot), args, ret);
 }
 
-// The registers of the caller, which a function that keeps its variables in
-// them for its callees gives back.
-struct Saved {
-	uint32_t ebx, esi, edi, ebp;
-	explicit Saved(const rc::Cpu& c) : ebx(c.ebx), esi(c.esi), edi(c.edi), ebp(c.ebp) {}
-	uint32_t restore(rc::Cpu& c, uint32_t r) const {
-		c.ebx = ebx;
-		c.esi = esi;
-		c.edi = edi;
-		c.ebp = ebp;
-		return r;
-	}
-};
-
 // The heap's lock (_HEAP_LOCK).
 constexpr uint32_t heap_lock = 9;
 // The largest size malloc tries (_HEAP_MAXREQ): sizes are rounded up to 16
@@ -216,15 +202,14 @@ CIV3_CDECL(free) {
 	const uint32_t block = A(0);
 	civ3::leave(c, -4, c.esi);
 	if (!block) return c.eax;
-	const Saved saved(c);
-	c.esi = block;
+	const civ3::Holding esi(c, &rc::Cpu::esi, block);
 	civ3::call_at(c, 4, civ3__lock, {heap_lock});
 	if (const uint32_t header = civ3::call_at(c, 8, civ3___sbh_find_block, {block})) {
 		civ3::call_at(c, 4, civ3___sbh_free_block, {header, block});
-		return saved.restore(c, civ3::call_at(c, 12, civ3__unlock, {heap_lock}));
+		return civ3::call_at(c, 12, civ3__unlock, {heap_lock});
 	}
 	civ3::call_at(c, 4, civ3__unlock, {heap_lock});
-	return saved.restore(c, import_at(c, 4, civ3::imports::HeapFree, {rd(c, g::_crtheap), 0, block}));
+	return import_at(c, 4, civ3::imports::HeapFree, {rd(c, g::_crtheap), 0, block});
 }
 
 // _heap_alloc(size): from the small-block heap up to its threshold, and
@@ -343,10 +328,8 @@ CIV3_CDECL(__sbh_alloc_block) {
 			}
 		}
 		// __sbh_alloc_new_group saves esi, which holds the high mask.
-		const uint32_t esi = c.esi;
-		c.esi = hi_mask;
+		const civ3::Holding esi(c, &rc::Cpu::esi, hi_mask);
 		const uint32_t committed = civ3::call_at(c, 36, civ3___sbh_alloc_new_group, {header});
-		c.esi = esi;
 		SbhRegion(c, SbhHeader(c, header).region().get()).group_in_use() = static_cast<int32_t>(committed);
 		if (SbhRegion(c, SbhHeader(c, header).region().get()).group_in_use() == -1) {
 			rc::wr32(c.mem, c.esp + 4, header);
@@ -392,9 +375,12 @@ CIV3_CDECL(__sbh_alloc_block) {
 		unlink_entry(c, entry);
 		// Into the list of its new size, first, whose bits are set when it was
 		// empty. The original tells the high word's lists by a signed
-		// comparison here, which a size left over that is negative reaches.
+		// comparison here, which a size left over that is negative reaches,
+		// and keeps the region's count of groups with the list in the top
+		// byte of the header's slot.
 		if (left && push_entry(c, entry, group.head(left_list))) {
 			const uint8_t was = region.size_counts()[left_list];
+			rc::wr8(c.mem, c.esp + 7, was);
 			region.size_counts()[left_list] = static_cast<uint8_t>(was + 1);
 			if (static_cast<int32_t>(left_list) < 0x20) {
 				if (!was) hdr.entry_hi() |= list_bit(left_list);
@@ -483,42 +469,27 @@ CIV3_CDECL(__sbh_free_block) {
 	// this one remembered instead.
 	uint32_t deferred = header.addr;
 	if (const uint32_t defer = rd(c, g::__sbh_pHeaderDefer)) {
-		// The region's header comes out of the array where every group of it
-		// is decommitted. The original keeps its frame pointer, VirtualFree's
-		// address, the group's index and a group's bytes (MEM_RELEASE's value
-		// too, which the release passes again) in ebp, edi, esi and ebx, which
-		// memmove saves.
+		// The release passes the decommit's size again, which is MEM_RELEASE.
 		constexpr uint32_t mem_decommit = 0x4000, mem_release = 0x8000;
 		static_assert(mem_release == sbh::group_bytes);
+		const SbhHeader other(c, defer);
+		const uint32_t other_index = rd(c, g::__sbh_indGroupDefer);
 		const uint32_t virtual_free = rd(c, civ3::imports::VirtualFree);
 		civ3::call_indirect_at(c, 36, virtual_free,
-		                       {(rd(c, g::__sbh_indGroupDefer) << 15) + SbhHeader(c, defer).data().get(),
-		                        sbh::group_bytes, mem_decommit});
-		SbhHeader(c, rd(c, g::__sbh_pHeaderDefer)).uncommitted() |= list_bit(rd(c, g::__sbh_indGroupDefer));
-		const SbhHeader other(c, rd(c, g::__sbh_pHeaderDefer));
+		                       {(other_index << 15) + other.data().get(), sbh::group_bytes, mem_decommit});
+		other.uncommitted() |= list_bit(other_index);
 		const SbhRegion other_region(c, other.region().get());
-		other_region.group_lo()[rd(c, g::__sbh_indGroupDefer)] = 0;
-		--other_region.size_counts()[sbh::last_list];
-		SbhHeader released = other;
-		if (!other_region.size_counts()[sbh::last_list]) {
-			other.entry_lo() &= 0xFFFFFFFEu;
-			released = SbhHeader(c, rd(c, g::__sbh_pHeaderDefer));
-		}
-		if (released.uncommitted() == 0xFFFFFFFFu) {
-			civ3::call_indirect_at(c, 36, virtual_free, {released.data().get(), 0, mem_release});
-			const SbhHeader gone(c, rd(c, g::__sbh_pHeaderDefer));
-			import_at(c, 36, civ3::imports::HeapFree, {rd(c, g::_crtheap), 0, gone.region().get()});
+		other_region.group_lo()[other_index] = 0;
+		if (!--other_region.size_counts()[sbh::last_list]) other.entry_lo() &= 0xFFFFFFFEu;
+		if (other.uncommitted() == 0xFFFFFFFFu) {
+			// Every group of its region is decommitted: the region goes, and its
+			// header comes out of the array.
+			civ3::call_indirect_at(c, 36, virtual_free, {other.data().get(), 0, mem_release});
+			import_at(c, 36, civ3::imports::HeapFree, {rd(c, g::_crtheap), 0, other.region().get()});
 			const uint32_t list_end = rd(c, g::__sbh_cntHeaderList) * header_bytes + rd(c, g::__sbh_pHeaderList);
-			const uint32_t at = rd(c, g::__sbh_pHeaderDefer);
-			const Saved saved(c);
-			c.ebp = c.esp - 4;
-			c.ebx = mem_release;
-			c.esi = index;
-			c.edi = virtual_free;
-			civ3::call_at(c, 36, civ3_memmove, {at, at + header_bytes, list_end - at - header_bytes});
-			saved.restore(c, 0);
+			civ3::call_at(c, 36, civ3_memmove, {defer, defer + header_bytes, list_end - defer - header_bytes});
 			wr(c, g::__sbh_cntHeaderList, rd(c, g::__sbh_cntHeaderList) - 1);
-			if (deferred > rd(c, g::__sbh_pHeaderDefer)) deferred -= header_bytes;
+			if (deferred > defer) deferred -= header_bytes;
 			wr(c, g::__sbh_pHeaderScan, rd(c, g::__sbh_pHeaderList));
 		}
 	}
@@ -530,8 +501,13 @@ CIV3_CDECL(__sbh_free_block) {
 // __sbh_resize_block(header, block, size): the block grown in place into
 // the free block after it, or shrunk with what it gives up freed (merged
 // with a free block after it). 1, or 0 when it cannot grow. Later code reads
-// the ebp the original saves.
+// the ebp the original saves. The original keeps the block's old size in
+// the size's slot, then when it grows the head of a list and when it shrinks
+// the size it frees, and the block it frees in the block's slot; the top
+// byte of the slot of the list's head or of the freed block gets the
+// region's count of groups with the list.
 CIV3_CDECL(__sbh_resize_block) {
+	const uint32_t block_slot = c.esp + 8, size_slot = c.esp + 0xc;
 	civ3::leave(c, -4, c.ebp);
 	const SbhHeader header(c, A(0));
 	const uint32_t block = A(1);
@@ -540,6 +516,7 @@ CIV3_CDECL(__sbh_resize_block) {
 	const SbhRegion region(c, header.region().get());
 	const SbhGroup group = region.groups()[index];
 	const uint32_t old_size = rd(c, block - 4) - 1;
+	wr(c, size_slot, old_size);
 	const SbhEntry next(c, old_size + block - 4);
 	const uint32_t next_size = static_cast<uint32_t>(next.size_front().get());
 	if (static_cast<int32_t>(size) > static_cast<int32_t>(old_size)) {
@@ -555,7 +532,9 @@ CIV3_CDECL(__sbh_resize_block) {
 			// of its size.
 			const SbhEntry rest(c, block + size - 4);
 			const uint32_t list = list_of(left);
-			if (push_entry(c, rest, group.head(list))) set_list_bits(header, region, list, index);
+			const SbhEntry head = group.head(list);
+			wr(c, size_slot, head.addr);
+			if (push_entry(c, rest, head)) rc::wr8(c.mem, size_slot + 3, set_list_bits(header, region, list, index));
 			rest.size_front() = static_cast<int32_t>(left);
 			rest.size_back(left) = static_cast<int32_t>(left);
 		}
@@ -565,17 +544,21 @@ CIV3_CDECL(__sbh_resize_block) {
 		// It shrinks: what it gives up is freed, merged with the next block
 		// if that is free.
 		uint32_t freed_size = old_size - size;
+		wr(c, size_slot, freed_size);
 		wr(c, block - 4, size + 1);
 		const SbhEntry freed(c, block + size - 4);
+		wr(c, block_slot, freed.addr);
 		wr(c, freed.addr - 4, size + 1);
 		uint32_t list = list_of(freed_size);
 		if (!(next_size & 1)) {
 			if (alone(next)) clear_list_bits(header, region, list_of(next_size), index);
 			unlink_entry(c, next);
 			freed_size += next_size;
+			wr(c, size_slot, freed_size);
 			list = list_of(freed_size);
 		}
-		if (push_entry(c, freed, group.head(list))) set_list_bits(header, region, list, index);
+		if (push_entry(c, freed, group.head(list)))
+			rc::wr8(c.mem, block_slot + 3, set_list_bits(header, region, list, index));
 		freed.size_front() = static_cast<int32_t>(freed_size);
 		freed.size_back(freed_size) = static_cast<int32_t>(freed_size);
 	}
@@ -678,8 +661,10 @@ namespace {
 
 // realloc's move of the block to `moved`, a new block: as many bytes as the
 // block's size word with the in-use bit taken off says, but at most the new
-// size, then the block freed.
+// size, then the block freed. The callees save the size and the new block,
+// which the original keeps in esi and edi.
 void move_block(rc::Cpu& c, uint32_t header, uint32_t block, uint32_t size, uint32_t moved) {
+	const civ3::Holding esi(c, &rc::Cpu::esi, size), edi(c, &rc::Cpu::edi, moved);
 	const uint32_t old_size = rd(c, block - 4) - 1;
 	civ3::call_at(c, 16, civ3_memcpy, {moved, block, old_size < size ? old_size : size});
 	civ3::call_at(c, 28, civ3___sbh_free_block, {header, block});
@@ -694,32 +679,35 @@ void move_block(rc::Cpu& c, uint32_t header, uint32_t block, uint32_t size, uint
 // HeapReAlloc's. A failure goes to the new handler if _newmode says so.
 // Later code reads nothing of the original's frame, but its callees save
 // the registers it keeps its frame pointer, the block, the size and the new
-// block in.
+// block in. It keeps the header in the size's slot.
 CIV3_CDECL(realloc) {
-	const Saved saved(c);
 	const uint32_t block = A(0);
-	uint32_t& size = c.esi;
-	uint32_t& moved = c.edi;
-	c.ebp = c.esp - 4;
-	c.ebx = block;
-	if (!block) return saved.restore(c, civ3::call_at(c, 16, civ3_malloc, {A(1)}));
-	size = A(1);
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), ebx(c, &rc::Cpu::ebx, block);
+	if (!block) return civ3::call_at(c, 16, civ3_malloc, {A(1)});
+	uint32_t size = A(1), moved = 0;
 	if (!size) {
+		const civ3::Holding esi(c, &rc::Cpu::esi, size);
 		civ3::call_at(c, 16, civ3_free, {block});
-		return saved.restore(c, 0);
+		return 0;
 	}
+	const auto call = [&](uint32_t depth, rc::HostFn fn, std::initializer_list<uint32_t> args) {
+		const civ3::Holding esi(c, &rc::Cpu::esi, size), edi(c, &rc::Cpu::edi, moved);
+		return civ3::call_at(c, depth, fn, args);
+	};
 	for (;;) {
 		moved = 0;
 		if (size <= max_request) {
-			civ3::call_at(c, 16, civ3__lock, {heap_lock});
-			if (const uint32_t header = civ3::call_at(c, 20, civ3___sbh_find_block, {block})) {
+			call(16, civ3__lock, {heap_lock});
+			const uint32_t header = call(20, civ3___sbh_find_block, {block});
+			wr(c, c.esp + 8, header);
+			if (header) {
 				// A block of the small-block heap: resized in place, or moved to
 				// another one, or to the process heap.
 				if (size <= rd(c, g::__sbh_threshold)) {
-					if (civ3::call_at(c, 16, civ3___sbh_resize_block, {header, block, size})) {
+					if (call(16, civ3___sbh_resize_block, {header, block, size})) {
 						moved = block;
 					} else {
-						moved = civ3::call_at(c, 16, civ3___sbh_alloc_block, {size});
+						moved = call(16, civ3___sbh_alloc_block, {size});
 						if (moved) move_block(c, header, block, size, moved);
 					}
 				}
@@ -728,16 +716,15 @@ CIV3_CDECL(realloc) {
 					moved = import_at(c, 16, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), 0, size});
 					if (moved) move_block(c, header, block, size, moved);
 				}
-				civ3::call_at(c, 16, civ3__unlock, {heap_lock});
+				call(16, civ3__unlock, {heap_lock});
 			} else {
-				civ3::call_at(c, 16, civ3__unlock, {heap_lock});
+				call(16, civ3__unlock, {heap_lock});
 				size = round_up(size);
 				moved = import_at(c, 16, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, size});
 			}
-			if (moved) return saved.restore(c, moved);
+			if (moved) return moved;
 		}
-		if (!rd(c, g::_newmode)) return saved.restore(c, moved);
-		if (!civ3::call_at(c, 16, civ3__callnewh, {size})) return saved.restore(c, 0);
+		if (!rd(c, g::_newmode) || !call(16, civ3__callnewh, {size})) return 0;
 	}
 }
 
@@ -748,28 +735,30 @@ CIV3_CDECL(realloc) {
 // argument; the callees save the registers the original keeps the product,
 // the rounded size and the block in.
 CIV3_CDECL(calloc) {
-	const Saved saved(c);
-	uint32_t& product = c.ebx;
-	uint32_t& size = c.esi;
-	uint32_t& block = c.edi;
-	product = size = A(0) * A(1);
-	if (size <= max_request) size = round_up(size);
+	const uint32_t product = A(0) * A(1);
+	const uint32_t size = product <= max_request ? round_up(product) : product;
+	const civ3::Holding ebx(c, &rc::Cpu::ebx, product), esi(c, &rc::Cpu::esi, size);
+	uint32_t block = 0;
+	const auto call = [&](uint32_t depth, rc::HostFn fn, std::initializer_list<uint32_t> args) {
+		const civ3::Holding edi(c, &rc::Cpu::edi, block);
+		return civ3::call_at(c, depth, fn, args);
+	};
 	for (;;) {
 		block = 0;
 		if (size <= max_request) {
 			if (product <= rd(c, g::__sbh_threshold)) {
-				civ3::call_at(c, 12, civ3__lock, {heap_lock});
-				block = civ3::call_at(c, 16, civ3___sbh_alloc_block, {product});
-				civ3::call_at(c, 20, civ3__unlock, {heap_lock});
+				call(12, civ3__lock, {heap_lock});
+				block = call(16, civ3___sbh_alloc_block, {product});
+				call(20, civ3__unlock, {heap_lock});
 				if (block) {
-					civ3::call_at(c, 12, civ3_memset, {block, 0, product});
-					return saved.restore(c, block);
+					call(12, civ3_memset, {block, 0, product});
+					return block;
 				}
 			}
 			block = import_at(c, 12, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), heap_zero_memory, size});
-			if (block) return saved.restore(c, block);
+			if (block) return block;
 		}
-		if (!rd(c, g::_newmode) || !civ3::call_at(c, 12, civ3__callnewh, {size})) return saved.restore(c, 0);
+		if (!rd(c, g::_newmode) || !call(12, civ3__callnewh, {size})) return 0;
 	}
 }
 
@@ -881,17 +870,13 @@ CIV3_CDECL(_heap_init) {
 // it keeps its frame pointer, the block, the size and 0 in.
 CIV3_CDECL(realloc) {
 	constexpr uint32_t depth = registration + 0x28 + 12;
-	const Saved saved(c);
 	link_seh(c, g::realloc_scopetable);
 	const uint32_t block = A(0);
-	uint32_t& size = c.esi;
-	c.ebp = c.esp - 4;
-	c.ebx = block;
-	c.edi = 0;
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), ebx(c, &rc::Cpu::ebx, block), edi(c, &rc::Cpu::edi, 0);
 	uint32_t r = 0;
 	if (!block) {
 		r = civ3::call_at(c, depth, civ3_malloc, {A(1)});
-	} else if (size = A(1); size) {
+	} else if (uint32_t size = A(1); size) {
 		for (;;) {
 			r = 0;
 			if (size <= max_request) {
@@ -899,28 +884,33 @@ CIV3_CDECL(realloc) {
 				r = import_at(c, depth, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, size});
 			}
 			if (r || !rd(c, g::_newmode)) break;
+			const civ3::Holding esi(c, &rc::Cpu::esi, size);
 			if (!civ3::call_at(c, depth, civ3__callnewh, {size})) break;
 		}
 	} else {
+		const civ3::Holding esi(c, &rc::Cpu::esi, size);
 		civ3::call_at(c, depth, civ3_free, {block});
 	}
-	return saved.restore(c, unlink_seh(c, r));
+	return unlink_seh(c, r);
 }
 
 // calloc(count, size): HeapAlloc's zeroed block of count * size bytes (the
 // product modulo 2^32), at least 1 and rounded up to 16, or 0. A failure
 // goes to the new handler if _newmode says so. Later code reads the top
 // byte of the registration's handler; the new handler sees in ebp, esi and
-// ebx the original's frame pointer, size and 0.
+// ebx the original's frame pointer, size and 0. The original keeps the
+// product, then the rounded size, in the size's slot.
 CIV3_CDECL(calloc) {
 	constexpr uint32_t depth = registration + 0x18 + 12;
-	const Saved saved(c);
 	link_seh(c, g::calloc_scopetable);
-	uint32_t& size = c.esi;
-	c.ebp = c.esp - 4;
-	c.ebx = 0;
-	size = A(0) * A(1);
-	if (size <= max_request) size = round_up(size);
+	const uint32_t size_slot = c.esp + 8;
+	uint32_t size = A(0) * A(1);
+	wr(c, size_slot, size);
+	if (size <= max_request) {
+		size = round_up(size);
+		wr(c, size_slot, size);
+	}
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), esi(c, &rc::Cpu::esi, size), ebx(c, &rc::Cpu::ebx, 0);
 	uint32_t block = 0;
 	for (;;) {
 		block = 0;
@@ -928,7 +918,7 @@ CIV3_CDECL(calloc) {
 			block = import_at(c, depth, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), heap_zero_memory, size});
 		if (block || !rd(c, g::_newmode) || !civ3::call_at(c, depth, civ3__callnewh, {size})) break;
 	}
-	return saved.restore(c, unlink_seh(c, block));
+	return unlink_seh(c, block);
 }
 
 // _msize(block): HeapSize's.
