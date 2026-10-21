@@ -322,8 +322,10 @@ CIV3_CDECL_X87(_decomp) {
 // (_matherr_flag 0), else errno EDOM; either way the control word cw and x as
 // the result.
 CIV3_CDECL_X87(_handle_qnan1) {
-	// Below the saved ebp.
+	// Below the saved ebp, which the allocator that _errno may reach saves
+	// where later code reads it.
 	constexpr uint32_t depth = 4;
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const uint32_t op = A(0), x = c.esp + 8, cw = A(3);
 	if (!rd32(c, civ3::globals::_matherr_flag)) {
 		umatherr(c, depth, domain, op, x, x, cw);
@@ -339,8 +341,11 @@ CIV3_CDECL_X87(_handle_qnan1) {
 // traps there). Then, as _handle_qnan1, _umatherr or errno, and the result
 // with the control word cw.
 CIV3_CDECL_X87(_except1) {
-	// Below the saved ebp, the _FPIEEE_RECORD that _raise_exc fills.
+	// Below the saved ebp (which the allocator that _set_errno may reach
+	// saves where later code reads it), the _FPIEEE_RECORD that _raise_exc
+	// fills.
 	constexpr uint32_t depth = 0x5C;
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const uint32_t flags = A(0), op = A(1), arg = c.esp + 0xC, result = c.esp + 0x14, cw = c.esp + 0x1C,
 	               record = c.esp - 0x5C;
 	if (!civ3::call_at(c, depth, civ3__handle_exc, {flags, result, rd32(c, cw)})) {
@@ -551,8 +556,10 @@ CIV3_CDECL(_handle_exc) {
 // restored, and errno is set unless it handles it; its result is the
 // function's. For an unknown function, errno and the result as it is.
 CIV3_CDECL_X87(_umatherr) {
-	// Below the saved ebp, the _exception that matherr gets.
+	// Below the saved ebp (which the allocator that _set_errno may reach
+	// saves where later code reads it), the _exception that matherr gets.
 	constexpr uint32_t depth = 0x24;
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const uint32_t type = A(0), exc = c.esp - 0x24, cw = A(8);
 	const uint32_t name = civ3::call_at(c, depth, civ3__get_fname, {A(1)});
 	// The original pops _get_fname's argument into ecx, whose high half
@@ -725,9 +732,11 @@ CIV3_REGISTERS(_startOneArgErrorHandling) {
 // quiet NaN argument (type 7) is a domain error with no exception. The
 // control word goes over its &cw argument.
 CIV3_CDECL(_87except) {
-	// Below the saved ebp, the _FPIEEE_RECORD that _raise_exc fills, and the
-	// saved ebx, esi and edi.
+	// Below the saved ebp (which the allocator that _set_errno may reach
+	// saves where later code reads it), the _FPIEEE_RECORD that _raise_exc
+	// fills, and the saved ebx, esi and edi.
 	constexpr uint32_t depth = 0x68;
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const uint32_t exc = A(1), cw = c.esp + 0xC, record = c.esp - 0x5C;
 	const uint32_t control = rc::rd16(c.mem, A(2)), type = rd32(c, exc);
 	wr32(c, cw, control);
