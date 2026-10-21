@@ -48,28 +48,31 @@ uint32_t global_action(uint32_t sig) {
 }
 
 // raise's work, which calls from below the original's frame (0xc bytes of
-// locals under ebp, then ebx, esi and edi).
+// locals under ebp, then ebx, esi and edi). Where the lock's first
+// allocation and the handler save them, the original holds the handler in
+// ebx, the signal (global actions) or the thread's data (exceptions) in esi
+// and the action's address in edi.
 uint32_t raise_signal(rc::Cpu& c, uint32_t sig) {
 	constexpr uint32_t depth = 0x1c;
 	const bool exception = sig == sigill || sig == sigfpe || sig == sigsegv;
 	uint32_t action = global_action(sig);
 	if (!action && !exception) return 0xFFFFFFFFu;
+	const uint32_t caller_edi = c.edi;
+	const civ3::Holding ebx(c, &rc::Cpu::ebx, c.ebx), esi(c, &rc::Cpu::esi, c.esi), edi(c, &rc::Cpu::edi, c.edi);
 	// The global actions change under the signal lock; the exceptions' are
 	// the thread's.
 	const bool locked = action != 0;
 	uint32_t ptd = 0;
 	uint32_t handler;
 	if (locked) {
-		handler = rd(c, action);
-		// _lock saves edi, which holds the action's address in the original.
-		const uint32_t edi = c.edi;
+		handler = c.ebx = rd(c, action);
 		c.edi = action;
 		civ3::call_at(c, depth, civ3__lock, {signal_lock});
-		c.edi = edi;
+		c.esi = sig;
 	} else {
-		ptd = civ3::call_at(c, depth, civ3__getptd);
-		action = civ3::call_at(c, depth, civ3_siglookup, {sig, rd(c, ptd + ptd_xcptacttab)}) + act_action;
-		handler = rd(c, action);
+		ptd = c.esi = civ3::call_at(c, depth, civ3__getptd);
+		action = c.edi = civ3::call_at(c, depth, civ3_siglookup, {sig, rd(c, ptd + ptd_xcptacttab)}) + act_action;
+		handler = c.ebx = rd(c, action);
 	}
 	const auto unlock = [&] {
 		if (locked) civ3::call_at(c, depth, civ3__unlock, {signal_lock});
@@ -94,10 +97,12 @@ uint32_t raise_signal(rc::Cpu& c, uint32_t sig) {
 	}
 	if (sig == sigfpe) {
 		// Every floating-point action back to SIG_DFL; the original reads the
-		// range again at each step.
+		// range again at each step, into edi.
 		for (auto i = static_cast<int32_t>(rd(c, civ3::globals::_First_FPE_Indx));
-		     i < static_cast<int32_t>(rd(c, civ3::globals::_First_FPE_Indx) + rd(c, civ3::globals::_Num_FPE)); ++i)
+		     i < static_cast<int32_t>(rd(c, civ3::globals::_First_FPE_Indx) + rd(c, civ3::globals::_Num_FPE)); ++i) {
 			rc::wr32(c.mem, rd(c, ptd + ptd_xcptacttab) + static_cast<uint32_t>(i) * act_size + act_action, sig_dfl);
+			c.edi = rd(c, civ3::globals::_First_FPE_Indx) + rd(c, civ3::globals::_Num_FPE);
+		}
 	} else {
 		rc::wr32(c.mem, action, sig_dfl);
 	}
@@ -108,7 +113,7 @@ uint32_t raise_signal(rc::Cpu& c, uint32_t sig) {
 		// The edi that the original saves is above the one argument, where
 		// the tester's stub of a handler, which takes two as SIGFPE's does,
 		// reads its second.
-		civ3::leave(c, -depth, c.edi);
+		civ3::leave(c, -depth, caller_edi);
 		civ3::call_indirect_at(c, depth, handler, {sig});
 	}
 	if (exception) {
@@ -150,10 +155,7 @@ CIV3_CDECL(siglookup) {
 // exception pointers cleared and SIGFPE with _FPE_EXPLICITGEN. Returns 0, or
 // -1 for a signal it does not know.
 CIV3_CDECL(raise) {
-	// _lock and _unlock save ebp, the original's frame pointer.
-	const uint32_t ebp = c.ebp;
-	c.ebp = c.esp - 4;
-	const uint32_t r = raise_signal(c, A(0));
-	c.ebp = ebp;
-	return r;
+	// Its callees save ebp, the original's frame pointer.
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
+	return raise_signal(c, A(0));
 }
