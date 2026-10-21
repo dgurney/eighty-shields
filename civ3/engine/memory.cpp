@@ -96,14 +96,14 @@ constexpr uint32_t arena_alloc_depth = 0x5c;
 
 // heap_alloc(size): malloc's block, or 0. Steam's only.
 CIV3_CDECL(heap_alloc) {
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	return civ3::call_at(c, 0x50, civ3_malloc, {A(0)});
 }
 
 // heap_realloc(block, size): realloc's block, or 0. Steam's only; its one
 // caller, the arena, passes a third argument, which it ignores.
 CIV3_CDECL(heap_realloc) {
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	return civ3::call_at(c, 0x50, civ3_realloc, {A(0), A(1)});
 }
 
@@ -115,7 +115,7 @@ CIV3_CDECL(heap_free) {
 	civ3::leave(c, -0x4c, c.esi);
 	civ3::leave(c, -0x50, c.edi);
 	if (block) {
-		const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
+		const civ3::Holding ebp = civ3::frame_pointer(c);
 		civ3::call_at(c, 0x50, civ3_free, {block});
 	}
 	return 0;
@@ -146,7 +146,7 @@ CIV3_CDECL(string_append) {
 CIV3_THISCALL(arena_alloc, 1) {
 	const auto size = static_cast<int32_t>(A(0));
 	const civ3::Arena arena(c, c.ecx);
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	while (arena.free() < size) {
 		if (arena.flags() & civ3::Arena::fixed) return 0;
 		const uint32_t buffer = arena.buffer().get();
@@ -171,7 +171,7 @@ CIV3_THISCALL(arena_alloc, 1) {
 CIV3_CDECL(arena_new) {
 	constexpr uint32_t depth = 0x54;
 	const uint32_t size = A(0), arena = A(1);
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	if (arena) {
 		c.ecx = arena;
 		const uint32_t block = civ3::call_at(c, depth, civ3_arena_alloc, {size});
@@ -198,14 +198,9 @@ constexpr uint32_t arena_alloc_depth = 0x5c, digits_at = 0x50;
 
 uint32_t text_end(const rc::Cpu& c) { return text + static_cast<uint32_t>(std::strlen(civ3::ptr(c, text))); }
 
-// `rep movsd` then `rep movsb`: n bytes copied forwards, as the inlined
-// string functions copy.
-void copy(rc::Cpu& c, uint32_t dst, uint32_t src, uint32_t n) {
-	uint32_t eax = 0, count = n >> 2;
-	rc::rep_movs<uint32_t>(c, c.mem, eax, count, src, dst);
-	count = n & 3;
-	rc::rep_movs<uint8_t>(c, c.mem, eax, count, src, dst);
-}
+// The inlined string functions' copies, which never overlap here: the
+// strings are the game's and the digits are in the frame.
+void copy(rc::Cpu& c, uint32_t dst, uint32_t src, uint32_t n) { std::memcpy(civ3::ptr(c, dst), civ3::ptr(c, src), n); }
 
 // The label of `bytes` with its NUL, which the compiler copies whole, and
 // `value` after it, through _itoa into the digits, called `depth` bytes
@@ -227,15 +222,13 @@ void append_number(rc::Cpu& c, uint32_t label, uint32_t bytes, uint32_t value, u
 // The message as Steam's makes it, in the temporary string, before it ends the
 // process. The calls' arguments stay on the stack until the last _itoa's are
 // popped together. The callees save the registers as the original holds
-// them: the size in ebx and the arena in ebp, and in esi and edi where the
+// them: the arena allocation's ebx and ebp, and in esi and edi where the
 // last copy read and wrote, which append_newline sees one past the string's
 // NUL. It never returns, so they stay.
 [[noreturn]] void heap_shortage(rc::Cpu& c, const civ3::Arena& arena, uint32_t size) {
 	// "Heap shortage..." is copied as 33 bytes, the labels as 12 and
 	// "Requested size: " as 17, with their NULs.
 	constexpr uint32_t shortage_bytes = 33, label_bytes = 12, requested_bytes = 17;
-	c.ebx = size;
-	c.ebp = arena.addr;
 	rc::wr8(c.mem, text, 0);
 	copy(c, text, civ3::globals::str_heap_shortage, shortage_bytes);
 	c.esi = civ3::globals::str_heap_shortage + shortage_bytes;
@@ -251,10 +244,13 @@ void append_number(rc::Cpu& c, uint32_t label, uint32_t bytes, uint32_t value, u
 
 } // namespace
 
-// arena_alloc(size), as Steam's (above).
+// arena_alloc(size), as Steam's (above). It holds the size in ebx, the
+// arena in ebp and the growth in esi, which realloc's callees save.
 CIV3_THISCALL(arena_alloc, 1) {
 	const auto size = static_cast<int32_t>(A(0));
 	const civ3::Arena arena(c, c.ecx);
+	const civ3::Holding ebx(c, &rc::Cpu::ebx, static_cast<uint32_t>(size)), ebp(c, &rc::Cpu::ebp, arena.addr),
+		esi(c, &rc::Cpu::esi, static_cast<uint32_t>(civ3::Arena::growth));
 	while (arena.free() < size) {
 		if (arena.flags() & civ3::Arena::fixed) return 0;
 		const uint32_t buffer = arena.buffer().get();
