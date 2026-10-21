@@ -161,14 +161,13 @@ CIV3_CDECL(_close_lk) {
 	// of the calls under them.
 	constexpr uint32_t depth = 8;
 	const uint32_t fh = A(0);
-	// It holds the handle in esi, and in edi stderr's OS handle, then the OS
-	// error.
-	const civ3::Holding esi(c, &rc::Cpu::esi, fh), edi(c, &rc::Cpu::edi, c.edi);
+	// It holds the handle in esi.
+	const civ3::Holding esi(c, &rc::Cpu::esi, fh);
 	bool close = civ3::call_at(c, depth, civ3__get_osfhandle, {fh}, self + 0xc) != failed;
 	if (close && (fh == 1 || fh == 2)) {
 		// stderr's argument stays on the stack under stdout's.
-		c.edi = civ3::call_at(c, depth, civ3__get_osfhandle, {2}, self + 0x23);
-		close = civ3::call_at(c, depth + 4, civ3__get_osfhandle, {1}) != c.edi;
+		const uint32_t stderr_handle = civ3::call_at(c, depth, civ3__get_osfhandle, {2}, self + 0x23);
+		close = civ3::call_at(c, depth + 4, civ3__get_osfhandle, {1}) != stderr_handle;
 	}
 	uint32_t error = 0;
 	if (close) {
@@ -176,7 +175,6 @@ CIV3_CDECL(_close_lk) {
 		if (!civ3::import_at(c, depth, civ3::imports::CloseHandle, {handle}, self + 0x40))
 			error = civ3::import_at(c, depth, civ3::imports::GetLastError);
 	}
-	c.edi = error;
 	civ3::call_at(c, depth, civ3__free_osfhnd, {fh}, self + 0x56);
 	wr8(c, Entry(c, fh).at(ioinfo_osfile), 0);
 	if (!error) return 0;
@@ -195,8 +193,6 @@ CIV3_CDECL(_lseek_lk) {
 	// arguments and the return addresses of the calls under them.
 	constexpr uint32_t depth = 8;
 	const uint32_t fh = A(0), offset = A(1), origin = A(2);
-	// It holds the handle in esi.
-	const civ3::Holding esi(c, &rc::Cpu::esi, fh);
 	const uint32_t handle = civ3::call_at(c, depth, civ3__get_osfhandle, {fh}, self + 0xc);
 	if (handle == failed) {
 		set_errno(c, depth, ebadf);
@@ -245,8 +241,10 @@ CIV3_CDECL(_read_lk) {
 	const Entry entry(c, fh);
 	const uint8_t flags = entry.osfile();
 	if (flags & feoflag) return 0;
-	// It holds the entry's offset in esi and the block's slot in edi.
-	const civ3::Holding esi(c, &rc::Cpu::esi, entry.offset), edi(c, &rc::Cpu::edi, entry.slot);
+	// It holds the entry's offset in esi and the block's slot in edi; the
+	// frame pointer is for errno's first use, as in _write_lk.
+	const civ3::Holding ebp = civ3::frame_pointer(c), esi(c, &rc::Cpu::esi, entry.offset),
+	                    edi(c, &rc::Cpu::edi, entry.slot);
 
 	uint32_t to = buf, total = 0;
 	if (flags & (fpipe | fdev)) {
@@ -361,6 +359,9 @@ CIV3_CDECL(_write_lk) {
 	const uint32_t error_at = c.esp + 4;
 	const uint32_t fh = A(0), buf = A(1), count = A(2);
 	if (!count) return 0;
+	// Steam's calloc, which errno's first use reaches, saves the frame
+	// pointer where later code reads it.
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const Entry entry(c, fh);
 	if (entry.osfile() & fappend) civ3::call_at(c, depth, civ3__lseek_lk, {fh, 0, seek_end});
 
@@ -448,15 +449,13 @@ CIV3_CDECL(_chsize_lk) {
 	// The size's slot holds the mode before, while the file grows.
 	const uint32_t mode_at = c.esp + 8;
 	const uint32_t fh = A(0), size = A(1);
-	// It holds 0 in esi, then the result, and in edi the bytes to add (or
-	// take away), then the OS error.
-	const civ3::Holding esi(c, &rc::Cpu::esi, 0);
+	// The frame pointer is for errno's first use, as in _write_lk.
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const uint32_t pos = civ3::call_at(c, depth, civ3__lseek_lk, {fh, 0, seek_cur});
 	if (pos == failed) return failed;
 	const uint32_t end = civ3::call_at(c, depth, civ3__lseek_lk, {fh, 0, seek_end});
 	if (end == failed) return failed;
 	auto more = static_cast<int32_t>(size - end);
-	const civ3::Holding edi(c, &rc::Cpu::edi, static_cast<uint32_t>(more));
 	uint32_t r = 0;
 	if (more > 0) {
 		// memset's arguments stay on the stack under _setmode_lk's.
@@ -472,19 +471,16 @@ CIV3_CDECL(_chsize_lk) {
 				break;
 			}
 			more = static_cast<int32_t>(static_cast<uint32_t>(more) - written);
-			c.edi = static_cast<uint32_t>(more);
 		} while (more > 0);
-		c.esi = r;
 		civ3::call_at(c, inner, civ3__setmode_lk, {fh, rd32(c, mode_at)});
 	} else if (more < 0) {
 		// _lseek_lk's arguments stay on the stack under _get_osfhandle's.
 		civ3::call_at(c, inner, civ3__lseek_lk, {fh, size, seek_set});
 		const uint32_t handle = civ3::call_at(c, inner + 12, civ3__get_osfhandle, {fh});
 		if (!civ3::import_at(c, inner, civ3::imports::SetEndOfFile, {handle})) {
-			c.esi = r = failed;
+			r = failed;
 			set_errno(c, inner, eacces);
-			c.edi = civ3::import_at(c, inner, civ3::imports::GetLastError);
-			set_doserrno(c, inner, c.edi);
+			set_doserrno(c, inner, civ3::import_at(c, inner, civ3::imports::GetLastError));
 		}
 	}
 	civ3::call_at(c, inner, civ3__lseek_lk, {fh, pos, seek_set});
