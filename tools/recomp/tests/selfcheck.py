@@ -1089,20 +1089,17 @@ CIV3_THISCALL(map_in_bounds, 2) {
     # The FLC decoder's (the flc test, with the edge cases only), each in
     # Steam's code and in GOG's.
     ("flc_delta_flc", "fills 128 words for a count of -128", planted_flc(
-        ("const auto n = static_cast<int32_t>(sx8(0u - sx8(count)));",
-         "const auto n = static_cast<int32_t>(0u - sx8(count));", 1),
-        ("c.esi = sx8(c.ecx);", "c.esi = c.ecx & 0xFF;", 1))),
+        ("k < static_cast<int8_t>(-count);", "k < -count;", 2))),
     ("flc_color", "leaves another count in its frame", planted_flc(
-        ("\t\twr32(c, at_run, 0xFFFFFFFFu);\n", "", 1),
-        ("wr32(c, at_left, bytes >= 16 ? bytes & 0xF : bytes);", "wr32(c, at_left, bytes);", 1))),
+        ("\tif (packets) civ3::leave(c, -792, 0xFFFFFFFFu);\n", "", 1),
+        ("\t\twr32(c, at_packets, 0);\n", "", 1))),
     ("flc_decode_frame", "counts every direction below, not the mask's", planted_flc(
-        ("if (mask & 1u << (i & 31)) wr32(c, frame - 0xc, ++below);", "wr32(c, frame - 0xc, ++below);", 1),
-        ("if (c.eax & c.ebp) ++c.edi;", "++c.edi;", 1))),
+        ("if (mask & 1u << (i & 31)) ++below;", "++below;", 1))),
     ("flc_decode_frame", "decodes a direction's first frame into its own sprite, not the target's", planted_flc(
-        ("civ3::call(c, civ3_flc_chunk, {c.eax, player.addr, target}, self + 0x11a);",
-         "civ3::call(c, civ3_flc_chunk, {c.eax, player.addr, 0}, self + 0x11a);", 1),
-        ("civ3::call(c, civ3_flc_chunk, {chunk, player.addr, c.eax}, self + 0xaf);",
-         "civ3::call(c, civ3_flc_chunk, {chunk, player.addr, 0}, self + 0xaf);", 1))),
+        ("{player.chunk().get(), player.addr, target}, self + 0x11a);",
+         "{player.chunk().get(), player.addr, 0}, self + 0x11a);", 1),
+        ("method_at(c, 16, civ3_flc_chunk, flc.addr, {player.chunk().get(), player.addr, target});",
+         "method_at(c, 16, civ3_flc_chunk, flc.addr, {player.chunk().get(), player.addr, 0});", 1))),
     # The text reader's, the search path's and the mapped file's (the text
     # test, with its edge cases only), each in Steam's code and in GOG's.
     ("text_reader_open", "does not go round from the start", planted_files(

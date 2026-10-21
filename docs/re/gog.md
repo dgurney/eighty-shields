@@ -134,8 +134,9 @@ probe (00642290: `xorpd xmm0, xmm0` inside `__try`) does not fault, even though 
 `tools/recomp/lift.py`).
 
 Both paths give the same palette, and the loader is hand-written now (`civ3/engine/flc.cpp`,
-`docs/re/engine.md`, "FLC animations"): it copies plainly, and leaves its frame and xmm0 as
-the SSE2 path does, which every run of the game takes. So nothing reads the flag any more.
+`docs/re/engine.md`, "FLC animations"): it copies plainly, and leaves in its frame what the
+SSE2 path, which every run of the game takes, leaves there for later code. So nothing reads
+the flag any more.
 The CPU-info code stays recompiled and keeps setting it, and the tester's flc test sets it
 (`cpu_sse2` in `civ3/overrides.toml`), as the original loader it compares with reads it.
 

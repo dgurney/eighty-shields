@@ -23,8 +23,9 @@ the pixels and the palette are compared after every chunk.
 Each state is a script of calls that a driver runs: the FLC's constructor,
 open, decode_frame and close, and writes of dwords between them (the
 objects the FLC owns for close, another player). After each call it notes
-the result and a hash of the FLC or of the player the call played. The
-states are:
+the result and a hash of the FLC or of the player the call played, and
+keeps of ecx and edx what the function keeps (all of them with
+`frame = true`, else the parts its `keeps` lists). The states are:
 - every FLC of the installs (the one tested and the checkout's game_steam/
   and game_gog/), each content once, opened and decoded frame by frame,
   every direction through its ring frame back to its first, each a test of
@@ -63,6 +64,7 @@ import struct
 import types
 from dataclasses import dataclass
 
+from .. import registers
 from . import templates as T
 from .gen_funcs import copy_snippet, globals_init
 from .harness import BIG, ESP0, M32, OPT_FUNC, OPT_NO_DEMAND, STACK, Snippet, StateGen, Test
@@ -325,8 +327,8 @@ def log_eax() -> list[str]:
 
 def with_registers(body: tuple[str, ...]) -> tuple[str, ...]:
     """`body` after code that also logs eax and edx, which the call log does
-    not record (only ecx and the arguments), so that the decoder's registers
-    at each call to the world are compared."""
+    not record (only ecx and the arguments), so that the registers at each
+    call to the world are compared (the pcx test's)."""
     return ("push edx", "push eax", *log_eax(), "mov eax, dword ptr [esp+4]", *log_eax(), "pop eax", "pop edx",
             *body)
 
@@ -343,8 +345,8 @@ def hash_bytes(address: str, count: str) -> list[str]:
 
 def guests():
     """The guest functions of the world's objects, by name: (Guest, the
-    vtable slot it fills, the vtable). Each call is recorded, with eax and
-    edx."""
+    vtable slot it fills, the vtable). Each call is recorded, but not eax
+    and edx, which are scratch at a call."""
     from .gen_overrides import Guest
     sprite_written = ("push esi", "push ebx", "mov ebx, dword ptr [ecx+8]", "imul ebx, dword ptr [ecx+12]",
                       "push dword ptr [ecx+4]", "pop edx") + tuple(hash_bytes("edx", "ebx")) + tuple(log_eax()) + (
@@ -370,12 +372,12 @@ def guests():
         "list_fill": (Guest(1, (f"mov eax, dword ptr [{W_POOL:#x}]", f"add dword ptr [{W_POOL:#x}], {PALETTE_SIZE}",
                                 "mov dword ptr [ecx+0x1c], eax", "ret 4"), this=True), 0x00, VT_LIST),
     }
-    return {n: (Guest(g.nargs, with_registers(g.body), this=g.this), slot, vt) for n, (g, slot, vt) in out.items()}
+    return out
 
 
 def stubs(release: str) -> dict:
     """The game functions that the test stubs, by their overrides.toml
-    names: their Guests, which log eax and edx too."""
+    names: their Guests."""
     from .gen_overrides import Guest
     attach = ("mov eax, dword ptr [esp+4]", "mov dword ptr [ecx+4], eax", f"mov eax, dword ptr [{W_SPRITE:#x}]",
               "mov dword ptr [ecx+12], eax", "xor eax, eax", "cmp dword ptr [esp+8], 0", "je 1f",
@@ -404,7 +406,7 @@ def stubs(release: str) -> dict:
         out["palette_delete"] = Guest(1, ("mov eax, ecx", "ret 4"), this=True)
     else:
         out["palette_destruct"] = Guest(0, ("ret",), this=True)
-    return {n: Guest(g.nargs, with_registers(g.body), this=g.this) for n, g in out.items()}
+    return out
 
 
 def import_stub_bodies(last_error: int) -> dict[str, tuple[tuple[str, ...], int]]:
@@ -426,11 +428,12 @@ def import_stub_bodies(last_error: int) -> dict[str, tuple[tuple[str, ...], int]
             "GetFileSize": ((f"mov eax, dword ptr [{W_SIZE:#x}]", "ret 8"), 2)}
 
 
-def driver(name: str, targets: dict[str, str]) -> Snippet:
+def driver(name: str, targets: dict[str, str], kept: dict[str, tuple[int, int]]) -> Snippet:
     """The driver at label `name`: it runs the script at SCRIPT, calling
     targets[fn] for the operations, and notes each call (FLC_note) with its
-    index, its result and a hash of the operation's object (FLC_hash). It
-    returns the number of operations."""
+    index, its result and a hash of the operation's object (FLC_hash). Of
+    ecx and edx, which the last call's go on to the end, it keeps the bits
+    kept[fn]. It returns the number of operations."""
     calls = ((OP_CONSTRUCT, "flc_construct", 0), (OP_OPEN, "flc_open", 4), (OP_DECODE, "flc_decode_frame", 4),
              (OP_CLOSE, "flc_close", 0))
     lines = [f"{name}:", "push ebx", "push esi", "push edi", "push ebp", f"mov esi, {SCRIPT:#x}", "xor ebp, ebp",
@@ -439,7 +442,9 @@ def driver(name: str, targets: dict[str, str]) -> Snippet:
     for op, fn, nargs in calls:
         lines += [f"cmp eax, {op}", f"jne {20 + op}f"] + \
                  [f"push dword ptr [esi+{8 + 4 * k}]" for k in reversed(range(nargs))] + \
-                 ["mov ecx, dword ptr [esi+4]", f"call {targets[fn]}", "jmp 17f", f"{20 + op}:"]
+                 ["mov ecx, dword ptr [esi+4]", f"call {targets[fn]}"] + \
+                 [f"and {r}, {m:#x}" for r, m in zip(("ecx", "edx"), kept[fn]) if m != M32] + \
+                 ["jmp 17f", f"{20 + op}:"]
     lines += ["jmp 19f",
               "17:", "push eax", f"push {FLC_SIZE:#x}", "push dword ptr [esi+24]", "call FLC_hash", "add esp, 8",
               "pop ecx", "push eax", "push ecx", "push ebp", "call FLC_note", "add esp, 12",
@@ -763,13 +768,19 @@ def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
     objects = {n: guest(f"FLC_{n}", g) for n, (g, _, _) in guests().items()}
     helpers = [guest(n, g) for n, g in driver_guests().items()]
 
+    # The bits of ecx and edx that each driven function keeps.
+    kept = {}
+    for n in DRIVEN:
+        ov = by_name[n][1]
+        parts = registers.ALL if ov.frame else registers.parse(ov.keeps_registers)
+        kept[n] = (registers.part_bits(parts >> 3 & 7), registers.part_bits(parts >> 6 & 7))
     own_copies = {n: copy_snippet(EXE, by_name[n][0], infos[by_name[n][0]], prefix=f"F_{n}", callees="O")
                   for n in DRIVEN}
     for n, s in own_copies.items():
         hand_written[s.name] = f"civ3_tested_{n}"
-    sides = [("hand-written", driver("FLC_drive_hand_written", {n: s.name for n, s in own_copies.items()}),
+    sides = [("hand-written", driver("FLC_drive_hand_written", {n: s.name for n, s in own_copies.items()}, kept),
               list(own_copies.values())),
-             ("recompiled", driver("FLC_drive_recompiled", {n: label(EXE, by_name[n][0], "O") for n in DRIVEN}), [])]
+             ("recompiled", driver("FLC_drive_recompiled", {n: label(EXE, by_name[n][0], "O") for n in DRIVEN}, kept), [])]
 
     os.makedirs(data_dir, exist_ok=True)
     rng = random.Random(f"flc:{release}")

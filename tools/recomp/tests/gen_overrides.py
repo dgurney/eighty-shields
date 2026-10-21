@@ -1028,11 +1028,13 @@ def alloc(zero: bool) -> tuple[str, ...]:
 GAME_STUBS = {
     "calloc": Guest(2, ("mov ecx, dword ptr [esp+4]", "imul ecx, dword ptr [esp+8]") + alloc(True) + ("ret",)),
     "malloc": Guest(1, ("mov ecx, dword ptr [esp+4]",) + alloc(False) + ("ret",)),
-    "free": Guest(1, ("ret",)),
+    # HeapFree's result, rather than the eax of the call, which a hand-written
+    # caller need not keep.
+    "free": Guest(1, ("mov eax, 1", "ret")),
     # operator new is _nh_malloc's, which malloc's stub stands for, and
     # operator delete free's.
     "operator_new": Guest(1, ("mov ecx, dword ptr [esp+4]",) + alloc(False) + ("ret",)),
-    "operator_delete": Guest(1, ("ret",)),
+    "operator_delete": Guest(1, ("mov eax, 1", "ret")),
     # A new block of the size, whose bytes it leaves, or 0: the heap's
     # blocks are not the game's, so there is nothing to copy.
     "realloc": Guest(2, ("mov ecx, dword ptr [esp+8]",) + alloc(False) + ("ret",)),

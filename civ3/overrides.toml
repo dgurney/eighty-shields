@@ -2832,99 +2832,109 @@ level = "readable"
 steam = 0x00616a50
 gog = 0x00600cd0
 test = "flc"
-frame = true
-level = "faithful"
+level = "readable"
 
 [flc_close]
 steam = 0x00616b10
 gog = 0x00600d20
 test = "flc"
-frame = true
-level = "faithful"
+level = "readable"
 
 [flc_load]
 steam = 0x00616dd0
 gog = 0x00600e20
 test = "flc"
-frame = true
-level = "faithful"
+keeps.gog = { registers = ["ecx", "edx"] }
+level = "readable"
 
 [flc_index]
 steam = 0x00617060
 gog = 0x00600fc0
 test = "flc"
-frame = true
-level = "faithful"
+level = "readable"
 
 [flc_open]
 steam = 0x00617220
 gog = 0x006010c0
 test = "flc"
-frame = true
-level = "faithful"
+level = "readable"
 
 [flc_next_frame]
 steam = 0x006174c0
 gog = 0x00601540
 test = "flc"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-100, 4]] }
+level = "readable"
 
 [flc_decode_frame]
 steam = 0x00617560
 gog = 0x006015b0
 test = "flc"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-108, 4], [-7, 3]] }
+keeps.gog = { frame = [[-27, 3], [-6, 1]] }
+level = "readable"
 
 [flc_chunk]
 steam = 0x006176c0
 gog = 0x00601690
 test = "flc"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-131, 3], [-126, 6], [-118, 4], [-23, 3], [-19, 11], [-7, 7]] }
+keeps.gog = { frame = [[-20, 4], [-11, 3], [-3, 3]] }
+level = "readable"
 
 [flc_color]
 steam = 0x006178f0
 gog = 0x00601870
 test = "flc"
-frame = true
-level = "faithful"
+keeps.steam.frame = [
+	[-884, 4], [-879, 3], [-875, 3], [-870, 2], [-867, 3], [-862, 6], [-792, 5], [-779, 3],
+	[-775, 3], [-771, 3], [-767, 3], [-763, 3], [-759, 3], [-755, 3], [-751, 3], [-747, 3],
+	[-742, 2], [-739, 3], [-735, 15], [-719, 3], [-715, 3], [-711, 3], [-707, 3], [-702, 2],
+	[-699, 3], [-694, 2], [-679, 3], [-674, 2], [-671, 3], [-667, 3], [-662, 2], [-658, 2],
+	[-655, 3], [-650, 2], [-647, 3], [-642, 2], [-639, 1], [-627, 219], [-399, 3], [-375, 3],
+	[-370, 2], [-216, 20], [-164, 20], [-58, 6], [-50, 10], [-36, 4], [-30, 18], [-3, 3]
+]
+keeps.gog.frame = [
+	[-831, 3], [-827, 3], [-819, 3], [-815, 3], [-811, 3], [-807, 3], [-791, 1], [-787, 3],
+	[-779, 3], [-775, 3], [-771, 3], [-767, 3], [-763, 3], [-759, 3], [-743, 111], [-628, 88],
+	[-539, 3], [-535, 3], [-527, 3], [-523, 3], [-519, 3], [-511, 1], [-481, 65], [-415, 2],
+	[-386, 54], [-279, 3], [-271, 3], [-267, 3], [-263, 3], [-247, 7], [-235, 3], [-231, 3],
+	[-200, 161], [-27, 3], [-15, 3], [-5, 3]
+]
+level = "readable"
 
 [flc_delta_flc]
 steam = 0x00617ac0
 gog = 0x006019b0
 test = "flc"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-119, 3], [-114, 2]] }
+level = "readable"
 
 [flc_black]
 steam = 0x00617ce0
 gog = 0x00601b10
 test = "flc"
-frame = true
-level = "faithful"
+level = "readable"
 
 [flc_byte_run]
 steam = 0x00617d60
 gog = 0x00601b60
 test = "flc"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-124, 4], [-118, 2], [-22, 2]] }
+keeps.gog = { frame = [[-32, 4], [-27, 3], [-7, 3]] }
+level = "readable"
 
 [flc_fli_copy]
 steam = 0x00617e90
 gog = 0x00601c50
 test = "flc"
-frame = true
-level = "faithful"
+level = "readable"
 
 [flc_delta_fli]
 steam = 0x0060a980
 gog = 0x005f9870
 test = "flc"
-frame = true
-level = "faithful"
+level = "readable"
 
 # The heap (civ3/crt/heap.cpp, docs/re/crt.md, "The heap"): operator new
 # and delete, malloc and the rest, and Steam's small-block heap, which GOG's

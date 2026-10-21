@@ -330,8 +330,20 @@ its own frame; Steam's wraps the index around entry by entry. It copies 16
 bytes at a time with `movdqu` when the CPU-info code at start-up has set
 its SSE2 flag (0x00b429ac), which it does on every host (`docs/re/gog.md`,
 3.3), and leaves what is left of the count after the blocks in its frame;
-the hand-written loader copies plainly and leaves the frame and xmm0 as
-that path does.
+the hand-written loader copies plainly and leaves in its frame what that
+path does.
+
+The hand-written functions keep of the originals' frames only what later
+code reads (`tools/recomp/data/kept.json`): mostly saved registers, `this`
+and the locals that the loops leave, and the arguments and return
+addresses of their last calls, which they make at the originals' depths
+and with the originals' ebx, esi, edi and ebp, as the callees save those
+there. Steam's hold the frame pointer that the originals have. GOG's load
+leaves ecx and edx as the original's paths do, as open pushes their high
+words with the counts it passes to index. GOG's colour loader aligns its
+frame as the original does, so what it keeps is at other offsets from the
+entry from call to call. Of the argument slots that the originals use as
+variables, which are their own frames once they return, nothing is read.
 
 ## Text files, search paths and mapped files
 

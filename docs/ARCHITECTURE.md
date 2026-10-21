@@ -591,10 +591,12 @@ scaled to 8 bits, DELTA_FLI chunks ignored, frames written without the
 sprite's pitch) and works on the engine's objects through their vtables
 (the sprites, the palettes, the mapped file) and through recompiled
 functions (the player's setup, the palette list's `add` in Steam), whose
-code runs on the decoder's stack: so every function keeps each release's
-frames, Steam's unoptimised ones with their locals and GOG's with what its
-compiler inlined (the list's `add` among it, and the palette copy's SSE2
-path, `docs/re/gog.md`, 3.3). Its test is the `overrides` suite's flc test
+code runs on the decoder's stack: so the functions are `readable` and keep
+of each release's frames what later code reads, Steam's unoptimised ones
+with their locals and GOG's with what its compiler inlined (the list's
+`add` among it, and the palette copy's SSE2 path, `docs/re/gog.md`, 3.3),
+and call at the originals' depths with the registers that the callees
+save. Its test is the `overrides` suite's flc test
 (`test = "flc"`): a world of guest objects and stubs around the FLC, in
 which a driver opens and decodes every FLC of both installs frame by
 frame, and made-up and corrupt ones (`tools/recomp/tests/README.md`).

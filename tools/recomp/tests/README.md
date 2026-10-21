@@ -680,11 +680,11 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   file's open, hand-written, runs on stubs of its own of the Win32
   functions it calls: FindFirstFileA and CreateFileA find the file if the
   world says it opens, CreateFileMappingA and MapViewOfFile map the world's
-  bytes, and GetFileSize gives their size. The stubs and the objects'
-  methods log eax and edx too, so that the registers at each call are
-  compared. A driver runs a script of calls, the constructor, open,
-  decode_frame and close, with writes of dwords between them, and notes
-  each call's result and a hash of the FLC or of the player it played; the
+  bytes, and GetFileSize gives their size. A driver runs a script of
+  calls, the constructor, open, decode_frame and close, with writes of
+  dwords between them, and notes each call's result and a hash of the FLC
+  or of the player it played, and of ecx and edx what the function keeps
+  (all of them with `frame = true`, else the parts its `keeps` lists); the
   jgl sprite's slot 0x24, which the handlers call after writing, notes a
   hash of its pixels, and the jgl palette's SetRGB one of its entries. The
   scripts open and decode every FLC under the `--corpus` paths, each
