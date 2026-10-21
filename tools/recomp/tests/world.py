@@ -78,3 +78,56 @@ def random_object(rng: random.Random, s: Struct) -> bytearray:
         if r < 0.2:
             data[o:o + 4] = (0 if r < 0.1 else 0xFFFFFFFF).to_bytes(4, "little")
     return data
+
+
+# A player (civ3/include/civ3/game/player.h), as far as the states need it:
+# its index and whom it is at war with.
+PLAYER = Struct("Player", 0x20E4, {
+    "vtable": (0x00, "I", 1), "id": (0x1C, "i", 1), "at_war": (0xD30, "B", 32),
+})
+
+# The slots of a world's tiles' vtable whose methods the tests copy from the
+# game (overrides.toml names them, recompiled): the others hold random words,
+# so that a call through one of them fails. get_overlays is the base's, as
+# GOG's tile's own tail-jumps to it farther than a copy reaches: the tiles
+# see all their overlays.
+TILE_WORLD_SLOTS = {0xB8: "tile_get_landmass", 0x1C: "tile_has_camp", 0xA8: "tile_base_get_overlays"}
+# The vtable's slots (map.h's Tile::slot_count), and the most distinct tiles
+# of a world's map, which its tiles point to.
+TILE_SLOTS = 0x134 // 4
+TILE_POOL = 12
+
+
+def world_tile(rng: random.Random, vtable: int) -> bytearray:
+    """A tile of a small world: mostly on one landmass, its overlays (a
+    barbarian camp now and then) and what each player has seen and sees of
+    it, as bits of a few players."""
+    t = TILE
+    data = random_object(rng, t)
+    t.set(data, "vtable", vtable)
+    t.set(data, "landmass", rng.choice((0, 0, 0, 1)) if rng.random() < 0.95 else rng.getrandbits(16))
+    players = lambda: sum(1 << p for p in range(32) if rng.random() < 0.2) if rng.random() < 0.8 else \
+        rng.getrandbits(32)
+    for name in ("explored", "visible_too"):
+        t.set(data, name, players())
+    for k in range(3):
+        t.set(data, "visible", players() if rng.random() < 0.5 else 0, k)
+    overlays = rng.getrandbits(32) & ~0x80 | (0x80 if rng.random() < 0.5 else 0)
+    t.set(data, "flags", overlays, 0)
+    for p in range(32):
+        t.set(data, "seen_overlays", rng.getrandbits(8), p)
+    return data
+
+
+def player_object(rng: random.Random, edge: int | None) -> bytearray:
+    """A player: its index (0, 1 or 31 among the edge cases, mostly one of
+    the first four) and its wars, mostly 0 or 1."""
+    p = PLAYER
+    data = random_object(rng, p)
+    r = rng.random()
+    index = [0, 1, 31][edge] if edge is not None else rng.randrange(4) if r < 0.6 else rng.randrange(32) \
+        if r < 0.95 else rng.getrandbits(32)
+    p.set(data, "id", index)
+    for k in range(32):
+        p.set(data, "at_war", rng.choice((0, 1, 1)) if rng.random() < 0.9 else rng.getrandbits(8), k)
+    return data

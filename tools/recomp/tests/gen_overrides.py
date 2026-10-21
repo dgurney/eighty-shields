@@ -90,6 +90,11 @@ order and register arguments as "<register>=<kind>":
   either way, both or neither, without tiles, odd, empty, and with widths
   whose index arithmetic overflows; an argument points to one, a global is
   one;
+- map-world: a world's map (a global: map_world_object), small, wrapping
+  either way, both or neither, whose tiles are a few of world.world_tile's,
+  with a vtable of copies of the game's tile methods (world.TILE_WORLD_SLOTS)
+  for the code under test to call, on mostly one landmass, some with a
+  barbarian camp, and the players' sight of them; the dummy tile is one too;
 - map-x, map-y, tile-index: a coordinate around the map's width or height,
   or an index around its tile count: on the map or just off it, and among
   the edge cases -1, 0, 1, the size and one less or more, twice the size,
@@ -127,6 +132,10 @@ order and register arguments as "<register>=<kind>":
   decorated name, with or without a cached undecorated name;
 - base:a base of strtoul's, mostly 0, 10 or 16, also invalid ones;
 - index: a small index, from 0 to 0x7FF;
+- bool: a byte's flag, 0 or 1, now and then with random high bytes; the edge
+  states go through every combination of an override's bools;
+- player: the address of a player (world.PLAYER) of index 0, 1 or 31 among
+  the edge cases, mostly one of the first four, at war with most others;
 - enum:<n>: a value from 0 to n - 1 (n up to 256), or now and then one
   outside (n, -1 and each value with the high word set among the edge
   cases, which catch a dword read as a byte or a word);
@@ -201,13 +210,13 @@ order and register arguments as "<register>=<kind>":
 - object:<guest>@<offset>[,<guest>@<offset>...]: an object of random bytes
   whose vtable has the guest functions at those byte offsets, and random
   words elsewhere; object:<size>:<guest>@<offset>,... one of <size> bytes,
-  0x20 without, with dwords of 0 and -1 now and then (world.random_object);
-- tile-io: the address of a tile's DataIO (world.TILE, at its `io`), the
+  0x20 without, with dwords of 0 and -1 now and then (objects.random_object);
+- tile-io: the address of a tile's DataIO (objects.TILE, at its `io`), the
   ecx of the tile's record functions: a tile of random bytes whose vtable
   has callbacks where the record's upgrade calls (terrain_type,
   set_water_base, set_terrain), with an effect or none among the edge cases;
 - tile-records: the address of a tile's four records (`fourcc, size,
-  bytes`, world.TILE_BLOCKS), one after the other, with room for them: of
+  bytes`, objects.TILE_BLOCKS), one after the other, with room for them: of
   the tile's FOURCC and their sizes but in the edge cases of TILE_RECORD_EDGES,
   which go through the versions in the first record, each record a byte
   shorter, longer or empty, another FOURCC in each, and the 12 bytes that
@@ -282,8 +291,9 @@ RESULT_EDGES first.
 The original and its callees are copies of the game's code, except for
 what needs the rest of the process: the Win32 functions they import, and
 the game functions of STUBS (the C runtime's allocator, the functions that
-end the process, _msize, the heap's set-up, WinMain, sprintf and the tiles'
-effects' removal), are stubs that both
+end the process, _msize, the heap's set-up, WinMain, sprintf, the tiles'
+effects' removal and the queries of who holds a tile, which search the
+game's lists), are stubs that both
 sides run (hand-written code calls the stub of a function it names). A function of STUBS that is hand-written
 is copied for its own tests, which reach the hand-written function as
 civ3_tested_<name> (civ3/include/civ3/override.h), while the stub takes
@@ -339,7 +349,8 @@ from .. import frame
 from .. import overrides as overrides_toml
 from .. import registers
 from . import templates as T
-from . import dcl, files, flc, formats, heap, pcx, world
+from . import dcl, files, flc, formats, heap, pcx
+from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
 from .gen_forms import game_programs, game_release
@@ -541,7 +552,7 @@ EDGES = {"string": 32, "similar-string": 16, "substring": 32, "string-or-null": 
          "callback": 1, "callback-or-null": 1, "object": 1, "command-line": 1, "environment": 1, "xcpt-table": 1,
          "exception": EXCEPTION_TYPES, "string-ref": CXX_STRING_EDGES,
          "cxx-exception": len(CXX_EXCEPTION_EDGES) * CXX_STRING_EDGES, "type-info": 2, "io-buffer": 4, "signal-action": 1, "function-table-end": 4, "cch": 9,
-         "mbchar": 6, "env-option": 6, "initenv": 3, "wenviron": 4} | WORLD_KINDS | TIME_KINDS
+         "mbchar": 6, "env-option": 6, "initenv": 3, "wenviron": 4, "player": 3, "bool": 2} | WORLD_KINDS | TIME_KINDS
 # Function tables: their numbers of entries among the edge cases (_initterm's
 # tables, of none to more than a few), and the atexit table's (which _onexit
 # grows past 32) with one with no table after them; the callbacks they hold,
@@ -577,7 +588,10 @@ MAP_EDGES = [(20, 10, 100, True, 1), (20, 10, 100, True, 2), (20, 10, 100, True,
              (21, 11, 110, True, 7), (0, 0, 0, True, 3), (2, 1, 1, True, 3), (-2, -4, 0xFFFF, True, M32),
              (0x20000, 16, 0x8000, True, 3), (0x7FFFFFFF, 0x7FFFFFFF, 0xFFFF, True, 3),
              (362, 362, 181 * 362, True, 0xFC), (100, 50, 2500, True, 0x100)]
-MAP_KINDS = {"map": len(MAP_EDGES), "map-x": 12, "map-y": 12, "tile-index": 10}
+# A world's map (map-world): width, height and wrap flags, as many tiles as
+# they give, each one of a pool of tiles of world.TILE.
+WORLD_MAP_EDGES = [(10, 10, 0), (10, 10, 1), (10, 10, 2), (10, 10, 3), (8, 6, 3), (4, 4, 3), (24, 12, 1)]
+MAP_KINDS = {"map": len(MAP_EDGES), "map-world": len(WORLD_MAP_EDGES), "map-x": 12, "map-y": 12, "tile-index": 10}
 # The engine's arena (civ3/include/civ3/engine/arena.h): its flags, buffer,
 # next free byte, size and free bytes, and what a growth adds.
 ARENA_SIZE = 0x18
@@ -1062,6 +1076,13 @@ def alloc(zero: bool) -> tuple[str, ...]:
             + (clear if zero else ()) + ("jmp 4f", "3:", "xor eax, eax", "4:"))
 
 
+# A result that is -1 (with bit 8 of the queue's) or a player's index: one of
+# the first four with bit 9, as world.player_object's mostly are, so that
+# they meet, else of the first eight.
+OWNER = ("test eax, 0x100", "jz 5f", "or eax, -1", "jmp 7f", "5:", "test eax, 0x200", "jz 6f", "and eax, 3",
+         "jmp 7f", "6:", "and eax, 7", "7:")
+
+
 # Game functions that need the rest of the process, by name: the C
 # runtime's allocator needs the small-block heap that startup sets up, and
 # _amsg_exit(code) ends the process after a runtime error such as a failed
@@ -1100,6 +1121,15 @@ GAME_STUBS = {
     # The tiles' animated effects' list (civ3/game/tile.cpp): removing one,
     # which the call log has with the list and its arguments.
     "tile_effects_remove": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    # Who holds a tile, which the game finds in its lists of units, cities
+    # and buildings: -1 for none or a player, as the queue gives.
+    "city_owner_at": Guest(2, RESULT + OWNER + ("ret",), game=True),
+    "building_owner_at": Guest(2, RESULT + OWNER + ("ret",), game=True),
+    "combat_occupier_at": Guest(4, RESULT + OWNER + ("ret",), game=True),
+    "occupier_at": Guest(4, RESULT + OWNER + ("ret",), game=True),
+    # The units on a tile, of a player and kinds: mostly 0 to 3, around the
+    # counts its callers compare with, or any (with bit 8 of the queue's).
+    "count_units_at": Guest(6, RESULT + ("test eax, 0x100", "jnz 5f", "and eax, 3", "5:", "ret"), game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1108,13 +1138,17 @@ STUBS = {
               0x0066b1b1: "_amsg_exit",
               0x0066cec0: "_heap_init", 0x00668917: "exit", 0x00668928: "_exit",
               0x0066b1d6: "fast_error_exit", 0x005786f0: "WinMain",
-              0x0066daf5: "_msize", 0x00668d51: "sprintf", 0x004f89d0: "tile_effects_remove"},
+              0x0066daf5: "_msize", 0x00668d51: "sprintf", 0x004f89d0: "tile_effects_remove",
+              0x0057a150: "city_owner_at", 0x0057a180: "building_owner_at", 0x00579cc0: "combat_occupier_at",
+              0x00579ff0: "occupier_at", 0x005b4350: "count_units_at"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit",
             0x0064e3c5: "_heap_init", 0x0064a10e: "exit", 0x0064a11f: "_exit",
             0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain",
-            0x0064f6f0: "_msize", 0x0064a531: "sprintf", 0x004ef9f0: "tile_effects_remove"},
+            0x0064f6f0: "_msize", 0x0064a531: "sprintf", 0x004ef9f0: "tile_effects_remove",
+            0x0056d770: "city_owner_at", 0x0056d7a0: "building_owner_at", 0x0056d340: "combat_occupier_at",
+            0x0056d630: "occupier_at", 0x005a6060: "count_units_at"},
 }
 
 
@@ -1316,7 +1350,8 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
         raise ValueError(f"{path}: [{ov.name}] has elements, which need one element-size argument")
     if sum(where in X87_ARGS for where, _ in parsed) != len({where for where, _ in parsed if where in X87_ARGS}):
         raise ValueError(f"{path}: [{ov.name}] has an x87 argument twice")
-    if bases.count("map") > 1 or set(bases) & set(MAP_KINDS) and "map" not in bases:
+    maps = bases.count("map") + bases.count("map-world")
+    if maps > 1 or set(bases) & set(MAP_KINDS) and not maps:
         raise ValueError(f"{path}: [{ov.name}] has coordinates or maps, which need one map")
     moves = [bases.count(b) for b in MOVE_KINDS]
     if any(moves) and moves != [1, 1, 1]:
@@ -1739,7 +1774,7 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
     words = vtable_words(rng, k, guests)
     vtable = lay.place(4 * len(words), 0)
     st.write(vtable, b"".join(w.to_bytes(4, "little") for w in words))
-    data = world.random_object(rng, world.Struct("object", k.n, {})) if k.n else bytearray(rng.randbytes(0x20))
+    data = objects.random_object(rng, objects.Struct("object", k.n, {})) if k.n else bytearray(rng.randbytes(0x20))
     data[0:4] = vtable.to_bytes(4, "little")
     obj = lay.place(len(data), 0)
     st.write(obj, bytes(data))
@@ -1952,6 +1987,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         n = len(first)
         digit = index
         picks: dict[int, int | None] = {}  # the edge case of each map kind, or None
+        bools = 0
         for j, (_, k) in enumerate(args):
             edges = k.edges()
             if edges is not None:
@@ -1985,6 +2021,17 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     numeric(rng, kd).to_bytes(8, "little") for _ in range(3))
                 vals[j] = lay.place(EXCEPTION_SIZE, 0)
                 st.write(vals[j], data)
+            elif k.base == "bool":
+                # Each bool its own bit of the state's index, so that the edge
+                # states go through every combination of them whatever the
+                # other kinds take; now and then with the high bytes set,
+                # which the code ignores.
+                v = index >> bools & 1 if edge else rng.randrange(2)
+                bools += 1
+                vals[j] = v | (rng.getrandbits(24) << 8 if rng.random() < 0.25 else 0)
+            elif k.base == "player":
+                vals[j] = lay.place(objects.PLAYER.size, 0)
+                st.write(vals[j], bytes(objects.player_object(rng, index % EDGES[k.base] if edge else None)))
             elif k.base == "string-ref":
                 # A pointer to a string's pointer.
                 vals[j] = lay.place(4, 0)
@@ -2059,9 +2106,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     null = index % 2 == 1 if edge else rng.random() < 0.25
                 vals[j] = dword(rng, st, lay, k, guests, null)
         for j, (dest, k) in enumerate(args):
-            if k.base != "map":
+            if k.base not in ("map", "map-world"):
                 continue
-            data, width, height, tiles = map_object(rng, lay, st, picks[j])
+            data, width, height, tiles = map_object(rng, lay, st, picks[j]) if k.base == "map" else \
+                map_world_object(rng, lay, st, picks[j], guests, places)
             # A global is the map itself, an argument points to one.
             if isinstance(dest, int):
                 vals[j] = [int.from_bytes(data[o:o + 4], "little") for o in range(0, MAP_SIZE, 4)]
@@ -2630,6 +2678,37 @@ def map_object(rng: random.Random, lay: Layout, st, edge: int | None) -> tuple[b
     return bytes(data), width, height, count
 
 
+def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, guests: dict[str, Snippet],
+                     places: dict[str, int]) -> tuple[bytes, int, int, int]:
+    """A world's map, as map_object's: WORLD_MAP_EDGES[edge] or a random small
+    one, with as many tiles as its size gives, each one of a pool of tiles
+    (world.world_tile) whose vtable holds the copies of the game's methods
+    of world.TILE_WORLD_SLOTS; and the dummy tile, which the lookups give
+    off the map, such a tile too."""
+    if edge is not None:
+        width, height, flags = WORLD_MAP_EDGES[edge]
+    else:
+        width, height, flags = rng.randrange(2, 13) * 2, rng.randrange(2, 13), rng.randrange(4)
+    count = (width >> 1) * height
+    words = [rng.getrandbits(32) for _ in range(objects.TILE_SLOTS)]
+    for slot, name in objects.TILE_WORLD_SLOTS.items():
+        words[slot // 4] = guests[f"copy:{name}"].entry
+    vtable = lay.place(4 * len(words), 0)
+    st.write(vtable, b"".join(w.to_bytes(4, "little") for w in words))
+    pool = []
+    for _ in range(min(count, objects.TILE_POOL)):
+        pool.append(lay.place(objects.TILE.size, 0))
+        st.write(pool[-1], bytes(objects.world_tile(rng, vtable)))
+    tiles = lay.place(4 * count, 0)
+    st.write(tiles, b"".join(rng.choice(pool).to_bytes(4, "little") for _ in range(count)))
+    st.write(places["dummy_tile"], bytes(objects.world_tile(rng, vtable)))
+    data = bytearray(rng.randbytes(MAP_SIZE))
+    for off, v, size in ((MAP_TILE_COUNT, count, 2), (MAP_TILES, tiles, 4), (MAP_HEIGHT, height, 4),
+                         (MAP_WIDTH, width, 4), (MAP_WRAP, flags, 4)):
+        data[off:off + size] = v.to_bytes(size, "little")
+    return bytes(data), width, height, count
+
+
 def coordinate(rng: random.Random, size: int, edge: int | None) -> int:
     """A coordinate on a map `size` tiles across (its width or height): one
     of the edge cases around it, the edge'th in an edge state, or mostly
@@ -2753,12 +2832,12 @@ def tile_io_object(rng: random.Random, lay: Layout, st, k: Kind, guests: dict[st
     `k` in its vtable, and the address of its DataIO; and its four records
     for each of `record_edges` (TILE_RECORD_EDGES, or random ones), one
     after the other with room after them."""
-    t = world.TILE
-    data = world.random_object(rng, t)
+    t = objects.TILE
+    data = objects.random_object(rng, t)
     has_effect = edge == 1 if edge is not None else rng.random() < 0.5
     t.set(data, "effect", rng.getrandbits(32) | 1 if has_effect else 0)
-    fourcc = world.TILE_FOURCC if rng.random() < 0.8 else rng.getrandbits(32)
-    t.set(data, "io", fourcc, world.DATAIO.offset("fourcc") // 4)
+    fourcc = objects.TILE_FOURCC if rng.random() < 0.8 else rng.getrandbits(32)
+    t.set(data, "io", fourcc, objects.DATAIO.offset("fourcc") // 4)
     vtable = lay.place(4 * len(words := vtable_words(rng, k, guests)), 0)
     st.write(vtable, b"".join(w.to_bytes(4, "little") for w in words))
     t.set(data, "vtable", vtable)
@@ -2775,7 +2854,7 @@ def tile_io_object(rng: random.Random, lay: Layout, st, k: Kind, guests: dict[st
             other = rng.randrange(4) if rng.random() < 0.1 else None
             gap = rng.random() < 0.3
         out = bytearray()
-        for n, (_, size) in enumerate(world.TILE_BLOCKS):
+        for n, (_, size) in enumerate(objects.TILE_BLOCKS):
             if n == 3 and gap:
                 out += rng.randbytes(12)
             if n == changed:
@@ -2788,7 +2867,7 @@ def tile_io_object(rng: random.Random, lay: Layout, st, k: Kind, guests: dict[st
         out += rng.randbytes(16)
         records.append(lay.place(len(out), rng.randrange(4)))
         st.write(records[-1], bytes(out))
-    return obj + world.TILE_IO, records
+    return obj + objects.TILE_IO, records
 
 
 def result(rng: random.Random) -> int:
@@ -3052,6 +3131,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     keeps = {va: (4 + overrides_toml.popped(prog.functions[va], noreturn), ranges)
              for va, ranges in overrides_toml.frame_keeps(game, test_only).items()}
     by_name = {ov.name: va for va, ov in game.items() if not ov.recompiled}
+    all_names = {ov.name: va for va, ov in game.items()}
     gnames = game_names(release, img)
     # The flc test's world stubs operator new and delete, whose stubs keep
     # O_<entry>: where another test copies one of them as a root (the heap
@@ -3149,7 +3229,11 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         # the functions it lists (cfltcvt-table), which the code reaches
         # only through it.
         table = [by_name[n] for n in CFLTCVT_TABLE] if any(k.base == "cfltcvt-table" for _, k in args_) else []
-        closure, copied, infos, imports, stub_of = prepare([va] + [f for f in dict.fromkeys(table) if f != va], ov)
+        # A world's tiles hold copies of the game's methods in their vtable.
+        tile_methods = [all_names[n] for n in objects.TILE_WORLD_SLOTS.values()] \
+            if any(k.base == "map-world" for _, k in args_) else []
+        closure, copied, infos, imports, stub_of = prepare(
+            [va] + [f for f in dict.fromkeys(table + tile_methods) if f != va], ov)
         stubs_ = import_stubs(ov, globals_at)
         callbacks = {g: guest(f"C_{g}", CALLBACKS[g])
                      for g in sorted({g for _, k in args_ for g in k.callbacks()}
@@ -3194,7 +3278,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                 refs[a] = max(refs[a], 8)
             elif k.base == "xcpt-actions":
                 refs[a] = max(refs[a], XCPT_ENTRIES * XCPT_ENTRY)
-            elif k.base == "map":
+            elif k.base in ("map", "map-world"):
                 refs[a] = max(refs[a], MAP_SIZE)
             elif k.base == "image":
                 # The global points into the image's data, which the test
@@ -3217,7 +3301,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         recorded = bool(stub_of or callbacks or stubbed)
         process = frozenset(part for part, users in PROCESS.items() if users & set(stub_of)) | \
             ({"files"} if any(k.base in WORLD_KINDS or k.base == "stdio-world" for _, k in args_) else set())
-        copied_guests = {f"copy:{n}": copies[f] for n, f in zip(CFLTCVT_TABLE, table)}
+        copied_guests = {f"copy:{n}": copies[f] for n, f in zip(CFLTCVT_TABLE, table)} | \
+            {f"copy:{n}": copies[f] for n, f in zip(objects.TILE_WORLD_SLOTS.values(), tile_methods)}
         args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks | copied_guests,
                                      process=process,
                                      places=globals_at)

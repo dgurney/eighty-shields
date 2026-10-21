@@ -2268,6 +2268,66 @@ steam = 0x00680748
 gog = 0x006623d8
 recompiled = true
 
+# The players' scan for an enemy near a tile (civ3/game/enemy_scan.cpp,
+# docs/re/players.md), over a world: a map of tiles whose vtable holds
+# copies of the game's methods it calls, a player, and the human players.
+# The queries of who holds a tile, which search the game's lists, are the
+# tester's stubs.
+[player_find_enemy_near]
+steam = 0x0044b760
+gog = 0x00449810
+args = ["ecx=player", "map-x", "map-y", "bool", "bool", "bool", "bool", "bool", "index", "pointer-or-null"]
+globals = { map = "map-world", "game+0x64" = "int32" }
+keeps.steam = { frame = [[-47, 3]] }
+keeps.gog = { frame = [[-43, 3]] }
+level = "readable"
+
+[neighbor_offset]
+steam = 0x005f66a0
+gog = 0x005e6e50
+recompiled = true
+
+[city_owner_at]
+steam = 0x0057a150
+gog = 0x0056d770
+recompiled = true
+
+[building_owner_at]
+steam = 0x0057a180
+gog = 0x0056d7a0
+recompiled = true
+
+[combat_occupier_at]
+steam = 0x00579cc0
+gog = 0x0056d340
+recompiled = true
+
+[occupier_at]
+steam = 0x00579ff0
+gog = 0x0056d630
+recompiled = true
+
+[count_units_at]
+steam = 0x005b4350
+gog = 0x005a6060
+recompiled = true
+
+# The tile's methods that a world's tiles copy (tools/recomp/tests/world.py).
+[tile_get_landmass]
+steam = 0x005fa330
+gog = 0x005eaaf0
+recompiled = true
+
+[tile_has_camp]
+steam = 0x005f9e80
+gog = 0x005ea630
+recompiled = true
+
+[tile_base_get_overlays]
+steam = 0x005fa2f0
+gog = 0x005eaab0
+recompiled = true
+
 # The engine's memory helpers (docs/re/engine.md). Steam's are compiled
 # without optimisation; GOG's compiler inlined the wrappers. The arena kind is
 # an arena with its sizes and flags, and the sizes asked of it are around what

@@ -443,7 +443,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   block, tiles (`world.py` describes the game's objects by field name) and
   their four records, of every version, each shorter, longer, empty or of
   another FOURCC, objects of a given size and vtables in globals whose slots
-  are callbacks, for the virtual calls of the code under test, the C++ runtime's exceptions that own, borrow or lack their
+  are callbacks, for the virtual calls of the code under test, small worlds
+  (a map whose tiles call copies of the game's tile methods, and players),
+  flags whose edge states go through every combination, the C++ runtime's exceptions that own, borrow or lack their
   message, references to strings and `type_info`s with and without their
   cached name, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
@@ -493,7 +495,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   `_heap_init`, `_amsg_exit`, `_msize`, whose heap the stubs' is not,
   WinMain, which is the game, `sprintf`, whose call the log keeps (DataIO's
   error message), the removal of a tile's animated effect, which works on a
-  list of the game's, and `exit`, `_exit` and
+  list of the game's, the queries of who holds a tile and how many units
+  are on it, which search the game's lists and answer from the queue (-1 or
+  a small player index, small counts), and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return, but for the registers other than esp,

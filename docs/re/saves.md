@@ -229,6 +229,7 @@ and the players at `+0x848` and `+0x840`). The layout declares it up to
 | `city_count` | 0x038 | int32 | the CITY records (280) |
 | `colony_count` | 0x03c | int32 | the CLNY records |
 | `random` | 0x05c | Random | the game's random number generator, a dword of state (`docs/re/rand.md`, `civ3/include/civ3/game/random.h`), in the record; 0 from the constructor |
+| `human_players` | 0x064 | uint32 | a bit per player whom a person plays: 2 (Persia) in the benchmark, in both releases. The enemy scan (`docs/re/players.md`) limits such a player to the tiles it has explored and what it sees on them |
 | `airbase_count`, `victory_location_count`, `radar_tower_count`, `outpost_count` | 0x148 to 0x154 | int32 | the AIBS, VLOC, RADT and OUTP records; the read zeroes 0x148 and 0x14c first |
 | `play_time` | 0x270 | uint32 | the game's play time in ms, added to as each save starts |
 | `record_version` | 0x33c | int32 | the GAME record's format: 5 as written, zeroed before a read. Its dates are from 2 on, PLGI from 3, `+0x36c` from 4 and `+0x4e8` from 5 |
