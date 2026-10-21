@@ -37,27 +37,14 @@ using civ3::Flc;
 using civ3::FlcChunk;
 using civ3::FlcHeader;
 using civ3::FlcPlayer;
+using civ3::method_at;
 using civ3::Palette;
+using civ3::virtual_at;
 namespace jgl_sprite = civ3::jgl_sprite;
 
-// The thiscall method `fn` of `self`, called from `depth` bytes below the
-// entry esp.
-uint32_t method_at(rc::Cpu& c, uint32_t depth, rc::HostFn fn, uint32_t self, std::initializer_list<uint32_t> args = {},
-                   uint32_t ret = rc::return_to_host) {
-	c.ecx = self;
-	return civ3::call_at(c, depth, fn, args, ret);
-}
-
-// The virtual call `object->slot(args)`, the same way.
-uint32_t virtual_at(rc::Cpu& c, uint32_t depth, uint32_t object, uint32_t slot,
-                    std::initializer_list<uint32_t> args = {}, uint32_t ret = rc::return_to_host) {
-	c.ecx = object;
-	return civ3::call_indirect_at(c, depth, rd32(c, rd32(c, object) + slot), args, ret);
-}
-
 // A method of the jgl sprite of the sprite that a handler decodes into.
-uint32_t sprite_at(rc::Cpu& c, uint32_t depth, uint32_t sprite, uint32_t slot, std::initializer_list<uint32_t> args = {},
-                   uint32_t ret = rc::return_to_host) {
+uint32_t sprite_at(rc::Cpu& c, uint32_t depth, uint32_t sprite, uint32_t slot,
+                   std::initializer_list<uint32_t> args = {}, uint32_t ret = rc::return_to_host) {
 	return virtual_at(c, depth, civ3::Sprite(c, sprite).jgl_sprite(), slot, args, ret);
 }
 
@@ -155,7 +142,6 @@ uint32_t sx16(uint32_t v) { return static_cast<uint32_t>(static_cast<int32_t>(st
 // first local. Their callees save ebp, so the methods hold the frame
 // pointer that the original has, and call from below the locals and the
 // saved registers, `depth_of(locals)` bytes below the entry esp.
-civ3::Holding frame_pointer(rc::Cpu& c) { return {c, &rc::Cpu::ebp, c.esp - 4}; }
 constexpr uint32_t depth_of(uint32_t locals) { return 4 + locals + 12; }
 
 // A palette deleted with its scalar deleting destructor.
@@ -168,7 +154,7 @@ void delete_palette(rc::Cpu& c, uint32_t depth, uint32_t palette) {
 // The constructor: the player's, then the FLC's fields cleared.
 CIV3_THISCALL(flc_construct, 0) {
 	const Flc flc(c, c.ecx);
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	method_at(c, depth_of(0x44), civ3_flc_player_construct, flc.addr);
 	clear(flc);
 	return flc.addr;
@@ -179,7 +165,7 @@ CIV3_THISCALL(flc_construct, 0) {
 CIV3_THISCALL(flc_close, 0) {
 	constexpr uint32_t depth = depth_of(0xb0);
 	const Flc flc(c, c.ecx);
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	flc.palette() = nullptr;
 	if (const uint32_t file = flc.file().get()) {
 		virtual_at(c, depth, file, 0, {1});
@@ -241,7 +227,7 @@ CIV3_THISCALL(flc_load, 1) {
 	constexpr uint32_t depth = depth_of(0x64);
 	const uint32_t flags = A(0);
 	const Flc flc(c, c.ecx);
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	if (!flc.file()) return Flc::not_loaded;
 	flc.file_size() = method_at(c, depth, civ3_mapped_file_size, flc.file().get());
 	flc.header().set(method_at(c, depth, civ3_mapped_file_view, flc.file().get()));
@@ -293,7 +279,7 @@ CIV3_THISCALL(flc_index, 2) {
 	constexpr uint32_t depth = depth_of(0x64);
 	const uint32_t directions = A(0) & 0xFFFF, frames = A(1) & 0xFFFF;
 	const Flc flc(c, c.ecx);
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	if (!flc.data()) return Flc::not_loaded;
 	if (const uint32_t old = flc.directions().get()) civ3::call_at(c, depth, civ3_operator_delete, {old});
 	flc.directions().set(civ3::call_at(c, depth, civ3_operator_new, {directions * 4}));
@@ -323,28 +309,18 @@ CIV3_THISCALL(flc_index, 2) {
 // null), or with Flc::from_list a new one added to the engine's palette
 // list. Anything that fails closes the FLC.
 CIV3_THISCALL(flc_open, 4) {
-	constexpr uint32_t self = civ3::entries::flc_open;
 	// Below the frame pointer, the exception registration and the locals.
 	constexpr uint32_t depth = depth_of(0x78) + 12;
 	const uint32_t path = A(0), flags = A(1), mode = A(3);
 	const Flc flc(c, c.ecx);
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	// The exception registration of the constructors' calls, whose handler
-	// would delete the block of a constructor that throws, linked into fs:[0]
-	// for the callees, which link theirs to it. Nothing unwinds
-	// (docs/ARCHITECTURE.md, "Exceptions"), so its try level stays -1.
-	const uint32_t previous = rd32(c, c.fs_base);
-	civ3::leave(c, -8, 0xFFFFFFFFu);
-	civ3::leave(c, -12, civ3::entries::flc_open_unwind);
-	civ3::leave(c, -16, previous);
-	wr32(c, c.fs_base, c.esp - 16);
-	auto done = [&](uint32_t r) {
-		wr32(c, c.fs_base, previous);
-		return r;
-	};
+	// would delete the block of a constructor that throws. Nothing unwinds,
+	// so its try level stays -1.
+	const civ3::Registration registration(c, c.esp - 16, civ3::entries::flc_open_unwind);
 	auto fail = [&](uint32_t r) {
 		method_at(c, depth, civ3_flc_close, flc.addr);
-		return done(r);
+		return r;
 	};
 
 	if (path) {
@@ -373,7 +349,7 @@ CIV3_THISCALL(flc_open, 4) {
 				delete_palette(c, depth, own);
 				flc.own_palette() = nullptr;
 			}
-			palette = method_at(c, depth, civ3_palette_list_add, civ3::globals::palette_list, {0}, self + 0x1d5);
+			palette = method_at(c, depth, civ3_palette_list_add, civ3::globals::palette_list, {0});
 			virtual_at(c, depth, palette, Palette::make);
 			wr32(c, civ3::globals::flc_list_palette, palette);
 		}
@@ -386,7 +362,7 @@ CIV3_THISCALL(flc_open, 4) {
 	                                 {header.directions(), header.frames_per_direction()}))
 		return fail(r);
 	method_at(c, depth, civ3_flc_player_attach, flc.addr, {flc.addr, flags & Flc::cache});
-	return done(Flc::ok);
+	return Flc::ok;
 }
 
 // next_frame(player, target): the player's next frame decoded, into
@@ -396,7 +372,7 @@ CIV3_THISCALL(flc_next_frame, 2) {
 	const FlcPlayer player(c, A(0));
 	const uint32_t target = A(1);
 	const Flc flc(c, c.ecx);
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	++player.frame();
 	method_at(c, depth_of(0x44), civ3_flc_chunk, flc.addr, {player.chunk().get(), player.addr, target},
 	          civ3::entries::flc_next_frame + 0x32);
@@ -408,12 +384,13 @@ CIV3_THISCALL(flc_next_frame, 2) {
 }
 
 // decode_frame(direction, frame, player, target): the player at `frame` of
-// `direction` (direction 0 when frame is -1), the frames from its last
-// decoded, or from the direction's first if the direction changed, decoded
-// into the player's sprite (the first of them into `target`'s, if given).
-// With a direction mask, a direction outside it gives 0 and the others count
-// the mask's directions below them; without one, the direction and the frame
-// wrap around. Returns the player's sprite, or 0 without a header.
+// `direction`, the frames from its last decoded, or from the direction's
+// first if the direction changed, decoded into the player's sprite (the
+// first of them into `target`'s, if given). With a direction mask, a
+// direction outside it gives 0 and the others count the mask's directions
+// below them; without one, the direction wraps around. The frame wraps
+// around too; frame -1 is frame 0 of the direction as it is given, neither
+// masked nor wrapped. Returns the player's sprite, or 0 without a header.
 CIV3_THISCALL(flc_decode_frame, 4) {
 	constexpr uint32_t self = civ3::entries::flc_decode_frame, depth = depth_of(0x4c);
 	auto direction = static_cast<int32_t>(A(0));
@@ -423,7 +400,7 @@ CIV3_THISCALL(flc_decode_frame, 4) {
 	const Flc flc(c, c.ecx);
 	// Later code reads `this` in the first local.
 	civ3::leave(c, -8, flc.addr);
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	if (!flc.header()) return 0;
 	const FlcHeader header = *flc.header();
 	if (!direction_of(c, header, direction, wanted)) return 0;
@@ -456,14 +433,12 @@ CIV3_THISCALL(flc_chunk, 3) {
 	civ3::leave(c, -8, flc);
 	civ3::leave(c, -116, c.esi);
 	civ3::leave(c, -120, c.edi);
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const uint32_t type = FlcChunk(c, chunk).type();
 	civ3::leave(c, -24, type < FlcChunk::black ? type - 4 : type);
 
 	const uint32_t sprite = target ? target : player.addr + FlcPlayer::sprite_at;
-	auto handle = [&](rc::HostFn handler, uint32_t ret) {
-		return method_at(c, depth, handler, flc, {chunk, player.addr, sprite}, self + ret);
-	};
+	auto handle = [&](rc::HostFn handler) { return method_at(c, depth, handler, flc, {chunk, player.addr, sprite}); };
 	auto color = [&](uint32_t ret) { return method_at(c, depth, civ3_flc_color, flc, {chunk}, self + ret); };
 	switch (type) {
 	case FlcChunk::color_256:
@@ -471,15 +446,15 @@ CIV3_THISCALL(flc_chunk, 3) {
 	case FlcChunk::color_64:
 		return color(0x1f7);
 	case FlcChunk::delta_flc:
-		return handle(civ3_flc_delta_flc, 0x12f);
+		return handle(civ3_flc_delta_flc);
 	case FlcChunk::delta_fli:
-		return handle(civ3_flc_delta_fli, 0x15f);
+		return handle(civ3_flc_delta_fli);
 	case FlcChunk::black:
-		return handle(civ3_flc_black, 0x18f);
+		return handle(civ3_flc_black);
 	case FlcChunk::byte_run:
-		return handle(civ3_flc_byte_run, 0x1bc);
+		return handle(civ3_flc_byte_run);
 	case FlcChunk::fli_copy:
-		return handle(civ3_flc_fli_copy, 0x1e9);
+		return handle(civ3_flc_fli_copy);
 	case FlcChunk::frame:
 		break;
 	default:
@@ -492,7 +467,7 @@ CIV3_THISCALL(flc_chunk, 3) {
 			const uint32_t cached = player.cache() + static_cast<uint32_t>(player.direction()) * civ3::Sprite::size;
 			method_at(c, depth, civ3_sprite_copy, player.addr + FlcPlayer::sprite_at, {cached}, self + 0xcb);
 		} else {
-			method_at(c, depth, civ3_flc_chunk, flc, {sub, player.addr, target}, self + 0xe1);
+			method_at(c, depth, civ3_flc_chunk, flc, {sub, player.addr, target});
 		}
 		sub += rd32(c, sub);
 	}
@@ -517,12 +492,12 @@ CIV3_THISCALL(flc_color, 1) {
 	civ3::leave(c, -860, c.ebx);
 	civ3::leave(c, -864, c.esi);
 	civ3::leave(c, -868, c.edi);
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	if (!flc.palette()) return 0;
 	// The entries, three bytes each, are a local that the palette's methods
 	// read and write.
 	const uint32_t entries = c.esp - 0x308;
-	method_at(c, depth, civ3_palette_get, flc.palette().get(), {entries, 0, Palette::entries}, self + 0x44);
+	method_at(c, depth, civ3_palette_get, flc.palette().get(), {entries, 0, Palette::entries});
 	uint32_t p = chunk + FlcChunk::data;
 	const uint32_t packets = rd16(c, p);
 	p += 2;
@@ -537,7 +512,7 @@ CIV3_THISCALL(flc_color, 1) {
 	// And what the loops leave in their locals: the last packet's count run
 	// down to -1, the index and where the packets end.
 	if (packets) civ3::leave(c, -792, 0xFFFFFFFFu);
-	wr8(c, c.esp - 788, index);
+	rc::wr8(c.mem, c.esp - 788, index);
 	civ3::leave(c, -780, p);
 	method_at(c, depth, civ3_palette_set, flc.palette().get(), {entries, 0, Palette::entries}, self + 0x1ba);
 	return 0;
@@ -556,7 +531,7 @@ CIV3_THISCALL(flc_delta_flc, 3) {
 	// Later code reads the saved esi and edi.
 	civ3::leave(c, -116, c.esi);
 	civ3::leave(c, -120, c.edi);
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	// The header is read again each time, as a corrupt chunk can write over it.
 	auto width = [&]() -> uint32_t { return flc.header()->width(); };
 	uint32_t p = chunk + FlcChunk::data;
@@ -605,7 +580,7 @@ CIV3_THISCALL(flc_delta_flc, 3) {
 CIV3_THISCALL(flc_black, 3) {
 	constexpr uint32_t depth = depth_of(0x48);
 	const uint32_t target = A(2);
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const uint32_t pixels = sprite_at(c, depth, target, jgl_sprite::pixels);
 	const uint32_t width = sprite_at(c, depth, target, jgl_sprite::width);
 	uint32_t height;
@@ -629,7 +604,7 @@ CIV3_THISCALL(flc_byte_run, 3) {
 	constexpr uint32_t self = civ3::entries::flc_byte_run, depth = depth_of(0x5c);
 	const uint32_t chunk = A(0), target = A(2);
 	const Flc flc(c, c.ecx);
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	uint32_t p = chunk + FlcChunk::data;
 	uint32_t dst = sprite_at(c, depth, target, jgl_sprite::pixels);
 	for (uint32_t lines = flc.header()->height(); lines; --lines) {
@@ -665,7 +640,7 @@ CIV3_THISCALL(flc_byte_run, 3) {
 CIV3_THISCALL(flc_fli_copy, 3) {
 	constexpr uint32_t depth = depth_of(0x4c);
 	const uint32_t chunk = A(0), target = A(2);
-	const civ3::Holding ebp = frame_pointer(c);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const uint32_t pixels = sprite_at(c, depth, target, jgl_sprite::pixels);
 	const uint32_t width = sprite_at(c, depth, target, jgl_sprite::width);
 	uint32_t height;
@@ -701,12 +676,6 @@ constexpr auto ebp = &rc::Cpu::ebp;
 
 // A register with its low word replaced, as `mov dx, ...` leaves it.
 uint32_t low16(uint32_t r, uint32_t v) { return (r & ~0xFFFFu) | (v & 0xFFFF); }
-
-// `rep movsd` then `rep movsb`: n bytes copied forwards, a dword at a time.
-void copy_forward(rc::Cpu& c, uint32_t dst, uint32_t src, uint32_t n) {
-	for (uint32_t k = n >> 2; k; --k, src += 4, dst += 4) wr32(c, dst, rd32(c, src));
-	for (uint32_t k = n & 3; k; --k) wr8(c, dst++, rd8(c, src++));
-}
 
 // `rep stosd` then `rep stosb`: n bytes of `byte`.
 void fill(rc::Cpu& c, uint32_t dst, uint8_t byte, uint32_t n) {
@@ -823,7 +792,7 @@ CIV3_THISCALL(flc_close, 0) {
 		flc.owned_70() = 0;
 	}
 	{
-		const civ3::Holding palette(c, ebx, c.ebx);
+		const civ3::Holding palette(c, ebx, flc.owned_64().get());
 		auto deleted = [&](uint32_t p) {
 			c.ebx = p;
 			if (p) delete_palette(c, 12, p);
@@ -897,9 +866,12 @@ CIV3_THISCALL(flc_load, 1) {
 		return Flc::out_of_memory;
 	}
 	const uint32_t size = flc.file_size(), file = flc.file().get(), from = civ3::MappedFile(c, file).view().get();
-	copy_forward(c, flc.data().get(), from, size);
-	c.edx = file;
-	if (const uint32_t f = flc.file().get()) {
+	civ3::copy_forward(c, flc.data().get(), from, size);
+	// The deleting destructor is called through the vtable in edx, which
+	// keeps the file without one.
+	const uint32_t f = flc.file().get();
+	c.edx = f ? rd32(c, f) : file;
+	if (f) {
 		// The copy leaves esi and edi past the bytes.
 		const civ3::Holding past_from(c, esi, from + size), past_to(c, edi, flc.data().get() + size);
 		virtual_at(c, depth, f, 0, {1});
@@ -967,19 +939,12 @@ CIV3_THISCALL(flc_open, 4) {
 	const uint32_t path = A(0), flags = A(1), mode = A(3) & 0xFF;
 	const Flc flc(c, c.ecx);
 	// The exception registration of the constructors' calls, as Steam's.
-	const uint32_t previous = rd32(c, c.fs_base);
-	civ3::leave(c, -4, 0xFFFFFFFFu);
-	civ3::leave(c, -8, civ3::entries::flc_open_unwind);
-	civ3::leave(c, -12, previous);
-	wr32(c, c.fs_base, c.esp - 12);
+	const civ3::Registration registration(c, c.esp - 12, civ3::entries::flc_open_unwind);
+	// ebp holds the caller's until the file is made.
 	const civ3::Holding zero(c, ebx, 0), this_in(c, edi, flc.addr), held_esi(c, esi, path), held_ebp(c, ebp, c.ebp);
-	auto done = [&](uint32_t r) {
-		wr32(c, c.fs_base, previous);
-		return r;
-	};
 	auto fail = [&](uint32_t r) {
 		method_at(c, depth, civ3_flc_close, flc.addr);
-		return done(r);
+		return r;
 	};
 
 	if (path) {
@@ -995,32 +960,36 @@ CIV3_THISCALL(flc_open, 4) {
 		if (!method_at(c, depth, civ3_mapped_file_open, file, {path, civ3::MappedFile::sequential}))
 			return fail(Flc::not_found);
 
+		uint32_t palette = A(2);
 		if (mode & Flc::own_palette_mode) {
-			if (A(2)) return fail(Flc::has_palette);
+			if (palette) return fail(Flc::has_palette);
 			if (!flc.own_palette()) {
 				const uint32_t made = civ3::call_at(c, depth, civ3_operator_new, {Palette::size});
 				flc.own_palette().set(made ? method_at(c, depth, civ3_palette_construct, made) : 0);
 				if (!flc.own_palette()) return fail(Flc::out_of_memory);
 			}
-			c.esi = flc.own_palette().get();
-			virtual_at(c, depth, c.esi, Palette::make);
+			palette = flc.own_palette().get();
+			c.esi = palette;
+			virtual_at(c, depth, palette, Palette::make);
 		} else if (mode & Flc::from_list) {
-			c.esi = flc.own_palette().get();
-			if (c.esi) {
-				delete_palette(c, depth, c.esi);
+			const uint32_t own = flc.own_palette().get();
+			c.esi = own;
+			if (own) {
+				delete_palette(c, depth, own);
 				flc.own_palette() = nullptr;
 			}
 			add_list_palette(c, depth);
-			c.esi = PaletteList(c, civ3::globals::palette_list).made().get();
-			virtual_at(c, depth, c.esi, Palette::make);
-			wr32(c, civ3::globals::flc_list_palette, c.esi);
-		} else {
-			c.esi = A(2);
+			palette = PaletteList(c, civ3::globals::palette_list).made().get();
+			c.esi = palette;
+			virtual_at(c, depth, palette, Palette::make);
+			wr32(c, civ3::globals::flc_list_palette, palette);
 		}
+		c.esi = palette;
 		c.ebp = flags;
-		flc.palette().set(c.esi);
-		c.esi = method_at(c, depth, civ3_flc_load, flc.addr, {flags});
-		if (c.esi) return fail(c.esi);
+		flc.palette().set(palette);
+		const uint32_t loaded = method_at(c, depth, civ3_flc_load, flc.addr, {flags});
+		c.esi = loaded;
+		if (loaded) return fail(loaded);
 	} else {
 		c.ebp = flags;
 	}
@@ -1029,11 +998,12 @@ CIV3_THISCALL(flc_open, 4) {
 	// open's caller, left in edx and ecx.
 	const FlcHeader header = *flc.header();
 	const uint32_t directions = low16(c.edx, header.directions()), frames = low16(c.ecx, header.frames_per_direction());
-	c.esi = method_at(c, depth, civ3_flc_index, flc.addr, {directions, frames});
-	if (c.esi) return fail(c.esi);
+	const uint32_t indexed = method_at(c, depth, civ3_flc_index, flc.addr, {directions, frames});
+	c.esi = indexed;
+	if (indexed) return fail(indexed);
 	c.ebp = flags & Flc::cache;
-	method_at(c, depth, civ3_flc_player_attach, flc.addr, {flc.addr, c.ebp});
-	return done(Flc::ok);
+	method_at(c, depth, civ3_flc_player_attach, flc.addr, {flc.addr, flags & Flc::cache});
+	return Flc::ok;
 }
 
 // next_frame(player, target), as Steam's (above). The original keeps the
@@ -1160,7 +1130,7 @@ CIV3_THISCALL(flc_color, 1) {
 	const civ3::Holding frame(c, ebp, entry - 4), this_in(c, edi, flc.addr),
 		held_esi(c, esi, chunk + FlcChunk::data);
 	if (const uint32_t jgl = flc.palette()->jgl_palette())
-		virtual_at(c, depth, jgl, Palette::jgl_get, {entries, 0, Palette::entries}, self + 0x3d);
+		virtual_at(c, depth, jgl, Palette::jgl_get, {entries, 0, Palette::entries});
 	uint32_t p = chunk + FlcChunk::data;
 	const uint32_t packets = rd16(c, p);
 	p += 2;
@@ -1171,7 +1141,7 @@ CIV3_THISCALL(flc_color, 1) {
 			const uint32_t count = rd8(c, p + 1) ? rd8(c, p + 1) : 0x100;
 			p += 2;
 			const uint32_t bytes = count * 3;
-			copy_forward(c, entries + index * 3u, p, bytes);
+			civ3::copy_forward(c, entries + index * 3u, p, bytes);
 			index = static_cast<uint8_t>(index + count);
 			p += bytes;
 			wr8(c, at_index, index);
@@ -1182,7 +1152,7 @@ CIV3_THISCALL(flc_color, 1) {
 	}
 	c.esi = flc.palette().get();
 	const Palette palette(c, c.esi);
-	if (!palette.jgl_palette()) virtual_at(c, depth, palette.addr, Palette::make, {}, self + 0x113);
+	if (!palette.jgl_palette()) virtual_at(c, depth, palette.addr, Palette::make);
 	virtual_at(c, depth, palette.jgl_palette(), Palette::jgl_set, {entries, 0, Palette::entries}, self + 0x127);
 	return 0;
 }
@@ -1226,7 +1196,7 @@ CIV3_THISCALL(flc_delta_flc, 3) {
 				for (int32_t k = 0; k < static_cast<int8_t>(-count); ++k, dst += 2) wr16(c, dst, word);
 			} else if (count) {
 				const auto bytes = static_cast<uint32_t>(count) * 2;
-				copy_forward(c, dst, p, bytes);
+				civ3::copy_forward(c, dst, p, bytes);
 				dst += bytes;
 				p += bytes;
 			}
@@ -1247,10 +1217,11 @@ CIV3_THISCALL(flc_black, 3) {
 	const civ3::Holding held_target(c, ebx, target);
 	const uint32_t pixels = sprite_at(c, 16, target, jgl_sprite::pixels);
 	const uint32_t jgl = civ3::Sprite(c, target).jgl_sprite();
-	const civ3::Holding held_jgl(c, esi, jgl), held_pixels(c, edi, pixels), held_size(c, ebp, c.ebp);
-	c.ebp = virtual_at(c, 16, jgl, jgl_sprite::height);
-	c.ebp *= virtual_at(c, 16, jgl, jgl_sprite::width);
-	const uint32_t size = c.ebp;
+	const civ3::Holding held_jgl(c, esi, jgl), held_pixels(c, edi, pixels);
+	const uint32_t height = virtual_at(c, 16, jgl, jgl_sprite::height);
+	const civ3::Holding held_size(c, ebp, height);
+	const uint32_t size = height * virtual_at(c, 16, jgl, jgl_sprite::width);
+	c.ebp = size;
 	fill(c, pixels, 0, size);
 	c.edi = pixels + size;
 	sprite_at(c, 16, target, jgl_sprite::written, {1});
@@ -1276,7 +1247,7 @@ CIV3_THISCALL(flc_byte_run, 3) {
 			if (n < 0) {
 				// -128 stays -128: a copy of 0xFFFFFF80 bytes.
 				count = static_cast<int8_t>(-n);
-				copy_forward(c, dst, p, static_cast<uint32_t>(count));
+				civ3::copy_forward(c, dst, p, static_cast<uint32_t>(count));
 				p += static_cast<uint32_t>(count);
 			} else {
 				count = n;
@@ -1303,11 +1274,12 @@ CIV3_THISCALL(flc_fli_copy, 3) {
 	const civ3::Holding held_target(c, ebx, target);
 	const uint32_t pixels = sprite_at(c, 16, target, jgl_sprite::pixels);
 	const uint32_t jgl = civ3::Sprite(c, target).jgl_sprite();
-	const civ3::Holding held_jgl(c, esi, jgl), held_pixels(c, edi, pixels), held_size(c, ebp, c.ebp);
-	c.ebp = virtual_at(c, 16, jgl, jgl_sprite::height);
-	c.ebp *= virtual_at(c, 16, jgl, jgl_sprite::width);
-	const uint32_t size = c.ebp;
-	copy_forward(c, pixels, chunk + FlcChunk::data, size);
+	const civ3::Holding held_jgl(c, esi, jgl), held_pixels(c, edi, pixels);
+	const uint32_t height = virtual_at(c, 16, jgl, jgl_sprite::height);
+	const civ3::Holding held_size(c, ebp, height);
+	const uint32_t size = height * virtual_at(c, 16, jgl, jgl_sprite::width);
+	c.ebp = size;
+	civ3::copy_forward(c, pixels, chunk + FlcChunk::data, size);
 	c.esi = chunk + FlcChunk::data + size;
 	c.edi = pixels + size;
 	sprite_at(c, 16, target, jgl_sprite::written, {1});
