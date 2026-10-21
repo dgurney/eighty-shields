@@ -1011,7 +1011,7 @@ CIV3_THISCALL(map_in_bounds, 2) {
         ("return static_cast<uint32_t>(recorded) + DataIO::header;",
          "return static_cast<uint32_t>(recorded <= size ? recorded : size) + DataIO::header;", 1))),
     ("dataio_read", "copies as memmove does over an overlapping block", planted_dataio(
-        ("\tcopy(c, block, bytes + DataIO::header,",
+        ("\tciv3::copy_forward(c, block, bytes + DataIO::header,",
          "\tstd::memmove(c.mem + block, c.mem + bytes + DataIO::header,", 1))),
     ("dataio_fail", "takes the code without has_code", planted_dataio(
         ("const uint32_t error = !has_code ? DataIO::system : code ? code : DataIO::past_end;",

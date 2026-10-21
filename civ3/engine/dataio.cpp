@@ -25,21 +25,6 @@ constexpr uint32_t mmio_toupper = 0x10;
 // MessageBoxA's arguments: no owner window, and MB_OK.
 constexpr uint32_t no_window = 0, mb_ok = 0;
 
-// `rep movsd` then `rep movsb` of `n` bytes from src to dst: forwards, so a
-// destination above an overlapping source reads what the copy wrote.
-void copy(rc::Cpu& c, uint32_t dst, uint32_t src, uint32_t n) {
-	uint32_t eax = 0, count = n >> 2;
-	rc::rep_movs<uint32_t>(c, c.mem, eax, count, src, dst);
-	count = n & 3;
-	rc::rep_movs<uint8_t>(c, c.mem, eax, count, src, dst);
-}
-
-// An import called `depth` bytes below the entry esp, where the original's
-// call writes its arguments.
-uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args) {
-	return civ3::call_indirect_at(c, depth, rc::rd32(c.mem, slot), args);
-}
-
 } // namespace
 
 // The constructor: no block, and the FOURCC "XXXX", which the derived
@@ -51,7 +36,7 @@ CIV3_THISCALL(dataio_construct, 0) {
 	io.block_end().set(0);
 	io.size() = 0;
 	io.reserved() = 0;
-	io.fourcc() = import_at(c, 4, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_xxxx, mmio_toupper});
+	io.fourcc() = civ3::import_at(c, 4, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_xxxx, mmio_toupper});
 	return io.addr;
 }
 
@@ -93,7 +78,7 @@ CIV3_THISCALL(dataio_write, 1) {
 	rc::wr32(c.mem, bytes, io.fourcc());
 	rc::wr32(c.mem, bytes + 4, static_cast<uint32_t>(io.size().get()));
 	const uint32_t n = static_cast<uint32_t>(io.size().get());
-	copy(c, bytes + DataIO::header, io.block_begin().get(), n);
+	civ3::copy_forward(c, bytes + DataIO::header, io.block_begin().get(), n);
 	return static_cast<uint32_t>(io.size().get()) + DataIO::header;
 }
 
@@ -113,13 +98,13 @@ CIV3_THISCALL(dataio_read, 1) {
 	if (!block) return 0;
 	civ3::leave(c, -0xc, c.ebx);
 	if (io.fourcc() != rc::rd32(c.mem, bytes)) {
-		import_at(c, 8, civ3::imports::OutputDebugStringA, {civ3::globals::str_fourcc_mismatch});
+		civ3::import_at(c, 8, civ3::imports::OutputDebugStringA, {civ3::globals::str_fourcc_mismatch});
 		c.ecx = io.addr;
 		civ3::call_at(c, 8, civ3_dataio_fail, {0, DataIO::out_of_sync});
 		return 0;
 	}
 	const auto recorded = static_cast<int32_t>(rc::rd32(c.mem, bytes + 4));
-	copy(c, block, bytes + DataIO::header, static_cast<uint32_t>(recorded <= size ? recorded : size));
+	civ3::copy_forward(c, block, bytes + DataIO::header, static_cast<uint32_t>(recorded <= size ? recorded : size));
 	return static_cast<uint32_t>(recorded) + DataIO::header;
 }
 
@@ -147,7 +132,8 @@ CIV3_THISCALL(dataio_fail, 2) {
 		civ3::call_at(c, depth, civ3_sprintf, {text, format, name});
 	}
 	io.last_error() = static_cast<int32_t>(error);
-	return import_at(c, depth, civ3::imports::MessageBoxA, {no_window, text, civ3::globals::str_dataio_error, mb_ok});
+	return civ3::import_at(c, depth, civ3::imports::MessageBoxA,
+	                       {no_window, text, civ3::globals::str_dataio_error, mb_ok});
 }
 
 // The record's size with its header (the vtable's record_size in the classes
