@@ -1,9 +1,10 @@
 # Reads of dead stack and of scratch registers
 
-Hand-written functions keep the original's frame, because recompiled code that
-runs later on the same stack can read what the frame left there, and the
-original's scratch registers, because callers can read those
-(`docs/ARCHITECTURE.md`, "Hand-written functions"). This finds the readers in
+Recompiled code that runs later on the same stack can read what a function's
+frame left there, and callers what it left in its scratch registers, so a
+hand-written function keeps the parts of the original's frame and scratch
+registers that such code reads (`docs/ARCHITECTURE.md`, "What a hand-written
+function keeps"). This finds the readers in
 the code that runs: the stack audit (`docs/ARCHITECTURE.md`, "Testing aids")
 over the sessions below, both releases, with the static candidates beside it.
 `docs/re/stack-sites.md` has the tables, generated; this explains them.

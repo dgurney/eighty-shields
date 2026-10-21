@@ -372,24 +372,27 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   writers`): the driver follows the frames of the copies of the originals
   there (their entries and code are in the `O` lines) and notes, for each
   write to the dead frame, the copy it comes from and the offset from that
-  copy's entry esp. A copy of a function whose entry has `frame = true`
-  keeps its whole frame (`docs/ARCHITECTURE.md`, "Hand-written
-  functions"), as does a copy of a recompiled function, which runs as its
-  copy on the lifted side too, and code that is no copy, but for the
-  frames of the stubs and callbacks below the esp a copy calls them with
-  (what they push is the tester's: the HLE's imports they stand for leave
-  nothing below the guest's esp, and what game code that stubs and
-  callbacks stand for saves the call log has, below); one without it
-  keeps what its `keeps` lists, `keeps = { frame = [[offset, length], ...],
+  copy's entry esp. A copy of a hand-written function's original keeps what
+  the entry's `keeps` lists, `keeps = { frame = [[offset, length], ...],
   registers = ["ecx[16:31]", ...] }`, the frame's bytes by offset from its
-  entry esp, and what it writes above the arguments its `ret` pops, its
-  callers' memory, which they read: a cdecl function's arguments, which it
-  may use as variables, and what it writes through pointers (where its
-  frame ends is in the `O` line). So a hand-written function that drops its frame, or calls its
-  callees at other depths than the original, fails where later code would
-  read something else. The registers: an entry with `frame = true` compares
-  ecx and edx too, one without it the parts of them its `keeps` lists (`G`
-  lines with their bits). The suite refuses an entry without `frame = true`
+  entry esp (`docs/ARCHITECTURE.md`, "What a hand-written function keeps"),
+  and what it writes above the arguments its `ret` pops, its callers'
+  memory, which they read: a cdecl function's arguments, which it may use
+  as variables, and what it writes through pointers (where its frame ends
+  is in the `O` line). A copy of a recompiled function, which runs as its
+  copy on the lifted side too, keeps its whole frame, as does code that is
+  no copy, but for the frames of the stubs and callbacks below the esp a
+  copy calls them with (what they push is the tester's: the HLE's imports
+  they stand for leave nothing below the guest's esp, and what game code
+  that stubs and callbacks stand for saves the call log has, below); so
+  would the copy of an entry with `frame = true`, which no entry has. So a
+  hand-written function that drops a byte that later code reads, or calls
+  its callees at other depths than the original, fails where later code
+  would read something else, and one that calls a stub or callback at
+  another depth fails by the esp in the call log. The registers: the parts
+  of ecx and edx that an entry's `keeps` lists are compared (`G` lines with
+  their bits), all of them with `frame = true`, here and in the dedicated
+  tests' drivers (below). The suite refuses an entry without `frame = true`
   whose `keeps` lacks what later code reads of the function's frame and
   registers in its release, which `tools/recomp/data/kept.json` lists
   (`docs/re/stack.md`); a release whose frames differ has its own
@@ -691,11 +694,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   bytes, and GetFileSize gives their size. A driver runs a script of
   calls, the constructor, open, decode_frame and close, with writes of
   dwords between them, and notes each call's result and a hash of the FLC
-  or of the player it played, and of ecx and edx what the function keeps
-  (all of them with `frame = true`, else the parts its `keeps` lists); the
-  jgl sprite's slot 0x24, which the handlers call after writing, notes a
-  hash of its pixels, and the jgl palette's SetRGB one of its entries. The
-  scripts open and decode every FLC under the `--corpus` paths, each
+  or of the player it played, and leaves of ecx and edx only the parts
+  that the function's `keeps` lists, as the end of the state compares
+  them. The jgl sprite's slot 0x24, which the handlers call after writing,
+  notes a hash of its pixels, and the jgl palette's SetRGB one of its
+  entries. The scripts open and decode every FLC under the `--corpus`
+  paths, each
   content once (1576 in the installs), frame by frame and each direction
   through its ring frame, with a copy of the bytes, the cache or neither
   as the file's hash picks; and edge cases: FLCs made of every chunk type
@@ -732,12 +736,13 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   than one of Steam's 1 MiB regions and free them, so that groups are
   decommitted and regions released, and some make the array of region
   headers look full, so that it grows. After each call the driver notes its
-  index, eax, ecx, edx and a hash of the heap's bookkeeping (the stubs'
+  index, eax, ebx, esi, edi and esp, the parts of ecx and edx that the
+  function's `keeps` lists, and a hash of the heap's bookkeeping (the stubs'
   state, and Steam's small-block heap's globals, region headers and the
   bookkeeping of the region and group it allocated from last) in the call
-  log, and the last 63 calls run on stacks of their own in BIG, whose frames
-  are compared with return addresses as the game's (`dead`), so that what
-  each call leaves below its stack is compared too. realloc's calls of
+  log, and the last 63 calls run on stacks of their own in BIG, whose dead
+  bytes are compared by their writers' keeps (`dead`), so that what each
+  call leaves below its stack is compared too. realloc's calls of
   malloc and free and operator delete's of free reach `GAME_STUBS`' stubs,
   as everywhere in the tester (they take those functions' names), so the
   scripts free blocks with free. GOG's states never reach its small-block
@@ -768,12 +773,11 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   file by its whole name, if the world says it opens, and
   CreateFileMappingA and MapViewOfFile map its bytes or fail as the world
   says. A driver runs a script of the front end, the decoders, the lines,
-  the surface's methods and the reader, noting after each call eax, of ecx
-  and edx what the function keeps (all of them with `frame = true`, else
-  the parts its `keeps` lists), and hashes of two areas, the jgl surface's
-  fields and the engine's surface; a call writes over the frame of the one
-  before, so most states make one. The states read every PCX under the
-  `--corpus` paths, each
+  the surface's methods and the reader, noting after each call eax, the
+  parts of ecx and edx that the function's `keeps` lists, and hashes of
+  two areas, the jgl surface's fields and the engine's surface; a call
+  writes over the frame of the one before, so most states make one. The
+  states read every PCX under the `--corpus` paths, each
   content once (3349 in the installs, in tests of about 4 MiB of files
   each), through the reader with the surface's own palette, a new one of
   the list or the one given (or none), into 8 bits or (for one in four, by
@@ -823,9 +827,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   find and fopen, the mapped file's open and close), with writes of dwords
   between them, and notes each call's result, hashes of the object it
   worked on and of the reader's line, and of the ecx and edx it returns
-  with what the function keeps (all of them with `frame = true`, else the
-  parts its `keeps` lists); a read is skipped when the reader has no file, which would read through a
-  null stream. The scripts read every
+  with the parts its `keeps` lists; a read is skipped when the reader has
+  no file, which would read through a null stream. The scripts read every
   text file under the `--corpus` paths, each content once (121 in the
   installs), whole through the global reader, then look up its keys out of
   order, as many as about 6 MiB of searching allows, with a few lines read

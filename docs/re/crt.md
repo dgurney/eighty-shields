@@ -140,14 +140,13 @@ the hand-written functions write the same values:
 ## Frames and registers
 
 What these functions leave below their return address and in ecx and edx,
-on the C locale's path, which the hand-written functions keep
-(`docs/ARCHITECTURE.md`, "Hand-written functions"). Pushes are listed from
-the return address down. The hand-written string, character and sort
-functions keep only what later code reads of it
-(`tools/recomp/data/kept.json`): some of the registers that `memcpy`,
-`_stricmp`, `strrchr`, `_strnicmp`, `strncpy`, `strstr`, `swap` and
-`shortsort` save, in one release or both, and what `shortsort`'s last call
-of `swap` leaves.
+on the C locale's path, which later code can read (`docs/ARCHITECTURE.md`,
+"What a hand-written function keeps"). Pushes are listed from the return
+address down. The hand-written string, character and sort functions keep
+only what later code reads of it (`tools/recomp/data/kept.json`): some of
+the registers that `memcpy`, `_stricmp`, `strrchr`, `_strnicmp`,
+`strncpy`, `strstr`, `swap` and `shortsort` save, in one release or both,
+and what `shortsort`'s last call of `swap` leaves.
 
 - `toupper` and `tolower` push ebx; `_toupper_lk` ebp, ecx (a local) and
   ebx; `_tolower_lk` ebp, ecx, ebx, esi and edi. None changes ecx or edx.
@@ -249,9 +248,8 @@ depends on this exact sequence of comparisons and swaps.
 ## Copies, searches and the other conversions
 
 The hand-written file, time and FLC functions call `memcpy`, `strcpy`,
-`strcat`, `_itoa` and `atol`, and keep their own frames; they and the
-others of issue #32 now keep only what later code reads of them
-(`tools/recomp/data/kept.json`).
+`strcat`, `_itoa` and `atol`, which keep only what later code reads of
+them, as the others of issue #32 do (`tools/recomp/data/kept.json`).
 
 - `memcpy` and `memmove` are the same code (MSVC 6's `memcpy.asm`, built
   twice). Issue #32's table has their addresses the other way round:
@@ -766,7 +764,7 @@ conversions are fixed; the files' own times are the host files', which it
 does not fix, but the game's only caller of `_findfirst` and `_findnext`
 (the autosaves' rotation) uses only their names.
 
-### Helpers that keep their frames now
+### What the time functions' helpers leave
 
 The time functions' frames depend on what `strncpy`, `strcmp` and
 `_aulldiv` leave on the stack and in ecx and edx: `strncpy` saves edi, esi
@@ -1511,28 +1509,22 @@ last one's again, which before the first is what the frame held there, as
 stream and the format's place from their argument slots where the originals
 do, as callees can write there.
 
-The others keep their frames and registers (`frame = true`), as the game's
-callers find them on the stack afterwards: the callees' frames below them,
-and the argument slots the originals use as variables: `$I10_OUTPUT` its digit count and pointer and a copy of the
-number in the slots of its arguments, `___mtold12` its counter in the
-slot of its result, `___ld12mul` the exponent sum and a counter, `_RoundMan`
-a pointer, `_ld12cvt` the sign, `__dtold` the sign, `__strgtold12` the place
-to go back to. The code follows
-the originals' instructions, with the registers they keep their variables
-in, and the pushes they leave below esp: `push 1; pop eax` and a callee's
-arguments popped only after the next call. The conversions of `cvt.cpp` are
-readable instead: later code reads nothing of their frames and registers
-but two bytes of GOG's `atof`, of `_fltin2`'s last two arguments
-(`tools/recomp/data/kept.json`), so they keep only those, and call at the
-originals' depths, with the locals their callees fill where the originals
-have them. They keep the argument slots the originals use as variables:
-`_fptostr` its counter, `_fassign` a float. The double `_cftoe`, `_cftof`
-and `_cftog` pass on passes through the x87 model (`fld`, `fstp`), and so
-does the one `_fltin2` stores, as in the original. The 12-byte arithmetic
-(`ld12.cpp`) is readable too: of its frames later code reads only
-`_ShrMan`'s saved ebx and counter (GOG) or the counter's low word (Steam)
-and the counter GOG's `___ld12mul` leaves in the slot of y
-(`tools/recomp/data/kept.json`). It still writes the argument slots the
-originals use as variables, keeps the numbers whose addresses they pass on
-at their places in the frames, calls at the originals' depths, and gives
-`_ShrMan` the exponent in ebx, which `_ld12cvt` holds there.
+The conversions of `cvt.cpp` keep only what later code reads of their
+frames and registers: two bytes of GOG's `atof`, of `_fltin2`'s last two
+arguments (`tools/recomp/data/kept.json`). They call at the originals'
+depths, with the locals their callees fill where the originals have them,
+and write the argument slots the originals use as variables: `_fptostr`
+its counter, `_fassign` a float. The double `_cftoe`, `_cftof` and
+`_cftog` pass on passes through the x87 model (`fld`, `fstp`), and so does
+the one `_fltin2` stores, as in the original. Of the 12-byte arithmetic's
+frames (`ld12.cpp`) later code reads only `_ShrMan`'s saved ebx and counter
+(GOG) or the counter's low word (Steam) and the counter GOG's `___ld12mul`
+leaves in the slot of y (`tools/recomp/data/kept.json`). Its functions
+write the argument slots the originals use as variables, which their
+callers see: `$I10_OUTPUT` its digit count and pointer and a copy of the
+number in the slots of its arguments, `___mtold12` its counter in the slot
+of its result, `___ld12mul` the exponent sum and a counter, `_RoundMan` a
+pointer, `_ld12cvt` the sign, `__dtold` the sign, `__strgtold12` the place
+to go back to. They keep the numbers whose addresses they pass on at their
+places in the frames, call at the originals' depths, and give `_ShrMan`
+the exponent in ebx, which `_ld12cvt` holds there.

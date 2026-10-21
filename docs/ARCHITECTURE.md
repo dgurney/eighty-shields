@@ -250,28 +250,29 @@ but game code that later runs on the same stack reads it, through an
 uninitialised local or a local that `push ecx` reserves (the golden master
 changed with hand-written `_lock` and `_unlock` that did not keep their
 frames; `docs/re/exe-os.md` section 1.1 has the bytes it read, and
-`docs/re/stack.md` all such reads). So a `faithful` hand-written function
-(below) that calls others keeps the original's frame and registers, and a
-`readable` one the parts of them that later code reads ("What a hand-written
-function keeps"). In a `faithful` one, `civ3::push` and `civ3::pop` do its
-pushes and pops (saved registers, `push 1; pop eax`), its calls push the original's return
-addresses, `civ3::entries::<function>` (its entry in the release, from
-`civ3_names.h`) plus the offset of the instruction after the call, and it
-sets the registers its callees save (they push them) and what it leaves in
-ecx and edx, such as the argument a `pop ecx` takes off after a cdecl call.
-Without `ret`, `civ3::call` pushes `rc::guest_call`'s return address, for
-functions whose frames do not matter. The offsets are the same in both
-releases for the C runtime's functions, whose code is the same. Leaf
-functions keep their frames as well, for the hand-written functions that
-call them and for game code that later reads the stack: they write what
-the original pushes below the return address, and leave ecx and edx as it
-does. `frame = true` in `overrides.toml` makes the tester compare the
-frame and ecx and edx too, the return addresses as the game addresses that
-the copies of the originals stand for; without it, `keeps` lists the frame
-bytes and register parts to compare, which must hold what later code reads.
-The tester compares each byte of the dead stack by what its last writer in
-the original's run keeps, so a caller's test compares its callees' kept
-bytes too, where they are (`tools/recomp/tests/README.md`).
+`docs/re/stack.md` all such reads). So a hand-written function keeps the
+parts of the original's frame and of ecx and edx that later code reads
+("What a hand-written function keeps"): it writes those bytes with
+`civ3::leave`, and makes its calls at the esp the original makes them at,
+with `civ3::call_at(c, depth, fn, {args}, ret)` and its variants for
+imports, methods and virtual methods (`civ3::import_at`, `civ3::method_at`,
+`civ3::virtual_at`). Where a kept byte holds a call's return address, `ret`
+is the original's, `civ3::entries::<function>` (its entry in the release,
+from `civ3_names.h`) plus the offset of the instruction after the call;
+without `ret`, the call pushes `rc::guest_call`'s return address. The
+offsets are the same in both releases for the C runtime's functions, whose
+code is the same. A `faithful` function (below) keeps the original's whole
+frame instead: `civ3::push` and `civ3::pop` do its pushes and pops (saved
+registers, `push 1; pop eax`), its calls push the original's return
+addresses, and it sets the registers its callees save (they push them) and
+what it leaves in ecx and edx, such as the argument a `pop ecx` takes off
+after a cdecl call. Whatever the level, `keeps` in `overrides.toml` lists
+the frame bytes and register parts that the tester compares, which must
+hold what later code reads (`frame = true`, which no entry has, would
+compare the whole frame and all of ecx and edx). The tester compares each
+byte of the dead stack by what its last writer in the original's run
+keeps, so a caller's test compares its callees' kept bytes too, where they
+are, and fails a call made at another depth (`tools/recomp/tests/README.md`).
 
 Game globals have other addresses in the two releases, so they have names
 too: `[globals]` in `civ3/overrides.toml` gives each its address in each
@@ -320,10 +321,12 @@ the C runtime's allocator) and the callbacks that states point to record
 every call (the function, ecx for thiscall ones and the stack arguments) in
 a log in guest memory, which both sides compare, so a callback called with
 other arguments or more often, or an import called with another handle,
-fails
-(`tools/recomp/tests/README.md`, `overrides`). Functions that use parts of
-the mechanism that no hand-written game function uses yet have test-only
-overrides there, built into the tester only.
+fails. Those that stand for game code also log the esp they are called
+with and the callee-saved registers that the game code saves in its frame,
+so a call of one at another depth or with other values in those registers
+fails too (`tools/recomp/tests/README.md`, `overrides`). Functions that use
+parts of the mechanism that no hand-written game function uses yet have
+test-only overrides there, built into the tester only.
 
 The recompiler refuses (with an error) an override that a function which
 only reads and writes the `Cpu` at its entry and return cannot implement:
@@ -379,11 +382,11 @@ calling thread's data block, which `_getptd` returns (and allocates on the
 thread's first call), so it stays in guest memory where the original
 keeps it (`docs/re/rand.md`). `_getptd`, `_initptd` and the locks
 (`_lock`, `_unlock`, `_mtinitlocks`, and `_mtinit`, which makes the
-startup thread's block) are in `civ3/crt/mt.cpp`; they keep their frames,
-as described above, but for `_lock` and `_unlock`, which are `readable` and
-keep what later code reads of theirs: the return address of `_lock`'s
-EnterCriticalSection and the ebp `_unlock` saves, with the return address
-of its LeaveCriticalSection. The floating-point initialisation (`civ3/crt/fp.cpp`)
+startup thread's block) are in `civ3/crt/mt.cpp`. They are `readable`
+(below) and call at the originals' depths; of their frames later code reads
+only the return address of `_lock`'s EnterCriticalSection and the ebp
+`_unlock` saves, with the return address of its LeaveCriticalSection, which
+they keep. The floating-point initialisation (`civ3/crt/fp.cpp`)
 writes the x87 control word through the model (`rc::fldcw`), as the
 recompiled `fldcw` does, and runs the Pentium FDIV check with the model's
 x87 operations, so the x87 registers and status word are the recompiled
@@ -467,7 +470,9 @@ product to the guest's precision control, then truncates it with `_ftol`.
 Steam's functions are compiled without optimisation
 and GOG's with it, so they keep different frames and leave different
 scratch registers: the code keeps each release's (`civ3::enter_frame` for
-Steam's, `if constexpr (civ3::release_is_gog)`). Its tests run under 24-,
+Steam's, `if constexpr (civ3::release_is_gog)`). The step and the draw stay
+`faithful`, as later code reads Steam's saved registers, the draw's locals
+and the return address of its call of the step. Its tests run under 24-,
 53- and 64-bit precision (`precision` in `overrides.toml`); the game
 itself runs under 53 bits.
 
@@ -517,9 +522,10 @@ streams"), carry the game's file I/O: saves, the scenario, text and art
 files. Their state stays where the original keeps it, in guest memory: the
 streams (`_iob` and those `__piob` points to), their buffers from the guest
 heap, and the handle table's blocks. They call the HLE's file functions
-through the import table. They keep of their frames what later code reads
-but `_sopen`, most of whose frame later code reads, and call at the
-originals' depths with the registers their callees save. The buffers they
+through the import table. They keep of their frames what later code reads,
+but for `_sopen`, which stays `faithful` as later code reads most of its
+frame, and call at the originals' depths with the registers their callees
+save. The buffers they
 pass on stay at the original's places on the stack, among them the 0x400
 bytes `_write_lk` translates text into, and so do the argument slots that
 `fread`, `fwrite`, `_read_lk`, `_write_lk`, `_chsize_lk`, `_sopen` and
@@ -941,15 +947,20 @@ hand-written function and refuses on a recompiled one:
 | Level | The code | What it still keeps of the original |
 |---|---|---|
 | `faithful` | the frame and locals in guest memory (`civ3::push`), register by register where the original is | the frame, the scratch registers, the return addresses its calls push |
-| `readable` | C++ locals, plain control flow, typed views | its results, its writes to guest memory, its calls in order with their arguments, and only the frame bytes and the parts of ecx and edx that `tools/recomp/data/kept.json` lists for it ("What a hand-written function keeps") |
+| `readable` | C++ locals, plain control flow, typed views; in guest memory only the locals whose addresses it passes on | its results, its writes to guest memory (the argument slots the original uses as variables among them), its calls in order with their arguments at the original's depths, the callee-saved registers where its callees save them in bytes that are read or compared, and only the frame bytes and the parts of ecx and edx that `tools/recomp/data/kept.json` lists for it ("What a hand-written function keeps") |
 | `native` | a C++ signature (views, `bool`, host strings) that hand-written callers call directly (#83) | the guest ABI only in the adapter that recompiled callers and indirect calls use |
 
 A function moves up to `readable` when it keeps only what the next section says it has
-to, as the game's (`civ3/game/`, `civ3/net/`) have but Steam's random step and draw. A
-readable function writes the bytes it keeps below the stack with `civ3::leave`, and
-the return addresses of its calls with `civ3::call`. The level says how the code is
-written, and `frame` in `overrides.toml` how much of the frame the tester compares: a
-`faithful` function can be compared by its `keeps` alone.
+to. Every hand-written function is `readable` but four, which stay `faithful`, as a
+readable version would have to keep nearly as much of the original: `_sopen`,
+of whose frame later code reads most; `__crtsetenv`, whose callees save nearly every
+register it keeps a variable in; and Steam's random step and draw, compiled without
+optimisation, of which later code reads the saved registers, the draw's locals and the
+return address of its call of the step. A readable function writes the bytes it keeps
+below the stack with `civ3::leave`, and calls with `civ3::call_at` and its variants,
+which push the original's return address where a kept byte holds it. The level says
+how the code is written, not what the tester compares: it compares every function by
+its `keeps`, a `faithful` one too.
 
 ### What a hand-written function keeps
 
@@ -973,10 +984,23 @@ classes are in `docs/re/stack.md`, "Classes". Decisions:
   just those (#72).
 - **Calls at the original's depths.** Later code reads a callee's kept bytes where
   the original's call left them, so a function that drops its frame still calls at
-  the esp the original calls at, below the frame it does not write (`civ3::call_at`),
-  and where a callee saves a callee-saved register there, with the value the
-  original holds in it at that call (`civ3::Holding`). The tester compares each dead
-  byte by its last writer, so it fails a call made elsewhere.
+  the esp the original calls at, below the frame it does not write (`civ3::call_at`,
+  `civ3::import_at`, `civ3::method_at` and `civ3::virtual_at`), with the original's
+  return address where a kept byte holds it (`civ3::entries::<function>` plus the
+  offset after the call). Where a callee saves a callee-saved register in bytes that
+  later code reads, or that the tester compares (what game code saves, and the heap's
+  kept bytes), the function holds the value the original holds in it at that call
+  (`civ3::Holding`, and `civ3::frame_pointer` for an ebp frame). The tester compares
+  each dead byte by its last writer's keeps, and the stubs and callbacks that stand
+  for game code log the esp they are called with and the registers that code saves,
+  so it fails a call made at another depth or with other values held.
+- **Memory that is not the frame's.** A cdecl function's argument slots are its
+  caller's memory, above the esp it returns with: where the original uses them as
+  variables, the hand-written function writes the same values there, and the tester
+  compares them as the caller's memory. A local whose address the original passes on
+  (a buffer, a structure a callee fills, a count) stays in guest memory at the
+  original's place in the frame, as the callee reads and writes it there; the other
+  locals are C++ locals.
 - **Bytes that matter** (the date's) are among them, as the runs read them.
 - **Registers**: a function leaves in ecx and edx what its callers read as a
   result or by convention, and what they push to a slot that a run reads

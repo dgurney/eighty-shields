@@ -151,7 +151,8 @@ So the code is the original's, function by function, as C++ over guest
 memory, the work buffers through typed views. `crc32`, `implode` and
 `explode` are `readable`: later code reads nothing of their frames
 (`tools/recomp/data/kept.json`), so they keep none, but they call at the
-original's depths with the registers their callees push. The internal
+original's depths (`civ3::call_at`) and hold in the registers their callees
+push what the original holds there (`civ3::Holding`). The internal
 functions keep the original's frames and saved registers: they are not
 overrides, so the stack audit, which says what later code reads by the
 function that wrote it, does not cover them, and the tester compares their

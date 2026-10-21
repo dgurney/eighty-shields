@@ -65,11 +65,13 @@ inline void leave(rc::Cpu& c, int32_t offset, uint32_t value) {
 }
 
 // A callee-saved register of a readable function that holds what the
-// original's holds at the calls in its scope, where callees save it below
-// the stack (`const Holding esi(c, &rc::Cpu::esi, fh);`), as later code reads
-// what they leave there too; it gets its own value back at the end of the
-// scope. Within it the function may set the register as the original's
-// paths do.
+// original's holds at the calls in its scope, where a callee saves it below
+// the stack in bytes that later code reads (kept.json) or that the tester
+// compares: those that game code saves, which the call log of the stubs and
+// callbacks that stand for it notes, and the heap's kept bytes
+// (`const Holding esi(c, &rc::Cpu::esi, fh);`). It gets its own value back
+// at the end of the scope. Within it the function may set the register as
+// the original's paths do.
 class Holding {
 public:
 	Holding(rc::Cpu& c, uint32_t rc::Cpu::*reg, uint32_t value) : c_(c), reg_(reg), own_(c.*reg) { c.*reg = value; }
@@ -125,15 +127,15 @@ inline void copy_forward(rc::Cpu& c, uint32_t dst, uint32_t src, uint32_t n) {
 	rc::rep_movs<uint8_t>(c, c.mem, eax, count, src, dst);
 }
 
-// The original's pushes and pops. What a function leaves below its esp is
-// dead, but game code that runs on the same stack later can read it (an
-// uninitialised local, or a local that `push ecx` reserves), so a
-// hand-written function keeps the original's frame: its saved registers and
-// arguments at the same depths, the return addresses its calls push, and the
-// registers its callees see (they push them too) and it leaves in ecx and
-// edx. The tester compares that frame (`frame = true` in overrides.toml),
-// its return addresses as the game's that its copies of the originals stand
-// for.
+// The original's pushes and pops, for code that keeps the original's whole
+// frame: the faithful functions (docs/ARCHITECTURE.md, "Levels of
+// hand-written code") and the DCL's internal ones, which are not overrides.
+// Such code pushes its saved registers and arguments at the original's
+// depths, its calls push the original's return addresses, and it sets the
+// registers its callees see (they push them too) and leaves in ecx and edx
+// what the original does. A readable function keeps no frame of its own: it
+// writes the bytes it keeps with civ3::leave and calls at the original's
+// depths (civ3::call_at).
 inline void push(rc::Cpu& c, uint32_t v) {
 	c.esp -= 4;
 	rc::wr32(c.mem, c.esp, v);
@@ -187,11 +189,11 @@ inline void push_call(rc::Cpu& c, std::initializer_list<uint32_t> args, uint32_t
 // then the return address `ret`. Recompiled code returns to its C++ caller,
 // never to that address, so it is only what the original leaves in its
 // frame: the address after its call, civ3::entries::<function> plus the
-// offset, or by default rc::guest_call's, for a function whose frame does not
-// matter. Afterwards the arguments are popped, whether the callee popped them
-// (stdcall) or not (cdecl), without rc::guest_call's check that it popped the
-// right number. Returns eax (edx is c.edx); `fn` keeps ebx, esi, edi and ebp,
-// as the original's callee does.
+// offset, or by default rc::guest_call's, for a call whose return address no
+// byte that later code reads holds. Afterwards the arguments are popped,
+// whether the callee popped them (stdcall) or not (cdecl), without
+// rc::guest_call's check that it popped the right number. Returns eax (edx is
+// c.edx); `fn` keeps ebx, esi, edi and ebp, as the original's callee does.
 inline uint32_t call(rc::Cpu& c, rc::HostFn fn, std::initializer_list<uint32_t> args = {},
                      uint32_t ret = rc::return_to_host) {
 	const uint32_t esp = c.esp;
