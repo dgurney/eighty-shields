@@ -34,7 +34,10 @@ constexpr uint32_t strtoxl_depth = 0x1C, atoi64_depth = 0x14;
 // in their argument slots and changes them there, which its caller sees. A
 // character is a digit or letter by its byte, but its value is the signed
 // char's, so a byte from 0x80 up that the table called one would not be one.
+// Its ebp frame pointer reaches toupper's and _errno's callees, which save it
+// where later code reads it.
 CIV3_CDECL(strtoxl) {
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const uint32_t nptr = A(0), endptr = A(1), base_slot = c.esp + 0xC, flags_slot = c.esp + 0x10;
 	uint32_t flags = A(3);
 	const auto set_flags = [&](uint32_t bits) {
@@ -96,7 +99,9 @@ CIV3_CDECL(strtoxl) {
 		number = 0;
 	} else if (flags & fl_overflow ||
 	           (!(flags & fl_unsigned) && (flags & fl_neg ? number > 0x80000000u : number > 0x7FFFFFFFu))) {
-		// Later code reads the return address of this call.
+		// Later code reads the return address of this call. The original
+		// holds endptr in ebx, which _errno's callees save (GOG).
+		const civ3::Holding ebx(c, &rc::Cpu::ebx, endptr);
 		const uint32_t errno_ptr =
 			civ3::call_at(c, strtoxl_depth, civ3__errno, {}, civ3::entries::strtoxl + 0x1b7);
 		rc::wr32(c.mem, errno_ptr, erange);
