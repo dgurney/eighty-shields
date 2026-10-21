@@ -1525,10 +1525,13 @@ class Audit(unittest.TestCase):
         prog = Program(image(code), metadata())
         prog.discover()
         ebx, esi, edi = 1, 2, 4
-        self.assertEqual(Exposure(prog, {}).of(TEXT), ebx | edi)
+        self.assertEqual(Exposure(prog, {}, set()).of(TEXT), ebx | edi)
         # Hand-written: only what is saved in kept bytes counts.
-        self.assertEqual(Exposure(prog, {TEXT: {-4, -3, -2, -1}, HELPER: set()}).of(TEXT), ebx)
-        self.assertEqual(Exposure(prog, {TEXT: set(), HELPER: set()}).of(TEXT), 0)
+        self.assertEqual(Exposure(prog, {TEXT: {-4, -3, -2, -1}, HELPER: set()}, set()).of(TEXT), ebx)
+        self.assertEqual(Exposure(prog, {TEXT: set(), HELPER: set()}, set()).of(TEXT), 0)
+        # A call that ends the process: nothing reads HELPER's frame after it.
+        self.assertEqual(Exposure(prog, {}, {HELPER}).of(TEXT), ebx)
+        self.assertEqual(Exposure.names(ebx | edi), ("ebx", "edi"))
 
     def test_arguments_end(self):
         from ..frame import arguments_end

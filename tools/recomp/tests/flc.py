@@ -382,22 +382,22 @@ def stubs(release: str) -> dict:
            "lea edx, [eax+ecx+7]", "and edx, -8", f"cmp edx, dword ptr [{W_HEAP_END:#x}]", "ja 2f",
            f"mov dword ptr [{W_HEAP:#x}], edx", "jmp 1f", "2:", "xor eax, eax", "1:", "ret")
     out = {
-        "operator_new": Guest(1, new),
-        "operator_delete": Guest(1, ("mov eax, 1", "ret")),
+        "operator_new": Guest(1, new, game=True),
+        "operator_delete": Guest(1, ("mov eax, 1", "ret"), game=True),
         "mapped_file_construct": Guest(0, (f"mov dword ptr [ecx], {VT_FILE:#x}", "mov dword ptr [ecx+4], 0",
                                            "mov dword ptr [ecx+8], -1", "mov dword ptr [ecx+12], 0", "mov eax, ecx",
-                                           "ret"), this=True),
+                                           "ret"), this=True, game=True),
         "palette_construct": Guest(0, (f"mov dword ptr [ecx], {VT_PALETTE:#x}",
                                        f"mov eax, dword ptr [{W_CONSTRUCTED_JGL:#x}]", "mov dword ptr [ecx+4], eax",
-                                       "mov eax, ecx", "ret"), this=True),
-        "flc_player_construct": Guest(0, ("mov eax, ecx", "ret"), this=True),
-        "flc_player_attach": Guest(2, attach, this=True),
-        "sprite_copy": Guest(1, ("mov eax, ecx", "ret 4"), this=True),
+                                       "mov eax, ecx", "ret"), this=True, game=True),
+        "flc_player_construct": Guest(0, ("mov eax, ecx", "ret"), this=True, game=True),
+        "flc_player_attach": Guest(2, attach, this=True, game=True),
+        "sprite_copy": Guest(1, ("mov eax, ecx", "ret 4"), this=True, game=True),
     }
     if release == "steam":
-        out["palette_delete"] = Guest(1, ("mov eax, ecx", "ret 4"), this=True)
+        out["palette_delete"] = Guest(1, ("mov eax, ecx", "ret 4"), this=True, game=True)
     else:
-        out["palette_destruct"] = Guest(0, ("ret",), this=True)
+        out["palette_destruct"] = Guest(0, ("ret",), this=True, game=True)
     return out
 
 

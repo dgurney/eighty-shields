@@ -354,13 +354,16 @@ class Exposure:
     still there. Calls through pointers are not followed: their code is not
     known (the allocator's new handler, which runs only when memory runs
     out), and the tester's callbacks note all of them where the tests reach
-    one. A function whose depths cannot be followed may save any of them."""
+    one. Nor are calls of `ends`, which end the process, after which nothing
+    reads a frame. A save at a depth the walk cannot follow counts wherever
+    it may be."""
 
     ALL = sum(_SAVED.values())
 
-    def __init__(self, prog: Program, kept: dict[int, set[int]]):
+    def __init__(self, prog: Program, kept: dict[int, set[int]], ends: set[int]):
         self.prog = prog
         self.kept = kept
+        self.ends = ends
         self.depths = StackDepths(prog)
         # Per function: what it saves itself, and its direct calls and tail
         # jumps as (target, the registers that still hold their entry values
@@ -374,10 +377,7 @@ class Exposure:
         fn = self.prog.functions[va]
         kept = self.kept.get(va)
         single = _states(self.depths, fn)
-        # Without the depths, the slots it saves to are not known: a function
-        # that keeps nothing saves nothing where it is read, any other may.
-        own = 0 if single is not None or kept == set() else self.ALL
-        calls = []
+        own, calls = 0, []
         # The registers that may still hold their values at the entry, at
         # each block's start (any path).
         pristine = {fn.entry: self.ALL}
@@ -394,16 +394,17 @@ class Exposure:
             for ins, esp, ebp, nesp, _ in steps:
                 i = ins.i
                 saved = None
-                if ins.mn == "push" and i.op0_kind == OK.REGISTER and i.op0_register in _SAVED and nesp is not None:
-                    saved, at, size = i.op0_register, nesp, 4
+                # A save at an unknown slot (at None) may be anywhere.
+                if ins.mn == "push" and i.op0_kind == OK.REGISTER and i.op0_register in _SAVED:
+                    saved, at = i.op0_register, nesp
                 elif ins.mn == "mov" and i.op0_kind == OK.MEMORY and i.op1_kind == OK.REGISTER and \
-                        i.op1_register in _SAVED:
-                    at = _slot(i, esp, ebp)
-                    saved, size = (i.op1_register, 4) if at is not None else (None, 0)
+                        i.op1_register in _SAVED and i.memory_base in (R.ESP, R.EBP):
+                    saved, at = i.op1_register, _slot(i, esp, ebp)
                 if saved is not None and p & _SAVED[saved] and \
-                        (kept is None or any(o in kept for o in range(at, at + size))):
+                        (kept is None or kept and (at is None or any(o in kept for o in range(at, at + 4)))):
                     own |= _SAVED[saved]
-                if i.flow_control == F.CALL and i.op0_kind == OK.NEAR_BRANCH32:
+                if i.flow_control == F.CALL and i.op0_kind == OK.NEAR_BRANCH32 and \
+                        i.near_branch_target not in self.ends:
                     calls.append((i.near_branch_target, p))
                 for u in _INFO.info(i).used_registers():
                     if u.access in _WRITES and _full(u.register) in _SAVED:
@@ -416,6 +417,11 @@ class Exposure:
                     work.append(s_va)
         self._own[va] = (own, calls)
         return self._own[va]
+
+    @staticmethod
+    def names(registers: int) -> tuple[str, ...]:
+        """The registers of a mask of _SAVED's bits, in its order."""
+        return tuple(name for name, bit in zip(("ebx", "esi", "edi", "ebp"), _SAVED.values()) if registers & bit)
 
     def of(self, va: int) -> int:
         """The registers of `va`, computed with those of everything it calls,

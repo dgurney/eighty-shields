@@ -99,9 +99,7 @@ CIV3_CDECL(strtoxl) {
 		number = 0;
 	} else if (flags & fl_overflow ||
 	           (!(flags & fl_unsigned) && (flags & fl_neg ? number > 0x80000000u : number > 0x7FFFFFFFu))) {
-		// Later code reads the return address of this call. The original
-		// holds endptr in ebx, which _errno's callees save (GOG).
-		const civ3::Holding ebx(c, &rc::Cpu::ebx, endptr);
+		// Later code reads the return address of this call.
 		const uint32_t errno_ptr =
 			civ3::call_at(c, strtoxl_depth, civ3__errno, {}, civ3::entries::strtoxl + 0x1b7);
 		rc::wr32(c.mem, errno_ptr, erange);

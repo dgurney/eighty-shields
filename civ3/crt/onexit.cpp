@@ -134,8 +134,8 @@ CIV3_CDECL(_onexit) {
 	uint32_t r = 0;
 	bool full = false;
 	if (room < last - first + 4) {
-		// The original keeps the size it needs in esi, which GOG's realloc
-		// saves where later code reads it.
+		// The original keeps the size it needs in esi, which GOG's _msize
+		// passes on to a recompiled callee that saves it.
 		const civ3::Holding esi(c, &rc::Cpu::esi, last - first + 4);
 		const uint32_t size = civ3::call_at(c, 4, civ3__msize, {first}) + 0x10;
 		// The second _msize's argument stays below realloc's.

@@ -587,7 +587,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   for, or its callees, save while they still hold its caller's values,
   into the bytes `kept.json` lists for a hand-written function or anywhere
   in a recompiled one's frame (`frame.Exposure`; calls through pointers,
-  such as the allocator's new handler, are not followed). So a caller
+  such as the allocator's new handler, are not followed, nor calls of the
+  functions that end the process, after which nothing reads a frame). So a caller
   that calls them at another depth or with other values there fails. The
   stubs that end the process note their calls too, before they stop the
   run. The log is

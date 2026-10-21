@@ -685,7 +685,7 @@ THREAD_STATES = 3 * THREAD_EDGES
 
 
 # The callee-saved registers, which game code may save in its frame
-# (Guest.saves), in the bits of frame.Exposure.
+# (Guest.saves).
 SAVED = ("ebx", "esi", "edi", "ebp")
 
 
@@ -1058,7 +1058,7 @@ GAME_STUBS = {
     "_exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret")),
     "fast_error_exit": Guest(1, (f"mov eax, dword ptr [{EXIT:#x}]", "ret")),
     # The game.
-    "WinMain": Guest(4, RESULT + ("ret 16",), game=True, saves=SAVED),
+    "WinMain": Guest(4, RESULT + ("ret 16",), game=True),
     # The C runtime's sprintf, which DataIO's message formats with: the
     # call log has the buffer, the format and the first argument, whose
     # bytes the tests compare where they are, and it writes nothing.
@@ -2934,7 +2934,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     # The callee-saved registers that the functions the game stubs stand for
     # save where later code reads them (frame.Exposure).
     exposure = frame.Exposure(prog, {va: {o + k for o, n in kept[ov.name]["frame"] for k in range(n)}
-                                     for va, ov in game.items() if not ov.recompiled and ov.name in kept})
+                                     for va, ov in game.items() if not ov.recompiled and ov.name in kept},
+                              noreturn)
     keeps = {va: (4 + overrides_toml.popped(prog.functions[va], noreturn), ranges)
              for va, ranges in overrides_toml.frame_keeps(game, test_only).items()}
     by_name = {ov.name: va for va, ov in game.items() if not ov.recompiled}
@@ -3005,9 +3006,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             if (f in stubbed or f in stubs and f in reached) and f not in copies:
                 name = label(EXE, f, "O")
                 tag, g = own[f] if f in own else (stubs[f], GAME_STUBS[stubs[f]])
-                if f not in own and g.game:
-                    g = dataclasses.replace(g, saves=tuple(r for r, bit in zip(SAVED, (1, 2, 4, 8))
-                                                           if exposure.of(f) & bit))
+                if g.game:
+                    g = dataclasses.replace(g, saves=exposure.names(exposure.of(f)))
                 copies[f] = guest_snippet(name, g, tag=tag)
                 # Hand-written code calls the stub where the game has the
                 # recompiled function, or the hand-written one, whose own
