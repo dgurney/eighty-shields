@@ -311,7 +311,9 @@ constexpr uint32_t token = 0x18; // strtok's position, in the thread's data bloc
 CIV3_CDECL(strtok) {
 	const uint32_t string = A(0), delims = A(1);
 	// The original calls it below its ebp, a bitmap of 0x20 bytes and three
-	// saved registers.
+	// saved registers; the allocator it may reach saves the ebp where later
+	// code reads it.
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const uint32_t ptd = civ3::call_at(c, 0x30, civ3__getptd);
 	wr32(c, c.esp + 8, ptd);
 	// The terminator is one too.
