@@ -981,48 +981,41 @@ CIV3_THISCALL(map_in_bounds, 2) {
 	return x >= 0 && x <= map.width() && y >= 0 && y < map.height();
 }"""),
     ("arena_alloc", "compares the sizes unsigned", planted_memory(
-        ("if (arena.free() >= size) break;",
-         "if (static_cast<uint32_t>(arena.free().get()) >= static_cast<uint32_t>(size)) break;", 1),
-        ("if (arena.free() < size) {",
-         "if (static_cast<uint32_t>(arena.free().get()) < static_cast<uint32_t>(size)) {", 1),
-        ("} while (static_cast<int32_t>(c.eax) < size);", "} while (c.eax < static_cast<uint32_t>(size));", 1))),
+        ("while (arena.free() < size) {",
+         "while (static_cast<uint32_t>(arena.free().get()) < static_cast<uint32_t>(size)) {", 2))),
     ("arena_alloc", "grows a fixed arena", planted_memory(
-        ("if (arena.flags() & civ3::Arena::fixed) {", "if (arena.flags() & 0x80) {", 2))),
+        ("if (arena.flags() & civ3::Arena::fixed) return 0;", "if (arena.flags() & 0x80) return 0;", 2))),
     ("arena_alloc", "shows the size asked for as the free bytes", planted_memory(
-        ("c.ecx = static_cast<uint32_t>(arena.free().get());\n\tciv3::call(c, civ3_temp_str_append_int",
-         "c.ecx = size;\n\tciv3::call(c, civ3_temp_str_append_int", 1),
-        ("civ3::globals::str_free_size, static_cast<uint32_t>(arena.free().get())",
-         "civ3::globals::str_free_size, c.ebx", 1))),
+        ("civ3_temp_str_append_int, {static_cast<uint32_t>(arena.free().get())}",
+         "civ3_temp_str_append_int, {size}", 1),
+        ("label_bytes, static_cast<uint32_t>(arena.free().get()), 0x74", "label_bytes, size, 0x74", 1))),
     ("arena_new", "clears object_arena when malloc fails", planted_memory(
         ("if (block) rc::wr32(c.mem, civ3::globals::object_arena, 0);",
          "rc::wr32(c.mem, civ3::globals::object_arena, 0);", 2))),
     ("arena_new", "shows its message with the caption for the text", planted_memory(
-        ("abort_with(c, civ3::globals::str_out_of_heap, civ3::globals::str_aborting,",
-         "abort_with(c, civ3::globals::str_aborting, civ3::globals::str_out_of_heap,", 1))),
+        ("abort_with(c, depth, civ3::globals::str_out_of_heap, civ3::globals::str_aborting);",
+         "abort_with(c, depth, civ3::globals::str_aborting, civ3::globals::str_out_of_heap);", 1))),
     ("dataio_construct", "leaves the reserved field", planted_dataio(
         ("\tio.reserved() = 0;\n", "", 1))),
     ("dataio_set_block", "compares begin and last unsigned", planted_dataio(
-        ("static_cast<int32_t>(begin) <= static_cast<int32_t>(last)", "begin <= last", 1))),
-    ("dataio_serialize", "tests the whole flag", planted_dataio(
-        ("const uint8_t write = static_cast<uint8_t>(A(0));", "const uint32_t write = A(0);", 1))),
+        ("static_cast<int32_t>(begin) > static_cast<int32_t>(last)", "begin > last", 1))),
     ("dataio_write", "writes the size with the header", planted_dataio(
         ("rc::wr32(c.mem, bytes + 4, static_cast<uint32_t>(io.size().get()));",
          "rc::wr32(c.mem, bytes + 4, static_cast<uint32_t>(io.size().get()) + DataIO::header);", 1))),
     ("dataio_read", "compares the FOURCCs' low bytes", planted_dataio(
-        ("const bool same = io.fourcc() == c.eax;", "const bool same = (io.fourcc() & 0xFF) == (c.eax & 0xFF);", 1))),
+        ("if (io.fourcc() != rc::rd32(c.mem, bytes)) {",
+         "if ((io.fourcc() & 0xFF) != (rc::rd32(c.mem, bytes) & 0xFF)) {", 1))),
     ("dataio_read", "copies a byte past the block from a longer record", planted_dataio(
-        ("if (static_cast<int32_t>(c.eax) <= static_cast<int32_t>(c.ecx)) c.ecx = c.eax;",
-         "if (static_cast<int32_t>(c.eax) <= static_cast<int32_t>(c.ecx) + 1) c.ecx = c.eax;", 1))),
+        ("recorded <= size ? recorded : size", "recorded <= size + 1 ? recorded : size", 1))),
     ("dataio_read", "returns the bytes it copied", planted_dataio(
-        ("const uint32_t r = c.eax + DataIO::header;\n\t\t\t\tmovs(c, c.edi, bytes + DataIO::header, c.ecx);",
-         "const uint32_t r = c.ecx + DataIO::header;\n\t\t\t\tmovs(c, c.edi, bytes + DataIO::header, c.ecx);", 1))),
+        ("return static_cast<uint32_t>(recorded) + DataIO::header;",
+         "return static_cast<uint32_t>(recorded <= size ? recorded : size) + DataIO::header;", 1))),
     ("dataio_read", "copies as memmove does over an overlapping block", planted_dataio(
-        ("\trc::rep_movs<uint32_t>(c, c.mem, c.eax, c.ecx, c.esi, c.edi);\n\tc.ecx = n & 3;\n"
-         "\trc::rep_movs<uint8_t>(c, c.mem, c.eax, c.ecx, c.esi, c.edi);\n",
-         "\tstd::memmove(c.mem + dst, c.mem + src, n);\n\tc.esi = src + n;\n\tc.edi = dst + n;\n\tc.ecx = 0;\n", 1))),
+        ("\tcopy(c, block, bytes + DataIO::header,",
+         "\tstd::memmove(c.mem + block, c.mem + bytes + DataIO::header,", 1))),
     ("dataio_fail", "takes the code without has_code", planted_dataio(
-        ("c.esi = !has_code ? DataIO::system : code ? code : DataIO::past_end;",
-         "c.esi = code ? code : DataIO::past_end;", 1))),
+        ("const uint32_t error = !has_code ? DataIO::system : code ? code : DataIO::past_end;",
+         "const uint32_t error = (static_cast<void>(has_code), code ? code : DataIO::past_end);", 1))),
     ("floor", "rounds under the caller's control word", planted_math(
         ("caller_cw = civ3::call_at(c, depth, civ3__ctrlfp, {rd32(c, cw), all_bits});",
          "caller_cw = civ3::call_at(c, depth, civ3__ctrlfp, {c.fpu.cw, all_bits});", 1))),
@@ -1103,69 +1096,50 @@ CIV3_THISCALL(map_in_bounds, 2) {
     # The text reader's, the search path's and the mapped file's (the text
     # test, with its edge cases only), each in Steam's code and in GOG's.
     ("text_reader_open", "does not go round from the start", planted_files(
-        ("\t\t\tciv3::call(c, civ3_rewind, {c.eax}, at + 0x1e9);\n", "", 1),
-        ("\t\t\tciv3::call(c, civ3_rewind, {}, at + 0x1cf);\n", "", 1))),
+        ("\t\t\tcall(civ3_rewind, {stream()}, 0x1e9);\n", "", 1),
+        ("\t\t\tciv3::call_at(c, depth, civ3_rewind, {stream()});\n", "", 1))),
     ("text_reader_open", "compares keys with their case", planted_files(
         ("CIV3_HAND_WRITTEN(_stricmp);", "CIV3_HAND_WRITTEN(_stricmp);\nCIV3_HAND_WRITTEN(strcmp);", 1),
-        ("civ3::call(c, civ3__stricmp, {c.edx, c.ecx}, at + 0x289)",
-         "civ3::call(c, civ3_strcmp, {c.edx, c.ecx}, at + 0x289)", 1),
-        ("civ3::call(c, civ3__stricmp, {c.eax, c.edx}, at + 0x233)",
-         "civ3::call(c, civ3_strcmp, {c.eax, c.edx}, at + 0x233)", 1))),
-    ("text_reader_open", "pushes the address of its call to _stricmp as the return address", planted_files(
-        ("at + 0x289)", "at + 0x284)", 1), ("at + 0x233)", "at + 0x22e)", 1))),
+        ("call(civ3__stricmp, {key_buffer, self.line().get()}, 0x289)",
+         "call(civ3_strcmp, {key_buffer, self.line().get()}, 0x289)", 1),
+        ("civ3::call_at(c, depth, civ3__stricmp, {key_buffer, reader.line().get()})",
+         "civ3::call_at(c, depth, civ3_strcmp, {key_buffer, reader.line().get()})", 1))),
     ("text_reader_read_line", "keeps the white space around a line", planted_files(
-        ("\tciv3::call(c, civ3_string_trim, {c.eax}, at + 0x8c);\n", "", 1),
-        ("\tciv3::call(c, civ3_string_trim, {}, at + 0x5d);\n", "", 1))),
+        ("\tciv3::call_at(c, depth, civ3_string_trim, {reader.line().get()});\n", "", 1),
+        ("\tciv3::call_at(c, 8, civ3_string_trim, {reader.line().get()});\n", "", 1))),
     ("string_trim_end", "stops at the string's start", planted_files(
-        ("\t\tc.eax = rd8(c, c.edx);\n", "\t\tif (c.edx < rd32(c, frame + 8)) break;\n\t\tc.eax = rd8(c, c.edx);\n", 1),
-        ("\t\t\twr8(c, c.esi, 0);\n", "\t\t\twr8(c, c.esi, 0);\n\t\t\tif (c.esi <= s) break;\n", 1))),
-    ("text_reader_construct", "returns with another ecx or edx", planted_files(
-        ("\tc.eax = c.ecx = c.edx = reader.addr;\n", "\tc.eax = c.ecx = reader.addr;\n", 1),
-        ("\tc.eax = c.ecx;\n\tc.ecx = 0;\n", "\tc.eax = c.ecx;\n", 1))),
+        ("while (civ3::call_at(c, depth, civ3_isspace, {rd8(c, p)}, self + 0x3d))",
+         "while (p >= s && civ3::call_at(c, depth, civ3_isspace, {rd8(c, p)}, self + 0x3d))", 1),
+        ("while (civ3::call_at(c, 8, civ3_isspace, {rd8(c, p)})) wr8",
+         "while (p >= s && civ3::call_at(c, 8, civ3_isspace, {rd8(c, p)})) wr8", 1))),
     ("search_path_find", "never looks in the last folder", planted_files(
-        ("search_try(c, frame, civ3::globals::search_path_last, 0x183, true) ? buffer : 0", "0", 1),
-        ("search_try(c, civ3::globals::search_path_last, 0x228) ? buffer : 0", "0", 1))),
+        ("search_try(c, civ3::globals::search_path_last, name, data, 0x195)", "false", 1),
+        ("found_in(civ3::globals::search_path_last)", "false", 1))),
     ("mapped_file_open", "opens for random access when asked for sequential", planted_files(
-        ("c.eax = rd32(c, flags) | sequential_scan;", "c.eax = rd32(c, flags) | random_access;", 1),
-        ("(c.esi ? sequential_scan : random_access)", "random_access", 1))),
+        ("(A(1) ? sequential_scan : random_access)", "random_access", 1))),
     # The PCX decoders' (the pcx test, with the edge cases and the lines),
     # each in Steam's code and in GOG's.
     ("pcx_decode8", "and pcx_decode16 take a run one pixel longer", planted_pcx(
-        ("wr8(c, at_count, b & PcxHeader::run_count);", "wr8(c, at_count, (b & PcxHeader::run_count) + 1);", 2),
-        ("c.eax = low8(c.eax, c.eax & PcxHeader::run_count);",
-         "c.eax = low8(c.eax, (c.eax & PcxHeader::run_count) + 1);", 1),
-        ("c.edx = low8(c.edx, c.edx & PcxHeader::run_count);",
-         "c.edx = low8(c.edx, (c.edx & PcxHeader::run_count) + 1);", 1))),
-    ("dotted_hline16", "pushes its unlock call's own address as its return address", planted_pcx(
-        ("self, {0x163, 0, 0x193}, true);", "self, {0x163, 0, 0x18e}, true);", 1),
-        ("unlock(c, surface, false, self + 0x1c1);", "unlock(c, surface, false, self + 0x1bc);", 1))),
+        ("count = b & PcxHeader::run_count;", "count = (b & PcxHeader::run_count) + 1;", 1))),
     ("pcx_decode8", "loads a negative palette entry at its low byte", planted_pcx(
-        ("if (static_cast<int32_t>(k) < 0) k = ((k - 1) | 0xFFFFFF00u) + 1;", "k &= 0xFF;", 1))),
-    ("pcx_decode16", "leaves the try level at 0 around the palette's destructor", planted_pcx(
-        ("wr32(c, try_level, 0xFFFFFFFFu);", "wr32(c, try_level, 0);", 2))),
+        ("if (sgn(k) < 0) k = ((k - 1) | 0xFFFFFF00u) + 1;", "k &= 0xFF;", 1))),
     ("dotted_hline16", "converts through the other format's table", planted_pcx(
-        ("const uint32_t table = c.edx ? civ3::call(c, civ3_palette_lut565, {}, self + ret[3])",
-         "const uint32_t table = !c.edx ? civ3::call(c, civ3_palette_lut565, {}, self + ret[3])", 1),
-        ("vcall(c, palette, jgl_palette::lut565, false, {}, self + ret[1]);",
-         "vcall(c, palette, jgl_palette::lut555, false, {}, self + ret[1]);", 1))),
+        ("rgb565 ? civ3_palette_lut565 : civ3_palette_lut555", "rgb565 ? civ3_palette_lut555 : civ3_palette_lut565", 1),
+        ("rgb565 ? jgl_palette::lut565 : jgl_palette::lut555);\n\t\t\t\tcolour",
+         "rgb565 ? jgl_palette::lut555 : jgl_palette::lut565);\n\t\t\t\tcolour", 1))),
     # The engine surface's (the pcx test, with the surface's and the reader's
     # cases), each in Steam's code and in GOG's.
     ("surface_release", "leaves the links' names it frees in the surface", planted_surface(
-        ("\t\t\tciv3::call(c, civ3_heap_free, {block}, self + 0xba);\n\t\t\ts.link_names()[i] = 0;\n",
-         "\t\t\tciv3::call(c, civ3_heap_free, {block}, self + 0xba);\n", 1),
-        ("\t\t\twr32(c, c.edi, 0);\n", "", 1))),
+        ("civ3_heap_free, {block});\n\t\t\ts.link_names()[i] = 0;\n", "civ3_heap_free, {block});\n", 1),
+        ("civ3_free, {block});\n\t\t\ts.link_names()[i] = 0;\n", "civ3_free, {block});\n", 1))),
     ("surface_init", "keeps the surface's jgl flags when given others", planted_surface(
-        ("\t\ts.jgl_flags() = flags;\n", "", 1),
-        ("\t\ts.jgl_flags() = c.eax;\n", "", 1))),
-    ("surface_create", "pushes its first call's return address for the delegate's", planted_surface(
-        ("Surface::delegate_create, {}, self + 0x4c);", "Surface::delegate_create, {}, self + 0x3e);", 1),
-        ("self + 0x35);", "self + 0x1d);", 1))),
+        ("if (flags) s.jgl_flags() = flags;\n\telse if (!s.jgl_flags())", "if (!flags && !s.jgl_flags())", 1))),
     ("pcx_read", "adds the extension to a name with a dot", planted_surface(
-        ("if (p == name) civ3::call(c, civ3_string_append", "civ3::call(c, civ3_string_append", 1),
-        ("\t\t\t\textension = false;\n", "", 1))),
+        ("if (rd8(c, p) == '.') return true;", "if (rd8(c, p) == '.') return false;", 1))),
     ("pcx_read", "gives the jgl surface the list's palette without a palette mode", planted_surface(
-        ("} else if ((c.eax = flags & 3)) {", "} else if ((c.eax = flags | 3)) {", 1),
-        ("else if (!(c.eax & 3)) set = false;", "else if (false) set = false;", 1))),
+        ("} else if (flags & Surface::from_list) {", "} else {", 2),
+        ("!decoded && flags & (Surface::own_palette_mode | Surface::from_list)", "!decoded", 1),
+        ("!c.esi && flags & (Surface::own_palette_mode | Surface::from_list)", "!c.esi", 1))),
     ("memmove", "copies forwards over a destination above its source", planted_crt(
         "string.cpp", ("CIV3_CDECL(memmove) { return move(c); }", """CIV3_CDECL(memmove) {
 	for (uint32_t k = 0; k < A(2); ++k) wr8(c, A(0) + k, rd8(c, A(1) + k));
