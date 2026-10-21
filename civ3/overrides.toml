@@ -679,14 +679,12 @@ level = "readable"
 steam = 0x00668a0a
 gog = 0x0064a201
 args = ["int32"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [rand]
 steam = 0x00668a17
 gog = 0x0064a20e
-frame = true
-level = "faithful"
+level = "readable"
 
 # The C runtime's character functions, in the C locale (civ3/crt/c_locale.h).
 
