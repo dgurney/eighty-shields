@@ -270,7 +270,10 @@ count's elements, which it allocates first.
 A DATE record is 0x70 bytes (vtable 0x00686090 / 0x00668f74; write
 0x005ef050 / 0x005df800, read 0x005ef080 / 0x005df830, size 0x005eefd0 /
 0x005df780, the old format's read 0x005eeff0 / 0x005df7a0; set up by
-0x005ee960 / 0x005df250). Its record is 0x1c to 0x6f. `recomp.match` pairs
+0x005ee960 / 0x005df250). Its record is 0x1c to 0x6f. Its year is at 0x68
+(`civ3::Date::year`, -4000 for 4000 BC), which the set-up writes
+(0x005ee9b6) and a city's CTPG takes (`docs/re/cities.md`); its other
+fields are not declared yet. `recomp.match` pairs
 Steam's read with GOG 0x004ac4b0, but GOG's vtable has 0x005df830.
 
 The benchmark's DATE at `Game+0x370` holds what look like a code address

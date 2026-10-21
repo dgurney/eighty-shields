@@ -1,11 +1,12 @@
 // The units of a game in progress (docs/re/units.md): the objects of the
 // UNIT records of a saved game, made with `new 0x404`, and the list that
 // holds them by id. Not the scenario's UNIT records (biq::Unit in
-// civ3/game/scenario.h, a section of a scenario's map), which share
-// the FOURCC. The constructor and the record's methods are in
+// civ3/include/civ3/game/biq/map_objects.h, a section of a scenario's map),
+// which share the FOURCC. The constructor and the record's methods are in
 // civ3/game/unit.cpp.
 #pragma once
 
+#include "civ3/engine/animation.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/id_list.h"
 #include "civ3/view.h"
@@ -38,22 +39,6 @@ struct UnitEscorters : View<UnitEscorters, UnitEscortersLayout> {
 	using View::View;
 	CIV3_FIELD(io) CIV3_FIELD(unknown_1c) CIV3_FIELD(count) CIV3_FIELD(allocator) CIV3_FIELD(first)
 	CIV3_FIELD(last) CIV3_FIELD(end)
-
-	// The slots that a reset gives.
-	static constexpr int32_t capacity = 10;
-};
-
-// The unit's animation, an object of the engine's whose fields are not
-// declared yet (docs/re/units.md).
-struct UnitAnimationLayout {
-	uint32_t vtable;                   // 0x000
-	uint8_t pad0[0x188 - 0x004];
-};
-static_assert(sizeof(UnitAnimationLayout) == 0x188);
-
-struct UnitAnimation : View<UnitAnimation, UnitAnimationLayout> {
-	using View::View;
-	CIV3_FIELD(vtable)
 };
 
 // A unit, the same in both releases (docs/re/units.md): a class whose base
@@ -137,7 +122,7 @@ struct UnitLayout {
 	uint8_t pad7[0x25c - 0x25a];
 	int32_t screen_rect[4];            // 0x25c, nothing of the constructor's [guess: where it was last drawn]
 	int32_t unknown_26c[4];            // 0x26c, from init
-	embed<UnitAnimation> animation;    // 0x27c
+	embed<Animation> animation;        // 0x27c
 };
 static_assert(offsetof(UnitLayout, item_vtable) == 0x01c);
 static_assert(offsetof(UnitLayout, id) == 0x020);
@@ -227,8 +212,6 @@ struct Unit : View<Unit, UnitLayout> {
 	// The UNIT record's format that the game writes: from 2 on, the escorters
 	// follow it.
 	static constexpr int32_t current_record_version = 2;
-	// Where the list's items point.
-	static constexpr uint32_t item_offset = 0x1c;
 
 	// The orders in `state` that the code compares with. Its other values
 	// are workers' jobs, automation and the like (docs/re/units.md).
@@ -286,10 +269,9 @@ struct Unit : View<Unit, UnitLayout> {
 };
 
 // The unit list, a static object (`Game+0x830` in Steam, `+0x828` in GOG),
-// an IdList of the units by id.
-static_assert(Unit::item_offset == IdList::item_base);
-inline Unit find_unit(const IdList& units, int32_t id) { return {units.mem, units.object(id)}; }
-
+// an IdList of the units by id, and a unit in it.
+static_assert(offsetof(UnitLayout, item_vtable) == IdList::item_base);
 inline IdList the_unit_list(const rc::Cpu& c) { return {c, globals::unit_list}; }
+inline Unit find_unit(const IdList& units, int32_t id) { return {units.mem, units.object(id)}; }
 
 } // namespace civ3

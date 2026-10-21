@@ -1,6 +1,7 @@
 // The players (docs/re/players.md): 32 of them in a static array, which the
 // community calls Leader. Not to be confused with the scenario's LEAD
-// records (civ3/game/scenario.h), from which a game's players are set up.
+// records (biq::Leader, civ3/include/civ3/game/biq/leader.h), from which a
+// game's players are set up.
 // The layout is the same in both releases. The constructor and the saved
 // record's write, read and size are in civ3/game/player.cpp.
 #pragma once
@@ -223,7 +224,7 @@ struct PlayerLayout {
 	gaddr<int16_t> unit_type_counts;   // 0x15f0, by PRTO record
 	gaddr<int16_t> unknown_15f4;       // 0x15f4, by PRTO record
 	gaddr<int16_t> unknown_15f8;       // 0x15f8, by PRTO record
-	gaddr<int16_t> unknown_15fc;       // 0x15fc, by spaceship part [guess]
+	gaddr<int16_t> unknown_15fc;       // 0x15fc, one per spaceship part (Rules::spaceship_part_count)
 	gaddr<int32_t> unknown_1600;       // 0x1600, by landmass
 	gaddr<int32_t> unknown_1604;       // 0x1604, by landmass
 	gaddr<int32_t> unknown_1608;       // 0x1608, by landmass, -1 from the record's read
@@ -434,6 +435,17 @@ struct Player : View<Player, PlayerLayout> {
 	static constexpr uint32_t base_slot_count = 0xa4 / 4;
 
 	bool is_at_war_with(uint32_t other) const { return at_war()[other] != 0; }
+
+	// Its units' standing orders (#63), the government and the research the
+	// AI would pick, and its mood toward another player.
+	uint32_t run_units_standing_orders(rc::Cpu& c, uint32_t a) const { return call_virtual(c, run_unit_orders, {a}); }
+	int32_t preferred_government(rc::Cpu& c) const { return static_cast<int32_t>(call_virtual(c, best_government)); }
+	int32_t research_choice(rc::Cpu& c, uint32_t a) const {
+		return static_cast<int32_t>(call_virtual(c, choose_research, {a}));
+	}
+	int32_t mood(rc::Cpu& c, uint32_t other, uint32_t a) const {
+		return static_cast<int32_t>(call_virtual(c, mood_toward, {other, a}));
+	}
 };
 
 // The 32 players, constructed in place by a static initialiser.

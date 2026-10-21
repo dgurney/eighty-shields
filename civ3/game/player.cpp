@@ -12,7 +12,6 @@
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
-CIV3_HAND_WRITTEN(dataio_set_block);
 CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_record_size);
@@ -35,8 +34,6 @@ using civ3::Player;
 using civ3::TripleList;
 using rc::Cpu;
 
-// MMIO_TOUPPER, which the FOURCCs are made with.
-constexpr uint32_t mmio_toupper = 0x10;
 constexpr uint32_t list_count = 32;
 // The save formats that change the record: before major 0x11 there is no
 // minor and the record is the oldest; the block ends at 0x1530 before major
@@ -206,9 +203,9 @@ CIV3_THISCALL(player_base_construct, 0) {
 	culture.unknown_24() = 0;
 	culture.unknown_28() = -1;
 	culture.io().fourcc() =
-		civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_cult, mmio_toupper});
-	civ3::method_at(c, depth, civ3_dataio_set_block, culture.addr,
-	                {culture.unknown_1c().addr, culture.unknown_28().addr, 4});
+		civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA,
+		                {civ3::globals::str_cult, DataIO::mmio_toupper});
+	culture.io().set_block(c, depth, culture.unknown_1c().addr, culture.unknown_28().addr, 4);
 	constexpr uint32_t kind_vtables[2] = {civ3::globals::espionage_vtable_1, civ3::globals::espionage_vtable_2};
 	for (uint32_t k = 0; k < 2; ++k) {
 		const civ3::Espionage e = p.espionage()[k];
@@ -235,7 +232,8 @@ CIV3_THISCALL(player_base_construct, 0) {
 	registration.state(9);
 	p.io().vtable() = civ3::globals::player_base_vtable;
 	p.io().fourcc() =
-		civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_lead, mmio_toupper});
+		civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA,
+		                {civ3::globals::str_lead, DataIO::mmio_toupper});
 	ring.start() = 0;
 	ring.count() = 0;
 	ring.changed() = 1;
@@ -288,7 +286,7 @@ CIV3_THISCALL(player_record_size, 0) {
 	constexpr uint32_t depth = 8;
 	const Player p(c, c.ecx);
 	const Holding edi(c, &Cpu::edi, p.addr);
-	civ3::method_at(c, depth, civ3_dataio_set_block, p.addr, {p.id().addr, p.unknown_15b4().addr, 4});
+	p.io().set_block(c, depth, p.id().addr, p.unknown_15b4().addr, 4);
 	uint32_t total = civ3::method_at(c, depth, civ3_dataio_record_size, p.addr);
 	total = lists_size(p.lists(), total);
 	if (p.arrays_allocated()) {
@@ -337,7 +335,7 @@ CIV3_THISCALL(player_write, 1) {
 	const uint32_t bytes = A(0);
 	const Holding edi(c, &Cpu::edi, p.addr);
 	p.record_version() = Player::current_record_version;
-	civ3::method_at(c, depth, civ3_dataio_set_block, p.addr, {p.id().addr, p.unknown_15b4().addr, 4});
+	p.io().set_block(c, depth, p.id().addr, p.unknown_15b4().addr, 4);
 	uint32_t offset;
 	{
 		const Holding ebp(c, &Cpu::ebp, bytes);
@@ -443,19 +441,17 @@ CIV3_THISCALL(player_read, 1) {
 	if (civ3::save_minor(c) == 0) {
 		{
 			const Held h = held();
-			civ3::method_at(c, depth, civ3_dataio_set_block, p.addr, {p.id().addr, at(p, old_last), old_size});
+			p.io().set_block(c, depth, p.id().addr, at(p, old_last), old_size);
 			if (!civ3::method_at(c, depth, civ3_dataio_read, p.addr, {bytes})) return 0;
 			offset = civ3::method_at(c, depth, civ3_dataio_record_size, p.addr);
 		}
 		ebp = offset;
 		// The two runs, which the original copies by the block's size.
-		struct Run {
-			uint32_t first, last, last_size;
-		};
-		for (const Run& run : {Run{old_second, old_second, old_size}, Run{old_third, old_third_last, 4}}) {
+		for (const DataIO::Block& run : {DataIO::Block{old_second, old_second, old_size},
+		                                 DataIO::Block{old_third, old_third_last, 4}}) {
 			edi = at(p, run.first);
 			const Held h = held();
-			civ3::method_at(c, depth, civ3_dataio_set_block, p.addr, {at(p, run.first), at(p, run.last), run.last_size});
+			p.io().set_block(c, depth, p.addr, run);
 			const uint32_t n = civ3::method_at(c, depth, civ3_dataio_size, p.addr);
 			civ3::copy_forward(c, at(p, run.first), bytes + offset, n);
 			c.esi = esi = bytes + offset + n;
@@ -468,7 +464,7 @@ CIV3_THISCALL(player_read, 1) {
 		                                                                          : p.unknown_15b4().addr;
 		const uint32_t last_size = civ3::save_major(c) < first_major_with_full_block ? 0x80u : 4u;
 		const Held h = held();
-		civ3::method_at(c, depth, civ3_dataio_set_block, p.addr, {p.id().addr, last, last_size});
+		p.io().set_block(c, depth, p.id().addr, last, last_size);
 		offset = civ3::method_at(c, depth, civ3_dataio_read, p.addr, {bytes});
 		if (!offset) return 0;
 		ebp = offset;

@@ -11,16 +11,19 @@
 namespace civ3 {
 
 // A date of the game's calendar, a record of its own (DATE). Its fields are
-// not declared yet.
+// not declared yet but for the year.
 struct DateLayout {
 	embed<DataIO> io;                  // 0x00, "DATE": its record is 0x1c to 0x6f
-	uint8_t pad0[0x70 - 0x1c];
+	uint8_t pad0[0x68 - 0x1c];
+	int32_t year;                      // 0x68, -4000 for 4000 BC: the set-up's (0x005ee9b6), which a city's CTPG takes
+	uint8_t pad1[0x70 - 0x6c];
 };
+static_assert(offsetof(DateLayout, year) == 0x68);
 static_assert(sizeof(DateLayout) == 0x70);
 
 struct Date : View<Date, DateLayout> {
 	using View::View;
-	CIV3_FIELD(io)
+	CIV3_FIELD(io) CIV3_FIELD(year)
 };
 
 // Most likely 0x518 bytes: nothing reads or writes it past 0x514. The GAME

@@ -39,7 +39,7 @@ A city is three classes deep, laid out flat:
 | the read's exception handler | 0x0067840e | 0x0065a07e |
 | the new-city set-up (id, x, y, owner, ?, name, ...; thiscall, `ret 0x1c`) | 0x004b5280 | 0x004ae2a0 |
 | a player's create-city (`new 0x544`, the city's constructor inlined, the set-up, the list) | 0x00572730 | 0x005663c0 |
-| the sprite's set-up from `sprite_id` (thiscall `(id, 1, 5)`, `ret 0xc`) | 0x004c8090 | 0x004c0ac0 |
+| the animation's set-up from `animation_id` (thiscall `(id, 1, 5)`, `ret 0xc`) | 0x004c8090 | 0x004c0ac0 |
 
 Every city is constructed through the base's constructor: the three
 `new 0x544` sites (`serialize_game_data`, create-city and the city's
@@ -71,13 +71,16 @@ with the scenario's building count (`scenario+0x878`, Steam 0x009e6580, GOG
   − 0x19 in GOG, 0 in all the benchmark's cities;
 - CTPG, by 0x004b3380 / 0x004ac400, which sets its fields from a DATE it
   makes on its stack;
-- the sprite, by 0x00402720 / 0x00402270, which calls the C runtime's
-  `rand()` once.
+- the animation (`docs/re/units.md`, "The animation"), by 0x00402720 /
+  0x00402270, which calls the C runtime's `rand()` once.
 
 Then the base's vptrs, the FOURCC "CITY", `unknown_1d4 = 0`,
 `extra_shields = 0`, `record_version = 4`, `timer_count = count`, the vector
 resized to `count` zeros (0x00583600 / 0x00576770, `std::vector<int>`'s,
-`(n, &value)`, `ret 8`, with a local of 0), and `extra_shields = 0` again.
+`(n, &value)`, `ret 8`, with a local of 0), its first `timer_count` entries
+set to 0 again by a loop (0x004b377a), and `extra_shields = 0` again. The
+exception state goes from 0 to 0xf as the parts are made (1 before the
+buildings' DataIO, 0x004b3552 / 0x004ac5d2).
 The other fields are left as they are: `new` does not clear, and the new-city
 set-up or a read writes them. Every other byte of a loaded city that the
 record does not hold is stale heap.
@@ -126,9 +129,9 @@ constructor's are above. Values are the benchmark's (Steam and GOG alike).
 | Field | Offset | Type | What |
 |---|---|---|---|
 | `io` | 0x000 | DataIO | "CITY"; `last_error` is stale (0x1000 in city 0) |
-| `list_vtable` | 0x01c | ptr | the list-item base's: 0x00686170, then 0x006860bc, then 0x0068ad58 |
+| `item_vtable` | 0x01c | ptr | the list-item base's: 0x00686170, then 0x006860bc, then 0x0068ad58 |
 | `id` | 0x020 | int32 | its slot in the city list; the set-up's first argument |
-| `x`, `y` | 0x024, 0x026 | int16 | `movsx` where the sprite is set up (0x004c80df); the tile index is `x / 2 + y * (width / 2)` (0x004b3bae); x + y is even in all 280 |
+| `x`, `y` | 0x024, 0x026 | int16 | `movsx` where the animation is set up (0x004c80df); the tile index is `x / 2 + y * (width / 2)` (0x004b3bae); x + y is even in all 280 |
 | `owner` | 0x028 | uint8 | a player, zero-extended to index the players at 0x00a75698 (0x20e4 bytes apart); all below 32 |
 | `unknown_29` | 0x029 | uint8[3] | saved; nothing of the city's writes it |
 | `upkeep` | 0x02c | int32 | the improvements' maintenance: adding one adds 0x004b3dd0's result (0x004b41a5); 0 in a new city |
@@ -145,7 +148,7 @@ constructor's are above. Values are the benchmark's (Steam and GOG alike).
 | `variants`, `variants_too` | 0x074, 0x08c | int32[6], int32[4] | a new city gets distinct `rand() % 8` in each, the second a copy of the first four (0x004b5c26 on) **[guess: art]** |
 | `resources` | 0x09c | uint32 | a bit per GOOD record: has_resource (0x004b4e10 / 0x004ade30) tests it; 0 in a new city |
 | `unknown_a0`, `unknown_a1` | 0x0a0, 0x0a1 | uint8, uint8[3] | 0xa0 is 0 in a new city |
-| `sprite_id` | 0x0a4 | int32 | the last of the first record; after reading it, the read sets the sprite up from it if it is not 0 **[likely: its animation]**; 2 in 46 cities, else 0 |
+| `animation_id` | 0x0a4 | int32 | the last of the first record; after reading it, the read sets the animation up from it if it is not 0: the set-up removes the animation from the map's animations (0x004070a0) if the city has one there and adds it with this id (0x00406f40); 2 in 46 cities, else 0 |
 | `buildings` | 0x0a8 | CityBuildings | "BINF": `entries` at 0xc4, `{year, civ, culture}`[count] (the year a DATE's, -4000 for 4000 BC; the civ that built it, -1 for none), and `count` at 0xc8 (83). Adding an improvement fills its entry (0x004b412a) |
 | `unknown_cc`, `unknown_d8` | 0x0cc, 0x0d8 | uint8[12], int32 | the second record; 0xd8 is 0 in a new city |
 | `citizens` | 0x0dc | IdList | of Citizen, by their `index`: as many as `population.size` in all 280 |
@@ -170,10 +173,10 @@ constructor's are above. Values are the benchmark's (Steam and GOG alike).
 | `timers` | 0x37c | `std::vector<int32_t>` | `_First`, `_Last`, `_End` at 0x37c to 0x387: per improvement, the turns toward the unit that improvements of BLDG flag 0x40000000 make (0x004c5dc4, the record's 0x10c and 0x108) |
 | `ctpg` | 0x388 | CityCtpg | "CTPG": `unknown_1c` 1, `unknown_20` 0, `year` (a fresh DATE's year, 1 if 0: -4000), `unknown_28` (a byte) and `unknown_2c` 0 |
 | `extra_shields` | 0x3b8 | int32 | added to `shields` toward an improvement **[guess]**; 0 in all 280 |
-| `sprite` | 0x3bc | 0x188 bytes | the map's sprite of the city, an object of its own (vtable 0x006824b4 / 0x00665444): units have one at 0x27c of `new 0x404`. The set-up from `sprite_id` registers it with the animations at 0x00757de8 / 0x0073da40 and puts x and y at its 0x10 and 0x14 |
+| `animation` | 0x3bc | Animation | its animation on the map, of the units' class (`docs/re/units.md`, "The animation"). The set-up from `animation_id` registers it with the map's animations at 0x00757de8 / 0x0073da40 and puts x and y at its 0x10 and 0x14 |
 
-The size is `new 0x544`: the sprite ends there, and its constructor writes up
-to its 0x186.
+The size is `new 0x544`: the animation ends there, and its constructor writes
+up to its 0x186.
 
 A **citizen** (`Citizen`) is a `new 0x14c` object: DataIO "CTZN" (vtable
 0x0068618c / 0x00669074, the DataIO's write and read, `record_size`), the
@@ -192,7 +195,7 @@ vtables. In order:
 
 | # | What | Bytes | Fields |
 |---|---|---|---|
-| 1 | `set_block(0x20, 0xa4, 4)` | 0x88 | `id` to `sprite_id` |
+| 1 | `set_block(0x20, 0xa4, 4)` | 0x88 | `id` to `animation_id` |
 | 2 | `set_block(0xcc, 0xd8, 4)` | 0x10 | `unknown_cc`, `unknown_d8` |
 | 3 | `set_block(0xf4, 0xf4, 0x24)` | 0x24 | `unknown_f4` |
 | 4 | `set_block(0x13c, 0x1dc, 4)` | 0xa4 | `unknown_13c` to `unknown_1dc` |
@@ -224,7 +227,7 @@ taken with whatever `timer_count` holds.
 
 The **read**, version by version:
 
-- `record_version = 0`; block 1; the sprite set up from `sprite_id`
+- `record_version = 0`; block 1; the animation set up from `animation_id`
   (0x004c8090, which draws a random number for it); blocks 2 to 5; the
   population.
 - The citizens: the list is emptied, its citizens handed to the deferred
@@ -269,8 +272,8 @@ sites. Their arguments are by their `ret`.
 | 0x28 to 0x44 | 0x00436b70 to 0x004382a0 | 0x00435090 to 0x00436830 | 4, 0, 0, 0, 4, 0x10, 8, 4 | `method_28` to `method_44` | AI methods; 0x30 and 0x34 look at the tiles around |
 | 0x48 | 0x00438410 | 0x004369a0 | | `supported_units` | the units of the list at 0x00a75680 whose owner is the city's and whose home (unit 0x1c8) is this city **[likely]** |
 | 0x4c to 0x5c | 0x00438480 to 0x00438d60 | 0x00436a10 to 0x004371d0 | 0, 0, 0, 4, 0 | `method_4c` to `method_5c` | 0x50 compares costs and calls set_production (0x004b6a70) |
-| 0x60 | 0x00578170 | 0x0056bd40 | | `is_metropolis` | `size` above the scenario's second limit (0x009e9ae8), or above the first (0x009e9ae4) for 1, else 0; 2 or more **[likely]** |
-| 0x64 | 0x005781b0 | 0x0056bd80 | | `is_city_or_larger` | the same, 1 or more **[likely]** |
+| 0x60 | 0x00578170 | 0x0056bd40 | | `is_metropolis` | the city's level, 2 for `size` above `Rules::city_level_max_size[1]` (scenario+0x3cdc+0x104, 0x009e9ae8), 1 above `[0]` (+0x100, 0x009e9ae4), else 0; 2 or more **[likely]** |
+| 0x64 | 0x005781b0 | 0x0056bd80 | | `is_city_or_larger` | the same level, 1 or more **[likely]** |
 | 0x68 | 0x0042df10 | 0x0042c3a0 | 0xc | `method_68` | |
 | 0x6c | 0x0042dd80 | 0x0042c210 | 8 | `method_6c` | |
 
@@ -307,13 +310,13 @@ as the original does.
 The `overrides` suite's tests make cities whose parts and citizens have
 callbacks for their record methods (`tools/recomp/tests/cities.py`), and the
 records the read reads, for every version and format, the citizens in each
-order the list's insertion handles, and a failure at each record; the sprite
-set-up and the deferred deletion are stubbed.
+order the list's insertion handles, and a failure at each record. The
+animation's constructor and set-up and the deferred deletion are stubbed.
 
 ## Open questions
 
 - What the fields marked unknown or **[guess]** are, `improvements_too`
   against `improvements`, and what CTPG is.
 - The names of the AI's slots, from their virtual call sites.
-- The sprite (also the units'): its fields and its class.
+- The animation (also the units'): its fields and its class.
 - The citizens' fields.

@@ -20,8 +20,6 @@ namespace {
 
 using civ3::DataIO;
 
-// MMIO_TOUPPER, which the constructor's FOURCC is made with.
-constexpr uint32_t mmio_toupper = 0x10;
 // MessageBoxA's arguments: no owner window, and MB_OK.
 constexpr uint32_t no_window = 0, mb_ok = 0;
 
@@ -36,7 +34,8 @@ CIV3_THISCALL(dataio_construct, 0) {
 	io.block_end().set(0);
 	io.size() = 0;
 	io.reserved() = 0;
-	io.fourcc() = civ3::import_at(c, 4, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_xxxx, mmio_toupper});
+	io.fourcc() =
+		civ3::import_at(c, 4, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_xxxx, DataIO::mmio_toupper});
 	return io.addr;
 }
 

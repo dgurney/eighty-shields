@@ -922,13 +922,15 @@ evidence for each field. They declare the map's fields that its coordinate helpe
 (`civ3/game/map.cpp`), the saved game's and the scenario's file headers, the serialisation
 base class that every saved object derives from, the game and scenario objects as far as
 their loaders read them, and the objects that game logic works on: tiles (`map.h`),
-units (`unit.h`), cities and their citizens (`city.h`), the players (`player.h`), the
+units (`unit.h`), cities and their citizens (`city.h`), the animation that units and cities
+hold (`engine/animation.h`), the players (`player.h`), the
 game's lists of objects by id (`id_list.h`) and every section's record of the scenario
 (`biq/`). The classes among them declare their vtables' slots as enums. Their
 constructors and saved records' read, write and size, and the scenario records' readers
 and resizes, are hand-written, and their docs say what is not. Each global object has an
 accessor (`the_map(c)`, `the_game(c)`, `the_scenario(c)`, `the_players(c)`,
-`the_unit_list(c)`, `the_city_list(c)`) from its `[globals]` name. A layout that declares a structure only up to its last known field
+`the_unit_list(c)`, `the_city_list(c)`) from its `[globals]` name, and a list's objects
+are found by id the game's way (`find_unit(list, id)`, `find_city(list, id)`). A layout that declares a structure only up to its last known field
 says `static constexpr bool partial = true;` and asserts its size as at most the
 structure's: an array of it does not compile, as its size is not the structure's stride,
 and another layout embeds it only as its last field. Once the shape has settled, the same

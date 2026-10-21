@@ -321,7 +321,7 @@ void views() {
 
 // The game's views, on guest memory of their own.
 void game_views() {
-	std::vector<uint8_t> big(0x40000);
+	std::vector<uint8_t> big(0x48000);
 	uint8_t* m = big.data();
 	constexpr uint32_t kScenario = 0x100, kBuildings = 0x30000, kSave = 0x38001;
 	Scenario s(m, kScenario);
@@ -393,24 +393,29 @@ void game_views() {
 
 	// A player: the fields the path search reads, the arrays of structures
 	// and of lists, the records after the block, and the vtable's slots.
-	Player p(m, 0x3a000);
+	constexpr uint32_t kPlayers = 0x40001;
+	const Array<Player, Player::count> players(m, kPlayers);
+	const Player p = players[0];
 	p.id() = 7;
 	p.at_war()[4] = 1;
-	CHECK_EQ(rc::rd32(m, 0x3a000 + 0x1c), 7u);
-	CHECK_EQ(rc::rd8(m, 0x3a000 + 0xd34), 1u);
+	CHECK_EQ(rc::rd32(m, kPlayers + 0x1c), 7u);
+	CHECK_EQ(rc::rd8(m, kPlayers + 0xd34), 1u);
 	CHECK(p.is_at_war_with(4) && !p.is_at_war_with(5));
 	p.relations()[1][18] = -2;
-	CHECK_EQ(rc::rd32(m, 0x3a000 + 0x1b0 + 0x4c + 0x48), 0xfffffffeu);
+	CHECK_EQ(rc::rd32(m, kPlayers + 0x1b0 + 0x4c + 0x48), 0xfffffffeu);
 	p.lists()[31].count() = 3;
-	CHECK_EQ(rc::rd32(m, 0x3a000 + 0x161c + 0x1f0 + 4), 3u);
-	CHECK_EQ(p.lists_1ed0()[0].head().addr, 0x3a000u + 0x1ed8);
-	CHECK_EQ(p.espionage()[1].kind().addr, 0x3a000u + 0x1884 + 0x28);
-	CHECK_EQ(p.culture().io().fourcc().addr, 0x3a000u + 0x181c + 8);
-	CHECK_EQ(p.ring().items()[255].addr, 0x3a000u + 0x18d0 + 0x3fc);
-	CHECK_EQ(p.hash().mask().addr, 0x3a000u + 0x20e0);
+	CHECK_EQ(rc::rd32(m, kPlayers + 0x161c + 0x1f0 + 4), 3u);
+	CHECK_EQ(p.lists_1ed0()[0].head().addr, kPlayers + 0x1ed8);
+	CHECK_EQ(p.espionage()[1].kind().addr, kPlayers + 0x1884 + 0x28);
+	CHECK_EQ(p.culture().io().fourcc().addr, kPlayers + 0x181c + 8);
+	CHECK_EQ(p.ring().items()[255].addr, kPlayers + 0x18d0 + 0x3fc);
+	CHECK_EQ(p.hash().mask().addr, kPlayers + 0x20e0);
 	p.password() = "abc";
 	CHECK(p.password().get() == "abc");
-	CHECK_EQ(p.unknown_ad().bytes()[0x20].addr, 0x3a000u + 0xcd);
+	CHECK_EQ(p.unknown_ad().bytes()[0x20].addr, kPlayers + 0xcd);
+	players[1].id() = 1;
+	CHECK_EQ(players[1].addr, kPlayers + 0x20e4);
+	CHECK_EQ(rc::rd32(m, kPlayers + 0x20e4 + 0x1c), 1u);
 	CHECK_EQ(Player::run_unit_orders, 0x60u);
 	CHECK_EQ(Player::compare_races, 0xa8u);
 	CHECK_EQ(Player::slot_count, 43u);
@@ -444,7 +449,7 @@ void game_views() {
 	IdList units(m, kUnits);
 	units.slots().set(kEntries);
 	units.last() = 4;
-	rc::wr32(m, kEntries + 3 * 8 + 4, kUnit + Unit::item_offset);
+	rc::wr32(m, kEntries + 3 * 8 + 4, kUnit + IdList::item_base);
 	CHECK(find_unit(units, 3) == u);
 	CHECK(!find_unit(units, 2));
 	CHECK(!find_unit(units, 5));
@@ -476,7 +481,7 @@ void game_views() {
 	CHECK_EQ(city.buildings().io().fourcc().addr, kCity + 0xa8 + 8);
 	CHECK_EQ(city.ctpg().year().addr, kCity + 0x388 + 0x24);
 	CHECK_EQ(city.founded().io().addr, kCity + 0x2fc);
-	CHECK_EQ(city.sprite().addr, kCity + 0x3bc);
+	CHECK_EQ(city.animation().vtable().addr, kCity + 0x3bc);
 	city.citizens().slots().set(kSlots);
 	city.citizens().last() = 1;
 	city.citizens().slots()[1].item() = kCity + IdList::item_base;
@@ -485,6 +490,15 @@ void game_views() {
 	CHECK_EQ(city.citizens().object(2), 0u);
 	CHECK_EQ(city.citizens().object(-1), 0u);
 	CHECK_EQ(rc::rd32(m, kSlots + 8 + 4), kCity + 0x1c);
+	IdList cities(m, 0x3e800);
+	cities.slots().set(kSlots);
+	cities.last() = 1;
+	CHECK(find_city(cities, 1) == city);
+	CHECK(!find_city(cities, 0));
+	CHECK(!find_city(cities, 2));
+	CHECK(!find_city(cities, -1));
+	cities.slots().set(0);
+	CHECK(!find_city(cities, 1));
 	Citizen citizen(m, 0x3e000);
 	citizen.index() = 4;
 	CHECK_EQ(rc::rd32(m, 0x3e000 + 0x138), 4u);
@@ -664,6 +678,8 @@ void game_views() {
 	CHECK_EQ(the_game(c).addr, globals::game);
 	CHECK_EQ(save_major(c).addr, globals::save_major);
 	CHECK_EQ(the_unit_list(c).addr, globals::unit_list);
+	CHECK_EQ(the_players(c)[0].addr, globals::players);
+	CHECK_EQ(player(c, 31).addr, globals::players + 31 * 0x20e4);
 }
 
 } // namespace

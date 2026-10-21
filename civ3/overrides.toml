@@ -209,11 +209,10 @@ scenario_old_format = { steam = 0x009e68a8, gog = 0x009c40a8, size = 4 }
 # the vtables of the class, its base, the culture, the two kinds of
 # espionage, the ring and the hash table, which the code only stores (no
 # size: they would overlap the strings' places in the tester); the FOURCCs'
-# strings; and the
-# scenario's fields that size the record's arrays, by the tester's names:
-# the counts of base unit types (0x874), BLDG, GOOD and PRTO records, the
-# BIQ's version (0x8d8 and 0x8dc) and a count of the RULE section's
-# (0x3da0, 10 in Conquests) [guess: spaceship parts].
+# strings; and the scenario's fields that size the record's arrays, by the
+# tester's names: the counts of base unit types (0x874), BLDG, GOOD and PRTO
+# records, the BIQ's version (0x8d8 and 0x8dc) and the RULE section's
+# spaceship_part_count (0x3da0, 10 in Conquests).
 players = { steam = 0x00a75698, gog = 0x00a52e98 }
 player_vtable = { steam = 0x00689c24, gog = 0x0066cb38 }
 player_base_vtable = { steam = 0x00689d1c, gog = 0x0066cc30 }
@@ -233,7 +232,8 @@ scenario_biq_minor = { steam = 0x009e65e4, gog = 0x009c3de4 }
 scenario_spaceship_part_count = { steam = 0x009e9aa8, gog = 0x009c72a8 }
 # The units' (civ3/game/unit.cpp, docs/re/units.md): the vtables of the
 # unit and of its base, each with its list item's at 0x1c, the list item's
-# own, which the base's constructor stores first, and the escorters'; the
+# own, which the units', cities' and citizens' constructors store first, and
+# the escorters'; the
 # FOURCCs' strings; and the unit list, which the read looks escorters up in.
 unit_vtable = { steam = 0x0068add0, gog = 0x0066dcf0, size = 0x70 }
 unit_item_vtable = { steam = 0x0068adcc, gog = 0x0066dce8, size = 4 }
@@ -245,23 +245,24 @@ str_idls = { steam = 0x0074be40, gog = 0x0072edf8, size = 5 }
 str_unit = { steam = 0x0074be48, gog = 0x0072ee00, size = 5 }
 unit_list = { steam = 0x00a75680, gog = 0x00a52e80, size = 0x18 }
 # The cities' (civ3/game/city.cpp, docs/re/cities.md): the vtables of the
-# city and of its base and their list-item bases, of the list-item base
-# itself, of the city's parts and of a citizen; the FOURCCs' strings; the
-# capacity a citizens' list starts with; the scenario's building count, a
-# field of the scenario named for the tester, which the parts are sized by;
-# and the game's list of cities.
+# city and of its base, each with its list item's at 0x1c, of a city's
+# citizens' list, of the city's parts and of a citizen and its list item;
+# the FOURCCs' strings; the capacity a citizens' list starts with; the
+# scenario's building count, a field of the scenario named for the tester,
+# which the parts are sized by; and the game's list of cities. The list
+# item's own vtable is the units' list_item_vtable.
 city_vtable = { steam = 0x0068ad5c, gog = 0x0066dc78, size = 0x70 }
-city_list_vtable = { steam = 0x0068ad58, gog = 0x0066dc70, size = 4 }
+city_item_vtable = { steam = 0x0068ad58, gog = 0x0066dc70, size = 4 }
 city_base_vtable = { steam = 0x006860c0, gog = 0x00668fa8, size = 0x70 }
-city_base_list_vtable = { steam = 0x006860bc, gog = 0x00668fa0, size = 4 }
-id_list_vtable = { steam = 0x00686158, gog = 0x00669040, size = 4 }
+city_base_item_vtable = { steam = 0x006860bc, gog = 0x00668fa0, size = 4 }
+citizens_list_vtable = { steam = 0x00686158, gog = 0x00669040, size = 4 }
 city_buildings_vtable = { steam = 0x0068615c, gog = 0x00669044, size = 0x14 }
 city_population_vtable = { steam = 0x00686144, gog = 0x0066902c, size = 0x14 }
 bitmap_vtable = { steam = 0x00686130, gog = 0x00669018, size = 0x14 }
 date_vtable = { steam = 0x00686090, gog = 0x00668f74, size = 0x18 }
 city_ctpg_vtable = { steam = 0x006860a8, gog = 0x00668f8c, size = 0x14 }
 citizen_vtable = { steam = 0x0068618c, gog = 0x00669074, size = 0x14 }
-citizen_list_vtable = { steam = 0x00686188, gog = 0x00669070, size = 4 }
+citizen_item_vtable = { steam = 0x00686188, gog = 0x00669070, size = 4 }
 str_city = { steam = 0x006a3138, gog = 0x00686140, size = 5 }
 str_binf = { steam = 0x006a3150, gog = 0x00686158, size = 5 }
 str_popd = { steam = 0x006a3148, gog = 0x00686150, size = 5 }
@@ -2451,7 +2452,7 @@ recompiled = true
 
 # The players (civ3/game/player.cpp, docs/re/players.md), the same code in
 # both releases but for scheduling and registers. The tester's player is a
-# player with lists, arrays and records of its own (player.py); its write
+# player with lists, arrays and records of its own (players.py); its write
 # writes to a player-buffer, and its read reads player-records, which set
 # the save's format, the scenario's counts and its version too. The
 # constructors' arrays of lists are zeroed by the tester's stub of the C++
@@ -2579,8 +2580,8 @@ level = "readable"
 
 # What the units' functions call, which the tester stubs: the escorters'
 # reset to ten free slots, a unit's escortee's change, an escorter's
-# addition, the animation's constructor, and the constructor's exception
-# handler.
+# addition, the animation's constructor, and the base constructor's
+# exception handler.
 [unit_escorters_reset]
 steam = 0x005c0c70
 gog = 0x005b2370
@@ -2594,6 +2595,19 @@ recompiled = true
 [unit_add_escorter]
 steam = 0x005c15f0
 gog = 0x005b2cd0
+recompiled = true
+
+# The animation that units (at 0x27c) and cities (at 0x3bc) hold
+# (civ3/include/civ3/engine/animation.h), whose constructor draws a random
+# number.
+[animation_construct]
+steam = 0x00402720
+gog = 0x00402270
+recompiled = true
+
+[unit_base_construct_unwind]
+steam = 0x00680192
+gog = 0x00661e22
 recompiled = true
 
 # The cities (civ3/game/city.cpp, docs/re/cities.md). The record functions
@@ -2638,10 +2652,11 @@ globals = { citizen_vtable = "vtable:citizen_read@0xc" }
 level = "readable"
 
 # What the cities' functions call: the parts' set-ups, the dates', the
-# sprite's constructor and its set-up after a read, which the tester stubs,
-# std::vector<int>'s methods, the id lists', the deferred deletion of an
-# object that a list held, which the tester stubs, and the exception
-# handlers of the constructor and the read.
+# animation's set-up after a read, which the tester stubs, the id lists',
+# the deferred deletion of an object that a list held, which the tester
+# stubs, and the exception handlers of the constructor and the read. The
+# animation's constructor is with the units', and std::vector<int>'s
+# methods with the unit types' (rules, group 1).
 [city_buildings_resize]
 steam = 0x004c4310
 gog = 0x004bcca0
@@ -2672,21 +2687,39 @@ steam = 0x004b3380
 gog = 0x004ac400
 recompiled = true
 
-# The animation that units (at 0x27c) and cities (at 0x3bc) hold, whose
-# constructor draws a random number; the tester stubs it.
-[animation_construct]
-steam = 0x00402720
-gog = 0x00402270
-recompiled = true
-
-[unit_base_construct_unwind]
-steam = 0x00680192
-gog = 0x00661e22
-recompiled = true
-
-[city_sprite_setup]
+[city_animation_setup]
 steam = 0x004c8090
 gog = 0x004c0ac0
+recompiled = true
+
+[id_list_reset]
+steam = 0x004d0e40
+gog = 0x0056bc60
+recompiled = true
+
+[id_list_clear]
+steam = 0x005b09a0
+gog = 0x004c9220
+recompiled = true
+
+[id_list_grow]
+steam = 0x004c9a90
+gog = 0x004c22c0
+recompiled = true
+
+[deferred_delete]
+steam = 0x005bec70
+gog = 0x005b0380
+recompiled = true
+
+[city_base_construct_unwind]
+steam = 0x00677d99
+gog = 0x00659a09
+recompiled = true
+
+[city_read_unwind]
+steam = 0x0067840e
+gog = 0x0065a07e
 recompiled = true
 
 # The scenario's unit types, terrains and resources (civ3/game/biq/,
@@ -2876,36 +2909,6 @@ recompiled = true
 [int_vector_size]
 steam = 0x004c9410
 gog = 0x004f0cb0
-recompiled = true
-
-[id_list_reset]
-steam = 0x004d0e40
-gog = 0x0056bc60
-recompiled = true
-
-[id_list_clear]
-steam = 0x005b09a0
-gog = 0x004c9220
-recompiled = true
-
-[id_list_grow]
-steam = 0x004c9a90
-gog = 0x004c22c0
-recompiled = true
-
-[deferred_delete]
-steam = 0x005bec70
-gog = 0x005b0380
-recompiled = true
-
-[city_base_construct_unwind]
-steam = 0x00677d99
-gog = 0x00659a09
-recompiled = true
-
-[city_read_unwind]
-steam = 0x0067840e
-gog = 0x0065a07e
 recompiled = true
 
 # The scenario's rules of group 2 (civ3/game/biq/, docs/re/bic.md, "BLDG,

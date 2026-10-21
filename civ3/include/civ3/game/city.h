@@ -1,10 +1,11 @@
 // The cities (docs/re/cities.md): the city object, its parts that are records
 // of their own, its citizens and the list of the game's cities. Not to be
-// confused with biq::City (civ3/game/scenario.h), a scenario's CITY section
-// record, from which a scenario's cities are made. The constructor and the
+// confused with biq::City (civ3/include/civ3/game/biq/map_objects.h), a
+// scenario's CITY section record, from which a scenario's cities are made. The constructor and the
 // CITY record's functions are in civ3/game/city.cpp.
 #pragma once
 
+#include "civ3/engine/animation.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
@@ -105,7 +106,7 @@ struct CityCtpg : View<CityCtpg, CityCtpgLayout> {
 // beyond what the CITY read's constructor sets.
 struct CitizenLayout {
 	embed<DataIO> io;                  // 0x000, "CTZN"
-	uint32_t list_vtable;              // 0x01c, the list-item base's
+	uint32_t item_vtable;              // 0x01c, the list-item base's
 	uint8_t unknown_20[3];             // 0x020, 0 when made
 	uint8_t pad0[0x128 - 0x23];
 	int32_t unknown_128;               // 0x128, 1 when made
@@ -118,7 +119,7 @@ struct CitizenLayout {
 	int32_t unknown_144;               // 0x144, -1 when made
 	int32_t unknown_148;               // 0x148, -1 when made
 };
-static_assert(offsetof(CitizenLayout, list_vtable) == 0x01c);
+static_assert(offsetof(CitizenLayout, item_vtable) == IdList::item_base);
 static_assert(offsetof(CitizenLayout, unknown_20) == 0x020);
 static_assert(offsetof(CitizenLayout, unknown_128) == 0x128);
 static_assert(offsetof(CitizenLayout, unknown_12c) == 0x12c);
@@ -133,7 +134,7 @@ static_assert(sizeof(CitizenLayout) == 0x14c);
 
 struct Citizen : View<Citizen, CitizenLayout> {
 	using View::View;
-	CIV3_FIELD(io) CIV3_FIELD(list_vtable) CIV3_FIELD(unknown_20) CIV3_FIELD(unknown_128) CIV3_FIELD(unknown_12c)
+	CIV3_FIELD(io) CIV3_FIELD(item_vtable) CIV3_FIELD(unknown_20) CIV3_FIELD(unknown_128) CIV3_FIELD(unknown_12c)
 	CIV3_FIELD(unknown_130) CIV3_FIELD(unknown_134) CIV3_FIELD(index) CIV3_FIELD(unknown_13c)
 	CIV3_FIELD(unknown_140) CIV3_FIELD(unknown_144) CIV3_FIELD(unknown_148)
 };
@@ -156,10 +157,11 @@ struct CityOrder : View<CityOrder, CityOrderLayout> {
 // constructor writes the parts' vtables and FOURCCs and few fields, the
 // new-city setup (Steam 0x004b5280) the others; the CITY record saves 0x20 to
 // 0x273 but for the parts in it, which are records of their own, and then
-// the parts and 0x36c to 0x3bb.
+// the parts, 0x36c to 0x377, the timers and extra_shields (not the timers'
+// vector itself, 0x378 to 0x387).
 struct CityLayout {
 	embed<DataIO> io;                  // 0x000, "CITY": several records
-	uint32_t list_vtable;              // 0x01c, the list-item base's, whose address the city list holds
+	uint32_t item_vtable;              // 0x01c, the list-item base's, whose address the city list holds
 	int32_t id;                        // 0x020, its slot in the city list
 	int16_t x;                         // 0x024
 	int16_t y;                         // 0x026
@@ -187,7 +189,7 @@ struct CityLayout {
 	uint32_t resources;                // 0x09c, a bit per GOOD record it has
 	uint8_t unknown_a0;                // 0x0a0, 0 in a new city
 	uint8_t unknown_a1[3];             // 0x0a1
-	int32_t sprite_id;                 // 0x0a4, its sprite's animation [likely]; reading the record sets the sprite up
+	int32_t animation_id;              // 0x0a4, its animation's id in the map's animations; reading the record sets it up
 	embed<CityBuildings> buildings;    // 0x0a8
 	uint8_t unknown_cc[12];            // 0x0cc
 	int32_t unknown_d8;                // 0x0d8, 0 in a new city
@@ -219,9 +221,9 @@ struct CityLayout {
 	gaddr<int32_t> timers_end;         // 0x384, past the storage
 	embed<CityCtpg> ctpg;              // 0x388
 	int32_t extra_shields;             // 0x3b8, added to `shields` toward an improvement [guess]
-	uint8_t sprite[0x188];             // 0x3bc, its sprite on the map, an object of its own (units have one)
+	embed<Animation> animation;        // 0x3bc, its animation on the map, as a unit's
 };
-static_assert(offsetof(CityLayout, list_vtable) == 0x01c);
+static_assert(offsetof(CityLayout, item_vtable) == IdList::item_base);
 static_assert(offsetof(CityLayout, id) == 0x020);
 static_assert(offsetof(CityLayout, x) == 0x024);
 static_assert(offsetof(CityLayout, y) == 0x026);
@@ -249,7 +251,7 @@ static_assert(offsetof(CityLayout, variants_too) == 0x08c);
 static_assert(offsetof(CityLayout, resources) == 0x09c);
 static_assert(offsetof(CityLayout, unknown_a0) == 0x0a0);
 static_assert(offsetof(CityLayout, unknown_a1) == 0x0a1);
-static_assert(offsetof(CityLayout, sprite_id) == 0x0a4);
+static_assert(offsetof(CityLayout, animation_id) == 0x0a4);
 static_assert(offsetof(CityLayout, buildings) == 0x0a8);
 static_assert(offsetof(CityLayout, unknown_cc) == 0x0cc);
 static_assert(offsetof(CityLayout, unknown_d8) == 0x0d8);
@@ -280,25 +282,25 @@ static_assert(offsetof(CityLayout, timers_last) == 0x380);
 static_assert(offsetof(CityLayout, timers_end) == 0x384);
 static_assert(offsetof(CityLayout, ctpg) == 0x388);
 static_assert(offsetof(CityLayout, extra_shields) == 0x3b8);
-static_assert(offsetof(CityLayout, sprite) == 0x3bc);
+static_assert(offsetof(CityLayout, animation) == 0x3bc);
 static_assert(sizeof(CityLayout) == 0x544);
 
 struct City : View<City, CityLayout> {
 	using View::View;
-	CIV3_FIELD(io) CIV3_FIELD(list_vtable) CIV3_FIELD(id) CIV3_FIELD(x) CIV3_FIELD(y) CIV3_FIELD(owner)
+	CIV3_FIELD(io) CIV3_FIELD(item_vtable) CIV3_FIELD(id) CIV3_FIELD(x) CIV3_FIELD(y) CIV3_FIELD(owner)
 	CIV3_FIELD(unknown_29) CIV3_FIELD(upkeep) CIV3_FIELD(status) CIV3_FIELD(governor) CIV3_FIELD(unknown_38)
 	CIV3_FIELD(unknown_3c) CIV3_FIELD(food) CIV3_FIELD(shields) CIV3_FIELD(pollution) CIV3_FIELD(order)
 	CIV3_FIELD(old_founding_year) CIV3_FIELD(unknown_58) CIV3_FIELD(unknown_5c) CIV3_FIELD(unknown_60)
 	CIV3_FIELD(unknown_68) CIV3_FIELD(unknown_69) CIV3_FIELD(unknown_6c) CIV3_FIELD(unknown_70)
 	CIV3_FIELD(variants) CIV3_FIELD(variants_too) CIV3_FIELD(resources) CIV3_FIELD(unknown_a0)
-	CIV3_FIELD(unknown_a1) CIV3_FIELD(sprite_id) CIV3_FIELD(buildings) CIV3_FIELD(unknown_cc)
+	CIV3_FIELD(unknown_a1) CIV3_FIELD(animation_id) CIV3_FIELD(buildings) CIV3_FIELD(unknown_cc)
 	CIV3_FIELD(unknown_d8) CIV3_FIELD(citizens) CIV3_FIELD(unknown_f4) CIV3_FIELD(population)
 	CIV3_FIELD(unknown_13c) CIV3_FIELD(culture) CIV3_FIELD(unknown_1c0) CIV3_FIELD(unknown_1c4)
 	CIV3_FIELD(tile_yields) CIV3_FIELD(unknown_1d4) CIV3_FIELD(unknown_1d8) CIV3_FIELD(unknown_1dc)
 	CIV3_FIELD(name) CIV3_FIELD(queue_count) CIV3_FIELD(queue) CIV3_FIELD(yields) CIV3_FIELD(improvements)
 	CIV3_FIELD(improvements_too) CIV3_FIELD(founded) CIV3_FIELD(unknown_36c) CIV3_FIELD(record_version)
 	CIV3_FIELD(timer_count) CIV3_FIELD(timers_allocator) CIV3_FIELD(timers) CIV3_FIELD(timers_last)
-	CIV3_FIELD(timers_end) CIV3_FIELD(ctpg) CIV3_FIELD(extra_shields) CIV3_FIELD(sprite)
+	CIV3_FIELD(timers_end) CIV3_FIELD(ctpg) CIV3_FIELD(extra_shields) CIV3_FIELD(animation)
 
 	// The CITY record's version the game writes. Reads skip the timers before
 	// version 2 (and give one per improvement, 0), set CTPG up before 3 and
@@ -335,8 +337,8 @@ struct City : View<City, CityLayout> {
 		method_54 = 0x54,                  // ()
 		method_58 = 0x58,                  // (a)
 		method_5c = 0x5c,                  // ()
-		is_metropolis = 0x60,              // () -> bool: population above the scenario's second limit [likely]
-		is_city_or_larger = 0x64,          // () -> bool: above the first [likely]
+		is_metropolis = 0x60,              // () -> bool: size above Rules::city_level_max_size[1] [likely]
+		is_city_or_larger = 0x64,          // () -> bool: above city_level_max_size[0] [likely]
 		method_68 = 0x68,                  // (a, b, c)
 		method_6c = 0x6c,                  // (a, b)
 	};
@@ -347,8 +349,9 @@ struct City : View<City, CityLayout> {
 	bool city_or_larger(rc::Cpu& c) const { return call_virtual(c, is_city_or_larger) != 0; }
 };
 
-// The game's cities by id (a static object, not the game's).
+// The game's cities by id (a static object, not the game's), and a city in
+// it.
 inline IdList the_city_list(const rc::Cpu& c) { return {c, globals::city_list}; }
-inline City city_by_id(const rc::Cpu& c, int32_t id) { return {c, the_city_list(c).object(id)}; }
+inline City find_city(const IdList& cities, int32_t id) { return {cities.mem, cities.object(id)}; }
 
 } // namespace civ3

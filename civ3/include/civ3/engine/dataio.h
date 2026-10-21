@@ -8,6 +8,8 @@
 
 #include "civ3/view.h"
 
+CIV3_HAND_WRITTEN(dataio_set_block);
+
 namespace civ3 {
 
 struct DataIOLayout {
@@ -48,6 +50,24 @@ struct DataIO : View<DataIO, DataIOLayout> {
 
 	// The bytes of a record's FOURCC and size, before its block's.
 	static constexpr int32_t header = 8;
+	// MMIO_TOUPPER, which the FOURCCs are made with.
+	static constexpr uint32_t mmio_toupper = 0x10;
+
+	// A block as set_block takes it, by its fields' offsets in the object
+	// that the DataIO is part of: the first field, the last and the last's
+	// size.
+	struct Block {
+		uint32_t first, last, last_size;
+	};
+	// set_block(first, last, last_size), called at `depth` of the caller's
+	// frame: the block of the fields from `first` to `last`, and of
+	// `object`'s fields of `b`.
+	void set_block(rc::Cpu& c, uint32_t depth, uint32_t first, uint32_t last, uint32_t last_size) const {
+		method_at(c, depth, civ3_dataio_set_block, addr, {first, last, last_size});
+	}
+	void set_block(rc::Cpu& c, uint32_t depth, uint32_t object, const Block& b) const {
+		set_block(c, depth, object + b.first, object + b.last, b.last_size);
+	}
 
 	// Writes the object's record at `bytes`, or reads it from there.
 	uint32_t serialize_at(rc::Cpu& c, bool to_bytes, uint32_t bytes, uint32_t ret = rc::return_to_host) const {

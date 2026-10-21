@@ -3,7 +3,7 @@
 The units of a game in progress: the objects that a saved game's UNIT
 records hold, `Game+0x34` of them (`docs/re/saves.md`, "Writing a save, and
 reading it"), and the list that holds them by id. Not the scenario's UNIT
-records (`docs/re/bic.md`, `biq::Unit` in `civ3/include/civ3/game/scenario.h`),
+records (`docs/re/bic.md`, `biq::Unit` in `civ3/include/civ3/game/biq/map_objects.h`),
 a section of a scenario's map, which share the FOURCC. The layout is
 `civ3::Unit` (`civ3/include/civ3/game/unit.h`); the constructors and the
 record's size, write and read are hand-written (`civ3/game/unit.cpp`).
@@ -23,8 +23,8 @@ the game's lists hold: the unit list's items point at 0x1c, so the code
 finds a unit as `item - 0x1c`. The unit's methods take the unit itself.
 Only the unit derives from the base, whose vtable has DataIO's five slots
 and 23 pure ones. Inside it are the ids of its escorters, a record of their
-own (IDLS, at 0x1f8), and the animation, an object of the engine's
-(0x27c, 0x188 bytes, to the end).
+own (IDLS, at 0x1f8), and its animation (0x27c, 0x188 bytes, to the end;
+below).
 
 | | Steam | GOG |
 |---|---|---|
@@ -89,7 +89,7 @@ in the record.
 |---|---|---|---|
 | `io` | 0x000 | DataIO | "UNIT"; the benchmark's: size 0x1d8, block +0x20 to +0x1f4 (a read's) |
 | `item_vtable` | 0x01c | ptr | the list item's vtable; the unit list points here |
-| `id` | 0x020 | int32 | rec; its index in the unit list: init 0x005ca570; the load puts the unit at `entries[id]` (0x0059dabb); equal to the index in all 1107 units |
+| `id` | 0x020 | int32 | rec; its index in the unit list: init 0x005ca570; the load puts the unit in the list's slot `id` (0x0059dabb); equal to the index in all 1107 units |
 | `x`, `y` | 0x024, 0x028 | int32 | rec; init -1; `move` 0x005cbe2b, 0x005cbe31; the tile is `(width / 2) * y + x / 2` (0x0059dbeb); 4 to 154 and 10 to 157 in the benchmark (160 wide) |
 | `previous_x`, `previous_y` | 0x02c, 0x030 | int32 | rec; `move` copies `x` and `y` there (0x005cbe20, 0x005cbe2e); init -1, as 736 units have |
 | `owner` | 0x034 | int32 | rec; the player, an index into the players at 0x00a75698 / 0x00a52e98 (0x20e4 apart, 0x0059dce0); 0 to 8 in the benchmark |
@@ -145,7 +145,7 @@ in the record.
 | `unknown_258`, `unknown_259` | 0x258, 0x259 | uint8 | ctor 1 and 0 |
 | `screen_rect` | 0x25c | int32[4] | nothing of ctor or init: (740, 201, 792, 267) in some units of the benchmark, stale in others **[guess: where it was last drawn]** |
 | `unknown_26c` | 0x26c | int32[4] | init: the dwords at 0x009e9b38 and 0x009e9b3c, then 0 and 0 |
-| `animation` | 0x27c | object (0x188) | the engine's animation (vtable 0x006824b4 / 0x00665444): constructed with the unit, which the load and `spawn_unit` place at the unit's tile (its 0x10, 0x14 and 0x134, 0x0059dd35) |
+| `animation` | 0x27c | Animation | its animation on the map (below): constructed with the unit, which the load and `spawn_unit` place at the unit's tile (its 0x10, 0x14 and 0x134, 0x0059dd35) |
 
 The states that the code compares with: 0 no orders (`set_state(0)`, as
 `clear_orders` gives), 1 fortified **[guess]**, 2 to 0xe workers' jobs (the
@@ -174,6 +174,19 @@ the ids; the size is the record's and four bytes per id. The reset
 (0x005c0c70) sizes the vector to 10 and fills it with -1. `next_escorter_id`
 (0x005c1440 / 0x005b2b20) and the escorters' own iterator (0x005c0af0 /
 0x005b21e0) step over the free slots.
+
+### The animation
+
+`civ3::Animation` (`civ3/include/civ3/engine/animation.h`), an object of
+the engine's of 0x188 bytes that units hold at 0x27c and cities at 0x3bc
+(`docs/re/cities.md`): vtable 0x006824b4 / 0x00665444, constructor
+0x00402720 / 0x00402270 (thiscall, returns `this`), destructor 0x00402850
+/ 0x004023a0. The constructor builds two objects of its own at 0x58 and
+0x9c, writes fields up to 0x186 and calls the C runtime's `rand()` once, for
+an idle timer at 0x130 (`docs/re/rand.md`). A city's set-up from its
+`animation_id` registers it with the map's animations (0x00757de8 /
+0x0073da40) and puts the city's x and y at its 0x10 and 0x14. Its fields
+are not declared yet.
 
 ## The UNIT record
 
@@ -248,30 +261,22 @@ pops. C3X's names are guides where noted.
 
 ## The unit list
 
-A static object at 0x00a75680 / 0x00a52e80 (`Game+0x830`, `+0x828`),
-`civ3::IdList` (`civ3/include/civ3/game/id_list.h`, `docs/re/cities.md`), with a vtable of one slot (0x00689bd8 / 0x0066cae8, its
+A static `civ3::IdList` (`civ3/include/civ3/game/id_list.h`) at 0x00a75680 /
+0x00a52e80 (`Game+0x830`, `+0x828`): `docs/re/cities.md`, "The city list",
+has its fields, the lookup by id and the putting of an object at an id, which
+the city list shares. Its vtable has one slot (0x00689bd8 / 0x0066cae8, its
 scalar deleting destructor 0x00543c10 / 0x005395f0; 0x00689bd0 and
 0x00689bd4 are other lists of the same template). Its static initialiser,
 0x00542230 / 0x00537c00, sets it empty and registers its destructor,
 0x00542270 / 0x00537c40, with `atexit`.
 
-| Field | Offset | What | Benchmark |
-|---|---|---|---|
-| `vtable` | 0x00 | | |
-| `entries` | 0x04 | `capacity` entries `{next_free, item}`, by id: `item` is the unit + 0x1c, or 0; `next_free` the next free entry, -1 for a used one | |
-| `free_head` | 0x08 | the first free entry, -1 for none | 949 |
-| `free_count` | 0x0c | | 58 |
-| `last` | 0x10 | the highest id in use, -1 for none | 1164 |
-| `capacity` | 0x14 | | 1600 |
-
-1165 ids less 58 free are the 1107 of `Game+0x34`. The code finds a unit by
-id inline, in about 450 places: `entries` not null, `0 <= id <= last`
-(signed; not checked against `capacity`), the item not null, and the unit
-`item - 0x1c` (`civ3::find_unit`); 0x005c1120 / 0x005b2820 is the one
-function that does it, for an id at `this+0x1c`. The code goes through the
-units with `for (id = 0; id <= last; id++)` and the same checks. A list
-with no entries gets 100 (0x004d0e40 / 0x0056bc60), and grows by doubling
-(0x004c9a90 / 0x004c22c0).
+In the benchmark `free_head` is 949, `free_count` 58, `last` 1164 and
+`capacity` 1600: 1165 ids less 58 free are the 1107 of `Game+0x34`. The code
+finds a unit by id with `IdList::object` (`civ3::find_unit`), which it calls
+on the unit list (0x0046eceb among 26 sites) or inlines, about 450 times
+(0x005c1120 / 0x005b2820 inlines it for the id at its object's 0x1c), and
+goes through the units with `for (id = 0; id <= last; id++)` and the same
+checks.
 
 ## Hand-written
 

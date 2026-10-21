@@ -14,7 +14,6 @@
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
-CIV3_HAND_WRITTEN(dataio_set_block);
 CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_record_size);
@@ -30,8 +29,6 @@ using civ3::Holding;
 using civ3::Tile;
 using rc::Cpu;
 
-// MMIO_TOUPPER, which the FOURCC is made with.
-constexpr uint32_t mmio_toupper = 0x10;
 // The terrain type the base's constructor gives, as the map's allocator
 // resets its tiles.
 constexpr uint32_t ocean = Tile::ocean;
@@ -51,14 +48,8 @@ constexpr uint32_t gap_before_view = 12;
 // The record functions' DataIO, and its tile.
 Tile tile_of(const Cpu& c) { return {c, c.ecx - static_cast<uint32_t>(offsetof(Tile::Layout, io))}; }
 
-uint32_t field(const Tile& t, uint32_t offset) { return t.addr + offset; }
-
-// The blocks of the four records, as set_block takes them: the first and
-// the last field, and the last's size.
-struct Block {
-	uint32_t first, last, last_size;
-};
-constexpr Block blocks[4] = {
+// The blocks of the four records.
+constexpr civ3::DataIO::Block blocks[4] = {
 	{offsetof(Tile::Layout, rivers), offsetof(Tile::Layout, unknown_24), 4},
 	{offsetof(Tile::Layout, flags), offsetof(Tile::Layout, flags), 0xc},
 	{offsetof(Tile::Layout, unknown_34), offsetof(Tile::Layout, unknown_34), 4},
@@ -66,8 +57,7 @@ constexpr Block blocks[4] = {
 };
 
 void set_block(Cpu& c, uint32_t depth, const Tile& t, int k) {
-	civ3::method_at(c, depth, civ3_dataio_set_block, t.io().addr,
-	                {field(t, blocks[k].first), field(t, blocks[k].last), blocks[k].last_size});
+	t.io().set_block(c, depth, t.addr, blocks[k]);
 }
 
 } // namespace
@@ -86,7 +76,8 @@ CIV3_THISCALL(tile_construct, 0) {
 	t.vtable() = civ3::globals::tile_vtable;
 	t.io().vtable() = civ3::globals::tile_dataio_vtable;
 	t.effect() = 0;
-	t.io().fourcc() = civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_tile, mmio_toupper});
+	t.io().fourcc() = civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA,
+	                                  {civ3::globals::str_tile, civ3::DataIO::mmio_toupper});
 	return t.addr;
 }
 

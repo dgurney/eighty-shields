@@ -11,7 +11,6 @@
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
-CIV3_HAND_WRITTEN(dataio_set_block);
 CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_record_size);
@@ -23,13 +22,12 @@ CIV3_RECOMPILED(animation_construct);
 
 namespace {
 
+using civ3::DataIO;
 using civ3::Holding;
 using civ3::Unit;
 using civ3::UnitEscorters;
 using rc::Cpu;
 
-// MMIO_TOUPPER, which the FOURCCs are made with.
-constexpr uint32_t mmio_toupper = 0x10;
 // The save formats of the UNIT record's layouts: from 0x18 the record of
 // today, before it shorter ones, and before 0x12 one of the first fields
 // with the rest copied without a header after it (from 0x10, with a path of
@@ -46,11 +44,7 @@ constexpr uint32_t made_io = 0, made_escorters_io = 1, made_escorters = 3, made_
 
 uint32_t field(const Unit& u, uint32_t offset) { return u.addr + offset; }
 
-// A block as set_block takes it: the first field and the last, and the
-// last's size.
-struct Block {
-	uint32_t first, last, last_size;
-};
+using Block = DataIO::Block;
 // The record of today, and the shorter ones of older saves.
 constexpr Block record = {offsetof(Unit::Layout, id), offsetof(Unit::Layout, leader_kind), 4};
 constexpr Block record_to_unknown_1ed = {offsetof(Unit::Layout, id), offsetof(Unit::Layout, unknown_1ed), 1};
@@ -62,10 +56,7 @@ constexpr Block oldest_goto_and_short_path = {offsetof(Unit::Layout, goto_x), of
 constexpr Block oldest_goto_to(uint32_t last) { return {offsetof(Unit::Layout, goto_x), last, 1}; }
 constexpr Block oldest_path_length_to(uint32_t last) { return {offsetof(Unit::Layout, path_length), last, 1}; }
 
-void set_block(Cpu& c, uint32_t depth, const Unit& u, const Block& b) {
-	civ3::method_at(c, depth, civ3_dataio_set_block, u.addr,
-	                {field(u, b.first), field(u, b.last), b.last_size});
-}
+void set_block(Cpu& c, uint32_t depth, const Unit& u, const Block& b) { u.io().set_block(c, depth, u.addr, b); }
 
 // The last field of what the oldest records copy at the end: a save of
 // minor 0 lacks the fields from 0x1dd on.
@@ -101,7 +92,7 @@ CIV3_THISCALL(unit_base_construct, 0) {
 		registration.state(made_escorters);
 		e.io().vtable() = civ3::globals::unit_escorters_vtable;
 		e.io().fourcc() =
-			civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_idls, mmio_toupper});
+			civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_idls, DataIO::mmio_toupper});
 		civ3::method_at(c, depth, civ3_unit_escorters_reset, e.addr);
 		e.unknown_1c() = 1;
 		const Holding ebp(c, &Cpu::ebp, 0xFFFFFFFFu);
@@ -119,7 +110,7 @@ CIV3_THISCALL(unit_base_construct, 0) {
 		u.io().vtable() = civ3::globals::unit_base_vtable;
 		u.item_vtable() = civ3::globals::unit_base_item_vtable;
 		u.io().fourcc() =
-			civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_unit, mmio_toupper});
+			civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_unit, DataIO::mmio_toupper});
 	}
 	{
 		// The block of the records of the save formats 0x13 to 0x17, which
@@ -165,7 +156,7 @@ CIV3_THISCALL(unit_record_size, 0) {
 	set_block(c, depth, u, record);
 	const uint32_t n = civ3::method_at(c, depth, civ3_dataio_record_size, u.addr);
 	const Holding edi(c, &Cpu::edi, n);
-	return n + civ3::virtual_at(c, depth, u.escorters().addr, civ3::DataIO::record_size);
+	return n + civ3::virtual_at(c, depth, u.escorters().addr, DataIO::record_size);
 }
 
 // write(bytes): the UNIT record, of today's version, then the escorters'
@@ -180,14 +171,15 @@ CIV3_THISCALL(unit_write, 1) {
 	const Holding ebx(c, &Cpu::ebx, bytes);
 	const uint32_t n = civ3::method_at(c, depth, civ3_dataio_write, u.addr, {bytes});
 	const Holding edi(c, &Cpu::edi, n);
-	return n + civ3::virtual_at(c, depth, u.escorters().addr, civ3::DataIO::write, {bytes + n});
+	return n + civ3::virtual_at(c, depth, u.escorters().addr, DataIO::write, {bytes + n});
 }
 
 // read(bytes): the units it was escorted by are let go and its escorters
 // reset, then the record of the save's format. Today's has the escorters
 // after it from the record's version 2 on, and a record of version 1
 // escorts nothing. The older ones' escorter, old_escorter, is added again.
-// Returns the bytes read, the oldest records' whatever their read gives.
+// Returns the bytes read; for the oldest records, their first record's size
+// and the bytes copied after it, whatever the record's read gives.
 CIV3_THISCALL(unit_read, 1) {
 	constexpr uint32_t depth = 0x10;
 	const Unit u(c, c.ecx);
@@ -195,7 +187,8 @@ CIV3_THISCALL(unit_read, 1) {
 	const uint32_t bytes = A(0);
 	const civ3::IdList units = civ3::the_unit_list(c);
 	const Holding ebx(c, &Cpu::ebx, u.addr);
-	// esi counts the escorters, then holds what is read.
+	// esi counts the escorters, and holds their count until what is read
+	// replaces it.
 	uint32_t i = 0;
 	for (;;) {
 		const uint32_t first = e.first().get();
@@ -212,17 +205,11 @@ CIV3_THISCALL(unit_read, 1) {
 			}
 		++i;
 	}
-	const Holding edi(c, &Cpu::edi, e.addr);
-	{
-		const Holding esi(c, &Cpu::esi, i);
-		civ3::method_at(c, depth, civ3_unit_escorters_reset, e.addr);
-	}
+	const Holding edi(c, &Cpu::edi, e.addr), esi(c, &Cpu::esi, i);
+	civ3::method_at(c, depth, civ3_unit_escorters_reset, e.addr);
 	const int32_t major = civ3::save_major(c);
 	if (major >= first_major_with_escorters) {
-		{
-			const Holding esi(c, &Cpu::esi, i);
-			set_block(c, depth, u, record);
-		}
+		set_block(c, depth, u, record);
 		const Holding ebp(c, &Cpu::ebp, bytes);
 		const uint32_t n = civ3::method_at(c, depth, civ3_dataio_read, u.addr, {bytes});
 		if (u.record_version() < Unit::current_record_version) {
@@ -230,24 +217,21 @@ CIV3_THISCALL(unit_read, 1) {
 			u.escortee() = -1;
 			return n;
 		}
-		const Holding esi(c, &Cpu::esi, n);
-		return n + civ3::virtual_at(c, depth, e.addr, civ3::DataIO::read, {bytes + n});
+		c.esi = n;
+		return n + civ3::virtual_at(c, depth, e.addr, DataIO::read, {bytes + n});
 	}
 	if (major >= first_major_as_one_record) {
-		{
-			const Holding esi(c, &Cpu::esi, i);
-			set_block(c, depth, u, major >= first_major_with_unknown_1ed ? record_to_unknown_1ed : record_to_captive_race);
-		}
+		set_block(c, depth, u, major >= first_major_with_unknown_1ed ? record_to_unknown_1ed : record_to_captive_race);
 		const uint32_t n = civ3::method_at(c, depth, civ3_dataio_read, u.addr, {bytes});
 		if (major < first_major_with_unknown_1ed) u.unknown_1ed() = 0;
-		const Holding esi(c, &Cpu::esi, n);
+		c.esi = n;
 		civ3::method_at(c, depth, civ3_unit_add_escorter, u.addr, {static_cast<uint32_t>(u.old_escorter().get())});
 		return n;
 	}
 	// The oldest: a record of the first fields, then the rest copied as it
 	// is, its size the block's.
-	const Holding esi(c, &Cpu::esi, bytes);
 	set_block(c, depth, u, oldest_record);
+	c.esi = bytes;
 	civ3::method_at(c, depth, civ3_dataio_read, u.addr, {bytes});
 	uint32_t n = civ3::method_at(c, depth, civ3_dataio_record_size, u.addr);
 	const Holding ebp(c, &Cpu::ebp, n);

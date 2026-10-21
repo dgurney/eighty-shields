@@ -83,7 +83,7 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `government_timer` | 0x0034 | int32 | slot 0x20: when not above 0, the AI picks a government (slot 0x1c) and sets it to 16 (8 with the race's trait 4) plus `unknown_9c`; slot 0x24 counts it down |
 | `golden_age_end` | 0x003c | int32 | compared with -1 (0x0046933e) and with a turn (0x005611c1) **[guess]**; 179 |
 | `flags` | 0x0040 | uint32 | bits 2 and 6 tested and set (0x00461a54, 0x0058b558); 0x1fc |
-| `gold_key`, `gold_rest` | 0x0044, 0x0048 | int32 | the treasury is their sum: set_treasury stores `rand() % amount - 0x3039` (or `% 0xd431 - 0x8235` for 0 or less) in the first and the rest in the second. -9847 + 12823 = 2976 |
+| `gold_key`, `gold_rest` | 0x0044, 0x0048 | int32 | the treasury is their sum: set_treasury(amount) (0x004c9b30 / 0x004c2350) stores `timeGetTime() % amount - 0x3039` in the first (WINMM's, through the IAT at 0x00682314 / 0x006652ec: 0x004c9b64 / 0x004c2384) and the rest in the second; for an amount of 0 or less, `timeGetTime() % 0xd431 - 0x8235` (0x004c9b3e / 0x004c235e) and the rest of 0, as a negative amount is zeroed first, so the treasury becomes 0. -9847 + 12823 = 2976 |
 | `unknown_4c` | 0x004c | float | `fld`/`fstp` at 0x004fa112 |
 | `unknown_50` | 0x0050 | uint8[0x4c] | set to 1 when a barbarian attack is reported (0x005c4c13), indexed by the attacker's field 0x3c **[guess: the length]** |
 | `unknown_9c` | 0x009c | int32 | added to `government_timer` |
@@ -126,7 +126,7 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `unknown_15ec` | 0x15ec | uint8* | by BLDG record |
 | `unit_type_counts` | 0x15f0 | int16* | by PRTO record; the sum is 211 |
 | `unknown_15f4`, `unknown_15f8` | 0x15f4 | int16* | by PRTO record |
-| `unknown_15fc` | 0x15fc | int16* | by a count of the RULE section's (scenario+0x3da0, 10) **[guess: spaceship parts]** |
+| `unknown_15fc` | 0x15fc | int16* | one per spaceship part: `Rules::spaceship_part_count` (scenario+0x3cdc+0xc4, 0x3da0; 10 in Conquests; `docs/re/bic.md`) |
 | `unknown_1600` to `unknown_160c`, `cities_on_landmass` | 0x1600 | int32* ×5 | by landmass; the read sets 0, 0, -1, -1, 0 before reading them; `cities_on_landmass` is 58 and 1 in the benchmark |
 | `unknown_1614`, `unknown_1618` | 0x1614 | uint8* | by GOOD record, 32 players by 3 bytes each in the first |
 | `lists` | 0x161c | TripleList[32] | by other **[guess: deals]**; nodes of three dwords |
@@ -144,7 +144,10 @@ nodes `vtable` (1 slot), three items, `next`, `prev` (0x18 bytes,
 value); the ring's vtable is 0x00683b88 / 0x00666b30 (2 slots); the
 espionages' 0x0068ad3c and 0x0068ad20 / 0x0066dc54 and 0x0066dc38 (7: the
 DataIO's five and two of their own), their base's 0x00689ce4 / 0x0066cbf8;
-the culture's 0x00689cd0 / 0x0066cbe4 (DataIO's five); the hash table's
+the culture's 0x00689cd0 / 0x0066cbe4 (5: its own scalar deleting
+destructor, 0x00544180 / 0x00539b60, DataIO's serialize, write and read,
+and the `jmp` to DataIO's `record_size` that the bitmaps' vtable has too,
+0x005eb880 / 0x005e0f20); the hash table's
 0x0068ad04 / 0x0066dc1c (7), its base's 0x00689d00 / 0x0066cc14.
 
 ## The record
@@ -158,8 +161,8 @@ functions step through themselves:
 2. the 32 lists at 0x161c: a count each, then 12 bytes per item for a
    count above 0 (compared signed);
 3. with `arrays_allocated`, the arrays that are allocated, by the
-   scenario's counts: BLDG ×2, ×2, ×2, ×4, ×1; PRTO ×2, ×2, ×2; the RULE
-   count ×2; GOOD ×0x60, ×1;
+   scenario's counts: BLDG ×2, ×2, ×2, ×4, ×1; PRTO ×2, ×2, ×2;
+   `spaceship_part_count` ×2; GOOD ×0x60, ×1;
 4. with a `landmass_count`, the five arrays by landmass that are allocated,
    4 bytes each;
 5. the records of the culture and the two espionages, through their
