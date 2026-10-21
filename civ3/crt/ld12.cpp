@@ -585,10 +585,8 @@ CIV3_CDECL(_ld12cvt) {
 	// _ShrMan saves ebx where later code reads it, and the original keeps
 	// the exponent there.
 	const auto shift_right = [&](uint32_t depth, uint32_t n) {
-		const uint32_t ebx = c.ebx;
-		c.ebx = u32(exp);
+		const civ3::Holding ebx(c, &rc::Cpu::ebx, u32(exp));
 		civ3::call_at(c, depth, civ3__ShrMan, {man, n});
-		c.ebx = ebx;
 	};
 	uint32_t r, biased = 0;
 	if (exp == -0x3FFF) {

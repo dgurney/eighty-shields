@@ -1044,8 +1044,8 @@ CIV3_THISCALL(map_in_bounds, 2) {
     ("_findfirst", "keeps FILE_ATTRIBUTE_NORMAL", planted_crt(
         "fileops.cpp", ("attributes == file_attribute_normal ? 0 : attributes", "attributes", 1))),
     ("doexit", "skips the last function of the atexit table", planted_crt(
-        "onexit.cpp", ("c.esi = rd(c, civ3::globals::__onexitend) - 4;",
-                       "c.esi = rd(c, civ3::globals::__onexitend) - 8;", 1))),
+        "onexit.cpp", ("uint32_t entry = rd(c, civ3::globals::__onexitend) - 4;",
+                       "uint32_t entry = rd(c, civ3::globals::__onexitend) - 8;", 1))),
     ("_onexit", "grows the atexit table by one entry, not 4", planted_crt(
         "onexit.cpp", ("civ3__msize, {first}) + 0x10;", "civ3__msize, {first}) + 4;", 1))),
     ("_NMSG_WRITE", "keeps a program name of 60 bytes whole", planted_crt(

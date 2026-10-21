@@ -60,27 +60,31 @@ uint32_t call_import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initiali
 // top. The original keeps the count of streams closed in ebx, the stream's
 // index in edi and its offset in __piob in esi, which fclose and free save.
 uint32_t fcloseall(rc::Cpu& c) {
-	const uint32_t ebx = c.ebx, esi = c.esi, edi = c.edi;
-	c.ebx = 0;
-	civ3::call_at(c, 8, civ3__lock, {iob_scan_lock});
-	for (c.edi = 3; static_cast<int32_t>(c.edi) < static_cast<int32_t>(rd(c, civ3::globals::_nstream)); ++c.edi) {
-		c.esi = c.edi << 2;
-		const uint32_t stream = rd(c, c.esi + rd(c, civ3::globals::__piob));
+	{
+		const civ3::Holding ebx(c, &rc::Cpu::ebx, 0);
+		civ3::call_at(c, 8, civ3__lock, {iob_scan_lock});
+	}
+	uint32_t closed = 0;
+	int32_t i = 3;
+	for (; i < static_cast<int32_t>(rd(c, civ3::globals::_nstream)); ++i) {
+		const uint32_t offset = static_cast<uint32_t>(i) << 2;
+		const uint32_t stream = rd(c, offset + rd(c, civ3::globals::__piob));
 		if (!stream) continue;
-		if (rc::rd8(c.mem, stream + f_flag) & f_in_use && civ3::call_at(c, 12, civ3_fclose, {stream}) != 0xFFFFFFFFu)
-			++c.ebx;
-		if (static_cast<int32_t>(c.edi) >= static_cast<int32_t>(iob_entries)) {
+		const civ3::Holding esi(c, &rc::Cpu::esi, offset), edi(c, &rc::Cpu::edi, static_cast<uint32_t>(i));
+		if (rc::rd8(c.mem, stream + f_flag) & f_in_use) {
+			const civ3::Holding ebx(c, &rc::Cpu::ebx, closed);
+			if (civ3::call_at(c, 12, civ3_fclose, {stream}) != 0xFFFFFFFFu) ++closed;
+		}
+		if (i >= static_cast<int32_t>(iob_entries)) {
+			const civ3::Holding ebx(c, &rc::Cpu::ebx, closed);
 			call_import_at(c, 12, civ3::imports::DeleteCriticalSection,
-			                     {rd(c, c.esi + rd(c, civ3::globals::__piob)) + stream_lock});
-			civ3::call_at(c, 12, civ3_free, {rd(c, c.esi + rd(c, civ3::globals::__piob))});
-			rc::wr32(c.mem, c.esi + rd(c, civ3::globals::__piob), 0);
+			               {rd(c, offset + rd(c, civ3::globals::__piob)) + stream_lock});
+			civ3::call_at(c, 12, civ3_free, {rd(c, offset + rd(c, civ3::globals::__piob))});
+			rc::wr32(c.mem, offset + rd(c, civ3::globals::__piob), 0);
 		}
 	}
+	const civ3::Holding ebx(c, &rc::Cpu::ebx, closed), edi(c, &rc::Cpu::edi, static_cast<uint32_t>(i));
 	civ3::call_at(c, 8, civ3__unlock, {iob_scan_lock});
-	const uint32_t closed = c.ebx;
-	c.ebx = ebx;
-	c.esi = esi;
-	c.edi = edi;
 	return closed;
 }
 
@@ -92,13 +96,14 @@ uint32_t fcloseall(rc::Cpu& c) {
 // The functions are the game's: the original keeps the entry in esi, which
 // they may save.
 CIV3_CDECL(_initterm) {
-	const uint32_t esi = c.esi;
-	for (c.esi = A(0); c.esi < A(1); c.esi += 4) {
-		c.eax = rd(c, c.esi);
-		if (c.eax) civ3::call_indirect_at(c, 4, c.eax);
+	uint32_t r = c.eax;
+	for (uint32_t entry = A(0); entry < A(1); entry += 4) {
+		r = rd(c, entry);
+		if (!r) continue;
+		const civ3::Holding esi(c, &rc::Cpu::esi, entry);
+		r = civ3::call_indirect_at(c, 4, r);
 	}
-	c.esi = esi;
-	return c.eax;
+	return r;
 }
 
 // Returns what _lock leaves in eax.
@@ -136,7 +141,7 @@ CIV3_CDECL(_onexit) {
 	bool full = false;
 	if (room < last - first + 4) {
 		const uint32_t size = civ3::call_at(c, 4, civ3__msize, {first}) + 0x10;
-		// The first _msize's argument stays below realloc's.
+		// The second _msize's argument stays below realloc's.
 		if (const uint32_t table = civ3::call_at(c, 8, civ3_realloc, {rd(c, begin), size})) {
 			const auto used = static_cast<int32_t>(rd(c, end) - rd(c, begin));
 			rc::wr32(c.mem, begin, table);
@@ -170,35 +175,33 @@ CIV3_CDECL(atexit) { return civ3::call(c, civ3__onexit, {A(0)}) ? 0 : 0xFFFFFFFF
 CIV3_CDECL(doexit) {
 	const uint32_t code = A(0), quick = A(1), retcaller = A(2);
 	civ3::call_at(c, 4, civ3__lockexit);
-	const uint32_t ebx = c.ebx, esi = c.esi, edi = c.edi;
-	c.edi = 1;
+	const civ3::Holding edi(c, &rc::Cpu::edi, 1);
 	if (rd(c, civ3::globals::_C_Exit_Done) == 1) {
 		const uint32_t process = call_import_at(c, 8, civ3::imports::GetCurrentProcess);
 		call_import_at(c, 4, civ3::imports::TerminateProcess, {process, code});
 	}
-	c.ebx = retcaller;
 	rc::wr32(c.mem, civ3::globals::_C_Termination_Done, 1);
 	rc::wr8(c.mem, civ3::globals::_exitflag, static_cast<uint8_t>(retcaller));
-	if (!quick) {
-		if (const uint32_t first = rd(c, civ3::globals::__onexitbegin)) {
-			c.esi = rd(c, civ3::globals::__onexitend) - 4;
-			if (c.esi >= first) {
-				do {
-					if (const uint32_t f = rd(c, c.esi)) civ3::call_indirect_at(c, 12, f);
-					c.esi -= 4;
-				} while (c.esi >= rd(c, civ3::globals::__onexitbegin));
+	{
+		const civ3::Holding ebx(c, &rc::Cpu::ebx, retcaller);
+		if (!quick) {
+			if (const uint32_t first = rd(c, civ3::globals::__onexitbegin)) {
+				// The original reads the table's start again after each entry.
+				if (uint32_t entry = rd(c, civ3::globals::__onexitend) - 4; entry >= first) {
+					do {
+						if (const uint32_t f = rd(c, entry)) {
+							const civ3::Holding esi(c, &rc::Cpu::esi, entry);
+							civ3::call_indirect_at(c, 12, f);
+						}
+						entry -= 4;
+					} while (entry >= rd(c, civ3::globals::__onexitbegin));
+				}
 			}
-			c.esi = esi;
+			civ3::call_at(c, 8, civ3__initterm, {civ3::globals::__xp_a, civ3::globals::__xp_z});
 		}
-		civ3::call_at(c, 8, civ3__initterm, {civ3::globals::__xp_a, civ3::globals::__xp_z});
+		civ3::call_at(c, 8, civ3__initterm, {civ3::globals::__xt_a, civ3::globals::__xt_z});
 	}
-	civ3::call_at(c, 8, civ3__initterm, {civ3::globals::__xt_a, civ3::globals::__xt_z});
-	c.ebx = ebx;
-	if (retcaller) {
-		const uint32_t r = civ3::call_at(c, 4, civ3__unlockexit);
-		c.edi = edi;
-		return r;
-	}
+	if (retcaller) return civ3::call_at(c, 4, civ3__unlockexit);
 	rc::wr32(c.mem, civ3::globals::_C_Exit_Done, 1);
 	call_import_at(c, 4, civ3::imports::ExitProcess, {code});
 	rc::trap(c, civ3::entries::doexit + 0xa3, "ExitProcess returned");
