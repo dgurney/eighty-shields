@@ -760,10 +760,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   file by its whole name, if the world says it opens, and
   CreateFileMappingA and MapViewOfFile map its bytes or fail as the world
   says. A driver runs a script of the front end, the decoders, the lines,
-  the surface's methods and the reader, noting eax, ecx and edx after each
-  call and hashes of two areas, the jgl surface's fields and the engine's
-  surface; a call writes over the frame of the one before, so most states
-  make one. The states read every PCX under the `--corpus` paths, each
+  the surface's methods and the reader, noting after each call eax, of ecx
+  and edx what the function keeps (all of them with `frame = true`, else
+  the parts its `keeps` lists), and hashes of two areas, the jgl surface's
+  fields and the engine's surface; a call writes over the frame of the one
+  before, so most states make one. The states read every PCX under the
+  `--corpus` paths, each
   content once (3349 in the installs, in tests of about 4 MiB of files
   each), through the reader with the surface's own palette, a new one of
   the list or the one given (or none), into 8 bits or (for one in four, by

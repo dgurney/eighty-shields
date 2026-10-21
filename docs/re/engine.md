@@ -634,7 +634,10 @@ as C computes it, so entries past 255 wrap around and negative ones are
 written before the table, as far as the saved registers (Steam's entries
 -27 to -29, GOG's -49 to -52), which the function then returns with. The
 palette's load reads the quads from `first` on, past the table where they
-wrap. The surface then takes the palette.
+wrap: in Steam's frame into the locals after it (the last entry's index,
+the entry after the last, the surface's creation's result, the height and
+the width), in GOG's as far as the return address. The surface then takes
+the palette.
 
 ### The dotted lines
 

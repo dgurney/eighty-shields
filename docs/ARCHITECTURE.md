@@ -628,8 +628,15 @@ front end, which skips the files' optional prefix and picks a decoder, and
 the decoders into 8 and 16 bits, with the dotted lines that the engine
 draws on the same surfaces. They work on jgl's surfaces and palettes
 through their vtables and call the engine's small methods, recompiled in
-Steam and inlined in GOG, so they keep each release's frames like the FLC
-decoder. The 16-bit decoder's palette lookup is the original's, through a
+Steam and inlined in GOG. They are `readable`: of their frames they keep
+what later code reads (the colours that the 8-bit decoder loads and the
+locals after them that its palette's load reads, in GOG its header's copy,
+some of its locals and the registers it saves, GOG's front end's header
+and the return address of Steam's call of a decoder), and they call at
+the originals' depths with the registers that their callees save as the
+originals hold them. Steam's 8-bit decoder restores ebx, esi and edi from
+where it saves them, which palette entries -27 to -29 write over, as the
+original does. The 16-bit decoder's palette lookup is the original's, through a
 table that its own local palette never has, which would read the guest's
 page 0; the golden master's sessions decode into 8 bits only. Its test is
 the `overrides` suite's pcx test (`test = "pcx"`): a world of guest

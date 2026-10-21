@@ -27,8 +27,10 @@ and the palette are compared after every call.
 Each state is a script of calls that a driver runs: the front end, the two
 decoders and the four lines, the surface's constructor, destructors,
 release, init and create, and the reader, and writes of dwords between
-them. After each call it notes eax, ecx and edx and hashes of two areas,
-the jgl surface's fields and the engine's surface by default. A later call
+them. After each call it notes eax, of ecx and edx what the function keeps
+(all of them with `frame = true`, else the parts its `keeps` lists), and
+hashes of two areas, the jgl surface's fields and the engine's surface by
+default. A later call
 writes over an earlier one's frame, which the test compares after the last,
 so most states make one call. The states are:
 - every PCX of the installs (the one tested and the checkout's game_steam/
@@ -65,8 +67,9 @@ import struct
 import types
 from dataclasses import dataclass, field
 
+from .. import registers
 from . import flc, templates as T
-from .flc import W_DATA, W_HANDLE, W_OPEN, W_SIZE, hash_bytes, log_eax, with_registers
+from .flc import W_DATA, W_HANDLE, W_OPEN, W_SIZE, hash_bytes, log_eax
 from .gen_funcs import copy_snippet, globals_init
 from .harness import BIG, ESP0, M32, OPT_FUNC, OPT_NO_DEMAND, STACK, Snippet, StateGen, Test
 
@@ -232,7 +235,8 @@ def sizing(jgl: str, bits: int) -> tuple[str, ...]:
 
 def guests():
     """The guest methods of the world's objects, by name: (Guest, the vtable
-    slot it fills, the vtable). Each call is recorded, with eax and edx."""
+    slot it fills, the vtable). Each call is recorded, but not eax and edx,
+    which are scratch at a call."""
     from .gen_overrides import Guest
 
     def pixel(shift: int) -> tuple[str, ...]:
@@ -283,12 +287,12 @@ def guests():
                                 f"add dword ptr [{flc.W_POOL:#x}], {PALETTE_SIZE}", "mov dword ptr [ecx+0x1c], eax",
                                 "ret 4"), this=True), 0x00, VT_LIST),
     }
-    return {n: (Guest(g.nargs, with_registers(g.body), this=g.this), slot, vt) for n, (g, slot, vt) in out.items()}
+    return out
 
 
 def stubs(release: str) -> dict:
     """The game functions that the test stubs, by their overrides.toml
-    names: their Guests, which log eax and edx too, and the flc test's
+    names: their Guests, and the flc test's
     stubs of operator new and delete, the mapped file's constructor and the
     palette's constructor and destructors. The tables that the surface holds
     are left as they are. Steam's surface_lock16 is the original's code but
@@ -304,9 +308,8 @@ def stubs(release: str) -> dict:
         out["surface_lock16"] = Guest(0, ("mov ecx, dword ptr [ecx+4]", "test ecx, ecx", "jne 1f", "xor eax, eax",
                                           "ret", "1:", "mov eax, dword ptr [ecx]", "call dword ptr [eax+0x20]",
                                           "ret"), this=True)
-    own = {n: Guest(g.nargs, with_registers(g.body), this=g.this) for n, g in out.items()}
     shared = flc.stubs(release)
-    return own | {n: shared[n] for n in ("palette_construct", "palette_destruct", "palette_delete", "operator_new",
+    return out | {n: shared[n] for n in ("palette_construct", "palette_destruct", "palette_delete", "operator_new",
                                          "operator_delete", "mapped_file_construct") if n in shared}
 
 
@@ -342,18 +345,21 @@ def import_stub_bodies(last_error: int) -> dict[str, tuple[tuple[str, ...], int]
             "GetFileSize": ((f"mov eax, dword ptr [{W_SIZE:#x}]", "ret 8"), 2)}
 
 
-def driver(name: str, targets: dict[str, str]) -> Snippet:
+def driver(name: str, targets: dict[str, str], kept: dict[str, tuple[int, int]]) -> Snippet:
     """The driver at label `name`: it runs the script at SCRIPT, calling
     targets[fn] for the operations, and notes each call (PCX_note) with its
     index, hashes of the operation's two areas (PCX_hash) and eax, ecx and
-    edx on return. It returns the number of operations."""
+    edx on return, of ecx and edx the bits kept[fn]. It returns the number
+    of operations."""
     lines = [f"{name}:", "push ebx", "push esi", "push edi", "push ebp", f"mov esi, {SCRIPT:#x}", "xor ebp, ebp",
              "10:", "mov eax, dword ptr [esi]", f"cmp eax, {OP_SET}", "jne 11f", "mov ecx, dword ptr [esi+4]",
              "mov edx, dword ptr [esi+8]", "mov dword ptr [ecx], edx", "jmp 18f", "11:"]
     for op, fn, nargs in CALLS:
         lines += [f"cmp eax, {op}", f"jne {20 + op}f"] + \
                  [f"push dword ptr [esi+{8 + 4 * k}]" for k in reversed(range(nargs))] + \
-                 ["mov ecx, dword ptr [esi+4]", f"call {targets[fn]}", "jmp 17f", f"{20 + op}:"]
+                 ["mov ecx, dword ptr [esi+4]", f"call {targets[fn]}"] + \
+                 [f"and {r}, {m:#x}" for r, m in zip(("ecx", "edx"), kept[fn]) if m != M32] + \
+                 ["jmp 17f", f"{20 + op}:"]
     lines += ["jmp 19f",
               "17:", "push edx", "push ecx", "push eax", "push dword ptr [esi+44]", "push dword ptr [esi+40]",
               "call PCX_hash", "add esp, 8", "mov edi, eax", "push dword ptr [esi+36]", "push dword ptr [esi+32]",
@@ -875,9 +881,16 @@ def pcx_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
                   for n in NAMES}
     for n, s in own_copies.items():
         hand_written[s.name] = f"civ3_tested_{n}"
-    sides = [("hand-written", driver("PCX_drive_hand_written", {n: s.name for n, s in own_copies.items()}),
+    # The bits of ecx and edx that each function keeps.
+    kept = {}
+    for n in NAMES:
+        ov = by_name[n][1]
+        parts = registers.ALL if ov.frame else registers.parse(ov.keeps_registers)
+        kept[n] = (registers.part_bits(parts >> 3 & 7), registers.part_bits(parts >> 6 & 7))
+    sides = [("hand-written", driver("PCX_drive_hand_written", {n: s.name for n, s in own_copies.items()}, kept),
               list(own_copies.values())),
-             ("recompiled", driver("PCX_drive_recompiled", {n: label(EXE, by_name[n][0], "O") for n in NAMES}), [])]
+             ("recompiled", driver("PCX_drive_recompiled", {n: label(EXE, by_name[n][0], "O") for n in NAMES}, kept),
+              [])]
 
     os.makedirs(data_dir, exist_ok=True)
     rng = random.Random(f"pcx:{release}")
