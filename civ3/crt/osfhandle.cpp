@@ -98,15 +98,9 @@ uint32_t bad_handle(rc::Cpu& c, uint32_t depth, uint32_t ret) {
 	return failed;
 }
 
-// _set_osfhnd's and _free_osfhnd's EBADF, with the entry's offset in esi and
-// its block's slot in edi once the handle is in range, as in the original;
-// `ret` is the return address of the _errno call.
-uint32_t bad_entry(rc::Cpu& c, uint32_t fh, uint32_t ret) {
-	const bool in_range = fh < nhandle(c);
-	const civ3::Holding esi(c, &rc::Cpu::esi, in_range ? entry_offset(fh) : c.esi);
-	const civ3::Holding edi(c, &rc::Cpu::edi, in_range ? block_slot(fh) : c.edi);
-	return bad_handle(c, 8, ret);
-}
+// _set_osfhnd's and _free_osfhnd's EBADF; `ret` is the return address of
+// the _errno call.
+uint32_t bad_entry(rc::Cpu& c, uint32_t ret) { return bad_handle(c, 8, ret); }
 
 // _set_osfhnd's and _free_osfhnd's console case: stdin, stdout and stderr
 // are Windows' standard handles too.
@@ -159,8 +153,6 @@ CIV3_CDECL(_dosmaperr) {
 		value = enoexec;
 	else
 		value = einval;
-	// The original holds the entry's index in esi, 45 for none.
-	const civ3::Holding esi(c, &rc::Cpu::esi, i);
 	const uint32_t err = civ3::call_at(c, 4, civ3__errno);
 	wr32(c, err, value);
 	return err;
@@ -194,7 +186,7 @@ CIV3_CDECL(_set_osfhnd) {
 		wr32(c, entry(c, fh) + ioinfo_osfhnd, value);
 		return 0;
 	}
-	return bad_entry(c, fh, self + 0x68);
+	return bad_entry(c, self + 0x68);
 }
 
 // _free_osfhnd(fh): frees an open entry's OS handle (-1), in a console
@@ -213,7 +205,7 @@ CIV3_CDECL(_free_osfhnd) {
 			return 0;
 		}
 	}
-	return bad_entry(c, fh, rc::return_to_host);
+	return bad_entry(c, rc::return_to_host);
 }
 
 // _alloc_osfhnd(): the first entry that is not open, under the handle
@@ -222,10 +214,12 @@ CIV3_CDECL(_free_osfhnd) {
 // takes its first; -1 when all 64 blocks are full or the allocation fails,
 // without errno (_sopen sets EMFILE).
 CIV3_CDECL(_alloc_osfhnd) {
-	// The original reserves two locals and saves four registers, and holds
-	// the block's slot in ebp, the entry in esi and the handle in edi.
+	// The original reserves two locals and saves four registers. It holds -1
+	// in edi until it has a handle, which _lock saves when it allocates, and
+	// the block's slot in ebp, which _unlock saves; at its own allocation the
+	// heap saves both, and the block's index in ebx.
 	constexpr uint32_t depth = 0x18;
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.ebp), esi(c, &rc::Cpu::esi, c.esi), edi(c, &rc::Cpu::edi, failed);
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.ebp), edi(c, &rc::Cpu::edi, failed);
 	civ3::call_at(c, depth, civ3__lock, {osfhnd_lock});
 	uint32_t fh = failed;
 	uint32_t block = 0;
@@ -234,7 +228,10 @@ CIV3_CDECL(_alloc_osfhnd) {
 		c.ebp = slot;
 		uint32_t e = rd32(c, slot);
 		if (!e) {
-			const uint32_t entries = civ3::call_at(c, depth, civ3_malloc, {ioinfo_block});
+			const uint32_t entries = [&] {
+				const civ3::Holding ebx(c, &rc::Cpu::ebx, block);
+				return civ3::call_at(c, depth, civ3_malloc, {ioinfo_block});
+			}();
 			if (entries) {
 				wr32(c, civ3::globals::_nhandle, nhandle(c) + 32);
 				wr32(c, slot, entries);
@@ -246,7 +243,6 @@ CIV3_CDECL(_alloc_osfhnd) {
 					rc::wr8(c.mem, e + ioinfo_pipech, '\n');
 				}
 				fh = block * 32;
-				c.edi = fh;
 				civ3::call_at(c, depth, civ3__lock_fhandle, {fh});
 			}
 			break;
@@ -255,7 +251,6 @@ CIV3_CDECL(_alloc_osfhnd) {
 		// The end is read again from the slot after each entry.
 		for (; e < rd32(c, slot) + ioinfo_block; e += ioinfo_size) {
 			if (rd8(c, e + ioinfo_osfile) & fopen) continue;
-			c.esi = e;
 			if (!rd32(c, e + ioinfo_lockinitflag)) make_lock(c, depth, e);
 			import_at(c, depth, civ3::imports::EnterCriticalSection, {e + ioinfo_lock});
 			// Another thread may have opened it while this one waited.
@@ -282,11 +277,9 @@ CIV3_CDECL(_alloc_osfhnd) {
 // The handle is not checked: callers have checked it against _nhandle.
 // Returns what EnterCriticalSection leaves in eax.
 CIV3_CDECL(_lock_fhandle) {
-	// The original saves three registers, and holds the entry in esi and its
-	// offset in edi.
+	// The original saves three registers.
 	constexpr uint32_t depth = 0xc;
 	const uint32_t fh = A(0), e = entry(c, fh);
-	const civ3::Holding esi(c, &rc::Cpu::esi, e), edi(c, &rc::Cpu::edi, entry_offset(fh));
 	if (!rd32(c, e + ioinfo_lockinitflag)) make_lock(c, depth, e);
 	return import_at(c, depth, civ3::imports::EnterCriticalSection, {entry(c, fh) + ioinfo_lock});
 }
@@ -318,19 +311,12 @@ CIV3_CDECL(_lock_file) {
 }
 
 // _unlock_file(stream): leaves what _lock_file entered. Returns what
-// LeaveCriticalSection leaves in eax. Later code reads the argument, GOG's
-// return addresses and what the original leaves in ecx (the text reader's
-// tests): the lock's number, which `pop ecx` takes off the stack, or _iob,
-// which it compares with, for LeaveCriticalSection.
+// LeaveCriticalSection leaves in eax. Later code reads the argument and
+// GOG's return addresses.
 CIV3_CDECL(_unlock_file) {
 	constexpr uint32_t self = civ3::entries::_unlock_file;
 	const uint32_t stream = A(0), lock = iob_lock(stream);
-	if (lock != failed) {
-		const uint32_t r = civ3::call(c, civ3__unlock, {lock}, self + 0x22);
-		c.ecx = lock;
-		return r;
-	}
-	c.ecx = civ3::globals::_iob;
+	if (lock != failed) return civ3::call(c, civ3__unlock, {lock}, self + 0x22);
 	return import_at(c, 0, civ3::imports::LeaveCriticalSection, {stream + file_lock}, self + 0x2e);
 }
 
@@ -355,15 +341,14 @@ CIV3_CDECL(_unlock_file2) {
 // _tmpfname to 0; _charbuf and _bufsiz keep what they held. NULL when every
 // slot holds a stream in use or the allocation fails.
 CIV3_CDECL(_getstream) {
-	// The original saves three registers, and holds the index in esi and 0
-	// in edi.
+	// The original saves three registers, and holds 0 in ebx and in edi,
+	// until it has a stream, which the heap saves (below _lock too).
 	constexpr uint32_t depth = 0xc;
-	const civ3::Holding esi(c, &rc::Cpu::esi, c.esi), edi(c, &rc::Cpu::edi, 0);
+	const civ3::Holding ebx(c, &rc::Cpu::ebx, 0), edi(c, &rc::Cpu::edi, 0);
 	civ3::call_at(c, depth, civ3__lock, {iob_scan_lock});
 	uint32_t stream = 0;
 	const auto nstream = [&] { return static_cast<int32_t>(rd32(c, civ3::globals::_nstream)); };
 	for (uint32_t i = 0; static_cast<int32_t>(i) < nstream(); ++i) {
-		c.esi = i;
 		const uint32_t s = rd32(c, piob_slot(c, i));
 		if (!s) {
 			const uint32_t filex = civ3::call_at(c, depth, civ3_malloc, {filex_size});

@@ -1398,8 +1398,8 @@ level = "readable"
 steam = 0x0066f322
 gog = 0x006511e6
 args = ["stream"]
-keeps.steam = { frame = [[-1, 1]], registers = ["ecx"] }
-keeps.gog = { frame = [[-7, 3]], registers = ["ecx"] }
+keeps.steam = { frame = [[-1, 1]] }
+keeps.gog = { frame = [[-7, 3]] }
 level = "readable"
 
 [_lock_file2]
