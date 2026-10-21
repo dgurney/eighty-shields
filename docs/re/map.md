@@ -116,7 +116,7 @@ effect.
 | `unknown_21` | 0x21 | uint8 | nothing of the tile's writes it; in the record |
 | `unknown_22` | 0x22 | int16 | -1 from reset |
 | `unknown_24` | 0x24 | int32 | 0 from reset and wherever a city, a building, a camp or a goody hut is added |
-| `flags` | 0x28 | uint32[3] | indexed by the flag methods' `kind`: the overlays (below), the terrain (the type in bits 12 to 15, the base in 8 to 11) and the features (bits 16 to 31: the rivers' are 24 to 27, a pine forest's 21, a snowcap's 20, a landmark's 29) |
+| `flags` | 0x28 | uint32[3] | indexed by the flag methods' `kind`: the overlays (below), the terrain (the type in bits 12 to 15, the base in 8 to 11) and the features (bits 15 to 31: the rivers' are 24 to 27, a pine forest's 21, a snowcap's 20, a landmark's 29) |
 | `unknown_34` | 0x34 | int32 | 0 from reset, and from the upgrade of a record before version 5 |
 | `unknown_38` | 0x38 | int32 | 0 from reset; not in the records |
 | `io` | 0x3c | DataIO | "TILE" |
@@ -170,7 +170,7 @@ first that fails (0 if the first does). The read:
    `old_format` (`docs/re/bic.md`): for a version before 5 `unknown_34` is
    0; for a version before 4, or with `old_format`, `old_flags` is split
    into the three flags (with `old_format` also the terrain types 11 and
-   10 become 13 and 12, and 9 becomes coast on grassland); the version
+   10 become 13 and 12, and 9 becomes coast); the version
    becomes 6.
 6. Reads the fourth record (0 if it fails), sets `unit` to -1 and returns
    the bytes read.
@@ -260,7 +260,7 @@ go through it. Bool results are in al, ids and words in ax.
 | 0x120 | `terrain_rule_74` | 0x005f92b0 / 0x005e9a60 | () -> from the TERR record's 0x74 [what: not known] |
 | 0x124 | `add_improvement` | 0x005f94e0 / 0x005e9c90 | (which, 1 to 0x11) |
 | 0x128 | `set_terrain_at` | 0x005e9270 / 0x005d9d90 (the base's: 0x005f9190 / 0x005e9940) | (type, x, y): set_*_base and set_terrain, and the map told |
-| 0x12c | `reset` | 0x005eb7a0 / 0x005dc280 (the base's: 0x005f90f0 / 0x005e98a0) | (arg): the tile's fields, then the base's reset (Tile::base_reset) |
+| 0x12c | `reset` | 0x005eb7a0 / 0x005dc280 (the base's: 0x005f90f0 / 0x005e98a0) | (type): the tile's fields, then the base's (tile_base_reset) |
 | 0x130 | `remove_improvement` | 0x005f9660 / 0x005e9e10 | (which, 0 to 0x11) |
 
 The tile's `has_road` and `has_railroad` say that a city's or a colony's
@@ -269,8 +269,9 @@ tech that the road's or railroad's worker job requires (the TFRM records 3
 and 4 at 0x48, through 0x0056d5a0 / its GOG pair on the owner); otherwise
 they test the overlays. The tile's `clear_flags` and `set_flags` also
 update the minimap at (x, y) and the city whose area the tile is in, and
-redraw the tiles around (x, y) for a mask with bit 6. The path search
-(#63) calls `get_landmass` (0xb8) and `has_camp` (0x1c).
+redraw the tiles around (x, y) for a mask with bit 6. The players' enemy
+scan (`docs/re/players.md`), which the path search (#63) calls, calls
+`get_landmass` (0xb8) and `has_camp` (0x1c).
 
 ## The coordinate helpers
 

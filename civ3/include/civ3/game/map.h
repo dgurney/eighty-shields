@@ -97,7 +97,7 @@ struct Tile : View<Tile, TileLayout> {
 	enum Flags : uint32_t {
 		overlays = 0, // what is built or found on it: Tile::Overlay; seen_overlays has the low byte
 		terrain = 1,  // the terrain: the type in bits 12 to 15, the base in 8 to 11 (Tile::Terrain)
-		features = 2, // bits 16 to 31: rivers (24 to 27, which reset clears), landmarks, pine forests [guess]
+		features = 2, // bits 15 to 31: rivers (24 to 27, which reset clears), landmarks, pine forests [guess]
 	};
 	// Bits of the overlays, as their methods name them.
 	enum Overlay : uint32_t {
@@ -201,7 +201,7 @@ struct Tile : View<Tile, TileLayout> {
 		terrain_rule_74 = 0x120,         // () -> from the TERR record's 0x74 [what: not known]
 		add_improvement = 0x124,         // (which, 1 to 0x11)
 		set_terrain_at = 0x128,          // (type, x, y): set_*_base and set_terrain, and the map told
-		reset = 0x12c,                   // (arg): the tile's fields, then the base's reset (Tile::base_reset)
+		reset = 0x12c,                   // (type): the tile's fields, then the base's (tile_base_reset)
 		remove_improvement = 0x130,      // (which, 0 to 0x11)
 	};
 	static constexpr uint32_t slot_count = 0x134 / 4;

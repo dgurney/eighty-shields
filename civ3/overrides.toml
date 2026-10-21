@@ -2241,7 +2241,7 @@ level = "readable"
 steam = 0x005e9080
 gog = 0x005d9ba0
 args = ["ecx=tile-io", "tile-records"]
-globals = { save_major = "enum:0x20", save_minor = "enum:0x10", tile_record_version = "enum:8", scenario_old_format = "enum:2" }
+globals = { tile_record_version = "one-of:-1,0,3,6,5", save_major = "one-of:0x18,0x16,0x15", save_minor = "one-of:0xa,8,7", scenario_old_format = "one-of:0,1,0x100" }
 level = "readable"
 
 # What the tiles' functions call: the base's set_terrain_at, which the
@@ -2277,7 +2277,7 @@ recompiled = true
 steam = 0x0044b760
 gog = 0x00449810
 args = ["ecx=player", "map-x", "map-y", "bool", "bool", "bool", "bool", "bool", "index", "pointer-or-null"]
-globals = { map = "map-world", "game+0x64" = "int32" }
+globals = { map = "map-world", "game+0x64" = "one-of:0,0xffffffff,5,0xa" }
 keeps.steam = { frame = [[-47, 3]] }
 keeps.gog = { frame = [[-43, 3]] }
 level = "readable"

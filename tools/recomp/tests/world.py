@@ -100,8 +100,8 @@ TILE_POOL = 12
 
 def world_tile(rng: random.Random, vtable: int) -> bytearray:
     """A tile of a small world: mostly on one landmass, its overlays (a
-    barbarian camp now and then) and what each player has seen and sees of
-    it, as bits of a few players."""
+    barbarian camp now and then) and what each player has explored and sees
+    of it, as bits of a few players."""
     t = TILE
     data = random_object(rng, t)
     t.set(data, "vtable", vtable)
@@ -114,8 +114,6 @@ def world_tile(rng: random.Random, vtable: int) -> bytearray:
         t.set(data, "visible", players() if rng.random() < 0.5 else 0, k)
     overlays = rng.getrandbits(32) & ~0x80 | (0x80 if rng.random() < 0.5 else 0)
     t.set(data, "flags", overlays, 0)
-    for p in range(32):
-        t.set(data, "seen_overlays", rng.getrandbits(8), p)
     return data
 
 

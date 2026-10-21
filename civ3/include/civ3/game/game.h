@@ -41,18 +41,18 @@ struct GameLayout {
 	embed<Random> random;              // 0x05c, the game's random number generator
 	uint8_t pad3[0x064 - 0x060];
 	uint32_t human_players;            // 0x064, a bit per player played by a person
-	uint8_t pad3b[0x148 - 0x068];
+	uint8_t pad4[0x148 - 0x068];
 	int32_t airbase_count;             // 0x148, AIBS
 	int32_t victory_location_count;    // 0x14c, VLOC
 	int32_t radar_tower_count;         // 0x150, RADT
 	int32_t outpost_count;             // 0x154, OUTP
-	uint8_t pad4[0x270 - 0x158];
+	uint8_t pad5[0x270 - 0x158];
 	uint32_t play_time;                // 0x270, in ms, added to as each save starts
-	uint8_t pad5[0x33c - 0x274];
+	uint8_t pad6[0x33c - 0x274];
 	int32_t record_version;            // 0x33c, of the GAME record: 5 as written
-	uint8_t pad6[0x370 - 0x340];
+	uint8_t pad7[0x370 - 0x340];
 	embed<Date> date;                  // 0x370
-	uint8_t pad7[0x4ec - 0x3e0];       // 0x3e0: a PLGI record, with two dates
+	uint8_t pad8[0x4ec - 0x3e0];       // 0x3e0: a PLGI record, with two dates
 	uint32_t ticks_at_save;            // 0x4ec, GetTickCount at the last load or save; not saved
 };
 static_assert(offsetof(GameLayout, save_nonce) == 0x01c);

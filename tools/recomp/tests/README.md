@@ -441,11 +441,13 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   bytes, DataIO objects of edge sizes, with and without a block, and
   records of their FOURCC or another, shorter, longer and overlapping the
   block, tiles (`world.py` describes the game's objects by field name) and
-  their four records, of every version, each shorter, longer, empty or of
-  another FOURCC, objects of a given size and vtables in globals whose slots
+  their four records, of the versions that change how they read, each
+  shorter, longer, empty or of another FOURCC, objects of a given size and
+  vtables in globals whose slots
   are callbacks, for the virtual calls of the code under test, small worlds
   (a map whose tiles call copies of the game's tile methods, and players),
-  flags whose edge states go through every combination, the C++ runtime's exceptions that own, borrow or lack their
+  flags and choices among a few values whose edge cases meet every other
+  argument's, the C++ runtime's exceptions that own, borrow or lack their
   message, references to strings and `type_info`s with and without their
   cached name, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,

@@ -132,8 +132,12 @@ order and register arguments as "<register>=<kind>":
   decorated name, with or without a cached undecorated name;
 - base:a base of strtoul's, mostly 0, 10 or 16, also invalid ones;
 - index: a small index, from 0 to 0x7FF;
-- bool: a byte's flag, 0 or 1, now and then with random high bytes; the edge
-  states go through every combination of an override's bools;
+- bool: a byte's flag, 0 or 1, now and then with random high bytes;
+- one-of:<value>,...: one of the values (mostly, in random states); the
+  edge states take bools' and one-of's edge cases from a hash of their
+  index, apart from the other kinds', which take its digits in the order of
+  the arguments and globals, so that they go through their combinations
+  wherever they are among them;
 - player: the address of a player (world.PLAYER) of index 0, 1 or 31 among
   the edge cases, mostly one of the first four, at war with most others;
 - enum:<n>: a value from 0 to n - 1 (n up to 256), or now and then one
@@ -210,13 +214,13 @@ order and register arguments as "<register>=<kind>":
 - object:<guest>@<offset>[,<guest>@<offset>...]: an object of random bytes
   whose vtable has the guest functions at those byte offsets, and random
   words elsewhere; object:<size>:<guest>@<offset>,... one of <size> bytes,
-  0x20 without, with dwords of 0 and -1 now and then (objects.random_object);
-- tile-io: the address of a tile's DataIO (objects.TILE, at its `io`), the
+  0x20 without, with dwords of 0 and -1 now and then (world.random_object);
+- tile-io: the address of a tile's DataIO (world.TILE, at its `io`), the
   ecx of the tile's record functions: a tile of random bytes whose vtable
   has callbacks where the record's upgrade calls (terrain_type,
   set_water_base, set_terrain), with an effect or none among the edge cases;
 - tile-records: the address of a tile's four records (`fourcc, size,
-  bytes`, objects.TILE_BLOCKS), one after the other, with room for them: of
+  bytes`, world.TILE_BLOCKS), one after the other, with room for them: of
   the tile's FOURCC and their sizes but in the edge cases of TILE_RECORD_EDGES,
   which go through the versions in the first record, each record a byte
   shorter, longer or empty, another FOURCC in each, and the 12 bytes that
@@ -614,7 +618,7 @@ CAT_LENGTH_EDGES = [0, 1, 2, 3, 4, 5, 8, 33]
 CAT_COUNT_EDGES = 8
 # Kinds of one dword that need no other argument: what a table's entries
 # can be, and with strings, a field of the thread's data block.
-DWORD_KINDS = {"int32", "index", "enum", "char", "pointer", "pointer-or-null", "callback", "callback-or-null",
+DWORD_KINDS = {"int32", "index", "enum", "char", "one-of", "pointer", "pointer-or-null", "callback", "callback-or-null",
                "object", "command-line", "environment", "xcpt-code", "xcpt-table", "signal-action"} | \
     set(FILE_NUMERIC)
 THREAD_KINDS = DWORD_KINDS | {"string", "string-or-null"}
@@ -1127,8 +1131,8 @@ GAME_STUBS = {
     "building_owner_at": Guest(2, RESULT + OWNER + ("ret",), game=True),
     "combat_occupier_at": Guest(4, RESULT + OWNER + ("ret",), game=True),
     "occupier_at": Guest(4, RESULT + OWNER + ("ret",), game=True),
-    # The units on a tile, of a player and kinds: mostly 0 to 3, around the
-    # counts its callers compare with, or any (with bit 8 of the queue's).
+    # The units on a tile, of a player and kinds: 0 to 3, around the counts
+    # its callers compare with, or with bit 8 of the queue's any.
     "count_units_at": Guest(6, RESULT + ("test eax, 0x100", "jnz 5f", "and eax, 3", "5:", "ret"), game=True),
 }
 # Their entries per release (variants.py).
@@ -1201,6 +1205,7 @@ class Kind:
     n: int = 0  # enum:<n> values, table:<n> entries
     entry: Kind | None = None  # a table's entries
     span: tuple[int, int] | None = (0, 0)  # image:<lo>:<hi>; None for image, the global's own bytes
+    values: tuple[int, ...] = ()  # one-of:<value>,...
     strings: bool = False  # image:strings
 
     def callbacks(self) -> set[str]:
@@ -1220,7 +1225,9 @@ class Kind:
         """How many edge cases the kind's edge states combine, 0 for kinds
         that go through theirs on their own."""
         edges = self.edges()
-        return len(edges) if edges is not None else COMBINED_KINDS.get(self.base, 0)
+        if self.base == "one-of":
+            return len(self.values)
+        return len(edges) if edges is not None else 2 if self.base == "bool" else COMBINED_KINDS.get(self.base, 0)
 
 
 def parse_kind(text: str) -> Kind:
@@ -1243,6 +1250,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, FUNCTIONS)
     if base == "function-table-end" and not param:
         return Kind(text, base)
+    if base == "one-of" and param:
+        return Kind(text, base, values=tuple(int(v, 0) & M32 for v in param.split(",")))
     if base == "tile-io" and not param:
         return Kind(text, base, TILE_IO_GUESTS)
     if base in ("xcpt-code", *COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
@@ -1274,8 +1283,6 @@ def parse_kind(text: str) -> Kind:
             if g not in CALLBACKS or not at or not 0 <= o < VTABLE_MAX or o % 4 or o in {x for _, x in guests}:
                 raise ValueError(text)
             guests.append((g, o))
-        if n and max(o for _, o in guests) >= VTABLE_MAX:
-            raise ValueError(text)
         return Kind(text, base, tuple(guests), n=n)
     if base == "table":
         n, _, entry = param.partition(":")
@@ -1743,6 +1750,8 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
     """A value of one of DWORD_KINDS, 0 if it can be null and `null`."""
     if k.edges() is not None:
         return numeric(rng, k)
+    if k.base == "one-of":
+        return one_of(rng, k, None)
     if k.base in ("pointer-or-null", "callback-or-null") and null:
         return 0
     if k.base == "signal-action":
@@ -1987,7 +1996,11 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         n = len(first)
         digit = index
         picks: dict[int, int | None] = {}  # the edge case of each map kind, or None
-        bools = 0
+        # The bools' and one-of's edge cases, from a hash of the index rather
+        # than its digits, which the other kinds take from the lowest up, so
+        # that they meet each other kind's edge cases wherever they are
+        # among the arguments.
+        apart = (index * 0x9E3779B1 & M32) >> 4
         for j, (_, k) in enumerate(args):
             edges = k.edges()
             if edges is not None:
@@ -2022,13 +2035,13 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 vals[j] = lay.place(EXCEPTION_SIZE, 0)
                 st.write(vals[j], data)
             elif k.base == "bool":
-                # Each bool its own bit of the state's index, so that the edge
-                # states go through every combination of them whatever the
-                # other kinds take; now and then with the high bytes set,
-                # which the code ignores.
-                v = index >> bools & 1 if edge else rng.randrange(2)
-                bools += 1
+                # Now and then with the high bytes set, which the code ignores.
+                v = apart & 1 if edge else rng.randrange(2)
+                apart >>= 1
                 vals[j] = v | (rng.getrandbits(24) << 8 if rng.random() < 0.25 else 0)
+            elif k.base == "one-of":
+                vals[j] = one_of(rng, k, apart % len(k.values) if edge else None)
+                apart //= len(k.values)
             elif k.base == "player":
                 vals[j] = lay.place(objects.PLAYER.size, 0)
                 st.write(vals[j], bytes(objects.player_object(rng, index % EDGES[k.base] if edge else None)))
@@ -2868,6 +2881,13 @@ def tile_io_object(rng: random.Random, lay: Layout, st, k: Kind, guests: dict[st
         records.append(lay.place(len(out), rng.randrange(4)))
         st.write(records[-1], bytes(out))
     return obj + objects.TILE_IO, records
+
+
+def one_of(rng: random.Random, k: Kind, edge: int | None) -> int:
+    """A value of a one-of kind: its edge-th, or mostly one of them."""
+    if edge is not None:
+        return k.values[edge]
+    return rng.choice(k.values) if rng.random() < 0.9 else rng.getrandbits(32)
 
 
 def result(rng: random.Random) -> int:
