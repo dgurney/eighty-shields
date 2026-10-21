@@ -1193,9 +1193,8 @@ HeapAlloc's of the size rounded up to 16 (1 for 0), `realloc` HeapReAlloc's,
 small-block heaps' paths, under `__try` blocks that the process heap's
 path does not enter, never run, nor do the small-block heaps' functions,
 which nothing else reaches. The hand-written GOG functions keep the
-process heap's paths alone, with the frame each has (its `_except_handler3`
-registration and locals), and read `__active_heap` into eax where the
-originals do, as the imports they call next see eax. `_heap_init` traps if
+process heap's paths alone, with the `_except_handler3` registration each
+links into fs:[0]. `_heap_init` traps if
 `__heap_select` ever answers otherwise. `__heap_select` stays recompiled.
 
 ### Steam's small-block heap
@@ -1260,18 +1259,23 @@ handler too.
 
 ### Frames and registers
 
-The hand-written functions keep the originals' frames and registers
-(`docs/ARCHITECTURE.md`, "Hand-written functions"): Steam's small-block
-heap's functions are register-for-register ports, as what each path leaves
-in ecx and edx, in the locals and in the argument slots it uses as
-variables is what game code can see. The originals keep the header in
-`__sbh_alloc_block`'s size slot, the region's list count's old byte in the
-top byte of an argument slot (`__sbh_free_block`'s block slot,
-`__sbh_resize_block`'s size or block slot), `realloc` the header in its
-size slot, GOG's `calloc` the product and the rounded size in its size
-slot; and they clamp a list's index with `push 3Fh; pop r`, which leaves
-0x3f below esp. eax at each import call is what the original has there
-(the stubs of the tester push it).
+The hand-written functions are `readable`: of the originals' frames they
+keep what later code reads (`tools/recomp/data/kept.json`, `docs/re/stack.md`),
+and they call at the originals' depths. That is mostly saved registers and
+the return addresses and arguments of their last calls, but also locals and
+argument slots that the originals use as variables: `__sbh_alloc_block`'s
+locals of the size and of a list's inverted bit, the header it keeps in its
+size's slot, and what it pushes last 40 bytes down (the argument or return
+address of a call, or a constant it loads with `push 3Fh; pop r`);
+`__sbh_free_block`'s locals of the group and of whether the block before is
+in use, and its block's slot, which holds the list of a free block it merges
+with and in its top byte the region's old count of groups with the merged
+block's list; `__sbh_alloc_new_group`'s local of the group; and GOG's
+`_except_handler3` registrations. Their callees save the registers they are
+called with below the stack, so the functions keep in ebx, esi, edi and ebp
+what the originals keep there at their calls (`realloc` its frame pointer,
+the block, the size and the new block, `calloc` the product, the size and
+the block). Of ecx and edx later code reads nothing.
 
 ## Formatted output and input
 

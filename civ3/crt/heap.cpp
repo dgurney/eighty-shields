@@ -15,10 +15,12 @@
 // Everything the game allocates comes from here, and the golden master hashes
 // guest memory, so the heap keeps the original's algorithms and keeps its
 // bookkeeping in guest memory, where blocks land where they land in the
-// original. The functions keep the original's frames too (civ3::push): their
-// callers' frames and later game code see what they leave on the stack. Steam's
-// functions are register-for-register ports, the paths' registers being
-// what game code may read after a call.
+// original. Of the originals' frames the functions keep only what later code
+// reads (tools/recomp/data/kept.json), and they call at the originals'
+// depths, as later code reads their callees' frames where the originals'
+// calls leave them. Their callees save the registers they are called with
+// below the stack, where later code reads some of them, so the functions keep
+// in ebx, esi, edi and ebp what the originals keep there at their calls.
 
 #include "civ3/crt/heap.h"
 #include "civ3/override.h"
@@ -37,6 +39,27 @@ namespace {
 uint32_t rd(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 void wr(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 
+// An import's call from `depth` bytes below the entry esp, through its IAT
+// slot.
+uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args,
+                   uint32_t ret = rc::return_to_host) {
+	return civ3::call_indirect_at(c, depth, rd(c, slot), args, ret);
+}
+
+// The registers of the caller, which a function that keeps its variables in
+// them for its callees gives back.
+struct Saved {
+	uint32_t ebx, esi, edi, ebp;
+	explicit Saved(const rc::Cpu& c) : ebx(c.ebx), esi(c.esi), edi(c.edi), ebp(c.ebp) {}
+	uint32_t restore(rc::Cpu& c, uint32_t r) const {
+		c.ebx = ebx;
+		c.esi = esi;
+		c.edi = edi;
+		c.ebp = ebp;
+		return r;
+	}
+};
+
 // The heap's lock (_HEAP_LOCK).
 constexpr uint32_t heap_lock = 9;
 // The largest size malloc tries (_HEAP_MAXREQ): sizes are rounded up to 16
@@ -48,69 +71,45 @@ constexpr uint32_t heap_zero_memory = 8;
 constexpr uint32_t heap_initial = 0x1000;
 
 // A size as the process heap gets it: at least 1, rounded up to 16 bytes.
-// The original makes 0 into 1 with `push 1; pop reg`.
-uint32_t round_up(rc::Cpu& c, uint32_t size) {
-	if (!size) {
-		civ3::push(c, 1);
-		size = civ3::pop(c);
-	}
-	return (size + 0xf) & ~0xfu;
-}
+uint32_t round_up(uint32_t size) { return ((size ? size : 1) + 0xf) & ~0xfu; }
 
 } // namespace
 
 // The parts both releases have the same code for, at other addresses.
 
 // operator new(size): _nh_malloc(size, 1), so a failure goes to the new
-// handler.
+// handler. Later code reads the top byte of the call's return address.
 CIV3_CDECL(operator_new) {
-	c.eax = civ3::call(c, civ3__nh_malloc, {A(0), 1}, civ3::entries::operator_new + 0xb);
-	civ3::pop_ecx(c);
-	return c.eax;
+	return civ3::call(c, civ3__nh_malloc, {A(0), 1}, civ3::entries::operator_new + 0xb);
 }
 
-// operator delete(block): free's.
-CIV3_CDECL(operator_delete) {
-	c.eax = civ3::call(c, civ3_free, {A(0)}, civ3::entries::operator_delete + 9);
-	civ3::pop_ecx(c);
-	return c.eax;
-}
+// operator delete(block): free's. Later code reads the top bytes of the
+// call's return address.
+CIV3_CDECL(operator_delete) { return civ3::call(c, civ3_free, {A(0)}, civ3::entries::operator_delete + 9); }
 
 // malloc(size): _nh_malloc(size, _newmode).
-CIV3_CDECL(malloc) {
-	c.eax = civ3::call(c, civ3__nh_malloc, {A(0), rd(c, civ3::globals::_newmode)}, civ3::entries::malloc + 0xf);
-	civ3::pop_ecx(c);
-	return c.eax;
-}
+CIV3_CDECL(malloc) { return civ3::call(c, civ3__nh_malloc, {A(0), rd(c, civ3::globals::_newmode)}); }
 
 // _nh_malloc(size, new_handler): a block of the heap, or 0. With
 // new_handler set, a failure calls the new handler (_callnewh) and tries
 // again for as long as it says it freed something. Sizes above
-// max_request fail at once.
+// max_request fail at once. Later code reads the return address of the last
+// call.
 CIV3_CDECL(_nh_malloc) {
 	constexpr uint32_t self = civ3::entries::_nh_malloc;
-	if (A(0) > max_request) return 0;
+	const uint32_t size = A(0);
+	if (size > max_request) return 0;
 	for (;;) {
-		c.eax = civ3::call(c, civ3__heap_alloc, {A(0)}, self + 0x10);
-		civ3::pop_ecx(c);
-		if (c.eax) return c.eax;
-		if (A(1) == c.eax) return c.eax;
-		c.eax = civ3::call(c, civ3__callnewh, {A(0)}, self + 0x24);
-		civ3::pop_ecx(c);
-		if (!c.eax) return 0;
+		if (const uint32_t block = civ3::call(c, civ3__heap_alloc, {size}, self + 0x10)) return block;
+		if (!A(1) || !civ3::call(c, civ3__callnewh, {size}, self + 0x24)) return 0;
 	}
 }
 
 // _callnewh(size): 1 if there is a new handler (_pnhHeap) and it returns
 // nonzero, else 0. Nothing in the game sets one.
 CIV3_CDECL(_callnewh) {
-	c.eax = rd(c, civ3::globals::_pnhHeap);
-	if (!c.eax) return 0;
-	c.eax = civ3::call_indirect(c, c.eax, {A(0)}, civ3::entries::_callnewh + 0xf);
-	civ3::pop_ecx(c);
-	if (!c.eax) return 0;
-	civ3::push(c, 1);
-	return civ3::pop(c);
+	const uint32_t handler = rd(c, civ3::globals::_pnhHeap);
+	return handler && civ3::call_indirect(c, handler, {A(0)}) ? 1 : 0;
 }
 
 #ifdef CIV3_RELEASE_STEAM
@@ -135,17 +134,7 @@ using civ3::SbhRegion;
 namespace sbh = civ3::sbh;
 namespace g = civ3::globals;
 
-uint8_t rd8(const rc::Cpu& c, uint32_t a) { return rc::rd8(c.mem, a); }
-void wr8(rc::Cpu& c, uint32_t a, uint8_t v) { rc::wr8(c.mem, a, v); }
-// `dec byte ptr [a]`: the new value.
-uint8_t dec8(rc::Cpu& c, uint32_t a) {
-	const uint8_t v = static_cast<uint8_t>(rd8(c, a) - 1);
-	wr8(c, a, v);
-	return v;
-}
-// cl as the original sets it: the low byte of ecx alone.
-void set_cl(rc::Cpu& c, uint8_t v) { c.ecx = (c.ecx & ~0xFFu) | v; }
-uint8_t cl(const rc::Cpu& c) { return static_cast<uint8_t>(c.ecx); }
+constexpr uint32_t header_bytes = sizeof(civ3::SbhHeaderLayout);
 
 // `sar r, 4`.
 uint32_t sar4(uint32_t v) { return static_cast<uint32_t>(static_cast<int32_t>(v) >> 4); }
@@ -154,149 +143,143 @@ uint32_t sar4(uint32_t v) { return static_cast<uint32_t>(static_cast<int32_t>(v)
 uint32_t list_bit(uint32_t n) { return 0x80000000u >> (n & 31); }
 
 // The free list a block of `size` bytes goes to: size / 16 - 1, at most
-// the last. The original clamps it with `push 3Fh; pop r`, which leaves
-// 0x3f below esp, so this does too.
-uint32_t list_of(rc::Cpu& c, uint32_t size) {
-	uint32_t i = sar4(size) - 1;
-	if (i > sbh::last_list) {
-		civ3::push(c, sbh::last_list);
-		i = civ3::pop(c);
-	}
-	return i;
+// the last.
+uint32_t list_of(uint32_t size) {
+	const uint32_t i = sar4(size) - 1;
+	return i > sbh::last_list ? sbh::last_list : i;
 }
 
-// The epilogue of the functions that civ3::enter_frame opens: `pop edi;
-// pop esi; pop ebx; leave`.
-void leave(rc::Cpu& c) {
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	civ3::leave_frame(c);
+// Whether the bits at `hi` and `lo` (a header's or a group's) have a free
+// list that the masks let through.
+bool has_list(rc::Cpu& c, uint32_t hi, uint32_t lo, uint32_t hi_mask, uint32_t lo_mask) {
+	return ((rd(c, lo) & lo_mask) | (rd(c, hi) & hi_mask)) != 0;
 }
+
+// Takes free list `list` of group `index` out of the region's bits, when the
+// list's last entry leaves it, and out of the header's when no group of the
+// region has the list any more. Returns the inverted bit.
+uint32_t clear_list_bits(const SbhHeader& header, const SbhRegion& region, uint32_t list, uint32_t index) {
+	const bool high = list < 0x20;
+	const uint32_t mask = ~list_bit(high ? list : list - 0x20);
+	if (high) region.group_hi()[index] &= mask;
+	else region.group_lo()[index] &= mask;
+	if (!--region.size_counts()[list]) {
+		if (high) header.entry_hi() &= mask;
+		else header.entry_lo() &= mask;
+	}
+	return mask;
+}
+
+// Puts free list `list` of group `index` into the region's bits, when its
+// first entry joins it, and into the header's when it is the region's first
+// group with the list. Returns the region's count of groups with the list
+// before.
+uint8_t set_list_bits(const SbhHeader& header, const SbhRegion& region, uint32_t list, uint32_t index) {
+	const uint8_t was = region.size_counts()[list];
+	region.size_counts()[list] = static_cast<uint8_t>(was + 1);
+	if (list < 0x20) {
+		if (!was) header.entry_hi() |= list_bit(list);
+		region.group_hi()[index] |= list_bit(list);
+	} else {
+		if (!was) header.entry_lo() |= list_bit(list - 0x20);
+		region.group_lo()[index] |= list_bit(list - 0x20);
+	}
+	return was;
+}
+
+// Puts `entry` first in the free list `head`; whether the list was empty.
+bool push_entry(rc::Cpu& c, const SbhEntry& entry, const SbhEntry& head) {
+	entry.next().set(head.next().get());
+	entry.prev().set(head.addr);
+	head.next().set(entry.addr);
+	SbhEntry(c, entry.next().get()).prev().set(entry.addr);
+	return entry.next().get() == entry.prev().get();
+}
+
+// Takes `entry` out of its free list.
+void unlink_entry(rc::Cpu& c, const SbhEntry& entry) {
+	SbhEntry(c, entry.prev().get()).next().set(entry.next().get());
+	SbhEntry(c, entry.next().get()).prev().set(entry.prev().get());
+}
+
+// Whether `entry` is the only one of its free list.
+bool alone(const SbhEntry& entry) { return entry.next().get() == entry.prev().get(); }
 
 } // namespace
 
 // free(block): a block of the small-block heap goes back to it, any other
-// to the process heap; null does nothing (and leaves eax as it was).
+// to the process heap; null does nothing (and leaves eax as it was). Later
+// code reads the top bytes of the esi the original saves and of the
+// arguments of its calls, which are at the original's depths; the original
+// keeps the block in esi, which __sbh_free_block saves.
 CIV3_CDECL(free) {
-	constexpr uint32_t self = civ3::entries::free;
-	civ3::push(c, c.esi);
-	c.esi = rd(c, c.esp + 8);
-	if (c.esi) {
-		civ3::push(c, heap_lock);
-		civ3::call(c, civ3__lock, {}, self + 0x10);
-		civ3::push(c, c.esi);
-		c.eax = civ3::call(c, civ3___sbh_find_block, {}, self + 0x16);
-		c.ecx = civ3::pop(c);
-		c.ecx = civ3::pop(c);
-		if (c.eax) {
-			civ3::push(c, c.esi);
-			civ3::push(c, c.eax);
-			civ3::call(c, civ3___sbh_free_block, {}, self + 0x23);
-			civ3::push(c, heap_lock);
-			c.eax = civ3::call(c, civ3__unlock, {}, self + 0x2a);
-			c.esp += 0xc;
-		} else {
-			civ3::push(c, heap_lock);
-			civ3::call(c, civ3__unlock, {}, self + 0x36);
-			c.ecx = civ3::pop(c);
-			c.eax = civ3::call_import(c, civ3::imports::HeapFree, {rd(c, g::_crtheap), 0, c.esi}, self + 0x46);
-		}
+	const uint32_t block = A(0);
+	civ3::leave(c, -4, c.esi);
+	if (!block) return c.eax;
+	const Saved saved(c);
+	c.esi = block;
+	civ3::call_at(c, 4, civ3__lock, {heap_lock});
+	if (const uint32_t header = civ3::call_at(c, 8, civ3___sbh_find_block, {block})) {
+		civ3::call_at(c, 4, civ3___sbh_free_block, {header, block});
+		return saved.restore(c, civ3::call_at(c, 12, civ3__unlock, {heap_lock}));
 	}
-	c.esi = civ3::pop(c);
-	return c.eax;
+	civ3::call_at(c, 4, civ3__unlock, {heap_lock});
+	return saved.restore(c, import_at(c, 4, civ3::imports::HeapFree, {rd(c, g::_crtheap), 0, block}));
 }
 
 // _heap_alloc(size): from the small-block heap up to its threshold, and
 // from the process heap when that is larger or the small-block heap has no
-// room, rounded up to 16 bytes.
+// room, rounded up to 16 bytes. Later code reads the edi the original saves,
+// the return addresses of its last calls and bytes of their arguments.
 CIV3_CDECL(_heap_alloc) {
 	constexpr uint32_t self = civ3::entries::_heap_alloc;
-	civ3::push(c, c.esi);
-	c.esi = rd(c, c.esp + 8);
-	civ3::push(c, c.edi);
-	if (c.esi <= rd(c, g::__sbh_threshold)) {
-		civ3::push(c, heap_lock);
-		civ3::call(c, civ3__lock, {}, self + 0x15);
-		civ3::push(c, c.esi);
-		c.eax = civ3::call(c, civ3___sbh_alloc_block, {}, self + 0x1b);
-		civ3::push(c, heap_lock);
-		c.edi = c.eax;
-		civ3::call(c, civ3__unlock, {}, self + 0x24);
-		c.esp += 0xc;
-		if (c.edi) {
-			c.eax = c.edi;
-			c.edi = civ3::pop(c);
-			c.esi = civ3::pop(c);
-			return c.eax;
-		}
+	const uint32_t size = A(0);
+	civ3::leave(c, -8, c.edi);
+	if (size <= rd(c, g::__sbh_threshold)) {
+		civ3::call_at(c, 8, civ3__lock, {heap_lock});
+		const uint32_t block = civ3::call_at(c, 12, civ3___sbh_alloc_block, {size});
+		civ3::call_at(c, 16, civ3__unlock, {heap_lock}, self + 0x24);
+		if (block) return block;
 	}
-	c.esi = round_up(c, c.esi);
-	c.eax = civ3::call_import(c, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), 0, c.esi}, self + 0x4b);
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	return c.eax;
+	return import_at(c, 8, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), 0, round_up(size)}, self + 0x4b);
 }
 
 // _heap_init(mtflag): the process heap, serialised unless mtflag, and the
 // small-block heap's headers. 1, or 0 if either fails.
 CIV3_CDECL(_heap_init) {
-	constexpr uint32_t self = civ3::entries::_heap_init;
-	c.eax = A(0) == 0;
-	c.eax = civ3::call_import(c, civ3::imports::HeapCreate, {c.eax, heap_initial, 0}, self + 0x17);
-	wr(c, g::_crtheap, c.eax);
-	if (!c.eax) return 0;
-	c.eax = civ3::call(c, civ3___sbh_heap_init, {}, self + 0x25);
-	if (!c.eax) {
-		civ3::call_import(c, civ3::imports::HeapDestroy, {rd(c, g::_crtheap)}, self + 0x35);
+	const uint32_t heap = import_at(c, 0, civ3::imports::HeapCreate, {A(0) == 0 ? 1u : 0u, heap_initial, 0});
+	wr(c, g::_crtheap, heap);
+	if (!heap) return 0;
+	if (!civ3::call(c, civ3___sbh_heap_init)) {
+		import_at(c, 0, civ3::imports::HeapDestroy, {rd(c, g::_crtheap)});
 		return 0;
 	}
-	civ3::push(c, 1);
-	return civ3::pop(c);
+	return 1;
 }
 
 // The small-block heap's set-up: the array of region headers, for 16 of
 // them at first, empty. 1, or 0 if the process heap has no room.
 CIV3_CDECL(__sbh_heap_init) {
-	constexpr uint32_t headers_bytes = sbh::headers_growth * sizeof(civ3::SbhHeaderLayout);
-	c.eax = civ3::call_import(c, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), 0, headers_bytes},
-	                          civ3::entries::__sbh_heap_init + 0x13);
-	wr(c, g::__sbh_pHeaderList, c.eax);
-	if (!c.eax) return 0;
+	const uint32_t headers =
+		import_at(c, 0, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), 0, sbh::headers_growth * header_bytes});
+	wr(c, g::__sbh_pHeaderList, headers);
+	if (!headers) return 0;
 	wr(c, g::__sbh_pHeaderDefer, 0);
 	wr(c, g::__sbh_cntHeaderList, 0);
-	wr(c, g::__sbh_pHeaderScan, c.eax);
+	wr(c, g::__sbh_pHeaderScan, headers);
 	wr(c, g::__sbh_sizeHeaderList, sbh::headers_growth);
-	civ3::push(c, 1);
-	return civ3::pop(c);
+	return 1;
 }
 
 // The header of the region a block is in, or 0 if no region holds it.
 CIV3_CDECL(__sbh_find_block) {
 	const uint32_t block = A(0);
-	c.ecx = rd(c, g::__sbh_cntHeaderList) * 5;
-	c.eax = rd(c, g::__sbh_pHeaderList);
-	c.ecx = c.eax + c.ecx * 4;
-	for (; c.eax < c.ecx; c.eax += sizeof(civ3::SbhHeaderLayout)) {
-		c.edx = block - SbhHeader(c, c.eax).data().get();
-		if (c.edx < sbh::region_bytes) return c.eax;
-	}
+	const uint32_t first = rd(c, g::__sbh_pHeaderList);
+	const uint32_t end = first + rd(c, g::__sbh_cntHeaderList) * header_bytes;
+	for (uint32_t header = first; header < end; header += header_bytes)
+		if (block - SbhHeader(c, header).data().get() < sbh::region_bytes) return header;
 	return 0;
 }
-
-namespace {
-
-// Whether the bits at `hi` and `lo` (a header's or a group's) have a free
-// list that the masks let through: esi's for the high word, the one at
-// `lo_mask` for the low. ecx and edi are left as the original leaves them.
-bool has_list(rc::Cpu& c, uint32_t hi, uint32_t lo, uint32_t lo_mask) {
-	c.ecx = rd(c, lo) & rd(c, lo_mask);
-	c.edi = rd(c, hi) & c.esi;
-	c.ecx |= c.edi;
-	return c.ecx != 0;
-}
-
-} // namespace
 
 // __sbh_alloc_block(size): a block of the small-block heap for `size`
 // bytes, or 0. With its header, rounded up to 16 bytes, it comes from the
@@ -307,680 +290,296 @@ bool has_list(rc::Cpu& c, uint32_t hi, uint32_t lo, uint32_t lo_mask) {
 // takes the group used last if that has such a list, else the first that
 // has. The block is the end of the list's first entry, whose rest stays
 // free, in the list of its new size.
+//
+// Later code reads the ebx and the top bytes of the edi the original saves,
+// its locals of the size and of a list's inverted bit, the argument's slot,
+// which it keeps the header in, and 40 bytes down the last of: the return
+// address of its call of __sbh_alloc_new_region, the argument of
+// __sbh_alloc_new_group, and the constants it loads with a push and a pop.
 CIV3_CDECL(__sbh_alloc_block) {
 	constexpr uint32_t self = civ3::entries::__sbh_alloc_block;
-	civ3::enter_frame(c, 0x14);
-	// The argument's slot keeps the header looked at. The locals: the end of
-	// the headers, then the group's index; the masks of the lists large
-	// enough (the high one is in esi too, and its local then holds the
-	// group); the block's size; and a list's bit, inverted.
-	const uint32_t header_slot = c.ebp + 8, size = c.ebp - 0x10, mask = c.ebp - 0x14;
-	const uint32_t headers_end = c.ebp - 4, group_index = c.ebp - 4;
-	const uint32_t lo_mask = c.ebp - 8, left = c.ebp - 8;
-	const uint32_t hi_mask = c.ebp - 0xc, group = c.ebp - 0xc;
-	c.eax = rd(c, g::__sbh_cntHeaderList) * 5;
-	c.edx = rd(c, g::__sbh_pHeaderList);
-	c.edi = c.edx + c.eax * 4;
-	c.eax = rd(c, header_slot);
-	wr(c, headers_end, c.edi);
-	c.ecx = (c.eax + 0x17) & ~0xfu;
-	wr(c, size, c.ecx);
-	c.ecx = sar4(c.ecx) - 1;
-	if (static_cast<int32_t>(c.ecx) < 0x20) {
-		c.esi = 0xFFFFFFFFu >> (c.ecx & 31);
-		wr(c, lo_mask, 0xFFFFFFFFu);
-		wr(c, hi_mask, c.esi);
+	// Where the original pushes its last calls' arguments and its constants.
+	constexpr int32_t below = -40;
+	civ3::leave(c, -28, c.ebx);
+	civ3::leave(c, -36, c.edi);
+	const uint32_t size = (A(0) + 0x17) & ~0xfu;
+	civ3::leave(c, -20, size);
+	// The masks of the lists large enough: bit 31 of the high word is list 0.
+	const uint32_t first_list = sar4(size) - 1;
+	uint32_t hi_mask = 0, lo_mask;
+	if (static_cast<int32_t>(first_list) < 0x20) {
+		hi_mask = 0xFFFFFFFFu >> (first_list & 31);
+		lo_mask = 0xFFFFFFFFu;
 	} else {
-		c.ecx -= 0x20;
-		c.eax = 0xFFFFFFFFu >> (c.ecx & 31);
-		c.esi = 0;
-		wr(c, hi_mask, c.esi);
-		wr(c, lo_mask, c.eax);
+		lo_mask = 0xFFFFFFFFu >> ((first_list - 0x20) & 31);
 	}
+	auto fits = [&](uint32_t header) { return has_list(c, header, header + 4, hi_mask, lo_mask); };
+	auto uncommitted = [&](uint32_t header) { return SbhHeader(c, header).uncommitted().get() != 0; };
 
 	// A region with a free block large enough, from the scan to the end and
 	// from the start to the scan.
-	c.eax = rd(c, g::__sbh_pHeaderScan);
-	c.ebx = c.eax;
-	wr(c, header_slot, c.ebx);
-	if (c.ebx < c.edi) {
-		while (!has_list(c, c.ebx, c.ebx + 4, lo_mask)) {
-			c.ebx += sizeof(civ3::SbhHeaderLayout);
-			wr(c, header_slot, c.ebx);
-			if (c.ebx >= rd(c, headers_end)) break;
-		}
-	}
-	bool found = c.ebx != rd(c, headers_end);
+	const uint32_t first = rd(c, g::__sbh_pHeaderList);
+	const uint32_t end = first + rd(c, g::__sbh_cntHeaderList) * header_bytes;
+	const uint32_t scan = rd(c, g::__sbh_pHeaderScan);
+	uint32_t header = scan;
+	if (header < end)
+		while (!fits(header) && (header += header_bytes) < end) {}
+	bool found = header != end;
 	if (!found) {
-		c.ebx = c.edx;
-		for (;;) {
-			wr(c, header_slot, c.ebx);
-			if (c.ebx >= c.eax || has_list(c, c.ebx, c.ebx + 4, lo_mask)) break;
-			c.ebx += sizeof(civ3::SbhHeaderLayout);
-		}
-		found = c.ebx != c.eax;
+		for (header = first; header < scan && !fits(header); header += header_bytes) {}
+		found = header != scan;
 	}
 	if (!found) {
 		// A region with a group to commit, in the same order, or a new one.
-		while (c.ebx < rd(c, headers_end) && !SbhHeader(c, c.ebx).uncommitted().get()) {
-			c.ebx += sizeof(civ3::SbhHeaderLayout);
-			wr(c, header_slot, c.ebx);
-		}
-		if (c.ebx == rd(c, headers_end)) {
-			c.ebx = c.edx;
-			for (;;) {
-				wr(c, header_slot, c.ebx);
-				if (c.ebx >= c.eax || SbhHeader(c, c.ebx).uncommitted().get()) break;
-				c.ebx += sizeof(civ3::SbhHeaderLayout);
-			}
-			if (c.ebx == c.eax) {
-				c.eax = civ3::call(c, civ3___sbh_alloc_new_region, {}, self + 0xd1);
-				c.ebx = c.eax;
-				wr(c, header_slot, c.ebx);
-				if (!c.ebx) {
-					leave(c);
+		while (header < end && !uncommitted(header)) header += header_bytes;
+		if (header == end) {
+			for (header = first; header < scan && !uncommitted(header); header += header_bytes) {}
+			if (header == scan) {
+				header = civ3::call_at(c, 36, civ3___sbh_alloc_new_region, {}, self + 0xd1);
+				if (!header) {
+					rc::wr32(c.mem, c.esp + 4, 0);
 					return 0;
 				}
 			}
 		}
-		civ3::push(c, c.ebx);
-		c.eax = civ3::call(c, civ3___sbh_alloc_new_group, {}, self + 0xe0);
-		c.ecx = civ3::pop(c);
-		c.ecx = SbhHeader(c, c.ebx).region().get();
-		wr(c, c.ecx, c.eax);
-		c.eax = SbhHeader(c, c.ebx).region().get();
-		if (rd(c, c.eax) == 0xFFFFFFFFu) {
-			leave(c);
+		// __sbh_alloc_new_group saves esi, which holds the high mask.
+		const uint32_t esi = c.esi;
+		c.esi = hi_mask;
+		const uint32_t committed = civ3::call_at(c, 36, civ3___sbh_alloc_new_group, {header});
+		c.esi = esi;
+		SbhRegion(c, SbhHeader(c, header).region().get()).group_in_use() = static_cast<int32_t>(committed);
+		if (SbhRegion(c, SbhHeader(c, header).region().get()).group_in_use() == -1) {
+			rc::wr32(c.mem, c.esp + 4, header);
 			return 0;
 		}
 	}
+	rc::wr32(c.mem, c.esp + 4, header);
+	const SbhHeader hdr(c, header);
 
 	// The group: the one used last if it has a list large enough, else the
 	// first that has.
-	wr(c, g::__sbh_pHeaderScan, c.ebx);
-	const SbhRegion region(c, SbhHeader(c, c.ebx).region().get());
-	c.eax = region.addr;
-	c.edx = static_cast<uint32_t>(region.group_in_use().get());
-	wr(c, group_index, c.edx);
-	if (c.edx == 0xFFFFFFFFu ||
-	    !has_list(c, region.group_hi()[c.edx].addr, region.group_lo()[c.edx].addr, lo_mask)) {
-		c.edx = region.group_lo()[0] & rd(c, lo_mask);
-		c.esi = region.group_hi()[0] & rd(c, hi_mask);
-		wr(c, group_index, 0);
-		c.ecx = region.group_hi()[0].addr;
-		c.edx |= c.esi;
-		c.esi = rd(c, hi_mask);
-		// ecx walks the high words; the next group's low word is 0x84 on.
-		while (!c.edx) {
-			c.edx = rd(c, c.ecx + 0x84);
-			wr(c, group_index, rd(c, group_index) + 1);
-			c.edx &= rd(c, lo_mask);
-			c.ecx += 4;
-			c.edi = c.esi & rd(c, c.ecx);
-			c.edx |= c.edi;
-		}
-		c.edx = rd(c, group_index);
-	}
+	wr(c, g::__sbh_pHeaderScan, header);
+	const SbhRegion region(c, hdr.region().get());
+	auto group_fits = [&](uint32_t i) {
+		return has_list(c, region.group_hi()[i].addr, region.group_lo()[i].addr, hi_mask, lo_mask);
+	};
+	uint32_t index = static_cast<uint32_t>(region.group_in_use().get());
+	if (index == 0xFFFFFFFFu || !group_fits(index))
+		for (index = 0; !group_fits(index); ++index) {}
 
 	// The smallest list large enough, by the group's bits.
-	wr(c, group, region.groups()[c.edx].addr);
-	c.edi = 0;
-	c.ecx = region.group_hi()[c.edx] & c.esi;
-	if (!c.ecx) {
-		c.ecx = region.group_lo()[c.edx];
-		civ3::push(c, 0x20);
-		c.ecx &= rd(c, lo_mask);
-		c.edi = civ3::pop(c);
+	const SbhGroup group = region.groups()[index];
+	uint32_t list = 0, bits = region.group_hi()[index] & hi_mask;
+	if (!bits) {
+		bits = region.group_lo()[index] & lo_mask;
+		civ3::leave(c, below, 0x20);
+		list = 0x20;
 	}
-	while (static_cast<int32_t>(c.ecx) >= 0) {
-		c.ecx <<= 1;
-		++c.edi;
-	}
+	for (; static_cast<int32_t>(bits) >= 0; bits <<= 1) ++list;
 
 	// Its first entry, and the list of what is left of it.
-	const SbhGroup grp(c, rd(c, group));
-	const SbhEntry entry = *grp.head(c.edi).next();
-	c.edx = entry.addr;
-	c.ecx = static_cast<uint32_t>(entry.size_front().get()) - rd(c, size);
-	c.esi = c.ecx;
-	wr(c, left, c.ecx);
-	c.esi = sar4(c.esi) - 1;
-	if (static_cast<int32_t>(c.esi) > static_cast<int32_t>(sbh::last_list)) {
-		civ3::push(c, sbh::last_list);
-		c.esi = civ3::pop(c);
+	const SbhEntry entry(c, group.head(list).next().get());
+	const uint32_t left = static_cast<uint32_t>(entry.size_front().get()) - size;
+	uint32_t left_list = sar4(left) - 1;
+	if (static_cast<int32_t>(left_list) > static_cast<int32_t>(sbh::last_list)) {
+		civ3::leave(c, below, sbh::last_list);
+		left_list = sbh::last_list;
 	}
-	if (c.esi != c.edi) {
+	if (left_list != list) {
 		// Out of its list, whose bits are cleared when it was the last entry
 		// (and the header's when no group has the list any more).
-		c.ecx = entry.next().get();
-		if (c.ecx == entry.prev().get()) {
-			if (static_cast<int32_t>(c.edi) < 0x20) {
-				c.ecx = c.edi;
-				c.ebx = ~list_bit(c.ecx);
-				c.ecx = rd(c, group_index);
-				c.edi = region.size_counts()[c.edi].addr;
-				wr(c, mask, c.ebx);
-				c.ebx &= region.group_hi()[c.ecx];
-				region.group_hi()[c.ecx] = c.ebx;
-				const uint8_t n = dec8(c, c.edi);
-				c.ebx = rd(c, header_slot);
-				if (!n) {
-					c.ecx = rd(c, mask);
-					SbhHeader(c, c.ebx).entry_hi() &= c.ecx;
-				}
+		if (alone(entry)) civ3::leave(c, -24, clear_list_bits(hdr, region, list, index));
+		unlink_entry(c, entry);
+		// Into the list of its new size, first, whose bits are set when it was
+		// empty. The original tells the high word's lists by a signed
+		// comparison here, which a size left over that is negative reaches.
+		if (left && push_entry(c, entry, group.head(left_list))) {
+			const uint8_t was = region.size_counts()[left_list];
+			region.size_counts()[left_list] = static_cast<uint8_t>(was + 1);
+			if (static_cast<int32_t>(left_list) < 0x20) {
+				if (!was) hdr.entry_hi() |= list_bit(left_list);
+				region.group_hi()[index] |= list_bit(left_list);
 			} else {
-				c.ecx = c.edi - 0x20;
-				c.ebx = ~list_bit(c.ecx);
-				c.ecx = rd(c, group_index);
-				c.edi = region.size_counts()[c.edi].addr;
-				c.ecx = region.group_lo()[c.ecx].addr;
-				wr(c, c.ecx, rd(c, c.ecx) & c.ebx);
-				const uint8_t n = dec8(c, c.edi);
-				wr(c, mask, c.ebx);
-				c.ebx = rd(c, header_slot);
-				if (!n) {
-					c.ecx = rd(c, mask);
-					SbhHeader(c, c.ebx).entry_lo() &= c.ecx;
-				}
+				if (!was) hdr.entry_lo() |= list_bit(left_list - 0x20);
+				region.group_lo()[index] |= list_bit(left_list - 0x20);
 			}
 		}
-		c.ecx = entry.prev().get();
-		c.edi = entry.next().get();
-		SbhEntry(c, c.ecx).next().set(c.edi);
-		c.ecx = entry.next().get();
-		c.edi = entry.prev().get();
-		SbhEntry(c, c.ecx).prev().set(c.edi);
-		if (rd(c, left)) {
-			// Into the list of its new size, first, whose bits are set when
-			// it was empty. The region's count of groups with the list is a
-			// byte, which the original keeps in the top byte of the header's
-			// argument slot.
-			const SbhEntry head = grp.head(c.esi);
-			c.edi = head.next().get();
-			c.ecx = head.addr;
-			entry.next().set(c.edi);
-			entry.prev().set(c.ecx);
-			head.next().set(c.edx);
-			c.ecx = entry.next().get();
-			SbhEntry(c, c.ecx).prev().set(c.edx);
-			c.ecx = entry.next().get();
-			if (c.ecx == entry.prev().get()) {
-				set_cl(c, region.size_counts()[c.esi]);
-				const uint8_t was = cl(c);
-				wr8(c, header_slot + 3, was);
-				set_cl(c, static_cast<uint8_t>(was + 1));
-				region.size_counts()[c.esi] = cl(c);
-				if (static_cast<int32_t>(c.esi) < 0x20) {
-					if (!rd8(c, header_slot + 3)) {
-						c.ecx = c.esi;
-						c.edi = list_bit(c.ecx);
-						SbhHeader(c, c.ebx).entry_hi() |= c.edi;
-					}
-					c.ecx = c.esi;
-					c.edi = list_bit(c.ecx);
-					c.ecx = rd(c, group_index);
-					region.group_hi()[c.ecx] |= c.edi;
-				} else {
-					if (!rd8(c, header_slot + 3)) {
-						c.ecx = c.esi - 0x20;
-						c.edi = list_bit(c.ecx);
-						SbhHeader(c, c.ebx).entry_lo() |= c.edi;
-					}
-					c.ecx = rd(c, group_index);
-					c.edi = region.group_lo()[c.ecx].addr;
-					c.ecx = c.esi - 0x20;
-					c.esi = list_bit(c.ecx);
-					wr(c, c.edi, rd(c, c.edi) | c.esi);
-				}
-			}
-		}
-		c.ecx = rd(c, left);
 	}
 	// What is left stays free before the block, which is at the entry's end.
-	if (c.ecx) {
-		entry.size_front() = static_cast<int32_t>(c.ecx);
-		entry.size_back(c.ecx) = static_cast<int32_t>(c.ecx);
+	if (left) {
+		entry.size_front() = static_cast<int32_t>(left);
+		entry.size_back(left) = static_cast<int32_t>(left);
 	}
-	c.esi = rd(c, size);
-	c.edx += c.ecx;
-	c.ecx = c.esi + 1;
-	const SbhEntry block(c, c.edx);
-	block.size_front() = static_cast<int32_t>(c.ecx);
-	block.size_back(c.esi) = static_cast<int32_t>(c.ecx);
-	c.esi = grp.addr;
-	c.ecx = static_cast<uint32_t>(grp.entries().get());
-	c.edi = c.ecx + 1;
-	grp.entries() = static_cast<int32_t>(c.edi);
+	const SbhEntry block(c, entry.addr + left);
+	block.size_front() = static_cast<int32_t>(size + 1);
+	block.size_back(size) = static_cast<int32_t>(size + 1);
 	// A group that was empty is no longer the one to decommit.
-	if (!c.ecx && c.ebx == rd(c, g::__sbh_pHeaderDefer)) {
-		c.ecx = rd(c, group_index);
-		if (c.ecx == rd(c, g::__sbh_indGroupDefer)) wr(c, g::__sbh_pHeaderDefer, 0);
-	}
-	c.ecx = rd(c, group_index);
-	region.group_in_use() = static_cast<int32_t>(c.ecx);
-	c.eax = c.edx + 4;
-	leave(c);
-	return c.eax;
+	if (!group.entries()++ && header == rd(c, g::__sbh_pHeaderDefer) && index == rd(c, g::__sbh_indGroupDefer))
+		wr(c, g::__sbh_pHeaderDefer, 0);
+	region.group_in_use() = static_cast<int32_t>(index);
+	return block.addr + 4;
 }
-
-namespace {
-
-// Takes free list `list` of the group `group_index` out of the bits of the
-// region in eax, when the list's last entry leaves it, and out of the
-// header's (in the argument slot `header_slot`) when no group of the region
-// has the list any more. The original builds the inverted bit in `mask`
-// and the address of the region's count of groups with the list in
-// `count`, and leaves the header in ecx when it gets there.
-void clear_list_bits(rc::Cpu& c, uint32_t& mask, uint32_t& count, uint32_t list, uint32_t group_index,
-                     uint32_t header_slot) {
-	const SbhRegion region(c, c.eax);
-	const bool high = list < 0x20;
-	mask = ~list_bit(high ? list : list - 0x20);
-	count = region.size_counts()[list].addr;
-	if (high) region.group_hi()[group_index] &= mask;
-	else region.group_lo()[group_index] &= mask;
-	if (!dec8(c, count)) {
-		c.ecx = rd(c, header_slot);
-		const SbhHeader header(c, c.ecx);
-		if (high) header.entry_hi() &= mask;
-		else header.entry_lo() &= mask;
-	}
-}
-
-// Puts free list `list` of the group in edx into the bits of the region in
-// eax, when its first entry joins it, and into the header's (in the
-// argument slot `header_slot`) when it is the region's first group with the
-// list. The count's old byte goes to `count_byte`, the top byte of an
-// argument slot. The original builds the header's bit in `reg`, and leaves
-// the region's bits in eax and the bit in edx and ecx.
-void set_list_bits(rc::Cpu& c, uint32_t& reg, uint32_t list, uint32_t count_byte, uint32_t header_slot) {
-	const SbhRegion region(c, c.eax);
-	set_cl(c, region.size_counts()[list]);
-	const uint8_t was = cl(c);
-	wr8(c, count_byte, was);
-	set_cl(c, static_cast<uint8_t>(was + 1));
-	region.size_counts()[list] = cl(c);
-	if (list < 0x20) {
-		if (!rd8(c, count_byte)) {
-			c.ecx = list;
-			reg = list_bit(c.ecx);
-			c.ecx = rd(c, header_slot);
-			SbhHeader(c, c.ecx).entry_hi() |= reg;
-		}
-		c.eax = region.group_hi()[c.edx].addr;
-		c.edx = 0x80000000u;
-		c.ecx = list;
-	} else {
-		if (!rd8(c, count_byte)) {
-			c.ecx = list - 0x20;
-			reg = list_bit(c.ecx);
-			c.ecx = rd(c, header_slot);
-			SbhHeader(c, c.ecx).entry_lo() |= reg;
-		}
-		c.eax = region.group_lo()[c.edx].addr;
-		c.ecx = list - 0x20;
-		c.edx = 0x80000000u;
-	}
-	c.edx >>= c.ecx & 31;
-	wr(c, c.eax, rd(c, c.eax) | c.edx);
-}
-
-} // namespace
 
 // __sbh_free_block(header, block): the block back to its group, merged
 // with the free blocks before and after it, into the list of its new size.
 // A group that ends up empty is decommitted, but only when another one does
 // (__sbh_pHeaderDefer and __sbh_indGroupDefer remember it till then, unless
 // it is used again), and a region whose groups are all decommitted then is
-// released, its header taken out of the array.
+// released, its header taken out of the array. Returns what the original
+// leaves in eax: the group, or the header it defers.
+//
+// Later code reads the esi and edi the original saves, its locals of the
+// group and of whether the block before is in use, and the block's
+// argument slot, which it keeps the list of a free block it merges with in
+// (the block until then), and whose top byte gets the region's count of
+// groups with the merged block's list.
 CIV3_CDECL(__sbh_free_block) {
-	constexpr uint32_t self = civ3::entries::__sbh_free_block;
-	civ3::enter_frame(c, 0x14);
-	// The block's argument slot gets the list of the free block it merges
-	// with; the locals are the sizes of the block before (with its in-use
-	// bit) and after it (then the one before it), the merged size, the
-	// group, and whether the one before is in use.
-	const uint32_t header_slot = c.ebp + 8, list_slot = c.ebp + 0xc;
-	const uint32_t prev_size = c.ebp - 4, next_size = c.ebp - 8, prev_entry = c.ebp - 8;
-	const uint32_t merged = c.ebp - 0xc, group = c.ebp - 0x10, prev_used = c.ebp - 0x14;
-	c.edx = rd(c, list_slot);
-	c.ecx = rd(c, header_slot);
-	const SbhHeader header(c, c.ecx);
-	c.eax = header.region().get();
-	c.esi = c.edx - header.data().get();
-	c.ebx = rd(c, c.edx - 4);
-	c.edx -= 4;
-	c.esi >>= 15;
-	c.edi = rd(c, c.edx - 4);
-	--c.ebx;
-	wr(c, prev_size, c.edi);
-	c.ecx = SbhRegion(c, c.eax).groups()[c.esi].addr;
-	wr(c, merged, c.ebx);
-	wr(c, group, c.ecx);
-	c.ecx = rd(c, c.ebx + c.edx);
-	wr(c, next_size, c.ecx);
-	if (!(c.ecx & 1)) {
+	const SbhHeader header(c, A(0));
+	const uint32_t list_slot = c.esp + 8;
+	civ3::leave(c, -32, c.esi);
+	civ3::leave(c, -36, c.edi);
+	const SbhRegion region(c, header.region().get());
+	const uint32_t index = (A(1) - header.data().get()) >> 15;
+	SbhEntry entry(c, A(1) - 4);
+	uint32_t size = rd(c, entry.addr) - 1;
+	const uint32_t prev_size = rd(c, entry.addr - 4);
+	const SbhGroup group = region.groups()[index];
+	civ3::leave(c, -20, group.addr);
+	const uint32_t next_size = rd(c, entry.addr + size);
+	if (!(next_size & 1)) {
 		// The free block after it, out of its list.
-		c.ecx = sar4(c.ecx);
-		civ3::push(c, sbh::last_list);
-		--c.ecx;
-		c.edi = civ3::pop(c);
-		wr(c, list_slot, c.ecx);
-		if (c.ecx > c.edi) wr(c, list_slot, c.edi);
-		const SbhEntry next(c, c.ebx + c.edx);
-		c.ecx = next.next().get();
-		if (c.ecx == next.prev().get()) {
-			c.ecx = rd(c, list_slot);
-			clear_list_bits(c, c.edi, c.ecx, c.ecx, c.esi, header_slot);
-		}
-		c.ecx = next.prev().get();
-		c.edi = next.next().get();
-		SbhEntry(c, c.ecx).next().set(c.edi);
-		c.ecx = next.next().get();
-		c.edi = next.prev().get();
-		c.ebx += rd(c, next_size);
-		SbhEntry(c, c.ecx).prev().set(c.edi);
-		wr(c, merged, c.ebx);
+		const uint32_t next_list = list_of(next_size);
+		wr(c, list_slot, next_list);
+		const SbhEntry next(c, entry.addr + size);
+		if (alone(next)) clear_list_bits(header, region, next_list, index);
+		unlink_entry(c, next);
+		size += next_size;
 	}
-	c.edi = list_of(c, c.ebx);
-	c.ecx = rd(c, prev_size) & 1;
-	wr(c, prev_used, c.ecx);
-	if (!c.ecx) {
+	uint32_t list = list_of(size);
+	const uint32_t prev_used = prev_size & 1;
+	civ3::leave(c, -24, prev_used);
+	if (!prev_used) {
 		// The free block before it, which it merges into, out of its list
 		// unless that is the list of the merged size.
-		c.edx -= rd(c, prev_size);
-		c.ecx = sar4(rd(c, prev_size));
-		civ3::push(c, sbh::last_list);
-		wr(c, prev_entry, c.edx);
-		--c.ecx;
-		c.edx = civ3::pop(c);
-		wr(c, list_slot, c.ecx);
-		if (c.ecx > c.edx) {
-			wr(c, list_slot, c.edx);
-			c.ecx = c.edx;
+		const SbhEntry prev(c, entry.addr - prev_size);
+		const uint32_t prev_list = list_of(prev_size);
+		wr(c, list_slot, prev_list);
+		size += prev_size;
+		list = list_of(size);
+		if (prev_list != list) {
+			if (alone(prev)) clear_list_bits(header, region, prev_list, index);
+			unlink_entry(c, prev);
 		}
-		c.ebx += rd(c, prev_size);
-		c.edi = c.ebx;
-		wr(c, merged, c.ebx);
-		c.edi = sar4(c.edi) - 1;
-		if (c.edi > c.edx) c.edi = c.edx;
-		if (c.ecx != c.edi) {
-			const SbhEntry prev(c, rd(c, prev_entry));
-			c.ecx = prev.addr;
-			c.edx = prev.next().get();
-			if (c.edx == prev.prev().get()) {
-				c.ecx = rd(c, list_slot);
-				clear_list_bits(c, c.edx, c.ecx, c.ecx, c.esi, header_slot);
-			}
-			c.ecx = prev.addr;
-			c.edx = prev.prev().get();
-			c.ecx = prev.next().get();
-			SbhEntry(c, c.edx).next().set(c.ecx);
-			c.ecx = prev.addr;
-			c.edx = prev.next().get();
-			c.ecx = prev.prev().get();
-			SbhEntry(c, c.edx).prev().set(c.ecx);
-		}
-		c.edx = rd(c, prev_entry);
+		entry = prev;
 	}
-	if (rd(c, prev_used) || rd(c, list_slot) != c.edi) {
-		// Into the list of the merged size, first.
-		const SbhEntry entry(c, c.edx);
-		const SbhEntry head = SbhGroup(c, rd(c, group)).head(c.edi);
-		c.ecx = head.next().get();
-		entry.next().set(c.ecx);
-		c.ecx = head.addr;
-		entry.prev().set(c.ecx);
-		head.next().set(c.edx);
-		c.ecx = entry.next().get();
-		SbhEntry(c, c.ecx).prev().set(c.edx);
-		c.ecx = entry.next().get();
-		if (c.ecx == entry.prev().get()) {
-			const uint32_t count_byte = list_slot + 3;
-			set_cl(c, rd8(c, c.edi + c.eax + 4));
-			const uint8_t was = cl(c);
-			wr8(c, count_byte, was);
-			set_cl(c, static_cast<uint8_t>(was + 1));
-			wr8(c, c.edi + c.eax + 4, cl(c));
-			const SbhRegion region(c, c.eax);
-			if (c.edi < 0x20) {
-				if (!rd8(c, count_byte)) {
-					c.ecx = c.edi;
-					c.ebx = list_bit(c.ecx);
-					c.ecx = rd(c, header_slot);
-					SbhHeader(c, c.ecx).entry_hi() |= c.ebx;
-				}
-				c.ecx = c.edi;
-				c.ebx = list_bit(c.ecx);
-				c.eax = region.group_hi()[c.esi].addr;
-				wr(c, c.eax, rd(c, c.eax) | c.ebx);
-			} else {
-				if (!rd8(c, count_byte)) {
-					c.ecx = c.edi - 0x20;
-					c.ebx = list_bit(c.ecx);
-					c.ecx = rd(c, header_slot);
-					SbhHeader(c, c.ecx).entry_lo() |= c.ebx;
-				}
-				c.ecx = c.edi - 0x20;
-				c.edi = list_bit(c.ecx);
-				c.eax = region.group_lo()[c.esi].addr;
-				wr(c, c.eax, rd(c, c.eax) | c.edi);
-			}
-			c.ebx = rd(c, merged);
+	// Into the list of the merged size, first.
+	if ((prev_used || rd(c, list_slot) != list) && push_entry(c, entry, group.head(list)))
+		rc::wr8(c.mem, list_slot + 3, set_list_bits(header, region, list, index));
+	entry.size_front() = static_cast<int32_t>(size);
+	entry.size_back(size) = static_cast<int32_t>(size);
+	if (--group.entries() != 0) return group.addr;
+
+	// The group is empty: the one remembered before is decommitted now, and
+	// this one remembered instead.
+	uint32_t deferred = header.addr;
+	if (const uint32_t defer = rd(c, g::__sbh_pHeaderDefer)) {
+		// The region's header comes out of the array where every group of it
+		// is decommitted. The original keeps its frame pointer, VirtualFree's
+		// address, the group's index and a group's bytes (MEM_RELEASE's value
+		// too, which the release passes again) in ebp, edi, esi and ebx, which
+		// memmove saves.
+		constexpr uint32_t mem_decommit = 0x4000, mem_release = 0x8000;
+		static_assert(mem_release == sbh::group_bytes);
+		const uint32_t virtual_free = rd(c, civ3::imports::VirtualFree);
+		civ3::call_indirect_at(c, 36, virtual_free,
+		                       {(rd(c, g::__sbh_indGroupDefer) << 15) + SbhHeader(c, defer).data().get(),
+		                        sbh::group_bytes, mem_decommit});
+		SbhHeader(c, rd(c, g::__sbh_pHeaderDefer)).uncommitted() |= list_bit(rd(c, g::__sbh_indGroupDefer));
+		const SbhHeader other(c, rd(c, g::__sbh_pHeaderDefer));
+		const SbhRegion other_region(c, other.region().get());
+		other_region.group_lo()[rd(c, g::__sbh_indGroupDefer)] = 0;
+		--other_region.size_counts()[sbh::last_list];
+		SbhHeader released = other;
+		if (!other_region.size_counts()[sbh::last_list]) {
+			other.entry_lo() &= 0xFFFFFFFEu;
+			released = SbhHeader(c, rd(c, g::__sbh_pHeaderDefer));
+		}
+		if (released.uncommitted() == 0xFFFFFFFFu) {
+			civ3::call_indirect_at(c, 36, virtual_free, {released.data().get(), 0, mem_release});
+			const SbhHeader gone(c, rd(c, g::__sbh_pHeaderDefer));
+			import_at(c, 36, civ3::imports::HeapFree, {rd(c, g::_crtheap), 0, gone.region().get()});
+			const uint32_t list_end = rd(c, g::__sbh_cntHeaderList) * header_bytes + rd(c, g::__sbh_pHeaderList);
+			const uint32_t at = rd(c, g::__sbh_pHeaderDefer);
+			const Saved saved(c);
+			c.ebp = c.esp - 4;
+			c.ebx = mem_release;
+			c.esi = index;
+			c.edi = virtual_free;
+			civ3::call_at(c, 36, civ3_memmove, {at, at + header_bytes, list_end - at - header_bytes});
+			saved.restore(c, 0);
+			wr(c, g::__sbh_cntHeaderList, rd(c, g::__sbh_cntHeaderList) - 1);
+			if (deferred > rd(c, g::__sbh_pHeaderDefer)) deferred -= header_bytes;
+			wr(c, g::__sbh_pHeaderScan, rd(c, g::__sbh_pHeaderList));
 		}
 	}
-	c.eax = rd(c, group);
-	const SbhEntry entry(c, c.edx);
-	entry.size_front() = static_cast<int32_t>(c.ebx);
-	entry.size_back(c.ebx) = static_cast<int32_t>(c.ebx);
-	const SbhGroup grp(c, c.eax);
-	if (--grp.entries() == 0) {
-		// The group is empty: the one remembered before is decommitted now,
-		// and this one remembered instead.
-		c.eax = rd(c, g::__sbh_pHeaderDefer);
-		if (c.eax) {
-			// ebx holds a group's bytes for the decommit, which are
-			// MEM_RELEASE's value too, and the release passes it again.
-			constexpr uint32_t mem_decommit = 0x4000, mem_release = 0x8000;
-			static_assert(mem_release == sbh::group_bytes);
-			c.ecx = rd(c, g::__sbh_indGroupDefer);
-			c.edi = rd(c, civ3::imports::VirtualFree);
-			c.ecx <<= 15;
-			c.ecx += SbhHeader(c, c.eax).data().get();
-			c.ebx = sbh::group_bytes;
-			civ3::call_indirect(c, c.edi, {c.ecx, c.ebx, mem_decommit}, self + 0x259);
-			c.ecx = rd(c, g::__sbh_indGroupDefer);
-			SbhHeader deferred(c, rd(c, g::__sbh_pHeaderDefer));
-			c.edx = list_bit(c.ecx);
-			deferred.uncommitted() |= c.edx;
-			deferred = SbhHeader(c, rd(c, g::__sbh_pHeaderDefer));
-			c.ecx = rd(c, g::__sbh_indGroupDefer);
-			const SbhRegion region(c, deferred.region().get());
-			c.eax = region.addr;
-			region.group_lo()[c.ecx] = 0;
-			--region.size_counts()[sbh::last_list];
-			c.eax = deferred.addr;
-			c.ecx = region.addr;
-			if (!region.size_counts()[sbh::last_list]) {
-				deferred.entry_lo() &= 0xFFFFFFFEu;
-				c.eax = rd(c, g::__sbh_pHeaderDefer);
-			}
-			if (SbhHeader(c, c.eax).uncommitted() == 0xFFFFFFFFu) {
-				// Every group of the region is decommitted: the region goes.
-				civ3::call_indirect(c, c.edi, {SbhHeader(c, c.eax).data().get(), 0, c.ebx}, self + 0x2b4);
-				c.eax = rd(c, g::__sbh_pHeaderDefer);
-				civ3::call_import(c, civ3::imports::HeapFree,
-				                  {rd(c, g::_crtheap), 0, SbhHeader(c, c.eax).region().get()}, self + 0x2ca);
-				c.eax = rd(c, g::__sbh_cntHeaderList) * 5;
-				c.edx = rd(c, g::__sbh_pHeaderList);
-				c.eax <<= 2;
-				c.ecx = c.eax;
-				c.eax = rd(c, g::__sbh_pHeaderDefer);
-				c.ecx -= c.eax;
-				c.ecx = c.ecx + c.edx - sizeof(civ3::SbhHeaderLayout);
-				civ3::push(c, c.ecx);
-				c.ecx = c.eax + sizeof(civ3::SbhHeaderLayout);
-				civ3::push(c, c.ecx);
-				civ3::push(c, c.eax);
-				civ3::call(c, civ3_memmove, {}, self + 0x2f3);
-				c.eax = rd(c, header_slot);
-				c.esp += 0xc;
-				wr(c, g::__sbh_cntHeaderList, rd(c, g::__sbh_cntHeaderList) - 1);
-				if (c.eax > rd(c, g::__sbh_pHeaderDefer)) c.eax -= sizeof(civ3::SbhHeaderLayout);
-				c.ecx = rd(c, g::__sbh_pHeaderList);
-				wr(c, g::__sbh_pHeaderScan, c.ecx);
-			} else {
-				c.eax = rd(c, header_slot);
-			}
-		} else {
-			c.eax = rd(c, header_slot);
-		}
-		wr(c, g::__sbh_pHeaderDefer, c.eax);
-		wr(c, g::__sbh_indGroupDefer, c.esi);
-	}
-	leave(c);
-	return c.eax;
+	wr(c, g::__sbh_pHeaderDefer, deferred);
+	wr(c, g::__sbh_indGroupDefer, index);
+	return deferred;
 }
 
 // __sbh_resize_block(header, block, size): the block grown in place into
 // the free block after it, or shrunk with what it gives up freed (merged
-// with a free block after it). 1, or 0 when it cannot grow.
+// with a free block after it). 1, or 0 when it cannot grow. Later code reads
+// the ebp the original saves.
 CIV3_CDECL(__sbh_resize_block) {
-	civ3::enter_frame(c, 0xc);
-	// The size's slot gets the block's old size, then when it grows the head
-	// of a list and when it shrinks the size it frees; the block's slot gets
-	// the block it frees. The locals are the next block's size (then what is
-	// left of it), its list and the group.
-	const uint32_t header_slot = c.ebp + 8, block_slot = c.ebp + 0xc, size_slot = c.ebp + 0x10;
-	const uint32_t next_size = c.ebp - 4, next_list = c.ebp - 8, group = c.ebp - 0xc;
-	c.ecx = rd(c, header_slot);
-	c.eax = rd(c, size_slot);
-	c.edi = rd(c, block_slot);
-	c.edx = c.edi;
-	c.esi = c.eax + 0x17;
-	const SbhHeader header(c, c.ecx);
-	c.edx -= header.data().get();
-	c.eax = header.region().get();
-	c.esi &= ~0xfu;
-	c.edx >>= 15;
-	const SbhRegion region(c, c.eax);
-	c.ecx = region.groups()[c.edx].addr;
-	wr(c, group, c.ecx);
-	c.ecx = rd(c, c.edi - 4) - 1;
-	wr(c, size_slot, c.ecx);
-	c.ebx = rd(c, c.ecx + c.edi - 4);
-	c.edi = c.ecx + c.edi - 4;
-	wr(c, next_size, c.ebx);
-	if (static_cast<int32_t>(c.esi) > static_cast<int32_t>(c.ecx)) {
+	civ3::leave(c, -4, c.ebp);
+	const SbhHeader header(c, A(0));
+	const uint32_t block = A(1);
+	const uint32_t size = (A(2) + 0x17) & ~0xfu;
+	const uint32_t index = (block - header.data().get()) >> 15;
+	const SbhRegion region(c, header.region().get());
+	const SbhGroup group = region.groups()[index];
+	const uint32_t old_size = rd(c, block - 4) - 1;
+	const SbhEntry next(c, old_size + block - 4);
+	const uint32_t next_size = static_cast<uint32_t>(next.size_front().get());
+	if (static_cast<int32_t>(size) > static_cast<int32_t>(old_size)) {
 		// It grows into the next block, which must be free and large enough.
-		if (c.ebx & 1) {
-			leave(c);
-			return 0;
+		if (next_size & 1) return 0;
+		if (static_cast<int32_t>(size) > static_cast<int32_t>(next_size + old_size)) return 0;
+		const uint32_t next_list = list_of(next_size);
+		if (alone(next)) clear_list_bits(header, region, next_list, index);
+		unlink_entry(c, next);
+		const uint32_t left = next_size + (old_size - size);
+		if (static_cast<int32_t>(left) > 0) {
+			// What is left of it stays free after the block, first in the list
+			// of its size.
+			const SbhEntry rest(c, block + size - 4);
+			const uint32_t list = list_of(left);
+			if (push_entry(c, rest, group.head(list))) set_list_bits(header, region, list, index);
+			rest.size_front() = static_cast<int32_t>(left);
+			rest.size_back(left) = static_cast<int32_t>(left);
 		}
-		c.ebx += c.ecx;
-		if (static_cast<int32_t>(c.esi) > static_cast<int32_t>(c.ebx)) {
-			leave(c);
-			return 0;
-		}
-		c.ecx = sar4(rd(c, next_size)) - 1;
-		wr(c, next_list, c.ecx);
-		if (c.ecx > sbh::last_list) {
-			civ3::push(c, sbh::last_list);
-			c.ecx = civ3::pop(c);
-			wr(c, next_list, c.ecx);
-		}
-		const SbhEntry next(c, c.edi);
-		c.ebx = next.next().get();
-		if (c.ebx == next.prev().get()) clear_list_bits(c, c.ebx, c.ecx, c.ecx, c.edx, header_slot);
-		c.ecx = next.prev().get();
-		c.ebx = next.next().get();
-		SbhEntry(c, c.ecx).next().set(c.ebx);
-		c.ecx = next.next().get();
-		c.edi = next.prev().get();
-		SbhEntry(c, c.ecx).prev().set(c.edi);
-		c.ecx = rd(c, size_slot) - c.esi;
-		wr(c, next_size, rd(c, next_size) + c.ecx);
-		if (static_cast<int32_t>(rd(c, next_size)) > 0) {
-			// What is left of it stays free after the block, first in the
-			// list of its size.
-			c.ecx = rd(c, block_slot) + c.esi - 4;
-			c.edi = list_of(c, rd(c, next_size));
-			const SbhEntry rest(c, c.ecx);
-			c.ebx = SbhGroup(c, rd(c, group)).head(c.edi).addr;
-			wr(c, size_slot, c.ebx);
-			c.ebx = SbhEntry(c, c.ebx).next().get();
-			rest.next().set(c.ebx);
-			c.ebx = rd(c, size_slot);
-			rest.prev().set(c.ebx);
-			SbhEntry(c, c.ebx).next().set(c.ecx);
-			c.ebx = rest.next().get();
-			SbhEntry(c, c.ebx).prev().set(c.ecx);
-			c.ebx = rest.next().get();
-			if (c.ebx == rest.prev().get()) set_list_bits(c, c.ebx, c.edi, size_slot + 3, header_slot);
-			c.edx = rd(c, block_slot);
-			c.ecx = rd(c, next_size);
-			c.eax = c.edx + c.esi - 4;
-			SbhEntry(c, c.eax).size_front() = static_cast<int32_t>(c.ecx);
-			SbhEntry(c, c.eax).size_back(c.ecx) = static_cast<int32_t>(c.ecx);
-		} else {
-			c.edx = rd(c, block_slot);
-		}
-		c.eax = c.esi + 1;
-		wr(c, c.edx - 4, c.eax);
-		wr(c, c.edx + c.esi - 8, c.eax);
-	} else if (c.esi != c.ecx) {
+		wr(c, block - 4, size + 1);
+		wr(c, block + size - 8, size + 1);
+	} else if (size != old_size) {
 		// It shrinks: what it gives up is freed, merged with the next block
 		// if that is free.
-		c.ebx = rd(c, block_slot);
-		wr(c, size_slot, rd(c, size_slot) - c.esi);
-		c.ecx = c.esi + 1;
-		wr(c, c.ebx - 4, c.ecx);
-		c.ebx = c.ebx + c.esi - 4;
-		wr(c, block_slot, c.ebx);
-		wr(c, c.ebx - 4, c.ecx);
-		c.esi = list_of(c, rd(c, size_slot));
-		if (!(rd8(c, next_size) & 1)) {
-			c.esi = list_of(c, rd(c, next_size));
-			const SbhEntry next(c, c.edi);
-			c.ecx = next.next().get();
-			if (c.ecx == next.prev().get()) {
-				if (c.esi < 0x20) {
-					c.ecx = c.esi;
-					clear_list_bits(c, c.ebx, c.esi, c.esi, c.edx, header_slot);
-				} else {
-					clear_list_bits(c, c.ebx, c.ecx, c.esi, c.edx, header_slot);
-				}
-				c.ebx = rd(c, block_slot);
-			}
-			c.ecx = next.prev().get();
-			c.esi = next.next().get();
-			SbhEntry(c, c.ecx).next().set(c.esi);
-			c.ecx = next.next().get();
-			c.esi = next.prev().get();
-			SbhEntry(c, c.ecx).prev().set(c.esi);
-			c.esi = rd(c, size_slot) + rd(c, next_size);
-			wr(c, size_slot, c.esi);
-			c.esi = list_of(c, c.esi);
+		uint32_t freed_size = old_size - size;
+		wr(c, block - 4, size + 1);
+		const SbhEntry freed(c, block + size - 4);
+		wr(c, freed.addr - 4, size + 1);
+		uint32_t list = list_of(freed_size);
+		if (!(next_size & 1)) {
+			if (alone(next)) clear_list_bits(header, region, list_of(next_size), index);
+			unlink_entry(c, next);
+			freed_size += next_size;
+			list = list_of(freed_size);
 		}
-		const SbhEntry freed(c, c.ebx);
-		const SbhEntry head = SbhGroup(c, rd(c, group)).head(c.esi);
-		c.edi = head.next().get();
-		c.ecx = head.addr;
-		freed.next().set(c.edi);
-		freed.prev().set(c.ecx);
-		head.next().set(c.ebx);
-		c.ecx = freed.next().get();
-		SbhEntry(c, c.ecx).prev().set(c.ebx);
-		c.ecx = freed.next().get();
-		if (c.ecx == freed.prev().get()) set_list_bits(c, c.edi, c.esi, block_slot + 3, header_slot);
-		c.eax = rd(c, size_slot);
-		freed.size_front() = static_cast<int32_t>(c.eax);
-		freed.size_back(c.eax) = static_cast<int32_t>(c.eax);
+		if (push_entry(c, freed, group.head(list))) set_list_bits(header, region, list, index);
+		freed.size_front() = static_cast<int32_t>(freed_size);
+		freed.size_back(freed_size) = static_cast<int32_t>(freed_size);
 	}
-	civ3::push(c, 1);
-	c.eax = civ3::pop(c);
-	leave(c);
-	return c.eax;
+	return 1;
 }
 
 // __sbh_alloc_new_region(): a new region's header, at the end of the array
@@ -988,232 +587,102 @@ CIV3_CDECL(__sbh_resize_block) {
 // bookkeeping from the process heap and its 1 MiB of address space
 // reserved, none of it committed. 0 if any of that fails.
 CIV3_CDECL(__sbh_alloc_new_region) {
-	constexpr uint32_t self = civ3::entries::__sbh_alloc_new_region;
 	constexpr uint32_t mem_reserve = 0x2000, page_readwrite = 4;
-	c.eax = rd(c, g::__sbh_cntHeaderList);
-	c.ecx = rd(c, g::__sbh_sizeHeaderList);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	c.edi = 0;
-	auto fail = [&c] {
-		c.edi = civ3::pop(c);
-		c.esi = civ3::pop(c);
-		return 0u;
-	};
-	if (c.eax == c.ecx) {
-		c.eax = (c.ecx + sbh::headers_growth) * sizeof(civ3::SbhHeaderLayout);
-		c.eax = civ3::call_import(c, civ3::imports::HeapReAlloc,
-		                          {rd(c, g::_crtheap), c.edi, rd(c, g::__sbh_pHeaderList), c.eax}, self + 0x2e);
-		if (c.eax == c.edi) return fail();
+	uint32_t count = rd(c, g::__sbh_cntHeaderList);
+	const uint32_t room = rd(c, g::__sbh_sizeHeaderList);
+	if (count == room) {
+		const uint32_t headers = import_at(c, 8, civ3::imports::HeapReAlloc,
+		                                   {rd(c, g::_crtheap), 0, rd(c, g::__sbh_pHeaderList),
+		                                    (room + sbh::headers_growth) * header_bytes});
+		if (!headers) return 0;
 		wr(c, g::__sbh_sizeHeaderList, rd(c, g::__sbh_sizeHeaderList) + sbh::headers_growth);
-		wr(c, g::__sbh_pHeaderList, c.eax);
-		c.eax = rd(c, g::__sbh_cntHeaderList);
+		wr(c, g::__sbh_pHeaderList, headers);
+		count = rd(c, g::__sbh_cntHeaderList);
 	}
-	c.ecx = rd(c, g::__sbh_pHeaderList);
-	c.eax *= 5;
-	c.esi = c.ecx + c.eax * 4;
-	const SbhHeader header(c, c.esi);
-	c.eax = civ3::call_import(c, civ3::imports::HeapAlloc,
-	                          {rd(c, g::_crtheap), heap_zero_memory, sizeof(civ3::SbhRegionLayout)}, self + 0x62);
-	header.region().set(c.eax);
-	if (c.eax == c.edi) return fail();
-	c.eax = civ3::call_import(c, civ3::imports::VirtualAlloc, {c.edi, sbh::region_bytes, mem_reserve, page_readwrite},
-	                          self + 0x7c);
-	header.data().set(c.eax);
-	if (c.eax == c.edi) {
-		civ3::call_import(c, civ3::imports::HeapFree, {rd(c, g::_crtheap), c.edi, header.region().get()},
-		                  self + 0x93);
-		return fail();
+	const SbhHeader header(c, rd(c, g::__sbh_pHeaderList) + count * header_bytes);
+	const uint32_t region = import_at(c, 8, civ3::imports::HeapAlloc,
+	                                  {rd(c, g::_crtheap), heap_zero_memory, sizeof(civ3::SbhRegionLayout)});
+	header.region().set(region);
+	if (!region) return 0;
+	const uint32_t data =
+		import_at(c, 8, civ3::imports::VirtualAlloc, {0, sbh::region_bytes, mem_reserve, page_readwrite});
+	header.data().set(data);
+	if (!data) {
+		import_at(c, 8, civ3::imports::HeapFree, {rd(c, g::_crtheap), 0, header.region().get()});
+		return 0;
 	}
 	header.uncommitted() = 0xFFFFFFFFu;
-	header.entry_hi() = c.edi;
+	header.entry_hi() = 0;
 	header.entry_lo() = 0;
 	wr(c, g::__sbh_cntHeaderList, rd(c, g::__sbh_cntHeaderList) + 1);
-	c.eax = header.region().get();
-	SbhRegion(c, c.eax).group_in_use() = -1;
-	c.eax = header.addr;
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	return c.eax;
+	SbhRegion(c, header.region().get()).group_in_use() = -1;
+	return header.addr;
 }
 
 // __sbh_alloc_new_group(header): commits the region's first uncommitted
 // group, empties its free lists and makes each of its 8 pages one free
 // block in the last list, linked page to page. The group's index, or -1 if
-// it cannot be committed.
+// it cannot be committed. Later code reads the top bytes of the esi the
+// original saves and its local of the group.
 CIV3_CDECL(__sbh_alloc_new_group) {
-	constexpr uint32_t self = civ3::entries::__sbh_alloc_new_group;
 	constexpr uint32_t mem_commit = 0x1000, page_readwrite = 4;
 	// A page's block: 0xff0 bytes from 0xc into the page, between dwords of
 	// -1 at 8 and at 0xffc, which look like the ends of blocks in use, so
 	// that no block merges across pages.
 	constexpr uint32_t page_block = sbh::page_bytes - 0x10;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx);
-	const uint32_t group = c.ebp - 4;
-	c.ecx = rd(c, c.ebp + 8);
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	const SbhHeader header(c, c.ecx);
+	civ3::leave(c, -16, c.esi);
+	const SbhHeader header(c, A(0));
 	const SbhRegion region(c, header.region().get());
-	c.esi = region.addr;
-	c.eax = header.uncommitted().get();
-	c.ebx = 0;
-	while (static_cast<int32_t>(c.eax) >= 0) {
-		c.eax <<= 1;
-		++c.ebx;
+	uint32_t index = 0;
+	for (uint32_t bits = header.uncommitted(); static_cast<int32_t>(bits) >= 0; bits <<= 1) ++index;
+	const SbhGroup group = region.groups()[index];
+	civ3::leave(c, -8, group.addr);
+	// Every list but the last empty, its head linked to itself.
+	for (uint32_t i = 0; i < sbh::last_list; ++i) {
+		group.head(i).prev().set(group.head(i).addr);
+		group.head(i).next().set(group.head(i).addr);
 	}
-	c.eax = c.ebx;
-	civ3::push(c, sbh::last_list);
-	c.edx = civ3::pop(c);
-	c.eax = region.groups()[c.eax].addr;
-	wr(c, group, c.eax);
-	do {
-		SbhEntry(c, c.eax).prev().set(c.eax);
-		SbhEntry(c, c.eax).next().set(c.eax);
-		c.eax += 8;
-	} while (--c.edx);
-	c.edi = (c.ebx << 15) + header.data().get();
-	c.eax = civ3::call_import(c, civ3::imports::VirtualAlloc, {c.edi, sbh::group_bytes, mem_commit, page_readwrite},
-	                          self + 0x57);
-	if (!c.eax) {
-		c.eax = 0xFFFFFFFFu;
-	} else {
-		c.edx = c.edi + sbh::group_bytes - sbh::page_bytes;
-		if (c.edi <= c.edx) {
-			c.eax = c.edi + 0x10;
-			do {
-				// eax is the page's block's links, after its size at 0xc.
-				wr(c, c.eax - 8, 0xFFFFFFFFu);
-				wr(c, c.eax + 0xfec, 0xFFFFFFFFu);
-				c.ecx = c.eax + 0xffc;
-				wr(c, c.eax - 4, page_block);
-				wr(c, c.eax, c.ecx);
-				c.ecx = c.eax - 0x1004;
-				wr(c, c.eax + 4, c.ecx);
-				wr(c, c.eax + 0xfe8, page_block);
-				c.eax += sbh::page_bytes;
-				c.ecx = c.eax - 0x10;
-			} while (c.ecx <= c.edx);
-		}
-		// The last list runs from the first page's block to the last's.
-		const SbhEntry head = SbhGroup(c, rd(c, group)).head(sbh::last_list);
-		c.eax = head.addr;
-		c.ecx = c.edi + 0xc;
-		civ3::push(c, 1);
-		c.edi = civ3::pop(c);
-		head.next().set(c.ecx);
-		SbhEntry(c, c.ecx).prev().set(c.eax);
-		c.ecx = c.edx + 0xc;
-		head.prev().set(c.ecx);
-		SbhEntry(c, c.ecx).next().set(c.eax);
-		region.group_hi()[c.ebx] = 0;
-		region.group_lo()[c.ebx] = c.edi;
-		const uint8_t was = region.size_counts()[sbh::last_list];
-		set_cl(c, static_cast<uint8_t>(was + 1));
-		c.eax = header.addr;
-		region.size_counts()[sbh::last_list] = cl(c);
-		if (!was) header.entry_lo() |= c.edi;
-		c.ecx = c.ebx;
-		c.edx = ~list_bit(c.ecx);
-		header.uncommitted() &= c.edx;
-		c.eax = c.ebx;
+	const uint32_t base = (index << 15) + header.data().get();
+	if (!import_at(c, 20, civ3::imports::VirtualAlloc, {base, sbh::group_bytes, mem_commit, page_readwrite}))
+		return 0xFFFFFFFFu;
+	const uint32_t last_page = base + sbh::group_bytes - sbh::page_bytes;
+	if (base <= last_page) {
+		uint32_t page = base;
+		do {
+			const SbhEntry free_block(c, page + 0xc);
+			wr(c, page + 8, 0xFFFFFFFFu);
+			wr(c, page + 0xffc, 0xFFFFFFFFu);
+			free_block.size_front() = static_cast<int32_t>(page_block);
+			free_block.next().set(free_block.addr + sbh::page_bytes);
+			free_block.prev().set(free_block.addr - sbh::page_bytes);
+			free_block.size_back(page_block) = static_cast<int32_t>(page_block);
+			page += sbh::page_bytes;
+		} while (page <= last_page);
 	}
-	leave(c);
-	return c.eax;
+	// The last list runs from the first page's block to the last's.
+	const SbhEntry head = group.head(sbh::last_list);
+	head.next().set(base + 0xc);
+	SbhEntry(c, base + 0xc).prev().set(head.addr);
+	head.prev().set(last_page + 0xc);
+	SbhEntry(c, last_page + 0xc).next().set(head.addr);
+	region.group_hi()[index] = 0;
+	region.group_lo()[index] = 1;
+	const uint8_t was = region.size_counts()[sbh::last_list];
+	region.size_counts()[sbh::last_list] = static_cast<uint8_t>(was + 1);
+	if (!was) header.entry_lo() |= 1;
+	header.uncommitted() &= ~list_bit(index);
+	return index;
 }
 
 namespace {
 
-// realloc's move of a block of the small-block heap to the new block in
-// edi: as many bytes as its size word with the in-use bit taken off says,
-// but at most the new size, then the old block freed.
-void move_block(rc::Cpu& c, uint32_t header_slot, uint32_t copy_ret, uint32_t free_ret) {
-	c.eax = rd(c, c.ebx - 4) - 1;
-	if (c.eax >= c.esi) c.eax = c.esi;
-	civ3::push(c, c.eax);
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.edi);
-	civ3::call(c, civ3_memcpy, {}, copy_ret);
-	civ3::push(c, c.ebx);
-	civ3::push(c, rd(c, header_slot));
-	civ3::call(c, civ3___sbh_free_block, {}, free_ret);
-	c.esp += 0x14;
-}
-
-// realloc's work, block in ebx, between its prologue and epilogue: returns
-// eax.
-uint32_t resize(rc::Cpu& c, uint32_t size_slot) {
-	constexpr uint32_t self = civ3::entries::realloc;
-	if (!c.ebx) {
-		c.eax = civ3::call(c, civ3_malloc, {rd(c, size_slot)}, self + 0x15);
-		civ3::pop_ecx(c);
-		return c.eax;
-	}
-	c.esi = rd(c, size_slot);
-	if (!c.esi) {
-		civ3::call(c, civ3_free, {c.ebx}, self + 0x28);
-		civ3::pop_ecx(c);
-		return 0;
-	}
-	for (;;) {
-		c.edi = 0;
-		if (c.esi <= max_request) {
-			civ3::push(c, heap_lock);
-			civ3::call(c, civ3__lock, {}, self + 0x42);
-			civ3::push(c, c.ebx);
-			c.eax = civ3::call(c, civ3___sbh_find_block, {}, self + 0x48);
-			c.ecx = civ3::pop(c);
-			// The size's slot keeps the header.
-			wr(c, size_slot, c.eax);
-			c.ecx = civ3::pop(c);
-			if (c.eax) {
-				// A block of the small-block heap: resized in place, or moved
-				// to another one, or to the process heap.
-				if (c.esi <= rd(c, g::__sbh_threshold)) {
-					civ3::push(c, c.esi);
-					civ3::push(c, c.ebx);
-					civ3::push(c, c.eax);
-					c.eax = civ3::call(c, civ3___sbh_resize_block, {}, self + 0x65);
-					c.esp += 0xc;
-					if (c.eax) {
-						c.edi = c.ebx;
-					} else {
-						civ3::push(c, c.esi);
-						c.eax = civ3::call(c, civ3___sbh_alloc_block, {}, self + 0x76);
-						c.edi = c.eax;
-						c.ecx = civ3::pop(c);
-						if (c.edi) move_block(c, size_slot, self + 0x8f, self + 0x98);
-					}
-				}
-				if (!c.edi) {
-					c.esi = round_up(c, c.esi);
-					c.eax = civ3::call_import(c, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), 0, c.esi},
-					                          self + 0xbb);
-					c.edi = c.eax;
-					if (c.edi) move_block(c, size_slot, self + 0xd3, self + 0xdc);
-				}
-				civ3::push(c, heap_lock);
-				civ3::call(c, civ3__unlock, {}, self + 0xe6);
-				c.ecx = civ3::pop(c);
-			} else {
-				civ3::push(c, heap_lock);
-				civ3::call(c, civ3__unlock, {}, self + 0xf0);
-				c.ecx = civ3::pop(c);
-				c.esi = round_up(c, c.esi);
-				c.eax = civ3::call_import(c, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, c.ebx, c.esi},
-				                          self + 0x10e);
-				c.edi = c.eax;
-			}
-			if (c.edi) return c.edi;
-		}
-		if (!rd(c, g::_newmode)) return c.edi;
-		c.eax = civ3::call(c, civ3__callnewh, {c.esi}, self + 0x123);
-		civ3::pop_ecx(c);
-		if (!c.eax) return 0;
-	}
+// realloc's move of the block to `moved`, a new block: as many bytes as the
+// block's size word with the in-use bit taken off says, but at most the new
+// size, then the block freed.
+void move_block(rc::Cpu& c, uint32_t header, uint32_t block, uint32_t size, uint32_t moved) {
+	const uint32_t old_size = rd(c, block - 4) - 1;
+	civ3::call_at(c, 16, civ3_memcpy, {moved, block, old_size < size ? old_size : size});
+	civ3::call_at(c, 28, civ3___sbh_free_block, {header, block});
 }
 
 } // namespace
@@ -1223,98 +692,100 @@ uint32_t resize(rc::Cpu& c, uint32_t size_slot) {
 // size is up to the threshold and it can be, else moved to a new block of
 // the small-block heap or the process heap; another block is
 // HeapReAlloc's. A failure goes to the new handler if _newmode says so.
+// Later code reads nothing of the original's frame, but its callees save
+// the registers it keeps its frame pointer, the block, the size and the new
+// block in.
 CIV3_CDECL(realloc) {
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ebx);
-	c.ebx = rd(c, c.ebp + 8);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	c.eax = resize(c, c.ebp + 0xc);
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	c.ebp = civ3::pop(c);
-	return c.eax;
+	const Saved saved(c);
+	const uint32_t block = A(0);
+	uint32_t& size = c.esi;
+	uint32_t& moved = c.edi;
+	c.ebp = c.esp - 4;
+	c.ebx = block;
+	if (!block) return saved.restore(c, civ3::call_at(c, 16, civ3_malloc, {A(1)}));
+	size = A(1);
+	if (!size) {
+		civ3::call_at(c, 16, civ3_free, {block});
+		return saved.restore(c, 0);
+	}
+	for (;;) {
+		moved = 0;
+		if (size <= max_request) {
+			civ3::call_at(c, 16, civ3__lock, {heap_lock});
+			if (const uint32_t header = civ3::call_at(c, 20, civ3___sbh_find_block, {block})) {
+				// A block of the small-block heap: resized in place, or moved to
+				// another one, or to the process heap.
+				if (size <= rd(c, g::__sbh_threshold)) {
+					if (civ3::call_at(c, 16, civ3___sbh_resize_block, {header, block, size})) {
+						moved = block;
+					} else {
+						moved = civ3::call_at(c, 16, civ3___sbh_alloc_block, {size});
+						if (moved) move_block(c, header, block, size, moved);
+					}
+				}
+				if (!moved) {
+					size = round_up(size);
+					moved = import_at(c, 16, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), 0, size});
+					if (moved) move_block(c, header, block, size, moved);
+				}
+				civ3::call_at(c, 16, civ3__unlock, {heap_lock});
+			} else {
+				civ3::call_at(c, 16, civ3__unlock, {heap_lock});
+				size = round_up(size);
+				moved = import_at(c, 16, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, size});
+			}
+			if (moved) return saved.restore(c, moved);
+		}
+		if (!rd(c, g::_newmode)) return saved.restore(c, moved);
+		if (!civ3::call_at(c, 16, civ3__callnewh, {size})) return saved.restore(c, 0);
+	}
 }
 
 // calloc(count, size): a zeroed block of count * size bytes (the product
 // modulo 2^32), from the small-block heap up to its threshold (cleared with
 // memset) or the process heap, or 0. A failure goes to the new handler if
-// _newmode says so.
+// _newmode says so. Later code reads the top byte of the last call's first
+// argument; the callees save the registers the original keeps the product,
+// the rounded size and the block in.
 CIV3_CDECL(calloc) {
-	constexpr uint32_t self = civ3::entries::calloc;
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	c.esi = rd(c, c.esp + 0xc);
-	civ3::push(c, c.edi);
-	c.esi *= rd(c, c.esp + 0x14);
-	c.ebx = c.esi;
-	if (c.esi <= max_request) c.esi = round_up(c, c.esi);
+	const Saved saved(c);
+	uint32_t& product = c.ebx;
+	uint32_t& size = c.esi;
+	uint32_t& block = c.edi;
+	product = size = A(0) * A(1);
+	if (size <= max_request) size = round_up(size);
 	for (;;) {
-		c.edi = 0;
-		if (c.esi <= max_request) {
-			if (c.ebx <= rd(c, g::__sbh_threshold)) {
-				civ3::push(c, heap_lock);
-				civ3::call(c, civ3__lock, {}, self + 0x36);
-				civ3::push(c, c.ebx);
-				c.eax = civ3::call(c, civ3___sbh_alloc_block, {}, self + 0x3c);
-				civ3::push(c, heap_lock);
-				c.edi = c.eax;
-				civ3::call(c, civ3__unlock, {}, self + 0x45);
-				c.esp += 0xc;
-				if (c.edi) {
-					civ3::call(c, civ3_memset, {c.edi, 0, c.ebx}, self + 0x80);
-					c.eax = c.edi;
-					break;
+		block = 0;
+		if (size <= max_request) {
+			if (product <= rd(c, g::__sbh_threshold)) {
+				civ3::call_at(c, 12, civ3__lock, {heap_lock});
+				block = civ3::call_at(c, 16, civ3___sbh_alloc_block, {product});
+				civ3::call_at(c, 20, civ3__unlock, {heap_lock});
+				if (block) {
+					civ3::call_at(c, 12, civ3_memset, {block, 0, product});
+					return saved.restore(c, block);
 				}
 			}
-			c.eax = civ3::call_import(c, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), heap_zero_memory, c.esi},
-			                          self + 0x5b);
-			c.edi = c.eax;
-			if (c.edi) break;
+			block = import_at(c, 12, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), heap_zero_memory, size});
+			if (block) return saved.restore(c, block);
 		}
-		c.eax = c.edi;
-		if (!rd(c, g::_newmode)) break;
-		c.eax = civ3::call(c, civ3__callnewh, {c.esi}, self + 0x70);
-		civ3::pop_ecx(c);
-		if (!c.eax) break;
+		if (!rd(c, g::_newmode) || !civ3::call_at(c, 12, civ3__callnewh, {size})) return saved.restore(c, 0);
 	}
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	return c.eax;
 }
 
 // _msize(block): the size of a block, as its caller asked for it: for one
 // of the small-block heap its size less the header, the trailer and the
 // in-use bit (so up to 15 bytes more than asked), for another HeapSize's.
 CIV3_CDECL(_msize) {
-	constexpr uint32_t self = civ3::entries::_msize;
-	civ3::push(c, c.esi);
-	civ3::push(c, heap_lock);
-	civ3::call(c, civ3__lock, {}, self + 8);
-	c.esi = rd(c, c.esp + 0xc);
-	civ3::push(c, c.esi);
-	c.eax = civ3::call(c, civ3___sbh_find_block, {}, self + 0x12);
-	c.ecx = civ3::pop(c);
-	c.ecx = civ3::pop(c);
-	if (c.eax) {
-		c.esi = rd(c, c.esi - 4);
-		civ3::push(c, heap_lock);
-		c.esi -= 9;
-		civ3::call(c, civ3__unlock, {}, self + 0x25);
-		c.ecx = civ3::pop(c);
-	} else {
-		civ3::push(c, heap_lock);
-		civ3::call(c, civ3__unlock, {}, self + 0x2f);
-		c.ecx = civ3::pop(c);
-		c.eax = civ3::call_import(c, civ3::imports::HeapSize, {rd(c, g::_crtheap), 0, c.esi}, self + 0x3f);
-		c.esi = c.eax;
+	const uint32_t block = A(0);
+	civ3::call_at(c, 4, civ3__lock, {heap_lock});
+	if (civ3::call_at(c, 8, civ3___sbh_find_block, {block})) {
+		const uint32_t size = rd(c, block - 4) - 9;
+		civ3::call_at(c, 4, civ3__unlock, {heap_lock});
+		return size;
 	}
-	c.eax = c.esi;
-	c.esi = civ3::pop(c);
-	return c.eax;
+	civ3::call_at(c, 4, civ3__unlock, {heap_lock});
+	return import_at(c, 4, civ3::imports::HeapSize, {rd(c, g::_crtheap), 0, block});
 }
 
 #else // GOG's
@@ -1325,63 +796,65 @@ namespace {
 
 namespace g = civ3::globals;
 
-// The functions read __active_heap into eax to choose the heap, which the
-// imports they call next see (and may push).
-
-// The frame of the functions with a __try (MSVC's _except_handler3 frame):
-// ebp, the registration (the try level, -1 outside the __try, the scope
-// table, the handler and the previous registration) linked into fs:[0],
-// `locals` bytes and the saved ebx, esi and edi. Their __try blocks are on
-// the small-block heaps' paths alone, which the game never takes.
-void enter_seh(rc::Cpu& c, uint32_t scopetable, uint32_t locals) {
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, 0xFFFFFFFFu);
-	civ3::push(c, scopetable);
-	civ3::push(c, civ3::entries::_except_handler3);
-	c.eax = rd(c, c.fs_base);
-	civ3::push(c, c.eax);
-	wr(c, c.fs_base, c.esp);
-	c.esp -= locals;
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
+// The registration of the functions' __try frames (MSVC's _except_handler3):
+// ebp, the try level (-1, outside the __try), the scope table, the handler
+// and the previous registration, from the entry esp down, linked into fs:[0]
+// while the function runs. Their __try blocks are on the small-block heaps'
+// paths alone, which the game never takes, but later code reads bytes of the
+// registration below the stack. Returns the previous registration, which
+// the original leaves in eax.
+constexpr uint32_t registration = 20;
+uint32_t link_seh(rc::Cpu& c, uint32_t scopetable) {
+	const uint32_t previous = rd(c, c.fs_base);
+	civ3::leave(c, -4, c.ebp);
+	civ3::leave(c, -8, 0xFFFFFFFFu);
+	civ3::leave(c, -12, scopetable);
+	civ3::leave(c, -16, civ3::entries::_except_handler3);
+	civ3::leave(c, -20, previous);
+	wr(c, c.fs_base, c.esp - registration);
+	return previous;
 }
 
-// Its epilogue: the registration unlinked through ecx, the frame left.
-uint32_t leave_seh(rc::Cpu& c, uint32_t r) {
-	c.ecx = rd(c, c.ebp - 0x10);
-	wr(c, c.fs_base, c.ecx);
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	civ3::leave_frame(c);
+// The registration unlinked, from its place below the stack.
+uint32_t unlink_seh(rc::Cpu& c, uint32_t r) {
+	wr(c, c.fs_base, rd(c, c.esp - registration));
 	return r;
+}
+
+// The registers the original saves below the registration and `locals`
+// bytes of locals, which later code reads.
+void leave_saved(rc::Cpu& c, uint32_t locals) {
+	const auto at = -static_cast<int32_t>(registration + locals);
+	civ3::leave(c, at - 4, c.ebx);
+	civ3::leave(c, at - 8, c.esi);
+	civ3::leave(c, at - 12, c.edi);
 }
 
 } // namespace
 
 // free(block): HeapFree's, for any block but null, which does nothing (and
-// leaves in eax what the frame's set-up leaves there).
+// leaves in eax what the frame's set-up leaves there). Later code reads the
+// registers the original saves and the return address and the arguments of
+// its call.
 CIV3_CDECL(free) {
-	enter_seh(c, g::free_scopetable, 0x18);
-	c.esi = rd(c, c.ebp + 8);
-	if (c.esi) {
-		c.eax = rd(c, g::__active_heap);
-		c.eax = civ3::call_import(c, civ3::imports::HeapFree, {rd(c, g::_crtheap), 0, c.esi},
-		                          civ3::entries::free + 0xda);
-	}
-	return leave_seh(c, c.eax);
+	constexpr uint32_t locals = 0x18;
+	const uint32_t r = link_seh(c, g::free_scopetable);
+	leave_saved(c, locals);
+	const uint32_t block = A(0);
+	if (!block) return unlink_seh(c, r);
+	return unlink_seh(c, import_at(c, registration + locals + 12, civ3::imports::HeapFree,
+	                               {rd(c, g::_crtheap), 0, block}, civ3::entries::free + 0xda));
 }
 
 // _heap_alloc(size): HeapAlloc's block of size bytes, at least 1, rounded
-// up to 16.
+// up to 16. Later code reads the ebx and the edi the original saves and the
+// return address and the arguments of its call.
 CIV3_CDECL(_heap_alloc) {
-	enter_seh(c, g::heap_alloc_scopetable, 0xc);
-	c.eax = round_up(c, rd(c, c.ebp + 8));
-	c.eax = civ3::call_import(c, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), 0, c.eax},
-	                          civ3::entries::_heap_alloc + 0xed);
-	return leave_seh(c, c.eax);
+	constexpr uint32_t locals = 0xc;
+	link_seh(c, g::heap_alloc_scopetable);
+	leave_saved(c, locals);
+	return unlink_seh(c, import_at(c, registration + locals + 12, civ3::imports::HeapAlloc,
+	                               {rd(c, g::_crtheap), 0, round_up(A(0))}, civ3::entries::_heap_alloc + 0xed));
 }
 
 // _heap_init(mtflag): the process heap, serialised unless mtflag, and the
@@ -1389,93 +862,80 @@ CIV3_CDECL(_heap_alloc) {
 CIV3_CDECL(_heap_init) {
 	constexpr uint32_t self = civ3::entries::_heap_init;
 	constexpr uint32_t system_heap = 1;
-	c.eax = A(0) == 0;
-	c.eax = civ3::call_import(c, civ3::imports::HeapCreate, {c.eax, heap_initial, 0}, self + 0x17);
-	wr(c, g::_crtheap, c.eax);
-	if (!c.eax) return 0;
-	c.eax = civ3::call(c, civ3___heap_select, {}, self + 0x25);
-	wr(c, g::__active_heap, c.eax);
+	const uint32_t heap = import_at(c, 0, civ3::imports::HeapCreate, {A(0) == 0 ? 1u : 0u, heap_initial, 0});
+	wr(c, g::_crtheap, heap);
+	if (!heap) return 0;
+	const uint32_t chosen = civ3::call(c, civ3___heap_select);
+	wr(c, g::__active_heap, chosen);
 	// The small-block heaps' set-up, and every path of theirs, is left out:
 	// __heap_select chooses the process heap on Windows 2000 and later,
 	// and the HLE reports Windows XP.
-	if (c.eax != system_heap) rc::trap(c, self + 0x25, "__heap_select chose a small-block heap");
-	civ3::push(c, 1);
-	return civ3::pop(c);
+	if (chosen != system_heap) rc::trap(c, self + 0x25, "__heap_select chose a small-block heap");
+	return 1;
 }
 
 // realloc(block, size): malloc's for a null block, free's (and 0) for a
 // size of 0, else HeapReAlloc's with the size at least 1 and rounded up to
-// 16. A failure goes to the new handler if _newmode says so.
+// 16. A failure goes to the new handler if _newmode says so. Later code
+// reads nothing of the original's frame, but its callees save the registers
+// it keeps its frame pointer, the block, the size and 0 in.
 CIV3_CDECL(realloc) {
-	constexpr uint32_t self = civ3::entries::realloc;
-	enter_seh(c, g::realloc_scopetable, 0x28);
-	c.ebx = rd(c, c.ebp + 8);
+	constexpr uint32_t depth = registration + 0x28 + 12;
+	const Saved saved(c);
+	link_seh(c, g::realloc_scopetable);
+	const uint32_t block = A(0);
+	uint32_t& size = c.esi;
+	c.ebp = c.esp - 4;
+	c.ebx = block;
 	c.edi = 0;
-	if (c.ebx == c.edi) {
-		c.eax = civ3::call(c, civ3_malloc, {rd(c, c.ebp + 0xc)}, self + 0x34);
-		civ3::pop_ecx(c);
-		return leave_seh(c, c.eax);
-	}
-	c.esi = rd(c, c.ebp + 0xc);
-	if (c.esi == c.edi) {
-		civ3::call(c, civ3_free, {c.ebx}, self + 0x47);
-		civ3::pop_ecx(c);
-		return leave_seh(c, 0);
-	}
-	for (;;) {
-		c.eax = 0;
-		if (c.esi <= max_request) {
-			c.esi = round_up(c, c.esi);
-			c.eax = civ3::call_import(c, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), c.edi, c.ebx, c.esi},
-			                          self + 0x307);
+	uint32_t r = 0;
+	if (!block) {
+		r = civ3::call_at(c, depth, civ3_malloc, {A(1)});
+	} else if (size = A(1); size) {
+		for (;;) {
+			r = 0;
+			if (size <= max_request) {
+				size = round_up(size);
+				r = import_at(c, depth, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, size});
+			}
+			if (r || !rd(c, g::_newmode)) break;
+			if (!civ3::call_at(c, depth, civ3__callnewh, {size})) break;
 		}
-		if (c.eax != c.edi || rd(c, g::_newmode) == c.edi) return leave_seh(c, c.eax);
-		c.eax = civ3::call(c, civ3__callnewh, {c.esi}, self + 0x319);
-		civ3::pop_ecx(c);
-		if (!c.eax) return leave_seh(c, 0);
+	} else {
+		civ3::call_at(c, depth, civ3_free, {block});
 	}
+	return saved.restore(c, unlink_seh(c, r));
 }
 
 // calloc(count, size): HeapAlloc's zeroed block of count * size bytes (the
 // product modulo 2^32), at least 1 and rounded up to 16, or 0. A failure
-// goes to the new handler if _newmode says so.
+// goes to the new handler if _newmode says so. Later code reads the top
+// byte of the registration's handler; the new handler sees in ebp, esi and
+// ebx the original's frame pointer, size and 0.
 CIV3_CDECL(calloc) {
-	constexpr uint32_t self = civ3::entries::calloc;
-	enter_seh(c, g::calloc_scopetable, 0x18);
-	// The size's slot and the local at ebp-0x1c keep the product, the slot
-	// then the rounded size; the block is the local at ebp-0x20.
-	const uint32_t size_slot = c.ebp + 0xc, block = c.ebp - 0x20;
-	c.esi = rd(c, c.ebp + 8) * rd(c, size_slot);
-	wr(c, size_slot, c.esi);
-	wr(c, c.ebp - 0x1c, c.esi);
+	constexpr uint32_t depth = registration + 0x18 + 12;
+	const Saved saved(c);
+	link_seh(c, g::calloc_scopetable);
+	uint32_t& size = c.esi;
+	c.ebp = c.esp - 4;
 	c.ebx = 0;
-	if (c.esi <= max_request) {
-		c.esi = round_up(c, c.esi);
-		wr(c, size_slot, c.esi);
-	}
+	size = A(0) * A(1);
+	if (size <= max_request) size = round_up(size);
+	uint32_t block = 0;
 	for (;;) {
-		wr(c, block, c.ebx);
-		if (c.esi <= max_request) {
-			c.eax = rd(c, g::__active_heap);
-			c.eax = civ3::call_import(c, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), heap_zero_memory, c.esi},
-			                          self + 0xfc);
-			wr(c, block, c.eax);
-		}
-		if (rd(c, block) != c.ebx || rd(c, g::_newmode) == c.ebx) return leave_seh(c, rd(c, block));
-		c.eax = civ3::call(c, civ3__callnewh, {c.esi}, self + 0x112);
-		civ3::pop_ecx(c);
-		if (!c.eax) return leave_seh(c, c.eax);
+		block = 0;
+		if (size <= max_request)
+			block = import_at(c, depth, civ3::imports::HeapAlloc, {rd(c, g::_crtheap), heap_zero_memory, size});
+		if (block || !rd(c, g::_newmode) || !civ3::call_at(c, depth, civ3__callnewh, {size})) break;
 	}
+	return saved.restore(c, unlink_seh(c, block));
 }
 
 // _msize(block): HeapSize's.
 CIV3_CDECL(_msize) {
-	enter_seh(c, g::msize_scopetable, 0x1c);
-	c.eax = rd(c, g::__active_heap);
-	c.eax = civ3::call_import(c, civ3::imports::HeapSize, {rd(c, g::_crtheap), 0, rd(c, c.ebp + 8)},
-	                          civ3::entries::_msize + 0xcf);
-	c.esi = c.eax;
-	return leave_seh(c, c.eax);
+	link_seh(c, g::msize_scopetable);
+	return unlink_seh(c, import_at(c, registration + 0x1c + 12, civ3::imports::HeapSize,
+	                               {rd(c, g::_crtheap), 0, A(0)}));
 }
 
 #endif

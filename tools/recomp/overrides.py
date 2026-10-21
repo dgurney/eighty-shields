@@ -233,7 +233,7 @@ def load(path: str, release: str) -> dict[int, Override]:
         # dedicated test covers gets no states of its own.
         test = spec.get("test", "")
         unknown = set(spec) - {*RELEASES, "recompiled"} - ({"noreturn"} if recompiled else
-                                                           {"test", "frame", "level"} if test else
+                                                           {"test", "frame", "keeps", "level"} if test else
                                                            {"args", "returns", "globals", "thread", "frame",
                                                             "keeps", "precision", "test", "noreturn", "level"})
         if unknown:

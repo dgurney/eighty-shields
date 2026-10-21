@@ -889,32 +889,33 @@ CIV3_CDECL(is_single_player) {
     # The heap's (the heap test), each in Steam's code and in GOG's where
     # both have the function.
     ("_callnewh", "passes the handler another size", planted_heap(
-        ("{A(0)}, civ3::entries::_callnewh + 0xf", "{A(0) + 1}, civ3::entries::_callnewh + 0xf", 1))),
+        ("civ3::call_indirect(c, handler, {A(0)})", "civ3::call_indirect(c, handler, {A(0) + 1})", 1))),
     ("_nh_malloc", "gives up after the new handler freed something", planted_heap(
-        ("self + 0x24);\n\t\tciv3::pop_ecx(c);\n\t\tif (!c.eax) return 0;",
-         "self + 0x24);\n\t\tciv3::pop_ecx(c);\n\t\treturn 0;", 1))),
+        ("!civ3::call(c, civ3__callnewh, {size}, self + 0x24)) return 0;",
+         "(civ3::call(c, civ3__callnewh, {size}, self + 0x24), true)) return 0;", 1))),
     ("operator_new", "asks for no new handler", planted_heap(
         ("{A(0), 1}, civ3::entries::operator_new", "{A(0), 0}, civ3::entries::operator_new", 1))),
     ("free", "never merges with a free block before it, or (GOG's) frees nothing", planted_heap(
-        ("c.ecx = rd(c, prev_size) & 1;", "c.ecx = 1;", 1),
-        ("\tif (c.esi) {\n\t\tc.eax = rd(c, g::__active_heap);",
-         "\tif (!c.esi) {\n\t\tc.eax = rd(c, g::__active_heap);", 1))),
+        ("const uint32_t prev_used = prev_size & 1;", "const uint32_t prev_used = 1;", 1),
+        ("\tif (!block) return unlink_seh(c, r);", "\tif (block) return unlink_seh(c, r);", 1))),
     ("realloc", "grows into a block in use, or (GOG's) leaves the size unrounded", planted_heap(
-        ("if (c.ebx & 1) {", "if (c.ebx & 2) {", 1),
-        ("{rd(c, g::_crtheap), c.edi, c.ebx, c.esi}", "{rd(c, g::_crtheap), c.edi, c.ebx, rd(c, c.ebp + 0xc)}", 1))),
+        ("if (next_size & 1) return 0;", "if (next_size & 2) return 0;", 1),
+        ("import_at(c, depth, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, size}",
+         "import_at(c, depth, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, A(1)}", 1))),
     ("calloc", "asks for memory that is not zeroed", planted_heap(
-        ("heap_zero_memory, c.esi},", "0, c.esi},", 2), ("{c.edi, 0, c.ebx}", "{c.edi, 0, c.ebx - 1}", 1))),
+        ("heap_zero_memory, size}", "0, size}", 2), ("{block, 0, product}", "{block, 0, product - 1}", 1))),
     ("_msize", "passes HeapSize a flag", planted_heap(
-        ("HeapSize, {rd(c, g::_crtheap), 0,", "HeapSize, {rd(c, g::_crtheap), 1,", 2))),
+        ("HeapSize, {rd(c, g::_crtheap), 0, block}", "HeapSize, {rd(c, g::_crtheap), 1, block}", 1),
+        ("{rd(c, g::_crtheap), 0, A(0)}", "{rd(c, g::_crtheap), 1, A(0)}", 1))),
     ("_heap_init", "destroys another heap, or (GOG's) keeps another choice", planted_heap(
         ("HeapDestroy, {rd(c, g::_crtheap)}", "HeapDestroy, {0}", 1),
-        ("wr(c, g::__active_heap, c.eax);", "wr(c, g::__active_heap, 3);", 1))),
+        ("wr(c, g::__active_heap, chosen);", "wr(c, g::__active_heap, 3);", 1))),
     ("__sbh_alloc_block", "rounds a size of 16n + 9 one block up", planted_heap(
-        ("(c.eax + 0x17) & ~0xfu", "(c.eax + 0x18) & ~0xfu", 1))),
+        ("const uint32_t size = (A(0) + 0x17) & ~0xfu;", "const uint32_t size = (A(0) + 0x18) & ~0xfu;", 1))),
     ("__sbh_free_block", "forgets which group it defers", planted_heap(
-        ("wr(c, g::__sbh_indGroupDefer, c.esi);", "", 1))),
-    ("__sbh_alloc_new_group", "pushes another return address", planted_heap(
-        ("self + 0x57", "self + 0x52", 1))),
+        ("wr(c, g::__sbh_indGroupDefer, index);", "", 1))),
+    ("__sbh_alloc_new_group", "leaves another group in its local below the stack", planted_heap(
+        ("civ3::leave(c, -8, group.addr);", "civ3::leave(c, -8, group.addr + 8);", 1))),
     # The test-only ones (tests/overrides), which the call log catches.
     ("virtual_c8_is_10", "calls the method twice", """CIV3_CDECL(virtual_c8_is_10) {
 	const uint32_t r = civ3::call_virtual(c, c.ecx, 0xC8);

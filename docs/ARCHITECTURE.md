@@ -758,8 +758,10 @@ from the process heap, which the HLE's HeapAlloc serves. GOG's runtime
 chooses its heap at startup by the Windows version, and the HLE's Windows
 XP gets the process heap alone: its small-block heaps never run, and the
 hand-written functions keep only the process heap's paths, with a trap in
-`_heap_init` should that choice ever change. The functions keep the
-originals' frames and registers. Their test is the `overrides` suite's
+`_heap_init` should that choice ever change. The functions are `readable`:
+they keep what later code reads of the originals' frames, and in ebx, esi,
+edi and ebp what the originals keep there, which their callees save. Their
+test is the `overrides` suite's
 heap test (`test = "heap"`): random and made-up sequences of calls over a
 heap of its own, with stubs of the heap's imports, compared after every
 call (`tools/recomp/tests/README.md`).
