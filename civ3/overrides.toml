@@ -2926,7 +2926,7 @@ level = "readable"
 [dataio_serialize]
 steam = 0x00506460
 gog = 0x004fcab0
-args = ["ecx=object:thiscall1@8,thiscall1@12", "enum:2", "pointer"]
+args = ["ecx=object:dataio_write@8,dataio_read@12", "enum:2", "pointer"]
 level = "readable"
 
 [dataio_write]

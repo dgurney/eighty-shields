@@ -1016,6 +1016,10 @@ CALLBACKS = {
     "record0": Guest(0, ("mov eax, dword ptr [ecx+12]", "add eax, 8", "ret"), game=True, saves=SAVED, this=True),
     "record1": Guest(1, ("mov eax, dword ptr [ecx+12]", "add eax, 8", "ret 4"), game=True, saves=SAVED,
                      this=True),
+    # A DataIO's write(bytes) and read(bytes), which return the next result:
+    # a stub each, so that a call of one for the other shows in the call log.
+    "dataio_write": Guest(1, RESULT + ("ret 4",), game=True, saves=SAVED, this=True),
+    "dataio_read": Guest(1, RESULT + ("ret 4",), game=True, saves=SAVED, this=True),
     # A getter of an object's field, which answers with the object itself
     # (a civilization's texts, biq.py).
     "getter": Guest(0, ("mov eax, ecx", "ret"), game=True, saves=SAVED, this=True),

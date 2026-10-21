@@ -969,6 +969,8 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         ("\tio.reserved() = 0;\n", "", 1))),
     ("dataio_set_block", "compares begin and last unsigned", planted_dataio(
         ("static_cast<int32_t>(begin) > static_cast<int32_t>(last)", "begin > last", 1))),
+    ("dataio_serialize", "tests the whole flag", planted_dataio(
+        ("const bool write = static_cast<uint8_t>(A(0)) != 0;", "const bool write = A(0) != 0;", 1))),
     ("dataio_write", "writes the size with the header", planted_dataio(
         ("rc::wr32(c.mem, bytes + 4, static_cast<uint32_t>(io.size().get()));",
          "rc::wr32(c.mem, bytes + 4, static_cast<uint32_t>(io.size().get()) + DataIO::header);", 1))),
