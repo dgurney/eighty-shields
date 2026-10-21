@@ -568,8 +568,8 @@ CIV3_CDECL(__sbh_alloc_new_region) {
 	const uint32_t room = rd(c, g::__sbh_sizeHeaderList);
 	if (count == room) {
 		const uint32_t headers = civ3::import_at(c, 8, civ3::imports::HeapReAlloc,
-		                                   {rd(c, g::_crtheap), 0, rd(c, g::__sbh_pHeaderList),
-		                                    (room + sbh::headers_growth) * header_bytes});
+		                                         {rd(c, g::_crtheap), 0, rd(c, g::__sbh_pHeaderList),
+		                                          (room + sbh::headers_growth) * header_bytes});
 		if (!headers) return 0;
 		wr(c, g::__sbh_sizeHeaderList, rd(c, g::__sbh_sizeHeaderList) + sbh::headers_growth);
 		wr(c, g::__sbh_pHeaderList, headers);
@@ -577,7 +577,7 @@ CIV3_CDECL(__sbh_alloc_new_region) {
 	}
 	const SbhHeader header(c, rd(c, g::__sbh_pHeaderList) + count * header_bytes);
 	const uint32_t region = civ3::import_at(c, 8, civ3::imports::HeapAlloc,
-	                                  {rd(c, g::_crtheap), heap_zero_memory, sizeof(civ3::SbhRegionLayout)});
+	                                        {rd(c, g::_crtheap), heap_zero_memory, sizeof(civ3::SbhRegionLayout)});
 	header.region().set(region);
 	if (!region) return 0;
 	const uint32_t data =
@@ -825,7 +825,7 @@ CIV3_CDECL(free) {
 	const uint32_t block = A(0);
 	if (!block) return unlink_seh(c, r);
 	return unlink_seh(c, civ3::import_at(c, registration + locals + 12, civ3::imports::HeapFree,
-	                               {rd(c, g::_crtheap), 0, block}, civ3::entries::free + 0xda));
+	                                     {rd(c, g::_crtheap), 0, block}, civ3::entries::free + 0xda));
 }
 
 // _heap_alloc(size): HeapAlloc's block of size bytes, at least 1, rounded
@@ -836,7 +836,7 @@ CIV3_CDECL(_heap_alloc) {
 	link_seh(c, g::heap_alloc_scopetable);
 	leave_saved(c, locals);
 	return unlink_seh(c, civ3::import_at(c, registration + locals + 12, civ3::imports::HeapAlloc,
-	                               {rd(c, g::_crtheap), 0, round_up(A(0))}, civ3::entries::_heap_alloc + 0xed));
+	                                     {rd(c, g::_crtheap), 0, round_up(A(0))}, civ3::entries::_heap_alloc + 0xed));
 }
 
 // _heap_init(mtflag): the process heap, serialised unless mtflag, and the
@@ -918,7 +918,7 @@ CIV3_CDECL(calloc) {
 CIV3_CDECL(_msize) {
 	link_seh(c, g::msize_scopetable);
 	return unlink_seh(c, civ3::import_at(c, registration + 0x1c + 12, civ3::imports::HeapSize,
-	                               {rd(c, g::_crtheap), 0, A(0)}));
+	                                     {rd(c, g::_crtheap), 0, A(0)}));
 }
 
 #endif

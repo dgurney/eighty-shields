@@ -285,8 +285,8 @@ CIV3_CDECL(_commit) {
 	if (open()) {
 		const uint32_t handle = civ3::call_at(c, 0xc, civ3__get_osfhandle, {fh});
 		const uint32_t error = civ3::import_at(c, 0xc, civ3::imports::FlushFileBuffers, {handle})
-		                           ? 0
-		                           : civ3::import_at(c, 0xc, civ3::imports::GetLastError, {});
+		                       ? 0
+		                       : civ3::import_at(c, 0xc, civ3::imports::GetLastError, {});
 		if (error)
 			wr(c, civ3::call_at(c, 0xc, civ3___doserrno), error);
 		else

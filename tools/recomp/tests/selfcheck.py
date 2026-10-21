@@ -884,8 +884,8 @@ CIV3_CDECL(is_single_player) {
         ("\tif (!block) return unlink_seh(c, r);", "\tif (block) return unlink_seh(c, r);", 1))),
     ("realloc", "grows into a block in use, or (GOG's) leaves the size unrounded", planted_heap(
         ("if (next_size & 1) return 0;", "if (next_size & 2) return 0;", 1),
-        ("import_at(c, depth, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, size}",
-         "import_at(c, depth, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, A(1)}", 1))),
+        ("civ3::import_at(c, depth, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, size}",
+         "civ3::import_at(c, depth, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, A(1)}", 1))),
     ("calloc", "asks for memory that is not zeroed", planted_heap(
         ("heap_zero_memory, size}", "0, size}", 2), ("{block, 0, product}", "{block, 0, product - 1}", 1))),
     ("_msize", "passes HeapSize a flag", planted_heap(
@@ -1058,10 +1058,10 @@ CIV3_THISCALL(map_in_bounds, 2) {
         "mbctype.cpp", ("rc::call_indirect(c, rd32(c, cp == mb_cp_oem ? civ3::imports::GetOEMCP : civ3::imports::GetACP));",
                         "civ3::call_import(c, cp == mb_cp_oem ? civ3::imports::GetOEMCP : civ3::imports::GetACP);", 1))),
     ("_unlock_fhandle", "returns 0, not the import's result", planted_crt("osfhandle.cpp", (
-        "\treturn import_at(c, 0, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock},\n"
-        "\t                 civ3::entries::_unlock_fhandle + 0x21);\n",
-        "\timport_at(c, 0, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock},\n"
-        "\t          civ3::entries::_unlock_fhandle + 0x21);\n\treturn 0;\n", 1))),
+        "\treturn civ3::import_at(c, 0, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock},\n"
+        "\t                       civ3::entries::_unlock_fhandle + 0x21);\n",
+        "\tciv3::import_at(c, 0, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock},\n"
+        "\t                civ3::entries::_unlock_fhandle + 0x21);\n\treturn 0;\n", 1))),
     ("eh_vector_destructor_iterator", "destroys the elements from the first", planted_crt(
         "helpers.cpp", ("c.ecx = array + n * size;", "c.ecx = array + (count - 1 - n) * size;", 1))),
     ("eh_vector_destructor_iterator", "pops no arguments", planted_crt(

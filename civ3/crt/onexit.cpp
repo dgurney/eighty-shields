@@ -72,7 +72,7 @@ uint32_t fcloseall(rc::Cpu& c) {
 		if (i >= static_cast<int32_t>(iob_entries)) {
 			const civ3::Holding ebx(c, &rc::Cpu::ebx, closed);
 			civ3::import_at(c, 12, civ3::imports::DeleteCriticalSection,
-			               {rd(c, offset + rd(c, civ3::globals::__piob)) + stream_lock});
+			                {rd(c, offset + rd(c, civ3::globals::__piob)) + stream_lock});
 			civ3::call_at(c, 12, civ3_free, {rd(c, offset + rd(c, civ3::globals::__piob))});
 			rc::wr32(c.mem, offset + rd(c, civ3::globals::__piob), 0);
 		}

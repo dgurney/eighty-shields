@@ -309,7 +309,7 @@ CIV3_CDECL(_read_lk) {
 			// follows.
 			++src;
 			const bool read = civ3::import_at(c, depth, civ3::imports::ReadFile, {entry.handle(), peek_at, 1, done_at, 0},
-			                            self + 0x150);
+			                                  self + 0x150);
 			if ((!read && civ3::import_at(c, depth, civ3::imports::GetLastError, {}, self + 0x15a)) || !rd32(c, done_at)) {
 				wr8(c, out++, cr);
 				continue;

@@ -106,7 +106,7 @@ CIV3_CDECL(__crtLCMapStringA) {
 		if (civ3::import_at(c, depth, civ3::imports::LCMapStringW, {0, lcmap_lowercase, civ3::globals::wide_empty, 1, 0, 0}))
 			wr32(c, civ3::globals::lcmap_use, use_w);
 		else if (civ3::import_at(c, depth, civ3::imports::LCMapStringA,
-		                   {0, lcmap_lowercase, civ3::globals::ansi_empty, 1, 0, 0}))
+		                         {0, lcmap_lowercase, civ3::globals::ansi_empty, 1, 0, 0}))
 			wr32(c, civ3::globals::lcmap_use, use_a);
 		else
 			return 0;
@@ -131,8 +131,8 @@ CIV3_CDECL(__crtLCMapStringA) {
 		if (!cch_dst) return mapped_count;
 		if (s32(mapped_count) > s32(cch_dst)) return 0;
 		return civ3::import_at(c, depth, civ3::imports::LCMapStringW, {lcid, flags, wide, wide_count, dst, cch_dst})
-		           ? mapped_count
-		           : 0;
+		       ? mapped_count
+		       : 0;
 	}
 	depth = stack_alloc(c, depth, wide_bytes(mapped_count));
 	const uint32_t mapped = c.esp - depth;
@@ -140,7 +140,7 @@ CIV3_CDECL(__crtLCMapStringA) {
 		return 0;
 	// The characters back in the code page, or the bytes they need.
 	return civ3::import_at(c, depth, civ3::imports::WideCharToMultiByte,
-	                 {cp, wc_flags, mapped, mapped_count, cch_dst ? dst : 0, cch_dst, 0, 0});
+	                       {cp, wc_flags, mapped, mapped_count, cch_dst ? dst : 0, cch_dst, 0, 0});
 }
 
 // GetStringTypeA(lcid, info, src, cch, types) in the code page cp (0: the
@@ -164,7 +164,7 @@ CIV3_CDECL(__crtGetStringTypeA) {
 	}
 	if (use == use_a)
 		return civ3::import_at(c, depth, civ3::imports::GetStringTypeA,
-		                 {lcid ? lcid : rd32(c, civ3::globals::__lc_handle + 8), info, src, cch, types});
+		                       {lcid ? lcid : rd32(c, civ3::globals::__lc_handle + 8), info, src, cch, types});
 	if (use != use_w) return 0;
 	const uint32_t cp = code_page(c, c.esp + 0x14);
 	const uint32_t wide_count =

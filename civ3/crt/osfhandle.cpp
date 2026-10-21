@@ -283,7 +283,7 @@ CIV3_CDECL(_lock_fhandle) {
 CIV3_CDECL(_unlock_fhandle) {
 	const uint32_t fh = A(0);
 	return civ3::import_at(c, 0, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock},
-	                 civ3::entries::_unlock_fhandle + 0x21);
+	                       civ3::entries::_unlock_fhandle + 0x21);
 }
 
 // _isatty(fh): whether the handle is a character device, as FDEV (0x40)
