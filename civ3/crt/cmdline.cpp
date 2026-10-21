@@ -4,9 +4,10 @@
 //
 // The copies are in the guest heap, allocated in the original's order. The
 // functions are the first code the game runs: they call at the original's
-// depths, with the registers that their callees save, as later code finds
-// what those leave on the stack, but of their own frames later code reads
-// nothing.
+// depths, with the registers the original holds where their callees save
+// them (the heap, and the code page's lock's first allocation), as later
+// code finds what those leave on the stack, but of their own frames later
+// code reads nothing.
 
 #include "civ3/override.h"
 
@@ -41,26 +42,9 @@ bool lead_byte(const rc::Cpu& c, uint8_t b) { return byte(c, civ3::globals::_mbc
 void increment(rc::Cpu& c, uint32_t counter) { rc::wr32(c.mem, counter, rc::rd32(c.mem, counter) + 1); }
 
 // The code page tables, before the first use of the command line or the
-// environment. _setmbcp saves ebx and ebp, which hold `ebx` and `ebp` in the
-// original.
-void initmbctable(rc::Cpu& c, uint32_t depth, uint32_t ebx, uint32_t ebp) {
-	if (rc::rd32(c.mem, civ3::globals::__mbctype_initialized)) return;
-	const uint32_t saved_ebx = c.ebx, saved_ebp = c.ebp;
-	c.ebx = ebx;
-	c.ebp = ebp;
-	civ3::call_at(c, depth, civ3___initmbctable);
-	c.ebx = saved_ebx;
-	c.ebp = saved_ebp;
-}
-
-// Calls `fn` with edi set to `edi` for it to save, as the original's edi is
-// there.
-uint32_t call_with_edi(rc::Cpu& c, uint32_t edi, uint32_t depth, rc::HostFn fn, std::initializer_list<uint32_t> args) {
-	const uint32_t saved = c.edi;
-	c.edi = edi;
-	civ3::call_at(c, depth, fn, args);
-	c.edi = saved;
-	return c.eax;
+// environment.
+void initmbctable(rc::Cpu& c, uint32_t depth) {
+	if (!rc::rd32(c.mem, civ3::globals::__mbctype_initialized)) civ3::call_at(c, depth, civ3___initmbctable);
 }
 
 } // namespace
@@ -68,7 +52,7 @@ uint32_t call_with_edi(rc::Cpu& c, uint32_t edi, uint32_t depth, rc::HostFn fn, 
 // WinMain's lpCmdLine: the command line after the program name (quoted or
 // up to the first space or control character) and the blanks after it.
 CIV3_CDECL(_wincmdln) {
-	initmbctable(c, 0, c.ebx, c.ebp);
+	initmbctable(c, 0);
 	uint32_t p = rc::rd32(c.mem, civ3::globals::_acmdln);
 	if (byte(c, p) == dquote) {
 		for (uint8_t ch; (ch = byte(c, ++p)) != dquote && ch != 0;) {
@@ -88,28 +72,35 @@ CIV3_CDECL(_wincmdln) {
 // heap, but those that start with '=' (the drives' current directories), and
 // then the block is freed. Returns what free leaves in eax. Its calls are
 // from below three saved registers, and those of the copying loop below a
-// fourth.
+// fourth, ebp, which holds the string's size there. The original holds 0 in
+// ebx, the slot in esi and the count, then the string, in edi.
 CIV3_CDECL(_setenvp) {
-	initmbctable(c, 12, 0, c.ebp);
-	const uint32_t block = rc::rd32(c.mem, civ3::globals::_aenvptr);
-	uint32_t count = 0;
-	for (uint32_t p = block; byte(c, p); p += civ3::call_at(c, 12, civ3_strlen, {p}) + 1)
+	const civ3::Holding ebx(c, &rc::Cpu::ebx, 0);
+	initmbctable(c, 12);
+	uint32_t p = rc::rd32(c.mem, civ3::globals::_aenvptr), count = 0;
+	for (; byte(c, p); p += civ3::call_at(c, 12, civ3_strlen, {p}) + 1)
 		if (byte(c, p) != '=') ++count;
-	uint32_t slot = civ3::call_at(c, 12, civ3_malloc, {count * 4 + 4});
+	const civ3::Holding esi(c, &rc::Cpu::esi, p), edi(c, &rc::Cpu::edi, count);
+	uint32_t slot = c.esi = civ3::call_at(c, 12, civ3_malloc, {count * 4 + 4});
 	rc::wr32(c.mem, civ3::globals::_environ, slot);
 	if (!slot) civ3::call_at(c, 12, civ3__amsg_exit, {rt_spaceenv});
-	for (uint32_t p = rc::rd32(c.mem, civ3::globals::_aenvptr); byte(c, p);) {
-		const uint32_t size = civ3::call_at(c, 16, civ3_strlen, {p}) + 1;
-		if (byte(c, p) != '=') {
-			const uint32_t copy = civ3::call_at(c, 16, civ3_malloc, {size});
-			rc::wr32(c.mem, slot, copy);
-			if (!copy) civ3::call_at(c, 16, civ3__amsg_exit, {rt_spaceenv});
-			// strcpy saves edi, which holds the string in the original.
-			call_with_edi(c, p, 16, civ3_strcpy, {rc::rd32(c.mem, slot), p});
-			slot += 4;
-		}
-		p += size;
+	p = rc::rd32(c.mem, civ3::globals::_aenvptr);
+	if (byte(c, p)) {
+		const civ3::Holding ebp(c, &rc::Cpu::ebp, c.ebp);
+		do {
+			c.edi = p;
+			const uint32_t size = c.ebp = civ3::call_at(c, 16, civ3_strlen, {p}) + 1;
+			if (byte(c, p) != '=') {
+				const uint32_t copy = civ3::call_at(c, 16, civ3_malloc, {size});
+				rc::wr32(c.mem, slot, copy);
+				if (!copy) civ3::call_at(c, 16, civ3__amsg_exit, {rt_spaceenv});
+				civ3::call_at(c, 16, civ3_strcpy, {rc::rd32(c.mem, slot), p});
+				c.esi = slot += 4;
+			}
+			p += size;
+		} while (byte(c, p));
 	}
+	c.edi = p;
 	const uint32_t r = civ3::call_at(c, 12, civ3_free, {rc::rd32(c.mem, civ3::globals::_aenvptr)});
 	rc::wr32(c.mem, civ3::globals::_aenvptr, 0);
 	rc::wr32(c.mem, slot, 0);
@@ -200,8 +191,6 @@ CIV3_CDECL(parse_cmdline) {
 						if (doubled) ++p;
 					}
 					if (!doubled) rc::wr32(c.mem, slot_copychar, 0);
-					// The original takes argv back from its slot here.
-					argv = rc::rd32(c.mem, slot_argv);
 					rc::wr32(c.mem, slot_inquote, rc::rd32(c.mem, slot_inquote) == 0);
 				}
 				numslash >>= 1;
@@ -238,24 +227,29 @@ CIV3_CDECL(parse_cmdline) {
 
 // __argc and __argv, from the command line, or from the program's path if
 // the command line is empty, which _pgmptr points to: argv and its strings
-// are one block in the heap. Returns __argc.
+// are one block in the heap. Returns __argc. The original holds its ebp
+// frame, 0 in ebx, the program name's buffer, then argv, in esi, and the
+// command line it parses in edi.
 CIV3_CDECL(_setargv) {
 	// Its counts, which parse_cmdline is given the addresses of, in the
 	// original's frame, which it calls from below them and three saved
 	// registers.
 	constexpr uint32_t depth = 0x18;
 	const uint32_t numargs = c.esp - 8, numchars = c.esp - 0xc;
-	initmbctable(c, depth, 0, c.esp - 4);
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), ebx(c, &rc::Cpu::ebx, 0);
+	initmbctable(c, depth);
 	constexpr uint32_t pgmname = civ3::globals::_pgmname;
+	const civ3::Holding esi(c, &rc::Cpu::esi, pgmname);
 	civ3::call_indirect_at(c, depth, rc::rd32(c.mem, civ3::imports::GetModuleFileNameA), {0, pgmname, max_path});
 	const uint32_t cmdline = rc::rd32(c.mem, civ3::globals::_acmdln);
 	rc::wr32(c.mem, civ3::globals::_pgmptr, pgmname);
 	const uint32_t start = byte(c, cmdline) ? cmdline : pgmname;
+	const civ3::Holding edi(c, &rc::Cpu::edi, start);
 
 	// The first pass counts; malloc is called with its arguments still
 	// pushed.
 	civ3::call_at(c, depth, civ3_parse_cmdline, {start, 0, 0, numargs, numchars});
-	const uint32_t argv = civ3::call_at(
+	const uint32_t argv = c.esi = civ3::call_at(
 		c, depth + 0x14, civ3_malloc, {rc::rd32(c.mem, numchars) + rc::rd32(c.mem, numargs) * 4});
 	if (!argv) civ3::call_at(c, depth, civ3__amsg_exit, {rt_spacearg});
 	civ3::call_at(c, depth, civ3_parse_cmdline,
@@ -269,9 +263,13 @@ CIV3_CDECL(_setargv) {
 // A copy of the environment block in the heap, in the ANSI code page: from
 // GetEnvironmentStringsW, converted, where that works (the first call
 // remembers which), else from GetEnvironmentStrings. 0 if there is none.
-// Its calls are from below two locals and four saved registers.
+// Its calls are from below two locals and four saved registers. Where the
+// heap saves them, the original holds 0 in ebx and the size in ebp, and
+// the wide block and WideCharToMultiByte, or no wide block and the narrow
+// one, in esi and edi.
 CIV3_CDECL(__crtGetEnvironmentStringsA) {
 	constexpr uint32_t depth = 0x18;
+	const civ3::Holding ebx(c, &rc::Cpu::ebx, 0);
 	const auto call_import = [&](uint32_t slot, std::initializer_list<uint32_t> args = {}) {
 		return civ3::call_indirect_at(c, depth, rc::rd32(c.mem, slot), args);
 	};
@@ -304,6 +302,8 @@ CIV3_CDECL(__crtGetEnvironmentStringsA) {
 		uint32_t copy = 0;
 		if (const uint32_t size =
 		        call_import(civ3::imports::WideCharToMultiByte, {0, 0, wide, length, 0, 0, 0, 0})) {
+			const civ3::Holding esi(c, &rc::Cpu::esi, wide),
+				edi(c, &rc::Cpu::edi, rc::rd32(c.mem, civ3::imports::WideCharToMultiByte)), ebp(c, &rc::Cpu::ebp, size);
 			copy = civ3::call_at(c, depth, civ3_malloc, {size});
 			if (copy && !call_import(civ3::imports::WideCharToMultiByte, {0, 0, wide, length, copy, size, 0, 0})) {
 				civ3::call_at(c, depth, civ3_free, {copy});
@@ -325,18 +325,12 @@ CIV3_CDECL(__crtGetEnvironmentStringsA) {
 		} while (byte(c, end));
 	}
 	const uint32_t size = end - narrow + 1;
-	const uint32_t copy = civ3::call_at(c, depth, civ3_malloc, {size});
-	if (copy) {
-		// memcpy saves the registers that the original keeps the size, the
-		// block and the copy in.
-		const uint32_t ebp = c.ebp, esi = c.esi, edi = c.edi;
-		c.ebp = size;
-		c.esi = copy;
-		c.edi = narrow;
-		civ3::call_at(c, depth, civ3_memcpy, {copy, narrow, size});
-		c.ebp = ebp;
-		c.esi = esi;
-		c.edi = edi;
+	uint32_t copy;
+	{
+		// memcpy saves them too, esi then holding the copy.
+		const civ3::Holding esi(c, &rc::Cpu::esi, 0), edi(c, &rc::Cpu::edi, narrow), ebp(c, &rc::Cpu::ebp, size);
+		copy = c.esi = civ3::call_at(c, depth, civ3_malloc, {size});
+		if (copy) civ3::call_at(c, depth, civ3_memcpy, {copy, narrow, size});
 	}
 	call_import(civ3::imports::FreeEnvironmentStringsA, {narrow});
 	return copy;
