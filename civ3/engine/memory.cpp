@@ -34,7 +34,7 @@ constexpr uint32_t out_of_heap = 3;
 // Shows `message` and ends the process, as both allocation failures do, with
 // the calls `depth` bytes below the entry esp.
 [[noreturn]] void abort_with(rc::Cpu& c, uint32_t depth, uint32_t message, uint32_t caption) {
-	civ3::call_indirect_at(c, depth, rc::rd32(c.mem, civ3::imports::MessageBoxA), {no_window, message, caption, mb_ok});
+	civ3::import_at(c, depth, civ3::imports::MessageBoxA, {no_window, message, caption, mb_ok});
 	civ3::call_at(c, depth, civ3_exit, {out_of_heap});
 	rc::trap(c, rc::rd32(c.mem, c.esp), "exit returned");
 }

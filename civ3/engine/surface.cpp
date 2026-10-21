@@ -532,8 +532,7 @@ CIV3_THISCALL(pcx_read, 5) {
 		// which the decoder's callees save, and then its result.
 		const MappedFile mapped(c, file);
 		c.esi = mapped.view().get();
-		const uint32_t size =
-		    civ3::call_indirect_at(c, depth + 0xc, rd32(c, civ3::imports::GetFileSize), {mapped.handle(), 0});
+		const uint32_t size = civ3::import_at(c, depth + 0xc, civ3::imports::GetFileSize, {mapped.handle(), 0});
 		c.esi = method_at(c, depth, civ3_pcx_decode, s.addr, {c.esi, size, palette, first, count});
 		if (!c.esi && flags & (Surface::own_palette_mode | Surface::from_list))
 			virtual_at(c, depth, s.jgl_surface(), jgl_surface::set_palette, {Palette(c, palette).jgl_palette()});
