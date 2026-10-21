@@ -743,8 +743,9 @@ game and of a scenario: its constructor and destructor, `set_block`, the
 record's `write` and `read`, `serialize`, which calls them through the
 vtable, the record's size and the error message box. They work on the
 objects through the DataIO view (`civ3/include/civ3/engine/dataio.h`) and
-keep the original's frames, also the error's buffer, which `sprintf`
-fills. A record copies as `rep movsd` and `rep movsb` do, forwards,
+are `readable`: of the original's frames they keep the byte of GOG's
+`read` that later code reads and the error's buffer, which `sprintf` fills
+in the frame. A record copies as `rep movsd` and `rep movsb` do, forwards,
 which differs from `memmove` only where the destination is
 above an overlapping source. Their tests give DataIO objects of edge sizes,
 with and without a block, and records of their FOURCC or another, shorter,

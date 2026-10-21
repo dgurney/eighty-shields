@@ -2231,64 +2231,56 @@ level = "readable"
 steam = 0x005064e0
 gog = 0x004fcb20
 args = ["ecx=pointer"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [dataio_destruct]
 steam = 0x00506510
 gog = 0x004fcb50
 args = ["ecx=pointer"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [dataio_set_block]
 steam = 0x00506480
 gog = 0x004fcad0
 args = ["ecx=pointer", "int32", "int32", "int32"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [dataio_serialize]
 steam = 0x00506460
 gog = 0x004fcab0
 args = ["ecx=object:thiscall1@8,thiscall1@12", "enum:2", "pointer"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [dataio_write]
 steam = 0x00506520
 gog = 0x004fcb60
 args = ["ecx=dataio", "dataio-record"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [dataio_read]
 steam = 0x00506570
 gog = 0x004fcbb0
 args = ["ecx=dataio", "dataio-record"]
-frame = true
-level = "faithful"
+keeps.gog = { frame = [[-9, 1]] }
+level = "readable"
 
 [dataio_fail]
 steam = 0x005065d0
 gog = 0x004fcc10
 args = ["ecx=dataio", "int32", "enum:6"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [dataio_record_size]
 steam = 0x005064d0
 gog = 0x004fcb10
 args = ["ecx=dataio"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [dataio_size]
 steam = 0x005064c0
 gog = 0x005eaa90
 args = ["ecx=dataio"]
-frame = true
-level = "faithful"
+level = "readable"
 
 # Stream buffering (civ3/crt/stdbuf.cpp).
 
