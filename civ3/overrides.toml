@@ -1682,32 +1682,31 @@ steam = 0x00669630
 gog = 0x0064ae10
 args = ["stream"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-28, 4]] }
+level = "readable"
 
 [fgets]
 steam = 0x0066a503
 gog = 0x0064be33
 args = ["io-buffer", "io-count", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-10, 2], [-7, 3], [-3, 3]] }
+keeps.gog = { frame = [[-24, 4]] }
+level = "readable"
 
 [fflush]
 steam = 0x0066ac04
 gog = 0x0064c534
 args = ["stream-or-null"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_fflush_lk]
 steam = 0x0066ac33
 gog = 0x0064c563
 args = ["stream"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # FFLUSHNULL, FLUSHALL and a mode that flushes nothing.
 [flsall]
@@ -1716,48 +1715,42 @@ gog = 0x0064c5f6
 args = ["enum:3"]
 globals = { __pioinfo = "stdio-world" }
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_commit]
 steam = 0x00670bd8
 gog = 0x00652dda
 args = ["fh"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_filelength]
 steam = 0x00669f43
 gog = 0x0064b829
 args = ["fh"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_chmod]
 steam = 0x0066a6a7
 gog = 0x0064bfd7
 args = ["path", "pmode"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_mkdir]
 steam = 0x0066a6e6
 gog = 0x0064c016
 args = ["path"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [rename]
 steam = 0x0066b07b
 gog = 0x0064c9c2
 args = ["path", "path"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # A _finddata_t is 0x118 bytes.
 [_findfirst]
@@ -1765,24 +1758,21 @@ steam = 0x0066a7af
 gog = 0x0064c0df
 args = ["find-spec", "buffer:0x118"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_findnext]
 steam = 0x0066a87c
 gog = 0x0064c1ac
 args = ["find-handle", "buffer:0x118"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_findclose]
 steam = 0x0066a944
 gog = 0x0064c274
 args = ["find-handle"]
 thread = { 8 = "int32", 0xc = "int32" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # The time functions: a file's time as a time_t, the time zone and the
 # daylight-saving test, and GOG's clock, time and _strlwr, which only its
