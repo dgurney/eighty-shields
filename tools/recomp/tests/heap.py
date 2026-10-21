@@ -635,7 +635,7 @@ def heap_tests(game: dict, release: str, places: dict[str, int], prepare, data_p
     kept = {}
     for n in DRIVEN:
         ov = by_name[n][1]
-        parts = 0o77 << 3 if ov.frame else registers.parse(ov.keeps_registers)
+        parts = registers.ALL if ov.frame else registers.parse(ov.keeps_registers)
         kept[n] = (registers.part_bits(parts >> 3 & 7), registers.part_bits(parts >> 6 & 7))
     own = {n: copy_snippet(EXE, by_name[n][0], infos[by_name[n][0]], prefix=f"HP_{n}", callees="O")
            for n in DRIVEN}
