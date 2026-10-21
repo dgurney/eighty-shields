@@ -74,12 +74,10 @@ CIV3_CDECL(sscanf) {
 // frame saves esi, and leaves its callees' arguments on the stack until it
 // returns; _unlock saves its ebp where later code reads it.
 CIV3_CDECL(fscanf) {
-	const uint32_t ebp = c.ebp;
-	c.ebp = c.esp - 4;
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
 	civ3::call_at(c, 8, civ3__lock_file, {A(0)});
 	const uint32_t r = civ3::call_at(c, 0xC, civ3__input, {A(0), A(1), c.esp + 0xC});
 	civ3::call_at(c, 0x18, civ3__unlock_file, {A(0)});
-	c.ebp = ebp;
 	return r;
 }
 
@@ -115,15 +113,14 @@ CIV3_CDECL(_un_inc) {
 // isspace's argument. It keeps the character in edi, which _filbuf's callees
 // save where later code reads it (_read_lk).
 CIV3_CDECL(_whiteout) {
-	const uint32_t counter = A(0), edi = c.edi;
+	const uint32_t counter = A(0);
+	const civ3::Holding edi(c, &rc::Cpu::edi, c.edi);
 	for (;;) {
 		wr32(c, counter, rd32(c, counter) + 1);
-		c.edi = civ3::call_at(c, 8, civ3__inc, {A(1)});
-		if (!civ3::call_at(c, 0xC, civ3_isspace, {c.edi})) break;
+		const uint32_t ch = civ3::call_at(c, 8, civ3__inc, {A(1)});
+		c.edi = ch;
+		if (!civ3::call_at(c, 0xC, civ3_isspace, {ch})) return ch;
 	}
-	const uint32_t ch = c.edi;
-	c.edi = edi;
-	return ch;
 }
 
 // The engine: reads `stream` by `format`, assigning through the pointers of
@@ -146,29 +143,22 @@ CIV3_CDECL(_input) {
 	               charcount = frame - 4;
 	const uint32_t stream_slot = c.esp + 4, format_slot = c.esp + 8, arglist = c.esp + 0xC;
 	const auto stream = [&] { return rd32(c, stream_slot); };
-	// The callees save the original's ebp (_unlock_fhandle where later code
-	// reads it).
-	const uint32_t ebp = c.ebp;
-	c.ebp = frame;
+	// The callees save the original's ebp: _unlock's saved copy is read
+	// later, below _filbuf's _getbuf's malloc (the heap's lock) or
+	// _lock_fhandle's make_lock.
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, frame);
 	const auto add_count = [&](uint32_t d) { wr32(c, charcount, rd32(c, charcount) + d); };
 	// _inc and _whiteout, with charcount, and with the ebx and edi the
 	// original holds at them, which _filbuf's callees save where later code
 	// reads them (_read_lk).
-	const auto with_registers = [&](uint32_t ebx, uint32_t edi, auto read) {
-		const uint32_t b = c.ebx, d = c.edi;
-		c.ebx = ebx;
-		c.edi = edi;
-		const uint32_t r = read();
-		c.ebx = b;
-		c.edi = d;
-		return r;
-	};
 	const auto next = [&](uint32_t s, uint32_t ebx, uint32_t edi) {
 		add_count(1);
-		return with_registers(ebx, edi, [&] { return civ3::call_at(c, depth, civ3__inc, {s}); });
+		const civ3::Holding held_ebx(c, &rc::Cpu::ebx, ebx), held_edi(c, &rc::Cpu::edi, edi);
+		return civ3::call_at(c, depth, civ3__inc, {s});
 	};
 	const auto whiteout = [&](uint32_t s, uint32_t at, uint32_t ebx, uint32_t edi) {
-		return with_registers(ebx, edi, [&] { return civ3::call_at(c, at, civ3__whiteout, {charcount, s}); });
+		const civ3::Holding held_ebx(c, &rc::Cpu::ebx, ebx), held_edi(c, &rc::Cpu::edi, edi);
+		return civ3::call_at(c, at, civ3__whiteout, {charcount, s});
 	};
 	// _un_inc, with charcount.
 	const auto unget = [&](uint32_t ch, uint32_t s) {
@@ -182,7 +172,7 @@ CIV3_CDECL(_input) {
 	uint32_t count = 0;
 	int8_t match = 0;
 	// A conversion's state.
-	uint8_t prevchar = 0, done = 0, suppress = 0, widechar = 0, negative = 0, reject = 0;
+	uint8_t done = 0, suppress = 0, widechar = 0, negative = 0, reject = 0;
 	int8_t wide = 0, longone = 0;
 	uint32_t width = 0, widthset = 0, started = 0, integer64 = 0, pointer = 0, arglist_before = 0;
 	bool converted = false;
@@ -237,7 +227,7 @@ CIV3_CDECL(_input) {
 		{
 			// A conversion: its flags, width and size.
 			converted = true;
-			prevchar = reject = negative = suppress = done = widechar = 0;
+			reject = negative = suppress = done = widechar = 0;
 			wide = 0;
 			longone = 1;
 			uint32_t number = 0;
@@ -523,7 +513,7 @@ CIV3_CDECL(_input) {
 			// ebx at the field's first read: the conversion's place, its low
 			// byte the bit of the set's last character.
 			uint32_t at_ebx = conv_at;
-			uint8_t prev = prevchar;
+			uint8_t prev = 0;
 			if (comchr == '{' && rd8(c, set) == ']') {
 				prev = ']';
 				++set;
@@ -611,11 +601,12 @@ result:
 	if (!count && !match) count = eof;
 out:
 	if (converted) {
-		rc::wr8(c.mem, c.esp - 0x39, prevchar);
+		// The original's prevchar, which each conversion sets to 0 and nothing
+		// changes: the scan set's parse keeps its own copy in a register.
+		rc::wr8(c.mem, c.esp - 0x39, 0);
 		rc::wr8(c.mem, c.esp - 0x13, done);
 		rc::wr8(c.mem, c.esp - 0x12, suppress);
 		rc::wr8(c.mem, c.esp - 9, static_cast<uint8_t>(wide));
 	}
-	c.ebp = ebp;
 	return count;
 }
