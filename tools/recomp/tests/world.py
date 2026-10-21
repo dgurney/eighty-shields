@@ -187,11 +187,11 @@ TRIPLE_LIST, TRIPLE_NODE = 0x10, 0x18
 PLAYER_FOURCC = int.from_bytes(b"LEAD", "little")
 
 # The slots of a world's tiles' vtable whose methods the tests copy from the
-# game (overrides.toml names them, recompiled): the others hold random words,
-# so that a call through one of them fails. get_overlays is the base's, as
-# GOG's tile's own tail-jumps to it farther than a copy reaches: the tiles
-# see all their overlays.
-TILE_WORLD_SLOTS = {0xB8: "tile_get_landmass", 0x1C: "tile_has_camp", 0xA8: "tile_base_get_overlays"}
+# game (overrides.toml names them, recompiled), and get_overlays's, which
+# gen_overrides' guest tile_overlays answers as the tile's own does: the
+# others hold random words, so that a call through one of them fails.
+TILE_WORLD_SLOTS = {0xB8: "tile_get_landmass", 0x1C: "tile_has_camp"}
+TILE_OVERLAYS_SLOT = 0xA8
 # The vtable's slots (map.h's Tile::slot_count), and the most distinct tiles
 # of a world's map, which its tiles point to.
 TILE_SLOTS = 0x134 // 4
@@ -206,14 +206,17 @@ def world_tile(rng: random.Random, vtable: int) -> bytearray:
     data = random_object(rng, t)
     t.set(data, "vtable", vtable)
     t.set(data, "landmass", rng.choice((0, 0, 0, 1)) if rng.random() < 0.95 else rng.getrandbits(16))
-    players = lambda: sum(1 << p for p in range(32) if rng.random() < 0.2) if rng.random() < 0.8 else \
+    players = lambda share: sum(1 << p for p in range(32) if rng.random() < share) if rng.random() < 0.8 else \
         rng.getrandbits(32)
-    for name in ("explored", "visible_too"):
-        t.set(data, name, players())
+    # Mostly explored, now and then in sight.
+    t.set(data, "explored", players(0.7))
+    t.set(data, "visible_too", players(0.2))
     for k in range(3):
-        t.set(data, "visible", players() if rng.random() < 0.5 else 0, k)
+        t.set(data, "visible", players(0.2) if rng.random() < 0.5 else 0, k)
     overlays = rng.getrandbits(32) & ~0x80 | (0x80 if rng.random() < 0.5 else 0)
     t.set(data, "flags", overlays, 0)
+    for p in range(32):
+        t.set(data, "seen_overlays", rng.getrandbits(8) & ~0x80 | (0x80 if rng.random() < 0.5 else 0), p)
     return data
 
 

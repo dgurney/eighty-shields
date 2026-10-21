@@ -290,6 +290,6 @@ struct Unit : View<Unit, UnitLayout> {
 static_assert(Unit::item_offset == IdList::item_base);
 inline Unit find_unit(const IdList& units, int32_t id) { return {units.mem, units.object(id)}; }
 
-inline IdList the_unit_list(const rc::Cpu& c) { return {c, globals::units}; }
+inline IdList the_unit_list(const rc::Cpu& c) { return {c, globals::unit_list}; }
 
 } // namespace civ3

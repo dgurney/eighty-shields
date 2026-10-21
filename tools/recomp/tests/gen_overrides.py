@@ -635,8 +635,6 @@ FUNCTION_TABLE_EDGES = [0, 1, 2, 3, 8, 33]
 ONEXIT_EDGES = [0, 1, 2, 31, 32, 33, 40]
 FUNCTIONS = (("cdecl0", None), ("stdcall0", None))
 EDGES |= {"function-table": len(FUNCTION_TABLE_EDGES), "onexit": len(ONEXIT_EDGES) + 1} | formats.KINDS
-# The scenario's records, objects and files (biq.py).
-EDGES |= sections.KINDS
 # The functions that _cfltcvt_init puts in printf's and scanf's table of
 # conversions (_cfltcvt_tab), whose copies the cfltcvt-table kind gives it.
 CFLTCVT_TABLE = ("_cfltcvt", "_cropzeros", "_fassign", "_forcdecpt", "_positive", "_cfltcvt")
@@ -772,10 +770,10 @@ UNIT_KINDS = {"unit": len(objects.UNIT_EDGES), "unit-record": len(objects.UNIT_R
 CITY_GUESTS = (("record_write", 0x08), ("record_read", 0x0C), ("thiscall0", 0x10))
 CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RECORD_EDGES)}
 # Kinds whose edge states combine: a map, an arena, a DataIO object, a tile,
-# a player, a unit, a city or a scenario's record (biq.py, rules.py) with
-# what is around it.
+# a player, a unit, a city or a scenario's record (biq.py, rules.py,
+# sections.py) with what is around it.
 COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
-    biq.KINDS | rules.KINDS
+    biq.KINDS | rules.KINDS | sections.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -804,6 +802,11 @@ EXIT = 0x0E0E0000
 LOG_COUNT, LOG_HASH, LOG_PTR, LOG_END, RESULTS = DATA + 0x20, DATA + 0x24, DATA + 0x28, DATA + 0x2C, DATA + 0x30
 RESULTS_START, RESULTS_END = DATA + 0x34, DATA + 0x38
 LOG_SIZE, RESULTS_SIZE = 0x400, 0x100
+# A table of the functions whose game entries the code under test passes for
+# others to call (an array's constructor and destructor): (game entry, its
+# copy) pairs and a zero, or 0 for none. The array iterators' stubs call the
+# copies.
+POINTED_TABLE = DATA + 0x74
 FNV_BASIS, FNV_PRIME = 0x811C9DC5, 0x01000193
 # Results that the queue starts with in the first states, in turn.
 RESULT_EDGES = [0, 1, 10, 0xFFFF, M32, 0x80000000]
@@ -1150,6 +1153,17 @@ CALLBACKS = {
     # A getter of an object's field, which answers with the object itself
     # (a civilization's texts, biq.py).
     "getter": Guest(0, ("mov eax, ecx", "ret"), game=True, saves=SAVED, this=True),
+    # A world's tiles' get_overlays(player), as the tile's own (map.h): the
+    # overlays for player 0 or one who sees the tile now, else the low byte
+    # of them that the player last saw. (GOG's tile's own tail-jumps to the
+    # base's farther than a copy reaches.)
+    "tile_overlays": Guest(1, ("mov edx, dword ptr [esp+4]", "test dl, dl", "jnz 5f", "mov eax, dword ptr [ecx+0x28]",
+                               "ret 4", "5:", "push esi", "mov esi, dword ptr [ecx+0xd0]",
+                               "or esi, dword ptr [ecx+0x64]", "or esi, dword ptr [ecx+0x60]",
+                               "or esi, dword ptr [ecx+0x5c]", "push ecx", "movzx ecx, dl", "mov eax, 1", "shl eax, cl",
+                               "pop ecx", "test eax, esi", "pop esi", "jz 6f", "mov eax, dword ptr [ecx+0x28]", "ret 4",
+                               "6:", "movzx eax, dl", "movzx eax, byte ptr [ecx+eax+0xae]", "ret 4"),
+                           this=True, recorded=False),
     "compare": Guest(2, ("mov eax, dword ptr [esp+4]", "mov edx, dword ptr [esp+8]", "movzx eax, byte ptr [eax]",
                          "movzx edx, byte ptr [edx]", "sub eax, edx", "ret"), game=True, saves=SAVED),
     # The record methods of a city's parts and citizens (cities.py): a write
@@ -1186,10 +1200,19 @@ def alloc(zero: bool) -> tuple[str, ...]:
             + (clear if zero else ()) + ("jmp 4f", "3:", "xor eax, eax", "4:"))
 
 
-# A result that is -1 (with bit 8 of the queue's) or a player's index: one of
-# the first four with bit 9, as world.player_object's mostly are, so that
-# they meet, else of the first eight.
-OWNER = ("test eax, 0x100", "jz 5f", "or eax, -1", "jmp 7f", "5:", "test eax, 0x200", "jz 6f", "and eax, 3",
+def pointed_copy(at: int) -> tuple[str, ...]:
+    """Code that puts in eax the copy of the function whose game entry is the
+    dword at [esp+at], from POINTED_TABLE, or 0 if the table has none."""
+    return (f"mov eax, dword ptr [esp+{at:#x}]", f"mov edx, dword ptr [{POINTED_TABLE:#x}]", "test edx, edx",
+            "jz 2f", "1:", "cmp dword ptr [edx], 0", "je 2f", "cmp dword ptr [edx], eax", "je 3f", "add edx, 8",
+            "jmp 1b", "2:", "xor eax, eax", "jmp 4f", "3:", "mov eax, dword ptr [edx+4]", "4:")
+
+
+# A result that is -1 (for an odd value of the queue's, so that searches go
+# on about half the time) or a player's index: one of the first four with
+# bit 9, as world.player_object's mostly are, so that they meet, else of the
+# first eight.
+OWNER = ("test al, 1", "jz 5f", "or eax, -1", "jmp 7f", "5:", "shr eax, 1", "test eax, 0x100", "jz 6f", "and eax, 3",
          "jmp 7f", "6:", "and eax, 7", "7:")
 
 
@@ -1262,18 +1285,26 @@ GAME_STUBS = {
     # reads a table of indexes in the game's code, which the copies cannot
     # reach: the call log has the terrain and the index, which it returns.
     "terrain_default_landmark": Guest(1, ("mov eax, dword ptr [esp+4]", "ret 4"), this=True, game=True),
-    # The C runtime's iterators over arrays of objects, which call the
-    # objects' constructor or destructor on each. The constructors read
-    # bytes of their frames that nothing of theirs writes, which are what
-    # deeper frames left before (the unit types'), and those of the copies
-    # are not the hand-written code's. So the constructor's zeroes the
-    # elements, and the destructor's does nothing; the call log has the
-    # array, the element's size and the count, but not the functions, whose
-    # copies' addresses are not the game's.
-    "eh_vector_constructor_iterator": Guest(3, ("push edi", "mov edi, dword ptr [esp+8]",
-                                                "mov ecx, dword ptr [esp+12]", "imul ecx, dword ptr [esp+16]",
-                                                "xor eax, eax", "rep stosb", "pop edi", "ret 20"), game=True),
-    "eh_vector_destructor_iterator": Guest(3, ("ret 16",), game=True),
+    # The C runtime's iterators over arrays of objects (`eh vector constructor
+    # iterator'(array, size, count, constructor, destructor), `eh vector
+    # destructor iterator'(array, size, count, destructor)), as the game's do
+    # it: the constructor on each element from the first, the destructor on
+    # each from the last. The code passes the functions by their game entries,
+    # whose copies POINTED_TABLE gives; an element whose constructor the test
+    # did not copy (a recompiled one) is zeroed, and the destructor not called.
+    "eh_vector_constructor_iterator": Guest(5, ("push ebx", "push esi", "push edi", "push ebp")
+                                            + pointed_copy(0x20) + (
+        "mov ebp, eax", "mov esi, dword ptr [esp+0x14]", "mov ebx, dword ptr [esp+0x1c]", "test ebx, ebx", "jle 9f",
+        "6:", "test ebp, ebp", "jz 7f", "mov ecx, esi", "call ebp", "jmp 8f",
+        "7:", "mov edi, esi", "mov ecx, dword ptr [esp+0x18]", "xor eax, eax", "rep stosb",
+        "8:", "add esi, dword ptr [esp+0x18]", "dec ebx", "jnz 6b",
+        "9:", "pop ebp", "pop edi", "pop esi", "pop ebx", "ret 20"), game=True),
+    "eh_vector_destructor_iterator": Guest(4, ("push ebx", "push esi", "push edi", "push ebp")
+                                           + pointed_copy(0x20) + (
+        "mov ebp, eax", "test ebp, ebp", "jz 9f", "mov ebx, dword ptr [esp+0x1c]", "mov eax, dword ptr [esp+0x18]",
+        "imul eax, ebx", "mov esi, dword ptr [esp+0x14]", "add esi, eax",
+        "6:", "dec ebx", "js 9f", "sub esi, dword ptr [esp+0x18]", "mov ecx, esi", "call ebp", "jmp 6b",
+        "9:", "pop ebp", "pop edi", "pop esi", "pop ebx", "ret 16"), game=True),
     # The scenario's section readers (civ3/game/biq/sections.cpp): the
     # resize functions of LEAD and UNIT, whose records' constructors the
     # tester cannot pass (sections.resize_stub), the popup's parameters of a
@@ -1418,6 +1449,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base)
     if base == "one-of" and param:
         return Kind(text, base, values=tuple(int(v, 0) & M32 for v in param.split(",")))
+    if base == "map-world" and not param:
+        return Kind(text, base, (("tile_overlays", None),))
     if base == "tile-io" and not param:
         return Kind(text, base, TILE_IO_GUESTS)
     if base == "player" and not param:
@@ -2064,7 +2097,8 @@ def overlap_args(rng: random.Random, lay: Layout, st, bases: list[str], edge: in
 
 def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = False, recorded: bool = False,
               guests: dict[str, Snippet] | None = None, process: frozenset[str] = frozenset(),
-              places: dict[str, int] | None = None, heap_size: int = HEAP_SIZE, then=None):
+              places: dict[str, int] | None = None, heap_size: int = HEAP_SIZE, then=None,
+              pushed: tuple[tuple[int, Snippet], ...] = ()):
     """The indexed state constraint that sets up the arguments, globals and
     thread fields `args` (parse_args), with `thread` the stubs' thread, with
     `recorded` the call log and the queue of results, and the parts of the
@@ -2075,7 +2109,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
     snippets of the guest functions the kinds name, whose entries are known
     when the states are made (after assembly). The stubs' heap has
     `heap_size` bytes. `then(rng, layout, state, index, world)` sets up the
-    rest of the state (a call sequence's operations)."""
+    rest of the state (a call sequence's operations). `pushed` are the game
+    entries that the code passes for others to call, with their copies, for
+    the array iterators' stubs (POINTED_TABLE)."""
     # Every combination of the numeric kinds' edge values, up to 128 of them
     # (any one kind's all), or with the x87 state's control word up to as
     # many as the edge states of a map.
@@ -2190,11 +2226,17 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         n = len(first)
         digit = index
         picks: dict[int, int | None] = {}  # the edge case of each map kind, or None
-        # The bools' and one-of's edge cases, from a hash of the index rather
-        # than its digits, which the other kinds take from the lowest up, so
-        # that they meet each other kind's edge cases wherever they are
-        # among the arguments.
+        # The bools', one-of's and a world's player's edge cases, from a hash
+        # of the index rather than its digits, which the other kinds take from
+        # the lowest up, so that they meet each other kind's edge cases
+        # wherever they are among the arguments.
         apart = (index * 0x9E3779B1 & M32) >> 4
+        # A map's edge cases first: its coordinates' are around its size, and
+        # the other kinds' digits come after theirs.
+        for j, (_, k) in enumerate(args):
+            if k.base in ("map", "map-world"):
+                picks[j] = digit % COMBINED_KINDS[k.base] if edge else None
+                digit //= COMBINED_KINDS[k.base]
         for j, (_, k) in enumerate(args):
             edges = k.edges()
             if edges is not None:
@@ -2205,7 +2247,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     vals[j] = numeric(rng, k)
                 if k.base in ("time-year", "tm-year"):
                     ctx["tm_year"] = (vals[j] - (1900 if k.base == "time-year" else 0)) & M32
-            elif k.base in COMBINED_KINDS:
+            elif k.base in COMBINED_KINDS and j not in picks:
                 picks[j] = digit % COMBINED_KINDS[k.base] if edge else None
                 digit //= COMBINED_KINDS[k.base]
             elif k.base == "byte":
@@ -2238,7 +2280,8 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 apart //= len(k.values)
             elif k.base == "world-player":
                 vals[j] = lay.place(objects.PLAYER.size, 0)
-                st.write(vals[j], bytes(objects.player_object(rng, index % EDGES[k.base] if edge else None)))
+                st.write(vals[j], bytes(objects.player_object(rng, apart % EDGES[k.base] if edge else None)))
+                apart //= EDGES[k.base]
             elif k.base == "string-ref":
                 # A pointer to a string's pointer.
                 vals[j] = lay.place(4, 0)
@@ -2300,8 +2343,6 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 vals[j] = [int.from_bytes(t[o:o + 4], "little") for o in range(0, len(t), 4)]
             elif k.base in formats.KINDS:
                 vals[j] = formats.value(rng, lay, st, k.base, index if edge else None, ctx)
-            elif k.base in sections.KINDS:
-                vals[j] = sections.value(rng, lay, st, world, k.text, index % EDGES[k.base] if edge else None)
             elif k.base == "cfltcvt-table":
                 vals[j] = [guests[f"copy:{n}"].entry for n in CFLTCVT_TABLE]
             elif k.base == "vtable":
@@ -2386,6 +2427,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                                                  places)
             for j2, a in zip(records, record):
                 vals[j2] = a
+        for j, (_, k) in enumerate(args):
+            if k.base in sections.KINDS:
+                vals[j] = sections.value(rng, lay, st, world, k.text, picks[j])
         for j, (_, k) in enumerate(args):
             if k.base in biq.KINDS:
                 vals[j] = biq.value(rng, lay, st, k.text, picks[j], world, {g: guests[g].entry for g, _ in k.guests})
@@ -2535,6 +2579,12 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                          (HEAP, heap), (HEAP_START, heap), (HEAP_END, heap + heap_size), (ALLOC_LEFT, left),
                          (TLS_FAILS, fails == 2)):
                 st.write(a, int(v).to_bytes(4, "little"))
+        table = 0
+        if pushed:
+            table = lay.place(8 * len(pushed) + 4, 0)
+            st.write(table, b"".join(g.to_bytes(4, "little") + c.entry.to_bytes(4, "little") for g, c in pushed)
+                     + bytes(4))
+        st.write(POINTED_TABLE, table.to_bytes(4, "little"))
         if recorded:
             log = lay.place(LOG_SIZE, 0)
             results = [result(rng) for _ in range(RESULTS_SIZE // 4)]
@@ -2925,8 +2975,8 @@ def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, gues
                      places: dict[str, int]) -> tuple[bytes, int, int, int]:
     """A world's map, as map_object's: WORLD_MAP_EDGES[edge] or a random small
     one, with as many tiles as its size gives, each one of a pool of tiles
-    (objects.world_tile) whose vtable holds the copies of the game's methods
-    of objects.TILE_WORLD_SLOTS; and the dummy tile, which the lookups give
+    (world.world_tile) whose vtable holds the copies of the game's methods
+    of world.TILE_WORLD_SLOTS and the guest tile_overlays; and the dummy tile, which the lookups give
     off the map, such a tile too."""
     if edge is not None:
         width, height, flags = WORLD_MAP_EDGES[edge]
@@ -2936,6 +2986,7 @@ def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, gues
     words = [rng.getrandbits(32) for _ in range(objects.TILE_SLOTS)]
     for slot, name in objects.TILE_WORLD_SLOTS.items():
         words[slot // 4] = guests[f"copy:{name}"].entry
+    words[objects.TILE_OVERLAYS_SLOT // 4] = guests["tile_overlays"].entry
     vtable = lay.place(4 * len(words), 0)
     st.write(vtable, b"".join(w.to_bytes(4, "little") for w in words))
     pool = []
@@ -3203,7 +3254,8 @@ class Relocation:
     has a place of its own above the table's, from OWN_PLACE, at its
     address's alignment within 16 bytes. Those kept apart are objects of the
     text test's world, which would overlap the C runtime's tables (GOG's
-    text reader, _days) or run into the import table's place (Steam's)."""
+    text reader, _days) or run into the import table's place (Steam's), and
+    globals whose places would overlap others' (a TERR string's in GOG)."""
 
     def __init__(self, img=None, named: dict[int, int] | None = None, apart: set[int] = frozenset()):
         slots = [imp.iat for imp in img.imports] if img is not None else []
@@ -3441,14 +3493,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         imports = import_calls(prog, ov, copied)
         infos = {f: sealed(prog.functions[f], function_info(img, prog.functions[f], ch,
                                                              lambda *a: relocate(*a, relocated), COPY_MAX,
-                                                             frame_lea=True, pointers=pointers))
+                                                             frame_lea=True))
                  for f in copied}
-        # The functions the copies push (iterators' constructors), which
-        # hand-written code calls by their game entries: the lifted side
-        # reaches their copies there too (aliases).
-        for f in copied:
-            for t in pointed(prog.functions[f]):
-                POINTED[label(EXE, t, "O")] = t
         # A function that its callers only tail-jump to returns from them
         # through their return address (Steam's sin's exits), as in the game.
         called = set(roots) | {t for f in copied for t in prog.functions[f].calls}
@@ -3576,9 +3622,9 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                               k.base in ("stdio-world", "biq-stream", "section-file") for _, k in args_) else set())
         copied_guests = {f"copy:{n}": copies[f] for n, f in zip(CFLTCVT_TABLE, table)} | \
             {f"copy:{n}": copies[f] for n, f in zip(objects.TILE_WORLD_SLOTS.values(), tile_methods)}
+        pushed = tuple((t, copies[t]) for t in sorted({t for f in copied for t in pointed(prog.functions[f])}))
         args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks | copied_guests,
-                                     process=process,
-                                     places=globals_at)
+                                     process=process, places=globals_at, pushed=pushed)
         # The hand-written function's test calls a copy of its own, whose
         # entry the lifted side replaces with the hand-written function.
         own = copy_snippet(EXE, va, infos[va], prefix=f"H_{ov.name}", callees="O")
@@ -3699,18 +3745,6 @@ def sequence_tests(game: dict, prepare, data_places, copies: dict[int, Snippet],
                           ret_label=ret, functions=tuple((EXE, f) for f in copied), state_key="overrides:sequence",
                           dead=(STACK, ESP0 - T.ESP_SHIFT + 4)))
     return tests
-
-
-# The copies of functions whose addresses copies push, by label: their game
-# entries (generate).
-POINTED: dict[str, int] = {}
-
-
-def aliases(snippets: list[Snippet]) -> dict[int, int]:
-    """The game entries of the functions copies push (POINTED), by which
-    hand-written code calls them, and their copies' entries."""
-    entry = {s.name: s.entry for s in snippets if s.name}
-    return {game: entry[n] for n, game in POINTED.items() if n in entry}
 
 
 def resolve(names_: dict[str, str], snippets: list[Snippet]) -> dict[int, str]:

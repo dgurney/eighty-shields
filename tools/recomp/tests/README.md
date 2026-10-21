@@ -521,9 +521,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   a list held, which works on a list of the game's, a terrain's default
   landmark, whose switch reads a table in the game's code, the game's error
   message, a dialog box, the C runtime's iterators over arrays of objects,
-  which zero the elements rather than construct them, as the constructors
-  read what deeper frames left in theirs, which the copies' frames are not,
-  the scenario's resize functions of LEAD and UNIT, which allocate zeroed
+  which call the copies of the constructors and destructors the code passes
+  by their game entries (from a table of the test's, as the copies push the
+  game's addresses too) and zero an element whose constructor is not a
+  copy, the scenario's resize functions of LEAD and UNIT, which allocate zeroed
   records, the popup and error box of an unexpected count in a scenario
   and the text labels' check, and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
@@ -585,7 +586,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   `globals` sets named globals in every state to a value of a kind, like an
   argument, in the order it lists them, and a dword in one as
   `<global>+<offset>` (the lock-table lock's entry, which must not be null);
-  globals have six kinds of their own: `table:<n>:<kind>` fills a table,
+  globals have nine kinds of their own: `table:<n>:<kind>` fills a table,
+  `vtable:<guest>@<offset>,...` makes the global a vtable of callbacks (for
+  a constructor that stores its address and calls through it),
   `image:<lo>:<hi>` keeps a pointer into the image's data and the bytes
   around where it points (the ctype table), `image` keeps the global's
   bytes as the image has them (the locale handles, which a copy can reach
@@ -595,7 +598,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   gives the states the stdio world (below), and `cfltcvt-table` fills
   printf's and scanf's table of conversions (`_cfltcvt_tab`) with the
   copies of the functions `_cfltcvt_init` puts there, which the test then
-  copies too: the code reaches them only through the table. `wctomb` and
+  copies too: the code reaches them only through the table. The other two
+  are `image:strings`, like `image` with the strings its dwords point to,
+  and `onexit`, the C runtime's atexit table. `wctomb` and
   `mbtowc` count themselves in the locale's readers with
   `InterlockedIncrement` and `InterlockedDecrement`, whose stubs change
   the count. The tests keep the C runtime in the C

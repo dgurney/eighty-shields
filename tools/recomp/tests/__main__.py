@@ -136,12 +136,7 @@ def main(argv=None) -> int:
         hand_written, named = resolve(hand_written, snippets), resolve(named, snippets)
     funcs = b.lift(code, snippets, hand_written, named)
     t2 = time.time()
-    aliases = {}
-    if hand_written:
-        from .gen_overrides import aliases as copies_pushed
-
-        aliases = copies_pushed(snippets)
-    exe = b.compile(code, funcs, names_header=names_header, aliases=aliases)
+    exe = b.compile(code, funcs, names_header=names_header)
     t3 = time.time()
     print(f"lifted in {t2 - t1:.1f}s, compiled in {t3 - t2:.1f}s", file=sys.stderr)
     out = b.run(exe, tests, args.states, args.seed, args.max_print)

@@ -243,7 +243,7 @@ list_item_vtable = { steam = 0x00686170, gog = 0x00669058, size = 4 }
 unit_escorters_vtable = { steam = 0x0068cb80, gog = 0x0066fac4, size = 0x14 }
 str_idls = { steam = 0x0074be40, gog = 0x0072edf8, size = 5 }
 str_unit = { steam = 0x0074be48, gog = 0x0072ee00, size = 5 }
-units = { steam = 0x00a75680, gog = 0x00a52e80, size = 0x18 }
+unit_list = { steam = 0x00a75680, gog = 0x00a52e80, size = 0x18 }
 # The cities' (civ3/game/city.cpp, docs/re/cities.md): the vtables of the
 # city and of its base and their list-item bases, of the list-item base
 # itself, of the city's parts and of a citizen; the FOURCCs' strings; the
@@ -2449,11 +2449,6 @@ steam = 0x005f9e80
 gog = 0x005ea630
 recompiled = true
 
-[tile_base_get_overlays]
-steam = 0x005fa2f0
-gog = 0x005eaab0
-recompiled = true
-
 # The players (civ3/game/player.cpp, docs/re/players.md), the same code in
 # both releases but for scheduling and registers. The tester's player is a
 # player with lists, arrays and records of its own (player.py); its write
@@ -2579,7 +2574,7 @@ level = "readable"
 steam = 0x005dc050
 gog = 0x005cd0a0
 args = ["ecx=unit", "unit-record"]
-globals = { save_major = "enum:0x1a", save_minor = "enum:2", "units+4" = "pointer-or-null:0x80", "units+0x10" = "enum:0x10" }
+globals = { save_major = "enum:0x1a", save_minor = "one-of:0,1,0x10000", "unit_list+4" = "pointer-or-null:0x80", "unit_list+0x10" = "one-of:0xffffffff,0,7,15,0x10005" }
 level = "readable"
 
 # What the units' functions call, which the tester stubs: the escorters'
