@@ -10,9 +10,9 @@
 // are here because getenv's code reaches them, so that no recompiled copy
 // of them is left. Later code reads nothing of their frames; they call at
 // the original's depths, with the registers that their callees save.
-// __crtsetenv and __wtomb_environ keep the original's frames and registers
-// (civ3::push), as their callees save nearly every register they keep a
-// variable in.
+// __crtsetenv keeps the original's frame and registers (civ3::push), as its
+// callees save nearly every register it keeps a variable in, each with
+// other values on each path.
 
 #include "civ3/override.h"
 
@@ -44,66 +44,31 @@ constexpr uint32_t cp_oemcp = 1;
 constexpr uint32_t rt_spaceenv = 9;
 constexpr uint32_t failed = 0xFFFFFFFFu;
 
-// Calls `fn` at `depth` with edi set to `edi` for it to save, as the
-// original's edi is there.
-uint32_t call_with_edi(rc::Cpu& c, uint32_t edi, uint32_t depth, rc::HostFn fn, std::initializer_list<uint32_t> args) {
-	const uint32_t saved = c.edi;
-	c.edi = edi;
-	civ3::call_at(c, depth, fn, args);
-	c.edi = saved;
-	return c.eax;
-}
-
 } // namespace
 
 // environ from the wide environment: each of _wenviron's strings converted
 // to the OEM code page in a block of the heap and set with __crtsetenv,
-// which keeps it. 0, or -1 when a conversion or an allocation fails.
+// which keeps it. 0, or -1 when a conversion or an allocation fails. Its
+// calls are from below the slot of `push ecx` and four saved registers,
+// with WideCharToMultiByte in ebx, the size in ebp, the entry in esi and 0
+// in edi, as the original holds them: the heap saves them, and so does
+// __crtsetenv, whose callees allocate too.
 CIV3_CDECL(__wtomb_environ) {
-	constexpr uint32_t self = civ3::entries::__wtomb_environ;
-	civ3::push(c, c.ecx);
-	const uint32_t copy = c.esp; // the slot `push ecx` reserves
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.ebp);
-	civ3::push(c, c.esi);
-	c.esi = rd32(c, civ3::globals::_wenviron);
-	civ3::push(c, c.edi);
-	c.edi = 0;
-	uint32_t r = 0;
-	c.eax = rd32(c, c.esi);
-	if (c.eax) {
-		c.ebx = rd32(c, civ3::imports::WideCharToMultiByte);
-		do {
-			c.ebp = civ3::call_indirect(c, c.ebx, {cp_oemcp, 0, c.eax, failed, 0, 0, 0, 0}, self + 0x25);
-			if (!c.ebp) {
-				r = failed;
-				break;
-			}
-			c.eax = civ3::call(c, civ3_malloc, {c.ebp}, self + 0x31);
-			civ3::pop_ecx(c);
-			wr32(c, copy, c.eax);
-			if (!c.eax) {
-				r = failed;
-				break;
-			}
-			c.eax = civ3::call_indirect(c, c.ebx, {cp_oemcp, 0, rd32(c, c.esi), failed, c.eax, c.ebp, 0, 0},
-			                            self + 0x47);
-			if (!c.eax) {
-				r = failed;
-				break;
-			}
-			civ3::call(c, civ3___crtsetenv, {rd32(c, copy), 0}, self + 0x55);
-			c.eax = rd32(c, c.esi + 4);
-			c.esi += 4;
-			civ3::pop_ecx(c);
-		} while (c.eax);
+	constexpr uint32_t depth = 0x14;
+	uint32_t at = rd32(c, civ3::globals::_wenviron);
+	if (!rd32(c, at)) return 0;
+	const uint32_t convert = rd32(c, civ3::imports::WideCharToMultiByte);
+	const civ3::Holding ebx(c, &rc::Cpu::ebx, convert), ebp(c, &rc::Cpu::ebp, c.ebp), esi(c, &rc::Cpu::esi, at),
+		edi(c, &rc::Cpu::edi, 0);
+	for (uint32_t wide; (wide = rd32(c, at)) != 0; c.esi = at += 4) {
+		const uint32_t size = c.ebp = civ3::call_indirect_at(c, depth, convert, {cp_oemcp, 0, wide, failed, 0, 0, 0, 0});
+		if (!size) return failed;
+		const uint32_t copy = civ3::call_at(c, depth, civ3_malloc, {size});
+		if (!copy) return failed;
+		if (!civ3::call_indirect_at(c, depth, convert, {cp_oemcp, 0, wide, failed, copy, size, 0, 0})) return failed;
+		civ3::call_at(c, depth, civ3___crtsetenv, {copy, 0});
 	}
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.ebp = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	c.ecx = civ3::pop(c);
-	return r;
+	return 0;
 }
 
 // _putenv's work: option is "name=value", which adds the variable to environ
@@ -232,15 +197,9 @@ CIV3_CDECL(__crtsetenv) {
 // number of variables when there is none.
 CIV3_CDECL(findenv) {
 	const uint32_t name = A(0), len = A(1);
-	const uint32_t env = rd32(c, civ3::globals::_environ);
-	// The comparison's callees save esi and edi, which hold the entry and
-	// len in the original.
-	const uint32_t esi = c.esi, edi = c.edi;
-	c.edi = len;
-	uint32_t at = env;
+	uint32_t at = rd32(c, civ3::globals::_environ);
 	bool found = false;
 	for (uint32_t var; !found && (var = rd32(c, at)) != 0;) {
-		c.esi = at;
 		// Below the two saved registers.
 		if (!civ3::call_at(c, 8, civ3__mbsnbicoll, {name, var, len})) {
 			const uint8_t after = rd8(c, rd32(c, at) + len);
@@ -248,19 +207,20 @@ CIV3_CDECL(findenv) {
 		}
 		if (!found) at += 4;
 	}
-	c.esi = esi;
-	c.edi = edi;
 	const auto index = static_cast<uint32_t>(s32(at - rd32(c, civ3::globals::_environ)) >> 2);
 	return found ? index : 0 - index;
 }
 
 // A copy of the environment env in the heap: the table, and each string
 // with _strdup. Null for no env; _amsg_exit when the table cannot be
-// allocated. Its calls are from below four saved registers.
+// allocated. Its calls are from below four saved registers. The original
+// holds env in edi, and where its _strdup allocates, the next entry in ebx,
+// the table in ebp and the slot in esi.
 CIV3_CDECL(copy_environ) {
 	constexpr uint32_t depth = 0x10;
 	const uint32_t env = A(0);
 	if (!env) return 0;
+	const civ3::Holding edi(c, &rc::Cpu::edi, env);
 	uint32_t count = 0;
 	if (rd32(c, env)) {
 		do ++count;
@@ -268,11 +228,12 @@ CIV3_CDECL(copy_environ) {
 	}
 	const uint32_t table = civ3::call_at(c, depth, civ3_malloc, {count * 4 + 4});
 	if (!table) civ3::call_at(c, depth, civ3__amsg_exit, {rt_spaceenv});
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, table);
 	uint32_t out = table;
 	for (uint32_t at = env, var; (var = rd32(c, at)) != 0; out += 4) {
 		at += 4;
-		// _strdup's strcpy saves edi, which holds env in the original.
-		wr32(c, out, call_with_edi(c, env, depth, civ3__strdup, {var}));
+		const civ3::Holding ebx(c, &rc::Cpu::ebx, at), esi(c, &rc::Cpu::esi, out);
+		wr32(c, out, civ3::call_at(c, depth, civ3__strdup, {var}));
 	}
 	wr32(c, out, 0);
 	return table;

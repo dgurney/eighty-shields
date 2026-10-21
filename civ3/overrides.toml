@@ -2047,7 +2047,7 @@ level = "readable"
 steam = 0x006742b1
 gog = 0x00656131
 globals = { _environ = "environ", __initenv = "initenv", _wenviron = "wenviron", __ismbcodepage = "enum:2", _mbctype = "table:0x41:int32", _locktable = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer", __mbcodepage = "code-page", __mblcid = "int32", comparestring_use = "enum:3", __lc_codepage = "code-page" }
-level = "faithful"
+level = "readable"
 
 [__crtsetenv]
 steam = 0x00674628
