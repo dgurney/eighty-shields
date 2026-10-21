@@ -151,8 +151,11 @@ void round_with(rc::Cpu& c, uint32_t cw, uint32_t op) {
 		const Double a = copy_arg(c, x);
 		civ3::call_at(c, depth, civ3__except1, {flags, op, a.lo, a.hi, result.lo, result.hi, caller_cw});
 	};
+	// The original pops _sptype's and _frnd's arguments into ecx, whose high
+	// half the last _ctrlfp writes over its argument.
 	if ((rc::rd16(c.mem, x + 6) & 0x7FF0) == 0x7FF0) {
 		const auto type = static_cast<int32_t>(civ3::call_at(c, depth, civ3__sptype, {arg.lo, arg.hi}));
+		c.ecx = arg.hi;
 		if (type > 0 && type <= 2) {
 			restore(c, depth, caller_cw, x);
 		} else if (type == 3) {
@@ -167,6 +170,7 @@ void round_with(rc::Cpu& c, uint32_t cw, uint32_t op) {
 		return;
 	}
 	civ3::call_at(c, depth, civ3__frnd, {arg.lo, arg.hi});
+	c.ecx = arg.hi;
 	const uint64_t result = fstp_bits(c);
 	fld_bits(c, result);
 	fcomp(c, x);
@@ -346,6 +350,9 @@ CIV3_CDECL_X87(_except1) {
 		civ3::call_at(c, depth, civ3__raise_exc, {record, cw, flags, op, arg, result});
 	}
 	const uint32_t type = civ3::call_at(c, depth, civ3__errcode, {flags});
+	// The original pops _errcode's argument into ecx, whose high half the
+	// last _ctrlfp writes over its argument.
+	c.ecx = flags;
 	if (!rd32(c, civ3::globals::_matherr_flag) && type) {
 		umatherr(c, depth, type, op, arg, result, rd32(c, cw));
 	} else {
@@ -548,6 +555,9 @@ CIV3_CDECL_X87(_umatherr) {
 	constexpr uint32_t depth = 0x24;
 	const uint32_t type = A(0), exc = c.esp - 0x24, cw = A(8);
 	const uint32_t name = civ3::call_at(c, depth, civ3__get_fname, {A(1)});
+	// The original pops _get_fname's argument into ecx, whose high half
+	// _ctrlfp writes over its argument.
+	c.ecx = A(1);
 	wr32(c, exc + 4, name);
 	if (!name) {
 		civ3::call_at(c, depth, civ3__ctrlfp, {cw, all_bits});

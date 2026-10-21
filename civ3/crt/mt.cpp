@@ -46,9 +46,12 @@ uint32_t lock_slot(uint32_t n) { return civ3::globals::_locktable + 4 * n; }
 
 // A new thread's block, once it is in its TLS slot: the thread's id, and no
 // handle (the runtime's _beginthread would set one). Its caller calls from
-// `depth` below its entry esp.
+// `depth` below its entry esp. The original pops _initptd's argument into
+// ecx, which it leaves there, and _ctrlfp writes its high half over its
+// argument after _errno.
 void own_block(rc::Cpu& c, uint32_t depth, uint32_t ptd) {
 	civ3::call_at(c, depth, civ3__initptd, {ptd});
+	c.ecx = ptd;
 	const uint32_t id = civ3::call_indirect_at(c, depth, rc::rd32(c.mem, civ3::imports::GetCurrentThreadId));
 	rc::wr32(c.mem, ptd + thandle, 0xFFFFFFFFu);
 	rc::wr32(c.mem, ptd + tid, id);
