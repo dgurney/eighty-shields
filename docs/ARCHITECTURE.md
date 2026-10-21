@@ -656,10 +656,14 @@ one it is given) and has the jgl surface take it. The surface owns its jgl
 surface and its own palette, which release lets go of, but for the palette
 while `surface_create` is making the jgl surface, so a second read replaces
 the jgl surface and keeps the palette. Allocations go through the
-hand-written heap in the original's order, and every function keeps each
-release's frames, Steam's with the arguments of the delegate's call pushed
-before the delegate is asked for, as MSVC compiles them without
-optimisation. Its test is the pcx test's: the world gains jgl's object and
+hand-written heap in the original's order. The functions are `readable`:
+of their frames they keep the few bytes that later code reads (saved
+registers, the top of a return address, GOG's constructor's exception
+state), they link their exception registrations into fs:[0] while they
+run, as their callees save the link, and they call at the originals'
+depths with the registers their callees save, Steam's delegate and
+default font below the arguments that the original pushes before it asks
+for them, as MSVC compiles them without optimisation. Its test is the pcx test's: the world gains jgl's object and
 the delegate, the palette list and the mapped file's Win32 functions,
 whose stubs find the world's file by its whole name, and the states read
 every PCX of both installs through the reader with each palette mode, and

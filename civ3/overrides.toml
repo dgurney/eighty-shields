@@ -3226,50 +3226,50 @@ level = "readable"
 steam = 0x0060fc10
 gog = 0x005fc420
 test = "pcx"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-102, 2]] }
+keeps.gog = { frame = [[-1, 1]] }
+level = "readable"
 
 [surface_delete]
 steam = 0x0060fea0
 gog = 0x005fc560
 test = "pcx"
-frame = true
-level = "faithful"
+level = "readable"
 
 [surface_destruct]
 steam = 0x0060fee0
 gog = 0x005fc580
 test = "pcx"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-91, 3]] }
+level = "readable"
 
 [surface_release]
 steam = 0x0060ff60
 gog = 0x005fc5f0
 test = "pcx"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-102, 2], [-98, 2]] }
+level = "readable"
 
 [surface_init]
 steam = 0x006101f0
 gog = 0x005fc710
 test = "pcx"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-78, 2], [-9, 1], [-3, 3]] }
+keeps.gog = { frame = [[-4, 4]] }
+level = "readable"
 
 [surface_create]
 steam = 0x006102c0
 gog = 0x005fc7b0
 test = "pcx"
-frame = true
-level = "faithful"
+level = "readable"
 
 [pcx_read]
 steam = 0x00610360
 gog = 0x005fc820
 test = "pcx"
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-420, 4]] }
+level = "readable"
 
 # Recompiled functions that hand-written ones call.
 
