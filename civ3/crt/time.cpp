@@ -15,7 +15,6 @@
 
 #include "civ3/override.h"
 #include "civ3/view.h"
-#include "held.h"
 
 CIV3_HAND_WRITTEN(malloc);
 CIV3_HAND_WRITTEN(free);
@@ -133,9 +132,9 @@ CIV3_CDECL(__loctotime_t) {
 	// The callees save ebp, the original's frame pointer, and ebx, which
 	// holds the year, and for __tzset esi and edi, the day of the year and
 	// the month.
-	const civ3::Held ebp(c.ebp, c.esp - 4), ebx(c.ebx, year);
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), ebx(c, &rc::Cpu::ebx, year);
 	{
-		const civ3::Held esi(c.esi, yday), edi(c.edi, month);
+		const civ3::Holding esi(c, &rc::Cpu::esi, yday), edi(c, &rc::Cpu::edi, month);
 		civ3::call_at(c, 0x34, civ3___tzset);
 	}
 
@@ -193,7 +192,8 @@ CIV3_CDECL(_tzset_lk) {
 	wr(c, used_default, c.ecx);
 	// The callees save ebp, the original's frame pointer, and ebx, esi and
 	// edi, which hold 0, TZ and the lock's number.
-	const civ3::Held ebp(c.ebp, c.esp - 4), ebx(c.ebx, 0), esi(c.esi, c.esi), edi(c.edi, env_lock);
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), ebx(c, &rc::Cpu::ebx, 0), esi(c, &rc::Cpu::esi, c.esi),
+	                    edi(c, &rc::Cpu::edi, env_lock);
 	uint32_t& tz = c.esi;
 	civ3::call_at(c, 0x18, civ3__lock, {env_lock});
 	wr(c, civ3::globals::dstend + tr_year, 0xFFFFFFFFu);
@@ -306,7 +306,7 @@ CIV3_CDECL(_isindst_lk) {
 	const uint32_t tb = A(0);
 	if (!rd(c, civ3::globals::_daylight)) return 0;
 	// The callees save ebx, esi and edi, which hold 1, tb and 0.
-	const civ3::Held ebx(c.ebx, 1), esi(c.esi, tb), edi(c.edi, 0);
+	const civ3::Holding ebx(c, &rc::Cpu::ebx, 1), esi(c, &rc::Cpu::esi, tb), edi(c, &rc::Cpu::edi, 0);
 	const uint32_t year = rd(c, tb + tm_year);
 	if (year != rd(c, civ3::globals::dststart + tr_year) || year != rd(c, civ3::globals::dstend + tr_year)) {
 		if (rd(c, civ3::globals::tzapiused)) {
@@ -415,7 +415,8 @@ CIV3_CDECL(_getenv_lk) {
 	if (!rd(c, civ3::globals::__env_initialized)) return 0;
 	// The callees save esi, ebx and edi, which hold the entry of environ,
 	// the option and its length.
-	const civ3::Held esi(c.esi, rd(c, civ3::globals::_environ)), ebx(c.ebx, c.ebx), edi(c.edi, c.edi);
+	const civ3::Holding esi(c, &rc::Cpu::esi, rd(c, civ3::globals::_environ)), ebx(c, &rc::Cpu::ebx, c.ebx),
+	                    edi(c, &rc::Cpu::edi, c.edi);
 	uint32_t& entry = c.esi;
 	if (!entry) {
 		if (!rd(c, civ3::globals::_wenviron) || civ3::call_at(c, 0xc, civ3___wtomb_environ)) return 0;
@@ -445,11 +446,11 @@ CIV3_CDECL(clock) {
 	call_import_at(c, 0x10, civ3::imports::GetSystemTimeAsFileTime, {now});
 	// The callees save ebp, the original's frame pointer, and _aulldiv's
 	// edi, which holds 0.
-	const civ3::Held ebp(c.ebp, c.esp - 4);
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
 	civ3::call_at(c, 0x10, civ3__allmul, {rd(c, now + 4), 0, 0, 1});
 	const uint64_t start = rd(c, civ3::globals::_start_time) | uint64_t{rd(c, civ3::globals::_start_time + 4)} << 32;
 	const uint64_t ticks = (uint64_t{c.edx} << 32 | c.eax) - start + rd(c, now);
-	const civ3::Held edi(c.edi, 0);
+	const civ3::Holding edi(c, &rc::Cpu::edi, 0);
 	return civ3::call_at(c, 0x10, civ3__aulldiv,
 	                     {static_cast<uint32_t>(ticks), static_cast<uint32_t>(ticks >> 32), 10000, 0});
 }
