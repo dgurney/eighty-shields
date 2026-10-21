@@ -20,7 +20,6 @@
 
 #include <algorithm>
 
-CIV3_HAND_WRITTEN(_chkstk);
 CIV3_HAND_WRITTEN(memset);
 CIV3_HAND_WRITTEN(_errno);
 CIV3_HAND_WRITTEN(__doserrno);
@@ -188,8 +187,6 @@ CIV3_CDECL(_close_lk) {
 	civ3::call_at(c, depth, civ3__free_osfhnd, {fh}, self + 0x56);
 	wr8(c, Entry(c, fh).at(ioinfo_osfile), 0);
 	if (!error) return 0;
-	// _dosmaperr's callees see the handle's index in its block.
-	c.esi = fh & 31;
 	civ3::call_at(c, depth, civ3__dosmaperr, {error}, self + 0x78);
 	return failed;
 }
@@ -213,8 +210,6 @@ CIV3_CDECL(_lseek_lk) {
 		return failed;
 	}
 	const uint32_t pos = import_at(c, depth, civ3::imports::SetFilePointer, {handle, offset, 0, origin}, self + 0x30);
-	// And the position in edi.
-	const civ3::Holding edi(c, &rc::Cpu::edi, pos);
 	const uint32_t error = pos == failed ? import_at(c, depth, civ3::imports::GetLastError) : 0;
 	if (error) {
 		civ3::call_at(c, depth, civ3__dosmaperr, {error}, self + 0x4b);
@@ -373,9 +368,6 @@ CIV3_CDECL(_write_lk) {
 	const uint32_t fh = A(0), buf = A(1), count = A(2);
 	if (!count) return 0;
 	const Entry entry(c, fh);
-	// It holds the entry's offset in esi, and 0 in edi but for the size of
-	// a chunk of text.
-	const civ3::Holding esi(c, &rc::Cpu::esi, entry.offset), edi(c, &rc::Cpu::edi, 0);
 	if (entry.osfile() & fappend) civ3::call_at(c, depth, civ3__lseek_lk, {fh, 0, seek_end});
 
 	uint32_t total = 0, lfs = 0, error = 0;
@@ -415,8 +407,6 @@ CIV3_CDECL(_write_lk) {
 
 	if (total) return total - lfs;
 	if (error) {
-		// The original compares it through esi.
-		c.esi = error_access_denied;
 		if (error == error_access_denied) {
 			set_errno(c, depth, ebadf);
 			set_doserrno(c, depth, error_access_denied);
@@ -445,8 +435,6 @@ CIV3_CDECL(_setmode_lk) {
 	} else if (mode == o_text) {
 		wr8(c, osfile_at, flags | ftext);
 	} else {
-		// The original saves esi and holds O_BINARY in it.
-		const civ3::Holding esi(c, &rc::Cpu::esi, o_binary);
 		set_errno(c, 4, einval);
 		return failed;
 	}
@@ -466,14 +454,6 @@ CIV3_CDECL(_chsize_lk) {
 	// The size's slot holds the mode before, while the file grows.
 	const uint32_t mode_at = c.esp + 8;
 	const uint32_t fh = A(0), size = A(1);
-	// _chkstk probes the stack for the locals, page by page, from under the
-	// saved ebp, and returns with esp below them.
-	const uint32_t esp = c.esp;
-	c.eax = blanks_size + 4;
-	c.esp -= 8;
-	wr32(c, c.esp, rc::return_to_host);
-	civ3__chkstk(c);
-	c.esp = esp;
 	// It holds 0 in esi, then the result, and in edi the bytes to add (or
 	// take away), then the OS error.
 	const civ3::Holding esi(c, &rc::Cpu::esi, 0);
