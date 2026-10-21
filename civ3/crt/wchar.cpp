@@ -30,6 +30,7 @@ constexpr uint32_t setlocale_lock = 0x13, eilseq = 0x2A;
 // registers; _unlock saves the ebp of that frame where later code reads it.
 uint32_t locked(rc::Cpu& c, rc::HostFn convert, std::initializer_list<uint32_t> args, uint32_t result_slot) {
 	constexpr uint32_t depth = 0x10;
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const uint32_t active = civ3::globals::__unguarded_readlc_active;
 	civ3::call_indirect_at(c, depth, rc::rd32(c.mem, civ3::imports::InterlockedIncrement), {active});
 	const uint32_t decrement = rc::rd32(c.mem, civ3::imports::InterlockedDecrement);
@@ -40,12 +41,8 @@ uint32_t locked(rc::Cpu& c, rc::HostFn convert, std::initializer_list<uint32_t> 
 	}
 	const uint32_t r = civ3::call_at(c, depth, convert, args);
 	rc::wr32(c.mem, c.esp + result_slot, r);
-	if (setting) {
-		const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
-		civ3::call_at(c, depth, civ3__unlock, {setlocale_lock});
-	} else {
-		civ3::call_indirect_at(c, depth, decrement, {active});
-	}
+	if (setting) civ3::call_at(c, depth, civ3__unlock, {setlocale_lock});
+	else civ3::call_indirect_at(c, depth, decrement, {active});
 	return r;
 }
 
@@ -64,7 +61,9 @@ CIV3_CDECL(_wctomb_lk) {
 		rc::wr8(c.mem, s, static_cast<uint8_t>(wc));
 		return 1;
 	}
-	// The original calls it below its ebp.
+	// The original calls it below its ebp, which the allocator that _errno
+	// may reach saves where later code reads it.
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	rc::wr32(c.mem, civ3::call_at(c, 4, civ3__errno), eilseq);
 	return 0xFFFFFFFFu;
 }
