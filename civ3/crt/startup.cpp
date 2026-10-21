@@ -318,6 +318,8 @@ CIV3_REGISTERS(WinMainCRTStartup) {
 	// The calls are from below the registration, the frame's 0x58 bytes and
 	// three saved registers.
 	constexpr uint32_t depth = 0x78;
+	// Its callees save its frame pointer, from _heap_init on.
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const auto call_import = [&](uint32_t slot, std::initializer_list<uint32_t> args = {}) {
 		return civ3::call_indirect_at(c, depth, rc::rd32(c.mem, slot), args);
 	};
@@ -348,10 +350,8 @@ CIV3_REGISTERS(WinMainCRTStartup) {
 	if (!civ3::call_at(c, depth, civ3__mtinit)) civ3::call_at(c, depth, civ3_fast_error_exit, {rt_thread});
 
 	// The __try. From here the original keeps 0 in esi, which its callees
-	// save, as WinMain saves its frame pointer too; it never returns to
-	// restore its caller's.
+	// save; it never returns to restore its caller's.
 	c.esi = 0;
-	c.ebp = c.esp - 4;
 	rc::wr32(c.mem, try_level, 0);
 	civ3::call_at(c, depth, civ3__ioinit);
 	rc::wr32(c.mem, civ3::globals::_acmdln, call_import(civ3::imports::GetCommandLineA));
