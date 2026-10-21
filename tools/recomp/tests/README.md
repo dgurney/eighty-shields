@@ -502,10 +502,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   exits). A recompiled function that hand-written code calls
   (`recompiled = true`) is copied like the others and lifted under its
   name. A hand-written function whose address a copy pushes (the scenario's
-  records' constructors, which array iterators call) is copied too, the
-  push points at the copy, and the lifted side reaches the copy by the
-  function's game entry, which hand-written code passes. What the copies would need the rest of the process for is stubbed
-  on both sides: the Win32 functions they import (through their relocated
+  records' constructors and destructors, which the array iterators call) is
+  copied too: the copies push its game entry as it is, as hand-written code
+  passes it, and the iterators' stubs (below) call its copy. What the copies
+  would need the rest of the process for is stubbed on both sides: the Win32 functions they import (through their relocated
   IAT slots, whether a copy calls through the slot or loads it into a
   register first) and the game functions of `gen_overrides.STUBS`, by entry
   per release (the C runtime's `calloc`, `malloc`, `realloc` (a new block,
@@ -526,9 +526,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   which call the copies of the constructors and destructors the code passes
   by their game entries (from a table of the test's, as the copies push the
   game's addresses too) and zero an element whose constructor is not a
-  copy, the scenario's resize functions of LEAD and UNIT, which allocate zeroed
-  records, the popup and error box of an unexpected count in a scenario
-  and the text labels' check, and `exit`, `_exit` and
+  copy, the popup and error box of an unexpected count in a scenario and
+  the text labels' check, and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return, but for the registers other than esp,

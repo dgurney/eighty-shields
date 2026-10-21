@@ -30,13 +30,13 @@ inline int32_t clamped(rc::Cpu& c, uint32_t depth, int32_t value, int32_t lo, in
 }
 
 // The resize of a section's array of records with a destructor (PRTO's,
-// TERR's and RACE's), the scenario's method with `this` the scenario: the
-// records destroyed and the array freed, then `count` records made in an
-// array with the count before it (none for 0 or less, or if the allocation
-// fails), by the C runtime's array iterators with the records' constructor
-// and destructor. The pointer at `array` and the count at `count_at` are the
-// scenario's fields; `handler` is the original's exception handler. Returns
-// what the original leaves in eax.
+// TERR's, RACE's and the map's sections' and LEAD's), the scenario's method
+// with `this` the scenario: the records destroyed and the array freed, then
+// `count` records made in an array with the count before it (none for 0 or
+// less, or if the allocation fails), by the C runtime's array iterators with
+// the records' constructor and destructor. The pointer at `array` and the
+// count at `count_at` are the scenario's fields; `handler` is the original's
+// exception handler. Returns what the original leaves in eax.
 inline uint32_t resize_array(rc::Cpu& c, uint32_t scenario, uint32_t array, uint32_t count_at, int32_t count,
                              uint32_t size, uint32_t construct, uint32_t destruct, uint32_t handler) {
 	constexpr uint32_t depth = 0x18;

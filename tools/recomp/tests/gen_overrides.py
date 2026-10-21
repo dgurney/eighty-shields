@@ -358,11 +358,11 @@ there), the numeric arguments go through every combination of edge values
 (up to 128 of them, or all of one enum), and callbacks return each of
 RESULT_EDGES first.
 
-The original and its callees are copies of the game's code, and where a
-copy pushes the address of a hand-written function (an array iterator's
-constructor), the address of that function's copy, which the lifted side
-also reaches by its game entry, as hand-written code calls it; except for
-what needs the rest of the process: the Win32 functions they import, and
+The original and its callees are copies of the game's code, with the
+hand-written functions whose game entries a copy pushes (an array
+iterator's constructor and destructor), which the iterators' stubs call by
+the entries that both sides pass (POINTED_TABLE); except for what needs the
+rest of the process: the Win32 functions they import, and
 the game functions of STUBS (the C runtime's allocator, the functions that
 end the process, _msize, the heap's set-up, WinMain, sprintf, the tiles'
 effects' removal, the queries of who holds a tile, which search the
@@ -370,8 +370,8 @@ game's lists, what the units'
 functions call on other objects, a city's animation's set-up and the deferred
 deletion of a listed object, a terrain's default landmark, the game's
 error message, the C runtime's iterators over arrays of objects, the
-scenario's resize functions of LEAD and UNIT, the popup's parameters of an
-unexpected count and the text labels' check), are stubs that both
+popup's parameters of an unexpected count and the text labels' check), are
+stubs that both
 sides run (hand-written code calls the stub of a function it names). A function of STUBS that is hand-written
 is copied for its own tests, which reach the hand-written function as
 civ3_tested_<name> (civ3/include/civ3/override.h), while the stub takes
@@ -1318,12 +1318,8 @@ GAME_STUBS = {
         "6:", "dec ebx", "js 9f", "sub esi, dword ptr [esp+0x18]", "mov ecx, esi", "call ebp", "jmp 6b",
         "9:", "pop ebp", "pop edi", "pop esi", "pop ebx", "ret 16"), game=True),
     # The scenario's section readers (civ3/game/biq/sections.cpp): the
-    # resize functions of LEAD and UNIT, whose records' constructors the
-    # tester cannot pass (sections.resize_stub), the popup's parameters of a
-    # count they do not expect (whose error box is error_message), and the
-    # text labels' check, which returns the label.
-    "scenario_resize_leaders": Guest(1, sections.resize_stub(0x8A4, 0x3CD4, 0x6C, alloc(True)), this=True, game=True),
-    "scenario_resize_units": Guest(1, sections.resize_stub(0x8C0, 0x3E24, 0x7C, alloc(True)), this=True, game=True),
+    # popup's parameters of a count they do not expect (whose error box is
+    # error_message), and the text labels' check, which returns the label.
     "text_param_int": Guest(2, RESULT + ("ret",), game=True),
     "text_param_string": Guest(4, RESULT + ("ret",), game=True),
     "text_buffer_check_ptr": Guest(1, ("mov eax, dword ptr [esp+4]", "ret 4"), this=True, game=True),
@@ -1343,7 +1339,6 @@ STUBS = {
               0x004c8090: "city_animation_setup", 0x005bec70: "deferred_delete",
               0x005dcab0: "error_message", 0x005f8680: "terrain_default_landmark",
               0x00668ccf: "eh_vector_constructor_iterator", 0x00668a63: "eh_vector_destructor_iterator",
-              0x005a9b10: "scenario_resize_leaders", 0x005aa190: "scenario_resize_units",
               0x0063e350: "text_param_int", 0x0063e390: "text_param_string",
               0x0062b460: "text_buffer_check_ptr"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
@@ -1359,7 +1354,6 @@ STUBS = {
             0x004c0ac0: "city_animation_setup", 0x005b0380: "deferred_delete",
             0x005cdac0: "error_message", 0x005e8e30: "terrain_default_landmark",
             0x0064a4af: "eh_vector_constructor_iterator", 0x0064a257: "eh_vector_destructor_iterator",
-            0x0059bee0: "scenario_resize_leaders", 0x0059c4d0: "scenario_resize_units",
             0x0061c570: "text_param_int", 0x0061c5a0: "text_param_string",
             0x0060f6a0: "text_buffer_check_ptr"},
 }

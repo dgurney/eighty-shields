@@ -8,9 +8,10 @@
 // Their records are constructed inline (TFRM's by its constructor), under an
 // exception registration in ERAS's and TFRM's. Each calls at the original's
 // depth with the registers the original holds there, which the callees save.
-// The resize functions of LEAD and the map's sections stay recompiled
-// (docs/re/bic.md, "The other sections").
+// Those of LEAD and the map's sections, whose records have destructors, make
+// their arrays with the C runtime's array iterators (records.h).
 
+#include "records.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 
@@ -288,4 +289,43 @@ CIV3_THISCALL(scenario_resize_world_sizes, 1) {
 	}
 	s.world_size_count() = static_cast<int32_t>(n);
 	return result;
+}
+
+// CITY, CLNY, LEAD, SLOC and UNIT: the records destroyed and constructed by
+// the array iterators (biq::resize_array); CLNY's, SLOC's and UNIT's
+// destructor is an empty function.
+CIV3_THISCALL(scenario_resize_cities, 1) {
+	const Scenario s(c, c.ecx);
+	return biq::resize_array(c, s.addr, s.cities().addr, s.city_count().addr, static_cast<int32_t>(A(0)),
+	                         civ3::elem_size<biq::City>, civ3::entries::biq_city_construct,
+	                         civ3::entries::biq_city_destruct, civ3::entries::scenario_resize_cities_unwind);
+}
+
+CIV3_THISCALL(scenario_resize_colonies, 1) {
+	const Scenario s(c, c.ecx);
+	return biq::resize_array(c, s.addr, s.colonies().addr, s.colony_count().addr, static_cast<int32_t>(A(0)),
+	                         civ3::elem_size<biq::Colony>, civ3::entries::biq_colony_construct,
+	                         civ3::entries::biq_record_destruct, civ3::entries::scenario_resize_colonies_unwind);
+}
+
+CIV3_THISCALL(scenario_resize_leaders, 1) {
+	const Scenario s(c, c.ecx);
+	return biq::resize_array(c, s.addr, s.leaders().addr, s.leader_count().addr, static_cast<int32_t>(A(0)),
+	                         civ3::elem_size<biq::Leader>, civ3::entries::biq_leader_construct,
+	                         civ3::entries::biq_leader_destruct, civ3::entries::scenario_resize_leaders_unwind);
+}
+
+CIV3_THISCALL(scenario_resize_start_locations, 1) {
+	const Scenario s(c, c.ecx);
+	return biq::resize_array(c, s.addr, s.start_locations().addr, s.start_location_count().addr,
+	                         static_cast<int32_t>(A(0)), civ3::elem_size<biq::StartLocation>,
+	                         civ3::entries::biq_start_location_construct, civ3::entries::biq_record_destruct,
+	                         civ3::entries::scenario_resize_start_locations_unwind);
+}
+
+CIV3_THISCALL(scenario_resize_units, 1) {
+	const Scenario s(c, c.ecx);
+	return biq::resize_array(c, s.addr, s.units().addr, s.unit_count().addr, static_cast<int32_t>(A(0)),
+	                         civ3::elem_size<biq::Unit>, civ3::entries::biq_unit_construct,
+	                         civ3::entries::biq_record_destruct, civ3::entries::scenario_resize_units_unwind);
 }

@@ -303,20 +303,6 @@ def stream(rng: random.Random, lay, st, w: files.World, data: bytes) -> int:
     return a
 
 
-def resize_stub(count: int, array: int, size: int, alloc: tuple[str, ...]) -> tuple[str, ...]:
-    """The body of a stub of a resize function whose array is new[] of
-    objects (thiscall, the count): the count stored and an array of its
-    records, zeroed, with the count before them, or none. The
-    original passes the records' constructor and destructor to the C++
-    runtime's iterators as immediates, which the copies cannot relocate.
-    `alloc` allocates ecx bytes into eax (gen_overrides.alloc)."""
-    return (("mov eax, dword ptr [esp+4]", f"mov dword ptr [ecx+{count:#x}], eax",
-             f"mov dword ptr [ecx+{array:#x}], 0", "test eax, eax", "jle 7f", "push ecx",
-             f"imul ecx, eax, {size:#x}", "add ecx, 4") + alloc
-            + ("pop ecx", "test eax, eax", "je 7f", "mov edx, dword ptr [esp+4]", "mov dword ptr [eax], edx",
-               "add eax, 4", f"mov dword ptr [ecx+{array:#x}], eax", "7:", "ret 4"))
-
-
 def labels(rng: random.Random, lay, st) -> int:
     """The labels' table: pointers to a few strings, one of them longer
     than the names' 31 bytes."""

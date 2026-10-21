@@ -142,7 +142,9 @@ runtime's `eh_vector_destructor_iterator` and the records' destructor, then
 0 they make `new(count * size + 4)`, write the count first and construct
 the records with `eh_vector_constructor_iterator`. They keep the block in
 their argument's slot and set the count whatever happens, with no array for
-a count of 0 or less or a failed allocation. GOOD's resize frees its array
+a count of 0 or less or a failed allocation. RACE's resize and those of
+LEAD and the map's sections are the same code (`resize_array` in
+`civ3/game/biq/records.h`). GOOD's resize frees its array
 with a plain `delete` (no destructors, no count before it), makes
 `new(count * 0x5c)` and runs the constructor on each record itself. The
 exception handlers of the three and of the unit type's constructor are
@@ -324,12 +326,11 @@ destructors and the methods the readers call, the three resizes, and the
 PRTO and TERR sections' readers, at `readable`. They call the vector's
 methods, which stay recompiled, as the original does. GOOD's section stays
 in the recompiled loader, and the writers are recompiled. The tester stubs
-`eh_vector_constructor_iterator` (zeroing the records),
-`eh_vector_destructor_iterator`, `default_landmark` and the error message
-for the resizes' and the sections' tests: the copies cannot reach the
-constructors and destructors through the game's addresses that they pass,
-nor the table of indexes in `default_landmark`'s code. So
-`default_landmark`'s own tests compare only indexes above 12.
+the C runtime's array iterators, which call the copies of the constructors
+and destructors that the code passes by their game entries,
+`default_landmark` and the error message (`tools/recomp/tests/README.md`):
+the copies cannot reach the table of indexes in `default_landmark`'s code.
+So `default_landmark`'s own tests compare only indexes above 12.
 
 ## BLDG, TECH, GOVT, RACE and CTZN
 
@@ -594,9 +595,9 @@ The overrides suite reads the records from files of the stdio world
 (`tools/recomp/tests/biq.py`): a record whole, cut at or inside a field,
 longer than its fields or past the file's end, of each format, with lists
 that fit or not, and the sections with counts around the arrays' and
-RACE's 32. The copies of the resizes and of RACE's section reader push the
-records' constructors and destructors, which the tester points at their
-copies, as the lifted side reaches them by their game entries.
+RACE's 32. The tester's array iterators call the copies of the records'
+constructors and destructors that the resizes and RACE's section reader
+pass by their game entries.
 
 ## The other sections
 
@@ -642,7 +643,7 @@ index, without checking the count.
 | CLNY constructor, reset, reader | 0x005a9540, 0x005f0540, 0x005f0560 | 0x0059b980, 0x005e0cf0, 0x005e0d10 | yes |
 | SLOC constructor, reset, reader | 0x005a9070, 0x005f7ac0, 0x005f7ae0 | 0x0059b530, 0x005e8270, 0x005e8290 | yes |
 | UNIT constructor, reset, reader, section reader | 0x005aa240, 0x005fa590, 0x005fa5f0, 0x005a4610 | 0x0059c580, 0x005ead40, 0x005eada0, 0x00596de0 | yes |
-| resize: CITY, CLNY, LEAD, SLOC, UNIT | the table above | | no (below) |
+| resize: CITY, CLNY, LEAD, SLOC, UNIT | the table above | | yes (below) |
 | the records' destructor with nothing to free | 0x00403a40 | 0x005f9920 | no: an empty function |
 | GAME constructor, reset, destructor, set_playable_civ_count `(n)`, reader `(file, float version)` | 0x005f1b70, 0x005f1c60, 0x004d1100, 0x005f2e70, 0x005f1f40 | 0x005e2360, 0x005e2450, 0x004c94b0, 0x005e3610, 0x005e26e0 | yes |
 | RULE reset, destructor, scalar deleting destructor (its vtable's one slot), reader, section reader | 0x005f6870, 0x004d1050, 0x004d10a0, 0x005f7130, 0x005a3bc0 | 0x005e7020, 0x004c9400, 0x004c9450, 0x005e78e0, 0x005963a0 | yes |
@@ -654,13 +655,15 @@ CULT constructor's ratio to 100, calls the GAME reset's clamp once for
 equal values and copies "Unknown" a byte at a time, and the readers'
 version tests differ for a NaN only, as the loader's do (below).
 
-The resize functions of CITY, CLNY, LEAD, SLOC and UNIT stay recompiled:
-their arrays are new[] of objects with destructors, which the C++
-runtime's iterators construct and destroy (a count before the records), and
-the originals pass the records' constructor and destructor to them as
-immediates, which the `overrides` suite's copies of the originals cannot
-relocate. Their section readers' tests stub them (an array of zeroed
-records).
+The resize functions of CITY, CLNY, LEAD, SLOC and UNIT are PRTO's code
+("The resizes" above): their arrays are new[] of objects with destructors,
+which the C runtime's iterators construct and destroy, with the count
+before the records; CLNY's, SLOC's and UNIT's destructor is the empty
+function. Their exception handlers are 0x0067f61b, 0x0067f65b, 0x0067f6db,
+0x0067f79b and 0x0067f81b / 0x006612ab, 0x006612eb, 0x0066136b, 0x0066142b
+and 0x006614ab. The tester's array iterators call the copies of the
+records' constructors and destructors that they pass by their game
+entries, in their own tests and their section readers'.
 
 A count the loader does not expect (EXPR 4, ERAS 4, ESPN 9, WSIZ 5, more
 than 13 TFRM) only shows an error: `text_param_int(0, expected)`

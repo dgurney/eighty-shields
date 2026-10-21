@@ -3415,6 +3415,36 @@ gog = 0x0059c590
 args = ["ecx=section-scenario", "section-count"]
 level = "readable"
 
+[scenario_resize_cities]
+steam = 0x005a92d0
+gog = 0x0059b750
+args = ["ecx=section-scenario", "section-count"]
+level = "readable"
+
+[scenario_resize_colonies]
+steam = 0x005a9490
+gog = 0x0059b8d0
+args = ["ecx=section-scenario", "section-count"]
+level = "readable"
+
+[scenario_resize_leaders]
+steam = 0x005a9b10
+gog = 0x0059bee0
+args = ["ecx=section-scenario", "section-count"]
+level = "readable"
+
+[scenario_resize_start_locations]
+steam = 0x005a9e50
+gog = 0x0059c210
+args = ["ecx=section-scenario", "section-count"]
+level = "readable"
+
+[scenario_resize_units]
+steam = 0x005aa190
+gog = 0x0059c4d0
+args = ["ecx=section-scenario", "section-count"]
+level = "readable"
+
 [scenario_read_difficulties]
 steam = 0x005a2af0
 gog = 0x005952c0
@@ -3465,7 +3495,8 @@ args = ["ecx=section-scenario", "section-file:world_size:section"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "readable"
 
-# What they call: the resize functions' exception handlers.
+# What they call: the resize functions' exception handlers and the empty
+# destructor that CLNY's, SLOC's and UNIT's pass the array iterators.
 
 [scenario_resize_eras_unwind]
 steam = 0x0067f67b
@@ -3477,19 +3508,39 @@ steam = 0x0067f7db
 gog = 0x0066146b
 recompiled = true
 
-# What the section readers call: LEAD's and UNIT's resize functions, the
-# popup's parameters and the error box of a count they do not expect, and
-# the text labels' check of TFRM's added names, which the tester stubs.
-[scenario_resize_leaders]
-steam = 0x005a9b10
-gog = 0x0059bee0
+[scenario_resize_cities_unwind]
+steam = 0x0067f61b
+gog = 0x006612ab
 recompiled = true
 
-[scenario_resize_units]
-steam = 0x005aa190
-gog = 0x0059c4d0
+[scenario_resize_colonies_unwind]
+steam = 0x0067f65b
+gog = 0x006612eb
 recompiled = true
 
+[scenario_resize_leaders_unwind]
+steam = 0x0067f6db
+gog = 0x0066136b
+recompiled = true
+
+[scenario_resize_start_locations_unwind]
+steam = 0x0067f79b
+gog = 0x0066142b
+recompiled = true
+
+[scenario_resize_units_unwind]
+steam = 0x0067f81b
+gog = 0x006614ab
+recompiled = true
+
+[biq_record_destruct]
+steam = 0x00403a40
+gog = 0x005f9920
+recompiled = true
+
+# What the section readers call: the popup's parameters and the error box
+# of a count they do not expect, and the text labels' check of TFRM's added
+# names, which the tester stubs.
 [text_param_string]
 steam = 0x0063e390
 gog = 0x0061c5a0
