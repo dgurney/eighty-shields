@@ -4,8 +4,8 @@
 // The x87 is the model's (rc::Cpu::fpu): the control word goes through
 // rc::fldcw, which warns about a 64-bit precision control the model does not
 // have, and the Pentium FDIV check runs the original's x87 sequence on the
-// model. Each function keeps the original's frame and registers (civ3::push
-// in civ3/include/civ3/override.h).
+// model. Of the original's frames and scratch registers, only _ftol's are
+// read later (tools/recomp/data/kept.json).
 
 #include "civ3/override.h"
 
@@ -39,50 +39,26 @@ constexpr uint32_t x87_ic = 0x1000;
 // 256 there and 0 on a correct FPU.
 constexpr double fdiv_divisor = 3145727.0, fdiv_dividend = 4195835.0;
 
-// _ms_p5_test_fdiv, run on the model as the original runs it on the x87,
-// with the frame at c.esp (the function's entry, called or jumped to): 1 if
-// the division is flawed.
+// _ms_p5_test_fdiv, run on the model as the original runs it on the x87: 1
+// if the division is flawed. The original stores the constants and the
+// result to double locals and loads them back, which leaves the model's
+// doubles as they are.
 uint32_t p5_test_fdiv(rc::Cpu& c) {
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0x18;
-	const uint32_t divisor = c.ebp - 8, dividend = c.ebp - 0x10, result = c.ebp - 0x18;
-	rc::fpush(c, fdiv_divisor);
-	rc::wrf64(c.mem, divisor, FST(0));
-	rc::fpop(c);
 	rc::fpush(c, fdiv_dividend);
-	rc::wrf64(c.mem, dividend, FST(0));
-	rc::fpop(c);
-	rc::fpush(c, rc::ldf64(c.mem, dividend));
-	rc::farith(c, 0, rc::rdf64(c.mem, divisor), '/', false);
-	rc::farith(c, 0, rc::rdf64(c.mem, divisor), '*', false);
-	rc::farith(c, 0, rc::rdf64(c.mem, dividend), '-', true);
-	rc::wrf64(c.mem, result, FST(0));
-	rc::fpop(c);
-	rc::fpush(c, rc::ldf64(c.mem, result));
+	rc::farith(c, 0, fdiv_divisor, '/', false);
+	rc::farith(c, 0, fdiv_divisor, '*', false);
+	rc::farith(c, 0, fdiv_dividend, '-', true);
 	rc::fcom(c, FST(0), 1.0);
 	rc::fpop(c);
 	// fnstsw ax; sahf; jbe: greater than 1 unless C0 or C3.
-	uint32_t r = 0;
-	if (!(rc::fsw(c) & 0x4100)) {
-		civ3::push(c, 1);
-		r = civ3::pop(c);
-	}
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return r;
+	return rc::fsw(c) & 0x4100 ? 0 : 1;
 }
 
 } // namespace
 
-// The abstract control word of an x87 one. Only its low word counts; the
-// original leaves the precision and rounding fields in ecx and edx.
+// The abstract control word of an x87 one. Only its low word counts.
 CIV3_CDECL(_abstract_cw) {
 	const uint32_t cw = A(0);
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.ebp);
-	civ3::push(c, c.edi);
-	civ3::push(c, c.esi);
 	uint32_t r = 0;
 	if (cw & x87_im) r = em_invalid;
 	if (cw & x87_zm) r |= em_zerodivide;
@@ -100,24 +76,14 @@ CIV3_CDECL(_abstract_cw) {
 	case x87_pc_53: r |= pc_53; break;
 	}
 	if (cw & x87_ic) r |= ic_affine;
-	c.esp += 16;
-	c.ecx = cw & x87_pc;
-	c.edx = cw & x87_rc;
 	return r;
 }
 
-// The x87 control word of an abstract one. The original leaves its
-// precision field in ecx and 0x300 in edx.
+// The x87 control word of an abstract one.
 CIV3_CDECL(_hw_cw) {
 	const uint32_t a = A(0);
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
 	uint32_t r = 0;
-	if (a & em_invalid) {
-		// mov eax, 1 as push 1; pop eax.
-		civ3::push(c, x87_im);
-		r = civ3::pop(c);
-	}
+	if (a & em_invalid) r = x87_im;
 	if (a & em_overflow) r |= x87_om;
 	if (a & em_zerodivide) r |= x87_zm;
 	if (a & em_underflow) r |= x87_um;
@@ -133,55 +99,29 @@ CIV3_CDECL(_hw_cw) {
 	case pc_53: r |= x87_pc_53; break;
 	}
 	if (a & ic_affine) r |= x87_ic;
-	c.esp += 8;
-	c.ecx = a & mcw_pc;
-	c.edx = x87_pc_64;
 	return r;
 }
 
 // Sets the bits of the abstract control word that `mask` selects to `new`'s
-// and returns the new abstract control word. The original keeps the x87's
-// word in a local that `push ecx` reserves, so its high half is ecx's, and
-// writes the new x87 word over its `mask` argument to load it.
+// and returns the new abstract control word. The original stores the x87's
+// word in a local that `push ecx` reserves, so the high half of the dword it
+// passes on is ecx's. It loads the new x87 word from the slot of its `mask`
+// argument, which its caller sees.
 CIV3_CDECL(_control87) {
-	constexpr uint32_t self = civ3::entries::_control87;
 	const uint32_t new_ = A(0), mask = A(1);
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, c.ecx);
-	civ3::push(c, c.esi);
-	rc::wr16(c.mem, c.ebp - 4, c.fpu.cw);
-	civ3::push(c, rc::rd32(c.mem, c.ebp - 4));
-	c.esi = civ3::call(c, civ3__abstract_cw, {}, self + 0x11);
-	c.eax = new_ & mask;
-	c.esi = (c.esi & ~mask) | c.eax;
-	civ3::push(c, c.esi);
-	const uint32_t hw = civ3::call(c, civ3__hw_cw, {}, self + 0x28);
-	c.ecx = civ3::pop(c);
-	rc::wr32(c.mem, c.ebp + 0xC, hw);
-	c.ecx = civ3::pop(c);
-	rc::fldcw(c, rc::rd16(c.mem, c.ebp + 0xC));
-	const uint32_t r = c.esi;
-	c.esi = civ3::pop(c);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return r;
+	const uint32_t old = civ3::call_at(c, 12, civ3__abstract_cw, {(c.ecx & 0xFFFF0000u) | c.fpu.cw});
+	const uint32_t abstract = (old & ~mask) | (new_ & mask);
+	const uint32_t hw = civ3::call_at(c, 16, civ3__hw_cw, {abstract});
+	rc::wr32(c.mem, c.esp + 8, hw);
+	rc::fldcw(c, static_cast<uint16_t>(hw));
+	return abstract;
 }
 
-CIV3_CDECL(_controlfp) {
-	c.eax = A(1) & em_denormal_keep;
-	const uint32_t r = civ3::call(c, civ3__control87, {A(0), c.eax}, civ3::entries::_controlfp + 0x13);
-	civ3::pop_ecx(c);
-	return r;
-}
+CIV3_CDECL(_controlfp) { return civ3::call(c, civ3__control87, {A(0), A(1) & em_denormal_keep}); }
 
 // 53-bit precision: what Windows starts a thread with, and what the model
 // computes in.
-CIV3_CDECL(_setdefaultprecision) {
-	const uint32_t r = civ3::call(c, civ3__controlfp, {pc_53, mcw_pc}, civ3::entries::_setdefaultprecision + 0xf);
-	civ3::pop_ecx(c);
-	return r;
-}
+CIV3_CDECL(_setdefaultprecision) { return civ3::call(c, civ3__controlfp, {pc_53, mcw_pc}); }
 
 CIV3_CDECL(_ms_p5_test_fdiv) { return p5_test_fdiv(c); }
 
@@ -189,14 +129,12 @@ CIV3_CDECL(_ms_p5_test_fdiv) { return p5_test_fdiv(c); }
 // PRECISION_ERRATA), and runs the test itself where it cannot ask: the
 // original jumps to _ms_p5_test_fdiv.
 CIV3_CDECL(_ms_p5_mp_test_fdiv) {
-	constexpr uint32_t self = civ3::entries::_ms_p5_mp_test_fdiv;
 	constexpr uint32_t pf_floating_point_precision_errata = 0;
-	const uint32_t kernel32 =
-		civ3::call_import(c, civ3::imports::GetModuleHandleA, {civ3::globals::str_KERNEL32}, self + 0xb);
+	const uint32_t kernel32 = civ3::call_import(c, civ3::imports::GetModuleHandleA, {civ3::globals::str_KERNEL32});
 	if (kernel32) {
-		const uint32_t present = civ3::call_import(
-			c, civ3::imports::GetProcAddress, {kernel32, civ3::globals::str_IsProcessorFeaturePresent}, self + 0x1b);
-		if (present) return civ3::call_indirect(c, present, {pf_floating_point_precision_errata}, self + 0x23);
+		const uint32_t present = civ3::call_import(c, civ3::imports::GetProcAddress,
+		                                           {kernel32, civ3::globals::str_IsProcessorFeaturePresent});
+		if (present) return civ3::call_indirect(c, present, {pf_floating_point_precision_errata});
 	}
 	return p5_test_fdiv(c);
 }
@@ -205,10 +143,9 @@ CIV3_CDECL(_ms_p5_mp_test_fdiv) {
 // the conversion table of printf and scanf, the FDIV check, 53-bit precision
 // and no pending exceptions. Returns what _setdefaultprecision returns.
 CIV3_CDECL(_fpmath) {
-	constexpr uint32_t self = civ3::entries::_fpmath;
-	civ3::call(c, civ3__cfltcvt_init, {}, self + 0x5);
-	rc::wr32(c.mem, civ3::globals::_adjust_fdiv, civ3::call(c, civ3__ms_p5_mp_test_fdiv, {}, self + 0xa));
-	const uint32_t r = civ3::call(c, civ3__setdefaultprecision, {}, self + 0x14);
+	civ3::call(c, civ3__cfltcvt_init);
+	rc::wr32(c.mem, civ3::globals::_adjust_fdiv, civ3::call(c, civ3__ms_p5_mp_test_fdiv));
+	const uint32_t r = civ3::call(c, civ3__setdefaultprecision);
 	c.fpu.sw &= 0x7F00; // fnclex
 	return r;
 }
@@ -225,18 +162,16 @@ CIV3_CDECL(_fpmtnop) { return c.eax; }
 // fistp does: the model sets no exception flags, and leaves an unmasked
 // invalid-operation exception unraised, and an empty ST(0) is whatever its
 // register holds.
+// Later code reads nearly all of the original's frame: the saved ebp, the
+// two control words and the 64-bit result.
 CIV3_REGISTERS(_ftol) {
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0xC;
 	const uint16_t cw = c.fpu.cw, chop = cw | x87_rc_chop;
-	rc::wr16(c.mem, c.ebp - 2, cw);
-	rc::wr16(c.mem, c.ebp - 4, chop);
 	const auto r = static_cast<uint64_t>(rc::fist_trunc<int64_t>(c, FST(0)));
 	rc::fpop(c);
-	rc::wr64(c.mem, c.ebp - 0xC, r);
+	civ3::leave(c, -4, c.ebp);
+	rc::wr16(c.mem, c.esp - 6, cw);
+	rc::wr16(c.mem, c.esp - 8, chop);
+	rc::wr64(c.mem, c.esp - 0x10, r);
 	c.eax = static_cast<uint32_t>(r);
 	c.edx = static_cast<uint32_t>(r >> 32);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
 }

@@ -388,8 +388,8 @@ startup thread's block) are in `civ3/crt/mt.cpp`; they keep their frames,
 as described above. The floating-point initialisation (`civ3/crt/fp.cpp`)
 writes the x87 control word through the model (`rc::fldcw`), as the
 recompiled `fldcw` does, and runs the Pentium FDIV check with the model's
-x87 operations, so the registers, status word and stored doubles are the
-recompiled code's. The command line and environment (`_setargv`,
+x87 operations, so the x87 registers and status word are the recompiled
+code's. The command line and environment (`_setargv`,
 `_setenvp`, `_wincmdln`, `__crtGetEnvironmentStringsA`,
 `civ3/crt/cmdline.cpp`) allocate their copies in the guest heap in the
 original's order. `strlen` (which runs the original's dword loop),
@@ -483,8 +483,9 @@ itself (`rc::fpop`) and converts with the model's truncating `fistp`
 (`rc::fist_trunc`), so it gives what the recompiled `fistp` gives under the
 chop rounding the original sets around it: the integer indefinite for NaNs,
 infinities and values outside int64, without the exception flags or an
-unmasked exception, which the model does not have. It keeps the original's
-frame: the control word it saves and the one it loads, and the result. Its
+unmasked exception, which the model does not have. Later code reads
+nearly all of the original's frame, so it writes the saved ebp, the control
+word it saves and the one it loads, and the result there. Its
 tests (`st0=double`, `cw=rounding`) go through doubles around integers and
 the integer limits, denormals, infinities and NaNs under every rounding and
 precision control.

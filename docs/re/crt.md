@@ -351,7 +351,8 @@ waiting instruction. The game runs with every exception masked. The x87
 model has no exception flags and raises no exceptions (`fistp` stores the
 indefinite whatever the mask), and an empty ST(0) is whatever its register
 held; the hand-written `_ftol` does the same, through the model's own
-`fistp` and pop. It keeps the original's frame: below the return address,
+`fistp` and pop. Later code reads nearly all of the original's frame
+(`tools/recomp/data/kept.json`), so it writes it: below the return address,
 the saved ebp, the control word on entry (`ebp-2`), the one it loads
 (`ebp-4`) and the result (`ebp-0Ch`). ecx is left alone; ax held the control
 word, but eax is the result's low dword at the end.

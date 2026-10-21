@@ -1054,60 +1054,51 @@ level = "faithful"
 [_fpmath]
 steam = 0x006687c6
 gog = 0x00649e6e
-frame = true
-level = "faithful"
+level = "readable"
 
 [_fpmtnop]
 steam = 0x006687dd
 gog = 0x00649e85
-frame = true
-level = "faithful"
+level = "readable"
 
 [_setdefaultprecision]
 steam = 0x0066ca21
 gog = 0x0064ddb1
-frame = true
-level = "faithful"
+level = "readable"
 
 [_ms_p5_test_fdiv]
 steam = 0x0066ca33
 gog = 0x0064ddc3
-frame = true
-level = "faithful"
+level = "readable"
 
 [_ms_p5_mp_test_fdiv]
 steam = 0x0066ca71
 gog = 0x0064de01
-frame = true
-level = "faithful"
+level = "readable"
 
 [_control87]
 steam = 0x006720ab
 gog = 0x00653f98
 args = ["int32", "int32"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_controlfp]
 steam = 0x006720e0
 gog = 0x00653fcd
 args = ["int32", "int32"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_abstract_cw]
 steam = 0x006720f6
 gog = 0x00653fe3
 args = ["int32"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_hw_cw]
 steam = 0x00672188
 gog = 0x00654075
 args = ["int32"]
-frame = true
-level = "faithful"
+level = "readable"
 
 # The float-to-integer conversion of every cast, which truncates ST(0) and
 # pops it, result in edx:eax, under any rounding and precision control.
@@ -1117,8 +1108,9 @@ gog = 0x0064a230
 args = ["st0=double", "cw=rounding"]
 returns = "edx:eax"
 precision = [24, 53, 64]
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-14, 2], [-11, 3], [-3, 3]], registers = ["edx"] }
+keeps.gog = { frame = [[-15, 3], [-10, 2], [-7, 3], [-3, 3]], registers = ["edx"] }
+level = "readable"
 
 # The math functions and their error handling (docs/re/crt.md, "Math
 # functions"). Steam's sin is its only one, as GOG's compiler emits fsin
