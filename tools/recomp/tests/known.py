@@ -139,7 +139,7 @@ KNOWN: list[Known] = [
           "x87's 2pi has 64 bits; and the model's 80-bit loads give a NaN without its payload",
           Allow(REGS | MEM, fsw=0x4500, st=tols([0], "any")), 1584, 0),
     Known(r"^override _except1 \|", "the model sets no exception flags, so _raise_exc's record has none of the "
-          "statuses that _handle_exc's division by zero raises on the x87", Allow(MEM), 64, 64),
+          "statuses that _handle_exc's division by zero raises on the x87", Allow(MEM), 156, 156),
 ]
 _COMPILED = [(re.compile(k.pattern), k) for k in KNOWN]
 

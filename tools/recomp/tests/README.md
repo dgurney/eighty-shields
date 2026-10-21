@@ -382,10 +382,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   callbacks stand for saves the call log has, below); one without it
   keeps what its `keeps` lists, `keeps = { frame = [[offset, length], ...],
   registers = ["ecx[16:31]", ...] }`, the frame's bytes by offset from its
-  entry esp, and what it writes above its arguments, its callers' bytes
-  that it writes through pointers (where the arguments end is in the `O`
-  line, from the bytes its `ret` pops or those it addresses, as for
-  `kept.json`). So a hand-written function that drops its frame, or calls its
+  entry esp, and what it writes above the arguments its `ret` pops, its
+  callers' memory, which they read: a cdecl function's arguments, which it
+  may use as variables, and what it writes through pointers (where its
+  frame ends is in the `O` line). So a hand-written function that drops its frame, or calls its
   callees at other depths than the original, fails where later code would
   read something else. The registers: an entry with `frame = true` compares
   ecx and edx too, one without it the parts of them its `keeps` lists (`G`
@@ -581,7 +581,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   esp they are called with and the callee-saved registers that code saves
   in its frame: the callbacks all of ebx, esi, edi and ebp, and the stubs
   of the hand-written heap and `sprintf` those whose saved copies later
-  code reads (`STUB_SAVES`), so a caller that calls them at another depth
+  code reads (`STUB_SAVES`), and jgl's pixel methods all four, so a caller that calls them at another depth
   or with other values there fails. The stubs that end the process note
   their calls too, before they stop the run. The log is
   memory, so both sides compare it: a callback called with other arguments,

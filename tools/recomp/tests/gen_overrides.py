@@ -317,8 +317,6 @@ from dataclasses import dataclass
 
 import iced_x86 as ix
 
-from .. import frame
-from ..stack import StackDepths
 from .. import overrides as overrides_toml
 from .. import registers
 from . import templates as T
@@ -1069,10 +1067,10 @@ GAME_STUBS = {
 # (Guest.saves). The heap's are in _heap_alloc's and __sbh_alloc_block's
 # frames and in free's.
 STUB_SAVES = {
-    "steam": {"malloc": ("ebx", "edi"), "operator_new": ("ebx", "edi"), "free": ("esi",),
+    "steam": {"malloc": ("ebx", "edi"), "operator_new": ("ebx", "edi"), "realloc": ("ebx", "edi"), "free": ("esi",),
               "operator_delete": ("esi",), "sprintf": ("esi", "edi")},
-    "gog": {"malloc": ("ebx", "edi", "ebp"), "operator_new": ("ebx", "edi", "ebp"), "free": SAVED,
-            "operator_delete": SAVED},
+    "gog": {"malloc": ("ebx", "edi", "ebp"), "operator_new": ("ebx", "edi", "ebp"), "realloc": ("ebx", "edi", "ebp"),
+            "free": SAVED, "operator_delete": SAVED},
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -2938,11 +2936,10 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     recompiled = {va: ov for t in (game, test_only) for va, ov in t.items() if ov.recompiled}
     by_entry = {va: ov for t in (game, test_only) for va, ov in t.items()}
     noreturn = {va for va, ov in by_entry.items() if ov.noreturn}
-    # Each frame-less function's kept bytes, and where its arguments end: what
-    # it writes above them is its callers' (audit.py, the same).
-    depths = StackDepths(prog)
-    keeps = {va: (max(4 + overrides_toml.popped(prog.functions[va], noreturn),
-                      frame.arguments_end(prog, prog.functions[va], depths) or 4), ranges)
+    # Each frame-less function's kept bytes, and where its frame ends: above
+    # the arguments its ret pops is its callers' memory, which they read, a
+    # cdecl function's arguments among it (which it may use as variables).
+    keeps = {va: (4 + overrides_toml.popped(prog.functions[va], noreturn), ranges)
              for va, ranges in overrides_toml.frame_keeps(game, test_only).items()}
     by_name = {ov.name: va for va, ov in game.items() if not ov.recompiled}
     gnames = game_names(release, img)
