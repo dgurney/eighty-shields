@@ -845,8 +845,8 @@ CIV3_THISCALL(flc_load, 1) {
 		return r;
 	};
 	if (!flc.file()) return Flc::not_loaded;
-	flc.file_size() = civ3::import_at(c, depth, civ3::imports::GetFileSize,
-	                                         {civ3::MappedFile(c, flc.file().get()).handle(), 0});
+	flc.file_size() =
+		civ3::import_at(c, depth, civ3::imports::GetFileSize, {civ3::MappedFile(c, flc.file().get()).handle(), 0});
 	const uint32_t view = civ3::MappedFile(c, flc.file().get()).view().get();
 	flc.header().set(view);
 	const FlcHeader header(c, view);
@@ -867,14 +867,13 @@ CIV3_THISCALL(flc_load, 1) {
 	}
 	const uint32_t size = flc.file_size(), file = flc.file().get(), from = civ3::MappedFile(c, file).view().get();
 	civ3::copy_forward(c, flc.data().get(), from, size);
-	// The deleting destructor is called through the vtable in edx, which
-	// keeps the file without one.
-	const uint32_t f = flc.file().get();
-	c.edx = f ? rd32(c, f) : file;
-	if (f) {
-		// The copy leaves esi and edi past the bytes.
+	// The file was there on entry, so the original's null check before its
+	// deleting destructor always passes. The call goes through the vtable in
+	// edx, and the copy leaves esi and edi past the bytes.
+	{
 		const civ3::Holding past_from(c, esi, from + size), past_to(c, edi, flc.data().get() + size);
-		virtual_at(c, depth, f, 0, {1});
+		c.edx = rd32(c, file);
+		virtual_at(c, depth, file, 0, {1});
 	}
 	flc.file() = nullptr;
 	flc.header().set(flc.data().get());
