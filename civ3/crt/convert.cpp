@@ -127,7 +127,7 @@ CIV3_CDECL(_itoa) {
 	const uint32_t value = A(0), buffer = A(1), radix = A(2);
 	const bool negative = radix == 10 && static_cast<int32_t>(value) < 0;
 	civ3::leave(c, -4, c.ebp);
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	civ3::call_at(c, 4, civ3_xtoa, {value, buffer, negative ? 10 : radix, negative});
 	return A(1);
 }

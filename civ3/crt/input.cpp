@@ -74,7 +74,7 @@ CIV3_CDECL(sscanf) {
 // frame saves esi, and leaves its callees' arguments on the stack until it
 // returns; _unlock saves its ebp where later code reads it.
 CIV3_CDECL(fscanf) {
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	civ3::call_at(c, 8, civ3__lock_file, {A(0)});
 	const uint32_t r = civ3::call_at(c, 0xC, civ3__input, {A(0), A(1), c.esp + 0xC});
 	civ3::call_at(c, 0x18, civ3__unlock_file, {A(0)});
@@ -146,7 +146,7 @@ CIV3_CDECL(_input) {
 	// The callees save the original's ebp: _unlock's saved copy is read
 	// later, below _filbuf's _getbuf's malloc (the heap's lock) or
 	// _lock_fhandle's make_lock.
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, frame);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const auto add_count = [&](uint32_t d) { wr32(c, charcount, rd32(c, charcount) + d); };
 	// _inc and _whiteout, with charcount, and with the ebx and edi the
 	// original holds at them, which _filbuf's callees save where later code

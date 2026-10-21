@@ -241,7 +241,7 @@ CIV3_CDECL(_output) {
 	civ3::leave(c, -0x254, esi);
 	civ3::leave(c, -0x258, edi);
 	// The callees save the original's ebp, and write_string esi (below).
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, frame);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 
 	// The format's place, which the original keeps in edi past its calls.
 	uint32_t format = 0;
