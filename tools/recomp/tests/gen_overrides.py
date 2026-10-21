@@ -3576,6 +3576,11 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             a = gnames.globals[g] + offset
             if k.base == "table":
                 refs[a] = max(refs[a], 4 * k.n)
+            elif k.base == "vtable":
+                n = max(o for _, o in k.guests) + 4
+                if n > named_places[a]:
+                    raise ValueError(f"{path}: [{ov.name}] sets {g} as a vtable of {n:#x} bytes, more than its size")
+                refs[a] = max(refs[a], n)
             elif k.base == "image" and k.span is None and k.strings:
                 # The strings the global's dwords point to, at their
                 # relocated places, as the dwords then point.
