@@ -1351,108 +1351,100 @@ level = "readable"
 [_errno]
 steam = 0x0066fbae
 gog = 0x00651db0
-frame = true
-level = "faithful"
+level = "readable"
 
 [__doserrno]
 steam = 0x0066fbb7
 gog = 0x00651db9
-frame = true
-level = "faithful"
+level = "readable"
 
 [_dosmaperr]
 steam = 0x0066fb3b
 gog = 0x00651d3d
 args = ["dos-error"]
 globals = { errtable = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_get_osfhandle]
 steam = 0x006701af
 gog = 0x006523b1
 args = ["fh"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_set_osfhnd]
 steam = 0x006700b4
 gog = 0x006522b6
 args = ["fh", "int32"]
 globals = { __app_type = "enum:3" }
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-11, 7]] }
+level = "readable"
 
 [_free_osfhnd]
 steam = 0x00670130
 gog = 0x00652332
 args = ["fh"]
 globals = { __app_type = "enum:3" }
-frame = true
-level = "faithful"
+keeps.gog = { frame = [[-4, 4]] }
+level = "readable"
 
 [_alloc_osfhnd]
 steam = 0x0066ff91
 gog = 0x00652193
 globals = { __pioinfo = "stdio-world" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [_lock_fhandle]
 steam = 0x006701f1
 gog = 0x006523f3
 args = ["fh-in-table"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_unlock_fhandle]
 steam = 0x00670250
 gog = 0x00652452
 args = ["fh-in-table"]
-frame = true
-level = "faithful"
+keeps.frame = [[-8, 8]]
+level = "readable"
 
 [_isatty]
 steam = 0x006727d3
 gog = 0x00654725
 args = ["fh"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_lock_file]
 steam = 0x0066f2d0
 gog = 0x00651194
 args = ["stream"]
-frame = true
-level = "faithful"
+level = "readable"
 
+# Keeps ecx too, which the text reader's tests read through fclose and
+# fgets, as kept.json's runs do not.
 [_unlock_file]
 steam = 0x0066f322
 gog = 0x006511e6
 args = ["stream"]
-frame = true
-level = "faithful"
+keeps.steam = { frame = [[-1, 1]], registers = ["ecx"] }
+keeps.gog = { frame = [[-7, 3]], registers = ["ecx"] }
+level = "readable"
 
 [_lock_file2]
 steam = 0x0066f2ff
 gog = 0x006511c3
 args = ["stream-index", "stream"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_unlock_file2]
 steam = 0x0066f351
 gog = 0x00651215
 args = ["stream-index", "stream"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_getstream]
 steam = 0x0066fa73
 gog = 0x00651c75
 globals = { __pioinfo = "stdio-world" }
-frame = true
-level = "faithful"
+level = "readable"
 
 # Low-level I/O on handles (civ3/crt/lowio.cpp). errno and _doserrno are
 # fields 8 and 0xC of the thread's data block. The _lk functions take

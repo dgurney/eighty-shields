@@ -569,7 +569,9 @@ The stream functions take the stream's lock around their `_lk` variants:
 `_iob`'s streams use the lock table's locks 0x1C to 0x2F (`_lock_file`
 takes any pointer from `&_iob[0]` to `&_iob[19]`, even inside an entry),
 the others their own critical section. `_lock_file2(i, s)` decides by the
-index instead. A handle's lock is made on first use under lock 0x11
+index instead. `_unlock_file` leaves the lock's number in ecx (its `pop
+ecx`), or `_iob` for LeaveCriticalSection, which the stream functions pass
+on and the text reader's tests read, though the game's runs do not. A handle's lock is made on first use under lock 0x11
 (`_lock_fhandle` increments the made flag rather than setting it) and
 taken by `_close`, `_read`, `_write` and `_lseek` around their `_lk`
 variants, which give EBADF (`_doserrno` 0) and -1 for a handle that is not

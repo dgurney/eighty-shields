@@ -962,9 +962,10 @@ classes are in `docs/re/stack.md`, "Classes". Decisions:
   just those (#72).
 - **Calls at the original's depths.** Later code reads a callee's kept bytes where
   the original's call left them, so a function that drops its frame still calls at
-  the esp the original calls at, below the frame it does not write (`civ3::call_at`).
-  The tester compares each dead byte by its last writer, so it fails a call made
-  elsewhere.
+  the esp the original calls at, below the frame it does not write (`civ3::call_at`),
+  and where a callee saves a callee-saved register there, with the value the
+  original holds in it at that call (`civ3::Holding`). The tester compares each dead
+  byte by its last writer, so it fails a call made elsewhere.
 - **Bytes that matter** (the date's) are among them, as the runs read them.
 - **Registers**: a function leaves in ecx and edx what its callers read as a
   result or by convention, and what they push to a slot that a run reads

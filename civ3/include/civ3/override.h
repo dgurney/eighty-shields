@@ -64,6 +64,25 @@ inline void leave(rc::Cpu& c, int32_t offset, uint32_t value) {
 	rc::wr32(c.mem, c.esp + static_cast<uint32_t>(offset), value);
 }
 
+// A callee-saved register of a readable function that holds what the
+// original's holds at the calls in its scope, where callees save it below
+// the stack (`const Holding esi(c, &rc::Cpu::esi, fh);`), as later code reads
+// what they leave there too; it gets its own value back at the end of the
+// scope. Within it the function may set the register as the original's
+// paths do.
+class Holding {
+public:
+	Holding(rc::Cpu& c, uint32_t rc::Cpu::*reg, uint32_t value) : c_(c), reg_(reg), own_(c.*reg) { c.*reg = value; }
+	~Holding() { c_.*reg_ = own_; }
+	Holding(const Holding&) = delete;
+	Holding& operator=(const Holding&) = delete;
+
+private:
+	rc::Cpu& c_;
+	uint32_t rc::Cpu::*reg_;
+	uint32_t own_;
+};
+
 // The original's pushes and pops. What a function leaves below its esp is
 // dead, but game code that runs on the same stack later can read it (an
 // uninitialised local, or a local that `push ecx` reserves), so a
