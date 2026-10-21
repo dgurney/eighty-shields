@@ -41,10 +41,8 @@ uint32_t locked(rc::Cpu& c, rc::HostFn convert, std::initializer_list<uint32_t> 
 	const uint32_t r = civ3::call_at(c, depth, convert, args);
 	rc::wr32(c.mem, c.esp + result_slot, r);
 	if (setting) {
-		const uint32_t ebp = c.ebp;
-		c.ebp = c.esp - 4;
+		const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
 		civ3::call_at(c, depth, civ3__unlock, {setlocale_lock});
-		c.ebp = ebp;
 	} else {
 		civ3::call_indirect_at(c, depth, decrement, {active});
 	}

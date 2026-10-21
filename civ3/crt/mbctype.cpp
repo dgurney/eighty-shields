@@ -70,10 +70,8 @@ void clear_mbctype(rc::Cpu& c) { std::memset(civ3::ptr(c, civ3::globals::_mbctyp
 // _unlock of the tables at `depth` below the entry esp of a function with an
 // ebp frame: _unlock saves ebp where later code reads it.
 void unlock_at(rc::Cpu& c, uint32_t depth) {
-	const uint32_t ebp = c.ebp;
-	c.ebp = c.esp - 4;
+	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
 	civ3::call_at(c, depth, civ3__unlock, {mb_cp_lock});
-	c.ebp = ebp;
 }
 
 uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args) {
