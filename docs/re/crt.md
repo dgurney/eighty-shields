@@ -1117,9 +1117,11 @@ most n), whose result is written back into the count's argument slot; the
 code page's slot gets `__lc_codepage` where it was 0. Each `_alloca` is in
 a `__try` whose `__except` makes the buffer null; it runs only on a stack
 overflow, which guest exceptions cannot report, so the hand-written
-functions leave it out (`docs/ARCHITECTURE.md`, "Hand-written functions")
-but keep the exception registration in the frame and write the try level
-around each allocation as the original does.
+functions leave it out (`docs/ARCHITECTURE.md`, "Hand-written functions"),
+with the exception registration and the try levels, of which later code
+reads nothing. They make their calls where the originals do, below the
+buffers: later code reads the code page that `__crtLCMapStringA` passes to
+WideCharToMultiByte there (`tools/recomp/data/kept.json`).
 
 ### The environment setters
 

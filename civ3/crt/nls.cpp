@@ -9,14 +9,15 @@
 // probes the stack through _chkstk). The original puts those allocations in
 // a __try whose __except, entered only on a stack overflow, makes the buffer
 // null. Guest exceptions are never dispatched, so it cannot run, and the
-// __try is gone (docs/ARCHITECTURE.md, "Hand-written functions"); the frame
-// keeps the original's exception registration, linked into fs:[0], and the
-// try level the original writes around each allocation.
+// __try is gone (docs/ARCHITECTURE.md, "Hand-written functions"), with the
+// exception registration that the original links into fs:[0] while it runs.
 //
 // The game reaches them only through setSBUpLow at startup, and through
 // getenv's _mbsnbicoll for the time zone; the C locale's character functions
-// never take the locale's path that calls them (civ3/crt/c_locale.h). Like
-// the rest of the runtime they keep the original's frames and registers.
+// never take the locale's path that calls them (civ3/crt/c_locale.h). They
+// make their calls where the originals do, below their frames and buffers:
+// later code reads an argument of __crtLCMapStringA's last call there
+// (tools/recomp/data/kept.json).
 
 #include "civ3/override.h"
 
@@ -35,62 +36,34 @@ int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 constexpr uint32_t use_unknown = 0, use_w = 1, use_a = 2;
 // MultiByteToWideChar's MB_PRECOMPOSED, and MB_ERR_INVALID_CHARS with it.
 constexpr uint32_t mb_precomposed = 1, mb_precomposed_err = 9;
-// LCMapString's LCMAP_SORTKEY (in the flags' second byte) and
-// WideCharToMultiByte's WC_COMPOSITECHECK | WC_SEPCHARS.
-constexpr uint8_t lcmap_sortkey_byte = 4;
-constexpr uint32_t wc_flags = 0x220;
+// LCMapString's LCMAP_LOWERCASE and LCMAP_SORTKEY, and WideCharToMultiByte's
+// WC_COMPOSITECHECK | WC_SEPCHARS.
+constexpr uint32_t lcmap_lowercase = 0x100, lcmap_sortkey = 0x400, wc_flags = 0x220;
 // CompareString's results.
 constexpr uint32_t cstr_less_than = 1, cstr_equal = 2, cstr_greater_than = 3;
 // GetCPInfo's CPINFO: MaxCharSize, DefaultChar[2] and LeadByte[12].
 constexpr uint32_t cp_max_char_size = 0, cp_lead_byte = 6;
-// The try level outside every __try, and the frame's places, below ebp: the
-// try level, the scope table, the handler, the previous registration, and
-// the esp the __except would restore.
-constexpr uint32_t outside = 0xFFFFFFFFu;
-constexpr uint32_t try_level = 4, previous = 0x10, saved_esp = 0x18;
+// The original's frame below its ebp: the try level, the scope table, the
+// handler and the previous registration, then its locals and the saved
+// ebx, esi and edi. Its calls are below those.
+constexpr uint32_t frame_depth(uint32_t locals) { return 4 + 0x10 + locals + 0xC; }
 
-// The frame of a function with a __try (MSVC's _except_handler3 frame):
-// ebp, the registration linked into fs:[0], `locals` bytes and the saved
-// ebx, esi and edi, with saved_esp holding the esp after them.
-void enter_seh(rc::Cpu& c, uint32_t scopetable, uint32_t locals) {
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	civ3::push(c, outside);
-	civ3::push(c, scopetable);
-	civ3::push(c, civ3::entries::_except_handler3);
-	c.eax = rd32(c, c.fs_base);
-	civ3::push(c, c.eax);
-	wr32(c, c.fs_base, c.esp);
-	c.esp -= locals;
-	civ3::push(c, c.ebx);
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
-	wr32(c, c.ebp - saved_esp, c.esp);
+uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args) {
+	return civ3::call_indirect_at(c, depth, rd32(c, slot), args);
 }
 
-// Its epilogue: the registration unlinked, through ecx.
-uint32_t leave_seh(rc::Cpu& c, uint32_t locals, uint32_t r) {
-	c.esp = c.ebp - previous - locals - 0xc;
-	c.ecx = rd32(c, c.ebp - previous);
-	wr32(c, c.fs_base, c.ecx);
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
-	return r;
-}
-
-// _alloca(size) in a __try of its own: the try level 0 or 1 while _chkstk
-// moves esp down past the bytes, called from `ret`. Returns the buffer, at
-// the new esp, which saved_esp holds too.
-uint32_t stack_alloc(rc::Cpu& c, uint32_t level, uint32_t size, uint32_t ret) {
-	wr32(c, c.ebp - try_level, level);
+// _alloca(size) from `depth` below the entry esp: _chkstk probes the stack
+// and moves esp down past the bytes, which the call's return address goes
+// below. Returns the new depth, where the buffer starts.
+uint32_t stack_alloc(rc::Cpu& c, uint32_t depth, uint32_t size) {
+	const uint32_t esp = c.esp;
+	c.esp -= depth;
 	c.eax = size;
-	civ3::push(c, ret);
+	civ3::push(c, rc::return_to_host);
 	civ3__chkstk(c);
-	wr32(c, c.ebp - saved_esp, c.esp);
-	return c.esp;
+	const uint32_t buffer = c.esp;
+	c.esp = esp;
+	return esp - buffer;
 }
 
 // The flags MultiByteToWideChar converts with: invalid characters are an
@@ -101,26 +74,30 @@ uint32_t mb_flags(uint32_t error) { return error ? mb_precomposed_err : mb_preco
 // (`add eax, 3; and al, 0FCh`).
 uint32_t wide_bytes(uint32_t n) { return (2 * n + 3) & ~3u; }
 
+// The code page at the argument slot `at`, which gets the locale's for 0.
+uint32_t code_page(rc::Cpu& c, uint32_t at) {
+	if (!rd32(c, at)) wr32(c, at, rd32(c, civ3::globals::__lc_codepage));
+	return rd32(c, at);
+}
+
+// A count of bytes at the argument slot `at` of the string `s`: a positive
+// one counts no further than the terminator, and the slot gets that.
+uint32_t count(rc::Cpu& c, uint32_t depth, uint32_t s, uint32_t at) {
+	if (s32(rd32(c, at)) > 0) wr32(c, at, civ3::call_at(c, depth, civ3_strncnt, {s, rd32(c, at)}));
+	return rd32(c, at);
+}
+
 } // namespace
 
 // The bytes of the string s before its terminator, or n if it has none in
 // its first n bytes.
 CIV3_CDECL(strncnt) {
 	const uint32_t s = A(0), n = A(1);
-	c.edx = n;
-	c.eax = s;
-	civ3::push(c, c.esi);
-	c.ecx = n - 1;
-	if (n) {
-		while (rd8(c, c.eax)) {
-			++c.eax;
-			c.esi = c.ecx--;
-			if (!c.esi) break;
-		}
-	}
-	const bool ended = !rd8(c, c.eax);
-	c.esi = civ3::pop(c);
-	return ended ? c.eax - s : c.edx;
+	uint32_t k = 0;
+	while (k < n && rd8(c, s + k)) ++k;
+	// The original reads the byte it stops at, also the one past the count.
+	static_cast<void>(rd8(c, s + k));
+	return k;
 }
 
 // LCMapStringA(lcid, flags, src, cchSrc, dst, cchDst) in the code page cp
@@ -128,131 +105,83 @@ CIV3_CDECL(strncnt) {
 // characters written, or needed with cchDst 0; 0 on failure. A positive
 // cchSrc counts no further than the terminator.
 CIV3_CDECL(__crtLCMapStringA) {
-	constexpr uint32_t self = civ3::entries::__crtLCMapStringA;
-	constexpr uint32_t locals = 0x1c;
-	enter_seh(c, civ3::globals::lcmap_scopetable, locals);
-	const uint32_t f = c.ebp;
-	const uint32_t lcid = rd32(c, f + 8), flags = rd32(c, f + 0xc), src = rd32(c, f + 0x10), cch_at = f + 0x14,
-	               dst = rd32(c, f + 0x18), cch_dst = rd32(c, f + 0x1c), cp_at = f + 0x20,
-	               error = rd32(c, f + 0x24);
-	const uint32_t wide_count = f - 0x1c, wide = f - 0x24, mapped_count = f - 0x28, mapped = f - 0x20;
-	const auto done = [&](uint32_t r) { return leave_seh(c, locals, r); };
-	c.edi = 0;
+	const uint32_t lcid = A(0), flags = A(1), src = A(2), dst = A(4), cch_dst = A(5), error = A(7);
+	uint32_t depth = frame_depth(0x1c);
 	if (rd32(c, civ3::globals::lcmap_use) == use_unknown) {
-		// LCMAP_LOWERCASE of an empty string, which either API maps.
-		c.ebx = 1;
-		c.esi = 0x100;
-		c.eax = civ3::call_import(c, civ3::imports::LCMapStringW, {0, c.esi, civ3::globals::wide_empty, c.ebx, 0, 0},
-		                          self + 0x48);
-		if (c.eax) {
-			wr32(c, civ3::globals::lcmap_use, c.ebx);
-		} else {
-			c.eax = civ3::call_import(c, civ3::imports::LCMapStringA, {0, c.esi, civ3::globals::ansi_empty, c.ebx, 0, 0},
-			                          self + 0x64);
-			if (!c.eax) return done(0);
+		// The lower case of an empty string, which either API maps.
+		if (import_at(c, depth, civ3::imports::LCMapStringW, {0, lcmap_lowercase, civ3::globals::wide_empty, 1, 0, 0}))
+			wr32(c, civ3::globals::lcmap_use, use_w);
+		else if (import_at(c, depth, civ3::imports::LCMapStringA,
+		                   {0, lcmap_lowercase, civ3::globals::ansi_empty, 1, 0, 0}))
 			wr32(c, civ3::globals::lcmap_use, use_a);
-		}
+		else
+			return 0;
 	}
-	if (s32(rd32(c, cch_at)) > 0) {
-		c.eax = civ3::call(c, civ3_strncnt, {src, rd32(c, cch_at)}, self + 0x86);
-		civ3::pop_ecx(c);
-		wr32(c, cch_at, c.eax);
-	}
-	const uint32_t cch = rd32(c, cch_at);
-	c.eax = rd32(c, civ3::globals::lcmap_use);
-	if (c.eax == use_a)
-		return done(civ3::call_import(c, civ3::imports::LCMapStringA, {lcid, flags, src, cch, dst, cch_dst}, self + 0xad));
-	if (c.eax != use_w) return done(0);
-	if (!rd32(c, cp_at)) wr32(c, cp_at, c.eax = rd32(c, civ3::globals::__lc_codepage));
-	const uint32_t cp = rd32(c, cp_at);
-	c.eax = mb_flags(error);
-	c.ebx = civ3::call_import(c, civ3::imports::MultiByteToWideChar, {cp, c.eax, src, cch, 0, 0}, self + 0xe5);
-	wr32(c, wide_count, c.ebx);
-	if (!c.ebx) return done(0);
-	c.eax = stack_alloc(c, 0, wide_bytes(c.ebx), self + 0x102);
-	wr32(c, wide, c.eax);
-	wr32(c, f - try_level, outside);
-	if (!rd32(c, wide)) return done(0);
-	c.eax = civ3::call_import(c, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed, src, cch, rd32(c, wide), c.ebx},
-	                          self + 0x13d);
-	if (!c.eax) return done(0);
-	c.esi = civ3::call_import(c, civ3::imports::LCMapStringW, {lcid, flags, rd32(c, wide), c.ebx, 0, 0}, self + 0x153);
-	wr32(c, mapped_count, c.esi);
-	if (!c.esi) return done(0);
-	if (rd8(c, f + 0xd) & lcmap_sortkey_byte) {
+	const uint32_t cch = count(c, depth, src, c.esp + 0x10);
+	const uint32_t use = rd32(c, civ3::globals::lcmap_use);
+	if (use == use_a) return import_at(c, depth, civ3::imports::LCMapStringA, {lcid, flags, src, cch, dst, cch_dst});
+	if (use != use_w) return 0;
+	const uint32_t cp = code_page(c, c.esp + 0x1c);
+	const uint32_t wide_count =
+		import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_flags(error), src, cch, 0, 0});
+	if (!wide_count) return 0;
+	depth = stack_alloc(c, depth, wide_bytes(wide_count));
+	const uint32_t wide = c.esp - depth;
+	if (!import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed, src, cch, wide, wide_count}))
+		return 0;
+	const uint32_t mapped_count = import_at(c, depth, civ3::imports::LCMapStringW, {lcid, flags, wide, wide_count, 0, 0});
+	if (!mapped_count) return 0;
+	if (flags & lcmap_sortkey) {
 		// A sort key is bytes: mapped into the destination as they are.
-		if (!cch_dst) return done(c.esi);
-		if (s32(c.esi) > s32(cch_dst)) return done(0);
-		c.eax = civ3::call_import(c, civ3::imports::LCMapStringW, {lcid, flags, rd32(c, wide), c.ebx, dst, cch_dst},
-		                          self + 0x186);
-		return done(c.eax ? c.esi : 0);
+		if (!cch_dst) return mapped_count;
+		if (s32(mapped_count) > s32(cch_dst)) return 0;
+		return import_at(c, depth, civ3::imports::LCMapStringW, {lcid, flags, wide, wide_count, dst, cch_dst})
+		           ? mapped_count
+		           : 0;
 	}
-	c.ebx = stack_alloc(c, 1, wide_bytes(c.esi), self + 0x1b6);
-	wr32(c, mapped, c.ebx);
-	wr32(c, f - try_level, outside);
-	if (!c.ebx) return done(0);
-	c.eax = civ3::call_import(c, civ3::imports::LCMapStringW, {lcid, flags, rd32(c, wide), rd32(c, wide_count), c.ebx,
-	                                                           c.esi},
-	                          self + 0x1ee);
-	if (!c.eax) return done(0);
+	depth = stack_alloc(c, depth, wide_bytes(mapped_count));
+	const uint32_t mapped = c.esp - depth;
+	if (!import_at(c, depth, civ3::imports::LCMapStringW, {lcid, flags, wide, wide_count, mapped, mapped_count}))
+		return 0;
 	// The characters back in the code page, or the bytes they need.
-	c.esi = civ3::call_import(c, civ3::imports::WideCharToMultiByte,
-	                          {cp, wc_flags, c.ebx, c.esi, cch_dst ? dst : 0, cch_dst, 0, 0}, self + 0x213);
-	return done(c.esi);
+	return import_at(c, depth, civ3::imports::WideCharToMultiByte,
+	                 {cp, wc_flags, mapped, mapped_count, cch_dst ? dst : 0, cch_dst, 0, 0});
 }
 
 // GetStringTypeA(lcid, info, src, cch, types) in the code page cp (0: the
 // locale's), through GetStringTypeW where that works: nonzero on success.
 // With GetStringTypeA the lcid is the locale's for 0.
 CIV3_CDECL(__crtGetStringTypeA) {
-	constexpr uint32_t self = civ3::entries::__crtGetStringTypeA;
-	constexpr uint32_t locals = 0x18;
-	enter_seh(c, civ3::globals::stringtype_scopetable, locals);
-	const uint32_t f = c.ebp;
-	const uint32_t info = rd32(c, f + 8), src = rd32(c, f + 0xc), cch = rd32(c, f + 0x10), types = rd32(c, f + 0x14),
-	               cp_at = f + 0x18, lcid = rd32(c, f + 0x1c), error = rd32(c, f + 0x20);
-	const uint32_t probe = f - 0x1c, wide_count = f - 0x20, wide = f - 0x24;
-	const auto done = [&](uint32_t r) { return leave_seh(c, locals, r); };
-	c.eax = rd32(c, civ3::globals::stringtype_use);
-	c.ebx = 0;
-	if (c.eax == use_unknown) {
-		// CT_CTYPE1 of an empty string, which either API classifies.
-		c.eax = probe;
-		c.esi = 1;
-		if (civ3::call_import(c, civ3::imports::GetStringTypeW, {c.esi, civ3::globals::wide_empty, c.esi, probe},
-		                      self + 0x45)) {
-			c.eax = c.esi;
-		} else {
-			c.eax = probe;
-			if (!civ3::call_import(c, civ3::imports::GetStringTypeA, {c.ebx, c.esi, civ3::globals::ansi_empty, c.esi, probe},
-			                       self + 0x5f))
-				return done(0);
-			wr32(c, c.esp - 4, use_a);
-			c.eax = use_a;
-		}
-		wr32(c, civ3::globals::stringtype_use, c.eax);
+	const uint32_t info = A(0), src = A(1), cch = A(2), types = A(3), lcid = A(5), error = A(6);
+	uint32_t depth = frame_depth(0x18);
+	uint32_t use = rd32(c, civ3::globals::stringtype_use);
+	if (use == use_unknown) {
+		// CT_CTYPE1 of an empty string, which either API classifies, into a
+		// local of the original's frame.
+		const uint32_t probe = c.esp - 4 - 0x1c;
+		if (import_at(c, depth, civ3::imports::GetStringTypeW, {1, civ3::globals::wide_empty, 1, probe}))
+			use = use_w;
+		else if (import_at(c, depth, civ3::imports::GetStringTypeA, {0, 1, civ3::globals::ansi_empty, 1, probe}))
+			use = use_a;
+		else
+			return 0;
+		wr32(c, civ3::globals::stringtype_use, use);
 	}
-	if (c.eax == use_a) {
-		c.eax = lcid ? lcid : rd32(c, civ3::globals::__lc_handle + 8);
-		return done(civ3::call_import(c, civ3::imports::GetStringTypeA, {c.eax, info, src, cch, types}, self + 0x93));
-	}
-	if (c.eax != use_w) return done(0);
-	if (!rd32(c, cp_at)) wr32(c, cp_at, c.eax = rd32(c, civ3::globals::__lc_codepage));
-	const uint32_t cp = rd32(c, cp_at);
-	c.eax = mb_flags(error);
-	c.eax = civ3::call_import(c, civ3::imports::MultiByteToWideChar, {cp, c.eax, src, cch, 0, 0}, self + 0xcb);
-	wr32(c, wide_count, c.eax);
-	if (!c.eax) return done(0);
-	c.edi = 2 * c.eax;
-	c.esi = stack_alloc(c, 0, (c.edi + 3) & ~3u, self + 0xe4);
-	wr32(c, wide, c.esi);
-	civ3::call(c, civ3_memset, {c.esi, c.ebx, c.edi}, self + 0xf4);
-	wr32(c, f - try_level, outside);
-	if (!c.esi) return done(0);
-	c.eax = civ3::call_import(c, civ3::imports::MultiByteToWideChar,
-	                          {cp, mb_precomposed, src, cch, c.esi, rd32(c, wide_count)}, self + 0x121);
-	if (!c.eax) return done(0);
-	return done(civ3::call_import(c, civ3::imports::GetStringTypeW, {info, c.esi, c.eax, types}, self + 0x133));
+	if (use == use_a)
+		return import_at(c, depth, civ3::imports::GetStringTypeA,
+		                 {lcid ? lcid : rd32(c, civ3::globals::__lc_handle + 8), info, src, cch, types});
+	if (use != use_w) return 0;
+	const uint32_t cp = code_page(c, c.esp + 0x14);
+	const uint32_t wide_count =
+		import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_flags(error), src, cch, 0, 0});
+	if (!wide_count) return 0;
+	depth = stack_alloc(c, depth, wide_bytes(wide_count));
+	const uint32_t wide = c.esp - depth;
+	civ3::call_at(c, depth, civ3_memset, {wide, 0, 2 * wide_count});
+	const uint32_t n =
+		import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed, src, cch, wide, wide_count});
+	if (!n) return 0;
+	return import_at(c, depth, civ3::imports::GetStringTypeW, {info, wide, n, types});
 }
 
 // CompareStringA(lcid, flags, s1, n1, s2, n2) in the code page cp (0: the
@@ -262,105 +191,58 @@ CIV3_CDECL(__crtGetStringTypeA) {
 // byte are compared here: an empty one before any other, and a lone lead
 // byte of a double-byte code page equal to anything.
 CIV3_CDECL(__crtCompareStringA) {
-	constexpr uint32_t self = civ3::entries::__crtCompareStringA;
-	constexpr uint32_t locals = 0x30;
-	enter_seh(c, civ3::globals::comparestring_scopetable, locals);
-	const uint32_t f = c.ebp;
-	const uint32_t lcid = rd32(c, f + 8), flags = rd32(c, f + 0xc), s1 = rd32(c, f + 0x10), n1_at = f + 0x14,
-	               s2 = rd32(c, f + 0x18), n2_at = f + 0x1c, cp_at = f + 0x20;
-	const uint32_t info = f - 0x3c, wide1_count = f - 0x1c, wide1 = f - 0x24, wide2_count = f - 0x20,
-	               wide2 = f - 0x28;
-	const auto done = [&](uint32_t r) { return leave_seh(c, locals, r); };
-	// `push n; pop eax` for a result.
-	const auto result = [&](uint32_t r) {
-		wr32(c, c.esp - 4, r);
-		return done(r);
-	};
-	c.ebx = 0;
-	const bool unknown = rd32(c, civ3::globals::comparestring_use) == use_unknown;
-	wr32(c, c.esp - 4, 1);
-	c.edi = 1;
-	if (unknown) {
+	const uint32_t lcid = A(0), flags = A(1), s1 = A(2), s2 = A(4);
+	uint32_t depth = frame_depth(0x30);
+	if (rd32(c, civ3::globals::comparestring_use) == use_unknown) {
 		// Two empty strings, which either API compares.
-		c.eax = civ3::globals::wide_empty;
-		if (civ3::call_import(c, civ3::imports::CompareStringW, {c.ebx, c.ebx, c.eax, c.edi, c.eax, c.edi}, self + 0x44)) {
-			wr32(c, civ3::globals::comparestring_use, c.edi);
-		} else {
-			c.eax = civ3::globals::ansi_empty;
-			if (!civ3::call_import(c, civ3::imports::CompareStringA, {c.ebx, c.ebx, c.eax, c.edi, c.eax, c.edi},
-			                       self + 0x61))
-				return done(0);
+		const uint32_t w = civ3::globals::wide_empty, a = civ3::globals::ansi_empty;
+		if (import_at(c, depth, civ3::imports::CompareStringW, {0, 0, w, 1, w, 1}))
+			wr32(c, civ3::globals::comparestring_use, use_w);
+		else if (import_at(c, depth, civ3::imports::CompareStringA, {0, 0, a, 1, a, 1}))
 			wr32(c, civ3::globals::comparestring_use, use_a);
-		}
+		else
+			return 0;
 	}
-	c.esi = rd32(c, n1_at);
-	if (s32(c.esi) > 0) {
-		c.esi = civ3::call(c, civ3_strncnt, {s1, c.esi}, self + 0x83);
-		civ3::pop_ecx(c);
-		wr32(c, n1_at, c.esi);
+	const uint32_t n1 = count(c, depth, s1, c.esp + 0x10), n2 = count(c, depth, s2, c.esp + 0x18);
+	const uint32_t use = rd32(c, civ3::globals::comparestring_use);
+	if (use == use_a) return import_at(c, depth, civ3::imports::CompareStringA, {lcid, flags, s1, n1, s2, n2});
+	if (use != use_w) return 0;
+	const uint32_t cp = code_page(c, c.esp + 0x1c);
+	if (!n1 || !n2) {
+		if (n1 == n2) return cstr_equal;
+		if (s32(n2) > 1) return cstr_less_than;
+		if (s32(n1) > 1) return cstr_greater_than;
+		// The original's CPINFO, a local of its frame.
+		const uint32_t info = c.esp - 4 - 0x3c;
+		if (!import_at(c, depth, civ3::imports::GetCPInfo, {cp, info})) return 0;
+		// Whether the first byte of the string at `s` is a lead byte by the
+		// CPINFO's ranges.
+		const auto lead = [&](uint32_t s) {
+			if (rd32(c, info + cp_max_char_size) < 2) return false;
+			for (uint32_t p = info + cp_lead_byte; rd8(c, p); p += 2) {
+				const uint8_t hi = rd8(c, p + 1);
+				if (!hi) return false;
+				const uint8_t b = rd8(c, s);
+				if (b >= rd8(c, p) && b <= hi) return true;
+			}
+			return false;
+		};
+		if (s32(n1) > 0) return lead(s1) ? cstr_equal : cstr_greater_than;
+		if (s32(n2) > 0) return lead(s2) ? cstr_equal : cstr_less_than;
 	}
-	if (s32(rd32(c, n2_at)) > 0) {
-		c.eax = civ3::call(c, civ3_strncnt, {s2, rd32(c, n2_at)}, self + 0x9a);
-		civ3::pop_ecx(c);
-		wr32(c, n2_at, c.eax);
-	}
-	const uint32_t n2 = rd32(c, n2_at);
-	c.eax = rd32(c, civ3::globals::comparestring_use);
-	if (c.eax == use_a)
-		return done(civ3::call_import(c, civ3::imports::CompareStringA, {lcid, flags, s1, c.esi, s2, n2}, self + 0xbf));
-	if (c.eax != c.edi) return done(0);
-	if (!rd32(c, cp_at)) wr32(c, cp_at, c.eax = rd32(c, civ3::globals::__lc_codepage));
-	const uint32_t cp = rd32(c, cp_at);
-	// Whether the first byte of the string at `s` is a lead byte by the
-	// CPINFO's ranges: with ecx and edx as the original's loop leaves them.
-	const auto lead = [&](uint32_t s) {
-		if (rd32(c, info + cp_max_char_size) < 2) return false;
-		c.eax = info + cp_lead_byte;
-		if (!rd8(c, c.eax)) return false;
-		do {
-			c.edx = (c.edx & 0xFFFFFF00u) | rd8(c, c.eax + 1);
-			if (!static_cast<uint8_t>(c.edx)) return false;
-			c.ecx = (s & 0xFFFFFF00u) | rd8(c, s);
-			const uint8_t b = static_cast<uint8_t>(c.ecx);
-			if (b >= rd8(c, c.eax) && b <= static_cast<uint8_t>(c.edx)) return true;
-			c.eax += 2;
-		} while (rd8(c, c.eax));
-		return false;
-	};
-	if (c.esi == 0 || n2 == 0) {
-		if (c.esi == n2) return result(cstr_equal);
-		if (s32(n2) > s32(c.edi)) return done(c.eax = c.edi);
-		if (s32(c.esi) > s32(c.edi)) return result(cstr_greater_than);
-		c.eax = info;
-		if (!civ3::call_import(c, civ3::imports::GetCPInfo, {cp, info}, self + 0x110)) return done(0);
-		if (s32(c.esi) > 0) return result(lead(s1) ? cstr_equal : cstr_greater_than);
-		if (s32(n2) > 0) {
-			if (lead(s2)) return result(cstr_equal);
-			return done(c.eax = c.edi);
-		}
-	}
-	c.eax = civ3::call_import(c, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed_err, s1, c.esi, 0, 0},
-	                          self + 0x18f);
-	wr32(c, wide1_count, c.eax);
-	if (!c.eax) return done(0);
-	c.eax = stack_alloc(c, 0, wide_bytes(c.eax), self + 0x1a9);
-	wr32(c, wide1, c.eax);
-	wr32(c, f - try_level, outside);
-	if (!rd32(c, wide1)) return done(0);
-	const uint32_t n1 = c.esi;
-	c.esi = rd32(c, civ3::imports::MultiByteToWideChar);
-	c.eax = civ3::call_indirect(c, c.esi, {cp, c.edi, s1, n1, rd32(c, wide1), rd32(c, wide1_count)}, self + 0x1ec);
-	if (!c.eax) return done(0);
-	c.esi = civ3::call_indirect(c, c.esi, {cp, mb_precomposed_err, s2, n2, 0, 0}, self + 0x1ff);
-	wr32(c, wide2_count, c.esi);
-	if (!c.esi) return done(0);
-	c.edi = stack_alloc(c, 1, wide_bytes(c.esi), self + 0x218);
-	wr32(c, wide2, c.edi);
-	wr32(c, f - try_level, outside);
-	if (!c.edi) return done(0);
-	c.eax = civ3::call_import(c, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed, s2, n2, c.edi, c.esi},
-	                          self + 0x24f);
-	if (!c.eax) return done(0);
-	return done(civ3::call_import(c, civ3::imports::CompareStringW,
-	                              {lcid, flags, rd32(c, wide1), rd32(c, wide1_count), c.edi, c.esi}, self + 0x267));
+	const uint32_t wide1_count =
+		import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed_err, s1, n1, 0, 0});
+	if (!wide1_count) return 0;
+	depth = stack_alloc(c, depth, wide_bytes(wide1_count));
+	const uint32_t wide1 = c.esp - depth;
+	if (!import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed, s1, n1, wide1, wide1_count}))
+		return 0;
+	const uint32_t wide2_count =
+		import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed_err, s2, n2, 0, 0});
+	if (!wide2_count) return 0;
+	depth = stack_alloc(c, depth, wide_bytes(wide2_count));
+	const uint32_t wide2 = c.esp - depth;
+	if (!import_at(c, depth, civ3::imports::MultiByteToWideChar, {cp, mb_precomposed, s2, n2, wide2, wide2_count}))
+		return 0;
+	return import_at(c, depth, civ3::imports::CompareStringW, {lcid, flags, wide1, wide1_count, wide2, wide2_count});
 }

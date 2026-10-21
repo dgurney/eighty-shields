@@ -711,8 +711,8 @@ other functions of the runtime: `_setmbcp` sets up `_mbctype` for the code
 page GetACP reports, and asks `__crtGetStringTypeA` and `__crtLCMapStringA`
 for each byte's case. The wrappers allocate their buffers with `_alloca` in
 a `__try` whose `__except` only a stack overflow enters; the hand-written
-functions leave the `__try` out (above) but keep the exception registration
-in their frames, as the entry does. `getSystemCP` tail-jumps to GetACP: it
+functions leave the `__try` out (above), and with it the exception
+registration, of which later code reads nothing. `getSystemCP` tail-jumps to GetACP: it
 calls the import with esp at its own return address, so that the import
 returns as if called by `getSystemCP`'s caller. The environment setters
 (`_putenv`'s work, and `__wtomb_environ`, which getenv runs for a program

@@ -2008,31 +2008,28 @@ steam = 0x0066e45c
 gog = 0x00650100
 args = ["int32", "int32", "string", "cch", "buffer:0x800", "cch", "code-page", "enum:2"]
 globals = { lcmap_use = "enum:3", __lc_codepage = "code-page" }
-frame = true
-level = "faithful"
+keeps.frame = [[-1116, 4]]
+level = "readable"
 
 [__crtGetStringTypeA]
 steam = 0x00671939
 gog = 0x006536e9
 args = ["int32", "string", "cch", "buffer:0x800", "code-page", "int32", "enum:2"]
 globals = { stringtype_use = "enum:3", __lc_codepage = "code-page", __lc_handle = "image" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [__crtCompareStringA]
 steam = 0x00674380
 gog = 0x00656200
 args = ["int32", "int32", "string", "cch", "similar-string", "cch", "code-page"]
 globals = { comparestring_use = "enum:3", __lc_codepage = "code-page" }
-frame = true
-level = "faithful"
+level = "readable"
 
 [strncnt]
 steam = 0x006745fd
 gog = 0x00650324
 args = ["string", "cch"]
-frame = true
-level = "faithful"
+level = "readable"
 
 [_mbsnbicoll]
 steam = 0x00674272
