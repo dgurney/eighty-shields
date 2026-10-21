@@ -171,7 +171,7 @@ CIV3_CDECL(fgets) {
 	// The callees save ebp, the original's frame pointer, and ebx, edi and
 	// esi, which hold the line to return, where the next character goes and
 	// the stream.
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), line(c, &rc::Cpu::ebx, buf), edi(c, &rc::Cpu::edi, buf),
+	const civ3::Holding ebp = civ3::frame_pointer(c), line(c, &rc::Cpu::ebx, buf), edi(c, &rc::Cpu::edi, buf),
 	                    esi(c, &rc::Cpu::esi, stream);
 	uint32_t& next = c.edi;
 	civ3::call_at(c, 0x10, civ3__lock_file, {stream});

@@ -128,7 +128,7 @@ CIV3_CDECL(__loctotime_t) {
 	// The callees save ebp, the original's frame pointer, and ebx, which
 	// holds the year, and for __tzset esi and edi, the day of the year and
 	// the month.
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), ebx(c, &rc::Cpu::ebx, year);
+	const civ3::Holding ebp = civ3::frame_pointer(c), ebx(c, &rc::Cpu::ebx, year);
 	{
 		const civ3::Holding esi(c, &rc::Cpu::esi, yday), edi(c, &rc::Cpu::edi, month);
 		civ3::call_at(c, 0x34, civ3___tzset);
@@ -188,7 +188,7 @@ CIV3_CDECL(_tzset_lk) {
 	wr(c, used_default, c.ecx);
 	// The callees save ebp, the original's frame pointer, and ebx, esi and
 	// edi, which hold 0, TZ and the lock's number.
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), ebx(c, &rc::Cpu::ebx, 0), esi(c, &rc::Cpu::esi, c.esi),
+	const civ3::Holding ebp = civ3::frame_pointer(c), ebx(c, &rc::Cpu::ebx, 0), esi(c, &rc::Cpu::esi, c.esi),
 	                    edi(c, &rc::Cpu::edi, env_lock);
 	uint32_t& tz = c.esi;
 	civ3::call_at(c, 0x18, civ3__lock, {env_lock});

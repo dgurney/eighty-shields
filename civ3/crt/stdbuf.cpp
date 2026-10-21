@@ -228,7 +228,7 @@ CIV3_CDECL(_flsbuf) {
 	// The original holds its frame pointer in ebp, which _lock saves, the
 	// handle in ebx, which the heap saves, and the bytes it writes in edi,
 	// which the I/O functions save.
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), ebx(c, &rc::Cpu::ebx, fh);
+	const civ3::Holding ebp = civ3::frame_pointer(c), ebx(c, &rc::Cpu::ebx, fh);
 	if (!(flags & anybuf)) {
 		const bool console = (stream == stdout_stream() || stream == stderr_stream()) &&
 		                     civ3::call_at(c, depth, civ3__isatty, {fh}) != 0;

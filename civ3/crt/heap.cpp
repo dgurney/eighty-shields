@@ -675,7 +675,7 @@ void move_block(rc::Cpu& c, uint32_t header, uint32_t block, uint32_t size, uint
 // block in. It keeps the header in the size's slot.
 CIV3_CDECL(realloc) {
 	const uint32_t block = A(0);
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), ebx(c, &rc::Cpu::ebx, block);
+	const civ3::Holding ebp = civ3::frame_pointer(c), ebx(c, &rc::Cpu::ebx, block);
 	if (!block) return civ3::call_at(c, 16, civ3_malloc, {A(1)});
 	uint32_t size = A(1), moved = 0;
 	if (!size) {
@@ -865,7 +865,7 @@ CIV3_CDECL(realloc) {
 	constexpr uint32_t depth = registration + 0x28 + 12;
 	link_seh(c, g::realloc_scopetable);
 	const uint32_t block = A(0);
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), ebx(c, &rc::Cpu::ebx, block), edi(c, &rc::Cpu::edi, 0);
+	const civ3::Holding ebp = civ3::frame_pointer(c), ebx(c, &rc::Cpu::ebx, block), edi(c, &rc::Cpu::edi, 0);
 	uint32_t r = 0;
 	if (!block) {
 		r = civ3::call_at(c, depth, civ3_malloc, {A(1)});
@@ -903,7 +903,7 @@ CIV3_CDECL(calloc) {
 		size = round_up(size);
 		wr(c, size_slot, size);
 	}
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), esi(c, &rc::Cpu::esi, size), ebx(c, &rc::Cpu::ebx, 0);
+	const civ3::Holding ebp = civ3::frame_pointer(c), esi(c, &rc::Cpu::esi, size), ebx(c, &rc::Cpu::ebx, 0);
 	uint32_t block = 0;
 	for (;;) {
 		block = 0;

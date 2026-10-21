@@ -84,7 +84,7 @@ uint32_t pioinfo_slot(uint32_t fh) {
 // (`push ebp; mov ebp, esp; push esi`), and esi, which holds the result for
 // the unlock.
 uint32_t locked(rc::Cpu& c, uint32_t stream, rc::HostFn unlocked, std::initializer_list<uint32_t> args) {
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
 	civ3::call_at(c, 8, civ3__lock_file, {stream});
 	const uint32_t r = civ3::call_at(c, 0xc, unlocked, args);
 	const civ3::Holding esi(c, &rc::Cpu::esi, r);
@@ -169,7 +169,7 @@ CIV3_CDECL(_fread_lk) {
 	if (!total) return 0;
 	// The callees save ebp, the original's frame pointer, and ebx, esi and
 	// edi, which hold where the bytes go, the stream and the total.
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), ebx(c, &rc::Cpu::ebx, buffer), esi(c, &rc::Cpu::esi, stream),
+	const civ3::Holding ebp = civ3::frame_pointer(c), ebx(c, &rc::Cpu::ebx, buffer), esi(c, &rc::Cpu::esi, stream),
 	                    edi(c, &rc::Cpu::edi, total);
 	uint32_t& dest = c.ebx;
 	uint32_t left = total;
@@ -233,7 +233,7 @@ CIV3_CDECL(_fwrite_lk) {
 	if (!total) return 0;
 	// The callees save ebp, the original's frame pointer, and ebx, esi and
 	// edi, which hold the bytes left, the stream and the total.
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), ebx(c, &rc::Cpu::ebx, total), esi(c, &rc::Cpu::esi, stream),
+	const civ3::Holding ebp = civ3::frame_pointer(c), ebx(c, &rc::Cpu::ebx, total), esi(c, &rc::Cpu::esi, stream),
 	                    edi(c, &rc::Cpu::edi, total);
 	uint32_t& left = c.ebx;
 	uint32_t data = A(0);
@@ -348,7 +348,7 @@ CIV3_CDECL(_ftell_lk) {
 	if (static_cast<int32_t>(rd(c, stream + file_cnt)) < 0) wr(c, stream + file_cnt, 0);
 	// The callees save ebp, the original's frame pointer, and ebx, esi and
 	// edi, which hold 0, the handle and the stream at the first call.
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.esp - 4), ebx(c, &rc::Cpu::ebx, 0), esi(c, &rc::Cpu::esi, fd),
+	const civ3::Holding ebp = civ3::frame_pointer(c), ebx(c, &rc::Cpu::ebx, 0), esi(c, &rc::Cpu::esi, fd),
 	                    edi(c, &rc::Cpu::edi, stream);
 	uint32_t filepos = civ3::call_at(c, 0x1c, civ3__lseek, {fd, 0, seek_cur});
 	if (static_cast<int32_t>(filepos) < 0) return eof;
