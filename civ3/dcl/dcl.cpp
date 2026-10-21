@@ -725,21 +725,11 @@ void gen_asc_tabs(rc::Cpu& c) {
 	pop_ebp_edi_esi_ebx(c);
 }
 
-// The registers that the library's functions and the callbacks push (the
-// game's push esi and edi), whose slots later code may read: implode and
-// explode set them for their calls as the original leaves them, and give the
-// caller's back when they return. They call `depth` bytes below the entry
-// esp, below the slots where the original saves them.
-struct CallerRegisters {
-	rc::Cpu& c;
-	const uint32_t ebx = c.ebx, esi = c.esi, edi = c.edi, ebp = c.ebp;
-	~CallerRegisters() {
-		c.ebx = ebx;
-		c.esi = esi;
-		c.edi = edi;
-		c.ebp = ebp;
-	}
-};
+// The library's functions and the callbacks push the registers (the game's
+// push esi and edi), whose slots later code may read, so implode and explode
+// hold them for their calls as the original leaves them (civ3::Holding).
+// They call `depth` bytes below the entry esp, below the slots where the
+// original saves them.
 constexpr uint32_t implode_depth = 16, explode_depth = 12;
 
 } // namespace
@@ -821,10 +811,8 @@ CIV3_CDECL(implode) {
 	// copy and write_cmp_data push the registers as the original's loops
 	// leave them: the last group's size, the work buffer and the end of the
 	// codes.
-	const CallerRegisters caller{c};
-	c.ebx = c.ebp = group;
-	c.esi = work;
-	c.edi = w.codes()[i].addr;
+	const civ3::Holding ebx(c, &rc::Cpu::ebx, group), ebp(c, &rc::Cpu::ebp, group), esi(c, &rc::Cpu::esi, work),
+		edi(c, &rc::Cpu::edi, w.codes()[i].addr);
 	civ3::call_at(c, implode_depth, copy, {w.dist_codes().addr, civ3::globals::implode_dist_codes, 0x40});
 	civ3::call_at(c, implode_depth, copy, {w.dist_bits().addr, civ3::globals::implode_dist_bits, 0x40});
 	civ3::call_at(c, implode_depth, write_cmp_data, {work});
@@ -840,10 +828,8 @@ CIV3_CDECL(explode) {
 	const civ3::ExplodeWork w(c, work);
 	// The read callback and the library's functions push the registers: the
 	// work buffer, its input and the field or table the original fills next.
-	const CallerRegisters caller{c};
-	c.esi = work;
-	c.ebx = w.in_buf().addr;
-	c.edi = w.in_pos().addr;
+	const civ3::Holding esi(c, &rc::Cpu::esi, work), ebx(c, &rc::Cpu::ebx, w.in_buf().addr),
+		edi(c, &rc::Cpu::edi, w.in_pos().addr);
 	w.read_buf() = A(0);
 	w.write_buf() = A(1);
 	w.param() = A(3);
