@@ -130,8 +130,16 @@ target_compile_definitions(Civ3Remaster PRIVATE CIV3R_RELEASE="${CIV3_RELEASE}")
 # civ3_names.h.
 string(TOUPPER "${CIV3_RELEASE}" release_upper)
 if(CIV3_OVERRIDES)
-	file(GLOB_RECURSE CIV3_SOURCES CONFIGURE_DEPENDS civ3/*.cpp)
-	list(FILTER CIV3_SOURCES EXCLUDE REGEX "/civ3/(test|state)/")
+	# The files are the recompiler's list, which the tester builds too; the
+	# glob only makes adding or removing one configure again.
+	file(GLOB_RECURSE civ3_files CONFIGURE_DEPENDS civ3/*.cpp)
+	execute_process(COMMAND "${RECOMP_PYTHON}" -m recomp handwritten-sources "${CMAKE_SOURCE_DIR}"
+		WORKING_DIRECTORY "${RECOMP_DIR}" OUTPUT_VARIABLE CIV3_SOURCES OUTPUT_STRIP_TRAILING_WHITESPACE
+		RESULT_VARIABLE rv)
+	if(NOT rv EQUAL 0)
+		message(FATAL_ERROR "listing the hand-written sources failed")
+	endif()
+	string(REPLACE "\n" ";" CIV3_SOURCES "${CIV3_SOURCES}")
 	add_library(handwritten OBJECT ${CIV3_SOURCES})
 	target_include_directories(handwritten PRIVATE runtime/include civ3/include ${RECOMP_OUT}/civ3)
 	# The structures' layouts are the release's (civ3/include/civ3/view.h).

@@ -21,10 +21,14 @@ address in each release (and the size of a table, for the tester), and
 the import table, by DLL. names() resolves both for one release, and
 header() writes them as the constants of `civ3::globals` and
 `civ3::imports` (civ3/include/civ3/override.h).
+
+sources() lists the hand-written code's files, for the game's build
+(`python -m recomp handwritten-sources`, CMakeLists.txt) and the tester's.
 """
 
 from __future__ import annotations
 
+import os
 import re
 import tomllib
 from dataclasses import dataclass, field
@@ -51,6 +55,10 @@ TESTS = ("dcl", "flc", "heap", "pcx", "text")
 # signature that hand-written callers call directly.
 LEVELS = ("faithful", "readable", "native")
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+# The directories of civ3/ that are not hand-written game code: the views'
+# unit test, which ctest builds, and the golden master's value hash, which
+# the HLE runs.
+APART = ("test", "state")
 
 
 @dataclass(frozen=True)
@@ -105,6 +113,15 @@ class Names:
     entries: dict[str, int] = field(default_factory=dict)
     # The globals the tester keeps at places of their own (`apart`).
     apart: frozenset[str] = frozenset()
+
+
+def sources(root: str) -> list[str]:
+    """The hand-written code's .cpp files under the repository's civ3/,
+    sorted."""
+    civ3 = os.path.join(root, "civ3")
+    apart = [os.path.join(civ3, d) for d in APART]
+    return sorted(os.path.join(d, f) for d, _, fs in os.walk(civ3)
+                  if all(os.path.commonpath([d, a]) != a for a in apart) for f in fs if f.endswith(".cpp"))
 
 
 def _read(path: str) -> dict:

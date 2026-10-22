@@ -7,7 +7,8 @@
 (report.py), `python -m recomp audit` the stack audit's (audit.py),
 `python -m recomp heap-audit` the heap audit's (heap_audit.py), and
 `python -m recomp value-coverage` what the value hash leaves out
-(value_coverage.py).
+(value_coverage.py), and `python -m recomp handwritten-sources <repo>` the
+hand-written code's files, a line each (overrides.sources).
 """
 
 from __future__ import annotations
@@ -36,6 +37,9 @@ def main(argv=None) -> int:
     if argv[:1] == ["heap-audit"]:
         from . import heap_audit
         return heap_audit.main(argv[1:])
+    if argv[:1] == ["handwritten-sources"] and len(argv) == 2:
+        print("\n".join(overrides.sources(argv[1])))
+        return 0
     if argv[:1] == ["value-coverage"]:
         from . import value_coverage
         return value_coverage.main(argv[1:])
