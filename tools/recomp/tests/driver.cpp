@@ -705,9 +705,12 @@ struct UcHookState {
 	std::vector<std::pair<uint32_t, size_t>> frames;
 	const Test::Copy* copy = nullptr;
 	uint32_t copy_esp = 0;
+	// Whether that frame is the first, which the test's own code called.
+	bool copy_outermost = false;
 	// The esp that code that is no copy (a stub, a callback) was entered
 	// with from a copy: what it writes below it is its own frame.
 	uint32_t stub_esp = 0;
+	// Per dead byte: whether its last writer keeps it, or `unwritten`.
 	std::vector<uint8_t> kept;
 } g_hook;
 
@@ -736,26 +739,30 @@ const Test::Copy* copy_at(const Test& t, uint32_t ip) {
 	return ip - it->base < it->size ? &*it : nullptr;
 }
 
+constexpr uint8_t unwritten = 2;
+
 // B ... writers: notes for each byte of the dead frame a write reaches
 // whether its writer keeps it, from the copy the block that runs is in (a
-// block never spans two) and that copy's frame: the bytes above a copy's
-// arguments, its callers', which it writes through pointers, are
-// compared. So is what other code writes there, but for the frames of the
-// stubs and callbacks, which stand for the HLE's imports and the rest of
-// the process: what they push is the tester's own, and the HLE leaves
-// nothing below the guest's esp.
+// block never spans two) and that copy's frame. The bytes above the
+// arguments of the copy that the test's own code calls, its callers', which
+// it writes through pointers, are compared; those that the copies and stubs
+// it calls write into the frames above them are read, if at all, by code of
+// the test, whose results show it. So is what the test's own code writes,
+// but not the frames of the stubs and callbacks, which stand for the HLE's
+// imports and the rest of the process: what they push is the tester's own,
+// and the HLE leaves nothing below the guest's esp.
 void uc_on_dead_write(uc_engine*, uc_mem_type, uint64_t address, int size, int64_t, void*) {
 	const Test& t = *g_hook.writers;
 	const Test::Copy* c = g_hook.copy;
 	for (int k = 0; k < size; ++k) {
 		const uint32_t a = static_cast<uint32_t>(address) + static_cast<uint32_t>(k);
 		if (a - t.dead_lo >= t.dead_hi - t.dead_lo) continue;
-		bool keep = c || a >= g_hook.stub_esp;
+		bool keep = c || !g_hook.stub_esp;
 		if (c && !c->all) {
 			const auto offset = static_cast<int32_t>(a - g_hook.copy_esp);
-			keep = offset >= c->end || std::any_of(c->keeps.begin(), c->keeps.end(), [&](const auto& r) {
-				return static_cast<uint32_t>(offset - r.first) < r.second;
-			});
+			keep = (g_hook.copy_outermost && offset >= c->end) ||
+			       std::any_of(c->keeps.begin(), c->keeps.end(),
+			                   [&](const auto& r) { return static_cast<uint32_t>(offset - r.first) < r.second; });
 		}
 		g_hook.kept[a - t.dead_lo] = keep;
 	}
@@ -778,7 +785,8 @@ void uc_on_block(uc_engine* uc, uint64_t address, uint32_t, void*) {
 			if (c->entry == address && (frames.empty() || frames.back() != std::pair{esp, k}))
 				frames.push_back({esp, k});
 			const auto f = std::find_if(frames.rbegin(), frames.rend(), [&](const auto& x) { return x.second == k; });
-			if (f != frames.rend()) g_hook.copy = c, g_hook.copy_esp = f->first;
+			if (f != frames.rend())
+				g_hook.copy = c, g_hook.copy_esp = f->first, g_hook.copy_outermost = f == std::prev(frames.rend());
 		}
 	}
 	// The function returns when its return address is popped: the block
@@ -891,7 +899,7 @@ Final run_unicorn(const Test& t, const State& s) {
 	// keep all they write, which compares the whole frame, has none.
 	if (t.dead_writers && std::any_of(t.copies.begin(), t.copies.end(), [](const Test::Copy& c) { return !c.all; })) {
 		g_hook.writers = &t;
-		g_hook.kept.assign(t.dead_hi - t.dead_lo, 1);
+		g_hook.kept.assign(t.dead_hi - t.dead_lo, unwritten);
 		uc_hook_add(g_uc, &dead_hook, UC_HOOK_MEM_WRITE, reinterpret_cast<void*>(uc_on_dead_write), nullptr,
 		            t.dead_lo, t.dead_hi - 1);
 	}
@@ -900,6 +908,12 @@ Final run_unicorn(const Test& t, const State& s) {
 	g_in_unicorn = 0;
 	if (write_hook) uc_hook_del(g_uc, write_hook);
 	if (dead_hook) uc_hook_del(g_uc, dead_hook);
+	// The dead bytes that nothing wrote hold what earlier code left there:
+	// they are compared below the lowest byte written, where code that
+	// calls higher than the original writes nothing, and not above it.
+	const auto lowest = std::find_if(g_hook.kept.begin(), g_hook.kept.end(), [](uint8_t k) { return k != unwritten; });
+	for (auto it = lowest; it != g_hook.kept.end(); ++it)
+		if (*it == unwritten) *it = 0;
 	for (uint32_t k = 0; k < g_hook.kept.size(); ++k) {
 		if (g_hook.kept[k]) continue;
 		const uint32_t a = t.dead_lo + k;
@@ -1557,14 +1571,14 @@ void run_test(const Test& t, int max_print) {
 		}
 		Final l = run_lifted(t, s, fn);
 		// A stub of a function that ends the process (exit) reads kExit as
-		// its first instruction: both runs stop there with esp and memory
-		// of the call, which are compared as a return's. Nothing sees the
-		// other registers that the process ends with.
+		// its first instruction: both runs stop there with the memory of
+		// the call, which is compared as a return's. Nothing sees the
+		// registers that the process ends with, nor the depth it was called
+		// at.
 		auto exits = [&] {
 			if (l.status == "fault" && u.status == "fault" && l.fault == kExit && u.fault == kExit) {
 				l.status = u.status = "ok";
-				for (int r = 0; r < 8; ++r)
-					if (r != 4) l.regs[r] = u.regs[r];
+				std::copy(std::begin(u.regs), std::end(u.regs), std::begin(l.regs));
 			}
 		};
 		exits();

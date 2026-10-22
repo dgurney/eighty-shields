@@ -387,7 +387,7 @@ from .assumptions import Checker
 from .gen_forms import game_programs, game_release
 from .gen_funcs import copy_snippet, function_info, globals_init, label, targets
 from .harness import (ABS, ABS_SIZE, DATA, DATA_SIZE, EAX, ECX, EDX, ESP0, M32, OPT_FP_FILL, OPT_FUNC, OPT_NAN_ANY,
-                      OPT_NO_DEMAND, OPT_X87, STACK, Snippet, StateGen, Test)
+                      OPT_NO_DEMAND, OPT_X87, STACK, STACK_SIZE, Snippet, StateGen, Test)
 from .values import dbits, rand_double, x87_state
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
@@ -717,10 +717,6 @@ PTD_SIZE, HOLDRAND = 0x74, 0x14
 THREAD_EDGES = 1 + len(INT32_EDGES)
 THREAD_STATES = 3 * THREAD_EDGES
 
-
-# The callee-saved registers, which game code may save in its frame
-# (Guest.saves).
-SAVED = frame.Exposure.NAMES
 # The functions that end the process besides those overrides.toml calls
 # noreturn, whose tests' stubs return: nothing reads a frame after them.
 ENDS = ("_amsg_exit", "fast_error_exit")
@@ -737,10 +733,13 @@ class Guest:
     callbacks: tuple[str, ...] = ()  # the CALLBACKS whose labels (C_<name>) the body uses
     # Whether each call is recorded.
     recorded: bool = True
-    # Whether it stands for game code, whose frame later code may read: the
-    # call log also has the esp it is called with, which its frame is below,
-    # and the callee-saved registers it saves there, `saves`.
+    # Whether it stands for a game function, whose frames or its callees'
+    # later code may read (kept.json): where it does, the call log also has
+    # the esp it is called with (`depth`), which those frames are below, and
+    # the callee-saved registers it saves there (`saves`), which prepare()
+    # works out (frame.Exposure).
     game: bool = False
+    depth: bool = False
     saves: tuple[str, ...] = ()
 
 
@@ -998,31 +997,30 @@ TEST_IMPORT_STUBS = {
 # comparator (qsort's) that orders elements by their first byte, unsigned,
 # so that sorted, reversed and equal elements behave as with a real one.
 CALLBACKS = {
-    "cdecl0": Guest(0, RESULT + ("ret",), game=True, saves=SAVED),
-    "cdecl1": Guest(1, RESULT + ("ret",), game=True, saves=SAVED),
-    "cdecl2": Guest(2, RESULT + ("ret",), game=True, saves=SAVED),
-    "stdcall0": Guest(0, RESULT + ("ret",), game=True, saves=SAVED),
-    "stdcall1": Guest(1, RESULT + ("ret 4",), game=True, saves=SAVED),
-    "stdcall3": Guest(3, RESULT + ("ret 12",), game=True, saves=SAVED),
-    "stdcall4": Guest(4, RESULT + ("ret 16",), game=True, saves=SAVED),
-    "thiscall0": Guest(0, RESULT + ("ret",), game=True, saves=SAVED, this=True),
-    "thiscall1": Guest(1, RESULT + ("ret 4",), game=True, saves=SAVED, this=True),
-    "thiscall2": Guest(2, RESULT + ("ret 8",), game=True, saves=SAVED, this=True),
-    "thiscall3": Guest(3, RESULT + ("ret 12",), game=True, saves=SAVED, this=True),
-    "thiscall4": Guest(4, RESULT + ("ret 16",), game=True, saves=SAVED, this=True),
+    "cdecl0": Guest(0, RESULT + ("ret",)),
+    "cdecl1": Guest(1, RESULT + ("ret",)),
+    "cdecl2": Guest(2, RESULT + ("ret",)),
+    "stdcall0": Guest(0, RESULT + ("ret",)),
+    "stdcall1": Guest(1, RESULT + ("ret 4",)),
+    "stdcall3": Guest(3, RESULT + ("ret 12",)),
+    "stdcall4": Guest(4, RESULT + ("ret 16",)),
+    "thiscall0": Guest(0, RESULT + ("ret",), this=True),
+    "thiscall1": Guest(1, RESULT + ("ret 4",), this=True),
+    "thiscall2": Guest(2, RESULT + ("ret 8",), this=True),
+    "thiscall3": Guest(3, RESULT + ("ret 12",), this=True),
+    "thiscall4": Guest(4, RESULT + ("ret 16",), this=True),
     # A DataIO's record methods as a record of its size would have them: the
     # size plus 8, its record's bytes, from size() and write(bytes) or
     # read(bytes); 0 for a size of -8, a failure (players.py).
-    "record0": Guest(0, ("mov eax, dword ptr [ecx+12]", "add eax, 8", "ret"), game=True, saves=SAVED, this=True),
-    "record1": Guest(1, ("mov eax, dword ptr [ecx+12]", "add eax, 8", "ret 4"), game=True, saves=SAVED,
-                     this=True),
+    "record0": Guest(0, ("mov eax, dword ptr [ecx+12]", "add eax, 8", "ret"), this=True),
+    "record1": Guest(1, ("mov eax, dword ptr [ecx+12]", "add eax, 8", "ret 4"), this=True),
     # A DataIO's write(bytes) and read(bytes), which return the next result:
     # a stub each, so that a call of one for the other shows in the call log.
-    "dataio_write": Guest(1, RESULT + ("ret 4",), game=True, saves=SAVED, this=True),
-    "dataio_read": Guest(1, RESULT + ("ret 4",), game=True, saves=SAVED, this=True),
+    "dataio_write": Guest(1, RESULT + ("ret 4",), this=True),
+    "dataio_read": Guest(1, RESULT + ("ret 4",), this=True),
     # A getter of an object's field, which answers with the object itself
     # (a civilization's texts, biq.py).
-    "getter": Guest(0, ("mov eax, ecx", "ret"), game=True, saves=SAVED, this=True),
+    "getter": Guest(0, ("mov eax, ecx", "ret"), this=True),
     # A world's tiles' get_overlays(player), as the tile's own (map.h): the
     # overlays for player 0 or one who sees the tile now, else the low byte
     # of them that the player last saw. (GOG's tile's own tail-jumps to the
@@ -1035,23 +1033,22 @@ CALLBACKS = {
                                "6:", "movzx eax, dl", "movzx eax, byte ptr [ecx+eax+0xae]", "ret 4"),
                            this=True, recorded=False),
     "compare": Guest(2, ("mov eax, dword ptr [esp+4]", "mov edx, dword ptr [esp+8]", "movzx eax, byte ptr [eax]",
-                         "movzx edx, byte ptr [edx]", "sub eax, edx", "ret"), game=True, saves=SAVED),
+                         "movzx edx, byte ptr [edx]", "sub eax, edx", "ret")),
     # The record methods of a city's parts and citizens (cities.py): a write
     # that writes nothing and returns up to 0x3c bytes, 0 now and then; a
     # read that steps over the record at its argument, returning its size
     # with the header (0 for a size of -8), and copies its bytes to the
     # part's block, as many as both have (DataIO's size and block_begin);
     # and a citizen's, which takes the citizen's index from the record.
-    "record_write": Guest(1, RESULT + ("and eax, 0x3c", "ret 4"), game=True, saves=SAVED, this=True),
+    "record_write": Guest(1, RESULT + ("and eax, 0x3c", "ret 4"), this=True),
     "record_read": Guest(1, ("push esi", "push edi", "mov esi, dword ptr [esp+12]", "mov eax, dword ptr [esi+4]",
                              "test eax, eax", "js 5f", "mov edx, dword ptr [ecx+12]", "cmp edx, eax", "jbe 6f",
                              "mov edx, eax", "6:", "mov edi, dword ptr [ecx+0x14]", "add esi, 8", "mov ecx, edx",
-                             "rep movsb", "5:", "add eax, 8", "pop edi", "pop esi", "ret 4"),
-                         game=True, saves=SAVED, this=True),
+                             "rep movsb", "5:", "add eax, 8", "pop edi", "pop esi", "ret 4"), this=True),
     "citizen_read": Guest(1, ("mov eax, dword ptr [esp+4]",
                               f"mov edx, dword ptr [eax+{8 + objects.CITY_CITIZEN_INDEX:#x}]",
                               f"mov dword ptr [ecx+{0x20 + objects.CITY_CITIZEN_INDEX:#x}], edx",
-                              "mov eax, dword ptr [eax+4]", "add eax, 8", "ret 4"), game=True, saves=SAVED, this=True),
+                              "mov eax, dword ptr [eax+4]", "add eax, 8", "ret 4"), this=True),
 }
 
 
@@ -1089,6 +1086,13 @@ def pointed_copy(at: int) -> tuple[str, ...]:
 # first eight.
 OWNER = ("test al, 1", "jz 5f", "or eax, -1", "jmp 7f", "5:", "shr eax, 1", "test eax, 0x100", "jz 6f", "and eax, 3",
          "jmp 7f", "6:", "and eax, 7", "7:")
+
+
+# The bytes below the array iterators' stubs that they clear before each
+# call, and the code that clears them (it keeps every register but eax, ecx,
+# edi and the flags).
+STUB_FRAME = 0x100
+CLEAR_BELOW = (f"lea edi, [esp-{STUB_FRAME:#x}]", f"mov ecx, {STUB_FRAME:#x}", "xor eax, eax", "rep stosb")
 
 
 # Game functions that need the rest of the process, by name: the C
@@ -1163,10 +1167,14 @@ GAME_STUBS = {
     # each from the last. The code passes the functions by their game entries,
     # whose copies POINTED_TABLE gives; an element whose constructor the test
     # did not copy (a recompiled one) is zeroed, and the destructor not called.
+    # Each call is made with STUB_FRAME bytes below the stub cleared, as an
+    # element's constructor reads an uninitialised local (a std::vector's
+    # allocator byte, which only don't-care reads read): so that it reads the
+    # same whatever depth the stub is called at.
     "eh_vector_constructor_iterator": Guest(5, ("push ebx", "push esi", "push edi", "push ebp")
                                             + pointed_copy(0x20) + (
         "mov ebp, eax", "mov esi, dword ptr [esp+0x14]", "mov ebx, dword ptr [esp+0x1c]", "test ebx, ebx", "jle 9f",
-        "6:", "test ebp, ebp", "jz 7f", "mov ecx, esi", "call ebp", "jmp 8f",
+        "6:", "test ebp, ebp", "jz 7f") + CLEAR_BELOW + ("mov ecx, esi", "call ebp", "jmp 8f",
         "7:", "mov edi, esi", "mov ecx, dword ptr [esp+0x18]", "xor eax, eax", "rep stosb",
         "8:", "add esi, dword ptr [esp+0x18]", "dec ebx", "jnz 6b",
         "9:", "pop ebp", "pop edi", "pop esi", "pop ebx", "ret 20"), game=True),
@@ -1174,7 +1182,8 @@ GAME_STUBS = {
                                            + pointed_copy(0x20) + (
         "mov ebp, eax", "test ebp, ebp", "jz 9f", "mov ebx, dword ptr [esp+0x1c]", "mov eax, dword ptr [esp+0x18]",
         "imul eax, ebx", "mov esi, dword ptr [esp+0x14]", "add esi, eax",
-        "6:", "dec ebx", "js 9f", "sub esi, dword ptr [esp+0x18]", "mov ecx, esi", "call ebp", "jmp 6b",
+        "6:", "dec ebx", "js 9f", "sub esi, dword ptr [esp+0x18]") + CLEAR_BELOW + ("mov ecx, esi", "call ebp",
+        "jmp 6b",
         "9:", "pop ebp", "pop edi", "pop esi", "pop ebx", "ret 16"), game=True),
     # The scenario's section readers (civ3/game/biq/sections.cpp): the
     # popup's parameters of a count they do not expect (whose error box is
@@ -1233,18 +1242,35 @@ def check_keeps(path: str, ov, read: dict | None):
                          f"(tools/recomp/data/kept.json): frame {missing}, registers {registers.names(lacking)}")
 
 
+# What the call log has for an argument that points into a stack (the
+# tests' or the heap test's), whose place depends on the depths of the calls
+# that lead to the stub; what stubs write through it is compared as memory.
+STACK_ARGUMENT = 0x57AC0000
+
+
+def stack_masked(load: str) -> list[str]:
+    """`load` into eax, with a stack address replaced by STACK_ARGUMENT."""
+    out = [load]
+    for lo, hi in ((STACK, STACK + STACK_SIZE), (heap.STACKS, heap.STACK_TOP)):
+        out += [f"cmp eax, {lo:#x}", "jb 47f", f"cmp eax, {hi:#x}", "jae 47f", f"mov eax, {STACK_ARGUMENT:#x}", "47:"]
+    return out
+
+
 def record(tag: int, g: Guest) -> list[str]:
     """Code that appends a call of `g` to the call log: `tag`, then ecx if
-    it is thiscall, then its stack arguments, and for game code its esp and
-    callee-saved registers. It keeps every register but the flags."""
-    values = [f"mov eax, {tag:#x}"] + (["mov eax, ecx"] if g.this else [])
+    it is thiscall, then its stack arguments (STACK_ARGUMENT for a stack
+    address), and where later code reads frames below it its esp and the
+    callee-saved registers it saves there (Guest.depth and saves). It keeps
+    every register but the flags."""
+    values = [[f"mov eax, {tag:#x}"]] + ([stack_masked("mov eax, ecx")] if g.this else [])
     # After the two pushes, the first argument is at esp + 12.
-    values += [f"mov eax, dword ptr [esp+{12 + 4 * k}]" for k in range(g.nargs)]
-    if g.game:
-        values += ["lea eax, [esp+8]"] + [f"mov eax, {r}" for r in g.saves]
+    values += [stack_masked(f"mov eax, dword ptr [esp+{12 + 4 * k}]") for k in range(g.nargs)]
+    if g.depth:
+        values += [["lea eax, [esp+8]"]]
+    values += [[f"mov eax, {r}"] for r in g.saves]
     out = ["push eax", "push edx", f"inc dword ptr [{LOG_COUNT:#x}]"]
     for v in values:
-        out += [v, f"mov edx, dword ptr [{LOG_HASH:#x}]", "xor edx, eax", f"imul edx, edx, {FNV_PRIME:#x}",
+        out += v + [f"mov edx, dword ptr [{LOG_HASH:#x}]", "xor edx, eax", f"imul edx, edx, {FNV_PRIME:#x}",
                 f"mov dword ptr [{LOG_HASH:#x}], edx", f"mov edx, dword ptr [{LOG_PTR:#x}]",
                 f"cmp edx, dword ptr [{LOG_END:#x}]", "jae 1f", "mov dword ptr [edx], eax",
                 f"add dword ptr [{LOG_PTR:#x}], 4", "1:"]
@@ -3020,9 +3046,9 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             keeps[va] = (4 + overrides_toml.popped(fn, noreturn), read_of.get(va, ()))
         except RecompileError:
             pass
-    # The callee-saved registers that the functions the game stubs stand for
-    # save where later code reads them (frame.Exposure): in what the stack
-    # audit found read of their frames and their callees'.
+    # Whether later code reads the frames of the functions that the game
+    # stubs stand for, or of their callees, and the callee-saved registers
+    # they save there (frame.Exposure): in what the stack audit found read.
     read = {va: ranges for va, (_, ranges) in keeps.items() if va not in by_entry or by_entry[va].recompiled}
     read |= {va: kept[ov.name]["frame"] for va, ov in game.items() if not ov.recompiled and ov.name in kept}
     exposure = frame.Exposure(prog, {va: {o + k for o, n in ranges for k in range(n)} for va, ranges in read.items()},
@@ -3096,7 +3122,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                 name = label(EXE, f, "O")
                 tag, g = own[f] if f in own else (stubs[f], GAME_STUBS[stubs[f]])
                 if g.game:
-                    g = dataclasses.replace(g, saves=exposure.names(exposure.of(f)))
+                    g = dataclasses.replace(g, depth=exposure.reaches(f), saves=exposure.names(exposure.of(f)))
                 copies[f] = guest_snippet(name, g, tag=tag)
                 # Hand-written code calls the stub where the game has the
                 # recompiled function, or the hand-written one, whose own

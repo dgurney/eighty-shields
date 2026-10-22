@@ -1110,10 +1110,39 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
                       1))),
 ]
 
+# Changes that the overrides suite must pass, as they change only what
+# nothing reads (docs/ARCHITECTURE.md, "What a hand-written function
+# keeps"), with a bug planted next to them where it does read it.
+HARMLESS_OVERRIDES = [
+    # Just below the locals that neighbor_offset writes, where the original
+    # calls it 0x18 bytes lower.
+    ("player_find_enemy_near", "calls city_owner_at higher, with another ebp", planted_source(
+        os.path.join("game", "enemy_scan.cpp"), (
+            "civ3::call_at(c, depth, civ3_city_owner_at, {nx, ny})",
+            "[&] { const civ3::Holding ebp(c, &rc::Cpu::ebp, 0x5a5a5a5a);"
+            " return civ3::call_at(c, 0x14, civ3_city_owner_at, {nx, ny}); }()", 1))),
+]
+PLANTED_OVERRIDES += [
+    # Later code reads the frames of a function the occupier calls (the save
+    # class's, kept.json).
+    ("player_find_enemy_near", "calls the occupier higher", planted_source(
+        os.path.join("game", "enemy_scan.cpp"), (
+            "civ3::call_at(c, depth, by_sight ? civ3_combat_occupier_at : civ3_occupier_at, {nx, ny, id, 1})",
+            "civ3::call_at(c, 0x14, by_sight ? civ3_combat_occupier_at : civ3_occupier_at, {nx, ny, id, 1})",
+            1))),
+    # What the original's run never wrote below the stack is what earlier
+    # code left there.
+    ("player_find_enemy_near", "calls city_owner_at lower", planted_source(
+        os.path.join("game", "enemy_scan.cpp"), (
+            "civ3::call_at(c, depth, civ3_city_owner_at, {nx, ny})",
+            "civ3::call_at(c, depth + 0x20, civ3_city_owner_at, {nx, ny})", 1))),
+]
+
 
 def check_override_bugs(b: Build, game: str) -> int:
     """The overrides suite (gen_overrides) passes the recompiled originals and
-    fails each hand-written function with a planted bug. A function with
+    fails each hand-written function with a planted bug, and passes those
+    with a harmless change. A function with
     several bugs is built once for each, in rounds, and one apart from the
     planted functions it calls or that call it; the functions they call are
     civ3/'s."""
@@ -1131,12 +1160,14 @@ def check_override_bugs(b: Build, game: str) -> int:
     from .gen_overrides import TEST_TOML, TOML
     from .. import overrides as overrides_toml
     has = {ov.name for path in (TOML, TEST_TOML) for ov in overrides_toml.load(path, b.release).values()}
-    planted_bugs = [p for p in PLANTED_OVERRIDES if p[0] in has]
-    for name, bug, _ in PLANTED_OVERRIDES:
+    # (name, what, code, whether it fails)
+    planted_bugs = [(*p, True) for p in PLANTED_OVERRIDES if p[0] in has] + \
+        [(*p, False) for p in HARMLESS_OVERRIDES if p[0] in has]
+    for name, bug, _ in PLANTED_OVERRIDES + HARMLESS_OVERRIDES:
         if name not in has:
             report(True, f"overrides suite, {name} {bug}", f"skipped: the {b.release} release has no {name}")
     all_tests, hand_written, named, header = generate(game, random.Random(1),
-                                                      names=sorted({n for n, _, _ in planted_bugs}),
+                                                      names=sorted({n for n, *_ in planted_bugs}),
                                                       data_dir=b.dir)
 
     heap_names = {ov.name for ov in overrides_toml.load(TOML, b.release).values() if ov.test == "heap"}
@@ -1149,9 +1180,9 @@ def check_override_bugs(b: Build, game: str) -> int:
             else "pcx" if name in PCX_NAMES else "text" if name in TEXT_NAMES \
             else f"override {name}"
 
-    rounds: list[list[tuple[str, str, str]]] = []
+    rounds: list[list[tuple[str, str, str, bool]]] = []
 
-    def apart(a: tuple[str, str, str], b: tuple[str, str, str]) -> bool:
+    def apart(a: tuple[str, str, str, bool], b: tuple[str, str, str, bool]) -> bool:
         # Neither calls the other, whose bug would show in its test too, nor
         # defines it (a planted copy of a whole file, CIV3_*(name) or
         # CIV3_*(name, nargs)); nor are both whole files, whose own names may
@@ -1176,8 +1207,8 @@ def check_override_bugs(b: Build, game: str) -> int:
     for planted in rounds:
         src = os.path.join(b.dir, "planted_overrides.cpp")
         b.write_if_changed(src, '#include "civ3/override.h"\n\n#include <cstring>\n\n' + fallbacks + "\n" +
-                           "\n\n".join(code for _, _, code in planted) + "\n")
-        groups = {group(name) for name, _, _ in planted}
+                           "\n\n".join(code for _, _, code, _ in planted) + "\n")
+        groups = {group(name) for name, *_ in planted}
         tests = [t for t in all_tests if t.group in groups]
         for k, t in enumerate(tests):
             t.tid = k
@@ -1187,12 +1218,12 @@ def check_override_bugs(b: Build, game: str) -> int:
         code_bin = b.assemble(snippets)
         funcs = b.lift(code_bin, snippets, resolve(hand_written, snippets), resolve(named, snippets))
         res = parse(b.run(b.compile(code_bin, funcs, planted=[src], names_header=header), tests, 4, 1))[3]
-        for name, bug, _ in planted:
+        for name, bug, _, fails in planted:
             # The failing states of the hand-written and the recompiled
             # function's tests, of every precision control.
             got = [sum(res[t.tid][1] for t in tests if t.group == group(name) and
                        t.desc.startswith("recompiled") == ref) for ref in (False, True)]
-            bad += report(got[0] > 0 and got[1] == 0, f"overrides suite, {name} {bug}",
+            bad += report((got[0] > 0) == fails and got[1] == 0, f"overrides suite, {name} {bug}",
                           f"failing states: hand-written {got[0]}, recompiled {got[1]} (Unicorn's results of "
                           f"{b.cached_states} of the round's {b.run_states} states from earlier runs)")
     return bad

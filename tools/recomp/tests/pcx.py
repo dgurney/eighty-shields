@@ -237,7 +237,7 @@ def guests():
     """The guest methods of the world's objects, by name: (Guest, the vtable
     slot it fills, the vtable). Each call is recorded, but not eax and edx,
     which are scratch at a call."""
-    from .gen_overrides import SAVED, Guest
+    from .gen_overrides import Guest
 
     def pixel(shift: int) -> tuple[str, ...]:
         return ("mov eax, dword ptr [esp+4]", f"cmp eax, dword ptr [ecx+{J_WIDTH}]", "jae 1f",
@@ -267,8 +267,8 @@ def guests():
         # The delegate's slot 3 (width, height, 1, bits) sizes the jgl
         # surface that the engine's surface holds, as if it made it.
         "delegate_create": (Guest(4, sizing(f"{JGL_SURF:#x}", 16), this=True), 0x0c, VT_DELEGATE),
-        "jgl_pixel8": (Guest(2, pixel(0), this=True, game=True, saves=SAVED), 0x14, VT_JGL),
-        "jgl_pixel16": (Guest(2, pixel(1), this=True, game=True, saves=SAVED), 0x1c, VT_JGL),
+        "jgl_pixel8": (Guest(2, pixel(0), this=True), 0x14, VT_JGL),
+        "jgl_pixel16": (Guest(2, pixel(1), this=True), 0x1c, VT_JGL),
         "jgl_bits8": (Guest(0, (f"mov eax, dword ptr [ecx+{J_LOCK}]", "ret"), this=True), 0x18, VT_JGL),
         "jgl_bits16": (Guest(0, (f"mov eax, dword ptr [ecx+{J_LOCK}]", "ret"), this=True), 0x20, VT_JGL),
         "jgl_unlock": (Guest(1, unlock, this=True), 0x24, VT_JGL),
@@ -637,12 +637,15 @@ def edge_cases(rng: random.Random, release: str) -> list[tuple[str, Case]]:
     # address of its call, so only without one. So would a negative count:
     # the load hands jgl's palette its buffer of colours unfilled, which holds
     # what the calls before it left on the stack, surface_create's return
-    # addresses among it.
+    # addresses among it; and entries below -255, which the decoder writes
+    # at their index modulo 256 and the load reads at the index itself, in
+    # the stack below, which holds what earlier code left there.
     for first, count in ((0, 256), (0, 0), (5, 3), (250, 10), (0x80, 128), (-3, 5), (-300, 4), (7, -2), (255, 1),
                          (-40, 30)):
         for op in (OP_DECODE, OP_DECODE16):
             for palette in (PALETTE_AT, PALETTE_EMPTY, 0):
-                if palette and (first + count > 256 and release == "gog" or first == -40 or count < 0):
+                if palette and (first + count > 256 and release == "gog" or first == -40 or first < -255 or
+                                count < 0):
                     continue
                 add(f"palette {palette:#x} first {first} count {count} op {op}", data,
                     Script().decode(len(data), palette, first, count, op=op))

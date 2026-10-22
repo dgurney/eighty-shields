@@ -364,10 +364,13 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   the entry's `keeps` lists, `keeps = { frame = [[offset, length], ...],
   registers = ["ecx[16:31]", ...] }`, the frame's bytes by offset from its
   entry esp (`docs/ARCHITECTURE.md`, "What a hand-written function keeps"),
-  and what it writes above the arguments its `ret` pops, its callers'
-  memory, which they read: a cdecl function's arguments, which it may use
-  as variables, and what it writes through pointers (where its frame ends
-  is in the `O` line). A copy of a recompiled function, which runs as its
+  and, for the copy that the test's own code calls, what it writes above
+  the arguments its `ret` pops, its callers' memory, which they read: a
+  cdecl function's arguments, which it may use as variables, and what it
+  writes through pointers (where its frame ends is in the `O` line). What
+  the copies and stubs below it write into the frames of their callers is
+  read, if at all, by code of the test, whose results show it. A copy of
+  a recompiled function, which runs as its
   copy on the lifted side too, keeps what the stack audit's runs read of
   its frames (`kept.json`'s `"<release> recompiled"`, `docs/re/stack.md`),
   nothing for one whose frames they never read, as a hand-written
@@ -376,12 +379,14 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   but for the frames of the stubs and callbacks below the esp a copy calls
   them with (what they push is the tester's: the HLE's imports
   they stand for leave nothing below the guest's esp, and what game code
-  that stubs and callbacks stand for saves the call log has, below); so
+  that the stubs stand for saves, where it matters, the call log has,
+  below); so
   would the copy of an entry with `frame = true`, which no entry has. So a
   hand-written function that drops a byte that later code reads, or calls
   its callees at other depths than the original, fails where later code
-  would read something else, and one that calls a stub or callback at
-  another depth fails by the esp in the call log. The registers: the parts
+  would read something else, and one that calls a stub whose frames later
+  code reads at another depth fails by the esp in the call log. The
+  registers: the parts
   of ecx and edx that an entry's `keeps` lists are compared (`G` lines with
   their bits), all of them with `frame = true`, here and in the dedicated
   tests' drivers (below). The suite refuses an entry without `frame = true`
@@ -390,10 +395,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   (`docs/re/stack.md`); a release whose frames differ has its own
   `keeps.steam` or `keeps.gog`, which takes the place of the shared one.
   The call log (below) holds each stub's callee and arguments, never a
-  return address, so a function's calls need not push the game's where no
-  kept byte holds them (`civ3::call`'s default). Where they do, the
-  hand-written function pushes the game's return addresses and the copies
-  of the originals their own, and a dword that differs is the same where
+  return address, and no kept byte holds one that a hand-written
+  function's call pushes, so those push none of the game's. Recompiled
+  code pushes the game's return addresses and the copies of the originals
+  their own, and a dword that differs is the same where
   the reference holds a copy's address and the lifted code the game address
   it stands for (the `O` lines), in the bytes of it that neither side has
   overwritten since (a text buffer's bytes written over a return
@@ -503,7 +508,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   the text labels' check, and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
-  stop there as those of a return, but for the registers other than esp,
+  stop there as those of a return, but for the registers, esp among them,
   which nothing sees once the process ends, as do those of ExitProcess and
   of TerminateProcess of the current process);
   hand-written code that calls one of those calls its stub. Those that are hand-written (the allocator's, which the heap
@@ -586,30 +591,36 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   whose vtable has them at those offsets; `compare` is a comparator for
   arrays) are guest functions that append each call to a call log in the
   data region: a tag for the function, ecx for thiscall ones and the stack
-  arguments, with the number of calls and a hash of all of them. Those
-  that stand for game code, whose frames later code reads, also note the
-  esp they are called with and the callee-saved registers that code saves
-  there: the callbacks and jgl's pixel methods all of ebx, esi, edi and
-  ebp, and the game functions' stubs those that the function they stand
-  for, or its callees, save while they still hold its caller's values,
-  into the bytes of its frame that `kept.json` lists, the stack audit's
-  reads of a hand-written or a recompiled function (`frame.Exposure`;
-  calls through pointers are not followed, nor calls of the functions that
-  end the process, after which nothing reads a frame). So a caller
-  that calls them at another depth or with other values there fails.
-  Two gaps are left, and are harmless where the runs go. The calls through
+  arguments, with the number of calls and a hash of all of them. The
+  game functions' stubs whose function, or a function it calls, has a
+  frame that later code reads, as `kept.json` lists the stack audit's
+  reads that matter (the save class's frames, `docs/re/stack.md`, which
+  a few of the occupier and escort functions and WinMain reach), also
+  note the esp they are called with, which those frames are below, and
+  the callee-saved registers that the function or its callees save there
+  while they still hold its caller's values (`frame.Exposure`, none
+  today; calls through pointers are not followed, nor calls of the
+  functions that end the process, after which nothing reads a frame). So
+  a caller that calls them at another depth fails. Elsewhere a hand-written
+  function may call higher than the original and hold any values in the
+  callee-saved registers: what the stubs and callbacks stand for would
+  save them in bytes that only don't-care reads read, whose values change
+  neither the game's course nor its saves (the poison run,
+  `docs/re/stack.md`, "What the reads change"), and the self-check has a
+  hand-written function that calls higher, with another value held, which
+  passes. It may not write lower than the original's run does: the dead
+  bytes below the lowest one that the original's run wrote are compared as
+  they were, as they hold what earlier code left there, which later code
+  may read where it matters (the save class's frames); those above it that
+  the run never wrote, gaps in the frames, are not. A stub's argument that
+  points into a stack, whose place depends on the depths of the calls
+  that lead to it, is logged as one (`STACK_ARGUMENT`); what the stub
+  writes through it shows where code of the test reads it. The calls through
   pointers that the stubbed functions reach are mostly virtual methods,
-  whose slots give no useful bound (slot 0x18 holds 124 methods),
-  and stubs that noted all four registers wherever one is reached fail
-  hand-written code that passes otherwise (16 overrides in Steam, 18 in
-  GOG). The world's methods in the flc and pcx tests, but for jgl's pixel
-  methods, note no registers, and noting all four fails GOG's pcx tests
-  on the palettes' slot 0. What the registers reach is dead stack:
-  the stack audit's poison run (`docs/re/stack.md`, "What the reads
-  change") gives every dead byte that the runs read another value, and the
-  game plays as before with only the saved game's date changed, which the
-  golden master's autosaves compare with and without the hand-written
-  functions. The new handler, the one pointer the heap's functions call,
+  whose slots give no useful bound (slot 0x18 holds 124 methods), and the
+  callbacks stand for such code; the stack audit's runs reached none
+  that reads a frame that matters. The new handler, the one pointer the
+  heap's functions call,
   is never set (`docs/re/crt.md`, "The heap"). The
   stubs that end the process note their calls too, before they stop the
   run. The log is

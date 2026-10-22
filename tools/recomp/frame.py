@@ -354,9 +354,8 @@ class Exposure:
     in its callees', where it calls them with the value still there. Calls
     through pointers are not followed: their code is not known (the
     allocator's new handler, which runs only when memory runs out, a
-    virtual method), and the tester's callbacks note all of them where the
-    tests reach one (tests/README.md has why the rest are harmless). Nor
-    are calls of `ends`, which end the process, after which nothing reads a
+    virtual method; tests/README.md has why that is harmless). Nor are
+    calls of `ends`, which end the process, after which nothing reads a
     frame. A save at a depth the walk cannot follow counts wherever it may
     be."""
 
@@ -426,6 +425,21 @@ class Exposure:
     def names(registers: int) -> tuple[str, ...]:
         """The registers of a mask of _SAVED's bits, in its order."""
         return tuple(name for name, bit in zip(Exposure.NAMES, _SAVED.values()) if registers & bit)
+
+    def reaches(self, va: int) -> bool:
+        """Whether later code reads a frame of `va` or of a function it
+        calls (as `of` follows them): one whose bytes `kept` lists, or one
+        it lacks. Where it does, where `va` is called matters."""
+        seen, work = set(), [va]
+        while work:
+            f = work.pop()
+            if f in seen or f not in self.prog.functions:
+                continue
+            seen.add(f)
+            if self.kept.get(f) != set():
+                return True
+            work += [t for t, _ in self._scan(f)[1]]
+        return False
 
     def of(self, va: int) -> int:
         """The registers of `va`, computed with those of everything it calls,
