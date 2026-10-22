@@ -237,6 +237,15 @@ unit_escorters_vtable = { steam = 0x0068cb80, gog = 0x0066fac4, size = 0x14 }
 str_idls = { steam = 0x0074be40, gog = 0x0072edf8, size = 5 }
 str_unit = { steam = 0x0074be48, gog = 0x0072ee00, size = 5 }
 unit_list = { steam = 0x00a75680, gog = 0x00a52e80, size = 0x18 }
+# The state that only the golden master's value hash reads
+# (civ3/state/value_hash.cpp): the units on each tile
+# (civ3/include/civ3/game/unit.h), the trade network
+# (civ3/include/civ3/game/trade_net.h) and the replay log
+# (civ3/include/civ3/game/replay.h). The trade network has no size, as the
+# tester has no room for its 0x100038 bytes.
+tile_units = { steam = 0x00a755d0, gog = 0x00a52dd4, size = 0x1c }
+trade_net = { steam = 0x00b950a8, gog = 0x00b72888 }
+replay = { steam = 0x00caada8, gog = 0x00c88588, size = 0x2c }
 # The cities' (civ3/game/city.cpp, docs/re/cities.md): the vtables of the
 # city and of its base, each with its list item's at 0x1c, of a city's
 # citizens' list, of the city's parts and of a citizen and its list item;

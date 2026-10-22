@@ -1352,13 +1352,17 @@ functions and sites of both releases.
   (`golden.sh`'s `VALUE_COVERAGE_DIR` runs the sessions so). What the views
   don't declare is not in it:
   of the exe's data (Steam 0x0069d000 to 0x00cf315c, GOG 0x00680000 to
-  0x00cd0b04) it walks the game object's first 0x4f0 bytes (Steam
-  0x00a74e50, GOG 0x00a52658), the unit and city lists (0x00a75680 and
-  0x00a75668, GOG 0x00a52e80 and 0x00a52e68), the players (0x00a75698, GOG
-  0x00a52e98, 0x41c80 bytes) and the scenario up to its map's first 0x1f4
-  bytes (0x009e5d08, GOG 0x009c3508, 0x4058 bytes), and what they point to;
-  the rest, the AI's and the interface's state among it, stays under the
-  memory hash until it is declared. `CIV3R_DYNAMIC_BASE=<hex>` places the
+  0x00cd0b04) it walks the game object (Steam 0x00a74e50, GOG 0x00a52658,
+  0x518 bytes), the unit and city lists (0x00a75680 and 0x00a75668, GOG
+  0x00a52e80 and 0x00a52e68), the players (0x00a75698, GOG 0x00a52e98,
+  0x41c80 bytes), the scenario up to its map's first 0x1f4 bytes
+  (0x009e5d08, GOG 0x009c3508, 0x4058 bytes), the units on each tile
+  (0x00a755d0, GOG 0x00a52dd4), the trade network (0x00b950a8, GOG
+  0x00b72888) and the replay log (0x00caada8, GOG 0x00c88588), and what
+  they point to; the rest stays under the memory hash. Of what changes in
+  the golden master's sessions, the walk leaves out only the platform's,
+  the media's and the interface's state, freed memory and the scratch and
+  never-set bytes that `value_hash.cpp` lists with their reasons (#106). `CIV3R_DYNAMIC_BASE=<hex>` places the
   allocations without a fixed address higher (from 0x20000000 by
   default), which moves the heaps and stacks: every memory hash of the
   golden master changes with it, and no value hash or save (but for its

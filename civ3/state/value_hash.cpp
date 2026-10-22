@@ -3,7 +3,8 @@
 // field, so that it does not depend on where the heap put anything.
 //
 // The walk starts at the game's static objects (the game, the scenario and
-// its map, the players, the unit and city lists, the C runtime's rand) and
+// its map, the players, the unit and city lists, the units on each tile, the
+// trade network, the replay log, the C runtime's rand) and
 // goes through each view's fields in order (CIV3_FIELDS): integers and
 // floats hash as their bytes, strings up to their NUL, arrays as their
 // elements, and a structure in place as its fields. What a layout does not
@@ -14,6 +15,39 @@
 // by id, the vectors, the scenario's sections, the players' arrays) hash as
 // their elements, in order. Fields that hold memory the game never set
 // (docs/re/heap.md) are left out where the walks below say so.
+//
+// What changes between the golden master's hashes and is not walked (python
+// -m recomp value-coverage, #106) is the platform's, the media's and the
+// interface's, freed memory, and these, which are not the game's state:
+// - the dates' bytes but for the year, which the game copies from a stack
+//   temporary that nothing set (docs/re/saves.md, "Dates");
+// - the replay's cursors, the nodes that its write and read are at;
+// - a citizen's 0x23 to 0x127, which nothing sets: a new citizen holds the
+//   heap's bytes there and a read one the save's (docs/re/heap.md, "The
+//   saves");
+// - the trade network's second pair of arrays, which each search without
+//   flag 1 clears before it uses them (civ3/include/civ3/game/trade_net.h),
+//   and its per-tile array, the counts of a unit's visits to each tile as
+//   it moves, which catch a go-to that loops: the go-to (Steam 0x00464110)
+//   clears it first, and the unit's turn (0x00469965) does when it starts a
+//   move afresh, but until the first move it holds the heap's bytes, with
+//   nothing that tells when it was cleared;
+// - the scenario's bytes from 0x743 to 0x847, a buffer of the paths of the
+//   art and sounds the game opens;
+// - the object at the scenario's 0x3e40 (Steam 0x009e9b48), the combat
+//   odds' (Steam 0x004adf40): each computation writes the units and tiles
+//   in it before it reads them;
+// - the map's object at 0x234 (Steam 0x004ca200), its renderer, with the
+//   terrain's sprites and the city the city screen shows (at 0x40c8 of the
+//   map);
+// - the statics from Steam 0x009d4a58 to 0x009dc100 and 0x00b4eb00 to
+//   0x00b50000, the interface's forms with their timers, controls and
+//   surfaces, and 0x009d4a58, the advisor's mood that script.txt's text
+//   picks; 0x00ccd414 to 0x00ccdbf0, the engine's (its list of 0x00ccd5c4,
+//   palettes, temp_str); 0x00ce54c8 to 0x00ce6218, the interface's message
+//   pump; 0x00ceea30, the path that the file search (0x006521a0) builds;
+//   0x00cf1b14, the C runtime's count of streams; and after the replay log,
+//   from 0x00caadf0, the replay screen's.
 //
 // With a dump file, each value is written there with its path, so that two
 // runs' dumps can be diffed. In a stack audit build with the heap audit on,
@@ -26,7 +60,9 @@
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
+#include "civ3/game/replay.h"
 #include "civ3/game/scenario.h"
+#include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "hle/autotest.h"
 #include "rc/log.h"
@@ -63,6 +99,7 @@ void visit(Hasher& h, const biq::GameSetup& v);
 void visit(Hasher& h, const biq::Rules& v);
 void visit(Hasher& h, const biq::Terrain& v);
 void visit(Hasher& h, const DataIO& v);
+void visit(Hasher& h, const Game& v);
 void visit(Hasher& h, const UnitEscorters& v);
 void visit(Hasher& h, const Unit& v);
 void visit(Hasher& h, const IdSlot& v);
@@ -75,6 +112,11 @@ void visit(Hasher& h, const PlayerHash& v);
 void visit(Hasher& h, const Player& v);
 void visit(Hasher& h, const CityBuildings& v);
 void visit(Hasher& h, const City& v);
+void visit(Hasher& h, const TileUnits& v);
+void visit(Hasher& h, const TradeNet& v);
+void visit(Hasher& h, const ReplayTurn& v);
+void visit(Hasher& h, const ReplayEntry& v);
+void visit(Hasher& h, const Replay& v);
 
 template <class V> concept view = requires { typename V::Layout; };
 template <class V> concept walked = requires(Hasher& h, const V& v) { visit(h, v); };
@@ -134,6 +176,37 @@ public:
 	template <class P> void vector(const char* name, const Ptr<P>& first, const Ptr<P>& last) {
 		const uint32_t a = first.get(), b = last.get();
 		array(name, first, a && b >= a ? (b - a) / elem_size<P> : 0);
+	}
+
+	// A C string at a guest address that a uint32_t field holds, or what the
+	// field is when it is null.
+	void string(const char* name, const Field<uint32_t>& f) {
+		const Path path(*this, name);
+		cover(f.addr, 4);
+		const uint32_t a = f.get();
+		if (!a || !rc::vm_is_committed(a, 1)) {
+			pointer(a);
+			return;
+		}
+		uint32_t n = 0;
+		while (rc::vm_is_committed(a + n, 1) && mem_[a + n]) ++n;
+		const std::string_view s(reinterpret_cast<const char*>(mem_ + a), n);
+		mix(s.data(), s.size());
+		cover(a, n + 1);
+		mark_ = marked(a, n + 1);
+		leaf('s', s.size(), dump_ ? quoted(s).c_str() : "");
+	}
+	// An element of `n` bytes as they are, which the dump shows as their
+	// hash: for large tables, which a line per value would make too long to
+	// diff.
+	void bytes(int64_t index, uint32_t a, uint32_t n) {
+		const Path path(*this, index);
+		mix(mem_ + a, n);
+		cover(a, n);
+		mark_ = marked(a, n);
+		char text[24] = {};
+		if (dump_) std::snprintf(text, sizeof text, "%016" PRIx64, rc::fnv1a64(mem_ + a, n, rc::kFnvBasis));
+		leaf('b', n, text);
 	}
 
 	// A guest address that a uint32_t field holds.
@@ -296,8 +369,10 @@ private:
 	std::map<uint32_t, Object> objects_;
 
 public:
-	// What the players' arrays are sized by.
-	int32_t building_count = 0, unit_type_count = 0, resource_count = 0, spaceship_part_count = 0;
+	// What the players', the game's and the trade network's arrays are sized
+	// by.
+	int32_t building_count = 0, unit_type_count = 0, resource_count = 0, spaceship_part_count = 0, tech_count = 0;
+	uint32_t tile_count = 0;
 };
 
 // The scenario's sections.
@@ -374,6 +449,22 @@ void visit(Hasher& h, const Scenario& s) {
 // audit finds unset in the golden master's sessions. The DataIO's
 // last_error is the constructor's to leave, and set only by a failed read.
 void visit(Hasher& h, const DataIO& v) { h.fields(v, {"last_error"}); }
+
+// The game object's arrays, by the scenario's counts as the GAME record has
+// them.
+void visit(Hasher& h, const Game& g) {
+	h.fields(g, {"per_continent", "per_tech_1", "per_building_1", "per_building_2", "per_building_3",
+	             "per_building_4", "per_unit_type_1", "per_unit_type_2", "per_tech_2"});
+	h.array("per_continent", g.per_continent(), g.continent_count());
+	h.array("per_tech_1", g.per_tech_1(), h.tech_count);
+	h.array("per_building_1", g.per_building_1(), h.building_count);
+	h.array("per_building_2", g.per_building_2(), h.building_count);
+	h.array("per_building_3", g.per_building_3(), h.building_count);
+	h.array("per_building_4", g.per_building_4(), h.building_count);
+	h.array("per_unit_type_1", g.per_unit_type_1(), h.unit_type_count);
+	h.array("per_unit_type_2", g.per_unit_type_2(), h.unit_type_count);
+	h.array("per_tech_2", g.per_tech_2(), h.tech_count);
+}
 
 // The map and its tiles. A tile's `effect` is an animation's address.
 void visit(Hasher& h, const Tile& t) {
@@ -473,6 +564,55 @@ void visit(Hasher& h, const Player& p) {
 	h.array("cities_on_landmass", p.cities_on_landmass(), p.landmass_count());
 }
 
+void visit(Hasher& h, const TileUnits& l) {
+	h.fields(l, {"slots"});
+	h.array("slots", l.slots(), l.capacity());
+}
+
+// The searches' key, the kept arrays from the first search with flag 1
+// that clears them on (before, they are the heap's), and the cities'
+// connections, a row each in the dump.
+void visit(Hasher& h, const TradeNet& t) {
+	h.fields(t, {"key_unit", "per_tile", "kept_steps", "kept_frontier", "steps", "frontier", "count",
+	             "connections"});
+	h.pointer("key_unit", t.key_unit());
+	if (t.kept_count()) {
+		h.array("kept_steps", t.kept_steps(), h.tile_count);
+		h.array("kept_frontier", t.kept_frontier(), h.tile_count);
+	}
+	h.group("connections", [&] {
+		for (uint32_t i = 0; i < decltype(t.connections())::count; ++i)
+			h.bytes(i, t.connections()[i].addr, sizeof(TradeNetLayout::connections[0]));
+	});
+}
+
+// The replay's lists, by their items in order. The bytes that the
+// constructors copy from their frames or arguments are left out.
+template <class V> void std_list(Hasher& h, const char* name, uint32_t head, int32_t count) {
+	h.group(name, [&] {
+		if (!head || !rc::vm_is_committed(head, sizeof(ListNodeLayout))) return;
+		uint32_t a = ListNode(h.mem(), head).next();
+		for (int32_t i = 0; i < count && a != head && rc::vm_is_committed(a, sizeof(ListNodeLayout)); ++i) {
+			const uint32_t item = ListNode(h.mem(), a).value();
+			if (item && rc::vm_is_committed(item, sizeof(typename V::Layout))) h.at(i, V(h.mem(), item));
+			else h.at(i, Field<uint32_t>(h.mem(), a + offsetof(ListNodeLayout, value)));
+			a = ListNode(h.mem(), a).next();
+		}
+	});
+}
+void visit(Hasher& h, const ReplayEntry& e) {
+	h.fields(e, {"text"});
+	h.string("text", e.text());
+}
+void visit(Hasher& h, const ReplayTurn& t) {
+	h.fields(t, {"unset_24", "entries", "cursor"});
+	std_list<ReplayEntry>(h, "entries", t.entries(), t.entry_count());
+}
+void visit(Hasher& h, const Replay& r) {
+	h.fields(r, {"unset_1c", "turns", "cursor"});
+	std_list<ReplayTurn>(h, "turns", r.turns(), r.turn_count());
+}
+
 // The scenario's records, by section, as objects that pointers resolve to.
 template <class V> void sections(Hasher& h, const char* kind, const Ptr<V>& p, int32_t count) {
 	for (int32_t i = 0; i < count; ++i) h.object(kind, -1, i, p.get() + i * elem_size<V>, elem_size<V>);
@@ -536,6 +676,8 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 	h.unit_type_count = scenario.unit_type_count();
 	h.resource_count = scenario.resource_count();
 	h.spaceship_part_count = scenario.rules().spaceship_part_count();
+	h.tech_count = scenario.tech_count();
+	h.tile_count = map.tile_count();
 
 	// The objects, first: a pointer resolves to one that is hashed later.
 	for (uint32_t i = 0; i < map.tile_count() && map.tiles().get(); ++i)
@@ -583,6 +725,9 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 		for (int32_t id = 0; id <= cities.last(); ++id)
 			if (const uint32_t a = cities.object(id)) h.at(id, City(mem, a));
 	});
+	h("tile_units", TileUnits(mem, globals::tile_units));
+	h("trade_net", TradeNet(mem, globals::trade_net));
+	h("replay", Replay(mem, globals::replay));
 	// The C runtime's rand, in the main thread's data block (docs/re/rand.md).
 	const uint32_t tls = rc::current_thread()->teb + 0xE10 + 4 * rc::rd32(mem, globals::__tlsindex);
 	if (const uint32_t ptd = rc::rd32(mem, tls)) h("holdrand", Field<uint32_t>(mem, ptd + 0x14));

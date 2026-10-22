@@ -493,11 +493,13 @@ class Build:
         if hand:
             if self.release is None:
                 raise ValueError("hand-written functions are built for a release: Build(release=...)")
-            # civ3/test/ has the views' unit test, which ctest builds.
-            civ3_test = os.path.join(self.root, "civ3", "test")
+            # civ3/test/ has the views' unit test, which ctest builds, and
+            # civ3/state/ the golden master's value hash, which the HLE runs.
+            apart = [os.path.join(self.root, "civ3", d) for d in ("test", "state")]
             sources = sorted(os.path.join(d, f) for top in (
                 os.path.join(self.root, "civ3"), os.path.join(os.path.dirname(__file__), "overrides"))
-                for d, _, fs in os.walk(top) if os.path.commonpath([d, civ3_test]) != civ3_test for f in fs if f.endswith(".cpp"))
+                for d, _, fs in os.walk(top) if all(os.path.commonpath([d, a]) != a for a in apart)
+                for f in fs if f.endswith(".cpp"))
             self.write_if_changed(os.path.join(self.dir, "civ3_names.h"), names_header)
             # As the game builds them (CMakeLists.txt), but each function in
             # a section of its own (below).

@@ -266,4 +266,40 @@ static_assert(offsetof(UnitLayout, item_vtable) == IdList::item_base);
 inline IdList the_unit_list(const rc::Cpu& c) { return {c, globals::unit_list}; }
 inline Unit find_unit(const IdList& units, int32_t id) { return {units.mem, units.object(id)}; }
 
+// The units on each tile (C3X's TileUnits): a static list by id (Steam
+// 0x00a755d0, GOG 0x00a52dd4) laid out as an IdList, but whose slots hold
+// values. A tile's `unit` is the slot of its first unit, and each slot the
+// next one's, so a tile's units are a chain.
+struct TileUnitSlotLayout {
+	int32_t next;                      // 0x0, the tile's next unit's slot, or -1
+	int32_t unit;                      // 0x4, a unit's id
+};
+static_assert(offsetof(TileUnitSlotLayout, unit) == 0x4);
+static_assert(sizeof(TileUnitSlotLayout) == 0x8);
+
+struct TileUnitSlot : View<TileUnitSlot, TileUnitSlotLayout> {
+	using View::View;
+	CIV3_FIELDS(next, unit)
+};
+
+struct TileUnitsLayout {
+	uint32_t vtable;                   // 0x00
+	gaddr<TileUnitSlot> slots;         // 0x04, `capacity` of them, or null
+	int32_t free_head;                 // 0x08
+	int32_t free_count;                // 0x0c
+	int32_t last;                      // 0x10
+	int32_t capacity;                  // 0x14
+	int32_t no_unit;                   // 0x18, the id a lookup outside the slots gives: -1
+};
+static_assert(offsetof(TileUnitsLayout, slots) == 0x04);
+static_assert(offsetof(TileUnitsLayout, free_head) == 0x08);
+static_assert(offsetof(TileUnitsLayout, last) == 0x10);
+static_assert(offsetof(TileUnitsLayout, no_unit) == 0x18);
+static_assert(sizeof(TileUnitsLayout) == 0x1c);
+
+struct TileUnits : View<TileUnits, TileUnitsLayout> {
+	using View::View;
+	CIV3_FIELDS(vtable, slots, free_head, free_count, last, capacity, no_unit)
+};
+
 } // namespace civ3

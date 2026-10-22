@@ -217,8 +217,9 @@ Most likely 0x518 bytes: the constructor writes nothing past 0x514 (a byte),
 the destructor nothing past 0x4fc, and no method that gets it uses a larger
 displacement. The globals after it are separate objects, at other distances
 in the two releases (the unit list at Steam `Game+0x830`, GOG `Game+0x828`,
-and the players at `+0x848` and `+0x840`). The layout declares it up to
-0x4ef (`partial`).
+and the players at `+0x848` and `+0x840`). The layout declares all of it
+(`civ3/include/civ3/game/game.h`), what is not known as `unknown_` fields;
+the names that only C3X gives (`docs/research/community-re.md`) are below.
 
 | Field | Offset | Type | What |
 |---|---|---|---|
@@ -229,25 +230,31 @@ and the players at `+0x848` and `+0x840`). The layout declares it up to
 | `city_count` | 0x038 | int32 | the CITY records (280) |
 | `colony_count` | 0x03c | int32 | the CLNY records |
 | `random` | 0x05c | Random | the game's random number generator, a dword of state (`docs/re/rand.md`, `civ3/include/civ3/game/random.h`), in the record; 0 from the constructor |
+| `preferences`, `debug_bits`, `difficulty` | 0x020, 0x028, 0x02c | uint32, uint32, int32 | C3X's names; 0x020 and 0x02c from 0x00a75370 at a new game |
+| `turn` | 0x054 | int32 | the turn, from 0 (C3X's `p_current_turn_no`) |
 | `human_players` | 0x064 | uint32 | a bit per player whom a person plays: 2 (Persia) in the benchmark, in both releases. The enemy scan (`docs/re/players.md`) limits such a player to the tiles it has explored and what it sees on them |
+| `player_bits` | 0x068 | uint32 | a bit per player in the game (C3X) |
+| `continent_count` | 0x140 | int32 | the length of the int32 array at 0x4f0 (26 in the benchmark, as many as its CONT records **[guess: per continent]**) |
 | `airbase_count`, `victory_location_count`, `radar_tower_count`, `outpost_count` | 0x148 to 0x154 | int32 | the AIBS, VLOC, RADT and OUTP records; the read zeroes 0x148 and 0x14c first |
+| `is_pbem` | 0x15c | uint8 | a play-by-email game (C3X) |
+| `turn_limit` | 0x26c | int32 | 540 from the constructor (C3X) |
 | `play_time` | 0x270 | uint32 | the game's play time in ms, added to as each save starts |
+| `is_offline_mp` | 0x339 | uint8 | a hotseat game (C3X) |
 | `record_version` | 0x33c | int32 | the GAME record's format: 5 as written, zeroed before a read. Its dates are from 2 on, PLGI from 3, `+0x36c` from 4 and `+0x4e8` from 5 |
 | `date` | 0x370 | Date | a DATE record |
 | `ticks_at_save` | 0x4ec | uint32 | `GetTickCount()` at the last load or save; not saved |
 
-Not declared yet: 0x020 and 0x02c (from 0x00a75370 at a new game); at 0x140
-the length of the int32 array at 0x4f0 (26 in the benchmark, as many as its
-CONT records **[guess: per continent]**); 0x144; at 0x268 and 0x26c values
-the constructor sets to 50000 and 540 **[guess: the victory point and turn
-limits]**; 0x274 (-1); per-player arrays at 0x278 (uint8[32]), 0x298
-(int32[32]) and 0x318 (uint8[32]); 0x338 and 0x339; eleven int32 at 0x340
-to 0x368 from 0x00a753fc at a new game (1, 20000, 100000, 66, 66, 10, 10, 5,
-100, 25 and 1000 from the constructor **[guess: the scenario's victory
-conditions]**); 0x36c; the PLGI record at 0x3e0 (0x108 bytes: dwords at
-0x1c, 0x20 and 0x24, and dates at 0x28 and 0x98; vtable 0x00689be0 /
-0x0066caf0); 0x4e8 (2 from the constructor); the arrays at 0x4f0 to 0x510
-(per continent, tech, improvement and unit type) and a byte at 0x514 (1).
+Declared but not known: 0x030, 0x040 to 0x053, 0x058, 0x060, 0x06c to
+0x13f, 0x144, 0x158, 0x15d to 0x263; at 0x268 a value the constructor sets
+to 50000 **[guess: the victory point limit]**; 0x274 (-1); per-player
+arrays at 0x278 (uint8[32]), 0x298 (int32[32]) and 0x318 (uint8[32]);
+0x338; eleven int32 at 0x340 to 0x368 from 0x00a753fc at a new game (1,
+20000, 100000, 66, 66, 10, 10, 5, 100, 25 and 1000 from the constructor
+**[guess: the scenario's victory conditions]**); 0x36c; the PLGI record at
+0x3e0 (`PlayerInfo`, 0x108 bytes: dwords at 0x1c, 0x20 and 0x24, and dates
+at 0x28 and 0x98; vtable 0x00689be0 / 0x0066caf0); 0x4e8 (2 from the
+constructor); the arrays at 0x4f0 to 0x510 (per continent, tech,
+improvement and unit type) and a byte at 0x514 (1).
 
 The GAME record in a file, from the benchmark (record version 5):
 
