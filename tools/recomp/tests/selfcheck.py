@@ -507,12 +507,14 @@ PLANTED_OVERRIDES = [
 	}
 }"""),
     ("strncmp", "compares the bytes as signed", planted_crt("string.cpp", (
-        "\treturn static_cast<int32_t>(sign(std::strncmp(ptr(c, a.addr), ptr(c, b.addr), n)));",
-        """\tconst signed char* x = ptr<signed char>(c, a.addr);
-	const signed char* y = ptr<signed char>(c, b.addr);
-	for (uint32_t k = 0; k < n; ++k)
-		if (x[k] != y[k] || !x[k]) return static_cast<int32_t>(sign(x[k] - y[k]));
-	return 0;""", 1))),
+        "CIV3_CDECL(strncmp) { return sign(std::strncmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)), A(2))); }",
+        """CIV3_CDECL(strncmp) {
+	const signed char* a = civ3::ptr<signed char>(c, A(0));
+	const signed char* b = civ3::ptr<signed char>(c, A(1));
+	for (uint32_t k = 0; k < A(2); ++k)
+		if (a[k] != b[k] || !a[k]) return sign(a[k] - b[k]);
+	return 0;
+}""", 1))),
     ("strcmp", "clobbers esi", """CIV3_CDECL(strcmp) {
 	const int r = std::strcmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)));
 	c.esi = 0;
@@ -1054,7 +1056,7 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         ("#include \"civ3/override.h\"\n", "#include \"civ3/override.h\"\nCIV3_HAND_WRITTEN(strcmp);\n", 1),
         ("civ3::direct<crt::_stricmp>(c, here(0x289), key_buffer, self.line().get())",
          "call(civ3_strcmp, {key_buffer, self.line().get()}, 0x289)", 1),
-        ("civ3::direct<civ3::crt::_stricmp>(c, depth, key_buffer, reader.line().get())",
+        ("strcasecmp(civ3::ptr(c, key_buffer), civ3::ptr(c, reader.line().get()))",
          "civ3::call_at(c, depth, civ3_strcmp, {key_buffer, reader.line().get()})", 1))),
     ("text_reader_read_line", "keeps the white space around a line", planted_files(
         ("\tciv3::call_at(c, depth, civ3_string_trim, {reader.line().get()});\n", "", 1),
@@ -1062,8 +1064,7 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("string_trim_end", "stops at the string's start", planted_files(
         ("while (civ3::direct<civ3::crt::isspace>(c, {depth, self + 0x3d}, rd8(c, p)))",
          "while (p >= s && civ3::direct<civ3::crt::isspace>(c, {depth, self + 0x3d}, rd8(c, p)))", 1),
-        ("while (civ3::direct<civ3::crt::isspace>(c, 8, rd8(c, p))) wr8",
-         "while (p >= s && civ3::direct<civ3::crt::isspace>(c, 8, rd8(c, p))) wr8", 1))),
+        ("while (space(c, p)) wr8", "while (p >= s && space(c, p)) wr8", 1))),
     ("search_path_find", "never looks in the last folder", planted_files(
         ("search_try(c, civ3::globals::search_path_last, name, data, 0x1bb)", "false", 1),
         ("found_in(civ3::globals::search_path_last)", "false", 1))),

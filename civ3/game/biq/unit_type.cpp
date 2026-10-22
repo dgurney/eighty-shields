@@ -147,12 +147,8 @@ CIV3_THISCALL(unit_type_reset, 0) {
 	t.zone_of_control() = 0;
 	// The calls' arguments stay on the stack, two strncpys' and four
 	// clamps', then six clamps'.
-	civ3::direct<civ3::crt::strncpy>(c, depth, t.name().addr, civ3::globals::str_new_proto,
-	                                 sizeof(UnitType::Layout::name) - 1);
-	t.name().bytes()[sizeof(UnitType::Layout::name) - 1] = 0;
-	civ3::direct<civ3::crt::strncpy>(c, depth + 0xc, t.civilopedia_entry().addr, civ3::globals::ansi_empty,
-	                                 sizeof(UnitType::Layout::civilopedia_entry) - 1);
-	t.civilopedia_entry().bytes()[sizeof(UnitType::Layout::civilopedia_entry) - 1] = 0;
+	t.name() = civ3::ptr(c, civ3::globals::str_new_proto);
+	t.civilopedia_entry() = civ3::ptr(c, civ3::globals::ansi_empty);
 	t.bombard_strength() = clamped(c, depth + 0x18, 0, 0, 1000);
 	t.bombard_range() = clamped(c, depth + 0x24, 0, 0, 362);
 	t.capacity() = clamped(c, depth + 0x30, 0, 0, 100);

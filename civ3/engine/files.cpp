@@ -24,7 +24,9 @@
 #include "civ3/engine/files.h"
 #include "civ3/override.h"
 
+#include <cctype>
 #include <cstring>
+#include <strings.h>
 
 namespace {
 
@@ -455,12 +457,20 @@ uint32_t inline_strcpy(rc::Cpu& c, uint32_t dst, uint32_t src) {
 	return src;
 }
 
+// isspace's set in the C locale: space, tab, LF, VT, FF and CR.
+bool space(const rc::Cpu& c, uint32_t at) { return std::isspace(rd8(c, at)); }
+// Where the last LF in s is, or 0.
+uint32_t last_newline(const rc::Cpu& c, uint32_t s) {
+	const char* lf = std::strrchr(civ3::ptr(c, s), '\n');
+	return lf ? civ3::addr(c, lf) : 0;
+}
+
 } // namespace
 
 // ------------------------------------------------------------ strings
 
 CIV3_CDECL(string_strip_newline) {
-	const uint32_t lf = civ3::direct<civ3::crt::strrchr>(c, 0, A(0), '\n').addr;
+	const uint32_t lf = last_newline(c, A(0));
 	if (lf) wr8(c, lf, 0);
 	return lf;
 }
@@ -468,7 +478,7 @@ CIV3_CDECL(string_strip_newline) {
 CIV3_CDECL(string_trim_end) {
 	const uint32_t s = A(0);
 	uint32_t p = s + length(c, s) - 1;
-	while (civ3::direct<civ3::crt::isspace>(c, 8, rd8(c, p))) wr8(c, p--, 0);
+	while (space(c, p)) wr8(c, p--, 0);
 	return 0;
 }
 
@@ -605,7 +615,7 @@ CIV3_THISCALL(text_reader_open, 2) {
 	if (other_name || !reader.stream().get()) {
 		if (other_name) {
 			inline_strcpy(c, own_name, name);
-			if (!civ3::direct<civ3::crt::strchr>(c, depth, own_name, '.').addr) {
+			if (!std::strchr(civ3::ptr(c, own_name), '.')) {
 				const Copied txt = inline_strcat(c, own_name, civ3::globals::str_txt);
 				c.esi = txt.from;
 				c.edi = txt.to;
@@ -654,7 +664,7 @@ CIV3_THISCALL(text_reader_open, 2) {
 			// Below strip_newline's argument, which stays on the stack.
 			civ3::call_at(c, depth + 4, civ3_string_trim, {reader.line().get()});
 		}
-		if (!civ3::direct<civ3::crt::_stricmp>(c, depth, key_buffer, reader.line().get())) break;
+		if (!strcasecmp(civ3::ptr(c, key_buffer), civ3::ptr(c, reader.line().get()))) break;
 	}
 	reader.next().set(reader.line().get());
 	return done(0);

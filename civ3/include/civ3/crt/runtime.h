@@ -23,7 +23,6 @@ uint32_t strlen(rc::Cpu& c, gaddr<const char> s);
 gaddr<char> strcpy(rc::Cpu& c, gaddr<char> dst, gaddr<const char> src);
 gaddr<char> strcat(rc::Cpu& c, gaddr<char> dst, gaddr<const char> src);
 gaddr<char> strncpy(rc::Cpu& c, gaddr<char> dst, gaddr<const char> src, uint32_t n);
-int32_t strncmp(rc::Cpu& c, gaddr<const char> a, gaddr<const char> b, uint32_t n);
 int32_t _stricmp(rc::Cpu& c, gaddr<const char> a, gaddr<const char> b);
 int32_t _strnicmp(rc::Cpu& c, gaddr<const char> a, gaddr<const char> b, uint32_t n);
 // The character's first or last place in the string, its terminator for a
@@ -74,7 +73,6 @@ CIV3_NATIVE(cdecl, civ3::crt::strlen, strlen);
 CIV3_NATIVE(cdecl, civ3::crt::strcpy, strcpy);
 CIV3_NATIVE(cdecl, civ3::crt::strcat, strcat);
 CIV3_NATIVE(cdecl, civ3::crt::strncpy, strncpy);
-CIV3_NATIVE(cdecl, civ3::crt::strncmp, strncmp);
 CIV3_NATIVE(cdecl, civ3::crt::_stricmp, _stricmp);
 CIV3_NATIVE(cdecl, civ3::crt::_strnicmp, _strnicmp);
 CIV3_NATIVE(cdecl, civ3::crt::strchr, strchr);

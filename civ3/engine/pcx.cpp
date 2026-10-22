@@ -192,13 +192,12 @@ namespace {
 // bytes below the entry esp, or 0xc more with an exception registration.
 
 // The prefix the decoders skip: if the data starts with it, the data and
-// its size past it and its NUL. The original asks strlen for its length each
-// time it uses it.
-void skip_prefix(rc::Cpu& c, uint32_t depth, uint32_t magic, uint32_t& data, uint32_t& size) {
-	const uint32_t n = civ3::direct<civ3::crt::strlen>(c, depth, magic);
-	if (civ3::direct<civ3::crt::strncmp>(c, depth, data, magic, n)) return;
-	data += civ3::direct<civ3::crt::strlen>(c, depth, magic) + 1;
-	size -= civ3::direct<civ3::crt::strlen>(c, depth, magic) + 1;
+// its size past it and its NUL.
+void skip_prefix(rc::Cpu& c, uint32_t magic, uint32_t& data, uint32_t& size) {
+	const uint32_t n = static_cast<uint32_t>(std::strlen(civ3::ptr(c, magic)));
+	if (std::strncmp(civ3::ptr(c, data), civ3::ptr(c, magic), n)) return;
+	data += n + 1;
+	size -= n + 1;
 }
 
 // The header copied into the frame at `to`, where memcpy writes it.
@@ -224,7 +223,7 @@ CIV3_THISCALL(pcx_decode, 5) {
 	// The decoder may return with other ebx, esi and edi (decode8 below);
 	// the original gives its caller's back from its own frame.
 	const civ3::Holding ebx(c, &rc::Cpu::ebx, c.ebx), esi(c, &rc::Cpu::esi, c.esi), edi(c, &rc::Cpu::edi, c.edi);
-	skip_prefix(c, depth, civ3::globals::pcx_magic, data, size);
+	skip_prefix(c, civ3::globals::pcx_magic, data, size);
 	if (copy_header(c, depth, c.esp - 0x88, data).bits_per_pixel() != 8) return 0x17;
 	const bool sixteen = virtual_at(c, depth, surface, Surface::delegate) &&
 	                     civ3::call_at(c, depth, civ3_screen_depth) != 8;
@@ -261,7 +260,7 @@ CIV3_THISCALL(pcx_decode16, 5) {
 		const PixelFormat format(c, method_at(c, depth, civ3_surface_format, surface));
 		const uint32_t table =
 		    method_at(c, depth, format.rgb565() ? civ3_palette_lut565 : civ3_palette_lut555, palette);
-		skip_prefix(c, depth, civ3::globals::pcx_magic16, data, size);
+		skip_prefix(c, civ3::globals::pcx_magic16, data, size);
 		const PcxHeader h = copy_header(c, depth, header_at, data);
 		if (!readable(h, to)) return 3;
 		const uint32_t height = height_of(h);
@@ -308,7 +307,7 @@ CIV3_THISCALL(pcx_decode8, 5) {
 	const uint32_t info = c.esp - 0x4e4, quads = c.esp - 0x4bc, header_at = c.esp - 0x88;
 	const uint32_t r = [&]() -> uint32_t {
 		if (!data) return 3;
-		skip_prefix(c, depth, civ3::globals::pcx_magic8, data, size);
+		skip_prefix(c, civ3::globals::pcx_magic8, data, size);
 		const PcxHeader h = copy_header(c, depth, header_at, data);
 		if (!readable(h, palette)) return 3;
 		const uint32_t width = width_of(h), height = height_of(h);
@@ -322,7 +321,7 @@ CIV3_THISCALL(pcx_decode8, 5) {
 		if (!dst) return 7;
 		decode_runs(
 		    c, data + PcxHeader::size, dst, line, line * height, first, 1,
-		    [&](uint32_t at, uint32_t b, uint32_t n) { civ3::direct<civ3::crt::memset>(c, depth, at, b, n); },
+		    [&](uint32_t at, uint32_t b, uint32_t n) { std::memset(civ3::ptr(c, at), static_cast<int>(b), n); },
 		    [&] { return method_at(c, depth, civ3_surface_pitch, surface); });
 		method_at(c, depth, civ3_surface_unlock, surface, {1});
 		load_quads(c, quads, data + size - PcxHeader::palette_bytes, first, count, 0);
@@ -443,14 +442,14 @@ uint32_t prefix_length(const rc::Cpu& c, uint32_t magic) {
 	return static_cast<uint32_t>(std::strlen(civ3::ptr(c, magic)));
 }
 
-// Whether the data starts with the prefix, strncmp of its length called at
-// `depth` with the registers that strncmp saves: the original holds the data
-// in `data_in`, and edi is past the prefix's NUL.
-bool prefixed(rc::Cpu& c, uint32_t depth, uint32_t magic, uint32_t data, uint32_t rc::Cpu::*data_in) {
+// Whether the data starts with the prefix, as strncmp of its length finds,
+// with the registers the original leaves for the calls after it: the data in
+// `data_in`, and edi past the prefix's NUL.
+bool prefixed(rc::Cpu& c, uint32_t magic, uint32_t data, uint32_t rc::Cpu::*data_in) {
 	const uint32_t n = prefix_length(c, magic);
 	c.*data_in = data;
 	c.edi = magic + n + 1;
-	return civ3::direct<civ3::crt::strncmp>(c, depth, data, magic, n) == 0;
+	return std::strncmp(civ3::ptr(c, data), civ3::ptr(c, magic), n) == 0;
 }
 
 // The header copied into the frame at `to` (`rep movsd`), where later code
@@ -485,7 +484,7 @@ CIV3_THISCALL(pcx_decode, 5) {
 		// It saves edi only for the test and the header's copy, so it passes
 		// on the edi a decoder returns with (decode8's below).
 		const civ3::Holding edi(c, &rc::Cpu::edi, c.edi);
-		if (prefixed(c, 0x94, magic, data, &rc::Cpu::ebx)) {
+		if (prefixed(c, magic, data, &rc::Cpu::ebx)) {
 			const uint32_t n = prefix_length(c, magic) + 1;
 			data += n;
 			size -= n;
@@ -524,7 +523,7 @@ CIV3_THISCALL(pcx_decode16, 5) {
 		if (!data) return 3;
 		const bool rgb565 = PixelFormat(c, jgl_at(c, depth, surface, jgl_surface::format)).rgb565() != 0;
 		const uint32_t table = jgl_at(c, depth, palette, rgb565 ? jgl_palette::lut565 : jgl_palette::lut555);
-		if (prefixed(c, depth, magic, data, &rc::Cpu::ebx)) data += prefix_length(c, magic) + 1;
+		if (prefixed(c, magic, data, &rc::Cpu::ebx)) data += prefix_length(c, magic) + 1;
 		const PcxHeader h = copy_header(c, header_at, data);
 		// Then the pixels in ebx, and esi and edi past the header's copy.
 		c.ebx = c.esi = data + PcxHeader::size;
@@ -595,7 +594,7 @@ CIV3_THISCALL(pcx_decode8, 5) {
 		if (!data) return 3;
 		// It holds the surface in ebx and the data in ebp, which strncmp saves.
 		c.ebx = surface;
-		if (prefixed(c, depth, magic, data, &rc::Cpu::ebp)) {
+		if (prefixed(c, magic, data, &rc::Cpu::ebp)) {
 			const uint32_t n = prefix_length(c, magic) + 1;
 			data += n;
 			size -= n;

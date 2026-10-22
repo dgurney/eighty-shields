@@ -317,7 +317,7 @@ CIV3_THISCALL(pcx_read, 5) {
 		}
 		civ3::call_at(c, depth, civ3_string_clear, {name});
 		civ3::call_at(c, depth, civ3_string_append, {name, path});
-		if (!has_extension(c, name, civ3::direct<civ3::crt::strlen>(c, depth, path)))
+		if (!has_extension(c, name, static_cast<uint32_t>(std::strlen(civ3::ptr(c, path)))))
 			civ3::call_at(c, depth, civ3_string_append, {name, civ3::globals::str_pcx});
 		if (!method_at(c, depth, civ3_mapped_file_open, file, {name, MappedFile::sequential}))
 			return Surface::not_found;

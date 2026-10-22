@@ -579,7 +579,7 @@ level = "native"
 steam = 0x006696a0
 gog = 0x0064ae80
 args = ["string", "similar-string", "count"]
-level = "native"
+level = "readable"
 
 [strrchr]
 steam = 0x00668be0

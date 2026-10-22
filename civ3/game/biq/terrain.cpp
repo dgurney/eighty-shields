@@ -78,11 +78,8 @@ CIV3_THISCALL(terrain_construct, 0) {
 	t.resource_bits().set(0);
 	// The calls' arguments stay on the stack, two strncpys' and four
 	// clamps', then one clamp's.
-	civ3::direct<civ3::crt::strncpy>(c, depth, t.name().addr, civ3::globals::ansi_empty, name_size - 1);
-	t.name().bytes()[name_size - 1] = 0;
-	civ3::direct<civ3::crt::strncpy>(c, depth + 0xc, t.civilopedia_entry().addr, civ3::globals::ansi_empty,
-	                                 name_size - 1);
-	t.civilopedia_entry().bytes()[name_size - 1] = 0;
+	t.name() = civ3::ptr(c, civ3::globals::ansi_empty);
+	t.civilopedia_entry() = civ3::ptr(c, civ3::globals::ansi_empty);
 	t.irrigation_bonus() = clamped(c, depth + 0x18, 0, 0, 25);
 	t.mining_bonus() = clamped(c, depth + 0x24, 0, 0, 25);
 	t.road_bonus() = clamped(c, depth + 0x30, 0, 0, 25);

@@ -25,6 +25,9 @@
 #include "civ3/engine/flc.h"
 #include "civ3/override.h"
 
+#include <cstdlib>
+#include <cstring>
+
 namespace {
 
 uint8_t rd8(const rc::Cpu& c, uint32_t a) { return rc::rd8(c.mem, a); }
@@ -280,7 +283,7 @@ CIV3_THISCALL(flc_index, 2) {
 	if (const uint32_t old = flc.directions().get()) civ3::direct<civ3::crt::operator_delete>(c, depth, old);
 	flc.directions().set(civ3::direct<civ3::crt::operator_new>(c, depth, directions * 4).addr);
 	flc.frames().set(civ3::direct<civ3::crt::operator_new>(c, depth, directions * frames * 4).addr);
-	civ3::direct<civ3::crt::memset>(c, depth, flc.frames().get(), 0, directions * frames);
+	std::memset(civ3::ptr(c, flc.frames().get()), 0, directions * frames);
 	if (!flc.directions()) return Flc::out_of_memory;
 
 	uint32_t p = flc.data().get() + flc.header()->oframe1();
@@ -586,7 +589,7 @@ CIV3_THISCALL(flc_black, 3) {
 	}
 	const uint32_t size = width * height;
 	const civ3::Holding esi(c, &rc::Cpu::esi, size);
-	civ3::direct<civ3::crt::memset>(c, depth, pixels, 0, size);
+	std::memset(civ3::ptr(c, pixels), 0, size);
 	sprite_at(c, depth, target, jgl_sprite::written, {1});
 	return 0;
 }

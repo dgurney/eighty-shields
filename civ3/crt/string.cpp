@@ -155,9 +155,7 @@ civ3::gaddr<void> civ3::crt::memset(rc::Cpu& c, gaddr<void> dst, int32_t value, 
 	return dst;
 }
 
-int32_t civ3::crt::strncmp(rc::Cpu& c, gaddr<const char> a, gaddr<const char> b, uint32_t n) {
-	return static_cast<int32_t>(sign(std::strncmp(ptr(c, a.addr), ptr(c, b.addr), n)));
-}
+CIV3_CDECL(strncmp) { return sign(std::strncmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)), A(2))); }
 
 CIV3_CDECL(strcmp) { return sign(std::strcmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)))); }
 
@@ -290,7 +288,6 @@ CIV3_ADAPTER(strlen, civ3::crt::strlen);
 CIV3_ADAPTER(strcpy, civ3::crt::strcpy);
 CIV3_ADAPTER(strcat, civ3::crt::strcat);
 CIV3_ADAPTER(strncpy, civ3::crt::strncpy);
-CIV3_ADAPTER(strncmp, civ3::crt::strncmp);
 CIV3_ADAPTER(_stricmp, civ3::crt::_stricmp);
 CIV3_ADAPTER(_strnicmp, civ3::crt::_strnicmp);
 CIV3_ADAPTER(strchr, civ3::crt::strchr);

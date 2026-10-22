@@ -1024,9 +1024,10 @@ const Tile t = civ3::direct<civ3::map::tile>(c, depth, map, index);
   and return addresses of direct calls (`player_find_enemy_near` keeps a byte of its
   calls' argument slot, and Steam's `tile_at` keeps the return address of its call of
   `map_tile`), and the tester compares them by the caller's keeps. A plain C++ call
-  that leaves nothing would be correct only where nothing of the call is kept. Checking
-  that per call site is not worth it until enough of the game is hand-written that the
-  readers are gone. A function without a result leaves eax as its code leaves it, and
+  that leaves nothing is correct only where nothing of the call is kept, which the C
+  runtime's callers check per call site (below); for the game's own functions that
+  waits until enough of the game is hand-written that the readers are gone. A
+  function without a result leaves eax as its code leaves it, and
   callers that pass that on read `c.eax` (operator delete's, which free's path sets).
 - **In the tester a direct call goes through the adapter**, `civ3_<name>`, which
   `CIV3_NATIVE` names: there a stub takes the place of a function that needs the rest
@@ -1057,6 +1058,26 @@ const Tile t = civ3::direct<civ3::map::tile>(c, depth, map, index);
 
 The self-check's planted bugs in native functions are native functions with adapters
 too, so it checks the adapters' conversions.
+
+Hand-written callers of the C runtime's string, memory and character functions call
+the host's C library instead (#102) wherever that leaves no byte that later code reads.
+The host's functions, such as `std::memset`, `std::strchr` and `strcasecmp`, and the typed
+views' `Text::set` (the original's `strncpy(field, s, N - 1); field[N - 1] = 0`) do what
+the runtime's do for
+the arguments these callers pass (the C locale, strings that don't overlap, and
+comparisons only tested for zero). Where the original's call leaves bytes that later
+code reads, its arguments, its return address or the registers the runtime function
+saves (`kept.json`), the caller keeps `civ3::direct`; the `overrides` suite finds
+these, as it compares the dead stack by its last writer's keeps, and the golden
+master's hashes alone don't, as no session's hashed memory depends on those bytes.
+They are most of the calls: Steam's `memcpy` saves esi, edi and ebp where later code
+reads them, GOG's `strncpy` ebx and GOG's `_itoa` and `_strnicmp` their registers, and
+Steam's text functions and GOG's `string_trim_start` have their calls' arguments and
+return addresses read. The heap, the streams (which go through the HLE's file system
+and the runtime's `FILE` in guest memory), `_ftol` (whose frame later code reads nearly
+whole), the array iterators (which call guest constructors) and `sprintf` stay the
+original's. A runtime function that no hand-written caller calls any more goes back to
+`readable` with its guest ABI (`strncmp`).
 
 ### What a hand-written function keeps
 
