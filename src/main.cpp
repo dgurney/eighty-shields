@@ -37,7 +37,8 @@ fs::path self_dir() {
 }
 
 // A macOS app bundle (tools/bundle-macos.sh) carries the install in
-// Contents/Resources/game, and SDL_GetBasePath is then Contents/Resources.
+// Contents/Resources/game, and SDL_GetBasePath is then Contents/Resources. A
+// Linux user install (tools/install-linux.sh) has it in game/, next to us.
 std::optional<fs::path> bundled_conquests_dir() {
 	const fs::path dir = self_dir() / "game" / "Conquests";
 	std::error_code ec;
@@ -95,8 +96,8 @@ std::optional<fs::path> overlay_from_env() {
 
 // The app bundle is signed and may be read-only (in /Applications, or
 // translocated by Gatekeeper), so its settings, saves and everything else the
-// game writes go to the user's folder (~/Library/Application Support/Civ3Remaster),
-// laid out like the install.
+// game writes go to the user's folder (~/Library/Application Support/Civ3Remaster,
+// or ~/.local/share/Civ3Remaster on Linux), laid out like the install.
 fs::path user_data_dir() {
 	char* pref = SDL_GetPrefPath("", "Civ3Remaster");
 	if (!pref) {

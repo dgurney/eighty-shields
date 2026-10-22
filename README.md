@@ -136,10 +136,26 @@ It is signed ad hoc (`CODESIGN_IDENTITY` names another identity): that is enough
 on the Mac that made it, but Gatekeeper blocks a downloaded copy that lacks a
 Developer ID signature and notarisation.
 
+### Linux user install
+
+On Linux a build can install itself for the current user in the same way, with a
+desktop entry and the game's icon:
+
+```sh
+ninja -C build install-user   # ~/.local/lib/civ3remaster, ~/.local/bin/civ3remaster
+```
+It copies the game files of its `CIV3_DIR` into `~/.local/lib/civ3remaster/game`
+(1.8 GB, shared with the original on Btrfs and XFS), without the saves and settings,
+and copies them again only for a build of the other release. As with the macOS app,
+settings, saves, `conquests.ini` and screenshots go to `~/.local/share/Civ3Remaster`.
+`tools/install-linux.sh` takes another prefix than `~/.local`, and
+`tools/install-linux.sh --uninstall` removes the install but not the saves.
+
 ## Settings
 
 `civ3remaster.ini` is created next to the executable on first run (for the macOS
-app, in `~/Library/Application Support/Civ3Remaster`).
+app, in `~/Library/Application Support/Civ3Remaster`; for the Linux user install,
+in `~/.local/share/Civ3Remaster`).
 
 | Setting | Meaning |
 |---|---|

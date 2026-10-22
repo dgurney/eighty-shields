@@ -219,6 +219,15 @@ if(APPLE)
 		USES_TERMINAL
 		VERBATIM)
 endif()
+# Linux: `ninja install-user` installs the build, a copy of CIV3_DIR's install,
+# a desktop entry and the game's icon under ~/.local (tools/install-linux.sh).
+if(UNIX AND NOT APPLE)
+	add_custom_target(install-user
+		COMMAND "${CMAKE_SOURCE_DIR}/tools/install-linux.sh" "$<TARGET_FILE:Civ3Remaster>" "${CIV3_DIR}"
+		DEPENDS Civ3Remaster
+		USES_TERMINAL
+		VERBATIM)
+endif()
 
 # Unit tests (`ctest --test-dir build`).
 enable_testing()
