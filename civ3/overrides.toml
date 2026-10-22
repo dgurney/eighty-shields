@@ -223,6 +223,9 @@ players_at_war = { steam = 0x00a763c8, gog = 0x00a53bc8, size = 0x20 }
 # unit type's move points index the players' (as players_at_war).
 players_race = { steam = 0x00a756b8, gog = 0x00a52eb8 }
 players_contact = { steam = 0x00a76548, gog = 0x00a53d48, size = 0x80 }
+# The player whose screen the game shows (the main screen's Player_CivID,
+# C3X's p_main_screen_form + 0x4dbc), whom select_transport asks.
+screen_player = { steam = 0x00a1fcbc, gog = 0x009fd4bc }
 player_vtable = { steam = 0x00689c24, gog = 0x0066cb38 }
 player_base_vtable = { steam = 0x00689d1c, gog = 0x0066cc30 }
 culture_vtable = { steam = 0x00689cd0, gog = 0x0066cbe4 }
@@ -373,6 +376,17 @@ save_minor = { steam = 0x00a553cc, gog = 0x00a32bc8 }
 # the arena's and operator new's messages.
 object_arena = { steam = 0x00ccd09c, gog = 0x00caa838 }
 temp_str = { steam = 0x00ccdb88, gog = 0x00cab2d8, size = 0x1000 }
+# The popup (C3X's get_popup_form's object) and its list of choices
+# (PopupSelection, at 0x1468 in it), the path of the script its texts come
+# from (C3X's script_dot_txt_file_path), and the text of select_transport's
+# popup, whose choices it writes into temp_str from these strings.
+popup = { steam = 0x00cc1448, gog = 0x00c9ebe8 }
+popup_choices = { steam = 0x00cc28b0, gog = 0x00ca0050 }
+script_path = { steam = 0x00cd0510, gog = 0x00cadc18 }
+str_select_transport = { steam = 0x0074c124, gog = 0x0072f0dc, size = 17 }
+str_space = { steam = 0x006a0fd0, gog = 0x00683fd0, size = 2 }
+str_close_paren = { steam = 0x006a0fd4, gog = 0x00683fd4, size = 2 }
+str_open_paren = { steam = 0x006a0fd8, gog = 0x00683fd8, size = 2 }
 str_heap_shortage = { steam = 0x0068da6c, gog = 0x0072fe20, size = 33 }
 str_base_size = { steam = 0x0068da60, gog = 0x0072fe14, size = 12 }
 str_free_size = { steam = 0x0068da54, gog = 0x0072fe08, size = 12 }
@@ -2675,6 +2689,88 @@ level = "native"
 # y, the short way round where the map wraps, and the index among the
 # first n around one place of another (neighbor_offset's), which the
 # tester copies.
+# Moving between tiles and transport (civ3/game/unit_moves.cpp,
+# docs/re/units.md, "Moving and transport"), the same code in both releases
+# but for the registers and frames. The worlds are the unit queries' (the
+# units' tiles' terrains among them); the popup is the tester's stubs.
+[unit_can_pass_between]
+steam = 0x005dbb50
+gog = 0x005ccbb0
+args = ["ecx=query-unit", "query-x", "query-y", "query-step-x", "query-step-y", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_can_move_to_adjacent_tile]
+steam = 0x005c4620
+gog = 0x005b5cd0
+args = ["ecx=query-unit", "query-direction", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_can_load]
+steam = 0x005d4970
+gog = 0x005c5bd0
+args = ["ecx=query-unit", "query-passenger"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_select_transport]
+steam = 0x005d4d50
+gog = 0x005c5f70
+args = ["ecx=query-unit", "query-here-x", "query-here-y", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_can_disembark_anything]
+steam = 0x005d3e40
+gog = 0x005c5160
+args = ["ecx=query-unit", "query-x", "query-y"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+# What they call: a unit's capacity (one more for an army with the small
+# wonder), the units it carries and what those carry, the first unit on a
+# tile (cdecl (x, y, &next)), and what is at a tile a unit looks at (a record
+# of the place, the occupier, the owner of its city, colony or camp, and the
+# first of those); the popup's text, a choice and its showing (C3X's
+# PopupForm_set_text_key_and_flags, PopupSelection_add_item, show_popup).
+[unit_capacity]
+steam = 0x00439ac0
+gog = 0x00437f20
+recompiled = true
+
+[unit_carried_count]
+steam = 0x005cd600
+gog = 0x005be9e0
+recompiled = true
+
+[tile_first_unit_at]
+steam = 0x0046a290
+gog = 0x00467be0
+recompiled = true
+
+[unit_holders_at]
+steam = 0x005c7880
+gog = 0x005b8e10
+recompiled = true
+
+[popup_set_text_key]
+steam = 0x0047ccc0
+gog = 0x00495840
+recompiled = true
+
+[popup_add_choice]
+steam = 0x00639ad0
+gog = 0x006193a0
+recompiled = true
+
+[popup_show]
+steam = 0x0062daf0
+gog = 0x00611530
+recompiled = true
+
 [map_distance_sum]
 steam = 0x0044c870
 gog = 0x0044a8d0

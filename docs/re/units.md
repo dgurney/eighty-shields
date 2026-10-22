@@ -105,7 +105,7 @@ in the record.
 | `selected` | 0x05c | uint8 | rec; the unit selection (0x004e4440) clears the last one's and sets the new one's (0x004e447c, 0x004e4483); the load selects the last unit read with it (0x0059dd8c, 0x0059f1ab); init 0 |
 | `unknown_5d` | 0x05d | uint8 | rec; init 0; set and cleared in 0x005c96e0, 0x005c9990 and 0x005c9d50, read in 0x005c917a for a unit of the human player without moves |
 | | 0x05e | 2 bytes | padding, in the record |
-| `container` | 0x060 | int32 | rec; the id of the army it is in, or -1: `max_move_points` adds up the units whose `container` is the army's id (0x005cd0cf), `containing_army` 0x005cb620; init -1, as all units in the benchmark **[guess: a transport's too, as C3X has it]** |
+| `container` | 0x060 | int32 | rec; the id of the army it is in, or -1: `max_move_points` adds up the units whose `container` is the army's id (0x005cd0cf), `containing_army` 0x005cb620; init -1, as all units in the benchmark; or the transport it is aboard: what a unit carries are the units on its tile with its id here (0x005cd600, `can_disembark_anything`, "Moving and transport") |
 | `state` | 0x064 | int32 | rec; its orders (below): `set_state` writes it (0x005c1b36, 0x005c1b76); the load adds 3 to a state from 0xb on in a save of minor 0 (0x0059dd75) |
 | `automated` | 0x068 | uint8 | rec; the go-to's path flags (0x00464265), the standing orders (0x0044bc1b); `clear_orders` clears it (0x005782b9); init 0 |
 | | 0x069 | 3 bytes | padding, in the record |
@@ -379,6 +379,137 @@ original holds at each call (`Holding`): for instance `army_type`'s second
 `has_ability` sees ebx holding the tiles' units' slots in Steam and edi the
 unit. `escortee` keeps edx's top half in GOG, which it leaves alone.
 
+## Moving and transport
+
+Whether a unit can step to a neighbouring tile, and how units board and
+leave transports, `native` in both releases (`civ3/game/unit_moves.cpp`,
+`civ3::units`), all thiscall. The path search's cost asks
+`can_pass_between`; the unit's move asks `can_move_to_adjacent_tile`.
+A unit aboard a transport has the transport's id in `container`, as a unit
+in an army has the army's: what a unit carries is the units on its tile
+whose `container` is its id.
+
+| Function | Steam / GOG | What |
+|---|---|---|
+| `can_pass_between(x, y, to_x, to_y, transport)` (`Unit_can_pass_between`) | 0x005dbb50 / 0x005ccbb0 | (`ret 0x14`) below |
+| `can_move_to_adjacent_tile(direction, amphibious)` (`Unit_can_move_to_adjacent_tile`) | 0x005c4620 / 0x005b5cd0 | (`ret 8`) below |
+| `can_load(passenger)` (`Unit_can_load`) | 0x005d4970 / 0x005c5bd0 | (`ret 4`, al) whether `passenger` can board this transport: below |
+| `select_transport(x, y, ask)` (`Unit_select_transport`) | 0x005d4d50 / 0x005c5f70 | (`ret 0xc`) a transport on (x, y) it can board, or 0: below |
+| `can_disembark_anything(x, y)` (`Unit_can_disembark_anything`) | 0x005d3e40 / 0x005c5160 | (`ret 8`, al) whether one of the units it carries can go ashore at (x, y): below |
+
+What they call stays recompiled: the unit's capacity (0x00439ac0 /
+0x00437f20, PRTO `capacity`, one more for an army whose owner has a small
+wonder with flag 4, `count_wonders_with_small_flag(4, 0)`), the units it
+carries (0x005cd600 / 0x005be9e0: each unit on its tile whose `container`
+is its id, and what that one carries, recursively), the first unit on a
+tile (0x0046a290 / 0x00467be0, cdecl `(x, y, &next)`, -1 off the map), what
+a unit finds at a tile (0x005c7880 / 0x005b8e10, `(record, x, y)`: the
+place, `occupier_at(x, y, owner, 0)`, the owner of its city, colony or camp
+(`city_owner_at`, `building_owner_at`, or 0 for a camp, `has_camp(0)`, else
+-1) and the first of those two not -1; it returns 1 off the map), and the
+popup (C3X's `PopupForm_set_text_key_and_flags`, `PopupSelection_add_item`
+and `show_popup`).
+
+### can_pass_between
+
+What stops the step from (x, y) to the neighbouring (to_x, to_y), 0 for
+nothing. In order:
+
+- 0 where `city_owner_at(to_x, to_y)` is its owner, and for an air unit
+  (PRTO `unit_class` 2).
+- A sea unit (class 1): where both tiles are water and (to_x, to_y) is a
+  diagonal step (`map_neighbor_index(x, y, to_x, to_y, 9)` 2, 4, 6 or 8),
+  the two tiles it passes between, neighbours n - 2 and n (mod 8) of (x,
+  y), wrapped (`map_wrap_x`, `map_wrap_y`): 2 unless one of them is on the
+  map and water. Then with `transport` and `can_disembark_anything(to_x,
+  to_y)` the destination may be land; else 2 unless it is water. Then 4
+  where its TERR record (`impassable`, 0x7a) is impassable, or
+  `has_ability(0)` (wheeled) and `impassable_by_wheeled` (0x7b), else 0.
+- A land unit (class 0 or any other): 3 where the destination is water,
+  unless `transport` and `select_transport(to_x, to_y, 0)` finds one. Where
+  the terrain is impassable, or the unit's type or its army's
+  (`army_type`, the type's test inlined) is wheeled and the terrain
+  impassable to wheels, 0 if both tiles have a road (`has_road(0)`), else 1.
+  Otherwise 0.
+
+### can_move_to_adjacent_tile
+
+Why the unit cannot step to its neighbour in `direction` (neighbor_offset's
+index), 0 if it can. The target is wrapped (`map_wrap_x`, `map_wrap_y`) and
+looked at through 0x005c7880: off the map, 0x10. Then:
+
+- 2 without moves left: `clamp_int(max_move_points() - moves_used, 0, 9999)`.
+- Where a city, colony or camp of another player is there: 3 for a unit
+  without attack, 4 for one not of land; from water, 5 unless it is
+  amphibious (6) with attack, and has not attacked this turn (`status` bit
+  2) or has blitz (2) or `amphibious` is set. A unit that has attacked
+  without blitz: 8 at a city, or without hidden nationality (0x11, its
+  type's or its army's). A unit that may attack, of hidden nationality, at
+  a city of a player (above 0) it is not at war with (`at_war`, players'
+  0xd30): 0xa.
+- Where units of another player are there: 7 for a unit without attack. A
+  land unit on water that is not amphibious with attack, or that has
+  attacked with blitz: 6 if one of the units there of another owner has
+  defence (`defence_strength`). Then 8 if it has attacked without blitz,
+  unless it is amphibious with attack and has not attacked.
+- `can_pass_between(x, y, to_x, to_y, 1)`: 1, 2, 3 and 4 give 0xc, 0xd, 0xf
+  and 0x11 (a switch table, 0x005c4b30 / 0x005b61d0).
+- Else 9 for a unit not of hidden nationality going where the first of the
+  holders is a player above 0 it is at peace with, and 0 otherwise.
+
+### can_load, select_transport and can_disembark_anything
+
+`can_load(passenger)` is false for the transport itself, and without room:
+its capacity less what it carries, at most 0 (the original asks it twice:
+below 0, then at most 0), for a transport that is itself aboard something
+(`container` not -1). A passenger that carries units itself (its capacity,
+inlined, not 0) must be an army and the transport not, with room for it
+and what its units carry (each unit on the passenger's tile in it, one and
+what it carries). Then the passenger's class must be the air units' where
+the transport's type (or its army's) carries only aircraft (8), else land.
+An army transport takes only its own class, and units with attack and
+defence. A transport of only foot units (0xe) takes land units that are
+foot units (1), one of only tactical missiles (0x18) only units whose type
+or army's is one (0x17), and a tactical missile boards only such a
+transport.
+
+`select_transport(x, y, ask)` walks the units on (x, y) (`tile_at`) of its
+owner that it can board (`transport.can_load(this)`), and returns the
+first; with `ask` it counts them, and for the player at the screen (the
+main screen's `Player_CivID`, Steam 0x00a1fcbc, GOG 0x009fd4bc) shows the
+popup SELECT_TRANSPORT of `script.txt` with a choice for each, "name
+(label n)": the unit's name or its type's, the text label of a unit's room
+(Steam's 0xc6th, GOG's 0xc5th) and the room left, with the unit's id. It
+returns the first found for one, or for another player, else the unit of
+the id the popup returns (unchecked but by the unit list's lookup).
+
+`can_disembark_anything(x, y)` is false where (x, y) is on the map, the
+unit's type (or its army's) carries only aircraft and the tile has no city.
+Otherwise it walks the units on its own tile that it carries: true for one
+if (x, y) is off the map or its own place; else, onto terrain that is not
+impassable (nor impassable to it on wheels), with moves left, true where
+no one holds (x, y) (`holder_at(x, y, -1, 1)`) or its owner does, or for an
+amphibious unit with attack that has not attacked or has blitz.
+
+### Registers and frames
+
+They call `has_ability`, `army_type`, `max_move_points` and the strengths,
+whose frames the date reads ("What they keep"), at the original's depths
+with the registers the original holds there. Where they differ by release
+(`can_pass_between`'s edi is to_y in Steam's sea branch and to_x halved in
+its low word in GOG's, from the tile's index, and `this` in GOG's land
+branch; `can_load` keeps the transport in edi in Steam and the passenger in
+GOG, and asks GOG's room as what is carried, then the capacity; GOG's
+`can_disembark_anything` asks `army_type` with the edi it was called with),
+`civ3/game/unit_moves.cpp` says which. `select_transport`'s room is asked
+with edi where the inlined strcat left it: past the terminator in Steam,
+at it in GOG, whose compiler copies the one-character strings as words.
+Where the original keeps a walk's next slot in an argument slot (x's,
+the passenger's, the flag's), the hand-written walk keeps it there; the
+other values the original keeps in its argument slots (a corner's y, the
+army's type, the room's class, the first transport) are in the frame its
+`ret` pops, which nothing reads.
+
 ## Hand-written
 
 The base's constructor, the unit's and the record's size, write and read
@@ -404,8 +535,12 @@ The queries are `native` ("The queries"). Their tests run in a world of
 units (`tools/recomp/tests/unit_queries.py`): a map-world whose tiles' stacks
 hold a unit, its army's units of one type or several, an army in the army,
 units whose container is no army and units around it, with the rules, the
-first players and the alliances they read. The tiles' `get_unit` and
-`is_water` are copies of the game's there.
+first players and the alliances they read. The tiles' `get_unit`,
+`is_water` and the base's `has_road` are copies of the game's there. Moving
+and transport ("Moving and transport") are `native` too, tested in the same
+worlds, with terrains, and a third of them a transports' world: the units
+on the unit's tile outside its army are its owner's, of a type that carries
+units. The popup's functions are the tester's stubs.
 
 ## Open questions
 
@@ -415,6 +550,5 @@ first players and the alliances they read. The tiles' `get_unit` and
 - What `state` 0xf is, which lets a sea unit see as far as a fortified one.
 - The name's length: 0x3c is the room to the next field; nothing found
   copies a name with a bound.
-- Whether `container` holds a transport too, and the states that C3X names
-  but the code here was not seen to compare.
+- The states that C3X names but the code here was not seen to compare.
 - The slots named `unknown_` and C3X's guesses.

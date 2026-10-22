@@ -1063,7 +1063,8 @@ classes are in `docs/re/stack.md`, "Classes". Decisions:
   those reads find their frames there, and so do its calls into those four units'
   queries and into the queries that call them (`army_type`, `can_see_tile`, an
   army's recursion, the strengths and sight, and the queries of who holds a tile
-  and of the units on it, #117), which also hold the callee-saved registers these
+  and of the units on it, #117, moving between tiles and transport, #118), which
+  also hold the callee-saved registers these
   save as the original holds them at the call (`units::Holding` in
   `civ3/include/civ3/game/unit.h`, and `has_ability_at` in
   `civ3/game/unit_queries.cpp`). Otherwise its

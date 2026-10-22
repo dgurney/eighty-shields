@@ -139,10 +139,13 @@ order and register arguments as "<register>=<kind>":
   read, and their arguments (player_queries.py);
 - query-unit, query-unit-type, query-owner, query-ability, query-terrain,
   query-x, query-y, query-game-setup, query-civ, query-at-x, query-at-y,
-  query-filter, query-filter-arg: a unit of a world of units, armies and
-  stacks on a map-world, with the rules and players its queries read, a
-  unit type of such rules, the GAME object's alliances, places of such a
-  world, the count's filters, and their arguments (unit_queries.py);
+  query-filter, query-filter-arg, query-passenger, query-direction,
+  query-step-x, query-step-y, query-here-x, query-here-y: a unit of a world
+  of units, armies and stacks on a map-world, with the rules and players
+  its queries read, a unit type of such rules, the GAME object's alliances,
+  places of such a world and their neighbours, the count's filters and
+  their arguments, another unit of the world and a direction
+  (unit_queries.py);
 - bool: a byte's flag, 0 or 1, now and then with random high bytes;
 - one-of:<value>,...: one of the values (mostly, in random states); the
   edge states take bools' and one-of's edge cases from a hash of their
@@ -360,7 +363,8 @@ game's lists, what the units'
 functions call on other objects, a city's animation's set-up and the deferred
 deletion of a listed object, the game's error message, the C runtime's
 iterators over arrays of objects, the popup's parameters of an unexpected
-count and the text labels' check), are stubs that both
+count, the text labels' check and the popup of a choice of transports), are
+stubs that both
 sides run (hand-written code calls the stub of a function it names, a
 native function's direct calls too, which the tester makes through its
 adapter's name). A function of STUBS that is hand-written
@@ -1289,6 +1293,12 @@ GAME_STUBS = {
     "text_param_int": Guest(2, RESULT + ("ret",), game=True),
     "text_param_string": Guest(4, RESULT + ("ret",), game=True),
     "text_buffer_check_ptr": Guest(1, ("mov eax, dword ptr [esp+4]", "ret 4"), this=True, game=True),
+    # The popup that select_transport shows (civ3/game/unit_moves.cpp): its
+    # text, a choice and its showing, which the call log has with their
+    # arguments; the choice the player makes is the queue's.
+    "popup_set_text_key": Guest(5, RESULT + ("ret 20",), this=True, game=True),
+    "popup_add_choice": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "popup_show": Guest(2, RESULT + ("ret 8",), this=True, game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1307,7 +1317,8 @@ STUBS = {
               0x005dcab0: "error_message",
               0x00668ccf: "eh_vector_constructor_iterator", 0x00668a63: "eh_vector_destructor_iterator",
               0x0063e350: "text_param_int", 0x0063e390: "text_param_string",
-              0x0062b460: "text_buffer_check_ptr"},
+              0x0062b460: "text_buffer_check_ptr", 0x0047ccc0: "popup_set_text_key", 0x00639ad0: "popup_add_choice",
+              0x0062daf0: "popup_show"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -1323,7 +1334,8 @@ STUBS = {
             0x005cdac0: "error_message",
             0x0064a4af: "eh_vector_constructor_iterator", 0x0064a257: "eh_vector_destructor_iterator",
             0x0061c570: "text_param_int", 0x0061c5a0: "text_param_string",
-            0x0060f6a0: "text_buffer_check_ptr"},
+            0x0060f6a0: "text_buffer_check_ptr", 0x00495840: "popup_set_text_key", 0x006193a0: "popup_add_choice",
+            0x00611530: "popup_show"},
 }
 
 

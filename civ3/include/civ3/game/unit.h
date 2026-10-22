@@ -73,7 +73,7 @@ struct UnitLayout {
 	uint8_t selected;                  // 0x05c, the unit the player has selected
 	uint8_t unknown_5d;                // 0x05d
 	uint8_t pad0[0x60 - 0x5e];
-	int32_t container;                 // 0x060, the id of the army it is in, or -1
+	int32_t container;                 // 0x060, the id of the army or transport it is in, or -1
 	int32_t state;                     // 0x064, its orders: Unit::State
 	uint8_t automated;                 // 0x068
 	uint8_t pad1[0x6c - 0x69];
@@ -361,6 +361,38 @@ bool is_visible_to(rc::Cpu& c, Unit u, int32_t player, uint32_t unused);
 // barbarians themselves.
 int32_t owner_seen_by(rc::Cpu& c, Unit u, int32_t player);
 
+// Moving between tiles and transport (civ3/game/unit_moves.cpp,
+// docs/re/units.md, "Moving and transport").
+//
+// What stops it moving from (x, y) to the neighbouring (to_x, to_y): 0 for
+// nothing (a city of its own there, an air unit, or the terrain lets it), 1
+// for a land unit's terrain that it may cross only from road to road, 2 for
+// a sea unit's land, or the land of both corners a diagonal step passes
+// between, 3 for a land unit's water without a transport there, 4 for a sea
+// unit's terrain it cannot land on. With `transport`, a land unit may board
+// a transport on the water and a sea unit go where what it carries can
+// disembark.
+int32_t can_pass_between(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t to_x, int32_t to_y, bool transport);
+// Why it cannot step to the neighbouring tile in a direction (neighbor_offset's
+// index), 0 if it can: 2 without moves left, 3, 5, 7 and 6 against units or a
+// city it cannot attack, 4 a city a sea or air unit attacks, 8 after an attack
+// without blitz, 9 and 0xa into the territory of a player it is at peace with,
+// 0xc, 0xd, 0xf and 0x11 for can_pass_between's 1 to 4, 0x10 off the map.
+// `amphibious` lets an amphibious unit that has attacked attack from the sea.
+int32_t can_move_to_adjacent_tile(rc::Cpu& c, Unit u, int32_t direction, bool amphibious);
+// Whether `passenger` can board it, a transport of the same owner on the
+// passenger's tile: room for it and what it carries, its class against the
+// transport's restrictions (aircraft, foot units, tactical missiles), an army
+// only into an army.
+bool can_load(rc::Cpu& c, Unit transport, Unit passenger);
+// A transport on (x, y) that it can board, or none: the first, or with `ask`
+// for the player at the screen the one the player picks among several.
+Unit select_transport(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask);
+// Whether one of the units it carries can go ashore at (x, y): one with moves
+// left onto passable terrain, a tile no one holds or its owner's, or an
+// amphibious unit's attack; a carrier of aircraft only into a city.
+bool can_disembark_anything(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+
 } // namespace units
 
 namespace biq::unit_type {
@@ -389,6 +421,11 @@ CIV3_NATIVE(thiscall, civ3::units::owner_seen_by, unit_owner_seen_by);
 CIV3_NATIVE(thiscall, civ3::units::can_see_tile, unit_can_see_tile);
 CIV3_NATIVE(thiscall, civ3::units::is_visible_to, unit_is_visible_to);
 CIV3_NATIVE(cdecl, civ3::biq::unit_type::max_move_points, unit_type_max_move_points);
+CIV3_NATIVE(thiscall, civ3::units::can_pass_between, unit_can_pass_between);
+CIV3_NATIVE(thiscall, civ3::units::can_move_to_adjacent_tile, unit_can_move_to_adjacent_tile);
+CIV3_NATIVE(thiscall, civ3::units::can_load, unit_can_load);
+CIV3_NATIVE(thiscall, civ3::units::select_transport, unit_select_transport);
+CIV3_NATIVE(thiscall, civ3::units::can_disembark_anything, unit_can_disembark_anything);
 
 namespace civ3::units {
 

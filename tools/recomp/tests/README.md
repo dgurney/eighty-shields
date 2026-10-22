@@ -511,7 +511,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   by their game entries (from a table of the test's, as the copies push the
   game's addresses too) and zero an element whose constructor is not a
   copy, the popup and error box of an unexpected count in a scenario and
-  the text labels' check, and `exit`, `_exit` and
+  the text labels' check, the popup of a choice of transports (its text, a
+  choice, and its showing, whose choice is the queue's), and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return, but for the registers, esp among them,

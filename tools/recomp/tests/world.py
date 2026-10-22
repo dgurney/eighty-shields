@@ -168,7 +168,7 @@ PLAYER_FOURCC = int.from_bytes(b"LEAD", "little")
 # gen_overrides' guest tile_overlays answers as the tile's own does: the
 # others hold random words, so that a call through one of them fails.
 TILE_WORLD_SLOTS = {0xB8: "tile_get_landmass", 0x1C: "tile_has_camp", 0xB4: "tile_get_city", 0x8C: "tile_is_water",
-                    0xA0: "dataio_size"}
+                    0xA0: "dataio_size", 0x64: "tile_base_has_road"}
 TILE_OVERLAYS_SLOT = 0xA8
 # has_building, city_owner and building_owner: gen_overrides' guests
 # tile_has_building_guest, tile_city_owner_guest and tile_building_owner_guest.
