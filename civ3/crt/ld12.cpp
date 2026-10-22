@@ -532,7 +532,10 @@ CIV3_CDECL(__strgtold12) {
 			found_digit = true;
 			found_point = true;
 			if (!manlen)
-				for (; ch == '0'; next()) exp_adjust--;
+				while (ch == '0') {
+					exp_adjust--;
+					next();
+				}
 			for (; digit(); next()) {
 				if (manlen < 25) {
 					store_digit();
