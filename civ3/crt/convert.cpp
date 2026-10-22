@@ -7,7 +7,6 @@
 // as later code reads their callees' frames there too.
 
 #include "c_locale.h"
-#include "civ3/crt/runtime.h"
 
 // _itoa's and _ultoa's conversion: (value, buffer, radix, negative).
 CIV3_RECOMPILED(xtoa);
@@ -19,13 +18,13 @@ using namespace civ3::crt;
 // error, 1 never ends (it writes until it faults), and above 36 the digits
 // go on past 'z'. The original has an ebp frame: later code reads the ebp it
 // saves, and xtoa saves the original's.
-civ3::gaddr<char> civ3::crt::_itoa(rc::Cpu& c, int32_t value, gaddr<char> buffer, int32_t radix) {
-	const bool negative = radix == 10 && value < 0;
-	leave(c, -4, c.ebp);
-	const Holding ebp = frame_pointer(c);
-	call_at(c, 4, civ3_xtoa,
-	        {static_cast<uint32_t>(value), buffer.addr, negative ? 10u : static_cast<uint32_t>(radix), negative});
-	return buffer;
+CIV3_CDECL(_itoa) {
+	const uint32_t value = A(0), buffer = A(1), radix = A(2);
+	const bool negative = radix == 10 && static_cast<int32_t>(value) < 0;
+	civ3::leave(c, -4, c.ebp);
+	const civ3::Holding ebp = civ3::frame_pointer(c);
+	civ3::call_at(c, 4, civ3_xtoa, {value, buffer, negative ? 10 : radix, negative});
+	return A(1);
 }
 
 // Leading white space, one sign and decimal digits by the ctype table, the
@@ -49,7 +48,4 @@ CIV3_CDECL(atol) {
 CIV3_CDECL(atoi) { return civ3::call(c, civ3_atol, {A(0)}, civ3::entries::atoi + 9); }
 
 // abs(INT_MIN) is INT_MIN, as the original's `neg` gives.
-int32_t civ3::crt::abs(rc::Cpu&, int32_t v) { return v < 0 ? static_cast<int32_t>(0 - static_cast<uint32_t>(v)) : v; }
-
-CIV3_ADAPTER(_itoa, civ3::crt::_itoa);
-CIV3_ADAPTER(abs, civ3::crt::abs);
+CIV3_CDECL(abs) { return static_cast<int32_t>(A(0)) < 0 ? 0 - A(0) : A(0); }

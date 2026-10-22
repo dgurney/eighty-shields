@@ -363,20 +363,18 @@ difference can be bisected against. Every override is checked twice:
   overrides on and off (or against a baseline from before the override), on
   the same machine, for each release. `tools/tests/golden-check.sh` brings
   both releases' builds with and without overrides up to date, runs all
-  four at once and compares them. Its hashes are of memory and by value
-  ("Testing aids"), which must agree: a change that leaves one the same and
-  not the other is reported as a failure.
+  four at once and compares them: the value hashes ("Testing aids") and the
+  saves without the bytes the game never set (`docs/re/heap.md`).
 
-The memory hashes hold for as long as hand-written code keeps the
-original's memory, which it must while recompiled code reads what it
-leaves. The finished program keeps only the original's game logic, so the
-first change that has to leave memory otherwise (the heap, a call site of
-#102 whose frame later code reads, game objects on the host) switches the
-check: from then on a change must give the same value hashes and saves
-without the bytes the game never set (`GOLDEN_BY=value
-tools/tests/golden-check.sh`, `docs/re/heap.md`), and the memory hashes and
-`CIV3R_STATE_DUMP` are aids for finding where two runs differ. That change
-records the switch here and in `docs/ROADMAP.md`. What a heap with another
+The finished program keeps only the original's game logic, not its memory,
+so a change must give the same value hashes and saves, and the memory
+hashes and `CIV3R_STATE_DUMP` are aids for finding where two runs differ.
+`golden-check.sh` reports a pair whose memory hashes differ, and with
+`GOLDEN_BY=memory` compares them and the whole saves too, and fails a pair
+whose memory and value hashes disagree: the check for a change that should
+leave memory as it was. The switch came with #102: hand-written code no
+longer keeps the bytes of the original's frames that only don't-care reads
+read ("What a hand-written function keeps"). What a heap with another
 layout has to keep of the original's is in `docs/re/heap.md`, "What the game
 reads". The `overrides` suite compares guest state under Unicorn, which
 holds until whole subsystems are native.
@@ -1024,10 +1022,10 @@ const Tile t = civ3::direct<civ3::map::tile>(c, depth, map, index);
   and return addresses of direct calls (`player_find_enemy_near` keeps a byte of its
   calls' argument slot, and Steam's `tile_at` keeps the return address of its call of
   `map_tile`), and the tester compares them by the caller's keeps. A plain C++ call
-  that leaves nothing is correct only where nothing of the call is kept, which the C
-  runtime's callers check per call site (below); for the game's own functions that
-  waits until enough of the game is hand-written that the readers are gone. A
-  function without a result leaves eax as its code leaves it, and
+  that leaves nothing is enough where nothing of the call is kept, which since #102
+  holds for every frame byte ("What a hand-written function keeps"), but not for
+  every register: the map helpers leave the upper halves of ecx and edx that their
+  callers read. A function without a result leaves eax as its code leaves it, and
   callers that pass that on read `c.eax` (operator delete's, which free's path sets).
 - **In the tester a direct call goes through the adapter**, `civ3_<name>`, which
   `CIV3_NATIVE` names: there a stub takes the place of a function that needs the rest
@@ -1060,24 +1058,16 @@ The self-check's planted bugs in native functions are native functions with adap
 too, so it checks the adapters' conversions.
 
 Hand-written callers of the C runtime's string, memory and character functions call
-the host's C library instead (#102) wherever that leaves no byte that later code reads.
-The host's functions, such as `std::memset`, `std::strchr` and `strcasecmp`, and the typed
-views' `Text::set` (the original's `strncpy(field, s, N - 1); field[N - 1] = 0`) do what
-the runtime's do for
-the arguments these callers pass (the C locale, strings that don't overlap, and
-comparisons only tested for zero). Where the original's call leaves bytes that later
-code reads, its arguments, its return address or the registers the runtime function
-saves (`kept.json`), the caller keeps `civ3::direct`; the `overrides` suite finds
-these, as it compares the dead stack by its last writer's keeps, and the golden
-master's hashes alone don't, as no session's hashed memory depends on those bytes.
-They are most of the calls: Steam's `memcpy` saves esi, edi and ebp where later code
-reads them, GOG's `strncpy` ebx and GOG's `_itoa` and `_strnicmp` their registers, and
-Steam's text functions and GOG's `string_trim_start` have their calls' arguments and
-return addresses read. The heap, the streams (which go through the HLE's file system
-and the runtime's `FILE` in guest memory), `_ftol` (whose frame later code reads nearly
-whole), the array iterators (which call guest constructors) and `sprintf` stay the
-original's. A runtime function that no hand-written caller calls any more goes back to
-`readable` with its guest ABI (`strncmp`).
+the host's C library instead (#102): such as `std::memset`, `std::strchr` and
+`strcasecmp`, and the typed views' `Text::set` (the original's `strncpy(field, s, N -
+1); field[N - 1] = 0`) and `Text::strncpy`. For the arguments these callers pass (the
+C locale, strings that don't overlap, comparisons only tested for zero, `_itoa` in
+decimal) they do what the runtime's do; what the original's calls leave on the stack
+only don't-care reads read. Those runtime functions are `readable` again, with their
+guest ABI, for recompiled callers. The heap, the streams (which go through the HLE's
+file system and the runtime's `FILE` in guest memory), `_ftol` (the x87 stack, and
+its edx, which callers read), the array iterators (which call guest constructors)
+and `sprintf` stay the original's, called with `civ3::direct`.
 
 ### What a hand-written function keeps
 
@@ -1089,16 +1079,18 @@ change: of the dead stack, only the bytes that a stack temporary carries into th
 game's date, which every save holds; of the registers' merges, nothing. The reads'
 classes are in `docs/re/stack.md`, "Classes". Decisions:
 
-- **Don't-care bytes stay in the golden master and `savediff.py`.** They change
-  neither the game's course nor its saves, but some reach memory that the golden
-  master hashes, at addresses that move (heap objects), and a list of exceptions
-  would hide a real difference there. So a function that drops its frame still
-  writes the bytes of it that later code reads, whatever their class: those of
-  `tools/recomp/data/kept.json`, which the runs give (`python -m recomp audit
-  --kept`). They are about 1100 bytes of 72 functions in Steam and 57 in GOG,
-  mostly saved registers and locals of the engine's decoders and the C runtime
-  at the depths an uninitialised local higher up finds, and the tester compares
-  just those (#72).
+- **Don't-care bytes are not kept.** They change neither the game's course nor its
+  saves, so a function need not write them. Some reach memory that the memory
+  hashes cover, at addresses that move (heap objects), which is why the golden
+  master compares by value (above). Until #102 they were kept, about 1100 bytes of
+  72 functions in Steam and 57 in GOG, mostly saved registers and locals of the
+  engine's decoders and the C runtime at the depths an uninitialised local higher
+  up finds (#72). `tools/recomp/data/kept.json` (`python -m recomp audit --kept`)
+  now lists the bytes of the reads that matter, the save class's, which no
+  hand-written function writes, and the tester compares just those. Hand-written
+  code written before still writes the don't-care bytes (`civ3::leave`, the calls'
+  depths and return addresses, the registers held for callees below), which it can
+  drop.
 - **Calls at the original's depths.** Later code reads a callee's kept bytes where
   the original's call left them, so a function that drops its frame still calls at
   the esp the original calls at, below the frame it does not write (`civ3::call_at`,
@@ -1118,7 +1110,7 @@ classes are in `docs/re/stack.md`, "Classes". Decisions:
   (a buffer, a structure a callee fills, a count) stays in guest memory at the
   original's place in the frame, as the callee reads and writes it there; the other
   locals are C++ locals.
-- **Bytes that matter** (the date's) are among them, as the runs read them.
+- **Bytes that matter** (the date's) are kept, as the runs read them.
 - **Registers**: a function leaves in ecx and edx what its callers read as a
   result or by convention, and what they push to a slot that a run reads
   (`kept.json`, from `registers.py`'s known reads and the runs'), as part of its

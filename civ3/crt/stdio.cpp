@@ -14,6 +14,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 
+CIV3_HAND_WRITTEN(memcpy);
 CIV3_HAND_WRITTEN(_errno);
 CIV3_HAND_WRITTEN(__doserrno);
 CIV3_HAND_WRITTEN(_dosmaperr);

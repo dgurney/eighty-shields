@@ -49,6 +49,11 @@ template <class T = char> inline T* ptr(const rc::Cpu& c, uint32_t a) { return r
 inline uint32_t addr(const rc::Cpu& c, const void* p) {
 	return static_cast<uint32_t>(static_cast<const uint8_t*>(p) - c.mem);
 }
+// strcpy of guest strings that don't overlap, which the compiler cannot tell
+// of two pointers into the same block.
+inline void copy_str(const rc::Cpu& c, uint32_t dst, uint32_t src) {
+	std::memcpy(ptr(c, dst), ptr(c, src), std::strlen(ptr(c, src)) + 1);
+}
 
 // A divide error (#DE) in a function whose original divides with `div`: the
 // recompiled `div` traps the same way. The return address says where the

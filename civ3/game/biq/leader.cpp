@@ -27,8 +27,7 @@ CIV3_THISCALL(biq_leader_reset, 1) {
 	const Holding esi(c, &Cpu::esi, r.addr), ebx(c, &Cpu::ebx, 0);
 	r.custom_civ_data() = 0;
 	r.human() = static_cast<int32_t>(human);
-	civ3::direct<civ3::crt::strncpy>(c, depth, r.name().addr, civ3::globals::ansi_empty, 0x27);
-	r.name().bytes()[0x27] = 0;
+	r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
 	r.gender() = 0;
 	r.difficulty() = Leader::default_difficulty;
 	r.initial_era() = 0;

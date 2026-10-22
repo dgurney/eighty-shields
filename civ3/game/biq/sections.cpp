@@ -277,12 +277,10 @@ void add_job(Cpu& c, const Scenario& s, uint32_t index, uint32_t entry, int32_t 
 	};
 	const uint32_t name = label(0);
 	c.edi = job().addr;
-	civ3::direct<civ3::crt::strncpy>(c, depth, job().name().addr, name, 0x1f);
-	job().name().bytes()[0x1f] = 0;
+	job().name() = civ3::ptr(c, name);
 	c.edi = job().addr;
-	civ3::direct<civ3::crt::strncpy>(c, depth + 12, job().civilopedia_entry().addr, entry, 0x1f);
+	job().civilopedia_entry() = civ3::ptr(c, entry);
 	c.ebp = 1;
-	job().civilopedia_entry().bytes()[0x1f] = 0;
 	if (index == biq::WorkerJob::airfield) {
 		c.edi = job().addr;
 		job().turns() = static_cast<int32_t>(civ3::call_at(c, depth + 24, civ3_clamp_int, {1, 1, 1000}));
@@ -293,8 +291,7 @@ void add_job(Cpu& c, const Scenario& s, uint32_t index, uint32_t entry, int32_t 
 	for (uint32_t k = 0; k < 2; ++k) job().required_resources()[k] = -1;
 	const uint32_t order = label(1);
 	c.edi = job().addr;
-	civ3::direct<civ3::crt::strncpy>(c, depth, job().order().addr, order, 0x1f);
-	job().order().bytes()[0x1f] = 0;
+	job().order() = civ3::ptr(c, order);
 }
 
 } // namespace
@@ -363,11 +360,9 @@ CIV3_THISCALL(scenario_read_units, 1) {
 			c.ebx = static_cast<uint32_t>(i);
 			c.ebp = static_cast<uint32_t>(i) * civ3::elem_size<biq::Unit>;
 			c.edi = u.addr;
-			civ3::direct<civ3::crt::strncpy>(c, depth, u.custom_name().addr, u.name().addr, 0x38);
-			u.custom_name().bytes()[0x38] = 0;
+			u.custom_name() = civ3::ptr(c, u.name().addr);
 			c.edi = s.units()[static_cast<uint32_t>(i)].addr;
-			civ3::direct<civ3::crt::strncpy>(c, depth + 12, c.edi, civ3::globals::ansi_empty, 0x1f);
-			s.units()[static_cast<uint32_t>(i)].name().bytes()[0x1f] = 0;
+			s.units()[static_cast<uint32_t>(i)].name() = civ3::ptr(c, civ3::globals::ansi_empty);
 			eax = static_cast<uint32_t>(s.unit_count().get());
 		}
 	}

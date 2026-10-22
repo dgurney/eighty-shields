@@ -35,6 +35,13 @@ uint32_t rd32(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 void wr8(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr8(c.mem, a, static_cast<uint8_t>(v)); }
 void wr32(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 uint32_t length(const rc::Cpu& c, uint32_t s) { return static_cast<uint32_t>(std::strlen(civ3::ptr(c, s))); }
+// isspace's set in the C locale: space, tab, LF, VT, FF and CR.
+bool space(const rc::Cpu& c, uint32_t at) { return std::isspace(rd8(c, at)); }
+// Where the last LF in s is, or 0.
+uint32_t last_newline(const rc::Cpu& c, uint32_t s) {
+	const char* lf = std::strrchr(civ3::ptr(c, s), '\n');
+	return lf ? civ3::addr(c, lf) : 0;
+}
 
 namespace crt = civ3::crt;
 
@@ -62,12 +69,6 @@ bool at_eof(const rc::Cpu& c, uint32_t stream) { return CrtFile(c, stream).flag(
 
 } // namespace
 
-CIV3_HAND_WRITTEN(strlen);
-CIV3_HAND_WRITTEN(strcpy);
-CIV3_HAND_WRITTEN(strcat);
-CIV3_HAND_WRITTEN(strchr);
-CIV3_HAND_WRITTEN(_stricmp);
-CIV3_HAND_WRITTEN(_strnicmp);
 CIV3_HAND_WRITTEN(fopen);
 CIV3_HAND_WRITTEN(fseek);
 CIV3_HAND_WRITTEN(rewind);
@@ -145,7 +146,7 @@ CIV3_HAND_WRITTEN(string_append);
 // strip_newline(s): the last LF in s cut off, with what follows it. Later
 // code reads where it was, which the original keeps in its frame.
 CIV3_CDECL(string_strip_newline) {
-	const uint32_t lf = civ3::direct<civ3::crt::strrchr>(c, 0x54, A(0), '\n').addr;
+	const uint32_t lf = last_newline(c, A(0));
 	civ3::leave(c, -8, lf);
 	if (lf) wr8(c, lf, 0);
 	return lf;
@@ -154,32 +155,31 @@ CIV3_CDECL(string_strip_newline) {
 // trim_end(s): white space cut off s's end, from its last byte back while it
 // is a space. Of an empty string that is the byte before it, and the bytes
 // before that while they are. Later code reads the length, which the
-// original keeps in its frame, and the return address of its last call.
+// original keeps in its frame.
 CIV3_CDECL(string_trim_end) {
-	constexpr uint32_t self = civ3::entries::string_trim_end, depth = 0x58;
 	const uint32_t s = A(0);
-	const uint32_t n = civ3::direct<civ3::crt::strlen>(c, depth, s);
+	const uint32_t n = length(c, s);
 	civ3::leave(c, -0xc, n);
 	uint32_t p = s + n - 1;
-	while (civ3::direct<civ3::crt::isspace>(c, {depth, self + 0x3d}, rd8(c, p))) wr8(c, p--, 0);
+	while (space(c, p)) wr8(c, p--, 0);
 	return 0;
 }
 
 // trim_start(s): the white space at s's start cut off, the rest moved to the
-// start with strcpy; returns strcpy's result, or 0 if there was none. Later
-// code reads the ebp, ebx and edi the original saves, where the white space
-// ended, which it keeps in its frame, and its last call's return address or
-// argument.
+// start as strcpy moves it; returns s, or 0 if there was none. Later code
+// reads the ebp, ebx and edi the original saves, and where the white space
+// ended, which it keeps in its frame.
 CIV3_CDECL(string_trim_start) {
-	constexpr uint32_t self = civ3::entries::string_trim_start, depth = 0x54;
 	const uint32_t s = A(0);
 	civ3::leave(c, -4, c.ebp);
 	civ3::leave(c, -0x4c, c.ebx);
 	civ3::leave(c, -0x54, c.edi);
 	uint32_t p = s;
-	while (civ3::direct<civ3::crt::isspace>(c, {depth, self + 0x1c}, rd8(c, p))) ++p;
+	while (space(c, p)) ++p;
 	civ3::leave(c, -8, p);
-	return p != s ? civ3::direct<civ3::crt::strcpy>(c, depth, s, p).addr : 0;
+	if (p == s) return 0;
+	std::memmove(civ3::ptr(c, s), civ3::ptr(c, p), length(c, p) + 1);
+	return s;
 }
 
 // trim(s): both ends. Later code reads the ebp, ebx and edi the original
@@ -327,26 +327,25 @@ uint32_t reader_open(rc::Cpu& c) {
 	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const uint32_t own_name = reader.addr + name_field;
 	const bool other_name =
-		name && civ3::direct<crt::_strnicmp>(c, here(0x3d), name, own_name,
-	                                         civ3::direct<crt::strlen>(c, here(0x29), name)) != 0;
+		name && strncasecmp(civ3::ptr(c, name), civ3::ptr(c, own_name), length(c, name)) != 0;
 	if (other_name || !reader.stream().get()) {
 		if (other_name) {
-			civ3::direct<crt::strcpy>(c, here(0x58), own_name, name);
-			if (!civ3::direct<crt::strchr>(c, here(0x69), own_name, '.').addr)
-				civ3::direct<crt::strcat>(c, here(0x81), own_name, civ3::globals::str_txt);
+			civ3::copy_str(c, own_name, name);
+			if (!std::strchr(civ3::ptr(c, own_name), '.'))
+				civ3::copy_str(c, own_name + length(c, own_name), civ3::globals::str_txt);
 			c.ecx = reader.addr;
 			call(civ3_text_reader_close, {}, 0x8c);
 		}
 		const uint32_t stream = call(civ3_search_path_fopen, {own_name, civ3::globals::str_rt}, other_name ? 0x9d : 0xfe);
 		reader.stream().set(stream);
 		if (!stream) return 1;
-		civ3::direct<crt::strcpy>(c, here(other_name ? 0xd3 : 0x133), reader.addr + path_field, search_buffer);
+		civ3::copy_str(c, reader.addr + path_field, search_buffer);
 	} else {
 		wr32(c, found, 1);
 	}
 	if (!rd32(c, key_slot)) return 0;
-	civ3::direct<crt::strcpy>(c, here(0x14a), key_buffer, civ3::globals::str_hash);
-	civ3::direct<crt::strcat>(c, here(0x15a), key_buffer, rd32(c, key_slot));
+	civ3::copy_str(c, key_buffer, civ3::globals::str_hash);
+	civ3::copy_str(c, key_buffer + length(c, key_buffer), rd32(c, key_slot));
 	const TextReader self(c, rd32(c, this_slot));
 	const auto stream = [&] { return self.stream().get(); };
 	const uint32_t offset = call(civ3_text_index_find, {self.addr + name_field, rd32(c, key_slot)}, 0x176);
@@ -372,7 +371,7 @@ uint32_t reader_open(rc::Cpu& c) {
 			call(civ3_string_strip_newline, {self.line().get()}, 0x261);
 			call(civ3_string_trim, {self.line().get()}, 0x273);
 		}
-		if (!civ3::direct<crt::_stricmp>(c, here(0x289), key_buffer, self.line().get())) break;
+		if (!strcasecmp(civ3::ptr(c, key_buffer), civ3::ptr(c, self.line().get()))) break;
 	}
 	self.next().set(self.line().get());
 	return 0;
@@ -457,14 +456,6 @@ uint32_t inline_strcpy(rc::Cpu& c, uint32_t dst, uint32_t src) {
 	return src;
 }
 
-// isspace's set in the C locale: space, tab, LF, VT, FF and CR.
-bool space(const rc::Cpu& c, uint32_t at) { return std::isspace(rd8(c, at)); }
-// Where the last LF in s is, or 0.
-uint32_t last_newline(const rc::Cpu& c, uint32_t s) {
-	const char* lf = std::strrchr(civ3::ptr(c, s), '\n');
-	return lf ? civ3::addr(c, lf) : 0;
-}
-
 } // namespace
 
 // ------------------------------------------------------------ strings
@@ -483,14 +474,12 @@ CIV3_CDECL(string_trim_end) {
 }
 
 // trim_start(s), as Steam's (above), but strcpy inlined: it returns where
-// that stopped reading, or 0 without white space. Later code reads the
-// return addresses of the calls.
+// that stopped reading, or 0 without white space.
 CIV3_CDECL(string_trim_start) {
-	constexpr uint32_t self = civ3::entries::string_trim_start;
 	const uint32_t s = A(0);
-	if (!civ3::direct<civ3::crt::isspace>(c, {8, self + 0x12}, rd8(c, s))) return 0;
+	if (!space(c, s)) return 0;
 	uint32_t p = s + 1;
-	while (civ3::direct<civ3::crt::isspace>(c, {8, self + 0x24}, rd8(c, p))) ++p;
+	while (space(c, p)) ++p;
 	return inline_strcpy(c, s, p);
 }
 
@@ -610,7 +599,7 @@ CIV3_THISCALL(text_reader_open, 2) {
 		const uint32_t n = length(c, name);
 		c.edi = name + n + 1;
 		c.ebx = own_name;
-		other_name = civ3::direct<civ3::crt::_strnicmp>(c, depth, name, own_name, n) != 0;
+		other_name = strncasecmp(civ3::ptr(c, name), civ3::ptr(c, own_name), n) != 0;
 	}
 	if (other_name || !reader.stream().get()) {
 		if (other_name) {

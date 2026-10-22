@@ -9,14 +9,15 @@
 #
 # By default the pairs are build and build-off-steam, build-gog and
 # build-off-gog. Each build plays the install it was configured with
-# (CIV3_DIR). Exits 1 if a pair differs or a session failed. A pair whose
-# memory hashes agree but whose value hashes don't, or the other way round,
-# is reported as such: while hand-written code keeps the original's memory,
-# the two hashes must agree on every change (#103).
+# (CIV3_DIR). Exits 1 if a pair differs or a session failed. Compared are
+# the value hashes and the saves without the bytes the game never set
+# (GOLDEN_UNSET=ignore): hand-written code keeps only what matters to the
+# game, not the original's memory (docs/ARCHITECTURE.md, "Hand-written
+# functions"). A pair whose memory hashes differ is reported, as an aid.
 #
-# With GOLDEN_BY=value, only the value hashes and the saves, without the
-# bytes the game never set (GOLDEN_UNSET=ignore), are compared: the check
-# for a change that leaves memory otherwise than the original.
+# With GOLDEN_BY=memory, the memory hashes and the whole saves are compared
+# too, and a pair whose memory and value hashes disagree fails: the check
+# for a change that should leave memory as it was.
 # Bash reads a script as it runs it: as one command, this one is read
 # whole first, so that editing it during a run does not change the run.
 {
@@ -52,9 +53,9 @@ for b in "${builds[@]}"; do
 	ninja -C "$b"
 done
 
-by_value=0 unset_bytes=
-if [[ ${GOLDEN_BY:-} == value ]]; then
-	by_value=1 unset_bytes=ignore
+by_value=1 unset_bytes=ignore
+if [[ ${GOLDEN_BY:-value} == memory ]]; then
+	by_value=0 unset_bytes=
 fi
 pids=()
 for k in "${!builds[@]}"; do
@@ -88,6 +89,9 @@ for ((k = 0; k < $#; k += 2)); do
 			echo "$on and $off: the memory and value hashes disagree" >&2
 			failed=1
 		fi
+	fi
+	if ((by_value)) && ! same state "$work/$k.txt" "$work/$((k + 1)).txt"; then
+		echo "$on and $off: the memory hashes differ (not compared)"
 	fi
 	if diff -u --label "$off" --label "$on" <(compared "$work/$((k + 1)).txt") <(compared "$work/$k.txt"); then
 		echo "$on and $off: same hashes and saves ($(compared "$work/$k.txt" | grep -c .) lines)"

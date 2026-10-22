@@ -43,10 +43,8 @@ CIV3_THISCALL(biq_government_construct, 0) {
 	g.xenophobic() = 0;
 	g.force_resettlement() = 0;
 	// The calls' arguments pile up on the stack.
-	civ3::biq::copy_text(c, 8, g.name().addr, civ3::globals::ansi_empty, 0x3f);
-	g.name().bytes()[0x3f] = 0;
-	civ3::biq::copy_text(c, 0x14, g.civilopedia().addr, civ3::globals::ansi_empty, 0x1f);
-	g.civilopedia().bytes()[0x1f] = 0;
+	g.name() = civ3::ptr(c, civ3::globals::ansi_empty);
+	g.civilopedia() = civ3::ptr(c, civ3::globals::ansi_empty);
 	g.ruler_title_pairs() = 0;
 	for (uint32_t k = 0; k < 4; ++k) {
 		g.ruler_titles()[k][0].bytes()[0] = 0;

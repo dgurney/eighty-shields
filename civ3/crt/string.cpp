@@ -11,7 +11,6 @@
 // overlaps its source gets the same bytes.
 
 #include "c_locale.h"
-#include "civ3/crt/runtime.h"
 
 #include <cstring>
 
@@ -77,9 +76,7 @@ void pad(rc::Cpu& c, uint32_t d, uint32_t n) {
 
 } // namespace
 
-uint32_t civ3::crt::strlen(rc::Cpu& c, gaddr<const char> s) {
-	return static_cast<uint32_t>(std::strlen(ptr(c, s.addr)));
-}
+CIV3_CDECL(strlen) { return static_cast<uint32_t>(std::strlen(civ3::ptr(c, A(0)))); }
 
 // The original's loops: it copies bytes until the source is aligned, then
 // dwords, then the rest by bytes, and pads the count with zero bytes after
@@ -89,11 +86,11 @@ uint32_t civ3::crt::strlen(rc::Cpu& c, gaddr<const char> s) {
 // Forwards, so a destination below an overlapping source gets the same
 // bytes, and one above it reads what it wrote, as the original does. GOG's
 // later code reads ebx, which the original saves unless the count is 0.
-civ3::gaddr<char> civ3::crt::strncpy(rc::Cpu& c, gaddr<char> dst_, gaddr<const char> src, uint32_t n) {
-	const uint32_t dst = dst_.addr;
-	uint32_t s = src.addr, d = dst;
+CIV3_CDECL(strncpy) {
+	const uint32_t dst = A(0);
+	uint32_t s = A(1), d = dst, n = A(2);
 	if (!n) return dst;
-	leave(c, -12, c.ebx);
+	civ3::leave(c, -12, c.ebx);
 	for (; s & 3; ++s) {
 		const uint8_t b = rd8(c, s);
 		wr8(c, d++, b);
@@ -133,8 +130,9 @@ namespace {
 // copy backwards when the destination is above an overlapping source, so
 // the bytes come out as the host's memmove gives them, never the host's
 // memcpy, whose overlapping copies are undefined.
-uint32_t move(rc::Cpu& c, uint32_t dst, uint32_t src, uint32_t n) {
-	std::memmove(civ3::ptr(c, dst), civ3::ptr(c, src), n);
+uint32_t move(rc::Cpu& c) {
+	const uint32_t dst = A(0);
+	std::memmove(civ3::ptr(c, dst), civ3::ptr(c, A(1)), A(2));
 	return dst;
 }
 
@@ -142,16 +140,17 @@ uint32_t move(rc::Cpu& c, uint32_t dst, uint32_t src, uint32_t n) {
 
 // Steam's later code reads the registers the original saves: ebp, edi and
 // esi.
-civ3::gaddr<void> civ3::crt::memcpy(rc::Cpu& c, gaddr<void> dst, gaddr<const void> src, uint32_t n) {
-	leave(c, -4, c.ebp);
-	leave(c, -8, c.edi);
-	leave(c, -12, c.esi);
-	return move(c, dst.addr, src.addr, n);
+CIV3_CDECL(memcpy) {
+	civ3::leave(c, -4, c.ebp);
+	civ3::leave(c, -8, c.edi);
+	civ3::leave(c, -12, c.esi);
+	return move(c);
 }
-CIV3_CDECL(memmove) { return move(c, A(0), A(1), A(2)); }
+CIV3_CDECL(memmove) { return move(c); }
 
-civ3::gaddr<void> civ3::crt::memset(rc::Cpu& c, gaddr<void> dst, int32_t value, uint32_t n) {
-	std::memset(ptr(c, dst.addr), static_cast<uint8_t>(value), n);
+CIV3_CDECL(memset) {
+	const uint32_t dst = A(0);
+	std::memset(civ3::ptr(c, dst), static_cast<uint8_t>(A(1)), A(2));
 	return dst;
 }
 
@@ -159,15 +158,16 @@ CIV3_CDECL(strncmp) { return sign(std::strncmp(civ3::ptr(c, A(0)), civ3::ptr(c, 
 
 CIV3_CDECL(strcmp) { return sign(std::strcmp(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)))); }
 
-civ3::gaddr<char> civ3::crt::strcpy(rc::Cpu& c, gaddr<char> dst, gaddr<const char> src) {
-	copy_string(c, dst.addr, src.addr);
-	return dst;
+CIV3_CDECL(strcpy) {
+	copy_string(c, A(0), A(1));
+	return A(0);
 }
 
 // It finds the destination's terminator and copies over it with strcpy's
 // loop.
-civ3::gaddr<char> civ3::crt::strcat(rc::Cpu& c, gaddr<char> dst, gaddr<const char> src) {
-	copy_string(c, dst.addr + static_cast<uint32_t>(std::strlen(ptr(c, dst.addr))), src.addr);
+CIV3_CDECL(strcat) {
+	const uint32_t dst = A(0);
+	copy_string(c, dst + static_cast<uint32_t>(std::strlen(civ3::ptr(c, dst))), A(1));
 	return dst;
 }
 
@@ -210,9 +210,9 @@ CIV3_CDECL(strncat) {
 }
 
 // The terminator matches a character of 0.
-civ3::gaddr<char> civ3::crt::strchr(rc::Cpu& c, gaddr<const char> s, int32_t ch) {
-	const char* p = std::strchr(ptr(c, s.addr), static_cast<char>(ch));
-	return p ? addr(c, p) : 0;
+CIV3_CDECL(strchr) {
+	const char* p = std::strchr(civ3::ptr(c, A(0)), static_cast<char>(A(1)));
+	return p ? civ3::addr(c, p) : 0;
 }
 
 // The original's search is the naive one, from each place where the
@@ -229,25 +229,25 @@ CIV3_CDECL(strstr) {
 // In the C locale (civ3/crt/c_locale.h), as _strnicmp: folds ASCII letters
 // to lower case and compares the bytes as unsigned, giving -1, 0 or 1.
 // Steam's later code reads what the original saves of ebp, edi and ebx.
-int32_t civ3::crt::_stricmp(rc::Cpu& c, gaddr<const char> a_, gaddr<const char> b_) {
-	leave(c, -4, c.ebp);
-	leave(c, -8, c.edi);
-	leave(c, -16, c.ebx);
-	const uint8_t* a = ptr<uint8_t>(c, a_.addr);
-	const uint8_t* b = ptr<uint8_t>(c, b_.addr);
+CIV3_CDECL(_stricmp) {
+	civ3::leave(c, -4, c.ebp);
+	civ3::leave(c, -8, c.edi);
+	civ3::leave(c, -16, c.ebx);
+	const uint8_t* a = civ3::ptr<uint8_t>(c, A(0));
+	const uint8_t* b = civ3::ptr<uint8_t>(c, A(1));
 	for (uint32_t k = 0;; ++k) {
-		const uint32_t x = to_lower(a[k]), y = to_lower(b[k]);
-		if (x != y) return x < y ? -1 : 1;
+		const uint32_t x = civ3::crt::to_lower(a[k]), y = civ3::crt::to_lower(b[k]);
+		if (x != y) return x < y ? 0xFFFFFFFFu : 1;
 		if (!x) return 0;
 	}
 }
 
 // The original searches backwards from the terminator, which a character of
 // 0 finds. Steam's later code reads edi, which it saves.
-civ3::gaddr<char> civ3::crt::strrchr(rc::Cpu& c, gaddr<const char> s, int32_t ch) {
-	leave(c, -8, c.edi);
-	const char* p = std::strrchr(ptr(c, s.addr), static_cast<char>(ch));
-	return p ? addr(c, p) : 0;
+CIV3_CDECL(strrchr) {
+	civ3::leave(c, -8, c.edi);
+	const char* p = std::strrchr(civ3::ptr(c, A(0)), static_cast<char>(A(1)));
+	return p ? civ3::addr(c, p) : 0;
 }
 
 CIV3_CDECL(memchr) {
@@ -270,28 +270,18 @@ CIV3_CDECL(_strupr) {
 // and compares the bytes as unsigned, giving -1, 0 or 1. Later code reads
 // some of the registers the original saves: Steam's esi, GOG's edi and the
 // top byte of ebp.
-int32_t civ3::crt::_strnicmp(rc::Cpu& c, gaddr<const char> a_, gaddr<const char> b_, uint32_t n) {
-	leave(c, -4, c.ebp);
-	leave(c, -8, c.edi);
-	leave(c, -12, c.esi);
-	const uint8_t* a = ptr<uint8_t>(c, a_.addr);
-	const uint8_t* b = ptr<uint8_t>(c, b_.addr);
+CIV3_CDECL(_strnicmp) {
+	civ3::leave(c, -4, c.ebp);
+	civ3::leave(c, -8, c.edi);
+	civ3::leave(c, -12, c.esi);
+	const uint8_t* a = civ3::ptr<uint8_t>(c, A(0));
+	const uint8_t* b = civ3::ptr<uint8_t>(c, A(1));
+	const uint32_t n = A(2);
 	for (uint32_t k = 0; k < n; ++k) {
-		const uint32_t x = to_lower(a[k]), y = to_lower(b[k]);
-		if (x != y) return x < y ? -1 : 1;
+		const uint32_t x = civ3::crt::to_lower(a[k]), y = civ3::crt::to_lower(b[k]);
+		if (x != y) return x < y ? 0xFFFFFFFFu : 1;
 		if (!x) break;
 	}
 	return 0;
 }
-
-CIV3_ADAPTER(strlen, civ3::crt::strlen);
-CIV3_ADAPTER(strcpy, civ3::crt::strcpy);
-CIV3_ADAPTER(strcat, civ3::crt::strcat);
-CIV3_ADAPTER(strncpy, civ3::crt::strncpy);
-CIV3_ADAPTER(_stricmp, civ3::crt::_stricmp);
-CIV3_ADAPTER(_strnicmp, civ3::crt::_strnicmp);
-CIV3_ADAPTER(strchr, civ3::crt::strchr);
-CIV3_ADAPTER(strrchr, civ3::crt::strrchr);
-CIV3_ADAPTER(memcpy, civ3::crt::memcpy);
-CIV3_ADAPTER(memset, civ3::crt::memset);
 

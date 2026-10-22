@@ -82,16 +82,13 @@ every step, as OpenRCT2 did:
      tester's `overrides` suite runs both against the original code under
      Unicorn, from the same states).
 
-   The memory hashes need the original's layout, which hand-written code keeps
-   for as long as recompiled code reads what it leaves. The finished program
-   is the original's game logic, not its memory, so the golden master also
-   has a check by value (#103): a state hash from the typed views, which
-   must agree with the memory hash on every change while that holds, and
-   saves compared without the bytes the game never set (`docs/re/heap.md`).
-   The first change that has to leave memory different (the heap, objects
-   on the host) makes it the check that changes must pass
-   (`docs/ARCHITECTURE.md`, "Hand-written functions"), and records the
-   switch here.
+   The finished program is the original's game logic, not its memory, so
+   the golden master checks by value (#103): a state hash from the typed
+   views, and saves compared without the bytes the game never set
+   (`docs/re/heap.md`). The memory hashes, which need the original's layout,
+   are an aid. The switch came with #102, when hand-written code stopped
+   keeping the bytes of the original's frames that later code reads without
+   effect on the game (`docs/ARCHITECTURE.md`, "Hand-written functions").
 4. **Grow outwards.** Start with leaf utilities and data access, then subsystems
    (map, cities, combat, AI), keeping the recompiled code as the reference until
    nothing of it remains. At that point the game builds without the original exe's

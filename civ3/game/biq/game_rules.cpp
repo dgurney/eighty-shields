@@ -155,8 +155,7 @@ CIV3_THISCALL(biq_game_setup_reset, 0) {
 	g.capture_special_unit_vp() = 1000;
 	g.unknown_1a72() = 0;
 	g.gold_for_capture() = 0;
-	civ3::direct<civ3::crt::strncpy>(c, depth + 48, g.search_folders().addr, civ3::globals::ansi_empty, 0x144f);
-	g.search_folders().bytes()[0x144f] = 0;
+	g.search_folders() = civ3::ptr(c, civ3::globals::ansi_empty);
 	for (uint32_t k = 0; k < 5; ++k)
 		for (uint32_t b = 0; b < 256; ++b) g.alliance_names()[k].bytes()[b] = 0;
 	for (uint32_t k = 0; k < 5; ++k)
@@ -170,7 +169,7 @@ CIV3_THISCALL(biq_game_setup_reset, 0) {
 	g.plague_variation() = 0;
 	g.plague_duration() = 0;
 	g.plague_strength() = 0;
-	civ3::direct<civ3::crt::strncpy>(c, depth + 60, g.plague_name().addr, civ3::globals::str_black_death, 0x103);
+	g.plague_name().strncpy<0x103>(civ3::ptr(c, civ3::globals::str_black_death));
 	g.plague_grace_period() = 1;
 	g.plague_max_occurrences() = 1;
 	g.unknown_1b90() = -1;
@@ -236,9 +235,7 @@ CIV3_THISCALL(biq_rules_reset, 0) {
 				edi_k(c, &Cpu::edi, r.city_level_max_size()[k].addr);
 			r.city_level_defence_bonus()[k] = clamp_at(c, inner, 0, 0, 1000);
 			r.city_level_max_size()[k] = clamp_at(c, inner + 12, 0, 0, 1000);
-			civ3::direct<civ3::crt::strncpy>(c, inner + 24, r.city_level_names()[k].addr, civ3::globals::ansi_empty,
-			                                 0x1f);
-			r.city_level_names()[k].bytes()[0x1f] = 0;
+			r.city_level_names()[k] = civ3::ptr(c, civ3::globals::ansi_empty);
 		}
 		r.default_money_resource() = -1;
 		const Holding edi_1(c, &Cpu::edi, 1);

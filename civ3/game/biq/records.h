@@ -10,12 +10,6 @@ CIV3_HAND_WRITTEN(clamp_int);
 
 namespace civ3::biq {
 
-// The original's strncpy(field, src, n) at `depth`, of `n` bytes, which is a
-// field's size less one: the caller stores its NUL.
-inline uint32_t copy_text(rc::Cpu& c, uint32_t depth, uint32_t field, uint32_t src, uint32_t n) {
-	return civ3::direct<civ3::crt::strncpy>(c, depth, field, src, n).addr;
-}
-
 // What the constructors' clamps give: clamp_int(value, lo, hi) called as the
 // original calls it, `depth` bytes below the entry esp, which counts the
 // arguments of the calls before that are still on the stack.

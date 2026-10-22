@@ -40,8 +40,7 @@ CIV3_THISCALL(biq_city_reset, 0) {
 	const Holding esi(c, &Cpu::esi, r.addr), ebx(c, &Cpu::ebx, 0);
 	r.has_palace() = 0;
 	r.has_walls() = 0;
-	civ3::direct<civ3::crt::strncpy>(c, depth, r.name().addr, civ3::globals::ansi_empty, 0x17);
-	r.name().bytes()[0x17] = 0;
+	r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
 	r.owner_type() = 2;
 	r.owner() = 0;
 	if (const uint32_t buildings = r.buildings().get()) civ3::direct<civ3::crt::operator_delete>(c, depth, buildings);
@@ -129,25 +128,18 @@ CIV3_THISCALL(biq_start_location_construct, 0) {
 // (1), without coordinates. Returns the custom name's address, as strncpy
 // leaves it.
 CIV3_THISCALL(biq_unit_reset, 0) {
-	constexpr uint32_t depth = 8;
 	const civ3::biq::Unit r(c, c.ecx);
-	const Holding esi(c, &Cpu::esi, r.addr);
-	civ3::direct<civ3::crt::strncpy>(c, depth, r.name().addr, civ3::globals::ansi_empty, 0x1f);
+	r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
 	r.owner_type() = 1;
 	r.experience() = 1;
 	r.ai_strategy() = -1;
 	r.x() = -1;
 	r.y() = -1;
-	const Holding ebx(c, &Cpu::ebx, 0);
-	r.name().bytes()[0x1f] = 0;
 	r.owner() = civ3::biq::Unit::default_owner;
 	r.unit_type() = 0;
-	// Below the first call's arguments, which the original pops after both.
-	const uint32_t result =
-		civ3::direct<civ3::crt::strncpy>(c, depth + 0xc, r.custom_name().addr, civ3::globals::ansi_empty, 0x38).addr;
-	r.custom_name().bytes()[0x38] = 0;
+	r.custom_name() = civ3::ptr(c, civ3::globals::ansi_empty);
 	r.use_civ_king() = 0;
-	return result;
+	return r.custom_name().addr;
 }
 
 CIV3_THISCALL(biq_unit_construct, 0) {

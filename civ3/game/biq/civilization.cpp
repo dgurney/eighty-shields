@@ -146,26 +146,18 @@ CIV3_THISCALL(biq_civilization_base_construct, 0) {
 	r.scientific_leaders() = nullptr;
 	// The calls' arguments pile up on the stack, six of them.
 	const uint32_t empty = civ3::globals::ansi_empty;
-	civ3::biq::copy_text(c, 0x10, r.leader_name().addr, empty, 0x1f);
-	r.leader_name().bytes()[0x1f] = 0;
-	civ3::biq::copy_text(c, 0x1c, r.leader_title().addr, empty, 0x17);
-	r.leader_title().bytes()[0x17] = 0;
-	civ3::biq::copy_text(c, 0x28, r.civilopedia().addr, empty, 0x1f);
-	r.civilopedia().bytes()[0x1f] = 0;
-	civ3::biq::copy_text(c, 0x34, r.adjective().addr, empty, 0x27);
-	r.adjective().bytes()[0x27] = 0;
-	civ3::biq::copy_text(c, 0x40, r.name().addr, empty, 0x27);
-	r.name().bytes()[0x27] = 0;
-	civ3::biq::copy_text(c, 0x4c, r.noun().addr, empty, 0x27);
-	r.noun().bytes()[0x27] = 0;
+	r.leader_name() = civ3::ptr(c, empty);
+	r.leader_title() = civ3::ptr(c, empty);
+	r.civilopedia() = civ3::ptr(c, empty);
+	r.adjective() = civ3::ptr(c, empty);
+	r.name() = civ3::ptr(c, empty);
+	r.noun() = civ3::ptr(c, empty);
 	for (uint32_t k = 0; k < 4; ++k) {
 		// ebp counts the eras down; edi points at the forward one's NUL.
 		c.ebp = 4 - k;
 		c.edi = r.forward_animations()[k].addr + animation_size - 1;
-		civ3::biq::copy_text(c, 0x10, r.forward_animations()[k].addr, empty, animation_size - 1);
-		civ3::biq::copy_text(c, 0x1c, r.reverse_animations()[k].addr, empty, animation_size - 1);
-		r.forward_animations()[k].bytes()[animation_size - 1] = 0;
-		r.reverse_animations()[k].bytes()[animation_size - 1] = 0;
+		r.forward_animations()[k] = civ3::ptr(c, empty);
+		r.reverse_animations()[k] = civ3::ptr(c, empty);
 	}
 	c.ebp = 0;
 	c.edi = 0xFFFFFFFFu;
@@ -289,24 +281,15 @@ CIV3_THISCALL(biq_civilization_assign, 1) {
 	assign_list(c, r.addr, src.addr, city_names, false);
 	assign_list(c, r.addr, src.addr, military_leaders, false);
 	assign_list(c, r.addr, src.addr, scientific_leaders, true);
-	const auto text = [&](uint32_t slot, uint32_t field, uint32_t n) {
-		const uint32_t from = civ3::virtual_at(c, depth, src.addr, slot);
-		civ3::biq::copy_text(c, depth, field, from, n);
-	};
-	text(Civilization::get_leader_name, r.leader_name().addr, 0x1f);
-	r.leader_name().bytes()[0x1f] = 0;
-	text(Civilization::get_leader_title, r.leader_title().addr, 0x17);
-	r.leader_title().bytes()[0x17] = 0;
-	// The civilopedia's key is copied directly, its arguments on top of the
-	// title's.
-	civ3::biq::copy_text(c, depth + 0xc, r.civilopedia().addr, src.civilopedia().addr, 0x1f);
-	r.civilopedia().bytes()[0x1f] = 0;
-	text(Civilization::get_adjective, r.adjective().addr, 0x27);
-	r.adjective().bytes()[0x27] = 0;
-	text(Civilization::get_name, r.name().addr, 0x27);
-	r.name().bytes()[0x27] = 0;
-	text(Civilization::get_noun, r.noun().addr, 0x27);
-	r.noun().bytes()[0x27] = 0;
+	// The texts from src's getters, but for the civilopedia's key, which is
+	// copied directly.
+	const auto text = [&](uint32_t slot) { return civ3::ptr(c, civ3::virtual_at(c, depth, src.addr, slot)); };
+	r.leader_name() = text(Civilization::get_leader_name);
+	r.leader_title() = text(Civilization::get_leader_title);
+	r.civilopedia() = civ3::ptr(c, src.civilopedia().addr);
+	r.adjective() = text(Civilization::get_adjective);
+	r.name() = text(Civilization::get_name);
+	r.noun() = text(Civilization::get_noun);
 	// The animations: edi is src's distance from the record, esi the
 	// forward one; the reverse one's source is in the argument's slot and
 	// the count down in the `push ecx` slot.
@@ -315,11 +298,8 @@ CIV3_THISCALL(biq_civilization_assign, 1) {
 		rc::wr32(c.mem, arg, src.reverse_animations()[k].addr);
 		rc::wr32(c.mem, local, 4 - k);
 		c.esi = r.forward_animations()[k].addr;
-		civ3::biq::copy_text(c, depth, c.esi, src.forward_animations()[k].addr, animation_size - 1);
-		r.forward_animations()[k].bytes()[animation_size - 1] = 0;
-		civ3::biq::copy_text(c, depth + 0xc, r.reverse_animations()[k].addr, src.reverse_animations()[k].addr,
-		                     animation_size - 1);
-		r.reverse_animations()[k].bytes()[animation_size - 1] = 0;
+		r.forward_animations()[k] = civ3::ptr(c, src.forward_animations()[k].addr);
+		r.reverse_animations()[k] = civ3::ptr(c, src.reverse_animations()[k].addr);
 	}
 	rc::wr32(c.mem, arg, src.reverse_animations()[3].addr + animation_size);
 	rc::wr32(c.mem, local, 0);

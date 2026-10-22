@@ -208,8 +208,7 @@ swapped, an argument slot the original writes left alone,
 unsigned compares, predicates of a global true or false in one state too
 many or reading it as a byte or a word, imports called in another order, a
 block another thread's lock made unneeded not freed, the last error lost, a
-failed TLS index kept out of its global, a frame without its saved ebp and
-another ecx on return, a call's return address pushed as the call's own
+failed TLS index kept out of its global, another ecx on return, a call's return address pushed as the call's own
 address, swapped rounding modes, 64-bit precision, x87 exception flags not
 cleared, OS handle 0 taken
 for a handle, the blanks after the program's name kept, a host strlen's ecx
@@ -239,7 +238,7 @@ level left after an allocation, a CRC-32 inverted before,
 repetitions extended only from 12 bytes, data that ends right after the
 end code refused, a frame with ebp where the bit reader saves edi
 (the DCL's, with its edge cases only), a DELTA_FLC count of -128 that
-fills 128 words, a palette loader that leaves another count in its frame,
+fills 128 words,
 every direction below one counted rather than the mask's, a direction's
 first frame decoded into the player's sprite rather than the target's (the
 FLC decoder's, with its edge cases only, each planted in Steam's code and

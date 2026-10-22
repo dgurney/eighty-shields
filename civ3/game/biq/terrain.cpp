@@ -165,10 +165,8 @@ CIV3_THISCALL(terrain_destruct, 0) {
 // would, without their last byte; and whether the terrain at `index` has
 // one. Returns the index.
 CIV3_THISCALL(terrain_default_landmark, 1) {
-	constexpr uint32_t depth = 4;
 	const Terrain t(c, c.ecx);
 	const uint32_t index = A(0);
-	const Holding esi(c, &Cpu::esi, t.addr);
 	t.landmark_food() = t.food();
 	t.landmark_shields() = t.shields();
 	t.landmark_commerce() = t.commerce();
@@ -177,9 +175,8 @@ CIV3_THISCALL(terrain_default_landmark, 1) {
 	t.landmark_movement_cost() = t.movement_cost();
 	t.landmark_mining_bonus() = t.mining_bonus();
 	t.landmark_defence_bonus() = t.defence_bonus();
-	civ3::direct<civ3::crt::strncpy>(c, depth, t.landmark_name().addr, t.name().addr, name_size - 1);
-	civ3::direct<civ3::crt::strncpy>(c, depth + 0xc, t.landmark_civilopedia_entry().addr, t.civilopedia_entry().addr,
-	                                 name_size - 1);
+	t.landmark_name().strncpy<name_size - 1>(t.name());
+	t.landmark_civilopedia_entry().strncpy<name_size - 1>(t.civilopedia_entry());
 	t.landmark_enabled() = index < Terrain::ocean && has_landmark(index);
 	return index;
 }
@@ -385,13 +382,11 @@ CIV3_THISCALL(terrains_read, 1) {
 		// The calls' arguments stay on the stack.
 		{
 			const Holding edi_volcano(c, &Cpu::edi, volcano.addr);
-			civ3::direct<civ3::crt::strncpy>(c, depth, volcano.name().addr, civ3::globals::str_volcano, name_size - 1);
-			volcano.name().bytes()[name_size - 1] = 0;
+			volcano.name() = civ3::ptr(c, civ3::globals::str_volcano);
 		}
 		const Holding edi_marsh(c, &Cpu::edi, marsh.addr);
-		eax = civ3::direct<civ3::crt::strncpy>(c, depth + 0xc, marsh.name().addr, civ3::globals::str_marsh,
-		                                       name_size - 1).addr;
-		marsh.name().bytes()[name_size - 1] = 0;
+		marsh.name() = civ3::ptr(c, civ3::globals::str_marsh);
+		eax = marsh.name().addr;
 	}
 	if (version.below(eax, 12.02f)) {
 		for (uint32_t i = 0; i < Terrain::count; ++i) {

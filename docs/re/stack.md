@@ -62,17 +62,17 @@ writes the tables. The runs take about 8 minutes per release, most of it
 
 | | Steam | GOG |
 |---|---|---|
-| instructions that read dead stack (functions) | 326 (146) | 325 (147) |
+| instructions that read dead stack (functions) | 352 (161) | 353 (163) |
 | of them in jgl.dll | 2 | 3 |
-| of them reading bytes nothing ever wrote (fresh stack) | 23 | 21 |
+| of them reading bytes nothing ever wrote (fresh stack) | 24 | 21 |
 | of them stale slots | 3 | 3 |
-| instructions that read ecx or edx another function left: left (merges) / through | 111 (55) / 58 | 119 (56) / 104 |
-| hand-written functions whose frames those reads read (bytes, `kept.json`) | 73 (1081) | 60 (1171) |
-| recompiled functions whose frames those reads read (bytes, `kept.json`) | 371 (2474) | 305 (1890) |
-| hand-written functions that keep parts of ecx or edx (`kept.json`) | 8 | 9 |
+| instructions that read ecx or edx another function left: left (merges) / through | 131 (70) / 63 | 137 (69) / 110 |
+| hand-written functions whose frames reads that matter read (bytes, `kept.json`) | 0 | 0 |
+| recompiled functions whose frames reads that matter read (bytes, `kept.json`) | 9 (142) | 6 (96) |
+| hand-written functions that keep parts of ecx or edx (`kept.json`) | 10 | 11 |
 | static candidates (functions), of them escaping | 3487 (736), 3026 | 3177 (688), 2703 |
 | functions whose depths the static pass cannot follow | 101 | 118 |
-| the runs' readers in the exe the static candidates have | 261 of 324 | 247 of 322 |
+| the runs' readers in the exe the static candidates have | 284 of 350 | 271 of 350 |
 
 The readers are spread over the game, the engine and the C runtime. The
 writers are concentrated: the frames read most are those of the engine's
@@ -179,7 +179,7 @@ What a hand-written function has to keep, by class, is in
 `docs/ARCHITECTURE.md`, "What a hand-written function keeps", and the bytes
 and registers that this gives each one are in `tools/recomp/data/kept.json`,
 which `python -m recomp audit --kept` writes from the runs: the bytes of its
-frames that any run read after it returned, as offsets from its entry esp
+frames that a run read after it returned, but for don't-care reads, as offsets from its entry esp
 (up to the end of its arguments, which it may reuse as locals: above them
 are its callers' bytes, which it writes through pointers as results), and the parts of ecx and edx
 its callers read as results, by convention, or by pushing them to a slot
@@ -187,6 +187,6 @@ that a run reads. The bytes of a slot that a push of a register filled are
 the pusher's, and the register part its writer's. Every hand-written
 function is listed, so that one missing is one added since the runs. The
 recompiled functions' frame bytes that the runs read are listed too, by
-entry (`"<release> recompiled"`): the tester compares those of a recompiled
+entry (`"<release> recompiled"`), but for don't-care reads too: the tester compares those of a recompiled
 callee in a hand-written function's test, and nothing else of its frame
 (`tools/recomp/tests/README.md`).

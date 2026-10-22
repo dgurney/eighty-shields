@@ -25,12 +25,9 @@ CIV3_THISCALL(biq_citizen_construct, 0) {
 	z.unread() = 0;
 	z.is_default() = 0;
 	// The calls' arguments pile up on the stack.
-	civ3::biq::copy_text(c, 8, z.name().addr, civ3::globals::ansi_empty, 0x1f);
-	z.name().bytes()[0x1f] = 0;
-	civ3::biq::copy_text(c, 0x14, z.civilopedia().addr, civ3::globals::ansi_empty, 0x1f);
-	z.civilopedia().bytes()[0x1f] = 0;
-	civ3::biq::copy_text(c, 0x20, z.plural().addr, civ3::globals::ansi_empty, 0x1f);
-	z.plural().bytes()[0x1f] = 0;
+	z.name() = civ3::ptr(c, civ3::globals::ansi_empty);
+	z.civilopedia() = civ3::ptr(c, civ3::globals::ansi_empty);
+	z.plural() = civ3::ptr(c, civ3::globals::ansi_empty);
 	z.luxury() = 0;
 	z.research() = 0;
 	z.tax() = 0;

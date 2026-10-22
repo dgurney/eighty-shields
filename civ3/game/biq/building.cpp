@@ -53,10 +53,8 @@ CIV3_THISCALL(biq_building_init, 0) {
 	b.unread() = 0;
 	// The calls' arguments pile up on the stack, popped after the first six,
 	// the next six and the last five.
-	civ3::biq::copy_text(c, 0xc, b.name().addr, civ3::globals::str_new_building, 0x1f);
-	b.name().bytes()[0x1f] = 0;
-	civ3::biq::copy_text(c, 0x18, b.civilopedia().addr, civ3::globals::ansi_empty, 0x1f);
-	b.civilopedia().bytes()[0x1f] = 0;
+	b.name() = civ3::ptr(c, civ3::globals::str_new_building);
+	b.civilopedia() = civ3::ptr(c, civ3::globals::ansi_empty);
 	const Holding edi(c, &Cpu::edi, 0xFFFFFFFFu);
 	b.required_resources()[0] = -1;
 	b.required_resources()[1] = -1;

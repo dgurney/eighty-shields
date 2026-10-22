@@ -26,10 +26,8 @@ CIV3_THISCALL(biq_tech_init, 0) {
 	const Tech t(c, c.ecx);
 	const Holding esi(c, &Cpu::esi, t.addr), ebx(c, &Cpu::ebx, 0);
 	t.unread() = 0;
-	civ3::biq::copy_text(c, 8, t.name().addr, civ3::globals::str_tech_name, 0x1f);
-	t.name().bytes()[0x1f] = 0;
-	civ3::biq::copy_text(c, 0x14, t.civilopedia().addr, civ3::globals::ansi_empty, 0x1f);
-	t.civilopedia().bytes()[0x1f] = 0;
+	t.name() = civ3::ptr(c, civ3::globals::str_tech_name);
+	t.civilopedia() = civ3::ptr(c, civ3::globals::ansi_empty);
 	t.cost() = 0;
 	t.era() = -1;
 	t.x() = 0;

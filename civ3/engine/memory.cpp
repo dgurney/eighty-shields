@@ -16,6 +16,7 @@
 #include "civ3/engine/arena.h"
 #include "civ3/override.h"
 
+#include <charconv>
 #include <cstring>
 
 CIV3_RECOMPILED(append_newline);
@@ -128,12 +129,14 @@ CIV3_CDECL(string_clear) {
 }
 
 // string_append(s, more): strcat's. Steam's only. Later code reads the
-// registers the original saves and the return address of its call.
+// registers the original saves.
 CIV3_CDECL(string_append) {
 	civ3::leave(c, -0x48, c.ebx);
 	civ3::leave(c, -0x4c, c.esi);
 	civ3::leave(c, -0x50, c.edi);
-	return civ3::direct<civ3::crt::strcat>(c, {0x50, civ3::entries::string_append + 0x16}, A(0), A(1)).addr;
+	const uint32_t s = A(0), more = A(1);
+	civ3::copy_str(c, s + static_cast<uint32_t>(std::strlen(civ3::ptr(c, s))), more);
+	return s;
 }
 
 // arena_alloc(size): the next `size` bytes of the arena. One that is short
@@ -197,15 +200,12 @@ uint32_t text_end(const rc::Cpu& c) { return text + static_cast<uint32_t>(std::s
 void copy(rc::Cpu& c, uint32_t dst, uint32_t src, uint32_t n) { std::memcpy(civ3::ptr(c, dst), civ3::ptr(c, src), n); }
 
 // The label of `bytes` with its NUL, which the compiler copies whole, and
-// `value` after it, through _itoa into the digits, called `depth` bytes
-// below the entry esp. xtoa saves esi and edi: where the last copy read, and
-// the label's place; the digits' copy leaves them past what it copied.
-void append_number(rc::Cpu& c, uint32_t label, uint32_t bytes, uint32_t value, uint32_t depth) {
+// `value` after it in decimal, as _itoa writes it into the digits. The
+// digits' copy leaves esi and edi past what it copied.
+void append_number(rc::Cpu& c, uint32_t label, uint32_t bytes, uint32_t value) {
 	const uint32_t digits = c.esp - digits_at;
-	const uint32_t end = text_end(c);
-	copy(c, end, label, bytes);
-	c.edi = end;
-	civ3::direct<civ3::crt::_itoa>(c, depth, value, digits, 10);
+	copy(c, text_end(c), label, bytes);
+	*std::to_chars(civ3::ptr(c, digits), civ3::ptr(c, digits) + 12, static_cast<int32_t>(value)).ptr = 0;
 	const uint32_t n = static_cast<uint32_t>(std::strlen(civ3::ptr(c, digits))) + 1;
 	const uint32_t at = text_end(c);
 	copy(c, at, digits, n);
@@ -230,11 +230,11 @@ void append_number(rc::Cpu& c, uint32_t label, uint32_t bytes, uint32_t value, u
 	c.esi = civ3::globals::str_heap_shortage + shortage_bytes;
 	c.edi = text + shortage_bytes;
 	civ3::call_at(c, 0x60, civ3_append_newline, {text});
-	append_number(c, civ3::globals::str_base_size, label_bytes, static_cast<uint32_t>(arena.size().get()), 0x64);
+	append_number(c, civ3::globals::str_base_size, label_bytes, static_cast<uint32_t>(arena.size().get()));
 	civ3::call_at(c, 0x70, civ3_append_newline, {text});
-	append_number(c, civ3::globals::str_free_size, label_bytes, static_cast<uint32_t>(arena.free().get()), 0x74);
+	append_number(c, civ3::globals::str_free_size, label_bytes, static_cast<uint32_t>(arena.free().get()));
 	civ3::call_at(c, 0x80, civ3_append_newline, {text});
-	append_number(c, civ3::globals::str_requested_size, requested_bytes, size, 0x84);
+	append_number(c, civ3::globals::str_requested_size, requested_bytes, size);
 	abort_with(c, 0x60, text, civ3::globals::str_heap_notice);
 }
 

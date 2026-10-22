@@ -370,8 +370,13 @@ def release_report(exe: str, logs: str) -> dict:
                   "those up to the end of the arguments its ret pops", file=sys.stderr)
         ends[va] = max(4 + overrides.popped(prog.functions[va], noreturn), addressed or 4)
 
+    # Only the reads that matter to the game: a don't-care read changes
+    # neither its course nor a save, so what it reads need not be kept.
+    def kept_places() -> list[tuple[str, int, int, int]]:
+        return [p for r in reads.values() if stack_class(r) != "don't-care" for p in r.places]
+
     def keeps() -> dict[str, list[list[int]]]:
-        found = frame_keeps([p for r in reads.values() for p in r.places], names.function_of, ends)
+        found = frame_keeps(kept_places(), names.function_of, ends)
         return {ovr[f].name: ranges for f, ranges in sorted(found.items())}
 
     def recompiled_keeps() -> dict[str, list[list[int]]]:
@@ -379,7 +384,7 @@ def release_report(exe: str, logs: str) -> dict:
         compares those bytes of a recompiled callee's frame, not all of it
         (tools/recomp/tests/README.md). Only those whose frames the runs
         read are listed."""
-        places = [p for r in reads.values() for p in r.places]
+        places = kept_places()
         writers = {names.function_of(w) for kind, w, _, _ in places
                    if kind == "dead" and w and w != NEVER and not w & HOST}
         others = {}
@@ -596,8 +601,8 @@ def main(argv=None) -> int:
 def kept(reports: list[dict]) -> dict:
     """What each hand-written function keeps of the original's frame and
     scratch registers, by release (docs/re/stack.md): the bytes of its
-    frames that the stack audit's runs read after it returns, as [offset
-    from its entry esp, length], and the parts of ecx and edx that its
+    frames that the stack audit's runs read after it returns, but for
+    don't-care reads, as [offset from its entry esp, length], and the parts of ecx and edx that its
     callers read as results, by convention, pushed to a slot a run reads,
     or in merges that change the game. Then, as "<release> recompiled",
     the bytes of the recompiled functions' frames that the runs read, by

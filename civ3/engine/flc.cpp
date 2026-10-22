@@ -247,7 +247,7 @@ CIV3_THISCALL(flc_load, 1) {
 		// memcpy's size is pushed before the view is asked for.
 		const uint32_t size = flc.file_size();
 		const uint32_t view = method_at(c, depth + 4, civ3_mapped_file_view, flc.file().get());
-		civ3::direct<civ3::crt::memcpy>(c, depth, flc.data().get(), view, size);
+		std::memcpy(civ3::ptr(c, flc.data().get()), civ3::ptr(c, view), size);
 		if (const uint32_t file = flc.file().get()) virtual_at(c, depth, file, 0, {1});
 		flc.file() = nullptr;
 	}
@@ -543,7 +543,7 @@ CIV3_THISCALL(flc_delta_flc, 3) {
 			op = rd16(c, p);
 			p += 2;
 			if ((op & 0xC000) != 0xC000) break;
-			line += (civ3::direct<civ3::crt::abs>(c, depth, sx16(op)) & 0xFFFF) * width();
+			line += (std::abs(static_cast<int32_t>(sx16(op))) & 0xFFFF) * width();
 		}
 		if (op & 0x8000) {
 			wr8(c, line + width() - 1, op);
@@ -562,7 +562,7 @@ CIV3_THISCALL(flc_delta_flc, 3) {
 				for (int32_t k = 0; k < static_cast<int8_t>(-count); ++k, dst += 2) wr16(c, dst, fill);
 			} else if (count) {
 				const auto bytes = static_cast<uint32_t>(count) * 2;
-				civ3::direct<civ3::crt::memcpy>(c, depth, dst, p, bytes);
+				std::memcpy(civ3::ptr(c, dst), civ3::ptr(c, p), bytes);
 				dst += bytes;
 				p += bytes;
 			}
@@ -600,7 +600,7 @@ CIV3_THISCALL(flc_black, 3) {
 // positive one of a byte to repeat. The lines follow each other without the
 // sprite's pitch.
 CIV3_THISCALL(flc_byte_run, 3) {
-	constexpr uint32_t self = civ3::entries::flc_byte_run, depth = depth_of(0x5c);
+	constexpr uint32_t depth = depth_of(0x5c);
 	const uint32_t chunk = A(0), target = A(2);
 	const Flc flc(c, c.ecx);
 	const civ3::Holding ebp = civ3::frame_pointer(c);
@@ -615,12 +615,12 @@ CIV3_THISCALL(flc_byte_run, 3) {
 			if (n < 0) {
 				// -128 stays -128: a copy of 0xFFFFFF80 bytes.
 				count = static_cast<int8_t>(-n);
-				civ3::direct<civ3::crt::memcpy>(c, {depth, self + 0xa2}, dst, p, static_cast<uint32_t>(count));
+				std::memcpy(civ3::ptr(c, dst), civ3::ptr(c, p), static_cast<uint32_t>(count));
 				p += static_cast<uint32_t>(count);
 			} else {
 				count = n;
 				const auto value = static_cast<int8_t>(rd8(c, p++));
-				civ3::direct<civ3::crt::memset>(c, {depth, self + 0xe3}, dst, int32_t{value}, static_cast<uint32_t>(count));
+				std::memset(civ3::ptr(c, dst), int32_t{value}, static_cast<uint32_t>(count));
 			}
 			dst += static_cast<uint32_t>(count);
 			left -= static_cast<uint32_t>(count);
@@ -648,7 +648,7 @@ CIV3_THISCALL(flc_fli_copy, 3) {
 	}
 	const uint32_t size = width * height;
 	const civ3::Holding esi(c, &rc::Cpu::esi, size);
-	civ3::direct<civ3::crt::memcpy>(c, depth, pixels, chunk + FlcChunk::data, size);
+	std::memcpy(civ3::ptr(c, pixels), civ3::ptr(c, chunk + FlcChunk::data), size);
 	sprite_at(c, depth, target, jgl_sprite::written, {1});
 	return 0;
 }

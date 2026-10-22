@@ -1,8 +1,6 @@
 // The scenario's TFRM records (docs/re/bic.md, "The other sections"): their
-// constructor and reader, the same code in both releases. GOG's strncpy
-// keeps the ebx it saves (kept.json), the caller's here.
+// constructor and reader, the same code in both releases.
 
-#include "civ3/crt/runtime.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/override.h"
@@ -12,22 +10,15 @@ using rc::Cpu;
 
 // The constructor: no names, one turn, nothing required. Returns the record.
 CIV3_THISCALL(biq_worker_job_construct, 0) {
-	constexpr uint32_t depth = 4;
 	const civ3::biq::WorkerJob r(c, c.ecx);
-	const Holding esi(c, &Cpu::esi, r.addr);
 	r.unread() = 0;
-	civ3::direct<civ3::crt::strncpy>(c, depth, r.name().addr, civ3::globals::ansi_empty, 0x1f);
-	r.name().bytes()[0x1f] = 0;
-	// Each call below the arguments of those before, which the original pops
-	// after the third.
-	civ3::direct<civ3::crt::strncpy>(c, depth + 12, r.civilopedia_entry().addr, civ3::globals::ansi_empty, 0x1f);
-	r.civilopedia_entry().bytes()[0x1f] = 0;
+	r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
+	r.civilopedia_entry() = civ3::ptr(c, civ3::globals::ansi_empty);
 	r.turns() = 1;
 	r.required_tech() = -1;
 	r.required_resources()[0] = -1;
 	r.required_resources()[1] = -1;
-	civ3::direct<civ3::crt::strncpy>(c, depth + 24, r.order().addr, civ3::globals::ansi_empty, 0x1f);
-	r.order().bytes()[0x1f] = 0;
+	r.order() = civ3::ptr(c, civ3::globals::ansi_empty);
 	return r.addr;
 }
 

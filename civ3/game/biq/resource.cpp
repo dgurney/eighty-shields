@@ -24,17 +24,10 @@ constexpr uint32_t record_size = sizeof(Resource::Layout);
 // The constructor: the default name and an empty entry, no tech, the rest 0.
 // Returns what the original leaves in eax, the yields' address.
 CIV3_THISCALL(resource_construct, 0) {
-	constexpr uint32_t depth = 8;
 	const Resource r(c, c.ecx);
-	const Holding esi(c, &Cpu::esi, r.addr), ebx(c, &Cpu::ebx, 0);
 	r.unread() = 0;
-	// The calls' arguments stay on the stack until both are made.
-	civ3::direct<civ3::crt::strncpy>(c, depth, r.name().addr, civ3::globals::str_good_name,
-	                                 sizeof(Resource::Layout::name) - 1);
-	r.name().bytes()[sizeof(Resource::Layout::name) - 1] = 0;
-	civ3::direct<civ3::crt::strncpy>(c, depth + 0xc, r.civilopedia_entry().addr, civ3::globals::ansi_empty,
-	                                 sizeof(Resource::Layout::civilopedia_entry) - 1);
-	r.civilopedia_entry().bytes()[sizeof(Resource::Layout::civilopedia_entry) - 1] = 0;
+	r.name() = civ3::ptr(c, civ3::globals::str_good_name);
+	r.civilopedia_entry() = civ3::ptr(c, civ3::globals::ansi_empty);
 	r.type() = 0;
 	r.appearance_ratio() = 0;
 	r.disappearance_probability() = 0;

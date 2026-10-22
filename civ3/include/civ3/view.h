@@ -314,9 +314,13 @@ template <size_t N> struct Text {
 		copy(s, N - 1);
 		ptr()[N - 1] = 0;
 	}
-	// As a plain strncpy(field, s, N), where the original has one: a string of
-	// N bytes or more is left without its NUL.
-	void strncpy(std::string_view s) const { copy(s, N); }
+	// As a plain strncpy(field, s, n), where the original has one: a string of
+	// n bytes or more is left without its NUL, and the bytes past n as they
+	// are.
+	template <size_t M = N> void strncpy(std::string_view s) const {
+		static_assert(M <= N);
+		copy(s, M);
+	}
 	Text& operator=(std::string_view s) {
 		set(s);
 		return *this;

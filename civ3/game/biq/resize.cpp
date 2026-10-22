@@ -55,8 +55,7 @@ CIV3_THISCALL(scenario_resize_cultures, 1) {
 				const biq::Culture r(c, array + i * civ3::elem_size<biq::Culture>);
 				const Holding esi_r(c, &Cpu::esi, r.addr + 0x43), edi(c, &Cpu::edi, n - i);
 				r.unread() = 0;
-				civ3::direct<civ3::crt::strncpy>(c, depth + 4, r.name().addr, civ3::globals::ansi_empty, 0x3f);
-				r.name().bytes()[0x3f] = 0;
+				r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
 				r.propaganda_chance() = 0;
 				r.ratio_numerator() = 1;
 				r.ratio_denominator() = 1;
@@ -99,8 +98,7 @@ CIV3_THISCALL(scenario_resize_difficulties, 1) {
 				const biq::Difficulty r(c, array + i * civ3::elem_size<biq::Difficulty>);
 				const Holding esi_r(c, &Cpu::esi, r.addr + 0x43), ebp(c, &Cpu::ebp, n - i);
 				r.unread() = 0;
-				civ3::direct<civ3::crt::strncpy>(c, depth + 4, r.name().addr, civ3::globals::ansi_empty, 0x3f);
-				r.name().bytes()[0x3f] = 0;
+				r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
 				r.content_citizens() = 0;
 				r.max_government_transition() = 0;
 				r.ai_defensive_start_units() = 0;
@@ -145,11 +143,8 @@ CIV3_THISCALL(scenario_resize_eras, 1) {
 					ebp(c, &Cpu::ebp, n - i);
 				r.unread() = 0;
 				r.unknown_108() = 1;
-				civ3::direct<civ3::crt::strncpy>(c, depth + 4, r.name().addr, civ3::globals::ansi_empty, 0x3f);
-				r.name().bytes()[0x3f] = 0;
-				civ3::direct<civ3::crt::strncpy>(c, depth + 0x10, r.civilopedia_entry().addr, civ3::globals::ansi_empty,
-				                                 0x1f);
-				r.civilopedia_entry().bytes()[0x1f] = 0;
+				r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
+				r.civilopedia_entry() = civ3::ptr(c, civ3::globals::ansi_empty);
 				civ3::method_at(c, depth + 4, civ3_biq_era_clear_researchers, r.addr);
 			}
 		}
@@ -179,13 +174,10 @@ CIV3_THISCALL(scenario_resize_espionage, 1) {
 				const biq::Espionage r(c, array + i * civ3::elem_size<biq::Espionage>);
 				const Holding esi(c, &Cpu::esi, r.addr + 0x83), edi_i(c, &Cpu::edi, n - i);
 				r.unread() = 0;
-				civ3::direct<civ3::crt::strncpy>(c, depth + 4, r.description().addr, civ3::globals::ansi_empty, 0x7f);
-				r.description().bytes()[0x7f] = 0;
-				civ3::direct<civ3::crt::strncpy>(c, depth + 0x10, r.name().addr, civ3::globals::ansi_empty, 0x3f);
-				r.name().bytes()[0x3f] = 0;
-				result = civ3::direct<civ3::crt::strncpy>(c, depth + 0x1c, r.civilopedia_entry().addr,
-				                                          civ3::globals::ansi_empty, 0x1f).addr;
-				r.civilopedia_entry().bytes()[0x1f] = 0;
+				r.description() = civ3::ptr(c, civ3::globals::ansi_empty);
+				r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
+				r.civilopedia_entry() = civ3::ptr(c, civ3::globals::ansi_empty);
+				result = r.civilopedia_entry().addr;
 				r.performed_by() = 0;
 				r.base_cost() = 0;
 			}
@@ -215,9 +207,8 @@ CIV3_THISCALL(scenario_resize_experience, 1) {
 				const biq::Experience r(c, array + i * civ3::elem_size<biq::Experience>);
 				const Holding esi(c, &Cpu::esi, r.addr + 0x23), edi_i(c, &Cpu::edi, n - i);
 				r.unread() = 0;
-				result = civ3::direct<civ3::crt::strncpy>(c, depth + 4, r.name().addr, civ3::globals::ansi_empty,
-				                                          0x1f).addr;
-				r.name().bytes()[0x1f] = 0;
+				r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
+				result = r.name().addr;
 				r.base_hit_points() = 1;
 				r.retreat_bonus() = 0;
 			}
@@ -280,8 +271,7 @@ CIV3_THISCALL(scenario_resize_world_sizes, 1) {
 				r.unread() = 0;
 				r.optimal_cities() = 16;
 				r.tech_rate() = 1000;
-				civ3::direct<civ3::crt::strncpy>(c, depth + 4, r.name().addr, civ3::globals::ansi_empty, 0x1f);
-				r.name().bytes()[0x1f] = 0;
+				r.name() = civ3::ptr(c, civ3::globals::ansi_empty);
 				r.height() = 100;
 				r.civ_distance() = 1;
 				r.civ_count() = 8;

@@ -14,7 +14,6 @@
 // lines return nothing, but each path returns what the original leaves in
 // eax: its last call's result or the value it compared last.
 
-#include "civ3/crt/runtime.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/override.h"
 
@@ -201,8 +200,8 @@ void skip_prefix(rc::Cpu& c, uint32_t magic, uint32_t& data, uint32_t& size) {
 }
 
 // The header copied into the frame at `to`, where memcpy writes it.
-PcxHeader copy_header(rc::Cpu& c, uint32_t depth, uint32_t to, uint32_t data) {
-	civ3::direct<civ3::crt::memcpy>(c, depth, to, data, PcxHeader::size);
+PcxHeader copy_header(rc::Cpu& c, uint32_t to, uint32_t data) {
+	std::memcpy(civ3::ptr(c, to), civ3::ptr(c, data), PcxHeader::size);
 	return PcxHeader(c, to);
 }
 
@@ -224,7 +223,7 @@ CIV3_THISCALL(pcx_decode, 5) {
 	// the original gives its caller's back from its own frame.
 	const civ3::Holding ebx(c, &rc::Cpu::ebx, c.ebx), esi(c, &rc::Cpu::esi, c.esi), edi(c, &rc::Cpu::edi, c.edi);
 	skip_prefix(c, civ3::globals::pcx_magic, data, size);
-	if (copy_header(c, depth, c.esp - 0x88, data).bits_per_pixel() != 8) return 0x17;
+	if (copy_header(c, c.esp - 0x88, data).bits_per_pixel() != 8) return 0x17;
 	const bool sixteen = virtual_at(c, depth, surface, Surface::delegate) &&
 	                     civ3::call_at(c, depth, civ3_screen_depth) != 8;
 	// Later code reads the return address of the decoder's call.
@@ -261,7 +260,7 @@ CIV3_THISCALL(pcx_decode16, 5) {
 		const uint32_t table =
 		    method_at(c, depth, format.rgb565() ? civ3_palette_lut565 : civ3_palette_lut555, palette);
 		skip_prefix(c, civ3::globals::pcx_magic16, data, size);
-		const PcxHeader h = copy_header(c, depth, header_at, data);
+		const PcxHeader h = copy_header(c, header_at, data);
 		if (!readable(h, to)) return 3;
 		const uint32_t height = height_of(h);
 		if (const uint32_t error = method_at(c, depth, civ3_surface_create, surface, {width_of(h), height, 16}))
@@ -308,7 +307,7 @@ CIV3_THISCALL(pcx_decode8, 5) {
 	const uint32_t r = [&]() -> uint32_t {
 		if (!data) return 3;
 		skip_prefix(c, civ3::globals::pcx_magic8, data, size);
-		const PcxHeader h = copy_header(c, depth, header_at, data);
+		const PcxHeader h = copy_header(c, header_at, data);
 		if (!readable(h, palette)) return 3;
 		const uint32_t width = width_of(h), height = height_of(h);
 		if (const uint32_t error = method_at(c, depth, civ3_surface_create, surface, {width, height, 8}))
