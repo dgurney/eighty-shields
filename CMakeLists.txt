@@ -70,6 +70,15 @@ option(CIV3_STACK_AUDIT "Log reads of dead stack and of registers other function
 # calls, which CIV3R_COVERAGE=<file> writes at exit, for finding the code
 # the golden master's sessions run.
 option(CIV3_COVERAGE "Count the calls of each recompiled and hand-written function" OFF)
+# The warnings of the hand-written code, which fail the build: a warning
+# there has hidden a bug that only one host's build compiles (an is_dir
+# that called itself in the POSIX build). The generated code is built
+# without warnings (below).
+option(CIV3_WERROR "Fail the build on warnings in hand-written code" ON)
+set(CIV3_WARNINGS -Wall -Wextra)
+if(CIV3_WERROR)
+	list(APPEND CIV3_WARNINGS -Werror)
+endif()
 include(cmake/Recompile.cmake)
 
 # Hand-written functions (civ3/) take the place of the recompiled ones that
@@ -130,7 +139,7 @@ if(WIN32)
 	# Host backtraces (runtime/src/thread.cpp).
 	target_link_libraries(rcruntime PUBLIC dbghelp)
 endif()
-target_compile_options(rcruntime PRIVATE -Wall -Wextra)
+target_compile_options(rcruntime PRIVATE ${CIV3_WARNINGS})
 
 file(GLOB HLE_SOURCES CONFIGURE_DEPENDS hle/src/*.cpp)
 # An OBJECT library so the self-registering API implementations are never
@@ -138,7 +147,7 @@ file(GLOB HLE_SOURCES CONFIGURE_DEPENDS hle/src/*.cpp)
 add_library(hle OBJECT ${HLE_SOURCES})
 target_include_directories(hle PUBLIC hle/include)
 target_link_libraries(hle PUBLIC rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype Threads::Threads)
-target_compile_options(hle PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_compile_options(hle PRIVATE ${CIV3_WARNINGS} -Wno-unused-parameter)
 include(cmake/Shaders.cmake)
 
 add_executable(Civ3Remaster src/main.cpp)
@@ -148,7 +157,7 @@ if(WIN32)
 endif()
 target_link_libraries(Civ3Remaster PRIVATE recompiled hle rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype)
 target_include_directories(Civ3Remaster PRIVATE ${RECOMP_OUT}/civ3 ${RECOMP_OUT}/jgl)
-target_compile_options(Civ3Remaster PRIVATE -Wall -Wextra)
+target_compile_options(Civ3Remaster PRIVATE ${CIV3_WARNINGS})
 target_compile_definitions(Civ3Remaster PRIVATE CIV3R_RELEASE="${CIV3_RELEASE}")
 # Hand-written game code. It builds against rc/guest.h only, as it also runs
 # in the recompiler's tester (civ3/include/civ3/override.h), and the
@@ -170,7 +179,7 @@ if(CIV3_OVERRIDES)
 	target_include_directories(handwritten PRIVATE runtime/include civ3/include ${RECOMP_OUT}/civ3)
 	# The structures' layouts are the release's (civ3/include/civ3/view.h).
 	target_compile_definitions(handwritten PRIVATE CIV3_RELEASE_${release_upper})
-	target_compile_options(handwritten PRIVATE -Wall -Wextra)
+	target_compile_options(handwritten PRIVATE ${CIV3_WARNINGS})
 	target_link_libraries(Civ3Remaster PRIVATE handwritten)
 endif()
 # The golden master's state hash by value (civ3/state/value_hash.cpp), a
@@ -180,7 +189,7 @@ add_library(valuehash OBJECT civ3/state/value_hash.cpp)
 target_include_directories(valuehash PRIVATE civ3/include hle/include ${RECOMP_OUT}/civ3)
 target_link_libraries(valuehash PRIVATE rcruntime)
 target_compile_definitions(valuehash PRIVATE CIV3_RELEASE_${release_upper})
-target_compile_options(valuehash PRIVATE -Wall -Wextra)
+target_compile_options(valuehash PRIVATE ${CIV3_WARNINGS})
 target_link_libraries(Civ3Remaster PRIVATE valuehash)
 # The game's code and everything that touches guest memory under it, and so
 # the tests that link the runtime.
@@ -221,7 +230,7 @@ add_test(NAME gl_raster COMMAND gl_raster_test)
 foreach(t guest_test guest_test_arm64_paths)
 	add_executable(${t} runtime/test/guest_test.cpp runtime/src/cpu.cpp runtime/src/log.cpp)
 	target_include_directories(${t} PRIVATE runtime/include)
-	target_compile_options(${t} PRIVATE -Wall -Wextra)
+	target_compile_options(${t} PRIVATE ${CIV3_WARNINGS})
 	target_link_libraries(${t} PRIVATE Threads::Threads)
 	add_test(NAME ${t} COMMAND ${t})
 endforeach()
@@ -235,7 +244,7 @@ foreach(release steam gog)
 		add_executable(${t} civ3/test/view_test.cpp runtime/src/cpu.cpp runtime/src/log.cpp)
 		# civ3/test/ first, for its civ3_names.h: the views need no game addresses.
 		target_include_directories(${t} PRIVATE civ3/test civ3/include runtime/include)
-		target_compile_options(${t} PRIVATE -Wall -Wextra -pedantic)
+		target_compile_options(${t} PRIVATE ${CIV3_WARNINGS} -pedantic)
 		target_compile_definitions(${t} PRIVATE CIV3_RELEASE_${release_upper})
 		target_link_libraries(${t} PRIVATE Threads::Threads)
 		add_test(NAME ${t} COMMAND ${t})
