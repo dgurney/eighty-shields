@@ -4,10 +4,8 @@
 // Every digit comes from the 12-byte arithmetic of ld12.cpp
 // (__strgtold12), never from the host. The doubles pass through the x87
 // model as the originals' fld and fstp do, which quiets a signalling NaN.
-// Later code reads nothing of these functions' frames or of the ecx and edx
-// they leave but three bytes of GOG's atof (tools/recomp/data/kept.json),
-// so they keep only those, but call at the originals' depths and keep the
-// locals whose addresses they pass on where the originals have them.
+// The locals whose addresses they pass on are where the originals have
+// them, and the calls below them.
 
 #include "c_locale.h"
 
@@ -42,10 +40,9 @@ CIV3_CDECL(_cfltcvt_init) {
 // The number at str in the _flt flt (atof's): flags (0x200 no digits, 0x80
 // overflow, 0x100 underflow), the bytes read and the double at 0x10.
 CIV3_CDECL(_fltin2) {
-	// Below the saved ebp, the LDOUBLE, the double and the end of the
-	// number, and the saved ebx, esi and edi.
-	constexpr uint32_t depth = 0x28;
-	const uint32_t ld = c.esp - 0x1C, d = c.esp - 0x10, end = c.esp - 8;
+	// The LDOUBLE, the double and the end of the number.
+	constexpr uint32_t depth = 0x1C;
+	const uint32_t ld = c.esp - depth, d = c.esp - 0x10, end = c.esp - 8;
 	const uint32_t status = civ3::call_at(c, depth, civ3___strgtold12, {ld, end, A(1), 0, 0, 0, 0});
 	uint32_t flags = 0;
 	if (status & 4) {
@@ -69,13 +66,12 @@ CIV3_CDECL(_fltin2) {
 // The number at the start of str, after white space, as a double on the x87
 // stack (0.0 for none).
 CIV3_CDECL_X87(atof) {
-	// Below the saved ebp, the _flt, and the saved esi.
-	const uint32_t flt = c.esp - 0x1C;
+	// The _flt that _fltin2 fills.
+	constexpr uint32_t depth = 0x1C;
+	const uint32_t flt = c.esp - depth;
 	uint32_t p = A(0);
 	while (civ3::crt::ctype_byte(c, rd8(c, p)) & civ3::crt::space) ++p;
-	// The original pushes _fltin2's last two arguments before it calls
-	// strlen; later code reads GOG's.
-	const uint32_t len = civ3::call_at(c, 0x28, civ3_strlen, {p});
-	const uint32_t r = civ3::call_at(c, 0x20, civ3__fltin2, {flt, p, len, 0, 0});
+	const uint32_t len = civ3::call_at(c, depth, civ3_strlen, {p});
+	const uint32_t r = civ3::call_at(c, depth, civ3__fltin2, {flt, p, len, 0, 0});
 	rc::fpush(c, rc::ldf64(c.mem, r + 0x10));
 }

@@ -9,11 +9,10 @@
 // dword, sign and exponent}; the mantissa conversions work on an array of
 // three dwords from the most significant down. The digits are MSVC 6's only
 // if every carry, shift and rounding is its own, so the arithmetic is the
-// originals', step by step and through the same helpers. Of their frames,
-// later code reads only what _ShrMan and ___ld12mul leave
-// (tools/recomp/data/kept.json), but the numbers whose addresses they pass
-// on stay at their places in the frames, and several of them use their
-// argument slots as variables, which their callers see as they leave them.
+// originals', step by step and through the same helpers. The numbers whose
+// addresses they pass on stay at their places in the frames, and the calls
+// are below them; several of them use their argument slots as variables,
+// which their callers see as they leave them.
 
 #include "civ3/override.h"
 
@@ -76,7 +75,7 @@ CIV3_CDECL(__addl) {
 CIV3_CDECL(___add_12) {
 	const uint32_t x = A(0), y = A(1);
 	const auto add = [&](uint32_t k, uint32_t v) {
-		return civ3::call_at(c, 8, civ3___addl, {rd32(c, x + k), v, x + k});
+		return civ3::call(c, civ3___addl, {rd32(c, x + k), v, x + k});
 	};
 	const auto carry_into_top = [&] { wr32(c, x + 8, rd32(c, x + 8) + 1); };
 	if (add(0, rd32(c, y)) && add(4, 1)) carry_into_top();
@@ -104,7 +103,8 @@ CIV3_CDECL(___shl_12) {
 CIV3_CDECL(___mtold12) {
 	const uint32_t digits = A(0), count = A(1), ld = A(2);
 	// The copy for the times ten, at its place in the original's frame.
-	const uint32_t tmp = c.esp - 0x14;
+	constexpr uint32_t depth = 0x14;
+	const uint32_t tmp = c.esp - depth;
 	uint16_t exponent = 0x404E;
 	uint32_t r = count;
 	wr32(c, ld, 0);
@@ -114,14 +114,14 @@ CIV3_CDECL(___mtold12) {
 		for (uint32_t k = 0; k < count; ++k) {
 			// ld * 10 = (ld * 4 + ld) * 2, then the digit added.
 			copy12(c, tmp, ld);
-			civ3::call_at(c, 32, civ3____shl_12, {ld});
-			civ3::call_at(c, 36, civ3____shl_12, {ld});
-			civ3::call_at(c, 40, civ3____add_12, {ld, tmp});
-			civ3::call_at(c, 48, civ3____shl_12, {ld});
+			civ3::call_at(c, depth, civ3____shl_12, {ld});
+			civ3::call_at(c, depth, civ3____shl_12, {ld});
+			civ3::call_at(c, depth, civ3____add_12, {ld, tmp});
+			civ3::call_at(c, depth, civ3____shl_12, {ld});
 			wr32(c, tmp + 4, 0);
 			wr32(c, tmp + 8, 0);
 			wr32(c, tmp, u32(static_cast<int8_t>(rd8(c, digits + k))));
-			r = civ3::call_at(c, 52, civ3____add_12, {ld, tmp});
+			r = civ3::call_at(c, depth, civ3____add_12, {ld, tmp});
 		}
 		wr32(c, c.esp + 4, digits + count);
 		wr32(c, c.esp + 0xC, 0);
@@ -136,7 +136,7 @@ CIV3_CDECL(___mtold12) {
 		r = lo << 16;
 	}
 	while (!(rd32(c, ld + 8) & 0x8000)) {
-		r = civ3::call_at(c, 28, civ3____shl_12, {ld});
+		r = civ3::call_at(c, depth, civ3____shl_12, {ld});
 		exponent = static_cast<uint16_t>(exponent - 1);
 	}
 	r = (r & 0xFFFF0000u) | exponent;
@@ -155,7 +155,8 @@ CIV3_CDECL(___mtold12) {
 CIV3_CDECL(___ld12mul) {
 	const uint32_t x = A(0), y = A(1);
 	// The 96-bit product, at its place in the original's frame.
-	const uint32_t man = c.esp - 0x28;
+	constexpr uint32_t depth = 0x28;
+	const uint32_t man = c.esp - depth;
 	const uint32_t ex = rd16(c, x + 0xA), ey = rd16(c, y + 0xA);
 	const uint32_t sign = (ex ^ ey) & 0x8000;
 	const uint32_t x_exp = ex & 0x7FFF, y_exp = ey & 0x7FFF;
@@ -201,7 +202,7 @@ CIV3_CDECL(___ld12mul) {
 	for (uint32_t i = 0, outer = 5; outer; ++i, --outer) {
 		const uint32_t at = man + 4 + 2 * i;
 		for (uint32_t px = x + 2 * i, py = y + 8, inner = outer; inner; --inner, px += 2, py -= 2)
-			if (civ3::call_at(c, 52, civ3___addl, {rd32(c, at - 4), rd16(c, px) * rd16(c, py), at - 4}))
+			if (civ3::call_at(c, depth, civ3___addl, {rd32(c, at - 4), rd16(c, px) * rd16(c, py), at - 4}))
 				wr16(c, at, rd16(c, at) + 1);
 	}
 	wr32(c, c.esp + 8, 0);
@@ -212,7 +213,7 @@ CIV3_CDECL(___ld12mul) {
 	bool normal = false;
 	if (exponent() > 0) {
 		while (!(rd8(c, man + 11) & 0x80)) {
-			civ3::call_at(c, 52, civ3____shl_12, {man});
+			civ3::call_at(c, depth, civ3____shl_12, {man});
 			expsum += 0xFFFF;
 			if (exponent() <= 0) break;
 		}
@@ -226,7 +227,7 @@ CIV3_CDECL(___ld12mul) {
 			bool sticky = false;
 			for (uint32_t n = shift; n; --n) {
 				if (rd8(c, man) & 1) sticky = true;
-				civ3::call_at(c, 52, civ3____shr_12, {man});
+				civ3::call_at(c, depth, civ3____shr_12, {man});
 			}
 			if (sticky) wr8(c, man, rd8(c, man) | 1);
 		}
@@ -279,7 +280,8 @@ CIV3_CDECL(___multtenpow12) {
 	}
 	if (!mult12) wr16(c, ld, 0);
 	// The copy, at its place in the original's frame.
-	const uint32_t copy = c.esp - 0x10;
+	constexpr uint32_t depth = 0x10;
+	const uint32_t copy = c.esp - depth;
 	uint32_t r = 0;
 	for (uint32_t group = table; pow; group += 0x54) {
 		const uint32_t digit = u32(pow) & 7;
@@ -292,7 +294,7 @@ CIV3_CDECL(___multtenpow12) {
 			wr32(c, copy + 2, rd32(c, copy + 2) - 1);
 			entry = copy;
 		}
-		r = civ3::call_at(c, 28, civ3____ld12mul, {ld, entry});
+		r = civ3::call_at(c, depth, civ3____ld12mul, {ld, entry});
 	}
 	wr32(c, c.esp + 8, 0);
 	return r;
@@ -307,8 +309,8 @@ CIV3_CDECL(_RoundMan) {
 	const uint32_t first = man_word(man, s32(nbit)), shift = bit_shift(s32(nbit));
 	wr32(c, c.esp + 8, first);
 	uint32_t carry = 0;
-	if (rd32(c, first) & shl(1, shift) && !civ3::call_at(c, 24, civ3__ZeroTail, {man, nbit + 1}))
-		carry = civ3::call_at(c, 24, civ3__IncMan, {man, nbit - 1});
+	if (rd32(c, first) & shl(1, shift) && !civ3::call(c, civ3__ZeroTail, {man, nbit + 1}))
+		carry = civ3::call(c, civ3__IncMan, {man, nbit - 1});
 	wr32(c, first, rd32(c, first) & shl(0xFFFFFFFFu, shift));
 	for (int32_t k = s32(nbit) / 32 + 1; k < 3; ++k) wr32(c, man + u32(k) * 4, 0);
 	return carry;
@@ -326,15 +328,11 @@ CIV3_CDECL(_CopyMan) {
 // each dword go into the top of the next, then whole dwords move down.
 // Returns the bottom dword moved, or the mantissa where it is cleared. The
 // original carries the bits from one dword to the next in the slot of n.
-// Later code reads its saved ebx and the low word of its dword counter, which
-// ends at 0.
 CIV3_CDECL(_ShrMan) {
 	const uint32_t man = A(0);
 	const int32_t n = s32(A(1));
 	const int32_t words = n / 32;
 	const uint32_t bits = u32(n % 32), out_mask = ~shl(0xFFFFFFFFu, bits);
-	civ3::leave(c, -8, 0);
-	civ3::leave(c, -20, c.ebx);
 	uint32_t carry = 0;
 	for (uint32_t k = 0; k < 12; k += 4) {
 		const uint32_t v = rd32(c, man + k);
@@ -369,51 +367,47 @@ CIV3_CDECL(_ld12cvt) {
 	               bias = rd32(c, fmt + 0x14);
 	// The mantissa array and a copy of it, at their places in the original's
 	// frame.
-	const uint32_t man = c.esp - 0x10, save = c.esp - 0x1C;
+	constexpr uint32_t depth = 0x1C;
+	const uint32_t man = c.esp - 0x10, save = c.esp - depth;
 	const uint32_t top = rd16(c, ld + 0xA), sign = top & 0x8000;
 	wr32(c, c.esp + 4, sign);
 	wr32(c, man, rd32(c, ld + 6));
 	wr32(c, man + 4, rd32(c, ld + 2));
 	wr32(c, man + 8, rd16(c, ld) << 16);
 	int32_t exp = s32(top & 0x7FFF) - 0x3FFF;
-	// _ShrMan saves ebx where later code reads it, and the original keeps
-	// the exponent there.
-	const auto shift_right = [&](uint32_t depth, uint32_t n) {
-		const civ3::Holding ebx(c, &rc::Cpu::ebx, u32(exp));
-		civ3::call_at(c, depth, civ3__ShrMan, {man, n});
-	};
+	const auto shift_right = [&](uint32_t n) { civ3::call_at(c, depth, civ3__ShrMan, {man, n}); };
 	uint32_t r, biased = 0;
 	if (exp == -0x3FFF) {
-		if (civ3::call_at(c, 40, civ3__IsZeroMan, {man})) {
+		if (civ3::call_at(c, depth, civ3__IsZeroMan, {man})) {
 			r = 0;
 		} else {
-			civ3::call_at(c, 40, civ3__FillZeroMan, {man});
+			civ3::call_at(c, depth, civ3__FillZeroMan, {man});
 			r = 2;
 		}
 	} else {
-		civ3::call_at(c, 40, civ3__CopyMan, {save, man});
-		if (civ3::call_at(c, 48, civ3__RoundMan, {man, precision})) exp++;
+		civ3::call_at(c, depth, civ3__CopyMan, {save, man});
+		if (civ3::call_at(c, depth, civ3__RoundMan, {man, precision})) exp++;
 		if (exp < s32(u32(min_exp) - precision)) {
-			civ3::call_at(c, 40, civ3__FillZeroMan, {man});
+			civ3::call_at(c, depth, civ3__FillZeroMan, {man});
 			r = 2;
 		} else if (exp <= min_exp) {
 			// A denormal: rounded again from the original mantissa, shifted
 			// down to the smallest exponent.
-			civ3::call_at(c, 40, civ3__CopyMan, {man, save});
-			shift_right(48, u32(min_exp - exp));
-			civ3::call_at(c, 56, civ3__RoundMan, {man, precision});
-			shift_right(64, exp_width + 1);
+			civ3::call_at(c, depth, civ3__CopyMan, {man, save});
+			shift_right(u32(min_exp - exp));
+			civ3::call_at(c, depth, civ3__RoundMan, {man, precision});
+			shift_right(exp_width + 1);
 			r = 2;
 		} else if (exp >= max_exp) {
-			civ3::call_at(c, 40, civ3__FillZeroMan, {man});
+			civ3::call_at(c, depth, civ3__FillZeroMan, {man});
 			wr8(c, man + 3, rd8(c, man + 3) | 0x80);
-			shift_right(44, exp_width);
+			shift_right(exp_width);
 			biased = bias + u32(max_exp);
 			r = 1;
 		} else {
 			wr8(c, man + 3, rd8(c, man + 3) & 0x7F);
 			biased = bias + u32(exp);
-			shift_right(40, exp_width);
+			shift_right(exp_width);
 			r = 0;
 		}
 	}
@@ -446,7 +440,8 @@ CIV3_CDECL(__strgtold12) {
 	               implicit_E = A(6);
 	// The digits' values and the number they make, at their places in the
 	// original's frame.
-	const uint32_t man = c.esp - 0x60, tmp = c.esp - 0x44;
+	constexpr uint32_t depth = 0x60;
+	const uint32_t man = c.esp - depth, tmp = c.esp - 0x44;
 	// The states of the original's switch.
 	enum State {
 		init, eat_zeros, signed_mantissa, integer_part, fraction, point, e, exp_sign_read, eat_exp_zeros, exponent,
@@ -643,7 +638,7 @@ stop:
 				manlen--;
 				exp_adjust++;
 			}
-			civ3::call_at(c, 108, civ3____mtold12, {man, manlen, tmp});
+			civ3::call_at(c, depth, civ3____mtold12, {man, manlen, tmp});
 			uint32_t exp = (exp_negative ? 0 - exp_value : exp_value) + exp_adjust;
 			if (!found_exp) exp += scale;
 			if (!found_point) exp -= decpt;
@@ -652,7 +647,7 @@ stop:
 			} else if (s32(exp) < -5200) {
 				underflow = true;
 			} else {
-				civ3::call_at(c, 108, civ3____multtenpow12, {tmp, exp, mult12});
+				civ3::call_at(c, depth, civ3____multtenpow12, {tmp, exp, mult12});
 				lo = rd16(c, tmp);
 				mid = rd32(c, tmp + 2);
 				hi = rd32(c, tmp + 6);

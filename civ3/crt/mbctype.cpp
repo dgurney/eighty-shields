@@ -9,12 +9,8 @@
 // What it finds depends on the code page Windows (the HLE) reports. Nothing
 // in the game calls _setmbcp other than __initmbctable.
 //
-// Later code reads nothing these leave below the stack or in ecx and edx
-// (tools/recomp/data/kept.json), but they make their calls where the
-// originals do, below their frames, as later code reads what their callees
-// leave there: setSBUpLow's locals, whose addresses its calls take, are
-// 0x514 bytes of the stack, and they run at startup, among the first code
-// the game runs.
+// Their locals whose addresses their calls take are where the originals have
+// them, and the calls below them.
 
 #include "civ3/override.h"
 
@@ -64,12 +60,8 @@ void set_flags(rc::Cpu& c, uint32_t b, uint8_t f) { wr8(c, mbctype(b), rd8(c, mb
 // (with EOF's entry) with `rep stosd` and a `stosb`.
 void clear_mbctype(rc::Cpu& c) { std::memset(civ3::ptr(c, civ3::globals::_mbctype), 0, bytes + 1); }
 
-// _unlock of the tables at `depth` below the entry esp of a function with an
-// ebp frame: _unlock saves ebp where later code reads it.
-void unlock_at(rc::Cpu& c, uint32_t depth) {
-	const civ3::Holding ebp = civ3::frame_pointer(c);
-	civ3::call_at(c, depth, civ3__unlock, {mb_cp_lock});
-}
+// _unlock of the tables.
+void unlock(rc::Cpu& c) { civ3::call(c, civ3__unlock, {mb_cp_lock}); }
 
 } // namespace
 
@@ -111,12 +103,11 @@ CIV3_CDECL(getSystemCP) {
 // bytes as spaces) where GetCPInfo knows the code page, else of ASCII.
 // Returns the number of bytes, where its loops leave eax.
 CIV3_CDECL(setSBUpLow) {
-	// The original's locals, whose addresses its calls take, below its ebp;
-	// it makes its calls below them and esi.
+	// The original's locals, whose addresses its calls take, below its ebp.
+	constexpr uint32_t depth = 4 + 0x514;
 	const uint32_t ebp = c.esp - 4;
 	const uint32_t types = ebp - 0x514, upper = ebp - 0x314, lower = ebp - 0x214, chars = ebp - 0x114,
 	               info = ebp - 0x14;
-	constexpr uint32_t depth = 4 + 0x514 + 4;
 	if (civ3::import_at(c, depth, civ3::imports::GetCPInfo, {rd32(c, civ3::globals::__mbcodepage), info}) != 1) {
 		for (uint32_t b = 0; b < bytes; ++b) {
 			if (b >= 'A' && b <= 'Z') {
@@ -136,14 +127,12 @@ CIV3_CDECL(setSBUpLow) {
 	// The lead bytes' ranges become spaces, until one that starts at 0.
 	for (uint32_t p = info + cp_lead_byte; const uint8_t lo = rd8(c, p); p += 2)
 		if (const uint8_t hi = rd8(c, p + 1); lo <= hi) std::memset(civ3::ptr(c, chars + lo), ' ', hi - lo + 1u);
-	// The three calls' arguments stay on the stack until all are made, each
-	// call's below the one before.
 	civ3::call_at(c, depth, civ3___crtGetStringTypeA,
 	              {1, chars, bytes, types, rd32(c, civ3::globals::__mbcodepage), rd32(c, civ3::globals::__mblcid), 0});
-	civ3::call_at(c, depth + 0x1c, civ3___crtLCMapStringA,
+	civ3::call_at(c, depth, civ3___crtLCMapStringA,
 	              {rd32(c, civ3::globals::__mblcid), 0x100, chars, bytes, lower, bytes,
 	               rd32(c, civ3::globals::__mbcodepage), 0});
-	civ3::call_at(c, depth + 0x3c, civ3___crtLCMapStringA,
+	civ3::call_at(c, depth, civ3___crtLCMapStringA,
 	              {rd32(c, civ3::globals::__mblcid), 0x200, chars, bytes, upper, bytes,
 	               rd32(c, civ3::globals::__mbcodepage), 0});
 	for (uint32_t b = 0; b < bytes; ++b) {
@@ -166,13 +155,11 @@ CIV3_CDECL(setSBUpLow) {
 // it was Windows' own, which gets the single-byte tables. cp's argument slot
 // gets the code page it meant.
 CIV3_CDECL(_setmbcp) {
-	// The original's CPINFO, whose address GetCPInfo gets, below its ebp; it
-	// makes its calls below its locals and three saved registers.
-	const uint32_t info = c.esp - 4 - 0x18;
-	constexpr uint32_t depth = 0x28;
+	// The original's CPINFO, whose address GetCPInfo gets, below its ebp.
+	constexpr uint32_t depth = 4 + 0x18;
+	const uint32_t info = c.esp - depth;
 	civ3::call_at(c, depth, civ3__lock, {mb_cp_lock});
-	// Below the lock's argument, which stays on the stack.
-	const uint32_t cp = civ3::call_at(c, depth + 4, civ3_getSystemCP, {A(0)});
+	const uint32_t cp = civ3::call_at(c, depth, civ3_getSystemCP, {A(0)});
 	wr32(c, c.esp + 4, cp);
 	// setSBUpLow, after the tables are set.
 	const auto up_low = [&] { civ3::call_at(c, depth, civ3_setSBUpLow); };
@@ -225,7 +212,7 @@ CIV3_CDECL(_setmbcp) {
 			r = 0xFFFFFFFFu;
 		}
 	}
-	unlock_at(c, depth);
+	unlock(c);
 	return r;
 }
 

@@ -7,13 +7,7 @@
 // entry has a critical section of its own, made on its first use. The
 // streams of _iob are locked through the runtime's lock table, the streams
 // _getstream allocates beyond them through the critical section that
-// follows their FILE.
-//
-// These run under every file and stream function. They leave below the
-// stack only what later code reads of the original's frames
-// (tools/recomp/data/kept.json), and call at the original's depths with the
-// registers that the callees save there as the original holds them, as
-// later code reads what their callees leave.
+// follows their FILE. These run under every file and stream function.
 
 #include "civ3/override.h"
 
@@ -84,33 +78,28 @@ uint32_t entry(const rc::Cpu& c, uint32_t fh) { return rd32(c, block_slot(fh)) +
 uint32_t piob_slot(const rc::Cpu& c, uint32_t i) { return rd32(c, civ3::globals::__piob) + 4 * i; }
 
 // A handle that is not open: errno EBADF and _doserrno 0, -1 returned.
-// `ret` is the return address of the _errno call; __doserrno's follows it.
-uint32_t bad_handle(rc::Cpu& c, uint32_t depth, uint32_t ret) {
-	wr32(c, civ3::call_at(c, depth, civ3__errno, {}, ret), ebadf);
-	wr32(c, civ3::call_at(c, depth, civ3___doserrno, {}, ret + 0xb), 0);
+uint32_t bad_handle(rc::Cpu& c) {
+	wr32(c, civ3::call(c, civ3__errno), ebadf);
+	wr32(c, civ3::call(c, civ3___doserrno), 0);
 	return failed;
 }
 
-// _set_osfhnd's and _free_osfhnd's EBADF; `ret` is the return address of
-// the _errno call.
-uint32_t bad_entry(rc::Cpu& c, uint32_t ret) { return bad_handle(c, 8, ret); }
-
 // _set_osfhnd's and _free_osfhnd's console case: stdin, stdout and stderr
 // are Windows' standard handles too.
-void set_std_handle(rc::Cpu& c, uint32_t depth, uint32_t fh, uint32_t handle) {
+void set_std_handle(rc::Cpu& c, uint32_t fh, uint32_t handle) {
 	if (rd32(c, civ3::globals::__app_type) == console_app && fh < 3)
-		civ3::import_at(c, depth, civ3::imports::SetStdHandle, {std_input_handle - fh, handle});
+		civ3::call_import(c, civ3::imports::SetStdHandle, {std_input_handle - fh, handle});
 }
 
 // A handle entry's lock is made on its first use, under the lock-table
 // lock, which another thread may have made it under meanwhile.
-void make_lock(rc::Cpu& c, uint32_t depth, uint32_t e) {
-	civ3::call_at(c, depth, civ3__lock, {locktab_lock});
+void make_lock(rc::Cpu& c, uint32_t e) {
+	civ3::call(c, civ3__lock, {locktab_lock});
 	if (!rd32(c, e + ioinfo_lockinitflag)) {
-		civ3::import_at(c, depth, civ3::imports::InitializeCriticalSection, {e + ioinfo_lock});
+		civ3::call_import(c, civ3::imports::InitializeCriticalSection, {e + ioinfo_lock});
 		wr32(c, e + ioinfo_lockinitflag, rd32(c, e + ioinfo_lockinitflag) + 1);
 	}
-	civ3::call_at(c, depth, civ3__unlock, {locktab_lock});
+	civ3::call(c, civ3__unlock, {locktab_lock});
 }
 
 // _iob's streams, from its first entry to its last's start, have locks of
@@ -133,8 +122,7 @@ CIV3_CDECL(__doserrno) { return civ3::call(c, civ3__getptd) + ptd_doserrno; }
 CIV3_CDECL(_dosmaperr) {
 	constexpr uint32_t table = civ3::globals::errtable;
 	const uint32_t oserrno = A(0);
-	// The original saves esi first.
-	wr32(c, civ3::call_at(c, 4, civ3___doserrno), oserrno);
+	wr32(c, civ3::call(c, civ3___doserrno), oserrno);
 	uint32_t i = 0;
 	while (i < errtable_entries && rd32(c, table + i * errtable_entry) != oserrno) ++i;
 	uint32_t value;
@@ -146,7 +134,7 @@ CIV3_CDECL(_dosmaperr) {
 		value = enoexec;
 	else
 		value = einval;
-	const uint32_t err = civ3::call_at(c, 4, civ3__errno);
+	const uint32_t err = civ3::call(c, civ3__errno);
 	wr32(c, err, value);
 	return err;
 }
@@ -159,7 +147,7 @@ CIV3_CDECL(_get_osfhandle) {
 		const uint32_t e = entry(c, fh);
 		if (rd8(c, e + ioinfo_osfile) & fopen) return rd32(c, e + ioinfo_osfhnd);
 	}
-	return bad_handle(c, 0, rc::return_to_host);
+	return bad_handle(c);
 }
 
 // _set_osfhnd(fh, value): gives a free entry (OS handle -1) its OS handle,
@@ -167,19 +155,13 @@ CIV3_CDECL(_get_osfhandle) {
 // with errno EBADF for a handle out of range or one that has an OS handle.
 // FOPEN is not looked at.
 CIV3_CDECL(_set_osfhnd) {
-	constexpr uint32_t self = civ3::entries::_set_osfhnd;
 	const uint32_t fh = A(0), value = A(1);
-	// Later code reads the edi that the original saves under esi, and the ebx
-	// it saves under them to set the handle (or the return address of the
-	// _errno call there).
-	civ3::leave(c, -8, c.edi);
 	if (fh < nhandle(c) && rd32(c, entry(c, fh) + ioinfo_osfhnd) == no_handle) {
-		civ3::leave(c, -12, c.ebx);
-		set_std_handle(c, 12, fh, value);
+		set_std_handle(c, fh, value);
 		wr32(c, entry(c, fh) + ioinfo_osfhnd, value);
 		return 0;
 	}
-	return bad_entry(c, self + 0x68);
+	return bad_handle(c);
 }
 
 // _free_osfhnd(fh): frees an open entry's OS handle (-1), in a console
@@ -188,17 +170,15 @@ CIV3_CDECL(_set_osfhnd) {
 // stays: _close_lk clears it.
 CIV3_CDECL(_free_osfhnd) {
 	const uint32_t fh = A(0);
-	// Later code reads the esi that the original saves.
-	civ3::leave(c, -4, c.esi);
 	if (fh < nhandle(c)) {
 		const uint32_t e = entry(c, fh);
 		if ((rd8(c, e + ioinfo_osfile) & fopen) && rd32(c, e + ioinfo_osfhnd) != no_handle) {
-			set_std_handle(c, 8, fh, 0);
+			set_std_handle(c, fh, 0);
 			wr32(c, entry(c, fh) + ioinfo_osfhnd, no_handle);
 			return 0;
 		}
 	}
-	return bad_entry(c, rc::return_to_host);
+	return bad_handle(c);
 }
 
 // _alloc_osfhnd(): the first entry that is not open, under the handle
@@ -207,24 +187,14 @@ CIV3_CDECL(_free_osfhnd) {
 // takes its first; -1 when all 64 blocks are full or the allocation fails,
 // without errno (_sopen sets EMFILE).
 CIV3_CDECL(_alloc_osfhnd) {
-	// The original reserves two locals and saves four registers. It holds -1
-	// in edi until it has a handle, which _lock saves when it allocates, and
-	// the block's slot in ebp, which _unlock saves; at its own allocation the
-	// heap saves both, and the block's index in ebx.
-	constexpr uint32_t depth = 0x18;
-	const civ3::Holding ebp(c, &rc::Cpu::ebp, c.ebp), edi(c, &rc::Cpu::edi, failed);
-	civ3::call_at(c, depth, civ3__lock, {osfhnd_lock});
+	civ3::call(c, civ3__lock, {osfhnd_lock});
 	uint32_t fh = failed;
 	uint32_t block = 0;
 	for (; block < ioinfo_blocks; ++block) {
 		const uint32_t slot = civ3::globals::__pioinfo + 4 * block;
-		c.ebp = slot;
 		uint32_t e = rd32(c, slot);
 		if (!e) {
-			const uint32_t entries = [&] {
-				const civ3::Holding ebx(c, &rc::Cpu::ebx, block);
-				return civ3::call_at(c, depth, civ3_malloc, {ioinfo_block});
-			}();
+			const uint32_t entries = civ3::call(c, civ3_malloc, {ioinfo_block});
 			if (entries) {
 				wr32(c, civ3::globals::_nhandle, nhandle(c) + 32);
 				wr32(c, slot, entries);
@@ -236,7 +206,7 @@ CIV3_CDECL(_alloc_osfhnd) {
 					rc::wr8(c.mem, e + ioinfo_pipech, '\n');
 				}
 				fh = block * 32;
-				civ3::call_at(c, depth, civ3__lock_fhandle, {fh});
+				civ3::call(c, civ3__lock_fhandle, {fh});
 			}
 			break;
 		}
@@ -244,14 +214,14 @@ CIV3_CDECL(_alloc_osfhnd) {
 		// The end is read again from the slot after each entry.
 		for (; e < rd32(c, slot) + ioinfo_block; e += ioinfo_size) {
 			if (rd8(c, e + ioinfo_osfile) & fopen) continue;
-			if (!rd32(c, e + ioinfo_lockinitflag)) make_lock(c, depth, e);
-			civ3::import_at(c, depth, civ3::imports::EnterCriticalSection, {e + ioinfo_lock});
+			if (!rd32(c, e + ioinfo_lockinitflag)) make_lock(c, e);
+			civ3::call_import(c, civ3::imports::EnterCriticalSection, {e + ioinfo_lock});
 			// Another thread may have opened it while this one waited.
 			if (!(rd8(c, e + ioinfo_osfile) & fopen)) {
 				found = true;
 				break;
 			}
-			civ3::import_at(c, depth, civ3::imports::LeaveCriticalSection, {e + ioinfo_lock});
+			civ3::call_import(c, civ3::imports::LeaveCriticalSection, {e + ioinfo_lock});
 		}
 		if (found) {
 			wr32(c, e + ioinfo_osfhnd, no_handle);
@@ -261,8 +231,7 @@ CIV3_CDECL(_alloc_osfhnd) {
 			if (fh != failed) break;
 		}
 	}
-	c.ebp = civ3::globals::__pioinfo + 4 * block;
-	civ3::call_at(c, depth, civ3__unlock, {osfhnd_lock});
+	civ3::call(c, civ3__unlock, {osfhnd_lock});
 	return fh;
 }
 
@@ -270,20 +239,16 @@ CIV3_CDECL(_alloc_osfhnd) {
 // The handle is not checked: callers have checked it against _nhandle.
 // Returns what EnterCriticalSection leaves in eax.
 CIV3_CDECL(_lock_fhandle) {
-	// The original saves three registers.
-	constexpr uint32_t depth = 0xc;
 	const uint32_t fh = A(0), e = entry(c, fh);
-	if (!rd32(c, e + ioinfo_lockinitflag)) make_lock(c, depth, e);
-	return civ3::import_at(c, depth, civ3::imports::EnterCriticalSection, {entry(c, fh) + ioinfo_lock});
+	if (!rd32(c, e + ioinfo_lockinitflag)) make_lock(c, e);
+	return civ3::call_import(c, civ3::imports::EnterCriticalSection, {entry(c, fh) + ioinfo_lock});
 }
 
 // _unlock_fhandle(fh): leaves the entry's lock. Returns what
-// LeaveCriticalSection leaves in eax. Later code reads its argument and
-// return address.
+// LeaveCriticalSection leaves in eax.
 CIV3_CDECL(_unlock_fhandle) {
 	const uint32_t fh = A(0);
-	return civ3::import_at(c, 0, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock},
-	                       civ3::entries::_unlock_fhandle + 0x21);
+	return civ3::call_import(c, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock});
 }
 
 // _lock_file(stream): an _iob stream takes its lock of the lock table,
@@ -292,17 +257,15 @@ CIV3_CDECL(_unlock_fhandle) {
 CIV3_CDECL(_lock_file) {
 	const uint32_t stream = A(0), lock = iob_lock(stream);
 	if (lock != failed) return civ3::call(c, civ3__lock, {lock});
-	return civ3::import_at(c, 0, civ3::imports::EnterCriticalSection, {stream + file_lock});
+	return civ3::call_import(c, civ3::imports::EnterCriticalSection, {stream + file_lock});
 }
 
 // _unlock_file(stream): leaves what _lock_file entered. Returns what
-// LeaveCriticalSection leaves in eax. Later code reads the argument and
-// GOG's return addresses.
+// LeaveCriticalSection leaves in eax.
 CIV3_CDECL(_unlock_file) {
-	constexpr uint32_t self = civ3::entries::_unlock_file;
 	const uint32_t stream = A(0), lock = iob_lock(stream);
-	if (lock != failed) return civ3::call(c, civ3__unlock, {lock}, self + 0x22);
-	return civ3::import_at(c, 0, civ3::imports::LeaveCriticalSection, {stream + file_lock}, self + 0x2e);
+	if (lock != failed) return civ3::call(c, civ3__unlock, {lock});
+	return civ3::call_import(c, civ3::imports::LeaveCriticalSection, {stream + file_lock});
 }
 
 // _lock_file2(i, stream): the same for the stream at index i of __piob,
@@ -310,7 +273,7 @@ CIV3_CDECL(_unlock_file) {
 CIV3_CDECL(_lock_file2) {
 	const auto i = static_cast<int32_t>(A(0));
 	if (i < static_cast<int32_t>(iob_entries)) return civ3::call(c, civ3__lock, {A(0) + stream_locks});
-	return civ3::import_at(c, 0, civ3::imports::EnterCriticalSection, {A(1) + file_lock});
+	return civ3::call_import(c, civ3::imports::EnterCriticalSection, {A(1) + file_lock});
 }
 
 // _getstream(): a free stream for fopen, locked: the first of __piob's
@@ -320,34 +283,30 @@ CIV3_CDECL(_lock_file2) {
 // _tmpfname to 0; _charbuf and _bufsiz keep what they held. NULL when every
 // slot holds a stream in use or the allocation fails.
 CIV3_CDECL(_getstream) {
-	// The original saves three registers, and holds 0 in ebx and in edi,
-	// until it has a stream, which the heap saves (below _lock too).
-	constexpr uint32_t depth = 0xc;
-	const civ3::Holding ebx(c, &rc::Cpu::ebx, 0), edi(c, &rc::Cpu::edi, 0);
-	civ3::call_at(c, depth, civ3__lock, {iob_scan_lock});
+	civ3::call(c, civ3__lock, {iob_scan_lock});
 	uint32_t stream = 0;
 	const auto nstream = [&] { return static_cast<int32_t>(rd32(c, civ3::globals::_nstream)); };
 	for (uint32_t i = 0; static_cast<int32_t>(i) < nstream(); ++i) {
 		const uint32_t s = rd32(c, piob_slot(c, i));
 		if (!s) {
-			const uint32_t filex = civ3::call_at(c, depth, civ3_malloc, {filex_size});
+			const uint32_t filex = civ3::call(c, civ3_malloc, {filex_size});
 			wr32(c, piob_slot(c, i), filex);
 			if (rd32(c, piob_slot(c, i))) {
-				civ3::import_at(c, depth, civ3::imports::InitializeCriticalSection, {rd32(c, piob_slot(c, i)) + file_lock});
-				civ3::import_at(c, depth, civ3::imports::EnterCriticalSection, {rd32(c, piob_slot(c, i)) + file_lock});
+				civ3::call_import(c, civ3::imports::InitializeCriticalSection, {rd32(c, piob_slot(c, i)) + file_lock});
+				civ3::call_import(c, civ3::imports::EnterCriticalSection, {rd32(c, piob_slot(c, i)) + file_lock});
 				stream = rd32(c, piob_slot(c, i));
 			}
 			break;
 		}
 		if (rd8(c, s + file_flag) & file_inuse) continue;
-		civ3::call_at(c, depth, civ3__lock_file2, {i, s});
+		civ3::call(c, civ3__lock_file2, {i, s});
 		// Another thread may have taken it while this one waited.
 		const uint32_t again = rd32(c, piob_slot(c, i));
 		if (!(rd8(c, again + file_flag) & file_inuse)) {
 			stream = rd32(c, piob_slot(c, i));
 			break;
 		}
-		civ3::call_at(c, depth, civ3__unlock_file2, {i, again});
+		civ3::call(c, civ3__unlock_file2, {i, again});
 	}
 	if (stream) {
 		wr32(c, stream + file_file, 0xFFFFFFFFu);
@@ -357,6 +316,6 @@ CIV3_CDECL(_getstream) {
 		wr32(c, stream + file_ptr, 0);
 		wr32(c, stream + file_tmpfname, 0);
 	}
-	civ3::call_at(c, depth, civ3__unlock, {iob_scan_lock});
+	civ3::call(c, civ3__unlock, {iob_scan_lock});
 	return stream;
 }

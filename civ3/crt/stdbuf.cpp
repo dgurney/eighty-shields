@@ -5,12 +5,8 @@
 // The FILE entries stay in guest memory (_iob, and those __piob points to
 // beyond it), and their buffers in the guest heap, where the game's other
 // stream functions and the state hashes see them. These run under fread,
-// fwrite, fgets and fclose, called from game code whose frames are around
-// them: they leave below the stack only what later code reads of the
-// original's frames (tools/recomp/data/kept.json), and call at the
-// original's depths with the registers that their callees save there (the
-// low-level I/O's, and _lock's ebp) as the original holds them. None of
-// them takes a lock: their callers hold the stream's.
+// fwrite, fgets and fclose. None of them takes a lock: their callers hold
+// the stream's.
 
 #include "civ3/override.h"
 
@@ -98,9 +94,7 @@ CIV3_CDECL(_freebuf) {
 	const uint32_t stream = A(0);
 	const uint32_t flags = get(c, stream, f_flag);
 	if (!(flags & inuse) || !(flags & iomybuf)) return flags;
-	// The original saves esi and holds the stream in it, which free saves.
-	const civ3::Holding esi(c, &rc::Cpu::esi, stream);
-	civ3::call_at(c, 4, civ3_free, {get(c, stream, f_base)});
+	civ3::call(c, civ3_free, {get(c, stream, f_base)});
 	set(c, stream, f_flag, get(c, stream, f_flag) & ~(iomybuf | iosetvbuf));
 	set(c, stream, f_ptr, 0);
 	set(c, stream, f_base, 0);
@@ -120,8 +114,7 @@ CIV3_CDECL(_flush) {
 		const uint32_t base = get(c, stream, f_base);
 		const uint32_t n = get(c, stream, f_ptr) - base;
 		if (static_cast<int32_t>(n) > 0) {
-			// The original saves three registers.
-			if (civ3::call_at(c, 0xc, civ3__write, {get(c, stream, f_file), base, n}) == n) {
+			if (civ3::call(c, civ3__write, {get(c, stream, f_file), base, n}) == n) {
 				if (get(c, stream, f_flag) & iorw) set(c, stream, f_flag, get(c, stream, f_flag) & ~iowrt);
 			} else {
 				set(c, stream, f_flag, get(c, stream, f_flag) | ioerr);
@@ -148,14 +141,12 @@ CIV3_CDECL(_filbuf) {
 		return eof;
 	}
 	set(c, stream, f_flag, flags | ioread);
-	// The original saves esi and holds the stream in it.
-	const civ3::Holding esi(c, &rc::Cpu::esi, stream);
 	if (!(flags & anybuf))
-		civ3::call_at(c, 4, civ3__getbuf, {stream});
+		civ3::call(c, civ3__getbuf, {stream});
 	else
 		set(c, stream, f_ptr, get(c, stream, f_base));
 	const uint32_t n =
-		civ3::call_at(c, 4, civ3__read, {get(c, stream, f_file), get(c, stream, f_base), get(c, stream, f_bufsiz)});
+		civ3::call(c, civ3__read, {get(c, stream, f_file), get(c, stream, f_base), get(c, stream, f_bufsiz)});
 	set(c, stream, f_cnt, n);
 	if (n == 0 || n == 0xFFFFFFFFu) {
 		set(c, stream, f_flag, get(c, stream, f_flag) | (n ? ioerr : ioeof));
@@ -200,8 +191,6 @@ CIV3_CDECL(_filbuf) {
 CIV3_CDECL(_flsbuf) {
 	const uint32_t ch_at = c.esp + 4, written_at = c.esp + 8;
 	const uint32_t stream = A(1);
-	// The original saves ebp, ebx and esi, then edi.
-	constexpr uint32_t depth = 0xc, inner = depth + 4;
 	uint32_t flags = get(c, stream, f_flag);
 	const uint32_t fh = get(c, stream, f_file);
 	bool writable = (flags & (iowrt | iorw)) && !(flags & iostrg);
@@ -223,35 +212,29 @@ CIV3_CDECL(_flsbuf) {
 	rc::wr32(c.mem, written_at, 0);
 	flags = (flags & ~ioeof) | iowrt;
 	set(c, stream, f_flag, flags);
-	// The original holds its frame pointer in ebp, which _lock saves, the
-	// handle in ebx, which the heap saves, and the bytes it writes in edi,
-	// which the I/O functions save.
-	const civ3::Holding ebp = civ3::frame_pointer(c), ebx(c, &rc::Cpu::ebx, fh);
 	if (!(flags & anybuf)) {
 		const bool console = (stream == stdout_stream() || stream == stderr_stream()) &&
-		                     civ3::call_at(c, depth, civ3__isatty, {fh}) != 0;
-		if (!console) civ3::call_at(c, depth, civ3__getbuf, {stream});
+		                     civ3::call(c, civ3__isatty, {fh}) != 0;
+		if (!console) civ3::call(c, civ3__getbuf, {stream});
 	}
 	uint32_t n;
 	if (get(c, stream, f_flag) & (iomybuf | ioyourbuf)) {
 		const uint32_t base = get(c, stream, f_base);
 		n = get(c, stream, f_ptr) - base;
-		const civ3::Holding edi(c, &rc::Cpu::edi, n);
 		set(c, stream, f_ptr, base + 1);
 		set(c, stream, f_cnt, get(c, stream, f_bufsiz) - 1);
 		if (static_cast<int32_t>(n) > 0) {
-			rc::wr32(c.mem, written_at, civ3::call_at(c, inner, civ3__write, {fh, base, n}));
+			rc::wr32(c.mem, written_at, civ3::call(c, civ3__write, {fh, base, n}));
 		} else {
 			// _osfile_safe, as in _filbuf.
 			const uint32_t info =
 				fh != no_handle ? ioinfo_block(c, fh) + (fh & 31) * ioinfo_size : civ3::globals::__badioinfo;
-			if (rc::rd8(c.mem, info + ioinfo_osfile) & fappend) civ3::call_at(c, inner, civ3__lseek, {fh, 0, seek_end});
+			if (rc::rd8(c.mem, info + ioinfo_osfile) & fappend) civ3::call(c, civ3__lseek, {fh, 0, seek_end});
 		}
 		rc::wr8(c.mem, get(c, stream, f_base), rc::rd8(c.mem, ch_at));
 	} else {
 		n = 1;
-		const civ3::Holding edi(c, &rc::Cpu::edi, n);
-		rc::wr32(c.mem, written_at, civ3::call_at(c, inner, civ3__write, {fh, ch_at, n}));
+		rc::wr32(c.mem, written_at, civ3::call(c, civ3__write, {fh, ch_at, n}));
 	}
 	if (rd32(c, written_at) != n) {
 		set(c, stream, f_flag, get(c, stream, f_flag) | ioerr);
@@ -270,12 +253,7 @@ CIV3_CDECL(_ungetc_lk) {
 	if (ch == eof) return eof;
 	const uint32_t flags = get(c, stream, f_flag);
 	if (!(flags & ioread) && (!(flags & iorw) || (flags & iowrt))) return eof;
-	// The original saves ebx and esi, and holds the character in ebx, which
-	// the heap saves.
-	if (!get(c, stream, f_base)) {
-		const civ3::Holding ebx(c, &rc::Cpu::ebx, ch);
-		civ3::call_at(c, 8, civ3__getbuf, {stream});
-	}
+	if (!get(c, stream, f_base)) civ3::call(c, civ3__getbuf, {stream});
 	const uint32_t ptr = get(c, stream, f_ptr);
 	if (ptr == get(c, stream, f_base)) {
 		if (get(c, stream, f_cnt)) return eof;
@@ -304,7 +282,6 @@ CIV3_CDECL(_ungetc_lk) {
 // the stream, or null for another first character or if the file does not
 // open.
 CIV3_CDECL(_openfile) {
-	constexpr uint32_t self = civ3::entries::_openfile;
 	const uint32_t filename = A(0), mode = A(1), shflag = A(2), stream = A(3);
 	uint32_t streamflag = rd32(c, civ3::globals::_commode), oflag;
 	switch (rc::rd8(c.mem, mode)) {
@@ -378,11 +355,7 @@ CIV3_CDECL(_openfile) {
 			more = false;
 		}
 	}
-	// The original's frame: ebp, two locals and three saved registers, which
-	// hold 0, the stream's flags and where the mode ended, as _sopen saves
-	// them. Later code reads _sopen's arguments and return address.
-	const civ3::Holding ebx(c, &rc::Cpu::ebx, 0), esi(c, &rc::Cpu::esi, streamflag), edi(c, &rc::Cpu::edi, at);
-	const uint32_t fh = civ3::call_at(c, 0x18, civ3__sopen, {filename, oflag, shflag, pmode_0644}, self + 0x144);
+	const uint32_t fh = civ3::call(c, civ3__sopen, {filename, oflag, shflag, pmode_0644});
 	if (static_cast<int32_t>(fh) < 0) return 0;
 	count_buffer(c);
 	set(c, stream, f_flag, streamflag);

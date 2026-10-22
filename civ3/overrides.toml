@@ -1150,7 +1150,7 @@ gog = 0x00654f30
 args = ["path", "oflag", "shflag", "pmode"]
 globals = { _fmode = "file-mode", _umaskval = "pmode" }
 thread = { 8 = "int32", 0xC = "int32" }
-level = "faithful"
+level = "readable"
 
 [_chsize_lk]
 steam = 0x0067414d

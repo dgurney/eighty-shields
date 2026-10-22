@@ -387,7 +387,7 @@ from .assumptions import Checker
 from .gen_forms import game_programs, game_release
 from .gen_funcs import copy_snippet, function_info, globals_init, label, targets
 from .harness import (ABS, ABS_SIZE, DATA, DATA_SIZE, EAX, ECX, EDX, ESP0, M32, OPT_FP_FILL, OPT_FUNC, OPT_NAN_ANY,
-                      OPT_NO_DEMAND, OPT_X87, STACK, STACK_SIZE, Snippet, StateGen, Test)
+                      OPT_NO_DEMAND, OPT_X87, STACK, Snippet, StateGen, Test)
 from .values import dbits, rand_double, x87_state
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
@@ -1115,6 +1115,12 @@ GAME_STUBS = {
     # blocks are not the game's, so there is nothing to copy.
     "realloc": Guest(2, ("mov ecx, dword ptr [esp+8]",) + alloc(False) + ("ret",), game=True),
     "_amsg_exit": Guest(1, ("ret",)),
+    # The code page's case tables (civ3/crt/mbctype.cpp), which the original
+    # fills from its conversions whether or not they work, then with what
+    # the stack holds below its callers' frames: its callers' tests, which
+    # reach it below frames other than the original's, have the call in the
+    # log. Its own test runs it at the original's place.
+    "setSBUpLow": Guest(0, ("ret",), game=True),
     # The size of a block, which the heap's blocks do not keep: what the
     # queue gives.
     "_msize": Guest(1, RESULT + ("ret",), game=True),
@@ -1196,7 +1202,7 @@ GAME_STUBS = {
 STUBS = {
     "steam": {0x006718ac: "calloc", 0x0066885e: "malloc", 0x00669e0b: "realloc", 0x00668816: "free",
               0x006683e1: "operator_new", 0x006683d6: "operator_delete",
-              0x0066b1b1: "_amsg_exit",
+              0x0066b1b1: "_amsg_exit", 0x00673547: "setSBUpLow",
               0x0066cec0: "_heap_init", 0x00668917: "exit", 0x00668928: "_exit",
               0x0066b1d6: "fast_error_exit", 0x005786f0: "WinMain",
               0x0066daf5: "_msize", 0x00668d51: "sprintf", 0x004f89d0: "tile_effects_remove",
@@ -1211,7 +1217,7 @@ STUBS = {
               0x0062b460: "text_buffer_check_ptr"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
-            0x0064caf8: "_amsg_exit",
+            0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
             0x0064e3c5: "_heap_init", 0x0064a10e: "exit", 0x0064a11f: "_exit",
             0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain",
             0x0064f6f0: "_msize", 0x0064a531: "sprintf", 0x004ef9f0: "tile_effects_remove",
@@ -1242,29 +1248,15 @@ def check_keeps(path: str, ov, read: dict | None):
                          f"(tools/recomp/data/kept.json): frame {missing}, registers {registers.names(lacking)}")
 
 
-# What the call log has for an argument that points into a stack (the
-# tests' or the heap test's), whose place depends on the depths of the calls
-# that lead to the stub; what stubs write through it is compared as memory.
-STACK_ARGUMENT = 0x57AC0000
-
-
-def stack_masked(load: str) -> list[str]:
-    """`load` into eax, with a stack address replaced by STACK_ARGUMENT."""
-    out = [load]
-    for lo, hi in ((STACK, STACK + STACK_SIZE), (heap.STACKS, heap.STACK_TOP)):
-        out += [f"cmp eax, {lo:#x}", "jb 47f", f"cmp eax, {hi:#x}", "jae 47f", f"mov eax, {STACK_ARGUMENT:#x}", "47:"]
-    return out
-
-
 def record(tag: int, g: Guest) -> list[str]:
     """Code that appends a call of `g` to the call log: `tag`, then ecx if
-    it is thiscall, then its stack arguments (STACK_ARGUMENT for a stack
+    it is thiscall, then its stack arguments (heap.STACK_ARGUMENT for a stack
     address), and where later code reads frames below it its esp and the
     callee-saved registers it saves there (Guest.depth and saves). It keeps
     every register but the flags."""
-    values = [[f"mov eax, {tag:#x}"]] + ([stack_masked("mov eax, ecx")] if g.this else [])
+    values = [[f"mov eax, {tag:#x}"]] + ([heap.stack_masked("mov eax, ecx")] if g.this else [])
     # After the two pushes, the first argument is at esp + 12.
-    values += [stack_masked(f"mov eax, dword ptr [esp+{12 + 4 * k}]") for k in range(g.nargs)]
+    values += [heap.stack_masked(f"mov eax, dword ptr [esp+{12 + 4 * k}]") for k in range(g.nargs)]
     if g.depth:
         values += [["lea eax, [esp+8]"]]
     values += [[f"mov eax, {r}"] for r in g.saves]

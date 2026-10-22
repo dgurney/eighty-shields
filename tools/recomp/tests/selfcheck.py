@@ -453,6 +453,12 @@ def planted_crt(name: str, *changes: tuple[str, str, int]) -> str:
     return planted_source(os.path.join("crt", name), *changes)
 
 
+def planted_mbctype(*changes: tuple[str, str, int]) -> str:
+    # Weak, as planted_heap's: setSBUpLow's stub (gen_overrides.STUBS) takes
+    # its name.
+    return "#define CIV3_DEFINE __attribute__((weak))\n" + planted_source(os.path.join("crt", "mbctype.cpp"), *changes)
+
+
 def planted_dcl(*changes: tuple[str, str, int]) -> str:
     return planted_source(os.path.join("dcl", "dcl.cpp"), *changes)
 
@@ -837,17 +843,17 @@ CIV3_CDECL(is_single_player) {
     # The heap's (the heap test), each in Steam's code and in GOG's where
     # both have the function.
     ("_nh_malloc", "gives up after the new handler freed something", planted_heap(
-        ("!civ3::call(c, civ3__callnewh, {size}, self + 0x24)) return 0;",
-         "(civ3::call(c, civ3__callnewh, {size}, self + 0x24), true)) return 0;", 1))),
+        ("if (!A(1) || !civ3::call(c, civ3__callnewh, {size})) return 0;",
+         "if (!A(1) || (civ3::call(c, civ3__callnewh, {size}), true)) return 0;", 1))),
     ("operator_new", "asks for no new handler", planted_heap(
-        ("{size, 1}, entries::operator_new", "{size, 0}, entries::operator_new", 1))),
+        ("civ3__nh_malloc, {size, 1}", "civ3__nh_malloc, {size, 0}", 1))),
     ("free", "never merges with a free block before it, or (GOG's) frees nothing", planted_heap(
         ("const uint32_t prev_used = prev_size & 1;", "const uint32_t prev_used = 1;", 1),
-        ("c.eax = unlink_seh(c, block.addr ? import_at", "c.eax = unlink_seh(c, !block.addr ? import_at", 1))),
+        ("c.eax = block.addr ? civ3::call_import", "c.eax = !block.addr ? civ3::call_import", 1))),
     ("realloc", "grows into a block in use, or (GOG's) leaves the size unrounded", planted_heap(
         ("if (next_size & 1) return 0;", "if (next_size & 2) return 0;", 1),
-        ("civ3::import_at(c, depth, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, size}",
-         "civ3::import_at(c, depth, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, A(1)}", 1))),
+        ("r = civ3::call_import(c, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, size}",
+         "r = civ3::call_import(c, civ3::imports::HeapReAlloc, {rd(c, g::_crtheap), 0, block, A(1)}", 1))),
     ("calloc", "asks for memory that is not zeroed", planted_heap(
         ("heap_zero_memory, size}", "0, size}", 2), ("{block, 0, product}", "{block, 0, product - 1}", 1))),
     ("_msize", "passes HeapSize a flag", planted_heap(
@@ -880,7 +886,7 @@ CIV3_CDECL(is_single_player) {
 	return civ3::call_indirect(c, rc::rd32(c.mem, rc::rd32(c.mem, peer) + 0x14), {peer, 0, 1});
 }"""),
     ("_unlock_fhandle", "leaves the lock of the block's first handle", planted_crt("osfhandle.cpp", (
-        "LeaveCriticalSection, {entry(c, fh) + ioinfo_lock},", "LeaveCriticalSection, {rd32(c, block_slot(fh)) + ioinfo_lock},",
+        "LeaveCriticalSection, {entry(c, fh) + ioinfo_lock}", "LeaveCriticalSection, {rd32(c, block_slot(fh)) + ioinfo_lock}",
         1))),
     ("random_step", "takes the bits from the state before the step", """#include "civ3/game/random.h"
 namespace planted_random_step {
@@ -999,16 +1005,15 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         "stdio.cpp", ("origin != seek_cur && origin != seek_end", "origin != seek_cur", 1))),
     ("_onexit", "grows the atexit table by one entry, not 4", planted_crt(
         "onexit.cpp", ("civ3__msize, {first}) + 0x10;", "civ3__msize, {first}) + 4;", 1))),
-    ("_setmbcp", "leaves the last byte of GetCPInfo's lead-byte ranges out", planted_crt(
-        "mbctype.cpp", ("b <= rd8(c, p + 1); ++b) set_flags(c, b, m1);", "b < rd8(c, p + 1); ++b) set_flags(c, b, m1);", 1))),
-    ("getSystemCP", "calls GetACP rather than jumping to it", planted_crt(
-        "mbctype.cpp", ("rc::call_indirect(c, rd32(c, cp == mb_cp_oem ? civ3::imports::GetOEMCP : civ3::imports::GetACP));",
-                        "civ3::call_import(c, cp == mb_cp_oem ? civ3::imports::GetOEMCP : civ3::imports::GetACP);", 1))),
+    ("_setmbcp", "leaves the last byte of GetCPInfo's lead-byte ranges out", planted_mbctype(
+        ("b <= rd8(c, p + 1); ++b) set_flags(c, b, m1);", "b < rd8(c, p + 1); ++b) set_flags(c, b, m1);", 1))),
+    ("getSystemCP", "calls GetACP rather than jumping to it", planted_mbctype(
+        ("rc::call_indirect(c, rd32(c, cp == mb_cp_oem ? civ3::imports::GetOEMCP : civ3::imports::GetACP));",
+         "civ3::call_import(c, cp == mb_cp_oem ? civ3::imports::GetOEMCP : civ3::imports::GetACP);", 1))),
     ("_unlock_fhandle", "returns 0, not the import's result", planted_crt("osfhandle.cpp", (
-        "\treturn civ3::import_at(c, 0, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock},\n"
-        "\t                       civ3::entries::_unlock_fhandle + 0x21);\n",
-        "\tciv3::import_at(c, 0, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock},\n"
-        "\t                civ3::entries::_unlock_fhandle + 0x21);\n\treturn 0;\n", 1))),
+        "\treturn civ3::call_import(c, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock});\n",
+        "\tciv3::call_import(c, civ3::imports::LeaveCriticalSection, {entry(c, fh) + ioinfo_lock});\n\treturn 0;\n",
+        1))),
     ("eh_vector_destructor_iterator", "destroys the elements from the first", planted_crt(
         "helpers.cpp", ("c.ecx = array.addr + n * size;",
                         "c.ecx = array.addr + (static_cast<uint32_t>(count) - 1 - n) * size;", 1))),
@@ -1100,11 +1105,10 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         "output.cpp", ("flags &= ~fl_leadzero;", "", 1))),
     ("__strgtold12", "keeps 26 digits", planted_crt("ld12.cpp", ("manlen < 25", "manlen < 26", 2))),
     ("_RoundMan", "rounds a tie up", planted_crt("ld12.cpp", (
-        "&& !civ3::call_at(c, 24, civ3__ZeroTail, {man, nbit + 1}))",
-        "&& (civ3::call_at(c, 24, civ3__ZeroTail, {man, nbit + 1}), true))", 1))),
+        "&& !civ3::call(c, civ3__ZeroTail, {man, nbit + 1}))",
+        "&& (civ3::call(c, civ3__ZeroTail, {man, nbit + 1}), true))", 1))),
     ("_input", "reads %d's first character without skipping white space", planted_crt(
-        "input.cpp", ("if (comchr == 'c' || comchr == '{') {", "if (comchr == 'c' || comchr == '{' || comchr == 'd') {",
-                      1))),
+        "input.cpp", ("comchr == 'c' || comchr == '{' ?", "comchr == 'c' || comchr == '{' || comchr == 'd' ?", 1))),
 ]
 
 # Changes that the overrides suite must pass, as they change only what

@@ -491,6 +491,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   nothing copied) and `free`, whose heap is set up at startup, and
   `operator new` and `delete`, which are `malloc`'s and `free`'s,
   `_heap_init`, `_amsg_exit`, `_msize`, whose heap the stubs' is not,
+  `setSBUpLow`, which fills the code page's case tables from conversions
+  whether or not they work, so that where they fail its callers' tests
+  would compare what the stack holds below frames other than the
+  original's,
   WinMain, which is the game, `sprintf`, whose call the log keeps (DataIO's
   error message), the removal of a tile's animated effect, which works on a
   list of the game's, the queries of who holds a tile and how many units
@@ -709,8 +713,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   functions like the game's, copy at most a state's `chunk` bytes a read,
   keep the count in their param's slot and run `crc32` over every buffer
   (the game's skip an empty one; the hand-written `crc32` in the
-  hand-written tests), and log each call with the library's ebx, esi,
-  edi and ebp, the arguments and `*size`; the output, the return code, the
+  hand-written tests), and log each call with the arguments (a stack
+  address as a constant) and `*size`; the output, the return code, the
   work buffer, the CRCs, the log and the dead frames by their writers'
   keeps are compared.
 

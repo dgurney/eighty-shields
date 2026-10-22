@@ -7,13 +7,8 @@
 // _close, _lseek, _read and _write take the handle's lock around their _lk
 // functions; _sopen hands back a handle that _alloc_osfhnd locked.
 //
-// The stdio functions above call these in loops on the same stack. They
-// leave below the stack only what later code reads of the original's frames
-// (tools/recomp/data/kept.json), and call at the original's depths with the
-// registers that the callees save there as the original holds them; the
-// buffers they pass to ReadFile and WriteFile are at the original's places.
-// _sopen keeps the original's frame and registers (civ3::push in
-// civ3/include/civ3/override.h), as later code reads most of its frame.
+// The buffers they pass to ReadFile, WriteFile and CreateFileA are at the
+// original's places, and the calls below them.
 
 #include "civ3/override.h"
 
@@ -79,7 +74,6 @@ uint32_t rd32(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 uint8_t rd8(const rc::Cpu& c, uint32_t a) { return rc::rd8(c.mem, a); }
 void wr32(rc::Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 void wr8(rc::Cpu& c, uint32_t a, uint8_t v) { rc::wr8(c.mem, a, v); }
-void set_low_byte(uint32_t& r, uint8_t v) { r = (r & 0xFFFFFF00u) | v; }
 
 // The slot in __pioinfo of the block that holds the handle; the original
 // shifts the handle arithmetically. The entry's offset in its block.
@@ -105,45 +99,27 @@ bool is_open(const rc::Cpu& c, uint32_t fh) {
 	return fh < rd32(c, civ3::globals::_nhandle) && Entry(c, fh).osfile() & f_open;
 }
 
-// errno through _errno and _doserrno through __doserrno, called at `depth`.
-void set_errno(rc::Cpu& c, uint32_t depth, uint32_t error, uint32_t ret = rc::return_to_host) {
-	wr32(c, civ3::call_at(c, depth, civ3__errno, {}, ret), error);
-}
-void set_doserrno(rc::Cpu& c, uint32_t depth, uint32_t error, uint32_t ret = rc::return_to_host) {
-	wr32(c, civ3::call_at(c, depth, civ3___doserrno, {}, ret), error);
+// errno through _errno and _doserrno through __doserrno, called from `depth`
+// below the caller's entry.
+void set_errno(rc::Cpu& c, uint32_t depth, uint32_t error) { wr32(c, civ3::call_at(c, depth, civ3__errno), error); }
+void set_doserrno(rc::Cpu& c, uint32_t depth, uint32_t error) {
+	wr32(c, civ3::call_at(c, depth, civ3___doserrno), error);
 }
 
 // _close, _lseek, _read and _write: the _lk function under the handle's
 // lock, or EBADF without an OS error for a handle that is not open. The
-// original saves esi and edi and holds the handle in esi; the lock's
-// argument stays on the stack under those of the _lk function, which it
-// pushes again from its own (`args`, the handle first), and those under the
-// unlock's. Later code reads those arguments and the unlock's return
-// address.
-uint32_t under_lock(rc::Cpu& c, uint32_t self, rc::HostFn lk, std::initializer_list<uint32_t> args) {
+// original pushes the _lk function's arguments again from its own (`args`,
+// the handle first).
+uint32_t under_lock(rc::Cpu& c, rc::HostFn lk, std::initializer_list<uint32_t> args) {
 	const uint32_t fh = A(0);
-	const auto n = static_cast<uint32_t>(args.size());
-	const uint32_t unlock_ret = self + 0x39 + 4 * n;
-	civ3::leave(c, -4, c.esi);
-	const civ3::Holding esi(c, &rc::Cpu::esi, fh);
 	if (!is_open(c, fh)) {
-		set_errno(c, 4, ebadf, unlock_ret + 0xd);
-		set_doserrno(c, 4, 0, unlock_ret + 0x18);
+		set_errno(c, 0, ebadf);
+		set_doserrno(c, 0, 0);
 		return failed;
 	}
-	civ3::leave(c, -8, c.edi);
-	civ3::call_at(c, 8, civ3__lock_fhandle, {fh});
-	const uint32_t r = civ3::call_at(c, 12, lk, args);
-	civ3::call_at(c, 12 + 4 * n, civ3__unlock_fhandle, {fh}, unlock_ret);
-	return r;
-}
-
-// The epilogue of _sopen: `pop edi; pop esi; pop ebx; leave`.
-uint32_t epilogue(rc::Cpu& c, uint32_t r) {
-	c.edi = civ3::pop(c);
-	c.esi = civ3::pop(c);
-	c.ebx = civ3::pop(c);
-	civ3::leave_frame(c);
+	civ3::call(c, civ3__lock_fhandle, {fh});
+	const uint32_t r = civ3::call(c, lk, args);
+	civ3::call(c, civ3__unlock_fhandle, {fh});
 	return r;
 }
 
@@ -153,53 +129,42 @@ uint32_t epilogue(rc::Cpu& c, uint32_t r) {
 // other one has the same OS handle leaves the OS handle open; either way the
 // entry is freed. Without an OS handle it succeeds too.
 CIV3_CDECL(_close_lk) {
-	constexpr uint32_t self = civ3::entries::_close_lk;
-	// The original saves esi and edi; later code reads the return addresses
-	// of the calls under them.
-	constexpr uint32_t depth = 8;
 	const uint32_t fh = A(0);
-	// It holds the handle in esi.
-	const civ3::Holding esi(c, &rc::Cpu::esi, fh);
-	bool close = civ3::call_at(c, depth, civ3__get_osfhandle, {fh}, self + 0xc) != failed;
+	bool close = civ3::call(c, civ3__get_osfhandle, {fh}) != failed;
 	if (close && (fh == 1 || fh == 2)) {
-		// stderr's argument stays on the stack under stdout's.
-		const uint32_t stderr_handle = civ3::call_at(c, depth, civ3__get_osfhandle, {2}, self + 0x23);
-		close = civ3::call_at(c, depth + 4, civ3__get_osfhandle, {1}) != stderr_handle;
+		const uint32_t stderr_handle = civ3::call(c, civ3__get_osfhandle, {2});
+		close = civ3::call(c, civ3__get_osfhandle, {1}) != stderr_handle;
 	}
 	uint32_t error = 0;
 	if (close) {
-		const uint32_t handle = civ3::call_at(c, depth, civ3__get_osfhandle, {fh}, self + 0x38);
-		if (!civ3::import_at(c, depth, civ3::imports::CloseHandle, {handle}, self + 0x40))
-			error = civ3::import_at(c, depth, civ3::imports::GetLastError);
+		const uint32_t handle = civ3::call(c, civ3__get_osfhandle, {fh});
+		if (!civ3::call_import(c, civ3::imports::CloseHandle, {handle}))
+			error = civ3::call_import(c, civ3::imports::GetLastError);
 	}
-	civ3::call_at(c, depth, civ3__free_osfhnd, {fh}, self + 0x56);
+	civ3::call(c, civ3__free_osfhnd, {fh});
 	wr8(c, Entry(c, fh).at(ioinfo_osfile), 0);
 	if (!error) return 0;
-	civ3::call_at(c, depth, civ3__dosmaperr, {error}, self + 0x78);
+	civ3::call(c, civ3__dosmaperr, {error});
 	return failed;
 }
 
-CIV3_CDECL(_close) { return under_lock(c, civ3::entries::_close, civ3__close_lk, {A(0)}); }
+CIV3_CDECL(_close) { return under_lock(c, civ3__close_lk, {A(0)}); }
 
 // The new position, or -1 with errno: EBADF without an OS handle (and
 // _doserrno unchanged), else from the OS error. SetFilePointer's -1 with no
 // error is a position. A seek that works clears FEOFLAG.
 CIV3_CDECL(_lseek_lk) {
-	constexpr uint32_t self = civ3::entries::_lseek_lk;
-	// The original saves esi and edi; later code reads SetFilePointer's
-	// arguments and the return addresses of the calls under them.
-	constexpr uint32_t depth = 8;
 	const uint32_t fh = A(0), offset = A(1), origin = A(2);
-	const uint32_t handle = civ3::call_at(c, depth, civ3__get_osfhandle, {fh}, self + 0xc);
+	const uint32_t handle = civ3::call(c, civ3__get_osfhandle, {fh});
 	if (handle == failed) {
-		set_errno(c, depth, ebadf);
+		set_errno(c, 0, ebadf);
 		return failed;
 	}
 	const uint32_t pos =
-	    civ3::import_at(c, depth, civ3::imports::SetFilePointer, {handle, offset, 0, origin}, self + 0x30);
-	const uint32_t error = pos == failed ? civ3::import_at(c, depth, civ3::imports::GetLastError) : 0;
+	    civ3::call_import(c, civ3::imports::SetFilePointer, {handle, offset, 0, origin});
+	const uint32_t error = pos == failed ? civ3::call_import(c, civ3::imports::GetLastError) : 0;
 	if (error) {
-		civ3::call_at(c, depth, civ3__dosmaperr, {error}, self + 0x4b);
+		civ3::call(c, civ3__dosmaperr, {error});
 		return failed;
 	}
 	const uint32_t osfile = Entry(c, fh).at(ioinfo_osfile);
@@ -207,7 +172,7 @@ CIV3_CDECL(_lseek_lk) {
 	return pos;
 }
 
-CIV3_CDECL(_lseek) { return under_lock(c, civ3::entries::_lseek, civ3__lseek_lk, {A(0), A(1), A(2)}); }
+CIV3_CDECL(_lseek) { return under_lock(c, civ3__lseek_lk, {A(0), A(1), A(2)}); }
 
 // The bytes read into the buffer, 0 at the end of the file, after a Ctrl-Z
 // (FEOFLAG) and for a broken pipe, or -1 with errno: EBADF for
@@ -218,19 +183,12 @@ CIV3_CDECL(_lseek) { return under_lock(c, civ3::entries::_lseek, civ3__lseek_lk,
 // byte to see whether LF follows, which a file seeks back over and a pipe
 // or device keeps as its read-ahead.
 CIV3_CDECL(_read_lk) {
-	constexpr uint32_t self = civ3::entries::_read_lk;
-	// The original's frame: ebp, 12 bytes of locals and three saved
-	// registers, which later code reads, as it reads the arguments of
-	// ReadFile and the return addresses of the calls under them.
-	constexpr uint32_t depth = 0x1c;
-	civ3::leave(c, -0x14, c.ebx);
-	civ3::leave(c, -0x18, c.esi);
-	civ3::leave(c, -0x1c, c.edi);
-	// The bytes ReadFile read, and the byte after a CR at the end.
-	const uint32_t done_at = c.esp - 0x10, peek_at = c.esp - 5;
+	// The bytes ReadFile read, and the byte after a CR at the end, in the
+	// original's frame.
+	constexpr uint32_t depth = 0x10;
+	const uint32_t done_at = c.esp - depth, peek_at = c.esp - 5;
 	// The count's slot, which the original counts down for a read-ahead
-	// character and then uses for the position in the buffer, as later code
-	// reads it.
+	// character and then uses for the position in the buffer.
 	const uint32_t count_at = c.esp + 12;
 	const uint32_t fh = A(0), buf = A(1);
 	uint32_t count = A(2);
@@ -238,10 +196,6 @@ CIV3_CDECL(_read_lk) {
 	const Entry entry(c, fh);
 	const uint8_t flags = entry.osfile();
 	if (flags & feoflag) return 0;
-	// It holds the entry's offset in esi and the block's slot in edi; the
-	// frame pointer is for errno's first use, as in _write_lk.
-	const civ3::Holding ebp = civ3::frame_pointer(c), esi(c, &rc::Cpu::esi, entry.offset),
-	                    edi(c, &rc::Cpu::edi, entry.slot);
 
 	uint32_t to = buf, total = 0;
 	if (flags & (fpipe | fdev)) {
@@ -254,19 +208,15 @@ CIV3_CDECL(_read_lk) {
 			wr8(c, entry.at(ioinfo_pipech), lf);
 		}
 	}
-	if (!civ3::import_at(c, depth, civ3::imports::ReadFile, {entry.handle(), to, count, done_at, 0}, self + 0x80)) {
-		const uint32_t error = civ3::import_at(c, depth, civ3::imports::GetLastError, {}, self + 0x8a);
-		// The original compares it through esi, which `push 5; pop esi` sets
-		// and leaves the 5 on the stack.
-		civ3::leave(c, -0x20, error_access_denied);
-		c.esi = error_access_denied;
+	if (!civ3::import_at(c, depth, civ3::imports::ReadFile, {entry.handle(), to, count, done_at, 0})) {
+		const uint32_t error = civ3::import_at(c, depth, civ3::imports::GetLastError);
 		if (error == error_access_denied) {
-			set_errno(c, depth, ebadf, self + 0x96);
-			set_doserrno(c, depth, error_access_denied, self + 0xa1);
+			set_errno(c, depth, ebadf);
+			set_doserrno(c, depth, error_access_denied);
 		} else if (error == error_broken_pipe) {
 			return 0;
 		} else {
-			civ3::call_at(c, depth, civ3__dosmaperr, {error}, self + 0xb4);
+			civ3::call_at(c, depth, civ3__dosmaperr, {error});
 		}
 		return failed;
 	}
@@ -303,9 +253,8 @@ CIV3_CDECL(_read_lk) {
 			// The CR ends what was read: one more byte says whether LF
 			// follows.
 			++src;
-			const bool read = civ3::import_at(c, depth, civ3::imports::ReadFile, {entry.handle(), peek_at, 1, done_at, 0},
-			                                  self + 0x150);
-			if ((!read && civ3::import_at(c, depth, civ3::imports::GetLastError, {}, self + 0x15a)) || !rd32(c, done_at)) {
+			const bool read = civ3::import_at(c, depth, civ3::imports::ReadFile, {entry.handle(), peek_at, 1, done_at, 0});
+			if ((!read && civ3::import_at(c, depth, civ3::imports::GetLastError)) || !rd32(c, done_at)) {
 				wr8(c, out++, cr);
 				continue;
 			}
@@ -323,7 +272,7 @@ CIV3_CDECL(_read_lk) {
 			} else {
 				// A file seeks back over it, and leaves the LF to the next
 				// read.
-				civ3::call_at(c, depth, civ3__lseek_lk, {fh, failed, seek_cur}, self + 0x19c);
+				civ3::call_at(c, depth, civ3__lseek_lk, {fh, failed, seek_cur});
 				if (peek != lf) wr8(c, out++, cr);
 			}
 		}
@@ -337,7 +286,7 @@ CIV3_CDECL(_read_lk) {
 	return out - buf;
 }
 
-CIV3_CDECL(_read) { return under_lock(c, civ3::entries::_read, civ3__read_lk, {A(0), A(1), A(2)}); }
+CIV3_CDECL(_read) { return under_lock(c, civ3__read_lk, {A(0), A(1), A(2)}); }
 
 // The bytes of the buffer written, not counting the CRs that text mode puts
 // before each LF, or -1 with errno: EBADF for ERROR_ACCESS_DENIED, else
@@ -346,19 +295,15 @@ CIV3_CDECL(_read) { return under_lock(c, civ3::entries::_read, civ3__read_lk, {A
 // first. Text mode writes through a buffer on the stack, in chunks of about
 // 0x400 bytes, and stops at the first chunk not written whole.
 CIV3_CDECL(_write_lk) {
-	// The original's frame: ebp, 0x414 bytes of locals and three saved
-	// registers.
-	constexpr uint32_t depth = 0x424;
-	// The bytes WriteFile wrote, and the buffer text is translated into.
-	const uint32_t done_at = c.esp - 0x10, lfbuf = c.esp - 0x418;
+	// The bytes WriteFile wrote, and the buffer text is translated into, in
+	// the original's frame.
+	constexpr uint32_t depth = 0x418;
+	const uint32_t done_at = c.esp - 0x10, lfbuf = c.esp - depth;
 	// The handle's slot, which holds the OS error once the handle has been
 	// used.
 	const uint32_t error_at = c.esp + 4;
 	const uint32_t fh = A(0), buf = A(1), count = A(2);
 	if (!count) return 0;
-	// Steam's calloc, which errno's first use reaches, saves the frame
-	// pointer where later code reads it.
-	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const Entry entry(c, fh);
 	if (entry.osfile() & fappend) civ3::call_at(c, depth, civ3__lseek_lk, {fh, 0, seek_end});
 
@@ -413,7 +358,7 @@ CIV3_CDECL(_write_lk) {
 	return failed;
 }
 
-CIV3_CDECL(_write) { return under_lock(c, civ3::entries::_write, civ3__write_lk, {A(0), A(1), A(2)}); }
+CIV3_CDECL(_write) { return under_lock(c, civ3__write_lk, {A(0), A(1), A(2)}); }
 
 // A new handle for the file, or -1 with errno: EINVAL for an access mode of
 // 3 or another share flag (no OS error), EMFILE with no handle left, else
@@ -422,179 +367,132 @@ CIV3_CDECL(_write) { return under_lock(c, civ3::entries::_write, civ3__write_lk,
 // file opened for reading and writing whose last byte is Ctrl-Z loses it,
 // and on any error there the handle is closed. The path's slot gets its top
 // byte overwritten with the handle's FDEV and FPIPE bits once the file is
-// open (the original keeps a flag there).
+// open (the original keeps a flag there), and the share flag's the byte
+// read from the end of the file.
 CIV3_CDECL(_sopen) {
-	constexpr uint32_t self = civ3::entries::_sopen;
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0x1c;
-	const uint32_t path_at = c.ebp + 8, oflag_at = c.ebp + 0xc, shflag_at = c.ebp + 0x10, pmode_at = c.ebp + 0x14;
-	// The path's top byte says whether the file is a device or a pipe, and
-	// the share flag's is the byte read from the end of the file.
-	const uint32_t devpipe_at = path_at + 3, last_at = shflag_at + 3;
-	// A SECURITY_ATTRIBUTES {nLength, lpSecurityDescriptor,
-	// bInheritHandle}, CreateFileA's other arguments (the share mode's slot
-	// later holds the end of the file) and the handle's osfile flags.
-	const uint32_t sa = c.ebp - 0x1c, share_at = c.ebp - 0x10, end_at = share_at, access_at = c.ebp - 0xc,
-	               create_at = c.ebp - 8, flags_at = c.ebp - 1;
-	c.ecx = rd32(c, oflag_at);
-	civ3::push(c, c.ebx);
-	c.ebx = 0;
-	civ3::push(c, c.esi);
-	civ3::push(c, c.edi);
+	// The SECURITY_ATTRIBUTES {nLength, lpSecurityDescriptor,
+	// bInheritHandle} that CreateFileA is given, in the original's frame.
+	constexpr uint32_t depth = 0x20;
+	const uint32_t sa = c.esp - depth;
+	const uint32_t path = A(0), oflag = A(1), shflag = A(2), pmode = A(3);
+	const uint32_t devpipe_at = c.esp + 4 + 3, oflag_at = c.esp + 8, last_at = c.esp + 0xc + 3;
+	uint8_t flags = 0;
 	wr32(c, sa, 0xc);
-	wr32(c, sa + 4, c.ebx);
-	if (c.ecx & o_noinherit) {
-		wr32(c, sa + 8, c.ebx);
-		wr8(c, flags_at, fnoinherit);
+	wr32(c, sa + 4, 0);
+	if (oflag & o_noinherit) {
+		wr32(c, sa + 8, 0);
+		flags = fnoinherit;
 	} else {
-		wr8(c, flags_at, 0);
 		wr32(c, sa + 8, 1);
 	}
-	c.eax = o_binary;
-	if (!(c.ecx & o_binary) && (c.ecx & o_text || rd32(c, civ3::globals::_fmode) != o_binary))
-		wr8(c, flags_at, rd8(c, flags_at) | ftext);
+	if (!(oflag & o_binary) && (oflag & o_text || rd32(c, civ3::globals::_fmode) != o_binary)) flags |= ftext;
 
 	const auto invalid = [&] {
-		set_errno(c, 0, einval, self + 0x109);
-		set_doserrno(c, 0, c.ebx, self + 0x114);
-		return epilogue(c, failed);
+		set_errno(c, depth, einval);
+		set_doserrno(c, depth, 0);
+		return failed;
 	};
-	civ3::push(c, 3);
-	c.esi = civ3::pop(c);
-	c.eax = c.ecx & o_accmode;
-	switch (c.eax) {
-	case o_rdonly: wr32(c, access_at, generic_read); break;
-	case o_wronly: wr32(c, access_at, generic_write); break;
-	case o_rdwr: wr32(c, access_at, generic_read | generic_write); break;
+	uint32_t access;
+	switch (oflag & o_accmode) {
+	case o_rdonly: access = generic_read; break;
+	case o_wronly: access = generic_write; break;
+	case o_rdwr: access = generic_read | generic_write; break;
 	default: return invalid();
 	}
-	c.eax = rd32(c, shflag_at);
-	switch (c.eax) {
-	case sh_denyrw: wr32(c, share_at, c.ebx); break;
-	case sh_denywr: wr32(c, share_at, file_share_read); break;
-	case sh_denyrd: wr32(c, share_at, file_share_write); break;
-	case sh_denyno: wr32(c, share_at, c.esi); break; // read and write
+	uint32_t share;
+	switch (shflag) {
+	case sh_denyrw: share = 0; break;
+	case sh_denywr: share = file_share_read; break;
+	case sh_denyrd: share = file_share_write; break;
+	case sh_denyno: share = file_share_read | file_share_write; break;
 	default: return invalid();
 	}
-	c.edx = o_creat | o_trunc | o_excl;
-	c.eax = o_excl;
-	c.ecx &= c.edx;
-	c.edi = o_creat;
 	// Every combination has a disposition, so the original's EINVAL here
 	// cannot happen: O_EXCL without O_CREAT is ignored.
-	switch (c.ecx) {
+	uint32_t create;
+	switch (oflag & (o_creat | o_trunc | o_excl)) {
 	case 0:
-	case o_excl: wr32(c, create_at, open_existing); break;
-	case o_creat: wr32(c, create_at, open_always); break;
+	case o_excl: create = open_existing; break;
+	case o_creat: create = open_always; break;
 	case o_trunc:
-	case o_trunc | o_excl: wr32(c, create_at, truncate_existing); break;
-	case o_creat | o_trunc: wr32(c, create_at, create_always); break;
-	default: wr32(c, create_at, create_new); break; // O_CREAT | O_EXCL, with or without O_TRUNC
+	case o_trunc | o_excl: create = truncate_existing; break;
+	case o_creat | o_trunc: create = create_always; break;
+	default: create = create_new; break; // O_CREAT | O_EXCL, with or without O_TRUNC
 	}
 
-	c.eax = rd32(c, oflag_at);
-	c.esi = file_attribute_normal;
-	if (c.edi & c.eax) {
-		c.ecx = ~rd32(c, civ3::globals::_umaskval) & rd32(c, pmode_at);
-		if (!(c.ecx & s_iwrite)) {
-			civ3::push(c, file_attribute_readonly);
-			c.esi = civ3::pop(c);
-		}
+	uint32_t attributes = file_attribute_normal;
+	if (oflag & o_creat && !(~rd32(c, civ3::globals::_umaskval) & pmode & s_iwrite))
+		attributes = file_attribute_readonly;
+	if (oflag & o_temporary) {
+		attributes |= file_flag_delete_on_close;
+		access |= uint32_t{delete_access_byte} << 16;
 	}
-	if (c.eax & o_temporary) {
-		c.esi |= file_flag_delete_on_close;
-		wr8(c, access_at + 2, rd8(c, access_at + 2) | delete_access_byte);
-	}
-	if (c.eax & o_short_lived) c.esi |= file_attribute_temporary;
-	if (c.eax & o_sequential)
-		c.esi |= file_flag_sequential_scan;
-	else if (c.eax & o_random)
-		c.esi |= file_flag_random_access;
+	if (oflag & o_short_lived) attributes |= file_attribute_temporary;
+	if (oflag & o_sequential)
+		attributes |= file_flag_sequential_scan;
+	else if (oflag & o_random)
+		attributes |= file_flag_random_access;
 
 	// The new handle comes locked.
-	c.ebx = civ3::call(c, civ3__alloc_osfhnd, {}, self + 0x17d);
-	c.edi = failed;
-	if (c.ebx == c.edi) {
-		set_errno(c, 0, emfile, self + 0x18b);
-		set_doserrno(c, 0, 0, self + 0x196);
-		return epilogue(c, c.edi);
+	const uint32_t fh = civ3::call_at(c, depth, civ3__alloc_osfhnd);
+	if (fh == failed) {
+		set_errno(c, depth, emfile);
+		set_doserrno(c, depth, 0);
+		return failed;
 	}
 
-	c.esi = civ3::call_import(c, civ3::imports::CreateFileA,
-	                          {rd32(c, path_at), rd32(c, access_at), rd32(c, share_at), sa, rd32(c, create_at), c.esi,
-	                           0},
-	                          self + 0x1b9);
-	bool opened = c.esi != c.edi;
+	const uint32_t handle =
+		civ3::import_at(c, depth, civ3::imports::CreateFileA, {path, access, share, sa, create, attributes, 0});
+	bool opened = handle != failed;
+	uint32_t type = 0;
 	if (opened) {
-		c.eax = civ3::call_import(c, civ3::imports::GetFileType, {c.esi}, self + 0x1da);
-		if (!c.eax) {
-			civ3::call_import(c, civ3::imports::CloseHandle, {c.esi}, self + 0x1e5);
+		type = civ3::import_at(c, depth, civ3::imports::GetFileType, {handle});
+		if (!type) {
+			civ3::import_at(c, depth, civ3::imports::CloseHandle, {handle});
 			opened = false;
 		}
 	}
+	uint32_t r = failed;
 	if (!opened) {
-		c.eax = civ3::call_import(c, civ3::imports::GetLastError, {}, self + 0x1c5);
-		civ3::call(c, civ3__dosmaperr, {c.eax}, self + 0x1cb);
-		civ3::pop_ecx(c);
-		c.esi = c.edi;
+		civ3::call_at(c, depth, civ3__dosmaperr, {civ3::import_at(c, depth, civ3::imports::GetLastError)});
 	} else {
-		if (c.eax == file_type_char)
-			wr8(c, flags_at, rd8(c, flags_at) | fdev);
-		else if (c.eax == file_type_pipe)
-			wr8(c, flags_at, rd8(c, flags_at) | fpipe);
-		civ3::push(c, c.esi);
-		civ3::push(c, c.ebx);
-		civ3::call(c, civ3__set_osfhnd, {}, self + 0x202);
-		c.eax = static_cast<uint32_t>(static_cast<int32_t>(c.ebx) >> 5);
-		c.ecx = civ3::pop(c);
-		c.ecx = civ3::pop(c);
-		const uint8_t flags = rd8(c, flags_at) | f_open;
-		set_low_byte(c.ecx, flags);
-		c.edi = civ3::globals::__pioinfo + 4 * c.eax; // the block's slot
-		c.eax = c.ebx & 31;
-		c.esi = c.eax * 9;
-		c.eax = rd32(c, c.edi);
-		c.esi <<= 2; // the entry's offset in its block
+		if (type == file_type_char)
+			flags |= fdev;
+		else if (type == file_type_pipe)
+			flags |= fpipe;
+		civ3::call_at(c, depth, civ3__set_osfhnd, {fh, handle});
+		flags |= f_open;
+		const uint32_t slot = block_slot(fh), offset = entry_offset(fh);
 		wr8(c, devpipe_at, flags & (fdev | fpipe));
-		wr8(c, c.eax + c.esi + ioinfo_osfile, flags);
+		wr8(c, rd32(c, slot) + offset + ioinfo_osfile, flags);
 
 		// A text file opened for reading and writing: a Ctrl-Z at its end
 		// goes, so that what is written follows the text.
 		bool close = false;
 		if (!rd8(c, devpipe_at) && flags & ftext && rd8(c, oflag_at) & o_rdwr) {
-			c.eax = civ3::call(c, civ3__lseek_lk, {c.ebx, failed, seek_end}, self + 0x245);
-			wr32(c, end_at, c.eax);
-			if (c.eax == failed) {
+			const uint32_t end = civ3::call_at(c, depth, civ3__lseek_lk, {fh, failed, seek_end});
+			if (end == failed) {
 				// An empty file cannot be seeked before its start.
-				close = rd32(c, civ3::call(c, civ3___doserrno, {}, self + 0x255)) != error_negative_seek;
+				close = rd32(c, civ3::call_at(c, depth, civ3___doserrno)) != error_negative_seek;
 			} else {
 				// _read_lk reads nothing at a Ctrl-Z in text mode, but the
 				// byte is there.
 				wr8(c, last_at, 0);
-				c.eax = last_at;
-				if (!civ3::call(c, civ3__read_lk, {c.ebx, last_at, 1}, self + 0x279) &&
-				    rd8(c, last_at) == ctrl_z) {
-					close = civ3::call(c, civ3__chsize_lk, {c.ebx, rd32(c, end_at)}, self + 0x28f) == failed;
-					civ3::pop_ecx(c);
-				}
-				if (!close) close = civ3::call(c, civ3__lseek_lk, {c.ebx, 0, seek_set}, self + 0x2a0) == failed;
+				if (!civ3::call_at(c, depth, civ3__read_lk, {fh, last_at, 1}) && rd8(c, last_at) == ctrl_z)
+					close = civ3::call_at(c, depth, civ3__chsize_lk, {fh, end}) == failed;
+				if (!close) close = civ3::call_at(c, depth, civ3__lseek_lk, {fh, 0, seek_set}) == failed;
 			}
 		}
 		if (close) {
-			civ3::call(c, civ3__close, {c.ebx}, self + 0x263);
-			civ3::pop_ecx(c);
-			c.esi = failed;
+			civ3::call_at(c, depth, civ3__close, {fh});
 		} else {
 			if (!rd8(c, devpipe_at) && rd8(c, oflag_at) & o_append) {
-				c.eax = rd32(c, c.edi);
-				wr8(c, c.eax + c.esi + ioinfo_osfile, rd8(c, c.eax + c.esi + ioinfo_osfile) | fappend);
-				c.eax += c.esi + ioinfo_osfile;
+				const uint32_t at = rd32(c, slot) + offset + ioinfo_osfile;
+				wr8(c, at, rd8(c, at) | fappend);
 			}
-			c.esi = c.ebx;
+			r = fh;
 		}
 	}
-	civ3::call(c, civ3__unlock_fhandle, {c.ebx}, self + 0x2c7);
-	civ3::pop_ecx(c);
-	return epilogue(c, c.esi);
+	civ3::call_at(c, depth, civ3__unlock_fhandle, {fh});
+	return r;
 }

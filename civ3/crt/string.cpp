@@ -1,7 +1,5 @@
 // The C runtime's string and memory functions (MSVC 6, statically linked).
 //
-// They leave below the stack only what later code reads of the originals'
-// frames (tools/recomp/data/kept.json): a few of the registers they save.
 // Where the result and the bytes written follow from the arguments, the
 // host's functions do the work: the originals read the source a dword at a
 // time once it is aligned, so they read up to three bytes past a terminator,
@@ -84,13 +82,11 @@ CIV3_CDECL(strlen) { return static_cast<uint32_t>(std::strlen(civ3::ptr(c, A(0))
 // it on cleared, and whole dwords and then bytes follow; after a terminator
 // copied as a byte, bytes come first until the destination is aligned.
 // Forwards, so a destination below an overlapping source gets the same
-// bytes, and one above it reads what it wrote, as the original does. GOG's
-// later code reads ebx, which the original saves unless the count is 0.
+// bytes, and one above it reads what it wrote, as the original does.
 CIV3_CDECL(strncpy) {
 	const uint32_t dst = A(0);
 	uint32_t s = A(1), d = dst, n = A(2);
 	if (!n) return dst;
-	civ3::leave(c, -12, c.ebx);
 	for (; s & 3; ++s) {
 		const uint8_t b = rd8(c, s);
 		wr8(c, d++, b);
@@ -138,14 +134,7 @@ uint32_t move(rc::Cpu& c) {
 
 } // namespace
 
-// Steam's later code reads the registers the original saves: ebp, edi and
-// esi.
-CIV3_CDECL(memcpy) {
-	civ3::leave(c, -4, c.ebp);
-	civ3::leave(c, -8, c.edi);
-	civ3::leave(c, -12, c.esi);
-	return move(c);
-}
+CIV3_CDECL(memcpy) { return move(c); }
 CIV3_CDECL(memmove) { return move(c); }
 
 CIV3_CDECL(memset) {
@@ -217,22 +206,15 @@ CIV3_CDECL(strchr) {
 
 // The original's search is the naive one, from each place where the
 // needle's first two characters match; a needle of one character goes to
-// strchr, and an empty one matches at the start. GOG's later code reads
-// esi, which the original saves, as strchr's code saves it again where
-// strstr jumps to it.
+// strchr, and an empty one matches at the start.
 CIV3_CDECL(strstr) {
-	civ3::leave(c, -12, c.esi);
 	const char* p = std::strstr(civ3::ptr(c, A(0)), civ3::ptr(c, A(1)));
 	return p ? civ3::addr(c, p) : 0;
 }
 
 // In the C locale (civ3/crt/c_locale.h), as _strnicmp: folds ASCII letters
 // to lower case and compares the bytes as unsigned, giving -1, 0 or 1.
-// Steam's later code reads what the original saves of ebp, edi and ebx.
 CIV3_CDECL(_stricmp) {
-	civ3::leave(c, -4, c.ebp);
-	civ3::leave(c, -8, c.edi);
-	civ3::leave(c, -16, c.ebx);
 	const uint8_t* a = civ3::ptr<uint8_t>(c, A(0));
 	const uint8_t* b = civ3::ptr<uint8_t>(c, A(1));
 	for (uint32_t k = 0;; ++k) {
@@ -243,9 +225,8 @@ CIV3_CDECL(_stricmp) {
 }
 
 // The original searches backwards from the terminator, which a character of
-// 0 finds. Steam's later code reads edi, which it saves.
+// 0 finds.
 CIV3_CDECL(strrchr) {
-	civ3::leave(c, -8, c.edi);
 	const char* p = std::strrchr(civ3::ptr(c, A(0)), static_cast<char>(A(1)));
 	return p ? civ3::addr(c, p) : 0;
 }
@@ -267,13 +248,8 @@ CIV3_CDECL(_strupr) {
 }
 
 // In the C locale (civ3/crt/c_locale.h): folds ASCII letters to lower case
-// and compares the bytes as unsigned, giving -1, 0 or 1. Later code reads
-// some of the registers the original saves: Steam's esi, GOG's edi and the
-// top byte of ebp.
+// and compares the bytes as unsigned, giving -1, 0 or 1.
 CIV3_CDECL(_strnicmp) {
-	civ3::leave(c, -4, c.ebp);
-	civ3::leave(c, -8, c.edi);
-	civ3::leave(c, -12, c.esi);
 	const uint8_t* a = civ3::ptr<uint8_t>(c, A(0));
 	const uint8_t* b = civ3::ptr<uint8_t>(c, A(1));
 	const uint32_t n = A(2);

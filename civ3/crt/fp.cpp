@@ -4,8 +4,7 @@
 // The x87 is the model's (rc::Cpu::fpu): the control word goes through
 // rc::fldcw, which warns about a 64-bit precision control the model does not
 // have, and the Pentium FDIV check runs the original's x87 sequence on the
-// model. Of the original's frames and scratch registers, only _ftol's are
-// read later (tools/recomp/data/kept.json).
+// model.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
@@ -110,9 +109,9 @@ CIV3_CDECL(_hw_cw) {
 // argument, which its caller sees.
 CIV3_CDECL(_control87) {
 	const uint32_t new_ = A(0), mask = A(1);
-	const uint32_t old = civ3::call_at(c, 12, civ3__abstract_cw, {(c.ecx & 0xFFFF0000u) | c.fpu.cw});
+	const uint32_t old = civ3::call(c, civ3__abstract_cw, {(c.ecx & 0xFFFF0000u) | c.fpu.cw});
 	const uint32_t abstract = (old & ~mask) | (new_ & mask);
-	const uint32_t hw = civ3::call_at(c, 16, civ3__hw_cw, {abstract});
+	const uint32_t hw = civ3::call(c, civ3__hw_cw, {abstract});
 	rc::wr32(c.mem, c.esp + 8, hw);
 	rc::fldcw(c, static_cast<uint16_t>(hw));
 	return abstract;
@@ -157,17 +156,10 @@ CIV3_CDECL(_fpmath) {
 // fistp does: the model sets no exception flags, and leaves an unmasked
 // invalid-operation exception unraised, and an empty ST(0) is whatever its
 // register holds.
-// Later code reads nearly all of the original's frame: the saved ebp, the
-// two control words and the 64-bit result.
 int64_t civ3::crt::_ftol(rc::Cpu& c) {
-	const uint16_t cw = c.fpu.cw, chop = cw | x87_rc_chop;
-	const auto r = static_cast<uint64_t>(rc::fist_trunc<int64_t>(c, FST(0)));
+	const auto r = rc::fist_trunc<int64_t>(c, FST(0));
 	rc::fpop(c);
-	leave(c, -4, c.ebp);
-	leave(c, -8, uint32_t{cw} << 16 | chop);
-	leave(c, -0xc, static_cast<uint32_t>(r >> 32));
-	leave(c, -0x10, static_cast<uint32_t>(r));
-	return static_cast<int64_t>(r);
+	return r;
 }
 
 CIV3_ADAPTER(_ftol, civ3::crt::_ftol);

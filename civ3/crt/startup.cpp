@@ -2,11 +2,8 @@
 // runtime starts the game with, its initialisers, the low-level I/O handles
 // and the stdio streams.
 //
-// Later code reads nothing of their frames, but they call at the original's
-// depths, as it reads what their callees leave there, and keep the locals
-// whose addresses they pass where the original's frames have them. The
-// entry's frame stays under the whole game, with its exception
-// registration.
+// They keep the locals whose addresses they pass where the original's frames
+// have them, and call below them.
 
 #include "civ3/override.h"
 
@@ -75,7 +72,7 @@ CIV3_CDECL(_cinit) {
 	if (const uint32_t fpinit = rc::rd32(c.mem, civ3::globals::_FPinit)) civ3::call_indirect(c, fpinit);
 	civ3::call(c, civ3__initterm, {civ3::globals::__xi_a, civ3::globals::__xi_z});
 	// The first call's arguments are still pushed.
-	return civ3::call_at(c, 8, civ3__initterm, {civ3::globals::__xc_a, civ3::globals::__xc_z});
+	return civ3::call(c, civ3__initterm, {civ3::globals::__xc_a, civ3::globals::__xc_z});
 }
 
 // The time the program started, for clock(): the system time as a 64-bit
@@ -83,10 +80,9 @@ CIV3_CDECL(_cinit) {
 // does. Returns its low dword.
 CIV3_CDECL(__inittime) {
 	// The FILETIME (low dword first), whose address GetSystemTimeAsFileTime
-	// is given, where the original's frame has it; the calls are from below
-	// it and a saved register.
-	constexpr uint32_t depth = 0x10;
-	const uint32_t time = c.esp - 0xc;
+	// is given, where the original's frame has it.
+	constexpr uint32_t depth = 0xc;
+	const uint32_t time = c.esp - depth;
 	civ3::call_indirect_at(c, depth, rc::rd32(c.mem, civ3::imports::GetSystemTimeAsFileTime), {time});
 	civ3::call_at(c, depth, civ3__allmul, {rc::rd32(c.mem, time + 4), 0, 0, 1});
 	const uint64_t start = (uint64_t{c.edx} << 32 | c.eax) + rc::rd32(c.mem, time);
@@ -97,21 +93,20 @@ CIV3_CDECL(__inittime) {
 
 // The table of stdio streams (__piob) and the standard ones: stdin, stdout
 // and stderr have no file handle (_file -1) where the low-level I/O has
-// none. Returns stderr's OS handle, which the original leaves in eax. Its
-// calls are from below a saved register.
+// none. Returns stderr's OS handle, which the original leaves in eax.
 CIV3_CDECL(__initstdio) {
 	uint32_t n = rc::rd32(c.mem, civ3::globals::_nstream);
 	if (!n || static_cast<int32_t>(n) < static_cast<int32_t>(iob_entries)) {
 		n = n ? iob_entries : nstream_default;
 		rc::wr32(c.mem, civ3::globals::_nstream, n);
 	}
-	uint32_t piob = civ3::call_at(c, 4, civ3_calloc, {n, 4});
+	uint32_t piob = civ3::call(c, civ3_calloc, {n, 4});
 	rc::wr32(c.mem, civ3::globals::__piob, piob);
 	if (!piob) {
 		rc::wr32(c.mem, civ3::globals::_nstream, iob_entries);
-		piob = civ3::call_at(c, 4, civ3_calloc, {iob_entries, 4});
+		piob = civ3::call(c, civ3_calloc, {iob_entries, 4});
 		rc::wr32(c.mem, civ3::globals::__piob, piob);
-		if (!piob) civ3::call_at(c, 4, civ3__amsg_exit, {rt_stdioinit});
+		if (!piob) civ3::call(c, civ3__amsg_exit, {rt_stdioinit});
 	}
 	for (uint32_t i = 0; i < iob_entries; ++i)
 		rc::wr32(c.mem, rc::rd32(c.mem, civ3::globals::__piob) + 4 * i, civ3::globals::_iob + i * file_size);
@@ -126,15 +121,12 @@ CIV3_CDECL(__initstdio) {
 
 // The low-level I/O handles: the first block of them, those a parent
 // runtime passed in the STARTUPINFO, and the standard handles where those
-// did not have them. Returns what SetHandleCount returns. The original
-// holds its ebp frame, which the heap saves.
+// did not have them. Returns what SetHandleCount returns.
 CIV3_CDECL(_ioinit) {
 	// The STARTUPINFO, whose address GetStartupInfoA is given, where the
-	// original's frame has it; the calls are from below the frame's 0x48
-	// bytes and three saved registers.
-	constexpr uint32_t depth = 0x58;
-	const uint32_t startup = c.esp - 0x4c;
-	const civ3::Holding ebp = civ3::frame_pointer(c);
+	// original's frame has it.
+	constexpr uint32_t depth = 0x4c;
+	const uint32_t startup = c.esp - depth;
 	const auto call_import = [&](uint32_t slot, std::initializer_list<uint32_t> args) {
 		return civ3::call_indirect_at(c, depth, rc::rd32(c.mem, slot), args);
 	};
@@ -155,11 +147,7 @@ CIV3_CDECL(_ioinit) {
 		uint32_t handle_at = flags_at + static_cast<uint32_t>(count);
 		if (count >= static_cast<int32_t>(max_handles)) count = max_handles;
 		if (static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::_nhandle)) < count) {
-			// The heap saves the flags, the count and the slot, which the
-			// original holds in ebx, edi and esi.
-			const civ3::Holding ebx(c, &rc::Cpu::ebx, flags_at), edi(c, &rc::Cpu::edi, static_cast<uint32_t>(count));
 			for (uint32_t slot = civ3::globals::__pioinfo + 4;; slot += 4) {
-				const civ3::Holding esi(c, &rc::Cpu::esi, slot);
 				const uint32_t block = civ3::call_at(c, depth, civ3_malloc, {ioinfo_block});
 				if (!block) {
 					count = static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::_nhandle));
@@ -213,18 +201,21 @@ CIV3_CDECL(_ioinit) {
 //
 // The original runs WinMain in a __try whose __except calls _XcptFilter.
 // Guest exceptions are never dispatched, so it cannot run, and WinMain is
-// called without one; but the frame keeps the original's exception
-// registration, linked into fs:[0] as the original links it, since code
-// below it (the CPU probes' own __try) links to it and saves the link on
-// its stack. exit does not return: it ends the process.
+// called without one; but its exception registration is linked into fs:[0]
+// as the original links it, since code below it (the CPU probes' own
+// __try) links to it and saves the link on its stack. exit does not
+// return: it ends the process.
 CIV3_REGISTERS(WinMainCRTStartup) {
-	// The calls are from below the registration, the frame's 0x58 bytes and
-	// three saved registers.
-	constexpr uint32_t depth = 0x78;
-	// Its callees save its frame pointer, from _heap_init on.
-	const civ3::Holding ebp = civ3::frame_pointer(c);
+	// The STARTUPINFO, whose address GetStartupInfoA is given, where the
+	// original's frame has it, and the calls below it. WinMain is called
+	// where the original calls it, as everything the game does runs on the
+	// stack below it, and the game's date reads later what some of its
+	// callees leave in their frames (the save class's,
+	// tools/recomp/data/kept.json).
+	constexpr uint32_t depth = 0x60, winmain_depth = 0x78;
+	const uint32_t startup = c.esp - depth;
 	const auto call_import = [&](uint32_t slot, std::initializer_list<uint32_t> args = {}) {
-		return civ3::call_indirect_at(c, depth, rc::rd32(c.mem, slot), args);
+		return civ3::import_at(c, depth, slot, args);
 	};
 	// The registration: the previous one, _except_handler3, the scope table
 	// and the try level, -1 outside the __try.
@@ -234,9 +225,6 @@ CIV3_REGISTERS(WinMainCRTStartup) {
 	rc::wr32(c.mem, registration + 8, civ3::globals::entry_scopetable);
 	rc::wr32(c.mem, try_level, 0xFFFFFFFFu);
 	rc::wr32(c.mem, c.fs_base, registration);
-	// The STARTUPINFO, whose address GetStartupInfoA is given, where the
-	// original's frame has it.
-	const uint32_t startup = c.esp - 0x60;
 
 	// GetVersion: the major version in its low byte, the minor one in the
 	// next, the build number in the high word.
@@ -252,9 +240,6 @@ CIV3_REGISTERS(WinMainCRTStartup) {
 	if (!civ3::call_at(c, depth, civ3__heap_init, {1})) civ3::call_at(c, depth, civ3_fast_error_exit, {rt_heapinit});
 	if (!civ3::call_at(c, depth, civ3__mtinit)) civ3::call_at(c, depth, civ3_fast_error_exit, {rt_thread});
 
-	// The __try. From here the original keeps 0 in esi, which its callees
-	// save; it never returns to restore its caller's.
-	c.esi = 0;
 	rc::wr32(c.mem, try_level, 0);
 	civ3::call_at(c, depth, civ3__ioinit);
 	rc::wr32(c.mem, civ3::globals::_acmdln, call_import(civ3::imports::GetCommandLineA));
@@ -263,16 +248,14 @@ CIV3_REGISTERS(WinMainCRTStartup) {
 	civ3::call_at(c, depth, civ3__setenvp);
 	civ3::call_at(c, depth, civ3__cinit);
 
-	// WinMain(GetModuleHandleA(NULL), NULL, lpCmdLine, nShowCmd), its
-	// arguments pushed around the call to GetModuleHandleA.
+	// WinMain(GetModuleHandleA(NULL), NULL, lpCmdLine, nShowCmd).
 	rc::wr32(c.mem, startup + si_flags, 0);
 	call_import(civ3::imports::GetStartupInfoA, {startup});
 	const uint32_t cmdline = civ3::call_at(c, depth, civ3__wincmdln);
 	const uint32_t show =
 		rc::rd8(c.mem, startup + si_flags) & startf_useshowwindow ? rc::rd16(c.mem, startup + si_show_window) : sw_showdefault;
-	const uint32_t instance =
-		civ3::call_indirect_at(c, depth + 0xc, rc::rd32(c.mem, civ3::imports::GetModuleHandleA), {0});
-	const uint32_t result = civ3::call_at(c, depth, civ3_WinMain, {instance, 0, cmdline, show});
+	const uint32_t instance = call_import(civ3::imports::GetModuleHandleA, {0});
+	const uint32_t result = civ3::call_at(c, winmain_depth, civ3_WinMain, {instance, 0, cmdline, show});
 	civ3::call_at(c, depth, civ3_exit, {result});
 	rc::trap(c, civ3::entries::WinMainCRTStartup + 0xe9, "exit returned");
 }

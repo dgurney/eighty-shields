@@ -13,11 +13,8 @@
 // exception registration that the original links into fs:[0] while it runs.
 //
 // The game reaches them only through setSBUpLow at startup; the C locale's
-// character functions
-// never take the locale's path that calls them (civ3/crt/c_locale.h). They
-// make their calls where the originals do, below their frames and buffers:
-// later code reads an argument of __crtLCMapStringA's last call there
-// (tools/recomp/data/kept.json).
+// character functions never take the locale's path that calls them
+// (civ3/crt/c_locale.h). Their calls are below their buffers.
 
 #include "civ3/override.h"
 
@@ -39,11 +36,6 @@ constexpr uint32_t mb_precomposed = 1, mb_precomposed_err = 9;
 // LCMapString's LCMAP_LOWERCASE and LCMAP_SORTKEY, and WideCharToMultiByte's
 // WC_COMPOSITECHECK | WC_SEPCHARS.
 constexpr uint32_t lcmap_lowercase = 0x100, lcmap_sortkey = 0x400, wc_flags = 0x220;
-// The original's frame below its ebp: the try level, the scope table, the
-// handler and the previous registration, then its locals and the saved
-// ebx, esi and edi. Its calls are below those.
-constexpr uint32_t frame_depth(uint32_t locals) { return 4 + 0x10 + locals + 0xC; }
-
 // _alloca(size) from `depth` below the entry esp: _chkstk probes the stack
 // and moves esp down past the bytes, which the call's return address goes
 // below. Returns the new depth, where the buffer starts.
@@ -74,8 +66,8 @@ uint32_t code_page(rc::Cpu& c, uint32_t at) {
 
 // A count of bytes at the argument slot `at` of the string `s`: a positive
 // one counts no further than the terminator, and the slot gets that.
-uint32_t count(rc::Cpu& c, uint32_t depth, uint32_t s, uint32_t at) {
-	if (s32(rd32(c, at)) > 0) wr32(c, at, civ3::call_at(c, depth, civ3_strncnt, {s, rd32(c, at)}));
+uint32_t count(rc::Cpu& c, uint32_t s, uint32_t at) {
+	if (s32(rd32(c, at)) > 0) wr32(c, at, civ3::call(c, civ3_strncnt, {s, rd32(c, at)}));
 	return rd32(c, at);
 }
 
@@ -96,7 +88,7 @@ CIV3_CDECL(strncnt) {
 // cchSrc counts no further than the terminator.
 CIV3_CDECL(__crtLCMapStringA) {
 	const uint32_t lcid = A(0), flags = A(1), src = A(2), dst = A(4), cch_dst = A(5), error = A(7);
-	uint32_t depth = frame_depth(0x1c);
+	uint32_t depth = 0;
 	if (rd32(c, civ3::globals::lcmap_use) == use_unknown) {
 		// The lower case of an empty string, which either API maps.
 		if (civ3::import_at(c, depth, civ3::imports::LCMapStringW, {0, lcmap_lowercase, civ3::globals::wide_empty, 1, 0, 0}))
@@ -107,7 +99,7 @@ CIV3_CDECL(__crtLCMapStringA) {
 		else
 			return 0;
 	}
-	const uint32_t cch = count(c, depth, src, c.esp + 0x10);
+	const uint32_t cch = count(c, src, c.esp + 0x10);
 	const uint32_t use = rd32(c, civ3::globals::lcmap_use);
 	if (use == use_a) return civ3::import_at(c, depth, civ3::imports::LCMapStringA, {lcid, flags, src, cch, dst, cch_dst});
 	if (use != use_w) return 0;
@@ -144,12 +136,13 @@ CIV3_CDECL(__crtLCMapStringA) {
 // With GetStringTypeA the lcid is the locale's for 0.
 CIV3_CDECL(__crtGetStringTypeA) {
 	const uint32_t info = A(0), src = A(1), cch = A(2), types = A(3), lcid = A(5), error = A(6);
-	uint32_t depth = frame_depth(0x18);
+	// The local of the original's frame that the probe below classifies
+	// into, and the calls below it.
+	uint32_t depth = 4 + 0x1c;
 	uint32_t use = rd32(c, civ3::globals::stringtype_use);
 	if (use == use_unknown) {
-		// CT_CTYPE1 of an empty string, which either API classifies, into a
-		// local of the original's frame.
-		const uint32_t probe = c.esp - 4 - 0x1c;
+		// CT_CTYPE1 of an empty string, which either API classifies.
+		const uint32_t probe = c.esp - depth;
 		if (civ3::import_at(c, depth, civ3::imports::GetStringTypeW, {1, civ3::globals::wide_empty, 1, probe}))
 			use = use_w;
 		else if (civ3::import_at(c, depth, civ3::imports::GetStringTypeA, {0, 1, civ3::globals::ansi_empty, 1, probe}))

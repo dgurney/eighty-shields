@@ -31,10 +31,10 @@ run the CRC-32 over the buffer with it, which they keep in the stream. The
 read callback copies at most `chunk` bytes a call (0: as many as asked), so
 that the reads come in every size; the write callback keeps what fits in
 the output and counts all. Each call appends to the call log the
-callback's tag, the library's callee-saved registers at the call (which
-the game's C runtime pushes) and the arguments with *size, and goes on
-with an FNV-1a hash of them, so that a call with another register or
-argument, or one more or less, fails the state. The hand-written tests'
+callback's tag and the arguments with *size, and goes on with an FNV-1a
+hash of them, so that a call with another argument, or one more or less,
+fails the state. A local of the library's is logged as a stack address,
+not where it is (heap.stack_masked). The hand-written tests'
 callbacks call the hand-written crc32, the recompiled tests' the
 recompiled one.
 """
@@ -49,6 +49,7 @@ import sys
 from dataclasses import dataclass
 
 from .. import registers
+from . import heap
 from . import templates as T
 from .gen_funcs import copy_snippet, globals_init, label
 from .harness import BIG, BIG_SIZE, ECX, EDX, ESP0, M32, OPT_FUNC, OPT_NO_DEMAND, STACK, Snippet, StateGen, Test
@@ -393,19 +394,22 @@ def log_value(value: str) -> list[str]:
     """Code that appends the dword `value` (an operand) to the call log of
     the stream in ecx and goes on with its hash; it keeps every register but
     eax and edx."""
-    return [f"mov eax, {value}", f"inc dword ptr [ecx+{S_LOG_COUNT}]", f"mov edx, dword ptr [ecx+{S_LOG_HASH}]",
+    return log_eax([f"mov eax, {value}"])
+
+
+def log_eax(load: list[str]) -> list[str]:
+    """log_value of what `load` leaves in eax."""
+    return load + [f"inc dword ptr [ecx+{S_LOG_COUNT}]", f"mov edx, dword ptr [ecx+{S_LOG_HASH}]",
             "xor edx, eax", f"imul edx, edx, {FNV_PRIME:#x}", f"mov dword ptr [ecx+{S_LOG_HASH}], edx",
             f"mov edx, dword ptr [ecx+{S_LOG_PTR}]", f"cmp edx, dword ptr [ecx+{S_LOG_END}]", "jae 9f",
             "mov dword ptr [edx], eax", f"add dword ptr [ecx+{S_LOG_PTR}], 4", "9:"]
 
 
 def log_call(tag: int) -> list[str]:
-    """After the callback's four pushes: logs its tag, the library's ebx,
-    esi, edi and ebp, the buffer, &size and size."""
-    out = ["mov ecx, dword ptr [esp+28]"]
-    for v in (f"{tag:#x}", "dword ptr [esp+12]", "dword ptr [esp+8]", "dword ptr [esp+4]", "dword ptr [esp]",
-              "dword ptr [esp+20]", "dword ptr [esp+24]"):
-        out += log_value(v)
+    """After the callback's four pushes: logs its tag, the buffer, &size
+    (heap.STACK_ARGUMENT for a local of the library's) and size."""
+    out = ["mov ecx, dword ptr [esp+28]"] + log_value(f"{tag:#x}") + log_value("dword ptr [esp+20]")
+    out += log_eax(heap.stack_masked("mov eax, dword ptr [esp+24]"))
     return out + ["mov eax, dword ptr [esp+24]"] + log_value("dword ptr [eax]")
 
 

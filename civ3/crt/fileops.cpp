@@ -3,12 +3,8 @@
 // the file system's attributes and directories.
 //
 // The streams' and handles' locks, the buffering, the low-level I/O and
-// errno are the runtime's other functions, called as the original calls
-// them: at the original's depths, with the original's ebx, esi, edi and ebp,
-// which they save in their frames, where later code reads them. Of the
-// originals' own frames these leave only what later code reads
-// (tools/recomp/data/kept.json). The file system is the HLE's, through the
-// import table.
+// errno are the runtime's other functions. The file system is the HLE's,
+// through the import table.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
@@ -76,18 +72,15 @@ uint32_t win32_result(rc::Cpu& c, uint32_t ok) {
 // eax is what _unlock_file leaves.
 void civ3::crt::rewind(rc::Cpu& c, gaddr<CrtFile> stream_) {
 	const uint32_t stream = stream_.addr, fh = rd(c, stream + file_file);
-	// The callees save esi and edi, which hold the stream and its handle.
-	const Holding esi(c, &rc::Cpu::esi, stream), edi(c, &rc::Cpu::edi, fh);
-	call_at(c, 8, civ3__lock_file, {stream});
-	call_at(c, 0xc, civ3__flush, {stream});
+	civ3::call(c, civ3__lock_file, {stream});
+	civ3::call(c, civ3__flush, {stream});
 	wr(c, stream + file_flag, rd(c, stream + file_flag) & ~(ioerr | ioeof));
 	const uint32_t info = fh == 0xFFFFFFFFu ? civ3::globals::__badioinfo : rd(c, pioinfo_slot(fh)) + (fh & 31) * ioinfo_size;
 	rc::wr8(c.mem, info + ioinfo_osfile, rc::rd8(c.mem, info + ioinfo_osfile) & ~feoflag);
 	const uint32_t flag = rd(c, stream + file_flag);
 	if (flag & iorw) wr(c, stream + file_flag, flag & ~(ioread | iowrt));
-	call_at(c, 8, civ3__lseek, {fh, 0, 0});
-	// Later code reads the return address of the unlock's call (Steam's).
-	call_at(c, 0x14, civ3__unlock_file, {stream}, entries::rewind + 0x5e);
+	civ3::call(c, civ3__lseek, {fh, 0, 0});
+	civ3::call(c, civ3__unlock_file, {stream});
 }
 
 // Reads up to n - 1 characters, through a newline, which it keeps, and
@@ -98,18 +91,9 @@ void civ3::crt::rewind(rc::Cpu& c, gaddr<CrtFile> stream_) {
 // n down in its own argument slot, which holds n at a direct call too.
 civ3::gaddr<char> civ3::crt::fgets(rc::Cpu& c, gaddr<char> buffer, int32_t n, gaddr<CrtFile> stream_) {
 	const uint32_t buf = buffer.addr, stream = stream_.addr, count = c.esp + 8;
-	// Later code reads what the original saves of ebp, ebx and edi (Steam's).
-	leave(c, -4, c.ebp);
-	leave(c, -8, c.ebx);
-	leave(c, -0xc, c.edi);
 	if (n <= 0) return 0;
-	// The callees save ebp, the original's frame pointer, and ebx, edi and
-	// esi, which hold the line to return, where the next character goes and
-	// the stream.
-	const civ3::Holding ebp = civ3::frame_pointer(c), line(c, &rc::Cpu::ebx, buf), edi(c, &rc::Cpu::edi, buf),
-	                    esi(c, &rc::Cpu::esi, stream);
-	uint32_t& next = c.edi;
-	civ3::call_at(c, 0x10, civ3__lock_file, {stream});
+	uint32_t line = buf, next = buf;
+	civ3::call(c, civ3__lock_file, {stream});
 	bool terminate = true;
 	for (;;) {
 		const uint32_t left = rd(c, count) - 1;
@@ -120,7 +104,7 @@ civ3::gaddr<char> civ3::crt::fgets(rc::Cpu& c, gaddr<char> buffer, int32_t n, ga
 		wr(c, stream + file_cnt, cnt);
 		uint32_t ch;
 		if (static_cast<int32_t>(cnt) < 0) {
-			ch = civ3::call_at(c, 0x10, civ3__filbuf, {stream});
+			ch = civ3::call(c, civ3__filbuf, {stream});
 		} else {
 			const uint32_t ptr = rd(c, stream + file_ptr);
 			ch = rc::rd8(c.mem, ptr);
@@ -128,7 +112,7 @@ civ3::gaddr<char> civ3::crt::fgets(rc::Cpu& c, gaddr<char> buffer, int32_t n, ga
 		}
 		if (ch == eof) {
 			if (next == buf) {
-				c.ebx = 0;
+				line = 0;
 				terminate = false;
 			}
 			break;
@@ -137,12 +121,8 @@ civ3::gaddr<char> civ3::crt::fgets(rc::Cpu& c, gaddr<char> buffer, int32_t n, ga
 		if (static_cast<uint8_t>(ch) == '\n') break;
 	}
 	if (terminate) rc::wr8(c.mem, next, 0);
-	// Later code reads the return address of the unlock's call (GOG's).
-	civ3::call_at(c, 0x10, civ3__unlock_file, {stream}, civ3::entries::fgets + 0x5a);
-	// GOG's text_read_line, which keeps the original's registers, returns
-	// with what the original's last `pop ecx` leaves in ecx.
-	c.ecx = stream;
-	return c.ebx;
+	civ3::call(c, civ3__unlock_file, {stream});
+	return line;
 }
 
 CIV3_ADAPTER(rewind, civ3::crt::rewind);
@@ -152,14 +132,10 @@ CIV3_ADAPTER(fgets, civ3::crt::fgets);
 // stream, under its lock. Returns 0, or -1 if a flush failed.
 CIV3_CDECL(fflush) {
 	const uint32_t stream = A(0);
-	// The callees save esi, which holds the stream, and edi, which holds
-	// the result for the unlock.
-	const civ3::Holding esi(c, &rc::Cpu::esi, stream);
-	if (!stream) return civ3::call_at(c, 4, civ3_flsall, {fflushnull});
-	civ3::call_at(c, 8, civ3__lock_file, {stream});
-	const uint32_t r = civ3::call_at(c, 0xc, civ3__fflush_lk, {stream});
-	const civ3::Holding edi(c, &rc::Cpu::edi, r);
-	civ3::call_at(c, 0x10, civ3__unlock_file, {stream});
+	if (!stream) return civ3::call(c, civ3_flsall, {fflushnull});
+	civ3::call(c, civ3__lock_file, {stream});
+	const uint32_t r = civ3::call(c, civ3__fflush_lk, {stream});
+	civ3::call(c, civ3__unlock_file, {stream});
 	return r;
 }
 
@@ -167,11 +143,9 @@ CIV3_CDECL(fflush) {
 // commit, the file to disk. Returns 0, or -1 if either failed.
 CIV3_CDECL(_fflush_lk) {
 	const uint32_t stream = A(0);
-	// The callees save esi, which holds the stream.
-	const civ3::Holding esi(c, &rc::Cpu::esi, stream);
-	if (civ3::call_at(c, 4, civ3__flush, {stream})) return failed;
+	if (civ3::call(c, civ3__flush, {stream})) return failed;
 	if (!(rd(c, stream + file_flag) & iocommit)) return 0;
-	return civ3::call_at(c, 4, civ3__commit, {rd(c, stream + file_file)}) ? failed : 0;
+	return civ3::call(c, civ3__commit, {rd(c, stream + file_file)}) ? failed : 0;
 }
 
 // Sets or clears a file's read-only attribute, by whether the mode has

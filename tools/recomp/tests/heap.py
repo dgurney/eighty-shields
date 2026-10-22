@@ -66,7 +66,7 @@ from dataclasses import dataclass
 from .. import registers
 from . import templates as T
 from .gen_funcs import copy_snippet, globals_init
-from .harness import BIG, BIG_SIZE, M32, OPT_FUNC, OPT_NO_DEMAND, Snippet, StateGen, Test
+from .harness import BIG, BIG_SIZE, M32, OPT_FUNC, OPT_NO_DEMAND, STACK, STACK_SIZE, Snippet, StateGen, Test
 
 EXE = "Civ3Conquests.exe"
 # The functions the driver calls; it reaches the others through them.
@@ -98,6 +98,10 @@ STACKS, WINDOW = BIG + 0x40000, 0x2000
 WINDOWS = 64
 STACK_TOP = STACKS + WINDOWS * WINDOW
 LOG_AREA, LOG_AREA_SIZE = BIG + 0xC0000, 0x40000
+# What a call log has for an argument that points into a stack (the
+# tests' or the heap test's), whose place depends on the depths of the calls
+# that lead to the stub; what stubs write through it is compared as memory.
+STACK_ARGUMENT = 0x57AC0000
 HEAP, HEAP_END = BIG + 0x100000, BIG + 0x700000
 VSPACE, VSPACE_END = BIG + 0x700000, BIG + BIG_SIZE
 HEAP_HANDLE = 0x00150000
@@ -129,6 +133,13 @@ SBH_GLOBALS = ("__sbh_pHeaderList", "__sbh_cntHeaderList", "__sbh_sizeHeaderList
 
 # ------------------------------------------------------- guest code
 
+
+def stack_masked(load: str) -> list[str]:
+    """`load` into eax, with a stack address replaced by STACK_ARGUMENT."""
+    out = [load]
+    for lo, hi in ((STACK, STACK + STACK_SIZE), (STACKS, STACK_TOP)):
+        out += [f"cmp eax, {lo:#x}", "jb 47f", f"cmp eax, {hi:#x}", "jae 47f", f"mov eax, {STACK_ARGUMENT:#x}", "47:"]
+    return out
 
 def should_fail(reg: str, fail: str) -> list[str]:
     """Code that counts an allocation and jumps to `fail` if the state's mask

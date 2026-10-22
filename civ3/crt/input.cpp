@@ -14,13 +14,11 @@
 // by the ctype table, which the original consults directly when
 // __mb_cur_max is 1, and lead bytes, which the C locale has none of.
 //
-// These functions leave below the stack only what later code reads of the
-// originals' frames (tools/recomp/data/kept.json), and call where the
-// originals call, as later code reads their callees' frames too; what the
-// callees read or write through pointers stays in guest memory at the
-// originals' places (sscanf's FILE, and in _input's frame the text of a
-// floating-point field, the scan set's bitmap, a multibyte character and
-// its wide one, and the count of characters read).
+// What the callees read or write through pointers stays in guest memory at
+// the originals' places, and the calls are below it (sscanf's FILE, and in
+// _input's frame the text of a floating-point field, the scan set's bitmap,
+// a multibyte character and its wide one, and the count of characters
+// read).
 
 #include "c_locale.h"
 
@@ -58,14 +56,15 @@ bool lead_byte(const rc::Cpu& c, uint32_t ch) { return ctype(c, ch & 0xFF) & 0x8
 
 // sscanf(string, format, ...): a FILE on the stack over the string, read
 // (_IOREAD | _IOSTRG) for its length, where the original's ebp frame has
-// it. The original leaves strlen's argument on the stack under _input's.
+// it.
 CIV3_CDECL(sscanf) {
-	const uint32_t string = A(0), file = c.esp - 0x24;
+	constexpr uint32_t depth = 0x24;
+	const uint32_t string = A(0), file = c.esp - depth;
 	wr32(c, file + 0xC, 0x49);
 	wr32(c, file + 8, string);
 	wr32(c, file, string);
-	wr32(c, file + 4, civ3::call_at(c, 0x24, civ3_strlen, {string}));
-	return civ3::call_at(c, 0x28, civ3__input, {file, A(1), c.esp + 0xC});
+	wr32(c, file + 4, civ3::call_at(c, depth, civ3_strlen, {string}));
+	return civ3::call_at(c, depth, civ3__input, {file, A(1), c.esp + 0xC});
 }
 
 // The next character of the stream, getc's: from its buffer, else
@@ -88,18 +87,14 @@ CIV3_CDECL(_un_inc) {
 }
 
 // Reads characters, counting them in *counter, until one that is not white
-// space, which it returns. The original saves esi and edi, reads the stream
-// from its slot for each character and leaves it on the stack under
-// isspace's argument. It keeps the character in edi, which _filbuf's callees
-// save where later code reads it (_read_lk).
+// space, which it returns. The original reads the stream from its slot for
+// each character.
 CIV3_CDECL(_whiteout) {
 	const uint32_t counter = A(0);
-	const civ3::Holding edi(c, &rc::Cpu::edi, c.edi);
 	for (;;) {
 		wr32(c, counter, rd32(c, counter) + 1);
-		const uint32_t ch = civ3::call_at(c, 8, civ3__inc, {A(1)});
-		c.edi = ch;
-		if (!civ3::call_at(c, 0xC, civ3_isspace, {ch})) return ch;
+		const uint32_t ch = civ3::call(c, civ3__inc, {A(1)});
+		if (!civ3::call(c, civ3_isspace, {ch})) return ch;
 	}
 }
 
@@ -110,36 +105,25 @@ CIV3_CDECL(_whiteout) {
 // The original's ebp frame of 0x1C4 bytes holds the text of a
 // floating-point field, the scan set's bitmap, a multibyte character and its
 // wide one, the count of characters read (which %n gives) and the state of
-// the conversion; then it saves ebx, esi and edi, and calls from below them.
-// The callees reach the first ones through pointers, so they stay there; the
-// rest are locals here. Later code reads some of the conversion's flags
-// (GOG). Like the original, it reads the stream, the format's place and the
-// va_list's from their argument slots where the original does, and writes the
-// format's place there.
+// the conversion. The callees reach the first ones through pointers, so they
+// stay there, and the calls are below them; the rest are locals here. Like
+// the original, it reads the stream, the format's place and the va_list's
+// from their argument slots where the original does, and writes the format's
+// place there.
 CIV3_CDECL(_input) {
-	constexpr uint32_t depth = 0x1D4;
+	constexpr uint32_t depth = 4 + 0x1C4;
 	const uint32_t frame = c.esp - 4;
 	const uint32_t floatstring = frame - 0x1C4, table = frame - 0x64, wchar = frame - 0x3E, mbchar = frame - 0x38,
 	               charcount = frame - 4;
 	const uint32_t stream_slot = c.esp + 4, format_slot = c.esp + 8, arglist = c.esp + 0xC;
 	const auto stream = [&] { return rd32(c, stream_slot); };
-	// The callees save the original's ebp: _unlock's saved copy is read
-	// later, below _filbuf's _getbuf's malloc (the heap's lock) or
-	// _lock_fhandle's make_lock.
-	const civ3::Holding ebp = civ3::frame_pointer(c);
 	const auto add_count = [&](uint32_t d) { wr32(c, charcount, rd32(c, charcount) + d); };
-	// _inc and _whiteout, with charcount, and with the ebx and edi the
-	// original holds at them, which _filbuf's callees save where later code
-	// reads them (_read_lk).
-	const auto next = [&](uint32_t s, uint32_t ebx, uint32_t edi) {
+	// _inc and _whiteout, with charcount.
+	const auto next = [&](uint32_t s) {
 		add_count(1);
-		const civ3::Holding held_ebx(c, &rc::Cpu::ebx, ebx), held_edi(c, &rc::Cpu::edi, edi);
 		return civ3::call_at(c, depth, civ3__inc, {s});
 	};
-	const auto whiteout = [&](uint32_t s, uint32_t at, uint32_t ebx, uint32_t edi) {
-		const civ3::Holding held_ebx(c, &rc::Cpu::ebx, ebx), held_edi(c, &rc::Cpu::edi, edi);
-		return civ3::call_at(c, at, civ3__whiteout, {charcount, s});
-	};
+	const auto whiteout = [&](uint32_t s) { return civ3::call_at(c, depth, civ3__whiteout, {charcount, s}); };
 	// _un_inc, with charcount.
 	const auto unget = [&](uint32_t ch, uint32_t s) {
 		add_count(0xFFFFFFFFu);
@@ -155,7 +139,6 @@ CIV3_CDECL(_input) {
 	uint8_t done = 0, suppress = 0, widechar = 0, negative = 0, reject = 0;
 	int8_t wide = 0, longone = 0;
 	uint32_t width = 0, widthset = 0, started = 0, integer64 = 0, pointer = 0, arglist_before = 0;
-	bool converted = false;
 
 	// The format's place, which the original keeps in esi.
 	uint32_t fmt = rd32(c, format_slot);
@@ -166,20 +149,17 @@ CIV3_CDECL(_input) {
 		{
 			const uint32_t s = stream();
 			if (ctype_byte(c, fc) & space) {
-				// White space in the format: any white space in the input. The
-				// original leaves the stream on the stack under _whiteout's
-				// arguments, where _un_inc takes it, and _un_inc's under
-				// isspace's first.
+				// White space in the format: any white space in the input.
 				add_count(0xFFFFFFFFu);
-				const uint32_t r = whiteout(s, depth + 4, 0, s);
+				const uint32_t r = whiteout(s);
 				civ3::call_at(c, depth, civ3__un_inc, {r, s});
-				bool more = civ3::call_at(c, depth + 8, civ3_isspace, {rd8(c, ++fmt)});
+				bool more = civ3::call_at(c, depth, civ3_isspace, {rd8(c, ++fmt)});
 				while (more) more = civ3::call_at(c, depth, civ3_isspace, {rd8(c, ++fmt)});
 			}
 			if (rd8(c, fmt) != '%') {
 				// An ordinary character: the next of the input must be it (both
 				// bytes of a lead byte's).
-				ch = next(s, 0, s);
+				ch = next(s);
 				const uint32_t f = rd8(c, fmt++);
 				wr32(c, format_slot, fmt);
 				if (f != ch) {
@@ -187,15 +167,12 @@ CIV3_CDECL(_input) {
 					goto finish;
 				}
 				if (lead_byte(c, ch)) {
-					const uint32_t second = next(s, ch, s);
+					const uint32_t second = next(s);
 					const uint32_t f2 = rd8(c, fmt++);
 					wr32(c, format_slot, fmt);
 					if (f2 != second) {
-						// The original leaves the first _un_inc's arguments on
-						// the stack under the second's.
 						unget(second, s);
-						add_count(0xFFFFFFFFu);
-						civ3::call_at(c, depth + 8, civ3__un_inc, {ch, s});
+						unget(ch, s);
 						goto finish;
 					}
 					add_count(0xFFFFFFFFu);
@@ -206,7 +183,6 @@ CIV3_CDECL(_input) {
 
 		{
 			// A conversion: its flags, width and size.
-			converted = true;
 			reject = negative = suppress = done = widechar = 0;
 			wide = 0;
 			longone = 1;
@@ -261,11 +237,7 @@ CIV3_CDECL(_input) {
 			const uint32_t conv_at = rd32(c, format_slot);
 			uint32_t comchr = rd8(c, conv_at) | 0x20;
 			if (comchr != 'n') {
-				if (comchr == 'c' || comchr == '{') {
-					ch = next(stream(), conv_at, 0);
-				} else {
-					ch = whiteout(stream(), depth, conv_at, 0);
-				}
+				ch = comchr == 'c' || comchr == '{' ? next(stream()) : whiteout(stream());
 			}
 			if (widthset && !width) goto error_unget_ch;
 
@@ -328,7 +300,7 @@ CIV3_CDECL(_input) {
 			if (ch == '-') wr8(c, out++, '-');
 			if (ch == '-' || ch == '+') {
 				--width;
-				ch = next(s, ch, s);
+				ch = next(s);
 			}
 			if (!widthset || s32(width) > 0x15D) width = 0x15D;
 			const auto width_left = [&] { return width-- != 0; };
@@ -336,22 +308,22 @@ CIV3_CDECL(_input) {
 				while (ctype_byte(c, ch) & digit && width_left()) {
 					++started;
 					wr8(c, out++, ch);
-					ch = next(s, ch, s);
+					ch = next(s);
 				}
 			};
 			take_digits();
 			if (rd8(c, civ3::globals::__decimal_point) == static_cast<uint8_t>(ch) && width_left()) {
-				ch = next(s, ch, s);
+				ch = next(s);
 				wr8(c, out++, rd8(c, civ3::globals::__decimal_point));
 				take_digits();
 			}
 			if (started && (ch == 'e' || ch == 'E') && width_left()) {
 				wr8(c, out++, 'e');
-				ch = next(s, ch, s);
+				ch = next(s);
 				if (ch == '-' || ch == '+') {
 					if (ch == '-') wr8(c, out++, '-');
 					if (width_left()) {
-						ch = next(s, ch, s);
+						ch = next(s);
 					} else {
 						width = 0;
 					}
@@ -375,13 +347,13 @@ CIV3_CDECL(_input) {
 				if (!--width && widthset) {
 					done = 1;
 				} else {
-					ch = next(stream(), ch, 0);
+					ch = next(stream());
 				}
 			}
 			if (ch == '0') {
-				ch = next(stream(), ch, 0);
+				ch = next(stream());
 				if (static_cast<uint8_t>(ch) == 'x' || static_cast<uint8_t>(ch) == 'X') {
-					ch = next(stream(), ch, 0);
+					ch = next(stream());
 					comchr = 'x';
 				} else {
 					started = 1;
@@ -403,7 +375,7 @@ CIV3_CDECL(_input) {
 				if (!--width && widthset) {
 					done = 1;
 				} else {
-					ch = next(stream(), ch, 0);
+					ch = next(stream());
 				}
 			}
 
@@ -456,7 +428,7 @@ CIV3_CDECL(_input) {
 					number += ch - '0';
 				}
 				if (widthset && !--width) break;
-				ch = next(stream(), ch, integer64 ? 0 : number);
+				ch = next(stream());
 			}
 			if (give_back) unget(ch, stream());
 			if (negative) {
@@ -490,9 +462,6 @@ CIV3_CDECL(_input) {
 			// one of them in a %[ set.
 			civ3::call_at(c, depth, civ3_memset, {table, 0, 0x20});
 			const auto set_bit = [&](uint32_t b) { wr8(c, table + (b >> 3), rd8(c, table + (b >> 3)) | 1 << (b & 7)); };
-			// ebx at the field's first read: the conversion's place, its low
-			// byte the bit of the set's last character.
-			uint32_t at_ebx = conv_at;
 			uint8_t prev = 0;
 			if (comchr == '{' && rd8(c, set) == ']') {
 				prev = ']';
@@ -506,11 +475,9 @@ CIV3_CDECL(_input) {
 					++set;
 					const uint8_t lo = prev < to ? prev : to, hi = prev < to ? to : prev;
 					for (uint32_t k = lo; k <= hi; ++k) set_bit(k);
-					at_ebx = (conv_at & ~0xFFu) | 1u << (hi & 7);
 					prev = 0;
 				} else {
 					set_bit(b);
-					at_ebx = (conv_at & ~0xFFu) | 1u << (b & 7);
 					prev = b;
 				}
 			}
@@ -524,9 +491,8 @@ CIV3_CDECL(_input) {
 			unget(ch, s);
 			for (;;) {
 				if (widthset && !width--) goto string_end;
-				ch = next(s, at_ebx, s);
+				ch = next(s);
 				if (ch == eof) break;
-				at_ebx = static_cast<uint32_t>(static_cast<int8_t>(reject));
 				const uint8_t bits = rd8(c, table + static_cast<uint32_t>(s32(ch) >> 3)) ^ reject;
 				if (!(bits & 1 << (ch & 7))) break;
 				if (suppress) {
@@ -535,7 +501,7 @@ CIV3_CDECL(_input) {
 				}
 				if (widechar) {
 					wr8(c, mbchar, ch);
-					if (lead_byte(c, ch)) wr8(c, mbchar + 1, next(s, at_ebx, s));
+					if (lead_byte(c, ch)) wr8(c, mbchar + 1, next(s));
 					civ3::call_at(c, depth, civ3_mbtowc, {wchar, mbchar, rd32(c, civ3::globals::__mb_cur_max)});
 					rc::wr16(c.mem, out, rc::rd16(c.mem, wchar));
 					out += 2;
@@ -580,13 +546,5 @@ finish:
 result:
 	if (!count && !match) count = eof;
 out:
-	if (converted) {
-		// The original's prevchar, which each conversion sets to 0 and nothing
-		// changes: the scan set's parse keeps its own copy in a register.
-		rc::wr8(c.mem, c.esp - 0x39, 0);
-		rc::wr8(c.mem, c.esp - 0x13, done);
-		rc::wr8(c.mem, c.esp - 0x12, suppress);
-		rc::wr8(c.mem, c.esp - 9, static_cast<uint8_t>(wide));
-	}
 	return count;
 }
