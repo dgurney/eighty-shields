@@ -323,7 +323,10 @@ record from its length on; the bits' bytes move the fields after them.
 
 `civ3/game/biq/` hand-writes the records' readers, constructors, resets,
 destructors and the methods the readers call, the three resizes, and the
-PRTO and TERR sections' readers, at `readable`. They call the vector's
+PRTO and TERR sections' readers, at `readable`, but for `has_ability`, which
+is `native` for the units' queries (`docs/re/units.md`, "The queries"):
+its callers merge the rest of eax, the record's address, which it leaves 0
+or 1 as a bool. They call the vector's
 methods, which stay recompiled, as the original does. GOOD's section stays
 in the recompiled loader, and the writers are recompiled. The tester stubs
 the C runtime's array iterators, which call the copies of the constructors

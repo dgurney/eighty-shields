@@ -115,6 +115,13 @@ struct Building : View<Building, BuildingLayout> {
 		wonder = 1u << 2,
 		small_wonder = 1u << 3,
 	};
+	// The bits of `wonder_flags` that code here names, by the editor's names
+	// (C3X's): the unit types' move points add a move for one and two for the
+	// other to a sea unit's (docs/re/units.md, "The queries").
+	enum WonderFlag : uint32_t {
+		plus_one_ship_movement = 1u << 3,
+		plus_two_ship_movement = 1u << 14,
+	};
 	// The bits of `characteristics` that a format of 0 kept the flavours in
 	// (bits 10 to 16, now flavours' 0 to 6).
 	static constexpr uint32_t old_flavours = 0x1fc00;

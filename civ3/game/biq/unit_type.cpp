@@ -17,7 +17,6 @@ CIV3_HAND_WRITTEN(int_list_read);
 CIV3_HAND_WRITTEN(int_list_reset);
 CIV3_HAND_WRITTEN(unit_type_read);
 CIV3_HAND_WRITTEN(unit_type_reset);
-CIV3_HAND_WRITTEN(unit_type_has_ability);
 CIV3_HAND_WRITTEN(unit_type_upgrade_actions);
 CIV3_HAND_WRITTEN(unit_types_resize);
 CIV3_RECOMPILED(int_vector_insert);
@@ -210,16 +209,18 @@ CIV3_THISCALL(unit_type_destruct, 0) {
 	return result;
 }
 
-// has_ability(index): bit `index` of the abilities, from 32 on of the more
-// abilities, as a bool in al over the rest of what eax holds.
-CIV3_THISCALL(unit_type_has_ability, 1) {
-	const UnitType t(c, c.ecx);
-	const int32_t index = static_cast<int32_t>(A(0));
-	const uint32_t bits = index < 32 ? t.abilities() : t.more_abilities();
-	// `shl` takes the count modulo 32.
-	const bool has = bits & 1u << ((index < 32 ? index : index - 32) & 31);
-	return (t.addr & ~0xFFu) | has;
+namespace civ3::biq::unit_type {
+
+// The original leaves the record's address in the rest of eax, which its
+// callers only merge with what they replace.
+bool has_ability(rc::Cpu&, UnitType t, int32_t ability) {
+	const uint32_t bits = ability < 32 ? t.abilities() : t.more_abilities();
+	return bits & 1u << ((ability < 32 ? ability : ability - 32) & 31);
 }
+
+} // namespace civ3::biq::unit_type
+
+CIV3_ADAPTER(unit_type_has_ability, civ3::biq::unit_type::has_ability);
 
 // The translation of a file's actions before 10.0: the old orders' and
 // air missions' bits become the actions' five words, and the old fields 0.
@@ -363,7 +364,7 @@ CIV3_THISCALL(unit_types_read, 1) {
 		if (s.unit_type_count() > 0) eax = static_cast<uint32_t>(s.unit_type_count()) * record_size;
 	}
 	const auto immobile = [&](const UnitType& t) {
-		return civ3::method_at(c, depth, civ3_unit_type_has_ability, t.addr, {UnitType::immobile}) & 0xFF;
+		return civ3::direct_at<civ3::biq::unit_type::has_ability>(c, depth, t, int32_t{UnitType::immobile});
 	};
 	if (version.below(eax, 11.0f)) {
 		note(civ3::globals::str_prto_v11_00);

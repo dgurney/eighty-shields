@@ -219,6 +219,10 @@ players = { steam = 0x00a75698, gog = 0x00a52e98 }
 # The first player's at_war, from which the tile's has_road_for indexes the
 # players' (the tester relocates it apart from `players`).
 players_at_war = { steam = 0x00a763c8, gog = 0x00a53bc8, size = 0x20 }
+# The first player's race and contacts, from which the units' sight and a
+# unit type's move points index the players' (as players_at_war).
+players_race = { steam = 0x00a756b8, gog = 0x00a52eb8 }
+players_contact = { steam = 0x00a76548, gog = 0x00a53d48, size = 0x80 }
 player_vtable = { steam = 0x00689c24, gog = 0x0066cb38 }
 player_base_vtable = { steam = 0x00689d1c, gog = 0x0066cc30 }
 culture_vtable = { steam = 0x00689cd0, gog = 0x0066cbe4 }
@@ -240,6 +244,15 @@ scenario_spaceship_part_count = { steam = 0x009e9aa8, gog = 0x009c72a8 }
 scenario_tech_count = { steam = 0x009e65bc, gog = 0x009c3dbc }
 scenario_techs = { steam = 0x009e9b20, gog = 0x009c7320 }
 scenario_buildings = { steam = 0x009e68ac, gog = 0x009c40ac }
+# The scenario's PRTO, EXPR and RACE records (0x3cd8, 0xbc4, 0x3cc8), its
+# RULE's road_movement_rate (0x3dc0), a unit's move points in a move, and
+# its GAME object (0xbc8), whose alliances the sight reads, which the
+# units' queries read (civ3/game/unit_queries.cpp).
+scenario_unit_types = { steam = 0x009e99e0, gog = 0x009c71e0 }
+scenario_experience = { steam = 0x009e68cc, gog = 0x009c40cc }
+scenario_civilizations = { steam = 0x009e99d0, gog = 0x009c71d0 }
+scenario_road_movement_rate = { steam = 0x009e9ac8, gog = 0x009c72c8 }
+game_setup = { steam = 0x009e68d0, gog = 0x009c40d0, size = 0x14 }
 # The units' (civ3/game/unit.cpp, docs/re/units.md): the vtables of the
 # unit and of its base, each with its list item's at 0x1c, the list item's
 # own, which the units', cities' and citizens' constructors store first, and
@@ -2522,6 +2535,125 @@ steam = 0x00402720
 gog = 0x00402270
 recompiled = true
 
+# The units' queries (civ3/game/unit_queries.cpp, docs/re/units.md, "The
+# queries"): its abilities, those of the units in an army, its moves, hit
+# points, strengths and sight. A query-unit is a unit of a world
+# (tests/unit_queries.py): the scenario's unit types and experience levels,
+# the unit list and the units on each tile, a world's map whose tiles hold
+# stacks of them, and the players and alliances that sight reads.
+[unit_has_ability]
+steam = 0x005cb430
+gog = 0x005bc8b0
+args = ["ecx=query-unit", "query-ability"]
+globals = { map = "map-world" }
+returns = "al"
+keeps.steam.frame = [[-20, 12], [-3, 3]]
+keeps.gog.frame = [[-20, 4], [-12, 4]]
+level = "native"
+
+[unit_ignores_movement_cost]
+steam = 0x005cb3b0
+gog = 0x005bc830
+args = ["ecx=query-unit", "query-terrain"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_army_type]
+steam = 0x005cb230
+gog = 0x005bc6d0
+args = ["ecx=query-unit"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_containing_army]
+steam = 0x005cb620
+gog = 0x005bca90
+args = ["ecx=query-unit"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_escortee]
+steam = 0x005c1960
+gog = 0x005b3030
+args = ["ecx=unit"]
+keeps.gog.registers = ["edx[16:31]"]
+level = "native"
+
+[unit_max_move_points]
+steam = 0x005cd030
+gog = 0x005be470
+args = ["ecx=query-unit"]
+globals = { map = "map-world" }
+keeps.steam.frame = [[-24, 24]]
+keeps.gog.frame = [[-28, 20], [-4, 4]]
+level = "native"
+
+[unit_type_max_move_points]
+steam = 0x005dceb0
+gog = 0x005cddf0
+args = ["query-unit-type", "query-owner"]
+keeps.frame = [[-4, 4]]
+level = "native"
+
+[unit_max_hit_points]
+steam = 0x005cd180
+gog = 0x005be5b0
+args = ["ecx=query-unit"]
+globals = { map = "map-world" }
+keeps.steam.frame = [[-28, 16]]
+level = "native"
+
+[unit_attack_strength]
+steam = 0x005cd2c0
+gog = 0x005be6e0
+args = ["ecx=query-unit"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_defence_strength]
+steam = 0x005cd420
+gog = 0x005be820
+args = ["ecx=query-unit"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_can_see_tile]
+steam = 0x005c8ad0
+gog = 0x005ba010
+args = ["ecx=query-unit", "query-x", "query-y"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_is_visible_to]
+steam = 0x005ca190
+gog = 0x005bb650
+args = ["ecx=query-unit", "query-owner", "int32"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[biq_game_setup_civ_alliance]
+steam = 0x005f1bd0
+gog = 0x005e23c0
+args = ["ecx=query-game-setup", "query-civ"]
+level = "native"
+
+# What the sight calls on the map: half the sum of the distances in x and
+# y, the short way round where the map wraps, and the index among the
+# first n around one place of another (neighbor_offset's), which the
+# tester copies.
+[map_distance_sum]
+steam = 0x0044c870
+gog = 0x0044a8d0
+recompiled = true
+
+[map_neighbor_index]
+steam = 0x00603dd0
+gog = 0x005f3f50
+recompiled = true
+
 # The cities (civ3/game/city.cpp, docs/re/cities.md). The record functions
 # are the same code in both releases; the base's constructor differs in its
 # frame and registers. The city kind is a city whose parts and citizens have
@@ -2716,7 +2848,8 @@ level = "readable"
 steam = 0x005f4750
 gog = 0x005e4ef0
 args = ["ecx=pointer:0x138", "int32"]
-level = "readable"
+returns = "al"
+level = "native"
 
 [unit_type_upgrade_actions]
 steam = 0x005f5310

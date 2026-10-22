@@ -266,9 +266,14 @@ function leaves below its esp is dead, but game code that later runs on
 the same stack reads some of it, through an uninitialised local or a local
 that `push ecx` reserves (`docs/re/exe-os.md` section 1.1, and
 `docs/re/stack.md` for all such reads). Only the save class's reads
-matter, and none of them reads a hand-written function's bytes ("What a
-hand-written function keeps"), so a hand-written function keeps no frame
-of its own and calls from its entry esp. Where it passes on the address of
+matter ("What a hand-written function keeps"). Those of the game's date
+read bytes of four hand-written functions' frames, the units' queries'
+`has_ability`, `max_move_points`, `max_hit_points` (Steam's) and the unit
+type's `max_move_points` (`docs/re/units.md`, "What they keep"), which write
+those bytes themselves as they return; their callers call them at the
+original's depths, holding the registers they save as the original does.
+The others keep no frame of their own and call from their entry esp.
+Where a function passes on the address of
 a local (a buffer, a structure a callee fills), the local stays where the
 original's frame has it, and the calls go below it, with
 `civ3::call_at(c, depth, fn, {args})` and its variants for imports, methods
@@ -1042,17 +1047,25 @@ classes are in `docs/re/stack.md`, "Classes". Decisions:
   72 functions in Steam and 57 in GOG, mostly saved registers and locals of the
   engine's decoders and the C runtime at the depths an uninitialised local higher
   up finds (#72). `tools/recomp/data/kept.json` (`python -m recomp audit --kept`)
-  now lists the bytes of the reads that matter, the save class's, which no
-  hand-written function writes, and the tester compares just those. Since #107 no
-  hand-written function writes don't-care bytes, places its calls or holds registers
-  for its callees for their sake.
+  now lists the bytes of the reads that matter, the save class's, and the tester
+  compares just those. Since #107 no hand-written function writes don't-care bytes,
+  places its calls or holds registers for its callees for their sake. The save
+  class's bytes are another matter: the date's reads reach the frames of the units'
+  `has_ability`, `max_move_points`, `max_hit_points` (Steam's) and the unit type's
+  `max_move_points` (#116), which write what the original's frames hold there (the
+  registers they save, what they push, the return addresses of their calls) as they
+  return.
 - **Calls where the stack is.** A function calls from its entry esp, or below the
   locals whose addresses it passes on (`civ3::call_at`, `civ3::import_at`,
   `civ3::method_at`, `civ3::virtual_at` and `civ3::direct_at`), and its calls push a
   return address that nothing reads. Its calls into the save class's recompiled
   functions (WinMain, the queries of who holds a tile and of the units on it, and
   `unit_add_escorter`) stay at the original's depths, as those reads find their frames
-  there. Its callee-saved registers hold what its own code leaves in them. The
+  there, and so do its calls into those four units' queries and into the queries
+  that call them (`army_type`, `can_see_tile`, an army's recursion), which also hold
+  the callee-saved registers these save as the original holds them at the call
+  (`Holding` and `has_ability_at` in `civ3/game/unit_queries.cpp`). Otherwise its
+  callee-saved registers hold what its own code leaves in them. The
   tester compares each dead byte by its last writer's keeps, and the stubs and
   callbacks that stand for game code log what is called, in order, with its arguments
   (one that points into a stack as a constant); for the save class's functions they

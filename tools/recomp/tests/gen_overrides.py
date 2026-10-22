@@ -134,6 +134,11 @@ order and register arguments as "<register>=<kind>":
 - query-player, query-tech, query-flags, query-building, query-city: a
   player with the rules and game state its queries of techs and wonders
   read, and their arguments (player_queries.py);
+- query-unit, query-unit-type, query-owner, query-ability, query-terrain,
+  query-x, query-y, query-game-setup, query-civ: a unit of a world of units,
+  armies and stacks on a map-world, with the rules and players its queries
+  read, a unit type of such rules, the GAME object's alliances, and their
+  arguments (unit_queries.py);
 - bool: a byte's flag, 0 or 1, now and then with random high bytes;
 - one-of:<value>,...: one of the values (mostly, in random states); the
   edge states take bools' and one-of's edge cases from a hash of their
@@ -410,7 +415,7 @@ from .. import overrides as overrides_toml
 from .. import registers
 from ..cfg import RecompileError
 from . import templates as T
-from . import biq, cities, dcl, files, flc, formats, heap, pcx, player_queries, players, rules, sections
+from . import biq, cities, dcl, files, flc, formats, heap, pcx, player_queries, players, rules, sections, unit_queries
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -728,7 +733,7 @@ CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RE
 # a player, a unit, a city or a scenario's record (biq.py, rules.py,
 # sections.py) with what is around it.
 COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
-    biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS
+    biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS | unit_queries.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1402,7 +1407,9 @@ def parse_kind(text: str) -> Kind:
     if base == "one-of" and param:
         return Kind(text, base, values=tuple(int(v, 0) & M32 for v in param.split(",")))
     if base == "map-world" and not param:
-        return Kind(text, base, (("tile_overlays", None),))
+        return Kind(text, base, (("tile_overlays", None), ("tile_terrain_type", None)))
+    if base in unit_queries.KINDS and not param:
+        return Kind(text, base, unit_queries.GUESTS.get(base, ()))
     if base == "tile-io" and not param:
         return Kind(text, base, TILE_IO_GUESTS)
     if base == "player" and not param:
@@ -2196,7 +2203,7 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             if k.base not in ("map", "map-world"):
                 continue
             data, width, height, tiles = map_object(rng, lay, st, picks[j]) if k.base == "map" else \
-                map_world_object(rng, lay, st, picks[j], guests, places)
+                map_world_object(rng, lay, st, picks[j], guests, places, ctx)
             # A global is the map itself, an argument points to one.
             if isinstance(dest, int):
                 vals[j] = [int.from_bytes(data[o:o + 4], "little") for o in range(0, MAP_SIZE, 4)]
@@ -2269,6 +2276,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base != "query-player"):
             if k.base in player_queries.KINDS:
                 vals[j] = player_queries.value(rng, lay, st, k.base, picks[j], ctx, places)
+        # The kinds that make a unit's world first.
+        for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in unit_queries.FIRST):
+            if k.base in unit_queries.KINDS:
+                vals[j] = unit_queries.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
         for j, (_, k) in enumerate(args):
             if k.base in sections.KINDS:
                 vals[j] = sections.value(rng, lay, st, world, k.text, picks[j])
@@ -2742,12 +2753,13 @@ def trade_city_object(rng: random.Random, lay: Layout, st) -> int:
 
 
 def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, guests: dict[str, Snippet],
-                     places: dict[str, int]) -> tuple[bytes, int, int, int]:
+                     places: dict[str, int], ctx: dict) -> tuple[bytes, int, int, int]:
     """A world's map, as map_object's: WORLD_MAP_EDGES[edge] or a random small
     one, with as many tiles as its size gives, each one of a pool of tiles
     (world.world_tile) whose vtable holds the copies of the game's methods
-    of world.TILE_WORLD_SLOTS and the guest tile_overlays; and the dummy tile, which the lookups give
-    off the map, such a tile too."""
+    of world.TILE_WORLD_SLOTS and the guests tile_overlays and tile_terrain_type; and the dummy tile,
+    which the lookups give off the map, such a tile too. ctx["world-map"] has its size, tiles and pool,
+    for the units' worlds (unit_queries.py)."""
     if edge is not None:
         width, height, flags = WORLD_MAP_EDGES[edge]
     else:
@@ -2757,6 +2769,7 @@ def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, gues
     for slot, name in objects.TILE_WORLD_SLOTS.items():
         words[slot // 4] = guests[f"copy:{name}"].entry
     words[objects.TILE_OVERLAYS_SLOT // 4] = guests["tile_overlays"].entry
+    words[objects.TILE_TERRAIN_TYPE_SLOT // 4] = guests["tile_terrain_type"].entry
     vtable = lay.place(4 * len(words), 0)
     st.write(vtable, b"".join(w.to_bytes(4, "little") for w in words))
     pool = []
@@ -2764,8 +2777,11 @@ def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, gues
         pool.append(lay.place(objects.TILE.size, 0))
         st.write(pool[-1], bytes(objects.world_tile(rng, vtable)))
     tiles = lay.place(4 * count, 0)
-    st.write(tiles, b"".join(rng.choice(pool).to_bytes(4, "little") for _ in range(count)))
+    by_index = [rng.choice(pool) for _ in range(count)]
+    st.write(tiles, b"".join(t.to_bytes(4, "little") for t in by_index))
     st.write(places["dummy_tile"], bytes(objects.world_tile(rng, vtable)))
+    ctx["world-map"] = {"width": width, "height": height, "tiles": by_index, "pool": pool,
+                        "dummy": places["dummy_tile"]}
     data = bytearray(rng.randbytes(MAP_SIZE))
     for off, v, size in ((MAP_TILE_COUNT, count, 2), (MAP_TILES, tiles, 4), (MAP_HEIGHT, height, 4),
                          (MAP_WIDTH, width, 4), (MAP_WRAP, flags, 4)):

@@ -372,6 +372,7 @@ struct Player : View<Player, PlayerLayout> {
 	// Bits of `contact`.
 	enum Contact : uint32_t {
 		has_contact = 1u << 0, // the AIs negotiate only with players they have it with
+		military_map = 1u << 6, // it sees the other's invisible units as its own do (C3X's LCF_HAVE_MILITARY_MAP)
 	};
 
 	// The vtable's slots (thiscall), named where their code says what they do.

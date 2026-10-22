@@ -1,0 +1,402 @@
+"""The units' queries for the overrides suite (gen_overrides.py;
+civ3/game/unit_queries.cpp, docs/re/units.md, "The queries"). gen_overrides
+registers the kinds among its combined ones, whose edge cases combine:
+
+- query-unit: the address of a unit of a world, which the kind writes to
+  the named globals the queries read: the scenario's unit types (a few, with
+  the abilities the queries test: the army's, radar, invisible and detects
+  the invisible, and their movement, class, strengths, hit point bonus and
+  road terrains), its experience levels, the RULE's move points of a move,
+  the unit list and the tiles' units, whose stacks the tiles of the
+  map-world (a global the entry sets too) start, the first four players'
+  race, government, contacts and small wonders, the scenario's
+  civilizations, whose has_trait is the callback thiscall1 (their vtables,
+  which is all of them the code reads, among the other objects), the GAME
+  object's alliances, and a few wonders that count for a ship's moves, with
+  their cities (wonders()). The unit is mostly on the map, and its tile's
+  stack holds it and the units of its army, of one type or several, or of a
+  container that is no army or none (UNIT_WORLDS); its units are now and
+  then armies of their own. The other units are on the tiles around it;
+- query-unit-type, query-owner: one of the world's unit types, mostly made
+  a sea unit's, and an owner:
+  one of the first four players mostly, -1, 31 and one with high bits now
+  and then (and the unit's own, or one of its world's, for a query-unit);
+- query-ability: an ability, mostly one the queries test, and now and then
+  one from 32 on, a negative one or any;
+- query-terrain: a terrain of the 14, now and then one past them, -1 or any;
+- query-x, query-y: a place around the unit: mostly within 3 of it, now
+  and then on the map's edges, -1 or any;
+- query-game-setup, query-civ: a GAME object of its own, its playable
+  civilizations and their alliances (none, a few, a negative count), and a
+  civilization: mostly a playable one, else one it lacks or any.
+
+The kinds but the first of each pair need it first among the arguments
+(ecx)."""
+
+from __future__ import annotations
+
+import random
+import struct
+
+from . import harness, player_queries
+
+M32 = 0xFFFFFFFF
+
+# The unit, as far as the queries read it (civ3/include/civ3/game/unit.h):
+# its fields and its list item at 0x1c, and the rest random bytes.
+UNIT_SIZE, UNIT_ITEM = 0x200, 0x1C
+UNIT = {"id": 0x20, "x": 0x24, "y": 0x28, "owner": 0x34, "type": 0x40, "experience": 0x44, "container": 0x60,
+        "state": 0x64, "escortee": 0x1C4}
+UNIT_1ED = 0x1ED
+# A unit type (civ3/include/civ3/game/biq/unit_type.h) and its abilities.
+TYPE_SIZE = 0x138
+TYPE = {"defence": 0x58, "attack": 0x60, "movement": 0x70, "abilities": 0x88, "unit_class": 0x9C,
+        "hit_point_bonus": 0xA4, "more_abilities": 0x130}
+TYPE_IGNORES, TERRAINS = 0xC0, 14
+ARMY, RADAR, INVISIBLE, DETECTS = 0x12, 5, 7, 0x16
+TESTED = (ARMY, RADAR, INVISIBLE, DETECTS)
+SEA = 1
+# The experience levels (EXPR, 0x2c bytes) and their hit points.
+EXPR_SIZE, EXPR_HP = 0x2C, 0x24
+LEVELS = 4
+# A player's fields that the queries read (player.h), the scenario's
+# civilizations (0x974 bytes, a vtable first), and how many of them the
+# world has.
+PLAYER_SIZE = 0x20E4
+PLAYER = {"id": 0x1C, "government": 0xA0, "unknown_15e8": 0x15E8}
+MILITARY_MAP = 0x40
+PLAYERS, CIVS, CIV_SIZE = 4, 3, 0x974
+CITIES = 4
+# The lists by id (unit_list) and of the tiles' units (tile_units).
+LIST_SLOTS, LIST_LAST, NO_UNIT = 0x04, 0x10, 0x18
+UNIT_IDS = 16
+TILE_UNIT = 0x0C
+# The GAME object's playable civilizations, their alliances and count.
+SETUP_CIVS, SETUP_ALLIANCES, SETUP_COUNT = 0x08, 0x0C, 0x10
+
+# The edge states' worlds: whether the unit is an army, on the map, how
+# many units are in it, of one type or not, and whether one of them is an
+# army of its own; and the move points of a move (2 makes some armies'
+# moves -1).
+UNIT_WORLDS = [(False, True, 0, True, False, 3), (True, False, 2, True, False, 3), (True, True, 0, True, False, 3),
+               (True, True, 1, True, False, 3), (True, True, 3, True, False, 3), (True, True, 3, False, False, 3),
+               (True, True, 2, True, True, 3), (True, True, 1, True, False, 0)]
+OWNER_EDGES, ABILITY_EDGES, TERRAIN_EDGES, PLACE_EDGES = 6, 8, 5, 6
+SETUP_COUNTS = (0, 1, 3, M32)
+CIV_EDGES = 3
+KINDS = {"query-unit": len(UNIT_WORLDS), "query-unit-type": 1, "query-owner": OWNER_EDGES,
+         "query-ability": ABILITY_EDGES, "query-terrain": TERRAIN_EDGES, "query-x": PLACE_EDGES,
+         "query-y": PLACE_EDGES, "query-game-setup": len(SETUP_COUNTS), "query-civ": CIV_EDGES}
+# The kinds that make a world, before those that take from it.
+FIRST = ("query-unit", "query-unit-type", "query-game-setup")
+# The callbacks the kinds' worlds use: the civilizations' has_trait.
+GUESTS = {"query-unit": (("thiscall1", None),), "query-unit-type": (("thiscall1", None),)}
+
+
+def w32(st, a: int, v: int):
+    st.write(a, (v & M32).to_bytes(4, "little"))
+
+
+def place(lay, st, data: bytes) -> int:
+    a = lay.place(len(data), 0)
+    st.write(a, data)
+    return a
+
+
+def place_strided(rng: random.Random, lay, st, words: list[int], stride: int) -> int:
+    """An array of records `stride` bytes apart of which the code reads only
+    the first dword: the dwords, at places of their own; what lies between
+    them is other objects'. Its address."""
+    for _ in range(1000):
+        a = harness.DATA + rng.randrange(0x100, harness.DATA_SIZE - 0x100 - stride * len(words)) & ~3
+        if all(lay.free(a + stride * i, a + stride * i + 4) for i in range(len(words))):
+            break
+    else:
+        raise RuntimeError(f"no room in the data region for {len(words)} records {stride:#x} bytes apart")
+    for i, v in enumerate(words):
+        lay.used.append((a + stride * i, a + stride * i + 4))
+        w32(st, a + stride * i, v)
+    return a
+
+
+def few(rng: random.Random, bits: tuple[int, ...], share: float) -> int:
+    """A mask of a few of `bits`, now and then with others."""
+    v = sum(1 << b for b in bits if rng.random() < share)
+    return v | (rng.getrandbits(32) & rng.getrandbits(32) if rng.random() < 0.2 else 0)
+
+
+def unit_types(rng: random.Random, n: int) -> bytes:
+    """n unit types of random bytes but for the fields the queries read,
+    mostly small."""
+    data = bytearray(rng.randbytes(TYPE_SIZE * n))
+    for i in range(n):
+        at = TYPE_SIZE * i
+        values = {"defence": rng.randrange(-1, 13), "attack": rng.randrange(-1, 13), "movement": rng.randrange(5),
+                  "unit_class": rng.choice((0, 0, SEA, SEA, 2)) if rng.random() < 0.95 else rng.getrandbits(32),
+                  "hit_point_bonus": rng.randrange(-3, 4), "abilities": few(rng, TESTED, 0.4),
+                  "more_abilities": few(rng, (0, 1, 2), 0.3)}
+        for field, v in values.items():
+            struct.pack_into("<I", data, at + TYPE[field], v & M32)
+        for t in range(TERRAINS):
+            data[at + TYPE_IGNORES + t] = rng.choice((0, 0, 0, 1)) if rng.random() < 0.9 else rng.randrange(256)
+    return bytes(data)
+
+
+def owner(rng: random.Random) -> int:
+    return rng.randrange(1, PLAYERS) if rng.random() < 0.85 else 0
+
+
+def unit_object(rng: random.Random, uid: int, x: int, y: int, owner_: int, ntypes: int, container: int) -> bytearray:
+    data = bytearray(rng.randbytes(UNIT_SIZE))
+    values = {"id": uid, "x": x, "y": y, "owner": owner_, "type": rng.randrange(ntypes),
+              "experience": rng.randrange(LEVELS), "container": container,
+              "state": rng.choice((0, 1, 0x0F, rng.randrange(0x30))), "escortee": rng.randrange(-1, UNIT_IDS)}
+    for field, v in values.items():
+        struct.pack_into("<I", data, UNIT[field], v & M32)
+    data[UNIT_1ED] = rng.choice((0, 0, 1, rng.randrange(256)))
+    return data
+
+
+def city_ids(rng: random.Random, n: int) -> bytes:
+    """n ids of the world's cities, or of none now and then."""
+    return b"".join((rng.randrange(CITIES) if rng.random() < 0.8 else rng.randrange(-1, 2 * CITIES)).to_bytes(
+        4, "little", signed=True) for _ in range(max(n, 1)))
+
+
+def wonders(rng: random.Random, lay, st, places: dict[str, int]) -> int:
+    """The wonders that a unit type's move points count (the players'
+    queries' count_wonders_with_flag, player_queries.py): a few buildings,
+    great and small wonders mostly, whose flags are mostly the ships' moves,
+    none obsolete, the cities of the great ones and the city list, of
+    cities mostly of the first players. The buildings' count."""
+    pq = player_queries
+    n = rng.randrange(1, 4) if rng.random() < 0.85 else 0
+    data = bytearray(rng.randbytes(pq.BUILDING_SIZE * max(n, 1)))
+    for i in range(n):
+        at = pq.BUILDING_SIZE * i
+        kind = rng.choice((pq.WONDER, pq.WONDER, pq.WONDER, pq.SMALL_WONDER, pq.WONDER | pq.SMALL_WONDER, 0))
+        values = {"required_government": M32 if rng.random() < 0.8 else rng.randrange(4), "obsolete_by": M32,
+                  "characteristics": rng.getrandbits(32) & ~(pq.WONDER | pq.SMALL_WONDER) | kind,
+                  "wonder_flags": few(rng, (3, 14), 0.6), "small_wonder_flags": rng.getrandbits(32)}
+        for field, v in values.items():
+            struct.pack_into("<I", data, at + pq.BUILDING[field], v & M32)
+    w32(st, places["scenario_building_count"], n)
+    w32(st, places["scenario_buildings"], place(lay, st, bytes(data)))
+    w32(st, places["game"] + pq.GAME_WONDER_CITIES, place(lay, st, city_ids(rng, n)))
+    items = []
+    for _ in range(CITIES):
+        city = bytearray(rng.randbytes(pq.CITY_SIZE))
+        city[pq.CITY_OWNER] = rng.randrange(1, PLAYERS) if rng.random() < 0.9 else rng.randrange(256)
+        items.append(place(lay, st, bytes(city)) + pq.CITY_ITEM)
+    w32(st, places["city_list"] + pq.CITY_LIST_SLOTS,
+        place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)))
+    w32(st, places["city_list"] + pq.CITY_LIST_LAST, CITIES - 1)
+    return n
+
+
+def players(rng: random.Random, lay, st, places: dict[str, int], buildings: int):
+    """The first players' fields that the queries read, where the game's
+    players are (the tester's place of `players` and those after it): their
+    race, government and small wonders' cities, and their contacts with
+    each other."""
+    for k in range(PLAYERS):
+        at = places["players"] + PLAYER_SIZE * k
+        w32(st, at + PLAYER["id"], k)
+        w32(st, at + PLAYER["government"], rng.randrange(4))
+        w32(st, at + PLAYER["unknown_15e8"], place(lay, st, city_ids(rng, buildings)))
+        # The code indexes these from the first player's, which the tester
+        # keeps at places of their own (players_race, players_contact).
+        w32(st, places["players_race"] + PLAYER_SIZE * k,
+            rng.randrange(CIVS) if rng.random() < 0.95 else rng.getrandbits(32))
+        for o in range(PLAYERS):
+            w32(st, places["players_contact"] + PLAYER_SIZE * k + 4 * o, rng.getrandbits(32) & ~MILITARY_MAP |
+                (MILITARY_MAP if rng.random() < 0.25 else 0))
+
+
+def rules(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, rate: int | None = None) -> dict:
+    """The rules and the players of a world: unit types, experience levels,
+    the move points of a move, the civilizations, the GAME object's
+    alliances and the players' queries' world."""
+    if "unit-rules" in ctx:
+        return ctx["unit-rules"]
+    vtable = place(lay, st, guests["thiscall1"].entry.to_bytes(4, "little"))
+    w32(st, places["scenario_civilizations"], place_strided(rng, lay, st, [vtable] * CIVS, CIV_SIZE))
+    players(rng, lay, st, places, wonders(rng, lay, st, places))
+    n = rng.randrange(2, 7)
+    types = place(lay, st, unit_types(rng, n))
+    w32(st, places["scenario_unit_types"], types)
+    levels = bytearray(rng.randbytes(EXPR_SIZE * LEVELS))
+    for i in range(LEVELS):
+        struct.pack_into("<i", levels, EXPR_SIZE * i + EXPR_HP, rng.randrange(-1, 6))
+    w32(st, places["scenario_experience"], place(lay, st, bytes(levels)))
+    if rate is None:
+        rate = rng.choice((3, 3, 3, 1, 0)) if rng.random() < 0.95 else rng.getrandbits(32)
+    w32(st, places["scenario_road_movement_rate"], rate)
+    # The GAME object's alliances, of the civilizations or others.
+    count = rng.randrange(CIVS + 1)
+    civ_ids = [rng.randrange(CIVS) if rng.random() < 0.9 else rng.randrange(-1, 8) for _ in range(count)]
+    alliances = [rng.choice((0, 0, 1, 2)) for _ in range(count)]
+    setup = places["game_setup"]
+    w32(st, setup + SETUP_CIVS, place(lay, st, b"".join(v.to_bytes(4, "little", signed=True) for v in civ_ids)
+                                      or bytes(4)))
+    w32(st, setup + SETUP_ALLIANCES, place(lay, st, b"".join(v.to_bytes(4, "little") for v in alliances)
+                                           or bytes(4)))
+    w32(st, setup + SETUP_COUNT, count)
+    ctx["unit-rules"] = {"types": types, "n": n}
+    return ctx["unit-rules"]
+
+
+def tile_of(m: dict, x: int, y: int) -> int:
+    """The tile the map's lookup gives (x, y), as the original's index, or
+    the dummy tile for one outside its tiles."""
+    index = ((m["width"] >> 1) * y + ((x & 0xFFFF) >> 1)) & 0xFFFF
+    return m["tiles"][index] if index < len(m["tiles"]) else m["dummy"]
+
+
+def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None) -> int:
+    """A unit's world (the module's doc), and the unit."""
+    m = ctx.get("world-map")
+    if m is None:
+        raise RuntimeError("a query-unit needs a map-world for its map")
+    if edge is not None:
+        is_army, on_map, members, same, nested, rate = UNIT_WORLDS[edge]
+    else:
+        is_army, on_map, members, nested = rng.random() < 0.6, rng.random() < 0.9, rng.randrange(4), \
+            rng.random() < 0.15
+        same, rate = rng.random() < 0.6, None
+    r = rules(rng, lay, st, places, guests, ctx, rate)
+    w, h = m["width"], m["height"]
+    if on_map:
+        ux, uy = rng.randrange(w), rng.randrange(h)
+    else:
+        ux, uy = rng.choice(((-1, 0), (w, 0), (0, -1), (0, h), (rng.getrandbits(31), rng.randrange(h))))
+    # The ids of the unit list's slots: the unit, its army's units, units
+    # whose container is no army or none, and units around it.
+    ids = rng.sample(range(UNIT_IDS), UNIT_IDS)
+    uid, rest = ids[0], ids[1:]
+    new = lambda i, x, y, container: unit_object(rng, i, x, y, owner(rng), r["n"], container)
+    units = {uid: new(uid, ux, uy, -1 if rng.random() < 0.9 else rest[-1])}
+    type_of = lambda i: struct.unpack_from("<I", units[i], UNIT["type"])[0]
+    stack, member_type, army_of = [uid], rng.randrange(r["n"]), {type_of(uid): is_army}
+    for k in range(members):
+        mid = rest.pop(0)
+        units[mid] = new(mid, ux, uy, uid)
+        if same:
+            struct.pack_into("<I", units[mid], UNIT["type"], member_type)
+        stack.append(mid)
+        if nested and k == 0:
+            # An army in the army, with a unit of its own.
+            army_of.setdefault(type_of(mid), True)
+            sub = rest.pop(0)
+            units[sub] = new(sub, ux, uy, mid)
+            stack.append(sub)
+    for _ in range(rng.randrange(3)):
+        other = rest.pop(0)
+        units[other] = new(other, ux, uy, rng.choice((uid, -1, rng.randrange(-1, UNIT_IDS + 2))))
+        stack.append(other)
+    near = []
+    for _ in range(rng.randrange(len(rest) + 1)):
+        other = rest.pop(0)
+        units[other] = new(other, ux + rng.randrange(-2, 3), uy + rng.randrange(-2, 3),
+                           -1 if rng.random() < 0.9 else rng.randrange(UNIT_IDS))
+        near.append(other)
+    rng.shuffle(stack)
+    # The army ability of the unit's type as the world wants it, and of an
+    # army in it; the other types keep unit_types' random abilities.
+    for t, army in army_of.items():
+        a = r["types"] + TYPE_SIZE * t + TYPE["abilities"]
+        w32(st, a, few(rng, (RADAR, INVISIBLE, DETECTS), 0.4) & ~(1 << ARMY) | (1 << ARMY if army else 0))
+
+    # The unit list's slots: the units, empty slots and slots of an item
+    # without an object.
+    addresses, slots = {}, bytearray()
+    for i in range(UNIT_IDS):
+        if i in units:
+            addresses[i] = place(lay, st, bytes(units[i]))
+            item = addresses[i] + UNIT_ITEM
+        else:
+            item = rng.choice((0, 0, UNIT_ITEM))
+        slots += struct.pack("<iI", -1 if item else rng.randrange(-1, UNIT_IDS), item)
+    w32(st, places["unit_list"] + LIST_SLOTS, place(lay, st, bytes(slots)))
+    w32(st, places["unit_list"] + LIST_LAST, UNIT_IDS - 1 if rng.random() < 0.9 else rng.randrange(-1, UNIT_IDS))
+
+    # The tiles' stacks, each a chain of slots: the unit's tile's, and the
+    # units around it on their tiles; now and then a slot names no unit or
+    # a tile no slot.
+    chains: dict[int, list[int]] = {t: [] for t in m["pool"] + [m["dummy"]]}
+    home = tile_of(m, ux, uy) if 0 <= ux < w and 0 <= uy < h else rng.choice(m["pool"])
+    chains[home] += stack
+    for other in near:
+        nx, ny = struct.unpack_from("<ii", units[other], UNIT["x"])
+        chains[tile_of(m, nx, ny) if 0 <= nx < w and 0 <= ny < h else rng.choice(m["pool"])].append(other)
+    entries = []
+    for t, chain in chains.items():
+        if rng.random() < 0.05:
+            chain = chain + [rng.choice((M32, UNIT_IDS + 3))]
+        head = -1
+        for v in reversed(chain):
+            entries.append((head, v))
+            head = len(entries) - 1
+        w32(st, t + TILE_UNIT, head if rng.random() < 0.97 else rng.choice((len(entries) + 5, M32)))
+    data = b"".join(struct.pack("<iI", n, v & M32) for n, v in entries) or bytes(8)
+    w32(st, places["tile_units"] + LIST_SLOTS, place(lay, st, data))
+    w32(st, places["tile_units"] + LIST_LAST, len(entries) - 1)
+    w32(st, places["tile_units"] + NO_UNIT, M32)
+    ctx["query"] = {"owners": sorted({struct.unpack_from("<I", d, UNIT["owner"])[0] for d in units.values()}),
+                    "x": ux, "y": uy}
+    return addresses[uid]
+
+
+def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
+          guests) -> int:
+    """A value of one of KINDS, with the edge'th case in edge states."""
+    if base == "query-unit":
+        return make_world(rng, lay, st, places, guests, ctx, edge)
+    if base == "query-unit-type":
+        # Mostly a sea unit's, whose owner's wonders and civilization count.
+        r = rules(rng, lay, st, places, guests, ctx)
+        ctx["query"] = {"owners": list(range(PLAYERS))}
+        t = r["types"] + TYPE_SIZE * rng.randrange(r["n"])
+        if rng.random() < 0.6:
+            w32(st, t + TYPE["unit_class"], SEA)
+        return t
+    if base == "query-game-setup":
+        e = edge if edge is not None else rng.randrange(len(SETUP_COUNTS))
+        count = SETUP_COUNTS[e] if edge is not None else rng.choice((0, 1, 2, 3, 3, M32))
+        n = count if count < 0x80000000 else 0
+        civ_ids = [rng.randrange(8) for _ in range(n)]
+        data = bytearray(rng.randbytes(0x14))
+        struct.pack_into("<III", data, SETUP_CIVS,
+                         place(lay, st, b"".join(v.to_bytes(4, "little") for v in civ_ids) or bytes(4)),
+                         place(lay, st, b"".join(rng.choice((0, 1, 2, M32)).to_bytes(4, "little")
+                                                 for _ in range(max(n, 1)))), count)
+        ctx["setup"] = civ_ids
+        return place(lay, st, bytes(data))
+    if base == "query-civ":
+        civ_ids = ctx.get("setup")
+        if civ_ids is None:
+            raise RuntimeError("a query-civ needs a query-game-setup before it")
+        e = edge if edge is not None else rng.choices(range(CIV_EDGES), (6, 2, 1))[0]
+        if e == 0 and civ_ids:
+            return rng.choice(civ_ids)
+        return rng.choice([v for v in range(9) if v not in civ_ids] or [8]) if e < 2 else rng.getrandbits(32)
+    q = ctx.get("query")
+    if q is None:
+        raise RuntimeError(f"a {base} argument needs a query-unit or query-unit-type before it")
+    if base == "query-owner":
+        e = edge if edge is not None else rng.choices(range(OWNER_EDGES + 1), (1, 1, 1, 1, 1, 1, 10))[0]
+        return [M32, 0, 31, 0x101, PLAYERS - 1, 1, rng.choice(q["owners"])][e] & M32
+    if base == "query-ability":
+        e = edge if edge is not None else rng.choices(range(ABILITY_EDGES + 1), (1,) * ABILITY_EDGES + (8,))[0]
+        return [ARMY, RADAR, INVISIBLE, DETECTS, 32 + rng.randrange(3), M32, rng.getrandbits(32),
+                rng.randrange(32), rng.choice(TESTED)][e] & M32
+    if base == "query-terrain":
+        e = edge if edge is not None else rng.choices(range(TERRAIN_EDGES + 1), (1,) * TERRAIN_EDGES + (6,))[0]
+        return [0, TERRAINS - 1, TERRAINS, M32, rng.getrandbits(8), rng.randrange(TERRAINS)][e] & M32
+    # query-x, query-y: around the unit.
+    m = ctx["world-map"]
+    if "x" not in q:
+        raise RuntimeError(f"a {base} argument needs a query-unit before it")
+    centre, size = (q["x"], m["width"]) if base == "query-x" else (q["y"], m["height"])
+    e = edge if edge is not None else rng.choices(range(PLACE_EDGES + 1), (1,) * PLACE_EDGES + (10,))[0]
+    return [centre, centre + 3, centre - 4, 0, size - 1, M32, centre + rng.randrange(-3, 4)][e] & M32

@@ -122,7 +122,7 @@ effect.
 | `io` | 0x3c | DataIO | "TILE" |
 | `explored` | 0x58 | uint32 | a bit per player **[guess: who has seen it]**: 0x1ee, 0x1fe and 0x1ff on most tiles of the benchmark |
 | `visible` | 0x5c | uint32[3] | bits per player that `get_overlays` tests, with `visible_too`, for whether the player sees the tile now **[guess: by unit, by city and otherwise]** |
-| `unknown_68` | 0x68 | uint32 | 0 from the tile's reset; 0x1ffffff on half the tiles of the benchmark |
+| `unknown_68` | 0x68 | uint32 | 0 from the tile's reset; 0x1ffffff on half the tiles of the benchmark; a unit's `can_see_tile` tests bit n of its tile's for the n-th of the 25 tiles around it (`docs/re/units.md`, "Sight") **[likely: the tile's line of sight]** |
 | `city_area` | 0x6c | int16 | the id of the city whose area it is in, or -1: `set_resource` and `set_terrain_at` update that city |
 | `connected_city` | 0x6e | int16[32] | per player, -1 from the tile's reset **[guess: the city it is connected to]** |
 | `seen_overlays` | 0xae | uint8[32] | per player, the overlays' low byte as the player last saw them, which `get_overlays` gives a player out of sight |

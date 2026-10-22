@@ -5,6 +5,7 @@
 // civ3/game/biq/unit_type.cpp.
 #pragma once
 
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3::biq {
@@ -150,7 +151,11 @@ struct UnitType : View<UnitType, UnitTypeLayout> {
 	enum Actions : uint32_t { orders = 0, special_actions = 1, worker_actions = 2, air_missions = 3, actions_mix = 4 };
 	static constexpr uint32_t action_bits = 0x0fffffff;
 	// Abilities, by the index has_ability takes.
+	static constexpr uint32_t radar = 5;
+	static constexpr uint32_t invisible = 7;
 	static constexpr uint32_t immobile = 10;
+	static constexpr uint32_t army = 0x12;
+	static constexpr uint32_t detects_invisible = 0x16;
 	// The strategy of ai_strategies that the reader gives a worker strength.
 	static constexpr uint32_t terraform = 12;
 	// The cost_format a record has after it is read; the reader multiplies the
@@ -158,4 +163,14 @@ struct UnitType : View<UnitType, UnitTypeLayout> {
 	static constexpr int32_t current_cost_format = 7;
 };
 
+namespace unit_type {
+
+// Whether it has an ability: bit `ability` of `abilities`, from 32 on of
+// `more_abilities`, the shift's count taken modulo 32.
+bool has_ability(rc::Cpu& c, UnitType t, int32_t ability);
+
+} // namespace unit_type
+
 } // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::unit_type::has_ability, unit_type_has_ability);

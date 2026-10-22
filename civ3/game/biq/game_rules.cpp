@@ -382,3 +382,19 @@ CIV3_THISCALL(biq_rules_read, 1) {
 	          {r.flag_unit().addr, 4}, {r.upgrade_cost().addr, 4}});
 	return in.finish();
 }
+
+namespace civ3::biq::game_setup {
+
+// The original looks for the civilization twice, the second time for its
+// index: the first's test of the count is the only one.
+int32_t civ_alliance(rc::Cpu&, GameSetup g, int32_t civ) {
+	const int32_t n = g.playable_civ_count();
+	if (!n) return 0;
+	for (int32_t i = 0; i < n; ++i)
+		if (g.playable_civs()[static_cast<uint32_t>(i)] == civ) return g.civ_alliances()[static_cast<uint32_t>(i)];
+	return 0;
+}
+
+} // namespace civ3::biq::game_setup
+
+CIV3_ADAPTER(biq_game_setup_civ_alliance, civ3::biq::game_setup::civ_alliance);

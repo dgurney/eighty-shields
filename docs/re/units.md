@@ -43,7 +43,7 @@ below).
 | `set_escortee(id)` (`ret 4`): takes the unit out of its escortee's escorters, sets `escortee` | 0x005c1840 | 0x005b2f10 |
 | `add_escorter(id)` (`ret 4`): adds an escorter, the farthest one out when there are `escorts_needed` already | 0x005c15f0 | 0x005b2cd0 |
 | `set_state(state)` (`ret 4`), `escortee()` (`mov eax, [ecx+0x1c4]`), `set_leader_kind(k)` (`ret 4`) | 0x005c1970, 0x005c1960, 0x005c4f80 | 0x005b3040, 0x005b3030, 0x005b6620 |
-| `pop_next_move_from_path()`, `max_move_points()`, `max_hit_points()`, `containing_army()` | 0x005c1be0, 0x005cd030, 0x005cd180, 0x005cb620 | 0x005b3290, 0x005be470, 0x005be5b0, 0x005bca90 |
+| `pop_next_move_from_path()`, `max_move_points()`, `max_hit_points()`, `containing_army()` ("The queries") | 0x005c1be0, 0x005cd030, 0x005cd180, 0x005cb620 | 0x005b3290, 0x005be470, 0x005be5b0, 0x005bca90 |
 | `add_to_army(Unit*)` (`ret 4`, `this` the army), `move(x, y)` (`ret 8`, C3X's name) | 0x005cb840, 0x005cbde0 | 0x005bcc90, 0x005bd220 |
 | the go-to (#63) | 0x00464110 | 0x00461c90 |
 | the animation's constructor, destructor | 0x00402720, 0x00402850 | 0x00402270, 0x004023a0 |
@@ -128,7 +128,7 @@ in the record.
 | | 0x1e9 | 1 byte | padding, in the record |
 | `captive_type` | 0x1ea | int16 | rec; the PRTO index of a unit it carries, which 0x005c5670 spawns where it is brought (0x005c5823 to 0x005c5850) and then sets -1; ctor and init -1 **[guess: the princesses of capture-the-princess scenarios]** |
 | `captive_race` | 0x1ec | int8 | rec; that unit's race (`movsx`, 0x005c5859), -1 for none (0x005c5733); ctor and init -1 |
-| `unknown_1ed` | 0x1ed | uint8 | rec; ctor and init 0; cleared at the start of 0x005d65b0 **[guess: the unit's turn's start]**, and by a read of a record of the format 0x12 |
+| `unknown_1ed` | 0x1ed | uint8 | rec; ctor and init 0; cleared at the start of 0x005d65b0 **[guess: the unit's turn's start]**, and by a read of a record of the format 0x12; set, it halves the type's defence above 1 (`defence_strength`, 0x005cd573) |
 | | 0x1ee | 2 bytes | padding, in the record |
 | `record_version` | 0x1f0 | int32 | rec; 2 (`Unit::current_record_version`) from ctor, init and write; a read of a record below 2 (signed) reads no escorters |
 | `leader_kind` | 0x1f4 | int32 | rec, the last field; bits: 1 a military great leader, 2 a scientific one (C3X's names): `set_leader_kind` (from `spawn_unit`), tested at 0x005cec70 (`& 3`) and 0x005cef11 (`& 2`); 0 in the benchmark |
@@ -278,6 +278,106 @@ on the unit list (0x0046eceb among 26 sites) or inlines, about 450 times
 goes through the units with `for (id = 0; id <= last; id++)` and the same
 checks.
 
+## The queries
+
+What the path search, combat, the AI and the sight ask of a unit, `native`
+in both releases (`civ3/game/unit_queries.cpp`, `civ3::units` in
+`civ3/include/civ3/game/unit.h`), and the unit type's ability test and move
+points under it. All are thiscall but the type's move points (cdecl), the
+same code in both releases but for frames and registers. Names with
+`Unit_` are C3X's (`docs/research/community-re.md`), whose addresses
+agree with these in both releases.
+
+| Function | Steam / GOG | What |
+|---|---|---|
+| `unit_type::has_ability(a)` | 0x005f4750 / 0x005e4ef0 | (`ret 4`) bit `a` of PRTO `abilities`, from 32 on of `more_abilities`, the shift's count modulo 32 (`shl edx, cl`); `setne al` leaves the record's address in the rest of eax, which callers only merge |
+| `has_ability(a)` (`Unit_has_ability`) | 0x005cb430 / 0x005bc8b0 | (`ret 4`) its type's, or for `a` other than the army's (0x12) and a unit that `army_type` gives a type, its type's or that type's |
+| `army_type()` | 0x005cb230 / 0x005bc6d0 | () the type of the units in it, or -1: below |
+| `ignores_movement_cost(t)` | 0x005cb3b0 / 0x005bc830 | (`ret 4`) PRTO `ignore_movement_cost[t]` (`[type + t + 0xc0]`, unchecked); as `has_ability` with `army_type`'s, 0 or 1 then, else the byte itself in al |
+| `containing_army()` | 0x005cb620 / 0x005bca90 | () the unit whose id is its `container` if its type has the army ability, else 0 |
+| `escortee()` | 0x005c1960 / 0x005b3030 | () `escortee` |
+| `max_move_points()` (`Unit_get_max_move_points`) | 0x005cd030 / 0x005be470 | () below |
+| `unit_type::max_move_points(type, owner)` (C3X's `get_max_move_points`) | 0x005dceb0 / 0x005cddf0 | (cdecl) `movement` times RULE's `road_movement_rate` (`[0x009e9ac8]`, the move points of a move); for an owner above 0 and a sea unit (`unit_class` 1, 0x005dcecb) a move more if it has a wonder with `wonder_flags` 8, two with 0x4000 (`count_wonders_with_flag(flags, 0)`, `docs/re/players.md`; the editor's "+1 ship movement" and "+2"), and one if its civilization's `has_trait(7)` (seafaring, C3X's RBF_Seafaring) |
+| `max_hit_points()` | 0x005cd180 / 0x005be5b0 | () EXPR `base_hit_points` of its `experience` (`[0x009e68cc] + experience * 0x2c + 0x24`), or an army's sum of its units' `max_hit_points`, plus PRTO `hit_point_bonus` (0xa4), at least 1 |
+| `attack_strength()`, `defence_strength()` (`Unit_get_attack_strength`, `_defense_`) | 0x005cd2c0, 0x005cd420 / 0x005be6e0, 0x005be820 | () PRTO `attack` (0x60) and `defence` (0x58), or an army's mean of its units': their sum plus half their count, divided by it (`cdq; idiv`), unless that is -1; the type's defence is halved (`sar`) where `unknown_1ed` is set and it is above 1 (0x005cd573), an army's mean is not |
+| `can_see_tile(x, y)` (`Unit_can_see_tile`) | 0x005c8ad0 / 0x005ba010 | (`ret 8`) below |
+| `is_visible_to(player, p)` (`Unit_is_visible_to_civ`) | 0x005ca190 / 0x005bb650 | (`ret 8`) below |
+| `GameSetup::civ_alliance(civ)` | 0x005f1bd0 / 0x005e23c0 | (`ret 4`) the GAME object's `civ_alliances[i]` for the `i` with `playable_civs[i] == civ`, else 0 (none playable: a count of 0 or less) |
+
+The map's two helpers that the sight calls stay recompiled: half the sum
+of the distances in x and y (0x0044c870 / 0x0044a8d0, `(x1, y1, x2, y2)`,
+each the short way round where the map wraps that way) and the index of
+(x2, y2) among the first n tiles around (x1, y1), neighbor_offset's order
+(0x00603dd0 / 0x005f3f50, `(x1, y1, x2, y2, n)`, its distances wrapped
+always, through 0x005f6580).
+
+### Armies
+
+An army is a unit whose type has the army ability (0x12, C3X's UTA_Army).
+Its units are the units on its tile whose `container` is its id: the
+queries walk the tile's stack (`get_unit`, then `tile_units_get` and its
+inlined copies, `civ3/include/civ3/game/unit.h`) for them, from the tile
+`map_in_bounds` lets through (`army_type` tests the bounds itself and
+gives -1 off the map). `army_type` (0x005cb230) gives the type they share:
+the first one's type, -1 if another differs (0x005cb344) or there are
+none; a unit counts if its container, looked up in the unit list, has the
+army ability (`has_ability(0x12)`, which is the type's alone: so the
+recursion ends) and is this unit, and the unit itself does not.
+
+`max_move_points` (0x005cd030) of an army is the fewest of its units'
+plus a move (`road_movement_rate`, 0x005cd140): the first unit's, then each
+unit's that is no more than the fewest so far, which the code asks a
+second time (0x005cd0eb), and for an army without units -1 plus a move.
+Where that sum is -1 (a rate of 0 and a unit of -1), and for a unit that is
+no army, the type's for its owner. `max_hit_points` adds its units' up, and
+the strengths take their mean (above).
+
+### Sight
+
+`can_see_tile(x, y)` (0x005c8ad0) takes the distance (half the sum,
+above) first. A sea unit (`unit_class` 1) in `state` 1 or 0xf sees a
+water tile (`is_water`) up to 3 away whose `landmass` is its own tile's.
+Past 2 it sees nothing else; within 2 a unit with radar (ability 5, its
+own or its army's type's) sees the tile, and the others as its tile's
+`unknown_68` says: bit n for the n-th of the 25 tiles around it
+(0x005c8c73, 0x005c8c87), its line of sight **[likely]**.
+
+`is_visible_to(player, p)` (0x005ca190): the owner sees its units; a unit
+in an army is seen as its army is (`p` passed on, its only use), one whose
+army is not in the unit list always; a unit not invisible (ability 7, its
+or its army's type's) is seen by every player, an invisible one by no
+player -1. Otherwise by a player of the GAME object's alliances whose
+civilization's alliance (its race, `Player+0x20`) is the owner's, when the
+owner's is not 0 (0x005ca290, three lookups); by one whose `contact` with
+the owner has bit 6 (0x005ca30b; C3X's LCF_HAVE_MILITARY_MAP); and by one
+with a unit on the 24 tiles around it (neighbor_offset 1 to 24, wrapped
+once inline, in bounds) that detects the invisible (ability 0x16, its own
+or its army's type's) and `can_see_tile` it. Steam tests for a null unit
+after reading its owner (0x005ca1f1), GOG does not.
+
+### What they keep
+
+The game's date is copied from a stack temporary that nothing sets in full
+(`docs/re/stack.md`, "What the reads change"), and in the stack audit's
+runs it holds bytes of the frames of `has_ability`, `max_move_points`,
+`max_hit_points` (Steam) and the type's `max_move_points`
+(`tools/recomp/data/kept.json`): the save class's reads. So those write, as
+they return, what the original's frame holds there, from the entry esp:
+
+| Function | Steam | GOG |
+|---|---|---|
+| `has_ability` | -20 the return address of the last type's test, -16 the ability, -12 edi, -3 to -1 ebx's top bytes | -20 and -12 the same |
+| `max_move_points` | -4 this or the walk's `next`, -8 ebx, -12 ebp; then for the type's -16 the owner, -20 the type and -24 the call's return, else -16 esi, -20 edi and -24 y, the walk's local's address or the last call's return | -4 this, -12 ebx, -16 ebp; -20, -24, -28 as Steam's -16 to -24 |
+| `max_hit_points` | -16 esi, -20 edi; -24 0x12 and -28 the ability's return, or for an army y and x, the walk's local's address and first slot, or the last call's return | none |
+| `unit_type::max_move_points` | -4 edi | -4 edi |
+
+The saved registers are the caller's, so the queries call these and the
+functions that call them (`army_type`, `can_see_tile`, the recursion of an
+army's walk) at the original's depths, with the callee-saved registers the
+original holds at each call (`Holding`): for instance `army_type`'s second
+`has_ability` sees ebx holding the tiles' units' slots in Steam and edi the
+unit. `escortee` keeps edx's top half in GOG, which it leaves alone.
+
 ## Hand-written
 
 The base's constructor, the unit's and the record's size, write and read
@@ -299,11 +399,19 @@ whose escorters' `last` is below their `first` makes the read take a huge
 size (`sar`, compared unsigned) and read past the vector until it faults,
 as the game's would: the tester only sees both sides trap.
 
+The queries are `native` ("The queries"). Their tests run in a world of
+units (`tools/recomp/tests/unit_queries.py`): a map-world whose tiles' stacks
+hold a unit, its army's units of one type or several, an army in the army,
+units whose container is no army and units around it, with the rules, the
+first players and the alliances they read. The tiles' `get_unit` and
+`is_water` are copies of the game's there.
+
 ## Open questions
 
 - What `unknown_5d`, `target_x` and `target_y`, `unknown_1cc`,
-  `unknown_1dc`, `unknown_1ed` and the fields from 0x22c on are for;
-  `unknown_1cc` seems unused.
+  `unknown_1dc`, `unknown_1ed` (which halves a unit's defence) and the
+  fields from 0x22c on are for; `unknown_1cc` seems unused.
+- What `state` 0xf is, which lets a sea unit see as far as a fortified one.
 - The name's length: 0x3c is the room to the next field; nothing found
   copies a name with a bound.
 - Whether `container` holds a transport too, and the states that C3X names

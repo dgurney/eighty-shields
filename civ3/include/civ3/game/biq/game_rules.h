@@ -5,6 +5,7 @@
 // civ3/game/biq/game_rules.cpp.
 #pragma once
 
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3::biq {
@@ -156,6 +157,14 @@ struct GameSetup : View<GameSetup, GameSetupLayout> {
 	static constexpr uint32_t added_in_12_08 = 0x40000;
 };
 
+namespace game_setup {
+
+// The alliance of a playable civilization (a RACE record's index): its
+// entry in civ_alliances, 0 for one that is not playable.
+int32_t civ_alliance(rc::Cpu& c, GameSetup g, int32_t civ);
+
+} // namespace game_setup
+
 // A culture level's name in the RULE record, 64 bytes each.
 struct CultureLevelNameLayout {
 	char text[64];
@@ -302,3 +311,5 @@ struct Rules : View<Rules, RulesLayout> {
 };
 
 } // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::game_setup::civ_alliance, biq_game_setup_civ_alliance);

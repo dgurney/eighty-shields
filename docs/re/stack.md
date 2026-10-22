@@ -67,9 +67,9 @@ writes the tables. The runs take about 8 minutes per release, most of it
 | of them reading bytes nothing ever wrote (fresh stack) | 24 | 21 |
 | of them stale slots | 3 | 3 |
 | instructions that read ecx or edx another function left: left (merges) / through | 131 (70) / 63 | 137 (69) / 110 |
-| hand-written functions whose frames reads that matter read (bytes, `kept.json`) | 0 | 0 |
-| recompiled functions whose frames reads that matter read (bytes, `kept.json`) | 9 (142) | 6 (96) |
-| hand-written functions that keep parts of ecx or edx (`kept.json`) | 10 | 11 |
+| hand-written functions whose frames reads that matter read (bytes, `kept.json`) | 4 (59) | 3 (36) |
+| recompiled functions whose frames reads that matter read (bytes, `kept.json`) | 5 (83) | 3 (60) |
+| hand-written functions that keep parts of ecx or edx (`kept.json`) | 12 | 14 |
 | static candidates (functions), of them escaping | 3487 (736), 3026 | 3177 (688), 2703 |
 | functions whose depths the static pass cannot follow | 101 | 118 |
 | the runs' readers in the exe the static candidates have | 284 of 350 | 271 of 350 |

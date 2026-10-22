@@ -138,6 +138,9 @@ struct Civilization : View<Civilization, CivilizationLayout> {
 	};
 	static constexpr uint32_t base_slot_count = 8;
 	static constexpr uint32_t slot_count = 9;
+	// The trait that has_trait takes for seafaring civilizations, whose sea
+	// units have a move more (C3X's bit 7, RBF_Seafaring).
+	static constexpr uint32_t seafaring = 7;
 
 	// The format the reader converts a record of 0 to: such a record kept the
 	// flavours in bits 8 to 14 of traits, which it moves to 0 to 6.

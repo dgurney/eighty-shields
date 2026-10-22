@@ -8,6 +8,7 @@
 
 #include "civ3/engine/animation.h"
 #include "civ3/engine/dataio.h"
+#include "civ3/game/biq/unit_type.h"
 #include "civ3/game/id_list.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
@@ -96,7 +97,7 @@ struct UnitLayout {
 	uint8_t pad3;
 	int16_t captive_type;              // 0x1ea, a PRTO index of a unit it carries, or -1 [guess: princesses]
 	int8_t captive_race;               // 0x1ec, that unit's race, or -1
-	uint8_t unknown_1ed;               // 0x1ed, cleared as its turn starts [guess]
+	uint8_t unknown_1ed;               // 0x1ed, cleared as its turn starts [guess]; halves its defence
 	uint8_t pad4[0x1f0 - 0x1ee];
 	int32_t record_version;            // 0x1f0, the UNIT record's: Unit::current_record_version
 	int32_t leader_kind;               // 0x1f4, a great leader's kind: Unit::LeaderKind, 0 for none
@@ -303,6 +304,8 @@ struct TileUnits : View<TileUnits, TileUnitsLayout> {
 	CIV3_FIELDS(vtable, slots, free_head, free_count, last, capacity, no_unit)
 };
 
+inline TileUnits the_tile_units(const rc::Cpu& c) { return {c, globals::tile_units}; }
+
 namespace tile_units {
 
 // The unit in a slot, and in `next` the slot of the tile's next unit, or -1
@@ -312,6 +315,69 @@ int32_t get(rc::Cpu& c, TileUnits list, int32_t slot, gaddr<int32_t> next);
 
 } // namespace tile_units
 
+// The units' queries (civ3/game/unit_queries.cpp, docs/re/units.md, "The
+// queries"). An army is a unit whose type has the army ability, and the
+// units whose `container` is its id, on its tile, are in it.
+namespace units {
+
+// Whether it has an ability: its type has it, or the type of the units in it
+// if it is an army of one type (army_type), but for the army ability itself.
+bool has_ability(rc::Cpu& c, Unit u, int32_t ability);
+// Whether it moves onto a terrain at the cost of a road: its type's byte of
+// ignore_movement_cost for it as it is, or with the army's type 0 or 1.
+uint8_t ignores_movement_cost(rc::Cpu& c, Unit u, int32_t terrain);
+// The type of the units in it if it is an army on the map and they are all
+// of one type, else -1.
+int32_t army_type(rc::Cpu& c, Unit u);
+// The army it is in, or none.
+Unit containing_army(rc::Cpu& c, Unit u);
+// The id of the unit it escorts, or -1.
+int32_t escortee(rc::Cpu& c, Unit u);
+// Its move points for a turn: its type's for its owner, or an army's, the
+// fewest of its units' and a move more.
+int32_t max_move_points(rc::Cpu& c, Unit u);
+// Its hit points at full health: of its experience level, or an army's, the
+// sum of its units', with its type's bonus, and at least 1.
+int32_t max_hit_points(rc::Cpu& c, Unit u);
+// Its attack and defence strengths: its type's, or an army's, the mean of
+// its units' rounded; a unit's own defence is halved where unknown_1ed is set.
+int32_t attack_strength(rc::Cpu& c, Unit u);
+int32_t defence_strength(rc::Cpu& c, Unit u);
+// Whether it sees (x, y): a sea unit in state 1 (fortified) or 0xf sees the
+// water of its landmass up to 3 away; within 2 a unit with radar sees the
+// tile, the others as the line of sight of their tile shows (its
+// unknown_68, a bit per tile of the 25 around it).
+bool can_see_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+// Whether a player sees it: its own, the army it is in that it sees, one not
+// invisible, an ally of the scenario's alliances, one with the owner's
+// military map, or one with a unit near it that detects the invisible and
+// sees its tile. The last argument is passed on only to the army's.
+bool is_visible_to(rc::Cpu& c, Unit u, int32_t player, uint32_t unused);
+
+} // namespace units
+
+namespace biq::unit_type {
+
+// A unit type's move points for a turn under an owner: its movement in move
+// points, and for a sea unit of a player (not the barbarians) a move more for
+// each of its wonders that add one or two, and one for a seafaring
+// civilization.
+int32_t max_move_points(rc::Cpu& c, UnitType t, int32_t owner);
+
+} // namespace biq::unit_type
+
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::tile_units::get, tile_units_get);
+CIV3_NATIVE(thiscall, civ3::units::has_ability, unit_has_ability);
+CIV3_NATIVE(thiscall, civ3::units::ignores_movement_cost, unit_ignores_movement_cost);
+CIV3_NATIVE(thiscall, civ3::units::army_type, unit_army_type);
+CIV3_NATIVE(thiscall, civ3::units::containing_army, unit_containing_army);
+CIV3_NATIVE(thiscall, civ3::units::escortee, unit_escortee);
+CIV3_NATIVE(thiscall, civ3::units::max_move_points, unit_max_move_points);
+CIV3_NATIVE(thiscall, civ3::units::max_hit_points, unit_max_hit_points);
+CIV3_NATIVE(thiscall, civ3::units::attack_strength, unit_attack_strength);
+CIV3_NATIVE(thiscall, civ3::units::defence_strength, unit_defence_strength);
+CIV3_NATIVE(thiscall, civ3::units::can_see_tile, unit_can_see_tile);
+CIV3_NATIVE(thiscall, civ3::units::is_visible_to, unit_is_visible_to);
+CIV3_NATIVE(cdecl, civ3::biq::unit_type::max_move_points, unit_type_max_move_points);

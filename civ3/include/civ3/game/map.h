@@ -41,7 +41,7 @@ struct TileLayout {
 	embed<DataIO> io;                  // 0x3c, "TILE": four records, 0x04 to 0x27, 0x28 to 0x33, 0x34 and 0x58 to 0xd7
 	uint32_t explored;                 // 0x58, a bit per player [guess: the players who have seen it]
 	uint32_t visible[3];               // 0x5c, a bit per player in each [guess: who sees it now, by what]
-	uint32_t unknown_68;               // 0x68
+	uint32_t unknown_68;               // 0x68, a bit per tile of the 25 around it that a unit on it sees [likely: its line of sight]
 	int16_t city_area;                 // 0x6c, the id of the city whose area it is in, or -1
 	int16_t connected_city[32];        // 0x6e, per player, -1 from reset [guess: the city it is connected to]
 	uint8_t seen_overlays[32];         // 0xae, per player, the low byte of the overlays they last saw

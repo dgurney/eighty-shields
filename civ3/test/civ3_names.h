@@ -16,5 +16,6 @@ inline constexpr uint32_t save_guid = 0x00400000u;
 inline constexpr uint32_t save_major = 0x00400010u;
 inline constexpr uint32_t save_minor = 0x00400014u;
 inline constexpr uint32_t scenario = 0x00500000u;
+inline constexpr uint32_t tile_units = 0x00700000u;
 inline constexpr uint32_t unit_list = 0x00600000u;
 } // namespace civ3::globals
