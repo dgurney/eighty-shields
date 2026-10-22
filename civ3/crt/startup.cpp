@@ -36,7 +36,7 @@ constexpr uint32_t rt_thread = 0x10, rt_stdioinit = 0x1a, rt_lowioinit = 0x1b, r
 constexpr uint32_t ioinfo_size = 0x24, ioinfo_block = 32 * ioinfo_size, ioinfo_osfile = 4, ioinfo_pipech = 5,
                    ioinfo_lockinit = 8, max_handles = 0x800;
 // osfile bits: FOPEN, FPIPE, FDEV, FTEXT.
-constexpr uint8_t fopen = 0x01, fpipe = 0x08, fdev = 0x40, ftext = 0x80;
+constexpr uint8_t osfile_fopen = 0x01, fpipe = 0x08, fdev = 0x40, ftext = 0x80;
 // GetFileType's FILE_TYPE_CHAR and FILE_TYPE_PIPE.
 constexpr uint32_t file_type_char = 2, file_type_pipe = 3;
 // STARTUPINFO: dwFlags (STARTF_USESHOWWINDOW), wShowWindow, cbReserved2 and
@@ -164,7 +164,7 @@ CIV3_CDECL(_ioinit) {
 			if (handle == 0xFFFFFFFFu) continue;
 			const uint8_t flags = rc::rd8(c.mem, flags_at);
 			// Open, and a pipe or a device or a file that is still there.
-			if (flags & fopen && (flags & fpipe || call_import(civ3::imports::GetFileType, {handle}))) {
+			if (flags & osfile_fopen && (flags & fpipe || call_import(civ3::imports::GetFileType, {handle}))) {
 				const uint32_t e = ioinfo(c, static_cast<uint32_t>(fh));
 				rc::wr32(c.mem, e, rc::rd32(c.mem, handle_at));
 				rc::wr8(c.mem, e + ioinfo_osfile, rc::rd8(c.mem, flags_at));
@@ -180,7 +180,7 @@ CIV3_CDECL(_ioinit) {
 			rc::wr8(c.mem, e + ioinfo_osfile, rc::rd8(c.mem, e + ioinfo_osfile) | ftext);
 			continue;
 		}
-		rc::wr8(c.mem, e + ioinfo_osfile, fopen | ftext);
+		rc::wr8(c.mem, e + ioinfo_osfile, osfile_fopen | ftext);
 		const uint32_t handle = call_import(civ3::imports::GetStdHandle, {0xFFFFFFF6u - fh});
 		uint8_t type = fdev;
 		if (handle != 0xFFFFFFFFu) {

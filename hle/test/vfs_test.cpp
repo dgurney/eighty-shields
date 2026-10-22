@@ -5,7 +5,11 @@
 #include "check.h"
 #include "hle/vfs.h"
 
+#ifdef _WIN32
+#include <random>
+#else
 #include <unistd.h>
+#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -17,8 +21,13 @@ namespace fs = std::filesystem;
 namespace vfs = hle::vfs;
 
 int main() {
+#ifdef _WIN32
+	const fs::path root = fs::temp_directory_path() / ("vfs_test." + std::to_string(std::random_device{}()));
+	fs::create_directories(root);
+#else
 	char tmpl[] = "/tmp/vfs_test.XXXXXX";
 	const fs::path root = mkdtemp(tmpl);
+#endif
 	const fs::path saves = root / "install" / "Conquests" / "Saves";
 	fs::create_directories(saves);
 	std::ofstream(saves / "Caf\xc3\xa9 \xe2\x82\xac.SAV") << "x"; // "Café €.SAV"

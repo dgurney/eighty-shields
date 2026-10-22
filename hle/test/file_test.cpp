@@ -4,7 +4,11 @@
 #include "guest_api.h"
 #include "hle/vfs.h"
 
+#ifdef _WIN32
+#include <random>
+#else
 #include <unistd.h>
+#endif
 
 #include <cstdlib>
 #include <cstring>
@@ -36,8 +40,13 @@ int main() {
 	g_strings = rc::vm_reserve(0, 0x10000, "test");
 	rc::vm_commit(g_strings, 0x1000);
 
+#ifdef _WIN32
+	const fs::path root = fs::temp_directory_path() / ("file_test." + std::to_string(std::random_device{}()));
+	fs::create_directories(root);
+#else
 	char tmpl[] = "/tmp/file_test.XXXXXX";
 	const fs::path root = mkdtemp(tmpl);
+#endif
 	const fs::path saves = root / "install" / "Conquests" / "Saves";
 	fs::create_directories(saves / "Dir");
 	std::ofstream(saves / "Game.SAV") << "install";

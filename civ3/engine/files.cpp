@@ -20,7 +20,13 @@
 
 #include <cctype>
 #include <cstring>
+#ifdef _WIN32
+// The UCRT's names for them; both fold ASCII only in the C locale.
+#define strcasecmp _stricmp
+#define strncasecmp _strnicmp
+#else
 #include <strings.h>
+#endif
 
 namespace {
 

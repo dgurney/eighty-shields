@@ -3,8 +3,14 @@
 
 #include "rc/runtime.h"
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#else
 #include <sys/mman.h>
 #include <unistd.h>
+#endif
 
 #include <cstdlib>
 #include <cstring>
@@ -34,6 +40,44 @@ std::mutex g_lock;
 std::map<uint32_t, VmRegion> g_regions; // keyed by base
 std::vector<uint64_t> g_committed;      // one bit per 4 KiB page
 
+// The host's virtual memory: a reservation without backing, protection
+// changes that keep contents, and decommitting that gives back fresh zero,
+// inaccessible pages.
+#ifdef _WIN32
+void* host_reserve(void* hint, uint64_t size) {
+	if (void* p = VirtualAlloc(hint, size, MEM_RESERVE, PAGE_NOACCESS)) return p;
+	return VirtualAlloc(nullptr, size, MEM_RESERVE, PAGE_NOACCESS);
+}
+uint32_t host_page_size() {
+	SYSTEM_INFO si;
+	GetSystemInfo(&si);
+	return si.dwPageSize;
+}
+bool host_protect(void* p, uint64_t size, Prot prot) {
+	// Committing pages that are already committed keeps their contents.
+	if (!VirtualAlloc(p, size, MEM_COMMIT, PAGE_READWRITE)) return false;
+	if (prot & prot_write) return true;
+	DWORD old;
+	return VirtualProtect(p, size, (prot & prot_read) ? PAGE_READONLY : PAGE_NOACCESS, &old) != 0;
+}
+bool host_decommit(void* p, uint64_t size) { return VirtualFree(p, size, MEM_DECOMMIT) != 0; }
+#else
+void* host_reserve(void* hint, uint64_t size) {
+	void* p = mmap(hint, size, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+	return p == MAP_FAILED ? nullptr : p;
+}
+uint32_t host_page_size() { return static_cast<uint32_t>(sysconf(_SC_PAGESIZE)); }
+bool host_protect(void* p, uint64_t size, Prot prot) {
+	int h = PROT_NONE;
+	if (prot & prot_read) h |= PROT_READ;
+	if (prot & prot_write) h |= PROT_READ | PROT_WRITE;
+	return mprotect(p, size, h) == 0;
+}
+bool host_decommit(void* p, uint64_t size) {
+	return mmap(p, size, PROT_NONE, MAP_FIXED | MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0) != MAP_FAILED;
+}
+#endif
+
 uint32_t align_up(uint32_t v, uint32_t a) { return (v + a - 1) & ~(a - 1); }
 
 bool overlaps(uint32_t base, uint32_t size) {
@@ -62,11 +106,11 @@ void memory_init() {
 	// heaps holds host pointers, so a fixed base keeps runs bit-comparable),
 	// but take whatever the kernel gives if it is in use.
 	void* const hint = reinterpret_cast<void*>(uintptr_t{0x100000000000});
-	void* p = mmap(hint, kSpace, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-	if (p == MAP_FAILED) fatal("cannot reserve the 4 GiB guest address space");
+	void* p = host_reserve(hint, kSpace);
+	if (!p) fatal("cannot reserve the 4 GiB guest address space");
 	if (p != hint) RC_WARN("guest memory at %p instead of %p", p, hint);
 	g_mem = static_cast<uint8_t*>(p);
-	g_host_page = static_cast<uint32_t>(sysconf(_SC_PAGESIZE));
+	g_host_page = host_page_size();
 	g_committed.assign(kSpace / kPage / 64, 0);
 	if (const char* b = std::getenv("CIV3R_DYNAMIC_BASE")) {
 		char* end;
@@ -105,11 +149,8 @@ void vm_commit(uint32_t addr, uint32_t size, Prot prot) {
 	// guest's 4 KiB; the bitmap keeps the guest's view.
 	const uint64_t start = addr & ~static_cast<uint64_t>(g_host_page - 1);
 	const uint64_t end = (static_cast<uint64_t>(addr) + size + g_host_page - 1) & ~static_cast<uint64_t>(g_host_page - 1);
-	int p = PROT_NONE;
-	if (prot & prot_read) p |= PROT_READ;
-	if (prot & prot_write) p |= PROT_READ | PROT_WRITE;
-	if (mprotect(g_mem + start, end - start, p) != 0)
-		fatal("mprotect(%08llx, %llx) failed", (unsigned long long)start, (unsigned long long)(end - start));
+	if (!host_protect(g_mem + start, end - start, prot))
+		fatal("cannot protect guest memory %08llx+%llx", (unsigned long long)start, (unsigned long long)(end - start));
 	std::lock_guard lk(g_lock);
 	set_committed(addr & ~(kPage - 1), size + (addr & (kPage - 1)), prot != prot_none);
 }
@@ -126,8 +167,7 @@ void decommit_locked(uint32_t addr, uint32_t size) {
 	const uint64_t inner_lo = (lo + g_host_page - 1) & ~static_cast<uint64_t>(g_host_page - 1);
 	const uint64_t inner_hi = hi & ~static_cast<uint64_t>(g_host_page - 1);
 	const bool whole = inner_lo < inner_hi;
-	if (whole && mmap(g_mem + inner_lo, inner_hi - inner_lo, PROT_NONE,
-	                  MAP_FIXED | MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0) == MAP_FAILED)
+	if (whole && !host_decommit(g_mem + inner_lo, inner_hi - inner_lo))
 		fatal("cannot decommit guest memory %08llx-%08llx", (unsigned long long)inner_lo, (unsigned long long)inner_hi);
 	for (uint64_t page = lo; page < hi; page += kPage) {
 		if (whole && page >= inner_lo && page < inner_hi) continue;

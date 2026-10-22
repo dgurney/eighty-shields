@@ -8,7 +8,12 @@
 
 #include <fcntl.h>
 #include <sys/stat.h>
+#ifdef _WIN32
+#include <direct.h>
+#include <io.h>
+#else
 #include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <fstream>
@@ -23,13 +28,78 @@ namespace fs = std::filesystem;
 
 namespace {
 
+// The host's file calls: POSIX's, or the UCRT's equivalents, which take the
+// wide paths fs::path holds on Windows and must not translate line ends.
+#ifdef _WIN32
+using sys_stat_t = struct _stat64;
+int sys_stat(const fs::path& p, sys_stat_t* st) { return _wstat64(p.c_str(), st); }
+int sys_fstat(int fd, sys_stat_t* st) { return _fstat64(fd, st); }
+int sys_open(const fs::path& p, int flags) {
+	return _wopen(p.c_str(), flags | _O_BINARY | _O_NOINHERIT, _S_IREAD | _S_IWRITE);
+}
+int sys_close(int fd) { return _close(fd); }
+int64_t sys_read(int fd, void* buf, uint32_t n) { return _read(fd, buf, n); }
+int64_t sys_write(int fd, const void* buf, uint32_t n) { return _write(fd, buf, n); }
+int64_t sys_lseek(int fd, int64_t off, int whence) { return _lseeki64(fd, off, whence); }
+bool sys_truncate(int fd, int64_t size) { return _chsize_s(fd, size) == 0; }
+// No positional I/O in the UCRT: the file's position is put back afterwards,
+// as the guest's own reads and writes go on from it.
+template <class Io> int64_t at_offset(int fd, int64_t off, Io io) {
+	const int64_t pos = _lseeki64(fd, 0, SEEK_CUR);
+	if (pos < 0 || _lseeki64(fd, off, SEEK_SET) < 0) return -1;
+	const int64_t r = io();
+	_lseeki64(fd, pos, SEEK_SET);
+	return r;
+}
+int64_t sys_pread(int fd, void* buf, uint32_t n, int64_t off) {
+	return at_offset(fd, off, [&] { return int64_t{_read(fd, buf, n)}; });
+}
+int64_t sys_pwrite(int fd, const void* buf, uint32_t n, int64_t off) {
+	return at_offset(fd, off, [&] { return int64_t{_write(fd, buf, n)}; });
+}
+bool sys_writable(const fs::path& p) { return _waccess(p.c_str(), 2) == 0; }
+int sys_rename(const fs::path& from, const fs::path& to) { return _wrename(from.c_str(), to.c_str()); }
+int sys_mkdir(const fs::path& p) { return _wmkdir(p.c_str()); }
+bool is_dir(const sys_stat_t& st) { return (st.st_mode & _S_IFMT) == _S_IFDIR; }
+// The UCRT has whole seconds only; st_ctime is the creation time, as
+// Windows reports it.
+struct timespec mtime(const sys_stat_t& st) { return {st.st_mtime, 0}; }
+struct timespec ctime_(const sys_stat_t& st) { return {st.st_ctime, 0}; }
+struct timespec atime(const sys_stat_t& st) { return {st.st_atime, 0}; }
+#else
+using sys_stat_t = struct stat;
+int sys_stat(const fs::path& p, sys_stat_t* st) { return ::stat(p.c_str(), st); }
+int sys_fstat(int fd, sys_stat_t* st) { return ::fstat(fd, st); }
+int sys_open(const fs::path& p, int flags) { return ::open(p.c_str(), flags | O_CLOEXEC, 0644); }
+int sys_close(int fd) { return ::close(fd); }
+int64_t sys_read(int fd, void* buf, uint32_t n) { return ::read(fd, buf, n); }
+int64_t sys_write(int fd, const void* buf, uint32_t n) { return ::write(fd, buf, n); }
+int64_t sys_lseek(int fd, int64_t off, int whence) { return ::lseek(fd, off, whence); }
+bool sys_truncate(int fd, int64_t size) { return ftruncate(fd, size) == 0; }
+int64_t sys_pread(int fd, void* buf, uint32_t n, int64_t off) { return ::pread(fd, buf, n, off); }
+int64_t sys_pwrite(int fd, const void* buf, uint32_t n, int64_t off) { return ::pwrite(fd, buf, n, off); }
+bool sys_writable(const fs::path& p) { return access(p.c_str(), W_OK) == 0; }
+int sys_rename(const fs::path& from, const fs::path& to) { return ::rename(from.c_str(), to.c_str()); }
+int sys_mkdir(const fs::path& p) { return ::mkdir(p.c_str(), 0755); }
+bool is_dir(const sys_stat_t& st) { return is_dir(st); }
+#ifdef __APPLE__
+const struct timespec& mtime(const sys_stat_t& st) { return st.st_mtimespec; }
+const struct timespec& ctime_(const sys_stat_t& st) { return st.st_birthtimespec; }
+const struct timespec& atime(const sys_stat_t& st) { return st.st_atimespec; }
+#else
+const struct timespec& mtime(const sys_stat_t& st) { return st.st_mtim; }
+const struct timespec& ctime_(const sys_stat_t& st) { return st.st_ctim; }
+const struct timespec& atime(const sys_stat_t& st) { return st.st_atim; }
+#endif
+#endif
+
 struct File : KObject {
 	int fd = -1;
 	fs::path path;
 	bool console = false;
 	const char* kind() const override { return "file"; }
 	~File() override {
-		if (fd >= 0 && !console) ::close(fd);
+		if (fd >= 0 && !console) sys_close(fd);
 	}
 };
 
@@ -63,20 +133,10 @@ uint64_t to_filetime(const struct timespec& ts) {
 	return (static_cast<uint64_t>(ts.tv_sec) + 11644473600ull) * 10000000ull + static_cast<uint64_t>(ts.tv_nsec) / 100;
 }
 
-#ifdef __APPLE__
-const struct timespec& mtime(const struct stat& st) { return st.st_mtimespec; }
-const struct timespec& ctime_(const struct stat& st) { return st.st_birthtimespec; }
-const struct timespec& atime(const struct stat& st) { return st.st_atimespec; }
-#else
-const struct timespec& mtime(const struct stat& st) { return st.st_mtim; }
-const struct timespec& ctime_(const struct stat& st) { return st.st_ctim; }
-const struct timespec& atime(const struct stat& st) { return st.st_atim; }
-#endif
-
-uint32_t attributes(const fs::path& p, const struct stat& st) {
+uint32_t attributes(const fs::path& p, const sys_stat_t& st) {
 	uint32_t a = 0;
-	if (S_ISDIR(st.st_mode)) a |= 0x10;
-	if (access(p.c_str(), W_OK) != 0) a |= 0x1; // FILE_ATTRIBUTE_READONLY
+	if (is_dir(st)) a |= 0x10;
+	if (!sys_writable(p)) a |= 0x1; // FILE_ATTRIBUTE_READONLY
 	if (!a) a = 0x80;                            // FILE_ATTRIBUTE_NORMAL
 	else if (!(a & 0x10)) a |= 0x20;             // + ARCHIVE, as Windows reports
 	return a;
@@ -125,8 +185,8 @@ HLE_API("kernel32", CreateFileA, 7) {
 	const bool rd = access_mask & 0x80000000 || access_mask & 0x1; // GENERIC_READ / FILE_READ_DATA
 	const bool wr = access_mask & 0x40000000 || access_mask & 0x2 || access_mask & 0x10000000;
 	int flags = (rd && wr) ? O_RDWR : (wr ? O_WRONLY : O_RDONLY);
-	struct stat st;
-	const bool exists = ::stat(host->c_str(), &st) == 0;
+	sys_stat_t st;
+	const bool exists = sys_stat(*host, &st) == 0;
 	const bool writes = wr || disposition == 1 || disposition == 2 || disposition == 4 || disposition == 5;
 	if (writes) {
 		// Opening for update keeps the contents; creating/truncating doesn't.
@@ -153,7 +213,7 @@ HLE_API("kernel32", CreateFileA, 7) {
 		break;
 	default: set_last_error(ERROR_INVALID_PARAMETER); return INVALID_HANDLE_VALUE;
 	}
-	if (exists && S_ISDIR(st.st_mode)) {
+	if (exists && is_dir(st)) {
 		set_last_error(ERROR_ACCESS_DENIED);
 		return INVALID_HANDLE_VALUE;
 	}
@@ -163,7 +223,7 @@ HLE_API("kernel32", CreateFileA, 7) {
 		RC_DEBUG("CreateFileA(%s): not found", cstr(A(0)).c_str());
 		return INVALID_HANDLE_VALUE;
 	}
-	const int fd = ::open(host->c_str(), flags | O_CLOEXEC, 0644);
+	const int fd = sys_open(*host, flags);
 	if (fd < 0) {
 		set_last_error(errno_to_win(errno));
 		RC_DEBUG("CreateFileA(%s): %s", cstr(A(0)).c_str(), strerror(errno));
@@ -187,7 +247,7 @@ HLE_API("kernel32", ReadFile, 5) {
 	}
 	uint32_t done = 0;
 	while (done < n) {
-		const ssize_t r = ::read(f->fd, gm() + buf + done, n - done);
+		const int64_t r = sys_read(f->fd, gm() + buf + done, n - done);
 		if (r < 0) {
 			if (errno == EINTR) continue;
 			set_last_error(errno_to_win(errno));
@@ -219,7 +279,7 @@ HLE_API("kernel32", WriteFile, 5) {
 	reading(buf, n);
 	uint32_t done = 0;
 	while (done < n) {
-		const ssize_t r = ::write(f->fd, gm() + buf + done, n - done);
+		const int64_t r = sys_write(f->fd, gm() + buf + done, n - done);
 		if (r < 0) {
 			if (errno == EINTR) continue;
 			set_last_error(errno_to_win(errno));
@@ -242,7 +302,7 @@ HLE_API("kernel32", SetFilePointer, 4) {
 	int64_t off = static_cast<int32_t>(A(1));
 	if (hi_ptr) off = static_cast<int64_t>((static_cast<uint64_t>(rd32(hi_ptr)) << 32) | A(1));
 	const int whence = method == 0 ? SEEK_SET : (method == 1 ? SEEK_CUR : SEEK_END);
-	const off_t r = ::lseek(f->fd, off, whence);
+	const int64_t r = sys_lseek(f->fd, off, whence);
 	if (r < 0) {
 		set_last_error(ERROR_INVALID_PARAMETER); // ERROR_NEGATIVE_SEEK really
 		return 0xFFFFFFFF;
@@ -254,8 +314,8 @@ HLE_API("kernel32", SetFilePointer, 4) {
 
 HLE_API("kernel32", GetFileSize, 2) {
 	auto f = handle_as<File>(A(0));
-	struct stat st;
-	if (!f || fstat(f->fd, &st) != 0) return 0xFFFFFFFF;
+	sys_stat_t st;
+	if (!f || sys_fstat(f->fd, &st) != 0) return 0xFFFFFFFF;
 	wrnz32(A(1), static_cast<uint32_t>(static_cast<uint64_t>(st.st_size) >> 32));
 	return static_cast<uint32_t>(st.st_size);
 }
@@ -263,8 +323,8 @@ HLE_API("kernel32", GetFileSize, 2) {
 HLE_API("kernel32", SetEndOfFile, 1) {
 	auto f = handle_as<File>(A(0));
 	if (!f) return 0;
-	const off_t pos = ::lseek(f->fd, 0, SEEK_CUR);
-	return ftruncate(f->fd, pos) == 0;
+	const int64_t pos = sys_lseek(f->fd, 0, SEEK_CUR);
+	return pos >= 0 && sys_truncate(f->fd, pos);
 }
 
 HLE_API("kernel32", FlushFileBuffers, 1) { return 1; }
@@ -281,12 +341,12 @@ HLE_API("kernel32", DeleteFileA, 1) {
 
 HLE_API("kernel32", MoveFileA, 2) {
 	auto from = host_path(A(0)), to = host_path(A(1));
-	struct stat st;
+	sys_stat_t st;
 	if (!from || !to) {
 		set_last_error(ERROR_PATH_NOT_FOUND);
 		return 0;
 	}
-	if (::stat(to->c_str(), &st) == 0) {
+	if (sys_stat(*to, &st) == 0) {
 		set_last_error(ERROR_ALREADY_EXISTS);
 		return 0;
 	}
@@ -302,7 +362,7 @@ HLE_API("kernel32", MoveFileA, 2) {
 		vfs::remove(cstr(A(0)));
 		return 1;
 	}
-	if (::rename(from->c_str(), to->c_str()) != 0) {
+	if (sys_rename(*from, *to) != 0) {
 		set_last_error(errno_to_win(errno));
 		return 0;
 	}
@@ -323,7 +383,7 @@ HLE_API("kernel32", CreateDirectoryA, 2) {
 		set_last_error(ERROR_PATH_NOT_FOUND);
 		return 0;
 	}
-	if (::mkdir(h->c_str(), 0755) != 0) {
+	if (sys_mkdir(*h) != 0) {
 		set_last_error(errno == EEXIST ? ERROR_ALREADY_EXISTS : errno_to_win(errno));
 		return 0;
 	}
@@ -333,8 +393,8 @@ HLE_API("kernel32", CreateDirectoryA, 2) {
 
 HLE_API("kernel32", GetFileAttributesA, 1) {
 	auto h = host_path(A(0));
-	struct stat st;
-	if (!h || ::stat(h->c_str(), &st) != 0) {
+	sys_stat_t st;
+	if (!h || sys_stat(*h, &st) != 0) {
 		set_last_error(ERROR_FILE_NOT_FOUND);
 		return 0xFFFFFFFF;
 	}
@@ -378,14 +438,14 @@ struct Find : KObject {
 
 void fill_find_data(uint32_t p, const Find::Entry& e) {
 	std::memset(gw(p, 320), 0, 320);
-	struct stat st {};
-	::stat(e.path.c_str(), &st);
+	sys_stat_t st {};
+	sys_stat(e.path, &st);
 	wr32(p + 0, attributes(e.path, st));
 	const uint64_t mt = to_filetime(mtime(st)), ct = to_filetime(ctime_(st)), at = to_filetime(atime(st));
 	wr32(p + 4, static_cast<uint32_t>(ct)); wr32(p + 8, static_cast<uint32_t>(ct >> 32));
 	wr32(p + 12, static_cast<uint32_t>(at)); wr32(p + 16, static_cast<uint32_t>(at >> 32));
 	wr32(p + 20, static_cast<uint32_t>(mt)); wr32(p + 24, static_cast<uint32_t>(mt >> 32));
-	if (!S_ISDIR(st.st_mode)) {
+	if (!is_dir(st)) {
 		wr32(p + 28, static_cast<uint32_t>(static_cast<uint64_t>(st.st_size) >> 32));
 		wr32(p + 32, static_cast<uint32_t>(st.st_size));
 	}
@@ -478,8 +538,8 @@ HLE_API("kernel32", CreateFileMappingA, 6) {
 	}
 	m->size = (static_cast<uint64_t>(A(3)) << 32) | A(4);
 	if (!m->size && m->file) {
-		struct stat st;
-		if (fstat(m->file->fd, &st) != 0) {
+		sys_stat_t st;
+		if (sys_fstat(m->file->fd, &st) != 0) {
 			set_last_error(errno_to_win(errno));
 			return 0;
 		}
@@ -520,7 +580,7 @@ HLE_API("kernel32", MapViewOfFile, 5) {
 	}
 	rc::vm_commit(a, size);
 	if (!m->file) written(a, size);
-	if (m->file && pread(m->file->fd, gw(a, size), size, static_cast<off_t>(off)) < 0) {
+	if (m->file && sys_pread(m->file->fd, gw(a, size), size, static_cast<int64_t>(off)) < 0) {
 		set_last_error(errno_to_win(errno));
 		rc::vm_release(a);
 		return 0;
@@ -541,9 +601,9 @@ HLE_API("kernel32", UnmapViewOfFile, 1) {
 	}
 	if (v.writable && v.map->file) reading(A(0), v.size);
 	const bool ok = !v.writable || !v.map->file ||
-	                pwrite(v.map->file->fd, gm() + A(0), v.size, static_cast<off_t>(v.offset)) == static_cast<ssize_t>(v.size);
+	                sys_pwrite(v.map->file->fd, gm() + A(0), v.size, static_cast<int64_t>(v.offset)) == int64_t{v.size};
 	if (!ok) {
-		RC_WARN("UnmapViewOfFile: writing back %s failed: %s", v.map->file->path.c_str(), strerror(errno));
+		RC_WARN("UnmapViewOfFile: writing back %s failed: %s", v.map->file->path.string().c_str(), strerror(errno));
 		set_last_error(errno_to_win(errno));
 	}
 	rc::vm_release(A(0));
@@ -699,7 +759,7 @@ HLE_API("kernel32", WritePrivateProfileStringA, 4) {
 	for (auto& l : lines) out << l << "\r\n";
 	out.close();
 	if (!out) {
-		RC_WARN("WritePrivateProfileStringA: cannot write %s", path->c_str());
+		RC_WARN("WritePrivateProfileStringA: cannot write %s", path->string().c_str());
 		set_last_error(ERROR_ACCESS_DENIED);
 		return 0;
 	}

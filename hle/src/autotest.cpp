@@ -55,19 +55,22 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
-#include <fcntl.h>
 #include <fstream>
 #include <optional>
-#include <poll.h>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
+
+#ifndef _WIN32
+#include <fcntl.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
 #include <unistd.h>
-#include <utility>
-#include <vector>
+#endif
 
 namespace hle::autotest {
 
@@ -440,6 +443,17 @@ void push_key(SDL_Keycode key, bool down, SDL_Keymod mod = SDL_KMOD_NONE) {
 
 // ------------------------------------------------------------- control
 
+#ifdef _WIN32
+// The client, tools/control.py, needs Unix sockets, which Python lacks on
+// Windows; CIV3R_SCRIPT needs no socket.
+void control_answer(const std::string&) {}
+void control_read() {}
+void control_block() {}
+void control_init(const std::string&) {
+	std::fprintf(stderr, "CIV3R_CONTROL: not supported on Windows; use CIV3R_SCRIPT\n");
+	std::exit(1);
+}
+#else
 #ifdef MSG_NOSIGNAL
 constexpr int kSendFlags = MSG_NOSIGNAL;
 #else
@@ -566,6 +580,7 @@ void control_init(const std::string& path) {
 	g_ctl.listener = fd;
 	RC_INFO("CIV3R_CONTROL: listening on %s", path.c_str());
 }
+#endif
 
 // ----------------------------------------------------------------- steps
 
@@ -770,7 +785,7 @@ void init() {
 	if (g_ctl.listener >= 0 || g_ctl.log) {
 		rc::at_process_exit([] {
 			if (g_ctl.log) std::fclose(g_ctl.log);
-			if (g_ctl.listener >= 0) unlink(g_ctl.path.c_str());
+			if (g_ctl.listener >= 0) std::remove(g_ctl.path.c_str());
 		});
 	}
 }

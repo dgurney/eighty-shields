@@ -40,7 +40,7 @@ constexpr uint32_t errtable_entry = 8, errtable_errno = 4, errtable_entries = 45
 constexpr uint32_t ioinfo_size = 0x24, ioinfo_block = 32 * ioinfo_size, ioinfo_blocks = 64;
 constexpr uint32_t ioinfo_osfhnd = 0, ioinfo_osfile = 4, ioinfo_pipech = 5, ioinfo_lockinitflag = 8,
                    ioinfo_lock = 0xC;
-constexpr uint8_t fopen = 0x01;
+constexpr uint8_t osfile_fopen = 0x01;
 constexpr uint32_t no_handle = 0xFFFFFFFFu; // INVALID_HANDLE_VALUE, a free entry's
 constexpr uint32_t failed = 0xFFFFFFFFu;
 
@@ -145,7 +145,7 @@ CIV3_CDECL(_get_osfhandle) {
 	const uint32_t fh = A(0);
 	if (fh < nhandle(c)) {
 		const uint32_t e = entry(c, fh);
-		if (rd8(c, e + ioinfo_osfile) & fopen) return rd32(c, e + ioinfo_osfhnd);
+		if (rd8(c, e + ioinfo_osfile) & osfile_fopen) return rd32(c, e + ioinfo_osfhnd);
 	}
 	return bad_handle(c);
 }
@@ -172,7 +172,7 @@ CIV3_CDECL(_free_osfhnd) {
 	const uint32_t fh = A(0);
 	if (fh < nhandle(c)) {
 		const uint32_t e = entry(c, fh);
-		if ((rd8(c, e + ioinfo_osfile) & fopen) && rd32(c, e + ioinfo_osfhnd) != no_handle) {
+		if ((rd8(c, e + ioinfo_osfile) & osfile_fopen) && rd32(c, e + ioinfo_osfhnd) != no_handle) {
 			set_std_handle(c, fh, 0);
 			wr32(c, entry(c, fh) + ioinfo_osfhnd, no_handle);
 			return 0;
@@ -213,11 +213,11 @@ CIV3_CDECL(_alloc_osfhnd) {
 		bool found = false;
 		// The end is read again from the slot after each entry.
 		for (; e < rd32(c, slot) + ioinfo_block; e += ioinfo_size) {
-			if (rd8(c, e + ioinfo_osfile) & fopen) continue;
+			if (rd8(c, e + ioinfo_osfile) & osfile_fopen) continue;
 			if (!rd32(c, e + ioinfo_lockinitflag)) make_lock(c, e);
 			civ3::call_import(c, civ3::imports::EnterCriticalSection, {e + ioinfo_lock});
 			// Another thread may have opened it while this one waited.
-			if (!(rd8(c, e + ioinfo_osfile) & fopen)) {
+			if (!(rd8(c, e + ioinfo_osfile) & osfile_fopen)) {
 				found = true;
 				break;
 			}

@@ -5,7 +5,6 @@
 #include "hle/objects.h"
 #include "hle/vfs.h"
 
-#include <unistd.h>
 
 #include <chrono>
 #include <cstring>

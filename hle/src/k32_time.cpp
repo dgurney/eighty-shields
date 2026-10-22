@@ -12,6 +12,11 @@ namespace hle {
 
 namespace {
 
+#ifdef _WIN32
+// The UCRT's versions take their arguments the other way round.
+void gmtime_r(const std::time_t* t, std::tm* out) { gmtime_s(out, t); }
+#endif
+
 uint64_t now_filetime() { return static_cast<uint64_t>(clock::unix_now_us() * 10) + 116444736000000000ull; }
 
 void write_systemtime(uint32_t p, const std::tm& t, uint32_t ms) {
@@ -29,8 +34,14 @@ int64_t utc_offset_seconds() {
 	if (clock::deterministic()) return 0;
 	const std::time_t t = std::time(nullptr);
 	std::tm lt;
+#ifdef _WIN32
+	// No tm_gmtoff: the local time read as UTC is ahead of UTC by the offset.
+	localtime_s(&lt, &t);
+	return static_cast<int64_t>(_mkgmtime(&lt) - t);
+#else
 	localtime_r(&t, &lt);
 	return lt.tm_gmtoff;
+#endif
 }
 
 } // namespace

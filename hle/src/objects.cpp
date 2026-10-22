@@ -2,11 +2,15 @@
 
 #include "hle/vfs.h"
 
+#ifdef _WIN32
+#include "host_win32.h"
+#else
 #include <fcntl.h>
 #include <pthread.h>
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -26,12 +30,17 @@ std::mutex g_dispatch;
 std::condition_variable g_cv;
 
 // Names are made visible to other copies of the game with one locked file per
-// name, shared by every object in this process that has the name. Declared
-// before the handle table so that objects still open at exit() can release
-// their names.
+// name (on Windows, a named mutex), shared by every object in this process
+// that has the name. Declared before the handle table so that objects still
+// open at exit() can release their names.
 struct NameLock {
+#ifdef _WIN32
+	void* held;
+	std::string path;
+#else
 	int fd;
 	std::filesystem::path path;
+#endif
 	int users;
 };
 std::mutex g_name_locks_lock; // taken after g_handles_lock when both are held
@@ -42,12 +51,10 @@ std::unordered_map<uint32_t, std::shared_ptr<KObject>> g_handles;
 uint32_t g_next_handle = 0x100;
 std::map<std::string, std::weak_ptr<KObject>> g_named;
 
-std::filesystem::path lock_path(const std::string& name) {
-	// One file per user and name. Test runs with an overlay get their own, so
-	// parallel tests don't see each other.
-	const char* runtime = std::getenv("XDG_RUNTIME_DIR");
-	const std::filesystem::path dir = runtime ? std::filesystem::path(runtime) : std::filesystem::temp_directory_path();
-	std::string file = "civ3remaster-" + std::to_string(getuid()) + "-";
+// The name's lock for this user. Test runs with an overlay get their own, so
+// parallel tests don't see each other.
+std::string lock_name(const std::string& name, const std::string& user) {
+	std::string file = "civ3remaster-" + user;
 	for (char ch : name) file += std::isalnum(static_cast<unsigned char>(ch)) ? ch : '_';
 	if (vfs::overlay_active()) {
 		const std::string overlay = vfs::overlay_dir().string();
@@ -55,7 +62,21 @@ std::filesystem::path lock_path(const std::string& name) {
 		std::snprintf(tag, sizeof tag, "-%016llx", static_cast<unsigned long long>(rc::fnv1a64(overlay.data(), overlay.size())));
 		file += tag;
 	}
-	return dir / (file + ".lock");
+	return file;
+}
+
+#ifdef _WIN32
+// Names in Local\ are per session already.
+std::string lock_path(const std::string& name) { return lock_name(name, ""); }
+
+void* lock_file(const std::string& path) { return win32::hold_name(path); }
+
+void unlock_file(const NameLock& l) { win32::release_name(l.held); }
+#else
+std::filesystem::path lock_path(const std::string& name) {
+	const char* runtime = std::getenv("XDG_RUNTIME_DIR");
+	const std::filesystem::path dir = runtime ? std::filesystem::path(runtime) : std::filesystem::temp_directory_path();
+	return dir / (lock_name(name, std::to_string(getuid()) + "-") + ".lock");
 }
 
 // Creates and locks `path`; -1 if another process holds it. A holder deletes
@@ -84,6 +105,7 @@ void unlock_file(const NameLock& l) {
 	if (::unlink(l.path.c_str()) != 0) RC_WARN("cannot delete %s: %s", l.path.c_str(), std::strerror(errno));
 	::close(l.fd);
 }
+#endif
 
 void release_name(const std::string& name) {
 	std::lock_guard lk(g_name_locks_lock);
@@ -143,13 +165,18 @@ bool add_named(const std::string& name, std::shared_ptr<KObject> obj) {
 	std::lock_guard names(g_name_locks_lock);
 	auto it = g_name_locks.find(name);
 	if (it == g_name_locks.end()) {
-		const std::filesystem::path path = lock_path(name);
-		const int fd = lock_file(path);
-		if (fd < 0) {
-			RC_WARN("another running copy of the game holds '%s' (%s)", name.c_str(), path.c_str());
+		const auto path = lock_path(name);
+		const auto lock = lock_file(path);
+#ifdef _WIN32
+		const bool held = lock == nullptr;
+#else
+		const bool held = lock < 0;
+#endif
+		if (held) {
+			RC_WARN("another running copy of the game holds '%s' (%s)", name.c_str(), std::filesystem::path(path).string().c_str());
 			return false;
 		}
-		it = g_name_locks.emplace(name, NameLock{fd, path, 0}).first;
+		it = g_name_locks.emplace(name, NameLock{lock, path, 0}).first;
 	}
 	++it->second.users;
 	obj->name = name;
@@ -184,6 +211,17 @@ uint32_t wait_for(const std::vector<std::shared_ptr<KObject>>& objs, bool all, u
 void dispatcher_wait(std::unique_lock<std::mutex>& lk) { g_cv.wait(lk); }
 
 void start_host_thread(size_t stack_bytes, std::function<void()> fn) {
+#ifdef _WIN32
+	auto* job = new std::function<void()>(std::move(fn));
+	const bool ok = win32::start_thread(stack_bytes, [](void* p) {
+		std::unique_ptr<std::function<void()>> f(static_cast<std::function<void()>*>(p));
+		(*f)();
+	}, job);
+	if (!ok) {
+		delete job;
+		rc::fatal("cannot create a thread with a %zu-byte stack", stack_bytes);
+	}
+#else
 	// macOS requires a multiple of the page size.
 	const size_t page = static_cast<size_t>(sysconf(_SC_PAGESIZE));
 	stack_bytes = (stack_bytes + page - 1) / page * page;
@@ -201,6 +239,7 @@ void start_host_thread(size_t stack_bytes, std::function<void()> fn) {
 	}, job);
 	pthread_attr_destroy(&attr);
 	if (err) rc::fatal("cannot create a thread: %s", std::strerror(err));
+#endif
 }
 
 size_t host_stack_for(uint32_t guest_stack_bytes) {

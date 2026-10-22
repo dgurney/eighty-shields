@@ -1,7 +1,7 @@
 # Civilization III remaster
 
 A native port of **Sid Meier's Civilization III Complete** (Conquests 1.22, Steam or GOG)
-to Linux and macOS, with a modern engine: any resolution, HiDPI scaling, a Vulkan presentation path,
+to Linux, macOS and Windows, with a modern engine: any resolution, HiDPI scaling, a Vulkan presentation path,
 uncapped or vsynced frame rates, windowed or fullscreen play, and a new audio engine.
 
 The game itself is not fully rewritten at this time. The original game code is **statically
@@ -26,7 +26,7 @@ Current architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Intro and victory movies (Bink via FFmpeg) | working |
 | Map and advisor lines (the game's software OpenGL) | working |
 | Multiplayer (DirectPlay, GameSpy, Steam lobbies) | not supported |
-| Hosts | Linux x86-64 and ARM64; macOS on Apple silicon (Metal) |
+| Hosts | Linux x86-64 and ARM64; macOS on Apple silicon (Metal); Windows on ARM64 (Vulkan, or Direct3D 12 via SDL_Renderer) |
 
 ## Building
 
@@ -60,6 +60,38 @@ release it was made from:
 |---|---|
 | Steam | `38e79a32832e17adbfe95112ad7c9e10` |
 | GOG | `31c147c03035714c28e3512e5b71cfc6` |
+
+### Windows
+
+Install Visual Studio 2022 or later with the "Desktop development with C++"
+workload and its "C++ Clang tools for Windows" and "vcpkg package manager"
+components (CMake and Ninja come with it), plus uv and Rust (iced-x86 has no
+ARM64 wheels):
+
+```powershell
+winget install astral-sh.uv Rustlang.Rustup
+```
+
+From a Developer PowerShell for VS (which sets `VCPKG_ROOT` and puts clang
+on the path), in the checkout:
+
+```powershell
+uv sync --project tools --frozen
+cmake --preset windows -DCIV3_DIR="C:/Program Files (x86)/GOG Galaxy/Games/Civilization III Complete"
+cmake --build --preset windows
+```
+
+The preset builds with Visual Studio's clang and takes SDL3, FreeType and
+FFmpeg from vcpkg (`vcpkg.json`) as static libraries, so the executable
+needs no DLLs. The first configure builds them, which takes about 15 minutes;
+vcpkg caches them for later builds. Visual Studio can also open the folder
+and use the preset. Only ARM64 has been built so far; on x64 the preset
+picks the x64 libraries.
+
+`.\run.ps1 [--steam|--gog]` is `run.sh` for Windows: it enters the developer
+environment itself, builds when needed and runs the game against
+`game_steam` or `game_gog`, which can be junctions to the installs
+(`New-Item -ItemType Junction game_gog -Target <install>`).
 
 The two are different builds of the game (`docs/re/gog.md`). For GOG, point
 `CIV3_DIR` at your GOG install, or extract GOG's offline installer with

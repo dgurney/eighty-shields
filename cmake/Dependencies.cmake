@@ -44,8 +44,18 @@ target_include_directories(miniaudio SYSTEM PUBLIC ${miniaudio_SOURCE_DIR})
 # Only the decoders; the same switches for every file that includes the header.
 target_compile_definitions(miniaudio PUBLIC MA_NO_DEVICE_IO MA_NO_THREADING MA_NO_ENGINE MA_NO_NODE_GRAPH
 	MA_NO_RESOURCE_MANAGER MA_NO_ENCODING MA_NO_GENERATION MA_NO_FLAC)
-target_link_libraries(miniaudio PUBLIC m)
+if(NOT WIN32)
+	target_link_libraries(miniaudio PUBLIC m)
+endif()
 
 find_package(Threads REQUIRED)
 
-include(cmake/FFmpeg.cmake)
+if(WIN32)
+	# vcpkg's (vcpkg.json): FFmpeg's own build needs a POSIX shell and make.
+	find_package(FFMPEG REQUIRED)
+	add_library(ffmpeg INTERFACE)
+	target_include_directories(ffmpeg SYSTEM INTERFACE ${FFMPEG_INCLUDE_DIRS})
+	target_link_libraries(ffmpeg INTERFACE ${FFMPEG_LIBRARIES})
+else()
+	include(cmake/FFmpeg.cmake)
+endif()

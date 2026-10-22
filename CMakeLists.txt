@@ -1,4 +1,13 @@
 cmake_minimum_required(VERSION 3.28)
+# Windows takes its libraries from vcpkg (vcpkg.json, CMakePresets.json):
+# static ones, so the executable can go into the install on its own.
+if(CMAKE_HOST_WIN32 AND NOT DEFINED VCPKG_TARGET_TRIPLET)
+	if("$ENV{PROCESSOR_ARCHITECTURE}" STREQUAL "ARM64")
+		set(VCPKG_TARGET_TRIPLET arm64-windows-static-md CACHE STRING "")
+	else()
+		set(VCPKG_TARGET_TRIPLET x64-windows-static-md CACHE STRING "")
+	endif()
+endif()
 project(civ3remaster LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -80,13 +89,22 @@ recompile_module(jgl "${CIV3_JGL}" "${CIV3_METADATA}/jgl.dll.json")
 # in all modes, and it would change the game's x87 arithmetic and the
 # rasterised map lines.
 add_compile_options(-ffp-contract=off)
+if(WIN32)
+	# The UCRT's warnings that the standard C functions are unsafe, and that
+	# its POSIX names are deprecated.
+	add_compile_definitions(_CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_DEPRECATE)
+	# The UCRT's sqrt returns x86's default NaN for negative numbers; without
+	# errno to set, std::sqrt is the CPU's instruction, as fsqrt's model
+	# expects (rc/guest.h, flib).
+	add_compile_options(-fno-math-errno)
+endif()
 
 # rc/guest.h handles how ARM64 differs from x86-64 (NaN bit patterns,
 # unaligned atomics); other hosts are unknown (docs/ARCHITECTURE.md, "Host CPU").
 if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|aarch64|arm64|ARM64)$")
 	message(FATAL_ERROR "Only x86-64 and ARM64 hosts are supported (this is ${CMAKE_SYSTEM_PROCESSOR}).")
 endif()
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$" AND NOT APPLE)
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$" AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
 	message(WARNING "ARM64 Linux builds have run under qemu-user only; on hardware only macOS has (docs/ARCHITECTURE.md, \"Host CPU\").")
 endif()
 
@@ -108,6 +126,10 @@ add_library(rcruntime STATIC
 	runtime/src/thread.cpp
 )
 target_include_directories(rcruntime PUBLIC runtime/include)
+if(WIN32)
+	# Host backtraces (runtime/src/thread.cpp).
+	target_link_libraries(rcruntime PUBLIC dbghelp)
+endif()
 target_compile_options(rcruntime PRIVATE -Wall -Wextra)
 
 file(GLOB HLE_SOURCES CONFIGURE_DEPENDS hle/src/*.cpp)
@@ -120,6 +142,10 @@ target_compile_options(hle PRIVATE -Wall -Wextra -Wno-unused-parameter)
 include(cmake/Shaders.cmake)
 
 add_executable(Civ3Remaster src/main.cpp)
+if(WIN32)
+	# The application manifest: UTF-8 narrow strings (src/win32/civ3remaster.manifest).
+	target_sources(Civ3Remaster PRIVATE src/win32/civ3remaster.manifest)
+endif()
 target_link_libraries(Civ3Remaster PRIVATE recompiled hle rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype)
 target_include_directories(Civ3Remaster PRIVATE ${RECOMP_OUT}/civ3 ${RECOMP_OUT}/jgl)
 target_compile_options(Civ3Remaster PRIVATE -Wall -Wextra)
@@ -220,6 +246,10 @@ endforeach()
 add_executable(vfs_test hle/test/vfs_test.cpp hle/src/vfs.cpp hle/src/cp1252.cpp)
 target_include_directories(vfs_test PRIVATE hle/include)
 target_link_libraries(vfs_test PRIVATE rcruntime SDL3::SDL3)
+if(WIN32)
+	# Its file names are UTF-8.
+	target_sources(vfs_test PRIVATE src/win32/civ3remaster.manifest)
+endif()
 add_test(NAME vfs COMMAND vfs_test)
 # Link all of the HLE: the kernel32 APIs need its kernel objects, threads and clock.
 add_executable(sync_test hle/test/sync_test.cpp)
@@ -229,6 +259,9 @@ set_tests_properties(sync PROPERTIES TIMEOUT 60)
 add_executable(file_test hle/test/file_test.cpp)
 target_link_libraries(file_test PRIVATE hle rcruntime)
 add_test(NAME file COMMAND file_test)
-add_executable(named_test hle/test/named_test.cpp)
-target_link_libraries(named_test PRIVATE hle rcruntime)
-add_test(NAME named COMMAND named_test)
+# Other processes holding names are forked, and their lock files looked at.
+if(NOT WIN32)
+	add_executable(named_test hle/test/named_test.cpp)
+	target_link_libraries(named_test PRIVATE hle rcruntime)
+	add_test(NAME named COMMAND named_test)
+endif()

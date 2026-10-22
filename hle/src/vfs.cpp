@@ -21,11 +21,12 @@ std::string g_cwd = "C:\\Civ3\\Conquests";
 using cp1252::to_lower;
 std::string guest_name(const fs::path& host) { return cp1252::from_utf8(host.filename().string()); }
 
-// Lower-cased guest name -> actual host name, per host directory.
+// Lower-cased guest name -> actual host name, per host directory (keyed by
+// its generic form, whose separators are '/' on Windows too).
 std::unordered_map<std::string, std::unordered_map<std::string, std::string>> g_dir_cache;
 
 const std::unordered_map<std::string, std::string>& listing(const fs::path& dir) {
-	const std::string key = dir.string();
+	const std::string key = dir.generic_string();
 	auto it = g_dir_cache.find(key);
 	if (it != g_dir_cache.end()) return it->second;
 	auto& m = g_dir_cache[key];
@@ -162,7 +163,7 @@ fs::path visible(const Resolved& r) {
 }
 
 void invalidate_locked(const fs::path& host_dir) {
-	const std::string key = host_dir.string();
+	const std::string key = host_dir.generic_string();
 	for (auto it = g_dir_cache.begin(); it != g_dir_cache.end();) {
 		if (it->first == key || it->first.starts_with(key + "/")) it = g_dir_cache.erase(it);
 		else ++it;
@@ -174,7 +175,7 @@ void invalidate_locked(const fs::path& host_dir) {
 void set_overlay(const fs::path& dir) {
 	std::lock_guard lk(g_lock);
 	g_overlay = dir;
-	RC_INFO("file writes go to the overlay %s", dir.c_str());
+	RC_INFO("file writes go to the overlay %s", dir.string().c_str());
 }
 
 bool overlay_active() {
@@ -209,12 +210,12 @@ std::optional<fs::path> to_host_write(std::string_view guest, bool preserve) {
 		const fs::path parent = r.overlay.parent_path();
 		if (!fs::is_directory(parent) && fs::is_directory(r.install.parent_path())) {
 			if (fs::create_directories(parent, ec); ec)
-				rc::fatal("overlay: cannot create %s: %s", parent.c_str(), ec.message().c_str());
+				rc::fatal("overlay: cannot create %s: %s", parent.string().c_str(), ec.message().c_str());
 			invalidate_locked(g_overlay);
 		}
 		if (preserve && !r.deleted && fs::is_regular_file(r.install))
 			if (fs::copy_file(r.install, r.overlay, ec); ec)
-				rc::fatal("overlay: cannot copy %s: %s", r.install.c_str(), ec.message().c_str());
+				rc::fatal("overlay: cannot copy %s: %s", r.install.string().c_str(), ec.message().c_str());
 	}
 	return r.overlay;
 }
@@ -279,7 +280,7 @@ std::string to_guest(const fs::path& host) {
 		std::lock_guard lk(g_lock);
 		inst = fs::weakly_canonical(g_install, ec);
 	}
-	const std::string hs = h.string(), is = inst.string();
+	const std::string hs = h.generic_string(), is = inst.generic_string();
 	if (hs != is && !hs.starts_with(is + "/")) rc::fatal("%s is outside the game install", hs.c_str());
 	std::string out = std::string(kInstallRoot) + cp1252::from_utf8(hs.substr(is.size()));
 	std::replace(out.begin(), out.end(), '/', '\\');

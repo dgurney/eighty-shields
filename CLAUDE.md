@@ -37,6 +37,10 @@ local symlink to the Steam install and `game_gog` GOG's installer extracted by
 On macOS (Apple silicon) the dependencies come from Homebrew (README), and
 `run.sh --gog` works the same; mind its 103-byte Unix socket paths for
 `CIV3R_CONTROL` (a relative path avoids the limit).
+On Windows, from a Developer PowerShell for VS: `cmake --preset windows
+-DCIV3_DIR=<install>` and `cmake --build --preset windows` (README, "Windows");
+`.\run.ps1 [--steam|--gog]` does that from any PowerShell, with
+`game_steam`/`game_gog` as junctions.
 The two releases are different builds with different addresses (`docs/re/gog.md`):
 a build is for the release of its `CIV3_DIR`, and platform code must work for
 both. Configure reruns the recompiler when `tools/recomp/*.py`, its metadata or

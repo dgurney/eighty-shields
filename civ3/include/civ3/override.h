@@ -26,6 +26,24 @@
 // the globals and the import table.
 #pragma once
 
+#ifdef _WIN32
+// The UCRT defines the original's CRT globals that civ3_names.h names as
+// macros for its own. Its headers are included first, so that none of them
+// defines them again after this.
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#undef __argc
+#undef __argv
+#undef __mb_cur_max
+#undef _acmdln
+#undef _commode
+#undef _environ
+#undef _fmode
+#undef _pctype
+#undef _pgmptr
+#endif
+
 #include "civ3_names.h"
 #include "rc/guest.h"
 #ifdef CIV3_COVERAGE

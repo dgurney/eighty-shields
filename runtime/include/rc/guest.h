@@ -37,6 +37,8 @@ namespace rc {
 // paths on x86-64.
 //   RC_HOST_FLIPS_NAN_SIGN: the host's default NaN is positive (see nan_flip).
 //   RC_HOST_ALIGNED_ATOMICS_ONLY: atomics on unaligned addresses fault.
+//   RC_HOST_LIBM_X86_NAN: the C library's functions return x86's default NaN
+//   for invalid operations, not the host's (the UCRT on ARM64; see flib).
 #if defined(__x86_64__)
 #ifndef RC_HOST_FLIPS_NAN_SIGN
 #define RC_HOST_FLIPS_NAN_SIGN 0
@@ -56,6 +58,14 @@ namespace rc {
 #endif
 inline constexpr bool host_flips_nan_sign = RC_HOST_FLIPS_NAN_SIGN;
 inline constexpr bool host_aligned_atomics_only = RC_HOST_ALIGNED_ATOMICS_ONLY;
+#ifndef RC_HOST_LIBM_X86_NAN
+#if defined(_WIN32) && defined(__aarch64__)
+#define RC_HOST_LIBM_X86_NAN 1
+#else
+#define RC_HOST_LIBM_X86_NAN 0
+#endif
+#endif
+inline constexpr bool host_libm_x86_nan = RC_HOST_LIBM_X86_NAN;
 static_assert(std::endian::native == std::endian::little, "guest memory is accessed in host byte order");
 
 struct Fpu {
@@ -580,6 +590,20 @@ inline void fxam(Cpu& c) {
 	c.fpu.sw = sw;
 }
 
+// The x87's default NaN ("real indefinite"), the result of invalid operations,
+// as the model holds it (see nan_flip).
+inline constexpr double kIndefinite =
+	std::bit_cast<double>(host_flips_nan_sign ? 0x7FF8000000000000ull : 0xFFF8000000000000ull);
+
+// The result of a C library function of `x`: where the library returns x86's
+// default NaN for an invalid operation, the NaN it makes is the model's
+// (a NaN operand's propagates as it is).
+inline double flib(double r, double x) {
+	if constexpr (host_libm_x86_nan)
+		if (std::isnan(r) && !std::isnan(x)) return kIndefinite;
+	return r;
+}
+
 // fsin/fcos/fptan/fsincos leave operands with |x| >= 2^63 unchanged and set
 // C2 ("reduce the argument first"); otherwise they clear C2. The CRT's sin()
 // and cos() test C2 right after the instruction.
@@ -593,29 +617,24 @@ inline bool ftrig_in_range(Cpu& c) {
 	return true;
 }
 inline void fsin(Cpu& c) {
-	if (ftrig_in_range(c)) FST(0) = std::sin(FST(0));
+	if (ftrig_in_range(c)) FST(0) = flib(std::sin(FST(0)), FST(0));
 }
 inline void fcos(Cpu& c) {
-	if (ftrig_in_range(c)) FST(0) = std::cos(FST(0));
+	if (ftrig_in_range(c)) FST(0) = flib(std::cos(FST(0)), FST(0));
 }
 // An invalid operand (NaN, infinity) pushes the NaN result instead of 1.
 inline void fptan(Cpu& c) {
 	if (!ftrig_in_range(c)) return;
-	const double t = std::tan(FST(0));
+	const double t = flib(std::tan(FST(0)), FST(0));
 	FST(0) = t;
 	fpush(c, std::isnan(t) ? t : 1.0);
 }
 inline void fsincos(Cpu& c) {
 	if (!ftrig_in_range(c)) return;
 	const double v = FST(0);
-	FST(0) = std::sin(v);
-	fpush(c, std::cos(v));
+	FST(0) = flib(std::sin(v), v);
+	fpush(c, flib(std::cos(v), v));
 }
-
-// The x87's default NaN ("real indefinite"), the result of invalid operations,
-// as the model holds it (see nan_flip).
-inline constexpr double kIndefinite =
-	std::bit_cast<double>(host_flips_nan_sign ? 0x7FF8000000000000ull : 0xFFF8000000000000ull);
 
 // pow() matches the x87 in the CRT's exp() (f2xm1; fld1; faddp) more often
 // than exp2() does. Some libms (musl) return a new NaN for pow(2, NaN).
@@ -646,7 +665,7 @@ inline void fscale(Cpu& c) {
 inline void fprem(Cpu& c, bool ieee) {
 	const double a = FST(0), b = FST(1);
 	int qi = 0;
-	const double r = std::isunordered(a, b) ? fnan(a, b) : ieee ? std::remquo(a, b, &qi) : std::fmod(a, b);
+	const double r = std::isunordered(a, b) ? fnan(a, b) : flib(ieee ? std::remquo(a, b, &qi) : std::fmod(a, b), 0.0);
 	unsigned q = 0;
 	if (!std::isnan(r))
 		q = ieee ? static_cast<unsigned>(qi < 0 ? -qi : qi)
@@ -686,9 +705,10 @@ inline void ftrans2(Cpu& c, double v) {
 	fpop(c);
 	FST(0) = std::isunordered(x, y) ? fnan(x, y) : v;
 }
-inline void fpatan(Cpu& c) { ftrans2(c, std::atan2(FST(1), FST(0))); }
-inline void fyl2x(Cpu& c) { ftrans2(c, FST(1) * std::log2(FST(0))); }
-inline void fyl2xp1(Cpu& c) { ftrans2(c, FST(1) * (std::log1p(FST(0)) / std::numbers::ln2)); }
+// The operands' NaNs are ftrans2's, so any NaN of these is a new one.
+inline void fpatan(Cpu& c) { ftrans2(c, flib(std::atan2(FST(1), FST(0)), 0.0)); }
+inline void fyl2x(Cpu& c) { ftrans2(c, flib(FST(1) * std::log2(FST(0)), 0.0)); }
+inline void fyl2xp1(Cpu& c) { ftrans2(c, flib(FST(1) * (std::log1p(FST(0)) / std::numbers::ln2), 0.0)); }
 
 inline void fninit(Cpu& c) {
 	fldcw(c, 0x037F);

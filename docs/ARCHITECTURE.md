@@ -134,6 +134,22 @@ headers, for example), as `hle/src/autotest.cpp` does for the `.data` section.
   Linux. Linux ARM64's unsigned `char` makes no difference: the x86-64 game
   built with `-funsigned-char` gives the same hashes. x86-64 Macs are
   untested.
+
+  Windows on ARM64 (Snapdragon X Elite, Visual Studio's clang with the MSVC
+  ABI, `CMakePresets.json`) builds, passes the unit tests, loads the benchmark
+  save and plays its AI turns, and presents with SDL_GPU's Vulkan; nothing
+  more has been checked there, and x86-64 Windows is unbuilt. The UCRT's
+  maths functions return x86's real indefinite for invalid operations
+  where ARM64's arithmetic gives its own default NaN, so on Windows ARM64
+  `rc::flib` makes a NaN they create the model's (`RC_HOST_LIBM_X86_NAN`),
+  and `-fno-math-errno` makes `std::sqrt` the CPU's instruction rather than
+  the UCRT's function. The host layer's Windows parts: `VirtualAlloc` for
+  guest memory, an unhandled-exception filter for fault reports
+  (`runtime/src/thread.cpp`), the UCRT's file calls
+  (`hle/src/k32_file.cpp`), named mutexes for named objects and
+  `_beginthreadex` for thread stacks (`hle/src/host_win32.cpp`, apart
+  because `<windows.h>` clashes with the HLE's names), and a manifest that
+  makes narrow strings UTF-8 (`src/win32/civ3remaster.manifest`).
 - **Calls.** Direct calls are C++ calls. Indirect calls go through
   `rc::call_indirect`, a hash table from guest address to host function.
   Host functions get guest addresses ("thunks") from `rc::make_thunk`, which
@@ -1244,6 +1260,8 @@ functions and sites of both releases.
   still work. On macOS its windows can't take Metal, so it presents with
   SDL_Renderer's software driver; `pshot` of the Metal path needs a real
   window.
+- On Windows there is no `CIV3R_CONTROL` (Python has no Unix sockets there,
+  so `tools/control.py` couldn't connect); `CIV3R_SCRIPT` works.
 - macOS limits Unix socket paths to 103 bytes (Linux to 107), so a
   `CIV3R_CONTROL` socket in a deep temporary directory is refused at startup;
   a relative path works (the socket is made in the working directory).

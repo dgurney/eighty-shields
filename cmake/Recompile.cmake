@@ -12,7 +12,11 @@ if(NOT uv_check EQUAL 0)
 	message(FATAL_ERROR "The recompiler's Python environment is missing or doesn't match tools/uv.lock. "
 		"Update it with:\n  uv sync --project tools --frozen")
 endif()
-set(RECOMP_PYTHON "${RECOMP_DIR}/.venv/bin/python")
+if(CMAKE_HOST_WIN32)
+	set(RECOMP_PYTHON "${RECOMP_DIR}/.venv/Scripts/python.exe")
+else()
+	set(RECOMP_PYTHON "${RECOMP_DIR}/.venv/bin/python")
+endif()
 file(GLOB RECOMP_TOOL_SOURCES CONFIGURE_DEPENDS "${RECOMP_DIR}/recomp/*.py")
 # The decoder's version decides the output too, and the libraries that are
 # dropped (tools/recomp/libraries.py) what is recompiled.

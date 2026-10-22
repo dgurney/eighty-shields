@@ -5,7 +5,13 @@
 
 #ifdef RC_STACK_AUDIT
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#else
 #include <sys/mman.h>
+#endif
 
 #include <algorithm>
 #include <cstdio>
@@ -279,8 +285,14 @@ void part_bytes(int p, uint32_t& first, uint32_t& n) {
 void heap_init() {
 	const char* poison = std::getenv("CIV3R_HEAP_AUDIT_POISON");
 	if (!std::getenv("CIV3R_HEAP_AUDIT") && !poison) return;
+#ifdef _WIN32
+	// Committed up front, but pages are only backed once touched.
+	void* p = VirtualAlloc(nullptr, 1ull << 32, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+#else
 	void* p = mmap(nullptr, 1ull << 32, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-	if (p == MAP_FAILED) fatal("heap audit: cannot reserve its shadow of the address space");
+	if (p == MAP_FAILED) p = nullptr;
+#endif
+	if (!p) fatal("heap audit: cannot reserve its shadow of the address space");
 	heap_shadow = static_cast<uint8_t*>(p);
 	if (poison) parse_heap_poison(poison);
 	if (const char* r = std::getenv("CIV3R_HEAP_AUDIT_POISON_SITES")) {
