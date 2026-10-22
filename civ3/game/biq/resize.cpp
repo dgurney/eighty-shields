@@ -30,7 +30,7 @@ namespace biq = civ3::biq;
 // the delete's result, or 0 without an array.
 uint32_t free_array(Cpu& c, uint32_t depth, uint32_t array) {
 	if (!array) return 0;
-	civ3::direct<civ3::crt::operator_delete>(c, depth, array);
+	civ3::direct_at<civ3::crt::operator_delete>(c, depth, array);
 	return c.eax;
 }
 
@@ -47,7 +47,7 @@ CIV3_THISCALL(scenario_resize_cultures, 1) {
 	s.cultures() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
 		const Holding ebp(c, &Cpu::ebp, n);
-		const uint32_t array = civ3::direct<civ3::crt::operator_new>(c, depth, n * civ3::elem_size<biq::Culture>).addr;
+		const uint32_t array = civ3::direct_at<civ3::crt::operator_new>(c, depth, n * civ3::elem_size<biq::Culture>).addr;
 		result = array;
 		if (array) {
 			const Holding ebp_1(c, &Cpu::ebp, 1);
@@ -66,7 +66,7 @@ CIV3_THISCALL(scenario_resize_cultures, 1) {
 				rc::fpush(c, static_cast<double>(r.ratio_numerator().get()));
 				rc::farith(c, 0, rc::ldf32(c.mem, civ3::globals::float_100), '*', false);
 				rc::farith(c, 0, rc::ldf32(c.mem, civ3::globals::float_half), '+', false);
-				r.ratio_percent() = static_cast<int32_t>(civ3::direct<civ3::crt::_ftol>(c, depth + 4));
+				r.ratio_percent() = static_cast<int32_t>(civ3::direct_at<civ3::crt::_ftol>(c, depth + 4));
 #endif
 				r.initial_resistance_chance() = 0;
 				r.continued_resistance_chance() = 0;
@@ -89,7 +89,7 @@ CIV3_THISCALL(scenario_resize_difficulties, 1) {
 	s.difficulties() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
 		const Holding edi(c, &Cpu::edi, n);
-		const uint32_t array = civ3::direct<civ3::crt::operator_new>(c, depth,
+		const uint32_t array = civ3::direct_at<civ3::crt::operator_new>(c, depth,
 		                                                             n * civ3::elem_size<biq::Difficulty>).addr;
 		result = array;
 		if (array) {
@@ -133,7 +133,7 @@ CIV3_THISCALL(scenario_resize_eras, 1) {
 	s.eras() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
 		const Holding edi(c, &Cpu::edi, n);
-		const uint32_t array = civ3::direct<civ3::crt::operator_new>(c, depth, n * civ3::elem_size<biq::Era>).addr;
+		const uint32_t array = civ3::direct_at<civ3::crt::operator_new>(c, depth, n * civ3::elem_size<biq::Era>).addr;
 		result = array;
 		registration.state(0);
 		if (array) {
@@ -166,7 +166,7 @@ CIV3_THISCALL(scenario_resize_espionage, 1) {
 	s.espionage() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
 		const Holding ebp(c, &Cpu::ebp, n);
-		const uint32_t array = civ3::direct<civ3::crt::operator_new>(c, depth + 4,
+		const uint32_t array = civ3::direct_at<civ3::crt::operator_new>(c, depth + 4,
 		                                                             n * civ3::elem_size<biq::Espionage>).addr;
 		result = array;
 		if (array) {
@@ -200,7 +200,7 @@ CIV3_THISCALL(scenario_resize_experience, 1) {
 	if (static_cast<int32_t>(n) > 0) {
 		const Holding ebp(c, &Cpu::ebp, n);
 		const uint32_t array =
-			civ3::direct<civ3::crt::operator_new>(c, depth + 4, n * civ3::elem_size<biq::Experience>).addr;
+			civ3::direct_at<civ3::crt::operator_new>(c, depth + 4, n * civ3::elem_size<biq::Experience>).addr;
 		result = array;
 		if (array) {
 			for (uint32_t i = 0; i < n; ++i) {
@@ -232,7 +232,7 @@ CIV3_THISCALL(scenario_resize_worker_jobs, 1) {
 	if (static_cast<int32_t>(n) > 0) {
 		const Holding edi(c, &Cpu::edi, n);
 		const uint32_t array =
-			civ3::direct<civ3::crt::operator_new>(c, depth + 4, n * civ3::elem_size<biq::WorkerJob>).addr;
+			civ3::direct_at<civ3::crt::operator_new>(c, depth + 4, n * civ3::elem_size<biq::WorkerJob>).addr;
 		result = array;
 		registration.state(0);
 		if (array) {
@@ -260,7 +260,7 @@ CIV3_THISCALL(scenario_resize_world_sizes, 1) {
 	s.world_sizes() = nullptr;
 	if (static_cast<int32_t>(n) > 0) {
 		const Holding ebp(c, &Cpu::ebp, n);
-		const uint32_t array = civ3::direct<civ3::crt::operator_new>(c, depth,
+		const uint32_t array = civ3::direct_at<civ3::crt::operator_new>(c, depth,
 		                                                             n * civ3::elem_size<biq::WorldSize>).addr;
 		result = array;
 		if (array) {

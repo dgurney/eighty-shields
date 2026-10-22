@@ -55,8 +55,8 @@ void wr32(Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 // The section's tag and count, `fread(&x, 4, 1, f)` each, the second below
 // the first's arguments. Returns the count.
 uint32_t read_header(Cpu& c, uint32_t depth, uint32_t f, uint32_t tag_at, uint32_t count_at) {
-	civ3::direct<civ3::crt::fread>(c, depth, tag_at, 4, 1, f);
-	civ3::direct<civ3::crt::fread>(c, depth + 0x10, count_at, 4, 1, f);
+	civ3::direct_at<civ3::crt::fread>(c, depth, tag_at, 4, 1, f);
+	civ3::direct_at<civ3::crt::fread>(c, depth + 0x10, count_at, 4, 1, f);
 	return rd32(c, count_at);
 }
 

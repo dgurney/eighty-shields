@@ -236,7 +236,7 @@ CIV3_THISCALL(unit_type_destruct, 0) {
 		// The calls' arguments stay on the stack; edi is 0 from the first
 		// free on.
 		const Holding edi(c, &Cpu::edi, k ? 0 : c.edi);
-		civ3::direct<civ3::crt::operator_delete>(c, depth + 4 * k, vectors[k].first().get());
+		civ3::direct_at<civ3::crt::operator_delete>(c, depth + 4 * k, vectors[k].first().get());
 		result = c.eax;
 		vectors[k].first().set(0);
 		vectors[k].last().set(0);
@@ -352,8 +352,8 @@ CIV3_THISCALL(unit_types_read, 1) {
 	// The tag and the count, which fread fills.
 	const uint32_t tag = c.esp - 0xc, count = c.esp - 0x10;
 	const Holding ebp(c, &Cpu::ebp, stream), esi(c, &Cpu::esi, s.addr);
-	civ3::direct<civ3::crt::fread>(c, depth, tag, 4, 1, stream);
-	civ3::direct<civ3::crt::fread>(c, depth + 0x10, count, 4, 1, stream);
+	civ3::direct_at<civ3::crt::fread>(c, depth, tag, 4, 1, stream);
+	civ3::direct_at<civ3::crt::fread>(c, depth + 0x10, count, 4, 1, stream);
 	civ3::method_at(c, depth, civ3_unit_types_resize, s.addr, {rc::rd32(c.mem, count)});
 	// The version, as a float in the stream's argument slot.
 	civ3::biq::Version version(c, s);

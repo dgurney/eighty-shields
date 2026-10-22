@@ -185,7 +185,7 @@ CIV3_THISCALL(player_base_construct, 0) {
 	p.unknown_ad().bytes()[0x20] = 0;
 	p.unknown_f0() = -1;
 	const auto lists = [&](const civ3::Array<TripleList, list_count>& l) {
-		civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, depth, l.addr, sizeof(civ3::TripleListLayout),
+		civ3::direct_at<civ3::crt::eh_vector_constructor_iterator>(c, depth, l.addr, sizeof(civ3::TripleListLayout),
 		                                                        list_count, civ3::entries::triple_list_construct,
 		                                                        civ3::entries::triple_list_destruct);
 	};
@@ -556,7 +556,7 @@ CIV3_THISCALL(player_read, 1) {
 		                                                    p.unknown_160c(), p.cities_on_landmass()};
 		// The arguments stay pushed until the last call.
 		for (uint32_t k = 0; k < 5; ++k)
-			arrays[k].set(civ3::direct<civ3::crt::operator_new>(c, depth + 4 * k, size).addr);
+			arrays[k].set(civ3::direct_at<civ3::crt::operator_new>(c, depth + 4 * k, size).addr);
 	}
 	for (int32_t i = 0; i < landmasses; ++i) {
 		const uint32_t i4 = 4 * static_cast<uint32_t>(i);

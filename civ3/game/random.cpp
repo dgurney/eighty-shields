@@ -67,19 +67,19 @@ double step(rc::Cpu& c, Random rng) {
 int32_t draw(rc::Cpu& c, Random rng, uint32_t limit) {
 	limit &= 0xFFFF;
 	if constexpr (release_is_gog) {
-		rc::fpush(c, direct<step>(c, {0, entries::random_int + 0x5}, rng));
+		rc::fpush(c, direct_at<step>(c, {0, entries::random_int + 0x5}, rng));
 		// The original masks its argument in place for `fild dword`.
 		rc::wr32(c.mem, c.esp + 4, limit);
 		rc::farith(c, 0, limit, '*', false);
-		return static_cast<int32_t>(direct<crt::_ftol>(c, {0, entries::random_int + 0x1d}));
+		return static_cast<int32_t>(direct_at<crt::_ftol>(c, {0, entries::random_int + 0x1d}));
 	}
 	const uint32_t frame = enter_frame(c, 0x50);
 	rc::wr32(c.mem, frame - 4, rng.addr);
 	rc::wr32(c.mem, frame - 8, limit);
 	rc::wrf64(c.mem, frame - 0x10, limit);
-	rc::fpush(c, direct<step>(c, {0, entries::random_int + 0x25}, rng));
+	rc::fpush(c, direct_at<step>(c, {0, entries::random_int + 0x25}, rng));
 	rc::farith(c, 0, limit, '*', false);
-	const auto r = static_cast<int32_t>(direct<crt::_ftol>(c, {0, entries::random_int + 0x2d}));
+	const auto r = static_cast<int32_t>(direct_at<crt::_ftol>(c, {0, entries::random_int + 0x2d}));
 	leave_frame(c);
 	return r;
 }

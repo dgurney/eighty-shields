@@ -41,7 +41,7 @@ Tile tile_at(rc::Cpu& c, int32_t x, int32_t y) {
 	const Map map = the_map(c);
 	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
-	return direct<tile>(c, {0, entries::tile_at + 0x26}, map, static_cast<int32_t>(index));
+	return direct_at<tile>(c, {0, entries::tile_at + 0x26}, map, static_cast<int32_t>(index));
 }
 
 int32_t wrap_x(rc::Cpu&, Map map, int32_t x) { return wrap(map.wrap_flags() & Map::wraps_x, map.width(), x); }

@@ -64,7 +64,7 @@ civ3::gaddr<void> civ3::crt::operator_new(rc::Cpu& c, uint32_t size) {
 // operator delete(block): free's. Later code reads the top bytes of the
 // call's return address.
 void civ3::crt::operator_delete(rc::Cpu& c, gaddr<void> block) {
-	direct<free>(c, {0, entries::operator_delete + 9}, block);
+	direct_at<free>(c, {0, entries::operator_delete + 9}, block);
 }
 
 // malloc(size): _nh_malloc(size, _newmode).
@@ -679,11 +679,11 @@ void move_block(rc::Cpu& c, uint32_t header, uint32_t block, uint32_t size, uint
 civ3::gaddr<void> civ3::crt::realloc(rc::Cpu& c, gaddr<void> block_, uint32_t size) {
 	const uint32_t block = block_.addr;
 	const Holding ebp = frame_pointer(c), ebx(c, &rc::Cpu::ebx, block);
-	if (!block) return direct<malloc>(c, 16, size);
+	if (!block) return direct_at<malloc>(c, 16, size);
 	uint32_t moved = 0;
 	if (!size) {
 		const Holding esi(c, &rc::Cpu::esi, size);
-		direct<free>(c, 16, block);
+		direct_at<free>(c, 16, block);
 		return 0;
 	}
 	const auto call = [&](uint32_t depth, rc::HostFn fn, std::initializer_list<uint32_t> args) {
@@ -870,7 +870,7 @@ civ3::gaddr<void> civ3::crt::realloc(rc::Cpu& c, gaddr<void> block_, uint32_t si
 	const Holding ebp = frame_pointer(c), ebx(c, &rc::Cpu::ebx, block), edi(c, &rc::Cpu::edi, 0);
 	uint32_t r = 0;
 	if (!block) {
-		r = direct<malloc>(c, depth, size).addr;
+		r = direct_at<malloc>(c, depth, size).addr;
 	} else if (size) {
 		for (;;) {
 			r = 0;
@@ -884,7 +884,7 @@ civ3::gaddr<void> civ3::crt::realloc(rc::Cpu& c, gaddr<void> block_, uint32_t si
 		}
 	} else {
 		const Holding esi(c, &rc::Cpu::esi, size);
-		direct<free>(c, depth, block);
+		direct_at<free>(c, depth, block);
 	}
 	return unlink_seh(c, r);
 }

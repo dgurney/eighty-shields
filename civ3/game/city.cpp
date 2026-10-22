@@ -353,11 +353,11 @@ bool read_citizens(Cpu& c, uint32_t depth, const City& city, uint32_t bytes, uin
 	c.esi = static_cast<uint32_t>(capacity);
 	if (list.slots().get()) {
 		civ3::method_at(c, depth, civ3_id_list_clear, list.addr, {deferred});
-		civ3::direct<civ3::crt::operator_delete>(c, depth, list.slots().get());
+		civ3::direct_at<civ3::crt::operator_delete>(c, depth, list.slots().get());
 		list.slots().set(0);
 	}
 	list.capacity() = capacity;
-	list.slots().set(civ3::direct<civ3::crt::operator_new>(c, depth, static_cast<uint32_t>(capacity) * 8).addr);
+	list.slots().set(civ3::direct_at<civ3::crt::operator_new>(c, depth, static_cast<uint32_t>(capacity) * 8).addr);
 	list.free_head() = -1;
 	list.free_count() = 0;
 	list.last() = -1;
@@ -369,7 +369,7 @@ bool read_citizens(Cpu& c, uint32_t depth, const City& city, uint32_t bytes, uin
 	for (int32_t k = 0; k < city.population().size(); ++k) {
 		// ebx holds the bytes read before the first, then the last
 		// citizen's list item; esi the last citizen's index.
-		const Citizen citizen(c, civ3::direct<civ3::crt::operator_new>(c, depth, citizen_size).addr);
+		const Citizen citizen(c, civ3::direct_at<civ3::crt::operator_new>(c, depth, citizen_size).addr);
 		registration.state(0);
 		c.esi = citizen.addr;
 		// Without memory, the original reads through the null object's

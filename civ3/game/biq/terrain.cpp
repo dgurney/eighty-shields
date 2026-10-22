@@ -53,7 +53,7 @@ uint32_t zero(Cpu& c, uint32_t at, uint32_t n) {
 // The bits a terrain owns are freed; borrowed ones are not.
 void free_bits(Cpu& c, uint32_t depth, const Terrain& t) {
 	if (t.resource_bits() && !t.resource_bits_borrowed())
-		civ3::direct<civ3::crt::operator_delete>(c, depth, t.resource_bits().get());
+		civ3::direct_at<civ3::crt::operator_delete>(c, depth, t.resource_bits().get());
 }
 
 // Of the 13 first terrains, those with a landmark (Terrain::Index).
@@ -128,7 +128,7 @@ CIV3_THISCALL(terrain_set_resource_count, 2) {
 		t.resource_bits_borrowed() = 1;
 		return static_cast<uint32_t>(count);
 	}
-	const uint32_t bits = civ3::direct<civ3::crt::operator_new>(c, depth, bit_bytes(count)).addr;
+	const uint32_t bits = civ3::direct_at<civ3::crt::operator_new>(c, depth, bit_bytes(count)).addr;
 	t.resource_bits_borrowed() = 0;
 	t.resource_bits().set(bits);
 	zero(c, bits, bit_bytes(count));
@@ -148,7 +148,7 @@ CIV3_THISCALL(terrain_share_resource_count, 1) {
 	t.resource_count() = count;
 	if (!count) return 0;
 	const Holding esi(c, &Cpu::esi, t.addr);
-	const uint32_t bits = civ3::direct<civ3::crt::operator_new>(c, depth, bit_bytes(count)).addr;
+	const uint32_t bits = civ3::direct_at<civ3::crt::operator_new>(c, depth, bit_bytes(count)).addr;
 	t.resource_bits_borrowed() = 0;
 	t.resource_bits().set(bits);
 	zero(c, bits, bit_bytes(count));
@@ -227,7 +227,7 @@ CIV3_THISCALL(terrain_read, 1) {
 		t.resource_bits().set(0);
 		t.resource_count() = count;
 		if (count) {
-			const uint32_t bits = civ3::direct<civ3::crt::operator_new>(c, depth, bit_bytes(count)).addr;
+			const uint32_t bits = civ3::direct_at<civ3::crt::operator_new>(c, depth, bit_bytes(count)).addr;
 			t.resource_bits_borrowed() = 0;
 			t.resource_bits().set(bits);
 			c.edi = zero(c, bits, bit_bytes(count));
@@ -303,10 +303,10 @@ CIV3_THISCALL(terrains_read, 1) {
 	// The tag and the count, which fread fills.
 	const uint32_t tag = c.esp - 0xc, count_at = c.esp - 0x10;
 	const Holding esi(c, &Cpu::esi, s.addr), edi(c, &Cpu::edi, stream);
-	civ3::direct<civ3::crt::fread>(c, depth, tag, 4, 1, stream);
+	civ3::direct_at<civ3::crt::fread>(c, depth, tag, 4, 1, stream);
 	const Holding ebx(c, &Cpu::ebx, 0), ebp(c, &Cpu::ebp, c.ebp);
 	s.old_format() = 0;
-	civ3::direct<civ3::crt::fread>(c, depth + 0x10, count_at, 4, 1, stream);
+	civ3::direct_at<civ3::crt::fread>(c, depth + 0x10, count_at, 4, 1, stream);
 	const int32_t count = static_cast<int32_t>(rc::rd32(c.mem, count_at));
 	const auto terrain = [&](uint32_t index) { return s.terrains()[index]; };
 	const auto read = [&](uint32_t index) { civ3::method_at(c, depth, civ3_terrain_read, terrain(index).addr, {stream}); };

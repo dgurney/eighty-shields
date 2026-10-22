@@ -18,7 +18,7 @@
 // and hand-written callers call it with civ3::direct, which leaves on the
 // stack what the original's call leaves there:
 //
-//   const Tile t = civ3::direct<civ3::map::tile>(c, depth, map, index);
+//   const Tile t = civ3::direct_at<civ3::map::tile>(c, depth, map, index);
 //
 // The function runs with c.esp at the original's return address, through its
 // adapter and civ3::direct alike, so what it keeps below the stack
@@ -196,8 +196,11 @@ struct At {
 // civ3::method_at leave them, so that what later code reads of them is
 // there, and Fn sees c.esp at the return address, as through its adapter.
 // The result is in eax (edx:eax) too, as the adapter leaves it.
-template <auto Fn, class... Args> decltype(auto) direct(rc::Cpu& c, At at, Args&&... args) {
+template <auto Fn, class... Args> decltype(auto) direct_at(rc::Cpu& c, At at, Args&&... args) {
 	return detail::Native<Fn>::direct(c, at.depth, at.ret, std::forward<Args>(args)...);
+}
+template <auto Fn, class... Args> decltype(auto) direct(rc::Cpu& c, Args&&... args) {
+	return detail::Native<Fn>::direct(c, 0, rc::return_to_host, std::forward<Args>(args)...);
 }
 
 } // namespace civ3

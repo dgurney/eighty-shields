@@ -60,16 +60,16 @@ CIV3_THISCALL(biq_game_setup_set_playable_civ_count, 1) {
 	const GameSetup g(c, c.ecx);
 	const uint32_t n = A(0);
 	const Holding esi(c, &Cpu::esi, g.addr);
-	if (const uint32_t civs = g.playable_civs().get()) civ3::direct<civ3::crt::operator_delete>(c, 4, civs);
-	if (const uint32_t alliances = g.civ_alliances().get()) civ3::direct<civ3::crt::operator_delete>(c, 4, alliances);
+	if (const uint32_t civs = g.playable_civs().get()) civ3::direct_at<civ3::crt::operator_delete>(c, 4, civs);
+	if (const uint32_t alliances = g.civ_alliances().get()) civ3::direct_at<civ3::crt::operator_delete>(c, 4, alliances);
 	g.playable_civs() = nullptr;
 	g.civ_alliances() = nullptr;
 	g.playable_civ_count() = static_cast<int32_t>(n);
 	if (!n) return 0;
-	g.playable_civs().set(civ3::direct<civ3::crt::operator_new>(c, 4, n << 2).addr);
+	g.playable_civs().set(civ3::direct_at<civ3::crt::operator_new>(c, 4, n << 2).addr);
 	// The second below the first's argument, which the original pops after.
 	g.civ_alliances().set(
-		civ3::direct<civ3::crt::operator_new>(c, 8, static_cast<uint32_t>(g.playable_civ_count()) << 2).addr);
+		civ3::direct_at<civ3::crt::operator_new>(c, 8, static_cast<uint32_t>(g.playable_civ_count()) << 2).addr);
 	int32_t i = 0;
 	while (i < g.playable_civ_count()) {
 		g.playable_civs()[static_cast<uint32_t>(i)] = -1;
@@ -217,7 +217,7 @@ CIV3_THISCALL(biq_rules_reset, 0) {
 		// ebx is -1 from the unit types on, which GOG's strncpy saves below.
 		const Holding ebx(c, &Cpu::ebx, 0xFFFFFFFFu), edi(c, &Cpu::edi, 0);
 		if (const uint32_t names = r.culture_level_names().get())
-			civ3::direct<civ3::crt::operator_delete>(c, depth, names);
+			civ3::direct_at<civ3::crt::operator_delete>(c, depth, names);
 		r.culture_level_names() = nullptr;
 		r.culture_level_count() = 0;
 		// ebp saved below the frame from here.
@@ -243,11 +243,11 @@ CIV3_THISCALL(biq_rules_reset, 0) {
 	}
 	const Holding ebx(c, &Cpu::ebx, 0), edi(c, &Cpu::edi, 1);
 	r.citizen_value_in_shields() = 1;
-	if (const uint32_t parts = r.spaceship_parts().get()) civ3::direct<civ3::crt::operator_delete>(c, depth, parts);
+	if (const uint32_t parts = r.spaceship_parts().get()) civ3::direct_at<civ3::crt::operator_delete>(c, depth, parts);
 	r.spaceship_parts() = nullptr;
 	r.spaceship_part_count() = clamp_at(c, depth, 0, 0, Rules::max_spaceship_part_count);
 	if (const uint32_t n = static_cast<uint32_t>(r.spaceship_part_count().get()))
-		r.spaceship_parts().set(civ3::direct<civ3::crt::operator_new>(c, depth, n << 2).addr);
+		r.spaceship_parts().set(civ3::direct_at<civ3::crt::operator_new>(c, depth, n << 2).addr);
 	const int32_t cost = clamp_at(c, depth, 1, 1, 1000);
 	r.upgrade_cost() = 1;
 	r.border_factor() = 1;
@@ -266,12 +266,12 @@ CIV3_THISCALL(biq_rules_destruct, 0) {
 	const Rules r(c, c.ecx);
 	const Holding esi(c, &Cpu::esi, r.addr), edi(c, &Cpu::edi, 0);
 	r.vtable() = civ3::globals::rules_vtable;
-	if (const uint32_t names = r.culture_level_names().get()) civ3::direct<civ3::crt::operator_delete>(c, 8, names);
+	if (const uint32_t names = r.culture_level_names().get()) civ3::direct_at<civ3::crt::operator_delete>(c, 8, names);
 	r.culture_level_names() = nullptr;
 	r.culture_level_count() = 0;
 	uint32_t result = r.spaceship_parts().get();
 	if (result) {
-		civ3::direct<civ3::crt::operator_delete>(c, 8, result);
+		civ3::direct_at<civ3::crt::operator_delete>(c, 8, result);
 		result = c.eax;
 	}
 	r.spaceship_parts() = nullptr;
@@ -286,13 +286,13 @@ CIV3_THISCALL(biq_rules_scalar_deleting_destructor, 1) {
 	const uint32_t flags = A(0);
 	const Holding esi(c, &Cpu::esi, r.addr), edi(c, &Cpu::edi, 0);
 	r.vtable() = civ3::globals::rules_vtable;
-	if (const uint32_t names = r.culture_level_names().get()) civ3::direct<civ3::crt::operator_delete>(c, 8, names);
+	if (const uint32_t names = r.culture_level_names().get()) civ3::direct_at<civ3::crt::operator_delete>(c, 8, names);
 	r.culture_level_names() = nullptr;
 	r.culture_level_count() = 0;
-	if (const uint32_t parts = r.spaceship_parts().get()) civ3::direct<civ3::crt::operator_delete>(c, 8, parts);
+	if (const uint32_t parts = r.spaceship_parts().get()) civ3::direct_at<civ3::crt::operator_delete>(c, 8, parts);
 	r.spaceship_parts() = nullptr;
 	r.spaceship_part_count() = 0;
-	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, 8, r.addr);
+	if (flags & 1) civ3::direct_at<civ3::crt::operator_delete>(c, 8, r.addr);
 	return r.addr;
 }
 
@@ -394,12 +394,12 @@ CIV3_THISCALL(biq_rules_read, 1) {
 			c.ebp = r.spaceship_part_count().addr;
 			in.field(r.spaceship_part_count().addr, 4);
 			const int32_t n = r.spaceship_part_count();
-			if (const uint32_t old = r.spaceship_parts().get()) civ3::direct<civ3::crt::operator_delete>(c, 0x10, old);
+			if (const uint32_t old = r.spaceship_parts().get()) civ3::direct_at<civ3::crt::operator_delete>(c, 0x10, old);
 			r.spaceship_parts() = nullptr;
 			constexpr int32_t most = Rules::max_spaceship_part_count;
 			r.spaceship_part_count() = n < 0 ? 0 : n > most ? most : n;
 			if (const uint32_t m = static_cast<uint32_t>(r.spaceship_part_count().get()))
-				r.spaceship_parts().set(civ3::direct<civ3::crt::operator_new>(c, 0x10, m << 2).addr);
+				r.spaceship_parts().set(civ3::direct_at<civ3::crt::operator_new>(c, 0x10, m << 2).addr);
 		}
 		if (const uint32_t n = static_cast<uint32_t>(r.spaceship_part_count().get()); n && r.spaceship_parts())
 			in.field(r.spaceship_parts().get(), n << 2);
@@ -422,10 +422,10 @@ CIV3_THISCALL(biq_rules_read, 1) {
 			in.field(r.culture_level_count().addr, 4);
 			const uint32_t n = static_cast<uint32_t>(r.culture_level_count().get());
 			if (const uint32_t old = r.culture_level_names().get())
-				civ3::direct<civ3::crt::operator_delete>(c, 0x10, old);
+				civ3::direct_at<civ3::crt::operator_delete>(c, 0x10, old);
 			r.culture_level_names() = nullptr;
 			r.culture_level_count() = static_cast<int32_t>(n);
-			if (n) r.culture_level_names().set(civ3::direct<civ3::crt::operator_new>(c, 0x10, n << 6).addr);
+			if (n) r.culture_level_names().set(civ3::direct_at<civ3::crt::operator_new>(c, 0x10, n << 6).addr);
 		}
 	}
 	in.set_depth(0xc);

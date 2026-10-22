@@ -250,6 +250,12 @@ inline uint32_t call_thiscall(rc::Cpu& c, uint32_t target, uint32_t self, std::i
 	return call_indirect(c, target, args, ret);
 }
 
+// The thiscall method `fn` of `self`.
+inline uint32_t call_method(rc::Cpu& c, rc::HostFn fn, uint32_t self, std::initializer_list<uint32_t> args = {}) {
+	c.ecx = self;
+	return call(c, fn, args);
+}
+
 // A virtual call: the thiscall method at byte offset `slot` of the vtable that
 // `self` starts with.
 inline uint32_t call_virtual(rc::Cpu& c, uint32_t self, uint32_t slot, std::initializer_list<uint32_t> args = {},

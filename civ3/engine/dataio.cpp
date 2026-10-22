@@ -4,11 +4,7 @@
 // and its error message. Every record of a saved game and a scenario goes
 // through them.
 //
-// The code is the same in both releases. The functions run inside the save
-// and the load, whose frames are below them, so they leave there what later
-// code reads of the original's frames (tools/recomp/data/kept.json), and the
-// error message's callees see the registers the original holds, which they
-// save.
+// The code is the same in both releases.
 
 #include "civ3/engine/dataio.h"
 #include "civ3/override.h"
@@ -35,7 +31,7 @@ CIV3_THISCALL(dataio_construct, 0) {
 	io.size() = 0;
 	io.reserved() = 0;
 	io.fourcc() =
-		civ3::import_at(c, 4, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_xxxx, DataIO::mmio_toupper});
+		civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_xxxx, DataIO::mmio_toupper});
 	return io.addr;
 }
 
@@ -86,8 +82,7 @@ CIV3_THISCALL(dataio_write, 1) {
 // what it copied. A record of another FOURCC fails with a system error
 // (dataio_fail(0, 3) takes 0 for "no code"). 0 without a block, with a size
 // below 1 or with another FOURCC. A negative size in the record faults, as
-// in the original. Later code reads the ebx that the original saves to
-// compare the FOURCCs (GOG's).
+// in the original.
 CIV3_THISCALL(dataio_read, 1) {
 	const DataIO io(c, c.ecx);
 	const uint32_t bytes = A(0);
@@ -95,11 +90,9 @@ CIV3_THISCALL(dataio_read, 1) {
 	if (size <= 0) return 0;
 	const uint32_t block = io.block_begin().get();
 	if (!block) return 0;
-	civ3::leave(c, -0xc, c.ebx);
 	if (io.fourcc() != rc::rd32(c.mem, bytes)) {
-		civ3::import_at(c, 8, civ3::imports::OutputDebugStringA, {civ3::globals::str_fourcc_mismatch});
-		c.ecx = io.addr;
-		civ3::call_at(c, 8, civ3_dataio_fail, {0, DataIO::out_of_sync});
+		civ3::call_import(c, civ3::imports::OutputDebugStringA, {civ3::globals::str_fourcc_mismatch});
+		civ3::call_method(c, civ3_dataio_fail, io.addr, {0, DataIO::out_of_sync});
 		return 0;
 	}
 	const auto recorded = static_cast<int32_t>(rc::rd32(c.mem, bytes + 4));
@@ -112,24 +105,21 @@ CIV3_THISCALL(dataio_read, 1) {
 // without has_code it is system. Any error but past_end and out_of_sync is
 // shown as a system error. Returns MessageBoxA's result.
 CIV3_THISCALL(dataio_fail, 2) {
-	constexpr uint32_t depth = 0x110;
+	constexpr uint32_t depth = 0x108;
 	const DataIO io(c, c.ecx);
 	const uint32_t has_code = A(0), code = A(1);
-	const uint32_t error = !has_code ? DataIO::system : code ? code : DataIO::past_end;
-	// The FOURCC as a string, and the message, in the frame, as sprintf
-	// writes them there.
-	const uint32_t name = c.esp - 0x108, text = c.esp - 0x100;
+	const uint32_t error = !has_code ? static_cast<uint32_t>(DataIO::system)
+	                       : code    ? code
+	                                 : static_cast<uint32_t>(DataIO::past_end);
+	// The FOURCC as a string, and the message, which sprintf writes, in the
+	// frame, and the calls below them.
+	const uint32_t name = c.esp - depth, text = c.esp - 0x100;
 	rc::wr32(c.mem, name, io.fourcc());
 	rc::wr8(c.mem, name + 4, 0);
 	const uint32_t format = error == DataIO::past_end      ? civ3::globals::str_past_end
 	                        : error == DataIO::out_of_sync ? civ3::globals::str_out_of_sync
 	                                                       : civ3::globals::str_system_error;
-	{
-		// sprintf's callees save esi and edi, which hold the error and the
-		// object.
-		const civ3::Holding esi(c, &rc::Cpu::esi, error), edi(c, &rc::Cpu::edi, io.addr);
-		civ3::call_at(c, depth, civ3_sprintf, {text, format, name});
-	}
+	civ3::call_at(c, depth, civ3_sprintf, {text, format, name});
 	io.last_error() = static_cast<int32_t>(error);
 	return civ3::import_at(c, depth, civ3::imports::MessageBoxA,
 	                       {no_window, text, civ3::globals::str_dataio_error, mb_ok});

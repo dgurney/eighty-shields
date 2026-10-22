@@ -35,14 +35,14 @@ inline uint32_t resize_array(rc::Cpu& c, uint32_t scenario, uint32_t array, uint
 	uint32_t result = rc::rd32(c.mem, array);
 	if (const uint32_t old = rc::rd32(c.mem, array)) {
 		const Holding esi(c, &rc::Cpu::esi, old - 4);
-		direct<crt::eh_vector_destructor_iterator>(c, depth, old, size, rc::rd32(c.mem, old - 4), destruct);
-		direct<crt::operator_delete>(c, depth, old - 4);
+		direct_at<crt::eh_vector_destructor_iterator>(c, depth, old, size, rc::rd32(c.mem, old - 4), destruct);
+		direct_at<crt::operator_delete>(c, depth, old - 4);
 		result = c.eax;
 	}
 	rc::wr32(c.mem, array, 0);
 	const Holding esi(c, &rc::Cpu::esi, static_cast<uint32_t>(count));
 	if (count > 0) {
-		const uint32_t block = direct<crt::operator_new>(c, depth, static_cast<uint32_t>(count) * size + 4).addr;
+		const uint32_t block = direct_at<crt::operator_new>(c, depth, static_cast<uint32_t>(count) * size + 4).addr;
 		// The original keeps the block in its argument's slot, for its unwind.
 		rc::wr32(c.mem, c.esp + 4, block);
 		registration.state(0);
@@ -50,7 +50,7 @@ inline uint32_t resize_array(rc::Cpu& c, uint32_t scenario, uint32_t array, uint
 		if (block) {
 			rc::wr32(c.mem, block, static_cast<uint32_t>(count));
 			const Holding edi_records(c, &rc::Cpu::edi, block + 4);
-			result = direct<crt::eh_vector_constructor_iterator>(c, depth, block + 4, size,
+			result = direct_at<crt::eh_vector_constructor_iterator>(c, depth, block + 4, size,
 			                                                     static_cast<uint32_t>(count), construct, destruct);
 			rc::wr32(c.mem, array, block + 4);
 		}
@@ -73,13 +73,13 @@ inline uint32_t resize_records(rc::Cpu& c, uint32_t scenario, uint32_t array, ui
 	const Holding ebp(c, &rc::Cpu::ebp, scenario), esi(c, &rc::Cpu::esi, 0);
 	uint32_t result = rc::rd32(c.mem, array);
 	if (result) {
-		direct<crt::operator_delete>(c, 0x1c, result);
+		direct_at<crt::operator_delete>(c, 0x1c, result);
 		result = c.eax;
 	}
 	rc::wr32(c.mem, array, 0);
 	const Holding edi(c, &rc::Cpu::edi, static_cast<uint32_t>(count));
 	if (count > 0) {
-		const uint32_t block = direct<crt::operator_new>(c, 0x20, static_cast<uint32_t>(count) * size).addr;
+		const uint32_t block = direct_at<crt::operator_new>(c, 0x20, static_cast<uint32_t>(count) * size).addr;
 		// The original keeps the block in its argument's slot, for its unwind.
 		rc::wr32(c.mem, c.esp + 4, block);
 		registration.state(0);

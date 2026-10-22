@@ -35,7 +35,7 @@ public:
 	// The record's length, `fread(&length, 4, 1, f)`, into `at`: where the
 	// reader keeps it, or a local of the original's in guest memory.
 	void read_length(uint32_t at) {
-		direct<crt::fread>(c_, depth_, at, 4, 1, f_);
+		direct_at<crt::fread>(c_, depth_, at, 4, 1, f_);
 		if (!left_at_) left_ = rc::rd32(c_.mem, at);
 	}
 	// The same into the record's field that keeps it.
@@ -51,7 +51,7 @@ public:
 	// `size` bytes at `at` whatever is left, where the original has tested
 	// it in its own way (a list's bytes, a field after a test of more).
 	void read(uint32_t at, uint32_t size) {
-		const uint32_t n = direct<crt::fread>(c_, depth_, at, 1, size, f_);
+		const uint32_t n = direct_at<crt::fread>(c_, depth_, at, 1, size, f_);
 		set_left(left() - n);
 	}
 
@@ -64,7 +64,7 @@ public:
 	}
 
 	// The seek past the rest of the record. Returns fseek's result.
-	uint32_t finish() { return direct<crt::fseek>(c_, depth_, f_, left(), seek_cur); }
+	uint32_t finish() { return direct_at<crt::fseek>(c_, depth_, f_, left(), seek_cur); }
 
 private:
 	static constexpr uint32_t seek_cur = 1;

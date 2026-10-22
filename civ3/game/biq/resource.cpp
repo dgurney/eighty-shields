@@ -51,13 +51,13 @@ CIV3_THISCALL(resources_resize, 1) {
 	const Holding ebp(c, &Cpu::ebp, s.addr), esi(c, &Cpu::esi, 0);
 	uint32_t result = s.resources().get();
 	if (result) {
-		civ3::direct<civ3::crt::operator_delete>(c, 0x1c, s.resources().get());
+		civ3::direct_at<civ3::crt::operator_delete>(c, 0x1c, s.resources().get());
 		result = c.eax;
 	}
 	s.resources().set(0);
 	if (count > 0) {
 		const Holding edi(c, &Cpu::edi, static_cast<uint32_t>(count));
-		const uint32_t records = civ3::direct<civ3::crt::operator_new>(c, 0x20,
+		const uint32_t records = civ3::direct_at<civ3::crt::operator_new>(c, 0x20,
 		                                                               static_cast<uint32_t>(count) * record_size).addr;
 		// The original keeps the block in its argument's slot.
 		rc::wr32(c.mem, c.esp + 4, records);

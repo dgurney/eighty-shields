@@ -353,18 +353,18 @@ namespace planted_random_int {{
 int32_t draw(rc::Cpu& c, civ3::Random rng, uint32_t limit) {{
 	limit &= {mask};
 	if constexpr (civ3::release_is_gog) {{
-		rc::fpush(c, civ3::direct<civ3::random::step>(c, {{0, civ3::entries::random_int + 0x5}}, rng));
+		rc::fpush(c, civ3::direct_at<civ3::random::step>(c, {{0, civ3::entries::random_int + 0x5}}, rng));
 		rc::wr32(c.mem, c.esp + 4, limit);
 		{multiply}
-		return static_cast<int32_t>(civ3::direct<civ3::crt::_ftol>(c, {{0, civ3::entries::random_int + 0x1d}}));
+		return static_cast<int32_t>(civ3::direct_at<civ3::crt::_ftol>(c, {{0, civ3::entries::random_int + 0x1d}}));
 	}}
 	const uint32_t frame = civ3::enter_frame(c, 0x50);
 	rc::wr32(c.mem, frame - 4, rng.addr);
 	rc::wr32(c.mem, frame - 8, limit);
 	rc::wrf64(c.mem, frame - 0x10, limit);
-	rc::fpush(c, civ3::direct<civ3::random::step>(c, {{0, civ3::entries::random_int + 0x25}}, rng));
+	rc::fpush(c, civ3::direct_at<civ3::random::step>(c, {{0, civ3::entries::random_int + 0x25}}, rng));
 	{multiply}
-	const auto r = static_cast<int32_t>(civ3::direct<civ3::crt::_ftol>(c, {{0, civ3::entries::random_int + 0x2d}}));
+	const auto r = static_cast<int32_t>(civ3::direct_at<civ3::crt::_ftol>(c, {{0, civ3::entries::random_int + 0x2d}}));
 	civ3::leave_frame(c);
 	return r;
 }}
@@ -410,7 +410,7 @@ civ3::Tile tile_at(rc::Cpu& c, int32_t x_, int32_t y_) {{
 	const civ3::Map map = civ3::the_map(c);
 	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
 	const uint32_t index = (half_width * y + ({x})) & {mask};
-	return civ3::direct<civ3::map::tile>(c, {{0, civ3::entries::tile_at + 0x26}}, map, static_cast<int32_t>(index));
+	return civ3::direct_at<civ3::map::tile>(c, {{0, civ3::entries::tile_at + 0x26}}, map, static_cast<int32_t>(index));
 }}
 }}
 CIV3_NATIVE(cdecl, planted_tile_at::tile_at, tile_at);
@@ -962,8 +962,8 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         ("if (block) rc::wr32(c.mem, civ3::globals::object_arena, 0);",
          "rc::wr32(c.mem, civ3::globals::object_arena, 0);", 2))),
     ("arena_new", "shows its message with the caption for the text", planted_memory(
-        ("abort_with(c, depth, civ3::globals::str_out_of_heap, civ3::globals::str_aborting);",
-         "abort_with(c, depth, civ3::globals::str_aborting, civ3::globals::str_out_of_heap);", 1))),
+        ("abort_with(c, civ3::globals::str_out_of_heap, civ3::globals::str_aborting);",
+         "abort_with(c, civ3::globals::str_aborting, civ3::globals::str_out_of_heap);", 1))),
     ("dataio_construct", "leaves the reserved field", planted_dataio(
         ("\tio.reserved() = 0;\n", "", 1))),
     ("dataio_set_block", "compares begin and last unsigned", planted_dataio(
@@ -985,8 +985,7 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         ("\tciv3::copy_forward(c, block, bytes + DataIO::header,",
          "\tstd::memmove(c.mem + block, c.mem + bytes + DataIO::header,", 1))),
     ("dataio_fail", "takes the code without has_code", planted_dataio(
-        ("const uint32_t error = !has_code ? DataIO::system : code ? code : DataIO::past_end;",
-         "const uint32_t error = (static_cast<void>(has_code), code ? code : DataIO::past_end);", 1))),
+        ("const uint32_t error = !has_code ?", "const uint32_t error = !has_code && false ?", 1))),
     ("_dosmaperr", "takes the last error of the EACCES range for EINVAL", planted_crt(
         "osfhandle.cpp", ("oserrno <= max_eacces_range", "oserrno < max_eacces_range", 1))),
     ("_read_lk", "keeps the CR of a CR LF in text mode", planted_crt(
@@ -1037,28 +1036,27 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("flc_decode_frame", "counts every direction below, not the mask's", planted_flc(
         ("if (mask & 1u << (i & 31)) ++below;", "++below;", 1))),
     ("flc_decode_frame", "decodes a direction's first frame into its own sprite, not the target's", planted_flc(
-        ("{player.chunk().get(), player.addr, target}, self + 0x11a);",
-         "{player.chunk().get(), player.addr, 0}, self + 0x11a);", 1),
-        ("method_at(c, 16, civ3_flc_chunk, flc.addr, {player.chunk().get(), player.addr, target});",
-         "method_at(c, 16, civ3_flc_chunk, flc.addr, {player.chunk().get(), player.addr, 0});", 1))),
+        ("[static_cast<uint32_t>(direction)].get());\n\t\tcall_method(c, civ3_flc_chunk, flc.addr, "
+         "{player.chunk().get(), player.addr, target});",
+         "[static_cast<uint32_t>(direction)].get());\n\t\tcall_method(c, civ3_flc_chunk, flc.addr, "
+         "{player.chunk().get(), player.addr, 0});", 2))),
     # The text reader's, the search path's and the mapped file's (the text
     # test, with its edge cases only), each in Steam's code and in GOG's.
     ("text_reader_open", "does not go round from the start", planted_files(
-        ("\t\t\tciv3::direct<crt::rewind>(c, here(0x1e9), stream());\n", "", 1),
-        ("\t\t\tciv3::direct<civ3::crt::rewind>(c, depth, stream());\n", "", 1))),
+        ("\t\t\tciv3::direct_at<crt::rewind>(c, depth, stream());\n", "", 1),
+        ("\t\t\tciv3::direct_at<civ3::crt::rewind>(c, depth, stream());\n", "", 1))),
     ("text_reader_open", "compares keys with their case", planted_files(
         ("#include \"civ3/override.h\"\n", "#include \"civ3/override.h\"\nCIV3_HAND_WRITTEN(strcmp);\n", 1),
         ("strcasecmp(civ3::ptr(c, key_buffer), civ3::ptr(c, self.line().get()))",
-         "call(civ3_strcmp, {key_buffer, self.line().get()}, 0x289)", 1),
+         "civ3::call_at(c, depth, civ3_strcmp, {key_buffer, self.line().get()})", 1),
         ("strcasecmp(civ3::ptr(c, key_buffer), civ3::ptr(c, reader.line().get()))",
          "civ3::call_at(c, depth, civ3_strcmp, {key_buffer, reader.line().get()})", 1))),
     ("text_reader_read_line", "keeps the white space around a line", planted_files(
-        ("\tciv3::call_at(c, depth, civ3_string_trim, {reader.line().get()});\n", "", 1),
-        ("\tciv3::call_at(c, 8, civ3_string_trim, {reader.line().get()});\n", "", 1))),
+        ("\tciv3::call(c, civ3_string_trim, {reader.line().get()});\n", "", 1))),
     ("string_trim_end", "stops at the string's start", planted_files(
-        ("while (space(c, p)) wr8", "while (p >= s && space(c, p)) wr8", 2))),
+        ("while (space(c, p)) wr8", "while (p >= s && space(c, p)) wr8", 1))),
     ("search_path_find", "never looks in the last folder", planted_files(
-        ("search_try(c, civ3::globals::search_path_last, name, data, 0x1bb)", "false", 1),
+        ("search_try(c, civ3::globals::search_path_last, name, data)", "false", 1),
         ("found_in(civ3::globals::search_path_last)", "false", 1))),
     ("mapped_file_open", "opens for random access when asked for sequential", planted_files(
         ("(A(1) ? sequential_scan : random_access)", "random_access", 1))),
@@ -1076,16 +1074,15 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     # cases), each in Steam's code and in GOG's.
     ("surface_release", "leaves the links' names it frees in the surface", planted_surface(
         ("civ3_heap_free, {block});\n\t\t\ts.link_names()[i] = 0;\n", "civ3_heap_free, {block});\n", 1),
-        ("civ3::direct<civ3::crt::free>(c, depth, block);\n\t\t\ts.link_names()[i] = 0;\n",
-         "civ3::direct<civ3::crt::free>(c, depth, block);\n", 1))),
+        ("civ3::direct<civ3::crt::free>(c, block);\n\t\t\ts.link_names()[i] = 0;\n",
+         "civ3::direct<civ3::crt::free>(c, block);\n", 1))),
     ("surface_init", "keeps the surface's jgl flags when given others", planted_surface(
         ("if (flags) s.jgl_flags() = flags;\n\telse if (!s.jgl_flags())", "if (!flags && !s.jgl_flags())", 1))),
     ("pcx_read", "adds the extension to a name with a dot", planted_surface(
         ("if (rd8(c, p) == '.') return true;", "if (rd8(c, p) == '.') return false;", 1))),
     ("pcx_read", "gives the jgl surface the list's palette without a palette mode", planted_surface(
         ("} else if (flags & Surface::from_list) {", "} else {", 2),
-        ("!decoded && flags & (Surface::own_palette_mode | Surface::from_list)", "!decoded", 1),
-        ("!c.esi && flags & (Surface::own_palette_mode | Surface::from_list)", "!c.esi", 1))),
+        ("!decoded && flags & (Surface::own_palette_mode | Surface::from_list)", "!decoded", 2))),
     ("memmove", "copies forwards over a destination above its source", planted_crt(
         "string.cpp", ("CIV3_CDECL(memmove) { return move(c); }", """CIV3_CDECL(memmove) {
 	for (uint32_t k = 0; k < A(2); ++k) wr8(c, A(0) + k, rd8(c, A(1) + k));

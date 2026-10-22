@@ -41,7 +41,7 @@ constexpr uint32_t barbarians = 0;
 // The tile at (x, y), as tile_at computes its index: the original inlines it.
 Tile tile(Cpu& c, const civ3::Map& map, uint32_t x, uint32_t y) {
 	const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * y + ((x & 0xFFFF) >> 1)) & 0xFFFF;
-	return civ3::direct<civ3::map::tile>(c, depth, map, static_cast<int32_t>(index));
+	return civ3::direct_at<civ3::map::tile>(c, depth, map, static_cast<int32_t>(index));
 }
 
 // The landmass, from the call at `offset` in the original, whose return
@@ -89,9 +89,9 @@ CIV3_THISCALL(player_find_enemy_near, 9) {
 	for (; i < neighbours; ++i) {
 		civ3::call_at(c, depth, civ3_neighbor_offset, {static_cast<uint32_t>(i), dx, dy});
 		const uint32_t nx = c.*x_reg = static_cast<uint32_t>(
-			civ3::direct<civ3::map::wrap_x>(c, depth, map, static_cast<int32_t>(x + rc::rd32(c.mem, dx))));
+			civ3::direct_at<civ3::map::wrap_x>(c, depth, map, static_cast<int32_t>(x + rc::rd32(c.mem, dx))));
 		const uint32_t ny = c.esi = static_cast<uint32_t>(
-			civ3::direct<civ3::map::wrap_y>(c, depth, map, static_cast<int32_t>(y + rc::rd32(c.mem, dy))));
+			civ3::direct_at<civ3::map::wrap_y>(c, depth, map, static_cast<int32_t>(y + rc::rd32(c.mem, dy))));
 		if (static_cast<int32_t>(nx) < 0 || static_cast<int32_t>(nx) >= map.width() || static_cast<int32_t>(ny) < 0 ||
 		    static_cast<int32_t>(ny) >= map.height())
 			continue;
@@ -110,11 +110,11 @@ CIV3_THISCALL(player_find_enemy_near, 9) {
 			const uint32_t v0 = t.visible()[0];
 			if constexpr (civ3::release_is_gog) c.ebx = v0;
 			const auto x_at = static_cast<int32_t>(nx), y_at = static_cast<int32_t>(ny);
-			const uint32_t v1 = civ3::direct<civ3::map::tile_at>(c, depth, x_at, y_at).visible()[1];
-			const uint32_t v2 = civ3::direct<civ3::map::tile_at>(c, depth + 8, x_at, y_at).visible()[2];
+			const uint32_t v1 = civ3::direct_at<civ3::map::tile_at>(c, depth, x_at, y_at).visible()[1];
+			const uint32_t v2 = civ3::direct_at<civ3::map::tile_at>(c, depth + 8, x_at, y_at).visible()[2];
 			if constexpr (!civ3::release_is_gog) c.edi = v2;
 			const uint32_t mask =
-				v0 | v1 | v2 | civ3::direct<civ3::map::tile_at>(c, depth + 0x10, x_at, y_at).visible_too();
+				v0 | v1 | v2 | civ3::direct_at<civ3::map::tile_at>(c, depth + 0x10, x_at, y_at).visible_too();
 			in_sight = mask & bit;
 			if (!in_sight && !civ3::release_is_gog) c.edi = mask;
 		}
