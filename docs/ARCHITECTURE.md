@@ -1311,7 +1311,9 @@ functions and sites of both releases.
   everything else, so a scripted session is exactly reproducible. The script
   command `hash` logs a hash of the game state (exe data + guest heaps, but for
   what the dropped libraries wrote, "Dropped libraries"), and
-  `CIV3R_STATE_DUMP=<dir>` also writes the hashed memory for diffing.
+  `CIV3R_STATE_DUMP=<dir>` also writes the hashed memory for diffing, a file
+  per hash (`<n>_memory.bin`, a record of address, size and bytes per run of
+  contiguous memory).
   `tools/tests/golden.sh` replays sessions this way (golden-master testing,
   see `docs/ROADMAP.md`): an AI turn of the benchmark and of a war of large
   stacks, a new game from Quick Start with the city screen, the path search

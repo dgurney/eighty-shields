@@ -242,12 +242,37 @@ std::pair<uint32_t, uint32_t> exe_data_section() {
 // fingerprint of the complete game state. What the dropped libraries'
 // original code writes, which the game never reads, is hashed as zeros, as
 // a build without that code leaves it (rc::ModuleDesc::unhashed).
-// With CIV3R_STATE_DUMP=<dir>, the hashed memory is also written there (one
-// file per region, named by the hash's number and the address) so two runs
-// can be diffed.
+// With CIV3R_STATE_DUMP=<dir>, the hashed memory is also written there, so
+// two runs can be diffed: <n>_memory.bin for the hash's number, a record per
+// run of contiguous memory of its address and size (little-endian dwords)
+// and its bytes.
 uint64_t state_hash(const char* dump_dir, int dump_id) {
 	uint64_t h = rc::kFnvBasis;
 	std::vector<uint8_t> copy;
+	FILE* dump = nullptr;
+	std::string dump_path;
+	long run_at = -1; // where the record of the run that ends at run_end has its size
+	uint32_t run_size = 0, run_end = 0;
+	const auto failed = [&] {
+		RC_ERROR("CIV3R_STATE_DUMP: cannot write %s", dump_path.c_str());
+		rc::process_exit(1);
+	};
+	const auto put32 = [&](uint32_t v) {
+		const uint8_t b[4] = {static_cast<uint8_t>(v), static_cast<uint8_t>(v >> 8), static_cast<uint8_t>(v >> 16),
+		                      static_cast<uint8_t>(v >> 24)};
+		if (std::fwrite(b, 1, 4, dump) != 4) failed();
+	};
+	const auto end_run = [&] {
+		if (run_at < 0) return;
+		if (std::fseek(dump, run_at, SEEK_SET) != 0) failed();
+		put32(run_size);
+		if (std::fseek(dump, 0, SEEK_END) != 0) failed();
+		run_at = -1;
+	};
+	if (dump_dir) {
+		dump_path = std::string(dump_dir) + "/" + std::to_string(dump_id) + "_memory.bin";
+		if (!(dump = std::fopen(dump_path.c_str(), "wb"))) failed();
+	}
 	auto mix = [&](uint32_t a, uint32_t n) {
 		const uint8_t* p = rc::mem() + a;
 		for (const rc::LoadedModule* m : rc::loaded_modules()) {
@@ -264,15 +289,17 @@ uint64_t state_hash(const char* dump_dir, int dump_id) {
 			}
 		}
 		h = rc::fnv1a64(p, n, h);
-		if (dump_dir) {
-			char name[64];
-			std::snprintf(name, sizeof name, "/%d_%08x.bin", dump_id, a);
-			const std::string path = std::string(dump_dir) + name;
-			FILE* f = std::fopen(path.c_str(), "wb");
-			if (!f || std::fwrite(p, 1, n, f) != n || std::fclose(f) != 0) {
-				RC_ERROR("CIV3R_STATE_DUMP: cannot write %s", path.c_str());
-				rc::process_exit(1);
+		if (dump) {
+			if (run_at < 0 || a != run_end) {
+				end_run();
+				put32(a);
+				run_at = std::ftell(dump);
+				put32(0);
+				run_size = 0;
 			}
+			if (std::fwrite(p, 1, n, dump) != n) failed();
+			run_size += n;
+			run_end = a + n;
 		}
 	};
 	const auto [data, data_size] = exe_data_section();
@@ -281,6 +308,10 @@ uint64_t state_hash(const char* dump_dir, int dump_id) {
 		if (std::string_view(r.tag) != "heap" && std::string_view(r.tag) != "VirtualAlloc") continue;
 		for (uint32_t off = 0; off < r.size; off += 0x1000)
 			if (rc::vm_is_committed(r.base + off, 0x1000)) mix(r.base + off, 0x1000);
+	}
+	if (dump) {
+		end_run();
+		if (std::fclose(dump) != 0) failed();
 	}
 	return h;
 }
