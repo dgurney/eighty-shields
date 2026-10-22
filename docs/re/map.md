@@ -224,8 +224,8 @@ go through it. Bool results are in al, ids and words in ax.
 | 0x090 | `get_unknown_24` | 0x005fa2b0 / 0x005eaa60 | () -> unknown_24 |
 | 0x094 | `get_rivers` | 0x005fa2c0 / 0x005eaa70 | () -> rivers, in al |
 | 0x098 | `get_territory` | 0x005fa2d0 / 0x005eaa80 | () -> territory, in al |
-| 0x09c | `get_resource` | 0x00406310 / 0x00405d00 | () -> resource |
-| 0x0a0 | `get_unit` | 0x005064c0 / 0x005eaa90 | () -> unit |
+| 0x09c | `get_resource` | 0x00406310 / 0x00405d00 | () -> resource; the same code as a slot of another class's vtable (Steam's 0x00682538 and 0x00682574), which the linker folded with it |
+| 0x0a0 | `get_unit` | 0x005064c0 / 0x005eaa90 | () -> unit; in both releases the code of DataIO's `size()` (`dataio_size`, the dword at 0x0c), which the linker folded with it |
 | 0x0a4 | `get_art` | 0x005fa2e0 / 0x005eaaa0 | () -> art |
 | 0x0a8 | `get_overlays` | 0x005eb820 / 0x005dc300 (the base's: 0x005fa2f0 / 0x005eaab0) | (player) -> the overlays as the player knows them (a byte if out of sight) |
 | 0x0ac | `get_features` | 0x005fa300 / 0x005eaac0 | () -> flags[features] |
@@ -253,11 +253,11 @@ go through it. Bool results are in al, ids and words in ax.
 | 0x104 | `set_unit` | 0x005fa560 / 0x005ead10 | (id) |
 | 0x108 | `set_territory` | 0x005fa570 / 0x005ead20 | (player) |
 | 0x10c | `set_unknown_22` | 0x005fa580 / 0x005ead30 | (v) |
-| 0x110 | `has_improvement` | 0x005f9320 / 0x005e9ad0 | (which, 0 to 0x11) -> bool, through the has_ methods for player 0 |
+| 0x110 | `has_improvement` | 0x005f9320 / 0x005e9ad0 | (which, 0 to 0x11) -> bool, through the has_ methods for player 0 (below) |
 | 0x114 | `city_owner` | 0x005e9370 / 0x005d9e90 (the base's: 0x005f9300 / 0x005e9ab0) | () -> the owner of the city on it, or -1; the base's -1 |
 | 0x118 | `building_owner` | 0x005e93d0 / 0x005d9ef0 (the base's: 0x005f9310 / 0x005e9ac0) | () -> the owner of the building on it, or -1; the base's -1 |
-| 0x11c | `terrain_rule_70` | 0x005f9250 / 0x005e9a00 | () -> from the TERR record's 0x70 [what: not known] |
-| 0x120 | `terrain_rule_74` | 0x005f92b0 / 0x005e9a60 | () -> from the TERR record's 0x74 [what: not known] |
+| 0x11c | `terrain_rule_70` | 0x005f9250 / 0x005e9a00 | () -> the terrain its terrain's worker job (TERR 0x70) makes of it **[likely]**, -1 for none (below) |
+| 0x120 | `terrain_rule_74` | 0x005f92b0 / 0x005e9a60 | () -> the terrain that pollution makes of it (TERR 0x74) **[likely]** (below) |
 | 0x124 | `add_improvement` | 0x005f94e0 / 0x005e9c90 | (which, 1 to 0x11) |
 | 0x128 | `set_terrain_at` | 0x005e9270 / 0x005d9d90 (the base's: 0x005f9190 / 0x005e9940) | (type, x, y): set_*_base and set_terrain, and the map told |
 | 0x12c | `reset` | 0x005eb7a0 / 0x005dc280 (the base's: 0x005f90f0 / 0x005e98a0) | (type): the tile's fields, then the base's (tile_base_reset) |
@@ -273,6 +273,162 @@ update the minimap at (x, y) and the city whose area the tile is in, and
 redraw the tiles around (x, y) for a mask with bit 6. The players' enemy
 scan (`docs/re/players.md`), which the path search (#63) calls, calls
 `get_landmass` (0xb8) and `has_camp` (0x1c).
+
+### The methods
+
+Every slot of both vtables is hand-written at `native` in
+`civ3/game/tile_methods.cpp` (the resets in `civ3/game/tile.cpp`), with the
+C++ signatures of `civ3/include/civ3/game/tile.h`: functions of a
+`civ3::tile` namespace, the base's own in `civ3::tile::base`. Three are not:
+the tile's own `set_flags`, `clear_flags` and `set_resource` recompute the
+city whose area the tile is in, and go with the city's turn (#127); their
+base's are. `get_unit` is `dataio_size`'s code. The code is the same in both
+releases but for scheduling, and for GOG's tail jumps where Steam calls and
+returns: the tile's `get_overlays`, which jumps to the base's with its
+argument slot set to 0 for player 0, and the three TERR values below, which
+jump to the record's getter. The hand-written code does the jump of
+`get_overlays` as the original does (`release_is_gog`), and reads the
+landmark's values itself in both releases.
+
+The methods call one another through the vtable, as the original does, so
+that the base's constructor and reset get the base's methods, and the
+hand-written ones keep the original's calls in order (the tester's call log
+compares them). Where a method calls another directly (the tile's
+`has_road` its base's, `set_terrain_at` the base's, the reset the base's),
+so does the hand-written one (`civ3::direct`). Their results are as the
+original's callers read them: a bool that the original sets only in al
+(the has_ methods of overlays and features, `shr eax, n; and al, 1`, and
+`setne` after a word compare) is `returns = "al"`, and the five getters of
+words (`mov ax, [ecx+n]`, which keeps the upper half of eax) `returns =
+"ax"`; the bools that set all of eax (`mov eax, 1`, `neg al; sbb eax, eax;
+neg eax`, `and eax, 1`) are bools in eax. The methods without a result
+leave what their last instruction leaves, which no caller reads (`returns =
+"none"`). Of ecx and edx, callers read only the upper half of ecx after
+the base's `get_overlays` (Steam), which keeps `this`, and after
+`has_colony` (below), which leaves what its last call leaves: the
+hand-written ones leave the same.
+
+**The overlays.** The base's `set_flags(kind, mask, x, y)` or-s `mask`
+into `flags[kind]`, indexed unchecked, and then for the overlays (kind 0):
+a railroad adds a road; a mine clears irrigation and irrigation a mine; a
+fortress or a barricade clears the airfield, radar tower and outpost (`and
+0x1fffffff`); an airfield clears the fortress, barricade, radar tower and
+outpost (`and 0x2fffffef`), and so do a radar tower and an outpost with the
+other two (`0x4fffffef`, `0x8fffffef`); a camp or a goody hut sets
+`unknown_24` to 0. Its `clear_flags` clears `mask`, and for the overlays a
+road's bit clears the railroad too. Neither does anything with (x, y).
+
+**The terrain.** `set_land_base` and `set_water_base` clear the base bits
+(0xf00, through `clear_flags`) and set them (`set_flags`): a land type below
+a flood plain is its own base, any other grassland; a water type (coast to
+ocean) is its own, below coast gives coast and above ocean ocean. Compares
+are signed. `set_terrain(type)` clears the type's bits (0xf000) and sets
+them, with the base terrain for `any` (14). The base's `set_terrain_at(type,
+x, y)`: desert where `has_river()` is a flood plain on a desert; otherwise
+the type, on its own base below a flood plain, on desert for a flood plain,
+on grassland for hills to volcano but a forest, which keeps a land base
+other than desert (`base_terrain()` asked twice, below coast and not 0), and
+on its own base for water; then the map (`tile_map`, slot 0x3c) is told of
+(x, y) unless both are -1. The tile's calls the base's, then the city
+whose area the tile is in (`city_area`, the city list's lookup inlined)
+recomputes its tile yields (0x004b7e30 / 0x004b0e80) and gets its slot 0x38
+with 0; then, for (x, y) on the map, the 25 tiles of `neighbor_offset` 0 to
+24 around it are redrawn (0x005e5980 / 0x005d6500, on the map, with the
+tile's coordinates), each coordinate wrapped once where the map wraps that
+way and skipped off the map. The original keeps the offsets in its own x
+and y argument slots (dy in x's, dx in y's), reads the map's width, height
+and wrap flags again for each, and calls the recomputation and the redraw
+below its saved registers, where the hand-written one calls them too: the
+redraw's callees read the dead stack there (`docs/re/stack-sites.md`, a
+don't-care read).
+
+`add_rivers(mask)` or-s the byte into `rivers` and makes a desert a flood
+plain; `clear_rivers(mask)` clears it, and `remove_river()` once none is
+left, which clears `rivers` first, then the rivers' features (0x0f000000)
+and makes a flood plain desert. `upgrade(old_format)` is described with the
+records above; the old format's types are mapped in the order 11 (to
+ocean, base and type), 10 (to sea) and 9 (to coast, on a grassland base),
+each test asking the type again after the one before.
+
+**The improvements.** `has_improvement`, `add_improvement` and
+`remove_improvement` take the index of `tile::Improvement`: 0 river, 1
+goody hut, 2 camp, 3 fortress, 4 irrigation, 5 mine, 6 railroad, 7 road, 8
+pollution, 9 feature 19, 10 colony, 11 airfield, 12 radar tower, 13
+outpost, 14 barricade, 15 `unknown_22`, 16 `unknown_24`, 17 craters (the
+switch tables at 0x005f9490, 0x005f9614 and 0x005f9830 in Steam). The test
+asks the has_ method for player 0 and returns the byte it leaves in al (0 or
+1 in the game), a river by `has_river()` or the rivers' features, a colony
+as `has_colony` does (inlined), `unknown_24` as not 0; none for an index
+above 17 (unsigned). The addition sets the overlay's or feature's bit, with
+a camp's barbarian tribe 0x4b and `unknown_24` 1, and adds nothing for a
+river, a colony, the airfield, radar tower and outpost, and `unknown_22`;
+the removal clears them, removes the river, sets the tribe and the building
+to -1 (with the airfield's, radar tower's and outpost's bits), `unknown_22`
+to -1 and `unknown_24` to 0.
+
+**The owners.** The tile's `city_owner` asks `get_city` twice, looks the
+second up in the city list (`IdList::object`, inlined) and returns the
+city's owner byte, else -1. Its `building_owner` asks `has_building`, then
+`has_airfield(0)`, `has_radar(0)`, `has_outpost(0)` and `has_colony()` in
+turn, looks `get_building` up in the list of the first that says yes (the
+airbases', radar towers', outposts' or colonies' lists at 0x00a75638,
+0x00a75620, 0x00a75608 and 0x00a75650 / 0x00a52e38, 0x00a52e20, 0x00a52e08
+and 0x00a52e50: the game's AIBS, RADT, OUTP and CLNY objects) and returns
+the object's owner byte at 0x2c, else -1. The base's ask `get_city` or
+`get_building` and return -1. The tile's `has_road(player)` and
+`has_railroad(player)` take the owner of a city (`has_city`) or else a
+colony (`has_colony`) on the tile; for one that is not -1, false where the
+owner (`players[owner]`) lacks the `required_tech` of TFRM 3 or 4
+(`players::has_tech`, direct), and otherwise the base's method, called
+directly.
+
+**The terrain's rules.** `terrain_rule_70` and `terrain_rule_74` ask the
+map that the tiles ask for rules (`tile_map`, its slot 0x8c) for the TERR
+record of `terrain_type()` (`'TERR', type, &record`, into the slot of the
+frame that its `push ecx` reserves, so `this` until the lookup writes it;
+the lookup's slot is read before the type is asked). The first takes the
+record's 0x70, -1 for none, and returns the dword at 0x54 + 0x14 * job of
+the map: the 13 objects of 0x14 bytes at the map's 0x44, one per worker
+job (TFRM), so the terrain that the job makes **[likely]**. The second
+returns the record's 0x74. Both give the base terrain for `any`.
+
+**The rest** read and write their field, or test bits of what other
+methods give: the getters and setters by the vtable's table above, the
+has_ methods of the overlays a bit of `get_overlays(player)`, those of the
+features one of `get_features()`, the terrain tests `terrain_type()`
+(`is_hills_or_mountains` and `is_water` ask it twice where the first
+compare fails), `stage` and `in_stage` the signed byte `version`, and the
+destructors their `flags` bit 0 for the delete (the tile's after its
+destructor, 0x005e9d40 / 0x005da7d0; the base's after putting its vtable
+back). The golden master's sessions never call the tile's
+`scalar_deleting_destructor`, `stage`, `in_stage`, `set_landmark`,
+`get_barbarian_tribe`, `set_barbarian_tribe`, `set_building` or `set_unit`
+(a Steam coverage build at 2d7023c); the tester's `overrides` suite does.
+
+## The tile's other methods
+
+Methods of the tile outside its vtable, which the road methods, the
+building's owner and the path search call directly; hand-written at
+`native` with the vtable's (`civ3::tile`). The same code in both releases,
+but for GOG's tail jumps to the TERR record's getters.
+
+| Function | Steam | GOG | What |
+|---|---|---|---|
+| `tile_has_city` | 0x005f9f10 | 0x005ea6c0 | `get_city()` is not -1 (a word compare), in al |
+| `tile_has_colony` | 0x005f9f30 | 0x005ea6e0 | `get_building()` is not -1 and none of `has_airfield(0)`, `has_radar(0)`, `has_outpost(0)`: a colony, 0 or 1 in eax |
+| `tile_irrigation_bonus` | 0x005eb3c0 | 0x005dbe70 | TERR `irrigation_bonus` (0x4c) of `terrain_type()`, or for `is_landmark()` its `landmark_irrigation_bonus` (0x94, through the record's getter 0x005f84f0) |
+| `tile_movement_cost` | 0x005eb4b0 | 0x005dbf60 | `movement_cost` (0x5c), or `landmark_movement_cost` (0xa0, 0x005f8520) |
+| `tile_defence_bonus` | 0x005eb500 | 0x005dbfb0 | `defence_bonus` (0x58), or `landmark_defence_bonus` (0xa4, 0x005f8530) |
+| `tile_has_road_for(player)` | 0x005e95c0 | 0x005da060 | `has_road(0)`, and for a player other than 0 on a tile with a `get_territory()` other than 0, the player is not at war with that territory's owner (`players[player].at_war[territory]`): a road that the player may use, in al |
+
+`has_colony` is the colony test of `has_improvement` and `building_owner`,
+which ask the has_ methods again in that order. The TERR records are
+0xf0 bytes from the scenario's pointer at 0x009e9b28 / 0x009c7328,
+indexed by the type without a check, and the bytes of the player and the
+territory index `at_war` unchecked (from the first player's, 0x00a763c8 /
+0x00a53bc8). `has_road_for`'s name is the repo's; that Civ3's units do not
+use roads in the territory of a civilization at war with them is its
+evidence.
 
 ## The coordinate helpers
 

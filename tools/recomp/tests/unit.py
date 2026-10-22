@@ -518,6 +518,11 @@ class Overrides(unittest.TestCase):
             check(b"\x84\xc0", "none")
         with self.assertRaisesRegex(RecompileError, "returns al, but its callers read ah, eax\\[16:31\\] after it"):
             check(b"\x8b\xc8", "al")
+        # cmp ax, 0FFFFh; and movsx ecx, ax, then mov ecx, eax.
+        check(b"\x66\x83\xf8\xff", "ax")
+        check(b"\x0f\xbf\xc8", "ax")
+        with self.assertRaisesRegex(RecompileError, "returns ax, but its callers read eax\\[16:31\\] after it"):
+            check(b"\x8b\xc8", "ax")
         # mov al, [esi]; mov ecx, eax; and ecx, 0FFh: a merge, which reads
         # nothing of what HELPER left.
         check(b"\x8a\x06\x8b\xc8\x81\xe1\xff\x00\x00\x00", "al")

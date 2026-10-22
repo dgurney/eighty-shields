@@ -39,12 +39,12 @@ from . import registers
 from .cfg import Program, RecompileError
 
 # Results visible to the caller besides esp and the callee-saved registers:
-# eax, a bool in al, none, edx:eax for 64-bit results, or the x87 stack's
-# top. Callers may read no more of eax than al or none gives
+# eax, a bool in al, a word in ax, none, edx:eax for 64-bit results, or the
+# x87 stack's top. Callers may read no more of eax than al, ax or none gives
 # (check_returns).
-RETURNS = ("eax", "al", "none", "edx:eax", "st0")
+RETURNS = ("eax", "al", "ax", "none", "edx:eax", "st0")
 # The parts of eax that callers may read of each kind of result.
-RETURNED_EAX = {"al": registers.parse(["al"]), "none": 0}
+RETURNED_EAX = {"al": registers.parse(["al"]), "ax": registers.parse(["ax"]), "none": 0}
 # The x87 precision controls the tester's states can start with, in bits.
 PRECISIONS = (24, 53, 64)
 RELEASES = ("steam", "gog")
@@ -509,8 +509,8 @@ def check(prog: Program, overrides: dict[int, Override]):
 
 
 def check_returns(prog: Program, overrides: dict[int, Override], res: registers.Result, release: str | None = None):
-    """Refuses a hand-written function whose result is a bool in al or none
-    when its callers read more of eax as a value (registers.py's known
+    """Refuses a hand-written function whose result is a bool in al, a word
+    in ax or none when its callers read more of eax as a value (registers.py's known
     reads): what they read after an indirect call that might reach it is
     any function's (maybe), and a push that only reserves a slot does not
     read it. Nor does a merge of an upper part with a lower one the code

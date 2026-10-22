@@ -163,7 +163,7 @@ TRIPLE_LIST, TRIPLE_NODE = 0x10, 0x18
 PLAYER_FOURCC = int.from_bytes(b"LEAD", "little")
 
 # The slots of a world's tiles' vtable whose methods the tests copy from the
-# game (overrides.toml names them, recompiled), and get_overlays's, which
+# game (overrides.toml names them), and get_overlays's, which
 # gen_overrides' guest tile_overlays answers as the tile's own does: the
 # others hold random words, so that a call through one of them fails.
 TILE_WORLD_SLOTS = {0xB8: "tile_get_landmass", 0x1C: "tile_has_camp", 0xB4: "tile_get_city"}
@@ -196,6 +196,34 @@ def world_tile(rng: random.Random, vtable: int) -> bytearray:
     t.set(data, "flags", overlays, 0)
     for p in range(32):
         t.set(data, "seen_overlays", rng.getrandbits(8) & ~0x80 | (0x80 if rng.random() < 0.5 else 0), p)
+    return data
+
+
+def method_tile(rng: random.Random) -> bytearray:
+    """A tile for its methods' tests: random bytes, but for the fields they
+    test, mostly as the game has them: a record version around the stages
+    (2 to 4) and today's, small ids or none (-1), a terrain type and base of
+    the 14 (or the 15th, any, now and then), few rivers, overlays and
+    features, and what a few players see and last saw of it."""
+    t = TILE
+    data = random_object(rng, t)
+    small = lambda n: -1 if rng.random() < 0.4 else rng.randrange(n) if rng.random() < 0.9 else rng.getrandbits(16)
+    t.set(data, "version", rng.randrange(-1, 8) if rng.random() < 0.9 else rng.getrandbits(8))
+    for field in ("barbarian_tribe", "city", "building", "landmass", "unknown_22", "city_area"):
+        t.set(data, field, small(8))
+    t.set(data, "unknown_24", rng.choice((0, 0, 1, rng.getrandbits(32))))
+    t.set(data, "rivers", rng.choice((0, 0, 1, 2, 3, rng.getrandbits(8))))
+    t.set(data, "territory", rng.choice((0, 0, 1, 2, rng.getrandbits(8))))
+    terrain = rng.randrange(15) << 12 | rng.randrange(15) << 8
+    t.set(data, "flags", terrain | (rng.getrandbits(32) & ~0xFF00 if rng.random() < 0.3 else 0), 1)
+    bits = lambda: sum(1 << b for b in range(32) if rng.random() < 0.15) if rng.random() < 0.8 else rng.getrandbits(32)
+    t.set(data, "flags", bits(), 0)
+    t.set(data, "flags", bits(), 2)
+    t.set(data, "old_flags", rng.getrandbits(32))
+    players = lambda: sum(1 << p for p in range(8) if rng.random() < 0.3) if rng.random() < 0.8 else rng.getrandbits(32)
+    for k in range(3):
+        t.set(data, "visible", players() if rng.random() < 0.5 else 0, k)
+    t.set(data, "visible_too", players() if rng.random() < 0.5 else 0)
     return data
 
 

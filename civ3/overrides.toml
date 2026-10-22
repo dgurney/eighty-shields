@@ -10,14 +10,15 @@
 #               stack's top as "st0=double" and the control word's rounding
 #               control as "cw=rounding"
 #   returns     "eax" (the default), "al" (a bool, where the original
-#               leaves the rest of eax as it finds it on some paths),
-#               "none", "edx:eax" or "st0" (the x87 stack's top, which the
-#               tester compares where the code uses the x87); the tester
-#               compares these, esp and the callee-saved registers, but not
-#               ecx, edx (unless `frame`) and the flags otherwise. The
-#               recompiler refuses "al" and "none" for a function whose
-#               callers read more of eax, but for merges, which change
-#               nothing (overrides.check_returns)
+#               leaves the rest of eax as it finds it on some paths), "ax"
+#               (a word, the same), "none", "edx:eax" or "st0" (the x87
+#               stack's top, which the tester compares where the code uses
+#               the x87); the tester compares these, esp and the
+#               callee-saved registers, but not ecx, edx (unless `frame`)
+#               and the flags otherwise. The recompiler refuses "al", "ax"
+#               and "none" for a function whose callers read more of eax,
+#               but for merges, which change nothing
+#               (overrides.check_returns)
 #   precision   the x87 precision controls the tester's states start with,
 #               of 24, 53 (the default, Windows') and 64 bits, a test each
 #   globals     the named globals the tester sets in its states, as
@@ -192,6 +193,15 @@ str_tile = { steam = 0x0074c670, gog = 0x0072f62c, size = 5 }
 tile_record_version = { steam = 0x00cccb90, gog = 0x00caa32c }
 tile_map = { steam = 0x00ccd08c, gog = 0x00caa830 }
 tile_effects = { steam = 0x00a490b8, gog = 0x00a268b8 }
+# The scenario's TERR and TFRM records, which the tile's methods read
+# (docs/re/bic.md), and the lists of the colonies, airbases, radar towers
+# and outposts by id, whose objects building_owner asks for their owner.
+scenario_terrains = { steam = 0x009e9b28, gog = 0x009c7328 }
+scenario_worker_jobs = { steam = 0x009e9b24, gog = 0x009c7324 }
+outpost_list = { steam = 0x00a75608, gog = 0x00a52e08, size = 0x18 }
+radar_tower_list = { steam = 0x00a75620, gog = 0x00a52e20, size = 0x18 }
+airbase_list = { steam = 0x00a75638, gog = 0x00a52e38, size = 0x18 }
+colony_list = { steam = 0x00a75650, gog = 0x00a52e50, size = 0x18 }
 # The scenario's old_format, which the tiles' read passes to their upgrade:
 # a field of the scenario, named for the tester, which sets globals of a
 # size only. The byte is followed by the scenario's padding.
@@ -206,6 +216,9 @@ scenario_old_format = { steam = 0x009e68a8, gog = 0x009c40a8, size = 4 }
 # records, the BIQ's version (0x8d8 and 0x8dc) and the RULE section's
 # spaceship_part_count (0x3da0, 10 in Conquests).
 players = { steam = 0x00a75698, gog = 0x00a52e98 }
+# The first player's at_war, from which the tile's has_road_for indexes the
+# players' (the tester relocates it apart from `players`).
+players_at_war = { steam = 0x00a763c8, gog = 0x00a53bc8, size = 0x20 }
 player_vtable = { steam = 0x00689c24, gog = 0x0066cb38 }
 player_base_vtable = { steam = 0x00689d1c, gog = 0x0066cc30 }
 culture_vtable = { steam = 0x00689cd0, gog = 0x0066cbe4 }
@@ -1607,15 +1620,17 @@ level = "readable"
 steam = 0x005f90f0
 gog = 0x005e98a0
 args = ["ecx=object:0xdc:thiscall1@0x2c,thiscall4@0xcc,thiscall0@0xc8,thiscall1@0xc,thiscall1@0x100,thiscall0@0x60,thiscall1@0x4,thiscall1@0x8,thiscall0@0xc4", "enum:0x10"]
+returns = "none"
 globals = { tile_map = "object:thiscall2@0x3c" }
-level = "readable"
+level = "native"
 
 [tile_reset]
 steam = 0x005eb7a0
 gog = 0x005dc280
 args = ["ecx=object:0xdc:thiscall1@0x2c,thiscall4@0xcc,thiscall0@0xc8,thiscall1@0xc,thiscall1@0x100,thiscall0@0x60,thiscall1@0x4,thiscall1@0x8,thiscall0@0xc4", "enum:0x10"]
+returns = "none"
 globals = { tile_map = "object:thiscall2@0x3c" }
-level = "readable"
+level = "native"
 
 [tile_record_size]
 steam = 0x005e9010
@@ -1636,18 +1651,635 @@ args = ["ecx=tile-io", "tile-records"]
 globals = { tile_record_version = "one-of:-1,0,3,6,5", save_major = "one-of:0x18,0x16,0x15", save_minor = "one-of:0xa,8,7", scenario_old_format = "one-of:0,1,0x100" }
 level = "readable"
 
-# What the tiles' functions call: the base's set_terrain_at, which the
-# reset calls directly, the upgrade of an older record, the removal of an
-# animated effect, which the tester stubs, and the constructor's exception
-# handler.
-[tile_base_set_terrain_at]
-steam = 0x005f9190
-gog = 0x005e9940
-recompiled = true
+# The tile's methods (civ3/game/tile_methods.cpp, docs/re/map.md, "The
+# vtable" and "The tile's other methods"), the same code in both releases
+# but for scheduling: the tile's vtable's and its base's in slot order, then
+# those outside the vtable. A tile's vtable has callbacks where a method
+# calls through it, or guests that answer as its terrain and feature
+# methods do where it compares their results. The tile's own set_flags, clear_flags and set_resource
+# stay recompiled (tile.h), and get_unit is dataio_size. Callers read only
+# al of the bools that set al alone, ax of the words, and nothing of eax
+# after the methods without a result (registers.py checks the direct
+# calls; the others are virtual, and the original's callers were compiled
+# against these types).
+
+[tile_terrain_flags]
+steam = 0x005f9d30
+gog = 0x005ea4e0
+args = ["ecx=tile"]
+level = "native"
+
+[tile_set_land_base]
+steam = 0x005f9d40
+gog = 0x005ea4f0
+args = ["ecx=tile:thiscall4@0xcc,thiscall4@0xe0", "enum:0x10"]
+returns = "none"
+level = "native"
+
+[tile_set_water_base]
+steam = 0x005f9d90
+gog = 0x005ea540
+args = ["ecx=tile:thiscall4@0xcc,thiscall4@0xe0", "enum:0x10"]
+returns = "none"
+level = "native"
+
+[tile_set_terrain]
+steam = 0x005f9e00
+gog = 0x005ea5b0
+args = ["ecx=tile:thiscall4@0xcc,thiscall0@0xc4,thiscall4@0xe0", "enum:0x10"]
+returns = "none"
+level = "native"
+
+[tile_scalar_deleting_destructor]
+steam = 0x005e8ff0
+gog = 0x005d9b10
+args = ["ecx=tile", "enum:2"]
+level = "native"
+
+[tile_base_scalar_deleting_destructor]
+steam = 0x005f90c0
+gog = 0x005e9870
+args = ["ecx=tile", "enum:2"]
+level = "native"
 
 [tile_upgrade]
 steam = 0x005f9c60
 gog = 0x005ea410
+args = ["ecx=tile:tile_terrain_type@0xc8,thiscall1@0x8,thiscall1@0xc", "bool"]
+returns = "none"
+level = "native"
+
+[tile_has_airfield]
+steam = 0x005f9e60
+gog = 0x005ea610
+args = ["ecx=tile:thiscall1@0xa8", "int32"]
+returns = "al"
+level = "native"
+
+[tile_has_camp]
+steam = 0x005f9e80
+gog = 0x005ea630
+args = ["ecx=tile:thiscall1@0xa8", "int32"]
+returns = "al"
+level = "native"
+
+[tile_has_feature_23]
+steam = 0x005f9ea0
+gog = 0x005ea650
+args = ["ecx=tile:thiscall0@0xac"]
+returns = "al"
+level = "native"
+
+[tile_stage]
+steam = 0x005f9eb0
+gog = 0x005ea660
+args = ["ecx=tile"]
+level = "native"
+
+[tile_in_stage]
+steam = 0x005f9ed0
+gog = 0x005ea680
+args = ["ecx=tile"]
+returns = "al"
+level = "native"
+
+[tile_set_stage]
+steam = 0x005f9ef0
+gog = 0x005ea6a0
+args = ["ecx=tile", "enum:8"]
+returns = "none"
+level = "native"
+
+[tile_is_pine_forest]
+steam = 0x005f9f80
+gog = 0x005ea730
+args = ["ecx=tile:tile_terrain_type@0xc8,tile_features@0xac"]
+level = "native"
+
+[tile_has_fortress]
+steam = 0x005f9fb0
+gog = 0x005ea760
+args = ["ecx=tile:thiscall1@0xa8", "int32"]
+returns = "al"
+level = "native"
+
+[tile_has_barricade]
+steam = 0x005f9fd0
+gog = 0x005ea780
+args = ["ecx=tile:thiscall1@0xa8", "int32"]
+returns = "al"
+level = "native"
+
+[tile_has_goody_hut]
+steam = 0x005f9ff0
+gog = 0x005ea7a0
+args = ["ecx=tile:thiscall1@0xa8", "int32"]
+returns = "al"
+level = "native"
+
+[tile_is_hills_or_mountains]
+steam = 0x005fa010
+gog = 0x005ea7c0
+args = ["ecx=tile:tile_terrain_type@0xc8"]
+level = "native"
+
+[tile_has_irrigation]
+steam = 0x005fa040
+gog = 0x005ea7f0
+args = ["ecx=tile:thiscall1@0xa8", "int32"]
+returns = "al"
+level = "native"
+
+[tile_has_mine]
+steam = 0x005fa060
+gog = 0x005ea810
+args = ["ecx=tile:thiscall1@0xa8", "int32"]
+returns = "al"
+level = "native"
+
+[tile_has_outpost]
+steam = 0x005fa080
+gog = 0x005ea830
+args = ["ecx=tile:thiscall1@0xa8", "int32"]
+returns = "al"
+level = "native"
+
+[tile_has_pollution]
+steam = 0x005fa0d0
+gog = 0x005ea880
+args = ["ecx=tile:thiscall1@0xa8", "int32"]
+returns = "al"
+level = "native"
+
+[tile_has_craters]
+steam = 0x005fa0f0
+gog = 0x005ea8a0
+args = ["ecx=tile:thiscall1@0xa8", "int32"]
+returns = "al"
+level = "native"
+
+[tile_has_pollution_or_craters]
+steam = 0x005fa0a0
+gog = 0x005ea850
+args = ["ecx=tile:thiscall1@0x50,thiscall1@0x54", "int32"]
+level = "native"
+
+[tile_has_railroad]
+steam = 0x005e9630
+gog = 0x005da0d0
+args = ["ecx=tile:thiscall0@0xb4,thiscall0@0xbc,thiscall1@0x18,thiscall1@0x84,thiscall1@0x4c,thiscall0@0x114,thiscall0@0x118,thiscall1@0xa8", "int32"]
+returns = "al"
+globals = { scenario_worker_jobs = "pointer:0x5e4" }
+level = "native"
+
+[tile_base_has_railroad]
+steam = 0x005fa110
+gog = 0x005ea8c0
+args = ["ecx=tile:thiscall1@0xa8", "int32"]
+returns = "al"
+level = "native"
+
+[tile_has_river]
+steam = 0x005fa130
+gog = 0x005ea8e0
+args = ["ecx=tile:thiscall0@0x94"]
+level = "native"
+
+[tile_has_road]
+steam = 0x005e9540
+gog = 0x005d9ff0
+args = ["ecx=tile:thiscall0@0xb4,thiscall0@0xbc,thiscall1@0x18,thiscall1@0x84,thiscall1@0x4c,thiscall0@0x114,thiscall0@0x118,thiscall1@0xa8", "int32"]
+returns = "al"
+globals = { scenario_worker_jobs = "pointer:0x5e4" }
+level = "native"
+
+[tile_base_has_road]
+steam = 0x005fa140
+gog = 0x005ea8f0
+args = ["ecx=tile:thiscall1@0xa8", "int32"]
+returns = "al"
+level = "native"
+
+[tile_has_building]
+steam = 0x005fa160
+gog = 0x005ea910
+args = ["ecx=tile:thiscall0@0xbc"]
+returns = "al"
+level = "native"
+
+[tile_has_feature_16]
+steam = 0x005fa180
+gog = 0x005ea930
+args = ["ecx=tile:thiscall0@0xac"]
+returns = "al"
+level = "native"
+
+[tile_has_feature_15]
+steam = 0x005fa190
+gog = 0x005ea940
+args = ["ecx=tile:thiscall0@0xac"]
+returns = "al"
+level = "native"
+
+[tile_is_snowcapped]
+steam = 0x005fa1a0
+gog = 0x005ea950
+args = ["ecx=tile:tile_terrain_type@0xc8,tile_features@0xac"]
+level = "native"
+
+[tile_is_landmark]
+steam = 0x005fa1d0
+gog = 0x005ea980
+args = ["ecx=tile:tile_features@0xac"]
+level = "native"
+
+[tile_set_landmark]
+steam = 0x005fa1e0
+gog = 0x005ea990
+args = ["ecx=tile", "bool"]
+returns = "none"
+level = "native"
+
+[tile_has_feature_19]
+steam = 0x005fa210
+gog = 0x005ea9c0
+args = ["ecx=tile:tile_features@0xac"]
+returns = "al"
+level = "native"
+
+[tile_has_radar]
+steam = 0x005fa220
+gog = 0x005ea9d0
+args = ["ecx=tile:thiscall1@0xa8", "int32"]
+returns = "al"
+level = "native"
+
+[tile_has_unknown_22]
+steam = 0x005fa260
+gog = 0x005eaa10
+args = ["ecx=tile:thiscall0@0xc0"]
+returns = "al"
+level = "native"
+
+[tile_is_water]
+steam = 0x005fa280
+gog = 0x005eaa30
+args = ["ecx=tile:tile_terrain_type@0xc8"]
+level = "native"
+
+[tile_get_unknown_24]
+steam = 0x005fa2b0
+gog = 0x005eaa60
+args = ["ecx=tile"]
+level = "native"
+
+[tile_get_rivers]
+steam = 0x005fa2c0
+gog = 0x005eaa70
+args = ["ecx=tile"]
+returns = "al"
+level = "native"
+
+[tile_get_territory]
+steam = 0x005fa2d0
+gog = 0x005eaa80
+args = ["ecx=tile"]
+returns = "al"
+level = "native"
+
+[tile_get_resource]
+steam = 0x00406310
+gog = 0x00405d00
+args = ["ecx=tile"]
+level = "native"
+
+[tile_get_art]
+steam = 0x005fa2e0
+gog = 0x005eaaa0
+args = ["ecx=tile"]
+level = "native"
+
+[tile_get_overlays]
+steam = 0x005eb820
+gog = 0x005dc300
+args = ["ecx=tile", "enum:0x40"]
+level = "native"
+
+[tile_base_get_overlays]
+steam = 0x005fa2f0
+gog = 0x005eaab0
+args = ["ecx=tile", "int32"]
+keeps.registers = ["ecx[16:31]"]
+level = "native"
+
+[tile_get_features]
+steam = 0x005fa300
+gog = 0x005eaac0
+args = ["ecx=tile"]
+level = "native"
+
+[tile_get_barbarian_tribe]
+steam = 0x005fa310
+gog = 0x005eaad0
+args = ["ecx=tile"]
+returns = "ax"
+level = "native"
+
+[tile_get_city]
+steam = 0x005fa320
+gog = 0x005eaae0
+args = ["ecx=tile"]
+returns = "ax"
+level = "native"
+
+[tile_get_landmass]
+steam = 0x005fa330
+gog = 0x005eaaf0
+args = ["ecx=tile"]
+returns = "ax"
+level = "native"
+
+[tile_get_building]
+steam = 0x005fa340
+gog = 0x005eab00
+args = ["ecx=tile"]
+returns = "ax"
+level = "native"
+
+[tile_get_unknown_22]
+steam = 0x005fa350
+gog = 0x005eab10
+args = ["ecx=tile"]
+returns = "ax"
+level = "native"
+
+[tile_base_terrain]
+steam = 0x005fa360
+gog = 0x005eab20
+args = ["ecx=tile:thiscall0@0x0"]
+level = "native"
+
+[tile_terrain_type]
+steam = 0x005fa370
+gog = 0x005eab30
+args = ["ecx=tile:thiscall0@0x0"]
+level = "native"
+
+[tile_base_clear_flags]
+steam = 0x005fa380
+gog = 0x005eab40
+args = ["ecx=tile", "enum:3", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
+
+[tile_clear_rivers]
+steam = 0x005fa3b0
+gog = 0x005eab70
+args = ["ecx=tile:thiscall0@0xd4", "int32"]
+returns = "none"
+level = "native"
+
+[tile_remove_river]
+steam = 0x005fa3d0
+gog = 0x005eab90
+args = ["ecx=tile:thiscall4@0xcc,tile_terrain_type@0xc8,thiscall1@0xc"]
+returns = "none"
+level = "native"
+
+[tile_set_art]
+steam = 0x005fa410
+gog = 0x005eabd0
+args = ["ecx=tile", "int32"]
+returns = "none"
+level = "native"
+
+[tile_set_barbarian_tribe]
+steam = 0x005fa420
+gog = 0x005eabe0
+args = ["ecx=tile", "int32"]
+returns = "none"
+level = "native"
+
+[tile_base_set_flags]
+steam = 0x005fa430
+gog = 0x005eabf0
+args = ["ecx=tile", "enum:3", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
+
+[tile_set_city]
+steam = 0x005fa4d0
+gog = 0x005eac80
+args = ["ecx=tile", "one-of:0xffffffff,0xffff,0,1,0x10005"]
+returns = "none"
+level = "native"
+
+[tile_set_landmass]
+steam = 0x005fa4f0
+gog = 0x005eaca0
+args = ["ecx=tile", "int32"]
+returns = "none"
+level = "native"
+
+[tile_base_set_resource]
+steam = 0x004041d0
+gog = 0x00403cc0
+args = ["ecx=tile", "int32"]
+returns = "none"
+level = "native"
+
+[tile_set_unknown_24]
+steam = 0x005fa500
+gog = 0x005eacb0
+args = ["ecx=tile", "int32"]
+returns = "none"
+level = "native"
+
+[tile_add_rivers]
+steam = 0x005fa510
+gog = 0x005eacc0
+args = ["ecx=tile:tile_terrain_type@0xc8,thiscall1@0xc", "int32"]
+returns = "none"
+level = "native"
+
+[tile_set_building]
+steam = 0x005fa540
+gog = 0x005eacf0
+args = ["ecx=tile", "one-of:0xffffffff,0xffff,0,1,0x10005"]
+returns = "none"
+level = "native"
+
+[tile_get_unknown_34]
+steam = 0x005eb6d0
+gog = 0x005dc170
+args = ["ecx=tile"]
+level = "native"
+
+[tile_set_unknown_34]
+steam = 0x005eb6e0
+gog = 0x005dc180
+args = ["ecx=tile", "int32"]
+returns = "none"
+level = "native"
+
+[tile_set_unit]
+steam = 0x005fa560
+gog = 0x005ead10
+args = ["ecx=tile", "int32"]
+returns = "none"
+level = "native"
+
+[tile_set_territory]
+steam = 0x005fa570
+gog = 0x005ead20
+args = ["ecx=tile", "int32"]
+returns = "none"
+level = "native"
+
+[tile_set_unknown_22]
+steam = 0x005fa580
+gog = 0x005ead30
+args = ["ecx=tile", "int32"]
+returns = "none"
+level = "native"
+
+[tile_has_improvement]
+steam = 0x005f9320
+gog = 0x005e9ad0
+args = ["ecx=tile:thiscall0@0x60,thiscall0@0xac,thiscall1@0x3c,thiscall1@0x1c,thiscall1@0x34,thiscall1@0x38,thiscall1@0x44,thiscall1@0x48,thiscall1@0x5c,thiscall1@0x64,thiscall1@0x50,thiscall1@0x54,thiscall0@0x80,thiscall0@0xbc,thiscall1@0x18,thiscall1@0x84,thiscall1@0x4c,thiscall0@0x88,thiscall0@0x90", "enum:0x13"]
+returns = "al"
+level = "native"
+
+[tile_city_owner]
+steam = 0x005e9370
+gog = 0x005d9e90
+args = ["ecx=tile:thiscall0@0xb4"]
+globals = { "city_list+4" = "id-slots:0x30", "city_list+0x10" = "one-of:0xffffffff,0,7" }
+level = "native"
+
+[tile_base_city_owner]
+steam = 0x005f9300
+gog = 0x005e9ab0
+args = ["ecx=tile:thiscall0@0xb4"]
+level = "native"
+
+[tile_building_owner]
+steam = 0x005e93d0
+gog = 0x005d9ef0
+args = ["ecx=tile:thiscall0@0x68,thiscall1@0x18,thiscall1@0x84,thiscall1@0x4c,thiscall0@0xbc"]
+globals = { "airbase_list+4" = "id-slots:0x30", "airbase_list+0x10" = "one-of:0xffffffff,0,7", "radar_tower_list+4" = "id-slots:0x30", "radar_tower_list+0x10" = "one-of:0xffffffff,0,7", "outpost_list+4" = "id-slots:0x30", "outpost_list+0x10" = "one-of:0xffffffff,0,7", "colony_list+4" = "id-slots:0x30", "colony_list+0x10" = "one-of:0xffffffff,0,7" }
+level = "native"
+
+[tile_base_building_owner]
+steam = 0x005f9310
+gog = 0x005e9ac0
+args = ["ecx=tile:thiscall0@0xbc"]
+level = "native"
+
+[tile_terrain_rule_70]
+steam = 0x005f9250
+gog = 0x005e9a00
+args = ["ecx=tile:thiscall0@0xc8,thiscall0@0xc4"]
+globals = { tile_map = "object:0x200:thiscall3@0x8c" }
+level = "native"
+
+[tile_terrain_rule_74]
+steam = 0x005f92b0
+gog = 0x005e9a60
+args = ["ecx=tile:thiscall0@0xc8,thiscall0@0xc4"]
+globals = { tile_map = "object:0x200:thiscall3@0x8c" }
+level = "native"
+
+[tile_add_improvement]
+steam = 0x005f94e0
+gog = 0x005e9c90
+args = ["ecx=tile:thiscall4@0xe0,thiscall1@0xdc,thiscall1@0xf0", "enum:0x13"]
+returns = "none"
+level = "native"
+
+[tile_set_terrain_at]
+steam = 0x005e9270
+gog = 0x005d9d90
+args = ["ecx=tile:thiscall0@0x60,thiscall1@0xc,thiscall1@0x4,tile_base_terrain@0xc4,thiscall1@0x8", "enum:0x10", "map-x", "map-y"]
+returns = "none"
+globals = { map = "map", tile_map = "object:thiscall2@0x3c", "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "one-of:0xffffffff,0,7" }
+level = "native"
+
+[tile_base_set_terrain_at]
+steam = 0x005f9190
+gog = 0x005e9940
+args = ["ecx=tile:thiscall0@0x60,thiscall1@0xc,thiscall1@0x4,tile_base_terrain@0xc4,thiscall1@0x8", "enum:0x10", "one-of:0xffffffff,0,5", "one-of:0xffffffff,0,7"]
+returns = "none"
+globals = { tile_map = "object:thiscall2@0x3c" }
+level = "native"
+
+[tile_remove_improvement]
+steam = 0x005f9660
+gog = 0x005e9e10
+args = ["ecx=tile:thiscall0@0xd4,thiscall4@0xcc,thiscall1@0xdc,thiscall1@0xf8,thiscall1@0x10c,thiscall1@0xf0", "enum:0x13"]
+returns = "none"
+level = "native"
+
+[tile_has_city]
+steam = 0x005f9f10
+gog = 0x005ea6c0
+args = ["ecx=tile:thiscall0@0xb4"]
+returns = "al"
+level = "native"
+
+[tile_has_colony]
+steam = 0x005f9f30
+gog = 0x005ea6e0
+args = ["ecx=tile:thiscall0@0xbc,thiscall1@0x18,thiscall1@0x84,thiscall1@0x4c"]
+keeps.registers = ["ecx[16:31]"]
+level = "native"
+
+[tile_irrigation_bonus]
+steam = 0x005eb3c0
+gog = 0x005dbe70
+args = ["ecx=tile:thiscall0@0x78,thiscall0@0xc8"]
+globals = { scenario_terrains = "pointer:0xd20" }
+level = "native"
+
+[tile_movement_cost]
+steam = 0x005eb4b0
+gog = 0x005dbf60
+args = ["ecx=tile:thiscall0@0x78,thiscall0@0xc8"]
+globals = { scenario_terrains = "pointer:0xd20" }
+level = "native"
+
+[tile_defence_bonus]
+steam = 0x005eb500
+gog = 0x005dbfb0
+args = ["ecx=tile:thiscall0@0x78,thiscall0@0xc8"]
+globals = { scenario_terrains = "pointer:0xd20" }
+level = "native"
+
+[tile_has_road_for]
+steam = 0x005e95c0
+gog = 0x005da060
+args = ["ecx=tile:thiscall1@0x64,thiscall0@0x98", "enum:4"]
+returns = "al"
+level = "native"
+
+
+# What the tiles' functions call, which the tester stubs: the removal of an
+# animated effect, the tile's destructor, and the map's redraw of a tile and
+# the recomputation of a city's tile yields, which the tile's
+# set_terrain_at calls.
+[tile_destruct]
+steam = 0x005e9d40
+gog = 0x005da7d0
+recompiled = true
+
+[map_refresh_tile]
+steam = 0x005e5980
+gog = 0x005d6500
+recompiled = true
+
+[city_recompute_tile_yields]
+steam = 0x004b7e30
+gog = 0x004b0e80
 recompiled = true
 
 [tile_effects_remove]
@@ -1736,22 +2368,6 @@ recompiled = true
 [count_units_at]
 steam = 0x005b4350
 gog = 0x005a6060
-recompiled = true
-
-# The tile's methods that a world's tiles copy (tools/recomp/tests/world.py).
-[tile_get_landmass]
-steam = 0x005fa330
-gog = 0x005eaaf0
-recompiled = true
-
-[tile_get_city]
-steam = 0x005fa320
-gog = 0x005eaae0
-recompiled = true
-
-[tile_has_camp]
-steam = 0x005f9e80
-gog = 0x005ea630
 recompiled = true
 
 # The players (civ3/game/player.cpp, docs/re/players.md), the same code in

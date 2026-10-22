@@ -1,13 +1,14 @@
 // The tile's constructor, its base's constructor and reset, its own reset
 // (the vtable's), and its records' write, read and size (docs/re/map.md,
 // "Tiles"). The code is the same in both releases but for the constructor's
-// scheduling.
+// scheduling. The vtable's other methods are in civ3/game/tile_methods.cpp.
 //
 // The record functions are the DataIO's methods, so they get the DataIO at
 // 0x3c in ecx.
 
 #include "civ3/game/map.h"
 #include "civ3/game/save.h"
+#include "civ3/game/tile.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
@@ -15,9 +16,6 @@ CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(tile_base_construct);
-CIV3_HAND_WRITTEN(tile_base_reset);
-CIV3_RECOMPILED(tile_base_set_terrain_at);
-CIV3_RECOMPILED(tile_upgrade);
 CIV3_RECOMPILED(tile_effects_remove);
 
 namespace {
@@ -74,17 +72,16 @@ CIV3_THISCALL(tile_construct, 0) {
 CIV3_THISCALL(tile_base_construct, 0) {
 	const Tile t(c, c.ecx);
 	t.vtable() = civ3::globals::tile_base_vtable;
-	civ3::call_method(c, civ3_tile_base_reset, t.addr, {ocean});
+	civ3::direct<civ3::tile::base::reset>(c, t, ocean);
 	return t.addr;
 }
 
-// The base's reset(type): no rivers, the base's fields cleared (a flood
-// plain becomes desert first), the record's version, and the terrain set to
-// `type`, through the vtable as the original calls it. Returns what the last
-// method returns.
-CIV3_THISCALL(tile_base_reset, 1) {
-	const Tile t(c, c.ecx);
-	const uint32_t type = A(0);
+namespace civ3::tile {
+
+// The base's: no rivers, the base's fields cleared (a flood plain becomes
+// desert first), the record's version, and the terrain set to `type`,
+// through the vtable as the original calls it.
+void base::reset(Cpu& c, Tile t, int32_t type) {
 	// 6, which set_stage stores as 0, as it does any value but 2 to 4.
 	civ3::call_virtual(c, t.addr, Tile::set_stage, {6});
 	t.rivers() = 0;
@@ -104,17 +101,14 @@ CIV3_THISCALL(tile_base_reset, 1) {
 	t.unknown_22() = -1;
 	t.unknown_24() = 0;
 	t.version() = Tile::current_version;
-	civ3::call_method(c, civ3_tile_base_set_terrain_at, t.addr, {type, nowhere, nowhere});
-	const uint32_t result = civ3::call_virtual(c, t.addr, Tile::set_unknown_34, {0});
+	civ3::direct<base::set_terrain_at>(c, t, type, -1, -1);
+	civ3::call_virtual(c, t.addr, Tile::set_unknown_34, {0});
 	t.unknown_38() = 0;
-	return result;
 }
 
-// reset(type), the vtable's: the players' view of the tile cleared, its
-// effect released, then the base's reset.
-CIV3_THISCALL(tile_reset, 1) {
-	const Tile t(c, c.ecx);
-	const uint32_t type = A(0);
+// The tile's: the players' view of the tile cleared, its effect released,
+// then the base's reset.
+void reset(Cpu& c, Tile t, int32_t type) {
 	t.explored() = 0;
 	for (uint32_t k = 0; k < 3; ++k) t.visible()[k] = 0;
 	t.unknown_68() = 0;
@@ -126,8 +120,13 @@ CIV3_THISCALL(tile_reset, 1) {
 	if (const uint32_t effect = t.effect())
 		civ3::call_method(c, civ3_tile_effects_remove, civ3::globals::tile_effects, {effect, 1});
 	t.effect() = 0;
-	return civ3::call_method(c, civ3_tile_base_reset, t.addr, {type});
+	civ3::direct<base::reset>(c, t, type);
 }
+
+} // namespace civ3::tile
+
+CIV3_ADAPTER(tile_base_reset, civ3::tile::base::reset);
+CIV3_ADAPTER(tile_reset, civ3::tile::reset);
 
 // The records' size, each record's with its header.
 CIV3_THISCALL(tile_record_size, 0) {
@@ -196,7 +195,7 @@ CIV3_THISCALL(tile_read, 1) {
 	if (t.version() >= Tile::current_version && civ3::save_minor(c) < first_minor_without_gap)
 		offset += gap_before_view;
 	// The scenario's old_format, by its own name, which the tester needs.
-	civ3::call_method(c, civ3_tile_upgrade, t.addr, {rc::rd8(c.mem, civ3::globals::scenario_old_format)});
+	civ3::direct<civ3::tile::upgrade>(c, t, rc::rd8(c.mem, civ3::globals::scenario_old_format) != 0);
 	set_block(c, t, 3);
 	const uint32_t r = civ3::call_method(c, civ3_dataio_read, t.io().addr, {bytes + offset});
 	if (!r) return 0;

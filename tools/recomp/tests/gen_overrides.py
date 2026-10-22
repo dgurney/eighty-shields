@@ -197,6 +197,13 @@ order and register arguments as "<register>=<kind>":
   whose vtable has the guest functions at those byte offsets, and random
   words elsewhere; object:<size>:<guest>@<offset>,... one of <size> bytes,
   0x20 without, with dwords of 0 and -1 now and then (world.random_object);
+- tile[:<guest>@<offset>,...]: a tile (world.method_tile), its fields
+  mostly as the game has them, whose vtable has those guests;
+- id-slots:<size>[:<guest>@<offset>,...]: the slots of a list by id
+  (id_list.h), for its global's +4: ID_SLOTS of them, each in use,
+  with the address of an object of <size> random bytes at its list-item
+  base (0x1c), whose vtable has those guests if it lists any, or now and
+  then empty;
 - tile-io: the address of a tile's DataIO (world.TILE, at its `io`), the
   ecx of the tile's record functions: a tile of random bytes whose vtable
   has callbacks where the record's upgrade calls (terrain_type,
@@ -425,8 +432,9 @@ M64 = (1 << 64) - 1
 DATA_END = DATA + DATA_SIZE
 REGS = {"eax": EAX, "ecx": ECX, "edx": EDX}
 # The most bytes of a copy, from a function's first to its last: Steam's sin
-# ends in the C runtime's _fast_exit, 25 KiB on.
-COPY_MAX = 0x8000
+# ends in the C runtime's _fast_exit, 25 KiB on, and GOG's tile's
+# get_overlays jumps to the base's `ret 4`, 59 KiB on.
+COPY_MAX = 0x10000
 # Where the tester keeps the game's import table, and the named globals that
 # have places of their own (Relocation).
 IAT_PLACE, OWN_PLACE = ABS + 0x10000, ABS + 0x11000
@@ -442,6 +450,9 @@ NEIGHBOR_INDEX_EDGES = [0x80000000, M32, 0, 1, 2, 7, 8, 9, 10, 23, 24, 25, 26, 4
 # (list-id), around them.
 ID_LIST_SLOTS = 16
 ID_LIST_LASTS = [M32, 0, 7, 15]
+# Where an object's list-item base is, whose address a slot holds, and the
+# slots of id-slots, whose objects are larger.
+ID_LIST_ITEM, ID_SLOTS = 0x1C, 8
 LIST_ID_EDGES = [0x80000000, M32, 0, 1, 7, 8, 15, 16, 0x7FFFFFFF]
 INT64_EDGES = [0, 1, M64, 1 << 63, (1 << 63) - 1, 0xFFFFFFFF, 1 << 32, -(1 << 32) & M64]
 DIVISOR64_EDGES = [0, 1, M64, 1 << 63, 2, -2 & M64, 0xFFFFFFFF, 1 << 32]
@@ -564,7 +575,8 @@ WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "str
 # Edge cases of the other kinds, gone through in turn.
 EDGES = {"string": 32, "similar-string": 16, "substring": 32, "number": len(NUMBER_EDGES), "byte": 4, "count": 8,
          "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2, "callback": 1,
-         "callback-or-null": 1, "object": 1, "command-line": 1, "environment": 1, "io-buffer": 4,
+         "callback-or-null": 1, "object": 1, "id-slots": 1, "tile": 1, "command-line": 1, "environment": 1,
+         "io-buffer": 4,
          "function-table-end": 4, "cch": 9, "world-player": 3, "bool": 2, "game": 1, "trade-net": 1,
          "trade-city": 3} | WORLD_KINDS
 # Function tables: their numbers of entries among the edge cases (_initterm's
@@ -632,7 +644,7 @@ CAT_COUNT_EDGES = 8
 # Kinds of one dword that need no other argument: what a table's entries
 # can be, and with strings, a field of the thread's data block.
 DWORD_KINDS = {"int32", "index", "enum", "char", "one-of", "pointer", "pointer-or-null", "callback", "callback-or-null",
-               "object", "command-line", "environment"} | set(FILE_NUMERIC)
+               "object", "id-slots", "tile", "command-line", "environment"} | set(FILE_NUMERIC)
 THREAD_KINDS = DWORD_KINDS | {"string"}
 ENUM_MAX, TABLE_MAX, IMAGE_MAX, VTABLE_MAX, BUFFER_MAX = 0x100, 0x400, 0x1000, 0x1000, 0x1000
 # The most bytes of an array (elements times element-size), and of what
@@ -1076,6 +1088,14 @@ CALLBACKS = {
                                "pop ecx", "test eax, esi", "pop esi", "jz 6f", "mov eax, dword ptr [ecx+0x28]", "ret 4",
                                "6:", "movzx eax, dl", "movzx eax, byte ptr [ecx+eax+0xae]", "ret 4"),
                            this=True, recorded=False),
+    # The tile's terrain type, base terrain and features as its own methods
+    # answer (tile_methods.cpp), for the tests of the methods that compare
+    # them with the 15 types and the features' bits.
+    "tile_terrain_type": Guest(0, ("mov eax, dword ptr [ecx+0x2c]", "shr eax, 12", "and eax, 15", "ret"),
+                               this=True, recorded=False),
+    "tile_base_terrain": Guest(0, ("mov eax, dword ptr [ecx+0x2c]", "shr eax, 8", "and eax, 15", "ret"),
+                               this=True, recorded=False),
+    "tile_features": Guest(0, ("mov eax, dword ptr [ecx+0x30]", "ret"), this=True, recorded=False),
     "compare": Guest(2, ("mov eax, dword ptr [esp+4]", "mov edx, dword ptr [esp+8]", "movzx eax, byte ptr [eax]",
                          "movzx edx, byte ptr [edx]", "sub eax, edx", "ret")),
     # The record methods of a city's parts and citizens (cities.py): a write
@@ -1183,6 +1203,13 @@ GAME_STUBS = {
     # The tiles' animated effects' list (civ3/game/tile.cpp): removing one,
     # which the call log has with the list and its arguments.
     "tile_effects_remove": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    # What the tiles' methods call (civ3/game/tile_methods.cpp): the tile's
+    # destructor, the map's redraw of a tile and a city's recomputation of
+    # its tiles' yields, which work on the game's lists and map: the call log
+    # has them with their objects and arguments.
+    "tile_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "map_refresh_tile": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "city_recompute_tile_yields": Guest(0, RESULT + ("ret",), this=True, game=True),
     # Who holds a tile, which the game finds in its lists of units, cities
     # and buildings: -1 for none or a player, as the queue gives.
     "city_owner_at": Guest(2, RESULT + OWNER + ("ret",), game=True),
@@ -1250,6 +1277,7 @@ STUBS = {
               0x0066cec0: "_heap_init", 0x00668917: "exit", 0x00668928: "_exit",
               0x0066b1d6: "fast_error_exit", 0x005786f0: "WinMain",
               0x0066daf5: "_msize", 0x00668d51: "sprintf", 0x004f89d0: "tile_effects_remove",
+              0x005e9d40: "tile_destruct", 0x005e5980: "map_refresh_tile", 0x004b7e30: "city_recompute_tile_yields",
               0x0057a150: "city_owner_at", 0x0057a180: "building_owner_at", 0x00579cc0: "combat_occupier_at",
               0x00579ff0: "occupier_at", 0x005b4350: "count_units_at",
               0x005c0c70: "unit_escorters_reset", 0x00402720: "animation_construct",
@@ -1265,6 +1293,7 @@ STUBS = {
             0x0064e3c5: "_heap_init", 0x0064a10e: "exit", 0x0064a11f: "_exit",
             0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain",
             0x0064f6f0: "_msize", 0x0064a531: "sprintf", 0x004ef9f0: "tile_effects_remove",
+            0x005da7d0: "tile_destruct", 0x005d6500: "map_refresh_tile", 0x004b0e80: "city_recompute_tile_yields",
             0x0056d770: "city_owner_at", 0x0056d7a0: "building_owner_at", 0x0056d340: "combat_occupier_at",
             0x0056d630: "occupier_at", 0x005a6060: "count_units_at",
             0x005b2370: "unit_escorters_reset", 0x00402270: "animation_construct",
@@ -1391,7 +1420,7 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base)
     if base in (*COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
-    if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object"):
+    if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object", "id-slots", "tile"):
         if param:
             raise ValueError(text)
         return Kind(text, base)
@@ -1404,15 +1433,17 @@ def parse_kind(text: str) -> Kind:
         if param not in CALLBACKS:
             raise ValueError(text)
         return Kind(text, base, ((param, None),))
-    if base in ("object", "vtable"):
+    if base == "tile" and not param:
+        return Kind(text, base)
+    if base in ("object", "vtable", "id-slots", "tile"):
         guests = []
         n = 0
         size, colon, rest = param.partition(":")
-        if base == "object" and colon:
+        if base == "object" and colon or base == "id-slots":
             n, param = int(size, 0), rest
             if not 4 <= n <= ARRAY_MAX:
                 raise ValueError(text)
-        for slot in param.split(","):
+        for slot in param.split(",") if param or base != "id-slots" else ():
             g, at, off = slot.partition("@")
             o = int(off, 0)
             if g not in CALLBACKS or not at or not 0 <= o < VTABLE_MAX or o % 4 or o in {x for _, x in guests}:
@@ -1821,6 +1852,38 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
         return a
     if k.base in ("callback", "callback-or-null"):
         return guests[k.guests[0][0]].entry
+    if k.base == "tile":
+        # A tile with its vtable's guests, if any, and random words in the
+        # vtable's other slots.
+        data = objects.method_tile(rng)
+        table = vtable_words(rng, k, guests) if k.guests else [rng.getrandbits(32)]
+        vtable = lay.place(4 * len(table), 0)
+        st.write(vtable, b"".join(w.to_bytes(4, "little") for w in table))
+        objects.TILE.set(data, "vtable", vtable)
+        a = lay.place(objects.TILE.size, 0)
+        st.write(a, bytes(data))
+        return a
+    if k.base == "id-slots":
+        # The slots of a list by id: objects at their list-item base, an
+        # empty one now and then. The objects are in one block, with one
+        # vtable, which leaves the data region room for a map's tiles.
+        vtable = 0
+        if k.guests:
+            table = vtable_words(rng, k, guests)
+            vtable = lay.place(4 * len(table), 0)
+            st.write(vtable, b"".join(w.to_bytes(4, "little") for w in table))
+        block = lay.place(k.n * ID_SLOTS, 0)
+        words = []
+        for i in range(ID_SLOTS):
+            data = objects.random_object(rng, objects.Struct("object", k.n, {}))
+            if vtable:
+                data[0:4] = vtable.to_bytes(4, "little")
+            st.write(block + k.n * i, bytes(data))
+            item = 0 if rng.random() < 0.2 else block + k.n * i + ID_LIST_ITEM
+            words += [M32 if item else rng.getrandbits(32), item]
+        a = lay.place(4 * len(words), 0)
+        st.write(a, b"".join(w.to_bytes(4, "little") for w in words))
+        return a
     # An object. The vtable's other slots hold random words, so that a call
     # through another slot fails.
     words = vtable_words(rng, k, guests)
@@ -3368,11 +3431,14 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             parts = {ECX: parts >> 3 & 7, EDX: 7 if ov.returns == "edx:eax" else parts >> 6 & 7}
             gpr = {r: registers.part_bits(p) for r, p in parts.items() if p != 7}
             # A result in ST(0), or none, leaves nothing in eax that callers
-            # read, and a bool in al the rest of it (overrides.toml).
+            # read, and a bool in al or a word in ax the rest of it
+            # (overrides.toml).
             if ov.returns in ("st0", "none"):
                 gpr[EAX] = 0
             elif ov.returns == "al":
                 gpr[EAX] = 0xFF
+            elif ov.returns == "ax":
+                gpr[EAX] = 0xFFFF
         x87_args = any(where in X87_ARGS for where, _ in args_)
         if not has_x87 and (ov.returns == "st0" or ov.precision != (53,) or x87_args):
             raise ValueError(f"{path}: [{ov.name}] takes or returns its result or sets a precision or rounding "

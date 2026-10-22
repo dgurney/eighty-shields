@@ -1,0 +1,297 @@
+// The tile's methods (docs/re/map.md, "The vtable" and "The tile's other
+// methods"): its vtable's and its base's slots, which game code calls
+// through the vtable, and the few that it calls directly, native functions
+// (civ3/native.h) in civ3/game/tile_methods.cpp, and the resets in
+// civ3/game/tile.cpp. Where the original calls a method
+// through the vtable, so does its hand-written version (Tile::call_virtual),
+// so that a base tile, whose constructor runs with the base's vtable, gets
+// the base's method; hand-written callers do the same. The tile's set_flags,
+// clear_flags and set_resource recompute the city whose area it is in, and
+// stay recompiled for now.
+//
+// `player` is the player who looks, 0 for what is there: the tile's
+// get_overlays answers one out of sight with what they last saw. A bool of
+// the original's in al, which its callers test, is a bool here, and a word in
+// ax an int16_t (overrides.toml's `returns`); `kind` indexes the flags
+// unchecked, as the original does.
+#pragma once
+
+#include "civ3/game/map.h"
+#include "civ3/native.h"
+#include "civ3/view.h"
+
+namespace civ3 {
+
+// The objects of the lists of the colonies, airbases, radar towers and
+// outposts, by the tile's `building` (docs/re/map.md, "The tile's other
+// methods"), as far as the tile reads them: the same in both releases.
+struct MapBuildingLayout {
+	static constexpr bool partial = true;
+
+	uint8_t pad0[0x1c];                // its record's DataIO [likely]
+	uint32_t item_vtable;              // 0x1c, the list-item base's, whose address its list holds
+	uint8_t pad1[0x2c - 0x20];
+	uint8_t owner;                     // 0x2c, a player
+};
+static_assert(offsetof(MapBuildingLayout, item_vtable) == 0x1c);
+static_assert(offsetof(MapBuildingLayout, owner) == 0x2c);
+
+struct MapBuilding : View<MapBuilding, MapBuildingLayout> {
+	using View::View;
+	CIV3_FIELDS(item_vtable, owner)
+};
+
+namespace tile {
+
+// The improvements by the index has_improvement, add_improvement and
+// remove_improvement take: what is on the tile, each one's has_ method (a
+// colony is a building that is none of the other three), and the field the
+// last two are. add_improvement adds none of the river, the colony, the
+// airfield, the radar tower, the outpost and unknown_22.
+enum Improvement : int32_t {
+	river, goody_hut, camp, fortress, irrigation, mine, railroad, road, pollution, feature_19, colony, airfield,
+	radar, outpost, barricade, unknown_22, unknown_24, craters,
+};
+
+// The vtable's slots of both the tile and its base, in slot order. The
+// has_ methods of overlays test a bit of get_overlays(player), and of
+// features one of get_features().
+uint32_t terrain_flags(rc::Cpu& c, Tile t);
+// The base terrain: `type` where it is land below a flood plain, else
+// grassland; a water type, else coast below it and ocean above.
+void set_land_base(rc::Cpu& c, Tile t, int32_t type);
+void set_water_base(rc::Cpu& c, Tile t, int32_t type);
+// The terrain type, or the base terrain for Tile::any.
+void set_terrain(rc::Cpu& c, Tile t, int32_t type);
+// After reading a record of an older version (a scenario's old format with
+// `old_format`): flags split from old_flags, the terrain types of the old
+// format mapped to today's, and the version today's.
+void upgrade(rc::Cpu& c, Tile t, bool old_format);
+bool has_airfield(rc::Cpu& c, Tile t, uint32_t player);
+bool has_camp(rc::Cpu& c, Tile t, uint32_t player);
+bool has_feature_23(rc::Cpu& c, Tile t);
+// The version where it is 2 to 4 (set_stage's), else 0 [what for: not known].
+int32_t stage(rc::Cpu& c, Tile t);
+bool in_stage(rc::Cpu& c, Tile t);
+void set_stage(rc::Cpu& c, Tile t, int32_t v);
+bool is_pine_forest(rc::Cpu& c, Tile t);
+bool has_fortress(rc::Cpu& c, Tile t, uint32_t player);
+bool has_barricade(rc::Cpu& c, Tile t, uint32_t player);
+bool has_goody_hut(rc::Cpu& c, Tile t, uint32_t player);
+bool is_hills_or_mountains(rc::Cpu& c, Tile t);
+bool has_irrigation(rc::Cpu& c, Tile t, uint32_t player);
+bool has_mine(rc::Cpu& c, Tile t, uint32_t player);
+bool has_outpost(rc::Cpu& c, Tile t, uint32_t player);
+bool has_pollution(rc::Cpu& c, Tile t, uint32_t player);
+bool has_craters(rc::Cpu& c, Tile t, uint32_t player);
+bool has_pollution_or_craters(rc::Cpu& c, Tile t, uint32_t player);
+bool has_river(rc::Cpu& c, Tile t);
+// get_building is not -1.
+bool has_building(rc::Cpu& c, Tile t);
+bool has_feature_16(rc::Cpu& c, Tile t);
+bool has_feature_15(rc::Cpu& c, Tile t);
+bool is_snowcapped(rc::Cpu& c, Tile t);
+bool is_landmark(rc::Cpu& c, Tile t);
+void set_landmark(rc::Cpu& c, Tile t, bool on);
+bool has_feature_19(rc::Cpu& c, Tile t);
+bool has_radar(rc::Cpu& c, Tile t, uint32_t player);
+bool has_unknown_22(rc::Cpu& c, Tile t);
+bool is_water(rc::Cpu& c, Tile t);
+int32_t get_unknown_24(rc::Cpu& c, Tile t);
+uint8_t get_rivers(rc::Cpu& c, Tile t);
+uint8_t get_territory(rc::Cpu& c, Tile t);
+// The linker folded it with the same method of another class (Steam's vtable
+// at 0x00682538): the dword at 8.
+int32_t get_resource(rc::Cpu& c, Tile t);
+// get_unit (slot 0xa0) is DataIO's size() in both releases, which the linker
+// folded with it (civ3/engine/dataio.cpp): the dword at 0x0c, the tile's
+// `unit`.
+int32_t get_art(rc::Cpu& c, Tile t);
+uint32_t get_features(rc::Cpu& c, Tile t);
+int16_t get_barbarian_tribe(rc::Cpu& c, Tile t);
+int16_t get_city(rc::Cpu& c, Tile t);
+int16_t get_landmass(rc::Cpu& c, Tile t);
+int16_t get_building(rc::Cpu& c, Tile t);
+int16_t get_unknown_22(rc::Cpu& c, Tile t);
+int32_t base_terrain(rc::Cpu& c, Tile t);
+int32_t terrain_type(rc::Cpu& c, Tile t);
+// The rivers' bits of `mask` cleared, and remove_river once none is left.
+void clear_rivers(rc::Cpu& c, Tile t, uint8_t mask);
+// No rivers nor their features, and a flood plain made desert.
+void remove_river(rc::Cpu& c, Tile t);
+void set_art(rc::Cpu& c, Tile t, int32_t v);
+void set_barbarian_tribe(rc::Cpu& c, Tile t, int16_t v);
+// A city or building that is not -1 sets unknown_24 to 0 too.
+void set_city(rc::Cpu& c, Tile t, int16_t id);
+void set_landmass(rc::Cpu& c, Tile t, int16_t v);
+void set_unknown_24(rc::Cpu& c, Tile t, int32_t v);
+// Rivers added, and a desert made a flood plain.
+void add_rivers(rc::Cpu& c, Tile t, uint8_t mask);
+void set_building(rc::Cpu& c, Tile t, int16_t id);
+int32_t get_unknown_34(rc::Cpu& c, Tile t);
+void set_unknown_34(rc::Cpu& c, Tile t, int32_t v);
+void set_unit(rc::Cpu& c, Tile t, int32_t id);
+void set_territory(rc::Cpu& c, Tile t, uint8_t player);
+void set_unknown_22(rc::Cpu& c, Tile t, int16_t v);
+// Whether it has the improvement (unsigned: none above craters), for player
+// 0: the byte that its has_ method leaves in al, or 0 or 1.
+uint8_t has_improvement(rc::Cpu& c, Tile t, uint32_t which);
+// The terrain that its terrain's worker job (TERR worker_job) makes of it,
+// the map's of that job [likely], and its pollution's (TERR
+// pollution_effect); the base terrain for Tile::any. The first is -1 without
+// a job, the second as the record has it.
+int32_t terrain_rule_70(rc::Cpu& c, Tile t);
+int32_t terrain_rule_74(rc::Cpu& c, Tile t);
+// Adds and removes an improvement through the flag methods.
+void add_improvement(rc::Cpu& c, Tile t, uint32_t which);
+void remove_improvement(rc::Cpu& c, Tile t, uint32_t which);
+
+// The tile's own methods, where the base has others (tile::base below).
+Tile scalar_deleting_destructor(rc::Cpu& c, Tile t, uint32_t flags);
+// None on a city's or a colony's tile whose owner lacks the tech of the
+// road's or railroad's worker job; otherwise the base's.
+bool has_railroad(rc::Cpu& c, Tile t, uint32_t player);
+bool has_road(rc::Cpu& c, Tile t, uint32_t player);
+// What the player knows of the overlays: the base's for player 0 or one who
+// sees it now, else the low byte the player last saw.
+uint32_t get_overlays(rc::Cpu& c, Tile t, uint32_t player);
+// The owner of the city or building on it, or -1.
+int32_t city_owner(rc::Cpu& c, Tile t);
+int32_t building_owner(rc::Cpu& c, Tile t);
+// The base's, then the city whose area it is in recomputed and the map's
+// tiles around (x, y) redrawn.
+void set_terrain_at(rc::Cpu& c, Tile t, int32_t type, int32_t x, int32_t y);
+// The players' view of it cleared and its effect released, then the base's.
+void reset(rc::Cpu& c, Tile t, int32_t type);
+
+// The base's.
+namespace base {
+
+Tile scalar_deleting_destructor(rc::Cpu& c, Tile t, uint32_t flags);
+bool has_railroad(rc::Cpu& c, Tile t, uint32_t player);
+bool has_road(rc::Cpu& c, Tile t, uint32_t player);
+uint32_t get_overlays(rc::Cpu& c, Tile t, uint32_t player);
+// Clearing a road clears the railroad too.
+void clear_flags(rc::Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y);
+// Setting an overlay sets or clears those it goes with or excludes.
+void set_flags(rc::Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y);
+void set_resource(rc::Cpu& c, Tile t, int32_t v);
+// -1, after asking get_city or get_building.
+int32_t city_owner(rc::Cpu& c, Tile t);
+int32_t building_owner(rc::Cpu& c, Tile t);
+// The terrain and its base, then the map told of (x, y) unless both are -1.
+void set_terrain_at(rc::Cpu& c, Tile t, int32_t type, int32_t x, int32_t y);
+// The base's fields, the version and the terrain (docs/re/map.md, "Tiles").
+void reset(rc::Cpu& c, Tile t, int32_t type);
+
+} // namespace base
+
+// The tile's methods outside the vtable that the road methods and the path
+// search call.
+// get_city is not -1.
+bool has_city(rc::Cpu& c, Tile t);
+// A building that is not an airfield, a radar tower or an outpost.
+bool has_colony(rc::Cpu& c, Tile t);
+// Of its terrain's TERR record, or of the record's landmark for a landmark:
+// the irrigation bonus, the movement cost and the defence bonus.
+int32_t irrigation_bonus(rc::Cpu& c, Tile t);
+int32_t movement_cost(rc::Cpu& c, Tile t);
+int32_t defence_bonus(rc::Cpu& c, Tile t);
+// Whether it has a road that the player may use: one outside the territory
+// of a player at war with them.
+bool has_road_for(rc::Cpu& c, Tile t, uint8_t player);
+
+} // namespace tile
+
+} // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::tile::terrain_flags, tile_terrain_flags);
+CIV3_NATIVE(thiscall, civ3::tile::set_land_base, tile_set_land_base);
+CIV3_NATIVE(thiscall, civ3::tile::set_water_base, tile_set_water_base);
+CIV3_NATIVE(thiscall, civ3::tile::set_terrain, tile_set_terrain);
+CIV3_NATIVE(thiscall, civ3::tile::upgrade, tile_upgrade);
+CIV3_NATIVE(thiscall, civ3::tile::has_airfield, tile_has_airfield);
+CIV3_NATIVE(thiscall, civ3::tile::has_camp, tile_has_camp);
+CIV3_NATIVE(thiscall, civ3::tile::has_feature_23, tile_has_feature_23);
+CIV3_NATIVE(thiscall, civ3::tile::stage, tile_stage);
+CIV3_NATIVE(thiscall, civ3::tile::in_stage, tile_in_stage);
+CIV3_NATIVE(thiscall, civ3::tile::set_stage, tile_set_stage);
+CIV3_NATIVE(thiscall, civ3::tile::is_pine_forest, tile_is_pine_forest);
+CIV3_NATIVE(thiscall, civ3::tile::has_fortress, tile_has_fortress);
+CIV3_NATIVE(thiscall, civ3::tile::has_barricade, tile_has_barricade);
+CIV3_NATIVE(thiscall, civ3::tile::has_goody_hut, tile_has_goody_hut);
+CIV3_NATIVE(thiscall, civ3::tile::is_hills_or_mountains, tile_is_hills_or_mountains);
+CIV3_NATIVE(thiscall, civ3::tile::has_irrigation, tile_has_irrigation);
+CIV3_NATIVE(thiscall, civ3::tile::has_mine, tile_has_mine);
+CIV3_NATIVE(thiscall, civ3::tile::has_outpost, tile_has_outpost);
+CIV3_NATIVE(thiscall, civ3::tile::has_pollution, tile_has_pollution);
+CIV3_NATIVE(thiscall, civ3::tile::has_craters, tile_has_craters);
+CIV3_NATIVE(thiscall, civ3::tile::has_pollution_or_craters, tile_has_pollution_or_craters);
+CIV3_NATIVE(thiscall, civ3::tile::has_river, tile_has_river);
+CIV3_NATIVE(thiscall, civ3::tile::has_building, tile_has_building);
+CIV3_NATIVE(thiscall, civ3::tile::has_feature_16, tile_has_feature_16);
+CIV3_NATIVE(thiscall, civ3::tile::has_feature_15, tile_has_feature_15);
+CIV3_NATIVE(thiscall, civ3::tile::is_snowcapped, tile_is_snowcapped);
+CIV3_NATIVE(thiscall, civ3::tile::is_landmark, tile_is_landmark);
+CIV3_NATIVE(thiscall, civ3::tile::set_landmark, tile_set_landmark);
+CIV3_NATIVE(thiscall, civ3::tile::has_feature_19, tile_has_feature_19);
+CIV3_NATIVE(thiscall, civ3::tile::has_radar, tile_has_radar);
+CIV3_NATIVE(thiscall, civ3::tile::has_unknown_22, tile_has_unknown_22);
+CIV3_NATIVE(thiscall, civ3::tile::is_water, tile_is_water);
+CIV3_NATIVE(thiscall, civ3::tile::get_unknown_24, tile_get_unknown_24);
+CIV3_NATIVE(thiscall, civ3::tile::get_rivers, tile_get_rivers);
+CIV3_NATIVE(thiscall, civ3::tile::get_territory, tile_get_territory);
+CIV3_NATIVE(thiscall, civ3::tile::get_resource, tile_get_resource);
+CIV3_NATIVE(thiscall, civ3::tile::get_art, tile_get_art);
+CIV3_NATIVE(thiscall, civ3::tile::get_features, tile_get_features);
+CIV3_NATIVE(thiscall, civ3::tile::get_barbarian_tribe, tile_get_barbarian_tribe);
+CIV3_NATIVE(thiscall, civ3::tile::get_city, tile_get_city);
+CIV3_NATIVE(thiscall, civ3::tile::get_landmass, tile_get_landmass);
+CIV3_NATIVE(thiscall, civ3::tile::get_building, tile_get_building);
+CIV3_NATIVE(thiscall, civ3::tile::get_unknown_22, tile_get_unknown_22);
+CIV3_NATIVE(thiscall, civ3::tile::base_terrain, tile_base_terrain);
+CIV3_NATIVE(thiscall, civ3::tile::terrain_type, tile_terrain_type);
+CIV3_NATIVE(thiscall, civ3::tile::clear_rivers, tile_clear_rivers);
+CIV3_NATIVE(thiscall, civ3::tile::remove_river, tile_remove_river);
+CIV3_NATIVE(thiscall, civ3::tile::set_art, tile_set_art);
+CIV3_NATIVE(thiscall, civ3::tile::set_barbarian_tribe, tile_set_barbarian_tribe);
+CIV3_NATIVE(thiscall, civ3::tile::set_city, tile_set_city);
+CIV3_NATIVE(thiscall, civ3::tile::set_landmass, tile_set_landmass);
+CIV3_NATIVE(thiscall, civ3::tile::set_unknown_24, tile_set_unknown_24);
+CIV3_NATIVE(thiscall, civ3::tile::add_rivers, tile_add_rivers);
+CIV3_NATIVE(thiscall, civ3::tile::set_building, tile_set_building);
+CIV3_NATIVE(thiscall, civ3::tile::get_unknown_34, tile_get_unknown_34);
+CIV3_NATIVE(thiscall, civ3::tile::set_unknown_34, tile_set_unknown_34);
+CIV3_NATIVE(thiscall, civ3::tile::set_unit, tile_set_unit);
+CIV3_NATIVE(thiscall, civ3::tile::set_territory, tile_set_territory);
+CIV3_NATIVE(thiscall, civ3::tile::set_unknown_22, tile_set_unknown_22);
+CIV3_NATIVE(thiscall, civ3::tile::has_improvement, tile_has_improvement);
+CIV3_NATIVE(thiscall, civ3::tile::terrain_rule_70, tile_terrain_rule_70);
+CIV3_NATIVE(thiscall, civ3::tile::terrain_rule_74, tile_terrain_rule_74);
+CIV3_NATIVE(thiscall, civ3::tile::add_improvement, tile_add_improvement);
+CIV3_NATIVE(thiscall, civ3::tile::remove_improvement, tile_remove_improvement);
+CIV3_NATIVE(thiscall, civ3::tile::scalar_deleting_destructor, tile_scalar_deleting_destructor);
+CIV3_NATIVE(thiscall, civ3::tile::has_railroad, tile_has_railroad);
+CIV3_NATIVE(thiscall, civ3::tile::has_road, tile_has_road);
+CIV3_NATIVE(thiscall, civ3::tile::get_overlays, tile_get_overlays);
+CIV3_NATIVE(thiscall, civ3::tile::city_owner, tile_city_owner);
+CIV3_NATIVE(thiscall, civ3::tile::building_owner, tile_building_owner);
+CIV3_NATIVE(thiscall, civ3::tile::set_terrain_at, tile_set_terrain_at);
+CIV3_NATIVE(thiscall, civ3::tile::reset, tile_reset);
+CIV3_NATIVE(thiscall, civ3::tile::base::scalar_deleting_destructor, tile_base_scalar_deleting_destructor);
+CIV3_NATIVE(thiscall, civ3::tile::base::has_railroad, tile_base_has_railroad);
+CIV3_NATIVE(thiscall, civ3::tile::base::has_road, tile_base_has_road);
+CIV3_NATIVE(thiscall, civ3::tile::base::get_overlays, tile_base_get_overlays);
+CIV3_NATIVE(thiscall, civ3::tile::base::clear_flags, tile_base_clear_flags);
+CIV3_NATIVE(thiscall, civ3::tile::base::set_flags, tile_base_set_flags);
+CIV3_NATIVE(thiscall, civ3::tile::base::set_resource, tile_base_set_resource);
+CIV3_NATIVE(thiscall, civ3::tile::base::city_owner, tile_base_city_owner);
+CIV3_NATIVE(thiscall, civ3::tile::base::building_owner, tile_base_building_owner);
+CIV3_NATIVE(thiscall, civ3::tile::base::set_terrain_at, tile_base_set_terrain_at);
+CIV3_NATIVE(thiscall, civ3::tile::base::reset, tile_base_reset);
+CIV3_NATIVE(thiscall, civ3::tile::has_city, tile_has_city);
+CIV3_NATIVE(thiscall, civ3::tile::has_colony, tile_has_colony);
+CIV3_NATIVE(thiscall, civ3::tile::irrigation_bonus, tile_irrigation_bonus);
+CIV3_NATIVE(thiscall, civ3::tile::movement_cost, tile_movement_cost);
+CIV3_NATIVE(thiscall, civ3::tile::defence_bonus, tile_defence_bonus);
+CIV3_NATIVE(thiscall, civ3::tile::has_road_for, tile_has_road_for);

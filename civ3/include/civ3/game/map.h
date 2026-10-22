@@ -1,7 +1,8 @@
 // The map and its tiles (docs/re/map.md). The map is part of the scenario
 // (civ3/game/scenario.h), at the same offset in both releases, and the
 // coordinate helpers (civ3/game/map.cpp, civ3::map) take it as `this`. The
-// tiles' methods are in civ3/game/tile.cpp.
+// tiles' methods are in civ3/game/tile.cpp and civ3/game/tile_methods.cpp
+// (civ3/game/tile.h).
 #pragma once
 
 #include "civ3/engine/dataio.h"
