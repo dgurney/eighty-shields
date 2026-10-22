@@ -1059,12 +1059,14 @@ classes are in `docs/re/stack.md`, "Classes". Decisions:
   locals whose addresses it passes on (`civ3::call_at`, `civ3::import_at`,
   `civ3::method_at`, `civ3::virtual_at` and `civ3::direct_at`), and its calls push a
   return address that nothing reads. Its calls into the save class's recompiled
-  functions (WinMain, the queries of who holds a tile and of the units on it, and
-  `unit_add_escorter`) stay at the original's depths, as those reads find their frames
-  there, and so do its calls into those four units' queries and into the queries
-  that call them (`army_type`, `can_see_tile`, an army's recursion), which also hold
-  the callee-saved registers these save as the original holds them at the call
-  (`Holding` and `has_ability_at` in `civ3/game/unit_queries.cpp`). Otherwise its
+  functions (WinMain and `unit_add_escorter`) stay at the original's depths, as
+  those reads find their frames there, and so do its calls into those four units'
+  queries and into the queries that call them (`army_type`, `can_see_tile`, an
+  army's recursion, the strengths and sight, and the queries of who holds a tile
+  and of the units on it, #117), which also hold the callee-saved registers these
+  save as the original holds them at the call (`units::Holding` in
+  `civ3/include/civ3/game/unit.h`, and `has_ability_at` in
+  `civ3/game/unit_queries.cpp`). Otherwise its
   callee-saved registers hold what its own code leaves in them. The
   tester compares each dead byte by its last writer's keeps, and the stubs and
   callbacks that stand for game code log what is called, in order, with its arguments

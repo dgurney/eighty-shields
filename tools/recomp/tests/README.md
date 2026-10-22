@@ -646,8 +646,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   terrain's `default_landmark`), as far as their bytes are indexes of the
   jump's table; the lifter gets the jumps' targets from the copy, as the
   game's build gets them from the metadata. A tail jump
-  to an import (`jmp [slot]`, `getSystemCP`'s) reaches its stub, and other
-  indirect jumps (tail jumps through pointers) are refused.
+  to an import (`jmp [slot]`, `getSystemCP`'s) reaches its stub, one
+  through a pointer in an object (`jmp [edx+0x114]`, a vtable's slot) what
+  the state points it to, as an indirect call does, and other indirect
+  jumps (through a global) are refused.
   A copy may restore esp from ebp with `lea esp, [ebp-n]`, the epilogue of
   a frame with an exception registration (the C runtime's `__try` blocks,
   whose `__except` blocks the copies never enter).

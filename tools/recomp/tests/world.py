@@ -170,6 +170,9 @@ PLAYER_FOURCC = int.from_bytes(b"LEAD", "little")
 TILE_WORLD_SLOTS = {0xB8: "tile_get_landmass", 0x1C: "tile_has_camp", 0xB4: "tile_get_city", 0x8C: "tile_is_water",
                     0xA0: "dataio_size"}
 TILE_OVERLAYS_SLOT = 0xA8
+# has_building, city_owner and building_owner: gen_overrides' guests
+# tile_has_building_guest, tile_city_owner_guest and tile_building_owner_guest.
+TILE_HAS_BUILDING_SLOT, TILE_CITY_OWNER_SLOT, TILE_BUILDING_OWNER_SLOT = 0x68, 0x114, 0x118
 # terrain_type's, which is_water calls: gen_overrides' guest tile_terrain_type.
 TILE_TERRAIN_TYPE_SLOT = 0xC8
 # The vtable's slots (map.h's Tile::slot_count), and the most distinct tiles
@@ -180,8 +183,8 @@ TILE_POOL = 12
 
 def world_tile(rng: random.Random, vtable: int) -> bytearray:
     """A tile of a small world: mostly on one landmass, its overlays (a
-    barbarian camp now and then), mostly no city, and what each player has
-    explored and sees of it, as bits of a few players."""
+    barbarian camp now and then), mostly no city or building, and what each
+    player has explored and sees of it, as bits of a few players."""
     t = TILE
     data = random_object(rng, t)
     t.set(data, "vtable", vtable)
@@ -189,6 +192,8 @@ def world_tile(rng: random.Random, vtable: int) -> bytearray:
     # No city mostly, else mostly one of the first ids of a list (id-list).
     t.set(data, "city", -1 if rng.random() < 0.6 else rng.randrange(-2, 18) if rng.random() < 0.9 else
           rng.getrandbits(16))
+    # And no building mostly, else one of a few.
+    t.set(data, "building", -1 if rng.random() < 0.6 else rng.randrange(8))
     players = lambda share: sum(1 << p for p in range(32) if rng.random() < share) if rng.random() < 0.8 else \
         rng.getrandbits(32)
     # Mostly explored, now and then in sight.

@@ -302,6 +302,7 @@ agree with these in both releases.
 | `attack_strength()`, `defence_strength()` (`Unit_get_attack_strength`, `_defense_`) | 0x005cd2c0, 0x005cd420 / 0x005be6e0, 0x005be820 | () PRTO `attack` (0x60) and `defence` (0x58), or an army's mean of its units': their sum plus half their count, divided by it (`cdq; idiv`), unless that is -1; the type's defence is halved (`sar`) where `unknown_1ed` is set and it is above 1 (0x005cd573), an army's mean is not |
 | `can_see_tile(x, y)` (`Unit_can_see_tile`) | 0x005c8ad0 / 0x005ba010 | (`ret 8`) below |
 | `is_visible_to(player, p)` (`Unit_is_visible_to_civ`) | 0x005ca190 / 0x005bb650 | (`ret 8`) below |
+| `owner_seen_by(player)` | 0x00536e90 / 0x0052ca00 | (`ret 4`) its `owner`, or 0 (the barbarians) for a unit of hidden nationality (ability 0x11) not the player's, unless the player is -1 or 0 (`docs/re/map.md`, "Who holds a tile") |
 | `GameSetup::civ_alliance(civ)` | 0x005f1bd0 / 0x005e23c0 | (`ret 4`) the GAME object's `civ_alliances[i]` for the `i` with `playable_civs[i] == civ`, else 0 (none playable: a count of 0 or less) |
 
 The map's two helpers that the sight calls stay recompiled: half the sum

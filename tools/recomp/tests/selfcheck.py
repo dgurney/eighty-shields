@@ -1067,9 +1067,9 @@ HARMLESS_OVERRIDES = [
     # calls it 0x18 bytes lower.
     ("player_find_enemy_near", "calls city_owner_at higher, with another ebp", planted_source(
         os.path.join("game", "enemy_scan.cpp"), (
-            "civ3::call(c, civ3_city_owner_at, {nx, ny})",
-            "[&] { const uint32_t own = c.ebp; c.ebp = 0x5a5a5a5a;"
-            " const uint32_t r = civ3::call_at(c, depth, civ3_city_owner_at, {nx, ny}); c.ebp = own; return r; }()",
+            "civ3::direct<civ3::map::city_owner_at>(c, x_at, y_at)",
+            "[&] { const uint32_t own = c.ebp; c.ebp = 0x5a5a5a5a; const int32_t r ="
+            " civ3::direct_at<civ3::map::city_owner_at>(c, depth, x_at, y_at); c.ebp = own; return r; }()",
             1))),
 ]
 PLANTED_OVERRIDES += [
@@ -1077,13 +1077,14 @@ PLANTED_OVERRIDES += [
     # class's, kept.json).
     ("player_find_enemy_near", "calls the occupier higher", planted_source(
         os.path.join("game", "enemy_scan.cpp"), (
-            "civ3::call_at(c, occupier_depth, by_sight ?", "civ3::call_at(c, depth, by_sight ?", 1))),
+            "civ3::direct_at<civ3::map::combat_occupier_at>(c, occupier_depth,",
+            "civ3::direct_at<civ3::map::combat_occupier_at>(c, depth,", 1))),
     # What the original's run never wrote below the stack is what earlier
     # code left there.
     ("player_find_enemy_near", "calls city_owner_at lower", planted_source(
         os.path.join("game", "enemy_scan.cpp"), (
-            "civ3::call(c, civ3_city_owner_at, {nx, ny})",
-            "civ3::call_at(c, occupier_depth + 0x20, civ3_city_owner_at, {nx, ny})", 1))),
+            "civ3::direct<civ3::map::city_owner_at>(c, x_at, y_at)",
+            "civ3::direct_at<civ3::map::city_owner_at>(c, occupier_depth + 0x20, x_at, y_at)", 1))),
 ]
 
 

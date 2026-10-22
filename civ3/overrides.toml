@@ -2358,30 +2358,61 @@ args = ["ecx=world-player", "map-x", "map-y"]
 globals = { map = "map-world" }
 level = "native"
 
+# Who holds a tile (civ3/game/occupancy.cpp, docs/re/map.md, "Who holds a
+# tile"), the same code in both releases but for the registers and frames.
+# The places are around the unit of a world of units (tests/unit_queries.py)
+# on a world's map, whose tiles answer the owners of a city and a building
+# from their fields. Their callers' tests have them as the tester's stubs.
 [city_owner_at]
 steam = 0x0057a150
 gog = 0x0056d770
-recompiled = true
+args = ["map-x", "map-y"]
+globals = { map = "map-world" }
+level = "native"
 
 [building_owner_at]
 steam = 0x0057a180
 gog = 0x0056d7a0
-recompiled = true
+args = ["map-x", "map-y"]
+globals = { map = "map-world" }
+level = "native"
 
 [combat_occupier_at]
 steam = 0x00579cc0
 gog = 0x0056d340
-recompiled = true
+args = ["query-at-x", "query-at-y", "query-owner", "bool"]
+globals = { map = "map-world" }
+level = "native"
 
 [occupier_at]
 steam = 0x00579ff0
 gog = 0x0056d630
-recompiled = true
+args = ["query-at-x", "query-at-y", "query-owner", "bool"]
+globals = { map = "map-world" }
+level = "native"
 
+[holder_at]
+steam = 0x0057a1b0
+gog = 0x0056d7d0
+args = ["query-at-x", "query-at-y", "query-owner", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+# The filters by a, b and d: players, unit types, abilities, strategies,
+# containers, states and actions (a word in the top 4 bits).
 [count_units_at]
 steam = 0x005b4350
 gog = 0x005a6060
-recompiled = true
+args = ["query-at-x", "query-at-y", "query-filter", "query-filter-arg", "query-filter-arg", "query-filter-arg"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_owner_seen_by]
+steam = 0x00536e90
+gog = 0x0052ca00
+args = ["ecx=query-unit", "query-owner"]
+globals = { map = "map-world" }
+level = "native"
 
 # The players (civ3/game/player.cpp, docs/re/players.md), the same code in
 # both releases but for scheduling and registers. The tester's player is a

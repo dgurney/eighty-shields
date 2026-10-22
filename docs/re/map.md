@@ -528,3 +528,107 @@ a city is null or the two are the same the original sets only al, and
 leaves the rest of eax as it finds it, but its callers read only al
 (`overrides.toml`'s `returns = "al"`, which the recompiler checks against
 `registers.py`'s reads).
+
+## Who holds a tile
+
+The queries of who is at (x, y), which the enemy scan (`docs/re/players.md`),
+the path search's cost, combat and the AI call. All are cdecl and give a
+player's id, or -1 for none; they are hand-written at `native` in
+`civ3/game/occupancy.cpp` (#117), and the enemy scan calls them directly.
+The two releases' code is the same but for the registers and frames.
+
+| Function | Steam | GOG | Calls (golden master) |
+|---|---|---|---|
+| `city_owner_at(x, y)`: the tile's `city_owner` (slot 0x114) | 0x0057a150 | 0x0056d770 | 8,949,909 |
+| `building_owner_at(x, y)`: the tile's `building_owner` (slot 0x118) | 0x0057a180 | 0x0056d7a0 | 5,562,581 |
+| `combat_occupier_at(x, y, player, by_sight)`: whose unit a combat at (x, y) would meet | 0x00579cc0 | 0x0056d340 | 37,496,145 |
+| `occupier_at(x, y, player, by_sight)`: whose unit is at (x, y) | 0x00579ff0 | 0x0056d630 | 526,201 |
+| `holder_at(x, y, player, by_sight)`: who holds (x, y) as the player sees it (C3X's `get_tile_occupier_id`) | 0x0057a1b0 | 0x0056d7d0 | 8,598,684 |
+| `unit_owner_seen_by(player)`: thiscall on a unit, `ret 4` | 0x00536e90 | 0x0052ca00 | 292,908 |
+| `count_units_at(x, y, filter, a, b, d)`: the units at (x, y) that pass a filter | 0x005b4350 | 0x005a6060 | 2,128,778 |
+
+**The owners of the city and the building** look the tile up as `tile_at`
+does, inline, without checking (x, y), and tail-jump to its method.
+
+**The occupiers.** `combat_occupier_at` and `occupier_at` give -1 off the
+map, and walk the tile's units (`tile_units_get`, the first through the
+tile's `get_unit`; the units by the unit list, `IdList::object` inline).
+A unit counts where `by_sight` is false, the player is -1 or the player
+sees it (`Unit_is_visible_to_civ(player, 1)`, `docs/re/units.md`), and for
+the combat only one with an attack or a defence above 0. Of a unit that
+counts, one of hidden nationality (ability 0x11, C3X's
+`UTA_Hidden_Nationality`) makes the result the barbarians (0), unless the
+player is -1, the barbarians or its owner; else the result is its owner,
+and the walk stops at the first that is not 0. So the barbarians are the
+result only where no other player's unit counts. `unit_owner_seen_by` is
+the same test for one unit: 0 for a unit of hidden nationality not the
+player's (but for -1 and 0), else its owner.
+
+**The holder** (`holder_at`, `respect_unit_invisibility` in C3X) is the
+owner of the city on the tile (`tile_has_city`, then `city_owner`); else on
+a tile with a building (`has_building`, slot 0x68) the first owner but the
+barbarians of a unit there that the player sees (as `by_sight` above, then
+`unit_owner_seen_by`), or the barbarians where those are all that is
+there, or the building's owner where the player sees no unit; else the
+same of the units, -1 for none. A result of -1 is the barbarians (0) where
+the tile has a camp (`has_camp`, slot 0x1c). It walks the units only where
+`map_in_bounds(x, y)`, through `tile_at`; it looks up the city and the
+building without the check. The camp's player is the player but for -1,
+for which the original's `sete; dec; and` leaves the bits above the low
+byte of what the register held: Steam's ecx, the map that `map_tile`
+leaves in it (0x009e9b00), and GOG's ebx, the caller's.
+
+**The count** gives 0 where `map_in_bounds(x, y)` is false, and otherwise
+counts the tile's units, each by `filter` (a jump table of 0x17 cases;
+above them none counts). "Seen by p" is `p == -1` or `is_visible_to(p, 1)`,
+which each filter asks first; "in c" is `c == -1` or the unit's
+`container` is c; the unit type's fields are PRTO's (`docs/re/bic.md`):
+
+| Filter | Counts a unit that | C3X |
+|---|---|---|
+| 0 | is seen by a | `UF_0` |
+| 1 | is seen by b, of type a | |
+| 2 | is seen by b, with AI strategy a (`ai_strategies` bit a, modulo 32) | `UF_AI_STRAT_A_VIS_TO_B` |
+| 3 | as 2, escorting none (`escortee` -1) and in no container | `UF_NO_ESCORTEE_OR_CONTAINER_AI_STRAT_A_VIS_TO_B` |
+| 4 | is of class b (-1 for any), seen by a, with an attack or a defence above 0 | |
+| 5, 6, 7 | as 4, with an attack, a defence or a bombard strength above 0 | `UF_ATTACKER_`, `UF_DEFENDER_`, `UF_BOMBARDER_VIS_TO_A_OF_CLASS_B` |
+| 8 | is seen by b, with ability a | |
+| 9 | is seen by a: in a container it takes one off the count, else adds its type's `capacity`, one more for an army whose owner has a wonder of small wonder flag 4 (`Leader_count_wonders_with_small_flag(4, 0)`) | |
+| 0xa, 0xb, 0xc | is seen by d, in b, of type a, with strategy a or with ability a | |
+| 0xd | is seen by b, in a, amphibious (ability 6) with an attack above 0, and with blitz (2) where its `status` has bit 2 | |
+| 0xe | is seen by b, in state a | `UF_IN_STATE_A_VIS_TO_B` |
+| 0xf, 0x10 | is seen by b, with an action of a (the word of `actions` in a's top 4 bits, unchecked, and a's other bits) | |
+| 0x11 | is seen by a, with its dword at 0x22c not 0 | |
+| 0x12, 0x13 | is seen by a, with ability 0x1d or 0xd | `UF_KING_VIS_TO_A` is 0x12 |
+| 0x14 | is seen by b, in a, with ability 0xd | |
+| 0x15, 0x16 | is seen by a; seen by b and in a; with a captive's race (`captive_race` not -1) | |
+
+The enemy scan counts with filter 0 and -1, -1, -1: the units of a camp.
+
+**Registers and frames.** The units' queries these call save callee-saved
+registers where the game's date reads them (`docs/re/units.md`, "The
+queries", and `docs/re/stack.md`): `has_ability` saves ebx (Steam's top
+three bytes) and edi, and its callers `attack_strength`,
+`defence_strength` and `is_visible_to` pass on the edi they are called with.
+So these call at the original's depths (16 below the entry esp in
+`occupier_at` and the count, 16 in Steam's combat and 12 in GOG's, 20 in
+Steam's `holder_at` and 16 in GOG's, 4 in `unit_owner_seen_by`), with the
+registers the original holds there (`units::Holding`): what the combat has
+found so far in edi, and the caller's ebx in its top bytes; the walk's next
+slot in edi and the player in ebx for `occupier_at`; y in edi and Steam's
+player in ebx for `holder_at`; a in edi and b in ebx for the count. Their
+own frames no run reads (`kept.json`). The combat keeps the walk's next
+slot in x's argument slot, the count in y's, and `occupier_at` in edi.
+`holder_at` keeps more there, which the hand-written function writes as
+the original does: Steam keeps what it finds in y's slot and the walks'
+next slot in x's; GOG halves x's low word in its slot, keeps the building's
+owner in a local, and the walk's next slot in y's on a building's tile and
+in x's elsewhere, where it keeps what it finds in y's.
+
+The tester runs them over a world of units (`tools/recomp/tests/
+unit_queries.py`, places mostly at its unit's stack) on a world's map, whose
+tiles answer `has_building`, `city_owner` and `building_owner` from their
+fields (`gen_overrides.py`'s guests); their callers' tests have them as
+stubs. Two details no state shows: an owner of -1, which stops the
+building tile's walk as any owner but 0 does, and the bits above the camp
+player's low byte, which the tile's `get_overlays` guest does not read.

@@ -10,8 +10,11 @@
 #include "civ3/engine/dataio.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/id_list.h"
+#include "civ3/game/map.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
+
+#include <optional>
 
 namespace civ3 {
 
@@ -353,6 +356,10 @@ bool can_see_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // military map, or one with a unit near it that detects the invisible and
 // sees its tile. The last argument is passed on only to the army's.
 bool is_visible_to(rc::Cpu& c, Unit u, int32_t player, uint32_t unused);
+// Its owner as a player sees it: the barbarians (0) for a unit of hidden
+// nationality that is not the player's, unless the player is -1 or the
+// barbarians themselves.
+int32_t owner_seen_by(rc::Cpu& c, Unit u, int32_t player);
 
 } // namespace units
 
@@ -378,6 +385,56 @@ CIV3_NATIVE(thiscall, civ3::units::max_move_points, unit_max_move_points);
 CIV3_NATIVE(thiscall, civ3::units::max_hit_points, unit_max_hit_points);
 CIV3_NATIVE(thiscall, civ3::units::attack_strength, unit_attack_strength);
 CIV3_NATIVE(thiscall, civ3::units::defence_strength, unit_defence_strength);
+CIV3_NATIVE(thiscall, civ3::units::owner_seen_by, unit_owner_seen_by);
 CIV3_NATIVE(thiscall, civ3::units::can_see_tile, unit_can_see_tile);
 CIV3_NATIVE(thiscall, civ3::units::is_visible_to, unit_is_visible_to);
 CIV3_NATIVE(cdecl, civ3::biq::unit_type::max_move_points, unit_type_max_move_points);
+
+namespace civ3::units {
+
+// The game's date is copied from a stack temporary that nothing sets in full
+// (docs/re/stack.md, "What the reads change"), and holds bytes of the frames
+// of has_ability, max_move_points, max_hit_points (Steam's) and the unit
+// type's max_move_points (tools/recomp/data/kept.json): the registers they
+// save among them. Their callers, and the callers of what calls them, call at
+// the original's depths and set the callee-saved registers as the original
+// holds them at the call: set for the call, then the caller's again. Those
+// not given keep what the caller holds.
+struct Holding {
+	std::optional<uint32_t> ebx = {}, esi = {}, edi = {}, ebp = {};
+};
+
+template <class F> auto holding(rc::Cpu& c, const Holding& h, F&& f) {
+	const uint32_t ebx = c.ebx, esi = c.esi, edi = c.edi, ebp = c.ebp;
+	if (h.ebx) c.ebx = *h.ebx;
+	if (h.esi) c.esi = *h.esi;
+	if (h.edi) c.edi = *h.edi;
+	if (h.ebp) c.ebp = *h.ebp;
+	const auto r = f();
+	c.ebx = ebx;
+	c.esi = esi;
+	c.edi = edi;
+	c.ebp = ebp;
+	return r;
+}
+
+// A walk of the units on a tile as the original's: the first through the
+// tile's get_unit and tile_units_get, with the walk's `next` a local of the
+// frame at `next` (its address is passed), and the others as the original
+// inlines tile_units_get. The calls are `depth` below the entry esp, the
+// virtual one 4 lower: below tile_units_get's second argument, which the
+// original pushes first.
+struct Stack {
+	rc::Cpu& c;
+	uint32_t next;
+
+	int32_t first(const Tile& t, uint32_t depth) const {
+		const auto slot = static_cast<int32_t>(virtual_at(c, depth + 4, t.addr, Tile::get_unit));
+		return direct_at<tile_units::get>(c, depth, the_tile_units(c), slot, gaddr<int32_t>(next));
+	}
+	int32_t after() const {
+		return tile_units::get(c, the_tile_units(c), static_cast<int32_t>(rc::rd32(c.mem, next)), gaddr<int32_t>(next));
+	}
+};
+
+} // namespace civ3::units

@@ -24,8 +24,6 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
-#include <optional>
-
 CIV3_RECOMPILED(map_distance_sum);
 CIV3_RECOMPILED(map_neighbor_index);
 
@@ -36,6 +34,9 @@ using civ3::Map;
 using civ3::Tile;
 using civ3::Unit;
 using civ3::biq::UnitType;
+using civ3::units::Holding;
+using civ3::units::holding;
+using civ3::units::Stack;
 using rc::Cpu;
 
 constexpr int32_t no_type = -1;
@@ -71,28 +72,6 @@ int32_t tile_index(const Map& map, int32_t x, int32_t y) {
 	                             ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF);
 }
 
-// The callee-saved registers as the original holds them at a call into a
-// function that saves them where the date reads them (above), and into
-// those that call one: set for the call, then the caller's again. Those not
-// given keep what the caller holds.
-struct Holding {
-	std::optional<uint32_t> ebx = {}, esi = {}, edi = {}, ebp = {};
-};
-
-template <class F> auto holding(Cpu& c, const Holding& h, F&& f) {
-	const uint32_t ebx = c.ebx, esi = c.esi, edi = c.edi, ebp = c.ebp;
-	if (h.ebx) c.ebx = *h.ebx;
-	if (h.esi) c.esi = *h.esi;
-	if (h.edi) c.edi = *h.edi;
-	if (h.ebp) c.ebp = *h.ebp;
-	const auto r = f();
-	c.ebx = ebx;
-	c.esi = esi;
-	c.edi = edi;
-	c.ebp = ebp;
-	return r;
-}
-
 // What the original's frame holds at `at` from the entry esp as it returns,
 // and an offset that differs between the releases' frames.
 void keep(Cpu& c, int32_t at, uint32_t v) { rc::wr32(c.mem, c.esp + static_cast<uint32_t>(at), v); }
@@ -115,27 +94,6 @@ bool has_ability_at(Cpu& c, uint32_t depth, const Unit& u, uint32_t ability, uin
 		return civ3::direct_at<civ3::units::has_ability>(c, depth, u, static_cast<int32_t>(ability));
 	});
 }
-
-// A walk of the units on a tile as the original's: the first through the
-// tile's get_unit and tile_units_get, with the walk's `next` a local of the
-// frame at `next` (its address is passed), and the others as the original
-// inlines tile_units_get. The calls are `depth` below the entry esp, the
-// virtual one 4 lower: below tile_units_get's second argument, which the
-// original pushes first.
-struct Stack {
-	Cpu& c;
-	uint32_t next;
-
-	int32_t first(const Tile& t, uint32_t depth) const {
-		const auto slot = static_cast<int32_t>(civ3::virtual_at(c, depth + 4, t.addr, Tile::get_unit));
-		return civ3::direct_at<civ3::tile_units::get>(c, depth, civ3::the_tile_units(c), slot,
-		                                              civ3::gaddr<int32_t>(next));
-	}
-	int32_t after() const {
-		return civ3::tile_units::get(c, civ3::the_tile_units(c), static_cast<int32_t>(rc::rd32(c.mem, next)),
-		                             civ3::gaddr<int32_t>(next));
-	}
-};
 
 // The units in an army: those on its tile whose container is its id. The
 // tile is the one in_bounds lets through, as tile_at's (`tile_at`) or

@@ -28,10 +28,17 @@ registers the kinds among its combined ones, whose edge cases combine:
   and then on the map's edges, -1 or any;
 - query-game-setup, query-civ: a GAME object of its own, its playable
   civilizations and their alliances (none, a few, a negative count), and a
-  civilization: mostly a playable one, else one it lacks or any.
+  civilization: mostly a playable one, else one it lacks or any;
+- query-at-x, query-at-y: a world as a query-unit's, which the first makes,
+  and a place around its unit, as query-x and query-y but mostly the
+  unit's own, for the queries of who holds a tile (civ3/game/occupancy.cpp);
+- query-filter, query-filter-arg: a filter of the count of the units on a
+  tile, mostly one of the 0x17 it has, and its arguments: a player, -1, a
+  unit type, an ability, a strategy, a state or a container (small), an
+  action (a word of UnitType's actions in the top 4 bits) or any.
 
 The kinds but the first of each pair need it first among the arguments
-(ecx)."""
+(ecx, or x)."""
 
 from __future__ import annotations
 
@@ -44,17 +51,19 @@ M32 = 0xFFFFFFFF
 
 # The unit, as far as the queries read it (civ3/include/civ3/game/unit.h):
 # its fields and its list item at 0x1c, and the rest random bytes.
-UNIT_SIZE, UNIT_ITEM = 0x200, 0x1C
+UNIT_SIZE, UNIT_ITEM = 0x230, 0x1C
 UNIT = {"id": 0x20, "x": 0x24, "y": 0x28, "owner": 0x34, "type": 0x40, "experience": 0x44, "container": 0x60,
         "state": 0x64, "escortee": 0x1C4}
-UNIT_1ED = 0x1ED
+UNIT_1ED, UNIT_CAPTIVE_RACE, UNIT_22C = 0x1ED, 0x1EC, 0x22C
 # A unit type (civ3/include/civ3/game/biq/unit_type.h) and its abilities.
 TYPE_SIZE = 0x138
 TYPE = {"defence": 0x58, "attack": 0x60, "movement": 0x70, "abilities": 0x88, "unit_class": 0x9C,
         "hit_point_bonus": 0xA4, "more_abilities": 0x130}
 TYPE_IGNORES, TERRAINS = 0xC0, 14
-ARMY, RADAR, INVISIBLE, DETECTS = 0x12, 5, 7, 0x16
-TESTED = (ARMY, RADAR, INVISIBLE, DETECTS)
+ARMY, RADAR, INVISIBLE, DETECTS, HIDDEN = 0x12, 5, 7, 0x16, 0x11
+# Those of the count's filters too: blitz, amphibious, 0xd and 0x1d.
+FILTERED = (2, 6, 0x0D, 0x1D)
+TESTED = (ARMY, RADAR, INVISIBLE, DETECTS, HIDDEN)
 SEA = 1
 # The experience levels (EXPR, 0x2c bytes) and their hit points.
 EXPR_SIZE, EXPR_HP = 0x2C, 0x24
@@ -84,13 +93,20 @@ UNIT_WORLDS = [(False, True, 0, True, False, 3), (True, False, 2, True, False, 3
 OWNER_EDGES, ABILITY_EDGES, TERRAIN_EDGES, PLACE_EDGES = 6, 8, 5, 6
 SETUP_COUNTS = (0, 1, 3, M32)
 CIV_EDGES = 3
+# The count's filters, the last of them past those it has, and their
+# arguments' edge cases.
+FILTERS = 0x17
+FILTER_ARGS = (M32, 1, 0x1D, 0x20000004)
 KINDS = {"query-unit": len(UNIT_WORLDS), "query-unit-type": 1, "query-owner": OWNER_EDGES,
          "query-ability": ABILITY_EDGES, "query-terrain": TERRAIN_EDGES, "query-x": PLACE_EDGES,
-         "query-y": PLACE_EDGES, "query-game-setup": len(SETUP_COUNTS), "query-civ": CIV_EDGES}
+         "query-y": PLACE_EDGES, "query-game-setup": len(SETUP_COUNTS), "query-civ": CIV_EDGES,
+         "query-at-x": 2, "query-at-y": 2, "query-filter": FILTERS + 1,
+         "query-filter-arg": len(FILTER_ARGS)}
 # The kinds that make a world, before those that take from it.
-FIRST = ("query-unit", "query-unit-type", "query-game-setup")
+FIRST = ("query-unit", "query-unit-type", "query-game-setup", "query-at-x")
 # The callbacks the kinds' worlds use: the civilizations' has_trait.
-GUESTS = {"query-unit": (("thiscall1", None),), "query-unit-type": (("thiscall1", None),)}
+GUESTS = {"query-unit": (("thiscall1", None),), "query-unit-type": (("thiscall1", None),),
+          "query-at-x": (("thiscall1", None),)}
 
 
 def w32(st, a: int, v: int):
@@ -133,7 +149,7 @@ def unit_types(rng: random.Random, n: int) -> bytes:
         at = TYPE_SIZE * i
         values = {"defence": rng.randrange(-1, 13), "attack": rng.randrange(-1, 13), "movement": rng.randrange(5),
                   "unit_class": rng.choice((0, 0, SEA, SEA, 2)) if rng.random() < 0.95 else rng.getrandbits(32),
-                  "hit_point_bonus": rng.randrange(-3, 4), "abilities": few(rng, TESTED, 0.4),
+                  "hit_point_bonus": rng.randrange(-3, 4), "abilities": few(rng, TESTED + FILTERED, 0.3),
                   "more_abilities": few(rng, (0, 1, 2), 0.3)}
         for field, v in values.items():
             struct.pack_into("<I", data, at + TYPE[field], v & M32)
@@ -154,6 +170,10 @@ def unit_object(rng: random.Random, uid: int, x: int, y: int, owner_: int, ntype
     for field, v in values.items():
         struct.pack_into("<I", data, UNIT[field], v & M32)
     data[UNIT_1ED] = rng.choice((0, 0, 1, rng.randrange(256)))
+    # What the count's filters read: a captive's race, -1 for none, and the
+    # dword at 0x22c, mostly 0.
+    data[UNIT_CAPTIVE_RACE] = rng.choice((0xFF, 0xFF, rng.randrange(256)))
+    struct.pack_into("<I", data, UNIT_22C, rng.choice((0, 0, 1, rng.getrandbits(32))))
     return data
 
 
@@ -380,6 +400,22 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         if e == 0 and civ_ids:
             return rng.choice(civ_ids)
         return rng.choice([v for v in range(9) if v not in civ_ids] or [8]) if e < 2 else rng.getrandbits(32)
+    if base == "query-filter":
+        e = edge if edge is not None else rng.choices(range(FILTERS + 2), (1,) * (FILTERS + 1) + (FILTERS * 4,))[0]
+        if e < FILTERS + 1:
+            return e
+        return rng.randrange(FILTERS) if rng.random() < 0.95 else rng.choice((M32, rng.getrandbits(32)))
+    if base == "query-filter-arg":
+        if edge is not None:
+            return FILTER_ARGS[edge]
+        return rng.choice((M32, M32, rng.randrange(PLAYERS), rng.randrange(PLAYERS), rng.randrange(0x20),
+                           rng.choice(TESTED + FILTERED), rng.randrange(5) << 28 | 1 << rng.randrange(28),
+                           rng.getrandbits(32)))
+    at = base in ("query-at-x", "query-at-y")
+    if base == "query-at-x":
+        make_world(rng, lay, st, places, guests, ctx, None)
+    if at:
+        base = "query-x" if base == "query-at-x" else "query-y"
     q = ctx.get("query")
     if q is None:
         raise RuntimeError(f"a {base} argument needs a query-unit or query-unit-type before it")
@@ -398,5 +434,11 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if "x" not in q:
         raise RuntimeError(f"a {base} argument needs a query-unit before it")
     centre, size = (q["x"], m["width"]) if base == "query-x" else (q["y"], m["height"])
+    # The queries of who holds a tile mostly look at the unit's own, where
+    # its stack is: their edge states at it or at one of query-x's places.
+    if at and (edge == 0 or edge is None and rng.random() < 0.6):
+        return centre & M32
+    if at:
+        edge = None if edge is None else rng.randrange(PLACE_EDGES + 1)
     e = edge if edge is not None else rng.choices(range(PLACE_EDGES + 1), (1,) * PLACE_EDGES + (10,))[0]
     return [centre, centre + 3, centre - 4, 0, size - 1, M32, centre + rng.randrange(-3, 4)][e] & M32

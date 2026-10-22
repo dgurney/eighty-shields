@@ -8,12 +8,6 @@
 #include "civ3/game/player.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(city_owner_at);
-CIV3_RECOMPILED(building_owner_at);
-CIV3_RECOMPILED(combat_occupier_at);
-CIV3_RECOMPILED(occupier_at);
-CIV3_RECOMPILED(count_units_at);
-
 namespace {
 
 using civ3::Tile;
@@ -26,7 +20,7 @@ using rc::Cpu;
 // tools/recomp/data/kept.json).
 constexpr uint32_t dx_at = 0x14, dy_at = 0x10, depth = dx_at, occupier_depth = 0x2c;
 // What count_units_at takes for any unit kind.
-constexpr uint32_t any = 0xFFFFFFFFu;
+constexpr int32_t any = -1;
 constexpr uint32_t barbarians = 0;
 
 // The tile at (x, y), as tile_at computes its index: the original inlines it.
@@ -83,21 +77,23 @@ CIV3_THISCALL(player_find_enemy_near, 9) {
 		if (human && !(tile(c, map, nx, ny).explored() & bit)) continue;
 		uint32_t owner;
 		bool in_sight = !human;
+		const auto x_at = static_cast<int32_t>(nx), y_at = static_cast<int32_t>(ny);
 		if (human) {
 			// The tile's sight, from tile_at's calls.
-			const auto x_at = static_cast<int32_t>(nx), y_at = static_cast<int32_t>(ny);
 			const uint32_t v0 = tile(c, map, nx, ny).visible()[0];
 			const uint32_t v1 = civ3::direct<civ3::map::tile_at>(c, x_at, y_at).visible()[1];
 			const uint32_t v2 = civ3::direct<civ3::map::tile_at>(c, x_at, y_at).visible()[2];
 			in_sight = (v0 | v1 | v2 | civ3::direct<civ3::map::tile_at>(c, x_at, y_at).visible_too()) & bit;
 		}
 		if (in_sight) {
-			owner = civ3::call_at(c, occupier_depth, by_sight ? civ3_combat_occupier_at : civ3_occupier_at,
-			                      {nx, ny, id, 1});
+			const auto player = static_cast<int32_t>(id);
+			owner = static_cast<uint32_t>(
+				by_sight ? civ3::direct_at<civ3::map::combat_occupier_at>(c, occupier_depth, x_at, y_at, player, true)
+				         : civ3::direct_at<civ3::map::occupier_at>(c, occupier_depth, x_at, y_at, player, true));
 			if (owner == 0xFFFFFFFFu) continue;
 		} else {
-			owner = civ3::call(c, civ3_city_owner_at, {nx, ny});
-			if (owner == 0xFFFFFFFFu) owner = civ3::call(c, civ3_building_owner_at, {nx, ny});
+			owner = static_cast<uint32_t>(civ3::direct<civ3::map::city_owner_at>(c, x_at, y_at));
+			if (owner == 0xFFFFFFFFu) owner = static_cast<uint32_t>(civ3::direct<civ3::map::building_owner_at>(c, x_at, y_at));
 			if (owner == 0xFFFFFFFFu) {
 				if (!has_camp(c, tile(c, map, nx, ny), id)) continue;
 				owner = barbarians;
@@ -108,8 +104,7 @@ CIV3_THISCALL(player_find_enemy_near, 9) {
 		if (at_peace_only && p.at_war()[owner]) continue;
 		if (!with_barbarians && owner == barbarians) continue;
 		if (camps_need_units && owner == barbarians && has_camp(c, tile(c, map, nx, ny), barbarians) &&
-		    static_cast<int32_t>(civ3::call_at(c, occupier_depth, civ3_count_units_at,
-		                                       {nx, ny, barbarians, any, any, any})) <= 1)
+		    civ3::direct_at<civ3::map::count_units_at>(c, occupier_depth, x_at, y_at, barbarians, any, any, any) <= 1)
 			continue;
 		if (found) rc::wr32(c.mem, found, static_cast<uint32_t>(i));
 		return (found & 0xFFFFFF00u) | 1;

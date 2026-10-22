@@ -283,6 +283,28 @@ int32_t distance(rc::Cpu& c, Map map, int32_t x1, int32_t y1, int32_t x2, int32_
 // The city at (x, y) on the game's map, or none.
 City city_at(rc::Cpu& c, int32_t x, int32_t y);
 
+// Who holds (x, y) on the game's map (civ3/game/occupancy.cpp,
+// docs/re/map.md, "Who holds a tile"), as player ids, -1 for none. The owner
+// of the city there, and of the colony (or other building) there.
+int32_t city_owner_at(rc::Cpu& c, int32_t x, int32_t y);
+int32_t building_owner_at(rc::Cpu& c, int32_t x, int32_t y);
+// The owner of the first unit there that a combat would meet, one with an
+// attack or a defence, of those the player sees where `by_sight`: a unit of
+// hidden nationality not the player's counts as the barbarians', and the
+// barbarians' only where no one else's unit is there.
+int32_t combat_occupier_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sight);
+// The same of any unit there.
+int32_t occupier_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sight);
+// The holder of (x, y) as the player sees it: the owner of the city there;
+// else that of the first unit there that the player sees, where `by_sight`,
+// as units::owner_seen_by gives it, the barbarians only where theirs are all
+// there is, and on a building's tile the building's owner where it sees none;
+// and for none the barbarians (0) where the tile has a camp.
+int32_t holder_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sight);
+// The units at (x, y) that pass a filter of three arguments (docs/re/map.md),
+// or with some filters what they carry.
+int32_t count_units_at(rc::Cpu& c, int32_t x, int32_t y, uint32_t filter, int32_t a, int32_t b, int32_t d);
+
 } // namespace map
 
 } // namespace civ3
@@ -297,3 +319,9 @@ CIV3_NATIVE(thiscall, civ3::map::distance_x, map_distance_x);
 CIV3_NATIVE(thiscall, civ3::map::distance_y, map_distance_y);
 CIV3_NATIVE(thiscall, civ3::map::distance, map_distance);
 CIV3_NATIVE(cdecl, civ3::map::city_at, city_at);
+CIV3_NATIVE(cdecl, civ3::map::city_owner_at, city_owner_at);
+CIV3_NATIVE(cdecl, civ3::map::building_owner_at, building_owner_at);
+CIV3_NATIVE(cdecl, civ3::map::combat_occupier_at, combat_occupier_at);
+CIV3_NATIVE(cdecl, civ3::map::occupier_at, occupier_at);
+CIV3_NATIVE(cdecl, civ3::map::holder_at, holder_at);
+CIV3_NATIVE(cdecl, civ3::map::count_units_at, count_units_at);

@@ -82,8 +82,11 @@ order and register arguments as "<register>=<kind>":
 - map-world: a world's map (a global: map_world_object), small, wrapping
   either way, both or neither, whose tiles are a few of world.world_tile's,
   with a vtable of copies of the game's tile methods (world.TILE_WORLD_SLOTS)
-  for the code under test to call, on mostly one landmass, some with a
-  barbarian camp, and the players' sight of them; the dummy tile is one too;
+  for the code under test to call, and guests for others (the overlays,
+  the terrain type, whether it has a building and its city's and
+  building's owners), on mostly one landmass, some with a barbarian camp
+  and a few with a city or a building, and the players' sight of them; the
+  dummy tile is one too;
 - map-x, map-y, tile-index: a coordinate around the map's width or height,
   or an index around its tile count: on the map or just off it, and among
   the edge cases -1, 0, 1, the size and one less or more, twice the size,
@@ -135,10 +138,11 @@ order and register arguments as "<register>=<kind>":
   player with the rules and game state its queries of techs and wonders
   read, and their arguments (player_queries.py);
 - query-unit, query-unit-type, query-owner, query-ability, query-terrain,
-  query-x, query-y, query-game-setup, query-civ: a unit of a world of units,
-  armies and stacks on a map-world, with the rules and players its queries
-  read, a unit type of such rules, the GAME object's alliances, and their
-  arguments (unit_queries.py);
+  query-x, query-y, query-game-setup, query-civ, query-at-x, query-at-y,
+  query-filter, query-filter-arg: a unit of a world of units, armies and
+  stacks on a map-world, with the rules and players its queries read, a
+  unit type of such rules, the GAME object's alliances, places of such a
+  world, the count's filters, and their arguments (unit_queries.py);
 - bool: a byte's flag, 0 or 1, now and then with random high bytes;
 - one-of:<value>,...: one of the values (mostly, in random states); the
   edge states take bools' and one-of's edge cases from a hash of their
@@ -1098,6 +1102,18 @@ CALLBACKS = {
     # them with the 15 types and the features' bits.
     "tile_terrain_type": Guest(0, ("mov eax, dword ptr [ecx+0x2c]", "shr eax, 12", "and eax, 15", "ret"),
                                this=True, recorded=False),
+    # Whether a world's tile has a building, and the owners of its city and
+    # building, for the queries of who holds a tile (civ3/game/occupancy.cpp):
+    # -1 where it has none, else one of the first four players by a byte of
+    # it (unknown_21 for the city's, unknown_22 for the building's).
+    "tile_has_building_guest": Guest(0, ("xor eax, eax", "cmp word ptr [ecx+0x1c], -1", "setne al", "ret"),
+                                     this=True, recorded=False),
+    "tile_city_owner_guest": Guest(0, ("or eax, -1", "cmp word ptr [ecx+0x1a], -1", "je 5f",
+                                       "movzx eax, byte ptr [ecx+0x21]", "and eax, 3", "5:", "ret"),
+                                   this=True, recorded=False),
+    "tile_building_owner_guest": Guest(0, ("or eax, -1", "cmp word ptr [ecx+0x1c], -1", "je 5f",
+                                           "movzx eax, byte ptr [ecx+0x22]", "and eax, 3", "5:", "ret"),
+                                       this=True, recorded=False),
     "tile_base_terrain": Guest(0, ("mov eax, dword ptr [ecx+0x2c]", "shr eax, 8", "and eax, 15", "ret"),
                                this=True, recorded=False),
     "tile_features": Guest(0, ("mov eax, dword ptr [ecx+0x30]", "ret"), this=True, recorded=False),
@@ -1407,7 +1423,9 @@ def parse_kind(text: str) -> Kind:
     if base == "one-of" and param:
         return Kind(text, base, values=tuple(int(v, 0) & M32 for v in param.split(",")))
     if base == "map-world" and not param:
-        return Kind(text, base, (("tile_overlays", None), ("tile_terrain_type", None)))
+        return Kind(text, base, (("tile_overlays", None), ("tile_terrain_type", None),
+                                 ("tile_has_building_guest", None), ("tile_city_owner_guest", None),
+                                 ("tile_building_owner_guest", None)))
     if base in unit_queries.KINDS and not param:
         return Kind(text, base, unit_queries.GUESTS.get(base, ()))
     if base == "tile-io" and not param:
@@ -2757,7 +2775,8 @@ def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, gues
     """A world's map, as map_object's: WORLD_MAP_EDGES[edge] or a random small
     one, with as many tiles as its size gives, each one of a pool of tiles
     (world.world_tile) whose vtable holds the copies of the game's methods
-    of world.TILE_WORLD_SLOTS and the guests tile_overlays and tile_terrain_type; and the dummy tile,
+    of world.TILE_WORLD_SLOTS and the guests tile_overlays, tile_terrain_type and those of a building
+    and the owners of its city and building; and the dummy tile,
     which the lookups give off the map, such a tile too. ctx["world-map"] has its size, tiles and pool,
     for the units' worlds (unit_queries.py)."""
     if edge is not None:
@@ -2770,6 +2789,10 @@ def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, gues
         words[slot // 4] = guests[f"copy:{name}"].entry
     words[objects.TILE_OVERLAYS_SLOT // 4] = guests["tile_overlays"].entry
     words[objects.TILE_TERRAIN_TYPE_SLOT // 4] = guests["tile_terrain_type"].entry
+    for slot, name in ((objects.TILE_HAS_BUILDING_SLOT, "tile_has_building_guest"),
+                       (objects.TILE_CITY_OWNER_SLOT, "tile_city_owner_guest"),
+                       (objects.TILE_BUILDING_OWNER_SLOT, "tile_building_owner_guest")):
+        words[slot // 4] = guests[name].entry
     vtable = lay.place(4 * len(words), 0)
     st.write(vtable, b"".join(w.to_bytes(4, "little") for w in words))
     pool = []
@@ -3003,9 +3026,11 @@ def import_calls(prog, ov, funcs: list[int]) -> dict[int, str]:
     through them (`call [slot]`), tail jumps to them (`jmp [slot]`,
     getSystemCP's) and loads of an import's address to call it through a
     register (`mov esi, [slot]; call esi`). Other indirect calls reach what
-    the states point them to: callbacks, or nothing. Switch tables are
-    copied with their function (gen_funcs.function_info); other indirect
-    jumps (tail jumps through pointers) would need the rest of the game."""
+    the states point them to: callbacks, or nothing, and so do tail jumps
+    through a pointer in an object (`jmp [edx+0x114]`, a vtable's slot).
+    Switch tables are copied with their function (gen_funcs.function_info);
+    other indirect jumps (through a global) would need the rest of the
+    game."""
     out = {}
     for f in funcs:
         for b in prog.functions[f].blocks.values():
@@ -3013,8 +3038,9 @@ def import_calls(prog, ov, funcs: list[int]) -> dict[int, str]:
                 i = ins.i
                 to_import = i.op0_kind == ix.OpKind.MEMORY and i.memory_base == i.memory_index == ix.Register.NONE \
                     and (i.memory_displacement & M32) in prog.iat
+                through_object = i.op0_kind == ix.OpKind.MEMORY and i.memory_base != ix.Register.NONE
                 if i.flow_control == ix.FlowControl.INDIRECT_BRANCH and not (b.kind == "jmpi" and b.switch) and \
-                        not to_import:
+                        not to_import and not through_object:
                     raise RuntimeError(f"override {ov.name}: the tester cannot copy {f:08x} "
                                        f"(indirect jump at {ins.ip:08x})")
                 for k in range(i.op_count):

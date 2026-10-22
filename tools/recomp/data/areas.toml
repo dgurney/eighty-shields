@@ -101,16 +101,15 @@ entries = ["biq_*", "scenario_*", "terrain*", "unit_type*", "resource*", "int_li
 title = "the map and its tiles"
 issue = 108
 entries = ["map_*", "tile_*", "neighbor_offset", "city_owner_at", "building_owner_at", "combat_occupier_at",
-           "occupier_at", "count_units_at"]
+           "occupier_at", "holder_at", "count_units_at"]
 # The map's (docs/re/map.md, "The object"), the tile's and the tile base's.
 vtables.steam = [[0x0068d1d0, 36], [0x0068d274, 77], [0x0068d730, 77]]
 vtables.gog = [[0x00670120, 36], [0x006701c8, 77], [0x00670690, 77]]
-# The distances (#113), the tile's other methods (#115) and the occupancy
-# queries (#117).
+# The distances (#113) and the tile's other methods (#115).
 steam = [0x00439520, 0x00443cc0, 0x00439480, 0x004283c0, 0x00579c40, 0x005f9f10, 0x005f9f30, 0x005eb3c0,
-         0x005eb4b0, 0x005eb500, 0x005e95c0, 0x0057a1b0, 0x00536e90]
+         0x005eb4b0, 0x005eb500, 0x005e95c0]
 gog = [0x00437970, 0x00441ed0, 0x004378d0, 0x00426c80, 0x0056d2c0, 0x005ea6c0, 0x005ea6e0, 0x005dbe70,
-       0x005dbf60, 0x005dbfb0, 0x005da060, 0x0056d7d0, 0x0052ca00]
+       0x005dbf60, 0x005dbfb0, 0x005da060]
 
 [subsystems.units]
 title = "units"
