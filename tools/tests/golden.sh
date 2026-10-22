@@ -71,7 +71,8 @@
 #
 # Needs CIV3_DIR (the Civ3 Complete install the build was made from). Nothing in the install is
 # modified: the save and all of the game's writes live in a temporary overlay.
-# The sessions run at the same time, each in its own overlay.
+# The sessions run at the same time, each in its own overlay, as many at once
+# as tools/tests/slots.sh lets every script on the machine together.
 # Bash reads a script as it runs it: as one command, this one is read
 # whole first, so that editing it during a run does not change the run.
 {
@@ -81,6 +82,7 @@ build=${1:-build}
 saves=${2:-}
 : "${CIV3_DIR:?set CIV3_DIR to the Civilization III Complete install}"
 repo=$(cd "$(dirname "$0")/../.." && pwd)
+source "$repo/tools/tests/slots.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -116,7 +118,7 @@ play() {
 	else
 		printf '[Conquests]\r\n' >"$dir/overlay/Conquests/conquests.ini"
 	fi
-	if ! env SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_DETERMINISTIC=1 \
+	if ! in_slot env SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_DETERMINISTIC=1 \
 		CIV3R_OVERLAY="$dir/overlay" CIV3R_SCRIPT="$script" CIV3_DIR="$CIV3_DIR" \
 		${STACK_AUDIT_DIR:+"CIV3R_STACK_AUDIT=$STACK_AUDIT_DIR/$name.tsv"} \
 		${HEAP_AUDIT_DIR:+"CIV3R_HEAP_AUDIT=$HEAP_AUDIT_DIR/$name.tsv"} \

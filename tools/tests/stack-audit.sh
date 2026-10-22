@@ -26,6 +26,7 @@ build=${1:?usage: $0 <build> <out>}
 out=${2:?usage: $0 <build> <out>}
 : "${CIV3_DIR:?set CIV3_DIR to the Civilization III Complete install}"
 repo=$(cd "$(dirname "$0")/../.." && pwd)
+source "$repo/tools/tests/slots.sh"
 if ! grep -q '^CIV3_STACK_AUDIT:BOOL=ON' "$build/CMakeCache.txt"; then
 	echo "stack-audit.sh: $build is not a stack audit build (-DCIV3_STACK_AUDIT=ON)" >&2
 	exit 2
@@ -47,7 +48,7 @@ play() {
 	[[ -n $save ]] && cp "$repo/$save" "$dir/overlay/Conquests/Saves/Audit/audit.SAV"
 	printf '[Conquests]\r\nLatest Save=C:\\Civ3\\Conquests\\Saves\\Audit\\audit\r\n' \
 		>"$dir/overlay/Conquests/conquests.ini"
-	if ! SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_DETERMINISTIC=1 \
+	if ! in_slot env SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_DETERMINISTIC=1 \
 		CIV3R_OVERLAY="$dir/overlay" CIV3R_SCRIPT="$script" CIV3_DIR="$CIV3_DIR" \
 		CIV3R_STACK_AUDIT="$out/$name.tsv" CIV3R_HEAP_AUDIT="$out/heap/$name.tsv" "$build/Civ3Remaster" \
 		>"$dir/log" 2>&1; then
