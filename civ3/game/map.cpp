@@ -1,7 +1,7 @@
 // The map's coordinate and tile helpers (docs/re/map.md, "The coordinate
 // helpers"), the game's most called functions: tile lookups, wrapping around
-// the map's edges and bounds checks. Coordinates are signed. They leave below
-// the stack and in ecx and edx only what later code reads of the original's
+// the map's edges and bounds checks. Coordinates are signed. They leave in
+// ecx and edx what their callers read of the original's
 // (tools/recomp/data/kept.json).
 
 #include "civ3/game/map.h"
@@ -25,8 +25,6 @@ namespace civ3::map {
 
 Tile tile(rc::Cpu& c, Map map, int32_t index) {
 	if (!map.tiles() || index < 0) return dummy_tile(c);
-	// The original saves esi there, to compare with the count through it.
-	leave(c, -4, c.esi);
 	if (index >= map.tile_count()) return dummy_tile(c);
 	return *map.tiles()[static_cast<uint32_t>(index)];
 }
@@ -35,13 +33,12 @@ Tile tile(rc::Cpu& c, Map map, int32_t index) {
 // original halves the width with an arithmetic shift and x's low word, and
 // keeps the index's low word, whatever that makes of coordinates outside the
 // map. (Only bit 31 tells the arithmetic shift from a logical one, and no bit
-// of the product above 15 reaches the index.) Later code reads Steam's
-// return address of the call.
+// of the product above 15 reaches the index.)
 Tile tile_at(rc::Cpu& c, int32_t x, int32_t y) {
 	const Map map = the_map(c);
 	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
 	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
-	return direct_at<tile>(c, {0, entries::tile_at + 0x26}, map, static_cast<int32_t>(index));
+	return civ3::direct<tile>(c, map, static_cast<int32_t>(index));
 }
 
 int32_t wrap_x(rc::Cpu&, Map map, int32_t x) { return wrap(map.wrap_flags() & Map::wraps_x, map.width(), x); }

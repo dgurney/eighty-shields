@@ -1502,14 +1502,14 @@ gog = 0x0060ba80
 args = ["ecx=random-state"]
 returns = "st0"
 precision = [24, 53, 64]
-level = "faithful"
+level = "native"
 
 [random_int]
 steam = 0x00626440
 gog = 0x0060bab0
 args = ["ecx=random-state", "limit"]
 precision = [24, 53, 64]
-level = "faithful"
+level = "native"
 
 # The map's coordinate and tile helpers (docs/re/map.md). The map kind is a
 # map's fields up to the wrap flags, with its tiles, and the coordinates are

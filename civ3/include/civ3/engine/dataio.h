@@ -58,19 +58,18 @@ struct DataIO : View<DataIO, DataIOLayout> {
 	struct Block {
 		uint32_t first, last, last_size;
 	};
-	// set_block(first, last, last_size), called at `depth` of the caller's
-	// frame: the block of the fields from `first` to `last`, and of
-	// `object`'s fields of `b`.
-	void set_block(rc::Cpu& c, uint32_t depth, uint32_t first, uint32_t last, uint32_t last_size) const {
-		method_at(c, depth, civ3_dataio_set_block, addr, {first, last, last_size});
+	// set_block(first, last, last_size): the block of the fields from
+	// `first` to `last`, and of `object`'s fields of `b`.
+	void set_block(rc::Cpu& c, uint32_t first, uint32_t last, uint32_t last_size) const {
+		call_method(c, civ3_dataio_set_block, addr, {first, last, last_size});
 	}
-	void set_block(rc::Cpu& c, uint32_t depth, uint32_t object, const Block& b) const {
-		set_block(c, depth, object + b.first, object + b.last, b.last_size);
+	void set_block(rc::Cpu& c, uint32_t object, const Block& b) const {
+		set_block(c, object + b.first, object + b.last, b.last_size);
 	}
 
 	// Writes the object's record at `bytes`, or reads it from there.
-	uint32_t serialize_at(rc::Cpu& c, bool to_bytes, uint32_t bytes, uint32_t ret = rc::return_to_host) const {
-		return call_virtual(c, serialize, {to_bytes ? 1u : 0u, bytes}, ret);
+	uint32_t serialize_at(rc::Cpu& c, bool to_bytes, uint32_t bytes) const {
+		return call_virtual(c, serialize, {to_bytes ? 1u : 0u, bytes});
 	}
 };
 
