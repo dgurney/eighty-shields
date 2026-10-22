@@ -16,7 +16,8 @@
 #               compares these, esp and the callee-saved registers, but not
 #               ecx, edx (unless `frame`) and the flags otherwise. The
 #               recompiler refuses "al" and "none" for a function whose
-#               callers read more of eax (overrides.check_returns)
+#               callers read more of eax, but for merges, which change
+#               nothing (overrides.check_returns)
 #   precision   the x87 precision controls the tester's states start with,
 #               of 24, 53 (the default, Windows') and 64 bits, a test each
 #   globals     the named globals the tester sets in its states, as
@@ -221,6 +222,11 @@ scenario_unit_type_count = { steam = 0x009e65b0, gog = 0x009c3db0 }
 scenario_biq_major = { steam = 0x009e65e0, gog = 0x009c3de0 }
 scenario_biq_minor = { steam = 0x009e65e4, gog = 0x009c3de4 }
 scenario_spaceship_part_count = { steam = 0x009e9aa8, gog = 0x009c72a8 }
+# The scenario's TECH count (0x8b4) and its TECH and BLDG records (0x3e18,
+# 0xba4), which the players' queries read (civ3/game/player_queries.cpp).
+scenario_tech_count = { steam = 0x009e65bc, gog = 0x009c3dbc }
+scenario_techs = { steam = 0x009e9b20, gog = 0x009c7320 }
+scenario_buildings = { steam = 0x009e68ac, gog = 0x009c40ac }
 # The units' (civ3/game/unit.cpp, docs/re/units.md): the vtables of the
 # unit and of its base, each with its list item's at 0x1c, the list item's
 # own, which the units', cities' and citizens' constructors store first, and
@@ -1660,6 +1666,52 @@ gog = 0x00449810
 args = ["ecx=world-player", "map-x", "map-y", "bool", "bool", "bool", "bool", "bool", "index", "pointer-or-null"]
 globals = { map = "map-world", "game+0x64" = "one-of:0,0xffffffff,5,0xa" }
 level = "readable"
+
+# The players' queries of techs, wonders and sight
+# (civ3/game/player_queries.cpp, docs/re/players.md, "Techs, wonders and
+# sight"), the same code in both releases. A query-player writes the rules
+# and game state they read to their globals (tests/player_queries.py); the
+# sight's map is a world's. Callers read only al of the bools but the
+# sight's, which is 0 or 1 in eax.
+[player_has_tech]
+steam = 0x0056d5a0
+gog = 0x00561440
+args = ["ecx=query-player", "query-tech"]
+returns = "al"
+level = "native"
+
+[player_knows_tech_with_flags]
+steam = 0x0056d5e0
+gog = 0x00561480
+args = ["ecx=query-player", "query-flags"]
+returns = "al"
+level = "native"
+
+[player_count_wonders_with_flag]
+steam = 0x005667e0
+gog = 0x0055a8d0
+args = ["ecx=query-player", "query-flags", "query-city"]
+level = "native"
+
+[player_count_wonders_with_small_flag]
+steam = 0x00566930
+gog = 0x0055aa10
+args = ["ecx=query-player", "query-flags", "query-city"]
+level = "native"
+
+[player_has_wonder_doubling_happiness_of]
+steam = 0x005666f0
+gog = 0x0055a7e0
+args = ["ecx=query-player", "query-building"]
+returns = "al"
+level = "native"
+
+[player_sees_tile]
+steam = 0x004af030
+gog = 0x004a8350
+args = ["ecx=world-player", "map-x", "map-y"]
+globals = { map = "map-world" }
+level = "native"
 
 [city_owner_at]
 steam = 0x0057a150

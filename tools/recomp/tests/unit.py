@@ -518,6 +518,9 @@ class Overrides(unittest.TestCase):
             check(b"\x84\xc0", "none")
         with self.assertRaisesRegex(RecompileError, "returns al, but its callers read ah, eax\\[16:31\\] after it"):
             check(b"\x8b\xc8", "al")
+        # mov al, [esi]; mov ecx, eax; and ecx, 0FFh: a merge, which reads
+        # nothing of what HELPER left.
+        check(b"\x8a\x06\x8b\xc8\x81\xe1\xff\x00\x00\x00", "al")
 
     def test_flags_on_entry(self):
         # cmp eax, ebx; call READER; ret

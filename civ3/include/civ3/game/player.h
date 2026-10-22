@@ -7,6 +7,8 @@
 #pragma once
 
 #include "civ3/engine/dataio.h"
+#include "civ3/game/city.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -218,7 +220,7 @@ struct PlayerLayout {
 	gaddr<int16_t> building_counts;    // 0x15dc, by BLDG record
 	gaddr<int16_t> unknown_15e0;       // 0x15e0, by BLDG record
 	gaddr<int16_t> unknown_15e4;       // 0x15e4, by BLDG record
-	gaddr<int32_t> unknown_15e8;       // 0x15e8, by BLDG record, -1 from the allocation
+	gaddr<int32_t> unknown_15e8;       // 0x15e8, by BLDG record, -1 from the allocation: the id of the city that has the small wonder
 	gaddr<uint8_t> unknown_15ec;       // 0x15ec, by BLDG record
 	gaddr<int16_t> unit_type_counts;   // 0x15f0, by PRTO record
 	gaddr<int16_t> unknown_15f4;       // 0x15f4, by PRTO record
@@ -440,4 +442,36 @@ struct Player : View<Player, PlayerLayout> {
 inline Array<Player, Player::count> the_players(const rc::Cpu& c) { return {c.mem, globals::players}; }
 inline Player player(const rc::Cpu& c, uint32_t i) { return the_players(c)[i]; }
 
+// The player's queries (civ3/game/player_queries.cpp, docs/re/players.md,
+// "Techs, wonders and sight").
+namespace players {
+
+// Whether it knows a tech: -1, no tech, it does, and the tech count, none,
+// it does not.
+bool has_tech(rc::Cpu& c, Player p, int32_t tech);
+// Whether it knows a tech whose flags include all of `flags`.
+bool knows_tech_with_flags(rc::Cpu& c, Player p, uint32_t flags);
+// How many of its cities, or `city` alone unless it is none, have a wonder
+// or a small wonder whose wonder_flags (count_wonders_with_flag) or
+// small_wonder_flags (count_wonders_with_small_flag) have one of `flags`,
+// of the buildings its government may have; a great wonder whose
+// obsolete_by tech it knows does not count in the first.
+int32_t count_wonders_with_flag(rc::Cpu& c, Player p, uint32_t flags, City city);
+int32_t count_wonders_with_small_flag(rc::Cpu& c, Player p, uint32_t flags, City city);
+// Whether one of its cities has a great wonder, not obsolete for it and of
+// a building its government may have, that doubles the happiness of
+// `building`.
+bool has_wonder_doubling_happiness_of(rc::Cpu& c, Player p, int32_t building);
+// Whether it sees (x, y) now, on the game's map.
+bool sees_tile(rc::Cpu& c, Player p, int32_t x, int32_t y);
+
+} // namespace players
+
 } // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::players::has_tech, player_has_tech);
+CIV3_NATIVE(thiscall, civ3::players::knows_tech_with_flags, player_knows_tech_with_flags);
+CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_flag, player_count_wonders_with_flag);
+CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_small_flag, player_count_wonders_with_small_flag);
+CIV3_NATIVE(thiscall, civ3::players::has_wonder_doubling_happiness_of, player_has_wonder_doubling_happiness_of);
+CIV3_NATIVE(thiscall, civ3::players::sees_tile, player_sees_tile);

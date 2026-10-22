@@ -122,7 +122,7 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `unknown_15b8` to `unknown_15d8` | 0x15b8 | int32 ×9 | after the block in the record, by version |
 | `building_counts` | 0x15dc | int16* | by BLDG record: Palace 1, Barracks 13, ... |
 | `unknown_15e0`, `unknown_15e4` | 0x15e0 | int16* | by BLDG record |
-| `unknown_15e8` | 0x15e8 | int32* | by BLDG record, -1 from the initialisation |
+| `unknown_15e8` | 0x15e8 | int32* | by BLDG record, -1 from the initialisation: the id of the city that has the small wonder ("Techs, wonders and sight") |
 | `unknown_15ec` | 0x15ec | uint8* | by BLDG record |
 | `unit_type_counts` | 0x15f0 | int16* | by PRTO record; the sum is 211 |
 | `unknown_15f4`, `unknown_15f8` | 0x15f4 | int16* | by PRTO record |
@@ -311,6 +311,83 @@ as the save class's reads find their frames there.
 The tester runs it over a world (`tools/recomp/tests/world.py`): a small
 map whose tiles hold copies of the game's methods it calls, a player, the
 human players' mask, and stubs of the queries of who holds a tile.
+
+## Techs, wonders and sight
+
+The player's queries that the tile's road methods, the unit's queries, the
+path search's cost and the city's turn call (#114). They are thiscall on a
+player, the same instructions in both releases but for addresses and the
+scheduling of a few loads, and hand-written at `native` in
+`civ3/game/player_queries.cpp`, as `civ3::players::*`.
+
+| Function | Steam | GOG | `ret` | Calls |
+|---|---|---|---|---|
+| `has_tech(tech)`: whether it knows a tech, in al | 0x0056d5a0 | 0x00561440 | 4 | 753,543 |
+| `knows_tech_with_flags(flags)`: whether it knows a tech whose flags include all of `flags`, in al | 0x0056d5e0 | 0x00561480 | 4 | 8,266,905 |
+| `count_wonders_with_flag(flags, City* only)`: its wonders whose `wonder_flags` have one of `flags` | 0x005667e0 | 0x0055a8d0 | 8 | 632,177 |
+| `count_wonders_with_small_flag(flags, City* only)`: the same by `small_wonder_flags` | 0x00566930 | 0x0055aa10 | 8 | 47,868 |
+| `has_wonder_doubling_happiness_of(building)`: whether one of its cities has a great wonder that doubles the building's happiness, in al | 0x005666f0 | 0x0055a7e0 | 4 | 50,609 |
+| `sees_tile(x, y)`: whether it sees the tile now, 0 or 1 in eax | 0x004af030 | 0x004a8350 | 8 | 9,716 |
+
+Calls are summed over `golden.sh`'s seven sessions (#108). GOG's
+0x0055a8d0, which `recomp.match` paired at a low similarity, is the same
+code as Steam's 0x005667e0 but for the order of two loads in the small
+wonders' branch. C3X calls the last four `Leader_count_wonders_with_small_flag`,
+`Leader_has_wonder_doubling_happiness_from` and `Leader_is_tile_visible`
+(the first two have no C3X name).
+
+**Who knows a tech.** The game's `per_tech_1` (`Game+0x4f4`, one dword per
+TECH record) is a mask with bit `id` of each player that knows the tech.
+`has_tech` returns true for -1 (what a record without a required tech
+holds), false for the tech count, and otherwise tests the player's bit, the
+shift taken modulo 32 as `shl` takes it and the index unchecked. Its
+callers pass a record's tech field: a building's `obsolete_by`, a worker
+job's tech (the tile's `has_road` and `has_railroad`, `docs/re/map.md`).
+`knows_tech_with_flags` goes through the TECH records (count
+and array read once) for one whose `flags` (+0x68) have all the bits of
+the mask and that the player knows; every call site passes a single bit,
+from 1 to 0x100000 (Ghidra's export). Their results are bools in al: the
+rest of eax is the tech, or the loop's counter. Callers read only al but
+in one place, a city's function (Steam 0x00507b30, GOG 0x004fe170) that
+merges what `has_tech` left, through a city query that returns its result
+(0x004b3c60 / 0x004accc0, #119), with a
+byte it loads into al and masks to it (`mov al, [m]; mov ecx, eax; and ecx,
+0FFh`), so `returns = "al"`: `overrides.check_returns` lets merges read the
+rest (`docs/re/stack.md`, "Classes").
+
+**Wonders.** A BLDG record's `characteristics` (+0xf0) has bit 2 for a
+great wonder and bit 3 for a small wonder (`biq::Building::wonder`,
+`small_wonder`): the queries look a great wonder's city up by
+`game_wonder_city` (`Game::per_building_1`, `docs/re/map.md`) and a small
+wonder's in the player's `unknown_15e8` (by BLDG record), both ids in the
+city list, which a missing slot, an id out of its range or an empty slot
+leaves without a city (`IdList::object`, `docs/re/cities.md`). A wonder
+counts for the player when the city's `owner` byte equals its whole `id`.
+Only buildings whose `required_government` is -1 or the player's
+`government` count. The two counts differ in the field they match `flags`
+against and in the order of the branches: by `wonder_flags` a building with
+both bits is a great wonder, and a great wonder whose `obsolete_by` tech the
+player knows (the test of `has_tech` inlined: not for -1 or the tech count)
+does not count; by `small_wonder_flags` it is a small wonder, and obsolete
+great wonders count. With `only` set, only that city's wonders count.
+`has_wonder_doubling_happiness_of` looks for a great wonder (bit 2) whose
+`doubles_happiness_of` (+0x84) is the building, of the player's
+government, not obsolete, in a city of the player's. Its eax holds the
+building count with false, the city's address with true, both with al set;
+callers read al.
+
+**Sight.** `sees_tile` computes `tile_at`'s index inline, unchecked
+(`(width >> 1) * y + (x & 0xffff) / 2`, 16 bits of it), looks the tile up
+four times through `map_tile`, and tests the player's bit (modulo 32) in
+the OR of the tile's `visible[0..2]` and `visible_too`, which the enemy
+scan tests the same way.
+
+The tester's `query-player` (`tools/recomp/tests/player_queries.py`)
+writes a world for them: TECH and BLDG records of a few, none and negative
+counts, the game's masks and wonders' cities, the city list with cities
+mostly of the player's, and a player whose id among the edge cases is 0,
+31 and one with a high bit set. `sees_tile` runs over the enemy scan's
+world.
 
 ## Open questions
 

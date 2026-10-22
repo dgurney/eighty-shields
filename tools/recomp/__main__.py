@@ -91,7 +91,7 @@ def main(argv=None) -> int:
         # Which scratch registers callers read after each call, for the
         # hand-written code (docs/ARCHITECTURE.md).
         res = registers.analyze(prog)
-        overrides.check_returns(prog, ovr, res)
+        overrides.check_returns(prog, ovr, res, release)
         registers.write(os.path.join(args.out, f"{args.prefix}_registers.json"), prog, res, release)
     except RecompileError as e:
         print(f"error: {args.input}: {e}", file=sys.stderr)

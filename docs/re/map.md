@@ -266,7 +266,8 @@ go through it. Bool results are in al, ids and words in ax.
 The tile's `has_road` and `has_railroad` say that a city's or a colony's
 tile has none where its owner (`city_owner`, `building_owner`) lacks the
 tech that the road's or railroad's worker job requires (the TFRM records 3
-and 4 at 0x48, through 0x0056d5a0 / its GOG pair on the owner); otherwise
+and 4 at 0x48, through the owner's `has_tech`, 0x0056d5a0 / 0x00561440,
+`docs/re/players.md`); otherwise
 they test the overlays. The tile's `clear_flags` and `set_flags` also
 update the minimap at (x, y) and the city whose area the tile is in, and
 redraw the tiles around (x, y) for a mask with bit 6. The players' enemy

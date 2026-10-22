@@ -108,6 +108,13 @@ struct Building : View<Building, BuildingLayout> {
 		from_wonder_bit_15 = 1u << 30, // a format before 3 had it in wonder_flags' bit 15
 		from_small_wonder_bit_9 = 1u << 31, // a format before 4 had it in small_wonder_flags' bit 9
 	};
+	// The bits of `characteristics` that code here names: the players' wonder
+	// queries look a great wonder's city up in the game's, a small wonder's in
+	// the player's (docs/re/players.md, "Techs, wonders and sight").
+	enum Characteristic : uint32_t {
+		wonder = 1u << 2,
+		small_wonder = 1u << 3,
+	};
 	// The bits of `characteristics` that a format of 0 kept the flavours in
 	// (bits 10 to 16, now flavours' 0 to 6).
 	static constexpr uint32_t old_flavours = 0x1fc00;

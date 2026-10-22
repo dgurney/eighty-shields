@@ -142,7 +142,7 @@ def random_object(rng: random.Random, s: Struct) -> bytearray:
 # lists are TRIPLE_LIST each, the culture and espionage DataIOs with fields
 # after them.
 PLAYER = Struct("Player", 0x20E4, {
-    "io": (0x0000, "I", 7), "id": (0x001C, "i", 1), "landmass_count": (0x019C, "i", 1),
+    "io": (0x0000, "I", 7), "id": (0x001C, "i", 1), "government": (0x00A0, "i", 1), "landmass_count": (0x019C, "i", 1),
     "arrays_allocated": (0x11B4, "B", 1), "record_version": (0x15B0, "i", 1),
     "building_counts": (0x15DC, "I", 1), "unknown_15e0": (0x15E0, "I", 1), "unknown_15e4": (0x15E4, "I", 1),
     "unknown_15e8": (0x15E8, "I", 1), "unknown_15ec": (0x15EC, "I", 1), "unit_type_counts": (0x15F0, "I", 1),

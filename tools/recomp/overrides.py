@@ -508,17 +508,30 @@ def check(prog: Program, overrides: dict[int, Override]):
             raise RecompileError(f"override {ov.name}: {va:08x} {why}, which a hand-written function cannot do")
 
 
-def check_returns(prog: Program, overrides: dict[int, Override], res: registers.Result):
+def check_returns(prog: Program, overrides: dict[int, Override], res: registers.Result, release: str | None = None):
     """Refuses a hand-written function whose result is a bool in al or none
     when its callers read more of eax as a value (registers.py's known
     reads): what they read after an indirect call that might reach it is
     any function's (maybe), and a push that only reserves a slot does not
-    read it."""
+    read it. Nor does a merge of an upper part with a lower one the code
+    wrote since (`mov al, [m]; mov ecx, eax; and ecx, 0FFh`), unless
+    data/reads.toml has it among the release's merges that change the game
+    (docs/re/stack.md)."""
     eax = registers.parse(["eax"])
+    reads = os.path.join(os.path.dirname(__file__), "data", "reads.toml")
+    game = set(tomllib.load(open(reads, "rb")).get(release, {}).get("game", [])) if release else set()
     for va, ov in sorted(overrides.items()):
         if ov.recompiled or ov.returns not in RETURNED_EAX or va not in res.ret:
             continue
         read = res.ret[va] >> registers.VALUE_KNOWN & registers.ALL & eax & ~RETURNED_EAX[ov.returns]
+        if read:
+            merged = other = 0
+            for (_, ip, how), parts in res.trace(va, read, known=True).items():
+                if how == "merge" and ip not in game:
+                    merged |= parts
+                else:
+                    other |= parts
+            read &= ~(merged & ~other)
         if read:
             raise RecompileError(f"override {ov.name}: {va:08x} returns {ov.returns}, but its callers read "
                                  f"{', '.join(registers.names(read))} after it")

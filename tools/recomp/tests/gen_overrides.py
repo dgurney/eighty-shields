@@ -131,6 +131,9 @@ order and register arguments as "<register>=<kind>":
   those four) and owner (mostly a player's index); trade-city is null now
   and then, and a second one is now and then the first, among the edge
   cases too;
+- query-player, query-tech, query-flags, query-building, query-city: a
+  player with the rules and game state its queries of techs and wonders
+  read, and their arguments (player_queries.py);
 - bool: a byte's flag, 0 or 1, now and then with random high bytes;
 - one-of:<value>,...: one of the values (mostly, in random states); the
   edge states take bools' and one-of's edge cases from a hash of their
@@ -400,7 +403,7 @@ from .. import overrides as overrides_toml
 from .. import registers
 from ..cfg import RecompileError
 from . import templates as T
-from . import biq, cities, dcl, files, flc, formats, heap, pcx, players, rules, sections
+from . import biq, cities, dcl, files, flc, formats, heap, pcx, player_queries, players, rules, sections
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -713,7 +716,7 @@ CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RE
 # a player, a unit, a city or a scenario's record (biq.py, rules.py,
 # sections.py) with what is around it.
 COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
-    biq.KINDS | rules.KINDS | sections.KINDS
+    biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -2199,6 +2202,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                                                  places)
             for j2, a in zip(records, record):
                 vals[j2] = a
+        # A query-player first: the others are of its world.
+        for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base != "query-player"):
+            if k.base in player_queries.KINDS:
+                vals[j] = player_queries.value(rng, lay, st, k.base, picks[j], ctx, places)
         for j, (_, k) in enumerate(args):
             if k.base in sections.KINDS:
                 vals[j] = sections.value(rng, lay, st, world, k.text, picks[j])

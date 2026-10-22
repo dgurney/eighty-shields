@@ -104,6 +104,11 @@ def live(v: int) -> int:
     return (v >> VALUE | v >> PUSH) & ALL
 
 
+def known_parts(v: int) -> int:
+    """The parts that a level vector is known to read, as values or pushes."""
+    return (v >> VALUE_KNOWN | v >> PUSH_KNOWN) & ALL
+
+
 def after(f: tuple[int, int], g: tuple[int, int]) -> tuple[int, int]:
     """The clamp f applied to the result of g."""
     return (g[0] & f[1]) | f[0], g[1] & f[1]
@@ -294,7 +299,8 @@ class Result:
     readers: dict[tuple[int, int], dict[tuple, int]] = field(default_factory=dict)
     by_target: dict[int, list[Site]] = field(default_factory=dict)  # the direct call sites of each function
 
-    def trace(self, fva: int, parts: int, noreturn: set[int] = frozenset()) -> dict[tuple[int, int, str], int]:
+    def trace(self, fva: int, parts: int, noreturn: set[int] = frozenset(),
+              known: bool = False) -> dict[tuple[int, int, str], int]:
         """The instructions that read, in the end, the parts that function
         `fva` leaves its callers: from its call sites and those of the
         functions that tail-jump to it, through returns to their callers'
@@ -302,7 +308,9 @@ class Result:
         as (function, instruction, how) -> parts, how being use, store,
         push or merge, or `indirect` where a call or jump through a pointer
         may read them. The functions of `noreturn` never return, so what
-        follows their calls is not reached through them."""
+        follows their calls is not reached through them. With `known`, only
+        through the returns whose callers are known to read the parts, and
+        not to the reads after indirect calls, which may reach any function."""
         a = self.analysis
         prog = a.prog
         out: dict[tuple[int, int, str], int] = defaultdict(int)
@@ -317,10 +325,11 @@ class Result:
             if what == "ret":
                 if va in noreturn:
                     continue
-                if va in self.indirect and live(self.indirect_reads) & pend:
+                if not known and va in self.indirect and live(self.indirect_reads) & pend:
                     out[(va, va, "indirect")] |= live(self.indirect_reads) & pend
                 for s in self.by_target.get(va, ()):
-                    p = live(s.reads(self.ret[s.caller])) & pend
+                    p = (known_parts(s.reads(self.ret[s.caller])) if known else
+                         live(s.reads(self.ret[s.caller]))) & pend
                     if p:
                         work.append(("site", (s.caller, s.ip), p))
                 for h in self.tails.get(va, ()):

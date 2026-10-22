@@ -429,7 +429,7 @@ what a record lacks from the one before.
 | `required_tech`, `obsolete_by` | 0x0dc | int32 x2 | techs: the Palace's 1 (Masonry) |
 | `required_resources` | 0x0e4 | int32[2] | GOOD records, -1 for none; one 8-byte field |
 | `flags` | 0x0ec | uint32 | bit 0 the palace's (only the Palace has it), bit 1 the Barracks' **[guess: veteran ground units]**, and bits 26, 30 and 31, which the reader and section reader move or clear |
-| `characteristics` | 0x0f0 | uint32 | Barracks 2, Secret Police HQ 8 **[guess: militaristic, small wonder]** |
+| `characteristics` | 0x0f0 | uint32 | Barracks 2, Secret Police HQ 8: bit 2 a great wonder, bit 3 a small wonder, as the players' wonder queries take them (`docs/re/players.md`, "Techs, wonders and sight"); bit 1 **[guess: militaristic]** |
 | `small_wonder_flags`, `wonder_flags` | 0x0f4 | uint32 x2 | Secret Police HQ 0x20 |
 | `armies_required` | 0x0fc | int32 | |
 | `flavours` | 0x100 | uint32 | bits |

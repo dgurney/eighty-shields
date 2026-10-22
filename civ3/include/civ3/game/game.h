@@ -97,7 +97,7 @@ struct GameLayout {
 	int32_t unknown_4e8;               // 0x4e8, 2 from the constructor; a record of its own from record version 5
 	uint32_t ticks_at_save;            // 0x4ec, GetTickCount at the last load or save; not saved
 	gaddr<int32_t> per_continent;      // 0x4f0, continent_count of them
-	gaddr<int32_t> per_tech_1;         // 0x4f4, one per TECH record
+	gaddr<int32_t> per_tech_1;         // 0x4f4, one per TECH record: a bit per player that knows the tech
 	gaddr<int32_t> per_building_1;     // 0x4f8, one per BLDG record: the id of the city that has the wonder
 	gaddr<uint8_t> per_building_2;     // 0x4fc, one per BLDG record
 	gaddr<int32_t> per_building_3;     // 0x500, one per BLDG record
