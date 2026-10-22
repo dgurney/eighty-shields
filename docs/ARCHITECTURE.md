@@ -588,7 +588,7 @@ the decoders into 8 and 16 bits, with the dotted lines that the engine
 draws on the same surfaces. They work on jgl's surfaces and palettes
 through their vtables and call the engine's small methods, recompiled in
 Steam and inlined in GOG. They are `readable`: of their frames they keep
-the header's copies, the colours that the 8-bit decoder loads and the
+the decoders' header copies, the colours that the 8-bit decoder loads and the
 locals after them that its palette's load reads, where the originals have
 them. Steam's 8-bit decoder restores ebx, esi and edi from
 where it saves them, which palette entries -27 to -29 write over, as the
@@ -1047,8 +1047,9 @@ classes are in `docs/re/stack.md`, "Classes". Decisions:
   variables, the hand-written function writes the same values there, and the tester
   compares them as the caller's memory. A local whose address the original passes on
   (a buffer, a structure a callee fills, a count) stays in guest memory at the
-  original's place in the frame, as the callee reads and writes it there; the other
-  locals are C++ locals.
+  original's place in the frame, for the callees that reach past it (the text
+  reader's long key, the 8-bit decoder's palette load); the tester checks it only
+  through what they read and write. The other locals are C++ locals.
 - **Bytes that matter** (the date's) are kept, as the runs read them.
 - **Registers**: a function leaves in ecx and edx what its callers read as a
   result or by convention, and what they push to a slot that a run reads
