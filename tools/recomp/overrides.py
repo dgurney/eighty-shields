@@ -119,9 +119,12 @@ def sources(root: str) -> list[str]:
     """The hand-written code's .cpp files under the repository's civ3/,
     sorted."""
     civ3 = os.path.join(root, "civ3")
-    apart = [os.path.join(civ3, d) for d in APART]
+    # commonpath normalises its result, so the directories are compared normalised
+    # (on Windows, the root CMake passes has '/' where commonpath has '\').
+    apart = [os.path.normpath(os.path.join(civ3, d)) for d in APART]
     return sorted(os.path.join(d, f) for d, _, fs in os.walk(civ3)
-                  if all(os.path.commonpath([d, a]) != a for a in apart) for f in fs if f.endswith(".cpp"))
+                  if all(os.path.commonpath([os.path.normpath(d), a]) != a for a in apart)
+                  for f in fs if f.endswith(".cpp"))
 
 
 def _read(path: str) -> dict:
