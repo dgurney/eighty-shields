@@ -1113,6 +1113,23 @@ both. The areas (`tools/recomp/data/areas.toml`):
   function's area: the one whose C++ exception frame registers the handler stub whose
   FuncInfo lists them.
 
+The game's code, the game and the game or engine, is also counted by subsystem (#112):
+the map, units, players, cities, the trade network and the path search, combat, and
+the scenario data (the records of the rules and their readers). A subsystem is given
+by its seeds in `areas.toml`: names of `overrides.toml` (patterns), addresses in each
+release, and its classes' vtables. A function is in the subsystem of the nearest seed
+that dominates it, that is, that every path to it from the program's roots goes
+through, by calls, tail jumps and the code addresses code takes. The roots are the
+entry point, the functions whose addresses data holds (vtables' slots, tables of
+callbacks) and those nothing calls. So a helper that two subsystems call is in
+neither, and the code below a seed stays its subsystem's even where another subsystem
+calls the seed: what the battle's functions call is combat's, though the AI's turn,
+which a player's vtable holds, calls them. A function that several subsystems list as
+a seed, such as DataIO's slots in every object's vtable, is none of them, and funclets
+go with their function. The rest is in "none". The rows add up to the two areas' rows;
+with `--coverage` the report also gives what the sessions reach of each subsystem, and
+the frontier gives each function's subsystem.
+
 Intel's CPU-info library and the GameSpy SDK are dropped rather than rewritten (#86,
 #87, "Dropped libraries"): the report lists them apart, out of the totals, and as
 dropped once their entries are all hand-written or unreachable. A library is what its

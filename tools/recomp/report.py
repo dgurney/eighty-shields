@@ -15,6 +15,11 @@ are listed apart and left out of the totals. Import thunks are not
 functions here. A function's bytes are those of the instructions of its
 CFG, so code that two functions share counts in both.
 
+The game's code (the game's area and the game's or the engine's) is
+also counted by subsystem (data/areas.toml, libraries.subsystems): a
+function is in the subsystem whose seeds dominate it, the nearest of them
+on every path to it from the program's roots, and the rest is in none.
+
 The frontier is the recompiled functions whose direct callees are all
 hand-written: those that call nothing among them, and those whose indirect
 calls are marked, as their callees are not known.
@@ -40,7 +45,7 @@ import iced_x86 as ix
 
 from . import overrides, registers
 from .cfg import FUNCINFO_MAGIC, Program, RecompileError
-from .libraries import dropped, edges, libraries, load_areas, thunk
+from .libraries import dropped, edges, libraries, load_areas, subsystems, thunk
 from .pe import Image
 from .variants import DATA, metadata_for
 
@@ -53,6 +58,8 @@ ORDER = ("C runtime", "engine", "game", "game or engine", "third party")
 FOLDERS = {"crt": "C runtime", "engine": "engine", "game": "game", "net": "game", "dcl": "third party",
            "libs": "third party"}
 COLUMNS = (*overrides.LEVELS, "recompiled")
+# The game's code that no subsystem's seeds dominate.
+NONE = "none"
 # The macros that define a hand-written function (civ3/include/civ3/override.h,
 # and the adapter of a native one, civ3/include/civ3/native.h).
 _DEFINITION = re.compile(r"^CIV3_(?:CDECL|CDECL64|CDECL_X87|STDCALL|STDCALL64|THISCALL|REGISTERS|ESP|ADAPTER)"
@@ -200,13 +207,29 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
         cell = into.setdefault(key, {c: [0, 0] for c in COLUMNS})[col]
         cell[0] += 1
         cell[1] += size[va]
+    game = {va for va in kept if area(va) in ("game", "game or engine")}
+    subs, sub_of = subsystems(prog, table, release, by_name, set(prog.functions) - game)
+    for va in game:
+        # A funclet is its function's, as for the areas.
+        if va >= funclets and va in parents:
+            if (s := sub_of.get(parents[va])) is not None:
+                sub_of[va] = s
+            else:
+                sub_of.pop(va, None)
+    by_sub: dict[str, dict[str, list[int]]] = {s.name: {c: [0, 0] for c in COLUMNS} for s in subs}
+    by_sub[NONE] = {c: [0, 0] for c in COLUMNS}
+    for va in game:
+        cell = by_sub[sub_of.get(va, NONE)][hand[va].level if va in hand else "recompiled"]
+        cell[0] += 1
+        cell[1] += size[va]
     frontier = []
     for va in sorted(kept - hand.keys() - {v for lib in libs if lib.issue is not None for v in lib.functions}):
         fn = prog.functions[va]
         callees = {t for t in edges(prog, fn) if t in kept}
         if callees <= hand.keys():
             frontier.append({"entry": va, "name": ovr[va].name if va in ovr else fn.name, "area": third_party.get(
-                area(va), area(va)), "bytes": size[va], "callees": len(callees), "indirect": indirect(prog, fn)})
+                area(va), area(va)), "bytes": size[va], "callees": len(callees), "indirect": indirect(prog, fn),
+                "subsystem": sub_of.get(va)})
     frontier.sort(key=lambda f: (-f["bytes"], f["entry"]))
     # What holds a hand-written function at its level: its callers' reads of
     # the scratch registers it leaves (registers.py).
@@ -247,17 +270,22 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
         apart_functions = {va for lib in libs if lib.issue is not None for va in lib.functions}
         calls = {va: sum(ss.calls[exe].get(va, 0) for ss in sessions) for va in everywhere}
         by_area: dict[str, dict[str, list[int]]] = {}
+        cov_sub: dict[str, dict[str, list[int]]] = {}
         for va in kept:
             a = area(va)
             lib = lib_of.get(va)
             key = lib.name if lib is not None and lib.issue is not None else third_party.get(a, a)
             cell = by_area.setdefault(key, {"all": [0, 0], "reached": [0, 0], "hand-written": [0, 0],
                                             "hand-written reached": [0, 0]})
+            cells = [cell]
+            if va in game:
+                cells.append(cov_sub.setdefault(sub_of.get(va, NONE), {c: [0, 0] for c in cell}))
             for col, inside in (("all", True), ("reached", va in everywhere), ("hand-written", va in hand),
                                 ("hand-written reached", va in hand and va in everywhere)):
                 if inside:
-                    cell[col][0] += 1
-                    cell[col][1] += size[va]
+                    for c in cells:
+                        c[col][0] += 1
+                        c[col][1] += size[va]
         unreached: dict[str, list[str]] = {}
         for va, ov in sorted(hand.items(), key=lambda kv: kv[1].name):
             if va not in everywhere:
@@ -272,12 +300,15 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
             f["calls"] = calls.get(f["entry"], 0)
         coverage = {"sessions": per_session,
                     "areas": {a: by_area[a] for a in ORDER if a in by_area},
+                    "subsystems": {n: cov_sub[n] for n in by_sub if n in cov_sub},
                     "apart": {lib.title: by_area[lib.name] for lib in libs if lib.name in by_area},
                     "unreached": {a: unreached[a] for a in ORDER if a in unreached},
                     "calls": {f"{va:08x}": n for va, n in sorted(calls.items())}}
     return {
         "release": release,
         "areas": {a: totals[a] for a in ORDER if a in totals},
+        "subsystems": [{"name": s.name, "title": s.title, "issue": s.issue, "columns": by_sub[s.name]} for s in subs]
+        + [{"name": NONE, "title": "in no subsystem", "issue": None, "columns": by_sub[NONE]}],
         "apart": [{"name": lib.name, "title": lib.title, "issue": lib.issue,
                    "dropped": all(e in hand or e in lib.unreachable for e in lib.entries), "columns": apart.get(lib.name, {}),
                    "entries": lib.entries} for lib in libs if lib.issue is not None],
@@ -306,6 +337,10 @@ def text(r: dict, limit: int) -> str:
         for c in COLUMNS:
             total[c] = [x + y for x, y in zip(total[c], columns[c])]
     out.append(f"{'total':<16}{_cells(total)}")
+    out.append("the game's code (game, and game or engine) by subsystem:")
+    for s in r["subsystems"]:
+        issue = f" (#{s['issue']})" if s["issue"] else ""
+        out.append(f"  {s['name']:<14}{_cells(s['columns'])}  {s['title']}{issue}")
     for lib in r["apart"]:
         state = "dropped" if lib["dropped"] else "to be dropped"
         out.append(f"{lib['title']} ({state}, #{lib['issue']}), not in the total:")
@@ -325,7 +360,8 @@ def text(r: dict, limit: int) -> str:
         out[-1] = out[-1].removesuffix(":") + ", and the calls the sessions make of them:"
     for f in fr[:limit]:
         calls = f"{f['calls']:>12,} calls" if cov else ""
-        out.append(f"  {f['entry']:08x} {f['bytes']:>6,} bytes  {f['area']:<15} {f['callees']:>3} callees"
+        out.append(f"  {f['entry']:08x} {f['bytes']:>6,} bytes  {f['area']:<15} {f['subsystem'] or '':<8}"
+                   f"{f['callees']:>3} callees"
                    f"{'  indirect' if f['indirect'] else '':<10}{calls}  {f['name']}")
     regs = r["registers"]
     known = [h for h in regs if "known" in h]
@@ -373,6 +409,10 @@ def coverage_text(cov: dict, frontier: list[dict]) -> list[str]:
 
     for a, cells in [*cov["areas"].items(), ("total", total)]:
         out.append(f"{a:<16}{row(cells)}")
+    if cov["subsystems"]:
+        out.append("the game's code by subsystem:")
+    for name, cells in cov["subsystems"].items():
+        out.append(f"  {name:<14}{row(cells)}")
     for title, cells in cov["apart"].items():
         out.append(f"{title}, not in the total:")
         out.append(f"{'':<16}{row(cells)}")

@@ -17,7 +17,7 @@ from ..emit import emit_module
 from ..overrides import Names, Override, header as names_header, load as load_overrides, names as load_names
 from ..pe import Image, Import, Section
 from .. import registers
-from ..libraries import Dropped, dropped, libraries, unhashed
+from ..libraries import Dropped, dominators, dropped, libraries, subsystems, unhashed
 from ..report import folders
 from ..stack import StackDepths
 
@@ -882,6 +882,45 @@ class Report(unittest.TestCase):
         self.assertEqual((got.functions, got.leaks), ({lib, inner, callback, leaked}, {leaked: {TEXT}}))
         with self.assertRaisesRegex(RecompileError, "library x has entries 00404123, which are not functions"):
             libraries(prog, areas | {"libraries": {"x": {"title": "X", "steam": [lib + 0x23]}}}, "steam", {})
+
+    def test_dominators(self):
+        # 0 -> 1 -> 3, 0 -> 2 -> 3, 3 -> 4: 3 joins two paths.
+        self.assertEqual(dominators({0: {1, 2}, 1: {3}, 2: {3}, 3: {4}}, 0), {0: 0, 1: 0, 2: 0, 3: 0, 4: 3})
+
+    def test_subsystems(self):
+        # main calls a and c; a calls b and d; b calls e; c calls d; the
+        # vtable at slot holds v, which calls f. A function is the nearest
+        # seed's that is on every path to it: e is b's subsystem's, not a's,
+        # and d, which c reaches too, is none's.
+        a, b, c, d, e, v, f = (TEXT + 0x100 + 0x20 * k for k in range(7))
+        slot = DATA + 0x200
+        prog = Program(image({TEXT: call(TEXT, a) + call(TEXT + 5, c) + b"\xc3",
+                              a: call(a, b) + call(a + 5, d) + b"\xc3", b: call(b, e) + b"\xc3",
+                              c: call(c, d) + b"\xc3", d: b"\xc3", e: b"\xc3", v: call(v, f) + b"\xc3",
+                              f: b"\xc3", slot: struct.pack("<I", v)}), metadata())
+        prog.discover()
+        table = {"subsystems": {"one": {"title": "One", "entries": ["f_a*"]},
+                                "two": {"title": "Two", "steam": [b]},
+                                "three": {"title": "Three", "vtables": {"steam": [[slot, 1]]}}}}
+        subs, found = subsystems(prog, table, "steam", {"f_a": a}, set())
+        self.assertEqual([(s.name, s.seeds) for s in subs], [("one", {a}), ("two", {b}), ("three", {v})])
+        self.assertEqual(found, {a: "one", b: "two", e: "two", v: "three", f: "three"})
+        # What is outside, as the C runtime, is no subsystem's.
+        self.assertEqual(subsystems(prog, table, "steam", {"f_a": a}, {e, f})[1],
+                         {a: "one", b: "two", v: "three"})
+        # A seed that two subsystems list is neither's: b is a's then.
+        table["subsystems"]["one"]["steam"] = [b]
+        self.assertEqual(subsystems(prog, table, "steam", {"f_a": a}, set())[1],
+                         {a: "one", b: "one", e: "one", v: "three", f: "three"})
+        with self.assertRaisesRegex(RecompileError, "subsystem one's entry g_\\* is no function"):
+            subsystems(prog, {"subsystems": {"one": {"title": "One", "entries": ["g_*"]}}}, "steam", {"f_a": a},
+                       set())
+        with self.assertRaisesRegex(RecompileError, "subsystem one has 00404123, which is not a function"):
+            subsystems(prog, {"subsystems": {"one": {"title": "One", "steam": [TEXT + 0x123]}}}, "steam", {},
+                       set())
+        with self.assertRaisesRegex(RecompileError, "vtable 00405200 has 00000000 in slot 0x4"):
+            subsystems(prog, {"subsystems": {"one": {"title": "One", "vtables": {"steam": [[slot, 2]]}}}},
+                       "steam", {}, set())
 
     def test_folders(self):
         with tempfile.TemporaryDirectory() as src:

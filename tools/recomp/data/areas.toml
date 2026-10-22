@@ -77,3 +77,101 @@ unreachable.gog = [0x006225e0, 0x006229a0, 0x006229c0, 0x006229e0, 0x00622a70, 0
                    0x00622f40, 0x00622fb0, 0x00623030, 0x00623080, 0x006231a0, 0x00623210, 0x00623240, 0x00623250,
                    0x00623320, 0x00623370, 0x006233b0, 0x00623480, 0x006234d0, 0x00623540, 0x00623620, 0x00625fc0,
                    0x006266a0, 0x006266d0, 0x00626760, 0x006285e0]
+
+# The game's subsystems, which the report counts within the game's code
+# (#112): each is the code that its seeds dominate, every path to it from
+# the program's roots (its entry point, the functions whose addresses data
+# holds, those nothing calls) going through one of them, the nearest
+# deciding (libraries.subsystems). A subsystem's seeds are the functions of
+# overrides.toml that its `entries` name (fnmatch patterns), its functions
+# by address in each release (`steam`, `gog`), and the slots of its
+# classes' vtables, as [address, slots] in each release (`vtables`); a
+# function that several subsystems list is none of theirs. Addresses are
+# those of docs/re/ and of the issues that hand-write them.
+
+# The scenario's data (#81, docs/re/bic.md): the records of its rules (unit
+# types, terrains, buildings, techs and the rest) and their readers, not
+# the logic that applies them.
+[subsystems.scenario]
+title = "the scenario data: the rules' records and readers"
+issue = 81
+entries = ["biq_*", "scenario_*", "terrain*", "unit_type*", "resource*", "int_list_*"]
+
+[subsystems.map]
+title = "the map and its tiles"
+issue = 108
+entries = ["map_*", "tile_*", "neighbor_offset", "city_owner_at", "building_owner_at", "combat_occupier_at",
+           "occupier_at", "count_units_at"]
+# The map's (docs/re/map.md, "The object"), the tile's and the tile base's.
+vtables.steam = [[0x0068d1d0, 36], [0x0068d274, 77], [0x0068d730, 77]]
+vtables.gog = [[0x00670120, 36], [0x006701c8, 77], [0x00670690, 77]]
+# The distances (#113), the tile's other methods (#115) and the occupancy
+# queries (#117).
+steam = [0x00439520, 0x00443cc0, 0x00439480, 0x004283c0, 0x00579c40, 0x005f9f10, 0x005f9f30, 0x005eb3c0,
+         0x005eb4b0, 0x005eb500, 0x005e95c0, 0x0057a1b0, 0x00536e90]
+gog = [0x00437970, 0x00441ed0, 0x004378d0, 0x00426c80, 0x0056d2c0, 0x005ea6c0, 0x005ea6e0, 0x005dbe70,
+       0x005dbf60, 0x005dbfb0, 0x005da060, 0x0056d7d0, 0x0052ca00]
+
+[subsystems.units]
+title = "units"
+issue = 108
+entries = ["unit_[!t]*"]
+vtables.steam = [[0x0068add0, 28]]
+vtables.gog = [[0x0066dcf0, 28]]
+# The unit's queries (#116, #118), its attack on a tile.
+steam = [0x005cb430, 0x005cb3b0, 0x005cb230, 0x005cb620, 0x005c1960, 0x005cd030, 0x005dceb0, 0x005cd180,
+         0x005cd2c0, 0x005cd420, 0x005c8ad0, 0x005ca190, 0x005f1bd0, 0x005dbb50, 0x005c4620, 0x005d4970,
+         0x005d4d50, 0x005d3e40, 0x005c3bf0]
+gog = [0x005bc8b0, 0x005bc830, 0x005bc6d0, 0x005bca90, 0x005b3030, 0x005be470, 0x005cddf0, 0x005be5b0,
+       0x005be6e0, 0x005be820, 0x005ba010, 0x005bb650, 0x005e23c0, 0x005ccbb0, 0x005b5cd0, 0x005c5bd0,
+       0x005c5f70, 0x005c5160, 0x005b5280]
+
+[subsystems.players]
+title = "players"
+issue = 108
+entries = ["player_*"]
+# The player's and its base's (docs/re/players.md).
+vtables.steam = [[0x00689c24, 43], [0x00689d1c, 41]]
+vtables.gog = [[0x0066cb38, 43], [0x0066cc30, 41]]
+# The player's queries (#114).
+steam = [0x0056d5a0, 0x0056d5e0, 0x005667e0, 0x00566930, 0x005666f0, 0x004af030]
+gog = [0x00561440, 0x00561480, 0x0055a8d0, 0x0055aa10, 0x0055a7e0, 0x004a8350]
+
+[subsystems.cities]
+title = "cities and their turn"
+issue = 108
+entries = ["city_*"]
+# The city's and its base's (docs/re/cities.md).
+vtables.steam = [[0x0068ad5c, 28], [0x006860c0, 28]]
+vtables.gog = [[0x0066dc78, 28], [0x00668fa8, 28]]
+# The city's queries (#119), and its turn (#111): yields, corruption and
+# happiness, pollution and culture, production and growth, and the
+# production phase.
+steam = [0x005ef120, 0x005ef0e0, 0x004b3af0, 0x004b3c60, 0x004b4e10, 0x004b4f70, 0x004b5010, 0x004b3dd0,
+         0x004b39f0, 0x004c2b20, 0x004b8d50, 0x004c7ab0, 0x004c7580, 0x004c86a0, 0x00579830,
+         0x004b7e30, 0x004b72f0, 0x004b7590, 0x004b7770, 0x004c4660, 0x004b8140, 0x00573ab0, 0x004c4a80,
+         0x004b8a10, 0x004b8b00, 0x004b8bc0, 0x004b9f00, 0x004b9600, 0x004b7b20,
+         0x004c7300, 0x004b6a70, 0x004c0210, 0x004c08e0, 0x004b3f20, 0x004c15d0, 0x0056c5a0]
+gog = [0x005df8d0, 0x005df890, 0x004acb50, 0x004accc0, 0x004ade30, 0x004adf90, 0x004ae030, 0x004acdf0,
+       0x004aca50, 0x004bb4d0, 0x004b1dc0, 0x004c04e0, 0x004bff80, 0x004c10b0, 0x0056ceb0,
+       0x004b0e80, 0x004b0330, 0x004b05d0, 0x004b07c0, 0x004bcff0, 0x004b1190, 0x005676c0, 0x004bd420,
+       0x004b1a50, 0x004b1b40, 0x004b1c10, 0x004b2f80, 0x004b2680, 0x004b0b70,
+       0x004bfd40, 0x004afab0, 0x004b8ba0, 0x004b9270, 0x004acf40, 0x004b9f60, 0x005604b0]
+
+[subsystems.trade]
+title = "the trade network and the path search"
+issue = 109
+# The path search and its movement cost (#120, #121), the connection test
+# (#113), and the network's recomputation of connections and resources.
+steam = [0x0058d270, 0x0058c080, 0x005c1b80, 0x0058bdb0, 0x0058a680, 0x0058abd0, 0x0058b1a0]
+gog = [0x00580540, 0x0057f360, 0x005b3240, 0x0057f0a0, 0x0057d980, 0x0057de90, 0x0057e450]
+
+[subsystems.combat]
+title = "combat"
+issue = 110
+# The battle, the choice of defender, bombardment and zones of control
+# (#123 to #126), and the unit's automatic bombardment.
+steam = [0x004ab470, 0x004ac060, 0x004a7e80, 0x004a7a90, 0x004a8140, 0x004a86e0, 0x004a88e0, 0x004a90a0,
+         0x004a9190, 0x004a9290, 0x004aa6f0, 0x004ae370, 0x004aef20, 0x00468fd0]
+gog = [0x004a47c0, 0x004a53a0, 0x004a12d0, 0x004a0ed0, 0x004a1590, 0x004a1ae0, 0x004a1cd0, 0x004a2460,
+       0x004a2550, 0x004a2650, 0x004a3a70, 0x004a76b0, 0x004a8240, 0x004669a0]

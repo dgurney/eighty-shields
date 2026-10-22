@@ -4,6 +4,10 @@ which the progress report counts apart (report.py), and the libraries
 that are dropped rather than rewritten, which the recompiler leaves out
 (docs/ARCHITECTURE.md, "Dropped libraries").
 
+The game's subsystems (data/areas.toml, `subsystems`) are what the report
+counts the game's code by: the code that each one's seeds dominate in the
+call graph (subsystems()).
+
 A library is dropped once each of its entries is either in overrides.toml
 with `dropped = true` or one that areas.toml says nothing reaches
 (`unreachable`), which keeps only a body that traps. Its other functions
@@ -13,7 +17,9 @@ or takes their addresses, which dropped() refuses.
 
 from __future__ import annotations
 
+import fnmatch
 import os
+import struct
 import tomllib
 from dataclasses import dataclass
 
@@ -110,6 +116,136 @@ def libraries(prog: Program, table: dict, release: str, entries: dict[str, int])
         leaks = {va: outside for va in lib - set(roots) if (outside := callers.get(va, set()) - lib)}
         out.append(Library(name, spec["title"], spec.get("issue"), lib, roots, leaks, unreachable))
     return out
+
+
+@dataclass
+class Subsystem:
+    name: str
+    title: str
+    issue: int | None
+    seeds: set[int]
+
+
+def stored(prog: Program) -> set[int]:
+    """The functions whose addresses the data sections hold: vtables'
+    slots, tables of callbacks and handlers."""
+    img, out = prog.img, set()
+    for s in img.data_sections():
+        data = img.read(s.va, min(s.vsize, s.raw_size))
+        out.update(v for (v,) in struct.iter_unpack("<I", data[:len(data) & ~3]) if v in prog.functions)
+    return out
+
+
+def dominators(succ: dict[int, set[int]], root: int) -> dict[int, int]:
+    """The immediate dominator of each node that `root` reaches (Cooper,
+    Harvey and Kennedy, "A Simple, Fast Dominance Algorithm")."""
+    order, seen, stack = [], {root}, [(root, iter(sorted(succ.get(root, ()))))]
+    while stack:
+        node, it = stack[-1]
+        for m in it:
+            if m not in seen:
+                seen.add(m)
+                stack.append((m, iter(sorted(succ.get(m, ())))))
+                break
+        else:
+            stack.pop()
+            order.append(node)
+    rpo = order[::-1]
+    index = {n: k for k, n in enumerate(rpo)}
+    preds: dict[int, list[int]] = {n: [] for n in rpo}
+    for n in rpo:
+        for m in succ.get(n, ()):
+            preds[m].append(n)
+    idom = {root: root}
+
+    def meet(a: int, b: int) -> int:
+        while a != b:
+            while index[a] > index[b]:
+                a = idom[a]
+            while index[b] > index[a]:
+                b = idom[b]
+        return a
+
+    changed = True
+    while changed:
+        changed = False
+        for n in rpo[1:]:
+            done = [p for p in preds[n] if p in idom]
+            new = done[0]
+            for p in done[1:]:
+                new = meet(p, new)
+            if idom.get(n) != new:
+                idom[n] = new
+                changed = True
+    return idom
+
+
+def subsystems(prog: Program, table: dict, release: str, entries: dict[str, int],
+               outside: set[int]) -> tuple[list[Subsystem], dict[int, str]]:
+    """The game's subsystems of data/areas.toml in this release, and the
+    subsystem of each function that one's seeds dominate: every path to it
+    from the program's roots (its entry point, the functions whose
+    addresses data holds, those nothing calls) goes through a seed of it,
+    by calls, tail jumps and the code addresses code takes. The nearest
+    seed on those paths decides, so a subsystem's seeds that another's
+    code calls stay its own. `outside` (the C runtime, the libraries) is
+    no subsystem's. `entries` are overrides.toml's functions by name."""
+    specs = table.get("subsystems", {})
+    seeds: dict[int, set[str]] = {}
+    out = []
+    for name, spec in specs.items():
+        mine: set[int] = set()
+        for pattern in spec.get("entries", ()):
+            found = [va for n, va in entries.items() if fnmatch.fnmatchcase(n, pattern)]
+            if not found:
+                raise RecompileError(f"{AREAS}: subsystem {name}'s entry {pattern} is no function of "
+                                     f"overrides.toml in the {release} release")
+            mine.update(found)
+        for va in spec.get(release, ()):
+            if va not in prog.functions:
+                raise RecompileError(f"{AREAS}: subsystem {name} has {va:08x}, which is not a function of the "
+                                     f"{release} release")
+            mine.add(va)
+        for vt, slots in spec.get("vtables", {}).get(release, ()):
+            for k in range(slots):
+                va = prog.img.u32(vt + 4 * k)
+                if va not in prog.functions:
+                    raise RecompileError(f"{AREAS}: subsystem {name}'s vtable {vt:08x} has {va:08x} in slot "
+                                         f"{4 * k:#x}, which is not a function of the {release} release")
+                mine.add(va)
+        for va in mine - outside:
+            seeds.setdefault(va, set()).add(name)
+        out.append(Subsystem(name, spec["title"], spec.get("issue"), set()))
+    # A function that several subsystems list, such as DataIO's slots in
+    # every object's vtable, is none of theirs.
+    seed_of = {va: next(iter(names)) for va, names in seeds.items() if len(names) == 1}
+    for s in out:
+        s.seeds = {va for va, n in seed_of.items() if n == s.name}
+    root = -1
+    succ: dict[int, set[int]] = {root: {prog.img.entry} | stored(prog)}
+    called: set[int] = set()
+    for va, fn in prog.functions.items():
+        succ[va] = {t for t in edges(prog, fn) | set(taken(fn)) if t in prog.functions and t != va}
+        called |= succ[va]
+    succ[root] |= {va for va in prog.functions if va not in called}
+    succ[root] &= set(prog.functions)
+    idom = dominators(succ, root)
+    owner: dict[int, str | None] = {root: None}
+
+    def of(va: int) -> str | None:
+        path = []
+        while va not in owner:
+            if va in seed_of:
+                owner[va] = seed_of[va]
+                break
+            path.append(va)
+            va = idom[va]
+        for p in path:
+            owner[p] = owner[va]
+        return owner[va]
+
+    found = {va: n for va in idom if va != root and va not in outside and (n := of(va)) is not None}
+    return out, found
 
 
 def dropped(prog: Program, table: dict, release: str, overrides: dict) -> Dropped:
