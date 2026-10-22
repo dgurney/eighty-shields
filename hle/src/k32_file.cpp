@@ -81,7 +81,7 @@ int64_t sys_pwrite(int fd, const void* buf, uint32_t n, int64_t off) { return ::
 bool sys_writable(const fs::path& p) { return access(p.c_str(), W_OK) == 0; }
 int sys_rename(const fs::path& from, const fs::path& to) { return ::rename(from.c_str(), to.c_str()); }
 int sys_mkdir(const fs::path& p) { return ::mkdir(p.c_str(), 0755); }
-bool is_dir(const sys_stat_t& st) { return is_dir(st); }
+bool is_dir(const sys_stat_t& st) { return S_ISDIR(st.st_mode); }
 #ifdef __APPLE__
 const struct timespec& mtime(const sys_stat_t& st) { return st.st_mtimespec; }
 const struct timespec& ctime_(const sys_stat_t& st) { return st.st_birthtimespec; }
