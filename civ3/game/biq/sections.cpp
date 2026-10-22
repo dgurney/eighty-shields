@@ -9,8 +9,8 @@
 //
 // A count that the loader does not expect only shows an error: the popup's
 // parameters (the count expected and the scenario's path), then the error
-// box of its key. Their calls and those of the resize functions and readers
-// are at the originals' depths with the registers the originals hold there.
+// box of its key. The tag and the count are read into the frame, or the
+// count into the argument's slot, and the calls are below them.
 //
 // The version is computed on the x87 as the originals do (version.h) and
 // compared with each threshold; some keep it as a float first (`fst`) and
@@ -44,7 +44,6 @@ CIV3_RECOMPILED(text_buffer_check_ptr);
 
 namespace {
 
-using civ3::Holding;
 using civ3::Scenario;
 using rc::Cpu;
 namespace biq = civ3::biq;
@@ -52,24 +51,24 @@ namespace biq = civ3::biq;
 uint32_t rd32(const Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 void wr32(Cpu& c, uint32_t a, uint32_t v) { rc::wr32(c.mem, a, v); }
 
-// The section's tag and count, `fread(&x, 4, 1, f)` each, the second below
-// the first's arguments. Returns the count.
+// The section's tag and count, `fread(&x, 4, 1, f)` each, from `depth`
+// below the caller's entry. Returns the count.
 uint32_t read_header(Cpu& c, uint32_t depth, uint32_t f, uint32_t tag_at, uint32_t count_at) {
 	civ3::direct_at<civ3::crt::fread>(c, depth, tag_at, 4, 1, f);
-	civ3::direct_at<civ3::crt::fread>(c, depth + 0x10, count_at, 4, 1, f);
+	civ3::direct_at<civ3::crt::fread>(c, depth, count_at, 4, 1, f);
 	return rd32(c, count_at);
 }
 
-// The error of a count other than `expected`, at `depth` and below.
-void count_error(Cpu& c, uint32_t depth, const Scenario& s, uint32_t expected, uint32_t key) {
-	civ3::call_at(c, depth, civ3_text_param_int, {0, expected});
-	civ3::call_at(c, depth + 8, civ3_text_param_string, {0, s.load_path().addr, 0xFFFFFFFFu, 0xFFFFFFFFu});
-	civ3::call_at(c, depth + 0x18, civ3_error_message, {key, 1});
+// The error of a count other than `expected`.
+void count_error(Cpu& c, const Scenario& s, uint32_t expected, uint32_t key) {
+	civ3::call(c, civ3_text_param_int, {0, expected});
+	civ3::call(c, civ3_text_param_string, {0, s.load_path().addr, 0xFFFFFFFFu, 0xFFFFFFFFu});
+	civ3::call(c, civ3_error_message, {key, 1});
 }
 
 // OutputDebugStringA of the message that a fix-up starts with.
-uint32_t debug_message(Cpu& c, uint32_t depth, uint32_t message) {
-	return civ3::import_at(c, depth, civ3::imports::OutputDebugStringA, {message});
+uint32_t debug_message(Cpu& c, uint32_t message) {
+	return civ3::call_import(c, civ3::imports::OutputDebugStringA, {message});
 }
 
 // A DIFF fix-up's value, clamped as the editor's setters do [guess].
@@ -83,8 +82,7 @@ struct Clamped {
 // their indices in Conquests' eight, which leaves Demigod's alone.
 constexpr uint32_t old_levels[6] = {0, 1, 2, 3, 4, 6};
 
-// The clamped fields of the 2.06 fix-up, in the original's order: its
-// pushes accumulate over six calls before each pop.
+// The clamped fields of the 2.06 fix-up, in the original's order.
 constexpr Clamped clamped_2_06[] = {
 	{0, 0x48, 0}, {1, 0x48, 0}, {2, 0x48, 0}, {3, 0x48, 4}, {4, 0x48, 3}, {6, 0x48, 2},
 	{0, 0x4c, 0}, {0, 0x50, 0}, {0, 0x54, 0}, {0, 0x58, 0}, {1, 0x4c, 0}, {1, 0x50, 0},
@@ -101,20 +99,13 @@ constexpr Clamped clamped_2_06[] = {
 // which set the old levels' unit and support numbers, barbarian bonus and
 // cost factor, their optimal cities and their AI's trade rate.
 CIV3_THISCALL(scenario_read_difficulties, 1) {
-	constexpr uint32_t depth = 0x20;
+	constexpr uint32_t depth = 0x10;
 	const Scenario s(c, c.ecx);
 	const uint32_t f = A(0);
-	const Holding ebx(c, &Cpu::ebx, f), esi(c, &Cpu::esi, s.addr), ebp(c, &Cpu::ebp, c.ebp), edi(c, &Cpu::edi, c.edi);
-	const uint32_t count = read_header(c, depth, f, c.esp - 0xc, c.esp - 0x10);
+	const uint32_t count = read_header(c, depth, f, c.esp - 0xc, c.esp - depth);
 	civ3::method_at(c, depth, civ3_scenario_resize_difficulties, s.addr, {count});
-	c.edi = 0;
-	c.ebp = 0;
-	for (int32_t i = 0; i < s.difficulty_count(); ++i) {
-		c.edi = static_cast<uint32_t>(i);
-		c.ebp = static_cast<uint32_t>(i) * civ3::elem_size<biq::Difficulty>;
+	for (int32_t i = 0; i < s.difficulty_count(); ++i)
 		civ3::method_at(c, depth, civ3_biq_difficulty_read, s.difficulties()[static_cast<uint32_t>(i)].addr, {f});
-		c.edi = static_cast<uint32_t>(i) + 1;
-	}
 	auto level = [&](uint32_t k) { return s.difficulties().get() + old_levels[k] * civ3::elem_size<biq::Difficulty>; };
 	auto set = [&](uint32_t record, uint32_t field, uint32_t v) {
 		wr32(c, s.difficulties().get() + record * civ3::elem_size<biq::Difficulty> + field, v);
@@ -123,16 +114,10 @@ CIV3_THISCALL(scenario_read_difficulties, 1) {
 	// The version as a float too, in the original's argument slot.
 	biq::Version version(c, s);
 	version.keep(c.esp + 4);
-	c.ebx = rd32(c, civ3::imports::OutputDebugStringA);
-	c.ebp = 100;
 	if (version.unrounded_below(eax, 2.06f)) {
-		debug_message(c, depth, civ3::globals::str_diff_2_06);
-		uint32_t pushed = 0;
-		for (const Clamped& k : clamped_2_06) {
-			set(k.record, k.field,
-			    civ3::call_at(c, depth + pushed, civ3_clamp_int, {static_cast<uint32_t>(k.value), 0, 100}));
-			pushed = pushed == 0x3c ? 0 : pushed + 12;
-		}
+		debug_message(c, civ3::globals::str_diff_2_06);
+		for (const Clamped& k : clamped_2_06)
+			set(k.record, k.field, civ3::call_at(c, depth, civ3_clamp_int, {static_cast<uint32_t>(k.value), 0, 100}));
 		constexpr int32_t support[2][2] = {{8, 2}, {16, 4}};
 		set(4, 0x5c, support[0][0]);
 		set(4, 0x60, support[0][1]);
@@ -145,13 +130,13 @@ CIV3_THISCALL(scenario_read_difficulties, 1) {
 		eax = s.difficulties().get();
 	}
 	if (version.below(eax, 2.07f)) {
-		debug_message(c, depth, civ3::globals::str_diff_2_07);
+		debug_message(c, civ3::globals::str_diff_2_07);
 		constexpr int32_t optimal[6] = {100, 94, 88, 81, 75, 69};
 		for (uint32_t k = 0; k < 6; ++k) wr32(c, level(k) + 0x6c, static_cast<uint32_t>(optimal[k]));
 		eax = s.difficulties().get();
 	}
 	if (version.below(eax, 3.06f)) {
-		debug_message(c, depth, civ3::globals::str_diff_3_06);
+		debug_message(c, civ3::globals::str_diff_3_06);
 		for (uint32_t k = 0; k < 6; ++k) wr32(c, level(k) + 0x70, 110 + 10 * k);
 		eax = s.difficulties().get();
 	}
@@ -161,28 +146,18 @@ CIV3_THISCALL(scenario_read_difficulties, 1) {
 // ESPN: the records, then for a file before 2.10 the base costs of the nine
 // missions. Returns eax as the original leaves it: 10 after the fix-up.
 CIV3_THISCALL(scenario_read_espionage, 1) {
-	constexpr uint32_t depth = 0x18;
+	constexpr uint32_t depth = 0xc;
 	const Scenario s(c, c.ecx);
 	const uint32_t f = A(0);
-	const Holding ebp(c, &Cpu::ebp, f), esi(c, &Cpu::esi, s.addr), edi(c, &Cpu::edi, c.edi);
-	const uint32_t count = read_header(c, depth, f, c.esp - 0xc, c.esp + 4);
+	const uint32_t count = read_header(c, depth, f, c.esp - depth, c.esp + 4);
 	if (count != static_cast<uint32_t>(biq::Espionage::expected_count))
-		count_error(c, depth, s, biq::Espionage::expected_count, civ3::globals::str_bic_error_espn);
+		count_error(c, s, biq::Espionage::expected_count, civ3::globals::str_bic_error_espn);
 	civ3::method_at(c, depth, civ3_scenario_resize_espionage, s.addr, {count});
-	c.edi = 0;
-	if (s.espionage_count() > 0) {
-		const Holding ebx(c, &Cpu::ebx, 0);
-		for (int32_t i = 0; i < s.espionage_count(); ++i) {
-			c.edi = static_cast<uint32_t>(i);
-			c.ebx = static_cast<uint32_t>(i) * civ3::elem_size<biq::Espionage>;
-			civ3::method_at(c, depth + 4, civ3_biq_espionage_read, s.espionage()[static_cast<uint32_t>(i)].addr,
-			                {f});
-			c.edi = static_cast<uint32_t>(i) + 1;
-		}
-	}
+	for (int32_t i = 0; i < s.espionage_count(); ++i)
+		civ3::method_at(c, depth, civ3_biq_espionage_read, s.espionage()[static_cast<uint32_t>(i)].addr, {f});
 	uint32_t eax = 0;
 	if (biq::Version(c, s).unrounded_below(eax, 2.10f)) {
-		debug_message(c, depth, civ3::globals::str_espn_2_10);
+		debug_message(c, civ3::globals::str_espn_2_10);
 		constexpr int32_t costs[9] = {20, 10, 10, 1, 60, 10, 100, 10, 80};
 		for (uint32_t k = 0; k < 9; ++k)
 			wr32(c, s.espionage().get() + k * civ3::elem_size<biq::Espionage> + 0xe8, static_cast<uint32_t>(costs[k]));
@@ -196,24 +171,18 @@ CIV3_THISCALL(scenario_read_espionage, 1) {
 // original does for a negative count too). Returns eax as the original
 // leaves it: the count, or the array where it makes the first human.
 CIV3_THISCALL(scenario_read_leaders, 1) {
-	constexpr uint32_t depth = 0x10;
+	constexpr uint32_t depth = 4;
 	const Scenario s(c, c.ecx);
 	const uint32_t f = A(0);
-	const Holding ebx(c, &Cpu::ebx, c.ebx), ebp(c, &Cpu::ebp, f), esi(c, &Cpu::esi, s.addr);
-	const uint32_t count = read_header(c, depth, f, c.esp - 4, c.esp + 4);
+	const uint32_t count = read_header(c, depth, f, c.esp - depth, c.esp + 4);
 	civ3::method_at(c, depth, civ3_scenario_resize_leaders, s.addr, {count});
-	c.ebx = 0;
 	s.first_human_player() = -1;
 	uint32_t eax = static_cast<uint32_t>(s.leader_count().get());
 	if (s.leader_count() > 0) {
-		const Holding edi(c, &Cpu::edi, 0);
 		for (int32_t i = 0; i < s.leader_count(); ++i) {
 			const biq::Leader r = s.leaders()[static_cast<uint32_t>(i)];
-			c.ebx = static_cast<uint32_t>(i);
-			c.edi = static_cast<uint32_t>(i) * civ3::elem_size<biq::Leader>;
-			civ3::method_at(c, depth + 4, civ3_biq_leader_read, r.addr, {f});
+			civ3::method_at(c, depth, civ3_biq_leader_read, r.addr, {f});
 			if (r.human() && s.first_human_player() == -1) s.first_human_player() = i;
-			c.ebx = static_cast<uint32_t>(i) + 1;
 		}
 		eax = static_cast<uint32_t>(s.leader_count().get());
 	}
@@ -229,21 +198,18 @@ CIV3_THISCALL(scenario_read_leaders, 1) {
 // before 2.09 (the culture and research numbers) and before 12.05 (the
 // upgrade cost).
 CIV3_THISCALL(scenario_read_rules, 1) {
-	constexpr uint32_t depth = 0x1c;
+	constexpr uint32_t depth = 0x10;
 	const Scenario s(c, c.ecx);
 	const uint32_t f = A(0);
-	const Holding edi(c, &Cpu::edi, f), esi(c, &Cpu::esi, s.addr), ebx(c, &Cpu::ebx, c.ebx);
-	read_header(c, depth, f, c.esp - 0x10, c.esp - 0xc);
+	read_header(c, depth, f, c.esp - depth, c.esp - 0xc);
 	const biq::Rules r = s.rules();
-	c.ebx = r.addr;
 	civ3::method_at(c, depth, civ3_biq_rules_reset, r.addr);
 	civ3::method_at(c, depth, civ3_biq_rules_read, r.addr, {f});
 	uint32_t eax = 0;
 	biq::Version version(c, s);
 	version.keep(c.esp + 4);
-	c.edi = rd32(c, civ3::imports::OutputDebugStringA);
 	if (version.unrounded_below(eax, 2.09f)) {
-		eax = debug_message(c, depth, civ3::globals::str_rule_2_09);
+		eax = debug_message(c, civ3::globals::str_rule_2_09);
 		r.future_tech_cost() = 400;
 		r.min_research_turns() = 4;
 		r.max_research_turns() = 40;
@@ -251,7 +217,7 @@ CIV3_THISCALL(scenario_read_rules, 1) {
 		r.border_factor() = 10;
 	}
 	if (version.below(eax, 12.05f)) {
-		eax = debug_message(c, depth, civ3::globals::str_rule_12_05);
+		eax = debug_message(c, civ3::globals::str_rule_12_05);
 		r.upgrade_cost() = 4;
 	}
 	return eax;
@@ -268,29 +234,23 @@ constexpr uint32_t label_base = civ3::off(0xc38, 0xc34);
 // turns (the airfield's clamped as the editor's setter does [guess]) and
 // required tech.
 void add_job(Cpu& c, const Scenario& s, uint32_t index, uint32_t entry, int32_t tech) {
-	constexpr uint32_t depth = 0x20;
 	auto job = [&] { return biq::WorkerJob(c, s.worker_jobs().get() + index * civ3::elem_size<biq::WorkerJob>); };
 	auto label = [&](uint32_t k) {
 		const uint32_t labels = rd32(c, civ3::globals::text_labels);
-		return civ3::method_at(c, depth, civ3_text_buffer_check_ptr, civ3::globals::text_buffer,
-		                       {rd32(c, labels + label_base + 4 * (2 * (index - biq::WorkerJob::airfield) + k))});
+		return civ3::call_method(c, civ3_text_buffer_check_ptr, civ3::globals::text_buffer,
+		                         {rd32(c, labels + label_base + 4 * (2 * (index - biq::WorkerJob::airfield) + k))});
 	};
 	const uint32_t name = label(0);
-	c.edi = job().addr;
 	job().name() = civ3::ptr(c, name);
-	c.edi = job().addr;
 	job().civilopedia_entry() = civ3::ptr(c, entry);
-	c.ebp = 1;
 	if (index == biq::WorkerJob::airfield) {
-		c.edi = job().addr;
-		job().turns() = static_cast<int32_t>(civ3::call_at(c, depth + 24, civ3_clamp_int, {1, 1, 1000}));
+		job().turns() = static_cast<int32_t>(civ3::call(c, civ3_clamp_int, {1, 1, 1000}));
 	} else {
 		job().turns() = 1;
 	}
 	job().required_tech() = tech;
 	for (uint32_t k = 0; k < 2; ++k) job().required_resources()[k] = -1;
 	const uint32_t order = label(1);
-	c.edi = job().addr;
 	job().order() = civ3::ptr(c, order);
 }
 
@@ -302,28 +262,19 @@ void add_job(Cpu& c, const Scenario& s, uint32_t index, uint32_t entry, int32_t 
 // tower and outpost added at 9 to 11. Returns eax as the original leaves it:
 // the last strncpy's after the fix-up.
 CIV3_THISCALL(scenario_read_worker_jobs, 1) {
-	constexpr uint32_t depth = 0x20;
+	constexpr uint32_t depth = 0x10;
 	const Scenario s(c, c.ecx);
 	const uint32_t f = A(0);
-	const Holding edi(c, &Cpu::edi, f), esi(c, &Cpu::esi, s.addr), ebx(c, &Cpu::ebx, c.ebx), ebp(c, &Cpu::ebp, c.ebp);
-	const uint32_t count = read_header(c, depth, f, c.esp - 0xc, c.esp - 0x10);
-	c.ebx = 0;
+	const uint32_t count = read_header(c, depth, f, c.esp - 0xc, c.esp - depth);
 	if (static_cast<int32_t>(count) > biq::WorkerJob::count)
-		count_error(c, depth, s, biq::WorkerJob::count, civ3::globals::str_bic_error_tfrm);
+		count_error(c, s, biq::WorkerJob::count, civ3::globals::str_bic_error_tfrm);
 	else
 		civ3::method_at(c, depth, civ3_scenario_resize_worker_jobs, s.addr, {biq::WorkerJob::count});
 	uint32_t eax = count;
-	c.ebp = 0;
-	c.edi = 0;
-	for (int32_t i = 0; i < static_cast<int32_t>(count); ++i) {
-		c.ebp = static_cast<uint32_t>(i);
-		c.edi = static_cast<uint32_t>(i) * civ3::elem_size<biq::WorkerJob>;
+	for (int32_t i = 0; i < static_cast<int32_t>(count); ++i)
 		civ3::method_at(c, depth, civ3_biq_worker_job_read, s.worker_jobs()[static_cast<uint32_t>(i)].addr, {f});
-		c.ebp = static_cast<uint32_t>(i) + 1;
-		c.edi = static_cast<uint32_t>(i + 1) * civ3::elem_size<biq::WorkerJob>;
-	}
 	if (biq::Version(c, s).unrounded_below(eax, 11.15f)) {
-		eax = debug_message(c, depth, civ3::globals::str_tfrm_11_15);
+		eax = debug_message(c, civ3::globals::str_tfrm_11_15);
 		if (count == static_cast<uint32_t>(biq::WorkerJob::count_before_11_15)) {
 			add_job(c, s, biq::WorkerJob::airfield, civ3::globals::str_tfrm_airfield, 58);
 			add_job(c, s, biq::WorkerJob::radar_tower, civ3::globals::str_tfrm_radar_tower, 64);
@@ -338,30 +289,20 @@ CIV3_THISCALL(scenario_read_worker_jobs, 1) {
 // its custom name. Returns eax as the original leaves it: the count after
 // the fix-up.
 CIV3_THISCALL(scenario_read_units, 1) {
-	constexpr uint32_t depth = 0x1c;
+	constexpr uint32_t depth = 0xc;
 	const Scenario s(c, c.ecx);
 	const uint32_t f = A(0);
-	const Holding ebx(c, &Cpu::ebx, f), esi(c, &Cpu::esi, s.addr), ebp(c, &Cpu::ebp, c.ebp), edi(c, &Cpu::edi, c.edi);
-	const uint32_t count = read_header(c, depth, f, c.esp - 0xc, c.esp + 4);
+	const uint32_t count = read_header(c, depth, f, c.esp - depth, c.esp + 4);
 	civ3::method_at(c, depth, civ3_scenario_resize_units, s.addr, {count});
-	c.edi = 0;
-	for (int32_t i = 0; i < s.unit_count(); ++i) {
-		c.edi = static_cast<uint32_t>(i);
-		c.ebp = static_cast<uint32_t>(i) * civ3::elem_size<biq::Unit>;
+	for (int32_t i = 0; i < s.unit_count(); ++i)
 		civ3::method_at(c, depth, civ3_biq_unit_read, s.units()[static_cast<uint32_t>(i)].addr, {f});
-		c.edi = static_cast<uint32_t>(i) + 1;
-	}
 	uint32_t eax = 0;
 	if (biq::Version(c, s).unrounded_below(eax, 11.07f)) {
-		debug_message(c, depth, civ3::globals::str_unit_11_07);
+		debug_message(c, civ3::globals::str_unit_11_07);
 		eax = static_cast<uint32_t>(s.unit_count().get());
 		for (int32_t i = 0; i < s.unit_count(); ++i) {
 			const biq::Unit u = s.units()[static_cast<uint32_t>(i)];
-			c.ebx = static_cast<uint32_t>(i);
-			c.ebp = static_cast<uint32_t>(i) * civ3::elem_size<biq::Unit>;
-			c.edi = u.addr;
 			u.custom_name() = civ3::ptr(c, u.name().addr);
-			c.edi = s.units()[static_cast<uint32_t>(i)].addr;
 			s.units()[static_cast<uint32_t>(i)].name() = civ3::ptr(c, civ3::globals::ansi_empty);
 			eax = static_cast<uint32_t>(s.unit_count().get());
 		}
@@ -372,24 +313,14 @@ CIV3_THISCALL(scenario_read_units, 1) {
 // WSIZ: the records, after an error for a count other than 5. Returns the
 // count, which the original reads last.
 CIV3_THISCALL(scenario_read_world_sizes, 1) {
-	constexpr uint32_t depth = 0x10;
+	constexpr uint32_t depth = 4;
 	const Scenario s(c, c.ecx);
 	const uint32_t f = A(0);
-	const Holding ebp(c, &Cpu::ebp, f), esi(c, &Cpu::esi, s.addr), edi(c, &Cpu::edi, c.edi);
-	const uint32_t count = read_header(c, depth, f, c.esp - 4, c.esp + 4);
+	const uint32_t count = read_header(c, depth, f, c.esp - depth, c.esp + 4);
 	if (count != static_cast<uint32_t>(biq::WorldSize::expected_count))
-		count_error(c, depth, s, biq::WorldSize::expected_count, civ3::globals::str_bic_error_wsiz);
+		count_error(c, s, biq::WorldSize::expected_count, civ3::globals::str_bic_error_wsiz);
 	civ3::method_at(c, depth, civ3_scenario_resize_world_sizes, s.addr, {rd32(c, c.esp + 4)});
-	c.edi = 0;
-	if (s.world_size_count() > 0) {
-		const Holding ebx(c, &Cpu::ebx, 0);
-		for (int32_t i = 0; i < s.world_size_count(); ++i) {
-			c.edi = static_cast<uint32_t>(i);
-			c.ebx = static_cast<uint32_t>(i) * civ3::elem_size<biq::WorldSize>;
-			const uint32_t r = s.world_sizes()[static_cast<uint32_t>(i)].addr;
-			civ3::method_at(c, depth + 4, civ3_biq_world_size_read, r, {f});
-			c.edi = static_cast<uint32_t>(i) + 1;
-		}
-	}
+	for (int32_t i = 0; i < s.world_size_count(); ++i)
+		civ3::method_at(c, depth, civ3_biq_world_size_read, s.world_sizes()[static_cast<uint32_t>(i)].addr, {f});
 	return static_cast<uint32_t>(s.world_size_count().get());
 }

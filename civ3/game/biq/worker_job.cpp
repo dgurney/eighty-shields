@@ -5,9 +5,6 @@
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/override.h"
 
-using civ3::Holding;
-using rc::Cpu;
-
 // The constructor: no names, one turn, nothing required. Returns the record.
 CIV3_THISCALL(biq_worker_job_construct, 0) {
 	const civ3::biq::WorkerJob r(c, c.ecx);
@@ -28,8 +25,7 @@ CIV3_THISCALL(biq_worker_job_construct, 0) {
 CIV3_THISCALL(biq_worker_job_read, 1) {
 	const civ3::biq::WorkerJob r(c, c.ecx);
 	const uint32_t f = A(0);
-	const Holding esi(c, &Cpu::esi, r.addr), edi(c, &Cpu::edi, f);
-	civ3::biq::RecordReader in(c, 8, f, r.unread().addr);
+	civ3::biq::RecordReader in(c, f, r.unread().addr);
 	in.read_length(r.unread().addr);
 	in.group({{r.name().addr, 0x20}, {r.civilopedia_entry().addr, 0x20}});
 	in.group({{r.turns().addr, 4}, {r.required_tech().addr, 4}});

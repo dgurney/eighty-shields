@@ -8,13 +8,11 @@
 #include "civ3/override.h"
 
 // clear_researchers(): none used, each name empty (its first byte cleared).
-// Returns what the original leaves: the address past the last name, with 0
-// in ecx.
+// Returns what the original leaves: the address past the last name.
 CIV3_THISCALL(biq_era_clear_researchers, 0) {
 	const civ3::biq::Era r(c, c.ecx);
 	r.researcher_name_count() = 0;
 	for (uint32_t k = 0; k < 5; ++k) r.researcher_names()[k].bytes()[0] = 0;
-	c.ecx = 0;
 	return r.researcher_names().addr + 5 * 32;
 }
 
@@ -24,8 +22,7 @@ CIV3_THISCALL(biq_era_clear_researchers, 0) {
 CIV3_THISCALL(biq_era_read, 1) {
 	const civ3::biq::Era r(c, c.ecx);
 	const uint32_t f = A(0);
-	const civ3::Holding esi(c, &rc::Cpu::esi, r.addr), edi(c, &rc::Cpu::edi, f);
-	civ3::biq::RecordReader in(c, 8, f, r.unread().addr);
+	civ3::biq::RecordReader in(c, f, r.unread().addr);
 	in.read_length(r.unread().addr);
 	in.field(r.name().addr, 0x40);
 	in.field(r.civilopedia_entry().addr, 0x20);

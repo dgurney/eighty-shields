@@ -11,6 +11,8 @@
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 
+#include <cstring>
+
 CIV3_HAND_WRITTEN(terrain_construct);
 CIV3_HAND_WRITTEN(terrain_destruct);
 CIV3_HAND_WRITTEN(terrain_set_resource_count);
@@ -27,7 +29,6 @@ CIV3_RECOMPILED(error_message);
 
 namespace {
 
-using civ3::Holding;
 using civ3::biq::clamped;
 using civ3::biq::Terrain;
 using rc::Cpu;
@@ -40,20 +41,18 @@ uint32_t bit_bytes(int32_t count) {
 	return static_cast<uint32_t>(static_cast<int32_t>(static_cast<uint32_t>(count) + 7) >> 3);
 }
 
-// The new bits zeroed as the original's `rep stosd` and `rep stosb` zero
-// them; returns where they leave edi, their end.
-uint32_t zero(Cpu& c, uint32_t at, uint32_t n) {
-	uint32_t eax = 0, ecx = n >> 2, esi = 0, edi = at;
-	rc::rep_stos<uint32_t>(c, c.mem, eax, ecx, esi, edi);
-	ecx = n & 3;
-	rc::rep_stos<uint8_t>(c, c.mem, eax, ecx, esi, edi);
-	return edi;
+// New bits, zeroed, for `count` resources.
+void new_bits(Cpu& c, const Terrain& t, int32_t count) {
+	const uint32_t bits = civ3::direct<civ3::crt::operator_new>(c, bit_bytes(count)).addr;
+	t.resource_bits_borrowed() = 0;
+	t.resource_bits().set(bits);
+	std::memset(civ3::ptr(c, bits), 0, bit_bytes(count));
 }
 
 // The bits a terrain owns are freed; borrowed ones are not.
-void free_bits(Cpu& c, uint32_t depth, const Terrain& t) {
+void free_bits(Cpu& c, const Terrain& t) {
 	if (t.resource_bits() && !t.resource_bits_borrowed())
-		civ3::direct_at<civ3::crt::operator_delete>(c, depth, t.resource_bits().get());
+		civ3::direct<civ3::crt::operator_delete>(c, t.resource_bits().get());
 }
 
 // Of the 13 first terrains, those with a landmark (Terrain::Index).
@@ -70,30 +69,22 @@ constexpr bool has_landmark(uint32_t index) {
 // disease strength and the low four flags cleared, and 3 in unknown_80. The
 // landmark's fields and the other flags it leaves as they are.
 CIV3_THISCALL(terrain_construct, 0) {
-	constexpr uint32_t depth = 0x10;
 	const Terrain t(c, c.ecx);
-	const Holding esi(c, &Cpu::esi, t.addr), ebx(c, &Cpu::ebx, 0);
 	t.resource_bits_borrowed() = 0;
 	t.unread() = 0;
 	t.resource_bits().set(0);
-	// The calls' arguments stay on the stack, two strncpys' and four
-	// clamps', then one clamp's.
 	t.name() = civ3::ptr(c, civ3::globals::ansi_empty);
 	t.civilopedia_entry() = civ3::ptr(c, civ3::globals::ansi_empty);
-	t.irrigation_bonus() = clamped(c, depth + 0x18, 0, 0, 25);
-	t.mining_bonus() = clamped(c, depth + 0x24, 0, 0, 25);
-	t.road_bonus() = clamped(c, depth + 0x30, 0, 0, 25);
-	t.defence_bonus() = clamped(c, depth + 0x3c, 0, -100, 1000);
-	t.movement_cost() = clamped(c, depth, 0, 0, 1000);
-	free_bits(c, depth, t);
+	t.irrigation_bonus() = clamped(c, 0, 0, 25);
+	t.mining_bonus() = clamped(c, 0, 0, 25);
+	t.road_bonus() = clamped(c, 0, 0, 25);
+	t.defence_bonus() = clamped(c, 0, -100, 1000);
+	t.movement_cost() = clamped(c, 0, 0, 1000);
+	free_bits(c, t);
 	t.resource_bits().set(0);
 	t.resource_count() = 0;
-	// The yields in a loop, edi at the yield and ebp counting down.
-	const uint32_t yields[3] = {t.food().addr, t.shields().addr, t.commerce().addr};
-	for (uint32_t k = 0; k < 3; ++k) {
-		const Holding edi(c, &Cpu::edi, yields[k]), ebp(c, &Cpu::ebp, 3 - k);
-		rc::wr32(c.mem, yields[k], static_cast<uint32_t>(clamped(c, depth, 0, 0, 25)));
-	}
+	for (const uint32_t yield : {t.food().addr, t.shields().addr, t.commerce().addr})
+		rc::wr32(c.mem, yield, static_cast<uint32_t>(clamped(c, 0, 0, 25)));
 	t.impassable() = 0;
 	t.worker_job() = -1;
 	t.pollution_effect() = -1;
@@ -115,12 +106,10 @@ CIV3_THISCALL(terrain_construct, 0) {
 // bits if `allocate`, else none, borrowed. Returns what the original leaves
 // in eax: 0, or the count when it does not allocate.
 CIV3_THISCALL(terrain_set_resource_count, 2) {
-	constexpr uint32_t depth = 8;
 	const Terrain t(c, c.ecx);
 	const int32_t count = static_cast<int32_t>(A(0));
 	const bool allocate = A(1) & 0xFF;
-	const Holding esi(c, &Cpu::esi, t.addr);
-	free_bits(c, depth, t);
+	free_bits(c, t);
 	t.resource_bits().set(0);
 	t.resource_count() = count;
 	if (!count) return 0;
@@ -128,10 +117,7 @@ CIV3_THISCALL(terrain_set_resource_count, 2) {
 		t.resource_bits_borrowed() = 1;
 		return static_cast<uint32_t>(count);
 	}
-	const uint32_t bits = civ3::direct_at<civ3::crt::operator_new>(c, depth, bit_bytes(count)).addr;
-	t.resource_bits_borrowed() = 0;
-	t.resource_bits().set(bits);
-	zero(c, bits, bit_bytes(count));
+	new_bits(c, t, count);
 	return 0;
 }
 
@@ -139,7 +125,6 @@ CIV3_THISCALL(terrain_set_resource_count, 2) {
 // `other`'s and zeroed bits of its own. Returns what the original leaves in
 // eax: the bits it had, or 0.
 CIV3_THISCALL(terrain_share_resource_count, 1) {
-	constexpr uint32_t depth = 8;
 	const Terrain t(c, c.ecx);
 	const Terrain other(c, A(0));
 	if (t.resource_bits()) return t.resource_bits().get();
@@ -147,17 +132,13 @@ CIV3_THISCALL(terrain_share_resource_count, 1) {
 	t.resource_bits().set(0);
 	t.resource_count() = count;
 	if (!count) return 0;
-	const Holding esi(c, &Cpu::esi, t.addr);
-	const uint32_t bits = civ3::direct_at<civ3::crt::operator_new>(c, depth, bit_bytes(count)).addr;
-	t.resource_bits_borrowed() = 0;
-	t.resource_bits().set(bits);
-	zero(c, bits, bit_bytes(count));
+	new_bits(c, t, count);
 	return 0;
 }
 
 // The destructor: no bits.
 CIV3_THISCALL(terrain_destruct, 0) {
-	return civ3::method_at(c, 0, civ3_terrain_set_resource_count, c.ecx, {0, 1});
+	return civ3::call_method(c, civ3_terrain_set_resource_count, c.ecx, {0, 1});
 }
 
 // default_landmark(index): the landmark's yields, bonuses, movement cost and
@@ -208,30 +189,21 @@ CIV3_THISCALL(terrain_set_disease_strength, 1) {
 // record that lacks them made from its impassability, and the default
 // disease strength. Returns fseek's result.
 CIV3_THISCALL(terrain_read, 1) {
-	constexpr uint32_t depth = 0x10;
 	const Terrain t(c, c.ecx);
 	const uint32_t stream = A(0);
 	// The argument's slot, where the original keeps the count of resources
 	// and reads the dword the record has before its flags.
 	const uint32_t slot = c.esp + 4;
-	civ3::biq::RecordReader in(c, depth, stream, t.unread().addr);
-	const Holding ebx(c, &Cpu::ebx, stream), ebp(c, &Cpu::ebp, t.addr), esi(c, &Cpu::esi, t.unread().addr),
-		edi(c, &Cpu::edi, c.edi);
+	civ3::biq::RecordReader in(c, stream, t.unread().addr);
 	in.read_length();
 	if (in.left() >= 4) {
-		c.edi = t.resource_count().addr;
 		in.field(t.resource_count().addr, 4);
 		const int32_t count = t.resource_count();
 		rc::wr32(c.mem, slot, static_cast<uint32_t>(count));
-		free_bits(c, depth, t);
+		free_bits(c, t);
 		t.resource_bits().set(0);
 		t.resource_count() = count;
-		if (count) {
-			const uint32_t bits = civ3::direct_at<civ3::crt::operator_new>(c, depth, bit_bytes(count)).addr;
-			t.resource_bits_borrowed() = 0;
-			t.resource_bits().set(bits);
-			c.edi = zero(c, bits, bit_bytes(count));
-		}
+		if (count) new_bits(c, t, count);
 	}
 	if (t.resource_count() && t.resource_bits())
 		in.field(t.resource_bits().get(), bit_bytes(t.resource_count()));
@@ -271,12 +243,8 @@ CIV3_THISCALL(terrain_read, 1) {
 		                                  : flags & ~Terrain::impassable_by_wheeled_flag;
 		t.flags() = flags & ~(Terrain::causes_disease | Terrain::disease_cured);
 	}
-	if (in.left() >= 4) {
-		c.ebp = t.disease_strength().addr;
-		in.field(t.disease_strength().addr, 4);
-	} else {
-		t.disease_strength() = Terrain::default_disease_strength;
-	}
+	if (in.left() >= 4) in.field(t.disease_strength().addr, 4);
+	else t.disease_strength() = Terrain::default_disease_strength;
 	return in.finish();
 }
 
@@ -284,9 +252,8 @@ CIV3_THISCALL(terrain_read, 1) {
 // always makes 14.
 CIV3_THISCALL(terrains_resize, 1) {
 	const civ3::Scenario s(c, c.ecx);
-	return civ3::biq::resize_array(c, s.addr, s.terrains().addr, s.terrain_count().addr, static_cast<int32_t>(A(0)),
-	                               record_size, civ3::entries::terrain_construct, civ3::entries::terrain_destruct,
-	                               civ3::entries::terrains_resize_unwind);
+	return civ3::biq::resize_array(c, s.terrains().addr, s.terrain_count().addr, static_cast<int32_t>(A(0)),
+	                               record_size, civ3::entries::terrain_construct, civ3::entries::terrain_destruct);
 }
 
 // read(stream), the TERR section: its tag again and count, the array of 14
@@ -297,16 +264,15 @@ CIV3_THISCALL(terrains_resize, 1) {
 // version by version. Returns what the original leaves in eax: what its last
 // step leaves, or the status word of its last comparison of the version.
 CIV3_THISCALL(terrains_read, 1) {
-	constexpr uint32_t depth = 0x20;
 	const civ3::Scenario s(c, c.ecx);
 	const uint32_t stream = A(0);
-	// The tag and the count, which fread fills.
-	const uint32_t tag = c.esp - 0xc, count_at = c.esp - 0x10;
-	const Holding esi(c, &Cpu::esi, s.addr), edi(c, &Cpu::edi, stream);
+	// The tag and the count, which fread fills, are in the frame, and the
+	// calls below them.
+	constexpr uint32_t depth = 0x10;
+	const uint32_t tag = c.esp - 0xc, count_at = c.esp - depth;
 	civ3::direct_at<civ3::crt::fread>(c, depth, tag, 4, 1, stream);
-	const Holding ebx(c, &Cpu::ebx, 0), ebp(c, &Cpu::ebp, c.ebp);
 	s.old_format() = 0;
-	civ3::direct_at<civ3::crt::fread>(c, depth + 0x10, count_at, 4, 1, stream);
+	civ3::direct_at<civ3::crt::fread>(c, depth, count_at, 4, 1, stream);
 	const int32_t count = static_cast<int32_t>(rc::rd32(c.mem, count_at));
 	const auto terrain = [&](uint32_t index) { return s.terrains()[index]; };
 	const auto read = [&](uint32_t index) { civ3::method_at(c, depth, civ3_terrain_read, terrain(index).addr, {stream}); };
@@ -314,28 +280,17 @@ CIV3_THISCALL(terrains_read, 1) {
 	if (count == 12) {
 		civ3::method_at(c, depth, civ3_terrains_resize, s.addr, {Terrain::count});
 		s.old_format() = 1;
-		// ebp holds the record's offset.
-		for (uint32_t i = 0; i < 12; ++i) {
-			c.ebp = i * record_size;
-			read(i < Terrain::marsh ? i : i + 2);
-		}
-		c.ebp = 12 * record_size;
+		for (uint32_t i = 0; i < 12; ++i) read(i < Terrain::marsh ? i : i + 2);
 		eax = 12;
 	} else {
 		if (count != Terrain::count) {
 			civ3::call_at(c, depth, civ3_text_param_int, {0, Terrain::count});
-			civ3::call_at(c, depth + 8, civ3_text_param_string, {0, s.load_path().addr, 0xFFFFFFFFu, 0xFFFFFFFFu});
-			civ3::call_at(c, depth + 0x18, civ3_error_message, {civ3::globals::str_bic_error_terr, 1});
+			civ3::call_at(c, depth, civ3_text_param_string, {0, s.load_path().addr, 0xFFFFFFFFu, 0xFFFFFFFFu});
+			civ3::call_at(c, depth, civ3_error_message, {civ3::globals::str_bic_error_terr, 1});
 		}
 		civ3::method_at(c, depth, civ3_terrains_resize, s.addr, {Terrain::count});
-		// ebp holds the record's index. A count above 14 runs past the
-		// array, as the original's does.
-		c.ebp = 0;
-		for (int32_t i = 0; i < count; ++i) {
-			c.ebp = static_cast<uint32_t>(i);
-			read(static_cast<uint32_t>(i));
-			c.ebp = static_cast<uint32_t>(i + 1);
-		}
+		// A count above 14 runs past the array, as the original's does.
+		for (int32_t i = 0; i < count; ++i) read(static_cast<uint32_t>(i));
 		eax = static_cast<uint32_t>(count);
 	}
 	// The version, as a float in the stream's argument slot.
@@ -354,12 +309,8 @@ CIV3_THISCALL(terrains_read, 1) {
 	}
 	if (version.below(eax, 12.0f)) {
 		const Terrain first = terrain(0);
-		{
-			const Holding edi_first(c, &Cpu::edi, first.addr);
-			civ3::method_at(c, depth, civ3_terrain_share_resource_count, terrain(Terrain::marsh).addr, {first.addr});
-			civ3::method_at(c, depth, civ3_terrain_share_resource_count, terrain(Terrain::volcano).addr,
-			                {first.addr});
-		}
+		civ3::method_at(c, depth, civ3_terrain_share_resource_count, terrain(Terrain::marsh).addr, {first.addr});
+		civ3::method_at(c, depth, civ3_terrain_share_resource_count, terrain(Terrain::volcano).addr, {first.addr});
 		const Terrain marsh = terrain(Terrain::marsh), volcano = terrain(Terrain::volcano);
 		volcano.allow_cities() = 0;
 		volcano.allow_colonies() = 0;
@@ -379,23 +330,14 @@ CIV3_THISCALL(terrains_read, 1) {
 		marsh.allow_radar_towers() = 0;
 		volcano.movement_cost() = 9;
 		marsh.movement_cost() = 2;
-		// The calls' arguments stay on the stack.
-		{
-			const Holding edi_volcano(c, &Cpu::edi, volcano.addr);
-			volcano.name() = civ3::ptr(c, civ3::globals::str_volcano);
-		}
-		const Holding edi_marsh(c, &Cpu::edi, marsh.addr);
+		volcano.name() = civ3::ptr(c, civ3::globals::str_volcano);
 		marsh.name() = civ3::ptr(c, civ3::globals::str_marsh);
 		eax = marsh.name().addr;
 	}
 	if (version.below(eax, 12.02f)) {
-		for (uint32_t i = 0; i < Terrain::count; ++i) {
-			const Holding ebp_i(c, &Cpu::ebp, i), edi_i(c, &Cpu::edi, i * record_size);
+		for (uint32_t i = 0; i < Terrain::count; ++i)
 			eax = civ3::method_at(c, depth, civ3_terrain_default_landmark, terrain(i).addr, {i});
-		}
 	}
-	// From here edi holds OutputDebugStringA, which the notes are made with.
-	c.edi = rc::rd32(c.mem, civ3::imports::OutputDebugStringA);
 	const auto note = [&](uint32_t text) { civ3::import_at(c, depth, civ3::imports::OutputDebugStringA, {text}); };
 	if (version.below(eax, 3.09f)) {
 		note(civ3::globals::str_terr_v3_09);

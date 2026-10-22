@@ -15,11 +15,9 @@ CIV3_HAND_WRITTEN(scenario_resize_governments);
 
 namespace {
 
-using civ3::Holding;
 using civ3::Scenario;
 using civ3::biq::Government;
 using civ3::biq::GovernmentRelation;
-using rc::Cpu;
 
 constexpr uint32_t relation_size = sizeof(civ3::biq::GovernmentRelationLayout);
 constexpr uint32_t record_size = sizeof(civ3::biq::GovernmentLayout);
@@ -31,7 +29,6 @@ constexpr uint32_t record_size = sizeof(civ3::biq::GovernmentLayout);
 // as they are.
 CIV3_THISCALL(biq_government_construct, 0) {
 	const Government g(c, c.ecx);
-	const Holding esi(c, &Cpu::esi, g.addr), ebx(c, &Cpu::ebx, 0);
 	g.vtable() = civ3::globals::government_vtable;
 	g.relations_borrowed() = 0;
 	g.unread() = 0;
@@ -42,7 +39,6 @@ CIV3_THISCALL(biq_government_construct, 0) {
 	g.trade_bonus() = 0;
 	g.xenophobic() = 0;
 	g.force_resettlement() = 0;
-	// The calls' arguments pile up on the stack.
 	g.name() = civ3::ptr(c, civ3::globals::ansi_empty);
 	g.civilopedia() = civ3::ptr(c, civ3::globals::ansi_empty);
 	g.ruler_title_pairs() = 0;
@@ -59,7 +55,7 @@ CIV3_THISCALL(biq_government_construct, 0) {
 	g.war_weariness() = 0;
 	g.assimilation() = 0;
 	g.draft_limit() = 0;
-	civ3::method_at(c, 8, civ3_biq_government_set_relations, g.addr, {0, 1});
+	civ3::call_method(c, civ3_biq_government_set_relations, g.addr, {0, 1});
 	g.military_police_limit() = 0;
 	g.required_tech() = -1;
 	g.rate_cap() = 5;
@@ -69,7 +65,6 @@ CIV3_THISCALL(biq_government_construct, 0) {
 	g.free_units_per_town() = 0;
 	g.free_units_per_city() = 0;
 	g.free_units_per_metropolis() = 0;
-	c.edx = 0;
 	return g.addr;
 }
 
@@ -77,7 +72,7 @@ CIV3_THISCALL(biq_government_construct, 0) {
 CIV3_THISCALL(biq_government_destruct, 0) {
 	const Government g(c, c.ecx);
 	g.vtable() = civ3::globals::government_vtable;
-	return civ3::method_at(c, 0, civ3_biq_government_set_relations, g.addr, {0, 1});
+	return civ3::call_method(c, civ3_biq_government_set_relations, g.addr, {0, 1});
 }
 
 // set_relations(count, allocate): the relations freed (unless borrowed) and
@@ -88,21 +83,19 @@ CIV3_THISCALL(biq_government_set_relations, 2) {
 	const Government g(c, c.ecx);
 	const uint32_t count = A(0);
 	const bool allocate = static_cast<uint8_t>(A(1)) != 0;
-	const Holding esi(c, &Cpu::esi, g.addr), ebx(c, &Cpu::ebx, 0);
 	g.relation_count() = static_cast<int32_t>(count);
 	if (const uint32_t old = g.relations().get(); old && !g.relations_borrowed())
-		civ3::direct_at<civ3::crt::operator_delete>(c, 8, old);
+		civ3::direct<civ3::crt::operator_delete>(c, old);
 	g.relations() = nullptr;
 	if (count) {
 		if (!allocate) {
 			g.relations_borrowed() = 1;
 			return count;
 		}
-		g.relations().set(civ3::direct_at<civ3::crt::operator_new>(c, 8, count * relation_size).addr);
+		g.relations().set(civ3::direct<civ3::crt::operator_new>(c, count * relation_size).addr);
 		g.relations_borrowed() = 0;
 	}
 	uint32_t result = static_cast<uint32_t>(g.relation_count().get());
-	if (allocate) c.ecx = 0;
 	if (allocate && g.relation_count() > 0) {
 		int32_t k = 0;
 		for (; k < g.relation_count(); ++k) {
@@ -111,8 +104,6 @@ CIV3_THISCALL(biq_government_set_relations, 2) {
 			r.resistance_modifier() = 0;
 		}
 		result = static_cast<uint32_t>(k) * relation_size;
-		c.ecx = static_cast<uint32_t>(k);
-		c.edx = static_cast<uint32_t>(g.relation_count().get());
 	}
 	return result;
 }
@@ -124,8 +115,7 @@ CIV3_THISCALL(biq_government_set_relations, 2) {
 CIV3_THISCALL(biq_government_read, 1) {
 	const Government g(c, c.ecx);
 	const uint32_t file = A(0);
-	const Holding ebx(c, &Cpu::ebx, file), edi(c, &Cpu::edi, g.addr), esi(c, &Cpu::esi, g.unread().addr);
-	civ3::biq::RecordReader r(c, 0xc, file, g.unread().addr);
+	civ3::biq::RecordReader r(c, file, g.unread().addr);
 	r.read_length();
 	r.field(g.is_default().addr, 4) && r.field(g.is_transition().addr, 4) &&
 		r.field(g.requires_maintenance().addr, 4) && r.field(g.unknown_18().addr, 4) &&
@@ -135,14 +125,9 @@ CIV3_THISCALL(biq_government_read, 1) {
 	r.field(g.ruler_titles().addr, 0x100);
 	if (r.field(g.corruption().addr, 4) && r.field(g.immune_to().addr, 4) && r.field(g.diplomat_level().addr, 4) &&
 	    r.field(g.spy_level().addr, 4) && r.left() >= 4) {
-		// The original pushes ebp around the count's read and keeps the
-		// count's address in it.
-		const Holding ebp(c, &Cpu::ebp, g.relation_count().addr);
-		r.set_depth(0x10);
 		r.read(g.relation_count().addr, 4);
-		civ3::method_at(c, 0x10, civ3_biq_government_set_relations, g.addr,
-		                {static_cast<uint32_t>(g.relation_count().get()), 1});
-		r.set_depth(0xc);
+		civ3::call_method(c, civ3_biq_government_set_relations, g.addr,
+		                  {static_cast<uint32_t>(g.relation_count().get()), 1});
 	}
 	const uint32_t bytes = static_cast<uint32_t>(g.relation_count().get()) * relation_size;
 	if (g.relation_count() && g.relations() && r.left() >= bytes) r.read(g.relations().get(), bytes);
@@ -151,10 +136,8 @@ CIV3_THISCALL(biq_government_read, 1) {
 		r.field(g.required_tech().addr, 4) && r.field(g.rate_cap().addr, 4) && r.field(g.worker_rate().addr, 4);
 	r.field(g.unknown_1c4().addr, 0xc);
 	r.field(g.free_units().addr, 0x14);
-	if (r.field(g.war_weariness().addr, 4) && r.field(g.xenophobic().addr, 4) && r.left() >= 4) {
-		c.edi = g.force_resettlement().addr;
+	if (r.field(g.war_weariness().addr, 4) && r.field(g.xenophobic().addr, 4) && r.left() >= 4)
 		r.read(g.force_resettlement().addr, 4);
-	}
 	return r.finish();
 }
 
@@ -163,39 +146,31 @@ CIV3_THISCALL(biq_government_read, 1) {
 // less, or if the allocation fails. The count is stored anyway. Returns what
 // the original's path leaves in eax.
 CIV3_THISCALL(scenario_resize_governments, 1) {
-	constexpr uint32_t depth = 0x18;
 	const Scenario s(c, c.ecx);
 	const int32_t count = static_cast<int32_t>(A(0));
 	// The original's eax from its first instruction, fs:[0].
 	uint32_t result = rc::rd32(c.mem, c.fs_base);
-	const civ3::Registration registration(c, c.esp - 0xc, civ3::entries::scenario_resize_governments_unwind);
-	const Holding ebx(c, &Cpu::ebx, s.addr), edi(c, &Cpu::edi, 0);
 	if (s.governments())
-		result = civ3::virtual_at(c, depth, s.governments().get(), Government::deleting_destructor,
-		                          {Government::delete_array});
+		result = civ3::call_virtual(c, s.governments().get(), Government::deleting_destructor,
+		                            {Government::delete_array});
 	s.governments() = nullptr;
-	const Holding esi(c, &Cpu::esi, static_cast<uint32_t>(count));
 	if (count > 0) {
 		const uint32_t n = static_cast<uint32_t>(count);
-		const uint32_t block = civ3::direct_at<civ3::crt::operator_new>(c, depth, n * record_size + 4).addr;
+		const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, n * record_size + 4).addr;
 		// The original keeps the block in its argument's slot, for its unwind.
 		rc::wr32(c.mem, c.esp + 4, block);
-		registration.state(0);
 		result = block;
 		uint32_t array = 0;
 		if (block) {
 			rc::wr32(c.mem, block, n);
 			array = block + 4;
-			c.edi = array;
-			result = civ3::direct_at<civ3::crt::eh_vector_constructor_iterator>(c, depth, array, record_size, n,
+			result = civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, array, record_size, n,
 			                                                                 civ3::entries::biq_government_construct,
 			                                                                 civ3::entries::biq_government_destruct);
 		}
 		s.governments().set(array);
 	}
 	s.government_count() = count;
-	// What the original's unlinking of its registration leaves in ecx.
-	c.ecx = rc::rd32(c.mem, c.esp - 0xc);
 	return result;
 }
 
@@ -204,26 +179,20 @@ CIV3_THISCALL(scenario_resize_governments, 1) {
 // for no transition one). Returns the array, or the count where there are
 // no records.
 CIV3_THISCALL(scenario_read_governments, 1) {
-	constexpr uint32_t depth = 0x14;
 	const Scenario s(c, c.ecx);
-	const uint32_t file = A(0), tag = c.esp - 4, count = c.esp + 4;
-	const Holding ebp(c, &Cpu::ebp, file), esi(c, &Cpu::esi, s.addr), ebx(c, &Cpu::ebx, c.ebx),
-		edi(c, &Cpu::edi, c.edi);
-	// The two reads' arguments pile up; the count goes to the argument's
-	// slot, as the original's file is in ebp.
+	// The tag is read into the frame, and the calls are below it; the count
+	// goes to the argument's slot.
+	constexpr uint32_t depth = 4;
+	const uint32_t file = A(0), tag = c.esp - depth, count = c.esp + 4;
 	civ3::direct_at<civ3::crt::fread>(c, depth, tag, 4, 1, file);
-	civ3::direct_at<civ3::crt::fread>(c, depth + 0x10, count, 4, 1, file);
+	civ3::direct_at<civ3::crt::fread>(c, depth, count, 4, 1, file);
 	civ3::method_at(c, depth, civ3_scenario_resize_governments, s.addr, {rc::rd32(c.mem, count)});
-	c.edi = 0;
-	c.ebx = 0;
 	s.default_government() = 0;
 	s.transition_government() = -1;
 	uint32_t result = static_cast<uint32_t>(s.government_count().get());
 	for (int32_t k = 0; k < s.government_count(); ++k) {
-		c.ebx = static_cast<uint32_t>(k);
-		c.edi = static_cast<uint32_t>(k) * record_size;
-		civ3::method_at(c, depth, civ3_biq_government_read, s.governments()[c.ebx].addr, {file});
-		const Government g = s.governments()[c.ebx];
+		const Government g = s.governments()[static_cast<uint32_t>(k)];
+		civ3::method_at(c, depth, civ3_biq_government_read, g.addr, {file});
 		if (g.is_default()) s.default_government() = k;
 		if (g.is_transition()) s.transition_government() = k;
 		result = s.governments().get();

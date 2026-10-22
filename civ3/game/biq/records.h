@@ -10,13 +10,10 @@ CIV3_HAND_WRITTEN(clamp_int);
 
 namespace civ3::biq {
 
-// What the constructors' clamps give: clamp_int(value, lo, hi) called as the
-// original calls it, `depth` bytes below the entry esp, which counts the
-// arguments of the calls before that are still on the stack.
-inline int32_t clamped(rc::Cpu& c, uint32_t depth, int32_t value, int32_t lo, int32_t hi) {
-	return static_cast<int32_t>(call_at(
-		c, depth, civ3_clamp_int,
-		{static_cast<uint32_t>(value), static_cast<uint32_t>(lo), static_cast<uint32_t>(hi)}));
+// What the constructors' clamps give: clamp_int(value, lo, hi).
+inline int32_t clamped(rc::Cpu& c, int32_t value, int32_t lo, int32_t hi) {
+	return static_cast<int32_t>(
+		call(c, civ3_clamp_int, {static_cast<uint32_t>(value), static_cast<uint32_t>(lo), static_cast<uint32_t>(hi)}));
 }
 
 // The resize of a section's array of records with a destructor (PRTO's,
@@ -25,39 +22,30 @@ inline int32_t clamped(rc::Cpu& c, uint32_t depth, int32_t value, int32_t lo, in
 // `count` records made in an array with the count before it (none for 0 or
 // less, or if the allocation fails), by the C runtime's array iterators with
 // the records' constructor and destructor. The pointer at `array` and the
-// count at `count_at` are the scenario's fields; `handler` is the original's
-// exception handler. Returns what the original leaves in eax.
-inline uint32_t resize_array(rc::Cpu& c, uint32_t scenario, uint32_t array, uint32_t count_at, int32_t count,
-                             uint32_t size, uint32_t construct, uint32_t destruct, uint32_t handler) {
-	constexpr uint32_t depth = 0x18;
-	const Registration registration(c, c.esp - 0xc, handler);
-	const Holding ebx(c, &rc::Cpu::ebx, scenario), edi(c, &rc::Cpu::edi, 0);
+// count at `count_at` are the scenario's fields. Returns what the original
+// leaves in eax.
+inline uint32_t resize_array(rc::Cpu& c, uint32_t array, uint32_t count_at, int32_t count, uint32_t size,
+                             uint32_t construct, uint32_t destruct) {
 	uint32_t result = rc::rd32(c.mem, array);
 	if (const uint32_t old = rc::rd32(c.mem, array)) {
-		const Holding esi(c, &rc::Cpu::esi, old - 4);
-		direct_at<crt::eh_vector_destructor_iterator>(c, depth, old, size, rc::rd32(c.mem, old - 4), destruct);
-		direct_at<crt::operator_delete>(c, depth, old - 4);
+		direct<crt::eh_vector_destructor_iterator>(c, old, size, rc::rd32(c.mem, old - 4), destruct);
+		direct<crt::operator_delete>(c, old - 4);
 		result = c.eax;
 	}
 	rc::wr32(c.mem, array, 0);
-	const Holding esi(c, &rc::Cpu::esi, static_cast<uint32_t>(count));
 	if (count > 0) {
-		const uint32_t block = direct_at<crt::operator_new>(c, depth, static_cast<uint32_t>(count) * size + 4).addr;
+		const uint32_t block = direct<crt::operator_new>(c, static_cast<uint32_t>(count) * size + 4).addr;
 		// The original keeps the block in its argument's slot, for its unwind.
 		rc::wr32(c.mem, c.esp + 4, block);
-		registration.state(0);
 		result = block;
 		if (block) {
 			rc::wr32(c.mem, block, static_cast<uint32_t>(count));
-			const Holding edi_records(c, &rc::Cpu::edi, block + 4);
-			result = direct_at<crt::eh_vector_constructor_iterator>(c, depth, block + 4, size,
-			                                                     static_cast<uint32_t>(count), construct, destruct);
+			result = direct<crt::eh_vector_constructor_iterator>(c, block + 4, size, static_cast<uint32_t>(count),
+			                                                     construct, destruct);
 			rc::wr32(c.mem, array, block + 4);
 		}
 	}
 	rc::wr32(c.mem, count_at, static_cast<uint32_t>(count));
-	// What the original's unlinking of its registration leaves in ecx.
-	c.ecx = rc::rd32(c.mem, c.esp - 0xc);
 	return result;
 }
 
@@ -67,36 +55,24 @@ inline uint32_t resize_array(rc::Cpu& c, uint32_t scenario, uint32_t array, uint
 // an array without its count (none for 0 or less, or if the allocation
 // fails). Returns the last init's result, or what the original's path leaves
 // in eax.
-inline uint32_t resize_records(rc::Cpu& c, uint32_t scenario, uint32_t array, uint32_t count_at, int32_t count,
-                               uint32_t size, rc::HostFn init, uint32_t handler) {
-	const Registration registration(c, c.esp - 0xc, handler);
-	const Holding ebp(c, &rc::Cpu::ebp, scenario), esi(c, &rc::Cpu::esi, 0);
+inline uint32_t resize_records(rc::Cpu& c, uint32_t array, uint32_t count_at, int32_t count, uint32_t size,
+                               rc::HostFn init) {
 	uint32_t result = rc::rd32(c.mem, array);
 	if (result) {
-		direct_at<crt::operator_delete>(c, 0x1c, result);
+		direct<crt::operator_delete>(c, result);
 		result = c.eax;
 	}
 	rc::wr32(c.mem, array, 0);
-	const Holding edi(c, &rc::Cpu::edi, static_cast<uint32_t>(count));
 	if (count > 0) {
-		const uint32_t block = direct_at<crt::operator_new>(c, 0x20, static_cast<uint32_t>(count) * size).addr;
+		const uint32_t block = direct<crt::operator_new>(c, static_cast<uint32_t>(count) * size).addr;
 		// The original keeps the block in its argument's slot, for its unwind.
 		rc::wr32(c.mem, c.esp + 4, block);
-		registration.state(0);
 		result = block;
-		if (block) {
-			const Holding ebx(c, &rc::Cpu::ebx, block);
-			for (int32_t k = 0; k < count; ++k) {
-				c.esi = block + static_cast<uint32_t>(k) * size;
-				c.ebp = static_cast<uint32_t>(count - k);
-				result = method_at(c, 0x20, init, c.esi);
-			}
-		}
+		if (block)
+			for (int32_t k = 0; k < count; ++k) result = call_method(c, init, block + static_cast<uint32_t>(k) * size);
 		rc::wr32(c.mem, array, block);
 	}
 	rc::wr32(c.mem, count_at, static_cast<uint32_t>(count));
-	// What the original's unlinking of its registration leaves in ecx.
-	c.ecx = rc::rd32(c.mem, c.esp - 0xc);
 	return result;
 }
 

@@ -21,15 +21,12 @@ namespace civ3::biq {
 class RecordReader {
 public:
 	// The length is kept at `left` in guest memory, or with `left` 0 in the
-	// reader; calls are made `depth` bytes below the reader's entry esp.
-	RecordReader(rc::Cpu& c, uint32_t depth, uint32_t f, uint32_t left = 0)
+	// reader; calls are made `depth` bytes below the reader's entry esp,
+	// below the locals that it reads into.
+	RecordReader(rc::Cpu& c, uint32_t f, uint32_t left = 0, uint32_t depth = 0)
 		: c_(c), depth_(depth), f_(f), left_at_(left) {}
 
 	uint32_t file() const { return f_; }
-	uint32_t depth() const { return depth_; }
-	// The depth of the calls from here on, which a push in the original's
-	// frame moves.
-	void set_depth(uint32_t d) { depth_ = d; }
 	uint32_t left() const { return left_at_ ? rc::rd32(c_.mem, left_at_) : left_; }
 
 	// The record's length, `fread(&length, 4, 1, f)`, into `at`: where the

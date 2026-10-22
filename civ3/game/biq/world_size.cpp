@@ -11,8 +11,7 @@
 CIV3_THISCALL(biq_world_size_read, 1) {
 	const civ3::biq::WorldSize r(c, c.ecx);
 	const uint32_t f = A(0);
-	const civ3::Holding esi(c, &rc::Cpu::esi, r.addr), edi(c, &rc::Cpu::edi, f);
-	civ3::biq::RecordReader in(c, 8, f, r.unread().addr);
+	civ3::biq::RecordReader in(c, f, r.unread().addr);
 	in.read_length(r.unread().addr);
 	in.group({{r.optimal_cities().addr, 4}, {r.tech_rate().addr, 4}});
 	in.field(r.unknown_0c().addr, 0x18);

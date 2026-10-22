@@ -13,9 +13,7 @@ CIV3_HAND_WRITTEN(resource_construct);
 
 namespace {
 
-using civ3::Holding;
 using civ3::biq::Resource;
-using rc::Cpu;
 
 constexpr uint32_t record_size = sizeof(Resource::Layout);
 
@@ -46,43 +44,15 @@ CIV3_THISCALL(resource_construct, 0) {
 // the free left.
 CIV3_THISCALL(resources_resize, 1) {
 	const civ3::Scenario s(c, c.ecx);
-	const int32_t count = static_cast<int32_t>(A(0));
-	const civ3::Registration registration(c, c.esp - 0xc, civ3::entries::resources_resize_unwind);
-	const Holding ebp(c, &Cpu::ebp, s.addr), esi(c, &Cpu::esi, 0);
-	uint32_t result = s.resources().get();
-	if (result) {
-		civ3::direct_at<civ3::crt::operator_delete>(c, 0x1c, s.resources().get());
-		result = c.eax;
-	}
-	s.resources().set(0);
-	if (count > 0) {
-		const Holding edi(c, &Cpu::edi, static_cast<uint32_t>(count));
-		const uint32_t records = civ3::direct_at<civ3::crt::operator_new>(c, 0x20,
-		                                                               static_cast<uint32_t>(count) * record_size).addr;
-		// The original keeps the block in its argument's slot.
-		rc::wr32(c.mem, c.esp + 4, records);
-		registration.state(0);
-		result = records;
-		if (records) {
-			const Holding ebx(c, &Cpu::ebx, records);
-			for (int32_t k = 0; k < count; ++k) {
-				const Holding esi_k(c, &Cpu::esi, records + static_cast<uint32_t>(k) * record_size),
-					ebp_k(c, &Cpu::ebp, static_cast<uint32_t>(count - k));
-				result = civ3::method_at(c, 0x20, civ3_resource_construct, records + static_cast<uint32_t>(k) * record_size);
-			}
-		}
-		s.resources().set(records);
-	}
-	s.resource_count() = count;
-	return result;
+	return civ3::biq::resize_records(c, s.resources().addr, s.resource_count().addr, static_cast<int32_t>(A(0)),
+	                                 record_size, civ3_resource_construct);
 }
 
 // read(stream): the record from its length on (docs/re/bic.md). Returns
 // fseek's result.
 CIV3_THISCALL(resource_read, 1) {
 	const Resource r(c, c.ecx);
-	civ3::biq::RecordReader in(c, 8, A(0), r.unread().addr);
-	const Holding esi(c, &Cpu::esi, r.addr), edi(c, &Cpu::edi, in.file());
+	civ3::biq::RecordReader in(c, A(0), r.unread().addr);
 	in.read_length();
 	in.field(r.name().addr, sizeof(Resource::Layout::name));
 	in.field(r.civilopedia_entry().addr, sizeof(Resource::Layout::civilopedia_entry));

@@ -10,8 +10,7 @@
 CIV3_THISCALL(biq_difficulty_read, 1) {
 	const civ3::biq::Difficulty r(c, c.ecx);
 	const uint32_t f = A(0);
-	const civ3::Holding esi(c, &rc::Cpu::esi, r.addr), edi(c, &rc::Cpu::edi, f);
-	civ3::biq::RecordReader in(c, 8, f, r.unread().addr);
+	civ3::biq::RecordReader in(c, f, r.unread().addr);
 	in.read_length(r.unread().addr);
 	in.field(r.name().addr, 0x40);
 	in.group({{r.content_citizens().addr, 4}, {r.max_government_transition().addr, 4},
