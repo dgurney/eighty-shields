@@ -4,10 +4,13 @@
 // geometrically. Each block carries a small header with the size the guest
 // asked for, so HeapSize/_msize report exactly what Windows would.
 
+#include "hle/autotest.h"
 #include "hle/hle.h"
 
 #include <tlsf.h>
 
+#include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -119,15 +122,45 @@ Heap* internal_heap() {
 constexpr uint32_t HEAP_ZERO_MEMORY = 0x8;
 constexpr uint32_t HEAP_REALLOC_IN_PLACE_ONLY = 0x10;
 
+// With CIV3R_VALUE_COVERAGE, the blocks and regions handed out here, by
+// address: their size, the return address of the guest's call (0 for the
+// HLE's own) and what handed them out, for write_allocations.
+struct Tracked {
+	uint32_t size, caller;
+	const char* kind;
+};
+const bool g_track = std::getenv("CIV3R_VALUE_COVERAGE") != nullptr;
+std::mutex g_tracked_lock;
+std::map<uint32_t, Tracked> g_tracked;
+
+void track(uint32_t a, uint32_t size, uint32_t caller, const char* kind) {
+	if (!g_track || !a) return;
+	std::lock_guard lk(g_tracked_lock);
+	g_tracked[a] = {size, caller, kind};
+}
+void untrack(uint32_t a) {
+	if (!g_track) return;
+	std::lock_guard lk(g_tracked_lock);
+	g_tracked.erase(a);
+}
+
 } // namespace
+
+void autotest::write_allocations(std::FILE* f) {
+	std::lock_guard lk(g_tracked_lock);
+	for (const auto& [a, t] : g_tracked) std::fprintf(f, "%08x %x %08x %s\n", a, t.size, t.caller, t.kind);
+}
 
 uint32_t galloc(uint32_t size, bool zero) {
 	const uint32_t a = internal_heap()->alloc(size, zero);
 	if (!a) rc::fatal("HLE heap exhausted (allocating %u bytes)", size);
+	track(a, size, 0, "hle");
 	return a;
 }
 void gfree(uint32_t a) {
-	if (a) internal_heap()->free(a);
+	if (!a) return;
+	untrack(a);
+	internal_heap()->free(a);
 }
 uint32_t gsize(uint32_t a) { return internal_heap()->size_of(a); }
 
@@ -151,7 +184,9 @@ HLE_API("kernel32", HeapDestroy, 1) {
 HLE_API("kernel32", HeapAlloc, 3) {
 	Heap* h = heap_of(A(0));
 	if (!h) return 0;
-	return h->alloc(A(2), A(1) & HEAP_ZERO_MEMORY);
+	const uint32_t a = h->alloc(A(2), A(1) & HEAP_ZERO_MEMORY);
+	track(a, A(2), rd32(c.esp), "HeapAlloc");
+	return a;
 }
 
 HLE_API("kernel32", HeapFree, 3) {
@@ -162,6 +197,7 @@ HLE_API("kernel32", HeapFree, 3) {
 		RC_WARN("HeapFree(%08x, %08x): not a block of this heap", A(0), p);
 		return 0;
 	}
+	untrack(p);
 	h->free(p);
 	return 1;
 }
@@ -181,6 +217,7 @@ HLE_API("kernel32", HeapReAlloc, 4) {
 	if (size <= old) {
 		// Shrinking in place is always possible; keep the block.
 		wr32(p - kHeader, size);
+		track(p, size, rd32(c.esp), "HeapAlloc");
 		return p;
 	}
 	if (flags & HEAP_REALLOC_IN_PLACE_ONLY) return 0;
@@ -188,7 +225,9 @@ HLE_API("kernel32", HeapReAlloc, 4) {
 	if (!n) return 0;
 	std::memcpy(rc::mem() + n, rc::mem() + p, old);
 	if (flags & HEAP_ZERO_MEMORY) std::memset(rc::mem() + n + old, 0, size - old);
+	untrack(p);
 	h->free(p);
+	track(n, size, rd32(c.esp), "HeapAlloc");
 	return n;
 }
 
@@ -219,6 +258,7 @@ HLE_API("kernel32", VirtualAlloc, 4) {
 			return 0;
 		}
 		rc::vm_commit(addr, size); // freshly committed pages read as zero
+		track(addr, size, rd32(c.esp), "VirtualAlloc");
 	}
 	return addr;
 }
@@ -226,9 +266,15 @@ HLE_API("kernel32", VirtualAlloc, 4) {
 HLE_API("kernel32", VirtualFree, 3) {
 	const uint32_t addr = A(0), size = A(1), type = A(2);
 	if (type & MEM_RELEASE) {
+		rc::VmRegion r;
+		const bool found = !size && rc::vm_query(addr, &r);
 		if (size || !rc::vm_release(addr)) {
 			set_last_error(ERROR_INVALID_PARAMETER);
 			return 0;
+		}
+		if (g_track && found) {
+			std::lock_guard lk(g_tracked_lock);
+			g_tracked.erase(g_tracked.lower_bound(r.base), g_tracked.lower_bound(r.base + r.size));
 		}
 		return 1;
 	}
@@ -249,7 +295,9 @@ HLE_API("kernel32", VirtualFree, 3) {
 // --------------------------------------------------------- global memory
 
 HLE_API("kernel32", GlobalAlloc, 2) {
-	return galloc(std::max<uint32_t>(A(1), 1), (A(0) & 0x40) != 0); // GMEM_ZEROINIT
+	const uint32_t a = galloc(std::max<uint32_t>(A(1), 1), (A(0) & 0x40) != 0); // GMEM_ZEROINIT
+	track(a, std::max<uint32_t>(A(1), 1), rd32(c.esp), "GlobalAlloc");
+	return a;
 }
 HLE_API("kernel32", GlobalLock, 1) { return A(0); }
 HLE_API("kernel32", GlobalUnlock, 1) { return 1; }

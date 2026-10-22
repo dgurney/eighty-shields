@@ -29,18 +29,23 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
 #include "hle/autotest.h"
+#include "rc/log.h"
 #include "rc/runtime.h"
 #ifdef RC_STACK_AUDIT
 #include "rc/audit.h"
 #endif
 
+#include <algorithm>
 #include <cinttypes>
 #include <cstdio>
+#include <cstdlib>
 #include <initializer_list>
 #include <map>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
+#include <vector>
 
 namespace civ3::state {
 
@@ -76,7 +81,8 @@ template <class V> concept walked = requires(Hasher& h, const V& v) { visit(h, v
 
 class Hasher {
 public:
-	Hasher(uint8_t* mem, std::FILE* dump) : mem_(mem), dump_(dump) {}
+	Hasher(uint8_t* mem, std::FILE* dump, std::vector<std::pair<uint32_t, uint32_t>>* covered)
+	    : mem_(mem), dump_(dump), covered_(covered) {}
 
 	uint8_t* mem() const { return mem_; }
 	uint64_t value() const { return h_; }
@@ -116,6 +122,7 @@ public:
 	// at no memory for them.
 	template <class P> void array(const char* name, const Ptr<P>& p, int64_t count) {
 		const Path path(*this, name);
+		cover(p.addr, 4);
 		const uint64_t bytes = count > 0 ? static_cast<uint64_t>(count) * elem_size<P> : 0;
 		if (!bytes || bytes > 0xFFFFFFFFu - p.get() || !rc::vm_is_committed(p.get(), static_cast<uint32_t>(bytes))) {
 			pointer(p.get());
@@ -133,6 +140,11 @@ public:
 	void pointer(const char* name, uint32_t a) {
 		const Path path(*this, name);
 		pointer(a);
+	}
+	void pointer(const char* name, const Field<uint32_t>& f) {
+		const Path path(*this, name);
+		cover(f.addr, 4);
+		pointer(f.get());
 	}
 
 private:
@@ -164,6 +176,7 @@ private:
 	// bits.
 	template <class T> void any(const Field<T>& f) {
 		mix(mem_ + f.addr, sizeof(T));
+		cover(f.addr, sizeof(T));
 		mark_ = marked(f.addr, sizeof(T));
 		char text[48] = {};
 		if (dump_) {
@@ -180,13 +193,17 @@ private:
 		}
 		leaf('i', sizeof(T), text);
 	}
-	template <class P> void any(const Ptr<P>& p) { pointer(p.get()); }
+	template <class P> void any(const Ptr<P>& p) {
+		cover(p.addr, 4);
+		pointer(p.get());
+	}
 	template <class P, size_t N> void any(const Array<P, N>& a) {
 		for (size_t i = 0; i < N; ++i) at(static_cast<int64_t>(i), a[static_cast<uint32_t>(i)]);
 	}
 	template <size_t N> void any(const Text<N>& t) {
 		const std::string_view s = t.get();
 		mix(s.data(), s.size());
+		cover(t.addr, static_cast<uint32_t>(s.size() < N ? s.size() + 1 : N));
 		mark_ = marked(t.addr, static_cast<uint32_t>(s.size() < N ? s.size() + 1 : N));
 		leaf('s', s.size(), dump_ ? quoted(s).c_str() : "");
 	}
@@ -228,6 +245,10 @@ private:
 	}
 
 	void mix(const void* p, size_t n) { h_ = rc::fnv1a64(p, n, h_); }
+	// The guest bytes the walk hashed, for CIV3R_VALUE_COVERAGE.
+	void cover(uint32_t a, uint32_t n) {
+		if (covered_ && n) covered_->emplace_back(a, n);
+	}
 	// After a value's bytes, its kind and size, which keep apart the values
 	// that their bytes alone would not (a string and the next field's bytes).
 	void leaf(char kind, uint64_t size, const char* text) {
@@ -267,6 +288,7 @@ private:
 
 	uint8_t* mem_;
 	std::FILE* dump_;
+	std::vector<std::pair<uint32_t, uint32_t>>* covered_;
 	uint64_t h_ = rc::kFnvBasis;
 	uint64_t elsewhere_ = 0;
 	const char* mark_ = "";
@@ -456,9 +478,56 @@ template <class V> void sections(Hasher& h, const char* kind, const Ptr<V>& p, i
 	for (int32_t i = 0; i < count; ++i) h.object(kind, -1, i, p.get() + i * elem_size<V>, elem_size<V>);
 }
 
+// With CIV3R_VALUE_COVERAGE=<dir>, each hash writes there the guest bytes it
+// hashed to <n>_covered.txt, as merged runs of `address size` in hex, the
+// HLE's allocations to <n>_hle.txt (hle::autotest::write_allocations), and in a stack
+// audit build with the heap audit on, the C runtime's heap blocks to
+// <n>_blocks.txt (rc::audit::write_heap_blocks). With CIV3R_STATE_DUMP's
+// memory, `python -m recomp value-coverage` finds the state the walk leaves
+// out.
+void write_coverage(const char* dir, int n, std::vector<std::pair<uint32_t, uint32_t>>& covered) {
+	std::sort(covered.begin(), covered.end());
+	const std::string base = std::string(dir) + "/" + std::to_string(n);
+	std::FILE* f = std::fopen((base + "_covered.txt").c_str(), "w");
+	if (!f) {
+		RC_ERROR("CIV3R_VALUE_COVERAGE: cannot write %s_covered.txt", base.c_str());
+		rc::process_exit(1);
+	}
+	uint64_t from = 0, to = 0;
+	for (const auto& [a, size] : covered) {
+		if (a > to) {
+			if (to > from) std::fprintf(f, "%08" PRIx64 " %" PRIx64 "\n", from, to - from);
+			from = a;
+		}
+		to = std::max<uint64_t>(to, uint64_t{a} + size);
+	}
+	if (to > from) std::fprintf(f, "%08" PRIx64 " %" PRIx64 "\n", from, to - from);
+	std::fclose(f);
+	if (!(f = std::fopen((base + "_hle.txt").c_str(), "w"))) {
+		RC_ERROR("CIV3R_VALUE_COVERAGE: cannot write %s_hle.txt", base.c_str());
+		rc::process_exit(1);
+	}
+	hle::autotest::write_allocations(f);
+	std::fclose(f);
+#ifdef RC_STACK_AUDIT
+	if (rc::audit::heap_shadow) {
+		if (!(f = std::fopen((base + "_blocks.txt").c_str(), "w"))) {
+			RC_ERROR("CIV3R_VALUE_COVERAGE: cannot write %s_blocks.txt", base.c_str());
+			rc::process_exit(1);
+		}
+		rc::audit::write_heap_blocks(f);
+		std::fclose(f);
+	}
+#endif
+}
+
 uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
+	static int n_hash = 0;
+	const int n = n_hash++;
+	const char* coverage_dir = std::getenv("CIV3R_VALUE_COVERAGE");
+	std::vector<std::pair<uint32_t, uint32_t>> covered;
 	uint8_t* const mem = rc::mem();
-	Hasher h(mem, dump);
+	Hasher h(mem, dump, coverage_dir ? &covered : nullptr);
 	const Scenario scenario(mem, globals::scenario);
 	const Map map = scenario.map();
 	const IdList units(mem, globals::unit_list), cities(mem, globals::city_list);
@@ -518,6 +587,7 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 	const uint32_t tls = rc::current_thread()->teb + 0xE10 + 4 * rc::rd32(mem, globals::__tlsindex);
 	if (const uint32_t ptd = rc::rd32(mem, tls)) h("holdrand", Field<uint32_t>(mem, ptd + 0x14));
 	elsewhere = h.elsewhere();
+	if (coverage_dir) write_coverage(coverage_dir, n, covered);
 	return h.value();
 }
 

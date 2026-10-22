@@ -29,5 +29,10 @@ bool save_screenshot(const std::string& path);
 // there; it counts the pointers it could only hash as not null.
 using ValueHash = uint64_t (*)(std::FILE* dump, uint64_t& elsewhere);
 void set_value_hash(ValueHash fn);
+// With CIV3R_VALUE_COVERAGE, the guest memory the HLE has handed out (its own
+// blocks, HeapAlloc's, GlobalAlloc's and VirtualAlloc's commits), a line
+// each of `address size caller kind`, the caller the guest call's return
+// address, 0 for the HLE's (hle/src/k32_memory.cpp).
+void write_allocations(std::FILE* f);
 
 } // namespace hle::autotest

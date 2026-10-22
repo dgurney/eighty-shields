@@ -1343,7 +1343,14 @@ functions and sites of both releases.
   among them every DataIO's `last_error` and a unit's path past its length.
   `CIV3R_VALUE_DUMP=<dir>` (or `CIV3R_STATE_DUMP`) writes each hash's values
   with their paths to `<n>_values.txt`, and `golden.sh` keeps them per
-  session with `VALUE_DUMP_DIR`. What the views don't declare is not in it:
+  session with `VALUE_DUMP_DIR`. `CIV3R_VALUE_COVERAGE=<dir>` writes what
+  each hash's walk read (`<n>_covered.txt`), the HLE's allocations
+  (`<n>_hle.txt`) and, in a stack audit build with the heap audit on, the C
+  runtime's heap blocks (`<n>_blocks.txt`); with the memory dumps,
+  `python -m recomp value-coverage` lists what changes between hashes that
+  the walk leaves out, by heap allocation site, global or page
+  (`golden.sh`'s `VALUE_COVERAGE_DIR` runs the sessions so). What the views
+  don't declare is not in it:
   of the exe's data (Steam 0x0069d000 to 0x00cf315c, GOG 0x00680000 to
   0x00cd0b04) it walks the game object's first 0x4f0 bytes (Steam
   0x00a74e50, GOG 0x00a52658), the unit and city lists (0x00a75680 and

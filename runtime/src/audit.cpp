@@ -541,6 +541,13 @@ void heap_read(Thread& s, uint32_t a, uint32_t n, bool host) {
 	}
 }
 
+void write_heap_blocks(std::FILE* f) {
+	std::lock_guard lk(g_lock);
+	for (const auto& [a, p] : g_pieces)
+		if (!p.live) std::fprintf(f, "%08x %x %08x freed\n", a, p.end - a, p.site);
+		else if (p.base == a) std::fprintf(f, "%08x %x %08x live\n", p.base, p.size, p.site);
+}
+
 void heap_copy(uint32_t dst, uint32_t src, uint32_t n) {
 	if (n > 0xFFFFFFFFu - dst) n = 0xFFFFFFFFu - dst;
 	if (n > 0xFFFFFFFFu - src) n = 0xFFFFFFFFu - src;

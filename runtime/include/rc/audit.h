@@ -26,6 +26,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <vector>
 
@@ -103,6 +104,9 @@ void watch_hit(uint32_t addr);
 void poison(uint32_t ip, uint32_t& eax, uint32_t& ecx, uint32_t& edx, uint32_t merges);
 void heap_read(Thread& s, uint32_t a, uint32_t n, bool host);
 void heap_copy(uint32_t dst, uint32_t src, uint32_t n);
+// The heap's blocks, a line each of `base size site live` in hex, and the
+// pieces of freed ones that no later block took, as `start size site freed`.
+void write_heap_blocks(std::FILE* f);
 
 // Whether any of n bytes at a has a state in the heap's shadow.
 inline bool heap_marked(uint32_t a, uint32_t n) {

@@ -62,6 +62,10 @@
 # With STACK_AUDIT_DIR set, each session of a stack audit build writes its log
 # there as <session>.tsv (tools/tests/stack-audit.sh), and with HEAP_AUDIT_DIR
 # its heap audit's log there as <session>.tsv.
+# With VALUE_COVERAGE_DIR set, each session writes its hashed memory and what
+# its value hashes cover to <dir>/<session> (CIV3R_STATE_DUMP,
+# CIV3R_VALUE_COVERAGE), for tools/tests/value-coverage.py; with HEAP_AUDIT_DIR
+# on a stack audit build, the live heap blocks as well.
 # With COVERAGE_DIR set, each session of a coverage build writes its counts
 # there as <session>.tsv (tools/tests/coverage.sh).
 #
@@ -102,6 +106,7 @@ play() {
 	# Hall of Fame (a line per score) hides the install's.
 	mkdir -p "$dir/overlay/Conquests"
 	[[ -n ${VALUE_DUMP_DIR:-} ]] && mkdir -p "$VALUE_DUMP_DIR/$name"
+	[[ -n ${VALUE_COVERAGE_DIR:-} ]] && mkdir -p "$VALUE_COVERAGE_DIR/$name"
 	: >"$dir/overlay/Conquests/HighScores.cv3"
 	if [[ -n $save ]]; then
 		mkdir -p "$dir/overlay/Conquests/Saves/Golden"
@@ -117,6 +122,8 @@ play() {
 		${HEAP_AUDIT_DIR:+"CIV3R_HEAP_AUDIT=$HEAP_AUDIT_DIR/$name.tsv"} \
 		${COVERAGE_DIR:+"CIV3R_COVERAGE=$COVERAGE_DIR/$name.tsv"} \
 		${VALUE_DUMP_DIR:+"CIV3R_VALUE_DUMP=$VALUE_DUMP_DIR/$name"} \
+		${VALUE_COVERAGE_DIR:+"CIV3R_VALUE_COVERAGE=$VALUE_COVERAGE_DIR/$name"} \
+		${VALUE_COVERAGE_DIR:+"CIV3R_STATE_DUMP=$VALUE_COVERAGE_DIR/$name"} \
 		"$build/Civ3Remaster" >"$dir/log" 2>&1; then
 		echo "the game failed" >"$dir/error"
 	fi
