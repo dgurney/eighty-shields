@@ -128,11 +128,6 @@ _winminor = { steam = 0x00cf1a18, gog = 0x00ccf3b4 }
 # The entry's __try: its scope table, and the SEH handler its frame
 # registers.
 entry_scopetable = { steam = 0x00690368, gog = 0x00672de0, size = 0xc }
-# The scope tables of the array iterators' __try blocks
-# (civ3/crt/helpers.cpp).
-vector_destructor_scopetable = { steam = 0x006902e0, gog = 0x00672d38, size = 0xc }
-vector_constructor_scopetable = { steam = 0x00690300, gog = 0x00672d58, size = 0xc }
-vector_vbase_constructor_scopetable = { steam = 0x00690358, gog = 0x00672dc8, size = 0xc }
 # _cinit's: the floating-point initialisation (_fpmath, if the program uses
 # floating point), and the tables of C initialisers and C++ constructors
 # with their ends.
@@ -519,7 +514,7 @@ str_dataio_error = { steam = 0x00746924, gog = 0x0072992c, size = 13 }
 # from last, and the group to decommit when the next one empties (its
 # header, null for none, and its index). GOG's heap that __heap_select
 # chose (__active_heap: 1 the process heap, 2 MSVC 5's small-block heap, 3
-# MSVC 6's), and the scope tables of the __try blocks of its functions.
+# MSVC 6's).
 _crtheap = { steam = 0x00cf3144, gog = 0x00cd0ae8 }
 _newmode = { steam = 0x00cf1ad8, gog = 0x00ccf480 }
 _pnhHeap = { steam = 0x00cf1adc, gog = 0x00ccf484 }
@@ -531,11 +526,6 @@ __sbh_pHeaderScan = { steam = 0x00cf3134 }
 __sbh_pHeaderDefer = { steam = 0x00cf3138 }
 __sbh_indGroupDefer = { steam = 0x00cf3130 }
 __active_heap = { gog = 0x00cd0aec }
-free_scopetable = { gog = 0x00672d08, size = 0x18 }
-heap_alloc_scopetable = { gog = 0x00672d20, size = 0x18 }
-realloc_scopetable = { gog = 0x00672db0, size = 0x18 }
-msize_scopetable = { gog = 0x00672ee0, size = 0x18 }
-calloc_scopetable = { gog = 0x00673330, size = 0x18 }
 
 [imports]
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
@@ -1622,11 +1612,6 @@ steam = 0x004f89d0
 gog = 0x004ef9f0
 recompiled = true
 
-[tile_construct_unwind]
-steam = 0x00680748
-gog = 0x006623d8
-recompiled = true
-
 # The players' scan for an enemy near a tile (civ3/game/enemy_scan.cpp,
 # docs/re/players.md), over a world: a map of tiles whose vtable holds
 # copies of the game's methods it calls, a player, and the human players.
@@ -1766,11 +1751,6 @@ steam = 0x00573ff0
 gog = 0x00567bf0
 recompiled = true
 
-[player_base_construct_unwind]
-steam = 0x0067db2e
-gog = 0x0065f7be
-recompiled = true
-
 # The units (civ3/game/unit.cpp, docs/re/units.md): the base's constructor,
 # which all three places that make a unit call (two inline the unit's own),
 # and the unit's, and the UNIT record's size, write and read. The unit kind
@@ -1812,8 +1792,8 @@ level = "readable"
 # What the units' functions call: the escorters' reset to ten free slots,
 # a unit's escortee's change, which the tester copies (it lets go of the
 # escorter in its escortee's escorters, which the tester's unit list can
-# hold), an escorter's addition, the animation's constructor, and the base
-# constructor's exception handler. The others the tester stubs.
+# hold), an escorter's addition and the animation's constructor. The others
+# the tester stubs.
 [unit_escorters_reset]
 steam = 0x005c0c70
 gog = 0x005b2370
@@ -1835,11 +1815,6 @@ recompiled = true
 [animation_construct]
 steam = 0x00402720
 gog = 0x00402270
-recompiled = true
-
-[unit_base_construct_unwind]
-steam = 0x00680192
-gog = 0x00661e22
 recompiled = true
 
 # The cities (civ3/game/city.cpp, docs/re/cities.md). The record functions
@@ -1886,8 +1861,7 @@ level = "readable"
 # What the cities' functions call: the parts' set-ups, the dates', the
 # animation's set-up after a read, which the tester stubs, the id lists',
 # the deferred deletion of an object that a list held, which the tester
-# stubs, and the exception handlers of the constructor and the read. The
-# animation's constructor is with the units', and std::vector<int>'s
+# stubs. The animation's constructor is with the units', and std::vector<int>'s
 # methods with the unit types' (rules, group 1).
 [city_buildings_resize]
 steam = 0x004c4310
@@ -1942,16 +1916,6 @@ recompiled = true
 [deferred_delete]
 steam = 0x005bec70
 gog = 0x005b0380
-recompiled = true
-
-[city_base_construct_unwind]
-steam = 0x00677d99
-gog = 0x00659a09
-recompiled = true
-
-[city_read_unwind]
-steam = 0x0067840e
-gog = 0x0065a07e
 recompiled = true
 
 # The scenario's unit types, terrains and resources (civ3/game/biq/,
@@ -2111,8 +2075,7 @@ level = "readable"
 # erase(first, last) and size()), which the cities' lists use too, and the
 # copy of ints they use; the popup's parameters and the error box of a count
 # that the TERR section's reader and the other sections' readers do not
-# expect, which the tester stubs; and the exception handlers of the resizes
-# and of the unit type's constructor.
+# expect, which the tester stubs.
 [int_vector_insert]
 steam = 0x004c9430
 gog = 0x0057aff0
@@ -2156,26 +2119,6 @@ recompiled = true
 [error_message]
 steam = 0x005dcab0
 gog = 0x005cdac0
-recompiled = true
-
-[unit_types_resize_unwind]
-steam = 0x0067f6fb
-gog = 0x0066138b
-recompiled = true
-
-[unit_type_construct_unwind]
-steam = 0x0067f75b
-gog = 0x006613eb
-recompiled = true
-
-[terrains_resize_unwind]
-steam = 0x0067f7fb
-gog = 0x0066148b
-recompiled = true
-
-[resources_resize_unwind]
-steam = 0x0067f69b
-gog = 0x0066132b
 recompiled = true
 
 # The scenario's rules of group 2 (civ3/game/biq/, docs/re/bic.md, "BLDG,
@@ -2343,38 +2286,6 @@ gog = 0x005961f0
 args = ["ecx=biq-scenario:RACE", "biq-stream:RACE-section"]
 globals = { civilization_base_vtable = "vtable:getter@0x8,getter@0xc,getter@0x10,getter@0x14,getter@0x18,thiscall1@0x1c" }
 level = "readable"
-
-# Their exception handlers, of the resizes' new arrays and the
-# civilizations' reader's local record.
-[scenario_resize_buildings_unwind]
-steam = 0x0067f5fb
-gog = 0x0066128b
-recompiled = true
-
-[scenario_resize_techs_unwind]
-steam = 0x0067f7bb
-gog = 0x0066144b
-recompiled = true
-
-[scenario_resize_citizens_unwind]
-steam = 0x0067f63b
-gog = 0x006612cb
-recompiled = true
-
-[scenario_resize_governments_unwind]
-steam = 0x0067f6bb
-gog = 0x0066134b
-recompiled = true
-
-[scenario_resize_civilizations_unwind]
-steam = 0x0067f77b
-gog = 0x0066140b
-recompiled = true
-
-[scenario_read_civilizations_unwind]
-steam = 0x0067f539
-gog = 0x006611c9
-recompiled = true
 
 # The scenario's other sections (civ3/game/biq/, docs/re/bic.md, "The other
 # sections"): their records' constructors, resets and setters, the resize
@@ -2756,45 +2667,9 @@ args = ["ecx=section-scenario", "section-file:world_size:section"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "readable"
 
-# What they call: the resize functions' exception handlers, the empty
-# destructor that CLNY's, SLOC's and UNIT's resizes pass the array
-# iterators, and the text labels' check of TFRM's added names, which the
-# tester stubs.
-[scenario_resize_eras_unwind]
-steam = 0x0067f67b
-gog = 0x0066130b
-recompiled = true
-
-[scenario_resize_worker_jobs_unwind]
-steam = 0x0067f7db
-gog = 0x0066146b
-recompiled = true
-
-[scenario_resize_cities_unwind]
-steam = 0x0067f61b
-gog = 0x006612ab
-recompiled = true
-
-[scenario_resize_colonies_unwind]
-steam = 0x0067f65b
-gog = 0x006612eb
-recompiled = true
-
-[scenario_resize_leaders_unwind]
-steam = 0x0067f6db
-gog = 0x0066136b
-recompiled = true
-
-[scenario_resize_start_locations_unwind]
-steam = 0x0067f79b
-gog = 0x0066142b
-recompiled = true
-
-[scenario_resize_units_unwind]
-steam = 0x0067f81b
-gog = 0x006614ab
-recompiled = true
-
+# What they call: the empty destructor that CLNY's, SLOC's and UNIT's
+# resizes pass the array iterators, and the text labels' check of TFRM's
+# added names, which the tester stubs.
 [biq_record_destruct]
 steam = 0x00403a40
 gog = 0x005f9920
@@ -3753,8 +3628,7 @@ recompiled = true
 # constructor (and Steam's deleting destructor and its methods that read and
 # write its jgl palette's entries, GOG's destructor), the palette list's add
 # (Steam's), and GOG's constructors of the list's nodes and items, which its
-# inlined add calls. The exception handler of open's constructors' calls
-# is not a function, but the frame holds its address.
+# inlined add calls.
 [flc_player_construct]
 steam = 0x00607c00
 gog = 0x005f7b30
@@ -3817,11 +3691,6 @@ recompiled = true
 gog = 0x00601cf0
 recompiled = true
 
-[flc_open_unwind]
-steam = 0x00681346
-gog = 0x00662fb3
-recompiled = true
-
 # The text reader's: the lookup of a key's offset in the key indexes, and a
 # trace of the engine's debug builds that does nothing in the game's.
 [text_index_find]
@@ -3836,9 +3705,8 @@ recompiled = true
 
 # The PCX decoders': the screen's bits a pixel (which reads screen_bits),
 # the palette's copy (which does nothing), its load
-# of a BITMAPINFO's colours and the surface's taking of a palette, the fill
-# of 16-bit pixels, and the exception handler of the 16-bit decoder's local
-# palette; and Steam's methods of the surface and palette that GOG's
+# of a BITMAPINFO's colours and the surface's taking of a palette and the
+# fill of 16-bit pixels; and Steam's methods of the surface and palette that GOG's
 # compiler inlined: the default palette (default_palette), the surface's
 # pixel format, clip RECT, pitch, pixels, pixel addresses and unlock, and
 # the palette's lookup tables.
@@ -3866,11 +3734,6 @@ recompiled = true
 [fill16]
 steam = 0x0064fe70
 gog = 0x0062c770
-recompiled = true
-
-[pcx_decode16_unwind]
-steam = 0x00681c7c
-gog = 0x00663aeb
 recompiled = true
 
 [default_palette_get]
@@ -3922,9 +3785,7 @@ recompiled = true
 # and its resets of them, the default font (Steam's function, GOG's
 # compiler read the global), the setting of its fonts, the mapped file's
 # destructor, GOG's add of the palette list's template (Steam's
-# palette_list_add calls its own, which GOG's reader inlined), and the
-# exception handlers that the constructor's, the destructor's and the
-# reader's frames hold.
+# palette_list_add calls its own, which GOG's reader inlined).
 [surface_base_construct]
 steam = 0x00612f20
 recompiled = true
@@ -3965,19 +3826,4 @@ recompiled = true
 
 [palette_list_template_add]
 gog = 0x004017e0
-recompiled = true
-
-[surface_construct_unwind]
-steam = 0x0068129e
-gog = 0x00662e8e
-recompiled = true
-
-[surface_destruct_unwind]
-steam = 0x006812ce
-gog = 0x00662ebc
-recompiled = true
-
-[pcx_read_unwind]
-steam = 0x006812f7
-gog = 0x00662ee9
 recompiled = true

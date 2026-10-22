@@ -369,7 +369,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   cdecl function's arguments, which it may use as variables, and what it
   writes through pointers (where its frame ends is in the `O` line). What
   the copies and stubs below it write into the frames of their callers is
-  read, if at all, by code of the test, whose results show it. A copy of
+  read, if at all, by code of the test, whose results show it; an inner
+  copy's argument slots that its callers elsewhere use as variables are
+  compared in that function's own test, where it is the outermost. A copy of
   a recompiled function, which runs as its
   copy on the lifted side too, keeps what the stack audit's runs read of
   its frames (`kept.json`'s `"<release> recompiled"`, `docs/re/stack.md`),

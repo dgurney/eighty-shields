@@ -360,9 +360,8 @@ template <class Derived, class L> struct View {
 
 	// A virtual call on this object: the method at byte offset `slot` of its
 	// vtable (the vfptr at offset 0), as civ3::call_virtual.
-	uint32_t call_virtual(rc::Cpu& c, uint32_t slot, std::initializer_list<uint32_t> args = {},
-	                      uint32_t ret = rc::return_to_host) const {
-		return ::civ3::call_virtual(c, addr, slot, args, ret);
+	uint32_t call_virtual(rc::Cpu& c, uint32_t slot, std::initializer_list<uint32_t> args = {}) const {
+		return ::civ3::call_virtual(c, addr, slot, args);
 	}
 };
 

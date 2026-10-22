@@ -208,20 +208,18 @@ PcxHeader copy_header(rc::Cpu& c, uint32_t to, uint32_t data) {
 // into the surface, which it makes of the image's size: into 16 bits when the
 // surface has a delegate and the screen is not 8 bits deep, else into 8 bits
 // (the decoders below). Returns 3 without data, 0x17 for a file not of 8 bits
-// a pixel, or the decoder's result. The header's copy is in the frame, and
-// the calls below it.
+// a pixel, or the decoder's result.
 CIV3_THISCALL(pcx_decode, 5) {
-	constexpr uint32_t depth = 0x88;
 	const uint32_t surface = c.ecx, palette = A(2), first = A(3), count = A(4);
 	uint32_t data = A(0), size = A(1);
 	if (!data) return 3;
 	skip_prefix(c, civ3::globals::pcx_magic, data, size);
-	if (copy_header(c, c.esp - depth, data).bits_per_pixel() != 8) return 0x17;
-	const bool sixteen = civ3::virtual_at(c, depth, surface, Surface::delegate) &&
-	                     civ3::call_at(c, depth, civ3_screen_depth) != 8;
+	if (PcxHeader(c, data).bits_per_pixel() != 8) return 0x17;
+	const bool sixteen =
+		civ3::call_virtual(c, surface, Surface::delegate) && civ3::call(c, civ3_screen_depth) != 8;
 	const Saved own(c);
 	const uint32_t r =
-	    method_at(c, depth, sixteen ? civ3_pcx_decode16 : civ3_pcx_decode8, surface, {data, size, palette, first, count});
+	    civ3::call_method(c, sixteen ? civ3_pcx_decode16 : civ3_pcx_decode8, surface, {data, size, palette, first, count});
 	c.ebx = own.ebx;
 	c.esi = own.esi;
 	c.edi = own.edi;
@@ -436,19 +434,18 @@ uint32_t jgl_at(rc::Cpu& c, uint32_t depth, uint32_t holder, uint32_t slot, std:
 // and memcpy inlined. It gives its caller its ebx, ebp and esi back, but
 // passes on the edi a decoder returns with (decode8's below).
 CIV3_THISCALL(pcx_decode, 5) {
-	constexpr uint32_t depth = PcxHeader::size;
 	const uint32_t surface = c.ecx, palette = A(2), first = A(3), count = A(4);
 	uint32_t data = A(0), size = A(1);
 	if (!data) return 3;
 	const uint32_t past = past_prefix(c, civ3::globals::pcx_magic, data);
 	size -= past - data;
 	data = past;
-	if (copy_header(c, c.esp - 0x88, data).bits_per_pixel() != 8) return 0x17;
-	const bool sixteen = civ3::virtual_at(c, depth, surface, Surface::delegate) &&
-	                     civ3::call_at(c, depth, civ3_screen_depth) != 8;
+	if (PcxHeader(c, data).bits_per_pixel() != 8) return 0x17;
+	const bool sixteen =
+		civ3::call_virtual(c, surface, Surface::delegate) && civ3::call(c, civ3_screen_depth) != 8;
 	const Saved own(c);
 	const uint32_t r =
-	    method_at(c, depth, sixteen ? civ3_pcx_decode16 : civ3_pcx_decode8, surface, {data, size, palette, first, count});
+	    civ3::call_method(c, sixteen ? civ3_pcx_decode16 : civ3_pcx_decode8, surface, {data, size, palette, first, count});
 	c.ebx = own.ebx;
 	c.ebp = own.ebp;
 	c.esi = own.esi;

@@ -352,21 +352,10 @@ RANDOM_INT = """#include "civ3/crt/runtime.h"
 namespace planted_random_int {{
 int32_t draw(rc::Cpu& c, civ3::Random rng, uint32_t limit) {{
 	limit &= {mask};
-	if constexpr (civ3::release_is_gog) {{
-		rc::fpush(c, civ3::direct_at<civ3::random::step>(c, {{0, civ3::entries::random_int + 0x5}}, rng));
-		rc::wr32(c.mem, c.esp + 4, limit);
-		{multiply}
-		return static_cast<int32_t>(civ3::direct_at<civ3::crt::_ftol>(c, {{0, civ3::entries::random_int + 0x1d}}));
-	}}
-	const uint32_t frame = civ3::enter_frame(c, 0x50);
-	rc::wr32(c.mem, frame - 4, rng.addr);
-	rc::wr32(c.mem, frame - 8, limit);
-	rc::wrf64(c.mem, frame - 0x10, limit);
-	rc::fpush(c, civ3::direct_at<civ3::random::step>(c, {{0, civ3::entries::random_int + 0x25}}, rng));
+	if constexpr (civ3::release_is_gog) rc::wr32(c.mem, c.esp + 4, limit);
+	rc::fpush(c, civ3::direct<civ3::random::step>(c, rng));
 	{multiply}
-	const auto r = static_cast<int32_t>(civ3::direct_at<civ3::crt::_ftol>(c, {{0, civ3::entries::random_int + 0x2d}}));
-	civ3::leave_frame(c);
-	return r;
+	return static_cast<int32_t>(civ3::direct<civ3::crt::_ftol>(c));
 }}
 }}
 CIV3_NATIVE(thiscall, planted_random_int::draw, random_int);
@@ -374,19 +363,10 @@ CIV3_ADAPTER(random_int, planted_random_int::draw);"""
 
 # _ftol, with its conversion and its pop planted.
 FTOL = """CIV3_REGISTERS(_ftol) {{
-	civ3::push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= 0xC;
-	const uint16_t cw = c.fpu.cw;
-	rc::wr16(c.mem, c.ebp - 2, cw);
-	rc::wr16(c.mem, c.ebp - 4, cw | 0xC00);
 	const auto r = static_cast<uint64_t>({convert});
 	{pop}
-	rc::wr64(c.mem, c.ebp - 0xC, r);
 	c.eax = static_cast<uint32_t>(r);
 	c.edx = static_cast<uint32_t>(r >> 32);
-	c.esp = c.ebp;
-	c.ebp = civ3::pop(c);
 }}"""
 
 # map_tile, with the count it compares the index with planted.
@@ -394,7 +374,6 @@ MAP_TILE = """#include "civ3/game/map.h"
 namespace planted_map_tile {{
 civ3::Tile tile(rc::Cpu& c, civ3::Map map, int32_t index) {{
 	if (!map.tiles(){sign}) return civ3::dummy_tile(c);
-	civ3::leave(c, -4, c.esi);
 	if (index >= static_cast<int32_t>({count})) return civ3::dummy_tile(c);
 	return *map.tiles()[static_cast<uint32_t>(index)];
 }}
@@ -410,7 +389,7 @@ civ3::Tile tile_at(rc::Cpu& c, int32_t x_, int32_t y_) {{
 	const civ3::Map map = civ3::the_map(c);
 	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
 	const uint32_t index = (half_width * y + ({x})) & {mask};
-	return civ3::direct_at<civ3::map::tile>(c, {{0, civ3::entries::tile_at + 0x26}}, map, static_cast<int32_t>(index));
+	return civ3::direct<civ3::map::tile>(c, map, static_cast<int32_t>(index));
 }}
 }}
 CIV3_NATIVE(cdecl, planted_tile_at::tile_at, tile_at);
@@ -538,7 +517,7 @@ CIV3_CDECL(rand) {
 }"""),
     ("srand", "returns the seed", """CIV3_HAND_WRITTEN(_getptd);
 CIV3_CDECL(srand) {
-	rc::wr32(c.mem, civ3::call(c, civ3__getptd, {}, civ3::entries::srand + 5) + 0x14, A(0));
+	rc::wr32(c.mem, civ3::call(c, civ3__getptd, {}) + 0x14, A(0));
 	c.ecx = A(0);
 	return A(0);
 }"""),
@@ -567,11 +546,9 @@ CIV3_CDECL(srand) {
     ("_mtinitlocks", "initializes the heap lock before the exit lock", """CIV3_CDECL(_mtinitlocks) {
 	civ3::push(c, c.esi);
 	c.esi = rc::rd32(c.mem, civ3::imports::InitializeCriticalSection);
-	uint32_t r = 0, ret = civ3::entries::_mtinitlocks + 0xf;
-	for (const uint32_t lock : {0x11u, 9u, 0xDu, 1u}) {
-		r = civ3::call_indirect(c, c.esi, {rc::rd32(c.mem, civ3::globals::_locktable + 4 * lock)}, ret);
-		ret += 8;
-	}
+	uint32_t r = 0;
+	for (const uint32_t lock : {0x11u, 9u, 0xDu, 1u})
+		r = civ3::call_indirect(c, c.esi, {rc::rd32(c.mem, civ3::globals::_locktable + 4 * lock)});
 	c.esi = civ3::pop(c);
 	return r;
 }"""),
@@ -579,30 +556,29 @@ CIV3_CDECL(srand) {
 CIV3_RECOMPILED(_amsg_exit);
 CIV3_HAND_WRITTEN(_unlock);
 CIV3_CDECL(_lock) {
-	constexpr uint32_t self = civ3::entries::_lock;
 	civ3::push(c, c.ebp);
 	c.ebp = c.esp;
 	civ3::push(c, c.esi);
 	c.esi = civ3::globals::_locktable + 4 * A(0);
 	if (!rc::rd32(c.mem, c.esi)) {
 		civ3::push(c, c.edi);
-		c.edi = civ3::call(c, civ3_malloc, {0x18}, self + 0x20);
+		c.edi = civ3::call(c, civ3_malloc, {0x18});
 		c.ecx = 0x18;
 		if (!c.edi) {
-			civ3::call(c, civ3__amsg_exit, {0x11}, self + 0x2e);
+			civ3::call(c, civ3__amsg_exit, {0x11});
 			c.ecx = 0x11;
 		}
-		civ3::call(c, civ3__lock, {0x11}, self + 0x36);
+		civ3::call(c, civ3__lock, {0x11});
 		if (!rc::rd32(c.mem, c.esi)) {
-			civ3::call_import(c, civ3::imports::InitializeCriticalSection, {c.edi}, self + 0x43);
+			civ3::call_import(c, civ3::imports::InitializeCriticalSection, {c.edi});
 			rc::wr32(c.mem, c.esi, c.edi);
 		}
-		civ3::call(c, civ3__unlock, {0x11}, self + 0x54);
+		civ3::call(c, civ3__unlock, {0x11});
 		c.ecx = 0x11;
 		c.edi = civ3::pop(c);
 	}
 	const uint32_t r =
-		civ3::call_import(c, civ3::imports::EnterCriticalSection, {rc::rd32(c.mem, c.esi)}, self + 0x5e);
+		civ3::call_import(c, civ3::imports::EnterCriticalSection, {rc::rd32(c.mem, c.esi)});
 	c.esi = civ3::pop(c);
 	c.ebp = civ3::pop(c);
 	return r;
@@ -611,30 +587,26 @@ CIV3_CDECL(_lock) {
 CIV3_RECOMPILED(_amsg_exit);
 CIV3_HAND_WRITTEN(_initptd);
 CIV3_CDECL(_getptd) {
-	constexpr uint32_t self = civ3::entries::_getptd;
 	const uint32_t index = rc::rd32(c.mem, civ3::globals::__tlsindex);
 	civ3::push(c, c.esi);
 	civ3::push(c, c.edi);
-	c.edi = civ3::call_import(c, civ3::imports::GetLastError, {}, self + 0x8);
-	c.esi = civ3::call_import(c, civ3::imports::TlsGetValue, {index}, self + 0x16);
+	c.edi = civ3::call_import(c, civ3::imports::GetLastError, {});
+	c.esi = civ3::call_import(c, civ3::imports::TlsGetValue, {index});
 	if (!c.esi) {
-		c.esi = civ3::call(c, civ3_calloc, {1, 0x74}, self + 0x25);
+		c.esi = civ3::call(c, civ3_calloc, {1, 0x74});
 		c.ecx = 0x74;
-		if (c.esi && civ3::call_import(c, civ3::imports::TlsSetValue, {index, c.esi}, self + 0x3a)) {
-			civ3::call(c, civ3__initptd, {c.esi}, self + 0x44);
+		if (c.esi && civ3::call_import(c, civ3::imports::TlsSetValue, {index, c.esi})) {
+			civ3::call(c, civ3__initptd, {c.esi});
 			c.ecx = c.esi;
-			const uint32_t id = civ3::call_import(c, civ3::imports::GetCurrentThreadId, {}, self + 0x4b);
+			const uint32_t id = civ3::call_import(c, civ3::imports::GetCurrentThreadId, {});
 			rc::wr32(c.mem, c.esi + 4, 0xFFFFFFFFu);
 			rc::wr32(c.mem, c.esi, id);
 		} else {
-			civ3::call(c, civ3__amsg_exit, {0x10}, self + 0x5a);
+			civ3::call(c, civ3__amsg_exit, {0x10});
 			c.ecx = 0x10;
 		}
 	}
-	// No SetLastError: civ3::call_import's push and return address stay.
-	civ3::push(c, c.edi);
-	civ3::push(c, self + 0x62);
-	c.esp += 8;
+	// No SetLastError.
 	const uint32_t ptd = c.esi;
 	c.edi = civ3::pop(c);
 	c.esi = civ3::pop(c);
@@ -644,19 +616,18 @@ CIV3_CDECL(_getptd) {
 CIV3_HAND_WRITTEN(_mtinitlocks);
 CIV3_HAND_WRITTEN(_initptd);
 CIV3_CDECL(_mtinit) {
-	constexpr uint32_t self = civ3::entries::_mtinit;
 	civ3::push(c, c.esi);
-	civ3::call(c, civ3__mtinitlocks, {}, self + 0x6);
-	const uint32_t index = civ3::call_import(c, civ3::imports::TlsAlloc, {}, self + 0xc);
+	civ3::call(c, civ3__mtinitlocks, {});
+	const uint32_t index = civ3::call_import(c, civ3::imports::TlsAlloc, {});
 	uint32_t r = 0;
 	if (index != 0xFFFFFFFFu) {
 		rc::wr32(c.mem, civ3::globals::__tlsindex, index);
-		c.esi = civ3::call(c, civ3_calloc, {1, 0x74}, self + 0x1f);
+		c.esi = civ3::call(c, civ3_calloc, {1, 0x74});
 		c.ecx = 0x74;
-		if (c.esi && civ3::call_import(c, civ3::imports::TlsSetValue, {index, c.esi}, self + 0x34)) {
-			civ3::call(c, civ3__initptd, {c.esi}, self + 0x3e);
+		if (c.esi && civ3::call_import(c, civ3::imports::TlsSetValue, {index, c.esi})) {
+			civ3::call(c, civ3__initptd, {c.esi});
 			c.ecx = c.esi;
-			const uint32_t id = civ3::call_import(c, civ3::imports::GetCurrentThreadId, {}, self + 0x45);
+			const uint32_t id = civ3::call_import(c, civ3::imports::GetCurrentThreadId, {});
 			rc::wr32(c.mem, c.esi + 4, 0xFFFFFFFFu);
 			rc::wr32(c.mem, c.esi, id);
 			civ3::push(c, 1);
@@ -694,15 +665,14 @@ CIV3_CDECL(_mtinit) {
 CIV3_HAND_WRITTEN(_ms_p5_mp_test_fdiv);
 CIV3_HAND_WRITTEN(_setdefaultprecision);
 CIV3_CDECL(_fpmath) {
-	constexpr uint32_t self = civ3::entries::_fpmath;
-	civ3::call(c, civ3__cfltcvt_init, {}, self + 0x5);
-	rc::wr32(c.mem, civ3::globals::_adjust_fdiv, civ3::call(c, civ3__ms_p5_mp_test_fdiv, {}, self + 0xa));
-	return civ3::call(c, civ3__setdefaultprecision, {}, self + 0x14);
+	civ3::call(c, civ3__cfltcvt_init, {});
+	rc::wr32(c.mem, civ3::globals::_adjust_fdiv, civ3::call(c, civ3__ms_p5_mp_test_fdiv, {}));
+	return civ3::call(c, civ3__setdefaultprecision, {});
 }"""),
     ("__initstdio", "takes OS handle 0 for one", """CIV3_RECOMPILED(calloc);
 CIV3_RECOMPILED(_amsg_exit);
 CIV3_CDECL(__initstdio) {
-	constexpr uint32_t self = civ3::entries::__initstdio, iob = civ3::globals::_iob;
+	constexpr uint32_t iob = civ3::globals::_iob;
 	c.eax = rc::rd32(c.mem, civ3::globals::_nstream);
 	civ3::push(c, c.esi);
 	civ3::push(c, 20);
@@ -714,17 +684,14 @@ CIV3_CDECL(__initstdio) {
 		c.eax = c.esi;
 		rc::wr32(c.mem, civ3::globals::_nstream, c.eax);
 	}
-	uint32_t piob = civ3::call(c, civ3_calloc, {c.eax, 4}, self + 0x27);
-	civ3::pop_ecx(c);
+	uint32_t piob = civ3::call(c, civ3_calloc, {c.eax, 4});
 	rc::wr32(c.mem, civ3::globals::__piob, piob);
 	if (!piob) {
 		rc::wr32(c.mem, civ3::globals::_nstream, c.esi);
-		piob = civ3::call(c, civ3_calloc, {c.esi, 4}, self + 0x40);
-		civ3::pop_ecx(c);
+		piob = civ3::call(c, civ3_calloc, {c.esi, 4});
 		rc::wr32(c.mem, civ3::globals::__piob, piob);
 		if (!piob) {
-			civ3::call(c, civ3__amsg_exit, {0x1a}, self + 0x52);
-			civ3::pop_ecx(c);
+			civ3::call(c, civ3__amsg_exit, {0x1a});
 		}
 	}
 	c.ecx = 0;
@@ -749,15 +716,13 @@ CIV3_CDECL(__initstdio) {
 }"""),
     ("_setdefaultprecision", "sets 64-bit precision", """CIV3_HAND_WRITTEN(_controlfp);
 CIV3_CDECL(_setdefaultprecision) {
-	const uint32_t r = civ3::call(c, civ3__controlfp, {0, 0x30000}, civ3::entries::_setdefaultprecision + 0xf);
-	civ3::pop_ecx(c);
+	const uint32_t r = civ3::call(c, civ3__controlfp, {0, 0x30000});
 	return r;
 }"""),
     ("_wincmdln", "keeps the blanks after the program's name", """CIV3_RECOMPILED(__initmbctable);
 CIV3_RECOMPILED(_ismbblead);
 CIV3_CDECL(_wincmdln) {
-	constexpr uint32_t self = civ3::entries::_wincmdln;
-	if (!rc::rd32(c.mem, civ3::globals::__mbctype_initialized)) civ3::call(c, civ3___initmbctable, {}, self + 0xe);
+	if (!rc::rd32(c.mem, civ3::globals::__mbctype_initialized)) civ3::call(c, civ3___initmbctable, {});
 	civ3::push(c, c.esi);
 	c.esi = rc::rd32(c.mem, civ3::globals::_acmdln);
 	uint8_t ch = rc::rd8(c.mem, c.esi);
@@ -766,8 +731,7 @@ CIV3_CDECL(_wincmdln) {
 			ch = rc::rd8(c.mem, ++c.esi);
 			if (ch == '"' || ch == 0) break;
 			c.eax = ch;
-			const uint32_t lead = civ3::call(c, civ3__ismbblead, {ch}, self + 0x30);
-			civ3::pop_ecx(c);
+			const uint32_t lead = civ3::call(c, civ3__ismbblead, {ch});
 			if (lead) ++c.esi;
 		}
 		if (rc::rd8(c.mem, c.esi) == '"') ++c.esi;
@@ -781,7 +745,6 @@ CIV3_CDECL(_wincmdln) {
 }"""),
     ("__inittime", "stores the time's dwords swapped", """CIV3_HAND_WRITTEN(_allmul);
 CIV3_CDECL(__inittime) {
-	constexpr uint32_t self = civ3::entries::__inittime;
 	civ3::push(c, c.ebp);
 	c.ebp = c.esp;
 	civ3::push(c, c.ecx);
@@ -789,8 +752,8 @@ CIV3_CDECL(__inittime) {
 	const uint32_t time = c.ebp - 8;
 	c.eax = time;
 	civ3::push(c, c.esi);
-	civ3::call_import(c, civ3::imports::GetSystemTimeAsFileTime, {time}, self + 0x10);
-	civ3::call(c, civ3__allmul, {rc::rd32(c.mem, time + 4), 0, 0, 1}, self + 0x1e);
+	civ3::call_import(c, civ3::imports::GetSystemTimeAsFileTime, {time});
+	civ3::call(c, civ3__allmul, {rc::rd32(c.mem, time + 4), 0, 0, 1});
 	c.ecx = rc::rd32(c.mem, time);
 	c.eax += c.ecx;
 	rc::wr32(c.mem, civ3::globals::_start_time, c.edx);
@@ -802,15 +765,14 @@ CIV3_CDECL(__inittime) {
 }"""),
     ("_cinit", "runs the constructors before the C initialisers", """CIV3_RECOMPILED(_initterm);
 CIV3_CDECL(_cinit) {
-	constexpr uint32_t self = civ3::entries::_cinit;
 	c.eax = rc::rd32(c.mem, civ3::globals::_FPinit);
-	if (c.eax) civ3::call_indirect(c, c.eax, {}, self + 0xb);
+	if (c.eax) civ3::call_indirect(c, c.eax, {});
 	civ3::push(c, civ3::globals::__xc_z);
 	civ3::push(c, civ3::globals::__xc_a);
-	civ3::call(c, civ3__initterm, {}, self + 0x1a);
+	civ3::call(c, civ3__initterm, {});
 	civ3::push(c, civ3::globals::__xi_z);
 	civ3::push(c, civ3::globals::__xi_a);
-	const uint32_t r = civ3::call(c, civ3__initterm, {}, self + 0x29);
+	const uint32_t r = civ3::call(c, civ3__initterm, {});
 	c.esp += 0x10;
 	return r;
 }"""),
@@ -837,7 +799,7 @@ CIV3_CDECL(_cinit) {
     ("is_single_player", "is false while hosting", """CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_CDECL(is_single_player) {
 	const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
-	civ3::call(c, civ3_is_multiplayer, {}, civ3::entries::is_single_player + 0x5);
+	civ3::call(c, civ3_is_multiplayer, {});
 	return s != 4 && s != 5 && s != 2;
 }"""),
     # The heap's (the heap test), each in Steam's code and in GOG's where
@@ -890,24 +852,10 @@ CIV3_CDECL(is_single_player) {
         1))),
     ("random_step", "takes the bits from the state before the step", """#include "civ3/game/random.h"
 namespace planted_random_step {
-double step(rc::Cpu& c, civ3::Random rng) {
+double step(rc::Cpu&, civ3::Random rng) {
 	const uint32_t old = rng.state();
 	rng.state() = old * 0x41C64E6Du + 0x3039u;
-	const uint32_t bits = old >> 16 & 0x7FFF;
-	if constexpr (civ3::release_is_gog) {
-		rc::wr32(c.mem, c.esp - 4, bits);
-		c.eax = rng.state();
-		c.ecx = bits;
-		return bits * 0x1p-15;
-	}
-	const uint32_t frame = civ3::enter_frame(c, 0x4c);
-	rc::wr32(c.mem, frame - 4, rng.addr);
-	rc::wr32(c.mem, frame - 0xc, bits);
-	rc::wr32(c.mem, frame - 8, 0);
-	civ3::leave_frame(c);
-	c.eax = c.edx = rng.addr;
-	c.ecx = bits;
-	return bits * 0x1p-15;
+	return (old >> 16 & 0x7FFF) * 0x1p-15;
 }
 }
 CIV3_NATIVE(thiscall, planted_random_step::step, random_step);

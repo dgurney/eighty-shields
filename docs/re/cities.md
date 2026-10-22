@@ -299,9 +299,8 @@ set or cleared by 0x005ef0e0 / 0x005df890 (`(i, on)`, `ret 8`).
 record's write, read and size, at `readable`. The citizens' constructor is
 inlined in the read, and their record functions and the parts' are DataIO's
 or not hand-written yet. The functions keep no frame bytes (`kept.json`
-lists none for them), but call at the original's depths with the callee-saved
-registers the original holds there, and keep the locals whose addresses the
-original passes on where they are in its frame: the timers' local in the
+lists none for them), and keep the locals whose addresses the original
+passes on where they are in its frame: the timers' local in the
 write, read and size (`set_block` leaves its address in the city's DataIO
 until block 15 replaces it), the vector's zero, and the read's DATE. The
 constructor reads its frame's uninitialised byte for the vector's allocator

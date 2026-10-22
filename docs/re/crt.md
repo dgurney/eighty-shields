@@ -142,10 +142,8 @@ What these functions leave below their return address and in ecx and edx,
 on the C locale's path, which later code can read (`docs/ARCHITECTURE.md`,
 "What a hand-written function keeps"). Pushes are listed from the return
 address down. The hand-written string, character and sort functions keep
-only what later code reads of it (`tools/recomp/data/kept.json`): some of
-the registers that `memcpy`, `_stricmp`, `strrchr`, `_strnicmp`,
-`strncpy`, `strstr`, `swap` and `shortsort` save, in one release or both,
-and what `shortsort`'s last call of `swap` leaves.
+none of it: later code reads nothing of theirs that matters
+(`tools/recomp/data/kept.json`).
 
 - `toupper` and `tolower` push ebx; `_toupper_lk` ebp, ecx (a local) and
   ebx; `_tolower_lk` ebp, ecx, ebx, esi and edi. None changes ecx or edx.
@@ -247,8 +245,8 @@ depends on this exact sequence of comparisons and swaps.
 ## Copies, searches and the other conversions
 
 The hand-written file and FLC functions call `memcpy`, `strcpy`,
-`strcat`, `_itoa` and `atol`, which keep only what later code reads of
-them, as the others of issue #32 do (`tools/recomp/data/kept.json`).
+`strcat`, `_itoa` and `atol`, which keep none of their frames, as the
+others of issue #32 do (`tools/recomp/data/kept.json`).
 
 - `memcpy` and `memmove` are the same code (MSVC 6's `memcpy.asm`, built
   twice). Issue #32's table has their addresses the other way round:
@@ -353,10 +351,10 @@ waiting instruction. The game runs with every exception masked. The x87
 model has no exception flags and raises no exceptions (`fistp` stores the
 indefinite whatever the mask), and an empty ST(0) is whatever its register
 held; the hand-written `_ftol` does the same, through the model's own
-`fistp` and pop. Later code reads nearly all of the original's frame
-(`tools/recomp/data/kept.json`), so it writes it: below the return address,
-the saved ebp, the control word on entry (`ebp-2`), the one it loads
-(`ebp-4`) and the result (`ebp-0Ch`). ecx is left alone; ax held the control
+`fistp` and pop. Below the return address the original's frame holds the
+saved ebp, the control word on entry (`ebp-2`), the one it loads (`ebp-4`)
+and the result (`ebp-0Ch`), none of which later code reads
+(`tools/recomp/data/kept.json`), so the hand-written one keeps none. ecx is left alone; ax held the control
 word, but eax is the result's low dword at the end.
 
 ## Math functions
@@ -719,8 +717,8 @@ check, and writes the standard-time result into its year's argument slot.
 It sets only `tm_hour`, `tm_mon`, `tm_year` and `tm_yday` of the struct tm
 it gives `_isindst`, which on a day of a change also reads `tm_min` and
 `tm_sec`: what earlier code left on the stack decides there, so a rewrite
-that keeps the results has to keep the struct tm where the original has it
-and call at the originals' depths.
+that keeps the results has to keep the struct tm where the original has it,
+with what earlier calls leave around it.
 
 `_tzset_lk` takes the zone from TZ (through `_getenv_lk`) or from Windows:
 
@@ -768,9 +766,8 @@ The time functions' frames depend on what `strncpy`, `strcmp` and
 `_aulldiv` leave on the stack and in ecx and edx: `strncpy` saves edi, esi
 and ebx; `strcmp` leaves the strings' positions in edx and ecx; `_aulldiv`
 saves ebx and esi and leaves the divisor's low dword or its estimate in
-ecx. Later code reads only `_aulldiv`'s result, and of `strncpy` the ebx
-GOG's saves (`tools/recomp/data/kept.json`), so the readable ones keep only
-that.
+ecx. Later code reads only `_aulldiv`'s result
+(`tools/recomp/data/kept.json`), so the readable ones keep only that.
 
 ## Compiler helpers
 
@@ -821,11 +818,9 @@ called with the element in ecx and the iterator's ebp in ebp:
   constructor or destructor threw. Guest exceptions are never dispatched,
   so that cannot happen, and the hand-written iterators leave the
   `__finally` out. The registration is unlinked through ecx (`mov ecx,
-  [ebp-10h]`), which the iterators return with. Of the frame, later code
-  reads only the saved edi of the constructor iterator, and the destructor
-  iterator's done flag with its saved ebx (Steam) or esi (GOG), which the
-  hand-written iterators write; they keep the registration, which
-  `fs:[0]` points to while the elements' code runs.
+  [ebp-10h]`), which the iterators return with. Later code reads nothing
+  of the frame (`tools/recomp/data/kept.json`), and the hand-written
+  iterators leave the registration out too.
 
 `_chkstk` takes the frame's size in eax: `push ecx`, then from the
 caller's esp after the return down, a `test` of each page while eax is at
@@ -1114,9 +1109,8 @@ a `__try` whose `__except` makes the buffer null; it runs only on a stack
 overflow, which guest exceptions cannot report, so the hand-written
 functions leave it out (`docs/ARCHITECTURE.md`, "Hand-written functions"),
 with the exception registration and the try levels, of which later code
-reads nothing. They make their calls where the originals do, below the
-buffers: later code reads the code page that `__crtLCMapStringA` passes to
-WideCharToMultiByte there (`tools/recomp/data/kept.json`).
+reads nothing. The buffers are where the originals have them, and the
+calls below them.
 
 ### The environment setters
 
@@ -1258,23 +1252,13 @@ handler too.
 
 ### Frames and registers
 
-The hand-written functions are `readable`: of the originals' frames they
-keep what later code reads (`tools/recomp/data/kept.json`, `docs/re/stack.md`),
-and they call at the originals' depths. That is mostly saved registers and
-the return addresses and arguments of their last calls, but also locals and
-argument slots that the originals use as variables: `__sbh_alloc_block`'s
-locals of the size and of a list's inverted bit, the header it keeps in its
-size's slot, and what it pushes last 40 bytes down (the argument or return
-address of a call, or a constant it loads with `push 3Fh; pop r`);
-`__sbh_free_block`'s locals of the group and of whether the block before is
-in use, and its block's slot, which holds the list of a free block it merges
-with and in its top byte the region's old count of groups with the merged
-block's list; `__sbh_alloc_new_group`'s local of the group; and GOG's
-`_except_handler3` registrations. Their callees save the registers they are
-called with below the stack, so the functions keep in ebx, esi, edi and ebp
-what the originals keep there at their calls (`realloc` its frame pointer,
-the block, the size and the new block, `calloc` the product, the size and
-the block). Of ecx and edx later code reads nothing.
+The hand-written functions are `readable`: they keep none of the
+originals' frames (`tools/recomp/data/kept.json`), but they write the
+argument slots that the originals use as variables, which are their
+callers' memory: the header that `__sbh_alloc_block` keeps in its size's
+slot, and `__sbh_free_block`'s block's slot, which holds the list of a free
+block it merges with and in its top byte the region's old count of groups
+with the merged block's list. Of ecx and edx later code reads nothing.
 
 ## Formatted output and input
 
@@ -1471,25 +1455,13 @@ other EILSEQ (-1), and `mbtowc` makes a byte its wide character, 0 for a
 null one. Both take the locale's read lock around their `_lk` function:
 `InterlockedIncrement` of `__unguarded_readlc_active`, and while
 `__setlc_active` is set (never: `setlocale` is not linked), the locale lock
-(`_lock(0x13)`) instead. Later code reads nothing of their frames, but
-what their callees leave below them, and the frame pointer that `_unlock`
-saves.
+(`_lock(0x13)`) instead. Later code reads nothing of their frames.
 
 ### Frames and registers
 
-The printf and scanf functions (`output.cpp`, `input.cpp`) keep only what
-later code reads of the originals' frames (`kept.json`): `_output`'s
-precision, and in Steam its saved registers and the upper bytes of the
-prefix's length; `write_char`'s saved ebp and `write_string`'s return
-address in Steam, and its saved esi in GOG; in GOG `_input`'s flags of the
-conversion `prevchar`, `done_flag`, `suppress` and `wide`. They call at the
-originals' depths, with the game's return addresses where later code reads
-those, and with the registers there that the callees save where later code
-reads them: `_output`'s ebp for `write_char`, the padding's count in esi
-for `write_string`; `_input`'s ebp for `_unlock_fhandle`, and the ebx and edi that `_input` and
-`_whiteout` (which keeps the character in edi) hold at their reads, which
-`_read_lk` saves under `_filbuf`. What the callees read or write through
-pointers stays at its place in the frame: `_output`'s 512-byte buffer, the
+The printf and scanf functions (`output.cpp`, `input.cpp`) keep none of
+the originals' frames (`kept.json`) but what their callees read or write
+through pointers, which stays at its place in the frame: `_output`'s 512-byte buffer, the
 double, the wide character's bytes, the prefix and the count of characters
 written, `_input`'s text of a floating-point field, the scan set, the
 multibyte character, its wide one and the count of characters read, and the
@@ -1499,21 +1471,17 @@ last one's again, which before the first is what the frame held there, as
 stream and the format's place from their argument slots where the originals
 do, as callees can write there.
 
-The conversions of `cvt.cpp` (`_fltin2` and `atof`) keep only what later
-code reads of their frames and registers: two bytes of GOG's `atof`, of
-`_fltin2`'s last two arguments (`tools/recomp/data/kept.json`). They call
-at the originals' depths, with the locals their callees fill where the
-originals have them. The double `_fltin2` stores passes through the x87
+The conversions of `cvt.cpp` (`_fltin2` and `atof`) keep none of their
+frames (`tools/recomp/data/kept.json`) but the locals their callees fill,
+which are where the originals have them. The double `_fltin2` stores passes through the x87
 model (`fld`, `fstp`), as in the original. Of the recompiled conversions,
-`_fptostr` keeps its counter in an argument slot and `_fassign` a float. Of the 12-byte arithmetic's
-frames (`ld12.cpp`) later code reads only `_ShrMan`'s saved ebx and counter
-(GOG) or the counter's low word (Steam) and the counter GOG's `___ld12mul`
-leaves in the slot of y (`tools/recomp/data/kept.json`). Its functions
+`_fptostr` keeps its counter in an argument slot and `_fassign` a float. Later code reads
+nothing of the 12-byte arithmetic's frames (`ld12.cpp`,
+`tools/recomp/data/kept.json`). Its functions
 write the argument slots the originals use as variables, which their
 callers see: `___mtold12` its counter in the slot of its result,
 `___ld12mul` the exponent sum and a counter, `_RoundMan` a pointer,
 `_ld12cvt` the sign, `__strgtold12` the place to go back to (and the
 recompiled `$I10_OUTPUT` its digit count and pointer and a copy of the
 number, `__dtold` the sign). They keep the numbers whose addresses they pass on at their
-places in the frames, call at the originals' depths, and give `_ShrMan`
-the exponent in ebx, which `_ld12cvt` holds there.
+places in the frames.

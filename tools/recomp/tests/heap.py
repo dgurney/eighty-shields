@@ -141,6 +141,7 @@ def stack_masked(load: str) -> list[str]:
         out += [f"cmp eax, {lo:#x}", "jb 47f", f"cmp eax, {hi:#x}", "jae 47f", f"mov eax, {STACK_ARGUMENT:#x}", "47:"]
     return out
 
+
 def should_fail(reg: str, fail: str) -> list[str]:
     """Code that counts an allocation and jumps to `fail` if the state's mask
     fails it. It uses `reg`."""

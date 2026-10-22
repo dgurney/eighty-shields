@@ -64,67 +64,6 @@ inline void copy_str(const rc::Cpu& c, uint32_t dst, uint32_t src) {
 	rc::trap(c, rc::rd32(c.mem, c.esp), what);
 }
 
-// What a readable function (docs/ARCHITECTURE.md, "Levels of hand-written
-// code"), which keeps no frame, leaves below esp because later code reads it
-// (tools/recomp/data/kept.json): `value` at `offset` from its entry esp, which
-// is c.esp in its body, as it pushes nothing (civ3::call pops what it pushes).
-inline void leave(rc::Cpu& c, int32_t offset, uint32_t value) {
-	rc::wr32(c.mem, c.esp + static_cast<uint32_t>(offset), value);
-}
-
-// A callee-saved register of a readable function that holds what the
-// original's holds at the calls in its scope, where a callee saves it below
-// the stack in bytes that later code reads (kept.json) or that the tester
-// compares: those that game code saves, which the call log of the stubs and
-// callbacks that stand for it notes, and the heap's kept bytes
-// (`const Holding esi(c, &rc::Cpu::esi, fh);`). It gets its own value back
-// at the end of the scope. Within it the function may set the register as
-// the original's paths do.
-class Holding {
-public:
-	Holding(rc::Cpu& c, uint32_t rc::Cpu::*reg, uint32_t value) : c_(c), reg_(reg), own_(c.*reg) { c.*reg = value; }
-	~Holding() { c_.*reg_ = own_; }
-	Holding(const Holding&) = delete;
-	Holding& operator=(const Holding&) = delete;
-
-private:
-	rc::Cpu& c_;
-	uint32_t rc::Cpu::*reg_;
-	uint32_t own_;
-};
-
-// The frame pointer of a function that starts with `push ebp; mov ebp, esp`,
-// which its callees save: it points at the saved ebp, just below the entry
-// esp, while the function runs (`const Holding ebp = frame_pointer(c);`).
-inline Holding frame_pointer(rc::Cpu& c) { return {c, &rc::Cpu::ebp, c.esp - 4}; }
-
-// The exception registration of a function with objects to destroy, at `at`
-// in its frame: the previous registration, the function's handler and its
-// state, -1 for none. It is linked into fs:[0] while it lives, as code that
-// the function calls links its own registrations to it and saves the link in
-// its frame. Guest exceptions are never dispatched (docs/ARCHITECTURE.md,
-// "Exceptions"), so nothing reads the state that the original updates as
-// its objects are made and destroyed, but where later code reads it below
-// the stack (`state`).
-class Registration {
-public:
-	Registration(rc::Cpu& c, uint32_t at, uint32_t handler) : c_(c), at_(at), previous_(rc::rd32(c.mem, c.fs_base)) {
-		rc::wr32(c.mem, at, previous_);
-		rc::wr32(c.mem, at + 4, handler);
-		state(0xFFFFFFFFu);
-		rc::wr32(c.mem, c.fs_base, at);
-	}
-	~Registration() { rc::wr32(c_.mem, c_.fs_base, previous_); }
-	Registration(const Registration&) = delete;
-	Registration& operator=(const Registration&) = delete;
-
-	void state(uint32_t s) const { rc::wr32(c_.mem, at_ + 8, s); }
-
-private:
-	rc::Cpu& c_;
-	uint32_t at_, previous_;
-};
-
 // `rep movsd` then `rep movsb`, as the compiler inlines memcpy and the string
 // copies: n bytes from src to dst, forwards and a dword at a time, so that a
 // destination above an overlapping source reads what the copy wrote.
@@ -135,15 +74,9 @@ inline void copy_forward(rc::Cpu& c, uint32_t dst, uint32_t src, uint32_t n) {
 	rc::rep_movs<uint8_t>(c, c.mem, eax, count, src, dst);
 }
 
-// The original's pushes and pops, for code that keeps the original's whole
-// frame: the faithful functions (docs/ARCHITECTURE.md, "Levels of
-// hand-written code") and the DCL's internal ones, which are not overrides.
-// Such code pushes its saved registers and arguments at the original's
-// depths, its calls push the original's return addresses, and it sets the
-// registers its callees see (they push them too) and leaves in ecx and edx
-// what the original does. A readable function keeps no frame of its own: it
-// writes the bytes it keeps with civ3::leave and calls at the original's
-// depths (civ3::call_at).
+// The original's pushes and pops, for code that follows it register by
+// register: the DCL's internal functions, which are not overrides, and the
+// calls of _chkstk, which takes its size in eax and moves esp.
 inline void push(rc::Cpu& c, uint32_t v) {
 	c.esp -= 4;
 	rc::wr32(c.mem, c.esp, v);
@@ -154,58 +87,29 @@ inline uint32_t pop(rc::Cpu& c) {
 	return v;
 }
 
-// What the original's `pop ecx` after a cdecl call leaves in ecx: the top
-// argument slot, as the callee left it (callees may write their arguments).
-inline void pop_ecx(rc::Cpu& c) { c.ecx = rc::rd32(c.mem, c.esp - 4); }
-
-// The frame of a function MSVC compiled without optimisation, as the game's
-// random number generator is in Steam's release: `push ebp; mov ebp, esp;
-// sub esp, locals; push ebx; push esi; push edi`. Returns ebp, below which
-// the locals are; the callees see it in ebp, as they push it.
-inline uint32_t enter_frame(rc::Cpu& c, uint32_t locals) {
-	push(c, c.ebp);
-	c.ebp = c.esp;
-	c.esp -= locals;
-	push(c, c.ebx);
-	push(c, c.esi);
-	push(c, c.edi);
-	return c.ebp;
-}
-// Its epilogue, `pop edi; pop esi; pop ebx; mov esp, ebp; pop ebp`. The
-// saved registers hold what the function left in them, as its callees keep
-// them.
-inline void leave_frame(rc::Cpu& c) {
-	c.esp = c.ebp;
-	c.ebp = pop(c);
-}
-
 namespace detail {
 
-// Pushes `args` right to left and a return address, as the original's `call`
-// does.
-inline void push_call(rc::Cpu& c, std::initializer_list<uint32_t> args, uint32_t ret) {
+// Pushes `args` right to left and rc::guest_call's return address, as the
+// original's `call` does.
+inline void push_call(rc::Cpu& c, std::initializer_list<uint32_t> args) {
 	for (auto it = args.end(); it != args.begin();) {
 		--it;
 		push(c, *it);
 	}
-	push(c, ret);
+	push(c, rc::return_to_host);
 }
 
 } // namespace detail
 
 // Calls `fn` as the original's `call` would: `args` pushed right to left,
-// then the return address `ret`. Recompiled code returns to its C++ caller,
-// never to that address, so it is only what the original leaves in its
-// frame: the address after its call, civ3::entries::<function> plus the
-// offset, or by default rc::guest_call's, for a call whose return address no
-// byte that later code reads holds. Afterwards the arguments are popped,
-// whether the callee popped them (stdcall) or not (cdecl), without
-// rc::guest_call's check that it popped the right number. Returns eax (edx is
-// c.edx); `fn` keeps ebx, esi, edi and ebp, as the original's callee does.
-inline uint32_t call(rc::Cpu& c, rc::HostFn fn, std::initializer_list<uint32_t> args = {},
-                     uint32_t ret = rc::return_to_host) {
+// then a return address, which recompiled code never returns to. Afterwards
+// the arguments are popped, whether the callee popped them (stdcall) or not
+// (cdecl), without rc::guest_call's check that it popped the right number.
+// Returns eax (edx is c.edx); `fn` keeps ebx, esi, edi and ebp, as the
+// original's callee does.
+inline uint32_t call(rc::Cpu& c, rc::HostFn fn, std::initializer_list<uint32_t> args = {}) {
 	const uint32_t esp = c.esp;
-	detail::push_call(c, args, ret);
+	detail::push_call(c, args);
 	fn(c);
 	c.esp = esp;
 	return c.eax;
@@ -215,39 +119,36 @@ inline uint32_t call(rc::Cpu& c, rc::HostFn fn, std::initializer_list<uint32_t> 
 // `call [mem]` would, through rc::call_indirect, which reaches recompiled and
 // hand-written functions, the HLE's imports and, in the tester, its stubs and
 // callbacks. Otherwise like civ3::call.
-inline uint32_t call_indirect(rc::Cpu& c, uint32_t target, std::initializer_list<uint32_t> args = {},
-                              uint32_t ret = rc::return_to_host) {
+inline uint32_t call_indirect(rc::Cpu& c, uint32_t target, std::initializer_list<uint32_t> args = {}) {
 	const uint32_t esp = c.esp;
-	detail::push_call(c, args, ret);
+	detail::push_call(c, args);
 	rc::call_indirect(c, target);
 	c.esp = esp;
 	return c.eax;
 }
 
-// civ3::call and civ3::call_indirect from `depth` bytes below the entry esp,
-// where the original's call is: a readable function keeps no frame, but
-// later code reads its callees' frames where the original's calls left them
+// civ3::call and civ3::call_indirect from `depth` bytes below the entry esp:
+// below the locals whose addresses a function passes on, which are where the
+// original's frame has them, or where later code reads the callee's frame
 // (docs/ARCHITECTURE.md, "What a hand-written function keeps").
-inline uint32_t call_at(rc::Cpu& c, uint32_t depth, rc::HostFn fn, std::initializer_list<uint32_t> args = {},
-                        uint32_t ret = rc::return_to_host) {
+inline uint32_t call_at(rc::Cpu& c, uint32_t depth, rc::HostFn fn, std::initializer_list<uint32_t> args = {}) {
 	c.esp -= depth;
-	call(c, fn, args, ret);
+	call(c, fn, args);
 	c.esp += depth;
 	return c.eax;
 }
-inline uint32_t call_indirect_at(rc::Cpu& c, uint32_t depth, uint32_t target, std::initializer_list<uint32_t> args = {},
-                                 uint32_t ret = rc::return_to_host) {
+inline uint32_t call_indirect_at(rc::Cpu& c, uint32_t depth, uint32_t target,
+                                 std::initializer_list<uint32_t> args = {}) {
 	c.esp -= depth;
-	call_indirect(c, target, args, ret);
+	call_indirect(c, target, args);
 	c.esp += depth;
 	return c.eax;
 }
 
 // The same for a thiscall target: `self` in ecx.
-inline uint32_t call_thiscall(rc::Cpu& c, uint32_t target, uint32_t self, std::initializer_list<uint32_t> args = {},
-                              uint32_t ret = rc::return_to_host) {
+inline uint32_t call_thiscall(rc::Cpu& c, uint32_t target, uint32_t self, std::initializer_list<uint32_t> args = {}) {
 	c.ecx = self;
-	return call_indirect(c, target, args, ret);
+	return call_indirect(c, target, args);
 }
 
 // The thiscall method `fn` of `self`.
@@ -258,34 +159,31 @@ inline uint32_t call_method(rc::Cpu& c, rc::HostFn fn, uint32_t self, std::initi
 
 // A virtual call: the thiscall method at byte offset `slot` of the vtable that
 // `self` starts with.
-inline uint32_t call_virtual(rc::Cpu& c, uint32_t self, uint32_t slot, std::initializer_list<uint32_t> args = {},
-                             uint32_t ret = rc::return_to_host) {
-	return call_thiscall(c, rc::rd32(c.mem, rc::rd32(c.mem, self) + slot), self, args, ret);
+inline uint32_t call_virtual(rc::Cpu& c, uint32_t self, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
+	return call_thiscall(c, rc::rd32(c.mem, rc::rd32(c.mem, self) + slot), self, args);
 }
 
 // Calls an import as the original's `call [import]` does, through its IAT
 // slot (civ3::imports::<name>).
-inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uint32_t> args = {},
-                            uint32_t ret = rc::return_to_host) {
-	return call_indirect(c, rc::rd32(c.mem, slot), args, ret);
+inline uint32_t call_import(rc::Cpu& c, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
+	return call_indirect(c, rc::rd32(c.mem, slot), args);
 }
 
 // The same from `depth` bytes below the entry esp (civ3::call_at): the
 // thiscall method `fn` of `self`, the method at byte offset `slot` of the
 // vtable of `self`, and an import through its IAT slot.
 inline uint32_t method_at(rc::Cpu& c, uint32_t depth, rc::HostFn fn, uint32_t self,
-                          std::initializer_list<uint32_t> args = {}, uint32_t ret = rc::return_to_host) {
+                          std::initializer_list<uint32_t> args = {}) {
 	c.ecx = self;
-	return call_at(c, depth, fn, args, ret);
+	return call_at(c, depth, fn, args);
 }
 inline uint32_t virtual_at(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t slot,
-                           std::initializer_list<uint32_t> args = {}, uint32_t ret = rc::return_to_host) {
+                           std::initializer_list<uint32_t> args = {}) {
 	c.ecx = self;
-	return call_indirect_at(c, depth, rc::rd32(c.mem, rc::rd32(c.mem, self) + slot), args, ret);
+	return call_indirect_at(c, depth, rc::rd32(c.mem, rc::rd32(c.mem, self) + slot), args);
 }
-inline uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args = {},
-                          uint32_t ret = rc::return_to_host) {
-	return call_indirect_at(c, depth, rc::rd32(c.mem, slot), args, ret);
+inline uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initializer_list<uint32_t> args = {}) {
+	return call_indirect_at(c, depth, rc::rd32(c.mem, slot), args);
 }
 
 } // namespace civ3

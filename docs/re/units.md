@@ -283,10 +283,9 @@ checks.
 The base's constructor, the unit's and the record's size, write and read
 are `readable` (`civ3/game/unit.cpp`): later code reads nothing of their
 frames or of the ecx and edx they leave (`tools/recomp/data/kept.json`), so
-they keep only the base constructor's exception registration (linked into
-fs:[0] while it runs, with the original's states) and the allocator's byte,
-which they read where the original does, and they call at the originals'
-depths with the registers the originals hold. The escorters' reset and
+they keep none, but read the allocator's byte where the original does, and
+call `add_escorter` at the original's depth, as the save class's reads find
+its frame there. The escorters' reset and
 records, the animation's constructor, `set_escortee` and `add_escorter`
 stay recompiled: they are other objects' code (the vector's insert, the
 animation's, the map's distances), which the views of those objects will

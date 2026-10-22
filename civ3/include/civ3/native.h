@@ -15,18 +15,17 @@
 //
 //   CIV3_ADAPTER(map_tile, civ3::map::tile);
 //
-// and hand-written callers call it with civ3::direct, which leaves on the
-// stack what the original's call leaves there:
+// and hand-written callers call it with civ3::direct, which pushes its stack
+// arguments and a return address as a call through the adapter does:
 //
-//   const Tile t = civ3::direct_at<civ3::map::tile>(c, depth, map, index);
+//   const Tile t = civ3::direct<civ3::map::tile>(c, map, index);
 //
-// The function runs with c.esp at the original's return address, through its
-// adapter and civ3::direct alike, so what it keeps below the stack
-// (civ3::leave) is where the original leaves it, and it returns with c.esp
-// where it found it. A direct call leaves the result in eax (or edx:eax) as
-// the adapter does, so that it changes no register a call through the
-// adapter would leave otherwise; in the tester it goes through the adapter,
-// for which a stub or a planted bug can take the place.
+// The function runs with c.esp at that return address, through its adapter
+// and civ3::direct alike, and returns with c.esp where it found it. A direct
+// call leaves the result in eax (or edx:eax) as the adapter does, so that it
+// changes no register a call through the adapter would leave otherwise; in
+// the tester it goes through the adapter, for which a stub or a planted bug
+// can take the place.
 #pragma once
 
 #include "civ3/override.h"
@@ -133,14 +132,14 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 		c.esp += 4 + pops;
 	}
 
-	// civ3::direct: c.esp lowered to the callee's entry, as the original's
-	// call from `depth` bytes below it, with the stack arguments and the
-	// return address written where that call pushes them.
-	static R direct(rc::Cpu& c, uint32_t depth, uint32_t ret, P... args) {
+	// civ3::direct: c.esp lowered to the callee's entry, as a call from
+	// `depth` bytes below it, with the stack arguments and a return address
+	// written where that call pushes them.
+	static R direct(rc::Cpu& c, uint32_t depth, P... args) {
 		const uint32_t esp = c.esp;
 		const uint32_t guest[] = {to_guest(args)..., 0};
 		c.esp -= depth + 4 * stack_args + 4;
-		rc::wr32(c.mem, c.esp, ret);
+		rc::wr32(c.mem, c.esp, rc::return_to_host);
 		for (uint32_t i = 0; i < stack_args; ++i) rc::wr32(c.mem, c.esp + 4 + 4 * i, guest[i + (this_in_ecx ? 1 : 0)]);
 		if (this_in_ecx) c.ecx = guest[0];
 #ifdef CIV3_TESTER
@@ -179,28 +178,17 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 
 } // namespace detail
 
-// Where the original makes a call: `depth` bytes below c.esp (a readable
-// caller's entry esp, as for civ3::call_at), and the return address `ret` it
-// pushes, the original's (civ3::entries::<function> plus the offset after
-// the call) where a byte that later code reads holds it.
-struct At {
-	uint32_t depth = 0;
-	uint32_t ret = rc::return_to_host;
-
-	At(uint32_t d, uint32_t r = rc::return_to_host) : depth(d), ret(r) {}
-};
-
-// Calls the native function Fn from hand-written code as the original's call
-// at `at`: its stack arguments and return address are written where that
-// call pushes them and `this` is in ecx, as civ3::call_at and
-// civ3::method_at leave them, so that what later code reads of them is
-// there, and Fn sees c.esp at the return address, as through its adapter.
-// The result is in eax (edx:eax) too, as the adapter leaves it.
-template <auto Fn, class... Args> decltype(auto) direct_at(rc::Cpu& c, At at, Args&&... args) {
-	return detail::Native<Fn>::direct(c, at.depth, at.ret, std::forward<Args>(args)...);
-}
+// Calls the native function Fn from hand-written code: its stack arguments
+// and a return address are written where a call pushes them and `this` is in
+// ecx, as civ3::call and civ3::call_method leave them, and Fn sees c.esp at
+// the return address, as through its adapter. The result is in eax
+// (edx:eax) too, as the adapter leaves it.
 template <auto Fn, class... Args> decltype(auto) direct(rc::Cpu& c, Args&&... args) {
-	return detail::Native<Fn>::direct(c, 0, rc::return_to_host, std::forward<Args>(args)...);
+	return detail::Native<Fn>::direct(c, 0, std::forward<Args>(args)...);
+}
+// The same from `depth` bytes below c.esp, as civ3::call_at.
+template <auto Fn, class... Args> decltype(auto) direct_at(rc::Cpu& c, uint32_t depth, Args&&... args) {
+	return detail::Native<Fn>::direct(c, depth, std::forward<Args>(args)...);
 }
 
 } // namespace civ3

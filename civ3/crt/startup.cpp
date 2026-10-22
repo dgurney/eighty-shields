@@ -71,7 +71,6 @@ uint32_t ioinfo(const rc::Cpu& c, uint32_t fh) {
 CIV3_CDECL(_cinit) {
 	if (const uint32_t fpinit = rc::rd32(c.mem, civ3::globals::_FPinit)) civ3::call_indirect(c, fpinit);
 	civ3::call(c, civ3__initterm, {civ3::globals::__xi_a, civ3::globals::__xi_z});
-	// The first call's arguments are still pushed.
 	return civ3::call(c, civ3__initterm, {civ3::globals::__xc_a, civ3::globals::__xc_z});
 }
 

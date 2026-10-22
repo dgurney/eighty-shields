@@ -257,13 +257,7 @@ the same four) and `_purecall` for the rest.
 
 `player_construct`, `player_base_construct`, `player_write`,
 `player_read` and `player_record_size`, at `readable`: they keep no frame
-(kept.json lists nothing of theirs) but call at the original's depths
-with the callee-saved registers the original holds at each call, which
-the callees save. Those differ between the releases in the read: Steam
-clears esi at the start and after each list it empties, GOG does neither;
-GOG's ring loop leaves the count in edi. Both load each array's pointer
-into esi (write) or edi (read) before testing it, so a null one leaves 0
-there.
+(kept.json lists nothing of theirs).
 
 The tester (`tools/recomp/tests/players.py`) gives them a player with
 lists, arrays and DataIOs whose vtables are callbacks returning their size
@@ -309,10 +303,10 @@ true, of the loop's counter with false.
 
 The two releases differ only in the registers their variables are in
 (Steam keeps the player in edi, x in ebp and half of x in bx, GOG in ebx,
-edi and bp; y in esi), which the hand-written function keeps where the
-original does, as its callees save them. Later code reads three bytes of
-its frame (`kept.json`): the return address of a landmass call where it is
-the last call, in Steam, and its saved edi in GOG.
+edi and bp; y in esi). The hand-written function keeps none of its frame
+(`kept.json`) but the neighbour's offsets, whose addresses it passes to
+`neighbor_offset`, and calls the occupier queries at the original's depth,
+as the save class's reads find their frames there.
 
 The tester runs it over a world (`tools/recomp/tests/world.py`): a small
 map whose tiles hold copies of the game's methods it calls, a player, the

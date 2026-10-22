@@ -325,7 +325,7 @@ CIV3_THISCALL(flc_open, 4) {
 	if (!flc.data()) return fail(Flc::not_loaded);
 	const FlcHeader header = *flc.header();
 	if (const uint32_t r = call_method(c, civ3_flc_index, flc.addr,
-	                                 {header.directions(), header.frames_per_direction()}))
+	                                   {header.directions(), header.frames_per_direction()}))
 		return fail(r);
 	call_method(c, civ3_flc_player_attach, flc.addr, {flc.addr, flags & Flc::cache});
 	return Flc::ok;
