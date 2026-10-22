@@ -9,11 +9,14 @@
 #               order, and register arguments as "<register>=<kind>", the x87
 #               stack's top as "st0=double" and the control word's rounding
 #               control as "cw=rounding"
-#   returns     "eax" (the default), "edx:eax" or "st0" (the x87 stack's
-#               top, which the tester compares where the code uses the x87);
-#               the tester compares these, esp and the callee-saved
-#               registers, but not ecx, edx (unless `frame`) and the flags
-#               otherwise
+#   returns     "eax" (the default), "al" (a bool, where the original
+#               leaves the rest of eax as it finds it on some paths),
+#               "none", "edx:eax" or "st0" (the x87 stack's top, which the
+#               tester compares where the code uses the x87); the tester
+#               compares these, esp and the callee-saved registers, but not
+#               ecx, edx (unless `frame`) and the flags otherwise. The
+#               recompiler refuses "al" and "none" for a function whose
+#               callers read more of eax (overrides.check_returns)
 #   precision   the x87 precision controls the tester's states start with,
 #               of 24, 53 (the default, Windows') and 64 bits, a test each
 #   globals     the named globals the tester sets in its states, as
@@ -1503,7 +1506,9 @@ level = "native"
 
 # The map's coordinate and tile helpers (docs/re/map.md). The map kind is a
 # map's fields up to the wrap flags, with its tiles, and the coordinates are
-# around its width, height and tile count.
+# around its width, height and tile count. city_at's map is a world's, whose
+# tiles' get_city is the game's, and its city list's slots and last are
+# set as the units' are for unit_read.
 [map_tile]
 steam = 0x005e0900
 gog = 0x005d16a0
@@ -1537,6 +1542,38 @@ steam = 0x00428310
 gog = 0x00426bd0
 args = ["ecx=map", "map-x", "map-y"]
 keeps.registers = ["ecx[16:31]"]
+level = "native"
+
+[neighbor_offset]
+steam = 0x005f66a0
+gog = 0x005e6e50
+args = ["neighbor-index", "pointer:4", "pointer:4"]
+returns = "none"
+level = "native"
+
+[map_distance_x]
+steam = 0x00443cc0
+gog = 0x00441ed0
+args = ["ecx=map", "map-x", "map-x"]
+level = "native"
+
+[map_distance_y]
+steam = 0x00439520
+gog = 0x00437970
+args = ["ecx=map", "map-y", "map-y"]
+level = "native"
+
+[map_distance]
+steam = 0x00439480
+gog = 0x004378d0
+args = ["ecx=map", "map-x", "map-y", "map-x", "map-y"]
+level = "native"
+
+[city_at]
+steam = 0x00579c40
+gog = 0x0056d2c0
+args = ["map-x", "map-y"]
+globals = { map = "map-world", "city_list+4" = "pointer-or-null:0x80", "city_list+0x10" = "one-of:0xffffffff,0,7,15" }
 level = "native"
 
 # The tiles (civ3/game/tile.cpp, docs/re/map.md, "Tiles"), the same code in
@@ -1624,11 +1661,6 @@ args = ["ecx=world-player", "map-x", "map-y", "bool", "bool", "bool", "bool", "b
 globals = { map = "map-world", "game+0x64" = "one-of:0,0xffffffff,5,0xa" }
 level = "readable"
 
-[neighbor_offset]
-steam = 0x005f66a0
-gog = 0x005e6e50
-recompiled = true
-
 [city_owner_at]
 steam = 0x0057a150
 gog = 0x0056d770
@@ -1658,6 +1690,11 @@ recompiled = true
 [tile_get_landmass]
 steam = 0x005fa330
 gog = 0x005eaaf0
+recompiled = true
+
+[tile_get_city]
+steam = 0x005fa320
+gog = 0x005eaae0
 recompiled = true
 
 [tile_has_camp]
@@ -1897,6 +1934,39 @@ recompiled = true
 steam = 0x004c8090
 gog = 0x004c0ac0
 recompiled = true
+
+# The lookups of the game's lists by id (civ3/game/id_list.cpp, unit.cpp,
+# docs/re/cities.md, "The city list"), the same code in both releases: an
+# object by id, and a unit on a tile and the next one's slot in the tile
+# units' list.
+[id_list_object]
+steam = 0x0047d8f0
+gog = 0x00437870
+args = ["ecx=id-list", "list-id"]
+level = "native"
+
+[tile_units_get]
+steam = 0x004283c0
+gog = 0x00426c80
+args = ["ecx=id-list", "list-id", "pointer-or-null:4"]
+level = "native"
+
+# The trade network's test of two cities' connection
+# (civ3/game/trade_net.cpp) and the city that has a wonder
+# (civ3/game/game.cpp), the same code in both releases.
+[trade_net_connected]
+steam = 0x0058bdb0
+gog = 0x0057f0a0
+args = ["ecx=trade-net", "trade-city", "trade-city", "one-of:0xffffffff,0,1,7,31,32,0x80000000"]
+returns = "al"
+level = "native"
+
+[game_wonder_city]
+steam = 0x00543650
+gog = 0x00539030
+args = ["ecx=game", "list-id"]
+keeps.gog.registers = ["edx[16:31]"]
+level = "native"
 
 [id_list_reset]
 steam = 0x004d0e40

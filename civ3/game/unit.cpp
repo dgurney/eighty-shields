@@ -213,3 +213,21 @@ CIV3_THISCALL(unit_read, 1) {
 	civ3::method_at(c, depth, civ3_unit_add_escorter, u.addr, {static_cast<uint32_t>(u.old_escorter().get())});
 	return n;
 }
+
+namespace civ3::tile_units {
+
+// The walks of a tile's units call it for the tile's `unit` and go on
+// through `next` with copies of it inlined, until a unit of -1: no_unit's.
+int32_t get(rc::Cpu& c, TileUnits list, int32_t slot, gaddr<int32_t> next) {
+	if (list.slots().get() && slot >= 0 && slot <= list.last()) {
+		const TileUnitSlot s = list.slots()[static_cast<uint32_t>(slot)];
+		if (next.addr) rc::wr32(c.mem, next.addr, static_cast<uint32_t>(s.next().get()));
+		return s.unit();
+	}
+	if (next.addr) rc::wr32(c.mem, next.addr, 0xFFFFFFFFu);
+	return list.no_unit();
+}
+
+} // namespace civ3::tile_units
+
+CIV3_ADAPTER(tile_units_get, civ3::tile_units::get);

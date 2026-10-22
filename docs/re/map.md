@@ -298,3 +298,76 @@ above 15 reaches the index, so for the index the shift could be either;
 the 16 bits of x and of the index matter. The wraps add or subtract the size
 once, so a coordinate twice the size or more, or below minus the size, stays
 off the map.
+
+## Distances, neighbours and lookups
+
+The leaves under the game's queries on tiles, units, players and cities
+(#108). All are the same instructions in both releases but for addresses
+and GOG's `add r, r` for Steam's `shl r, 1` (and one redundant `cmp` less
+in GOG's distance). They are hand-written at `native`: the map's in
+`civ3/game/map.cpp`, the lookups in `civ3/game/id_list.cpp` and
+`civ3/game/unit.cpp`, the trade network's test in
+`civ3/game/trade_net.cpp` and the wonder's city in `civ3/game/game.cpp`.
+
+| Function | Steam | GOG | Convention |
+|---|---|---|---|
+| `neighbor_offset(n, int* dx, int* dy)`: the offset of the n-th tile around a tile (below) | 0x005f66a0 | 0x005e6e50 | cdecl |
+| `map_distance_x(x1, x2)`: `\|x1 - x2\|`, or with bit 0 of the wrap flags and more than `width / 2` of it, `width` less it | 0x00443cc0 | 0x00441ed0 | thiscall, `ret 8` |
+| `map_distance_y(y1, y2)`: the same with bit 1 and `height` | 0x00439520 | 0x00437970 | thiscall, `ret 8` |
+| `map_distance(x1, y1, x2, y2)`: the moves between two places (below) | 0x00439480 | 0x004378d0 | thiscall, `ret 0x10` |
+| `city_at(x, y)`: the city at (x, y), or 0 | 0x00579c40 | 0x0056d2c0 | cdecl |
+| `id_list_object(id)`: `IdList::object` (`docs/re/cities.md`, "The city list") | 0x0047d8f0 | 0x00437870 | thiscall, `ret 4` |
+| `tile_units_get(slot, int* next)`: a unit on a tile, and the next one's slot (below) | 0x004283c0 | 0x00426c80 | thiscall, `ret 8` |
+| `trade_net_connected(City* a, City* b, player)`: whether two cities are connected, in al (below) | 0x0058bdb0 | 0x0057f0a0 | thiscall, `ret 0xc` |
+| `game_wonder_city(building)`: `per_building_1[building]` of the game, the id of the city that has the wonder | 0x00543650 | 0x00539030 | thiscall, `ret 4` |
+
+Callers pass the map (0x009e9b6c / 0x009c736c) to the distances, the
+tile units' list (0x00a755d0 / 0x00a52dd4) to `tile_units_get` and the game
+(0x00a74e50 / 0x00a52658) to `game_wonder_city`, whose callers look the
+result up in the city list. The differences are taken with wrapping
+arithmetic, made positive by `cdq; xor; sub` (so INT32_MIN stays itself),
+and halved by `cdq; sub; sar`, towards zero; nothing checks an index.
+What they leave in ecx and edx no run reads (`tools/recomp/data/kept.json`),
+but for the upper half of edx after GOG's `game_wonder_city`, which never
+writes edx: its callers' value passes through it, and the hand-written one
+leaves it too. `neighbor_offset`'s callers read nothing of eax
+(`returns = "none"`).
+
+**The tiles around a tile.** `neighbor_offset` numbers the tiles around
+one in rings: ring r, from n = (2r - 1)^2 to (2r + 1)^2 - 1, is the 8r tiles
+r moves away, a diamond with its corners at (0, -2r), (2r, 0), (0, 2r) and
+(-2r, 0). With p = n - (2r - 1)^2 + 1, from 1 to 8r, the first ring (n 1 to
+8) goes round clockwise from (1, -1), through the corners, and ends at the
+north one, (0, -2); the others go round their four sides clockwise from the
+tile after the north corner, (1, 1 - 2r), and then the corners, north,
+east, south and west, which are p = 8r - 3 to 8r. n = 0 gives (0, 0), a
+negative n (n, n). The ring is found by counting r up until (2r + 1)^2 is
+above n, a square that overflows past 46339^2 - 1, above which the loop
+never ends. The enemy scan (`docs/re/players.md`) asks for n from 1 up to
+its count of neighbours.
+
+**The distance** is, with dx and dy the two coordinates' distances (as
+`map_distance_x` and `map_distance_y`, made positive again after the wrap),
+`max(dx, dy) - ((dx + dy) / 2 - min(dx, dy) + 1) / 2`: one tile along a
+diagonal is 1 along both coordinates, one along an axis 2 along one of
+them, as the diamond map's tiles are.
+
+**The tile units.** A tile's `unit` is a slot of the tile units' list,
+which is laid out as an id list but whose slots hold `{next, unit}`, with
+`no_unit` (-1) after the list's fields (`civ3/include/civ3/game/unit.h`).
+`tile_units_get` returns the slot's unit and writes its `next` through the
+pointer, if any; for a slot outside the slots (none, below 0 or above
+`last`) it writes -1 and returns `no_unit`. A slot within them is taken as
+it is, free or not. The walks of a tile's units call it for the tile's
+`unit` and go on through `next` with copies of it inlined, until a unit of
+-1 (55 million calls over the golden master's sessions).
+
+**The trade network's test** reads `connections[a.id][b.id]`
+(`civ3/include/civ3/game/trade_net.h`), a bit per player, without checking
+the ids: for a player of -1 the bit of either city's owner, otherwise the
+player's, both shifted modulo 32 as `shl` does. No city (either null) is
+connected to none, and a city to itself. The result is a bool in al: where
+a city is null or the two are the same the original sets only al, and
+leaves the rest of eax as it finds it, but its callers read only al
+(`overrides.toml`'s `returns = "al"`, which the recompiler checks against
+`registers.py`'s reads).

@@ -279,7 +279,7 @@ turn loop in `saves/idle_workers_gog.SAV`.
 
 It looks at the neighbours 1 to `neighbours - 1` of (x, y), in the order of
 `neighbor_offset` (0x005f66a0 / 0x005e6e50: rings around the tile, (x, y)
-itself being 0), wrapped as the map wraps, and skips those off the map or on
+itself being 0; `docs/re/map.md`, "Distances, neighbours and lookups"), wrapped as the map wraps, and skips those off the map or on
 another landmass than (x, y) (`Tile::get_landmass`, slot 0xb8). Then:
 
 - for a player whose bit `Game::human_players` has, a tile it has not
@@ -305,7 +305,7 @@ The two releases differ only in the registers their variables are in
 (Steam keeps the player in edi, x in ebp and half of x in bx, GOG in ebx,
 edi and bp; y in esi). The hand-written function keeps none of its frame
 (`kept.json`) but the neighbour's offsets, whose addresses it passes to
-`neighbor_offset`, and calls the occupier queries at the original's depth,
+`neighbor_offset` (hand-written too, called directly), and calls the occupier queries at the original's depth,
 as the save class's reads find their frames there.
 
 The tester runs it over a world (`tools/recomp/tests/world.py`): a small

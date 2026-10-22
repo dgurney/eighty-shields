@@ -14,7 +14,8 @@ import unittest
 
 from ..cfg import Program, RecompileError
 from ..emit import emit_module
-from ..overrides import Names, Override, header as names_header, load as load_overrides, names as load_names
+from ..overrides import Names, Override, check_returns, header as names_header, load as load_overrides, \
+    names as load_names
 from ..pe import Image, Import, Section
 from .. import registers
 from ..libraries import Dropped, dominators, dropped, libraries, subsystems, unhashed
@@ -502,6 +503,21 @@ class Overrides(unittest.TestCase):
     def refused(self, prog: Program, va: int, why: str):
         with self.assertRaisesRegex(RecompileError, f"override helper: {va:08x} {why}, which a hand-written"):
             emitted(prog, override(va))
+
+    def test_returns_checked(self):
+        # call HELPER; test al, al; ret, or with mov ecx, eax for the test,
+        # and HELPER: mov al, 1; ret.
+        def check(after: bytes, returns: str):
+            prog = Program(image({TEXT: call(TEXT, HELPER) + after + b"\xc3", HELPER: b"\xb0\x01\xc3"}), metadata())
+            prog.discover()
+            check_returns(prog, {HELPER: Override("helper", HELPER, (), returns)}, registers.analyze(prog))
+
+        check(b"\x84\xc0", "al")
+        with self.assertRaisesRegex(RecompileError, f"override helper: {HELPER:08x} returns none, but its callers "
+                                                    "read al after it"):
+            check(b"\x84\xc0", "none")
+        with self.assertRaisesRegex(RecompileError, "returns al, but its callers read ah, eax\\[16:31\\] after it"):
+            check(b"\x8b\xc8", "al")
 
     def test_flags_on_entry(self):
         # cmp eax, ebx; call READER; ret

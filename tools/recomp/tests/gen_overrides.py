@@ -111,6 +111,26 @@ order and register arguments as "<register>=<kind>":
   one; in some random states it overlaps the block, either way. It needs one
   dataio, whose edge cases it combines with;
 - index: a small index, from 0 to 0x7FF;
+- neighbor-index: neighbor_offset's index of a tile around another: mostly
+  from 0 to 0x7FF, now and then negative, and among the edge cases the
+  first and last of the first rings (whose sizes, 8r, change at the odd
+  squares), INT32_MIN, -1 and the largest whose ring's square does not
+  overflow (above it the original never returns);
+- id-list: the address of one of the game's lists by id (id_list.h), with
+  the tile units' no_unit after it (unit.h): its slots 16 pairs of random
+  words (an object's address, 0 now and then) or none, and its last slot,
+  -1, 0, 7 or 15 among the edge cases; list-id: an id or a slot to look up
+  in one, mostly around its 16 slots, and among the edge cases around its
+  lasts and the 32-bit limits;
+- game: the address of a game object (game.h) of random bytes, whose arrays
+  by continent, tech, building and unit type point to 16 random dwords each
+  (indexed by list-id);
+- trade-net, trade-city: the trade network (trade_net.h), of random bytes
+  and its connections between the first four cities' ids, few of them set,
+  and the address of a city (city.h) of random bytes but its id (one of
+  those four) and owner (mostly a player's index); trade-city is null now
+  and then, and a second one is now and then the first, among the edge
+  cases too;
 - bool: a byte's flag, 0 or 1, now and then with random high bytes;
 - one-of:<value>,...: one of the values (mostly, in random states); the
   edge states take bools' and one-of's edge cases from a hash of their
@@ -410,6 +430,16 @@ IAT_PLACE, OWN_PLACE = ABS + 0x10000, ABS + 0x11000
 
 INT32_EDGES = [0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF]
 INDEX_EDGES = [0, 1, 31, 32, 0x7FF]
+# neighbor_offset's: around the start of the first rings, (2r - 1)^2, and the
+# largest whose ring the original finds, 46339^2 - 1: at 46341 its square
+# overflows, and it never finds one above n.
+NEIGHBOR_INDEX_EDGES = [0x80000000, M32, 0, 1, 2, 7, 8, 9, 10, 23, 24, 25, 26, 48, 49, 50, 0x7FF, 46339 ** 2 - 1]
+# The game's lists by id (id-list, id_list.h): its last slots among the edge
+# cases, of its ID_LIST_SLOTS slots, and the ids and slots looked up in one
+# (list-id), around them.
+ID_LIST_SLOTS = 16
+ID_LIST_LASTS = [M32, 0, 7, 15]
+LIST_ID_EDGES = [0x80000000, M32, 0, 1, 7, 8, 15, 16, 0x7FFFFFFF]
 INT64_EDGES = [0, 1, M64, 1 << 63, (1 << 63) - 1, 0xFFFFFFFF, 1 << 32, -(1 << 32) & M64]
 DIVISOR64_EDGES = [0, 1, M64, 1 << 63, 2, -2 & M64, 0xFFFFFFFF, 1 << 32]
 # Arrays (qsort's): none, one element, around qsort's cutoff of 8 below
@@ -461,7 +491,7 @@ NUMERIC = {"int32": INT32_EDGES, "index": INDEX_EDGES, "int64": INT64_EDGES, "di
            "elements": ELEMENTS_EDGES, "last-element": ELEMENTS_EDGES, "element-size": ELEMENT_SIZE_EDGES,
            "stack-size": STACK_SIZE_EDGES, "radix": RADIX_EDGES, "char": CHAR_EDGES,
            "random-state": RANDOM_STATE_EDGES, "limit": LIMIT_EDGES, "double": DOUBLE_EDGES,
-           "rounding": ROUNDING_EDGES}
+           "rounding": ROUNDING_EDGES, "neighbor-index": NEIGHBOR_INDEX_EDGES, "list-id": LIST_ID_EDGES}
 # Where the x87 kinds go: the stack's top, and the control word's rounding
 # control.
 X87_ARGS = {"st0": ("double",), "cw": ("rounding",)}
@@ -532,7 +562,8 @@ WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "str
 EDGES = {"string": 32, "similar-string": 16, "substring": 32, "number": len(NUMBER_EDGES), "byte": 4, "count": 8,
          "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2, "callback": 1,
          "callback-or-null": 1, "object": 1, "command-line": 1, "environment": 1, "io-buffer": 4,
-         "function-table-end": 4, "cch": 9, "world-player": 3, "bool": 2} | WORLD_KINDS
+         "function-table-end": 4, "cch": 9, "world-player": 3, "bool": 2, "game": 1, "trade-net": 1,
+         "trade-city": 3} | WORLD_KINDS
 # Function tables: their numbers of entries among the edge cases (_initterm's
 # tables, of none to more than a few), and the atexit table's (which _onexit
 # grows past 32) with one with no table after them; the callbacks they hold,
@@ -541,10 +572,20 @@ EDGES = {"string": 32, "similar-string": 16, "substring": 32, "number": len(NUMB
 FUNCTION_TABLE_EDGES = [0, 1, 2, 3, 8, 33]
 ONEXIT_EDGES = [0, 1, 2, 31, 32, 33, 40]
 FUNCTIONS = (("cdecl0", None), ("stdcall0", None))
-EDGES |= {"function-table": len(FUNCTION_TABLE_EDGES), "onexit": len(ONEXIT_EDGES) + 1} | formats.KINDS
+EDGES |= {"function-table": len(FUNCTION_TABLE_EDGES), "onexit": len(ONEXIT_EDGES) + 1,
+          "id-list": 2 * len(ID_LIST_LASTS)} | formats.KINDS
 # The functions that _cfltcvt_init puts in printf's and scanf's table of
 # conversions (_cfltcvt_tab), whose copies the cfltcvt-table kind gives it.
 CFLTCVT_TABLE = ("_cfltcvt", "_cropzeros", "_fassign", "_forcdecpt", "_positive", "_cfltcvt")
+# The game object (game.h): its size, and its arrays by continent, tech,
+# building and unit type, which point to GAME_ARRAY dwords each.
+GAME_SIZE, GAME_ARRAYS, GAME_ARRAY = 0x518, range(0x4F0, 0x514, 4), 16
+# The trade network (trade_net.h): its connections, for the first
+# TRADE_CITIES cities' ids, by two of them; a city, as far as its id and
+# owner.
+TRADE_CONNECTIONS, TRADE_CITIES = 0x38, 4
+TRADE_NET_SIZE = TRADE_CONNECTIONS + 4 * (512 * (TRADE_CITIES - 1) + TRADE_CITIES)
+TRADE_CITY_SIZE, TRADE_CITY_ID, TRADE_CITY_OWNER = 0x2C, 0x20, 0x28
 # The map (civ3/include/civ3/game/map.h) as its coordinate helpers read it:
 # its fields up to the wrap flags, and random bytes between them.
 MAP_SIZE = 0x1F4
@@ -1606,6 +1647,10 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return rng.getrandbits(32)
     if k.base == "index":
         return rng.randrange(0x800)
+    if k.base == "neighbor-index":
+        return rng.randrange(0x800) if rng.random() < 0.9 else rng.getrandbits(31) | 0x80000000
+    if k.base == "list-id":
+        return rng.randrange(-2, ID_LIST_SLOTS + 2) & M32 if rng.random() < 0.9 else rng.getrandbits(32)
     if k.base == "enum":
         r = rng.random()
         if r < 0.75:
@@ -2031,6 +2076,19 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 apart //= EDGES[k.base]
             elif k.base in WORLD_KINDS:
                 vals[j] = world_value(rng, lay, st, world, k.base, index % WORLD_KINDS[k.base] if edge else None)
+            elif k.base == "id-list":
+                vals[j] = id_list_object(rng, lay, st, apart % EDGES[k.base] if edge else None)
+                apart //= EDGES[k.base]
+            elif k.base == "game":
+                vals[j] = game_object(rng, lay, st)
+            elif k.base == "trade-net":
+                vals[j] = trade_net_object(rng, lay, st)
+            elif k.base == "trade-city":
+                e = apart % EDGES[k.base] if edge else rng.choices(range(EDGES[k.base]), (6, 1, 1))[0]
+                apart //= EDGES[k.base]
+                cities_ = ctx.setdefault("trade-city", [])
+                vals[j] = 0 if e == 1 else cities_[0] if e == 2 and cities_ else trade_city_object(rng, lay, st)
+                cities_.append(vals[j])
             elif k.base in ("count", "cch"):
                 # A cch is -1 too, for a string with its terminator.
                 e = index % EDGES[k.base] if edge else rng.randrange(EDGES[k.base])
@@ -2547,6 +2605,70 @@ def map_object(rng: random.Random, lay: Layout, st, edge: int | None) -> tuple[b
                          (MAP_WIDTH, width & M32, 4), (MAP_WRAP, flags, 4)):
         data[off:off + size] = v.to_bytes(size, "little")
     return bytes(data), width, height, count
+
+
+def id_list_object(rng: random.Random, lay: Layout, st, edge: int | None) -> int:
+    """A list by id (id-list), with the tile units' no_unit after it: with
+    ID_LIST_SLOTS slots of random words, 0 now and then, or none, and its
+    last slot ID_LIST_LASTS[edge // 2], with slots for an even edge; random
+    ones mostly have slots, and a last from -1 to the end of them."""
+    if edge is not None:
+        has_slots, last = edge % 2 == 0, ID_LIST_LASTS[edge // 2]
+    else:
+        has_slots, last = rng.random() < 0.9, rng.randrange(-1, ID_LIST_SLOTS) & M32
+    slots = 0
+    if has_slots:
+        words = [0 if rng.random() < 0.2 else rng.getrandbits(32) for _ in range(2 * ID_LIST_SLOTS)]
+        slots = lay.place(4 * len(words), 0)
+        st.write(slots, b"".join(w.to_bytes(4, "little") for w in words))
+    data = bytearray(rng.randbytes(0x1C))
+    data[0x04:0x08] = slots.to_bytes(4, "little")
+    data[0x10:0x14] = last.to_bytes(4, "little")
+    data[0x18:0x1C] = (M32 if rng.random() < 0.9 else rng.getrandbits(32)).to_bytes(4, "little")
+    a = lay.place(len(data), 0)
+    st.write(a, bytes(data))
+    return a
+
+
+def game_object(rng: random.Random, lay: Layout, st) -> int:
+    """A game object (game): random bytes, but for its arrays of GAME_ARRAY
+    random dwords each."""
+    data = bytearray(rng.randbytes(GAME_SIZE))
+    for off in GAME_ARRAYS:
+        array = lay.place(4 * GAME_ARRAY, 0)
+        st.write(array, rng.randbytes(4 * GAME_ARRAY))
+        data[off:off + 4] = array.to_bytes(4, "little")
+    a = lay.place(GAME_SIZE, 0)
+    st.write(a, bytes(data))
+    return a
+
+
+def trade_net_object(rng: random.Random, lay: Layout, st) -> int:
+    """The trade network (trade-net): random bytes, and as its connections
+    of the first TRADE_CITIES cities, mostly none, a player's bit or two, or
+    random bits."""
+    data = bytearray(rng.randbytes(TRADE_NET_SIZE))
+    for row in range(TRADE_CITIES):
+        for column in range(TRADE_CITIES):
+            r = rng.random()
+            v = 0 if r < 0.4 else 1 << rng.randrange(32) | 1 << rng.randrange(32) if r < 0.9 else \
+                rng.getrandbits(32)
+            off = TRADE_CONNECTIONS + 4 * (512 * row + column)
+            data[off:off + 4] = v.to_bytes(4, "little")
+    a = lay.place(TRADE_NET_SIZE, 0)
+    st.write(a, bytes(data))
+    return a
+
+
+def trade_city_object(rng: random.Random, lay: Layout, st) -> int:
+    """A city (trade-city): random bytes, but its id, one of TRADE_CITIES,
+    and its owner, mostly a player's index."""
+    data = bytearray(rng.randbytes(TRADE_CITY_SIZE))
+    data[TRADE_CITY_ID:TRADE_CITY_ID + 4] = rng.randrange(TRADE_CITIES).to_bytes(4, "little")
+    data[TRADE_CITY_OWNER] = rng.randrange(32) if rng.random() < 0.9 else rng.randrange(256)
+    a = lay.place(TRADE_CITY_SIZE, 0)
+    st.write(a, bytes(data))
+    return a
 
 
 def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, guests: dict[str, Snippet],
@@ -3238,8 +3360,12 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             parts = registers.parse(ov.keeps_registers)
             parts = {ECX: parts >> 3 & 7, EDX: 7 if ov.returns == "edx:eax" else parts >> 6 & 7}
             gpr = {r: registers.part_bits(p) for r, p in parts.items() if p != 7}
-            if ov.returns == "st0":
+            # A result in ST(0), or none, leaves nothing in eax that callers
+            # read, and a bool in al the rest of it (overrides.toml).
+            if ov.returns in ("st0", "none"):
                 gpr[EAX] = 0
+            elif ov.returns == "al":
+                gpr[EAX] = 0xFF
         x87_args = any(where in X87_ARGS for where, _ in args_)
         if not has_x87 and (ov.returns == "st0" or ov.precision != (53,) or x87_args):
             raise ValueError(f"{path}: [{ov.name}] takes or returns its result or sets a precision or rounding "

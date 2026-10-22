@@ -9,6 +9,7 @@
 #include "civ3/engine/animation.h"
 #include "civ3/engine/dataio.h"
 #include "civ3/game/id_list.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -302,4 +303,15 @@ struct TileUnits : View<TileUnits, TileUnitsLayout> {
 	CIV3_FIELDS(vtable, slots, free_head, free_count, last, capacity, no_unit)
 };
 
+namespace tile_units {
+
+// The unit in a slot, and in `next` the slot of the tile's next unit, or -1
+// with no_unit for a slot outside the slots. A slot within them is taken as
+// it is, in use or not.
+int32_t get(rc::Cpu& c, TileUnits list, int32_t slot, gaddr<int32_t> next);
+
+} // namespace tile_units
+
 } // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::tile_units::get, tile_units_get);

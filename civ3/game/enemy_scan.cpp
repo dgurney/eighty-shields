@@ -8,7 +8,6 @@
 #include "civ3/game/player.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(neighbor_offset);
 CIV3_RECOMPILED(city_owner_at);
 CIV3_RECOMPILED(building_owner_at);
 CIV3_RECOMPILED(combat_occupier_at);
@@ -69,7 +68,7 @@ CIV3_THISCALL(player_find_enemy_near, 9) {
 	const int16_t home = landmass(c, tile(c, map, x, y));
 	int32_t i = 1;
 	for (; i < neighbours; ++i) {
-		civ3::call_at(c, depth, civ3_neighbor_offset, {static_cast<uint32_t>(i), dx, dy});
+		civ3::direct_at<civ3::map::neighbor_offset>(c, depth, i, civ3::gaddr<int32_t>(dx), civ3::gaddr<int32_t>(dy));
 		const auto nx = static_cast<uint32_t>(
 			civ3::direct_at<civ3::map::wrap_x>(c, depth, map, static_cast<int32_t>(x + rc::rd32(c.mem, dx))));
 		const auto ny = static_cast<uint32_t>(

@@ -108,6 +108,8 @@ without slots, below 0, above `last` or in an empty slot. The linker shares
 it between the city list (40 call sites), the unit list (26) and the
 citizens' lists, and the game inlines it at about 500 more. `city_at(x, y)`
 (0x00579c40 / 0x0056d2c0, cdecl) takes the id from the tile's `get_city`.
+Both are hand-written (`docs/re/map.md`, "Distances, neighbours and
+lookups").
 
 Putting an object at an id is inlined (`serialize_game_data`, create-city,
 the CITY read's citizens): without slots, `reset(100)` (0x004d0e40 /

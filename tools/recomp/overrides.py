@@ -39,8 +39,12 @@ from . import registers
 from .cfg import Program, RecompileError
 
 # Results visible to the caller besides esp and the callee-saved registers:
-# eax, edx:eax for 64-bit results, or the x87 stack's top.
-RETURNS = ("eax", "edx:eax", "st0")
+# eax, a bool in al, none, edx:eax for 64-bit results, or the x87 stack's
+# top. Callers may read no more of eax than al or none gives
+# (check_returns).
+RETURNS = ("eax", "al", "none", "edx:eax", "st0")
+# The parts of eax that callers may read of each kind of result.
+RETURNED_EAX = {"al": registers.parse(["al"]), "none": 0}
 # The x87 precision controls the tester's states can start with, in bits.
 PRECISIONS = (24, 53, 64)
 RELEASES = ("steam", "gog")
@@ -502,3 +506,19 @@ def check(prog: Program, overrides: dict[int, Override]):
                 why = f"shares code with {', '.join(f'{f:08x}' for f in shared[:4])}"
         if why:
             raise RecompileError(f"override {ov.name}: {va:08x} {why}, which a hand-written function cannot do")
+
+
+def check_returns(prog: Program, overrides: dict[int, Override], res: registers.Result):
+    """Refuses a hand-written function whose result is a bool in al or none
+    when its callers read more of eax as a value (registers.py's known
+    reads): what they read after an indirect call that might reach it is
+    any function's (maybe), and a push that only reserves a slot does not
+    read it."""
+    eax = registers.parse(["eax"])
+    for va, ov in sorted(overrides.items()):
+        if ov.recompiled or ov.returns not in RETURNED_EAX or va not in res.ret:
+            continue
+        read = res.ret[va] >> registers.VALUE_KNOWN & registers.ALL & eax & ~RETURNED_EAX[ov.returns]
+        if read:
+            raise RecompileError(f"override {ov.name}: {va:08x} returns {ov.returns}, but its callers read "
+                                 f"{', '.join(registers.names(read))} after it")

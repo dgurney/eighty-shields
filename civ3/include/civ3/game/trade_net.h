@@ -8,6 +8,8 @@
 // pair first.
 #pragma once
 
+#include "civ3/game/city.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -51,7 +53,7 @@ struct TradeNetLayout {
 	gaddr<PathStep> steps;             // 0x2c, one per tile: the other searches'
 	gaddr<PathStep> frontier;          // 0x30, one per tile
 	int32_t count;                     // 0x34, 0 until a search without flag 1 clears the pair
-	int32_t connections[512][512];     // 0x38, by two cities' ids
+	int32_t connections[512][512];     // 0x38, by two cities' ids: a bit per player they are connected for
 };
 static_assert(offsetof(TradeNetLayout, map_width) == 0x04);
 static_assert(offsetof(TradeNetLayout, key_x) == 0x08);
@@ -71,4 +73,14 @@ struct TradeNet : View<TradeNet, TradeNetLayout> {
 	            kept_frontier, kept_count, steps, frontier, count, connections)
 };
 
+namespace trade_net {
+
+// Whether two cities are connected for a player, or for -1 for either city's
+// owner. A city is connected to itself, and none to no city.
+bool connected(rc::Cpu& c, TradeNet net, City a, City b, int32_t player);
+
+} // namespace trade_net
+
 } // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::trade_net::connected, trade_net_connected);

@@ -1,8 +1,9 @@
 // The map's coordinate and tile helpers (docs/re/map.md, "The coordinate
 // helpers"), the game's most called functions: tile lookups, wrapping around
-// the map's edges and bounds checks. Coordinates are signed. They leave in
-// ecx and edx what their callers read of the original's
-// (tools/recomp/data/kept.json).
+// the map's edges, bounds checks, distances, the tiles around a tile and the
+// city on one. Coordinates are signed, and their arithmetic wraps, as the
+// original's does. They leave in ecx and edx what their callers read of the
+// original's (tools/recomp/data/kept.json).
 
 #include "civ3/game/map.h"
 #include "civ3/override.h"
@@ -17,6 +18,20 @@ int32_t wrap(bool wraps, int32_t size, int32_t v) {
 	// The original's arithmetic wraps.
 	if (v < 0) return static_cast<int32_t>(static_cast<uint32_t>(size) + static_cast<uint32_t>(v));
 	return v >= size ? v - size : v;
+}
+
+int32_t add(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) + static_cast<uint32_t>(b)); }
+int32_t sub(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) - static_cast<uint32_t>(b)); }
+int32_t mul(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) * static_cast<uint32_t>(b)); }
+// As the original's cdq, xor, sub: INT32_MIN stays itself.
+int32_t magnitude(int32_t v) { return v < 0 ? sub(0, v) : v; }
+
+// How far apart two coordinates are on a map `size` tiles across: the
+// difference, or where the map wraps and it is more than half the size
+// (halved towards zero), the size less it.
+int32_t span(bool wraps, int32_t size, int32_t a, int32_t b) {
+	const int32_t d = magnitude(sub(a, b));
+	return wraps && d > size / 2 ? sub(size, d) : d;
 }
 
 } // namespace
@@ -59,6 +74,85 @@ bool in_bounds(rc::Cpu&, Map map, int32_t x, int32_t y) {
 	return x >= 0 && x < map.width() && y >= 0 && y < map.height();
 }
 
+// Ring r is the 8r tiles r moves away, a diamond whose corners are 2r
+// north, east, south and west, (0, -2r), (2r, 0), (0, 2r) and (-2r, 0). Its
+// tiles go round it clockwise from the one after the north corner, p = 1:
+// in the first ring through the corners, the last of the eight being the
+// north one; in the others along the four sides only, and then the corners,
+// north, east, south and west. A negative n gives (n, n). The original has
+// paths that write nothing, for a p past 8r, which no n reaches.
+void neighbor_offset(rc::Cpu& c, int32_t n, gaddr<int32_t> dx, gaddr<int32_t> dy) {
+	const auto set = [&](int32_t x, int32_t y) {
+		rc::wr32(c.mem, dx.addr, static_cast<uint32_t>(x));
+		rc::wr32(c.mem, dy.addr, static_cast<uint32_t>(y));
+	};
+	// The smallest r with (2r + 1)^2 above n, 0 for an n below 1. The
+	// square wraps, so that above 46339^2 - 1 the original never finds one.
+	int32_t r = 0;
+	if (n >= 1) {
+		int32_t side = 1;
+		do {
+			side = add(side, 2);
+			r = add(r, 1);
+		} while (n >= mul(side, side));
+	}
+	const int32_t inner = add(mul(sub(r, 1), 2), 1);
+	const int32_t p = add(sub(n, mul(inner, inner)), 1);
+	if (n == 0) return set(0, 0);
+	const int32_t r2 = mul(r, 2), r4 = mul(r, 4), r6 = mul(r, 6), r8 = mul(r, 8);
+	if (n < 9) {
+		if (p <= r2) return set(p, sub(p, r2));
+		if (p <= r4) return set(sub(r4, p), sub(p, r2));
+		if (p <= r6) return set(sub(r4, p), sub(r6, p));
+		if (p <= r8) return set(sub(p, r8), sub(r6, p));
+		return;
+	}
+	if (p <= sub(r8, 4)) {
+		if (p < r2) return set(p, sub(p, r2));
+		if (p < sub(r4, 1)) return set(sub(r4, add(p, 1)), sub(add(p, 1), r2));
+		if (p < sub(r6, 2)) return set(sub(r4, add(p, 2)), sub(r6, add(p, 2)));
+		return set(sub(add(p, 3), r8), sub(r6, add(p, 3)));
+	}
+	if (p == sub(r8, 3)) return set(0, sub(0, r2));
+	if (p == sub(r8, 2)) return set(r2, 0);
+	if (p == sub(r8, 1)) return set(0, r2);
+	if (p == r8) return set(sub(0, r2), 0);
+}
+
+int32_t distance_x(rc::Cpu&, Map map, int32_t x1, int32_t x2) {
+	return span(map.wrap_flags() & Map::wraps_x, map.width(), x1, x2);
+}
+
+int32_t distance_y(rc::Cpu&, Map map, int32_t y1, int32_t y2) {
+	return span(map.wrap_flags() & Map::wraps_y, map.height(), y1, y2);
+}
+
+// A move goes one tile diagonally, which is 1 along both x and y, or 2 along
+// one of them, so the distance is the larger difference less what the
+// diagonal moves make up of the smaller: the larger, less half of the
+// smaller, give or take the rounding of the original's halvings (towards
+// zero). Each difference is made positive again after the wrap, which only
+// a negative size leaves negative.
+int32_t distance(rc::Cpu&, Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
+	const uint32_t wraps = map.wrap_flags();
+	const int32_t dx = magnitude(span(wraps & Map::wraps_x, map.width(), x1, x2));
+	const int32_t dy = magnitude(span(wraps & Map::wraps_y, map.height(), y1, y2));
+	const int32_t longer = dx > dy ? dx : dy, shorter = dx < dy ? dx : dy;
+	return sub(longer, add(sub(add(dx, dy) / 2, shorter), 1) / 2);
+}
+
+// The original inlines tile_at, after checking the bounds, and the city
+// list's lookup.
+City city_at(rc::Cpu& c, int32_t x, int32_t y) {
+	const Map map = the_map(c);
+	if (!in_bounds(c, map, x, y)) return {c, 0};
+	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
+	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
+	const Tile t = civ3::direct<tile>(c, map, static_cast<int32_t>(index));
+	const int16_t id = static_cast<int16_t>(t.call_virtual(c, Tile::get_city));
+	return find_city(the_city_list(c), id);
+}
+
 } // namespace civ3::map
 
 CIV3_ADAPTER(map_tile, civ3::map::tile);
@@ -66,3 +160,8 @@ CIV3_ADAPTER(tile_at, civ3::map::tile_at);
 CIV3_ADAPTER(map_wrap_x, civ3::map::wrap_x);
 CIV3_ADAPTER(map_wrap_y, civ3::map::wrap_y);
 CIV3_ADAPTER(map_in_bounds, civ3::map::in_bounds);
+CIV3_ADAPTER(neighbor_offset, civ3::map::neighbor_offset);
+CIV3_ADAPTER(map_distance_x, civ3::map::distance_x);
+CIV3_ADAPTER(map_distance_y, civ3::map::distance_y);
+CIV3_ADAPTER(map_distance, civ3::map::distance);
+CIV3_ADAPTER(city_at, civ3::map::city_at);

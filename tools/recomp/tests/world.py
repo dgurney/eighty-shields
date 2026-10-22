@@ -166,7 +166,7 @@ PLAYER_FOURCC = int.from_bytes(b"LEAD", "little")
 # game (overrides.toml names them, recompiled), and get_overlays's, which
 # gen_overrides' guest tile_overlays answers as the tile's own does: the
 # others hold random words, so that a call through one of them fails.
-TILE_WORLD_SLOTS = {0xB8: "tile_get_landmass", 0x1C: "tile_has_camp"}
+TILE_WORLD_SLOTS = {0xB8: "tile_get_landmass", 0x1C: "tile_has_camp", 0xB4: "tile_get_city"}
 TILE_OVERLAYS_SLOT = 0xA8
 # The vtable's slots (map.h's Tile::slot_count), and the most distinct tiles
 # of a world's map, which its tiles point to.
@@ -176,12 +176,15 @@ TILE_POOL = 12
 
 def world_tile(rng: random.Random, vtable: int) -> bytearray:
     """A tile of a small world: mostly on one landmass, its overlays (a
-    barbarian camp now and then) and what each player has explored and sees
-    of it, as bits of a few players."""
+    barbarian camp now and then), mostly no city, and what each player has
+    explored and sees of it, as bits of a few players."""
     t = TILE
     data = random_object(rng, t)
     t.set(data, "vtable", vtable)
     t.set(data, "landmass", rng.choice((0, 0, 0, 1)) if rng.random() < 0.95 else rng.getrandbits(16))
+    # No city mostly, else mostly one of the first ids of a list (id-list).
+    t.set(data, "city", -1 if rng.random() < 0.6 else rng.randrange(-2, 18) if rng.random() < 0.9 else
+          rng.getrandbits(16))
     players = lambda share: sum(1 << p for p in range(32) if rng.random() < share) if rng.random() < 0.8 else \
         rng.getrandbits(32)
     # Mostly explored, now and then in sight.

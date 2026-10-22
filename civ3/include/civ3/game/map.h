@@ -5,6 +5,7 @@
 #pragma once
 
 #include "civ3/engine/dataio.h"
+#include "civ3/game/city.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
 
@@ -268,6 +269,18 @@ int32_t wrap_x(rc::Cpu& c, Map map, int32_t x);
 int32_t wrap_y(rc::Cpu& c, Map map, int32_t y);
 // Whether (x, y) is on the map, unwrapped.
 bool in_bounds(rc::Cpu& c, Map map, int32_t x, int32_t y);
+// The offset of the n-th tile around a tile (0 for the tile itself), ring by
+// ring: the 8 neighbours, then the 16 around them and so on, the ring of
+// distance r from n = (2r - 1)^2 on.
+void neighbor_offset(rc::Cpu& c, int32_t n, gaddr<int32_t> dx, gaddr<int32_t> dy);
+// How far apart two x or two y coordinates are, the short way round where the
+// map wraps that way.
+int32_t distance_x(rc::Cpu& c, Map map, int32_t x1, int32_t x2);
+int32_t distance_y(rc::Cpu& c, Map map, int32_t y1, int32_t y2);
+// How far apart two places are, in moves between neighbouring tiles.
+int32_t distance(rc::Cpu& c, Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2);
+// The city at (x, y) on the game's map, or none.
+City city_at(rc::Cpu& c, int32_t x, int32_t y);
 
 } // namespace map
 
@@ -278,3 +291,8 @@ CIV3_NATIVE(cdecl, civ3::map::tile_at, tile_at);
 CIV3_NATIVE(thiscall, civ3::map::wrap_x, map_wrap_x);
 CIV3_NATIVE(thiscall, civ3::map::wrap_y, map_wrap_y);
 CIV3_NATIVE(thiscall, civ3::map::in_bounds, map_in_bounds);
+CIV3_NATIVE(cdecl, civ3::map::neighbor_offset, neighbor_offset);
+CIV3_NATIVE(thiscall, civ3::map::distance_x, map_distance_x);
+CIV3_NATIVE(thiscall, civ3::map::distance_y, map_distance_y);
+CIV3_NATIVE(thiscall, civ3::map::distance, map_distance);
+CIV3_NATIVE(cdecl, civ3::map::city_at, city_at);

@@ -5,6 +5,7 @@
 // vptr, whose address the slot holds: it is at `item_base` in each of them.
 #pragma once
 
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -45,9 +46,9 @@ struct IdList : View<IdList, IdListLayout> {
 	// Where the objects' list-item base is, whose address a slot holds.
 	static constexpr uint32_t item_base = 0x1c;
 
-	// The object with the id, or 0, as the game's lookup does it (Steam
-	// 0x0047d8f0, GOG 0x00437870, and inlined at hundreds of places): none
-	// without slots, below 0, above `last` or in an empty slot.
+	// The object with the id, or 0, as the game's lookup does it (id_list::object,
+	// and inlined at hundreds of places): none without slots, below 0, above
+	// `last` or in an empty slot.
 	uint32_t object(int32_t id) const {
 		if (!slots().get() || id < 0 || id > last()) return 0;
 		const uint32_t item = slots()[static_cast<uint32_t>(id)].item();
@@ -55,4 +56,13 @@ struct IdList : View<IdList, IdListLayout> {
 	}
 };
 
+namespace id_list {
+
+// The game's lookup (Steam 0x0047d8f0, GOG 0x00437870): IdList::object.
+uint32_t object(rc::Cpu& c, IdList list, int32_t id);
+
+} // namespace id_list
+
 } // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::id_list::object, id_list_object);

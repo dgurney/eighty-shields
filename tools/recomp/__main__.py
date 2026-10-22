@@ -90,8 +90,9 @@ def main(argv=None) -> int:
         t2 = time.time()
         # Which scratch registers callers read after each call, for the
         # hand-written code (docs/ARCHITECTURE.md).
-        registers.write(os.path.join(args.out, f"{args.prefix}_registers.json"), prog, registers.analyze(prog),
-                        release)
+        res = registers.analyze(prog)
+        overrides.check_returns(prog, ovr, res)
+        registers.write(os.path.join(args.out, f"{args.prefix}_registers.json"), prog, res, release)
     except RecompileError as e:
         print(f"error: {args.input}: {e}", file=sys.stderr)
         return 1
