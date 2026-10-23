@@ -44,7 +44,11 @@ registers the kinds among its combined ones, whose edge cases combine:
 - query-step-x, query-step-y: a neighbour of the place of the query-x and
   query-y before them, mostly, else that place or one farther;
 - query-here-x, query-here-y: as query-at-x and query-at-y, of a query-unit's
-  world.
+  world;
+- query-rival, query-strength: another unit of a query-unit's world for the
+  choice of defender (civ3/game/combat.cpp), mostly one on its tile, else
+  none or the unit itself, and a strength, mostly small so that two are often
+  equal, now and then -1 or any.
 
 In a third of the worlds the units on the unit's tile that are not in its
 army are its owner's and of land unit types, and the types carry more: the
@@ -74,7 +78,7 @@ UNIT = {"id": 0x20, "x": 0x24, "y": 0x28, "owner": 0x34, "type": 0x40, "experien
 UNIT_1ED, UNIT_CAPTIVE_RACE, UNIT_22C = 0x1ED, 0x1EC, 0x22C
 # A unit type (civ3/include/civ3/game/biq/unit_type.h) and its abilities.
 TYPE_SIZE = 0x138
-TYPE = {"capacity": 0x50, "defence": 0x58, "attack": 0x60, "movement": 0x70, "abilities": 0x88, "unit_class": 0x9C,
+TYPE = {"bombard_strength": 0x48, "capacity": 0x50, "defence": 0x58, "attack": 0x60, "movement": 0x70, "abilities": 0x88, "unit_class": 0x9C,
         "hit_point_bonus": 0xA4, "more_abilities": 0x130}
 TYPE_IGNORES, TERRAINS = 0xC0, 14
 ARMY, RADAR, INVISIBLE, DETECTS, HIDDEN = 0x12, 5, 7, 0x16, 0x11
@@ -128,7 +132,7 @@ KINDS = {"query-unit": len(UNIT_WORLDS), "query-unit-type": 1, "query-owner": OW
          "query-y": PLACE_EDGES, "query-game-setup": len(SETUP_COUNTS), "query-civ": CIV_EDGES,
          "query-at-x": 2, "query-at-y": 2, "query-filter": FILTERS + 1,
          "query-filter-arg": len(FILTER_ARGS), "query-passenger": 3, "query-direction": 3, "query-step-x": 3,
-         "query-step-y": 3, "query-here-x": 2, "query-here-y": 2}
+         "query-step-y": 3, "query-here-x": 2, "query-here-y": 2, "query-rival": 3, "query-strength": 4}
 # The neighbours of a tile (x + y is even on the map): the diagonal steps
 # and the straight ones, two apart.
 NEIGHBOURS = [(1, -1), (2, 0), (1, 1), (0, 2), (-1, 1), (-2, 0), (-1, -1), (0, -2)]
@@ -177,7 +181,8 @@ def unit_types(rng: random.Random, n: int) -> bytes:
     data = bytearray(rng.randbytes(TYPE_SIZE * n))
     for i in range(n):
         at = TYPE_SIZE * i
-        values = {"capacity": rng.choice((0, 0, 0, 1, 2, 4)) if rng.random() < 0.95 else rng.getrandbits(32),
+        values = {"bombard_strength": rng.randrange(3) if rng.random() < 0.9 else rng.getrandbits(32),
+                  "capacity": rng.choice((0, 0, 0, 1, 2, 4)) if rng.random() < 0.95 else rng.getrandbits(32),
                   "defence": rng.randrange(-1, 13), "attack": rng.randrange(-1, 13), "movement": rng.randrange(5),
                   "unit_class": rng.choice((0, 0, SEA, SEA, 2)) if rng.random() < 0.95 else rng.getrandbits(32),
                   "hit_point_bonus": rng.randrange(-3, 4), "abilities": few(rng, TESTED + FILTERED + MOVING + PATH, 0.25),
@@ -486,6 +491,15 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         e = edge if edge is not None else rng.choices(range(3), (1, 8, 2))[0]
         pick = [[q["unit"]], q["stack"], q["near"]][e] or q["stack"] or [q["unit"]]
         return rng.choice(pick)
+    if base == "query-rival":
+        q = ctx.get("query")
+        if q is None or "unit" not in q:
+            raise RuntimeError("a query-rival needs a query-unit before it")
+        e = edge if edge is not None else rng.choices(range(3), (2, 8, 1))[0]
+        return [0, rng.choice(q["stack"] or [q["unit"]]), q["unit"]][e]
+    if base == "query-strength":
+        e = edge if edge is not None else rng.choices(range(4), (12, 1, 1, 1))[0]
+        return [rng.randrange(3), 0, M32, rng.getrandbits(32)][e]
     if base == "query-direction":
         e = edge if edge is not None else rng.choices(range(4), (1, 1, 1, 12))[0]
         return [0, 9, rng.randrange(10, 25), rng.randrange(1, 9)][e]

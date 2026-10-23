@@ -11,6 +11,7 @@
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/city.h"
+#include "civ3/game/fighter.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
@@ -423,6 +424,16 @@ void game_views() {
 	// and the list that finds it by id through the item at 0x1c.
 	constexpr uint32_t kUnit = 0x24001, kUnits = 0x25001, kEntries = 0x26001;
 	Unit u(m, kUnit);
+	// The battle's units are pointers to such units.
+	constexpr uint32_t kFighter = 0x47800;
+	Fighter f(m, kFighter);
+	f.defender().set(kUnit);
+	f.defence_direction() = 5;
+	f.defender_y() = -3;
+	CHECK_EQ(rc::rd32(m, kFighter + 0x4), kUnit);
+	CHECK_EQ(rc::rd32(m, kFighter + 0x10), 5u);
+	CHECK_EQ(rc::rd32(m, kFighter + 0x20), 0xfffffffdu);
+	CHECK_EQ(f.defender()->addr, kUnit);
 	u.id() = 3;
 	u.goto_x() = -1;
 	u.captive_type() = -1;
@@ -672,6 +683,7 @@ void game_views() {
 	c.mem = m;
 	CHECK_EQ(the_city_list(c).addr, globals::city_list);
 	CHECK_EQ(the_map(c).addr, globals::map);
+	CHECK_EQ(the_fighter(c).addr, globals::fighter);
 	CHECK_EQ(the_scenario(c).addr, globals::scenario);
 	CHECK_EQ(the_game(c).addr, globals::game);
 	CHECK_EQ(save_major(c).addr, globals::save_major);

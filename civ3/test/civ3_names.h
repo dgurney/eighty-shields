@@ -9,6 +9,7 @@
 namespace civ3::globals {
 inline constexpr uint32_t city_list = 0x00300000u;
 inline constexpr uint32_t dummy_tile = 0x00100000u;
+inline constexpr uint32_t fighter = 0x00110000u;
 inline constexpr uint32_t game = 0x00200000u;
 inline constexpr uint32_t map = 0x00503e64u;
 inline constexpr uint32_t players = 0x00600000u;

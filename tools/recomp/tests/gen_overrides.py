@@ -140,12 +140,13 @@ order and register arguments as "<register>=<kind>":
 - query-unit, query-unit-type, query-owner, query-ability, query-terrain,
   query-x, query-y, query-game-setup, query-civ, query-at-x, query-at-y,
   query-filter, query-filter-arg, query-passenger, query-direction,
-  query-step-x, query-step-y, query-here-x, query-here-y: a unit of a world
+  query-step-x, query-step-y, query-here-x, query-here-y, query-rival,
+  query-strength: a unit of a world
   of units, armies and stacks on a map-world, with the rules and players
   its queries read, a unit type of such rules, the GAME object's alliances,
   places of such a world and their neighbours, the count's filters and
-  their arguments, another unit of the world and a direction
-  (unit_queries.py);
+  their arguments, another unit of the world, a direction, and a rival
+  defender and a strength (unit_queries.py);
 - city-world, city-world-units, city-building, city-resource,
   city-unit-type, city-neighbor, city-at-x, city-at-y, city-player,
   city-bitmap, city-bit: a city of a world of cities, with the rules,

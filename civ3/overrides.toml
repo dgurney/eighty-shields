@@ -188,6 +188,7 @@ _umaskval = { steam = 0x00cf1a08, gog = 0x00ccf3a4 }
 # and the map have no size: they are larger than the 64 KiB the tester
 # relocates globals into.
 scenario = { steam = 0x009e5d08, gog = 0x009c3508 }
+fighter = { steam = 0x009e9b48, gog = 0x009c7348 }
 map = { steam = 0x009e9b6c, gog = 0x009c736c }
 dummy_tile = { steam = 0x00cccb98, gog = 0x00caa330, size = 0xdc }
 game = { steam = 0x00a74e50, gog = 0x00a52658, size = 0x518 }
@@ -2728,6 +2729,19 @@ level = "native"
 # y, the short way round where the map wraps, and the index among the
 # first n around one place of another (neighbor_offset's), which the
 # tester copies.
+# The battle's choice of defender (civ3/game/combat.cpp, docs/re/combat.md,
+# "The choice of defender"): whether a unit takes the place of the best
+# defender so far (C3X's Fighter_prefer_first_defender_1). The Fighter in
+# ecx is not read; the rival is mostly another unit of the query-unit's
+# tile, and the strengths are mostly small, so that ties are common.
+[fighter_prefer_defender]
+steam = 0x004a7e80
+gog = 0x004a12d0
+args = ["ecx=pointer", "query-unit", "query-strength", "query-rival", "query-strength", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
 # Moving between tiles and transport (civ3/game/unit_moves.cpp,
 # docs/re/units.md, "Moving and transport"), the same code in both releases
 # but for the registers and frames. The worlds are the unit queries' (the
