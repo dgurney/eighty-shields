@@ -51,15 +51,7 @@ CIV3_THISCALL(scenario_resize_cultures, 1) {
 				r.propaganda_chance() = 0;
 				r.ratio_numerator() = 1;
 				r.ratio_denominator() = 1;
-#ifdef CIV3_RELEASE_GOG
 				r.ratio_percent() = 100;
-#else
-				// fild, fmul by 100.0f and fadd 0.5f, which _ftol truncates.
-				rc::fpush(c, static_cast<double>(r.ratio_numerator().get()));
-				rc::farith(c, 0, rc::ldf32(c.mem, civ3::globals::float_100), '*', false);
-				rc::farith(c, 0, rc::ldf32(c.mem, civ3::globals::float_half), '+', false);
-				r.ratio_percent() = static_cast<int32_t>(civ3::direct<civ3::crt::_ftol>(c));
-#endif
 				r.initial_resistance_chance() = 0;
 				r.continued_resistance_chance() = 0;
 			}

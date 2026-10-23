@@ -99,31 +99,8 @@ CIV3_THISCALL(biq_game_setup_reset, 0) {
 	if (!g.start_year()) g.start_year() = 1;
 	g.minute_time_limit() = clamp(c, 0, 0, 1440);
 	g.turn_limit() = clamp(c, 540, 1, 1000);
-	if constexpr (civ3::release_is_gog) {
-		// One call for each value.
-		const int32_t at[] = {25, 40, 50, 100};
-		int32_t got[4];
-		for (uint32_t k = 0; k < 4; ++k) got[k] = clamp(c, at[k], 0, 1000);
-		g.turns_per_timescale_part()[0] = got[0];
-		g.turns_per_timescale_part()[1] = got[0];
-		g.turns_per_timescale_part()[2] = got[1];
-		g.turns_per_timescale_part()[3] = got[2];
-		for (uint32_t k = 4; k < 7; ++k) g.turns_per_timescale_part()[k] = got[3];
-		g.time_units_per_turn()[0] = got[2];
-		g.time_units_per_turn()[1] = got[1];
-		g.time_units_per_turn()[2] = got[0];
-		for (uint32_t k = 3; k < 7; ++k)
-			g.time_units_per_turn()[k] = clamp(c, timescale_units[k], 0, 1000);
-	} else {
-		for (uint32_t k = 0; k < 4; ++k)
-			g.turns_per_timescale_part()[k] = clamp(c, timescale_turns[k], 0, 1000);
-		for (uint32_t k = 4; k < 7; ++k)
-			g.turns_per_timescale_part()[k] = clamp(c, timescale_turns[k], 0, 1000);
-		for (uint32_t k = 0; k < 3; ++k)
-			g.time_units_per_turn()[k] = clamp(c, timescale_units[k], 0, 1000);
-		for (uint32_t k = 3; k < 7; ++k)
-			g.time_units_per_turn()[k] = clamp(c, timescale_units[k], 0, 1000);
-	}
+	for (uint32_t k = 0; k < 7; ++k) g.turns_per_timescale_part()[k] = clamp(c, timescale_turns[k], 0, 1000);
+	for (uint32_t k = 0; k < 7; ++k) g.time_units_per_turn()[k] = clamp(c, timescale_units[k], 0, 1000);
 	g.victory_point_limit() = 50000;
 	g.city_elimination_count() = 1;
 	g.one_city_culture_win_limit() = 20000;

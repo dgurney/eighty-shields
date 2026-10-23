@@ -224,7 +224,7 @@ int32_t defence_strength(rc::Cpu& c, Unit u) {
 }
 
 // GOG looks up the target's tile before the unit's for the landmasses,
-// Steam after it.
+// Steam after it; the look-ups change nothing, so the order doesn't matter.
 bool can_see_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	const Map map = the_map(c);
 	const int32_t ux = u.x(), uy = u.y();
@@ -236,16 +236,7 @@ bool can_see_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 		const auto tile = [&](int32_t tx, int32_t ty) { return direct<map::tile>(c, map, tile_index(map, tx, ty)); };
 		const auto landmass = [&](const Tile& t) { return static_cast<int16_t>(call_virtual(c, t.addr, Tile::get_landmass)); };
 		if (static_cast<uint8_t>(call_virtual(c, tile(x, y).addr, Tile::is_water))) {
-			int16_t there, here;
-			if constexpr (release_is_gog) {
-				const Tile target = tile(x, y);
-				here = landmass(tile(ux, uy));
-				there = landmass(target);
-			} else {
-				there = landmass(tile(x, y));
-				here = landmass(tile(ux, uy));
-			}
-			if (there == here) return true;
+			if (landmass(tile(x, y)) == landmass(tile(ux, uy))) return true;
 		}
 	}
 	if (d > 2) return false;

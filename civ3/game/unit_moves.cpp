@@ -111,14 +111,7 @@ int32_t moves_left(Cpu& c, uint32_t depth, const Unit& u, int32_t used) {
 int32_t room(Cpu& c, uint32_t depth, const Unit& t) {
 	const auto capacity = [&] { return civ3::method_at(c, depth, civ3_unit_capacity, t.addr); };
 	const auto carried = [&] { return civ3::method_at(c, depth, civ3_unit_carried_count, t.addr); };
-	uint32_t has, used;
-	if constexpr (civ3::release_is_gog) {
-		used = carried();
-		has = capacity();
-	} else {
-		has = capacity();
-		used = carried();
-	}
+	const uint32_t has = capacity(), used = carried();
 	return static_cast<int32_t>(has - used);
 }
 
