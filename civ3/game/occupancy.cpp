@@ -1,7 +1,7 @@
 // Who holds a tile (civ3/include/civ3/game/map.h, docs/re/map.md, "Who holds
 // a tile"): the owners of the city, the building and the units at (x, y), and
 // the count of the units there that pass a filter. The code is the same in
-// both releases but for what the original keeps in its argument slots, below.
+// both releases.
 
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/map.h"
@@ -54,8 +54,6 @@ int32_t step(const TileUnits& list, int32_t slot, int32_t& next) {
 	next = -1;
 	return list.no_unit();
 }
-
-void put(Cpu& c, uint32_t at, int32_t v) { rc::wr32(c.mem, at, static_cast<uint32_t>(v)); }
 
 bool ability_of(Cpu& c, const Unit& u, uint32_t ability) {
 	return civ3::direct<civ3::units::has_ability>(c, u, static_cast<int32_t>(ability));
@@ -189,70 +187,49 @@ int32_t occupier_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_si
 	return found;
 }
 
-// The original keeps what it finds in argument slots: Steam's in y's
-// and the walks' next slot in x's; GOG halves x's low word in its slot, and
-// keeps the building's owner in a local, the walk's next slot in y's on a
-// building's tile and in x's elsewhere, and there what it finds in y's.
-// Neither asks again whether (x, y) is on the map where it looks up the
-// city and the building. The camp's player is the game's -1 made 0 in its
-// low byte, but for the bits above it, Steam's what map_tile leaves of the
-// map in ecx and GOG's the caller's ebx.
+// Neither release asks again whether (x, y) is on the map where it looks up
+// the city and the building. The camp's player is the game's -1 made 0: the
+// original leaves bits above the low byte that differ by release, which
+// get_overlays drops. What the original keeps in its argument slots, which
+// differs by release too, no caller reads (overrides.toml).
 int32_t holder_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sight) {
-	const uint32_t x_slot = c.esp + 4, y_slot = c.esp + 8;
 	const Map map = the_map(c);
 	const IdList units = the_unit_list(c);
+	const TileUnits list = the_tile_units(c);
 	// Whether the player sees the unit, and its owner as the player sees it.
 	const auto seen = [&](const Unit& u) { return !by_sight || player == -1 || visible_to(c, u, player); };
 	const auto owner = [&](const Unit& u) { return direct<units::owner_seen_by>(c, u, player); };
-	if constexpr (release_is_gog)
-		rc::wr16(c.mem, x_slot, static_cast<uint16_t>((static_cast<uint32_t>(x) & 0xFFFF) >> 1));
+	// The walk of the tile's units, as tile_units_get gives them.
+	const auto walk = [&](const auto& visit) {
+		const Tile t = direct<tile_at>(c, x, y);
+		int32_t next;
+		for (int32_t slot = step(list, static_cast<int32_t>(t.call_virtual(c, Tile::get_unit)), next); slot != -1;
+		     slot = step(list, next, next))
+			if (!visit(slot)) return;
+	};
 	int32_t result;
 	if (direct<civ3::tile::has_city>(c, tile_there(c, map, x, y))) {
 		result = static_cast<int32_t>(tile_there(c, map, x, y).call_virtual(c, Tile::city_owner));
-		if constexpr (!release_is_gog) put(c, y_slot, result);
 	} else if (static_cast<uint8_t>(tile_there(c, map, x, y).call_virtual(c, Tile::has_building))) {
 		result = static_cast<int32_t>(tile_there(c, map, x, y).call_virtual(c, Tile::building_owner));
-		if constexpr (!release_is_gog) put(c, y_slot, result);
 		int32_t found = none;
-		if (direct<in_bounds>(c, map, x, y)) {
-			const Stack s{c, release_is_gog ? y_slot : x_slot};
-			for (int32_t slot = s.first(direct<tile_at>(c, x, y), 0); slot != -1; slot = s.after()) {
-				const Unit u(c, direct<id_list::object>(c, units, slot));
-				if (!u || !seen(u)) continue;
-				if ((found = owner(u)) != barbarians) break;
-			}
-		}
-		if (found != none) {
-			result = found;
-			if constexpr (!release_is_gog) put(c, y_slot, result);
-		}
+		if (direct<in_bounds>(c, map, x, y)) walk([&](int32_t slot) {
+			const Unit u(c, direct<id_list::object>(c, units, slot));
+			return !u || !seen(u) || (found = owner(u)) == barbarians;
+		});
+		if (found != none) result = found;
 	} else {
 		int32_t found = none;
-		if constexpr (release_is_gog) put(c, y_slot, found);
-		if (direct<in_bounds>(c, map, x, y)) {
-			// The walk's next unit through tile_units_get, not inlined.
-			const Stack s{c, x_slot};
-			const auto after = [&] {
-				return direct<tile_units::get>(c, the_tile_units(c), static_cast<int32_t>(rc::rd32(c.mem, x_slot)),
-				                               gaddr<int32_t>(x_slot));
-			};
-			for (int32_t slot = s.first(direct<tile_at>(c, x, y), 0); slot != -1; slot = after()) {
-				const Unit u = find_unit(units, slot);
-				if (!u || !seen(u)) continue;
-				found = owner(u);
-				if constexpr (release_is_gog) put(c, y_slot, found);
-				if (found != barbarians) break;
-			}
-		}
-		if constexpr (!release_is_gog) put(c, y_slot, found);
+		if (direct<in_bounds>(c, map, x, y)) walk([&](int32_t slot) {
+			const Unit u = find_unit(units, slot);
+			return !u || !seen(u) || (found = owner(u)) == barbarians;
+		});
 		result = found;
 	}
 	if (result == none) {
 		const Tile t = tile_there(c, map, x, y);
-		const auto p = static_cast<uint32_t>(player);
-		const uint32_t arg = release_is_gog ? ((c.ebx & 0xFFFFFF00u) | static_cast<uint8_t>((player == -1) - 1)) & p
-		                                    : (((map.addr & 0xFFFFFF00u) | (player == -1)) - 1) & p;
-		if (static_cast<uint8_t>(t.call_virtual(c, Tile::has_camp, {arg}))) return barbarians;
+		if (static_cast<uint8_t>(t.call_virtual(c, Tile::has_camp, {player == -1 ? 0u : static_cast<uint32_t>(player)})))
+			return barbarians;
 	}
 	return result;
 }

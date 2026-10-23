@@ -1061,7 +1061,9 @@ in `docs/re/stack.md`, "Classes". Decisions:
 - **Memory that is not the frame's.** A cdecl function's argument slots are its
   caller's memory, above the esp it returns with: where the original uses them as
   variables, the hand-written function writes the same values there, and the tester
-  compares them as the caller's memory. A local whose address the original passes on
+  compares them as the caller's memory, unless no caller reads them after the call
+  (`dead_args` in `civ3/overrides.toml`, which the recompiler checks of each call
+  site: `holder_at`, whose releases keep different values there). A local whose address the original passes on
   (a buffer, a structure a callee fills, a count) stays in guest memory at the
   original's place in the frame, for the callees that reach past it (the text
   reader's long key, the 8-bit decoder's palette load); the tester checks it only

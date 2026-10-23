@@ -43,8 +43,6 @@ double step(rc::Cpu&, Random rng) { return fraction(advance(rng)); }
 // just below an integer up to it; _ftol then truncates.
 int32_t draw(rc::Cpu& c, Random rng, uint32_t limit) {
 	limit &= 0xFFFF;
-	// GOG's masks its argument in place for `fild dword`.
-	if constexpr (release_is_gog) rc::wr32(c.mem, c.esp + 4, limit);
 	rc::fpush(c, civ3::direct<step>(c, rng));
 	rc::farith(c, 0, limit, '*', false);
 	return static_cast<int32_t>(civ3::direct<crt::_ftol>(c));

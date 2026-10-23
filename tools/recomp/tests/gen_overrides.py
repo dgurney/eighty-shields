@@ -3342,8 +3342,9 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     noreturn = {va for va, ov in by_entry.items() if ov.noreturn}
     # Each frame-less function's kept bytes, and where its frame ends: above
     # the arguments its ret pops is its callers' memory, which they read, a
-    # cdecl function's arguments among it (which it may use as variables).
-    keeps = {va: (4 + overrides_toml.popped(prog.functions[va], noreturn), ranges)
+    # cdecl function's arguments among it (which it may use as variables),
+    # but for those of one with dead_args.
+    keeps = {va: (overrides_toml.frame_end(prog.functions[va], by_entry[va], noreturn), ranges)
              for va, ranges in overrides_toml.frame_keeps(game, test_only).items()}
     # A recompiled function's copy keeps what later code reads of its frame
     # (kept.json's "<release> recompiled", from the stack audit), nothing for
@@ -3552,7 +3553,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         # entry the lifted side replaces with the hand-written function.
         own = copy_snippet(EXE, va, infos[va], prefix=f"H_{ov.name}", callees="O")
         hand_written[own.name] = f"civ3_tested_{ov.name}"
-        dead = (STACK, ESP0 - T.ESP_SHIFT + 4 + overrides_toml.popped(prog.functions[va], noreturn))
+        dead = (STACK, ESP0 - T.ESP_SHIFT + overrides_toml.frame_end(prog.functions[va], ov, noreturn))
         # ecx and edx are scratch, but what a function that keeps its frame
         # leaves in them can reach memory too (override.h, civ3::push), and
         # one without it keeps the parts later code reads.

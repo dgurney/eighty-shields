@@ -103,6 +103,10 @@ class Override:
     # The places in it that the scan for code pointers takes for entries of
     # their own from data that holds no pointer.
     strays: tuple[int, ...] = ()
+    # A cdecl function whose stack arguments no caller reads after it
+    # returns (check_dead_args), so that the tester does not compare what
+    # the original leaves in them.
+    dead_args: bool = False
 
 
 @dataclass(frozen=True)
@@ -272,7 +276,7 @@ def load(path: str, release: str) -> dict[int, Override]:
                                                            {"test", "frame", "keeps", "level", "stray"} if test else
                                                            {"args", "returns", "globals", "thread", "frame",
                                                             "keeps", "precision", "test", "noreturn", "level",
-                                                            "stray"})
+                                                            "stray", "dead_args"})
         if unknown:
             raise RecompileError(f"{path}: [{name}] has unknown keys {', '.join(sorted(unknown))}")
         if test and test not in TESTS:
@@ -291,6 +295,11 @@ def load(path: str, release: str) -> dict[int, Override]:
         noreturn = spec.get("noreturn", False)
         if noreturn is not True and noreturn is not False:
             raise RecompileError(f"{path}: [{name}] has noreturn = {noreturn!r}, not true or false")
+        dead_args = spec.get("dead_args", False)
+        if dead_args is not True and dead_args is not False:
+            raise RecompileError(f"{path}: [{name}] has dead_args = {dead_args!r}, not true or false")
+        if dead_args and not stack_args(spec.get("args", ())):
+            raise RecompileError(f"{path}: [{name}] has dead_args, but no stack arguments")
         returns = spec.get("returns", "eax")
         if returns not in RETURNS:
             raise RecompileError(f"{path}: [{name}] returns {returns!r}, not one of {', '.join(RETURNS)}")
@@ -332,8 +341,14 @@ def load(path: str, release: str) -> dict[int, Override]:
             raise RecompileError(f"{path}: [{name}] and [{out[entry].name}] are both {entry:08x}")
         out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled, tuple(sets.items()),
                               tuple(thread), frame, keeps_frame, keeps_registers, tuple(precision), noreturn, test,
-                              level, dropped, tuple(stray.get(release, ())))
+                              level, dropped, tuple(stray.get(release, ())), dead_args)
     return out
+
+
+def stack_args(args) -> int:
+    """How many of an override's args (its kinds in overrides.toml) are on
+    the stack: those not in a register or the x87 stack."""
+    return sum("=" not in a for a in args)
 
 
 def names(path: str, release: str, img) -> Names:
@@ -396,6 +411,91 @@ def runs(fn, noreturn: set[int]) -> list:
         else:
             work += b.succs
     return out
+
+
+def frame_end(fn, ov: Override, noreturn: set[int]) -> int:
+    """Where the function's frame ends, by offset from its entry esp: past
+    its return address and the arguments its ret pops, and those of a
+    function with dead_args, which its callers never read."""
+    return 4 + popped(fn, noreturn) + (4 * stack_args(ov.args) if ov.dead_args else 0)
+
+
+def check_dead_args(prog: Program, overrides: dict[int, Override]):
+    """Refuses `dead_args` for a function whose callers might read its stack
+    arguments after it returns: one that pops them (`ret n`), whose address
+    is taken (a relocation to its entry) or that a tail jump reaches, or one
+    with a direct call after which the caller does not pop them in a straight
+    line of code (pushes, pops, `add`/`sub esp`) without reading them (a pop
+    of one into a register reads it). A call
+    on that line, before the pop, may only be to a hand-written function
+    whose own stack arguments the caller pushed since (Steam's city_at after
+    holder_at): it reads no further."""
+    noreturn = {va for va, ov in overrides.items() if ov.noreturn}
+    taken = {prog.img.u32(r) for r in prog.img.relocs}
+    for va, ov in sorted(overrides.items()):
+        if not ov.dead_args:
+            continue
+
+        def refuse(why: str):
+            raise RecompileError(f"override {ov.name}: {va:08x} has dead_args, but {why}")
+
+        size = 4 * stack_args(ov.args)
+        if popped(prog.functions[va], noreturn):
+            refuse("pops its arguments")
+        if va in taken:
+            refuse("its address is taken")
+        for caller in prog.functions.values():
+            for b in caller.blocks.values():
+                if b.kind in ("tail", "tailcc") and b.target == va:
+                    refuse(f"{b.last.ip:08x} jumps to it")
+                for k, ins in enumerate(b.insns):
+                    if ins.i.mnemonic == ix.Mnemonic.CALL and ins.i.op0_kind == ix.OpKind.NEAR_BRANCH32 and \
+                            ins.i.near_branch_target == va:
+                        why = _pops_unread(prog, overrides, noreturn, caller, b, k + 1, size)
+                        if why:
+                            refuse(f"after its call at {ins.ip:08x} {why}")
+
+
+def _pops_unread(prog: Program, overrides: dict[int, Override], noreturn: set[int], caller, b, k: int,
+                 size: int) -> str:
+    """Why the code from instruction k of block b on might read the `size`
+    bytes of arguments at esp before it pops them; "" if it cannot."""
+    depth = 0  # bytes pushed since the call returned
+    seen = set()
+    while True:
+        for ins in b.insns[k:]:
+            i = ins.i
+            for n in range(i.op_count):
+                if i.op_kind(n) == ix.OpKind.MEMORY and ix.Register.ESP in (i.memory_base, i.memory_index):
+                    disp = (i.memory_displacement ^ 0x80000000) - 0x80000000
+                    if i.memory_index == ix.Register.ESP or 0 <= disp - depth < size:
+                        return f"{ins.ip:08x} reads them"
+                elif i.op_kind(n) == ix.OpKind.REGISTER and i.op_register(n) == ix.Register.ESP and \
+                        not (n == 0 and i.mnemonic in (ix.Mnemonic.ADD, ix.Mnemonic.SUB) and
+                             i.op1_kind in (ix.OpKind.IMMEDIATE8TO32, ix.OpKind.IMMEDIATE32)):
+                    return f"{ins.ip:08x} uses esp"
+            if i.mnemonic == ix.Mnemonic.PUSH:
+                depth += 4
+            elif i.mnemonic == ix.Mnemonic.POP:
+                if 0 <= -depth < size:
+                    return f"{ins.ip:08x} reads them"
+                depth -= 4
+            elif i.mnemonic in (ix.Mnemonic.ADD, ix.Mnemonic.SUB) and i.op0_register == ix.Register.ESP:
+                imm = (i.immediate(1) & 0xFFFFFFFF ^ 0x80000000) - 0x80000000
+                depth += -imm if i.mnemonic == ix.Mnemonic.ADD else imm
+            elif i.mnemonic == ix.Mnemonic.CALL:
+                ov = overrides.get(i.near_branch_target) if i.op0_kind == ix.OpKind.NEAR_BRANCH32 else None
+                if ov is None or ov.recompiled or 4 * stack_args(ov.args) > depth:
+                    return f"{ins.ip:08x} calls code that may reach them"
+                depth -= popped(prog.functions[ov.entry], noreturn)
+            if depth <= -size:
+                return ""
+            if depth < 0:
+                return f"{ins.ip:08x} pops them in part"
+        if b.kind not in ("fall", "jmp") or len(b.succs) != 1 or b.succs[0] in seen:
+            return f"{b.last.ip:08x} branches before it pops them"
+        seen.add(b.start)
+        b, k = caller.blocks[b.succs[0]], 0
 
 
 def frame_keeps(*tables: dict[int, Override]) -> dict[int, tuple[tuple[int, int], ...]]:

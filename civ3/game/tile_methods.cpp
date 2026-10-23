@@ -399,17 +399,12 @@ bool has_road(Cpu& c, Tile t, uint32_t player) {
 	return owners_way<base::has_road>(c, t, player, biq::WorkerJob::road);
 }
 
-// The player's bit is taken modulo 32, as `shl` takes it. GOG's jumps to
-// the base's, for player 0 with its argument slot set to 0.
+// The player's bit is taken modulo 32, as `shl` takes it.
 uint32_t get_overlays(Cpu& c, Tile t, uint32_t player) {
 	const uint8_t p = static_cast<uint8_t>(player);
 	const uint32_t seen = t.visible_too() | t.visible()[2] | t.visible()[1] | t.visible()[0];
 	if (p && !(seen & 1u << (p & 31))) return t.seen_overlays()[p];
-	if constexpr (release_is_gog) {
-		if (!p) rc::wr32(c.mem, c.esp + 4, 0);
-		return base::get_overlays(c, t, p ? player : 0);
-	}
-	return direct<base::get_overlays>(c, t, p ? player : 0);
+	return base::get_overlays(c, t, p ? player : 0);
 }
 
 // get_city twice, and the city list's lookup inlined.

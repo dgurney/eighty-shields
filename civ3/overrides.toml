@@ -45,6 +45,11 @@
 #               no pointer, as { <release> = [addresses] }: the check that
 #               no recompiled function shares its code leaves them out
 #               (overrides.check)
+#   dead_args   true for a cdecl function whose stack arguments no caller
+#               reads after it returns, which the recompiler checks of each
+#               call (overrides.check_dead_args): the tester does not
+#               compare what it leaves in them, which the original may use
+#               as variables
 #   noreturn    true for a function that never returns (exit): the
 #               recompiler does not take the code after a call to it for the
 #               caller's when it checks a hand-written caller
@@ -2449,6 +2454,7 @@ steam = 0x0057a1b0
 gog = 0x0056d7d0
 args = ["query-at-x", "query-at-y", "query-owner", "bool"]
 globals = { map = "map-world" }
+dead_args = true
 level = "native"
 
 # The filters by a, b and d: players, unit types, abilities, strategies,
@@ -3696,6 +3702,7 @@ steam = 0x005f1c60
 gog = 0x005e2450
 args = ["ecx=section-object:game"]
 globals = { str_unknown = "image", str_black_death = "image" }
+returns = "none"
 level = "readable"
 
 [biq_game_setup_set_playable_civ_count]
@@ -3812,6 +3819,7 @@ level = "readable"
 steam = 0x005a7000
 gog = 0x00599550
 args = ["ecx=section-scenario"]
+returns = "none"
 level = "readable"
 
 [scenario_resize_cultures]

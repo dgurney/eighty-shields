@@ -92,6 +92,7 @@ def main(argv=None) -> int:
         # hand-written code (docs/ARCHITECTURE.md).
         res = registers.analyze(prog)
         overrides.check_returns(prog, ovr, res, release)
+        overrides.check_dead_args(prog, ovr)
         registers.write(os.path.join(args.out, f"{args.prefix}_registers.json"), prog, res, release)
     except RecompileError as e:
         print(f"error: {args.input}: {e}", file=sys.stderr)

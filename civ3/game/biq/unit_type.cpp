@@ -75,17 +75,16 @@ CIV3_THISCALL(int_list_read, 2) {
 	const uint32_t stream = A(0), record = A(1);
 	const IntVector v = list.items();
 	// The argument slots, which the original keeps its numbers in: the 0
-	// that new ints are, and where it reads each int.
+	// whose address the insert takes for new ints, and where each int is
+	// read.
 	const uint32_t stream_slot = c.esp + 4, record_slot = c.esp + 8;
 	civ3::biq::RecordReader in(c, stream, record);
 	if (in.left() < 4) {
 		list.unknown_0() = 1;
 		list.count() = 0;
-		rc::wr32(c.mem, stream_slot, 0);
 		const uint32_t first = v.first().get();
 		if (!first) return 0;
 		const uint32_t n = vector_size(v);
-		if constexpr (civ3::release_is_gog) rc::wr32(c.mem, record_slot, n);
 		if (!n) return first;
 		const uint32_t start = civ3::call(c, civ3_int_copy, {v.last().get(), v.last().get(), first});
 		const uint32_t last = v.last().get();
@@ -107,7 +106,10 @@ CIV3_THISCALL(int_list_read, 2) {
 		civ3::call_method(c, civ3_int_vector_destroy, v.addr, {end, v.last().get()});
 		v.last().set(end);
 	}
-	// Steam reads each int into the stream's slot, GOG into the record's.
+	// Steam reads each int into the stream's slot, GOG into the record's. That
+	// is a difference of the game's: where the file ends before the record,
+	// fread reads short and the int keeps what the slot held, Steam's the
+	// stream's address and GOG's the last int read (or the 0).
 	const uint32_t slot = civ3::release_is_gog ? record_slot : stream_slot;
 	for (int32_t i = 0; i < list.count(); ++i)
 		if (in.field(slot, 4)) v.first()[static_cast<uint32_t>(i)] = static_cast<int32_t>(rc::rd32(c.mem, slot));

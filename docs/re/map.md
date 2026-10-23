@@ -287,9 +287,10 @@ base's are. `get_unit` is `dataio_size`'s code. The code is the same in both
 releases but for scheduling, and for GOG's tail jumps where Steam calls and
 returns: the tile's `get_overlays`, which jumps to the base's with its
 argument slot set to 0 for player 0, and the three TERR values below, which
-jump to the record's getter. The hand-written code does the jump of
-`get_overlays` as the original does (`release_is_gog`), and reads the
-landmark's values itself in both releases.
+jump to the record's getter. Nothing reads the popped slot, so the
+hand-written `get_overlays` calls the base's as a C++ function in both
+releases, which writes nothing below its frame as GOG's jump does not, and
+reads the landmark's values itself.
 
 The methods call one another through the vtable, as the original does, so
 that the base's constructor and reset get the base's methods, and the
@@ -614,19 +615,24 @@ units' queries they call (`kept.json`; `docs/re/units.md`, "What they
 keep"), so they keep none and call from their entry esp. The combat keeps
 the walk's next slot in x's argument slot, the count in y's, and
 `occupier_at` in edi.
-`holder_at` keeps more there, which the hand-written function writes as
-the original does: Steam keeps what it finds in y's slot and the walks'
-next slot in x's; GOG halves x's low word in its slot, keeps the building's
-owner in a local, and the walk's next slot in y's on a building's tile and
-in x's elsewhere, where it keeps what it finds in y's.
+`holder_at` keeps more there, and differs by release: Steam keeps what it
+finds in y's slot and the walks' next slot in x's; GOG halves x's low word
+in its slot, keeps the building's owner in a local, and the walk's next
+slot in y's on a building's tile and in x's elsewhere, where it keeps what
+it finds in y's. None of its 45 callers in either release reads the slots
+before it pops them (Steam's two that call `city_at` first push its
+arguments below them), so the hand-written function has `dead_args` and
+keeps its walks in C++ locals (`overrides.check_dead_args`).
 
 The tester runs them over a world of units (`tools/recomp/tests/
 unit_queries.py`, places mostly at its unit's stack) on a world's map, whose
 tiles answer `has_building`, `city_owner` and `building_owner` from their
 fields (`gen_overrides.py`'s guests); their callers' tests have them as
-stubs. Two details no state shows: an owner of -1, which stops the
-building tile's walk as any owner but 0 does, and the bits above the camp
-player's low byte, which the tile's `get_overlays` guest does not read.
+stubs. One detail no state shows: an owner of -1, which stops the
+building tile's walk as any owner but 0 does. The camp's player is 0 for
+the game's -1, and the player otherwise: the original's bits above the low
+byte for -1 (Steam's of the map's address, GOG's of the caller's ebx) are
+dropped, as the tile's `get_overlays` reads the low byte only.
 
 ## The path search
 

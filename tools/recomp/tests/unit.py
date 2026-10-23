@@ -14,7 +14,7 @@ import unittest
 
 from ..cfg import Program, RecompileError
 from ..emit import emit_module
-from ..overrides import Names, Override, check_returns, header as names_header, load as load_overrides, \
+from ..overrides import Names, Override, check_dead_args, check_returns, header as names_header, load as load_overrides, \
     names as load_names
 from ..pe import Image, Import, Section
 from .. import registers
@@ -526,6 +526,43 @@ class Overrides(unittest.TestCase):
         # mov al, [esi]; mov ecx, eax; and ecx, 0FFh: a merge, which reads
         # nothing of what HELPER left.
         check(b"\x8a\x06\x8b\xc8\x81\xe1\xff\x00\x00\x00", "al")
+
+    def test_dead_args_checked(self):
+        # push 1; push 2; call HELPER, then `after`, and HELPER: `body`, a
+        # cdecl function of two stack arguments with dead_args.
+        def check(after: bytes, body: bytes = b"\xc3", other: bytes = b"\xc3", taken: bool = False, tail: bool = False):
+            code = {TEXT: b"\x6a\x01\x6a\x02" + call(TEXT + 4, HELPER) + after, HELPER: body, OTHER: other,
+                    MID: jmp(MID, HELPER) if tail else b"\xc3", DATA + 0x20: struct.pack("<I", HELPER)}
+            img = image(code)
+            img.relocs = [DATA + 0x20] if taken else []
+            prog = Program(img, metadata(functions=[{"entry": f"{va:x}"} for va in (HELPER, OTHER, MID)]))
+            prog.discover()
+            ovr = {HELPER: Override("helper", HELPER, ("int32", "int32"), "eax", dead_args=True),
+                   OTHER: Override("other", OTHER, ("int32",), "eax")}
+            check_dead_args(prog, ovr)
+
+        def refused(why: str, after: bytes, **kw):
+            with self.assertRaisesRegex(RecompileError, f"override helper: {HELPER:08x} has dead_args, but {why}"):
+                check(after, **kw)
+
+        add_esp_8, ret = b"\x83\xc4\x08", b"\xc3"
+        at = f"after its call at {TEXT + 4:08x} "
+        check(add_esp_8 + ret)
+        # A push of OTHER's argument below them.
+        check(b"\x6a\x03" + call(TEXT + 11, OTHER) + b"\x83\xc4\x0c" + ret)
+        # mov eax, [esp+4], above them as soon as they are popped.
+        check(add_esp_8 + b"\x8b\x44\x24\x04" + ret)
+        refused(f"{at}{TEXT + 9:08x} reads them", b"\x8b\x44\x24\x04" + add_esp_8 + ret)
+        # pop ecx; pop ecx.
+        refused(f"{at}{TEXT + 9:08x} reads them", b"\x59\x59" + ret)
+        # OTHER reads its argument only, but without one pushed that is theirs.
+        refused(f"{at}{TEXT + 9:08x} calls code that may reach them", call(TEXT + 9, OTHER) + add_esp_8 + ret)
+        refused(f"{at}{TEXT + 9:08x} calls code that may reach them", call(TEXT + 9, MID) + add_esp_8 + ret)
+        # jz +0 first.
+        refused(f"{at}{TEXT + 9:08x} branches before it pops them", b"\x74\x00" + add_esp_8 + ret)
+        refused("pops its arguments", ret, body=b"\xc2\x08\x00")
+        refused("its address is taken", add_esp_8 + ret, taken=True)
+        refused(f"{MID:08x} jumps to it", add_esp_8 + ret, tail=True)
 
     def test_flags_on_entry(self):
         # cmp eax, ebx; call READER; ret

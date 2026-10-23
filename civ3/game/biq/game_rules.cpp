@@ -78,9 +78,7 @@ CIV3_THISCALL(biq_game_setup_destruct, 0) {
 // reset(): the defaults of a new scenario, as the editor's [guess]: every
 // civilization's alliances and arrays gone, the standard timescale from 4000
 // BC, the victory points, no folders, alliances or plague but its name, and
-// the multiplayer times. Leaves unknown_b0 and search_path. Returns what the
-// original leaves: Steam's the bytes of "Unknown" it copied, GOG's the end of
-// the copy.
+// the multiplayer times. Leaves unknown_b0 and search_path. Returns nothing.
 CIV3_THISCALL(biq_game_setup_reset, 0) {
 	const GameSetup g(c, c.ecx);
 	g.use_default_rules() = 1;
@@ -142,7 +140,7 @@ CIV3_THISCALL(biq_game_setup_reset, 0) {
 	g.mp_base_time() = 24;
 	g.mp_city_time() = 3;
 	g.mp_unit_time() = 1;
-	return civ3::release_is_gog ? g.unknown_name().addr + 8 : 8;
+	return 0;
 }
 
 // reset(): the defaults of the rules, nothing allocated. Leaves unknown_90,
