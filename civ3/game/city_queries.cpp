@@ -393,7 +393,8 @@ int32_t building_defence_bonus(rc::Cpu& c, City city) {
 
 namespace civ3::map {
 
-// GOG's looks the tile up again before it checks the player, Steam's after.
+// GOG's looks the tile up again before it checks the player, Steam's after;
+// the look-up reads nothing that changes, so the order doesn't matter.
 int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player) {
 	int32_t bonus = 0;
 	bool of_tile = true;
@@ -417,12 +418,7 @@ int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t play
 		else if (tile_there(c, 0, x, y).overlay(c, Tile::has_barricade, 0)) bonus = plus(fortress, fortress);
 	}
 	if (player == -1) return bonus;
-	if constexpr (release_is_gog) {
-		const Tile t = tile_there(c, 0, x, y);
-		if (player >= 0 && player < 32 && (t.unknown_d4() & 1u << player)) bonus = plus(bonus, d4_bonus);
-	} else if (player >= 0 && player < 32 && (tile_there(c, 0, x, y).unknown_d4() & 1u << player)) {
-		bonus = plus(bonus, d4_bonus);
-	}
+	if (player >= 0 && player < 32 && (tile_there(c, 0, x, y).unknown_d4() & 1u << player)) bonus = plus(bonus, d4_bonus);
 	return bonus;
 }
 
