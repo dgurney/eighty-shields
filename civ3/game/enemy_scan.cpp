@@ -14,11 +14,8 @@ using civ3::Tile;
 using rc::Cpu;
 
 // dx and dy, which neighbor_offset writes, are in the frame, and the calls
-// below them; but the queries of who occupies a tile and how many units are
-// on it are at the original's depth, as the game's date reads later what
-// their callees leave in their frames (the save class's,
-// tools/recomp/data/kept.json).
-constexpr uint32_t dx_at = 0x14, dy_at = 0x10, depth = dx_at, occupier_depth = 0x2c;
+// below them.
+constexpr uint32_t dx_at = 0x14, dy_at = 0x10, depth = dx_at;
 // What count_units_at takes for any unit kind.
 constexpr int32_t any = -1;
 constexpr uint32_t barbarians = 0;
@@ -88,8 +85,8 @@ CIV3_THISCALL(player_find_enemy_near, 9) {
 		if (in_sight) {
 			const auto player = static_cast<int32_t>(id);
 			owner = static_cast<uint32_t>(
-				by_sight ? civ3::direct_at<civ3::map::combat_occupier_at>(c, occupier_depth, x_at, y_at, player, true)
-				         : civ3::direct_at<civ3::map::occupier_at>(c, occupier_depth, x_at, y_at, player, true));
+				by_sight ? civ3::direct_at<civ3::map::combat_occupier_at>(c, depth, x_at, y_at, player, true)
+				         : civ3::direct_at<civ3::map::occupier_at>(c, depth, x_at, y_at, player, true));
 			if (owner == 0xFFFFFFFFu) continue;
 		} else {
 			owner = static_cast<uint32_t>(civ3::direct<civ3::map::city_owner_at>(c, x_at, y_at));
@@ -104,7 +101,7 @@ CIV3_THISCALL(player_find_enemy_near, 9) {
 		if (at_peace_only && p.at_war()[owner]) continue;
 		if (!with_barbarians && owner == barbarians) continue;
 		if (camps_need_units && owner == barbarians && has_camp(c, tile(c, map, nx, ny), barbarians) &&
-		    civ3::direct_at<civ3::map::count_units_at>(c, occupier_depth, x_at, y_at, barbarians, any, any, any) <= 1)
+		    civ3::direct_at<civ3::map::count_units_at>(c, depth, x_at, y_at, barbarians, any, any, any) <= 1)
 			continue;
 		if (found) rc::wr32(c.mem, found, static_cast<uint32_t>(i));
 		return (found & 0xFFFFFF00u) | 1;

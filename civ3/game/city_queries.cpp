@@ -8,15 +8,11 @@
 // The original reads the owner's fields at addresses of their own (the
 // players_ globals), which the tester keeps apart from `players`, and
 // inlines the look-ups of the owner's improvements without building them,
-// of the city list and of the tiles around a city. Only controls_tile calls
-// a query that saves callee-saved registers where the game's date reads them
-// (units::Holding): the strengths and is_visible_to save edi, which holds
-// the unit list's slots there, and they, the player's is_enemy_unit and the
-// tile's stack are called at the original's depth. Where the original passes
+// of the city list and of the tiles around a city. Where the original passes
 // the address of a local or of an argument slot (neighbor_offset's offsets,
-// the walk's next slot), it stays where the original has it; what else it
-// keeps in its frame and its argument slots, which its `ret` pops, nothing
-// reads.
+// the walk's next slot), it stays where the original has it, and the calls
+// are below it; what else it keeps in its frame and its argument slots,
+// which its `ret` pops, nothing reads.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/building.h"
@@ -57,7 +53,6 @@ using civ3::Tile;
 using civ3::Unit;
 using civ3::biq::Building;
 using civ3::biq::UnitType;
-using civ3::units::holding;
 using rc::Cpu;
 
 constexpr uint32_t player_size = sizeof(Player::Layout);
@@ -257,10 +252,10 @@ int32_t net_commerce(rc::Cpu& c, City city, int32_t kind, bool science_age) {
 // The offsets are locals 0xc and 8 (Steam's) or 0x10 and 0xc (GOG's) below
 // the entry esp, the walk's next slot n's argument slot.
 bool controls_tile(rc::Cpu& c, City city, int32_t n, bool consider_enemies) {
-	constexpr uint32_t depth = 0x1c;
+	constexpr uint32_t depth = off(0xc, 0x10);
 	if (n == 0) return true;
 	if (n >= city_tiles) return false;
-	const uint32_t dx = c.esp - off(0xc, 0x10), dy = dx + 4;
+	const uint32_t dx = c.esp - depth, dy = dx + 4;
 	direct_at<map::neighbor_offset>(c, depth, n, gaddr<int32_t>(dx), gaddr<int32_t>(dy));
 	const Map map = the_map(c);
 	const int32_t x = direct_at<map::wrap_x>(c, depth, map, plus(city.x(), Field<int32_t>(c.mem, dx)));
@@ -274,13 +269,11 @@ bool controls_tile(rc::Cpu& c, City city, int32_t n, bool consider_enemies) {
 		const IdList units = the_unit_list(c);
 		const Unit u = find_unit(units, slot);
 		if (!u) continue;
-		const bool enemy = holding(c, {.edi = units.slots().get()}, [&] {
-			if (direct_at<units::attack_strength>(c, depth, u) <= 0 && direct_at<units::defence_strength>(c, depth, u) <= 0)
-				return false;
-			return owner_method(c, depth, civ3_player_is_enemy_unit, city, {u.addr}) &&
-			       direct_at<units::is_visible_to>(c, depth, u, -1, 1u);
-		});
-		if (enemy) return false;
+		if (direct_at<units::attack_strength>(c, depth, u) <= 0 && direct_at<units::defence_strength>(c, depth, u) <= 0)
+			continue;
+		if (owner_method(c, depth, civ3_player_is_enemy_unit, city, {u.addr}) &&
+		    direct_at<units::is_visible_to>(c, depth, u, -1, 1u))
+			return false;
 	}
 	return true;
 }
@@ -319,10 +312,9 @@ bool can_build_unit(rc::Cpu& c, City city, int32_t type, bool exclude_upgradable
 	                                                       city) != 0;
 }
 
-// The radius's offsets are locals 0x10 and 0xc below the entry esp, below
-// which the original calls 0x28 (Steam's) or 0x2c (GOG's) below it.
+// The radius's offsets are locals 0x10 and 0xc below the entry esp.
 bool can_build_improvement(rc::Cpu& c, City city, int32_t b, uint32_t strict) {
-	constexpr uint32_t depth = off(0x28, 0x2c);
+	constexpr uint32_t depth = 0x10;
 	const Map map = the_map(c);
 	if (!owner_method(c, depth, civ3_player_can_build_improvement, city, {u32(b), strict})) return false;
 	if (direct_at<has_improvement>(c, depth, city, b, true) || obsolete(c, depth, city, b)) return false;
@@ -357,7 +349,7 @@ bool can_build_improvement(rc::Cpu& c, City city, int32_t b, uint32_t strict) {
 	    city.id() == owner_field<int32_t>(c, city, globals::players_capital))
 		return false;
 	if (bldg.flags() & Building::required_resources_in_radius) {
-		const uint32_t dx = c.esp - 0x10, dy = dx + 4;
+		const uint32_t dx = c.esp - depth, dy = dx + 4;
 		for (uint32_t i = 0; i < 2; ++i) {
 			const int32_t r = bldg.required_resources()[i];
 			if (r == -1) continue;

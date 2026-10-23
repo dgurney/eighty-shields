@@ -606,20 +606,11 @@ which each filter asks first; "in c" is `c == -1` or the unit's
 
 The enemy scan counts with filter 0 and -1, -1, -1: the units of a camp.
 
-**Registers and frames.** The units' queries these call save callee-saved
-registers where the game's date reads them (`docs/re/units.md`, "The
-queries", and `docs/re/stack.md`): `has_ability` saves ebx (Steam's top
-three bytes) and edi, and its callers `attack_strength`,
-`defence_strength` and `is_visible_to` pass on the edi they are called with.
-So these call at the original's depths (16 below the entry esp in
-`occupier_at` and the count, 16 in Steam's combat and 12 in GOG's, 20 in
-Steam's `holder_at` and 16 in GOG's, 4 in `unit_owner_seen_by`), with the
-registers the original holds there (`units::Holding`): what the combat has
-found so far in edi, and the caller's ebx in its top bytes; the walk's next
-slot in edi and the player in ebx for `occupier_at`; y in edi and Steam's
-player in ebx for `holder_at`; a in edi and b in ebx for the count. Their
-own frames no run reads (`kept.json`). The combat keeps the walk's next
-slot in x's argument slot, the count in y's, and `occupier_at` in edi.
+**Registers and frames.** No run reads their frames, nor those of the
+units' queries they call (`kept.json`; `docs/re/units.md`, "What they
+keep"), so they keep none and call from their entry esp. The combat keeps
+the walk's next slot in x's argument slot, the count in y's, and
+`occupier_at` in edi.
 `holder_at` keeps more there, which the hand-written function writes as
 the original does: Steam keeps what it finds in y's slot and the walks'
 next slot in x's; GOG halves x's low word in its slot, keeps the building's

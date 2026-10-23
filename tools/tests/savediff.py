@@ -144,15 +144,23 @@ def load(path: str) -> bytes | None:
 
 
 def records(a: bytes, b: bytes) -> list[tuple[int, str, int]]:
-    """(file offset, FOURCC, size) of the records found in both files."""
+    """(file offset, FOURCC, size) of the records found in both files. Not
+    one that starts in the bytes of UNSET of a record before it: those can
+    hold a stale record header (a date's, "DATE" and 0x54), whose "record"
+    would take in the real ones after it."""
     out = []
+    # The ranges of UNSET found so far, sorted, which do not overlap.
+    unset: list[tuple[int, int]] = []
     for m in re.finditer(rb"(?=[A-Z][A-Z0-9 ]{3})", a):
         p = m.start()
         tag = a[p:p + 4].decode()
         if tag in FOURCCS and a[p:p + 8] == b[p:p + 8]:
             size = int.from_bytes(a[p + 4:p + 8], "little")
-            if 0 < size < MAX_SIZE and p + 8 + size <= len(a):
+            k = bisect.bisect_right(unset, (p, MAX_SIZE << 32)) - 1
+            if 0 < size < MAX_SIZE and p + 8 + size <= len(a) and not (k >= 0 and unset[k][1] >= p):
                 out.append((p, tag, size))
+                for lo, hi in UNSET.get((tag, size), ()):
+                    bisect.insort(unset, (p + 8 + lo, p + 8 + hi))
     return out
 
 

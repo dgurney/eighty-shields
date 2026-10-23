@@ -14,8 +14,6 @@
 #include "civ3/native.h"
 #include "civ3/view.h"
 
-#include <optional>
-
 namespace civ3 {
 
 // The ids of the units that escort a unit, a record of its own (IDLS) inside
@@ -429,44 +427,17 @@ CIV3_NATIVE(thiscall, civ3::units::can_disembark_anything, unit_can_disembark_an
 
 namespace civ3::units {
 
-// The game's date is copied from a stack temporary that nothing sets in full
-// (docs/re/stack.md, "What the reads change"), and holds bytes of the frames
-// of has_ability, max_move_points, max_hit_points (Steam's) and the unit
-// type's max_move_points (tools/recomp/data/kept.json): the registers they
-// save among them. Their callers, and the callers of what calls them, call at
-// the original's depths and set the callee-saved registers as the original
-// holds them at the call: set for the call, then the caller's again. Those
-// not given keep what the caller holds.
-struct Holding {
-	std::optional<uint32_t> ebx = {}, esi = {}, edi = {}, ebp = {};
-};
-
-template <class F> auto holding(rc::Cpu& c, const Holding& h, F&& f) {
-	const uint32_t ebx = c.ebx, esi = c.esi, edi = c.edi, ebp = c.ebp;
-	if (h.ebx) c.ebx = *h.ebx;
-	if (h.esi) c.esi = *h.esi;
-	if (h.edi) c.edi = *h.edi;
-	if (h.ebp) c.ebp = *h.ebp;
-	const auto r = f();
-	c.ebx = ebx;
-	c.esi = esi;
-	c.edi = edi;
-	c.ebp = ebp;
-	return r;
-}
-
 // A walk of the units on a tile as the original's: the first through the
 // tile's get_unit and tile_units_get, with the walk's `next` a local of the
 // frame at `next` (its address is passed), and the others as the original
-// inlines tile_units_get. The calls are `depth` below the entry esp, the
-// virtual one 4 lower: below tile_units_get's second argument, which the
-// original pushes first.
+// inlines tile_units_get. The calls are `depth` below the entry esp, below
+// `next` where it is a local.
 struct Stack {
 	rc::Cpu& c;
 	uint32_t next;
 
 	int32_t first(const Tile& t, uint32_t depth) const {
-		const auto slot = static_cast<int32_t>(virtual_at(c, depth + 4, t.addr, Tile::get_unit));
+		const auto slot = static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::get_unit));
 		return direct_at<tile_units::get>(c, depth, the_tile_units(c), slot, gaddr<int32_t>(next));
 	}
 	int32_t after() const {

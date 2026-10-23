@@ -359,25 +359,17 @@ after reading its owner (0x005ca1f1), GOG does not.
 ### What they keep
 
 The game's date is copied from a stack temporary that nothing sets in full
-(`docs/re/stack.md`, "What the reads change"), and in the stack audit's
-runs it holds bytes of the frames of `has_ability`, `max_move_points`,
-`max_hit_points` (Steam) and the type's `max_move_points`
-(`tools/recomp/data/kept.json`): the save class's reads. So those write, as
-they return, what the original's frame holds there, from the entry esp:
-
-| Function | Steam | GOG |
-|---|---|---|
-| `has_ability` | -20 the return address of the last type's test, -16 the ability, -12 edi, -3 to -1 ebx's top bytes | -20 and -12 the same |
-| `max_move_points` | -4 this or the walk's `next`, -8 ebx, -12 ebp; then for the type's -16 the owner, -20 the type and -24 the call's return, else -16 esi, -20 edi and -24 y, the walk's local's address or the last call's return | -4 this, -12 ebx, -16 ebp; -20, -24, -28 as Steam's -16 to -24 |
-| `max_hit_points` | -16 esi, -20 edi; -24 0x12 and -28 the ability's return, or for an army y and x, the walk's local's address and first slot, or the last call's return | none |
-| `unit_type::max_move_points` | -4 edi | -4 edi |
-
-The saved registers are the caller's, so the queries call these and the
-functions that call them (`army_type`, `can_see_tile`, the recursion of an
-army's walk) at the original's depths, with the callee-saved registers the
-original holds at each call (`Holding`): for instance `army_type`'s second
-`has_ability` sees ebx holding the tiles' units' slots in Steam and edi the
-unit. `escortee` keeps edx's top half in GOG, which it leaves alone.
+(`docs/re/stack.md`, "What the reads change"), and in the stack audit's runs
+it holds bytes of the frames of `has_ability`, `max_move_points`,
+`max_hit_points` (Steam) and the type's `max_move_points`. Nothing reads
+those bytes (`docs/re/stack.md`, "Loading the date's bytes"), so these keep
+no frame, as the other queries keep none: they call from their entry esp,
+or below the walks' `next` and `is_visible_to`'s dx and dy, locals whose
+addresses they pass on, where the original's frames have them. From #116 to
+#131 they wrote the original's frame bytes as they returned, and their
+callers called them at the original's depths with the callee-saved
+registers the original holds there. `escortee` keeps edx's top half in GOG,
+which it leaves alone.
 
 ## Moving and transport
 
@@ -493,31 +485,25 @@ amphibious unit with attack that has not attacked or has blitz.
 
 ### Registers and frames
 
-They call `has_ability`, `army_type`, `max_move_points` and the strengths,
-whose frames the date reads ("What they keep"), at the original's depths
-with the registers the original holds there. Where they differ by release
-(`can_pass_between`'s edi is to_y in Steam's sea branch and to_x halved in
-its low word in GOG's, from the tile's index, and `this` in GOG's land
-branch; `can_load` keeps the transport in edi in Steam and the passenger in
-GOG, and asks GOG's room as what is carried, then the capacity; GOG's
-`can_disembark_anything` asks `army_type` with the edi it was called with),
-`civ3/game/unit_moves.cpp` says which. `select_transport`'s room is asked
-with edi where the inlined strcat left it: past the terminator in Steam,
-at it in GOG, whose compiler copies the one-character strings as words.
-Where the original keeps a walk's next slot in an argument slot (x's,
-the passenger's, the flag's), the hand-written walk keeps it there; the
-other values the original keeps in its argument slots (a corner's y, the
-army's type, the room's class, the first transport) are in the frame its
-`ret` pops, which nothing reads.
+They keep no frame ("What they keep"): they call from their entry esp, or
+below the locals whose addresses they pass on, where the original's frames
+have them (`can_pass_between`'s corner offsets, `can_move_to_adjacent_tile`'s
+dx and the holders that `unit_holders_at` fills, `select_transport`'s walk
+slot and the free room's text). GOG asks a transport's room as what it
+carries, then its capacity, Steam the other way round. Where the original
+keeps a walk's next slot in an argument slot (x's, the passenger's, the
+flag's), the hand-written walk keeps it there; the other values the
+original keeps in its argument slots (a corner's y, the army's type, the
+room's class, the first transport) are in the frame its `ret` pops, which
+nothing reads.
 
 ## Hand-written
 
 The base's constructor, the unit's and the record's size, write and read
 are `readable` (`civ3/game/unit.cpp`): later code reads nothing of their
 frames or of the ecx and edx they leave (`tools/recomp/data/kept.json`), so
-they keep none, but read the allocator's byte where the original does, and
-call `add_escorter` at the original's depth, as the save class's reads find
-its frame there. The escorters' reset and
+they keep none, but read the allocator's byte where the original does. The
+escorters' reset and
 records, the animation's constructor, `set_escortee` and `add_escorter`
 stay recompiled: they are other objects' code (the vector's insert, the
 animation's, the map's distances), which the views of those objects will

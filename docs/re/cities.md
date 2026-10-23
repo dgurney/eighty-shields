@@ -383,12 +383,9 @@ byte, false. With `consider_enemies` and the tile in bounds
 unit list inlined) that can attack or defend (`units::attack_strength` or
 `defence_strength` above 0) and that the owner takes for an enemy's
 (0x00564e30 / 0x00558f70, C3X's Leader_is_enemy_unit) and that is visible
-(`units::is_visible_to(-1, 1)`) makes it false. The strengths and
-is_visible_to save edi where the game's date reads it
-(`docs/re/units.md`, "The queries"): it holds the unit list's slots there,
-and they and the enemy test are called 0x1c below the entry esp, as is the
-stack's walk; neighbor_offset's offsets are locals 0xc and 8 (Steam) or
-0x10 and 0xc (GOG) below it.
+(`units::is_visible_to(-1, 1)`) makes it false. neighbor_offset's offsets
+are locals 0xc and 8 (Steam) or 0x10 and 0xc (GOG) below the entry esp,
+and the calls are below them.
 
 **Growth.** `requires_improvement_to_grow()` gives, from the town's largest
 size (`Rules::city_level_max_size[0]`, the scenario's +0x3ddc) on, where the
@@ -439,8 +436,8 @@ resource is on none of the 21 tiles around in the owner's territory, as the
 owner sees them (0x005e9710 / 0x005da1a0, C3X's
 Tile_get_resource_visible_to), the tiles wrapped inline; and where the
 landmass's key is in the owner's table. neighbor_offset's offsets are
-locals 0x10 and 0xc below the entry esp in both releases, and its calls
-0x28 (Steam) or 0x2c (GOG) below it.
+locals 0x10 and 0xc below the entry esp in both releases, and the calls
+below them.
 
 **Defence.** `building_defence_bonus()` is the largest `defence_bonus`
 (+0xa4) of the improvements it has, not obsolete, but those with a

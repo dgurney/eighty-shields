@@ -2,17 +2,13 @@
 // (civ3/include/civ3/game/unit.h, docs/re/units.md, "Moving and transport"):
 // whether a unit can step to a neighbouring tile, and why not, whether it can
 // board a transport, which one, and whether what it carries can go ashore.
-// The code is the same in both releases but for the registers and frames
-// below.
+// The code is the same in both releases but for the frames below and the
+// order of a few calls.
 //
-// The unit queries they call save callee-saved registers where the game's
-// date reads them (units::Holding): has_ability and army_type ebx (Steam's)
-// and edi, max_move_points all four, the strengths and is_visible_to edi.
-// So every call is at the original's depth, and those hold the registers the
-// original holds there. Where the original passes the address of a local or
-// of an argument slot (the walks' next slots, neighbor_offset's offsets), it
-// stays where the original has it; what else the original keeps in its
-// argument slots, which its `ret` pops, nothing reads.
+// Where the original passes the address of a local or of an argument slot
+// (the walks' next slots, neighbor_offset's offsets, the holders' array), it
+// stays where the original has it, and the calls are below it; what else the
+// original keeps in its argument slots, which its `ret` pops, nothing reads.
 
 #include "civ3/game/biq/terrain.h"
 #include "civ3/game/biq/unit_type.h"
@@ -41,8 +37,6 @@ using civ3::Tile;
 using civ3::Unit;
 using civ3::biq::Terrain;
 using civ3::biq::UnitType;
-using civ3::units::Holding;
-using civ3::units::holding;
 using civ3::units::Stack;
 using rc::Cpu;
 
@@ -112,26 +106,20 @@ int32_t moves_left(Cpu& c, uint32_t depth, const Unit& u, int32_t used) {
 	return v < 0 ? 0 : v > most_moves ? most_moves : v;
 }
 
-// The room left on a transport: capacity less what it carries, called in
-// each release's order, as the original's free room is computed twice.
-struct Room {
-	int32_t capacity, carried;
-	int32_t left() const { return static_cast<int32_t>(static_cast<uint32_t>(capacity) - static_cast<uint32_t>(carried)); }
-};
-template <class OnCapacity> Room room(Cpu& c, uint32_t depth, const Unit& t, OnCapacity&& on_capacity) {
-	Room r{};
-	const auto capacity = [&] {
-		return static_cast<int32_t>(on_capacity(r, [&] { return civ3::method_at(c, depth, civ3_unit_capacity, t.addr); }));
-	};
-	const auto carried = [&] { return static_cast<int32_t>(civ3::method_at(c, depth, civ3_unit_carried_count, t.addr)); };
+// The room left on a transport: its capacity less what it carries, asked in
+// each release's order.
+int32_t room(Cpu& c, uint32_t depth, const Unit& t) {
+	const auto capacity = [&] { return civ3::method_at(c, depth, civ3_unit_capacity, t.addr); };
+	const auto carried = [&] { return civ3::method_at(c, depth, civ3_unit_carried_count, t.addr); };
+	uint32_t has, used;
 	if constexpr (civ3::release_is_gog) {
-		r.carried = carried();
-		r.capacity = capacity();
+		used = carried();
+		has = capacity();
 	} else {
-		r.capacity = capacity();
-		r.carried = carried();
+		has = capacity();
+		used = carried();
 	}
-	return r;
+	return static_cast<int32_t>(has - used);
 }
 
 bool at_war(const Cpu& c, int32_t player, int32_t other) {
@@ -141,18 +129,10 @@ bool at_war(const Cpu& c, int32_t player, int32_t other) {
 	return rc::rd8(c.mem, at + static_cast<uint32_t>(other)) != 0;
 }
 
-// x halved in its low word, as the original computes a tile's index in a
-// register it keeps: `mov cx, si; shr cx, 1`.
-uint32_t halved(int32_t x) {
-	const auto v = static_cast<uint32_t>(x);
-	return (v & 0xFFFF0000) | (v & 0xFFFF) >> 1;
-}
 int32_t plus(int32_t a, uint32_t b) { return static_cast<int32_t>(static_cast<uint32_t>(a) + b); }
 
-// The game's temporary string, appended to as the original inlines strcat,
-// and where the original's copy of a one-character string leaves edi: past
-// the terminator in Steam's, at it in GOG's, which copies those as words.
-uint32_t append(Cpu& c, uint32_t s) {
+// The game's temporary string, appended to as the original inlines strcat.
+void append(Cpu& c, uint32_t s) {
 	uint32_t end = civ3::globals::temp_str;
 	while (rc::rd8(c.mem, end)) ++end;
 	uint8_t b;
@@ -160,7 +140,6 @@ uint32_t append(Cpu& c, uint32_t s) {
 		b = rc::rd8(c.mem, s++);
 		rc::wr8(c.mem, end++, b);
 	} while (b);
-	return civ3::release_is_gog ? end - 1 : end;
 }
 
 } // namespace
@@ -168,20 +147,16 @@ uint32_t append(Cpu& c, uint32_t s) {
 namespace civ3::units {
 
 // The corners' offsets are the locals below `this` in Steam's frame, above
-// it in GOG's. The calls hold the registers has_ability and army_type save
-// as the original holds them: in ebx y or the second corner's y for a sea
-// unit, else the owner's upper half with to_x halved below; in edi Steam's
-// to_y, GOG's to_x halved for a sea unit and `this` for the others.
+// it in GOG's.
 int32_t can_pass_between(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t to_x, int32_t to_y, bool transport) {
-	constexpr uint32_t depth = 0x1c;
-	const uint32_t dx = c.esp - off(0xc, 8), dy = c.esp - off(8, 4);
+	constexpr uint32_t depth = off(0xc, 8);
+	const uint32_t dx = c.esp - depth, dy = dx + 4;
 	const int32_t owner = u.owner();
 	if (direct_at<map::city_owner_at>(c, depth, to_x, to_y) == owner) return 0;
 	const int32_t cls = type_of(c, u.type()).unit_class();
 	if (cls == UnitType::air) return 0;
 	const Map map = the_map(c);
 	if (cls == UnitType::sea) {
-		uint32_t ebx = static_cast<uint32_t>(y);
 		if (is_water(c, depth, tile_there(c, depth, map, x, y)) && is_water(c, depth, tile_there(c, depth, map, to_x, to_y))) {
 			const auto n = static_cast<int32_t>(method_at(c, depth, civ3_map_neighbor_index, map.addr,
 			                                              {static_cast<uint32_t>(x), static_cast<uint32_t>(y),
@@ -197,39 +172,27 @@ int32_t can_pass_between(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t to_x,
 				};
 				const auto [ax, ay] = corner(n + 6);
 				const auto [bx, by] = corner(n);
-				ebx = static_cast<uint32_t>(by);
 				const auto water_at = [&](int32_t cx, int32_t cy) {
 					return on_map(map, cx, cy) && is_water(c, depth, tile_there(c, depth, map, cx, cy));
 				};
 				if (!water_at(ax, ay) && !water_at(bx, by)) return 2;
 			}
 		}
-		// GOG's can_disembark_anything asks army_type with the edi it gets.
-		const auto disembarks = [&] {
-			return holding(c, {.edi = static_cast<uint32_t>(release_is_gog ? to_x : to_y)},
-			               [&] { return direct_at<can_disembark_anything>(c, depth, u, to_x, to_y); });
-		};
-		if (!transport || !disembarks()) {
+		if (!transport || !direct_at<can_disembark_anything>(c, depth, u, to_x, to_y)) {
 			if (!is_water(c, depth, tile_there(c, depth, map, to_x, to_y))) return 2;
 		}
 		const Terrain t = terrain_of(c, terrain_type(c, depth, tile_there(c, depth, map, to_x, to_y)));
 		if (!t.impassable()) {
-			// GOG's edi is to_x halved in its low word, from the tile's index.
-			const uint32_t edi = release_is_gog ? halved(to_x) : static_cast<uint32_t>(to_y);
-			const bool on_wheels = holding(c, {.ebx = ebx, .edi = edi},
-			                               [&] { return ability_of(c, depth, u, wheeled); });
-			if (!on_wheels || !t.impassable_by_wheeled()) return 0;
+			if (!ability_of(c, depth, u, wheeled) || !t.impassable_by_wheeled()) return 0;
 		}
 		return 4;
 	}
-	const uint32_t ebx = (static_cast<uint32_t>(owner) & 0xFFFF0000) | (halved(to_x) & 0xFFFF);
-	const uint32_t edi = release_is_gog ? u.addr : static_cast<uint32_t>(to_y);
 	if (is_water(c, depth, tile_there(c, depth, map, to_x, to_y))) {
 		if (!direct_at<select_transport>(c, depth, u, to_x, to_y, false) || !transport) return 3;
 	}
 	const Terrain t = terrain_of(c, terrain_type(c, depth, tile_there(c, depth, map, to_x, to_y)));
 	if (!t.impassable()) {
-		const int32_t of_army = holding(c, {.ebx = ebx, .edi = edi}, [&] { return army_type_of(c, depth, u); });
+		const int32_t of_army = army_type_of(c, depth, u);
 		if (!type_or_army_has(c, depth, u, of_army, wheeled) || !t.impassable_by_wheeled()) return 0;
 	}
 	const auto road = [&](int32_t tx, int32_t ty) {
@@ -243,42 +206,27 @@ int32_t can_pass_between(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t to_x,
 // tile in the direction (its place, the player whose units are there, the
 // owner of its city, colony or camp, and the first of those), dy in the
 // direction's argument slot, and the walk's next slot in the last argument's.
-// Its calls hold in ebx y + dy with that byte or whether the tile
-// has a city below, then the holder, in edi the moves it used, then
-// army_type's result or the owner, and max_move_points the caller's ebp.
 int32_t can_move_to_adjacent_tile(rc::Cpu& c, Unit u, int32_t direction, bool amphibious_attack) {
-	constexpr uint32_t depth = 0x28;
+	constexpr uint32_t depth = 0x18;
 	const uint32_t dir_slot = c.esp + 4, flag_slot = c.esp + 8;
-	const uint32_t dx = c.esp - 0x18, found = c.esp - 0x14;
+	const uint32_t dx = c.esp - depth, found = dx + 4;
 	const Map map = the_map(c);
 	const int32_t owner = u.owner();
 	direct_at<map::neighbor_offset>(c, depth, direction, gaddr<int32_t>(dx), gaddr<int32_t>(dir_slot));
 	const int32_t nx = direct_at<map::wrap_x>(c, depth, map, plus(u.x(), rc::rd32(c.mem, dx)));
-	const int32_t moved_y = plus(u.y(), rc::rd32(c.mem, dir_slot));
-	const int32_t ny = direct_at<map::wrap_y>(c, depth, map, moved_y);
+	const int32_t ny = direct_at<map::wrap_y>(c, depth, map, plus(u.y(), rc::rd32(c.mem, dir_slot)));
 	if (method_at(c, depth, civ3_unit_holders_at, u.addr,
 	              {found, static_cast<uint32_t>(nx), static_cast<uint32_t>(ny)}) == 1)
 		return 0x10;
 	const auto at = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, found + 4 * k)); };
 	const auto water = static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile_at>(c, depth, u.x(), u.y()).addr,
 	                                                   Tile::is_water));
-	uint32_t ebx = (static_cast<uint32_t>(moved_y) & 0xFFFFFF00) | water;
-	const int32_t used = u.moves_used();
-	if (holding(c, {.ebx = ebx, .esi = u.addr, .edi = static_cast<uint32_t>(used)},
-	            [&] { return moves_left(c, depth + 8, u, used); }) == 0)
-		return 2;
-	uint32_t edi = static_cast<uint32_t>(used);
-	const auto held = [&](auto f) { return holding(c, {.ebx = ebx, .edi = edi}, f); };
-	const auto has = [&](uint32_t ability) { return held([&] { return ability_of(c, depth, u, ability); }); };
-	const auto attack = [&] { return held([&] { return attack_of(c, depth, u); }); };
+	if (moves_left(c, depth, u, u.moves_used()) == 0) return 2;
+	const auto has = [&](uint32_t ability) { return ability_of(c, depth, u, ability); };
+	const auto attack = [&] { return attack_of(c, depth, u); };
 	const auto attacked = [&] { return (u.status() & has_attacked) && !has(blitz); };
-	// Whether its type or its army's has hidden nationality; edi holds
-	// army_type's result after it.
-	const auto hidden = [&] {
-		const int32_t of_army = held([&] { return army_type_of(c, depth, u); });
-		edi = static_cast<uint32_t>(of_army);
-		return type_or_army_has(c, depth, u, of_army, hidden_nationality);
-	};
+	// Whether its type or its army's has hidden nationality.
+	const auto hidden = [&] { return type_or_army_has(c, depth, u, army_type_of(c, depth, u), hidden_nationality); };
 	const auto peaceful = [&](int32_t other) { return other > 0 && other != owner && !at_war(c, owner, other); };
 	const bool land = type_of(c, u.type()).unit_class() == UnitType::land;
 	const int32_t holder = at(3);
@@ -290,7 +238,6 @@ int32_t can_move_to_adjacent_tile(rc::Cpu& c, Unit u, int32_t direction, bool am
 			if ((u.status() & has_attacked) && !has(blitz) && !amphibious_attack) return 5;
 		}
 		const bool city = direct_at<tile::has_city>(c, depth, tile_there(c, depth, map, at(0), at(1)));
-		ebx = (ebx & 0xFFFFFF00) | city;
 		if (attacked()) {
 			if (city || !hidden()) return 8;
 		}
@@ -312,7 +259,6 @@ int32_t can_move_to_adjacent_tile(rc::Cpu& c, Unit u, int32_t direction, bool am
 			}
 		}
 		if (walk) {
-			edi = static_cast<uint32_t>(owner);
 			const IdList units = the_unit_list(c);
 			const auto next = [&](int32_t slot) {
 				return direct_at<tile_units::get>(c, depth, the_tile_units(c), slot, gaddr<int32_t>(flag_slot));
@@ -322,7 +268,7 @@ int32_t can_move_to_adjacent_tile(rc::Cpu& c, Unit u, int32_t direction, bool am
 			                                              flag_slot}));
 			     slot != -1; slot = next(static_cast<int32_t>(rc::rd32(c.mem, flag_slot)))) {
 				const Unit v(c, direct_at<id_list::object>(c, depth, units, slot));
-				if (v && v.owner() != owner && held([&] { return defence_of(c, depth, v); }) > 0) return 6;
+				if (v && v.owner() != owner && defence_of(c, depth, v) > 0) return 6;
 			}
 		}
 		if (!done && attacked()) return 8;
@@ -335,80 +281,53 @@ int32_t can_move_to_adjacent_tile(rc::Cpu& c, Unit u, int32_t direction, bool am
 	default: break;
 	}
 	const int32_t first = at(4);
-	ebx = static_cast<uint32_t>(first);
 	if (hidden()) return 0;
 	return peaceful(first) ? 9 : 0;
 }
 
 // The walk of an army's units keeps its next slot in the passenger's
-// argument slot. The calls hold in ebx what the original computes
-// there: room, counts and army_type's results; in edi Steam's the
-// transport, GOG's the passenger.
+// argument slot.
 bool can_load(rc::Cpu& c, Unit t, Unit p) {
-	constexpr uint32_t depth = off(0x10, 0xc), walk_depth = 0x10;
 	const uint32_t p_slot = c.esp + 4;
-	const uint32_t edi = release_is_gog ? p.addr : t.addr;
-	uint32_t ebx = c.ebx;
-	const auto held = [&](auto f) { return holding(c, {.ebx = ebx, .edi = edi}, f); };
-	const auto has = [&](const Unit& u, uint32_t ability) {
-		return held([&] { return ability_of(c, depth, u, ability); });
-	};
-	// The room: Steam's ebx holds the capacity as it asks what is carried,
-	// GOG's what is carried as it asks the capacity.
-	const auto room_left = [&](uint32_t d) {
-		const Room r = room(c, d, t, [&](const Room& so_far, auto call) {
-			if constexpr (release_is_gog) ebx = static_cast<uint32_t>(so_far.carried);
-			return held(call);
-		});
-		ebx = release_is_gog ? static_cast<uint32_t>(r.carried) : static_cast<uint32_t>(r.left());
-		return r.left();
-	};
+	const auto has = [&](const Unit& u, uint32_t ability) { return ability_of(c, 0, u, ability); };
 	if (p.addr == t.addr) return false;
-	if (room_left(depth) < 0) return false;
-	if (room_left(depth) <= 0) return false;
+	if (room(c, 0, t) < 0) return false;
+	if (room(c, 0, t) <= 0) return false;
 	if (t.container() != -1) return false;
 	const UnitType pt = type_of(c, p.type());
 	int32_t carries = pt.capacity();
 	if (has(p, army)) {
 		const Player owner = player(c, static_cast<uint32_t>(p.owner().get()));
-		if (direct_at<players::count_wonders_with_small_flag>(c, depth, owner, carries_one_more, City{c, 0}) > 0)
+		if (direct<players::count_wonders_with_small_flag>(c, owner, carries_one_more, City{c, 0}) > 0)
 			carries = static_cast<int32_t>(static_cast<uint32_t>(carries) + 1);
 	}
 	if (carries != 0) {
 		if (!has(p, army) || has(t, army)) return false;
-		int32_t left = room_left(walk_depth);
+		int32_t left = room(c, 0, t);
 		if (left < 0) left = 0;
-		else left = room_left(walk_depth);
+		else left = room(c, 0, t);
 		uint32_t n = 0;
 		const IdList units = the_unit_list(c);
-		for (auto slot = static_cast<int32_t>(call_at(c, walk_depth, civ3_tile_first_unit_at,
-		                                             {static_cast<uint32_t>(p.x().get()), static_cast<uint32_t>(p.y().get()),
-		                                              p_slot}));
-		     slot != -1; slot = direct_at<tile_units::get>(c, walk_depth, the_tile_units(c),
-		                                                   static_cast<int32_t>(rc::rd32(c.mem, p_slot)), gaddr<int32_t>(p_slot))) {
-			const Unit v(c, direct_at<id_list::object>(c, walk_depth, units, slot));
-			if (v && v.container() == p.id())
-				n += 1 + static_cast<uint32_t>(method_at(c, walk_depth, civ3_unit_carried_count, v.addr));
+		for (auto slot = static_cast<int32_t>(call(c, civ3_tile_first_unit_at,
+		                                          {static_cast<uint32_t>(p.x().get()), static_cast<uint32_t>(p.y().get()),
+		                                           p_slot}));
+		     slot != -1; slot = direct<tile_units::get>(c, the_tile_units(c), static_cast<int32_t>(rc::rd32(c.mem, p_slot)),
+		                                                gaddr<int32_t>(p_slot))) {
+			const Unit v(c, direct<id_list::object>(c, units, slot));
+			if (v && v.container() == p.id()) n += 1 + call_method(c, civ3_unit_carried_count, v.addr);
 		}
-		ebx = n + 1;
-		if (left < static_cast<int32_t>(ebx)) return false;
+		if (left < static_cast<int32_t>(n + 1)) return false;
 	}
 	const int32_t p_class = pt.unit_class();
-	// army_type's result is in ebx after it.
 	const auto type_or_army = [&](const Unit& u, uint32_t ability) {
-		const int32_t of_army = held([&] { return army_type_of(c, depth, u); });
-		ebx = static_cast<uint32_t>(of_army);
-		return type_or_army_has(c, depth, u, of_army, ability);
+		return type_or_army_has(c, 0, u, army_type_of(c, 0, u), ability);
 	};
 	const UnitType tt = type_of(c, t.type());
 	if (p_class != (type_or_army(t, carries_only_aircraft) ? UnitType::air : UnitType::land)) return false;
+	if (has(t, army) && pt.unit_class() != tt.unit_class()) return false;
 	if (has(t, army)) {
-		ebx = static_cast<uint32_t>(tt.unit_class());
-		if (pt.unit_class() != tt.unit_class()) return false;
-	}
-	if (has(t, army)) {
-		if (held([&] { return attack_of(c, depth, p); }) <= 0) return false;
-		if (held([&] { return defence_of(c, depth, p); }) <= 0) return false;
+		if (attack_of(c, 0, p) <= 0) return false;
+		if (defence_of(c, 0, p) <= 0) return false;
 	}
 	if (type_or_army(t, carries_only_foot_units)) {
 		if (pt.unit_class() != UnitType::land || !has(p, foot_unit)) return false;
@@ -418,13 +337,10 @@ bool can_load(rc::Cpu& c, Unit t, Unit p) {
 	return true;
 }
 
-// The frame: the walk's next slot, and below it the free room's text. The
-// calls
-// hold in ebx the transports found so far, which can_load's room and
-// Steam's has_ability save, and in edi x, then where the text's copy ended.
+// The frame: the walk's next slot, and above it the free room's text.
 Unit select_transport(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask) {
-	constexpr uint32_t depth = 0x68;
-	const uint32_t next = c.esp - 0x58, number = c.esp - 0x50;
+	constexpr uint32_t depth = 0x58;
+	const uint32_t next = c.esp - depth, number = next + 8;
 	const int32_t owner = u.owner();
 	const auto at_screen = [&] { return Field<int32_t>(c.mem, globals::screen_player) == owner; };
 	if (ask && at_screen())
@@ -436,12 +352,11 @@ Unit select_transport(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask) {
 	int32_t slot = s.first(direct_at<map::tile_at>(c, depth, x, y), depth);
 	if (slot == -1) return {c, 0};
 	const IdList units = the_unit_list(c);
-	uint32_t found = 0, edi = static_cast<uint32_t>(x);
+	uint32_t found = 0;
 	Unit first(c, 0);
 	do {
 		const Unit v = find_unit(units, slot);
-		if (v && v.owner() == owner &&
-		    holding(c, {.ebx = found, .edi = edi}, [&] { return direct_at<can_load>(c, depth, v, u); })) {
+		if (v && v.owner() == owner && direct_at<can_load>(c, depth, v, u)) {
 			++found;
 			if (!ask) return v;
 			if (found == 1) first = v;
@@ -456,19 +371,12 @@ Unit select_transport(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask) {
 				const uint32_t labels = rc::rd32(c.mem, globals::text_labels);
 				append(c, method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
 				                    {rc::rd32(c.mem, labels + off(0x318, 0x314))}));
-				edi = append(c, globals::str_space);
-				int32_t left = room(c, depth, v, [&](const Room&, auto call) {
-					return holding(c, {.ebx = found, .edi = edi}, call);
-				}).left();
-				if (left >= 0)
-					left = room(c, depth, v, [&](const Room&, auto call) {
-						return holding(c, {.ebx = found, .edi = edi}, call);
-					}).left();
-				else
-					left = 0;
+				append(c, globals::str_space);
+				int32_t left = room(c, depth, v);
+				left = left >= 0 ? room(c, depth, v) : 0;
 				call_at(c, depth, civ3__itoa, {static_cast<uint32_t>(left), number, 10});
 				append(c, number);
-				edi = append(c, globals::str_close_paren);
+				append(c, globals::str_close_paren);
 				method_at(c, depth, civ3_popup_add_choice, globals::popup_choices,
 				          {globals::temp_str, static_cast<uint32_t>(v.id().get())});
 			}
@@ -481,44 +389,33 @@ Unit select_transport(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask) {
 	return find_unit(units, choice);
 }
 
-// The walk of its tile's units keeps its next slot in x's argument slot. The
-// calls hold in ebx Steam's y, GOG's the unit, and in edi Steam's y, then
-// the unit carried, and GOG's the caller's, then the unit carried.
+// The walk of its tile's units keeps its next slot in x's argument slot.
 bool can_disembark_anything(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
-	constexpr uint32_t depth = 0x14;
 	const uint32_t x_slot = c.esp + 4;
 	const Map map = the_map(c);
 	if (on_map(map, x, y)) {
-		const int32_t of_army = holding(c, {.ebx = u.addr, .edi = release_is_gog ? c.edi : static_cast<uint32_t>(y)},
-		                                [&] { return army_type_of(c, depth, u); });
-		if (type_or_army_has(c, depth, u, of_army, carries_only_aircraft) &&
-		    !direct_at<tile::has_city>(c, depth, tile_there(c, depth, map, x, y)))
+		if (type_or_army_has(c, 0, u, army_type_of(c, 0, u), carries_only_aircraft) &&
+		    !direct<tile::has_city>(c, tile_there(c, 0, map, x, y)))
 			return false;
 	}
-	if (!direct_at<map::in_bounds>(c, depth, map, u.x(), u.y())) return false;
+	if (!direct<map::in_bounds>(c, map, u.x(), u.y())) return false;
 	const Stack s{c, x_slot};
 	const IdList units = the_unit_list(c);
-	for (int32_t slot = s.first(tile_there(c, depth, map, u.x(), u.y()), depth); slot != -1; slot = s.after()) {
+	for (int32_t slot = s.first(tile_there(c, 0, map, u.x(), u.y()), 0); slot != -1; slot = s.after()) {
 		const Unit v = find_unit(units, slot);
 		if (!v || v.container() != u.id()) continue;
-		if (!direct_at<map::in_bounds>(c, depth, map, x, y)) return true;
+		if (!direct<map::in_bounds>(c, map, x, y)) return true;
 		if (v.x() == x && v.y() == y) return true;
-		const Terrain t = terrain_of(c, terrain_type(c, depth, tile_there(c, depth, map, x, y)));
+		const Terrain t = terrain_of(c, terrain_type(c, 0, tile_there(c, 0, map, x, y)));
 		if (t.impassable()) continue;
-		const uint32_t ebx = release_is_gog ? u.addr : static_cast<uint32_t>(y);
-		const auto held = [&](const Holding& h, auto f) { return holding(c, h, f); };
-		const Holding at_v{.ebx = ebx, .edi = v.addr};
-		if (held(at_v, [&] { return ability_of(c, depth, v, wheeled); }) && t.impassable_by_wheeled()) continue;
-		const int32_t used = v.moves_used();
-		const Holding moving{.ebx = ebx, .esi = static_cast<uint32_t>(used), .edi = v.addr,
-		                     .ebp = static_cast<uint32_t>(x)};
-		if (held(moving, [&] { return moves_left(c, depth + 8, v, used); }) <= 0) continue;
-		const int32_t holder = direct_at<map::holder_at>(c, depth, x, y, -1, true);
+		if (ability_of(c, 0, v, wheeled) && t.impassable_by_wheeled()) continue;
+		if (moves_left(c, 0, v, v.moves_used()) <= 0) continue;
+		const int32_t holder = direct<map::holder_at>(c, x, y, -1, true);
 		if (holder == -1 || holder == v.owner()) return true;
-		if (!held(at_v, [&] { return ability_of(c, depth, v, amphibious); })) continue;
-		if (held(at_v, [&] { return attack_of(c, depth, v); }) <= 0) continue;
+		if (!ability_of(c, 0, v, amphibious)) continue;
+		if (attack_of(c, 0, v) <= 0) continue;
 		if (!(v.status() & has_attacked)) return true;
-		if (held(at_v, [&] { return ability_of(c, depth, v, blitz); })) return true;
+		if (ability_of(c, 0, v, blitz)) return true;
 	}
 	return false;
 }

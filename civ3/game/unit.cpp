@@ -2,10 +2,6 @@
 // (docs/re/units.md). The record functions and the unit's own constructor
 // are the same code in both releases, the base's constructor and the read
 // but for scheduling.
-//
-// unit_add_escorter's callees leave bytes in their frames that the game's
-// date reads later (the save class's, tools/recomp/data/kept.json), so read
-// calls it at the original's depth.
 
 #include "civ3/game/save.h"
 #include "civ3/game/unit.h"
@@ -159,7 +155,6 @@ CIV3_THISCALL(unit_read, 1) {
 	const UnitEscorters e = u.escorters();
 	const uint32_t bytes = A(0);
 	const civ3::IdList units = civ3::the_unit_list(c);
-	constexpr uint32_t depth = 0x10;
 	uint32_t i = 0;
 	for (;;) {
 		const uint32_t first = e.first().get();
@@ -190,7 +185,7 @@ CIV3_THISCALL(unit_read, 1) {
 		set_block(c, u, major >= first_major_with_unknown_1ed ? record_to_unknown_1ed : record_to_captive_race);
 		const uint32_t n = civ3::call_method(c, civ3_dataio_read, u.addr, {bytes});
 		if (major < first_major_with_unknown_1ed) u.unknown_1ed() = 0;
-		civ3::method_at(c, depth, civ3_unit_add_escorter, u.addr, {static_cast<uint32_t>(u.old_escorter().get())});
+		civ3::call_method(c, civ3_unit_add_escorter, u.addr, {static_cast<uint32_t>(u.old_escorter().get())});
 		return n;
 	}
 	// The oldest: a record of the first fields, then the rest copied as it
@@ -210,7 +205,7 @@ CIV3_THISCALL(unit_read, 1) {
 		copy(oldest_goto_and_short_path);
 		copy(oldest_path_length_to(oldest_last(c)));
 	}
-	civ3::method_at(c, depth, civ3_unit_add_escorter, u.addr, {static_cast<uint32_t>(u.old_escorter().get())});
+	civ3::call_method(c, civ3_unit_add_escorter, u.addr, {static_cast<uint32_t>(u.old_escorter().get())});
 	return n;
 }
 

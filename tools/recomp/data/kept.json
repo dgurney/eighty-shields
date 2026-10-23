@@ -502,11 +502,11 @@
   "unit_containing_army": {"frame": [], "registers": []},
   "unit_defence_strength": {"frame": [], "registers": []},
   "unit_escortee": {"frame": [], "registers": []},
-  "unit_has_ability": {"frame": [[-20, 12], [-3, 3]], "registers": []},
+  "unit_has_ability": {"frame": [], "registers": []},
   "unit_ignores_movement_cost": {"frame": [], "registers": []},
   "unit_is_visible_to": {"frame": [], "registers": []},
-  "unit_max_hit_points": {"frame": [[-28, 16]], "registers": []},
-  "unit_max_move_points": {"frame": [[-24, 24]], "registers": []},
+  "unit_max_hit_points": {"frame": [], "registers": []},
+  "unit_max_move_points": {"frame": [], "registers": []},
   "unit_owner_seen_by": {"frame": [], "registers": []},
   "unit_read": {"frame": [], "registers": []},
   "unit_record_size": {"frame": [], "registers": []},
@@ -514,7 +514,7 @@
   "unit_type_construct": {"frame": [], "registers": []},
   "unit_type_destruct": {"frame": [], "registers": []},
   "unit_type_has_ability": {"frame": [], "registers": []},
-  "unit_type_max_move_points": {"frame": [[-4, 4]], "registers": []},
+  "unit_type_max_move_points": {"frame": [], "registers": []},
   "unit_type_read": {"frame": [], "registers": []},
   "unit_type_reset": {"frame": [], "registers": []},
   "unit_type_upgrade_actions": {"frame": [], "registers": []},
@@ -1018,11 +1018,11 @@
   "unit_containing_army": {"frame": [], "registers": []},
   "unit_defence_strength": {"frame": [], "registers": []},
   "unit_escortee": {"frame": [], "registers": ["edx[16:31]"]},
-  "unit_has_ability": {"frame": [[-20, 4], [-12, 4]], "registers": []},
+  "unit_has_ability": {"frame": [], "registers": []},
   "unit_ignores_movement_cost": {"frame": [], "registers": []},
   "unit_is_visible_to": {"frame": [], "registers": []},
   "unit_max_hit_points": {"frame": [], "registers": []},
-  "unit_max_move_points": {"frame": [[-28, 20], [-4, 4]], "registers": []},
+  "unit_max_move_points": {"frame": [], "registers": []},
   "unit_owner_seen_by": {"frame": [], "registers": []},
   "unit_read": {"frame": [], "registers": []},
   "unit_record_size": {"frame": [], "registers": []},
@@ -1030,7 +1030,7 @@
   "unit_type_construct": {"frame": [], "registers": []},
   "unit_type_destruct": {"frame": [], "registers": []},
   "unit_type_has_ability": {"frame": [], "registers": []},
-  "unit_type_max_move_points": {"frame": [[-4, 4]], "registers": []},
+  "unit_type_max_move_points": {"frame": [], "registers": []},
   "unit_type_read": {"frame": [], "registers": []},
   "unit_type_reset": {"frame": [], "registers": []},
   "unit_type_upgrade_actions": {"frame": [], "registers": []},
@@ -1042,15 +1042,9 @@
   "write_string": {"frame": [], "registers": []}
  },
  "steam recompiled": {
-  "004411a0": [[-71, 15], [-36, 28]],
-  "00469760": [[-32, 16]],
-  "004fe5c0": [[-128, 4]],
-  "0064b450": [[-84, 16]],
-  "006549a0": [[-4, 4]]
+
  },
  "gog recompiled": {
-  "0043f3f0": [[-48, 16], [-28, 24]],
-  "00467130": [[-40, 4], [-32, 12]],
-  "004f5250": [[-128, 4]]
+
  }
 }

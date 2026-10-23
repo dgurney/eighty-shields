@@ -67,8 +67,8 @@ writes the tables. The runs take about 8 minutes per release, most of it
 | of them reading bytes nothing ever wrote (fresh stack) | 24 | 21 |
 | of them stale slots | 3 | 3 |
 | instructions that read ecx or edx another function left: left (merges) / through | 131 (70) / 63 | 137 (69) / 110 |
-| hand-written functions whose frames reads that matter read (bytes, `kept.json`) | 4 (59) | 3 (36) |
-| recompiled functions whose frames reads that matter read (bytes, `kept.json`) | 5 (83) | 3 (60) |
+| hand-written functions whose frames reads that matter read (bytes, `kept.json`) | 0 | 0 |
+| recompiled functions whose frames reads that matter read (bytes, `kept.json`) | 0 | 0 |
 | hand-written functions that keep parts of ecx or edx (`kept.json`) | 12 | 14 |
 | static candidates (functions), of them escaping | 3487 (736), 3026 | 3177 (688), 2703 |
 | functions whose depths the static pass cannot follow | 101 | 118 |
@@ -125,7 +125,9 @@ The audit's poison option (`CIV3R_STACK_AUDIT_POISON`, `docs/ARCHITECTURE.md`,
   0x004fdbc5, GOG 0x004f48a7), and the date's copy reads a temporary's field
   nothing set (Steam 0x004fdfd6, GOG 0x004f4c86). The state hashes change:
   other dead bytes reach the memory the golden master hashes (the allocators
-  of the constructors above), without changing what the game does.
+  of the constructors above), without changing what the game does. Nor does
+  a save whose dates hold other bytes there change anything when the game
+  loads it ("Loading the date's bytes" below).
 - `registers:a5` fills the parts of every merge with 0xa5: the first read of
   an upper part of eax, ecx or edx that a returned function left, together
   with a part below it that the code replaced (`mov cx, [esp+4]; add eax,
@@ -142,18 +144,37 @@ Stale slots are not poisoned: the register a returned function left that a
 function pushes is as often its result, which the function keeps on the
 stack, as a local it reserves.
 
+### Loading the date's bytes
+
+The date's 63 bytes are the tail of its text (`docs/re/saves.md`, "Dates"):
+the formatter writes the text and reads it as a string, so nothing reads
+past its terminator, and the only code that touches the GAME's date's text in
+either release is the copy from the temporary; the rest reads its fields at
++0x5c and +0x68. To see that a load changes nothing either (#131), every DATE
+record of the five saves that `golden.sh` loads had the bytes after its
+text's terminator rewritten (0xa5, 0x00, 0xff, seeded random bytes, and the
+other release's addresses), and all of `golden.sh`'s sessions played over them
+on `-DCIV3_OVERRIDES=OFF` builds of both releases, against the same saves
+uncompressed but not rewritten. Every session played the same, with the same
+value hashes and the same autosaves but for those bytes (`savediff.py
+--unset`); the state hashes, which cover the loaded bytes, differ. So the
+date's reads are don't-care: no reads of dead stack matter.
+
 ## Classes
 
 `docs/re/stack-sites.md` gives every read its class (`python -m recomp
 audit`, from `tools/recomp/data/reads.toml`, which records what the poison
 experiment found, and the instruction):
 
-- reads of dead stack: **save** where the bytes reach a saved game (the
-  date's two reads above), which matters; **don't-care** for the rest of the
-  runs' reads, which change neither the game's course nor a saved game, but
-  can reach hashed memory; **stale** for a stale slot read, which is the
-  read of the register pushed. The static candidates that no run reached are
-  not classified: what they read depends on what ran before them;
+- reads of dead stack: **save** where the bytes reach a saved game and
+  change the game when it is loaded, which matters, of which there are none
+  (the date's two reads above reach every save, but nothing reads their
+  bytes); **don't-care** for the runs' reads, which change neither the
+  game's course nor what a saved game holds that is read again, but can
+  reach hashed memory and the bytes of a save that nothing reads; **stale**
+  for a stale slot read, which is the read of the register pushed. The
+  static candidates that no run reached are not classified: what they read
+  depends on what ran before them;
 - reads of ecx and edx, in the runs and as `registers.py` finds them: a
   **result** where the code uses what the function left as a value (the
   64-bit helpers' edx, GOG's functions that return in edx); a **convention**

@@ -9,7 +9,7 @@ Sessions: benchmark, defeat, doomstacked, idleworkers, load-benchmark_civ3comple
 
 ### Reads of dead stack
 
-Offsets are from the entry esp of the reading function; *dead* bytes were freed since they were written, *stale* ones hold a push of a register that a returned function left. A read the static candidates have is marked ✓. Classes: 347 don't-care, 3 stale, 2 save.
+Offsets are from the entry esp of the reading function; *dead* bytes were freed since they were written, *stale* ones hold a push of a register that a returned function left. A read the static candidates have is marked ✓. Classes: 349 don't-care, 3 stale.
 
 | reader | offset | bytes | kind | written last by | died in | reads | sessions | static | class |
 |---|---|---|---|---|---|---|---|---|---|
@@ -60,13 +60,13 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_00435960+400` | -11 | 4 | dead | sub_004357d0+18; sub_004357d0+bd | sub_004357d0+181 | 14 | 5 |  | don't-care |
 | `sub_00435960+b1c` | -11 | 4 | dead | sub_004357d0+18; sub_004357d0+bd | sub_004357d0+181 | 16 | 2 |  | don't-care |
 | `sub_00436740+ac` | -3 | 4 | dead | neighbor_offset+14d; sub_00435960+3bc; sub_00447c80+4ef | sub_00438d60+2fe; sub_00447c80+504; sub_0044be30+bd | 210 | 6 | ✓ | don't-care |
-| `sub_00436840+189` | -3 | 4 | dead | sub_00435960+787; sub_00435960+816; sub_00438d60+126 ... | sub_0042df10+515; sub_00438d60+2fe; sub_004bbdb0+18f ... | 673 | 7 | ✓ | don't-care |
+| `sub_00436840+189` | -3 | 4 | dead | city_at+43; sub_00435960+787; sub_00435960+816 ... | city_can_build_unit+4a; sub_0042df10+515; sub_00438d60+2fe ... | 673 | 7 | ✓ | don't-care |
 | `sub_00436a50+be` | -3 | 4 | dead | sub_004b4da0+0 | sub_004b4da0+6d | 3 | 3 | ✓ | don't-care |
-| `sub_00437d60+c0` | -27 | 4 | dead | sub_00436e30+86; sub_004382a0+9; sub_0058d270+46 ... | sub_004382a0+164; sub_004c2b20+d8; sub_0058d270+c1b ... | 43,585 | 8 | ✓ | don't-care |
-| `sub_00437d60+f8` | -23 | 4 | dead | map_tile+12; sub_00436e30+83; sub_00436e30+b4 ... | map_tile+1b; sub_004382a0+165; sub_004c2b20+d8 ... | 45,872 | 8 | ✓ | don't-care |
-| `sub_00437d60+3b7` | -39 | 4 | dead | neighbor_offset+14a; sub_004382a0+125; sub_004382a0+13a ... | sub_00437630+4d8; sub_00437630+528; sub_00437630+574 ... | 2,988 | 8 | ✓ | don't-care |
+| `sub_00437d60+c0` | -27 | 4 | dead | sub_00436e30+86; sub_004382a0+9; sub_0058d270+46 ... | city_controls_tile+d8; sub_004382a0+164; sub_0058d270+c1b ... | 43,585 | 8 | ✓ | don't-care |
+| `sub_00437d60+f8` | -23 | 4 | dead | map_tile+12; sub_00436e30+83; sub_00436e30+b4 ... | city_controls_tile+d8; map_tile+1b; sub_004382a0+165 ... | 45,872 | 8 | ✓ | don't-care |
+| `sub_00437d60+3b7` | -39 | 4 | dead | neighbor_offset+14a; sub_004382a0+125; sub_004382a0+13a ... | city_controls_tile+d5; sub_00437630+4d8; sub_00437630+528 ... | 2,988 | 8 | ✓ | don't-care |
 | `sub_00437d60+3c3` | -15 | 4 | dead | sub_00436e30+6; sub_004382a0+148; sub_00460026+268 ... | sub_00436e30+c5; sub_004382a0+166; sub_005762f0+137 ... | 2,988 | 8 | ✓ | don't-care |
-| `sub_00437d60+406` | -43 | 4 | dead | sub_004382a0+119; sub_004382a0+13c; sub_004382a0+e8 ... | map_tile+21; sub_00437630+4d8; sub_00437630+528 ... | 2,988 | 8 | ✓ | don't-care |
+| `sub_00437d60+406` | -43 | 4 | dead | city_controls_tile+7; sub_004382a0+119; sub_004382a0+13c ... | city_controls_tile+d4; map_tile+21; player_in_science_age+23 ... | 2,988 | 8 | ✓ | don't-care |
 | `sub_00437d60+40e` | -11 | 4 | dead | sub_00436e30+5; sub_004382a0+154; sub_00460026+267 ... | sub_00436e30+c6; sub_004382a0+166; sub_005724c0+129 ... | 2,988 | 8 | ✓ | don't-care |
 | `sub_00437d60+456` | -7 | 4 | dead | sub_00436e30+4; sub_00438410+19; sub_005724c0+5 | sub_00436e30+c7; sub_00438410+5c; sub_005724c0+12a | 2,988 | 8 | ✓ | don't-care |
 | `sub_00437d60+4cb` | -3 | 4 | dead | sub_00436e30+3; sub_00438410+8; sub_005724c0+a9 | sub_00436e30+ca; sub_00438410+5d; sub_005724c0+12b | 68 | 5 | ✓ | don't-care |
@@ -79,30 +79,30 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_0044d240+43` | -7 | 4 | dead | neighbor_offset+6; sub_0044e330+1f4 | neighbor_offset+107; neighbor_offset+129; neighbor_offset+14c ... | 293 | 2 | ✓ | don't-care |
 | `sub_0044f660+c6` | -11 | 4 | dead | _alldiv+2; neighbor_offset+7; sub_0044f200+2 ... | _alldiv+a4; neighbor_offset+1bf; sub_0044f200+13d ... | 118,336 | 7 | ✓ | don't-care |
 | `sub_0044f9e0+c6` | -7 | 4 | dead | sub_0044f200+1; sub_0044f660+241; sub_004688a0+de ... | sub_0044f200+13e; sub_0044f660+376; sub_004688a0+f1 ... | 63 | 1 | ✓ | don't-care |
-| `sub_00452860+a31` | -30 | 4 | dead | sub_0056d5e0+b | sub_0056d5e0+48 | 1,804 | 5 | ✓ | don't-care |
-| `sub_00452860+a62` | -30 | 4 | dead | sub_0056d5e0+b | sub_0056d5e0+48 | 1,804 | 5 | ✓ | don't-care |
-| `sub_00454600+811` | -10 | 4 | dead | sub_005d1f20+37 | sub_0056d5e0+4e | 1,312 | 6 | ✓ | don't-care |
-| `sub_00454600+86b` | -10 | 4 | dead | sub_005d1f20+37 | sub_0056d5e0+4e | 130 | 4 | ✓ | don't-care |
+| `sub_00452860+a31` | -30 | 4 | dead | player_knows_tech_with_flags+b | player_knows_tech_with_flags+48 | 1,804 | 5 | ✓ | don't-care |
+| `sub_00452860+a62` | -30 | 4 | dead | player_knows_tech_with_flags+b | player_knows_tech_with_flags+48 | 1,804 | 5 | ✓ | don't-care |
+| `sub_00454600+811` | -10 | 4 | dead | sub_005d1f20+37 | player_knows_tech_with_flags+4e | 1,312 | 6 | ✓ | don't-care |
+| `sub_00454600+86b` | -10 | 4 | dead | sub_005d1f20+37 | player_knows_tech_with_flags+4e | 130 | 4 | ✓ | don't-care |
 | `sub_0045a2e0+c1f` | -7 | 4 | dead | sub_005d1f20+0 | sub_005d1f20+9f | 20 | 4 | ✓ | don't-care |
 | `sub_0045a2e0+d77` | -3 | 4 | dead | sub_00463630+3c | sub_005d1f20+a0 | 8 | 2 | ✓ | don't-care |
 | `sub_0045a2e0+1098` | -3 | 4 | dead | sub_00463630+3c | sub_005d1f20+a0 | 16 | 3 | ✓ | don't-care |
-| `sub_0045ea70+36a` | -10 | 4 | dead | sub_00450980+2; sub_005d1f20+37 | sub_00450980+221; sub_0056d5e0+4e | 1,338 | 8 | ✓ | don't-care |
-| `sub_00460026+207` | -10 | 4 | dead | sub_00450980+2; sub_005d1f20+37 | sub_00450980+221; sub_0056d5e0+4e | 190 | 6 | ✓ | don't-care |
-| `sub_004638c0+538` | -14 | 4 | dead | sub_0056b030+1f; sub_005cb430+1; sub_005fa0a0+b | sub_0056b030+762; sub_005cb430+80; sub_005fa0d0+12 | 86 | 8 |  | don't-care |
-| `sub_004638c0+700` | -14 | 4 | dead | sub_005cb430+1 | sub_005cb430+80 | 5 | 4 |  | don't-care |
-| `sub_00466140+22b` | -2 | 4 | dead | sub_005c1970+c; sub_005cd180+4 | sub_005c1970+209; sub_005cd180+137 | 36,384 | 6 | ✓ | don't-care |
-| `sub_00466820+62b` | -10 | 4 | dead | sub_005c1970+2a; sub_005cd180+c | sub_005c1970+3b; sub_005cb430+82 | 147 | 1 | ✓ | don't-care |
-| `sub_00466820+b79` | -10 | 4 | dead | sub_005c1970+2a; sub_005cd180+c | sub_005c1970+3b; sub_005cb430+82 | 8,221 | 3 | ✓ | don't-care |
-| `sub_00466820+10b3` | -10 | 4 | dead | sub_005cd180+c | sub_005cb430+82 | 3,659 | 2 | ✓ | don't-care |
+| `sub_0045ea70+36a` | -10 | 4 | dead | sub_00450980+2; sub_005d1f20+37 | player_knows_tech_with_flags+4e; sub_00450980+221 | 1,338 | 8 | ✓ | don't-care |
+| `sub_00460026+207` | -10 | 4 | dead | sub_00450980+2; sub_005d1f20+37 | player_knows_tech_with_flags+4e; sub_00450980+221 | 190 | 6 | ✓ | don't-care |
+| `sub_004638c0+538` | -14 | 4 | dead | sub_0056b030+1f; tile_has_pollution_or_craters+b; unit_has_ability+1 | sub_0056b030+762; tile_has_pollution+12; unit_has_ability+80 | 86 | 8 |  | don't-care |
+| `sub_004638c0+700` | -14 | 4 | dead | unit_has_ability+1 | unit_has_ability+80 | 5 | 4 |  | don't-care |
+| `sub_00466140+22b` | -2 | 4 | dead | sub_005c1970+c; unit_max_hit_points+4 | sub_005c1970+209; unit_max_hit_points+137 | 36,384 | 6 | ✓ | don't-care |
+| `sub_00466820+62b` | -10 | 4 | dead | sub_005c1970+2a; unit_max_hit_points+c | sub_005c1970+3b; unit_has_ability+82 | 147 | 1 | ✓ | don't-care |
+| `sub_00466820+b79` | -10 | 4 | dead | sub_005c1970+2a; unit_max_hit_points+c | sub_005c1970+3b; unit_has_ability+82 | 8,221 | 3 | ✓ | don't-care |
+| `sub_00466820+10b3` | -10 | 4 | dead | unit_max_hit_points+c | unit_has_ability+82 | 3,659 | 2 | ✓ | don't-care |
 | `sub_004a4b50+ae` | -11 | 4 | dead | sub_00503330+2e8; sub_0052a6b0+185; sub_0053f040+11 ... | sub_00503330+37b; sub_0053f040+195; sub_00580f30+75d ... | 10 | 1 | ✓ | don't-care |
 | `sub_004a4b50+d3` | -7 | 4 | dead | sub_00503330+2ff; sub_0052a6b0+183; sub_0053f040+1 ... | sub_00503330+37b; sub_0053f040+196; sub_00580f30+75d ... | 10 | 1 | ✓ | don't-care |
 | `sub_004a4b50+f0` | -3 | 4 | dead | sub_00503330+287; sub_0052a6b0+0; sub_0053f040+24 ... | sub_00503330+37b; sub_0052a6b0+19a; sub_0053f040+197 ... | 10 | 1 | ✓ | don't-care |
-| `sub_004adf40+144` | -12 | 4 | dead | sub_0057a1b0+6 | sub_0057a1b0+290 | 468 | 6 | ✓ | don't-care |
-| `sub_004adf40+148` | -16 | 4 | dead | sub_0057a1b0+7 | sub_0057a1b0+28f | 468 | 6 | ✓ | don't-care |
+| `sub_004adf40+144` | -12 | 4 | dead | holder_at+6 | holder_at+290 | 468 | 6 | ✓ | don't-care |
+| `sub_004adf40+148` | -16 | 4 | dead | holder_at+7 | holder_at+28f | 468 | 6 | ✓ | don't-care |
 | `sub_004adf40+2de` | -4 | 4 | dead | sub_004691e0+5 | sub_004691e0+3e; sub_004691e0+61 | 1,184 | 5 | ✓ | don't-care |
-| `sub_004adf40+2e2` | -8, -6 | 4 | dead | sub_0057a1b0+0; sub_0057a1b0+24 | sub_0057a1b0+291 | 2,368 | 5 | ✓ | don't-care |
+| `sub_004adf40+2e2` | -8, -6 | 4 | dead | holder_at+0; holder_at+24 | holder_at+291 | 2,368 | 5 | ✓ | don't-care |
 | `sub_004ae370+1e7` | -11 | 4 | dead | sub_005c7a40+182 | sub_005c7a40+1a2 | 22 | 5 |  | don't-care |
-| `sub_004ae370+20b` | -7 | 4 | dead | sub_004283c0+20; sub_004283c0+35 | sub_005c7a40+1a2 | 22 | 5 |  | don't-care |
+| `sub_004ae370+20b` | -7 | 4 | dead | tile_units_get+20; tile_units_get+35 | sub_005c7a40+1a2 | 22 | 5 |  | don't-care |
 | `sub_004af6e0+2a` | -1721 | 1 | dead | host code | __crtLCMapStringA+190 | 14 | 14 | ✓ | don't-care |
 | `sub_004b26f0+15` | +964 | 4 | dead | sub_00644e80+6 | sub_00644e80+7d | 140 | 14 |  | don't-care |
 | `city_base_construct+1bd` | -21 | 1 | dead | _heap_alloc+b; _nh_malloc+b | _heap_alloc+4b; _heap_alloc+4d | 1,572 | 14 | ✓ | don't-care |
@@ -113,13 +113,13 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_004b3f20+860` | -1387, -1386, -1385 | 4 | dead | flc_color+119; flc_color+145; flc_color+172 ... | flc_color+1bf; palette_set+3f; sub_005a0490+da1 ... | 15 | 3 | ✓ | don't-care |
 | `sub_004b3f20+a53` | -1387, -1386, -1385 | 4 | dead | flc_color+119; flc_color+145; flc_color+172 ... | flc_color+1bf; sub_0061bfc0+73; sub_0062a7f0+37 | 16 | 3 | ✓ | don't-care |
 | `sub_004b3f20+ddc` | -1371, -1370, -1369 | 4 | dead | flc_color+119; flc_color+145; flc_color+172 ... | flc_color+1bf; palette_set+42; sub_004bfd90+469 ... | 272 | 8 | ✓ | don't-care |
-| `sub_004b6a70+ca` | -11 | 4 | dead | sub_0042da80+a; sub_0042e430+28; sub_00436740+a ... | sub_0042da80+128; sub_00434942+e0d; sub_00436740+ef ... | 109 | 8 | ✓ | don't-care |
+| `sub_004b6a70+ca` | -11 | 4 | dead | sub_0042da80+a; sub_0042e430+28; sub_00436740+a ... | city_can_build_unit+194; sub_0042da80+128; sub_00434942+e0d ... | 109 | 8 | ✓ | don't-care |
 | `sub_004b6a70+fe` | -11 | 4 | dead | sub_0042e430+28 | sub_00434942+e0d | 46 | 5 | ✓ | don't-care |
-| `sub_004b7590+70` | -3 | 4 | dead | sub_004b3f20+27e; sub_004b7e30+204; sub_004c15d0+269 ... | sub_0047d8f0+23; sub_004b3dd0+140; sub_004c28f0+58 ... | 1,543 | 6 | ✓ | don't-care |
-| `sub_004b7770+113` | -3 | 4 | dead | sub_004b3f20+27e; sub_004b7e30+204; sub_004c15d0+269 ... | sub_0047d8f0+23; sub_004b3dd0+140; sub_004c28f0+58 ... | 1,543 | 6 | ✓ | don't-care |
-| `sub_004b7770+18b` | -3 | 4 | dead | _ftol+19; date_set_turn+150; neighbor_offset+6 ... | _ftol+25; map_tile+21; neighbor_offset+14c ... | 19,504 | 8 | ✓ | don't-care |
+| `sub_004b7590+70` | -3 | 4 | dead | city_recompute_tile_yields+204; sub_004b3f20+27e; sub_004c15d0+269 ... | city_improvement_maintenance+140; city_resisting_citizens+58; id_list_object+23 ... | 1,543 | 6 | ✓ | don't-care |
+| `sub_004b7770+113` | -3 | 4 | dead | city_recompute_tile_yields+204; sub_004b3f20+27e; sub_004c15d0+269 ... | city_improvement_maintenance+140; city_resisting_citizens+58; id_list_object+23 ... | 1,543 | 6 | ✓ | don't-care |
+| `sub_004b7770+18b` | -3 | 4 | dead | _ftol+19; city_controls_tile+35; city_improvement_maintenance+df ... | _ftol+25; city_has_improvement+162; city_improvement_maintenance+140 ... | 19,504 | 8 | ✓ | don't-care |
 | `sub_004b7b20+95` | -3 | 4 | dead | sub_004c4510+0 | sub_004c4510+143 | 13 | 3 | ✓ | don't-care |
-| `sub_004b8140+13d` | -19 | 4 | dead | city_animation_setup+e6; neighbor_offset+99; sub_0042e430+36 ... | sub_004041d0+7; sub_00434942+e0d; sub_004b2e00+13 ... | 38,926 | 8 | ✓ | don't-care |
+| `sub_004b8140+13d` | -19 | 4 | dead | city_animation_setup+e6; city_has_improvement+152; city_requires_improvement_to_grow+115 ... | bitmap_contains+20; city_has_improvement+57; map_has_fresh_water+3e ... | 38,926 | 8 | ✓ | don't-care |
 | `sub_004b8a10+64` | -3 | 4 | dead | sub_004b9d90+6f | sub_004b9d90+96 | 19 | 5 | ✓ | don't-care |
 | `sub_004b8b00+4b` | -3 | 4 | dead | sub_004b9d90+6f | sub_004b9d90+96 | 20 | 5 | ✓ | don't-care |
 | `sub_004b8bc0+60` | -11 | 4 | dead | random_int+9; sub_004b8bc0+cb | random_int+30; sub_004b8bc0+175 | 19 | 5 | ✓ | don't-care |
@@ -132,8 +132,8 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_004b9600+1b7` | -3 | 4 | dead | sub_00435960+744; sub_00435960+8c6; sub_004c5f60+61 | sub_00435960+af5; sub_00435960+bb1; sub_00435960+be4 ... | 5,755 | 8 | ✓ | don't-care |
 | `sub_004b9850+488` | -3 | 4 | dead | sub_004c5f60+f | sub_00437000+62d | 21 | 5 | ✓ | don't-care |
 | `sub_004ba2c0+f` | -7 | 4 | dead | sub_004c9b30+5 | sub_004c9b30+4e | 1 | 1 | ✓ | don't-care |
-| `sub_004ba3a0+3a` | -7 | 4 | dead | sub_004ba210+7 | sub_004b3af0+162 | 1 | 1 | ✓ | don't-care |
-| `sub_004bc030+32` | -7 | 4 | dead | sub_00579c40+43 | sub_005fa320+4 | 1 | 1 | ✓ | don't-care |
+| `sub_004ba3a0+3a` | -7 | 4 | dead | sub_004ba210+7 | city_has_improvement+162 | 1 | 1 | ✓ | don't-care |
+| `sub_004bc030+32` | -7 | 4 | dead | city_at+43 | tile_get_city+4 | 1 | 1 | ✓ | don't-care |
 | `sub_004bcd10+d2` | -3 | 4 | dead | sub_004bc2d0+0 | sub_004bc2d0+a37 | 4 | 2 | ✓ | don't-care |
 | `sub_004bcd10+105` | -3 | 4 | dead | sub_004bc2d0+0 | sub_004bc2d0+a37 | 8 | 4 | ✓ | don't-care |
 | `sub_004bcd10+2c8` | -7 | 4 | dead | sub_004bc2d0+8 | sub_004bc2d0+a37 | 1 | 1 | ✓ | don't-care |
@@ -143,26 +143,26 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_004bfd90+253` | -23431 | 4 | dead | sub_0062aa50+37 | sub_0064cef0+9cb | 5 | 3 | ✓ | don't-care |
 | `sub_004c0210+37` | -15 | 4 | dead | sub_00435960+8; sub_004b3d30+57; sub_004b8fb0+1b9 ... | sub_00428c90+15; sub_00428c90+25; sub_00435960+af4 ... | 391 | 8 | ✓ | don't-care |
 | `sub_004c0210+1c0` | -15 | 4 | dead | sub_004b3d30+57 | sub_005766b0+8b | 55 | 8 | ✓ | don't-care |
-| `sub_004c08e0+2b9` | -9947 | 4 | dead | sub_004b3af0+1; sub_0061a5d0+249; sub_0061a5d0+27d ... | sub_004b3af0+53; sub_004b3f20+e70; sub_004bfd90+469 ... | 417 | 6 | ✓ | don't-care |
-| `sub_004c08e0+398` | -9947 | 4 | dead | sub_004b3af0+1; sub_0061a5d0+249; sub_0061a5d0+27d ... | sub_004b3af0+53; sub_004b3f20+e70; sub_004bfd90+469 ... | 417 | 6 | ✓ | don't-care |
+| `sub_004c08e0+2b9` | -9947 | 4 | dead | city_has_improvement+1; sub_0061a5d0+249; sub_0061a5d0+27d ... | city_has_improvement+53; sub_004b3f20+e70; sub_004bfd90+469 ... | 417 | 6 | ✓ | don't-care |
+| `sub_004c08e0+398` | -9947 | 4 | dead | city_has_improvement+1; sub_0061a5d0+249; sub_0061a5d0+27d ... | city_has_improvement+53; sub_004b3f20+e70; sub_004bfd90+469 ... | 417 | 6 | ✓ | don't-care |
 | `sub_004c0fb0+c0` | -7 | 4 | dead | sub_00435960+753; sub_00435960+8d5; sub_004c5f60+201 | sub_00435960+af5; sub_00435960+dcd; sub_004b8fb0+64e | 391 | 8 | ✓ | don't-care |
 | `sub_004c0fb0+f1` | -7 | 4 | dead | sub_00435960+753; sub_00435960+8d5; sub_004c5f60+201 | sub_00435960+bb1; sub_00435960+be4; sub_00435960+c53 ... | 412 | 6 | ✓ | don't-care |
 | `sub_004c12e0+53` | -19 | 4 | dead | jgl!sub_10002450+2a | jgl!sub_10004050+38f; jgl!sub_10004050+39b | 127 | 12 | ✓ | don't-care |
-| `sub_004c18a0+344` | -11 | 4 | dead | random_int+1a; sub_004b7120+142 | random_int+30; sub_004b3af0+57 | 3 | 3 | ✓ | don't-care |
-| `sub_004c24f0+61` | -3 | 4 | dead | map_tile+12; neighbor_offset+14a; sub_00435960+1f7 ... | map_tile+1b; sub_004283c0+2a; sub_0042d1e0+1a4 ... | 11,090 | 8 | ✓ | don't-care |
+| `sub_004c18a0+344` | -11 | 4 | dead | random_int+1a; sub_004b7120+142 | city_has_improvement+57; random_int+30 | 3 | 3 | ✓ | don't-care |
+| `sub_004c24f0+61` | -3 | 4 | dead | map_tile+12; neighbor_offset+14a; sub_00435960+1f7 ... | city_can_build_unit+4a; city_controls_tile+d8; map_tile+1b ... | 11,090 | 8 | ✓ | don't-care |
 | `sub_004c25d0+91` | -3 | 4 | dead | sub_00439950+27 | sub_005724c0+12c | 4 | 1 | ✓ | don't-care |
-| `sub_004c4a80+cd` | -19 | 4 | dead | sub_004b7a70+6c; sub_004c5220+3b; sub_005667e0+3 ... | sub_004c5220+18d; sub_005667e0+142; sub_0056d5e0+4e ... | 208 | 9 | ✓ | don't-care |
+| `sub_004c4a80+cd` | -19 | 4 | dead | player_count_wonders_with_flag+3; sub_004b7a70+6c; sub_004c5220+3b ... | player_count_wonders_with_flag+142; player_knows_tech_with_flags+4e; sub_004c5220+18d ... | 208 | 9 | ✓ | don't-care |
 | `sub_004c4a80+11b` | -15 | 4 | dead | sub_004c5130+5f | sub_004b2e00+13 | 46,672 | 12 | ✓ | don't-care |
 | `sub_004c4a80+1f7` | -7 | 4 | dead | sub_004c5130+3 | sub_004c5130+d8 | 2,131 | 12 | ✓ | don't-care |
-| `sub_004c5d30+4c` | -11 | 4 | dead | neighbor_offset+108; neighbor_offset+12a; neighbor_offset+14d ... | sub_00437000+60d; sub_00437000+62a; sub_004b9600+23d ... | 51 | 6 | ✓ | don't-care |
-| `sub_004c7580+19` | -19 | 4 | dead | _itoa+1a; random_int+1a; sub_00435760+e ... | _itoa+28; random_int+30; sub_004b3af0+57 ... | 18,613 | 8 | ✓ | don't-care |
-| `sub_004c7580+89` | -19 | 4 | dead | sub_00576480+18c; sub_0060a370+9 | sub_005446c0+1b; sub_0060a370+32 | 3 | 1 | ✓ | don't-care |
-| `sub_004c7580+423` | -7 | 4 | dead | sub_004c5d30+20f; sub_00576480+5; sub_006466d0+9 | sub_004c5d30+21d; sub_00576480+223; sub_006466d0+9e | 11,459 | 5 | ✓ | don't-care |
-| `sub_004c8270+a6` | -7 | 4 | dead | random_step+6; sub_00579c40+43; sub_006085d0+9 ... | random_step+45; sub_005fa320+4; sub_006085d0+15f | 2,846 | 12 | ✓ | don't-care |
-| `sub_004c8270+f3` | -3 | 4 | dead | jgl!sub_1003bd50+21; sub_004ae370+673; sub_006085d0+0 ... | sub_00579c40+6d; sub_006085d0+15f; sub_006085d0+161 | 2,344 | 12 | ✓ | don't-care |
-| `sub_004c86a0+46` | -7 | 4 | dead | sub_004c28f0+0 | sub_004c28f0+57 | 4,651 | 11 | ✓ | don't-care |
-| `sub_004c86a0+ba` | -3 | 4 | dead | sub_00579830+6b | sub_004c28f0+58 | 1,476 | 10 | ✓ | don't-care |
-| `sub_004c8b40+ab` | -9923 | 4 | dead | sub_005cb430+1; sub_0064f5a0+115 | sub_005a0490+da1; sub_005cb430+80 | 3 | 2 | ✓ | don't-care |
+| `sub_004c5d30+4c` | -11 | 4 | dead | neighbor_offset+108; neighbor_offset+12a; neighbor_offset+14d ... | player_count_wonders_with_flag+146; sub_00437000+60d; sub_00437000+62a ... | 51 | 6 | ✓ | don't-care |
+| `city_can_build_improvement+19` | -19 | 4 | dead | _itoa+1a; city_can_build_improvement+34d; city_can_build_improvement+473 ... | _itoa+28; city_can_build_improvement+51b; city_can_build_unit+47 ... | 18,613 | 8 | ✓ | don't-care |
+| `city_can_build_improvement+89` | -19 | 4 | dead | sub_00576480+18c; sub_0060a370+9 | sub_005446c0+1b; sub_0060a370+32 | 3 | 1 | ✓ | don't-care |
+| `city_can_build_improvement+423` | -7 | 4 | dead | sub_004c5d30+20f; sub_00576480+5; sub_006466d0+9 | sub_004c5d30+21d; sub_00576480+223; sub_006466d0+9e | 11,459 | 5 | ✓ | don't-care |
+| `sub_004c8270+a6` | -7 | 4 | dead | city_at+43; random_step+6; sub_006085d0+9 ... | random_step+45; sub_006085d0+15f; tile_get_city+4 | 2,846 | 12 | ✓ | don't-care |
+| `sub_004c8270+f3` | -3 | 4 | dead | jgl!sub_1003bd50+21; sub_004ae370+673; sub_006085d0+0 ... | city_at+6d; sub_006085d0+15f; sub_006085d0+161 | 2,344 | 12 | ✓ | don't-care |
+| `city_building_defence_bonus+46` | -7 | 4 | dead | city_resisting_citizens+0 | city_resisting_citizens+57 | 4,651 | 11 | ✓ | don't-care |
+| `city_building_defence_bonus+ba` | -3 | 4 | dead | building_defence_bonus_at+6b | city_resisting_citizens+58 | 1,476 | 10 | ✓ | don't-care |
+| `sub_004c8b40+ab` | -9923 | 4 | dead | sub_0064f5a0+115; unit_has_ability+1 | sub_005a0490+da1; unit_has_ability+80 | 3 | 2 | ✓ | don't-care |
 | `sub_004c8b40+fd` | -9923 | 4 | dead | sub_0064f5a0+115 | sub_005a0490+da1 | 1 | 1 | ✓ | don't-care |
 | `sub_004c8b40+132` | -9923 | 4 | dead | sub_0064f5a0+115 | sub_005a0490+da1 | 1 | 1 | ✓ | don't-care |
 | `sub_004c8b40+194` | -9923 | 4 | dead | sub_0064f5a0+115 | sub_005a0490+da1 | 1 | 1 | ✓ | don't-care |
@@ -197,8 +197,8 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_004f7be0+597` | -51 | 4 | dead | __sbh_alloc_block+11; _nh_malloc+7; host code ... | __sbh_alloc_block+306; _ftol+26; _nh_malloc+12 ... | 24,514 | 14 | ✓ | don't-care |
 | `sub_004f7be0+5eb` | -63, -61 | 4 | dead | __sbh_alloc_block+176; __sbh_alloc_block+19f; _ftol+19 ... | __sbh_alloc_block+17b; __sbh_alloc_block+1a1; _ftol+25 ... | 39,846 | 11 | ✓ | don't-care |
 | `sub_004f7be0+6b0` | -63, -61 | 4 | dead | __sbh_alloc_block+176; __sbh_alloc_block+19f; _ftol+19 ... | __sbh_alloc_block+17b; __sbh_alloc_block+1a1; _ftol+25 ... | 24,531 | 14 | ✓ | don't-care |
-| `sub_004fd670+555` | -103, -100, -96, -92, ... | 64 | dead | sub_004411a0+29; sub_004411a0+2d; sub_004411a0+3b2 ... | sub_004411a0+d29; sub_00469760+45b; sub_00469760+45c ... | 256 | 7 |  | save |
-| `sub_004fdfd0+6` | +84 | 4 | dead | sub_004fe5c0+18 | sub_004fe5c0+2ef | 16 | 7 |  | save |
+| `sub_004fd670+555` | -103, -100, -96, -92, ... | 64 | dead | sub_004411a0+29; sub_004411a0+2d; sub_004411a0+3b2 ... | sub_004411a0+d29; sub_00469760+45b; sub_00469760+45c ... | 256 | 7 |  | don't-care |
+| `sub_004fdfd0+6` | +84 | 4 | dead | sub_004fe5c0+18 | sub_004fe5c0+2ef | 16 | 7 |  | don't-care |
 | `sub_004ff550+676` | -9923, -9922, -9921 | 4 | dead | never written | host code | 3 | 1 | ✓ | don't-care |
 | `sub_00500a10+17` | +76 | 4 | dead | sub_00598e00+0 | sub_00598e00+132 | 10 | 1 |  | don't-care |
 | `sub_00500a10+1b` | +80 | 4 | dead | sub_005994e0+3 | sub_00598e00+135 | 10 | 1 |  | don't-care |
@@ -213,8 +213,8 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_005372d0+18` | -17 | 1 | dead | _nh_malloc+7 | _nh_malloc+12 | 29 | 14 | ✓ | don't-care |
 | `sub_00537750+6f` | -305 | 1 | dead | memcpy+33 | scenario_read_civilizations+1a2 | 14 | 14 | ✓ | don't-care |
 | `sub_00537d10+6` | +27 | 1 | dead | __sbh_alloc_block+11; _read_lk+6e; _unlock+0 ... | __sbh_alloc_block+306; _read_lk+7a; _unlock+13 ... | 116 | 14 |  | don't-care |
-| `sub_005443e0+6a` | -7, -6, -5 | 4 | dead | jgl!sub_10001600+b; sub_004b3af0+1; sub_005006f0+1 ... | jgl!sub_10001d00+73; jgl!sub_1003d120+c; map_tile+21 ... | 88,140 | 14 | ✓ | don't-care |
-| `sub_005443e0+87` | -3 | 4 | dead | int_vector_insert+6; jgl!sub_10001600+6; sub_00552c30+4bc ... | int_vector_insert+1ff; jgl!sub_10001d00+73; sub_005855e0+2ae ... | 88,138 | 14 | ✓ | don't-care |
+| `sub_005443e0+6a` | -7, -6, -5 | 4 | dead | city_at+3a; city_has_improvement+1; jgl!sub_10001600+b ... | city_has_improvement+160; jgl!sub_10001d00+73; jgl!sub_1003d120+c ... | 88,140 | 14 | ✓ | don't-care |
+| `sub_005443e0+87` | -3 | 4 | dead | city_at+43; int_vector_insert+6; jgl!sub_10001600+6 ... | int_vector_insert+1ff; jgl!sub_10001d00+73; sub_005855e0+2ae ... | 88,138 | 14 | ✓ | don't-care |
 | `sub_00544540+6a` | -7 | 4 | dead | jgl!sub_10002450+0; sub_006142f0+0 | jgl!sub_10002450+2f; sub_006142f0+14e | 4,569 | 14 | ✓ | don't-care |
 | `sub_00544540+87` | -3 | 4 | dead | sub_004ed1a0+820; sub_004ed1a0+adf; sub_004edeb0+11f8 ... | jgl!sub_10002450+30; sub_006142f0+14f | 4,569 | 14 | ✓ | don't-care |
 | `sub_005445f0+6a` | -7 | 4 | dead | sub_0064f300+0 | sub_0064f300+9e | 1 | 1 | ✓ | don't-care |
@@ -222,11 +222,11 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_00566370+4d` | -11 | 4 | dead | surface_set_font+9 | surface_set_font+57 | 3 | 2 | ✓ | don't-care |
 | `sub_00566370+72` | -7 | 4 | dead | surface_set_font+0 | surface_set_font+59 | 3 | 2 | ✓ | don't-care |
 | `sub_00566370+8f` | -3 | 4 | dead | sub_00521d70+25 | surface_set_font+5a | 3 | 2 | ✓ | don't-care |
-| `sub_00567820+4a` | -34 | 4 | dead | sub_004ef5c0+f; sub_005e9950+3d | sub_004ef5c0+c8; sub_005fa380+2b | 6 | 2 | ✓ | don't-care |
+| `sub_00567820+4a` | -34 | 4 | dead | sub_004ef5c0+f; sub_005e9950+3d | sub_004ef5c0+c8; tile_base_clear_flags+2b | 6 | 2 | ✓ | don't-care |
 | `sub_00567820+d2` | -34 | 4 | dead | sub_004ef5c0+f | sub_004ef5c0+c8 | 1 | 1 | ✓ | don't-care |
 | `sub_0056c5a0+93` | -9956, -9955, -9954, -9953 | 4 | dead | never written | host code | 24 | 6 | ✓ | don't-care |
 | `sub_0056e790+737` | -22276, -22275, -22274, -22273 | 4 | dead | never written | host code | 4 | 1 | ✓ | don't-care |
-| `sub_00570bb0+b9` | -79 | 4 | dead | neighbor_offset+58; neighbor_offset+7a; sub_0062daf0+b7b | sub_00437000+62a; sub_0062daf0+1db5 | 3 | 3 | ✓ | don't-care |
+| `sub_00570bb0+b9` | -79 | 4 | dead | neighbor_offset+58; neighbor_offset+7a; popup_show+b7b | popup_show+1db5; sub_00437000+62a | 3 | 3 | ✓ | don't-care |
 | `sub_00572730+412` | -14 | 4 | dead | sub_004f9540+22; sub_005e8570+14 | sub_004f7be0+80e; sub_005a70c0+6e7 | 11 | 2 | ✓ | don't-care |
 | `sub_00580aa0+48` | -57 | 1 | dead | _unlock+0 | _unlock+13 | 14 | 14 | ✓ | don't-care |
 | `sub_00580aa0+10f` | -57 | 1 | dead | _unlock+0 | _unlock+13 | 14 | 14 | ✓ | don't-care |
@@ -245,10 +245,10 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_00586440+254` | -7 | 4 | dead | sub_005443e0+3c | jgl!sub_1003ba10+2 | 1,656 | 1 | ✓ | don't-care |
 | `sub_0058ac30+1ce` | -18 | 4 | dead | sub_004f7be0+792; sub_0058d270+6 | sub_0058d270+de4; sub_00618c40+44 | 11 | 3 | ✓ | don't-care |
 | `sub_0058ac30+3c1` | -18 | 4 | dead | combat_occupier_at+4; neighbor_offset+7; sub_00469570+1d3 ... | combat_occupier_at+152; neighbor_offset+1bf; sub_00598bf0+1f4 ... | 210 | 7 | ✓ | don't-care |
-| `sub_0058b1a0+12e` | -39, -38, -37 | 4 | dead | __sbh_alloc_block+1c9; __sbh_alloc_block+200; date_construct+34 ... | __sbh_alloc_block+307; flc_color+1bf; sub_004c9c10+95 ... | 2,938 | 14 | ✓ | don't-care |
-| `sub_0058b1a0+1e7` | -43 | 4 | dead | __sbh_alloc_block+11; sub_004b3af0+1; sub_0058a680+29 ... | __sbh_alloc_block+306; sub_004b3af0+53; sub_0058a680+53c ... | 114,410 | 14 | ✓ | don't-care |
-| `sub_0058b1a0+227` | -39 | 4 | dead | __sbh_alloc_block+1c9; __sbh_alloc_block+200; date_construct+34 ... | __sbh_alloc_block+307; sub_004c9c10+95; sub_0058a680+53d ... | 58,675 | 14 | ✓ | don't-care |
-| `sub_0058b1a0+633` | -39, -38, -37 | 4 | dead | __sbh_alloc_block+1c9; __sbh_alloc_block+200; date_construct+34 ... | __sbh_alloc_block+307; flc_color+1bf; sub_004c9c10+95 ... | 2,938 | 14 | ✓ | don't-care |
+| `sub_0058b1a0+12e` | -39, -38, -37 | 4 | dead | __sbh_alloc_block+1c9; __sbh_alloc_block+200; date_construct+34 ... | __sbh_alloc_block+307; flc_color+1bf; map_refresh_tile+b52 ... | 2,938 | 14 | ✓ | don't-care |
+| `sub_0058b1a0+1e7` | -43 | 4 | dead | __sbh_alloc_block+11; city_has_improvement+1; sub_0058a680+29 ... | __sbh_alloc_block+306; city_has_improvement+53; sub_0058a680+53c ... | 114,410 | 14 | ✓ | don't-care |
+| `sub_0058b1a0+227` | -39 | 4 | dead | __sbh_alloc_block+1c9; __sbh_alloc_block+200; date_construct+34 ... | __sbh_alloc_block+307; map_refresh_tile+b52; sub_004c9c10+95 ... | 58,675 | 14 | ✓ | don't-care |
+| `sub_0058b1a0+633` | -39, -38, -37 | 4 | dead | __sbh_alloc_block+1c9; __sbh_alloc_block+200; date_construct+34 ... | __sbh_alloc_block+307; flc_color+1bf; map_refresh_tile+b52 ... | 2,938 | 14 | ✓ | don't-care |
 | `sub_0058f000+2b7` | +12520, +12521, +12522, +12523 | 4 | dead | never written | host code | 124 | 1 |  | don't-care |
 | `sub_0058f000+3eb` | +12520, +12521, +12522, +12523 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
 | `sub_0058f6f0+14` | +12520, +12521, +12522, +12523 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
@@ -260,33 +260,33 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_00598710+27` | -25 | 1 | dead | _unlockexit+2 | _unlock+14 | 14 | 14 | ✓ | don't-care |
 | `sub_00598710+74` | -25 | 1 | dead | _unlockexit+2 | _unlock+14 | 14 | 14 | ✓ | don't-care |
 | `sub_00598e00+6f` | -29 | 1 | dead | sub_005851f0+398 | sub_005855e0+2b4 | 9 | 2 | ✓ | don't-care |
-| `sub_00599500+9` | +27 | 1 | dead | sub_004b3af0+0; sub_005667e0+6 | sub_004b3af0+56; sub_005667e0+141 | 9 | 3 |  | don't-care |
+| `sub_00599500+9` | +27 | 1 | dead | city_has_improvement+0; player_count_wonders_with_flag+6 | city_has_improvement+56; player_count_wonders_with_flag+141 | 9 | 3 |  | don't-care |
 | `unit_type_construct+18` | -21 | 1 | dead | _read+40 | _unlock_fhandle+21 | 1,974 | 14 | ✓ | don't-care |
 | `unit_type_construct+45` | -21 | 1 | dead | _read+40 | _unlock_fhandle+21 | 1,974 | 14 | ✓ | don't-care |
 | `unit_type_construct+71` | -21 | 1 | dead | _read+40 | _unlock_fhandle+21 | 1,974 | 14 | ✓ | don't-care |
 | `sub_005c0ea0+18` | -65 | 1 | dead | _unlock+d | _unlock+d | 14 | 14 | ✓ | don't-care |
 | `unit_base_construct+4a` | -21 | 1 | dead | _heap_alloc+b; _nh_malloc+b | _heap_alloc+4b; _heap_alloc+4d | 7,564 | 14 | ✓ | don't-care |
 | `sub_005c7a40+5ca` | -46 | 4 | dead | _ftol+19; count_units_at+267; map_tile+12 ... | _ftol+25; dataio_size+3; map_tile+1b ... | 2,032 | 8 | ✓ | don't-care |
-| `sub_005c7a40+8df` | -46 | 4 | dead | count_units_at+267; map_tile+12; sub_00468120+1fb ... | map_tile+1b; map_tile+21; sub_005667e0+141 ... | 411 | 7 | ✓ | don't-care |
-| `sub_005c7a40+8f8` | -46 | 4 | dead | count_units_at+267; map_tile+12; sub_00468120+1fb ... | map_tile+1b; map_tile+21; sub_005667e0+141 ... | 411 | 7 | ✓ | don't-care |
-| `sub_005c7a40+981` | -38 | 4 | dead | count_units_at+276; occupier_at+56; sub_005667e0+1d ... | dataio_size+3; sub_005667e0+143; sub_0058d270+de6 ... | 378 | 7 | ✓ | don't-care |
-| `sub_005c7a40+9b6` | -38 | 4 | dead | count_units_at+276; occupier_at+56; sub_005667e0+1d ... | dataio_size+3; sub_005667e0+143; sub_0058d270+de6 ... | 378 | 7 | ✓ | don't-care |
-| `sub_005c7a40+a48` | -46 | 4 | dead | count_units_at+267; map_tile+12; sub_00468120+1fb ... | map_tile+1b; map_tile+21; sub_005667e0+141 ... | 411 | 7 | ✓ | don't-care |
-| `sub_005c7a40+a79` | -46 | 4 | dead | count_units_at+267; map_tile+12; sub_00468120+1fb ... | map_tile+1b; map_tile+21; sub_005667e0+141 ... | 411 | 7 | ✓ | don't-care |
-| `sub_005c7a40+af8` | -38 | 4 | dead | count_units_at+276; sub_005667e0+1d; sub_0058d270+1a1 ... | sub_005667e0+143; sub_0058d270+de6; sub_0058d270+de9 ... | 33 | 4 | ✓ | don't-care |
-| `sub_005c7a40+b2d` | -38 | 4 | dead | count_units_at+276; sub_005667e0+1d; sub_0058d270+1a1 ... | sub_005667e0+143; sub_0058d270+de6; sub_0058d270+de9 ... | 33 | 4 | ✓ | don't-care |
-| `sub_005c7a40+e9c` | -46 | 4 | dead | count_units_at+267; map_tile+12; sub_00468120+1fb ... | map_tile+1b; map_tile+21; sub_005667e0+141 ... | 126 | 4 | ✓ | don't-care |
+| `sub_005c7a40+8df` | -46 | 4 | dead | count_units_at+267; map_tile+12; player_count_wonders_with_flag+6 ... | map_tile+1b; map_tile+21; player_count_wonders_with_flag+141 ... | 411 | 7 | ✓ | don't-care |
+| `sub_005c7a40+8f8` | -46 | 4 | dead | count_units_at+267; map_tile+12; player_count_wonders_with_flag+6 ... | map_tile+1b; map_tile+21; player_count_wonders_with_flag+141 ... | 411 | 7 | ✓ | don't-care |
+| `sub_005c7a40+981` | -38 | 4 | dead | count_units_at+276; occupier_at+56; player_count_wonders_with_flag+1d ... | dataio_size+3; player_count_wonders_with_flag+143; sub_0058d270+de6 ... | 378 | 7 | ✓ | don't-care |
+| `sub_005c7a40+9b6` | -38 | 4 | dead | count_units_at+276; occupier_at+56; player_count_wonders_with_flag+1d ... | dataio_size+3; player_count_wonders_with_flag+143; sub_0058d270+de6 ... | 378 | 7 | ✓ | don't-care |
+| `sub_005c7a40+a48` | -46 | 4 | dead | count_units_at+267; map_tile+12; player_count_wonders_with_flag+6 ... | map_tile+1b; map_tile+21; player_count_wonders_with_flag+141 ... | 411 | 7 | ✓ | don't-care |
+| `sub_005c7a40+a79` | -46 | 4 | dead | count_units_at+267; map_tile+12; player_count_wonders_with_flag+6 ... | map_tile+1b; map_tile+21; player_count_wonders_with_flag+141 ... | 411 | 7 | ✓ | don't-care |
+| `sub_005c7a40+af8` | -38 | 4 | dead | count_units_at+276; player_count_wonders_with_flag+1d; sub_0058d270+1a1 ... | player_count_wonders_with_flag+143; sub_0058d270+de6; sub_0058d270+de9 ... | 33 | 4 | ✓ | don't-care |
+| `sub_005c7a40+b2d` | -38 | 4 | dead | count_units_at+276; player_count_wonders_with_flag+1d; sub_0058d270+1a1 ... | player_count_wonders_with_flag+143; sub_0058d270+de6; sub_0058d270+de9 ... | 33 | 4 | ✓ | don't-care |
+| `sub_005c7a40+e9c` | -46 | 4 | dead | count_units_at+267; map_tile+12; player_count_wonders_with_flag+6 ... | map_tile+1b; map_tile+21; player_count_wonders_with_flag+141 ... | 126 | 4 | ✓ | don't-care |
 | `sub_005d5700+31` | -3 | 4 | dead | sub_005c3f50+b | sub_005c3f50+181 | 13 | 1 | ✓ | don't-care |
-| `sub_005e5980+af5` | -2 | 4 | dead | sub_005e0940+9; sub_005e9270+84 | neighbor_offset+10a; neighbor_offset+12c; neighbor_offset+14f ... | 153,864 | 5 | ✓ | don't-care |
-| `sub_005e6a20+e2` | -6 | 4 | dead | _ftol+19; sub_004b72f0+9; sub_004c5220+152 ... | _ftol+25; sub_004b2e00+13; sub_004b72f0+12e ... | 162,352 | 8 | ✓ | don't-care |
-| `sub_005e6a20+1ab` | -6 | 4 | dead | _ftol+19; sub_004b72f0+9; sub_004c5220+179 ... | _ftol+25; sub_004b2e00+13; sub_004b72f0+12e ... | 47,705 | 8 | ✓ | don't-care |
-| `sub_005e6a20+2eb` | -6 | 4 | dead | _ftol+19; sub_004b72f0+9; sub_004c5220+152 ... | _ftol+25; sub_004b2e00+13; sub_004b72f0+12e ... | 54,707 | 8 | ✓ | don't-care |
+| `map_refresh_tile+af5` | -2 | 4 | dead | sub_005e0940+9; tile_set_terrain_at+84 | neighbor_offset+10a; neighbor_offset+12c; neighbor_offset+14f ... | 153,864 | 5 | ✓ | don't-care |
+| `sub_005e6a20+e2` | -6 | 4 | dead | _ftol+19; bitmap_contains+4; map_has_fresh_water+13 ... | _ftol+25; bitmap_contains+1a; map_lake_within+fc ... | 162,352 | 8 | ✓ | don't-care |
+| `sub_005e6a20+1ab` | -6 | 4 | dead | _ftol+19; bitmap_contains+4; map_has_fresh_water+13 ... | _ftol+25; bitmap_contains+1a; map_lake_within+fc ... | 47,705 | 8 | ✓ | don't-care |
+| `sub_005e6a20+2eb` | -6 | 4 | dead | _ftol+19; bitmap_contains+4; map_has_fresh_water+13 ... | _ftol+25; bitmap_contains+1a; map_lake_within+fc ... | 54,707 | 8 | ✓ | don't-care |
 | `sub_005f13a0+ee` | +84, +85, +86, +87, ... | 1 | dead | never written; sub_005f13a0+176; sub_005f13a0+377 ... | host code; sub_00590c90+e6b; sub_005fc7e0+5a9 ... | 1,836 | 2 |  | don't-care |
 | `sub_005f1a90+8c` | -11 | 4 | dead | random_int+14; sub_005f13a0+390 | random_int+30; sub_005f13a0+436 | 484 | 2 | ✓ | don't-care |
 | `sub_005f1a90+9f` | -7 | 4 | dead | random_int+9; sub_005f13a0+1a1 | random_int+30; sub_005f13a0+436 | 446 | 2 | ✓ | don't-care |
-| `sub_005f9d30+0` | +104, +105, +106, +107 | 4 | dead | eh_vector_destructor_iterator+20; flc_color+119; flc_color+145 ... | eh_vector_destructor_iterator+63; flc_color+1bf; jgl!sub_1004d490+9a ... | 34 | 14 |  | don't-care |
-| `sub_005fa380+c` | +120 | 4 | dead | sub_00620300+89; sub_0062aa50+4b; sub_00644f10+9 | sub_0059f9d0+7fe; sub_00610e20+21; sub_00644f10+71 | 28 | 14 |  | don't-care |
-| `sub_005fb010+cb` | -71, -70 | 4 | dead | sub_005f17e0+9b; sub_005f17e0+bc; sub_005f9d90+5f ... | sub_00439600+10; sub_005e9810+12f; sub_005fc7e0+5a9 | 170 | 2 | ✓ | don't-care |
+| `tile_terrain_flags+0` | +104, +105, +106, +107 | 4 | dead | eh_vector_destructor_iterator+20; flc_color+119; flc_color+145 ... | eh_vector_destructor_iterator+63; flc_color+1bf; jgl!sub_1004d490+9a ... | 34 | 14 |  | don't-care |
+| `tile_base_clear_flags+c` | +120 | 4 | dead | sub_00620300+89; sub_0062aa50+4b; sub_00644f10+9 | sub_0059f9d0+7fe; sub_00610e20+21; sub_00644f10+71 | 28 | 14 |  | don't-care |
+| `sub_005fb010+cb` | -71, -70 | 4 | dead | map_lake_within+d3; sub_005f17e0+9b; sub_005f17e0+bc ... | sub_00439600+10; sub_005e9810+12f; sub_005fc7e0+5a9 | 170 | 2 | ✓ | don't-care |
 | `sub_005fcd90+63` | -24 | 4 | dead | sub_005f17e0+1ad | sub_005fc7e0+5a9 | 2 | 2 | ✓ | don't-care |
 | `sub_005fcd90+68` | -28 | 4 | dead | sub_005f17e0+1ad | sub_005fc7e0+5a9 | 2 | 2 | ✓ | don't-care |
 | `sub_005fcf50+dd` | -44 | 4 | dead | _lock+58 | _lock+58 | 2 | 2 | ✓ | don't-care |
@@ -294,7 +294,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_005fdf10+142` | -31 | 4 | dead | _heap_alloc+3f; sub_005fdf10+562 | _heap_alloc+45; sub_005fdf10+6ae | 24,123 | 2 | ✓ | don't-care |
 | `sub_005fdf10+54b` | -22 | 4 | dead | _heap_alloc+3c | _heap_alloc+45 | 1,588 | 2 | ✓ | don't-care |
 | `sub_005fe9c0+28b` | -84 | 4 | dead | sub_006503a0+7 | sub_006503a0+a5 | 2 | 2 | ✓ | don't-care |
-| `sub_005fe9c0+5d4` | -56 | 4 | dead | sub_005e9810+3c | sub_005fa430+91 | 13 | 2 | ✓ | don't-care |
+| `sub_005fe9c0+5d4` | -56 | 4 | dead | sub_005e9810+3c | tile_base_set_flags+91 | 13 | 2 | ✓ | don't-care |
 | `sub_006011a0+436` | -8483 | 4 | dead | sub_005f19a0+aa | _ftol+26 | 759 | 2 | ✓ | don't-care |
 | `sub_006011a0+446` | -8483 | 4 | dead | sub_005f19a0+aa | _ftol+26 | 1,018 | 2 | ✓ | don't-care |
 | `sub_00601ac0+1a7` | -2 | 4 | dead | random_int+1a; sub_005e9810+0; sub_005eb720+20 | random_int+30; sub_005e9810+12e; sub_005eb710+d | 9,422 | 2 | ✓ | don't-care |
@@ -377,27 +377,27 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_00435960+107` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00435960+cc | 34,528 | 8 | convention |
 | `sub_00437000+250` | edx[16:31] | use | through | the call of map_wrap_y at sub_00437000+220 | 172,720 | 8 | convention |
 | `sub_00438a90+22a` | ch ecx[16:31] | use | through | the call of sub_004c9310 at sub_00438a90+216 | 8 | 4 | convention |
-| `tile_at+14` | ecx[16:31] | use | through | the call of a pointer at sub_0042e430+820; the call of a pointer at sub_005f9f30+5; the call of is_multiplayer at is_single_player+0 ... | 106,375,032 | 14 | convention |
+| `tile_at+14` | ecx[16:31] | use | through | the call of a pointer at sub_0042e430+820; the call of a pointer at tile_has_colony+5; the call of is_multiplayer at is_single_player+0 ... | 106,375,032 | 14 | convention |
 | `sub_004401d0+28e` | edx[16:31] | use | merge | sub_0050af60+1a; sub_0050af60+5b | 3 | 2 | merge |
 | `sub_004401d0+342` | edx[16:31] | use | through | the call of a pointer at sub_004401d0+2aa | 3 | 2 | convention |
 | `sub_00444250+47` | ecx[16:31] | use | merge | sub_00603000+1a0 | 70,354 | 8 | merge |
 | `sub_00445d70+665` | edx[16:31] | use | merge | map_tile+0 | 128 | 3 | merge |
 | `sub_00445d70+66b` | ecx[16:31] | use | merge | sub_00579700+12d | 128 | 3 | merge |
-| `sub_00446980+89` | edx[16:31] | use | merge | sub_0056d5e0+41 | 23 | 5 | merge |
+| `sub_00446980+89` | edx[16:31] | use | merge | player_knows_tech_with_flags+41 | 23 | 5 | merge |
 | `sub_00447c80+327` | dh edx[16:31] | push | merge | _ftol+22 | 111 | 8 | merge |
 | `sub_00448650+bb1` | edx[16:31] | use | merge | sub_0050ab90+61 | 1 | 1 | merge |
 | `sub_0044a6f0+274` | edx[16:31] | use | merge | map_tile+0 | 174 | 3 | merge |
 | `sub_0044a6f0+27a` | ecx[16:31] | use | merge | sub_00579700+12d | 174 | 3 | merge |
 | `sub_0044ee40+53` | ecx[16:31] | use | through | the call of map_in_bounds at sub_0044ee40+36 | 41,562 | 6 | convention |
 | `sub_00451b80+1ac` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00451b80+15f | 216 | 1 | convention |
-| `sub_00452860+554` | edx[16:31] | use | merge | sub_004b3af0+43 | 135 | 2 | merge |
+| `sub_00452860+554` | edx[16:31] | use | merge | city_has_improvement+43 | 135 | 2 | merge |
 | `sub_00452860+55a` | ecx[16:31] | use | merge | sub_004b8f10+98 | 135 | 2 | merge |
 | `sub_00454600+7bf` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00454600+772 | 24,420 | 6 | convention |
 | `sub_00457310+1f5` | ch ecx[16:31] | push | merge | unit_type_has_ability+2 | 159 | 5 | merge |
-| `sub_0045a2e0+ff` | edx[16:31] | use | merge | sub_00579c40+3f | 11 | 2 | merge |
-| `sub_0045a2e0+108` | ecx[16:31] | use | merge | sub_00579c40+49 | 11 | 2 | merge |
-| `sub_0045a2e0+23a` | edx[16:31] | use | merge | sub_00579c40+3f | 10 | 2 | merge |
-| `sub_0045a2e0+243` | ecx[16:31] | use | merge | sub_00579c40+49 | 10 | 2 | merge |
+| `sub_0045a2e0+ff` | edx[16:31] | use | merge | city_at+3f | 11 | 2 | merge |
+| `sub_0045a2e0+108` | ecx[16:31] | use | merge | city_at+49 | 11 | 2 | merge |
+| `sub_0045a2e0+23a` | edx[16:31] | use | merge | city_at+3f | 10 | 2 | merge |
+| `sub_0045a2e0+243` | ecx[16:31] | use | merge | city_at+49 | 10 | 2 | merge |
 | `sub_0045c380+18be` | edx[16:31] | use | merge | map_tile+0 | 400 | 6 | merge |
 | `sub_0045c380+1903` | ecx[16:31] | use | through | the call of map_tile at sub_0045c380+18d9 | 327 | 6 | convention |
 | `sub_0045c380+1c8b` | edx[16:31] | use | merge | map_tile+0 | 96 | 3 | merge |
@@ -427,14 +427,14 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_004adf40+402` | edx | use | left | _alldiv+55 | 2,569 | 5 | result |
 | `sub_004adf40+41c` | edx | push | left | _allmul+14 | 2,569 | 5 | pushed |
 | `sub_004adf40+425` | edx | use | left | _alldiv+55 | 2,569 | 5 | result |
-| `sub_004b3dd0+50` | edx[16:31] | use | merge | sub_004c96b0+21 | 635 | 6 | merge |
-| `sub_004b3dd0+50` | edx[16:31] | use | through | the call of sub_004c96b0 at sub_004b3dd0+34 | 148 | 7 | convention |
-| `sub_004b3dd0+56` | ecx[16:31] | use | merge | sub_004c96b0+1e | 635 | 6 | merge |
-| `sub_004b3dd0+56` | ecx[16:31] | use | through | the call of sub_004c96b0 at sub_004b3dd0+34 | 148 | 7 | convention |
-| `sub_004b4da0+5` | dh edx[16:31] | use | through | the call of a pointer at sub_005fa280+5; the call of a pointer at sub_005fa370+2; the call of a pointer at sub_005fe8a0+ac | 9 | 3 | convention |
-| `sub_004b4e10+c9` | dh edx[16:31] | use | merge | sub_0056a7f0+5e | 467,531 | 14 | merge |
-| `sub_004b8140+110` | ch ecx[16:31] | use | merge | sub_004b3af0+28 | 38,926 | 8 | merge |
-| `sub_004b9f00+143` | ecx[16:31] | use | through | the call of a pointer at sub_004b9f00+10b; the call of a pointer at sub_005fa280+5; the call of a pointer at sub_005fa370+2 | 27 | 4 | convention |
+| `city_improvement_maintenance+50` | edx[16:31] | use | merge | hash_table_look_up+21 | 635 | 6 | merge |
+| `city_improvement_maintenance+50` | edx[16:31] | use | through | the call of hash_table_look_up at city_improvement_maintenance+34 | 148 | 7 | convention |
+| `city_improvement_maintenance+56` | ecx[16:31] | use | merge | hash_table_look_up+1e | 635 | 6 | merge |
+| `city_improvement_maintenance+56` | ecx[16:31] | use | through | the call of hash_table_look_up at city_improvement_maintenance+34 | 148 | 7 | convention |
+| `sub_004b4da0+5` | dh edx[16:31] | use | through | the call of a pointer at map_largest_adjacent_sea+ac; the call of a pointer at tile_is_water+5; the call of a pointer at tile_terrain_type+2 | 9 | 3 | convention |
+| `city_has_resource+c9` | dh edx[16:31] | use | merge | player_imports_resource+5e | 467,531 | 14 | merge |
+| `sub_004b8140+110` | ch ecx[16:31] | use | merge | city_has_improvement+28 | 38,926 | 8 | merge |
+| `sub_004b9f00+143` | ecx[16:31] | use | through | the call of a pointer at sub_004b9f00+10b; the call of a pointer at tile_is_water+5; the call of a pointer at tile_terrain_type+2 | 27 | 4 | convention |
 | `sub_004bb970+20` | ecx | use | left | _chkstk+28 | 848 | 8 | convention |
 | `sub_004bc2d0+23` | ecx | use | left | _chkstk+28 | 196 | 8 | convention |
 | `sub_004bfd90+22` | ecx | use | left | _chkstk+28 | 9 | 3 | convention |
@@ -442,14 +442,14 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_004c08e0+45d` | ch ecx[16:31] | use | merge | sub_004b6a70+4d6; sub_004b6a70+4ee; sub_00565ff0+2b | 29 | 6 | merge |
 | `sub_004c08e0+50c` | ecx[16:31] | use | merge | sub_004ef460+f9 | 5 | 3 | merge |
 | `sub_004c2fb0+29` | ecx | use | left | _chkstk+28 | 2 | 1 | convention |
-| `sub_004c5410+7c` | edx[16:31] | use | merge | sub_005ef120+11 | 57,057 | 10 | merge |
+| `sub_004c5410+7c` | edx[16:31] | use | merge | bitmap_contains+11 | 57,057 | 10 | merge |
 | `sub_004c5410+7c` | edx[16:31] | use | through | the call of a pointer at sub_004c5410+cc | 691 | 2 | convention |
 | `sub_004c5410+b0` | edx[16:31] | use | through | the call of a pointer at sub_004c5410+98 | 59,631 | 10 | convention |
 | `sub_004c5410+b6` | ecx[16:31] | use | through | the call of a pointer at sub_004c5410+98 | 59,631 | 10 | convention |
-| `sub_004c5a40+15e` | edx[16:31] | use | merge | sub_0047d8f0+0 | 5 | 2 | merge |
+| `sub_004c5a40+15e` | edx[16:31] | use | merge | id_list_object+0 | 5 | 2 | merge |
 | `sub_004c6350+29` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
 | `sub_004c8b40+27` | ecx | use | left | _chkstk+28 | 2 | 2 | convention |
-| `sub_004cb000+55` | ecx[16:31] | use | merge | sub_00579c40+49 | 2,599 | 14 | merge |
+| `sub_004cb000+55` | ecx[16:31] | use | merge | city_at+49 | 2,599 | 14 | merge |
 | `sub_004cc360+3e` | edx[16:31] | use | through | the call of sub_0047e9b0 at sub_004cc360+5 | 5,573 | 14 | convention |
 | `sub_004cc7a0+319` | ecx[16:31] | use | through | the call of map_wrap_y at sub_004cc7a0+2b9 | 273,326 | 14 | convention |
 | `sub_004dd2b0+19f` | ch ecx[16:31] | push | merge | strcat+96 | 1 | 1 | merge |
@@ -466,7 +466,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_004f4020+29f` | edx[16:31] | use | merge | sub_004ec6e0+359; sub_004ec6e0+3af | 2 | 2 | merge |
 | `sub_004f44a0+8b` | edx[16:31] | use | merge | sub_004ec4b0+10e | 2 | 2 | merge |
 | `sub_004f74e0+b1` | ecx[16:31] | use | through | the call of map_in_bounds at sub_004f74e0+93 | 2 | 2 | convention |
-| `sub_004f8b60+fe` | ecx[16:31] | use | merge | sub_00579c40+49 | 30,991 | 14 | merge |
+| `sub_004f8b60+fe` | ecx[16:31] | use | merge | city_at+49 | 30,991 | 14 | merge |
 | `sub_004f9020+b6` | edx | push | left | _allmul+14 | 137,366 | 9 | pushed |
 | `sub_004f9020+bd` | edx | use | left | _alldiv+55 | 137,366 | 9 | result |
 | `sub_004fe8c0+0` | ecx | push | left | host code, the call of PeekMessageA at jgl!sub_1003d140+1c; host code, the call of a pointer at sub_00540370+7c | 21 | 8 | pushed |
@@ -482,18 +482,18 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_0056b030+48f` | ecx[16:31] | use | through | the call of sub_004a6790 at sub_0056b030+b | 92,574 | 10 | convention |
 | `sub_0056c5a0+22` | ecx | use | left | _chkstk+28 | 124 | 8 | convention |
 | `sub_0056e790+20` | ecx | use | left | _chkstk+28 | 17 | 6 | convention |
-| `sub_00579700+0` | ecx[16:31] | push | through | the call of sub_004283c0 at sub_00445d70+4fd; the call of sub_004283c0 at sub_0044a6f0+10c | 4 | 2 | pushed |
-| `sub_005799c0+b7` | edx[16:31] | use | through | the call of a pointer at sub_00567820+6d; the call of a pointer at sub_005799c0+d3; the call of a pointer at sub_005fa280+5 ... | 165 | 9 | convention |
-| `building_owner_at+14` | ecx[16:31] | use | through | the call of a pointer at sub_005e9370+9 | 9,498,974 | 4 | convention |
-| `sub_0057a1b0+0` | ecx | push | through | the call of a pointer at sub_00452860+164e; the call of a pointer at sub_005cd780+4e; the call of a pointer at sub_005fa280+5 ... | 1,568,817 | 6 | pushed |
-| `sub_0057a1b0+276` | ch ecx[16:31] | use | through | the call of map_tile at sub_0057a1b0+26a | 8,970,236 | 9 | convention |
+| `sub_00579700+0` | ecx[16:31] | push | through | the call of tile_units_get at sub_00445d70+4fd; the call of tile_units_get at sub_0044a6f0+10c | 4 | 2 | pushed |
+| `sub_005799c0+b7` | edx[16:31] | use | through | the call of a pointer at sub_00567820+6d; the call of a pointer at sub_005799c0+d3; the call of a pointer at tile_is_water+5 ... | 165 | 9 | convention |
+| `building_owner_at+14` | ecx[16:31] | use | through | the call of a pointer at tile_city_owner+9 | 9,498,974 | 4 | convention |
+| `holder_at+0` | ecx | push | through | the call of a pointer at sub_00452860+164e; the call of a pointer at sub_005cd780+4e; the call of a pointer at tile_is_water+5 ... | 1,568,817 | 6 | pushed |
+| `holder_at+276` | ch ecx[16:31] | use | through | the call of map_tile at holder_at+26a | 8,970,236 | 9 | convention |
 | `sub_005858a0+b6` | ch ecx[16:31] | use | merge | surface_lock16+0 | 2 | 1 | merge |
 | `sub_00585b20+5a` | edx[16:31] | use | left | host code, the call of a pointer at sub_0057ae00+16e | 1 | 1 | result |
-| `sub_00585b20+5a` | edx[16:31] | use | merge | jgl!sub_10001c80+14; sub_00579c40+3f | 136,763 | 14 | merge |
-| `sub_00585b20+5a` | edx[16:31] | use | through | the call of a pointer at sub_00586f50+52; the call of a pointer at sub_005e2330+49; the call of a pointer at sub_005fa190+2 | 34 | 14 | convention |
-| `sub_00586f50+41` | edx[16:31] | use | merge | sub_005443e0+96; sub_00585d50+237; sub_005fa280+10 | 71,512 | 13 | merge |
+| `sub_00585b20+5a` | edx[16:31] | use | merge | city_at+3f; jgl!sub_10001c80+14 | 136,763 | 14 | merge |
+| `sub_00585b20+5a` | edx[16:31] | use | through | the call of a pointer at sub_00586f50+52; the call of a pointer at sub_005e2330+49; the call of a pointer at tile_has_feature_15+2 | 34 | 14 | convention |
+| `sub_00586f50+41` | edx[16:31] | use | merge | sub_005443e0+96; sub_00585d50+237; tile_is_water+10 | 71,512 | 13 | merge |
 | `sub_00586f50+41` | edx[16:31] | use | through | the call of a pointer at sub_00586f50+52 | 96,858 | 14 | convention |
-| `sub_0058a680+142` | edx[16:31] | use | merge | map_tile+0; sub_0058d270+543; sub_005e95c0+48 ... | 2,755 | 7 | merge |
+| `sub_0058a680+142` | edx[16:31] | use | merge | map_tile+0; sub_0058d270+543; tile_get_overlays+0 ... | 2,755 | 7 | merge |
 | `sub_0058a680+263` | edx[16:31] | use | merge | map_tile+0 | 817,187 | 14 | merge |
 | `sub_0058b070+50` | edx[16:31] | use | merge | sub_0058a680+513 | 54 | 2 | merge |
 | `sub_0058b070+50` | edx[16:31] | use | through | the call of sub_004c2880 at sub_00437000+1ca; the call of sub_004c2880 at sub_00437000+541 | 4 | 2 | convention |
@@ -502,38 +502,38 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_005b7910+23` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
 | `sub_005c3710+115` | ecx[16:31] | use | merge | sub_0056f450+59 | 5 | 3 | merge |
 | `sub_005c40e0+21` | ecx | use | left | _chkstk+28 | 21,511 | 7 | convention |
-| `sub_005c5670+345` | edx[16:31] | use | merge | sub_005cd420+141 | 2 | 2 | merge |
-| `sub_005c75a0+236` | edx[16:31] | use | merge | sub_00579c40+3f | 30 | 5 | merge |
-| `sub_005c7a40+1a8` | ecx[16:31] | use | merge | sub_00579c40+49 | 2,441 | 8 | merge |
+| `sub_005c5670+345` | edx[16:31] | use | merge | unit_defence_strength+141 | 2 | 2 | merge |
+| `sub_005c75a0+236` | edx[16:31] | use | merge | city_at+3f | 30 | 5 | merge |
+| `sub_005c7a40+1a8` | ecx[16:31] | use | merge | city_at+49 | 2,441 | 8 | merge |
 | `sub_005ca720+612` | ecx[16:31] | use | merge | sub_00565f30+2b | 83 | 8 | merge |
 | `sub_005ce700+20f` | edx[16:31] | use | merge | sub_004f6e70+13 | 2 | 2 | merge |
 | `sub_005cf9c0+362` | ecx[16:31] | use | merge | sub_005c40e0+474 | 28 | 2 | merge |
-| `sub_005d3e40+1b0` | ecx[16:31] | use | through | the call of map_in_bounds at sub_005d3e40+185 | 238 | 5 | convention |
+| `unit_can_disembark_anything+1b0` | ecx[16:31] | use | through | the call of map_in_bounds at unit_can_disembark_anything+185 | 238 | 5 | convention |
 | `sub_005d4740+37` | ecx[16:31] | use | through | the call of map_in_bounds at sub_005d4740+14 | 2 | 2 | convention |
 | `sub_005d50e0+20` | ecx | use | left | _chkstk+28 | 2 | 2 | convention |
-| `sub_005dbb50+a0` | ecx[16:31] | use | merge | sub_005fa280+12 | 833,501 | 6 | merge |
-| `sub_005dbb50+246` | ecx[16:31] | use | merge | neighbor_offset+52; neighbor_offset+6e; neighbor_offset+8a ... | 761,446 | 6 | merge |
-| `sub_005dbb50+246` | ecx[16:31] | use | through | the call of a pointer at sub_005dbb50+82; the call of a pointer at sub_005dbb50+b6; the call of a pointer at sub_005fa280+5 ... | 248,511 | 6 | convention |
-| `sub_005dbb50+42b` | ecx[16:31] | use | merge | sub_005e9540+67 | 284 | 2 | merge |
-| `sub_005e65e0+40` | ecx[16:31] | use | through | the call of a pointer at sub_005e65e0+1b; the call of a pointer at sub_005fa0d0+7; the call of sub_005fa2f0 at sub_005eb820+c | 548,196 | 8 | convention |
-| `sub_005e6a20+47` | edx[16:31] | use | merge | sub_005eb820+0 | 162,352 | 8 | merge |
-| `sub_005e6f30+43` | edx[16:31] | use | merge | sub_005eb820+0 | 164,465 | 8 | merge |
+| `unit_can_pass_between+a0` | ecx[16:31] | use | merge | tile_is_water+12 | 833,501 | 6 | merge |
+| `unit_can_pass_between+246` | ecx[16:31] | use | merge | neighbor_offset+52; neighbor_offset+6e; neighbor_offset+8a ... | 761,446 | 6 | merge |
+| `unit_can_pass_between+246` | ecx[16:31] | use | through | the call of a pointer at tile_is_water+5; the call of a pointer at tile_terrain_type+2; the call of a pointer at unit_can_pass_between+82 ... | 248,511 | 6 | convention |
+| `unit_can_pass_between+42b` | ecx[16:31] | use | merge | tile_has_road+67 | 284 | 2 | merge |
+| `sub_005e65e0+40` | ecx[16:31] | use | through | the call of a pointer at sub_005e65e0+1b; the call of a pointer at tile_has_pollution+7; the call of tile_base_get_overlays at tile_get_overlays+c | 548,196 | 8 | convention |
+| `sub_005e6a20+47` | edx[16:31] | use | merge | tile_get_overlays+0 | 162,352 | 8 | merge |
+| `sub_005e6f30+43` | edx[16:31] | use | merge | tile_get_overlays+0 | 164,465 | 8 | merge |
 | `sub_005e79b0+163` | ecx[16:31] | use | merge | neighbor_offset+52; neighbor_offset+6e; neighbor_offset+8a ... | 7,181 | 5 | merge |
 | `tile_read+103` | dh edx[16:31] | push | merge | dataio_read+4a | 75,600 | 12 | merge |
 | `sub_005fadd0+223` | dh edx[16:31] | push | left | host code, the call of DispatchMessageA at jgl!sub_1003d290+2e | 2 | 2 | pushed |
 | `sub_005fc7e0+d` | ecx | use | left | _chkstk+28 | 2 | 2 | convention |
 | `sub_005fd560+c` | ecx | use | left | _chkstk+28 | 2 | 2 | convention |
 | `sub_005fd7e0+1c6` | edx[16:31] | push | through | the call of a pointer at sub_005fd7e0+1ac | 571 | 2 | pushed |
-| `sub_005fdf10+fb` | ecx[16:31] | use | merge | sub_005fa010+12 | 4,696 | 2 | merge |
-| `sub_005fdf10+fb` | ecx[16:31] | use | through | the call of a pointer at sub_005fa010+5; the call of a pointer at sub_005fa370+2; the call of a pointer at sub_005fdf10+dc | 2,946 | 2 | convention |
-| `sub_005fdf10+239` | ecx[16:31] | use | merge | sub_005fa010+12 | 13,842 | 2 | merge |
-| `sub_005fdf10+239` | ecx[16:31] | use | through | the call of a pointer at sub_005fa010+5; the call of a pointer at sub_005fa370+2; the call of a pointer at sub_005fdf10+21c | 6,711 | 2 | convention |
+| `sub_005fdf10+fb` | ecx[16:31] | use | merge | tile_is_hills_or_mountains+12 | 4,696 | 2 | merge |
+| `sub_005fdf10+fb` | ecx[16:31] | use | through | the call of a pointer at sub_005fdf10+dc; the call of a pointer at tile_is_hills_or_mountains+5; the call of a pointer at tile_terrain_type+2 | 2,946 | 2 | convention |
+| `sub_005fdf10+239` | ecx[16:31] | use | merge | tile_is_hills_or_mountains+12 | 13,842 | 2 | merge |
+| `sub_005fdf10+239` | ecx[16:31] | use | through | the call of a pointer at sub_005fdf10+21c; the call of a pointer at tile_is_hills_or_mountains+5; the call of a pointer at tile_terrain_type+2 | 6,711 | 2 | convention |
 | `sub_005fdf10+420` | edx[16:31] | use | through | the call of a pointer at sub_005fdf10+3e9; the call of a pointer at sub_005fdf10+3f6 | 2,344 | 2 | convention |
 | `sub_005fff40+6d` | dh edx[16:31] | push | merge | sub_005eb720+13 | 261 | 2 | merge |
 | `sub_00600020+6d` | dh edx[16:31] | push | merge | sub_005eb720+13 | 140 | 2 | merge |
 | `sub_006003d0+3b` | ecx[16:31] | use | merge | operator_new+c | 2 | 2 | merge |
 | `sub_006011a0+d` | ecx | use | left | _chkstk+28 | 2 | 2 | convention |
-| `sub_00606120+74` | edx[16:31] | use | through | the call of a pointer at sub_005fa370+2; the call of a pointer at sub_00606120+30; the call of a pointer at sub_00606120+3f ... | 12,877 | 14 | convention |
+| `sub_00606120+74` | edx[16:31] | use | through | the call of a pointer at sub_00606120+30; the call of a pointer at sub_00606120+3f; the call of a pointer at sub_00606120+4e ... | 12,877 | 14 | convention |
 | `sub_0062d1e0+10` | ecx | use | left | _chkstk+28 | 44 | 14 | convention |
 | `sub_00647c80+10` | ecx | use | left | _chkstk+28 | 133 | 14 | convention |
 | `sub_00649d50+10` | ecx | use | left | _chkstk+28 | 12 | 10 | convention |
@@ -822,7 +822,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_004b7770 (004b7770): **004b7883 -4**, **004b78fb -4**
 - sub_004b7a40 (004b7a40): 004b7a50* -4
 - sub_004b7b20 (004b7b20): 004b7b6a -8, **004b7bb5 -4**
-- sub_004b7e30 (004b7e30): 004b7e60* -24, 004b7e74* -20, 004b7efa* -20, 004b7f7c* -12, 004b7f90* -8
+- city_recompute_tile_yields (004b7e30): 004b7e60* -24, 004b7e74* -20, 004b7efa* -20, 004b7f7c* -12, 004b7f90* -8
 - sub_004b8140 (004b8140): **004b827d -20**
 - sub_004b8a10 (004b8a10): **004b8a74 -4**
 - sub_004b8b00 (004b8b00): **004b8b4b -4**
@@ -854,7 +854,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_004c1eb0 (004c1eb0): 004c2005* -12, 004c2019* -8
 - sub_004c24f0 (004c24f0): **004c2551 -4**
 - sub_004c25d0 (004c25d0): **004c2661 -4**
-- sub_004c2b20 (004c2b20): 004c2b5e* -12, 004c2b72* -8
+- city_controls_tile (004c2b20): 004c2b5e* -12, 004c2b72* -8
 - sub_004c2d50 (004c2d50): 004c2e01* -20, 004c2e15* -16, 004c2e80* -12, 004c2e94* -8
 - sub_004c2fb0 (004c2fb0): 004c2ff0* -9924, 004c3004* -9928
 - sub_004c32d0 (004c32d0): 004c3373* -8, 004c3387* -4
@@ -867,11 +867,11 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_004c6c10 (004c6c10): 004c6f40* -772
 - sub_004c7300 (004c7300): 004c73b3* -4, 004c7450* -4
 - sub_004c74b0 (004c74b0): 004c74e2* -4, 004c74f3* -8
-- sub_004c7580 (004c7580): **004c7599 -20**, **004c7609 -20**, 004c7907* -16, 004c7935* -12, **004c79a3* -8**
+- city_can_build_improvement (004c7580): **004c7599 -20**, **004c7609 -20**, 004c7907* -16, 004c7935* -12, **004c79a3* -8**
 - sub_004c7d10 (004c7d10): 004c7eba* -776, 004c7f80* -768, 004c8070* -793
 - sub_004c81d0 (004c81d0): 004c81e2* -4, 004c81f3* -8
 - sub_004c8270 (004c8270): 004c82db -12, **004c8316 -8**, **004c8363 -4**
-- sub_004c86a0 (004c86a0): **004c86e6 -8**, **004c875a -4**
+- city_building_defence_bonus (004c86a0): **004c86e6 -8**, **004c875a -4**
 - sub_004c88f0 (004c88f0): 004c894d -8, 004c8977 -4
 - sub_004c8a30 (004c8a30): 004c8a86 -4, 004c8b0c -8, 004c8b1c -8, 004c8b2a -8
 - sub_004c8b40 (004c8b40): **004c8beb -9924**, **004c8c3d -9924**, **004c8c72 -9924**, **004c8cd4 -9924**
@@ -1037,7 +1037,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_00571790 (00571790): 00571920* -32, 00571c9c* -48, 00571cde* -48
 - sub_00572730 (00572730): **00572b42 -16**
 - sub_00574d60 (00574d60): 005751e5* -24, 00575267* -8, 0057527c* -4
-- sub_00576740 (00576740): 005768a1* -4, 005768b2* -8, 005769ba* -4, 005769c1* -8
+- player_can_build_improvement (00576740): 005768a1* -4, 005768b2* -8, 005769ba* -4, 005769c1* -8
 - sub_00576e60 (00576e60): 00576e78* -8, 00576ec1* -4
 - sub_00576f90 (00576f90): 00577273* -4732, 005772a0* -4780
 - sub_0057c730 (0057c730): 0057c77a* -4, 0057c99b* -4
@@ -1120,7 +1120,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_005c1be0 (005c1be0): 005c1c43* -8, 005c1c72* -4
 - sub_005c2510 (005c2510): 005c2539* -8, 005c2568* -4
 - sub_005c40e0 (005c40e0): 005c436c* -4732, 005c44b7* -4732
-- sub_005c4620 (005c4620): 005c4647* -24, 005c46dc* -8, 005c4777* -20, 005c477e* -16, 005c4810* -8, 005c4912* -12, 005c499d* -16, 005c49a1* -20, 005c4a25* -16, 005c4a32* -20, 005c4a89* -4
+- unit_can_move_to_adjacent_tile (005c4620): 005c4647* -24, 005c46dc* -8, 005c4777* -20, 005c477e* -16, 005c4810* -8, 005c4912* -12, 005c499d* -16, 005c49a1* -20, 005c4a25* -16, 005c4a32* -20, 005c4a89* -4
 - sub_005c5670 (005c5670): 005c56e7* -28, 005c5873* -28
 - sub_005c7a40 (005c7a40): 005c7b31* -16, 005c7b45* -12, 005c7e55 -48, **005c800a -48**, **005c831f -48**, **005c8338 -48**, **005c83c1 -40**, **005c83f6 -40**, **005c8488 -48**, **005c84b9 -48**, **005c8538 -40**, **005c856d -40**, **005c88dc -48**, 005c890b -48
 - sub_005c8cb0 (005c8cb0): 005c8ced* -28, 005c8d01* -24
@@ -1142,7 +1142,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_005d97a0 (005d97a0): 005d98ab* -716, 005d9979* -716, 005d9994* -712, 005d9ad6* -696, 005d9bb0* -704, 005d9be0* -708, 005d9c4e* -704, 005d9c77* -708, 005d9cc2* -704, 005d9ce9* -708
 - sub_005da1d0 (005da1d0): 005da2db* -460, 005da3a9* -460, 005da3c4* -456, 005da4cc* -456, 005da4e0* -440, 005da5c8* -452, 005da5f8* -448, 005da651* -452, 005da681* -448, 005da6f0* -452, 005da718* -448
 - sub_005da8b0 (005da8b0): 005da8df* -8, 005da8fb* -4
-- sub_005dbb50 (005dbb50): 005dbc5f* -12, 005dbc73* -8, 005dbca9* -12, 005dbcbd* -8
+- unit_can_pass_between (005dbb50): 005dbc5f* -12, 005dbc73* -8, 005dbca9* -12, 005dbcbd* -8
 - sub_005dcf60 (005dcf60): 005dd09a* -1244, 005dd0aa* -1244, 005dd0fe* -1244, 005dd10e* -1244, 005dd162* -1244, 005dd172* -1244, 005dd1c6* -1244, 005dd1d6* -1244, 005dd4f0* -1244, 005dd500* -1244, 005dd664* -1244, 005dd732* -1244
 - sub_005de750 (005de750): 005de854* -1244, 005de875* -1244, 005de9d8* -1248, 005de9f9* -1248
 - sub_005dfe00 (005dfe00): 005e0193* -856, 005e0202* -852
@@ -1151,7 +1151,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_005e36f0 (005e36f0): 005e371e* -8, 005e3748* -12, 005e37e5* -12, 005e3816* -8, 005e38b7* -12, 005e38eb* -8, 005e3994* -12, 005e39c8* -8, 005e3a69* -12, 005e3a9d* -8
 - sub_005e3bb0 (005e3bb0): 005e3c1c* -64, 005e3c20* -60, 005e3c81* -40, 005e3cac* -36, 005e3d2a* -40, 005e3d36* -36, 005e3d9b* -40, 005e3da7* -36, 005e3dd7* -40, 005e3de3* -36, 005e3e2b* -64, 005e3e31* -60, 005e3f13* -8, 005e41a9* -4, 005e4323* -60, 005e432a* -64, 005e437c* -64, 005e4447* -64, 005e444d* -60, 005e44df* -64, 005e44e3* -60, 005e451b* -64, 005e4583* -64, 005e47b7* -64, 005e4a53* -64, 005e4a97* -60, 005e4b73* -60
 - sub_005e4e20 (005e4e20): 005e4fb6* -12, 005e4fe5* -8, 005e507c* -12, 005e50a6* -8
-- sub_005e5980 (005e5980): 005e59ea* -32, 005e5a1e* -28, 005e5a9f* -32, 005e5ad2* -28, 005e5b50* -32, 005e5b78* -28, 005e5bbf* -32, 005e5be8* -28, 005e5c2f* -32, 005e5c58* -28, 005e5cfe* -32, 005e5d2d* -28, 005e5dc4* -32, 005e5ded* -28, 005e5e3c* -32, 005e5e64* -28, 005e5ead* -32, 005e5ed5* -28, 005e5f6f* -32, 005e5f9e* -28, 005e6089* -32, 005e60b2* -28, 005e6101* -32, 005e6129* -28, 005e6172* -32, 005e619a* -28, 005e6251* -32, 005e6284* -28, 005e635c* -32, 005e638f* -28, **005e6475* -4**
+- map_refresh_tile (005e5980): 005e59ea* -32, 005e5a1e* -28, 005e5a9f* -32, 005e5ad2* -28, 005e5b50* -32, 005e5b78* -28, 005e5bbf* -32, 005e5be8* -28, 005e5c2f* -32, 005e5c58* -28, 005e5cfe* -32, 005e5d2d* -28, 005e5dc4* -32, 005e5ded* -28, 005e5e3c* -32, 005e5e64* -28, 005e5ead* -32, 005e5ed5* -28, 005e5f6f* -32, 005e5f9e* -28, 005e6089* -32, 005e60b2* -28, 005e6101* -32, 005e6129* -28, 005e6172* -32, 005e619a* -28, 005e6251* -32, 005e6284* -28, 005e635c* -32, 005e638f* -28, **005e6475* -4**
 - sub_005e6a20 (005e6a20): **005e6b02* -8**, **005e6bcb* -8**, **005e6d0b* -8**, 005e6ebf* -4, 005e6ed0* -8
 - sub_005e7890 (005e7890): 005e78cf* -8, 005e7903* -4
 - sub_005e79b0 (005e79b0): 005e7a17* -8, 005e7a4b* -12, 005e7b43* -12, 005e7b73* -8
@@ -1172,7 +1172,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_005fd7e0 (005fd7e0): 005fd976* -52, 005fd9a2* -48, 005fda98* -52, 005fdaa7* -48, 005fdad5 -56, 005fdaee -56, 005fdb81* -52, 005fdb85* -48, 005fdd09* -52, 005fdd18* -48, 005fdd46 -56, 005fdd63 -56, 005fdd7a* -8, 005fddab* -4, 005fde00* -52, 005fde04* -48
 - sub_005fdf10 (005fdf10): **005fe035* -32**, **005fe052* -32**, 005fe24d* -16, 005fe279* -12, **005fe45b* -24**, 005fe484* -8, 005fe490* -6, 005fe49e* -4, 005fe4ac* -2, 005fe4bb* -2, 005fe4c0* -4, 005fe4c5* -6
 - sub_005fe5d0 (005fe5d0): 005fe65b* -16, 005fe65f* -8, 005fe68e* -20, 005fe697* -4, 005fe788* -20, 005fe7af* -16, 005fe7b3* -8, 005fe7e9* -4
-- sub_005fe8a0 (005fe8a0): 005fe8c8* -8, 005fe8fc* -4
+- map_largest_adjacent_sea (005fe8a0): 005fe8c8* -8, 005fe8fc* -4
 - sub_005fe9c0 (005fe9c0): 005fea71* -8, **005fec4b* -84**, 005fec95* -76, 005feda2* -84, 005feda6* -76, 005fedf4* -84, 005fee00* -84, 005feed5* -84, 005feed9* -76, **005fef94* -56**, 005fefdd* -36, 005ff021* -36, 005ff025* -76, 005ff034* -56
 - sub_005ff610 (005ff610): 005ffb67* -20, 005ffbb9* -20
 - sub_00600100 (00600100): 0060025a -24, 0060025e -28, 006002f3 -28, 006002fd -24
@@ -1183,7 +1183,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_006020d0 (006020d0): 006021ea* -28, 0060220b* -64, 0060221c* -64, 0060238d* -72, 00602391* -80, 0060248d* -80, 006024a5* -72, 006024d8* -24, 0060250c* -16, 00602583* -8, 006025ac* -4, 00602709* -64, 0060271a* -64, 00602882* -80, 0060288a* -72, 0060294e* -64, 00602a6e* -72, 00602a76* -80, 00602aab* -80, 00602b0c* -28
 - sub_00602cb0 (00602cb0): 00602e2e* -12, 00602e5e* -8
 - sub_006031b0 (006031b0): 006031f4* -28, 0060325e* -24, 00603280* -20
-- sub_00603750 (00603750): 0060377a* -8, 006037ae* -4
+- map_lake_within (00603750): 0060377a* -8, 006037ae* -4
 - sub_00604f80 (00604f80): **006051f3 -8**
 - sub_00606550 (00606550): 006065a6* -8, 006065de* -4
 - sub_00606710 (00606710): 00606761* -8, 00606796* -4
@@ -1226,7 +1226,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_00626130 (00626130): 00626196* -20, 0062619f* -24
 - sub_00628c80 (00628c80): 00628dc2* -20, 00628ded* -24
 - sub_0062d1e0 (0062d1e0): **0062d3ab -4136**, 0062d906* -4132, 0062d90d* -4128, **0062da1c -4140**, 0062da2b -4144
-- sub_0062daf0 (0062daf0): 0062f8a2 -192, 0062f8a3 -188, 0062f8a4 -184
+- popup_show (0062daf0): 0062f8a2 -192, 0062f8a3 -188, 0062f8a4 -184
 - sub_00631620 (00631620): 00631693* -20, 00631697* -24
 - sub_00631770 (00631770): 006317a1* -12, 006317a7* -16
 - sub_006333f0 (006333f0): 0063352c* -24
@@ -1330,56 +1330,56 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_0042e430+1a5` | ch ecx[16:31] | merge | sub_00569140 | merge |
 | `sub_00435960+107` | ecx[16:31] | merge | map_wrap_y | merge |
 | `sub_00437000+250` | edx[16:31] | merge | map_wrap_y | merge |
-| `sub_00438640+54` | ch ecx[16:31] | merge | sub_004399d0, sub_004b3af0, sub_004b4e10 ... | merge |
+| `sub_00438640+54` | ch ecx[16:31] | merge | bitmap_contains, city_can_build_improvement, city_has_improvement ... | merge |
 | `sub_00438a90+130` | ch ecx[16:31] | merge | sub_004c9310 | merge |
 | `sub_00438a90+22a` | ch ecx[16:31] | merge | sub_004c9310 | merge |
-| `sub_00438d60+285` | edx[16:31] | merge | count_units_at, map_in_bounds, map_wrap_x ... | merge |
-| `tile_at+14` | ecx[16:31] | merge | building_owner_at, city_owner_at, clamp_int ... | merge |
+| `sub_00438d60+285` | edx[16:31] | merge | biq_game_setup_civ_alliance, count_units_at, game_wonder_city ... | merge |
+| `tile_at+14` | ecx[16:31] | merge | biq_game_setup_civ_alliance, bitmap_contains, building_owner_at ... | merge |
 | `sub_0043a540+6f` | edx[16:31] | merge | sub_005ef150 | merge |
 | `sub_0043b090+72` | edx[16:31] | merge | _ftol, random_int, sub_0043af90 ... | merge |
-| `sub_0043b5a0+81e` | ecx[16:31] | merge | is_multiplayer, sub_0047e9b0, sub_0056d5e0 | merge |
+| `sub_0043b5a0+81e` | ecx[16:31] | merge | is_multiplayer, player_knows_tech_with_flags, sub_0047e9b0 | merge |
 | `sub_004401d0+28e` | edx[16:31] | merge | sub_0050af60 | merge |
 | `sub_004401d0+342` | edx[16:31] | merge | sub_0050af60 | merge |
 | `sub_00444250+47` | ecx[16:31] | merge | sub_00603000 | merge |
-| `sub_00445d70+444` | edx[16:31] | merge | count_units_at, map_in_bounds, map_wrap_x ... | merge |
-| `sub_00445d70+665` | edx[16:31] | merge | map_tile, sub_00579700, sub_005eb500 ... | merge |
+| `sub_00445d70+444` | edx[16:31] | merge | biq_game_setup_civ_alliance, bitmap_contains, city_has_improvement ... | merge |
+| `sub_00445d70+665` | edx[16:31] | merge | map_tile, sub_00579700, sub_005f8530 ... | merge |
 | `sub_00445d70+66b` | ecx[16:31] | merge | sub_00579700 | merge |
-| `sub_00446980+89` | edx[16:31] | merge | sub_0056d5e0 | merge |
+| `sub_00446980+89` | edx[16:31] | merge | player_knows_tech_with_flags | merge |
 | `sub_00447c80+327` | dh edx[16:31] | merge | _ftol, random_int | merge |
 | `sub_00448650+bb1` | edx[16:31] | merge | _ftol, random_int, sub_0050ab90 | merge |
-| `sub_00448650+1595` | ch ecx[16:31] | merge | is_multiplayer, sub_0047da70, sub_0047e9b0 ... | merge |
-| `sub_00448650+184e` | ecx[16:31] | merge | is_multiplayer, sub_0047e9b0, sub_0056d5e0 | merge |
-| `sub_0044a6f0+274` | edx[16:31] | merge | map_tile, sub_00579700, sub_005eb500 ... | merge |
+| `sub_00448650+1595` | ch ecx[16:31] | merge | is_multiplayer, player_knows_tech_with_flags, sub_0047da70 ... | merge |
+| `sub_00448650+184e` | ecx[16:31] | merge | is_multiplayer, player_knows_tech_with_flags, sub_0047e9b0 | merge |
+| `sub_0044a6f0+274` | edx[16:31] | merge | map_tile, sub_00579700, sub_005f8530 ... | merge |
 | `sub_0044a6f0+27a` | ecx[16:31] | merge | sub_00579700 | merge |
 | `sub_0044b4b0+7b` | edx[16:31] | merge | sub_0044b4b0, sub_0050c9d0 | merge |
 | `sub_0044bc60+61` | edx[16:31] | merge | map_tile, map_wrap_x, map_wrap_y ... | merge |
-| `sub_0044c300+cb` | edx[16:31] | merge | sub_00579c40 | merge |
-| `sub_0044cfb0+6b` | ecx[16:31] | merge | clamp_int, is_multiplayer, map_in_bounds ... | merge |
+| `sub_0044c300+cb` | edx[16:31] | merge | city_at | merge |
+| `sub_0044cfb0+6b` | ecx[16:31] | merge | bitmap_contains, city_at, city_can_build_unit ... | merge |
 | `sub_0044e8e0+146` | ecx[16:31] | merge | map_wrap_y | merge |
 | `sub_0044ee40+53` | ecx[16:31] | merge | map_in_bounds | merge |
-| `sub_0044f9e0+266` | edx[16:31] | merge | count_units_at, map_in_bounds, sub_004283c0 ... | merge |
-| `sub_0044f9e0+26f` | ecx[16:31] | merge | count_units_at, map_in_bounds, sub_004283c0 | merge |
-| `sub_004510e0+108` | edx[16:31] | merge | map_tile, sub_004b3af0, sub_004b8f10 ... | merge |
-| `sub_004510e0+10e` | ecx[16:31] | merge | sub_004b8f10, sub_005d3c40, sub_005f9f10 | merge |
-| `sub_00451800+c8` | edx[16:31] | merge | map_tile, sub_004b3af0, sub_004b8f10 ... | merge |
-| `sub_00451800+ce` | ecx[16:31] | merge | sub_004b8f10, sub_005d3c40, sub_005f9f10 | merge |
+| `sub_0044f9e0+266` | edx[16:31] | merge | biq_game_setup_civ_alliance, count_units_at, game_wonder_city ... | merge |
+| `sub_0044f9e0+26f` | ecx[16:31] | merge | count_units_at, map_in_bounds, tile_units_get | merge |
+| `sub_004510e0+108` | edx[16:31] | merge | bitmap_contains, city_at, city_has_improvement ... | merge |
+| `sub_004510e0+10e` | ecx[16:31] | merge | sub_004b8f10, sub_005d3c40, tile_has_city | merge |
+| `sub_00451800+c8` | edx[16:31] | merge | bitmap_contains, city_at, city_has_improvement ... | merge |
+| `sub_00451800+ce` | ecx[16:31] | merge | sub_004b8f10, sub_005d3c40, tile_has_city | merge |
 | `sub_00451b80+1ac` | ecx[16:31] | merge | map_wrap_y | merge |
-| `sub_00452860+554` | edx[16:31] | merge | sub_004b3af0, sub_004b8f10, sub_0056d5a0 ... | merge |
+| `sub_00452860+554` | edx[16:31] | merge | bitmap_contains, city_at, city_has_improvement ... | merge |
 | `sub_00452860+55a` | ecx[16:31] | merge | sub_004b8f10 | merge |
 | `sub_00454600+7bf` | ecx[16:31] | merge | map_wrap_y | merge |
-| `sub_00454600+1361` | edx[16:31] | merge | count_units_at, map_in_bounds, sub_004283c0 ... | merge |
-| `sub_00454600+136a` | ecx[16:31] | merge | count_units_at, map_in_bounds, sub_004283c0 | merge |
-| `sub_00457310+1f5` | ecx[16:31] | merge | sub_005cb430, unit_type_has_ability | merge |
-| `sub_00458a50+10ab` | edx[16:31] | merge | sub_0056d5e0, sub_005d61c0 | merge |
-| `sub_00458a50+10b4` | ecx[16:31] | merge | sub_0056d5e0, sub_005d61c0 | merge |
-| `sub_00459bb0+677` | edx[16:31] | merge | sub_0056d5e0, sub_005d61c0 | merge |
-| `sub_00459bb0+680` | ecx[16:31] | merge | sub_0056d5e0, sub_005d61c0 | merge |
-| `sub_0045a2e0+ff` | edx[16:31] | merge | map_wrap_y, sub_00579c40 | merge |
-| `sub_0045a2e0+108` | ecx[16:31] | merge | sub_00579c40 | merge |
-| `sub_0045a2e0+23a` | edx[16:31] | merge | map_wrap_y, sub_00579c40 | merge |
-| `sub_0045a2e0+243` | ecx[16:31] | merge | sub_00579c40 | merge |
-| `sub_0045c380+1890` | edx[16:31] | merge | map_in_bounds, sub_004283c0 | merge |
-| `sub_0045c380+1899` | ecx[16:31] | merge | map_in_bounds, sub_004283c0 | merge |
+| `sub_00454600+1361` | edx[16:31] | merge | biq_game_setup_civ_alliance, count_units_at, game_wonder_city ... | merge |
+| `sub_00454600+136a` | ecx[16:31] | merge | count_units_at, map_in_bounds, tile_units_get | merge |
+| `sub_00457310+1f5` | ecx[16:31] | merge | unit_has_ability, unit_type_has_ability | merge |
+| `sub_00458a50+10ab` | edx[16:31] | merge | player_knows_tech_with_flags, sub_005d61c0 | merge |
+| `sub_00458a50+10b4` | ecx[16:31] | merge | player_knows_tech_with_flags, sub_005d61c0 | merge |
+| `sub_00459bb0+677` | edx[16:31] | merge | player_knows_tech_with_flags, sub_005d61c0 | merge |
+| `sub_00459bb0+680` | ecx[16:31] | merge | player_knows_tech_with_flags, sub_005d61c0 | merge |
+| `sub_0045a2e0+ff` | edx[16:31] | merge | city_at, map_wrap_y | merge |
+| `sub_0045a2e0+108` | ecx[16:31] | merge | city_at | merge |
+| `sub_0045a2e0+23a` | edx[16:31] | merge | city_at, map_wrap_y | merge |
+| `sub_0045a2e0+243` | ecx[16:31] | merge | city_at | merge |
+| `sub_0045c380+1890` | edx[16:31] | merge | map_in_bounds, tile_units_get | merge |
+| `sub_0045c380+1899` | ecx[16:31] | merge | map_in_bounds, tile_units_get | merge |
 | `sub_0045c380+18be` | edx[16:31] | merge | map_tile | merge |
 | `sub_0045c380+1903` | ecx[16:31] | merge | map_tile | merge |
 | `sub_0045c380+1c8b` | edx[16:31] | merge | map_tile | merge |
@@ -1387,14 +1387,14 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_0045c380+1cc8` | edx[16:31] | merge | map_tile | merge |
 | `sub_0045c380+1cce` | ecx[16:31] | merge | map_tile | merge |
 | `sub_0045e2b0+2b3` | edx[16:31] | merge | map_wrap_y | merge |
-| `sub_0045ea70+5a` | ecx[16:31] | merge | sub_005cb430, unit_type_has_ability | merge |
+| `sub_0045ea70+5a` | ecx[16:31] | merge | unit_has_ability, unit_type_has_ability | merge |
 | `sub_0045ea70+1066` | ecx[16:31] | merge | map_tile | merge |
 | `sub_0045ea70+120c` | ecx[16:31] | merge | map_tile | merge |
-| `sub_004619a0+57b` | edx[16:31] | merge | building_owner_at, city_owner_at, combat_occupier_at ... | merge |
-| `sub_004622a0+100` | edx[16:31] | merge | sub_005cb430, unit_type_has_ability | merge |
+| `sub_004619a0+57b` | edx[16:31] | merge | biq_game_setup_civ_alliance, building_owner_at, city_owner_at ... | merge |
+| `sub_004622a0+100` | edx[16:31] | merge | unit_has_ability, unit_type_has_ability | merge |
 | `sub_00462a20+210` | edx[16:31] | merge | _alldiv, _callnewh, _ftol ... | merge |
-| `sub_00463300+be` | edx[16:31] | merge | sub_005cb430, unit_type_has_ability | merge |
-| `sub_004638c0+b6` | ecx[16:31] | merge | sub_005cb430, unit_type_has_ability | merge |
+| `sub_00463300+be` | edx[16:31] | merge | unit_has_ability, unit_type_has_ability | merge |
+| `sub_004638c0+b6` | ecx[16:31] | merge | unit_has_ability, unit_type_has_ability | merge |
 | `sub_00464b10+55a` | ecx[16:31] | merge | map_tile | merge |
 | `sub_00464b10+a2f` | ecx[16:31] | merge | map_tile | merge |
 | `sub_00466820+5ec` | ecx[16:31] | merge | map_wrap_y | merge |
@@ -1435,15 +1435,15 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_004adf40+41c` | edx | push | _allmul | pushed |
 | `sub_004adf40+425` | edx | use | _alldiv | result |
 | `sub_004b1880+20` | ecx | use | _chkstk | convention |
-| `sub_004b3dd0+50` | edx[16:31] | merge | sub_004c96b0 | merge |
-| `sub_004b3dd0+56` | ecx[16:31] | merge | sub_004c96b0 | merge |
+| `city_improvement_maintenance+50` | edx[16:31] | merge | hash_table_look_up | merge |
+| `city_improvement_maintenance+56` | ecx[16:31] | merge | hash_table_look_up | merge |
 | `sub_004b4da0+5` | dh edx[16:31] | merge | __doserrno, _aulldiv, _callnewh ... | merge |
-| `sub_004b4e10+c9` | dh edx[16:31] | merge | sub_0056a7f0 | merge |
+| `city_has_resource+c9` | dh edx[16:31] | merge | player_imports_resource | merge |
 | `sub_004b5c80+398` | edx[16:31] | merge | map_tile, map_wrap_x, map_wrap_y ... | merge |
 | `sub_004b5c80+5d8` | edx[16:31] | merge | sub_00585fb0 | merge |
 | `sub_004b5c80+5de` | ecx[16:31] | merge | sub_00585fb0 | merge |
 | `sub_004b6590+29` | ecx | use | _chkstk | convention |
-| `sub_004b8140+110` | ch ecx[16:31] | merge | sub_004b3af0, sub_004b3c60, sub_0056d5a0 ... | merge |
+| `sub_004b8140+110` | ch ecx[16:31] | merge | bitmap_contains, city_has_improvement, city_improvement_obsolete ... | merge |
 | `sub_004b8fb0+c9` | edx[16:31] | merge | sub_004ef460 | merge |
 | `sub_004b8fb0+d5` | ecx[16:31] | merge | sub_004ef460 | merge |
 | `sub_004b8fb0+121` | ecx[16:31] | merge | sub_004ef460 | merge |
@@ -1457,22 +1457,22 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_004c0210+388` | ecx[16:31] | merge | sub_004ef460 | merge |
 | `sub_004c0210+415` | ecx[16:31] | merge | sub_004ef460 | merge |
 | `sub_004c08e0+22` | ecx | use | _chkstk | convention |
-| `sub_004c08e0+2ed` | dh edx[16:31] | merge | sub_004399d0, sub_004b3af0, sub_00543600 ... | merge |
+| `sub_004c08e0+2ed` | dh edx[16:31] | merge | bitmap_contains, city_has_improvement, game_wonder_city ... | merge |
 | `sub_004c08e0+45d` | ch ecx[16:31] | merge | sub_0041d310, sub_004a67a0, sub_004b6590 ... | merge |
 | `sub_004c08e0+50c` | ecx[16:31] | merge | sub_004ef460 | merge |
-| `sub_004c14b0+d` | dh edx[16:31] | merge | sub_0047d8f0, sub_004bbdb0, sub_0056d5e0 ... | merge |
+| `sub_004c14b0+d` | dh edx[16:31] | merge | id_list_object, player_knows_tech_with_flags, sub_004bbdb0 ... | merge |
 | `sub_004c2fb0+29` | ecx | use | _chkstk | convention |
-| `sub_004c5410+7c` | edx[16:31] | merge | sub_004b3af0, sub_005666f0, sub_0056d5a0 ... | merge |
+| `sub_004c5410+7c` | edx[16:31] | merge | bitmap_contains, city_has_improvement, player_has_tech ... | merge |
 | `sub_004c5520+13` | edx[16:31] | merge | sub_0063b9f0, sub_0063cac0 | merge |
 | `sub_004c5a40+15e` | edx[16:31] | merge | _callnewh, _chkstk, _ftol ... | merge |
 | `sub_004c5a40+164` | ecx[16:31] | merge | sub_00403580, sub_004070a0 | merge |
 | `sub_004c6350+29` | ecx | use | _chkstk | convention |
 | `sub_004c6640+22` | ecx | use | _chkstk | convention |
-| `sub_004c7580+497` | edx[16:31] | merge | sub_00576010, sub_00603680, sub_00603750 | merge |
-| `sub_004c7580+49d` | ecx[16:31] | merge | sub_0056d5a0, sub_005e9710 | merge |
+| `city_can_build_improvement+497` | edx[16:31] | merge | map_lake_within, map_river_within, player_improvement_is_plain | merge |
+| `city_can_build_improvement+49d` | ecx[16:31] | merge | player_has_tech, tile_resource_visible_to | merge |
 | `sub_004c8b40+27` | ecx | use | _chkstk | convention |
 | `sub_004c8eb0+21` | ecx | use | _chkstk | convention |
-| `sub_004cb000+55` | ecx[16:31] | merge | is_multiplayer, sub_0047e9b0, sub_00579c40 | merge |
+| `sub_004cb000+55` | ecx[16:31] | merge | city_at, is_multiplayer, sub_0047e9b0 | merge |
 | `sub_004cc360+3e` | edx[16:31] | merge | is_multiplayer, sub_0047e9b0 | merge |
 | `sub_004cc7a0+319` | ecx[16:31] | merge | map_wrap_y | merge |
 | `sub_004d6b80+1aa` | ecx[16:31] | merge | _fsopen, _getstream, _strnicmp ... | merge |
@@ -1485,7 +1485,7 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_004e2610+23` | ecx | use | _chkstk | convention |
 | `sub_004e2610+32f` | ecx[16:31] | merge | sub_004ef460 | merge |
 | `sub_004e2df0+28` | ecx | use | _chkstk | convention |
-| `sub_004e2df0+78` | ecx[16:31] | merge | sub_005cb430, unit_type_has_ability | merge |
+| `sub_004e2df0+78` | ecx[16:31] | merge | unit_has_ability, unit_type_has_ability | merge |
 | `sub_004e4fb0+23` | ecx | use | _chkstk | convention |
 | `sub_004e5870+28` | ecx | use | _chkstk | convention |
 | `sub_004e61e0+28a` | ecx[16:31] | merge | sub_005e3610 | merge |
@@ -1501,7 +1501,7 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_004ef820+508` | edx[16:31] | merge | is_multiplayer, sub_0047e9b0 | merge |
 | `sub_004f14e0+31` | ecx | use | _chkstk | convention |
 | `sub_004f4020+1ef` | ecx[16:31] | merge | map_in_bounds | merge |
-| `sub_004f4020+29f` | edx[16:31] | merge | is_multiplayer, map_in_bounds, sub_004283c0 ... | merge |
+| `sub_004f4020+29f` | edx[16:31] | merge | biq_game_setup_civ_alliance, is_multiplayer, map_in_bounds ... | merge |
 | `sub_004f44a0+8b` | edx[16:31] | merge | sub_004ec4b0 | merge |
 | `sub_004f4850+32` | ecx | store | _chkstk | convention |
 | `sub_004f4850+52e` | ecx[16:31] | merge | map_tile | merge |
@@ -1509,12 +1509,12 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_004f5460+22` | ecx | use | _chkstk | convention |
 | `sub_004f5a90+33` | ecx | store | _chkstk | convention |
 | `sub_004f74e0+b1` | ecx[16:31] | merge | map_in_bounds | merge |
-| `sub_004f8b60+fe` | ecx[16:31] | merge | sub_00579c40 | merge |
+| `sub_004f8b60+fe` | ecx[16:31] | merge | city_at | merge |
 | `sub_004f9020+b6` | edx | push | _allmul | pushed |
 | `sub_004f9020+bd` | edx | use | _alldiv | result |
 | `sub_004fd330+0` | ecx[16:31] | push | _ftol, random_int, random_step | pushed |
 | `sub_004fd670+1f4` | ecx[16:31] | merge | sub_00500900, sub_00500930 | merge |
-| `sub_004fd670+4b0` | edx[16:31] | merge | sub_00403f80, sub_004041d0, sub_005e9b50 | merge |
+| `sub_004fd670+4b0` | edx[16:31] | merge | sub_00403f80, sub_005e9b50, tile_base_set_resource | merge |
 | `sub_004fe000+1d1` | ecx[16:31] | merge | _ftol, random_int, random_step | merge |
 | `sub_004fe8c0+0` | ecx[16:31] | push | is_multiplayer, sub_0047e9b0 | pushed |
 | `sub_0050d990+22` | ecx | use | _chkstk | convention |
@@ -1540,7 +1540,7 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_0053fcc0+21` | ecx | use | _chkstk | convention |
 | `sub_0055a370+0` | ch ecx[16:31] | push | sub_006231a0 | pushed |
 | `sub_00567300+69` | edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
-| `sub_005674c0+10c` | ecx[16:31] | merge | map_in_bounds, sub_004283c0, sub_005c8ad0 ... | merge |
+| `sub_005674c0+10c` | ecx[16:31] | merge | biq_game_setup_civ_alliance, map_in_bounds, tile_units_get ... | merge |
 | `sub_0056b030+249` | ecx[16:31] | merge | sub_004a6790 | merge |
 | `sub_0056b030+28f` | edx[16:31] | merge | map_in_bounds, sub_004a6790 | merge |
 | `sub_0056b030+338` | edx[16:31] | merge | map_in_bounds, sub_004a6790 | merge |
@@ -1552,25 +1552,25 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_00574d60+556` | ecx[16:31] | merge | map_wrap_y | merge |
 | `sub_00576f90+23` | ecx | store | _chkstk | convention |
 | `WinMain+42c` | edx | store | sub_006699ce | result |
-| `sub_00579700+0` | ecx[16:31] | push | map_in_bounds, sub_004283c0, sub_005f9f10 ... | pushed |
-| `sub_00579830+0` | ecx[16:31] | push | sub_00579700 | reserved |
+| `sub_00579700+0` | ecx[16:31] | push | map_in_bounds, tile_has_city, tile_has_colony ... | pushed |
+| `building_defence_bonus_at+0` | ecx[16:31] | push | sub_00579700 | reserved |
 | `sub_005799c0+b7` | edx[16:31] | merge | _callnewh, _ftol, _heap_alloc ... | merge |
-| `city_owner_at+14` | ecx[16:31] | merge | neighbor_offset, sub_005f6580, sub_00603dd0 ... | merge |
+| `city_owner_at+14` | ecx[16:31] | merge | map_neighbor_index, neighbor_offset, sub_005f6580 ... | merge |
 | `building_owner_at+14` | ecx[16:31] | merge | city_owner_at | merge |
-| `sub_0057a1b0+0` | ecx[16:31] | push | city_owner_at, clamp_int, map_in_bounds ... | pushed |
-| `sub_0057a1b0+276` | ch ecx[16:31] | merge | map_tile | merge |
+| `holder_at+0` | ecx[16:31] | push | city_owner_at, clamp_int, map_in_bounds ... | pushed |
+| `holder_at+276` | ch ecx[16:31] | merge | map_tile | merge |
 | `sub_0057d9e0+21` | ecx | use | _chkstk | convention |
 | `sub_0057ddd0+28` | ecx | use | _chkstk | convention |
 | `sub_00580880+43` | ecx[16:31] | merge | map_in_bounds | merge |
 | `sub_00584560+15` | ecx[16:31] | push | operator_new | reserved |
 | `sub_005858a0+b6` | ch ecx[16:31] | merge | surface_lock16 | merge |
-| `sub_00585b20+5a` | edx[16:31] | merge | _unlock, _unlock_file, dataio_destruct ... | merge |
-| `sub_00586f50+41` | edx[16:31] | merge | _unlock, _unlock_file, default_font_get ... | merge |
+| `sub_00585b20+5a` | edx[16:31] | merge | _unlock, _unlock_file, city_at ... | merge |
+| `sub_00586f50+41` | edx[16:31] | merge | _unlock, _unlock_file, city_at ... | merge |
 | `sub_00588de0+27` | ecx | use | _chkstk | convention |
 | `sub_0058a680+142` | edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
 | `sub_0058a680+263` | edx[16:31] | merge | map_tile | merge |
-| `sub_0058b070+50` | edx[16:31] | merge | building_owner_at, city_owner_at, combat_occupier_at ... | merge |
-| `sub_0058c080+3f9` | ecx[16:31] | merge | sub_0056d5e0, sub_005cb430, unit_type_has_ability | merge |
+| `sub_0058b070+50` | edx[16:31] | merge | biq_game_setup_civ_alliance, building_owner_at, city_owner_at ... | merge |
+| `sub_0058c080+3f9` | ecx[16:31] | merge | player_knows_tech_with_flags, unit_has_ability, unit_type_has_ability | merge |
 | `sub_00590c90+28` | ecx | use | _chkstk | convention |
 | `sub_00597ee0+e6` | edx | use | _allshl | result |
 | `sub_00597ee0+111` | edx | use | _allshl | result |
@@ -1580,7 +1580,7 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_005b3d00+22` | ecx | use | _chkstk | convention |
 | `sub_005b7910+23` | ecx | use | _chkstk | convention |
 | `sub_005b8f40+40f` | edx[16:31] | merge | mapped_file_close, mapped_file_destruct, pcx_read ... | merge |
-| `sub_005b8f40+45e` | edx[16:31] | merge | sub_005e65e0, sub_005f9f10 | merge |
+| `sub_005b8f40+45e` | edx[16:31] | merge | sub_005e65e0, tile_has_city | merge |
 | `sub_005b8f40+4b2` | edx[16:31] | merge | sub_005e6a20 | merge |
 | `sub_005b8f40+7f7` | ecx[16:31] | merge | strcat, string_append, strlen ... | merge |
 | `sub_005bd180+12c` | edx[16:31] | merge | map_tile | merge |
@@ -1590,26 +1590,26 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_005c3500+f9` | ecx[16:31] | merge | city_owner_at, is_multiplayer, occupier_at ... | merge |
 | `sub_005c3710+115` | ecx[16:31] | merge | sub_0056f450 | merge |
 | `sub_005c40e0+21` | ecx | use | _chkstk | convention |
-| `sub_005c4620+166` | ecx[16:31] | merge | sub_005cb430, sub_005cd2c0, unit_type_has_ability | merge |
-| `sub_005c5670+345` | edx[16:31] | merge | sub_005cd420 | merge |
-| `sub_005c5670+102c` | edx[16:31] | merge | sub_005cb430, unit_type_has_ability | merge |
+| `unit_can_move_to_adjacent_tile+166` | ecx[16:31] | merge | unit_attack_strength, unit_has_ability, unit_type_has_ability | merge |
+| `sub_005c5670+345` | edx[16:31] | merge | unit_defence_strength | merge |
+| `sub_005c5670+102c` | edx[16:31] | merge | unit_has_ability, unit_type_has_ability | merge |
 | `sub_005c5670+1403` | edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
 | `sub_005c75a0+46` | ecx[16:31] | merge | map_in_bounds | merge |
-| `sub_005c75a0+236` | edx[16:31] | merge | is_multiplayer, sub_0047e9b0, sub_004ac060 ... | merge |
-| `sub_005c7a40+1a8` | ecx[16:31] | merge | sub_00579c40 | merge |
+| `sub_005c75a0+236` | edx[16:31] | merge | city_at, is_multiplayer, sub_0047e9b0 ... | merge |
+| `sub_005c7a40+1a8` | ecx[16:31] | merge | city_at | merge |
 | `sub_005c96e0+203` | edx | push | _allmul | pushed |
 | `sub_005c96e0+214` | edx | use | _alldiv | result |
 | `sub_005ca720+612` | ecx[16:31] | merge | sub_00565f30 | merge |
 | `sub_005ce700+20f` | edx[16:31] | merge | sub_004f6e70 | merge |
-| `sub_005ce700+4d1` | ecx[16:31] | merge | is_multiplayer, sub_0047e9b0, sub_005cb430 ... | merge |
+| `sub_005ce700+4d1` | ecx[16:31] | merge | is_multiplayer, sub_0047e9b0, unit_has_ability ... | merge |
 | `sub_005cf9c0+362` | ecx[16:31] | merge | sub_005c40e0 | merge |
 | `sub_005d2140+16a` | ecx[16:31] | merge | map_in_bounds | merge |
-| `sub_005d3180+18a` | ecx[16:31] | merge | sub_00579c40 | merge |
-| `sub_005d3e40+ad` | ecx[16:31] | merge | unit_type_has_ability | merge |
-| `sub_005d3e40+1b0` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_005d3180+18a` | ecx[16:31] | merge | city_at | merge |
+| `unit_can_disembark_anything+ad` | ecx[16:31] | merge | unit_type_has_ability | merge |
+| `unit_can_disembark_anything+1b0` | ecx[16:31] | merge | map_in_bounds | merge |
 | `sub_005d4740+37` | ecx[16:31] | merge | map_in_bounds | merge |
 | `sub_005d50e0+20` | ecx | use | _chkstk | convention |
-| `sub_005d5700+1cc` | ecx[16:31] | merge | is_multiplayer, sub_0047e9b0, sub_005cd420 | merge |
+| `sub_005d5700+1cc` | ecx[16:31] | merge | is_multiplayer, sub_0047e9b0, unit_defence_strength | merge |
 | `sub_005d5700+69a` | ecx[16:31] | merge | _ftol, is_multiplayer, random_int ... | merge |
 | `sub_005d6400+a6` | ecx[16:31] | merge | map_in_bounds | merge |
 | `sub_005d6d50+a3` | edx[16:31] | merge | map_wrap_y | merge |
@@ -1620,12 +1620,12 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_005d7a50+471` | ecx[16:31] | merge | map_wrap_y | merge |
 | `sub_005d7a50+543` | dh edx[16:31] | merge | map_tile | merge |
 | `sub_005d7a50+6db` | dh edx[16:31] | merge | map_tile | merge |
-| `sub_005d8e50+54d` | edx[16:31] | merge | is_multiplayer, sub_00403f80, sub_004041d0 ... | merge |
-| `sub_005d8e50+674` | edx[16:31] | merge | sub_004041d0 | merge |
+| `sub_005d8e50+54d` | edx[16:31] | merge | is_multiplayer, sub_00403f80, sub_0047e9b0 ... | merge |
+| `sub_005d8e50+674` | edx[16:31] | merge | tile_base_set_resource | merge |
 | `sub_005d97a0+473` | ecx[16:31] | merge | neighbor_offset | merge |
-| `sub_005d97a0+48c` | edx[16:31] | merge | is_multiplayer, sub_00403f80, sub_004041d0 ... | merge |
-| `sub_005dbb50+246` | ecx[16:31] | merge | neighbor_offset, sub_005d3e40, sub_005f6580 ... | merge |
-| `sub_005e2bf0+17` | dh edx[16:31] | merge | sub_00579c40 | merge |
+| `sub_005d97a0+48c` | edx[16:31] | merge | is_multiplayer, sub_00403f80, sub_0047e9b0 ... | merge |
+| `unit_can_pass_between+246` | ecx[16:31] | merge | map_neighbor_index, neighbor_offset, sub_005f6580 ... | merge |
+| `sub_005e2bf0+17` | dh edx[16:31] | merge | city_at | merge |
 | `sub_005e79b0+163` | ecx[16:31] | merge | neighbor_offset | merge |
 | `sub_005e8590+2fc` | ecx[16:31] | merge | dataio_set_block, id_list_reset, operator_new | merge |
 | `tile_read+103` | dh edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
@@ -1706,14 +1706,16 @@ The bytes of each hand-written function's frames that the runs read after it ret
 | map_in_bounds |  | ecx[16:31] |
 | map_tile |  | ch ecx[16:31] |
 | map_wrap_y |  | ecx[16:31] edx[16:31] |
+| tile_base_get_overlays |  | ecx[16:31] |
+| tile_has_colony |  | ecx[16:31] |
 
 ## GOG
 
-Sessions: benchmark, defeat, doomstacked, idleworkers, load-benchmark_civ3complete, load-doomstack_almost_dead, load-doomstacked_gog, load-hiewatha_after_score_win, load-hiewatha_close_to_score_win, load-idle_workers_gog, menus, newgame, skirmish, victory. 353 instructions in 163 functions read dead stack, 1,238,572,443 times; 247 read ecx or edx that another function left, 130,011,081 times. Counted apart: benchmark: 996,571,153 eax reads, 8,391,534 stale arguments; defeat: 483,608,658 eax reads, 5,571,923 stale arguments; doomstacked: 472,265,506 eax reads, 10,199,681 stale arguments; idleworkers: 755,439,110 eax reads, 25,614,862 stale arguments; load-benchmark_civ3complete: 85,120,116 eax reads, 155,497 stale arguments; load-doomstack_almost_dead: 89,686,405 eax reads, 110,792 stale arguments; load-doomstacked_gog: 91,099,546 eax reads, 121,580 stale arguments; load-hiewatha_after_score_win: 111,488,954 eax reads, 119,869 stale arguments; load-hiewatha_close_to_score_win: 108,568,554 eax reads, 120,685 stale arguments; load-idle_workers_gog: 503,245,172 eax reads, 17,912,866 stale arguments; menus: 77,182,063 eax reads, 2,038,800 stale arguments; newgame: 71,700,424 eax reads, 301,147 stale arguments; skirmish: 482,251,202 eax reads, 10,189,644 stale arguments; victory: 612,855,524 eax reads, 7,610,917 stale arguments.
+Sessions: benchmark, defeat, doomstacked, idleworkers, load-benchmark_civ3complete, load-doomstack_almost_dead, load-doomstacked_gog, load-hiewatha_after_score_win, load-hiewatha_close_to_score_win, load-idle_workers_gog, menus, newgame, skirmish, victory. 353 instructions in 163 functions read dead stack, 1,238,572,590 times; 247 read ecx or edx that another function left, 130,011,081 times. Counted apart: benchmark: 996,571,163 eax reads, 8,391,535 stale arguments; defeat: 483,608,658 eax reads, 5,571,923 stale arguments; doomstacked: 472,265,506 eax reads, 10,199,681 stale arguments; idleworkers: 755,439,110 eax reads, 25,614,862 stale arguments; load-benchmark_civ3complete: 85,120,482 eax reads, 155,502 stale arguments; load-doomstack_almost_dead: 89,686,771 eax reads, 110,797 stale arguments; load-doomstacked_gog: 91,099,912 eax reads, 121,585 stale arguments; load-hiewatha_after_score_win: 111,489,320 eax reads, 119,874 stale arguments; load-hiewatha_close_to_score_win: 108,568,920 eax reads, 120,690 stale arguments; load-idle_workers_gog: 503,245,538 eax reads, 17,912,871 stale arguments; menus: 77,182,429 eax reads, 2,038,805 stale arguments; newgame: 71,700,424 eax reads, 301,147 stale arguments; skirmish: 482,251,202 eax reads, 10,189,644 stale arguments; victory: 612,855,524 eax reads, 7,610,917 stale arguments.
 
 ### Reads of dead stack
 
-Offsets are from the entry esp of the reading function; *dead* bytes were freed since they were written, *stale* ones hold a push of a register that a returned function left. A read the static candidates have is marked ✓. Classes: 348 don't-care, 3 stale, 2 save.
+Offsets are from the entry esp of the reading function; *dead* bytes were freed since they were written, *stale* ones hold a push of a register that a returned function left. A read the static candidates have is marked ✓. Classes: 350 don't-care, 3 stale.
 
 | reader | offset | bytes | kind | written last by | died in | reads | sessions | static | class |
 |---|---|---|---|---|---|---|---|---|---|
@@ -1767,13 +1769,13 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_00433ee0+3ee` | -11 | 4 | dead | sub_00433d40+1c; sub_00433d40+cd | sub_00433d40+193 | 14 | 5 |  | don't-care |
 | `sub_00433ee0+aa2` | -11 | 4 | dead | sub_00433d40+1c; sub_00433d40+cd | sub_00433d40+193 | 16 | 2 |  | don't-care |
 | `sub_00434c40+b6` | -3 | 4 | dead | neighbor_offset+14d; sub_00433ee0+3ac; sub_00445ea0+4d0 | sub_004371d0+2ea; sub_00445ea0+4e5; sub_00449ea0+bd | 210 | 6 | ✓ | don't-care |
-| `sub_00434e41+ab` | -3 | 4 | dead | sub_00433ee0+72f; sub_00433ee0+7be; sub_004371d0+13e ... | sub_0042c3a0+4f4; sub_004371d0+2ea; sub_004b4dd0+18f ... | 682 | 8 | ✓ | don't-care |
+| `sub_00434e41+ab` | -3 | 4 | dead | city_at+43; sub_00433ee0+72f; sub_00433ee0+7be ... | city_can_build_unit+4a; sub_0042c3a0+4f4; sub_004371d0+2ea ... | 682 | 8 | ✓ | don't-care |
 | `sub_00434f70+c9` | -3 | 4 | dead | sub_004addc0+0 | sub_004addc0+6d | 3 | 3 | ✓ | don't-care |
-| `sub_004362d0+c1` | -27 | 4 | dead | sub_00435340+87; sub_00435340+b8; sub_00436830+9 ... | sub_00436830+164; sub_004bb4d0+d5; sub_00580540+c20 ... | 43,566 | 8 | ✓ | don't-care |
-| `sub_004362d0+f9` | -23 | 4 | dead | map_tile+12; sub_00435340+85; sub_00435340+b4 ... | map_tile+1b; sub_00436830+165; sub_004bb4d0+d5 ... | 45,852 | 8 | ✓ | don't-care |
-| `sub_004362d0+3c8` | -39 | 4 | dead | sub_00436830+125; sub_00436830+13a; sub_00436830+f1 ... | sub_00435ba0+4db; sub_00435ba0+52f; sub_00435ba0+57f ... | 2,981 | 8 | ✓ | don't-care |
+| `sub_004362d0+c1` | -27 | 4 | dead | sub_00435340+87; sub_00435340+b8; sub_00436830+9 ... | city_controls_tile+d5; sub_00436830+164; sub_00580540+c20 ... | 43,566 | 8 | ✓ | don't-care |
+| `sub_004362d0+f9` | -23 | 4 | dead | map_tile+12; sub_00435340+85; sub_00435340+b4 ... | city_controls_tile+d5; map_tile+1b; sub_00436830+165 ... | 45,852 | 8 | ✓ | don't-care |
+| `sub_004362d0+3c8` | -39 | 4 | dead | city_controls_tile+62; sub_00436830+125; sub_00436830+13a ... | city_controls_tile+d2; sub_00435ba0+4db; sub_00435ba0+52f ... | 2,981 | 8 | ✓ | don't-care |
 | `sub_004362d0+3dd` | -15 | 4 | dead | sub_00435340+a; sub_00436830+148; sub_0045c750+18b8 ... | sub_00435340+d2; sub_00436830+166; sub_00569e80+130 ... | 2,981 | 8 | ✓ | don't-care |
-| `sub_004362d0+41b` | -43 | 4 | dead | neighbor_offset+14d; sub_00436830+119; sub_00436830+13c ... | map_tile+21; sub_00435ba0+4db; sub_00435ba0+52f ... | 2,981 | 8 | ✓ | don't-care |
+| `sub_004362d0+41b` | -43 | 4 | dead | neighbor_offset+14d; sub_00436830+119; sub_00436830+13c ... | city_controls_tile+d2; map_tile+21; player_in_science_age+23 ... | 2,981 | 8 | ✓ | don't-care |
 | `sub_004362d0+423` | -11 | 4 | dead | sub_00435340+4; sub_00436830+154; sub_0045c750+18b7 ... | sub_00435340+d3; sub_00436830+166; sub_00566140+129 ... | 2,981 | 8 | ✓ | don't-care |
 | `sub_004362d0+46b` | -7 | 4 | dead | sub_00435340+3; sub_004369a0+19; sub_00566140+5 | sub_00435340+d6; sub_004369a0+5c; sub_00566140+12a | 2,981 | 8 | ✓ | don't-care |
 | `sub_004362d0+4e2` | -3 | 4 | dead | sub_00435340+c7; sub_004369a0+8; sub_00566140+a9 | sub_00435340+d7; sub_004369a0+5d; sub_00566140+12b | 68 | 5 | ✓ | don't-care |
@@ -1782,40 +1784,40 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_00443f80+684` | -3 | 4 | dead | map_tile+12 | map_tile+1b | 128 | 3 |  | don't-care |
 | `sub_004487f0+28b` | -3 | 4 | dead | map_tile+12 | map_tile+1b | 174 | 3 |  | don't-care |
 | `sub_0044b2a0+43` | -7 | 4 | dead | neighbor_offset+6; sub_0044c340+1ec | neighbor_offset+107; neighbor_offset+129; neighbor_offset+14c ... | 293 | 2 | ✓ | don't-care |
-| `sub_0044c340+14c` | -42 | 4 | dead | sub_0044c340+4b5; sub_0044c340+4cc; sub_005bc8b0+0 | sub_0044c340+56c; sub_005bc8b0+81 | 97 | 3 | ✓ | don't-care |
-| `sub_0044c340+17b` | -42 | 4 | dead | sub_0044c340+4b5; sub_0044c340+4cc; sub_00466c60+5 ... | sub_0044c340+56c; sub_00466c60+4d; sub_005bc8b0+81 ... | 1,030 | 5 | ✓ | don't-care |
-| `sub_0044c340+2ff` | -42 | 4 | dead | sub_0044c340+4b5; sub_0044c340+4cc; sub_00466c60+5 ... | sub_0044c340+56c; sub_00466c60+4d; sub_005bc8b0+81 ... | 997 | 4 | ✓ | don't-care |
+| `sub_0044c340+14c` | -42 | 4 | dead | sub_0044c340+4b5; sub_0044c340+4cc; unit_has_ability+0 | sub_0044c340+56c; unit_has_ability+81 | 97 | 3 | ✓ | don't-care |
+| `sub_0044c340+17b` | -42 | 4 | dead | sub_0044c340+4b5; sub_0044c340+4cc; sub_00466c60+5 ... | sub_0044c340+56c; sub_00466c60+4d; unit_has_ability+81 ... | 1,030 | 5 | ✓ | don't-care |
+| `sub_0044c340+2ff` | -42 | 4 | dead | sub_0044c340+4b5; sub_0044c340+4cc; sub_00466c60+5 ... | sub_0044c340+56c; sub_00466c60+4d; unit_has_ability+81 ... | 997 | 4 | ✓ | don't-care |
 | `sub_0044d610+c6` | -11 | 4 | dead | neighbor_offset+7; sub_0044d1d0+3; sub_0044d310+f ... | neighbor_offset+1bf; sub_0044d1d0+129; sub_0044d310+132 ... | 118,332 | 7 | ✓ | don't-care |
 | `sub_0044d980+c6` | -7 | 4 | dead | sub_0044d1d0+1b; sub_0044d610+230; sub_00466290+de ... | sub_0044d1d0+12a; sub_0044d610+361; sub_00466290+f1 ... | 63 | 1 | ✓ | don't-care |
-| `sub_004507b0+9ea` | -30 | 4 | dead | sub_00561480+3 | sub_00561480+48 | 1,804 | 5 | ✓ | don't-care |
-| `sub_004507b0+a15` | -30 | 4 | dead | sub_00561480+3 | sub_00561480+48 | 1,804 | 5 | ✓ | don't-care |
-| `sub_00452510+836` | -26 | 4 | dead | sub_00561480+2 | sub_00561480+49 | 130 | 4 | ✓ | don't-care |
-| `sub_00452510+861` | -26 | 4 | dead | sub_00561480+2 | sub_00561480+49 | 130 | 4 | ✓ | don't-care |
-| `sub_00458120+c10` | -11 | 4 | dead | sub_005c32f0+37 | sub_00561480+4e | 20 | 4 | ✓ | don't-care |
+| `sub_004507b0+9ea` | -30 | 4 | dead | player_knows_tech_with_flags+3 | player_knows_tech_with_flags+48 | 1,804 | 5 | ✓ | don't-care |
+| `sub_004507b0+a15` | -30 | 4 | dead | player_knows_tech_with_flags+3 | player_knows_tech_with_flags+48 | 1,804 | 5 | ✓ | don't-care |
+| `sub_00452510+836` | -26 | 4 | dead | player_knows_tech_with_flags+2 | player_knows_tech_with_flags+49 | 130 | 4 | ✓ | don't-care |
+| `sub_00452510+861` | -26 | 4 | dead | player_knows_tech_with_flags+2 | player_knows_tech_with_flags+49 | 130 | 4 | ✓ | don't-care |
+| `sub_00458120+c10` | -11 | 4 | dead | sub_005c32f0+37 | player_knows_tech_with_flags+4e | 20 | 4 | ✓ | don't-care |
 | `sub_00458120+d5d` | -3 | 4 | dead | sub_004611f0+3c | sub_005c32f0+a0 | 8 | 2 | ✓ | don't-care |
 | `sub_00458120+107a` | -3 | 4 | dead | sub_004611f0+3c | sub_005c32f0+a0 | 16 | 3 | ✓ | don't-care |
-| `sub_0045c750+39a` | -14 | 4 | dead | sub_0044e8e0+3; sub_005c32f0+52 | sub_0044e8e0+220; sub_00561480+4e | 1,332 | 8 | ✓ | don't-care |
-| `sub_0045c750+a69` | -14 | 4 | dead | sub_0044e8e0+3; sub_005c32f0+52 | sub_0044e8e0+220; sub_00561480+4e | 113 | 8 | ✓ | don't-care |
-| `sub_0045c750+1857` | -14 | 4 | dead | sub_0044e8e0+3; sub_005c32f0+52 | sub_0044e8e0+220; sub_00561480+4e | 190 | 6 | ✓ | don't-care |
-| `sub_00461470+518` | -18 | 4 | dead | sub_0055efa0+9; sub_005bc8b0+2; sub_005dc300+a | sub_0055efa0+763; sub_005bc8b0+7f; sub_005eaab0+3 | 85 | 8 |  | don't-care |
-| `sub_00461470+6e7` | -18 | 4 | dead | sub_005bc8b0+2 | sub_005bc8b0+7f | 5 | 4 |  | don't-care |
-| `sub_00464270+634` | -46 | 4 | dead | sub_005bc8b0+69; sub_005cddf0+8 | sub_005cddf0+a4; unit_type_has_ability+1b | 103 | 1 | ✓ | don't-care |
-| `sub_00464270+8a0` | -46 | 4 | dead | sub_0053a960+47; sub_0055a8d0+3; sub_005bc8b0+69 ... | sub_0053a960+c5; sub_0055a8d0+12a; sub_005cddf0+a4 ... | 1,038 | 3 | ✓ | don't-care |
-| `sub_00464270+9e1` | -46 | 4 | dead | sub_0053a960+47; sub_0055a8d0+3; sub_005bc8b0+69 ... | sub_0053a960+c5; sub_0055a8d0+12a; sub_005cddf0+a4 ... | 712 | 3 | ✓ | don't-care |
-| `sub_00464270+a3f` | -46 | 4 | dead | sub_0053a960+47; sub_005bc8b0+69; sub_005bc8b0+7a ... | sub_0053a960+c5; sub_005cddf0+a4; unit_type_has_ability+1b | 398 | 2 | ✓ | don't-care |
-| `sub_00464270+bb4` | -46 | 4 | dead | sub_0053a960+47; sub_0055a8d0+3; sub_005bc8b0+69 ... | sub_0053a960+c5; sub_0055a8d0+12a; sub_005cddf0+a4 ... | 244 | 3 | ✓ | don't-care |
-| `sub_00464270+1082` | -46 | 4 | dead | sub_0055a8d0+3 | sub_0055a8d0+12a | 3,426 | 1 | ✓ | don't-care |
+| `sub_0045c750+39a` | -14 | 4 | dead | sub_0044e8e0+3; sub_005c32f0+52 | player_knows_tech_with_flags+4e; sub_0044e8e0+220 | 1,332 | 8 | ✓ | don't-care |
+| `sub_0045c750+a69` | -14 | 4 | dead | sub_0044e8e0+3; sub_005c32f0+52 | player_knows_tech_with_flags+4e; sub_0044e8e0+220 | 113 | 8 | ✓ | don't-care |
+| `sub_0045c750+1857` | -14 | 4 | dead | sub_0044e8e0+3; sub_005c32f0+52 | player_knows_tech_with_flags+4e; sub_0044e8e0+220 | 190 | 6 | ✓ | don't-care |
+| `sub_00461470+518` | -18 | 4 | dead | sub_0055efa0+9; tile_get_overlays+a; unit_has_ability+2 | sub_0055efa0+763; tile_base_get_overlays+3; unit_has_ability+7f | 85 | 8 |  | don't-care |
+| `sub_00461470+6e7` | -18 | 4 | dead | unit_has_ability+2 | unit_has_ability+7f | 5 | 4 |  | don't-care |
+| `sub_00464270+634` | -46 | 4 | dead | unit_has_ability+69; unit_type_max_move_points+8 | unit_type_has_ability+1b; unit_type_max_move_points+a4 | 103 | 1 | ✓ | don't-care |
+| `sub_00464270+8a0` | -46 | 4 | dead | player_count_wonders_with_flag+3; sub_0053a960+47; unit_has_ability+69 ... | player_count_wonders_with_flag+12a; sub_0053a960+c5; unit_type_has_ability+1b ... | 1,038 | 3 | ✓ | don't-care |
+| `sub_00464270+9e1` | -46 | 4 | dead | player_count_wonders_with_flag+3; sub_0053a960+47; unit_has_ability+69 ... | player_count_wonders_with_flag+12a; sub_0053a960+c5; unit_type_has_ability+1b ... | 712 | 3 | ✓ | don't-care |
+| `sub_00464270+a3f` | -46 | 4 | dead | sub_0053a960+47; unit_has_ability+69; unit_has_ability+7a ... | sub_0053a960+c5; unit_type_has_ability+1b; unit_type_max_move_points+a4 | 398 | 2 | ✓ | don't-care |
+| `sub_00464270+bb4` | -46 | 4 | dead | player_count_wonders_with_flag+3; sub_0053a960+47; unit_has_ability+69 ... | player_count_wonders_with_flag+12a; sub_0053a960+c5; unit_type_has_ability+1b ... | 244 | 3 | ✓ | don't-care |
+| `sub_00464270+1082` | -46 | 4 | dead | player_count_wonders_with_flag+3 | player_count_wonders_with_flag+12a | 3,426 | 1 | ✓ | don't-care |
 | `sub_0049e0f0+9d` | -3 | 4 | dead | sub_004f9480+0; sub_005206c0+0; sub_00533fa0+0 ... | sub_004f9480+172; sub_005206c0+19a; sub_00533fa0+145 ... | 10 | 1 | ✓ | don't-care |
 | `sub_0049e0f0+a1` | -7 | 4 | dead | sub_004f9480+1; sub_005206c0+183; sub_00533fa0+1 ... | sub_004f9480+171; sub_00533fa0+144; sub_005736d0+448 ... | 10 | 1 | ✓ | don't-care |
 | `sub_0049e0f0+b7` | -11 | 4 | dead | sub_004f9480+2; sub_005206c0+185; sub_00533fa0+2 ... | sub_004f9480+170; sub_00533fa0+143; sub_005736d0+447 ... | 10 | 1 | ✓ | don't-care |
-| `sub_004a7280+144` | -12 | 4 | dead | sub_0056d7d0+6 | sub_0056d7d0+28c | 468 | 6 | ✓ | don't-care |
-| `sub_004a7280+148` | -16 | 4 | dead | sub_0056d7d0+7 | sub_0056d7d0+28b | 468 | 6 | ✓ | don't-care |
+| `sub_004a7280+144` | -12 | 4 | dead | holder_at+6 | holder_at+28c | 468 | 6 | ✓ | don't-care |
+| `sub_004a7280+148` | -16 | 4 | dead | holder_at+7 | holder_at+28b | 468 | 6 | ✓ | don't-care |
 | `sub_004a7280+2dc` | -4 | 4 | dead | sub_00466bb0+9 | sub_00466bb0+3e; sub_00466bb0+5d | 1,184 | 5 | ✓ | don't-care |
-| `sub_004a7280+2e0` | -8 | 4 | dead | sub_0056d7d0+0 | sub_0056d7d0+28d | 1,184 | 5 | ✓ | don't-care |
+| `sub_004a7280+2e0` | -8 | 4 | dead | holder_at+0 | holder_at+28d | 1,184 | 5 | ✓ | don't-care |
 | `sub_004a76b0+1f0` | -11 | 4 | dead | sub_005b8fc0+182 | sub_005b8fc0+1a5 | 22 | 5 |  | don't-care |
-| `sub_004a76b0+214` | -7 | 4 | dead | sub_00426c80+20; sub_00426c80+35 | sub_005b8fc0+1a5 | 22 | 5 |  | don't-care |
-| `sub_004a76b0+247` | -22 | 4 | dead | sub_0056d2c0+43 | sub_005eaae0+4 | 6 | 1 |  | don't-care |
-| `sub_004a76b0+263` | -22 | 4 | dead | sub_0056d2c0+43 | sub_005eaae0+4 | 16 | 5 |  | don't-care |
+| `sub_004a76b0+214` | -7 | 4 | dead | tile_units_get+20; tile_units_get+35 | sub_005b8fc0+1a5 | 22 | 5 |  | don't-care |
+| `sub_004a76b0+247` | -22 | 4 | dead | city_at+43 | tile_get_city+4 | 6 | 1 |  | don't-care |
+| `sub_004a76b0+263` | -22 | 4 | dead | city_at+43 | tile_get_city+4 | 16 | 5 |  | don't-care |
 | `sub_004a89d0+2a` | -1721 | 1 | dead | host code | __crtLCMapStringA+190 | 14 | 14 | ✓ | don't-care |
 | `sub_004ab7a0+15` | +964 | 4 | dead | host code | setSBUpLow+183 | 140 | 14 |  | don't-care |
 | `city_base_construct+1ae` | -25 | 1 | dead | _heap_alloc+0; _heap_alloc+5 | _heap_alloc+fa | 1,572 | 14 | ✓ | don't-care |
@@ -1825,23 +1827,23 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_004acf40+857` | -1387 | 4 | dead | dataio_construct+1b; flc_color+d0; jgl!sub_10001a40+a ... | flc_color+12b; jgl!sub_10001a40+cc; jgl!sub_1003be50+0 ... | 13 | 3 | ✓ | don't-care |
 | `sub_004acf40+a49` | -1387 | 4 | dead | flc_color+d0; jgl!__ftol+19; sub_005fdaa0+569 | flc_color+12b; jgl!__ftol+25; sub_0062b790+3e | 12 | 3 | ✓ | don't-care |
 | `sub_004acf40+dd8` | -1371 | 4 | dead | flc_color+d0; jgl!__ftol+19; jgl!sub_10001a40+40 ... | flc_color+12b; jgl!__ftol+25; jgl!sub_10001a40+d0 ... | 197 | 8 | ✓ | don't-care |
-| `sub_004adf90+3f` | -3 | 4 | dead | sub_004e5580+10cf; sub_004e5580+1260; sub_004e5580+12b1 ... | map_tile+21; sub_004b9c60+1d7; sub_0057d840+132 ... | 2,112 | 12 | ✓ | don't-care |
-| `sub_004ae030+3f` | -3 | 4 | dead | sub_0042c8a0+1342; sub_004e5580+10cf; sub_004e5580+1260 ... | map_tile+21; sub_0042c8a0+135c; sub_004b9c60+1d7 ... | 2,747 | 12 | ✓ | don't-care |
+| `city_can_trade_via_air+3f` | -3 | 4 | dead | sub_004e5580+10cf; sub_004e5580+1260; sub_004e5580+12b1 ... | map_tile+21; sub_004b9c60+1d7; sub_0057d840+132 ... | 2,112 | 12 | ✓ | don't-care |
+| `city_can_trade_via_water+3f` | -3 | 4 | dead | sub_0042c8a0+1342; sub_004e5580+10cf; sub_004e5580+1260 ... | map_tile+21; sub_0042c8a0+135c; sub_004b9c60+1d7 ... | 2,747 | 12 | ✓ | don't-care |
 | `sub_004ae0d0+3f` | -3 | 4 | dead | sub_004e5580+10cf; sub_004e5580+1260; sub_004e5580+12b1 ... | sub_004b9c60+1d7; sub_005f82e0+e8; sub_005ff1f0+ef | 202 | 11 | ✓ | don't-care |
-| `sub_004afab0+ce` | -11 | 4 | dead | sub_0042bee0+b; sub_0042c8a0+36; sub_00434c40+9 ... | sub_0042bee0+13a; sub_0042c8a0+741f; sub_00434c40+fa ... | 109 | 8 | ✓ | don't-care |
+| `sub_004afab0+ce` | -11 | 4 | dead | sub_0042bee0+b; sub_0042c8a0+36; sub_00434c40+9 ... | city_can_build_unit+19f; sub_0042bee0+13a; sub_0042c8a0+741f ... | 109 | 8 | ✓ | don't-care |
 | `sub_004afab0+102` | -11 | 4 | dead | sub_0042c8a0+36 | sub_0042c8a0+741f | 46 | 5 | ✓ | don't-care |
-| `sub_004b05d0+74` | -3 | 4 | dead | sub_004acf40+282; sub_004b0e80+204; sub_004b9f60+26d ... | sub_00437870+23; sub_004acdf0+14b; sub_004bb2a0+58 ... | 1,543 | 6 | ✓ | don't-care |
-| `sub_004b07c0+11e` | -3 | 4 | dead | sub_004acf40+282; sub_004b0e80+204; sub_004b9f60+26d ... | sub_00437870+23; sub_004acdf0+14b; sub_004bb2a0+58 ... | 1,543 | 6 | ✓ | don't-care |
-| `sub_004b07c0+19f` | -3 | 4 | dead | _ftol+19; date_set_turn+132; neighbor_offset+6 ... | _ftol+25; map_tile+21; neighbor_offset+13b ... | 19,503 | 8 | ✓ | don't-care |
+| `sub_004b05d0+74` | -3 | 4 | dead | city_recompute_tile_yields+204; sub_004acf40+282; sub_004b9f60+26d ... | city_improvement_maintenance+14b; city_resisting_citizens+58; id_list_object+23 ... | 1,543 | 6 | ✓ | don't-care |
+| `sub_004b07c0+11e` | -3 | 4 | dead | city_recompute_tile_yields+204; sub_004acf40+282; sub_004b9f60+26d ... | city_improvement_maintenance+14b; city_resisting_citizens+58; id_list_object+23 ... | 1,543 | 6 | ✓ | don't-care |
+| `sub_004b07c0+19f` | -3 | 4 | dead | _ftol+19; city_improvement_maintenance+ea; city_recompute_tile_yields+121 ... | _ftol+25; city_has_improvement+16d; city_improvement_maintenance+14b ... | 19,503 | 8 | ✓ | don't-care |
 | `sub_004b0b70+95` | -3 | 4 | dead | sub_004bcea0+0 | sub_004bcea0+143 | 13 | 3 | ✓ | don't-care |
-| `sub_004b1190+13b` | -15, -14, -13 | 4 | dead | _ftol+19; city_animation_setup+3; jgl!sub_1003d1d0+0 ... | _ftol+25; city_animation_setup+e5; jgl!sub_1003d1d0+3f ... | 38,902 | 8 | ✓ | don't-care |
+| `sub_004b1190+13b` | -15, -14, -13 | 4 | dead | _ftol+19; city_animation_setup+3; city_has_improvement+1 ... | _ftol+25; city_animation_setup+e5; city_has_improvement+51 ... | 38,902 | 8 | ✓ | don't-care |
 | `sub_004b1a50+6a` | -7 | 4 | dead | sub_004b2e10+7b | sub_004b2e10+96 | 19 | 5 | ✓ | don't-care |
 | `sub_004b1b40+57` | -7 | 4 | dead | sub_004b2e10+7b | sub_004b2e10+96 | 20 | 5 | ✓ | don't-care |
 | `sub_004b1c10+69` | -7 | 4 | dead | date_set_turn+b; map_tile+12 | date_set_turn+139; map_tile+1b | 19 | 5 | ✓ | don't-care |
 | `sub_004b1c10+115` | -7 | 4 | dead | date_set_turn+b; map_tile+12 | date_set_turn+139; map_tile+1b | 20 | 5 | ✓ | don't-care |
-| `sub_004b1dc0+54` | -3 | 4 | dead | sub_0042b670+105; sub_00433ee0+1f1; sub_0045c750+2bfe ... | sub_00426c80+2a; sub_00426c80+3f; sub_004b0330+131 ... | 20,209 | 7 | ✓ | don't-care |
-| `sub_004b1dc0+146` | -3 | 4 | dead | sub_0042b670+105; sub_00433ee0+1f1; sub_0045c750+2bfe ... | sub_00426c80+2a; sub_00426c80+3f; sub_004b0330+131 ... | 13,548 | 6 | ✓ | don't-care |
-| `sub_004b1f90+42` | -3 | 4 | dead | map_tile+12; sub_0042c8a0+1433; sub_0042c8a0+22ec ... | map_tile+1b; sub_004ade30+134; sub_004c04e0+4a ... | 10,004 | 12 | ✓ | don't-care |
+| `city_requires_improvement_to_grow+54` | -3 | 4 | dead | city_controls_tile+11e; city_controls_tile+183; city_controls_tile+18f ... | city_requires_improvement_to_grow+1c6; map_largest_adjacent_sea+122; player_is_enemy_unit+43 ... | 20,209 | 7 | ✓ | don't-care |
+| `city_requires_improvement_to_grow+146` | -3 | 4 | dead | city_controls_tile+11e; city_controls_tile+183; city_controls_tile+18f ... | city_requires_improvement_to_grow+1c6; map_largest_adjacent_sea+122; player_is_enemy_unit+43 ... | 13,548 | 6 | ✓ | don't-care |
+| `sub_004b1f90+42` | -3 | 4 | dead | city_has_resource+0; map_tile+12; player_imports_resource+0 ... | city_at+6d; city_can_build_unit+4a; city_has_resource+134 ... | 10,004 | 12 | ✓ | don't-care |
 | `sub_004b2030+177` | -15 | 4 | dead | sub_004bcff0+3 | sub_004bcff0+3c1; sub_004bcff0+41c | 841 | 8 |  | don't-care |
 | `sub_004b2030+1cc` | -15 | 4 | dead | sub_004bcff0+3 | sub_004bcff0+3c1; sub_004bcff0+41c | 120 | 6 |  | don't-care |
 | `sub_004b2030+303` | -15 | 4 | dead | sub_004bcff0+3 | sub_004bcff0+3c1; sub_004bcff0+41c | 14 | 4 |  | don't-care |
@@ -1849,7 +1851,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_004b2680+16a` | -7 | 4 | dead | sub_00437e30+b; sub_004bcff0+c6 | sub_004b9950+155; sub_004b9950+1d0; sub_004bcff0+3c5 ... | 45 | 6 | ✓ | don't-care |
 | `sub_004b2680+1b8` | -3 | 4 | dead | neighbor_offset+14d; sub_00433ee0+6fc; sub_00433ee0+869 ... | sub_00433ee0+b37; sub_00433ee0+b6a; sub_00433ee0+bd9 ... | 5,755 | 8 | ✓ | don't-care |
 | `sub_004b28d0+48f` | -3 | 4 | dead | sub_004be970+e | sub_00435520+677 | 21 | 5 | ✓ | don't-care |
-| `sub_004b3400+3a` | -7 | 4 | dead | sub_004b3290+7 | sub_004acb50+16d | 1 | 1 | ✓ | don't-care |
+| `sub_004b3400+3a` | -7 | 4 | dead | sub_004b3290+7 | city_has_improvement+16d | 1 | 1 | ✓ | don't-care |
 | `sub_004b5050+1a` | -3 | 4 | dead | sub_004b5050+0 | sub_004b5050+f | 1 | 1 | ✓ | don't-care |
 | `sub_004b5ca0+d0` | -3 | 4 | dead | sub_004b5290+0 | sub_004b5290+9f8 | 4 | 2 | ✓ | don't-care |
 | `sub_004b5ca0+103` | -3 | 4 | dead | sub_004b5290+0 | sub_004b5290+9f8 | 8 | 4 | ✓ | don't-care |
@@ -1860,28 +1862,28 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_004b8740+239` | -23427 | 4 | dead | sub_00603890+3c4 | sub_00629ee0+cd7 | 5 | 3 | ✓ | don't-care |
 | `sub_004b8ba0+3a` | -11 | 4 | dead | sub_004acd70+1b; sub_0056a210+7 | sub_0056a210+79; sub_0056a210+8b | 391 | 8 |  | don't-care |
 | `sub_004b8ba0+1c6` | -11 | 4 | dead | sub_004acd70+1b | sub_0056a210+8b | 55 | 8 |  | don't-care |
-| `sub_004b9270+2bd` | -9947 | 4 | dead | sub_004acb50+1; sub_004acf40+d; sub_006035a0+18d ... | sub_004acb50+53; sub_004acf40+e6c; sub_004b8740+44d ... | 417 | 6 | ✓ | don't-care |
-| `sub_004b9270+39c` | -9947 | 4 | dead | sub_004acb50+1; sub_004acf40+d; sub_006035a0+18d ... | sub_004acb50+53; sub_004acf40+e6c; sub_004b8740+44d ... | 417 | 6 | ✓ | don't-care |
+| `sub_004b9270+2bd` | -9947 | 4 | dead | city_has_improvement+1; sub_004acf40+d; sub_006035a0+18d ... | city_has_improvement+53; sub_004acf40+e6c; sub_004b8740+44d ... | 417 | 6 | ✓ | don't-care |
+| `sub_004b9270+39c` | -9947 | 4 | dead | city_has_improvement+1; sub_004acf40+d; sub_006035a0+18d ... | city_has_improvement+53; sub_004acf40+e6c; sub_004b8740+44d ... | 417 | 6 | ✓ | don't-care |
 | `sub_004b9950+c0` | -3 | 4 | dead | sub_00433ee0+6fc; sub_00433ee0+869; sub_004bcff0+13b ... | sub_00434942+19; sub_00434942+2f1; sub_004bcff0+3c5 ... | 391 | 8 | ✓ | don't-care |
 | `sub_004b9950+f3` | -3 | 4 | dead | neighbor_offset+14d; sub_00433ee0+6fc; sub_00433ee0+869 ... | sub_00433ee0+b37; sub_00433ee0+b6a; sub_00433ee0+bd9 ... | 412 | 6 | ✓ | don't-care |
 | `sub_004b9c60+55` | -19 | 4 | dead | jgl!sub_10002320+2a | jgl!sub_100040c0+362; jgl!sub_100040c0+36e | 127 | 12 | ✓ | don't-care |
 | `sub_004ba230+355` | -11 | 4 | dead | _ftol+19; sub_004b0160+e | _ftol+25; sub_004b0160+1c2 | 3 | 3 | ✓ | don't-care |
-| `sub_004baea0+64` | -3 | 4 | dead | map_tile+12; neighbor_offset+14a; sub_00433ee0+1f7 ... | map_tile+1b; sub_00426c80+2a; sub_0042b670+1a4 ... | 11,060 | 8 | ✓ | don't-care |
+| `sub_004baea0+64` | -3 | 4 | dead | map_tile+12; neighbor_offset+14a; sub_00433ee0+1f7 ... | city_can_build_unit+4a; city_controls_tile+d5; map_tile+1b ... | 11,060 | 8 | ✓ | don't-care |
 | `sub_004baf80+89` | -3 | 4 | dead | sub_00437db0+27 | sub_00566140+12c | 4 | 1 | ✓ | don't-care |
-| `sub_004bd420+cd` | -19 | 4 | dead | sub_004b0ac0+6c; sub_004bdbe0+37; sub_0055a8d0+3 ... | sub_004bdbe0+19e; sub_0055a8d0+12a; sub_00561480+4e ... | 208 | 9 | ✓ | don't-care |
+| `sub_004bd420+cd` | -19 | 4 | dead | player_count_wonders_with_flag+3; sub_004b0ac0+6c; sub_004bdbe0+37 ... | player_count_wonders_with_flag+12a; player_knows_tech_with_flags+4e; sub_004bdbe0+19e ... | 208 | 9 | ✓ | don't-care |
 | `sub_004bd420+11b` | -15 | 4 | dead | sub_004bdad0+66 | sub_004abe70+13 | 46,672 | 12 | ✓ | don't-care |
 | `sub_004bd420+1f7` | -7 | 4 | dead | sub_004bdad0+4 | sub_004bdad0+e7 | 2,131 | 12 | ✓ | don't-care |
-| `sub_004be730+52` | -15 | 4 | dead | neighbor_offset+108; neighbor_offset+12a; neighbor_offset+14d ... | sub_00435520+657; sub_00435520+674; sub_004b2680+242 ... | 51 | 6 | ✓ | don't-care |
-| `sub_004bff80+19` | -19 | 4 | dead | sub_0042a9b0+9; sub_00433cd0+e; sub_004b1f90+1c ... | sub_0042a9b0+881; sub_004acb50+57; sub_004accc0+20 ... | 18,613 | 8 | ✓ | don't-care |
-| `sub_004bff80+8d` | -19 | 4 | dead | sub_0042a9b0+9; sub_00569fe0+18c | sub_0042a9b0+881; sub_0053a080+1b | 4 | 1 | ✓ | don't-care |
-| `sub_004c002c+388` | -7 | 4 | dead | sub_004be730+226; sub_00569fe0+5; sub_00621c50+26 | sub_004be730+234; sub_00569fe0+223; sub_006193a0+2c | 11,459 | 5 | ✓ | don't-care |
-| `sub_004c0c70+a6` | -7 | 4 | dead | jgl!sub_1003c100+e; sub_0056d2c0+43; sub_005f8130+3 ... | sub_005eaae0+4; sub_005f8130+11e; sub_005f8130+122 ... | 2,846 | 12 | ✓ | don't-care |
-| `sub_004c0c70+f3` | -3 | 4 | dead | jgl!sub_1003c100+21; sub_004a76b0+67b; sub_004c4ac0+183 ... | sub_0056d2c0+6d; sub_005f8130+11f; sub_005f8130+123 ... | 2,344 | 12 | ✓ | don't-care |
+| `sub_004be730+52` | -15 | 4 | dead | neighbor_offset+108; neighbor_offset+12a; neighbor_offset+14d ... | player_count_wonders_with_flag+12e; sub_00435520+657; sub_00435520+674 ... | 51 | 6 | ✓ | don't-care |
+| `city_can_build_improvement+19` | -19 | 4 | dead | city_can_build_unit+2; popup_add_choice+23; sub_0042a9b0+9 ... | city_can_build_unit+47; city_has_improvement+57; city_improvement_obsolete+20 ... | 18,613 | 8 | ✓ | don't-care |
+| `city_can_build_improvement+8d` | -19 | 4 | dead | sub_0042a9b0+9; sub_00569fe0+18c | sub_0042a9b0+881; sub_0053a080+1b | 4 | 1 | ✓ | don't-care |
+| `sub_004c002c+388` | -7 | 4 | dead | sub_004be730+226; sub_00569fe0+5; sub_00621c50+26 | popup_add_choice+2c; sub_004be730+234; sub_00569fe0+223 | 11,459 | 5 | ✓ | don't-care |
+| `sub_004c0c70+a6` | -7 | 4 | dead | city_at+43; jgl!sub_1003c100+e; sub_005f8130+3 ... | sub_005f8130+11e; sub_005f8130+122; sub_005f8130+123 ... | 2,846 | 12 | ✓ | don't-care |
+| `sub_004c0c70+f3` | -3 | 4 | dead | jgl!sub_1003c100+21; sub_004a76b0+67b; sub_004c4ac0+183 ... | city_at+6d; sub_005f8130+11f; sub_005f8130+123 ... | 2,344 | 12 | ✓ | don't-care |
 | `sub_004c1000+46` | -3 | 4 | dead | sub_0044c340+1dc | sub_00466bb0+61 | 1 | 1 | ✓ | don't-care |
-| `sub_004c10b0+4a` | -7 | 4 | dead | sub_004bb2a0+0 | sub_004bb2a0+57 | 4,651 | 11 | ✓ | don't-care |
-| `sub_004c10b0+be` | -3 | 4 | dead | sub_0056ceb0+6b | sub_004bb2a0+58 | 1,476 | 10 | ✓ | don't-care |
+| `city_building_defence_bonus+4a` | -7 | 4 | dead | city_resisting_citizens+0 | city_resisting_citizens+57 | 4,651 | 11 | ✓ | don't-care |
+| `city_building_defence_bonus+be` | -3 | 4 | dead | building_defence_bonus_at+6b | city_resisting_citizens+58 | 1,476 | 10 | ✓ | don't-care |
 | `sub_004c11e0+42` | -3 | 4 | dead | sub_0044b2a0+4f | sub_00466bb0+61 | 6 | 1 | ✓ | don't-care |
-| `sub_004c1590+ae` | -9927 | 4 | dead | sub_005bc8b0+1; sub_0062bf30+c0 | sub_00592d90+d07; sub_005bc8b0+80 | 3 | 2 | ✓ | don't-care |
+| `sub_004c1590+ae` | -9927 | 4 | dead | sub_0062bf30+c0; unit_has_ability+1 | sub_00592d90+d07; unit_has_ability+80 | 3 | 2 | ✓ | don't-care |
 | `sub_004c1590+108` | -9927 | 4 | dead | sub_0062bf30+c0 | sub_00592d90+d07 | 1 | 1 | ✓ | don't-care |
 | `sub_004c1590+13d` | -9927 | 4 | dead | sub_0062bf30+c0 | sub_00592d90+d07 | 1 | 1 | ✓ | don't-care |
 | `sub_004c1590+19e` | -9927 | 4 | dead | sub_0062bf30+c0 | sub_00592d90+d07 | 1 | 1 | ✓ | don't-care |
@@ -1905,20 +1907,20 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_004e48d0+bc1` | -571 | 4 | dead | sub_004e5580+1fc | sub_004e5580+1447 | 11 | 2 | ✓ | don't-care |
 | `sub_004e5580+24d` | -947, -946, -945 | 4 | dead | flc_color+d0; host code; jgl!__heap_alloc_base+15 ... | flc_color+12b; jgl!sub_10001a40+d3; jgl!sub_1000ada0+172 ... | 3,683 | 7 |  | don't-care |
 | `sub_004e5580+340` | -943, -942, -941 | 4 | dead | flc_chunk+e; flc_color+d0; host code ... | flc_chunk+112; flc_color+12b; host code ... | 2,711 | 12 |  | don't-care |
-| `sub_004e5580+bfb` | -935, -934, -933 | 4 | dead | flc_chunk+13; flc_chunk+e; flc_color+d0 ... | flc_chunk+116; flc_chunk+3b; flc_color+12b ... | 5,231 | 14 |  | don't-care |
+| `sub_004e5580+bfb` | -935, -934, -933 | 4 | dead | city_can_build_unit+20; flc_chunk+13; flc_chunk+e ... | flc_chunk+116; flc_chunk+3b; flc_color+12b ... | 5,231 | 14 |  | don't-care |
 | `sub_004e5580+df6` | -951, -950, -949 | 4 | dead | flc_chunk+bf; flc_color+10; flc_color+d0 ... | flc_chunk+110; flc_color+12b; host code ... | 5,247 | 14 |  | don't-care |
-| `sub_004e5580+11bd` | -939, -938, -937 | 4 | dead | flc_chunk+12; flc_color+d0; jgl!__ftol+19 ... | flc_chunk+3a; flc_color+12b; host code ... | 248 | 12 |  | don't-care |
+| `sub_004e5580+11bd` | -939, -938, -937 | 4 | dead | city_can_build_unit+3c; flc_chunk+12; flc_color+d0 ... | flc_chunk+3a; flc_color+12b; host code ... | 248 | 12 |  | don't-care |
 | `sub_004e8760+18` | -29 | 1 | dead | _unlock+0 | _unlock+13 | 14 | 14 | ✓ | don't-care |
 | `sub_004ed880+df` | +51 | 4 | dead | _onexit+0 | _onexit+7c | 14,336 | 14 |  | don't-care |
 | `sub_004ee7c0+18` | -17 | 1 | dead | sub_005587e0+1d | sub_005587e0+425 | 14 | 14 | ✓ | don't-care |
 | `sub_004ee7c0+3e` | -17 | 1 | dead | sub_005587e0+1d | sub_005587e0+425 | 14 | 14 | ✓ | don't-care |
 | `sub_004ee7c0+5e` | -17 | 1 | dead | sub_005587e0+1d | sub_005587e0+425 | 14 | 14 | ✓ | don't-care |
-| `sub_004eec40+561` | -63 | 4 | dead | _heap_alloc+e1; _lock+58; host code ... | _heap_alloc+e7; _lock+58; jgl!sub_10002410+d3 ... | 24,514 | 14 | ✓ | don't-care |
+| `sub_004eec40+561` | -63 | 4 | dead | _heap_alloc+e1; _lock+58; city_building_defence_bonus+1d ... | _heap_alloc+e7; _lock+58; city_building_defence_bonus+121 ... | 24,514 | 14 | ✓ | don't-care |
 | `sub_004eec40+5b5` | -51 | 4 | dead | _heap_alloc+22; _unlock+0; host code ... | _heap_alloc+f7; _nh_malloc+2b; _unlock+13 ... | 39,819 | 11 | ✓ | don't-care |
-| `sub_004eec40+654` | -63 | 4 | dead | _heap_alloc+e1; _lock+58; host code ... | _heap_alloc+e7; _lock+58; jgl!sub_1003d528+69 ... | 39,819 | 11 | ✓ | don't-care |
+| `sub_004eec40+654` | -63 | 4 | dead | _heap_alloc+e1; _lock+58; city_building_defence_bonus+1d ... | _heap_alloc+e7; _lock+58; city_building_defence_bonus+121 ... | 39,819 | 11 | ✓ | don't-care |
 | `sub_004eec40+674` | -51 | 4 | dead | _heap_alloc+22; _unlock+0; host code ... | _heap_alloc+f7; _nh_malloc+2b; _unlock+13 ... | 24,514 | 14 | ✓ | don't-care |
-| `sub_004f4380+527` | -103, -100, -96, -92, ... | 64 | dead | host code; jgl!sub_1003d4c0+18; jgl!sub_1003d4c0+4c ... | jgl!sub_1003d4c0+5d; jgl!sub_1003d4c0+63; jgl!sub_1003d4c0+64 ... | 242 | 7 |  | save |
-| `sub_004f4c80+6` | +72 | 4 | dead | sub_004f5250+18 | sub_004f5250+2ef | 16 | 7 |  | save |
+| `sub_004f4380+527` | -103, -100, -96, -92, ... | 64 | dead | host code; jgl!sub_1003d4c0+18; jgl!sub_1003d4c0+4c ... | jgl!sub_1003d4c0+5d; jgl!sub_1003d4c0+63; jgl!sub_1003d4c0+64 ... | 242 | 7 |  | don't-care |
+| `sub_004f4c80+6` | +72 | 4 | dead | sub_004f5250+18 | sub_004f5250+2ef | 16 | 7 |  | don't-care |
 | `sub_004f61b0+69` | -9923, -9922, -9921 | 4 | dead | never written | host code | 45 | 14 | ✓ | don't-care |
 | `sub_004fd530+272` | -167 | 4 | dead | sub_00604b10+1 | sub_00604b10+7f | 9 | 2 | ✓ | don't-care |
 | `sub_004fd530+319` | -171 | 4 | dead | sub_00604b10+4 | sub_00604b10+7e | 9 | 2 | ✓ | don't-care |
@@ -1931,8 +1933,8 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_0052ce40+18` | -17 | 1 | dead | _nh_malloc+7 | _nh_malloc+12 | 29 | 14 | ✓ | don't-care |
 | `sub_0052d2c0+6f` | -305 | 1 | dead | memcpy+33 | scenario_read_civilizations+1a2 | 14 | 14 | ✓ | don't-care |
 | `sub_0052d870+6` | +27 | 1 | dead | host code; jgl!sub_1003d010+10; jgl!sub_1004e120+a ... | jgl!sub_1003d010+75; jgl!sub_1004e188+34; scenario_read_civilizations+1a2 ... | 116 | 14 |  | don't-care |
-| `sub_00539da0+42` | -3, -2, -1 | 4 | dead | flc_color+d0; int_vector_insert+6; jgl!sub_10001580+e ... | flc_color+12b; int_vector_insert+1fb; jgl!sub_10001bc0+72 ... | 93,543 | 14 | ✓ | don't-care |
-| `sub_00539da0+46` | -7 | 4 | dead | jgl!sub_10001bc0+1; jgl!sub_1003c730+3ea; sub_00547fb0+4c4 ... | jgl!sub_10001bc0+6e; jgl!sub_1003c730+3ed; map_tile+21 ... | 88,646 | 14 | ✓ | don't-care |
+| `sub_00539da0+42` | -3, -2, -1 | 4 | dead | city_at+43; city_has_improvement+0; flc_color+d0 ... | city_has_improvement+16c; flc_color+12b; int_vector_insert+1fb ... | 93,543 | 14 | ✓ | don't-care |
+| `sub_00539da0+46` | -7 | 4 | dead | city_at+3a; jgl!sub_10001bc0+1; jgl!sub_1003c730+3ea ... | jgl!sub_10001bc0+6e; jgl!sub_1003c730+3ed; map_tile+21 ... | 88,646 | 14 | ✓ | don't-care |
 | `sub_00539f00+42` | -3 | 4 | dead | sub_004e48d0+7d3; sub_004e48d0+a8b; sub_004e5580+10d3 ... | jgl!sub_10002320+30; sub_005ff1f0+ef | 4,569 | 14 | ✓ | don't-care |
 | `sub_00539f00+46` | -7 | 4 | dead | _itoa+0; jgl!sub_10002320+0; sub_004e48d0+a0e ... | _itoa+2b; jgl!sub_10002320+2f; sub_005fd360+22 | 4,569 | 14 | ✓ | don't-care |
 | `sub_00539fb0+42` | -3 | 4 | dead | sub_0054cad0+f | sub_0062bd60+4a | 1 | 1 | ✓ | don't-care |
@@ -1940,13 +1942,13 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_0055a460+4a` | -3 | 4 | dead | sub_005184f0+25 | surface_set_font+31 | 3 | 2 | ✓ | don't-care |
 | `sub_0055a460+4e` | -7 | 4 | dead | sub_005184f0+12 | sub_005184f0+1f | 3 | 2 | ✓ | don't-care |
 | `sub_0055a460+64` | -11 | 4 | dead | sub_005184f0+1a | sub_0054cad0+14 | 3 | 2 | ✓ | don't-care |
-| `sub_0055b8b0+4a` | -26 | 4 | dead | sub_004e6b50+7; sub_005da3e0+39 | sub_004e6b50+c4; sub_005eab40+2b | 5 | 2 | ✓ | don't-care |
-| `sub_0055b8b0+c8` | -26 | 4 | dead | sub_004e6b50+7; sub_005da3e0+39 | sub_004e6b50+c4; sub_005eab40+2b | 2 | 1 | ✓ | don't-care |
+| `sub_0055b8b0+4a` | -26 | 4 | dead | sub_004e6b50+7; sub_005da3e0+39 | sub_004e6b50+c4; tile_base_clear_flags+2b | 5 | 2 | ✓ | don't-care |
+| `sub_0055b8b0+c8` | -26 | 4 | dead | sub_004e6b50+7; sub_005da3e0+39 | sub_004e6b50+c4; tile_base_clear_flags+2b | 2 | 1 | ✓ | don't-care |
 | `sub_00564800+b9` | -83 | 4 | dead | jgl!sub_1003bbb0+c; neighbor_offset+58; neighbor_offset+7a | jgl!sub_1003bbb0+e; sub_00435520+674 | 3 | 3 | ✓ | don't-care |
-| `sub_005663c0+3d6` | -22 | 4 | dead | sub_0048bdc0+15; sub_0056d040+19f | sub_00437970+38; sub_004eec40+7bd | 11 | 2 | ✓ | don't-care |
-| `sub_005663c0+3f8` | -22 | 4 | dead | sub_0048bdc0+15; sub_0056d040+19f | sub_00437970+38; sub_004eec40+7bd | 11 | 2 | ✓ | don't-care |
-| `sub_005663c0+540` | -22 | 4 | dead | sub_0048bdc0+15; sub_0056d040+19f | sub_00437970+38; sub_004eec40+7bd | 11 | 2 |  | don't-care |
-| `sub_005663c0+56b` | -22 | 4 | dead | sub_0048bdc0+15; sub_0056d040+19f | sub_00437970+38; sub_004eec40+7bd | 11 | 2 |  | don't-care |
+| `sub_005663c0+3d6` | -22 | 4 | dead | sub_0048bdc0+15; sub_0056d040+19f | map_distance_y+38; sub_004eec40+7bd | 11 | 2 | ✓ | don't-care |
+| `sub_005663c0+3f8` | -22 | 4 | dead | sub_0048bdc0+15; sub_0056d040+19f | map_distance_y+38; sub_004eec40+7bd | 11 | 2 | ✓ | don't-care |
+| `sub_005663c0+540` | -22 | 4 | dead | sub_0048bdc0+15; sub_0056d040+19f | map_distance_y+38; sub_004eec40+7bd | 11 | 2 |  | don't-care |
+| `sub_005663c0+56b` | -22 | 4 | dead | sub_0048bdc0+15; sub_0056d040+19f | map_distance_y+38; sub_004eec40+7bd | 11 | 2 |  | don't-care |
 | `sub_00573d30+48` | -57 | 1 | dead | surface_construct+3a | surface_construct+12e | 14 | 14 | ✓ | don't-care |
 | `sub_00573d30+10d` | -57 | 1 | dead | surface_construct+3a | surface_construct+12e | 14 | 14 | ✓ | don't-care |
 | `sub_005778e0+56` | -41 | 1 | dead | sub_006021e0+3d | sub_00602030+1a6 | 28 | 14 |  | don't-care |
@@ -1964,10 +1966,10 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_00579320+229` | -15 | 4 | dead | jgl!sub_1003c730+3ed; sub_00579840+1cb; sub_0058bf70+6 | jgl!sub_1003c730+3ed; sub_0058bf70+e2; sub_005fcc80+60 | 1,656 | 1 | ✓ | don't-care |
 | `sub_0057def0+1d5` | -18 | 4 | dead | sub_00580540+4; sub_006025f0+3 | sub_00580540+de4; sub_006025f0+50 | 11 | 3 | ✓ | don't-care |
 | `sub_0057def0+409` | -18 | 4 | dead | combat_occupier_at+4; neighbor_offset+7; sub_0058b5d0+18 ... | combat_occupier_at+138; neighbor_offset+1bf; sub_0058b5d0+1ce ... | 206 | 7 | ✓ | don't-care |
-| `sub_0057e450+141` | -43 | 4 | dead | _heap_alloc+de; _heap_alloc+e1; flc_color+124 ... | _heap_alloc+e7; free+e7; jgl!sub_1003baa0+bb ... | 2,808 | 14 | ✓ | don't-care |
+| `sub_0057e450+141` | -43 | 4 | dead | _heap_alloc+de; _heap_alloc+e1; city_has_improvement+0 ... | _heap_alloc+e7; city_has_improvement+56; free+e7 ... | 2,808 | 14 | ✓ | don't-care |
 | `sub_0057e450+1ff` | -39 | 4 | dead | _heap_alloc+22; _heap_alloc+df; jgl!sub_1003baa0+5 ... | _heap_alloc+e7; _heap_alloc+f7; free+e8 ... | 114,374 | 14 | ✓ | don't-care |
-| `sub_0057e450+232` | -43 | 4 | dead | _heap_alloc+de; _heap_alloc+e1; free+0 ... | _heap_alloc+e7; free+e7; jgl!sub_1003baa0+bb ... | 58,663 | 14 | ✓ | don't-care |
-| `sub_0057e450+648` | -43 | 4 | dead | _heap_alloc+de; _heap_alloc+e1; flc_color+124 ... | _heap_alloc+e7; free+e7; jgl!sub_1003baa0+bb ... | 2,808 | 14 | ✓ | don't-care |
+| `sub_0057e450+232` | -43 | 4 | dead | _heap_alloc+de; _heap_alloc+e1; city_has_improvement+0 ... | _heap_alloc+e7; city_has_improvement+56; free+e7 ... | 58,663 | 14 | ✓ | don't-care |
+| `sub_0057e450+648` | -43 | 4 | dead | _heap_alloc+de; _heap_alloc+e1; city_has_improvement+0 ... | _heap_alloc+e7; city_has_improvement+56; free+e7 ... | 2,808 | 14 | ✓ | don't-care |
 | `sub_005822b0+2b6` | +12444, +12445, +12446, +12447 | 4 | dead | never written | host code | 124 | 1 |  | don't-care |
 | `sub_005822b0+3d4` | +12444, +12445, +12446, +12447 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
 | `sub_00582950+14` | +12436, +12437, +12438, +12439 | 4 | dead | never written | host code | 4 | 1 |  | don't-care |
@@ -1979,7 +1981,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_0058b110+27` | -25 | 1 | dead | _unlockexit+2 | _unlock+14 | 14 | 14 | ✓ | don't-care |
 | `sub_0058b110+74` | -25 | 1 | dead | _unlockexit+2 | _unlock+14 | 14 | 14 | ✓ | don't-care |
 | `sub_0058b7b0+6f` | -29 | 1 | dead | sub_005780e0+38c | sub_005784c0+2bc | 9 | 2 | ✓ | don't-care |
-| `sub_0058bea0+9` | +27 | 1 | dead | sub_004acb50+15d; sub_0055a8d0+1d | sub_0055a8d0+12b; sub_005df8d0+20 | 9 | 3 |  | don't-care |
+| `sub_0058bea0+9` | +27 | 1 | dead | city_has_improvement+15d; player_count_wonders_with_flag+1d | bitmap_contains+20; player_count_wonders_with_flag+12b | 9 | 3 |  | don't-care |
 | `sub_0058c360+17` | +76 | 4 | dead | sub_0058b7b0+0 | sub_0058b7b0+125 | 10 | 1 |  | don't-care |
 | `sub_0058c360+1b` | +80 | 4 | dead | sub_0058be80+3 | sub_0058b7b0+128 | 10 | 1 |  | don't-care |
 | `unit_type_construct+18` | -21 | 1 | dead | _read+40 | _unlock_fhandle+21 | 1,974 | 14 | ✓ | don't-care |
@@ -1988,35 +1990,35 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_005b2590+18` | -65 | 1 | dead | sub_00601e20+1a | sub_00601e20+be | 14 | 14 | ✓ | don't-care |
 | `unit_base_construct+4a` | -21 | 1 | dead | _heap_alloc+3; _nh_malloc+b | _heap_alloc+fa; _heap_alloc+fb | 7,562 | 14 | ✓ | don't-care |
 | `sub_005b8fc0+1cc` | -46 | 4 | dead | jgl!sub_1003baa0+b8; occupier_at+4d; occupier_at+56 ... | dataio_size+3; jgl!sub_10001b40+26; map_tile+21 ... | 2,424 | 8 | ✓ | don't-care |
-| `sub_005b8fc0+5c6` | -46 | 4 | dead | occupier_at+4d; occupier_at+56; occupier_at+d8 ... | dataio_size+3; map_tile+21; player_find_enemy_near+2fb ... | 2,015 | 8 | ✓ | don't-care |
-| `sub_005b8fc0+89c` | -46 | 4 | dead | jgl!sub_1003baa0+b8; occupier_at+4d; sub_00426c80+3 ... | jgl!sub_10001b40+26; map_tile+21; sub_00426c80+25 ... | 411 | 7 | ✓ | don't-care |
-| `sub_005b8fc0+8c0` | -46 | 4 | dead | jgl!sub_1003baa0+b8; occupier_at+4d; sub_00426c80+3 ... | jgl!sub_10001b40+26; map_tile+21; sub_00426c80+25 ... | 411 | 7 | ✓ | don't-care |
+| `sub_005b8fc0+5c6` | -46 | 4 | dead | occupier_at+4d; occupier_at+56; occupier_at+d8 ... | dataio_size+3; map_tile+21; player_count_wonders_with_flag+12a ... | 2,015 | 8 | ✓ | don't-care |
+| `sub_005b8fc0+89c` | -46 | 4 | dead | jgl!sub_1003baa0+b8; occupier_at+4d; player_count_wonders_with_flag+3 ... | jgl!sub_10001b40+26; map_tile+21; player_count_wonders_with_flag+12a ... | 411 | 7 | ✓ | don't-care |
+| `sub_005b8fc0+8c0` | -46 | 4 | dead | jgl!sub_1003baa0+b8; occupier_at+4d; player_count_wonders_with_flag+3 ... | jgl!sub_10001b40+26; map_tile+21; player_count_wonders_with_flag+12a ... | 411 | 7 | ✓ | don't-care |
 | `sub_005b8fc0+959` | -34 | 4 | dead | count_units_at+67; jgl!sub_1003baa0+5; occupier_at+9 ... | count_units_at+6fa; jgl!sub_1003baa0+bc; occupier_at+12f ... | 378 | 7 | ✓ | don't-care |
 | `sub_005b8fc0+97c` | -34 | 4 | dead | count_units_at+67; jgl!sub_1003baa0+5; occupier_at+9 ... | count_units_at+6fa; jgl!sub_1003baa0+bc; occupier_at+12f ... | 378 | 7 | ✓ | don't-care |
-| `sub_005b8fc0+a06` | -46 | 4 | dead | jgl!sub_1003baa0+b8; occupier_at+4d; sub_00426c80+3 ... | jgl!sub_10001b40+26; map_tile+21; sub_00426c80+25 ... | 411 | 7 | ✓ | don't-care |
-| `sub_005b8fc0+a3c` | -46 | 4 | dead | jgl!sub_1003baa0+b8; occupier_at+4d; sub_00426c80+3 ... | jgl!sub_10001b40+26; map_tile+21; sub_00426c80+25 ... | 411 | 7 | ✓ | don't-care |
-| `sub_005b8fc0+ac6` | -34 | 4 | dead | count_units_at+67; sub_00465b00+1fc; sub_00465b00+360 ... | count_units_at+6fa; sub_0055a8d0+12e; sub_00580540+c20 ... | 33 | 4 | ✓ | don't-care |
-| `sub_005b8fc0+ae9` | -34 | 4 | dead | count_units_at+67; sub_00465b00+1fc; sub_00465b00+360 ... | count_units_at+6fa; sub_0055a8d0+12e; sub_00580540+c20 ... | 33 | 4 | ✓ | don't-care |
-| `sub_005b8fc0+e49` | -46 | 4 | dead | occupier_at+4d; sub_00426c80+3; sub_00465b00+1ff ... | map_tile+21; sub_00426c80+25; sub_0055a8d0+12a ... | 126 | 4 | ✓ | don't-care |
-| `sub_005bd220+260` | -7 | 4 | dead | sub_0056d2c0+3a; sub_005b3040+4; sub_005be5b0+4 | map_tile+21; sub_005b3040+1f2; sub_005be5b0+11c | 1,155 | 8 | ✓ | don't-care |
-| `sub_005bd220+5d0` | -7 | 4 | dead | sub_0056d2c0+3a; sub_005b3040+4; sub_005b6630+63 ... | map_tile+21; sub_00563410+13ec; sub_005b3040+1f2 ... | 1,139 | 8 | ✓ | don't-care |
+| `sub_005b8fc0+a06` | -46 | 4 | dead | jgl!sub_1003baa0+b8; occupier_at+4d; player_count_wonders_with_flag+3 ... | jgl!sub_10001b40+26; map_tile+21; player_count_wonders_with_flag+12a ... | 411 | 7 | ✓ | don't-care |
+| `sub_005b8fc0+a3c` | -46 | 4 | dead | jgl!sub_1003baa0+b8; occupier_at+4d; player_count_wonders_with_flag+3 ... | jgl!sub_10001b40+26; map_tile+21; player_count_wonders_with_flag+12a ... | 411 | 7 | ✓ | don't-care |
+| `sub_005b8fc0+ac6` | -34 | 4 | dead | count_units_at+67; sub_00465b00+1fc; sub_00465b00+360 ... | count_units_at+6fa; player_count_wonders_with_flag+12e; sub_00580540+c20 ... | 33 | 4 | ✓ | don't-care |
+| `sub_005b8fc0+ae9` | -34 | 4 | dead | count_units_at+67; sub_00465b00+1fc; sub_00465b00+360 ... | count_units_at+6fa; player_count_wonders_with_flag+12e; sub_00580540+c20 ... | 33 | 4 | ✓ | don't-care |
+| `sub_005b8fc0+e49` | -46 | 4 | dead | occupier_at+4d; player_count_wonders_with_flag+3; sub_00465b00+1ff ... | map_tile+21; player_count_wonders_with_flag+12a; sub_00580540+c20 ... | 126 | 4 | ✓ | don't-care |
+| `sub_005bd220+260` | -7 | 4 | dead | city_at+3a; sub_005b3040+4; unit_max_hit_points+4 | map_tile+21; sub_005b3040+1f2; unit_max_hit_points+11c | 1,155 | 8 | ✓ | don't-care |
+| `sub_005bd220+5d0` | -7 | 4 | dead | city_at+3a; sub_005b3040+4; sub_005b6630+63 ... | map_tile+21; sub_00563410+13ec; sub_005b3040+1f2 ... | 1,139 | 8 | ✓ | don't-care |
 | `sub_005bfb60+b2` | -10 | 4 | dead | _ftol+7 | _ftol+25 | 2 | 2 | ✓ | don't-care |
 | `sub_005c0e20+230` | -7 | 4 | dead | sub_0044b570+e3; sub_0044c340+37; sub_005b2b20+4 ... | sub_0044c340+56c; sub_0044c340+e3; sub_005b2b20+53 ... | 30 | 4 |  | don't-care |
 | `sub_005c68a0+31` | -3 | 4 | dead | sub_005b5600+b | sub_005b5600+181 | 13 | 1 | ✓ | don't-care |
 | `sub_005ce920+8ee` | -243 | 4 | dead | sub_005fcc50+1f | sub_005fcd30+84 | 62 | 2 | ✓ | don't-care |
-| `sub_005d6500+b11` | -2 | 4 | dead | sub_005d16e0+9; sub_005d9d90+84 | neighbor_offset+10a; neighbor_offset+12c; neighbor_offset+14f ... | 153,864 | 5 | ✓ | don't-care |
-| `sub_005d7180+2a0` | -2 | 4 | dead | _ftol+7; _heap_alloc+21; jgl!sub_10001ec0+9d ... | _ftol+25; _heap_alloc+f8; jgl!sub_10001ec0+a6 ... | 58,475 | 8 | ✓ | don't-care |
-| `sub_005d75f0+1a1` | -2 | 4 | dead | _ftol+7; _heap_alloc+21; flc_color+d0 ... | _ftol+25; _heap_alloc+f8; flc_color+12b ... | 47,700 | 8 | ✓ | don't-care |
-| `sub_005d75f0+2ec` | -2 | 4 | dead | _ftol+7; _heap_alloc+21; jgl!sub_10001ec0+9d ... | _ftol+25; _heap_alloc+f8; jgl!sub_10001ec0+a6 ... | 54,705 | 8 | ✓ | don't-care |
-| `sub_005d7ad0+ae` | -6 | 4 | dead | sub_004b0330+9; sub_005bc6d0+4; sub_005d7180+b3 ... | sub_004b0330+12e; sub_005bc6d0+144; sub_005d7180+448 ... | 12,885 | 8 | ✓ | don't-care |
-| `sub_005d7ad0+196` | -6 | 4 | dead | sub_004bdbe0+37; sub_004bdbe0+d9; sub_005bc6d0+4 ... | sub_004abe70+13; sub_004bdbe0+19e; sub_005bc6d0+144 ... | 102,488 | 8 | ✓ | don't-care |
-| `sub_005d7ad0+276` | -6 | 4 | dead | sub_005bc6d0+4; sub_005d7180+b9; sub_005d75f0+ca ... | sub_005bc6d0+144; sub_005d7180+460; sub_005d75f0+4d9 ... | 55,369 | 8 | ✓ | don't-care |
+| `map_refresh_tile+b11` | -2 | 4 | dead | sub_005d16e0+9; tile_set_terrain_at+84 | neighbor_offset+10a; neighbor_offset+12c; neighbor_offset+14f ... | 153,864 | 5 | ✓ | don't-care |
+| `sub_005d7180+2a0` | -2 | 4 | dead | _ftol+7; _heap_alloc+21; bitmap_contains+4 ... | _ftol+25; _heap_alloc+f8; bitmap_contains+1a ... | 58,475 | 8 | ✓ | don't-care |
+| `sub_005d75f0+1a1` | -2 | 4 | dead | _ftol+7; _heap_alloc+21; bitmap_contains+4 ... | _ftol+25; _heap_alloc+f8; bitmap_contains+1a ... | 47,700 | 8 | ✓ | don't-care |
+| `sub_005d75f0+2ec` | -2 | 4 | dead | _ftol+7; _heap_alloc+21; bitmap_contains+4 ... | _ftol+25; _heap_alloc+f8; bitmap_contains+1a ... | 54,705 | 8 | ✓ | don't-care |
+| `sub_005d7ad0+ae` | -6 | 4 | dead | bitmap_contains+4; sub_004b0330+9; sub_005d7180+b3 ... | bitmap_contains+1a; sub_004b0330+12e; sub_005d7180+448 ... | 12,885 | 8 | ✓ | don't-care |
+| `sub_005d7ad0+196` | -6 | 4 | dead | bitmap_contains+4; sub_004bdbe0+37; sub_004bdbe0+d9 ... | bitmap_contains+1a; sub_004abe70+13; sub_004bdbe0+19e ... | 102,488 | 8 | ✓ | don't-care |
+| `sub_005d7ad0+276` | -6 | 4 | dead | bitmap_contains+4; sub_005d7180+b9; sub_005d75f0+ca ... | bitmap_contains+1a; sub_005d7180+460; sub_005d75f0+4d9 ... | 55,369 | 8 | ✓ | don't-care |
 | `sub_005e1b60+f3` | +88, +89, +91, +93, ... | 65 | dead | never written; sub_005e1b60+170; sub_005e1b60+3af ... | host code; sub_00583e10+be4; sub_005eceb0+57e ... | 1,065 | 2 |  | don't-care |
 | `sub_005e2280+90` | -11, -10 | 4 | dead | _ftol+12; _ftol+7; sub_005e1b60+148 | _ftol+25; sub_005e1b60+466 | 526 | 2 | ✓ | don't-care |
 | `sub_005e2280+ab` | -7 | 4 | dead | _ftol+0; sub_005e1b60+3e8 | _ftol+25; sub_005e1b60+466 | 446 | 2 | ✓ | don't-care |
-| `sub_005ea4e0+0` | +104, +105, +106, +107 | 4 | dead | flc_color+d0; host code; jgl!sub_1000ada0+13d ... | flc_color+12b; host code; jgl!sub_1000ada0+254 ... | 34 | 14 |  | don't-care |
-| `sub_005eab40+c` | +120, +121, +122, +123, ... | 4 | dead | flc_color+d0; host code; jgl!sub_1003c600+3 ... | flc_color+12b; host code; jgl!sub_1000ada0+254 ... | 36 | 14 |  | don't-care |
-| `sub_005eb7d0+cd` | -71 | 4 | dead | sub_005e1fd0+bc; sub_005ea540+59; sub_005f38c0+db | sub_00437a50+10; sub_005da2a0+130; sub_005eceb0+57e | 151 | 2 | ✓ | don't-care |
+| `tile_terrain_flags+0` | +104, +105, +106, +107 | 4 | dead | flc_color+d0; host code; jgl!sub_1000ada0+13d ... | flc_color+12b; host code; jgl!sub_1000ada0+254 ... | 34 | 14 |  | don't-care |
+| `tile_base_clear_flags+c` | +120, +121, +122, +123, ... | 4 | dead | flc_color+d0; host code; jgl!sub_1003c600+3 ... | flc_color+12b; host code; jgl!sub_1000ada0+254 ... | 36 | 14 |  | don't-care |
+| `sub_005eb7d0+cd` | -71 | 4 | dead | map_lake_within+db; sub_005e1fd0+bc; tile_set_water_base+59 | sub_00437a50+10; sub_005da2a0+130; sub_005eceb0+57e | 151 | 2 | ✓ | don't-care |
 | `sub_005ee470+129` | -31 | 4 | dead | _heap_alloc+15; sub_005ee470+544 | _heap_alloc+fa; sub_005ee470+687 | 24,123 | 2 | ✓ | don't-care |
 | `sub_005ee470+148` | -31 | 4 | dead | _heap_alloc+15; sub_005ee470+544 | _heap_alloc+fa; sub_005ee470+687 | 24,123 | 2 | ✓ | don't-care |
 | `sub_005ee470+529` | -22 | 4 | dead | _heap_alloc+5 | _heap_alloc+fa | 1,588 | 2 | ✓ | don't-care |
@@ -2025,13 +2027,13 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_005f1ce0+1ab` | -2 | 4 | dead | _ftol+19; sub_005da2a0+0; sub_005dc1c0+20 | _ftol+25; sub_005da2a0+12f; sub_005dc1b0+d | 9,422 | 2 | ✓ | don't-care |
 | `sub_005f5110+281` | -7 | 4 | dead | sub_005f5f80+1; sub_005f6370+113 | sub_005f5f80+11a; sub_005f5f80+16c; sub_005f5f80+1a2 ... | 11,796 | 14 | ✓ | don't-care |
 | `sub_005fdaa0+218` | -279 | 4 | dead | sub_005fdaa0+450; sub_005fdaa0+533 | sub_005fdaa0+580 | 594 | 14 | ✓ | don't-care |
-| `sub_005fdaa0+399` | -279, -278, -277 | 4 | dead | _heap_alloc+5; _heap_alloc+e1; _heap_alloc+e7 ... | _fltin2+7d; _heap_alloc+e7; _heap_alloc+fa ... | 30,470 | 14 | ✓ | don't-care |
+| `sub_005fdaa0+399` | -279, -278, -277 | 4 | dead | _heap_alloc+5; _heap_alloc+e1; _heap_alloc+e7 ... | _fltin2+7d; _heap_alloc+e7; _heap_alloc+fa ... | 30,491 | 14 | ✓ | don't-care |
 | `flc_color+81` | -799, -798, -797, -795, ... | 4 | dead | _itoa+17; _itoa+1a; _itoa+1d ... | _itoa+28; _read_lk+1d6; _read_lk+1d7 ... | 2,637,652 | 14 |  | don't-care |
 | `flc_delta_flc+b7` | -7 | 4 | dead | flc_byte_run+77; flc_byte_run+cd; flc_chunk+149 ... | flc_byte_run+db; flc_byte_run+de; flc_color+12b ... | 420,413,641 | 14 | ✓ | don't-care |
 | `string_trim_end+12` | +351 | 1 | dead | _openfile+133; flc_color+d0 | _openfile+146; flc_color+12b | 8,623 | 14 |  | don't-care |
 | `sub_0061bca0+385` | -328 | 4 | dead | host code | search_path_find+1ac | 9 | 3 | ✓ | don't-care |
-| `sub_0062b790+18` | +53, +54, +55, +56, ... | 1 | dead | __strgtold12+490; __strgtold12+49b; _fltin2+6 ... | _fltin2+7c; _fltin2+7d; _free_osfhnd+7d ... | 570,349 | 14 |  | don't-care |
-| `sub_0062b790+2c` | +53, +54, +55, +56, ... | 1 | dead | __strgtold12+490; _free_osfhnd+4; _heap_alloc+e1 ... | _fltin2+7d; _free_osfhnd+7d; _heap_alloc+e7 ... | 6,459 | 14 |  | don't-care |
+| `sub_0062b790+18` | +53, +54, +55, +56, ... | 1 | dead | __strgtold12+490; __strgtold12+49b; _fltin2+6 ... | _fltin2+7c; _fltin2+7d; _free_osfhnd+7d ... | 570,468 | 14 |  | don't-care |
+| `sub_0062b790+2c` | +53, +54, +55, +56, ... | 1 | dead | __strgtold12+490; _free_osfhnd+4; _heap_alloc+e1 ... | _fltin2+7d; _free_osfhnd+7d; _heap_alloc+e7 ... | 6,466 | 14 |  | don't-care |
 | `sub_0062c090+1c0` | -1839, -1838, -1837 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 41,287,680 | 14 | ✓ | don't-care |
 | `sub_0062c090+1c4` | -1843, -1842, -1841 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 41,287,680 | 14 | ✓ | don't-care |
 | `sub_0062c090+1da` | -1847, -1846, -1845 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 41,287,680 | 14 | ✓ | don't-care |
@@ -2039,7 +2041,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_0062c090+3cd` | -1843, -1842, -1841 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 44,040,192 | 14 | ✓ | don't-care |
 | `sub_0062c090+3e3` | -1839, -1838, -1837 | 4 | dead | pcx_decode8+29d; pcx_decode8+2a7; pcx_decode8+2bb | pcx_decode8+300 | 44,040,192 | 14 | ✓ | don't-care |
 | `pcx_decode8+1bc` | -1195, -1194, -1193 | 4 | dead | _close+28; _unlock+6; host code ... | _close+42; _unlock+d; host code ... | 549,475,961 | 14 | ✓ | don't-care |
-| `eh_vector_destructor_iterator+23` | -32, -31, -30, -29 | 4 | dead | _heap_alloc+df; _read_lk+77; combat_occupier_at+6 ... | _heap_alloc+e7; _read_lk+7a; combat_occupier_at+136 ... | 40,398 | 14 | ✓ | don't-care |
+| `eh_vector_destructor_iterator+23` | -32, -31, -30, -29 | 4 | dead | _heap_alloc+df; _read_lk+77; city_has_improvement+15d ... | _heap_alloc+e7; _read_lk+7a; bitmap_contains+20 ... | 40,398 | 14 | ✓ | don't-care |
 | `sprintf+3b` | +38, +39, +40, +57, ... | 1 | dead | _heap_alloc+0; _heap_alloc+20; _heap_alloc+22 ... | _heap_alloc+e7; _heap_alloc+f7; _heap_alloc+f9 ... | 603 | 14 |  | don't-care |
 | `_chkstk+17` | -442364, -442363, -442362, -442361, ... | 4 | dead | _close+35; _free_osfhnd+4; _heap_alloc+a ... | _close+3d; _free_osfhnd+7d; _heap_alloc+fa ... | 178,438 | 14 |  | don't-care |
 | `_chkstk+24` | -445436, -445435, -445434, -445433, ... | 4 | dead | __crtLCMapStringA+20a; _heap_alloc+de; _read+0 ... | __crtLCMapStringA+190; __crtLCMapStringA+20d; _heap_alloc+e7 ... | 38,473 | 14 |  | don't-care |
@@ -2082,25 +2084,25 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_00433ee0+107` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00433ee0+cc | 34,528 | 8 | convention |
 | `sub_00435520+268` | edx[16:31] | use | through | the call of map_wrap_y at sub_00435520+238 | 172,700 | 8 | convention |
 | `sub_00436fe0+14a` | ch ecx[16:31] | use | through | the call of sub_004c1d50 at sub_00436fe0+135 | 8 | 4 | convention |
-| `tile_at+14` | ecx[16:31] | use | through | the call of a pointer at sub_005ea6e0+5; the call of is_multiplayer at is_single_player+0; the call of is_single_player at sub_005392d0+4 ... | 106,340,102 | 14 | convention |
+| `tile_at+14` | ecx[16:31] | use | through | the call of a pointer at tile_has_colony+5; the call of is_multiplayer at is_single_player+0; the call of is_single_player at sub_005392d0+4 ... | 106,340,102 | 14 | convention |
 | `sub_0043e470+28b` | edx[16:31] | use | merge | sub_00501320+1a; sub_00501320+5b | 3 | 2 | merge |
 | `sub_0043e470+33f` | edx[16:31] | use | through | the call of a pointer at sub_0043e470+2a7 | 3 | 2 | convention |
 | `sub_00443f80+643` | edx[16:31] | use | merge | map_tile+0 | 128 | 3 | merge |
 | `sub_00443f80+649` | ecx[16:31] | use | merge | sub_0056cd80+12d | 128 | 3 | merge |
-| `sub_00444b80+89` | edx[16:31] | use | merge | sub_00561480+41 | 23 | 5 | merge |
+| `sub_00444b80+89` | edx[16:31] | use | merge | player_knows_tech_with_flags+41 | 23 | 5 | merge |
 | `sub_00445ea0+303` | dh edx[16:31] | push | merge | _ftol+22 | 111 | 8 | merge |
 | `sub_00446840+b9c` | edx[16:31] | use | merge | sub_00500f50+5f | 2 | 2 | merge |
 | `sub_004487f0+24a` | edx[16:31] | use | merge | map_tile+0 | 174 | 3 | merge |
 | `sub_004487f0+250` | ecx[16:31] | use | merge | sub_0056cd80+12d | 174 | 3 | merge |
-| `sub_0044ce50+58` | edx[16:31] | use | merge | sub_005d8520+f7; sub_005eaa30+10 | 41,562 | 6 | merge |
+| `sub_0044ce50+58` | edx[16:31] | use | merge | sub_005d8520+f7; tile_is_water+10 | 41,562 | 6 | merge |
 | `sub_0044fae0+1ac` | ecx[16:31] | use | through | the call of map_wrap_y at sub_0044fae0+15f | 216 | 1 | convention |
-| `sub_004507b0+508` | edx[16:31] | use | merge | sub_004acb50+43 | 135 | 2 | merge |
-| `sub_004507b0+50e` | ecx[16:31] | use | merge | sub_004acb50+28 | 135 | 2 | merge |
+| `sub_004507b0+508` | edx[16:31] | use | merge | city_has_improvement+43 | 135 | 2 | merge |
+| `sub_004507b0+50e` | ecx[16:31] | use | merge | city_has_improvement+28 | 135 | 2 | merge |
 | `sub_00455140+1ee` | dh edx[16:31] | push | merge | unit_type_has_ability+10 | 159 | 5 | merge |
-| `sub_00458120+103` | edx[16:31] | use | merge | sub_0056d2c0+3f | 11 | 2 | merge |
-| `sub_00458120+10c` | ecx[16:31] | use | merge | sub_0056d2c0+49 | 11 | 2 | merge |
-| `sub_00458120+246` | edx[16:31] | use | merge | sub_0056d2c0+3f | 10 | 2 | merge |
-| `sub_00458120+24f` | ecx[16:31] | use | merge | sub_0056d2c0+49 | 10 | 2 | merge |
+| `sub_00458120+103` | edx[16:31] | use | merge | city_at+3f | 11 | 2 | merge |
+| `sub_00458120+10c` | ecx[16:31] | use | merge | city_at+49 | 11 | 2 | merge |
+| `sub_00458120+246` | edx[16:31] | use | merge | city_at+3f | 10 | 2 | merge |
+| `sub_00458120+24f` | ecx[16:31] | use | merge | city_at+49 | 10 | 2 | merge |
 | `sub_0045a170+17d3` | edx[16:31] | use | merge | map_tile+0 | 400 | 6 | merge |
 | `sub_0045a170+17d9` | ecx[16:31] | use | through | the call of map_tile at sub_0045a170+17b3 | 400 | 6 | convention |
 | `sub_0045a170+1810` | edx[16:31] | use | merge | map_tile+0 | 400 | 6 | merge |
@@ -2118,7 +2120,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_00461470+b3` | ch ecx[16:31] | push | merge | unit_type_has_ability+2 | 307 | 8 | merge |
 | `sub_00464270+119` | dh edx[16:31] | push | merge | unit_type_has_ability+10 | 50 | 3 | merge |
 | `sub_00464270+5f5` | ecx[16:31] | use | through | the call of map_wrap_y at sub_00464270+5ac | 160 | 1 | convention |
-| `sub_00467130+22b` | edx[16:31] | use | through | the call of sub_005b3030 at sub_00467130+1f6 | 1,088 | 9 | convention |
+| `sub_00467130+22b` | edx[16:31] | use | through | the call of unit_escortee at sub_00467130+1f6 | 1,088 | 9 | convention |
 | `sub_00467130+3d2` | ecx[16:31] | use | through | the call of sub_005b2b20 at sub_00467130+373 | 202 | 7 | convention |
 | `sub_0049b030+0` | ch ecx[16:31] | push | left | host code, the call of GetCommandLineA at sub_0058aad0+5f | 14 | 14 | pushed |
 | `sub_004a7280+1ae` | edx | push | left | _allmul+14 | 1,879 | 6 | pushed |
@@ -2140,20 +2142,20 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_004acd70+4` | ecx | use | through | the call of sub_004b0ab0 at sub_004b5290+778; the call of sub_004b0ab0 at sub_004b5ca0+4f | 50 | 6 | convention |
 | `sub_004acd70+12` | ecx | use | through | the call of sub_004b0ab0 at sub_004b5290+778; the call of sub_004b0ab0 at sub_004b5ca0+4f | 40 | 5 | convention |
 | `sub_004acd70+42` | ecx | use | through | the call of sub_004b0ab0 at sub_004b5290+778; the call of sub_004b0ab0 at sub_004b5ca0+4f | 10 | 4 | convention |
-| `sub_004acdf0+50` | edx[16:31] | use | merge | sub_004c1f80+21 | 635 | 6 | merge |
-| `sub_004acdf0+50` | edx[16:31] | use | through | the call of sub_004c1f80 at sub_004acdf0+34 | 148 | 7 | convention |
-| `sub_004acdf0+56` | ecx[16:31] | use | merge | sub_004c1f80+1e | 635 | 6 | merge |
-| `sub_004acdf0+56` | ecx[16:31] | use | through | the call of sub_004c1f80 at sub_004acdf0+34 | 148 | 7 | convention |
+| `city_improvement_maintenance+50` | edx[16:31] | use | merge | hash_table_look_up+21 | 635 | 6 | merge |
+| `city_improvement_maintenance+50` | edx[16:31] | use | through | the call of hash_table_look_up at city_improvement_maintenance+34 | 148 | 7 | convention |
+| `city_improvement_maintenance+56` | ecx[16:31] | use | merge | hash_table_look_up+1e | 635 | 6 | merge |
+| `city_improvement_maintenance+56` | ecx[16:31] | use | through | the call of hash_table_look_up at city_improvement_maintenance+34 | 148 | 7 | convention |
 | `sub_004addc0+5` | dh edx[16:31] | use | left | host code, the call of a pointer at jgl!sub_1003c600+51 | 2 | 1 | result |
-| `sub_004addc0+5` | dh edx[16:31] | use | through | the call of a pointer at sub_005eaa30+5; the call of a pointer at sub_005eab30+2; the call of a pointer at sub_005eedb0+b0 | 9 | 3 | convention |
-| `sub_004ade30+c9` | dh edx[16:31] | use | merge | sub_0055e730+5e | 467,418 | 14 | merge |
+| `sub_004addc0+5` | dh edx[16:31] | use | through | the call of a pointer at map_largest_adjacent_sea+b0; the call of a pointer at tile_is_water+5; the call of a pointer at tile_terrain_type+2 | 9 | 3 | convention |
+| `city_has_resource+c9` | dh edx[16:31] | use | merge | player_imports_resource+5e | 467,418 | 14 | merge |
 | `sub_004ae2a0+398` | ecx[16:31] | use | merge | sub_0058b5d0+1bf | 11 | 2 | merge |
 | `sub_004b05d0+5` | ecx | use | through | the call of sub_004b0540 at sub_004ba230+44e | 21 | 6 | convention |
 | `sub_004b1190+b` | ecx | use | through | the call of sub_004b0540 at sub_004ba230+44e | 21 | 6 | convention |
 | `sub_004b1190+23` | ecx | use | through | the call of sub_004b0540 at sub_004ba230+44e | 21 | 6 | convention |
 | `sub_004b1190+39` | ecx | use | through | the call of sub_004b0540 at sub_004ba230+44e | 20 | 6 | convention |
-| `sub_004b1190+10e` | ch ecx[16:31] | use | merge | sub_004acb50+28 | 38,898 | 8 | merge |
-| `sub_004b2f80+13d` | ecx[16:31] | use | through | the call of a pointer at sub_004b2f80+109; the call of a pointer at sub_005eaa30+5; the call of a pointer at sub_005eab30+2 | 27 | 4 | convention |
+| `sub_004b1190+10e` | ch ecx[16:31] | use | merge | city_has_improvement+28 | 38,898 | 8 | merge |
+| `sub_004b2f80+13d` | ecx[16:31] | use | through | the call of a pointer at sub_004b2f80+109; the call of a pointer at tile_is_water+5; the call of a pointer at tile_terrain_type+2 | 27 | 4 | convention |
 | `sub_004b4970+20` | ecx | use | left | _chkstk+28 | 848 | 8 | convention |
 | `sub_004b5290+23` | ecx | use | left | _chkstk+28 | 194 | 8 | convention |
 | `sub_004b5290+237` | edx | use | through | the call of sub_004b0ab0 at sub_004b5290+232 | 145 | 6 | convention |
@@ -2167,16 +2169,16 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_004bb950+29` | ecx | use | left | _chkstk+28 | 2 | 1 | convention |
 | `sub_004bdde0+ac` | edx[16:31] | use | merge | map_tile+0 | 59,631 | 10 | merge |
 | `sub_004bdde0+b2` | ecx[16:31] | use | through | the call of map_tile at sub_004bdde0+96 | 59,631 | 10 | convention |
-| `sub_004be440+15e` | edx[16:31] | use | merge | sub_00437870+0 | 5 | 2 | merge |
+| `sub_004be440+15e` | edx[16:31] | use | merge | id_list_object+0 | 5 | 2 | merge |
 | `sub_004bed80+22` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
 | `sub_004c1590+28` | ecx | use | left | _chkstk+28 | 2 | 2 | convention |
-| `sub_004c3780+55` | ecx[16:31] | use | merge | sub_0056d2c0+49 | 2,599 | 14 | merge |
+| `sub_004c3780+55` | ecx[16:31] | use | merge | city_at+49 | 2,599 | 14 | merge |
 | `sub_004c4ac0+3e` | edx[16:31] | use | through | the call of sub_0047b530 at sub_004c4ac0+5 | 5,573 | 14 | convention |
 | `sub_004c4ef0+30b` | ecx[16:31] | use | through | the call of map_wrap_y at sub_004c4ef0+2ab | 275,182 | 14 | convention |
 | `sub_004d4b10+195` | ch ecx[16:31] | push | merge | text_reader_open+bb | 1 | 1 | merge |
 | `sub_004d9c80+23` | ecx | use | left | _chkstk+28 | 2 | 2 | convention |
 | `sub_004d9c80+31c` | ecx[16:31] | use | merge | sub_004e69f0+fb | 2 | 2 | merge |
-| `sub_004dd800+2a8` | edx[16:31] | use | merge | sub_0056d2c0+3f | 24 | 2 | merge |
+| `sub_004dd800+2a8` | edx[16:31] | use | merge | city_at+3f | 24 | 2 | merge |
 | `sub_004dd800+40e` | ecx[16:31] | use | merge | neighbor_offset+120; neighbor_offset+144; neighbor_offset+d6 ... | 24 | 2 | merge |
 | `sub_004e0130+21` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
 | `sub_004e3e90+71` | ecx[16:31] | use | through | the call of map_in_bounds at sub_004e3e90+54 | 4,100,641 | 14 | convention |
@@ -2186,7 +2188,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_004eb1d0+1da` | ecx[16:31] | use | through | the call of map_in_bounds at sub_004eb1d0+1bc | 3 | 2 | convention |
 | `sub_004eb630+8d` | edx[16:31] | use | merge | sub_004e3c60+10e | 2 | 2 | merge |
 | `sub_004ee590+8a` | ecx[16:31] | use | through | the call of map_in_bounds at sub_004ee590+6c | 2 | 2 | convention |
-| `sub_004efb70+102` | edx[16:31] | use | merge | sub_0056d2c0+3f | 30,991 | 14 | merge |
+| `sub_004efb70+102` | edx[16:31] | use | merge | city_at+3f | 30,991 | 14 | merge |
 | `sub_004f0010+b7` | edx | push | left | _allmul+14 | 137,366 | 9 | pushed |
 | `sub_004f0010+be` | edx | use | left | _alldiv+55 | 137,366 | 9 | result |
 | `sub_004f5550+0` | ecx | push | left | host code, the call of PeekMessageA at jgl!sub_1003d450+10; host code, the call of a pointer at sub_00535d80+7c | 21 | 8 | pushed |
@@ -2195,9 +2197,9 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_0054ca10+0` | ecx | push | left | host code, the call of GetLastError at _access+f | 14 | 14 | pushed |
 | `sub_0054ca70+0` | ecx | push | left | host code, the call of GetLastError at _access+f | 14 | 14 | pushed |
 | `sub_0054f370+0` | ecx | push | left | host code, the call of a pointer at sub_005fa6e0+49 | 15 | 14 | pushed |
-| `sub_0055a560+1ac` | edx[16:31] | use | through | the call of sub_00539030 at sub_0055a560+c9 | 38 | 12 | convention |
+| `sub_0055a560+1ac` | edx[16:31] | use | through | the call of game_wonder_city at sub_0055a560+c9 | 38 | 12 | convention |
 | `sub_0055b540+111` | ecx[16:31] | use | merge | unit_type_has_ability+2 | 1,426 | 3 | merge |
-| `sub_0055c890+0` | ecx | use | through | the call of sub_0055d750 at sub_00569e80+68 | 2,097 | 14 | convention |
+| `player_in_science_age+0` | ecx | use | through | the call of sub_0055d750 at sub_00569e80+68 | 2,097 | 14 | convention |
 | `sub_0055d310+4` | ecx | use | through | the call of sub_0055d6f0 at sub_005604b0+cf0 | 19 | 8 | convention |
 | `sub_0055efa0+245` | ecx[16:31] | use | through | the call of sub_0049fc50 at sub_0055efa0+d | 29,366 | 10 | convention |
 | `sub_0055efa0+28b` | edx[16:31] | use | through | the call of sub_0049fc50 at sub_0055efa0+d | 41,133 | 10 | convention |
@@ -2219,18 +2221,18 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `player_clear_arrays+cf` | ecx | use | through | the call of player_clear_arrays at sub_00567c80+65a | 10,816 | 2 | convention |
 | `player_clear_arrays+d9` | ecx | use | through | the call of player_clear_arrays at sub_00567c80+65a | 10,816 | 2 | convention |
 | `player_clear_arrays+e5` | ecx | use | through | the call of player_clear_arrays at sub_00567c80+65a | 338 | 2 | convention |
-| `sub_0056cd80+0` | ecx[16:31] | push | through | the call of sub_00426c80 at sub_00443f80+507; the call of sub_00426c80 at sub_004487f0+10e | 4 | 2 | pushed |
-| `building_owner_at+14` | ecx[16:31] | use | through | the call of a pointer at sub_005d9e90+9 | 9,498,974 | 4 | convention |
-| `sub_0056d7d0+0` | ecx | push | through | the call of a pointer at sub_005beb60+4e; the call of a pointer at sub_005eaa30+5; the call of a pointer at sub_005eab30+2 | 4,362 | 6 | pushed |
+| `sub_0056cd80+0` | ecx[16:31] | push | through | the call of tile_units_get at sub_00443f80+507; the call of tile_units_get at sub_004487f0+10e | 4 | 2 | pushed |
+| `building_owner_at+14` | ecx[16:31] | use | through | the call of a pointer at tile_city_owner+9 | 9,498,974 | 4 | convention |
+| `holder_at+0` | ecx | push | through | the call of a pointer at sub_005beb60+4e; the call of a pointer at tile_is_water+5; the call of a pointer at tile_terrain_type+2 | 4,362 | 6 | pushed |
 | `sub_005784c0+133` | dh edx[16:31] | use | merge | jgl!sub_100026c0+3 | 30 | 14 | merge |
 | `sub_00578780+ba` | dh edx[16:31] | use | merge | jgl!sub_100026c0+3 | 2 | 1 | merge |
 | `sub_00578a00+5a` | edx[16:31] | use | left | host code, the call of a pointer at sub_0056e420+16e | 1 | 1 | result |
-| `sub_00578a00+5a` | edx[16:31] | use | merge | jgl!sub_10001b40+14; sub_0056d2c0+3f | 136,763 | 14 | merge |
-| `sub_00578a00+5a` | edx[16:31] | use | through | the call of a pointer at sub_00579e20+52; the call of a pointer at sub_005d3030+41; the call of a pointer at sub_005ea940+2 | 34 | 14 | convention |
+| `sub_00578a00+5a` | edx[16:31] | use | merge | city_at+3f; jgl!sub_10001b40+14 | 136,763 | 14 | merge |
+| `sub_00578a00+5a` | edx[16:31] | use | through | the call of a pointer at sub_00579e20+52; the call of a pointer at sub_005d3030+41; the call of a pointer at tile_has_feature_15+2 | 34 | 14 | convention |
 | `sub_00579e20+41` | edx[16:31] | use | merge | sub_00539da0+56; sub_00578c30+237 | 71,512 | 13 | merge |
 | `sub_00579e20+41` | edx[16:31] | use | through | the call of a pointer at sub_00579e20+52 | 96,858 | 14 | convention |
-| `sub_0057d980+13a` | edx[16:31] | use | merge | map_tile+0; sub_00580540+590; sub_005da060+48 ... | 2,755 | 7 | merge |
-| `sub_0057d980+1d6` | edx[16:31] | use | merge | map_tile+0; sub_005da060+48; sub_005dc300+0 | 91 | 7 | merge |
+| `sub_0057d980+13a` | edx[16:31] | use | merge | map_tile+0; sub_00580540+590; tile_get_overlays+0 ... | 2,755 | 7 | merge |
+| `sub_0057d980+1d6` | edx[16:31] | use | merge | map_tile+0; tile_get_overlays+0; tile_has_road_for+48 | 91 | 7 | merge |
 | `sub_0057d980+251` | edx[16:31] | use | merge | map_tile+0 | 817,187 | 14 | merge |
 | `sub_0057e320+50` | edx[16:31] | use | merge | sub_0057d980+4da | 54 | 2 | merge |
 | `sub_0057e320+50` | edx[16:31] | use | through | the call of sub_004bb230 at sub_00435520+1de; the call of sub_004bb230 at sub_00435520+583 | 4 | 2 | convention |
@@ -2239,36 +2241,36 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 | `sub_005a9390+23` | ecx | use | left | _chkstk+28 | 1 | 1 | convention |
 | `sub_005b4dc0+10a` | ecx[16:31] | use | merge | sub_005631b0+59 | 5 | 3 | merge |
 | `sub_005b5790+21` | ecx | use | left | _chkstk+28 | 21,511 | 7 | convention |
-| `sub_005b8b50+21a` | edx[16:31] | use | merge | sub_0056d2c0+3f | 30 | 5 | merge |
+| `sub_005b8b50+21a` | edx[16:31] | use | merge | city_at+3f | 30 | 5 | merge |
 | `sub_005b8fc0+143` | ecx[16:31] | use | through | the call of map_in_bounds at sub_005b8fc0+126 | 2,424 | 8 | convention |
-| `sub_005b8fc0+1a3` | ecx[16:31] | use | merge | sub_0056d2c0+49 | 2,424 | 8 | merge |
+| `sub_005b8fc0+1a3` | ecx[16:31] | use | merge | city_at+49 | 2,424 | 8 | merge |
 | `sub_005bbbc0+632` | ecx[16:31] | use | merge | sub_0055a020+2b | 83 | 8 | merge |
 | `sub_005bfb60+84` | ecx[16:31] | use | through | the call of map_wrap_y at sub_005bfb60+6d | 3 | 2 | convention |
 | `sub_005bfb60+21d` | ecx[16:31] | use | through | the call of sub_004edf20 at sub_005bfb60+1fa | 2 | 2 | convention |
 | `sub_005c0e20+260` | ecx[16:31] | use | merge | sub_0052c850+142 | 2 | 2 | merge |
 | `sub_005c0e20+364` | ecx[16:31] | use | merge | sub_005b5790+474 | 28 | 2 | merge |
-| `sub_005c5160+1af` | ecx[16:31] | use | through | the call of map_in_bounds at sub_005c5160+184 | 238 | 5 | convention |
+| `unit_can_disembark_anything+1af` | ecx[16:31] | use | through | the call of map_in_bounds at unit_can_disembark_anything+184 | 238 | 5 | convention |
 | `sub_005c59b0+37` | ecx[16:31] | use | through | the call of map_in_bounds at sub_005c59b0+14 | 2 | 2 | convention |
 | `sub_005c6290+20` | ecx | use | left | _chkstk+28 | 2 | 2 | convention |
-| `sub_005ccbb0+a2` | ecx[16:31] | use | merge | sub_005eaa30+12 | 833,501 | 6 | merge |
-| `sub_005ccbb0+24c` | ecx[16:31] | use | merge | neighbor_offset+52; neighbor_offset+6e; neighbor_offset+8a ... | 761,446 | 6 | merge |
-| `sub_005ccbb0+24c` | ecx[16:31] | use | through | the call of a pointer at sub_005ccbb0+82; the call of a pointer at sub_005ccbb0+b8; the call of a pointer at sub_005eaa30+5 ... | 248,511 | 6 | convention |
-| `sub_005ccbb0+41c` | ecx[16:31] | use | merge | sub_005d9ff0+65 | 284 | 2 | merge |
-| `sub_005d7180+44` | ecx[16:31] | use | through | the call of a pointer at sub_005d7180+1d; the call of a pointer at sub_005ea880+7 | 365,432 | 8 | convention |
+| `unit_can_pass_between+a2` | ecx[16:31] | use | merge | tile_is_water+12 | 833,501 | 6 | merge |
+| `unit_can_pass_between+24c` | ecx[16:31] | use | merge | neighbor_offset+52; neighbor_offset+6e; neighbor_offset+8a ... | 761,446 | 6 | merge |
+| `unit_can_pass_between+24c` | ecx[16:31] | use | through | the call of a pointer at tile_is_water+5; the call of a pointer at tile_terrain_type+2; the call of a pointer at unit_can_pass_between+82 ... | 248,511 | 6 | convention |
+| `unit_can_pass_between+41c` | ecx[16:31] | use | merge | tile_has_road+65 | 284 | 2 | merge |
+| `sub_005d7180+44` | ecx[16:31] | use | through | the call of a pointer at sub_005d7180+1d; the call of a pointer at tile_has_pollution+7 | 365,432 | 8 | convention |
 | `sub_005d8520+163` | ecx[16:31] | use | merge | neighbor_offset+52; neighbor_offset+6e; neighbor_offset+8a ... | 7,181 | 5 | merge |
 | `tile_read+103` | dh edx[16:31] | push | merge | dataio_read+4a | 75,600 | 12 | merge |
 | `sub_005eb580+21f` | dh edx[16:31] | push | left | host code, the call of DispatchMessageA at jgl!sub_1003d5a0+2e | 2 | 2 | pushed |
 | `sub_005eceb0+d` | ecx | use | left | _chkstk+28 | 2 | 2 | convention |
 | `sub_005edb70+c` | ecx | use | left | _chkstk+28 | 2 | 2 | convention |
 | `sub_005eddb0+195` | edx[16:31] | push | through | the call of a pointer at sub_005eddb0+17c | 571 | 2 | pushed |
-| `sub_005ee470+ff` | ecx[16:31] | use | merge | sub_005ea7c0+12 | 12,345 | 2 | merge |
-| `sub_005ee470+ff` | ecx[16:31] | use | through | the call of a pointer at sub_005ea7c0+5; the call of a pointer at sub_005eab30+2; the call of a pointer at sub_005ee470+21b ... | 7,269 | 2 | convention |
-| `sub_005ee470+238` | ecx[16:31] | use | merge | sub_005ea7c0+12 | 13,842 | 2 | merge |
-| `sub_005ee470+238` | ecx[16:31] | use | through | the call of a pointer at sub_005ea7c0+5; the call of a pointer at sub_005eab30+2; the call of a pointer at sub_005ee470+21b | 6,711 | 2 | convention |
+| `sub_005ee470+ff` | ecx[16:31] | use | merge | tile_is_hills_or_mountains+12 | 12,345 | 2 | merge |
+| `sub_005ee470+ff` | ecx[16:31] | use | through | the call of a pointer at sub_005ee470+21b; the call of a pointer at sub_005ee470+dc; the call of a pointer at tile_is_hills_or_mountains+5 ... | 7,269 | 2 | convention |
+| `sub_005ee470+238` | ecx[16:31] | use | merge | tile_is_hills_or_mountains+12 | 13,842 | 2 | merge |
+| `sub_005ee470+238` | ecx[16:31] | use | through | the call of a pointer at sub_005ee470+21b; the call of a pointer at tile_is_hills_or_mountains+5; the call of a pointer at tile_terrain_type+2 | 6,711 | 2 | convention |
 | `sub_005ee470+406` | edx[16:31] | use | through | the call of a pointer at sub_005ee470+3cf; the call of a pointer at sub_005ee470+3dc | 2,344 | 2 | convention |
 | `sub_005f07d0+3f` | ecx[16:31] | use | merge | operator_new+c | 2 | 2 | merge |
 | `sub_005f1480+d` | ecx | use | left | _chkstk+28 | 2 | 2 | convention |
-| `sub_005f6370+74` | edx[16:31] | use | through | the call of a pointer at sub_005eab30+2; the call of a pointer at sub_005f6370+30; the call of a pointer at sub_005f6370+3f ... | 12,877 | 14 | convention |
+| `sub_005f6370+74` | edx[16:31] | use | through | the call of a pointer at sub_005f6370+30; the call of a pointer at sub_005f6370+3f; the call of a pointer at sub_005f6370+4e ... | 12,877 | 14 | convention |
 | `sub_005f7870+b` | ecx | use | through | the call of sub_005f7850 at sub_005f7870+6 | 4,893 | 14 | convention |
 | `sub_005fbad0+50` | dh edx[16:31] | push | left | host code, the call of a pointer at sub_005f9e90+f | 21,024 | 14 | pushed |
 | `sub_005ff610+56` | edx | use | through | the call of sub_005fe8a0 at sub_005ff610+d5 | 1 | 1 | convention |
@@ -2560,8 +2562,8 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_004ac310 (004ac310): 004ac387* -20
 - city_base_construct (004ac590): **004ac73e -25**
 - sub_004acf40 (004acf40): **004ad07e -1392**, 004ad0e8 -1392, 004ad13e* -1256, **004ad15d -1392**, **004ad190 -1392**, 004ad232 -1392, 004ad269 -1392, 004ad2ab -1392, 004ad37a* -1364, 004ad3b0* -1384, 004ad485* -1384, 004ad53c* -1384, 004ad572* -1384, 004ad598* -1384, 004ad5c2* -1384, 004ad5e8* -1384, 004ad63f* -1384, 004ad685* -1364, 004ad6d8* -1368, 004ad726* -1372, 004ad740* -1388, **004ad797* -1388**, 004ad83b* -1388, 004ad879* -1388, 004ad8ee* -1388, 004ad919* -1388, 004ad944* -1388, **004ad989* -1388**, 004ad9f5* -1388, 004ada09* -1372, 004ada72* -1388, 004ada86* -1372, 004adb11* -1384, 004adccf* -1388, **004add18* -1372**
-- sub_004adf90 (004adf90): **004adfcf -4**
-- sub_004ae030 (004ae030): **004ae06f -4**
+- city_can_trade_via_air (004adf90): **004adfcf -4**
+- city_can_trade_via_water (004ae030): **004ae06f -4**
 - sub_004ae0d0 (004ae0d0): **004ae10f -4**
 - sub_004ae170 (004ae170): 004ae199* -8, 004ae1c7* -4
 - sub_004aecc0 (004aecc0): 004aeef5 -48, 004aef3a* -40, 004aef52* -36, 004aefb4* -40, 004aefc9* -36, 004af11c -48, 004af1df -48, 004af22c -48, 004af372* -32, 004af458 -48, 004af4ff* -40, 004af52b* -36
@@ -2572,12 +2574,12 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_004b05d0 (004b05d0): **004b0644 -4**
 - sub_004b07c0 (004b07c0): **004b08de -4**, **004b095f -4**
 - sub_004b0b70 (004b0b70): 004b0bba -8, **004b0c05 -4**
-- sub_004b0e80 (004b0e80): 004b0eb0* -24, 004b0ec4* -20, 004b0f4a* -20, 004b0fcc* -12, 004b0fe0* -8
+- city_recompute_tile_yields (004b0e80): 004b0eb0* -24, 004b0ec4* -20, 004b0f4a* -20, 004b0fcc* -12, 004b0fe0* -8
 - sub_004b1190 (004b1190): **004b12cb -16**
 - sub_004b1a50 (004b1a50): **004b1aba -8**
 - sub_004b1b40 (004b1b40): **004b1b97 -8**
 - sub_004b1c10 (004b1c10): **004b1c79 -8**, **004b1d25 -8**
-- sub_004b1dc0 (004b1dc0): **004b1e14 -4**, **004b1f06 -4**
+- city_requires_improvement_to_grow (004b1dc0): **004b1e14 -4**, **004b1f06 -4**
 - sub_004b1f90 (004b1f90): **004b1fd2 -4**
 - sub_004b2680 (004b2680): **004b26dc -12**, **004b27ea -8**, **004b2838 -4**
 - sub_004b28d0 (004b28d0): 004b2a3f* -16, 004b2a53* -12, **004b2d5f* -4**
@@ -2603,7 +2605,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_004bace0 (004bace0): 004bad81* -8
 - sub_004baea0 (004baea0): **004baf04 -4**
 - sub_004baf80 (004baf80): **004bb009 -4**
-- sub_004bb4d0 (004bb4d0): 004bb50c* -16, 004bb520* -12
+- city_controls_tile (004bb4d0): 004bb50c* -16, 004bb520* -12
 - sub_004bb6f0 (004bb6f0): 004bb7a1* -20, 004bb7b5* -16, 004bb820* -12, 004bb834* -8
 - sub_004bb950 (004bb950): 004bb990* -9924, 004bb9a4* -9928
 - sub_004bbc80 (004bbc80): 004bbd22* -8, 004bbd36* -4
@@ -2614,11 +2616,11 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_004bed80 (004bed80): 004bef0a -9924
 - sub_004bf080 (004bf080): 004bf235 -8644, 004bf3c1 -8644, 004bf645 -8653
 - sub_004bfd40 (004bfd40): 004bfdf3* -4
-- sub_004bff80 (004bff80): **004bff99 -20**, **004c000d -20**, 004c0312* -16, 004c0340* -12, **004c03b4* -8**
+- city_can_build_improvement (004bff80): **004bff99 -20**, **004c000d -20**, 004c0312* -16, 004c0340* -12, **004c03b4* -8**
 - sub_004c0750 (004c0750): 004c08f3* -776, 004c09b9* -768
 - sub_004c0c70 (004c0c70): 004c0cdb -12, **004c0d16 -8**, **004c0d63 -4**
 - sub_004c1000 (004c1000): **004c1046 -4**
-- sub_004c10b0 (004c10b0): **004c10fa -8**, **004c116e -4**
+- city_building_defence_bonus (004c10b0): **004c10fa -8**, **004c116e -4**
 - sub_004c11e0 (004c11e0): **004c1222 -4**
 - sub_004c1280 (004c1280): 004c12c2 -4
 - sub_004c1320 (004c1320): 004c137e -8, 004c13a8 -4
@@ -2771,7 +2773,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_00564800 (00564800): **005648b9 -84**, 00564e34* -68, 00564e50* -80, 00564e64* -76, 00565002* -52, 00565006* -56, 0056500a* -48, 00565024* -40, 0056502e* -44, 00565042* -36
 - sub_005663c0 (005663c0): **00566796 -24**, **005667b8 -24**
 - sub_00568950 (00568950): 00568e30* -8, 00568e45* -4
-- sub_0056a2a0 (0056a2a0): 0056a408* -4, 0056a419* -8
+- player_can_build_improvement (0056a2a0): 0056a408* -4, 0056a419* -8
 - sub_0056aae0 (0056aae0): 0056adc7* -4732, 0056adf3* -4780
 - sub_0056fbc0 (0056fbc0): 0056fc0a* -4, 0056fe2b* -4
 - sub_00570010 (00570010): 00570160* -24, 00570183* -20
@@ -2846,7 +2848,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_005b3290 (005b3290): 005b32f3* -12, 005b3328* -8
 - sub_005b3bb0 (005b3bb0): 005b3bdd* -8, 005b3c0c* -4
 - sub_005b5790 (005b5790): 005b5a1c* -4732, 005b5b67* -4732
-- sub_005b5cd0 (005b5cd0): 005b5cf7* -24, 005b5d8c* -8, 005b5e27* -20, 005b5e2e* -16, 005b5ec0* -8, 005b5fb1* -12, 005b603c* -16, 005b6040* -20, 005b60c4* -16, 005b60d1* -20, 005b6128* -4
+- unit_can_move_to_adjacent_tile (005b5cd0): 005b5cf7* -24, 005b5d8c* -8, 005b5e27* -20, 005b5e2e* -16, 005b5ec0* -8, 005b5fb1* -12, 005b603c* -16, 005b6040* -20, 005b60c4* -16, 005b60d1* -20, 005b6128* -4
 - sub_005b8fc0 (005b8fc0): 005b90b1* -20, 005b90c5* -16, **005b918c -48**, 005b93d7 -48, **005b9586 -48**, **005b985c -48**, **005b9880 -48**, **005b9919 -36**, **005b993c -36**, **005b99c6 -48**, **005b99fc -48**, **005b9a86 -36**, **005b9aa9 -36**, **005b9e09 -48**, 005b9e38 -48, 005b9e5c -48, 005b9e91 -48
 - sub_005ba1d0 (005ba1d0): 005ba210* -32, 005ba224* -28
 - sub_005babb0 (005babb0): 005bad87* -32, 005bad8b* -24, 005bad8f* -20, 005bad95* -28, 005bada9* -12, 005badae* -16
@@ -2868,7 +2870,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_005ca860 (005ca860): 005ca94f* -716, 005ca96a* -712, 005caa4d* -712, 005caa6a* -716, 005cab96* -696, 005cac7f* -700, 005cacaf* -708, 005cad1d* -700, 005cad46* -708, 005cad91* -700, 005cadb8* -708
 - sub_005cb2a0 (005cb2a0): 005cb38f* -460, 005cb3aa* -456, 005cb48d* -460, 005cb4aa* -456, 005cb5a6* -456, 005cb5c1* -440, 005cb6af* -448, 005cb6df* -444, 005cb738* -448, 005cb768* -444, 005cb7d7* -448, 005cb7ff* -444
 - sub_005cb990 (005cb990): 005cb9bf* -8, 005cb9d7* -4
-- sub_005ccbb0 (005ccbb0): 005cccc4* -8, 005cccd9* -4, 005ccd0f* -8, 005ccd25* -4
+- unit_can_pass_between (005ccbb0): 005cccc4* -8, 005cccd9* -4, 005ccd0f* -8, 005ccd25* -4
 - sub_005cdea0 (005cdea0): 005cdfd3* -1244, 005cdfe3* -1244, 005ce037* -1244, 005ce047* -1244, 005ce09b* -1244, 005ce0ab* -1244, 005ce0ff* -1244, 005ce10f* -1244, 005ce4b9* -1244, 005ce4c9* -1244, 005ce628* -1244, 005ce6f6* -1244
 - sub_005ce920 (005ce920): **005cf20e -244**
 - sub_005cf640 (005cf640): 005cf742* -1244, 005cf763* -1244, 005cf8bd* -1248, 005cf8de* -1248
@@ -2877,7 +2879,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_005d4370 (005d4370): 005d439e* -8, 005d43c8* -12, 005d4469* -12, 005d449a* -8, 005d453f* -12, 005d4573* -8, 005d461a* -12, 005d464e* -8, 005d46ef* -12, 005d4723* -8
 - sub_005d4830 (005d4830): 005d48e9* -40, 005d4913* -36, 005d4997* -40, 005d49a3* -36, 005d4a04* -40, 005d4a10* -36, 005d4a42* -40, 005d4a4e* -36, 005d4b7e* -8, 005d4e1e* -4
 - sub_005d59e0 (005d59e0): 005d5b7f* -12, 005d5bad* -8, 005d5c4a* -12, 005d5c78* -8
-- sub_005d6500 (005d6500): 005d656e* -28, 005d659c* -24, 005d662d* -28, 005d6661* -24, 005d66e3* -28, 005d670d* -24, 005d675d* -28, 005d6788* -24, 005d67d2* -28, 005d67fd* -24, 005d688f* -28, 005d68c0* -24, 005d6957* -28, 005d6982* -24, 005d69ca* -28, 005d69f5* -24, 005d6a3d* -28, 005d6a68* -24, 005d6aed* -28, 005d6b1e* -24, 005d6c09* -28, 005d6c34* -24, 005d6c84* -28, 005d6caf* -24, 005d6cf9* -28, 005d6d24* -24, 005d6dd2* -28, 005d6e07* -24, 005d6ee9* -28, 005d6f1e* -24, **005d7011* -4**
+- map_refresh_tile (005d6500): 005d656e* -28, 005d659c* -24, 005d662d* -28, 005d6661* -24, 005d66e3* -28, 005d670d* -24, 005d675d* -28, 005d6788* -24, 005d67d2* -28, 005d67fd* -24, 005d688f* -28, 005d68c0* -24, 005d6957* -28, 005d6982* -24, 005d69ca* -28, 005d69f5* -24, 005d6a3d* -28, 005d6a68* -24, 005d6aed* -28, 005d6b1e* -24, 005d6c09* -28, 005d6c34* -24, 005d6c84* -28, 005d6caf* -24, 005d6cf9* -28, 005d6d24* -24, 005d6dd2* -28, 005d6e07* -24, 005d6ee9* -28, 005d6f1e* -24, **005d7011* -4**
 - sub_005d7180 (005d7180): **005d7420 -4**
 - sub_005d75f0 (005d75f0): **005d7791 -4**, **005d78dc -4**
 - sub_005d7ad0 (005d7ad0): **005d7b7e -8**, **005d7c66 -8**, **005d7d46 -8**
@@ -2900,7 +2902,7 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_005eddb0 (005eddb0): 005ee05e -56, 005ee077 -56, 005ee2a7 -56, 005ee2c4 -56, 005ee2da* -8, 005ee30b* -4
 - sub_005ee470 (005ee470): **005ee599* -32**, **005ee5b8* -32**, 005ee78f* -16, 005ee7c3* -12, **005ee999* -24**, 005ee9c2* -8, 005ee9c7* -6, 005ee9dc* -4, 005ee9ea* -2, 005ee9f9* -2, 005ee9fe* -4
 - sub_005eeb00 (005eeb00): 005eeb7f* -12, 005eebae* -8, 005eecc3* -12, 005eecf9* -8
-- sub_005eedb0 (005eedb0): 005eeddc* -8, 005eee10* -4
+- map_largest_adjacent_sea (005eedb0): 005eeddc* -8, 005eee10* -4
 - sub_005eeee0 (005eeee0): 005eef91* -8
 - sub_005efa90 (005efa90): 005efff4* -24, 005efff8* -20, 005f0042* -24, 005f004a* -20
 - sub_005f0530 (005f0530): 005f0671 -24, 005f0675 -28, 005f0710 -28, 005f0716 -24
@@ -2914,8 +2916,8 @@ Offsets are from the entry esp of the reading function; *dead* bytes were freed 
 - sub_005f3160 (005f3160): 005f3276* -8, 005f32a1* -4
 - sub_005f3320 (005f3320): 005f3363* -28, 005f33cd* -24, 005f33ef* -20
 - sub_005f3720 (005f3720): 005f377a* -4
-- sub_005f37f0 (005f37f0): 005f384a* -4
-- sub_005f38c0 (005f38c0): 005f38f5* -8, 005f3929* -4
+- map_river_within (005f37f0): 005f384a* -4
+- map_lake_within (005f38c0): 005f38f5* -8, 005f3929* -4
 - sub_005f5110 (005f5110): **005f5391 -8**
 - sub_005f6780 (005f6780): 005f67d6* -8, 005f680e* -4
 - sub_005f6950 (005f6950): 005f69a1* -8, 005f69d6* -4
@@ -3049,50 +3051,50 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_00433ee0+107` | ecx[16:31] | merge | map_wrap_y | merge |
 | `sub_00435520+268` | edx[16:31] | merge | map_wrap_y | merge |
 | `sub_00436fe0+14a` | ch ecx[16:31] | merge | sub_004c1d50 | merge |
-| `sub_004371d0+289` | edx[16:31] | merge | count_units_at, map_in_bounds, map_wrap_x ... | merge |
-| `tile_at+14` | ecx[16:31] | merge | is_multiplayer, is_single_player, map_in_bounds ... | merge |
+| `sub_004371d0+289` | edx[16:31] | merge | biq_game_setup_civ_alliance, count_units_at, game_wonder_city ... | merge |
+| `tile_at+14` | ecx[16:31] | merge | biq_game_setup_civ_alliance, is_multiplayer, is_single_player ... | merge |
 | `sub_004389a0+77` | edx[16:31] | merge | sub_005df900 | merge |
 | `sub_00439510+7a` | edx[16:31] | merge | _ftol, random_int, sub_00439410 ... | merge |
 | `sub_00439a10+7f4` | ecx[16:31] | merge | is_multiplayer, sub_0047b530 | merge |
 | `sub_0043e470+28b` | edx[16:31] | merge | sub_00501320 | merge |
 | `sub_0043e470+33f` | edx[16:31] | merge | sub_00501320 | merge |
-| `sub_00443f80+44d` | edx[16:31] | merge | count_units_at, map_in_bounds, map_wrap_x ... | merge |
-| `sub_00443f80+643` | edx[16:31] | merge | map_tile, sub_0056cd80, sub_005dbfb0 ... | merge |
+| `sub_00443f80+44d` | edx[16:31] | merge | biq_game_setup_civ_alliance, bitmap_contains, city_has_improvement ... | merge |
+| `sub_00443f80+643` | edx[16:31] | merge | map_tile, sub_0056cd80, sub_005e8ce0 ... | merge |
 | `sub_00443f80+649` | ecx[16:31] | merge | sub_0056cd80 | merge |
-| `sub_00444b80+89` | edx[16:31] | merge | sub_00561480 | merge |
+| `sub_00444b80+89` | edx[16:31] | merge | player_knows_tech_with_flags | merge |
 | `sub_00445ea0+303` | dh edx[16:31] | merge | _ftol, random_int | merge |
 | `sub_00446840+b9c` | edx[16:31] | merge | _ftol, random_int, sub_00500f50 | merge |
 | `sub_00446840+134a` | dh edx[16:31] | merge | _callnewh, _chkstk, _ftol ... | merge |
-| `sub_00446840+1790` | ecx[16:31] | merge | is_multiplayer, sub_0047b530, sub_00561480 | merge |
-| `sub_004487f0+24a` | edx[16:31] | merge | map_tile, sub_0056cd80, sub_005dbfb0 ... | merge |
+| `sub_00446840+1790` | ecx[16:31] | merge | is_multiplayer, player_knows_tech_with_flags, sub_0047b530 | merge |
+| `sub_004487f0+24a` | edx[16:31] | merge | map_tile, sub_0056cd80, sub_005e8ce0 ... | merge |
 | `sub_004487f0+250` | ecx[16:31] | merge | sub_0056cd80 | merge |
-| `sub_0044a380+cb` | edx[16:31] | merge | sub_0056d2c0 | merge |
+| `sub_0044a380+cb` | edx[16:31] | merge | city_at | merge |
 | `sub_0044b010+6b` | ecx[16:31] | merge | sub_005c1ad0 | merge |
-| `sub_0044b6b0+16d` | edx[16:31] | merge | map_in_bounds, occupier_at, sub_00426c80 ... | merge |
+| `sub_0044b6b0+16d` | edx[16:31] | merge | biq_game_setup_civ_alliance, map_in_bounds, occupier_at ... | merge |
 | `sub_0044c8e0+146` | ecx[16:31] | merge | map_wrap_y | merge |
-| `sub_0044ce50+58` | edx[16:31] | merge | map_in_bounds, occupier_at, sub_00426c80 ... | merge |
-| `sub_0044d980+257` | edx[16:31] | merge | count_units_at, map_in_bounds, sub_00426c80 ... | merge |
-| `sub_0044d980+260` | ecx[16:31] | merge | count_units_at, map_in_bounds, sub_00426c80 ... | merge |
-| `sub_0044f040+108` | edx[16:31] | merge | map_tile, sub_004acb50, sub_004b1f90 ... | merge |
-| `sub_0044f040+10e` | ecx[16:31] | merge | sub_004acb50, sub_004b1f90, sub_00561440 ... | merge |
-| `sub_0044f760+c8` | edx[16:31] | merge | map_tile, sub_004acb50, sub_004b1f90 ... | merge |
-| `sub_0044f760+ce` | ecx[16:31] | merge | sub_004acb50, sub_004b1f90, sub_00561440 ... | merge |
+| `sub_0044ce50+58` | edx[16:31] | merge | biq_game_setup_civ_alliance, map_in_bounds, occupier_at ... | merge |
+| `sub_0044d980+257` | edx[16:31] | merge | biq_game_setup_civ_alliance, count_units_at, game_wonder_city ... | merge |
+| `sub_0044d980+260` | ecx[16:31] | merge | biq_game_setup_civ_alliance, count_units_at, map_in_bounds ... | merge |
+| `sub_0044f040+108` | edx[16:31] | merge | bitmap_contains, city_at, city_has_improvement ... | merge |
+| `sub_0044f040+10e` | ecx[16:31] | merge | bitmap_contains, city_has_improvement, player_has_tech ... | merge |
+| `sub_0044f760+c8` | edx[16:31] | merge | bitmap_contains, city_at, city_has_improvement ... | merge |
+| `sub_0044f760+ce` | ecx[16:31] | merge | bitmap_contains, city_has_improvement, player_has_tech ... | merge |
 | `sub_0044fae0+1ac` | ecx[16:31] | merge | map_wrap_y | merge |
-| `sub_004507b0+508` | edx[16:31] | merge | sub_004acb50, sub_004b1f90, sub_00561440 ... | merge |
-| `sub_004507b0+50e` | ecx[16:31] | merge | sub_004acb50, sub_004b1f90, sub_00561440 ... | merge |
-| `sub_00452510+130b` | edx[16:31] | merge | count_units_at, map_in_bounds, sub_00426c80 ... | merge |
-| `sub_00452510+1314` | ecx[16:31] | merge | count_units_at, map_in_bounds, sub_00426c80 ... | merge |
-| `sub_00455140+1ee` | edx[16:31] | merge | sub_005bc8b0, unit_type_has_ability | merge |
-| `sub_00456840+10e3` | edx[16:31] | merge | sub_00561480, sub_005c7320 | merge |
-| `sub_00456840+10ec` | ecx[16:31] | merge | sub_00561480, sub_005c7320 | merge |
-| `sub_004579e0+679` | edx[16:31] | merge | sub_00561480, sub_005c7320 | merge |
-| `sub_004579e0+682` | ecx[16:31] | merge | sub_00561480, sub_005c7320 | merge |
-| `sub_00458120+103` | edx[16:31] | merge | map_wrap_x, map_wrap_y, neighbor_offset ... | merge |
-| `sub_00458120+10c` | ecx[16:31] | merge | sub_0056d2c0 | merge |
-| `sub_00458120+246` | edx[16:31] | merge | map_wrap_x, map_wrap_y, neighbor_offset ... | merge |
-| `sub_00458120+24f` | ecx[16:31] | merge | sub_0056d2c0 | merge |
-| `sub_0045a170+179d` | edx[16:31] | merge | map_in_bounds, sub_00426c80 | merge |
-| `sub_0045a170+17a6` | ecx[16:31] | merge | map_in_bounds, sub_00426c80 | merge |
+| `sub_004507b0+508` | edx[16:31] | merge | bitmap_contains, city_at, city_has_improvement ... | merge |
+| `sub_004507b0+50e` | ecx[16:31] | merge | bitmap_contains, city_has_improvement, player_has_tech ... | merge |
+| `sub_00452510+130b` | edx[16:31] | merge | biq_game_setup_civ_alliance, count_units_at, game_wonder_city ... | merge |
+| `sub_00452510+1314` | ecx[16:31] | merge | biq_game_setup_civ_alliance, count_units_at, map_in_bounds ... | merge |
+| `sub_00455140+1ee` | edx[16:31] | merge | unit_has_ability, unit_type_has_ability | merge |
+| `sub_00456840+10e3` | edx[16:31] | merge | player_knows_tech_with_flags, sub_005c7320 | merge |
+| `sub_00456840+10ec` | ecx[16:31] | merge | player_knows_tech_with_flags, sub_005c7320 | merge |
+| `sub_004579e0+679` | edx[16:31] | merge | player_knows_tech_with_flags, sub_005c7320 | merge |
+| `sub_004579e0+682` | ecx[16:31] | merge | player_knows_tech_with_flags, sub_005c7320 | merge |
+| `sub_00458120+103` | edx[16:31] | merge | city_at, map_wrap_x, map_wrap_y ... | merge |
+| `sub_00458120+10c` | ecx[16:31] | merge | city_at | merge |
+| `sub_00458120+246` | edx[16:31] | merge | city_at, map_wrap_x, map_wrap_y ... | merge |
+| `sub_00458120+24f` | ecx[16:31] | merge | city_at | merge |
+| `sub_0045a170+179d` | edx[16:31] | merge | map_in_bounds, tile_units_get | merge |
+| `sub_0045a170+17a6` | ecx[16:31] | merge | map_in_bounds, tile_units_get | merge |
 | `sub_0045a170+17d3` | edx[16:31] | merge | map_tile | merge |
 | `sub_0045a170+17d9` | ecx[16:31] | merge | map_tile | merge |
 | `sub_0045a170+1810` | edx[16:31] | merge | map_tile | merge |
@@ -3101,21 +3103,21 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_0045a170+1ba8` | ecx[16:31] | merge | map_tile | merge |
 | `sub_0045a170+1bdf` | edx[16:31] | merge | map_tile | merge |
 | `sub_0045a170+1be5` | ecx[16:31] | merge | map_tile | merge |
-| `sub_0045c750+5a` | edx[16:31] | merge | sub_005bc8b0, unit_type_has_ability | merge |
+| `sub_0045c750+5a` | edx[16:31] | merge | unit_has_ability, unit_type_has_ability | merge |
 | `sub_0045c750+10cc` | ecx[16:31] | merge | map_tile | merge |
 | `sub_0045c750+127a` | edx[16:31] | merge | map_tile | merge |
 | `sub_0045c750+1283` | ecx[16:31] | merge | map_tile | merge |
 | `sub_0045f630+551` | edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
 | `sub_00460620+1fc` | edx[16:31] | merge | __crtGetStringTypeA, __crtLCMapStringA, __doserrno ... | merge |
-| `sub_00461470+b3` | ecx[16:31] | merge | sub_005bc8b0, unit_type_has_ability | merge |
+| `sub_00461470+b3` | ecx[16:31] | merge | unit_has_ability, unit_type_has_ability | merge |
 | `sub_00461c90+27b` | edx[16:31] | merge | clamp_int, debug_trace, int_vector_resize ... | merge |
 | `sub_00462670+536` | ecx[16:31] | merge | map_tile | merge |
 | `sub_00462670+9ee` | ecx[16:31] | merge | map_tile | merge |
-| `sub_00464270+119` | edx[16:31] | merge | sub_005bc8b0, unit_type_has_ability | merge |
+| `sub_00464270+119` | edx[16:31] | merge | unit_has_ability, unit_type_has_ability | merge |
 | `sub_00464270+5f5` | ecx[16:31] | merge | map_wrap_y | merge |
-| `sub_00467130+22b` | edx[16:31] | merge | sub_005b3030 | merge |
+| `sub_00467130+22b` | edx[16:31] | merge | unit_escortee | merge |
 | `sub_00467130+3d2` | ecx[16:31] | merge | sub_005b2b20 | merge |
-| `sub_004677e0+249` | edx[16:31] | merge | sub_005bc8b0, unit_type_has_ability | merge |
+| `sub_004677e0+249` | edx[16:31] | merge | unit_has_ability, unit_type_has_ability | merge |
 | `sub_00469b70+8` | ecx | use | _chkstk | convention |
 | `sub_00469b70+1ab` | ecx[16:31] | merge | sub_004dba70, sub_005b2820 | merge |
 | `sub_0046bf10+c4a` | dh edx[16:31] | merge | __crtGetStringTypeA, __crtLCMapStringA, __doserrno ... | merge |
@@ -3156,10 +3158,10 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_004acd70+4` | ecx | use | sub_004b0ab0 | convention |
 | `sub_004acd70+12` | ecx | use | sub_004b0ab0 | convention |
 | `sub_004acd70+42` | ecx | use | sub_004b0ab0 | convention |
-| `sub_004acdf0+50` | edx[16:31] | merge | sub_004c1f80 | merge |
-| `sub_004acdf0+56` | ecx[16:31] | merge | sub_004c1f80 | merge |
+| `city_improvement_maintenance+50` | edx[16:31] | merge | hash_table_look_up | merge |
+| `city_improvement_maintenance+56` | ecx[16:31] | merge | hash_table_look_up | merge |
 | `sub_004addc0+5` | dh edx[16:31] | merge | __crtGetStringTypeA, __crtLCMapStringA, __doserrno ... | merge |
-| `sub_004ade30+c9` | dh edx[16:31] | merge | sub_0055e730 | merge |
+| `city_has_resource+c9` | dh edx[16:31] | merge | player_imports_resource | merge |
 | `sub_004ae2a0+398` | ecx[16:31] | merge | sub_0058b5d0 | merge |
 | `sub_004aecc0+5ce` | edx[16:31] | merge | sub_00578e90 | merge |
 | `sub_004aecc0+5d4` | ecx[16:31] | merge | sub_00578e90 | merge |
@@ -3168,7 +3170,7 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_004b1190+b` | ecx | store | sub_004b0540 | convention |
 | `sub_004b1190+23` | ecx | use | sub_004b0540 | convention |
 | `sub_004b1190+39` | ecx | use | sub_004b0540 | convention |
-| `sub_004b1190+10e` | ch ecx[16:31] | merge | sub_004acb50, sub_004accc0, sub_00561440 ... | merge |
+| `sub_004b1190+10e` | ch ecx[16:31] | merge | bitmap_contains, city_has_improvement, city_improvement_obsolete ... | merge |
 | `sub_004b2030+ca` | edx[16:31] | merge | sub_004e69f0 | merge |
 | `sub_004b2030+d6` | ecx[16:31] | merge | sub_004e69f0 | merge |
 | `sub_004b2030+120` | ecx[16:31] | merge | sub_004e69f0 | merge |
@@ -3186,7 +3188,7 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_004b8ba0+38a` | ecx[16:31] | merge | sub_004e69f0 | merge |
 | `sub_004b8ba0+41c` | ecx[16:31] | merge | sub_004e69f0 | merge |
 | `sub_004b9270+22` | ecx | use | _chkstk | convention |
-| `sub_004b9270+2f1` | dh edx[16:31] | merge | sub_00437e30, sub_004acb50, sub_00538fe0 ... | merge |
+| `sub_004b9270+2f1` | dh edx[16:31] | merge | bitmap_contains, city_has_improvement, game_wonder_city ... | merge |
 | `sub_004b9270+462` | ch ecx[16:31] | merge | sub_0041c0b0, sub_0049fc60, sub_004af5d0 ... | merge |
 | `sub_004b9270+510` | ecx[16:31] | merge | sub_004e69f0 | merge |
 | `sub_004b9e40+d` | dh edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
@@ -3198,13 +3200,13 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_004be440+164` | ecx[16:31] | merge | sub_004030e0, sub_00406200 | merge |
 | `sub_004bed80+22` | ecx | use | _chkstk | convention |
 | `sub_004bf080+22` | ecx | use | _chkstk | convention |
-| `sub_004c002c+403` | edx[16:31] | merge | sub_00569bb0, sub_005f37f0, sub_005f38c0 | merge |
-| `sub_004c002c+409` | ecx[16:31] | merge | sub_00561440, sub_005da1a0 | merge |
-| `sub_004c002c+403` | edx[16:31] | merge | sub_00569bb0, sub_005f37f0, sub_005f38c0 | merge |
-| `sub_004c002c+409` | ecx[16:31] | merge | sub_00561440, sub_005da1a0 | merge |
+| `sub_004c002c+403` | edx[16:31] | merge | map_lake_within, map_river_within, player_improvement_is_plain | merge |
+| `sub_004c002c+409` | ecx[16:31] | merge | player_has_tech, tile_resource_visible_to | merge |
+| `sub_004c002c+403` | edx[16:31] | merge | map_lake_within, map_river_within, player_improvement_is_plain | merge |
+| `sub_004c002c+409` | ecx[16:31] | merge | player_has_tech, tile_resource_visible_to | merge |
 | `sub_004c1590+28` | ecx | use | _chkstk | convention |
 | `sub_004c18f0+21` | ecx | use | _chkstk | convention |
-| `sub_004c3780+55` | ecx[16:31] | merge | is_multiplayer, sub_0047b530, sub_0056d2c0 | merge |
+| `sub_004c3780+55` | ecx[16:31] | merge | city_at, is_multiplayer, sub_0047b530 | merge |
 | `sub_004c4ac0+3e` | edx[16:31] | merge | is_multiplayer, sub_0047b530 | merge |
 | `sub_004c4ef0+30b` | ecx[16:31] | merge | map_wrap_y | merge |
 | `sub_004ce910+1a0` | ecx[16:31] | merge | __crtLCMapStringA, _fsopen, _getstream ... | merge |
@@ -3217,10 +3219,10 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_004d9c80+23` | ecx | use | _chkstk | convention |
 | `sub_004d9c80+31c` | ecx[16:31] | merge | sub_004e69f0 | merge |
 | `sub_004da440+28` | ecx | use | _chkstk | convention |
-| `sub_004da440+78` | ecx[16:31] | merge | sub_005bc8b0, unit_type_has_ability | merge |
+| `sub_004da440+78` | ecx[16:31] | merge | unit_has_ability, unit_type_has_ability | merge |
 | `sub_004dc5c0+23` | ecx | use | _chkstk | convention |
 | `sub_004dce90+28` | ecx | use | _chkstk | convention |
-| `sub_004dd800+2a8` | edx[16:31] | merge | map_wrap_y, sub_0056d2c0, sub_005d3850 ... | merge |
+| `sub_004dd800+2a8` | edx[16:31] | merge | city_at, map_wrap_y, sub_005d3850 ... | merge |
 | `sub_004dd800+40e` | ecx[16:31] | merge | neighbor_offset | merge |
 | `sub_004de8b0+22` | ecx | use | _chkstk | convention |
 | `sub_004ded80+20` | ecx | use | _chkstk | convention |
@@ -3240,11 +3242,11 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_004ec5a0+22` | ecx | use | _chkstk | convention |
 | `sub_004ecbd0+33` | ecx | store | _chkstk | convention |
 | `sub_004ee590+8a` | ecx[16:31] | merge | map_in_bounds | merge |
-| `sub_004efb70+102` | edx[16:31] | merge | int_vector_insert, map_wrap_x, map_wrap_y ... | merge |
+| `sub_004efb70+102` | edx[16:31] | merge | city_at, int_vector_insert, map_wrap_x ... | merge |
 | `sub_004f0010+b7` | edx | push | _allmul | pushed |
 | `sub_004f0010+be` | edx | use | _alldiv | result |
 | `sub_004f4380+1d1` | edx[16:31] | merge | sub_004f7290, sub_004f72b0, sub_004f72e0 | merge |
-| `sub_004f4380+482` | edx[16:31] | merge | sub_00403a70, sub_00403cc0, sub_005da5e0 | merge |
+| `sub_004f4380+482` | edx[16:31] | merge | sub_00403a70, sub_005da5e0, tile_base_set_resource | merge |
 | `sub_004f4cb0+1b2` | dh edx[16:31] | merge | _ftol, random_int | merge |
 | `sub_004f5550+0` | ecx[16:31] | push | is_multiplayer, sub_0047b530 | pushed |
 | `sub_00501390+a1` | edx[16:31] | merge | map_tile | merge |
@@ -3273,10 +3275,10 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_0054ca70+0` | ecx | push | __doserrno, _access, _fsopen ... | pushed |
 | `sub_0054f370+0` | ch ecx[16:31] | push | sub_00609ba0 | pushed |
 | `sub_0054f5d0+cee` | dh edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
-| `sub_0055a560+1ac` | edx[16:31] | merge | sub_00539030 | merge |
-| `sub_0055b540+111` | ecx[16:31] | merge | map_in_bounds, sub_00426c80, sub_005ba010 ... | merge |
-| `sub_0055c890+0` | ecx | use | sub_0055d750 | convention |
-| `sub_0055c890+16` | ecx | use | sub_0055d750 | convention |
+| `sub_0055a560+1ac` | edx[16:31] | merge | game_wonder_city | merge |
+| `sub_0055b540+111` | ecx[16:31] | merge | biq_game_setup_civ_alliance, map_in_bounds, tile_units_get ... | merge |
+| `player_in_science_age+0` | ecx | use | sub_0055d750 | convention |
+| `player_in_science_age+16` | ecx | use | sub_0055d750 | convention |
 | `sub_0055d310+4` | ecx | use | sub_0055d6f0 | convention |
 | `sub_0055efa0+245` | ecx[16:31] | merge | sub_0049fc50 | merge |
 | `sub_0055efa0+28b` | edx[16:31] | merge | map_in_bounds, sub_0049fc50 | merge |
@@ -3301,11 +3303,11 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `player_clear_arrays+e5` | ecx | use | player_clear_arrays | convention |
 | `sub_00568950+52f` | ecx[16:31] | merge | map_wrap_y | merge |
 | `sub_0056aae0+23` | ecx | store | _chkstk | convention |
-| `sub_0056cd80+0` | ecx[16:31] | push | map_in_bounds, sub_00426c80, sub_005ea6c0 ... | pushed |
-| `sub_0056ceb0+0` | ecx[16:31] | push | sub_0056cd80 | reserved |
-| `city_owner_at+14` | ecx[16:31] | merge | neighbor_offset, sub_005e6d20, sub_005f3f50 ... | merge |
+| `sub_0056cd80+0` | ecx[16:31] | push | map_in_bounds, tile_has_city, tile_has_colony ... | pushed |
+| `building_defence_bonus_at+0` | ecx[16:31] | push | sub_0056cd80 | reserved |
+| `city_owner_at+14` | ecx[16:31] | merge | map_neighbor_index, neighbor_offset, sub_005e6d20 ... | merge |
 | `building_owner_at+14` | ecx[16:31] | merge | city_owner_at | merge |
-| `sub_0056d7d0+0` | ecx[16:31] | push | city_owner_at, clamp_int, map_in_bounds ... | pushed |
+| `holder_at+0` | ecx[16:31] | push | city_owner_at, clamp_int, map_in_bounds ... | pushed |
 | `sub_00570e20+21` | ecx | use | _chkstk | convention |
 | `sub_005711c0+28` | ecx | use | _chkstk | convention |
 | `sub_00573b20+43` | ecx[16:31] | merge | map_in_bounds | merge |
@@ -3319,8 +3321,8 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_0057d980+1d6` | edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
 | `sub_0057d980+251` | edx[16:31] | merge | map_tile | merge |
 | `sub_0057e320+50` | edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
-| `sub_0057f360+3ed` | ecx[16:31] | merge | sub_00561480, sub_005bc8b0, unit_type_has_ability | merge |
-| `sub_0057f360+7ef` | ecx[16:31] | merge | sub_005bc8b0, unit_type_has_ability | merge |
+| `sub_0057f360+3ed` | ecx[16:31] | merge | player_knows_tech_with_flags, unit_has_ability, unit_type_has_ability | merge |
+| `sub_0057f360+7ef` | ecx[16:31] | merge | unit_has_ability, unit_type_has_ability | merge |
 | `sub_00583e10+28` | ecx | use | _chkstk | convention |
 | `sub_0058a940+ef` | edx | use | _allshl | result |
 | `sub_0058a940+11d` | edx | use | _allshl | result |
@@ -3330,7 +3332,7 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_005a5a40+22` | ecx | use | _chkstk | convention |
 | `sub_005a9390+23` | ecx | use | _chkstk | convention |
 | `sub_005aa820+3f2` | edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
-| `sub_005aa820+43f` | edx[16:31] | merge | sub_005d7180, sub_005ea6c0 | merge |
+| `sub_005aa820+43f` | edx[16:31] | merge | sub_005d7180, tile_has_city | merge |
 | `sub_005aa820+493` | edx[16:31] | merge | sub_005d75f0 | merge |
 | `sub_005aa820+745` | ecx[16:31] | merge | sub_005fdaa0, sub_005fe8d0, sub_005fef70 ... | merge |
 | `sub_005ae8a0+13c` | edx[16:31] | merge | map_tile | merge |
@@ -3340,29 +3342,29 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_005b4bb0+fb` | ecx[16:31] | merge | city_owner_at, is_multiplayer, occupier_at ... | merge |
 | `sub_005b4dc0+10a` | ecx[16:31] | merge | sub_005631b0 | merge |
 | `sub_005b5790+21` | ecx | use | _chkstk | convention |
-| `sub_005b5cd0+166` | ecx[16:31] | merge | sub_005bc8b0, sub_005be6e0, unit_type_has_ability | merge |
-| `sub_005b6ce0+fd3` | ecx[16:31] | merge | sub_005bc8b0, unit_type_has_ability | merge |
-| `sub_005b6ce0+13a1` | ecx[16:31] | merge | sub_005694d0, sub_0056a7c0, sub_0056afb0 ... | merge |
+| `unit_can_move_to_adjacent_tile+166` | ecx[16:31] | merge | unit_attack_strength, unit_has_ability, unit_type_has_ability | merge |
+| `sub_005b6ce0+fd3` | ecx[16:31] | merge | unit_has_ability, unit_type_has_ability | merge |
+| `sub_005b6ce0+13a1` | ecx[16:31] | merge | player_can_build_unit, sub_005694d0, sub_0056afb0 ... | merge |
 | `sub_005b8b50+49` | ecx[16:31] | merge | map_in_bounds | merge |
-| `sub_005b8b50+21a` | edx[16:31] | merge | is_multiplayer, sub_0047b530, sub_0056d2c0 | merge |
+| `sub_005b8b50+21a` | edx[16:31] | merge | city_at, is_multiplayer, sub_0047b530 | merge |
 | `sub_005b8fc0+143` | ecx[16:31] | merge | map_in_bounds | merge |
-| `sub_005b8fc0+1a3` | ecx[16:31] | merge | sub_0056d2c0 | merge |
+| `sub_005b8fc0+1a3` | ecx[16:31] | merge | city_at | merge |
 | `sub_005babb0+203` | edx | push | _allmul | pushed |
 | `sub_005babb0+214` | edx | use | _alldiv | result |
 | `sub_005bbbc0+632` | ecx[16:31] | merge | sub_0055a020 | merge |
 | `sub_005bfb60+84` | ecx[16:31] | merge | map_wrap_y | merge |
 | `sub_005bfb60+21d` | ecx[16:31] | merge | sub_004edf20 | merge |
-| `sub_005bfb60+4eb` | edx[16:31] | merge | is_multiplayer, sub_00403cc0, sub_0047b530 ... | merge |
-| `sub_005c0e20+260` | ecx[16:31] | merge | sub_0052c850, sub_005be5b0 | merge |
+| `sub_005bfb60+4eb` | edx[16:31] | merge | is_multiplayer, sub_0047b530, tile_base_set_resource ... | merge |
+| `sub_005c0e20+260` | ecx[16:31] | merge | sub_0052c850, unit_max_hit_points | merge |
 | `sub_005c0e20+364` | ecx[16:31] | merge | sub_005b5790 | merge |
 | `sub_005c3510+15c` | ecx[16:31] | merge | map_in_bounds | merge |
-| `sub_005c44e0+109` | ecx[16:31] | merge | clamp_int, sub_004c0f00, sub_005be5b0 ... | merge |
-| `sub_005c44e0+16e` | ecx[16:31] | merge | sub_0056d2c0 | merge |
-| `sub_005c5160+a8` | ecx[16:31] | merge | unit_type_has_ability | merge |
-| `sub_005c5160+1af` | ecx[16:31] | merge | map_in_bounds | merge |
+| `sub_005c44e0+109` | ecx[16:31] | merge | clamp_int, sub_004c0f00, sub_005c4e70 ... | merge |
+| `sub_005c44e0+16e` | ecx[16:31] | merge | city_at | merge |
+| `unit_can_disembark_anything+a8` | ecx[16:31] | merge | unit_type_has_ability | merge |
+| `unit_can_disembark_anything+1af` | ecx[16:31] | merge | map_in_bounds | merge |
 | `sub_005c59b0+37` | ecx[16:31] | merge | map_in_bounds | merge |
 | `sub_005c6290+20` | ecx | use | _chkstk | convention |
-| `sub_005c68a0+1b5` | ecx[16:31] | merge | is_multiplayer, sub_0047b530, sub_005be820 | merge |
+| `sub_005c68a0+1b5` | ecx[16:31] | merge | is_multiplayer, sub_0047b530, unit_defence_strength | merge |
 | `sub_005c68a0+674` | ecx[16:31] | merge | _ftol, is_multiplayer, random_int ... | merge |
 | `sub_005c7570+a2` | ecx[16:31] | merge | map_in_bounds | merge |
 | `sub_005c7e90+a3` | edx[16:31] | merge | map_wrap_y | merge |
@@ -3373,11 +3375,11 @@ The instructions that read, in the end, the ecx or edx that a function leaves it
 | `sub_005c8b30+44e` | ecx[16:31] | merge | map_wrap_y | merge |
 | `sub_005c8b30+51c` | dh edx[16:31] | merge | map_tile | merge |
 | `sub_005c9f10+556` | dh edx[16:31] | merge | __crtGetStringTypeA, __crtLCMapStringA, __doserrno ... | merge |
-| `sub_005c9f10+67b` | edx[16:31] | merge | sub_00403cc0 | merge |
+| `sub_005c9f10+67b` | edx[16:31] | merge | tile_base_set_resource | merge |
 | `sub_005ca860+482` | ecx[16:31] | merge | neighbor_offset | merge |
 | `sub_005ca860+49b` | dh edx[16:31] | merge | __crtGetStringTypeA, __crtLCMapStringA, __doserrno ... | merge |
-| `sub_005ccbb0+24c` | ecx[16:31] | merge | neighbor_offset, sub_005c5160, sub_005e6d20 ... | merge |
-| `sub_005d3850+17` | dh edx[16:31] | merge | sub_0056d2c0 | merge |
+| `unit_can_pass_between+24c` | ecx[16:31] | merge | map_neighbor_index, neighbor_offset, sub_005e6d20 ... | merge |
+| `sub_005d3850+17` | dh edx[16:31] | merge | city_at | merge |
 | `sub_005d8520+163` | ecx[16:31] | merge | neighbor_offset | merge |
 | `tile_read+103` | dh edx[16:31] | merge | _callnewh, _heap_alloc, _nh_malloc ... | merge |
 | `sub_005eb580+21f` | dh edx[16:31] | merge | _callnewh, _ftol, _heap_alloc ... | merge |
@@ -3490,8 +3492,11 @@ The bytes of each hand-written function's frames that the runs read after it ret
 | _chkstk |  | ecx |
 | _ftol |  | edx |
 | flc_load |  | ecx edx |
+| game_wonder_city |  | edx[16:31] |
 | is_multiplayer |  | ecx[16:31] |
 | is_single_player |  | ecx[16:31] |
 | map_in_bounds |  | ecx[16:31] |
 | map_tile |  | ecx[16:31] |
 | map_wrap_y |  | ecx[16:31] edx[16:31] |
+| tile_has_colony |  | ecx[16:31] |
+| unit_escortee |  | edx[16:31] |

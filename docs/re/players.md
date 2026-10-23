@@ -305,10 +305,9 @@ The two releases differ only in the registers their variables are in
 (Steam keeps the player in edi, x in ebp and half of x in bx, GOG in ebx,
 edi and bp; y in esi). The hand-written function keeps none of its frame
 (`kept.json`) but the neighbour's offsets, whose addresses it passes to
-`neighbor_offset` (hand-written too, called directly), and calls the queries
-of who holds a tile (hand-written too, `docs/re/map.md`, "Who holds a
-tile") directly at the original's depth, as the save class's reads find
-their callees' frames there.
+`neighbor_offset` (hand-written too, called directly), below which it calls
+the queries of who holds a tile (hand-written too, `docs/re/map.md`, "Who
+holds a tile") directly.
 
 The tester runs it over a world (`tools/recomp/tests/world.py`): a small
 map whose tiles hold copies of the game's methods it calls, a player, the

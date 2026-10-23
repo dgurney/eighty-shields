@@ -2616,8 +2616,6 @@ gog = 0x005bc8b0
 args = ["ecx=query-unit", "query-ability"]
 globals = { map = "map-world" }
 returns = "al"
-keeps.steam.frame = [[-20, 12], [-3, 3]]
-keeps.gog.frame = [[-20, 4], [-12, 4]]
 level = "native"
 
 [unit_ignores_movement_cost]
@@ -2654,15 +2652,12 @@ steam = 0x005cd030
 gog = 0x005be470
 args = ["ecx=query-unit"]
 globals = { map = "map-world" }
-keeps.steam.frame = [[-24, 24]]
-keeps.gog.frame = [[-28, 20], [-4, 4]]
 level = "native"
 
 [unit_type_max_move_points]
 steam = 0x005dceb0
 gog = 0x005cddf0
 args = ["query-unit-type", "query-owner"]
-keeps.frame = [[-4, 4]]
 level = "native"
 
 [unit_max_hit_points]
@@ -2670,7 +2665,6 @@ steam = 0x005cd180
 gog = 0x005be5b0
 args = ["ecx=query-unit"]
 globals = { map = "map-world" }
-keeps.steam.frame = [[-28, 16]]
 level = "native"
 
 [unit_attack_strength]

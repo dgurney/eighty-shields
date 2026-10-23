@@ -3341,6 +3341,9 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     # they save there (frame.Exposure): in what the stack audit found read.
     read = {va: ranges for va, (_, ranges) in keeps.items() if va not in by_entry or by_entry[va].recompiled}
     read |= {va: kept[ov.name]["frame"] for va, ov in game.items() if not ov.recompiled and ov.name in kept}
+    # The test-only overrides are recompiled in the game: what the runs read
+    # of their frames is the recompiled function's.
+    read |= {va: read_of.get(va, ()) for va, ov in test_only.items() if not ov.recompiled}
     exposure = frame.Exposure(prog, {va: {o + k for o, n in ranges for k in range(n)} for va, ranges in read.items()},
                               noreturn | {va for va, ov in game.items() if ov.name in ENDS})
     all_names = {ov.name: va for va, ov in game.items()}

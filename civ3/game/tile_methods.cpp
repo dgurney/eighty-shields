@@ -434,16 +434,13 @@ int32_t building_owner(Cpu& c, Tile t) {
 
 // The tiles around (x, y) are those of neighbor_offset, wrapped once where
 // the map wraps; the original keeps the offsets in its x and y argument
-// slots, dy in x's and dx in y's, and reads the map's size each time. The
-// city's recomputation and the map's redraw reach the saved games' dead
-// stack reads (docs/re/stack.md), so they are called where the original
-// calls them: below its three and four saved registers.
+// slots, dy in x's and dx in y's, and reads the map's size each time.
 void set_terrain_at(Cpu& c, Tile t, int32_t type, int32_t x, int32_t y) {
 	direct<base::set_terrain_at>(c, t, type, x, y);
 	const City city = find_city(the_city_list(c), t.city_area());
 	if (city) {
-		method_at(c, 12, civ3_city_recompute_tile_yields, city.addr);
-		virtual_at(c, 12, city.addr, city_method_38, {0});
+		call_method(c, civ3_city_recompute_tile_yields, city.addr);
+		call_virtual(c, city.addr, city_method_38, {0});
 	}
 	const Map m = the_map(c);
 	if (x < 0 || x >= m.width() || y < 0 || y >= m.height()) return;
@@ -464,7 +461,7 @@ void set_terrain_at(Cpu& c, Tile t, int32_t type, int32_t x, int32_t y) {
 			else if (ny >= height) ny -= height;
 		}
 		if (nx >= 0 && nx < width && ny >= 0 && ny < height)
-			method_at(c, 16, civ3_map_refresh_tile, m.addr, {static_cast<uint32_t>(nx), static_cast<uint32_t>(ny)});
+			call_method(c, civ3_map_refresh_tile, m.addr, {static_cast<uint32_t>(nx), static_cast<uint32_t>(ny)});
 	}
 }
 

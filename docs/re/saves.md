@@ -277,16 +277,23 @@ count's elements, which it allocates first.
 A DATE record is 0x70 bytes (vtable 0x00686090 / 0x00668f74; write
 0x005ef050 / 0x005df800, read 0x005ef080 / 0x005df830, size 0x005eefd0 /
 0x005df780, the old format's read 0x005eeff0 / 0x005df7a0; set up by
-0x005ee960 / 0x005df250). Its record is 0x1c to 0x6f. Its year is at 0x68
-(`civ3::Date::year`, -4000 for 4000 BC), which the set-up writes
+0x005ee960 / 0x005df250). Its record is 0x1c to 0x6f. It starts with the
+date as text, 0x40 bytes at 0x1c, which the set-up makes empty (it writes
+only the terminator) and the formatter (0x005ee9c0) writes with `sprintf`
+and reads as a string, so nothing reads past its terminator. Its year is at
+0x68 (`civ3::Date::year`, -4000 for 4000 BC), which the set-up writes
 (0x005ee9b6) and a city's CTPG takes (`docs/re/cities.md`); its other
-fields are not declared yet. `recomp.match` pairs
+fields (0x5c, 0x60 and 0x64, which the set-up writes too) are not declared
+yet. `recomp.match` pairs
 Steam's read with GOG 0x004ac4b0, but GOG's vtable has 0x005df830.
 
 The benchmark's DATE at `Game+0x370` holds what look like a code address
-(0x00683b18) and a stack address (0x0019d4ac): the record carries memory
-nothing set **[likely]**, one source of the differences between the
-releases' saved games ("What varies").
+(0x00683b18) and a stack address (0x0019d4ac) after its empty text: the
+GAME's date is copied from a stack temporary that nothing sets in full
+(`docs/re/stack.md`, "What the reads change"), one source of the
+differences between the releases' saved games ("What varies"). Nothing reads
+those bytes, in the game or in a save loaded again (`docs/re/stack.md`,
+"Loading the date's bytes", #131).
 
 ## What varies
 

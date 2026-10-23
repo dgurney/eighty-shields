@@ -1071,20 +1071,23 @@ HARMLESS_OVERRIDES = [
             "[&] { const uint32_t own = c.ebp; c.ebp = 0x5a5a5a5a; const int32_t r ="
             " civ3::direct_at<civ3::map::city_owner_at>(c, depth, x_at, y_at); c.ebp = own; return r; }()",
             1))),
+    # The occupier's callees save registers in frames that only don't-care
+    # reads read (the date's, #131), where the original calls it 0x18 bytes
+    # lower.
+    ("player_find_enemy_near", "calls the occupier higher, with another edi", planted_source(
+        os.path.join("game", "enemy_scan.cpp"), (
+            "civ3::direct_at<civ3::map::combat_occupier_at>(c, depth, x_at, y_at, player, true)",
+            "[&] { const uint32_t own = c.edi; c.edi = 0x5a5a5a5a; const int32_t r ="
+            " civ3::direct<civ3::map::combat_occupier_at>(c, x_at, y_at, player, true); c.edi = own; return r; }()",
+            1))),
 ]
 PLANTED_OVERRIDES += [
-    # Later code reads the frames of a function the occupier calls (the save
-    # class's, kept.json).
-    ("player_find_enemy_near", "calls the occupier higher", planted_source(
-        os.path.join("game", "enemy_scan.cpp"), (
-            "civ3::direct_at<civ3::map::combat_occupier_at>(c, occupier_depth,",
-            "civ3::direct_at<civ3::map::combat_occupier_at>(c, depth,", 1))),
     # What the original's run never wrote below the stack is what earlier
     # code left there.
     ("player_find_enemy_near", "calls city_owner_at lower", planted_source(
         os.path.join("game", "enemy_scan.cpp"), (
             "civ3::direct<civ3::map::city_owner_at>(c, x_at, y_at)",
-            "civ3::direct_at<civ3::map::city_owner_at>(c, occupier_depth + 0x20, x_at, y_at)", 1))),
+            "civ3::direct_at<civ3::map::city_owner_at>(c, 0x4c, x_at, y_at)", 1))),
 ]
 
 

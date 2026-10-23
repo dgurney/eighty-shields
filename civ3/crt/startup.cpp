@@ -206,12 +206,8 @@ CIV3_CDECL(_ioinit) {
 // return: it ends the process.
 CIV3_REGISTERS(WinMainCRTStartup) {
 	// The STARTUPINFO, whose address GetStartupInfoA is given, where the
-	// original's frame has it, and the calls below it. WinMain is called
-	// where the original calls it, as everything the game does runs on the
-	// stack below it, and the game's date reads later what some of its
-	// callees leave in their frames (the save class's,
-	// tools/recomp/data/kept.json).
-	constexpr uint32_t depth = 0x60, winmain_depth = 0x78;
+	// original's frame has it, and the calls below it.
+	constexpr uint32_t depth = 0x60;
 	const uint32_t startup = c.esp - depth;
 	const auto call_import = [&](uint32_t slot, std::initializer_list<uint32_t> args = {}) {
 		return civ3::import_at(c, depth, slot, args);
@@ -254,7 +250,7 @@ CIV3_REGISTERS(WinMainCRTStartup) {
 	const uint32_t show =
 		rc::rd8(c.mem, startup + si_flags) & startf_useshowwindow ? rc::rd16(c.mem, startup + si_show_window) : sw_showdefault;
 	const uint32_t instance = call_import(civ3::imports::GetModuleHandleA, {0});
-	const uint32_t result = civ3::call_at(c, winmain_depth, civ3_WinMain, {instance, 0, cmdline, show});
+	const uint32_t result = civ3::call_at(c, depth, civ3_WinMain, {instance, 0, cmdline, show});
 	civ3::call_at(c, depth, civ3_exit, {result});
 	rc::trap(c, civ3::entries::WinMainCRTStartup + 0xe9, "exit returned");
 }

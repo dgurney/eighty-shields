@@ -605,8 +605,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   arguments, with the number of calls and a hash of all of them. The
   game functions' stubs whose function, or a function it calls, has a
   frame that later code reads, as `kept.json` lists the stack audit's
-  reads that matter (the save class's frames, `docs/re/stack.md`, which
-  a few of the occupier and escort functions and WinMain reach), also
+  reads that matter (the save class's frames, `docs/re/stack.md`, none
+  since #131, which made the date's reads don't-care), would also
   note the esp they are called with, which those frames are below, and
   the callee-saved registers that the function or its callees save there
   while they still hold its caller's values (`frame.Exposure`, none
