@@ -8,9 +8,26 @@ Bugs and review findings are tracked as GitHub issues (`gh issue list`), not in
 the docs.
 
 ## Ground rules
-- Game logic must stay exactly the original's. Never "fix" game behaviour in the
-  HLE or the recompiler; only the platform layer is new. Integration with Steam,
-  GameSpy and DirectPlay is platform code (see the roadmap's first goal).
+- Game logic must stay exactly the original's: the same rules, AI decisions,
+  random draws, combat results and saves, bugs included. Never "fix" game
+  behaviour in the HLE, the recompiler or hand-written code, not even an obvious
+  bug (the broken scientific golden age, the AI's poor handling of armies); only
+  the platform layer is new. Integration with Steam, GameSpy and DirectPlay is
+  platform code (see the roadmap's first goal).
+- "Exactly the original's" is about the game, not its memory. The goal is a clean,
+  modern codebase that plays the same game. The original's memory layout, stack
+  frames, registers, padding, and the leftover bytes it writes to memory and saves
+  without ever setting them, are not part of that goal. Don't write code to
+  reproduce bytes that nothing reads to make a decision. When a check differs only
+  in such bytes, show that they change neither the course of a game nor a save
+  loaded again (the stack and heap audits' poison runs, `docs/re/stack.md`,
+  `docs/re/heap.md`), then make the check ignore them. If keeping something of the
+  original makes rewritten code more complicated, first find out whether the game
+  reads it. The original's layout stays only where recompiled code still reads it
+  (the typed views, the heap, a local whose address is passed on). That's a
+  constraint of the transition, not a goal. The golden master's verdict is the
+  value hashes and the saves without their unset bytes; the memory hashes are a
+  debugging aid (`docs/ARCHITECTURE.md`, "What a hand-written function keeps").
 - Generated code (`build/gen/`) is derived from the user's game files: never
   commit it. The same goes for anything copied from the game install, `re/`
   (Ghidra project, exports) and `re/thirdparty/` (C3X has no licence: read, don't copy).

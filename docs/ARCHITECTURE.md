@@ -5,7 +5,9 @@
 Run Civilization III Complete (Conquests 1.22, Steam or GOG release) natively on
 Linux and macOS, with a modern platform layer. Arbitrary resolutions,
 HiDPI scaling, uncapped or vsynced presentation and a new audio engine come
-from that layer. **Game logic must be exactly the original's.**
+from that layer. **Game logic must be exactly the original's**, bugs
+included, as far as the game is concerned: not its memory layout, nor the
+bytes it never sets (`docs/ROADMAP.md`, goal 1).
 
 ## Approach: static recompilation
 

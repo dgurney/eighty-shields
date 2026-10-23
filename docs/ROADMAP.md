@@ -5,6 +5,10 @@
 1. **Exact game logic.** Rules, AI, RNG, combat and saves behave exactly like the
    original Civilization III Complete (Conquests 1.22, Steam and GOG), including its
    bugs ("warts and all"). Saves are interchangeable with the original game.
+   Exact means as far as the game is concerned: what a player sees happen, and
+   what a save holds that the game reads back. The original's memory layout,
+   frames and registers, and the bytes it leaves unset in memory and saves, are
+   not part of the goal, and the finished program needn't reproduce them.
    The integration with online services (Steam, GameSpy, DirectPlay) is
    platform code, not game logic: the remaster may drop or replace it, as long
    as game state and saves stay the same.
@@ -73,7 +77,7 @@ every step, as OpenRCT2 did:
    guided this, but it can't be copied verbatim (it has no licence). Generating the
    declarations from a schema is to follow (#61).
 3. **Verification of every replacement.** A replaced function must leave the game
-   state bit-identical:
+   state the same by value:
    - **deterministic replay:** `CIV3R_DETERMINISTIC=1` plus scripted sessions over
      an AI turn of the benchmark save and of a war of large stacks, comparing
      game-state hashes and the game's autosave with the recompiled baseline;
