@@ -190,8 +190,14 @@ mostly another unit on the candidate's tile, the odds' defender mostly a
 unit around the attacker, and the worlds give the scenario difficulty
 levels and the players' difficulties. The river's bonus, the army's bonus,
 the game's preferences and the despawn are stubs whose calls the log
-compares. The worlds rarely reach the amphibious attack's 25, which the
-golden master's sessions check instead.
+compares. Neither the worlds nor the golden master's sessions reach the
+amphibious attack's 25. A battle sets the attacker's status bit 2 before it
+asks for the odds, so in a battle only an amphibious unit with blitz gets
+it, which the standard rules have none of; otherwise it is for the odds
+asked before an attack (the AI's evaluations, and Steam 0x004adf40's
+vulnerability of a tile). A Marine of the player's, the Inca's, the Maya's
+or the Americans' at sea next to a land unit, placed in debug mode in the
+benchmark game, was not evaluated in either, nor in the AI turn after.
 
 `fighter_shows_battle` has `constants = [0x00800000]`: the preference
 bit falls in the image's `.data`, and the tester would relocate it as an
