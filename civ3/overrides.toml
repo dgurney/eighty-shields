@@ -242,6 +242,15 @@ players_hash = { steam = 0x00a77768, gog = 0x00a54f68, size = 0x14 }
 # player's would overlap the scenario's place in the tester).
 players_treaties = { steam = 0x00a765c8, gog = 0x00a53dc8, size = 0x80 }
 players_relations_18 = { steam = 0x00a75890, gog = 0x00a53090 }
+# The RULE's river_defence_bonus (0xd4), which the path search adds to the
+# destination's defence across a river.
+scenario_river_defence_bonus = { steam = 0x009e9ab8, gog = 0x009c72b8 }
+# The path search's order of the neighbours it explores, diagonal steps
+# first, and each direction's opposite, by neighbor_offset's numbering: the
+# hand-written search has them as constants (civ3/game/path_search.cpp), and
+# its test keeps the image's bytes for the original's.
+path_explore_order = { steam = 0x0068d620, gog = 0x0067057c, size = 0x24 }
+path_opposite = { steam = 0x0068d68c, gog = 0x006705e8, size = 0x24 }
 # The player whose screen the game shows (the main screen's Player_CivID,
 # C3X's p_main_screen_form + 0x4dbc), whom select_transport asks.
 screen_player = { steam = 0x00a1fcbc, gog = 0x009fd4bc }
@@ -3132,6 +3141,22 @@ gog = 0x0057f360
 args = ["ecx=path-net", "path-x", "path-y", "path-to-x", "path-to-y", "path-unit", "path-player", "path-flags",
         "path-direction", "path-steps"]
 globals = { map = "map-world", "game+0x64" = "one-of:0,0xffffffff,5,0xa" }
+level = "native"
+
+# The search, on the same worlds, and the step it adds to a unit's path.
+[trade_net_set_unit_path]
+steam = 0x0058d270
+gog = 0x00580540
+args = ["ecx=path-search-net", "path-x", "path-y", "path-goal-x", "path-goal-y", "path-unit", "path-player",
+        "path-flags", "pointer-or-null:4"]
+globals = { map = "map-world", "game+0x64" = "one-of:0,0xffffffff,5,0xa", path_explore_order = "image", path_opposite = "image" }
+level = "native"
+
+[unit_add_path_step]
+steam = 0x005c1b80
+gog = 0x005b3240
+args = ["ecx=path-walker", "int32"]
+returns = "none"
 level = "native"
 
 [game_wonder_city]

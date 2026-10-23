@@ -15,28 +15,35 @@
 
 namespace civ3 {
 
-// What the path search knows of a tile, 0x10 bytes; C3X's names but for
-// the fields it leaves unnamed.
+// A record of the path search's two arrays of 0x10 bytes (docs/re/map.md,
+// "The path search"): the steps, one per tile by its index, and the
+// frontier, a list of the tiles still to explore by `estimate`, whose first
+// record heads it and whose others are its items or free. A tile's record
+// and its frontier item hold the same first three dwords.
 struct PathStepLayout {
-	int16_t unknown_0;                 // 0x0
-	uint8_t moves_left;                // 0x2
-	uint8_t direction;                 // 0x3
-	int16_t unknown_4;                 // 0x4
-	int16_t moves;                     // 0x6
-	int16_t unknown_8;                 // 0x8
-	int16_t unknown_a;                 // 0xa
-	int16_t tile;                      // 0xc, its index
-	int16_t neighbour;                 // 0xe
+	uint32_t flags;                    // 0x0, PathStep::Flags, and the unit's moves left there in bits 16 to 23
+	uint32_t cost;                     // 0x4, the steps' costs in the top 16 bits, their penalties below
+	uint32_t estimate;                 // 0x8, the cost and the distance left, unsigned: the frontier's order
+	uint16_t link;                     // 0xc, a tile's: its frontier item's previous; an item's: its tile
+	uint16_t next;                     // 0xe, an item's next, or the first item's for the first record
 };
-static_assert(offsetof(PathStepLayout, moves_left) == 0x2);
-static_assert(offsetof(PathStepLayout, moves) == 0x6);
-static_assert(offsetof(PathStepLayout, tile) == 0xc);
-static_assert(offsetof(PathStepLayout, neighbour) == 0xe);
+static_assert(offsetof(PathStepLayout, cost) == 0x4);
+static_assert(offsetof(PathStepLayout, estimate) == 0x8);
+static_assert(offsetof(PathStepLayout, link) == 0xc);
+static_assert(offsetof(PathStepLayout, next) == 0xe);
 static_assert(sizeof(PathStepLayout) == 0x10);
 
 struct PathStep : View<PathStep, PathStepLayout> {
 	using View::View;
-	CIV3_FIELDS(unknown_0, moves_left, direction, unknown_4, moves, unknown_8, unknown_a, tile, neighbour)
+	CIV3_FIELDS(flags, cost, estimate, link, next)
+
+	enum Flags : uint32_t {
+		moves_shift = 16,                  // the moves left, a byte
+		back_shift = 24,                   // the direction back to where it came from, less 1, 3 bits
+		in_frontier = 1u << 30,
+		reached = 1u << 31,
+	};
+	uint8_t moves_left() const { return static_cast<uint8_t>(flags() >> moves_shift); }
 };
 
 struct TradeNetLayout {
@@ -50,10 +57,10 @@ struct TradeNetLayout {
 	gaddr<int32_t> per_tile;           // 0x1c, one per tile: a moving unit's visits to each
 	gaddr<PathStep> kept_steps;        // 0x20, one per tile: the searches with flag 1
 	gaddr<PathStep> kept_frontier;     // 0x24, one per tile
-	int32_t kept_count;                // 0x28, 0 until a search with flag 1 clears the pair
+	int32_t kept_count;                // 0x28, kept_frontier's next free record, 0 until a search with flag 1 clears the pair
 	gaddr<PathStep> steps;             // 0x2c, one per tile: the other searches'
 	gaddr<PathStep> frontier;          // 0x30, one per tile
-	int32_t count;                     // 0x34, 0 until a search without flag 1 clears the pair
+	int32_t count;                     // 0x34, frontier's next free record, 0 until a search without flag 1 clears the pair
 	int32_t connections[512][512];     // 0x38, by two cities' ids: a bit per player they are connected for
 };
 static_assert(offsetof(TradeNetLayout, map_width) == 0x04);
@@ -81,16 +88,17 @@ namespace trade_net {
 bool connected(rc::Cpu& c, TradeNet net, City a, City b, int32_t player);
 
 // The path search's flags (docs/re/map.md, "The path search"), by what the
-// movement cost does with them; the search reads keep_arrays and new_path.
+// movement cost and the search do with them.
 enum PathFlag : uint32_t {
 	keep_arrays = 0x1,         // the search's kept pair and key
+	by_terrain = 0x2,          // each step's terrain cost counted again, and no AI's penalties
 	roads_only = 0x4,          // only onto a road the player may use, at no cost
 	sea_trade = 0x8,           // a trade route by sea, over tiles the player has explored
 	irrigable = 0x10,          // onto a city or a terrain with an irrigation bonus [what for: not known]
 	own_ground = 0x20,         // not into another player's territory without a right of passage
 	no_war_ground = 0x40,      // not into the territory of an enemy from elsewhere
 	may_attack = 0x80,         // into a tile another player holds, to attack it
-	new_path = 0x100,          // the unit's path written again, not added to
+	new_path = 0x100,          // the unit's path written
 	near_enemies = 0x200,      // a unit without a defence may go near the enemies it fears
 	liked_ground = 0x400,      // not into the territory of a player of a relation_18 above 0 from elsewhere
 	away_from_enemies = 0x800, // near those enemies, when it gets no nearer [never: see the code]
@@ -107,6 +115,17 @@ enum PathFlag : uint32_t {
 // left at the start cap the cost.
 int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit u,
                       int32_t player, uint32_t flags, int32_t direction, gaddr<PathStep> steps);
+// The direction (neighbor_offset's 1 to 8) of the first step of a unit's
+// (or none's) shortest path from (x, y) to (to_x, to_y) for a player, by the
+// steps' costs, or 0 for none; its cost in move points in `length` (-1 for
+// none, 0 for the same place). With new_path, the unit's path is the steps
+// after the first, from the end; with keep_arrays, a search with the same
+// start, unit, player and flags but new_path goes on from the last one's
+// arrays; with roads_only, the search marks the tiles it reaches with
+// roads from the city at (x, y) as connected to it for the player, and
+// gives 0.
+int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit u,
+                      int32_t player, uint32_t flags, gaddr<int32_t> length);
 
 } // namespace trade_net
 
@@ -114,3 +133,4 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 
 CIV3_NATIVE(thiscall, civ3::trade_net::connected, trade_net_connected);
 CIV3_NATIVE(thiscall, civ3::trade_net::movement_cost, trade_net_movement_cost);
+CIV3_NATIVE(thiscall, civ3::trade_net::set_unit_path, trade_net_set_unit_path);

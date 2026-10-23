@@ -21,11 +21,18 @@ registers the kinds among its combined ones, whose edge cases combine:
   of them water. Its wonders include those of safe sea travel,
   and its unit types the abilities of moving and sinking that the cost asks
   about (unit_queries.py);
+- path-search-net: the same for the search, with its arrays (the kept pair
+  and the other the same two, of random bytes) and their next free records; where the flags keep the
+  arrays, now and then the key is the search's (finish());
 - path-x, path-y: a place on the map, the unit's or any, and in random
   states now and then one off it;
 - path-to-x, path-to-y: a neighbour of that place on the map, around its
   edges where the map wraps that way (any, a diagonal or a straight one),
   else the place itself, one two away or one off the map;
+- path-goal-x, path-goal-y: the search's destination: any place on the
+  map, else the start or one off it;
+- path-walker: a unit's path of random bytes and its length, around its
+  0x100 bytes;
 - path-unit: the world's unit, another unit of its world or none (0);
 - path-player: the unit's owner, another of the first players, or the
   barbarians (0): as the territories, players whose treaties the world has;
@@ -92,20 +99,32 @@ TERR = {"irrigation_bonus": 0x4C, "movement_cost": 0x5C, "landmark_irrigation_bo
         "landmark_movement_cost": 0xA0}
 TERR_IMPASSABLE, TERR_IMPASSABLE_BY_WHEELED = 0x7A, 0x7B
 # The flags' bits (PathFlag), and terrain_only.
-FLAGS = (0x1, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000)
+FLAGS = (0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000)
 TERRAIN_ONLY, UNKNOWN_CAPPED = 0x80000000, 0x2000
 CALLERS_FLAGS = (0x80000080, TERRAIN_ONLY, 0x2081, 0x8, M32)
 # The neighbours of a tile (x + y is even on the map): the diagonal steps
 # and the straight ones, two apart.
 NEIGHBOURS = unit_queries.NEIGHBOURS
-KINDS = {"path-net": 3, "path-x": 2, "path-y": 1, "path-to-x": 4, "path-to-y": 1, "path-unit": 3, "path-player": 3,
-         "path-flags": 1, "path-direction": 1, "path-steps": 1}
+KINDS = {"path-net": 3, "path-search-net": 2, "path-x": 2, "path-y": 1, "path-to-x": 4, "path-to-y": 1,
+         "path-goal-x": 3, "path-goal-y": 1, "path-unit": 3, "path-player": 3, "path-flags": 1, "path-direction": 1,
+         "path-steps": 1, "path-walker": 8}
+# The trade network's key and arrays (trade_net.h).
+NET_KEY = {"x": 0x08, "y": 0x0C, "unit": 0x10, "player": 0x14, "flags": 0x18}
+NET_ARRAYS = {"kept_steps": 0x20, "kept_frontier": 0x24, "kept_count": 0x28, "steps": 0x2C, "frontier": 0x30,
+              "count": 0x34}
+STEP_NEXT = 0x0E
+KEEP_ARRAYS, NEW_PATH = 0x1, 0x100
+# A unit's path and its length (unit.h), and the lengths of the path-walker
+# kind's edge cases, around the path's 0x100.
+UNIT_PATH, UNIT_PATH_LENGTH, WALKER_SIZE = 0xC0, 0x1C0, 0x1C4
+WALKER_LENGTHS = (0, 1, 0xFE, 0xFF, 0x100, 0x101, 0x7FFFFFFF, M32)
 # The flags that end the cost early for most steps, drawn less often, but
 # for sea trade, whose rules are many.
 NARROW, SEA_TRADE = (0x4, 0x10), 0x8
 # The callbacks the worlds use: the civilizations' has_trait (the units'
 # world's) and the units' is_enemy_of_player.
-GUESTS = {"path-net": (("thiscall1", None), ("thiscall2", None))}
+GUESTS = {"path-net": (("thiscall1", None), ("thiscall2", None)),
+          "path-search-net": (("thiscall1", None), ("thiscall2", None))}
 
 
 def w32(st, a: int, v: int):
@@ -118,8 +137,10 @@ def place(lay, st, data: bytes) -> int:
     return a
 
 
-def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None) -> int:
-    """A units' world with what the cost reads beyond it, and the net."""
+def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None,
+             search: bool) -> int:
+    """A units' world with what the cost reads beyond it, and the net: for
+    the search with its four arrays, else the cost's steps."""
     m = ctx.get("world-map")
     if m is None:
         raise RuntimeError("a path-net needs a map-world for its map")
@@ -127,12 +148,18 @@ def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: d
     width = [m["width"], m["width"] + 2, 0, m["width"] - 2][e]
     # The steps first, the largest, while the region has room for them in
     # one piece.
-    n = (max(width, m["width"]) // 2 + 1) * (m["height"] + 1) + 4
-    data = bytearray(rng.randbytes(STEP_SIZE * n))
-    for i in range(n):
+    step_count = (max(width, m["width"]) // 2 + 1) * (m["height"] + 1) + 4
+    data = bytearray(rng.randbytes(STEP_SIZE * step_count))
+    for i in range(step_count):
         data[STEP_SIZE * i + STEP_MOVES_LEFT] = rng.choice((0, 1, 2, 3, 3, 6, 9)) if rng.random() < 0.9 else \
             rng.randrange(256)
     steps = place(lay, st, bytes(data))
+    arrays = {}
+    if search:
+        # A search uses one pair, the kept one or the other: both are the
+        # same pair here, as the data region has no room for two.
+        frontier = place(lay, st, rng.randbytes(len(data)))
+        arrays = {"kept_steps": steps, "kept_frontier": frontier, "steps": steps, "frontier": frontier}
     terrains = bytearray(rng.randbytes(TERR_SIZE * TERR_COUNT))
     for i in range(TERR_COUNT):
         at = TERR_SIZE * i
@@ -212,8 +239,30 @@ def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: d
 
     net = bytearray(rng.randbytes(NET_SIZE))
     struct.pack_into("<i", net, NET_WIDTH, width)
-    ctx["path"] = {"steps": steps, "map": m}
-    return place(lay, st, bytes(net))
+    for name, a in arrays.items():
+        struct.pack_into("<I", net, NET_ARRAYS[name], a)
+    for name in ("kept_count", "count"):
+        struct.pack_into("<I", net, NET_ARRAYS[name], rng.choice((0, 2, rng.randrange(step_count))))
+    at = place(lay, st, bytes(net))
+    ctx["path"] = {"steps": steps, "map": m, "net": at, "arrays": arrays}
+    return at
+
+
+def finish(rng: random.Random, st, ctx: dict, vals: dict[str, int]):
+    """For the search, with keep_arrays now and then the net's key the
+    search's, so that it goes on from the kept arrays: their steps hold
+    what they hold (random bytes, of which a step's state, reached or not,
+    and its direction back count) and the frontier is empty."""
+    p = ctx.get("path")
+    if not p or not p["arrays"] or "path-flags" not in vals or not vals["path-flags"] & KEEP_ARRAYS:
+        return
+    if rng.random() < 0.5:
+        return
+    key = {"x": vals["path-x"], "y": vals["path-y"], "unit": vals["path-unit"], "player": vals["path-player"],
+           "flags": vals["path-flags"] ^ (NEW_PATH if rng.random() < 0.5 else 0)}
+    for name, v in key.items():
+        w32(st, p["net"] + NET_KEY[name], v)
+    st.write(p["arrays"]["kept_frontier"] + STEP_NEXT, bytes(2))
 
 
 def from_place(rng: random.Random, p: dict, q: dict, edge: int | None) -> tuple[int, int]:
@@ -258,8 +307,14 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
           guests, flags: int | None = None) -> int:
     """A value of one of KINDS, with the edge'th case in edge states; the
     steps need the flags."""
-    if base == "path-net":
-        return make_net(rng, lay, st, places, guests, ctx, edge)
+    if base in ("path-net", "path-search-net"):
+        return make_net(rng, lay, st, places, guests, ctx, edge, base == "path-search-net")
+    if base == "path-walker":
+        # A unit's path: random bytes but for its length.
+        data = bytearray(rng.randbytes(WALKER_SIZE))
+        v = WALKER_LENGTHS[edge] if edge is not None else rng.choice(WALKER_LENGTHS + (rng.randrange(0x100),) * 4)
+        struct.pack_into("<I", data, UNIT_PATH_LENGTH, v & M32)
+        return place(lay, st, bytes(data))
     p = ctx.get("path")
     if p is None:
         raise RuntimeError(f"a {base} argument needs a path-net before it")
@@ -274,6 +329,14 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         if "from" not in p:
             raise RuntimeError("a path-y needs a path-x before it")
         return p["from"][base == "path-y"] & M32
+    if base == "path-goal-x":
+        w, h = p["map"]["width"], p["map"]["height"]
+        e = edge if edge is not None else rng.choices(range(3), (18, 1, 1))[0]
+        p["goal"] = [(rng.randrange(w), rng.randrange(h)), p["from"],
+                     rng.choice(((-1, 0), (w, rng.randrange(h)), (0, h)))][e]
+        return p["goal"][0] & M32
+    if base == "path-goal-y":
+        return p["goal"][1] & M32
     if base == "path-to-y" and "to" not in p:
         raise RuntimeError("a path-to-y needs a path-to-x before it")
     if base in ("path-to-x", "path-to-y"):
@@ -291,6 +354,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return v | (TERRAIN_ONLY if rng.random() < 0.15 else 0)
     if base == "path-direction":
         return rng.randrange(1, 9) if rng.random() < 0.9 else rng.choice((0, 9, M32))
-    # path-steps
+    if base not in ("path-steps",):
+        raise RuntimeError(f"unknown kind {base}")
     none = rng.random() < 0.3 and (flags is None or flags & TERRAIN_ONLY or not flags & UNKNOWN_CAPPED)
     return 0 if none else p["steps"]

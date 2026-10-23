@@ -634,13 +634,16 @@ The trade network (`civ3/include/civ3/game/trade_net.h`, C3X's `Trade_Net`)
 holds the path search's state: the units' go-to (Steam 0x00464110, GOG
 0x00461c90) asks it for a unit's path to (x, y) (`Trade_Net_set_unit_path`,
 Steam 0x0058d270, GOG 0x00580540), which asks the movement cost of each step
-it explores. The movement cost is hand-written at `native` in
-`civ3/game/path_search.cpp` (#120); the two releases' code is the same but
-for the registers it keeps its variables in.
+it explores. Both, and the step the search adds to a unit's path, are
+hand-written at `native` in `civ3/game/path_search.cpp` (#120, #121); the
+two releases' code is the same but for the registers it keeps its variables
+in.
 
 | Function | Steam | GOG | Calls (golden master) |
 |---|---|---|---|
 | `movement_cost(x, y, to_x, to_y, unit, player, flags, direction, steps)` (C3X's `Trade_Net_get_movement_cost`): thiscall on the net, `ret 0x24` | 0x0058c080 | 0x0057f360 | 12,114,526 |
+| `set_unit_path(x, y, to_x, to_y, unit, player, flags, int* length)` (C3X's `Trade_Net_set_unit_path`): thiscall on the net, `ret 0x20` | 0x0058d270 | 0x00580540 | 23,810 |
+| `add_path_step(direction)`: thiscall on a unit, `ret 4` | 0x005c1b80 | 0x005b3240 | 3,546 |
 
 **The cost** of a step from (x, y) to the neighbouring (to_x, to_y) is in
 move points (thirds of a move: RULE's `road_movement_rate`, 3), or -1 where
@@ -775,3 +778,85 @@ tester's stubs, so the enemy scan's results follow them. The paths that
 need the most at once are reached by few states, and some by none in a
 run: a sea trade between seas of a player without the tech or the wonder,
 a sinking unit's last step, and a sea unit going ashore.
+
+**The search** (`set_unit_path`) gives the direction (neighbor_offset's 1
+to 8) of the first step of the cheapest path from (x, y) to (to_x, to_y), or
+0 for none, and writes the path's cost in move points to `length` (-1 for
+none, 0 where the two places are the same, for which it gives 0). With a
+unit whose destination is on the map, the sea or the ocean there for a unit
+that sinks in it, without the tech or the wonder that make it safe (as the
+cost's step 2), gives 0 at once. With `roads_only` (0x4) it gives 0 unless
+the start has a road the player may use, and then searches the roads from
+the city at the start (`city_at(x, y)`, which must be there) and marks each
+tile it reaches as connected to that city for the player
+(`connected_city[player]`, at 0x6e), giving 0.
+
+It is Dijkstra's search over the tiles with two arrays of the map's tile
+count of records (`PathStep`, 0x10 bytes): the steps, one per tile by its
+index (the net's `map_width / 2 * y + x / 2`), and the frontier, a list of
+the tiles still to explore. The net has two pairs: with `keep_arrays` (0x1)
+it uses the kept pair, and where its key (the start, the unit, the player
+and the flags but `new_path`) is the last such search's, it goes on with
+the arrays as that one left them; otherwise it stores the key, and clears
+the arrays. A cleared pair's frontier holds the start, with the unit's
+moves left this turn (or its whole moves where none are left) and its
+`in_frontier` flag (bit 30), in its record 1, which record 0's `next`
+heads; the pair's count, the frontier's next free record, is 2. The
+frontier's items are linked by `next` and hold their tile in `link`; a
+tile's step holds its item's previous in `link`, so that a cheaper way to
+the tile can take its item out of the list. Taken items go back to the free
+records, which run on from the count to records not used yet.
+
+Until the destination is reached (`reached`, bit 31; for the roads until
+the frontier is empty), it takes the frontier's first item, marks its tile
+reached, and of its neighbours on the map (in the order of a table at Steam
+0x0068d620, GOG 0x0067057c: the diagonal steps 1, 3, 5, 7 first, then 2, 4,
+6, 8; the coordinates wrapped once where the map wraps, the tile's place
+from its index by a division by the net's half width, which traps where it
+is 0) those not reached, and for the roads not in the frontier, it asks the
+movement cost. A step it may take costs, in the top 16 bits, the cost, and
+below: 1 into the player's own territory, 2 into no one's or a partner's
+(right of passage), 3 into another's; with `by_terrain` (0x2) the
+destination's terrain cost once more (`tile_movement_cost`, not times the
+rate); and for an AI, a quarter of the units of its unit's type on the tile
+(`count_units_at` filter 1, for a unit of a type with AI strategy bit 0,
+offence), and unless `by_terrain` or the roads, a fifth of what the
+destination's defence lacks of 100 (the tile's `tile_defence_bonus`, the
+buildings' `building_defence_bonus_at`, and on the last step RULE's
+`river_defence_bonus` across a river of the tile it leaves), from 0 to 40.
+The sum, with the cost so far, is the tile's `cost` where it is less than
+the one the tile has in the frontier; with a unit, its moves left there
+are those at the tile it comes from less the cost, or its whole moves where
+that leaves none. Its `estimate`, the frontier's order (unsigned), is the
+cost plus the distance left (half the sum of the x and y distances, the
+short way round where the map wraps): in move points for a sea unit that
+does not take all terrain as roads, in moves (the top 16 bits) for others,
+and in tiles (the low bits) onto a railroad of a player it may enter; and
+the direction back (the opposite, by a table at Steam 0x0068d68c, GOG
+0x006705e8) is in bits 24 to 26, less 1. Its item goes in the list before
+the first of a greater estimate, or for the roads first.
+
+Then, unless for the roads, if the destination was reached: `length` gets
+its cost's top 16 bits. With no unit the result is the opposite of the
+destination's direction back, the last step's direction. With one, it walks
+back from the destination by the directions back, at most 257 steps, and
+gives the direction of the step that leaves the start; with `new_path`
+(0x100) the unit's path (0x1c0 cleared first) gets the directions of the
+other steps from the last, each through `add_path_step`, which adds one at
+the end of the unit's path (`path`, 0xc0, of 0x100 bytes, and its length
+at 0x1c0), and where it is full moves the path a byte to the front, the
+first dropped (Steam a byte at a time, GOG with `rep movsb`).
+
+The hand-written search has the two tables as constants. Its frame keeps
+neighbor_offset's offsets, at 0x30 and 0x2c below its entry esp, and calls
+below them; callers read nothing else of it, nor of what `add_path_step`
+leaves in eax (which differs between the releases: the count, or `this`).
+
+The tester runs the search over the cost's worlds (`path-search-net`),
+from places on the map to any (now and then the start itself or off the
+map), with the net's kept pair and the other the same two arrays, and with
+`keep_arrays` now and then the net's key the search's, so that it goes on
+from what the arrays hold. The direction tables keep the image's bytes
+(`image`). A net of width 0, whose search divides by it, is in random
+states only; a roads' search with no city at its start faults, as the
+original does.

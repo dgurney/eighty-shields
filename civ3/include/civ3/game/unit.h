@@ -391,6 +391,9 @@ Unit select_transport(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask);
 // left onto passable terrain, a tile no one holds or its owner's, or an
 // amphibious unit's attack; a carrier of aircraft only into a city.
 bool can_disembark_anything(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+// Adds a direction to the end of its path (civ3/game/path_search.cpp),
+// dropping the first where the path is full.
+void add_path_step(rc::Cpu& c, Unit u, int8_t direction);
 
 } // namespace units
 
@@ -425,6 +428,7 @@ CIV3_NATIVE(thiscall, civ3::units::can_move_to_adjacent_tile, unit_can_move_to_a
 CIV3_NATIVE(thiscall, civ3::units::can_load, unit_can_load);
 CIV3_NATIVE(thiscall, civ3::units::select_transport, unit_select_transport);
 CIV3_NATIVE(thiscall, civ3::units::can_disembark_anything, unit_can_disembark_anything);
+CIV3_NATIVE(thiscall, civ3::units::add_path_step, unit_add_path_step);
 
 namespace civ3::units {
 

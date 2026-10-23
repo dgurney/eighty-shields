@@ -153,11 +153,13 @@ order and register arguments as "<register>=<kind>":
   world's unit for the second), and their arguments: one of its BLDG, GOOD
   or PRTO records, one of the 21 tiles of a city, places of it, a player,
   and a bitmap and a bit of it (city_queries.py);
-- path-net, path-x, path-y, path-to-x, path-to-y, path-unit, path-player,
-  path-flags, path-direction, path-steps: the trade network of a units'
-  world with what the path search's movement cost reads beyond it, a place
-  on its map and a neighbour of it, the world's unit or none, a player, the
-  cost's flags, a direction and the search's steps (path_search.py);
+- path-net, path-search-net, path-x, path-y, path-to-x, path-to-y,
+  path-goal-x, path-goal-y, path-unit, path-player, path-flags,
+  path-direction, path-steps, path-walker: the trade network of a units'
+  world with what the path search reads beyond it (for the search with its
+  arrays), a place on its map, a neighbour of it and a destination, the
+  world's unit or none, a player, the flags, a direction, the search's
+  steps, and a unit's path (path_search.py);
 - bool: a byte's flag, 0 or 1, now and then with random high bytes;
 - one-of:<value>,...: one of the values (mostly, in random states); the
   edge states take bools' and one-of's edge cases from a hash of their
@@ -2364,14 +2366,16 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 vals[j] = player_queries.value(rng, lay, st, k.base, picks[j], ctx, places)
         # The path search's net, which makes a unit's world, and what goes
         # with it: its steps after its flags.
-        flags = None
-        for base in ("path-net", "path-x", "path-y", "path-to-x", "path-to-y", "path-unit", "path-player", "path-flags",
-                     "path-direction", "path-steps"):
+        flags, path = None, {}
+        for base in ("path-net", "path-search-net", "path-walker", "path-x", "path-y", "path-to-x", "path-to-y",
+                     "path-goal-x", "path-goal-y", "path-unit", "path-player", "path-flags", "path-direction",
+                     "path-steps"):
             for j, (_, k) in enumerate(args):
                 if k.base == base:
-                    vals[j] = path_search.value(rng, lay, st, base, picks[j], ctx, places, guests, flags)
+                    vals[j] = path[base] = path_search.value(rng, lay, st, base, picks[j], ctx, places, guests, flags)
                     if base == "path-flags":
                         flags = vals[j]
+        path_search.finish(rng, st, ctx, path)
         # The kinds that make a unit's world first.
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in unit_queries.FIRST):
             if k.base in unit_queries.KINDS:
