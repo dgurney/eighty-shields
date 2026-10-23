@@ -1311,6 +1311,9 @@ functions and sites of both releases.
   and leaves out the bytes the game saves without having set them with
   `--unset`, as `golden.sh` hashes the saves with `GOLDEN_UNSET=ignore`.
   It reads the saves the game compresses too, which it explodes.
+  `tools/tests/savedebug.py [--off] save.SAV` turns the game's debug mode on
+  or off in a save (the game object's `debug_bits`), keeping the file it
+  replaces as `save.SAV.bak`.
 - The value hash: `hash` also logs a hash of the game's state by value
   (`civ3/state/value_hash.cpp`), which does not depend on where memory is,
   so that the golden master can check a change that leaves memory otherwise
