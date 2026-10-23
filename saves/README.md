@@ -13,3 +13,4 @@ that made the save; both releases load all of them.
 | `hiewatha_after_score_win.SAV` | GOG | The same game after the score win. |
 | `xerxes_war_few_turns_from_score_win.SAV` | GOG | 2046 AD, Persia (Xerxes), Regent, Communism, 4 turns before the player wins on score at the end of the game in 2050 AD. Persia is at war with America and China, at peace with Greece and Japan. |
 | `xerxes_after_score_win_america_peace.SAV` | GOG | The same game in 2050 AD, after the score win, with peace signed with America; still at war with China. |
+| `huns_fall_of_rome_battles.SAV` | Steam | 324 AD, the "3 Fall of Rome" scenario's Huns, Regent, with 4 Marauders and 2 Catapults next to Sassanid Arbela and a Marauder next to Byzantine Nisibis, placed in debug mode (`tools/tests/savedebug.py`, Shift+F1), which is off again. `golden.sh`'s battles session (#122): bombardment, collateral damage, capturing a city and razing one. |

@@ -53,6 +53,16 @@
 #   knight and moves into German territory, and ends the turn: Germany
 #   demands the troops leave, the player asks for a right of passage, is
 #   refused and apologises, and the AI plays its turn.
+# - battles: saves/huns_fall_of_rome_battles.SAV, the "3 Fall of Rome"
+#   scenario's Huns with Catapults and Marauders (collateral damage, which no
+#   unit of the standard rules has) placed in debug mode next to Sassanid
+#   Arbela and Byzantine Nisibis (#122). A Catapult is ordered to bombard
+#   Arbela automatically (declaring war), another bombards an irrigated tile
+#   with no units, a Marauder takes Arbela, whose governor the player keeps,
+#   and another takes Nisibis, which, of size 1, is destroyed. Two turns end:
+#   the automatic bombardment runs at the end of the second, when the
+#   Catapult has moves again and, Arbela being the player's, no enemy next to
+#   it cancels its orders.
 #
 # The sessions that load a save open it from a folder of its own, so that the
 # install's saves don't affect the hashes. The sessions only save by
@@ -222,6 +232,20 @@ defeat="$load;hash$(returns 11);wait 10000;hash;quit"
 # it with go-to (g), end the turn, ask for a right of passage, apologise.
 skirmish="$load;click 258 168;wait idle;key g;wait idle;click 447 392;wait idle"
 skirmish+=";key shift+RETURN;wait idle;click 465 508;wait idle$(returns 12);hash;quit"
+# The units are picked from the menu of the tile's right-click (Activate ...).
+# Catapult: automatic bombardment (shift+b) of Arbela, declare war (pick "I
+# said DO IT", Return). Catapult: bombard (b) the irrigation south. Marauder:
+# attack Arbela (g), keep it, close its city screen. Then the Marauder west
+# of Nisibis attacks it, declaring war.
+battles="$load;hash;click 510 373 right;wait idle;click 600 416;wait idle;key shift+b;wait idle"
+battles+=";move 575 405;wait idle;click 575 405;wait idle;click 660 244;wait idle;key RETURN;wait idle"
+battles+=";click 510 373 right;wait idle;click 600 433;wait idle;key b;wait idle"
+battles+=";move 510 437;wait idle;click 510 437;wait idle"
+battles+=";click 510 373 right;wait idle;click 600 450;wait idle;key g;wait idle"
+battles+=";move 575 405;wait idle;click 575 405;wait idle$(returns 2);key ESCAPE;wait idle"
+battles+=";click 125 300 right;wait idle;click 280 377;wait idle;key g;wait idle"
+battles+=";move 575 345;wait idle;click 575 345;wait idle;click 660 244;wait idle$(returns 3)"
+battles+=";key shift+RETURN;wait idle$(returns 6);key shift+RETURN;wait idle;hash;quit"
 
 play benchmark saves/benchmark_civ3complete.SAV "$benchmark" &
 play doomstacked saves/doomstacked_gog.SAV "$doomstacked" &
@@ -230,6 +254,7 @@ play idleworkers saves/idle_workers_gog.SAV "$idleworkers" &
 play victory saves/hiewatha_close_to_score_win.SAV "$victory" &
 play defeat saves/doomstack_almost_dead.sav "$defeat" &
 play skirmish saves/doomstacked_gog.SAV "$skirmish" &
+play battles saves/huns_fall_of_rome_battles.SAV "$battles" &
 wait
 report benchmark 5
 report doomstacked 2
@@ -238,6 +263,7 @@ report idleworkers 2
 report victory 2
 report defeat 2
 report skirmish 1
+report battles 2 2
 exit $failed
 exit
 }
