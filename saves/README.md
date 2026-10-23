@@ -11,3 +11,5 @@ that made the save; both releases load all of them.
 | `idle_workers_gog.SAV` | GOG | 1345 AD, Iroquois, Regent. Loads into the end-of-turn wait, where two idle automated Workers in Pompeii search for a path on every pass of the turn loop, making the UI lag (#63). `golden.sh`'s idleworkers session. |
 | `hiewatha_close_to_score_win.SAV` | GOG | An Iroquois (Hiawatha) game shortly before the player wins on score at the end of the game, which ends after its next AI turn. `golden.sh`'s victory session. |
 | `hiewatha_after_score_win.SAV` | GOG | The same game after the score win. |
+| `xerxes_war_few_turns_from_score_win.SAV` | GOG | 2046 AD, Persia (Xerxes), Regent, Communism, 4 turns before the player wins on score at the end of the game in 2050 AD. Persia is at war with America and China, at peace with Greece and Japan. |
+| `xerxes_after_win_peace.SAV` | GOG | The same game in 2050 AD, after the score win, with peace signed with America; still at war with China. |
