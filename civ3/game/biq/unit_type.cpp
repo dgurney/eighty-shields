@@ -106,9 +106,10 @@ CIV3_THISCALL(int_list_read, 2) {
 		v.last().set(end);
 	}
 	// Where the file ends before the record, fread reads short and the int
-	// keeps what the slot held: the last int read, or for the first the 0
-	// here as in GOG's, where Steam's reads into the stream's slot and keeps
-	// the stream's address. The scenario is broken either way.
+	// keeps what the slot held: the last int read, or for the first an
+	// uninitialised local that each build placed in another dead slot,
+	// Steam's in the stream's. The game faults on such a scenario before it
+	// uses the list (docs/re/bic.md).
 	for (int32_t i = 0; i < list.count(); ++i)
 		if (in.field(slot, 4)) v.first()[static_cast<uint32_t>(i)] = static_cast<int32_t>(rc::rd32(c.mem, slot));
 	return list.count();

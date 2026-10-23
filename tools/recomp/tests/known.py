@@ -91,8 +91,9 @@ KNOWN: list[Known] = [
           "the game has none", Allow(STATUS), 6624, 6624),
     Known(r"^function Civ3Conquests\.exe:00659350 \|", CYRIX, ANY, 24, 0, "steam"),
     Known(r"^override unit_type_read \| civ3_unit_type_read against Civ3Conquests\.exe:005f4d20$",
-          "a list's first int that the file ends before is 0, as in GOG's, where Steam's reads it into the stream's "
-          "argument slot and keeps the stream's address: only a broken scenario has one (int_list_read)",
+          "a list's first int that the file ends before is an uninitialised local's, which GOG's build keeps in the "
+          "slot of the 0 and Steam's in the stream's argument slot; the hand-written one gives 0, and the game "
+          "faults on such a scenario before it uses the list (int_list_read, docs/re/bic.md)",
           Allow(MEM), 10, 0, "steam"),
     Known(r"^function Civ3Conquests\.exe:00642320 \|", CYRIX, ANY, 0, 24, "gog"),
     Known(r"^function jgl\.dll:100574c1 \|", EXP_TABLE, ANY, 3, 0, "steam"),

@@ -273,12 +273,16 @@ capacity of its block). Its reader reads the first field, then the count;
 it resizes the vector to the count (`insert(end, n, &zero)` 0x004c9430 /
 0x0057aff0 or `destroy(first + count, end)` 0x004c9640 / 0x004c1e80), then
 reads each int while 4 bytes are left: an int not read keeps its value, 0
-for a new one. Where the file ends before the record, the loader still
-succeeds (it stops at the next section tag it cannot read), and fread
-reads into an argument slot: each int left gets the last one read, or
-for the first, Steam's stream address and GOG's 0. The hand-written
-reader gives GOG's in both, as only a broken scenario has such a list.
-With less than 4 bytes left it resets the list. The
+for a new one. Where the file ends before the record, fread reads short
+and each int left gets what its local held: the last int read, or for
+the first an uninitialised local's value. The compiler put that local
+in a dead argument slot, which each build chose differently: Steam's
+holds the stream's address, GOG's the 0 that new ints are copied from.
+The hand-written reader gives 0 in both. The loader still reports
+success (it stops at the next section tag it cannot read), but Steam's
+game then faults while starting such a scenario, in 0x004dadf0, without
+the sections after PRTO; with or without overrides, so before it uses
+the list. With less than 4 bytes left it resets the list. The
 constructor copies an uninitialised byte of its frame into each vector's
 allocator byte (0 in the benchmark).
 
