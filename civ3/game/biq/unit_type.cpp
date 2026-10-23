@@ -74,10 +74,9 @@ CIV3_THISCALL(int_list_read, 2) {
 	const IntList list(c, c.ecx);
 	const uint32_t stream = A(0), record = A(1);
 	const IntVector v = list.items();
-	// The argument slots, which the original keeps its numbers in: the 0
-	// whose address the insert takes for new ints, and where each int is
-	// read.
-	const uint32_t stream_slot = c.esp + 4, record_slot = c.esp + 8;
+	// The record's argument slot, which the original keeps the 0 in whose
+	// address the insert takes for new ints, and reads each int into.
+	const uint32_t slot = c.esp + 8;
 	civ3::biq::RecordReader in(c, stream, record);
 	if (in.left() < 4) {
 		list.unknown_0() = 1;
@@ -97,20 +96,19 @@ CIV3_THISCALL(int_list_read, 2) {
 	in.field(list.unknown_0().addr, 4);
 	if (in.left() < 4) return in.left();
 	in.field(list.count().addr, 4);
-	rc::wr32(c.mem, record_slot, 0);
+	rc::wr32(c.mem, slot, 0);
 	const uint32_t count = list.count();
 	if (vector_size(v) < count) {
-		civ3::call_method(c, civ3_int_vector_insert, v.addr, {v.last().get(), count - vector_size(v), record_slot});
+		civ3::call_method(c, civ3_int_vector_insert, v.addr, {v.last().get(), count - vector_size(v), slot});
 	} else if (v.first() && count < vector_size(v)) {
 		const uint32_t end = v.first().get() + count * 4;
 		civ3::call_method(c, civ3_int_vector_destroy, v.addr, {end, v.last().get()});
 		v.last().set(end);
 	}
-	// Steam reads each int into the stream's slot, GOG into the record's. That
-	// is a difference of the game's: where the file ends before the record,
-	// fread reads short and the int keeps what the slot held, Steam's the
-	// stream's address and GOG's the last int read (or the 0).
-	const uint32_t slot = civ3::release_is_gog ? record_slot : stream_slot;
+	// Where the file ends before the record, fread reads short and the int
+	// keeps what the slot held: the last int read, or for the first the 0
+	// here as in GOG's, where Steam's reads into the stream's slot and keeps
+	// the stream's address. The scenario is broken either way.
 	for (int32_t i = 0; i < list.count(); ++i)
 		if (in.field(slot, 4)) v.first()[static_cast<uint32_t>(i)] = static_cast<int32_t>(rc::rd32(c.mem, slot));
 	return list.count();

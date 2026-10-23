@@ -1,5 +1,7 @@
 """Known differences: where the recompiled code differs from the CPU by
-design (see docs/recomp-verification.md), and exactly how much.
+design (see docs/recomp-verification.md), or a hand-written function from
+the original where the difference changes nothing that matters, and
+exactly how much.
 
 Each entry names the tests it covers (a regex on "<group> | <desc>") and
 the differences it allows. The driver checks every state against that
@@ -88,6 +90,10 @@ KNOWN: list[Known] = [
     Known(r"^(shld|shrd) r16, r16, imm \|", "shld/shrd with 16-bit operands are not translated (lift error, traps); "
           "the game has none", Allow(STATUS), 6624, 6624),
     Known(r"^function Civ3Conquests\.exe:00659350 \|", CYRIX, ANY, 24, 0, "steam"),
+    Known(r"^override unit_type_read \| civ3_unit_type_read against Civ3Conquests\.exe:005f4d20$",
+          "a list's first int that the file ends before is 0, as in GOG's, where Steam's reads it into the stream's "
+          "argument slot and keeps the stream's address: only a broken scenario has one (int_list_read)",
+          Allow(MEM), 10, 0, "steam"),
     Known(r"^function Civ3Conquests\.exe:00642320 \|", CYRIX, ANY, 0, 24, "gog"),
     Known(r"^function jgl\.dll:100574c1 \|", EXP_TABLE, ANY, 3, 0, "steam"),
     Known(r"^function jgl\.dll:100593e1 \|", EXP_TABLE, ANY, 0, 4, "gog"),
