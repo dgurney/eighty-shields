@@ -771,6 +771,38 @@ void SDLCALL on_pull(void*, SDL_AudioStream* stream, int bytes, int) {
 	}
 }
 
+bool open_device(SDL_AudioStreamCallback pull) {
+	if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+		RC_ERROR("sound: no audio (%s); the game runs without sound", SDL_GetError());
+		return false;
+	}
+	const SDL_AudioSpec spec{SDL_AUDIO_F32, 2, static_cast<int>(g_engine.out_rate)};
+	g_out.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, pull, nullptr);
+	if (!g_out.stream) {
+		RC_ERROR("sound: cannot open the audio device (%s); the game runs without sound", SDL_GetError());
+		SDL_QuitSubSystem(SDL_INIT_AUDIO);
+		return false;
+	}
+	return true;
+}
+
+// Watch mode: the pump renders in bursts, a frame's worth or more apart, so
+// a little silence ahead of the first block keeps the device from running dry
+// between them. A queue that grew anyway (the clock fell behind and caught up)
+// is dropped rather than heard late.
+void play_virtual(const float* buf, uint32_t frames) {
+	int queued = SDL_GetAudioStreamQueued(g_out.stream);
+	if (queued > static_cast<int>(g_engine.out_rate / 2 * 8)) {
+		SDL_ClearAudioStream(g_out.stream);
+		queued = 0;
+	}
+	if (queued <= 0) {
+		const std::vector<float> lead(g_engine.out_rate / 20 * 2);
+		SDL_PutAudioStreamData(g_out.stream, lead.data(), static_cast<int>(lead.size() * sizeof(float)));
+	}
+	if (!SDL_PutAudioStreamData(g_out.stream, buf, static_cast<int>(frames * 8))) RC_ERROR("sound: %s", SDL_GetError());
+}
+
 } // namespace
 
 Engine& engine() { return g_engine; }
@@ -783,6 +815,7 @@ void advance_virtual_time() {
 		const uint32_t n = static_cast<uint32_t>(std::min<uint64_t>(kBlock, due - g_out.virtual_frames));
 		g_engine.render(buf, n);
 		g_out.virtual_frames += n;
+		if (g_out.stream) play_virtual(buf, n);
 	}
 }
 
@@ -795,17 +828,9 @@ bool Engine::open_output() {
 		g_out.virtual_time = true;
 		g_out.virtual_start_us = clock::now_us();
 		RC_INFO("sound: driven by the virtual clock");
-		return true;
-	}
-	if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
-		RC_ERROR("sound: no audio (%s); the game runs without sound", SDL_GetError());
-		return false;
-	}
-	const SDL_AudioSpec spec{SDL_AUDIO_F32, 2, static_cast<int>(out_rate)};
-	g_out.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, on_pull, nullptr);
-	if (!g_out.stream) {
-		RC_ERROR("sound: cannot open the audio device (%s); the game runs without sound", SDL_GetError());
-		SDL_QuitSubSystem(SDL_INIT_AUDIO);
+		// What the device plays is fed from the pump, not pulled by it.
+		if (!clock::watching() || !open_device(nullptr)) return true;
+	} else if (!open_device(on_pull)) {
 		return false;
 	}
 	SDL_ResumeAudioStreamDevice(g_out.stream);

@@ -416,11 +416,13 @@ void push_mouse(int sx, int sy, int button, bool down, bool move_only) {
 	if (move_only) {
 		ev.type = SDL_EVENT_MOUSE_MOTION;
 		ev.motion.windowID = SDL_GetWindowID(display::window());
+		ev.motion.which = kScriptDevice;
 		ev.motion.x = wx;
 		ev.motion.y = wy;
 	} else {
 		ev.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
 		ev.button.windowID = SDL_GetWindowID(display::window());
+		ev.button.which = kScriptDevice;
 		ev.button.button = static_cast<Uint8>(button);
 		ev.button.down = down;
 		ev.button.clicks = 1;
@@ -434,6 +436,7 @@ void push_key(SDL_Keycode key, bool down, SDL_Keymod mod = SDL_KMOD_NONE) {
 	SDL_Event ev{};
 	ev.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
 	ev.key.windowID = SDL_GetWindowID(display::window());
+	ev.key.which = kScriptDevice;
 	ev.key.key = key;
 	ev.key.scancode = SDL_GetScancodeFromKey(key, nullptr);
 	ev.key.mod = mod;

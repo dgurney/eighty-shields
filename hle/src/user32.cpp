@@ -495,8 +495,25 @@ void save_screenshot() {
 	if (autotest::save_screenshot(host.string())) vfs::written(guest); // it reports failures itself
 }
 
+// A watched session (clock::watching) takes its input from its script alone,
+// so it stays the session it replays.
+bool host_input(const SDL_Event& ev) {
+	switch (ev.type) {
+	case SDL_EVENT_KEY_DOWN:
+	case SDL_EVENT_KEY_UP: return ev.key.which != autotest::kScriptDevice;
+	case SDL_EVENT_MOUSE_MOTION: return ev.motion.which != autotest::kScriptDevice;
+	case SDL_EVENT_MOUSE_BUTTON_DOWN:
+	case SDL_EVENT_MOUSE_BUTTON_UP: return ev.button.which != autotest::kScriptDevice;
+	case SDL_EVENT_MOUSE_WHEEL:
+	case SDL_EVENT_WINDOW_FOCUS_GAINED:
+	case SDL_EVENT_WINDOW_FOCUS_LOST: return true;
+	default: return false;
+	}
+}
+
 void handle_event(const SDL_Event& ev) {
 	if (display::handle_event(ev)) return; // Alt+Enter
+	if (clock::watching() && host_input(ev)) return;
 	switch (ev.type) {
 	case SDL_EVENT_KEY_DOWN:
 		if (ev.key.key == SDLK_F12) { // the screenshot key never reaches the game
@@ -728,7 +745,8 @@ HLE_API("user32", CreateWindowExA, 12) {
 	if (hwnd == g_main) {
 		display::init();
 		display::set_title(title.c_str());
-		sync_lock_keys();
+		// Not the watcher's Num Lock: a headless run has none on.
+		if (!clock::watching()) sync_lock_keys();
 	}
 	// CREATESTRUCTA for WM_NCCREATE/WM_CREATE.
 	const uint32_t cs = galloc(48);

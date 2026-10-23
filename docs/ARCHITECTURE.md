@@ -1316,6 +1316,13 @@ functions and sites of both releases.
   `tools/tests/savedebug.py [--off] save.SAV` turns the game's debug mode on
   or off in a save (the game object's `debug_bits`), keeping the file it
   replaces as `save.SAV.bak`.
+- `CIV3R_WATCH=1`, with `CIV3R_DETERMINISTIC=1` in a window, is for watching
+  a scripted session: the virtual clock sleeps rather than run ahead of the
+  host's (time it fell behind is not made up), the sound it renders plays,
+  and the window's input and focus are ignored, so the session is the one it
+  replays. `golden.sh --watch[=<session>,...]` plays its sessions this way,
+  one at a time, with `CIV3R_SETTINGS=<file>` (settings read from that file
+  instead of `civ3remaster.ini`) holding the game at 1024x768.
 - The value hash: `hash` also logs a hash of the game's state by value
   (`civ3/state/value_hash.cpp`), which does not depend on where memory is,
   so that the golden master can check a change that leaves memory otherwise

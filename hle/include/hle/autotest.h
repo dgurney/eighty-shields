@@ -24,6 +24,9 @@ void polled(const rc::Cpu& c);
 // is not work: it does not count towards the gaps between looks for input.
 void charged(uint64_t us);
 bool save_screenshot(const std::string& path);
+// The mouse and keyboard the script's input comes from (the SDL events'
+// `which`), which no device of the host's is.
+inline constexpr uint32_t kScriptDevice = 0x43495633;
 // The state hash by value (civ3/state/value_hash.cpp), which `hash` logs
 // beside the memory's: with `dump`, it writes each value's path and value
 // there; it counts the pointers it could only hash as not null.

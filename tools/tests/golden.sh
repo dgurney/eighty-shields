@@ -19,6 +19,9 @@
 #   tools/tests/golden.sh [build dir [save dir]] > hashes.txt
 #   diff baseline.txt hashes.txt
 #
+# With --watch first, the sessions play one at a time in a window, with
+# sound, at the speed of a game played (CIV3R_WATCH), and --watch=battles,victory
+# plays only those. They play the same game and print the same hashes.
 # With a save dir, the saves are kept there as <session>.SAV, for
 # tools/tests/savediff.py to show where they differ from a baseline's.
 # With VALUE_DUMP_DIR set, each session writes the values its value hashes
@@ -95,6 +98,12 @@
 {
 set -euo pipefail
 
+watch=
+if [[ ${1:-} == --watch || ${1:-} == --watch=* ]]; then
+	watch=,
+	[[ $1 == --watch=* ]] && watch=",${1#--watch=},"
+	shift
+fi
 build=${1:-build}
 saves=${2:-}
 : "${CIV3_DIR:?set CIV3_DIR to the Civilization III Complete install}"
@@ -115,10 +124,23 @@ save_hash() {
 	fi
 }
 
+# Whether --watch left the session `name` out.
+skipped() {
+	[[ -n $watch && $watch != , && $watch != *",$1,"* ]]
+}
+
 # Plays `script` as the session `name` in $work/<name>, over `save` unless
-# it is empty.
+# it is empty: in the background, or watched, one after another.
 play() {
-	local name=$1 save=$2 script=$3 dir=$work/$1
+	if [[ -z $watch ]]; then
+		play_session "$@" &
+	elif ! skipped "$1"; then
+		play_session "$@"
+	fi
+}
+
+play_session() {
+	local name=$1 save=$2 script=$3 dir=$work/$1 display
 	# The overlay's own conquests.ini keeps the install's preferences out of the
 	# run, and its "Latest Save" opens the Load dialog in a folder that holds only
 	# this save, so the install's saves don't affect the hashes either. An empty
@@ -135,7 +157,14 @@ play() {
 	else
 		printf '[Conquests]\r\n' >"$dir/overlay/Conquests/conquests.ini"
 	fi
-	if ! in_slot env SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_DETERMINISTIC=1 \
+	display=(SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy)
+	if [[ -n $watch ]]; then
+		# The scripts click where the game's screen is 1024x768, as on the
+		# offscreen display, whatever the window.
+		printf '[Display]\nGameWidth=1024\nGameHeight=768\n' >"$dir/civ3remaster.ini"
+		display=(CIV3R_WATCH=1 "CIV3R_SETTINGS=$dir/civ3remaster.ini")
+	fi
+	if ! in_slot env "${display[@]}" CIV3R_DETERMINISTIC=1 \
 		CIV3R_OVERLAY="$dir/overlay" CIV3R_SCRIPT="$script" CIV3_DIR="$CIV3_DIR" \
 		${STACK_AUDIT_DIR:+"CIV3R_STACK_AUDIT=$STACK_AUDIT_DIR/$name.tsv"} \
 		${HEAP_AUDIT_DIR:+"CIV3R_HEAP_AUDIT=$HEAP_AUDIT_DIR/$name.tsv"} \
@@ -155,6 +184,7 @@ play() {
 failed=0
 report() {
 	local name=$1 hashes=$2 expected=${3:-1} dir=$work/$1 found autosaves k
+	skipped "$name" && return
 	if [[ -e $dir/error ]]; then
 		tail -20 "$dir/log" >&2
 		echo "golden.sh: $name: $(cat "$dir/error")" >&2
@@ -258,15 +288,15 @@ battles+=";key shift+RETURN;wait idle$(returns 6);key shift+RETURN;wait idle;has
 amphibious="$load;hash;key g;wait idle;move 574 341;wait idle;click 574 341;wait idle"
 amphibious+=";click 660 244;wait idle;key RETURN;wait idle;key shift+RETURN;wait idle;hash;quit"
 
-play benchmark saves/benchmark_civ3complete.SAV "$benchmark" &
-play doomstacked saves/doomstacked_gog.SAV "$doomstacked" &
-play newgame "" "$newgame" &
-play idleworkers saves/idle_workers_gog.SAV "$idleworkers" &
-play victory saves/hiewatha_close_to_score_win.SAV "$victory" &
-play defeat saves/doomstack_almost_dead.sav "$defeat" &
-play skirmish saves/doomstacked_gog.SAV "$skirmish" &
-play battles saves/huns_fall_of_rome_battles.SAV "$battles" &
-play amphibious saves/huns_amphibious_marauder.SAV "$amphibious" &
+play benchmark saves/benchmark_civ3complete.SAV "$benchmark"
+play doomstacked saves/doomstacked_gog.SAV "$doomstacked"
+play newgame "" "$newgame"
+play idleworkers saves/idle_workers_gog.SAV "$idleworkers"
+play victory saves/hiewatha_close_to_score_win.SAV "$victory"
+play defeat saves/doomstack_almost_dead.sav "$defeat"
+play skirmish saves/doomstacked_gog.SAV "$skirmish"
+play battles saves/huns_fall_of_rome_battles.SAV "$battles"
+play amphibious saves/huns_amphibious_marauder.SAV "$amphibious"
 wait
 report benchmark 5
 report doomstacked 2

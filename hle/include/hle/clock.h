@@ -13,6 +13,10 @@
 namespace hle::clock {
 
 bool deterministic();
+// CIV3R_WATCH=1 with deterministic mode: for watching a scripted session. The
+// virtual clock runs no faster than the host's and the sound it renders is
+// played, so the session looks and sounds as played, and plays the same game.
+bool watching();
 uint64_t now_us(); // since startup
 uint64_t now_ns(); // since startup, at the host clock's resolution
 // Called by the time-query APIs; in deterministic mode time moves forward a

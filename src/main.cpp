@@ -132,7 +132,10 @@ int main(int argc, char** argv) {
 	RC_INFO("Civilization III Complete (%s release) at %s", CIV3R_RELEASE, root.string().c_str());
 
 	// The bundle's settings sit with its saves, at the top of the overlay.
-	hle::load_config(((in_bundle ? *overlay : self_dir()) / "civ3remaster.ini").string());
+	// CIV3R_SETTINGS names another file, for tests that need their own.
+	const char* settings = std::getenv("CIV3R_SETTINGS");
+	hle::load_config(settings && *settings ? std::string(settings)
+	                                       : ((in_bundle ? *overlay : self_dir()) / "civ3remaster.ini").string());
 	hle::autotest::init();
 	SDL_SetAppMetadata("Civilization III Remaster", "0.1", "dev.gurney.civ3remaster");
 	if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
