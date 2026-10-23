@@ -178,10 +178,7 @@ int32_t max_move_points(rc::Cpu& c, Unit u) {
 	int32_t fewest = -1;
 	each_in_army(c, u, s, depth, false, [&](const Unit& other) {
 		const auto moves = [&] { return direct_at<max_move_points>(c, depth, other); };
-		if (release_is_gog) {
-			const int32_t m = moves();
-			if (fewest == -1 || fewest >= m) fewest = fewest == -1 ? m : moves();
-		} else if (fewest == -1) {
+		if (fewest == -1) {
 			fewest = moves();
 		} else if (fewest >= moves()) {
 			fewest = moves();
