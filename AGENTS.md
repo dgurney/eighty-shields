@@ -28,6 +28,13 @@ the docs.
   constraint of the transition, not a goal. The golden master's verdict is the
   value hashes and the saves without their unset bytes; the memory hashes are a
   debugging aid (`docs/ARCHITECTURE.md`, "What a hand-written function keeps").
+- The two releases are the same game. Where their code differs only in how
+  each build's compiler arranged it (the order of calls, what it inlined, a
+  value read once or twice), don't write a branch for each release to match
+  it. A release branch is for a real difference: a global or function one
+  release lacks, or a rule that differs (fields at other offsets are the
+  typed views' job). If a check flags a difference of order that changes
+  nothing the game reads, show that, then make the check accept it.
 - Generated code (`build/gen/`) is derived from the user's game files: never
   commit it. The same goes for anything copied from the game install, `re/`
   (Ghidra project, exports) and `re/thirdparty/` (C3X has no licence: read, don't copy).
