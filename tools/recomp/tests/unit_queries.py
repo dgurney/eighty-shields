@@ -45,6 +45,8 @@ registers the kinds among its combined ones, whose edge cases combine:
   query-y before them, mostly, else that place or one farther;
 - query-here-x, query-here-y: as query-at-x and query-at-y, of a query-unit's
   world;
+- query-near: another unit of a query-unit's world for the battle's odds,
+  mostly one around it, else one on its tile or the unit itself;
 - query-rival, query-strength: another unit of a query-unit's world for the
   choice of defender (civ3/game/combat.cpp), mostly one on its tile, else
   none or the unit itself, and a strength, mostly small so that two are often
@@ -98,6 +100,9 @@ SEA = 1
 # The experience levels (EXPR, 0x2c bytes) and their hit points.
 EXPR_SIZE, EXPR_HP = 0x2C, 0x24
 LEVELS = 4
+# The difficulty levels (DIFF, 0x7c bytes) and their bonus against
+# barbarians.
+DIFF_SIZE, DIFF_BARBARIAN, DIFFS = 0x7C, 0x64, 3
 # A player's fields that the queries read (player.h), the scenario's
 # civilizations (0x974 bytes, a vtable first), and how many of them the
 # world has.
@@ -132,7 +137,8 @@ KINDS = {"query-unit": len(UNIT_WORLDS), "query-unit-type": 1, "query-owner": OW
          "query-y": PLACE_EDGES, "query-game-setup": len(SETUP_COUNTS), "query-civ": CIV_EDGES,
          "query-at-x": 2, "query-at-y": 2, "query-filter": FILTERS + 1,
          "query-filter-arg": len(FILTER_ARGS), "query-passenger": 3, "query-direction": 3, "query-step-x": 3,
-         "query-step-y": 3, "query-here-x": 2, "query-here-y": 2, "query-rival": 3, "query-strength": 4}
+         "query-step-y": 3, "query-here-x": 2, "query-here-y": 2, "query-rival": 3, "query-strength": 4,
+         "query-near": 3}
 # The neighbours of a tile (x + y is even on the map): the diagonal steps
 # and the straight ones, two apart.
 NEIGHBOURS = [(1, -1), (2, 0), (1, 1), (0, 2), (-1, 1), (-2, 0), (-1, -1), (0, -2)]
@@ -286,6 +292,14 @@ def rules(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     for i in range(LEVELS):
         struct.pack_into("<i", levels, EXPR_SIZE * i + EXPR_HP, rng.randrange(-1, 6))
     w32(st, places["scenario_experience"], place(lay, st, bytes(levels)))
+    if "scenario_difficulties" in places:
+        diffs = bytearray(rng.randbytes(DIFF_SIZE * DIFFS))
+        for i in range(DIFFS):
+            struct.pack_into("<i", diffs, DIFF_SIZE * i + DIFF_BARBARIAN, rng.choice((0, 25, 50, -20)))
+        w32(st, places["scenario_difficulties"], place(lay, st, bytes(diffs)))
+    if "players_difficulty" in places:
+        for k in range(PLAYERS):
+            w32(st, places["players_difficulty"] + PLAYER_SIZE * k, rng.randrange(DIFFS))
     if rate is None:
         rate = rng.choice((3, 3, 3, 1, 0)) if rng.random() < 0.95 else rng.getrandbits(32)
     w32(st, places["scenario_road_movement_rate"], rate)
@@ -497,6 +511,13 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
             raise RuntimeError("a query-rival needs a query-unit before it")
         e = edge if edge is not None else rng.choices(range(3), (2, 8, 1))[0]
         return [0, rng.choice(q["stack"] or [q["unit"]]), q["unit"]][e]
+    if base == "query-near":
+        q = ctx.get("query")
+        if q is None or "unit" not in q:
+            raise RuntimeError("a query-near needs a query-unit before it")
+        e = edge if edge is not None else rng.choices(range(3), (8, 2, 1))[0]
+        pick = [q["near"], q["stack"], [q["unit"]]][e] or q["stack"] or [q["unit"]]
+        return rng.choice(pick)
     if base == "query-strength":
         e = edge if edge is not None else rng.choices(range(4), (12, 1, 1, 1))[0]
         return [rng.randrange(3), 0, M32, rng.getrandbits(32)][e]

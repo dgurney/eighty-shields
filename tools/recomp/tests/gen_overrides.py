@@ -141,12 +141,12 @@ order and register arguments as "<register>=<kind>":
   query-x, query-y, query-game-setup, query-civ, query-at-x, query-at-y,
   query-filter, query-filter-arg, query-passenger, query-direction,
   query-step-x, query-step-y, query-here-x, query-here-y, query-rival,
-  query-strength: a unit of a world
+  query-strength, query-near: a unit of a world
   of units, armies and stacks on a map-world, with the rules and players
   its queries read, a unit type of such rules, the GAME object's alliances,
   places of such a world and their neighbours, the count's filters and
-  their arguments, another unit of the world, a direction, and a rival
-  defender and a strength (unit_queries.py);
+  their arguments, another unit of the world, a direction, a rival
+  defender and a strength, and a unit around (unit_queries.py);
 - city-world, city-world-units, city-building, city-resource,
   city-unit-type, city-neighbor, city-at-x, city-at-y, city-player,
   city-bitmap, city-bit: a city of a world of cities, with the rules,
@@ -1342,6 +1342,16 @@ GAME_STUBS = {
     "map_river_within": Guest(3, RESULT + ("ret 12",), this=True, game=True),
     "map_lake_within": Guest(3, RESULT + ("ret 12",), this=True, game=True),
     "tile_resource_visible_to": Guest(1, RESULT + OWNER + ("ret 4",), this=True, game=True),
+    # What the battle's functions call (civ3/game/combat.cpp): the river's
+    # bonus, a unit's army's bonus, the game's preferences, and the despawn
+    # of a unit in a network game, which sends a message. The call log has
+    # them with their objects and arguments, and their results are the
+    # queue's. The fortification and the moves left, whose results some of
+    # the originals drop, run as they are: they read only.
+    "map_river_defence_bonus": Guest(4, RESULT + ("ret",), game=True),
+    "unit_army_bonus": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "game_preferences_for": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "mp_despawn": Guest(6, RESULT + ("ret 24",), this=True, game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1367,7 +1377,9 @@ STUBS = {
               0x00576740: "player_can_build_improvement", 0x004b5260: "city_largest_adjacent_sea",
               0x004c28f0: "city_resisting_citizens", 0x005fe8a0: "map_largest_adjacent_sea",
               0x00603850: "map_has_fresh_water", 0x00603680: "map_river_within", 0x00603750: "map_lake_within",
-              0x005e9710: "tile_resource_visible_to"},
+              0x005e9710: "tile_resource_visible_to", 0x00579700: "map_river_defence_bonus",
+              0x005cb670: "unit_army_bonus",
+              0x005438f0: "game_preferences_for", 0x00476f70: "mp_despawn"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -1390,7 +1402,9 @@ STUBS = {
             0x0056a2a0: "player_can_build_improvement", 0x004ae280: "city_largest_adjacent_sea",
             0x004bb2a0: "city_resisting_citizens", 0x005eedb0: "map_largest_adjacent_sea",
             0x005f39e0: "map_has_fresh_water", 0x005f37f0: "map_river_within", 0x005f38c0: "map_lake_within",
-            0x005da1a0: "tile_resource_visible_to"},
+            0x005da1a0: "tile_resource_visible_to", 0x0056cd80: "map_river_defence_bonus",
+            0x005bcae0: "unit_army_bonus",
+            0x005392d0: "game_preferences_for", 0x00474140: "mp_despawn"},
 }
 
 
@@ -3184,12 +3198,13 @@ class Relocation:
         return IAT_PLACE + a - lo if lo <= a < hi else ABS + (a & 0xFFFF)
 
 
-def data_refs(img, i: ix.Instruction) -> tuple[list[int], list[int]]:
+def data_refs(img, i: ix.Instruction, constants: tuple[int, ...] = ()) -> tuple[list[int], list[int]]:
     """The game addresses in `i` that a copy relocates: memory displacements
     and 32-bit immediates. Absolute memory operands are relocated as in
     gen_funcs, and so is any other reference into the image's data
     (sections that are not code): a displacement next to registers (a
-    table) or an immediate (an address taken)."""
+    table) or an immediate (an address taken), but for the immediates that
+    the override's `constants` say are numbers."""
     def data(a: int) -> bool:
         sec = img.section_of(a)
         return sec is not None and not sec.executable
@@ -3201,16 +3216,17 @@ def data_refs(img, i: ix.Instruction) -> tuple[list[int], list[int]]:
             d = i.memory_displacement & M32
             if i.memory_base == i.memory_index == ix.Register.NONE and i.mnemonic != ix.Mnemonic.LEA or data(d):
                 disps.append(d)
-        elif kind == ix.OpKind.IMMEDIATE32 and data(i.immediate32):
+        elif kind == ix.OpKind.IMMEDIATE32 and data(i.immediate32) and i.immediate32 not in constants:
             imms.append(i.immediate32)
     return disps, imms
 
 
-def relocate(img, i: ix.Instruction, raw: bytes, relocated: Relocation) -> tuple[bytes, dict[int, bytes]]:
+def relocate(img, i: ix.Instruction, raw: bytes, relocated: Relocation,
+             constants: tuple[int, ...] = ()) -> tuple[bytes, dict[int, bytes]]:
     """function_info's relocation for the copies (data_refs): the bytes of
     `i` with its references relocated, and the game's initial values of the
     globals it reads absolutely."""
-    disps, imms = data_refs(img, i)
+    disps, imms = data_refs(img, i, constants)
     if not disps and not imms:
         return raw, {}
     i = ix.Decoder(32, raw, ip=i.ip).decode()  # a copy: the program's instruction stays
@@ -3255,12 +3271,12 @@ def game_names(release: str, img) -> overrides_toml.Names:
     return overrides_toml.Names(gl, im, {g: n for g, n in sizes.items() if n != 4}, entries, frozenset(apart))
 
 
-def ref_sizes(img, i: ix.Instruction) -> dict[int, int]:
+def ref_sizes(img, i: ix.Instruction, constants: tuple[int, ...] = ()) -> dict[int, int]:
     """data_refs with the bytes each reference reaches as far as the
     instruction shows: an absolute operand's size; one byte for a table
     (its extent is that of the named global it is, if any) and for an
     address taken."""
-    disps, imms = data_refs(img, i)
+    disps, imms = data_refs(img, i, constants)
     out = {a: 1 for a in imms}
     for a in disps:
         absolute = i.memory_base == i.memory_index == ix.Register.NONE
@@ -3413,7 +3429,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         copied = [f for f in closure if f not in stubbed]
         imports = import_calls(prog, ov, copied)
         infos = {f: sealed(prog.functions[f], function_info(img, prog.functions[f], ch,
-                                                             lambda *a: relocate(*a, relocated), COPY_MAX,
+                                                             lambda *a: relocate(*a, relocated, getattr(ov, "constants", ())), COPY_MAX,
                                                              frame_lea=True))
                  for f in copied}
         # A function that its callers only tail-jump to returns from them
@@ -3452,12 +3468,12 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                    for n in sorted(set(imports.values()))}
         return closure, copied, infos, imports, stub_of
 
-    def data_places(copied: list[int], refs: dict[int, int]):
+    def data_places(copied: list[int], refs: dict[int, int], constants: tuple[int, ...] = ()):
         """Adds the game data that `copied` refer to (ref_sizes) to `refs`."""
         for f in copied:
             for b in prog.functions[f].blocks.values():
                 for ins in b.insns:
-                    for a, n in ref_sizes(img, ins.i).items():
+                    for a, n in ref_sizes(img, ins.i, constants).items():
                         refs[a] = max(refs.get(a, 1), n, named_places.get(a, 1))
 
     for path, va, ov in [(path, va, ov) for path, t in ((TOML, game), (TEST_TOML, test_only))
@@ -3535,7 +3551,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                 init[where] = relocated(v).to_bytes(4, "little")
                 init[relocated(lo)] = img.read(lo, hi - lo)
                 refs[lo] = max(refs.get(lo, 1), hi - lo)
-        data_places(copied, refs)
+        data_places(copied, refs, ov.constants)
         check_places(f"override {ov.name}", refs, relocated)
         stubbed = [f for f in closure if f in stubs]
         thread = bool(stubbed or imports)

@@ -45,6 +45,9 @@
 #               no pointer, as { <release> = [addresses] }: the check that
 #               no recompiled function shares its code leaves them out
 #               (overrides.check)
+#   constants   immediates of the original's code that are numbers but
+#               fall in the image's data, which the tester's copies would
+#               relocate as addresses otherwise, as [numbers]
 #   dead_args   true for a cdecl function whose stack arguments no caller
 #               reads after it returns, which the recompiler checks of each
 #               call (overrides.check_dead_args): the tester does not
@@ -189,6 +192,9 @@ _umaskval = { steam = 0x00cf1a08, gog = 0x00ccf3a4 }
 # relocates globals into.
 scenario = { steam = 0x009e5d08, gog = 0x009c3508 }
 fighter = { steam = 0x009e9b48, gog = 0x009c7348 }
+# The network game's object (C3X's p_mp_object), whose despawn of a unit the
+# choice of defender asks for (docs/re/combat.md, "Who can defend").
+mp_object = { steam = 0x00765300, gog = 0x0074af60 }
 map = { steam = 0x009e9b6c, gog = 0x009c736c }
 dummy_tile = { steam = 0x00cccb98, gog = 0x00caa330, size = 0xdc }
 game = { steam = 0x00a74e50, gog = 0x00a52658, size = 0x518 }
@@ -240,6 +246,9 @@ players_contact = { steam = 0x00a76548, gog = 0x00a53d48, size = 0x80 }
 players_id = { steam = 0x00a756b4, gog = 0x00a52eb4 }
 players_capital = { steam = 0x00a756c4, gog = 0x00a52ec4 }
 players_golden_age_end = { steam = 0x00a756d4, gog = 0x00a52ed4 }
+# The first player's difficulty, from which the battle's odds index the
+# players' (as players_at_war).
+players_difficulty = { steam = 0x00a756c8, gog = 0x00a52ec8 }
 players_government = { steam = 0x00a75738, gog = 0x00a52f38 }
 players_hash = { steam = 0x00a77768, gog = 0x00a54f68, size = 0x14 }
 # The first player's treaties and the last field of its relations with
@@ -251,6 +260,9 @@ players_relations_18 = { steam = 0x00a75890, gog = 0x00a53090 }
 # The RULE's river_defence_bonus (0xd4), which the path search adds to the
 # destination's defence across a river.
 scenario_river_defence_bonus = { steam = 0x009e9ab8, gog = 0x009c72b8 }
+# The RULE's fortification_defence_bonus (0x10c), which the battle's odds
+# give a fortified land unit.
+scenario_fortification_defence_bonus = { steam = 0x009e9af0, gog = 0x009c72f0 }
 # The path search's order of the neighbours it explores, diagonal steps
 # first, and each direction's opposite, by neighbor_offset's numbering: the
 # hand-written search has them as constants (civ3/game/path_search.cpp), and
@@ -290,6 +302,9 @@ scenario_experience = { steam = 0x009e68cc, gog = 0x009c40cc }
 scenario_civilizations = { steam = 0x009e99d0, gog = 0x009c71d0 }
 scenario_road_movement_rate = { steam = 0x009e9ac8, gog = 0x009c72c8 }
 game_setup = { steam = 0x009e68d0, gog = 0x009c40d0, size = 0x14 }
+# The scenario's DIFF records (0xbb8), whose bonus against barbarians the
+# battle's odds read (civ3/game/combat.cpp).
+scenario_difficulties = { steam = 0x009e68c0, gog = 0x009c40c0 }
 # The RULE's city_level_defence_bonus and city_level_max_size (0x3dd0,
 # 0x3ddc: the town's, the city's and the metropolis's) and its
 # fortress_defence_bonus (0x3d64), the landmasses of the map (its 0x214), and
@@ -2741,6 +2756,84 @@ args = ["ecx=pointer", "query-unit", "query-strength", "query-rival", "query-str
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
+
+# The defender's chance of winning a round (C3X's Fighter_get_combat_odds),
+# of an attacker against a unit of its world, mostly one around it.
+[fighter_odds]
+steam = 0x004a7a90
+gog = 0x004a0ed0
+args = ["ecx=pointer", "query-unit", "query-near", "bool", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+# Whether a unit can defend a place (C3X's Fighter_unit_can_defend).
+[fighter_can_defend]
+steam = 0x004a8140
+gog = 0x004a1590
+args = ["ecx=pointer", "query-unit", "query-x", "query-y"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+# The bombarder that defends a unit's tile against an attacker (C3X's
+# Fighter_find_defensive_bombarder): the attacker first, the defender a unit
+# of its world.
+[fighter_defensive_bombarder]
+steam = 0x004a86e0
+gog = 0x004a1ae0
+args = ["ecx=pointer", "query-unit", "query-passenger"]
+globals = { map = "map-world" }
+level = "native"
+
+# Whether the screen shows a battle (C3X's
+# Fighter_check_combat_anim_visibility), of a unit of a world and another,
+# or none.
+[fighter_shows_battle]
+steam = 0x004a88e0
+gog = 0x004a1cd0
+args = ["ecx=pointer", "query-unit", "query-rival", "bool"]
+# The preference of the moves of friends' units, 0x800000.
+constants = [0x00800000]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+# What they call: the bonus of a river between two places (the river
+# defence bonus where a step from the first crosses one into the second),
+# the fortification bonus of the outermost army a unit is in, its moves
+# left, the strength its army adds to it (0 of attack, 1 of defence)
+# [guess], a unit's despawn in a network game (C3X's mp_despawn), and the
+# game's preferences for a unit class, without some for aircraft in a
+# network game.
+[map_river_defence_bonus]
+steam = 0x00579700
+gog = 0x0056cd80
+recompiled = true
+
+[unit_fortification_bonus]
+steam = 0x0042d120
+gog = 0x0042b5b0
+recompiled = true
+
+[unit_moves_left]
+steam = 0x0046a390
+gog = 0x00467ce0
+recompiled = true
+
+[unit_army_bonus]
+steam = 0x005cb670
+gog = 0x005bcae0
+recompiled = true
+
+[mp_despawn]
+steam = 0x00476f70
+gog = 0x00474140
+recompiled = true
+
+[game_preferences_for]
+steam = 0x005438f0
+gog = 0x005392d0
+recompiled = true
 
 # Moving between tiles and transport (civ3/game/unit_moves.cpp,
 # docs/re/units.md, "Moving and transport"), the same code in both releases

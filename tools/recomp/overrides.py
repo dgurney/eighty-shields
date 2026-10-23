@@ -107,6 +107,9 @@ class Override:
     # returns (check_dead_args), so that the tester does not compare what
     # the original leaves in them.
     dead_args: bool = False
+    # Immediates of the original's code that are numbers, not addresses in
+    # the image's data, which the tester's copies keep as they are.
+    constants: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -276,7 +279,7 @@ def load(path: str, release: str) -> dict[int, Override]:
                                                            {"test", "frame", "keeps", "level", "stray"} if test else
                                                            {"args", "returns", "globals", "thread", "frame",
                                                             "keeps", "precision", "test", "noreturn", "level",
-                                                            "stray", "dead_args"})
+                                                            "stray", "dead_args", "constants"})
         if unknown:
             raise RecompileError(f"{path}: [{name}] has unknown keys {', '.join(sorted(unknown))}")
         if test and test not in TESTS:
@@ -325,6 +328,10 @@ def load(path: str, release: str) -> dict[int, Override]:
                 isinstance(v, list) and all(isinstance(a, int) and not isinstance(a, bool) for a in v)
                 for v in stray.values()):
             raise RecompileError(f"{path}: [{name}] has stray = {stray!r}, not a table of each release's addresses")
+        constants = spec.get("constants", [])
+        if not isinstance(constants, list) or not all(isinstance(v, int) and not isinstance(v, bool)
+                                                      for v in constants):
+            raise RecompileError(f"{path}: [{name}] has constants = {constants!r}, not a list of numbers")
         entry = spec.get(release)
         for field_ in sets:
             g, offset = global_field(path, name, field_)
@@ -341,7 +348,7 @@ def load(path: str, release: str) -> dict[int, Override]:
             raise RecompileError(f"{path}: [{name}] and [{out[entry].name}] are both {entry:08x}")
         out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled, tuple(sets.items()),
                               tuple(thread), frame, keeps_frame, keeps_registers, tuple(precision), noreturn, test,
-                              level, dropped, tuple(stray.get(release, ())), dead_args)
+                              level, dropped, tuple(stray.get(release, ())), dead_args, tuple(constants))
     return out
 
 

@@ -56,9 +56,39 @@ namespace fighter {
 // The battle itself is not read.
 bool prefer_defender(rc::Cpu& c, Fighter f, Unit u, int32_t strength, Unit best, int32_t best_strength,
                      bool positive);
+// The defender's chance of winning a round against the attacker, out of
+// 1024 and from 1 to 1023 (docs/re/combat.md, "The odds"): their strengths
+// (the attacker's bombard strength when it bombards), each with its army's
+// bonus, the defender's with the defensive bonuses of its place unless
+// they are ignored (for a bombard, with neither the attacker's place for a
+// river crossing nor an owner for the buildings), and either with the
+// bonuses against barbarians. The battle itself is not read.
+int32_t odds(rc::Cpu& c, Fighter f, Unit attacker, Unit defender, bool bombarding, bool ignore_bonuses);
+// Whether a unit can defend (x, y) (docs/re/combat.md, "Who can defend"):
+// not in an army, a sea unit on water and the others on land, no aircraft,
+// and with hit points left if it has a defence; one without is despawned
+// for the other players of a network game.
+bool can_defend(rc::Cpu& c, Fighter f, Unit u, int32_t x, int32_t y);
+// The unit on the defender's tile that bombards the attacker before the
+// battle, or none (docs/re/combat.md, "The defensive bombard"): of the
+// attacker's unit class, the strongest bombarder, but not the defender, a
+// unit of its army, a cruise missile or a unit with status bit 0x40; none
+// against an attacker without a defence, or on land or at sea with at most
+// a hit point left.
+Unit defensive_bombarder(rc::Cpu& c, Fighter f, Unit attacker, Unit defender);
+// Whether the screen shows the battle of two units, either of them none
+// (docs/re/combat.md, "Showing the battle"): the screen player's own, or
+// one it sees by the game's preferences, unless the preferences show no
+// battles of a unit's class. The debug bits that reveal the map are
+// cleared first in a network game.
+bool shows_battle(rc::Cpu& c, Fighter f, Unit attacker, Unit defender, bool always);
 
 } // namespace fighter
 
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::fighter::prefer_defender, fighter_prefer_defender);
+CIV3_NATIVE(thiscall, civ3::fighter::odds, fighter_odds);
+CIV3_NATIVE(thiscall, civ3::fighter::can_defend, fighter_can_defend);
+CIV3_NATIVE(thiscall, civ3::fighter::defensive_bombarder, fighter_defensive_bombarder);
+CIV3_NATIVE(thiscall, civ3::fighter::shows_battle, fighter_shows_battle);
