@@ -236,6 +236,12 @@ players_capital = { steam = 0x00a756c4, gog = 0x00a52ec4 }
 players_golden_age_end = { steam = 0x00a756d4, gog = 0x00a52ed4 }
 players_government = { steam = 0x00a75738, gog = 0x00a52f38 }
 players_hash = { steam = 0x00a77768, gog = 0x00a54f68, size = 0x14 }
+# The first player's treaties and the last field of its relations with
+# player 0, from which the path search's movement cost indexes the players'
+# by player and other (relations by 0x4c bytes; no size, as the first
+# player's would overlap the scenario's place in the tester).
+players_treaties = { steam = 0x00a765c8, gog = 0x00a53dc8, size = 0x80 }
+players_relations_18 = { steam = 0x00a75890, gog = 0x00a53090 }
 # The player whose screen the game shows (the main screen's Player_CivID,
 # C3X's p_main_screen_form + 0x4dbc), whom select_transport asks.
 screen_player = { steam = 0x00a1fcbc, gog = 0x009fd4bc }
@@ -3113,6 +3119,19 @@ steam = 0x0058bdb0
 gog = 0x0057f0a0
 args = ["ecx=trade-net", "trade-city", "trade-city", "one-of:0xffffffff,0,1,7,31,32,0x80000000"]
 returns = "al"
+level = "native"
+
+# The path search (civ3/game/path_search.cpp, docs/re/map.md, "The path
+# search"): the cost of a unit's step, the same code in both releases. The
+# net's kind makes a units' world (tests/path_search.py), on whose map the
+# places are; the queries of who holds a tile and the count of its units are
+# the tester's stubs.
+[trade_net_movement_cost]
+steam = 0x0058c080
+gog = 0x0057f360
+args = ["ecx=path-net", "path-x", "path-y", "path-to-x", "path-to-y", "path-unit", "path-player", "path-flags",
+        "path-direction", "path-steps"]
+globals = { map = "map-world", "game+0x64" = "one-of:0,0xffffffff,5,0xa" }
 level = "native"
 
 [game_wonder_city]

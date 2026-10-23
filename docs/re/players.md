@@ -108,7 +108,8 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `unknown_cb0` | 0x0cb0 | int32[32] | compared with 0x3c (0x004403f7) **[guess: war weariness]**; 44 against player 4 |
 | `at_war` | 0x0d30 | uint8[32] | by other, not 0 at war: the enemy scan tests it (0x0044b98f); declaring war sets it (0x0050bd2c). 1 for players 0 (the barbarians) and 4 |
 | `unknown_d50`, `unknown_d70`, `unknown_d90` | 0x0d50 | uint8[32] each | by other (0x00574e86, 0x00531bb4, 0x00531b70) |
-| `unknown_bb0`, `unknown_db0`, `unknown_e30`, `unknown_f30` | | int32[32] each | by other |
+| `unknown_bb0`, `unknown_db0`, `unknown_e30` | | int32[32] each | by other |
+| `treaties` | 0x0f30 | uint32[32] | by other: bits, 2 a right of passage, which the path search's cost tests (`docs/re/map.md`, "The path search") **[community: C3X's `Relation_Treaties`]** |
 | `contact` | 0x0eb0 | uint32[32] | by other, bits: 1 contact (slot 0x80 negotiates only with those), 2, 4 and 0x20 are tested too. 1 for players 2 to 8 |
 | `unknown_fb0`, `unknown_1030` | 0x0fb0, 0x1030 | uint32[32] each | bit masks (0x0044329f, 0x0044330c) |
 | `unknown_10b0` | 0x10b0 | int32[9][2] | copied from a dialog's list, the rest's second dwords zeroed (0x00420dfe) |

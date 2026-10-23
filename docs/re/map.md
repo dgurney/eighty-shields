@@ -627,3 +627,151 @@ fields (`gen_overrides.py`'s guests); their callers' tests have them as
 stubs. Two details no state shows: an owner of -1, which stops the
 building tile's walk as any owner but 0 does, and the bits above the camp
 player's low byte, which the tile's `get_overlays` guest does not read.
+
+## The path search
+
+The trade network (`civ3/include/civ3/game/trade_net.h`, C3X's `Trade_Net`)
+holds the path search's state: the units' go-to (Steam 0x00464110, GOG
+0x00461c90) asks it for a unit's path to (x, y) (`Trade_Net_set_unit_path`,
+Steam 0x0058d270, GOG 0x00580540), which asks the movement cost of each step
+it explores. The movement cost is hand-written at `native` in
+`civ3/game/path_search.cpp` (#120); the two releases' code is the same but
+for the registers it keeps its variables in.
+
+| Function | Steam | GOG | Calls (golden master) |
+|---|---|---|---|
+| `movement_cost(x, y, to_x, to_y, unit, player, flags, direction, steps)` (C3X's `Trade_Net_get_movement_cost`): thiscall on the net, `ret 0x24` | 0x0058c080 | 0x0057f360 | 12,114,526 |
+
+**The cost** of a step from (x, y) to the neighbouring (to_x, to_y) is in
+move points (thirds of a move: RULE's `road_movement_rate`, 3), or -1 where
+the unit may not step. The search passes its own flags and steps; the two
+other callers, units' functions (Steam 0x005c1be0 and 0x005c7a40), pass
+0x80000080 or 0x80000000 and no steps. `unit`
+may be none (0); `direction` is neighbor_offset's index of the step, 1 to
+8, of which 8 is taken for 0 (the original writes 0 to its argument slot).
+The steps are the search's (0x10 bytes a tile, `PathStep`), indexed by the
+start's index as the net computes it, `net.map_width / 2 * y + x / 2`.
+
+It gives -1 for a place off the map (the map's width and height, not the
+net's), a direction outside 1 to 8, or places that are not neighbours
+(`(distance_x + distance_y) / 2` is not 1, the short way round where the
+map wraps). The tiles are `map_tile` of the two indexes; where it asks
+about a tile's sight, exploration or index again, it computes it as
+`tile_at` does, inline.
+
+Then, unless `flags` has bit 31 (`terrain_only`, the other callers'), the
+rules (`trade_net.h`'s `PathFlag`; "explored" and "sees" are bits of the
+player's id in the tile's `explored`, and in `visible[0..2]` or
+`visible_too`):
+
+1. With a unit, the start: an AI's or an automated unit (`automated` at
+   0x68) leaves a tile another player holds (`holder_at(x, y, player, 1)`)
+   only to attack (`may_attack`, 0x80), at a player its virtual
+   `is_enemy_of_player(other, 0)` (slot 0x3c) allows, with an attack above
+   0, and where the player sees no defenders of the tile's class there
+   (`count_units_at` filter 6, "Who holds a tile" above). A human's unit
+   that is not automated leaves a tile the player sees only where no other
+   player holds it, and one the player has explored but does not see only
+   where no other player's city or building and no camp (the tile's
+   `has_camp`, slot 0x1c) is there.
+2. With a unit and `unknown_capped` (0x2000), a unit that cannot sink (it
+   lacks `sinks_in_sea`, ability 0xb, or its owner knows a tech of trade
+   over the sea, flag 0x2000, or has a wonder of safe sea travel,
+   `wonder_flags` 1; and it lacks `sinks_in_ocean`, 0xc, or its owner knows a
+   tech of trade over the ocean, 0x4000) steps onto a tile the player has
+   not explored for a move at most, or for its moves at the start (the
+   steps' `moves_left`) if fewer; onto a barricade there (slot 0x38) of a
+   player whose territory it has no right of passage into (`treaties` bit
+   2), for its moves left this turn (`clamp(max_move_points - moves_used,
+   0, 9999)` times the rate) if more. That is the cost, which nothing below
+   changes.
+3. With `roads_only` (0x4), the cost is 0 onto a tile with a road the
+   player may use (`tile_has_road_for`), else -1.
+4. A human player, or `sea_trade` (0x8), steps only between tiles the
+   player has explored.
+5. With `no_war_units` (0x1000), not onto a tile where a unit of a player
+   at war with it would fight (`combat_occupier_at(to_x, to_y, player, 0)`).
+
+With a unit, whatever the flags:
+
+6. Unless `terrain_only` or `near_enemies` (0x200), a unit without a
+   defence that is an AI's, automated or exploring (state 0x1a) keeps away
+   from the enemies it fears, where no defenders of the destination's class
+   are there: if the player's enemy scan (`find_enemy_near(to_x, to_y, 1,
+   at_war_only, 0, 1, 0, n, &found)`, `docs/re/players.md`) finds one
+   within the 8 neighbours of the destination (the 48 within 3 for a
+   worker, PRTO `ai_strategies` bit 12), on its landmass, -1; but with
+   `away_from_enemies` (0x800), where one is near the start too and the
+   destination's is in a farther ring than the start's. `at_war_only` is
+   false for a unit of hidden nationality and for a settler (`ai_strategies`
+   bit 13), which fear everyone. The rings are those of a helper (Steam
+   0x005f6680, GOG 0x005e6e30) that counts the odd squares up to n, which
+   the scan's index always passes at once (its `jge` skips the loop for n
+   of 1 and more), so every neighbour is in ring 0 and the step is never
+   allowed: the flag only makes it ask the second scan. The scan's two
+   results are the original's locals at 4 and 8 below its entry esp.
+7. The destination: another player's tile (`holder_at`, or for a human's
+   own unit as the player sees it, as in 1) only with `may_attack`, an
+   attack above 0, and a player its `is_enemy_of_player(other, 1)` allows,
+   or for the human's unit one the player is at war with.
+8. -1 where `unit_can_pass_between(x, y, to_x, to_y, 0)` stops the unit
+   (`docs/re/units.md`, "Moving and transport").
+
+Then, of the territories of the two tiles (`get_territory`), unless
+`terrain_only`:
+
+9. `own_ground` (0x20): not from a tile of no player, the player's own or
+   one it has a right of passage into, into another's that it has none
+   into; `no_war_ground` (0x40): not from a tile that is not an enemy's into
+   an enemy's.
+10. `irrigable` (0x10): only onto a city or a terrain with an irrigation
+    bonus (`tile_irrigation_bonus`, its landmark's for a landmark).
+11. `sea_trade` (0x8): not into an enemy's territory; from water or a city
+    to water or a city; the sea (terrain 12) on either side only with the
+    tech of sea trade or safe sea travel, the ocean (13) only with that of
+    ocean trade.
+12. `liked_ground` (0x400): not from a tile of no player, the player's own
+    or one whose relation's last field (`relations[other][18]` at 0x1f8, a
+    record of 0x4c bytes by other) is not above 0, into another's whose is.
+
+**The cost itself**: where neither tile is water, none from railroad to
+railroad and a third of a move (1) from road to road (slots 0x5c and
+0x64 for player 0), unless the step crosses a river of the start (its
+`get_rivers` bit of the direction) without a tech of bridges (flag 4), or
+goes between tiles of players it has no right of passage into; else, with
+no unit, the terrain's (`tile_movement_cost` times the rate); with one, 1
+for a unit that takes all terrain as roads (ability 4), the rate (a move)
+for an air unit or one whose type ignores the destination's terrain
+(`unit_ignores_movement_cost`), and the terrain's for the others. Where a
+tile is water it is the same, but for railroads and roads, and a sea unit
+going ashore pays the rate. Onto a barricade of a player whose territory it
+has no right of passage into, a unit pays its moves left this turn.
+
+Last, with a unit, the rules and the steps: -1 onto the sea for a unit that
+sinks there, without the tech of sea trade or safe sea travel, and onto the
+ocean for one that sinks in it, without the tech of ocean trade, where its
+moves at the start are not above the cost; and the cost is at most those
+moves.
+
+**Evidence.** The disassembly of both releases (the flags' tests, the
+tiles' slots, the players' arrays at 0xd30, 0xf30 and 0x1f8 indexed by the
+player and the other), C3X's names of the arguments and the abilities
+(`UTA_Sinks_In_Sea`, `UTA_All_Terrain_As_Roads`), of the techs' and
+wonders' flags (`ATF_Enables_Bridges`, `ATF_Enables_Trade_Over_Sea_Tiles`,
+`ITW_Safe_Sea_Travel`) and of the treaties (`Relation_Treaties`, 2 for a
+right of passage), and the tester's states.
+
+**Registers and frames.** Callers read nothing it leaves in ecx or edx
+that a run sees (`kept.json`), and nothing reads its frame but the two
+results of the enemy scan, which stay where the original has them.
+
+The tester runs it over a world of units (`tools/recomp/tests/
+path_search.py`) on a world's map: places on the map and their neighbours,
+the units' world's unit, another or none, the unit's owner or another of
+the first players, flags of each kind and the search's steps. The world's
+tiles answer the methods the cost and what it calls ask through their
+copies; the queries of who holds a tile and the count of its units are the
+tester's stubs, so the enemy scan's results follow them. The paths that
+need the most at once are reached by few states, and some by none in a
+run: a sea trade between seas of a player without the tech or the wonder,
+a sinking unit's last step, and a sea unit going ashore.

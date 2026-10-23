@@ -216,6 +216,7 @@ struct Unit : View<Unit, UnitLayout> {
 		first_job = 0x02,  // a worker's job from here to last_job, of the standing orders' first pass
 		last_job = 0x0e,
 		go_to = 0x10,
+		explore = 0x1a,    // C3X's
 		exhausted = 0x22,  // what set_state gives a unit without moves left
 	};
 	// Bits of `leader_kind`.

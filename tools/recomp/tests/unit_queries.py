@@ -51,7 +51,8 @@ army are its owner's and of land unit types, and the types carry more: the
 transports' worlds. The player at the screen is one of the first players.
 
 The worlds' scenario has terrains too (16, mostly passable), and their
-units' types capacities and the abilities of moving and transport.
+units' types capacities and the abilities of moving and transport and those
+the path search's movement cost asks about (path_search.py).
 
 The kinds but the first of each pair need it first among the arguments
 (ecx, or x)."""
@@ -80,8 +81,11 @@ ARMY, RADAR, INVISIBLE, DETECTS, HIDDEN = 0x12, 5, 7, 0x16, 0x11
 # Those of the count's filters too: blitz, amphibious, 0xd and 0x1d.
 FILTERED = (2, 6, 0x0D, 0x1D)
 # And those of moving and transport: wheeled, foot units, carrying only
-# aircraft, foot units or tactical missiles, and tactical missiles.
+# aircraft, foot units or tactical missiles, and tactical missiles; and of
+# the path search's movement cost: all terrain as roads and sinking at sea
+# or in the ocean.
 MOVING = (0, 1, 8, 0x0E, 0x17, 0x18)
+PATH = (4, 0x0B, 0x0C)
 # The scenario's terrains (TERR, 0xf0 bytes) as many as a tile's terrain
 # type gives, and their impassable bytes.
 TERR_SIZE, TERR_COUNT, TERR_IMPASSABLE = 0xF0, 16, 0x7A
@@ -176,7 +180,7 @@ def unit_types(rng: random.Random, n: int) -> bytes:
         values = {"capacity": rng.choice((0, 0, 0, 1, 2, 4)) if rng.random() < 0.95 else rng.getrandbits(32),
                   "defence": rng.randrange(-1, 13), "attack": rng.randrange(-1, 13), "movement": rng.randrange(5),
                   "unit_class": rng.choice((0, 0, SEA, SEA, 2)) if rng.random() < 0.95 else rng.getrandbits(32),
-                  "hit_point_bonus": rng.randrange(-3, 4), "abilities": few(rng, TESTED + FILTERED + MOVING, 0.25),
+                  "hit_point_bonus": rng.randrange(-3, 4), "abilities": few(rng, TESTED + FILTERED + MOVING + PATH, 0.25),
                   "more_abilities": few(rng, (0, 1, 2), 0.3)}
         for field, v in values.items():
             struct.pack_into("<I", data, at + TYPE[field], v & M32)
@@ -214,8 +218,8 @@ def city_ids(rng: random.Random, n: int) -> bytes:
 def wonders(rng: random.Random, lay, st, places: dict[str, int]) -> int:
     """The wonders that a unit type's move points count (the players'
     queries' count_wonders_with_flag, player_queries.py): a few buildings,
-    great and small wonders mostly, whose flags are mostly the ships' moves,
-    none obsolete, the cities of the great ones and the city list, of
+    great and small wonders mostly, whose flags are mostly the ships' moves
+    and safe sea travel (path_search.py), none obsolete, the cities of the great ones and the city list, of
     cities mostly of the first players. The buildings' count."""
     pq = player_queries
     n = rng.randrange(1, 4) if rng.random() < 0.85 else 0
@@ -225,7 +229,7 @@ def wonders(rng: random.Random, lay, st, places: dict[str, int]) -> int:
         kind = rng.choice((pq.WONDER, pq.WONDER, pq.WONDER, pq.SMALL_WONDER, pq.WONDER | pq.SMALL_WONDER, 0))
         values = {"required_government": M32 if rng.random() < 0.8 else rng.randrange(4), "obsolete_by": M32,
                   "characteristics": rng.getrandbits(32) & ~(pq.WONDER | pq.SMALL_WONDER) | kind,
-                  "wonder_flags": few(rng, (3, 14), 0.6), "small_wonder_flags": rng.getrandbits(32)}
+                  "wonder_flags": few(rng, (0, 3, 14), 0.6), "small_wonder_flags": rng.getrandbits(32)}
         for field, v in values.items():
             struct.pack_into("<I", data, at + pq.BUILDING[field], v & M32)
     w32(st, places["scenario_building_count"], n)
@@ -387,7 +391,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     # army in it; the other types keep unit_types' random abilities.
     for t, army in army_of.items():
         a = r["types"] + TYPE_SIZE * t + TYPE["abilities"]
-        w32(st, a, few(rng, (RADAR, INVISIBLE, DETECTS), 0.4) & ~(1 << ARMY) | (1 << ARMY if army else 0))
+        w32(st, a, few(rng, (RADAR, INVISIBLE, DETECTS) + PATH, 0.4) & ~(1 << ARMY) | (1 << ARMY if army else 0))
 
     # The unit list's slots: the units, empty slots and slots of an item
     # without an object.
@@ -425,7 +429,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     w32(st, places["tile_units"] + LIST_LAST, len(entries) - 1)
     w32(st, places["tile_units"] + NO_UNIT, M32)
     ctx["query"] = {"owners": sorted({struct.unpack_from("<I", d, UNIT["owner"])[0] for d in units.values()}),
-                    "x": ux, "y": uy, "unit": addresses[uid], "stack": [addresses[i] for i in stack if i != uid],
+                    "owner": struct.unpack_from("<I", units[uid], UNIT["owner"])[0], "type": type_of(uid),
+                    "army": is_army, "x": ux, "y": uy, "unit": addresses[uid], "stack": [addresses[i] for i in stack if i != uid],
                     "near": [addresses[i] for i in near]}
     return addresses[uid]
 

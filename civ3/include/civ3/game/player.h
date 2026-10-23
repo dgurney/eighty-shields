@@ -195,7 +195,7 @@ struct PlayerLayout {
 	int32_t unknown_db0[32];           // 0x0db0
 	int32_t unknown_e30[32];           // 0x0e30
 	uint32_t contact[32];              // 0x0eb0, by other: Player::Contact bits
-	int32_t unknown_f30[32];           // 0x0f30
+	uint32_t treaties[32];             // 0x0f30, by other: bits, 2 a right of passage [community: C3X's]
 	uint32_t unknown_fb0[32];          // 0x0fb0
 	uint32_t unknown_1030[32];         // 0x1030
 	int32_t unknown_10b0[9][2];        // 0x10b0
@@ -301,7 +301,7 @@ static_assert(offsetof(PlayerLayout, unknown_d90) == 0x0d90);
 static_assert(offsetof(PlayerLayout, unknown_db0) == 0x0db0);
 static_assert(offsetof(PlayerLayout, unknown_e30) == 0x0e30);
 static_assert(offsetof(PlayerLayout, contact) == 0x0eb0);
-static_assert(offsetof(PlayerLayout, unknown_f30) == 0x0f30);
+static_assert(offsetof(PlayerLayout, treaties) == 0x0f30);
 static_assert(offsetof(PlayerLayout, unknown_fb0) == 0x0fb0);
 static_assert(offsetof(PlayerLayout, unknown_1030) == 0x1030);
 static_assert(offsetof(PlayerLayout, unknown_10b0) == 0x10b0);
@@ -364,7 +364,7 @@ struct Player : View<Player, PlayerLayout> {
 	            research_turns, unknown_104, units_by_strategy, unknown_148, unknown_188, unit_count,
 	            military_unit_count, city_count, unknown_198, landmass_count, unknown_1a0, luxury_rate,
 	            science_rate, tax_rate, relations, unknown_b30, unknown_bb0, unknown_c30, unknown_cb0, at_war,
-	            unknown_d50, unknown_d70, unknown_d90, unknown_db0, unknown_e30, contact, unknown_f30, unknown_fb0,
+	            unknown_d50, unknown_d70, unknown_d90, unknown_db0, unknown_e30, contact, treaties, unknown_fb0,
 	            unknown_1030, unknown_10b0, unknown_10f8, customisation, arrays_allocated, unknown_11b5,
 	            unknown_11b8, unknown_11c8, unknown_11e4, password, unknown_130c, unknown_130d, unknown_1330,
 	            unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0, unknown_14f0, unknown_1510, unknown_1530,

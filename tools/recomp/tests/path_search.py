@@ -1,0 +1,296 @@
+"""The path search's movement cost for the overrides suite (gen_overrides.py;
+civ3/game/path_search.cpp, docs/re/map.md, "The path search"). gen_overrides
+registers the kinds among its combined ones, whose edge cases combine:
+
+- path-net: the trade network (trade_net.h) of a units' world
+  (unit_queries.py's query-unit), which the kind makes: its map width mostly
+  the map's, and among the edge cases a little more and 0. The world gains
+  what the movement cost reads beyond the units' queries: its units'
+  vtables, whose is_enemy_of_player (0x3c) is the callback thiscall2, mostly
+  not automated, and on the unit's tile mostly of its owner; unit types
+  without a defence now and then; the first four players' wars,
+  treaties (a right of passage now and then) and the last fields of their
+  relations with each other; the scenario's TECH records (a few, none now
+  and then) with the flags of bridges and of trade by sea and ocean, and
+  the game's masks of who knows them; in a third of the worlds a unit of a
+  sea unit type that sinks at sea or in the ocean, on a map mostly of water;
+  the scenario's TERR records, whose
+  costs and irrigation bonuses are small (0 now and then) and whose terrains
+  are mostly passable; and the tiles' territories, mostly of the first
+  players or none, and always of one of the 32, and their terrains, a third
+  of them water. Its wonders include those of safe sea travel,
+  and its unit types the abilities of moving and sinking that the cost asks
+  about (unit_queries.py);
+- path-x, path-y: a place on the map, the unit's or any, and in random
+  states now and then one off it;
+- path-to-x, path-to-y: a neighbour of that place on the map, around its
+  edges where the map wraps that way (any, a diagonal or a straight one),
+  else the place itself, one two away or one off the map;
+- path-unit: the world's unit, another unit of its world or none (0);
+- path-player: the unit's owner, another of the first players, or the
+  barbarians (0): as the territories, players whose treaties the world has;
+- path-flags: the movement cost's flags (trade_net.h's PathFlag): a few of
+  them (those that end it early for most steps less often), now and then
+  with terrain_only, or the callers' (0x80000080, 0x80000000, the search's
+  0x2081), sea trade or all;
+- path-direction: neighbor_offset's index of a neighbour, 1 to 8 mostly,
+  else 0, 9 or -1;
+- path-steps: the search's steps (PathStep, 0x10 bytes each) for as many
+  tiles as the net's width and the map's height give, and a few more, whose
+  moves left are mostly small; none (0) now and then, where the flags have
+  terrain_only or lack unknown_capped, as the game's callers pass it (the
+  original reads the steps' place there whatever it is).
+
+The flags, the direction and the steps are random in the edge states too,
+so that the edge states' combinations go through the others' and meet the
+flags. The kinds but path-net need it first among the arguments (ecx), and
+the second of each pair of places the first."""
+
+from __future__ import annotations
+
+import random
+import struct
+
+from . import player_queries, unit_queries
+
+M32 = 0xFFFFFFFF
+
+# The trade network's map width (trade_net.h).
+NET_SIZE, NET_WIDTH = 0x38, 0x04
+# A step (PathStep) and its moves left.
+STEP_SIZE, STEP_MOVES_LEFT = 0x10, 0x02
+# A unit's vtable as far as the cost calls it: is_enemy_of_player.
+UNIT_SLOTS, UNIT_ENEMY_SLOT = 0x70 // 4, 0x3C
+# A unit type's defence (unit_queries' TYPE), and a unit's owner and
+# whether it is automated.
+TYPE_SIZE, TYPE_DEFENCE = unit_queries.TYPE_SIZE, unit_queries.TYPE["defence"]
+UNIT_OWNER, UNIT_AUTOMATED = unit_queries.UNIT["owner"], 0x68
+TYPE_CLASS, TYPE_ABILITIES = unit_queries.TYPE["unit_class"], unit_queries.TYPE["abilities"]
+# The abilities of the unit types (UnitType's index) that the cost asks
+# about and that the units' world keeps.
+SINKS_IN_SEA, SINKS_IN_OCEAN = 0x0B, 0x0C
+RADAR, INVISIBLE, DETECTS, ARMY = unit_queries.RADAR, unit_queries.INVISIBLE, unit_queries.DETECTS, unit_queries.ARMY
+# A player's fields that the cost reads (player.h), from the first
+# player's at the named globals: its wars by other, its treaties and the
+# last field of its relations, a record of 0x4c bytes by other.
+PLAYER_SIZE, PLAYERS, OTHERS = 0x20E4, unit_queries.PLAYERS, 32
+PLAYER_AT_WAR, PLAYER_TREATIES = 0xD30, 0xF30
+RELATION_SIZE = 0x4C
+PASSAGE = 2
+# The TECH records' flags the cost asks for: bridges, trade by sea and by
+# ocean (player_queries' records).
+TECH_BITS = (2, 13, 14)
+KNOWN = player_queries.KNOWN
+# The tile's territory and its terrain (map.h): the type in bits 12 to 15,
+# the base in 8 to 11; the water types.
+TILE_TERRITORY, TILE_TERRAIN = 0x05, 0x2C
+WATER = (11, 12, 13)
+# The scenario's terrains (TERR, biq/terrain.h), as many as a tile's type
+# gives, and the fields the cost and what it calls read.
+TERR_SIZE, TERR_COUNT = 0xF0, 16
+TERR = {"irrigation_bonus": 0x4C, "movement_cost": 0x5C, "landmark_irrigation_bonus": 0x94,
+        "landmark_movement_cost": 0xA0}
+TERR_IMPASSABLE, TERR_IMPASSABLE_BY_WHEELED = 0x7A, 0x7B
+# The flags' bits (PathFlag), and terrain_only.
+FLAGS = (0x1, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000)
+TERRAIN_ONLY, UNKNOWN_CAPPED = 0x80000000, 0x2000
+CALLERS_FLAGS = (0x80000080, TERRAIN_ONLY, 0x2081, 0x8, M32)
+# The neighbours of a tile (x + y is even on the map): the diagonal steps
+# and the straight ones, two apart.
+NEIGHBOURS = unit_queries.NEIGHBOURS
+KINDS = {"path-net": 3, "path-x": 2, "path-y": 1, "path-to-x": 4, "path-to-y": 1, "path-unit": 3, "path-player": 3,
+         "path-flags": 1, "path-direction": 1, "path-steps": 1}
+# The flags that end the cost early for most steps, drawn less often, but
+# for sea trade, whose rules are many.
+NARROW, SEA_TRADE = (0x4, 0x10), 0x8
+# The callbacks the worlds use: the civilizations' has_trait (the units'
+# world's) and the units' is_enemy_of_player.
+GUESTS = {"path-net": (("thiscall1", None), ("thiscall2", None))}
+
+
+def w32(st, a: int, v: int):
+    st.write(a, (v & M32).to_bytes(4, "little"))
+
+
+def place(lay, st, data: bytes) -> int:
+    a = lay.place(len(data), 0)
+    st.write(a, data)
+    return a
+
+
+def make_net(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None) -> int:
+    """A units' world with what the cost reads beyond it, and the net."""
+    m = ctx.get("world-map")
+    if m is None:
+        raise RuntimeError("a path-net needs a map-world for its map")
+    e = edge if edge is not None else rng.choices(range(4), (12, 1, 1, 1))[0]
+    width = [m["width"], m["width"] + 2, 0, m["width"] - 2][e]
+    # The steps first, the largest, while the region has room for them in
+    # one piece.
+    n = (max(width, m["width"]) // 2 + 1) * (m["height"] + 1) + 4
+    data = bytearray(rng.randbytes(STEP_SIZE * n))
+    for i in range(n):
+        data[STEP_SIZE * i + STEP_MOVES_LEFT] = rng.choice((0, 1, 2, 3, 3, 6, 9)) if rng.random() < 0.9 else \
+            rng.randrange(256)
+    steps = place(lay, st, bytes(data))
+    terrains = bytearray(rng.randbytes(TERR_SIZE * TERR_COUNT))
+    for i in range(TERR_COUNT):
+        at = TERR_SIZE * i
+        for field, v in (("irrigation_bonus", rng.choice((0, 0, 1, 2))), ("movement_cost", rng.choice((1, 1, 2, 3))),
+                         ("landmark_irrigation_bonus", rng.choice((0, 1, 2))),
+                         ("landmark_movement_cost", rng.choice((1, 2, 3)))):
+            struct.pack_into("<i", terrains, at + TERR[field], v if rng.random() < 0.95 else rng.getrandbits(31))
+        terrains[at + TERR_IMPASSABLE] = 0 if rng.random() < 0.85 else 1
+        terrains[at + TERR_IMPASSABLE_BY_WHEELED] = 0 if rng.random() < 0.85 else 1
+    terrains_at = place(lay, st, bytes(terrains))
+    unit_queries.make_world(rng, lay, st, places, guests, ctx, None)
+    q = ctx["query"]
+    w32(st, places["scenario_terrains"], terrains_at)
+    rules = ctx["unit-rules"]
+
+    # The units' vtables, and types without a defence, which keep away from
+    # enemies.
+    slots = [guests["thiscall2"].entry if 4 * k == UNIT_ENEMY_SLOT else rng.getrandbits(32) for k in range(UNIT_SLOTS)]
+    vtable = place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots))
+    # In a third of the worlds the unit is of a sea unit type that sinks at
+    # sea or in the ocean, and most of the tiles are water: the cost's rules
+    # of sinking and of going ashore.
+    sea = rng.random() < 0.3
+    if sea:
+        t = rules["types"] + TYPE_SIZE * q["type"]
+        w32(st, t + TYPE_CLASS, unit_queries.SEA)
+        w32(st, t + TYPE_ABILITIES, unit_queries.few(rng, (RADAR, INVISIBLE, DETECTS) + unit_queries.PATH, 0.4) |
+            1 << rng.choice((SINKS_IN_SEA, SINKS_IN_OCEAN)) | (1 << ARMY if q["army"] else 0))
+    # The units: mostly not automated, and mostly the unit's owner's on its
+    # tile.
+    for u in [q["unit"]] + q["stack"] + q["near"]:
+        w32(st, u, vtable)
+        st.write(u + UNIT_AUTOMATED, bytes([0 if rng.random() < 0.8 else rng.randrange(1, 256)]))
+    for u in q["stack"]:
+        if rng.random() < 0.8:
+            w32(st, u + UNIT_OWNER, q["owner"])
+    for t in range(rules["n"]):
+        if rng.random() < 0.3:
+            w32(st, rules["types"] + TYPE_SIZE * t + TYPE_DEFENCE, 0)
+
+    # The first players' wars, treaties and relations, where `players` has
+    # them and at their named globals, which the tester may keep apart: the
+    # code reads the treaties at both.
+    for k in range(PLAYERS):
+        for o in range(OTHERS):
+            war = bytes([rng.choice((0, 0, 1)) if rng.random() < 0.95 else rng.randrange(256)])
+            st.write(places["players"] + PLAYER_SIZE * k + PLAYER_AT_WAR + o, war)
+            st.write(places["players_at_war"] + PLAYER_SIZE * k + o, war)
+            treaties = rng.getrandbits(32) & ~PASSAGE | (PASSAGE if rng.random() < 0.3 else 0)
+            w32(st, places["players"] + PLAYER_SIZE * k + PLAYER_TREATIES + 4 * o, treaties)
+            w32(st, places["players_treaties"] + PLAYER_SIZE * k + 4 * o, treaties)
+        # The relations of the territories' owners alone: the others' places
+        # are other globals' in the tester.
+        for o in range(PLAYERS):
+            w32(st, places["players_relations_18"] + PLAYER_SIZE * k + RELATION_SIZE * o,
+                rng.choice((0, 0, 1, -1, 5)) if rng.random() < 0.9 else rng.getrandbits(32))
+
+    # The techs and who knows them.
+    n = rng.randrange(1, 9) if rng.random() < 0.9 else 0
+    records = bytearray(rng.randbytes(player_queries.TECH_SIZE * max(n, 1)))
+    for i in range(n):
+        flags = unit_queries.few(rng, TECH_BITS, 0.4)
+        struct.pack_into("<I", records, player_queries.TECH_SIZE * i + player_queries.TECH_FLAGS, flags)
+    w32(st, places["scenario_tech_count"], n)
+    w32(st, places["scenario_techs"], place(lay, st, bytes(records)))
+    w32(st, places["game"] + player_queries.GAME_KNOWN, place(lay, st, rng.randbytes(4 * KNOWN)))
+
+    # The tiles' territories, of players the treaties have: the tester
+    # keeps the treaties apart from `players`, where the code reads them
+    # too, so beyond those the world writes the two would differ. A third of
+    # the tiles are water.
+    for t in m["pool"] + [m["dummy"]]:
+        st.write(t + TILE_TERRITORY, bytes([rng.choice((0, 0, *range(PLAYERS))) if rng.random() < 0.9 else
+                                            rng.randrange(OTHERS)]))
+        kind = rng.choice(WATER) if rng.random() < (0.8 if sea else 0.35) else rng.randrange(11)
+        w32(st, t + TILE_TERRAIN, rng.getrandbits(32) & ~0xFF00 | kind << 12 | rng.randrange(14) << 8)
+
+    net = bytearray(rng.randbytes(NET_SIZE))
+    struct.pack_into("<i", net, NET_WIDTH, width)
+    ctx["path"] = {"steps": steps, "map": m}
+    return place(lay, st, bytes(net))
+
+
+def from_place(rng: random.Random, p: dict, q: dict, edge: int | None) -> tuple[int, int]:
+    """path-x and path-y: the unit's place or any on the map, and in random
+    states now and then one off it."""
+    w, h = p["map"]["width"], p["map"]["height"]
+    if edge is None and rng.random() < 0.05:
+        return rng.choice(((-1, 0), (w, 0), (0, -1), (0, h), (rng.getrandbits(31), rng.randrange(h))))
+    e = edge if edge is not None else rng.randrange(2)
+    if e == 0 and 0 <= q["x"] < w and 0 <= q["y"] < h:
+        return q["x"], q["y"]
+    return rng.randrange(w), rng.randrange(h)
+
+
+def to_place(rng: random.Random, p: dict, edge: int | None) -> tuple[int, int]:
+    """path-to-x and path-to-y: a neighbour of the place on the map, wrapped
+    as the map wraps (any, a diagonal one or a straight one); else the
+    place, one two away or one off the map."""
+    m = p["map"]
+    w, h, flags = m["width"], m["height"], m["flags"]
+    x, y = p["from"]
+    e = edge if edge is not None else rng.choices(range(4), (6, 4, 4, 2))[0]
+    steps = rng.sample(NEIGHBOURS, len(NEIGHBOURS))
+    if e == 3:
+        dx, dy = steps[0]
+        return rng.choice(((x, y), (x + 2 * dx, y + 2 * dy), (x + dx, y + dy) if not flags else (-1, y)))
+    # The diagonal steps change both coordinates, the straight ones one.
+    steps = [d for d in steps if e == 0 or (e == 1) == (0 not in d)] + steps
+    for dx, dy in steps:
+        tx, ty = x + dx, y + dy
+        if flags & 1:
+            tx %= w
+        if flags & 2:
+            ty %= h
+        if 0 <= tx < w and 0 <= ty < h:
+            return tx, ty
+    dx, dy = steps[0]
+    return x + dx, y + dy
+
+
+def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
+          guests, flags: int | None = None) -> int:
+    """A value of one of KINDS, with the edge'th case in edge states; the
+    steps need the flags."""
+    if base == "path-net":
+        return make_net(rng, lay, st, places, guests, ctx, edge)
+    p = ctx.get("path")
+    if p is None:
+        raise RuntimeError(f"a {base} argument needs a path-net before it")
+    q = ctx["query"]
+    if base == "path-x":
+        p["from"] = from_place(rng, p, q, edge)
+    if base == "path-to-x":
+        if "from" not in p:
+            raise RuntimeError("a path-to-x needs a path-x before it")
+        p["to"] = to_place(rng, p, edge)
+    if base in ("path-x", "path-y"):
+        if "from" not in p:
+            raise RuntimeError("a path-y needs a path-x before it")
+        return p["from"][base == "path-y"] & M32
+    if base == "path-to-y" and "to" not in p:
+        raise RuntimeError("a path-to-y needs a path-to-x before it")
+    if base in ("path-to-x", "path-to-y"):
+        return p["to"][base == "path-to-y"] & M32
+    if base == "path-unit":
+        e = edge if edge is not None else rng.choices(range(3), (12, 3, 2))[0]
+        return [q["unit"], rng.choice(q["stack"] + q["near"] or [q["unit"]]), 0][e]
+    if base == "path-player":
+        e = edge if edge is not None else rng.choices(range(3), (10, 6, 1))[0]
+        return [q["owner"], rng.randrange(1, PLAYERS), 0][e]
+    if base == "path-flags":
+        if rng.random() < 0.15:
+            return rng.choice(CALLERS_FLAGS)
+        v = sum(f for f in FLAGS if rng.random() < (0.15 if f == SEA_TRADE else 0.06 if f in NARROW else 0.2))
+        return v | (TERRAIN_ONLY if rng.random() < 0.15 else 0)
+    if base == "path-direction":
+        return rng.randrange(1, 9) if rng.random() < 0.9 else rng.choice((0, 9, M32))
+    # path-steps
+    none = rng.random() < 0.3 and (flags is None or flags & TERRAIN_ONLY or not flags & UNKNOWN_CAPPED)
+    return 0 if none else p["steps"]

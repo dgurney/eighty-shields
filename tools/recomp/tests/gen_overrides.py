@@ -153,6 +153,11 @@ order and register arguments as "<register>=<kind>":
   world's unit for the second), and their arguments: one of its BLDG, GOOD
   or PRTO records, one of the 21 tiles of a city, places of it, a player,
   and a bitmap and a bit of it (city_queries.py);
+- path-net, path-x, path-y, path-to-x, path-to-y, path-unit, path-player,
+  path-flags, path-direction, path-steps: the trade network of a units'
+  world with what the path search's movement cost reads beyond it, a place
+  on its map and a neighbour of it, the world's unit or none, a player, the
+  cost's flags, a direction and the search's steps (path_search.py);
 - bool: a byte's flag, 0 or 1, now and then with random high bytes;
 - one-of:<value>,...: one of the values (mostly, in random states); the
   edge states take bools' and one-of's edge cases from a hash of their
@@ -433,8 +438,8 @@ from .. import overrides as overrides_toml
 from .. import registers
 from ..cfg import RecompileError
 from . import templates as T
-from . import (biq, cities, city_queries, dcl, files, flc, formats, heap, pcx, player_queries, players, rules, sections,
-               unit_queries)
+from . import (biq, cities, city_queries, dcl, files, flc, formats, heap, path_search, pcx, player_queries, players, rules,
+               sections, unit_queries)
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -752,7 +757,8 @@ CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RE
 # a player, a unit, a city or a scenario's record (biq.py, rules.py,
 # sections.py) with what is around it.
 COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
-    biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS | unit_queries.KINDS | city_queries.KINDS
+    biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS | unit_queries.KINDS | city_queries.KINDS | \
+    path_search.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1488,6 +1494,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, unit_queries.GUESTS.get(base, ()))
     if base in city_queries.KINDS and not param:
         return Kind(text, base, city_queries.GUESTS.get(base, ()))
+    if base in path_search.KINDS and not param:
+        return Kind(text, base, path_search.GUESTS.get(base, ()))
     if base == "tile-io" and not param:
         return Kind(text, base, TILE_IO_GUESTS)
     if base == "player" and not param:
@@ -2354,6 +2362,16 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base != "query-player"):
             if k.base in player_queries.KINDS:
                 vals[j] = player_queries.value(rng, lay, st, k.base, picks[j], ctx, places)
+        # The path search's net, which makes a unit's world, and what goes
+        # with it: its steps after its flags.
+        flags = None
+        for base in ("path-net", "path-x", "path-y", "path-to-x", "path-to-y", "path-unit", "path-player", "path-flags",
+                     "path-direction", "path-steps"):
+            for j, (_, k) in enumerate(args):
+                if k.base == base:
+                    vals[j] = path_search.value(rng, lay, st, base, picks[j], ctx, places, guests, flags)
+                    if base == "path-flags":
+                        flags = vals[j]
         # The kinds that make a unit's world first.
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in unit_queries.FIRST):
             if k.base in unit_queries.KINDS:
@@ -2867,7 +2885,7 @@ def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, gues
     by_index = [rng.choice(pool) for _ in range(count)]
     st.write(tiles, b"".join(t.to_bytes(4, "little") for t in by_index))
     st.write(places["dummy_tile"], bytes(objects.world_tile(rng, vtable)))
-    ctx["world-map"] = {"width": width, "height": height, "tiles": by_index, "pool": pool,
+    ctx["world-map"] = {"width": width, "height": height, "flags": flags, "tiles": by_index, "pool": pool,
                         "dummy": places["dummy_tile"]}
     data = bytearray(rng.randbytes(MAP_SIZE))
     for off, v, size in ((MAP_TILE_COUNT, count, 2), (MAP_TILES, tiles, 4), (MAP_HEIGHT, height, 4),

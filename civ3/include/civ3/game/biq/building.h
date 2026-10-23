@@ -128,8 +128,11 @@ struct Building : View<Building, BuildingLayout> {
 	};
 	// The bits of `wonder_flags` that code here names, by the editor's names
 	// (C3X's): the unit types' move points add a move for one and two for the
-	// other to a sea unit's (docs/re/units.md, "The queries").
+	// other to a sea unit's (docs/re/units.md, "The queries"), and the path
+	// search lets units that sink at sea and trade by sea go to sea with the
+	// first (docs/re/map.md, "The path search").
 	enum WonderFlag : uint32_t {
+		safe_sea_travel = 1u << 0,
 		plus_one_ship_movement = 1u << 3,
 		pays_trade_maintenance = 1u << 7, // of the commercial buildings
 		doubles_city_defences = 1u << 12, // of the buildings with a bombard_defence

@@ -9,6 +9,7 @@
 #pragma once
 
 #include "civ3/game/city.h"
+#include "civ3/game/unit.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
 
@@ -79,8 +80,37 @@ namespace trade_net {
 // owner. A city is connected to itself, and none to no city.
 bool connected(rc::Cpu& c, TradeNet net, City a, City b, int32_t player);
 
+// The path search's flags (docs/re/map.md, "The path search"), by what the
+// movement cost does with them; the search reads keep_arrays and new_path.
+enum PathFlag : uint32_t {
+	keep_arrays = 0x1,         // the search's kept pair and key
+	roads_only = 0x4,          // only onto a road the player may use, at no cost
+	sea_trade = 0x8,           // a trade route by sea, over tiles the player has explored
+	irrigable = 0x10,          // onto a city or a terrain with an irrigation bonus [what for: not known]
+	own_ground = 0x20,         // not into another player's territory without a right of passage
+	no_war_ground = 0x40,      // not into the territory of an enemy from elsewhere
+	may_attack = 0x80,         // into a tile another player holds, to attack it
+	new_path = 0x100,          // the unit's path written again, not added to
+	near_enemies = 0x200,      // a unit without a defence may go near the enemies it fears
+	liked_ground = 0x400,      // not into the territory of a player of a relation_18 above 0 from elsewhere
+	away_from_enemies = 0x800, // near those enemies, when it gets no nearer [never: see the code]
+	no_war_units = 0x1000,     // not onto a tile an enemy's units hold
+	unknown_capped = 0x2000,   // onto unexplored tiles for a move at most
+	terrain_only = 0x80000000, // the terrain's cost alone, without the rules that need a unit or a player
+};
+
+// The cost of a unit's step from (x, y) to the neighbouring (to_x, to_y), in
+// direction `direction` (neighbor_offset's 1 to 8), for a player, in move
+// points, or -1 where it may not step: the terrain's (none along a railroad,
+// a third of a move along a road), and the rules that `flags` ask for and
+// the unit's (none) set. `steps` are the search's (or none), whose moves
+// left at the start cap the cost.
+int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit u,
+                      int32_t player, uint32_t flags, int32_t direction, gaddr<PathStep> steps);
+
 } // namespace trade_net
 
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::trade_net::connected, trade_net_connected);
+CIV3_NATIVE(thiscall, civ3::trade_net::movement_cost, trade_net_movement_cost);
