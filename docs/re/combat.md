@@ -194,10 +194,15 @@ compares. Neither the worlds nor the golden master's sessions reach the
 amphibious attack's 25. A battle sets the attacker's status bit 2 before it
 asks for the odds, so in a battle only an amphibious unit with blitz gets
 it, which the standard rules have none of; otherwise it is for the odds
-asked before an attack (the AI's evaluations, and Steam 0x004adf40's
-vulnerability of a tile). A Marine of the player's, the Inca's, the Maya's
-or the Americans' at sea next to a land unit, placed in debug mode in the
-benchmark game, was not evaluated in either, nor in the AI turn after.
+asked before an attack, which is Steam 0x004adf40's (C3X's
+`Fighter_eval_tile_vulnerability`): the battle of a unit against the
+defender of a tile, without a fight. In the benchmark game, Zulu Marines
+in a Transport at war with Persia, placed in debug mode next to a
+Persian Spearman on land and a Persian city, had it asked of them only
+against units at sea, by the naval AI's weighing of the water tiles the
+Transport may move to (C3X's
+`Fighter_eval_tile_vulnerability_in_Unit_ai_move_naval_power_unit`), and
+never against the Spearman.
 
 `fighter_shows_battle` has `constants = [0x00800000]`: the preference
 bit falls in the image's `.data`, and the tester would relocate it as an
