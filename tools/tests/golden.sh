@@ -63,6 +63,13 @@
 #   the automatic bombardment runs at the end of the second, when the
 #   Catapult has moves again and, Arbela being the player's, no enemy next to
 #   it cancels its orders.
+# - amphibious: saves/huns_amphibious_marauder.SAV, the battles save with its
+#   Marauders made amphibious with blitz in the save's own rules, one placed
+#   in debug mode on the lake west of Singara and a Sassanid Spearman on land
+#   next to it. The Marauder attacks the Spearman (declaring war): with
+#   blitz, it gets the attack bonus of an amphibious attack from water in
+#   the battle's odds, which no unit of a standard ruleset reaches (#123).
+#   A turn ends.
 #
 # The sessions that load a save open it from a folder of its own, so that the
 # install's saves don't affect the hashes. The sessions only save by
@@ -246,6 +253,10 @@ battles+=";move 575 405;wait idle;click 575 405;wait idle$(returns 2);key ESCAPE
 battles+=";click 125 300 right;wait idle;click 280 377;wait idle;key g;wait idle"
 battles+=";move 575 345;wait idle;click 575 345;wait idle;click 660 244;wait idle$(returns 3)"
 battles+=";key shift+RETURN;wait idle$(returns 6);key shift+RETURN;wait idle;hash;quit"
+# The Marauder on the lake is the active unit: go to (g) the Spearman, declare
+# war ("I said DO IT", Return), end the turn.
+amphibious="$load;hash;key g;wait idle;move 574 341;wait idle;click 574 341;wait idle"
+amphibious+=";click 660 244;wait idle;key RETURN;wait idle;key shift+RETURN;wait idle;hash;quit"
 
 play benchmark saves/benchmark_civ3complete.SAV "$benchmark" &
 play doomstacked saves/doomstacked_gog.SAV "$doomstacked" &
@@ -255,6 +266,7 @@ play victory saves/hiewatha_close_to_score_win.SAV "$victory" &
 play defeat saves/doomstack_almost_dead.sav "$defeat" &
 play skirmish saves/doomstacked_gog.SAV "$skirmish" &
 play battles saves/huns_fall_of_rome_battles.SAV "$battles" &
+play amphibious saves/huns_amphibious_marauder.SAV "$amphibious" &
 wait
 report benchmark 5
 report doomstacked 2
@@ -264,6 +276,7 @@ report victory 2
 report defeat 2
 report skirmish 1
 report battles 2 2
+report amphibious 2
 exit $failed
 exit
 }

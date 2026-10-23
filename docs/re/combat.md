@@ -190,10 +190,14 @@ mostly another unit on the candidate's tile, the odds' defender mostly a
 unit around the attacker, and the worlds give the scenario difficulty
 levels and the players' difficulties. The river's bonus, the army's bonus,
 the game's preferences and the despawn are stubs whose calls the log
-compares. Neither the worlds nor the golden master's sessions reach the
-amphibious attack's 25. A battle sets the attacker's status bit 2 before it
-asks for the odds, so in a battle only an amphibious unit with blitz gets
-it, which the standard rules have none of; otherwise it is for the odds
+compares. The worlds rarely reach the amphibious attack's 25, which
+`golden.sh`'s amphibious session does
+(`saves/huns_amphibious_marauder.SAV`). A battle sets the attacker's
+status bit 2 before it asks for the odds, so in a battle only an
+amphibious unit with blitz gets it, which the standard rules have none
+of: the session's save gives the Marauder both in its own rules (a
+scenario's save holds its PRTO records), and one attacks from a lake.
+Otherwise it is for the odds
 asked before an attack, which is Steam 0x004adf40's (C3X's
 `Fighter_eval_tile_vulnerability`): the battle of a unit against the
 defender of a tile, without a fight. In the benchmark game, Zulu Marines
