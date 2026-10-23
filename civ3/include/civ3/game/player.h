@@ -111,10 +111,15 @@ struct Ring : View<Ring, RingLayout> {
 	CIV3_FIELDS(vtable, changed, start, count, items)
 };
 
-// A hash table, not saved; its methods are not identified.
+// A hash table, not saved (C3X's Hash_Table): `buckets` holds {key, value}
+// pairs, which a look-up probes from the slot key_index gives, one after
+// another round to it. The player's holds the improvements its cities have
+// without building them (C3X's Auto_Improvements, docs/re/cities.md, "The
+// queries"): a building's index for all of them, (landmass + 1) * the
+// building count + the index for those on a landmass.
 struct PlayerHashLayout {
 	uint32_t vtable;                   // 0x00, 7 slots
-	uint32_t buckets;                  // 0x04, freed by the destructor
+	uint32_t buckets;                  // 0x04, bucket_count {key, value} pairs, or null; freed by the destructor
 	int32_t count;                     // 0x08
 	int32_t bucket_count;              // 0x0c
 	uint32_t mask;                     // 0x10, 0x1f from the constructor
@@ -124,6 +129,11 @@ static_assert(sizeof(PlayerHashLayout) == 0x14);
 struct PlayerHash : View<PlayerHash, PlayerHashLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, buckets, count, bucket_count, mask)
+
+	// The vtable's slot of a key's first bucket (thiscall (key) -> index).
+	static constexpr uint32_t key_index = 0x18;
+	// A bucket's bytes, its key first.
+	static constexpr uint32_t bucket_size = 8;
 };
 
 // A player, of a class with an abstract base (docs/re/players.md): the base

@@ -352,7 +352,8 @@ from 1 to 0x100000 (Ghidra's export). Their results are bools in al: the
 rest of eax is the tech, or the loop's counter. Callers read only al but
 in one place, a city's function (Steam 0x00507b30, GOG 0x004fe170) that
 merges what `has_tech` left, through a city query that returns its result
-(0x004b3c60 / 0x004accc0, #119), with a
+(`city_improvement_obsolete`, 0x004b3c60 / 0x004accc0, `docs/re/cities.md`,
+"The queries"), with a
 byte it loads into al and masks to it (`mov al, [m]; mov ecx, eax; and ecx,
 0FFh`), so `returns = "al"`: `overrides.check_returns` lets merges read the
 rest (`docs/re/stack.md`, "Classes").

@@ -40,6 +40,11 @@
 #   recompiled  true for a recompiled function that hand-written ones call
 #               (CIV3_RECOMPILED): it keeps its body, under the name
 #               `civ3_<name>`, and has no args, returns, globals or thread
+#   stray       the places in it that the recompiler's scan for code
+#               pointers takes for entries of their own from data that holds
+#               no pointer, as { <release> = [addresses] }: the check that
+#               no recompiled function shares its code leaves them out
+#               (overrides.check)
 #   noreturn    true for a function that never returns (exit): the
 #               recompiler does not take the code after a call to it for the
 #               caller's when it checks a hand-written caller
@@ -223,6 +228,14 @@ players_at_war = { steam = 0x00a763c8, gog = 0x00a53bc8, size = 0x20 }
 # unit type's move points index the players' (as players_at_war).
 players_race = { steam = 0x00a756b8, gog = 0x00a52eb8 }
 players_contact = { steam = 0x00a76548, gog = 0x00a53d48, size = 0x80 }
+# The first player's id, capital, golden_age_end, government and table of
+# the improvements its cities have without building them (`hash`), from
+# which the cities' queries index the owner's (as players_at_war).
+players_id = { steam = 0x00a756b4, gog = 0x00a52eb4 }
+players_capital = { steam = 0x00a756c4, gog = 0x00a52ec4 }
+players_golden_age_end = { steam = 0x00a756d4, gog = 0x00a52ed4 }
+players_government = { steam = 0x00a75738, gog = 0x00a52f38 }
+players_hash = { steam = 0x00a77768, gog = 0x00a54f68, size = 0x14 }
 # The player whose screen the game shows (the main screen's Player_CivID,
 # C3X's p_main_screen_form + 0x4dbc), whom select_transport asks.
 screen_player = { steam = 0x00a1fcbc, gog = 0x009fd4bc }
@@ -256,6 +269,17 @@ scenario_experience = { steam = 0x009e68cc, gog = 0x009c40cc }
 scenario_civilizations = { steam = 0x009e99d0, gog = 0x009c71d0 }
 scenario_road_movement_rate = { steam = 0x009e9ac8, gog = 0x009c72c8 }
 game_setup = { steam = 0x009e68d0, gog = 0x009c40d0, size = 0x14 }
+# The RULE's city_level_defence_bonus and city_level_max_size (0x3dd0,
+# 0x3ddc: the town's, the city's and the metropolis's) and its
+# fortress_defence_bonus (0x3d64), the landmasses of the map (its 0x214), and
+# the science age's quarter more commerce, which the cities' queries read
+# (civ3/game/city_queries.cpp). The map's field is named for the tester,
+# which writes the map up to its wrap flags only.
+scenario_city_level_defence_bonus = { steam = 0x009e9ad8, gog = 0x009c72d8, size = 0xc }
+scenario_city_level_max_size = { steam = 0x009e9ae4, gog = 0x009c72e4, size = 0xc }
+scenario_fortress_defence_bonus = { steam = 0x009e9a6c, gog = 0x009c726c }
+map_continents = { steam = 0x009e9d80, gog = 0x009c7580 }
+float_1_25 = { steam = 0x00686174, gog = 0x0066905c, size = 4 }
 # The units' (civ3/game/unit.cpp, docs/re/units.md): the vtables of the
 # unit and of its base, each with its list item's at 0x1c, the list item's
 # own, which the units', cities' and citizens' constructors store first, and
@@ -2860,6 +2884,215 @@ recompiled = true
 [city_animation_setup]
 steam = 0x004c8090
 gog = 0x004c0ac0
+recompiled = true
+
+# A bitmap's bits (civ3/game/city_queries.cpp, docs/re/cities.md, "The
+# parts"), the same code in both releases.
+[bitmap_contains]
+steam = 0x005ef120
+gog = 0x005df8d0
+args = ["ecx=city-bitmap", "city-bit"]
+returns = "al"
+level = "native"
+
+[bitmap_set]
+steam = 0x005ef0e0
+gog = 0x005df890
+args = ["ecx=city-bitmap", "city-bit", "bool"]
+returns = "none"
+level = "native"
+
+# The cities' queries (civ3/game/city_queries.cpp, docs/re/cities.md, "The
+# queries"), the same code in both releases but for their frames and one
+# order of calls. The worlds are city_queries.py's, on a map-world; the
+# owner's methods that work on its trade, the map's of the water around a
+# place and the table look-up are the tester's stubs.
+[city_has_improvement]
+steam = 0x004b3af0
+gog = 0x004acb50
+args = ["ecx=city-world", "city-building", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_improvement_obsolete]
+steam = 0x004b3c60
+gog = 0x004accc0
+args = ["ecx=city-world", "city-building"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_has_resource]
+steam = 0x004b4e10
+gog = 0x004ade30
+args = ["ecx=city-world", "city-resource"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_can_trade_via_air]
+steam = 0x004b4f70
+gog = 0x004adf90
+args = ["ecx=city-world"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_can_trade_via_water]
+steam = 0x004b5010
+gog = 0x004ae030
+args = ["ecx=city-world"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_improvement_maintenance]
+steam = 0x004b3dd0
+gog = 0x004acdf0
+args = ["ecx=city-world", "city-building"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_net_commerce]
+steam = 0x004b39f0
+gog = 0x004aca50
+args = ["ecx=city-world", "enum:3", "bool"]
+globals = { map = "map-world" }
+precision = [24, 53, 64]
+level = "native"
+
+[city_controls_tile]
+steam = 0x004c2b20
+gog = 0x004bb4d0
+args = ["ecx=city-world-units", "city-neighbor", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_requires_improvement_to_grow]
+steam = 0x004b8d50
+gog = 0x004b1dc0
+args = ["ecx=city-world"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_can_build_unit]
+steam = 0x004c7ab0
+gog = 0x004c04e0
+args = ["ecx=city-world", "city-unit-type", "bool", "int32", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+# GOG's data at 0x0073a1f0 and 0x0073a688, a table of word pairs, holds
+# 0x004c002c, one of its instructions.
+[city_can_build_improvement]
+steam = 0x004c7580
+gog = 0x004bff80
+args = ["ecx=city-world", "city-building", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+stray = { gog = [0x004c002c] }
+level = "native"
+
+[city_building_defence_bonus]
+steam = 0x004c86a0
+gog = 0x004c10b0
+args = ["ecx=city-world"]
+globals = { map = "map-world" }
+level = "native"
+
+[building_defence_bonus_at]
+steam = 0x00579830
+gog = 0x0056ceb0
+args = ["city-at-x", "city-at-y", "city-player"]
+globals = { map = "map-world" }
+level = "native"
+
+# What they call: the look-up of a hash table (C3X's Hash_Table_look_up,
+# (key, &value)), whether a player imports a resource, how many players in
+# the game offer it to one that does not import it [what: not known],
+# whether its science age lasts, whether a unit is an enemy's (C3X's
+# Leader_is_enemy_unit), whether it can build a unit type and an improvement
+# (C3X's Leader_can_build_unit and Leader_can_build_city_improvement),
+# whether an improvement is a plain one (no palace, wonder or small wonder,
+# capitalization or spaceship part); the largest sea next to a city and to a
+# place (C3X's City_get_largest_adjacent_sea), how many of a city's citizens
+# of a race resist (C3X's Citizen.Status) [guess], whether a place has fresh
+# water, a river or a lake within its first n tiles, and the resource a
+# player sees on a tile (C3X's Tile_get_resource_visible_to).
+[hash_table_look_up]
+steam = 0x004c96b0
+gog = 0x004c1f80
+recompiled = true
+
+[player_imports_resource]
+steam = 0x0056a7f0
+gog = 0x0055e730
+recompiled = true
+
+[player_count_resource_offers]
+steam = 0x0056a900
+gog = 0x0055e850
+recompiled = true
+
+[player_in_science_age]
+steam = 0x00568910
+gog = 0x0055c890
+recompiled = true
+
+[player_is_enemy_unit]
+steam = 0x00564e30
+gog = 0x00558f70
+recompiled = true
+
+[player_can_build_unit]
+steam = 0x00576c60
+gog = 0x0056a7c0
+recompiled = true
+
+[player_can_build_improvement]
+steam = 0x00576740
+gog = 0x0056a2a0
+recompiled = true
+
+[player_improvement_is_plain]
+steam = 0x00576010
+gog = 0x00569bb0
+recompiled = true
+
+[city_largest_adjacent_sea]
+steam = 0x004b5260
+gog = 0x004ae280
+recompiled = true
+
+[city_resisting_citizens]
+steam = 0x004c28f0
+gog = 0x004bb2a0
+recompiled = true
+
+[map_largest_adjacent_sea]
+steam = 0x005fe8a0
+gog = 0x005eedb0
+recompiled = true
+
+[map_has_fresh_water]
+steam = 0x00603850
+gog = 0x005f39e0
+recompiled = true
+
+[map_river_within]
+steam = 0x00603680
+gog = 0x005f37f0
+recompiled = true
+
+[map_lake_within]
+steam = 0x00603750
+gog = 0x005f38c0
+recompiled = true
+
+[tile_resource_visible_to]
+steam = 0x005e9710
+gog = 0x005da1a0
 recompiled = true
 
 # The lookups of the game's lists by id (civ3/game/id_list.cpp, unit.cpp,

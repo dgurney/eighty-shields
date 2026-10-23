@@ -292,13 +292,191 @@ sites. Their arguments are by their `ret`.
 | `ctpg` (CityCtpg) | 0x006860a8 / 0x00668f8c | 0x004c99f0, 0x004b3480, 0x004b3430, 0x004b34d0 / 0x004ac3d0, 0x004ac500, 0x004ac4b0, 0x004ac550 | "CTPG" 0x006a3130 / 0x00686138 |
 | a citizen | 0x0068618c / 0x00669074 | 0x004c9b90, DataIO's, 0x005eb880 / 0x004c23b0, DataIO's, 0x005e0f20 | "Ctzn" 0x006a3380 / 0x00686388 |
 
-A bitmap's bits are tested by 0x005ef120 / 0x005df8d0 (`(i)`, `ret 4`) and
-set or cleared by 0x005ef0e0 / 0x005df890 (`(i, on)`, `ret 8`).
+A bitmap's bits are tested by `bitmap_contains` (0x005ef120 / 0x005df8d0,
+`(i)`, `ret 4`; C3X's City_Improvements_contains) and set or cleared by
+`bitmap_set` (0x005ef0e0 / 0x005df890, `(i, on)`, `ret 8`): bit `i & 7` of
+the byte at `bits + (i >> 3)`, the shift arithmetic and nothing checked, so
+that a negative index reaches the bytes before the bits. `contains` leaves
+the rest of eax as the byte's index left it (`returns = "al"`), `set`
+leaves it too (`returns = "none"`); on reads `on` as a byte. Both are
+hand-written (`civ3/game/city_queries.cpp`).
+
+## The queries
+
+The city's queries (`civ3::cities`, `civ3/game/city_queries.cpp`), all
+thiscall on the city but the last, which is cdecl. Names with `City_` are
+C3X's, the others the repo's. The code is the same in both releases but for
+the frames and one order of calls; every one reads its owner (the byte at
+0x28) as a player of the 32 at 0x00a75698 / 0x00a52e98, and the owner's
+fields at addresses of their own (`players_` in `civ3/overrides.toml`).
+
+| Function | Steam | GOG | `ret` | Calls (Steam) |
+|---|---|---|---|---|
+| `city_has_improvement` (City_has_improvement) | 0x004b3af0 | 0x004acb50 | 8 | 86,412,229 |
+| `city_improvement_obsolete` | 0x004b3c60 | 0x004accc0 | 4 | 364,367 |
+| `city_has_resource` (City_has_resource) | 0x004b4e10 | 0x004ade30 | 4 | 762,114 |
+| `city_can_trade_via_air`, `_via_water` | 0x004b4f70, 0x004b5010 | 0x004adf90, 0x004ae030 | 0 | 40,991, 188,002 |
+| `city_improvement_maintenance` (City_get_improvement_maintenance) | 0x004b3dd0 | 0x004acdf0 | 4 | 776 |
+| `city_net_commerce` (City_get_net_commerce) | 0x004b39f0 | 0x004aca50 | 8 | 1,697 |
+| `city_controls_tile` (City_controls_tile) | 0x004c2b20 | 0x004bb4d0 | 8 | 140,388 |
+| `city_requires_improvement_to_grow` | 0x004b8d50 | 0x004b1dc0 | 0 | 282,748 |
+| `city_can_build_unit` (City_can_build_unit) | 0x004c7ab0 | 0x004c04e0 | 0x10 | 381,943 |
+| `city_can_build_improvement` (City_can_build_improvement) | 0x004c7580 | 0x004bff80 | 8 | 17,763 |
+| `city_building_defence_bonus` (City_get_building_defense_bonus) | 0x004c86a0 | 0x004c10b0 | 0 | 78,728 |
+| `building_defence_bonus_at` (cdecl `(x, y, player)`) | 0x00579830 | 0x0056ceb0 | | 9,100,561 |
+
+**An improvement it has.** `has_improvement(b, include_auto)` is true for
+-1; false where the BLDG record's `required_government` (+0xd4) is not -1
+and not the owner's government (+0xa0); with `include_auto`, true where the
+owner's table at +0x20d0 (`PlayerHash`, C3X's Auto_Improvements) has the key
+`b` or the key `(landmass + 1) * the building count + b`, the landmass the
+city's tile's (`get_landmass`, its index inlined as `tile_at`'s); else its
+bit of `improvements`. The table's look-up is inlined: none without buckets,
+else from the bucket that the table's virtual key_index (+0x18) gives, each
+bucket after it in turn, round to the first past the bucket count. The
+second key is looked up whether the table has buckets or not, after the
+tile's call. A building is **obsolete** for the city where its `obsolete_by`
+(+0xe0) is not negative and the owner knows it (`players::has_tech`); the
+function `improvement_obsolete` and its inlined copies in the others agree.
+The result of these and of `has_resource`, `controls_tile`,
+`can_build_unit` and `can_build_improvement` is in al: on the false paths
+the rest of eax is a callee's or a field's, and their callers read al only
+(`returns = "al"`, which the recompiler checks; Steam 0x00507b30's merge of
+`improvement_obsolete`'s, `docs/re/players.md`).
+
+**Resources.** `has_resource(r)` is false for -1 or `r` at or past the GOOD
+count; where the owner has no capital (+0x2c, -1) or the city no trade route
+to it (`trade_net_connected(city, capital, owner)`, `docs/re/map.md`, the
+capital found in the city list inlined), its own bit `r & 31` of
+`resources` (+0x9c, as 0 or 1 in eax); else true where the owner imports it
+(0x0056a7f0 / 0x0055e730, which looks for another player in the game whose
+entry of the owner's `unknown_1614` has its first two bytes set); else
+false, but where the owner is in the game (`Game.player_bits`, bit `id &
+31`) and the city has the bit it first calls 0x0056a900 / 0x0055e850, the
+count of the players whose entry has the first byte set and the second not,
+and leaves its result. `can_trade_via_air` and `can_trade_via_water` count
+the improvements it has (with `include_auto`), not obsolete, with BLDG flag
+0x200000 (allows air trade) or 0x100000 (water trade): the count above 0,
+as 0 or 1 in eax. The building count is read again after each.
+
+**Maintenance and commerce.** `improvement_maintenance(b)` is 0 where the
+owner's table has `b` (here through `hash_table_look_up(b, null)`, 0x004c96b0
+/ 0x004c1f80, C3X's Hash_Table_look_up) or the landmass's key, and where the
+owner has a great or small wonder of flag 0x80 (pays the maintenance of
+trade buildings, `players::count_wonders_with_flag(0x80, none)`) and the
+building is commercial (characteristics bit 6); else its `maintenance`
+(+0xac). `net_commerce(kind, science_age)` is `yields[6 + kind] + yields[9 +
+kind]` (+0x25c and +0x268, the kind unchecked), and for kind 1 with
+`science_age` while the owner's science age lasts (0x00568910 / 0x0055c890:
+bit 0 of `unknown_15d0` and `unknown_15d4` at least the game's turn) that sum
+`fild`ed, `fmul`ed by the float 1.25 (0x00686174 / 0x0066905c) and
+truncated by `_ftol`: the product rounds to the precision control.
+
+**The tiles it controls.** `controls_tile(n, consider_enemies)` is true for
+n = 0 and false for n of 21 or more (n is signed: a negative one goes on to
+neighbor_offset). The tile is `neighbor_offset(n)` from the city, x through
+`map_wrap_x`, y wrapped inline where the map wraps north to south; off the
+map, or with a territory (`get_territory`'s al) other than the owner's
+byte, false. With `consider_enemies` and the tile in bounds
+(`map_in_bounds`), each unit of the tile's stack (`get_unit` and
+`tile_units_get`, the walk's next slot in n's argument slot, the units by the
+unit list inlined) that can attack or defend (`units::attack_strength` or
+`defence_strength` above 0) and that the owner takes for an enemy's
+(0x00564e30 / 0x00558f70, C3X's Leader_is_enemy_unit) and that is visible
+(`units::is_visible_to(-1, 1)`) makes it false. The strengths and
+is_visible_to save edi where the game's date reads it
+(`docs/re/units.md`, "The queries"): it holds the unit list's slots there,
+and they and the enemy test are called 0x1c below the entry esp, as is the
+stack's walk; neighbor_offset's offsets are locals 0xc and 8 (Steam) or
+0x10 and 0xc (GOG) below it.
+
+**Growth.** `requires_improvement_to_grow()` gives, from the town's largest
+size (`Rules::city_level_max_size[0]`, the scenario's +0x3ddc) on, where the
+city has no improvement that is not obsolete with BLDG flag 0x800 (allows
+city level 2, an aqueduct) and its place has no fresh water (0x00603850 /
+0x005f39e0: the map's virtual 0x54 of (x, y, 9) or the tile's has_river,
+C3X's ADDR_FRESH_WATER_GROWTH_BYPASS is in this test), the first BLDG record
+with that flag; and from the city's largest size (`[1]`) on, unless it has
+one with flag 0x1000 (level 3, a hospital), the first with that flag; else
+-1. The size is `population.size` (+0x138).
+
+**Units it can build.** `can_build_unit(type, exclude_upgradable, a,
+allow_kings)` is false where the owner cannot (0x00576c60 / 0x0056a7c0,
+C3X's Leader_can_build_unit, given type, a and allow_kings as the caller's
+dwords); with `exclude_upgradable` (a byte), unless the type has ability
+0xf (starts a golden age) and the owner's `golden_age_end` (+0x3c) is -1,
+false where it can build a type of the type's upgrades (`upgrade_to`, +0x78,
+to -1; recursively with `exclude_upgradable` 0); for a sea unit (class 1),
+false unless the largest sea next to the city's place (0x005fe8a0 /
+0x005eedb0) is a landmass (map+0x214, CONT records of 0x28 bytes) of more
+than 20 tiles (+0x24); false where it lacks one of the type's three
+resources (+0x7c, -1 for none); and for an army type (ability 0x12), false
+unless the owner has a small wonder of flag 2 (builds armies without a
+leader) in this city or any (`players::count_wonders_with_small_flag(2,
+city)`).
+
+**Improvements it can build.** `can_build_improvement(b, strict)` is false,
+in this order, where the owner cannot (0x00576740 / 0x0056a2a0, C3X's
+Leader_can_build_city_improvement, given b and the dword `strict`), where
+it has the improvement (with `include_auto`) or it is obsolete, where it
+lacks one of the two resources (+0xe4); for a coastal installation
+(characteristics bit 0) where the largest sea next to it (0x004b5260 /
+0x004ae280, C3X's City_get_largest_adjacent_sea) is not one of more than
+20 tiles; where the building needs another (+0x90, not -1) of which it
+needs one (+0xc0 is 1) and the city lacks it; for flag 0x800 where the place
+has fresh water; for flag 0x1000 where the city is no larger than the town
+and the city levels' largest sizes; for flag 0x8000 without a river within
+the 21 tiles around (0x00603680 / 0x005f37f0, `(x, y, 21)`), for flag
+0x4000 without a river or a lake (0x00603750 / 0x005f38c0, a water tile of a
+landmass of fewer than 21) there; for a `bombard_defence` (+0x9c) above 0
+where the city is larger than a town; with `strict`'s byte, where the
+city's status has bit 4 and it has more than one shield and the building is
+not a plain one (0x00576010 / 0x00569bb0: none of flag 1, characteristics
+bits 2 and 3, flag 0x80000 and a spaceship part) and not capitalization
+(flag 0x80000); for small wonder flag 0x20 where the city is the owner's
+capital; for flag 0x80000000 (its resources in the city's radius) where a
+resource is on none of the 21 tiles around in the owner's territory, as the
+owner sees them (0x005e9710 / 0x005da1a0, C3X's
+Tile_get_resource_visible_to), the tiles wrapped inline; and where the
+landmass's key is in the owner's table. neighbor_offset's offsets are
+locals 0x10 and 0xc below the entry esp in both releases, and its calls
+0x28 (Steam) or 0x2c (GOG) below it.
+
+**Defence.** `building_defence_bonus()` is the largest `defence_bonus`
+(+0xa4) of the improvements it has, not obsolete, but those with a
+`bombard_defence` (+0x9c) not 0 where the city is larger than a town (`size
+> max[1] || size > max[0]`), twice that of one with a `bombard_defence`
+above 0 where the owner has a wonder of flag 0x1000 (doubles city defences),
+or 0. `building_defence_bonus_at(x, y, player)` is, on the map
+(`map_in_bounds`), for the city of the tile there (`get_city`,
+`id_list_object`) 0 where it has resisting citizens (0x004c28f0 /
+0x004bb2a0 with race -1: the citizens whose status byte, +0x20, is set,
+C3X's Citizen.Status **[guess: resisting]**), else
+`Rules::city_level_defence_bonus` (+0x3dd0) of its level (2 above
+`max[1]`, 1 above `max[0]`) plus its buildings' bonus; else, with no city
+or off the map, `Rules::fortress_defence_bonus` (+0x3d64) for a tile with a
+fortress (`has_fortress(0)`) or twice it with a barricade; and 25 more
+where `player`, 0 to 31, has its bit in the tile's `unknown_d4`. Steam looks
+the tile up for that after testing the player's range, GOG before: the
+only difference in calls.
+
+The `overrides` suite's tests make a world of cities on a map-world
+(`tools/recomp/tests/city_queries.py`): BLDG, PRTO and GOOD records with the
+fields and flags the queries read, four players with their governments,
+capitals, golden and science ages and tables (none, empty, or with
+buildings' keys), the city list, the tiles' territories and cities, and
+the landmasses. The owner's methods that work on its trade and its
+abilities to build, the map's of the water around a place, the citizens'
+count, a tile's resource and the table look-up are stubs, whose calls the
+call log has; `controls_tile`'s world is a units' world
+(`unit_queries.py`), whose strengths and sight run as the game's. The
+golden master reaches every function.
 
 ## Hand-written
 
 `civ3/game/city.cpp` has the base's constructor and the city's, and the
-record's write, read and size, at `readable`. The citizens' constructor is
+record's write, read and size, at `readable`; `civ3/game/city_queries.cpp`
+the queries above and the bitmaps' bits, at `native`. The citizens' constructor is
 inlined in the read, and their record functions and the parts' are DataIO's
 or not hand-written yet. The functions keep no frame bytes (`kept.json`
 lists none for them), and keep the locals whose addresses the original
@@ -324,3 +502,9 @@ are stubbed.
 - The names of the AI's slots, from their virtual call sites.
 - The animation (also the units'): its fields and its class.
 - The citizens' fields.
+- What the third argument of `can_build_unit` is, which it passes on to the
+  owner's; what the status bit 4 that the strict rules of
+  `can_build_improvement` test means; what a tile's `unknown_d4`, whose bit
+  of a player adds 25 to the defence bonus there, is; whether the citizens
+  whose status byte is set are those that resist; what the GOOD entries of
+  a player's `unknown_1614` that the functions `has_resource` calls read are.

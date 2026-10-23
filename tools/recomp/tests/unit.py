@@ -607,6 +607,19 @@ class Overrides(unittest.TestCase):
         prog.code_pointers.add(OTHER)
         self.refused(prog, HELPER, f"shares code with {OTHER:08x}")
 
+    def test_shared_with_stray_pointer(self):
+        # call HELPER; ret, and a dword of data that points into the middle
+        # of HELPER (nop; ret), which the scan for code pointers takes for an
+        # entry, as GOG's 0x004c002c in City_can_build_improvement: shared,
+        # unless the override says it is a stray; a stray that the scan does
+        # not take from its code is refused.
+        code = {TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: b"\x90\xc3", DATA + 0x20: struct.pack("<I", HELPER + 1)}
+        self.refused(Program(image(code), metadata()), HELPER, f"shares code with {HELPER + 1:08x}")
+        stray = lambda a: {HELPER: Override("helper", HELPER, (), "eax", strays=(a,))}
+        self.assertNotIn("void ut_helper(rc::Cpu& c) {", emitted(Program(image(code), metadata()), stray(HELPER + 1)))
+        with self.assertRaisesRegex(RecompileError, f"its stray {HELPER:08x} is no entry"):
+            emitted(Program(image(code), metadata()), stray(HELPER))
+
     def test_shared_with_hand_written(self):
         # call HELPER; call OTHER; ret, and OTHER jumps into the middle of
         # HELPER: hand-written both, nothing of the code stays recompiled.

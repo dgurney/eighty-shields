@@ -146,6 +146,13 @@ order and register arguments as "<register>=<kind>":
   places of such a world and their neighbours, the count's filters and
   their arguments, another unit of the world and a direction
   (unit_queries.py);
+- city-world, city-world-units, city-building, city-resource,
+  city-unit-type, city-neighbor, city-at-x, city-at-y, city-player,
+  city-bitmap, city-bit: a city of a world of cities, with the rules,
+  players and tables its queries read, on a map-world (around a units'
+  world's unit for the second), and their arguments: one of its BLDG, GOOD
+  or PRTO records, one of the 21 tiles of a city, places of it, a player,
+  and a bitmap and a bit of it (city_queries.py);
 - bool: a byte's flag, 0 or 1, now and then with random high bytes;
 - one-of:<value>,...: one of the values (mostly, in random states); the
   edge states take bools' and one-of's edge cases from a hash of their
@@ -363,7 +370,10 @@ game's lists, what the units'
 functions call on other objects, a city's animation's set-up and the deferred
 deletion of a listed object, the game's error message, the C runtime's
 iterators over arrays of objects, the popup's parameters of an unexpected
-count, the text labels' check and the popup of a choice of transports), are
+count, the text labels' check, the popup of a choice of transports, and
+what the cities' queries call on the game's trade, the players' abilities
+to build, the map's water, a city's citizens, a tile's resource and a hash
+table), are
 stubs that both
 sides run (hand-written code calls the stub of a function it names, a
 native function's direct calls too, which the tester makes through its
@@ -423,7 +433,8 @@ from .. import overrides as overrides_toml
 from .. import registers
 from ..cfg import RecompileError
 from . import templates as T
-from . import biq, cities, dcl, files, flc, formats, heap, pcx, player_queries, players, rules, sections, unit_queries
+from . import (biq, cities, city_queries, dcl, files, flc, formats, heap, pcx, player_queries, players, rules, sections,
+               unit_queries)
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -741,7 +752,7 @@ CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RE
 # a player, a unit, a city or a scenario's record (biq.py, rules.py,
 # sections.py) with what is around it.
 COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
-    biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS | unit_queries.KINDS
+    biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS | unit_queries.KINDS | city_queries.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1078,6 +1089,10 @@ CALLBACKS = {
     "thiscall2": Guest(2, RESULT + ("ret 8",), this=True),
     "thiscall3": Guest(3, RESULT + ("ret 12",), this=True),
     "thiscall4": Guest(4, RESULT + ("ret 16",), this=True),
+    # A hash table's key_index(key) (player.h's PlayerHash): the key masked
+    # with the table's mask, the bucket count less one in the cities'
+    # worlds (city_queries.py).
+    "hash_key_index": Guest(1, ("mov eax, dword ptr [esp+4]", "and eax, dword ptr [ecx+0x10]", "ret 4"), this=True),
     # A DataIO's record methods as a record of its size would have them: the
     # size plus 8, its record's bytes, from size() and write(bytes) or
     # read(bytes); 0 for a size of -8, a failure (players.py).
@@ -1299,6 +1314,25 @@ GAME_STUBS = {
     "popup_set_text_key": Guest(5, RESULT + ("ret 20",), this=True, game=True),
     "popup_add_choice": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "popup_show": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    # What the cities' queries call (civ3/game/city_queries.cpp) that works
+    # on the game's trade, the map's water and a hash table: the call log has
+    # them with their objects and arguments, and their results are the
+    # queue's, a landmass, a resource or -1 (OWNER) for the seas and a
+    # tile's resource.
+    "hash_table_look_up": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "trade_net_connected": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    "player_imports_resource": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "player_count_resource_offers": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "player_is_enemy_unit": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "player_can_build_unit": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    "player_can_build_improvement": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "city_largest_adjacent_sea": Guest(0, RESULT + OWNER + ("ret",), this=True, game=True),
+    "city_resisting_citizens": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "map_largest_adjacent_sea": Guest(2, RESULT + OWNER + ("ret 8",), this=True, game=True),
+    "map_has_fresh_water": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "map_river_within": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    "map_lake_within": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    "tile_resource_visible_to": Guest(1, RESULT + OWNER + ("ret 4",), this=True, game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1318,7 +1352,13 @@ STUBS = {
               0x00668ccf: "eh_vector_constructor_iterator", 0x00668a63: "eh_vector_destructor_iterator",
               0x0063e350: "text_param_int", 0x0063e390: "text_param_string",
               0x0062b460: "text_buffer_check_ptr", 0x0047ccc0: "popup_set_text_key", 0x00639ad0: "popup_add_choice",
-              0x0062daf0: "popup_show"},
+              0x0062daf0: "popup_show", 0x004c96b0: "hash_table_look_up", 0x0058bdb0: "trade_net_connected",
+              0x0056a7f0: "player_imports_resource", 0x0056a900: "player_count_resource_offers",
+              0x00564e30: "player_is_enemy_unit", 0x00576c60: "player_can_build_unit",
+              0x00576740: "player_can_build_improvement", 0x004b5260: "city_largest_adjacent_sea",
+              0x004c28f0: "city_resisting_citizens", 0x005fe8a0: "map_largest_adjacent_sea",
+              0x00603850: "map_has_fresh_water", 0x00603680: "map_river_within", 0x00603750: "map_lake_within",
+              0x005e9710: "tile_resource_visible_to"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -1335,7 +1375,13 @@ STUBS = {
             0x0064a4af: "eh_vector_constructor_iterator", 0x0064a257: "eh_vector_destructor_iterator",
             0x0061c570: "text_param_int", 0x0061c5a0: "text_param_string",
             0x0060f6a0: "text_buffer_check_ptr", 0x00495840: "popup_set_text_key", 0x006193a0: "popup_add_choice",
-            0x00611530: "popup_show"},
+            0x00611530: "popup_show", 0x004c1f80: "hash_table_look_up", 0x0057f0a0: "trade_net_connected",
+            0x0055e730: "player_imports_resource", 0x0055e850: "player_count_resource_offers",
+            0x00558f70: "player_is_enemy_unit", 0x0056a7c0: "player_can_build_unit",
+            0x0056a2a0: "player_can_build_improvement", 0x004ae280: "city_largest_adjacent_sea",
+            0x004bb2a0: "city_resisting_citizens", 0x005eedb0: "map_largest_adjacent_sea",
+            0x005f39e0: "map_has_fresh_water", 0x005f37f0: "map_river_within", 0x005f38c0: "map_lake_within",
+            0x005da1a0: "tile_resource_visible_to"},
 }
 
 
@@ -1440,6 +1486,8 @@ def parse_kind(text: str) -> Kind:
                                  ("tile_building_owner_guest", None)))
     if base in unit_queries.KINDS and not param:
         return Kind(text, base, unit_queries.GUESTS.get(base, ()))
+    if base in city_queries.KINDS and not param:
+        return Kind(text, base, city_queries.GUESTS.get(base, ()))
     if base == "tile-io" and not param:
         return Kind(text, base, TILE_IO_GUESTS)
     if base == "player" and not param:
@@ -2310,6 +2358,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in unit_queries.FIRST):
             if k.base in unit_queries.KINDS:
                 vals[j] = unit_queries.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
+        # And of a city's world.
+        for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in city_queries.FIRST):
+            if k.base in city_queries.KINDS:
+                vals[j] = city_queries.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
         for j, (_, k) in enumerate(args):
             if k.base in sections.KINDS:
                 vals[j] = sections.value(rng, lay, st, world, k.text, picks[j])

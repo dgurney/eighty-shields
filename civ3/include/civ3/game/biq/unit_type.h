@@ -154,6 +154,7 @@ struct UnitType : View<UnitType, UnitTypeLayout> {
 	static constexpr uint32_t radar = 5;
 	static constexpr uint32_t invisible = 7;
 	static constexpr uint32_t immobile = 10;
+	static constexpr uint32_t starts_golden_age = 0x0f;
 	static constexpr uint32_t army = 0x12;
 	static constexpr uint32_t detects_invisible = 0x16;
 	// The strategy of ai_strategies that the reader gives a worker strength.

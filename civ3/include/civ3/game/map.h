@@ -215,9 +215,27 @@ struct Tile : View<Tile, TileLayout> {
 	uint32_t overlays_seen_by(rc::Cpu& c, uint32_t player) const { return call_virtual(c, get_overlays, {player}); }
 };
 
+// A landmass, of land or water (a CONT record): what the queries of the
+// cities read of it.
+struct ContinentLayout {
+	embed<DataIO> io;                  // 0x00, "CONT"
+	int32_t unknown_1c;                // 0x1c
+	int32_t unknown_20;                // 0x20
+	int32_t tile_count;                // 0x24, a sea of more than 20 is no lake [likely]
+};
+static_assert(offsetof(ContinentLayout, unknown_1c) == 0x1c);
+static_assert(offsetof(ContinentLayout, unknown_20) == 0x20);
+static_assert(offsetof(ContinentLayout, tile_count) == 0x24);
+static_assert(sizeof(ContinentLayout) == 0x28);
+
+struct Continent : View<Continent, ContinentLayout> {
+	using View::View;
+	CIV3_FIELDS(io, unknown_1c, unknown_20, tile_count)
+};
+
 // A row holds width / 2 tiles (tiles exist where x + y is even, most
 // likely: Civ3's diamond map). The map is the scenario's from 0x3e64 to its end,
-// 0x21104 to 0x21124 bytes; the fields are declared up to the wrap flags.
+// 0x21104 to 0x21124 bytes; the fields are declared up to the landmasses.
 struct MapLayout {
 	static constexpr bool partial = true;
 
@@ -232,17 +250,20 @@ struct MapLayout {
 	int32_t width;                     // 0x168
 	uint8_t pad4[0x1f0 - 0x16c];
 	uint32_t wrap_flags;               // 0x1f0, Map::wraps_x and wraps_y
+	uint8_t pad5[0x214 - 0x1f4];
+	gaddr<Continent> continents;       // 0x214, one per landmass, by a tile's `landmass`
 };
 static_assert(offsetof(MapLayout, tile_count) == 0x040);
 static_assert(offsetof(MapLayout, tiles) == 0x148);
 static_assert(offsetof(MapLayout, height) == 0x154);
 static_assert(offsetof(MapLayout, width) == 0x168);
 static_assert(offsetof(MapLayout, wrap_flags) == 0x1f0);
+static_assert(offsetof(MapLayout, continents) == 0x214);
 static_assert(sizeof(MapLayout) <= 0x21104);
 
 struct Map : View<Map, MapLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, tile_count, tiles, height, width, wrap_flags)
+	CIV3_FIELDS(vtable, tile_count, tiles, height, width, wrap_flags, continents)
 
 	// wrap_flags: the map wraps around east to west, and north to south. The
 	// constructor sets 5, so bit 2 is set too; what it means is not known.
@@ -304,6 +325,12 @@ int32_t holder_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sigh
 // The units at (x, y) that pass a filter of three arguments (docs/re/map.md),
 // or with some filters what they carry.
 int32_t count_units_at(rc::Cpu& c, int32_t x, int32_t y, uint32_t filter, int32_t a, int32_t b, int32_t d);
+// The defence bonus of the buildings at (x, y) (civ3/game/city_queries.cpp,
+// docs/re/cities.md, "The queries"): a city's, by its level and its
+// buildings, none where some of its citizens resist; else a fortress's, or
+// a barricade's twice that. 25 more where `player` (0 to 31) has the tile's
+// bit of unknown_d4.
+int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player);
 
 } // namespace map
 
@@ -325,3 +352,4 @@ CIV3_NATIVE(cdecl, civ3::map::combat_occupier_at, combat_occupier_at);
 CIV3_NATIVE(cdecl, civ3::map::occupier_at, occupier_at);
 CIV3_NATIVE(cdecl, civ3::map::holder_at, holder_at);
 CIV3_NATIVE(cdecl, civ3::map::count_units_at, count_units_at);
+CIV3_NATIVE(cdecl, civ3::map::building_defence_bonus_at, building_defence_bonus_at);

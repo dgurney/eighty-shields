@@ -104,22 +104,35 @@ struct Building : View<Building, BuildingLayout> {
 	// The bits of `flags` that code here names.
 	enum Flag : uint32_t {
 		center_of_empire = 1u << 0, // the palace: the section's reader leaves it on the first building only
+		allows_city_level_2 = 1u << 11, // a city grows past the town's size with it (an aqueduct)
+		allows_city_level_3 = 1u << 12, // and past the city's (a hospital)
+		must_be_near_water = 1u << 14, // a river or a lake within the city's 21 tiles
+		must_be_near_river = 1u << 15,
+		capitalization = 1u << 19, // it turns shields into gold
+		allows_water_trade = 1u << 20,
+		allows_air_trade = 1u << 21,
 		removed_in_11_18 = 1u << 26, // cleared in a scenario before 11.18
 		from_wonder_bit_15 = 1u << 30, // a format before 3 had it in wonder_flags' bit 15
-		from_small_wonder_bit_9 = 1u << 31, // a format before 4 had it in small_wonder_flags' bit 9
+		// The resources it needs are on the city's tiles: a format before 4
+		// had it in small_wonder_flags' bit 9.
+		required_resources_in_radius = 1u << 31,
 	};
 	// The bits of `characteristics` that code here names: the players' wonder
 	// queries look a great wonder's city up in the game's, a small wonder's in
 	// the player's (docs/re/players.md, "Techs, wonders and sight").
 	enum Characteristic : uint32_t {
+		coastal_installation = 1u << 0, // a city on a sea of more than 20 tiles builds it
 		wonder = 1u << 2,
 		small_wonder = 1u << 3,
+		commercial = 1u << 6,
 	};
 	// The bits of `wonder_flags` that code here names, by the editor's names
 	// (C3X's): the unit types' move points add a move for one and two for the
 	// other to a sea unit's (docs/re/units.md, "The queries").
 	enum WonderFlag : uint32_t {
 		plus_one_ship_movement = 1u << 3,
+		pays_trade_maintenance = 1u << 7, // of the commercial buildings
+		doubles_city_defences = 1u << 12, // of the buildings with a bombard_defence
 		plus_two_ship_movement = 1u << 14,
 	};
 	// The bits of `characteristics` that a format of 0 kept the flavours in
@@ -129,6 +142,10 @@ struct Building : View<Building, BuildingLayout> {
 	// `requires_victorious_army` for, and the one it gives armies_required 3 for.
 	static constexpr uint32_t requires_victorious_army = 1u << 10;
 	static constexpr uint32_t builds_larger_armies = 1u << 2;
+	// The small wonders' flags of building armies without a leader and of
+	// one a capital does not build (C3X's names).
+	static constexpr uint32_t builds_armies_without_leader = 1u << 1;
+	static constexpr uint32_t reduces_corruption = 1u << 5;
 };
 
 } // namespace civ3::biq

@@ -109,7 +109,7 @@ CIV3_THISCALL(biq_building_read, 1) {
 	}
 	if (format < 4) {
 		const uint32_t small = b.small_wonder_flags();
-		if (small & 0x200) b.flags() |= Building::from_small_wonder_bit_9;
+		if (small & 0x200) b.flags() |= Building::required_resources_in_radius;
 		b.small_wonder_flags() = small & ~0x200u;
 	}
 	b.format() = Building::current_format;

@@ -100,6 +100,9 @@ class Override:
     # (libraries.py): it does what the original does on Windows without the
     # library's work, which the tester does not compare.
     dropped: bool = False
+    # The places in it that the scan for code pointers takes for entries of
+    # their own from data that holds no pointer.
+    strays: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -266,9 +269,10 @@ def load(path: str, release: str) -> dict[int, Override]:
             raise RecompileError(f"{path}: [{name}] has dropped = {dropped!r}, not true or false")
         unknown = set(spec) - {*RELEASES, "recompiled"} - ({"noreturn"} if recompiled else
                                                            {"dropped", "level"} if dropped else
-                                                           {"test", "frame", "keeps", "level"} if test else
+                                                           {"test", "frame", "keeps", "level", "stray"} if test else
                                                            {"args", "returns", "globals", "thread", "frame",
-                                                            "keeps", "precision", "test", "noreturn", "level"})
+                                                            "keeps", "precision", "test", "noreturn", "level",
+                                                            "stray"})
         if unknown:
             raise RecompileError(f"{path}: [{name}] has unknown keys {', '.join(sorted(unknown))}")
         if test and test not in TESTS:
@@ -307,6 +311,11 @@ def load(path: str, release: str) -> dict[int, Override]:
                 thread.append((int(off, 0), kind))
             except ValueError:
                 raise RecompileError(f"{path}: [{name}] sets thread field {off!r}, not a byte offset") from None
+        stray = spec.get("stray", {})
+        if not isinstance(stray, dict) or set(stray) - set(RELEASES) or not all(
+                isinstance(v, list) and all(isinstance(a, int) and not isinstance(a, bool) for a in v)
+                for v in stray.values()):
+            raise RecompileError(f"{path}: [{name}] has stray = {stray!r}, not a table of each release's addresses")
         entry = spec.get(release)
         for field_ in sets:
             g, offset = global_field(path, name, field_)
@@ -323,7 +332,7 @@ def load(path: str, release: str) -> dict[int, Override]:
             raise RecompileError(f"{path}: [{name}] and [{out[entry].name}] are both {entry:08x}")
         out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled, tuple(sets.items()),
                               tuple(thread), frame, keeps_frame, keeps_registers, tuple(precision), noreturn, test,
-                              level, dropped)
+                              level, dropped, tuple(stray.get(release, ())))
     return out
 
 
@@ -499,9 +508,16 @@ def check(prog: Program, overrides: dict[int, Override]):
             # that copy would stay recompiled. The filters of its own scope
             # table may share it (the CRT entry's falls through from its
             # code), as they stay unreachable, below, and so may functions
-            # that are hand-written too or that nothing reaches.
-            shared = sorted(f for f in {f for ins in runs(fn, noreturn) for f in owners[ins.ip]}
-                            - {va} - set(fn.eh_filters) - hand_written if f in live)
+            # that are hand-written too or that nothing reaches. So may the
+            # entries of its `stray`: data that the scan for code pointers
+            # takes for pointers into it, whose copies never run.
+            code = {ins.ip for ins in runs(fn, noreturn)}
+            for f in ov.strays:
+                if f not in prog.scanned or f not in code:
+                    raise RecompileError(f"override {ov.name}: its stray {f:08x} is no entry that the scan for "
+                                         "code pointers takes from its code")
+            shared = sorted(f for f in {f for ip in code for f in owners[ip]}
+                            - {va} - set(fn.eh_filters) - hand_written - set(ov.strays) if f in live)
             if shared:
                 why = f"shares code with {', '.join(f'{f:08x}' for f in shared[:4])}"
         if why:

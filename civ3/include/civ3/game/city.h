@@ -345,4 +345,88 @@ struct City : View<City, CityLayout> {
 inline IdList the_city_list(const rc::Cpu& c) { return {c, globals::city_list}; }
 inline City find_city(const IdList& cities, int32_t id) { return {cities.mem, cities.object(id)}; }
 
+// A bitmap's bits (civ3/game/city_queries.cpp): bit i, of the byte at i >> 3
+// (arithmetic, unchecked), whether it is set, and setting it or clearing it.
+namespace bitmap {
+
+bool contains(rc::Cpu& c, Bitmap bits, int32_t i);
+void set(rc::Cpu& c, Bitmap bits, int32_t i, bool on);
+
+} // namespace bitmap
+
+// The cities' queries (civ3/game/city_queries.cpp, docs/re/cities.md, "The
+// queries"). An improvement a city "has" that its owner's government may
+// have: built, or with `include_auto` among the owner's improvements its
+// cities have without building them (PlayerHash), of all its cities or of
+// the city's landmass. One is obsolete where the owner knows its
+// obsolete_by tech.
+namespace cities {
+
+// Whether it has an improvement: -1, none, it has.
+bool has_improvement(rc::Cpu& c, City city, int32_t building, bool include_auto);
+// Whether the improvement is obsolete for its owner.
+bool improvement_obsolete(rc::Cpu& c, City city, int32_t building);
+// Whether it has a resource (a GOOD record's index): the city's own where
+// its owner has no capital or it has no trade route to it, else one the
+// owner imports or the city's own of an owner in the game.
+bool has_resource(rc::Cpu& c, City city, int32_t resource);
+// Whether one of its improvements that are not obsolete allows trade by air
+// (an airport) or by water (a harbour).
+bool can_trade_via_air(rc::Cpu& c, City city);
+bool can_trade_via_water(rc::Cpu& c, City city);
+// What an improvement costs it a turn: nothing for one its owner's cities
+// have without building it, or for a commercial one where the owner has a
+// wonder that pays for them, else its maintenance.
+int32_t improvement_maintenance(rc::Cpu& c, City city, int32_t building);
+// One of its three kinds of commerce a turn, two of its yields summed; with
+// `science_age`, kind 1's (its science [likely]) a quarter more, truncated,
+// while its owner's science age lasts.
+int32_t net_commerce(rc::Cpu& c, City city, int32_t kind, bool science_age);
+// Whether it works or controls the n-th tile around it (neighbor_offset's
+// n, below 21): its own, one on the map in its owner's territory, and with
+// `consider_enemies` none with a unit there that can attack or defend, that
+// its owner takes for an enemy's and that is visible (is_visible_to for no
+// player in particular, -1).
+bool controls_tile(rc::Cpu& c, City city, int32_t n, bool consider_enemies);
+// The improvement it needs to grow past its size, or -1: from the town's
+// largest size an aqueduct, unless it has one that is not obsolete or fresh
+// water, from the city's a hospital, unless it has one.
+int32_t requires_improvement_to_grow(rc::Cpu& c, City city);
+// Whether it can build a unit type: its owner can (with `passed_on` and
+// `allow_kings`, the caller's dwords, which it passes on), with
+// `exclude_upgradable` not one whose upgrade it can build (but a type that
+// starts a golden age before its owner has had one), a sea unit on a sea of
+// more than 20 tiles, with its resources, and an army with a wonder that
+// builds them without a leader.
+bool can_build_unit(rc::Cpu& c, City city, int32_t type, bool exclude_upgradable, int32_t passed_on,
+                    uint32_t allow_kings);
+// Whether it can build an improvement: its owner can (with `strict`, the
+// caller's dword, whose low byte is the flag), one it does not have and that
+// is not obsolete, with its resources (where flags say so on its own tiles)
+// and the place, size and buildings it needs; with `strict` not a building
+// that is not plain while it has shields towards an order of status 0x10;
+// none its owner's cities have without building it.
+bool can_build_improvement(rc::Cpu& c, City city, int32_t building, uint32_t strict);
+// The defence bonus of its improvements: the largest of those that are not
+// obsolete, twice that of one with a bombard_defence where the owner has a
+// wonder that doubles them, and of those only in a town.
+int32_t building_defence_bonus(rc::Cpu& c, City city);
+
+} // namespace cities
+
 } // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::bitmap::contains, bitmap_contains);
+CIV3_NATIVE(thiscall, civ3::bitmap::set, bitmap_set);
+CIV3_NATIVE(thiscall, civ3::cities::has_improvement, city_has_improvement);
+CIV3_NATIVE(thiscall, civ3::cities::improvement_obsolete, city_improvement_obsolete);
+CIV3_NATIVE(thiscall, civ3::cities::has_resource, city_has_resource);
+CIV3_NATIVE(thiscall, civ3::cities::can_trade_via_air, city_can_trade_via_air);
+CIV3_NATIVE(thiscall, civ3::cities::can_trade_via_water, city_can_trade_via_water);
+CIV3_NATIVE(thiscall, civ3::cities::improvement_maintenance, city_improvement_maintenance);
+CIV3_NATIVE(thiscall, civ3::cities::net_commerce, city_net_commerce);
+CIV3_NATIVE(thiscall, civ3::cities::controls_tile, city_controls_tile);
+CIV3_NATIVE(thiscall, civ3::cities::requires_improvement_to_grow, city_requires_improvement_to_grow);
+CIV3_NATIVE(thiscall, civ3::cities::can_build_unit, city_can_build_unit);
+CIV3_NATIVE(thiscall, civ3::cities::can_build_improvement, city_can_build_improvement);
+CIV3_NATIVE(thiscall, civ3::cities::building_defence_bonus, city_building_defence_bonus);

@@ -27,7 +27,7 @@ Every call of the helpers below passes it in ecx.
 
 Its size is 0x21104 to 0x21124 bytes: from 0x3e64 to the scenario's end,
 where the next global starts (0x00a0ac90 / 0x009e8490), less the
-scenario's padding, if any. The layout declares it up to the wrap flags
+scenario's padding, if any. The layout declares it up to the landmasses
 (`partial`).
 
 | Field | Offset | Type | What |
@@ -38,6 +38,7 @@ scenario's padding, if any. The layout declares it up to the wrap flags
 | `height` | 0x154 | int32 | signed compares (in bounds, wrap y) |
 | `width` | 0x168 | int32 | signed compares (wrap x); tile at (x, y) shifts it arithmetically |
 | `wrap_flags` | 0x1f0 | uint32 | bit 0 wraps x, bit 1 wraps y (`test byte [ecx+0x1f0], 1` and `2`); WMAP reads the whole dword. The constructor sets 5, so bit 2 is set too: what it means is not known |
+| `continents` | 0x214 | `Continent*` | one CONT record of 0x28 bytes per landmass, by a tile's `landmass`: the cities' queries compare its dword at 0x24 with 20, and the lake test of the map's 0x00603750 does the same with the record its virtual 0x84 gives for a landmass **[likely: its tile count]** (`docs/re/cities.md`, "The queries") |
 
 What else the constructor and WMAP's reader touch, not declared yet:
 13 dwords at 0x04 to 0x34 (set to 1, and 0x34 to 2; the WCHR section
