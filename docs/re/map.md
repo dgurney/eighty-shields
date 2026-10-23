@@ -403,8 +403,11 @@ destructors their `flags` bit 0 for the delete (the tile's after its
 destructor, 0x005e9d40 / 0x005da7d0; the base's after putting its vtable
 back). The golden master's sessions never call the tile's
 `scalar_deleting_destructor`, `stage`, `in_stage`, `set_landmark`,
-`get_barbarian_tribe`, `set_barbarian_tribe`, `set_building` or `set_unit`
-(a Steam coverage build at 2d7023c); the tester's `overrides` suite does.
+`get_barbarian_tribe`, `set_barbarian_tribe`, `set_building`, `set_unit`,
+`set_unknown_22`, `has_improvement`, `add_improvement` or
+`remove_improvement`, nor the base's `scalar_deleting_destructor`,
+`city_owner` or `building_owner` (a Steam coverage build at 1c79045); the
+tester's `overrides` suite does.
 
 ## The tile's other methods
 
