@@ -469,7 +469,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   parts and citizens have callbacks for their record methods (the parts'
   read copies the record into the part), and their records of every
   version and format, the citizens in each order and a failure at each
-  record (`cities.py`), the scenario's
+  record (`cities.py`), cities of a world with what their turn reads
+  (`city_turn.py`, over `city_queries.py`'s), the scenario's
   records and objects (`biq.py`, `rules.py`, `sections.py`) in files that
   streams read (`files.read_stream`), whole, cut short at each field or
   past the file's end, of each count, and its arrays of them, the
@@ -531,7 +532,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   queries call that works on the game's trade, the players' abilities to
   build and the map's water, a city's resisting citizens, a tile's resource
   as a player sees it and a hash table's look-up (results from the queue,
-  -1 or a small index where they give a landmass or a resource), and `exit`, `_exit` and
+  -1 or a small index where they give a landmass or a resource), what the
+  city's turn calls on the rest of the game (the map's yields of a tile,
+  tourism, wealth, the citizens' moods and their changes, war's effects on
+  happiness, the buildings of a continent, the trade network's update for a
+  road and a city's leaving a tile) and the recomputation of a city's
+  yields for the tile's methods, and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return, but for the registers, esp among them,

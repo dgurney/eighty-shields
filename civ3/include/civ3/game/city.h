@@ -106,35 +106,40 @@ struct CityCtpg : View<CityCtpg, CityCtpgLayout> {
 struct CitizenLayout {
 	embed<DataIO> io;                  // 0x000, "CTZN"
 	uint32_t item_vtable;              // 0x01c, the list-item base's
-	uint8_t unknown_20[3];             // 0x020, 0 when made
+	uint8_t status;                    // 0x020, not 0 for one that does not work or eat [likely: resisting]; 0 when made
+	uint8_t unknown_21[2];             // 0x021, 0 when made
 	uint8_t pad0[0x128 - 0x23];
-	int32_t unknown_128;               // 0x128, 1 when made
+	int32_t mood;                      // 0x128, Citizen::Mood; 1 when made
 	int32_t unknown_12c;               // 0x12c, 0 when made
 	int32_t unknown_130;               // 0x130, 0 when made
 	int32_t unknown_134;               // 0x134, -1 when made
 	int32_t index;                     // 0x138, its slot in the city's citizens; -1 when made
-	int32_t unknown_13c;               // 0x13c, 0 when made
-	int32_t unknown_140;               // 0x140, 0 when made
+	int32_t worker_type;               // 0x13c, a CTZN record's index (biq::Citizen); 0 when made
+	int32_t race;                      // 0x140, the RACE record of its nationality [likely]; 0 when made
 	int32_t unknown_144;               // 0x144, -1 when made
 	int32_t unknown_148;               // 0x148, -1 when made
 };
 static_assert(offsetof(CitizenLayout, item_vtable) == IdList::item_base);
-static_assert(offsetof(CitizenLayout, unknown_20) == 0x020);
-static_assert(offsetof(CitizenLayout, unknown_128) == 0x128);
+static_assert(offsetof(CitizenLayout, status) == 0x020);
+static_assert(offsetof(CitizenLayout, unknown_21) == 0x021);
+static_assert(offsetof(CitizenLayout, mood) == 0x128);
 static_assert(offsetof(CitizenLayout, unknown_12c) == 0x12c);
 static_assert(offsetof(CitizenLayout, unknown_130) == 0x130);
 static_assert(offsetof(CitizenLayout, unknown_134) == 0x134);
 static_assert(offsetof(CitizenLayout, index) == 0x138);
-static_assert(offsetof(CitizenLayout, unknown_13c) == 0x13c);
-static_assert(offsetof(CitizenLayout, unknown_140) == 0x140);
+static_assert(offsetof(CitizenLayout, worker_type) == 0x13c);
+static_assert(offsetof(CitizenLayout, race) == 0x140);
 static_assert(offsetof(CitizenLayout, unknown_144) == 0x144);
 static_assert(offsetof(CitizenLayout, unknown_148) == 0x148);
 static_assert(sizeof(CitizenLayout) == 0x14c);
 
 struct Citizen : View<Citizen, CitizenLayout> {
 	using View::View;
-	CIV3_FIELDS(io, item_vtable, unknown_20, unknown_128, unknown_12c, unknown_130, unknown_134, index, unknown_13c,
-	            unknown_140, unknown_144, unknown_148)
+	CIV3_FIELDS(io, item_vtable, status, unknown_21, mood, unknown_12c, unknown_130, unknown_134, index, worker_type,
+	            race, unknown_144, unknown_148)
+
+	// Its moods, as the happiness changes them (city_change_moods).
+	enum Mood : int32_t { happy = 0, content = 1, unhappy = 2 };
 };
 
 // What a city builds, or has queued.
@@ -180,8 +185,8 @@ struct CityLayout {
 	uint8_t unknown_60[8];             // 0x060
 	uint8_t unknown_68;                // 0x068, 0 in a new city
 	uint8_t unknown_69[3];             // 0x069
-	int32_t unknown_6c;                // 0x06c, 0 in a new city
-	int32_t unknown_70;                // 0x070, 0 in a new city
+	int32_t unknown_6c;                // 0x06c, 0 in a new city [community: C3X's DraftCount]
+	int32_t draft_unhappy_turns;       // 0x070, 0 in a new city: the happiness counts a face per draft_turn_penalty
 	int32_t variants[6];               // 0x074, distinct rand() % 8 in a new city [guess: art]
 	int32_t variants_too[4];           // 0x08c, the first four of `variants`
 	uint32_t resources;                // 0x09c, a bit per GOOD record it has
@@ -189,15 +194,16 @@ struct CityLayout {
 	uint8_t unknown_a1[3];             // 0x0a1
 	int32_t animation_id;              // 0x0a4, its animation's id in the map's animations; reading the record sets it up
 	embed<CityBuildings> buildings;    // 0x0a8
-	uint8_t unknown_cc[12];            // 0x0cc
+	uint8_t unhappiness[9];            // 0x0cc, the unhappy faces by cause (City::Unhappiness), as percentages once recomputed
+	uint8_t unknown_d5[3];             // 0x0d5
 	int32_t unknown_d8;                // 0x0d8, 0 in a new city
 	embed<IdList> citizens;            // 0x0dc, of Citizen
 	int32_t unknown_f4[9];             // 0x0f4, -1 in a new city
 	embed<CityPopulation> population;  // 0x118
-	int32_t unknown_13c;               // 0x13c [likely: the culture it earns a turn]
+	int32_t culture_income;            // 0x13c, the culture it earns a turn [likely]
 	int32_t culture[32];               // 0x140, per player [likely]
-	int32_t unknown_1c0;               // 0x1c0, 0 in a new city
-	int32_t unknown_1c4;               // 0x1c4, 0 in a new city
+	int32_t propaganda_unhappy;        // 0x1c0, unhappy faces of propaganda [community: C3X's]; 0 in a new city
+	int32_t rush_unhappy_turns;        // 0x1c4, 0 in a new city: the happiness counts a face per RULE's 0xd8 [community: C3X's, of rushing by population]
 	int32_t tile_yields[3];            // 0x1c8, food, shields and commerce of its tiles [likely]
 	int32_t unknown_1d4;               // 0x1d4, 0 from the constructor
 	int32_t unknown_1d8;               // 0x1d8, -1 in a new city
@@ -243,7 +249,7 @@ static_assert(offsetof(CityLayout, unknown_60) == 0x060);
 static_assert(offsetof(CityLayout, unknown_68) == 0x068);
 static_assert(offsetof(CityLayout, unknown_69) == 0x069);
 static_assert(offsetof(CityLayout, unknown_6c) == 0x06c);
-static_assert(offsetof(CityLayout, unknown_70) == 0x070);
+static_assert(offsetof(CityLayout, draft_unhappy_turns) == 0x070);
 static_assert(offsetof(CityLayout, variants) == 0x074);
 static_assert(offsetof(CityLayout, variants_too) == 0x08c);
 static_assert(offsetof(CityLayout, resources) == 0x09c);
@@ -251,15 +257,16 @@ static_assert(offsetof(CityLayout, unknown_a0) == 0x0a0);
 static_assert(offsetof(CityLayout, unknown_a1) == 0x0a1);
 static_assert(offsetof(CityLayout, animation_id) == 0x0a4);
 static_assert(offsetof(CityLayout, buildings) == 0x0a8);
-static_assert(offsetof(CityLayout, unknown_cc) == 0x0cc);
+static_assert(offsetof(CityLayout, unhappiness) == 0x0cc);
+static_assert(offsetof(CityLayout, unknown_d5) == 0x0d5);
 static_assert(offsetof(CityLayout, unknown_d8) == 0x0d8);
 static_assert(offsetof(CityLayout, citizens) == 0x0dc);
 static_assert(offsetof(CityLayout, unknown_f4) == 0x0f4);
 static_assert(offsetof(CityLayout, population) == 0x118);
-static_assert(offsetof(CityLayout, unknown_13c) == 0x13c);
+static_assert(offsetof(CityLayout, culture_income) == 0x13c);
 static_assert(offsetof(CityLayout, culture) == 0x140);
-static_assert(offsetof(CityLayout, unknown_1c0) == 0x1c0);
-static_assert(offsetof(CityLayout, unknown_1c4) == 0x1c4);
+static_assert(offsetof(CityLayout, propaganda_unhappy) == 0x1c0);
+static_assert(offsetof(CityLayout, rush_unhappy_turns) == 0x1c4);
 static_assert(offsetof(CityLayout, tile_yields) == 0x1c8);
 static_assert(offsetof(CityLayout, unknown_1d4) == 0x1d4);
 static_assert(offsetof(CityLayout, unknown_1d8) == 0x1d8);
@@ -287,9 +294,9 @@ struct City : View<City, CityLayout> {
 	using View::View;
 	CIV3_FIELDS(io, item_vtable, id, x, y, owner, unknown_29, upkeep, status, governor, unknown_38, unknown_3c,
 	            food, shields, pollution, order, old_founding_year, unknown_58, unknown_5c, unknown_60, unknown_68,
-	            unknown_69, unknown_6c, unknown_70, variants, variants_too, resources, unknown_a0, unknown_a1,
-	            animation_id, buildings, unknown_cc, unknown_d8, citizens, unknown_f4, population, unknown_13c,
-	            culture, unknown_1c0, unknown_1c4, tile_yields, unknown_1d4, unknown_1d8, unknown_1dc, name,
+	            unknown_69, unknown_6c, draft_unhappy_turns, variants, variants_too, resources, unknown_a0, unknown_a1,
+	            animation_id, buildings, unhappiness, unknown_d5, unknown_d8, citizens, unknown_f4, population, culture_income,
+	            culture, propaganda_unhappy, rush_unhappy_turns, tile_yields, unknown_1d4, unknown_1d8, unknown_1dc, name,
 	            queue_count, queue, yields, improvements, improvements_too, founded, unknown_36c, record_version,
 	            timer_count, timers_allocator, timers, timers_last, timers_end, ctpg, extra_shields, animation)
 
@@ -334,6 +341,23 @@ struct City : View<City, CityLayout> {
 		method_6c = 0x6c,                  // (a, b)
 	};
 	static constexpr uint32_t slot_count = 0x70 / 4;
+
+	// What `yields` holds, recomputed each turn (docs/re/cities.md, "Yields,
+	// corruption and happiness"): the food its citizens eat, the shields
+	// wasted and the commerce lost to corruption, the food over, the shields
+	// and commerce left, the commerce's luxury, science and tax, and the
+	// luxury, science and tax its specialists add.
+	enum Yield : uint32_t {
+		food_eaten = 0, shield_waste = 1, corruption = 2, food_surplus = 3, shields_net = 4, commerce_net = 5,
+		luxury = 6, science = 7, tax = 8, specialist_luxury = 9, specialist_science = 10, specialist_tax = 11,
+	};
+	// The causes of `unhappiness` (C3X's names).
+	enum Unhappiness : uint32_t {
+		unhappy_no_reason = 0, unhappy_crowding = 1, unhappy_war_weariness = 2, unhappy_aggression = 3,
+		unhappy_propaganda = 4, unhappy_draft = 5, unhappy_oppression = 6, unhappy_this_city_improvements = 7,
+		unhappy_other_city_improvements = 8,
+	};
+	static constexpr uint32_t unhappy_causes = 9;
 
 	int32_t supported_unit_count(rc::Cpu& c) const { return static_cast<int32_t>(call_virtual(c, supported_units)); }
 	bool metropolis(rc::Cpu& c) const { return call_virtual(c, is_metropolis) != 0; }
@@ -412,6 +436,29 @@ bool can_build_improvement(rc::Cpu& c, City city, int32_t building, uint32_t str
 // wonder that doubles them, and of those only in a town.
 int32_t building_defence_bonus(rc::Cpu& c, City city);
 
+// Its yields, corruption and happiness (civ3/game/city_yields.cpp,
+// docs/re/cities.md, "Yields, corruption and happiness").
+// A tile's food, shields or commerce (kinds 0 to 2, else 0) for the city's
+// owner, as the map's yields give them for the tile's terrain.
+int32_t tile_yield_at(rc::Cpu& c, City city, int32_t kind, int32_t x, int32_t y);
+// The yields of its tiles (its own and those of its area it works), the food
+// its citizens eat, then its production, commerce and happiness.
+void recompute_yields_and_happiness(rc::Cpu& c, City city);
+// The shields its tiles yield less waste, with its buildings' bonuses.
+void recompute_production(rc::Cpu& c, City city);
+// The commerce of its tiles and tourism less corruption, shared out by its
+// owner's rates, with its buildings' bonuses; and its specialists' commerce.
+void recompute_commerce(rc::Cpu& c, City city);
+// Its citizens' moods, from its buildings, luxuries, police, the draft and
+// war, and the causes of their unhappiness.
+void recompute_happiness(rc::Cpu& c, City city);
+// The share of a yield that corruption (or waste) takes; `reduced` is the
+// shields' (status bits 0 and 1 reduce it).
+int32_t corrupted_yield(rc::Cpu& c, City city, int32_t yield, bool reduced);
+// Adds the contentment of its buildings and of those of its owner's other
+// cities to `content`; the second count is passed and not read.
+void add_happiness_from_buildings(rc::Cpu& c, City city, gaddr<int32_t> content, gaddr<int32_t> unused);
+
 } // namespace cities
 
 } // namespace civ3
@@ -430,3 +477,10 @@ CIV3_NATIVE(thiscall, civ3::cities::requires_improvement_to_grow, city_requires_
 CIV3_NATIVE(thiscall, civ3::cities::can_build_unit, city_can_build_unit);
 CIV3_NATIVE(thiscall, civ3::cities::can_build_improvement, city_can_build_improvement);
 CIV3_NATIVE(thiscall, civ3::cities::building_defence_bonus, city_building_defence_bonus);
+CIV3_NATIVE(thiscall, civ3::cities::tile_yield_at, city_tile_yield_at);
+CIV3_NATIVE(thiscall, civ3::cities::recompute_yields_and_happiness, city_recompute_yields_and_happiness);
+CIV3_NATIVE(thiscall, civ3::cities::recompute_production, city_recompute_production);
+CIV3_NATIVE(thiscall, civ3::cities::recompute_commerce, city_recompute_commerce);
+CIV3_NATIVE(thiscall, civ3::cities::recompute_happiness, city_recompute_happiness);
+CIV3_NATIVE(thiscall, civ3::cities::corrupted_yield, city_compute_corrupted_yield);
+CIV3_NATIVE(thiscall, civ3::cities::add_happiness_from_buildings, city_add_happiness_from_buildings);

@@ -6,8 +6,8 @@
 // through the vtable, so does its hand-written version (Tile::call_virtual),
 // so that a base tile, whose constructor runs with the base's vtable, gets
 // the base's method; hand-written callers do the same. The tile's set_flags,
-// clear_flags and set_resource recompute the city whose area it is in, and
-// stay recompiled for now.
+// clear_flags and set_resource also recompute the city whose area it is in
+// (civ3/game/city_yields.cpp).
 //
 // `player` is the player who looks, 0 for what is there: the tile's
 // get_overlays answers one out of sight with what they last saw. A bool of
@@ -161,6 +161,15 @@ int32_t building_owner(rc::Cpu& c, Tile t);
 // The base's, then the city whose area it is in recomputed and the map's
 // tiles around (x, y) redrawn.
 void set_terrain_at(rc::Cpu& c, Tile t, int32_t type, int32_t x, int32_t y);
+// The base's, then for a road of the overlays the trade network told at (x,
+// y), for the overlays the yields count the city whose area it is in
+// recomputed, and for pollution, at (x, y) on the map, that city stopping
+// working the tile (set) or the cities of the tiles around recomputed
+// (clear).
+void clear_flags(rc::Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y);
+void set_flags(rc::Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y);
+// The base's, then the city whose area it is in recomputed.
+void set_resource(rc::Cpu& c, Tile t, int32_t v);
 // The players' view of it cleared and its effect released, then the base's.
 void reset(rc::Cpu& c, Tile t, int32_t type);
 
@@ -277,6 +286,9 @@ CIV3_NATIVE(thiscall, civ3::tile::get_overlays, tile_get_overlays);
 CIV3_NATIVE(thiscall, civ3::tile::city_owner, tile_city_owner);
 CIV3_NATIVE(thiscall, civ3::tile::building_owner, tile_building_owner);
 CIV3_NATIVE(thiscall, civ3::tile::set_terrain_at, tile_set_terrain_at);
+CIV3_NATIVE(thiscall, civ3::tile::clear_flags, tile_clear_flags);
+CIV3_NATIVE(thiscall, civ3::tile::set_flags, tile_set_flags);
+CIV3_NATIVE(thiscall, civ3::tile::set_resource, tile_set_resource);
 CIV3_NATIVE(thiscall, civ3::tile::reset, tile_reset);
 CIV3_NATIVE(thiscall, civ3::tile::base::scalar_deleting_destructor, tile_base_scalar_deleting_destructor);
 CIV3_NATIVE(thiscall, civ3::tile::base::has_railroad, tile_base_has_railroad);

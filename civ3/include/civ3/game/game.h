@@ -15,16 +15,26 @@ namespace civ3 {
 // not declared yet but for the year.
 struct DateLayout {
 	embed<DataIO> io;                  // 0x00, "DATE": its record is 0x1c to 0x6f
-	uint8_t pad0[0x68 - 0x1c];
+	uint8_t pad0[0x5c - 0x1c];
+	int32_t unit;                      // 0x5c, Date::Unit: what the date counts in [likely]
+	int32_t month;                     // 0x60
+	int32_t week;                      // 0x64
 	int32_t year;                      // 0x68, -4000 for 4000 BC: the set-up's (0x005ee9b6), which a city's CTPG takes
 	uint8_t pad1[0x70 - 0x6c];
 };
+static_assert(offsetof(DateLayout, unit) == 0x5c);
+static_assert(offsetof(DateLayout, month) == 0x60);
+static_assert(offsetof(DateLayout, week) == 0x64);
 static_assert(offsetof(DateLayout, year) == 0x68);
 static_assert(sizeof(DateLayout) == 0x70);
 
 struct Date : View<Date, DateLayout> {
 	using View::View;
-	CIV3_FIELDS(io, year)
+	CIV3_FIELDS(io, unit, month, week, year)
+
+	// The units of a date's time (GAME base_time_unit's [likely]): the
+	// corruption's comparison of founding dates goes by them.
+	enum Unit : int32_t { years = 0, months = 1, weeks = 2 };
 };
 
 // A game's player data of the GAME record (PLGI), with two dates.

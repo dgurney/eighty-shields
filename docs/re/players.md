@@ -392,6 +392,13 @@ mostly of the player's, and a player whose id among the edge cases is 0,
 31 and one with a high bit set. `sees_tile` runs over the enemy scan's
 world.
 
+## The optimal number of cities
+
+`player_optimal_city_count` (C3X's `Leader_get_optimal_city_number`,
+0x00573ab0 / 0x005676c0, thiscall, `civ3/game/city_yields.cpp`) is the
+number of a player's cities from which the corruption counts the nearer
+ones twice: `docs/re/cities.md`, "Yields, corruption and happiness".
+
 ## Open questions
 
 - The meaning of most of the diplomacy arrays, the relation's 19 fields,

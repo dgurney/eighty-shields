@@ -475,6 +475,10 @@ int32_t count_wonders_with_small_flag(rc::Cpu& c, Player p, uint32_t flags, City
 bool has_wonder_doubling_happiness_of(rc::Cpu& c, Player p, int32_t building);
 // Whether it sees (x, y) now, on the game's map.
 bool sees_tile(rc::Cpu& c, Player p, int32_t x, int32_t y);
+// The number of cities its corruption counts from (civ3/game/city_yields.cpp,
+// C3X's Leader_get_optimal_city_number): the world size's, with its wonders,
+// civilization, government and difficulty, at least 1.
+int32_t optimal_city_count(rc::Cpu& c, Player p);
 
 } // namespace players
 
@@ -486,3 +490,4 @@ CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_flag, player_count_wonde
 CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_small_flag, player_count_wonders_with_small_flag);
 CIV3_NATIVE(thiscall, civ3::players::has_wonder_doubling_happiness_of, player_has_wonder_doubling_happiness_of);
 CIV3_NATIVE(thiscall, civ3::players::sees_tile, player_sees_tile);
+CIV3_NATIVE(thiscall, civ3::players::optimal_city_count, player_optimal_city_count);

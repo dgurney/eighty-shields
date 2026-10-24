@@ -269,9 +269,11 @@ tile has none where its owner (`city_owner`, `building_owner`) lacks the
 tech that the road's or railroad's worker job requires (the TFRM records 3
 and 4 at 0x48, through the owner's `has_tech`, 0x0056d5a0 / 0x00561440,
 `docs/re/players.md`); otherwise
-they test the overlays. The tile's `clear_flags` and `set_flags` also
-update the minimap at (x, y) and the city whose area the tile is in, and
-redraw the tiles around (x, y) for a mask with bit 6. The players' enemy
+they test the overlays. The tile's `clear_flags` and `set_flags` also tell
+the trade network of a road's change at (x, y), recompute the city whose
+area the tile is in, and for pollution (bit 6) have that city leave the
+tile or recompute the cities of the tiles around (x, y)
+(`docs/re/cities.md`, "Yields, corruption and happiness"). The players' enemy
 scan (`docs/re/players.md`), which the path search (#63) calls, calls
 `get_landmass` (0xb8) and `has_camp` (0x1c).
 
@@ -280,10 +282,10 @@ scan (`docs/re/players.md`), which the path search (#63) calls, calls
 Every slot of both vtables is hand-written at `native` in
 `civ3/game/tile_methods.cpp` (the resets in `civ3/game/tile.cpp`), with the
 C++ signatures of `civ3/include/civ3/game/tile.h`: functions of a
-`civ3::tile` namespace, the base's own in `civ3::tile::base`. Three are not:
-the tile's own `set_flags`, `clear_flags` and `set_resource` recompute the
-city whose area the tile is in, and go with the city's turn (#127); their
-base's are. `get_unit` is `dataio_size`'s code. The code is the same in both
+`civ3::tile` namespace, the base's own in `civ3::tile::base`. The tile's own
+`set_flags`, `clear_flags` and `set_resource` recompute the city whose area
+the tile is in (`docs/re/cities.md`, "Yields, corruption and happiness").
+`get_unit` is `dataio_size`'s code. The code is the same in both
 releases but for scheduling, and for GOG's tail jumps where Steam calls and
 returns: the tile's `get_overlays`, which jumps to the base's with its
 argument slot set to 0 for player 0, and the three TERR values below, which

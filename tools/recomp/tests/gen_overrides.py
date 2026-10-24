@@ -157,6 +157,10 @@ order and register arguments as "<register>=<kind>":
   world's unit for the second), and their arguments: one of its BLDG, GOOD
   or PRTO records, one of the 21 tiles of a city, places of it, a player,
   and a bitmap and a bit of it (city_queries.py);
+- turn-city, turn-player, turn-kind, turn-x, turn-y, turn-yield: a city of
+  such a world with what the city's turn reads beyond the queries, or its
+  owner, a yield's kind, a place around the city and a yield
+  (city_turn.py);
 - path-net, path-search-net, path-x, path-y, path-to-x, path-to-y,
   path-goal-x, path-goal-y, path-unit, path-player, path-flags,
   path-direction, path-steps, path-walker: the trade network of a units'
@@ -452,8 +456,8 @@ from .. import overrides as overrides_toml
 from .. import registers
 from ..cfg import RecompileError
 from . import templates as T
-from . import (biq, bombard, cities, city_queries, dcl, files, flc, formats, heap, path_search, pcx, player_queries, players, rules,
-               sections, unit_queries)
+from . import (biq, bombard, cities, city_queries, city_turn, dcl, files, flc, formats, heap, path_search, pcx, player_queries,
+               players, rules, sections, unit_queries)
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -647,6 +651,8 @@ TRADE_CITY_SIZE, TRADE_CITY_ID, TRADE_CITY_OWNER = 0x2C, 0x20, 0x28
 # The map (civ3/include/civ3/game/map.h) as its coordinate helpers read it:
 # its fields up to the wrap flags, and random bytes between them.
 MAP_SIZE = 0x1F4
+# The map's world size (map.h's 0x34).
+MAP_WORLD_SIZE = 0x34
 MAP_TILE_COUNT, MAP_TILES, MAP_HEIGHT, MAP_WIDTH, MAP_WRAP = 0x40, 0x148, 0x154, 0x168, 0x1F0
 # The most tile pointers a map's array has: a larger map's runs on into the
 # rest of the data region, and past it faults.
@@ -772,7 +778,7 @@ CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RE
 # sections.py) with what is around it.
 COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
     biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS | unit_queries.KINDS | city_queries.KINDS | \
-    path_search.KINDS | bombard.KINDS
+    city_turn.KINDS | path_search.KINDS | bombard.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1275,11 +1281,14 @@ GAME_STUBS = {
     "tile_effects_remove": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     # What the tiles' methods call (civ3/game/tile_methods.cpp): the tile's
     # destructor, the map's redraw of a tile and a city's recomputation of
-    # its tiles' yields, which work on the game's lists and map: the call log
-    # has them with their objects and arguments.
+    # its yields and happiness, which work on the game's lists and map, and
+    # the trade network's update for a road and a city's leaving a tile it
+    # works: the call log has them with their objects and arguments.
     "tile_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "trade_net_road_changed": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "city_stop_working_tile": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "map_refresh_tile": Guest(2, RESULT + ("ret 8",), this=True, game=True),
-    "city_recompute_tile_yields": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "city_recompute_yields_and_happiness": Guest(0, RESULT + ("ret",), this=True, game=True),
     # Who holds a tile, which the game finds in its lists of units, cities
     # and buildings: -1 for none or a player, as the queue gives.
     "city_owner_at": Guest(2, RESULT + OWNER + ("ret",), game=True),
@@ -1436,6 +1445,23 @@ GAME_STUBS = {
     "unit_in_contact_with": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "unit_animate_move": Guest(5, RESULT + ("ret 20",), this=True, game=True, bytes=(3, 4)),
     "unit_move": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    # What the city's turn calls (civ3/game/city_yields.cpp) that works on the
+    # rest of the game: the map's yields of a tile, a building's tourism, the
+    # income of building wealth, the citizens' base moods and their changes,
+    # war's happiness, weariness and the citizens of an enemy nationality,
+    # and the buildings of a continent. The call log has them with their
+    # objects and arguments, and their results are the queue's.
+    "map_food_yield_at": Guest(6, RESULT + ("ret 24",), this=True, game=True),
+    "map_shield_yield_at": Guest(6, RESULT + ("ret 24",), this=True, game=True),
+    "map_commerce_yield_at": Guest(6, RESULT + ("ret 24",), this=True, game=True),
+    "city_tourism": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "city_wealth_income": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "city_set_base_moods": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "city_change_moods": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    "city_add_war_happiness": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "city_add_war_weariness": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "city_add_nationality_unhappiness": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "city_count_on_continent": Guest(1, RESULT + ("ret 4",), this=True, game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1445,7 +1471,9 @@ STUBS = {
               0x0066cec0: "_heap_init", 0x00668917: "exit", 0x00668928: "_exit",
               0x0066b1d6: "fast_error_exit", 0x005786f0: "WinMain",
               0x0066daf5: "_msize", 0x00668d51: "sprintf", 0x004f89d0: "tile_effects_remove",
-              0x005e9d40: "tile_destruct", 0x005e5980: "map_refresh_tile", 0x004b7e30: "city_recompute_tile_yields",
+              0x005e9d40: "tile_destruct", 0x005e5980: "map_refresh_tile",
+              0x004b7e30: "city_recompute_yields_and_happiness", 0x0058ac30: "trade_net_road_changed",
+              0x004c32d0: "city_stop_working_tile",
               0x0057a150: "city_owner_at", 0x0057a180: "building_owner_at", 0x00579cc0: "combat_occupier_at",
               0x00579ff0: "occupier_at", 0x005b4350: "count_units_at",
               0x005c0c70: "unit_escorters_reset", 0x00402720: "animation_construct",
@@ -1483,14 +1511,20 @@ STUBS = {
               0x00477710: "mp_send_defensive_bombard", 0x0060fc10: "surface_construct",
               0x0060fee0: "surface_destruct", 0x005dc2c0: "unit_leave_group",
               0x00536b80: "path_finder_find", 0x004f6e70: "unit_in_contact_with", 0x005c9990: "unit_animate_move",
-              0x005cbde0: "unit_move"},
+              0x005cbde0: "unit_move", 0x005e65e0: "map_food_yield_at", 0x005e6a20: "map_shield_yield_at",
+              0x005e6f30: "map_commerce_yield_at", 0x004b76c0: "city_tourism", 0x004b7a70: "city_wealth_income",
+              0x004c5130: "city_set_base_moods", 0x004c5220: "city_change_moods",
+              0x004c4d30: "city_add_war_happiness", 0x004c4de0: "city_add_war_weariness",
+              0x004c5010: "city_add_nationality_unhappiness", 0x004c5410: "city_count_on_continent"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
             0x0064e3c5: "_heap_init", 0x0064a10e: "exit", 0x0064a11f: "_exit",
             0x0064cb1d: "fast_error_exit", 0x0056bf90: "WinMain",
             0x0064f6f0: "_msize", 0x0064a531: "sprintf", 0x004ef9f0: "tile_effects_remove",
-            0x005da7d0: "tile_destruct", 0x005d6500: "map_refresh_tile", 0x004b0e80: "city_recompute_tile_yields",
+            0x005da7d0: "tile_destruct", 0x005d6500: "map_refresh_tile",
+            0x004b0e80: "city_recompute_yields_and_happiness", 0x0057def0: "trade_net_road_changed",
+            0x004bbc80: "city_stop_working_tile",
             0x0056d770: "city_owner_at", 0x0056d7a0: "building_owner_at", 0x0056d340: "combat_occupier_at",
             0x0056d630: "occupier_at", 0x005a6060: "count_units_at",
             0x005b2370: "unit_escorters_reset", 0x00402270: "animation_construct",
@@ -1528,7 +1562,11 @@ STUBS = {
             0x004748c0: "mp_send_defensive_bombard", 0x005fc420: "surface_construct",
             0x005fc580: "surface_destruct", 0x005cd300: "unit_leave_group",
             0x0052c720: "path_finder_find", 0x004edf20: "unit_in_contact_with", 0x005bae60: "unit_animate_move",
-            0x005bd220: "unit_move"},
+            0x005bd220: "unit_move", 0x005d7180: "map_food_yield_at", 0x005d75f0: "map_shield_yield_at",
+            0x005d7ad0: "map_commerce_yield_at", 0x004b0710: "city_tourism", 0x004b0ac0: "city_wealth_income",
+            0x004bdad0: "city_set_base_moods", 0x004bdbe0: "city_change_moods",
+            0x004bd6d0: "city_add_war_happiness", 0x004bd780: "city_add_war_weariness",
+            0x004bd9b0: "city_add_nationality_unhappiness", 0x004bdde0: "city_count_on_continent"},
 }
 
 
@@ -1636,6 +1674,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, unit_queries.GUESTS.get(base, ()))
     if base in city_queries.KINDS and not param:
         return Kind(text, base, city_queries.GUESTS.get(base, ()))
+    if base in city_turn.KINDS and not param:
+        return Kind(text, base, city_turn.GUESTS.get(base, ()))
     if base in path_search.KINDS and not param:
         return Kind(text, base, path_search.GUESTS.get(base, ()))
     if base in bombard.KINDS and not param:
@@ -2528,6 +2568,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in city_queries.FIRST):
             if k.base in city_queries.KINDS:
                 vals[j] = city_queries.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
+        # And of a city's turn.
+        for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in city_turn.FIRST):
+            if k.base in city_turn.KINDS:
+                vals[j] = city_turn.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
         # And of a bombarder's.
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in bombard.FIRST):
             if k.base in bombard.KINDS:
@@ -3043,6 +3087,9 @@ def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, gues
     for off, v, size in ((MAP_TILE_COUNT, count, 2), (MAP_TILES, tiles, 4), (MAP_HEIGHT, height, 4),
                          (MAP_WIDTH, width, 4), (MAP_WRAP, flags, 4)):
         data[off:off + size] = v.to_bytes(size, "little")
+    # And its world size, a WSIZ index of the five (city_turn.py), from the
+    # random byte there.
+    data[MAP_WORLD_SIZE:MAP_WORLD_SIZE + 4] = (data[MAP_WORLD_SIZE] % 5).to_bytes(4, "little")
     return bytes(data), width, height, count
 
 

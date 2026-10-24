@@ -52,9 +52,10 @@ from . import unit_queries
 
 M32 = 0xFFFFFFFF
 
-# A city (civ3/include/civ3/game/city.h), as far as the queries read it (up
-# to its improvements' bits), the rest random bytes.
-CITY_SIZE, CITY_ITEM = 0x2B0, 0x1C
+# A city (civ3/include/civ3/game/city.h), as far as the queries and the
+# city's turn (city_turn.py) read it (up to its founding date), the rest
+# random bytes.
+CITY_SIZE, CITY_ITEM = 0x370, 0x1C
 CITY = {"id": (0x20, "<i"), "x": (0x24, "<H"), "y": (0x26, "<H"), "owner": (0x28, "B"), "status": (0x30, "<I"),
         "shields": (0x44, "<i"), "resources": (0x9C, "<I"), "size": (0x138, "<I")}
 CITY_YIELDS, CITY_IMPROVEMENTS = 0x244, 0x274 + 0x1C
@@ -290,7 +291,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     for t in m["pool"] + [m["dummy"]]:
         st.write(t + 0x05, bytes([city_owner if rng.random() < 0.6 else rng.randrange(256)]))
 
-    ctx["city-query"] = {"n": n, "goods": goods, "types": ntypes, "x": cx, "y": cy, "owners": sorted(set(owners))}
+    ctx["city-query"] = {"n": n, "goods": goods, "types": ntypes, "x": cx, "y": cy, "owners": sorted(set(owners)),
+                         "cities": addresses, "own": own, "owner": city_owner}
     if units:
         return addresses[own]
     sizes = [rng.choice((4, 6, 8)), rng.choice((8, 12, 16)), 1000]
@@ -313,7 +315,10 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     vtable = place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots))
     for k in range(PLAYERS):
         set_player(st, places, k, "id", k)
-        set_player(st, places, k, "government", rng.randrange(4))
+        government = rng.randrange(4)
+        set_player(st, places, k, "government", government)
+        if k == city_owner:
+            ctx["city-query"]["government"] = government
         others = [c for c in range(count) if c != own]
         cap = {"none": -1, "city": own, "other": rng.choice(others) if others else -1}[capital] if k == city_owner \
             else rng.randrange(-1, count)

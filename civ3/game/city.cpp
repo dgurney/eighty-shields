@@ -72,9 +72,9 @@ int32_t timer_size(const City& city) {
 // The blocks of the CITY records before the parts.
 constexpr DataIO::Block head_blocks[5] = {
 	{offsetof(City::Layout, id), offsetof(City::Layout, animation_id), 4},
-	{offsetof(City::Layout, unknown_cc), offsetof(City::Layout, unknown_d8), 4},
+	{offsetof(City::Layout, unhappiness), offsetof(City::Layout, unknown_d8), 4},
 	{offsetof(City::Layout, unknown_f4), offsetof(City::Layout, unknown_f4), 0x24},
-	{offsetof(City::Layout, unknown_13c), offsetof(City::Layout, unknown_1dc), 4},
+	{offsetof(City::Layout, culture_income), offsetof(City::Layout, unknown_1dc), 4},
 	// The fifth's last field is the last three of `yields`.
 	{offsetof(City::Layout, name), offsetof(City::Layout, yields) + 0x24, 0xc},
 };
@@ -318,19 +318,20 @@ bool read_citizens(Cpu& c, const City& city, uint32_t bytes, uint32_t& read) {
 		citizen.item_vtable() = civ3::globals::list_item_vtable;
 		citizen.unknown_12c() = 0;
 		citizen.unknown_130() = 0;
-		citizen.unknown_13c() = 0;
-		citizen.unknown_140() = 0;
+		citizen.worker_type() = 0;
+		citizen.race() = 0;
 		citizen.io().vtable() = civ3::globals::citizen_vtable;
 		citizen.item_vtable() = civ3::globals::citizen_item_vtable;
-		for (uint32_t b = 0; b < 3; ++b) citizen.unknown_20()[b] = 0;
-		citizen.unknown_128() = 1;
+		citizen.status() = 0;
+		for (uint32_t b = 0; b < 2; ++b) citizen.unknown_21()[b] = 0;
+		citizen.mood() = 1;
 		citizen.unknown_134() = -1;
 		citizen.index() = -1;
 		citizen.unknown_144() = -1;
 		citizen.unknown_148() = -1;
 		citizen.io().fourcc() =
 			civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_ctzn, DataIO::mmio_toupper});
-		citizen.io().set_block(c, citizen.unknown_20().addr, citizen.unknown_148().addr, 4);
+		citizen.io().set_block(c, citizen.status().addr, citizen.unknown_148().addr, 4);
 		const uint32_t n = civ3::call_virtual(c, citizen.addr, DataIO::read, {bytes + read});
 		if (!n) return false;
 		const int32_t index = citizen.index();

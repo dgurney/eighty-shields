@@ -146,25 +146,26 @@ constructor's are above. Values are the benchmark's (Steam and GOG alike).
 | `order` | 0x04c | CityOrder | what it builds: `id`, `type` (0 nothing, 1 an improvement, whose cost is 0x00576480's, 2 a unit, 0x005766b0's; get_order_cost 0x004b3d30 / 0x004acd70) |
 | `old_founding_year` | 0x054 | int32 | from saved games before minor 4, the read makes the founding date from it (`year_to_turn`, 0x005eef60 / 0x005df710, cdecl) **[likely]**; 0 in the benchmark |
 | `unknown_58`, `unknown_5c` | 0x058, 0x05c | int32 | 0x5c is 1 in a new city |
-| `unknown_60`, `unknown_68`, `unknown_69`, `unknown_6c`, `unknown_70` | 0x060 to 0x073 | | 0x68 (a byte), 0x6c and 0x70 are 0 in a new city |
+| `unknown_60`, `unknown_68`, `unknown_69`, `unknown_6c` | 0x060 to 0x06f | | 0x68 (a byte) and 0x6c are 0 in a new city; 0x6c is C3X's DraftCount |
+| `draft_unhappy_turns` | 0x070 | int32 | 0 in a new city; the happiness makes `(n - 1) / draft_turn_penalty + 1` faces unhappy ("Yields, corruption and happiness") |
 | `variants`, `variants_too` | 0x074, 0x08c | int32[6], int32[4] | a new city gets distinct `rand() % 8` in each, the second a copy of the first four (0x004b5c26 on) **[guess: art]** |
 | `resources` | 0x09c | uint32 | a bit per GOOD record: has_resource (0x004b4e10 / 0x004ade30) tests it; 0 in a new city |
 | `unknown_a0`, `unknown_a1` | 0x0a0, 0x0a1 | uint8, uint8[3] | 0xa0 is 0 in a new city |
 | `animation_id` | 0x0a4 | int32 | the last of the first record; after reading it, the read sets the animation up from it if it is not 0: the set-up removes the animation from the map's animations (0x004070a0) if the city has one there and adds it with this id (0x00406f40); 2 in 46 cities, else 0 |
 | `buildings` | 0x0a8 | CityBuildings | "BINF": `entries` at 0xc4, `{year, civ, culture}`[count] (the year a DATE's, -4000 for 4000 BC; the civ that built it, -1 for none), and `count` at 0xc8 (83). Adding an improvement fills its entry (0x004b412a) |
-| `unknown_cc`, `unknown_d8` | 0x0cc, 0x0d8 | uint8[12], int32 | the second record; 0xd8 is 0 in a new city |
+| `unhappiness`, `unknown_d5`, `unknown_d8` | 0x0cc, 0x0d5, 0x0d8 | uint8[9], uint8[3], int32 | the second record: the unhappy faces by cause (`City::Unhappiness`, C3X's names), as percentages of their sum once the happiness is recomputed; 0xd8 is 0 in a new city |
 | `citizens` | 0x0dc | IdList | of Citizen, by their `index`: as many as `population.size` in all 280 |
 | `unknown_f4` | 0x0f4 | int32[9] | the third record; -1 in a new city; (1, 0x500, 0x280), (2, 0x500, 0x280), (-1, -1, -1) in city 0 |
 | `population` | 0x118 | CityPopulation | "POPD": `unknown_1c` at 0x134 (0 to 10), `size` at 0x138, the number of citizens (1 to 12+) |
-| `unknown_13c` | 0x13c | int32 | 46 in city 0 **[likely: culture a turn]** |
+| `culture_income` | 0x13c | int32 | 46 in city 0: the culture its buildings earn a turn **[likely]** |
 | `culture` | 0x140 | int32[32] | per player: city 0's owner has 12025 **[likely]**; 0 in a new city |
-| `unknown_1c0`, `unknown_1c4` | 0x1c0, 0x1c4 | int32 | 0 in a new city |
-| `tile_yields` | 0x1c8 | int32[3] | written by the new city's recomputation (0x004b5777) **[likely: food, shields and commerce of its tiles]** |
+| `propaganda_unhappy`, `rush_unhappy_turns` | 0x1c0, 0x1c4 | int32 | 0 in a new city: unhappy faces of propaganda, and turns of unhappiness from rushing by population (C3X's names); the happiness counts them |
+| `tile_yields` | 0x1c8 | int32[3] | the food, shields and commerce of the tiles it works, which the recomputation sums |
 | `unknown_1d4` | 0x1d4 | int32 | 0 from the constructor; 0 to 3 in the benchmark |
 | `unknown_1d8`, `unknown_1dc` | 0x1d8, 0x1dc | int32 | -1 in a new city |
 | `name` | 0x1e0 | char[24] | `lstrcpynA(name, 0x18)` in the set-up, or a name the player's list gives (0x00571f80) |
 | `queue_count`, `queue` | 0x1f8, 0x1fc | int32, CityOrder[9] | the production queue: contains (0x004ba160 / 0x004b31e0, `ret 8`) and its pop (0x004b7050) keep the count in 0 to 9 |
-| `yields` | 0x244 | int32[12] | recomputed each turn (the commerce's 0x004b7770 writes 0x258 on); city 0's first is 22 at size 11, the food it eats |
+| `yields` | 0x244 | int32[12] | recomputed each turn (`City::Yield`, "Yields, corruption and happiness"); city 0's first is 22 at size 11, the food it eats |
 | `improvements` | 0x274 | Bitmap | "BITM", a bit per improvement it has: has_improvement (0x004b3af0 / 0x004acb50) ends by testing it; 83 bits, 11 bytes |
 | `improvements_too` | 0x2b8 | Bitmap | adding an improvement sets both (0x004b40e8, 0x004b40f6); not saved: the read copies `improvements` over it |
 | `founded` | 0x2fc | Date | the set-up sets it to the current turn (`Game+0x54`); its year is -4000 in city 0 |
@@ -183,11 +184,14 @@ up to its 0x186.
 A **citizen** (`Citizen`) is a `new 0x14c` object: DataIO "CTZN" (vtable
 0x0068618c / 0x00669074, the DataIO's write and read, `record_size`), the
 list-item base at 0x1c (0x00686188 / 0x00669070), and one record of 0x20 to
-0x14b, in which `index` (0x138) is its slot in its city's list. Nothing else
-of it is known but what the read's inlined constructor sets: 0x20 to 0x22
-(bytes), 0x12c, 0x130, 0x13c and 0x140 to 0, 0x128 to 1, and 0x134, 0x138,
-0x144 and 0x148 to -1. The citizens' own code (0x004c97d0 / 0x004c2040, the
-list's add) is not looked at here.
+0x14b, in which `index` (0x138) is its slot in its city's list. The city's
+turn reads its `status` (0x20, a byte: not 0 for one that neither works nor
+eats, C3X's Status **[likely: resisting]**), `mood` (0x128, 0 happy, 1
+content, 2 unhappy), `worker_type` (0x13c, its CTZN record) and `race`
+(0x140, its nationality **[likely]**). The read's inlined constructor sets
+0x20 to 0x22 (bytes), 0x12c, 0x130, 0x13c and 0x140 to 0, 0x128 to 1, and
+0x134, 0x138, 0x144 and 0x148 to -1. The citizens' own code (0x004c97d0 /
+0x004c2040, the list's add) is not looked at here.
 
 ## The CITY record
 
@@ -198,9 +202,9 @@ vtables. In order:
 | # | What | Bytes | Fields |
 |---|---|---|---|
 | 1 | `set_block(0x20, 0xa4, 4)` | 0x88 | `id` to `animation_id` |
-| 2 | `set_block(0xcc, 0xd8, 4)` | 0x10 | `unknown_cc`, `unknown_d8` |
+| 2 | `set_block(0xcc, 0xd8, 4)` | 0x10 | `unhappiness` to `unknown_d8` |
 | 3 | `set_block(0xf4, 0xf4, 0x24)` | 0x24 | `unknown_f4` |
-| 4 | `set_block(0x13c, 0x1dc, 4)` | 0xa4 | `unknown_13c` to `unknown_1dc` |
+| 4 | `set_block(0x13c, 0x1dc, 4)` | 0xa4 | `culture_income` to `unknown_1dc` |
 | 5 | `set_block(0x1e0, 0x268, 0xc)` | 0x94 | `name` to `yields` |
 | 6 | the population's | 8 | "POPD": `set_block(0x1c, 0x20, 4)`; before major 0x0b two bytes (`unknown_1c`, `size`), read into a local of its read |
 | 7 | each citizen's, by its slot | 0x12c each | "CTZN" |
@@ -469,11 +473,210 @@ call log has; `controls_tile`'s world is a units' world
 (`unit_queries.py`), whose strengths and sight run as the game's. The
 golden master reaches every function.
 
+## Yields, corruption and happiness
+
+Each turn and whenever its tiles change, a city's yields are recomputed
+(`civ3::cities`, `civ3/game/city_yields.cpp`), all thiscall on the city.
+Names with `City_` and `Leader_` are C3X's, the others the repo's. The code is
+the same in both releases. Calls are of `golden.sh`'s seven sessions (Steam,
+#111).
+
+| Function | Steam | GOG | `ret` | Calls (Steam) |
+|---|---|---|---|---|
+| `city_tile_yield_at` (City_calc_tile_yield_at) | 0x004b72f0 | 0x004b0330 | 0xc | 500,374 |
+| `city_recompute_yields_and_happiness` (City_recompute_yields_and_happiness) | 0x004b7e30 | 0x004b0e80 | 0 | 226 |
+| `city_recompute_production` (City_recompute_production) | 0x004b7590 | 0x004b05d0 | 0 | 19,342 |
+| `city_recompute_commerce` (City_recompute_commerce) | 0x004b7770 | 0x004b07c0 | 0 | 19,342 |
+| `city_recompute_happiness` (City_recompute_happiness) | 0x004c4660 | 0x004bcff0 | 0 | 23,763 |
+| `city_compute_corrupted_yield` (City_compute_corrupted_yield) | 0x004b8140 | 0x004b1190 | 8 | 38,684 |
+| `city_add_happiness_from_buildings` (City_add_happiness_from_buildings) | 0x004c4a80 | 0x004bd420 | 8 | 23,763 |
+| `player_optimal_city_count` (Leader_get_optimal_city_number), on a player | 0x00573ab0 | 0x005676c0 | 0 | 38,743 |
+
+`yields` (0x244, `City::Yield`) holds what they compute: the food the
+citizens eat, the shields wasted, the commerce lost to corruption, the food
+over, the shields and the commerce left, the commerce's luxury, science and
+tax, and the luxury, science and tax of the specialists.
+
+**A tile's yield.** `tile_yield_at(kind, x, y)` is, for kind 0, 1 or 2 (else
+0), the map's food, shields or commerce of the tile there for the city's
+owner (C3X's `Map_calc_food_yield_at`, `_shield_` and `_commerce_`:
+0x005e65e0, 0x005e6a20, 0x005e6f30 / 0x005d7180, 0x005d75f0, 0x005d7ad0,
+thiscall on the map, `(x, y, terrain_type, owner, 0, city)`, `ret 0x18`),
+the tile's terrain type from its virtual 0xc8. It keeps the owner's byte in
+the kind's argument slot meanwhile.
+
+**The recomputation.** `recompute_yields_and_happiness()` clears
+`tile_yields` (0x1c8), adds the three yields of the city's own tile
+(neighbor_offset 0, wrapped by `map_wrap_x` and `map_wrap_y`) where it is on
+the map, and of each of the 20 tiles around (neighbor_offset 1 to 20) that is
+on the map and whose `city_area` (the tile's 0x6c) is the city's id, found
+again by neighbor_offset for the yields; the offsets are locals at -0x18 and
+-0x14 for the first, -0x10 and -0x14 for each tile, and -0xc and -8 again.
+The food eaten is all of the tiles' food where status bit 0 is set, else
+`food_per_citizen` (RULE 0xd0) for each citizen of `population.size` but
+those whose status byte (the citizen's 0x20) is set, which it finds with
+`id_list_object` in the citizens' list from 0 to `last`; the surplus is the
+tiles' food less that. Then it recomputes production, commerce and
+happiness.
+
+**Production.** `recompute_production()`: the waste is
+`corrupted_yield(tile shields, 1)`, the shields left the rest, and that
+times a sum in quarters / 4 (truncated): 4, and the BLDG `production`
+(+0xd0) of each improvement it has (with `include_auto`) whose `obsolete_by`
+its owner lacks, but of those with flag 0x2000 (C3X's
+Replaces_Other_Buildings) only the largest, of one whose
+`required_building` the city has.
+
+**Commerce.** `recompute_commerce()`: the tiles' commerce and the tourism of
+each improvement it has (C3X's `City_get_tourism_amount`, 0x004b76c0 /
+0x004b0710, `(b)`), less `corrupted_yield(that, 0)`, the corruption. Of
+what is left the luxury is `(luxury_rate * net + 5) / 10` (the owner's
+0x1a4) and the science `(science_rate * net + 5) / 10` (0x1a8), the luxury
+`net - science` where both would take more than there is, and the tax the
+rest. Each is then multiplied by its factor / 2: 2, one more for each
+improvement it has, not obsolete, of BLDG flag 8 (luxury), 4 (science) or
+0x10 (tax) 50%, and the science's two more for each wonder of flag 0x10
+(doubles research) of its owner in this city
+(`count_wonders_with_flag(0x10, city)`); the tax adds the income of building
+wealth (C3X's `City_get_income_from_wealth_build`, 0x004b7a70 / 0x004b0ac0).
+Negative ones are 0, and `commerce_net` their sum. The specialists' three
+are the sums of their CTZN records' `luxury`, `research` and `tax`
+(scenario+0xba8, 0x80 bytes each, by the citizen's `worker_type`, 0x13c) of
+the citizens whose status byte is 0, the list's look-up inlined.
+
+**Corruption.** `corrupted_yield(yield, reduced)` (`reduced` a byte, the
+shields') is 0 for a yield not above 0 and all of it with `reduced` where
+status bit 0 is set; 0 where the owner's capital (+0x2c) is no city of the
+list (inlined); all of it under a government whose `corruption` (GOVT
+0x18c) is 4 (C3X's catastrophic). Otherwise:
+
+- the reducers: the improvements it has, not `improvement_obsolete`, of BLDG
+  flag 0x100 (a courthouse), 10 more for the capital itself, 7 more for each
+  wonder below that is in this city;
+- the optimal number: `player_optimal_city_count`, plus a quarter of the
+  world size's `optimal_cities` (WSIZ +4, of the map's 0x34) per reducer,
+  and a quarter more with `reduced` and status bit 1;
+- the distance: `map_distance` from the capital, or less from a wonder of
+  small wonder flag 0x20 (reduces corruption) of the owner's government
+  (`required_government` -1 or its own): a small wonder's city from the
+  owner's 0x15e8 array, a great one's from `game_wonder_city`, of the owner;
+- the share: by the government's kind, 3/4 of the distance (0, minimal),
+  the distance (1 and 2), 3/2 of it (3), a quarter of the map's (width +
+  height) / 4 (5, communal), else that quarter; times 5/4 without a capital
+  or a trade route to it (`trade_net_connected`); between 2 and the
+  quarter (2 where the quarter is below 2); halved, rounding up, with
+  `reduced` and status bit 1, and once for each reducer;
+- the nearer cities: for communal, half the owner's `city_count` (0x194);
+  else the owner's other cities of the list that are nearer the capital, by
+  the larger of the axes' distances (`map_distance_x` and `_y`, absolute)
+  less ((their sum / 2 - the smaller) + 1) / 2, than this city's
+  `map_distance`, or as near and founded earlier (the founding dates' unit,
+  0x5c: years by the year, 0 counting as 1; months by the year, then the
+  month; weeks where the years are equal, the original's test of equality
+  where it means less) or as near, of the same date and of a lower id;
+  past the optimal number they count twice, less it;
+- the corruption: `(quarter * ((nearer * yield + 1) / 2) + share * yield *
+  optimal + quarter * optimal / 2) / (quarter * optimal)` (`idiv`, which
+  traps on 0), less the CTZN `corruption` (+0x78) of its citizens whose
+  status byte is 0, at least 0, times the difficulty's `corruption_percent`
+  (DIFF +0x74, of the owner's 0x30) / 100, at most `(9 - reducers) * yield /
+  10` (the factor at least 0), and 0 where either is negative.
+
+**The optimal number of cities.** `player_optimal_city_count()`: the world
+size's `optimal_cities`, plus 3/8 of it for each small wonder of flag 0x20 of
+the player (all of 3 times it under communal corruption), a quarter more
+for a civilization (RACE, by the player's 0x20) whose `has_trait(1)` holds,
+an eighth more under minimal or nuisance corruption, a sixteenth under
+problematic, twice it under communal; for an AI (not in the game's
+`human_players`) at the game's difficulty 3, 4 or above, an eighth, a
+quarter or a half more; times the player's difficulty's
+`optimal_cities_percent` (DIFF +0x6c) / 100, at least 1. It reads the
+player's fields through its `this`.
+
+**Happiness.** `recompute_happiness()` works on two counts, locals at -8
+(`happy`) and -4 (`content`), which its callees add to through their
+addresses. In order:
+
+- the citizens' moods are set to content or unhappy (0x004c5130 /
+  0x004bdad0: the citizens whose status byte is 0, content up to the
+  difficulty's `content_citizens`, the others unhappy, counted in
+  `unhappiness[1]`);
+- `add_happiness_from_buildings(&content, &happy)`: of each building, of a
+  wonder only where the owner's government allows it and it is not
+  obsolete for the owner, where the city has it (with `include_auto`, not
+  obsolete) its `happy` (+0xb4) is added and its `unhappy` (+0xbc)
+  subtracted, the second also to `unhappiness[7]`; and where the owner's
+  `building_counts` (0x15dc, a word per building) less one for this city
+  is not 0, `happy_all_cities` (+0xb0) and `unhappy_all_cities` (+0xb8)
+  times that count, or times the count of its continent's cities with it
+  for a building of characteristics bit 4 (C3X's
+  `City_count_other_buildings_on_continent`, 0x004c5410 / 0x004bdde0), the
+  second to `unhappiness[8]`; each doubled where the owner has a wonder
+  that doubles the building's happiness. Its second argument is not read;
+- the draft: `(draft_unhappy_turns - 1) / draft_turn_penalty + 1` (RULE
+  0x80) fewer happy faces, also in `unhappiness[5]`;
+- the military police: where `city_resisting_citizens(-1)` is not above 0,
+  the units on its tile of `count_units_at`'s filter 4, at most the
+  government's `military_police_limit` (0x1ac), 0 for a negative limit or
+  count, make content faces;
+- the luxuries: the specialists' and the rates' luxury (0x004b3980 and
+  0x004b3a80 / 0x004ac9e0 and 0x004acae0, `(0, 0)`: the yields' 9 + kind and
+  6 + kind, kind 1's a quarter more in a science age with the second
+  argument) / `citizens_per_happy_face` (RULE 0x8c); and the luxury
+  resources it has (`has_resource` and the GOOD record's type 1, at most
+  11), or with a marketplace (a building of flag 0x400, C3X's
+  `City_count_improvements_with_flag`) the table at 0x006828d0 / 0x00665868
+  of that count (0, 1, 2, 4, 6, 9, 12, 16, 20, 24, 28, 32), less the
+  propaganda's `propaganda_unhappy` (0x1c0, also in `unhappiness[4]`), make
+  happy faces;
+- rushing: `(rush_unhappy_turns - 1) / RULE's 0xd8 + 1` (0x1c4; the RULE's
+  `riot_chance` in `docs/re/bic.md`, 20 in Conquests) fewer, also in
+  `unhappiness[6]`;
+- war: three callees `(&content, &happy)`: 0x004c4d30 / 0x004bd6d0 adds a
+  quarter of the size for each player in the game the owner is at war with
+  and whose 0xcb0 entry of the owner is negative, at most the size, to
+  `happy` **[guess: the happiness of a defensive war]**; 0x004c4de0 /
+  0x004bd780 takes the war weariness (by the government's 0x1e4) from it,
+  also in `unhappiness[2]`; 0x004c5010 / 0x004bd9b0 takes one for each
+  citizen of the race of a player at war with the owner, also in
+  `unhappiness[3]`.
+
+The faces then change moods through 0x004c5220 / 0x004bdbe0 (`(n, from,
+to)`, which returns how many changed): where `happy` is at least 0 and
+`content` at most 0 they first cancel, as do the opposite signs, and then
+the happy faces make n content citizens happy, half the rest of them unhappy
+ones happy, and one unhappy citizen content where one face is left over;
+the negative ones the same towards unhappy; the content faces make unhappy
+citizens content and the negative ones happy citizens content (`content`
+first where both counts are positive, last where they cancelled). Last,
+`unhappiness` (0xcc, nine bytes by cause, C3X's names in `City::Unhappiness`)
+is cleared where no citizen is unhappy (mood 2, the citizen's 0x128), else
+each byte becomes its share of their sum in percent, through the x87 (`fild`,
+`fdiv`, `fmul` by the float 100.0 at 0x006861a0 / 0x00669088, `_ftol`), as
+the precision control rounds it.
+
+**The tile's methods.** The tile's own `set_flags` and `clear_flags` (slots
+0xe0 and 0xcc) and `set_resource` (0xec) are the base's, then: for kind 0
+with a road's or a railroad's bit where the tile (as player 0 knows it) had
+no road for `set_flags`, or had one for `clear_flags`, the trade network
+told at (x, y) on the map (0x0058ac30 / 0x0057def0, `(x, y)`, **[guess: its
+routes]**); for the overlays a city's yields count (bits 0 to 3) and for
+`set_resource` always, the city of the tile's `city_area` recomputed and its
+virtual 0x38(0) called; and for pollution (bit 6) at (x, y) on the map,
+`set_flags` has that city recomputed and leave the tile
+(`City_stop_working_tile`, 0x004c32d0 / 0x004bbc80, with `map_neighbor_index`
+of the tile from the city within 21), and `clear_flags` the city of each of
+the 20 tiles around (x, y) (`city_at`, the offsets in its kind's argument
+slot and a local at -4) recomputed.
+
 ## Hand-written
 
 `civ3/game/city.cpp` has the base's constructor and the city's, and the
 record's write, read and size, at `readable`; `civ3/game/city_queries.cpp`
-the queries above and the bitmaps' bits, at `native`. The citizens' constructor is
+the queries above and the bitmaps' bits, and `civ3/game/city_yields.cpp`
+the yields, corruption and happiness and the player's optimal number of
+cities, at `native` (the tile's methods that recompute a city are in
+`civ3/game/tile_methods.cpp`). The citizens' constructor is
 inlined in the read, and their record functions and the parts' are DataIO's
 or not hand-written yet. The functions keep no frame bytes (`kept.json`
 lists none for them), and keep the locals whose addresses the original
@@ -491,6 +694,16 @@ read copies its record into the part's block, so that the population's size
 that the read goes by and the improvements' bits that it copies are the
 record's. The animation's constructor and set-up and the deferred deletion
 are stubbed.
+
+The city's turn's tests make the cities' worlds of the queries larger
+(`tools/recomp/tests/city_turn.py`): the GOVT, DIFF, WSIZ, RACE, CTZN and
+GOOD records it reads, the RULE's values it divides by (0 in some edge
+states, where the original traps), the players' rates, city counts,
+building counts and small wonders, each city's tiles' yields, causes of
+unhappiness, founding date and citizens, and the tiles' areas. The map's
+yields, the tourism, wealth, the moods' changes and the war's effects are
+stubs, whose calls the call log has; the tile's methods' tests stub the
+recomputation.
 
 ## Open questions
 

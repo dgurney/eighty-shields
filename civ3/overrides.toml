@@ -271,6 +271,29 @@ players_golden_age_end = { steam = 0x00a756d4, gog = 0x00a52ed4 }
 players_difficulty = { steam = 0x00a756c8, gog = 0x00a52ec8 }
 players_government = { steam = 0x00a75738, gog = 0x00a52f38 }
 players_hash = { steam = 0x00a77768, gog = 0x00a54f68, size = 0x14 }
+# The first player's rates, city count, building counts and small wonders'
+# cities, from which the city's turn indexes the owner's (as players_at_war).
+players_luxury_rate = { steam = 0x00a7583c, gog = 0x00a5303c }
+players_science_rate = { steam = 0x00a75840, gog = 0x00a53040 }
+players_city_count = { steam = 0x00a7582c, gog = 0x00a5302c }
+players_building_counts = { steam = 0x00a76c74, gog = 0x00a54474 }
+players_small_wonder_cities = { steam = 0x00a76c80, gog = 0x00a54480 }
+# The scenario's fields that the city's turn reads: its GOVT, GOOD, CTZN and
+# WSIZ records, the map's world size (0x34, a WSIZ index), the RULE's
+# food_per_citizen (0xd0), draft_turn_penalty (0x80),
+# citizens_per_happy_face (0x8c) and riot_chance (0xd8, by which the
+# happiness divides a city's turns of unhappiness from rushing), and the
+# happy faces a marketplace makes of 0 to 11 luxuries.
+scenario_governments = { steam = 0x009e99d8, gog = 0x009c71d8 }
+scenario_goods = { steam = 0x009e99d4, gog = 0x009c71d4 }
+scenario_citizens = { steam = 0x009e68b0, gog = 0x009c40b0 }
+scenario_world_sizes = { steam = 0x009e9b30, gog = 0x009c7330 }
+map_world_size = { steam = 0x009e9ba0, gog = 0x009c73a0 }
+scenario_food_per_citizen = { steam = 0x009e9ab4, gog = 0x009c72b4 }
+scenario_draft_turn_penalty = { steam = 0x009e9a64, gog = 0x009c7264 }
+scenario_citizens_per_happy_face = { steam = 0x009e9a70, gog = 0x009c7270 }
+scenario_riot_chance = { steam = 0x009e9abc, gog = 0x009c72bc }
+marketplace_luxury_faces = { steam = 0x006828d0, gog = 0x00665868, size = 0x30 }
 # The first player's treaties and the last field of its relations with
 # player 0, from which the path search's movement cost indexes the players'
 # by player and other (relations by 0x4c bytes; no size, as the first
@@ -444,8 +467,9 @@ str_terr_v11_12 = { steam = 0x0074afec, gog = 0x0072df94, size = 57 }
 rules_vtable = { steam = 0x0068775c, gog = 0x0066a650, size = 4 }
 str_black_death = { steam = 0x0074cb44, gog = 0x0072fb08, size = 12 }
 str_unknown = { steam = 0x0074cb3c, gog = 0x0072fb00, size = 8 }
-# The constants of Steam's CULT constructor, which GOG's compiler folded.
-float_100 = { steam = 0x006861a0, size = 4 }
+# The constants of Steam's CULT constructor, which GOG's compiler folded,
+# and 100.0 of the happiness's percentages, which GOG has too.
+float_100 = { steam = 0x006861a0, gog = 0x00669088, size = 4 }
 float_half = { steam = 0x00682414, size = 4 }
 # The section readers' messages of the data they set up for older files,
 # the error keys of counts they do not expect, the text labels' table and
@@ -2332,6 +2356,35 @@ returns = "none"
 globals = { map = "map", tile_map = "object:thiscall2@0x3c", "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "one-of:0xffffffff,0,7" }
 level = "native"
 
+# The tile's own flag methods and set_resource, which tell the trade network
+# of a road and recompute the cities of the tile's area (docs/re/map.md,
+# "The vtable"): the tile's get_overlays is a callback, the city list's
+# objects have method 0x38, the map's tiles are a world's (city_at), and the
+# recomputation is the tester's stub.
+[tile_set_flags]
+steam = 0x005e9810
+gog = 0x005da2a0
+args = ["ecx=tile:thiscall1@0xa8", "one-of:0,0,1,2,3", "one-of:0,1,2,3,4,8,0x10,0x40,0x41,0x4f,0xffffffff", "map-x", "map-y"]
+returns = "none"
+globals = { map = "map-world", "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "one-of:0xffffffff,0,7" }
+level = "native"
+
+[tile_clear_flags]
+steam = 0x005e9950
+gog = 0x005da3e0
+args = ["ecx=tile:thiscall1@0xa8", "one-of:0,0,1,2,3", "one-of:0,1,2,3,4,8,0x10,0x40,0x41,0x4f,0xffffffff", "map-x", "map-y"]
+returns = "none"
+globals = { map = "map-world", "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "one-of:0xffffffff,0,7" }
+level = "native"
+
+[tile_set_resource]
+steam = 0x005e9760
+gog = 0x005da1f0
+args = ["ecx=tile", "int32"]
+returns = "none"
+globals = { "city_list+4" = "id-slots:0x40:thiscall1@0x38", "city_list+0x10" = "one-of:0xffffffff,0,7" }
+level = "native"
+
 [tile_base_set_terrain_at]
 steam = 0x005f9190
 gog = 0x005e9940
@@ -2391,9 +2444,10 @@ level = "native"
 
 
 # What the tiles' functions call, which the tester stubs: the removal of an
-# animated effect, the tile's destructor, and the map's redraw of a tile and
-# the recomputation of a city's tile yields, which the tile's
-# set_terrain_at calls.
+# animated effect, the tile's destructor, the map's redraw of a tile, which
+# the tile's set_terrain_at calls, and the trade network's update for a
+# road's change at a place [guess] and a city's leaving a tile it works
+# (C3X's City_stop_working_tile), which its flag methods call.
 [tile_destruct]
 steam = 0x005e9d40
 gog = 0x005da7d0
@@ -2404,9 +2458,14 @@ steam = 0x005e5980
 gog = 0x005d6500
 recompiled = true
 
-[city_recompute_tile_yields]
-steam = 0x004b7e30
-gog = 0x004b0e80
+[trade_net_road_changed]
+steam = 0x0058ac30
+gog = 0x0057def0
+recompiled = true
+
+[city_stop_working_tile]
+steam = 0x004c32d0
+gog = 0x004bbc80
 recompiled = true
 
 [tile_effects_remove]
@@ -3597,6 +3656,163 @@ gog = 0x0056ceb0
 args = ["city-at-x", "city-at-y", "city-player"]
 globals = { map = "map-world" }
 level = "native"
+
+# The city's yields, corruption and happiness (civ3/game/city_yields.cpp,
+# docs/re/cities.md, "Yields, corruption and happiness"; C3X's names but for
+# the first, City_calc_tile_yield_at, and the recomputation, C3X's
+# City_recompute_yields_and_happiness), of a city of a world with what the
+# turn reads (turn-city). The tester keeps the image's 100.0.
+[city_tile_yield_at]
+steam = 0x004b72f0
+gog = 0x004b0330
+args = ["ecx=turn-city", "turn-kind", "turn-x", "turn-y"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_recompute_yields_and_happiness]
+steam = 0x004b7e30
+gog = 0x004b0e80
+args = ["ecx=turn-city"]
+globals = { map = "map-world", float_100 = "image" }
+returns = "none"
+precision = [24, 53, 64]
+level = "native"
+
+[city_recompute_production]
+steam = 0x004b7590
+gog = 0x004b05d0
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_recompute_commerce]
+steam = 0x004b7770
+gog = 0x004b07c0
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_recompute_happiness]
+steam = 0x004c4660
+gog = 0x004bcff0
+args = ["ecx=turn-city"]
+globals = { map = "map-world", float_100 = "image" }
+returns = "none"
+precision = [24, 53, 64]
+level = "native"
+
+[city_compute_corrupted_yield]
+steam = 0x004b8140
+gog = 0x004b1190
+args = ["ecx=turn-city", "turn-yield", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_add_happiness_from_buildings]
+steam = 0x004c4a80
+gog = 0x004bd420
+args = ["ecx=turn-city", "pointer:4", "pointer:4"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+# The number of cities a player's corruption counts from (C3X's
+# Leader_get_optimal_city_number).
+[player_optimal_city_count]
+steam = 0x00573ab0
+gog = 0x005676c0
+args = ["ecx=turn-player"]
+globals = { map = "map-world" }
+level = "native"
+
+# What they call: the map's food, shields and commerce of a tile for a
+# player (C3X's Map_calc_*_yield_at), a building's tourism (C3X's
+# City_get_tourism_amount), the income of building wealth (C3X's
+# City_get_income_from_wealth_build), the citizens' moods before the
+# happiness's changes, their changes from one mood to another, the
+# specialists' and the rates' commerce of a kind (the yields' 9 to 11 and 6
+# to 8, kind 1's a quarter more in a science age where asked), whether a
+# GOOD record is a luxury, how many of a city's improvements have a flag
+# (C3X's City_count_improvements_with_flag), the happiness of a war of the
+# owner's against a player it fears [guess], war weariness, the citizens of
+# an enemy's nationality, and how many of the owner's cities of the city's
+# continent have a building (C3X's City_count_other_buildings_on_continent).
+[map_food_yield_at]
+steam = 0x005e65e0
+gog = 0x005d7180
+recompiled = true
+
+[map_shield_yield_at]
+steam = 0x005e6a20
+gog = 0x005d75f0
+recompiled = true
+
+[map_commerce_yield_at]
+steam = 0x005e6f30
+gog = 0x005d7ad0
+recompiled = true
+
+[city_tourism]
+steam = 0x004b76c0
+gog = 0x004b0710
+recompiled = true
+
+[city_wealth_income]
+steam = 0x004b7a70
+gog = 0x004b0ac0
+recompiled = true
+
+[city_set_base_moods]
+steam = 0x004c5130
+gog = 0x004bdad0
+recompiled = true
+
+[city_change_moods]
+steam = 0x004c5220
+gog = 0x004bdbe0
+recompiled = true
+
+[city_specialist_commerce]
+steam = 0x004b3980
+gog = 0x004ac9e0
+recompiled = true
+
+[city_rate_commerce]
+steam = 0x004b3a80
+gog = 0x004acae0
+recompiled = true
+
+[resource_is_luxury]
+steam = 0x005f2f80
+gog = 0x005e3720
+recompiled = true
+
+[city_count_improvements_with_flag]
+steam = 0x004b8f10
+gog = 0x004b1f90
+recompiled = true
+
+[city_add_war_happiness]
+steam = 0x004c4d30
+gog = 0x004bd6d0
+recompiled = true
+
+[city_add_war_weariness]
+steam = 0x004c4de0
+gog = 0x004bd780
+recompiled = true
+
+[city_add_nationality_unhappiness]
+steam = 0x004c5010
+gog = 0x004bd9b0
+recompiled = true
+
+[city_count_on_continent]
+steam = 0x004c5410
+gog = 0x004bdde0
+recompiled = true
 
 # What they call: the look-up of a hash table (C3X's Hash_Table_look_up,
 # (key, &value)), whether a player imports a resource, how many players in

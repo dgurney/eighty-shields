@@ -104,8 +104,14 @@ struct Building : View<Building, BuildingLayout> {
 	// The bits of `flags` that code here names.
 	enum Flag : uint32_t {
 		center_of_empire = 1u << 0, // the palace: the section's reader leaves it on the first building only
+		research_50 = 1u << 2, // half as much science again in the city
+		luxury_50 = 1u << 3,
+		tax_50 = 1u << 4,
+		reduces_city_corruption = 1u << 8, // a courthouse
+		increases_luxury_trade = 1u << 10, // a marketplace's luxuries make more faces happy
 		allows_city_level_2 = 1u << 11, // a city grows past the town's size with it (an aqueduct)
 		allows_city_level_3 = 1u << 12, // and past the city's (a hospital)
+		replaces_other_buildings = 1u << 13, // the shields' bonus of the building it requires is its own
 		must_be_near_water = 1u << 14, // a river or a lake within the city's 21 tiles
 		must_be_near_river = 1u << 15,
 		capitalization = 1u << 19, // it turns shields into gold
@@ -124,6 +130,7 @@ struct Building : View<Building, BuildingLayout> {
 		coastal_installation = 1u << 0, // a city on a sea of more than 20 tiles builds it
 		wonder = 1u << 2,
 		small_wonder = 1u << 3,
+		continental_mood_effects = 1u << 4, // its effect on all cities is on those of its continent
 		commercial = 1u << 6,
 	};
 	// The bits of `wonder_flags` that code here names, by the editor's names
