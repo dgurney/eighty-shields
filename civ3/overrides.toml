@@ -187,6 +187,14 @@ _commode = { steam = 0x00cf1d78, gog = 0x00ccf720 }
 # and the umask that a new file's permissions are masked with.
 _fmode = { steam = 0x00cf1db0, gog = 0x00ccf758 }
 _umaskval = { steam = 0x00cf1a08, gog = 0x00ccf3a4 }
+# The C runtime's time zone: its seconds west of UTC and whether it has
+# daylight saving (_tzset_lk), and __tzset's flag that it has set them up.
+_timezone = { steam = 0x007577b0, gog = 0x0073d418 }
+_daylight = { steam = 0x007577b4, gog = 0x0073d41c }
+tzset_done = { steam = 0x00cf1ce8, gog = 0x00ccf690 }
+# __loctotime_t's days before each month less one, from 1 (_days), after
+# _lpdays' last.
+days_before_month = { steam = 0x007578d4, gog = 0x0073d534, size = 0x34 }
 # The game's static objects (civ3/include/civ3/game/): the scenario, whose
 # map is at 0x3e64 (docs/re/bic.md, docs/re/map.md), the tile the map's
 # lookups return outside it, and the game (docs/re/saves.md). The scenario
@@ -1481,14 +1489,14 @@ steam = 0x006698d2
 gog = 0x0064b0b2
 args = ["path"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [_access]
 steam = 0x0066a565
 gog = 0x0064be95
 args = ["path", "access-mode"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 # Streams' rewind, line reads and flushes, the handles' commit and length,
 # and the file system's attributes, directories, renames and searches
@@ -1539,14 +1547,54 @@ steam = 0x0066a6a7
 gog = 0x0064bfd7
 args = ["path", "pmode"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [_mkdir]
 steam = 0x0066a6e6
 gog = 0x0064c016
 args = ["path"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
+
+[rename]
+steam = 0x0066b07b
+gog = 0x0064c9c2
+args = ["path", "path"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+# The directory search, its time_t times in UTC (docs/re/crt.md, "File
+# system, directory search and time").
+
+[_findfirst]
+steam = 0x0066a7af
+gog = 0x0064c0df
+args = ["find-pattern", "find-data"]
+thread = { 8 = "int32", 0xc = "int32" }
+globals = { days_before_month = "image" }
+level = "native"
+
+[_findnext]
+steam = 0x0066a87c
+gog = 0x0064c1ac
+args = ["find-handle", "find-data"]
+thread = { 8 = "int32", 0xc = "int32" }
+globals = { days_before_month = "image" }
+level = "native"
+
+[_findclose]
+steam = 0x0066a944
+gog = 0x0064c274
+args = ["find-handle"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[__timet_from_ft]
+steam = 0x0066a964
+gog = 0x0064c294
+args = ["filetime"]
+globals = { days_before_month = "image" }
+level = "native"
 
 # The time functions: a file's time as a time_t, the time zone and the
 # daylight-saving test, and GOG's clock, time and _strlwr, which only its

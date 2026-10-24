@@ -717,8 +717,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   (or whose globals say `stdio-world`) gets a whole "stdio world" in each
   state: the file system (files of text with CR LF, LF, lone CRs and Ctrl-Z,
   some large enough to cross the C runtime's buffer, read-only ones,
-  directories, directory searches under way, one of nine time zones), the
-  C runtime's handle table over it
+  directories, directory searches under way, and the deterministic mode's
+  time zone, UTC, which the C runtime has set up already), the C runtime's
+  handle table over it
   (open entries with every mix of the osfile bits, closed ones, every entry
   open, all 64 blocks full) and its streams (`_iob` and those beyond it,
   reading, writing or both, with a buffer of their own, the program's or

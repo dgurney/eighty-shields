@@ -15,6 +15,29 @@ namespace civ3 {
 // text reader reads).
 struct CrtFile;
 
+// What _findfirst and _findnext give of a file, `struct _finddata_t`: its
+// attributes (0 for FILE_ATTRIBUTE_NORMAL), times as time_t (-1 for none
+// that can be one) and size.
+struct FindDataLayout {
+	uint32_t attrib;                   // 0x000
+	int32_t time_create;               // 0x004
+	int32_t time_access;               // 0x008
+	int32_t time_write;                // 0x00c
+	uint32_t size;                     // 0x010
+	char name[260];                    // 0x014
+};
+static_assert(offsetof(FindDataLayout, time_create) == 0x004);
+static_assert(offsetof(FindDataLayout, time_access) == 0x008);
+static_assert(offsetof(FindDataLayout, time_write) == 0x00c);
+static_assert(offsetof(FindDataLayout, size) == 0x010);
+static_assert(offsetof(FindDataLayout, name) == 0x014);
+static_assert(sizeof(FindDataLayout) == 0x118);
+
+struct FindData : View<FindData, FindDataLayout> {
+	using View::View;
+	CIV3_FIELDS(attrib, time_create, time_access, time_write, size, name)
+};
+
 namespace crt {
 
 // The heap (civ3/crt/heap.cpp). free and operator delete return nothing:
@@ -33,6 +56,23 @@ uint32_t fread(rc::Cpu& c, gaddr<void> buffer, uint32_t size, uint32_t count, ga
 int32_t fseek(rc::Cpu& c, gaddr<CrtFile> stream, int32_t offset, int32_t origin);
 void rewind(rc::Cpu& c, gaddr<CrtFile> stream);
 gaddr<char> fgets(rc::Cpu& c, gaddr<char> buffer, int32_t n, gaddr<CrtFile> stream);
+
+// The file system (civ3/crt/stdio.cpp, civ3/crt/fileops.cpp), on the
+// platform's (platform/file.h): 0, or -1 with errno. _access's mode asks for
+// writing with 2; _chmod's is ignored, as the platform keeps no read-only
+// attribute. A search's handle is the platform's, or -1.
+int32_t remove(rc::Cpu& c, gaddr<const char> path);
+int32_t rename(rc::Cpu& c, gaddr<const char> from, gaddr<const char> to);
+int32_t _access(rc::Cpu& c, gaddr<const char> path, int32_t mode);
+int32_t _chmod(rc::Cpu& c, gaddr<const char> path, int32_t mode);
+int32_t _mkdir(rc::Cpu& c, gaddr<const char> path);
+int32_t _findfirst(rc::Cpu& c, gaddr<const char> pattern, FindData data);
+int32_t _findnext(rc::Cpu& c, int32_t search, FindData data);
+int32_t _findclose(rc::Cpu& c, int32_t search);
+// A FILETIME as a time_t, or -1 for none (0) and for times outside the
+// years 1970 to 2038. _findfirst and _findnext convert their times so, and
+// nothing calls this but the tester, whose test of it is the conversion's.
+int32_t timet_from_ft(rc::Cpu& c, gaddr<const uint32_t> filetime);
 
 // The compiler's helpers (civ3/crt/fp.cpp, civ3/crt/helpers.cpp). _ftol
 // converts ST(0), which it pops, truncating towards zero. The iterators
@@ -59,6 +99,15 @@ CIV3_NATIVE(cdecl, civ3::crt::fread, fread);
 CIV3_NATIVE(cdecl, civ3::crt::fseek, fseek);
 CIV3_NATIVE(cdecl, civ3::crt::rewind, rewind);
 CIV3_NATIVE(cdecl, civ3::crt::fgets, fgets);
+CIV3_NATIVE(cdecl, civ3::crt::remove, remove);
+CIV3_NATIVE(cdecl, civ3::crt::rename, rename);
+CIV3_NATIVE(cdecl, civ3::crt::_access, _access);
+CIV3_NATIVE(cdecl, civ3::crt::_chmod, _chmod);
+CIV3_NATIVE(cdecl, civ3::crt::_mkdir, _mkdir);
+CIV3_NATIVE(cdecl, civ3::crt::_findfirst, _findfirst);
+CIV3_NATIVE(cdecl, civ3::crt::_findnext, _findnext);
+CIV3_NATIVE(cdecl, civ3::crt::_findclose, _findclose);
+CIV3_NATIVE(cdecl, civ3::crt::timet_from_ft, __timet_from_ft);
 CIV3_NATIVE(cdecl, civ3::crt::_ftol, _ftol);
 CIV3_NATIVE(stdcall, civ3::crt::eh_vector_constructor_iterator, eh_vector_constructor_iterator);
 CIV3_NATIVE(stdcall, civ3::crt::eh_vector_destructor_iterator, eh_vector_destructor_iterator);

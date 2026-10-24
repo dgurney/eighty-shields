@@ -547,8 +547,12 @@ streams, the handle table and the files.
 
 The file system's functions (`civ3/crt/fileops.cpp`, `docs/re/crt.md`,
 "File system, directory search and time"): `rewind`, `fgets`, `fflush`,
-`_chmod` and `_mkdir`. The tester runs them over the same in-memory file
-system.
+and on the platform's file API `_chmod`, `_mkdir`, `rename`, the directory
+search (`_findfirst`, `_findnext`, `_findclose`) and its time conversion
+(`__timet_from_ft`, without the local time, which the deterministic mode's
+zone makes the same), with `remove` and `_access` of `stdio.cpp`. The tester runs them
+over the same in-memory file system, with the deterministic mode's time
+zone.
 
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that

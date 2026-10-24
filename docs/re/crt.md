@@ -745,8 +745,22 @@ milliseconds}).
   and copy it to a `_finddata_t`: the attributes (0 for
   FILE_ATTRIBUTE_NORMAL), the three times through `__timet_from_ft`, the
   size's low dword and the name. A failure is ENOENT for Win32 errors 2, 3
-  and 18, ENOMEM for 8 and EINVAL for anything else, and -1. `_findclose`
-  gives EINVAL on failure.
+  and 18, ENOMEM for 8 and EINVAL for anything else, and -1, without
+  `_doserrno`. `_findclose` gives EINVAL on failure.
+
+On the platform (`civ3/crt/stdio.cpp` and `fileops.cpp`, all `native`, #153):
+
+- `remove`, `_access`, `_mkdir` and `rename` are the platform's `remove`,
+  `attributes`, `make_directory` and `rename`, with errno through
+  `_dosmaperr` from the Win32 error each of its errors stands for
+  (ERROR_ALREADY_EXISTS for a name that is taken); none fails without one.
+- `_chmod` only asks whether the path is there: the platform keeps no
+  read-only attribute of its own, as the HLE's SetFileAttributesA set none,
+  and nothing the game reads depends on the two files' being read-only.
+- `_findfirst`, `_findnext` and `_findclose` are the platform's directory
+  search (`find_first`, `find_next`, `find_close`), whose handle the search's
+  is, with the same `_finddata_t` and errnos, and `__timet_from_ft` takes a
+  FILETIME to a `time_t` without Windows (below).
 
 ### Time
 
@@ -802,7 +816,22 @@ adds the host's offset now, so `__timet_from_ft` gives the file's UTC time.
 In deterministic mode (`CIV3R_DETERMINISTIC`) the offset is 0, so the
 conversions are fixed; the files' own times are the host files', which it
 does not fix, but the game's only caller of `_findfirst` and `_findnext`
-(the autosaves' rotation) uses only their names.
+(the autosaves' rotation, 0x005a1250, GOG 0x00593ac0) uses only their
+names: of the `_finddata_t` it reads `name` alone.
+
+So the hand-written `__timet_from_ft` (`civ3/crt/fileops.cpp`) converts
+without the local time: the FILETIME's whole seconds since 1970, as 32 bits,
+for the years 1970 to 2038 by UTC, and -1 for 0 and other times. That is
+the original's under the HLE in deterministic mode exactly. With the host's
+offset it differs for the times within the offset of 1970-01-01 and
+2039-01-01, which the original takes by the local time's year, and after a
+change of the host's offset (daylight saving) during a session: the
+runtime's `_timezone` is the offset when it was first set up, which the
+HLE's FileTimeToLocalFileTime no longer adds. It calls neither
+`__tzset` nor Windows: the runtime's time zone is set up by the first of
+the other time functions that needs it, which read the same zone. The
+tester's states hold the deterministic mode's zone, set up already
+(`tools/recomp/tests/files.py`, ZONE).
 
 ### What the time functions' helpers leave
 

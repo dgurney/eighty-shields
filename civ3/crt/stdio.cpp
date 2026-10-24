@@ -3,12 +3,15 @@
 //
 // The FILEs, their buffers and the low-level handle table stay in guest
 // memory, where the game holds its FILE*s and the state hashes see them; the
-// files are the HLE's, reached through the low-level I/O (_read, _write,
-// _lseek, _close) and the imports. The unlocked variants leave in their
-// argument slots what the original keeps there.
+// files are the platform's, reached through the low-level I/O (_read,
+// _write, _lseek, _close) and the platform's file API. The unlocked variants
+// leave in their argument slots what the original keeps there.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
+#include "platform/file.h"
+
+namespace file = platform::file;
 
 CIV3_HAND_WRITTEN(memcpy);
 CIV3_HAND_WRITTEN(_errno);
@@ -59,11 +62,10 @@ constexpr uint8_t fcrlf = 0x04, ftext = 0x80;
 constexpr uint32_t seek_set = 0, seek_cur = 1, seek_end = 2;
 // fopen's share flag, _SH_DENYNO.
 constexpr uint32_t sh_denyno = 0x40;
-// errno's EACCES and EINVAL, _doserrno's ERROR_ACCESS_DENIED, and
-// GetFileAttributes' FILE_ATTRIBUTE_READONLY and failure; _access's write
-// permission.
+// errno's EACCES and EINVAL, _doserrno's ERROR_ACCESS_DENIED, and _access's
+// write permission.
 constexpr uint32_t eacces = 0xd, einval = 0x16, error_access_denied = 5;
-constexpr uint32_t file_attribute_readonly = 1, invalid_file_attributes = 0xFFFFFFFFu, access_write = 2;
+constexpr uint32_t access_write = 2;
 constexpr uint32_t eof = 0xFFFFFFFFu;
 
 uint32_t rd(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
@@ -368,30 +370,31 @@ CIV3_CDECL(_ftell_lk) {
 	return offset + filepos;
 }
 
-// remove(path): 0, or -1 with errno from DeleteFileA's error. A failure
-// whose last error is 0 counts as success.
-CIV3_CDECL(remove) {
-	if (civ3::call_import(c, civ3::imports::DeleteFileA, {A(0)})) return 0;
-	const uint32_t error = civ3::call_import(c, civ3::imports::GetLastError);
-	if (!error) return 0;
-	civ3::call(c, civ3__dosmaperr, {error});
-	return 0xFFFFFFFFu;
+// Deletes a file: 0, or -1 with errno from the platform's error.
+int32_t civ3::crt::remove(rc::Cpu& c, gaddr<const char> path) {
+	const file::Error e = file::remove(c, path.addr);
+	if (e == file::Error::none) return 0;
+	civ3::call(c, civ3__dosmaperr, {file::windows_error(e)});
+	return -1;
 }
 
-// _access(path, mode): 0 if the path exists and, where mode asks for write
-// permission (bit 1, the only one looked at), is not read-only; otherwise
-// -1 with errno from GetFileAttributesA's error, or EACCES and _doserrno
-// ERROR_ACCESS_DENIED. A directory passes like a file.
-CIV3_CDECL(_access) {
-	const uint32_t attributes = civ3::call_import(c, civ3::imports::GetFileAttributesA, {A(0)});
-	if (attributes == invalid_file_attributes) {
-		civ3::call(c, civ3__dosmaperr, {civ3::call_import(c, civ3::imports::GetLastError)});
-		return 0xFFFFFFFFu;
+// 0 if the path exists and, where mode asks for write permission (bit 1, the
+// only one looked at), is not read-only; otherwise -1 with errno from the
+// platform's error, or EACCES and _doserrno ERROR_ACCESS_DENIED. A directory
+// passes like a file.
+int32_t civ3::crt::_access(rc::Cpu& c, gaddr<const char> path, int32_t mode) {
+	const file::Attributes a = file::attributes(c, path.addr);
+	if (a.error != file::Error::none) {
+		civ3::call(c, civ3__dosmaperr, {file::windows_error(a.error)});
+		return -1;
 	}
-	if (attributes & file_attribute_readonly && A(1) & access_write) {
+	if (a.read_only && mode & access_write) {
 		wr(c, civ3::call(c, civ3__errno), eacces);
 		wr(c, civ3::call(c, civ3___doserrno), error_access_denied);
-		return 0xFFFFFFFFu;
+		return -1;
 	}
 	return 0;
 }
+
+CIV3_ADAPTER(remove, civ3::crt::remove);
+CIV3_ADAPTER(_access, civ3::crt::_access);

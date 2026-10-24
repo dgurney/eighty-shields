@@ -46,13 +46,6 @@ uint32_t fail(Error e, uint32_t result, uint32_t exists = ERROR_FILE_EXISTS) {
 	return result;
 }
 
-// Windows' attributes: a directory, a read-only file, or a file with the
-// archive attribute, which Windows reports for one that is neither.
-uint32_t win32_attributes(bool directory, bool read_only) {
-	if (directory) return 0x10 | (read_only ? 0x1 : 0);
-	return read_only ? 0x21 : 0x80; // FILE_ATTRIBUTE_READONLY | ARCHIVE, or NORMAL
-}
-
 } // namespace
 
 // ------------------------------------------------------------ std handles
@@ -165,7 +158,7 @@ HLE_API("kernel32", CreateDirectoryA, 2) {
 HLE_API("kernel32", GetFileAttributesA, 1) {
 	const file::Attributes a = file::attributes(c, A(0));
 	if (a.error != Error::none) return fail(a.error, 0xFFFFFFFF);
-	return win32_attributes(a.directory, a.read_only);
+	return file::windows_attributes(a.directory, a.read_only);
 }
 
 // The game only sets or clears the read-only attribute of its own files
@@ -197,7 +190,7 @@ HLE_API("kernel32", GetDriveTypeA, 1) {
 namespace {
 void fill_find_data(uint32_t p, const file::Entry& e) {
 	std::memset(gw(p, 320), 0, 320);
-	wr32(p + 0, win32_attributes(e.directory, e.read_only));
+	wr32(p + 0, file::windows_attributes(e.directory, e.read_only));
 	wr32(p + 4, static_cast<uint32_t>(e.created)); wr32(p + 8, static_cast<uint32_t>(e.created >> 32));
 	wr32(p + 12, static_cast<uint32_t>(e.accessed)); wr32(p + 16, static_cast<uint32_t>(e.accessed >> 32));
 	wr32(p + 20, static_cast<uint32_t>(e.written)); wr32(p + 24, static_cast<uint32_t>(e.written >> 32));

@@ -89,6 +89,8 @@ ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, ERROR_TOO_MANY_OPEN_FILES, ERROR_ACC
 ERROR_INVALID_HANDLE, ERROR_FILE_EXISTS, ERROR_INVALID_PARAMETER = 6, 80, 87
 ERROR_DISK_FULL, ERROR_INVALID_NAME, ERROR_NEGATIVE_SEEK = 112, 123, 131
 ERROR_NO_MORE_FILES, ERROR_ALREADY_EXISTS = 18, 183
+# The C runtime's _finddata_t.
+FIND_T = 0x118
 # WIN32_FIND_DATAA: the attributes, the three times, the size and the name.
 FD_ATTR, FD_CTIME, FD_ATIME, FD_MTIME, FD_SIZE_HIGH, FD_SIZE, FD_NAME, FD_ALT_NAME, FIND_DATA = \
     0x00, 0x04, 0x0C, 0x14, 0x1C, 0x20, 0x2C, 0x130, 0x140
@@ -99,13 +101,15 @@ FAIL_ERRORS = [ERROR_ACCESS_DENIED, ERROR_DISK_FULL, ERROR_INVALID_HANDLE, 1]
 # The stubs of the functions that the platform's file API does the work of
 # (platform/file.h): the tester's definitions of it (tests/platform/file.cpp)
 # work on the same records without calling them, so their calls are not
-# logged, and the records show what they did. Hand-written code that still
-# calls them (the C runtime's startup asks GetFileType of the standard
-# handles) has its arguments checked only through what the stubs do with
-# them.
+# logged, and the records show what they did. The file times' conversions
+# are the C runtime's own on the platform (civ3/crt/fileops.cpp).
+# Hand-written code that still calls them (the C runtime's startup asks
+# GetFileType of the standard handles) has its arguments checked only
+# through what the stubs do with them.
 PLATFORM_STUBS = {"CreateFileA", "ReadFile", "WriteFile", "SetFilePointer", "CloseHandle", "GetFileType",
                   "FlushFileBuffers", "SetEndOfFile", "DeleteFileA", "GetFileAttributesA", "SetFileAttributesA",
-                  "CreateDirectoryA", "MoveFileA", "FindFirstFileA", "FindNextFileA", "FindClose"}
+                  "CreateDirectoryA", "MoveFileA", "FindFirstFileA", "FindNextFileA", "FindClose",
+                  "FileTimeToLocalFileTime", "FileTimeToSystemTime"}
 
 
 def header(last: int) -> str:
@@ -409,14 +413,15 @@ def stub_bodies(last: int, result: tuple[str, ...]) -> dict[str, tuple[tuple[str
         "mov dword ptr [edi+4], ecx", "mov eax, 1", "pop edi", "pop esi", "ret 8"), 2)
     # FileTimeToSystemTime(time, system): from the table; a time not in it is
     # one Windows refuses (from 2^63 on, which the states do not leave out
-    # of the table otherwise).
+    # of the table otherwise), without a last error, as the platform has
+    # none.
     out["FileTimeToSystemTime"] = ((
         "push esi", "push edi", "mov esi, dword ptr [esp+12]", f"mov edx, dword ptr [{FS_PTR:#x}]",
         f"add edx, {FS_TIMES}", f"mov ecx, {NTIMES}",
         "20:", "mov eax, dword ptr [esi]", "cmp eax, dword ptr [edx]", "jne 21f", "mov eax, dword ptr [esi+4]",
         "cmp eax, dword ptr [edx+4]", "jne 21f", "test eax, eax", "js 21f", "lea esi, [edx+8]",
         "mov edi, dword ptr [esp+16]", "mov ecx, 4", "rep movsd", "mov eax, 1", "jmp 22f",
-        "21:", f"add edx, {TIME_ENTRY}", "dec ecx", "jnz 20b", err(str(ERROR_INVALID_PARAMETER)), "xor eax, eax",
+        "21:", f"add edx, {TIME_ENTRY}", "dec ecx", "jnz 20b", "xor eax, eax",
         "22:", "pop edi", "pop esi", "ret 8"), 2)
     for name, at in (("GetSystemTime", FS_NOW), ("GetLocalTime", FS_NOW_LOCAL)):
         out[name] = ((
@@ -627,6 +632,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
     st.write(places["_nhandle"], w.nhandle.to_bytes(4, "little"))
     st.write(w.fs, bytes(fs))
     st.write(FS_PTR, w.fs.to_bytes(4, "little"))
+    # The C runtime's time zone, which __tzset has set up from ZONE (0
+    # seconds from UTC, no daylight saving).
+    st.write(places["tzset_done"], (1).to_bytes(4, "little"))
+    st.write(places["_timezone"], bytes(4))
+    st.write(places["_daylight"], bytes(4))
     if streams:
         make_streams(rng, lay, st, places, w)
     return w
@@ -770,19 +780,12 @@ def read_stream(rng: random.Random, lay, st, w: World | None, data: bytes) -> in
 # hemisphere's spring and autumn, Sydney's and Santiago's the other way
 # round; Newfoundland's bias has half hours; one zone's dates are absolute
 # (a year given, the day a day of the month), as some old ones were.
-ZONES = [
-    (0, "Coordinated Universal Time", None, 0, "Coordinated Universal Time", None, 0),
-    (-330, "India Standard Time", None, 0, "India Daylight Time", None, 0),
-    (300, "Eastern Standard Time", (0, 11, 0, 1, 2), 0, "Eastern Daylight Time", (0, 3, 0, 2, 2), -60),
-    (-60, "W. Europe Standard Time", (0, 10, 0, 5, 3), 0, "W. Europe Daylight Time", (0, 3, 0, 5, 2), -60),
-    (-600, "AUS Eastern Standard Time", (0, 4, 0, 1, 3), 0, "AUS Eastern Daylight Time", (0, 10, 0, 1, 2), -60),
-    (240, "Pacific SA Standard Time", (0, 4, 6, 1, 23), 0, "Pacific SA Daylight Time", (0, 9, 6, 1, 23), -60),
-    (210, "Newfoundland Standard Time", (0, 11, 0, 1, 2), 0, "Newfoundland Daylight Time", (0, 3, 0, 2, 2), -60),
-    (-120, "Old Standard Time", (2003, 10, 0, 26, 4), 0, "Old Daylight Time", (2003, 3, 0, 30, 3), -60),
-    (480, "Odd Standard Time", None, 30, "Odd Daylight Time", (0, 4, 0, 1, 2), 0),
-]
-TIME_ZONE_UNKNOWN, TIME_ZONE_STANDARD, TIME_ZONE_DAYLIGHT, TIME_ZONE_INVALID = 0, 1, 2, M32
-TICKS_PER_MINUTE = 600_000_000
+# The HLE's time zone in deterministic mode, which the golden master plays
+# in: UTC, without daylight saving. The C runtime's time zone is set up
+# from it already (make_world), as the platform's directory search gives
+# times in UTC (docs/re/crt.md, "File system, directory search and time").
+ZONE = (0, "Coordinated Universal Time", None, 0, "Coordinated Universal Time", None, 0)
+TIME_ZONE_UNKNOWN = 0
 
 
 def systemtime(year: int, month: int, dow: int, day: int, hour: int = 0, minute: int = 0, second: int = 0,
@@ -791,7 +794,7 @@ def systemtime(year: int, month: int, dow: int, day: int, hour: int = 0, minute:
 
 
 def tzi_bytes(zone: tuple) -> bytes:
-    """A TIME_ZONE_INFORMATION of ZONES' `zone`."""
+    """A TIME_ZONE_INFORMATION of `zone`."""
     bias, std_name, std_date, std_bias, dst_name, dst_date, dst_bias = zone
     tzi = bytearray(TZI_SIZE)
     tzi[0:4] = (bias & M32).to_bytes(4, "little")
@@ -805,25 +808,15 @@ def tzi_bytes(zone: tuple) -> bytes:
 
 
 def time_zone(rng: random.Random, fs: bytearray) -> bytes:
-    """The file system's time zone (one of ZONES, as standard or daylight
-    time now), FileTimeToSystemTime's table (the SYSTEMTIMEs of the files'
-    times in UTC and in local time, and of random ones) and the time now.
-    Returns the time now's SYSTEMTIME in UTC."""
-    zone = rng.choice(ZONES)
-    bias, _, std_date, std_bias, _, _, dst_bias = zone
-    tzi = tzi_bytes(zone)
-    r = rng.random()
-    tz_id = TIME_ZONE_INVALID if r < 0.05 else TIME_ZONE_UNKNOWN if not std_date else \
-        TIME_ZONE_DAYLIGHT if r < 0.5 else TIME_ZONE_STANDARD
-    now_bias = bias + (dst_bias if tz_id == TIME_ZONE_DAYLIGHT else std_bias)
-    fs[FS_BIAS:FS_BIAS + 8] = (now_bias * TICKS_PER_MINUTE & (1 << 64) - 1).to_bytes(8, "little")
-    fs[FS_TZ_ID:FS_TZ_ID + 4] = tz_id.to_bytes(4, "little")
-    fs[FS_TZI:FS_TZI + TZI_SIZE] = tzi
-    times = []
-    for i in range(NFILES):
-        for off in (F_CTIME, F_ATIME, F_MTIME):
-            t = int.from_bytes(fs[i * FILE_SIZE + off:i * FILE_SIZE + off + 8], "little")
-            times += [t, t - now_bias * TICKS_PER_MINUTE & (1 << 64) - 1]
+    """The file system's time zone (ZONE), FileTimeToSystemTime's table (the
+    SYSTEMTIMEs of the files' times, and of random ones) and the time now.
+    Returns the time now's SYSTEMTIME."""
+    fs[FS_BIAS:FS_BIAS + 8] = bytes(8)
+    fs[FS_TZ_ID:FS_TZ_ID + 4] = TIME_ZONE_UNKNOWN.to_bytes(4, "little")
+    fs[FS_TZI:FS_TZI + TZI_SIZE] = tzi_bytes(ZONE)
+    times = [int.from_bytes(fs[i * FILE_SIZE + off:i * FILE_SIZE + off + 8], "little")
+             for i in range(NFILES) for off in (F_CTIME, F_ATIME, F_MTIME)]
+    times += EDGE_TIMES
     times += [filetime(rng) for _ in range(NTIMES - len(times))]
     for k, t in enumerate(times):
         st = system_time(t)
@@ -834,7 +827,7 @@ def time_zone(rng: random.Random, fs: bytearray) -> bytes:
     now = rng.randrange(0x01A8E79FE1D58000, 0x01DB3B0A0C3F8000)
     utc = system_time(now)
     fs[FS_NOW:FS_NOW + 16] = utc
-    fs[FS_NOW_LOCAL:FS_NOW_LOCAL + 16] = system_time(now - now_bias * TICKS_PER_MINUTE)
+    fs[FS_NOW_LOCAL:FS_NOW_LOCAL + 16] = utc
     return utc
 
 
@@ -851,11 +844,21 @@ def system_time(t: int) -> bytes | None:
                       t // 10_000 % 1000)
 
 
+# FILETIMEs at the ends of what a time_t holds: around 1970-01-01, the
+# wrap past 2038-01-19 03:14:07 and the end of 2038.
+_SECOND, _TO_1970 = 10_000_000, 11_644_473_600
+EDGE_TIMES = [(_TO_1970 + t) * _SECOND + d for t, d in
+              ((0, -1), (0, 0), (0x7FFFFFFF, 0), (0x80000000, 0), (2177452799, 9_999_999), (2177452800, 0))]
+
+
 def filetime(rng: random.Random) -> int:
-    """A FILETIME between 1980 and 2037, now and then 0 or any."""
+    """A FILETIME between 1980 and 2037, now and then 0, one of EDGE_TIMES
+    or any."""
     r = rng.random()
     if r < 0.05:
         return 0
     if r < 0.1:
         return rng.getrandbits(64)
+    if r < 0.15:
+        return rng.choice(EDGE_TIMES)
     return rng.randrange(0x01A8E79FE1D58000, 0x01DB3B0A0C3F8000)

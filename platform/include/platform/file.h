@@ -61,6 +61,15 @@ constexpr uint32_t windows_error(Error e, uint32_t exists = 80) {
 	return 1; // ERROR_INVALID_FUNCTION
 }
 
+// Windows' attributes of a file or directory: FILE_ATTRIBUTE_DIRECTORY and
+// FILE_ATTRIBUTE_READONLY, and for a file without them
+// FILE_ATTRIBUTE_NORMAL, or with FILE_ATTRIBUTE_ARCHIVE for a read-only one,
+// as Windows reports them.
+constexpr uint32_t windows_attributes(bool directory, bool read_only) {
+	if (directory) return 0x10 | (read_only ? 0x1 : 0);
+	return read_only ? 0x21 : 0x80;
+}
+
 // An open file. A handle is never 0 or -1, which the C runtime and the
 // mapped file take for none.
 using Handle = uint32_t;

@@ -322,8 +322,9 @@ order and register arguments as "<register>=<kind>":
   edges, record counts for the resize functions, and the GAME reader's
   float versions; section-labels (a global), the text labels' table;
 - the C runtime's file functions' (files.py): fh, fh-in-table, stream,
-  stream-or-null, stream-index, path and fopen-mode from the state's stdio
-  world (world_value), which any of them sets up;
+  stream-or-null, stream-index, path, fopen-mode, find-pattern,
+  find-handle, find-data and filetime from the state's stdio world
+  (world_value), which any of them sets up;
   oflag, shflag, pmode, access-mode, seek-origin, dos-error, file-mode,
   io-size, io-elements, io-count and file-offset, numbers around their
   limits (FILE_NUMERIC); io-buffer, a buffer of text as large as the
@@ -619,7 +620,7 @@ LEAD_BYTES = {932: b"\x81\x9f\xe0\xfc", 20932: b"\x8e\x8e\xa1\xfe", 936: b"\x81\
 # The kinds that need the stdio world (files.make_world): handles, streams
 # and file names.
 WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "stream-index": 6, "path": 6,
-               "fopen-mode": len(FOPEN_MODES)}
+               "fopen-mode": len(FOPEN_MODES), "find-pattern": 7, "find-handle": 4, "find-data": 1, "filetime": 4}
 # Edge cases of the other kinds, gone through in turn.
 EDGES = {"string": 32, "similar-string": 16, "substring": 32, "number": len(NUMBER_EDGES), "byte": 4, "count": 8,
          "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2, "callback": 1,
@@ -2898,7 +2899,16 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
       last, -1 or INT32_MAX;
     - path: the name of a file, one that no file has, a directory, a
       read-only file, another name, or "";
-    - fopen-mode: one of FOPEN_MODES, or random letters."""
+    - fopen-mode: one of FOPEN_MODES, or random letters;
+    - find-pattern: a pattern of a directory search, a file's name, "*",
+      "*.*", one with wildcards in the middle, a name no file has, one too
+      long for a file's or "", now and then after a directory;
+    - find-handle: a search under way (or at its end), a file's handle, -1
+      or any;
+    - find-data: a _finddata_t of random bytes;
+    - filetime: a FILETIME of a file's, 0, one of 2^63 or more, which
+      FileTimeToSystemTime refuses, or one at the ends of a time_t's
+      (files.EDGE_TIMES)."""
     if w is None:
         raise RuntimeError(f"a {base} argument needs the stdio world")
     if base == "fh-in-table":
@@ -2938,6 +2948,28 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
     elif base == "fopen-mode":
         name = FOPEN_MODES[edge] if edge is not None else rng.choice(FOPEN_MODES) if rng.random() < 0.9 else \
             bytes(rng.choice(b"rwab+tcnSRTDx") for _ in range(rng.randrange(1, 6)))
+    elif base == "find-pattern":
+        e = edge if edge is not None else rng.choices(range(7), (4, 3, 2, 3, 1, 1, 1))[0]
+        names = [n for n, attr, _ in w.files if attr]
+        name = [rng.choice(names) if names else b"a", b"*", b"*.*", rng.choice((b"?", b"*t*", b"b*", b"*.t?t")),
+                b"none", b"a pattern too long", b""][e]
+        if rng.random() < 0.3:
+            name = b"dir\\" + name
+    elif base == "find-handle":
+        e = edge if edge is not None else rng.choices(range(4), (10, 2, 1, 1))[0]
+        if e == 0 and w.find_handles:
+            return rng.choice(w.find_handles)
+        return [files.HANDLE_BASE, M32, rng.getrandbits(32)][max(e - 1, 0)]
+    elif base == "find-data":
+        a = lay.place(files.FIND_T, rng.randrange(4))
+        st.write(a, rng.randbytes(files.FIND_T))
+        return a
+    elif base == "filetime":
+        e = edge if edge is not None else rng.choices(range(4), (10, 1, 1, 4))[0]
+        t = [rng.choice(w.times), 0, 1 << 63 | rng.getrandbits(63), rng.choice(files.EDGE_TIMES)][e]
+        a = lay.place(8, rng.randrange(4))
+        st.write(a, t.to_bytes(8, "little"))
+        return a
     a = lay.place(len(name) + 1, rng.randrange(4))
     st.write(a, name + b"\0")
     return a
@@ -2965,6 +2997,7 @@ SEQUENCE = {
     "fflush": ("stream-or-null",),
     "_chmod": ("path", "pmode"),
     "_mkdir": ("path",),
+    "rename": ("path", "path"),
 }
 # How often each is called, relative to the others.
 SEQUENCE_WEIGHTS = {"fopen": 6, "fclose": 2, "fread": 8, "fwrite": 8, "fseek": 6, "ftell": 3, "fgets": 4}
