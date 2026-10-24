@@ -1317,7 +1317,8 @@ functions and sites of both releases.
   see `docs/ROADMAP.md`): an AI turn of the benchmark and of a war of large
   stacks, a new game from Quick Start with the city screen, the path search
   of idle automated workers, a win and a defeat with the end-of-game screens,
-  and human combat and diplomacy. It hashes the game's autosaves too; `tools/tests/savediff.py` shows
+  human combat and diplomacy, and a revolution, a palace's upgrade and the
+  end of anarchy. It hashes the game's autosaves too; `tools/tests/savediff.py` shows
   where two such saves differ, by record (`docs/re/saves.md`, "What varies"),
   and leaves out the bytes the game saves without having set them with
   `--unset`, as `golden.sh` hashes the saves with `GOLDEN_UNSET=ignore`.

@@ -73,6 +73,14 @@
 #   blitz, it gets the attack bonus of an amphibious attack from water in
 #   the battle's odds, which no unit of a standard ruleset reaches (#123).
 #   A turn ends.
+# - government: saves/iroquois_democracy_war_weary.SAV, the idleworkers save
+#   with the player made a Democracy at war with Egypt at a war weariness of
+#   2000 and its palace's culture achievement cleared. At the end of the
+#   turn the war weariness overthrows the Democracy (the production phase's
+#   revolution) and the people offer to expand the palace (the palace's
+#   upgrade, whose screen the session closes). Six turns of anarchy later,
+#   during which Egypt takes Neapolis, the player chooses Republic (the end
+#   of anarchy).
 #
 # The sessions that load a save open it from a folder of its own, so that the
 # install's saves don't affect the hashes. The sessions only save by
@@ -288,6 +296,15 @@ battles+=";key shift+RETURN;wait idle$(returns 6);key shift+RETURN;wait idle;has
 amphibious="$load;hash;key g;wait idle;move 574 341;wait idle;click 574 341;wait idle"
 amphibious+=";click 660 244;wait idle;key RETURN;wait idle;key shift+RETURN;wait idle;hash;quit"
 
+# End the turn: dismiss the revolution's message, accept the palace's
+# expansion and close the palace. Six more turns of anarchy, the military
+# advisor's news of Neapolis, and the wait while the turn shows the city's
+# capture; then pick Republic and OK.
+government="$load;hash;key RETURN;wait idle;key RETURN;wait idle;click 645 214;wait idle;click 992 36;wait idle;hash"
+for _ in {1..7}; do government+=";key shift+RETURN;wait idle"; done
+government+=";key RETURN;wait idle;move 500 300;wait idle;wait 20000;move 510 310;wait idle"
+government+=";click 408 250;wait idle;click 644 305;wait idle;move 500 300;wait idle;hash;quit"
+
 play benchmark saves/benchmark_civ3complete.SAV "$benchmark"
 play doomstacked saves/doomstacked_gog.SAV "$doomstacked"
 play newgame "" "$newgame"
@@ -297,6 +314,7 @@ play defeat saves/doomstack_almost_dead.sav "$defeat"
 play skirmish saves/doomstacked_gog.SAV "$skirmish"
 play battles saves/huns_fall_of_rome_battles.SAV "$battles"
 play amphibious saves/huns_amphibious_marauder.SAV "$amphibious"
+play government saves/iroquois_democracy_war_weary.SAV "$government"
 wait
 report benchmark 5
 report doomstacked 2
@@ -307,6 +325,7 @@ report defeat 2
 report skirmish 1
 report battles 2 2
 report amphibious 2
+report government 3 5
 exit $failed
 exit
 }

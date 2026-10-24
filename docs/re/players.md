@@ -404,7 +404,7 @@ ones twice: `docs/re/cities.md`, "Yields, corruption and happiness".
 `player_do_production_phase` (C3X's `Leader_do_production_phase`,
 0x0056c5a0 / 0x005604b0, thiscall, no arguments, `ret` 0;
 `civ3/game/player_production.cpp`) is a player's turn between its cities'
-and its units': 117 calls in `golden.sh`'s nine sessions (Steam, the
+and its units': 166 calls in `golden.sh`'s ten sessions (Steam, the
 coverage build's counts).
 The code is the same in both releases but for where the compilers placed
 blocks. Its frame is 0x26f4 bytes; it passes the addresses of four locals
@@ -508,10 +508,11 @@ has one by one, so the hand-written code makes the same calls. Its loops
 over the players end at a field past the 32nd, which is why the tester
 keeps `players` and the 0x48 bytes after them in one piece.
 
-Of those calls, 103 are other players' (0x0056c120, which only this
-calls, runs 103 times) and 14 the barbarians'. The sessions never reach
-the end of anarchy (0x00568c20 runs 0 times), a revolution (0x00568ed0)
-or a palace's upgrade (0x00589a50); the tester's states do.
+The government session (`saves/iroquois_democracy_war_weary.SAV`, a
+Democracy at war at a war weariness of 2000) reaches the revolution, the
+palace's upgrade with its screen, and six turns later the end of anarchy,
+once each; the other sessions reach the barbarians' units and camps
+(0x0056ba60 runs 8 times) but none of those three.
 
 ## Open questions
 
