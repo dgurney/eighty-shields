@@ -669,13 +669,70 @@ of the tile from the city within 21), and `clear_flags` the city of each of
 the 20 tiles around (x, y) (`city_at`, the offsets in its kind's argument
 slot and a local at -4) recomputed.
 
+## Pollution and culture
+
+Each turn a city may pollute a tile and gathers culture
+(`civ3/game/city_pollution.cpp`, `civ3/game/city_culture.cpp`), all
+thiscall without arguments and the same code in both releases; C3X's names.
+
+| Function | Steam | GOG | Calls (Steam) |
+|---|---|---|---|
+| `city_pollution_from_population` (City_get_pollution_from_pop) | 0x004b8a10 | 0x004b1a50 | 816 |
+| `city_pollution_from_buildings` (City_get_pollution_from_buildings) | 0x004b8b00 | 0x004b1b40 | 816 |
+| `city_total_pollution` (City_get_total_pollution) | 0x004b8bc0 | 0x004b1c10 | 821 |
+| `city_spawn_pollution` (City_update_spawn_pollution) | 0x004b9f00 | 0x004b2f80 | 816 |
+| `city_update_culture` (City_update_culture) | 0x004b9600 | 0x004b2680 | 816 |
+| `city_recompute_culture_income` (City_recompute_culture_income) | 0x004b7b20 | 0x004b0b70 | 3 |
+
+**Pollution.** The population's is the size over the city's largest
+(`city_level_max_size[1]`), and the buildings' the city's `pollution`
+(0x48, which adding an improvement adds to); each is 1 instead where the
+city has an improvement (with `include_auto`) whose `obsolete_by` its owner
+lacks, of BLDG flag 0x20 for the first (C3X's Removes_Population_Pollution)
+and 0x40 for the second (Reduces_Buildings_Pollution), and at least 0. The
+total is their sum, the tests inlined. Each turn, where the total (the
+buildings' first) is above 0 and the game's random number of 100
+(`random_int` on `Game.random`, its low word) is below it, a random start
+of 20 (the second draw) picks the tile: the first of neighbor_offset
+`(i + start) % 20 + 1` for i of 1 to 20 that is on the map, in the city's
+area (`city_area`) and not water (virtual 0x8c) gets pollution (virtual
+`set_flags(0, 0x40, x, y)`), and for the screen's player the message
+"POLLUTION" with the city's name (`text_param_string`,
+`main_screen_map_message`). neighbor_offset's offsets are locals at -0xc
+and -8.
+
+**Culture.** The income (`culture_income`, 0x13c) sums, never below 0 as
+it adds, what each improvement the city has (with `include_auto`), not
+obsolete or a wonder, earns by the owner's Culture's reckoning (0x00502450 /
+0x004f8ce0, thiscall on the player's Culture at 0x181c, `(b, city)`: the
+BLDG's `culture` +0x98, doubled where the building's age (0x004c9c10)
+is above 999 **[likely: years]**, halved, rounding up, while the owner is
+`mobilized`; 0 for one obsolete and no wonder, or that the city has, without
+`include_auto`, built by another civilization). `recompute_culture_income` tests obsolescence inline,
+`update_culture` with `improvement_obsolete`. `update_culture` then stops
+under a government whose corruption is 4 (catastrophic, anarchy's), and
+under a xenophobic one (GOVT 0x24) where fewer than 0.51 of the citizens
+(0x004c2950 / 0x004bb300, those of the list) are of the owner's race (C3X's
+`City_count_citizens_of_race`), the share compared through the x87
+(`fild`, `fidiv`, `fcomp` of the float at 0x00686178 / 0x00669060); else it
+adds to each building's entry's `culture` (BINF) what it earns, the
+obsolescence inlined, and to `culture[owner]` the income (at least 0), and
+recomputes the cultural level (C3X's `City_recompute_cultural_level`,
+0x004b7c10 / 0x004b0c60, `(0, 0, 0)`). `recompute_culture_income` runs
+only in the defeat, idle-workers and victory sessions (four calls): through
+improvements the city lacks, improvements without an `obsolete_by`, and
+sums above 0 and at 0 or below; never through an improvement with an
+obsolete tech or the wonders' exemption, which the `overrides` suite alone
+tests.
+
 ## Hand-written
 
 `civ3/game/city.cpp` has the base's constructor and the city's, and the
 record's write, read and size, at `readable`; `civ3/game/city_queries.cpp`
 the queries above and the bitmaps' bits, and `civ3/game/city_yields.cpp`
 the yields, corruption and happiness and the player's optimal number of
-cities, at `native` (the tile's methods that recompute a city are in
+cities, and `city_pollution.cpp` and `city_culture.cpp` the pollution and
+culture, at `native` (the tile's methods that recompute a city are in
 `civ3/game/tile_methods.cpp`). The citizens' constructor is
 inlined in the read, and their record functions and the parts' are DataIO's
 or not hand-written yet. The functions keep no frame bytes (`kept.json`

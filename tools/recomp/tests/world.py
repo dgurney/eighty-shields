@@ -178,6 +178,8 @@ TILE_OVERLAYS_SLOT = 0xA8
 TILE_HAS_BUILDING_SLOT, TILE_CITY_OWNER_SLOT, TILE_BUILDING_OWNER_SLOT = 0x68, 0x114, 0x118
 # terrain_type's, which is_water calls: gen_overrides' guest tile_terrain_type.
 TILE_TERRAIN_TYPE_SLOT = 0xC8
+# set_flags: gen_overrides' callback thiscall4.
+TILE_SET_FLAGS_SLOT = 0xE0
 # The vtable's slots (map.h's Tile::slot_count), and the most distinct tiles
 # of a world's map, which its tiles point to.
 TILE_SLOTS = 0x134 // 4

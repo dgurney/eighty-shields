@@ -278,6 +278,7 @@ players_science_rate = { steam = 0x00a75840, gog = 0x00a53040 }
 players_city_count = { steam = 0x00a7582c, gog = 0x00a5302c }
 players_building_counts = { steam = 0x00a76c74, gog = 0x00a54474 }
 players_small_wonder_cities = { steam = 0x00a76c80, gog = 0x00a54480 }
+players_culture = { steam = 0x00a76eb4, gog = 0x00a546b4 }
 # The scenario's fields that the city's turn reads: its GOVT, GOOD, CTZN and
 # WSIZ records, the map's world size (0x34, a WSIZ index), the RULE's
 # food_per_citizen (0xd0), draft_turn_penalty (0x80),
@@ -294,6 +295,10 @@ scenario_draft_turn_penalty = { steam = 0x009e9a64, gog = 0x009c7264 }
 scenario_citizens_per_happy_face = { steam = 0x009e9a70, gog = 0x009c7270 }
 scenario_riot_chance = { steam = 0x009e9abc, gog = 0x009c72bc }
 marketplace_luxury_faces = { steam = 0x006828d0, gog = 0x00665868, size = 0x30 }
+# The share of its race below which a xenophobic government's city gathers
+# no culture (0.51), and the key of the message of a city's pollution.
+float_0_51 = { steam = 0x00686178, gog = 0x00669060, size = 4 }
+str_pollution = { steam = 0x006a31d8, gog = 0x006861e0, size = 10 }
 # The first player's treaties and the last field of its relations with
 # player 0, from which the path search's movement cost indexes the players'
 # by player and other (relations by 0x4c bytes; no size, as the first
@@ -3717,6 +3722,79 @@ args = ["ecx=turn-city", "pointer:4", "pointer:4"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
+
+# A city's pollution and culture (civ3/game/city_pollution.cpp and
+# city_culture.cpp, docs/re/cities.md, "Pollution and culture"; C3X's
+# names), of such a city; the tester keeps the image's 0.51.
+[city_pollution_from_population]
+steam = 0x004b8a10
+gog = 0x004b1a50
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_pollution_from_buildings]
+steam = 0x004b8b00
+gog = 0x004b1b40
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_total_pollution]
+steam = 0x004b8bc0
+gog = 0x004b1c10
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_spawn_pollution]
+steam = 0x004b9f00
+gog = 0x004b2f80
+args = ["ecx=turn-city"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7" }
+returns = "none"
+level = "native"
+
+[city_recompute_culture_income]
+steam = 0x004b7b20
+gog = 0x004b0b70
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_update_culture]
+steam = 0x004b9600
+gog = 0x004b2680
+args = ["ecx=turn-city"]
+globals = { map = "map-world", float_0_51 = "image" }
+returns = "none"
+precision = [24, 53, 64]
+level = "native"
+
+# What they call: the culture a building earns a city by its owner's
+# Culture's reckoning [likely], the citizens of a race (C3X's
+# City_count_citizens_of_race), the citizens, and the recomputation of the
+# city's cultural level (C3X's City_recompute_cultural_level).
+[culture_building_points]
+steam = 0x00502450
+gog = 0x004f8ce0
+recompiled = true
+
+[city_count_citizens_of_race]
+steam = 0x004c2a60
+gog = 0x004bb410
+recompiled = true
+
+[city_citizen_count]
+steam = 0x004c2950
+gog = 0x004bb300
+recompiled = true
+
+[city_recompute_cultural_level]
+steam = 0x004b7c10
+gog = 0x004b0c60
+recompiled = true
 
 # The number of cities a player's corruption counts from (C3X's
 # Leader_get_optimal_city_number).

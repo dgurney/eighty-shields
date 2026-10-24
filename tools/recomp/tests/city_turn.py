@@ -12,7 +12,7 @@ happiness"). gen_overrides registers the kinds among its combined ones:
   face and its 0xd8, the players' races, difficulties, rates, city counts,
   small wonders' cities and building counts, the game's human players and
   difficulty, and for each city of the list its status, tiles' yields,
-  causes of unhappiness, unhappy turns, founding date and citizens (in its
+  causes of unhappiness, pollution, buildings' entries, unhappy turns, founding date and citizens (in its
   list, of each mood, kind of worker and status); and the map's tiles
   mostly in the area of the world's cities. The edge states go through
   TURN_WORLDS: the owner's government's kind of corruption, its capital,
@@ -36,7 +36,7 @@ cq = city_queries
 # The records: GOVT (biq/government.h) and its corruption and police limit,
 # DIFF (biq/difficulty.h), WSIZ (biq/world_size.h), RACE (0x974 bytes, a
 # vtable first; one, as the tester's data has no room for more), CTZN (biq/citizen.h) and GOOD (biq/resource.h).
-GOV_SIZE, GOV_CORRUPTION, GOV_POLICE = 0x1E8, 0x18C, 0x1AC
+GOV_SIZE, GOV_CORRUPTION, GOV_POLICE, GOV_XENOPHOBIC = 0x1E8, 0x18C, 0x1AC, 0x24
 GOVS = 4
 DIFF_SIZE, DIFF_OPTIMAL, DIFF_CORRUPTION = 0x7C, 0x6C, 0x74
 DIFFS = 4
@@ -59,6 +59,9 @@ CITY = {"status": (0x30, "<I"), "draft_unhappy_turns": (0x70, "<i"), "propaganda
         "rush_unhappy_turns": (0x1C4, "<i"), "date_unit": (0x358, "<i"), "date_month": (0x35C, "<i"),
         "date_week": (0x360, "<i"), "date_year": (0x364, "<i")}
 CITY_TILE_YIELDS, CITY_UNHAPPINESS, CITY_CITIZENS = 0x1C8, 0xCC, 0xDC
+# Its improvements' pollution and the buildings' entries ({year, civ,
+# culture} each, city.h's BuildingEntry).
+CITY_POLLUTION, CITY_ENTRIES, ENTRY_SIZE = 0x48, 0xC4, 0xC
 CITIZEN_SIZE, CITIZEN_ITEM = 0x14C, 0x1C
 CITIZEN = {"status": (0x20, "B"), "mood": (0x128, "<I"), "worker_type": (0x13C, "<I"), "race": (0x140, "<I")}
 CITIZENS = 5
@@ -125,7 +128,7 @@ def citizens(rng: random.Random, lay, st, most: int) -> bytes:
     return struct.pack("<IIiiiI", rng.getrandbits(32), slots, -1, 0, last, max(count, 1))
 
 
-def city_turn(rng: random.Random, lay, st, a: int, capital_edge: bool, most: int):
+def city_turn(rng: random.Random, lay, st, a: int, capital_edge: bool, most: int, n: int):
     """A city's fields of the turn, at its address."""
     values = {"status": rng.getrandbits(32) & rng.choice((0, 0, 1, 2, 3, M32)),
               "draft_unhappy_turns": rng.choice((0, 0, 0, 1, 5)) if rng.random() < 0.95 else rng.getrandbits(32),
@@ -140,6 +143,8 @@ def city_turn(rng: random.Random, lay, st, a: int, capital_edge: bool, most: int
     st.write(a + CITY_UNHAPPINESS, bytes(rng.randrange(4) if rng.random() < 0.8 else rng.randrange(256)
                                          for _ in range(9)))
     st.write(a + CITY_CITIZENS, citizens(rng, lay, st, most))
+    w32(st, a + CITY_POLLUTION, rng.choice((0, 0, 1, 3, -1)) if rng.random() < 0.95 else rng.getrandbits(32))
+    w32(st, a + CITY_ENTRIES, place(lay, st, rng.randbytes(ENTRY_SIZE * max(n, 1))))
 
 
 def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None) -> int:
@@ -155,7 +160,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     def gov(i):
         return kind if i == q["government"] else rng.randrange(7)
     w32(st, places["scenario_governments"], place(lay, st, records(
-        rng, GOVS, GOV_SIZE, ((GOV_CORRUPTION, gov), (GOV_POLICE, lambda i: rng.choice((-1, 0, 1, 2, 3)))))))
+        rng, GOVS, GOV_SIZE, ((GOV_CORRUPTION, gov), (GOV_POLICE, lambda i: rng.choice((-1, 0, 1, 2, 3))),
+                              (GOV_XENOPHOBIC, lambda i: rng.choice((0, 0, 1)))))))
     w32(st, places["scenario_difficulties"], place(lay, st, records(
         rng, DIFFS, DIFF_SIZE, ((DIFF_OPTIMAL, lambda i: rng.choice((0, 50, 100, 150))),
                                 (DIFF_CORRUPTION, lambda i: rng.choice((0, 50, 100, 200)))))))
@@ -200,7 +206,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         w32(st, places["players_capital"] + cq.PLAYER_SIZE * owner, cap)
         w32(st, places["players"] + cq.PLAYER_SIZE * owner + 0x2C, cap)
     for i, a in enumerate(q["cities"]):
-        city_turn(rng, lay, st, a, edge is not None, CITIZENS if i == q["own"] else 1)
+        city_turn(rng, lay, st, a, edge is not None, CITIZENS if i == q["own"] else 1, n)
     m = ctx["world-map"]
     for t in m["pool"] + [m["dummy"]]:
         st.write(t + TILE_CITY_AREA, struct.pack("<h", q["own"] if rng.random() < 0.6 else rng.randrange(-1, 6)))

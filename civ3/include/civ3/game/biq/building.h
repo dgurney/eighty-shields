@@ -107,6 +107,8 @@ struct Building : View<Building, BuildingLayout> {
 		research_50 = 1u << 2, // half as much science again in the city
 		luxury_50 = 1u << 3,
 		tax_50 = 1u << 4,
+		removes_population_pollution = 1u << 5, // mass transit [likely]
+		reduces_buildings_pollution = 1u << 6,
 		reduces_city_corruption = 1u << 8, // a courthouse
 		increases_luxury_trade = 1u << 10, // a marketplace's luxuries make more faces happy
 		allows_city_level_2 = 1u << 11, // a city grows past the town's size with it (an aqueduct)

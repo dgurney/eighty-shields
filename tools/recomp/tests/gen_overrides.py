@@ -1462,6 +1462,11 @@ GAME_STUBS = {
     "city_add_war_weariness": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "city_add_nationality_unhappiness": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "city_count_on_continent": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    # And its culture's: a building's culture by its owner's reckoning, the
+    # citizens of a race and the recomputation of its cultural level.
+    "culture_building_points": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "city_count_citizens_of_race": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "city_recompute_cultural_level": Guest(3, RESULT + ("ret 12",), this=True, game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1515,7 +1520,9 @@ STUBS = {
               0x005e6f30: "map_commerce_yield_at", 0x004b76c0: "city_tourism", 0x004b7a70: "city_wealth_income",
               0x004c5130: "city_set_base_moods", 0x004c5220: "city_change_moods",
               0x004c4d30: "city_add_war_happiness", 0x004c4de0: "city_add_war_weariness",
-              0x004c5010: "city_add_nationality_unhappiness", 0x004c5410: "city_count_on_continent"},
+              0x004c5010: "city_add_nationality_unhappiness", 0x004c5410: "city_count_on_continent",
+              0x00502450: "culture_building_points", 0x004c2a60: "city_count_citizens_of_race",
+              0x004b7c10: "city_recompute_cultural_level"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -1566,7 +1573,9 @@ STUBS = {
             0x005d7ad0: "map_commerce_yield_at", 0x004b0710: "city_tourism", 0x004b0ac0: "city_wealth_income",
             0x004bdad0: "city_set_base_moods", 0x004bdbe0: "city_change_moods",
             0x004bd6d0: "city_add_war_happiness", 0x004bd780: "city_add_war_weariness",
-            0x004bd9b0: "city_add_nationality_unhappiness", 0x004bdde0: "city_count_on_continent"},
+            0x004bd9b0: "city_add_nationality_unhappiness", 0x004bdde0: "city_count_on_continent",
+            0x004f8ce0: "culture_building_points", 0x004bb410: "city_count_citizens_of_race",
+            0x004b0c60: "city_recompute_cultural_level"},
 }
 
 
@@ -1669,7 +1678,7 @@ def parse_kind(text: str) -> Kind:
     if base == "map-world" and not param:
         return Kind(text, base, (("tile_overlays", None), ("tile_terrain_type", None),
                                  ("tile_has_building_guest", None), ("tile_city_owner_guest", None),
-                                 ("tile_building_owner_guest", None)))
+                                 ("tile_building_owner_guest", None), ("thiscall4", None)))
     if base in unit_queries.KINDS and not param:
         return Kind(text, base, unit_queries.GUESTS.get(base, ()))
     if base in city_queries.KINDS and not param:
@@ -3067,6 +3076,9 @@ def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, gues
         words[slot // 4] = guests[f"copy:{name}"].entry
     words[objects.TILE_OVERLAYS_SLOT // 4] = guests["tile_overlays"].entry
     words[objects.TILE_TERRAIN_TYPE_SLOT // 4] = guests["tile_terrain_type"].entry
+    # set_flags, which a city's pollution calls, a callback whose calls the
+    # call log has.
+    words[objects.TILE_SET_FLAGS_SLOT // 4] = guests["thiscall4"].entry
     for slot, name in ((objects.TILE_HAS_BUILDING_SLOT, "tile_has_building_guest"),
                        (objects.TILE_CITY_OWNER_SLOT, "tile_city_owner_guest"),
                        (objects.TILE_BUILDING_OWNER_SLOT, "tile_building_owner_guest")):

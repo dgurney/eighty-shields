@@ -459,6 +459,23 @@ int32_t corrupted_yield(rc::Cpu& c, City city, int32_t yield, bool reduced);
 // cities to `content`; the second count is passed and not read.
 void add_happiness_from_buildings(rc::Cpu& c, City city, gaddr<int32_t> content, gaddr<int32_t> unused);
 
+// Its pollution and culture (civ3/game/city_pollution.cpp, city_culture.cpp,
+// docs/re/cities.md, "Pollution and culture"). Its citizens' pollution, of
+// those over the city's largest size, and its buildings', each 1 with a
+// building that removes or reduces it, and their sum.
+int32_t pollution_from_population(rc::Cpu& c, City city);
+int32_t pollution_from_buildings(rc::Cpu& c, City city);
+int32_t total_pollution(rc::Cpu& c, City city);
+// With a chance of the pollution in a hundred, pollution on a tile of its
+// area that is not water, and the message for the screen's player.
+void spawn_pollution(rc::Cpu& c, City city);
+// The culture its buildings earn it a turn.
+void recompute_culture_income(rc::Cpu& c, City city);
+// That income, then, but for a government of no culture or a xenophobic
+// one's city of too few of its race, the culture of its buildings and its
+// owner's in it gathered, and its cultural level recomputed.
+void update_culture(rc::Cpu& c, City city);
+
 } // namespace cities
 
 } // namespace civ3
@@ -484,3 +501,9 @@ CIV3_NATIVE(thiscall, civ3::cities::recompute_commerce, city_recompute_commerce)
 CIV3_NATIVE(thiscall, civ3::cities::recompute_happiness, city_recompute_happiness);
 CIV3_NATIVE(thiscall, civ3::cities::corrupted_yield, city_compute_corrupted_yield);
 CIV3_NATIVE(thiscall, civ3::cities::add_happiness_from_buildings, city_add_happiness_from_buildings);
+CIV3_NATIVE(thiscall, civ3::cities::pollution_from_population, city_pollution_from_population);
+CIV3_NATIVE(thiscall, civ3::cities::pollution_from_buildings, city_pollution_from_buildings);
+CIV3_NATIVE(thiscall, civ3::cities::total_pollution, city_total_pollution);
+CIV3_NATIVE(thiscall, civ3::cities::spawn_pollution, city_spawn_pollution);
+CIV3_NATIVE(thiscall, civ3::cities::recompute_culture_income, city_recompute_culture_income);
+CIV3_NATIVE(thiscall, civ3::cities::update_culture, city_update_culture);
