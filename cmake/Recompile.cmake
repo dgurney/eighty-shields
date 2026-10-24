@@ -18,9 +18,11 @@ else()
 	set(RECOMP_PYTHON "${RECOMP_DIR}/.venv/bin/python")
 endif()
 file(GLOB RECOMP_TOOL_SOURCES CONFIGURE_DEPENDS "${RECOMP_DIR}/recomp/*.py")
-# The decoder's version decides the output too, and the libraries that are
-# dropped (tools/recomp/libraries.py) what is recompiled.
-list(APPEND RECOMP_TOOL_SOURCES "${RECOMP_DIR}/uv.lock" "${RECOMP_DIR}/recomp/data/areas.toml")
+# The decoder's version decides the output too, and the recompiler's data
+# (what is recompiled, the libraries that are dropped, the reads that
+# overrides are checked against) the rest.
+file(GLOB_RECURSE recomp_data CONFIGURE_DEPENDS "${RECOMP_DIR}/recomp/data/*")
+list(APPEND RECOMP_TOOL_SOURCES "${RECOMP_DIR}/uv.lock" ${recomp_data})
 
 # recompile_module(<prefix> <input> <metadata> [OVERRIDES <file>] [NAMES
 # <file>]): OVERRIDES lists hand-written functions that take the place of
@@ -71,11 +73,14 @@ function(recompile_module prefix input metadata)
 		message(STATUS "Recompiling ${input}")
 		# Generate next to the output and copy only files whose contents
 		# changed, so a recompiler change rebuilds just the affected code.
+		# The output of the same inputs comes from the user's cache, where
+		# another build directory or checkout may have kept it
+		# (tools/recomp/cache.py).
 		set(tmp "${out}.new")
 		file(REMOVE_RECURSE "${tmp}")
 		execute_process(
 			COMMAND "${RECOMP_PYTHON}" -m recomp --input "${input}" --metadata "${metadata}"
-				--prefix ${prefix} --out "${tmp}" ${extra_args}
+				--prefix ${prefix} --out "${tmp}" --cache "${CIV3_CACHE_ROOT}/recomp" ${extra_args}
 			WORKING_DIRECTORY "${RECOMP_DIR}"
 			RESULT_VARIABLE rv)
 		if(NOT rv EQUAL 0)

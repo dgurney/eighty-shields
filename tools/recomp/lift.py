@@ -561,7 +561,7 @@ class FunctionLifter:
         if k == "tail":
             self.publish_entry_flags(b.target)
             self.w("RC_SYNC_OUT;")
-            self.w(f"{self.audit_calling()}{self.mod.fname(b.target)}(c);{self.audit_tail(ins, b.target)}")
+            self.w(f"{self.audit_calling()}{self.mod.callee(b.target)}(c);{self.audit_tail(ins, b.target)}")
             self.w("return;")
             return
         if k in ("jcc", "tailcc", "trapcc"):
@@ -571,7 +571,7 @@ class FunctionLifter:
                 self.w(f"if ({cexpr}) {self.goto(b.target)}")
             elif k == "tailcc":
                 pub = self.publish_entry_flags(b.target, emit=False)
-                self.w(f"if ({cexpr}) {{ {pub}RC_SYNC_OUT; {self.audit_calling()}{self.mod.fname(b.target)}(c);"
+                self.w(f"if ({cexpr}) {{ {pub}RC_SYNC_OUT; {self.audit_calling()}{self.mod.callee(b.target)}(c);"
                        f"{self.audit_tail(ins, b.target)} return; }}")
             else:
                 self.w(f"if ({cexpr}) {{ RC_SYNC_OUT; rc::trap(c, {hexu(ins.ip)}, \"branch outside code\"); }}")
@@ -896,7 +896,7 @@ class FunctionLifter:
                 self.w(f"rc::trap(c, {hexu(ins.ip)}, \"call to unknown target {t:08x}\");")
                 return
             self.publish_entry_flags(t)
-            self.w(f"esp -= 4u; wr32(m, esp, {ret}); RC_SYNC_OUT; {self.audit_calling()}{self.mod.fname(t)}(c); "
+            self.w(f"esp -= 4u; wr32(m, esp, {ret}); RC_SYNC_OUT; {self.audit_calling()}{self.mod.callee(t)}(c); "
                    f"RC_SYNC_IN;{self.audit_returned(ins, t in self.mod.hand_written)}")
             if ins.ip in self.prog.flag_call_sites:
                 # The callee returns a result in the flags (hand-written CRT code).

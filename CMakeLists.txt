@@ -60,6 +60,49 @@ endif()
 message(STATUS "Civilization III Complete release: ${CIV3_RELEASE}")
 set(CIV3_METADATA "${CMAKE_SOURCE_DIR}/tools/recomp/data/${CIV3_RELEASE}")
 
+# What builds share, in the user's cache: FFmpeg (cmake/FFmpeg.cmake) and
+# the recompiler's output (cmake/Recompile.cmake), each kept by what it is
+# made from, so that other build directories and checkouts take it instead
+# of making it again.
+set(CIV3_CACHE_DIR "" CACHE PATH "Where builds keep what they share (default: civ3-remaster/ in the user's cache)")
+if(CIV3_CACHE_DIR)
+	set(CIV3_CACHE_ROOT "${CIV3_CACHE_DIR}")
+elseif(DEFINED ENV{XDG_CACHE_HOME} AND NOT "$ENV{XDG_CACHE_HOME}" STREQUAL "")
+	set(CIV3_CACHE_ROOT "$ENV{XDG_CACHE_HOME}/civ3-remaster")
+elseif(CMAKE_HOST_WIN32)
+	set(CIV3_CACHE_ROOT "$ENV{LOCALAPPDATA}/civ3-remaster")
+else()
+	set(CIV3_CACHE_ROOT "$ENV{HOME}/.cache/civ3-remaster")
+endif()
+
+# ccache, where it is installed, with paths relative to the build directory:
+# the objects of checkouts and build directories at the same inputs are the
+# same (the generated code is too), so a new worktree's build takes them
+# from ccache instead of compiling them. CCACHE_BASEDIR makes the paths in
+# the compiler's arguments relative, and the prefix maps those in the
+# objects' debug information.
+option(CIV3_CCACHE "Compile through ccache where it is installed" ON)
+find_program(CCACHE ccache)
+if(CIV3_CCACHE AND CCACHE AND NOT CMAKE_HOST_WIN32)
+	set(ccache_base "${CMAKE_SOURCE_DIR}")
+	cmake_path(IS_PREFIX ccache_base "${CMAKE_BINARY_DIR}" NORMALIZE under)
+	while(NOT under)
+		cmake_path(GET ccache_base PARENT_PATH ccache_base)
+		cmake_path(IS_PREFIX ccache_base "${CMAKE_BINARY_DIR}" NORMALIZE under)
+	endwhile()
+	foreach(lang C CXX)
+		set(CMAKE_${lang}_COMPILER_LAUNCHER "${CMAKE_COMMAND}" -E env "CCACHE_BASEDIR=${ccache_base}" "${CCACHE}")
+	endforeach()
+	file(RELATIVE_PATH source_from_build "${CMAKE_BINARY_DIR}" "${CMAKE_SOURCE_DIR}")
+	if(source_from_build STREQUAL "")
+		set(source_from_build .)
+	endif()
+	# The last map that matches wins: the build directory may be in the
+	# source tree.
+	add_compile_options("-ffile-prefix-map=${CMAKE_SOURCE_DIR}=${source_from_build}"
+		"-ffile-prefix-map=${CMAKE_BINARY_DIR}=.")
+endif()
+
 include(cmake/Dependencies.cmake)
 
 # The stack audit (docs/ARCHITECTURE.md, "Testing aids"): the recompiled code

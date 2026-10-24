@@ -55,8 +55,20 @@ def main(argv=None) -> int:
     ap.add_argument("--coverage", action="store_true", help="count each function's calls (rc/coverage.h)")
     ap.add_argument("--names", help="an overrides list (civ3/overrides.toml) whose functions are not overridden, "
                                      "for the names of its globals and imports, and the heap audit's functions")
+    ap.add_argument("--cache", help="take the output from this directory if a run with the same inputs kept it "
+                                    "there, else keep it there (cache.py)")
     args = ap.parse_args(argv)
 
+    if args.cache:
+        from . import cache
+
+        key = cache.key({"input": args.input, "metadata": args.metadata, "overrides": args.overrides,
+                         "names": args.names},
+                        [f"prefix={args.prefix}", f"stack-audit={args.stack_audit}", f"coverage={args.coverage}"])
+        line = cache.restore(args.cache, key, args.out)
+        if line is not None:
+            print(f"{line} (kept in {args.cache})")
+            return 0
     t0 = time.time()
     img = Image.load(args.input)
     metadata = json.load(open(args.metadata))
@@ -98,9 +110,11 @@ def main(argv=None) -> int:
         print(f"error: {args.input}: {e}", file=sys.stderr)
         return 1
     t3 = time.time()
-    print(f"{args.prefix}: {stats['functions']} functions, {stats['insns']} instructions, "
-          f"{stats['overrides']} hand-written, {stats['files']} files, {stats['warnings']} warnings "
-          f"(discovery {t1 - t0:.1f}s, emission {t2 - t1:.1f}s, registers {t3 - t2:.1f}s)")
+    line = (f"{args.prefix}: {stats['functions']} functions, {stats['insns']} instructions, "
+            f"{stats['overrides']} hand-written, {stats['files']} files, {stats['warnings']} warnings")
+    print(f"{line} (discovery {t1 - t0:.1f}s, emission {t2 - t1:.1f}s, registers {t3 - t2:.1f}s)")
+    if args.cache:
+        cache.keep(args.cache, key, args.out, line)
     return 0
 
 

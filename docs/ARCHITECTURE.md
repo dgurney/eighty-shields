@@ -220,10 +220,15 @@ Readable source replaces recompiled functions one at a time (`docs/ROADMAP.md`).
 `civ3/overrides.toml` lists the functions of `Civ3Conquests.exe` that are
 hand-written, by name, with the entry of each in each release (a release
 that lacks one, because its compiler inlined it, has no address and keeps
-nothing to override). For those the recompiler emits a declaration and a
-dispatch-table entry but no body, under the name `civ3_<name>`, so direct
-calls, tail jumps and `rc::call_indirect` all reach the hand-written
-definition (`tools/recomp/overrides.py`). It is defined with a macro from
+nothing to override). For those the recompiler emits no body, only a
+dispatch-table entry for `civ3_<name>` and, where the body would have been,
+a thunk `civ3_<address>` that calls it: recompiled code calls every
+function by its address, so direct calls, tail jumps and
+`rc::call_indirect` all reach the hand-written definition
+(`tools/recomp/overrides.py`), and a new one changes only the generated
+file that held the original (`tools/recomp/emit.py`; the files are split
+by the instructions of every function, with a body or not, for the same
+reason). It is defined with a macro from
 `civ3/include/civ3/override.h`, in the manner of `HLE_API`:
 
 ```cpp
@@ -253,8 +258,8 @@ goes through `civ3::divide_error`, which traps like a recompiled `div`.
 Hand-written code calls recompiled functions by name, not by address, so
 that it builds for both releases: `civ3/overrides.toml` lists each one it
 calls with `recompiled = true`, and the recompiler emits that function's
-body under the name `civ3_<name>` (the dispatch table and recompiled
-callers use it too). `CIV3_RECOMPILED(calloc)` declares it, and
+body under the name `civ3_<name>` (the dispatch table uses it too, and
+recompiled callers reach it through its address's thunk). `CIV3_RECOMPILED(calloc)` declares it, and
 `civ3::call(c, civ3_calloc, {args})` pushes the arguments and a return
 address as the original's `call` does, calls it, and pops the arguments
 again. A hand-written function of another file is called the same way

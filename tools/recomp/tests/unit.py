@@ -488,17 +488,32 @@ class Overrides(unittest.TestCase):
         # call HELPER; ret, and HELPER: ret, hand-written.
         prog = Program(image({TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: b"\xc3"}), metadata())
         code = emitted(prog, override(HELPER))
-        self.assertIn("RC_SYNC_OUT; ut_helper(c); RC_SYNC_IN;", code)
-        self.assertIn("void ut_helper(rc::Cpu& c); // hand-written", code)
+        # Calls name the address, whose thunk calls the hand-written function.
+        self.assertIn(f"RC_SYNC_OUT; ut_{HELPER:08x}(c); RC_SYNC_IN;", code)
+        self.assertIn(f"void ut_helper(rc::Cpu& c);\nvoid ut_{HELPER:08x}(rc::Cpu& c) {{ ut_helper(c); }}", code)
         self.assertIn(f"{{0x{HELPER:08x}u, ut_helper}},", code)
         self.assertNotIn("void ut_helper(rc::Cpu& c) {", code)
-        self.assertNotIn(f"ut_{HELPER:08x}", code)
+
+    def test_other_files_unchanged(self):
+        # call HELPER; call OTHER; ret, a file per function: hand-writing
+        # HELPER changes its file alone, which every other includes.
+        def files(overrides):
+            prog = Program(image({TEXT: call(TEXT, HELPER) + call(TEXT + 5, OTHER) + b"\xc3", HELPER: b"\xc3",
+                                  OTHER: b"\xc3"}), metadata())
+            prog.discover()
+            with tempfile.TemporaryDirectory() as out:
+                emit_module(prog, "ut", out, overrides, insns_per_file=1)
+                return {n: open(os.path.join(out, n)).read() for n in os.listdir(out)
+                        if "_part_" in n or n.endswith("_funcs.h")}
+        before, after = files({}), files(override(HELPER))
+        self.assertEqual(before.keys(), after.keys())
+        self.assertEqual([n for n in sorted(before) if before[n] != after[n]], ["ut_part_001.cpp"])
 
     def test_tail_jump(self):
         # jmp HELPER
         prog = Program(image({TEXT: jmp(TEXT, HELPER), HELPER: b"\xc3"}),
                        metadata(functions=[{"entry": f"{HELPER:x}"}]))
-        self.assertIn("ut_helper(c);\n    return;", emitted(prog, override(HELPER)))
+        self.assertIn(f"ut_{HELPER:08x}(c);\n    return;", emitted(prog, override(HELPER)))
 
     def refused(self, prog: Program, va: int, why: str):
         with self.assertRaisesRegex(RecompileError, f"override helper: {va:08x} {why}, which a hand-written"):
@@ -595,7 +610,7 @@ class Overrides(unittest.TestCase):
                               table: struct.pack("<iII", -1, filt, exc)}), metadata())
         code = emitted(prog, override(TEXT))
         self.assertEqual((prog.functions[TEXT].resumes, prog.functions[TEXT].eh_filters), ([exc], [filt]))
-        self.assertIn("void ut_helper(rc::Cpu& c); // hand-written", code)
+        self.assertIn("void ut_helper(rc::Cpu& c);\n", code)
         self.assertNotIn("void ut_helper(rc::Cpu& c) {", code)
         self.assertNotIn(f"L_{exc:08x}", code)
         # The filter keeps its recompiled copy, which nothing calls.
@@ -676,7 +691,7 @@ class Overrides(unittest.TestCase):
         self.refused(prog, HELPER, f"shares code with {OTHER:08x}")
         exits = {MID: Override("exit", MID, (), "eax", True, noreturn=True)}
         code = emitted(prog, override(HELPER) | exits)
-        self.assertIn("void ut_helper(rc::Cpu& c); // hand-written", code)
+        self.assertIn("void ut_helper(rc::Cpu& c);\n", code)
         self.assertNotIn("void ut_helper(rc::Cpu& c) {", code)
 
     def test_not_a_function(self):
@@ -688,11 +703,11 @@ class Overrides(unittest.TestCase):
         # call HELPER; ret, and HELPER: ret, which hand-written code calls.
         prog = Program(image({TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: b"\xc3"}), metadata())
         code = emitted(prog, recompiled(HELPER))
-        self.assertIn("RC_SYNC_OUT; ut_helper(c); RC_SYNC_IN;", code)
+        self.assertIn(f"RC_SYNC_OUT; ut_{HELPER:08x}(c); RC_SYNC_IN;", code)
         self.assertIn("void ut_helper(rc::Cpu& c);\n", code)
         self.assertIn("void ut_helper(rc::Cpu& c) {", code)
+        self.assertIn(f"void ut_{HELPER:08x}(rc::Cpu& c) {{ ut_helper(c); }}", code)
         self.assertIn(f"{{0x{HELPER:08x}u, ut_helper}},", code)
-        self.assertNotIn(f"ut_{HELPER:08x}", code)
 
     def test_recompiled_refused(self):
         # A recompiled function may share code, but it must return to its
@@ -1756,6 +1771,29 @@ class Audit(unittest.TestCase):
         # TEXT's own slot, but its read after TEXT returned is TEXT's.
         self.assertEqual(frame_keeps(places, function_of.get, {HELPER: 8, TEXT: 4, OTHER: 12}),
                          {HELPER: [[-8, 4], [4, 4]], TEXT: [[-4, 4]], OTHER: [[8, 4]]})
+
+
+class Cache(unittest.TestCase):
+    def test_kept_by_contents(self):
+        from .. import cache
+
+        with tempfile.TemporaryDirectory() as d:
+            a, b = os.path.join(d, "a"), os.path.join(d, "b")
+            for path in (a, b):
+                with open(path, "w") as f:
+                    f.write("same")
+            # Files are keyed by their contents, not their paths.
+            self.assertEqual(cache.key({"input": a}, ["x"]), cache.key({"input": b}, ["x"]))
+            self.assertNotEqual(cache.key({"input": a}, ["x"]), cache.key({"input": a}, ["y"]))
+            self.assertNotEqual(cache.key({"input": a}, ["x"]), cache.key({"input": None}, ["x"]))
+            out, kept, back = (os.path.join(d, n) for n in ("out", "kept", "back"))
+            os.makedirs(out)
+            with open(os.path.join(out, "f.cpp"), "w") as f:
+                f.write("code")
+            self.assertIsNone(cache.restore(kept, "k", back))
+            cache.keep(kept, "k", out, "summary")
+            self.assertEqual(cache.restore(kept, "k", back), "summary")
+            self.assertEqual(os.listdir(back), ["f.cpp"])
 
 
 if __name__ == "__main__":

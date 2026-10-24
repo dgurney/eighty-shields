@@ -5,18 +5,9 @@
 #
 # Downloading it takes far longer than building it, and every build
 # directory and worktree would do both, so the libraries are kept in the
-# user's cache (CIV3_CACHE_DIR), keyed on the tag, the configure flags and
+# user's cache (CIV3_CACHE_ROOT), keyed on the tag, the configure flags and
 # the compiler: a build directory whose key is there uses them and builds
 # nothing, and the first one to build a key adds it.
-set(CIV3_CACHE_DIR "" CACHE PATH "Where builds keep what they share (default: \$XDG_CACHE_HOME or ~/.cache, civ3-remaster/)")
-if(CIV3_CACHE_DIR)
-	set(cache_root "${CIV3_CACHE_DIR}")
-elseif(DEFINED ENV{XDG_CACHE_HOME} AND NOT "$ENV{XDG_CACHE_HOME}" STREQUAL "")
-	set(cache_root "$ENV{XDG_CACHE_HOME}/civ3-remaster")
-else()
-	set(cache_root "$ENV{HOME}/.cache/civ3-remaster")
-endif()
-
 set(FFMPEG_TAG n8.0.3)
 set(FFMPEG_FLAGS
 	--disable-everything --disable-autodetect --disable-programs --disable-doc
@@ -29,7 +20,7 @@ set(FFMPEG_FLAGS
 	--cc=${CMAKE_C_COMPILER})
 string(SHA256 ffmpeg_key "${FFMPEG_TAG};${FFMPEG_FLAGS};${CMAKE_C_COMPILER_ID};${CMAKE_C_COMPILER_VERSION};${CMAKE_SYSTEM_PROCESSOR}")
 string(SUBSTRING "${ffmpeg_key}" 0 16 ffmpeg_key)
-set(FFMPEG_CACHED "${cache_root}/ffmpeg-${FFMPEG_TAG}-${ffmpeg_key}")
+set(FFMPEG_CACHED "${CIV3_CACHE_ROOT}/ffmpeg-${FFMPEG_TAG}-${ffmpeg_key}")
 
 add_library(ffmpeg INTERFACE)
 if(EXISTS "${FFMPEG_CACHED}/.complete")

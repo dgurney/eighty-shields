@@ -62,7 +62,8 @@ every step, as OpenRCT2 did:
    functions"). Every original function has a stable identity
    (`civ3_<address>`) and an entry in the dispatch table. The recompiler accepts
    a list of functions implemented by hand (`civ3/overrides.toml`, with each
-   one's address in each release). For those it emits no body, and a
+   one's address in each release). For those it emits no body (only a thunk
+   under the address's name), and a
    hand-written C++ function with the same ABI (`void civ3_<name>(rc::Cpu&)`,
    arguments on the guest stack) takes its place, for both direct and indirect
    calls. The first ones are the C runtime's string and 64-bit helpers,
