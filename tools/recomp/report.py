@@ -24,11 +24,21 @@ The frontier is the recompiled functions whose direct callees are all
 hand-written: those that call nothing among them, and those whose indirect
 calls are marked, as their callees are not known.
 
+The platform boundary is the exe's imports: for each, the recompiled
+functions that call it (through its IAT slot, by a call, a tail jump, a
+load of the slot into a register or a call of an import thunk) and the
+files of civ3/ whose hand-written code for the release calls it through
+its slot (civ3::imports::<name>, which civ3::call_import and
+civ3::import_at take, or which the code reads to call), and apart the imports
+that nothing calls in the hand-written build, which the HLE keeps only for
+the build without overrides and for jgl.dll.
+
 With --coverage, the call counts of a coverage build's sessions
 (tools/tests/coverage.sh) say what the sessions run: the functions and bytes
 reached by area and by session, the hand-written functions that no session
-reaches, and which of the frontier they run. A file counts for the release
-whose Civ3Conquests.exe its build was made from.
+reaches, which of the frontier they run, and the calls of each import's
+recompiled callers. A file counts for the release whose Civ3Conquests.exe
+its build was made from.
 """
 
 from __future__ import annotations
@@ -39,6 +49,7 @@ import json
 import os
 import re
 import sys
+import textwrap
 from dataclasses import dataclass
 
 import iced_x86 as ix
@@ -64,6 +75,11 @@ NONE = "none"
 # and the adapter of a native one, civ3/include/civ3/native.h).
 _DEFINITION = re.compile(r"^CIV3_(?:CDECL|CDECL64|CDECL_X87|STDCALL|STDCALL64|THISCALL|REGISTERS|ESP|ADAPTER)"
                          r"\((\w+)", re.M)
+# An import that hand-written code calls through its IAT slot
+# (civ3/include/civ3/override.h, civ3::call_import and civ3::import_at).
+_IMPORT = re.compile(r"\bimports::(\w+)")
+# How many of an import's recompiled callers the text names.
+IMPORT_CALLERS = 12
 
 
 def folders(src: str) -> dict[str, str]:
@@ -77,6 +93,54 @@ def folders(src: str) -> dict[str, str]:
                 if folder not in FOLDERS:
                     raise RecompileError(f"{path}: {name} is in civ3/{folder}, which has no area")
                 out[name] = FOLDERS[folder]
+    return out
+
+
+def release_source(text: str, release: str) -> str:
+    """The lines of a hand-written file that `release`'s build compiles: the
+    other release's side of each `#ifdef CIV3_RELEASE_STEAM` left out. Other
+    conditionals are kept whole, as neither release depends on them."""
+    out, stack = [], []
+    for line in text.splitlines():
+        d = line.strip()
+        if d.startswith("#if"):
+            if d != "#ifdef CIV3_RELEASE_STEAM":
+                stack.append("other")
+            else:
+                stack.append("take" if release == "steam" else "skip")
+                continue
+        if d.startswith("#else") and stack[-1] != "other":
+            stack[-1] = "take" if stack[-1] == "skip" else "skip"
+            continue
+        if d.startswith("#endif") and stack.pop() != "other":
+            continue
+        if "skip" not in stack:
+            out.append(line)
+    return "\n".join(out)
+
+
+def handwritten_imports(src: str, release: str) -> dict[str, list[str]]:
+    """The imports that `release`'s hand-written code calls, by name, with the
+    files of civ3/ that call them."""
+    out: dict[str, set[str]] = {}
+    for path in sorted(glob.glob(os.path.join(src, "**", "*.cpp"), recursive=True)):
+        with open(path) as f:
+            for name in _IMPORT.findall(release_source(f.read(), release)):
+                out.setdefault(name, set()).add(os.path.relpath(path, src).replace(os.sep, "/"))
+    return {name: sorted(files) for name, files in out.items()}
+
+
+def import_slots(prog: Program, fn) -> set[int]:
+    """The IAT slots that `fn` reads: calls and tail jumps through them, and
+    loads of an import's address to call it through a register."""
+    out = set()
+    for b in fn.blocks.values():
+        for ins in b.insns:
+            i = ins.i
+            for k in range(i.op_count):
+                if i.op_kind(k) == ix.OpKind.MEMORY and i.memory_base == i.memory_index == ix.Register.NONE and \
+                        prog.is_import_slot(i.memory_displacement):
+                    out.add(i.memory_displacement)
     return out
 
 
@@ -231,6 +295,18 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
                 area(va), area(va)), "bytes": size[va], "callees": len(callees), "indirect": indirect(prog, fn),
                 "subsystem": sub_of.get(va)})
     frontier.sort(key=lambda f: (-f["bytes"], f["entry"]))
+    # The platform boundary: each import's recompiled callers, and the files
+    # of hand-written code that call it.
+    thunk_slot = {va: import_slots(prog, fn).pop() for va, fn in prog.functions.items() if thunk(prog, fn)}
+    import_callers: dict[int, set[int]] = {slot: set() for slot in prog.iat}
+    for va in kept - hand.keys():
+        fn = prog.functions[va]
+        for slot in import_slots(prog, fn) | {thunk_slot[t] for t in edges(prog, fn) if t in thunk_slot}:
+            import_callers[slot].add(va)
+    hand_imports = handwritten_imports(src, release)
+    imports = [{"dll": imp.dll, "name": imp.name, "recompiled": sorted(import_callers[imp.iat]),
+                "hand_written": hand_imports.get(imp.name, [])}
+               for imp in sorted(prog.iat.values(), key=lambda imp: (imp.dll.lower(), imp.name))]
     # What holds a hand-written function at its level: its callers' reads of
     # the scratch registers it leaves (registers.py).
     regs = registers.analyze(prog, readers=False)
@@ -298,6 +374,8 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
                                 "alone": len(alone), "alone_bytes": sum(size[va] for va in alone)})
         for f in frontier:
             f["calls"] = calls.get(f["entry"], 0)
+        for imp in imports:
+            imp["calls"] = sum(calls.get(va, 0) for va in imp["recompiled"])
         coverage = {"sessions": per_session,
                     "areas": {a: by_area[a] for a in ORDER if a in by_area},
                     "subsystems": {n: cov_sub[n] for n in by_sub if n in cov_sub},
@@ -317,6 +395,7 @@ def release_report(path: str, toml: str, src: str, table: dict, read_later: dict
         "hand_written": len(hand),
         "registers": held,
         "faithful": faithful,
+        "imports": imports,
         "coverage": coverage,
     }
 
@@ -388,9 +467,34 @@ def text(r: dict, limit: int) -> str:
         n = len(h["frame"])
         what = [f"{h['bytes']} byte{'s' * (h['bytes'] != 1)} in {n} range{'s' * (n != 1)}"] if n else []
         out.append(f"  {h['entry']:08x} {h['name']:<30} {', '.join(what + h['registers'])}")
+    out += imports_text(r["imports"], cov is not None)
     if cov:
         out += coverage_text(cov, fr)
     return "\n".join(out)
+
+
+def imports_text(imports: list[dict], coverage: bool) -> list[str]:
+    called = [imp for imp in imports if imp["recompiled"] or imp["hand_written"]]
+    out = [f"imports: {len(called)} of the exe's {len(imports)} are called in the hand-written build, "
+           f"{sum(bool(imp['recompiled']) for imp in called)} by recompiled code and "
+           f"{sum(bool(imp['hand_written']) for imp in called)} by hand-written code"
+           + (", with the calls the sessions make of their recompiled callers" if coverage else "") + ":"]
+    for imp in called:
+        fns = imp["recompiled"]
+        line = f"  {imp['dll'] + '!' + imp['name']:<40}{len(fns):>5} recompiled"
+        if coverage:
+            line += f"{imp['calls']:>13,} calls"
+        if fns:
+            more = len(fns) - IMPORT_CALLERS
+            line += "  " + " ".join(f"{va:08x}" for va in fns[:IMPORT_CALLERS]) + \
+                (f" and {more} more" if more > 0 else "")
+        out.append(line)
+        if imp["hand_written"]:
+            out.append(f"{'':<48}hand-written: {', '.join(imp['hand_written'])}")
+    unused = [f"{imp['dll']}!{imp['name']}" for imp in imports if not (imp["recompiled"] or imp["hand_written"])]
+    out.append(f"imports that nothing calls in the hand-written build, which the HLE keeps for the build without "
+               f"overrides and jgl.dll: {len(unused)}")
+    return out + textwrap.wrap(" ".join(unused), 100, initial_indent="  ", subsequent_indent="  ")
 
 
 def coverage_text(cov: dict, frontier: list[dict]) -> list[str]:

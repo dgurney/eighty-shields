@@ -1156,6 +1156,19 @@ hand-written function whose callers read ecx or edx after it returns, the parts 
 read and how many instructions read them in the end, by how (`--json` has the
 instructions).
 
+The report also gives the platform boundary (#149): each import of the exe, by DLL and
+name, with the recompiled functions that call it in the hand-written build (through its
+IAT slot, by a call, a tail jump or a load of the slot into a register, or through an
+import thunk) and the files of `civ3/` whose hand-written code for the release calls it
+through its slot (`civ3::imports::<name>`, which `civ3::call_import` and
+`civ3::import_at` take, and which a few functions read to call it themselves), and apart
+the imports that nothing calls there, which the HLE keeps only for
+`-DCIV3_OVERRIDES=OFF` and jgl.dll. The text names the first callers of each, and
+`--json` all of them; with `--coverage` it also gives the calls the sessions make of each
+import's recompiled callers. It is what tells how far the HLE can be stripped. The
+hand-written column is read from the source, without the other release's side of each
+`#ifdef CIV3_RELEASE_STEAM`.
+
 ### Callers' reads of scratch registers
 
 MSVC treats eax, ecx and edx as clobbered by a call, so a caller that reads one of them
