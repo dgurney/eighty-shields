@@ -132,6 +132,17 @@ Error remove(rc::Cpu& c, uint32_t path);
 Error rename(rc::Cpu& c, uint32_t from, uint32_t to);
 Error make_directory(rc::Cpu& c, uint32_t path);
 
+// A file's bytes, whole, in guest memory of their own: the engine's mapped
+// file. A writable view's bytes are written back to the file when it is
+// unmapped; the file must stay open until then. An empty file has no view
+// (`other`), as Windows maps none.
+struct View {
+	uint32_t address;
+	Error error;
+};
+View map(rc::Cpu& c, Handle file, bool writable);
+Error unmap(rc::Cpu& c, uint32_t view);
+
 // What a directory search finds. Times are FILETIMEs, 100 ns since
 // 1601-01-01 UTC, as the guest's C runtime takes them.
 struct Entry {

@@ -23,7 +23,8 @@ namespace tf = tester_files;
 
 using tf::error_file_not_found, tf::error_path_not_found, tf::error_too_many_open_files, tf::error_access_denied,
 	tf::error_invalid_handle, tf::error_no_more_files, tf::error_file_exists, tf::error_invalid_parameter,
-	tf::error_disk_full, tf::error_invalid_name, tf::error_negative_seek, tf::error_already_exists;
+	tf::error_disk_full, tf::error_invalid_name, tf::error_negative_seek, tf::error_already_exists,
+	tf::error_not_enough_memory, tf::error_file_invalid;
 constexpr uint32_t kind_free = 0, kind_file = 1, kind_search = 2;
 
 uint32_t rd(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
@@ -327,6 +328,24 @@ Error make_directory(rc::Cpu& c, uint32_t path) {
 	wr(c, file + tf::F_SIZE, 0);
 	return Error::none;
 }
+
+// CreateFileMappingA's and MapViewOfFile's: the file's bytes where the file
+// system keeps them, unless the file is empty or the file system says the
+// mapping or the view fails.
+View map(rc::Cpu& c, Handle file, bool) {
+	const uint32_t r = handle_record(c, file, kind_file);
+	if (!r) return {0, fail(c, error_invalid_handle)};
+	if (rd(c, fs(c) + tf::FS_MAP_FAIL)) return {0, fail(c, error_not_enough_memory)};
+	const uint32_t f = rd(c, r + tf::H_FILE);
+	if (!rd(c, f + tf::F_SIZE)) return {0, fail(c, error_file_invalid)};
+	// A file without bytes is a mapping of 0, a failure without an error.
+	if (!rd(c, f + tf::F_DATA)) return {0, Error::other};
+	if (rd(c, fs(c) + tf::FS_VIEW_FAIL)) return {0, fail(c, error_not_enough_memory)};
+	return {rd(c, f + tf::F_DATA), Error::none};
+}
+
+// The view is the file's own bytes, which the stubs' UnmapViewOfFile leaves.
+Error unmap(rc::Cpu&, uint32_t) { return Error::none; }
 
 // The pattern's last component, against the names: the file system has no
 // directories of its own.

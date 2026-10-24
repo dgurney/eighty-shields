@@ -90,8 +90,6 @@ bool direction_of(rc::Cpu& c, const FlcHeader& header, int32_t& direction, int32
 CIV3_RECOMPILED(flc_player_construct);
 CIV3_RECOMPILED(flc_player_attach);
 CIV3_RECOMPILED(sprite_copy);
-CIV3_RECOMPILED(mapped_file_construct);
-CIV3_HAND_WRITTEN(mapped_file_open);
 CIV3_RECOMPILED(palette_construct);
 CIV3_HAND_WRITTEN(flc_close);
 CIV3_HAND_WRITTEN(flc_load);
@@ -115,8 +113,6 @@ CIV3_THISCALL(flc_delta_fli, 3) {
 
 #ifdef CIV3_RELEASE_STEAM
 
-CIV3_RECOMPILED(mapped_file_size);
-CIV3_RECOMPILED(mapped_file_view);
 CIV3_RECOMPILED(palette_delete);
 CIV3_RECOMPILED(palette_get);
 CIV3_RECOMPILED(palette_set);
@@ -725,7 +721,8 @@ CIV3_THISCALL(flc_close, 0) {
 }
 
 // load(flags), as Steam's (above), with the mapped file's methods and memcpy
-// inlined: the size from GetFileSize, and the copy a dword at a time. Open
+// inlined: the size from GetFileSize (here open's), and the copy a dword at
+// a time. Open
 // pushes the high words of what it leaves in ecx and edx, which later code
 // reads: the FLC, the file and its view or its data, or what the calls
 // leave.
@@ -738,8 +735,8 @@ CIV3_THISCALL(flc_load, 1) {
 		return r;
 	};
 	if (!flc.file()) return Flc::not_loaded;
-	flc.file_size() =
-		civ3::call_import(c, civ3::imports::GetFileSize, {civ3::MappedFile(c, flc.file().get()).handle(), 0});
+	// GetFileSize of the file that open measured.
+	flc.file_size() = civ3::MappedFile(c, flc.file().get()).file_size();
 	const uint32_t view = civ3::MappedFile(c, flc.file().get()).view().get();
 	flc.header().set(view);
 	const FlcHeader header(c, view);

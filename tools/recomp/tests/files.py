@@ -77,7 +77,10 @@ NTIMES, TIME_ENTRY = 3 * 2 * NFILES + 8, 0x18
 # The time now, as GetSystemTime and GetLocalTime give it.
 FS_NOW = FS_TIMES + NTIMES * TIME_ENTRY
 FS_NOW_LOCAL = FS_NOW + 0x10
-FS_SIZE = FS_NOW_LOCAL + 0x10
+# Whether a file mapping, and a view of one, fails (ERROR_NOT_ENOUGH_MEMORY).
+FS_MAP_FAIL = FS_NOW_LOCAL + 0x10
+FS_VIEW_FAIL = FS_MAP_FAIL + 4
+FS_SIZE = FS_VIEW_FAIL + 4
 HANDLE_BASE = 0x100
 
 # Win32's attributes, access rights, dispositions, file types and errors.
@@ -89,6 +92,7 @@ ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, ERROR_TOO_MANY_OPEN_FILES, ERROR_ACC
 ERROR_INVALID_HANDLE, ERROR_FILE_EXISTS, ERROR_INVALID_PARAMETER = 6, 80, 87
 ERROR_DISK_FULL, ERROR_INVALID_NAME, ERROR_NEGATIVE_SEEK = 112, 123, 131
 ERROR_NO_MORE_FILES, ERROR_ALREADY_EXISTS = 18, 183
+ERROR_NOT_ENOUGH_MEMORY, ERROR_FILE_INVALID = 8, 1006
 # The C runtime's _finddata_t.
 FIND_T = 0x118
 # WIN32_FIND_DATAA: the attributes, the three times, the size and the name.
@@ -109,7 +113,8 @@ FAIL_ERRORS = [ERROR_ACCESS_DENIED, ERROR_DISK_FULL, ERROR_INVALID_HANDLE, 1]
 PLATFORM_STUBS = {"CreateFileA", "ReadFile", "WriteFile", "SetFilePointer", "CloseHandle", "GetFileType",
                   "FlushFileBuffers", "SetEndOfFile", "DeleteFileA", "GetFileAttributesA", "SetFileAttributesA",
                   "CreateDirectoryA", "MoveFileA", "FindFirstFileA", "FindNextFileA", "FindClose",
-                  "FileTimeToLocalFileTime", "FileTimeToSystemTime"}
+                  "FileTimeToLocalFileTime", "FileTimeToSystemTime", "CreateFileMappingA", "MapViewOfFile",
+                  "UnmapViewOfFile", "GetFileSize"}
 
 
 def header(last: int) -> str:
@@ -122,6 +127,7 @@ def header(last: int) -> str:
               "NAME_MAX": NAME_MAX, "FS_HANDLES": FS_HANDLES, "NHANDLES": NHANDLES, "HANDLE_SIZE": HANDLE_SIZE,
               "H_FILE": H_FILE, "H_POS": H_POS, "H_ACCESS": H_ACCESS, "H_KIND": H_KIND, "H_NEXT": H_NEXT,
               "H_PATTERN": H_PATTERN, "FS_FAIL": FS_FAIL, "FS_FAIL_ERROR": FS_FAIL_ERROR, "HANDLE_BASE": HANDLE_BASE,
+              "FS_MAP_FAIL": FS_MAP_FAIL, "FS_VIEW_FAIL": FS_VIEW_FAIL,
               "ATTR_READONLY": ATTR_READONLY, "ATTR_DIRECTORY": ATTR_DIRECTORY, "ATTR_NORMAL": ATTR_NORMAL,
               "GENERIC_READ": GENERIC_READ, "GENERIC_WRITE": GENERIC_WRITE, "TYPE_DISK": TYPE_DISK} | \
         {name.lower(): value for name, value in globals().items() if name.startswith("ERROR_")}
@@ -160,6 +166,16 @@ def handle_record(kind: int | None = 1) -> list[str]:
             "jae 46f",
             f"imul eax, eax, {HANDLE_SIZE}",
             f"add eax, dword ptr [{FS_PTR:#x}]", f"add eax, {FS_HANDLES}"] + check + ["46:", "xor eax, eax", "47:"]
+
+
+def mapping_handle(other: str) -> list[str]:
+    """Code that goes on if the handle at [esp+4] is a file mapping's (where a
+    file's bytes are), and jumps to `other` if not. Keeps all but eax, ecx,
+    edx and the flags."""
+    return ["mov eax, dword ptr [esp+4]", f"mov edx, dword ptr [{FS_PTR:#x}]", "test edx, edx", f"jz {other}",
+            "test eax, eax", f"jz {other}", f"mov ecx, {NFILES}",
+            "53:", f"cmp eax, dword ptr [edx+{F_DATA}]", "je 54f", f"add edx, {FILE_SIZE}", "dec ecx", "jnz 53b",
+            f"jmp {other}", "54:"]
 
 
 def free_handle() -> list[str]:
@@ -315,9 +331,37 @@ def stub_bodies(last: int, result: tuple[str, ...]) -> dict[str, tuple[tuple[str
         "22:", f"mov ecx, {ERROR_NEGATIVE_SEEK}",
         "23:", f"mov dword ptr [{last:#x}], ecx", "or eax, -1",
         "24:", "pop ebx", "ret 16"), 4)
+    # CloseHandle(handle): a file's or a search's, or a mapping's, which
+    # CreateFileMappingA makes of its file's bytes (below).
     out["CloseHandle"] = ((
-        "mov eax, dword ptr [esp+4]", *handle_record(), "test eax, eax", "jnz 20f", err(str(ERROR_INVALID_HANDLE)),
-        "ret 4", "20:", f"mov dword ptr [eax+{H_KIND}], 0", "mov eax, 1", "ret 4"), 1)
+        *mapping_handle("21f"), "mov eax, 1", "ret 4",
+        "21:", "mov eax, dword ptr [esp+4]", *handle_record(), "test eax, eax", "jnz 20f",
+        err(str(ERROR_INVALID_HANDLE)), "ret 4", "20:", f"mov dword ptr [eax+{H_KIND}], 0", "mov eax, 1", "ret 4"), 1)
+    # CreateFileMappingA(handle, security, protect, high, low, name): where its
+    # file's bytes are, which MapViewOfFile gives as the view (as the
+    # platform's mapped file keeps its view for the mapping), unless the
+    # file is empty or the file system says it fails.
+    out["CreateFileMappingA"] = ((
+        "mov eax, dword ptr [esp+4]", *handle_record(), "test eax, eax", "jnz 20f",
+        err(str(ERROR_INVALID_HANDLE)), "ret 24",
+        "20:", f"mov edx, dword ptr [{FS_PTR:#x}]", f"cmp dword ptr [edx+{FS_MAP_FAIL}], 0", "je 21f",
+        err(str(ERROR_NOT_ENOUGH_MEMORY)), "xor eax, eax", "ret 24",
+        "21:", f"mov eax, dword ptr [eax+{H_FILE}]", f"cmp dword ptr [eax+{F_SIZE}], 0", "jne 22f",
+        err(str(ERROR_FILE_INVALID)), "xor eax, eax", "ret 24",
+        "22:", f"mov eax, dword ptr [eax+{F_DATA}]", "ret 24"), 6)
+    # MapViewOfFile(mapping, access, high, low, bytes): the file's bytes where
+    # the file system keeps them, unless it says the view fails.
+    out["MapViewOfFile"] = ((
+        f"mov edx, dword ptr [{FS_PTR:#x}]", "xor eax, eax", f"cmp dword ptr [edx+{FS_VIEW_FAIL}], eax", "jne 20f",
+        "mov eax, dword ptr [esp+4]", "ret 20",
+        "20:", err(str(ERROR_NOT_ENOUGH_MEMORY)), "ret 20"), 5)
+    out["UnmapViewOfFile"] = (("mov eax, 1", "ret 4"), 1)
+    # GetFileSize(handle, &high): the size's low dword, as the seeks have it.
+    out["GetFileSize"] = ((
+        "mov eax, dword ptr [esp+4]", *handle_record(), "test eax, eax", "jnz 20f",
+        err(str(ERROR_INVALID_HANDLE)), "or eax, -1", "ret 8",
+        "20:", "mov ecx, dword ptr [esp+8]", "test ecx, ecx", "jz 21f", "mov dword ptr [ecx], 0",
+        "21:", f"mov eax, dword ptr [eax+{H_FILE}]", f"mov eax, dword ptr [eax+{F_SIZE}]", "ret 8"), 2)
     # A file's type; any other handle (the standard ones _ioinit asks about)
     # gets the queue's.
     out["GetFileType"] = ((
@@ -517,6 +561,22 @@ def file_size(rng: random.Random, cap: int) -> int:
     if r < 0.6:
         return cap
     return rng.randrange(cap + 1)
+
+
+def one_file(name: bytes, data: int, size: int, exists: bool, map_fails: bool = False,
+             view_fails: bool = False) -> bytes:
+    """A file system of one file (the first record), for the tests whose
+    world has a file the engine's mapped file maps (flc.py, pcx.py): its name
+    (cut where a record's ends, so that a longer one is found by no path),
+    its bytes and size, whether it is there, and whether its mapping or its
+    view fails. Its records' places are the file system's place plus
+    F_NAME, F_ATTR, F_SIZE and F_DATA."""
+    fs = bytearray(FS_SIZE)
+    fs[F_NAME:F_NAME + NAME_MAX] = name[:NAME_MAX - 1].ljust(NAME_MAX, b"\0")
+    for off, v in ((F_ATTR, ATTR_NORMAL if exists else 0), (F_SIZE, size), (F_DATA, data), (F_CAP, 1 << 24),
+                   (F_TYPE, TYPE_DISK), (FS_MAP_FAIL, map_fails), (FS_VIEW_FAIL, view_fails)):
+        fs[off:off + 4] = int(v).to_bytes(4, "little")
+    return bytes(fs)
 
 
 def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: bool = True) -> World:

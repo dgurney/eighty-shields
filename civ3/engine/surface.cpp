@@ -106,7 +106,6 @@ bool has_extension(const rc::Cpu& c, uint32_t name, uint32_t length) {
 
 } // namespace
 
-CIV3_HAND_WRITTEN(mapped_file_open);
 CIV3_HAND_WRITTEN(pcx_decode);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(surface_release);
@@ -116,16 +115,12 @@ CIV3_RECOMPILED(table_destruct);
 CIV3_RECOMPILED(surface_reset_links);
 CIV3_RECOMPILED(surface_reset_dropdowns);
 CIV3_RECOMPILED(surface_set_font);
-CIV3_RECOMPILED(mapped_file_construct);
-CIV3_RECOMPILED(mapped_file_destruct);
 CIV3_RECOMPILED(palette_construct);
 
 #ifdef CIV3_RELEASE_STEAM
 
 CIV3_RECOMPILED(surface_base_construct);
 CIV3_RECOMPILED(default_font_get);
-CIV3_RECOMPILED(mapped_file_size);
-CIV3_RECOMPILED(mapped_file_view);
 CIV3_RECOMPILED(palette_delete);
 CIV3_RECOMPILED(palette_list_add);
 CIV3_HAND_WRITTEN(heap_free);
@@ -430,7 +425,8 @@ CIV3_THISCALL(pcx_read, 5) {
 			return Surface::not_found;
 		const MappedFile mapped(c, file);
 		const uint32_t view = mapped.view().get();
-		const uint32_t size = civ3::import_at(c, depth, civ3::imports::GetFileSize, {mapped.handle(), 0});
+		// GetFileSize of the file that open measured.
+		const uint32_t size = mapped.file_size();
 		const uint32_t decoded = method_at(c, depth, civ3_pcx_decode, s.addr, {view, size, palette, first, count});
 		if (!decoded && flags & (Surface::own_palette_mode | Surface::from_list))
 			virtual_at(c, depth, s.jgl_surface(), jgl_surface::set_palette, {Palette(c, palette).jgl_palette()});

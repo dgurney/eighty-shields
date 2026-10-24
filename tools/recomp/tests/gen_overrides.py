@@ -1101,17 +1101,18 @@ PROCESS = {"environment": {"GetEnvironmentStrings", "GetEnvironmentStringsW"}, "
 # another function that takes those is refused rather than stubbed
 # unawares.
 TEST_IMPORT_STUBS = {
-    # The FLC decoder's test (flc.py) opens and maps its file in its world,
-    # and the text test (text.py) finds and maps files by their whole paths.
-    "flc": {name: Guest(nargs, body) for name, (body, nargs) in flc.import_stub_bodies(LAST_ERROR).items()},
+    # The FLC decoder's test (flc.py), the text test (text.py) and the pcx
+    # test (pcx.py) find their files by their whole paths, along the search
+    # path, which the platform's attributes tell the hand-written one.
+    "flc": {name: Guest(nargs, body, recorded=False)
+            for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()},
     # The heap's test (heap.py) has a process heap and address space of its
     # own.
     "heap": heap.import_stubs(),
-    "text": {name: Guest(nargs, body)
+    "text": {name: Guest(nargs, body, recorded=False)
              for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()},
-    # The pcx test's reader (pcx.py) maps the file of its world, which it
-    # finds by its whole name.
-    "pcx": {name: Guest(nargs, body) for name, (body, nargs) in pcx.import_stub_bodies(LAST_ERROR).items()},
+    "pcx": {name: Guest(nargs, body, recorded=False)
+            for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()},
     "_lock": {"EnterCriticalSection": lock_race},
 } | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strnicmp", "_stricmp")}
 # Guest functions that arguments and globals point to (callback:<name>), by

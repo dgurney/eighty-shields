@@ -17,6 +17,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/files.h"
 #include "civ3/override.h"
+#include "platform/file.h"
 
 #include <cctype>
 #include <cstring>
@@ -43,22 +44,19 @@ uint32_t last_newline(const rc::Cpu& c, uint32_t s) {
 }
 
 namespace crt = civ3::crt;
+namespace file = platform::file;
 
 using civ3::CrtFile;
-using civ3::call_import;
-using civ3::import_at;
 using civ3::MappedFile;
 using civ3::TextReader;
 
-// INVALID_HANDLE_VALUE.
+// The mapped file's handle while it has none (INVALID_HANDLE_VALUE).
 constexpr uint32_t invalid_handle = 0xffffffff;
-// CreateFileA's flags: FILE_ATTRIBUTE_NORMAL, and FILE_FLAG_SEQUENTIAL_SCAN or
-// FILE_FLAG_RANDOM_ACCESS.
-constexpr uint32_t attribute_normal = 0x80, sequential_scan = 0x08000000, random_access = 0x10000000;
-// CreateFileA(GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING), the mapping's
-// PAGE_READONLY and the view's FILE_MAP_READ.
-constexpr uint32_t generic_read = 0x80000000, share_read = 1, open_existing = 3, page_readonly = 2,
-                   file_map_read = 4;
+
+// Whether the file at `path` is there: the search path's test, which the
+// original makes with FindFirstFileA, whose wildcards the game's names never
+// have.
+bool exists(rc::Cpu& c, uint32_t path) { return file::attributes(c, path).error == file::Error::none; }
 
 constexpr uint32_t search_buffer = civ3::globals::search_path_buffer;
 // The reader's name and path, whose addresses its open passes on.
@@ -77,7 +75,6 @@ CIV3_RECOMPILED(text_index_find);
 CIV3_RECOMPILED(debug_trace);
 CIV3_HAND_WRITTEN(search_path_find);
 CIV3_HAND_WRITTEN(search_path_fopen);
-CIV3_HAND_WRITTEN(mapped_file_close);
 CIV3_HAND_WRITTEN(text_reader_close);
 CIV3_HAND_WRITTEN(text_reader_open);
 CIV3_HAND_WRITTEN(text_reader_read_line);
@@ -86,38 +83,104 @@ CIV3_HAND_WRITTEN(string_trim);
 CIV3_HAND_WRITTEN(string_trim_end);
 CIV3_HAND_WRITTEN(string_trim_start);
 
-// open(path, sequential): what it had closed, the file found along the
-// search path (or `path` itself) opened and mapped whole; returns the view,
-// or 0, with nothing open.
-CIV3_THISCALL(mapped_file_open, 2) {
-	const MappedFile file(c, c.ecx);
-	const uint32_t path = A(0);
-	const uint32_t flags = attribute_normal | (A(1) ? sequential_scan : random_access);
-	const auto close = [&] { civ3::call_method(c, civ3_mapped_file_close, file.addr); };
-	close();
-	uint32_t found = civ3::call(c, civ3_search_path_find, {path});
-	if (!found) found = path;
-	file.handle() =
-		call_import(c, civ3::imports::CreateFileA, {found, generic_read, share_read, 0, open_existing, flags, 0});
-	if (file.handle() == invalid_handle) {
-		// GetLastError's result is compared with ERROR_FILE_NOT_FOUND, but
-		// both ways return 0.
-		call_import(c, civ3::imports::GetLastError);
-		return 0;
-	}
-	file.mapping() = call_import(c, civ3::imports::CreateFileMappingA, {file.handle(), 0, page_readonly, 0, 0, 0});
-	if (!file.mapping()) {
-		close();
-		return 0;
-	}
-	file.view().set(call_import(c, civ3::imports::MapViewOfFile, {file.mapping(), file_map_read, 0, 0, 0}));
-	if (!file.view().get()) {
-		close();
-		return 0;
-	}
-	file.file_size() = call_import(c, civ3::imports::GetFileSize, {file.handle(), 0});
-	return file.view().get();
+// ------------------------------------------------------------ mapped files
+
+civ3::MappedFile civ3::engine::mapped_file_construct(rc::Cpu&, MappedFile file) {
+	file.vtable() = civ3::globals::mapped_file_vtable;
+	file.view() = nullptr;
+	file.handle() = invalid_handle;
+	file.mapping() = 0;
+	return file;
 }
+
+uint32_t civ3::engine::mapped_file_destruct(rc::Cpu& c, MappedFile file) {
+	file.vtable() = civ3::globals::mapped_file_vtable;
+	return civ3::direct<mapped_file_close>(c, file);
+}
+
+// open(path, sequential): what it had closed, the file found along the
+// search path (or `path` itself) opened and mapped.
+civ3::gaddr<uint8_t> civ3::engine::mapped_file_open(rc::Cpu& c, MappedFile file, gaddr<const char> path, uint32_t) {
+	civ3::direct<mapped_file_close>(c, file);
+	uint32_t found = civ3::call(c, civ3_search_path_find, {path.addr});
+	if (!found) found = path.addr;
+	const file::Opened f = file::open(c, found, file::reading, file::Disposition::open_existing);
+	if (f.error != file::Error::none) return 0u;
+	file.handle() = f.handle;
+	const file::View v = file::map(c, f.handle, false);
+	if (v.error != file::Error::none) {
+		civ3::direct<mapped_file_close>(c, file);
+		return 0u;
+	}
+	file.view().set(v.address);
+	file.mapping() = v.address;
+	// The original asks GetFileSize, not its size method, which GOG lacks.
+	file.file_size() = mapped_file_size(c, file);
+	return v.address;
+}
+
+// create(path, size, sequential): the file made, `size` bytes long, and
+// mapped for writing, its view zeroed.
+// The size is kept before the file is made.
+civ3::gaddr<uint8_t> civ3::engine::mapped_file_create(rc::Cpu& c, MappedFile file, gaddr<const char> path,
+                                                      uint32_t size, uint32_t) {
+	civ3::direct<mapped_file_close>(c, file);
+	file.file_size() = size;
+	const file::Opened f =
+		file::open(c, path.addr, file::reading | file::writing, file::Disposition::create_always);
+	if (f.error != file::Error::none) return 0u;
+	file.handle() = f.handle;
+	// The original sets the end of the file at the size, whether that works
+	// or not, and maps what the file then holds.
+	const auto fail = [&] {
+		civ3::direct<mapped_file_close>(c, file);
+		return gaddr<uint8_t>(0u);
+	};
+	// SetFilePointer's offset without its high dword is signed.
+	if (file::seek(c, f.handle, static_cast<int32_t>(size), file::Origin::begin).error != file::Error::none)
+		return fail();
+	file::truncate(c, f.handle);
+	if (file::seek(c, f.handle, 0, file::Origin::begin).error != file::Error::none) return fail();
+	const file::View v = file::map(c, f.handle, true);
+	if (v.error != file::Error::none) return fail();
+	file.view().set(v.address);
+	file.mapping() = v.address;
+	std::memset(civ3::ptr(c, v.address), 0, size);
+	RC_AUDIT_WRITE(v.address, size);
+	return v.address;
+}
+
+// The view unmapped (and written back, if it was made by create), and the
+// file closed.
+uint32_t civ3::engine::mapped_file_close(rc::Cpu& c, MappedFile file) {
+	if (const uint32_t view = file.view().get()) {
+		file::unmap(c, view);
+		file.view() = nullptr;
+	}
+	file.mapping() = 0;
+	const uint32_t handle = file.handle();
+	if (handle == invalid_handle) return release_is_gog ? handle : file.addr;
+	const uint32_t r = file::close(c, handle) == file::Error::none;
+	file.handle() = invalid_handle;
+	return r;
+}
+
+uint32_t civ3::engine::mapped_file_size(rc::Cpu& c, MappedFile file) {
+	const file::Position p = file::size(c, file.handle());
+	return p.error == file::Error::none ? static_cast<uint32_t>(p.offset) : 0xffffffff;
+}
+
+civ3::gaddr<uint8_t> civ3::engine::mapped_file_view(rc::Cpu&, MappedFile file) { return file.view().get(); }
+
+CIV3_ADAPTER(mapped_file_construct, civ3::engine::mapped_file_construct);
+CIV3_ADAPTER(mapped_file_destruct, civ3::engine::mapped_file_destruct);
+CIV3_ADAPTER(mapped_file_open, civ3::engine::mapped_file_open);
+CIV3_ADAPTER(mapped_file_create, civ3::engine::mapped_file_create);
+CIV3_ADAPTER(mapped_file_close, civ3::engine::mapped_file_close);
+#ifdef CIV3_RELEASE_STEAM
+CIV3_ADAPTER(mapped_file_size, civ3::engine::mapped_file_size);
+CIV3_ADAPTER(mapped_file_view, civ3::engine::mapped_file_view);
+#endif
 
 // The reader's constructor: no file, its name empty.
 CIV3_THISCALL(text_reader_construct, 0) {
@@ -206,19 +269,13 @@ namespace {
 
 uint32_t rd32(const rc::Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
 
-// Calls are below the find data, which FindFirstFileA fills.
-constexpr uint32_t find_data_at = 0x144;
-
 // One of the search path's tries: `dir` and the name in the search buffer,
-// and whether FindFirstFileA finds it, into the find data at `data`.
-bool search_try(rc::Cpu& c, uint32_t dir, uint32_t name, uint32_t data) {
-	civ3::call_at(c, find_data_at, civ3_string_clear, {search_buffer});
-	civ3::call_at(c, find_data_at, civ3_string_append, {search_buffer, dir});
-	civ3::call_at(c, find_data_at, civ3_string_append, {search_buffer, name});
-	const uint32_t handle = import_at(c, find_data_at, civ3::imports::FindFirstFileA, {search_buffer, data});
-	if (handle == invalid_handle) return false;
-	import_at(c, find_data_at, civ3::imports::FindClose, {handle});
-	return true;
+// and whether the file is there.
+bool search_try(rc::Cpu& c, uint32_t dir, uint32_t name) {
+	civ3::call(c, civ3_string_clear, {search_buffer});
+	civ3::call(c, civ3_string_append, {search_buffer, dir});
+	civ3::call(c, civ3_string_append, {search_buffer, name});
+	return exists(c, search_buffer);
 }
 
 } // namespace
@@ -226,23 +283,20 @@ bool search_try(rc::Cpu& c, uint32_t dir, uint32_t name, uint32_t data) {
 // find(name): where the file `name` is, in the search buffer, or 0: a name
 // with a drive is taken as it is, if it exists; others are looked for in the
 // search folder (if set), the base folder and the last folder (if set), in
-// turn. The buffer itself is taken as found. The find data is in the frame.
+// turn. The buffer itself is taken as found.
 CIV3_CDECL(search_path_find) {
 	const uint32_t name = A(0);
 	if (!name) return 0;
 	if (name == search_buffer) return search_buffer;
-	const uint32_t data = c.esp - find_data_at;
 	if (rd8(c, name + 1) == ':') {
-		civ3::call_at(c, find_data_at, civ3_string_clear, {search_buffer});
-		civ3::call_at(c, find_data_at, civ3_string_append, {search_buffer, name});
-		const uint32_t handle = import_at(c, find_data_at, civ3::imports::FindFirstFileA, {search_buffer, data});
-		import_at(c, find_data_at, civ3::imports::FindClose, {handle});
-		return handle != invalid_handle ? search_buffer : 0;
+		civ3::call(c, civ3_string_clear, {search_buffer});
+		civ3::call(c, civ3_string_append, {search_buffer, name});
+		return exists(c, search_buffer) ? search_buffer : 0;
 	}
-	if (rd8(c, civ3::globals::search_path_folder) && search_try(c, civ3::globals::search_path_folder, name, data))
+	if (rd8(c, civ3::globals::search_path_folder) && search_try(c, civ3::globals::search_path_folder, name))
 		return search_buffer;
-	if (search_try(c, civ3::globals::search_path_base, name, data)) return search_buffer;
-	return rd8(c, civ3::globals::search_path_last) && search_try(c, civ3::globals::search_path_last, name, data)
+	if (search_try(c, civ3::globals::search_path_base, name)) return search_buffer;
+	return rd8(c, civ3::globals::search_path_last) && search_try(c, civ3::globals::search_path_last, name)
 	           ? search_buffer
 	           : 0;
 }
@@ -254,28 +308,6 @@ CIV3_CDECL(search_path_fopen) {
 	uint32_t path = civ3::call(c, civ3_search_path_find, {name});
 	if (!path) path = name;
 	return civ3::direct<civ3::crt::fopen>(c, path, mode).addr;
-}
-
-// ------------------------------------------------------------ mapped files
-
-// close(): the view unmapped, and the mapping and the file closed. Returns
-// what the last CloseHandle returns, or `this` without one.
-CIV3_THISCALL(mapped_file_close, 0) {
-	const MappedFile file(c, c.ecx);
-	uint32_t r = file.addr;
-	if (const uint32_t view = file.view().get()) {
-		call_import(c, civ3::imports::UnmapViewOfFile, {view});
-		file.view() = nullptr;
-	}
-	if (const uint32_t mapping = file.mapping()) {
-		r = call_import(c, civ3::imports::CloseHandle, {mapping});
-		file.mapping() = 0;
-	}
-	if (const uint32_t handle = file.handle(); handle != invalid_handle) {
-		r = call_import(c, civ3::imports::CloseHandle, {handle});
-		file.handle() = invalid_handle;
-	}
-	return r;
 }
 
 // ------------------------------------------------------------ the text reader
@@ -414,29 +446,21 @@ CIV3_CDECL(string_trim_start) {
 
 // ------------------------------------------------------------ the search path
 
-// find(name), as Steam's (above), with the string functions inlined. The
-// find data is in the frame, and the calls below it.
+// find(name), as Steam's (above), with the string functions inlined.
 CIV3_CDECL(search_path_find) {
-	constexpr uint32_t depth = 0x140;
 	const uint32_t name = A(0);
 	if (!name) return 0;
 	if (name == search_buffer) return search_buffer;
-	const uint32_t data = c.esp - depth;
 	if (rd8(c, name + 1) == ':') {
 		wr8(c, search_buffer, 0);
 		inline_strcat(c, search_buffer, name);
-		const uint32_t handle = import_at(c, depth, civ3::imports::FindFirstFileA, {search_buffer, data});
-		import_at(c, depth, civ3::imports::FindClose, {handle});
-		return handle != invalid_handle ? search_buffer : 0;
+		return exists(c, search_buffer) ? search_buffer : 0;
 	}
 	const auto found_in = [&](uint32_t dir) {
 		wr8(c, search_buffer, 0);
 		inline_strcat(c, search_buffer, dir);
 		inline_strcat(c, search_buffer, name);
-		const uint32_t handle = import_at(c, depth, civ3::imports::FindFirstFileA, {search_buffer, data});
-		if (handle == invalid_handle) return false;
-		import_at(c, depth, civ3::imports::FindClose, {handle});
-		return true;
+		return exists(c, search_buffer);
 	};
 	if (rd8(c, civ3::globals::search_path_folder) && found_in(civ3::globals::search_path_folder)) return search_buffer;
 	if (found_in(civ3::globals::search_path_base)) return search_buffer;
@@ -454,27 +478,6 @@ CIV3_CDECL(search_path_fopen) {
 	civ3_fopen(c);
 	c.esp = esp;
 	return c.eax;
-}
-
-// ------------------------------------------------------------ mapped files
-
-// close(), as Steam's (above). Returns what the file's CloseHandle returns,
-// or its handle without one.
-CIV3_THISCALL(mapped_file_close, 0) {
-	const MappedFile file(c, c.ecx);
-	if (const uint32_t view = file.view().get()) {
-		call_import(c, civ3::imports::UnmapViewOfFile, {view});
-		file.view() = nullptr;
-	}
-	if (const uint32_t mapping = file.mapping()) {
-		call_import(c, civ3::imports::CloseHandle, {mapping});
-		file.mapping() = 0;
-	}
-	const uint32_t handle = file.handle();
-	if (handle == invalid_handle) return handle;
-	const uint32_t r = call_import(c, civ3::imports::CloseHandle, {handle});
-	file.handle() = invalid_handle;
-	return r;
 }
 
 // ------------------------------------------------------------ the text reader

@@ -3,23 +3,25 @@ mapped files (civ3/engine/files.cpp, docs/re/engine.md, "Text files, search
 paths and mapped files"): the overrides that overrides.toml marks
 `test = "text"`.
 
-The text reader reads its files through the C runtime's streams, which read
-them through Windows' file functions, and finds them along the search path
-with FindFirstFileA; the mapped file maps them. Random states of the
-functions' arguments would open no file, so the test builds a world: the
-file system of files.py (whose stubs of CreateFileA, ReadFile and the others
-the C runtime runs on) with the test's files, their bytes in the BIG region
-(harness.BIG); the C runtime's handle table and streams, all free; the
-search path's folders and the key indexes; text readers and mapped files;
-and stubs of its own of the Win32 functions that files.py has none of
-(import_stub_bodies): FindFirstFileA compares whole paths, as the search path
-needs, and CreateFileMappingA and MapViewOfFile map a file's bytes where the
-file system keeps them, or fail as the state says.
+The text reader reads its files through the C runtime's streams, and finds
+them along the search path; the mapped file maps them. The originals do so
+through Windows' file functions, the hand-written ones through the
+platform's file API. Random states of the functions' arguments would open
+no file, so the test builds a world: the file system of files.py (whose
+stubs of CreateFileA, ReadFile, CreateFileMappingA, MapViewOfFile and the
+others the originals run on, and the platform's file API in the tester,
+tests/platform/file.cpp, the hand-written functions) with the test's files,
+their bytes in the BIG region (harness.BIG); the C runtime's handle table
+and streams, all free; the search path's folders and the key indexes; text
+readers and mapped files; and stubs of its own of FindFirstFileA and
+FindClose (import_stub_bodies), which compare whole paths, as the search
+path needs, as the platform's attributes do.
 
 Each state is a script of calls that a driver runs: the reader's
 constructor, open, read_line and close, the global reader's thunks, the
-search path's find and fopen, the mapped file's open and close, and writes
-of dwords between them. After each call it notes the result and hashes of
+search path's find and fopen, the mapped file's constructor, destructor,
+open, create, close and (Steam's) size and view, and writes of dwords
+between them. After each call it notes the result and hashes of
 the object the call worked on and of the reader's line; a read_all reads
 lines until read_line returns null. The states are:
 - every text file of the installs (the one tested and the checkout's
@@ -38,7 +40,8 @@ lines until read_line returns null. The states are:
   the key indexes' offsets, also wrong ones; a read that fails short of the
   end; Steam's keys of 0x4f bytes and more, which run past their buffer into
   open's locals; and the mapped file opened, not found, its mapping or view
-  failing, opened again and closed twice.
+  failing, opened again and closed twice, and made new, over a file, empty,
+  past the file system's room and failing to be made.
 
 The comparisons are those of the rest of the suite (gen_overrides): the
 hand-written functions and the recompiled ones, each against the originals
@@ -64,12 +67,14 @@ from .harness import BIG, ESP0, M32, OPT_FUNC, OPT_NO_DEMAND, STACK, Snippet, St
 EXE = "Civ3Conquests.exe"
 NAMES = ("text_reader_construct", "text_reader_close", "text_reader_open", "text_reader_read_line", "text_open",
          "text_read_line", "search_path_find", "search_path_fopen", "mapped_file_open", "mapped_file_close",
+         "mapped_file_construct", "mapped_file_destruct", "mapped_file_create", "mapped_file_size", "mapped_file_view",
          "string_strip_newline", "string_trim", "string_trim_end", "string_trim_start")
 # The functions the driver calls; the reader calls the string functions.
-DRIVEN = NAMES[:10]
+DRIVEN = NAMES[:15]
+# The mapped file's accessors that GOG's compiler inlined.
+STEAM_ONLY = {"mapped_file_size", "mapped_file_view"}
 
 # The world, at the start of BIG: whether the mapping and the view fail.
-W_MAP_FAIL, W_VIEW_FAIL = BIG, BIG + 4
 # The objects: a reader of the stack (as the game makes them), two mapped
 # files, the readers' line and field buffers (with bytes before each, which
 # trimming an empty line reads), the strings the script passes, the script,
@@ -87,12 +92,15 @@ PIOB = BIG + 0x11800
 INDEX_TABLES = BIG + 0x12000  # 0x400 bytes each
 FILES = BIG + 0x20000
 READER_SIZE, MAPPED_SIZE = 0x21c, 0x14
+# The room of a record without a file, for one the mapped file makes.
+SPARE = 0x1000
+
 INDEX_SIZE, INDEXES = 0x124, 4
 
 # The script: operations of OP_SIZE bytes, (op, object in ecx, three
 # arguments, two areas whose bytes the note hashes, as address and size).
 (OP_END, OP_SET, OP_CONSTRUCT, OP_OPEN, OP_READ, OP_READ_ALL, OP_CLOSE, OP_GOPEN, OP_GREAD, OP_GREAD_ALL, OP_FIND,
- OP_FOPEN, OP_MOPEN, OP_MCLOSE) = range(14)
+ OP_FOPEN, OP_MOPEN, OP_MCLOSE, OP_MCONSTRUCT, OP_MDESTRUCT, OP_MCREATE, OP_MSIZE, OP_MVIEW) = range(19)
 OP_SIZE = 36
 SCRIPT_MAX = (SCRIPT_END - SCRIPT) // OP_SIZE
 
@@ -109,40 +117,17 @@ SEARCH_BUDGET = 6 << 20
 
 
 def import_stub_bodies(last_error: int) -> dict[str, tuple[tuple[str, ...], int]]:
-    """The test's stubs of the Win32 functions that files.py has none of, as
-    (body, stack arguments) by name; `last_error` is the stubs' last error."""
+    """The test's stubs of the Win32 functions that files.py's do otherwise,
+    as (body, stack arguments) by name; `last_error` is the stubs' last
+    error. The original's search path asks FindFirstFileA whether a file is
+    there, which the platform's attributes tell the hand-written one (the
+    file whose name is the whole path): a search that is at its end at once,
+    without a handle record or the find data, and a FindClose of nothing."""
     err = lambda code: f"mov dword ptr [{last_error:#x}], {code}"
-    out = {}
-    # FindFirstFileA(path, data): a search of the file whose name is the
-    # whole path, at its end at once. The find data is left alone: the
-    # search path only asks whether there is one.
-    out["FindFirstFileA"] = ((
-        "push ebx", "push esi", "push edi", "mov esi, dword ptr [esp+16]", *F.find_file(), "test eax, eax",
-        "jnz 20f", err(F.ERROR_FILE_NOT_FOUND), "or eax, -1", "jmp 28f",
-        "20:", *F.free_handle(), "test eax, eax", "jnz 21f", err(F.ERROR_TOO_MANY_OPEN_FILES), "or eax, -1",
-        "jmp 28f",
-        "21:", f"mov dword ptr [eax+{F.H_KIND}], 2", f"mov dword ptr [eax+{F.H_NEXT}], {F.NFILES}",
-        f"lea eax, [ecx+{F.HANDLE_BASE:#x}]", err(0),
-        "28:", "pop edi", "pop esi", "pop ebx", "ret 8"), 2)
-    # CreateFileMappingA(handle, security, protect, high, low, name): the
-    # file's record with its lowest bit set, unless the world says it fails.
-    out["CreateFileMappingA"] = ((
-        "mov eax, dword ptr [esp+4]", *F.handle_record(), "test eax, eax", "jnz 20f",
-        err(F.ERROR_INVALID_HANDLE), "ret 24",
-        "20:", f"cmp dword ptr [{W_MAP_FAIL:#x}], 0", "je 21f", err(8), "xor eax, eax", "ret 24",
-        "21:", f"mov eax, dword ptr [eax+{F.H_FILE}]", "or eax, 1", "ret 24"), 6)
-    # MapViewOfFile(mapping, access, high, low, bytes): the file's bytes.
-    out["MapViewOfFile"] = ((
-        "xor eax, eax", f"cmp dword ptr [{W_VIEW_FAIL:#x}], eax", "jne 20f", "mov eax, dword ptr [esp+4]",
-        f"mov eax, dword ptr [eax-1+{F.F_DATA}]", "ret 20", "20:", err(8), "ret 20"), 5)
-    out["UnmapViewOfFile"] = (("mov eax, 1", "ret 4"), 1)
-    # GetFileSize(handle, &high).
-    out["GetFileSize"] = ((
-        "mov eax, dword ptr [esp+4]", *F.handle_record(), "test eax, eax", "jnz 20f",
-        err(F.ERROR_INVALID_HANDLE), "or eax, -1", "ret 8",
-        "20:", "mov ecx, dword ptr [esp+8]", "test ecx, ecx", "jz 21f", "mov dword ptr [ecx], 0",
-        "21:", f"mov eax, dword ptr [eax+{F.H_FILE}]", f"mov eax, dword ptr [eax+{F.F_SIZE}]", "ret 8"), 2)
-    return out
+    return {"FindFirstFileA": (("push ebx", "push esi", "mov esi, dword ptr [esp+12]", *F.find_file(), "test eax, eax",
+                                "mov eax, 0x5a5a", "jnz 28f", err(F.ERROR_FILE_NOT_FOUND), "or eax, -1",
+                                "28:", "pop esi", "pop ebx", "ret 8"), 2),
+            "FindClose": (("mov eax, 1", "ret 4"), 1)}
 
 
 # ------------------------------------------------------- the driver
@@ -173,7 +158,12 @@ CALLS = {OP_CONSTRUCT: ("text_reader_construct", 0, False, False),
          OP_FIND: ("search_path_find", 1, True, False),
          OP_FOPEN: ("search_path_fopen", 2, True, False),
          OP_MOPEN: ("mapped_file_open", 2, False, False),
-         OP_MCLOSE: ("mapped_file_close", 0, False, False)}
+         OP_MCLOSE: ("mapped_file_close", 0, False, False),
+         OP_MCONSTRUCT: ("mapped_file_construct", 0, False, False),
+         OP_MDESTRUCT: ("mapped_file_destruct", 0, False, False),
+         OP_MCREATE: ("mapped_file_create", 3, False, False),
+         OP_MSIZE: ("mapped_file_size", 0, False, False),
+         OP_MVIEW: ("mapped_file_view", 0, False, False)}
 
 
 READS = (OP_READ, OP_READ_ALL, OP_GREAD, OP_GREAD_ALL)
@@ -189,6 +179,8 @@ def driver(name: str, targets: dict[str, str], kept: dict[str, tuple[int, int]])
              "10:", "mov eax, dword ptr [esi]", f"cmp eax, {OP_END}", "je 19f", f"cmp eax, {OP_SET}", "jne 11f",
              "mov ecx, dword ptr [esi+4]", "mov edx, dword ptr [esi+8]", "mov dword ptr [ecx], edx", "jmp 18f", "11:"]
     for op, (fn, nargs, cdecl, _) in CALLS.items():
+        if fn not in targets:
+            continue
         # A read of a reader without a file (one whose open failed) would
         # read through a null stream: it is skipped, as if it read nothing.
         skip = ["mov ecx, dword ptr [esi+4]", "xor eax, eax", "cmp dword ptr [ecx+0x210], eax", "je 17f"] \
@@ -302,11 +294,30 @@ class Script:
     def fopen(self, name, buffer: int):
         return self.op(OP_FOPEN, 0, [self.s(name), self.s(b"rt")], watch=(buffer, 0x100))
 
+    @staticmethod
+    def mapped(obj: int) -> dict:
+        return {"watch": (obj, MAPPED_SIZE)}
+
     def mopen(self, mapped: int, path, sequential: int):
-        return self.op(OP_MOPEN, mapped, [self.s(path), sequential], watch=(mapped, MAPPED_SIZE))
+        return self.op(OP_MOPEN, mapped, [self.s(path), sequential], **self.mapped(mapped))
 
     def mclose(self, mapped: int):
-        return self.op(OP_MCLOSE, mapped, watch=(mapped, MAPPED_SIZE))
+        return self.op(OP_MCLOSE, mapped, **self.mapped(mapped))
+
+    def mconstruct(self, mapped: int):
+        return self.op(OP_MCONSTRUCT, mapped, **self.mapped(mapped))
+
+    def mdestruct(self, mapped: int):
+        return self.op(OP_MDESTRUCT, mapped, **self.mapped(mapped))
+
+    def mcreate(self, mapped: int, path, size: int, sequential: int):
+        return self.op(OP_MCREATE, mapped, [self.s(path), size, sequential], **self.mapped(mapped))
+
+    def msize(self, mapped: int):
+        return self.op(OP_MSIZE, mapped, **self.mapped(mapped))
+
+    def mview(self, mapped: int):
+        return self.op(OP_MVIEW, mapped, **self.mapped(mapped))
 
     def bytes(self) -> bytes:
         if len(self.ops) // OP_SIZE >= SCRIPT_MAX:
@@ -367,7 +378,12 @@ def setup(rng: random.Random, st, case: Case, places: dict[str, int], pctype: tu
             rec[off:off + 4] = v.to_bytes(4, "little")
         fs[i * F.FILE_SIZE:(i + 1) * F.FILE_SIZE] = rec
         at += f.size + 0x1000 & ~0xFFF
+    # The other records hold no file, but room for one that is made.
+    for i in range(len(case.files), F.NFILES):
+        fs[i * F.FILE_SIZE + F.F_DATA:i * F.FILE_SIZE + F.F_CAP + 4] = struct.pack("<II", at, SPARE)
+        at += SPARE
     fs[F.FS_FAIL:F.FS_FAIL + 8] = struct.pack("<II", *case.read_fails)
+    fs[F.FS_MAP_FAIL:F.FS_MAP_FAIL + 8] = struct.pack("<II", case.map_fails, case.view_fails)
     st.write(FS_AT, bytes(fs))
     w32(F.FS_PTR, FS_AT)
     # The C runtime's handle table, a block of free entries, and its
@@ -415,7 +431,6 @@ def setup(rng: random.Random, st, case: Case, places: dict[str, int], pctype: tu
     w32(reader + 0x214, GLOBAL_LINE, GLOBAL_FIELD)
     for buf in (LOCAL_LINE, LOCAL_FIELD, GLOBAL_LINE, GLOBAL_FIELD):
         st.write(buf - 0x20, (b"\0" * 0x20 + case.before)[-0x20:] + rng.randbytes(BUFFER_SIZE))
-    w32(W_MAP_FAIL, case.map_fails, case.view_fails)
     st.write(STRINGS, bytes(case.script.strings.data))
     st.write(SCRIPT, case.script.bytes())
     # Allocations work (but where the case says), and so does the thread's
@@ -643,6 +658,17 @@ def edge_cases(rng: random.Random, release: str, at: dict[str, int]) -> list[tup
         s.mclose(MAPPED_A).mclose(MAPPED_A).mclose(MAPPED_B)
         add(f"mapped files {k}", Case(files_ + search_files[2:5], s, folders=(b"", b"", b"l\\"),
                                       map_fails=map_fails, view_fails=view_fails))
+        # Made: new, over a file, empty (which has no view), longer than the
+        # file's room, failing to be made; and its methods.
+        s = reader_script().mconstruct(MAPPED_A).mconstruct(MAPPED_B)
+        for path, size in ((b"new.sav", 0x40), (b"t\\b.txt", 8), (b"e.sav", 0), (b"f.sav", 0x3000),
+                           (b"", 0x10)):
+            s.mcreate(MAPPED_A, path, size, k & 1)
+            if release == "steam":
+                s.msize(MAPPED_A).mview(MAPPED_A)
+            s.mopen(MAPPED_B, path, 1).mclose(MAPPED_A).mclose(MAPPED_B)
+        s.mcreate(MAPPED_B, b"g.sav", 0x20, 0).mdestruct(MAPPED_B).mdestruct(MAPPED_A)
+        add(f"mapped files made {k}", Case(files_, s, map_fails=map_fails, view_fails=view_fails))
     return cases
 
 
@@ -661,12 +687,14 @@ def text_tests(game: dict, release: str, img, prepare, data_places, check_places
     by_name = {ov.name: (va, ov) for va, ov in game.items() if ov.test == "text"}
     if not by_name:
         return []
-    if set(by_name) != set(NAMES):
+    names = set(NAMES) - (STEAM_ONLY if release == "gog" else set())
+    if set(by_name) != names:
         raise RuntimeError(f"text: overrides.toml has test = \"text\" for {', '.join(sorted(by_name))}, not "
-                           f"{', '.join(NAMES)}")
+                           f"{', '.join(sorted(names))}")
     who = types.SimpleNamespace(name="text")
-    closure, copied, infos, imports, stub_of = prepare([by_name[n][0] for n in DRIVEN], who)
-    roots = {by_name[n][0] for n in DRIVEN}
+    driven = [n for n in DRIVEN if n in by_name]
+    closure, copied, infos, imports, stub_of = prepare([by_name[n][0] for n in driven], who)
+    roots = {by_name[n][0] for n in driven}
     from .gen_overrides import closure_copies
     deps = closure_copies(copies, closure, roots)
     if any(infos[f][3] for f in copied):
@@ -698,17 +726,17 @@ def text_tests(game: dict, release: str, img, prepare, data_places, check_places
 
     # The bits of ecx and edx that each driven function keeps.
     kept = {}
-    for n in DRIVEN:
+    for n in driven:
         ov = by_name[n][1]
         parts = registers.ALL if ov.frame else registers.parse(ov.keeps_registers)
         kept[n] = (registers.part_bits(parts >> 3 & 7), registers.part_bits(parts >> 6 & 7))
     own_copies = {n: copy_snippet(EXE, by_name[n][0], infos[by_name[n][0]], prefix=f"X_{n}", callees="O")
-                  for n in DRIVEN}
+                  for n in driven}
     for n, s in own_copies.items():
         hand_written[s.name] = f"civ3_tested_{n}"
     sides = [("hand-written", driver("TEXT_drive_hand_written", {n: s.name for n, s in own_copies.items()}, kept),
               list(own_copies.values())),
-             ("recompiled", driver("TEXT_drive_recompiled", {n: root_copy(copies, by_name[n][0]).name for n in DRIVEN},
+             ("recompiled", driver("TEXT_drive_recompiled", {n: root_copy(copies, by_name[n][0]).name for n in driven},
                                    kept), [])]
 
     os.makedirs(data_dir, exist_ok=True)

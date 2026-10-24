@@ -14,12 +14,12 @@ constructor, the palette's constructor and
 destructor, the player's constructor and its setup after open, which here
 gives the player the world's sprite and cache, and the sprite's copy from
 the cache); operator new and delete are the other tests' stubs, which
-allocate from the world's heap. The mapped file's open, which is hand-written too, maps the
-world's bytes through stubs of the Win32 functions it calls
-(import_stub_bodies). The jgl sprite's `written`, which the handlers call after
-writing the pixels, goes on with an FNV-1a hash of the sprite's pixels in
-the call log, and the jgl palette's SetRGB with one of the entries, so that
-the pixels and the palette are compared after every chunk.
+allocate from the world's heap. The mapped file (which the text test tests)
+maps the world's file, which a file system of files.py's holds. The jgl
+sprite's `written`, which the handlers call after writing the pixels, goes
+on with an FNV-1a hash of the sprite's pixels in the call log, and the jgl
+palette's SetRGB with one of the entries, so that the pixels and the palette
+are compared after every chunk.
 
 Each state is a script of calls that a driver runs: the FLC's constructor,
 open, decode_frame and close, and writes of dwords between them (the
@@ -66,6 +66,7 @@ import types
 from dataclasses import dataclass
 
 from .. import registers
+from . import files as F
 from . import templates as T
 from .gen_funcs import copy_snippet, globals_init
 from .harness import BIG, ESP0, M32, OPT_FUNC, OPT_NO_DEMAND, STACK, Snippet, StateGen, Test
@@ -77,11 +78,9 @@ NAMES = ("flc_construct", "flc_close", "flc_load", "flc_index", "flc_open", "flc
 DRIVEN = ("flc_construct", "flc_open", "flc_decode_frame", "flc_close")
 
 # The world, at the start of BIG: the fields the stubs and guest objects
-# read. The file's bytes and size, whether the mapped file opens and the
-# handle it gets, the next palette of the pool that the palette list makes,
-# the jgl palette that the palettes' slot 0 makes, and the jgl sprite and
-# the cache that the player gets.
-W_DATA, W_SIZE, W_OPEN, W_HANDLE = (BIG + 4 * k for k in range(4))
+# read. The next palette of the pool that the palette list makes, the jgl
+# palette that the palettes' slot 0 makes, and the jgl sprite and the cache
+# that the player gets.
 W_POOL = BIG + 0x1c
 W_JGL_PALETTE, W_SPRITE, W_CACHE = BIG + 0x20, BIG + 0x24, BIG + 0x28
 # The jgl palette that the palette's constructor gives a palette: none, as
@@ -103,10 +102,13 @@ CACHE = BIG + 0x1000  # 32 sprites of 0x2c bytes
 LIST_BASE = BIG + 0x1600  # the vbtable, and the virtual base (its vtable and arena)
 ARENA_AT, ARENA_BUFFER, ARENA_SIZE = BIG + 0x1700, BIG + 0x1800, 0x800
 NODES = BIG + 0x2000  # the list's nodes and items, when it has some
-PATH = BIG + 0x3000
+# The path the FLC is opened by, whole the name of the file system's file.
+PATH, PATH_NAME = BIG + 0x3000, b"Art\\Test.flc"
 SCRIPT = BIG + 0x4000
 LOG_AREA, LOG_AREA_SIZE = BIG + 0x10000, 0x10000
 PAL_STORE = BIG + 0x20000  # the jgl palette's entries
+# The file system of files.py, with the file the mapped file maps (files.one_file).
+FS_AT = BIG + 0x20400
 PIX_MAIN, PIX_TARGET = BIG + 0x21000, BIG + 0x41000  # 0x20000 bytes each, past the largest frame
 QUEUE = BIG + 0x61000  # the queue of results of the generic stubs (MessageBoxA)
 IN = BIG + 0x80000  # the file's bytes
@@ -384,9 +386,6 @@ def stubs(release: str) -> dict:
     # the copies, which they share (gen_overrides.generate). The world
     # gives them its heap instead (setup).
     out = {
-        "mapped_file_construct": Guest(0, (f"mov dword ptr [ecx], {VT_FILE:#x}", "mov dword ptr [ecx+4], 0",
-                                           "mov dword ptr [ecx+8], -1", "mov dword ptr [ecx+12], 0", "mov eax, ecx",
-                                           "ret"), this=True, game=True),
         "palette_construct": Guest(0, (f"mov dword ptr [ecx], {VT_PALETTE:#x}",
                                        f"mov eax, dword ptr [{W_CONSTRUCTED_JGL:#x}]", "mov dword ptr [ecx+4], eax",
                                        "mov eax, ecx", "ret"), this=True, game=True),
@@ -399,25 +398,6 @@ def stubs(release: str) -> dict:
     else:
         out["palette_destruct"] = Guest(0, ("ret",), this=True, game=True)
     return out
-
-
-def import_stub_bodies(last_error: int) -> dict[str, tuple[tuple[str, ...], int]]:
-    """The test's stubs of the Win32 functions that the mapped file opens the
-    world's file with, as (body, stack arguments) by name: FindFirstFileA
-    and CreateFileA find it if the world says it opens, CreateFileMappingA
-    and MapViewOfFile map it, at the world's bytes, and GetFileSize gives its
-    size; `last_error` is the stubs' last error."""
-    missing = (f"mov dword ptr [{last_error:#x}], 2", "or eax, -1")
-    opens = ("xor eax, eax", f"cmp dword ptr [{W_OPEN:#x}], eax", "je 1f", f"mov eax, dword ptr [{W_HANDLE:#x}]")
-    return {"FindFirstFileA": (opens + ("xor eax, 0x5a5a", "ret 8", "1:") + missing + ("ret 8",), 2),
-            "FindClose": (("mov eax, 1", "ret 4"), 1),
-            "CreateFileA": (opens + ("ret 28", "1:") + missing + ("ret 28",), 7),
-            "CreateFileMappingA": (("mov eax, dword ptr [esp+4]", "xor eax, 0x1234", "ret 24"), 6),
-            "MapViewOfFile": ((f"mov eax, dword ptr [{W_DATA:#x}]", "ret 20"), 5),
-            "UnmapViewOfFile": (("mov eax, 1", "ret 4"), 1),
-            "CloseHandle": (("mov eax, 1", "ret 4"), 1),
-            # GetFileSize(handle, &high): the world's file size.
-            "GetFileSize": ((f"mov eax, dword ptr [{W_SIZE:#x}]", "ret 8"), 2)}
 
 
 def driver(name: str, targets: dict[str, str], kept: dict[str, tuple[int, int]]) -> Snippet:
@@ -534,7 +514,10 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
         st.write(IN, case.data)
     if case.after:
         st.write(IN + case.size, case.after)
-    w32(BIG, IN, case.size, case.opens, rng.getrandbits(32))
+    st.write(FS_AT, F.one_file(PATH_NAME, IN, case.size, case.opens))
+    w32(F.FS_PTR, FS_AT)
+    # The mapped file's vtable, whose slot 0 the FLC's close calls.
+    w32(places["mapped_file_vtable"], entries["file_delete"])
     w32(W_POOL, POOL)
     w32(W_JGL_PALETTE, JGL_PAL, JGL_MAIN, CACHE, 0)
     tw, th = case.target
@@ -567,8 +550,7 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
     w32(lst, VT_LIST, LIST_BASE, nodes[0] if nodes else rng.getrandbits(32), nodes[-1] if nodes else 0,
         len(nodes), len(nodes) - 1, ARENA_AT if case.list_arena else 0, rng.getrandbits(32))
     w32(places["flc_list_palette"], rng.choice((POOL, rng.getrandbits(32))))
-    path = b"Art\\Units\\Test\\Test.flc\0"
-    st.write(PATH, path)
+    st.write(PATH, PATH_NAME + b"\0")
     st.write(SCRIPT, case.script.bytes())
     # The generic stubs' thread, heap, call log and queue of results.
     for a, v in ((G.TLS, 0), (G.LAST_ERROR, 0), (G.THREAD_ID, 1), (G.HEAP, HEAP), (G.HEAP_START, HEAP),
@@ -742,7 +724,7 @@ def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
     init = {}
     for f in copied:
         init.update(infos[f][4])
-    refs = {places[n]: 4 for n in ("palette_list", "flc_list_palette")}
+    refs = {places[n]: 4 for n in ("palette_list", "flc_list_palette", "mapped_file_vtable")}
     refs[places["palette_list"]] = 0x20
     # The list's constructors inlined in its add take their vbtables'
     # addresses as immediates and read the virtual base's offset through

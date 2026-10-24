@@ -1018,11 +1018,14 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("string_trim_end", "stops at the string's start", planted_files(
         ("while (space(c, p)) wr8", "while (p >= s && space(c, p)) wr8", 1))),
     ("search_path_find", "never looks in the last folder", planted_files(
-        ("search_try(c, civ3::globals::search_path_last, name, data)", "false", 1),
+        ("search_try(c, civ3::globals::search_path_last, name)", "false", 1),
         ("found_in(civ3::globals::search_path_last)", "false", 1))),
     ("mapped_file_open", "keeps the size less one", planted_files(
-        ("file.file_size() = call_import(c, civ3::imports::GetFileSize, {file.handle(), 0});",
-         "file.file_size() = call_import(c, civ3::imports::GetFileSize, {file.handle(), 0}) - 1;", 1))),
+        ("file.file_size() = mapped_file_size(c, file);", "file.file_size() = mapped_file_size(c, file) - 1;", 1))),
+    ("mapped_file_create", "makes the file without emptying it", planted_files(
+        ("file::Disposition::create_always", "file::Disposition::open_always", 1))),
+    ("mapped_file_close", "leaves the file open", planted_files(
+        ("const uint32_t r = file::close(c, handle) == file::Error::none;", "const uint32_t r = 1;", 1))),
     # The PCX decoders' (the pcx test, with the edge cases and the lines),
     # each in Steam's code and in GOG's.
     ("pcx_decode8", "and pcx_decode16 take a run one pixel longer", planted_pcx(

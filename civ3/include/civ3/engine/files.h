@@ -4,6 +4,7 @@
 // into memory whole.
 #pragma once
 
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -62,8 +63,8 @@ struct MappedFileLayout {
 	uint32_t vtable;                   // 0x00, its slot 0 the scalar deleting destructor
 	gaddr<uint8_t> view;               // 0x04, the file's bytes, or null
 	uint32_t handle;                   // 0x08, the file's, INVALID_HANDLE_VALUE (-1) while none is open
-	uint32_t mapping;                  // 0x0c, the file mapping's, or 0
-	uint32_t file_size;                // 0x10, as GetFileSize gave it
+	uint32_t mapping;                  // 0x0c, the file mapping's (the platform's view), or 0
+	uint32_t file_size;                // 0x10, the file's when it was opened
 };
 static_assert(offsetof(MappedFileLayout, view) == 0x04);
 static_assert(offsetof(MappedFileLayout, handle) == 0x08);
@@ -76,9 +77,36 @@ struct MappedFile : View<MappedFile, MappedFileLayout> {
 	CIV3_FIELDS(vtable, view, handle, mapping, file_size)
 
 	// open(path, sequential): non-zero for a file read from start to end,
-	// FILE_FLAG_SEQUENTIAL_SCAN, rather than FILE_FLAG_RANDOM_ACCESS.
+	// FILE_FLAG_SEQUENTIAL_SCAN, rather than FILE_FLAG_RANDOM_ACCESS, a hint
+	// that the platform has no use for.
 	static constexpr uint32_t sequential = 1;
 	static constexpr uint32_t size = 0x14;
 };
 
+// The mapped file's methods (civ3/engine/files.cpp), on the platform's files
+// and views (platform/file.h), which have no file mapping of their own: the
+// mapping field holds the view too, which nothing reads. open maps the file that the search path finds (or
+// `path`) whole, read-only; create makes the file, `size` bytes of zeros,
+// whose view close writes back. Each returns the view, or null with nothing
+// open; close returns 1 for a file closed (0 for a failure), or Steam's
+// `this` and GOG's -1 without one; size is the file's, or -1.
+namespace engine {
+MappedFile mapped_file_construct(rc::Cpu& c, MappedFile file);
+uint32_t mapped_file_destruct(rc::Cpu& c, MappedFile file);
+gaddr<uint8_t> mapped_file_open(rc::Cpu& c, MappedFile file, gaddr<const char> path, uint32_t sequential);
+gaddr<uint8_t> mapped_file_create(rc::Cpu& c, MappedFile file, gaddr<const char> path, uint32_t size,
+                                  uint32_t sequential);
+uint32_t mapped_file_close(rc::Cpu& c, MappedFile file);
+uint32_t mapped_file_size(rc::Cpu& c, MappedFile file);
+gaddr<uint8_t> mapped_file_view(rc::Cpu& c, MappedFile file);
+} // namespace engine
+
 } // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::engine::mapped_file_construct, mapped_file_construct);
+CIV3_NATIVE(thiscall, civ3::engine::mapped_file_destruct, mapped_file_destruct);
+CIV3_NATIVE(thiscall, civ3::engine::mapped_file_open, mapped_file_open);
+CIV3_NATIVE(thiscall, civ3::engine::mapped_file_create, mapped_file_create);
+CIV3_NATIVE(thiscall, civ3::engine::mapped_file_close, mapped_file_close);
+CIV3_NATIVE(thiscall, civ3::engine::mapped_file_size, mapped_file_size);
+CIV3_NATIVE(thiscall, civ3::engine::mapped_file_view, mapped_file_view);

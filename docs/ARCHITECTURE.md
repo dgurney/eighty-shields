@@ -224,8 +224,9 @@ errors as a small enum, and the directories they are in (attributes, removal, re
 new directories, listings with the guest's wildcards in Windows' order). Hand-written
 code is to call it directly, not the Win32 file functions (#146); those are adapters on it for
 recompiled code, the build without overrides and jgl.dll's C runtime, and keep only the
-rules of Windows that the platform leaves to its callers (access rights, dispositions,
-last errors, the find data, mappings). A file's handle is the platform's, which no HLE
+rules of Windows that the platform leaves to its callers (dispositions, last errors,
+the find data, and file mappings with their offsets and sizes, which the platform's views
+of whole files do not have). A file's handle is the platform's, which no HLE
 kernel object shares, so the Win32 functions take one whether recompiled code or
 hand-written code opened it (GOG's recompiled code asks GetFileSize of the mapped file's
 handle that the hand-written open made). The standard handles are the HLE's, as only
@@ -610,7 +611,7 @@ The tester copies the dispatcher's switch table with it.
 
 How the engine finds and reads its files (`civ3/engine/files.cpp`,
 `docs/re/engine.md`, "Text files, search paths and mapped files"): the
-search path, the mapped file's open and close, and the text reader, whose
+search path, the mapped file, and the text reader, whose
 open finds a `#KEY` section of a text file and whose read_line gives its
 lines, trimmed, with the string functions that trim them and the thunks of
 the global reader that the static constructors use before WinMain. Players'
@@ -620,10 +621,14 @@ the trim that reads before the buffer of an empty line, the search that
 goes round only for a file open already or a key whose offset the key
 indexes give, and Steam's open that reads its locals back from its frame,
 where a long key runs into them. They read
-through the hand-written C runtime's streams and call Windows' file and
-mapping functions through the import table. They are `readable`: Steam's
-open keeps its locals in its frame for the long key, and GOG's the key's
-buffer, where the originals have them.
+through the hand-written C runtime's streams, and the search path and the
+mapped file work on the platform's files (`platform/file.h`): the search path
+asks whether a file is there, and the mapped file reads the file whole into
+a view of the platform's, which for a file it makes it writes back when it
+closes, with no file mapping of its own (#154). The mapped file's methods are
+`native`; the others are `readable`: Steam's open keeps its locals in its
+frame for the long key, and GOG's the key's buffer, where the originals have
+them.
 Their test
 is the `overrides` suite's text test (`test = "text"`): the C runtime's
 streams over the in-memory file system, with every text file of both
@@ -663,8 +668,8 @@ while `surface_create` is making the jgl surface, so a second read replaces
 the jgl surface and keeps the palette. Allocations go through the
 hand-written heap in the original's order. The functions are `readable`.
 Its test is the pcx test's: the world gains jgl's object and
-the delegate, the palette list and the mapped file's Win32 functions,
-whose stubs find the world's file by its whole name, and the states read
+the delegate, the palette list and the mapped file's file, which a file
+system of the tester's holds, found by its whole name, and the states read
 every PCX of both installs through the reader with each palette mode, and
 run the surface's methods and the reader's failures
 (`tools/recomp/tests/README.md`).

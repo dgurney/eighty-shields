@@ -697,6 +697,8 @@ palette_node_vtable = { gog = 0x006653e0 }
 # C runtime's tables or the import table's.
 text_reader = { steam = 0x00ccfe18, gog = 0x00cad530, size = 0x21c, apart = true }
 text_reader_vtable = { steam = 0x00683270, gog = 0x00666218 }
+# The mapped file's vtable (civ3/include/civ3/engine/files.h).
+mapped_file_vtable = { steam = 0x0068f848, gog = 0x006724ac }
 text_indexes = { steam = 0x00cd0040, gog = 0x00cad758, size = 0x490, apart = true }
 search_path_buffer = { steam = 0x00ceea30, gog = 0x00ccc6f0, size = 0x100, apart = true }
 search_path_folder = { steam = 0x00cee930, gog = 0x00ccc5f0, size = 0x100, apart = true }
@@ -780,12 +782,10 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "GetModuleHandleA", "GetProcAddress", "InitializeCriticalSection", "LeaveCriticalSection",
             "SetLastError", "TlsAlloc", "TlsGetValue", "TlsSetValue", "WideCharToMultiByte",
             "GetSystemTimeAsFileTime", "GetStartupInfoA", "GetFileType", "GetStdHandle", "SetHandleCount",
-            "GetVersion", "GetCommandLineA", "SetStdHandle", "CloseHandle", "CreateFileA", "ReadFile",
-            "WriteFile", "SetFilePointer", "DeleteFileA", "GetFileAttributesA", "SetFileAttributesA",
-            "CreateDirectoryA", "FindFirstFileA", "FindClose", "GetFileSize", "GetACP", "GetOEMCP", "GetCPInfo",
+            "GetVersion", "GetCommandLineA", "SetStdHandle", "GetACP", "GetOEMCP", "GetCPInfo",
             "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",
             "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
-            "VirtualAlloc", "VirtualFree", "CreateFileMappingA", "MapViewOfFile", "UnmapViewOfFile", "Sleep"]
+            "VirtualAlloc", "VirtualFree", "Sleep"]
 user32 = ["MessageBoxA"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime"]
 
@@ -6303,13 +6303,19 @@ level = "readable"
 steam = 0x0064de20
 gog = 0x0062aee0
 test = "text"
-level = "readable"
+level = "native"
 
 [mapped_file_close]
 steam = 0x0064e0b0
 gog = 0x0062b0c0
 test = "text"
-level = "readable"
+level = "native"
+
+[mapped_file_create]
+steam = 0x0064df40
+gog = 0x0062afa0
+test = "text"
+level = "native"
 
 # The string functions that the text reader trims its lines with: the last
 # LF cut off, and the white space at both ends. The text test runs them on
@@ -6504,15 +6510,18 @@ recompiled = true
 [mapped_file_construct]
 steam = 0x0064dd70
 gog = 0x0062ae90
-recompiled = true
+test = "text"
+level = "native"
 
 [mapped_file_size]
 steam = 0x006106e0
-recompiled = true
+test = "text"
+level = "native"
 
 [mapped_file_view]
 steam = 0x0060b0f0
-recompiled = true
+test = "text"
+level = "native"
 
 [palette_construct]
 steam = 0x0060f580
@@ -6679,7 +6688,8 @@ recompiled = true
 [mapped_file_destruct]
 steam = 0x0064ddf0
 gog = 0x0062aed0
-recompiled = true
+test = "text"
+level = "native"
 
 [palette_list_template_add]
 gog = 0x004017e0

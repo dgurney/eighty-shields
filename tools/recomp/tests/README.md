@@ -258,9 +258,9 @@ start, that compares keys with their case or pushes another return address
 for `_stricmp`, a reader's constructor that returns with another ecx or edx, a
 read_line that keeps the white space around a line, a
 trim that stops at the string's start, a search path without its last
-folder and a mapped file opened for random access when asked for
-sequential (the text test's, with its edge cases only, each in Steam's
-code and in GOG's), a PCX run one pixel longer, a negative palette entry
+folder, a mapped file that keeps its size less one, made without being
+emptied, or closed with its mapping kept (the text test's, with its edge
+cases only, each in Steam's code and in GOG's), a PCX run one pixel longer, a negative palette entry
 loaded at its low byte, a try level left at 0 around a destructor, a 16-bit
 line converted through the other format's table or pushing its last call's
 own address as the return address (the PCX decoders', the same way), a
@@ -776,15 +776,15 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   its entries, whose methods are guest functions, the engine's palettes,
   objects that the FLC owns, the palette list (empty or not, with an arena
   or its virtual base's), and its own stubs of the game functions around
-  the decoder, which only its tests reach (`prepare`'s `own`): the mapped
-  file's constructor, operator new (which can fail any one allocation) and
-  delete, the palette's constructor and destructor, the player's
-  constructor, its setup after open (the world's sprite, and with the cache
-  flag the world's cache) and the sprite's copy from the cache. The mapped
-  file's open, hand-written, runs on stubs of its own of the Win32
-  functions it calls: FindFirstFileA and CreateFileA find the file if the
-  world says it opens, CreateFileMappingA and MapViewOfFile map the world's
-  bytes, and GetFileSize gives their size. A driver runs a script of
+  the decoder, which only its tests reach (`prepare`'s `own`): operator new
+  (which can fail any one allocation) and delete, the palette's constructor
+  and destructor, the player's constructor, its setup after open (the
+  world's sprite, and with the cache flag the world's cache) and the
+  sprite's copy from the cache. The mapped file, which the text test tests,
+  maps the world's file, which a file system of `files.py`'s holds
+  (`files.one_file`), there or not, found by its whole name with the text
+  test's stub of FindFirstFileA; its vtable's slot 0, which the FLC's close
+  calls, is a callback. A driver runs a script of
   calls, the constructor, open, decode_frame and close, with writes of
   dwords between them, and notes each call's result and a hash of the FLC
   or of the player it played, and leaves of ecx and edx only the parts
@@ -857,15 +857,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   bytes, and stubs of the tables the surface holds, Steam's palette
   destructor and Steam's LockBits of 16 bits, whose tail jump through the
   vtable the tester cannot copy (the stub calls instead). operator new and
-  delete, the mapped file's constructor, and the palette's constructor and
-  destructors are the flc test's stubs, as stubs are shared by entry: the
-  world keeps that test's places for them, and the constructor gives the
-  palette the jgl palette of a world dword, none in the flc test, as the
-  game's does. The mapped file's open runs on the test's own stubs of the
-  Win32 functions it calls: FindFirstFileA and CreateFileA find the world's
-  file by its whole name, if the world says it opens, and
-  CreateFileMappingA and MapViewOfFile map its bytes or fail as the world
-  says. A driver runs a script of the front end, the decoders, the lines,
+  delete, and the palette's constructor and destructors are the flc
+  test's stubs, as stubs are shared by entry: the world keeps that test's
+  places for them, and the constructor gives the palette the jgl palette of
+  a world dword, none in the flc test, as the game's does. The mapped file
+  maps the world's file as in the flc test, there or not, its mapping or
+  its view failing as the world says. A driver runs a script of the front end, the decoders, the lines,
   the surface's methods and the reader, noting after each call eax, the
   parts of ecx and edx that the function's `keeps` lists, and hashes of
   two areas, the jgl surface's fields and the engine's surface; a call
@@ -910,14 +907,16 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   indexes, a reader of the stack in a random state, the global reader at
   its relocated place, the readers' buffers with the bytes before them that
   trimming an empty line reads, and two mapped files. Its own stubs of
-  FindFirstFileA (a search of the file whose name is the whole path, as the
-  search path asks), CreateFileMappingA and MapViewOfFile (the file's bytes
-  where the file system keeps them, or a failure as the state says),
-  UnmapViewOfFile and GetFileSize work on that file system; the C runtime's
-  hand-written and copied functions read the files through the stdio
-  world's stubs. A driver runs a script of calls (the reader's constructor,
-  open, read_line and close, the global reader's thunks, the search path's
-  find and fopen, the mapped file's open and close), with writes of dwords
+  FindFirstFileA (whether the file whose name is the whole path is there,
+  as the search path asks, without a handle record, as the platform's
+  attributes tell it) and FindClose work on that file system, and so do
+  `files.py`'s of the files and their mappings (the file's bytes where the
+  file system keeps them, also the mapping's handle, or a failure as the
+  state says) and the platform's file API in the tester. A driver runs a
+  script of calls (the reader's constructor, open, read_line and close, the
+  global reader's thunks, the search path's find and fopen, the mapped
+  file's constructor, destructor, open, create, close and Steam's size and
+  view), with writes of dwords
   between them, and notes each call's result, hashes of the object it
   worked on and of the reader's line, and of the ecx and edx it returns
   with the parts its `keeps` lists; a read is skipped when the reader has
@@ -936,7 +935,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   key indexes' offsets, also wrong ones; reads that fail short of the end
   and streams without a buffer; keys as long as their
   buffer holds and, in Steam, longer; and the mapped files opened, not
-  found, their mappings and views failing, opened again and closed twice.
+  found, their mappings and views failing, opened again and closed twice,
+  and made new, over a file, empty, past the file system's room and failing
+  to be made.
 
   The test-only overrides of `tests/overrides/overrides.toml`, with sources
   beside it, are tested the same way but built into the tester only: small

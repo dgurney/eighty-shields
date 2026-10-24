@@ -420,7 +420,7 @@ The paths are appended with `strcat`, so a folder and a name of more than
 | 0x00 | vtable | Steam 0x0068f848, GOG 0x006724ac: slot 0 the scalar deleting destructor |
 | 0x04 | pointer | the view, or null |
 | 0x08 | handle | the file's, INVALID_HANDLE_VALUE while none is open |
-| 0x0c | handle | the file mapping's, or 0 |
+| 0x0c | handle | the file mapping's, or 0 (on the platform the view) |
 | 0x10 | uint32 | the file's size, from GetFileSize |
 
 `open(path, sequential)` closes what it had, and opens the file that the
@@ -434,6 +434,31 @@ open: CreateFileA's after GetLastError (whose result Steam keeps in a local
 and compares with ERROR_FILE_NOT_FOUND, to return 0 either way), the
 mapping's and the view's after close. `close()` unmaps a view, closes a
 mapping and the file, and clears each.
+
+`create(path, size, sequential)` (Steam 0x0064df40, GOG 0x0062afa0, `ret
+0xc`), with which the game writes its saves and `CampaignRecord.hof`, closes
+what it had, keeps the size, makes the file with CreateFileA(GENERIC_READ |
+GENERIC_WRITE, CREATE_ALWAYS), sets its end at the size (whether that works
+or not), maps it with PAGE_READWRITE and FILE_MAP_ALL_ACCESS and zeroes the
+view's `size` bytes; closing writes the view back. The constructor (Steam
+0x0064dd70, GOG 0x0062ae90) gives the fields above their empty values, the
+destructor (0x0064ddf0, 0x0062aed0) is `close`, and Steam's size (0x006106e0)
+and view (0x0060b0f0) are GetFileSize of the handle and the view, which
+GOG's compiler inlined.
+
+On the platform (`civ3/engine/files.cpp`, all `native`, #154) the file is
+the platform's (`platform/file.h`), and its view is guest memory of the
+platform's (`platform::file::map`) that holds the file's bytes, read whole:
+the game never shares a mapping or maps a file twice, so a view is a copy,
+and a writable one, `create`'s, is written back by `unmap`. There is no
+mapping object: the mapping field holds the view's address while there is
+one, which nothing reads: the field keeps the original's meaning of a
+mapping that is open, and lets the tester compare the object whole. An empty file has no view, as
+Windows maps none. Where GOG's code asks GetFileSize of an open mapped file's
+handle (the FLC's load, the PCX reader), the hand-written code takes the
+size that open measured, which a file opened for reading keeps. The view's
+address changes nothing the game reads (#103): the golden master's value
+hashes and saves are those of the build without overrides.
 
 ### The text reader
 

@@ -17,6 +17,7 @@
 #endif
 
 #include <algorithm>
+#include <map>
 #include <cerrno>
 #include <cstring>
 #include <mutex>
@@ -156,6 +157,14 @@ std::optional<size_t> search_slot(Search s) {
 	if (i >= g_searches.size() || !g_searches[i]) return std::nullopt;
 	return i;
 }
+
+// The views of map(), by their addresses.
+struct MappedView {
+	Handle file;
+	uint32_t size;
+	bool writable;
+};
+std::map<uint32_t, MappedView> g_views;
 
 uint64_t filetime(int64_t unix_ns) { return static_cast<uint64_t>(unix_ns / 100) + 116444736000000000ull; }
 
@@ -454,6 +463,43 @@ Error find_close(rc::Cpu&, Search search) {
 	if (!i) return Error::invalid_handle;
 	g_searches[*i].reset();
 	return Error::none;
+}
+
+View map(rc::Cpu& c, Handle file, bool writable) {
+	// Windows maps for writing only a file open for reading and writing.
+	if (const auto [fd, denied] = fd_of(file, writable ? reading | writing : reading); denied != Error::none)
+		return {0, denied};
+	const Position p = size(c, file);
+	if (p.error != Error::none) return {0, p.error};
+	// Windows maps no empty file, and guest memory holds 4 GiB.
+	if (!p.offset || p.offset > UINT32_MAX) return {0, Error::other};
+	const auto bytes = static_cast<uint32_t>(p.offset);
+	const uint32_t a = rc::vm_reserve(0, bytes, "file view");
+	if (!a) return {0, Error::other};
+	rc::vm_commit(a, bytes);
+	if (const Transfer t = read_at(c, file, 0, a, bytes); t.error != Error::none) {
+		rc::vm_release(a);
+		return {0, t.error};
+	}
+	std::lock_guard lk(g_lock);
+	g_views[a] = {file, bytes, writable};
+	return {a, Error::none};
+}
+
+Error unmap(rc::Cpu& c, uint32_t view) {
+	MappedView v;
+	{
+		std::lock_guard lk(g_lock);
+		const auto it = g_views.find(view);
+		if (it == g_views.end()) return Error::invalid_parameter;
+		v = it->second;
+		g_views.erase(it);
+	}
+	Error e = Error::none;
+	if (v.writable) e = write_at(c, v.file, 0, view, v.size).error;
+	if (e != Error::none) RC_WARN("writing back a view of %u bytes failed", v.size);
+	rc::vm_release(view);
+	return e;
 }
 
 Transfer read_at(rc::Cpu& c, Handle file, uint64_t offset, uint32_t buffer, uint32_t count) {

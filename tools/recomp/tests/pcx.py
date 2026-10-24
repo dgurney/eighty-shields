@@ -14,16 +14,15 @@ RECT, which the world sets), a delegate of the engine's surface, palettes
 with a jgl palette and its lookup tables, the engine's palette list, the
 file's bytes, and stubs of the game functions that would need the rest of
 the engine: the tables the surface holds, and the flc test's stubs where it
-has them (shared by entry: the mapped file's constructor, the palette's
-constructor and destructor), with that test's places for what they read;
-operator new and delete are the other tests' stubs, which allocate from the
-world's heap. The mapped file's open, hand-written, runs on the
-test's own stubs of the Win32 functions it calls (import_stub_bodies), which
-find the world's file by its whole name and map its bytes, or fail as the
-state says. The jgl surface's unlock, which the decoders call after writing,
-goes on with an FNV-1a hash of the surface's pixels in the call log, and the
-jgl palette's SetRGB with one of the colours it is given, so that the pixels
-and the palette are compared after every call.
+has them (shared by entry: the palette's constructor and destructor), with
+that test's places for what they read; operator new and delete are the other
+tests' stubs, which allocate from the world's heap. The mapped file (which
+the text test tests) maps the world's file, which a file system of
+files.py's holds, found by its whole name, or fails as the state says. The
+jgl surface's unlock, which the decoders call after writing, goes on with an
+FNV-1a hash of the surface's pixels in the call log, and the jgl palette's
+SetRGB with one of the colours it is given, so that the pixels and the
+palette are compared after every call.
 
 Each state is a script of calls that a driver runs: the front end, the two
 decoders and the four lines, the surface's constructor, destructors,
@@ -69,8 +68,8 @@ import types
 from dataclasses import dataclass, field
 
 from .. import registers
-from . import flc, templates as T
-from .flc import W_DATA, W_HANDLE, W_OPEN, W_SIZE, hash_bytes, log_eax
+from . import files, flc, templates as T
+from .flc import hash_bytes, log_eax
 from .gen_funcs import copy_snippet, globals_init
 from .harness import BIG, ESP0, M32, OPT_FUNC, OPT_NO_DEMAND, STACK, Snippet, StateGen, Test
 
@@ -80,19 +79,19 @@ NAMES = ("pcx_decode", "pcx_decode16", "pcx_decode8", "dotted_hline16", "dotted_
          "surface_init", "surface_create", "pcx_read")
 
 # The world, at the start of BIG: what the stubs and guest methods read. The
-# flc test's stubs, which this test shares (the mapped file's constructor,
-# the palette's constructor and destructor), and this test's own Win32
-# stubs read that test's places (flc.W_*): the file's bytes and size,
-# whether it opens and its handle, the next palette of the pool that the
-# palette list makes, the jgl palette that the palettes' slot 0 makes, and the one
-# the palette's constructor gives (the decoder's local palette's, which the
-# game's has none of). After them this test's: the engine surface's
-# delegate, what the jgl surface's creation returns and the extra pixels of
-# the pitch it gives, whether the file's mapping and view fail, and the name
-# the file is found by.
+# flc test's stubs, which this test shares (the palette's constructor and
+# destructor), read that test's places (flc.W_*): the next palette of the
+# pool that the palette list makes, the jgl palette that the palettes' slot
+# 0 makes, and the one the palette's constructor gives (the decoder's local
+# palette's, which the game's has none of). After them this test's: the
+# engine surface's delegate, what the jgl surface's creation returns and the
+# extra pixels of the pitch it gives.
 W_LOCAL_JGL, W_JGL_PALETTE, VT_PALETTE = flc.W_CONSTRUCTED_JGL, flc.W_JGL_PALETTE, flc.VT_PALETTE
-W_DELEGATE, W_CREATE, W_PITCH_EXTRA, W_MAP_FAIL, W_VIEW_FAIL = (BIG + 0x30 + 4 * k for k in range(5))
-W_NAME = BIG + 0x80
+W_DELEGATE, W_CREATE, W_PITCH_EXTRA = (BIG + 0x30 + 4 * k for k in range(3))
+# The file system of files.py with the file the mapped file maps
+# (files.one_file), whose record's bytes and size a script sets.
+FS_AT = BIG + 0x22000
+W_DATA, W_SIZE = FS_AT + files.F_DATA, FS_AT + files.F_SIZE
 # The objects: the jgl surface (below), palettes with and without their jgl
 # palette, the jgl palette (vtable, lookup tables), jgl's object, the
 # delegate and the default font, which surface_set_font takes if its second
@@ -291,9 +290,8 @@ def guests():
 
 def stubs(release: str) -> dict:
     """The game functions that the test stubs, by their overrides.toml
-    names: their Guests, and the flc test's
-    stubs of the mapped file's constructor and the palette's constructor and
-    destructors. The tables that the surface holds
+    names: their Guests, and the flc test's stubs of the palette's
+    constructor and destructors. The tables that the surface holds
     are left as they are. Steam's surface_lock16 is the original's code but
     for its tail jump through the jgl surface's vtable, which the tester
     cannot copy, here a call."""
@@ -308,40 +306,7 @@ def stubs(release: str) -> dict:
                                           "ret", "1:", "mov eax, dword ptr [ecx]", "call dword ptr [eax+0x20]",
                                           "ret"), this=True, game=True)
     shared = flc.stubs(release)
-    return out | {n: shared[n] for n in ("palette_construct", "palette_destruct", "palette_delete",
-                                         "mapped_file_construct") if n in shared}
-
-
-def import_stub_bodies(last_error: int) -> dict[str, tuple[tuple[str, ...], int]]:
-    """The test's stubs of the Win32 functions that the mapped file opens the
-    world's file with, as (body, stack arguments) by name: FindFirstFileA
-    and CreateFileA find it by its whole name, which the world gives, if the
-    world says it opens; CreateFileMappingA and MapViewOfFile map its bytes,
-    unless the world says they fail; and GetFileSize gives its size.
-    `last_error` is the stubs' last error."""
-    def err(code: int) -> str:
-        return f"mov dword ptr [{last_error:#x}], {code}"
-
-    def find(nargs: int, handle: tuple[str, ...]) -> tuple[str, ...]:
-        """The world's file found if the path is its name and it opens:
-        its handle (`handle` may change it in eax), else -1, the file not
-        found."""
-        return ("push esi", "push edi", "mov esi, dword ptr [esp+12]", f"mov edi, {W_NAME:#x}",
-                "1:", "mov al, byte ptr [esi]", "cmp al, byte ptr [edi]", "jne 8f", "inc esi", "inc edi",
-                "test al, al", "jnz 1b", f"cmp dword ptr [{W_OPEN:#x}], 0", "je 8f",
-                f"mov eax, dword ptr [{W_HANDLE:#x}]", *handle, "pop edi", "pop esi", f"ret {4 * nargs}",
-                "8:", "pop edi", "pop esi", err(2), "or eax, -1", f"ret {4 * nargs}")
-    return {"FindFirstFileA": (find(2, ("xor eax, 0x5a5a",)), 2),
-            "FindClose": (("mov eax, 1", "ret 4"), 1),
-            "CreateFileA": (find(7, ()), 7),
-            "CreateFileMappingA": ((f"cmp dword ptr [{W_MAP_FAIL:#x}], 0", "je 1f", err(8), "xor eax, eax", "ret 24",
-                                    "1:", "mov eax, dword ptr [esp+4]", "xor eax, 0x1234", "ret 24"), 6),
-            "MapViewOfFile": ((f"cmp dword ptr [{W_VIEW_FAIL:#x}], 0", "je 1f", err(8), "xor eax, eax", "ret 20",
-                               "1:", f"mov eax, dword ptr [{W_DATA:#x}]", "ret 20"), 5),
-            "UnmapViewOfFile": (("mov eax, 1", "ret 4"), 1),
-            "CloseHandle": (("mov eax, 1", "ret 4"), 1),
-            # GetFileSize(handle, &high): the world's file size.
-            "GetFileSize": ((f"mov eax, dword ptr [{W_SIZE:#x}]", "ret 8"), 2)}
+    return out | {n: shared[n] for n in ("palette_construct", "palette_destruct", "palette_delete") if n in shared}
 
 
 def driver(name: str, targets: dict[str, str], kept: dict[str, tuple[int, int]]) -> Snippet:
@@ -501,13 +466,12 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
         st.write(IN + size, case.after)
     st.write(IN2, case.data2)
     # The flc test's places, then this test's.
-    w32(BIG, IN, size, case.opens, rng.getrandbits(32))
+    st.write(FS_AT, files.one_file(case.name, IN, size, case.opens, case.map_fails, case.view_fails))
+    w32(files.FS_PTR, FS_AT)
     w32(flc.W_POOL, POOL)
     w32(W_JGL_PALETTE, JGL_PAL)
     w32(W_LOCAL_JGL, JGL_PAL if case.local_jgl else 0)
-    w32(W_DELEGATE, DELEGATE_AT if case.delegate else 0, case.create, case.pitch_extra, case.map_fails,
-        case.view_fails)
-    st.write(W_NAME, case.name + b"\0")
+    w32(W_DELEGATE, DELEGATE_AT if case.delegate else 0, case.create, case.pitch_extra)
     # The engine's surfaces as their constructor leaves them, but for their
     # jgl surface and what the case says; the one for the constructor of
     # random bytes.
@@ -806,8 +770,9 @@ def read_cases(rng: random.Random) -> list[tuple[str, Case]]:
                        (b"Art.d\\Test", b"Art.d\\Test"), (b"Test.", b"Test."), (b"a", b"a.pcx"),
                        (b"x" * 0x70, b"x" * 0x70 + b".pcx"), (b"x" * 0x70 + b".", b"x" * 0x70 + b".")):
         for flags in (0, OWN):
-            add(f"name {path!r} found as {name!r} flags {flags}", Script().read(path, flags, PALETTE_AT * (1 - flags)),
-                name=name)
+            # The file system's names are short: a longer one is found by none.
+            add(f"name {path!r} looked for as {name!r} flags {flags}",
+                Script().read(path, flags, PALETTE_AT * (1 - flags)), name=name)
     for flags in (0, OWN, FROM_LIST):
         add(f"no path flags {flags}", Script().read(None, flags, PALETTE_AT))
         add(f"missing flags {flags}", Script().read(NAME, flags), opens=False)
