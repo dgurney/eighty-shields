@@ -570,7 +570,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   `civ3_names.h` whose names, overlap otherwise is refused; a named global
   whose place would be in a larger one's from elsewhere in the image
   (Steam's `object_arena`, in the C runtime's constructor table `__xc_a`)
-  has a place of its own instead, above the import table's. An entry's
+  has a place of its own instead, above the import table's, and so does one
+  that `apart` keeps there: the network object, whose queue of animations
+  spans half a MiB that the original reaches both from the object's address
+  and from its arrays', which is why the region is 1 MiB. An entry's
   `globals` sets named globals in every state to a value of a kind, like an
   argument, in the order it lists them, and a dword in one as
   `<global>+<offset>` (the lock-table lock's entry, which must not be null);

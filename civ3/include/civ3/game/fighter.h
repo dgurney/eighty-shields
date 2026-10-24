@@ -83,6 +83,15 @@ Unit defensive_bombarder(rc::Cpu& c, Fighter f, Unit attacker, Unit defender);
 // battles of a unit's class. The debug bits that reveal the map are
 // cleared first in a network game.
 bool shows_battle(rc::Cpu& c, Fighter f, Unit attacker, Unit defender, bool always);
+// The zone of control's free attack on a unit that moves from one tile to a
+// neighbouring one (civ3/game/zone_of_control.cpp, docs/re/combat.md, "Zones
+// of control"): of the enemy units it sees next to both tiles, of its own
+// class, the strongest that exerts a zone of control (or for a sea unit, a
+// coastal city's defences), which takes a hit point from it if it wins one
+// round against the unit's defence. A land or sea unit with at most a hit
+// point left, an aircraft and a unit without a defence are let through.
+void apply_zone_of_control(rc::Cpu& c, Fighter f, Unit u, int32_t from_x, int32_t from_y, int32_t to_x,
+                           int32_t to_y);
 
 // Bombardment (civ3/game/bombard.cpp, docs/re/combat.md, "Bombardment").
 // Whether a unit's bombard of (x, y) wins one of its rate of fire's rounds
@@ -123,3 +132,4 @@ CIV3_NATIVE(thiscall, civ3::fighter::bombard_roll, fighter_bombard_roll);
 CIV3_NATIVE(thiscall, civ3::fighter::collateral_damage, fighter_collateral_damage);
 CIV3_NATIVE(thiscall, civ3::fighter::bombard_city, fighter_bombard_city);
 CIV3_NATIVE(thiscall, civ3::fighter::bombard_tile, fighter_bombard_tile);
+CIV3_NATIVE(thiscall, civ3::fighter::apply_zone_of_control, fighter_apply_zone_of_control);

@@ -48,6 +48,8 @@
 #   constants   immediates of the original's code that are numbers but
 #               fall in the image's data, which the tester's copies would
 #               relocate as addresses otherwise, as [numbers]
+#   states      the tester's random states of its test, more than the
+#               suite's for a function whose paths its states rarely reach
 #   dead_args   true for a cdecl function whose stack arguments no caller
 #               reads after it returns, which the recompiler checks of each
 #               call (overrides.check_dead_args): the tester does not
@@ -194,8 +196,8 @@ scenario = { steam = 0x009e5d08, gog = 0x009c3508 }
 fighter = { steam = 0x009e9b48, gog = 0x009c7348 }
 # The network game's object (C3X's p_mp_object), whose despawn of a unit the
 # choice of defender asks for (docs/re/combat.md, "Who can defend"), as far
-# as the end of its queue of animations, which a bombard writes
-# (civ3/game/animation_queue.cpp): the tester keeps it in one piece, apart.
+# as the end of its queue of animations, which a bombard and the zone of
+# control write (civ3/game/animation_queue.cpp): the tester keeps it in one piece, apart.
 mp_object = { steam = 0x00765300, gog = 0x0074af60, size = 0x7a270, apart = true }
 # The main screen (C3X's p_main_screen_form) and the message log, which a
 # bombard's messages go to; the screen's flag that a tile needs redrawing
@@ -3052,6 +3054,50 @@ recompiled = true
 [message_log_add]
 steam = 0x0055f810
 gog = 0x005540d0
+recompiled = true
+
+# The zone of control's free attack on a unit that moves from a place to a
+# neighbour (C3X's Fighter_apply_zone_of_control), of a unit of a world mostly
+# from its own place.
+[fighter_apply_zone_of_control]
+steam = 0x004ae370
+gog = 0x004a76b0
+args = ["ecx=pointer", "query-unit", "query-here-x", "query-here-y", "query-pass-x", "query-pass-y"]
+globals = { map = "map-world" }
+returns = "none"
+# Few states get past the odds and the screen's preferences to the
+# animation.
+states = 1024
+level = "native"
+
+# What it calls besides bombardment's: a city's defence against ships (C3X's
+# City_sum_buildings_naval_power), whether a city is a town with a defence
+# [guess], whether a unit's art has an animation of a kind, a sound (C3X's
+# play_sound_effect), and the message of a unit's animation to the other
+# players of a network game [guess].
+[city_naval_defence]
+steam = 0x004c8860
+gog = 0x004c1280
+recompiled = true
+
+[city_is_walled_town]
+steam = 0x00439a00
+gog = 0x00437e60
+recompiled = true
+
+[animation_info_has]
+steam = 0x00405e90
+gog = 0x00405890
+recompiled = true
+
+[play_sound_effect]
+steam = 0x00541d30
+gog = 0x00537700
+recompiled = true
+
+[mp_send_unit_animation]
+steam = 0x0046e220
+gog = 0x0046b9f0
 recompiled = true
 
 # Moving between tiles and transport (civ3/game/unit_moves.cpp,

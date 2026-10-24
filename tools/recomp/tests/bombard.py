@@ -109,7 +109,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     cq = ctx["city-query"]
     ctx["bombard"] = {"city": city, "x": cq["x"], "y": cq["y"]}
     # The target of its automatic bombardment.
-    near = q["near_places"]
+    near = [(x, y) for _, x, y, _ in q["near_units"]]
     target = rng.choice([(cq["x"], cq["y"]), (cq["x"], cq["y"]), rng.choice(near) if near else (q["x"], q["y"]),
                          (-1, -1), (q["x"] + 3, q["y"] - 1)])
     st.write(q["unit"] + UNIT_BOMBARD_TARGET, struct.pack("<ii", *target))
@@ -146,7 +146,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return d
     if base == "bombard-x":
         e = edge if edge is not None else rng.choices(range(5), (5, 8, 2, 2, 1))[0]
-        near = q["near_places"]
+        near = [(x, y) for _, x, y, _ in q["near_units"]]
         b["target"] = [(b["x"], b["y"]), rng.choice(near) if near else (q["x"], q["y"]), (q["x"], q["y"]),
                        (NEIGHBOUR, NEIGHBOUR), (-1, rng.randrange(3))][e]
         return b["target"][0] & M32

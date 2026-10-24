@@ -141,12 +141,13 @@ order and register arguments as "<register>=<kind>":
   query-x, query-y, query-game-setup, query-civ, query-at-x, query-at-y,
   query-filter, query-filter-arg, query-passenger, query-direction,
   query-step-x, query-step-y, query-here-x, query-here-y, query-rival,
-  query-strength, query-near: a unit of a world
+  query-strength, query-near, query-pass-x, query-pass-y: a unit of a world
   of units, armies and stacks on a map-world, with the rules and players
   its queries read, a unit type of such rules, the GAME object's alliances,
   places of such a world and their neighbours, the count's filters and
   their arguments, another unit of the world, a direction, a rival
-  defender and a strength, and a unit around (unit_queries.py);
+  defender and a strength, a unit around, and a neighbour of a place next
+  to a unit around (unit_queries.py);
 - city-world, city-world-units, city-building, city-resource,
   city-unit-type, city-neighbor, city-at-x, city-at-y, city-player,
   city-bitmap, city-bit: a city of a world of cities, with the rules,
@@ -386,7 +387,8 @@ iterators over arrays of objects, the popup's parameters of an unexpected
 count, the text labels' check, the popup of a choice of transports, and
 what the cities' queries call on the game's trade, the players' abilities
 to build, the map's water, a city's citizens, a tile's resource and a hash
-table), are
+table, and the screen, animations, sound and network messages of the
+zone of control), are
 stubs that both
 sides run (hand-written code calls the stub of a function it names, a
 native function's direct calls too, which the tester makes through its
@@ -1401,6 +1403,10 @@ GAME_STUBS = {
     "animator_play_unit": Guest(3, RESULT + ("ret 12",), this=True, game=True),
     "mp_check_current_combat": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "message_log_add": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    # And what the zone of control plays and sends (civ3/game/zone_of_control.cpp):
+    # a sound and a network game's message of a unit's animation.
+    "play_sound_effect": Guest(1, RESULT + ("ret",), game=True),
+    "mp_send_unit_animation": Guest(10, RESULT + ("ret 40",), this=True, game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1440,7 +1446,8 @@ STUBS = {
               0x004f6140: "main_screen_map_message", 0x004e8090: "main_screen_show_tile",
               0x004f8400: "animator_start_battle", 0x004f7ad0: "animator_run", 0x004f9020: "animator_wait",
               0x004f9100: "animator_play_unit", 0x0046bf90: "mp_check_current_combat",
-              0x0055f810: "message_log_add"},
+              0x0055f810: "message_log_add",
+              0x00541d30: "play_sound_effect", 0x0046e220: "mp_send_unit_animation"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -1477,7 +1484,8 @@ STUBS = {
             0x004ed220: "main_screen_map_message", 0x004df6b0: "main_screen_show_tile",
             0x004ef410: "animator_start_battle", 0x004eeb20: "animator_run", 0x004f0010: "animator_wait",
             0x004f00f0: "animator_play_unit", 0x004697b0: "mp_check_current_combat",
-            0x005540d0: "message_log_add"},
+            0x005540d0: "message_log_add",
+            0x00537700: "play_sound_effect", 0x0046b9f0: "mp_send_unit_animation"},
 }
 
 
@@ -2467,7 +2475,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     if base == "path-flags":
                         flags = vals[j]
         path_search.finish(rng, st, ctx, path)
-        # The kinds that make a unit's world first.
+        # The kinds that make a unit's world first, which the zone of
+        # control's kinds make otherwise (unit_queries.zoc).
+        ctx["unit-kinds"] = {k.base for _, k in args}
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in unit_queries.FIRST):
             if k.base in unit_queries.KINDS:
                 vals[j] = unit_queries.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
@@ -3693,7 +3703,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             desc = f"{who} against {EXE}:{va:08x}" + (f" at {bits}-bit precision" if len(ov.precision) > 1 else "")
             tests.append(Test(snip, "overrides", f"override {ov.name}", desc, gen,
                               gpr_masks=dict(gpr), opts=opts,
-                              nstates=enumerated + (WORLD_STATES if "files" in process else RANDOM_STATES),
+                              nstates=enumerated + (ov.states or (WORLD_STATES if "files" in process
+                                                                  else RANDOM_STATES)),
                               ret_label=ret,
                               functions=tuple((EXE, f) for f in copied), state_key=f"overrides:{ov.name}",
                               dead=dead, keeps=keeps,

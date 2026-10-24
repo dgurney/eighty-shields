@@ -452,6 +452,14 @@ void game_views() {
 	CHECK_EQ(rc::rd32(m, kUnit + 0x1f0), 2u);
 	CHECK_EQ(u.escorters().io().fourcc().addr, kUnit + 0x1f8 + 8);
 	CHECK_EQ(u.animation().vtable().addr, kUnit + 0x27c);
+	u.animation().direction() = 6;
+	u.animation().queued_kind() = Animation::idle;
+	u.animation().info().set(0x30000);
+	u.animation().unknown_111() = 1;
+	CHECK_EQ(rc::rd32(m, kUnit + 0x284), 6u);
+	CHECK_EQ(rc::rd32(m, kUnit + 0x288), 1u);
+	CHECK_EQ(rc::rd32(m, kUnit + 0x360), 0x30000u);
+	CHECK_EQ(rc::rd8(m, kUnit + 0x38d), 1u);
 	CHECK_EQ(Unit::take_turn, 0x54u);
 	CHECK_EQ(Unit::standing_orders, 0x58u);
 	CHECK_EQ(Unit::slot_count, 28u);

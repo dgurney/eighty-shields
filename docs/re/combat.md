@@ -1,8 +1,8 @@
 # Combat
 
-The battle, the choice of a tile's defender and bombardment (#110).
-Addresses are Steam's, then GOG's; names with a class prefix are C3X's
-(`docs/research/community-re.md`), as guides only.
+The battle, the choice of a tile's defender, bombardment and the zones of
+control (#110). Addresses are Steam's, then GOG's; names with a class
+prefix are C3X's (`docs/research/community-re.md`), as guides only.
 
 ## The Fighter
 
@@ -319,6 +319,80 @@ memory, and the battle's preferences mostly show the battles of a unit
 class. The screen's, the animator's, the units' and the cities' changes are
 stubs, whose calls the log compares; the defender's choice is the
 original's copy.
+## Zones of control
+
+`fighter::apply_zone_of_control` (0x004ae370, 0x004a76b0, C3X's
+`Fighter_apply_zone_of_control`, `civ3/game/zone_of_control.cpp`) is the
+free attack on a unit that moves from one tile to a neighbour: a thiscall
+of the Fighter (read only by the battle's visibility it passes it to) with
+the unit, the place it leaves and the one it enters (`ret 0x14`). Its
+callers are C3X's `Unit_move_to_adjacent_tile` (0x005c7a40) and Steam
+0x005d3180; it runs 2,340 times in the golden master's sessions. In order:
+
+1. A unit without a defence (`unit_defence_strength` 0 or less) passes, and
+   so does a land or a sea unit with at most a hit point left
+   (`unit_max_hit_points` less its damage, through `clamp_int` to 0 to 9999).
+   An aircraft goes on, but meets nothing below.
+2. For each of the 8 neighbours of the place it leaves (`neighbor_offset`'s
+   1 to 8, wrapped), on the map and next to the place it enters (the
+   `map_distance_x` and `map_distance_y` of the two, added and halved,
+   is 1), it looks for the strongest attacker, which starts at 0:
+   - a sea unit, where the tile is water or has a city: first the city
+     there (`city_at`), where the unit is visible to its owner and an
+     enemy's to it (`player_is_enemy_unit` of the owner), with the sum of
+     its buildings' naval defence (C3X's `City_sum_buildings_naval_power`,
+     0x004c8860: the 0xc8 of the buildings it has that its owner's techs
+     have not made obsolete, their 0xe0);
+   - a land unit, where the tile is land; any other class meets nothing;
+   - then, on a tile `map_in_bounds` lets through, the units on it of the
+     moving unit's class that exert a zone of control: those with an
+     attack, or a bombard that is not a cruise missile's, that are in an
+     army, on a fortress (the tile's `has_fortress(0)` at their own place)
+     or, of a land unit, in a town with a defence (0x00439a00: a city no
+     larger than the RULE's largest town and city, `scenario_city_level_max_size`
+     and the dword after it, whose 0x004c8270 is above 0); else those whose type's `zone_of_control` is set. The
+     unit must be visible to the owner of such a unit and an enemy's to it.
+     Its strength is the greater of its attack and its bombard, and it
+     faces back along the step (`path_opposite` of the direction).
+   A stronger one takes the place; of equals the first stays.
+3. Without one, the unit passes. Else the unit holds out where the game's
+   random number of 0 to 1023 (`random_int` of `Game::random`, the one
+   draw) is below its chance, D << 14 / ((D << 4) + strength) with D its
+   defence, clamped to 1 to 1023 in 32 bits: the odds of a round against a
+   defence sixteen times its own.
+4. Otherwise it loses a hit point (its damage plus 1, 0 where that would
+   wrap). Before that, the attack is shown: for a city, where the city or
+   the unit is the screen player's, sound 0x11 (C3X's `play_sound_effect`);
+   for a unit whose animation has its byte 0x111 set and whose battle the
+   screen shows (`fighter_shows_battle`), the screen turns to the place entered (0x004e8090, not in a
+   network game), the animator runs what it has (0x004f7ad0), the unit
+   faces the moving one (its animation's `direction`), and, where the
+   game's preferences show the battles of both units' classes
+   (`fighter_shows_battle` again, without the check of sight), the game
+   sets the byte
+   at Steam 0x00a4a9d0 (`battle_animating`), plays the unit's fortify
+   animation (kind 7) where it is not fortified and its art has one
+   (0x00405e90, the art's 0x13c table), then its attack (kind 3), and
+   clears the byte and queues the idle kind (1) after it; else it waits
+   500 ms (0x004f9020). A network game sends the animations to the others
+   instead: the fortify one into the network object's queue, and the
+   attack one by Steam 0x0046e220 with `timeGetTime`.
+
+The queue is inlined, as in the bombardment: arrays of 0x2000 in the
+network object from 0x2268 on, its entries' units, kinds, players, three
+bytes and five dwords more, one of them the times (0x3a268). The entries in
+use go up to the last whose time is not 0; the new one goes before the
+first that a byte of 0x2268 does not pin and whose time is later than its
+own, else after them, and those after it move up one. The dwords at
+0x20268 do not move with them (the original's loop leaves that array out),
+which the hand-written one keeps.
+
+The original asks some read-only queries twice (a candidate's attack and
+bombard, the unit's defence, the neighbour's tile); the hand-written one
+asks once. The releases' code is the same but for the frame: the walk of
+a tile's units keeps its next slot 0x2c below the entry esp in Steam and
+0x30 in GOG, and `neighbor_offset`'s dx and dy are at 0x14 and 0x10 in
+both.
 
 ## Testing
 
@@ -349,3 +423,26 @@ never against the Spearman.
 `fighter_shows_battle` has `constants = [0x00800000]`: the preference
 bit falls in the image's `.data`, and the tester would relocate it as an
 address in its copy of the original.
+
+The zone of control moves a unit of those worlds from its place
+(`query-here-x`, `query-here-y`) mostly to a neighbour next to a unit
+around it (`query-pass-x`, `query-pass-y`), which the kind makes an enemy
+of the unit's class with an attack, now and then a strong one against a
+defence of 1, now and then of the screen player's battle, and for a ship
+now and then in a city of the world. The units' animations have an art
+with a table of animations and the byte at 0x111. Few states still get
+past the odds and the game's preferences, so the test has 1024 random
+states (`states` in `civ3/overrides.toml`): in a run, some 400 find an
+attacker, some 150 lose a hit point and a few reach the animation, none
+its second check of the preferences (two stub results with bit 0x400), and
+no city's naval defence is above 0 (the worlds' cities are 0x2c bytes, and
+their buildings are other memory). The golden master's sessions call it
+2,967 times on Steam, 4 of them with an attacker and one with a hit point
+lost, unseen. Neither runs the network game's paths (the tester keeps
+`multiplayer_state` at the image's 0, and the sessions are single-player
+games), so nothing but this reading checks the queue. The tester's whole
+network object
+(`mp_object` with a size and `apart`, 0x7a270 bytes) has a place of its
+own in its relocated data, which is why that region is 1 MiB: the
+original reaches the queue's arrays both from the object's address and
+from an array's.

@@ -110,6 +110,9 @@ class Override:
     # Immediates of the original's code that are numbers, not addresses in
     # the image's data, which the tester's copies keep as they are.
     constants: tuple[int, ...] = ()
+    # The tester's random states of it, where its paths are rare in them, or
+    # 0 for the suite's number.
+    states: int = 0
 
 
 @dataclass(frozen=True)
@@ -279,7 +282,7 @@ def load(path: str, release: str) -> dict[int, Override]:
                                                            {"test", "frame", "keeps", "level", "stray"} if test else
                                                            {"args", "returns", "globals", "thread", "frame",
                                                             "keeps", "precision", "test", "noreturn", "level",
-                                                            "stray", "dead_args", "constants"})
+                                                            "stray", "dead_args", "constants", "states"})
         if unknown:
             raise RecompileError(f"{path}: [{name}] has unknown keys {', '.join(sorted(unknown))}")
         if test and test not in TESTS:
@@ -332,6 +335,9 @@ def load(path: str, release: str) -> dict[int, Override]:
         if not isinstance(constants, list) or not all(isinstance(v, int) and not isinstance(v, bool)
                                                       for v in constants):
             raise RecompileError(f"{path}: [{name}] has constants = {constants!r}, not a list of numbers")
+        states = spec.get("states", 0)
+        if not isinstance(states, int) or isinstance(states, bool) or states < 0:
+            raise RecompileError(f"{path}: [{name}] has states = {states!r}, not a number of states")
         entry = spec.get(release)
         for field_ in sets:
             g, offset = global_field(path, name, field_)
@@ -348,7 +354,7 @@ def load(path: str, release: str) -> dict[int, Override]:
             raise RecompileError(f"{path}: [{name}] and [{out[entry].name}] are both {entry:08x}")
         out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled, tuple(sets.items()),
                               tuple(thread), frame, keeps_frame, keeps_registers, tuple(precision), noreturn, test,
-                              level, dropped, tuple(stray.get(release, ())), dead_args, tuple(constants))
+                              level, dropped, tuple(stray.get(release, ())), dead_args, tuple(constants), states)
     return out
 
 

@@ -51,9 +51,9 @@ BINUTILS = os.environ.get("DIFFTEST_BINUTILS", "" if HOST_X86 else "x86_64-linux
 CODE_BASE = 0x30000000
 DATA, DATA_SIZE = 0x20000000, 0x10000  # pointer-rich random data; memory operands point here
 # Absolute memory operands are relocated here; large globals have places of
-# their own above 64 KiB (gen_overrides.Relocation), the network game's
-# object among them, 0x7a270 bytes to its arrays' end. Pages are filled as code
-# touches them, so the room costs only what a test uses.
+# their own above 64 KiB (gen_overrides.Relocation), the network object's
+# queue among them (civ3/overrides.toml, mp_object), of half a MiB. Pages are
+# filled as code touches them, so the room costs only what a test uses.
 ABS, ABS_SIZE = 0x21000000, 0x100000
 OUT, OUT_SIZE = 0x22000000, 0x1000  # observation slots written by the snippet scaffolding
 STACK, STACK_SIZE = 0x2F000000, 0x10000
