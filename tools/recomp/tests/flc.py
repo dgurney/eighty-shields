@@ -10,10 +10,11 @@ make none of them, so the test builds a world in the BIG region
 (harness.BIG): the FLC, its file's bytes, guest objects whose vtables hold
 guest functions for those methods, and the stubs of the game functions the
 decoder calls that would need the rest of the engine (the mapped file's
-constructor, operator new and delete, the palette's constructor and
+constructor, the palette's constructor and
 destructor, the player's constructor and its setup after open, which here
 gives the player the world's sprite and cache, and the sprite's copy from
-the cache). The mapped file's open, which is hand-written too, maps the
+the cache); operator new and delete are the other tests' stubs, which
+allocate from the world's heap. The mapped file's open, which is hand-written too, maps the
 world's bytes through stubs of the Win32 functions it calls
 (import_stub_bodies). The jgl sprite's `written`, which the handlers call after
 writing the pixels, goes on with an FNV-1a hash of the sprite's pixels in
@@ -77,11 +78,11 @@ DRIVEN = ("flc_construct", "flc_open", "flc_decode_frame", "flc_close")
 
 # The world, at the start of BIG: the fields the stubs and guest objects
 # read. The file's bytes and size, whether the mapped file opens and the
-# handle it gets, operator new's heap (the next free byte and the end) and
-# how many blocks it gives before one fails, the next palette of the pool
-# that the palette list makes, the jgl palette that the palettes'
-# slot 0 makes, and the jgl sprite and the cache that the player gets.
-W_DATA, W_SIZE, W_OPEN, W_HANDLE, W_HEAP, W_HEAP_END, W_NEWS_LEFT, W_POOL = (BIG + 4 * k for k in range(8))
+# handle it gets, the next palette of the pool that the palette list makes,
+# the jgl palette that the palettes' slot 0 makes, and the jgl sprite and
+# the cache that the player gets.
+W_DATA, W_SIZE, W_OPEN, W_HANDLE = (BIG + 4 * k for k in range(4))
+W_POOL = BIG + 0x1c
 W_JGL_PALETTE, W_SPRITE, W_CACHE = BIG + 0x20, BIG + 0x24, BIG + 0x28
 # The jgl palette that the palette's constructor gives a palette: none, as
 # the game's does. The pcx test, which shares the stub, sets one (pcx.py).
@@ -108,8 +109,9 @@ LOG_AREA, LOG_AREA_SIZE = BIG + 0x10000, 0x10000
 PAL_STORE = BIG + 0x20000  # the jgl palette's entries
 PIX_MAIN, PIX_TARGET = BIG + 0x21000, BIG + 0x41000  # 0x20000 bytes each, past the largest frame
 QUEUE = BIG + 0x61000  # the queue of results of the generic stubs (MessageBoxA)
-MALLOC_HEAP, MALLOC_HEAP_SIZE = BIG + 0x70000, 0x8000  # the generic malloc's (the palette list's nodes)
 IN = BIG + 0x80000  # the file's bytes
+# The heap of the generic stubs of operator new and malloc (the palette
+# list's nodes), past the largest file.
 HEAP, HEAP_END = BIG + 0x600000, BIG + 0x1000000
 # The vtables' places, by object.
 VT_SPRITE, VT_PAL, VT_PALETTE, VT_FILE, VT_OWNED, VT_LIST = (VTABLES + 0x40 * k for k in range(6))
@@ -376,14 +378,12 @@ def stubs(release: str) -> dict:
               f"mov eax, dword ptr [{W_CACHE:#x}]", "1:", "mov dword ptr [ecx+0x34], eax", "xor eax, eax",
               "mov dword ptr [ecx+0x38], eax", "mov dword ptr [ecx+0x3c], eax", "mov dword ptr [ecx+0x40], -1",
               "ret 8")
-    # The allocation after W_NEWS_LEFT others fails, and only that one.
-    new = ("mov ecx, dword ptr [esp+4]", f"mov eax, dword ptr [{W_NEWS_LEFT:#x}]",
-           f"dec dword ptr [{W_NEWS_LEFT:#x}]", "test eax, eax", "jz 2f", f"mov eax, dword ptr [{W_HEAP:#x}]",
-           "lea edx, [eax+ecx+7]", "and edx, -8", f"cmp edx, dword ptr [{W_HEAP_END:#x}]", "ja 2f",
-           f"mov dword ptr [{W_HEAP:#x}], edx", "jmp 1f", "2:", "xor eax, eax", "1:", "ret")
+    # Not operator new and delete: the other tests' stubs of them are the
+    # ones hand-written code calls (civ3_operator_new), which a stub of this
+    # test's own could not take the place of for its tests alone, nor in
+    # the copies, which they share (gen_overrides.generate). The world
+    # gives them its heap instead (setup).
     out = {
-        "operator_new": Guest(1, new, game=True),
-        "operator_delete": Guest(1, ("mov eax, 1", "ret"), game=True),
         "mapped_file_construct": Guest(0, (f"mov dword ptr [ecx], {VT_FILE:#x}", "mov dword ptr [ecx+4], 0",
                                            "mov dword ptr [ecx+8], -1", "mov dword ptr [ecx+12], 0", "mov eax, ecx",
                                            "ret"), this=True, game=True),
@@ -503,7 +503,8 @@ class Script:
 class Case:
     """A state: the file (bytes, or the path of a file the driver reads) and
     its size, the script, the sprites' sizes and the world's settings: whether
-    the file opens, how many blocks operator new gives, the palette
+    the file opens, how many blocks the heap gives (operator new's and
+    malloc's, the generic stubs') before they fail, the palette
     list (its nodes and whether it has an arena), and the bytes after the
     file."""
     data: bytes | str
@@ -533,7 +534,8 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
         st.write(IN, case.data)
     if case.after:
         st.write(IN + case.size, case.after)
-    w32(BIG, IN, case.size, case.opens, rng.getrandbits(32), HEAP, HEAP_END, case.news_left, POOL)
+    w32(BIG, IN, case.size, case.opens, rng.getrandbits(32))
+    w32(W_POOL, POOL)
     w32(W_JGL_PALETTE, JGL_PAL, JGL_MAIN, CACHE, 0)
     tw, th = case.target
     w32(JGL_MAIN, VT_SPRITE, PIX_MAIN, case.width, case.height)
@@ -569,8 +571,8 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
     st.write(PATH, path)
     st.write(SCRIPT, case.script.bytes())
     # The generic stubs' thread, heap, call log and queue of results.
-    for a, v in ((G.TLS, 0), (G.LAST_ERROR, 0), (G.THREAD_ID, 1), (G.HEAP, MALLOC_HEAP),
-                 (G.HEAP_START, MALLOC_HEAP), (G.HEAP_END, MALLOC_HEAP + MALLOC_HEAP_SIZE), (G.ALLOC_LEFT, M32),
+    for a, v in ((G.TLS, 0), (G.LAST_ERROR, 0), (G.THREAD_ID, 1), (G.HEAP, HEAP), (G.HEAP_START, HEAP),
+                 (G.HEAP_END, HEAP_END), (G.ALLOC_LEFT, case.news_left),
                  (G.TLS_FAILS, 0), (G.LOG_COUNT, 0), (G.LOG_HASH, G.FNV_BASIS), (G.LOG_PTR, LOG_AREA),
                  (G.LOG_END, LOG_AREA + LOG_AREA_SIZE), (G.RESULTS, QUEUE), (G.RESULTS_START, QUEUE),
                  (G.RESULTS_END, QUEUE + 0x40)):
@@ -723,7 +725,6 @@ def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
     places; `corpus` the files and directories to look for FLC files in;
     `data_dir` where the links to them go (the driver cannot read paths with
     white space)."""
-    from .gen_funcs import label
     by_name = {ov.name: (va, ov) for va, ov in game.items() if ov.test == "flc"}
     if not by_name:
         return []
@@ -733,6 +734,9 @@ def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
     own = {entries[n]: (n, g) for n, g in stubs(release).items()}
     who = types.SimpleNamespace(name="flc")
     closure, copied, infos, imports, stub_of = prepare([by_name[n][0] for n in DRIVEN], who, own)
+    roots = {by_name[n][0] for n in DRIVEN}
+    from .gen_overrides import closure_copies
+    deps = closure_copies(copies, closure, roots)
     if any(infos[f][3] for f in copied):
         raise RuntimeError("flc: the decoder uses the x87, which its test does not set up")
     init = {}
@@ -753,7 +757,7 @@ def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
     data_places(copied, refs)
     check_places("the flc test", refs, relocated)
     at = {n: relocated(a) for n, a in places.items()}
-    from .gen_overrides import import_slots
+    from .gen_overrides import import_slots, root_copy
     slots = {relocated(a): stub_of[n] for a, n in imports.items()}
     objects = {n: guest(f"FLC_{n}", g) for n, (g, _, _) in guests().items()}
     helpers = [guest(n, g) for n, g in driver_guests().items()]
@@ -770,7 +774,8 @@ def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
         hand_written[s.name] = f"civ3_tested_{n}"
     sides = [("hand-written", driver("FLC_drive_hand_written", {n: s.name for n, s in own_copies.items()}, kept),
               list(own_copies.values())),
-             ("recompiled", driver("FLC_drive_recompiled", {n: label(EXE, by_name[n][0], "O") for n in DRIVEN}, kept), [])]
+             ("recompiled", driver("FLC_drive_recompiled", {n: root_copy(copies, by_name[n][0]).name for n in DRIVEN}, kept),
+              [])]
 
     os.makedirs(data_dir, exist_ok=True)
     rng = random.Random(f"flc:{release}")
@@ -790,7 +795,7 @@ def flc_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
             ret = f"R_FLC_{len(tests)}"
             snip = Snippet(["popfd"] + T.save_esp(True) + [f"call {drv.name}", f"{ret}:"] + T.restore_esp(True)
                            + ["ret"])
-            snip.deps = [drv] + extra + [copies[f] for f in closure] + list(stub_of.values()) + \
+            snip.deps = [drv] + extra + deps + list(stub_of.values()) + \
                 list(objects.values()) + helpers
 
             def make(rng_, st, index, cs=cs):

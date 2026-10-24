@@ -14,9 +14,10 @@ RECT, which the world sets), a delegate of the engine's surface, palettes
 with a jgl palette and its lookup tables, the engine's palette list, the
 file's bytes, and stubs of the game functions that would need the rest of
 the engine: the tables the surface holds, and the flc test's stubs where it
-has them (shared by entry: operator new and delete, the mapped file's
-constructor, the palette's constructor and destructor), with that test's
-places for what they read. The mapped file's open, hand-written, runs on the
+has them (shared by entry: the mapped file's constructor, the palette's
+constructor and destructor), with that test's places for what they read;
+operator new and delete are the other tests' stubs, which allocate from the
+world's heap. The mapped file's open, hand-written, runs on the
 test's own stubs of the Win32 functions it calls (import_stub_bodies), which
 find the world's file by its whole name and map its bytes, or fail as the
 state says. The jgl surface's unlock, which the decoders call after writing,
@@ -79,12 +80,11 @@ NAMES = ("pcx_decode", "pcx_decode16", "pcx_decode8", "dotted_hline16", "dotted_
          "surface_init", "surface_create", "pcx_read")
 
 # The world, at the start of BIG: what the stubs and guest methods read. The
-# flc test's stubs, which this test shares (operator new and delete, the
-# mapped file's constructor, the palette's constructor and destructor), and
-# this test's own Win32 stubs read that test's places (flc.W_*): the file's
-# bytes and size, whether it opens and its handle, operator new's heap and
-# how many blocks it gives, the next palette of the pool that the palette
-# list makes, the jgl palette that the palettes' slot 0 makes, and the one
+# flc test's stubs, which this test shares (the mapped file's constructor,
+# the palette's constructor and destructor), and this test's own Win32
+# stubs read that test's places (flc.W_*): the file's bytes and size,
+# whether it opens and its handle, the next palette of the pool that the
+# palette list makes, the jgl palette that the palettes' slot 0 makes, and the one
 # the palette's constructor gives (the decoder's local palette's, which the
 # game's has none of). After them this test's: the engine surface's
 # delegate, what the jgl surface's creation returns and the extra pixels of
@@ -116,8 +116,7 @@ SCRIPT = BIG + 0x4000
 LOG_AREA, LOG_AREA_SIZE = BIG + 0x10000, 0x10000
 LUTS = BIG + 0x20000  # the RGB555 table, then the RGB565 one
 QUEUE = BIG + 0x21000
-MALLOC_HEAP, MALLOC_HEAP_SIZE = BIG + 0x22000, 0x8000
-HEAP, HEAP_END = BIG + 0x30000, BIG + 0xc0000  # operator new's
+HEAP, HEAP_END = BIG + 0x30000, BIG + 0xc0000  # the generic stubs' of operator new and malloc
 IN2 = BIG + 0xc0000  # a second file's bytes, made for the edge cases
 IN = BIG + 0x100000  # the file's bytes, up to 2 MiB
 PIX, PIX_SIZE = BIG + 0x300000, 0xC00000  # the jgl surface's pixels, to the end of BIG
@@ -293,8 +292,8 @@ def guests():
 def stubs(release: str) -> dict:
     """The game functions that the test stubs, by their overrides.toml
     names: their Guests, and the flc test's
-    stubs of operator new and delete, the mapped file's constructor and the
-    palette's constructor and destructors. The tables that the surface holds
+    stubs of the mapped file's constructor and the palette's constructor and
+    destructors. The tables that the surface holds
     are left as they are. Steam's surface_lock16 is the original's code but
     for its tail jump through the jgl surface's vtable, which the tester
     cannot copy, here a call."""
@@ -309,8 +308,8 @@ def stubs(release: str) -> dict:
                                           "ret", "1:", "mov eax, dword ptr [ecx]", "call dword ptr [eax+0x20]",
                                           "ret"), this=True, game=True)
     shared = flc.stubs(release)
-    return out | {n: shared[n] for n in ("palette_construct", "palette_destruct", "palette_delete", "operator_new",
-                                         "operator_delete", "mapped_file_construct") if n in shared}
+    return out | {n: shared[n] for n in ("palette_construct", "palette_destruct", "palette_delete",
+                                         "mapped_file_construct") if n in shared}
 
 
 def import_stub_bodies(last_error: int) -> dict[str, tuple[tuple[str, ...], int]]:
@@ -452,7 +451,8 @@ class Case:
     palette, the default palette, the jgl surface's size, bits and clip RECT
     before the script, and the bytes after the file; the name the file is
     found by, whether it opens, its mapping or view fails, a second file (at
-    IN2), how many blocks operator new gives, the palette list's nodes and
+    IN2), how many blocks the heap gives (operator new's and malloc's, the
+    generic stubs') before they fail, the palette list's nodes and
     whether it has an arena; whether surface_create is making a jgl surface,
     and the engine surface's own palette, jgl flags, kind and blocks."""
     data: bytes | str
@@ -501,7 +501,8 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
         st.write(IN + size, case.after)
     st.write(IN2, case.data2)
     # The flc test's places, then this test's.
-    w32(BIG, IN, size, case.opens, rng.getrandbits(32), HEAP, HEAP_END, case.news_left, POOL)
+    w32(BIG, IN, size, case.opens, rng.getrandbits(32))
+    w32(flc.W_POOL, POOL)
     w32(W_JGL_PALETTE, JGL_PAL)
     w32(W_LOCAL_JGL, JGL_PAL if case.local_jgl else 0)
     w32(W_DELEGATE, DELEGATE_AT if case.delegate else 0, case.create, case.pitch_extra, case.map_fails,
@@ -563,8 +564,8 @@ def setup(rng: random.Random, st, case: Case, entries: dict[str, int], places: d
     st.write(STRINGS, bytes(case.script.strings))
     st.write(SCRIPT, case.script.bytes())
     # The generic stubs' thread, heap, call log and queue of results.
-    for a, v in ((G.TLS, 0), (G.LAST_ERROR, 0), (G.THREAD_ID, 1), (G.HEAP, MALLOC_HEAP),
-                 (G.HEAP_START, MALLOC_HEAP), (G.HEAP_END, MALLOC_HEAP + MALLOC_HEAP_SIZE), (G.ALLOC_LEFT, M32),
+    for a, v in ((G.TLS, 0), (G.LAST_ERROR, 0), (G.THREAD_ID, 1), (G.HEAP, HEAP), (G.HEAP_START, HEAP),
+                 (G.HEAP_END, HEAP_END), (G.ALLOC_LEFT, case.news_left),
                  (G.TLS_FAILS, 0), (G.LOG_COUNT, 0), (G.LOG_HASH, G.FNV_BASIS), (G.LOG_PTR, LOG_AREA),
                  (G.LOG_END, LOG_AREA + LOG_AREA_SIZE), (G.RESULTS, QUEUE), (G.RESULTS_START, QUEUE),
                  (G.RESULTS_END, QUEUE + 0x40)):
@@ -837,7 +838,6 @@ def pcx_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
     places; `corpus` the files and directories to look for PCX files in;
     `data_dir` where the links to them go (the driver cannot read paths with
     white space)."""
-    from .gen_funcs import label
     by_name = {ov.name: (va, ov) for va, ov in game.items() if ov.test == "pcx"}
     if not by_name:
         return []
@@ -847,6 +847,9 @@ def pcx_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
     own = {entries[n]: (n, g) for n, g in stubs(release).items()}
     who = types.SimpleNamespace(name="pcx")
     closure, copied, infos, imports, stub_of = prepare([by_name[n][0] for n in NAMES], who, own)
+    roots = {by_name[n][0] for n in NAMES}
+    from .gen_overrides import closure_copies
+    deps = closure_copies(copies, closure, roots)
     if any(infos[f][3] for f in copied):
         raise RuntimeError("pcx: the decoders use the x87, which their test does not set up")
     init = {}
@@ -875,7 +878,7 @@ def pcx_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
     data_places(copied, refs)
     check_places("the pcx test", refs, relocated)
     at = {n: relocated(a) for n, a in places.items()}
-    from .gen_overrides import import_slots
+    from .gen_overrides import import_slots, root_copy
     slots = {relocated(a): stub_of[n] for a, n in imports.items()}
     objects = {n: guest(f"PCX_{n}", g) for n, (g, _, _) in guests().items()}
     helpers = [guest(n, g) for n, g in driver_guests().items()]
@@ -892,7 +895,8 @@ def pcx_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
         kept[n] = (registers.part_bits(parts >> 3 & 7), registers.part_bits(parts >> 6 & 7))
     sides = [("hand-written", driver("PCX_drive_hand_written", {n: s.name for n, s in own_copies.items()}, kept),
               list(own_copies.values())),
-             ("recompiled", driver("PCX_drive_recompiled", {n: label(EXE, by_name[n][0], "O") for n in NAMES}, kept),
+             ("recompiled", driver("PCX_drive_recompiled", {n: root_copy(copies, by_name[n][0]).name for n in NAMES},
+                                  kept),
               [])]
 
     os.makedirs(data_dir, exist_ok=True)
@@ -928,7 +932,7 @@ def pcx_tests(game: dict, entries: dict[str, int], release: str, img, prog, prep
             ret = f"R_PCX_{len(tests)}"
             snip = Snippet(["popfd"] + T.save_esp(True) + [f"call {drv.name}", f"{ret}:"] + T.restore_esp(True)
                            + ["ret"])
-            snip.deps = [drv] + extra + [copies[f] for f in closure] + list(stub_of.values()) + \
+            snip.deps = [drv] + extra + deps + list(stub_of.values()) + \
                 list(objects.values()) + helpers
 
             def make(rng_, st, index, cs=cs):

@@ -221,7 +221,10 @@ def record_file(rng: random.Random, name: str, edge: int | None, small: bool = F
     LENGTH_EDGES, then a cut at each field, with each count of COUNT_EDGES
     (with `small`, as a section's records have them, a few)."""
     fmt = FORMATS[name]
-    keys = {item[1] for item in fmt if item[0] == "n"}
+    # In the format's order: a set's order of strings changes from one
+    # process to the next (PYTHONHASHSEED), and with it which count each
+    # random number went to, so that no two runs had the same states.
+    keys = list(dict.fromkeys(item[1] for item in fmt if item[0] == "n"))
     if small:
         counts = {k: rng.randrange(4) for k in keys}
     elif edge is not None:

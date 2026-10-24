@@ -440,6 +440,7 @@ import json
 import math
 import os
 import random
+import re
 import types
 import zlib
 from dataclasses import dataclass
@@ -3539,10 +3540,17 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         {a: 4 for _, a in gnames.imports.values()}
     check_places("civ3_names.h", named_places, relocated)
 
+    def constants(f: int) -> tuple[int, ...]:
+        """The immediates of f's code that are numbers (Override.constants):
+        its own override's, whichever test copies it, as the copy is made
+        once for all of them."""
+        return by_entry[f].constants if f in by_entry else ()
+
     def guest(name: str, g: Guest) -> Snippet:
-        if name not in guests:
-            guests[name] = guest_snippet(name, g)
-        return guests[name]
+        snip = guest_snippet(name, g)
+        if name in guests and guests[name].lines != snip.lines:
+            raise RuntimeError(f"guest {name} is not the one an earlier test made, which every test shares")
+        return guests.setdefault(name, snip)
 
     def prepare(roots: list[int], ov, own: dict[int, tuple[str, Guest]] | None = None):
         """The functions `roots` call, copied (copies) or stubbed: (closure,
@@ -3563,8 +3571,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         copied = [f for f in closure if f not in stubbed]
         imports = import_calls(prog, ov, copied)
         infos = {f: sealed(prog.functions[f], function_info(img, prog.functions[f], ch,
-                                                             lambda *a: relocate(*a, relocated, getattr(ov, "constants", ())), COPY_MAX,
-                                                             frame_lea=True))
+                                                             lambda *a, f=f: relocate(*a, relocated, constants(f)),
+                                                             COPY_MAX, frame_lea=True))
                  for f in copied}
         # A function that its callers only tail-jump to returns from them
         # through their return address (Steam's sin's exits), as in the game.
@@ -3576,6 +3584,10 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             # The stub has the label O_<entry>; a stubbed function's own copy
             # P_<entry>, under its entry's key negated.
             key = -f if f in stubs or f in roots and f in world_stubbed else f
+            if key in copies and copies[key].copy_of is None:
+                # An earlier test stubbed it under the label that the
+                # copy would have.
+                raise RuntimeError(f"{ov.name}: copies {f:08x}, which an earlier test stubs")
             if key not in copies:
                 copies[key] = copy_snippet(EXE, f, info, prefix="P" if key < 0 else "O", callees="O")
                 if f in recompiled and key > 0:
@@ -3585,12 +3597,22 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         # in the tester the stubs take the names civ3_<name>.
         reached = {t for f in copied for t in targets(prog.functions[f])}
         for f in closure:
-            if (f in stubbed or f in stubs and f in reached) and f not in copies:
+            if f in stubbed or f in stubs and f in reached:
                 name = label(EXE, f, "O")
                 tag, g = own[f] if f in own else (stubs[f], GAME_STUBS[stubs[f]])
                 if g.game:
                     g = dataclasses.replace(g, depth=exposure.reaches(f), saves=exposure.names(exposure.of(f)))
-                copies[f] = guest_snippet(name, g, tag=tag)
+                stub = guest_snippet(name, g, tag=tag)
+                if f in copies:
+                    # The copies call it by its label, hand-written code by
+                    # its name: every test has the one that the first made,
+                    # so a test whose own is another would run that one in a
+                    # run of all the tests and its own in a run of its alone.
+                    if copies[f].lines != stub.lines:
+                        raise RuntimeError(f"{ov.name}: its stub of {f:08x} is not the one an earlier test has, "
+                                           "which every test shares")
+                    continue
+                copies[f] = stub
                 # Hand-written code calls the stub where the game has the
                 # recompiled function, or the hand-written one, whose own
                 # tests call it as civ3_tested_<name>.
@@ -3602,12 +3624,12 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                    for n in sorted(set(imports.values()))}
         return closure, copied, infos, imports, stub_of
 
-    def data_places(copied: list[int], refs: dict[int, int], constants: tuple[int, ...] = ()):
+    def data_places(copied: list[int], refs: dict[int, int]):
         """Adds the game data that `copied` refer to (ref_sizes) to `refs`."""
         for f in copied:
             for b in prog.functions[f].blocks.values():
                 for ins in b.insns:
-                    for a, n in ref_sizes(img, ins.i, constants).items():
+                    for a, n in ref_sizes(img, ins.i, constants(f)).items():
                         refs[a] = max(refs.get(a, 1), n, named_places.get(a, 1))
 
     for path, va, ov in [(path, va, ov) for path, t in ((TOML, game), (TEST_TOML, test_only))
@@ -3685,7 +3707,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                 init[where] = relocated(v).to_bytes(4, "little")
                 init[relocated(lo)] = img.read(lo, hi - lo)
                 refs[lo] = max(refs.get(lo, 1), hi - lo)
-        data_places(copied, refs, ov.constants)
+        data_places(copied, refs)
         check_places(f"override {ov.name}", refs, relocated)
         stubbed = [f for f in closure if f in stubs]
         thread = bool(stubbed or imports)
@@ -3782,6 +3804,26 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                                relocated, gnames.globals, hand_written, guest, list(corpus),
                                os.path.join(data_dir, "pcx"), keeps=keeps)
     return tests, hand_written, named, overrides_toml.header(header, f"the tester's addresses, {release} release")
+
+
+def root_copy(copies: dict[int, Snippet], va: int) -> Snippet:
+    """The copy of a dedicated test's root `va` that its driver calls: at
+    copies[-va] where `va` is a function that the other tests stub, whose
+    stub is at copies[va] (generate's prepare)."""
+    return copies[-va] if -va in copies else copies[va]
+
+
+def closure_copies(copies: dict[int, Snippet], closure: list[int], roots: set[int]) -> list[Snippet]:
+    """The copies of a dedicated test's `closure`, and of those of its
+    `roots` that the other tests stub, the stubs if its copies call them:
+    another test may have made a stub that these do not call, whose name
+    (civ3_<name>) would then take the hand-written function's place in a
+    run of all the tests but not in one of these alone."""
+    out = [root_copy(copies, f) if f in roots else copies[f] for f in closure]
+    named = {w for s in out for line in s.lines if not line.startswith(".byte ")
+             for w in re.findall(r"[A-Za-z_]\w*", line)}
+    return out + [copies[f] for f in closure if f in roots and -f in copies and f in copies
+                  and copies[f].name in named]
 
 
 def sequence_tests(game: dict, prepare, data_places, copies: dict[int, Snippet], relocated: Relocation,

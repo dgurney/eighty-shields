@@ -614,7 +614,7 @@ def heap_tests(game: dict, release: str, places: dict[str, int], prepare, data_p
     addresses of the named globals, which the copies use at their relocated
     places. A root that some test stubs has its copy at copies[-entry]
     (gen_overrides.generate)."""
-    from .gen_overrides import Guest, import_slots
+    from .gen_overrides import Guest, closure_copies, import_slots, root_copy
     by_name = {ov.name: (va, ov) for va, ov in game.items() if ov.test == "heap"}
     if not by_name:
         return []
@@ -640,9 +640,6 @@ def heap_tests(game: dict, release: str, places: dict[str, int], prepare, data_p
                guest("HEAP_hash", Guest(0, hash_function(at, sbh), recorded=False))]
     handler = guest("HEAP_newh", Guest(1, NEW_HANDLER))
 
-    def copy_of(va: int) -> Snippet:
-        return copies[-va] if -va in copies else copies[va]
-
     # The bits of ecx and edx that each driven function keeps.
     kept = {}
     for n in DRIVEN:
@@ -655,12 +652,9 @@ def heap_tests(game: dict, release: str, places: dict[str, int], prepare, data_p
         hand_written[s.name] = f"civ3_tested_{n}"
     sides = [("hand-written", driver("HEAP_drive_hand_written", {n: s.name for n, s in own.items()}, kept),
               list(own.values())),
-             ("recompiled", driver("HEAP_drive_recompiled", {n: copy_of(by_name[n][0]).name for n in DRIVEN}, kept),
+             ("recompiled", driver("HEAP_drive_recompiled", {n: root_copy(copies, by_name[n][0]).name for n in DRIVEN}, kept),
               [])]
-    # The copies of the closure, and the stubs that they reach of the roots
-    # that the other tests stub.
-    roots = {by_name[n][0] for n in DRIVEN}
-    deps = [copies[k] for f in closure for k in ((-f, f) if f in roots and -f in copies else (f,)) if k in copies]
+    deps = closure_copies(copies, closure, {by_name[n][0] for n in DRIVEN})
 
     rng = random.Random(f"heap:{release}")
     groups = [("edge cases", edge_cases(rng, release, at)),

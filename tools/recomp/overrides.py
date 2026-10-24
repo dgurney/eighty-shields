@@ -107,8 +107,9 @@ class Override:
     # returns (check_dead_args), so that the tester does not compare what
     # the original leaves in them.
     dead_args: bool = False
-    # Immediates of the original's code that are numbers, not addresses in
-    # the image's data, which the tester's copies keep as they are.
+    # Immediates of the function's own code that are numbers, not addresses
+    # in the image's data, which the tester's copy of it keeps as they are,
+    # in the tests of whichever function calls it.
     constants: tuple[int, ...] = ()
     # The tester's random states of it, where its paths are rare in them, or
     # 0 for the suite's number.

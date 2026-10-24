@@ -656,7 +656,6 @@ def text_tests(game: dict, release: str, img, prepare, data_places, check_places
     which the copies use at their relocated places; `corpus` the files and
     directories to look for text files in; `data_dir` where the links to
     them go (the driver cannot read paths with white space)."""
-    from .gen_funcs import label
     from .gen_overrides import make_args
     by_name = {ov.name: (va, ov) for va, ov in game.items() if ov.test == "text"}
     if not by_name:
@@ -666,6 +665,9 @@ def text_tests(game: dict, release: str, img, prepare, data_places, check_places
                            f"{', '.join(NAMES)}")
     who = types.SimpleNamespace(name="text")
     closure, copied, infos, imports, stub_of = prepare([by_name[n][0] for n in DRIVEN], who)
+    roots = {by_name[n][0] for n in DRIVEN}
+    from .gen_overrides import closure_copies
+    deps = closure_copies(copies, closure, roots)
     if any(infos[f][3] for f in copied):
         raise RuntimeError("text: the reader uses the x87, which its test does not set up")
     init = {}
@@ -689,7 +691,7 @@ def text_tests(game: dict, release: str, img, prepare, data_places, check_places
     data_places(copied, refs)
     check_places("the text test", refs, relocated)
     at = {n: relocated(a) for n, a in places.items()}
-    from .gen_overrides import import_slots
+    from .gen_overrides import import_slots, root_copy
     slots = {relocated(a): stub_of[n] for a, n in imports.items()}
     helpers = [guest(n, g) for n, g in driver_guests().items()]
 
@@ -705,7 +707,7 @@ def text_tests(game: dict, release: str, img, prepare, data_places, check_places
         hand_written[s.name] = f"civ3_tested_{n}"
     sides = [("hand-written", driver("TEXT_drive_hand_written", {n: s.name for n, s in own_copies.items()}, kept),
               list(own_copies.values())),
-             ("recompiled", driver("TEXT_drive_recompiled", {n: label(EXE, by_name[n][0], "O") for n in DRIVEN},
+             ("recompiled", driver("TEXT_drive_recompiled", {n: root_copy(copies, by_name[n][0]).name for n in DRIVEN},
                                    kept), [])]
 
     os.makedirs(data_dir, exist_ok=True)
@@ -730,7 +732,7 @@ def text_tests(game: dict, release: str, img, prepare, data_places, check_places
             ret = f"R_TEXT_{len(tests)}"
             snip = Snippet(["popfd"] + T.save_esp(True) + [f"call {drv.name}", f"{ret}:"] + T.restore_esp(True)
                            + ["ret"])
-            snip.deps = [drv] + extra + [copies[f] for f in closure] + list(stub_of.values()) + helpers
+            snip.deps = [drv] + extra + deps + list(stub_of.values()) + helpers
             gen = StateGen([globals_init(init), import_slots(slots)], df=False, indexed=[args])
             tests.append(Test(snip, "overrides", "text", f"{who_} {desc}", gen, opts=OPT_FUNC | OPT_NO_DEMAND,
                               nstates=len(cs), ret_label=ret, functions=tuple((EXE, f) for f in copied),
