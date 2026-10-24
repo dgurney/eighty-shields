@@ -1011,8 +1011,9 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("search_path_find", "never looks in the last folder", planted_files(
         ("search_try(c, civ3::globals::search_path_last, name, data)", "false", 1),
         ("found_in(civ3::globals::search_path_last)", "false", 1))),
-    ("mapped_file_open", "opens for random access when asked for sequential", planted_files(
-        ("(A(1) ? sequential_scan : random_access)", "random_access", 1))),
+    ("mapped_file_open", "keeps the size less one", planted_files(
+        ("file.file_size() = call_import(c, civ3::imports::GetFileSize, {file.handle(), 0});",
+         "file.file_size() = call_import(c, civ3::imports::GetFileSize, {file.handle(), 0}) - 1;", 1))),
     # The PCX decoders' (the pcx test, with the edge cases and the lines),
     # each in Steam's code and in GOG's.
     ("pcx_decode8", "and pcx_decode16 take a run one pixel longer", planted_pcx(

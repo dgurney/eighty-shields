@@ -226,11 +226,11 @@ if(CIV3_OVERRIDES)
 	endif()
 	string(REPLACE "\n" ";" CIV3_SOURCES "${CIV3_SOURCES}")
 	add_library(handwritten OBJECT ${CIV3_SOURCES})
-	target_include_directories(handwritten PRIVATE runtime/include civ3/include ${RECOMP_OUT}/civ3)
+	target_include_directories(handwritten PRIVATE runtime/include civ3/include platform/include ${RECOMP_OUT}/civ3)
 	# The structures' layouts are the release's (civ3/include/civ3/view.h).
 	target_compile_definitions(handwritten PRIVATE CIV3_RELEASE_${release_upper})
 	target_compile_options(handwritten PRIVATE ${CIV3_WARNINGS})
-	target_link_libraries(Civ3Remaster PRIVATE handwritten)
+	target_link_libraries(Civ3Remaster PRIVATE handwritten platform)
 endif()
 # The golden master's state hash by value (civ3/state/value_hash.cpp), a
 # testing aid that builds without overrides too: it walks the typed views,

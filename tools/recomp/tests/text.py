@@ -613,7 +613,8 @@ def edge_cases(rng: random.Random, release: str, at: dict[str, int]) -> list[tup
     add("key indexes", Case(files_, s, indexes=idx))
     # Reads that fail short of the end, in open's search and in read_line;
     # and the streams without a buffer, which read a byte at a time.
-    for after, error in ((1, F.ERROR_ACCESS_DENIED), (2, 33), (3, F.ERROR_BROKEN_PIPE)):
+    # The errors are the platform's (files.FAIL_ERRORS).
+    for after, error in ((1, F.ERROR_ACCESS_DENIED), (2, 1), (3, F.ERROR_DISK_FULL)):
         s = reader_script().construct(READER).open(READER, b"t\\a", b"AFTER_SPLIT").read(READER, 2)
         s.open(READER, b"t\\a", b"CITY").read_all(READER, 60).read(READER, 2).open(READER, b"t\\a", b"CITY")
         add(f"read {after} fails with {error}", Case([File(b"t\\a.txt", base, len(base))], s,

@@ -975,7 +975,11 @@ def cp_info() -> tuple[str, ...]:
 # Win32 functions, by name. TlsGetValue clears the last error, as Windows'
 # does (the C runtime saves and restores it around the call).
 IMPORT_STUBS = {
-    "GetLastError": Guest(0, (f"mov eax, dword ptr [{LAST_ERROR:#x}]", "ret")),
+    # Not logged: the originals ask it after the file functions fail, and the
+    # platform's file API, which hand-written code calls instead, has no last
+    # error (files.PLATFORM_STUBS). The calls that read the last error show
+    # what they make of it.
+    "GetLastError": Guest(0, (f"mov eax, dword ptr [{LAST_ERROR:#x}]", "ret"), recorded=False),
     "SetLastError": Guest(1, ("mov eax, dword ptr [esp+4]", f"mov dword ptr [{LAST_ERROR:#x}], eax", "ret 4")),
     "TlsGetValue": Guest(1, (f"mov dword ptr [{LAST_ERROR:#x}], 0", f"mov eax, dword ptr [{TLS:#x}]", "ret 4")),
     "TlsSetValue": Guest(2, ("xor eax, eax", f"cmp dword ptr [{TLS_FAILS:#x}], eax", "jne 3f",
@@ -1054,7 +1058,8 @@ IMPORT_STUBS = {
     "CompareStringA": Guest(6, compare_string(False)),
     "CompareStringW": Guest(6, compare_string(True)),
     "SetEnvironmentVariableA": Guest(2, RESULT + ("ret 8",)),
-} | {name: Guest(nargs, body) for name, (body, nargs) in files.stub_bodies(LAST_ERROR, RESULT).items()}
+} | {name: Guest(nargs, body, recorded=name not in files.PLATFORM_STUBS)
+     for name, (body, nargs) in files.stub_bodies(LAST_ERROR, RESULT).items()}
 # The C runtime's locale locks, which it takes only outside the C locale,
 # which the game never leaves (civ3/crt/c_locale.h): the states keep the C
 # locale, so no test calls them, and one that did would fail against a

@@ -21,11 +21,25 @@ the files are compared with the rest of memory:
   given error (an access-denied, a broken pipe, a full disk), so that the
   error paths of the C runtime's reads and writes run.
 
-The stubs keep Windows' rules where the C runtime can see them: the
-dispositions of CreateFileA, read-only files and directories that cannot be
-opened for writing or deleted, open files that cannot be deleted, reads at
-and past the end, writes past the end that fill the gap with zeros,
-negative seeks refused, and the last error of each failure.
+The stubs keep the rules of the platform the game runs on (platform/file.h,
+whose Win32 adapters are the HLE's), which are Windows' where the C runtime
+can see them but for those the HLE does not keep: the dispositions of
+CreateFileA, read-only files that cannot be opened for writing, directories
+that cannot be opened or deleted, reads at and past the end, writes past
+the end that fill the gap with zeros, negative seeks refused, and the last
+error of each failure; but every file is a disk file, a new file is never
+read-only, a file can be deleted or renamed while it is open or read-only,
+and SetFileAttributesA does nothing.
+
+Hand-written code reaches the file system through the platform's file API,
+whose definitions in the tester (tests/platform/file.cpp) work on the same
+records as the stubs, as the stubs do: a platform handle is a handle record,
+and a failure gives the stubs' last error its Win32 error, which those
+definitions turn into the platform's error in one place. They take the
+records' places and layout from header() (tester_files.h). The stubs that
+the platform's work stands in for (PLATFORM_STUBS) are not in the call log,
+as hand-written code does not call them; the records show what each side
+did.
 """
 
 from __future__ import annotations
@@ -70,18 +84,45 @@ HANDLE_BASE = 0x100
 ATTR_READONLY, ATTR_DIRECTORY, ATTR_ARCHIVE, ATTR_NORMAL = 0x01, 0x10, 0x20, 0x80
 GENERIC_READ, GENERIC_WRITE = 0x80000000, 0x40000000
 CREATE_NEW, CREATE_ALWAYS, OPEN_EXISTING, OPEN_ALWAYS, TRUNCATE_EXISTING = 1, 2, 3, 4, 5
-TYPE_DISK, TYPE_CHAR, TYPE_PIPE = 1, 2, 3
+TYPE_DISK = 1
 ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, ERROR_TOO_MANY_OPEN_FILES, ERROR_ACCESS_DENIED = 2, 3, 4, 5
-ERROR_INVALID_HANDLE, ERROR_SHARING_VIOLATION, ERROR_FILE_EXISTS, ERROR_INVALID_PARAMETER = 6, 32, 80, 87
-ERROR_BROKEN_PIPE, ERROR_DISK_FULL, ERROR_INVALID_NAME, ERROR_NEGATIVE_SEEK = 109, 112, 123, 131
+ERROR_INVALID_HANDLE, ERROR_FILE_EXISTS, ERROR_INVALID_PARAMETER = 6, 80, 87
+ERROR_DISK_FULL, ERROR_INVALID_NAME, ERROR_NEGATIVE_SEEK = 112, 123, 131
 ERROR_NO_MORE_FILES, ERROR_ALREADY_EXISTS = 18, 183
 # WIN32_FIND_DATAA: the attributes, the three times, the size and the name.
 FD_ATTR, FD_CTIME, FD_ATIME, FD_MTIME, FD_SIZE_HIGH, FD_SIZE, FD_NAME, FD_ALT_NAME, FIND_DATA = \
     0x00, 0x04, 0x0C, 0x14, 0x1C, 0x20, 0x2C, 0x130, 0x140
-# The errors the countdown fails with: those the C runtime's reads and
-# writes treat apart (ERROR_ACCESS_DENIED is EBADF, ERROR_BROKEN_PIPE the end
-# of a read), and others.
-FAIL_ERRORS = [ERROR_ACCESS_DENIED, ERROR_BROKEN_PIPE, ERROR_DISK_FULL, ERROR_INVALID_HANDLE, 33, 0x1F, 0]
+# The errors the countdown fails with, those the platform's reads and writes
+# give: ERROR_ACCESS_DENIED, which the C runtime treats apart (EBADF), a full
+# disk, a bad handle and ERROR_INVALID_FUNCTION, the HLE's for the others.
+FAIL_ERRORS = [ERROR_ACCESS_DENIED, ERROR_DISK_FULL, ERROR_INVALID_HANDLE, 1]
+# The stubs of the functions that the platform's file API does the work of
+# (platform/file.h): the tester's definitions of it (tests/platform/file.cpp)
+# work on the same records without calling them, so their calls are not
+# logged, and the records show what they did. Hand-written code that still
+# calls them (the C runtime's startup asks GetFileType of the standard
+# handles) has its arguments checked only through what the stubs do with
+# them.
+PLATFORM_STUBS = {"CreateFileA", "ReadFile", "WriteFile", "SetFilePointer", "CloseHandle", "GetFileType",
+                  "FlushFileBuffers", "SetEndOfFile", "DeleteFileA", "GetFileAttributesA", "SetFileAttributesA",
+                  "CreateDirectoryA", "MoveFileA", "FindFirstFileA", "FindNextFileA", "FindClose"}
+
+
+def header(last: int) -> str:
+    """tester_files.h: the file system's places and records for the tester's
+    definitions of the platform's file API (tests/platform/file.cpp); `last`
+    is the stubs' last error."""
+    consts = {"FS_PTR": FS_PTR, "LAST_ERROR": last, "NFILES": NFILES, "FILE_SIZE": FILE_SIZE, "F_NAME": F_NAME,
+              "F_ATTR": F_ATTR, "F_SIZE": F_SIZE, "F_DATA": F_DATA, "F_CAP": F_CAP, "F_CTIME": F_CTIME,
+              "F_ATIME": F_ATIME, "F_MTIME": F_MTIME, "F_TYPE": F_TYPE, "F_SIZE_HIGH": F_SIZE_HIGH,
+              "NAME_MAX": NAME_MAX, "FS_HANDLES": FS_HANDLES, "NHANDLES": NHANDLES, "HANDLE_SIZE": HANDLE_SIZE,
+              "H_FILE": H_FILE, "H_POS": H_POS, "H_ACCESS": H_ACCESS, "H_KIND": H_KIND, "H_NEXT": H_NEXT,
+              "H_PATTERN": H_PATTERN, "FS_FAIL": FS_FAIL, "FS_FAIL_ERROR": FS_FAIL_ERROR, "HANDLE_BASE": HANDLE_BASE,
+              "ATTR_READONLY": ATTR_READONLY, "ATTR_DIRECTORY": ATTR_DIRECTORY, "ATTR_NORMAL": ATTR_NORMAL,
+              "GENERIC_READ": GENERIC_READ, "GENERIC_WRITE": GENERIC_WRITE, "TYPE_DISK": TYPE_DISK} | \
+        {name.lower(): value for name, value in globals().items() if name.startswith("ERROR_")}
+    return "// Written by tools/recomp/tests/files.py.\n#pragma once\n#include <cstdint>\n\nnamespace tester_files {\n" + \
+        "".join(f"inline constexpr uint32_t {k} = {v:#x};\n" for k, v in consts.items()) + "}\n"
 
 
 def last_error(code: str, last: int) -> str:
@@ -204,13 +245,13 @@ def stub_bodies(last: int, result: tuple[str, ...]) -> dict[str, tuple[tuple[str
         "31:", "test ecx, ecx", "jnz 32f", f"mov ecx, {ERROR_PATH_NOT_FOUND}", "jmp 29f",
         "32:", *free_file(), "test eax, eax", "jnz 33f", f"mov ecx, {ERROR_DISK_FULL}", "jmp 29f",
         "33:", "mov ebx, eax", "push esi", "mov edi, ebx", f"mov ecx, {NAME_MAX}", "rep movsb", "pop esi",
-        f"mov eax, dword ptr {flags}", f"and eax, {ATTR_READONLY}", f"or eax, {ATTR_ARCHIVE}",
-        f"mov dword ptr [ebx+{F_ATTR}], eax", f"mov dword ptr [ebx+{F_SIZE}], 0",
+        f"mov dword ptr [ebx+{F_ATTR}], {ATTR_NORMAL}", f"mov dword ptr [ebx+{F_SIZE}], 0",
         f"mov dword ptr [ebx+{F_TYPE}], {TYPE_DISK}",
         # Open it.
         "26:", *free_handle(), "test eax, eax", "jnz 34f", f"mov ecx, {ERROR_TOO_MANY_OPEN_FILES}", "jmp 29f",
         "34:", f"mov dword ptr [eax+{H_FILE}], ebx", f"mov dword ptr [eax+{H_POS}], 0",
-        f"mov edx, dword ptr {access}", f"mov dword ptr [eax+{H_ACCESS}], edx", f"mov dword ptr [eax+{H_KIND}], 1",
+        f"mov edx, dword ptr {access}", f"and edx, {GENERIC_READ | GENERIC_WRITE:#x}",
+        f"mov dword ptr [eax+{H_ACCESS}], edx", f"mov dword ptr [eax+{H_KIND}], 1",
         f"lea eax, [ecx+{HANDLE_BASE:#x}]", err("0"), "jmp 28f",
         "25:", f"mov ecx, {ERROR_FILE_NOT_FOUND}", "jmp 29f",
         "27:", f"mov ecx, {ERROR_INVALID_PARAMETER}",
@@ -295,17 +336,13 @@ def stub_bodies(last: int, result: tuple[str, ...]) -> dict[str, tuple[tuple[str
         "24:", f"mov dword ptr [esi+{F_SIZE}], ecx", "mov eax, 1", "jmp 25f",
         "23:", f"mov dword ptr [{last:#x}], ecx", "xor eax, eax",
         "25:", "pop edi", "pop esi", "pop ebx", "ret 4"), 1)
-    # DeleteFileA(name): not a directory, a read-only file or an open one.
+    # DeleteFileA(name): not a directory.
     out["DeleteFileA"] = ((
         "push esi", "mov esi, dword ptr [esp+8]", *find_file(), "test eax, eax", "jnz 20f",
         f"mov ecx, {ERROR_FILE_NOT_FOUND}", "jmp 23f",
-        "20:", f"test byte ptr [eax+{F_ATTR}], {ATTR_DIRECTORY | ATTR_READONLY}", "jz 21f",
+        "20:", f"test byte ptr [eax+{F_ATTR}], {ATTR_DIRECTORY}", "jz 21f",
         f"mov ecx, {ERROR_ACCESS_DENIED}", "jmp 23f",
-        "21:", f"mov edx, dword ptr [{FS_PTR:#x}]", f"add edx, {FS_HANDLES}", f"mov ecx, {NHANDLES}",
-        "22:", f"cmp dword ptr [edx+{H_KIND}], 1", "jne 24f", f"cmp dword ptr [edx+{H_FILE}], eax", "jne 24f",
-        f"mov ecx, {ERROR_SHARING_VIOLATION}", "jmp 23f",
-        "24:", f"add edx, {HANDLE_SIZE}", "dec ecx", "jnz 22b", f"mov dword ptr [eax+{F_ATTR}], 0", "mov eax, 1",
-        "jmp 25f",
+        "21:", f"mov dword ptr [eax+{F_ATTR}], 0", "mov eax, 1", "jmp 25f",
         "23:", f"mov dword ptr [{last:#x}], ecx", "xor eax, eax",
         "25:", "pop esi", "ret 4"), 1)
     out["GetFileAttributesA"] = ((
@@ -314,14 +351,8 @@ def stub_bodies(last: int, result: tuple[str, ...]) -> dict[str, tuple[tuple[str
         "20:", err(str(ERROR_FILE_NOT_FOUND)), "or eax, -1", "pop esi", "ret 4"), 1)
     # The console's standard handles, which only a console program sets.
     out["SetStdHandle"] = ((*result, "ret 8"), 2)
-    # SetFileAttributesA(name, attributes): a directory stays one, and no
-    # attributes are FILE_ATTRIBUTE_NORMAL.
-    out["SetFileAttributesA"] = ((
-        "push esi", "mov esi, dword ptr [esp+8]", *find_file(), "test eax, eax", "jnz 20f",
-        err(str(ERROR_FILE_NOT_FOUND)), "pop esi", "ret 8",
-        "20:", "mov ecx, dword ptr [esp+12]", f"and ecx, {~ATTR_DIRECTORY & M32:#x}",
-        f"mov edx, dword ptr [eax+{F_ATTR}]", f"and edx, {ATTR_DIRECTORY}", "or ecx, edx", "jnz 21f",
-        f"mov ecx, {ATTR_NORMAL}", "21:", f"mov dword ptr [eax+{F_ATTR}], ecx", "mov eax, 1", "pop esi", "ret 8"), 2)
+    # SetFileAttributesA(name, attributes) does nothing, as the HLE's.
+    out["SetFileAttributesA"] = (("mov eax, 1", "ret 8"), 2)
     # CreateDirectoryA(name, security).
     out["CreateDirectoryA"] = ((
         "push ebx", "push esi", "push edi", "mov esi, dword ptr [esp+16]", *find_file(), "test eax, eax", "jz 20f",
@@ -333,18 +364,13 @@ def stub_bodies(last: int, result: tuple[str, ...]) -> dict[str, tuple[tuple[str
         "jmp 28f",
         "29:", f"mov dword ptr [{last:#x}], ecx", "xor eax, eax",
         "28:", "pop edi", "pop esi", "pop ebx", "ret 8"), 2)
-    # MoveFileA(old, new): not onto a name that is there, nor of an open
-    # file (the C runtime opens files without FILE_SHARE_DELETE).
+    # MoveFileA(old, new): not onto a name that is there.
     out["MoveFileA"] = ((
         "push ebx", "push esi", "push edi", "mov esi, dword ptr [esp+16]", *find_file(), "test eax, eax", "jnz 20f",
         f"mov ecx, {ERROR_FILE_NOT_FOUND}", "jmp 29f",
         "20:", "mov ebx, eax", "mov esi, dword ptr [esp+20]", *find_file(), "test eax, eax", "jz 21f",
         f"mov ecx, {ERROR_ALREADY_EXISTS}", "jmp 29f",
-        "21:", *name_length("29f"), f"mov edx, dword ptr [{FS_PTR:#x}]", f"add edx, {FS_HANDLES}",
-        f"mov ecx, {NHANDLES}",
-        "22:", f"cmp dword ptr [edx+{H_KIND}], 1", "jne 23f", f"cmp dword ptr [edx+{H_FILE}], ebx", "jne 23f",
-        f"mov ecx, {ERROR_SHARING_VIOLATION}", "jmp 29f",
-        "23:", f"add edx, {HANDLE_SIZE}", "dec ecx", "jnz 22b", "mov edi, ebx", f"mov ecx, {NAME_MAX}", "rep movsb",
+        "21:", *name_length("29f"), "mov edi, ebx", f"mov ecx, {NAME_MAX}", "rep movsb",
         "mov eax, 1", "jmp 28f",
         "29:", f"mov dword ptr [{last:#x}], ecx", "xor eax, eax",
         "28:", "pop edi", "pop esi", "pop ebx", "ret 8"), 2)
@@ -505,15 +531,13 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
     names = rng.sample(FILE_NAMES, NFILES)
     for i in range(NFILES):
         r = rng.random()
-        attr = 0 if r < 0.3 else ATTR_DIRECTORY if r < 0.37 else \
-            rng.choice((ATTR_ARCHIVE, ATTR_NORMAL, ATTR_ARCHIVE | ATTR_READONLY, ATTR_READONLY))
+        attr = 0 if r < 0.3 else ATTR_DIRECTORY if r < 0.37 else rng.choice((ATTR_NORMAL, ATTR_ARCHIVE | ATTR_READONLY))
         size = file_size(rng, caps[i]) if attr and not attr & ATTR_DIRECTORY else 0
         data = blob + sum(caps[:i])
         st.write(data, text_bytes(rng, caps[i]))
-        ftype = TYPE_DISK if rng.random() < 0.9 else rng.choice((TYPE_CHAR, TYPE_PIPE, 0))
         rec = bytearray(FILE_SIZE)
         rec[F_NAME:F_NAME + len(names[i]) + 1] = names[i] + b"\0"
-        for off, v in ((F_ATTR, attr), (F_SIZE, size), (F_DATA, data), (F_CAP, caps[i]), (F_TYPE, ftype)):
+        for off, v in ((F_ATTR, attr), (F_SIZE, size), (F_DATA, data), (F_CAP, caps[i]), (F_TYPE, TYPE_DISK)):
             rec[off:off + 4] = v.to_bytes(4, "little")
         for off in (F_CTIME, F_ATIME, F_MTIME):
             rec[off:off + 8] = filetime(rng).to_bytes(8, "little")

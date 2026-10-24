@@ -695,19 +695,30 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   GetFileType, FlushFileBuffers, and the time's: GetTimeZoneInformation,
   FileTimeToLocalFileTime, FileTimeToSystemTime, GetSystemTime and
   GetLocalTime) work on, so that both sides see the same files and the
-  files are compared with the rest of memory. It keeps Windows' rules where
-  the C runtime sees them: the dispositions of CreateFileA, read-only files
-  and directories, open files that cannot be deleted or renamed, reads at
-  and past the
-  end, writes past the end that fill the gap with zeros and past the
-  capacity that fail as a full disk, negative seeks, and the last error of
-  each failure; and now and then a ReadFile or WriteFile fails, so that the
-  error paths run. A test whose arguments name a handle, a stream or a file
+  files are compared with the rest of memory. Hand-written code that calls
+  the platform's file API (`platform/file.h`) reaches the same file system
+  through the tester's definitions of it (`tests/platform/file.cpp`), which
+  work on the stubs' file and handle records and failure countdown as the
+  stubs do, without calling them (a platform handle is a handle record), and
+  give the stubs' last error the Win32 error of each failure, which they
+  turn into the platform's in one place; the stubs whose work the platform
+  does, and GetLastError, are left out of the call log, so the records show
+  what was done. The file system keeps the platform's rules, which are
+  Windows' where the C runtime sees them but for those the HLE does not
+  keep: the dispositions of CreateFileA, read-only files that cannot be
+  opened for writing, directories that cannot be opened or deleted, reads
+  at and past the end, writes past the end that fill the gap with zeros and
+  past the capacity that fail as a full disk, negative seeks, and the last
+  error of each failure; but files are disk files only, new files are never
+  read-only, open or read-only files can be deleted and renamed, and
+  SetFileAttributesA does nothing; and now and then a ReadFile or WriteFile
+  fails, with an error the platform has, so that the error paths run. A
+  test whose arguments name a handle, a stream or a file
   (or whose globals say `stdio-world`) gets a whole "stdio world" in each
   state: the file system (files of text with CR LF, LF, lone CRs and Ctrl-Z,
   some large enough to cross the C runtime's buffer, read-only ones,
-  directories, devices and pipes, directory searches under way, one of nine
-  time zones), the C runtime's handle table over it
+  directories, directory searches under way, one of nine time zones), the
+  C runtime's handle table over it
   (open entries with every mix of the osfile bits, closed ones, every entry
   open, all 64 blocks full) and its streams (`_iob` and those beyond it,
   reading, writing or both, with a buffer of their own, the program's or

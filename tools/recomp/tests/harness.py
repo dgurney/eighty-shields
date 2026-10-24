@@ -522,15 +522,23 @@ class Build:
         if hand:
             if self.release is None:
                 raise ValueError("hand-written functions are built for a release: Build(release=...)")
-            tests = os.path.join(os.path.dirname(__file__), "overrides")
+            from . import files
+            from .gen_overrides import LAST_ERROR
+
+            # The test-only overrides, and the tester's definitions of the
+            # platform's file API, over files.py's file system.
+            here = os.path.dirname(__file__)
             sources = overrides.sources(self.root) + sorted(
-                os.path.join(d, f) for d, _, fs in os.walk(tests) for f in fs if f.endswith(".cpp"))
+                os.path.join(d, f) for tests in ("overrides", "platform")
+                for d, _, fs in os.walk(os.path.join(here, tests)) for f in fs if f.endswith(".cpp"))
             self.write_if_changed(os.path.join(self.dir, "civ3_names.h"), names_header)
+            self.write_if_changed(os.path.join(self.dir, "tester_files.h"), files.header(LAST_ERROR))
             # As the game builds them (CMakeLists.txt), but each function in
             # a section of its own (below).
             hw_flags = ["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-ffunction-sections",
                         f"-DCIV3_RELEASE_{self.release.upper()}", "-DCIV3_TESTER", "-I",
-                        os.path.join(self.root, "civ3", "include")] + inc
+                        os.path.join(self.root, "civ3", "include"), "-I",
+                        os.path.join(self.root, "platform", "include")] + inc
             weak = hw_flags + ["-DCIV3_DEFINE=__attribute__((weak))"]
             hw_jobs = [(src, weak) for src in sources]
             jobs += [(src, weak) for src in planted]
