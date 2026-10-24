@@ -1,8 +1,8 @@
 # Combat
 
-The battle, the choice of a tile's defender, bombardment and the zones of
-control (#110). Addresses are Steam's, then GOG's; names with a class
-prefix are C3X's (`docs/research/community-re.md`), as guides only.
+The battle's set-up, the choice of a tile's defender, bombardment and the
+zones of control (#110). Addresses are Steam's, then GOG's; names with a
+class prefix are C3X's (`docs/research/community-re.md`), as guides only.
 
 ## The Fighter
 
@@ -249,6 +249,60 @@ screen player sees one of them:
 Then either way, a unit whose class's preferences lack bit 0x400 hides the
 battle. The original reads the screen player again before each unit, which
 nothing between writes.
+
+## Setting up a battle
+
+`fighter_choose_defender` (0x004a82f0, 0x004a1740) gives the defender a
+battle meets at (x, y) (`ret 8`): none off the map, else of the units on
+the tile (the walk of `tile_units_get`, whose next slot is a local 0xc below
+the entry esp in both releases) those `fighter_can_defend` takes there,
+each with a strength of `(fortification + 100) * defence * hit points / 100`
+in 32 bits (the fortification of `unit_fortification_bonus`, Steam
+0x0042d120, the defence `unit_defence_strength`, the hit points left clamped
+to 0 to 9999), and the one `fighter_prefer_defender` takes over the best so
+far, from none of strength 0, with its flag that the best's strength be
+above 0. After the check the original despawns a unit with a defence and no
+hit points left in a network game, as `fighter_can_defend` does; that never
+happens, as `fighter_can_defend` has refused it.
+
+`fighter_choose_weakest_defender` (0x004a84e0, 0x004a1910) is the same walk
+from a best strength of 1000, which leaves out the units of strength 0 and
+asks 0x004a7fe0 (GOG 0x004a1430), the mirror of `fighter_prefer_defender`:
+of the units that are not kings, the weaker, and of equals the one that
+carries, attacks, bombards and has more. `Fighter_begin` asks it for an
+attacker with the special action of a stealth attack (`actions[1]` &
+0x10010000, C3X's `UCV_Stealth_Attack`) in a network game only.
+
+`fighter_begin` (0x004ab470, 0x004a47c0, C3X's `Fighter_begin`), `ret 0xc`,
+of an attacker, a direction and a candidate defender, or none: the
+Fighter's direction and its opposite (`path_opposite`), the attacker's place
+and, by `neighbor_offset` (whose results go to the attacker's and the
+direction's argument slots), the defender's, wrapped by the map. The
+candidate defends where `fighter_can_defend` takes it at that place, else
+the choice above. Without a defender it ends there, and in a network game
+also for a defender of the attacker's owner. A defender that moves with
+the units it escorts (`group_move`) leaves them (Steam 0x005dc2c0 [guess]).
+Each may retreat with more move points than a road's
+(`unit_max_move_points` against the RULE's road movement rate), neither
+where both could, and the defender not on a city's tile. Where the screen
+shows the battle (`fighter_shows_battle`, its `play_animations`), the low
+bit of the dword at Steam 0x00a4a9cc is set (`battle_shown` [guess]), the two
+units' `unknown_1dc`, the animator starts the battle, the main screen turns
+to the defender's tile outside a network game, and the animator runs.
+
+`fighter_begin_against` (0x004ab670, 0x004a49c0), `ret 0xc`, of an
+attacker, a defender (or none) and a direction, which `Fighter_fight` calls
+instead of `Fighter_begin` where it has its defender: the same set-up but
+for the choice of defender, the network game's refusal, the release of the
+group and the screen's turn to the tile. Its wrapping of the defender's
+place is the map's, inlined.
+
+The tester runs the choices over the unit queries' worlds at a place mostly
+the unit's own, where its stack is, and the set-ups of a unit of such a
+world, a direction and a candidate, mostly a unit of its tile, else none
+or itself; the network game is one state in seven of each. The strengths
+are small, so that a change to the fortification's percentage or the
+weakest choice's start of 1000 would rarely show.
 
 ## Bombardment
 

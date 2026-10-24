@@ -207,6 +207,8 @@ main_screen = { steam = 0x00a1af00, gog = 0x009f8700 }
 message_log = { steam = 0x00a20350, gog = 0x009fdb50 }
 map_redraw = { steam = 0x00a4a9c4, gog = 0x00a281c4, size = 1 }
 battle_animating = { steam = 0x00a4a9d0, gog = 0x00a281d0, size = 1 }
+# A bit set while a battle's set-up has the screen show it [guess].
+battle_shown = { steam = 0x00a4a9cc, gog = 0x00a281cc }
 map = { steam = 0x009e9b6c, gog = 0x009c736c }
 dummy_tile = { steam = 0x00cccb98, gog = 0x00caa330, size = 0xdc }
 game = { steam = 0x00a74e50, gog = 0x00a52658, size = 0x518 }
@@ -2865,6 +2867,55 @@ recompiled = true
 [game_preferences_for]
 steam = 0x005438f0
 gog = 0x005392d0
+recompiled = true
+
+# A battle's set-up (civ3/game/combat.cpp, docs/re/combat.md, "Setting up a
+# battle"): the choice of a tile's defender and the weakest one's for a
+# stealth attack, of a place mostly the unit's own, where its stack is; and
+# C3X's Fighter_begin and the set-up against a given defender, of a unit of
+# a world, a direction and another unit, mostly one of its tile, else none
+# or itself. The Fighter is the test's 0x24 bytes.
+[fighter_choose_defender]
+steam = 0x004a82f0
+gog = 0x004a1740
+args = ["ecx=pointer:0x24", "query-at-x", "query-at-y"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+level = "native"
+
+[fighter_choose_weakest_defender]
+steam = 0x004a84e0
+gog = 0x004a1910
+args = ["ecx=pointer:0x24", "query-at-x", "query-at-y"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+level = "native"
+
+[fighter_begin]
+steam = 0x004ab470
+gog = 0x004a47c0
+args = ["ecx=pointer:0x24", "query-unit", "query-direction", "query-rival"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[fighter_begin_against]
+steam = 0x004ab670
+gog = 0x004a49c0
+args = ["ecx=pointer:0x24", "query-unit", "query-rival", "query-direction"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+# What they call: the choice of the weaker of two defenders (the mirror of
+# fighter_prefer_defender), which the tester copies, and a unit's release
+# from the units it moves with [guess].
+[fighter_prefer_weaker_defender]
+steam = 0x004a7fe0
+gog = 0x004a1430
+recompiled = true
+
+[unit_leave_group]
+steam = 0x005dc2c0
+gog = 0x005cd300
 recompiled = true
 
 # Bombardment (civ3/game/bombard.cpp, docs/re/combat.md, "Bombardment"): the

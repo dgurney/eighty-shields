@@ -93,6 +93,24 @@ bool shows_battle(rc::Cpu& c, Fighter f, Unit attacker, Unit defender, bool alwa
 void apply_zone_of_control(rc::Cpu& c, Fighter f, Unit u, int32_t from_x, int32_t from_y, int32_t to_x,
                            int32_t to_y);
 
+// The defender of (x, y) a battle meets (docs/re/combat.md, "Setting up a
+// battle"): of the units there that can defend, the one prefer_defender
+// takes, by a strength of their hit points, defence and fortification; none
+// off the map or without one.
+Unit choose_defender(rc::Cpu& c, Fighter f, int32_t x, int32_t y);
+// The same for a stealth attack in a network game: the weakest, not of
+// strength 0.
+Unit choose_weakest_defender(rc::Cpu& c, Fighter f, int32_t x, int32_t y);
+// Sets up the battle of an attacker against the neighbour of its tile in a
+// direction (C3X's Fighter_begin): its places and directions, the candidate
+// for its defender if it can defend there, else the tile's choice, whether
+// each may retreat, and the screen's start where it shows the battle. A
+// network game's battle of a player's own units is left without the rest.
+void begin(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candidate);
+// The same against a given defender, or none, which the screen does not
+// turn to and a network game does not refuse.
+void begin_against(rc::Cpu& c, Fighter f, Unit attacker, Unit defender, int32_t direction);
+
 // Bombardment (civ3/game/bombard.cpp, docs/re/combat.md, "Bombardment").
 // Whether a unit's bombard of (x, y) wins one of its rate of fire's rounds
 // against the tile's defence (16, with its river's and buildings' bonuses):
@@ -134,6 +152,10 @@ CIV3_NATIVE(thiscall, civ3::fighter::odds, fighter_odds);
 CIV3_NATIVE(thiscall, civ3::fighter::can_defend, fighter_can_defend);
 CIV3_NATIVE(thiscall, civ3::fighter::defensive_bombarder, fighter_defensive_bombarder);
 CIV3_NATIVE(thiscall, civ3::fighter::shows_battle, fighter_shows_battle);
+CIV3_NATIVE(thiscall, civ3::fighter::choose_defender, fighter_choose_defender);
+CIV3_NATIVE(thiscall, civ3::fighter::choose_weakest_defender, fighter_choose_weakest_defender);
+CIV3_NATIVE(thiscall, civ3::fighter::begin, fighter_begin);
+CIV3_NATIVE(thiscall, civ3::fighter::begin_against, fighter_begin_against);
 CIV3_NATIVE(thiscall, civ3::fighter::bombard_roll, fighter_bombard_roll);
 CIV3_NATIVE(thiscall, civ3::fighter::collateral_damage, fighter_collateral_damage);
 CIV3_NATIVE(thiscall, civ3::fighter::bombard_city, fighter_bombard_city);
