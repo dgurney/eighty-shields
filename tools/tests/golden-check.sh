@@ -45,6 +45,12 @@ for ((k = 0; k < $#; k += 2)); do
 		echo "golden-check.sh: $on and $off are builds of different installs" >&2
 		exit 2
 	fi
+	# From a worktree, the main checkout's builds would compare other code.
+	if [[ $(cached "$on" CMAKE_HOME_DIRECTORY) != "$(cached "$off" CMAKE_HOME_DIRECTORY)" ]]; then
+		echo "golden-check.sh: $on and $off are builds of different source trees" \
+			"($(cached "$on" CMAKE_HOME_DIRECTORY), $(cached "$off" CMAKE_HOME_DIRECTORY))" >&2
+		exit 2
+	fi
 done
 
 # One at a time, as each uses every CPU. A build without overrides is up to
