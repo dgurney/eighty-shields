@@ -1,7 +1,7 @@
 # Combat
 
-The battle and the choice of a tile's defender (#110). Addresses are Steam's,
-then GOG's; names with a class prefix are C3X's
+The battle, the choice of a tile's defender and bombardment (#110).
+Addresses are Steam's, then GOG's; names with a class prefix are C3X's
 (`docs/research/community-re.md`), as guides only.
 
 ## The Fighter
@@ -181,6 +181,144 @@ screen player sees one of them:
 Then either way, a unit whose class's preferences lack bit 0x400 hides the
 battle. The original reads the screen player again before each unit, which
 nothing between writes.
+
+## Bombardment
+
+`civ3/game/bombard.cpp`. Each round of a bombard is a draw of
+`random_int(1024)` against the defence's chance of winning it, out of
+1024 and clamped to 1 to 1023 as the odds' (`(D << 10) / (B + D)`, B the
+bombarder's type's bombard strength, D the defence, with `idiv`'s divide
+error on a sum of 0); the bombarder wins a round with a draw at or above
+the chance. Against a tile, a city's population or its buildings, D is a
+base defence times the percentage of the tile's bonuses against a bombard,
+`100 + river + buildings` (`map_river_defence_bonus` for no attacker's place,
+then `building_defence_bonus_at` for no owner), divided by 100 as `idiv`
+rounds, in 32 bits.
+
+`fighter_bombard_roll` (0x004a90a0, 0x004a2460, C3X's
+`Fighter_roll_for_bombard`), `ret 0xc`: whether a unit's bombard of (x, y)
+wins one round of its type's rate of fire against a base defence of 16;
+false for none or a type without a bombard strength. Its one caller is
+`unit_destroy_tile_improvements` (Steam 0x005c3710, C3X's), the bombard of a
+tile's improvements.
+
+`fighter_collateral_damage` (0x004a9190, 0x004a2550, C3X's
+`Fighter_cause_collateral_damage`), `ret 8`: of an attacker that beat a
+defender in battle (`Fighter_fight` calls it), the bombard of the city on
+the defender's tile, of its buildings in at least one round; else, where
+`unit_can_pillage` (Steam 0x005c2400) lets the attacker at the tile, one
+round against 16 that destroys its improvements
+(`unit_destroy_tile_improvements(0, x, y, attacker's owner)`). Whether it
+did either.
+
+`fighter_bombard_city` (0x004a9290, 0x004a2650, C3X's
+`Fighter_damage_city_by_bombardment`), `ret 0x10`, of a unit, a city, a
+kind and a least number of rounds, which the type's rate of fire raises:
+
+- kind 0, the population: only in a city of more than one citizen, against
+  the RULE's citizen defence bonus (0xb4). A hit counts against the
+  bombarder's owner in its relations with the city's (Steam 0x0056f450, two
+  counts of its relations' record of the victim, unless either's id is 0
+  or the victim is itself), removes a citizen (C3X's
+  `City_remove_population(1, -1, 0)`), plays the bombard's animation
+  outside a network game (Steam 0x005d9eb0, a flag of the hit that it reads
+  as a byte), tells either player at the screen POPDESTROYED with the
+  city's name, and where the city is on the screen and the screen player
+  has explored its tile (`explored`), sets the byte at Steam 0x00a4a9c4
+  (`map_redraw` [guess]). A miss plays the animation outside a network game
+  and tells either player at the screen BOMBARDFAILED or THEIRBOMBARDFAILED,
+  BOMBFAILED or THEIRBOMBFAILED for an aircraft;
+- kind 1, the buildings: against the RULE's building defence bonus (0xb0).
+  A hit asks the city to lose a building (Steam 0x004c8b40), and if it did,
+  counts the attack, plays the animation in any game and ends after the
+  screen's check of the tile (by its index, as the map does it). Otherwise,
+  or on a miss, it plays the animation of a miss and tells only the
+  bombarder's owner at the screen, and nothing at all for a type with the
+  special action of collateral damage (`actions[1]` & 0x10080000, C3X's
+  `UCV_Collateral_Damage`);
+- any other kind does nothing, the one case that returns false.
+
+`fighter_bombard_tile` (0x004aa6f0, 0x004a3a70, C3X's
+`Fighter_do_bombard_tile`), `ret 0x10`, of a unit, a direction and a place:
+the place, or where it is (-500, -500) the neighbour in the direction of
+the unit's, wrapped. In a network game where the network object says the
+tile's battle is still being shown (C3X's `mp_check_current_combat`), the
+message log (Steam 0x00a20350, its method 0x0055f810) gets the text label
+at 0xd88 of the labels (GOG's 0xd84, the one difference of the releases'
+code) and nothing else happens. Then, at a city:
+
+- a land or sea unit fights its buildings: D is the city's defence against
+  a bombard by land or by sea (Steam 0x004c8270, 0x004c8600, from its
+  buildings [guess]) times the tile's bonuses' percentage, over 100, and
+  only where it is above 0. The rounds are the type's rate of fire; a miss
+  plays the animation and ends. A hit counts the attack and has the city
+  lose the building such a bombard picks (Steam 0x004c88f0, 0x004c8a30,
+  by the buildings' bombard defence [guess]), which also sets a flag that
+  it destroyed none, in the slot of the direction's argument, whose
+  address the original passes; it plays the animation and, with a building
+  destroyed, tells either player at the screen FACDESTROYED with the city's
+  and the building's names and ends;
+- an aircraft bombards its population or buildings by a draw of `random_int`
+  of 4, 5 or 6 kinds (one more each for more than 4 and more than 8 of
+  Steam 0x004aa330's count [guess: of the units it could hit]), which ends
+  it unless the kind was neither.
+
+What is left bombards the tile's defender against bombardment (C3X's
+`Fighter_find_defender_against_bombardment`, with the bombarder's owner and
+whether it has lethal land and sea bombardment, abilities 0x1b and 0x1c).
+With none, a city's population or buildings by a draw of 2, else the
+animation of a miss. A defender that is neither fortified nor in state 0xf
+loses its orders (`unit_set_state(0)`), and the odds of the battle are the
+defender's chance (`fighter_odds` for a bombard), halved for a ship in a
+city as `(chance + 1) * 0.5f` truncated. Where the screen shows the battle
+(`fighter_shows_battle`), the defender's `unknown_1dc` and the byte at
+Steam 0x00a4a9d0 (`battle_animating` [guess]) are set around it, and outside a
+network game the screen goes to the tile and the animator pauses. Each won
+round takes a hit point (the damage clamped to 0 or more), plays the
+animation and, shown outside a network game, pauses. At one hit point left,
+the attack counts and a defender without a defence, or a land or sea one
+the bombarder is not lethal against, keeps it: the rounds end. At none, the
+defender dies: a shown death plays its animation (6) or, in a network game,
+is queued (below), the bombarder scores the kill (C3X's `Unit_score_kill`)
+and the defender is despawned (`mp_despawn` in a network game, C3X's
+`Unit_despawn` otherwise). With any hit the players at the screen are told
+UNITBOMBARDSUCEEDED or THEIRUNITBOMBARDSUCEEDED (UNITBOMBSUCEEDED and
+THEIRUNITBOMBSUCEEDED for an aircraft), else the failures above. The
+original reads and writes the despawned defender's memory afterwards, its
+owner and `unknown_1dc`, and so does the hand-written one.
+
+The network game's queue of animations is twelve arrays of 0x2000 in the
+network object (Steam 0x00765300, GOG 0x0074af60) at offsets 0x2268 (a
+started flag, bytes), 0x4268 (the unit's id), 0xc268 (the kind, 6 for a
+death), 0x14268 (the player), 0x1c268 and 0x1e268 (bytes), 0x20268,
+0x28268, 0x30268 (dwords), 0x38268 (a byte), 0x3a268 (the time,
+`timeGetTime`) and 0x7226c. The original inlines the insertion, which some
+24 other places do too; the hand-written code has it once
+(`civ3/game/animation_queue.cpp`): the entries are those up to the last with a time;
+the new one goes before the first not started that is later than now,
+moving the rest up in all arrays but 0x20268 (and the started flags), else
+after them, and every array gets its values at the new index.
+
+`unit_auto_bombard` (0x00468fd0, 0x004669a0), a method of the unit: the
+holder of its bombard target (`holder_at` for no player, by sight), else
+the tile's territory; where `unit_check_bombard_target` (C3X's) takes the
+target and the unit's owner is at war with that player (`at_war`, indexed
+by the territory's byte), `unit_bombard_tile` (C3X's), else
+`unit_set_state(0)`. The original's test of a holder of -1 after the
+territory never passes, as the territory is a byte.
+
+The golden master's battles session bombards Arbela and an irrigated tile,
+and its Marauders' wins cause collateral damage (`tools/tests/golden.sh`).
+The tester's worlds are the unit queries' with cities around the unit
+(`tools/recomp/tests/bombard.py`): their units' damage small, the
+bombarder's type with a rate of fire of 2 to 6 mostly and lethal
+bombardment now and then, and the screen mostly its owner's, so that some
+defenders die where the screen shows it; `fighter_bombard_tile`'s game is
+mostly a network game, for the queue, whose times come from the tester's
+memory, and the battle's preferences mostly show the battles of a unit
+class. The screen's, the animator's, the units' and the cities' changes are
+stubs, whose calls the log compares; the defender's choice is the
+original's copy.
 
 ## Testing
 

@@ -161,6 +161,11 @@ order and register arguments as "<register>=<kind>":
   arrays), a place on its map, a neighbour of it and a destination, the
   world's unit or none, a player, the flags, a direction, the search's
   steps, and a unit's path (path_search.py);
+- bombard-unit, bombard-unit-or-null, bombard-city, bombard-defender,
+  bombard-x, bombard-y, bombard-direction, bombard-rate, mp-queue: a unit
+  that bombards in a units' world with cities around it (or none), its
+  city, another unit, a target, a direction and a least rate of fire, and
+  the network game's queue of animations (bombard.py);
 - bool: a byte's flag, 0 or 1, now and then with random high bytes;
 - one-of:<value>,...: one of the values (mostly, in random states); the
   edge states take bools' and one-of's edge cases from a hash of their
@@ -441,7 +446,7 @@ from .. import overrides as overrides_toml
 from .. import registers
 from ..cfg import RecompileError
 from . import templates as T
-from . import (biq, cities, city_queries, dcl, files, flc, formats, heap, path_search, pcx, player_queries, players, rules,
+from . import (biq, bombard, cities, city_queries, dcl, files, flc, formats, heap, path_search, pcx, player_queries, players, rules,
                sections, unit_queries)
 from . import world as objects
 from . import text as text_files
@@ -761,7 +766,7 @@ CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RE
 # sections.py) with what is around it.
 COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
     biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS | unit_queries.KINDS | city_queries.KINDS | \
-    path_search.KINDS
+    path_search.KINDS | bombard.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -830,6 +835,9 @@ class Guest:
     game: bool = False
     depth: bool = False
     saves: tuple[str, ...] = ()
+    # The stack arguments recorded by their low byte: a flag the function
+    # reads as a byte, whose caller leaves what it likes above it.
+    bytes: tuple[int, ...] = ()
 
 
 # The next result from the queue in eax; the queue wraps around, so that a
@@ -991,6 +999,8 @@ IMPORT_STUBS = {
     "OutputDebugStringA": Guest(1, RESULT + ("ret 4",)),
     # The FOURCC that the queue gives.
     "mmioStringToFOURCCA": Guest(2, RESULT + ("ret 8",)),
+    # The time in milliseconds that the queue gives.
+    "timeGetTime": Guest(0, RESULT + ("ret",)),
     # No procedure (a zero result), or one that takes a dword.
     "GetProcAddress": Guest(2, RESULT + ("test eax, eax", "jz 3f", "mov eax, offset C_stdcall1", "3:", "ret 8"),
                             callbacks=("stdcall1",)),
@@ -1199,6 +1209,10 @@ def pointed_copy(at: int) -> tuple[str, ...]:
 # first eight.
 OWNER = ("test al, 1", "jz 5f", "or eax, -1", "jmp 7f", "5:", "shr eax, 1", "test eax, 0x100", "jz 6f", "and eax, 3",
          "jmp 7f", "6:", "and eax, 7", "7:")
+# The flag that a city's bombard destroyed nothing ([esp+4] points to it),
+# from bit 9 of the result in eax, which it keeps.
+NONE_DESTROYED = ("mov ecx, dword ptr [esp+4]", "test ecx, ecx", "jz 5f", "push eax", "shr eax, 9", "and al, 1",
+                  "mov byte ptr [ecx], al", "pop eax", "5:")
 
 
 # The bytes below the array iterators' stubs that they clear before each
@@ -1350,8 +1364,43 @@ GAME_STUBS = {
     # the originals drop, run as they are: they read only.
     "map_river_defence_bonus": Guest(4, RESULT + ("ret",), game=True),
     "unit_army_bonus": Guest(1, RESULT + ("ret 4",), this=True, game=True),
-    "game_preferences_for": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    # The preferences mostly show the battles of the unit class (0x400), which
+    # the bombard's animation needs.
+    "game_preferences_for": Guest(1, RESULT + ("test al, 3", "jz 5f", "or eax, 0x400", "5:", "ret 4"), this=True,
+                                  game=True),
     "mp_despawn": Guest(6, RESULT + ("ret 24",), this=True, game=True),
+    # What bombardment calls (civ3/game/bombard.cpp) that works on the rest of
+    # the game: the players' relations, the units' and cities' changes, the
+    # screen, the animator and the network game. The call log has them with
+    # their objects and arguments, and their results are the queue's; the
+    # buildings a city's bombard destroys also give the flag that it
+    # destroyed none, from the result's bit 9. The defender against
+    # bombardment, which reads only, is copied.
+    "player_count_aggression": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "unit_bombard_animation": Guest(3, RESULT + ("ret 12",), this=True, game=True, bytes=(2,)),
+    "unit_can_pillage": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "unit_destroy_tile_improvements": Guest(4, RESULT + ("ret 16",), this=True, game=True),
+    "unit_set_state": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "unit_score_kill": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "unit_despawn": Guest(7, RESULT + ("ret 28",), this=True, game=True),
+    "unit_check_bombard_target": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "unit_bombard_tile": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "city_destroy_building": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "city_remove_population": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    "city_bombard_defence": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "city_naval_bombard_defence": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "city_bombard_building": Guest(1, RESULT + NONE_DESTROYED + ("ret 4",), this=True, game=True),
+    "city_naval_bombard_building": Guest(1, RESULT + NONE_DESTROYED + ("ret 4",), this=True, game=True),
+    "fighter_air_bombard_targets": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    "main_screen_tile_on_screen": Guest(4, RESULT + ("ret 16",), this=True, game=True),
+    "main_screen_map_message": Guest(4, RESULT + ("ret 16",), this=True, game=True),
+    "main_screen_show_tile": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "animator_start_battle": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "animator_run": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "animator_wait": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "animator_play_unit": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    "mp_check_current_combat": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "message_log_add": Guest(3, RESULT + ("ret 12",), this=True, game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1379,7 +1428,19 @@ STUBS = {
               0x00603850: "map_has_fresh_water", 0x00603680: "map_river_within", 0x00603750: "map_lake_within",
               0x005e9710: "tile_resource_visible_to", 0x00579700: "map_river_defence_bonus",
               0x005cb670: "unit_army_bonus",
-              0x005438f0: "game_preferences_for", 0x00476f70: "mp_despawn"},
+              0x005438f0: "game_preferences_for", 0x00476f70: "mp_despawn",
+              0x0056f450: "player_count_aggression", 0x005d9eb0: "unit_bombard_animation",
+              0x005c2400: "unit_can_pillage", 0x005c3710: "unit_destroy_tile_improvements",
+              0x005c1970: "unit_set_state", 0x005cdb10: "unit_score_kill", 0x005ca720: "unit_despawn",
+              0x005d2140: "unit_check_bombard_target", 0x005cffa0: "unit_bombard_tile",
+              0x004c8b40: "city_destroy_building", 0x004c18a0: "city_remove_population",
+              0x004c8270: "city_bombard_defence", 0x004c8600: "city_naval_bombard_defence",
+              0x004c88f0: "city_bombard_building", 0x004c8a30: "city_naval_bombard_building",
+              0x004aa330: "fighter_air_bombard_targets", 0x004ef460: "main_screen_tile_on_screen",
+              0x004f6140: "main_screen_map_message", 0x004e8090: "main_screen_show_tile",
+              0x004f8400: "animator_start_battle", 0x004f7ad0: "animator_run", 0x004f9020: "animator_wait",
+              0x004f9100: "animator_play_unit", 0x0046bf90: "mp_check_current_combat",
+              0x0055f810: "message_log_add"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -1404,7 +1465,19 @@ STUBS = {
             0x005f39e0: "map_has_fresh_water", 0x005f37f0: "map_river_within", 0x005f38c0: "map_lake_within",
             0x005da1a0: "tile_resource_visible_to", 0x0056cd80: "map_river_defence_bonus",
             0x005bcae0: "unit_army_bonus",
-            0x005392d0: "game_preferences_for", 0x00474140: "mp_despawn"},
+            0x005392d0: "game_preferences_for", 0x00474140: "mp_despawn",
+            0x005631b0: "player_count_aggression", 0x005caf80: "unit_bombard_animation",
+            0x005b3ab0: "unit_can_pillage", 0x005b4dc0: "unit_destroy_tile_improvements",
+            0x005b3040: "unit_set_state", 0x005bef00: "unit_score_kill", 0x005bbbc0: "unit_despawn",
+            0x005c3510: "unit_check_bombard_target", 0x005c1410: "unit_bombard_tile",
+            0x004c1590: "city_destroy_building", 0x004ba230: "city_remove_population",
+            0x004c0c70: "city_bombard_defence", 0x004c1000: "city_naval_bombard_defence",
+            0x004c1320: "city_bombard_building", 0x004c1470: "city_naval_bombard_building",
+            0x004a36c0: "fighter_air_bombard_targets", 0x004e69f0: "main_screen_tile_on_screen",
+            0x004ed220: "main_screen_map_message", 0x004df6b0: "main_screen_show_tile",
+            0x004ef410: "animator_start_battle", 0x004eeb20: "animator_run", 0x004f0010: "animator_wait",
+            0x004f00f0: "animator_play_unit", 0x004697b0: "mp_check_current_combat",
+            0x005540d0: "message_log_add"},
 }
 
 
@@ -1431,7 +1504,8 @@ def record(tag: int, g: Guest) -> list[str]:
     every register but the flags."""
     values = [[f"mov eax, {tag:#x}"]] + ([heap.stack_masked("mov eax, ecx")] if g.this else [])
     # After the two pushes, the first argument is at esp + 12.
-    values += [heap.stack_masked(f"mov eax, dword ptr [esp+{12 + 4 * k}]") for k in range(g.nargs)]
+    values += [[f"movzx eax, byte ptr [esp+{12 + 4 * k}]"] if k in g.bytes else
+               heap.stack_masked(f"mov eax, dword ptr [esp+{12 + 4 * k}]") for k in range(g.nargs)]
     if g.depth:
         values += [["lea eax, [esp+8]"]]
     values += [[f"mov eax, {r}"] for r in g.saves]
@@ -1513,6 +1587,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, city_queries.GUESTS.get(base, ()))
     if base in path_search.KINDS and not param:
         return Kind(text, base, path_search.GUESTS.get(base, ()))
+    if base in bombard.KINDS and not param:
+        return Kind(text, base, bombard.GUESTS.get(base, ()))
     if base == "tile-io" and not param:
         return Kind(text, base, TILE_IO_GUESTS)
     if base == "player" and not param:
@@ -2399,6 +2475,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in city_queries.FIRST):
             if k.base in city_queries.KINDS:
                 vals[j] = city_queries.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
+        # And of a bombarder's.
+        for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in bombard.FIRST):
+            if k.base in bombard.KINDS:
+                vals[j] = bombard.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
         for j, (_, k) in enumerate(args):
             if k.base in sections.KINDS:
                 vals[j] = sections.value(rng, lay, st, world, k.text, picks[j])
@@ -3330,6 +3410,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     release = game_release(game_dir)
     _, img, prog = next(p for p in game_programs(game_dir) if p[0] == EXE)
     ch = Checker(prog, EXE, {})
+    if data_dir is not None:
+        bombard.keep_zeros(os.path.join(data_dir, "bombard"))
     stubs = STUBS[release]
     copies: dict[int, Snippet] = {}
     guests: dict[str, Snippet] = {}  # label -> snippet of an import stub or callback

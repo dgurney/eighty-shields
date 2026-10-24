@@ -394,6 +394,10 @@ bool can_disembark_anything(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // Adds a direction to the end of its path (civ3/game/path_search.cpp),
 // dropping the first where the path is full.
 void add_path_step(rc::Cpu& c, Unit u, int8_t direction);
+// Its automatic bombardment of bombard_x, bombard_y (civ3/game/bombard.cpp,
+// docs/re/combat.md, "Bombardment"): of a target it may bombard there, held
+// by no one or by an enemy, else it gives up its orders.
+void auto_bombard(rc::Cpu& c, Unit u);
 
 } // namespace units
 
@@ -429,6 +433,7 @@ CIV3_NATIVE(thiscall, civ3::units::can_load, unit_can_load);
 CIV3_NATIVE(thiscall, civ3::units::select_transport, unit_select_transport);
 CIV3_NATIVE(thiscall, civ3::units::can_disembark_anything, unit_can_disembark_anything);
 CIV3_NATIVE(thiscall, civ3::units::add_path_step, unit_add_path_step);
+CIV3_NATIVE(thiscall, civ3::units::auto_bombard, unit_auto_bombard);
 
 namespace civ3::units {
 

@@ -7,6 +7,7 @@
 // of a move asks for far more often than units fight.
 #pragma once
 
+#include "civ3/game/city.h"
 #include "civ3/game/unit.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
@@ -83,6 +84,32 @@ Unit defensive_bombarder(rc::Cpu& c, Fighter f, Unit attacker, Unit defender);
 // cleared first in a network game.
 bool shows_battle(rc::Cpu& c, Fighter f, Unit attacker, Unit defender, bool always);
 
+// Bombardment (civ3/game/bombard.cpp, docs/re/combat.md, "Bombardment").
+// Whether a unit's bombard of (x, y) wins one of its rate of fire's rounds
+// against the tile's defence (16, with its river's and buildings' bonuses):
+// what a bombard of its improvements asks. Never for none, or for a unit
+// without a bombard strength.
+bool bombard_roll(rc::Cpu& c, Fighter f, Unit u, int32_t x, int32_t y);
+// The collateral damage of an attacker's win over a defender: to the
+// buildings of a city on the defender's tile, else to the tile's
+// improvements, which the attacker may pillage, by a round against the
+// tile's defence. Whether it did any.
+bool collateral_damage(rc::Cpu& c, Fighter f, Unit attacker, Unit defender);
+// A unit's bombard of a city's population (kind 0) or buildings (1), in at
+// least `min_rate` rounds and its rate of fire, each against the RULE's
+// defence of citizens or buildings with the tile's bonuses; a hit kills a
+// citizen or destroys a building, and the players at the screen are told.
+// Whether the kind was one of the two.
+bool bombard_city(rc::Cpu& c, Fighter f, Unit u, City city, int32_t kind, int32_t min_rate);
+// A unit's bombard of a tile: the neighbour `direction` of it where x and
+// y are both -500, else (x, y). A city's buildings first (or for an aircraft
+// its population or buildings, by a roll), then the defender of the tile
+// against bombardment, which loses a hit point a round it loses, as far as
+// one for a defender the bombarder is not lethal against, or a city's
+// population where the tile has none. In a network game, a tile whose
+// battle is still being shown instead tells the player to wait.
+void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, int32_t y);
+
 } // namespace fighter
 
 } // namespace civ3
@@ -92,3 +119,7 @@ CIV3_NATIVE(thiscall, civ3::fighter::odds, fighter_odds);
 CIV3_NATIVE(thiscall, civ3::fighter::can_defend, fighter_can_defend);
 CIV3_NATIVE(thiscall, civ3::fighter::defensive_bombarder, fighter_defensive_bombarder);
 CIV3_NATIVE(thiscall, civ3::fighter::shows_battle, fighter_shows_battle);
+CIV3_NATIVE(thiscall, civ3::fighter::bombard_roll, fighter_bombard_roll);
+CIV3_NATIVE(thiscall, civ3::fighter::collateral_damage, fighter_collateral_damage);
+CIV3_NATIVE(thiscall, civ3::fighter::bombard_city, fighter_bombard_city);
+CIV3_NATIVE(thiscall, civ3::fighter::bombard_tile, fighter_bombard_tile);

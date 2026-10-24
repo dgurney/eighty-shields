@@ -193,8 +193,18 @@ _umaskval = { steam = 0x00cf1a08, gog = 0x00ccf3a4 }
 scenario = { steam = 0x009e5d08, gog = 0x009c3508 }
 fighter = { steam = 0x009e9b48, gog = 0x009c7348 }
 # The network game's object (C3X's p_mp_object), whose despawn of a unit the
-# choice of defender asks for (docs/re/combat.md, "Who can defend").
-mp_object = { steam = 0x00765300, gog = 0x0074af60 }
+# choice of defender asks for (docs/re/combat.md, "Who can defend"), as far
+# as the end of its queue of animations, which a bombard writes
+# (civ3/game/animation_queue.cpp): the tester keeps it in one piece, apart.
+mp_object = { steam = 0x00765300, gog = 0x0074af60, size = 0x7a270, apart = true }
+# The main screen (C3X's p_main_screen_form) and the message log, which a
+# bombard's messages go to; the screen's flag that a tile needs redrawing
+# [guess], and a byte set while the screen shows a battle's animation
+# [guess] (docs/re/combat.md, "Bombardment").
+main_screen = { steam = 0x00a1af00, gog = 0x009f8700 }
+message_log = { steam = 0x00a20350, gog = 0x009fdb50 }
+map_redraw = { steam = 0x00a4a9c4, gog = 0x00a281c4, size = 1 }
+battle_animating = { steam = 0x00a4a9d0, gog = 0x00a281d0, size = 1 }
 map = { steam = 0x009e9b6c, gog = 0x009c736c }
 dummy_tile = { steam = 0x00cccb98, gog = 0x00caa330, size = 0xdc }
 game = { steam = 0x00a74e50, gog = 0x00a52658, size = 0x518 }
@@ -263,6 +273,20 @@ scenario_river_defence_bonus = { steam = 0x009e9ab8, gog = 0x009c72b8 }
 # The RULE's fortification_defence_bonus (0x10c), which the battle's odds
 # give a fortified land unit.
 scenario_fortification_defence_bonus = { steam = 0x009e9af0, gog = 0x009c72f0 }
+# The RULE's defences of a city's buildings and citizens against a bombard
+# (0xb0, 0xb4), and the keys of the messages of a bombard.
+scenario_building_defence_bonus = { steam = 0x009e9a94, gog = 0x009c7294 }
+scenario_citizen_defence_bonus = { steam = 0x009e9a98, gog = 0x009c7298 }
+str_their_bombard_failed = { steam = 0x006a2f34, gog = 0x00685f3c, size = 19 }
+str_bombard_failed = { steam = 0x006a2f48, gog = 0x00685f50, size = 14 }
+str_their_bomb_failed = { steam = 0x006a2f58, gog = 0x00685f60, size = 16 }
+str_pop_destroyed = { steam = 0x006a2f68, gog = 0x00685f70, size = 13 }
+str_bomb_failed = { steam = 0x006a2f78, gog = 0x00685f80, size = 11 }
+str_their_unit_bombard_succeeded = { steam = 0x006a2f84, gog = 0x00685f8c, size = 25 }
+str_unit_bombard_succeeded = { steam = 0x006a2fa0, gog = 0x00685fa8, size = 20 }
+str_their_unit_bomb_succeeded = { steam = 0x006a2fb4, gog = 0x00685fbc, size = 22 }
+str_unit_bomb_succeeded = { steam = 0x006a2fcc, gog = 0x00685fd4, size = 17 }
+str_facility_destroyed = { steam = 0x006a2fe0, gog = 0x00685fe8, size = 13 }
 # The path search's order of the neighbours it explores, diagonal steps
 # first, and each direction's opposite, by neighbor_offset's numbering: the
 # hand-written search has them as constants (civ3/game/path_search.cpp), and
@@ -435,7 +459,7 @@ save_minor = { steam = 0x00a553cc, gog = 0x00a32bc8 }
 # to operator delete; the game's temporary string, at least 0x1000 bytes; and
 # the arena's and operator new's messages.
 object_arena = { steam = 0x00ccd09c, gog = 0x00caa838 }
-temp_str = { steam = 0x00ccdb88, gog = 0x00cab2d8, size = 0x1000 }
+temp_str = { steam = 0x00ccdb88, gog = 0x00cab2d8, size = 0x1000, apart = true }
 # The popup (C3X's get_popup_form's object) and its list of choices
 # (PopupSelection, at 0x1468 in it), the path of the script its texts come
 # from (C3X's script_dot_txt_file_path), and the text of select_transport's
@@ -649,7 +673,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
             "VirtualAlloc", "VirtualFree", "CreateFileMappingA", "MapViewOfFile", "UnmapViewOfFile", "Sleep"]
 user32 = ["MessageBoxA"]
-winmm = ["mmioStringToFOURCCA"]
+winmm = ["mmioStringToFOURCCA", "timeGetTime"]
 
 # Only GOG's exe imports these, for its time().
 
@@ -2833,6 +2857,201 @@ recompiled = true
 [game_preferences_for]
 steam = 0x005438f0
 gog = 0x005392d0
+recompiled = true
+
+# Bombardment (civ3/game/bombard.cpp, docs/re/combat.md, "Bombardment"): the
+# roll of a bombard of a tile's improvements (C3X's
+# Fighter_roll_for_bombard), the collateral damage of a battle (C3X's
+# Fighter_cause_collateral_damage), the bombard of a city (C3X's
+# Fighter_damage_city_by_bombardment), of a tile (C3X's
+# Fighter_do_bombard_tile) and a unit's automatic bombardment. The worlds are
+# the unit queries' with cities around the unit (bombard.py); the Fighter in
+# ecx is not read but for the defender's choice, which is the original's.
+[fighter_bombard_roll]
+steam = 0x004a90a0
+gog = 0x004a2460
+args = ["ecx=pointer", "bombard-unit-or-null", "bombard-x", "bombard-y"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[fighter_collateral_damage]
+steam = 0x004a9190
+gog = 0x004a2550
+args = ["ecx=pointer", "bombard-unit", "bombard-defender"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+returns = "al"
+level = "native"
+
+[fighter_bombard_city]
+steam = 0x004a9290
+gog = 0x004a2650
+args = ["ecx=pointer", "bombard-unit", "bombard-city", "enum:3", "bombard-rate"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+returns = "al"
+level = "native"
+
+# The network game's queue of animations is the mp_object's (mp-queue), and
+# the game mostly a network game's (the host's or a client's), for it.
+[fighter_bombard_tile]
+steam = 0x004aa6f0
+gog = 0x004a3a70
+args = ["ecx=pointer", "bombard-unit", "bombard-direction", "bombard-x", "bombard-y"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x3a268" = "mp-queue" }
+returns = "none"
+level = "native"
+
+[unit_auto_bombard]
+steam = 0x00468fd0
+gog = 0x004669a0
+args = ["ecx=bombard-unit"]
+globals = { map = "map-world" }
+level = "native"
+
+# What they call: a player's grudges at an attack on another's units or
+# cities (two counts of its relations with the victim), the animation of a
+# unit's bombard (whose flag of a hit is a byte), whether a unit may pillage
+# a tile and the destruction of its improvements, a unit's state, its score
+# of a kill, its despawn, its check of a target and its bombard of a tile
+# (C3X's), a city's loss of a building to a bombard and of a citizen (C3X's
+# City_remove_population), its defence against a bombard of its buildings
+# by land and by sea [guess], and the building such a bombard destroys
+# (with a flag that it destroyed none), the population an aircraft targets
+# [guess], the defender of a tile against bombardment (C3X's
+# Fighter_find_defender_against_bombardment), which the tester copies, the
+# main screen's (C3X's Main_Screen_Form's) whether a tile is on the screen,
+# message on the map and centring on a tile [guess], the animator's start
+# of a battle, flush and pause [guess] and its animation of a unit, the
+# network game's check that a tile's battle is still shown (C3X's
+# mp_check_current_combat), and the message log's line.
+[player_count_aggression]
+steam = 0x0056f450
+gog = 0x005631b0
+recompiled = true
+
+[unit_bombard_animation]
+steam = 0x005d9eb0
+gog = 0x005caf80
+recompiled = true
+
+[unit_can_pillage]
+steam = 0x005c2400
+gog = 0x005b3ab0
+recompiled = true
+
+[unit_destroy_tile_improvements]
+steam = 0x005c3710
+gog = 0x005b4dc0
+recompiled = true
+
+[unit_set_state]
+steam = 0x005c1970
+gog = 0x005b3040
+recompiled = true
+
+[unit_score_kill]
+steam = 0x005cdb10
+gog = 0x005bef00
+recompiled = true
+
+[unit_despawn]
+steam = 0x005ca720
+gog = 0x005bbbc0
+recompiled = true
+
+[unit_check_bombard_target]
+steam = 0x005d2140
+gog = 0x005c3510
+recompiled = true
+
+[unit_bombard_tile]
+steam = 0x005cffa0
+gog = 0x005c1410
+recompiled = true
+
+[city_destroy_building]
+steam = 0x004c8b40
+gog = 0x004c1590
+recompiled = true
+
+[city_remove_population]
+steam = 0x004c18a0
+gog = 0x004ba230
+recompiled = true
+
+[city_bombard_defence]
+steam = 0x004c8270
+gog = 0x004c0c70
+recompiled = true
+
+[city_naval_bombard_defence]
+steam = 0x004c8600
+gog = 0x004c1000
+recompiled = true
+
+[city_bombard_building]
+steam = 0x004c88f0
+gog = 0x004c1320
+recompiled = true
+
+[city_naval_bombard_building]
+steam = 0x004c8a30
+gog = 0x004c1470
+recompiled = true
+
+[fighter_air_bombard_targets]
+steam = 0x004aa330
+gog = 0x004a36c0
+recompiled = true
+
+[fighter_bombard_defender]
+steam = 0x004a8bb0
+gog = 0x004a1fa0
+recompiled = true
+
+[main_screen_tile_on_screen]
+steam = 0x004ef460
+gog = 0x004e69f0
+recompiled = true
+
+[main_screen_map_message]
+steam = 0x004f6140
+gog = 0x004ed220
+recompiled = true
+
+[main_screen_show_tile]
+steam = 0x004e8090
+gog = 0x004df6b0
+recompiled = true
+
+[animator_start_battle]
+steam = 0x004f8400
+gog = 0x004ef410
+recompiled = true
+
+[animator_run]
+steam = 0x004f7ad0
+gog = 0x004eeb20
+recompiled = true
+
+[animator_wait]
+steam = 0x004f9020
+gog = 0x004f0010
+recompiled = true
+
+[animator_play_unit]
+steam = 0x004f9100
+gog = 0x004f00f0
+recompiled = true
+
+[mp_check_current_combat]
+steam = 0x0046bf90
+gog = 0x004697b0
+recompiled = true
+
+[message_log_add]
+steam = 0x0055f810
+gog = 0x005540d0
 recompiled = true
 
 # Moving between tiles and transport (civ3/game/unit_moves.cpp,
