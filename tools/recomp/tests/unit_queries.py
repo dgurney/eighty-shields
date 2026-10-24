@@ -55,6 +55,10 @@ registers the kinds among its combined ones, whose edge cases combine:
   world;
 - query-near: another unit of a query-unit's world for the battle's odds,
   mostly one around it, else one on its tile or the unit itself;
+- battle-rival: another unit of a battle-unit's world, mostly out of any
+  army or transport and now and then of a faster type than the unit's (so
+  that it may retreat), for a battle's candidate defender, else none or
+  the unit itself;
 - query-rival, query-strength: another unit of a query-unit's world for the
   choice of defender (civ3/game/combat.cpp), mostly one on its tile, else
   none or the unit itself, and a strength, mostly small so that two are often
@@ -63,9 +67,12 @@ registers the kinds among its combined ones, whose edge cases combine:
 In a third of the worlds the units on the unit's tile that are not in its
 army are its owner's and of land unit types, and the types carry more: the
 transports' worlds. The player at the screen is one of the first players.
-In the zone of control's worlds (those of a query-pass-x) the units'
-damage is mostly small, and their animations have the art and the byte
-that the zone of control reads.
+In the zone of control's worlds (those of a query-pass-x) and a battle's
+(battle-unit, a query-unit's otherwise) the units' damage is mostly
+small, and their animations have the art and the byte that the zone of
+control reads, and the fields that a battle writes; their byte at 0x244
+is mostly 0, their network game's opponent mostly none, else a unit's
+id, and their player at 0x254 one of the first now and then.
 
 The worlds' scenario has terrains too (16, mostly passable), and their
 units' types capacities and the abilities of moving and transport and those
@@ -88,13 +95,14 @@ M32 = 0xFFFFFFFF
 # zone of control's worlds (zoc()) as far as its animation's byte at 0x111.
 UNIT_SIZE, ZOC_UNIT_SIZE, UNIT_ITEM = 0x230, 0x390, 0x1C
 UNIT = {"id": 0x20, "x": 0x24, "y": 0x28, "owner": 0x34, "type": 0x40, "experience": 0x44, "status": 0x48,
-        "damage": 0x4C, "moves_used": 0x50, "container": 0x60, "state": 0x64, "escortee": 0x1C4}
+        "damage": 0x4C, "moves_used": 0x50, "container": 0x60, "state": 0x64, "escortee": 0x1C4,
+        "opponent": 0x248, "unknown_254": 0x254}
 # Its animation's (civ3/include/civ3/engine/animation.h) that the zone of
 # control reads: the art, whose 0x13c is a table of its kinds' animations
 # (ART_KINDS of them), and a byte.
 UNIT_ART, UNIT_ANIMATION_111 = 0x27C + 0xE4, 0x27C + 0x111
 ART_SIZE, ART_ANIMATIONS, ART_KINDS = 0x140, 0x13C, 0x13
-UNIT_1ED, UNIT_CAPTIVE_RACE, UNIT_22C = 0x1ED, 0x1EC, 0x22C
+UNIT_1ED, UNIT_CAPTIVE_RACE, UNIT_22C, UNIT_244 = 0x1ED, 0x1EC, 0x22C, 0x244
 # An army's id of its top defender.
 UNIT_TOP_DEFENDER = 0x1D0
 # A unit type (civ3/include/civ3/game/biq/unit_type.h) and its abilities.
@@ -157,14 +165,16 @@ KINDS = {"query-unit": len(UNIT_WORLDS), "query-unit-type": 1, "query-owner": OW
          "query-at-x": 2, "query-at-y": 2, "query-filter": FILTERS + 1,
          "query-filter-arg": len(FILTER_ARGS), "query-passenger": 3, "query-direction": 3, "query-step-x": 3,
          "query-step-y": 3, "query-here-x": 2, "query-here-y": 2, "query-rival": 3, "query-strength": 4,
-         "query-near": 3, "query-pass-x": 1, "query-pass-y": 1}
+         "query-near": 3, "query-pass-x": 1, "query-pass-y": 1, "battle-unit": len(UNIT_WORLDS),
+         "battle-rival": 3}
 # The neighbours of a tile (x + y is even on the map): the diagonal steps
 # and the straight ones, two apart.
 NEIGHBOURS = [(1, -1), (2, 0), (1, 1), (0, 2), (-1, 1), (-2, 0), (-1, -1), (0, -2)]
 # The kinds that make a world, before those that take from it.
-FIRST = ("query-unit", "query-unit-type", "query-game-setup", "query-at-x")
+FIRST = ("query-unit", "battle-unit", "query-unit-type", "query-game-setup", "query-at-x")
 # The callbacks the kinds' worlds use: the civilizations' has_trait.
-GUESTS = {"query-unit": (("thiscall1", None),), "query-unit-type": (("thiscall1", None),),
+GUESTS = {"query-unit": (("thiscall1", None),), "battle-unit": (("thiscall1", None),),
+          "query-unit-type": (("thiscall1", None),),
           "query-at-x": (("thiscall1", None),)}
 
 
@@ -232,9 +242,9 @@ def owner(rng: random.Random) -> int:
 
 
 def zoc(ctx: dict) -> bool:
-    """Whether the world is the zone of control's, whose units have their
-    animation's fields and mostly small damage."""
-    return "query-pass-x" in ctx.get("unit-kinds", ())
+    """Whether the world is the zone of control's or a battle's, whose units
+    have their animation's fields and mostly small damage."""
+    return bool({"query-pass-x", "battle-unit"} & set(ctx.get("unit-kinds", ())))
 
 
 def unit_object(rng: random.Random, uid: int, x: int, y: int, owner_: int, ntypes: int, container: int,
@@ -247,6 +257,14 @@ def unit_object(rng: random.Random, uid: int, x: int, y: int, owner_: int, ntype
     if animated:
         values["damage"] = rng.choice((0, 0, 0, 1, 2, 3)) if rng.random() < 0.9 else rng.getrandbits(32)
         data[UNIT_ANIMATION_111] = rng.choice((0, 1, 1, rng.randrange(256)))
+        # What a battle reads of it: the byte that keeps a defensive bombard
+        # and a network game's battle from being fought, mostly 0, and the id
+        # of its network game's opponent, mostly none, else a unit's.
+        data[UNIT_244] = 0 if rng.random() < 0.85 else rng.randrange(1, 256)
+        values["opponent"] = M32 if rng.random() < 0.5 else rng.randrange(UNIT_IDS)
+        # A player whose battles with it a network game fights here
+        # [guess], mostly one of the first.
+        values["unknown_254"] = rng.randrange(PLAYERS) if rng.random() < 0.5 else rng.getrandbits(32)
     for field, v in values.items():
         struct.pack_into("<I", data, UNIT[field], v & M32)
     data[UNIT_1ED] = rng.choice((0, 0, 1, rng.randrange(256)))
@@ -564,7 +582,7 @@ def past_a_unit(rng: random.Random, st, ctx: dict, places: dict[str, int]) -> tu
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
           guests) -> int:
     """A value of one of KINDS, with the edge'th case in edge states."""
-    if base == "query-unit":
+    if base in ("query-unit", "battle-unit"):
         return make_world(rng, lay, st, places, guests, ctx, edge)
     if base == "query-unit-type":
         # Mostly a sea unit's, whose owner's wonders and civilization count.
@@ -612,6 +630,28 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         e = edge if edge is not None else rng.choices(range(3), (1, 8, 2))[0]
         pick = [[q["unit"]], q["stack"], q["near"]][e] or q["stack"] or [q["unit"]]
         return rng.choice(pick)
+    if base == "battle-rival":
+        # A candidate for a battle's defender: mostly another unit of the
+        # world, out of any army or transport so that it may defend, else none
+        # or the unit itself.
+        q = ctx.get("query")
+        if q is None or "unit" not in q:
+            raise RuntimeError("a battle-rival needs a battle-unit before it")
+        e = edge if edge is not None else rng.choices(range(3), (1, 1, 10))[0]
+        if e < 2:
+            return [0, q["unit"]][e]
+        u = rng.choice(q["near"] + q["stack"] or [q["unit"]])
+        if rng.random() < 0.9:
+            w32(st, u + UNIT["container"], M32)
+        # Now and then of a faster type than the unit's, which lets it
+        # retreat from the battle.
+        r = ctx["unit-rules"]
+        if r["n"] > 1 and rng.random() < 0.5:
+            t = rng.choice([t for t in range(r["n"]) if t != q["type"]])
+            w32(st, u + UNIT["type"], t)
+            w32(st, r["types"] + TYPE_SIZE * t + TYPE["movement"], rng.choice((2, 3, 4)))
+            w32(st, r["types"] + TYPE_SIZE * q["type"] + TYPE["movement"], 1)
+        return u
     if base == "query-rival":
         q = ctx.get("query")
         if q is None or "unit" not in q:

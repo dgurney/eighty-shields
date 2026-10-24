@@ -209,6 +209,12 @@ map_redraw = { steam = 0x00a4a9c4, gog = 0x00a281c4, size = 1 }
 battle_animating = { steam = 0x00a4a9d0, gog = 0x00a281d0, size = 1 }
 # A bit set while a battle's set-up has the screen show it [guess].
 battle_shown = { steam = 0x00a4a9cc, gog = 0x00a281cc }
+# The main screen's byte at 0x4e94, which a shown battle sets at its end
+# [guess: a redraw], and the distance in moves to the city
+# find_nearest_city found, which a network game's messages of a battle
+# name only if it is below 6 (docs/re/combat.md, "The battle").
+main_screen_redraw = { steam = 0x00a1fd94, gog = 0x009fd594, size = 1 }
+nearest_city_steps = { steam = 0x009e5ce0, gog = 0x009c34e8 }
 map = { steam = 0x009e9b6c, gog = 0x009c736c }
 dummy_tile = { steam = 0x00cccb98, gog = 0x00caa330, size = 0xdc }
 game = { steam = 0x00a74e50, gog = 0x00a52658, size = 0x518 }
@@ -2892,7 +2898,7 @@ level = "native"
 [fighter_begin]
 steam = 0x004ab470
 gog = 0x004a47c0
-args = ["ecx=pointer:0x24", "query-unit", "query-direction", "query-rival"]
+args = ["ecx=pointer:0x24", "battle-unit", "query-direction", "battle-rival"]
 globals = { map = "map-world", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
@@ -2904,6 +2910,79 @@ args = ["ecx=pointer:0x24", "query-unit", "query-rival", "query-direction"]
 globals = { map = "map-world", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
+
+# The battle (C3X's Fighter_fight, civ3/game/fight.cpp, docs/re/combat.md,
+# "The battle"), of a unit of a world whose units have their animations
+# (battle-unit), mostly against a unit around it, in a network game or not,
+# with its queue of animations.
+[fighter_fight]
+steam = 0x004ac060
+gog = 0x004a53a0
+args = ["ecx=pointer:0x24", "battle-unit", "query-direction", "battle-rival"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,1,4,5", nearest_city_steps = "one-of:0,5,6,7", "mp_object+0x3a268" = "mp-queue" }
+returns = "al"
+# Few states get as far as a retreat or a network game's death.
+states = 2048
+level = "native"
+
+# What it calls besides the set-up's and bombardment's: a unit's attack
+# animation (C3X's Unit_play_attack_animation), its move to its place in a
+# network game's battle [guess], its animation sent to the other players
+# [guess], the animations of a battle's end and start (C3X's
+# Fighter_animate_start_of_combat), whether a unit is on the main screen,
+# the city nearest a place (C3X's find_nearest_city, which leaves its
+# distance in nearest_city_steps), and the network game's forgetting of a
+# unit's queued animations, its message of a battle not fought here and of
+# a defensive bombard [guess].
+[unit_play_attack_animation]
+steam = 0x005d7060
+gog = 0x005c8180
+recompiled = true
+
+[unit_animate_battle_move]
+steam = 0x005c96e0
+gog = 0x005babb0
+recompiled = true
+
+[unit_send_animation]
+steam = 0x005dc450
+gog = 0x005cd490
+recompiled = true
+
+[fighter_animate_end]
+steam = 0x004ab7e0
+gog = 0x004a4b30
+recompiled = true
+
+[fighter_animate_start]
+steam = 0x004aef20
+gog = 0x004a8240
+recompiled = true
+
+[main_screen_unit_on_screen]
+steam = 0x004ef440
+gog = 0x004e69d0
+recompiled = true
+
+[find_nearest_city]
+steam = 0x005799c0
+gog = 0x0056d040
+recompiled = true
+
+[mp_forget_unit]
+steam = 0x0046e6a0
+gog = 0x0046be70
+recompiled = true
+
+[mp_send_battle]
+steam = 0x00473c80
+gog = 0x00471180
+recompiled = true
+
+[mp_send_defensive_bombard]
+steam = 0x00477710
+gog = 0x004748c0
+recompiled = true
 
 # What they call: the choice of the weaker of two defenders (the mirror of
 # fighter_prefer_defender), which the tester copies, and a unit's release

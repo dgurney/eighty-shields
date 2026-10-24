@@ -304,6 +304,86 @@ or itself; the network game is one state in seven of each. The strengths
 are small, so that a change to the fortification's percentage or the
 weakest choice's start of 1000 would rarely show.
 
+## The battle
+
+`fighter_fight` (0x004ac060, 0x004a53a0, C3X's `Fighter_fight`,
+`civ3/game/fight.cpp`), `ret 0xc`, of an attacker, a direction and a
+candidate defender, returns whether the attacker won (`al`). Its callers
+are the unit's attack (Steam 0x005c4b40) and the network game's (Steam
+0x0046c360). In order:
+
+- In a network game, an attacker with an opponent (the unit whose id is at
+  its 0x248, which Steam 0x005c1100 and 0x005c1120 set and get through an
+  object at 0x22c) sets up against it (`fighter_begin_against`). Otherwise
+  `fighter_begin` sets up the battle; in a network game, a defender of the
+  screen player out of sight of the main screen (Steam 0x004ef440) has the
+  message log tell of the attack, naming the city nearest it
+  (`find_nearest_city`, Steam 0x005799c0, of its owner on its landmass) if
+  that is closer than 6 moves (the distance it leaves at Steam 0x009e5ce0,
+  `nearest_city_steps`), with text label 0xa4, else 0xa0, and the sound
+  0x2f, and both units move to their places (Steam 0x005c96e0).
+- In a network game, a battle of a player's own units, or against a
+  defender whose owner is not the attacker's 0x254 and neither of which has
+  hidden nationality (ability 0x11), is not fought here: the host sends it
+  for a computer player's units (Steam 0x00473c80), the attacker's
+  animation is sent (Steam 0x005dc450), and it returns false. Without a
+  defender it returns true.
+- The attacker has attacked (status bit 4). A network game forgets both
+  units' queued animations (Steam 0x0046e6a0). A fortified defender's
+  animation will be its fortification's (7); one with other orders loses
+  them (`unit_set_state(0)`) and will be idle (1), but in state 0xf, which
+  it keeps.
+- The defensive bombard (`fighter_defensive_bombarder`), after
+  `fighter_begin` only and for an attacker whose byte at 0x244 is 0: sent
+  in a network game (Steam 0x00477710), else shown (the bombarder's attack
+  animation, C3X's `Unit_play_attack_animation`, or a pause of 250 ms) and
+  fought (`fighter_defensive_bombard_damage`). A network game's attacker
+  with that byte set returns false here.
+- A shown battle turns the screen to the defender's tile, sets
+  `battle_animating`, faces the armies, and starts both units' attack
+  animations.
+
+Then the rounds, from the hit points each has left (clamped to 0 to 9999).
+Each round, the member of each army that fights (`unit_army_fighter`, the
+units themselves for no army) takes its place, with the animations of the
+change, and the odds (`fighter_odds`) are asked again where either
+changed. A draw of `random_int(1024)` at or above the odds is the
+attacker's round: the defender (the army itself, not its member) loses a
+hit point, and an attacker with a bombard strength and the special action
+of collateral damage (`actions[1]` & 0x10080000) causes it once a battle
+(`fighter_collateral_damage`) where it has no attack or the defender's
+place has a city. Otherwise the defender's round costs the attacker one.
+The loser of a round dies at no hit points: its death's animation, or its
+entry in the network game's queue of animations (`mp::queue_animation`),
+the winner's score (`unit_score_kill`, with whether it attacked), its
+despawn (`mp_despawn` or `unit_despawn`, by the winner's owner), and in a
+network game a message to the screen player out of sight (text labels
+0x3c and 0x40 to the winner's, 0x44 and 0x48 to the loser's, with the
+names of both units and the nearest city to the loser if near). At one hit
+point left, with the other above one and a player's unit that may retreat
+(`fighter_begin`'s flags), a draw of `random_int` of the other's
+experience's `retreat_bonus` plus 50, below its own `retreat_bonus`, ends
+the battle: the defender retreats (`unit_retreat`, in the attack's
+direction) or, failing that, fights on; the attacker breaks off where it
+is. Each counts against the other's owner (`player_count_aggression`). The
+attacker wins a death or retreat of the defender. A network game fights
+one round a call. A shown battle pauses (`animator_wait`) at the rounds'
+changes; whether the attack's animation has started is a local the
+original tests before it first sets it, as it does the defender's kind of
+animation for a defender in state 0xf: those take what the original's
+frame holds there from earlier code (0x2ef and 0x2d4 below the entry esp),
+and decide only the animator's pauses and an animation, which the
+hand-written code takes from the same places.
+
+At the end a shown battle clears the low bit of `battle_shown`, the units'
+`unknown_1dc` and `battle_animating`, and sets the main screen's byte at
+0x4e94 (`main_screen_redraw` [guess]). Outside a network game, or where the
+battle was decided, the Fighter is reset (no units, directions and places
+-1, flags 0). The Surface the original constructs on its stack and destroys
+again, under its C++ exception frame, is kept, with its calls: nothing else
+reads it. Animations' kinds are set through Steam 0x004041d0, which the
+tile's `set_resource` shares, on the animation at 0x27c plus 4.
+
 ## Bombardment
 
 `civ3/game/bombard.cpp`. Each round of a bombard is a draw of
@@ -580,3 +660,18 @@ which the retreat asks. The path finder, the contact, the move's animation
 and the move are stubs whose calls the log compares; the attacker's choice
 of Steam 0x004a7da0 is the original's copy. An army's top defender is
 mostly one of its units, for the check that only an army's is set to idle.
+
+The battle runs over worlds of the unit queries' whose units are as large
+as their animations (`battle-unit`), with a direction and a candidate
+defender out of any army or transport and now and then of a faster type
+than the attacker's (`battle-rival`), half of them in a network game with
+its queue of animations, 2048 random states. The set-up's release of a
+defender's group (Steam 0x005dc2c0) is a stub there, which `fighter_begin`'s
+test then logs too: its copy followed the random words of the worlds' units
+to a fault. In a run some 300 states fight a battle; the defensive bombard,
+both deaths, both retreats, the network game's set-up against an opponent
+and its messages are reached. Not reached: a network game's death of an
+army defender (its queue's player), the fortified defender's facing in a
+network game, and the boundaries of a draw equal to the odds or one below
+a retreat's limit. The golden master's battles, amphibious, doomstacked and
+skirmish sessions fight its battles in single-player games.

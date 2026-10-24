@@ -110,6 +110,15 @@ void begin(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 // The same against a given defender, or none, which the screen does not
 // turn to and a network game does not refuse.
 void begin_against(rc::Cpu& c, Fighter f, Unit attacker, Unit defender, int32_t direction);
+// The battle of an attacker against the neighbour of its tile in a direction
+// (C3X's Fighter_fight; civ3/game/fight.cpp, docs/re/combat.md, "The
+// battle"): begin's set-up (or begin_against's, of a network game's
+// opponent), the defensive bombard, then rounds of the odds between the
+// members of the two armies, or the units, each won costing the loser a hit
+// point, until one dies or, at its last hit point, retreats or breaks off.
+// Whether the attacker won; true without a defender, false for a network
+// game's battle that is not fought here.
+bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candidate);
 
 // Bombardment (civ3/game/bombard.cpp, docs/re/combat.md, "Bombardment").
 // Whether a unit's bombard of (x, y) wins one of its rate of fire's rounds
@@ -156,6 +165,7 @@ CIV3_NATIVE(thiscall, civ3::fighter::choose_defender, fighter_choose_defender);
 CIV3_NATIVE(thiscall, civ3::fighter::choose_weakest_defender, fighter_choose_weakest_defender);
 CIV3_NATIVE(thiscall, civ3::fighter::begin, fighter_begin);
 CIV3_NATIVE(thiscall, civ3::fighter::begin_against, fighter_begin_against);
+CIV3_NATIVE(thiscall, civ3::fighter::fight, fighter_fight);
 CIV3_NATIVE(thiscall, civ3::fighter::bombard_roll, fighter_bombard_roll);
 CIV3_NATIVE(thiscall, civ3::fighter::collateral_damage, fighter_collateral_damage);
 CIV3_NATIVE(thiscall, civ3::fighter::bombard_city, fighter_bombard_city);

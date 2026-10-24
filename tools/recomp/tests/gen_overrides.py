@@ -141,13 +141,15 @@ order and register arguments as "<register>=<kind>":
   query-x, query-y, query-game-setup, query-civ, query-at-x, query-at-y,
   query-filter, query-filter-arg, query-passenger, query-direction,
   query-step-x, query-step-y, query-here-x, query-here-y, query-rival,
-  query-strength, query-near, query-pass-x, query-pass-y: a unit of a world
+  query-strength, query-near, query-pass-x, query-pass-y, battle-unit,
+  battle-rival: a unit of a world
   of units, armies and stacks on a map-world, with the rules and players
   its queries read, a unit type of such rules, the GAME object's alliances,
   places of such a world and their neighbours, the count's filters and
   their arguments, another unit of the world, a direction, a rival
-  defender and a strength, a unit around, and a neighbour of a place next
-  to a unit around (unit_queries.py);
+  defender and a strength, a unit around, a neighbour of a place next to a
+  unit around, and a battle's attacker and candidate defender
+  (unit_queries.py);
 - city-world, city-world-units, city-building, city-resource,
   city-unit-type, city-neighbor, city-at-x, city-at-y, city-player,
   city-bitmap, city-bit: a city of a world of cities, with the rules,
@@ -1004,6 +1006,7 @@ IMPORT_STUBS = {
     "mmioStringToFOURCCA": Guest(2, RESULT + ("ret 8",)),
     # The time in milliseconds that the queue gives.
     "timeGetTime": Guest(0, RESULT + ("ret",)),
+    "Sleep": Guest(1, RESULT + ("ret 4",)),
     # No procedure (a zero result), or one that takes a dword.
     "GetProcAddress": Guest(2, RESULT + ("test eax, eax", "jz 3f", "mov eax, offset C_stdcall1", "3:", "ret 8"),
                             callbacks=("stdcall1",)),
@@ -1408,6 +1411,23 @@ GAME_STUBS = {
     # a sound and a network game's message of a unit's animation.
     "play_sound_effect": Guest(1, RESULT + ("ret",), game=True),
     "mp_send_unit_animation": Guest(10, RESULT + ("ret 40",), this=True, game=True),
+    # And what the battle calls (civ3/game/fight.cpp): the units' animations,
+    # those of its start and end, the nearest city (whose distance the
+    # globals give), the network game's messages, and the Surface it
+    # constructs on its stack, whose address the log has as a stack's.
+    "unit_play_attack_animation": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "unit_animate_battle_move": Guest(4, RESULT + ("ret 16",), this=True, game=True),
+    "unit_send_animation": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "fighter_animate_end": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "fighter_animate_start": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "find_nearest_city": Guest(7, RESULT + ("ret",), game=True),
+    "mp_send_battle": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "mp_send_defensive_bombard": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "surface_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "surface_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    # A defender's leaving of its group in a battle's set-up, which works on
+    # its escorters' vector and the other units.
+    "unit_leave_group": Guest(0, RESULT + ("ret",), this=True, game=True),
     # And what a unit's retreat asks and does (civ3/game/combat_units.cpp):
     # the path finder's look at a tile, the contact of a unit's owner, the
     # animation of its move, whose facing and flag are bytes, and the move.
@@ -1456,6 +1476,11 @@ STUBS = {
               0x004f9100: "animator_play_unit", 0x0046bf90: "mp_check_current_combat",
               0x0055f810: "message_log_add",
               0x00541d30: "play_sound_effect", 0x0046e220: "mp_send_unit_animation",
+              0x005d7060: "unit_play_attack_animation", 0x005c96e0: "unit_animate_battle_move",
+              0x005dc450: "unit_send_animation", 0x004ab7e0: "fighter_animate_end",
+              0x004aef20: "fighter_animate_start", 0x005799c0: "find_nearest_city", 0x00473c80: "mp_send_battle",
+              0x00477710: "mp_send_defensive_bombard", 0x0060fc10: "surface_construct",
+              0x0060fee0: "surface_destruct", 0x005dc2c0: "unit_leave_group",
               0x00536b80: "path_finder_find", 0x004f6e70: "unit_in_contact_with", 0x005c9990: "unit_animate_move",
               0x005cbde0: "unit_move"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
@@ -1496,6 +1521,11 @@ STUBS = {
             0x004f00f0: "animator_play_unit", 0x004697b0: "mp_check_current_combat",
             0x005540d0: "message_log_add",
             0x00537700: "play_sound_effect", 0x0046b9f0: "mp_send_unit_animation",
+            0x005c8180: "unit_play_attack_animation", 0x005babb0: "unit_animate_battle_move",
+            0x005cd490: "unit_send_animation", 0x004a4b30: "fighter_animate_end",
+            0x004a8240: "fighter_animate_start", 0x0056d040: "find_nearest_city", 0x00471180: "mp_send_battle",
+            0x004748c0: "mp_send_defensive_bombard", 0x005fc420: "surface_construct",
+            0x005fc580: "surface_destruct", 0x005cd300: "unit_leave_group",
             0x0052c720: "path_finder_find", 0x004edf20: "unit_in_contact_with", 0x005bae60: "unit_animate_move",
             0x005bd220: "unit_move"},
 }
