@@ -376,9 +376,13 @@ difference can be bisected against. Every override is checked twice:
 - `tools/tests/golden.sh` gives the same hashes and saved games with
   overrides on and off (or against a baseline from before the override), on
   the same machine, for each release. `tools/tests/golden-check.sh` brings
-  both releases' builds with and without overrides up to date, runs all
-  four at once and compares them: the value hashes ("Testing aids") and the
-  saves without the bytes the game never set (`docs/re/heap.md`).
+  both releases' builds with and without overrides of one source tree up to
+  date, plays each one's sessions as soon as it is built and compares them:
+  the value hashes ("Testing aids") and the saves without the bytes the game
+  never set (`docs/re/heap.md`). A build whose executable, install and the
+  rest that its results depend on are as in an earlier check takes that
+  check's results (`tools/tests/golden_key.py`), as a build without
+  overrides does after a change to hand-written code alone.
 
 The finished program keeps only the original's game logic, not its memory,
 so a change must give the same value hashes and saves, and the memory

@@ -18,6 +18,16 @@
 # With GOLDEN_BY=memory, the memory hashes and the whole saves are compared
 # too, and a pair whose memory and value hashes disagree fails: the check
 # for a change that should leave memory as it was.
+#
+# A build's sessions start as soon as it is built, while the next builds.
+# Their results are kept in ~/.cache/civ3-remaster/golden (in
+# $XDG_CACHE_HOME if set), by a hash of what they depend on
+# (tools/tests/golden_key.py: the executable without its debug information,
+# the install, saves/, golden.sh, the unset-bytes mode, the system libraries
+# and the CPU), and a build whose key is there takes them instead of
+# playing: a build without overrides, which compiles none of civ3/'s
+# hand-written code, after a change to that code alone. The check says
+# which builds it took results for.
 # Bash reads a script as it runs it: as one command, this one is read
 # whole first, so that editing it during a run does not change the run.
 {
@@ -53,31 +63,74 @@ for ((k = 0; k < $#; k += 2)); do
 	fi
 done
 
-# One at a time, as each uses every CPU. A build without overrides is up to
-# date unless the recompiler or its metadata changed.
+# The configure steps at once: they are mostly the recompiler, which runs
+# on one CPU.
+pids=()
 for b in "${builds[@]}"; do
-	ninja -C "$b"
+	ninja -C "$b" build.ninja >"$work/configure-${b//\//_}.txt" 2>&1 &
+	pids+=($!)
+done
+for k in "${!builds[@]}"; do
+	if ! wait "${pids[k]}"; then
+		cat "$work/configure-${builds[k]//\//_}.txt" >&2
+		echo "golden-check.sh: configuring ${builds[k]} failed" >&2
+		exit 1
+	fi
 done
 
 by_value=1 unset_bytes=ignore
 if [[ ${GOLDEN_BY:-value} == memory ]]; then
 	by_value=0 unset_bytes=
 fi
-pids=()
+results=${XDG_CACHE_HOME:-$HOME/.cache}/civ3-remaster/golden
+# The builds one at a time, as each uses every CPU, each one's sessions
+# starting once it is built. A build without overrides is up to date unless
+# the recompiler, its metadata or the code it compiles changed.
+pids=() keys=()
 for k in "${!builds[@]}"; do
-	CIV3_DIR=$(cached "${builds[k]}" CIV3_DIR) GOLDEN_UNSET=$unset_bytes \
-		"$repo/tools/tests/golden.sh" "${builds[k]}" "$work/$k" >"$work/$k.txt" 2>"$work/$k.err" &
-	pids+=($!)
+	b=${builds[k]}
+	ninja -C "$b"
+	install=$(cached "$b" CIV3_DIR)
+	keys[k]=$(python3 "$repo/tools/tests/golden_key.py" "$b" "$install" "$unset_bytes")
+	kept=$results/${keys[k]}
+	if [[ -f $kept/hashes.txt ]]; then
+		cp "$kept/hashes.txt" "$work/$k.txt"
+		cp -R "$kept/saves" "$work/$k"
+		touch "$kept"
+		echo "$b: the results of an earlier check, whose executable (without debug information), install," \
+			"saves, golden.sh, unset-bytes mode and system libraries were the same ($kept)"
+		pids[k]=
+		continue
+	fi
+	CIV3_DIR=$install GOLDEN_UNSET=$unset_bytes \
+		"$repo/tools/tests/golden.sh" "$b" "$work/$k" >"$work/$k.txt" 2>"$work/$k.err" &
+	pids[k]=$!
 done
 failed=0
 for k in "${!builds[@]}"; do
+	[[ -z ${pids[k]} ]] && continue
 	if ! wait "${pids[k]}"; then
 		cat "$work/$k.err" >&2
 		echo "golden-check.sh: golden.sh failed for ${builds[k]}" >&2
 		failed=1
+		continue
+	fi
+	# Kept whole or not at all: a check reading it never sees it half made.
+	mkdir -p "$results"
+	tmp=$(mktemp -d "$results/.tmp.XXXXXX")
+	cp "$work/$k.txt" "$tmp/hashes.txt"
+	cp -R "$work/$k" "$tmp/saves"
+	if [[ -e $results/${keys[k]} ]]; then
+		rm -rf "$tmp"
+	else
+		mv "$tmp" "$results/${keys[k]}"
 	fi
 done
 ((failed)) && exit 1
+# The results used last, up to 32 builds'.
+if [[ -d $results ]]; then
+	ls -t "$results" | tail -n +33 | while read -r old; do rm -rf "${results:?}/$old"; done
+fi
 
 # The lines of a run that are compared: by value, its memory hashes are not.
 compared() {
