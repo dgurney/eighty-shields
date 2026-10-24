@@ -33,6 +33,8 @@ Current architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 You need CMake ≥ 3.28, Ninja, a C++20 compiler (GCC 13+ or Clang 17+), uv
 (it provides Python ≥ 3.12), FreeType and, on Linux, the Vulkan loader. SDL3 is fetched and built when no system package
 is found; FFmpeg (Bink decoders only), miniaudio and TLSF are always fetched and built.
+FFmpeg is built once per compiler and kept in `~/.cache/civ3-remaster/` (or
+`$XDG_CACHE_HOME`, or `-DCIV3_CACHE_DIR`), which later build directories use.
 On ARM64 (Linux and Apple silicon, see `docs/ARCHITECTURE.md`, "Host CPU") `uv sync`
 also needs Rust, to build the recompiler's decoder (iced-x86) from source.
 

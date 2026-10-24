@@ -2,31 +2,65 @@
 # decoders): a pinned release with everything else disabled. Always built
 # rather than taken from the system, which may lack the Bink codecs or
 # predate the API used (ch_layout, FFmpeg 5.1); the build is small.
-include(ExternalProject)
-set(FFMPEG_PREFIX ${CMAKE_BINARY_DIR}/ffmpeg)
-include(ProcessorCount)
-ProcessorCount(NPROC)
-ExternalProject_Add(ffmpeg_build
-	GIT_REPOSITORY https://github.com/FFmpeg/FFmpeg.git
-	GIT_TAG n8.0.3
-	GIT_SHALLOW TRUE
-	UPDATE_DISCONNECTED TRUE
-	PREFIX ${FFMPEG_PREFIX}
-	CONFIGURE_COMMAND <SOURCE_DIR>/configure --prefix=<INSTALL_DIR>
-		--disable-everything --disable-autodetect --disable-programs --disable-doc
-		--disable-network --disable-avdevice --disable-avfilter --disable-swscale
-		--disable-swresample
-		--enable-static --disable-shared --enable-pic
-		--enable-demuxer=bink --enable-decoder=bink,binkaudio_dct,binkaudio_rdft
-		--enable-protocol=file
-	BUILD_COMMAND make -j${NPROC}
-	INSTALL_COMMAND make install
-	BUILD_BYPRODUCTS
-		<INSTALL_DIR>/lib/libavformat.a <INSTALL_DIR>/lib/libavcodec.a <INSTALL_DIR>/lib/libavutil.a)
-ExternalProject_Get_Property(ffmpeg_build INSTALL_DIR)
-file(MAKE_DIRECTORY ${INSTALL_DIR}/include)
+#
+# Downloading it takes far longer than building it, and every build
+# directory and worktree would do both, so the libraries are kept in the
+# user's cache (CIV3_CACHE_DIR), keyed on the tag, the configure flags and
+# the compiler: a build directory whose key is there uses them and builds
+# nothing, and the first one to build a key adds it.
+set(CIV3_CACHE_DIR "" CACHE PATH "Where builds keep what they share (default: \$XDG_CACHE_HOME or ~/.cache, civ3-remaster/)")
+if(CIV3_CACHE_DIR)
+	set(cache_root "${CIV3_CACHE_DIR}")
+elseif(DEFINED ENV{XDG_CACHE_HOME} AND NOT "$ENV{XDG_CACHE_HOME}" STREQUAL "")
+	set(cache_root "$ENV{XDG_CACHE_HOME}/civ3-remaster")
+else()
+	set(cache_root "$ENV{HOME}/.cache/civ3-remaster")
+endif()
+
+set(FFMPEG_TAG n8.0.3)
+set(FFMPEG_FLAGS
+	--disable-everything --disable-autodetect --disable-programs --disable-doc
+	--disable-network --disable-avdevice --disable-avfilter --disable-swscale
+	--disable-swresample
+	--enable-static --disable-shared --enable-pic
+	--enable-demuxer=bink --enable-decoder=bink,binkaudio_dct,binkaudio_rdft
+	--enable-protocol=file
+	# The build's own compiler, which the key names; FFmpeg would take gcc.
+	--cc=${CMAKE_C_COMPILER})
+string(SHA256 ffmpeg_key "${FFMPEG_TAG};${FFMPEG_FLAGS};${CMAKE_C_COMPILER_ID};${CMAKE_C_COMPILER_VERSION};${CMAKE_SYSTEM_PROCESSOR}")
+string(SUBSTRING "${ffmpeg_key}" 0 16 ffmpeg_key)
+set(FFMPEG_CACHED "${cache_root}/ffmpeg-${FFMPEG_TAG}-${ffmpeg_key}")
+
 add_library(ffmpeg INTERFACE)
-add_dependencies(ffmpeg ffmpeg_build)
+if(EXISTS "${FFMPEG_CACHED}/.complete")
+	message(STATUS "FFmpeg: ${FFMPEG_CACHED}")
+	set(INSTALL_DIR "${FFMPEG_CACHED}")
+else()
+	message(STATUS "FFmpeg: building, then keeping it in ${FFMPEG_CACHED}")
+	include(ExternalProject)
+	include(ProcessorCount)
+	ProcessorCount(NPROC)
+	ExternalProject_Add(ffmpeg_build
+		GIT_REPOSITORY https://github.com/FFmpeg/FFmpeg.git
+		GIT_TAG ${FFMPEG_TAG}
+		GIT_SHALLOW TRUE
+		UPDATE_DISCONNECTED TRUE
+		PREFIX ${CMAKE_BINARY_DIR}/ffmpeg
+		INSTALL_DIR ${CMAKE_BINARY_DIR}/ffmpeg/install
+		CONFIGURE_COMMAND <SOURCE_DIR>/configure --prefix=<INSTALL_DIR> ${FFMPEG_FLAGS}
+		BUILD_COMMAND make -j${NPROC}
+		INSTALL_COMMAND make install
+		BUILD_BYPRODUCTS
+			<INSTALL_DIR>/lib/libavformat.a <INSTALL_DIR>/lib/libavcodec.a <INSTALL_DIR>/lib/libavutil.a)
+	ExternalProject_Get_Property(ffmpeg_build INSTALL_DIR)
+	# This build links its own copy; the next build directory to configure
+	# takes the cache's.
+	ExternalProject_Add_Step(ffmpeg_build keep
+		COMMAND ${CMAKE_COMMAND} -DFROM=<INSTALL_DIR> -DTO=${FFMPEG_CACHED} -P ${CMAKE_SOURCE_DIR}/cmake/KeepDir.cmake
+		DEPENDEES install)
+	add_dependencies(ffmpeg ffmpeg_build)
+	file(MAKE_DIRECTORY ${INSTALL_DIR}/include)
+endif()
 target_include_directories(ffmpeg SYSTEM INTERFACE ${INSTALL_DIR}/include)
 target_link_libraries(ffmpeg INTERFACE
 	${INSTALL_DIR}/lib/libavformat.a ${INSTALL_DIR}/lib/libavcodec.a ${INSTALL_DIR}/lib/libavutil.a
