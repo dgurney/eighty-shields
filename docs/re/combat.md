@@ -579,5 +579,4 @@ worlds' tiles have the game's `has_goody_hut` in their vtable's slot 0x3c,
 which the retreat asks. The path finder, the contact, the move's animation
 and the move are stubs whose calls the log compares; the attacker's choice
 of Steam 0x004a7da0 is the original's copy. An army's top defender is
-random in the worlds, so the check that only an army's is set to idle is
-not tested.
+mostly one of its units, for the check that only an army's is set to idle.

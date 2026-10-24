@@ -16,7 +16,8 @@ registers the kinds among its combined ones, whose edge cases combine:
   their cities (wonders()). The unit is mostly on the map, and its tile's
   stack holds it and the units of its army, of one type or several, or of a
   container that is no army or none (UNIT_WORLDS); its units are now and
-  then armies of their own. The other units are on the tiles around it;
+  then armies of their own, and an army's top defender is mostly one of
+  them. The other units are on the tiles around it;
 - query-unit-type, query-owner: one of the world's unit types, mostly made
   a sea unit's, and an owner:
   one of the first four players mostly, -1, 31 and one with high bits now
@@ -94,6 +95,8 @@ UNIT = {"id": 0x20, "x": 0x24, "y": 0x28, "owner": 0x34, "type": 0x40, "experien
 UNIT_ART, UNIT_ANIMATION_111 = 0x27C + 0xE4, 0x27C + 0x111
 ART_SIZE, ART_ANIMATIONS, ART_KINDS = 0x140, 0x13C, 0x13
 UNIT_1ED, UNIT_CAPTIVE_RACE, UNIT_22C = 0x1ED, 0x1EC, 0x22C
+# An army's id of its top defender.
+UNIT_TOP_DEFENDER = 0x1D0
 # A unit type (civ3/include/civ3/game/biq/unit_type.h) and its abilities.
 TYPE_SIZE = 0x138
 TYPE = {"bombard_strength": 0x48, "capacity": 0x50, "defence": 0x58, "attack": 0x60, "movement": 0x70, "abilities": 0x88, "unit_class": 0x9C,
@@ -408,6 +411,12 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
             sub = rest.pop(0)
             units[sub] = new(sub, ux, uy, mid)
             stack.append(sub)
+    if is_army and members:
+        # An army's top defender: mostly one of its units, as the battle
+        # leaves it, else the random bytes'.
+        top = [m for m in stack if struct.unpack_from("<i", units[m], UNIT["container"])[0] == uid]
+        if top and rng.random() < 0.8:
+            struct.pack_into("<i", units[uid], UNIT_TOP_DEFENDER, rng.choice(top))
     transports = rng.random() < 0.35
     for _ in range(rng.randrange(4 if transports else 3)):
         other = rest.pop(0)
