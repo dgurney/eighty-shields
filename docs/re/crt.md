@@ -497,9 +497,11 @@ They stay recompiled and never run.
 The game reads and writes its files through the C runtime's streams:
 saves, the scenario, text and art files all pass through `fread` and
 `fwrite`, 1138 direct calls between them. Below the streams are the
-low-level handles, and below those the Win32 file functions, which the HLE
-implements (and the tester stubs with an in-memory file system,
-`tools/recomp/tests/files.py`).
+low-level handles, and below those the files: the Win32 file functions,
+which the HLE implements, for the original's code, and the platform's file
+API for the hand-written low-level I/O ("The handles on the platform",
+below); the tester has an in-memory file system under both
+(`tools/recomp/tests/files.py`).
 
 | Function | Steam | GOG |
 |---|---|---|
@@ -637,6 +639,47 @@ LF counts once more, for its CR, and at the end of a file read in text mode
 it counts the buffer's newlines up to where the buffer ended before it
 counted, and the Ctrl-Z.
 
+### The handles on the platform
+
+The hand-written low-level I/O (`civ3/crt/lowio.cpp`: `_sopen`, `_close_lk`,
+`_lseek_lk`, `_read_lk`, `_write_lk`, `_chsize_lk` and `_commit`, all
+`native`, #152) works on the platform's files (`platform/file.h`), not
+Windows': an ioinfo entry's OS handle is the platform's handle of the file,
+which is never 0 or -1, so the runtime's own tests of it hold. Nothing outside
+the runtime reads an OS handle: of the recompiled code, only `_chsize_lk` and
+`_commit` called `_get_osfhandle`, and they are hand-written now. The standard
+handles that `_ioinit` puts in entries 0 to 2 stay the HLE's (GetStdHandle,
+GetFileType), and only the runtime-error message writes to one, with
+WriteFile.
+
+Every platform file is a disk file: `_sopen` never sets FDEV or FPIPE (a
+handle `_ioinit` inherited still may), and asks the platform for no share
+mode or attributes. What the permission mode (a read-only file),
+`_O_TEMPORARY` (delete on close), `_O_SHORT_LIVED`, `_O_SEQUENTIAL` and
+`_O_RANDOM` asked of CreateFileA is gone: the game opens its files with
+`fopen` in the modes "r", "rt", "rb", "wb", "a" and "a+", which ask none of them
+(`fopen`'s `T`, `D`, `S` and `R` would), and the permission mode it passes
+has the write bit, which `_umaskval`, 0, leaves. ReadFile's ERROR_BROKEN_PIPE, which ends a pipe's read,
+cannot happen either.
+
+The platform's errors (`platform::file::Error`) are Windows' for errno: each
+stands for a Win32 error (`platform::file::windows_error`), which `_dosmaperr`
+maps through `errtable` as before, so `_doserrno` and errno are what the
+original's would be given that error. Only the runtime reads them: every call
+of `_errno` and `__doserrno` in both releases is the runtime's own, and of
+those only `_sopen` (ERROR_NEGATIVE_SEEK, an empty file) and `_chsize_lk`
+(ERROR_ACCESS_DENIED) look at `_doserrno`. The thread's last error, which the
+Win32 calls set, is not set at all: no recompiled caller of GetLastError reads
+it after a call into the runtime's file functions, only after its own Win32
+calls.
+
+`_write_lk` translates text into a buffer of the host's now, chunk by chunk
+as before. `_chsize_lk` writes its zeros from one of the host's as the
+binary write of `_write_lk` that the original makes between two calls of
+`_setmode_lk`, which switch the handle to binary mode and back, and leaves
+the mode they switched back to in the size's argument slot, where the
+original keeps it.
+
 ### Not used, or not by the game
 
 `_set_osfhnd` and `_free_osfhnd` mirror handles 0 to 2 to SetStdHandle in a
@@ -686,7 +729,8 @@ milliseconds}).
   them. `_fflush_lk` also commits a stream with `_IOCOMMIT`.
 - `_commit` is FlushFileBuffers: EBADF for a bad or closed handle and for a
   failure (`_doserrno` the Win32 error), but 0 for a failure whose last
-  error is 0. `_filelength` seeks to the end and back, and gives -1, EBADF
+  error is 0; on the platform, `platform::file::commit`, which never fails
+  without an error. `_filelength` seeks to the end and back, and gives -1, EBADF
   for a bad handle.
 
 ### Files and directories

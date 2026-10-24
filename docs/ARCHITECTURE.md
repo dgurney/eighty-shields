@@ -529,15 +529,17 @@ and `fclose` down to the low-level handles and errno (`civ3/crt/stdio.cpp`,
 streams"), carry the game's file I/O: saves, the scenario, text and art
 files. Their state stays where the original keeps it, in guest memory: the
 streams (`_iob` and those `__piob` points to), their buffers from the guest
-heap, and the handle table's blocks. They call the HLE's file functions
-through the import table. The buffers they
-pass on stay at the original's places on the stack, among them the 0x400
-bytes `_write_lk` translates text into, and so do the argument slots that
-`fread`, `fwrite`, `_read_lk`, `_write_lk`, `_sopen` and
-`_flsbuf` use as variables. They are tested
+heap, and the handle table's blocks. The low-level I/O (`lowio.cpp`, `native`)
+works on the platform's files (`platform/file.h`), whose handles the handle
+table holds, and its errors are Windows' for errno (`docs/re/crt.md`, "The
+handles on the platform"). The buffers the others pass on stay at the
+original's places on the stack, and so do the argument slots that `fread`,
+`fwrite`, `_read_lk`, `_write_lk`, `_sopen`, `_chsize_lk` and `_flsbuf` use
+as variables. They are tested
 over an in-memory file system written in guest code, whose stubs of
 CreateFileA, ReadFile, WriteFile, SetFilePointer and the others keep
-Windows' rules where the C runtime sees them (`tools/recomp/tests/files.py`):
+the platform's rules, and which the tester's definitions of the platform's
+file API work on too (`tools/recomp/tests/files.py`):
 each function from states of a whole "stdio world" (files, a handle table,
 streams in every state of buffering), and all of them together in random
 call sequences, which note each call's result, errno and a hash of the

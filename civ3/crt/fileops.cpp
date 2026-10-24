@@ -6,6 +6,7 @@
 // errno are the runtime's other functions. The file system is the HLE's,
 // through the import table.
 
+#include "civ3/crt/lowio.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 
@@ -16,7 +17,6 @@ CIV3_HAND_WRITTEN(_lseek);
 CIV3_HAND_WRITTEN(_flush);
 CIV3_HAND_WRITTEN(_filbuf);
 CIV3_HAND_WRITTEN(_fflush_lk);
-CIV3_RECOMPILED(_commit);
 CIV3_RECOMPILED(flsall);
 
 namespace {
@@ -145,7 +145,7 @@ CIV3_CDECL(_fflush_lk) {
 	const uint32_t stream = A(0);
 	if (civ3::call(c, civ3__flush, {stream})) return failed;
 	if (!(rd(c, stream + file_flag) & iocommit)) return 0;
-	return civ3::call(c, civ3__commit, {rd(c, stream + file_file)}) ? failed : 0;
+	return civ3::direct<civ3::crt::_commit>(c, static_cast<int32_t>(rd(c, stream + file_file))) ? failed : 0;
 }
 
 // Sets or clears a file's read-only attribute, by whether the mode has

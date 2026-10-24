@@ -945,6 +945,15 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("_read_lk", "keeps the CR of a CR LF in text mode", planted_crt(
         "lowio.cpp", ("== lf) {\n\t\t\t\twr8(c, out++, lf);\n\t\t\t\tsrc += 2;",
                       "== lf) {\n\t\t\t\twr8(c, out++, cr);\n\t\t\t\tsrc += 2;", 1))),
+    # On the platform's file API (tests/platform/file.cpp).
+    ("_sopen", "opens a file for reading and writing for writing only", planted_crt(
+        "lowio.cpp", ("case o_rdwr: access = file::reading | file::writing; break;",
+                      "case o_rdwr: access = file::writing; break;", 1))),
+    ("_lseek_lk", "seeks from the start whatever the origin", planted_crt(
+        "lowio.cpp", ("file::seek(c, handle, offset, static_cast<file::Origin>(origin))",
+                      "file::seek(c, handle, offset, file::Origin::begin)", 1))),
+    ("_write_lk", "writes a binary buffer but its last byte", planted_crt(
+        "lowio.cpp", ("file::write(c, entry.handle(), buf, count)", "file::write(c, entry.handle(), buf, count - 1)", 1))),
     ("_filbuf", "takes the end of the file for an error", planted_crt(
         "stdbuf.cpp", ("(n ? ioerr : ioeof)", "(n ? ioeof : ioerr)", 1))),
     ("_flsbuf", "seeks an appending handle to its start", planted_crt(

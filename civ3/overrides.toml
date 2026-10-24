@@ -1329,7 +1329,7 @@ steam = 0x0066f665
 gog = 0x00651529
 args = ["fh-in-table"]
 thread = { 8 = "int32", 0xC = "int32" }
-level = "readable"
+level = "native"
 
 [_lseek]
 steam = 0x0066f374
@@ -1343,7 +1343,7 @@ steam = 0x0066f3d9
 gog = 0x0065129d
 args = ["fh", "file-offset", "seek-origin"]
 thread = { 8 = "int32", 0xC = "int32" }
-level = "readable"
+level = "native"
 
 [_read]
 steam = 0x0066fd53
@@ -1357,7 +1357,7 @@ steam = 0x0066fdb8
 gog = 0x00651fba
 args = ["fh-in-table", "io-buffer", "io-count"]
 thread = { 8 = "int32", 0xC = "int32" }
-level = "readable"
+level = "native"
 
 [_write]
 steam = 0x0066f713
@@ -1371,7 +1371,7 @@ steam = 0x0066f778
 gog = 0x0065163c
 args = ["fh-in-table", "io-buffer", "io-count"]
 thread = { 8 = "int32", 0xC = "int32" }
-level = "readable"
+level = "native"
 
 [_sopen]
 steam = 0x00672fe0
@@ -1379,12 +1379,14 @@ gog = 0x00654f30
 args = ["path", "oflag", "shflag", "pmode"]
 globals = { _fmode = "file-mode", _umaskval = "pmode" }
 thread = { 8 = "int32", 0xC = "int32" }
-level = "readable"
+level = "native"
 
 [_chsize_lk]
 steam = 0x0067414d
 gog = 0x00655fcd
-recompiled = true
+args = ["fh-in-table", "file-offset"]
+thread = { 8 = "int32", 0xC = "int32" }
+level = "native"
 
 # The stream API: opening, closing, reading, writing and seeking streams,
 # and deleting and testing files. errno and _doserrno (fields 8 and 0xc of
@@ -1528,7 +1530,9 @@ recompiled = true
 [_commit]
 steam = 0x00670bd8
 gog = 0x00652dda
-recompiled = true
+args = ["fh"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
 
 [_chmod]
 steam = 0x0066a6a7
