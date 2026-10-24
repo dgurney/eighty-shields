@@ -23,7 +23,8 @@ its combined ones, whose edge cases combine:
 - mp-queue: the network game's queue of animations (the global mp_object's
   arrays, at an offset of it: bombard.cpp's queue): a few entries, their
   times rising with gaps among them, some started, and mostly the rest
-  empty, else random; as the dword at its first time.
+  empty, else random; as the dword at its first time. mp-move-queue is the
+  same of the queue of moves after it, which has no started flags.
 
 The kinds but the first need it first among the arguments (ecx, or x)."""
 
@@ -44,7 +45,7 @@ LETHAL = (0x1B, 0x1C)
 UNIT_X, UNIT_DAMAGE, UNIT_BOMBARD_TARGET = 0x24, 0x4C, 0x1E0
 NEIGHBOUR = -500 & M32
 KINDS = {"bombard-unit": 4, "bombard-unit-or-null": 4, "bombard-city": 3, "bombard-defender": 3, "bombard-x": 5,
-         "bombard-y": 1, "bombard-direction": 4, "bombard-rate": 5, "mp-queue": 4}
+         "bombard-y": 1, "bombard-direction": 4, "bombard-rate": 5, "mp-queue": 4, "mp-move-queue": 4}
 FIRST = ("bombard-unit", "bombard-unit-or-null")
 GUESTS = {"bombard-unit": city_queries.GUESTS["city-world-units"],
           "bombard-unit-or-null": city_queries.GUESTS["city-world-units"]}
@@ -55,6 +56,11 @@ QUEUE_ENTRIES = 0x2000
 QUEUE_TIME, QUEUE_STARTED = 0x3A268, 0x2268
 QUEUE_DWORDS = (0x4268, 0xC268, 0x14268, 0x20268, 0x28268, 0x30268, 0x7226C)
 QUEUE_BYTES = (0x1C268, 0x1E268, 0x38268)
+# The queue of moves after it (animation_queue.cpp's queue_move): its times,
+# dwords and bytes.
+MOVE_TIME = 0x6A268
+MOVE_DWORDS = (0x44268, 0x4C268, 0x54268, 0x5C268)
+MOVE_BYTES = (0x64268, 0x66268, 0x68268)
 # A file of zeros as large as the queue's times, which a state's driver reads
 # (its F line) rather than the spec, where generate() keeps the tests'
 # inputs (keep_zeros); the spec's writers are forked from it.
@@ -129,8 +135,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "bombard-rate":
         e = edge if edge is not None else rng.choices(range(5), (6, 6, 1, 1, 1))[0]
         return [0, 1, 3, M32, rng.getrandbits(32)][e]
-    if base == "mp-queue":
-        return queue(rng, st, places, edge)
+    if base in ("mp-queue", "mp-move-queue"):
+        return queue(rng, st, places, edge, base == "mp-move-queue")
     b = ctx.get("bombard")
     if b is None:
         raise RuntimeError(f"a {base} argument needs a bombard-unit before it")
@@ -156,12 +162,14 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     return b["target"][1] & M32
 
 
-def queue(rng: random.Random, st, places: dict[str, int], edge: int | None) -> int:
-    """The queue's entries (the module's doc): none, or a few whose times
-    rise, mostly around the stubs' timeGetTime (the queue's results, mostly
-    small), the rest 0 or random. Its first time, which the global's dword
-    is."""
+def queue(rng: random.Random, st, places: dict[str, int], edge: int | None, moves: bool = False) -> int:
+    """The queue's entries (the module's doc), of animations or of moves:
+    none, or a few whose times rise, mostly around the stubs' timeGetTime
+    (the queue's results, mostly small), the rest 0 or random. Its first
+    time, which the global's dword is."""
     base = places["mp_object"]
+    time, started, dwords, byte_arrays = (MOVE_TIME, None, MOVE_DWORDS, MOVE_BYTES) if moves else \
+        (QUEUE_TIME, QUEUE_STARTED, QUEUE_DWORDS, QUEUE_BYTES)
     e = edge if edge is not None else rng.choices(range(4), (1, 1, 1, 6))[0]
     n = [0, 1, 6, rng.randrange(1, 9)][e]
     times, t = [], rng.choice((0, 0, 3, 1000, 0x7FFFFFF0))
@@ -173,14 +181,15 @@ def queue(rng: random.Random, st, places: dict[str, int], edge: int | None) -> i
     # tester's memory, whose last is near the arrays' end.
     if rng.random() < 0.7:
         if zeros:
-            st.write_file(base + QUEUE_TIME, zeros)
+            st.write_file(base + time, zeros)
         else:
-            st.write(base + QUEUE_TIME, bytes(4 * QUEUE_ENTRIES))
+            st.write(base + time, bytes(4 * QUEUE_ENTRIES))
     words = lambda: b"".join(rng.getrandbits(32).to_bytes(4, "little") for _ in range(room))
-    for off in QUEUE_DWORDS:
+    for off in dwords:
         st.write(base + off, words())
-    for off in QUEUE_BYTES:
+    for off in byte_arrays:
         st.write(base + off, rng.randbytes(room))
-    st.write(base + QUEUE_STARTED, bytes(rng.choice((0, 0, 1)) for _ in range(room)))
-    st.write(base + QUEUE_TIME, b"".join(v.to_bytes(4, "little") for v in times) + bytes(4 * 2))
+    if started is not None:
+        st.write(base + started, bytes(rng.choice((0, 0, 1)) for _ in range(room)))
+    st.write(base + time, b"".join(v.to_bytes(4, "little") for v in times) + bytes(4 * 2))
     return times[0] if times else 0

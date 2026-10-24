@@ -16,5 +16,11 @@ namespace civ3::mp {
 // and it is written in all of them; a full queue's last entry moves into the
 // next array's first, as the original's does.
 void queue_animation(rc::Cpu& c, int32_t unit, int32_t kind, int32_t player, uint32_t time);
+// Queues a unit's move from (x, y) to the neighbour `step` (map_neighbor_index's)
+// facing `direction`, at a time, in the queue of moves, arrays of 0x2000 after
+// the animations': before the first entry with a later time, the entries up to
+// the next free one moving up, else after the last with a time. Marks the
+// queue as changed.
+void queue_move(rc::Cpu& c, int32_t unit, int32_t x, int32_t y, int32_t step, uint8_t direction, uint32_t time);
 
 } // namespace civ3::mp

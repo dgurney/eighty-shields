@@ -398,6 +398,19 @@ void add_path_step(rc::Cpu& c, Unit u, int8_t direction);
 // docs/re/combat.md, "Bombardment"): of a target it may bombard there, held
 // by no one or by an enemy, else it gives up its orders.
 void auto_bombard(rc::Cpu& c, Unit u);
+// The unit of an army that fights its next round (civ3/game/combat_units.cpp,
+// docs/re/combat.md, "An army's fighter"): of an army that has lost `damage`
+// hit points of its own and its units' in the battle, the best by attack
+// (`attacking`'s low byte) or defence and hit points of those whose shares
+// of the damage are spent, after the army's own; the unit itself for one
+// that is no army.
+Unit army_fighter(rc::Cpu& c, Unit u, int32_t damage, uint32_t attacking);
+// Its retreat from a battle (civ3/game/combat_units.cpp, docs/re/combat.md,
+// "The retreat"): to the neighbour in a direction, or one either side of it,
+// that is land, without a hut, that it may step to and no one else holds;
+// with the move's animation where the screen player sees it. Whether it
+// found one.
+bool retreat(rc::Cpu& c, Unit u, int32_t direction);
 
 } // namespace units
 
@@ -434,6 +447,8 @@ CIV3_NATIVE(thiscall, civ3::units::select_transport, unit_select_transport);
 CIV3_NATIVE(thiscall, civ3::units::can_disembark_anything, unit_can_disembark_anything);
 CIV3_NATIVE(thiscall, civ3::units::add_path_step, unit_add_path_step);
 CIV3_NATIVE(thiscall, civ3::units::auto_bombard, unit_auto_bombard);
+CIV3_NATIVE(thiscall, civ3::units::army_fighter, unit_army_fighter);
+CIV3_NATIVE(thiscall, civ3::units::retreat, unit_retreat);
 
 namespace civ3::units {
 

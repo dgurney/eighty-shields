@@ -159,6 +159,74 @@ the tile's units passes `tile_units_get` a local for the next slot, 4
 bytes below the entry esp in Steam and 8 in GOG, which the hand-written one
 keeps there.
 
+`fighter_defensive_bombard_damage` (0x004a9ed0, 0x004a3280, C3X's
+`Fighter_damage_by_defensive_bombard`, `civ3/game/combat_units.cpp`), a
+thiscall of the Fighter with the bombarder and the attacker (`ret 8`), is
+the bombard itself: one round, of the bombarder's `fighter_odds` against the
+attacker as a bombard without the defensive bonuses, which it wins with a
+draw of `random_int(1024)` at or above them. A won round costs the attacker
+a hit point (its damage clamped to 0 or more), and at one hit point left
+counts the attack against the bombarder's owner (`player_count_aggression`).
+Either way the bombarder gets status bit 0x40, which keeps it from bombarding
+again (above). The original's loop runs once.
+
+## An army's fighter
+
+`unit_army_fighter` (0x005cba10, 0x005bce60, C3X's
+`Unit_select_army_member_for_combat`), a thiscall of a unit with a count of
+hit points and a flag of attack (`ret 8`), gives the unit that fights a
+round of a battle for an army. For a unit that is no army it is the unit
+itself. Otherwise the members are the units on its tile whose container is
+the army, counted with what each carries (`unit_carried_count` plus 1), and
+the count divides the hit points as `idiv` does (a divide error for none): a
+share each, one more for the first ones where it does not divide. The
+army's own hit points (from 0 to 9999) come first, then each member in turn
+is the best by `fighter_prefer_defender`'s rules, or for an attack Steam
+0x004a7da0's (GOG 0x004a11f0, the same over attack [guess]), of a strength
+of its attack times its hit points, or of its defence with the odds'
+fortification bonus (its army's, or the RULE's for a fortified land unit on
+land with moves left) times its hit points over 100; but one that would take
+the place of the member before it is passed over, as is that member. The
+walk stops at the member whose share is more than the hit points left. Where
+the count is not above 0 the original returns the flag's dword, which a
+divide error comes before. The count's walk passes `tile_units_get` a local
+0x14 below the entry esp, and the fighter's walk one 0x24 below it, which
+the hand-written one keeps there.
+
+## The retreat
+
+`unit_retreat` (0x005ce700, 0x005bfb60), a thiscall of a unit with a
+direction (`ret 4`), moves it to a neighbouring tile out of a battle; whether
+it did. The direction is Steam 0x005f65d0's (GOG 0x005e6d70: its argument
+below 9, else the direction of a farther tile), then the next one round and
+the one before it, by the image's tables at Steam 0x0068d668 and 0x0068d644
+(`direction_next`, `direction_previous`), which it indexes unchecked. A tile
+qualifies that is land, without a hut (`Tile::has_goody_hut(0)`), that the
+unit may step to (`unit_can_pass_between` of 0) and that no one holds but
+its owner (`holder_at` by sight); then Steam 0x00536b80 (GOG 0x0052c720) of
+the path finder at Steam 0x00a69158 [guess: the AI's], with 0x101, the
+tile, the unit's owner and id, 1, 2, 0 and 0, takes a tile below 0 at once,
+else the first that qualified is kept. Without one it returns false.
+
+The screen shows the move where the debug bits show everything (a network
+game clears bits 2 and 3 first), the screen player sees the unit's tile, its
+owner has contact bit 6 with the screen player (C3X's
+`Unit_check_contact_bit_6`), or the screen player has its bit in the
+destination's `visible` (the first word by the tile's index, the others by
+`tile_at`, which gives the dummy tile off the map) or `visible_too`. Then the
+unit's animation (and that of its army's top defender, for an army) is set
+to its idle kind, and the move is animated (Steam 0x005c9990 with the
+neighbour's index from `map_neighbor_index(..., 9)` and the animation's byte
+at 0x111) or, in a network game, queued in the queue of moves at that
+`timeGetTime`. The queue of moves is eight arrays of 0x2000 after the queue
+of animations (Bombardment, above), at 0x44268 (the unit's id), 0x4c268,
+0x54268 (where it moves from), 0x5c268 (the neighbour's index), 0x64268 (the
+byte), 0x66268, 0x68268 (bytes it clears) and 0x6a268 (the time), and a
+byte at 0x72268 that it sets: before the first entry with a later time,
+moving up those as far as the next without a time (past the arrays' end,
+where there is none in them), else after the last with a time. Last the
+unit loses its orders (`unit_set_state(0)`) and moves (C3X's `Unit_move`).
+
 ## Showing the battle
 
 `fighter_shows_battle` (0x004a88e0, 0x004a1cd0, C3X's
@@ -446,3 +514,16 @@ network object
 own in its relocated data, which is why that region is 1 MiB: the
 original reaches the queue's arrays both from the object's address and
 from an array's.
+
+The defensive bombard's round, an army's fighter and the retreat run over
+the same worlds: the bombarder's round against a unit around it, the
+fighter of a world's unit, mostly an army, for 0 to 23 hit points, and the
+retreat of a unit in a direction, mostly in a network game and over a queue
+of moves of a few entries (`mp-move-queue`, `tools/recomp/tests/bombard.py`),
+with the image's tables of directions and the debug bits varied. The
+worlds' tiles have the game's `has_goody_hut` in their vtable's slot 0x3c,
+which the retreat asks. The path finder, the contact, the move's animation
+and the move are stubs whose calls the log compares; the attacker's choice
+of Steam 0x004a7da0 is the original's copy. An army's top defender is
+random in the worlds, so the check that only an army's is set to idle is
+not tested.

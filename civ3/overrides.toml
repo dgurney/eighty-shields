@@ -295,6 +295,12 @@ str_facility_destroyed = { steam = 0x006a2fe0, gog = 0x00685fe8, size = 13 }
 # its test keeps the image's bytes for the original's.
 path_explore_order = { steam = 0x0068d620, gog = 0x0067057c, size = 0x24 }
 path_opposite = { steam = 0x0068d68c, gog = 0x006705e8, size = 0x24 }
+# Each direction's next one round and the one before it, which a unit's
+# retreat tries in turn (civ3/game/combat_units.cpp).
+direction_next = { steam = 0x0068d668, gog = 0x006705c4, size = 0x24 }
+direction_previous = { steam = 0x0068d644, gog = 0x006705a0, size = 0x24 }
+# The path finder's object that the retreat asks of a tile [guess: the AI's].
+path_finder = { steam = 0x00a69158, gog = 0x00a46958 }
 # The player whose screen the game shows (the main screen's Player_CivID,
 # C3X's p_main_screen_form + 0x4dbc), whom select_transport asks.
 screen_player = { steam = 0x00a1fcbc, gog = 0x009fd4bc }
@@ -3098,6 +3104,73 @@ recompiled = true
 [mp_send_unit_animation]
 steam = 0x0046e220
 gog = 0x0046b9f0
+recompiled = true
+
+# What a battle asks of its units (civ3/game/combat_units.cpp,
+# docs/re/combat.md): the defensive bombard's round (C3X's
+# Fighter_damage_by_defensive_bombard), of a unit of a world against a unit
+# around it; the unit of an army that fights (C3X's
+# Unit_select_army_member_for_combat), of a world's unit, mostly an army, a
+# count of hit points and whether it attacks; and a unit's retreat, mostly
+# in a network game, for its queue of moves (mp-move-queue).
+[fighter_defensive_bombard_damage]
+steam = 0x004a9ed0
+gog = 0x004a3280
+args = ["ecx=pointer", "query-unit", "query-near"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_army_fighter]
+steam = 0x005cba10
+gog = 0x005bce60
+args = ["ecx=query-unit", "enum:24", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_retreat]
+steam = 0x005ce700
+gog = 0x005bfb60
+args = ["ecx=query-unit", "query-direction"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x6a268" = "mp-move-queue", direction_next = "image", direction_previous = "image", "game+0x28" = "one-of:0,0,4,8,0xc" }
+returns = "al"
+level = "native"
+
+# What they call: the choice of an army's attacker, as the defender's
+# (fighter_prefer_defender) by attack [guess], which the tester copies; the
+# direction of a tile around another [guess]; the path finder's look at a
+# tile for a player's unit [guess]; whether a unit's owner has contact bit 6
+# with a player (C3X's Unit_check_contact_bit_6); a unit's animation of a
+# move [guess], whose last two arguments are bytes; and its move (C3X's
+# Unit_move).
+[fighter_prefer_attacker]
+steam = 0x004a7da0
+gog = 0x004a11f0
+recompiled = true
+
+[neighbor_direction]
+steam = 0x005f65d0
+gog = 0x005e6d70
+recompiled = true
+
+[path_finder_find]
+steam = 0x00536b80
+gog = 0x0052c720
+recompiled = true
+
+[unit_in_contact_with]
+steam = 0x004f6e70
+gog = 0x004edf20
+recompiled = true
+
+[unit_animate_move]
+steam = 0x005c9990
+gog = 0x005bae60
+recompiled = true
+
+[unit_move]
+steam = 0x005cbde0
+gog = 0x005bd220
 recompiled = true
 
 # Moving between tiles and transport (civ3/game/unit_moves.cpp,

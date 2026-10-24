@@ -118,6 +118,12 @@ bool bombard_city(rc::Cpu& c, Fighter f, Unit u, City city, int32_t kind, int32_
 // population where the tile has none. In a network game, a tile whose
 // battle is still being shown instead tells the player to wait.
 void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, int32_t y);
+// The defensive bombard of an attacker before its battle
+// (civ3/game/combat_units.cpp, docs/re/combat.md, "The defensive bombard"):
+// one round of the bombarder's odds without the defensive bonuses, a hit
+// costing the attacker a hit point (and counting the attack at one left);
+// the bombarder is marked as having bombarded (status bit 0x40) either way.
+void defensive_bombard_damage(rc::Cpu& c, Fighter f, Unit bombarder, Unit attacker);
 
 } // namespace fighter
 
@@ -132,4 +138,5 @@ CIV3_NATIVE(thiscall, civ3::fighter::bombard_roll, fighter_bombard_roll);
 CIV3_NATIVE(thiscall, civ3::fighter::collateral_damage, fighter_collateral_damage);
 CIV3_NATIVE(thiscall, civ3::fighter::bombard_city, fighter_bombard_city);
 CIV3_NATIVE(thiscall, civ3::fighter::bombard_tile, fighter_bombard_tile);
+CIV3_NATIVE(thiscall, civ3::fighter::defensive_bombard_damage, fighter_defensive_bombard_damage);
 CIV3_NATIVE(thiscall, civ3::fighter::apply_zone_of_control, fighter_apply_zone_of_control);

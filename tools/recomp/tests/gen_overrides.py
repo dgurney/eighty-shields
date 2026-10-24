@@ -163,10 +163,11 @@ order and register arguments as "<register>=<kind>":
   world's unit or none, a player, the flags, a direction, the search's
   steps, and a unit's path (path_search.py);
 - bombard-unit, bombard-unit-or-null, bombard-city, bombard-defender,
-  bombard-x, bombard-y, bombard-direction, bombard-rate, mp-queue: a unit
-  that bombards in a units' world with cities around it (or none), its
-  city, another unit, a target, a direction and a least rate of fire, and
-  the network game's queue of animations (bombard.py);
+  bombard-x, bombard-y, bombard-direction, bombard-rate, mp-queue,
+  mp-move-queue: a unit that bombards in a units' world with cities around
+  it (or none), its city, another unit, a target, a direction and a least
+  rate of fire, and the network game's queues of animations and of moves
+  (bombard.py);
 - bool: a byte's flag, 0 or 1, now and then with random high bytes;
 - one-of:<value>,...: one of the values (mostly, in random states); the
   edge states take bools' and one-of's edge cases from a hash of their
@@ -1407,6 +1408,13 @@ GAME_STUBS = {
     # a sound and a network game's message of a unit's animation.
     "play_sound_effect": Guest(1, RESULT + ("ret",), game=True),
     "mp_send_unit_animation": Guest(10, RESULT + ("ret 40",), this=True, game=True),
+    # And what a unit's retreat asks and does (civ3/game/combat_units.cpp):
+    # the path finder's look at a tile, the contact of a unit's owner, the
+    # animation of its move, whose facing and flag are bytes, and the move.
+    "path_finder_find": Guest(9, RESULT + ("ret 36",), this=True, game=True),
+    "unit_in_contact_with": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "unit_animate_move": Guest(5, RESULT + ("ret 20",), this=True, game=True, bytes=(3, 4)),
+    "unit_move": Guest(2, RESULT + ("ret 8",), this=True, game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1447,7 +1455,9 @@ STUBS = {
               0x004f8400: "animator_start_battle", 0x004f7ad0: "animator_run", 0x004f9020: "animator_wait",
               0x004f9100: "animator_play_unit", 0x0046bf90: "mp_check_current_combat",
               0x0055f810: "message_log_add",
-              0x00541d30: "play_sound_effect", 0x0046e220: "mp_send_unit_animation"},
+              0x00541d30: "play_sound_effect", 0x0046e220: "mp_send_unit_animation",
+              0x00536b80: "path_finder_find", 0x004f6e70: "unit_in_contact_with", 0x005c9990: "unit_animate_move",
+              0x005cbde0: "unit_move"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -1485,7 +1495,9 @@ STUBS = {
             0x004ef410: "animator_start_battle", 0x004eeb20: "animator_run", 0x004f0010: "animator_wait",
             0x004f00f0: "animator_play_unit", 0x004697b0: "mp_check_current_combat",
             0x005540d0: "message_log_add",
-            0x00537700: "play_sound_effect", 0x0046b9f0: "mp_send_unit_animation"},
+            0x00537700: "play_sound_effect", 0x0046b9f0: "mp_send_unit_animation",
+            0x0052c720: "path_finder_find", 0x004edf20: "unit_in_contact_with", 0x005bae60: "unit_animate_move",
+            0x005bd220: "unit_move"},
 }
 
 
