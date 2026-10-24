@@ -240,19 +240,22 @@ struct MapLayout {
 	static constexpr bool partial = true;
 
 	uint32_t vtable;                   // 0x000
-	uint8_t pad0[0x040 - 0x004];
+	uint8_t pad0[0x010 - 0x004];
+	int32_t barbarian_activity;        // 0x010, the WMAP's final one [community: C3X's]
+	uint8_t pad1[0x040 - 0x014];
 	uint16_t tile_count;               // 0x040, unsigned in every compare
-	uint8_t pad1[0x148 - 0x042];
+	uint8_t pad2[0x148 - 0x042];
 	gaddr<gaddr<Tile>> tiles;          // 0x148, tile_count of them, or null
-	uint8_t pad2[0x154 - 0x14c];
+	uint8_t pad3[0x154 - 0x14c];
 	int32_t height;                    // 0x154
-	uint8_t pad3[0x168 - 0x158];
+	uint8_t pad4[0x168 - 0x158];
 	int32_t width;                     // 0x168
-	uint8_t pad4[0x1f0 - 0x16c];
+	uint8_t pad5[0x1f0 - 0x16c];
 	uint32_t wrap_flags;               // 0x1f0, Map::wraps_x and wraps_y
-	uint8_t pad5[0x214 - 0x1f4];
+	uint8_t pad6[0x214 - 0x1f4];
 	gaddr<Continent> continents;       // 0x214, one per landmass, by a tile's `landmass`
 };
+static_assert(offsetof(MapLayout, barbarian_activity) == 0x010);
 static_assert(offsetof(MapLayout, tile_count) == 0x040);
 static_assert(offsetof(MapLayout, tiles) == 0x148);
 static_assert(offsetof(MapLayout, height) == 0x154);
@@ -263,7 +266,7 @@ static_assert(sizeof(MapLayout) <= 0x21104);
 
 struct Map : View<Map, MapLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, tile_count, tiles, height, width, wrap_flags, continents)
+	CIV3_FIELDS(vtable, barbarian_activity, tile_count, tiles, height, width, wrap_flags, continents)
 
 	// wrap_flags: the map wraps around east to west, and north to south. The
 	// constructor sets 5, so bit 2 is set too; what it means is not known.

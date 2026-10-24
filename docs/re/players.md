@@ -399,6 +399,120 @@ world.
 number of a player's cities from which the corruption counts the nearer
 ones twice: `docs/re/cities.md`, "Yields, corruption and happiness".
 
+## The production phase
+
+`player_do_production_phase` (C3X's `Leader_do_production_phase`,
+0x0056c5a0 / 0x005604b0, thiscall, no arguments, `ret` 0;
+`civ3/game/player_production.cpp`) is a player's turn between its cities'
+and its units': 117 calls in `golden.sh`'s nine sessions (Steam, the
+coverage build's counts).
+The code is the same in both releases but for where the compilers placed
+blocks. Its frame is 0x26f4 bytes; it passes the addresses of four locals
+(a direction at 0x26cc below the entry esp, `neighbor_offset`'s offsets at
+0x26c8 and 0x26c4, and a popup at 0x26c0), which stay there.
+
+**The barbarians** (player 0) do nothing while the map's final barbarian
+activity (map +0x10, C3X's `Final_Barbarians_Activity`) is not above 0, or
+while the game's city count (game +0x38) is below 2n - 2, n the players in
+the game (`count_set_bits` of `player_bits`, which the original asks anew
+at each use). Late in the game is above 4n - 4 cities. Every tile of the
+map's `tile_count`, its (x, y) from the index as `tile_at`'s inverse
+(`idiv` by the half width), with a camp (the tile's `has_camp(0)`): while
+the barbarians' land units (the words of `unit_type_counts` of the PRTO
+records of `unit_class` 0, summed and cut to a word) are fewer than
+(n - 1) * activity * 2, one draw in 8 (`random_int(8)`, the game's
+generator) spawns there an `advanced_barbarian` late, else a
+`basic_barbarian` (the RULE's), of the camp's tribe (`get_barbarian_tribe`),
+through `player_spawn_unit(type, x, y, tribe, -1, 0, 0, -1)`, made a
+conscript (`experience` 0). Late, while their sea units are fewer than
+(n - 1) * activity / 2 (truncated), one draw in 8 asks the map
+(0x005e79b0 / 0x005d8520, `map_sea_direction` here) for a direction from
+the camp toward the sea for the player; a direction that is not 0 whose
+tile (`neighbor_offset`, wrapped) is on a landmass of more than 20 tiles
+(a sea, not a lake) gets a `barbarian_sea_unit` there, of the camp's
+tribe. After the map, fewer camps than n - 1 place another
+(0x0056ba60 / 0x0055f9f0, a random tile).
+
+**The others**, in this order:
+
+- At the turn its golden age ends (`golden_age_end` equal to the game's
+  turn), each of its cities' yields and happiness are recomputed
+  (`city_recompute_yields_and_happiness`), and the screen's player has
+  `SUMMARY_END_GOLDEN_AGE` in the message log.
+- A person's AI weights wear off: each unit type's (0x15f8) one toward 0,
+  each improvement's (0x15e4) one down to 0.
+- Each other player in the game it has no contact with may meet it
+  (0x005674c0 / 0x0055b540, by player); an AI then runs vtable slot 0x2c.
+- The treasury: `gold_key + gold_rest` is the gold. It earns the interest
+  of its small wonders of flag 3 (C3X's `treasury_earns_5_percent`,
+  `player_count_wonders_with_small_flag(8, null)`): wonders * gold / 20, at
+  most 50 (truncated, so a negative treasury earns a negative interest).
+  Then each other player in the game pays it `unknown_e30[it]` of the
+  payer's (the gold of a deal a turn), at most the payer's treasury where
+  the payer is a person in a network game; its cities' science and gold
+  are collected (0x0056c230 / 0x00560160); and it pays each other player in
+  the game its own `unknown_e30[other]`, at most its treasury where it is a
+  person in a network game. Each change splits the treasury anew: a total
+  below 0 is 0; `gold_key` is `timeGetTime() % total - 0x3039` (unsigned)
+  for a total above 0, else `timeGetTime() % 0xd431 - 0x8235`, and
+  `gold_rest` the total less it. The key is an obfuscation of the
+  treasury in memory; its value changes nothing but the two fields.
+- Maintenance: at one draw in 4, its units' first (C3X's
+  `Leader_pay_unit_maintenance`) and its improvements' after, else the
+  other way round. The improvements' (C3X's
+  `Leader_sum_improvements_maintenance` under its government) comes from
+  the treasury through `player_set_treasury`; one larger than the
+  treasury empties it (split as above) and, at a difficulty (+0x30) of 1
+  or more, sells an improvement of a city of its own (0x0056c370 /
+  0x00560280, a random city's through 0x004c8b40).
+- Research of the turn (0x0056e370 / 0x00562200), then the cities' and
+  units' upkeep and the end of a scientific age (0x0056c120 /
+  0x00560050), which a network game of game type 2 (0x009b2a80 /
+  0x00990390) leaves out.
+- Government: under the scenario's transition government (anarchy)
+  `unknown_9c` counts down to 0, at which it chooses one (0x00568c20 /
+  0x0055cbb0); under a government whose `war_weariness` is 2, a war
+  weariness (0x0050a3b0 / 0x005007b0: `unknown_cb0` summed over the
+  players it is at war with, divided by the players it has contact with)
+  above 90 starts a revolution (0x00568ed0 / 0x0055ce50).
+- Its culture's turn (0x00502590 / 0x004f8e20, on `culture`), its war
+  weariness's (0x0050a6f0 / 0x00500ad0); for each other player in the game
+  it has contact with, contact bit 6 (`military_map`) is cleared, and a
+  `unknown_d90` that is not 0 becomes 0 at one draw in 3.
+- An AI runs vtable slots 0x30, 0x24 and 0x28. Its rates are cut to its
+  government's `rate_cap` (0x0056c410 / 0x00560320).
+- The palace: the palace records at 0x00b93aa8 / 0x00b71288, 0xb0 bytes a
+  player, earn levels (0x00589ae0 / 0x0057cda0); where one is due
+  (0x00589a70) for the screen's player outside a network game and the
+  GAME's 0x1a72 is 0, it plays sound 0x10, takes the level (0x00589a50)
+  and shows `PALACE_VIEW_UPGRADE` (flags 0x40) on the popup it constructs
+  on its stack, then the palace's screen (0x00b90658 / 0x00b6de38,
+  0x005895d0) unless the popup was cancelled, and redraws the map.
+- The screen's player hears `SUMMARY_LOW_TREASURY` where next turn's net
+  is below 0 and the treasury plus it below 10. The net is its cities' gold
+  (0x005695e0) + the others' payments to it (of players in the game,
+  0x0047da70) + its cities' `commerce_net` and `corruption` + the interest,
+  less its cities' corruption (0x00569790) and `luxury` and `science`
+  yields, its units' and improvements' maintenance (C3X's
+  `Leader_sum_unit_maintenance`, `Leader_sum_improvements_maintenance`)
+  and its payments to the others (0x00569690). (The sums are the
+  original's, odd as they read.)
+
+The tester gives it a cities' world's owner or the barbarians
+(`phase-player`, `tools/recomp/tests/city_turn.py`) with the players'
+treasuries, payments, contacts and vtables, and stubs every function it
+calls but the hand-written ones; `map_sea_direction`'s stub writes a
+direction of 0 to 7. The original inlines the popup's destructor
+(`popup_destruct`, 0x00427180 / 0x00425a60), whose calls the call log
+has one by one, so the hand-written code makes the same calls. Its loops
+over the players end at a field past the 32nd, which is why the tester
+keeps `players` and the 0x48 bytes after them in one piece.
+
+Of those calls, 103 are other players' (0x0056c120, which only this
+calls, runs 103 times) and 14 the barbarians'. The sessions never reach
+the end of anarchy (0x00568c20 runs 0 times), a revolution (0x00568ed0)
+or a palace's upgrade (0x00589a50); the tester's states do.
+
 ## Open questions
 
 - The meaning of most of the diplomacy arrays, the relation's 19 fields,

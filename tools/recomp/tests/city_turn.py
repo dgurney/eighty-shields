@@ -20,6 +20,15 @@ happiness"). gen_overrides registers the kinds among its combined ones:
   TURN_WORLDS: the owner's government's kind of corruption, its capital,
   and the RULE's divisors (0 for #DE);
 - turn-player: such a world's city's owner;
+- phase-player: the barbarians or such a world's city's owner, with what
+  a player's production phase reads (civ3/game/player_production.cpp): the
+  players' treasuries, gold paid each other a turn, contacts and 0xd90, the
+  player's vtable whose methods the phase calls are callbacks, its
+  golden age, anarchy, unit counts and difficulty, the GOVT records' war
+  weariness, the scenario's transition government, its RULE's barbarian
+  units and GAME's 0x1a72, the map's barbarian activity and the game's
+  city count around the activity's thresholds. Its edge states are the
+  barbarians and the owner;
 - turn-kind: a yield's kind for tile_yield_at, 0 to 2 mostly, else around;
 - turn-x, turn-y: a place around the city of a turn-city before it;
 - turn-yield: a yield for the corruption, mostly small and positive, else
@@ -44,7 +53,7 @@ cq = city_queries
 # The records: GOVT (biq/government.h) and its corruption and police limit,
 # DIFF (biq/difficulty.h), WSIZ (biq/world_size.h), RACE (0x974 bytes, a
 # vtable first; one, as the tester's data has no room for more), CTZN (biq/citizen.h) and GOOD (biq/resource.h).
-GOV_SIZE, GOV_CORRUPTION, GOV_POLICE, GOV_XENOPHOBIC = 0x1E8, 0x18C, 0x1AC, 0x24
+GOV_SIZE, GOV_CORRUPTION, GOV_POLICE, GOV_XENOPHOBIC, GOV_WAR_WEARINESS = 0x1E8, 0x18C, 0x1AC, 0x24, 0x1E4
 GOVS = 4
 DIFF_SIZE, DIFF_OPTIMAL, DIFF_CORRUPTION = 0x7C, 0x6C, 0x74
 DIFFS = 4
@@ -97,14 +106,25 @@ CITY_METHODS = {0x38: "thiscall1", 0x50: "thiscall0", 0x54: "thiscall0", 0x58: "
 UNIT_SIZE, UNIT_TYPE, UNIT_SLOTS, UNIT_TAKE_TURN = 0x1E0, 0x40, 0x1C, 0x54
 POPUP_SIZE, POPUP_SLOTS, POPUP_TEXT = 0x10, 0x5E, 0x170
 SPAWNED_UNIT, POPUP_FORM = DATA + 0x78, DATA + 0x7C
-KIND_EDGES, YIELD_EDGES, ORDER_EDGES = 6, 7, 5
+# A player's fields that the production phase reads (player.h), its vtable
+# and the methods the phase calls (slots 0x24 to 0x30); the map's barbarian
+# activity, the game's city count, and the scenario's transition government,
+# barbarian unit types (the RULE's 0x6c to 0x74) and GAME's 0x1a72.
+PHASE = {"golden_age_end": 0x3C, "gold_key": 0x44, "gold_rest": 0x48, "unknown_9c": 0x9C, "unit_type_counts": 0x15F0}
+PHASE_NAMED = {"gold_key": "players_gold_key", "gold_rest": "players_gold_rest"}
+PLAYER_E30, PLAYER_CONTACT, PLAYER_D90 = 0xE30, 0xEB0, 0xD90
+PLAYER_SLOTS, PLAYER_METHODS = 0x2B, (0x24, 0x28, 0x2C, 0x30)
+MAP_BARBARIANS, GAME_CITY_COUNT = 0x10, 0x38
+SCENARIO_TRANSITION, SCENARIO_BARBARIANS, SCENARIO_1A72 = 0x8C8, 0x3D48, 0x263A
+KIND_EDGES, YIELD_EDGES, ORDER_EDGES, PHASE_EDGES = 6, 7, 5, 2
 KINDS = {"turn-city": len(TURN_WORLDS), "turn-player": len(TURN_WORLDS), "turn-kind": KIND_EDGES, "turn-x": 2,
-         "turn-y": 2, "turn-yield": YIELD_EDGES, "turn-order-id": ORDER_EDGES}
-FIRST = ("turn-city", "turn-player")
+         "turn-y": 2, "turn-yield": YIELD_EDGES, "turn-order-id": ORDER_EDGES, "phase-player": PHASE_EDGES}
+FIRST = ("turn-city", "turn-player", "phase-player")
 # The callbacks: the tables' key_index of a cities' world, and the
 # civilizations' has_trait.
 GUESTS = {"turn-city": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None)),
-          "turn-player": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None))}
+          "turn-player": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None)),
+          "phase-player": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None))}
 
 
 def w32(st, a: int, v: int):
@@ -191,9 +211,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
 
     def gov(i):
         return kind if i == q["government"] else rng.randrange(7)
-    w32(st, places["scenario_governments"], place(lay, st, records(
+    govs = place(lay, st, records(
         rng, GOVS, GOV_SIZE, ((GOV_CORRUPTION, gov), (GOV_POLICE, lambda i: rng.choice((-1, 0, 1, 2, 3))),
-                              (GOV_XENOPHOBIC, lambda i: rng.choice((0, 0, 1)))))))
+                              (GOV_XENOPHOBIC, lambda i: rng.choice((0, 0, 1))))))
+    w32(st, places["scenario_governments"], govs)
+    q["governments"] = govs
     w32(st, places["scenario_difficulties"], place(lay, st, records(
         rng, DIFFS, DIFF_SIZE, ((DIFF_OPTIMAL, lambda i: rng.choice((0, 50, 100, 150))),
                                 (DIFF_CORRUPTION, lambda i: rng.choice((0, 50, 100, 200)))))))
@@ -272,11 +294,59 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     return city
 
 
+def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None) -> int:
+    """A phase-player's world (the module's doc), and the player."""
+    make_world(rng, lay, st, places, guests, ctx, None)
+    q = ctx["city-query"]
+    barbarians = edge == 0 if edge is not None else rng.random() < 0.4
+    k = 0 if barbarians else q["owner"]
+    player = places["players"] + cq.PLAYER_SIZE * k
+    for j in range(cq.PLAYERS):
+        base = places["players"] + cq.PLAYER_SIZE * j
+        for field in ("gold_key", "gold_rest"):
+            v = rng.choice((0, 5, 100, -0x8235, 0x3039)) if rng.random() < 0.9 else rng.getrandbits(32)
+            w32(st, base + PHASE[field], v)
+            w32(st, places[PHASE_NAMED[field]] + cq.PLAYER_SIZE * j, v)
+        paid = b"".join(struct.pack("<i", rng.choice((0, 0, 0, 3, 50, -1))) for _ in range(32))
+        st.write(base + PLAYER_E30, paid)
+        st.write(places["players_unknown_e30"] + cq.PLAYER_SIZE * j, paid)
+        st.write(base + PLAYER_CONTACT, b"".join(struct.pack("<I", rng.getrandbits(32) & rng.choice((0, 1, 0x41, M32)))
+                                                 for _ in range(32)))
+        st.write(base + PLAYER_D90, bytes(rng.choice((0, 0, 1, 7)) for _ in range(32)))
+    words = [rng.getrandbits(32) for _ in range(PLAYER_SLOTS)]
+    for slot in PLAYER_METHODS:
+        words[slot // 4] = guests["thiscall0"].entry
+    w32(st, player, place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
+    game = places["game"]
+    turn = rng.randrange(100)
+    w32(st, game + cq.GAME_TURN, turn)
+    cq.set_player(st, places, k, "golden_age_end", turn if rng.random() < 0.4 else rng.choice((M32, turn + 1)))
+    w32(st, player + PHASE["unknown_9c"], rng.choice((0, 1, 2, -1)))
+    w32(st, player + PHASE["unit_type_counts"], place(lay, st, b"".join(
+        struct.pack("<h", rng.choice((0, 0, 1, 3, -1))) for _ in range(max(q["types"], 1)))))
+    for i in range(GOVS):
+        w32(st, q["governments"] + GOV_SIZE * i + GOV_WAR_WEARINESS, rng.choice((0, 1, 2, 2)))
+    government = q["government"] if not barbarians else rng.randrange(GOVS)
+    cq.set_player(st, places, k, "government", government)
+    w32(st, places["scenario"] + SCENARIO_TRANSITION, government if rng.random() < 0.4 else rng.choice((-1, 0, 1)))
+    for i in range(3):
+        w32(st, places["scenario"] + SCENARIO_BARBARIANS + 4 * i, rng.randrange(max(q["types"], 1)))
+    st.write(places["scenario"] + SCENARIO_1A72, bytes((rng.choice((0, 0, 1)),)))
+    w32(st, places["map"] + MAP_BARBARIANS, rng.choice((0, 1, 2, 3, -1)))
+    bits = (rng.getrandbits(32) if rng.random() < 0.5 else rng.getrandbits(32) & rng.getrandbits(32)) | 1 << k | 1
+    w32(st, game + cq.GAME_PLAYER_BITS, bits)
+    n = bin(bits).count("1")
+    w32(st, game + GAME_CITY_COUNT, rng.choice((0, 2 * n - 3, 2 * n - 2, 4 * n - 4, 4 * n - 3, 200)))
+    return player
+
+
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
           guests) -> int:
     """A value of one of KINDS, with the edge'th case in edge states."""
     if base == "turn-city":
         return make_world(rng, lay, st, places, guests, ctx, edge)
+    if base == "phase-player":
+        return phase_world(rng, lay, st, places, guests, ctx, edge)
     if base == "turn-player":
         make_world(rng, lay, st, places, guests, ctx, edge)
         return places["players"] + cq.PLAYER_SIZE * ctx["city-query"]["owner"]

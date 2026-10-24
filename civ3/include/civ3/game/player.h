@@ -158,7 +158,7 @@ struct PlayerLayout {
 	int32_t gold_rest;                 // 0x0048
 	float unknown_4c;                  // 0x004c
 	uint8_t unknown_50[0x9c - 0x50];   // 0x0050, bytes set when a barbarian attack is reported [guess]
-	int32_t unknown_9c;                // 0x009c, added to government_timer
+	int32_t unknown_9c;                // 0x009c, added to government_timer; the turns of anarchy left [likely]
 	int32_t government;                // 0x00a0, a GOVT record's index
 	int32_t mobilized;                 // 0x00a4 [guess]
 	int32_t tiles_discovered;          // 0x00a8 [guess]
@@ -193,7 +193,7 @@ struct PlayerLayout {
 	uint8_t unknown_d70[32];           // 0x0d70
 	uint8_t unknown_d90[32];           // 0x0d90
 	int32_t unknown_db0[32];           // 0x0db0
-	int32_t unknown_e30[32];           // 0x0e30
+	int32_t unknown_e30[32];           // 0x0e30, by other: the gold it pays the other a turn [likely: deals]
 	uint32_t contact[32];              // 0x0eb0, by other: Player::Contact bits
 	uint32_t treaties[32];             // 0x0f30, by other: bits, 2 a right of passage [community: C3X's]
 	uint32_t unknown_fb0[32];          // 0x0fb0
@@ -479,6 +479,10 @@ bool sees_tile(rc::Cpu& c, Player p, int32_t x, int32_t y);
 // C3X's Leader_get_optimal_city_number): the world size's, with its wonders,
 // civilization, government and difficulty, at least 1.
 int32_t optimal_city_count(rc::Cpu& c, Player p);
+// Its production phase (civ3/game/player_production.cpp, C3X's
+// Leader_do_production_phase): the barbarians' new units, or the treasury,
+// maintenance, government and palace of a turn.
+void do_production_phase(rc::Cpu& c, Player p);
 
 } // namespace players
 
@@ -491,3 +495,4 @@ CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_small_flag, player_count
 CIV3_NATIVE(thiscall, civ3::players::has_wonder_doubling_happiness_of, player_has_wonder_doubling_happiness_of);
 CIV3_NATIVE(thiscall, civ3::players::sees_tile, player_sees_tile);
 CIV3_NATIVE(thiscall, civ3::players::optimal_city_count, player_optimal_city_count);
+CIV3_NATIVE(thiscall, civ3::players::do_production_phase, player_do_production_phase);

@@ -163,6 +163,9 @@ struct Building : View<Building, BuildingLayout> {
 	// one a capital does not build (C3X's names).
 	static constexpr uint32_t builds_armies_without_leader = 1u << 1;
 	static constexpr uint32_t reduces_corruption = 1u << 5;
+	// And of the treasury's interest, 5% up to 50 gold a turn each (C3X's
+	// treasury_earns_5_percent).
+	static constexpr uint32_t treasury_interest = 1u << 3;
 };
 
 } // namespace civ3::biq
