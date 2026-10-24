@@ -287,7 +287,11 @@ Useful options: `--suites forms,edge,sweep,x87,blocks,funcs,overrides`, `--state
 initial states per test, default 48), `--seed N`, `--blocks N`, `--funcs N`,
 `--instances N`, `--filter REGEX` (on test group or description; `^dcl$` runs
 the DCL's test, `^flc$` the FLC decoder's, `^pcx$` the PCX decoders',
-`^text$` the text reader's), `--corpus PATH` (repeatable: the dcl, flc, pcx
+`^text$` the text reader's, `^override NAME$` an override's; the overrides
+suite makes only the tests the filter can pick, which are the same as in a
+run of all of them), `--again` (after the run, each line read from standard
+input rebuilds the hand-written code that changed and runs the same tests
+again, without making them anew: for work on a hand-written file), `--corpus PATH` (repeatable: the dcl, flc, pcx
 and text tests' files and directories instead of the default ones), `-j N`
 (compile and run jobs, default: the number of CPUs), `--all-failures` (also show states with
 known differences in the report), `--ignore-known-counts`, `-D NAME=VALUE` (a

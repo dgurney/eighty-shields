@@ -3806,6 +3806,55 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     return tests, hand_written, named, overrides_toml.header(header, f"the tester's addresses, {release} release")
 
 
+# The tests of generate() that make several overrides' (or other code's)
+# tests of their own, by group, as `names` takes them, and the sides whose
+# names start their descriptions.
+DEDICATED = ("sequence", "dcl", "heap", "flc", "text", "pcx")
+SIDES = ("hand-written", "recompiled")
+
+
+def matching(game_dir: str, pattern: re.Pattern) -> list[str]:
+    """generate()'s `names` for the tests whose group or description
+    `pattern` (--filter) can match, so that a filtered run makes only those
+    (and maybe a few more, which the filter then drops). An override's tests
+    are known by their group and descriptions before they are made; a
+    dedicated test (DEDICATED) is left out only where neither its group nor
+    a description can match: one starting with a side, which a pattern
+    anchored to other text cannot."""
+    release = game_release(game_dir)
+    out = []
+    for t in (overrides_toml.load(TOML, release), overrides_toml.load(TEST_TOML, release)):
+        for va, ov in sorted(t.items()):
+            if ov.recompiled or ov.test or ov.dropped:
+                continue
+            descs = [f"{who} against {EXE}:{va:08x}" + (f" at {bits}-bit precision" if len(ov.precision) > 1 else "")
+                     for who in (f"civ3_{ov.name}", "recompiled") for bits in ov.precision]
+            if pattern.search(f"override {ov.name}") or any(pattern.search(d) for d in descs):
+                out.append(ov.name)
+    prefix = literal_prefix(pattern)
+    sides = prefix is None or any(f"{s} ".startswith(prefix) or prefix.startswith(f"{s} ") for s in SIDES)
+    return out + [g for g in DEDICATED if pattern.search(g) or sides]
+
+
+def literal_prefix(pattern: re.Pattern) -> str | None:
+    """The text that every string `pattern` matches starts with, if it is
+    anchored to the start, else None."""
+    from re import _parser
+
+    parsed = _parser.parse(pattern.pattern, pattern.flags)
+    if parsed.state.flags & (re.IGNORECASE | re.MULTILINE | re.VERBOSE):
+        return None
+    items = list(parsed)
+    if not items or items[0] != (_parser.AT, _parser.AT_BEGINNING):
+        return None
+    out = ""
+    for op, arg in items[1:]:
+        if op is not _parser.LITERAL:
+            break
+        out += chr(arg)
+    return out
+
+
 def root_copy(copies: dict[int, Snippet], va: int) -> Snippet:
     """The copy of a dedicated test's root `va` that its driver calls: at
     copies[-va] where `va` is a function that the other tests stub, whose

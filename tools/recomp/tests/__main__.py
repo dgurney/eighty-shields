@@ -48,6 +48,11 @@ def main(argv=None) -> int:
                     help="do not compare the number of known-difference states with the default run's (known.py)")
     ap.add_argument("--fresh", action="store_true",
                     help="run Unicorn for every state instead of taking its results from earlier runs")
+    ap.add_argument("--again", action="store_true",
+                    help="after the run, read a line from standard input, rebuild the hand-written code that "
+                         "changed and run the same tests again, until the input ends: for a change to "
+                         "hand-written code, without making the tests again (a change to the tests or to "
+                         "overrides.toml needs a new run)")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
     # The recorded known-difference counts hold for the default test set
@@ -102,8 +107,11 @@ def main(argv=None) -> int:
             args.corpus = [args.game] + [p for p in (os.path.join(ROOT, d) for d in ("game_steam", "game_gog"))
                                          if os.path.isdir(p)] + \
                 sorted(os.path.join(ROOT, f) for f in os.listdir(ROOT) if f.lower().endswith(".sav"))
+        # A filtered run makes only the tests the filter can pick (and
+        # generate() makes the same tests whichever others it makes).
+        names = gen_overrides.matching(args.game, re.compile(args.filter)) if args.filter else None
         ft, hand_written, named, names_header = gen_overrides.generate(
-            args.game, rng, corpus=args.corpus, data_dir=_mk(args.build_dir))
+            args.game, rng, names=names, corpus=args.corpus, data_dir=_mk(args.build_dir))
         tests += ft
     if args.filter:
         pat = re.compile(args.filter)
@@ -136,15 +144,22 @@ def main(argv=None) -> int:
         hand_written, named = resolve(hand_written, snippets), resolve(named, snippets)
     funcs = b.lift(code, snippets, hand_written, named)
     t2 = time.time()
-    exe = b.compile(code, funcs, names_header=names_header)
-    t3 = time.time()
-    print(f"lifted in {t2 - t1:.1f}s, compiled in {t3 - t2:.1f}s", file=sys.stderr)
-    out = b.run(exe, tests, args.states, args.seed, args.max_print)
-    t4 = time.time()
-    print(f"ran in {t4 - t3:.1f}s (Unicorn's results of {b.cached_states} of {b.run_states} states from earlier "
-          f"runs, {b.rerun_states} of them run again)", file=sys.stderr)
-    return report.write(tests, out, funcs, info, args, os.path.join(b.dir, "report.txt"),
-                        check_warnings(b.prog, b.lift_warnings, tests))
+    while True:
+        exe = b.compile(code, funcs, names_header=names_header)
+        t3 = time.time()
+        print(f"lifted in {t2 - t1:.1f}s, compiled in {t3 - t2:.1f}s", file=sys.stderr)
+        out = b.run(exe, tests, args.states, args.seed, args.max_print)
+        t4 = time.time()
+        print(f"ran in {t4 - t3:.1f}s (Unicorn's results of {b.cached_states} of {b.run_states} states from "
+              f"earlier runs, {b.rerun_states} of them run again)", file=sys.stderr)
+        status = report.write(tests, out, funcs, info, args, os.path.join(b.dir, "report.txt"),
+                              check_warnings(b.prog, b.lift_warnings, tests))
+        if not args.again:
+            return status
+        print("Return runs the tests again (end of input stops)", file=sys.stderr)
+        if not sys.stdin.readline():
+            return status
+        t1 = t2 = time.time()
 
 
 def _mk(d: str) -> str:

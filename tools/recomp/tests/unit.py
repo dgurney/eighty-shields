@@ -1773,6 +1773,18 @@ class Audit(unittest.TestCase):
                          {HELPER: [[-8, 4], [4, 4]], TEXT: [[-4, 4]], OTHER: [[8, 4]]})
 
 
+class Filter(unittest.TestCase):
+    def test_literal_prefix(self):
+        from .gen_overrides import literal_prefix
+
+        self.assertEqual(literal_prefix(re.compile("^override fighter_fight$")), "override fighter_fight")
+        self.assertEqual(literal_prefix(re.compile("^dcl$")), "dcl")
+        self.assertEqual(literal_prefix(re.compile("^(dcl|flc)$")), "")
+        # Not anchored, or not to the start of the whole string.
+        for p in ("fighter", "^a|b", "(?i)^dcl", "(?m)^dcl"):
+            self.assertIsNone(literal_prefix(re.compile(p)), p)
+
+
 class Cache(unittest.TestCase):
     def test_kept_by_contents(self):
         from .. import cache
