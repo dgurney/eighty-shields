@@ -53,9 +53,9 @@ from . import unit_queries
 M32 = 0xFFFFFFFF
 
 # A city (civ3/include/civ3/game/city.h), as far as the queries and the
-# city's turn (city_turn.py) read it (up to its founding date), the rest
+# city's turn (city_turn.py) read it (up to its extra shields), the rest
 # random bytes.
-CITY_SIZE, CITY_ITEM = 0x370, 0x1C
+CITY_SIZE, CITY_ITEM = 0x3C0, 0x1C
 CITY = {"id": (0x20, "<i"), "x": (0x24, "<H"), "y": (0x26, "<H"), "owner": (0x28, "B"), "status": (0x30, "<I"),
         "shields": (0x44, "<i"), "resources": (0x9C, "<I"), "size": (0x138, "<I")}
 CITY_YIELDS, CITY_IMPROVEMENTS = 0x244, 0x274 + 0x1C
@@ -81,7 +81,8 @@ SMALL_WONDER_FLAGS, WONDER_FLAGS = (1, 2, 5), (7, 12)
 # A PRTO record (biq/unit_type.h): its upgrade, resources, abilities and
 # class.
 TYPE_SIZE = 0x138
-TYPE = {"upgrade_to": 0x78, "required_resources": 0x7C, "abilities": 0x88, "unit_class": 0x9C, "more_abilities": 0x130}
+TYPE = {"upgrade_to": 0x78, "required_resources": 0x7C, "abilities": 0x88, "unit_class": 0x9C, "more_abilities": 0x130,
+        "population_cost": 0x68}
 ABILITIES = (0x0F, 0x12)
 # The game's (game.h): the players in it, its turn, who knows each tech and
 # its great wonders' cities.
@@ -165,14 +166,16 @@ def buildings(rng: random.Random, n: int, techs: int, goods: int, plain: bool) -
 
 def unit_types(rng: random.Random, n: int, goods: int) -> bytes:
     """n PRTO records: upgrades to later ones (so that the recursion over
-    them ends), resources, abilities and classes, the rest random."""
+    them ends), resources, abilities, classes and population costs, the
+    rest random."""
     data = bytearray(rng.randbytes(TYPE_SIZE * n))
     for i in range(n):
         at = TYPE_SIZE * i
         later = list(range(i + 1, n))
         values = {"upgrade_to": rng.choice(later) if later and rng.random() < 0.6 else M32,
                   "abilities": few(rng, ABILITIES, 0.3), "more_abilities": rng.getrandbits(32),
-                  "unit_class": rng.choice((0, 0, 1, 1, 2)) if rng.random() < 0.95 else rng.getrandbits(32)}
+                  "unit_class": rng.choice((0, 0, 1, 1, 2)) if rng.random() < 0.95 else rng.getrandbits(32),
+                  "population_cost": rng.choice((0, 0, 0, 1, 2))}
         for field, v in values.items():
             struct.pack_into("<I", data, at + TYPE[field], v & M32)
         for k in range(3):

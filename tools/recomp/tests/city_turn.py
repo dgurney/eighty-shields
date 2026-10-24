@@ -10,10 +10,12 @@ happiness"). gen_overrides registers the kinds among its combined ones:
   callback), the CTZN records' commerce and corruption, the GOOD records'
   types, the RULE's food per citizen, draft penalty, citizens per happy
   face and its 0xd8, the players' races, difficulties, rates, city counts,
-  small wonders' cities and building counts, the game's human players and
+  small wonders' cities, building counts and their arrays of orders,
+  weights and spaceship parts, the game's human players and
   difficulty, and for each city of the list its status, tiles' yields,
   causes of unhappiness, pollution, buildings' entries, unhappy turns, founding date and citizens (in its
-  list, of each mood, kind of worker and status); and the map's tiles
+  list, of each mood, kind of worker and status), and a vtable whose methods
+  that the turn calls are callbacks; and the map's tiles
   mostly in the area of the world's cities. The edge states go through
   TURN_WORLDS: the owner's government's kind of corruption, its capital,
   and the RULE's divisors (0 for #DE);
@@ -21,7 +23,12 @@ happiness"). gen_overrides registers the kinds among its combined ones:
 - turn-kind: a yield's kind for tile_yield_at, 0 to 2 mostly, else around;
 - turn-x, turn-y: a place around the city of a turn-city before it;
 - turn-yield: a yield for the corruption, mostly small and positive, else
-  0, -1, 1 or large."""
+  0, -1, 1 or large;
+- turn-order-id: an improvement's or a unit type's index for an order,
+  mostly one of both, else around the counts.
+
+The world also has the unit and the popup that gen_overrides' stubs of a
+player's new unit and the game's popup give (SPAWNED_UNIT, POPUP_FORM)."""
 
 from __future__ import annotations
 
@@ -29,6 +36,7 @@ import random
 import struct
 
 from . import city_queries
+from .harness import DATA
 
 M32 = 0xFFFFFFFF
 cq = city_queries
@@ -43,7 +51,7 @@ DIFFS = 4
 WSIZE_SIZE, WSIZE_OPTIMAL = 0x54, 0x04
 WSIZES = 5
 CIV_SIZE, CIVS = 0x974, 1
-CTZN_SIZE, CTZN_LUXURY, CTZN_CORRUPTION = 0x80, 0x6C, 0x78
+CTZN_SIZE, CTZN_LUXURY, CTZN_CORRUPTION, CTZN_CONSTRUCTION = 0x80, 0x6C, 0x78, 0x7C
 CTZNS = 3
 GOOD_SIZE, GOOD_TYPE = 0x5C, 0x3C
 # A player's fields (player.h) that the turn reads, and the named globals the
@@ -51,13 +59,21 @@ GOOD_SIZE, GOOD_TYPE = 0x5C, 0x3C
 PLAYER = {"race": (0x20, None), "difficulty": (0x30, "players_difficulty"),
           "luxury_rate": (0x1A4, "players_luxury_rate"), "science_rate": (0x1A8, "players_science_rate"),
           "city_count": (0x194, "players_city_count"), "building_counts": (0x15DC, "players_building_counts"),
-          "small_wonder_cities": (0x15E8, "players_small_wonder_cities")}
+          "small_wonder_cities": (0x15E8, "players_small_wonder_cities"),
+          "improvements_ordered": (0x15E0, "players_improvements_ordered"),
+          "improvement_weights": (0x15E4, "players_improvement_weights"),
+          "units_ordered": (0x15F4, "players_units_ordered"), "unit_weights": (0x15F8, "players_unit_weights"),
+          "spaceship_parts": (0x15FC, "players_spaceship_parts")}
+# The words of the arrays above, by BLDG or PRTO record or spaceship part.
+WORD_ARRAYS = ("improvements_ordered", "improvement_weights", "units_ordered", "unit_weights", "spaceship_parts")
 # The game's human players and difficulty (game.h).
 GAME_HUMANS, GAME_DIFFICULTY = 0x64, 0x2C
 # A city's fields (city.h) beyond the queries', and a citizen's.
 CITY = {"status": (0x30, "<I"), "draft_unhappy_turns": (0x70, "<i"), "propaganda_unhappy": (0x1C0, "<i"),
         "rush_unhappy_turns": (0x1C4, "<i"), "date_unit": (0x358, "<i"), "date_month": (0x35C, "<i"),
-        "date_week": (0x360, "<i"), "date_year": (0x364, "<i")}
+        "date_week": (0x360, "<i"), "date_year": (0x364, "<i"), "governor": (0x34, "<I"), "food": (0x40, "<i"),
+        "order_id": (0x4C, "<i"), "order_type": (0x50, "<i"), "rally_x": (0x1D8, "<i"), "rally_y": (0x1DC, "<i"),
+        "extra_shields": (0x3B8, "<i"), "upkeep": (0x2C, "<i")}
 CITY_TILE_YIELDS, CITY_UNHAPPINESS, CITY_CITIZENS = 0x1C8, 0xCC, 0xDC
 # Its improvements' pollution and the buildings' entries ({year, civ,
 # culture} each, city.h's BuildingEntry).
@@ -71,14 +87,24 @@ TILE_CITY_AREA = 0x6C
 # whether the RULE's divisors are 0.
 TURN_WORLDS = [(0, "other", False), (5, "city", False), (4, "other", False), (6, "none", False), (2, "other", True),
                (1, "city", False), (3, "other", False)]
-KIND_EDGES, YIELD_EDGES = 6, 7
+# A city's vtable (city.h's City::slot_count) and the methods the turn calls:
+# method_38(a), method_50(), method_54() and method_58(a).
+CITY_SLOTS = 0x1C
+CITY_METHODS = {0x38: "thiscall1", 0x50: "thiscall0", 0x54: "thiscall0", 0x58: "thiscall1"}
+# The unit and the popup the stubs give: their sizes, as far as the
+# production reads them, their vtables', and the slots it calls (Unit's
+# take_turn, the popup's text).
+UNIT_SIZE, UNIT_TYPE, UNIT_SLOTS, UNIT_TAKE_TURN = 0x1E0, 0x40, 0x1C, 0x54
+POPUP_SIZE, POPUP_SLOTS, POPUP_TEXT = 0x10, 0x5E, 0x170
+SPAWNED_UNIT, POPUP_FORM = DATA + 0x78, DATA + 0x7C
+KIND_EDGES, YIELD_EDGES, ORDER_EDGES = 6, 7, 5
 KINDS = {"turn-city": len(TURN_WORLDS), "turn-player": len(TURN_WORLDS), "turn-kind": KIND_EDGES, "turn-x": 2,
-         "turn-y": 2, "turn-yield": YIELD_EDGES}
+         "turn-y": 2, "turn-yield": YIELD_EDGES, "turn-order-id": ORDER_EDGES}
 FIRST = ("turn-city", "turn-player")
 # The callbacks: the tables' key_index of a cities' world, and the
 # civilizations' has_trait.
-GUESTS = {"turn-city": (("hash_key_index", None), ("thiscall1", None)),
-          "turn-player": (("hash_key_index", None), ("thiscall1", None))}
+GUESTS = {"turn-city": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None)),
+          "turn-player": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None))}
 
 
 def w32(st, a: int, v: int):
@@ -128,9 +154,15 @@ def citizens(rng: random.Random, lay, st, most: int) -> bytes:
     return struct.pack("<IIiiiI", rng.getrandbits(32), slots, -1, 0, last, max(count, 1))
 
 
-def city_turn(rng: random.Random, lay, st, a: int, capital_edge: bool, most: int, n: int):
+def city_turn(rng: random.Random, lay, st, a: int, capital_edge: bool, most: int, n: int, types: int):
     """A city's fields of the turn, at its address."""
-    values = {"status": rng.getrandbits(32) & rng.choice((0, 0, 1, 2, 3, M32)),
+    order = rng.choice((0, 1, 1, 2, 2)) if rng.random() < 0.95 else 3
+    values = {"governor": rng.getrandbits(32) & rng.choice((0, 0x10, M32)), "food": rng.choice((0, 5, -1)),
+              "order_type": order, "order_id": rng.randrange(max(n if order == 1 else types, 1)),
+              "rally_x": M32 if rng.random() < 0.6 else rng.randrange(8),
+              "rally_y": M32 if rng.random() < 0.6 else rng.randrange(8),
+              "extra_shields": rng.choice((0, 0, 3, -2)), "upkeep": rng.randrange(-2, 10),
+              "status": rng.getrandbits(32) & rng.choice((0, 0, 1, 2, 3, M32)),
               "draft_unhappy_turns": rng.choice((0, 0, 0, 1, 5)) if rng.random() < 0.95 else rng.getrandbits(32),
               "propaganda_unhappy": rng.choice((0, 0, 1, 2)), "rush_unhappy_turns": rng.choice((0, 0, 0, 1, 9)),
               "date_unit": rng.choice((0, 0, 1, 2, 3)), "date_month": rng.randrange(1, 13), "date_week": rng.randrange(52),
@@ -172,7 +204,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     w32(st, places["scenario_civilizations"], place(lay, st, vtable.to_bytes(4, "little")))
     w32(st, places["scenario_citizens"], place(lay, st, records(
         rng, CTZNS, CTZN_SIZE, [(CTZN_LUXURY + 4 * k, lambda i: rng.choice((0, 0, 1, 2, 3))) for k in range(3)]
-        + [(CTZN_CORRUPTION, lambda i: rng.choice((0, 0, 1, 2)))])))
+        + [(CTZN_CORRUPTION, lambda i: rng.choice((0, 0, 1, 2))), (CTZN_CONSTRUCTION, lambda i: rng.choice((0, 1, -1)))])))
     w32(st, places["scenario_goods"], place(lay, st, records(
         rng, max(goods, 1), GOOD_SIZE, ((GOOD_TYPE, lambda i: rng.choice((0, 1, 1, 2)) if rng.random() < 0.95 else
                                          rng.getrandbits(32)),))))
@@ -182,7 +214,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
             rng.choice((1, 2, 3, 20)) if rng.random() < 0.97 else rng.choice((0, -1))
         w32(st, places[name], v)
 
-    # The players' fields, at `players` and at their named globals.
+    # The players' fields, at `players` and at their named globals; their
+    # arrays of words in one block.
+    width = 2 * max(n, q["types"], 4)
+    words = place(lay, st, b"".join(struct.pack("<h", rng.choice((0, 0, 1, 0x40, -1)))
+                                    for _ in range(width // 2 * len(WORD_ARRAYS) * cq.PLAYERS)))
     for k in range(cq.PLAYERS):
         values = {"race": rng.randrange(CIVS),
                   "difficulty": rng.randrange(DIFFS), "luxury_rate": rng.randrange(11) if rng.random() < 0.95 else 12,
@@ -190,6 +226,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
                   "building_counts": place(lay, st, b"".join(
                       struct.pack("<h", rng.choice((0, 0, 1, 2, -1))) for _ in range(max(n, 1)))),
                   "small_wonder_cities": place(lay, st, cq.unit_queries.city_ids(rng, n))}
+        for i, field in enumerate(WORD_ARRAYS):
+            values[field] = words + width * (len(WORD_ARRAYS) * k + i)
         for field, v in values.items():
             off, named = PLAYER[field]
             w32(st, places["players"] + cq.PLAYER_SIZE * k + off, v)
@@ -205,8 +243,29 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         cap = {"none": -1, "city": q["own"], "other": others[0] if others else -1}[capital]
         w32(st, places["players_capital"] + cq.PLAYER_SIZE * owner, cap)
         w32(st, places["players"] + cq.PLAYER_SIZE * owner + 0x2C, cap)
+    # The cities' vtable, whose methods the production calls are callbacks.
+    words = [rng.getrandbits(32) for _ in range(CITY_SLOTS)]
+    for slot, guest in CITY_METHODS.items():
+        words[slot // 4] = guests[guest].entry
+    city_vtable = place(lay, st, b"".join(struct.pack("<I", w) for w in words))
     for i, a in enumerate(q["cities"]):
-        city_turn(rng, lay, st, a, edge is not None, CITIZENS if i == q["own"] else 1, n)
+        w32(st, a, city_vtable)
+        city_turn(rng, lay, st, a, edge is not None, CITIZENS if i == q["own"] else 1, n, q["types"])
+    # The unit that the stub of a player's new unit gives (gen_overrides'
+    # SPAWNED_UNIT), of a type of the world, and the game's popup
+    # (POPUP_FORM): their vtables' slots that the production calls are
+    # callbacks.
+    unit = bytearray(rng.randbytes(UNIT_SIZE))
+    words = [rng.getrandbits(32) for _ in range(UNIT_SLOTS)]
+    words[UNIT_TAKE_TURN // 4] = guests["thiscall0"].entry
+    struct.pack_into("<II", unit, 0, place(lay, st, b"".join(struct.pack("<I", w) for w in words)), 0)
+    struct.pack_into("<i", unit, UNIT_TYPE, rng.randrange(q["types"]))
+    w32(st, SPAWNED_UNIT, place(lay, st, bytes(unit)))
+    popup = bytearray(rng.randbytes(POPUP_SIZE))
+    words = [rng.getrandbits(32) for _ in range(POPUP_SLOTS)]
+    words[POPUP_TEXT // 4] = guests["thiscall6"].entry
+    struct.pack_into("<I", popup, 0, place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
+    w32(st, POPUP_FORM, place(lay, st, bytes(popup)))
     m = ctx["world-map"]
     for t in m["pool"] + [m["dummy"]]:
         st.write(t + TILE_CITY_AREA, struct.pack("<h", q["own"] if rng.random() < 0.6 else rng.randrange(-1, 6)))
@@ -232,6 +291,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         if edge == 0 or edge is None and rng.random() < 0.3:
             return centre & M32
         return (centre + rng.randrange(-3, 4)) & M32
+    if base == "turn-order-id":
+        e = edge if edge is not None else rng.choices(range(ORDER_EDGES + 1), (1,) * ORDER_EDGES + (12,))[0]
+        most = max(q["n"], q["types"])
+        return [0, most - 1, most, M32, 0x7FFF, rng.randrange(max(min(q["n"], q["types"]), 1))][e] & M32
     # turn-yield
     e = edge if edge is not None else rng.choices(range(YIELD_EDGES + 1), (1,) * YIELD_EDGES + (12,))[0]
     return [0, 1, M32, 2, 100, 0x7FFFFFFF, 0x80000000, rng.randrange(1, 40)][e]

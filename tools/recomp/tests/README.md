@@ -536,8 +536,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   city's turn calls on the rest of the game (the map's yields of a tile,
   tourism, wealth, the citizens' moods and their changes, war's effects on
   happiness, the buildings of a continent, the trade network's update for a
-  road and a city's leaving a tile) and the recomputation of a city's
-  yields for the tile's methods, and `exit`, `_exit` and
+  road and a city's leaving a tile, the costs of its orders, the screens,
+  popups and messages of its production, the players' counts, economy and
+  techs, the wonders, the replay and the citizens' list; a player's new
+  unit is none or the world's, the game's popup the world's, and a date of
+  a turn has the queue's year) and the recomputation of a city's yields
+  for the tile's methods, and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return, but for the registers, esp among them,

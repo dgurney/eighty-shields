@@ -74,7 +74,7 @@ constexpr DataIO::Block head_blocks[5] = {
 	{offsetof(City::Layout, id), offsetof(City::Layout, animation_id), 4},
 	{offsetof(City::Layout, unhappiness), offsetof(City::Layout, unknown_d8), 4},
 	{offsetof(City::Layout, unknown_f4), offsetof(City::Layout, unknown_f4), 0x24},
-	{offsetof(City::Layout, culture_income), offsetof(City::Layout, unknown_1dc), 4},
+	{offsetof(City::Layout, culture_income), offsetof(City::Layout, rally_y), 4},
 	// The fifth's last field is the last three of `yields`.
 	{offsetof(City::Layout, name), offsetof(City::Layout, yields) + 0x24, 0xc},
 };

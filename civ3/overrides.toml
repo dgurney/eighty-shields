@@ -279,6 +279,25 @@ players_city_count = { steam = 0x00a7582c, gog = 0x00a5302c }
 players_building_counts = { steam = 0x00a76c74, gog = 0x00a54474 }
 players_small_wonder_cities = { steam = 0x00a76c80, gog = 0x00a54480 }
 players_culture = { steam = 0x00a76eb4, gog = 0x00a546b4 }
+# And the first player's fields that a city's production reads and counts:
+# whether it is mobilized (0xa4), its research (0xfc), the fields its free
+# techs clear (0xac on), a relation (0x1f0, its relations' 16th with player
+# 0), its counts and weights of the improvements and units its cities order
+# (0x15e0, 0x15e4, 0x15f4, 0x15f8), its spaceship parts (0x15fc), two
+# scores a wonder's cost adds to (0x11cc, 0x15b8) [guess], and its 0xd70 by
+# other player, which a spaceship part's message asks of the screen's.
+players_mobilized = { steam = 0x00a7573c, gog = 0x00a52f3c }
+players_research = { steam = 0x00a75794, gog = 0x00a52f94 }
+players_unknown_ac = { steam = 0x00a75744, gog = 0x00a52f44, size = 0x48 }
+players_relations_16 = { steam = 0x00a75888, gog = 0x00a53088 }
+players_improvements_ordered = { steam = 0x00a76c78, gog = 0x00a54478 }
+players_improvement_weights = { steam = 0x00a76c7c, gog = 0x00a5447c }
+players_units_ordered = { steam = 0x00a76c8c, gog = 0x00a5448c }
+players_unit_weights = { steam = 0x00a76c90, gog = 0x00a54490 }
+players_spaceship_parts = { steam = 0x00a76c94, gog = 0x00a54494 }
+players_unknown_11cc = { steam = 0x00a76864, gog = 0x00a54064 }
+players_unknown_15b8 = { steam = 0x00a76c50, gog = 0x00a54450 }
+players_unknown_d70 = { steam = 0x00a76408, gog = 0x00a53c08, size = 0x20 }
 # The scenario's fields that the city's turn reads: its GOVT, GOOD, CTZN and
 # WSIZ records, the map's world size (0x34, a WSIZ index), the RULE's
 # food_per_citizen (0xd0), draft_turn_penalty (0x80),
@@ -299,6 +318,25 @@ marketplace_luxury_faces = { steam = 0x006828d0, gog = 0x00665868, size = 0x30 }
 # no culture (0.51), and the key of the message of a city's pollution.
 float_0_51 = { steam = 0x00686178, gog = 0x00669060, size = 4 }
 str_pollution = { steam = 0x006a31d8, gog = 0x006861e0, size = 10 }
+# What a city's production shows and asks: the city screen (C3X's
+# p_city_form) and whether it is open [guess], the flag that zooms to a city
+# after the turn's update (C3X's p_zoom_to_city_after_update), the
+# Civilopedia (C3X's p_civilopedia_form), the popup's vtable (whose slot
+# 0x170 sets its text) and its part's, the spaceship's screen and the
+# wonders' movie [guess], and the keys of its messages.
+city_form = { steam = 0x0075ada0, gog = 0x00740a00 }
+city_form_open = { steam = 0x0075c76d, gog = 0x007423cd, size = 1 }
+zoom_to_city = { steam = 0x009e5cdc, gog = 0x009c34e4, size = 1 }
+civilopedia = { steam = 0x00a0adf0, gog = 0x009e85f0 }
+popup_vtable = { steam = 0x0068345c, gog = 0x00666408, size = 0x174 }
+popup_part_vtable = { steam = 0x00683448, gog = 0x006663f0, size = 4 }
+spaceship_screen = { steam = 0x00cb36d8, gog = 0x00c90e80 }
+wonder_movie = { steam = 0x00cc89c0, gog = 0x00ca6160 }
+str_cityproduce = { steam = 0x006a3318, gog = 0x00686320, size = 12 }
+str_wonderchange = { steam = 0x006a1c00, gog = 0x00684c0c, size = 13 }
+str_wonderproduce = { steam = 0x006a3350, gog = 0x00686358, size = 14 }
+str_their_spaceship_part = { steam = 0x006a3330, gog = 0x00686338, size = 29 }
+str_mp_wonder_completion = { steam = 0x006a3158, gog = 0x00686160, size = 21 }
 # The first player's treaties and the last field of its relations with
 # player 0, from which the path search's movement cost indexes the players'
 # by player and other (relations by 0x4c bytes; no size, as the first
@@ -3794,6 +3832,417 @@ recompiled = true
 [city_recompute_cultural_level]
 steam = 0x004b7c10
 gog = 0x004b0c60
+recompiled = true
+
+# A city's production and growth (civ3/game/city_production.cpp,
+# docs/re/cities.md, "Production and growth"; C3X's names), of such a city.
+[city_turns_to_build]
+steam = 0x004c7300
+gog = 0x004bfd40
+args = ["ecx=turn-city", "one-of:0,1,1,2,2,3", "turn-order-id", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_set_production]
+steam = 0x004b6a70
+gog = 0x004afab0
+args = ["ecx=turn-city", "one-of:0,1,1,2,2,3", "turn-order-id", "one-of:0,1,0x101,0x7fffff00"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", city_form_open = "one-of:0,1" }
+returns = "none"
+level = "native"
+
+[city_spawn_unit_if_done]
+steam = 0x004c0210
+gog = 0x004b8ba0
+args = ["ecx=turn-city"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[city_add_building_if_done]
+steam = 0x004c08e0
+gog = 0x004b9270
+args = ["ecx=turn-city"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[city_add_or_remove_improvement]
+steam = 0x004b3f20
+gog = 0x004acf40
+args = ["ecx=turn-city", "turn-order-id", "one-of:0,1,2", "one-of:0,1,0x100"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[city_add_population]
+steam = 0x004c15d0
+gog = 0x004b9f60
+args = ["ecx=turn-city", "one-of:0,1,2,3,-1", "one-of:0xffffffff,0,1,2"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+# What they call: the city's order's type and id, into two pointers.
+[city_get_order]
+steam = 0x004399d0
+gog = 0x00437e30
+recompiled = true
+
+# what its order costs (C3X's City_get_order_cost).
+[city_order_cost]
+steam = 0x004b3d30
+gog = 0x004acd70
+recompiled = true
+
+# what an improvement costs a player.
+[player_improvement_cost]
+steam = 0x00576480
+gog = 0x00569fe0
+recompiled = true
+
+# and a unit (C3X's Leader_get_unit_cost).
+[player_unit_cost]
+steam = 0x005766b0
+gog = 0x0056a210
+recompiled = true
+
+# the screen's player's confirmation of a new order (C3X's).
+[city_confirm_production_switch]
+steam = 0x004b6590
+gog = 0x004af5d0
+recompiled = true
+
+# a tile's yields added to a city's or taken (C3X's).
+[city_add_or_remove_tile_yield]
+steam = 0x004b7430
+gog = 0x004b0470
+recompiled = true
+
+# whether a tile around it is in its area (C3X's City_is_neighboring_tile_in_area).
+[city_tile_in_area]
+steam = 0x004c9eb0
+gog = 0x004c2680
+recompiled = true
+
+# its food, production, commerce and happiness (C3X's recompute_food_eaten_production_commerce_and_happiness).
+[city_recompute_food_and_yields]
+steam = 0x004b80a0
+gog = 0x004b10f0
+recompiled = true
+
+# the food its citizens eat (C3X's City_update_food_consumption).
+[city_update_food_consumption]
+steam = 0x004b7500
+gog = 0x004b0540
+recompiled = true
+
+# a player's counts of a unit type's AI strategies, less or more.
+[player_remove_unit_strategies]
+steam = 0x00565f90
+gog = 0x0055a080
+recompiled = true
+
+[player_add_unit_strategies]
+steam = 0x00565ff0
+gog = 0x0055a0e0
+recompiled = true
+
+# the main screen told of a wonder begun [guess].
+[main_screen_wonder_started]
+steam = 0x004e5df0
+gog = 0x004dd420
+recompiled = true
+
+# the city screen's refresh [guess].
+[city_form_refresh]
+steam = 0x0041d310
+gog = 0x0041c0b0
+recompiled = true
+
+# its extra shields toward an improvement.
+[city_order_extra_shields]
+steam = 0x004b7a40
+gog = 0x004b0ab0
+recompiled = true
+
+# the screen's player's choice of a unit that costs population [guess]: 2 builds it.
+[main_screen_confirm_population_unit]
+steam = 0x004e2ad0
+gog = 0x004da120
+recompiled = true
+
+# a player's new unit (C3X's Leader_spawn_unit).
+[player_spawn_unit]
+steam = 0x00575900
+gog = 0x005694d0
+recompiled = true
+
+# the experience its new unit of a type gets.
+[city_unit_experience]
+steam = 0x004b7120
+gog = 0x004b0160
+recompiled = true
+
+# its razing (C3X's City_raze).
+[city_raze]
+steam = 0x004b5c80
+gog = 0x004aecc0
+recompiled = true
+
+# a player's update of a landmass [guess].
+[player_landmass_changed]
+steam = 0x00574d60
+gog = 0x00568950
+recompiled = true
+
+# whether a unit can rebase to a place (C3X's).
+[unit_check_rebase_target]
+steam = 0x005d2540
+gog = 0x005c3900
+recompiled = true
+
+
+# its rebasing (C3X's Unit_rebase).
+[unit_rebase]
+steam = 0x005d6060
+gog = 0x005c71c0
+recompiled = true
+
+# a network game's message of a unit [guess].
+[mp_send_unit]
+steam = 0x00473390
+gog = 0x004708b0
+recompiled = true
+
+# its next order from the queue, or false.
+[city_next_in_queue]
+steam = 0x004b7050
+gog = 0x004b0090
+recompiled = true
+
+# [what: not known], before an order's message.
+[advisor_close]
+steam = 0x00540370
+gog = 0x00535d80
+recompiled = true
+
+# the advisor's report of an order done [guess].
+[city_show_production_done]
+steam = 0x004bfd90
+gog = 0x004b8740
+recompiled = true
+
+# whether a wonder is built (the game's 0x4fc byte).
+[game_wonder_built]
+steam = 0x00543600
+gog = 0x00538fe0
+recompiled = true
+
+# an AI's city's new order after another built its wonder [guess].
+[city_wonder_lost]
+steam = 0x004c0fb0
+gog = 0x004b9950
+recompiled = true
+
+# a building's kind of Civilopedia text [guess].
+[building_text_kind]
+steam = 0x004d14b0
+gog = 0x004c9860
+recompiled = true
+
+# the Civilopedia's link to an entry [guess].
+[civilopedia_link]
+steam = 0x004d3be0
+gog = 0x004cbba0
+recompiled = true
+
+# a popup's text parameter with a link [guess].
+[text_param_link]
+steam = 0x0063e440
+gog = 0x0061c620
+recompiled = true
+
+# the popup it constructs on its stack and its part, and their destructors.
+[popup_construct]
+steam = 0x0062b5a0
+gog = 0x0060f760
+recompiled = true
+
+[popup_part_construct]
+steam = 0x006180d0
+gog = 0x00601e20
+recompiled = true
+
+[popup_part_destruct]
+steam = 0x00618290
+gog = 0x00601f20
+recompiled = true
+
+[popup_destruct]
+steam = 0x00427180
+gog = 0x00425a60
+recompiled = true
+
+# the game's popup (C3X's get_popup_form).
+[get_popup_form]
+steam = 0x004a6790
+gog = 0x0049fc50
+recompiled = true
+
+# a player's civilization's adjective and noun (C3X's).
+[player_civ_adjective]
+steam = 0x00566120
+gog = 0x0055a210
+recompiled = true
+
+[player_civ_noun]
+steam = 0x00566150
+gog = 0x0055a240
+recompiled = true
+
+# a summary message of the log [guess].
+[message_log_add_summary]
+steam = 0x00562220
+gog = 0x005565b0
+recompiled = true
+
+# a new citizen in a citizens' list, its id through a pointer, and its set-up (id, city, race).
+[city_add_citizen]
+steam = 0x004c97d0
+gog = 0x004c2040
+recompiled = true
+
+[citizen_init]
+steam = 0x004b2d20
+gog = 0x004abd90
+recompiled = true
+
+# the text reader's destructor after its vtable.
+[text_reader_base_destruct]
+steam = 0x00629f50
+gog = 0x0060e7f0
+recompiled = true
+
+# the spaceship's screen's update [guess].
+[spaceship_screen_update]
+steam = 0x005b19f0
+gog = 0x005a3910
+recompiled = true
+
+# a player's new capital.
+[player_set_capital]
+steam = 0x00568b90
+gog = 0x0055cb20
+recompiled = true
+
+# a date of a turn.
+[date_construct_turn]
+steam = 0x004c9770
+gog = 0x004c1f20
+recompiled = true
+
+# the game's wonder's city, and whether it is built.
+[game_set_wonder_city]
+steam = 0x00543630
+gog = 0x00539010
+recompiled = true
+
+[game_set_wonder_built]
+steam = 0x00543610
+gog = 0x00538ff0
+recompiled = true
+
+# an event of the replay.
+[replay_add]
+steam = 0x00598bf0
+gog = 0x0058b5d0
+recompiled = true
+
+# a player's buildings' maintenance (C3X's Leader_recompute_buildings_maintenance).
+[player_recompute_maintenance]
+steam = 0x00568f90
+gog = 0x0055cf10
+recompiled = true
+
+# the gold and the shields an improvement sells for.
+[city_improvement_gold]
+steam = 0x004ba270
+gog = 0x004b32f0
+recompiled = true
+
+# a player's treasury (C3X's Leader_set_treasury).
+[player_set_treasury]
+steam = 0x004c9b30
+gog = 0x004c2350
+recompiled = true
+
+# whether it takes shields from outside (C3X's).
+[city_can_take_outside_shields]
+steam = 0x004bc030
+gog = 0x004b5050
+recompiled = true
+
+[city_improvement_shields]
+steam = 0x004ba2c0
+gog = 0x004b3340
+recompiled = true
+
+# a wonder's movie [guess].
+[wonder_movie_play]
+steam = 0x005de750
+gog = 0x005cf640
+recompiled = true
+
+# the popup's text of a network game.
+[popup_form_set_text]
+steam = 0x0047d220
+gog = 0x0047a430
+recompiled = true
+
+# a player's update after building a wonder [guess].
+[player_wonder_built]
+steam = 0x00568a20
+gog = 0x0055c9a0
+recompiled = true
+
+# whether a player can research a tech.
+[player_can_research]
+steam = 0x0056d6e0
+gog = 0x00561580
+recompiled = true
+
+# a tech given, in a network game and not (C3X's Leader_unlock_technology).
+[mp_unlock_technology]
+steam = 0x004782e0
+gog = 0x00475460
+recompiled = true
+
+[player_unlock_technology]
+steam = 0x0056d9e0
+gog = 0x00561860
+recompiled = true
+
+# the trade network's connections (C3X's Trade_Net_recompute_city_cons_and_res).
+[trade_net_recompute_city_connections]
+steam = 0x0058abd0
+gog = 0x0057de90
+recompiled = true
+
+# a player's improvements without building them (C3X's), its gains [guess] and economy (C3X's Leader_recompute_economy).
+[player_recompute_auto_improvements]
+steam = 0x00566470
+gog = 0x0055a560
+recompiled = true
+
+[player_recompute_gains]
+steam = 0x0056d3c0
+gog = 0x00561290
+recompiled = true
+
+[player_recompute_economy]
+steam = 0x0056d420
+gog = 0x005612f0
 recompiled = true
 
 # The number of cities a player's corruption counts from (C3X's

@@ -119,6 +119,9 @@ struct Building : View<Building, BuildingLayout> {
 		capitalization = 1u << 19, // it turns shields into gold
 		allows_water_trade = 1u << 20,
 		allows_air_trade = 1u << 21,
+		// Its tiles in water yield more shields, food or commerce: the city's
+		// tiles are summed again when it is added or removed.
+		water_yields = 7u << 23,
 		removed_in_11_18 = 1u << 26, // cleared in a scenario before 11.18
 		from_wonder_bit_15 = 1u << 30, // a format before 3 had it in wonder_flags' bit 15
 		// The resources it needs are on the city's tiles: a format before 4
@@ -143,7 +146,9 @@ struct Building : View<Building, BuildingLayout> {
 	enum WonderFlag : uint32_t {
 		safe_sea_travel = 1u << 0,
 		plus_one_ship_movement = 1u << 3,
+		trade_in_tiles = 1u << 5, // one more commerce in each tile that has some
 		pays_trade_maintenance = 1u << 7, // of the commercial buildings
+		two_free_advances = 1u << 10,
 		doubles_city_defences = 1u << 12, // of the buildings with a bombard_defence
 		plus_two_ship_movement = 1u << 14,
 	};

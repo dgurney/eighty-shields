@@ -162,7 +162,7 @@ constructor's are above. Values are the benchmark's (Steam and GOG alike).
 | `propaganda_unhappy`, `rush_unhappy_turns` | 0x1c0, 0x1c4 | int32 | 0 in a new city: unhappy faces of propaganda, and turns of unhappiness from rushing by population (C3X's names); the happiness counts them |
 | `tile_yields` | 0x1c8 | int32[3] | the food, shields and commerce of the tiles it works, which the recomputation sums |
 | `unknown_1d4` | 0x1d4 | int32 | 0 from the constructor; 0 to 3 in the benchmark |
-| `unknown_1d8`, `unknown_1dc` | 0x1d8, 0x1dc | int32 | -1 in a new city |
+| `rally_x`, `rally_y` | 0x1d8, 0x1dc | int32 | -1 in a new city and for none: where its new units go (C3X's rally point), read as words; ordering an improvement clears it |
 | `name` | 0x1e0 | char[24] | `lstrcpynA(name, 0x18)` in the set-up, or a name the player's list gives (0x00571f80) |
 | `queue_count`, `queue` | 0x1f8, 0x1fc | int32, CityOrder[9] | the production queue: contains (0x004ba160 / 0x004b31e0, `ret 8`) and its pop (0x004b7050) keep the count in 0 to 9 |
 | `yields` | 0x244 | int32[12] | recomputed each turn (`City::Yield`, "Yields, corruption and happiness"); city 0's first is 22 at size 11, the food it eats |
@@ -204,7 +204,7 @@ vtables. In order:
 | 1 | `set_block(0x20, 0xa4, 4)` | 0x88 | `id` to `animation_id` |
 | 2 | `set_block(0xcc, 0xd8, 4)` | 0x10 | `unhappiness` to `unknown_d8` |
 | 3 | `set_block(0xf4, 0xf4, 0x24)` | 0x24 | `unknown_f4` |
-| 4 | `set_block(0x13c, 0x1dc, 4)` | 0xa4 | `culture_income` to `unknown_1dc` |
+| 4 | `set_block(0x13c, 0x1dc, 4)` | 0xa4 | `culture_income` to `rally_y` |
 | 5 | `set_block(0x1e0, 0x268, 0xc)` | 0x94 | `name` to `yields` |
 | 6 | the population's | 8 | "POPD": `set_block(0x1c, 0x20, 4)`; before major 0x0b two bytes (`unknown_1c`, `size`), read into a local of its read |
 | 7 | each citizen's, by its slot | 0x12c each | "CTZN" |
@@ -725,14 +725,135 @@ sums above 0 and at 0 or below; never through an improvement with an
 obsolete tech or the wonders' exemption, which the `overrides` suite alone
 tests.
 
+## Production and growth
+
+A city's orders and growth (`civ3/game/city_production.cpp`), thiscall,
+C3X's names. The code is the same in both releases but for where the
+compilers placed a shared call. Each keeps the locals whose addresses it
+passes where its frame has them; their exception frames, which only
+unwinding reads, are left out.
+
+| Function | Steam | GOG | `ret` | Calls (Steam) |
+|---|---|---|---|---|
+| `city_turns_to_build` (City_get_turns_to_build) | 0x004c7300 | 0x004bfd40 | 0xc | 2,203 |
+| `city_set_production` (City_set_production) | 0x004b6a70 | 0x004afab0 | 0xc | 299 |
+| `city_spawn_unit_if_done` (City_spawn_unit_if_done) | 0x004c0210 | 0x004b8ba0 | 0 | 359 |
+| `city_add_building_if_done` (City_add_building_if_done) | 0x004c08e0 | 0x004b9270 | 0 | 417 |
+| `city_add_or_remove_improvement` (City_add_or_remove_improvement) | 0x004b3f20 | 0x004acf40 | 0xc | 49 |
+| `city_add_population` (City_add_population) | 0x004c15d0 | 0x004b9f60 | 8 | 12 |
+
+The order's type and id come through `city_get_order` (0x004399d0 /
+0x00437e30, two pointers, either may be null), its cost through
+`city_order_cost` (C3X's City_get_order_cost), an improvement's and a unit
+type's costs to the owner through 0x00576480 / 0x00569fe0 and C3X's
+`Leader_get_unit_cost`. A player's counts of the improvements and units its
+cities order and the AI's weights of them are words at 0x15e0, 0x15e4,
+0x15f4 and 0x15f8, by BLDG or PRTO record.
+
+**Turns to build.** `turns_to_build(type, id, use_stored)`: 9999 where
+`shields_net` is not above 0; the cost of an improvement or a unit type,
+0 for nothing, the id itself for a type of another kind; for an improvement,
+where the city's own order is one, the production gains its specialists'
+`construction` (CTZN +0x7c, those of status 0), at least 0; with
+`use_stored`'s byte, less its shields (and `extra_shields` for an
+improvement), at least 0. The turns are the cost / production (`idiv`)
+rounded up, at least 1.
+
+**A new order.** `set_production(type, id, ask)`: nothing for the order it
+has (but the city screen's refresh); where `ask`'s byte is set for the
+screen's player outside a network game, C3X's
+`City_confirm_production_switch` may refuse it. Then the order changes; a
+capitalization (BLDG flag 0x80000) sets status bit 5, else it is cleared;
+for an order but nothing, shields above the new order's cost are cut to it
+(the cost of an order of no known type is `ask`'s whole dword, as the
+original passes it); a mobilized owner's city (the player's 0xa4) sums its
+tiles' yields again (C3X's `City_add_or_remove_tile_yield` of each tile in
+its area, then its food and yields); a capitalization coming or going
+recomputes the food, production, commerce and happiness; the old order's
+count drops by one and the new one's rises (and C3X's
+strategies of a unit type's), with the weights 0x40 down and 0x80 up for a
+person's asked order; a new improvement clears the rally point, and a new
+wonder tells the main screen (0x004e5df0 / 0x004dd420).
+
+**A unit done.** `spawn_unit_if_done()`: where its shields (and an
+improvement's extra ones) reach the unit's cost. A unit that costs more
+population than the city has waits where the city's food surplus is 1 or
+more, where a person plays in a network game, for the screen's player's
+answer (0x004e2ad0 / 0x004da120: 2 builds it, 1 zooms to the city after the
+turn), and for an AI's city a new choice (virtual 0x58(0)); a person's
+other cities build it. Then status bit 4 is cleared, `extra_shields`
+emptied, the shields kept that the next order allows, and the unit made
+(C3X's `Leader_spawn_unit(type, x, y, -1, -1, 0, 0, -1)`) with its
+experience from 0x004b7120 / 0x004b0160 (0 to 3). A unit of population cost
+takes its citizens (`city_remove_population`) of the owner's race, then of
+the others' players' up to the game's 0x144, the unit taking the race of
+the last; where none is left the city is razed and the owner's landmass
+updated (0x00574d60 / 0x00568950). A rally point (`rally_x`, `rally_y`, as
+words) sends the unit there: an air unit rebases where it can (C3X's
+`Unit_check_rebase_target`, `Unit_rebase`; Steam traces "CityProd"
+through a function that returns at once, GOG through `debug_trace`), the
+others go to it (`unit_set_state(0x10)` and the unit's go-to); in a network
+game the unit takes its turn and its message is sent. Then the queue's next
+order or a new choice (virtual 0x58(1)), and for the screen's player the
+advisor's report or the "CITYPRODUCE" message, and the map's redraw where
+the tile is on the screen and in sight.
+
+**A building done.** `add_building_if_done()`: a wonder the game already
+has (its 0x4fc byte) makes a person's city choose again (virtual 0x50) and
+shows the screen's player the "WONDERCHANGE" popup, constructed on the
+stack at -0x26c0 with its part at +0x2138 (in a network game, a pending
+message of the mp object at 0x2064 instead), and an AI's city choose again
+(virtual 0x54) and, unless it chose the same wonder, 0x004c0fb0 /
+0x004b9950. Otherwise an improvement it has or its owner cannot build
+waits for the queue (a person's city with governor bit 4 clear asks the
+owner again). Where the shields reach the cost, the shields are kept as
+for a unit, the improvement added (`add_or_remove_improvement(b, 1, 0)`)
+and the queue or a choice follows; the screen's player gets the report or
+"CITYPRODUCE", another player's wonder the "WONDERPRODUCE" popup, and a
+spaceship part of a player the screen's player has met (its 0xd70 of the
+other) a summary.
+
+**Adding and removing an improvement.**
+`add_or_remove_improvement(b, add, quiet)`: it constructs a text reader
+(-0x4e0) and a Surface (-0x2c4) on its stack and destructs them at the
+end, using neither. Adding a spaceship part counts it (the player's
+0x15fc) and does no more; the palace moves from the old capital (removed
+there, recursively) and sets the capital; otherwise the improvement's bits
+of both bitmaps are set, its BINF entry gets the year of a date of the
+current turn (constructed on the stack at -0x550; 1 for 0), the owner and
+no culture, the owner's building count rises, the upkeep adds its
+maintenance and the pollution its pollution; a wonder is recorded in the
+game (its city and its built byte) and the replay, a small wonder in the
+owner's 0x15e8; a building that replaces others (BLDG 0x2000) sells each
+other one it has that is not a wonder, palace or level building (the
+treasury gaining its gold, the shields gaining its shields where the city
+takes them, up to the order's cost) and removes it; a wonder's completion
+shows its movie, or a popup in a network game, unless `quiet`; a wonder's
+cost counts toward two scores where the game's rules 0x26000 say so; a
+wonder of two free advances gives two techs from the owner's research on.
+Removing clears the improvement's bit of `improvements` only, lowers the
+count, upkeep and pollution, and forgets a wonder's or a small wonder's
+city. Then either way the trade network, the owner's improvements without
+building them, maintenance and economy where the building touches them;
+the tiles' yields again for a building of water yields (BLDG 0x3800000) or
+a wonder of trade in tiles (0x20), the food, production, commerce and
+happiness, and the culture income for a building of culture.
+
+**Growth.** `add_population(count, race)`: up to 255, each new citizen
+(the list's add, its id through a local at -0x20, set up with the city and
+the race, the owner's for -1) raises the size, and the tiles' yields, food,
+production, commerce and happiness are recomputed as
+`recompute_yields_and_happiness` does but through `map_in_bounds` and the
+citizens' query of who resists; then the city's virtual 0x38(0).
+
 ## Hand-written
 
 `civ3/game/city.cpp` has the base's constructor and the city's, and the
 record's write, read and size, at `readable`; `civ3/game/city_queries.cpp`
 the queries above and the bitmaps' bits, and `civ3/game/city_yields.cpp`
 the yields, corruption and happiness and the player's optimal number of
-cities, and `city_pollution.cpp` and `city_culture.cpp` the pollution and
-culture, at `native` (the tile's methods that recompute a city are in
+cities, `city_pollution.cpp` and `city_culture.cpp` the pollution and
+culture, and `city_production.cpp` the production and growth, at `native` (the tile's methods that recompute a city are in
 `civ3/game/tile_methods.cpp`). The citizens' constructor is
 inlined in the read, and their record functions and the parts' are DataIO's
 or not hand-written yet. The functions keep no frame bytes (`kept.json`

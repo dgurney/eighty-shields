@@ -55,7 +55,9 @@ DATA, DATA_SIZE = 0x20000000, 0x10000  # pointer-rich random data; memory operan
 # filled as code touches them, so the room costs only what a test uses.
 ABS, ABS_SIZE = 0x21000000, 0x100000
 OUT, OUT_SIZE = 0x22000000, 0x1000  # observation slots written by the snippet scaffolding
-STACK, STACK_SIZE = 0x2F000000, 0x10000
+# The stack, from 0x8000 above ESP0 down to room for the frames of 0x2700
+# bytes (the city's completion of a building) below the snippets' shift.
+STACK, STACK_SIZE = 0x2EFF8000, 0x18000
 ESP0 = 0x2F008000
 FS_BASE = OUT + 0x800  # fs: segment base (the TEB)
 REGIONS = [(DATA, DATA_SIZE), (ABS, ABS_SIZE), (OUT, OUT_SIZE), (STACK, STACK_SIZE)]

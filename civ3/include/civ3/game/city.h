@@ -206,8 +206,8 @@ struct CityLayout {
 	int32_t rush_unhappy_turns;        // 0x1c4, 0 in a new city: the happiness counts a face per RULE's 0xd8 [community: C3X's, of rushing by population]
 	int32_t tile_yields[3];            // 0x1c8, food, shields and commerce of its tiles [likely]
 	int32_t unknown_1d4;               // 0x1d4, 0 from the constructor
-	int32_t unknown_1d8;               // 0x1d8, -1 in a new city
-	int32_t unknown_1dc;               // 0x1dc, -1 in a new city
+	int32_t rally_x;                   // 0x1d8, where its new units go [community: C3X's rally point]; -1 in a new city and for none
+	int32_t rally_y;                   // 0x1dc, read as words
 	char name[24];                     // 0x1e0
 	int32_t queue_count;               // 0x1f8, 0 to 9
 	embed<CityOrder> queue[9];         // 0x1fc
@@ -269,8 +269,8 @@ static_assert(offsetof(CityLayout, propaganda_unhappy) == 0x1c0);
 static_assert(offsetof(CityLayout, rush_unhappy_turns) == 0x1c4);
 static_assert(offsetof(CityLayout, tile_yields) == 0x1c8);
 static_assert(offsetof(CityLayout, unknown_1d4) == 0x1d4);
-static_assert(offsetof(CityLayout, unknown_1d8) == 0x1d8);
-static_assert(offsetof(CityLayout, unknown_1dc) == 0x1dc);
+static_assert(offsetof(CityLayout, rally_x) == 0x1d8);
+static_assert(offsetof(CityLayout, rally_y) == 0x1dc);
 static_assert(offsetof(CityLayout, name) == 0x1e0);
 static_assert(offsetof(CityLayout, queue_count) == 0x1f8);
 static_assert(offsetof(CityLayout, queue) == 0x1fc);
@@ -296,7 +296,7 @@ struct City : View<City, CityLayout> {
 	            food, shields, pollution, order, old_founding_year, unknown_58, unknown_5c, unknown_60, unknown_68,
 	            unknown_69, unknown_6c, draft_unhappy_turns, variants, variants_too, resources, unknown_a0, unknown_a1,
 	            animation_id, buildings, unhappiness, unknown_d5, unknown_d8, citizens, unknown_f4, population, culture_income,
-	            culture, propaganda_unhappy, rush_unhappy_turns, tile_yields, unknown_1d4, unknown_1d8, unknown_1dc, name,
+	            culture, propaganda_unhappy, rush_unhappy_turns, tile_yields, unknown_1d4, rally_x, rally_y, name,
 	            queue_count, queue, yields, improvements, improvements_too, founded, unknown_36c, record_version,
 	            timer_count, timers_allocator, timers, timers_last, timers_end, ctpg, extra_shields, animation)
 
@@ -476,6 +476,24 @@ void recompute_culture_income(rc::Cpu& c, City city);
 // owner's in it gathered, and its cultural level recomputed.
 void update_culture(rc::Cpu& c, City city);
 
+// Its production and growth (civ3/game/city_production.cpp,
+// docs/re/cities.md, "Production and growth"). The turns an order takes at
+// its production, at least 1 (9999 without production), with
+// `use_stored` from the shields it has.
+int32_t turns_to_build(rc::Cpu& c, City city, int32_t type, int32_t id, bool use_stored);
+// Changes its order; `ask`'s byte has the screen's player confirm it, and
+// the whole dword is the cost of an order of no known type.
+void set_production(rc::Cpu& c, City city, int32_t type, int32_t id, uint32_t ask);
+// Completes its unit, or its improvement, where it has the shields.
+void spawn_unit_if_done(rc::Cpu& c, City city);
+void add_building_if_done(rc::Cpu& c, City city);
+// Adds (`add` not 0) or removes an improvement, and what goes with it;
+// `quiet`'s byte shows nothing, and its dword is passed to a free tech's
+// unlocking.
+void add_or_remove_improvement(rc::Cpu& c, City city, int32_t building, uint32_t add, uint32_t quiet);
+// Grows by `count` citizens of a race (the owner's for -1).
+void add_population(rc::Cpu& c, City city, int32_t count, int32_t race);
+
 } // namespace cities
 
 } // namespace civ3
@@ -507,3 +525,9 @@ CIV3_NATIVE(thiscall, civ3::cities::total_pollution, city_total_pollution);
 CIV3_NATIVE(thiscall, civ3::cities::spawn_pollution, city_spawn_pollution);
 CIV3_NATIVE(thiscall, civ3::cities::recompute_culture_income, city_recompute_culture_income);
 CIV3_NATIVE(thiscall, civ3::cities::update_culture, city_update_culture);
+CIV3_NATIVE(thiscall, civ3::cities::turns_to_build, city_turns_to_build);
+CIV3_NATIVE(thiscall, civ3::cities::set_production, city_set_production);
+CIV3_NATIVE(thiscall, civ3::cities::spawn_unit_if_done, city_spawn_unit_if_done);
+CIV3_NATIVE(thiscall, civ3::cities::add_building_if_done, city_add_building_if_done);
+CIV3_NATIVE(thiscall, civ3::cities::add_or_remove_improvement, city_add_or_remove_improvement);
+CIV3_NATIVE(thiscall, civ3::cities::add_population, city_add_population);

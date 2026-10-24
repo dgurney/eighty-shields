@@ -812,6 +812,9 @@ LOG_SIZE, RESULTS_SIZE = 0x400, 0x100
 # copy) pairs and a zero, or 0 for none. The array iterators' stubs call the
 # copies.
 POINTED_TABLE = DATA + 0x74
+# The objects that the stubs of a player's new unit and of the game's popup
+# give, of a city's world (city_turn.py).
+SPAWNED_UNIT, POPUP_FORM = city_turn.SPAWNED_UNIT, city_turn.POPUP_FORM
 FNV_BASIS, FNV_PRIME = 0x811C9DC5, 0x01000193
 # Results that the queue starts with in the first states, in turn.
 RESULT_EDGES = [0, 1, 10, 0xFFFF, M32, 0x80000000]
@@ -1121,6 +1124,7 @@ CALLBACKS = {
     "thiscall2": Guest(2, RESULT + ("ret 8",), this=True),
     "thiscall3": Guest(3, RESULT + ("ret 12",), this=True),
     "thiscall4": Guest(4, RESULT + ("ret 16",), this=True),
+    "thiscall6": Guest(6, RESULT + ("ret 24",), this=True),
     # A hash table's key_index(key) (player.h's PlayerHash): the key masked
     # with the table's mask, the bucket count less one in the cities'
     # worlds (city_queries.py).
@@ -1465,6 +1469,74 @@ GAME_STUBS = {
     # And its culture's: a building's culture by its owner's reckoning, the
     # citizens of a race and the recomputation of its cultural level.
     "culture_building_points": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    # And its production's and growth's (civ3/game/city_production.cpp): the
+    # costs of its orders, the screens and popups, the player's counts and
+    # economy, the techs, the wonders and the replay. A player's new unit is
+    # none or the world's unit (SPAWNED_UNIT), as the queue's bit 0 says; the
+    # game's popup is the world's (POPUP_FORM); a date of a turn has the
+    # queue's year; a new citizen is the queue's value, which only the
+    # citizen's set-up's stub gets.
+    "city_order_cost": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "player_improvement_cost": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "player_unit_cost": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "city_confirm_production_switch": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "city_add_or_remove_tile_yield": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "city_tile_in_area": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "city_recompute_food_and_yields": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "city_update_food_consumption": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "player_remove_unit_strategies": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "player_add_unit_strategies": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "main_screen_wonder_started": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "city_form_refresh": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "main_screen_confirm_population_unit": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "player_spawn_unit": Guest(8, RESULT + ("test al, 1", "mov eax, 0", "jnz 5f", f"mov eax, dword ptr [{SPAWNED_UNIT:#x}]",
+                                            "5:", "ret 32"), this=True, game=True),
+    "city_unit_experience": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "city_raze": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "player_landmass_changed": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    "unit_check_rebase_target": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "unit_rebase": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "mp_send_unit": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "city_next_in_queue": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "advisor_close": Guest(0, RESULT + ("ret",), game=True),
+    "city_show_production_done": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "game_wonder_built": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "city_wonder_lost": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "building_text_kind": Guest(1, RESULT + ("ret",), game=True),
+    "civilopedia_link": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "text_param_link": Guest(3, RESULT + ("ret",), game=True),
+    "popup_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "popup_part_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "popup_part_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "popup_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "get_popup_form": Guest(0, (f"mov eax, dword ptr [{POPUP_FORM:#x}]", "ret"), game=True),
+    "player_civ_adjective": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "player_civ_noun": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "message_log_add_summary": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "city_add_citizen": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "citizen_init": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    "text_reader_base_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "spaceship_screen_update": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "player_set_capital": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "date_construct_turn": Guest(1, RESULT + ("mov dword ptr [ecx+0x68], eax", "ret 4"), this=True, game=True),
+    "game_set_wonder_city": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "game_set_wonder_built": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "replay_add": Guest(6, RESULT + ("ret 24",), this=True, game=True),
+    "player_recompute_maintenance": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "city_improvement_gold": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "player_set_treasury": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "city_can_take_outside_shields": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "city_improvement_shields": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "wonder_movie_play": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "popup_form_set_text": Guest(6, RESULT + ("ret 24",), this=True, game=True),
+    "player_wonder_built": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "player_can_research": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "mp_unlock_technology": Guest(5, RESULT + ("ret 20",), this=True, game=True),
+    "player_unlock_technology": Guest(4, RESULT + ("ret 16",), this=True, game=True),
+    "trade_net_recompute_city_connections": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "player_recompute_auto_improvements": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "player_recompute_gains": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "player_recompute_economy": Guest(0, RESULT + ("ret",), this=True, game=True),
     "city_count_citizens_of_race": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "city_recompute_cultural_level": Guest(3, RESULT + ("ret 12",), this=True, game=True),
 }
@@ -1522,7 +1594,7 @@ STUBS = {
               0x004c4d30: "city_add_war_happiness", 0x004c4de0: "city_add_war_weariness",
               0x004c5010: "city_add_nationality_unhappiness", 0x004c5410: "city_count_on_continent",
               0x00502450: "culture_building_points", 0x004c2a60: "city_count_citizens_of_race",
-              0x004b7c10: "city_recompute_cultural_level"},
+              0x004b7c10: "city_recompute_cultural_level", 0x004b3d30: "city_order_cost", 0x00576480: "player_improvement_cost", 0x005766b0: "player_unit_cost", 0x004b6590: "city_confirm_production_switch", 0x004b7430: "city_add_or_remove_tile_yield", 0x004c9eb0: "city_tile_in_area", 0x004b80a0: "city_recompute_food_and_yields", 0x004b7500: "city_update_food_consumption", 0x00565f90: "player_remove_unit_strategies", 0x00565ff0: "player_add_unit_strategies", 0x004e5df0: "main_screen_wonder_started", 0x0041d310: "city_form_refresh", 0x004e2ad0: "main_screen_confirm_population_unit", 0x00575900: "player_spawn_unit", 0x004b7120: "city_unit_experience", 0x004b5c80: "city_raze", 0x00574d60: "player_landmass_changed", 0x005d2540: "unit_check_rebase_target", 0x005d6060: "unit_rebase", 0x00473390: "mp_send_unit", 0x004b7050: "city_next_in_queue", 0x00540370: "advisor_close", 0x004bfd90: "city_show_production_done", 0x00543600: "game_wonder_built", 0x004c0fb0: "city_wonder_lost", 0x004d14b0: "building_text_kind", 0x004d3be0: "civilopedia_link", 0x0063e440: "text_param_link", 0x0062b5a0: "popup_construct", 0x006180d0: "popup_part_construct", 0x00618290: "popup_part_destruct", 0x00427180: "popup_destruct", 0x004a6790: "get_popup_form", 0x00566120: "player_civ_adjective", 0x00566150: "player_civ_noun", 0x00562220: "message_log_add_summary", 0x004c97d0: "city_add_citizen", 0x004b2d20: "citizen_init", 0x00629f50: "text_reader_base_destruct", 0x005b19f0: "spaceship_screen_update", 0x00568b90: "player_set_capital", 0x004c9770: "date_construct_turn", 0x00543630: "game_set_wonder_city", 0x00543610: "game_set_wonder_built", 0x00598bf0: "replay_add", 0x00568f90: "player_recompute_maintenance", 0x004ba270: "city_improvement_gold", 0x004c9b30: "player_set_treasury", 0x004bc030: "city_can_take_outside_shields", 0x004ba2c0: "city_improvement_shields", 0x005de750: "wonder_movie_play", 0x0047d220: "popup_form_set_text", 0x00568a20: "player_wonder_built", 0x0056d6e0: "player_can_research", 0x004782e0: "mp_unlock_technology", 0x0056d9e0: "player_unlock_technology", 0x0058abd0: "trade_net_recompute_city_connections", 0x00566470: "player_recompute_auto_improvements", 0x0056d3c0: "player_recompute_gains", 0x0056d420: "player_recompute_economy"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -1575,7 +1647,7 @@ STUBS = {
             0x004bd6d0: "city_add_war_happiness", 0x004bd780: "city_add_war_weariness",
             0x004bd9b0: "city_add_nationality_unhappiness", 0x004bdde0: "city_count_on_continent",
             0x004f8ce0: "culture_building_points", 0x004bb410: "city_count_citizens_of_race",
-            0x004b0c60: "city_recompute_cultural_level"},
+            0x004b0c60: "city_recompute_cultural_level", 0x004acd70: "city_order_cost", 0x00569fe0: "player_improvement_cost", 0x0056a210: "player_unit_cost", 0x004af5d0: "city_confirm_production_switch", 0x004b0470: "city_add_or_remove_tile_yield", 0x004c2680: "city_tile_in_area", 0x004b10f0: "city_recompute_food_and_yields", 0x004b0540: "city_update_food_consumption", 0x0055a080: "player_remove_unit_strategies", 0x0055a0e0: "player_add_unit_strategies", 0x004dd420: "main_screen_wonder_started", 0x0041c0b0: "city_form_refresh", 0x004da120: "main_screen_confirm_population_unit", 0x005694d0: "player_spawn_unit", 0x004b0160: "city_unit_experience", 0x004aecc0: "city_raze", 0x00568950: "player_landmass_changed", 0x005c3900: "unit_check_rebase_target", 0x005c71c0: "unit_rebase", 0x004708b0: "mp_send_unit", 0x004b0090: "city_next_in_queue", 0x00535d80: "advisor_close", 0x004b8740: "city_show_production_done", 0x00538fe0: "game_wonder_built", 0x004b9950: "city_wonder_lost", 0x004c9860: "building_text_kind", 0x004cbba0: "civilopedia_link", 0x0061c620: "text_param_link", 0x0060f760: "popup_construct", 0x00601e20: "popup_part_construct", 0x00601f20: "popup_part_destruct", 0x00425a60: "popup_destruct", 0x0049fc50: "get_popup_form", 0x0055a210: "player_civ_adjective", 0x0055a240: "player_civ_noun", 0x005565b0: "message_log_add_summary", 0x004c2040: "city_add_citizen", 0x004abd90: "citizen_init", 0x0060e7f0: "text_reader_base_destruct", 0x005a3910: "spaceship_screen_update", 0x0055cb20: "player_set_capital", 0x004c1f20: "date_construct_turn", 0x00539010: "game_set_wonder_city", 0x00538ff0: "game_set_wonder_built", 0x0058b5d0: "replay_add", 0x0055cf10: "player_recompute_maintenance", 0x004b32f0: "city_improvement_gold", 0x004c2350: "player_set_treasury", 0x004b5050: "city_can_take_outside_shields", 0x004b3340: "city_improvement_shields", 0x005cf640: "wonder_movie_play", 0x0047a430: "popup_form_set_text", 0x0055c9a0: "player_wonder_built", 0x00561580: "player_can_research", 0x00475460: "mp_unlock_technology", 0x00561860: "player_unlock_technology", 0x0057de90: "trade_net_recompute_city_connections", 0x0055a560: "player_recompute_auto_improvements", 0x00561290: "player_recompute_gains", 0x005612f0: "player_recompute_economy"},
 }
 
 
