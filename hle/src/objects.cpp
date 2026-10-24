@@ -1,6 +1,6 @@
 #include "hle/objects.h"
 
-#include "hle/vfs.h"
+#include "platform/vfs.h"
 
 #ifdef _WIN32
 #include "host_win32.h"
@@ -56,8 +56,8 @@ std::map<std::string, std::weak_ptr<KObject>> g_named;
 std::string lock_name(const std::string& name, const std::string& user) {
 	std::string file = "civ3remaster-" + user;
 	for (char ch : name) file += std::isalnum(static_cast<unsigned char>(ch)) ? ch : '_';
-	if (vfs::overlay_active()) {
-		const std::string overlay = vfs::overlay_dir().string();
+	if (platform::vfs::overlay_active()) {
+		const std::string overlay = platform::vfs::overlay_dir().string();
 		char tag[32];
 		std::snprintf(tag, sizeof tag, "-%016llx", static_cast<unsigned long long>(rc::fnv1a64(overlay.data(), overlay.size())));
 		file += tag;

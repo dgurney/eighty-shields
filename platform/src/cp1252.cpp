@@ -1,8 +1,8 @@
-#include "hle/cp1252.h"
+#include "platform/cp1252.h"
 
 #include <SDL3/SDL.h>
 
-namespace hle::cp1252 {
+namespace platform::cp1252 {
 
 namespace {
 
@@ -69,4 +69,4 @@ std::string to_lower(std::string_view s) {
 	return out;
 }
 
-} // namespace hle::cp1252
+} // namespace platform::cp1252

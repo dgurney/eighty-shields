@@ -15,7 +15,7 @@
 #include "hle/clock.h"
 #include "hle/config.h"
 #include "hle/hle.h"
-#include "hle/vfs.h"
+#include "platform/vfs.h"
 
 #include <SDL3/SDL.h>
 #include <miniaudio.h>
@@ -158,7 +158,7 @@ void balance(int32_t v16, int pan, float* gl, float* gr) {
 }
 
 std::shared_ptr<const Pcm> load_wav(const std::string& guest_path, uint32_t* err) {
-	const auto host = vfs::to_host(guest_path);
+	const auto host = platform::vfs::to_host(guest_path);
 	if (!host) {
 		*err = SND_FILE;
 		return nullptr;
@@ -188,7 +188,7 @@ std::shared_ptr<const Pcm> load_wav(const std::string& guest_path, uint32_t* err
 }
 
 std::shared_ptr<const Mp3Data> load_mp3(const std::string& guest_path) {
-	const auto host = vfs::to_host(guest_path);
+	const auto host = platform::vfs::to_host(guest_path);
 	if (!host) return nullptr;
 	const std::string key = host->string();
 	{

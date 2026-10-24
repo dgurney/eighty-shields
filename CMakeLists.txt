@@ -184,12 +184,19 @@ if(WIN32)
 endif()
 target_compile_options(rcruntime PRIVATE ${CIV3_WARNINGS})
 
+# The platform under the HLE and the hand-written code: the file system on
+# the host's files (platform/include/platform/file.h).
+add_library(platform STATIC platform/src/cp1252.cpp platform/src/file.cpp platform/src/vfs.cpp)
+target_include_directories(platform PUBLIC platform/include)
+target_link_libraries(platform PUBLIC rcruntime SDL3::SDL3)
+target_compile_options(platform PRIVATE ${CIV3_WARNINGS})
+
 file(GLOB HLE_SOURCES CONFIGURE_DEPENDS hle/src/*.cpp)
 # An OBJECT library so the self-registering API implementations are never
 # dropped by the linker.
 add_library(hle OBJECT ${HLE_SOURCES})
 target_include_directories(hle PUBLIC hle/include)
-target_link_libraries(hle PUBLIC rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype Threads::Threads)
+target_link_libraries(hle PUBLIC platform rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype Threads::Threads)
 target_compile_options(hle PRIVATE ${CIV3_WARNINGS} -Wno-unused-parameter)
 include(cmake/Shaders.cmake)
 
@@ -304,14 +311,21 @@ foreach(release steam gog)
 	target_compile_definitions(view_test_${release}_arm64_paths PRIVATE RC_HOST_FLIPS_NAN_SIGN=1
 		RC_HOST_ALIGNED_ATOMICS_ONLY=1)
 endforeach()
-add_executable(vfs_test hle/test/vfs_test.cpp hle/src/vfs.cpp hle/src/cp1252.cpp)
-target_include_directories(vfs_test PRIVATE hle/include)
-target_link_libraries(vfs_test PRIVATE rcruntime SDL3::SDL3)
+add_executable(vfs_test platform/test/vfs_test.cpp)
+target_include_directories(vfs_test PRIVATE hle/test)
+target_link_libraries(vfs_test PRIVATE platform)
 if(WIN32)
 	# Its file names are UTF-8.
 	target_sources(vfs_test PRIVATE src/win32/civ3remaster.manifest)
 endif()
 add_test(NAME vfs COMMAND vfs_test)
+add_executable(platform_file_test platform/test/file_test.cpp)
+target_include_directories(platform_file_test PRIVATE hle/test)
+target_link_libraries(platform_file_test PRIVATE platform)
+if(WIN32)
+	target_sources(platform_file_test PRIVATE src/win32/civ3remaster.manifest)
+endif()
+add_test(NAME platform_file COMMAND platform_file_test)
 # Link all of the HLE: the kernel32 APIs need its kernel objects, threads and clock.
 add_executable(sync_test hle/test/sync_test.cpp)
 target_link_libraries(sync_test PRIVATE hle rcruntime)

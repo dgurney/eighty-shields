@@ -1,7 +1,7 @@
 // KERNEL32: code pages and locale-dependent string functions. The game is an
 // ANSI (Windows-1252) program; that is the only code page provided.
 
-#include "hle/cp1252.h"
+#include "platform/cp1252.h"
 #include "hle/hle.h"
 
 #include <algorithm>
@@ -32,11 +32,11 @@ constexpr uint16_t kCtype1[256] = {
 };
 
 uint16_t ctype1(char32_t ch) {
-	const auto b = cp1252::from_unicode(ch);
+	const auto b = platform::cp1252::from_unicode(ch);
 	return b ? kCtype1[*b] : 0; // the game's wide strings all come from code page 1252
 }
 
-char16_t to_wide(uint8_t b) { return static_cast<char16_t>(cp1252::to_unicode(b)); }
+char16_t to_wide(uint8_t b) { return static_cast<char16_t>(platform::cp1252::to_unicode(b)); }
 
 int32_t len_or(uint32_t p, int32_t n) { return n < 0 ? static_cast<int32_t>(cstr(p).size()) + 1 : n; }
 
@@ -74,7 +74,7 @@ HLE_API("kernel32", WideCharToMultiByte, 8) {
 		set_last_error(ERROR_INSUFFICIENT_BUFFER);
 		return 0;
 	}
-	for (int32_t i = 0; i < n; ++i) wr8(dst + i, cp1252::from_unicode(rd16(src + 2 * i)).value_or('?'));
+	for (int32_t i = 0; i < n; ++i) wr8(dst + i, platform::cp1252::from_unicode(rd16(src + 2 * i)).value_or('?'));
 	wrnz32(A(7), 0);
 	return static_cast<uint32_t>(n);
 }
@@ -108,8 +108,8 @@ HLE_API("kernel32", LCMapStringA, 6) {
 	}
 	for (int32_t i = 0; i < n; ++i) {
 		uint8_t b = rd8(src + i);
-		if (flags & LCMAP_UPPERCASE) b = cp1252::to_upper(b);
-		if (flags & LCMAP_LOWERCASE) b = cp1252::to_lower(b);
+		if (flags & LCMAP_UPPERCASE) b = platform::cp1252::to_upper(b);
+		if (flags & LCMAP_LOWERCASE) b = platform::cp1252::to_lower(b);
 		wr8(dst + i, b);
 	}
 	return static_cast<uint32_t>(n);
@@ -126,9 +126,9 @@ HLE_API("kernel32", LCMapStringW, 6) {
 	}
 	for (int32_t i = 0; i < n; ++i) {
 		char16_t w = rd16(src + 2 * i);
-		if (auto b = cp1252::from_unicode(w)) { // other characters don't occur: see ctype1
-			if (flags & LCMAP_UPPERCASE) *b = cp1252::to_upper(*b);
-			if (flags & LCMAP_LOWERCASE) *b = cp1252::to_lower(*b);
+		if (auto b = platform::cp1252::from_unicode(w)) { // other characters don't occur: see ctype1
+			if (flags & LCMAP_UPPERCASE) *b = platform::cp1252::to_upper(*b);
+			if (flags & LCMAP_LOWERCASE) *b = platform::cp1252::to_lower(*b);
 			w = to_wide(*b);
 		}
 		wr16(dst + 2 * i, w);
@@ -148,8 +148,8 @@ HLE_API("kernel32", CompareStringA, 6) {
 	for (int32_t i = 0; i < std::min(n1, n2); ++i) {
 		uint8_t a = rd8(A(2) + i), b = rd8(A(4) + i);
 		if (flags & NORM_IGNORECASE) {
-			a = cp1252::to_upper(a);
-			b = cp1252::to_upper(b);
+			a = platform::cp1252::to_upper(a);
+			b = platform::cp1252::to_upper(b);
 		}
 		if (a != b) return compare_result(a < b ? -1 : 1);
 	}
@@ -164,9 +164,9 @@ HLE_API("kernel32", CompareStringW, 6) {
 	for (size_t i = 0; i < std::min(s1.size(), s2.size()); ++i) {
 		char16_t a = s1[i], b = s2[i];
 		if (flags & NORM_IGNORECASE) {
-			const auto ab = cp1252::from_unicode(a), bb = cp1252::from_unicode(b);
-			if (ab) a = to_wide(cp1252::to_upper(*ab));
-			if (bb) b = to_wide(cp1252::to_upper(*bb));
+			const auto ab = platform::cp1252::from_unicode(a), bb = platform::cp1252::from_unicode(b);
+			if (ab) a = to_wide(platform::cp1252::to_upper(*ab));
+			if (bb) b = to_wide(platform::cp1252::to_upper(*bb));
 		}
 		if (a != b) return compare_result(a < b ? -1 : 1);
 	}
@@ -188,11 +188,11 @@ HLE_API("kernel32", lstrcpynA, 3) {
 
 HLE_API("user32", CharUpperA, 1) {
 	const uint32_t p = A(0);
-	if (p < 0x10000) return cp1252::to_upper(static_cast<uint8_t>(p));
+	if (p < 0x10000) return platform::cp1252::to_upper(static_cast<uint8_t>(p));
 	for (uint32_t i = 0;; ++i) {
 		const uint8_t b = rd8(p + i);
 		if (!b) break;
-		wr8(p + i, cp1252::to_upper(b));
+		wr8(p + i, platform::cp1252::to_upper(b));
 	}
 	return p;
 }

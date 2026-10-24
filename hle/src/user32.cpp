@@ -14,13 +14,13 @@
 
 #include "hle/autotest.h"
 #include "hle/clock.h"
-#include "hle/cp1252.h"
+#include "platform/cp1252.h"
 #include "hle/display.h"
 #include "hle/gdi.h"
 #include "hle/hle.h"
 #include "hle/sound.h"
 #include "hle/timers.h"
-#include "hle/vfs.h"
+#include "platform/vfs.h"
 
 #include <SDL3/SDL.h>
 
@@ -377,7 +377,7 @@ uint32_t char_for(uint32_t vk, SDL_Scancode sc, SDL_Keymod mod) {
 	if (k < 0x20 || k == SDLK_DELETE || (k & SDLK_SCANCODE_MASK)) return 0;
 	uint32_t ch = static_cast<uint32_t>(k);
 	if ((mod & SDL_KMOD_CAPS) && ch >= 'a' && ch <= 'z' && !(mod & SDL_KMOD_SHIFT)) ch -= 32;
-	return cp1252::from_unicode(ch).value_or(0);
+	return platform::cp1252::from_unicode(ch).value_or(0);
 }
 
 void on_key(const SDL_KeyboardEvent& e) {
@@ -487,12 +487,12 @@ void save_screenshot() {
 	for (int n = 1;; ++n) {
 		char name[32];
 		std::snprintf(name, sizeof name, "\\Conquests\\civ3-%04d.png", n);
-		guest = std::string(vfs::kInstallRoot) + name;
+		guest = std::string(platform::vfs::kInstallRoot) + name;
 		std::error_code ec;
-		if (!std::filesystem::exists(vfs::to_host(guest).value(), ec)) break;
+		if (!std::filesystem::exists(platform::vfs::to_host(guest).value(), ec)) break;
 	}
-	const std::filesystem::path host = vfs::to_host_write(guest, false).value();
-	if (autotest::save_screenshot(host.string())) vfs::written(guest); // it reports failures itself
+	const std::filesystem::path host = platform::vfs::to_host_write(guest, false).value();
+	if (autotest::save_screenshot(host.string())) platform::vfs::written(guest); // it reports failures itself
 }
 
 // A watched session (clock::watching) takes its input from its script alone,
@@ -697,7 +697,7 @@ HLE_API("user32", RegisterClassA, 1) {
 	const uint32_t name = rd32(p + 36);
 	cls->name = name < 0x10000 ? "#" + std::to_string(name) : cstr(name);
 	std::lock_guard lk(g_lock);
-	g_classes[cp1252::to_lower(cls->name)] = cls;
+	g_classes[platform::cp1252::to_lower(cls->name)] = cls;
 	return 0xC000 + static_cast<uint32_t>(g_classes.size());
 }
 
@@ -714,7 +714,7 @@ HLE_API("user32", CreateWindowExA, 12) {
 	std::shared_ptr<WndClass> cls;
 	{
 		std::lock_guard lk(g_lock);
-		auto it = g_classes.find(cp1252::to_lower(cname));
+		auto it = g_classes.find(platform::cp1252::to_lower(cname));
 		if (it != g_classes.end()) cls = it->second;
 	}
 	if (!cls) {
@@ -1351,7 +1351,7 @@ HLE_API("user32", EmptyClipboard, 0) { return 1; }
 
 HLE_API("user32", SetClipboardData, 2) {
 	const uint32_t h = A(1);
-	if (!SDL_SetClipboardText(cp1252::to_utf8(rc::read_cstr(h, gsize(h))).c_str())) {
+	if (!SDL_SetClipboardText(platform::cp1252::to_utf8(rc::read_cstr(h, gsize(h))).c_str())) {
 		RC_WARN("SetClipboardData: %s", SDL_GetError());
 		return 0;
 	}
@@ -1365,7 +1365,7 @@ HLE_API("user32", GetClipboardData, 1) {
 	g_clipboard = 0;
 	if (!SDL_HasClipboardText()) return 0;
 	char* t = SDL_GetClipboardText();
-	g_clipboard = gstrdup(cp1252::from_utf8(t));
+	g_clipboard = gstrdup(platform::cp1252::from_utf8(t));
 	SDL_free(t);
 	return g_clipboard;
 }

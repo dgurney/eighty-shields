@@ -7,7 +7,7 @@
 #include "hle/autotest.h"
 #include "hle/config.h"
 #include "hle/hle.h"
-#include "hle/vfs.h"
+#include "platform/vfs.h"
 #include "rc/runtime.h"
 
 #include <SDL3/SDL.h>
@@ -146,8 +146,8 @@ int main(int argc, char** argv) {
 	rc::memory_init();
 	rc::install_fault_handler();
 	hle::set_paths({root.string(), conquests.string()});
-	hle::vfs::init(root, std::string(hle::vfs::kInstallRoot) + "\\Conquests");
-	if (overlay) hle::vfs::set_overlay(*overlay);
+	platform::vfs::init(root, std::string(platform::vfs::kInstallRoot) + "\\Conquests");
+	if (overlay) platform::vfs::set_overlay(*overlay);
 
 	rc::register_module(&civ3_module);
 	rc::register_module(&jgl_module);

@@ -3,6 +3,7 @@
 #include "hle/clock.h"
 #include "hle/hle.h"
 #include "hle/objects.h"
+#include "platform/file.h"
 
 #include <chrono>
 #include <deque>
@@ -241,6 +242,12 @@ HLE_API("kernel32", WaitForMultipleObjects, 4) {
 
 HLE_API("kernel32", CloseHandle, 1) {
 	if (A(0) == CURRENT_PROCESS || A(0) == CURRENT_THREAD) return 1;
+	// A file's handle is the platform's (k32_file.cpp).
+	switch (const platform::file::Error e = platform::file::close(c, A(0))) {
+	case platform::file::Error::none: return 1;
+	case platform::file::Error::invalid_handle: break;
+	default: set_last_error(platform::file::windows_error(e)); return 0;
+	}
 	if (!handle_close(A(0))) {
 		set_last_error(ERROR_INVALID_HANDLE);
 		return 0;

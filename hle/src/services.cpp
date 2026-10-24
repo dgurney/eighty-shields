@@ -6,7 +6,7 @@
 
 #include "hle/clock.h"
 #include "hle/hle.h"
-#include "hle/vfs.h"
+#include "platform/vfs.h"
 
 #include <algorithm>
 #include <cctype>
@@ -33,8 +33,8 @@ struct RegKey {
 	std::string install_path;
 };
 const RegKey g_reg_keys[] = {
-	{0x00C1A301, "SOFTWARE\\Infogrames Interactive\\Civilization III", std::string(vfs::kInstallRoot)},
-	{0x00C1A302, "SOFTWARE\\Infogrames\\Civ3PTW", std::string(vfs::kInstallRoot) + "\\civ3PTW"},
+	{0x00C1A301, "SOFTWARE\\Infogrames Interactive\\Civilization III", std::string(platform::vfs::kInstallRoot)},
+	{0x00C1A302, "SOFTWARE\\Infogrames\\Civ3PTW", std::string(platform::vfs::kInstallRoot) + "\\civ3PTW"},
 };
 
 bool iequal(std::string_view a, std::string_view b) {

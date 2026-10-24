@@ -12,7 +12,7 @@
 #include <string_view>
 #include <vector>
 
-namespace hle::vfs {
+namespace platform::vfs {
 
 namespace fs = std::filesystem;
 
@@ -65,4 +65,4 @@ void invalidate(const fs::path& host_dir);
 
 bool wildcard_match(std::string_view pattern, std::string_view name); // case-insensitive
 
-} // namespace hle::vfs
+} // namespace platform::vfs

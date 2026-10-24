@@ -2,7 +2,7 @@
 // called the way guest code calls them. Run with `ctest --test-dir build`.
 
 #include "guest_api.h"
-#include "hle/vfs.h"
+#include "platform/vfs.h"
 
 #ifdef _WIN32
 #include <random>
@@ -51,8 +51,8 @@ int main() {
 	fs::create_directories(saves / "Dir");
 	std::ofstream(saves / "Game.SAV") << "install";
 	fs::create_directories(root / "overlay");
-	hle::vfs::init(root / "install", "C:\\Civ3\\Conquests");
-	hle::vfs::set_overlay(root / "overlay");
+	platform::vfs::init(root / "install", "C:\\Civ3\\Conquests");
+	platform::vfs::set_overlay(root / "overlay");
 
 	// DeleteFile fails on a directory and leaves it visible.
 	CHECK(api("DeleteFileA", {gstr("Saves\\Dir")}) == 0);

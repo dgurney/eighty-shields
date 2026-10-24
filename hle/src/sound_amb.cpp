@@ -14,7 +14,7 @@
 #include "hle/sound.h"
 
 #include "hle/hle.h"
-#include "hle/vfs.h"
+#include "platform/vfs.h"
 
 #include <algorithm>
 #include <cstring>
@@ -116,7 +116,7 @@ std::string resolve_name(const std::string& amb_path, const std::string& name, b
 // FUN_10004200's chunk walk, then the SMF reader (FUN_1001e110). Chunk sizes
 // matter only where the original consults them.
 uint32_t parse_amb(const std::string& path, bool relative, AmbFile& out) {
-	const auto host = vfs::to_host(path);
+	const auto host = platform::vfs::to_host(path);
 	std::vector<uint8_t> d;
 	{
 		std::ifstream in(host ? *host : std::filesystem::path(), std::ios::binary);
@@ -288,7 +288,7 @@ std::string instrument_key(const KmapDef& k) {
 	std::string s = k.name + '\x01' + std::to_string(k.flags) + ',' + std::to_string(k.pa) + ',' + std::to_string(k.pb) + ',' +
 	                std::to_string(k.trailer);
 	for (const auto& it : k.items) {
-		const auto h = vfs::to_host(it.path);
+		const auto h = platform::vfs::to_host(it.path);
 		s += '\x01' + std::to_string(it.hi) + ',' + std::to_string(it.lo) + ',' + std::to_string(it.voices) + ',' +
 		     (h ? h->string() : it.path);
 	}
@@ -812,7 +812,7 @@ namespace {
 // Slot 4 Load (FUN_10004200), the file part: parsed files are cached, and
 // instruments are shared between AMB objects.
 uint32_t prepare_load(const std::string& path, bool relative, AmbLoad& out) {
-	const std::string key = vfs::absolute(path);
+	const std::string key = platform::vfs::absolute(path);
 	std::shared_ptr<const AmbFile> f;
 	if (auto it = g_files.find({key, relative}); it != g_files.end()) f = it->second.lock();
 	if (!f) {

@@ -7,9 +7,9 @@
 
 #include "hle/gdi.h"
 
-#include "hle/cp1252.h"
+#include "platform/cp1252.h"
 #include "hle/display.h"
-#include "hle/vfs.h"
+#include "platform/vfs.h"
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -67,7 +67,7 @@ std::string register_file(const std::string& host_path) {
 	const std::string* file = &*g_files.insert(host_path).first;
 	const FT_Face face = lookup_face(file);
 	if (!face || !face->family_name) return {};
-	g_families[cp1252::to_lower(face->family_name)] = file;
+	g_families[platform::cp1252::to_lower(face->family_name)] = file;
 	if (!g_fallback) g_fallback = file;
 	RC_DEBUG("font family '%s' -> %s", face->family_name, file->c_str());
 	return face->family_name;
@@ -106,7 +106,7 @@ struct FontImpl {
 		const FT_Face face = size->face;
 		cached = std::make_unique<Glyph>();
 		Glyph& g = *cached;
-		const FT_UInt gi = FT_Get_Char_Index(face, cp1252::to_unicode(ch));
+		const FT_UInt gi = FT_Get_Char_Index(face, platform::cp1252::to_unicode(ch));
 		if (FT_Load_Glyph(face, gi, FT_LOAD_DEFAULT | (aliased ? FT_LOAD_TARGET_MONO : FT_LOAD_TARGET_NORMAL)) == 0) {
 			FT_GlyphSlot slot = face->glyph;
 			int32_t extra = 0;
@@ -160,10 +160,10 @@ std::shared_ptr<FontImpl> make_impl(const LogFont& lf) {
 	ft_init();
 	if (!g_fallback) {
 		// The game's own font is always available as a fallback.
-		register_file(vfs::to_host(std::string(vfs::kInstallRoot) + "\\Conquests\\LSANS.TTF").value().string());
+		register_file(platform::vfs::to_host(std::string(platform::vfs::kInstallRoot) + "\\Conquests\\LSANS.TTF").value().string());
 	}
 	const std::string* file = g_fallback;
-	if (auto it = g_families.find(cp1252::to_lower(lf.face)); it != g_families.end()) file = it->second;
+	if (auto it = g_families.find(platform::cp1252::to_lower(lf.face)); it != g_families.end()) file = it->second;
 	else RC_DEBUG("font '%s' not available, using %s", lf.face.c_str(), file ? file->c_str() : "none");
 	const FT_Face face = file ? lookup_face(file) : nullptr;
 	if (!face) {
@@ -226,32 +226,32 @@ HLE_API("gdi32", CreateScalableFontResourceA, 4) {
 	// contains the TrueType file's guest path.
 	const std::string fot = cstr(A(1)), ttf = cstr(A(2));
 	std::error_code ec;
-	if (std::filesystem::exists(vfs::to_host(fot).value(), ec)) {
+	if (std::filesystem::exists(platform::vfs::to_host(fot).value(), ec)) {
 		set_last_error(ERROR_FILE_EXISTS);
 		return 0;
 	}
-	const std::filesystem::path host = vfs::to_host_write(fot, false).value();
+	const std::filesystem::path host = platform::vfs::to_host_write(fot, false).value();
 	std::ofstream out(host, std::ios::binary);
-	out << vfs::absolute(ttf);
+	out << platform::vfs::absolute(ttf);
 	out.close();
 	if (!out) {
 		RC_ERROR("cannot write %s: %s", host.string().c_str(), std::strerror(errno));
 		set_last_error(ERROR_ACCESS_DENIED);
 		return 0;
 	}
-	vfs::written(fot);
+	platform::vfs::written(fot);
 	return 1;
 }
 
 HLE_API("gdi32", AddFontResourceA, 1) {
 	const std::string name = cstr(A(0));
-	auto host = vfs::to_host(name);
+	auto host = platform::vfs::to_host(name);
 	if (!host) return 0;
 	std::string ttf = host->string();
-	if (cp1252::to_lower(host->extension().string()) == ".fot") {
+	if (platform::cp1252::to_lower(host->extension().string()) == ".fot") {
 		std::ifstream in(*host, std::ios::binary);
 		std::string guest_ttf((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-		auto t = vfs::to_host(guest_ttf);
+		auto t = platform::vfs::to_host(guest_ttf);
 		if (!t) return 0;
 		ttf = t->string();
 	}

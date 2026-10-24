@@ -3,7 +3,7 @@
 // calls the APIs. Run with `ctest --test-dir build`.
 
 #include "guest_api.h"
-#include "hle/vfs.h"
+#include "platform/vfs.h"
 
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -84,8 +84,8 @@ int main() {
 	rc::attach_thread(0x10000, "main");
 	g_strings = rc::vm_reserve(0, 0x10000, "test");
 	rc::vm_commit(g_strings, 0x1000);
-	hle::vfs::init(root / "install", "C:\\Civ3\\Conquests");
-	hle::vfs::set_overlay(root / "overlay");
+	platform::vfs::init(root / "install", "C:\\Civ3\\Conquests");
+	platform::vfs::set_overlay(root / "overlay");
 
 	// A name is held while any handle to it is open, and its file is deleted
 	// with the last one.

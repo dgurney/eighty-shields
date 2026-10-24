@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 
-namespace hle::cp1252 {
+namespace platform::cp1252 {
 
 char32_t to_unicode(uint8_t b);
 // Empty if the character has no code page 1252 byte.
@@ -25,4 +25,4 @@ uint8_t to_upper(uint8_t b);
 uint8_t to_lower(uint8_t b);
 std::string to_lower(std::string_view s);
 
-} // namespace hle::cp1252
+} // namespace platform::cp1252

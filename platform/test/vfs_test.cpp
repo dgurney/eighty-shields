@@ -1,9 +1,9 @@
-// Checks of the guest/host path mapping (hle/src/vfs.cpp): code page 1252
+// Checks of the guest/host path mapping (platform/src/vfs.cpp): code page 1252
 // guest names against UTF-8 host names, case-insensitive matching and the
 // write overlay. Run with `ctest --test-dir build`.
 
 #include "check.h"
-#include "hle/vfs.h"
+#include "platform/vfs.h"
 
 #ifdef _WIN32
 #include <random>
@@ -18,7 +18,7 @@
 #include <vector>
 
 namespace fs = std::filesystem;
-namespace vfs = hle::vfs;
+namespace vfs = platform::vfs;
 
 int main() {
 #ifdef _WIN32

@@ -1,6 +1,6 @@
-#include "hle/vfs.h"
+#include "platform/vfs.h"
 
-#include "hle/cp1252.h"
+#include "platform/cp1252.h"
 #include "rc/runtime.h"
 
 #include <algorithm>
@@ -10,7 +10,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace hle::vfs {
+namespace platform::vfs {
 
 namespace {
 
@@ -18,8 +18,8 @@ std::mutex g_lock;
 fs::path g_install;
 std::string g_cwd = "C:\\Civ3\\Conquests";
 // Guest names are code page 1252, host names UTF-8.
-using cp1252::to_lower;
-std::string guest_name(const fs::path& host) { return cp1252::from_utf8(host.filename().string()); }
+using platform::cp1252::to_lower;
+std::string guest_name(const fs::path& host) { return platform::cp1252::from_utf8(host.filename().string()); }
 
 // Lower-cased guest name -> actual host name, per host directory (keyed by
 // its generic form, whose separators are '/' on Windows too).
@@ -144,7 +144,7 @@ Resolved resolve(const std::vector<std::string>& comps) {
 		}
 		in_install = inst.has_value();
 		in_overlay = over.has_value();
-		const std::string fallback = inst ? *inst : over ? *over : cp1252::to_utf8(comp);
+		const std::string fallback = inst ? *inst : over ? *over : platform::cp1252::to_utf8(comp);
 		r.install /= inst.value_or(fallback);
 		if (!g_overlay.empty()) r.overlay /= over.value_or(fallback);
 	}
@@ -282,7 +282,7 @@ std::string to_guest(const fs::path& host) {
 	}
 	const std::string hs = h.generic_string(), is = inst.generic_string();
 	if (hs != is && !hs.starts_with(is + "/")) rc::fatal("%s is outside the game install", hs.c_str());
-	std::string out = std::string(kInstallRoot) + cp1252::from_utf8(hs.substr(is.size()));
+	std::string out = std::string(kInstallRoot) + platform::cp1252::from_utf8(hs.substr(is.size()));
 	std::replace(out.begin(), out.end(), '/', '\\');
 	return out;
 }
@@ -312,7 +312,7 @@ bool wildcard_match(std::string_view pat, std::string_view name) {
 	// without a dot too, as on Windows.
 	if (pat == "*.*" || pat == "*") return true;
 	size_t p = 0, n = 0, star = std::string_view::npos, mark = 0;
-	auto eq = [](char a, char b) { return cp1252::to_lower(static_cast<uint8_t>(a)) == cp1252::to_lower(static_cast<uint8_t>(b)); };
+	auto eq = [](char a, char b) { return platform::cp1252::to_lower(static_cast<uint8_t>(a)) == platform::cp1252::to_lower(static_cast<uint8_t>(b)); };
 	while (n < name.size()) {
 		if (p < pat.size() && (pat[p] == '?' || eq(pat[p], name[n]))) {
 			++p;
@@ -331,4 +331,4 @@ bool wildcard_match(std::string_view pat, std::string_view name) {
 	return p == pat.size();
 }
 
-} // namespace hle::vfs
+} // namespace platform::vfs

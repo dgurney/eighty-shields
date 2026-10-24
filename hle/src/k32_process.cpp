@@ -3,7 +3,7 @@
 #include "hle/clock.h"
 #include "hle/hle.h"
 #include "hle/objects.h"
-#include "hle/vfs.h"
+#include "platform/vfs.h"
 
 
 #include <chrono>
@@ -60,7 +60,7 @@ rc::LoadedModule* system_module(const std::string& name) {
 }
 
 std::string module_guest_path(rc::LoadedModule* m) {
-	if (m->desc) return vfs::to_guest(m->path);
+	if (m->desc) return platform::vfs::to_guest(m->path);
 	return "C:\\Windows\\System32\\" + m->name;
 }
 
@@ -129,7 +129,7 @@ HLE_API("kernel32", GetVersionExA, 1) {
 // ------------------------------------------------- command line, environment
 
 HLE_API("kernel32", GetCommandLineA, 0) {
-	if (!g_cmdline) g_cmdline = gstrdup("\"" + std::string(vfs::kInstallRoot) + "\\Conquests\\Civ3Conquests.exe\"");
+	if (!g_cmdline) g_cmdline = gstrdup("\"" + std::string(platform::vfs::kInstallRoot) + "\\Conquests\\Civ3Conquests.exe\"");
 	return g_cmdline;
 }
 
@@ -271,7 +271,7 @@ HLE_API("kernel32", GetModuleHandleA, 1) {
 
 HLE_API("kernel32", GetModuleFileNameA, 3) {
 	const uint32_t h = A(0), buf = A(1), size = A(2);
-	std::string path = std::string(vfs::kInstallRoot) + "\\Conquests\\Civ3Conquests.exe";
+	std::string path = std::string(platform::vfs::kInstallRoot) + "\\Conquests\\Civ3Conquests.exe";
 	if (h && h != 0x400000) {
 		auto* m = rc::module_by_base(h);
 		if (!m) {
@@ -287,11 +287,11 @@ uint32_t load_library(const std::string& requested) {
 	const std::string n = base_name(requested);
 	if (auto* m = rc::find_loaded_module(n)) return m->base;
 	if (const rc::ModuleDesc* d = rc::find_registered_module(n)) {
-		auto host = vfs::to_host(vfs::absolute(requested.find_first_of("\\/") == std::string::npos
-		                                           ? std::string(vfs::kInstallRoot) + "\\Conquests\\" + d->name
+		auto host = platform::vfs::to_host(platform::vfs::absolute(requested.find_first_of("\\/") == std::string::npos
+		                                           ? std::string(platform::vfs::kInstallRoot) + "\\Conquests\\" + d->name
 		                                           : requested));
 		std::error_code ec;
-		if (!host || !std::filesystem::exists(*host, ec)) host = vfs::to_host(std::string(vfs::kInstallRoot) + "\\Conquests\\" + d->name);
+		if (!host || !std::filesystem::exists(*host, ec)) host = platform::vfs::to_host(std::string(platform::vfs::kInstallRoot) + "\\Conquests\\" + d->name);
 		rc::LoadedModule* m = rc::map_module(d, *host);
 		m->initialised = true;
 		RC_INFO("running DllMain of %s", d->name);

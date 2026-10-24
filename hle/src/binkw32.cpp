@@ -31,7 +31,7 @@
 #include "hle/display.h"
 #include "hle/hle.h"
 #include "hle/user.h"
-#include "hle/vfs.h"
+#include "platform/vfs.h"
 
 #include <algorithm>
 #include <cctype>
@@ -101,9 +101,9 @@ std::optional<std::filesystem::path> movie_path(const std::string& guest) {
 	if (const char* r = std::getenv("CIV3R_BINK_REPLACE"); r && *r) {
 		RC_INFO("bink: CIV3R_BINK_REPLACE: playing %s instead of %s", r, guest.c_str());
 		if (r[0] == '/') return std::filesystem::path(r);
-		return vfs::to_host(r);
+		return platform::vfs::to_host(r);
 	}
-	return vfs::to_host(guest);
+	return platform::vfs::to_host(guest);
 }
 
 // Copies the buffer's rects (from BinkGetRects, so within the buffer) to the

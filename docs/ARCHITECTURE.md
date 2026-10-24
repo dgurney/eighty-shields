@@ -24,7 +24,8 @@ the original. That includes the bugs: warts and all.
  jgl.dll ───────────┘ (Python, iced-x86) └─> build/gen/jgl/*.cpp ──┤
                                                                    ├─> Civ3Remaster
  runtime/  guest memory, loader, dispatch, threads (rc::) ─────────┤
- hle/      Win32 API on SDL3, FreeType, miniaudio, FFmpeg (hle::) ─┘
+ hle/      Win32 API on SDL3, FreeType, miniaudio, FFmpeg (hle::) ─┤
+ platform/ the file system on the host's files (platform::) ───────┘
 ```
 
 The generated code is derived from the user's own game files at build time
@@ -50,6 +51,7 @@ headers, for example), as `hle/src/autotest.cpp` does for the `.data` section.
 | `tools/extract-gog.sh` | Extracts GOG's offline installer (innoextract) into `game_gog/`. |
 | `runtime/` | `rc::` runtime. `include/rc/guest.h` is included by the generated code: the CPU context, memory accessors, flag helpers, string ops, x87. |
 | `hle/` | `hle::` Win32 reimplementation, one file per DLL area, plus the platform layer (`display.cpp`, `config.cpp`). |
+| `platform/` | `platform::`, what the HLE and the hand-written code both stand on: the guest's paths on the host's (`vfs.h`), code page 1252 (`cp1252.h`) and the file system (`file.h`). |
 | `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below), and the typed views of the game's structures (`include/civ3/game/`). |
 | `src/main.cpp` | Launcher. |
 | `docs/re/` | Reverse-engineering specifications: `jgl.md`, `sound.md`, `exe-os.md` (Steam addresses), `gog.md` (the GOG release), `rand.md`, `multiplayer.md`, `crt.md`, `engine.md` (the engine's memory, FLC and PCX decoders, files and surface), `dcl.md` (the saves' compression), `stack.md` (reads of dead stack and of scratch registers, with the tables of `stack-sites.md`), and the game's structures: `map.md`, `bic.md` (the scenario), `saves.md`. |
@@ -210,9 +212,26 @@ methods of the form `uint32_t method(rc::Cpu& c)` that read `this` from
 `c.ecx`. `hle::register_host_dll("sound.dll", {{"#1", fn}, ...})` makes
 `LoadLibraryA`/`GetProcAddress` (by name or ordinal) return host functions.
 
-Paths: the install is presented as `C:\Civ3` (`hle::vfs`). Host lookups
+Paths: the install is presented as `C:\Civ3` (`platform::vfs`). Host lookups
 are case-insensitive. Guest names are code page 1252, host names UTF-8; the
-VFS converts between them. Use `vfs::to_host(guest_path)` for file access.
+VFS converts between them. Code that opens a file the guest names goes
+through the platform's file API (below); `vfs::to_host(guest_path)` is for
+host libraries that open files themselves (fonts, movies, sounds).
+
+Files are the platform's (`platform/include/platform/file.h`, #146): opened by the
+guest's paths, read and written to guest memory by address or to host buffers, with
+errors as a small enum, and the directories they are in (attributes, removal, renames,
+new directories, listings with the guest's wildcards in Windows' order). Hand-written
+code is to call it directly, not the Win32 file functions (#146); those are adapters on it for
+recompiled code, the build without overrides and jgl.dll's C runtime, and keep only the
+rules of Windows that the platform leaves to its callers (access rights, dispositions,
+last errors, the find data, mappings). A file's handle is the platform's, which no HLE
+kernel object shares, so the Win32 functions take one whether recompiled code or
+hand-written code opened it (GOG's recompiled code asks GetFileSize of the mapped file's
+handle that the hand-written open made). The standard handles are the HLE's, as only
+the C runtime's startup and its runtime-error message use them. New HLE code that needs
+a file the guest names uses the platform too. Guest paths and buffers are guest addresses
+(`uint32_t`, as `rc::rd32` takes them), so a hand-written caller passes the game's own.
 
 ## Hand-written functions
 
