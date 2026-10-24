@@ -31,7 +31,8 @@ Everything is built outside the checkout, in
 `~/.cache/civ3-difftest/<checkout>-<hash>/difftest-<release>/` (`$XDG_CACHE_HOME` if
 set; one directory per checkout, so worktrees do not share it, and per
 release, so that the Steam and GOG runs can run at the same time; the run
-prints it, and `--build-dir` chooses another). Objects are rebuilt when
+prints it, and `--build-dir` chooses another), but for Unicorn's kept
+results (below), which every checkout shares. Objects are rebuilt when
 their source, their compiler flags or any header they include changes (the
 compiler's dependency files). Nothing the recompiler makes is cached between
 runs (the recompiler's function discovery runs once per run, about 3 s, and
@@ -43,7 +44,7 @@ per CPU), each from a spec file (`spec_<n>.txt` in the build directory,
 kept only if a state in it failed or was not compared) that a process of
 its own writes first, since making the states takes long too. The specs
 are planned so that the processes finish together: from the time each test
-took in earlier runs (`times.json`), tests that take long have their
+took in earlier runs (`times.json`, kept with Unicorn's results, below), tests that take long have their
 states split over several specs and the others share specs, and the specs
 that take longest run first. Which spec a state runs in changes nothing in
 its outcome.
@@ -52,8 +53,9 @@ Unicorn's run of a state depends only on the state, the test (its spec
 lines, with the addresses of its snippets), the test's own code, the
 driver, Unicorn, and the C library and CPU (Unicorn's x87 functions call
 libm's, which glibc picks for the CPU), so its result is kept for later
-runs, in `reference/` in the build directory, by a hash of all of
-these. A test's own code is the pages that its snippet and the snippets it
+runs, in `~/.cache/civ3-difftest/reference-<release>/`, by a hash of all
+of these, the checkout's path not among them, so that checkouts share
+them. A test's own code is the pages that its snippet and the snippets it
 calls were assembled to, with their bytes (`harness.own_pages`, the spec's
 `I` line): a run can go anywhere, so the driver notes a run that runs,
 reads or writes any other page of the code region (whose pages are

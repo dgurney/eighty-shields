@@ -580,8 +580,10 @@ class Build:
 
     # -- specs
 
-    def layout_line(self, big: bool = False) -> str:
-        parts = ["L", f"{CODE_BASE:x}", os.path.join(self.dir, "code.bin"), f"{FS_BASE:x}"]
+    def layout_line(self, big: bool = False, path: bool = True) -> str:
+        """The spec's L line; without `path` as the reference keys have it,
+        which other checkouts share."""
+        parts = ["L", f"{CODE_BASE:x}", os.path.join(self.dir, "code.bin") if path else "-", f"{FS_BASE:x}"]
         for base, size in REGIONS + ([(BIG, BIG_SIZE)] if big else []):
             parts += [f"{base:x}", f"{size:x}"]
         return " ".join(parts)
@@ -623,7 +625,7 @@ class Build:
         (driver.cpp: state_key), which its references are kept by: of the
         code, the pages of its own (the I line of `head`, own_pages), which
         a run that reaches other code is not kept without (driver.cpp)."""
-        h = hashlib.sha256(b"\n".join([self.reference_salt, self.layout_line(t.big).encode()] +
+        h = hashlib.sha256(b"\n".join([self.reference_salt, self.layout_line(t.big, path=False).encode()] +
                                       [line.encode() for line in head]))
         for p in own_pages(t):
             h.update(self.code[p - CODE_BASE:p - CODE_BASE + 0x1000].ljust(0x1000, b"\0"))
@@ -745,10 +747,11 @@ class Build:
             salt.update(len(data).to_bytes(8, "little") + data)
         salt.update(next(line for line in open("/proc/cpuinfo") if line.startswith(("flags", "Features"))).encode())
         self.reference_salt = salt.digest()
-        saved = self.reference_dir = os.path.join(self.dir, "reference", salt.hexdigest()[:16])
+        saved = self.reference_dir = os.path.join(reference_root(self.release), salt.hexdigest()[:16])
         os.makedirs(saved, exist_ok=True)
         self.reference_keys = {t.tid: self.reference_key(t, self.head(t)) for t in tests}
-        # Other runs may save to the same place at the same time: this run's parts have its own tag.
+        # Other runs, of other checkouts too, may save to the same place at
+        # the same time: this run's parts have its own tag.
         self.run_tag = f"{os.getpid():x}{time.time_ns():x}"
         for e in os.scandir(saved):
             if e.name.endswith((".part", ".tmp")) and time.time() - e.stat().st_mtime > 86400:
@@ -861,18 +864,23 @@ class Build:
                 os.rmdir(d.path)
         return merged
 
+    # The tests' times are kept with Unicorn's results, which they follow
+    # (a kept result's state takes the lifted run's time), for every
+    # checkout: a new one's first run plans its specs as a warm one does.
     def load_timings(self) -> dict[str, dict[str, float]]:
         try:
-            with open(os.path.join(self.dir, "times.json")) as f:
+            with open(os.path.join(reference_root(self.release), "times.json")) as f:
                 return json.load(f)
         except FileNotFoundError:
             return {}
 
     def save_timings(self, timings: dict[str, dict[str, float]]):
-        path = os.path.join(self.dir, "times.json")
-        with open(path + ".tmp", "w") as f:
+        path = os.path.join(reference_root(self.release), "times.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = f"{path}.{os.getpid():x}.tmp"
+        with open(tmp, "w") as f:
             json.dump(timings, f)
-        os.replace(path + ".tmp", path)
+        os.replace(tmp, path)
 
 
 # A test and the range of its states that a spec runs.
@@ -881,6 +889,12 @@ Unit = tuple[Test, int, int]
 # The most that Unicorn's kept results take (Build.run).
 REFERENCE_BYTES = 4 << 30
 
+
+def reference_root(release: str | None) -> str:
+    """Where Unicorn's results are kept (Build.run): by release, shared by
+    every checkout, as their keys cover all they depend on."""
+    cache = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    return os.path.join(cache, "civ3-difftest", f"reference-{release or 'any'}")
 
 
 def host_libraries() -> list[str]:
