@@ -56,7 +56,20 @@ cd tools && .venv/bin/python -m recomp audit --release ../game_steam/Conquests/C
 ```
 
 writes the tables. The runs take about 8 minutes per release, most of it
-`golden.sh`'s doomstacked and skirmish sessions.
+`golden.sh`'s doomstacked and skirmish sessions. `stack-audit.sh` keeps
+each run's logs in `~/.cache/civ3-remaster/stack-audit`, by a hash of what
+they depend on (`tools/tests/golden_key.py`: the audit build's executable
+without its debug information, the install, `saves/`, the scripts that
+play the sessions, the poison options, the system libraries and the CPU),
+and gives the kept ones where that is unchanged instead of playing.
+
+`tools/recomp/data/kept.json` is written by `tools/tests/kept.sh`, never by
+hand: it brings both audit builds up to date, runs `stack-audit.sh` on each
+and `python -m recomp audit --kept` over the logs. The audit builds have no
+overrides, so a new hand-written function leaves their logs as they were,
+and only the analysis runs (about a minute, configuring the builds
+included); the tester's overrides suite refuses a hand-written function
+that `kept.json` lacks.
 
 ## Results
 
@@ -199,7 +212,7 @@ experiment found, and the instruction):
 What a hand-written function has to keep, by class, is in
 `docs/ARCHITECTURE.md`, "What a hand-written function keeps", and the bytes
 and registers that this gives each one are in `tools/recomp/data/kept.json`,
-which `python -m recomp audit --kept` writes from the runs: the bytes of its
+which `python -m recomp audit --kept` writes from the runs (`tools/tests/kept.sh`): the bytes of its
 frames that a run read after it returned, but for don't-care reads, as offsets from its entry esp
 (up to the end of its arguments, which it may reuse as locals: above them
 are its callers' bytes, which it writes through pointers as results), and the parts of ecx and edx

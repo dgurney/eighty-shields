@@ -1050,7 +1050,7 @@ in `docs/re/stack.md`, "Classes". Decisions:
   master compares by value (above). Until #102 they were kept, about 1100 bytes of
   72 functions in Steam and 57 in GOG, mostly saved registers and locals of the
   engine's decoders and the C runtime at the depths an uninitialised local higher
-  up finds (#72). `tools/recomp/data/kept.json` (`python -m recomp audit --kept`)
+  up finds (#72). `tools/recomp/data/kept.json` (`python -m recomp audit --kept`, which `tools/tests/kept.sh` runs)
   lists the bytes of the reads that matter, the save class's, and the tester
   compares just those: none since #131, which made the date's reads don't-care
   (from #116 to then, four units' queries wrote the bytes of their frames that

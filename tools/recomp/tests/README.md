@@ -394,7 +394,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   tests' drivers (below). The suite refuses an entry without `frame = true`
   whose `keeps` lacks what later code reads of the function's frame and
   registers in its release, which `tools/recomp/data/kept.json` lists
-  (`docs/re/stack.md`); a release whose frames differ has its own
+  (`docs/re/stack.md`; `tools/tests/kept.sh` writes it); a release whose frames differ has its own
   `keeps.steam` or `keeps.gog`, which takes the place of the shared one.
   The call log (below) holds each stub's callee and arguments, never a
   return address, and no kept byte holds one that a hand-written

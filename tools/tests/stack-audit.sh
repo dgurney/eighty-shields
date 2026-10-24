@@ -17,6 +17,15 @@
 #   tools/tests/stack-audit.sh <build> <out>
 #
 # Needs CIV3_DIR, as golden.sh. `python -m recomp audit` reads the logs.
+#
+# The logs are kept in ~/.cache/civ3-remaster/stack-audit (in
+# $XDG_CACHE_HOME if set), by a hash of what they depend on
+# (tools/tests/golden_key.py: the executable without its debug information,
+# the install, saves/, golden.sh, this script, menus.txt, the poison
+# options, the system libraries and the CPU). Where the key is there, the
+# script gives the kept logs instead of playing: the audit build has no
+# overrides, so a new hand-written function leaves its logs as they were,
+# and only `python -m recomp audit --kept` has to run (docs/re/stack.md).
 # Bash reads a script as it runs it: as one command, this one is read
 # whole first, so that editing it during a run does not change the run.
 {
@@ -33,10 +42,23 @@ if ! grep -q '^CIV3_STACK_AUDIT:BOOL=ON' "$build/CMakeCache.txt"; then
 fi
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
-rm -rf "$out"/*.tsv "$out/heap" "$out/saves"
+rm -rf "$out"/*.tsv "$out/heap" "$out/saves" "$out/golden.txt"
 mkdir -p "$out/saves" "$out/heap"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+
+logs=${XDG_CACHE_HOME:-$HOME/.cache}/civ3-remaster/stack-audit
+key=$(python3 "$repo/tools/tests/golden_key.py" "$build" "$CIV3_DIR" \
+	"stack-audit stack-poison=${CIV3R_STACK_AUDIT_POISON:-} heap-poison=${CIV3R_HEAP_AUDIT_POISON:-}" \
+	"$repo/tools/tests/stack-audit.sh" "$repo/tools/tests/menus.txt")
+if [[ -f $logs/$key/golden.txt ]]; then
+	cp -R "$logs/$key/." "$out"
+	touch "$logs/$key"
+	echo "the logs of an earlier run, whose executable (without debug information), install, saves, scripts," \
+		"poison options and system libraries were the same ($logs/$key)"
+	sed 's/^/golden: /' "$out/golden.txt"
+	exit 0
+fi
 
 # Plays `script` as the session `name`, from an overlay whose "Latest Save"
 # is `save` (if any), as golden.sh does. The session must save one game, but
@@ -88,6 +110,19 @@ for pid in "${pids[@]}"; do
 	wait "$pid" || failed=1
 done
 sed 's/^/golden: /' "$out/golden.txt"
+if ((!failed)); then
+	# Kept whole or not at all: a run reading it never sees it half made.
+	mkdir -p "$logs"
+	tmp=$(mktemp -d "$logs/.tmp.XXXXXX")
+	cp -R "$out"/*.tsv "$out/heap" "$out/saves" "$out/golden.txt" "$tmp"
+	if [[ -e $logs/$key ]]; then
+		rm -rf "$tmp"
+	else
+		mv "$tmp" "$logs/$key"
+	fi
+	# The logs used last, up to 8 runs'.
+	ls -t "$logs" | tail -n +9 | while read -r old; do rm -rf "${logs:?}/$old"; done
+fi
 exit $failed
 exit
 }

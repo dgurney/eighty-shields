@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Prints the key of a build's golden.sh results (golden-check.sh): a hash
-of everything they depend on, so that a check can take them from an
-earlier one whose key was the same instead of playing the sessions again.
+"""Prints the key of a build's golden.sh results (golden-check.sh), or of
+its stack audit's logs (stack-audit.sh): a hash of everything they depend
+on, so that a check can take them from an earlier one whose key was the
+same instead of playing the sessions again.
 
-    tools/tests/golden_key.py <build> <install> <unset mode>
+    tools/tests/golden_key.py <build> <install> <mode> [<file>...]
 
 The results depend on the game the build plays and on what plays and
 hashes it:
@@ -13,7 +14,9 @@ hashes it:
 - the install: its executables, and the size and time of every other file;
 - saves/, golden.sh, which plays the sessions, and savediff.py, which
   hashes the saves;
-- the unset-bytes mode (GOLDEN_UNSET);
+- the mode, a string: golden.sh's unset-bytes mode (GOLDEN_UNSET), the
+  audits' poison options;
+- the other files that play the sessions, the given ones;
 - the shared libraries the executable loads (SDL and FreeType draw what the
   memory hashes see, libm computes) and the CPU's features, which pick
   their code.
@@ -71,12 +74,12 @@ def cpu_features() -> str:
 
 
 def main() -> int:
-    if len(sys.argv) != 4:
+    if len(sys.argv) < 4:
         print(__doc__, file=sys.stderr)
         return 2
-    build, install, unset = sys.argv[1:]
+    build, install, mode = sys.argv[1:4]
     exe = os.path.join(build, "Civ3Remaster")
-    lines = ["golden results 1", f"unset={unset}", f"code {code_hash(exe)}"]
+    lines = ["golden results 1", f"mode={mode}", f"code {code_hash(exe)}"]
     for d, dirs, files in os.walk(install, followlinks=True):
         dirs.sort()
         for f in sorted(files):
@@ -90,8 +93,8 @@ def main() -> int:
     saves = os.path.join(REPO, "saves")
     for f in sorted(os.listdir(saves)):
         lines.append(f"saves/{f} {file_hash(os.path.join(saves, f))}")
-    for f in ("golden.sh", "savediff.py"):
-        lines.append(f"{f} {file_hash(os.path.join(REPO, 'tools', 'tests', f))}")
+    for f in [os.path.join(REPO, "tools", "tests", f) for f in ("golden.sh", "savediff.py")] + sys.argv[4:]:
+        lines.append(f"{os.path.relpath(f, REPO)} {file_hash(f)}")
     for lib in libraries(exe):
         lines.append(f"library {lib} {file_hash(lib)}")
     lines.append(f"cpu {cpu_features().strip()}")
