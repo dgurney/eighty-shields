@@ -13,6 +13,7 @@
 //   H <addr> <hex bytes>                                  memory override in every state, after its F and before its W lines
 //   U <key> <in> <out>                                    Unicorn's results: the test's key, the earlier ones' file (- for none),
 //                                                         and the file to save them to (reference cache)
+//   I <page> ...                                          the pages of the test's own code, which its key covers (reference cache)
 //   S <seed> <eax> <ecx> <edx> <ebx> <esp> <ebp> <esi> <edi> <eflags>
 //   V                                                     the states after this run only while none was compared
 //   X <cw> <sw> <tag> <st0> ... <st7>                    x87 state (physical registers, double bits)
@@ -43,8 +44,9 @@
 //   Z <id> <state> <trapped|inconclusive> status=<lifted>/<reference> fault=<lifted>/<reference> eip=<reference>
 //                                                         a state not compared, only for tests that compared none
 //   R <id> <passed> <failed> <trapped> <inconclusive> <unicorn-wrong> <known>
-//   P <id> <microseconds> <cached> <rerun>                how long the test's states took, how many had Unicorn's result
-//                                                         from the cache, and how many of those ran again
+//   P <id> <microseconds> <cached> <rerun> <foreign>      how long the test's states took, how many had Unicorn's result
+//                                                         from the cache, how many of those ran again, and how many
+//                                                         reached other code, whose results are not kept
 //
 // Passed, failed and known states are the ones whose final states were
 // compared.
@@ -193,6 +195,7 @@ struct Test {
 	};
 	std::vector<Copy> copies; // O lines, by base
 	std::vector<std::pair<uint32_t, std::string>> writes; // H lines
+	std::vector<uint32_t> own; // I line
 	std::vector<State> states;
 	size_t first = 0; // the number of the first state
 	size_t reserve = SIZE_MAX; // index of the first reserve state
@@ -207,6 +210,7 @@ const int kUcRegs[8] = {UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_R
 std::vector<Region> g_regions;
 std::vector<uint8_t> g_code;
 uint32_t g_code_base = 0;
+uint32_t g_code_size = 0; // in whole pages
 uint32_t g_fs_base = 0;
 uint8_t* g_lmem = nullptr; // guest memory seen by the lifted code
 uint8_t* g_umem = nullptr; // guest memory seen by Unicorn
@@ -465,6 +469,57 @@ void release_region_pages(RegionPages& z) {
 	z.count = 0;
 }
 
+// ------------------------------------------- the other tests' code
+//
+// Unicorn's run of a state is kept by the pages of the test's own code (the
+// I line, which its key covers) rather than by all of the code, so that a
+// change to other tests' code leaves it kept. A run that reaches other code
+// is not kept: one that runs it (uc_on_block), reads it (its pages are
+// inaccessible on Unicorn's side while Unicorn runs, and on_signal notes
+// the first access to each) or touches the code region past the code's
+// end, whose pages are code or not as the rest of the code makes them
+// (uc_on_invalid). The lifted side sees all of the code, as before.
+
+std::vector<uint8_t> g_own; // per page of the code region (g_code_base to kGdt): the test's own
+std::vector<std::pair<uint32_t, uint32_t>> g_foreign; // the code's other pages, as [lo, hi)
+volatile sig_atomic_t g_foreign_read = 0;
+
+bool in_code_region(uint64_t a) { return a >= g_code_base && a < kGdt; }
+
+bool own_page(uint64_t a) {
+	const uint64_t k = (a - g_code_base) / kPage;
+	return in_code_region(a) && k < g_own.size() && g_own[k];
+}
+
+void set_own(const std::vector<uint32_t>& pages) {
+	g_own.assign((kGdt - g_code_base) / kPage, 0);
+	for (uint32_t p : pages)
+		if (in_code_region(p)) g_own[(p - g_code_base) / kPage] = 1;
+	g_foreign.clear();
+	for (uint32_t p = g_code_base; p < g_code_base + g_code_size; p += kPage) {
+		if (own_page(p)) continue;
+		if (!g_foreign.empty() && g_foreign.back().second == p) g_foreign.back().second += kPage;
+		else g_foreign.push_back({p, p + kPage});
+	}
+}
+
+void protect_foreign(int prot) {
+	for (const auto& [lo, hi] : g_foreign)
+		if (mprotect(g_umem + lo, hi - lo, prot)) die("cannot protect other tests' code");
+}
+
+// A fault on Unicorn's side of another test's code page while Unicorn runs
+// (on SIGSEGV): makes it accessible and notes the read.
+bool foreign_fault(const void* addr) {
+	const uint8_t* a = static_cast<const uint8_t*>(addr);
+	if (a < g_umem + g_code_base || a >= g_umem + g_code_base + g_code_size) return false;
+	const uint32_t page = static_cast<uint32_t>(a - g_umem) & ~(kPage - 1);
+	if (own_page(page)) return false;
+	if (mprotect(g_umem + page, kPage, PROT_READ | PROT_WRITE)) die("cannot unprotect other tests' code");
+	g_foreign_read = 1;
+	return true;
+}
+
 // ------------------------------------------------------- lifted side
 
 sigjmp_buf g_jmp;
@@ -478,6 +533,7 @@ uint64_t g_fault_addr = 0;
 
 void on_signal(int sig, siginfo_t* si, void*) {
 	if (sig == SIGSEGV && fill_on_fault(si->si_addr)) return; // retries the access
+	if (sig == SIGSEGV && g_in_unicorn && foreign_fault(si->si_addr)) return;
 	if (g_in_unicorn && sig == SIGFPE) siglongjmp(g_uc_jmp, 1);
 	if (sig == SIGPROF && !g_in_lifted) return; // the limit expired just after the code finished
 	if (!g_in_lifted) {
@@ -537,6 +593,7 @@ struct Final {
 	uint32_t eip = 0;        // Unicorn only: where it stopped
 	std::vector<FpStore> fp_stores; // Unicorn only (uc_on_write): float stores no later write overlapped
 	bool bad_return = false;         // Unicorn only (Y line): the function returned elsewhere
+	bool foreign = false;            // Unicorn only: the run reached other tests' code (not kept)
 	// Unicorn only (B ... writers): the runs of dead bytes whose last writer
 	// does not keep them, as [lo, hi).
 	std::vector<std::pair<uint32_t, uint32_t>> unkept;
@@ -694,6 +751,7 @@ struct UcHookState {
 	uint64_t blocks = 0;
 	uint64_t max_blocks = 0;
 	bool limit = false; // stopped after max_blocks
+	bool foreign = false; // ran or touched code outside the test's own pages
 	std::vector<FpStore> fp_stores;
 	uint32_t ret_addr = 0, ret_slot = 0; // from the test's Y line
 	bool called = false, returned = false, bad_return = false;
@@ -768,7 +826,9 @@ void uc_on_dead_write(uc_engine*, uc_mem_type, uint64_t address, int size, int64
 	}
 }
 
-void uc_on_block(uc_engine* uc, uint64_t address, uint32_t, void*) {
+void uc_on_block(uc_engine* uc, uint64_t address, uint32_t size, void*) {
+	if (in_code_region(address) && !(own_page(address) && own_page(address + std::max(size, 1u) - 1)))
+		g_hook.foreign = true;
 	if (const Test* t = g_hook.writers) {
 		// A frame ends when esp rises above its entry esp; a copy's frame
 		// starts at its entry, with the return address at esp (once for a
@@ -821,6 +881,8 @@ void uc_on_code(uc_engine* uc, uint64_t address, uint32_t size, void*) {
 }
 
 bool uc_on_invalid(uc_engine* uc, uc_mem_type type, uint64_t address, int size, int64_t, void*) {
+	for (const uint64_t a : {address, address + static_cast<uint64_t>(std::max(size, 1)) - 1})
+		if (in_code_region(a) && !own_page(a)) g_hook.foreign = true;
 	if (type == UC_MEM_READ_UNMAPPED || type == UC_MEM_WRITE_UNMAPPED) {
 		// The access may start in a mapped page and end in an unmapped one,
 		// or wrap around 4 GiB.
@@ -881,9 +943,12 @@ Final run_unicorn(const Test& t, const State& s) {
 	g_hook.ret_addr = t.ret_addr;
 	g_hook.ret_slot = t.ret_slot;
 	g_hook.max_blocks = t.max_blocks;
+	g_foreign_read = 0;
 	if (sigsetjmp(g_uc_jmp, 1)) {
 		// The engine was abandoned in the middle of a helper: replace it.
 		g_in_unicorn = 0;
+		protect_foreign(PROT_READ | PROT_WRITE);
+		f.foreign = g_hook.foreign || g_foreign_read;
 		g_uc_mapped = 0;
 		release_pages(g_upages);
 		open_unicorn();
@@ -903,9 +968,12 @@ Final run_unicorn(const Test& t, const State& s) {
 		uc_hook_add(g_uc, &dead_hook, UC_HOOK_MEM_WRITE, reinterpret_cast<void*>(uc_on_dead_write), nullptr,
 		            t.dead_lo, t.dead_hi - 1);
 	}
+	protect_foreign(PROT_NONE);
 	g_in_unicorn = 1;
 	const uc_err err = uc_emu_start(g_uc, kUserEntry, kMagic, 0, 0);
 	g_in_unicorn = 0;
+	protect_foreign(PROT_READ | PROT_WRITE);
+	f.foreign = g_hook.foreign || g_foreign_read;
 	if (write_hook) uc_hook_del(g_uc, write_hook);
 	if (dead_hook) uc_hook_del(g_uc, dead_hook);
 	// The dead bytes that nothing wrote hold what earlier code left there:
@@ -1436,7 +1504,7 @@ void setup(const std::string& layout_line) {
 		g_regions.push_back({static_cast<uint32_t>(hx(base)), static_cast<uint32_t>(hx(size)), false, words});
 		words += g_regions.back().size / 4;
 	}
-	const uint32_t code_size = (static_cast<uint32_t>(g_code.size()) + 0xFFF) & ~0xFFFu;
+	const uint32_t code_size = g_code_size = (static_cast<uint32_t>(g_code.size()) + 0xFFF) & ~0xFFFu;
 	g_regions.push_back({g_code_base, code_size, true});
 
 	g_lmem = reserve();
@@ -1529,6 +1597,8 @@ void run_test(const Test& t, int max_print) {
 	const auto start = std::chrono::steady_clock::now();
 	int pass = 0, fail = 0, trapped = 0, inconclusive = 0, uc_wrong = 0, known = 0;
 	int cached = 0, rerun = 0; // states whose reference was in the cache, and those of them run again
+	int foreign = 0;           // states whose Unicorn run reached other tests' code
+	set_own(t.own);
 	auto compared = [&] { return pass + fail + known + ((t.opts & opt_traps) ? trapped : 0); };
 	// Printed only if no state was compared, to show why.
 	std::vector<std::string> skipped;
@@ -1550,7 +1620,8 @@ void run_test(const Test& t, int max_print) {
 		std::vector<uint32_t> differ; // pages kept as hashes that the lifted run left otherwise
 		auto reference = [&] {
 			const Final u = run_unicorn(t, s);
-			if (g_ref.on) save_reference(key, record_reference(t, u, differ));
+			foreign += u.foreign;
+			if (g_ref.on && !u.foreign) save_reference(key, record_reference(t, u, differ));
 			return u;
 		};
 		Final u = ref ? ref->u : reference();
@@ -1646,7 +1717,7 @@ void run_test(const Test& t, int max_print) {
 		for (const std::string& z : skipped) std::printf("%s\n", z.c_str());
 	std::printf("R %x %x %x %x %x %x %x\n", t.id, pass, fail, trapped, inconclusive, uc_wrong, known);
 	const auto us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start);
-	std::printf("P %x %llx %x %x\n", t.id, static_cast<unsigned long long>(us.count()), cached, rerun);
+	std::printf("P %x %llx %x %x %x\n", t.id, static_cast<unsigned long long>(us.count()), cached, rerun, foreign);
 	if (g_ref.on) {
 		std::ofstream f(g_ref.out_path, std::ios::binary);
 		f.write(g_ref.out.data(), static_cast<std::streamsize>(g_ref.out.size()));
@@ -1750,6 +1821,8 @@ int main(int argc, char** argv) {
 			std::string a, n;
 			ls >> a >> n;
 			t.allow.mem.push_back({static_cast<uint32_t>(hx(a)), static_cast<uint32_t>(hx(n))});
+		} else if (tag == "I") {
+			for (std::string p; ls >> p;) t.own.push_back(static_cast<uint32_t>(hx(p)));
 		} else if (tag == "N") {
 			std::string b;
 			ls >> b;

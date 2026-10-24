@@ -131,7 +131,13 @@ def main(argv=None) -> int:
     for k, t in enumerate(tests):
         t.tid = k
         t.known = known.match(t.group, t.desc, args.release)
-    snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
+    # The tests whose states take Unicorn longest first, the overrides suite's
+    # over files, then the others as they came: Unicorn's results are kept
+    # by each test's own code (Build.reference_key), which a new override's
+    # tests then leave in its place.
+    first = {g: k for k, g in enumerate(("dcl", "text", "flc", "pcx", "heap", "sequence"))}
+    order = sorted(tests, key=lambda t: first.get(t.group, len(first)) if t.suite == "overrides" else len(first))
+    snippets = list(dict.fromkeys(s for t in order for s in [t.snip] + t.snip.deps))
     print(f"{len(tests)} tests, {len(snippets)} snippets (generation {time.time() - t0:.1f}s)", file=sys.stderr)
 
     b = Build(ROOT, _mk(args.build_dir), args.jobs, args.verbose, args.define, args.release, args.fresh)
@@ -151,7 +157,8 @@ def main(argv=None) -> int:
         out = b.run(exe, tests, args.states, args.seed, args.max_print)
         t4 = time.time()
         print(f"ran in {t4 - t3:.1f}s (Unicorn's results of {b.cached_states} of {b.run_states} states from "
-              f"earlier runs, {b.rerun_states} of them run again)", file=sys.stderr)
+              f"earlier runs, {b.rerun_states} of them run again; {b.foreign_states} not kept, as they reached "
+              f"other tests' code)", file=sys.stderr)
         status = report.write(tests, out, funcs, info, args, os.path.join(b.dir, "report.txt"),
                               check_warnings(b.prog, b.lift_warnings, tests))
         if not args.again:

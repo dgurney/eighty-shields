@@ -20,7 +20,6 @@ import os
 import platform
 import random
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -236,6 +235,8 @@ class Snippet:
     # its first byte, the offset of its entry from there and the size of the
     # copied bytes, which keep their game offsets.
     copy_of: tuple[int, int, int] | None = None
+    # Where it was assembled: [start, end) (Build.assemble).
+    span: tuple[int, int] = (0, 0)
 
 
 @dataclass(eq=False)
@@ -281,6 +282,22 @@ class Test:
 
     def state_rng(self, seed: int) -> random.Random:
         return random.Random(f"{seed}:{self.state_key or f'{self.suite}:{self.group}:{self.desc}'}")
+
+
+def own_pages(t: Test) -> list[int]:
+    """The pages of the code that the test's snippet and its callees were
+    assembled to (Build.assemble): all that Unicorn's runs of it may reach
+    of the code and still be kept (driver.cpp)."""
+    pages, seen, work = set(), set(), [t.snip]
+    while work:
+        s = work.pop()
+        if id(s) in seen:
+            continue
+        seen.add(id(s))
+        lo, hi = s.span
+        pages.update(range(lo & ~0xFFF, hi, 0x1000))
+        work += s.deps
+    return sorted(pages)
 
 
 def copies_of(snip: Snippet) -> list[Snippet]:
@@ -396,12 +413,15 @@ class Build:
             parts = line.split()
             if len(parts) == 3:
                 addr[parts[2]] = int(parts[0], 16)
-        for s in snippets:
+        code = open(binf, "rb").read()
+        for k, s in enumerate(snippets):
             # A callee snippet's entry is its named label (which need not be
             # its first byte).
             s.entry = addr[s.name] if s.name else addr[s.label]
+            s.span = (addr[s.label], addr[snippets[k + 1].label] if k + 1 < len(snippets) else CODE_BASE + len(code))
         self.symbols = addr
-        return open(binf, "rb").read()
+        self.code = code
+        return code
 
     # -- lifting
 
@@ -595,13 +615,19 @@ class Build:
             head += spec_lines(t.known.allow)
         if t.limits:
             head.append(f"M {t.limits[0]:x} {t.limits[1]:x}")
+        head.append("I " + " ".join(f"{p:x}" for p in own_pages(t)))
         return head
 
     def reference_key(self, t: Test, head: list[str]) -> str:
         """What Unicorn's runs of the test depend on but its states
-        (driver.cpp: state_key), which its references are kept by."""
-        return hashlib.sha256(b"\n".join([self.reference_salt, self.layout_line(t.big).encode()] +
-                                         [line.encode() for line in head])).hexdigest()
+        (driver.cpp: state_key), which its references are kept by: of the
+        code, the pages of its own (the I line of `head`, own_pages), which
+        a run that reaches other code is not kept without (driver.cpp)."""
+        h = hashlib.sha256(b"\n".join([self.reference_salt, self.layout_line(t.big).encode()] +
+                                      [line.encode() for line in head]))
+        for p in own_pages(t):
+            h.update(self.code[p - CODE_BASE:p - CODE_BASE + 0x1000].ljust(0x1000, b"\0"))
+        return h.hexdigest()
 
     def write_spec(self, path: str, units: list[Unit], nstates: int, seed: int) -> dict[int, float]:
         """Writes a spec of `units`: tests, each with the range of its states
@@ -618,7 +644,7 @@ class Build:
                 saved = os.path.join(self.reference_dir, self.reference_keys[t.tid])
                 head[0] = f"T {t.tid:x} " + head[0][2:] + (f" {first:x}" if first else "")
                 head.append(f"U {self.reference_keys[t.tid]} {'-' if self.fresh else saved + '.bin'} "
-                            f"{saved}.{t.tid:x}.{first:x}.part")
+                            f"{saved}.{self.run_tag}.{t.tid:x}.{first:x}.part")
                 f.write("".join(line + "\n" for line in head))
                 n = t.nstates or nstates
                 # Each state is made from the ones before it (their random
@@ -710,11 +736,11 @@ class Build:
         spec of all tests would give them."""
         global _RUN
         # Unicorn's run of a state depends on the driver, Unicorn and the C
-        # library (libm's functions for x87 ones, picked for the CPU), all of
-        # the code (it may run wild), and on the test and the state.
-        salt = hashlib.sha256(b"reference cache 2")
-        for p in [os.path.join(self.dir, "driver.cpp.o"), os.path.join(self.uc_lib, "libunicorn.so.2"),
-                  os.path.join(self.dir, "code.bin")] + host_libraries():
+        # library (libm's functions for x87 ones, picked for the CPU), the
+        # test's own code (reference_key) and on the test and the state.
+        salt = hashlib.sha256(b"reference cache 3")
+        for p in [os.path.join(self.dir, "driver.cpp.o"), os.path.join(self.uc_lib, "libunicorn.so.2")] + \
+                host_libraries():
             data = open(p, "rb").read()
             salt.update(len(data).to_bytes(8, "little") + data)
         salt.update(next(line for line in open("/proc/cpuinfo") if line.startswith(("flags", "Features"))).encode())
@@ -722,9 +748,11 @@ class Build:
         saved = self.reference_dir = os.path.join(self.dir, "reference", salt.hexdigest()[:16])
         os.makedirs(saved, exist_ok=True)
         self.reference_keys = {t.tid: self.reference_key(t, self.head(t)) for t in tests}
-        for f in os.listdir(saved):
-            if f.endswith(".part"):  # from a run that failed
-                os.unlink(os.path.join(saved, f))
+        # Other runs may save to the same place at the same time: this run's parts have its own tag.
+        self.run_tag = f"{os.getpid():x}{time.time_ns():x}"
+        for e in os.scandir(saved):
+            if e.name.endswith((".part", ".tmp")) and time.time() - e.stat().st_mtime > 86400:
+                os.unlink(e.path)  # from a run that failed
         specs, costs = self.plan(tests, nstates)
         for f in os.listdir(self.dir):
             if re.fullmatch(r"spec_\d+\.txt", f):
@@ -756,7 +784,7 @@ class Build:
         res: dict[int, list[int]] = {}
         run: dict[int, float] = defaultdict(float)
         cached: dict[int, int] = defaultdict(int)
-        rerun = 0
+        rerun = foreign = 0
         for line in (line for o in out for line in o):
             tag, tid, rest = (line.split(" ", 2) + [""])[:3]
             tid = int(tid, 16)
@@ -765,10 +793,11 @@ class Build:
                 for k, v in enumerate(rest.split()):
                     r[k] += int(v, 16)
             elif tag == "P":
-                micros, n, again = (int(v, 16) for v in rest.split())
+                micros, n, again, other = (int(v, 16) for v in rest.split())
                 run[tid] += micros * 1e-6
                 cached[tid] += n
                 rerun += again
+                foreign += other
             else:
                 lines[tid][tag].append(line)
         merged = []
@@ -794,32 +823,42 @@ class Build:
                 times["kept" if cached[t.tid] else "unicorn"] = run[t.tid] / n
         self.save_timings(timings)
         self.run_states = sum(p + f + z + i + k for p, f, z, i, _, k in res.values())
-        self.cached_states, self.rerun_states = sum(cached.values()), rerun
+        self.cached_states, self.rerun_states, self.foreign_states = sum(cached.values()), rerun, foreign
 
         # Each spec saved the references of its part of a test.
         parts = defaultdict(list)
         for f in os.listdir(saved):
-            if f.endswith(".part"):
+            if f.endswith(".part") and f.split(".")[1] == self.run_tag:
                 parts[f.split(".")[0]].append(os.path.join(saved, f))
         for key, paths in parts.items():
             path = os.path.join(saved, key + ".bin")
-            with open(path + ".tmp", "wb") as f:
+            with open(f"{path}.{self.run_tag}.tmp", "wb") as f:
                 for p in paths:
                     with open(p, "rb") as part:
                         f.write(part.read())
-            os.replace(path + ".tmp", path)
+            os.replace(f"{path}.{self.run_tag}.tmp", path)
             for p in paths:
                 os.unlink(p)
-        # A change to the code or the driver makes all of them anew: the last
-        # sets used are kept, for runs that alternate (--filter, the
-        # self-check's), up to REFERENCE_BYTES.
+        # The tests' results are kept by their own code, so a change to the
+        # code leaves most of them: those used last are kept, of every set
+        # (a change to the driver makes a set anew), up to REFERENCE_BYTES.
+        now = time.time()
+        for t in tests:
+            try:
+                os.utime(os.path.join(saved, self.reference_keys[t.tid] + ".bin"), (now, now))
+            except FileNotFoundError:
+                pass
         os.utime(saved)
         top = os.path.dirname(saved)
+        kept = [e for d in os.scandir(top) if d.is_dir() for e in os.scandir(d.path) if e.name.endswith(".bin")]
         total = 0
-        for d in sorted((os.path.join(top, d) for d in os.listdir(top)), key=os.path.getmtime, reverse=True):
-            total += sum(e.stat().st_size for e in os.scandir(d))
-            if total > REFERENCE_BYTES and d != saved:
-                shutil.rmtree(d)
+        for e in sorted(kept, key=lambda e: e.stat().st_mtime, reverse=True):
+            total += e.stat().st_size
+            if total > REFERENCE_BYTES:
+                os.unlink(e.path)
+        for d in os.scandir(top):
+            if d.is_dir() and d.path != saved and not any(os.scandir(d.path)):
+                os.rmdir(d.path)
         return merged
 
     def load_timings(self) -> dict[str, dict[str, float]]:
@@ -841,6 +880,7 @@ Unit = tuple[Test, int, int]
 
 # The most that Unicorn's kept results take (Build.run).
 REFERENCE_BYTES = 4 << 30
+
 
 
 def host_libraries() -> list[str]:

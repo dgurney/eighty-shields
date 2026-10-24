@@ -48,11 +48,20 @@ states split over several specs and the others share specs, and the specs
 that take longest run first. Which spec a state runs in changes nothing in
 its outcome.
 
-Unicorn's run of a state depends only on the state, the test, the code
-(all of it, as a run can go anywhere), the driver, Unicorn, and the C
-library and CPU (Unicorn's x87 functions call libm's, which glibc picks
-for the CPU), so its result is kept for later runs, in `reference/` in the
-build directory, by a hash of all of these: the final registers and
+Unicorn's run of a state depends only on the state, the test (its spec
+lines, with the addresses of its snippets), the test's own code, the
+driver, Unicorn, and the C library and CPU (Unicorn's x87 functions call
+libm's, which glibc picks for the CPU), so its result is kept for later
+runs, in `reference/` in the build directory, by a hash of all of
+these. A test's own code is the pages that its snippet and the snippets it
+calls were assembled to, with their bytes (`harness.own_pages`, the spec's
+`I` line): a run can go anywhere, so the driver notes a run that runs,
+reads or writes any other page of the code region (whose pages are
+inaccessible on Unicorn's side while it runs), or past the code's end, and
+keeps no result of it. The overrides suite's tests over files (dcl, text,
+flc, pcx, then heap and sequence), which take Unicorn longest, are
+assembled first, so that a new override's tests, which move the code of
+the tests after them, leave theirs in place. Kept are the final registers and
 status, and the pages it touched, with the words it changed or, for a page
 with many, a SHA-256 hash. A state with a kept result runs only the lifted
 code, and is compared as with Unicorn, against the memory Unicorn's run
@@ -62,10 +71,10 @@ kept as words). So after a change to the lifted or hand-written code
 alone, a run gives the outcome of one with `--fresh` (which runs Unicorn
 for every state, and keeps its results) but runs Unicorn only where such a
 page now differs. The line after the run says how many states' results
-were kept, and how many of those states ran again. A change to the code,
-the driver, Unicorn, the C library or the CPU makes a new set of results;
-in each build directory the sets last used are kept, up to 4 GiB, and
-always the current one.
+were kept, how many of those states ran again, and how many reached other
+tests' code. A change to the driver, Unicorn, the C library or the CPU
+makes a new set of results; the results used last are kept, of every set,
+up to 4 GiB.
 
 The detailed report is `report.txt` in the build directory. The exit
 status is 1 if any test has a state that differs beyond its known
