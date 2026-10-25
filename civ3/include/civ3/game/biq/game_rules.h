@@ -11,7 +11,7 @@
 namespace civ3::biq {
 
 // The GAME section's object, the scenario's at 0xbc8: no vtable. Its fields
-// are as in the file but for search_path, which the file finder fills, and
+// are as in the file but for search_path, which the resolver fills, and
 // the order: the reader reads gold_for_capture, the flags at 0x1a70 to
 // 0x1a72, unknown_1b90 and eruption_period late, and a format before 11.19
 // stops after search_folders. The playable civilizations' two arrays are the
@@ -72,7 +72,7 @@ struct GameSetupLayout {
 	uint8_t retain_culture;            // 0x1c9c
 	uint8_t pad0[0x1ca0 - 0x1c9d];
 	int32_t eruption_period;           // 0x1ca0, 5000 for the older format and where the record ends before it
-	char search_path[0x1450];          // 0x1ca4, not in the file: the file finder's
+	char search_path[0x1450];          // 0x1ca4, not in the file: the resolver's fantasy folder
 	int32_t mp_base_time;              // 0x30f4, 24 from reset
 	int32_t mp_city_time;              // 0x30f8, 3 from reset
 	int32_t mp_unit_time;              // 0x30fc, 1 from reset

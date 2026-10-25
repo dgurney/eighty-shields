@@ -315,8 +315,10 @@ the CD root. If no CD is found, the movie or music is silently skipped.
 
 **Emulated answer:** RegOpenKeyExA returns `ERROR_FILE_NOT_FOUND` (2) for everything.
 `Min_Install` is then false, nothing reads a CD, and everything loads from local paths.
-There is **no** InstallPath, CDPath, PTW-path or other registry lookup in the exe. The
-Civ3 and PTW locations are hard-coded relative paths (section 3). `GetDriveTypeA` can
+There is **no** InstallPath, CDPath, PTW-path or other registry lookup in Steam's exe. The
+Civ3 and PTW locations are hard-coded relative paths (section 3.1); GOG's exe reads them
+from the registry, which the hand-written folders answer from the platform instead
+(`docs/re/gog.md`, 3.1). `GetDriveTypeA` can
 always return `DRIVE_FIXED`, or the call site can be ignored, because it is reachable only
 when Min_Install is set. (jgl.dll and sound.dll may have their own registry use. That is
 not covered here.)
@@ -330,41 +332,88 @@ not covered here.)
 - **CWD must be the Conquests directory.** The exe never calls SetCurrentDirectoryA at
   start-up. It relies on Steam launching it with CWD = exe dir. SetCurrentDirectoryA is
   used only by the jackal in-game file browser (3.5), which restores the CWD afterwards.
-- The **game object 009e5d08** holds the base paths. The resolver and helpers are methods
-  on it:
-  - `+0x333` Civ3 root: lazily set by `FUN_00557920` to `".."`, plus a trailing `\`
-    (`FUN_005a56e0` returns it).
-  - `+0x437` PTW root: lazily set by `FUN_00557950` to `"..\\Civ3PTW"` + `\`
-    (`FUN_005a5750`).
-  - `+0x128` current scenario dir. `FUN_005a57c0(biqPath)` sets it to "<biq path without
-    extension>\" (for example `Conquests\1 Mesopotamia\`). It compares the new value
-    with `_strnicmp` and sets the "changed" flag at +0x330. The real art folder comes from
-    the BIQ's ';'-separated search-folder list `DAT_009e6984`, resolved relative to the
-    parent of +0x128 (so `Conquests\` + `Mesopotamia`; see 3.2 step 1).
-  - `+0x22c` current scenario file. `+0x743` is the resolver's static result buffer
-    (260 bytes).
-  - The literal strings live at 0074926c `..` and 00749270 `..\Civ3PTW`. (00749260 is not a
-    string: it is a dword "no game running" flag, which the 66 ms blink timer checks.)
+- The base paths are fields of the **scenario object** 009e5d08 / 009c3508
+  (`docs/re/bic.md`), and the resolver and its helpers are its methods. They are
+  hand-written on the platform (`civ3/game/paths.cpp`, #156), all `native`; the fields
+  stay where recompiled code reads them (`civ3/include/civ3/game/scenario.h`):
+
+  | Steam | GOG | Name | What |
+  |---|---|---|---|
+  | 0x00557920 | 0x0054ca10 | `civ3_folder(buffer, size)` | cdecl: Steam's copies `".."` (0074926c), GOG's reads `HKLM\SOFTWARE\Infogrames Interactive\Civilization III\Install_Path` into `size` bytes; true, or false where GOG's read fails |
+  | 0x00557950 | 0x0054ca70 | `ptw_folder(buffer, size)` | the same for Play the World: `"..\Civ3PTW"` (00749270), or `HKLM\SOFTWARE\Infogrames\Civ3PTW\Install_Path` |
+  | 0x005a56e0 | 0x00597e20 | `scenario_civ3_folder()` | `+0x333`, set by `civ3_folder` when empty (`INSTALLATION_ERROR_CIV3`, fatal, where it fails), then given a `\` at its end |
+  | 0x005a5750 | 0x00597e90 | `scenario_ptw_folder()` | `+0x437`, the same with `ptw_folder` |
+  | 0x005a57c0 | 0x00597f00 | `scenario_set_folder(biq)` | `+0x128` from a BIQ's path (below) |
+  | 0x005a58b0 | 0x00597fe0 | `scenario_find_folder(biq)` | finds the scenario folder of a copy of a BIQ (below) |
+  | 0x005a5e30 | 0x00598580 | `scenario_resolve(name, fatal)` | the resolver (3.2) |
+
+  - `+0x128` the scenario folder (`path`), `+0x22c` its file (`file`), `+0x330`
+    `path_changed`. `scenario_set_folder(biq)` copies at most 0x103 bytes of the path
+    (`lstrcpynA`) and, unless it ends in `\`, cuts it at its last `.` and adds a `\`
+    where it is shorter than 0x103 bytes (for example `Conquests\1 Mesopotamia\`).
+    It compares that with the folder (`_strnicmp`, 0x104) and sets `path_changed` if
+    they differ, and only then copies it to `+0x128` and the path to `+0x22c`. The real
+    art folder comes from the BIQ's ';'-separated search-folder list (the GAME section's
+    `search_folders`, 009e6984), resolved relative to the parent of +0x128 (so
+    `Conquests\` + `Mesopotamia`; see 3.2 step 1).
+  - `scenario_find_folder(biq)` sets the folder from where the scenario of a file is,
+    found by the file's contents: it takes the Adler-32 (0x005a8fe0 / 0x0059b4a0) of the
+    file, read 0x1000 bytes at a time with `fopen(.., "rb")` and `fread`, then looks for
+    a file of the same name with the same sum at the path itself, `Scenarios\<name>`,
+    `<PTW root>Scenarios\<name>` and `<Civ3 root>Scenarios\<name>`, testing each with
+    `_access` first, and calls `scenario_set_folder` with the first, or with `""`. A file
+    that cannot be opened and an empty one both sum to 1. The scenario loader
+    0x005a8b60 / 0x0059b030 calls it instead of `scenario_set_folder` when its last
+    argument is set and `+0x332` is not; the golden master's sessions never do.
+  - `+0x333` Civ3 root, `+0x437` PTW root, each 0x104 bytes. Steam's are relative
+    (`..\`, `..\Civ3PTW\`); GOG's are what its installer leaves in the registry, absolute
+    (`docs/re/gog.md`, 3.1), and its exe shows `INSTALLATION_ERROR_CIV3` without them. The
+    hand-written GOG folders take the platform's install root (`platform::vfs::kInstallRoot`,
+    `C:\Civ3`, and `C:\Civ3\civ3PTW`), which is what the HLE answers the registry with,
+    and fail only where the value does not fit in `size`, as RegQueryValueExA does; the
+    size's slot, where the registry read leaves the value's size, no caller reads
+    (`dead_args`).
+  - `+0x743` is the resolver's static result buffer (`found`, 260 bytes). The byte
+    before it, the last of `+0x63f` (`load_path`), is what the resolver tests for a `\`
+    after an empty search folder (3.2).
+  - 00749260 is not a string: it is a dword "no game running" flag, which the 66 ms
+    blink timer checks.
 - **Steam "Civ3 Complete" layout:** CWD `<root>/Conquests`, PTW = `<root>/civ3PTW`,
   Civ3 = `<root>`. The on-disk directory is `civ3PTW` but the exe asks for `..\Civ3PTW`,
   so path lookup must be case-insensitive per component.
 
-### 3.2 The resolver `FUN_005a5e30(relpath, fatal)`, about 607 call sites
+### 3.2 The resolver `scenario_resolve(name, fatal)`, about 607 call sites
 
-It returns the first existing candidate. Existence is tested with `_access(path, 4)`
-(`FUN_0066a565`, i.e. GetFileAttributesA).
-1. If a scenario is loaded (`+0x128` non-empty): for each `;`-separated entry in the
-   BIQ search-folder list `DAT_009e6984`: `<parent of +0x128>\<entry>\<relpath>`.
-2. `<+0x128><relpath>` (scenario folder).
-3. If `DAT_009e6980 == 1` (a BIQ flag, "Fantasy" scenario type): `Fantasy\<relpath>`.
-4. `<relpath>` (CWD, i.e. Conquests).
-5. `..\Civ3PTW\<relpath>`.
-6. `..\<relpath>`.
-7. Otherwise, if `fatal`: error popup `LOADNOTFOUND` with the file name
-   (`FUN_005dcab0`, fatal).
+`scenario_resolve` (Steam 0x005a5e30, GOG 0x00598580, thiscall on the scenario, `ret 8`)
+returns `+0x743`, holding the first candidate that `_access(path, 4)` finds (the C
+runtime's, on the platform's attributes), in this order:
+1. If a scenario is loaded (`+0x128` non-empty): for each `;`-separated entry of the
+   search-folder list (009e6984; an empty entry between two `;` or before the first
+   counts, one after the last does not): the parent of `+0x128` (cut after its last `\`
+   but one; nothing where it does not end in `\` or has no other), the entry, a `\` where
+   that does not end in one, and `name`. Where parent and entry are both empty, the byte
+   tested for the `\` is the one before the buffer (`+0x742`).
+2. `<+0x128>`, a `\` where it has none at its end, and `name` (the scenario folder).
+3. The resolver clears the GAME section's `search_path` (009e8574, 0x1450 bytes) and,
+   where the GAME flag `unknown_b0` (009e6980) is 1, a fantasy scenario, sets it to
+   `Fantasy`: then `Fantasy\<name>`.
+4. `<name>` (CWD, i.e. Conquests).
+5. `scenario_ptw_folder()` + `name` (`..\Civ3PTW\<name>`).
+6. `scenario_civ3_folder()` + `name` (`..\<name>`).
+7. Otherwise `name` itself, and with `fatal` the error popup `LOADNOTFOUND`
+   (`FUN_005dcab0`, fatal) with the name as its first text parameter (0x0063e390).
 
-If `FUN_00557920`/`FUN_00557950` fail (they cannot), the error is
-`INSTALLATION_ERROR_CIV3`.
+The hand-written resolver builds each candidate on the host and writes it into the
+buffer before `_access` tests it, which takes a guest path, and for the search folders
+first the folder and its cuts as the original's string copies leave them: the buffer
+holds the same bytes past its NUL too, which the tester compares (nothing reads them).
+The `;` that the original writes over with a NUL while it tries an entry, and puts
+back, it never touches. `_access` sets errno for each candidate that is not there, as
+the original's does; it is called directly, so there is no frame of it below the
+resolver's, and the stack audit finds no read of the resolver's frames
+(`tools/recomp/data/kept.json`). The golden master's sessions (20,205 calls) have
+neither a fantasy scenario nor a list of search folders: those steps only the tester's
+states reach (`tools/recomp/tests/paths.py`).
 
 Relpaths are always backslash-separated with inconsistent case, for example
 `Art\Terrain\xtgc.pcx`, `art\city view\...`, `Art\City View\...`, `text\labels.txt`,

@@ -316,6 +316,12 @@ def load(path: str, release: str) -> dict[int, Override]:
             raise RecompileError(f"{path}: [{name}] has precision = {precision!r}, not a list of distinct "
                                  f"precision controls of {', '.join(map(str, PRECISIONS))} bits")
         sets = spec.get("globals", {})
+        # globals.steam and globals.gog add to the shared ones for one release.
+        if isinstance(sets, dict):
+            own = sets.get(release, {})
+            if not isinstance(own, dict):
+                raise RecompileError(f"{path}: [{name}] has globals.{release} = {own!r}, not a table of kinds")
+            sets = {k: v for k, v in sets.items() if k not in RELEASES} | own
         if not isinstance(sets, dict) or not all(isinstance(k, str) for k in sets.values()):
             raise RecompileError(f"{path}: [{name}] has globals = {sets!r}, not a table of kinds")
         fields = spec.get("thread", {})

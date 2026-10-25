@@ -100,7 +100,9 @@ reads PTW's folder from `HKLM\SOFTWARE\Infogrames\Civ3PTW\Install_Path`. The HLE
 both as GOG's installer leaves them, with the install root (`C:\Civ3`) and `C:\Civ3\civ3PTW`
 (`hle/src/services.cpp`). Steam's exe opens the first key too, for `Min_Install`, which stays
 absent. File paths in GOG's exe are therefore absolute (`C:\Civ3\Sounds\...`) where Steam's
-are relative (`..\Sounds\...`).
+are relative (`..\Sounds\...`). The two folders are hand-written (`civ3/game/paths.cpp`,
+`docs/re/exe-os.md`, 3.1): GOG's take the platform's install root, the same strings, without
+the registry, which only the build without hand-written code still reads.
 
 GOG's GameSpy code (00637580) keeps a generated key in `HKCU\Software\GameSpy\GameSpy 3D
 Registration\Crypt` with `RegCreateKeyExA`/`RegSetValueExA`. The HLE refuses to create keys.

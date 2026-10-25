@@ -1037,6 +1037,18 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "prefs.cpp"), (".substr(0, 0xff)", ".substr(0, 0x100)", 1))),
     ("prefs_read_string", "asks the file whatever its format", planted_source(
         os.path.join("game", "prefs.cpp"), ("ask = number(c, value_buffer(c)) == 2;", "ask = true;", 1))),
+    # Where the game's files are (paths.py).
+    ("scenario_resolve", "looks in Civilization III's folder before Play the World's", planted_source(
+        os.path.join("game", "paths.cpp"), ("direct<scenario_ptw_folder>(c, scenario).addr))) return found;\n"
+                                            "\tif (try_at(text(c, direct<scenario_civ3_folder>",
+                                            "direct<scenario_civ3_folder>(c, scenario).addr))) return found;\n"
+                                            "\tif (try_at(text(c, direct<scenario_ptw_folder>", 1))),
+    ("scenario_resolve", "adds a '\\' after an empty search folder whatever the byte before", planted_source(
+        os.path.join("game", "paths.cpp"), ("dir.empty() ? rd8(c, found - 1)", "dir.empty() ? 0", 1))),
+    ("scenario_set_folder", "keeps the extension's dot", planted_source(
+        os.path.join("game", "paths.cpp"), ("dir.resize(dot);", "dir.resize(dot + 1);", 1))),
+    ("scenario_find_folder", "takes a file of the name whatever its bytes", planted_source(
+        os.path.join("game", "paths.cpp"), ("&& adler32(c, local) == sum;", "&& (adler32(c, local), true);", 1))),
     # The PCX decoders' (the pcx test, with the edge cases and the lines),
     # each in Steam's code and in GOG's.
     ("pcx_decode8", "and pcx_decode16 take a run one pixel longer", planted_pcx(

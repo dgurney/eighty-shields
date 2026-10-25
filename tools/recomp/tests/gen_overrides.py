@@ -321,6 +321,12 @@ order and register arguments as "<register>=<kind>":
   the stdio world, of every length up to each field and counts at their
   edges, record counts for the resize functions, and the GAME reader's
   float versions; section-labels (a global), the text labels' table;
+- where the game's files are (paths.py): paths-scenario, the scenario with
+  its folders; paths-folders, paths-fantasy and paths-fantasy-folder (globals),
+  its GAME section's search folders, fantasy flag and fantasy folder; and
+  paths-name, paths-scenario-file and paths-copy, the names that the
+  resolver, set_folder and the finder take, whose candidates are files of
+  the stdio world;
 - the C runtime's file functions' (files.py): fh, fh-in-table, stream,
   stream-or-null, stream-index, path, fopen-mode, find-pattern,
   find-handle, find-data, filetime and the preferences' prefs-key,
@@ -459,8 +465,8 @@ from .. import overrides as overrides_toml
 from .. import registers
 from ..cfg import RecompileError
 from . import templates as T
-from . import (biq, bombard, cities, city_queries, city_turn, dcl, files, flc, formats, heap, path_search, pcx, player_queries,
-               players, rules, sections, unit_queries)
+from . import (biq, bombard, cities, city_queries, city_turn, dcl, files, flc, formats, heap, path_search, paths, pcx,
+               player_queries, players, rules, sections, unit_queries)
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -782,7 +788,7 @@ CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RE
 # sections.py) with what is around it.
 COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
     biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS | unit_queries.KINDS | city_queries.KINDS | \
-    city_turn.KINDS | path_search.KINDS | bombard.KINDS
+    city_turn.KINDS | path_search.KINDS | bombard.KINDS | paths.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1061,6 +1067,14 @@ IMPORT_STUBS = {
     "CompareStringA": Guest(6, compare_string(False)),
     "CompareStringW": Guest(6, compare_string(True)),
     "SetEnvironmentVariableA": Guest(2, RESULT + ("ret 8",)),
+    # lstrcpynA(dst, src, n): at most n - 1 bytes and a NUL, as the HLE's;
+    # dst. Not logged: hand-written code copies the string itself, which
+    # memory shows.
+    "lstrcpynA": Guest(3, ("push esi", "push edi", "mov edi, dword ptr [esp+12]", "mov esi, dword ptr [esp+16]",
+                           "mov ecx, dword ptr [esp+20]", "mov eax, edi", "test ecx, ecx", "jz 5f",
+                           "3:", "dec ecx", "jz 4f", "mov dl, byte ptr [esi]", "test dl, dl", "jz 4f",
+                           "mov byte ptr [edi], dl", "inc esi", "inc edi", "jmp 3b",
+                           "4:", "mov byte ptr [edi], 0", "5:", "pop edi", "pop esi", "ret 12"), recorded=False),
 } | {name: Guest(nargs, body, recorded=name not in files.PLATFORM_STUBS)
      for name, (body, nargs) in files.stub_bodies(LAST_ERROR, RESULT).items()}
 # The C runtime's locale locks, which it takes only outside the C locale,
@@ -1117,6 +1131,11 @@ TEST_IMPORT_STUBS = {
             for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()},
     "_lock": {"EnterCriticalSection": lock_race},
 } | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strnicmp", "_stricmp")}
+# The tests whose copies read GOG's folders from the registry (registry()).
+TEST_IMPORT_STUBS |= {test: {n: (lambda places, n=n: registry(places)[n])
+                             for n in ("RegOpenKeyExA", "RegQueryValueExA", "RegCloseKey")}
+                      for test in ("civ3_folder", "ptw_folder", "scenario_civ3_folder", "scenario_ptw_folder",
+                                   "scenario_find_folder", "scenario_resolve")}
 # Guest functions that arguments and globals point to (callback:<name>), by
 # calling convention: they return the next result. compare(a, b) is a
 # comparator (qsort's) that orders elements by their first byte, unsigned,
@@ -1824,6 +1843,8 @@ def parse_kind(text: str) -> Kind:
         biq.check(text)
         return Kind(text, base, biq.guests(text))
     if base in sections.KINDS:
+        return Kind(text, base)
+    if base in paths.KINDS and not param:
         return Kind(text, base)
     if base in (*COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
@@ -2712,6 +2733,12 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         for j, (_, k) in enumerate(args):
             if k.base in biq.KINDS:
                 vals[j] = biq.value(rng, lay, st, k.text, picks[j], world, {g: guests[g].entry for g, _ in k.guests})
+        # Where the game's files are: the scenario and its folders before the
+        # names, whose candidates the world's files take.
+        for base in paths.ORDER:
+            for j, (_, k) in enumerate(args):
+                if k.base == base:
+                    vals[j] = paths.value(rng, lay, st, world, base, picks[j], ctx)
         for j, (_, k) in enumerate(args):
             if k.base == "function-table-end":
                 table, n = ctx["function-table"]
@@ -3483,6 +3510,38 @@ def sealed(fn, info):
     return info
 
 
+# GOG's install root and Play the World's folder, as GOG's installer leaves
+# them in the registry and the HLE answers (hle/src/services.cpp): the
+# platform's install root (platform/vfs.h).
+INSTALL_PATHS = (b"C:\\Civ3", b"C:\\Civ3\\civ3PTW")
+
+
+def registry(places: dict[str, int]) -> dict[str, Guest]:
+    """The stubs of the registry as the HLE answers GOG's reads of its
+    folders: any key opens, as the key's name (the relocated string the
+    copies push), and Install_Path is the install root under the key of
+    Civilization III and Play the World's folder under any other, with
+    RegQueryValueExA's sizes and ERROR_MORE_DATA. Not logged: the
+    hand-written folders ask the platform."""
+    def query(path: bytes, done: int) -> list[str]:
+        n = len(path) + 1
+        return ["mov eax, dword ptr [esp+24]", "test eax, eax", f"jz {done}1f", "mov dword ptr [eax], 1",
+                f"{done}1:", "xor ecx, ecx", "mov eax, dword ptr [esp+32]", "test eax, eax", f"jz {done}2f",
+                "mov ecx, dword ptr [eax]", f"mov dword ptr [eax], {n}",
+                f"{done}2:", "xor eax, eax", "mov edi, dword ptr [esp+28]", "test edi, edi", "jz 9f",
+                "mov eax, 234", f"cmp ecx, {n}", "jb 9f"] + \
+            [f"mov byte ptr [edi+{i}], {b:#x}" for i, b in enumerate(path + b"\0")] + ["xor eax, eax", "jmp 9f"]
+    civ3 = places.get("registry_civ3_key", 0)
+    return {
+        "RegOpenKeyExA": Guest(5, ("mov eax, dword ptr [esp+8]", "mov ecx, dword ptr [esp+20]",
+                                   "mov dword ptr [ecx], eax", "xor eax, eax", "ret 20"), recorded=False),
+        "RegQueryValueExA": Guest(6, tuple(["push esi", "push edi", f"cmp dword ptr [esp+12], {civ3:#x}", "jne 8f"]
+                                           + query(INSTALL_PATHS[0], 6) + ["8:"] + query(INSTALL_PATHS[1], 7)
+                                           + ["9:", "pop edi", "pop esi", "ret 24"]), recorded=False),
+        "RegCloseKey": Guest(1, ("xor eax, eax", "ret 4"), recorded=False),
+    }
+
+
 def import_stubs(ov, places: dict[str, int]) -> dict[str, Guest]:
     """The import stubs of `ov`'s tests, by import name, with `places` the
     named globals' places."""
@@ -3951,7 +4010,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         recorded = bool(stub_of or callbacks or stubbed)
         process = frozenset(part for part, users in PROCESS.items() if users & set(stub_of)) | \
             ({"files"} if any(k.base in WORLD_KINDS or k.base in rules.STREAM_KINDS or
-                              k.base in ("stdio-world", "biq-stream", "section-file") for _, k in args_) else set())
+                              k.base in ("stdio-world", "biq-stream", "section-file") or k.base in paths.WORLD
+                              for _, k in args_) else set())
         copied_guests = {f"copy:{n}": copies[f] for n, f in zip(CFLTCVT_TABLE, table)} | \
             {f"copy:{n}": copies[f] for n, f in zip(objects.TILE_WORLD_SLOTS.values(), tile_methods)}
         pushed = tuple((t, copies[t]) for t in sorted({t for f in copied for t in pointed(prog.functions[f])}))

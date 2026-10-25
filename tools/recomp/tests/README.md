@@ -474,7 +474,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   records and objects (`biq.py`, `rules.py`, `sections.py`) in files that
   streams read (`files.read_stream`), whole, cut short at each field or
   past the file's end, of each count, and its arrays of them, the
-  scenario's fields of each version their readers tell apart, doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
+  scenario's fields of each version their readers tell apart, the
+  scenario's folders, search folders and fantasy flag with names whose
+  candidates are files (`paths.py`), doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
   infinities and NaNs, but no signalling NaNs on the stack, which QEMU's
   `fld` does not quiet) and the rounding control
@@ -575,7 +577,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   (a count of -1 counts the terminator; with no room they give the size),
   GetStringTypeA and GetStringTypeW classify each unit by its low two bits,
   and CompareStringA and CompareStringW compare without ASCII case;
-  WideCharToMultiByte gives the queue's result. The slot is either empty, so that the C runtime
+  WideCharToMultiByte gives the queue's result. lstrcpynA copies as
+  Windows' does, and the registry's stubs, for the tests that read GOG's
+  folders, answer Install_Path as the HLE does; neither is logged, as
+  hand-written code copies the string and asks the platform itself. The slot is either empty, so that the C runtime
   allocates the thread's data block on the first call, or holds a block,
   whose fields an entry's `thread` can set like arguments. In some states
   an allocation or `TlsSetValue` fails, so that the runtime's error paths
@@ -715,7 +720,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   their values, which the stubs of the profile functions and the tester's
   definitions of the platform's INI files (`tests/platform/ini.cpp`) share,
   with values that the preferences' `atoi` reads otherwise than a plain
-  parse; and now and then a ReadFile or WriteFile
+  parse; the files of the tests of where the game's files are take the
+  names of the candidates of their scenario (`paths.py`), and copies of
+  a file its bytes; and now and then a ReadFile or WriteFile
   fails, with an error the platform has, so that the error paths run. A
   test whose arguments name a handle, a stream or a file
   (or whose globals say `stdio-world`) gets a whole "stdio world" in each

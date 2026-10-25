@@ -32,9 +32,12 @@ Its size is 0x24f68 to 0x24f88 bytes, to the next global (0x00a0ac90 /
 |---|---|---|---|
 | `io` | 0x000 | DataIO | FOURCC "BIC " |
 | `biq_size` | 0x124 | uint32 | the BIQ data's bytes: `ftell` at the end of the file in the loader (3, too large, from 0xfffffffe on), what the writer wrote, and in a saved game the bytes that follow its "BIC " record |
-| `path` | 0x128 | char[0x104] | the scenario's path, in the saved game's record |
-| `path_changed` | 0x330 | uint8 | reading the record sets it if `path` differs from the one before |
+| `path` | 0x128 | char[0x104] | the scenario's folder, its file's path without the extension and with a `\` (`scenario_set_folder`, `docs/re/exe-os.md`, 3.1), in the saved game's record |
+| `file` | 0x22c | char[0x104] | the scenario's file, which `scenario_set_folder` sets the folder from, in the record |
+| `path_changed` | 0x330 | uint8 | `scenario_set_folder` and reading the record set it if `path` differs from the one before |
+| `civ3_folder`, `ptw_folder` | 0x333, 0x437 | char[0x104] | the folders of Civilization III and Play the World, with a `\` at the end, empty until the resolver or their getters ask for them |
 | `load_path` | 0x63f | char[0x104] | the file the loader reads (`lstrcpynA`); `save0.tmp` after a saved game's load |
+| `found` | 0x743 | char[0x104] | the resolver's result (`scenario_resolve`, `docs/re/exe-os.md`, 3.2) |
 | `sections_loaded` | 0x848 | uint32[5] | a bit per section as it loads, as in the loader's request mask (below): -1 from the constructor, 0 from the reset |
 | `default_citizen` | 0x85c | int32 | the last CTZN record whose first field is set |
 | `lowest_culture_ratio`, `lowest_culture_ratio_index` | 0x860, 0x864 | int32 | the lowest CULT `ratio_percent` and its record (the first of equal ones), which CULT's load sets to 0 and -1 and then finds (0x005a7000 / 0x00599550); 33 and 5 in the benchmark |
@@ -49,8 +52,7 @@ Its size is 0x24f68 to 0x24f88 bytes, to the next global (0x00a0ac90 /
 | `game_setup` | 0xbc8 | 0x3100 bytes | the GAME section's object ("The other sections") |
 | `rules` | 0x3cdc | 0x138 bytes | the RULE section's object ("The other sections") |
 
-Not declared: a byte at 0x1c that reading the "BIC " record sets; a char[0x104]
-at 0x22c, in the record; at 0x870 the TECH records whose era is not -1;
+Not declared: a byte at 0x1c that reading the "BIC " record sets; at 0x870 the TECH records whose era is not -1;
 and at 0x3e2c the pointer to the FLAV section's records, which are
 nested ("The other sections").
 
@@ -717,8 +719,8 @@ arrays and `unknown_b0` and resets.
 | `time_units_per_turn` | 0x0060 | int32[7] | 50, 40, 25, 20, 10, 5, 2 | same | |
 | `victory_point_limit` to `capture_special_unit_vp` | 0x007c to 0x00a8 | int32 ×12 | 50000, 1, 20000, 100000, 66, 66, 10, 10, 5, 100, 25, 1000 | the same but `defeating_unit_vp` 5 | victory point limit, cities to eliminate, one city's and all cities' culture to win, domination's terrain and population percentages, and the points of a wonder, a unit defeated, an advance, a city conquered, a victory location and a special unit captured **[community]** |
 | `gold_for_capture` | 0x00ac | int32 | 0 | 0 | **[community]** |
-| `unknown_b0` | 0x00b0 | int32 | (constructor 0) | 0 | read after `capture_special_unit_vp`; 1 makes the file finder (0x005a5e30) search "Fantasy" too **[guess: a fantasy scenario]** |
-| `search_folders` | 0x00b4 | char[0x1450] | "" | "" | the scenario's folders, which the file finder searches |
+| `unknown_b0` | 0x00b0 | int32 | (constructor 0) | 0 | read after `capture_special_unit_vp`; 1 makes the resolver (`scenario_resolve`, 0x005a5e30) search "Fantasy" too **[guess: a fantasy scenario]** |
+| `search_folders` | 0x00b4 | char[0x1450] | "" | "" | the scenario's folders, separated by `;`, which the resolver searches in the scenario folder's parent |
 | `alliance_names` | 0x1504 | char[5][256] | zeroed | "" | |
 | `alliance_wars` | 0x1a04 | int32[5][5] | zeroed | 0 | 1 where two alliances are at war **[community]** |
 | `alliance_victory_type` | 0x1a68 | int32 | 0 | 0 | **[community]** |
@@ -733,7 +735,7 @@ arrays and `unknown_b0` and resets.
 | `unknown_name` | 0x1b98 | char[260] | "Unknown" | "conquests" | |
 | `retain_culture` | 0x1c9c | uint8 | 0 | 0 | **[community]** |
 | `eruption_period` | 0x1ca0 | int32 | 5000 | 5000 | **[community]** |
-| `search_path` | 0x1ca4 | char[0x1450] | | "" | not in the file: the file finder builds its path here |
+| `search_path` | 0x1ca4 | char[0x1450] | | "" | not in the file: the resolver's fantasy folder, which it clears and sets to `Fantasy` for a fantasy scenario |
 | `mp_base_time`, `mp_city_time`, `mp_unit_time` | 0x30f4 to 0x30fc | int32 | 24, 3, 1 | same | **[community]** |
 
 ### RULE

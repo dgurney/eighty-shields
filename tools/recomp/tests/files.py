@@ -578,6 +578,7 @@ class World:
         self.prefs_text = 0  # the preferences' value buffer
         self.fs = 0
         self.files: list[tuple[bytes, int, int]] = []  # name, attributes, size
+        self.records: list[tuple[int, int, int]] = []  # the files' data, size and capacity
         self.open_fhs: list[int] = []
         self.closed_fhs: list[int] = []
         self.nhandle = 0
@@ -681,6 +682,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
             rec[F_SIZE_HIGH:F_SIZE_HIGH + 4] = rng.randrange(1, 4).to_bytes(4, "little")
         fs[i * FILE_SIZE:(i + 1) * FILE_SIZE] = rec
         w.files.append((names[i], attr, size))
+        w.records.append((data, size, caps[i]))
     # The handle records the handle table's open entries hold.
     handles = 0
 

@@ -564,6 +564,18 @@ readers return or parse as the originals' `atoi` does in the C locale, the
 only one the game has (`setlocale` is not linked). The
 tester's INI file is a table of its file system's.
 
+Where the game's files are (`civ3/game/paths.cpp`, `docs/re/exe-os.md`, 3.1 and 3.2,
+#156): the resolver that nearly every file name goes through, the scenario's folder
+and the folders of Civilization III and Play the World, fields of the scenario that
+recompiled code reads. The resolver builds its candidates on the host and tests each
+with the C runtime's `_access`, which takes it in the scenario's result buffer, so the
+buffer holds what the original leaves there. The folders keep each release's form, a
+real difference (`docs/re/gog.md`, 3.1): Steam's relative ones, and GOG's absolute
+ones, which its exe reads from the registry and the hand-written ones take from the
+platform's install root. In the tester the scenario is one of its own, with files of
+its file system at the candidates' places (`tools/recomp/tests/paths.py`), and its
+stubs of the registry answer as the HLE does.
+
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that
 work through typed views (below): the map's width, height, wrap flags and

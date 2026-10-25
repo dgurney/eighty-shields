@@ -23,7 +23,8 @@
 #               of 24, 53 (the default, Windows') and 64 bits, a test each
 #   globals     the named globals the tester sets in its states, as
 #               { <global> = "<kind>" }, with the kinds of args, in order;
-#               "<global>+<offset>" sets a dword in one
+#               "<global>+<offset>" sets a dword in one; `globals.steam` or
+#               `globals.gog` adds those of one release
 #   thread      the fields of the C runtime's per-thread data block that the
 #               tester sets, as { <byte offset> = "<kind>" }
 #   frame       true for a function that keeps the original's frame and
@@ -708,6 +709,29 @@ prefs_value = { steam = 0x00cd0034, gog = 0x00cad74c }
 # The strings "0" and "1", a written bit's (and the format's default).
 str_zero = { steam = 0x0069d5ac, gog = 0x0068059c, size = 2 }
 str_one = { steam = 0x006a27a4, gog = 0x0072d0e8, size = 2 }
+# Where the game's files are (civ3/include/civ3/game/paths.h): the keys of
+# the error boxes of a missing install and of a file that is not there, the
+# mode the finder reads a scenario with, and the scenario's GAME section's
+# fields that the resolver reads: its flag of a fantasy scenario, its search
+# folders and the fantasy folder, which it clears. The tester keeps the
+# folders apart, whose places would overlap the strings the copies read.
+str_installation_error_civ3 = { steam = 0x0074b1e4, gog = 0x0072e18c, size = 24 }
+str_loadnotfound = { steam = 0x0074b1fc, gog = 0x0072e1a4, size = 13 }
+str_rb = { steam = 0x006a25a4, gog = 0x006855d4, size = 3 }
+# The strings the originals copy, which the tester keeps as the image has
+# them: Steam's folders, "\", "Scenarios\" and "Fantasy".
+str_civ3_folder = { steam = 0x0074926c, size = 3 }
+str_ptw_folder = { steam = 0x00749270, size = 11 }
+str_backslash = { steam = 0x006a1204, gog = 0x00684204, size = 2 }
+str_scenarios = { steam = 0x0074aa80, gog = 0x0072da28, size = 11 }
+str_fantasy = { steam = 0x0074b20c, gog = 0x0072e1b4, size = 8 }
+scenario_fantasy = { steam = 0x009e6980, gog = 0x009c4180, size = 4 }
+scenario_search_folders = { steam = 0x009e6984, gog = 0x009c4184, size = 0x1450, apart = true }
+scenario_search_path = { steam = 0x009e8574, gog = 0x009c5d74, size = 0x1450, apart = true }
+# GOG's registry keys of the folders of Civilization III and Play the World,
+# which only the tester's stubs of the registry tell apart.
+registry_civ3_key = { gog = 0x0072c2e4, size = 49 }
+registry_ptw_key = { gog = 0x0072c32c, size = 28 }
 # The mapped file's vtable (civ3/include/civ3/engine/files.h).
 mapped_file_vtable = { steam = 0x0068f848, gog = 0x006724ac }
 text_indexes = { steam = 0x00cd0040, gog = 0x00cad758, size = 0x490, apart = true }
@@ -6743,4 +6767,76 @@ steam = 0x0047e760
 gog = 0x0047b3e0
 args = ["prefs-key", "int32"]
 globals = { _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line" }
+level = "native"
+
+# Where the game's files are (civ3/game/paths.cpp, docs/re/exe-os.md, 3.1
+# and 3.2): the folders of Civilization III and Play the World, the
+# scenario's folder and the resolver, on the platform's install root and
+# the C runtime's _access, fopen and fread. The scenario is the tester's
+# (paths-scenario, tools/recomp/tests/paths.py), with files of the stdio
+# world at the places it gives. No caller reads the folders' size, in
+# whose slot GOG's registry read leaves the value's.
+
+[civ3_folder]
+steam = 0x00557920
+gog = 0x0054ca10
+args = ["buffer:0x20", "enum:0x20"]
+globals.steam = { str_civ3_folder = "image" }
+dead_args = true
+level = "native"
+
+[ptw_folder]
+steam = 0x00557950
+gog = 0x0054ca70
+args = ["buffer:0x20", "enum:0x20"]
+globals.steam = { str_ptw_folder = "image" }
+dead_args = true
+level = "native"
+
+[scenario_civ3_folder]
+steam = 0x005a56e0
+gog = 0x00597e20
+args = ["ecx=paths-scenario"]
+globals.str_backslash = "image"
+globals.steam = { str_civ3_folder = "image" }
+level = "native"
+
+[scenario_ptw_folder]
+steam = 0x005a5750
+gog = 0x00597e90
+args = ["ecx=paths-scenario"]
+globals.str_backslash = "image"
+globals.steam = { str_ptw_folder = "image" }
+level = "native"
+
+[scenario_set_folder]
+steam = 0x005a57c0
+gog = 0x00597f00
+args = ["ecx=paths-scenario", "paths-scenario-file"]
+globals = { __lc_handle = "image", str_backslash = "image" }
+returns = "none"
+level = "native"
+
+[scenario_find_folder]
+steam = 0x005a58b0
+gog = 0x00597fe0
+args = ["ecx=paths-scenario", "paths-copy"]
+globals.__lc_handle = "image"
+globals.str_rb = "image"
+globals.str_backslash = "image"
+globals.str_scenarios = "image"
+globals.steam = { str_civ3_folder = "image", str_ptw_folder = "image" }
+returns = "none"
+level = "native"
+
+[scenario_resolve]
+steam = 0x005a5e30
+gog = 0x00598580
+args = ["ecx=paths-scenario", "paths-name", "bool"]
+globals.scenario_fantasy = "paths-fantasy"
+globals.scenario_search_folders = "paths-folders"
+globals.scenario_search_path = "paths-fantasy-folder"
+globals.str_backslash = "image"
+globals.str_fantasy = "image"
+globals.steam = { str_civ3_folder = "image", str_ptw_folder = "image" }
 level = "native"
