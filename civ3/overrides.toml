@@ -716,11 +716,9 @@ str_one = { steam = 0x006a27a4, gog = 0x0072d0e8, size = 2 }
 # object, and its keys in conquests.ini, the strings from "Seafaring" to
 # "Difficulty" and the two volumes' of the sound settings: the hand-written
 # reader and writer have the keys as text of their own, and the tester's
-# copies of the originals read them here. The tester keeps the setup and the
-# keys apart: their places would overlap the saved game's GUID and version,
-# and GOG's C runtime's table of errors.
-new_game = { steam = 0x00a75368, gog = 0x00a52b70, size = 0x264, apart = true }
-new_game_keys = { steam = 0x0074a144, gog = 0x0072d0ec, size = 0x33b, apart = true }
+# copies of the originals read them here.
+new_game = { steam = 0x00a75368, gog = 0x00a52b70, size = 0x264 }
+new_game_keys = { steam = 0x0074a144, gog = 0x0072d0ec, size = 0x33b }
 str_main_volume = { steam = 0x00749390, gog = 0x0072c40c, size = 12 }
 str_music_volume = { steam = 0x00749380, gog = 0x0072c3fc, size = 13 }
 # Where the game's files are (civ3/include/civ3/game/paths.h): the keys of

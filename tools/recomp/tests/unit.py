@@ -1497,6 +1497,10 @@ class TesterOverrides(unittest.TestCase):
         self.assertEqual([relocated(a) for a in (0x69d000, 0xccd09c, 0xccd09f, 0xccd0a0, 0x69d3d8)],
                          [0x2100d000, OWN_PLACE + 0xc, OWN_PLACE + 0xf, 0x2100d0a0, 0x2100d3d8])
         check_places("t", named, relocated)
+        # An address taken of its end goes with it (a loop's bound), but
+        # not that of a named global that starts there.
+        self.assertEqual([relocated.address(a) for a in (0xccd09c, 0xccd0a0, 0x69d3d4)],
+                         [OWN_PLACE + 0xc, OWN_PLACE + 0x10, 0x2100d3d4])
         # A global kept apart has a place of its own whatever it overlaps,
         # and the others keep theirs.
         relocated = Relocation(SimpleNamespace(imports=[]), {0xcad530: 0x21c, 0x73d538: 0x30}, {0xcad530})

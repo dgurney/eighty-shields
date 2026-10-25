@@ -705,7 +705,11 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   has a place of its own instead, above the import table's, and so does one
   that `apart` keeps there: the network object, whose queue of animations
   spans half a MiB that the original reaches both from the object's address
-  and from its arrays', which is why the region is 1 MiB. An entry's
+  and from its arrays', which is why the region is 1 MiB. An address that
+  a copy takes of the end of a global with a place of its own (an
+  immediate) goes with the global, as a loop over it stops there (GOG's
+  `_dosmaperr` over `errtable`), unless another named global starts
+  there. An entry's
   `globals` sets named globals in every state to a value of a kind, like an
   argument, in the order it lists them, and a dword in one as
   `<global>+<offset>` (the lock-table lock's entry, which must not be null);

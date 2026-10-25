@@ -4028,6 +4028,7 @@ class Relocation:
         if self.iat[1] - self.iat[0] > OWN_PLACE - IAT_PLACE:
             raise RuntimeError(f"the import table at {self.iat[0]:08x} does not fit at {IAT_PLACE:08x}")
         self.own: dict[int, tuple[int, int]] = {}  # global -> its bytes and its place
+        self.starts = set(named or {})
         placed: list[tuple[int, int, int]] = []  # place, end, global
         at = OWN_PLACE
         for a, n in sorted((named or {}).items(), key=lambda g: (-g[1], g[0])):
@@ -4046,6 +4047,17 @@ class Relocation:
                 return place + a - g
         lo, hi = self.iat
         return IAT_PLACE + a - lo if lo <= a < hi else ABS + (a & 0xFFFF)
+
+    def address(self, a: int) -> int:
+        """Where an address that the code takes goes (an immediate): as
+        memory there does, but the end of a global with a place of its own
+        goes with the global, as a loop over it compares with that (GOG's
+        _dosmaperr over errtable), unless another named global starts
+        there."""
+        for g, (n, place) in self.own.items():
+            if a == g + n and a not in self.starts:
+                return place + n
+        return self(a)
 
 
 def data_refs(img, i: ix.Instruction, constants: tuple[int, ...] = ()) -> tuple[list[int], list[int]]:
@@ -4087,7 +4099,7 @@ def relocate(img, i: ix.Instruction, raw: bytes, relocated: Relocation,
             init[relocated(d)] = img.read(d, max(ix.MemorySizeExt.size(i.memory_size), 4))
         i.memory_displacement = relocated(d)
     if imms:
-        i.immediate32 = relocated(imms[0])
+        i.immediate32 = relocated.address(imms[0])
     enc = ix.Encoder(32)
     enc.encode(i, i.ip)
     return bytes(enc.take_buffer()), init
