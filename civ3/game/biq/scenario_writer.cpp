@@ -6,10 +6,11 @@
 // (the rules, FLAV among them), the map's WCHR, WMAP, TILE and CONT, then
 // SLOC, CITY, UNIT and CLNY, then GAME and LEAD. A section is its tag and
 // its count, `fwrite(&x, 4, 1, file)` each, then each record by the
-// record's write, which stays recompiled (#162's), with the count and the
-// array read again before each record. The writer writes the sections of
-// BLDG to PRTO, FLAV and RULE itself, as the original inlines them, and has
-// the section writers write the others; then it flushes the file, takes its
+// record's write, with the count and the array read again before each
+// record: those that are hand-written (writer.h) directly, the others
+// (#162's) through their guest ABI. The writer writes the sections of BLDG
+// to PRTO, FLAV and RULE itself, as the original inlines them, and has the
+// section writers write the others; then it flushes the file, takes its
 // length for biq_size and closes it.
 //
 // The tags and counts go to the locals whose addresses fwrite gets, where
@@ -23,20 +24,14 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/biq/section_writers.h"
+#include "civ3/game/biq/writer.h"
 #include "civ3/game/map.h"
 #include "civ3/override.h"
 
-#include <utility>
+#include <type_traits>
 
 CIV3_RECOMPILED(biq_building_write);
-CIV3_RECOMPILED(biq_citizen_write);
-CIV3_RECOMPILED(biq_culture_write);
-CIV3_RECOMPILED(biq_difficulty_write);
-CIV3_RECOMPILED(biq_era_write);
-CIV3_RECOMPILED(biq_espionage_write);
-CIV3_RECOMPILED(biq_experience_write);
 CIV3_RECOMPILED(flavors_write);
-CIV3_RECOMPILED(resource_write);
 CIV3_RECOMPILED(biq_government_write);
 CIV3_RECOMPILED(biq_rules_write);
 CIV3_RECOMPILED(unit_type_write);
@@ -45,11 +40,8 @@ CIV3_RECOMPILED(biq_colony_write);
 CIV3_RECOMPILED(biq_leader_write);
 CIV3_RECOMPILED(biq_civilization_write);
 CIV3_RECOMPILED(biq_start_location_write);
-CIV3_RECOMPILED(biq_tech_write);
 CIV3_RECOMPILED(terrain_write);
-CIV3_RECOMPILED(biq_worker_job_write);
 CIV3_RECOMPILED(biq_unit_write);
-CIV3_RECOMPILED(biq_world_size_write);
 CIV3_RECOMPILED(biq_game_setup_write);
 CIV3_RECOMPILED(world_characteristics_write);
 CIV3_RECOMPILED(world_map_write);
@@ -78,8 +70,6 @@ static_assert(elem_size<biq::City> == 0x48 && elem_size<biq::Colony> == 0x14 && 
               elem_size<biq::Unit> == 0x7c && elem_size<biq::WorldSize> == 0x54 &&
               elem_size<civ3::Continent> == 0x28);
 
-constexpr int32_t seek_set = 0;
-
 // The tags that no record's view has.
 constexpr uint32_t version_tag = civ3::fourcc("VER#"), flavors_tag = civ3::fourcc("FLAV"),
                    continents_tag = civ3::fourcc("CONT"), tiles_tag = civ3::fourcc("TILE"),
@@ -92,13 +82,29 @@ void put(Cpu& c, uint32_t depth, uint32_t f, uint32_t at, uint32_t v) {
 	civ3::direct_at<crt::fwrite>(c, depth, at, 4u, 1u, f);
 }
 
-// The records of a section, each by `write` (thiscall (file)), `count` of
-// `size` bytes from the array whose pointer is at `array`, both read again
-// before each.
+// The view a native record write takes.
+template <class F> struct record_of;
+template <class R, class V> struct record_of<R (*)(Cpu&, V, civ3::gaddr<civ3::CrtFile>)> {
+	using type = V;
+};
+
+// A record's write (thiscall (file)) of the record at `record`, called
+// `depth` below the entry: a native one directly, a recompiled one through
+// its guest ABI.
+using RecordWrite = void (*)(Cpu& c, uint32_t depth, uint32_t f, uint32_t record);
+template <auto write> void write_record(Cpu& c, uint32_t depth, uint32_t f, uint32_t record) {
+	if constexpr (std::is_same_v<decltype(write), rc::HostFn>)
+		civ3::method_at(c, depth, write, record, {f});
+	else
+		civ3::direct_at<write>(c, depth, typename record_of<decltype(write)>::type(c, record),
+		                       civ3::gaddr<civ3::CrtFile>(f));
+}
+
+// The records of a section, each by `write`, `count` of `size` bytes from
+// the array whose pointer is at `array`, both read again before each.
 void records(Cpu& c, uint32_t depth, uint32_t f, const Field<int32_t>& count, uint32_t array, uint32_t size,
-             rc::HostFn write) {
-	for (int32_t i = 0; i < count; ++i)
-		civ3::method_at(c, depth, write, rc::rd32(c.mem, array) + static_cast<uint32_t>(i) * size, {f});
+             RecordWrite write) {
+	for (int32_t i = 0; i < count; ++i) write(c, depth, f, rc::rd32(c.mem, array) + static_cast<uint32_t>(i) * size);
 }
 
 // A section writer's tag goes to its frame and its count to the file's
@@ -109,7 +115,7 @@ uint32_t count_at(const Cpu& c) { return c.esp + 4; }
 
 // A section of the scenario's records.
 void section(Cpu& c, uint32_t f, uint32_t tag, const Field<int32_t>& count, uint32_t array, uint32_t size,
-             rc::HostFn write) {
+             RecordWrite write) {
 	put(c, section_depth, f, tag_at(c), tag);
 	put(c, section_depth, f, count_at(c), static_cast<uint32_t>(count.get()));
 	records(c, section_depth, f, count, array, size, write);
@@ -127,47 +133,52 @@ void single(Cpu& c, uint32_t f, uint32_t tag, uint32_t object, rc::HostFn write)
 // ------------------------------------------------------------ the section writers
 
 void civ3::biq::write_cities(Cpu& c, Scenario s, gaddr<CrtFile> file) {
-	section(c, file.addr, City::tag, s.city_count(), s.cities().addr, elem_size<City>, civ3_biq_city_write);
+	section(c, file.addr, City::tag, s.city_count(), s.cities().addr, elem_size<City>,
+	        write_record<civ3_biq_city_write>);
 }
 
 void civ3::biq::write_colonies(Cpu& c, Scenario s, gaddr<CrtFile> file) {
-	section(c, file.addr, Colony::tag, s.colony_count(), s.colonies().addr, elem_size<Colony>, civ3_biq_colony_write);
+	section(c, file.addr, Colony::tag, s.colony_count(), s.colonies().addr, elem_size<Colony>,
+	        write_record<civ3_biq_colony_write>);
 }
 
 void civ3::biq::write_leaders(Cpu& c, Scenario s, gaddr<CrtFile> file) {
-	section(c, file.addr, Leader::tag, s.leader_count(), s.leaders().addr, elem_size<Leader>, civ3_biq_leader_write);
+	section(c, file.addr, Leader::tag, s.leader_count(), s.leaders().addr, elem_size<Leader>,
+	        write_record<civ3_biq_leader_write>);
 }
 
 void civ3::biq::write_civilizations(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	section(c, file.addr, Civilization::tag, s.civilization_count(), s.civilizations().addr,
-	        elem_size<Civilization>, civ3_biq_civilization_write);
+	        elem_size<Civilization>, write_record<civ3_biq_civilization_write>);
 }
 
 void civ3::biq::write_start_locations(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	section(c, file.addr, StartLocation::tag, s.start_location_count(), s.start_locations().addr,
-	        elem_size<StartLocation>, civ3_biq_start_location_write);
+	        elem_size<StartLocation>, write_record<civ3_biq_start_location_write>);
 }
 
 void civ3::biq::write_techs(Cpu& c, Scenario s, gaddr<CrtFile> file) {
-	section(c, file.addr, Tech::tag, s.tech_count(), s.techs().addr, elem_size<Tech>, civ3_biq_tech_write);
+	section(c, file.addr, Tech::tag, s.tech_count(), s.techs().addr, elem_size<Tech>, write_record<tech::write>);
 }
 
 void civ3::biq::write_terrains(Cpu& c, Scenario s, gaddr<CrtFile> file) {
-	section(c, file.addr, Terrain::tag, s.terrain_count(), s.terrains().addr, elem_size<Terrain>, civ3_terrain_write);
+	section(c, file.addr, Terrain::tag, s.terrain_count(), s.terrains().addr, elem_size<Terrain>,
+	        write_record<civ3_terrain_write>);
 }
 
 void civ3::biq::write_worker_jobs(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	section(c, file.addr, WorkerJob::tag, s.worker_job_count(), s.worker_jobs().addr, elem_size<WorkerJob>,
-	        civ3_biq_worker_job_write);
+	        write_record<worker_job::write>);
 }
 
 void civ3::biq::write_units(Cpu& c, Scenario s, gaddr<CrtFile> file) {
-	section(c, file.addr, Unit::tag, s.unit_count(), s.units().addr, elem_size<Unit>, civ3_biq_unit_write);
+	section(c, file.addr, Unit::tag, s.unit_count(), s.units().addr, elem_size<Unit>,
+	        write_record<civ3_biq_unit_write>);
 }
 
 void civ3::biq::write_world_sizes(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	section(c, file.addr, WorldSize::tag, s.world_size_count(), s.world_sizes().addr, elem_size<WorldSize>,
-	        civ3_biq_world_size_write);
+	        write_record<world_size::write>);
 }
 
 void civ3::biq::write_game_setup(Cpu& c, Scenario s, gaddr<CrtFile> file) {
@@ -204,24 +215,12 @@ void civ3::biq::write_continents(Cpu& c, Scenario, gaddr<CrtFile> file) {
 
 // ------------------------------------------------------------ VER#
 
-void civ3::biq::write_version(Cpu& c, BiqVersion version, gaddr<CrtFile> file) {
-	// The length goes to the file's slot, first as 0 and then, back at its
-	// place, as the bytes written after it.
-	const uint32_t length = c.esp + 4;
-	const int32_t start = direct<crt::ftell>(c, file);
-	wr32(c, length, 0);
-	direct<crt::fwrite>(c, length, 4u, 1u, file);
-	uint32_t written = 0;
-	for (const auto& [field, size] : {std::pair{version.unknown_4().addr, 4u}, {version.unknown_8().addr, 4u},
-	                                  {version.major().addr, 4u}, {version.minor().addr, 4u},
-	                                  {version.description().addr, uint32_t{sizeof(BiqVersionLayout::description)}},
-	                                  {version.title().addr, uint32_t{sizeof(BiqVersionLayout::title)}}})
-		written += direct<crt::fwrite>(c, field, 1u, size, file);
-	const int32_t end = direct<crt::ftell>(c, file);
-	direct<crt::fseek>(c, file, start, seek_set);
-	wr32(c, length, written);
-	direct<crt::fwrite>(c, length, 4u, 1u, file);
-	direct<crt::fseek>(c, file, end, seek_set);
+// A record's shape (writer.h), its length in the file's slot.
+int32_t civ3::biq::write_version(Cpu& c, BiqVersion version, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	w.fields(version.unknown_4(), version.unknown_8(), version.major(), version.minor(), version.description(),
+	         version.title());
+	return w.finish();
 }
 
 // ------------------------------------------------------------ the writer
@@ -251,41 +250,41 @@ int32_t civ3::biq::write_file(Cpu& c, Scenario s, gaddr<const char> path, gaddr<
 	// The sections the writer writes itself: the tag, the count and each
 	// record.
 	const auto inline_section = [&](uint32_t word, uint32_t bits, uint32_t tag, const Field<int32_t>& count,
-	                                uint32_t array, uint32_t size, rc::HostFn write) {
+	                                uint32_t array, uint32_t size, RecordWrite write) {
 		if (!wanted(word, bits)) return;
 		put(c, depth, f, high, tag);
 		put(c, depth, f, low, static_cast<uint32_t>(count.get()));
 		records(c, depth, f, count, array, size, write);
 	};
 	inline_section(0, 1, Building::tag, s.building_count(), s.buildings().addr, elem_size<Building>,
-	               civ3_biq_building_write);
+	               write_record<civ3_biq_building_write>);
 	inline_section(0, 2, Citizen::tag, s.citizen_count(), s.citizens().addr, elem_size<Citizen>,
-	               civ3_biq_citizen_write);
+	               write_record<citizen::write>);
 	inline_section(0, 4, Culture::tag, s.culture_count(), s.cultures().addr, elem_size<Culture>,
-	               civ3_biq_culture_write);
+	               write_record<culture::write>);
 	inline_section(0, 8, Difficulty::tag, s.difficulty_count(), s.difficulties().addr, elem_size<Difficulty>,
-	               civ3_biq_difficulty_write);
-	inline_section(0, 0x10, Era::tag, s.era_count(), s.eras().addr, elem_size<Era>, civ3_biq_era_write);
+	               write_record<difficulty::write>);
+	inline_section(0, 0x10, Era::tag, s.era_count(), s.eras().addr, elem_size<Era>, write_record<era::write>);
 	inline_section(0, 0x20, Espionage::tag, s.espionage_count(), s.espionage().addr, elem_size<Espionage>,
-	               civ3_biq_espionage_write);
+	               write_record<espionage::write>);
 	inline_section(0, 0x40, Experience::tag, s.experience_count(), s.experience().addr, elem_size<Experience>,
-	               civ3_biq_experience_write);
+	               write_record<experience::write>);
 	if (wanted(0, 0x10000)) {
 		// FLAV's object writes its count and records itself.
 		put(c, depth, f, high, flavors_tag);
 		method_at(c, depth, civ3_flavors_write, s.flavors(), {f});
 	}
 	inline_section(0, 0x80, Resource::tag, s.resource_count(), s.resources().addr, elem_size<Resource>,
-	               civ3_resource_write);
+	               write_record<resource::write>);
 	inline_section(0, 0x100, Government::tag, s.government_count(), s.governments().addr, elem_size<Government>,
-	               civ3_biq_government_write);
+	               write_record<civ3_biq_government_write>);
 	if (wanted(0, 0x200)) {
 		put(c, depth, f, high, Rules::tag);
 		put(c, depth, f, low, 1);
 		method_at(c, depth, civ3_biq_rules_write, s.rules().addr, {f});
 	}
 	inline_section(0, 0x400, UnitType::tag, s.unit_type_count(), s.unit_types().addr, elem_size<UnitType>,
-	               civ3_unit_type_write);
+	               write_record<civ3_unit_type_write>);
 	// The others by their writers, in this order.
 	const gaddr<CrtFile> file(f);
 	if (wanted(0, 0x800)) direct_at<write_civilizations>(c, depth, s, file);

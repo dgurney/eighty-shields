@@ -2,6 +2,8 @@
 // four eras, with the names their researchers take.
 #pragma once
 
+#include "civ3/crt/runtime.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3::biq {
@@ -27,4 +29,14 @@ struct Era : View<Era, EraLayout> {
 	CIV3_FIELDS(unread, name, civilopedia_entry, researcher_names, researcher_name_count, unknown_108)
 };
 
+namespace era {
+
+// write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
+int32_t write(rc::Cpu& c, Era r, gaddr<CrtFile> file);
+
+} // namespace era
+
 } // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::era::write, biq_era_write);

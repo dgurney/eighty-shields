@@ -1,8 +1,10 @@
 // A scenario's TECH record, a tech (docs/re/bic.md, "BLDG, TECH, GOVT, RACE
 // and CTZN"): its fields as in the BIQ file, from the length on. The same in
-// both releases; its reader is civ3/game/biq/tech.cpp.
+// both releases; its reader and write are civ3/game/biq/tech.cpp.
 #pragma once
 
+#include "civ3/crt/runtime.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3::biq {
@@ -45,4 +47,14 @@ struct Tech : View<Tech, TechLayout> {
 	static constexpr uint32_t old_flavours = 0x1fc00;
 };
 
+namespace tech {
+
+// write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
+int32_t write(rc::Cpu& c, Tech t, gaddr<CrtFile> file);
+
+} // namespace tech
+
 } // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::tech::write, biq_tech_write);

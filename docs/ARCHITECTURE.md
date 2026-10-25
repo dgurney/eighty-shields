@@ -629,13 +629,19 @@ The scenario file written (`civ3/game/biq/scenario_writer.cpp`, `docs/re/bic.md`
 writing", #161): the writer, VER#'s writer and the fifteen section writers it calls
 (`civ3/include/civ3/game/biq/section_writers.h`), native, on the C runtime's streams (`fflush` is
 native now too). Every save runs the writer, as a saved game holds the scenario. A section is
-its tag and count, then each record by its write, which stays recompiled (#162); the writer
-writes the rules' sections up to PRTO, FLAV's tag and RULE itself, as the original inlines them.
-The tags and counts that `fwrite` gets the addresses of stay where the originals have them: in
-the frame, and in an argument's slot that the original no longer reads (the writer's magic in
-its path's, a section writer's count and VER#'s length in their file's). In the tester the
-scenario has every section's count small or negative (`biqfile-written`), the map a few
-landmasses (`map-tiles`), and the records' writes are stubs, as are the section writers in the
+its tag and count, then each record by its write; the writer writes the rules' sections up to
+PRTO, FLAV's tag and RULE itself, as the original inlines them. The tags and counts that
+`fwrite` gets the addresses of stay where the originals have them: in the frame, and in an
+argument's slot that the original no longer reads (the writer's magic in its path's, a section
+writer's count and VER#'s length in their file's). The records' writes (#162) share one shape,
+`biq::RecordWriter` (`civ3/include/civ3/game/biq/writer.h`): the length as 0 from the file's
+slot, the fields, then the length at its place as the sum of what `fwrite` gave; those that
+are hand-written (#247: CTZN, CULT, DIFF, ERAS, ESPN, EXPR, GOOD, TECH, TFRM, WSIZ and VER#)
+are `native`, each beside its reader (`<record>::write`), and the writer calls them directly,
+the others through their guest ABI (`write_record` in `scenario_writer.cpp`). In the tester the
+scenario has every section's count small or negative, with as many records of random bytes
+where their write is hand-written (`biqfile-written`), the map a few landmasses (`map-tiles`),
+and the records' writes that stay recompiled are stubs, as are the section writers in the
 writer's tests.
 
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,

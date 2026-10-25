@@ -7305,8 +7305,8 @@ recompiled = true
 # (biqfile-written, tools/recomp/tests/scenario_file.py), the file a stream
 # of the stdio world (the writer's a path of it, which it opens), and the
 # map, for the map's sections, a map of a few tiles and landmasses
-# (map-tiles). The records' writes (#162's) are stubs, and in the writer's
-# tests the section writers too, which have their own.
+# (map-tiles). The records' writes that stay recompiled (#162's) are stubs,
+# and in the writer's tests the section writers too, which have their own.
 
 [scenario_write_file]
 steam = 0x005a48a0
@@ -7320,7 +7320,6 @@ steam = 0x005f78d0
 gog = 0x005e8080
 args = ["ecx=section-object:version", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
-returns = "none"
 level = "native"
 
 [scenario_write_cities]
@@ -7445,6 +7444,81 @@ thread = { 8 = "int32", 0xc = "int32" }
 returns = "none"
 level = "native"
 
+# The records' writes that are hand-written (civ3/include/civ3/game/biq/writer.h,
+# each beside its reader): the record's length, its fields and the length
+# again at its place, of a record of random bytes to a stream of the stdio
+# world, which may take fewer bytes than it is given or fail.
+
+[biq_citizen_write]
+steam = 0x005efe00
+gog = 0x005e05b0
+args = ["ecx=pointer:0x80", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[biq_culture_write]
+steam = 0x005f08b0
+gog = 0x005e1070
+args = ["ecx=pointer:0x5c", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[biq_difficulty_write]
+steam = 0x005f0ad0
+gog = 0x005e1290
+args = ["ecx=pointer:0x7c", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[biq_era_write]
+steam = 0x005f0ee0
+gog = 0x005e16a0
+args = ["ecx=pointer:0x10c", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[biq_espionage_write]
+steam = 0x005f10a0
+gog = 0x005e1860
+args = ["ecx=pointer:0xec", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[biq_experience_write]
+steam = 0x005f1260
+gog = 0x005e1a20
+args = ["ecx=pointer:0x2c", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[resource_write]
+steam = 0x005f2fa0
+gog = 0x005e3740
+args = ["ecx=pointer:0x5c", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[biq_tech_write]
+steam = 0x005f7c90
+gog = 0x005e8440
+args = ["ecx=pointer:0x74", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[biq_worker_job_write]
+steam = 0x005f8050
+gog = 0x005e8800
+args = ["ecx=pointer:0x74", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[biq_world_size_write]
+steam = 0x00607010
+gog = 0x005f7270
+args = ["ecx=pointer:0x54", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
 # What they call that is recompiled, which the tester stubs: the records'
 # writes (file), of the rules' records, FLAV's object (which writes its
 # count and records itself), RULE's and GAME's objects, the map's world
@@ -7455,44 +7529,9 @@ steam = 0x005ef330
 gog = 0x005dfae0
 recompiled = true
 
-[biq_citizen_write]
-steam = 0x005efe00
-gog = 0x005e05b0
-recompiled = true
-
-[biq_culture_write]
-steam = 0x005f08b0
-gog = 0x005e1070
-recompiled = true
-
-[biq_difficulty_write]
-steam = 0x005f0ad0
-gog = 0x005e1290
-recompiled = true
-
-[biq_era_write]
-steam = 0x005f0ee0
-gog = 0x005e16a0
-recompiled = true
-
-[biq_espionage_write]
-steam = 0x005f10a0
-gog = 0x005e1860
-recompiled = true
-
-[biq_experience_write]
-steam = 0x005f1260
-gog = 0x005e1a20
-recompiled = true
-
 [flavors_write]
 steam = 0x005379c0
 gog = 0x0052d530
-recompiled = true
-
-[resource_write]
-steam = 0x005f2fa0
-gog = 0x005e3740
 recompiled = true
 
 [biq_government_write]
@@ -7545,19 +7584,9 @@ steam = 0x005f7b80
 gog = 0x005e8330
 recompiled = true
 
-[biq_tech_write]
-steam = 0x005f7c90
-gog = 0x005e8440
-recompiled = true
-
 [terrain_write]
 steam = 0x005f8740
 gog = 0x005e8ef0
-recompiled = true
-
-[biq_worker_job_write]
-steam = 0x005f8050
-gog = 0x005e8800
 recompiled = true
 
 [tile_write_biq]
@@ -7578,9 +7607,4 @@ recompiled = true
 [world_map_write]
 steam = 0x00603e50
 gog = 0x005f3fd0
-recompiled = true
-
-[biq_world_size_write]
-steam = 0x00607010
-gog = 0x005f7270
 recompiled = true

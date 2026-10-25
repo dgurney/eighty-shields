@@ -1,10 +1,12 @@
 // The scenario's resources, its GOOD section (docs/re/bic.md, "PRTO, TERR
 // and GOOD"): one record per resource, whose fields are the file's from the
 // record's length on, the same in both releases. A tile's resource is its
-// index in the scenario's array. The reader and the constructor are in
-// civ3/game/biq/resource.cpp.
+// index in the scenario's array. The reader, the constructor and the write
+// are in civ3/game/biq/resource.cpp.
 #pragma once
 
+#include "civ3/crt/runtime.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3::biq {
@@ -43,4 +45,14 @@ struct Resource : View<Resource, ResourceLayout> {
 	enum Type : int32_t { bonus = 0, luxury = 1, strategic = 2 };
 };
 
+namespace resource {
+
+// write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
+int32_t write(rc::Cpu& c, Resource r, gaddr<CrtFile> file);
+
+} // namespace resource
+
 } // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::resource::write, resource_write);

@@ -2,6 +2,8 @@
 // sections"): mines, roads, airfields and the others.
 #pragma once
 
+#include "civ3/crt/runtime.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3::biq {
@@ -39,4 +41,14 @@ struct WorkerJob : View<WorkerJob, WorkerJobLayout> {
 	};
 };
 
+namespace worker_job {
+
+// write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
+int32_t write(rc::Cpu& c, WorkerJob r, gaddr<CrtFile> file);
+
+} // namespace worker_job
+
 } // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::worker_job::write, biq_worker_job_write);

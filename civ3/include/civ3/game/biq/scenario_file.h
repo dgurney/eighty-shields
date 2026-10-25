@@ -59,8 +59,9 @@ uint32_t file_adler32(rc::Cpu& c, Scenario s, gaddr<const char> path);
 int32_t write_file(rc::Cpu& c, Scenario s, gaddr<const char> path, gaddr<uint32_t> mask);
 
 // VER#'s record to `file`: its length, its fields after it, and then the
-// length again, at its place, as the sum of what fwrite wrote of them.
-void write_version(rc::Cpu& c, BiqVersion version, gaddr<CrtFile> file);
+// length again, at its place, as the sum of what fwrite wrote of them
+// (writer.h). Returns fseek's result.
+int32_t write_version(rc::Cpu& c, BiqVersion version, gaddr<CrtFile> file);
 
 } // namespace civ3::biq
 

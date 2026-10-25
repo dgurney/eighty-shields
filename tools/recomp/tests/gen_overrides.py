@@ -1720,19 +1720,17 @@ GAME_STUBS = {
     "map_finish_continents": Guest(0, RESULT + ("ret",), this=True, game=True),
     # What the scenario's writer calls (civ3/game/biq/scenario_writer.cpp):
     # its section writers, which have tests of their own, and the records'
-    # writes, which write to the file (thiscall (file)). The call log has
-    # them with their objects and the file.
+    # writes that stay recompiled, which write to the file (thiscall (file)).
+    # The call log has them with their objects and the file.
     **{name: Guest(1, RESULT + ("ret 4",), this=True, game=True) for name in (
         "scenario_write_cities", "scenario_write_colonies", "scenario_write_continents", "scenario_write_game_setup",
         "scenario_write_leaders", "scenario_write_civilizations", "scenario_write_start_locations",
         "scenario_write_techs", "scenario_write_terrains", "scenario_write_worker_jobs", "scenario_write_tiles",
         "scenario_write_units", "scenario_write_world_characteristics", "scenario_write_world_map",
-        "scenario_write_world_sizes", "biq_building_write", "biq_citizen_write", "biq_culture_write",
-        "biq_difficulty_write", "biq_era_write", "biq_espionage_write", "biq_experience_write", "flavors_write",
-        "resource_write", "biq_government_write", "biq_rules_write", "unit_type_write", "biq_city_write",
-        "biq_colony_write", "continent_write", "biq_game_setup_write", "biq_leader_write", "biq_civilization_write",
-        "biq_start_location_write", "biq_tech_write", "terrain_write", "biq_worker_job_write", "tile_write_biq",
-        "biq_unit_write", "world_characteristics_write", "world_map_write", "biq_world_size_write")},
+        "scenario_write_world_sizes", "biq_building_write", "flavors_write", "biq_government_write",
+        "biq_rules_write", "unit_type_write", "biq_city_write", "biq_colony_write", "continent_write",
+        "biq_game_setup_write", "biq_leader_write", "biq_civilization_write", "biq_start_location_write",
+        "terrain_write", "tile_write_biq", "biq_unit_write", "world_characteristics_write", "world_map_write")},
     # What a player's production phase calls (civ3/game/player_production.cpp):
     # the direction toward the sea, which it writes (0 to 7, from the
     # result's second byte) through its fourth argument, and the others, which
@@ -1858,16 +1856,12 @@ STUBS = {
               0x005a54c0: "scenario_write_tiles", 0x005a5540: "scenario_write_units",
               0x005a55c0: "scenario_write_world_characteristics", 0x005a5610: "scenario_write_world_map",
               0x005a5660: "scenario_write_world_sizes", 0x005ef330: "biq_building_write",
-              0x005efe00: "biq_citizen_write", 0x005f08b0: "biq_culture_write", 0x005f0ad0: "biq_difficulty_write",
-              0x005f0ee0: "biq_era_write", 0x005f10a0: "biq_espionage_write", 0x005f1260: "biq_experience_write",
-              0x005379c0: "flavors_write", 0x005f2fa0: "resource_write", 0x005f3380: "biq_government_write",
-              0x005f6b70: "biq_rules_write", 0x005f4790: "unit_type_write", 0x005f0300: "biq_city_write",
-              0x005f0620: "biq_colony_write", 0x005f0790: "continent_write", 0x005f27f0: "biq_game_setup_write",
-              0x005f4010: "biq_leader_write", 0x005f5740: "biq_civilization_write",
-              0x005f7b80: "biq_start_location_write", 0x005f7c90: "biq_tech_write", 0x005f8740: "terrain_write",
-              0x005f8050: "biq_worker_job_write", 0x005f9880: "tile_write_biq", 0x005fa750: "biq_unit_write",
-              0x005fa890: "world_characteristics_write", 0x00603e50: "world_map_write",
-              0x00607010: "biq_world_size_write"},
+              0x005379c0: "flavors_write", 0x005f3380: "biq_government_write", 0x005f6b70: "biq_rules_write",
+              0x005f4790: "unit_type_write", 0x005f0300: "biq_city_write", 0x005f0620: "biq_colony_write",
+              0x005f0790: "continent_write", 0x005f27f0: "biq_game_setup_write", 0x005f4010: "biq_leader_write",
+              0x005f5740: "biq_civilization_write", 0x005f7b80: "biq_start_location_write",
+              0x005f8740: "terrain_write", 0x005f9880: "tile_write_biq", 0x005fa750: "biq_unit_write",
+              0x005fa890: "world_characteristics_write", 0x00603e50: "world_map_write"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -1951,16 +1945,12 @@ STUBS = {
             0x00597c20: "scenario_write_tiles", 0x00597ca0: "scenario_write_units",
             0x00597d10: "scenario_write_world_characteristics", 0x00597d60: "scenario_write_world_map",
             0x00597db0: "scenario_write_world_sizes", 0x005dfae0: "biq_building_write",
-            0x005e05b0: "biq_citizen_write", 0x005e1070: "biq_culture_write", 0x005e1290: "biq_difficulty_write",
-            0x005e16a0: "biq_era_write", 0x005e1860: "biq_espionage_write", 0x005e1a20: "biq_experience_write",
-            0x0052d530: "flavors_write", 0x005e3740: "resource_write", 0x005e3b20: "biq_government_write",
-            0x005e7320: "biq_rules_write", 0x005e4f20: "unit_type_write", 0x005e0ab0: "biq_city_write",
-            0x005e0dd0: "biq_colony_write", 0x005e0f50: "continent_write", 0x005e2f90: "biq_game_setup_write",
-            0x005e47b0: "biq_leader_write", 0x005e5ee0: "biq_civilization_write",
-            0x005e8330: "biq_start_location_write", 0x005e8440: "biq_tech_write", 0x005e8ef0: "terrain_write",
-            0x005e8800: "biq_worker_job_write", 0x005ea030: "tile_write_biq", 0x005eaf00: "biq_unit_write",
-            0x005eb040: "world_characteristics_write", 0x005f3fd0: "world_map_write",
-            0x005f7270: "biq_world_size_write"},
+            0x0052d530: "flavors_write", 0x005e3b20: "biq_government_write", 0x005e7320: "biq_rules_write",
+            0x005e4f20: "unit_type_write", 0x005e0ab0: "biq_city_write", 0x005e0dd0: "biq_colony_write",
+            0x005e0f50: "continent_write", 0x005e2f90: "biq_game_setup_write", 0x005e47b0: "biq_leader_write",
+            0x005e5ee0: "biq_civilization_write", 0x005e8330: "biq_start_location_write",
+            0x005e8ef0: "terrain_write", 0x005ea030: "tile_write_biq", 0x005eaf00: "biq_unit_write",
+            0x005eb040: "world_characteristics_write", 0x005f3fd0: "world_map_write"},
 }
 
 

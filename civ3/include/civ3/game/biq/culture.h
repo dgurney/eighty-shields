@@ -2,6 +2,8 @@
 // (docs/re/bic.md, "The other sections"), from "in awe of" to "disdainful of".
 #pragma once
 
+#include "civ3/crt/runtime.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3::biq {
@@ -32,4 +34,14 @@ struct Culture : View<Culture, CultureLayout> {
 	            initial_resistance_chance, continued_resistance_chance)
 };
 
+namespace culture {
+
+// write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
+int32_t write(rc::Cpu& c, Culture r, gaddr<CrtFile> file);
+
+} // namespace culture
+
 } // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::culture::write, biq_culture_write);

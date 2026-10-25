@@ -1,9 +1,10 @@
 // The resources' records (docs/re/bic.md, "PRTO, TERR and GOOD"): their
-// constructor, the scenario's resize of their array and their reader. The
-// loader reads the GOOD section itself, with this reader for each record:
-// its code for the section is the loader's, which stays recompiled. The
-// code is the same in both releases.
+// constructor, the scenario's resize of their array, their reader and their
+// write. The loader reads the GOOD section itself, with this reader for each
+// record, and the writer writes it with the write. The code is the same in
+// both releases.
 
+#include "civ3/game/biq/writer.h"
 #include "records.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
@@ -65,3 +66,16 @@ CIV3_THISCALL(resource_read, 1) {
 	in.field(r.food().addr, 0xc);
 	return in.finish();
 }
+
+// write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
+// in the reader's order, the yields as one as it reads them. Returns
+// fseek's result.
+int32_t civ3::biq::resource::write(rc::Cpu& c, Resource r, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	w.fields(r.name(), r.civilopedia_entry(), r.type(), r.appearance_ratio(), r.disappearance_probability(),
+	         r.icon(), r.required_tech());
+	w.field(r.food().addr, 0xc);
+	return w.finish();
+}
+
+CIV3_ADAPTER(resource_write, civ3::biq::resource::write);

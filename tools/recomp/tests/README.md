@@ -554,7 +554,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   its tiles, and the landmasses' constructor, reset, clear, addition and
   completion, the clear setting the map's 0x150 to -1 as the game's does),
   the section writers that the scenario's writer calls, which have tests of
-  their own, and the records' writes, which write to the file,
+  their own, and the records' writes that stay recompiled, which write to
+  the file,
   the removal of a tile's animated effect, which works on a
   list of the game's, the queries of who holds a tile and how many units
   are on it, which search the game's lists and answer from the queue (-1 or

@@ -1,9 +1,10 @@
 // The scenario's techs, its TECH section (docs/re/bic.md, "BLDG, TECH, GOVT,
-// RACE and CTZN"): a record's init and reader, and the array's resize. The
-// section's reader is inline in the scenario's loader, which stays
-// recompiled. The code is the same in both releases.
+// RACE and CTZN"): a record's init, reader and write, and the array's
+// resize. The section's reader is inline in the scenario's loader. The code
+// is the same in both releases.
 
 #include "civ3/game/scenario.h"
+#include "civ3/game/biq/writer.h"
 #include "records.h"
 
 CIV3_HAND_WRITTEN(biq_tech_init);
@@ -71,3 +72,14 @@ CIV3_THISCALL(scenario_resize_techs, 1) {
 	return civ3::biq::resize_records(c, s.techs().addr, s.tech_count().addr, static_cast<int32_t>(A(0)),
 	                                 civ3::elem_size<Tech>, civ3_biq_tech_init);
 }
+
+// write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
+// in the reader's order. Returns fseek's result.
+int32_t civ3::biq::tech::write(rc::Cpu& c, Tech t, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	w.fields(t.name(), t.civilopedia(), t.cost(), t.era(), t.icon(), t.x(), t.y(), t.prerequisites(), t.flags(),
+	         t.flavours(), t.format());
+	return w.finish();
+}
+
+CIV3_ADAPTER(biq_tech_write, civ3::biq::tech::write);

@@ -1,8 +1,9 @@
 // The scenario's CULT records (docs/re/bic.md, "The other sections"): their
-// reader, and the scenario's search for the lowest of their ratios, which
-// the loader makes after reading them.
+// reader and write, and the scenario's search for the lowest of their
+// ratios, which the loader makes after reading them.
 
 #include "civ3/game/biq/reader.h"
+#include "civ3/game/biq/writer.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 
@@ -37,3 +38,14 @@ CIV3_THISCALL(biq_culture_read, 1) {
 	          {r.continued_resistance_chance().addr, 4}});
 	return in.finish();
 }
+
+// write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
+// in the reader's order. Returns fseek's result.
+int32_t civ3::biq::culture::write(rc::Cpu& c, Culture r, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	w.fields(r.name(), r.propaganda_chance(), r.ratio_percent(), r.ratio_denominator(), r.ratio_numerator(),
+	         r.initial_resistance_chance(), r.continued_resistance_chance());
+	return w.finish();
+}
+
+CIV3_ADAPTER(biq_culture_write, civ3::biq::culture::write);

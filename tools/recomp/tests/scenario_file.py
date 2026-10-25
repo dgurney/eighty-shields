@@ -35,8 +35,9 @@ Kinds (README.md, "overrides"):
   LEAD records;
 - biqfile-written: the scenario that the writer writes, sections.py's with
   the count of every section's records small, 0 or negative (the same for
-  each in the edge states), the arrays somewhere (the records' writes are
-  stubs), and the first human player among the LEAD records or -1;
+  each in the edge states), the arrays of as many records of random bytes
+  where the records' writes are hand-written (those that stay recompiled
+  are stubs), and the first human player among the LEAD records or -1;
 - biqfile-mask: the request mask, five words: all, none, the default
   rules', a group's, and words of random bits;
 - biqfile-title and biqfile-description (globals): the game's scenario's
@@ -102,15 +103,19 @@ RULES_FILES = [b"", b"", b"", b"r.bic", b"conquests.biq"]
 # scenario's name from.
 NAMES = [b"s.biq", b"d\\s.biq", b"s", b".biq", b"a.b.biq", b"S.BIQ"]
 
-# The counts and arrays of the sections whose counts sections.py's scenario
-# leaves as random bytes (BLDG, CTZN, GOOD, GOVT, PRTO, RACE, TECH, TERR),
-# and LEAD's, which the writer tests; the counts that biqfile-written's edge
-# states give them all.
-WRITTEN = {0x878: 0xBA4, 0x880: 0xBA8, 0x89C: 0x3CCC, 0x8A0: 0x3CD0, 0x8A8: 0x3CD8, 0x8AC: 0x3CC8,
-           0x8B4: 0x3E18, 0x8BC: 0x3E20, LEADER_COUNT: 0x3CD4}
+# The count and array of each section of an array of records that the
+# writer writes, those whose counts sections.py's scenario leaves as random
+# bytes (BLDG, CTZN, GOOD, GOVT, PRTO, RACE, TECH, TERR) and sections.py's,
+# with the size of a record where the record's write is hand-written and
+# reads it, else 0: a stub reads none, and the data region has no room for
+# every record of all; the counts that biqfile-written's edge states give
+# them all.
+WRITTEN_BY_HAND = {"culture", "difficulty", "era", "espionage", "experience", "worker_job", "world_size"}
+WRITTEN = {0x878: (0xBA4, 0), 0x880: (0xBA8, 0x80), 0x89C: (0x3CCC, 0x5C), 0x8A0: (0x3CD0, 0),
+           0x8A8: (0x3CD8, 0), 0x8AC: (0x3CC8, 0), 0x8B4: (0x3E18, 0x74), 0x8BC: (0x3E20, 0)} | {
+    sections.SCENARIO.offset(count): (sections.SCENARIO.offset(field), size if name in WRITTEN_BY_HAND else 0)
+    for name, (count, field, size, _) in sections.SECTIONS.items()}
 WRITTEN_COUNTS = [0, 1, 3, M32, 0x80000000]
-# The sections that sections.py's scenario has the counts of.
-WRITTEN_SECTIONS = [count for count, _, _, _ in sections.SECTIONS.values()]
 
 KINDS = {"biqfile-scenario": len(sections.VERSIONS), "biqfile-mask": len(MASKS), "biqfile-path": len(PATHS),
          "biqfile-title": 2, "biqfile-description": 2, "biqfile-written": len(WRITTEN_COUNTS)}
@@ -371,20 +376,20 @@ def scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
 def written(rng: random.Random, lay, st, edge: int | None) -> int:
     """The scenario that the writer writes: every section's count small, 0
     or negative (each WRITTEN_COUNTS[edge] in the edge states), its arrays
-    of random bytes (the records' writes, stubs, do not read them), and the
-    first human player one of the LEAD records, or -1."""
+    as many records of random bytes where the records' writes are
+    hand-written (WRITTEN), and the first human player one of the LEAD
+    records, or -1."""
     obj = sections.scenario_object(rng, lay, st, edge)
 
     def count() -> int:
         return WRITTEN_COUNTS[edge] if edge is not None else rng.randrange(4) if rng.random() < 0.85 else \
             rng.choice(WRITTEN_COUNTS)
 
-    for at, array in WRITTEN.items():
-        st.write(obj + at, d(count()))
-        st.write(obj + array, d(lay.place(4, 0)))
-    if edge is not None:
-        for name in WRITTEN_SECTIONS:
-            st.write(obj + sections.SCENARIO.offset(name), d(WRITTEN_COUNTS[edge]))
+    for at, (array, size) in WRITTEN.items():
+        n = count()
+        st.write(obj + at, d(n))
+        records = n if size and n < 0x80000000 else 0
+        st.write(obj + array, d(sections.array(rng, lay, st, records, size)))
     st.write(obj + FIRST_HUMAN_PLAYER, d(rng.choice((-1, 0, 1, 2, 0x80000000))))
     return obj
 

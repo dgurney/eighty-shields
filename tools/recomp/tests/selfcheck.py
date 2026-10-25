@@ -1114,14 +1114,21 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("scenario_write_file", "writes TERR before TFRM", planted_source(
         os.path.join("game", "biq", "scenario_writer.cpp"), ("\tif (wanted(0, 0x4000)) direct_at<write_worker_jobs>(c, depth, s, file);\n\tif (wanted(0, 0x2000)) direct_at<write_terrains>(c, depth, s, file);\n",
               "\tif (wanted(0, 0x2000)) direct_at<write_terrains>(c, depth, s, file);\n\tif (wanted(0, 0x4000)) direct_at<write_worker_jobs>(c, depth, s, file);\n", 1))),
-    ("biq_version_write", "writes a length one short", planted_source(
-        os.path.join("game", "biq", "scenario_writer.cpp"), ("wr32(c, length, written);", "wr32(c, length, written - 1);", 1))),
+    ("biq_version_write", "leaves out the title", planted_source(
+        os.path.join("game", "biq", "scenario_writer.cpp"), ("version.description(),\n\t         version.title());", "version.description());", 1))),
     ("scenario_write_techs", "steps through the techs by the terrains' size", planted_source(
         os.path.join("game", "biq", "scenario_writer.cpp"), ("s.techs().addr, elem_size<Tech>", "s.techs().addr, elem_size<Terrain>", 1))),
     ("scenario_write_tiles", "writes one tile more", planted_source(
         os.path.join("game", "biq", "scenario_writer.cpp"), ("i < int32_t{map.tile_count()}; ++i)", "i <= int32_t{map.tile_count()}; ++i)", 1))),
     ("scenario_write_continents", "counts the landmasses by their indexes alone", planted_source(
         os.path.join("game", "biq", "scenario_writer.cpp"), ("count_at(c), static_cast<uint32_t>(continent_count(map))", "count_at(c), static_cast<uint32_t>(map.unknown_228() - map.unknown_224() + 1)", 1))),
+    # The records' writes.
+    ("biq_citizen_write", "writes the rates as one dword", planted_source(
+        os.path.join("game", "biq", "citizen.cpp"), ("w.field(z.luxury().addr, 0xc);", "w.field(z.luxury().addr, 4);", 1))),
+    ("biq_tech_write", "writes the flavours before the flags", planted_source(
+        os.path.join("game", "biq", "tech.cpp"), ("t.flags(),\n\t         t.flavours()", "t.flavours(),\n\t         t.flags()", 1))),
+    ("biq_world_size_write", "leaves out the unknown bytes", planted_source(
+        os.path.join("game", "biq", "world_size.cpp"), ("r.tech_rate(), r.unknown_0c(), r.name()", "r.tech_rate(), r.name()", 1))),
     # The PCX decoders' (the pcx test, with the edge cases and the lines),
     # each in Steam's code and in GOG's.
     ("pcx_decode8", "and pcx_decode16 take a run one pixel longer", planted_pcx(

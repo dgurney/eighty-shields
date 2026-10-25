@@ -343,12 +343,14 @@ its callers merge the rest of eax, the record's address, which it leaves 0
 or 1 as a bool. They call the vector's
 methods, which stay recompiled, as the original does. GOOD's section is
 the loader's, and the writers are the scenario writer's ("Loading and
-writing"), but for the records' writes, which stay recompiled. The tester stubs
-the C runtime's array iterators, which call the copies of the constructors
-and destructors that the code passes by their game entries, and the error
-message (`tools/recomp/tests/README.md`); the copies of `default_landmark`
-hold its switch's table of indexes, so that its tests and those of TERR's
-reader run it.
+writing"). GOOD's records' write is hand-written too, `native`
+(`resource::write`, "Loading and writing"); PRTO's and TERR's stay
+recompiled (#248). The tester stubs the C runtime's array iterators,
+which call the copies of the constructors and destructors that the code
+passes by their game entries, and the error message
+(`tools/recomp/tests/README.md`); the copies of `default_landmark` hold its
+switch's table of indexes, so that its tests and those of TERR's reader run
+it.
 
 ## BLDG, TECH, GOVT, RACE and CTZN
 
@@ -367,14 +369,16 @@ inline in the loader (0x005a1ab0 / 0x00594290: TECH at 0x005a1f59 to
 0x005a1ff4 / 0x00594742 to 0x005947d2, CTZN at 0x005a207b to 0x005a2118 /
 0x00594864 to 0x005948f6), which is hand-written ("Loading and writing"), as
 are the section writers (with the writer, which writes BLDG and CTZN
-itself); the records' writes stay recompiled.
+itself). Of the records' writes, TECH's and CTZN's are hand-written,
+`native` ("Loading and writing"); BLDG's, GOVT's and RACE's stay
+recompiled (#248).
 
 | Function | Steam | GOG | Convention |
 |---|---|---|---|
 | BLDG: init*, read(file)*, write(file) | 0x005ef170, 0x005ef790, 0x005ef330 | 0x005df920, 0x005dff40, 0x005dfae0 | `ret`, `ret 4`, `ret 4` |
 | BLDG: resize(count)*, section reader(file)* | 0x005a91e0, 0x005a2820 | 0x0059b6a0, 0x00594ff0 | `ret 4` |
-| TECH: init*, read*, write, resize*, section writer* | 0x005f7c30, 0x005f7e00, 0x005f7c90, 0x005a9f00, 0x005a5340 | 0x005e83e0, 0x005e85b0, 0x005e8440, 0x0059c2c0, 0x00597ac0 | |
-| CTZN: constructor*, read*, write, resize* | 0x005efd90, 0x005eff20, 0x005efe00, 0x005a93a0 | 0x005e0540, 0x005e06d0, 0x005e05b0, 0x0059b820 | |
+| TECH: init*, read*, write*, resize*, section writer* | 0x005f7c30, 0x005f7e00, 0x005f7c90, 0x005a9f00, 0x005a5340 | 0x005e83e0, 0x005e85b0, 0x005e8440, 0x0059c2c0, 0x00597ac0 | |
+| CTZN: constructor*, read*, write*, resize* | 0x005efd90, 0x005eff20, 0x005efe00, 0x005a93a0 | 0x005e0540, 0x005e06d0, 0x005e05b0, 0x0059b820 | |
 | GOVT: constructor*, destructor*, deleting destructor (vtable slot 0, `ret 4`) | 0x005f3280, 0x004039a0, 0x00403930 | 0x005e3a20, 0x004034d0, 0x00403460 | |
 | GOVT: set_relations(count, allocate)* (`ret 8`), read*, write, resize*, section reader* | 0x005f31e0, 0x005f36e0, 0x005f3380, 0x005a9a70, 0x005a3310 | 0x005e3980, 0x005e3e80, 0x005e3b20, 0x0059be40, 0x00595ae0 | |
 | RACE: base constructor*, constructor*, destructor* | 0x005f5420, 0x005aa320, 0x005a9040 | 0x005e5bc0, 0x0059c660, 0x0059b500 | |
@@ -648,13 +652,13 @@ index, without checking the count.
 
 | What | Steam | GOG | Hand-written |
 |---|---|---|---|
-| CULT reader, find_lowest_culture_ratio | 0x005f09c0, 0x005a7000 | 0x005e1180, 0x00599550 | yes |
-| DIFF reader, section reader | 0x005f0ca0, 0x005a2af0 | 0x005e1460, 0x005952c0 | yes |
-| ERAS reader, clear_researchers | 0x005f0fd0, 0x005f0ec0 | 0x005e1790, 0x005e1680 | yes |
-| ESPN reader, section reader | 0x005f1190, 0x005a3120 | 0x005e1950, 0x005958f0 | yes |
-| EXPR reader | 0x005f1310 | 0x005e1ad0 | yes |
-| TFRM constructor, reader, section reader | 0x005f7fe0, 0x005f8140, 0x005a41b0 | 0x005e8790, 0x005e88f0, 0x00596990 | yes |
-| WSIZ reader, section reader | 0x00607130, 0x005a4800 | 0x005f7390, 0x00596fd0 | yes |
+| CULT reader, find_lowest_culture_ratio, write | 0x005f09c0, 0x005a7000, 0x005f08b0 | 0x005e1180, 0x00599550, 0x005e1070 | yes |
+| DIFF reader, section reader, write | 0x005f0ca0, 0x005a2af0, 0x005f0ad0 | 0x005e1460, 0x005952c0, 0x005e1290 | yes |
+| ERAS reader, clear_researchers, write | 0x005f0fd0, 0x005f0ec0, 0x005f0ee0 | 0x005e1790, 0x005e1680, 0x005e16a0 | yes |
+| ESPN reader, section reader, write | 0x005f1190, 0x005a3120, 0x005f10a0 | 0x005e1950, 0x005958f0, 0x005e1860 | yes |
+| EXPR reader, write | 0x005f1310, 0x005f1260 | 0x005e1ad0, 0x005e1a20 | yes |
+| TFRM constructor, reader, section reader, write | 0x005f7fe0, 0x005f8140, 0x005a41b0, 0x005f8050 | 0x005e8790, 0x005e88f0, 0x00596990, 0x005e8800 | yes |
+| WSIZ reader, section reader, write | 0x00607130, 0x005a4800, 0x00607010 | 0x005f7390, 0x00596fd0, 0x005f7270 | yes |
 | resize: CULT, DIFF, ERAS, ESPN, EXPR, TFRM, WSIZ | the table above | | yes |
 | LEAD constructor, reset `(human)`, destructor, reader, section reader | 0x005a9bc0, 0x005f3c60, 0x00403a50, 0x005f3cf0, 0x005a33b0 | 0x0059bf90, 0x005e4400, 0x00403570, 0x005e4490, 0x00595b80 | yes |
 | LEAD set_start_tech_count, set_start_unit_count `(n)` | 0x005f4240, 0x005f4320 | 0x005e49e0, 0x005e4ac0 | yes |
@@ -1043,19 +1047,45 @@ TILE, CONT, SLOC, CITY, UNIT, CLNY, then GAME and LEAD. It flushes the file,
 sets `biq_size` from `ftell` and closes it, and gives 0. It reads only the
 mask's first three words. A section is its tag and its count, `fwrite(&x,
 4, 1)` each, then each record by its write `(file)`, with the count and the
-array read again before each record (the records' writes, #162's, stay
-recompiled). The writer writes BLDG to PRTO itself, as the original inlines
-them: FLAV is its tag and then the FLAV object's write, which writes the
-rest; RULE a count of 1 and the RULE object. The section writers (below)
+array read again before each record (the records' writes, below). The
+writer writes BLDG to PRTO itself, as the original inlines them: FLAV is
+its tag and then the FLAV object's write, which writes the rest; RULE a
+count of 1 and the RULE object. The section writers (below)
 write the others. A saved game holds the scenario through it: saving writes
 it to a temporary file, maps that and copies it into the saved game after
-the "BIC " record; loading does the reverse and loads the file. The debug
+the "BIC " record; loading does the reverse and loads the file. The save's
+mask is `{-1, 0, -1, -1, -1}`: the rules, GAME and LEAD, never the map's
+sections, and no rules where the scenario's default rules are those it
+loaded last (0x005a91c0 inlined: `loaded`, a `rules_kind` that is not 0,
+and `default_rules_kind` equal to it, bytes 0x1e, 0x1c and 0x1d), which a
+load of the saved game takes from the default rules' file again. The debug
 output (the version saved, a file it cannot open) goes to the empty logger.
 
-**VER#'s writer** notes `ftell`, writes the record's length as 0, then the
-fields from `unknown_4` to the title, `fwrite(field, 1, size)` each, seeks
-back and writes the length again as the sum of what those `fwrite`s gave
-(0x2d0 for a whole record), and seeks to where it was.
+**A record's write** `(file)`, thiscall `ret 4`, has the shape that most
+of the 27 between 0x005ef330 and 0x00607010 share, VER#'s among them: it
+notes `ftell`, writes the record's length as 0 (`fwrite(&length, 4, 1)`),
+then each field, `fwrite(field, 1, size)`, notes `ftell` again, seeks back
+to the first, writes the length again and seeks to the second (`SEEK_SET`
+both), whose result it returns. The length is the sum of what those
+`fwrite`s gave, which it adds up in the length's own dword from the 0 on,
+not the difference of the two `ftell`s: the same for a stream that takes
+every byte (0x2d0 for VER#'s record), but a stream that takes fewer bytes
+(one opened for reading, a full disk) gets a length of what it took. The
+length's dword is the file's argument slot, which the write no longer reads
+once it holds the file in a register. The fields are written one `fwrite`
+each, a group of the reader's (DIFF's dwords, ERAS' counts) as as many, in
+the reader's order and with the reader's sizes, so that the reader's
+fields of several (CTZN's rates, GOOD's yields, TECH's prerequisites,
+TFRM's resources) are one `fwrite` too. Whatever a record holds is
+written, the bytes that the constructor or the init left as they were
+where the file did not have them among them (WSIZ's `unknown_0c`, TECH's
+`icon`).
+
+The hand-written writes (`civ3/include/civ3/game/biq/writer.h`, each
+beside its record's reader, `native`) are VER#'s, CTZN's, CULT's, DIFF's,
+ERAS', ESPN's, EXPR's, GOOD's, TECH's, TFRM's and WSIZ's; the writer and
+the section writers call them directly, and the others (#248 to #252)
+through their guest ABI.
 
 The magic, the tags, the counts and VER#'s length are written from the
 locals whose addresses `fwrite` gets: the writer's magic from its path's

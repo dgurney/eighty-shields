@@ -2,6 +2,8 @@
 // "The other sections"): Conscript, Regular, Veteran and Elite.
 #pragma once
 
+#include "civ3/crt/runtime.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3::biq {
@@ -23,4 +25,14 @@ struct Experience : View<Experience, ExperienceLayout> {
 	CIV3_FIELDS(unread, name, base_hit_points, retreat_bonus)
 };
 
+namespace experience {
+
+// write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
+int32_t write(rc::Cpu& c, Experience r, gaddr<CrtFile> file);
+
+} // namespace experience
+
 } // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::experience::write, biq_experience_write);

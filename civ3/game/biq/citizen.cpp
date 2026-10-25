@@ -1,9 +1,11 @@
 // The scenario's kinds of citizens, its CTZN section (docs/re/bic.md, "BLDG,
-// TECH, GOVT, RACE and CTZN"): a record's constructor and reader, and the
-// array's resize. The section's reader is inline in the scenario's loader,
-// which stays recompiled. The code is the same in both releases.
+// TECH, GOVT, RACE and CTZN"): a record's constructor, reader and write, and
+// the array's resize. The section's reader is inline in the scenario's
+// loader, its writer in the scenario's writer. The code is the same in both
+// releases.
 
 #include "civ3/game/scenario.h"
+#include "civ3/game/biq/writer.h"
 #include "records.h"
 
 CIV3_HAND_WRITTEN(biq_citizen_construct);
@@ -56,3 +58,16 @@ CIV3_THISCALL(scenario_resize_citizens, 1) {
 	return civ3::biq::resize_records(c, s.citizens().addr, s.citizen_count().addr, static_cast<int32_t>(A(0)),
 	                                 civ3::elem_size<Citizen>, civ3_biq_citizen_construct);
 }
+
+// write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
+// in the reader's order, the rates as one as it reads them. Returns fseek's
+// result.
+int32_t civ3::biq::citizen::write(rc::Cpu& c, Citizen z, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	w.fields(z.is_default(), z.name(), z.civilopedia(), z.plural(), z.required_tech());
+	w.field(z.luxury().addr, 0xc);
+	w.fields(z.corruption(), z.construction());
+	return w.finish();
+}
+
+CIV3_ADAPTER(biq_citizen_write, civ3::biq::citizen::write);

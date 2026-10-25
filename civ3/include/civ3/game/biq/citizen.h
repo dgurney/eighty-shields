@@ -1,9 +1,11 @@
 // A scenario's CTZN record, a kind of citizen (docs/re/bic.md, "BLDG, TECH,
 // GOVT, RACE and CTZN"): its fields as in the BIQ file, from the length on.
-// The same in both releases; its constructor and reader are in
+// The same in both releases; its constructor, reader and write are in
 // civ3/game/biq/citizen.cpp.
 #pragma once
 
+#include "civ3/crt/runtime.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3::biq {
@@ -40,4 +42,14 @@ struct Citizen : View<Citizen, CitizenLayout> {
 	            construction)
 };
 
+namespace citizen {
+
+// write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
+int32_t write(rc::Cpu& c, Citizen z, gaddr<CrtFile> file);
+
+} // namespace citizen
+
 } // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::citizen::write, biq_citizen_write);

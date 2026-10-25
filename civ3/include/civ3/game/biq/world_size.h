@@ -2,6 +2,8 @@
 // (docs/re/bic.md, "The other sections").
 #pragma once
 
+#include "civ3/crt/runtime.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3::biq {
@@ -36,4 +38,14 @@ struct WorldSize : View<WorldSize, WorldSizeLayout> {
 	static constexpr int32_t expected_count = 5;
 };
 
+namespace world_size {
+
+// write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
+int32_t write(rc::Cpu& c, WorldSize r, gaddr<CrtFile> file);
+
+} // namespace world_size
+
 } // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::world_size::write, biq_world_size_write);

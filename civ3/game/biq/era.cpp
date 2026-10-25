@@ -1,10 +1,11 @@
 // The scenario's ERAS records (docs/re/bic.md, "The other sections"): the
 // clearing of their researchers' names, which the constructor calls (in the
-// resize function, civ3/game/biq/resize.cpp), and their reader, the same code
-// in both releases.
+// resize function, civ3/game/biq/resize.cpp), and their reader and write,
+// the same code in both releases.
 
 #include "civ3/game/biq/era.h"
 #include "civ3/game/biq/reader.h"
+#include "civ3/game/biq/writer.h"
 #include "civ3/override.h"
 
 // clear_researchers(): none used, each name empty (its first byte cleared).
@@ -30,3 +31,13 @@ CIV3_THISCALL(biq_era_read, 1) {
 	in.group({{r.researcher_name_count().addr, 4}, {r.unknown_108().addr, 4}});
 	return in.finish();
 }
+
+// write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
+// in the reader's order. Returns fseek's result.
+int32_t civ3::biq::era::write(rc::Cpu& c, Era r, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	w.fields(r.name(), r.civilopedia_entry(), r.researcher_names(), r.researcher_name_count(), r.unknown_108());
+	return w.finish();
+}
+
+CIV3_ADAPTER(biq_era_write, civ3::biq::era::write);

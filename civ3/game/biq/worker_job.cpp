@@ -1,7 +1,8 @@
 // The scenario's TFRM records (docs/re/bic.md, "The other sections"): their
-// constructor and reader, the same code in both releases.
+// constructor, reader and write, the same code in both releases.
 
 #include "civ3/game/biq/reader.h"
+#include "civ3/game/biq/writer.h"
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/override.h"
 
@@ -33,3 +34,13 @@ CIV3_THISCALL(biq_worker_job_read, 1) {
 	in.field(r.order().addr, 0x20);
 	return in.finish();
 }
+
+// write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
+// in the reader's order. Returns fseek's result.
+int32_t civ3::biq::worker_job::write(rc::Cpu& c, WorkerJob r, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	w.fields(r.name(), r.civilopedia_entry(), r.turns(), r.required_tech(), r.required_resources(), r.order());
+	return w.finish();
+}
+
+CIV3_ADAPTER(biq_worker_job_write, civ3::biq::worker_job::write);
