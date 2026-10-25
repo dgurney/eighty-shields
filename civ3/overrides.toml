@@ -51,6 +51,9 @@
 #               relocate as addresses otherwise, as [numbers]
 #   states      the tester's random states of its test, more than the
 #               suite's for a function whose paths its states rarely reach
+#   heap        the bytes of the tester's heap in its states, more than the
+#               suite's for a function that allocates more (the DCL's work
+#               buffers)
 #   dead_args   true for a cdecl function whose stack arguments no caller
 #               reads after it returns, which the recompiler checks of each
 #               call (overrides.check_dead_args): the tester does not
@@ -732,6 +735,45 @@ scenario_search_path = { steam = 0x009e8574, gog = 0x009c5d74, size = 0x1450, ap
 # which only the tester's stubs of the registry tell apart.
 registry_civ3_key = { gog = 0x0072c2e4, size = 49 }
 registry_ptw_key = { gog = 0x0072c32c, size = 28 }
+# Saved games written and read (civ3/game/save.cpp, docs/re/saves.md):
+# the magic, which the originals copy and compare and the save's size
+# measures, the "." and the pointer to the extension a save's path gets without one ("SAV"), the
+# temporary file's name's format and the pointers to its two parts ("save"
+# and ".tmp"), the mode it is made with, and the Save dialog's key of the
+# preferences and the message of a save that fails.
+save_extension = { steam = 0x0074a89c, gog = 0x0072d844 }
+str_civ3 = { steam = 0x0074a954, gog = 0x0072d8fc, size = 5 }
+str_dot = { steam = 0x006a1144, gog = 0x00684144, size = 2 }
+str_temp_format = { steam = 0x0074ce18, gog = 0x0072fddc, size = 7 }
+temp_name_prefix = { steam = 0x0074ce00, gog = 0x0072fdc4 }
+temp_name_suffix = { steam = 0x0074ce04, gog = 0x0072fdc8 }
+str_wb = { steam = 0x006a1d78, gog = 0x00684d88, size = 3 }
+str_latest_save = { steam = 0x0074a980, gog = 0x0072d928, size = 12 }
+str_savefailed = { steam = 0x0074a974, gog = 0x0072d91c, size = 11 }
+# The objects whose records a save holds that have no name elsewhere, by
+# their FOURCCs: CNSL, HIST, TUTR and FAXX, and the list of the victory
+# locations by id.
+cnsl = { steam = 0x00a1b474, gog = 0x009f8c74, size = 0x1c }
+history = { steam = 0x00b5b460, gog = 0x00b38c60, size = 0x1c }
+tutorial = { steam = 0x00cbeca0, gog = 0x00c9c440, size = 0x1c }
+faxx = { steam = 0x00a69738, gog = 0x00a46f38, size = 0x1c }
+victory_location_list = { steam = 0x00a755f0, gog = 0x00a52df0, size = 0x18 }
+# The end of the palaces' records, where the trade network starts, which the
+# save's size loops over them to (the tester keeps the palaces apart, and
+# the end where the original's loop has it).
+palaces_end = { steam = 0x00b950a8, gog = 0x00b72888 }
+# What a load sets and asks besides the records: the menu's music
+# (docs/re/sound.md), the bytes of the player's turn that it clears and sets
+# (the second is the turn loop's, docs/re/exe-os.md; the first, which the
+# Save dialog's saver also asks, is set while the player's turn waits for
+# its end [guess]), the unit the main screen has selected, and the tile it
+# centres on without one [guess].
+menu_music = { steam = 0x00a747e0, gog = 0x00a51fe0 }
+turn_waiting = { steam = 0x00a49098, gog = 0x00a26898, size = 1 }
+human_turn = { steam = 0x00a49099, gog = 0x00a26899, size = 1 }
+main_screen_unit = { steam = 0x00a1fc74, gog = 0x009fd474 }
+main_screen_focus_x = { steam = 0x00a1fd98, gog = 0x009fd598 }
+main_screen_focus_y = { steam = 0x00a1fd9c, gog = 0x009fd59c }
 # The mapped file's vtable (civ3/include/civ3/engine/files.h).
 mapped_file_vtable = { steam = 0x0068f848, gog = 0x006724ac }
 text_indexes = { steam = 0x00cd0040, gog = 0x00cad758, size = 0x490, apart = true }
@@ -820,9 +862,10 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "GetVersion", "GetCommandLineA", "SetStdHandle", "GetACP", "GetOEMCP", "GetCPInfo",
             "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",
             "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
-            "VirtualAlloc", "VirtualFree", "Sleep"]
-user32 = ["MessageBoxA"]
+            "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount"]
+user32 = ["MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime"]
+ole32 = ["CoCreateGuid"]
 
 # Only GOG's exe imports these, for its time().
 
@@ -1482,7 +1525,7 @@ steam = 0x00669755
 gog = 0x0064af35
 args = ["io-buffer", "io-size", "io-elements", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [_fwrite_lk]
 steam = 0x00669784
@@ -6840,3 +6883,175 @@ globals.str_backslash = "image"
 globals.str_fantasy = "image"
 globals.steam = { str_civ3_folder = "image", str_ptw_folder = "image" }
 level = "native"
+
+# Saved games written and read, and files compressed and decompressed
+# (civ3/game/save.cpp, docs/re/saves.md, "Writing and reading"), on the
+# mapped file, the C runtime's streams and the DCL. The files are the stdio
+# world's, among them saved games of each format, compressed or not
+# (tools/recomp/tests/saves.py); what decompresses or compresses gets a heap
+# that holds the DCL's work buffers. What a save and a load call of the game and
+# the screen are stubs, and so is the save's size for save_game, and
+# save_game for the Save dialog's saver.
+
+[dcl_read_file]
+steam = 0x00607250
+gog = 0x005f74b0
+args = ["buffer:0x1000", "saves-count", "saves-streams"]
+globals.dcl_crc_table = "image"
+level = "native"
+
+[dcl_write_file]
+steam = 0x006072a0
+gog = 0x005f7500
+args = ["buffer:0x1000", "saves-count", "saves-streams"]
+globals.dcl_crc_table = "image"
+level = "native"
+
+[compress_file]
+steam = 0x006072e0
+gog = 0x005f7540
+args = ["ecx=saves-temp", "saves-path", "saves-out"]
+globals = { str_rb = "image", str_wb = "image", str_temp_format = "image", temp_name_prefix = "image:strings", temp_name_suffix = "image:strings", dcl_crc_table = "image", implode_dist_bits = "image", implode_dist_codes = "image", implode_ex_len_bits = "image", implode_len_bits = "image", implode_len_codes = "image", implode_ascii_bits = "image", implode_ascii_codes = "image" }
+heap = 0x8e00
+level = "native"
+
+[decompress_file]
+steam = 0x00607470
+gog = 0x005f76c0
+args = ["ecx=saves-temp", "saves-path", "saves-out"]
+globals = { str_rb = "image", str_wb = "image", str_temp_format = "image", temp_name_prefix = "image:strings", temp_name_suffix = "image:strings", dcl_crc_table = "image", explode_dist_bits = "image", explode_dist_codes = "image", explode_ex_len_bits = "image", explode_len_base = "image", explode_len_bits = "image", explode_len_codes = "image", explode_ascii_bits = "image", explode_ascii_codes = "image" }
+heap = 0x6000
+level = "native"
+
+[temp_file_destruct]
+steam = 0x006075f0
+gog = 0x005f7820
+args = ["ecx=saves-temp"]
+returns = "none"
+level = "native"
+
+[save_size]
+steam = 0x0059f450
+gog = 0x00591e20
+globals = { str_civ3 = "image", "unit_list+4" = "id-slots:0x20:thiscall0@0x10", "unit_list+0x10" = "one-of:0xffffffff,0,7", "city_list+4" = "id-slots:0x20:thiscall0@0x10", "city_list+0x10" = "one-of:0xffffffff,0,7", "colony_list+4" = "id-slots:0x20:thiscall0@0x10", "colony_list+0x10" = "one-of:0xffffffff,0,7", "airbase_list+4" = "id-slots:0x20:thiscall0@0x10", "airbase_list+0x10" = "one-of:0xffffffff,0,7", "victory_location_list+4" = "id-slots:0x20:thiscall0@0x10", "victory_location_list+0x10" = "one-of:0xffffffff,0,7", "radar_tower_list+4" = "id-slots:0x20:thiscall0@0x10", "radar_tower_list+0x10" = "one-of:0xffffffff,0,7", "outpost_list+4" = "id-slots:0x20:thiscall0@0x10", "outpost_list+0x10" = "one-of:0xffffffff,0,7", "mp_object+0x216c" = "saves-vtable" }
+level = "native"
+
+[save_game]
+steam = 0x0059f1d0
+gog = 0x00591bb0
+args = ["saves-name", "bool", "saves-guid-or-null"]
+globals = { str_civ3 = "image", str_dot = "image", save_extension = "image:strings", str_rb = "image", str_wb = "image", str_temp_format = "image", temp_name_prefix = "image:strings", temp_name_suffix = "image:strings" }
+level = "native"
+
+[load_game]
+steam = 0x0059f710
+gog = 0x005920e0
+args = ["saves-path"]
+globals = { str_civ3 = "image", str_rb = "image", str_wb = "image", str_temp_format = "image", temp_name_prefix = "image:strings", temp_name_suffix = "image:strings", search_path_folder = "image", search_path_base = "image", search_path_last = "image", main_screen_unit = "pointer-or-null:0x30", screen_player = "one-of:0,1,2,3,7", dcl_crc_table = "image", explode_dist_bits = "image", explode_dist_codes = "image", explode_ex_len_bits = "image", explode_len_base = "image", explode_len_bits = "image", explode_len_codes = "image", explode_ascii_bits = "image", explode_ascii_codes = "image" }
+heap = 0x6000
+level = "native"
+
+[save_present_with_guid]
+steam = 0x005a01e0
+gog = 0x00592b10
+args = ["saves-path", "saves-guid"]
+globals = { str_civ3 = "image", str_rb = "image", str_wb = "image", str_temp_format = "image", temp_name_prefix = "image:strings", temp_name_suffix = "image:strings", dcl_crc_table = "image", explode_dist_bits = "image", explode_dist_codes = "image", explode_ex_len_bits = "image", explode_len_base = "image", explode_len_bits = "image", explode_len_codes = "image", explode_ascii_bits = "image", explode_ascii_codes = "image" }
+returns = "al"
+heap = 0x6000
+level = "native"
+
+[save_game_dialog]
+steam = 0x005a0340
+gog = 0x00592c50
+globals = { turn_waiting = "bool", "game+0x15c" = "bool", multiplayer_state = "enum:7", script_path = "saves-popup", prefs_file = "image:strings", prefs_section = "image:strings" }
+returns = "none"
+level = "native"
+
+# What they call of the game: the records' writer and reader, the sizes of
+# the objects' records that are not DataIO's, and the screen's, the sound's
+# and the main screen's that a load calls.
+
+[serialize_game_data]
+steam = 0x0059d690
+gog = 0x00590030
+recompiled = true
+
+[scenario_record_size]
+steam = 0x005a7d60
+gog = 0x0059a270
+recompiled = true
+
+[game_record_size]
+steam = 0x00543510
+gog = 0x00538ef0
+recompiled = true
+
+[map_world_record_size]
+steam = 0x005e8c00
+gog = 0x005d9740
+recompiled = true
+
+[history_record_size]
+steam = 0x0054ce60
+gog = 0x00542670
+recompiled = true
+
+[replay_record_size]
+steam = 0x00598ba0
+gog = 0x0058b580
+recompiled = true
+
+[sound_is_playing]
+steam = 0x0060ca60
+gog = 0x005fa8d0
+recompiled = true
+
+[sound_fade_out]
+steam = 0x0060c270
+gog = 0x005fa500
+recompiled = true
+
+[map_music_stop]
+steam = 0x005405a0
+gog = 0x00535fb0
+recompiled = true
+
+[initialize_map_music]
+steam = 0x00540670
+gog = 0x00536080
+recompiled = true
+
+[main_screen_select_unit]
+steam = 0x004e4440
+gog = 0x004dba70
+recompiled = true
+
+[main_screen_center_on]
+steam = 0x004e8390
+gog = 0x004df9e0
+recompiled = true
+
+[main_screen_center_on_tile]
+steam = 0x004e80e0
+gog = 0x004df700
+recompiled = true
+
+[message_log_progress]
+steam = 0x00564590
+gog = 0x00558700
+recompiled = true
+
+[units_set_animations]
+steam = 0x0059d5b0
+gog = 0x0058ff50
+recompiled = true
+
+[flush_paint_messages]
+steam = 0x0064b4e0
+gog = 0x00626920
+recompiled = true
+
+[save_file_dialog]
+steam = 0x0059f9d0
+gog = 0x00592380
+recompiled = true

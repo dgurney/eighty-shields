@@ -576,6 +576,22 @@ platform's install root. In the tester the scenario is one of its own, with file
 its file system at the candidates' places (`tools/recomp/tests/paths.py`), and its
 stubs of the registry answer as the HLE does.
 
+Saved games written and read (`civ3/game/save.cpp`, `docs/re/saves.md`, "Writing and
+reading", #157): the save and its size, the load, the check of a save's GUID, the Save
+dialog's saver, and the files compressed and decompressed through a temporary
+`save<N>.tmp` with the DCL, whose callbacks are native functions that implode and explode
+reach by their game entries (`civ3::entries`). The play time and the GUID stay the
+original's GetTickCount and CoCreateGuid; the DCL's work buffers are allocated as the
+original allocates them, as the heap's later blocks depend on it. What the originals keep
+in their frames and nothing reads is dropped: the temporary file's bytes past its name,
+the loader's copy of the magic (whose overrun of a file without a NUL in its first 0x100
+bytes the hand-written loader does not repeat) and the dialog's dropped strrchr results.
+In the tester the files are the stdio world's, saved games of each format among them
+(`tools/recomp/tests/saves.py`), and both sides pass implode and explode the copies of
+the original callbacks, which the copies of the originals take instead of the game's
+entries and the tester's `civ3::entries` names, so that they keep the same pointers; the
+hand-written callbacks have tests of their own.
+
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that
 work through typed views (below): the map's width, height, wrap flags and

@@ -101,9 +101,15 @@ uint32_t bad_name(const rc::Cpu& c, uint32_t name) {
 	return n ? 0 : error_path_not_found;
 }
 
-// A record's name: the stubs copy the 16 bytes, past the NUL.
+// A record's name: its bytes and NULs to the record's end, as the stubs
+// keep it (files.copy_name).
 void copy_name(rc::Cpu& c, uint32_t to, uint32_t from) {
-	for (uint32_t k = 0; k < tf::NAME_MAX; ++k) rc::wr8(c.mem, to + k, rd8(c, from + k));
+	bool end = false;
+	for (uint32_t k = 0; k < tf::NAME_MAX; ++k) {
+		const uint8_t ch = end ? 0 : rd8(c, from + k);
+		end = end || !ch;
+		rc::wr8(c.mem, to + k, ch);
+	}
 }
 
 // The countdown of reads and writes: whether this one fails, and with what
@@ -357,7 +363,8 @@ Found find_first(rc::Cpu& c, uint32_t pattern) {
 	uint32_t index;
 	const uint32_t r = free_handle(c, index);
 	if (!r) return {0, fail(c, error_too_many_open_files), {}};
-	copy_name(c, r + tf::H_PATTERN, last);
+	// The pattern's 16 bytes, past its NUL, as the stub copies them.
+	for (uint32_t k = 0; k < tf::NAME_MAX; ++k) rc::wr8(c.mem, r + tf::H_PATTERN + k, rd8(c, last + k));
 	wr(c, r + tf::H_KIND, kind_search);
 	wr(c, r + tf::H_NEXT, 0);
 	Found f{tf::HANDLE_BASE + index, Error::none, {}};

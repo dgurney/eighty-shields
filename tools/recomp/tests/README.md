@@ -419,7 +419,18 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   the reference holds a copy's address and the lifted code the game address
   it stands for (the `O` lines), in the bytes of it that neither side has
   overwritten since (a text buffer's bytes written over a return
-  address). Where the code uses the
+  address). A function that hand-written code passes by its game entry
+  (`civ3::entries`) for others to call through the pointer, and the
+  original by its address, the DCL's callbacks that compress and
+  decompress give implode and explode (`gen_overrides.BY_GAME_ENTRY`), is
+  its copy on both sides: the copies of the originals take its copy's entry
+  instead of the game's (`gen_funcs.function_info`'s `pointers`), and the
+  tester's `civ3::entries` has it too (`gen_overrides.copy_entries`), so
+  that both sides keep the same pointers (which a heap whose blocks
+  overlap can write over) and call the original's copy, whose hand-written
+  function has tests of its own. An entry's `heap` sets the stubs' heap's bytes, for a
+  function that allocates more than the suite's 0x2000 (the DCL's work
+  buffers). Where the code uses the
   x87, the states start with a few registers in use, as in `funcs`, and the
   x87 stack, control word and condition codes C0, C2 and C3 are compared
   too; where the original clears the exception flags (`fnclex` in
@@ -476,7 +487,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   past the file's end, of each count, and its arrays of them, the
   scenario's fields of each version their readers tell apart, the
   scenario's folders, search folders and fantasy flag with names whose
-  candidates are files (`paths.py`), doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
+  candidates are files (`paths.py`), saved games of each format,
+  compressed or not, among the files, the temporary file that compress and
+  decompress write through and the DCL callbacks' streams (`saves.py`),
+  doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
   infinities and NaNs, but no signalling NaNs on the stack, which QEMU's
   `fld` does not quiet) and the rounding control
@@ -516,7 +530,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   would compare what the stack holds below frames other than the
   original's,
   WinMain, which is the game, `sprintf`, whose call the log keeps (DataIO's
-  error message), the removal of a tile's animated effect, which works on a
+  error message) and which formats only the temporary file's names that
+  compress and decompress try ("%s%d%s" of two strings and a digit), the
+  records' writer and reader and the sizes of the objects' records that a
+  save adds up (the save's size for save_game, a small one), what a load
+  calls of the screen, the sound and the main screen, the Save dialog and
+  save_game for the dialog's saver, whose popup is a saves-popup's, the removal of a tile's animated effect, which works on a
   list of the game's, the queries of who holds a tile and how many units
   are on it, which search the game's lists and answer from the queue (-1 or
   a small player index, small counts), the units'
@@ -577,7 +596,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   (a count of -1 counts the terminator; with no room they give the size),
   GetStringTypeA and GetStringTypeW classify each unit by its low two bits,
   and CompareStringA and CompareStringW compare without ASCII case;
-  WideCharToMultiByte gives the queue's result. lstrcpynA copies as
+  WideCharToMultiByte gives the queue's result. GetCursor, LoadCursorA,
+  SetCursor and GetTickCount give the queue's results, and CoCreateGuid a
+  GUID of four of them. lstrcpynA copies as
   Windows' does, and the registry's stubs, for the tests that read GOG's
   folders, answer Install_Path as the HLE does; neither is logged, as
   hand-written code copies the string and asks the platform itself. The slot is either empty, so that the C runtime
@@ -722,7 +743,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   with values that the preferences' `atoi` reads otherwise than a plain
   parse; the files of the tests of where the game's files are take the
   names of the candidates of their scenario (`paths.py`), and copies of
-  a file its bytes; and now and then a ReadFile or WriteFile
+  a file its bytes; a saved game's tests make some of the files saved
+  games (`saves.py`), and an entry with a `heap` larger than the suite's
+  (compress's, for implode's work buffer) gets small files only, whose
+  room the heap takes; a file's name is its bytes and NULs to the record's
+  end, as Windows keeps it, whatever the string it was made from holds
+  past its NUL (`files.copy_name`); and now and then a ReadFile or WriteFile
   fails, with an error the platform has, so that the error paths run. A
   test whose arguments name a handle, a stream or a file
   (or whose globals say `stdio-world`) gets a whole "stdio world" in each

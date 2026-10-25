@@ -12,41 +12,153 @@ offset here is the same in both releases.
 
 ## Writing and reading
 
+The functions are hand-written (`civ3/game/save.cpp`,
+`civ3/include/civ3/game/save.h`, #157), all `native`, on the mapped file
+(`civ3/engine/files.cpp`), the C runtime's streams and the DCL
+(`civ3/dcl/dcl.cpp`). The play time and the GUID stay as the original
+computes them, from GetTickCount and CoCreateGuid, as the saves hold them:
+in deterministic mode the HLE's clock and seeded GUIDs make them the same
+from run to run.
+
 `save_game(path, compress, const GUID* guid)` (0x0059f1d0 / 0x00591bb0,
-cdecl):
+cdecl), with the wait cursor (LoadCursorA's IDC_WAIT) until it is done:
 
-1. Adds the play time: `Game+0x270 += GetTickCount() - Game+0x4ec`, then
-   `Game+0x4ec = GetTickCount()`.
-2. Sets the format globals to the current one, 0x18.0x0a.
-3. Adds up the file's size (0x0059f450 / 0x00591e20): the header's 0x1e
-   bytes, each object's record size (DataIO's vtable slot 4) and 0x100.
-4. Creates the file at that size and maps it read-write
-   (0x0064df40 / 0x0062afa0: CreateFileA, SetEndOfFile, CreateFileMappingA,
-   MapViewOfFile, and the view zeroed).
-5. Writes the header and the records (`serialize_game_data(view + 0x1e, 1)`).
-6. Unmaps it and closes it, and with `compress` implodes it
-   (0x006072e0 / 0x005f7540, binary mode, a 4096-byte dictionary; #35)
-   through a temporary `save<N>.tmp` (N from 0 to 4), which then replaces it.
+1. Gives the path ".SAV" (".", and the string 0x0074a89c / 0x0072d844 points
+   to) where it has no '.'.
+2. Adds the play time: `Game+0x270 += GetTickCount() - Game+0x4ec`, one less
+   where the clock has not moved past `Game+0x4ec`, then `Game+0x4ec =
+   GetTickCount()`.
+3. Sets the format globals to the current one, 0x18.0x0a.
+4. Adds up the file's size (`save_size`, 0x0059f450 / 0x00591e20): the
+   header's 0x1e bytes (the magic's length and 0x1a), each object's record
+   size (DataIO's vtable slot 4, or the object's own size method) in the
+   order `serialize_game_data` writes them, and 0x100: the scenario, the
+   game, CNSL (0x00a1b474 / 0x009f8c74), the 32 players, the map's world
+   (map + 0x1f4, WRLD and the tiles), the units', cities' and colonies'
+   lists, the 0x100, the 32 palaces (PALV, 0xb0 bytes apart up to the trade
+   network at 0x00b950a8 / 0x00b72888), HIST (0x00b5b460 / 0x00b38c60),
+   TUTR (0x00cbeca0 / 0x00c9c440), FAXX (0x00a69738 / 0x00a46f38), the
+   replay (RPLS), the network game's queue (NETQ, at 0x216c in the network
+   game's object, whose own record is PEER), the network game's object, and
+   the airbases', victory locations' (0x00a755f0 / 0x00a52df0), radar
+   towers' and outposts' lists. A list's objects are asked as far as its
+   last, which each call can change.
+5. Creates the file at that size and maps it (the mapped file's create,
+   its view zeroed).
+6. Writes the header: "CIV3", its NUL and 0x1a (0x005dcd40 / 0x005cdc70 in
+   the original, which the hand-written one writes itself), the format, and
+   `guid`, or a new one from CoCreateGuid; then the records
+   (`serialize_game_data(view + 0x1e, 1)`). It returns 0x1e and what that
+   wrote, or 0 where it wrote nothing or the file could not be made.
+7. Closes the mapped file, and with `compress` implodes it (`compress_file`,
+   below), through the temporary file of its frame.
 
-`guid` is null on the usual path ("Latest Save", 0x005a0422), which takes a
-new one from CoCreateGuid. 0x0047271b passes one from its caller's
-structure, and 0x00490480 / 0x0048b7e0 sends the game's GUID in the
-network message 0x6f **[guess: it identifies a multiplayer game across
-reloads]**.
+`guid` is null on the usual paths: the autosave (0x005a1700 / 0x00593ee6,
+`save_game(temp_str, 0, 0)`, uncompressed) and the Save dialog's
+`save_game_dialog` (0x005a0340 / 0x00592c50, below, compressed). 0x00471bd7 /
+0x0046f152, a network game's, passes none too; 0x0047271b / 0x0046fc5b passes
+one from its caller's structure, and 0x00490480 / 0x0048b7e0 sends
+the game's GUID in the network message 0x6f **[guess: it identifies a
+multiplayer game across reloads]**.
 
-`load_game(path)` (0x0059f710 / 0x005920e0, cdecl) explodes the file to
-`save<N>.tmp` (0x00607470 / 0x005f76c0; if explode fails it keeps the
-original path, so an uncompressed save loads too), maps it read-only
-(0x0064de20 / 0x0062aee0), reads the header into the globals below and
-calls `serialize_game_data(p, 0)`. It returns 0, or 1 when the file cannot
-be opened or mapped, 2 for a bad magic, 3 for a format it refuses and 4 for
-a data error; after a load it sets `Game+0x4ec = GetTickCount()`.
+`load_game(path)` (0x0059f710 / 0x005920e0, cdecl), with the wait cursor:
+decompresses the file to the temporary file (`decompress_file`; where
+explode fails it keeps the path, so an uncompressed save loads too), opens
+it as a mapped file along the search path, fades the menu's music out over
+two seconds if it plays (0x00a747e0 / 0x00a51fe0, `docs/re/sound.md`),
+stops the map's (0x005405a0 / 0x00535fb0), reads the header into the
+globals below, clears the main screen's selected unit (0x004e4440 /
+0x004dba70), clears 0x00a49098 / 0x00a26898 and sets 0x00a49099 /
+0x00a26899 (the human player's turn, `docs/re/exe-os.md`), steps the message
+log's progress (0x00564590 / 0x00558700, (1, 0)) and calls
+`serialize_game_data(p, 0)`. After a load it sets `Game+0x4ec =
+GetTickCount()` and the map's redraw, centres the main screen on its
+selected unit (0x004e8390 / 0x004df9e0) or on its tile at `+0x4e98`
+(0x004e80e0 / 0x004df700), sets the units' animations (0x0059d5b0 /
+0x0058ff50) and starts the map's music of the screen player's era
+(0x00540670 / 0x00536080). It returns 0, or 1 when the file cannot be
+opened or mapped, 2 for a bad magic, 3 for a format it refuses and 4 for a
+data error.
+
+The original's loader copies the magic out of the view into a buffer of
+0x100 bytes of its frame, with a string copy that goes as far as the view's
+first NUL (0x005dcd20 / 0x005cdc50), and compares the copy: a file whose
+first 0x100 bytes hold no NUL, which no saved game is, overruns the buffer
+into the temporary file's name, which then names no file and is left
+behind, and on towards the return address. The hand-written loader compares
+the view's bytes in place; the tester's files have a NUL in their first
+0x100 bytes (`tools/recomp/tests/saves.py`).
 
 `save_present_with_guid(path, GUID*)` (0x005a01e0 / 0x00592b10) reads a
 decompressed file's header with `fread`, and is true when it is "CIV3", the
 0x1a, a major above 0x10 and a minor above 6, and the GUID: the only check of
 the 0x1a. 0x00494610 / 0x00490400 calls it **[guess: a multiplayer
-reload]**.
+reload]**. Its locals are where the original's frame has them in both
+releases, as a short file leaves their bytes as they were and the checks
+read them.
+
+`save_game_dialog()` (0x005a0340 / 0x00592c50), the game menu's Save Game
+(and Ctrl+S, and a play-by-email game's end of turn), during the player's
+turn (0x00a49098 / 0x00a26898) or in a play-by-email game (`Game+0x15c`):
+the Save dialog (0x0059f9d0 / 0x00592380) gives a path, whose copy without
+its extension it writes to conquests.ini as "Latest Save", then it saves
+the game compressed; where that fails, the popup SAVEFAILED with the path,
+its flags 0x4000 in a network game. The original's strrchr of the copy and
+of the game's temporary string, whose results it drops, the hand-written one
+leaves out.
+
+### Compressing a file
+
+The temporary file (constructor 0x006075d0 / 0x005f7800, which zeroes its
+0x400 bytes) holds the name of the file that compress or decompress made;
+its destructor (`temp_file_destruct`, 0x006075f0 / 0x005f7820) deletes the
+file if it has a name and `_access` finds it. Of its 0x400 bytes only the
+name is read: the hand-written save_game and load_game set its first byte,
+not all of them.
+
+`compress_file(path, out)` and `decompress_file(path, out)` (0x006072e0 /
+0x005f7540 and 0x00607470 / 0x005f76c0, thiscall on the temporary file,
+`ret 8`) open `path` with "rb" and then the first of save0.tmp to save4.tmp
+("%s%d%s" of the strings 0x0074ce00 / 0x0072fdc4 and 0x0074ce04 / 0x0072fdc8
+point to, with sprintf in a buffer of their frame) that opens with "wb",
+whose name they copy into the temporary file. Without both files they close
+what they opened and return 6, or the path. Then they allocate the DCL's
+work buffer (0x8dd8 bytes for implode, 0x3134 for explode, with operator
+new; without it they return as before, the files left open) and run implode
+(binary, a 4 KiB dictionary) or explode, whose `param` is their streams and
+a CRC-32 from -1 that nothing reads, close the files and free the buffer.
+compress then deletes `out`, or `path` without one, and renames the
+temporary file to it, and returns implode's result. decompress returns
+`path` where explode fails; else it puts the temporary file in the place of
+`out` and returns it, or returns the temporary file's name without one.
+The work buffers are allocated and freed as the original does: the heap's
+later blocks, and the stale heap memory that the saves hold, depend on it
+(`docs/re/heap.md`), and the DCL's code keeps its state in them.
+
+The DCL's callbacks (`dcl_read_file` 0x00607250 / 0x005f74b0 and
+`dcl_write_file` 0x006072a0 / 0x005f7500, cdecl `(buffer, &size,
+streams)`) fread or fwrite `*size` bytes, keep the count in their streams
+argument's slot and, where there are some, run the CRC-32 (`crc32`,
+`docs/re/dcl.md`) with it over the buffer into the streams' CRC; the read
+gives the count, the write the CRC or 0. compress and decompress give
+implode and explode their game entries, which reach them through the
+dispatch table.
+
+What runs compress: the game menu's Save Game and Ctrl+S
+(`save_game_dialog`), a play-by-email game's save at the end of a turn,
+which goes through the same function, and the multiplayer transfers
+(0x00497c60, 0x00497db0 and 0x00497ee0 / 0x00493300 to 0x00493600:
+MPSave.tmp, MPRules.tmp and MPScenario.tmp, which recompress what they
+decompress). The golden master's sessions save only by autosaving,
+uncompressed, as the Save dialog opens on the install's Saves folder, whose
+listing would affect them; every session that loads a compressed save runs
+decompress and explode, and the two uncompressed saves of `saves/` run
+explode's failure. The compress path was checked by saving the benchmark
+and the doomstacked save with Ctrl+S in each release's build with and
+without hand-written code: the compressed files are the same bytes, and
+the same to `tools/tests/savediff.py`; the tester's `overrides` suite runs
+compress_file over the stdio world's files, with the DCL's work buffer in
+its heap.
 
 ## The header
 
@@ -341,13 +453,21 @@ sessions may show more such places.
 
 ## Functions
 
+`save_game`, `save_size`, `load_game`, `save_present_with_guid`,
+`save_game_dialog`, `compress_file`, `decompress_file`,
+`temp_file_destruct` and the DCL's callbacks are hand-written
+(`civ3/game/save.cpp`); `serialize_game_data` and the records' functions
+are recompiled, but for DataIO's (#76).
+
 | What | Steam | GOG | Convention |
 |---|---|---|---|
-| `save_game`, its size, `load_game`, `serialize_game_data` | 0x0059f1d0, 0x0059f450, 0x0059f710, 0x0059d690 | 0x00591bb0, 0x00591e20, 0x005920e0, 0x00590030 | cdecl |
+| `save_game`, `save_size`, `load_game`, `serialize_game_data` | 0x0059f1d0, 0x0059f450, 0x0059f710, 0x0059d690 | 0x00591bb0, 0x00591e20, 0x005920e0, 0x00590030 | cdecl |
 | `save_present_with_guid` | 0x005a01e0 | 0x00592b10 | cdecl |
-| the "Latest Save" saver | 0x005a0340 | 0x00592c50 | |
+| `save_game_dialog`, the Save dialog's saver ("Latest Save") | 0x005a0340 | 0x00592c50 | cdecl |
 | the magic's writer, skipper | 0x005dcd40, 0x005dcd20 | 0x005cdc70, 0x005cdc50 | cdecl |
-| compress, decompress a file | 0x006072e0, 0x00607470 | 0x005f7540, 0x005f76c0 | thiscall, `ret 8` |
+| `compress_file`, `decompress_file` | 0x006072e0, 0x00607470 | 0x005f7540, 0x005f76c0 | thiscall, `ret 8` |
+| the temporary file: constructor, `temp_file_destruct` | 0x006075d0, 0x006075f0 | 0x005f7800, 0x005f7820 | thiscall |
+| the DCL's callbacks: `dcl_read_file`, `dcl_write_file` | 0x00607250, 0x006072a0 | 0x005f74b0, 0x005f7500 | cdecl |
 | implode, explode (`docs/re/dcl.md`) | 0x00667270, 0x00667d50 | 0x00648920, 0x00649400 | cdecl |
 | mapped file: constructor, destructor, close, create (`ret 0xc`), open (`ret 8`) | 0x0064dd70, 0x0064ddf0, 0x0064e0b0, 0x0064df40, 0x0064de20 | 0x0062ae90, 0x0062aed0, 0x0062b0c0, 0x0062afa0, 0x0062aee0 | thiscall |
 | DataIO: constructor, destructor, `set_block`, `write`, `read`, `fail`, `serialize` | 0x005064e0, 0x00506510, 0x00506480, 0x00506520, 0x00506570, 0x005065d0, 0x00506460 | 0x004fcb20, 0x004fcb50, 0x004fcad0, 0x004fcb60, 0x004fcbb0, 0x004fcc10, 0x004fcab0 | thiscall |

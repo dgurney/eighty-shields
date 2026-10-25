@@ -327,6 +327,14 @@ order and register arguments as "<register>=<kind>":
   paths-name, paths-scenario-file and paths-copy, the names that the
   resolver, set_folder and the finder take, whose candidates are files of
   the stdio world;
+- saved games and the files the DCL compresses (saves.py): saves-path, a
+  file of the stdio world made a saved game of each format, compressed or
+  not, or none; saves-guid and saves-guid-or-null, its GUID or another;
+  saves-out and saves-name, the names compress, decompress and a save take;
+  saves-temp, the temporary file; saves-count and saves-streams, a DCL
+  callback's &size and streams; and saves-vtable and saves-popup
+  (globals), the vtable of an object the global starts, and the popup that
+  get_popup_form's stub gives;
 - the C runtime's file functions' (files.py): fh, fh-in-table, stream,
   stream-or-null, stream-index, path, fopen-mode, find-pattern,
   find-handle, find-data, filetime and the preferences' prefs-key,
@@ -466,7 +474,7 @@ from .. import registers
 from ..cfg import RecompileError
 from . import templates as T
 from . import (biq, bombard, cities, city_queries, city_turn, dcl, files, flc, formats, heap, path_search, paths, pcx,
-               player_queries, players, rules, sections, unit_queries)
+               player_queries, players, rules, saves, sections, unit_queries)
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -788,7 +796,7 @@ CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RE
 # sections.py) with what is around it.
 COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
     biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS | unit_queries.KINDS | city_queries.KINDS | \
-    city_turn.KINDS | path_search.KINDS | bombard.KINDS | paths.KINDS
+    city_turn.KINDS | path_search.KINDS | bombard.KINDS | paths.KINDS | saves.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -817,6 +825,15 @@ EXIT = 0x0E0E0000
 LOG_COUNT, LOG_HASH, LOG_PTR, LOG_END, RESULTS = DATA + 0x20, DATA + 0x24, DATA + 0x28, DATA + 0x2C, DATA + 0x30
 RESULTS_START, RESULTS_END = DATA + 0x34, DATA + 0x38
 LOG_SIZE, RESULTS_SIZE = 0x400, 0x100
+# The hand-written functions that hand-written code passes by their game
+# entries (civ3::entries), for code that calls them through the pointer: the
+# DCL's callbacks, which compress and decompress give implode and explode.
+# The copies of the originals pass their copies' entries instead of the
+# game's (gen_funcs.function_info's pointers), and so does hand-written code
+# in the tester, whose civ3::entries has them (copy_entries): both sides
+# keep the same pointers, and call the original callbacks' copies, whose
+# hand-written functions have their own tests.
+BY_GAME_ENTRY = ("dcl_read_file", "dcl_write_file")
 # A table of the functions whose game entries the code under test passes for
 # others to call (an array's constructor and destructor): (game entry, its
 # copy) pairs and a zero, or 0 for none. The array iterators' stubs call the
@@ -1067,6 +1084,15 @@ IMPORT_STUBS = {
     "CompareStringA": Guest(6, compare_string(False)),
     "CompareStringW": Guest(6, compare_string(True)),
     "SetEnvironmentVariableA": Guest(2, RESULT + ("ret 8",)),
+    # The cursor a save and a load show, the clock their play time counts,
+    # and a GUID of four results.
+    "GetCursor": Guest(0, RESULT + ("ret",)),
+    "LoadCursorA": Guest(2, RESULT + ("ret 8",)),
+    "SetCursor": Guest(1, RESULT + ("ret 4",)),
+    "GetTickCount": Guest(0, RESULT + ("ret",)),
+    "CoCreateGuid": Guest(1, ("push edi", "mov edi, dword ptr [esp+8]")
+                          + sum((RESULT + (f"mov dword ptr [edi+{4 * k}], eax",) for k in range(4)), ())
+                          + ("xor eax, eax", "pop edi", "ret 4")),
     # lstrcpynA(dst, src, n): at most n - 1 bytes and a NUL, as the HLE's;
     # dst. Not logged: hand-written code copies the string itself, which
     # memory shows.
@@ -1130,6 +1156,9 @@ TEST_IMPORT_STUBS = {
     "pcx": {name: Guest(nargs, body, recorded=False)
             for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()},
     "_lock": {"EnterCriticalSection": lock_race},
+    # And a load, which maps its file along the search path.
+    "load_game": {name: Guest(nargs, body, recorded=False)
+                  for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()},
 } | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strnicmp", "_stricmp")}
 # The tests whose copies read GOG's folders from the registry (registry()).
 TEST_IMPORT_STUBS |= {test: {n: (lambda places, n=n: registry(places)[n])
@@ -1307,8 +1336,20 @@ GAME_STUBS = {
     "WinMain": Guest(4, RESULT + ("ret 16",), game=True),
     # The C runtime's sprintf, which DataIO's message formats with: the
     # call log has the buffer, the format and the first argument, whose
-    # bytes the tests compare where they are, and it writes nothing.
-    "sprintf": Guest(3, RESULT + ("ret",), game=True),
+    # bytes the tests compare where they are, and it writes nothing, but for
+    # the names of the temporary file that compress and decompress try,
+    # "%s%d%s" of two strings and a digit, which it formats.
+    "sprintf": Guest(3, ("push esi", "push edi", "mov eax, dword ptr [esp+16]",
+                         "cmp dword ptr [eax], 0x64257325", "jne 8f", "cmp word ptr [eax+4], 0x7325", "jne 8f",
+                         "cmp byte ptr [eax+6], 0", "jne 8f", "mov edi, dword ptr [esp+12]",
+                         "mov esi, dword ptr [esp+20]",
+                         "5:", "mov al, byte ptr [esi]", "test al, al", "jz 6f", "mov byte ptr [edi], al", "inc esi",
+                         "inc edi", "jmp 5b",
+                         "6:", "mov eax, dword ptr [esp+24]", "add al, 0x30", "mov byte ptr [edi], al", "inc edi",
+                         "mov esi, dword ptr [esp+28]",
+                         "7:", "mov al, byte ptr [esi]", "mov byte ptr [edi], al", "inc esi", "inc edi", "test al, al",
+                         "jnz 7b",
+                         "8:", "pop edi", "pop esi") + RESULT + ("ret",), game=True),
     # The tiles' animated effects' list (civ3/game/tile.cpp): removing one,
     # which the call log has with the list and its arguments.
     "tile_effects_remove": Guest(2, RESULT + ("ret 8",), this=True, game=True),
@@ -1568,6 +1609,33 @@ GAME_STUBS = {
     "player_recompute_economy": Guest(0, RESULT + ("ret",), this=True, game=True),
     "city_count_citizens_of_race": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "city_recompute_cultural_level": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    # What a save and a load call (civ3/game/save.cpp): the records'
+    # writer and reader, the sizes of the objects' records (a player's is
+    # hand-written, whose own tests copy it), the save's size, which is the
+    # next result's low byte and 0x40, a size the world's files hold, the
+    # screen's, the sound's and the main screen's functions, the Save
+    # dialog, and save_game for the dialog's saver. The call log has them
+    # with their objects and arguments.
+    "serialize_game_data": Guest(2, RESULT + ("ret",), game=True),
+    "scenario_record_size": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "game_record_size": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "player_record_size": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "map_world_record_size": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "history_record_size": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "replay_record_size": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "save_size": Guest(0, RESULT + ("and eax, 0xff", "add eax, 0x40", "ret"), game=True),
+    "sound_is_playing": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "sound_fade_out": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "map_music_stop": Guest(0, RESULT + ("ret",), game=True),
+    "initialize_map_music": Guest(3, RESULT + ("ret",), game=True),
+    "main_screen_select_unit": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "main_screen_center_on": Guest(5, RESULT + ("ret 20",), this=True, game=True),
+    "main_screen_center_on_tile": Guest(4, RESULT + ("ret 16",), this=True, game=True),
+    "message_log_progress": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "units_set_animations": Guest(0, RESULT + ("ret",), game=True),
+    "flush_paint_messages": Guest(0, RESULT + ("ret",), game=True),
+    "save_file_dialog": Guest(2, RESULT + ("ret",), game=True),
+    "save_game": Guest(3, RESULT + ("ret",), game=True),
     # What a player's production phase calls (civ3/game/player_production.cpp):
     # the direction toward the sea, which it writes (0 to 7, from the
     # result's second byte) through its fourth argument, and the others, which
@@ -1662,7 +1730,15 @@ STUBS = {
               0x004c4d30: "city_add_war_happiness", 0x004c4de0: "city_add_war_weariness",
               0x004c5010: "city_add_nationality_unhappiness", 0x004c5410: "city_count_on_continent",
               0x00502450: "culture_building_points", 0x004c2a60: "city_count_citizens_of_race",
-              0x004b7c10: "city_recompute_cultural_level", 0x004b3d30: "city_order_cost", 0x00576480: "player_improvement_cost", 0x005766b0: "player_unit_cost", 0x004b6590: "city_confirm_production_switch", 0x004b7430: "city_add_or_remove_tile_yield", 0x004c9eb0: "city_tile_in_area", 0x004b80a0: "city_recompute_food_and_yields", 0x004b7500: "city_update_food_consumption", 0x00565f90: "player_remove_unit_strategies", 0x00565ff0: "player_add_unit_strategies", 0x004e5df0: "main_screen_wonder_started", 0x0041d310: "city_form_refresh", 0x004e2ad0: "main_screen_confirm_population_unit", 0x00575900: "player_spawn_unit", 0x004b7120: "city_unit_experience", 0x004b5c80: "city_raze", 0x00574d60: "player_landmass_changed", 0x005d2540: "unit_check_rebase_target", 0x005d6060: "unit_rebase", 0x00473390: "mp_send_unit", 0x004b7050: "city_next_in_queue", 0x00540370: "advisor_close", 0x004bfd90: "city_show_production_done", 0x00543600: "game_wonder_built", 0x004c0fb0: "city_wonder_lost", 0x004d14b0: "building_text_kind", 0x004d3be0: "civilopedia_link", 0x0063e440: "text_param_link", 0x0062b5a0: "popup_construct", 0x006180d0: "popup_part_construct", 0x00618290: "popup_part_destruct", 0x00427180: "popup_destruct", 0x004a6790: "get_popup_form", 0x00566120: "player_civ_adjective", 0x00566150: "player_civ_noun", 0x00562220: "message_log_add_summary", 0x004c97d0: "city_add_citizen", 0x004b2d20: "citizen_init", 0x00629f50: "text_reader_base_destruct", 0x005b19f0: "spaceship_screen_update", 0x00568b90: "player_set_capital", 0x004c9770: "date_construct_turn", 0x00543630: "game_set_wonder_city", 0x00543610: "game_set_wonder_built", 0x00598bf0: "replay_add", 0x00568f90: "player_recompute_maintenance", 0x004ba270: "city_improvement_gold", 0x004c9b30: "player_set_treasury", 0x004bc030: "city_can_take_outside_shields", 0x004ba2c0: "city_improvement_shields", 0x005de750: "wonder_movie_play", 0x0047d220: "popup_form_set_text", 0x00568a20: "player_wonder_built", 0x0056d6e0: "player_can_research", 0x004782e0: "mp_unlock_technology", 0x0056d9e0: "player_unlock_technology", 0x0058abd0: "trade_net_recompute_city_connections", 0x00566470: "player_recompute_auto_improvements", 0x0056d3c0: "player_recompute_gains", 0x0056d420: "player_recompute_economy", 0x005e79b0: "map_sea_direction", 0x0056ba60: "player_place_barbarian_camp", 0x005674c0: "player_check_contact", 0x0056c230: "player_collect_income", 0x0056a070: "player_pay_unit_maintenance", 0x00569040: "player_improvements_maintenance", 0x005693a0: "player_units_maintenance", 0x0056c370: "player_sell_improvement", 0x0056e370: "player_advance_research", 0x0056c120: "player_update_cities_and_units", 0x00568c20: "player_choose_government", 0x0050a3b0: "player_war_weariness", 0x00568ed0: "player_start_revolution", 0x00502590: "culture_add_turn", 0x0050a6f0: "player_update_war_weariness", 0x0056c410: "player_limit_rates", 0x00589ae0: "palace_add_levels", 0x00589a70: "palace_can_upgrade", 0x00589a50: "palace_upgrade", 0x005895d0: "palace_view_show", 0x0047da70: "player_in_game", 0x005695e0: "player_cities_gold", 0x00569790: "player_cities_corruption", 0x00569690: "player_gold_paid", 0x0062be20: "popup_base_destruct", 0x0062abf0: "table_destruct", 0x00426f70: "popup_1674_destruct", 0x00626b30: "popup_1bec_destruct", 0x00424830: "arena_list_destruct", 0x006081f0: "popup_13a8_destruct", 0x00416c20: "button_destruct", 0x006078d0: "popup_5a4_destruct"},
+              0x004b7c10: "city_recompute_cultural_level", 0x004b3d30: "city_order_cost", 0x00576480: "player_improvement_cost", 0x005766b0: "player_unit_cost", 0x004b6590: "city_confirm_production_switch", 0x004b7430: "city_add_or_remove_tile_yield", 0x004c9eb0: "city_tile_in_area", 0x004b80a0: "city_recompute_food_and_yields", 0x004b7500: "city_update_food_consumption", 0x00565f90: "player_remove_unit_strategies", 0x00565ff0: "player_add_unit_strategies", 0x004e5df0: "main_screen_wonder_started", 0x0041d310: "city_form_refresh", 0x004e2ad0: "main_screen_confirm_population_unit", 0x00575900: "player_spawn_unit", 0x004b7120: "city_unit_experience", 0x004b5c80: "city_raze", 0x00574d60: "player_landmass_changed", 0x005d2540: "unit_check_rebase_target", 0x005d6060: "unit_rebase", 0x00473390: "mp_send_unit", 0x004b7050: "city_next_in_queue", 0x00540370: "advisor_close", 0x004bfd90: "city_show_production_done", 0x00543600: "game_wonder_built", 0x004c0fb0: "city_wonder_lost", 0x004d14b0: "building_text_kind", 0x004d3be0: "civilopedia_link", 0x0063e440: "text_param_link", 0x0062b5a0: "popup_construct", 0x006180d0: "popup_part_construct", 0x00618290: "popup_part_destruct", 0x00427180: "popup_destruct", 0x004a6790: "get_popup_form", 0x00566120: "player_civ_adjective", 0x00566150: "player_civ_noun", 0x00562220: "message_log_add_summary", 0x004c97d0: "city_add_citizen", 0x004b2d20: "citizen_init", 0x00629f50: "text_reader_base_destruct", 0x005b19f0: "spaceship_screen_update", 0x00568b90: "player_set_capital", 0x004c9770: "date_construct_turn", 0x00543630: "game_set_wonder_city", 0x00543610: "game_set_wonder_built", 0x00598bf0: "replay_add", 0x00568f90: "player_recompute_maintenance", 0x004ba270: "city_improvement_gold", 0x004c9b30: "player_set_treasury", 0x004bc030: "city_can_take_outside_shields", 0x004ba2c0: "city_improvement_shields", 0x005de750: "wonder_movie_play", 0x0047d220: "popup_form_set_text", 0x00568a20: "player_wonder_built", 0x0056d6e0: "player_can_research", 0x004782e0: "mp_unlock_technology", 0x0056d9e0: "player_unlock_technology", 0x0058abd0: "trade_net_recompute_city_connections", 0x00566470: "player_recompute_auto_improvements", 0x0056d3c0: "player_recompute_gains", 0x0056d420: "player_recompute_economy", 0x005e79b0: "map_sea_direction", 0x0056ba60: "player_place_barbarian_camp", 0x005674c0: "player_check_contact", 0x0056c230: "player_collect_income", 0x0056a070: "player_pay_unit_maintenance", 0x00569040: "player_improvements_maintenance", 0x005693a0: "player_units_maintenance", 0x0056c370: "player_sell_improvement", 0x0056e370: "player_advance_research", 0x0056c120: "player_update_cities_and_units", 0x00568c20: "player_choose_government", 0x0050a3b0: "player_war_weariness", 0x00568ed0: "player_start_revolution", 0x00502590: "culture_add_turn", 0x0050a6f0: "player_update_war_weariness", 0x0056c410: "player_limit_rates", 0x00589ae0: "palace_add_levels", 0x00589a70: "palace_can_upgrade", 0x00589a50: "palace_upgrade", 0x005895d0: "palace_view_show", 0x0047da70: "player_in_game", 0x005695e0: "player_cities_gold", 0x00569790: "player_cities_corruption", 0x00569690: "player_gold_paid", 0x0062be20: "popup_base_destruct", 0x0062abf0: "table_destruct", 0x00426f70: "popup_1674_destruct", 0x00626b30: "popup_1bec_destruct", 0x00424830: "arena_list_destruct", 0x006081f0: "popup_13a8_destruct", 0x00416c20: "button_destruct", 0x006078d0: "popup_5a4_destruct",
+              0x0059d690: "serialize_game_data", 0x005a7d60: "scenario_record_size", 0x00543510: "game_record_size",
+              0x00565d30: "player_record_size", 0x005e8c00: "map_world_record_size",
+              0x0054ce60: "history_record_size", 0x00598ba0: "replay_record_size", 0x0059f450: "save_size",
+              0x0060ca60: "sound_is_playing", 0x0060c270: "sound_fade_out", 0x005405a0: "map_music_stop",
+              0x00540670: "initialize_map_music", 0x004e4440: "main_screen_select_unit",
+              0x004e8390: "main_screen_center_on", 0x004e80e0: "main_screen_center_on_tile",
+              0x00564590: "message_log_progress", 0x0059d5b0: "units_set_animations",
+              0x0064b4e0: "flush_paint_messages", 0x0059f9d0: "save_file_dialog", 0x0059f1d0: "save_game"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -1715,7 +1791,15 @@ STUBS = {
             0x004bd6d0: "city_add_war_happiness", 0x004bd780: "city_add_war_weariness",
             0x004bd9b0: "city_add_nationality_unhappiness", 0x004bdde0: "city_count_on_continent",
             0x004f8ce0: "culture_building_points", 0x004bb410: "city_count_citizens_of_race",
-            0x004b0c60: "city_recompute_cultural_level", 0x004acd70: "city_order_cost", 0x00569fe0: "player_improvement_cost", 0x0056a210: "player_unit_cost", 0x004af5d0: "city_confirm_production_switch", 0x004b0470: "city_add_or_remove_tile_yield", 0x004c2680: "city_tile_in_area", 0x004b10f0: "city_recompute_food_and_yields", 0x004b0540: "city_update_food_consumption", 0x0055a080: "player_remove_unit_strategies", 0x0055a0e0: "player_add_unit_strategies", 0x004dd420: "main_screen_wonder_started", 0x0041c0b0: "city_form_refresh", 0x004da120: "main_screen_confirm_population_unit", 0x005694d0: "player_spawn_unit", 0x004b0160: "city_unit_experience", 0x004aecc0: "city_raze", 0x00568950: "player_landmass_changed", 0x005c3900: "unit_check_rebase_target", 0x005c71c0: "unit_rebase", 0x004708b0: "mp_send_unit", 0x004b0090: "city_next_in_queue", 0x00535d80: "advisor_close", 0x004b8740: "city_show_production_done", 0x00538fe0: "game_wonder_built", 0x004b9950: "city_wonder_lost", 0x004c9860: "building_text_kind", 0x004cbba0: "civilopedia_link", 0x0061c620: "text_param_link", 0x0060f760: "popup_construct", 0x00601e20: "popup_part_construct", 0x00601f20: "popup_part_destruct", 0x00425a60: "popup_destruct", 0x0049fc50: "get_popup_form", 0x0055a210: "player_civ_adjective", 0x0055a240: "player_civ_noun", 0x005565b0: "message_log_add_summary", 0x004c2040: "city_add_citizen", 0x004abd90: "citizen_init", 0x0060e7f0: "text_reader_base_destruct", 0x005a3910: "spaceship_screen_update", 0x0055cb20: "player_set_capital", 0x004c1f20: "date_construct_turn", 0x00539010: "game_set_wonder_city", 0x00538ff0: "game_set_wonder_built", 0x0058b5d0: "replay_add", 0x0055cf10: "player_recompute_maintenance", 0x004b32f0: "city_improvement_gold", 0x004c2350: "player_set_treasury", 0x004b5050: "city_can_take_outside_shields", 0x004b3340: "city_improvement_shields", 0x005cf640: "wonder_movie_play", 0x0047a430: "popup_form_set_text", 0x0055c9a0: "player_wonder_built", 0x00561580: "player_can_research", 0x00475460: "mp_unlock_technology", 0x00561860: "player_unlock_technology", 0x0057de90: "trade_net_recompute_city_connections", 0x0055a560: "player_recompute_auto_improvements", 0x00561290: "player_recompute_gains", 0x005612f0: "player_recompute_economy", 0x005d8520: "map_sea_direction", 0x0055f9f0: "player_place_barbarian_camp", 0x0055b540: "player_check_contact", 0x00560160: "player_collect_income", 0x0055dfd0: "player_pay_unit_maintenance", 0x0055cfb0: "player_improvements_maintenance", 0x0055d310: "player_units_maintenance", 0x00560280: "player_sell_improvement", 0x00562200: "player_advance_research", 0x00560050: "player_update_cities_and_units", 0x0055cbb0: "player_choose_government", 0x005007b0: "player_war_weariness", 0x0055ce50: "player_start_revolution", 0x004f8e20: "culture_add_turn", 0x00500ad0: "player_update_war_weariness", 0x00560320: "player_limit_rates", 0x0057cda0: "palace_add_levels", 0x0057cd30: "palace_can_upgrade", 0x0057cd10: "palace_upgrade", 0x0057c8a0: "palace_view_show", 0x00495f80: "player_in_game", 0x0055d550: "player_cities_gold", 0x0055d6f0: "player_cities_corruption", 0x0055d600: "player_gold_paid", 0x0060fdf0: "popup_base_destruct", 0x0060f070: "table_destruct", 0x00425850: "popup_1674_destruct", 0x0060bfc0: "popup_1bec_destruct", 0x00423270: "arena_list_destruct", 0x005f7e80: "popup_13a8_destruct", 0x00416000: "button_destruct", 0x005f78d0: "popup_5a4_destruct"},
+            0x004b0c60: "city_recompute_cultural_level", 0x004acd70: "city_order_cost", 0x00569fe0: "player_improvement_cost", 0x0056a210: "player_unit_cost", 0x004af5d0: "city_confirm_production_switch", 0x004b0470: "city_add_or_remove_tile_yield", 0x004c2680: "city_tile_in_area", 0x004b10f0: "city_recompute_food_and_yields", 0x004b0540: "city_update_food_consumption", 0x0055a080: "player_remove_unit_strategies", 0x0055a0e0: "player_add_unit_strategies", 0x004dd420: "main_screen_wonder_started", 0x0041c0b0: "city_form_refresh", 0x004da120: "main_screen_confirm_population_unit", 0x005694d0: "player_spawn_unit", 0x004b0160: "city_unit_experience", 0x004aecc0: "city_raze", 0x00568950: "player_landmass_changed", 0x005c3900: "unit_check_rebase_target", 0x005c71c0: "unit_rebase", 0x004708b0: "mp_send_unit", 0x004b0090: "city_next_in_queue", 0x00535d80: "advisor_close", 0x004b8740: "city_show_production_done", 0x00538fe0: "game_wonder_built", 0x004b9950: "city_wonder_lost", 0x004c9860: "building_text_kind", 0x004cbba0: "civilopedia_link", 0x0061c620: "text_param_link", 0x0060f760: "popup_construct", 0x00601e20: "popup_part_construct", 0x00601f20: "popup_part_destruct", 0x00425a60: "popup_destruct", 0x0049fc50: "get_popup_form", 0x0055a210: "player_civ_adjective", 0x0055a240: "player_civ_noun", 0x005565b0: "message_log_add_summary", 0x004c2040: "city_add_citizen", 0x004abd90: "citizen_init", 0x0060e7f0: "text_reader_base_destruct", 0x005a3910: "spaceship_screen_update", 0x0055cb20: "player_set_capital", 0x004c1f20: "date_construct_turn", 0x00539010: "game_set_wonder_city", 0x00538ff0: "game_set_wonder_built", 0x0058b5d0: "replay_add", 0x0055cf10: "player_recompute_maintenance", 0x004b32f0: "city_improvement_gold", 0x004c2350: "player_set_treasury", 0x004b5050: "city_can_take_outside_shields", 0x004b3340: "city_improvement_shields", 0x005cf640: "wonder_movie_play", 0x0047a430: "popup_form_set_text", 0x0055c9a0: "player_wonder_built", 0x00561580: "player_can_research", 0x00475460: "mp_unlock_technology", 0x00561860: "player_unlock_technology", 0x0057de90: "trade_net_recompute_city_connections", 0x0055a560: "player_recompute_auto_improvements", 0x00561290: "player_recompute_gains", 0x005612f0: "player_recompute_economy", 0x005d8520: "map_sea_direction", 0x0055f9f0: "player_place_barbarian_camp", 0x0055b540: "player_check_contact", 0x00560160: "player_collect_income", 0x0055dfd0: "player_pay_unit_maintenance", 0x0055cfb0: "player_improvements_maintenance", 0x0055d310: "player_units_maintenance", 0x00560280: "player_sell_improvement", 0x00562200: "player_advance_research", 0x00560050: "player_update_cities_and_units", 0x0055cbb0: "player_choose_government", 0x005007b0: "player_war_weariness", 0x0055ce50: "player_start_revolution", 0x004f8e20: "culture_add_turn", 0x00500ad0: "player_update_war_weariness", 0x00560320: "player_limit_rates", 0x0057cda0: "palace_add_levels", 0x0057cd30: "palace_can_upgrade", 0x0057cd10: "palace_upgrade", 0x0057c8a0: "palace_view_show", 0x00495f80: "player_in_game", 0x0055d550: "player_cities_gold", 0x0055d6f0: "player_cities_corruption", 0x0055d600: "player_gold_paid", 0x0060fdf0: "popup_base_destruct", 0x0060f070: "table_destruct", 0x00425850: "popup_1674_destruct", 0x0060bfc0: "popup_1bec_destruct", 0x00423270: "arena_list_destruct", 0x005f7e80: "popup_13a8_destruct", 0x00416000: "button_destruct", 0x005f78d0: "popup_5a4_destruct",
+            0x00590030: "serialize_game_data", 0x0059a270: "scenario_record_size", 0x00538ef0: "game_record_size",
+            0x00559e30: "player_record_size", 0x005d9740: "map_world_record_size",
+            0x00542670: "history_record_size", 0x0058b580: "replay_record_size", 0x00591e20: "save_size",
+            0x005fa8d0: "sound_is_playing", 0x005fa500: "sound_fade_out", 0x00535fb0: "map_music_stop",
+            0x00536080: "initialize_map_music", 0x004dba70: "main_screen_select_unit",
+            0x004df9e0: "main_screen_center_on", 0x004df700: "main_screen_center_on_tile",
+            0x00558700: "message_log_progress", 0x0058ff50: "units_set_animations",
+            0x00626920: "flush_paint_messages", 0x00592380: "save_file_dialog", 0x00591bb0: "save_game"},
 }
 
 
@@ -1846,6 +1930,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base)
     if base in paths.KINDS and not param:
         return Kind(text, base)
+    if base in saves.KINDS and not param:
+        return Kind(text, base, saves.GUESTS.get(base, ()))
     if base in (*COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object", "id-slots", "tile"):
@@ -2457,7 +2543,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         # The heap first, while the region has room for it in one piece,
         # and a parent's handles, which can take a fifth of the region.
         heap = lay.place(heap_size, 0) if thread else 0
-        world = files.make_world(rng, lay, st, places) if "files" in process else None
+        # A heap larger than the suite's takes the room of the world's large
+        # files (the DCL's work buffers).
+        world = files.make_world(rng, lay, st, places, large=heap_size <= HEAP_SIZE) if "files" in process else None
         if thread and not world:
             st.write(files.FS_PTR, bytes(4))
         # The edge states go through each number of a parent's handles with
@@ -2739,6 +2827,12 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             for j, (_, k) in enumerate(args):
                 if k.base == base:
                     vals[j] = paths.value(rng, lay, st, world, base, picks[j], ctx)
+        # Saved games: the saved game before its GUID.
+        for base in saves.ORDER:
+            for j, (_, k) in enumerate(args):
+                if k.base == base:
+                    vals[j] = saves.value(rng, lay, st, world, base, picks[j], ctx,
+                                          {g: guests[g].entry for g, _ in k.guests})
         for j, (_, k) in enumerate(args):
             if k.base == "function-table-end":
                 table, n = ctx["function-table"]
@@ -3817,6 +3911,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                               noreturn | {va for va, ov in game.items() if ov.name in ENDS})
     all_names = {ov.name: va for va, ov in game.items()}
     gnames = game_names(release, img)
+    # The copies take the copies of these instead of the game's (BY_GAME_ENTRY).
+    by_game_entry = frozenset(gnames.entries[n] for n in BY_GAME_ENTRY if n in gnames.entries)
     # The flc test's world stubs operator new and delete, whose stubs keep
     # O_<entry>: where another test copies one of them as a root (the heap
     # test), its copy is P_<entry>, as a stubbed function's is.
@@ -3866,7 +3962,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         imports = import_calls(prog, ov, copied)
         infos = {f: sealed(prog.functions[f], function_info(img, prog.functions[f], ch,
                                                              lambda *a, f=f: relocate(*a, relocated, constants(f)),
-                                                             COPY_MAX, frame_lea=True))
+                                                             COPY_MAX, frame_lea=True, pointers=by_game_entry))
                  for f in copied}
         # A function that its callers only tail-jump to returns from them
         # through their return address (Steam's sin's exits), as in the game.
@@ -4010,13 +4106,14 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         recorded = bool(stub_of or callbacks or stubbed)
         process = frozenset(part for part, users in PROCESS.items() if users & set(stub_of)) | \
             ({"files"} if any(k.base in WORLD_KINDS or k.base in rules.STREAM_KINDS or
-                              k.base in ("stdio-world", "biq-stream", "section-file") or k.base in paths.WORLD
-                              for _, k in args_) else set())
+                              k.base in ("stdio-world", "biq-stream", "section-file") or k.base in paths.WORLD or
+                              k.base in saves.WORLD for _, k in args_) else set())
         copied_guests = {f"copy:{n}": copies[f] for n, f in zip(CFLTCVT_TABLE, table)} | \
             {f"copy:{n}": copies[f] for n, f in zip(objects.TILE_WORLD_SLOTS.values(), tile_methods)}
         pushed = tuple((t, copies[t]) for t in sorted({t for f in copied for t in pointed(prog.functions[f])}))
         args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks | copied_guests,
-                                     process=process, places=globals_at, pushed=pushed)
+                                     process=process, places=globals_at, heap_size=ov.heap or HEAP_SIZE,
+                                     pushed=pushed)
         # The hand-written function's test calls a copy of its own, whose
         # entry the lifted side replaces with the hand-written function.
         own = copy_snippet(EXE, va, infos[va], prefix=f"H_{ov.name}", callees="O")
@@ -4221,3 +4318,17 @@ def resolve(names_: dict[str, str], snippets: list[Snippet]) -> dict[int, str]:
     assembled copies, of those the tests kept (--filter)."""
     entry = {s.name: s.entry for s in snippets if s.name}
     return {entry[n]: name for n, name in names_.items() if n in entry}
+
+
+def copy_entries(header: str, snippets: list[Snippet]) -> str:
+    """generate's civ3_names.h with the entries of BY_GAME_ENTRY's functions
+    those of their copies, where the assembled tests have them."""
+    entry = {s.name: s.entry for s in snippets if s.name}
+
+    def sub(m: re.Match) -> str:
+        at = entry.get(label(EXE, int(m[2], 16), "O"))
+        return m[0] if at is None else f"{m[1]}0x{at:08x}u;"
+
+    for n in BY_GAME_ENTRY:
+        header = re.sub(rf"(inline constexpr uint32_t {n} = )0x([0-9a-f]+)u;", sub, header)
+    return header

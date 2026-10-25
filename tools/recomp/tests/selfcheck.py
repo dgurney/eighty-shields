@@ -1049,6 +1049,29 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "paths.cpp"), ("dir.resize(dot);", "dir.resize(dot + 1);", 1))),
     ("scenario_find_folder", "takes a file of the name whatever its bytes", planted_source(
         os.path.join("game", "paths.cpp"), ("&& adler32(c, local) == sum;", "&& (adler32(c, local), true);", 1))),
+    # Saved games and the files compressed through the DCL (saves.py).
+    ("dcl_read_file", "and dcl_write_file keep the count in the size's slot", planted_source(
+        os.path.join("game", "save.cpp"), ("count_slot = c.esp + 0xc;", "count_slot = c.esp + 8;", 2))),
+    ("compress_file", "puts the temporary file in the place of the path whatever the out", planted_source(
+        os.path.join("game", "save.cpp"), ("replace(c, temp, out.addr ? out : path, depth);",
+                                           "replace(c, temp, path, depth);", 1))),
+    ("decompress_file", "reads the temporary file whatever explode gives", planted_source(
+        os.path.join("game", "save.cpp"), ("\tif (r != dcl::ok) return path;\n", "", 1))),
+    ("temp_file_destruct", "deletes the file only where it is not there", planted_source(
+        os.path.join("game", "save.cpp"), ("direct<crt::_access>(c, temp.addr, 0) == 0",
+                                           "direct<crt::_access>(c, temp.addr, 0) != 0", 1))),
+    ("save_size", "leaves the network game's queue out", planted_source(
+        os.path.join("game", "save.cpp"), ("\tn += call_virtual(c, globals::mp_object + mp_queue, DataIO::record_size);\n",
+                                           "", 1))),
+    ("save_game", "adds the ticks since the last save whether the clock moved past them or not", planted_source(
+        os.path.join("game", "save.cpp"), ("now > last ? now - last : now - last - 1", "now - last", 1))),
+    ("load_game", "takes the minor version 1", planted_source(
+        os.path.join("game", "save.cpp"), ("if (minor == 1) return refused;", "if (minor == 2) return refused;", 1))),
+    ("save_present_with_guid", "takes a format without a GUID", planted_source(
+        os.path.join("game", "save.cpp"), ("number() >= SaveHeader::first_minor_with_guid &&", "", 1))),
+    ("save_game_dialog", "saves the game uncompressed", planted_source(
+        os.path.join("game", "save.cpp"), ("direct_at<save_game>(c, depth, chosen, true, 0u)",
+                                           "direct_at<save_game>(c, depth, chosen, false, 0u)", 1))),
     # The PCX decoders' (the pcx test, with the edge cases and the lines),
     # each in Steam's code and in GOG's.
     ("pcx_decode8", "and pcx_decode16 take a run one pixel longer", planted_pcx(
@@ -1138,7 +1161,7 @@ def check_override_bugs(b: Build, game: str) -> int:
     from .flc import NAMES as FLC_NAMES
     from .pcx import NAMES as PCX_NAMES
     from .text import NAMES as TEXT_NAMES
-    from .gen_overrides import generate, resolve
+    from .gen_overrides import copy_entries, generate, resolve
 
     if not os.path.isdir(os.path.join(game, "Conquests")):
         return report(False, "overrides suite with planted bugs", f"no game install at {game} (--game)")
@@ -1205,7 +1228,8 @@ def check_override_bugs(b: Build, game: str) -> int:
         snippets = list(dict.fromkeys(s for t in tests for s in [t.snip] + t.snip.deps))
         code_bin = b.assemble(snippets)
         funcs = b.lift(code_bin, snippets, resolve(hand_written, snippets), resolve(named, snippets))
-        res = parse(b.run(b.compile(code_bin, funcs, planted=[src], names_header=header), tests, 4, 1))[3]
+        res = parse(b.run(b.compile(code_bin, funcs, planted=[src], names_header=copy_entries(header, snippets)),
+                          tests, 4, 1))[3]
         for name, bug, _, fails in planted:
             # The failing states of the hand-written and the recompiled
             # function's tests, of every precision control.

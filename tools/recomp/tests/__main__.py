@@ -145,9 +145,10 @@ def main(argv=None) -> int:
     t1 = time.time()
     code = b.assemble(snippets)
     if hand_written:
-        from .gen_overrides import resolve
+        from .gen_overrides import copy_entries, resolve
 
         hand_written, named = resolve(hand_written, snippets), resolve(named, snippets)
+        names_header = copy_entries(names_header, snippets)
     funcs = b.lift(code, snippets, hand_written, named)
     t2 = time.time()
     while True:

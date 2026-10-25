@@ -114,6 +114,9 @@ class Override:
     # The tester's random states of it, where its paths are rare in them, or
     # 0 for the suite's number.
     states: int = 0
+    # The bytes of the tester's heap in its states, for a function that
+    # allocates more than the suite's heap holds, or 0 for that.
+    heap: int = 0
 
 
 @dataclass(frozen=True)
@@ -283,7 +286,7 @@ def load(path: str, release: str) -> dict[int, Override]:
                                                            {"test", "frame", "keeps", "level", "stray"} if test else
                                                            {"args", "returns", "globals", "thread", "frame",
                                                             "keeps", "precision", "test", "noreturn", "level",
-                                                            "stray", "dead_args", "constants", "states"})
+                                                            "stray", "dead_args", "constants", "states", "heap"})
         if unknown:
             raise RecompileError(f"{path}: [{name}] has unknown keys {', '.join(sorted(unknown))}")
         if test and test not in TESTS:
@@ -345,6 +348,9 @@ def load(path: str, release: str) -> dict[int, Override]:
         states = spec.get("states", 0)
         if not isinstance(states, int) or isinstance(states, bool) or states < 0:
             raise RecompileError(f"{path}: [{name}] has states = {states!r}, not a number of states")
+        heap = spec.get("heap", 0)
+        if not isinstance(heap, int) or isinstance(heap, bool) or heap < 0:
+            raise RecompileError(f"{path}: [{name}] has heap = {heap!r}, not a number of bytes")
         entry = spec.get(release)
         for field_ in sets:
             g, offset = global_field(path, name, field_)
@@ -361,7 +367,8 @@ def load(path: str, release: str) -> dict[int, Override]:
             raise RecompileError(f"{path}: [{name}] and [{out[entry].name}] are both {entry:08x}")
         out[entry] = Override(name, entry, tuple(spec.get("args", ())), returns, recompiled, tuple(sets.items()),
                               tuple(thread), frame, keeps_frame, keeps_registers, tuple(precision), noreturn, test,
-                              level, dropped, tuple(stray.get(release, ())), dead_args, tuple(constants), states)
+                              level, dropped, tuple(stray.get(release, ())), dead_args, tuple(constants), states,
+                              heap)
     return out
 
 

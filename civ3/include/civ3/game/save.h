@@ -1,8 +1,13 @@
 // A saved game's file header (docs/re/saves.md). The loader maps the
 // decompressed file into guest memory and reads the header there, field by
 // field into globals; the writer writes it at the start of the mapped file.
+// And the functions that write and read a saved game, and compress and
+// decompress a file (civ3/game/save.cpp, docs/re/saves.md, "Writing and
+// reading").
 #pragma once
 
+#include "civ3/engine/files.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -46,4 +51,95 @@ inline Field<int32_t> save_major(const rc::Cpu& c) { return {c.mem, globals::sav
 inline Field<int32_t> save_minor(const rc::Cpu& c) { return {c.mem, globals::save_minor}; }
 inline Array<Field<uint8_t>, 16> save_guid(const rc::Cpu& c) { return {c.mem, globals::save_guid}; }
 
+// The compressor's temporary file (Steam 0x006075d0 constructs one, 0x400
+// bytes of zeros), which compress and decompress write through: its name,
+// "save<N>.tmp", once one of them has made it, and empty before. Its
+// destructor deletes the file. Nothing reads past the name's NUL.
+struct TempFileLayout {
+	char name[0x400];                  // 0x000
+};
+static_assert(sizeof(TempFileLayout) == 0x400);
+
+struct TempFile : View<TempFile, TempFileLayout> {
+	using View::View;
+	CIV3_FIELDS(name)
+
+	// The names compress and decompress try, save0.tmp to save4.tmp.
+	static constexpr int32_t names = 5;
+};
+
+// What compress and decompress give the DCL's callbacks (implode's and
+// explode's `param`): the file read, the file written and the CRC-32 of the
+// bytes that went through, from -1, which nothing reads.
+struct FileStreamsLayout {
+	gaddr<CrtFile> in;                 // 0x0
+	gaddr<CrtFile> out;                // 0x4
+	uint32_t crc;                      // 0x8
+};
+static_assert(offsetof(FileStreamsLayout, out) == 0x4);
+static_assert(offsetof(FileStreamsLayout, crc) == 0x8);
+static_assert(sizeof(FileStreamsLayout) == 0xc);
+
+struct FileStreams : View<FileStreams, FileStreamsLayout> {
+	using View::View;
+	CIV3_FIELDS(in, out, crc)
+};
+
+namespace save {
+
+// The DCL's callbacks (cdecl (buffer, &size, streams), civ3/dcl/dcl.cpp):
+// read_file reads up to *size bytes of the file read into the buffer, and
+// gives how many; write_file writes *size bytes of it to the file written,
+// and gives the CRC-32 after them, or 0 where nothing was written. Each
+// keeps the count in its streams argument's slot, which it runs the CRC-32
+// with (the bytes counted, only where there are some).
+uint32_t dcl_read_file(rc::Cpu& c, gaddr<uint8_t> buffer, gaddr<const uint32_t> size, FileStreams streams);
+uint32_t dcl_write_file(rc::Cpu& c, gaddr<const uint8_t> buffer, gaddr<const uint32_t> size, FileStreams streams);
+
+// compress(path, out): the file `path` imploded (binary, a 4 KiB dictionary)
+// into the first of save0.tmp to save4.tmp that can be made, which then
+// takes the place of `out`, or of `path` without one. implode's result, or
+// 6 where a file cannot be opened or the work buffer allocated, which leaves
+// the files as they are.
+uint32_t compress_file(rc::Cpu& c, TempFile temp, gaddr<const char> path, gaddr<const char> out);
+// decompress(path, out): `path` exploded the same way; the file to read
+// what it holds from: `out`, which the temporary file then replaces, or the
+// temporary file without one; `path` itself where it cannot be exploded, as
+// a file the game wrote uncompressed cannot.
+gaddr<const char> decompress_file(rc::Cpu& c, TempFile temp, gaddr<const char> path, gaddr<const char> out);
+// The temporary file deleted, if it has a name and is there.
+void temp_file_destruct(rc::Cpu& c, TempFile temp);
+
+// The bytes a saved game of the game's state takes at most: the header's,
+// each object's records' (DataIO's record_size, vtable slot 4) and 0x100.
+uint32_t save_size(rc::Cpu& c);
+// save_game(path, compress, guid): the game written to `path` (with ".SAV"
+// added where it has no '.'), its play time brought up to now, with `guid`,
+// or a new one, and compressed with `compress`. The bytes written, or 0.
+uint32_t save_game(rc::Cpu& c, gaddr<const char> path, bool compress, gaddr<const uint8_t> guid);
+// load_game(path): the saved game at `path` read, compressed or not. 0, or 1
+// where it cannot be opened, 2 for a bad magic, 3 for a format the game
+// refuses and 4 where its records cannot be read.
+int32_t load_game(rc::Cpu& c, gaddr<const char> path);
+// Whether the saved game at `path` is of a format with a GUID and has this
+// one: it reads the header with fread.
+bool save_present_with_guid(rc::Cpu& c, gaddr<const char> path, gaddr<const uint8_t> guid);
+// The Save dialog's game, during the player's turn or a play-by-email game,
+// written compressed, its path without the extension kept as "Latest Save";
+// a message where it cannot be.
+void save_game_dialog(rc::Cpu& c);
+
+} // namespace save
+
 } // namespace civ3
+
+CIV3_NATIVE(cdecl, civ3::save::dcl_read_file, dcl_read_file);
+CIV3_NATIVE(cdecl, civ3::save::dcl_write_file, dcl_write_file);
+CIV3_NATIVE(thiscall, civ3::save::compress_file, compress_file);
+CIV3_NATIVE(thiscall, civ3::save::decompress_file, decompress_file);
+CIV3_NATIVE(thiscall, civ3::save::temp_file_destruct, temp_file_destruct);
+CIV3_NATIVE(cdecl, civ3::save::save_size, save_size);
+CIV3_NATIVE(cdecl, civ3::save::save_game, save_game);
+CIV3_NATIVE(cdecl, civ3::save::load_game, load_game);
+CIV3_NATIVE(cdecl, civ3::save::save_present_with_guid, save_present_with_guid);
+CIV3_NATIVE(cdecl, civ3::save::save_game_dialog, save_game_dialog);

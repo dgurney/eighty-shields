@@ -161,6 +161,16 @@ def find_file(name_reg: str = "esi") -> list[str]:
             "42:", f"add eax, {FILE_SIZE}", "dec ecx", "jnz 40b", "xor eax, eax", "43:", "pop ebx"]
 
 
+def copy_name() -> list[str]:
+    """Code that copies the name at esi into a record's name at edi: its
+    bytes and NULs to NAME_MAX, as Windows keeps a name, so that the bytes
+    past the NUL of the string it is given, which nothing reads, are not the
+    file system's. Keeps all but eax, ecx and the flags."""
+    return ["push esi", "push edi", f"mov ecx, {NAME_MAX}",
+            "72:", "mov al, byte ptr [esi]", "mov byte ptr [edi], al", "inc edi", "test al, al", "jz 73f", "inc esi",
+            "73:", "dec ecx", "jnz 72b", "pop edi", "pop esi"]
+
+
 def free_file() -> list[str]:
     """eax a record that holds no file, or 0; keeps all but eax, ecx, flags."""
     return [f"mov eax, dword ptr [{FS_PTR:#x}]", f"mov ecx, {NFILES}",
@@ -297,7 +307,7 @@ def stub_bodies(last: int, result: tuple[str, ...]) -> dict[str, tuple[tuple[str
         f"mov ecx, {ERROR_INVALID_NAME}", "jmp 29f",
         "31:", "test ecx, ecx", "jnz 32f", f"mov ecx, {ERROR_PATH_NOT_FOUND}", "jmp 29f",
         "32:", *free_file(), "test eax, eax", "jnz 33f", f"mov ecx, {ERROR_DISK_FULL}", "jmp 29f",
-        "33:", "mov ebx, eax", "push esi", "mov edi, ebx", f"mov ecx, {NAME_MAX}", "rep movsb", "pop esi",
+        "33:", "mov ebx, eax", "mov edi, ebx", *copy_name(),
         f"mov dword ptr [ebx+{F_ATTR}], {ATTR_NORMAL}", f"mov dword ptr [ebx+{F_SIZE}], 0",
         f"mov dword ptr [ebx+{F_TYPE}], {TYPE_DISK}",
         # Open it.
@@ -467,7 +477,7 @@ def stub_bodies(last: int, result: tuple[str, ...]) -> dict[str, tuple[tuple[str
         f"mov ecx, {ERROR_ALREADY_EXISTS}", "jmp 29f",
         "20:", *name_length("29f"), *free_file(), "test eax, eax", "jnz 21f", f"mov ecx, {ERROR_DISK_FULL}",
         "jmp 29f",
-        "21:", "mov edi, eax", "mov ebx, eax", f"mov ecx, {NAME_MAX}", "rep movsb",
+        "21:", "mov edi, eax", "mov ebx, eax", *copy_name(),
         f"mov dword ptr [ebx+{F_ATTR}], {ATTR_DIRECTORY}", f"mov dword ptr [ebx+{F_SIZE}], 0", "mov eax, 1",
         "jmp 28f",
         "29:", f"mov dword ptr [{last:#x}], ecx", "xor eax, eax",
@@ -478,7 +488,7 @@ def stub_bodies(last: int, result: tuple[str, ...]) -> dict[str, tuple[tuple[str
         f"mov ecx, {ERROR_FILE_NOT_FOUND}", "jmp 29f",
         "20:", "mov ebx, eax", "mov esi, dword ptr [esp+20]", *find_file(), "test eax, eax", "jz 21f",
         f"mov ecx, {ERROR_ALREADY_EXISTS}", "jmp 29f",
-        "21:", *name_length("29f"), "mov edi, ebx", f"mov ecx, {NAME_MAX}", "rep movsb",
+        "21:", *name_length("29f"), "mov edi, ebx", *copy_name(),
         "mov eax, 1", "jmp 28f",
         "29:", f"mov dword ptr [{last:#x}], ecx", "xor eax, eax",
         "28:", "pop edi", "pop esi", "pop ebx", "ret 8"), 2)
@@ -650,16 +660,19 @@ def one_file(name: bytes, data: int, size: int, exists: bool, map_fails: bool = 
     return bytes(fs)
 
 
-def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: bool = True) -> World:
+def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: bool = True,
+               large: bool = True) -> World:
     """A file system and the C runtime's handle table and streams over it,
     written to the state; `lay` places them in the data region, `places` are
     the named globals' places (_iob, __pioinfo, _nhandle, __piob and
-    _nstream). Without `streams` the stream globals are left alone."""
+    _nstream). Without `streams` the stream globals are left alone; without
+    `large` every file is small, for a test whose heap needs the room."""
     w = World()
     # Two files large enough for reads and writes across the C runtime's
     # buffer, the others small, so that writes fill some up. Their data is
     # one placement, as the region has little room to spare.
-    caps = [BIG_FILE, BIG_FILE] + [rng.choice((0x10, 0x80, 0x100, 0x200)) for _ in range(NFILES - 2)]
+    caps = [BIG_FILE if large else rng.choice((0x100, 0x200)) for _ in range(2)] + \
+        [rng.choice((0x10, 0x80, 0x100, 0x200)) for _ in range(NFILES - 2)]
     rng.shuffle(caps)
     blob = lay.place(sum(caps), 0)
     w.fs = lay.place(FS_SIZE, 0)

@@ -197,7 +197,10 @@ CIV3_CDECL(_fread_lk) {
 }
 
 // fwrite(buffer, size, count, stream).
-CIV3_CDECL(fwrite) { return locked(c, A(3), civ3__fwrite_lk, {A(0), A(1), A(2), A(3)}); }
+uint32_t civ3::crt::fwrite(rc::Cpu& c, gaddr<const void> buffer, uint32_t size, uint32_t count,
+                           gaddr<CrtFile> stream) {
+	return locked(c, stream.addr, civ3__fwrite_lk, {buffer.addr, size, count, stream.addr});
+}
 
 // Writes size * count bytes (wrapping at 32 bits; a product of 0 writes
 // nothing): into the buffer while it has room, straight to the handle in
@@ -267,6 +270,7 @@ int32_t civ3::crt::fseek(rc::Cpu& c, gaddr<CrtFile> stream, int32_t offset, int3
 CIV3_ADAPTER(fopen, civ3::crt::fopen);
 CIV3_ADAPTER(fclose, civ3::crt::fclose);
 CIV3_ADAPTER(fread, civ3::crt::fread);
+CIV3_ADAPTER(fwrite, civ3::crt::fwrite);
 CIV3_ADAPTER(fseek, civ3::crt::fseek);
 
 // Clears _IOEOF, makes a SEEK_CUR offset absolute with _ftell_lk (whose -1
