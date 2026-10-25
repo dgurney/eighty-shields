@@ -54,8 +54,10 @@ cd tools && .venv/bin/python -m recomp audit --release ../game_steam/Conquests/C
     --release ../game_gog/Conquests/Civ3Conquests.exe /tmp/audit-gog --markdown ../docs/re/stack-sites.md
 ```
 
-writes the tables. The runs take about 8 minutes per release, most of it
-`golden.sh`'s doomstacked and skirmish sessions. `stack-audit.sh` keeps
+writes the tables. Run at once on 24 cores, the two releases' runs take
+about 15 minutes for Steam and 9 for GOG; `golden.sh`'s doomstacked session
+alone takes 5 minutes of Steam's and 3 of GOG's, and 26 seconds on a build
+without the audit. `stack-audit.sh` keeps
 each session's logs, saves and golden-master hashes in
 `~/.cache/civ3-remaster/audit`, by a hash of what that session depends on
 (`tools/tests/golden_key.py --sessions`), and gives the kept ones of a

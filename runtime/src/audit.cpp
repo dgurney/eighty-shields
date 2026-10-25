@@ -14,6 +14,7 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -21,11 +22,15 @@
 #include <mutex>
 #include <string>
 #include <string_view>
+#include <thread>
+#include <type_traits>
 
 namespace rc::audit {
 
-thread_local Thread* t = nullptr;
+constinit thread_local Thread* t = nullptr;
+constinit thread_local uint32_t insn_ip = 0;
 uint32_t watched[4] = {};
+bool watching = false;
 int poison_stack = -1, poison_registers = -1;
 uint32_t poison_from = 0, poison_to = 0xFFFFFFFF;
 uint8_t* heap_shadow = nullptr;
@@ -63,7 +68,21 @@ struct WatchKey {
 	auto operator<=>(const WatchKey&) const = default;
 };
 
-std::mutex g_lock;
+// A spin lock: the threads seldom report at once, and a mutex's calls
+// cost more than the map's update in the loops that report the same read
+// at every pass.
+class SpinLock {
+public:
+	void lock() {
+		while (held_.exchange(true, std::memory_order_acquire))
+			while (held_.load(std::memory_order_relaxed)) std::this_thread::yield();
+	}
+	void unlock() { held_.store(false, std::memory_order_release); }
+
+private:
+	std::atomic<bool> held_{false};
+};
+SpinLock g_lock;
 std::map<ReadKey, uint64_t> g_reads;
 std::map<RegKey, uint64_t> g_regs;
 std::map<WatchKey, uint64_t> g_watches;
@@ -79,6 +98,25 @@ struct HeapKey {
 	auto operator<=>(const HeapKey&) const = default;
 };
 std::map<HeapKey, uint64_t> g_heap_reads;
+
+// The count of `key` in `map`, with g_lock held. A loop reports the same
+// few reads at every pass, so each thread keeps the counts it found last
+// by a hash of their keys, as the maps' nodes stay where they are.
+template <class Key> uint64_t& count(std::map<Key, uint64_t>& map, const Key& key) {
+	static_assert(sizeof(Key) % 4 == 0 && std::has_unique_object_representations_v<Key>);
+	struct Entry {
+		Key key;
+		uint64_t* n = nullptr;
+	};
+	thread_local Entry memo[256];
+	uint32_t w[sizeof(Key) / 4];
+	std::memcpy(w, &key, sizeof(Key));
+	uint32_t h = 0x811C9DC5u;
+	for (uint32_t x : w) h = (h ^ x) * 0x01000193u;
+	Entry& e = memo[(h ^ h >> 16) & 255];
+	if (!e.n || e.key != key) e = {key, &map[key]};
+	return *e.n;
+}
 
 // The heap's blocks, live and freed, as pieces by their start: a freed block
 // that a later one overlaps keeps the pieces outside it. `base` and `size`
@@ -249,6 +287,15 @@ void parse_heap_poison(const char* p) {
 }
 
 
+// Sets s.suspect anew, after the frame on top or the parts' frames or calls
+// changed other than by an instruction's writes.
+void rescan(Thread& s) {
+	uint32_t m = 0;
+	for (int p = 0; p < 9; ++p)
+		if (s.reg_serial[p] > s.serial || !s.reg_through[p].empty()) m |= 1u << p;
+	s.suspect = m;
+}
+
 const Frame& top(const Thread& s) {
 	static const Frame none{0, 0, 0, false};
 	return s.frames.empty() ? none : s.frames.back();
@@ -317,6 +364,7 @@ void attach(uint32_t lo, uint32_t size) {
 			int k = 0;
 			for (char* end; *w && k < 4; w = *end ? end + 1 : end)
 				watched[k++] = static_cast<uint32_t>(std::strtoul(w, &end, 16));
+			for (uint32_t a : watched) watching |= a != 0;
 		}
 		// `stack:<byte>`, `registers:<byte>`, or both, comma-separated.
 		if (const char* p = std::getenv("CIV3R_STACK_AUDIT_POISON")) {
@@ -351,6 +399,7 @@ void attach(uint32_t lo, uint32_t size) {
 	s->source.assign(size, 0);
 	s->live_lo = lo + size;
 	t = s;
+	insn_ip = 0;
 }
 
 void detach() {
@@ -361,11 +410,32 @@ void detach() {
 void watch_hit(uint32_t addr) {
 	const Thread* s = t;
 	std::lock_guard lk(g_lock);
-	++g_watches[{addr, s->ip ? top(*s).entry : 0, s->ip}];
+	++g_watches[{addr, insn_ip ? top(*s).entry : 0, insn_ip}];
 }
 
 // How far above its entry esp HostCall takes a frame's arguments to go.
 constexpr uint32_t kArgs = 0x40;
+
+Scope::Scope(uint32_t esp, uint32_t entry, bool heap) {
+	if (Thread* s = t) {
+		s->serial = s->next_serial++;
+		s->frames.push_back({s->serial, esp, entry, heap});
+		outer_ = s->frame_esp;
+		s->frame_esp = esp;
+		s->in_heap += heap;
+		rescan(*s);
+	}
+}
+
+Scope::~Scope() {
+	if (Thread* s = t) {
+		s->in_heap -= s->frames.back().heap;
+		s->frames.pop_back();
+		s->frame_esp = outer_;
+		s->serial = s->frames.empty() ? 0 : s->frames.back().serial;
+		rescan(*s);
+	}
+}
 
 HostCall::HostCall(uint32_t esp) {
 	const Thread* s = t;
@@ -407,13 +477,103 @@ void read_slow(Thread& s, uint32_t a, uint32_t n) {
 			++run;
 		// A stale slot holds a register's value, which may be meant (a
 		// callee's result that the code saves on the stack): only dead bytes.
-		if (poison_stack >= 0 && kind == dead && s.ip - poison_from < poison_to - poison_from)
+		if (poison_stack >= 0 && kind == dead && insn_ip - poison_from < poison_to - poison_from)
 			std::memset(mem() + a + k, poison_stack, run);
-		++g_reads[{f.entry, s.ip, static_cast<int32_t>(a + k - f.entry_esp), run, n, kind, st & ~kind_mask,
-		           s.death[off + k], s.place[off + k], s.source[off + k]}];
+		++count(g_reads, ReadKey{f.entry, insn_ip, static_cast<int32_t>(a + k - f.entry_esp), run, n, kind,
+		                         st & ~kind_mask, s.death[off + k], s.place[off + k], s.source[off + k]});
 		k += run;
 	}
 	s.quiet = false;
+}
+
+void on_read(uint32_t a, uint32_t n) {
+	Thread* s = t;
+	if (!s || !insn_ip) return;
+	if (heap_shadow && !s->in_heap && heap_marked(a, n)) [[unlikely]]
+		heap_read(*s, a, n, false);
+	const uint32_t off = a - s->lo;
+	if (off >= s->size) return;
+	const uint32_t* st = s->state.data() + off;
+	uint32_t kinds = 0;
+	for (uint32_t k = 0, e = std::min(n, s->size - off); k < e; ++k) kinds |= st[k];
+	if (kinds & kind_mask) [[unlikely]]
+		read_slow(*s, a, n);
+	s->quiet = false;
+}
+
+void on_write(uint32_t a, uint32_t n) {
+	if (heap_shadow && heap_marked(a, n)) [[unlikely]]
+		std::memset(heap_shadow + a, 0, n > 0x100000000ull - a ? static_cast<size_t>(0x100000000ull - a) : n);
+	Thread* s = t;
+	if (!s) return;
+	if (watching || 0u - a < n) [[unlikely]]
+		for (uint32_t w : watched)
+			if (w - a < n) watch_hit(w);
+	const uint32_t off = a - s->lo;
+	if (off >= s->size) return;
+	const uint32_t ip = insn_ip, place = a - s->frame_esp;
+	uint32_t* st = s->state.data() + off;
+	int32_t* pl = s->place.data() + off;
+	uint32_t* so = s->source.data() + off;
+	for (uint32_t k = 0, e = std::min(n, s->size - off); k < e; ++k) {
+		st[k] = ip;
+		pl[k] = static_cast<int32_t>(place + k);
+		so[k] = 0;
+	}
+	if (a < s->live_lo) s->live_lo = a;
+}
+
+namespace {
+
+// Apart, so that insn's common case saves no registers.
+[[gnu::noinline]] void insn_suspect(Thread& s, uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep,
+                                    uint32_t merges) {
+	const uint64_t cur = s.serial;
+	uint32_t left = 0, through = 0;
+	for (uint32_t m = rd | rp; m; m &= m - 1) {
+		const int p = __builtin_ctz(m);
+		if (s.reg_serial[p] > cur) left |= 1u << p;
+		else if (!s.reg_through[p].empty()) through |= 1u << p;
+	}
+	if (left | through) {
+		// A merged part stays the leftover it was: a later read merges it too.
+		uint32_t merged = 0;
+		if (rd) merged |= reg_read(s, rd, merges, false);
+		if (rp) merged |= reg_read(s, rp, merges, true);
+		s.reg_used |= left & ~merged;
+	}
+	for (uint32_t m = wr; m; m &= m - 1) {
+		const int p = __builtin_ctz(m);
+		// A part that the instruction changes bit by bit from what a returned
+		// function left (`and al, 0FEh` after the call) is still that
+		// function's.
+		if (keep >> p & 1 && s.reg_serial[p] > cur) continue;
+		s.reg_serial[p] = cur;
+		s.reg_writer[p] = ip;
+		s.reg_through[p].clear();
+		s.reg_used &= ~(1u << p);
+		s.suspect &= ~(1u << p);
+	}
+}
+
+} // namespace
+
+void insn(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep, uint32_t merges) {
+	Thread* s = t;
+	if (!s) return;
+	insn_ip = ip;
+	if ((rd | rp | wr) & s->suspect) [[unlikely]] {
+		insn_suspect(*s, ip, rd, rp, wr, keep, merges);
+		return;
+	}
+	// Mostly the parts are the frame's own, written since its last call:
+	// none is read as another's, and a write bit by bit replaces them too.
+	for (uint32_t m = wr; m; m &= m - 1) {
+		const int p = __builtin_ctz(m);
+		s->reg_serial[p] = s->serial;
+		s->reg_writer[p] = ip;
+	}
+	s->reg_used &= ~wr;
 }
 
 uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push) {
@@ -422,7 +582,8 @@ uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push) {
 	struct Found {
 		uint32_t kind, writer, parts;
 	};
-	std::vector<Found> found;
+	thread_local std::vector<Found> found;
+	found.clear();
 	const auto add = [&](uint32_t kind, uint32_t writer, int p) {
 		auto it = std::find_if(found.begin(), found.end(),
 		                       [&](const Found& x) { return x.kind == kind && x.writer == writer; });
@@ -438,33 +599,39 @@ uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push) {
 	uint32_t out = 0;
 	std::lock_guard lk(g_lock);
 	for (const Found& x : found) {
-		++g_regs[{f.entry, s.ip, x.parts, push, x.kind, x.writer}];
+		++count(g_regs, RegKey{f.entry, insn_ip, x.parts, push, x.kind, x.writer});
 		if (x.kind == merge) out |= x.parts;
 	}
 	return out;
 }
 
-void poison(uint32_t ip, uint32_t& eax, uint32_t& ecx, uint32_t& edx, uint32_t merges) {
+Registers poison_regs(uint32_t ip, uint32_t eax, uint32_t ecx, uint32_t edx, uint32_t merges) {
 	Thread* s = t;
-	if (!s || poison_registers < 0 || ip - poison_from >= poison_to - poison_from) return;
-	const uint64_t cur = top(*s).serial;
-	uint32_t* regs[3] = {&eax, &ecx, &edx};
-	for (int p = 0; p < 9; ++p) {
-		if (s->reg_serial[p] <= cur || !merged(*s, p, merges, cur)) continue;
-		const uint32_t mask = p % 3 == 1 ? 0x0000FF00u : 0xFFFF0000u;
-		uint32_t& r = *regs[p / 3];
-		r = (r & ~mask) | (poison_registers * 0x01010101u & mask);
+	if (s && ip - poison_from < poison_to - poison_from) {
+		const uint64_t cur = top(*s).serial;
+		uint32_t* reg[3] = {&eax, &ecx, &edx};
+		for (int p = 0; p < 9; ++p) {
+			if (s->reg_serial[p] <= cur || !merged(*s, p, merges, cur)) continue;
+			const uint32_t mask = p % 3 == 1 ? 0x0000FF00u : 0xFFFF0000u;
+			uint32_t& r = *reg[p / 3];
+			r = (r & ~mask) | (poison_registers * 0x01010101u & mask);
+		}
 	}
+	return {eax | uint64_t{ecx} << 32, edx};
 }
 
 void kill(Thread& s, uint32_t esp) {
 	const uint32_t from = std::max(s.live_lo, s.lo), to = std::min(esp, s.lo + s.size);
-	for (uint32_t a = from; a < to; ++a) {
-		uint32_t& st = s.state[a - s.lo];
-		if ((st & kind_mask) != dead) {
-			st = dead | (st & ~kind_mask);
-			s.death[a - s.lo] = s.ip;
-		}
+	uint32_t* __restrict st = s.state.data() + (from - s.lo);
+	uint32_t* __restrict death = s.death.data() + (from - s.lo);
+	const uint32_t ip = insn_ip;
+	// Without branches, which the mix of dead bytes and others mispredicts,
+	// and so in vectors.
+	for (uint32_t k = 0, n = to > from ? to - from : 0; k < n; ++k) {
+		const uint32_t v = st[k];
+		const uint32_t was = 0u - ((v & kind_mask) == dead);
+		death[k] = (death[k] & was) | (ip & ~was);
+		st[k] = dead | (v & ~kind_mask);
 	}
 	s.live_lo = esp;
 }
@@ -473,10 +640,10 @@ void returned(uint32_t esp, uint32_t call, bool by_host) {
 	Thread* s = t;
 	if (!s) return;
 	// What the callee left below esp died at the call.
-	const uint32_t ip = s->ip;
-	s->ip = call;
+	const uint32_t ip = insn_ip;
+	insn_ip = call;
 	freed(esp);
-	s->ip = ip;
+	insn_ip = ip;
 	if (by_host) {
 		host_returned(call);
 		return;
@@ -487,6 +654,7 @@ void returned(uint32_t esp, uint32_t call, bool by_host) {
 		if (s->reg_serial[p] <= cur && std::find(calls.begin(), calls.end(), call) == calls.end())
 			calls.push_back(call);
 	}
+	rescan(*s);
 }
 
 void host_returned(uint32_t call) {
@@ -497,21 +665,24 @@ void host_returned(uint32_t call) {
 		s->reg_writer[p] = host | call;
 		s->reg_through[p].clear();
 	}
+	rescan(*s);
 }
 
 void pushed(uint32_t esp, uint32_t parts) {
-	Thread* s = t;
-	if (!s || esp - s->lo >= s->size - 3) return;
-	const uint64_t cur = top(*s).serial;
+	Thread* ts = t;
+	// Only the parts that may be a returned function's.
+	if (!ts || !(parts & ts->suspect) || esp - ts->lo >= ts->size - 3) return;
+	Thread& s = *ts;
+	const uint64_t cur = top(s).serial;
 	for (uint32_t m = parts; m; m &= m - 1) {
 		const int p = __builtin_ctz(m);
 		// A part kept through a call is the function's own value.
-		if (s->reg_serial[p] <= cur) continue;
+		if (s.reg_serial[p] <= cur) continue;
 		uint32_t first, n;
 		part_bytes(p, first, n);
-		for (uint32_t k = esp - s->lo + first; k < esp - s->lo + first + n; ++k) {
-			s->state[k] = stale | (s->state[k] & ~kind_mask);
-			s->source[k] = (p / 3 + 1u) << source_register | s->reg_writer[p];
+		for (uint32_t k = esp - s.lo + first; k < esp - s.lo + first + n; ++k) {
+			s.state[k] = stale | (s.state[k] & ~kind_mask);
+			s.source[k] = (p / 3 + 1u) << source_register | s.reg_writer[p];
 		}
 	}
 }
@@ -530,12 +701,13 @@ void pop(uint32_t esp, uint32_t parts) {
 			s->quiet = true;
 		}
 	}
+	rescan(*s);
 }
 
 void heap_read(Thread& s, uint32_t a, uint32_t n, bool host) {
 	const Frame& f = top(s);
 	const uint32_t caller = s.frames.empty() ? 0 : raw32(f.entry_esp);
-	const uint32_t ip = host ? s.call : s.ip;
+	const uint32_t ip = host ? s.call : insn_ip;
 	if (n > 0xFFFFFFFFu - a) n = 0xFFFFFFFFu - a;
 	std::lock_guard lk(g_lock);
 	for (uint32_t k = 0; k < n;) {

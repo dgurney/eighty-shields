@@ -62,7 +62,6 @@ struct Thread {
 	std::vector<uint32_t> source;    // per byte: a push's register (source_register) | its part's writer, or 0
 	uint32_t frame_esp = 0;          // the entry esp of the frame on top
 	uint32_t live_lo = 0;            // no byte below it is live
-	uint32_t ip = 0;                 // the recompiled instruction that runs, 0 in host code
 	uint32_t call = 0;               // the last call, whose callee may be host code
 	bool quiet = false;              // a pop of a stale slot, which is noted as the register's
 	uint64_t next_serial = 1;
@@ -73,14 +72,25 @@ struct Thread {
 	uint64_t reg_serial[9] = {};
 	uint32_t reg_writer[9] = {};
 	std::vector<uint32_t> reg_through[9];
+	uint64_t serial = 0;  // the serial of the frame on top, or 0
+	uint32_t suspect = 0; // the parts whose reg_serial is above it or whose reg_through is not empty
 	uint32_t reg_used = 0; // the parts a returned function left that the code has read since
 	uint32_t in_heap = 0;  // the heap's frames on the stack, whose reads the heap audit leaves out
 };
 
-extern thread_local Thread* t;
+// constinit, as is insn_ip, so that the recompiled code reads it without a
+// test for an initialization it does not have.
+extern constinit thread_local Thread* t;
+// The recompiled instruction that runs, 0 in host code: the thread's, but
+// apart from Thread, so that the hook of an instruction that uses none of
+// the parts that the audit follows is a store (at).
+extern constinit thread_local uint32_t insn_ip;
 // Up to four guest addresses whose writers the audit notes
 // (CIV3R_STACK_AUDIT_WATCH); unused entries are 0.
 extern uint32_t watched[4];
+// Whether any is set: a write checks them only then, or where it takes in
+// address 0, which the unused entries are.
+extern bool watching;
 // What the poison option (CIV3R_STACK_AUDIT_POISON) gives the reads it
 // changes, or -1: the reads of dead stack, and the merges: the first reads
 // of the parts of a register that a returned function left, above a part
@@ -101,7 +111,13 @@ void read_slow(Thread& s, uint32_t a, uint32_t n);
 uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push);
 void kill(Thread& s, uint32_t esp);
 void watch_hit(uint32_t addr);
-void poison(uint32_t ip, uint32_t& eax, uint32_t& ecx, uint32_t& edx, uint32_t merges);
+// eax and ecx (in the upper half), and edx: in two registers, as a struct
+// built in memory and read back whole would stall on the stores.
+struct Registers {
+	uint64_t eax_ecx;
+	uint32_t edx;
+};
+Registers poison_regs(uint32_t ip, uint32_t eax, uint32_t ecx, uint32_t edx, uint32_t merges);
 void heap_read(Thread& s, uint32_t a, uint32_t n, bool host);
 void heap_copy(uint32_t dst, uint32_t src, uint32_t n);
 // The heap's blocks, a line each of `base size site live` in hex, and the
@@ -111,6 +127,13 @@ void write_heap_blocks(std::FILE* f);
 // Whether any of n bytes at a has a state in the heap's shadow.
 inline bool heap_marked(uint32_t a, uint32_t n) {
 	const uint8_t* p = heap_shadow + a;
+	// An access of up to 8 bytes (all but `rep movs`) as one load: the shadow
+	// spans the address space, so the 8 bytes from a are in it.
+	if (n <= 8 && a <= 0xFFFFFFF8u) {
+		uint64_t w;
+		std::memcpy(&w, p, 8);
+		return (n == 8 ? w : w & ((uint64_t{1} << 8 * n) - 1)) != 0;
+	}
 	if (n > 0x100000000ull - a) n = static_cast<uint32_t>(0x100000000ull - a);
 	for (; n >= 8; p += 8, n -= 8) {
 		uint64_t w;
@@ -123,35 +146,8 @@ inline bool heap_marked(uint32_t a, uint32_t n) {
 }
 
 // Guest memory accesses (rc/guest.h).
-inline void on_read(uint32_t a, uint32_t n) {
-	Thread* s = t;
-	if (!s || !s->ip) return;
-	if (heap_shadow && !s->in_heap && heap_marked(a, n)) heap_read(*s, a, n, false);
-	const uint32_t off = a - s->lo;
-	if (off >= s->size) return;
-	for (uint32_t k = 0; k < n && off + k < s->size; ++k)
-		if (s->state[off + k] & kind_mask) {
-			read_slow(*s, a, n);
-			break;
-		}
-	s->quiet = false;
-}
-inline void on_write(uint32_t a, uint32_t n) {
-	if (heap_shadow && heap_marked(a, n))
-		std::memset(heap_shadow + a, 0, n > 0x100000000ull - a ? static_cast<size_t>(0x100000000ull - a) : n);
-	Thread* s = t;
-	if (!s) return;
-	for (uint32_t w : watched)
-		if (w - a < n) watch_hit(w);
-	const uint32_t off = a - s->lo;
-	if (off >= s->size) return;
-	for (uint32_t k = 0; k < n && off + k < s->size; ++k) {
-		s->state[off + k] = s->ip;
-		s->place[off + k] = static_cast<int32_t>(a + k - s->frame_esp);
-		s->source[off + k] = 0;
-	}
-	if (a < s->live_lo) s->live_lo = a;
-}
+void on_read(uint32_t a, uint32_t n);
+void on_write(uint32_t a, uint32_t n);
 
 // `rep movs`: a read and a write, but for the heap's shadow, which goes
 // with the bytes instead of noting the read (a copy of a structure with
@@ -178,36 +174,13 @@ inline void on_host_read(uint32_t a, uint32_t n) {
 // writes, `keep` those it changes bit by bit (and, or, xor, not), whose
 // values stay what they were derived from, and `merges` those it reads that
 // can merge with a part below (tools/recomp/registers.py).
-inline void insn(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep, uint32_t merges) {
-	Thread* s = t;
-	if (!s) return;
-	s->ip = ip;
-	const uint64_t cur = s->frames.empty() ? 0 : s->frames.back().serial;
-	uint32_t left = 0, through = 0;
-	for (uint32_t m = rd | rp; m; m &= m - 1) {
-		const int p = __builtin_ctz(m);
-		if (s->reg_serial[p] > cur) left |= 1u << p;
-		else if (!s->reg_through[p].empty()) through |= 1u << p;
-	}
-	if (left | through) {
-		// A merged part stays the leftover it was: a later read merges it too.
-		uint32_t merged = 0;
-		if (rd) merged |= reg_read(*s, rd, merges, false);
-		if (rp) merged |= reg_read(*s, rp, merges, true);
-		s->reg_used |= left & ~merged;
-	}
-	for (uint32_t m = wr; m; m &= m - 1) {
-		const int p = __builtin_ctz(m);
-		// A part that the instruction changes bit by bit from what a returned
-		// function left (`and al, 0FEh` after the call) is still that
-		// function's.
-		if (keep >> p & 1 && s->reg_serial[p] > cur) continue;
-		s->reg_serial[p] = cur;
-		s->reg_writer[p] = ip;
-		s->reg_through[p].clear();
-		s->reg_used &= ~(1u << p);
-	}
-}
+// A function of its own, as are most hooks: inlined at every instruction,
+// the whole hook makes the recompiled code's giant functions take several
+// times the memory and time to compile, and even its common case alone (a
+// test and the stores of an instruction that only writes) made them slower.
+void insn(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep, uint32_t merges);
+// insn of an instruction that uses none of those parts.
+inline void at(uint32_t ip) { insn_ip = ip; }
 // After an instruction that may raise esp: what is below it is dead.
 inline void freed(uint32_t esp) {
 	Thread* s = t;
@@ -215,10 +188,8 @@ inline void freed(uint32_t esp) {
 }
 // Before a call: the callee may be host code.
 inline void calling() {
-	if (Thread* s = t) {
-		s->call = s->ip;
-		s->ip = 0;
-	}
+	if (Thread* s = t) s->call = insn_ip;
+	insn_ip = 0;
 }
 // After a call at `call` returns: what is below esp is dead, and a register
 // part that the callee kept is noted as kept through it. `by_host` for an
@@ -235,11 +206,30 @@ void pushed(uint32_t esp, uint32_t parts);
 // Before `pop r32` from the slot at esp: a stale slot leaves the register's
 // parts to the writer of what was pushed.
 void pop(uint32_t esp, uint32_t parts);
+// Before an instruction that reads `merges`: the poison option's
+// (CIV3R_STACK_AUDIT_POISON) merges of eax, ecx and edx. The registers go to
+// poison_regs and back by value, as references would keep them in memory
+// in the whole function, and the test of the option is inlined: called at
+// every instruction that reads them, the call cost more than the rest of
+// the hooks.
+#if defined(_MSC_VER) && !defined(__clang__)
+__forceinline
+#else
+[[gnu::always_inline]] inline
+#endif
+void poison(uint32_t ip, uint32_t& eax, uint32_t& ecx, uint32_t& edx, uint32_t merges) {
+	if (poison_registers < 0) [[likely]]
+		return;
+	const Registers r = poison_regs(ip, eax, ecx, edx, merges);
+	eax = static_cast<uint32_t>(r.eax_ecx);
+	ecx = static_cast<uint32_t>(r.eax_ecx >> 32);
+	edx = r.edx;
+}
 // A return: the function's frame is dead and the code that runs next may
 // be the host's.
 inline void ret(uint32_t esp) {
 	freed(esp);
-	if (Thread* s = t) s->ip = 0;
+	insn_ip = 0;
 }
 
 // A call of host code (an import, or a host function that rc::call_indirect
@@ -264,21 +254,8 @@ private:
 // for a function of the heap or a wrapper of it, which the heap audit
 // passes over to find who allocated a block, and whose reads it leaves out.
 struct Scope {
-	explicit Scope(uint32_t esp, uint32_t entry, bool heap = false) {
-		if (Thread* s = t) {
-			s->frames.push_back({s->next_serial++, esp, entry, heap});
-			outer_ = s->frame_esp;
-			s->frame_esp = esp;
-			s->in_heap += heap;
-		}
-	}
-	~Scope() {
-		if (Thread* s = t) {
-			s->in_heap -= s->frames.back().heap;
-			s->frames.pop_back();
-			s->frame_esp = outer_;
-		}
-	}
+	explicit Scope(uint32_t esp, uint32_t entry, bool heap = false);
+	~Scope();
 	Scope(const Scope&) = delete;
 	Scope& operator=(const Scope&) = delete;
 

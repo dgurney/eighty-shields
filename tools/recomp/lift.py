@@ -529,7 +529,7 @@ class FunctionLifter:
         mn = ins.mn
         i = ins.i
         if k not in ("fall", "trap", "noret"):  # those lift their last instruction with lift_insn
-            self.audit_insn(ins)
+            self.audit_insn(ins, k in ("jmp", "jcc"))
         if k in ("fall", "trap", "noret"):
             # Last instruction is an ordinary one (or a call).
             if k == "trap" and (mn in TRAP_MNEMONICS or i.flow_control in (
@@ -663,15 +663,30 @@ class FunctionLifter:
 
     # ---------------------------------------------------------- instructions
 
-    def audit_insn(self, ins: Insn):
+    def audit_insn(self, ins: Insn, local: bool = False):
         """The stack audit's hook before an instruction (rc/audit.h): its
-        address and the register parts it reads, pushes and writes."""
+        address and the register parts it reads, pushes and writes.
+        `local` for one that goes on in the function, to the next or by a
+        direct jump, which has no hook where it uses none of those parts, no
+        memory and not esp: the hook would only note the address, which the
+        audit reads only in the hooks of memory accesses, of esp's rises, of
+        calls and returns and of reads of those parts, and the instruction
+        of each of these has a hook of its own before it."""
         if self.mod.audit:
             rd, rp, wr = instruction_masks(ins)
+            if local and not (rd | rp | wr) and ins.i.flow_control in (
+                    ix.FlowControl.NEXT, ix.FlowControl.UNCONDITIONAL_BRANCH, ix.FlowControl.CONDITIONAL_BRANCH):
+                info = _INFO.info(ins.i)
+                if not info.used_memory() and all(u.register not in (R.ESP, R.SP) for u in info.used_registers()):
+                    return
             merges = mergeable(ins, rd) | mergeable(ins, rp)
             if merges & POISONABLE:
                 # The poison option's (rc/audit.h), before the instruction reads.
                 self.w(f"rc::audit::poison({hexu(ins.ip)}, eax, ecx, edx, {merges:#x});")
+            if not (rd | rp | wr):
+                # Only the address, which is a store (rc::audit::at).
+                self.w(f"rc::audit::at({hexu(ins.ip)});")
+                return
             self.w(f"rc::audit::insn({hexu(ins.ip)}, {rd:#x}, {rp:#x}, {wr:#x}, {kept(ins, rd, wr):#x}, "
                    f"{merges:#x});")
 
@@ -701,7 +716,7 @@ class FunctionLifter:
         i = ins.i
         mn = ins.mn
         self.w(f"// {ins.ip:08x} {i}")
-        self.audit_insn(ins)
+        self.audit_insn(ins, True)
         h = self.lift_insn_body(ins)
         if self.mod.audit and mn not in LOWERS_ESP and any(
                 u.register == R.ESP and u.access in (ix.OpAccess.WRITE, ix.OpAccess.READ_WRITE)
