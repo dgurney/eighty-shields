@@ -592,6 +592,19 @@ the original callbacks, which the copies of the originals take instead of the ga
 entries and the tester's `civ3::entries` names, so that they keep the same pointers; the
 hand-written callbacks have tests of their own.
 
+The autosaves (`civ3/game/save.cpp`, `docs/re/saves.md`, "Autosaves", #158): the
+autosave, which removes the autosave of the turn `Max Autosaves` turns back by its name
+(built from the date, as the original does, without looking at the folder), and the
+removal of all of them at a new game's start, which lists the folder with the C
+runtime's `_findfirst` and `_findnext` and removes every name: the order of the
+platform's listing changes only the order of the removes, and of the find data only the
+name is read. The date and the search's pattern and find data stay in guest memory where
+the original's frames have them, as their addresses go to the callees. In the tester
+the paths are short strings of the states' own with files of the stdio world at them
+(`tools/recomp/tests/autosaves.py`), and the date's formatters are stubs; the golden
+master's rotation session starts with five autosaves in its overlay and removes the
+oldest, and the newgame session removes the same five.
+
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that
 work through typed views (below): the map's width, height, wrap flags and

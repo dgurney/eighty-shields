@@ -1,9 +1,9 @@
 // A saved game's file header (docs/re/saves.md). The loader maps the
 // decompressed file into guest memory and reads the header there, field by
 // field into globals; the writer writes it at the start of the mapped file.
-// And the functions that write and read a saved game, and compress and
+// And the functions that write and read a saved game, compress and
 // decompress a file (civ3/game/save.cpp, docs/re/saves.md, "Writing and
-// reading").
+// reading"), and write and remove the autosaves ("Autosaves").
 #pragma once
 
 #include "civ3/engine/files.h"
@@ -129,6 +129,15 @@ bool save_present_with_guid(rc::Cpu& c, gaddr<const char> path, gaddr<const uint
 // a message where it cannot be.
 void save_game_dialog(rc::Cpu& c);
 
+// With the game's autosave preference: the game written uncompressed to
+// saves\auto\Conquests <label> <date>.SAV, the date the current turn's, and
+// before it the autosave of the turn `Max Autosaves` (5) turns earlier
+// removed, by its name, where that turn is after the first.
+void autosave(rc::Cpu& c);
+// With the game's autosave preference: every file in saves\auto\ removed
+// (a new game's start).
+void remove_autosaves(rc::Cpu& c);
+
 } // namespace save
 
 } // namespace civ3
@@ -143,3 +152,5 @@ CIV3_NATIVE(cdecl, civ3::save::save_game, save_game);
 CIV3_NATIVE(cdecl, civ3::save::load_game, load_game);
 CIV3_NATIVE(cdecl, civ3::save::save_present_with_guid, save_present_with_guid);
 CIV3_NATIVE(cdecl, civ3::save::save_game_dialog, save_game_dialog);
+CIV3_NATIVE(cdecl, civ3::save::autosave, autosave);
+CIV3_NATIVE(cdecl, civ3::save::remove_autosaves, remove_autosaves);

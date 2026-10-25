@@ -574,8 +574,10 @@ BIG_FILE = 0x1400
 
 # The profile table's keys, and values that the preferences' atoi reads
 # otherwise than a plain parse would (white space, signs, letters after the
-# digits, numbers past 32 bits) or not at all.
-PROFILE_KEYS = [b"KeepRes", b"Prefs Format", b"Video Mode", b"Speed", b"Last Name", b"Bits"]
+# digits, numbers past 32 bits) or not at all. The autosave reads Max
+# Autosaves.
+PROFILE_KEYS = [b"KeepRes", b"Prefs Format", b"Video Mode", b"Speed", b"Last Name", b"Bits",
+                b"Max Autosaves"]
 PROFILE_VALUES = [b"1", b"2", b"0", b"12abc", b"  -7", b"\t+5", b"4294967296", b"2147483648", b"-2147483649", b"abc",
                   b"", b"-", b"x" * (PROFILE_VALUE - 1)]
 

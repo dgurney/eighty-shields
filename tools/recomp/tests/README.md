@@ -490,6 +490,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   candidates are files (`paths.py`), saved games of each format,
   compressed or not, among the files, the temporary file that compress and
   decompress write through and the DCL callbacks' streams (`saves.py`),
+  the autosaves' folder, names and labels with files at the paths they
+  make and in the folder (`autosaves.py`),
   doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
   infinities and NaNs, but no signalling NaNs on the stack, which QEMU's
@@ -535,7 +537,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   records' writer and reader and the sizes of the objects' records that a
   save adds up (the save's size for save_game, a small one), what a load
   calls of the screen, the sound and the main screen, the Save dialog and
-  save_game for the dialog's saver, whose popup is a saves-popup's, the removal of a tile's animated effect, which works on a
+  save_game for the dialog's saver and the autosave, whose popup is a
+  saves-popup's, the autosaves' formatters of a date, which add a letter of
+  two to the path by the date's year or the queue's result, the removal of a tile's animated effect, which works on a
   list of the game's, the queries of who holds a tile and how many units
   are on it, which search the game's lists and answer from the queue (-1 or
   a small player index, small counts), the units'
@@ -741,12 +745,13 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   their values, which the stubs of the profile functions and the tester's
   definitions of the platform's INI files (`tests/platform/ini.cpp`) share,
   with values that the preferences' `atoi` reads otherwise than a plain
-  parse; the files of the tests of where the game's files are take the
+  parse, and Max Autosaves among its keys; the files of the tests of where the game's files are take the
   names of the candidates of their scenario (`paths.py`), and copies of
   a file its bytes; a saved game's tests make some of the files saved
   games (`saves.py`), and an entry with a `heap` larger than the suite's
   (compress's, for implode's work buffer) gets small files only, whose
-  room the heap takes; a file's name is its bytes and NULs to the record's
+  room the heap takes; the autosaves' tests name files at the paths of
+  their autosaves and in their folder (`autosaves.py`); a file's name is its bytes and NULs to the record's
   end, as Windows keeps it, whatever the string it was made from holds
   past its NUL (`files.copy_name`); and now and then a ReadFile or WriteFile
   fails, with an error the platform has, so that the error paths run. A

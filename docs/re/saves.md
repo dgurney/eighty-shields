@@ -53,7 +53,7 @@ cdecl), with the wait cursor (LoadCursorA's IDC_WAIT) until it is done:
 7. Closes the mapped file, and with `compress` implodes it (`compress_file`,
    below), through the temporary file of its frame.
 
-`guid` is null on the usual paths: the autosave (0x005a1700 / 0x00593ee6,
+`guid` is null on the usual paths: the autosave (`autosave`, below,
 `save_game(temp_str, 0, 0)`, uncompressed) and the Save dialog's
 `save_game_dialog` (0x005a0340 / 0x00592c50, below, compressed). 0x00471bd7 /
 0x0046f152, a network game's, passes none too; 0x0047271b / 0x0046fc5b passes
@@ -159,6 +159,69 @@ without hand-written code: the compressed files are the same bytes, and
 the same to `tools/tests/savediff.py`; the tester's `overrides` suite runs
 compress_file over the stdio world's files, with the DCL's work buffer in
 its heap.
+
+### Autosaves
+
+`autosave()` (0x005a13f0 / 0x00593c30, cdecl) and `remove_autosaves()`
+(0x005a1250 / 0x00593ac0, cdecl) are hand-written too (#158), `native`, on
+the preferences (`civ3/game/prefs.cpp`), the C runtime's `remove` and
+directory search and `save_game`. Both do nothing without the game's autosave
+preference, bit 1 of `Game+0x20` (`Game::autosaves`).
+
+An autosave is `saves\auto\Conquests <label> <date>.SAV`: the strings
+0x0074a8a0 / 0x0072d848 and 0x0074a8a4 / 0x0072d84c point to, the text
+label at 0x304 in Steam's labels' table and at 0x300 in GOG's ("Autosave"),
+through the text buffer's check (0x0062b460 / 0x0060f6a0), a space, the
+date's text, and "." and the string 0x0074a89c / 0x0072d844 points to. The
+path is built in the game's temporary string (0x00ccdb88 / 0x00cab2d8),
+which `save_game` and `remove` take: `Conquests Autosave 1350 AD.SAV` and
+the like, in the folder that the start-up makes as `Saves\Auto\`
+(`docs/re/exe-os.md`, 3.4).
+
+`autosave` first reads "Max Autosaves" from conquests.ini (`prefs_read_int`,
+5 by default). Where the game's turn (`Game+0x54`) less that is above 0, it
+removes the autosave of that turn by its name: a DATE (0x70 bytes, DataIO's
+constructor, the vtable 0x00686090 / 0x00668f74, the set-up 0x005ee960 /
+0x005df250) at that turn (0x005ee7e0 / 0x005df100), whose text the
+formatter (0x005ee9c0 / 0x005df2b0, `date_format(string, date)`) adds to
+the path. Then it writes the game to the path of the current turn's date
+(0x005eee00 / 0x005df5d0, `date_format_current(string)`), uncompressed and
+with a new GUID. The rotation never looks at the folder. So with
+autosaves of every turn the folder holds the last `Max Autosaves` of them,
+but the first turn's: the turn of the autosave to remove is above 0, so
+turn 0's autosave stays (the newgame session ends with six). An autosave
+that a turn did not write (a game loaded from an earlier save, a session
+that started later) is never removed, and one of another game with the
+same date is. The date's DATE is guest memory where the original's frame
+has it (0x7c below the entry esp), as its address goes to the date's
+functions. The player's turn calls `autosave` at its start (0x004fe8c0 /
+0x004f5550), but not on the turn a load sets up (0x00a49099 / 0x00a26899,
+which `load_game` sets), and so does a network game's (0x004791b0 /
+0x00476330).
+
+`remove_autosaves`, at a new game's start (0x005ade30 / 0x005a0050, which
+places the players, and 0x005afa50 / 0x005a1b20), removes every file of
+the folder: it lists `saves\auto\*.*` (0x0074aa08 / 0x0072d9b0) with
+`_findfirst` and `_findnext`, and removes each name the search gives in
+the folder, then closes the search. It reads only the names of the
+`_finddata_t`, so the file times, which the original converts to local time
+(`docs/re/crt.md`, "Time"), change nothing; and every name is removed, so
+the order the search gives them in (FindFirstFileA's, the platform's
+listing in upper-case order, `platform/file.h`) changes only the order of
+the removes. The platform lists the folder when the search starts, so a
+remove during it skips nothing; the listing's "." and ".." are removed too,
+which fails as for any directory. It stays on the C runtime's search rather than the platform's listing, so that errno and
+the `_finddata_t` are the original's; the pattern and the find data are
+where the original's frame has them (0x104 and 0x21c below the entry esp).
+
+The golden master's sessions run both: every session autosaves, the
+government session's turns, more than five, remove its first ones, the rotation
+session's overlay starts with the autosaves of the five turns up to its
+save's (1325 to 1345 AD), of which its turn removes the oldest, and the
+newgame session's starts with them too, which the new game removes
+(`tools/tests/golden.sh`). In the tester, the paths are short strings of
+the states' own, with files of the stdio world at them
+(`tools/recomp/tests/autosaves.py`), and the date's formatters are stubs.
 
 ## The header
 
@@ -455,7 +518,8 @@ sessions may show more such places.
 
 `save_game`, `save_size`, `load_game`, `save_present_with_guid`,
 `save_game_dialog`, `compress_file`, `decompress_file`,
-`temp_file_destruct` and the DCL's callbacks are hand-written
+`temp_file_destruct`, the DCL's callbacks, `autosave` and
+`remove_autosaves` are hand-written
 (`civ3/game/save.cpp`); `serialize_game_data` and the records' functions
 are recompiled, but for DataIO's (#76).
 
@@ -464,6 +528,8 @@ are recompiled, but for DataIO's (#76).
 | `save_game`, `save_size`, `load_game`, `serialize_game_data` | 0x0059f1d0, 0x0059f450, 0x0059f710, 0x0059d690 | 0x00591bb0, 0x00591e20, 0x005920e0, 0x00590030 | cdecl |
 | `save_present_with_guid` | 0x005a01e0 | 0x00592b10 | cdecl |
 | `save_game_dialog`, the Save dialog's saver ("Latest Save") | 0x005a0340 | 0x00592c50 | cdecl |
+| `autosave`, `remove_autosaves` | 0x005a13f0, 0x005a1250 | 0x00593c30, 0x00593ac0 | cdecl |
+| a date's formatter, the current turn's | 0x005ee9c0, 0x005eee00 | 0x005df2b0, 0x005df5d0 | cdecl |
 | the magic's writer, skipper | 0x005dcd40, 0x005dcd20 | 0x005cdc70, 0x005cdc50 | cdecl |
 | `compress_file`, `decompress_file` | 0x006072e0, 0x00607470 | 0x005f7540, 0x005f76c0 | thiscall, `ret 8` |
 | the temporary file: constructor, `temp_file_destruct` | 0x006075d0, 0x006075f0 | 0x005f7800, 0x005f7820 | thiscall |

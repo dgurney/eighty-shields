@@ -816,8 +816,9 @@ adds the host's offset now, so `__timet_from_ft` gives the file's UTC time.
 In deterministic mode (`CIV3R_DETERMINISTIC`) the offset is 0, so the
 conversions are fixed; the files' own times are the host files', which it
 does not fix, but the game's only caller of `_findfirst` and `_findnext`
-(the autosaves' rotation, 0x005a1250, GOG 0x00593ac0) uses only their
-names: of the `_finddata_t` it reads `name` alone.
+(the removal of the autosaves at a new game's start, 0x005a1250, GOG
+0x00593ac0, `docs/re/saves.md`, "Autosaves") uses only their names: of the
+`_finddata_t` it reads `name` alone.
 
 So the hand-written `__timet_from_ft` (`civ3/crt/fileops.cpp`) converts
 without the local time: the FILETIME's whole seconds since 1970, as 32 bits,

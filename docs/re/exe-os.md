@@ -447,7 +447,7 @@ via `FindFirstFileA` (existence test). `FUN_00652130` sets `DAT_00cee930`.
 |---|---|---|
 | `.\conquests.ini` | many | WritePrivateProfileStringA |
 | `Saves\`, `Saves\Auto\`, `Scenarios\` | `FUN_0055b890` | CreateDirectoryA |
-| `Saves\*.SAV`, `saves\auto\Conquests *.SAV` | save code (CRT fopen "wb"), `FUN_005a1250` | autosave rotation by INI `Max Autosaves` (5), oldest removed with `remove()`/DeleteFileA |
+| `Saves\*.SAV`, `saves\auto\Conquests *.SAV` | save code (the mapped file), the autosave `FUN_005a13f0` | autosave rotation by INI `Max Autosaves` (5): the autosave of the turn that many turns back removed by its name with `remove()`/DeleteFileA (`docs/re/saves.md`, "Autosaves") |
 | `bic__in_.tmp`, `bic__out.tmp` | `FUN_005a7f40`/`FUN_005a80e0` | CreateFileA + SetEndOfFile + CreateFileMappingA/MapViewOfFile. Scenario (BIC) data is round-tripped through these temp files (embedding the scenario in a save, multiplayer transfer). Deleted by `FUN_005a1760`/`FUN_005a7d30`. |
 | `.\CampaignRecord.hof` | `FUN_004b04d0` etc. | mapped write `FUN_0064df40` (CREATE_ALWAYS, size, then memset 0) |
 | `HighScores.cv3` | | CRT |
@@ -472,8 +472,11 @@ directory.
   `FUN_0064d900`). The browser does GetCurrentDirectoryA, SetCurrentDirectoryA(dir or
   `..`), lists `FindFirstFileA("*.*")`/FindNextFileA while skipping `.` and `..`, and
   restores the CWD on exit.
-- Autosave rotation `FUN_005a1250`: CRT `_findfirst("saves\\auto\\Conquests *")`
-  (`FUN_0066a7af`, FindFirstFileA + FileTimeToLocalFileTime/FileTimeToSystemTime).
+- The removal of the autosaves at a new game's start `FUN_005a1250`: CRT
+  `_findfirst("saves\\auto\\*.*")` (`FUN_0066a7af`, FindFirstFileA +
+  FileTimeToLocalFileTime/FileTimeToSystemTime) and `_findnext`, every file
+  found removed (`docs/re/saves.md`, "Autosaves"). The rotation lists
+  nothing.
 - `FUN_004afd50` (campaign record), `FUN_00475e20` (multiplayer, with CoCreateGuid).
 - Existence tests via FindFirstFileA in `FUN_006521a0`.
 

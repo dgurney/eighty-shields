@@ -1072,6 +1072,15 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("save_game_dialog", "saves the game uncompressed", planted_source(
         os.path.join("game", "save.cpp"), ("direct_at<save_game>(c, depth, chosen, true, 0u)",
                                            "direct_at<save_game>(c, depth, chosen, false, 0u)", 1))),
+    # The autosaves (autosaves.py).
+    ("autosave", "keeps the autosave of the turn after the last it removes", planted_source(
+        os.path.join("game", "save.cpp"), ("if (oldest > 0) {", "if (oldest > 1) {", 1))),
+    ("autosave", "removes the autosave of the turn after the oldest", planted_source(
+        os.path.join("game", "save.cpp"), ("{static_cast<uint32_t>(oldest)}", "{static_cast<uint32_t>(oldest + 1)}",
+                                           1))),
+    ("remove_autosaves", "removes the names it finds outside the folder", planted_source(
+        os.path.join("game", "save.cpp"), ("folder + std::string(data.name().get())",
+                                           "std::string(data.name().get())", 1))),
     # The PCX decoders' (the pcx test, with the edge cases and the lines),
     # each in Steam's code and in GOG's.
     ("pcx_decode8", "and pcx_decode16 take a run one pixel longer", planted_pcx(

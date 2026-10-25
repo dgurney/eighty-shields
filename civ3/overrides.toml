@@ -774,6 +774,14 @@ human_turn = { steam = 0x00a49099, gog = 0x00a26899, size = 1 }
 main_screen_unit = { steam = 0x00a1fc74, gog = 0x009fd474 }
 main_screen_focus_x = { steam = 0x00a1fd98, gog = 0x009fd598 }
 main_screen_focus_y = { steam = 0x00a1fd9c, gog = 0x009fd59c }
+# The autosaves (civ3/game/save.cpp, docs/re/saves.md, "Autosaves"): the
+# pointers to their folder, "saves\auto\", and to their names' start,
+# "Conquests ", the pattern of the folder's listing, "*.*", and the key of
+# the preference of how many there are.
+autosave_folder = { steam = 0x0074a8a0, gog = 0x0072d848 }
+autosave_prefix = { steam = 0x0074a8a4, gog = 0x0072d84c }
+str_all_files = { steam = 0x0074aa08, gog = 0x0072d9b0, size = 4 }
+str_max_autosaves = { steam = 0x0074aa0c, gog = 0x0072d9b4, size = 14 }
 # The mapped file's vtable (civ3/include/civ3/engine/files.h).
 mapped_file_vtable = { steam = 0x0068f848, gog = 0x006724ac }
 text_indexes = { steam = 0x00cd0040, gog = 0x00cad758, size = 0x490, apart = true }
@@ -6967,6 +6975,30 @@ globals = { turn_waiting = "bool", "game+0x15c" = "bool", multiplayer_state = "e
 returns = "none"
 level = "native"
 
+# The autosave and the removal of the autosaves at a new game's start
+# (docs/re/saves.md, "Autosaves"), on the preferences, the C runtime's
+# remove and directory search, and save_game, which the tester stubs. Their
+# strings are short ones of the tests' own (tools/recomp/tests/autosaves.py),
+# with files of the stdio world at the paths they make, and Max Autosaves is
+# among the INI file's keys; the date's formatters are stubs that add a
+# letter of two. The INI file's name and section are strings of the states,
+# which the INI file's stubs ignore: GOG's would take the places of the C
+# runtime's table of errors, which a failed remove reads.
+
+[autosave]
+steam = 0x005a13f0
+gog = 0x00593c30
+globals = { "game+0x20" = "one-of:2,0xffffffff,0,0xfffffffd", "game+0x54" = "one-of:0,1,4,5,6,7,0x7fffffff,0x80000000", _pctype = "image:-2:0x202", prefs_file = "string", prefs_section = "string", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_max_autosaves = "image", str_space = "image", str_dot = "image", save_extension = "image:strings", autosave_folder = "autosaves-folder", autosave_prefix = "autosaves-prefix", text_labels = "autosaves-labels" }
+returns = "none"
+level = "native"
+
+[remove_autosaves]
+steam = 0x005a1250
+gog = 0x00593ac0
+globals = { "game+0x20" = "one-of:2,0xffffffff,0,0xfffffffd", days_before_month = "image", str_all_files = "image", autosave_folder = "autosaves-folder" }
+returns = "none"
+level = "native"
+
 # What they call of the game: the records' writer and reader, the sizes of
 # the objects' records that are not DataIO's, and the screen's, the sound's
 # and the main screen's that a load calls.
@@ -7054,4 +7086,17 @@ recompiled = true
 [save_file_dialog]
 steam = 0x0059f9d0
 gog = 0x00592380
+recompiled = true
+
+# And the autosave's: the date's formatter, which adds a date's text to a
+# string, and the one of the current turn's date.
+
+[date_format]
+steam = 0x005ee9c0
+gog = 0x005df2b0
+recompiled = true
+
+[date_format_current]
+steam = 0x005eee00
+gog = 0x005df5d0
 recompiled = true

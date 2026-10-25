@@ -188,6 +188,9 @@ struct Game : View<Game, GameLayout> {
 	// flags: loading a saved game keeps its random state, where otherwise the
 	// generator is seeded from timeGetTime.
 	static constexpr uint32_t keep_random_state = 1u << 8;
+	// preferences: the game autosaves at the start of the player's turn, and
+	// removes the autosaves at a new game's start.
+	static constexpr uint32_t autosaves = 1u << 1;
 	// The GAME record's version that the game writes.
 	static constexpr int32_t current_record_version = 5;
 };

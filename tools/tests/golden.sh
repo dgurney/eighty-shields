@@ -41,7 +41,8 @@
 # - newgame: Quick Start from the main menu, which generates a map. The
 #   player founds a city, changes its production and citizens on the city
 #   screen, automates the worker and plays on to 3750 BC, autosaving at the
-#   start of each turn.
+#   start of each turn. The overlay starts with the rotation session's five
+#   autosaves of another game, which the new game's start removes (#158).
 # - idleworkers: saves/idle_workers_gog.SAV, whose end-of-turn wait runs the
 #   path search of two idle automated workers on every pass of the turn loop
 #   (#63), then the AI's turn.
@@ -81,6 +82,12 @@
 #   upgrade, whose screen the session closes). Six turns of anarchy later,
 #   during which Egypt takes Neapolis, the player chooses Republic (the end
 #   of anarchy).
+# - rotation: saves/idle_workers_gog.SAV (1345 AD) again, with the overlay
+#   starting with the autosaves of the five turns up to it, 1325 to 1345 AD,
+#   copies of the save. A turn ends, and the game autosaves 1350 AD and
+#   removes the autosave of five turns before, 1325 AD, by its name (#158):
+#   the five that are left are hashed, and the session fails where 1325 AD
+#   is still there.
 #
 # The sessions that load a save open it from a folder of its own, so that the
 # install's saves don't affect the hashes. The sessions only save by
@@ -138,7 +145,9 @@ skipped() {
 }
 
 # Plays `script` as the session `name` in $work/<name>, over `save` unless
-# it is empty: in the background, or watched, one after another.
+# it is empty, with an overlay that starts with the autosaves of the years
+# `seeded` (copies of the idleworkers save) where it is given: in the
+# background, or watched, one after another.
 play() {
 	if [[ -z $watch ]]; then
 		play_session "$@" &
@@ -148,7 +157,7 @@ play() {
 }
 
 play_session() {
-	local name=$1 save=$2 script=$3 dir=$work/$1 display
+	local name=$1 save=$2 script=$3 seeded=${4:-} dir=$work/$1 display year
 	# The overlay's own conquests.ini keeps the install's preferences out of the
 	# run, and its "Latest Save" opens the Load dialog in a folder that holds only
 	# this save, so the install's saves don't affect the hashes either. An empty
@@ -164,6 +173,13 @@ play_session() {
 			>"$dir/overlay/Conquests/conquests.ini"
 	else
 		printf '[Conquests]\r\n' >"$dir/overlay/Conquests/conquests.ini"
+	fi
+	# The autosaves the overlay starts with, of these years AD.
+	if [[ -n $seeded ]]; then
+		mkdir -p "$dir/overlay/Conquests/Saves/Auto"
+		for year in $seeded; do
+			cp "$repo/saves/idle_workers_gog.SAV" "$dir/overlay/Conquests/Saves/Auto/Conquests Autosave $year AD.SAV"
+		done
 	fi
 	display=(SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy)
 	if [[ -n $watch ]]; then
@@ -226,6 +242,17 @@ report() {
 			fi
 		fi
 	done
+}
+
+# Fails where the session `name` left the autosave `file`, which it should
+# have removed.
+removed() {
+	local name=$1 file=$2
+	skipped "$name" && return
+	if [[ -e $work/$name/overlay/Conquests/Saves/Auto/$file ]]; then
+		echo "golden.sh: $name: $file is still there" >&2
+		failed=1
+	fi
 }
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
@@ -305,9 +332,14 @@ for _ in {1..7}; do government+=";key shift+RETURN;wait idle"; done
 government+=";key RETURN;wait idle;move 500 300;wait idle;wait 20000;move 510 310;wait idle"
 government+=";click 408 250;wait idle;click 644 305;wait idle;move 500 300;wait idle;hash;quit"
 
+# The autosaves of the five turns up to the idleworkers save's, which the
+# rotation session starts with, and the newgame session too.
+seeded="1325 1330 1335 1340 1345"
+rotation="$load$(returns 3);hash;quit"
+
 play benchmark saves/benchmark_civ3complete.SAV "$benchmark"
 play doomstacked saves/doomstacked_gog.SAV "$doomstacked"
-play newgame "" "$newgame"
+play newgame "" "$newgame" "$seeded"
 play idleworkers saves/idle_workers_gog.SAV "$idleworkers"
 play victory saves/hiewatha_close_to_score_win.SAV "$victory"
 play defeat saves/doomstack_almost_dead.sav "$defeat"
@@ -315,6 +347,7 @@ play skirmish saves/doomstacked_gog.SAV "$skirmish"
 play battles saves/huns_fall_of_rome_battles.SAV "$battles"
 play amphibious saves/huns_amphibious_marauder.SAV "$amphibious"
 play government saves/iroquois_democracy_war_weary.SAV "$government"
+play rotation saves/idle_workers_gog.SAV "$rotation" "$seeded"
 wait
 report benchmark 5
 report doomstacked 2
@@ -326,6 +359,8 @@ report skirmish 1
 report battles 2 2
 report amphibious 2
 report government 3 5
+report rotation 1 5
+removed rotation "Conquests Autosave 1325 AD.SAV"
 exit $failed
 exit
 }

@@ -30,6 +30,15 @@
 // work buffers are allocated and freed as the original does, as the heap's
 // later blocks, and what the saves hold of stale heap memory, depend on it
 // (docs/re/heap.md).
+//
+// The autosaves are named by the turn's date (docs/re/saves.md,
+// "Autosaves"): the rotation removes the one of the turn `Max Autosaves`
+// turns back by its name, without looking at the folder, and at a new game
+// every file the C runtime's search of saves\auto\*.* finds is removed,
+// whatever the order the search gives them in. Their paths are built in
+// the game's temporary string, which save_game and remove take; the date,
+// the search's pattern and its find data are guest memory where the
+// original's frames have them, as their addresses go to the callees.
 
 #include "civ3/game/save.h"
 
@@ -75,6 +84,13 @@ CIV3_RECOMPILED(save_file_dialog);
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(text_param_string);
+CIV3_RECOMPILED(text_buffer_check_ptr);
+CIV3_RECOMPILED(date_construct);
+CIV3_RECOMPILED(date_set_turn);
+CIV3_RECOMPILED(date_format);
+CIV3_RECOMPILED(date_format_current);
+CIV3_HAND_WRITTEN(dataio_construct);
+CIV3_HAND_WRITTEN(dataio_destruct);
 
 namespace {
 
@@ -523,6 +539,83 @@ void civ3::save::save_game_dialog(rc::Cpu& c) {
 	call_at(c, depth, civ3_flush_paint_messages);
 }
 
+// ------------------------------------------------------------ the autosaves
+
+namespace {
+
+// The autosave's date and the listing's pattern and find data, where the
+// original's frames have them in both releases; the calls go below them.
+constexpr uint32_t date_at = 0x7c;
+constexpr uint32_t pattern_at = 0x104, find_data_at = 0x21c;
+// The text label the autosaves' names hold after "Conquests " (Autosave),
+// by its offset in the labels' table, which the releases number apart.
+constexpr uint32_t autosave_label = civ3::off(0x304, 0x300);
+constexpr int32_t default_autosaves = 5;
+
+std::string pointed(const rc::Cpu& c, uint32_t global) { return text(c, rd32(c, global)); }
+
+// saves\auto\Conquests <label> into the temporary string, for a date to
+// follow.
+void autosave_prefix(rc::Cpu& c, uint32_t depth) {
+	namespace globals = civ3::globals;
+	const uint32_t label = rd32(c, rd32(c, globals::text_labels) + autosave_label);
+	const uint32_t checked = civ3::method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer, {label});
+	put(c, globals::temp_str, pointed(c, globals::autosave_folder) + pointed(c, globals::autosave_prefix) +
+	                              text(c, checked) + text(c, globals::str_space));
+}
+
+// The extension after the date that the temporary string holds.
+void add_extension(rc::Cpu& c) {
+	namespace globals = civ3::globals;
+	put(c, globals::temp_str,
+	    text(c, globals::temp_str) + text(c, globals::str_dot) + pointed(c, globals::save_extension));
+}
+
+bool autosaving(const rc::Cpu& c) { return civ3::the_game(c).preferences() & civ3::Game::autosaves; }
+
+} // namespace
+
+void civ3::save::autosave(rc::Cpu& c) {
+	constexpr uint32_t depth = date_at;
+	if (!autosaving(c)) return;
+	const int32_t kept = direct_at<prefs::read_int>(c, depth, globals::str_max_autosaves, default_autosaves, 0);
+	// The turn whose autosave goes, as the original's subtraction wraps.
+	const uint32_t turn = static_cast<uint32_t>(the_game(c).turn().get());
+	const int32_t oldest = static_cast<int32_t>(turn - static_cast<uint32_t>(kept));
+	if (oldest > 0) {
+		autosave_prefix(c, depth);
+		const Date date(c, c.esp - date_at);
+		method_at(c, depth, civ3_dataio_construct, date.addr);
+		date.io().vtable() = globals::date_vtable;
+		method_at(c, depth, civ3_date_construct, date.addr);
+		method_at(c, depth, civ3_date_set_turn, date.addr, {static_cast<uint32_t>(oldest)});
+		call_at(c, depth, civ3_date_format, {globals::temp_str, date.addr});
+		add_extension(c);
+		direct_at<crt::remove>(c, depth, globals::temp_str);
+		method_at(c, depth, civ3_dataio_destruct, date.addr);
+	}
+	autosave_prefix(c, depth);
+	call_at(c, depth, civ3_date_format_current, {globals::temp_str});
+	add_extension(c);
+	direct_at<save_game>(c, depth, globals::temp_str, false, 0u);
+}
+
+void civ3::save::remove_autosaves(rc::Cpu& c) {
+	constexpr uint32_t depth = find_data_at;
+	if (!autosaving(c)) return;
+	const std::string folder = pointed(c, globals::autosave_folder);
+	const uint32_t pattern = c.esp - pattern_at;
+	put(c, pattern, folder + text(c, globals::str_all_files));
+	const FindData data(c, c.esp - find_data_at);
+	const int32_t search = direct_at<crt::_findfirst>(c, depth, pattern, data);
+	if (search == -1) return;
+	do {
+		put(c, globals::temp_str, folder + std::string(data.name().get()));
+		direct_at<crt::remove>(c, depth, globals::temp_str);
+	} while (direct_at<crt::_findnext>(c, depth, search, data) == 0);
+	direct_at<crt::_findclose>(c, depth, search);
+}
+
 CIV3_ADAPTER(dcl_read_file, civ3::save::dcl_read_file);
 CIV3_ADAPTER(dcl_write_file, civ3::save::dcl_write_file);
 CIV3_ADAPTER(compress_file, civ3::save::compress_file);
@@ -533,3 +626,5 @@ CIV3_ADAPTER(save_game, civ3::save::save_game);
 CIV3_ADAPTER(load_game, civ3::save::load_game);
 CIV3_ADAPTER(save_present_with_guid, civ3::save::save_present_with_guid);
 CIV3_ADAPTER(save_game_dialog, civ3::save::save_game_dialog);
+CIV3_ADAPTER(autosave, civ3::save::autosave);
+CIV3_ADAPTER(remove_autosaves, civ3::save::remove_autosaves);
