@@ -98,7 +98,7 @@ struct ScenarioLayout {
 	char file[0x104];                  // 0x022c, the scenario's file, which set_folder sets the folder from
 	uint8_t path_changed;              // 0x0330, set_folder (or a saved game's record) changed the folder
 	uint8_t unknown_331;               // 0x0331, set while a saved game's scenario loads, cleared after default rules
-	uint8_t pad2[0x333 - 0x332];
+	uint8_t from_saved_game;           // 0x0332, set while the "BIC " record's read loads a saved game's scenario
 	char civ3_folder[0x104];           // 0x0333, Civilization III's, with a '\' at its end: empty until it is asked for
 	char ptw_folder[0x104];            // 0x0437, Play the World's, the same
 	uint8_t pad3[0x63f - 0x53b];
@@ -172,6 +172,7 @@ static_assert(offsetof(ScenarioLayout, path) == 0x0128);
 static_assert(offsetof(ScenarioLayout, file) == 0x022c);
 static_assert(offsetof(ScenarioLayout, path_changed) == 0x0330);
 static_assert(offsetof(ScenarioLayout, unknown_331) == 0x0331);
+static_assert(offsetof(ScenarioLayout, from_saved_game) == 0x0332);
 static_assert(offsetof(ScenarioLayout, civ3_folder) == 0x0333);
 static_assert(offsetof(ScenarioLayout, ptw_folder) == 0x0437);
 static_assert(offsetof(ScenarioLayout, load_path) == 0x063f);
@@ -236,8 +237,9 @@ static_assert(sizeof(ScenarioLayout) <= 0x24f68);
 struct Scenario : View<Scenario, ScenarioLayout> {
 	using View::View;
 	CIV3_FIELDS(io, rules_kind, default_rules_kind, loaded, rules_file, biq_size, path, file, path_changed,
-	            unknown_331, civ3_folder, ptw_folder, load_path, found, sections_loaded, default_citizen,
-	            lowest_culture_ratio, lowest_culture_ratio_index, default_government, first_human_player,
+	            unknown_331, from_saved_game, civ3_folder, ptw_folder, load_path, found, sections_loaded,
+	            default_citizen, lowest_culture_ratio, lowest_culture_ratio_index, default_government,
+	            first_human_player,
 	            dated_tech_count, base_unit_type_count, building_count, city_count, citizen_count, colony_count,
 	            culture_count, difficulty_count, era_count, espionage_count, experience_count, resource_count,
 	            government_count, leader_count, unit_type_count, civilization_count, start_location_count, tech_count,

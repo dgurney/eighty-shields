@@ -450,7 +450,7 @@ via `FindFirstFileA` (existence test). `FUN_00652130` sets `DAT_00cee930`.
 | `.\conquests.ini` | many | WritePrivateProfileStringA |
 | `Saves\`, `Saves\Auto\`, `Scenarios\` | `FUN_0055b890` | CreateDirectoryA |
 | `Saves\*.SAV`, `saves\auto\Conquests *.SAV` | save code (the mapped file), the autosave `FUN_005a13f0` | autosave rotation by INI `Max Autosaves` (5): the autosave of the turn that many turns back removed by its name with `remove()`/DeleteFileA (`docs/re/saves.md`, "Autosaves") |
-| `bic__in_.tmp`, `bic__out.tmp` | `FUN_005a7f40`/`FUN_005a80e0` | CreateFileA + SetEndOfFile + CreateFileMappingA/MapViewOfFile. Scenario (BIC) data is round-tripped through these temp files (embedding the scenario in a save, multiplayer transfer). Deleted by `FUN_005a1760`/`FUN_005a7d30`. |
+| `bic__in_.tmp`, `bic__out.tmp` | `FUN_005a7f40`/`FUN_005a80e0` | CreateFileA + SetEndOfFile + CreateFileMappingA/MapViewOfFile. Scenario (BIC) data is round-tripped through these temp files (embedding the scenario in a save). Left behind by a load and a save; deleted by the scenario's constructor (`FUN_005a1760`, inlined) and its destructors (`FUN_005a7d30`). Hand-written on the platform's files (`civ3/game/biq/saved_scenario.cpp`, `docs/re/bic.md`, "Loading and writing"). |
 | `.\CampaignRecord.hof` | `FUN_004b04d0` etc. | mapped write `FUN_0064df40` (CREATE_ALWAYS, size, then memset 0) |
 | `HighScores.cv3` | | CRT |
 | `MPSave.tmp`, `MPScenario.tmp`, `MPRules.tmp`, `TempRulesResynch.sav`, `Saves\resynch.sav`, `IPLogfile.txt` ("a+"), `iskeuvha.tmp` | multiplayer | CRT |
@@ -498,7 +498,7 @@ stubbed to "cancel" (return FALSE), or replaced by an SDL file dialog.
 | `FUN_0064de20(name, seq)` read | CreateFileA(GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, NORMAL\|SEQUENTIAL_SCAN or RANDOM_ACCESS) -> CreateFileMappingA(PAGE_READONLY) -> MapViewOfFile(FILE_MAP_READ) + GetFileSize | CampaignRecord.hof (004af6e0, 004b0290, 004b04d0, 004b0ba0), save/scenario readers 0059f710, 00610360, 00615a70, 00617220 (jackal PCX/FLC readers) |
 | `FUN_0064df40(name, size, seq)` write | CreateFileA(RW, 0, CREATE_ALWAYS) -> SetFilePointer(size)+SetEndOfFile -> PAGE_READWRITE -> FILE_MAP_ALL_ACCESS -> memset 0 | CampaignRecord.hof writer |
 | `FUN_0064e0b0` | UnmapViewOfFile/CloseHandle | |
-| `FUN_005a7f40` / `FUN_005a80e0` | as above, on `bic__in_.tmp`/`bic__out.tmp` | scenario round-trip |
+| `FUN_005a7f40` / `FUN_005a80e0` | as above, on `bic__in_.tmp`/`bic__out.tmp`, mapped themselves (hand-written on the platform's views, `civ3/game/biq/saved_scenario.cpp`) | scenario round-trip |
 
 Mappings are read-only or write-all, never shared between processes, so they can be
 emulated as read-whole-file into a buffer plus write-back on unmap.

@@ -786,9 +786,10 @@ str_max_autosaves = { steam = 0x0074aa0c, gog = 0x0072d9b4, size = 14 }
 # and writing"): the loader's messages of the set-ups for older files of
 # GAME and CULT and the error keys of EXPR's and ERAS's counts; the load
 # sequence's files of default rules, the pointers to the names of
-# conquests.mb (which holds the sum of conquests.biq's data) and of a saved
-# game's scenario file, the error keys of its popups and the format of a
-# version in one.
+# conquests.mb (which holds the sum of conquests.biq's data) and of the
+# temporary files of a saved game's scenario (bic__in_.tmp, which a load
+# writes, and bic__out.tmp, which a save writes), the error keys of its
+# popups and the format of a version in one.
 str_game_12_08 = { steam = 0x0074abfc, gog = 0x0072dba4, size = 57 }
 str_cult_4_00 = { steam = 0x0074aba0, gog = 0x0072db48, size = 58 }
 str_bic_error_expr = { steam = 0x0074abec, gog = 0x0072db94, size = 15 }
@@ -797,6 +798,7 @@ str_civ3f_bix = { steam = 0x006a25a8, gog = 0x006855d8, size = 10 }
 str_conquests_biq = { steam = 0x006a226c, gog = 0x0068529c, size = 14 }
 conquests_mb_name = { steam = 0x0074aa1c, gog = 0x0072d9c4 }
 bic_in_tmp_name = { steam = 0x0074aa20, gog = 0x0072d9c8 }
+bic_out_tmp_name = { steam = 0x0074aa24, gog = 0x0072d9cc }
 str_load_scenario_error = { steam = 0x0074b528, gog = 0x0072e4b0, size = 20 }
 str_load_scenario_error_version = { steam = 0x0074b53c, gog = 0x0072e4f0, size = 28 }
 str_load_scenario_error_no_default_rules = { steam = 0x0074b560, gog = 0x0072e514, size = 37 }
@@ -7678,3 +7680,61 @@ gog = 0x005e47b0
 args = ["ecx=section-object:leader", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
+
+# The scenario in a saved game (civ3/game/biq/saved_scenario.cpp,
+# docs/re/bic.md, "Loading and writing"): the "BIC " record's write and
+# read, the save that writes the scenario to bic__out.tmp and copies the
+# file into the saved game, the load that copies the BIQ data out to
+# bic__in_.tmp and has the scenario loader load it, and the removal of both
+# files at the game's exit, on the platform's files. The temporary files
+# are the stdio world's, there or not, read-only or directories
+# (biqfile-in-name, biqfile-out-name). The save's scenario is the writer's
+# (biqfile-written), whose section writers are stubs as in the writer's
+# tests; the load's has a size around its file's capacity
+# (biqfile-embedded). In the record's tests the save, the load and the
+# record's own size are what they call; the save and the load are stubs, as
+# is the scenario loader in the load's.
+
+[scenario_record_write]
+steam = 0x005a7ec0
+gog = 0x0059a3c0
+args = ["ecx=biqfile-record-scenario", "biqfile-record"]
+level = "native"
+
+[scenario_record_read]
+steam = 0x005a7d90
+gog = 0x0059a2a0
+args = ["ecx=biqfile-record-scenario", "biqfile-record"]
+globals = { __lc_handle = "image" }
+level = "native"
+
+[scenario_save_to_stream]
+steam = 0x005a80e0
+gog = 0x0059a5e0
+args = ["ecx=biqfile-written", "biqfile-copy"]
+globals = { str_wb = "image", bic_out_tmp_name = "biqfile-out-name" }
+level = "native"
+
+[scenario_load_from_stream]
+steam = 0x005a7f40
+gog = 0x0059a440
+args = ["ecx=biqfile-embedded", "biqfile-data"]
+globals = { bic_in_tmp_name = "biqfile-in-name" }
+level = "native"
+
+[scenario_remove_temp_files]
+steam = 0x005a7d30
+gog = 0x0059a240
+globals = { bic_in_tmp_name = "biqfile-in-name", bic_out_tmp_name = "biqfile-out-name" }
+returns = "none"
+level = "native"
+
+# What the load calls that stays recompiled: the scenario loader (path,
+# flag, mask, find the folder), which sets the scenario's folder from the
+# file, or finds it, unless a saved game's record gave it (from_saved_game),
+# and runs the load sequence.
+
+[scenario_load]
+steam = 0x005a8b60
+gog = 0x0059b030
+recompiled = true

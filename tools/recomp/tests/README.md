@@ -498,7 +498,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   order, cut at a section's end or in a record, with the files of the
   default rules and conquests.mb, the scenario they load into, the
   scenario that the writer writes, with every section's count small or
-  negative, and the request masks (`scenario_file.py`),
+  negative, and the request masks, and for the scenario in a saved game
+  the temporary files' names with the world's files of them, there or
+  not, read-only or directories, a scenario's BIQ data of sizes around
+  its file's capacity, and a scenario and its "BIC " record, whole,
+  short, long, empty or of another FOURCC, whose folder is the
+  scenario's, the same but for its case, or another (`scenario_file.py`),
   doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
   infinities and NaNs, but no signalling NaNs on the stack, which QEMU's

@@ -351,9 +351,14 @@ order and register arguments as "<register>=<kind>":
   biqfile-written, the scenario that the writer writes (sections.py's,
   with every section's count small or negative); biqfile-mask, the request
   mask; biqfile-path, a BIQ file of the stdio world, with the
-  default rules' files and conquests.mb; and biqfile-title and
+  default rules' files and conquests.mb; biqfile-title and
   biqfile-description (globals), the game's scenario's title and
-  description;
+  description; and for the scenario in a saved game, biqfile-in-name and
+  biqfile-out-name (globals), the temporary files' names with the world's
+  files of them, biqfile-embedded and biqfile-data, a scenario's BIQ data's
+  size and its bytes, biqfile-copy, where a save copies its file, and
+  biqfile-record-scenario and biqfile-record, a scenario and its "BIC "
+  record;
 - the autosaves (autosaves.py), all globals: autosaves-folder and
   autosaves-prefix, the strings their paths start with, and
   autosaves-labels, the text labels' table with the autosaves' label,
@@ -1739,6 +1744,15 @@ GAME_STUBS = {
         "scenario_write_techs", "scenario_write_terrains", "scenario_write_worker_jobs", "scenario_write_tiles",
         "scenario_write_units", "scenario_write_world_characteristics", "scenario_write_world_map",
         "scenario_write_world_sizes")},
+    # What the scenario's "BIC " record's write and read call
+    # (civ3/game/biq/saved_scenario.cpp): the save of the scenario into the
+    # saved game and its load from there, which have tests of their own, and
+    # what the load calls, the scenario loader (path, flag, mask, find the
+    # folder), which works on the game's scenario. The call log has them with
+    # the scenario and their arguments.
+    "scenario_save_to_stream": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "scenario_load_from_stream": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "scenario_load": Guest(4, RESULT + ("ret 16",), this=True, game=True),
     # What a player's production phase calls (civ3/game/player_production.cpp):
     # the direction toward the sea, which it writes (0 to 7, from the
     # result's second byte) through its fourth argument, and the others, which
@@ -1863,7 +1877,8 @@ STUBS = {
               0x005a53c0: "scenario_write_terrains", 0x005a5440: "scenario_write_worker_jobs",
               0x005a54c0: "scenario_write_tiles", 0x005a5540: "scenario_write_units",
               0x005a55c0: "scenario_write_world_characteristics", 0x005a5610: "scenario_write_world_map",
-              0x005a5660: "scenario_write_world_sizes"},
+              0x005a5660: "scenario_write_world_sizes", 0x005a80e0: "scenario_save_to_stream",
+              0x005a7f40: "scenario_load_from_stream", 0x005a8b60: "scenario_load"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -1946,7 +1961,8 @@ STUBS = {
             0x00597b30: "scenario_write_terrains", 0x00597bb0: "scenario_write_worker_jobs",
             0x00597c20: "scenario_write_tiles", 0x00597ca0: "scenario_write_units",
             0x00597d10: "scenario_write_world_characteristics", 0x00597d60: "scenario_write_world_map",
-            0x00597db0: "scenario_write_world_sizes"},
+            0x00597db0: "scenario_write_world_sizes", 0x0059a5e0: "scenario_save_to_stream",
+            0x0059a440: "scenario_load_from_stream", 0x0059b030: "scenario_load"},
 }
 
 

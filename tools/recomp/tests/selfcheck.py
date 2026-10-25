@@ -1116,12 +1116,23 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
               "\tif (wanted(0, 0x2000)) direct_at<write_terrains>(c, depth, s, file);\n\tif (wanted(0, 0x4000)) direct_at<write_worker_jobs>(c, depth, s, file);\n", 1))),
     ("biq_version_write", "leaves out the title", planted_source(
         os.path.join("game", "biq", "scenario_writer.cpp"), ("version.description(),\n\t         version.title());", "version.description());", 1))),
-    ("scenario_write_techs", "steps through the techs by the terrains' size", planted_source(
-        os.path.join("game", "biq", "scenario_writer.cpp"), ("s.techs().addr, elem_size<Tech>", "s.techs().addr, elem_size<Terrain>", 1))),
+    ("scenario_write_techs", "writes the terrains' array", planted_source(
+        os.path.join("game", "biq", "scenario_writer.cpp"), ("s.techs().addr, elem_size<Tech>", "s.terrains().addr, elem_size<Tech>", 1))),
     ("scenario_write_tiles", "writes one tile more", planted_source(
         os.path.join("game", "biq", "scenario_writer.cpp"), ("i < int32_t{map.tile_count()}; ++i)", "i <= int32_t{map.tile_count()}; ++i)", 1))),
     ("scenario_write_continents", "counts the landmasses by their indexes alone", planted_source(
         os.path.join("game", "biq", "scenario_writer.cpp"), ("count_at(c), static_cast<uint32_t>(continent_count(map))", "count_at(c), static_cast<uint32_t>(map.unknown_228() - map.unknown_224() + 1)", 1))),
+    # The scenario in a saved game.
+    ("scenario_record_write", "saves the data over the record", planted_source(
+        os.path.join("game", "biq", "saved_scenario.cpp"), ("gaddr<uint8_t>(bytes.addr + n)", "gaddr<uint8_t>(bytes.addr)", 1))),
+    ("scenario_record_read", "keeps the rules' kind of a short record", planted_source(
+        os.path.join("game", "biq", "saved_scenario.cpp"), ("\t\tkeep = false;\n\t\tkind = 0;\n", "\t\tkeep = false;\n", 1))),
+    ("scenario_save_to_stream", "saves the rules that are the default rules", planted_source(
+        os.path.join("game", "biq", "saved_scenario.cpp"), ("mask_of(c, default_rules_loaded(s) ? 0 : none)", "mask_of(c, none)", 1))),
+    ("scenario_load_from_stream", "copies a byte less", planted_source(
+        os.path.join("game", "biq", "saved_scenario.cpp"), ("from.addr, s.biq_size());", "from.addr, s.biq_size() - 1);", 1))),
+    ("scenario_remove_temp_files", "leaves bic__out.tmp", planted_source(
+        os.path.join("game", "biq", "saved_scenario.cpp"), ("\tfile::remove(c, name_at(c, globals::bic_out_tmp_name).addr);\n", "", 1))),
     # The records' writes.
     ("biq_citizen_write", "writes the rates as one dword", planted_source(
         os.path.join("game", "biq", "citizen.cpp"), ("w.field(z.luxury().addr, 0xc);", "w.field(z.luxury().addr, 4);", 1))),

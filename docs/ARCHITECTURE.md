@@ -655,6 +655,21 @@ and techs among them, the GAME and RULE objects' arrays, and FLAV's object), the
 landmasses, a lookup of the GOOD count and resources' counts (`map-tiles`), and the section
 writers are stubs in the writer's tests.
 
+The scenario in a saved game (`civ3/game/biq/saved_scenario.cpp`, `docs/re/bic.md`, "Loading
+and writing", #163): the "BIC " record's write and read, the save that has the writer write
+the scenario to `bic__out.tmp` and copies the file into the saved game, the load that copies the
+BIQ data out to `bic__in_.tmp` and has the scenario loader (recompiled) load it, and the
+removal of both files at the exit, native, on the platform's files (`platform/file.h`) where the
+originals call `CreateFileA` and map the files themselves: opened, sized, mapped and closed as
+theirs, with the platform's views. Neither the save nor the load removes its file, as in the
+original: each stays in the game's folder, the overlay's, until the scenario's destructor at
+the exit (or its constructor at the next start). The masks the writer and the loader get stay
+where the originals' frames have them. In the tester the temporary files are the stdio world's,
+there or not, read-only or directories (`biqfile-in-name`, `biqfile-out-name`), the save's
+scenario is the writer's (`biqfile-written`), and the load's has a size around its file's
+capacity (`biqfile-embedded`); the scenario loader is a stub, as are the save and the load in
+the record's tests.
+
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that
 work through typed views (below): the map's width, height, wrap flags and

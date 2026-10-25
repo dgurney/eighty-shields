@@ -53,6 +53,28 @@ Kinds (README.md, "overrides"):
   mostly conquests.biq, civ3F.bix and the scenario's file of default rules,
   each a file of rules sections, and conquests.mb, with the sum of the
   file's data or another, or cut short.
+
+The scenario in a saved game (civ3/game/biq/saved_scenario.cpp):
+
+- biqfile-in-name and biqfile-out-name (globals): the pointers to the
+  names of the temporary files, "bic__in_.tmp" and "bic__out.tmp", as the
+  image's, and the world's file of that name: none, a file, a read-only
+  one or a directory; now and then the world's mappings or views fail;
+- biqfile-embedded: the scenario whose BIQ data a load copies out, of
+  random bytes but its biq_size: 0, 1, the capacity of the file it goes to
+  and one more (which the file cannot take), or with the sign bit;
+- biqfile-data: as many bytes for it to copy (at most a large file's);
+- biqfile-copy: where a save copies the file it wrote to, with room for
+  as much as the file can hold and a little more (what the C runtime's
+  buffer had of a write that filled the file, which ftell counts and the
+  copy then takes from the bytes after the file's);
+- biqfile-record-scenario: the scenario whose "BIC " record a save writes
+  and a load reads, of random bytes but its DataIO's FOURCC, its default
+  rules' kind, the kind it loaded last and whether that load worked, and
+  its folder, a short name;
+- biqfile-record: a "BIC " record (or one of another FOURCC), of the
+  block's size or shorter, longer or empty, whose folder is the scenario's,
+  the same but for its case, or another, with room after it.
 """
 
 from __future__ import annotations
@@ -137,14 +159,39 @@ WRITTEN_MOST = {at: 2 if size <= 0x60 and at not in WRITTEN_RECORDS else 1 for a
 GAME_OBJECT, RULES_OBJECT, FLAVORS = 0xBC8, 0x3CDC, 0x3E2C
 WRITTEN_COUNTS = [0, 1, 3, M32, 0x80000000]
 
+# The temporary files of a saved game's scenario, and what the world has of
+# each in the edge states: none, a file, a read-only one, a directory.
+TEMP_NAMES = {"biqfile-in-name": b"bic__in_.tmp", "biqfile-out-name": b"bic__out.tmp"}
+TEMP_FILES = [None, files.ATTR_ARCHIVE, files.ATTR_ARCHIVE | files.ATTR_READONLY, files.ATTR_DIRECTORY]
+# The capacity of bic__out.tmp's record at most: the writer's scenario, the
+# world and the copy share the data region.
+OUT_CAP = 0x800
+# The scenario's biq_size in biqfile-embedded's edge states: of the capacity
+# of the file it goes to, which "cap" and "over" stand for.
+EMBEDDED_SIZES = [0, 1, "cap", "over", 0x80000000, M32]
+# The fields of the scenario that its "BIC " record holds (DataIO's block,
+# 0x124 to 0x32f) and that the code around it reads.
+BIQ_SIZE, PATH, FILE, PATH_CHANGED, RECORD_END = 0x124, 0x128, 0x22C, 0x330, 0x333
+BLOCK = FILE + 0x104 - BIQ_SIZE
+PATHS_OF_RECORDS = [b"Conquests\\", b"Scenarios\\s\\", b""]
+# The record's edge states: its block's size and FOURCC, and its folder.
+RECORD_EDGES = [(BLOCK, True, "same"), (BLOCK, True, "case"), (BLOCK, True, "other"), (BLOCK - 1, True, "same"),
+                (BLOCK + 4, True, "other"), (0, True, "same"), (BLOCK, False, "other")]
+
 KINDS = {"biqfile-scenario": len(sections.VERSIONS), "biqfile-mask": len(MASKS), "biqfile-path": len(PATHS),
-         "biqfile-title": 2, "biqfile-description": 2, "biqfile-written": len(WRITTEN_COUNTS)}
+         "biqfile-title": 2, "biqfile-description": 2, "biqfile-written": len(WRITTEN_COUNTS),
+         "biqfile-in-name": len(TEMP_FILES), "biqfile-out-name": len(TEMP_FILES),
+         "biqfile-embedded": len(EMBEDDED_SIZES), "biqfile-data": 1, "biqfile-copy": 1,
+         "biqfile-record-scenario": 3, "biqfile-record": len(RECORD_EDGES)}
 # The order the kinds are made in: the scenario's version and the mask
-# before the file, whose CULT and FLAV sections depend on them.
+# before the file, whose CULT and FLAV sections depend on them; the
+# temporary files before the sizes that their files' capacity decides, and
+# the scenario before its record.
 ORDER = ["biqfile-scenario", "biqfile-written", "biqfile-mask", "biqfile-path", "biqfile-title",
-         "biqfile-description"]
+         "biqfile-description", "biqfile-in-name", "biqfile-out-name", "biqfile-embedded", "biqfile-data",
+         "biqfile-copy", "biqfile-record-scenario", "biqfile-record"]
 # The kinds whose files are the stdio world's.
-WORLD = {"biqfile-path"}
+WORLD = {"biqfile-path", "biqfile-in-name", "biqfile-out-name"}
 
 
 def d(v: int) -> bytes:
@@ -480,6 +527,96 @@ def words(data: bytes) -> list[int]:
     return [int.from_bytes(data[o:o + 4], "little") for o in range(0, len(data), 4)]
 
 
+def temp_name(rng: random.Random, lay, st, w: files.World, base: str, edge: int | None, ctx: dict) -> int:
+    """The pointer to a temporary file's name, and the world's file of that
+    name (TEMP_FILES), whose capacity, or that of the record a new file
+    takes (the first free one), ctx keeps (0 for none)."""
+    name = TEMP_NAMES[base]
+    attr = TEMP_FILES[edge] if edge is not None else rng.choices(TEMP_FILES, (4, 4, 1, 1))[0]
+    slots = [i for i, (n, a, _) in enumerate(w.files) if n not in TEMP_NAMES.values()]
+    if attr is not None and slots:
+        i = rng.choice(slots)
+        at, _, cap = w.records[i]
+        size = 0 if attr & files.ATTR_DIRECTORY else files.file_size(rng, cap)
+        put_file(rng, lay, st, w, i, name, rng.randbytes(size))
+        if attr != files.ATTR_ARCHIVE:
+            st.write(w.fs + i * files.FILE_SIZE + files.F_ATTR, d(attr))
+            w.files[i] = (name, attr, size)
+    held = next((i for i, (n, a, _) in enumerate(w.files) if n == name and a), None)
+    free = next((i for i, (_, a, _) in enumerate(w.files) if not a), None)
+    i = held if held is not None else free
+    # A save copies as much as its file holds: at most OUT_CAP, for which
+    # the copy has room beside the scenario.
+    if i is not None and base == "biqfile-out-name" and w.records[i][2] > OUT_CAP:
+        at, size, _ = w.records[i]
+        st.write(w.fs + i * files.FILE_SIZE + files.F_CAP, d(OUT_CAP))
+        w.records[i] = (at, min(size, OUT_CAP), OUT_CAP)
+        if size > OUT_CAP:
+            st.write(w.fs + i * files.FILE_SIZE + files.F_SIZE, d(OUT_CAP))
+    ctx.setdefault("biqfile", {})[base] = w.records[i][2] if i is not None else 0
+    # Now and then the world's mappings, or their views, fail.
+    if rng.random() < 0.1:
+        st.write(w.fs + rng.choice((files.FS_MAP_FAIL, files.FS_VIEW_FAIL)), d(1))
+    return string(rng, lay, st, name)
+
+
+def embedded(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
+    """The scenario whose BIQ data a load copies to bic__in_.tmp: random
+    bytes but its biq_size (EMBEDDED_SIZES), which ctx keeps."""
+    cap = ctx.get("biqfile", {}).get("biqfile-in-name", 0)
+    size = EMBEDDED_SIZES[edge] if edge is not None else \
+        rng.choice(EMBEDDED_SIZES) if rng.random() < 0.3 else rng.randrange(1, max(cap, 1) + 1)
+    size = cap if size == "cap" else cap + 1 if size == "over" else size
+    data = bytearray(rng.randbytes(RECORD_END))
+    data[BIQ_SIZE:BIQ_SIZE + 4] = d(size)
+    a = lay.place(len(data), 0)
+    st.write(a, bytes(data))
+    ctx.setdefault("biqfile", {})["embedded"] = size
+    return a
+
+
+def record_scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
+    """The scenario of a "BIC " record: random bytes but its FOURCC, the
+    default rules' kinds and whether the last load worked, and its folder
+    and file; the edge states with the default rules loaded last, with
+    other rules, or with none of its own."""
+    data = bytearray(rng.randbytes(RECORD_END))
+    data[8:12] = b"BIC " if rng.random() < 0.9 else rng.randbytes(4)
+    kinds = [(1, 1, 1), (2, 1, 1), (0, 0, rng.getrandbits(1))][edge] if edge is not None else \
+        (rng.choice((0, 1, 2)), rng.choice((0, 1, 2)), rng.getrandbits(1))
+    data[0x1C:0x1F] = bytes(kinds)
+    path = rng.choice(PATHS_OF_RECORDS)
+    data[PATH:PATH + 0x104] = path.ljust(0x104, b"\0")
+    data[FILE:FILE + 0x104] = (path + b"s.biq").ljust(0x104, b"\0")
+    a = lay.place(len(data), 0)
+    st.write(a, bytes(data))
+    ctx.setdefault("biqfile", {})["record-path"] = path
+    return a
+
+
+def record_bytes_of(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
+    """A "BIC " record (RECORD_EDGES), with room after it for the BIQ data's
+    copies of the stubs."""
+    size, ours, folder = RECORD_EDGES[edge] if edge is not None else \
+        (rng.choice((BLOCK, BLOCK, BLOCK, BLOCK - 1, BLOCK + 4, 4, 0)), rng.random() < 0.9,
+         rng.choice(("same", "same", "case", "other")))
+    path = ctx.get("biqfile", {}).get("record-path", b"")
+    path = path.swapcase() if folder == "case" else rng.choice(PATHS_OF_RECORDS) + b"x\\" if folder == "other" else \
+        path
+    block = bytearray(rng.randbytes(BLOCK))
+    block[4:4 + 0x104] = path.ljust(0x104, b"\0")
+    record = (b"BIC " if ours else rng.randbytes(4)) + d(size) + bytes(block) + rng.randbytes(0x20)
+    a = lay.place(len(record), 0)
+    st.write(a, record)
+    return a
+
+
+def buffer(rng: random.Random, lay, st, n: int) -> int:
+    a = lay.place(max(n, 1), 0)
+    st.write(a, rng.randbytes(max(n, 1)))
+    return a
+
+
 def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: int | None, ctx: dict):
     """A value of one of KINDS; a global's is its words."""
     if base in ("biqfile-title", "biqfile-description"):
@@ -492,6 +629,20 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
         return written(rng, lay, st, edge)
     if base == "biqfile-mask":
         return mask(rng, lay, st, edge, ctx)
+    if base == "biqfile-embedded":
+        return embedded(rng, lay, st, edge, ctx)
+    if base == "biqfile-data":
+        size = ctx.get("biqfile", {}).get("embedded", 0)
+        return buffer(rng, lay, st, size if size <= files.BIG_FILE else 0x10)
+    if base == "biqfile-copy":
+        cap = ctx.get("biqfile", {}).get("biqfile-out-name", 0)
+        return buffer(rng, lay, st, cap + 0x40)
+    if base == "biqfile-record-scenario":
+        return record_scenario(rng, lay, st, edge, ctx)
+    if base == "biqfile-record":
+        return record_bytes_of(rng, lay, st, edge, ctx)
     if w is None:
         raise RuntimeError(f"a {base} argument needs the stdio world")
+    if base in TEMP_NAMES:
+        return temp_name(rng, lay, st, w, base, edge, ctx)
     return path(rng, lay, st, w, edge, ctx)

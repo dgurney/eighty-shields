@@ -40,6 +40,7 @@ Its size is 0x24f68 to 0x24f88 bytes, to the next global (0x00a0ac90 /
 | `file` | 0x22c | char[0x104] | the scenario's file, which `scenario_set_folder` sets the folder from, in the record |
 | `path_changed` | 0x330 | uint8 | `scenario_set_folder` and reading the record set it if `path` differs from the one before |
 | `unknown_331` | 0x331 | uint8 | set while a saved game's scenario loads (0x005a7f40), cleared by the load sequence after the default rules; no read of it found |
+| `from_saved_game` | 0x332 | uint8 | set while the "BIC " record's read loads a saved game's scenario (0x005a7d90), so that the scenario loader (0x005a8b60) keeps the folder the record gave |
 | `civ3_folder`, `ptw_folder` | 0x333, 0x437 | char[0x104] | the folders of Civilization III and Play the World, with a `\` at the end, empty until the resolver or their getters ask for them |
 | `load_path` | 0x63f | char[0x104] | the file the loader reads (`lstrcpynA`); `save0.tmp` after a saved game's load |
 | `found` | 0x743 | char[0x104] | the resolver's result (`scenario_resolve`, `docs/re/exe-os.md`, 3.2) |
@@ -1011,6 +1012,8 @@ leaves 0x04.
 | a mask's test and set `(word, bits)`, clear, fill (-1), the default rules' file `(by_file)`, whether the default rules are loaded | 0x005a9110, 0x005a9130, 0x005a9150, 0x005a9170, 0x005a9190, 0x005a91c0 | 0x0059b5d0, 0x0059b5f0, 0x0059b610, 0x0059b630, 0x0059b650, 0x0059b680 | thiscall |
 | the "BIC " record's write, read, size | 0x005a7ec0, 0x005a7d90, 0x005a7d60 | 0x0059a3c0, 0x0059a2a0, 0x0059a270 | thiscall |
 | the scenario in a saved game: load ("Scenario::loadFromFileStream"), save ("Scenario::saveToFileStream") | 0x005a7f40, 0x005a80e0 | 0x0059a440, 0x0059a5e0 | thiscall, `ret 4` |
+| the removal of `bic__in_.tmp` and `bic__out.tmp`, the scenario's destructors' | 0x005a7d30 | 0x0059a240 | no arguments |
+| the scenario loader `(path, flag, mask, find_folder)`: the folder set from the path (or found, `scenario_find_folder`) unless `from_saved_game`, then the load sequence | 0x005a8b60 | 0x0059b030 | thiscall, `ret 0x10` |
 
 The load sequence, the loader, VER#'s reset and reader and the Adler-32 are
 hand-written (`civ3/game/biq/scenario_file.cpp`, `native`), and so are the
@@ -1110,15 +1113,69 @@ array read again before each record (the records' writes, below). The
 writer writes BLDG to PRTO itself, as the original inlines them: FLAV is
 its tag and then the FLAV object's write, which writes the rest; RULE a
 count of 1 and the RULE object. The section writers (below)
-write the others. A saved game holds the scenario through it: saving writes
-it to a temporary file, maps that and copies it into the saved game after
-the "BIC " record; loading does the reverse and loads the file. The save's
-mask is `{-1, 0, -1, -1, -1}`: the rules, GAME and LEAD, never the map's
-sections, and no rules where the scenario's default rules are those it
-loaded last (0x005a91c0 inlined: `loaded`, a `rules_kind` that is not 0,
-and `default_rules_kind` equal to it, bytes 0x1e, 0x1c and 0x1d), which a
-load of the saved game takes from the default rules' file again. The debug
-output (the version saved, a file it cannot open) goes to the empty logger.
+write the others. The debug output (the version saved, a file it cannot
+open) goes to the empty logger.
+
+**The scenario in a saved game** is the saved game's first record, the
+scenario's "BIC " record (its DataIO's block, 0x124 to 0x32f: `biq_size`,
+`path` and `file`), and the BIQ data after it. The record's write sets the
+block, writes the record, then has the save write the data after it, and
+writes the record again, now with the data's `biq_size`; it gives the bytes
+of both, or 0 where the record cannot be written. The save has the writer
+write the scenario to `bic__out.tmp` with the mask `{-1, 0, -1, -1, -1}`:
+the rules, GAME and LEAD, never the map's sections, and no rules where the
+scenario's default rules are those it loaded last (0x005a91c0 inlined:
+`loaded`, a `rules_kind` that is not 0, and `default_rules_kind` equal to
+it, bytes 0x1e, 0x1c and 0x1d), which a load of the saved game takes from
+the default rules' file again. It opens the file (`OPEN_EXISTING`), maps it
+read-only and copies `biq_size` bytes of the view, and gives `biq_size`, or
+0 where the writer fails or the file cannot be opened or mapped (an empty
+one cannot).
+
+The record's read copies the folder (`path`) into its frame, sets the block
+and reads the record. The default rules' kind stays where the read gave the
+record's whole size and `rules_kind` was not 0; otherwise it is 0 for the
+load. `path_changed` is whether the record's folder differs from the one
+before (`_stricmp`). With `from_saved_game` (0x332) set, the load copies the
+data out and loads it; then, where the kind did not stay but the load left
+the default rules loaded last (0x005a91c0), it stays as the load left it.
+At the end `rules_kind` is that kind where both it and `rules_kind` are not
+0, else 0. It gives the bytes of the record and of the load. The load makes
+`bic__in_.tmp` (`CREATE_ALWAYS`), sets its end at `biq_size`
+(`SetFilePointer` without a high dword, so a size with the sign bit fails),
+maps it writable and copies `biq_size` bytes into the view; where that
+worked it sets `unknown_331` and has the scenario loader load the file with
+the mask `{-1, 0, -1, -1, -1}`, a flag of 0 and `find_folder` 0, and gives
+`biq_size` where the loader gives 0, else 0. The scenario loader sets the
+folder from its path only without `from_saved_game`, so the saved game's
+scenario keeps the record's.
+
+Neither function removes its file, nor does the loader: `bic__out.tmp` is
+left after a save and `bic__in_.tmp` after a load (their `CreateFileA`
+flags, 0x8000080, are `FILE_FLAG_SEQUENTIAL_SCAN` and
+`FILE_ATTRIBUTE_NORMAL`, without `FILE_FLAG_DELETE_ON_CLOSE`), and the next
+save or load writes them anew. The scenario's base constructor (0x005a1760
+/ 0x00593f40) deletes both at the start, inlined, and 0x005a7d30 /
+0x0059a240 deletes both (`DeleteFileA`) at the exit: the scenario's base
+destructor (0x004d0f90 / 0x004c9340, whose deleting destructor is
+0x004d1110 / 0x004c94c0) and its destructor (0x004d1150 / 0x004c9500, which
+inlines the base's) call it, the last through the static object's `atexit`
+thunk. No golden session runs it: the script's `quit` ends the process
+without the `atexit` functions.
+
+All five are hand-written (`civ3/game/biq/saved_scenario.cpp`, `native`):
+the files go through the platform's (`platform/file.h`), opened, sized,
+mapped and closed as the original's, but without a file mapping of their
+own (`docs/re/engine.md`, "The mapped file"). The temporary files stay, in
+the game's folder of the overlay. The scenario loader and the record's
+size stay recompiled. The
+calls go from where the originals' are, and the masks that the writer and
+the loader get stay where the originals' frames have them (0x14 below the
+entry in both). The code is the same in both releases but for the read's
+copy of the folder, which GOG's compiler made a byte loop and Steam's
+`repne scasb` and `rep movsd`. The debug output of the load and the save
+(a file it cannot open, size or map) goes to the empty logger, which is not
+called.
 
 **A record's write** `(file)`, thiscall `ret 4`, has the shape that most
 of the 27 between 0x005ef330 and 0x00607010 share, VER#'s among them: it

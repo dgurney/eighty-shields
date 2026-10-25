@@ -4,8 +4,10 @@
 // has none; the loader, which reads the sections in any order and skips
 // those the request mask does not have; VER#'s reset and reader; and the sum of a
 // file that tells conquests.biq's rules apart; the writer and VER#'s
-// writer (civ3/game/biq/scenario_writer.cpp). The other sections' readers
-// are section_readers.h's, their writers section_writers.h's.
+// writer (civ3/game/biq/scenario_writer.cpp); and the scenario in a saved
+// game, its "BIC " record and the BIQ data after it
+// (civ3/game/biq/saved_scenario.cpp). The other sections' readers are
+// section_readers.h's, their writers section_writers.h's.
 //
 // A request mask is five words of bits, as the scenario's sections_loaded
 // has them (docs/re/bic.md, "Sections"): word 0 the rules' sections, 1 the
@@ -63,6 +65,34 @@ int32_t write_file(rc::Cpu& c, Scenario s, gaddr<const char> path, gaddr<uint32_
 // (writer.h). Returns fseek's result.
 int32_t write_version(rc::Cpu& c, BiqVersion version, gaddr<CrtFile> file);
 
+// The "BIC " record's write (bytes): the record of the scenario's 0x124 to
+// 0x32f (biq_size, the folder and the file) at `bytes`, the BIQ data after it
+// (save_to_stream), then the record again, with biq_size the data's. The
+// bytes of both, or 0 where the record cannot be written.
+uint32_t write_bic_record(rc::Cpu& c, Scenario s, gaddr<uint8_t> bytes);
+
+// The "BIC " record's read (bytes): the record at `bytes`, then the BIQ data
+// after it loaded (load_from_stream), with path_changed whether the folder
+// differs from the one before, without case. The default rules' kind stays
+// where the record was whole and the scenario had one, or where the load
+// loaded the default rules again, and is 0 otherwise. The bytes of both.
+uint32_t read_bic_record(rc::Cpu& c, Scenario s, gaddr<const uint8_t> bytes);
+
+// The scenario written to bic__out.tmp (the rules, unless the default rules
+// are those the scenario loaded last, GAME and LEAD), and biq_size bytes of
+// the file copied to `to`. biq_size, or 0 where the file cannot be written,
+// opened or mapped.
+uint32_t save_to_stream(rc::Cpu& c, Scenario s, gaddr<uint8_t> to);
+
+// biq_size bytes from `from` written to bic__in_.tmp, which the scenario
+// loader then loads with the same mask, unknown_331 set. biq_size, or 0
+// where the file cannot be made at that size or mapped, or the loader fails.
+uint32_t load_from_stream(rc::Cpu& c, Scenario s, gaddr<const uint8_t> from);
+
+// bic__in_.tmp and bic__out.tmp removed: the scenario's destructor's, at
+// the game's exit.
+void remove_temp_files(rc::Cpu& c);
+
 } // namespace civ3::biq
 
 CIV3_NATIVE(thiscall, civ3::biq::load_sequence, scenario_load_sequence);
@@ -72,3 +102,8 @@ CIV3_NATIVE(thiscall, civ3::biq::read_version, biq_version_read);
 CIV3_NATIVE(thiscall, civ3::biq::file_adler32, scenario_file_adler32);
 CIV3_NATIVE(thiscall, civ3::biq::write_file, scenario_write_file);
 CIV3_NATIVE(thiscall, civ3::biq::write_version, biq_version_write);
+CIV3_NATIVE(thiscall, civ3::biq::write_bic_record, scenario_record_write);
+CIV3_NATIVE(thiscall, civ3::biq::read_bic_record, scenario_record_read);
+CIV3_NATIVE(thiscall, civ3::biq::save_to_stream, scenario_save_to_stream);
+CIV3_NATIVE(thiscall, civ3::biq::load_from_stream, scenario_load_from_stream);
+CIV3_NATIVE(cdecl, civ3::biq::remove_temp_files, scenario_remove_temp_files);
