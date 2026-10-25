@@ -670,10 +670,10 @@ index, without checking the count.
 | resize: CULT, DIFF, ERAS, ESPN, EXPR, TFRM, WSIZ | the table above | | yes |
 | LEAD constructor, reset `(human)`, destructor, reader, section reader | 0x005a9bc0, 0x005f3c60, 0x00403a50, 0x005f3cf0, 0x005a33b0 | 0x0059bf90, 0x005e4400, 0x00403570, 0x005e4490, 0x00595b80 | yes |
 | LEAD set_start_tech_count, set_start_unit_count `(n)` | 0x005f4240, 0x005f4320 | 0x005e49e0, 0x005e4ac0 | yes |
-| CITY constructor, reset, destructor, set_building_count `(n)`, reader | 0x005a9380, 0x005f0040, 0x00403a30, 0x005f04b0, 0x005f00c0 | 0x0059b800, 0x005e07f0, 0x00403560, 0x005e0c60, 0x005e0870 | yes |
-| CLNY constructor, reset, reader | 0x005a9540, 0x005f0540, 0x005f0560 | 0x0059b980, 0x005e0cf0, 0x005e0d10 | yes |
-| SLOC constructor, reset, reader | 0x005a9070, 0x005f7ac0, 0x005f7ae0 | 0x0059b530, 0x005e8270, 0x005e8290 | yes |
-| UNIT constructor, reset, reader, section reader | 0x005aa240, 0x005fa590, 0x005fa5f0, 0x005a4610 | 0x0059c580, 0x005ead40, 0x005eada0, 0x00596de0 | yes |
+| CITY constructor, reset, destructor, set_building_count `(n)`, reader, write | 0x005a9380, 0x005f0040, 0x00403a30, 0x005f04b0, 0x005f00c0, 0x005f0300 | 0x0059b800, 0x005e07f0, 0x00403560, 0x005e0c60, 0x005e0870, 0x005e0ab0 | yes |
+| CLNY constructor, reset, reader, write | 0x005a9540, 0x005f0540, 0x005f0560, 0x005f0620 | 0x0059b980, 0x005e0cf0, 0x005e0d10, 0x005e0dd0 | yes |
+| SLOC constructor, reset, reader, write | 0x005a9070, 0x005f7ac0, 0x005f7ae0, 0x005f7b80 | 0x0059b530, 0x005e8270, 0x005e8290, 0x005e8330 | yes |
+| UNIT constructor, reset, reader, section reader, write | 0x005aa240, 0x005fa590, 0x005fa5f0, 0x005a4610, 0x005fa750 | 0x0059c580, 0x005ead40, 0x005eada0, 0x00596de0, 0x005eaf00 | yes |
 | resize: CITY, CLNY, LEAD, SLOC, UNIT | the table above | | yes (below) |
 | the records' destructor with nothing to free | 0x00403a40 | 0x005f9920 | no: an empty function |
 | GAME constructor, reset, destructor, set_playable_civ_count `(n)`, reader `(file, float version)` | 0x005f1b70, 0x005f1c60, 0x004d1100, 0x005f2e70, 0x005f1f40 | 0x005e2360, 0x005e2450, 0x004c94b0, 0x005e3610, 0x005e26e0 | yes |
@@ -1184,10 +1184,11 @@ The hand-written writes (`civ3/include/civ3/game/biq/writer.h`, each
 beside its record's reader, `native`) are VER#'s, CTZN's, CULT's, DIFF's,
 ERAS', ESPN's, EXPR's, GOOD's, TECH's, TFRM's and WSIZ's (#247), and
 BLDG's, GOVT's, RULE's, PRTO's, RACE's and TERR's (#248), FLAV's
-object's ("FLAV", #249), and the map's WCHR, WMAP, TILE and CONT
-(`civ3/game/biq/map_records.cpp`, #250, below); the writer and the section
-writers call them directly, and the others (#251 and #252) through their
-guest ABI.
+object's ("FLAV", #249), the map's WCHR, WMAP, TILE and CONT
+(`civ3/game/biq/map_records.cpp`, #250, below), and the map's objects'
+SLOC, CITY, UNIT and CLNY (`civ3/game/biq/map_objects.cpp`, #251, below);
+the writer and the section writers call them directly, and the others
+(#252) through their guest ABI.
 
 **The map's records' writes** have the shape above, and write the fields
 their readers (which stay recompiled) read, in their order and sizes:
@@ -1213,8 +1214,33 @@ maps answer with a callback. The counts are as many as the scenario's GOOD
 count, whatever the map's block holds; the reader allocates them for the
 count it reads.
 
+**The map's objects' writes** have the shape above too, and write the
+fields their readers (hand-written, "The other sections") read, in their
+order and sizes, the coordinates (`x` and `y`) as one `fwrite` of 8 bytes:
+
+| Record | Steam | GOG | Its fields |
+|---|---|---|---|
+| SLOC (`biq_start_location_write`) | 0x005f7b80 | 0x005e8330 | `owner_type`, `owner`, the coordinates |
+| CITY (`biq_city_write`) | 0x005f0300 | 0x005e0ab0 | `has_walls`, `has_palace` (a byte each), `name` (0x18 bytes), `owner_type`, `building_count`, then its `buildings` (`count * 4` bytes, wrapping) where the count is not 0 and the city has them, then `culture`, `owner`, `size`, the coordinates, `city_level`, `border_level`, `use_auto_name` |
+| UNIT (`biq_unit_write`) | 0x005fa750 | 0x005eaf00 | `name` (0x20 bytes), `owner_type`, `experience`, `owner`, `unit_type`, `ai_strategy`, the coordinates, `custom_name` (0x39 bytes), `use_civ_king` |
+| CLNY (`biq_colony_write`) | 0x005f0620 | 0x005e0dd0 | `owner_type`, `owner`, the coordinates, `improvement` |
+
+Every field that a reader reads only where enough of the length is left
+(SLOC's coordinates, CLNY's `improvement`, UNIT's `use_civ_king`, CITY's
+`building_count` after a whole `owner_type`) is written whatever the
+record holds, so a file the writer wrote reads back whole. CITY's count
+goes as WMAP's does: read after its own `fwrite`, and a count without its
+array (a null `buildings`, which reset and a count of 0 leave) is written
+without it, which its reader, allocating for the count, would read from the
+fields after it; the setter and the reader allocate for every count but 0,
+so a city the game read writes what it read.
+
 No caller in the game writes the map's sections, and no session runs these
-four: every caller of the writer passes the mask's second word as 0, and
+eight. Each of the map objects' writes has one call, in its section
+writer, and each of those section writers one, in the writer, behind its
+bit of the mask's second word (Steam 0x005a4f04, 0x005a4f1b, 0x005a4f32
+and 0x005a4f49 for SLOC, CITY, UNIT and CLNY); no other code holds their
+addresses. Every caller of the writer passes the mask's second word as 0, and
 that word holds every map section's bit (WCHR 0x80, WMAP 0x10, TILE 0x40,
 CONT 0x20, SLOC 4, CITY 1, UNIT 8, CLNY 2): the save's (Steam 0x005a80e0,
 GOG 0x0059a5e0) and the five others, the network game's transfer (from

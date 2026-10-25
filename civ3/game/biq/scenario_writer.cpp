@@ -22,6 +22,7 @@
 // 0x005f9920), which is not called.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/game/biq/map_objects.h"
 #include "civ3/game/biq/map_records.h"
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/biq/section_writers.h"
@@ -31,11 +32,7 @@
 
 #include <type_traits>
 
-CIV3_RECOMPILED(biq_city_write);
-CIV3_RECOMPILED(biq_colony_write);
 CIV3_RECOMPILED(biq_leader_write);
-CIV3_RECOMPILED(biq_start_location_write);
-CIV3_RECOMPILED(biq_unit_write);
 CIV3_RECOMPILED(biq_game_setup_write);
 
 namespace {
@@ -124,12 +121,12 @@ void single(Cpu& c, uint32_t f, uint32_t tag, uint32_t object, RecordWrite write
 
 void civ3::biq::write_cities(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	section(c, file.addr, City::tag, s.city_count(), s.cities().addr, elem_size<City>,
-	        write_record<civ3_biq_city_write>);
+	        write_record<city::write>);
 }
 
 void civ3::biq::write_colonies(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	section(c, file.addr, Colony::tag, s.colony_count(), s.colonies().addr, elem_size<Colony>,
-	        write_record<civ3_biq_colony_write>);
+	        write_record<colony::write>);
 }
 
 void civ3::biq::write_leaders(Cpu& c, Scenario s, gaddr<CrtFile> file) {
@@ -144,7 +141,7 @@ void civ3::biq::write_civilizations(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 
 void civ3::biq::write_start_locations(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	section(c, file.addr, StartLocation::tag, s.start_location_count(), s.start_locations().addr,
-	        elem_size<StartLocation>, write_record<civ3_biq_start_location_write>);
+	        elem_size<StartLocation>, write_record<start_location::write>);
 }
 
 void civ3::biq::write_techs(Cpu& c, Scenario s, gaddr<CrtFile> file) {
@@ -163,7 +160,7 @@ void civ3::biq::write_worker_jobs(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 
 void civ3::biq::write_units(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	section(c, file.addr, Unit::tag, s.unit_count(), s.units().addr, elem_size<Unit>,
-	        write_record<civ3_biq_unit_write>);
+	        write_record<unit::write>);
 }
 
 void civ3::biq::write_world_sizes(Cpu& c, Scenario s, gaddr<CrtFile> file) {

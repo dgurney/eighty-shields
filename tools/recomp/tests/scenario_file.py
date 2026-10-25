@@ -38,7 +38,7 @@ Kinds (README.md, "overrides"):
   each in the edge states), the arrays of as many records of random bytes
   where the records' writes are hand-written (those that stay recompiled
   are stubs), with the arrays and lists of their own that GOVT, PRTO, RACE,
-  TERR and the RULE object have, FLAV's object (biq.py's biq-flavors, as
+  TERR, CITY and the RULE object have, FLAV's object (biq.py's biq-flavors, as
   many flavours as its count), and the first human player among the LEAD
   records or -1;
 - biqfile-mask: the request mask, five words: all, none, the default
@@ -112,9 +112,10 @@ NAMES = [b"s.biq", b"d\\s.biq", b"s", b".biq", b"a.b.biq", b"S.BIQ"]
 # with the size of a record where the record's write is hand-written and
 # reads it, else 0: a stub reads none, and the data region has no room for
 # every record of all; the counts that biqfile-written's edge states give
-# them all. The records of GOVT, PRTO, RACE and TERR are those of their
-# writes' own tests (WRITTEN_RECORDS), with their arrays and lists.
-WRITTEN_BY_HAND = {"culture", "difficulty", "era", "espionage", "experience", "worker_job", "world_size"}
+# them all. The records of GOVT, PRTO, RACE, TERR and CITY are those of
+# their writes' own tests (WRITTEN_RECORDS), with their arrays and lists.
+WRITTEN_BY_HAND = {"city", "colony", "culture", "difficulty", "era", "espionage", "experience", "start_location",
+                   "unit", "worker_job", "world_size"}
 WRITTEN = {0x878: (0xBA4, 0x110), 0x880: (0xBA8, 0x80), 0x89C: (0x3CCC, 0x5C), 0x8A0: (0x3CD0, 0x1E8),
            0x8A8: (0x3CD8, 0x138), 0x8AC: (0x3CC8, 0x974), 0x8B4: (0x3E18, 0x74), 0x8BC: (0x3E20, 0xF0)} | {
     sections.SCENARIO.offset(count): (sections.SCENARIO.offset(field), size if name in WRITTEN_BY_HAND else 0)
@@ -122,12 +123,17 @@ WRITTEN = {0x878: (0xBA4, 0x110), 0x880: (0xBA8, 0x80), 0x89C: (0x3CCC, 0x5C), 0
 WRITTEN_RECORDS = {0x8A0: lambda rng, lay, st: biq.government_bytes(rng, lay, st, None),
                    0x8A8: lambda rng, lay, st: rules.unit_type(rng, lay, st, None),
                    0x8AC: lambda rng, lay, st: biq.civilization_bytes(rng, lay, st, None),
-                   0x8BC: lambda rng, lay, st: rules.terrain(rng, lay, st, None)}
+                   0x8BC: lambda rng, lay, st: rules.terrain(rng, lay, st, None),
+                   sections.SCENARIO.offset("city_count"):
+                       lambda rng, lay, st: sections.record_object_bytes(rng, lay, st, "city", None)}
 # The most records of a section whose write is hand-written: two, and one
-# of RACE (0x974 bytes each) and GOVT (0x1e8), so that the data region holds
-# all the sections' records with their lists beside the writer's stream
-# and path.
-WRITTEN_MOST = {0x8AC: 1, 0x8A0: 1}
+# of RACE (0x974 bytes each), GOVT (0x1e8), PRTO (0x138 and its lists) and
+# the map's objects (CITY with its buildings, CLNY, SLOC and UNIT), so that
+# the data region holds all the sections' records with their lists beside
+# the writer's stream and path, and the TILE section writer's map with its
+# tiles.
+WRITTEN_MOST = {0x8AC: 1, 0x8A0: 1, 0x8A8: 1} | {sections.SCENARIO.offset(f"{name}_count"): 1
+                                       for name in ("city", "colony", "start_location", "unit")}
 WRITTEN_MOST_OTHERS = 2
 # The RULE object, which the writer writes from the scenario, and the
 # pointer to FLAV's.

@@ -1,15 +1,18 @@
-// The constructors, resets, destructors and readers of the scenario's CITY,
-// CLNY, SLOC and UNIT records (docs/re/bic.md, "The other sections"), which
-// the sections' resize functions construct in arrays, and the city's setter
-// of its buildings. The code is the same in both releases but for
-// scheduling.
+// The constructors, resets, destructors, readers and writes of the
+// scenario's CITY, CLNY, SLOC and UNIT records (docs/re/bic.md, "The other
+// sections"), which the sections' resize functions construct in arrays, and
+// the city's setter of its buildings. The code is the same in both releases
+// but for scheduling.
 //
 // The readers (civ3/include/civ3/game/biq/reader.h) keep what is left of the
-// length in their argument's slot, which the length is read into.
+// length in their argument's slot, which the length is read into. The writes
+// (writer.h) write the fields in the readers' order and sizes, the
+// coordinates as one, whatever the readers would skip of an older file.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/map_objects.h"
 #include "civ3/game/biq/reader.h"
+#include "civ3/game/biq/writer.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(clamp_int);
@@ -203,3 +206,47 @@ CIV3_THISCALL(biq_unit_read, 1) {
 	if (in.left() >= 4) in.field(r.use_civ_king().addr, 4);
 	return in.finish();
 }
+
+// The writes.
+
+// The building count is read after it is written; the buildings are
+// written where it is not 0 and the city has them, whatever the reader
+// would allocate for it.
+int32_t civ3::biq::city::write(rc::Cpu& c, City r, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	w.fields(r.has_walls(), r.has_palace(), r.name(), r.owner_type(), r.building_count());
+	if (const uint32_t n = static_cast<uint32_t>(r.building_count().get()); n && r.buildings())
+		w.field(r.buildings().get(), n * 4);
+	w.fields(r.culture(), r.owner(), r.size());
+	w.field(r.x().addr, 8);
+	w.fields(r.city_level(), r.border_level(), r.use_auto_name());
+	return w.finish();
+}
+
+int32_t civ3::biq::colony::write(rc::Cpu& c, Colony r, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	w.fields(r.owner_type(), r.owner());
+	w.field(r.x().addr, 8);
+	w.fields(r.improvement());
+	return w.finish();
+}
+
+int32_t civ3::biq::start_location::write(rc::Cpu& c, StartLocation r, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	w.fields(r.owner_type(), r.owner());
+	w.field(r.x().addr, 8);
+	return w.finish();
+}
+
+int32_t civ3::biq::unit::write(rc::Cpu& c, Unit r, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	w.fields(r.name(), r.owner_type(), r.experience(), r.owner(), r.unit_type(), r.ai_strategy());
+	w.field(r.x().addr, 8);
+	w.fields(r.custom_name(), r.use_civ_king());
+	return w.finish();
+}
+
+CIV3_ADAPTER(biq_city_write, civ3::biq::city::write);
+CIV3_ADAPTER(biq_colony_write, civ3::biq::colony::write);
+CIV3_ADAPTER(biq_start_location_write, civ3::biq::start_location::write);
+CIV3_ADAPTER(biq_unit_write, civ3::biq::unit::write);

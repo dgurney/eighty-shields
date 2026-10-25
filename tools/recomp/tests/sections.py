@@ -167,8 +167,14 @@ def array(rng: random.Random, lay, st, n: int, size: int, cookie: bool = False) 
 def record_object(rng: random.Random, lay, st, name: str, edge: int | None) -> int:
     """A record of `name` (OBJECTS) of random bytes, its arrays (allocated
     with their counts, none, or a count without one in the edge states)."""
+    obj = lay.place(OBJECTS[name][0], 0)
+    st.write(obj, record_object_bytes(rng, lay, st, name, edge))
+    return obj
+
+
+def record_object_bytes(rng: random.Random, lay, st, name: str, edge: int | None) -> bytes:
+    """The bytes of record_object()'s record, its arrays placed."""
     size, arrays = OBJECTS[name]
-    obj = lay.place(size, 0)
     data = world.random_object(rng, world.Struct(name, size, {}))
     for ptr, cnt, elem in arrays:
         e = edge if edge is not None else rng.randrange(KINDS["section-object"])
@@ -176,8 +182,7 @@ def record_object(rng: random.Random, lay, st, name: str, edge: int | None) -> i
         a = array(rng, lay, st, n, elem) if e not in (0, 4) else 0
         struct.pack_into("<I", data, ptr, a)
         struct.pack_into("<I", data, cnt, n if e != 4 else 5)
-    st.write(obj, bytes(data))
-    return obj
+    return bytes(data)
 
 
 def scenario_object(rng: random.Random, lay, st, edge: int | None) -> int:

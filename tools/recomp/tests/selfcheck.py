@@ -1143,6 +1143,14 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "biq", "map_records.cpp"), ("\tt.version() = Tile::current_version;\n", "", 1))),
     ("continent_write", "writes the tile count first", planted_source(
         os.path.join("game", "biq", "map_records.cpp"), ("l.unknown_20(), l.tile_count()", "l.tile_count(), l.unknown_20()", 1))),
+    ("biq_city_write", "writes the buildings without their count", planted_source(
+        os.path.join("game", "biq", "map_objects.cpp"), ("r.owner_type(), r.building_count());", "r.owner_type());", 1))),
+    ("biq_colony_write", "writes the coordinates' first only", planted_source(
+        os.path.join("game", "biq", "map_objects.cpp"), ("\tw.field(r.x().addr, 8);\n\tw.fields(r.improvement());", "\tw.field(r.x().addr, 4);\n\tw.fields(r.improvement());", 1))),
+    ("biq_start_location_write", "leaves out the coordinates", planted_source(
+        os.path.join("game", "biq", "map_objects.cpp"), ("\tw.field(r.x().addr, 8);\n\treturn w.finish();", "\treturn w.finish();", 1))),
+    ("biq_unit_write", "leaves out the civilization's king", planted_source(
+        os.path.join("game", "biq", "map_objects.cpp"), ("r.custom_name(), r.use_civ_king()", "r.custom_name()", 1))),
     ("flavors_write", "keeps one flavour more than the count", planted_source(
         os.path.join("game", "biq", "flavor.cpp"), ("v.first() && count < size", "v.first() && count + 1 < size", 1))),
     ("biq_civilization_write", "writes the scientific leaders before the diplomacy text", planted_source(

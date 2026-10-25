@@ -7624,19 +7624,42 @@ args = ["ecx=pointer:0x28", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
-# What they call that is recompiled, which the tester stubs: the records'
-# writes (file) of GAME's object and the LEAD, CITY, CLNY, SLOC and UNIT
-# records.
+# The writes of the map's objects (civ3/game/biq/map_objects.cpp), in the
+# same shape, which their section writers call: a city of random bytes with
+# its buildings (section-object:city: a few, none, or a count without
+# them), and a colony, a start location and a unit of random bytes. No
+# session runs them: no caller in the game writes the map's sections.
 
 [biq_city_write]
 steam = 0x005f0300
 gog = 0x005e0ab0
-recompiled = true
+args = ["ecx=section-object:city", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
 
 [biq_colony_write]
 steam = 0x005f0620
 gog = 0x005e0dd0
-recompiled = true
+args = ["ecx=pointer:0x14", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[biq_start_location_write]
+steam = 0x005f7b80
+gog = 0x005e8330
+args = ["ecx=pointer:0x10", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[biq_unit_write]
+steam = 0x005fa750
+gog = 0x005eaf00
+args = ["ecx=pointer:0x7c", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+# What they call that is recompiled, which the tester stubs: the records'
+# writes (file) of GAME's object and the LEAD records.
 
 [biq_game_setup_write]
 steam = 0x005f27f0
@@ -7646,14 +7669,4 @@ recompiled = true
 [biq_leader_write]
 steam = 0x005f4010
 gog = 0x005e47b0
-recompiled = true
-
-[biq_start_location_write]
-steam = 0x005f7b80
-gog = 0x005e8330
-recompiled = true
-
-[biq_unit_write]
-steam = 0x005fa750
-gog = 0x005eaf00
 recompiled = true

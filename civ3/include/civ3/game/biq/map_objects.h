@@ -2,9 +2,14 @@
 // "The other sections"): CITY, CLNY, SLOC and UNIT. Their readers keep what
 // is left of a record's length in a local, so their records start with a
 // field. The arrays are allocated with a count before them, as new[] of
-// objects with a destructor, and each record constructed by reset.
+// objects with a destructor, and each record constructed by reset. Their
+// writes (writer.h) are native, beside the readers; no caller in the game
+// writes these sections: the save's and the network transfer's masks leave
+// them out.
 #pragma once
 
+#include "civ3/crt/runtime.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3::biq {
@@ -122,4 +127,29 @@ struct Unit : View<Unit, UnitLayout> {
 	static constexpr int32_t default_owner = 75;
 };
 
+// Each write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
+namespace city {
+// The buildings where the count is not 0 and the city has them, count * 4
+// bytes (wrapping).
+int32_t write(rc::Cpu& c, City r, gaddr<CrtFile> file);
+} // namespace city
+
+namespace colony {
+int32_t write(rc::Cpu& c, Colony r, gaddr<CrtFile> file);
+} // namespace colony
+
+namespace start_location {
+int32_t write(rc::Cpu& c, StartLocation r, gaddr<CrtFile> file);
+} // namespace start_location
+
+namespace unit {
+int32_t write(rc::Cpu& c, Unit r, gaddr<CrtFile> file);
+} // namespace unit
+
 } // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::city::write, biq_city_write);
+CIV3_NATIVE(thiscall, civ3::biq::colony::write, biq_colony_write);
+CIV3_NATIVE(thiscall, civ3::biq::start_location::write, biq_start_location_write);
+CIV3_NATIVE(thiscall, civ3::biq::unit::write, biq_unit_write);
