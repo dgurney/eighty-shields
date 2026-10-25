@@ -368,12 +368,22 @@ direction) or, failing that, fights on; the attacker breaks off where it
 is. Each counts against the other's owner (`player_count_aggression`). The
 attacker wins a death or retreat of the defender. A network game fights
 one round a call. A shown battle pauses (`animator_wait`) at the rounds'
-changes; whether the attack's animation has started is a local the
-original tests before it first sets it, as it does the defender's kind of
-animation for a defender in state 0xf: those take what the original's
-frame holds there from earlier code (0x2ef and 0x2d4 below the entry esp),
-and decide only the animator's pauses and an animation, which the
-hand-written code takes from the same places.
+changes, by whether the attack's animation has started: a local the
+original tests before it first sets it, so that its first value is the
+compiler's. GOG's build keeps it in the slot of its copy of the flag of
+`fighter_begin`'s call (0x2f0 below the entry esp, which the defensive
+bombard tests), which holds that flag then; Steam's keeps it in a slot
+that nothing sets before (0x2ef), which holds what earlier code left
+there. The hand-written code starts it as that flag in both releases: it
+decides only the round pauses, and Steam's value is a leftover of the
+compiler's arrangement, not a rule (the tester allows the pauses to
+differ, `tools/recomp/tests/known.py`). The defender's kind of animation
+for a defender in state 0xf is also a local the original reads unset, at
+0x2d4 below the entry esp in both releases, which holds what earlier code
+left there; it is kept, as the hand-written code reads it there: the
+battle writes it into the defender's animation (its next kind, and its
+facing for a fortification), which outlives the battle, which the value
+hash covers and by which the animator picks the unit's art.
 
 At the end a shown battle clears the low bit of `battle_shown`, the units'
 `unknown_1dc` and `battle_animating`, and sets the main screen's byte at

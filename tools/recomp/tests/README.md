@@ -237,7 +237,12 @@ results outside the double exponent range. Others allow a float in memory
 to differ by ulps, a float or double stored in the subnormal range to differ
 by one step (the x87 rounds such results twice; x87 game blocks), the
 status-word bits of `fprem` quotients (and for partial remainders C2 and
-ST(0)), or a trap on one side (`shld r16`). TOP, the control word, the other status bits and
+ST(0)), or a trap on one side (`shld r16`). One allows a call of a stub,
+with its arguments, to be in the call log more or fewer times, anywhere
+(`known.Call`, the battle's round pauses): the logs compare as the same
+with every such call left out and as many others, where neither ran out
+of room, and the stub takes no result from the queue, so that the calls
+after it get the same results. TOP, the control word, the other status bits and
 registers, and all other memory stay exact. A state that differs
 otherwise fails its test, whatever its group shows otherwise.
 

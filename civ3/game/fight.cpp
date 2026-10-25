@@ -89,10 +89,9 @@ constexpr uint32_t attacked_near = 0xa4, attacked_far = 0xa0, won_near = 0x3c, w
 constexpr int32_t near_city = 6;
 
 // The calls go below the Surface the original constructs at 0x2c4 below the
-// entry esp, and below two locals it reads before it sets them on some
-// paths, the kind of animation at 0x2d4 and whether the attack's animation
-// has started at 0x2ef, as its own calls do.
-constexpr uint32_t depth = 0x300, surface_at = 0x2c4, kind_at = 0x2d4, started_at = 0x2ef;
+// entry esp, and below the kind of animation at 0x2d4, a local it reads
+// before it sets it on some paths, as its own calls do.
+constexpr uint32_t depth = 0x300, surface_at = 0x2c4, kind_at = 0x2d4;
 
 UnitType type_of(const Cpu& c, const Unit& u) {
 	return civ3::Ptr<UnitType>(c.mem, civ3::globals::scenario_unit_types)[static_cast<uint32_t>(u.type().get())];
@@ -241,7 +240,9 @@ struct Battle {
 	}
 	// The kind of animation the defender returns to: its fortification, or
 	// idle. For a defender in state 0xf the original never sets it, and takes
-	// what its frame holds there from earlier code.
+	// what its frame holds there from earlier code, at the same place in both
+	// releases: it goes into the defender's animation, which outlives the
+	// battle.
 	int32_t defender_kind(int32_t kind, bool set) const {
 		return set ? kind : civ3::Field<int32_t>(c.mem, entry - kind_at);
 	}
@@ -374,9 +375,12 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 	// collateral damage is done.
 	Unit fighting{c, 0}, defending{c, 0};
 	// Whether the attack's animation has started, which only decides the
-	// animator's pauses: the original tests it before it first sets it, and
-	// takes what its frame holds there from earlier code.
-	bool started = rc::rd8(c.mem, b.entry - started_at) != 0;
+	// animator's round pauses. The original tests it before it first sets
+	// it, so its first value is the compiler's: GOG's build keeps it in the
+	// slot of its copy of began, which holds began then, Steam's in a slot
+	// that holds what earlier code left there (docs/re/combat.md, "The
+	// battle"). It starts as began in both.
+	bool started = began;
 	bool collateral = false, done = false;
 	int32_t odds_ = -1;
 	do {

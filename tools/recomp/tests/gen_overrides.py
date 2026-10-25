@@ -1594,7 +1594,10 @@ GAME_STUBS = {
     "main_screen_show_tile": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "animator_start_battle": Guest(0, RESULT + ("ret",), this=True, game=True),
     "animator_run": Guest(0, RESULT + ("ret",), this=True, game=True),
-    "animator_wait": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    # The animator's wait returns nothing its callers read, and takes no
+    # result: a pause more or fewer (known.py, the battle's) leaves the
+    # results of the calls after it as they were.
+    "animator_wait": Guest(2, ("xor eax, eax", "ret 8"), this=True, game=True),
     "animator_play_unit": Guest(3, RESULT + ("ret 12",), this=True, game=True),
     "mp_check_current_combat": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "message_log_add": Guest(3, RESULT + ("ret 12",), this=True, game=True),
@@ -4515,6 +4518,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                               ret_label=ret,
                               functions=tuple((EXE, f) for f in copied), state_key=f"overrides:{ov.name}",
                               dead=dead, keeps=keeps, big=wide, trap_share=TRAP_SHARE_REASONS.get(ov.name, ""),
+                              places=globals_at,
                               sw_mask=(X87_CONDITIONS | (X87_EXCEPTIONS if clears else 0)) if has_x87 else 0))
     if names is None or "sequence" in names:
         tests += sequence_tests(game, prepare, data_places, copies, relocated, globals_at, hand_written, guest)

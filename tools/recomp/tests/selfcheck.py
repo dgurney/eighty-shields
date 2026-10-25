@@ -1260,6 +1260,17 @@ PLANTED_OVERRIDES += [
         os.path.join("game", "enemy_scan.cpp"), (
             "civ3::direct<civ3::map::city_owner_at>(c, x_at, y_at)",
             "civ3::direct_at<civ3::map::city_owner_at>(c, 0x4c, x_at, y_at)", 1))),
+    # The battle's known difference allows its round pauses more or fewer
+    # (known.py), and no other call.
+    ("fighter_fight", "leaves out the pause at a change of attacker", planted_source(
+        os.path.join("game", "fight.cpp"), ("if (!b.multiplayer()) b.wait(attacker_changed);", "", 1))),
+    ("fighter_fight", "pauses its rounds for another time", planted_source(
+        os.path.join("game", "fight.cpp"), ("round_pause = 0x28a", "round_pause = 0x28b", 1))),
+]
+HARMLESS_OVERRIDES += [
+    # Only the round pauses follow from the flag's first value.
+    ("fighter_fight", "starts the attack's animation as not started", planted_source(
+        os.path.join("game", "fight.cpp"), ("bool started = began;", "bool started = false;", 1))),
 ]
 
 

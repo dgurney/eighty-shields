@@ -261,6 +261,9 @@ class Test:
     reserve: int = 0  # further states, run only while no state has been compared
     reserve_gen: StateGen | None = None  # makes the reserve states instead of `gen`
     known: "Known | None" = None  # the known difference this test may show (known.match)
+    # The named globals' places in the tester, for a known difference's
+    # calls (known.Call).
+    places: dict[str, int] = field(default_factory=dict)
     # Whole functions: the label of the return address the function must
     # return to (a state that returns elsewhere in Unicorn is inconclusive).
     ret_label: str = ""
@@ -627,7 +630,7 @@ class Build:
                 kept = " all" if keeps is None else " keep" + "".join(f" {o & M32:x} {n:x}" for o, n in keeps)
                 head.append(f"O {s.entry - entry_off:x} {size:x} {lo:x} {s.entry:x} {end:x}{kept}")
         if t.known:
-            head += spec_lines(t.known.allow)
+            head += spec_lines(t.known.allow, t.places)
         if t.limits:
             head.append(f"M {t.limits[0]:x} {t.limits[1]:x}")
         head.append("I " + " ".join(f"{p:x}" for p in own_pages(t)))

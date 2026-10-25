@@ -33,6 +33,9 @@
 //   A <kinds> <fsw bits>                                  differences allowed as known (tests/known.py)
 //   P <st> <mode> <ulps>                                  tolerance on ST(st) after the run (Tol)
 //   Q <addr> <ulps>                                       tolerance on a float in memory
+//   J <header> <size> <word>...                           a call that may be in the call log more or fewer times, as these
+//                                                         words (at <header> the log's count, hash, next dword and end; it
+//                                                         keeps <size> bytes)
 //   E                                                     end of test
 //
 // All numbers are hexadecimal. Output, one line per failing state (up to a
@@ -170,12 +173,48 @@ struct MemTol {
 	uint32_t addr = 0, n = 0; // a float at addr, within n ulps
 };
 
+// Calls that may be in the call log (gen_overrides.record) more or fewer
+// times, anywhere: the logs compare as the same with every one of them
+// left out, and with as many calls besides them (J lines).
+struct Calls {
+	uint32_t header = 0, size = 0;
+	std::vector<std::vector<uint32_t>> records;
+};
+
 struct Allow {
 	uint32_t kinds = 0;
 	uint16_t fsw = 0;
 	std::vector<Tol> st;
 	std::vector<MemTol> mem;
+	Calls calls;
 };
+
+// The call log at the J lines' header without the calls they allow, and the
+// number of those left out; false where the log is not whole (it ran out of
+// room, or its pointers are not the log's).
+bool log_without(const uint8_t* m, const Calls& c, std::vector<uint32_t>& out, uint32_t& left_out) {
+	const uint32_t ptr = rc::rd32(m, c.header + 8), end = rc::rd32(m, c.header + 12), start = end - c.size;
+	if (ptr < start || ptr >= end || (ptr - start) % 4) return false;
+	out.clear();
+	left_out = 0;
+	for (uint32_t a = start; a < ptr;) {
+		const auto at = [&](const std::vector<uint32_t>& r) {
+			if (r.size() > (ptr - a) / 4) return false;
+			for (size_t k = 0; k < r.size(); ++k)
+				if (rc::rd32(m, a + 4 * static_cast<uint32_t>(k)) != r[k]) return false;
+			return true;
+		};
+		const auto r = std::find_if(c.records.begin(), c.records.end(), at);
+		if (r != c.records.end()) {
+			++left_out;
+			a += 4 * static_cast<uint32_t>(r->size());
+		} else {
+			out.push_back(rc::rd32(m, a));
+			a += 4;
+		}
+	}
+	return true;
+}
 
 struct Test {
 	uint32_t id = 0, entry = 0, opts = 0;
@@ -1148,6 +1187,27 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 	for (int k = 0; k < 8; ++k)
 		if ((l.regs[k] ^ u.regs[k]) & t.gpr_mask[k])
 			add(kRegNames[k], hex(l.regs[k]), hex(u.regs[k]), a.kinds & kind_regs);
+	// The call log, where it differs only in the calls the J lines allow:
+	// then its words and its header's count, hash and pointer are not
+	// compared word by word.
+	uint32_t log_lo = 0, log_hi = 0, log_header = 0;
+	if (!a.calls.records.empty()) {
+		const Calls& c = a.calls;
+		std::vector<uint32_t> lw, uw;
+		uint32_t ln = 0, un = 0;
+		const uint32_t end = rc::rd32(g_umem, c.header + 12);
+		if (rc::rd32(g_lmem, c.header + 12) == end && log_without(g_lmem, c, lw, ln) &&
+		    log_without(g_umem, c, uw, un) && lw == uw &&
+		    rc::rd32(g_lmem, c.header) - ln == rc::rd32(g_umem, c.header) - un) {
+			log_lo = end - c.size, log_hi = end, log_header = c.header;
+			if (std::memcmp(g_lmem + c.header, g_umem + c.header, 12) ||
+			    std::memcmp(g_lmem + log_lo, g_umem + log_lo, c.size))
+				add("allowed-calls", std::to_string(ln), std::to_string(un), true);
+		}
+	}
+	auto in_log = [&](uint32_t w) {
+		return log_hi && ((w >= log_lo && w < log_hi) || (w >= log_header && w < log_header + 12));
+	};
 	int shown = 0;
 	bool words_ok = true; // every differing memory word is allowed
 	auto in_mem_tol = [&](uint32_t addr) {
@@ -1195,7 +1255,7 @@ bool diff(const Test& t, const State& s, const Final& l, const Final& u, const A
 		if (std::memcmp(g_lmem + base, g_umem + base, size) == 0) return;
 		for (uint32_t w = base; w < base + size; w += 4) {
 			uint32_t lv = rc::rd32(g_lmem, w), uv = rc::rd32(g_umem, w);
-			if (lv == uv || in_mem_tol(w)) continue;
+			if (lv == uv || in_mem_tol(w) || in_log(w)) continue;
 			if (w >= t.dead_lo && w < t.dead_hi) {
 				// The bytes whose last writers keep them.
 				uint32_t kept = 0;
@@ -1821,6 +1881,15 @@ int main(int argc, char** argv) {
 			std::string a, n;
 			ls >> a >> n;
 			t.allow.mem.push_back({static_cast<uint32_t>(hx(a)), static_cast<uint32_t>(hx(n))});
+		} else if (tag == "J") {
+			std::string h, n;
+			ls >> h >> n;
+			t.allow.calls.header = static_cast<uint32_t>(hx(h));
+			t.allow.calls.size = static_cast<uint32_t>(hx(n));
+			std::vector<uint32_t> r;
+			for (std::string w; ls >> w;) r.push_back(static_cast<uint32_t>(hx(w)));
+			if (r.empty()) die(("J line without words: " + line).c_str());
+			t.allow.calls.records.push_back(std::move(r));
 		} else if (tag == "I") {
 			for (std::string p; ls >> p;) t.own.push_back(static_cast<uint32_t>(hx(p)));
 		} else if (tag == "N") {

@@ -14,6 +14,7 @@ memory stay exact unless an entry allows them.
 from __future__ import annotations
 
 import re
+import zlib
 from dataclasses import dataclass
 
 from .gen_x87 import M1
@@ -50,11 +51,23 @@ class Tol:
 
 
 @dataclass(frozen=True)
+class Call:
+    """A call of a game function's stub (gen_overrides.GAME_STUBS) that may
+    be in the call log more or fewer times, anywhere: the logs compare
+    equal without it (driver.cpp, J lines). The stub must take no result
+    from the queue, so that the calls after it get the same results."""
+    stub: str
+    this: str | None  # the named global in ecx, for a thiscall stub
+    args: tuple[int, ...]
+
+
+@dataclass(frozen=True)
 class Allow:
     kinds: int = 0
     fsw: int = 0  # x87 status word bits that may differ
     st: tuple[Tol, ...] = ()
     mem: tuple[tuple[int, int], ...] = ()  # (address of a float, ulps)
+    calls: tuple[Call, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -95,6 +108,12 @@ KNOWN: list[Known] = [
           "slot of the 0 and Steam's in the stream's argument slot; the hand-written one gives 0, and the game "
           "faults on such a scenario before it uses the list (int_list_read, docs/re/bic.md)",
           Allow(MEM), 10, 0, "steam"),
+    Known(r"^override fighter_fight \| civ3_fighter_fight against ",
+          "whether the attack's animation has started is a local the original tests before it first sets it, which "
+          "GOG's build keeps in the slot of its copy of began and Steam's in a slot that holds what earlier code left "
+          "there; the hand-written one starts it as began, and it decides only the animator's round pauses "
+          "(docs/re/combat.md, \"The battle\")",
+          Allow(calls=(Call("animator_wait", "tile_effects", (0x28A, 0)),)), 0, 0),
     Known(r"^function Civ3Conquests\.exe:00642320 \|", CYRIX, ANY, 0, 24, "gog"),
     Known(r"^function jgl\.dll:100574c1 \|", EXP_TABLE, ANY, 3, 0, "steam"),
     Known(r"^function jgl\.dll:100593e1 \|", EXP_TABLE, ANY, 0, 4, "gog"),
@@ -175,9 +194,18 @@ def match(group: str, desc: str, release: str) -> Known | None:
     return None
 
 
-def spec_lines(a: Allow) -> list[str]:
-    """The driver's spec lines for an allowance."""
+def spec_lines(a: Allow, places: dict[str, int] | None = None) -> list[str]:
+    """The driver's spec lines for an allowance, with `places` the named
+    globals' places in the tester (Call.this)."""
     out = [f"A {a.kinds:x} {a.fsw:x}"]
     out += [f"P {t.st:x} {MODES[t.mode]:x} {t.ulps:x}" for t in a.st]
     out += [f"Q {addr:x} {ulps:x}" for addr, ulps in a.mem]
+    if a.calls:
+        from .gen_overrides import LOG_COUNT, LOG_SIZE
+
+        for c in a.calls:
+            # The call as record() logs it: the stub's tag, ecx, the
+            # arguments.
+            words = [zlib.crc32(c.stub.encode())] + ([(places or {})[c.this]] if c.this else []) + list(c.args)
+            out.append(f"J {LOG_COUNT:x} {LOG_SIZE:x} " + " ".join(f"{w & 0xFFFFFFFF:x}" for w in words))
     return out
