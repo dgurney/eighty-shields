@@ -974,6 +974,11 @@ original does without GameSpy's servers (`docs/re/multiplayer.md`). An entry has
   addresses hides a difference there, as "What a hand-written function keeps" says,
   but nothing else refers to them.
 
+The scan of the drives for the game's CD (#167, `docs/re/exe-os.md`, 2) is in
+`areas.toml` the same way, an entry nothing reaches and nothing else: only the
+original's `min_install` reaches it, which reads the registry's `Min_Install`, and the
+hand-written one (`civ3/game/install.cpp`) says the install is never a minimal one.
+
 The tester doesn't call such an entry, as it doesn't do the original's work; the
 golden master's saved games check it, as the roadmap says of online-service code. The
 recompiler, runtime and HLE keep what the libraries' code needs (`cpuid`, `rdtsc`,

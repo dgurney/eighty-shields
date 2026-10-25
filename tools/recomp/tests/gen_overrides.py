@@ -1300,6 +1300,14 @@ TEST_IMPORT_STUBS |= {test: {n: (lambda places, n=n: registry(places)[n])
                       for test in ("civ3_folder", "ptw_folder", "scenario_civ3_folder", "scenario_ptw_folder",
                                    "scenario_find_folder", "scenario_resolve", "scenario_lists_fill",
                                    "scenario_screen_list", "scenario_screen_choose")}
+# min_install's copy reads Min_Install, which the HLE's registry has no value
+# of (hle/src/services.cpp): the key opens, the value is not found.
+TEST_IMPORT_STUBS["min_install"] = {
+    "RegOpenKeyExA": Guest(5, ("mov eax, dword ptr [esp+8]", "mov ecx, dword ptr [esp+20]",
+                               "mov dword ptr [ecx], eax", "xor eax, eax", "ret 20"), recorded=False),
+    "RegQueryValueExA": Guest(6, ("mov eax, 2", "ret 24"), recorded=False),
+    "RegCloseKey": Guest(1, ("xor eax, eax", "ret 4"), recorded=False),
+}
 # Guest functions that arguments and globals point to (callback:<name>), by
 # calling convention: they return the next result. compare(a, b) is a
 # comparator (qsort's) that orders elements by their first byte, unsigned,

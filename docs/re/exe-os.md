@@ -298,7 +298,8 @@ re-applies ClipCursor), +0x30 `FUN_006548b0` (**timer message 0x401**), +0x34
 
 ## 2. Registry
 
-There is exactly one access, in `FUN_005577b0` @005577b0:
+Both releases read one value of their own for the game, in `min_install` (Steam
+0x005577b0, GOG 0x0054c8c0):
 
 ```
 RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Infogrames Interactive\\Civilization III",
@@ -309,18 +310,25 @@ return (status==0 && dw!=0)
 ```
 
 Callers: `FUN_004eafc0` (victory / space-race movie) and `FUN_00540670` (in-game era music).
-When it returns true, `FUN_00557850` scans drives A..Z with `GetDriveTypeA` (it looks for
-`DRIVE_CDROM`(5) and `_access("X:\\Civ3Cqst.ico")`) and prefixes the movie/music path with
-the CD root. If no CD is found, the movie or music is silently skipped.
+When it returns true, the CD scan (Steam 0x00557850, GOG 0x0054c950) scans drives A..Z with
+`GetDriveTypeA` (it looks for `DRIVE_CDROM`(5) and `_access("X:\\Civ3Cqst.ico")`) and
+prefixes the movie/music path with the CD root. If no CD is found, the movie or music is
+silently skipped.
 
-**Emulated answer:** RegOpenKeyExA returns `ERROR_FILE_NOT_FOUND` (2) for everything.
-`Min_Install` is then false, nothing reads a CD, and everything loads from local paths.
+**What the platform answers:** the remaster is never a minimal install, so the
+hand-written `min_install` (`civ3/game/install.cpp`, #167, `native`) returns false without
+the registry. The CD scan stays recompiled, and with overrides it is marked unreachable
+(`tools/recomp/data/areas.toml`, `cd_scan`), as the dropped libraries' code nothing reaches
+is: only the original's `min_install` could reach it. For the build without overrides the
+HLE answers as a Steam or GOG install leaves the registry: the key has no `Min_Install`
+(RegQueryValueExA returns `ERROR_FILE_NOT_FOUND`), so the original's returns false too, and
+everything loads from local paths. `GetDriveTypeA` answers `C:` as fixed and every other
+drive as absent.
+
 There is **no** InstallPath, CDPath, PTW-path or other registry lookup in Steam's exe. The
 Civ3 and PTW locations are hard-coded relative paths (section 3.1); GOG's exe reads them
 from the registry, which the hand-written folders answer from the platform instead
-(`docs/re/gog.md`, 3.1). `GetDriveTypeA` can
-always return `DRIVE_FIXED`, or the call site can be ignored, because it is reachable only
-when Min_Install is set. (jgl.dll and sound.dll may have their own registry use. That is
+(`docs/re/gog.md`, 3.1). (jgl.dll and sound.dll may have their own registry use. That is
 not covered here.)
 
 ---

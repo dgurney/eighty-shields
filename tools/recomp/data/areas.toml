@@ -78,6 +78,16 @@ unreachable.gog = [0x006225e0, 0x006229a0, 0x006229c0, 0x006229e0, 0x00622a70, 0
                    0x00623320, 0x00623370, 0x006233b0, 0x00623480, 0x006234d0, 0x00623540, 0x00623620, 0x00625fc0,
                    0x006266a0, 0x006266d0, 0x00626760, 0x006285e0]
 
+# The scan of the drives for the game's CD (docs/re/exe-os.md, 2), which the
+# victory movies and the era music ask for only where the registry's
+# Min_Install says the install is a minimal one. The hand-written
+# min_install never does, so only the original's code reaches it.
+[libraries.cd_scan]
+title = "CD scan"
+issue = 167
+unreachable.steam = [0x00557850]
+unreachable.gog = [0x0054c950]
+
 # The game's subsystems, which the report counts within the game's code
 # (#112): each is the code that its seeds dominate, every path to it from
 # the program's roots (its entry point, the functions whose addresses data

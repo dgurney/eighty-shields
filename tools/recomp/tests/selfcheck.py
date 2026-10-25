@@ -1050,6 +1050,9 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
          "\tfor (const Key& k : keys) write_key(c, setup, k);\n",
          "\tfor (const Key& k : head) write_key(c, setup, k);\n\tfor (const Key& k : keys) write_key(c, setup, k);\n"
          "\twrite_number(c, format_key(c), 2, 0);\n", 1))),
+    # What the game asks of its install.
+    ("min_install", "says the install is a minimal one", planted_source(
+        os.path.join("game", "install.cpp"), ("{ return false; }", "{ return true; }", 1))),
     # Where the game's files are (paths.py).
     ("scenario_resolve", "looks in Civilization III's folder before Play the World's", planted_source(
         os.path.join("game", "paths.cpp"), ("direct<scenario_ptw_folder>(c, scenario).addr))) return found;\n"

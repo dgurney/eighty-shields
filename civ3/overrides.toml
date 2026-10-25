@@ -8288,3 +8288,14 @@ recompiled = true
 steam = 0x005aca70
 gog = 0x0059ed20
 recompiled = true
+
+# What the game asks of its install (civ3/game/install.cpp,
+# docs/re/exe-os.md, 2): whether it is a minimal install, whose movies and
+# music are on a CD, which the original reads from the registry's
+# Min_Install. The tester's registry answers as the HLE's, without the value.
+
+[min_install]
+steam = 0x005577b0
+gog = 0x0054c8c0
+args = []
+level = "native"
