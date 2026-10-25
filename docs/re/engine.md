@@ -351,7 +351,7 @@ The game reads its `text\*.txt` files (and the scenarios') through the
 reader, and the FLC and PCX readers, among others, read their files through
 mapped files. The global reader and a mapped file are used before WinMain,
 by the static constructor that reads `text\Labels.txt` and
-`CampaignRecord.hof` (`docs/re/exe-os.md`, 1.2).
+`CampaignRecord.hof` (`docs/re/exe-os.md`, 1.2 and 3.9).
 
 ### The functions
 

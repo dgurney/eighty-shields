@@ -84,7 +84,7 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `golden_age_end` | 0x003c | int32 | compared with -1 (0x0046933e) and with a turn (0x005611c1) **[guess]**; 179 |
 | `flags` | 0x0040 | uint32 | bits 2 and 6 tested and set (0x00461a54, 0x0058b558); 0x1fc |
 | `gold_key`, `gold_rest` | 0x0044, 0x0048 | int32 | the treasury is their sum: set_treasury(amount) (0x004c9b30 / 0x004c2350) stores `timeGetTime() % amount - 0x3039` in the first (WINMM's, through the IAT at 0x00682314 / 0x006652ec: 0x004c9b64 / 0x004c2384) and the rest in the second; for an amount of 0 or less, `timeGetTime() % 0xd431 - 0x8235` (0x004c9b3e / 0x004c235e) and the rest of 0, as a negative amount is zeroed first, so the treasury becomes 0. -9847 + 12823 = 2976 |
-| `unknown_4c` | 0x004c | float | `fld`/`fstp` at 0x004fa112 |
+| `score` | 0x004c | float | `fld`/`fstp` at 0x004fa112; the score that the end of a game truncates for the Hall of Fame and a campaign's win, but under Game::flags 0x26000, where it takes the dword at 0x11cc (`docs/re/exe-os.md`, 3.9) |
 | `unknown_50` | 0x0050 | uint8[0x4c] | set to 1 when a barbarian attack is reported (0x005c4c13), indexed by the attacker's field 0x3c **[guess: the length]** |
 | `unknown_9c` | 0x009c | int32 | added to `government_timer` |
 | `government` | 0x00a0 | int32 | a GOVT record's index; slot 0x20 compares it with the transition government (scenario+0x8c8). 5, Democracy |

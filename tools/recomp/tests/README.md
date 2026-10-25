@@ -562,6 +562,16 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   its file's capacity, and a scenario and its "BIC " record, whole,
   short, long, empty or of another FOURCC, whose folder is the
   scenario's, the same but for its case, or another (`scenario_file.py`),
+  the campaigns' record with a few entries of the world's files' names and
+  room for more or none, its file there, empty, a directory or read-only,
+  the campaigns' labels that are prefixes of the scenarios a listing finds,
+  Labels.txt with its section or without, the scenario's civilizations and
+  difficulties, the Campaigns screen and the Hall of Fame's lists, and
+  HighScores.cv3, none or lines as the game writes them, with a stream and
+  a handle free for the writer's fopen and nothing failing that the game
+  would crash on (`hall_of_fame.py`; the record's tests' FindFirstFileA and
+  FindClose are the text test's for a name without a wildcard, the search
+  path's, and `files.py`'s for a pattern with them, the create's listing),
   doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
   infinities and NaNs, but no signalling NaNs on the stack, which QEMU's
@@ -646,7 +656,11 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   techs, the wonders, the replay and the citizens' list; a player's new
   unit is none or the world's, the game's popup the world's, and a date of
   a turn has the queue's year) and the recomputation of a city's yields
-  for the tile's methods, and `exit`, `_exit` and
+  for the tile's methods, what the campaigns' record and the high
+  scores call of the rest of the game (the resolver, which finds a file as
+  it is named, the Campaigns screen's surface, sprites, window and
+  buttons, whose PCX read gives the surface the image of a slot of the
+  world's, and a player's leader's name, a slot's), and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return, but for the registers, esp among them,

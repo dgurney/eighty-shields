@@ -749,7 +749,7 @@ arrays and `unknown_b0` and resets.
 | `permit_plagues` | 0x1b77 | uint8 | 0 | 0 | **[community]** |
 | `plague_earliest_start` to `plague_max_occurrences` | 0x1b78 to 0x1b8c | int32 ×6 | 0, 0, 0, 0, 1, 1 | -700, 5, 100, 80, 1000, 3 | earliest start, variation, duration, strength, grace period and most occurrences **[community]**, which 0x004fe5c0 reads |
 | `unknown_1b90` | 0x1b90 | int32 | -1 | -1 | read with `eruption_period` |
-| `unknown_1b94` | 0x1b94 | int32 | 0 | 0 | |
+| `unknown_1b94` | 0x1b94 | int32 | 0 | 0 | a campaign's: 1 in Conquests! 1 and 3 (Mesopotamia, Fall of Rome); the end of a game adds the screen player's win to the campaigns' record where it is not 0, and the entry keeps it (`docs/re/exe-os.md`, 3.9) |
 | `unknown_name` | 0x1b98 | char[260] | "Unknown" | "conquests" | the scenario's name: the load sequence sets it to its file's name, without the folder and the extension, for all but a saved game's |
 | `retain_culture` | 0x1c9c | uint8 | 0 | 0 | **[community]** |
 | `eruption_period` | 0x1ca0 | int32 | 5000 | 5000 | **[community]** |

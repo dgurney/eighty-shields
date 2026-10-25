@@ -363,6 +363,18 @@ order and register arguments as "<register>=<kind>":
   size and its bytes, biqfile-copy, where a save copies its file, and
   biqfile-record-scenario and biqfile-record, a scenario and its "BIC "
   record;
+- the campaigns' record and the high scores (hall_of_fame.py):
+  hof-record and hof-record-global (in place), the record with its
+  entries; hof-file, hof-folder, hof-labels and hof-labels-file
+  (globals), the record's file, the scenarios' folder, the labels and
+  Labels.txt, with the world's files of them; hof-name, hof-civ and
+  hof-difficulty, a win's name and indexes; hof-civs and
+  hof-difficulties (globals), the scenario's arrays; hof-screen, the
+  Campaigns screen; hof-scores-out and hof-scores-in (globals, in place),
+  HighScores.cv3's name and file; hof-hall, the Hall of Fame's lists;
+  hof-players (players) and hof-player (screen_player), the players'
+  fields and the screen player; none of them with an allocation or
+  TlsSetValue failing, which the game would crash on;
 - the autosaves (autosaves.py), all globals: autosaves-folder and
   autosaves-prefix, the strings their paths start with, and
   autosaves-labels, the text labels' table with the autosaves' label,
@@ -510,7 +522,8 @@ from .. import overrides as overrides_toml
 from .. import registers
 from ..cfg import RecompileError
 from . import templates as T
-from . import (autosaves, biq, bombard, cities, city_queries, city_turn, dcl, files, flc, formats, heap, path_search,
+from . import (autosaves, biq, bombard, cities, city_queries, city_turn, dcl, files, flc, formats, hall_of_fame, heap,
+                path_search,
                paths, pcx, player_queries, players, rules, saves, scenario_file, sections, unit_queries)
 from . import world as objects
 from . import text as text_files
@@ -885,7 +898,7 @@ CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RE
 COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
     biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS | unit_queries.KINDS | city_queries.KINDS | \
     city_turn.KINDS | path_search.KINDS | bombard.KINDS | paths.KINDS | saves.KINDS | autosaves.KINDS | \
-    scenario_file.KINDS
+    scenario_file.KINDS | hall_of_fame.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1249,6 +1262,25 @@ TEST_IMPORT_STUBS = {
     "load_game": {name: Guest(nargs, body, recorded=False)
                   for name, (body, nargs) in text_files.import_stub_bodies(LAST_ERROR).items()},
 } | {name: LOCALE_LOCKS for name in ("toupper", "tolower", "_strupr", "_strnicmp", "_stricmp")}
+# The campaigns' record's tests (hall_of_fame.py) list a folder with
+# FindFirstFileA's wildcards, as the platform's directory search does, and
+# find files along the search path, as the platform's attributes tell the
+# hand-written one, as the text test's stubs do: a pattern without a
+# wildcard takes the text test's stubs, whose FindClose of that search does
+# nothing, and one with them files.py's.
+def find_either() -> dict[str, Guest]:
+    generic = files.stub_bodies(LAST_ERROR, RESULT)
+    whole = text_files.import_stub_bodies(LAST_ERROR)
+    first = ("push eax", "mov eax, dword ptr [esp+8]", "91:", "mov dl, byte ptr [eax]", "test dl, dl", "jz 92f",
+             "inc eax", "cmp dl, 0x2a", "je 93f", "cmp dl, 0x3f", "je 93f", "jmp 91b", "92:", "pop eax") + \
+        whole["FindFirstFileA"][0] + ("93:", "pop eax") + generic["FindFirstFileA"][0]
+    close = ("cmp dword ptr [esp+4], 0x5a5a", "jne 93f", "mov eax, 1", "ret 4", "93:") + generic["FindClose"][0]
+    return {"FindFirstFileA": Guest(2, first, recorded=False), "FindClose": Guest(1, close, recorded=False)}
+
+
+TEST_IMPORT_STUBS |= {test: find_either() for test in ("campaign_record_construct", "campaign_record_create",
+                                                       "campaign_record_reload", "campaign_record_add",
+                                                       "campaign_screen_init")}
 # The tests whose copies read GOG's folders from the registry (registry()).
 TEST_IMPORT_STUBS |= {test: {n: (lambda places, n=n: registry(places)[n])
                              for n in ("RegOpenKeyExA", "RegQueryValueExA", "RegCloseKey")}
@@ -1341,6 +1373,18 @@ CALLBACKS = {
                              "test eax, eax", "js 5f", "mov edx, dword ptr [ecx+12]", "cmp edx, eax", "jbe 6f",
                              "mov edx, eax", "6:", "mov edi, dword ptr [ecx+0x14]", "add esi, 8", "mov ecx, edx",
                              "rep movsb", "5:", "add eax, 8", "pop edi", "pop esi", "ret 4"), this=True),
+    # The campaigns' record's read (hall_of_fame.py): up to three entries in
+    # use, named "a" and "b" by turns, with a score and a difficulty, from
+    # the next result.
+    "campaign_read": Guest(1, RESULT + ("push ebx", "push esi", "mov ebx, eax", "mov edx, eax", "and edx, 3",
+                                        "mov dword ptr [ecx+0x20], edx", "mov esi, dword ptr [ecx+0x28]",
+                                        "test esi, esi", "jz 6f",
+                                        "5:", "test edx, edx", "jz 6f", "mov eax, edx", "and eax, 1", "add eax, 0x61",
+                                        "mov dword ptr [esi+0x20], eax", "mov eax, ebx", "shr eax, 8",
+                                        "and eax, 0xff", "mov dword ptr [esi+0x128], eax", "mov eax, ebx",
+                                        "shr eax, 16", "and eax, 7", "mov dword ptr [esi+0x134], eax", "ror ebx, 5",
+                                        "add esi, 0x348", "dec edx", "jmp 5b",
+                                        "6:", "mov eax, ebx", "pop esi", "pop ebx", "ret 4"), this=True),
     "citizen_read": Guest(1, ("mov eax, dword ptr [esp+4]",
                               f"mov edx, dword ptr [eax+{8 + objects.CITY_CITIZEN_INDEX:#x}]",
                               f"mov dword ptr [ecx+{0x20 + objects.CITY_CITIZEN_INDEX:#x}], edx",
@@ -1843,6 +1887,26 @@ GAME_STUBS = {
     "popup_13a8_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
     "button_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
     "popup_5a4_destruct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    # What the campaigns' record and the high scores call (civ3/game/hall_of_fame.cpp):
+    # the resolver, which finds a file as it is named; the Campaigns
+    # screen's surface, sprites, window and buttons, whose PCX read gives the
+    # surface the image of its slot (hall_of_fame.HOF_IMAGE); and a player's
+    # leader's name, its slot's (HOF_LEADER). The call log has them with
+    # their objects and arguments.
+    "scenario_resolve": Guest(2, ("mov eax, dword ptr [esp+4]", "ret 8"), this=True, game=True),
+    "surface_init": Guest(6, RESULT + ("ret 24",), this=True, game=True),
+    "surface_release": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "pcx_read": Guest(5, ("push eax", f"mov eax, dword ptr [{hall_of_fame.HOF_IMAGE:#x}]",
+                          "mov dword ptr [ecx+4], eax", "pop eax") + RESULT + ("ret 20",), this=True, game=True),
+    "sprite_copy_surface": Guest(7, RESULT + ("ret 28",), this=True, game=True),
+    "sprite_from_surface": Guest(7, RESULT + ("ret 28",), this=True, game=True),
+    "window_set_rect": Guest(6, RESULT + ("ret 24",), this=True, game=True),
+    "window_draw": Guest(1, RESULT + ("ret",), game=True),
+    "window_show": Guest(1, RESULT + ("ret",), game=True),
+    "button_create": Guest(8, RESULT + ("ret 32",), this=True, game=True),
+    "button_set_tooltip": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "player_leader_name": Guest(0, (f"mov eax, dword ptr [{hall_of_fame.HOF_LEADER:#x}]", "ret"), this=True,
+                                game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1929,7 +1993,11 @@ STUBS = {
               0x005a54c0: "scenario_write_tiles", 0x005a5540: "scenario_write_units",
               0x005a55c0: "scenario_write_world_characteristics", 0x005a5610: "scenario_write_world_map",
               0x005a5660: "scenario_write_world_sizes", 0x005a80e0: "scenario_save_to_stream",
-              0x005a7f40: "scenario_load_from_stream", 0x005a8b60: "scenario_load"},
+              0x005a7f40: "scenario_load_from_stream", 0x005a8b60: "scenario_load",
+              0x005a5e30: "scenario_resolve", 0x006101f0: "surface_init", 0x0060ff60: "surface_release",
+              0x00610360: "pcx_read", 0x00608500: "sprite_copy_surface", 0x006083d0: "sprite_from_surface",
+              0x006186d0: "window_set_rect", 0x00623410: "window_draw", 0x0061f640: "window_show",
+              0x00625450: "button_create", 0x00625850: "button_set_tooltip", 0x00566180: "player_leader_name"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -2013,7 +2081,11 @@ STUBS = {
             0x00597c20: "scenario_write_tiles", 0x00597ca0: "scenario_write_units",
             0x00597d10: "scenario_write_world_characteristics", 0x00597d60: "scenario_write_world_map",
             0x00597db0: "scenario_write_world_sizes", 0x0059a5e0: "scenario_save_to_stream",
-            0x0059a440: "scenario_load_from_stream", 0x0059b030: "scenario_load"},
+            0x0059a440: "scenario_load_from_stream", 0x0059b030: "scenario_load",
+            0x00598580: "scenario_resolve", 0x005fc710: "surface_init", 0x005fc5f0: "surface_release",
+            0x005fc820: "pcx_read", 0x005f8080: "sprite_copy_surface", 0x005f7f90: "sprite_from_surface",
+            0x006021e0: "window_set_rect", 0x00609d90: "window_draw", 0x00607260: "window_show",
+            0x0060b050: "button_create", 0x0060b370: "button_set_tooltip", 0x0055a270: "player_leader_name"},
 }
 
 
@@ -2156,6 +2228,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base)
     if base in scenario_file.KINDS and not param:
         return Kind(text, base)
+    if base in hall_of_fame.KINDS and not param:
+        return Kind(text, base, hall_of_fame.GUESTS.get(base, ()))
     if base in (*COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object", "id-slots", "tile"):
@@ -3087,6 +3161,13 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             for j, (_, k) in enumerate(args):
                 if k.base == base:
                     vals[j] = scenario_file.value(rng, lay, st, world, base, picks[j], ctx)
+        # The campaigns' record and the high scores: the labels, which name
+        # the world's files, before the record.
+        for base in hall_of_fame.ORDER:
+            for j, (_, k) in enumerate(args):
+                if k.base == base:
+                    vals[j] = hall_of_fame.value(rng, lay, st, world, base, picks[j], ctx, places,
+                                                 {g: guests[g].entry for g, _ in k.guests})
         for j, (_, k) in enumerate(args):
             if k.base == "function-table-end":
                 table, n = ctx["function-table"]
@@ -3218,6 +3299,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             else:
                 fails = (index // THREAD_EDGES % 3 if index < THREAD_STATES else 0) if edge else \
                     1 if r < 0.02 else 2 if r < 0.03 else 0
+            # Nor in the states of a kind that says the game would crash on
+            # one (game objects allocated unchecked, the C runtime's streams).
+            if ctx.get("allocations-hold"):
+                fails = 0
             ptd = 0
             has_block = e != 0 if edge else rng.random() < 0.75
             if has_block:
@@ -4459,7 +4544,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         process = frozenset(part for part, users in PROCESS.items() if users & set(stub_of)) | \
             ({"files"} if any(k.base in WORLD_KINDS or k.base in rules.STREAM_KINDS or
                               k.base in ("stdio-world", "biq-stream", "section-file") or k.base in paths.WORLD or
-                              k.base in saves.WORLD or k.base in autosaves.WORLD or k.base in scenario_file.WORLD
+                              k.base in saves.WORLD or k.base in autosaves.WORLD or k.base in scenario_file.WORLD or
+                              k.base in hall_of_fame.WORLD
                               for _, k in args_) else set())
         copied_guests = {f"copy:{n}": copies[f] for n, f in zip(CFLTCVT_TABLE, table)} | \
             {f"copy:{n}": copies[f] for n, f in zip(objects.TILE_WORLD_SLOTS.values(), tile_methods)}

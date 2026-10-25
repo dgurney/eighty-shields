@@ -309,6 +309,7 @@ players_units_ordered = { steam = 0x00a76c8c, gog = 0x00a5448c }
 players_unit_weights = { steam = 0x00a76c90, gog = 0x00a54490 }
 players_spaceship_parts = { steam = 0x00a76c94, gog = 0x00a54494 }
 players_unknown_11cc = { steam = 0x00a76864, gog = 0x00a54064 }
+players_score = { steam = 0x00a756e4, gog = 0x00a52ee4 }
 players_unknown_15b8 = { steam = 0x00a76c50, gog = 0x00a54450 }
 players_unknown_d70 = { steam = 0x00a76408, gog = 0x00a53c08, size = 0x20 }
 # The scenario's fields that the city's turn reads: its GOVT, GOOD, CTZN and
@@ -721,6 +722,50 @@ new_game = { steam = 0x00a75368, gog = 0x00a52b70, size = 0x264 }
 new_game_keys = { steam = 0x0074a144, gog = 0x0072d0ec, size = 0x33b }
 str_main_volume = { steam = 0x00749390, gog = 0x0072c40c, size = 12 }
 str_music_volume = { steam = 0x00749380, gog = 0x0072c3fc, size = 13 }
+# The campaigns' record and the high scores (civ3/include/civ3/game/hall_of_fame.h,
+# docs/re/exe-os.md, 3.9): the record, a static object, and the vtables of it
+# and of its entries; the labels of #CAMPAIGN_RECORD (Labels.txt), 19 of
+# 0x104 bytes, the campaigns' names from the tenth, and whether they are
+# read; the pointers to the names of Labels.txt and of the record's file;
+# the section's key, the FOURCCs, and the strings of the create's pattern
+# (0x005a1750 returns the folder's), the pointer to the extension among
+# them; the factors of the record's file size and of a score by its
+# difficulty; the screen's size; the sprites of two buttons, three of 0x2c
+# bytes each [guess: OK's and close's, as other screens have them]; the
+# Campaigns screen's pictures; the high scores' file, its modes and format,
+# and a high score's vtable. The two strings in place have the image's
+# padding after them, as the tester writes them (hall_of_fame.py).
+campaign_record = { steam = 0x009dc400, gog = 0x009b9c08, size = 0x34 }
+campaign_record_vtable = { steam = 0x00685ecc, gog = 0x00668dac, size = 0x14 }
+campaign_entry_vtable = { steam = 0x00685eb8, gog = 0x00668d98, size = 0x14 }
+campaign_labels = { steam = 0x009ddfe4, gog = 0x009bb7f0, size = 0x134c }
+campaign_labels_loaded = { steam = 0x009df330, gog = 0x009bcb3c, size = 1 }
+labels_file = { steam = 0x006a2e18, gog = 0x00685e20 }
+campaign_record_file = { steam = 0x006a3044, gog = 0x0068604c }
+str_campaign_record = { steam = 0x006a3070, gog = 0x00686078, size = 16 }
+str_cmrc = { steam = 0x006a3068, gog = 0x00686070, size = 5 }
+str_gmrc = { steam = 0x006a3060, gog = 0x00686068, size = 5 }
+str_conquests_folder = { steam = 0x0074aa8c, gog = 0x0072da34, size = 12 }
+str_any_extension = { steam = 0x006a3080, gog = 0x00686088, size = 3 }
+scenario_extension = { steam = 0x006a3040, gog = 0x00686048 }
+float_1_1 = { steam = 0x00683b0c, gog = 0x00666ab4, size = 4 }
+float_0_6 = { steam = 0x00685ea4, gog = 0x00668d84, size = 4 }
+float_0_8 = { steam = 0x00685ea8, gog = 0x00668d88, size = 4 }
+float_1_2 = { steam = 0x00685eac, gog = 0x00668d8c, size = 4 }
+float_1_4 = { steam = 0x00683b10, gog = 0x00666ab8, size = 4 }
+float_1_6 = { steam = 0x00685eb0, gog = 0x00668d90, size = 4 }
+float_1_8 = { steam = 0x00685eb4, gog = 0x00668d94, size = 4 }
+screen_width = { steam = 0x009e9b38, gog = 0x009c7338 }
+screen_height = { steam = 0x009e9b3c, gog = 0x009c733c }
+ok_button_sprites = { steam = 0x00b60a10, gog = 0x00b3e210, size = 0x84 }
+close_button_sprites = { steam = 0x00b610e0, gog = 0x00b3e8e0, size = 0x84 }
+str_campaign_background = { steam = 0x006a30a0, gog = 0x006860a8, size = 27 }
+str_campaign_buttons = { steam = 0x006a3084, gog = 0x0068608c, size = 26 }
+str_high_scores = { steam = 0x00748d30, gog = 0x0072bd9c, size = 16 }
+str_append = { steam = 0x00748d90, gog = 0x0072bdfc, size = 2 }
+str_read = { steam = 0x00748600, gog = 0x0072b608, size = 2 }
+str_high_score_format = { steam = 0x00748d7c, gog = 0x0072bde8, size = 19 }
+high_score_vtable = { steam = 0x0068a44c, gog = 0x0066d364 }
 # Where the game's files are (civ3/include/civ3/game/paths.h): the keys of
 # the error boxes of a missing install and of a file that is not there, the
 # mode the finder reads a scenario with, and the scenario's GAME section's
@@ -7792,4 +7837,214 @@ level = "native"
 [scenario_load]
 steam = 0x005a8b60
 gog = 0x0059b030
+recompiled = true
+
+# The campaigns' record and the high scores (civ3/game/hall_of_fame.cpp,
+# docs/re/exe-os.md, 3.9): the record's constructor, before WinMain, its
+# create from the folder of Conquests!' scenarios, its reload, the win of a
+# campaign, the Campaigns screen's set-up, and the high scores' write at a
+# game's end and read for the Hall of Fame. The record (hof-record) has a
+# few entries, or none, and its vtable's write, read and size are
+# callbacks, its read one that puts a few entries in use (campaign_read);
+# its entries' destructor is a callback, the vector's methods are copies.
+# The world has the record's file or none, an empty one, a directory or a
+# read-only one, the scenarios a listing finds, whose names start with a
+# campaign's label or not, Labels.txt with its section or without, and
+# HighScores.cv3, none or lines as the game writes them; the scenario's
+# civilizations' nouns are their getters' (hof-civs), the screen's
+# functions stubs. The heaps hold the vectors that the record's growth
+# allocates.
+
+[campaign_record_construct]
+steam = 0x004af6e0
+gog = 0x004a89d0
+args = ["ecx=pointer:0x34"]
+globals = { campaign_record_vtable = "vtable:record1@8,campaign_read@12,record0@16", campaign_entry_vtable = "vtable:thiscall1@0", campaign_record_file = "hof-file", campaign_labels = "hof-labels", str_conquests_folder = "hof-folder", str_any_extension = "image", scenario_extension = "image:strings", str_gmrc = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", campaign_labels_loaded = "one-of:0", labels_file = "hof-labels-file", str_campaign_record = "image", str_cmrc = "image", str_txt = "image", str_rt = "image", str_hash = "image", _pctype = "image:-2:0x202" }
+thread = { 8 = "int32", 0xc = "int32" }
+heap = 0x4000
+level = "native"
+
+[campaign_record_create]
+steam = 0x004afd50
+gog = 0x004a9050
+args = ["ecx=hof-record"]
+globals = { campaign_record_vtable = "vtable:record1@8,campaign_read@12,record0@16", campaign_entry_vtable = "vtable:thiscall1@0", campaign_record_file = "hof-file", campaign_labels = "hof-labels", str_conquests_folder = "hof-folder", str_any_extension = "image", scenario_extension = "image:strings", str_gmrc = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image" }
+thread = { 8 = "int32", 0xc = "int32" }
+heap = 0x6000
+returns = "al"
+level = "native"
+
+[campaign_record_reload]
+steam = 0x004b0290
+gog = 0x004a9560
+args = ["ecx=hof-record"]
+globals = { campaign_record_vtable = "vtable:record1@8,campaign_read@12,record0@16", campaign_entry_vtable = "vtable:thiscall1@0", campaign_record_file = "hof-file", campaign_labels = "hof-labels", str_conquests_folder = "hof-folder", str_any_extension = "image", scenario_extension = "image:strings", str_gmrc = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image" }
+thread = { 8 = "int32", 0xc = "int32" }
+heap = 0x3000
+returns = "al"
+level = "native"
+
+[campaign_record_add]
+steam = 0x004b04d0
+gog = 0x004a97a0
+args = ["ecx=hof-record", "int32", "hof-name", "hof-civ", "int32", "hof-difficulty", "int32", "int32"]
+globals = { campaign_record_vtable = "vtable:record1@8,campaign_read@12,record0@16", campaign_entry_vtable = "vtable:thiscall1@0", campaign_record_file = "hof-file", campaign_labels = "hof-labels", str_conquests_folder = "hof-folder", str_any_extension = "image", scenario_extension = "image:strings", str_gmrc = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", scenario_civilizations = "hof-civs", scenario_difficulties = "hof-difficulties" }
+thread = { 8 = "int32", 0xc = "int32" }
+heap = 0x3000
+returns = "al"
+level = "native"
+
+[campaign_screen_init]
+steam = 0x004b0ba0
+gog = 0x004a9df0
+args = ["ecx=hof-screen", "bool"]
+globals = { campaign_record_vtable = "vtable:record1@8,campaign_read@12,record0@16", campaign_entry_vtable = "vtable:thiscall1@0", campaign_record_file = "hof-file", campaign_labels = "hof-labels", str_conquests_folder = "hof-folder", str_any_extension = "image", scenario_extension = "image:strings", str_gmrc = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", campaign_record = "hof-record-global", screen_width = "int32", screen_height = "int32", "ok_button_sprites+0x18" = "int32", "ok_button_sprites+0x1c" = "int32", "close_button_sprites+0x18" = "int32", "close_button_sprites+0x1c" = "int32" }
+thread = { 8 = "int32", 0xc = "int32" }
+heap = 0x3000
+returns = "al"
+level = "native"
+
+[high_scores_write]
+steam = 0x0054ae20
+gog = 0x00540710
+args = ["ecx=pointer", "int32", "int32"]
+globals = { str_high_scores = "hof-scores-out", str_append = "image", str_high_score_format = "image", screen_player = "hof-player", "game+0x24" = "one-of:0,0x2000,0x26000,0x20000,0x4000,1", players = "hof-players", _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image", _cflush = "int32", __badioinfo = "image" }
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[high_scores_read]
+steam = 0x0054af40
+gog = 0x00540820
+args = ["ecx=hof-hall"]
+globals = { str_high_scores = "hof-scores-in", str_read = "image", str_high_score_format = "image", _cfltcvt_tab = "cfltcvt-table", _pctype = "image:-2:0x202", cbrackset = "image", sbrackset = "image", _pow10pos = "image", _pow10neg = "image", _IeeeDbl = "image", _IeeeFlt = "image" }
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+# What they call that stays recompiled: an entry's set-up of its FOURCC by
+# name, its clear and destructor; the entries' vector's constructor of n
+# copies, its insert of n copies, its erase, the copy of a range of entries
+# (cdecl) and the destruction of one, its reset to ten cleared entries; the
+# record's clear (its entries reset, unknown_1c and count 0); a score
+# weighed by its difficulty (cdecl); the text reader's set-up of its
+# buffers; the screens' sprites from a surface, whole and of a part, a
+# window's rectangle, its drawing and showing (cdecl) [guess], a button's
+# creation and its tooltip; a player's leader's name, the custom one or its
+# civilization's; the Hall of Fame list's insert by score; and the C
+# runtime's fprintf and fscanf.
+
+[campaign_entry_set_fourcc]
+steam = 0x004b2800
+gog = 0x004ab8b0
+recompiled = true
+
+[campaign_entry_clear]
+steam = 0x004af220
+gog = 0x004a8550
+recompiled = true
+
+[campaign_entry_destruct]
+steam = 0x004af210
+gog = 0x004a8540
+recompiled = true
+
+[campaign_entries_construct]
+steam = 0x004b1a10
+gog = 0x004aac00
+recompiled = true
+
+[campaign_entries_insert]
+steam = 0x004b1d10
+gog = 0x004aaf00
+recompiled = true
+
+[campaign_entries_erase]
+steam = 0x004b2170
+gog = 0x004ab2f0
+recompiled = true
+
+[campaign_entries_copy]
+steam = 0x004b25c0
+gog = 0x004ab6b0
+recompiled = true
+
+[campaign_entries_destroy]
+steam = 0x004b22d0
+gog = 0x004ab420
+recompiled = true
+
+[campaign_entries_reset]
+steam = 0x004af530
+gog = 0x004a8820
+recompiled = true
+
+[campaign_record_clear]
+steam = 0x004afa20
+gog = 0x004a8d00
+recompiled = true
+
+[campaign_score]
+steam = 0x004af150
+gog = 0x004a8480
+recompiled = true
+
+[text_reader_init]
+steam = 0x00629ee0
+gog = 0x0060e7a0
+recompiled = true
+
+[sprite_copy_surface]
+steam = 0x00608500
+gog = 0x005f8080
+recompiled = true
+
+[sprite_from_surface]
+steam = 0x006083d0
+gog = 0x005f7f90
+recompiled = true
+
+[window_set_rect]
+steam = 0x006186d0
+gog = 0x006021e0
+recompiled = true
+
+[window_draw]
+steam = 0x00623410
+gog = 0x00609d90
+recompiled = true
+
+[window_show]
+steam = 0x0061f640
+gog = 0x00607260
+recompiled = true
+
+[button_create]
+steam = 0x00625450
+gog = 0x0060b050
+recompiled = true
+
+[button_set_tooltip]
+steam = 0x00625850
+gog = 0x0060b370
+recompiled = true
+
+[player_leader_name]
+steam = 0x00566180
+gog = 0x0055a270
+recompiled = true
+
+[high_scores_insert]
+steam = 0x0054b2a0
+gog = 0x00540b70
+recompiled = true
+
+[fprintf]
+steam = 0x006698fc
+gog = 0x0064b0dc
+recompiled = true
+
+[fscanf]
+steam = 0x0066a5ab
+gog = 0x0064bedb
 recompiled = true

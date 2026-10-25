@@ -156,7 +156,7 @@ struct PlayerLayout {
 	uint32_t flags;                    // 0x0040
 	int32_t gold_key;                  // 0x0044, the treasury is gold_key + gold_rest
 	int32_t gold_rest;                 // 0x0048
-	float unknown_4c;                  // 0x004c
+	float score;                       // 0x004c, the score that the Hall of Fame keeps, truncated
 	uint8_t unknown_50[0x9c - 0x50];   // 0x0050, bytes set when a barbarian attack is reported [guess]
 	int32_t unknown_9c;                // 0x009c, added to government_timer; the turns of anarchy left [likely]
 	int32_t government;                // 0x00a0, a GOVT record's index
@@ -205,7 +205,7 @@ struct PlayerLayout {
 	int8_t unknown_11b5;               // 0x11b5, -1 from the constructor
 	uint8_t pad1[2];
 	float unknown_11b8[4];             // 0x11b8
-	int32_t unknown_11c8[7];           // 0x11c8
+	int32_t unknown_11c8[7];           // 0x11c8, [1] the score where Game::flags has 0x26000 (the Hall of Fame's)
 	uint8_t unknown_11e4[32];          // 0x11e4
 	char password[0x108];              // 0x1204, a multiplayer game's [guess: its length]
 	uint8_t unknown_130c;              // 0x130c
@@ -263,7 +263,7 @@ static_assert(offsetof(PlayerLayout, golden_age_end) == 0x003c);
 static_assert(offsetof(PlayerLayout, flags) == 0x0040);
 static_assert(offsetof(PlayerLayout, gold_key) == 0x0044);
 static_assert(offsetof(PlayerLayout, gold_rest) == 0x0048);
-static_assert(offsetof(PlayerLayout, unknown_4c) == 0x004c);
+static_assert(offsetof(PlayerLayout, score) == 0x004c);
 static_assert(offsetof(PlayerLayout, unknown_50) == 0x0050);
 static_assert(offsetof(PlayerLayout, unknown_9c) == 0x009c);
 static_assert(offsetof(PlayerLayout, government) == 0x00a0);
@@ -359,7 +359,7 @@ static_assert(sizeof(PlayerLayout) == 0x20e4);
 struct Player : View<Player, PlayerLayout> {
 	using View::View;
 	CIV3_FIELDS(io, id, race, unknown_24, unknown_28, capital, difficulty, government_timer, unknown_38,
-	            golden_age_end, flags, gold_key, gold_rest, unknown_4c, unknown_50, unknown_9c, government,
+	            golden_age_end, flags, gold_key, gold_rest, score, unknown_50, unknown_9c, government,
 	            mobilized, tiles_discovered, unknown_ac, unknown_ad, unknown_f0, era, research_bulbs, research,
 	            research_turns, unknown_104, units_by_strategy, unknown_148, unknown_188, unit_count,
 	            military_unit_count, city_count, unknown_198, landmass_count, unknown_1a0, luxury_rate,

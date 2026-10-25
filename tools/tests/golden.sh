@@ -93,6 +93,12 @@
 #   removes the autosave of five turns before, 1325 AD, by its name (#158):
 #   the five that are left are hashed, and the session fails where 1325 AD
 #   is still there.
+# - campaign: saves/huns_victory_point_limit.SAV, the battles save with the
+#   game's victory point limit lowered to 1. A Marauder takes Arbela and the
+#   turn ends: the next starts with the Huns' Victory Point Victory, in a
+#   campaign of Conquests! (Fall of Rome), whose win the campaigns' record
+#   keeps and the Campaigns screen shows (#165). The session goes through the
+#   end-of-game screens and back to the main menu.
 #
 # The sessions that load a save open it from a folder of its own, so that the
 # install's saves don't affect the hashes. The sessions only save by
@@ -166,11 +172,14 @@ play_session() {
 	# The overlay's own conquests.ini keeps the install's preferences out of the
 	# run, and its "Latest Save" opens the Load dialog in a folder that holds only
 	# this save, so the install's saves don't affect the hashes either. An empty
-	# Hall of Fame (a line per score) hides the install's.
+	# Hall of Fame (a line per score) hides the install's, and an empty
+	# campaigns' record, which the game cannot map and so makes anew as it
+	# starts (#165), the install's.
 	mkdir -p "$dir/overlay/Conquests"
 	[[ -n ${VALUE_DUMP_DIR:-} ]] && mkdir -p "$VALUE_DUMP_DIR/$name"
 	[[ -n ${VALUE_COVERAGE_DIR:-} ]] && mkdir -p "$VALUE_COVERAGE_DIR/$name"
 	: >"$dir/overlay/Conquests/HighScores.cv3"
+	: >"$dir/overlay/Conquests/CampaignRecord.hof"
 	if [[ -n $save ]]; then
 		mkdir -p "$dir/overlay/Conquests/Saves/Golden"
 		cp "$repo/$save" "$dir/overlay/Conquests/Saves/Golden/golden.SAV"
@@ -208,7 +217,8 @@ play_session() {
 
 # Prints the hashes of the session `name` that play() ran: its state hashes,
 # of which there must be `hashes`, each with its value hash, then those of its autosaves, of which
-# there must be `autosaves` (one by default). A session that went otherwise
+# there must be `autosaves` (one by default), and of the Hall of Fame and the
+# campaigns' record that it left, but an empty one. A session that went otherwise
 # prints what it has and fails.
 failed=0
 report() {
@@ -247,6 +257,10 @@ report() {
 			fi
 		fi
 	done
+	for k in HighScores.cv3 CampaignRecord.hof; do
+		[[ -s $dir/overlay/Conquests/$k ]] && echo "$name: file $(sha256 "$dir/overlay/Conquests/$k") $k"
+	done
+	return 0
 }
 
 # Fails where the session `name` left the autosave `file`, which it should
@@ -347,6 +361,17 @@ scenario+=";key shift+RETURN;wait idle;hash;quit"
 # rotation session starts with, and the newgame session too.
 seeded="1325 1330 1335 1340 1345"
 rotation="$load$(returns 3);hash;quit"
+# The Marauder that the battles session sends first takes Arbela (declaring
+# war: "I said DO IT", Return; then keep the city and close it), the turn
+# ends; close the win's messages and the leaders' screen, skip to the end of
+# the replay, close the next three screens and the Campaigns screen, and
+# leave for the main menu ("Good! I'm done!").
+campaign="$load;hash;click 510 373 right;wait idle;click 600 450;wait idle;key g;wait idle"
+campaign+=";move 575 405;wait idle;click 575 405;wait idle;click 660 244;wait idle$(returns 2);key ESCAPE;wait idle"
+campaign+=";key shift+RETURN;wait idle;key shift+RETURN;wait idle$(returns 2);click 988 32;wait idle;wait 10000"
+campaign+=";click 628 407;wait idle"
+for _ in {1..3}; do campaign+=";click 988 742;wait idle;wait 10000"; done
+campaign+=";click 995 740;wait idle;wait 5000;key RETURN;wait idle;hash;quit"
 
 play benchmark saves/benchmark_civ3complete.SAV "$benchmark"
 play doomstacked saves/doomstacked_gog.SAV "$doomstacked"
@@ -360,6 +385,7 @@ play amphibious saves/huns_amphibious_marauder.SAV "$amphibious"
 play government saves/iroquois_democracy_war_weary.SAV "$government"
 play scenario "" "$scenario"
 play rotation saves/idle_workers_gog.SAV "$rotation" "$seeded"
+play campaign saves/huns_victory_point_limit.SAV "$campaign"
 wait
 report benchmark 5
 report doomstacked 2
@@ -373,6 +399,7 @@ report amphibious 2
 report government 3 5
 report scenario 2 2
 report rotation 1 5
+report campaign 2 0
 removed rotation "Conquests Autosave 1325 AD.SAV"
 exit $failed
 exit

@@ -675,6 +675,28 @@ scenario is the writer's (`biqfile-written`), and the load's has a size around i
 capacity (`biqfile-embedded`); the scenario loader is a stub, as are the save and the load in
 the record's tests.
 
+The campaigns' record and the high scores (`civ3/game/hall_of_fame.cpp`,
+`docs/re/exe-os.md`, 3.9, #165): the record's constructor (before WinMain), its
+create from the folder of Conquests!' scenarios, its reload, a campaign's win, the
+Campaigns screen's set-up, and the high scores' write at a game's end and read for
+the Hall of Fame, `native`, on the mapped file and the C runtime's streams; the
+create lists the folder with the platform's directory search, as the original
+does with FindFirstFileA. The record's virtual methods, which write and read its
+DataIO records, its vector's methods, the screens' functions, fprintf and fscanf
+stay recompiled. The originals' locals whose addresses go to the callees (the
+entries, the mapped files, the text reader, the surface, fscanf's targets) stay
+where their frames have them, and the calls go from their depths, which differ
+by a dword or two in GOG's create and high scores. In the tester the record's
+virtual methods are callbacks, its read one that fills a few entries, its
+vector a few real entries, the files the stdio world's (the record's file, the
+scenarios a listing finds, Labels.txt, HighScores.cv3), and the screens'
+functions stubs; the high scores' write writes its line into the world's file
+through the copies of fprintf and fclose, so that the file's bytes are compared
+(`tools/recomp/tests/hall_of_fame.py`). The golden master's campaign session wins
+a campaign, and every session starts with an empty record, which the
+constructor makes anew, and an empty Hall of Fame; `golden.sh` hashes both files
+where a session leaves them.
+
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that
 work through typed views (below): the map's width, height, wrap flags and
@@ -1481,7 +1503,10 @@ functions and sites of both releases.
   stacks, a new game from Quick Start with the city screen, the path search
   of idle automated workers, a win and a defeat with the end-of-game screens,
   human combat and diplomacy, a revolution, a palace's upgrade and the
-  end of anarchy, and the start of a scenario with a map. It hashes the game's autosaves too; `tools/tests/savediff.py` shows
+  end of anarchy, the start of a scenario with a map, and a campaign's win with the
+  Campaigns screen. It hashes the game's autosaves too, and the Hall of Fame's high
+  scores and the campaigns' record that a session leaves, from empty files that hide
+  the install's; `tools/tests/savediff.py` shows
   where two such saves differ, by record (`docs/re/saves.md`, "What varies"),
   and leaves out the bytes the game saves without having set them with
   `--unset`, as `golden.sh` hashes the saves with `GOLDEN_UNSET=ignore`.

@@ -142,7 +142,7 @@ Found by scanning the `__xc_a` table at 0069d000.
 | 0069d034 / 0069d044 | 00488f80 / 0049b710 | more SteamAPI_RegisterCallback (506 LobbyChatUpdate_t) |
 | 0069d04c / 0069d050 | 0049f1b0 / 0049f1e0 | CreateEventA (manual-reset events used by the network layer; the ctor `FUN_004a2670` throws `int -1` on failure) |
 | 0069d05c | 004a27c0 | TlsAlloc -> `DAT_009d2534` (TLS slot for the "current CThread" object) |
-| 0069d0c8 | 004af120 -> `FUN_004af6e0` (obj 009dc400) | **file I/O before WinMain**: resolver(`text\Labels.txt`, fatal), reads the `#CAMPAIGN_RECORD` section, and opens `.\CampaignRecord.hof` through the memory-mapped reader `FUN_0064de20` (CreateFileA/CreateFileMappingA/MapViewOfFile/GetFileSize) |
+| 0069d0c8 | 004af120 -> `campaign_record_construct` (obj 009dc400) | **file I/O before WinMain**: resolver(`text\Labels.txt`, fatal), reads the `#CAMPAIGN_RECORD` section, and opens `.\CampaignRecord.hof` through the mapped file (`mapped_file_open`), making it where that fails (3.9; hand-written, `civ3/game/hall_of_fame.cpp`) |
 | 0069d178 | 005423f0 -> `FUN_0064e130` | GetVersionExA (GL line object: sets a flag if `dwMajorVersion > 4`, which selects the glOrtho Y orientation) |
 | 0069d2c4 | 00597e10 | GetCommandLineA (debug "remark group" parser `FUN_00598070`) |
 | 0069d388 | 00627470 | GetSystemMetrics (SM_CYHSCROLL=3, UI scrollbar size) |
@@ -451,8 +451,8 @@ via `FindFirstFileA` (existence test). `FUN_00652130` sets `DAT_00cee930`.
 | `Saves\`, `Saves\Auto\`, `Scenarios\` | `FUN_0055b890` | CreateDirectoryA |
 | `Saves\*.SAV`, `saves\auto\Conquests *.SAV` | save code (the mapped file), the autosave `FUN_005a13f0` | autosave rotation by INI `Max Autosaves` (5): the autosave of the turn that many turns back removed by its name with `remove()`/DeleteFileA (`docs/re/saves.md`, "Autosaves") |
 | `bic__in_.tmp`, `bic__out.tmp` | `FUN_005a7f40`/`FUN_005a80e0` | CreateFileA + SetEndOfFile + CreateFileMappingA/MapViewOfFile. Scenario (BIC) data is round-tripped through these temp files (embedding the scenario in a save). Left behind by a load and a save; deleted by the scenario's constructor (`FUN_005a1760`, inlined) and its destructors (`FUN_005a7d30`). Hand-written on the platform's files (`civ3/game/biq/saved_scenario.cpp`, `docs/re/bic.md`, "Loading and writing"). |
-| `.\CampaignRecord.hof` | `FUN_004b04d0` etc. | mapped write `FUN_0064df40` (CREATE_ALWAYS, size, then memset 0) |
-| `HighScores.cv3` | | CRT |
+| `.\CampaignRecord.hof` | `campaign_record_create`, `campaign_record_add` (3.9) | the mapped file's create (CREATE_ALWAYS, size, then memset 0), the whole record written into its view |
+| `HighScores.cv3` | `high_scores_write` (3.9) | CRT, `fopen("a")` and `fprintf`, a line per game ended |
 | `MPSave.tmp`, `MPScenario.tmp`, `MPRules.tmp`, `TempRulesResynch.sav`, `Saves\resynch.sav`, `IPLogfile.txt` ("a+"), `iskeuvha.tmp` | multiplayer | CRT |
 | `LSANS.fot` | removed at start | DeleteFileA |
 
@@ -479,7 +479,8 @@ directory.
   FileTimeToLocalFileTime/FileTimeToSystemTime) and `_findnext`, every file
   found removed (`docs/re/saves.md`, "Autosaves"). The rotation lists
   nothing.
-- `FUN_004afd50` (campaign record), `FUN_00475e20` (multiplayer, with CoCreateGuid).
+- `campaign_record_create` (`FUN_004afd50`, 3.9): `Conquests\*.BIQ`, from the folder
+  of Conquests!' scenarios; `FUN_00475e20` (multiplayer, with CoCreateGuid).
 - Existence tests via FindFirstFileA in `FUN_006521a0`.
 
 ### 3.6 Common dialogs (comdlg32)
@@ -495,8 +496,8 @@ stubbed to "cancel" (return FALSE), or replaced by an SDL file dialog.
 
 | function | mode | users |
 |---|---|---|
-| `FUN_0064de20(name, seq)` read | CreateFileA(GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, NORMAL\|SEQUENTIAL_SCAN or RANDOM_ACCESS) -> CreateFileMappingA(PAGE_READONLY) -> MapViewOfFile(FILE_MAP_READ) + GetFileSize | CampaignRecord.hof (004af6e0, 004b0290, 004b04d0, 004b0ba0), save/scenario readers 0059f710, 00610360, 00615a70, 00617220 (jackal PCX/FLC readers) |
-| `FUN_0064df40(name, size, seq)` write | CreateFileA(RW, 0, CREATE_ALWAYS) -> SetFilePointer(size)+SetEndOfFile -> PAGE_READWRITE -> FILE_MAP_ALL_ACCESS -> memset 0 | CampaignRecord.hof writer |
+| `FUN_0064de20(name, seq)` read | CreateFileA(GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, NORMAL\|SEQUENTIAL_SCAN or RANDOM_ACCESS) -> CreateFileMappingA(PAGE_READONLY) -> MapViewOfFile(FILE_MAP_READ) + GetFileSize | CampaignRecord.hof (004af6e0, 004b0290, 004b04d0, 004b0ba0, 3.9), save/scenario readers 0059f710, 00610360, 00615a70, 00617220 (jackal PCX/FLC readers) |
+| `FUN_0064df40(name, size, seq)` write | CreateFileA(RW, 0, CREATE_ALWAYS) -> SetFilePointer(size)+SetEndOfFile -> PAGE_READWRITE -> FILE_MAP_ALL_ACCESS -> memset 0 | CampaignRecord.hof (004afd50, 004b04d0, 3.9), saves |
 | `FUN_0064e0b0` | UnmapViewOfFile/CloseHandle | |
 | `FUN_005a7f40` / `FUN_005a80e0` | as above, on `bic__in_.tmp`/`bic__out.tmp`, mapped themselves (hand-written on the platform's views, `civ3/game/biq/saved_scenario.cpp`) | scenario round-trip |
 
@@ -517,6 +518,109 @@ case-insensitive VFS covers both the CRT and the direct callers. Replacing the C
 functions with host libc wrappers would also work.
 The functions from `fopen`, `fread` and `fwrite` down are hand-written now,
 on the HLE's Win32 functions (`docs/re/crt.md`, "Files and streams").
+
+### 3.9 The campaigns' record and the high scores
+
+Two files keep a player's best games: `.\CampaignRecord.hof`, the best win of each of
+Conquests!' nine campaigns, which the Campaigns screen shows, and `HighScores.cv3`, a
+line per game ended, which the Hall of Fame shows. Both are hand-written
+(`civ3/game/hall_of_fame.cpp`, `civ3/include/civ3/game/hall_of_fame.h`, #165), on the
+mapped file and the C runtime's streams, which are the platform's.
+
+| Function | Steam | GOG | Convention | What |
+|---|---|---|---|---|
+| `campaign_record_construct` | 0x004af6e0 | 0x004a89d0 | thiscall, returns this | the record's constructor (the static object 0x009dc400 / 0x009b9c08, before WinMain) |
+| `campaign_record_create` | 0x004afd50 | 0x004a9050 | thiscall, `al` | the file made from the folder of Conquests!' scenarios |
+| `campaign_record_reload` | 0x004b0290 | 0x004a9560 | thiscall, `al` 1 | the entries cleared and the file read again (or made) |
+| `campaign_record_add` | 0x004b04d0 | 0x004a97a0 | thiscall, `ret 0x1c`, `al` | a campaign's win |
+| `campaign_screen_init` | 0x004b0ba0 | 0x004a9df0 | thiscall, `ret 4`, `al` 1 | the Campaigns screen's set-up (0x009dc438 / 0x009b9c40) |
+| `high_scores_write` | 0x0054ae20 | 0x00540710 | thiscall, `ret 8` | a line appended to HighScores.cv3 |
+| `high_scores_read` | 0x0054af40 | 0x00540820 | thiscall | the Hall of Fame's list read from it |
+
+The GOG partners of the record's create and its win, which `recomp.match` paired at a low
+similarity, were checked by hand: the same calls in the same order, the record's
+vtable and fields, the same strings and the same entries' copy, with GOG's compiler
+inlining the string copies as byte loops and `"*."` as a three-byte move.
+
+**The record** is a DataIO (`docs/re/saves.md`, "Records"), FOURCC "CMRC", of 0x34
+bytes: `unknown_1c` (0 from its clear) and `count` (the entries in use), each a block of
+its own, and a `std::vector` of entries of 0x348 bytes, ten of them at least. An entry
+is a DataIO of FOURCC "GMRC" of three blocks: `unknown_1c` (1 from its clear), the
+dwords from the campaign's name (0x104 bytes, the scenario's file name without its
+folder and extension) to `race` (`campaign`, `score`, `unknown_12c`, `civilization`,
+`difficulty`, `victory`, `race`, 0x120 bytes), and the civilization's noun and the
+difficulty's name (0x104 bytes each). An entry not won yet has a score of -1, which the
+screen shows as "Not Yet Victorious". The file is the record's records one after the
+other (`CMRC 4 unknown_1c`, `CMRC 4 count`, then for each entry in use `GMRC 4`,
+`GMRC 0x120`, `GMRC 0x208`), made 1.1 times their size (the float 1.1 times the int,
+truncated: 7548 bytes of records for the nine campaigns make the installs' file of
+8302) and zeros after them. The record's virtual methods (vtable 0x00685ecc /
+0x00668dac: write at 8, read at 0xc, size at 0x10) and its vector's stay recompiled.
+
+- **The constructor** makes the vector ten cleared entries, reads the labels of
+  Labels.txt's `#CAMPAIGN_RECORD` into 19 strings of 0x104 bytes (0x009ddfe4 /
+  0x009bb7f0; lstrcpynA's, once: the flag after them), the screen's texts and from
+  the tenth the campaigns' names ("1 Mesopotamia" to "9 WWII in the Pacific"), sets
+  `count` to 0 and opens the file only to see whether it maps: it does not read it.
+  Where it does not (no file, or an empty one, which Windows maps no view of), create
+  makes it.
+- **Create** lists `Conquests\*.BIQ` (the folder of 0x005a1750 / 0x00593f30, "*." and
+  the extension of the pointer 0x006a3040 / 0x00686048, in the game's temporary string)
+  with FindFirstFileA. For each file whose name no entry in use has (compared whole,
+  with its extension, which the entries' names never have, so every file passes),
+  an entry is made, named the file without its folder and its last extension; where the
+  name starts with one of the nine campaigns' names (an empty one starts every name),
+  it is added at `count` (the vector grown to `count + 10` where it has no room), with
+  `campaign` 1 and score -1, and the whole file written again. The result is whether it
+  added any. The installs' CampaignRecord.hof is what create makes of the installs'
+  Conquests folder (byte for byte with Steam's, whose folder has all nine; GOG's lacks
+  "2 Rise of Rome").
+- **Reload** erases the entries, makes ten cleared ones, sets `count` to 0 and reads
+  the file through the record's read, or makes it.
+- **A win** (`campaign_record_add(campaign, name, civilization, score, difficulty,
+  victory, race)`): an entry of the win, the difficulty's name and the civilization's
+  noun (its vtable's 0x18); the record cleared (its vector reset to ten) and read
+  again, or made; then the first entry in use of the name, if any, takes the win where
+  its own score weighed by its own difficulty is not above the win's, weighed the same
+  way (0x004af150 / 0x004a8480, inlined for the win's): twice the score for the 8th
+  difficulty, then 1.8, 1.6, 1.4, 1.2, as it is and 0.8 times it down to the 2nd, 0.6
+  times it for the 1st and any other, as floats in the x87, truncated. It takes the
+  score, the civilization, the race, the victory's kind and the difficulty, and the
+  names, where the scenario's are empty asked again (the difficulty's by the entry of
+  the win's own, which its clear left 0); the whole file is written again. The result
+  is whether it took it; the caller then shows the Campaigns screen, and before it
+  0x004eafc0 where every entry in use has a weighed score above 0 (0x004b03f0 /
+  0x004a96c0, which reloads the record first).
+- **The Campaigns screen** (0x004b0f50 / 0x004aa190 runs it) resets the vector, reads
+  the file (or makes it), and sets up the background (`art\Advisors\CampRecBG.pcx`), the
+  Exit button and, where its argument is non-zero, the Hall of Fame and Next buttons
+  (`art\interface\campRec.pcx`). The end of a game shows it with 0; the main menu's
+  choice 6 (0x0055b575) with 1.
+
+**The end of a game** (0x004f9fb0 / 0x004f0e60) writes a high score where the game's
+rules are the default rules (0x005438b0(2) false: not a scenario of rules of its own),
+with the game's end's kind (Game+0x48, 6 for retiring) and whether the screen player
+won (Game+0x4c, a player's index [likely: the winner's], is the screen player and the kind is
+not 6). It adds a
+campaign's win where the screen player won and the scenario's GAME `unknown_1b94`
+(`docs/re/bic.md`; 1 in conquests 1 and 3, read at 0x009e8464) is not 0: the
+scenario's file name without its folder and extension, the player's race (twice), its
+score (its victory points under Game::flags 0x26000, else its float score truncated),
+its difficulty and the kind.
+
+**The high scores** are a text file: `high_scores_write(kind, won)` opens it to append
+(fopen "a", without checking the stream) and writes
+`"%s %d %d %d %d %d\n"` of the screen player's leader's name (0x00566180 / 0x0055a270:
+the custom name, or the civilization's leader's), each space a `_`, its race, score
+(as above), difficulty, the kind and `won`. The Hall of Fame (0x00549d60 / 0x0053f730,
+on the object 0x00b4ee78 / 0x00b2c678) reads it with `high_scores_read`: it empties its
+two lists (+0x252c and +0x2538, a field, the first node and a cursor; each node deleted
+through its vtable), opens the file to read and, until its stream's end-of-file flag,
+fscanf's the same format into its frame's locals, makes each `_` a space and inserts a
+node of 0x11c bytes in the first list by score (0x0054b2a0 / 0x00540b70). It never
+closes the file. A line that fscanf cannot read (an empty file's first) leaves the
+locals as the stack had them, which the node then takes; no session reads an empty
+file.
 
 ---
 

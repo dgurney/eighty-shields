@@ -1146,6 +1146,25 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "biq", "saved_scenario.cpp"), ("from.addr, s.biq_size());", "from.addr, s.biq_size() - 1);", 1))),
     ("scenario_remove_temp_files", "leaves bic__out.tmp", planted_source(
         os.path.join("game", "biq", "saved_scenario.cpp"), ("\tfile::remove(c, name_at(c, globals::bic_out_tmp_name).addr);\n", "", 1))),
+    # The campaigns' record and the high scores.
+    ("campaign_record_construct", "leaves the labels unread", planted_source(
+        os.path.join("game", "hall_of_fame.cpp"),
+        ("\t\t\t\tput(c, label(i), std::string_view(s).substr(0, label_size - 1));\n", "", 1))),
+    ("campaign_record_create", "keeps the names' extensions", planted_source(
+        os.path.join("game", "hall_of_fame.cpp"),
+        ("dot != std::string::npos && dot > base ? name.substr(base, dot - base) : name", "name", 1))),
+    ("campaign_record_create", "adds entries past the vector's end", planted_source(
+        os.path.join("game", "hall_of_fame.cpp"), ("if (record.size() <= record.count()) {", "if (false) {", 1))),
+    ("campaign_record_reload", "keeps the entries", planted_source(
+        os.path.join("game", "hall_of_fame.cpp"), ("\tentries.last().set(kept);\n", "", 1))),
+    ("campaign_record_add", "leaves out the win's kind", planted_source(
+        os.path.join("game", "hall_of_fame.cpp"), ("\te.victory() = victory;\n", "", 1))),
+    ("campaign_screen_init", "swaps the background's width and height", planted_source(
+        os.path.join("game", "hall_of_fame.cpp"), ("{surface, 0, 0, width, height, 1, 1}", "{surface, 0, 0, height, width, 1, 1}", 1))),
+    ("high_scores_write", "keeps the leader's spaces", planted_source(
+        os.path.join("game", "hall_of_fame.cpp"), ("\t\tif (ch == ' ') ch = '_';\n", "\t\t(void)ch;\n", 1))),
+    ("high_scores_read", "keeps the names' underscores", planted_source(
+        os.path.join("game", "hall_of_fame.cpp"), ("\t\t\tif (ch == '_') ch = ' ';\n", "\t\t\t(void)ch;\n", 1))),
     # The records' writes.
     ("biq_citizen_write", "writes the rates as one dword", planted_source(
         os.path.join("game", "biq", "citizen.cpp"), ("w.field(z.luxury().addr, 0xc);", "w.field(z.luxury().addr, 4);", 1))),

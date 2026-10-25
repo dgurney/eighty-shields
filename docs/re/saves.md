@@ -419,9 +419,12 @@ the names that only C3X gives (`docs/research/community-re.md`) are below.
 | `date` | 0x370 | Date | a DATE record |
 | `ticks_at_save` | 0x4ec | uint32 | `GetTickCount()` at the last load or save; not saved |
 
-Declared but not known: 0x030, 0x040 to 0x053, 0x058, 0x060, 0x06c to
+Declared but not known: 0x030, 0x040 to 0x053 (0x048 the kind of the game's end, 6 for
+retiring, and 0x04c a player's index that the end compares with the screen player's
+[likely: the winner's], `docs/re/exe-os.md`, 3.9), 0x058, 0x060, 0x06c to
 0x13f, 0x144, 0x158, 0x15d to 0x263; at 0x268 a value the constructor sets
-to 50000, the new-game setup's victory point limit at a new game; 0x274 (-1); per-player
+to 50000, the game's victory point limit, the new-game setup's at a new game (a save with
+it lowered to 1, `saves/huns_victory_point_limit.SAV`, wins on victory points at the next turn); 0x274 (-1); per-player
 arrays at 0x278 (uint8[32]), 0x298 (int32[32]) and 0x318 (uint8[32]);
 0x338; eleven int32 at 0x340 to 0x368, the new-game setup's victory conditions
 at a new game, in its order (1, 20000, 100000, 66, 66, 10, 10, 5, 100, 25 and 1000
