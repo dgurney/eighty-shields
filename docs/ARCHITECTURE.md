@@ -625,6 +625,19 @@ the map's readers call of the map, its tiles and landmasses, whose tiles' method
 (`map-tiles`). The golden master's scenario session starts a scenario with a map, units and
 players, the only one whose load runs the map's readers.
 
+The scenario file written (`civ3/game/biq/scenario_writer.cpp`, `docs/re/bic.md`, "Loading and
+writing", #161): the writer, VER#'s writer and the fifteen section writers it calls
+(`civ3/include/civ3/game/biq/section_writers.h`), native, on the C runtime's streams (`fflush` is
+native now too). Every save runs the writer, as a saved game holds the scenario. A section is
+its tag and count, then each record by its write, which stays recompiled (#162); the writer
+writes the rules' sections up to PRTO, FLAV's tag and RULE itself, as the original inlines them.
+The tags and counts that `fwrite` gets the addresses of stay where the originals have them: in
+the frame, and in an argument's slot that the original no longer reads (the writer's magic in
+its path's, a section writer's count and VER#'s length in their file's). In the tester the
+scenario has every section's count small or negative (`biqfile-written`), the map a few
+landmasses (`map-tiles`), and the records' writes are stubs, as are the section writers in the
+writer's tests.
+
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that
 work through typed views (below): the map's width, height, wrap flags and

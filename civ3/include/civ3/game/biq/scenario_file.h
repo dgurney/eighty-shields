@@ -3,8 +3,9 @@
 // file into a temporary one, loads it, and takes the default rules where it
 // has none; the loader, which reads the sections in any order and skips
 // those the request mask does not have; VER#'s reset and reader; and the sum of a
-// file that tells conquests.biq's rules apart. The other sections' readers
-// are section_readers.h's.
+// file that tells conquests.biq's rules apart; the writer and VER#'s
+// writer (civ3/game/biq/scenario_writer.cpp). The other sections' readers
+// are section_readers.h's, their writers section_writers.h's.
 //
 // A request mask is five words of bits, as the scenario's sections_loaded
 // has them (docs/re/bic.md, "Sections"): word 0 the rules' sections, 1 the
@@ -49,6 +50,18 @@ void read_version(rc::Cpu& c, BiqVersion version, gaddr<CrtFile> file);
 // sequence compares with conquests.mb's.
 uint32_t file_adler32(rc::Cpu& c, Scenario s, gaddr<const char> path);
 
+// The writer (path, mask): the file at `path` written anew, "BICQ", VER#
+// with the version 12.8, then the sections that the mask has, in the
+// original's order (docs/re/bic.md, "Loading and writing"); biq_size the
+// file's length. The mask's LEAD bit is cleared where the scenario has no
+// LEAD records or no human player. 0, or 6 where the file cannot be opened.
+// Only the mask's first three words are read.
+int32_t write_file(rc::Cpu& c, Scenario s, gaddr<const char> path, gaddr<uint32_t> mask);
+
+// VER#'s record to `file`: its length, its fields after it, and then the
+// length again, at its place, as the sum of what fwrite wrote of them.
+void write_version(rc::Cpu& c, BiqVersion version, gaddr<CrtFile> file);
+
 } // namespace civ3::biq
 
 CIV3_NATIVE(thiscall, civ3::biq::load_sequence, scenario_load_sequence);
@@ -56,3 +69,5 @@ CIV3_NATIVE(thiscall, civ3::biq::load_file, scenario_load_file);
 CIV3_NATIVE(thiscall, civ3::biq::reset_version, biq_version_reset);
 CIV3_NATIVE(thiscall, civ3::biq::read_version, biq_version_read);
 CIV3_NATIVE(thiscall, civ3::biq::file_adler32, scenario_file_adler32);
+CIV3_NATIVE(thiscall, civ3::biq::write_file, scenario_write_file);
+CIV3_NATIVE(thiscall, civ3::biq::write_version, biq_version_write);

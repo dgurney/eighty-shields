@@ -471,7 +471,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   vtables in globals whose slots are callbacks, for the virtual calls of the
   code under test, small worlds (a map whose tiles call copies of the
   game's tile methods, and players), a map of a few tiles whose methods
-  are callbacks (`map-tiles`, for the TILE section's reader), flags and choices among a few values
+  are callbacks and a few landmasses (`map-tiles`, for the TILE section's
+  reader and the TILE and CONT sections' writers), flags and choices among a few values
   whose edge cases meet every other argument's, players (`players.py`) with
   their lists, arrays and records, the buffer their write writes and the
   record their read reads, made for each save format and with each part
@@ -494,8 +495,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   the autosaves' folder, names and labels with files at the paths they
   make and in the folder (`autosaves.py`), BIQ files of sections in any
   order, cut at a section's end or in a record, with the files of the
-  default rules and conquests.mb, the scenario they load into and the
-  request masks (`scenario_file.py`),
+  default rules and conquests.mb, the scenario they load into, the
+  scenario that the writer writes, with every section's count small or
+  negative, and the request masks (`scenario_file.py`),
   doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
   infinities and NaNs, but no signalling NaNs on the stack, which QEMU's
@@ -551,6 +553,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   records' readers, the map's reset of its WMAP fields and allocation of
   its tiles, and the landmasses' constructor, reset, clear, addition and
   completion, the clear setting the map's 0x150 to -1 as the game's does),
+  the section writers that the scenario's writer calls, which have tests of
+  their own, and the records' writes, which write to the file,
   the removal of a tile's animated effect, which works on a
   list of the game's, the queries of who holds a tile and how many units
   are on it, which search the game's lists and answer from the queue (-1 or

@@ -270,6 +270,15 @@ struct MapLayout {
 	uint32_t wrap_flags;               // 0x1f0, Map::wraps_x and wraps_y
 	uint8_t pad6[0x214 - 0x1f4];
 	gaddr<Continent> continents;       // 0x214, one per landmass, by a tile's `landmass`
+	uint8_t pad7[0x224 - 0x218];
+	// The landmasses' count is unknown_230 where it is not 0, else
+	// unknown_228 - unknown_224 + 1 (continent_count, which the original
+	// inlines at some 40 places). The clear of the landmasses sets 0x224 to
+	// 0 and 0x228 to -1 [guess: the lowest and highest index in use].
+	int32_t unknown_224;               // 0x224
+	int32_t unknown_228;               // 0x228
+	uint8_t pad8[0x230 - 0x22c];
+	uint16_t unknown_230;              // 0x230
 };
 static_assert(offsetof(MapLayout, aridity) == 0x004);
 static_assert(offsetof(MapLayout, final_aridity) == 0x008);
@@ -291,13 +300,17 @@ static_assert(offsetof(MapLayout, height) == 0x154);
 static_assert(offsetof(MapLayout, width) == 0x168);
 static_assert(offsetof(MapLayout, wrap_flags) == 0x1f0);
 static_assert(offsetof(MapLayout, continents) == 0x214);
+static_assert(offsetof(MapLayout, unknown_224) == 0x224);
+static_assert(offsetof(MapLayout, unknown_228) == 0x228);
+static_assert(offsetof(MapLayout, unknown_230) == 0x230);
 static_assert(sizeof(MapLayout) <= 0x21104);
 
 struct Map : View<Map, MapLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, aridity, final_aridity, chosen_barbarian_activity, barbarian_activity, landmass, final_landmass,
 	            ocean_coverage, final_ocean_coverage, temperature, final_temperature, age, final_age, world_size,
-	            tile_count, tiles, unknown_150, height, width, wrap_flags, continents)
+	            tile_count, tiles, unknown_150, height, width, wrap_flags, continents, unknown_224, unknown_228,
+	            unknown_230)
 
 	// wrap_flags: the map wraps around east to west, and north to south. The
 	// constructor sets 5, so bit 2 is set too; what it means is not known.
@@ -309,6 +322,15 @@ struct Map : View<Map, MapLayout> {
 // the map.
 inline Map the_map(const rc::Cpu& c) { return {c, globals::map}; }
 inline Tile dummy_tile(const rc::Cpu& c) { return {c, globals::dummy_tile}; }
+
+// The count of the map's landmasses (MapLayout::unknown_230), compared
+// signed by the original's callers.
+inline int32_t continent_count(const Map& map) {
+	if (const uint16_t n = map.unknown_230()) return n;
+	const uint32_t low = static_cast<uint32_t>(map.unknown_224().get());
+	const uint32_t high = static_cast<uint32_t>(map.unknown_228().get());
+	return static_cast<int32_t>(high - low + 1);
+}
 
 // The coordinate and tile helpers (civ3/game/map.cpp), native functions
 // (civ3/native.h).

@@ -341,8 +341,9 @@ PRTO and TERR sections' readers, at `readable`, but for `has_ability`, which
 is `native` for the units' queries (`docs/re/units.md`, "The queries"):
 its callers merge the rest of eax, the record's address, which it leaves 0
 or 1 as a bool. They call the vector's
-methods, which stay recompiled, as the original does. GOOD's section stays
-in the recompiled loader, and the writers are recompiled. The tester stubs
+methods, which stay recompiled, as the original does. GOOD's section is
+the loader's, and the writers are the scenario writer's ("Loading and
+writing"), but for the records' writes, which stay recompiled. The tester stubs
 the C runtime's array iterators, which call the copies of the constructors
 and destructors that the code passes by their game entries, and the error
 message (`tools/recomp/tests/README.md`); the copies of `default_landmark`
@@ -364,20 +365,21 @@ The functions are thiscall. Those marked * are hand-written
 (`civ3/game/biq/`, `readable`); the section readers of TECH and CTZN are
 inline in the loader (0x005a1ab0 / 0x00594290: TECH at 0x005a1f59 to
 0x005a1ff4 / 0x00594742 to 0x005947d2, CTZN at 0x005a207b to 0x005a2118 /
-0x00594864 to 0x005948f6), which is hand-written ("Loading and writing"); the
-records' writers and the functions that only call them stay recompiled.
+0x00594864 to 0x005948f6), which is hand-written ("Loading and writing"), as
+are the section writers (with the writer, which writes BLDG and CTZN
+itself); the records' writes stay recompiled.
 
 | Function | Steam | GOG | Convention |
 |---|---|---|---|
 | BLDG: init*, read(file)*, write(file) | 0x005ef170, 0x005ef790, 0x005ef330 | 0x005df920, 0x005dff40, 0x005dfae0 | `ret`, `ret 4`, `ret 4` |
 | BLDG: resize(count)*, section reader(file)* | 0x005a91e0, 0x005a2820 | 0x0059b6a0, 0x00594ff0 | `ret 4` |
-| TECH: init*, read*, write, resize*, section writer | 0x005f7c30, 0x005f7e00, 0x005f7c90, 0x005a9f00, 0x005a5340 | 0x005e83e0, 0x005e85b0, 0x005e8440, 0x0059c2c0, 0x00597ac0 | |
+| TECH: init*, read*, write, resize*, section writer* | 0x005f7c30, 0x005f7e00, 0x005f7c90, 0x005a9f00, 0x005a5340 | 0x005e83e0, 0x005e85b0, 0x005e8440, 0x0059c2c0, 0x00597ac0 | |
 | CTZN: constructor*, read*, write, resize* | 0x005efd90, 0x005eff20, 0x005efe00, 0x005a93a0 | 0x005e0540, 0x005e06d0, 0x005e05b0, 0x0059b820 | |
 | GOVT: constructor*, destructor*, deleting destructor (vtable slot 0, `ret 4`) | 0x005f3280, 0x004039a0, 0x00403930 | 0x005e3a20, 0x004034d0, 0x00403460 | |
 | GOVT: set_relations(count, allocate)* (`ret 8`), read*, write, resize*, section reader* | 0x005f31e0, 0x005f36e0, 0x005f3380, 0x005a9a70, 0x005a3310 | 0x005e3980, 0x005e3e80, 0x005e3b20, 0x0059be40, 0x00595ae0 | |
 | RACE: base constructor*, constructor*, destructor* | 0x005f5420, 0x005aa320, 0x005a9040 | 0x005e5bc0, 0x0059c660, 0x0059b500 | |
 | RACE: set_city_names, set_military_leaders, set_scientific_leaders (count, allocate)* (`ret 8`) | 0x005f5610, 0x005f5670, 0x005f56d0 | 0x005e5db0, 0x005e5e10, 0x005e5e70 | |
-| RACE: read*, assign(src)* (returns `this`), write, resize*, section reader*, section writer | 0x005f5b60, 0x005f6160, 0x005f5740, 0x005a9d90, 0x005a3a10, 0x005a5240 | 0x005e6300, 0x005e6900, 0x005e5ee0, 0x0059c150, 0x005961f0, 0x005979d0 | |
+| RACE: read*, assign(src)* (returns `this`), write, resize*, section reader*, section writer* | 0x005f5b60, 0x005f6160, 0x005f5740, 0x005a9d90, 0x005a3a10, 0x005a5240 | 0x005e6300, 0x005e6900, 0x005e5ee0, 0x0059c150, 0x005961f0, 0x005979d0 | |
 | exception handlers: the resizes of BLDG, TECH, CTZN, GOVT, RACE; RACE's section reader | 0x0067f5fb, 0x0067f7bb, 0x0067f63b, 0x0067f6bb, 0x0067f77b; 0x0067f539 | 0x0066128b, 0x0066144b, 0x006612cb, 0x0066134b, 0x0066140b; 0x006611c9 | |
 
 The code is the same in both releases but for scheduling, and for the BLDG
@@ -950,8 +952,9 @@ leaves 0x04.
 The load sequence, the loader, VER#'s reset and reader and the Adler-32 are
 hand-written (`civ3/game/biq/scenario_file.cpp`, `native`), and so are the
 section readers they call (below) but FLAV's; the swap stays recompiled, and
-the mask's helpers, which only the loader and the sequence call, are inlined
-in them.
+the mask's helpers, which only the loader, the sequence and the writer call,
+are inlined in them. The writer is hand-written too, with VER#'s writer and
+the section writers (`civ3/game/biq/scenario_writer.cpp`, below).
 
 **The loader** clears `old_format`, copies the path to `load_path`
 (`lstrcpynA`, 0x104), opens the file (6 where it cannot) and takes its size
@@ -1029,14 +1032,64 @@ which a version cannot be. The two releases' sequences differ in their
 frames, by a dword: decompress, the loader and the recursion are called 0x900
 bytes below the entry esp in Steam, 0x904 in GOG.
 
-The writer writes "BICQ" with the version 12.8, then the sections that the
-mask has, in this order: BLDG, CTZN, CULT, DIFF, ERAS, ESPN, EXPR, FLAV,
-GOOD, GOVT, RULE, PRTO, RACE, TECH, TFRM, TERR, WSIZ, then WCHR, WMAP, TILE,
-CONT, SLOC, CITY, UNIT, CLNY, then GAME and LEAD (whose bit it clears
-without players), and sets `biq_size`. A saved game holds the scenario
-through it: saving writes it to a temporary file, maps that and copies it
-into the saved game after the "BIC " record; loading does the reverse and
-loads the file.
+**The writer** clears the LEAD bit (word 2, 2) of its caller's mask where
+the scenario has no LEAD records (a count of 0 or less) or no
+`first_human_player` (negative), opens the file with `fopen(path, "wb")` (6
+where it cannot) and writes "BICQ", then VER#'s tag, a count of 1, and the
+scenario's VER# record after setting its version to 12.8. Then the sections
+that the mask has, in this order: BLDG, CTZN, CULT, DIFF, ERAS, ESPN, EXPR,
+FLAV, GOOD, GOVT, RULE, PRTO, RACE, TECH, TFRM, TERR, WSIZ, then WCHR, WMAP,
+TILE, CONT, SLOC, CITY, UNIT, CLNY, then GAME and LEAD. It flushes the file,
+sets `biq_size` from `ftell` and closes it, and gives 0. It reads only the
+mask's first three words. A section is its tag and its count, `fwrite(&x,
+4, 1)` each, then each record by its write `(file)`, with the count and the
+array read again before each record (the records' writes, #162's, stay
+recompiled). The writer writes BLDG to PRTO itself, as the original inlines
+them: FLAV is its tag and then the FLAV object's write, which writes the
+rest; RULE a count of 1 and the RULE object. The section writers (below)
+write the others. A saved game holds the scenario through it: saving writes
+it to a temporary file, maps that and copies it into the saved game after
+the "BIC " record; loading does the reverse and loads the file. The debug
+output (the version saved, a file it cannot open) goes to the empty logger.
+
+**VER#'s writer** notes `ftell`, writes the record's length as 0, then the
+fields from `unknown_4` to the title, `fwrite(field, 1, size)` each, seeks
+back and writes the length again as the sum of what those `fwrite`s gave
+(0x2d0 for a whole record), and seeks to where it was.
+
+The magic, the tags, the counts and VER#'s length are written from the
+locals whose addresses `fwrite` gets: the writer's magic from its path's
+argument slot, a section writer's count and VER#'s length from their
+file's slot, which they no longer read, and the tags from the frame. The
+hand-written functions keep those places and call below them.
+
+| Section writer `(file)`, thiscall `ret 4` | Steam | GOG | Its count and records | The record's write, Steam / GOG |
+|---|---|---|---|---|
+| CITY | 0x005a4fd0 | 0x00597790 | `city_count`, `cities` (0x48 bytes) | 0x005f0300 / 0x005e0ab0 |
+| CLNY | 0x005a5050 | 0x00597800 | `colony_count`, `colonies` (0x14) | 0x005f0620 / 0x005e0dd0 |
+| CONT | 0x005a50d0 | 0x00597870 | the game's map's landmasses (`docs/re/map.md`), its `continents` (0x28) | 0x005f0790 / 0x005e0f50 |
+| GAME | 0x005a5170 | 0x00597910 | 1, `game_setup` | 0x005f27f0 / 0x005e2f90 |
+| LEAD | 0x005a51c0 | 0x00597960 | `leader_count`, `leaders` (0x6c) | 0x005f4010 / 0x005e47b0 |
+| RACE | 0x005a5240 | 0x005979d0 | `civilization_count`, `civilizations` (0x974) | 0x005f5740 / 0x005e5ee0 |
+| SLOC | 0x005a52c0 | 0x00597a50 | `start_location_count`, `start_locations` (0x10) | 0x005f7b80 / 0x005e8330 |
+| TECH | 0x005a5340 | 0x00597ac0 | `tech_count`, `techs` (0x74) | 0x005f7c90 / 0x005e8440 |
+| TERR | 0x005a53c0 | 0x00597b30 | `terrain_count`, `terrains` (0xf0) | 0x005f8740 / 0x005e8ef0 |
+| TFRM | 0x005a5440 | 0x00597bb0 | `worker_job_count`, `worker_jobs` (0x74) | 0x005f8050 / 0x005e8800 |
+| TILE | 0x005a54c0 | 0x00597c20 | the game's map's `tile_count` (unsigned), each the tile its index gives (`map_tile`) | 0x005f9880 / 0x005ea030 |
+| UNIT | 0x005a5540 | 0x00597ca0 | `unit_count`, `units` (0x7c) | 0x005fa750 / 0x005eaf00 |
+| WCHR | 0x005a55c0 | 0x00597d10 | 1, the game's map's world settings (map+4) | 0x005fa890 / 0x005eb040 |
+| WMAP | 0x005a5610 | 0x00597d60 | 1, the game's map | 0x00603e50 / 0x005f3fd0 |
+| WSIZ | 0x005a5660 | 0x00597db0 | `world_size_count`, `world_sizes` (0x54) | 0x00607010 / 0x005f7270 |
+
+The writer's own sections' records' writes, Steam / GOG: BLDG 0x005ef330 /
+0x005dfae0, CTZN 0x005efe00 / 0x005e05b0, CULT 0x005f08b0 / 0x005e1070,
+DIFF 0x005f0ad0 / 0x005e1290, ERAS 0x005f0ee0 / 0x005e16a0, ESPN 0x005f10a0
+/ 0x005e1860, EXPR 0x005f1260 / 0x005e1a20, FLAV's object 0x005379c0 /
+0x0052d530, GOOD 0x005f2fa0 / 0x005e3740, GOVT 0x005f3380 / 0x005e3b20, RULE
+0x005f6b70 / 0x005e7320, PRTO 0x005f4790 / 0x005e4f20. The map's section
+writers write the game's map (0x009e9b6c / 0x009c736c), whatever scenario
+`this` is, as its readers read into it. The code is the same in both
+releases but for scheduling.
 
 Section readers, Steam: BLDG 0x005a2820, CONT 0x005a29f0, DIFF 0x005a2af0,
 ESPN 0x005a3120, GOVT 0x005a3310, LEAD 0x005a33b0, PRTO 0x005a3470, RACE

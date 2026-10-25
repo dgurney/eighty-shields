@@ -2,7 +2,8 @@
 the scenario object that the loader and the load sequence read a file into,
 their request masks, and BIQ files of the stdio world (files.py) with the
 files of the default rules and conquests.mb (civ3/game/biq/scenario_file.cpp,
-docs/re/bic.md, "The file" and "Loading and writing").
+docs/re/bic.md, "The file" and "Loading and writing"); and the scenario that
+the writer and its section writers write (civ3/game/biq/scenario_writer.cpp).
 
 A file is the magic and sections in any order: those the loader reads
 itself (VER#, GAME, GOOD, TECH, CTZN, EXPR, ERAS, CULT, SLOC, CLNY and CITY)
@@ -32,6 +33,10 @@ Kinds (README.md, "overrides"):
   whether its last load worked, the file of the default rules (none
   mostly, or a file of the world), and its first human player around its
   LEAD records;
+- biqfile-written: the scenario that the writer writes, sections.py's with
+  the count of every section's records small, 0 or negative (the same for
+  each in the edge states), the arrays somewhere (the records' writes are
+  stubs), and the first human player among the LEAD records or -1;
 - biqfile-mask: the request mask, five words: all, none, the default
   rules', a group's, and words of random bits;
 - biqfile-title and biqfile-description (globals): the game's scenario's
@@ -97,11 +102,22 @@ RULES_FILES = [b"", b"", b"", b"r.bic", b"conquests.biq"]
 # scenario's name from.
 NAMES = [b"s.biq", b"d\\s.biq", b"s", b".biq", b"a.b.biq", b"S.BIQ"]
 
+# The counts and arrays of the sections whose counts sections.py's scenario
+# leaves as random bytes (BLDG, CTZN, GOOD, GOVT, PRTO, RACE, TECH, TERR),
+# and LEAD's, which the writer tests; the counts that biqfile-written's edge
+# states give them all.
+WRITTEN = {0x878: 0xBA4, 0x880: 0xBA8, 0x89C: 0x3CCC, 0x8A0: 0x3CD0, 0x8A8: 0x3CD8, 0x8AC: 0x3CC8,
+           0x8B4: 0x3E18, 0x8BC: 0x3E20, LEADER_COUNT: 0x3CD4}
+WRITTEN_COUNTS = [0, 1, 3, M32, 0x80000000]
+# The sections that sections.py's scenario has the counts of.
+WRITTEN_SECTIONS = [count for count, _, _, _ in sections.SECTIONS.values()]
+
 KINDS = {"biqfile-scenario": len(sections.VERSIONS), "biqfile-mask": len(MASKS), "biqfile-path": len(PATHS),
-         "biqfile-title": 2, "biqfile-description": 2}
+         "biqfile-title": 2, "biqfile-description": 2, "biqfile-written": len(WRITTEN_COUNTS)}
 # The order the kinds are made in: the scenario's version and the mask
 # before the file, whose CULT and FLAV sections depend on them.
-ORDER = ["biqfile-scenario", "biqfile-mask", "biqfile-path", "biqfile-title", "biqfile-description"]
+ORDER = ["biqfile-scenario", "biqfile-written", "biqfile-mask", "biqfile-path", "biqfile-title",
+         "biqfile-description"]
 # The kinds whose files are the stdio world's.
 WORLD = {"biqfile-path"}
 
@@ -352,6 +368,27 @@ def scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
     return obj
 
 
+def written(rng: random.Random, lay, st, edge: int | None) -> int:
+    """The scenario that the writer writes: every section's count small, 0
+    or negative (each WRITTEN_COUNTS[edge] in the edge states), its arrays
+    of random bytes (the records' writes, stubs, do not read them), and the
+    first human player one of the LEAD records, or -1."""
+    obj = sections.scenario_object(rng, lay, st, edge)
+
+    def count() -> int:
+        return WRITTEN_COUNTS[edge] if edge is not None else rng.randrange(4) if rng.random() < 0.85 else \
+            rng.choice(WRITTEN_COUNTS)
+
+    for at, array in WRITTEN.items():
+        st.write(obj + at, d(count()))
+        st.write(obj + array, d(lay.place(4, 0)))
+    if edge is not None:
+        for name in WRITTEN_SECTIONS:
+            st.write(obj + sections.SCENARIO.offset(name), d(WRITTEN_COUNTS[edge]))
+    st.write(obj + FIRST_HUMAN_PLAYER, d(rng.choice((-1, 0, 1, 2, 0x80000000))))
+    return obj
+
+
 def mask(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
     m = MASKS[edge] if edge is not None else rng.choice(MASKS)
     if m is None or edge is None and rng.random() < 0.4:
@@ -401,6 +438,8 @@ def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: i
         return words(text(rng, n, nul))
     if base == "biqfile-scenario":
         return scenario(rng, lay, st, edge, ctx)
+    if base == "biqfile-written":
+        return written(rng, lay, st, edge)
     if base == "biqfile-mask":
         return mask(rng, lay, st, edge, ctx)
     if w is None:

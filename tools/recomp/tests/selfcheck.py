@@ -1106,6 +1106,22 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "biq", "map_sections.cpp"), ("Tile::set_unit, {0xffffffff}", "Tile::set_unit, {0}", 1))),
     ("scenario_read_continents", "leaves the clear's -1 in unknown_150", planted_source(
         os.path.join("game", "biq", "map_sections.cpp"), ("\tmap.unknown_150() = kept;\n", "", 1))),
+    # The writer, VER#'s writer and the section writers.
+    ("scenario_write_file", "writes BICX", planted_source(
+        os.path.join("game", "biq", "scenario_writer.cpp"), ("put(c, depth, f, magic_at, Scenario::magic_bicq);", "put(c, depth, f, magic_at, Scenario::magic_bicx);", 1))),
+    ("scenario_write_file", "keeps the LEAD bit without a human player", planted_source(
+        os.path.join("game", "biq", "scenario_writer.cpp"), ("s.leader_count() <= 0 || s.first_human_player() < 0", "s.leader_count() <= 0", 1))),
+    ("scenario_write_file", "writes TERR before TFRM", planted_source(
+        os.path.join("game", "biq", "scenario_writer.cpp"), ("\tif (wanted(0, 0x4000)) direct_at<write_worker_jobs>(c, depth, s, file);\n\tif (wanted(0, 0x2000)) direct_at<write_terrains>(c, depth, s, file);\n",
+              "\tif (wanted(0, 0x2000)) direct_at<write_terrains>(c, depth, s, file);\n\tif (wanted(0, 0x4000)) direct_at<write_worker_jobs>(c, depth, s, file);\n", 1))),
+    ("biq_version_write", "writes a length one short", planted_source(
+        os.path.join("game", "biq", "scenario_writer.cpp"), ("wr32(c, length, written);", "wr32(c, length, written - 1);", 1))),
+    ("scenario_write_techs", "steps through the techs by the terrains' size", planted_source(
+        os.path.join("game", "biq", "scenario_writer.cpp"), ("s.techs().addr, elem_size<Tech>", "s.techs().addr, elem_size<Terrain>", 1))),
+    ("scenario_write_tiles", "writes one tile more", planted_source(
+        os.path.join("game", "biq", "scenario_writer.cpp"), ("i < int32_t{map.tile_count()}; ++i)", "i <= int32_t{map.tile_count()}; ++i)", 1))),
+    ("scenario_write_continents", "counts the landmasses by their indexes alone", planted_source(
+        os.path.join("game", "biq", "scenario_writer.cpp"), ("count_at(c), static_cast<uint32_t>(continent_count(map))", "count_at(c), static_cast<uint32_t>(map.unknown_228() - map.unknown_224() + 1)", 1))),
     # The PCX decoders' (the pcx test, with the edge cases and the lines),
     # each in Steam's code and in GOG's.
     ("pcx_decode8", "and pcx_decode16 take a run one pixel longer", planted_pcx(

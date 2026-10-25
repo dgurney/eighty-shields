@@ -1631,7 +1631,7 @@ steam = 0x0066ac04
 gog = 0x0064c534
 args = ["stream-or-null"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [_fflush_lk]
 steam = 0x0066ac33
@@ -7296,4 +7296,291 @@ recompiled = true
 [scenario_swap_players]
 steam = 0x005a77b0
 gog = 0x00599cf0
+recompiled = true
+
+# The scenario file written (civ3/game/biq/scenario_writer.cpp, docs/re/bic.md,
+# "Loading and writing"): the writer, VER#'s writer and the fifteen section
+# writers that the writer calls, on the C runtime's streams. The scenario is
+# sections.py's with every section's count small or negative
+# (biqfile-written, tools/recomp/tests/scenario_file.py), the file a stream
+# of the stdio world (the writer's a path of it, which it opens), and the
+# map, for the map's sections, a map of a few tiles and landmasses
+# (map-tiles). The records' writes (#162's) are stubs, and in the writer's
+# tests the section writers too, which have their own.
+
+[scenario_write_file]
+steam = 0x005a48a0
+gog = 0x00597070
+args = ["ecx=biqfile-written", "path", "biqfile-mask"]
+globals = { str_wb = "image" }
+level = "native"
+
+[biq_version_write]
+steam = 0x005f78d0
+gog = 0x005e8080
+args = ["ecx=section-object:version", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_write_cities]
+steam = 0x005a4fd0
+gog = 0x00597790
+args = ["ecx=biqfile-written", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_write_colonies]
+steam = 0x005a5050
+gog = 0x00597800
+args = ["ecx=biqfile-written", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_write_continents]
+steam = 0x005a50d0
+gog = 0x00597870
+args = ["ecx=biqfile-written", "stream"]
+globals = { map = "map-tiles:tile_set_stage@0x2c" }
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_write_game_setup]
+steam = 0x005a5170
+gog = 0x00597910
+args = ["ecx=biqfile-written", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_write_leaders]
+steam = 0x005a51c0
+gog = 0x00597960
+args = ["ecx=biqfile-written", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_write_civilizations]
+steam = 0x005a5240
+gog = 0x005979d0
+args = ["ecx=biqfile-written", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_write_start_locations]
+steam = 0x005a52c0
+gog = 0x00597a50
+args = ["ecx=biqfile-written", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_write_techs]
+steam = 0x005a5340
+gog = 0x00597ac0
+args = ["ecx=biqfile-written", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_write_terrains]
+steam = 0x005a53c0
+gog = 0x00597b30
+args = ["ecx=biqfile-written", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_write_worker_jobs]
+steam = 0x005a5440
+gog = 0x00597bb0
+args = ["ecx=biqfile-written", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_write_tiles]
+steam = 0x005a54c0
+gog = 0x00597c20
+args = ["ecx=biqfile-written", "stream"]
+globals = { map = "map-tiles:tile_set_stage@0x2c" }
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_write_units]
+steam = 0x005a5540
+gog = 0x00597ca0
+args = ["ecx=biqfile-written", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_write_world_characteristics]
+steam = 0x005a55c0
+gog = 0x00597d10
+args = ["ecx=biqfile-written", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_write_world_map]
+steam = 0x005a5610
+gog = 0x00597d60
+args = ["ecx=biqfile-written", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_write_world_sizes]
+steam = 0x005a5660
+gog = 0x00597db0
+args = ["ecx=biqfile-written", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+# What they call that is recompiled, which the tester stubs: the records'
+# writes (file), of the rules' records, FLAV's object (which writes its
+# count and records itself), RULE's and GAME's objects, the map's world
+# settings and the map, a tile's BIQ record and a landmass.
+
+[biq_building_write]
+steam = 0x005ef330
+gog = 0x005dfae0
+recompiled = true
+
+[biq_citizen_write]
+steam = 0x005efe00
+gog = 0x005e05b0
+recompiled = true
+
+[biq_culture_write]
+steam = 0x005f08b0
+gog = 0x005e1070
+recompiled = true
+
+[biq_difficulty_write]
+steam = 0x005f0ad0
+gog = 0x005e1290
+recompiled = true
+
+[biq_era_write]
+steam = 0x005f0ee0
+gog = 0x005e16a0
+recompiled = true
+
+[biq_espionage_write]
+steam = 0x005f10a0
+gog = 0x005e1860
+recompiled = true
+
+[biq_experience_write]
+steam = 0x005f1260
+gog = 0x005e1a20
+recompiled = true
+
+[flavors_write]
+steam = 0x005379c0
+gog = 0x0052d530
+recompiled = true
+
+[resource_write]
+steam = 0x005f2fa0
+gog = 0x005e3740
+recompiled = true
+
+[biq_government_write]
+steam = 0x005f3380
+gog = 0x005e3b20
+recompiled = true
+
+[biq_rules_write]
+steam = 0x005f6b70
+gog = 0x005e7320
+recompiled = true
+
+[unit_type_write]
+steam = 0x005f4790
+gog = 0x005e4f20
+recompiled = true
+
+[biq_city_write]
+steam = 0x005f0300
+gog = 0x005e0ab0
+recompiled = true
+
+[biq_colony_write]
+steam = 0x005f0620
+gog = 0x005e0dd0
+recompiled = true
+
+[continent_write]
+steam = 0x005f0790
+gog = 0x005e0f50
+recompiled = true
+
+[biq_game_setup_write]
+steam = 0x005f27f0
+gog = 0x005e2f90
+recompiled = true
+
+[biq_leader_write]
+steam = 0x005f4010
+gog = 0x005e47b0
+recompiled = true
+
+[biq_civilization_write]
+steam = 0x005f5740
+gog = 0x005e5ee0
+recompiled = true
+
+[biq_start_location_write]
+steam = 0x005f7b80
+gog = 0x005e8330
+recompiled = true
+
+[biq_tech_write]
+steam = 0x005f7c90
+gog = 0x005e8440
+recompiled = true
+
+[terrain_write]
+steam = 0x005f8740
+gog = 0x005e8ef0
+recompiled = true
+
+[biq_worker_job_write]
+steam = 0x005f8050
+gog = 0x005e8800
+recompiled = true
+
+[tile_write_biq]
+steam = 0x005f9880
+gog = 0x005ea030
+recompiled = true
+
+[biq_unit_write]
+steam = 0x005fa750
+gog = 0x005eaf00
+recompiled = true
+
+[world_characteristics_write]
+steam = 0x005fa890
+gog = 0x005eb040
+recompiled = true
+
+[world_map_write]
+steam = 0x00603e50
+gog = 0x005f3fd0
+recompiled = true
+
+[biq_world_size_write]
+steam = 0x00607010
+gog = 0x005f7270
 recompiled = true

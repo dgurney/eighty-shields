@@ -82,7 +82,10 @@ order and register arguments as "<register>=<kind>":
 - map-tiles:<callback>@<offset>,...: a map (a global: map_tiles_object) as
   map's, whose tiles, MAP_TILES_EDGES of them and a few at random, are a
   few of world.method_tile's with one vtable of those callbacks at those
-  offsets, which the map's reader of its TILE section calls;
+  offsets, which the map's reader of its TILE section calls, and its
+  fields on to the landmasses' count (MAP_TILES_SIZE bytes: map.h's
+  continent_count, from none to a few or negative), which the CONT section's
+  writer reads;
 - map-world: a world's map (a global: map_world_object), small, wrapping
   either way, both or neither, whose tiles are a few of world.world_tile's,
   with a vtable of copies of the game's tile methods (world.TILE_WORLD_SLOTS)
@@ -341,8 +344,10 @@ order and register arguments as "<register>=<kind>":
   get_popup_form's stub gives;
 - the scenario file (scenario_file.py): biqfile-scenario, the scenario
   that the loader and the load sequence read into (sections.py's, with the
-  default rules' kind and file and the first human player); biqfile-mask,
-  the request mask; biqfile-path, a BIQ file of the stdio world, with the
+  default rules' kind and file and the first human player);
+  biqfile-written, the scenario that the writer writes (sections.py's,
+  with every section's count small or negative); biqfile-mask, the request
+  mask; biqfile-path, a BIQ file of the stdio world, with the
   default rules' files and conquests.mb; and biqfile-title and
   biqfile-description (globals), the game's scenario's title and
   description;
@@ -703,8 +708,12 @@ MAP_EDGES = [(20, 10, 100, True, 1), (20, 10, 100, True, 2), (20, 10, 100, True,
 # A world's map (map-world): width, height and wrap flags, as many tiles as
 # they give, each one of a pool of tiles of world.TILE.
 WORLD_MAP_EDGES = [(10, 10, 0), (10, 10, 1), (10, 10, 2), (10, 10, 3), (8, 6, 3), (4, 4, 3), (24, 12, 1)]
-# A map of tiles with a vtable of callbacks (map-tiles): its tile counts.
+# A map of tiles with a vtable of callbacks (map-tiles): its tile counts,
+# and its bytes, on to the fields of its landmasses' count (map.h's
+# unknown_224, unknown_228 and unknown_230).
 MAP_TILES_EDGES = [0, 1, 2, 5]
+MAP_TILES_SIZE = 0x234
+MAP_LANDMASS_LOW, MAP_LANDMASS_HIGH, MAP_LANDMASS_COUNT = 0x224, 0x228, 0x230
 MAP_KINDS = {"map": len(MAP_EDGES), "map-world": len(WORLD_MAP_EDGES), "map-tiles": len(MAP_TILES_EDGES), "map-x": 12,
              "map-y": 12, "tile-index": 10}
 # The engine's arena (civ3/include/civ3/engine/arena.h): its flags, buffer,
@@ -1709,6 +1718,21 @@ GAME_STUBS = {
     "map_clear_continents": Guest(0, ("mov dword ptr [ecx+0x150], -1",) + RESULT + ("ret",), this=True, game=True),
     "map_add_continent": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "map_finish_continents": Guest(0, RESULT + ("ret",), this=True, game=True),
+    # What the scenario's writer calls (civ3/game/biq/scenario_writer.cpp):
+    # its section writers, which have tests of their own, and the records'
+    # writes, which write to the file (thiscall (file)). The call log has
+    # them with their objects and the file.
+    **{name: Guest(1, RESULT + ("ret 4",), this=True, game=True) for name in (
+        "scenario_write_cities", "scenario_write_colonies", "scenario_write_continents", "scenario_write_game_setup",
+        "scenario_write_leaders", "scenario_write_civilizations", "scenario_write_start_locations",
+        "scenario_write_techs", "scenario_write_terrains", "scenario_write_worker_jobs", "scenario_write_tiles",
+        "scenario_write_units", "scenario_write_world_characteristics", "scenario_write_world_map",
+        "scenario_write_world_sizes", "biq_building_write", "biq_citizen_write", "biq_culture_write",
+        "biq_difficulty_write", "biq_era_write", "biq_espionage_write", "biq_experience_write", "flavors_write",
+        "resource_write", "biq_government_write", "biq_rules_write", "unit_type_write", "biq_city_write",
+        "biq_colony_write", "continent_write", "biq_game_setup_write", "biq_leader_write", "biq_civilization_write",
+        "biq_start_location_write", "biq_tech_write", "terrain_write", "biq_worker_job_write", "tile_write_biq",
+        "biq_unit_write", "world_characteristics_write", "world_map_write", "biq_world_size_write")},
     # What a player's production phase calls (civ3/game/player_production.cpp):
     # the direction toward the sea, which it writes (0 to 7, from the
     # result's second byte) through its fourth argument, and the others, which
@@ -1825,7 +1849,25 @@ STUBS = {
               0x006038a0: "world_map_reset", 0x00604030: "world_map_read", 0x00603b40: "map_allocate_tiles",
               0x005f9a40: "tile_read_biq", 0x005f06e0: "continent_construct", 0x005f0770: "continent_reset",
               0x005f0820: "continent_read", 0x005e8140: "map_clear_continents", 0x005e8160: "map_add_continent",
-              0x005e8260: "map_finish_continents"},
+              0x005e8260: "map_finish_continents",
+              0x005a4fd0: "scenario_write_cities", 0x005a5050: "scenario_write_colonies",
+              0x005a50d0: "scenario_write_continents", 0x005a5170: "scenario_write_game_setup",
+              0x005a51c0: "scenario_write_leaders", 0x005a5240: "scenario_write_civilizations",
+              0x005a52c0: "scenario_write_start_locations", 0x005a5340: "scenario_write_techs",
+              0x005a53c0: "scenario_write_terrains", 0x005a5440: "scenario_write_worker_jobs",
+              0x005a54c0: "scenario_write_tiles", 0x005a5540: "scenario_write_units",
+              0x005a55c0: "scenario_write_world_characteristics", 0x005a5610: "scenario_write_world_map",
+              0x005a5660: "scenario_write_world_sizes", 0x005ef330: "biq_building_write",
+              0x005efe00: "biq_citizen_write", 0x005f08b0: "biq_culture_write", 0x005f0ad0: "biq_difficulty_write",
+              0x005f0ee0: "biq_era_write", 0x005f10a0: "biq_espionage_write", 0x005f1260: "biq_experience_write",
+              0x005379c0: "flavors_write", 0x005f2fa0: "resource_write", 0x005f3380: "biq_government_write",
+              0x005f6b70: "biq_rules_write", 0x005f4790: "unit_type_write", 0x005f0300: "biq_city_write",
+              0x005f0620: "biq_colony_write", 0x005f0790: "continent_write", 0x005f27f0: "biq_game_setup_write",
+              0x005f4010: "biq_leader_write", 0x005f5740: "biq_civilization_write",
+              0x005f7b80: "biq_start_location_write", 0x005f7c90: "biq_tech_write", 0x005f8740: "terrain_write",
+              0x005f8050: "biq_worker_job_write", 0x005f9880: "tile_write_biq", 0x005fa750: "biq_unit_write",
+              0x005fa890: "world_characteristics_write", 0x00603e50: "world_map_write",
+              0x00607010: "biq_world_size_write"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -1900,7 +1942,25 @@ STUBS = {
             0x005f3a30: "world_map_reset", 0x005f41b0: "world_map_read", 0x005f3cc0: "map_allocate_tiles",
             0x005ea1f0: "tile_read_biq", 0x005e0e90: "continent_construct", 0x005e0f30: "continent_reset",
             0x005e0fe0: "continent_read", 0x005d8cb0: "map_clear_continents", 0x005d8cd0: "map_add_continent",
-            0x005d8dc0: "map_finish_continents"},
+            0x005d8dc0: "map_finish_continents",
+            0x00597790: "scenario_write_cities", 0x00597800: "scenario_write_colonies",
+            0x00597870: "scenario_write_continents", 0x00597910: "scenario_write_game_setup",
+            0x00597960: "scenario_write_leaders", 0x005979d0: "scenario_write_civilizations",
+            0x00597a50: "scenario_write_start_locations", 0x00597ac0: "scenario_write_techs",
+            0x00597b30: "scenario_write_terrains", 0x00597bb0: "scenario_write_worker_jobs",
+            0x00597c20: "scenario_write_tiles", 0x00597ca0: "scenario_write_units",
+            0x00597d10: "scenario_write_world_characteristics", 0x00597d60: "scenario_write_world_map",
+            0x00597db0: "scenario_write_world_sizes", 0x005dfae0: "biq_building_write",
+            0x005e05b0: "biq_citizen_write", 0x005e1070: "biq_culture_write", 0x005e1290: "biq_difficulty_write",
+            0x005e16a0: "biq_era_write", 0x005e1860: "biq_espionage_write", 0x005e1a20: "biq_experience_write",
+            0x0052d530: "flavors_write", 0x005e3740: "resource_write", 0x005e3b20: "biq_government_write",
+            0x005e7320: "biq_rules_write", 0x005e4f20: "unit_type_write", 0x005e0ab0: "biq_city_write",
+            0x005e0dd0: "biq_colony_write", 0x005e0f50: "continent_write", 0x005e2f90: "biq_game_setup_write",
+            0x005e47b0: "biq_leader_write", 0x005e5ee0: "biq_civilization_write",
+            0x005e8330: "biq_start_location_write", 0x005e8440: "biq_tech_write", 0x005e8ef0: "terrain_write",
+            0x005e8800: "biq_worker_job_write", 0x005ea030: "tile_write_biq", 0x005eaf00: "biq_unit_write",
+            0x005eb040: "world_characteristics_write", 0x005f3fd0: "world_map_write",
+            0x005f7270: "biq_world_size_write"},
 }
 
 
@@ -2823,9 +2883,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 map_world_object(rng, lay, st, picks[j], guests, places, ctx)
             # A global is the map itself, an argument points to one.
             if isinstance(dest, int):
-                vals[j] = [int.from_bytes(data[o:o + 4], "little") for o in range(0, MAP_SIZE, 4)]
+                vals[j] = [int.from_bytes(data[o:o + 4], "little") for o in range(0, len(data), 4)]
             else:
-                vals[j] = lay.place(MAP_SIZE, 0)
+                vals[j] = lay.place(len(data), 0)
                 st.write(vals[j], data)
             for j2, (_, k2) in enumerate(args):
                 if k2.base in ("map-x", "map-y"):
@@ -3479,7 +3539,8 @@ def map_tiles_object(rng: random.Random, lay: Layout, st, edge: int | None, k: K
     """A map whose tiles' vtable holds the callbacks of `k` (map-tiles), as
     map_object's: MAP_TILES_EDGES[edge] tiles, or a few, each one of a pool
     of world.method_tile's, and random bytes but for its tile count and
-    tiles."""
+    tiles, and its landmasses' count: none, a few or negative, by
+    unknown_230, or where that is 0 by unknown_228 - unknown_224 + 1."""
     count = MAP_TILES_EDGES[edge] if edge is not None else rng.randrange(9)
     table = vtable_words(rng, k, guests)
     vtable = lay.place(4 * len(table), 0)
@@ -3495,6 +3556,16 @@ def map_tiles_object(rng: random.Random, lay: Layout, st, edge: int | None, k: K
     data = bytearray(rng.randbytes(MAP_SIZE))
     data[MAP_TILE_COUNT:MAP_TILE_COUNT + 2] = count.to_bytes(2, "little")
     data[MAP_TILES:MAP_TILES + 4] = tiles.to_bytes(4, "little")
+    # The landmasses' fields from a generator of the map's own bytes, so that
+    # the state's other values are those they were before the map had them.
+    sub = random.Random(bytes(data))
+    data += sub.randbytes(MAP_TILES_SIZE - MAP_SIZE)
+    low = sub.choice((0, 0, 1, 5, 0x7FFFFFFF))
+    high = low + sub.choice((-2, -1, 0, 1, 2, 3))
+    landmasses = 0 if sub.random() < 0.6 else sub.choice((1, 2, 3))
+    data[MAP_LANDMASS_LOW:MAP_LANDMASS_LOW + 4] = low.to_bytes(4, "little")
+    data[MAP_LANDMASS_HIGH:MAP_LANDMASS_HIGH + 4] = (high & M32).to_bytes(4, "little")
+    data[MAP_LANDMASS_COUNT:MAP_LANDMASS_COUNT + 2] = landmasses.to_bytes(2, "little")
     width = int.from_bytes(data[MAP_WIDTH:MAP_WIDTH + 4], "little", signed=True)
     height = int.from_bytes(data[MAP_HEIGHT:MAP_HEIGHT + 4], "little", signed=True)
     return bytes(data), width, height, count
@@ -4230,7 +4301,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             elif k.base == "onexit":
                 refs[a] = max(refs[a], 8)
             elif k.base in ("map", "map-world", "map-tiles"):
-                refs[a] = max(refs[a], MAP_SIZE)
+                refs[a] = max(refs[a], MAP_TILES_SIZE if k.base == "map-tiles" else MAP_SIZE)
             elif k.base == "image":
                 # The global points into the image's data, which the test
                 # copies to its relocated place, and points there.
