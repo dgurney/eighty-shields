@@ -7424,6 +7424,7 @@ level = "native"
 steam = 0x005a55c0
 gog = 0x00597d10
 args = ["ecx=biqfile-written", "stream"]
+globals = { map = "map-tiles" }
 thread = { 8 = "int32", 0xc = "int32" }
 returns = "none"
 level = "native"
@@ -7432,6 +7433,7 @@ level = "native"
 steam = 0x005a5610
 gog = 0x00597d60
 args = ["ecx=biqfile-written", "stream"]
+globals = { map = "map-tiles" }
 thread = { 8 = "int32", 0xc = "int32" }
 returns = "none"
 level = "native"
@@ -7586,10 +7588,45 @@ steam = 0x00538180
 gog = 0x0052dcc0
 recompiled = true
 
+# The map's records' writes (civ3/game/biq/map_records.cpp), in the same
+# shape, which the map's section writers call on the game's map: the world's
+# settings and a landmass of random bytes, a tile's BIQ record of random
+# bytes (whose version the write sets), and a map of a few tiles
+# (map-tiles), whose vtable's lookup (0x8c) gives the GOOD count, small or
+# with the sign bit, and whose resources' counts are null or eight ints. No
+# session runs them: no caller in the game writes the map's sections.
+
+[world_characteristics_write]
+steam = 0x005fa890
+gog = 0x005eb040
+args = ["ecx=pointer:0x34", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[world_map_write]
+steam = 0x00603e50
+gog = 0x005f3fd0
+args = ["ecx=map-tiles", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[tile_write_biq]
+steam = 0x005f9880
+gog = 0x005ea030
+args = ["ecx=pointer:0x38", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[continent_write]
+steam = 0x005f0790
+gog = 0x005e0f50
+args = ["ecx=pointer:0x28", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
 # What they call that is recompiled, which the tester stubs: the records'
-# writes (file) of GAME's object, the LEAD, CITY, CLNY, SLOC and UNIT
-# records, the map's world settings and the map, a tile's BIQ record and a
-# landmass.
+# writes (file) of GAME's object and the LEAD, CITY, CLNY, SLOC and UNIT
+# records.
 
 [biq_city_write]
 steam = 0x005f0300
@@ -7599,11 +7636,6 @@ recompiled = true
 [biq_colony_write]
 steam = 0x005f0620
 gog = 0x005e0dd0
-recompiled = true
-
-[continent_write]
-steam = 0x005f0790
-gog = 0x005e0f50
 recompiled = true
 
 [biq_game_setup_write]
@@ -7621,22 +7653,7 @@ steam = 0x005f7b80
 gog = 0x005e8330
 recompiled = true
 
-[tile_write_biq]
-steam = 0x005f9880
-gog = 0x005ea030
-recompiled = true
-
 [biq_unit_write]
 steam = 0x005fa750
 gog = 0x005eaf00
-recompiled = true
-
-[world_characteristics_write]
-steam = 0x005fa890
-gog = 0x005eb040
-recompiled = true
-
-[world_map_write]
-steam = 0x00603e50
-gog = 0x005f3fd0
 recompiled = true

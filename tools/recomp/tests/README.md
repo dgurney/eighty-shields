@@ -471,8 +471,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   vtables in globals whose slots are callbacks, for the virtual calls of the
   code under test, small worlds (a map whose tiles call copies of the
   game's tile methods, and players), a map of a few tiles whose methods
-  are callbacks and a few landmasses (`map-tiles`, for the TILE section's
-  reader and the TILE and CONT sections' writers), flags and choices among a few values
+  are callbacks, a few landmasses, a lookup of the GOOD count in its own
+  vtable and as many resources' counts (`map-tiles`, for the TILE
+  section's reader and the map's sections' and records' writes), flags and choices among a few values
   whose edge cases meet every other argument's, players (`players.py`) with
   their lists, arrays and records, the buffer their write writes and the
   record their read reads, made for each save format and with each part

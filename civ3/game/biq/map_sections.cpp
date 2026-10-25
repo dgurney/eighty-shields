@@ -55,14 +55,14 @@ void civ3::biq::read_world_characteristics(Cpu& c, Scenario, gaddr<CrtFile> file
 	// The tag goes to the argument's slot, the count to the frame.
 	constexpr uint32_t depth = 4;
 	read_header(c, depth, file.addr, c.esp + 4, c.esp - depth);
-	const Map map = the_map(c);
-	for (const Field<int32_t>& f : {map.aridity(), map.final_aridity(), map.chosen_barbarian_activity(),
-	                               map.barbarian_activity(), map.landmass(), map.final_landmass(),
-	                               map.ocean_coverage(), map.final_ocean_coverage(), map.temperature(),
-	                               map.final_temperature(), map.age(), map.final_age()})
+	const WorldCharacteristics w = the_map(c).world();
+	for (const Field<int32_t>& f : {w.aridity(), w.final_aridity(), w.chosen_barbarian_activity(),
+	                               w.barbarian_activity(), w.landmass(), w.final_landmass(), w.ocean_coverage(),
+	                               w.final_ocean_coverage(), w.temperature(), w.final_temperature(), w.age(),
+	                               w.final_age()})
 		f.set(1);
-	map.world_size() = 2;
-	method_at(c, depth, civ3_world_characteristics_read, map.aridity().addr, {file.addr});
+	w.world_size() = 2;
+	method_at(c, depth, civ3_world_characteristics_read, w.addr, {file.addr});
 }
 
 // WMAP: the map's size, wrapping and the rest of the record reset, then read.

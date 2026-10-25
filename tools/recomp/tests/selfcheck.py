@@ -1101,7 +1101,7 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "biq", "scenario_file.cpp"), ("version.minor() = 8;", "version.minor() = 7;", 1))),
     # The readers of the map's sections.
     ("scenario_read_world_characteristics", "resets the world size to 1", planted_source(
-        os.path.join("game", "biq", "map_sections.cpp"), ("map.world_size() = 2;", "map.world_size() = 1;", 1))),
+        os.path.join("game", "biq", "map_sections.cpp"), ("w.world_size() = 2;", "w.world_size() = 1;", 1))),
     ("scenario_read_tiles", "gives the tiles' units 0", planted_source(
         os.path.join("game", "biq", "map_sections.cpp"), ("Tile::set_unit, {0xffffffff}", "Tile::set_unit, {0}", 1))),
     ("scenario_read_continents", "leaves the clear's -1 in unknown_150", planted_source(
@@ -1135,6 +1135,14 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "biq", "unit_type.cpp"), ("if (w.written() < 4) continue;", "", 1))),
     ("terrain_write", "leaves unknown_80 as it was", planted_source(
         os.path.join("game", "biq", "terrain.cpp"), ("\tt.unknown_80() = 3;\n\tw.fields(", "\tw.fields(", 1))),
+    ("world_characteristics_write", "leaves out the world size", planted_source(
+        os.path.join("game", "biq", "map_records.cpp"), ("w.final_age(), w.world_size());", "w.final_age());", 1))),
+    ("world_map_write", "writes a byte of each resource's count", planted_source(
+        os.path.join("game", "biq", "map_records.cpp"), ("map.resource_counts().get(), n * 4);", "map.resource_counts().get(), n);", 1))),
+    ("tile_write_biq", "leaves the version as it was", planted_source(
+        os.path.join("game", "biq", "map_records.cpp"), ("\tt.version() = Tile::current_version;\n", "", 1))),
+    ("continent_write", "writes the tile count first", planted_source(
+        os.path.join("game", "biq", "map_records.cpp"), ("l.unknown_20(), l.tile_count()", "l.tile_count(), l.unknown_20()", 1))),
     ("flavors_write", "keeps one flavour more than the count", planted_source(
         os.path.join("game", "biq", "flavor.cpp"), ("v.first() && count < size", "v.first() && count + 1 < size", 1))),
     ("biq_civilization_write", "writes the scientific leaders before the diplomacy text", planted_source(

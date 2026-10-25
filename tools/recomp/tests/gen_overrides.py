@@ -79,13 +79,15 @@ order and register arguments as "<register>=<kind>":
   either way, both or neither, without tiles, odd, empty, and with widths
   whose index arithmetic overflows; an argument points to one, a global is
   one;
-- map-tiles:<callback>@<offset>,...: a map (a global: map_tiles_object) as
-  map's, whose tiles, MAP_TILES_EDGES of them and a few at random, are a
+- map-tiles[:<callback>@<offset>,...]: a map (a global: map_tiles_object)
+  as map's, whose tiles, MAP_TILES_EDGES of them and a few at random, are a
   few of world.method_tile's with one vtable of those callbacks at those
   offsets, which the map's reader of its TILE section calls, and its
   fields on to the landmasses' count (MAP_TILES_SIZE bytes: map.h's
   continent_count, from none to a few or negative), which the CONT section's
-  writer reads;
+  writer reads, with as many landmasses as that can be; its own vtable's
+  lookup (0x8c) is map_record, whose GOOD count the WMAP record's write
+  writes, with as many resources' counts (or none);
 - map-world: a world's map (a global: map_world_object), small, wrapping
   either way, both or neither, whose tiles are a few of world.world_tile's,
   with a vtable of copies of the game's tile methods (world.TILE_WORLD_SLOTS)
@@ -711,10 +713,14 @@ MAP_EDGES = [(20, 10, 100, True, 1), (20, 10, 100, True, 2), (20, 10, 100, True,
 WORLD_MAP_EDGES = [(10, 10, 0), (10, 10, 1), (10, 10, 2), (10, 10, 3), (8, 6, 3), (4, 4, 3), (24, 12, 1)]
 # A map of tiles with a vtable of callbacks (map-tiles): its tile counts,
 # and its bytes, on to the fields of its landmasses' count (map.h's
-# unknown_224, unknown_228 and unknown_230).
+# unknown_224, unknown_228 and unknown_230); its resources' counts (as many
+# ints as map_record's count can be) and its landmasses (as many as their
+# count can be, 0x28 bytes each).
 MAP_TILES_EDGES = [0, 1, 2, 5]
 MAP_TILES_SIZE = 0x234
 MAP_LANDMASS_LOW, MAP_LANDMASS_HIGH, MAP_LANDMASS_COUNT = 0x224, 0x228, 0x230
+MAP_RESOURCE_COUNTS, MAP_RESOURCES = 0x14C, 8
+MAP_CONTINENTS, MAP_CONTINENT_SIZE, MAP_CONTINENTS_MAX = 0x214, 0x28, 4
 MAP_KINDS = {"map": len(MAP_EDGES), "map-world": len(WORLD_MAP_EDGES), "map-tiles": len(MAP_TILES_EDGES), "map-x": 12,
              "map-y": 12, "tile-index": 10}
 # The engine's arena (civ3/include/civ3/engine/arena.h): its flags, buffer,
@@ -1217,6 +1223,11 @@ CALLBACKS = {
     # (map-tiles): one each, so that the call log tells them apart.
     **{name: Guest(1, RESULT + ("ret 4",), this=True)
        for name in ("tile_set_stage", "tile_set_city", "tile_set_building", "tile_set_unit", "tile_set_territory")},
+    # The map's lookup of the game's scenario's records (map.h's
+    # Map::scenario_record), which the WMAP record's write asks for the GOOD
+    # count (map-tiles): a count of at most 7, as the map's resources'
+    # counts hold, or with the sign bit, whose count * 4 wraps.
+    "map_record": Guest(3, RESULT + ("and eax, 0x80000007", "ret 12"), this=True),
     # A hash table's key_index(key) (player.h's PlayerHash): the key masked
     # with the table's mask, the bucket count less one in the cities'
     # worlds (city_queries.py).
@@ -1728,9 +1739,8 @@ GAME_STUBS = {
         "scenario_write_leaders", "scenario_write_civilizations", "scenario_write_start_locations",
         "scenario_write_techs", "scenario_write_terrains", "scenario_write_worker_jobs", "scenario_write_tiles",
         "scenario_write_units", "scenario_write_world_characteristics", "scenario_write_world_map",
-        "scenario_write_world_sizes", "biq_city_write", "biq_colony_write", "continent_write",
-        "biq_game_setup_write", "biq_leader_write", "biq_start_location_write", "tile_write_biq", "biq_unit_write",
-        "world_characteristics_write", "world_map_write")},
+        "scenario_write_world_sizes", "biq_city_write", "biq_colony_write", "biq_game_setup_write",
+        "biq_leader_write", "biq_start_location_write", "biq_unit_write")},
     # What a player's production phase calls (civ3/game/player_production.cpp):
     # the direction toward the sea, which it writes (0 to 7, from the
     # result's second byte) through its fourth argument, and the others, which
@@ -1856,10 +1866,9 @@ STUBS = {
               0x005a54c0: "scenario_write_tiles", 0x005a5540: "scenario_write_units",
               0x005a55c0: "scenario_write_world_characteristics", 0x005a5610: "scenario_write_world_map",
               0x005a5660: "scenario_write_world_sizes",
-              0x005f0300: "biq_city_write", 0x005f0620: "biq_colony_write", 0x005f0790: "continent_write",
-              0x005f27f0: "biq_game_setup_write", 0x005f4010: "biq_leader_write",
-              0x005f7b80: "biq_start_location_write", 0x005f9880: "tile_write_biq", 0x005fa750: "biq_unit_write",
-              0x005fa890: "world_characteristics_write", 0x00603e50: "world_map_write"},
+              0x005f0300: "biq_city_write", 0x005f0620: "biq_colony_write", 0x005f27f0: "biq_game_setup_write",
+              0x005f4010: "biq_leader_write", 0x005f7b80: "biq_start_location_write",
+              0x005fa750: "biq_unit_write"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -1943,10 +1952,9 @@ STUBS = {
             0x00597c20: "scenario_write_tiles", 0x00597ca0: "scenario_write_units",
             0x00597d10: "scenario_write_world_characteristics", 0x00597d60: "scenario_write_world_map",
             0x00597db0: "scenario_write_world_sizes",
-            0x005e0ab0: "biq_city_write", 0x005e0dd0: "biq_colony_write", 0x005e0f50: "continent_write",
-            0x005e2f90: "biq_game_setup_write", 0x005e47b0: "biq_leader_write",
-            0x005e8330: "biq_start_location_write", 0x005ea030: "tile_write_biq", 0x005eaf00: "biq_unit_write",
-            0x005eb040: "world_characteristics_write", 0x005f3fd0: "world_map_write"},
+            0x005e0ab0: "biq_city_write", 0x005e0dd0: "biq_colony_write", 0x005e2f90: "biq_game_setup_write",
+            0x005e47b0: "biq_leader_write", 0x005e8330: "biq_start_location_write",
+            0x005eaf00: "biq_unit_write"},
 }
 
 
@@ -2046,6 +2054,10 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base)
     if base == "one-of" and param:
         return Kind(text, base, values=tuple(int(v, 0) & M32 for v in param.split(",")))
+    # A map of tiles without callbacks for its tiles has its own vtable's
+    # lookup all the same.
+    if base == "map-tiles" and not param:
+        return Kind(text, base, (("map_record", None),))
     if base == "map-world" and not param:
         return Kind(text, base, (("tile_overlays", None), ("tile_terrain_type", None),
                                  ("tile_has_building_guest", None), ("tile_city_owner_guest", None),
@@ -2100,8 +2112,6 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, ((param, None),))
     if base == "tile" and not param:
         return Kind(text, base)
-    if base == "map-tiles" and not param:
-        raise ValueError(text)
     if base in ("object", "vtable", "id-slots", "tile", "map-tiles"):
         guests = []
         n = 0
@@ -2116,6 +2126,9 @@ def parse_kind(text: str) -> Kind:
             if g not in CALLBACKS or not at or not 0 <= o < VTABLE_MAX or o % 4 or o in {x for _, x in guests}:
                 raise ValueError(text)
             guests.append((g, o))
+        # A map of tiles has its own vtable's lookup too.
+        if base == "map-tiles":
+            guests.append(("map_record", None))
         return Kind(text, base, tuple(guests), n=n)
     if base == "table":
         n, _, entry = param.partition(":")
@@ -2565,9 +2578,11 @@ def dword(rng: random.Random, st, lay: Layout, k: Kind, guests: dict[str, Snippe
 
 def vtable_words(rng: random.Random, k: Kind, guests: dict[str, Snippet]) -> list[int]:
     """A vtable as far as its last guest, with the guests of `k` at their
-    offsets and random words elsewhere."""
-    words = [rng.getrandbits(32) for _ in range((max(o for _, o in k.guests) + 4) // 4)]
-    for g, o in k.guests:
+    offsets and random words elsewhere (one, for none); a guest without an
+    offset is another vtable's."""
+    at = [(g, o) for g, o in k.guests if o is not None]
+    words = [rng.getrandbits(32) for _ in range((max((o for _, o in at), default=0) + 4) // 4)]
+    for g, o in at:
         words[o // 4] = guests[g].entry
     return words
 
@@ -3525,8 +3540,11 @@ def map_tiles_object(rng: random.Random, lay: Layout, st, edge: int | None, k: K
     """A map whose tiles' vtable holds the callbacks of `k` (map-tiles), as
     map_object's: MAP_TILES_EDGES[edge] tiles, or a few, each one of a pool
     of world.method_tile's, and random bytes but for its tile count and
-    tiles, and its landmasses' count: none, a few or negative, by
-    unknown_230, or where that is 0 by unknown_228 - unknown_224 + 1."""
+    tiles, its landmasses' count: none, a few or negative, by
+    unknown_230, or where that is 0 by unknown_228 - unknown_224 + 1, and
+    its landmasses (MAP_CONTINENTS_MAX of random bytes); its own vtable has
+    map_record at 0x8c, and its resources' counts are MAP_RESOURCES random
+    ints or now and then null."""
     count = MAP_TILES_EDGES[edge] if edge is not None else rng.randrange(9)
     table = vtable_words(rng, k, guests)
     vtable = lay.place(4 * len(table), 0)
@@ -3552,6 +3570,18 @@ def map_tiles_object(rng: random.Random, lay: Layout, st, edge: int | None, k: K
     data[MAP_LANDMASS_LOW:MAP_LANDMASS_LOW + 4] = low.to_bytes(4, "little")
     data[MAP_LANDMASS_HIGH:MAP_LANDMASS_HIGH + 4] = (high & M32).to_bytes(4, "little")
     data[MAP_LANDMASS_COUNT:MAP_LANDMASS_COUNT + 2] = landmasses.to_bytes(2, "little")
+    # The map's vtable is its slot 0x8c alone: the data region has no room
+    # for the slots below it, which nothing reads.
+    slot = lay.place(4, 0)
+    st.write(slot, guests["map_record"].entry.to_bytes(4, "little"))
+    own = slot - 0x8C
+    counts = 0 if sub.random() < 0.2 else lay.place(4 * MAP_RESOURCES, 0)
+    if counts:
+        st.write(counts, sub.randbytes(4 * MAP_RESOURCES))
+    continents = lay.place(MAP_CONTINENT_SIZE * MAP_CONTINENTS_MAX, 0)
+    st.write(continents, sub.randbytes(MAP_CONTINENT_SIZE * MAP_CONTINENTS_MAX))
+    for off, v in ((0, own), (MAP_RESOURCE_COUNTS, counts), (MAP_CONTINENTS, continents)):
+        data[off:off + 4] = v.to_bytes(4, "little")
     width = int.from_bytes(data[MAP_WIDTH:MAP_WIDTH + 4], "little", signed=True)
     height = int.from_bytes(data[MAP_HEIGHT:MAP_HEIGHT + 4], "little", signed=True)
     return bytes(data), width, height, count

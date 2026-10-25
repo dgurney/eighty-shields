@@ -22,6 +22,7 @@
 // 0x005f9920), which is not called.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/game/biq/map_records.h"
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/biq/section_writers.h"
 #include "civ3/game/biq/writer.h"
@@ -36,10 +37,6 @@ CIV3_RECOMPILED(biq_leader_write);
 CIV3_RECOMPILED(biq_start_location_write);
 CIV3_RECOMPILED(biq_unit_write);
 CIV3_RECOMPILED(biq_game_setup_write);
-CIV3_RECOMPILED(world_characteristics_write);
-CIV3_RECOMPILED(world_map_write);
-CIV3_RECOMPILED(tile_write_biq);
-CIV3_RECOMPILED(continent_write);
 
 namespace {
 
@@ -115,10 +112,10 @@ void section(Cpu& c, uint32_t f, uint32_t tag, const Field<int32_t>& count, uint
 }
 
 // A section of one record, `write` on `object`.
-void single(Cpu& c, uint32_t f, uint32_t tag, uint32_t object, rc::HostFn write) {
+void single(Cpu& c, uint32_t f, uint32_t tag, uint32_t object, RecordWrite write) {
 	put(c, section_depth, f, tag_at(c), tag);
 	put(c, section_depth, f, count_at(c), 1);
-	civ3::method_at(c, section_depth, write, object, {f});
+	write(c, section_depth, f, object);
 }
 
 } // namespace
@@ -175,15 +172,16 @@ void civ3::biq::write_world_sizes(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 }
 
 void civ3::biq::write_game_setup(Cpu& c, Scenario s, gaddr<CrtFile> file) {
-	single(c, file.addr, GameSetup::tag, s.game_setup().addr, civ3_biq_game_setup_write);
+	single(c, file.addr, GameSetup::tag, s.game_setup().addr, write_record<civ3_biq_game_setup_write>);
 }
 
 void civ3::biq::write_world_characteristics(Cpu& c, Scenario, gaddr<CrtFile> file) {
-	single(c, file.addr, world_characteristics_tag, the_map(c).aridity().addr, civ3_world_characteristics_write);
+	single(c, file.addr, world_characteristics_tag, the_map(c).world().addr,
+	       write_record<world_characteristics::write>);
 }
 
 void civ3::biq::write_world_map(Cpu& c, Scenario, gaddr<CrtFile> file) {
-	single(c, file.addr, world_map_tag, the_map(c).addr, civ3_world_map_write);
+	single(c, file.addr, world_map_tag, the_map(c).addr, write_record<world_map::write>);
 }
 
 // The tiles by their index, as the map gives them (map::tile), as many as
@@ -194,7 +192,7 @@ void civ3::biq::write_tiles(Cpu& c, Scenario, gaddr<CrtFile> file) {
 	put(c, section_depth, f, tag_at(c), tiles_tag);
 	put(c, section_depth, f, count_at(c), map.tile_count());
 	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i)
-		method_at(c, section_depth, civ3_tile_write_biq, direct_at<map::tile>(c, section_depth, map, i).addr, {f});
+		write_record<tile::write>(c, section_depth, f, direct_at<map::tile>(c, section_depth, map, i).addr);
 }
 
 void civ3::biq::write_continents(Cpu& c, Scenario, gaddr<CrtFile> file) {
@@ -203,7 +201,7 @@ void civ3::biq::write_continents(Cpu& c, Scenario, gaddr<CrtFile> file) {
 	put(c, section_depth, f, tag_at(c), continents_tag);
 	put(c, section_depth, f, count_at(c), static_cast<uint32_t>(continent_count(map)));
 	for (int32_t i = 0; i < continent_count(map); ++i)
-		method_at(c, section_depth, civ3_continent_write, map.continents()[static_cast<uint32_t>(i)].addr, {f});
+		write_record<continent::write>(c, section_depth, f, map.continents()[static_cast<uint32_t>(i)].addr);
 }
 
 // ------------------------------------------------------------ VER#

@@ -1183,9 +1183,49 @@ lacked them.
 The hand-written writes (`civ3/include/civ3/game/biq/writer.h`, each
 beside its record's reader, `native`) are VER#'s, CTZN's, CULT's, DIFF's,
 ERAS', ESPN's, EXPR's, GOOD's, TECH's, TFRM's and WSIZ's (#247), and
-BLDG's, GOVT's, RULE's, PRTO's, RACE's and TERR's (#248), and FLAV's
-object's ("FLAV", #249); the writer and the section writers call them
-directly, and the others (#250 to #252) through their guest ABI.
+BLDG's, GOVT's, RULE's, PRTO's, RACE's and TERR's (#248), FLAV's
+object's ("FLAV", #249), and the map's WCHR, WMAP, TILE and CONT
+(`civ3/game/biq/map_records.cpp`, #250, below); the writer and the section
+writers call them directly, and the others (#251 and #252) through their
+guest ABI.
+
+**The map's records' writes** have the shape above, and write the fields
+their readers (which stay recompiled) read, in their order and sizes:
+
+| Record | Steam | GOG | `this` | Its fields |
+|---|---|---|---|---|
+| WCHR (`world_characteristics_write`) | 0x005fa890 | 0x005eb040 | the map's world settings (map+4) | the thirteen dwords at 0x04 to 0x34 of the map, the twelve settings and the world size |
+| WMAP (`world_map_write`) | 0x00603e50 | 0x005f3fd0 | the map | the GOOD count, then its `resource_counts` (0x14c, `count * 4` bytes) where the count is not 0 and the map has them, then 0x150 to 0x168 (seven dwords), the 32 `start_locations` (0x16c, 0x80 bytes), `seed` (0x1ec) and `wrap_flags` (0x1f0) |
+| TILE (`tile_write_biq`) | 0x005f9880 | 0x005ea030 | a tile | its version set to 6 first, then 0x04 and 0x05 (a byte each), 0x08, 0x10, 0x14 (dwords), 0x18 to 0x1e (four words), 0x20 (the version), 0x22 (a word), 0x24, the flags (0x28, 12 bytes) and 0x34; not its unit (0x0c), 0x06 or 0x21 |
+| CONT (`continent_write`) | 0x005f0790 | 0x005e0f50 | a landmass | 0x20 and 0x24 |
+
+WMAP's count is not the map's own: the write asks the map's vtable's slot
+0x8c with `('GOOD', -1, null)`, and the map's method (0x005e8570 /
+0x005d90d0) hands its three arguments to the game's scenario's record
+accessor (0x005a70c0 / 0x00599600, on the scenario at 0x009e5d08 /
+0x009c3508, whatever map it is called on), which for an index of -1 gives
+the section's count, `resource_count`, and leaves `out` alone. The map is
+the scenario's, constructed once with the scenario (`docs/re/map.md`), so
+its vtable is always that one while a write can run; the hand-written write
+still makes the call through the map's view (`Map::scenario_record`), as
+the original does, so that its count is the lookup's, which the tester's
+maps answer with a callback. The counts are as many as the scenario's GOOD
+count, whatever the map's block holds; the reader allocates them for the
+count it reads.
+
+No caller in the game writes the map's sections, and no session runs these
+four: every caller of the writer passes the mask's second word as 0, and
+that word holds every map section's bit (WCHR 0x80, WMAP 0x10, TILE 0x40,
+CONT 0x20, SLOC 4, CITY 1, UNIT 8, CLNY 2): the save's (Steam 0x005a80e0,
+GOG 0x0059a5e0) and the five others, the network game's transfer (from
+0x0047bee0) among them (Steam 0x005a79b0, 0x005a8270, 0x005a8b60,
+0x005a8d40 and 0x005a8ef0; GOG 0x00599ef0, 0x0059a760, 0x0059b030,
+0x0059b200 and 0x0059b3b0). A saved game holds its map in records of its own
+(`docs/re/saves.md`), so saving a game started from a scenario with a map
+writes none of them either. **[likely: only the scenario editor,
+`Civ3ConquestsEdit.exe`, a separate program whose bytes hold the tags,
+writes a map's sections; it is not read]**. The tester's `overrides` suite is
+their only check.
 
 The magic, the tags, the counts and VER#'s length are written from the
 locals whose addresses `fwrite` gets: the writer's magic from its path's

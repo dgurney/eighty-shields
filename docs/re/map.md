@@ -33,29 +33,37 @@ scenario's padding, if any. The layout declares it up to the landmasses
 | Field | Offset | Type | What |
 |---|---|---|---|
 | `vtable` | 0x000 | ptr | |
-| `aridity` to `final_age` | 0x004 to 0x030 | int32 x12 | the WCHR record: six world settings, each as chosen and as the map was made (aridity, barbarian activity, landmass, ocean coverage, temperature, age) **[community: C3X's names and order]**; the WCHR section's reader sets each to 1 before it reads the record. `barbarian_activity` (0x010, the final one) is what the barbarians' turn reads |
-| `world_size` | 0x034 | int32 | a WSIZ index, in the WCHR record; its reader sets 2 first |
+| `world` | 0x004 | 0x34 bytes | the WCHR record (`WorldCharacteristics`), which its reader and write take as `this`: `aridity` to `final_age` (0x004 to 0x030), six world settings, each as chosen and as the map was made (aridity, barbarian activity, landmass, ocean coverage, temperature, age) **[community: C3X's names and order]**, which the WCHR section's reader sets to 1 before it reads the record, `barbarian_activity` (0x010, the final one) what the barbarians' turn reads; and `world_size` (0x034), a WSIZ index, which the reader sets to 2 first |
 | `tile_count` | 0x040 | uint16 | the tiles in `tiles`. The allocator and the base constructor write it as a word, and it is read zero-extended (`movzx`, or a dword masked with 0xffff) or compared as a word (`cmp r16`, `jbe`); tile by index compares the zero-extended count signed, which is the same. Nothing reads or writes 0x042 |
 | `tiles` | 0x148 | `Tile**` | `tile_count` tile pointers, `new`ed by the allocator, or null; tile by index tests it |
+| `resource_counts` | 0x14c | `int32*` | one per GOOD record **[community: C3X's name]**, or null: WMAP's reader frees it and allocates as many as the count it reads, and the write writes as many as the game's scenario's GOOD count |
 | `unknown_150` | 0x150 | int32 | WMAP's first field after the resources' counts; the clear of the landmasses (0x005e8140 / 0x005d8cb0) sets -1, which the CONT section's reader puts back |
 | `height` | 0x154 | int32 | signed compares (in bounds, wrap y) |
+| `civ_distance`, `civ_count` | 0x158, 0x15c | int32 | as WSIZ's **[community: C3X's names]** |
+| `unknown_160`, `unknown_164` | 0x160, 0x164 | int32 | **[community: 0x160 a tile count]** |
 | `width` | 0x168 | int32 | signed compares (wrap x); tile at (x, y) shifts it arithmetically |
+| `start_locations` | 0x16c | int32 x32 | -1 from WMAP's reset **[community: C3X's name]** |
+| `seed` | 0x1ec | int32 | **[community: the map's random seed, C3X's name]** |
 | `wrap_flags` | 0x1f0 | uint32 | bit 0 wraps x, bit 1 wraps y (`test byte [ecx+0x1f0], 1` and `2`); WMAP reads the whole dword. The constructor sets 5, so bit 2 is set too: what it means is not known |
 | `continents` | 0x214 | `Continent*` | one CONT record of 0x28 bytes per landmass, by a tile's `landmass`: the cities' queries compare its dword at 0x24 with 20, and the lake test of the map's 0x00603750 does the same with the record its virtual 0x84 gives for a landmass **[likely: its tile count]** (`docs/re/cities.md`, "The queries") |
 | `unknown_224`, `unknown_228` | 0x224, 0x228 | int32 | the clear of the landmasses sets 0 and -1 **[guess: the lowest and highest index of the landmasses in use]** |
 | `unknown_230` | 0x230 | uint16 | where it is not 0, the count of the landmasses; else it is `unknown_228 - unknown_224 + 1` (`continent_count` in `map.h`, which the original inlines at some 40 places, the CONT section's writer among them) |
 
-What else the constructor and WMAP's reader touch, not declared yet:
-13 objects of
-0x14 bytes at 0x44; an array of int32 at 0x14c whose length WMAP reads
-first; dwords at 0x150, 0x158 to 0x164 and 0x1ec from WMAP; 32 dwords at
-0x16c, set to -1 **[guess: start locations]**; at 0x1f4 an object with the
-FOURCC `wrld` (vtable 0x0068d1bc / 0x0067010c), the record "WRLD" of a
-saved game (`docs/re/saves.md`); objects at 0x218 and 0x234, the last at
-least 0x20ed0 bytes. WMAP reads 0x14c, 0x150 to 0x168, 0x16c (0x80 bytes),
-0x1ec and 0x1f0, in that order. The readers of the scenario's map sections (WCHR,
-WMAP, TILE, CONT) are hand-written (`docs/re/bic.md`, "Loading and writing");
-the CONT records are landmasses of 0x28 bytes: a DataIO, the list-item
+What else the constructor and WMAP's reader touch, not declared yet: 13
+objects of 0x14 bytes at 0x44; at 0x1f4 an object with the FOURCC `wrld`
+(vtable 0x0068d1bc / 0x0067010c), the record "WRLD" of a saved game
+(`docs/re/saves.md`); objects at 0x218 and 0x234, the last at least
+0x20ed0 bytes. WMAP reads 0x14c, 0x150 to 0x168, 0x16c (0x80 bytes), 0x1ec
+and 0x1f0, in that order. The readers of the scenario's map sections (WCHR,
+WMAP, TILE, CONT) and the writes of their records are hand-written
+(`docs/re/bic.md`, "Loading and writing"); the WMAP record's write asks the
+map's vtable's slot 0x8c (`Map::scenario_record`, 0x005e8570 / 0x005d90d0)
+for the GOOD count: the slot hands its `(tag, index, void** out)` to the
+game's scenario's record accessor, whatever map it is called on. The
+constructor (0x005e7e10 / 0x005d8990) is the only code that sets the map's
+vtable, and the scenario's constructor its only caller, so the game has one
+map and that one vtable but while its base is constructed or destroyed.
+The CONT records are landmasses of 0x28 bytes: a DataIO, the list-item
 base's vtable at 0x1c (`item_vtable`), 0x20 (1 after the reader's reset
 and from the record) and 0x24. The default width and height are
 `clamp(100, 16, 362) & ~1`.

@@ -198,7 +198,7 @@ void spawn(Cpu& c, const Player& p, int32_t type, int32_t x, int32_t y, const Ti
 void barbarians(Cpu& c, const Player& p) {
 	const uint32_t entry = c.esp;
 	const Map map = civ3::the_map(c);
-	if (map.barbarian_activity() <= 0) return;
+	if (map.world().barbarian_activity() <= 0) return;
 	const civ3::Game game = civ3::the_game(c);
 	if (game.city_count() < minus(times(players_in_game(c), 2), 2)) return;
 	const bool late = game.city_count() > minus(times(players_in_game(c), 4), 4);
@@ -211,7 +211,7 @@ void barbarians(Cpu& c, const Player& p) {
 		if (!static_cast<uint8_t>(civ3::virtual_at(c, depth, camp_tile(c, y, half_x).addr, Tile::has_camp, {0})))
 			continue;
 		++camps;
-		const int32_t activity = map.barbarian_activity();
+		const int32_t activity = map.world().barbarian_activity();
 		if (units_of_class(c, p, UnitType::land) < times(times(players_in_game(c) - 1, activity), 2) &&
 		    (civ3::direct_at<civ3::random::draw>(c, depth, game.random(), 8) & 0xFFFF) == 0) {
 			const int32_t type = late ? rules(c).advanced_barbarian() : rules(c).basic_barbarian();
@@ -219,7 +219,7 @@ void barbarians(Cpu& c, const Player& p) {
 		}
 		if (!late) continue;
 		const int32_t sea = units_of_class(c, p, UnitType::sea);
-		if (sea >= times(players_in_game(c) - 1, map.barbarian_activity()) / 2 ||
+		if (sea >= times(players_in_game(c) - 1, map.world().barbarian_activity()) / 2 ||
 		    (civ3::direct_at<civ3::random::draw>(c, depth, game.random(), 8) & 0xFFFF) != 0)
 			continue;
 		const int32_t cx = x & 0xFFFF, cy = y & 0xFFFF;

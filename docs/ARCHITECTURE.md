@@ -641,11 +641,15 @@ are hand-written (#247: CTZN, CULT, DIFF, ERAS, ESPN, EXPR, GOOD, TECH, TFRM, WS
 are `native`, each beside its reader (`<record>::write`); FLAV's object (#249,
 `civ3/game/biq/flavor.cpp`) writes its count and nested records without a length, and makes
 its vector as many flavours as its count first, through the vectors' recompiled methods, as
-the original does. The writer calls them directly,
+the original does. The map's WCHR, WMAP, TILE and CONT (#250,
+`civ3/game/biq/map_records.cpp`) have the shared shape, WMAP's count of the resources asked of
+the map's vtable as the original asks it; no session runs them, as no caller in the game writes
+the map's sections. The writer calls them directly,
 the others through their guest ABI (`write_record` in `scenario_writer.cpp`). In the tester the
 scenario has every section's count small or negative, with as many records of random bytes
 where their write is hand-written (`biqfile-written`, those with arrays and lists of their own
-as their writes' tests make them, and FLAV's object), the map a few landmasses (`map-tiles`),
+as their writes' tests make them, and FLAV's object), the map a few landmasses, a lookup of the
+GOOD count and resources' counts (`map-tiles`),
 and the records' writes that stay recompiled are stubs, as are the section writers in the
 writer's tests.
 

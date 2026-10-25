@@ -234,70 +234,94 @@ struct Continent : View<Continent, ContinentLayout> {
 	CIV3_FIELDS(io, item_vtable, unknown_20, tile_count)
 };
 
+// The WCHR record, the world's settings at the map's 0x04, each as set and as
+// the map was made [community: C3X's order and names], and the world's size.
+// The WCHR section's reader sets each setting to 1 and the world size to 2
+// before it reads the record; its reader and its write take it as `this`.
+struct WorldCharacteristicsLayout {
+	int32_t aridity;                   // 0x00 (the map's 0x004)
+	int32_t final_aridity;             // 0x04
+	int32_t chosen_barbarian_activity; // 0x08
+	int32_t barbarian_activity;        // 0x0c, the final one
+	int32_t landmass;                  // 0x10
+	int32_t final_landmass;            // 0x14
+	int32_t ocean_coverage;            // 0x18
+	int32_t final_ocean_coverage;      // 0x1c
+	int32_t temperature;               // 0x20
+	int32_t final_temperature;         // 0x24
+	int32_t age;                       // 0x28
+	int32_t final_age;                 // 0x2c
+	int32_t world_size;                // 0x30, a WSIZ index
+};
+static_assert(offsetof(WorldCharacteristicsLayout, final_aridity) == 0x04);
+static_assert(offsetof(WorldCharacteristicsLayout, chosen_barbarian_activity) == 0x08);
+static_assert(offsetof(WorldCharacteristicsLayout, barbarian_activity) == 0x0c);
+static_assert(offsetof(WorldCharacteristicsLayout, landmass) == 0x10);
+static_assert(offsetof(WorldCharacteristicsLayout, final_landmass) == 0x14);
+static_assert(offsetof(WorldCharacteristicsLayout, ocean_coverage) == 0x18);
+static_assert(offsetof(WorldCharacteristicsLayout, final_ocean_coverage) == 0x1c);
+static_assert(offsetof(WorldCharacteristicsLayout, temperature) == 0x20);
+static_assert(offsetof(WorldCharacteristicsLayout, final_temperature) == 0x24);
+static_assert(offsetof(WorldCharacteristicsLayout, age) == 0x28);
+static_assert(offsetof(WorldCharacteristicsLayout, final_age) == 0x2c);
+static_assert(offsetof(WorldCharacteristicsLayout, world_size) == 0x30);
+static_assert(sizeof(WorldCharacteristicsLayout) == 0x34);
+
+struct WorldCharacteristics : View<WorldCharacteristics, WorldCharacteristicsLayout> {
+	using View::View;
+	CIV3_FIELDS(aridity, final_aridity, chosen_barbarian_activity, barbarian_activity, landmass, final_landmass,
+	            ocean_coverage, final_ocean_coverage, temperature, final_temperature, age, final_age, world_size)
+};
+
 // A row holds width / 2 tiles (tiles exist where x + y is even, most
 // likely: Civ3's diamond map). The map is the scenario's from 0x3e64 to its end,
 // 0x21104 to 0x21124 bytes; the fields are declared up to the landmasses.
+// The WMAP record is the fields from 0x14c to 0x1f3.
 struct MapLayout {
 	static constexpr bool partial = true;
 
-	uint32_t vtable;                   // 0x000
-	// The WCHR record, the world's settings, each as set and as the map was
-	// made [community: C3X's order and names]. The WCHR section's reader sets
-	// each to 1 and the world size to 2 before it reads the record.
-	int32_t aridity;                   // 0x004
-	int32_t final_aridity;             // 0x008
-	int32_t chosen_barbarian_activity; // 0x00c
-	int32_t barbarian_activity;        // 0x010, the final one
-	int32_t landmass;                  // 0x014
-	int32_t final_landmass;            // 0x018
-	int32_t ocean_coverage;            // 0x01c
-	int32_t final_ocean_coverage;      // 0x020
-	int32_t temperature;               // 0x024
-	int32_t final_temperature;         // 0x028
-	int32_t age;                       // 0x02c
-	int32_t final_age;                 // 0x030
-	int32_t world_size;                // 0x034, a WSIZ index
+	uint32_t vtable;                   // 0x000, the map's (0x0068d1d0 / 0x00670120) but while its base is built or destroyed
+	embed<WorldCharacteristics> world; // 0x004, the WCHR record
 	uint8_t pad1[0x040 - 0x038];
 	uint16_t tile_count;               // 0x040, unsigned in every compare
 	uint8_t pad2[0x148 - 0x042];
 	gaddr<gaddr<Tile>> tiles;          // 0x148, tile_count of them, or null
-	uint8_t pad3[0x150 - 0x14c];
+	gaddr<int32_t> resource_counts;    // 0x14c, one per GOOD record [community: C3X's name], or null
 	int32_t unknown_150;               // 0x150, WMAP's; the landmasses' clear sets -1, which CONT's reader undoes
 	int32_t height;                    // 0x154
-	uint8_t pad4[0x168 - 0x158];
+	int32_t civ_distance;              // 0x158, as WSIZ's [community: C3X's name]
+	int32_t civ_count;                 // 0x15c, as WSIZ's [community: C3X's name]
+	int32_t unknown_160;               // 0x160 [community: a tile count, C3X's TileCount_Stat]
+	int32_t unknown_164;               // 0x164
 	int32_t width;                     // 0x168
-	uint8_t pad5[0x1f0 - 0x16c];
+	int32_t start_locations[32];       // 0x16c, -1 from WMAP's reset [community: C3X's Starting_Locations]
+	int32_t seed;                      // 0x1ec [community: the map's random seed, C3X's Seed]
 	uint32_t wrap_flags;               // 0x1f0, Map::wraps_x and wraps_y
-	uint8_t pad6[0x214 - 0x1f4];
+	uint8_t pad3[0x214 - 0x1f4];
 	gaddr<Continent> continents;       // 0x214, one per landmass, by a tile's `landmass`
-	uint8_t pad7[0x224 - 0x218];
+	uint8_t pad4[0x224 - 0x218];
 	// The landmasses' count is unknown_230 where it is not 0, else
 	// unknown_228 - unknown_224 + 1 (continent_count, which the original
 	// inlines at some 40 places). The clear of the landmasses sets 0x224 to
 	// 0 and 0x228 to -1 [guess: the lowest and highest index in use].
 	int32_t unknown_224;               // 0x224
 	int32_t unknown_228;               // 0x228
-	uint8_t pad8[0x230 - 0x22c];
+	uint8_t pad5[0x230 - 0x22c];
 	uint16_t unknown_230;              // 0x230
 };
-static_assert(offsetof(MapLayout, aridity) == 0x004);
-static_assert(offsetof(MapLayout, final_aridity) == 0x008);
-static_assert(offsetof(MapLayout, chosen_barbarian_activity) == 0x00c);
-static_assert(offsetof(MapLayout, barbarian_activity) == 0x010);
-static_assert(offsetof(MapLayout, landmass) == 0x014);
-static_assert(offsetof(MapLayout, final_landmass) == 0x018);
-static_assert(offsetof(MapLayout, ocean_coverage) == 0x01c);
-static_assert(offsetof(MapLayout, final_ocean_coverage) == 0x020);
-static_assert(offsetof(MapLayout, temperature) == 0x024);
-static_assert(offsetof(MapLayout, final_temperature) == 0x028);
-static_assert(offsetof(MapLayout, age) == 0x02c);
-static_assert(offsetof(MapLayout, final_age) == 0x030);
-static_assert(offsetof(MapLayout, world_size) == 0x034);
+static_assert(offsetof(MapLayout, world) == 0x004);
 static_assert(offsetof(MapLayout, tile_count) == 0x040);
 static_assert(offsetof(MapLayout, tiles) == 0x148);
+static_assert(offsetof(MapLayout, resource_counts) == 0x14c);
 static_assert(offsetof(MapLayout, unknown_150) == 0x150);
 static_assert(offsetof(MapLayout, height) == 0x154);
+static_assert(offsetof(MapLayout, civ_distance) == 0x158);
+static_assert(offsetof(MapLayout, civ_count) == 0x15c);
+static_assert(offsetof(MapLayout, unknown_160) == 0x160);
+static_assert(offsetof(MapLayout, unknown_164) == 0x164);
 static_assert(offsetof(MapLayout, width) == 0x168);
+static_assert(offsetof(MapLayout, start_locations) == 0x16c);
+static_assert(offsetof(MapLayout, seed) == 0x1ec);
 static_assert(offsetof(MapLayout, wrap_flags) == 0x1f0);
 static_assert(offsetof(MapLayout, continents) == 0x214);
 static_assert(offsetof(MapLayout, unknown_224) == 0x224);
@@ -307,15 +331,22 @@ static_assert(sizeof(MapLayout) <= 0x21104);
 
 struct Map : View<Map, MapLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, aridity, final_aridity, chosen_barbarian_activity, barbarian_activity, landmass, final_landmass,
-	            ocean_coverage, final_ocean_coverage, temperature, final_temperature, age, final_age, world_size,
-	            tile_count, tiles, unknown_150, height, width, wrap_flags, continents, unknown_224, unknown_228,
-	            unknown_230)
+	CIV3_FIELDS(vtable, world, tile_count, tiles, resource_counts, unknown_150, height, civ_distance, civ_count,
+	            unknown_160, unknown_164, width, start_locations, seed, wrap_flags, continents, unknown_224,
+	            unknown_228, unknown_230)
 
 	// wrap_flags: the map wraps around east to west, and north to south. The
 	// constructor sets 5, so bit 2 is set too; what it means is not known.
 	static constexpr uint32_t wraps_x = 1u << 0;
 	static constexpr uint32_t wraps_y = 1u << 1;
+
+	// The vtable's slots (thiscall) that hand-written code calls.
+	enum Slot : uint32_t {
+		// (tag, index, void** out): the game's scenario's record accessor
+		// (docs/re/bic.md, "Sections"), whatever map it is called on; for an
+		// index of -1, the section's count, out left alone.
+		scenario_record = 0x08c,
+	};
 };
 
 // The game's map, and the tile that the lookups return for an index outside
