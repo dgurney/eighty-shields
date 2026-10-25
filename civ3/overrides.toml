@@ -7562,15 +7562,34 @@ args = ["ecx=terrain", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
-# What they call that is recompiled, which the tester stubs: the records'
-# writes (file) of FLAV's object (which writes its count and records
-# itself), GAME's object, the LEAD, CITY, CLNY, SLOC and UNIT records, the
-# map's world settings and the map, a tile's BIQ record and a landmass.
+# FLAV's object's write (civ3/game/biq/flavor.cpp), which writes its count
+# and records itself, of an object whose vector holds as many flavours as
+# its count, or fewer or more, to a stream of the stdio world. It calls
+# int_vector_resize, and std::vector<Flavor>'s insert(where, n, &value) and
+# erase(first, last), which stay recompiled.
 
 [flavors_write]
 steam = 0x005379c0
 gog = 0x0052d530
+args = ["ecx=biq-flavors", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[flavor_vector_insert]
+steam = 0x00537da0
+gog = 0x0052d900
 recompiled = true
+
+[flavor_vector_erase]
+steam = 0x00538180
+gog = 0x0052dcc0
+recompiled = true
+
+# What they call that is recompiled, which the tester stubs: the records'
+# writes (file) of GAME's object, the LEAD, CITY, CLNY, SLOC and UNIT
+# records, the map's world settings and the map, a tile's BIQ record and a
+# landmass.
 
 [biq_city_write]
 steam = 0x005f0300

@@ -307,9 +307,10 @@ order and register arguments as "<register>=<kind>":
   list's count around what the allocator holds; biq-government and
   biq-civilization, records whose lists are null, their own or borrowed,
   and biq-civilization-source, one with getters (the callback `getter`
-  answers with the object); biq-scenario:<tag>, the scenario's fields that
-  the section's code uses, with an old array and versions around 2.08 and
-  11.18; biq-stream:<tag> and biq-stream:<tag>-section, a stream of the
+  answers with the object); biq-flavors, FLAV's object with as many
+  flavours as its count, fewer or more, and their relations;
+  biq-scenario:<tag>, the scenario's fields that the section's code uses,
+  with an old array and versions around 2.08 and 11.18; biq-stream:<tag> and biq-stream:<tag>-section, a stream of the
   stdio world over a file of a record, or of the section, cut short,
   longer or past the file's end, of each format;
 - the scenario's rules (rules.py, which describes them): unit-type,
@@ -1727,7 +1728,7 @@ GAME_STUBS = {
         "scenario_write_leaders", "scenario_write_civilizations", "scenario_write_start_locations",
         "scenario_write_techs", "scenario_write_terrains", "scenario_write_worker_jobs", "scenario_write_tiles",
         "scenario_write_units", "scenario_write_world_characteristics", "scenario_write_world_map",
-        "scenario_write_world_sizes", "flavors_write", "biq_city_write", "biq_colony_write", "continent_write",
+        "scenario_write_world_sizes", "biq_city_write", "biq_colony_write", "continent_write",
         "biq_game_setup_write", "biq_leader_write", "biq_start_location_write", "tile_write_biq", "biq_unit_write",
         "world_characteristics_write", "world_map_write")},
     # What a player's production phase calls (civ3/game/player_production.cpp):
@@ -1854,7 +1855,7 @@ STUBS = {
               0x005a53c0: "scenario_write_terrains", 0x005a5440: "scenario_write_worker_jobs",
               0x005a54c0: "scenario_write_tiles", 0x005a5540: "scenario_write_units",
               0x005a55c0: "scenario_write_world_characteristics", 0x005a5610: "scenario_write_world_map",
-              0x005a5660: "scenario_write_world_sizes", 0x005379c0: "flavors_write",
+              0x005a5660: "scenario_write_world_sizes",
               0x005f0300: "biq_city_write", 0x005f0620: "biq_colony_write", 0x005f0790: "continent_write",
               0x005f27f0: "biq_game_setup_write", 0x005f4010: "biq_leader_write",
               0x005f7b80: "biq_start_location_write", 0x005f9880: "tile_write_biq", 0x005fa750: "biq_unit_write",
@@ -1941,7 +1942,7 @@ STUBS = {
             0x00597b30: "scenario_write_terrains", 0x00597bb0: "scenario_write_worker_jobs",
             0x00597c20: "scenario_write_tiles", 0x00597ca0: "scenario_write_units",
             0x00597d10: "scenario_write_world_characteristics", 0x00597d60: "scenario_write_world_map",
-            0x00597db0: "scenario_write_world_sizes", 0x0052d530: "flavors_write",
+            0x00597db0: "scenario_write_world_sizes",
             0x005e0ab0: "biq_city_write", 0x005e0dd0: "biq_colony_write", 0x005e0f50: "continent_write",
             0x005e2f90: "biq_game_setup_write", 0x005e47b0: "biq_leader_write",
             0x005e8330: "biq_start_location_write", 0x005ea030: "tile_write_biq", 0x005eaf00: "biq_unit_write",

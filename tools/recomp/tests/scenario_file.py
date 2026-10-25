@@ -38,7 +38,8 @@ Kinds (README.md, "overrides"):
   each in the edge states), the arrays of as many records of random bytes
   where the records' writes are hand-written (those that stay recompiled
   are stubs), with the arrays and lists of their own that GOVT, PRTO, RACE,
-  TERR and the RULE object have, and the first human player among the LEAD
+  TERR and the RULE object have, FLAV's object (biq.py's biq-flavors, as
+  many flavours as its count), and the first human player among the LEAD
   records or -1;
 - biqfile-mask: the request mask, five words: all, none, the default
   rules', a group's, and words of random bits;
@@ -128,8 +129,9 @@ WRITTEN_RECORDS = {0x8A0: lambda rng, lay, st: biq.government_bytes(rng, lay, st
 # and path.
 WRITTEN_MOST = {0x8AC: 1, 0x8A0: 1}
 WRITTEN_MOST_OTHERS = 2
-# The RULE object, which the writer writes from the scenario.
-RULES_OBJECT = 0x3CDC
+# The RULE object, which the writer writes from the scenario, and the
+# pointer to FLAV's.
+RULES_OBJECT, FLAVORS = 0x3CDC, 0x3E2C
 WRITTEN_COUNTS = [0, 1, 3, M32, 0x80000000]
 
 KINDS = {"biqfile-scenario": len(sections.VERSIONS), "biqfile-mask": len(MASKS), "biqfile-path": len(PATHS),
@@ -393,8 +395,8 @@ def written(rng: random.Random, lay, st, edge: int | None) -> int:
     or negative (each WRITTEN_COUNTS[edge] in the edge states), its arrays
     as many records of random bytes where the records' writes are
     hand-written (WRITTEN), with their own arrays and lists where they have
-    them, the RULE object's arrays of a few elements or none, and the first
-    human player one of the LEAD records, or -1."""
+    them, the RULE object's arrays of a few elements or none, FLAV's object,
+    and the first human player one of the LEAD records, or -1."""
     # The arrays that sections.py's scenario places are replaced below: their
     # room is given back.
     mark = len(lay.used)
@@ -424,6 +426,10 @@ def written(rng: random.Random, lay, st, edge: int | None) -> int:
         a = sections.array(rng, lay, st, n, elem) if n and rng.random() < 0.9 else 0
         st.write(obj + RULES_OBJECT + ptr, d(a))
         st.write(obj + RULES_OBJECT + cnt, d(n))
+    # FLAV's vector as many as its count, as the game's always is: the
+    # write's insert copies an allocator byte from below the writer's frame,
+    # which differs from the original's, and which nothing reads.
+    st.write(obj + FLAVORS, d(biq.flavors(rng, lay, st, None, as_read=True)))
     st.write(obj + FIRST_HUMAN_PLAYER, d(rng.choice((-1, 0, 1, 2, 0x80000000))))
     return obj
 

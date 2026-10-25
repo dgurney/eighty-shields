@@ -12,6 +12,7 @@
 #include "civ3/game/biq/era.h"
 #include "civ3/game/biq/espionage.h"
 #include "civ3/game/biq/experience.h"
+#include "civ3/game/biq/flavor.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/game/biq/leader.h"
@@ -158,7 +159,7 @@ struct ScenarioLayout {
 	gaddr<biq::Terrain> terrains;      // 0x3e20
 	gaddr<biq::Unit> units;            // 0x3e24
 	gaddr<biq::WorldSize> world_sizes; // 0x3e28
-	uint32_t flavors;                  // 0x3e2c, the FLAV section's object (docs/re/bic.md, "FLAV")
+	gaddr<biq::Flavors> flavors;       // 0x3e2c, the FLAV section's object (docs/re/bic.md, "FLAV")
 	uint8_t pad7[0x3e64 - 0x3e30];
 	embed<Map> map;                    // 0x3e64
 };

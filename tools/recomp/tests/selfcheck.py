@@ -1135,6 +1135,8 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "biq", "unit_type.cpp"), ("if (w.written() < 4) continue;", "", 1))),
     ("terrain_write", "leaves unknown_80 as it was", planted_source(
         os.path.join("game", "biq", "terrain.cpp"), ("\tt.unknown_80() = 3;\n\tw.fields(", "\tw.fields(", 1))),
+    ("flavors_write", "keeps one flavour more than the count", planted_source(
+        os.path.join("game", "biq", "flavor.cpp"), ("v.first() && count < size", "v.first() && count + 1 < size", 1))),
     ("biq_civilization_write", "writes the scientific leaders before the diplomacy text", planted_source(
         os.path.join("game", "biq", "civilization.cpp"), ("r.format(), r.diplomacy_text());\n\twrite_list(w, c, r.addr, scientific_leaders);", "r.format());\n\twrite_list(w, c, r.addr, scientific_leaders);\n\tw.fields(r.diplomacy_text());", 1))),
     # The PCX decoders' (the pcx test, with the edge cases and the lines),

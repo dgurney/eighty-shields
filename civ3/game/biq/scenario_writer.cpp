@@ -30,7 +30,6 @@
 
 #include <type_traits>
 
-CIV3_RECOMPILED(flavors_write);
 CIV3_RECOMPILED(biq_city_write);
 CIV3_RECOMPILED(biq_colony_write);
 CIV3_RECOMPILED(biq_leader_write);
@@ -266,7 +265,7 @@ int32_t civ3::biq::write_file(Cpu& c, Scenario s, gaddr<const char> path, gaddr<
 	if (wanted(0, 0x10000)) {
 		// FLAV's object writes its count and records itself.
 		put(c, depth, f, high, flavors_tag);
-		method_at(c, depth, civ3_flavors_write, s.flavors(), {f});
+		direct_at<flavors::write>(c, depth, *s.flavors(), gaddr<CrtFile>(f));
 	}
 	inline_section(0, 0x80, Resource::tag, s.resource_count(), s.resources().addr, elem_size<Resource>,
 	               write_record<resource::write>);

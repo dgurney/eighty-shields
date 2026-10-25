@@ -336,7 +336,7 @@ void Loader::dispatch(uint32_t tag, Load& r) const {
 		// FLAV's reader takes the section after its tag, which the loader reads.
 		if (!wanted(0, 0x10000)) return;
 		direct_at<crt::fread>(c_, depth, c_.esp - flavors_tag_at, 4u, 1u, f_);
-		civ3::method_at(c_, depth, civ3_flavors_read, s.flavors(), {f_});
+		civ3::method_at(c_, depth, civ3_flavors_read, s.flavors().get(), {f_});
 		done(0, 0x10000);
 		return;
 	case biq::Resource::tag:

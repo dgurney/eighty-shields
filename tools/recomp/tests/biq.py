@@ -9,6 +9,9 @@ gen_overrides.py's docstring lists the kinds:
   null, the record's own or borrowed, with their counts; the source of an
   assignment (biq-civilization-source) also has a vtable of callbacks for
   its getters, those of texts returning the record itself;
+- biq-flavors: FLAV's object, its vector of flavours null or a block of
+  them, as many as its count or fewer or more (FLAVOR_EDGES), each
+  flavour's relations null or a block of ints as many as its count or more;
 - biq-scenario:<tag>: the scenario's fields that the section's resize and
   reader use, the rest of it unmapped, with the section's array (null, or
   one or two records, a government's with a callback for its deleting
@@ -49,8 +52,15 @@ SCENARIO_EDGES = len(VERSIONS)
 # file's end) by the format's edge cases.
 LENGTHS = ("whole", "at-field", "in-field", "longer", "past-end")
 STREAM_EDGES = len(LENGTHS) * 3
+# FLAV's object: its count and its vector's (capacity, size) in flavours,
+# or None for no block: as many as the count, none, fewer (which the write
+# erases) and more (which it inserts, into the block or a new one).
+FLAVOR_EDGES = [(7, (7, 7)), (0, None), (0, (0, 0)), (1, (1, 1)), (2, (3, 3)), (3, (2, 2)), (3, (4, 1)),
+                (2, None)]
+FLAVOR_SIZE, FLAVOR_RELATIONS = 0x118, 0x108
 KINDS = {"biq-count": len(COUNT_EDGES), "biq-government": RECORD_EDGES, "biq-civilization": RECORD_EDGES,
-         "biq-civilization-source": RECORD_EDGES, "biq-scenario": SCENARIO_EDGES, "biq-stream": STREAM_EDGES}
+         "biq-civilization-source": RECORD_EDGES, "biq-flavors": len(FLAVOR_EDGES), "biq-scenario": SCENARIO_EDGES,
+         "biq-stream": STREAM_EDGES}
 # The getters of a civilization that an assignment calls: texts, which the
 # callback answers with the record itself, and the free techs.
 SOURCE_GUESTS = (("getter", 0x08), ("getter", 0x0C), ("getter", 0x10),
@@ -134,6 +144,49 @@ def civilization_bytes(rng: random.Random, lay, st, edge: int | None, vtable: in
     if vtable is not None:
         c.set(data, "vtable", vtable)
     return bytes(data)
+
+
+def flavor(rng: random.Random, lay, st) -> bytes:
+    """A flavour: its version (mostly 1), a name, and its relations, null
+    with a count of 0 or less, or a block of ints with a count up to it."""
+    out = bytearray(d(1 if rng.random() < 0.8 else dword(rng)) + text(rng, 0x100) + bytes(0x14))
+    capacity = rng.randrange(9) if rng.random() < 0.85 else None
+    if capacity is None:
+        n, first, last, end = rng.choice((0, 0, M32)), 0, 0, 0
+    else:
+        size = capacity if rng.random() < 0.7 else rng.randrange(capacity + 1)
+        first = lay.place(4 * max(capacity, 1), 0)
+        st.write(first, b"".join(d(rng.choice((50, 100, dword(rng)))) for _ in range(max(capacity, 1))))
+        last, end = first + 4 * size, first + 4 * capacity
+        n = size if rng.random() < 0.8 else rng.choice((0, capacity, M32))
+    out[0x104:0x108] = d(n)
+    out[FLAVOR_RELATIONS] = rng.getrandbits(8)
+    out[FLAVOR_RELATIONS + 4:FLAVOR_RELATIONS + 0x10] = d(first) + d(last) + d(end)
+    return bytes(out)
+
+
+def flavors(rng: random.Random, lay, st, edge: int | None, as_read: bool = False) -> int:
+    """FLAV's object (FLAVOR_EDGES): a vtable that nothing calls, a version,
+    the count and the vector of flavours; `as_read`, as many as the count,
+    as the reset and the reader leave it."""
+    if edge is not None:
+        count_, state = FLAVOR_EDGES[edge]
+    else:
+        capacity = rng.randrange(5)
+        state = None if rng.random() < 0.1 else \
+            (capacity, capacity if rng.random() < 0.7 else rng.randrange(capacity + 1))
+        count_ = (state[1] if state else 0) if as_read or rng.random() < 0.7 else rng.randrange(5)
+    if state is None:
+        first = last = end = 0
+    else:
+        capacity, size = state
+        first = lay.place(FLAVOR_SIZE * max(capacity, 1), 0)
+        st.write(first, b"".join(flavor(rng, lay, st) for _ in range(max(capacity, 1))))
+        last, end = first + FLAVOR_SIZE * size, first + FLAVOR_SIZE * capacity
+    obj = lay.place(0x1C, 0)
+    st.write(obj, d(rng.getrandbits(32)) + d(1 if rng.random() < 0.9 else dword(rng)) + d(count_) +
+             bytes([rng.getrandbits(8)]) + rng.randbytes(3) + d(first) + d(last) + d(end))
+    return obj
 
 
 def scenario(rng: random.Random, lay, st, tag: str, edge: int | None, vtable: int) -> int:
@@ -291,6 +344,8 @@ def value(rng: random.Random, lay, st, text_: str, edge: int | None, w: files.Wo
         return government(rng, lay, st, edge)
     if base == "biq-civilization":
         return civilization(rng, lay, st, edge)
+    if base == "biq-flavors":
+        return flavors(rng, lay, st, edge)
     if base == "biq-civilization-source":
         words = [rng.getrandbits(32) for _ in range(8)]
         for g, o in SOURCE_GUESTS:

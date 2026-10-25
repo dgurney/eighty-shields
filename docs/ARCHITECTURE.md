@@ -638,11 +638,14 @@ writer's count and VER#'s length in their file's). The records' writes (#162) sh
 slot, the fields, then the length at its place as the sum of what `fwrite` gave; those that
 are hand-written (#247: CTZN, CULT, DIFF, ERAS, ESPN, EXPR, GOOD, TECH, TFRM, WSIZ and VER#;
 #248: BLDG, GOVT, RULE, PRTO, RACE and TERR, with their arrays and lists after their counts)
-are `native`, each beside its reader (`<record>::write`), and the writer calls them directly,
+are `native`, each beside its reader (`<record>::write`); FLAV's object (#249,
+`civ3/game/biq/flavor.cpp`) writes its count and nested records without a length, and makes
+its vector as many flavours as its count first, through the vectors' recompiled methods, as
+the original does. The writer calls them directly,
 the others through their guest ABI (`write_record` in `scenario_writer.cpp`). In the tester the
 scenario has every section's count small or negative, with as many records of random bytes
 where their write is hand-written (`biqfile-written`, those with arrays and lists of their own
-as their writes' tests make them), the map a few landmasses (`map-tiles`),
+as their writes' tests make them, and FLAV's object), the map a few landmasses (`map-tiles`),
 and the records' writes that stay recompiled are stubs, as are the section writers in the
 writer's tests.
 

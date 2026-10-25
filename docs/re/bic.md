@@ -57,7 +57,7 @@ Its size is 0x24f68 to 0x24f88 bytes, to the next global (0x00a0ac90 /
 | arrays | 0xba4 to 0x3e28 | pointers | one per section (below) |
 | `game_setup` | 0xbc8 | 0x3100 bytes | the GAME section's object ("The other sections") |
 | `rules` | 0x3cdc | 0x138 bytes | the RULE section's object ("The other sections") |
-| `flavors` | 0x3e2c | pointer | the FLAV section's object, whose records are nested ("The other sections") |
+| `flavors` | 0x3e2c | pointer | the FLAV section's object, whose records are nested ("FLAV") |
 
 ## Sections
 
@@ -894,13 +894,64 @@ player]**.
 
 ### FLAV
 
-Not declared: the pointer at 0x3e2c is to a heap object (vtable 0x006899f0
-/ 0x0066c900) whose `std::vector` holds the flavours, 0x118 bytes each: a
-dword that must be 1, a name of 256 bytes, a count (7 by default) and a
-`std::vector<int>` of relations. Its reader (0x00537750 / 0x0052d2c0, the
-flavour's 0x00537150 / 0x0052ccc0) throws on a group count or flavour other
-than 1 and resizes the vectors with the C++ library's helpers; the
-benchmark has one group of seven flavours.
+The pointer at 0x3e2c is to a heap object of 0x1c bytes
+(`civ3/include/civ3/game/biq/flavor.h`), a class with a vtable (0x006899f0 /
+0x0066c900, its scalar deleting destructor), whose `std::vector` holds one
+group of flavours, 0x118 bytes each:
+
+| Field | Offset | Type | What |
+|---|---|---|---|
+| `vtable` | 0x00 | uint32 | |
+| `version` | 0x04 | int32 | the group's, 1: the reader throws on another |
+| `count` | 0x08 | int32 | the flavours, 7 from the reset |
+| `flavors` | 0x0c | `std::vector<Flavor>` | the allocator's byte, then first, last and end |
+
+| A flavour's field | Offset | Type | What |
+|---|---|---|---|
+| `version` | 0x000 | int32 | 1: the reader throws on another |
+| `name` | 0x004 | char[256] | |
+| `relation_count` | 0x104 | int32 | the group's count from the reset |
+| `relations` | 0x108 | `std::vector<int>` | one per flavour: the reset's 100 for itself, 50 for the others |
+
+| Function | Steam | GOG |
+|---|---|---|
+| the scenario's new object (its reset calls it): the old one deleted through its vtable, a new one constructed | 0x005a32a0 | 0x00595a70 |
+| constructor, scalar deleting destructor, destructor | 0x005372d0, 0x00537330, 0x00537350 | 0x0052ce40, 0x0052cea0, 0x0052cec0 |
+| reset: version 1, count 7, seven flavours of 100 and 50, named from the text (when it is loaded) | 0x00537420 | 0x0052cf90 |
+| reader `(file)`, and a flavour's `(file)` | 0x00537750, 0x00537150 | 0x0052d2c0, 0x0052ccc0 |
+| write `(file)` (`flavors_write`) | 0x005379c0 | 0x0052d530 |
+| the affinity of two sets of flavours `(bits, bits)`, which `compare_races` asks of RACE's `flavours` (`docs/re/players.md`): the mean of the relations between them, 100 where one is 100 or more, 50 for none | 0x00537c00 | 0x0052d770 |
+| `std::vector<Flavor>`'s `insert(where, n, &value)` (`flavor_vector_insert`), `erase(first, last)` (`flavor_vector_erase`) | 0x00537da0, 0x00538180 | 0x0052d900, 0x0052dcc0 |
+| a flavour's destructor (frees its relations), copy into new memory, assignment | 0x00537720, 0x00538240, 0x00538320 | 0x0052d290, 0x0052ddb0, 0x0052de90 |
+
+The reset, the reader and the write each make the vector as many flavours
+as the count: a default flavour on the stack (version 1, no name, 7
+relations of 0; the write's relations by `int_vector_resize`, 0x00583600 /
+0x00576770), then `insert` at the end of copies of it where the vector
+holds fewer, or `erase` of those past the count where it holds more, then
+the default's relations freed (`operator delete`). Nothing else sets the
+count: the object's other users (the affinity, the scenario's writer) only
+read it, so by a write the vector holds as many as the count, and the
+write's `insert` and `erase` never run in the game. The default's block of
+7 ints is allocated and freed on every write, and the hand-written write
+keeps it, as the heap's later blocks depend on it (`docs/re/heap.md`).
+
+The reader resets the object, reads the group's version (and throws on one
+other than 1) and count, makes the vector as many, and reads each flavour:
+its relations made the group's count first, then the flavour's reader,
+which resets it (version 1, no name, 7 relations), reads its version
+(throws on one other than 1), name and count, makes the relations as many
+and reads them, an int at a time. The benchmark has one group of seven
+flavours. The reset and the readers stay recompiled: they are the only
+code of the scenario's readers that throws (`docs/ARCHITECTURE.md`,
+"Exceptions"), and the reset's names come from the text.
+
+The write (`civ3/game/biq/flavor.cpp`, `native`), after the writer's FLAV
+tag: the group's version and count, the vector made as many, then each
+flavour's version, name and `relation_count`, and `relation_count` ints
+from its relations' start, whatever the vector holds (as PRTO's lists),
+each `fwrite(x, size, 1)`. A record the reader made writes what it read,
+with no record's length: not the shape of the other records' writes.
 
 ## The file
 
@@ -1132,9 +1183,9 @@ lacked them.
 The hand-written writes (`civ3/include/civ3/game/biq/writer.h`, each
 beside its record's reader, `native`) are VER#'s, CTZN's, CULT's, DIFF's,
 ERAS', ESPN's, EXPR's, GOOD's, TECH's, TFRM's and WSIZ's (#247), and
-BLDG's, GOVT's, RULE's, PRTO's, RACE's and TERR's (#248); the writer and
-the section writers call them directly, and the others (#249 to #252)
-through their guest ABI.
+BLDG's, GOVT's, RULE's, PRTO's, RACE's and TERR's (#248), and FLAV's
+object's ("FLAV", #249); the writer and the section writers call them
+directly, and the others (#250 to #252) through their guest ABI.
 
 The magic, the tags, the counts and VER#'s length are written from the
 locals whose addresses `fwrite` gets: the writer's magic from its path's
