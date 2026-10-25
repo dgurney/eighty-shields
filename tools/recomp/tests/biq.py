@@ -92,6 +92,14 @@ def names(rng: random.Random, lay, st, n: int, size: int) -> int:
 def government(rng: random.Random, lay, st, edge: int | None) -> int:
     """A government record: random bytes, with no relations, relations of
     its own, or borrowed ones."""
+    data = government_bytes(rng, lay, st, edge)
+    obj = lay.place(len(data), 0)
+    st.write(obj, data)
+    return obj
+
+
+def government_bytes(rng: random.Random, lay, st, edge: int | None) -> bytes:
+    """The bytes of government()'s record, its relations placed."""
     g = world.GOVERNMENT
     data = world.random_object(rng, g)
     e = edge if edge is not None else rng.choices(range(RECORD_EDGES), (1, 3, 1))[0]
@@ -99,14 +107,20 @@ def government(rng: random.Random, lay, st, edge: int | None) -> int:
     g.set(data, "relations", 0 if e == 0 else names(rng, lay, st, n, world.GOVERNMENT_RELATION))
     g.set(data, "relation_count", 0 if e == 0 and rng.random() < 0.9 else n)
     g.set(data, "relations_borrowed", int(e == 2))
-    obj = lay.place(g.size, 0)
-    st.write(obj, bytes(data))
-    return obj
+    return bytes(data)
 
 
 def civilization(rng: random.Random, lay, st, edge: int | None, vtable: int | None = None) -> int:
     """A civilization record: random bytes, its lists null, of its own or
     borrowed (the edge cases: each kind for all three lists), with names."""
+    data = civilization_bytes(rng, lay, st, edge, vtable)
+    obj = lay.place(len(data), 0)
+    st.write(obj, data)
+    return obj
+
+
+def civilization_bytes(rng: random.Random, lay, st, edge: int | None, vtable: int | None = None) -> bytes:
+    """The bytes of civilization()'s record, its lists placed."""
     c = world.CIVILIZATION
     data = world.random_object(rng, c)
     for names_field, borrowed, counted, size in world.CIVILIZATION_LISTS:
@@ -119,9 +133,7 @@ def civilization(rng: random.Random, lay, st, edge: int | None, vtable: int | No
     c.set(data, "aggression", rng.choice((-3, -2, 0, 1, 2, 3, rng.getrandbits(32))))
     if vtable is not None:
         c.set(data, "vtable", vtable)
-    obj = lay.place(c.size, 0)
-    st.write(obj, bytes(data))
-    return obj
+    return bytes(data)
 
 
 def scenario(rng: random.Random, lay, st, tag: str, edge: int | None, vtable: int) -> int:

@@ -227,7 +227,16 @@ size)` (each a record's length placeholder first, then its fields, then
 the length, the bytes written, over the placeholder). They keep the length
 in the stream's argument slot. TERR's writes `landmark_mining_bonus` again
 in the place of the dword that its reader does not keep; `conquests.biq`
-has that.
+has that. It copies it to a local of its frame and writes it from there,
+and it sets `unknown_80` to 3, the constructor's value, in the record before
+it writes it, so that a record read without it (0) is written and left
+with 3. PRTO's writes a list as its own field, its count and `count` ints
+from the vector's start, whatever the vector's size, each copied to a
+local first; it writes an int only while the length so far (the sum of
+what `fwrite` gave) is at least 4, a copy of the reader's test of what is
+left, which holds after the first field for a stream that takes every
+byte. How the writes' counts and the readers' compare is in "Loading and
+writing".
 
 ### Unit types
 
@@ -343,9 +352,9 @@ its callers merge the rest of eax, the record's address, which it leaves 0
 or 1 as a bool. They call the vector's
 methods, which stay recompiled, as the original does. GOOD's section is
 the loader's, and the writers are the scenario writer's ("Loading and
-writing"). GOOD's records' write is hand-written too, `native`
-(`resource::write`, "Loading and writing"); PRTO's and TERR's stay
-recompiled (#248). The tester stubs the C runtime's array iterators,
+writing"). The records' writes are hand-written too, `native`
+(`resource::write`, `unit_type::write`, `terrain::write`, "Loading and
+writing"). The tester stubs the C runtime's array iterators,
 which call the copies of the constructors and destructors that the code
 passes by their game entries, and the error message
 (`tools/recomp/tests/README.md`); the copies of `default_landmark` hold its
@@ -369,21 +378,20 @@ inline in the loader (0x005a1ab0 / 0x00594290: TECH at 0x005a1f59 to
 0x005a1ff4 / 0x00594742 to 0x005947d2, CTZN at 0x005a207b to 0x005a2118 /
 0x00594864 to 0x005948f6), which is hand-written ("Loading and writing"), as
 are the section writers (with the writer, which writes BLDG and CTZN
-itself). Of the records' writes, TECH's and CTZN's are hand-written,
-`native` ("Loading and writing"); BLDG's, GOVT's and RACE's stay
-recompiled (#248).
+itself). The records' writes are hand-written too, `native` ("Loading
+and writing").
 
 | Function | Steam | GOG | Convention |
 |---|---|---|---|
-| BLDG: init*, read(file)*, write(file) | 0x005ef170, 0x005ef790, 0x005ef330 | 0x005df920, 0x005dff40, 0x005dfae0 | `ret`, `ret 4`, `ret 4` |
+| BLDG: init*, read(file)*, write(file)* | 0x005ef170, 0x005ef790, 0x005ef330 | 0x005df920, 0x005dff40, 0x005dfae0 | `ret`, `ret 4`, `ret 4` |
 | BLDG: resize(count)*, section reader(file)* | 0x005a91e0, 0x005a2820 | 0x0059b6a0, 0x00594ff0 | `ret 4` |
 | TECH: init*, read*, write*, resize*, section writer* | 0x005f7c30, 0x005f7e00, 0x005f7c90, 0x005a9f00, 0x005a5340 | 0x005e83e0, 0x005e85b0, 0x005e8440, 0x0059c2c0, 0x00597ac0 | |
 | CTZN: constructor*, read*, write*, resize* | 0x005efd90, 0x005eff20, 0x005efe00, 0x005a93a0 | 0x005e0540, 0x005e06d0, 0x005e05b0, 0x0059b820 | |
 | GOVT: constructor*, destructor*, deleting destructor (vtable slot 0, `ret 4`) | 0x005f3280, 0x004039a0, 0x00403930 | 0x005e3a20, 0x004034d0, 0x00403460 | |
-| GOVT: set_relations(count, allocate)* (`ret 8`), read*, write, resize*, section reader* | 0x005f31e0, 0x005f36e0, 0x005f3380, 0x005a9a70, 0x005a3310 | 0x005e3980, 0x005e3e80, 0x005e3b20, 0x0059be40, 0x00595ae0 | |
+| GOVT: set_relations(count, allocate)* (`ret 8`), read*, write*, resize*, section reader* | 0x005f31e0, 0x005f36e0, 0x005f3380, 0x005a9a70, 0x005a3310 | 0x005e3980, 0x005e3e80, 0x005e3b20, 0x0059be40, 0x00595ae0 | |
 | RACE: base constructor*, constructor*, destructor* | 0x005f5420, 0x005aa320, 0x005a9040 | 0x005e5bc0, 0x0059c660, 0x0059b500 | |
 | RACE: set_city_names, set_military_leaders, set_scientific_leaders (count, allocate)* (`ret 8`) | 0x005f5610, 0x005f5670, 0x005f56d0 | 0x005e5db0, 0x005e5e10, 0x005e5e70 | |
-| RACE: read*, assign(src)* (returns `this`), write, resize*, section reader*, section writer* | 0x005f5b60, 0x005f6160, 0x005f5740, 0x005a9d90, 0x005a3a10, 0x005a5240 | 0x005e6300, 0x005e6900, 0x005e5ee0, 0x0059c150, 0x005961f0, 0x005979d0 | |
+| RACE: read*, assign(src)* (returns `this`), write*, resize*, section reader*, section writer* | 0x005f5b60, 0x005f6160, 0x005f5740, 0x005a9d90, 0x005a3a10, 0x005a5240 | 0x005e6300, 0x005e6900, 0x005e5ee0, 0x0059c150, 0x005961f0, 0x005979d0 | |
 | exception handlers: the resizes of BLDG, TECH, CTZN, GOVT, RACE; RACE's section reader | 0x0067f5fb, 0x0067f7bb, 0x0067f63b, 0x0067f6bb, 0x0067f77b; 0x0067f539 | 0x0066128b, 0x0066144b, 0x006612cb, 0x0066134b, 0x0066140b; 0x006611c9 | |
 
 The code is the same in both releases but for scheduling, and for the BLDG
@@ -669,7 +677,7 @@ index, without checking the count.
 | resize: CITY, CLNY, LEAD, SLOC, UNIT | the table above | | yes (below) |
 | the records' destructor with nothing to free | 0x00403a40 | 0x005f9920 | no: an empty function |
 | GAME constructor, reset, destructor, set_playable_civ_count `(n)`, reader `(file, float version)` | 0x005f1b70, 0x005f1c60, 0x004d1100, 0x005f2e70, 0x005f1f40 | 0x005e2360, 0x005e2450, 0x004c94b0, 0x005e3610, 0x005e26e0 | yes |
-| RULE reset, destructor, scalar deleting destructor (its vtable's one slot), reader, section reader | 0x005f6870, 0x004d1050, 0x004d10a0, 0x005f7130, 0x005a3bc0 | 0x005e7020, 0x004c9400, 0x004c9450, 0x005e78e0, 0x005963a0 | yes |
+| RULE reset, destructor, scalar deleting destructor (its vtable's one slot), reader, section reader, write | 0x005f6870, 0x004d1050, 0x004d10a0, 0x005f7130, 0x005a3bc0, 0x005f6b70 | 0x005e7020, 0x004c9400, 0x004c9450, 0x005e78e0, 0x005963a0, 0x005e7320 | yes |
 
 All are thiscall; the readers pop their file (`ret 4`), GAME's its version
 too (`ret 8`). The record functions of a section are the same code in both
@@ -1081,10 +1089,51 @@ written, the bytes that the constructor or the init left as they were
 where the file did not have them among them (WSIZ's `unknown_0c`, TECH's
 `icon`).
 
+The writes of records of variable length (BLDG's has none: it is BLDG's
+fields alone) write each count as a field, then what it counts, as one
+`fwrite`: GOVT's relations (`relation_count * 12` bytes), RULE's
+spaceship parts (`* 4`) and culture levels' names (`* 64`), RACE's city
+names (`* 24`), military and scientific leaders (`* 32`), TERR's resource
+bits (`(count + 7) >> 3`, `sar`), and PRTO's lists, int by int (above).
+Each array is written only where the record has both a count that is not 0
+and the array (PRTO's ints whatever the vector holds). The counts against
+their readers:
+
+- Every count a write writes is one its reader reads, in the same place,
+  and the reader reads the array where it has allocated it and all of it
+  is left, so a record that the game read writes what it read.
+- A count without its array (a null pointer: a RACE list or GOVT's
+  relations that `set_*(count, false)` borrows none for, RULE's arrays
+  where the allocation failed) is written without it, but its reader
+  allocates for the count and reads the array from the fields that follow:
+  such a file does not read back as it was written. The scenario's records
+  come from their readers (RACE's through `assign`, which copies the lists
+  that the read record allocated), which allocate for every count but a
+  failed allocation's.
+- RULE's reader clamps the spaceship parts' count to 0 to 100 before it
+  allocates; the write writes the count as it is, and whatever its array
+  holds of it. A count the reader made is never above 100.
+- A negative count is written as it is, and its array, if any, as the
+  `fwrite` of a size that wraps (GOVT's, RACE's, RULE's) or of a negative
+  `sar` (TERR's), whose bytes the readers cannot read back either.
+- PRTO's ints go by the list's count, not its vector's size, which its
+  reader makes the count; a list whose vector holds fewer reads past it.
+  Where the length so far is below 4 (a stream that took nothing), the
+  count is written without its ints.
+
+The fields that nothing set are written as the record holds them, as the
+small records' are: GOVT's `unknown_18` and `unknown_1c4` (the constructor
+leaves them), RULE's `unknown_90`, `unknown_94` and `unknown_cc` (reset
+leaves them), PRTO's `old_orders` and `old_air_missions` (the reset leaves
+them, and the section reader clears them only for a file before 10.0),
+BLDG's `description` and `flavours` (the init leaves them), where the file
+lacked them.
+
 The hand-written writes (`civ3/include/civ3/game/biq/writer.h`, each
 beside its record's reader, `native`) are VER#'s, CTZN's, CULT's, DIFF's,
-ERAS', ESPN's, EXPR's, GOOD's, TECH's, TFRM's and WSIZ's; the writer and
-the section writers call them directly, and the others (#248 to #252)
+ERAS', ESPN's, EXPR's, GOOD's, TECH's, TFRM's and WSIZ's (#247), and
+BLDG's, GOVT's, RULE's, PRTO's, RACE's and TERR's (#248); the writer and
+the section writers call them directly, and the others (#249 to #252)
 through their guest ABI.
 
 The magic, the tags, the counts and VER#'s length are written from the

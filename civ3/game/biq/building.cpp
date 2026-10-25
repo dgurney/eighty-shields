@@ -1,13 +1,15 @@
 // The scenario's buildings, its BLDG section (docs/re/bic.md, "BLDG, TECH,
-// GOVT, RACE and CTZN"): a record's init and reader, the array's resize and
-// the section's reader. The code is the same in both releases but for the
-// test of the section reader's version compares, which differs for a NaN.
+// GOVT, RACE and CTZN"): a record's init, reader and write, the array's
+// resize and the section's reader. The code is the same in both releases but
+// for the test of the section reader's version compares, which differs for a
+// NaN.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
 #include "records.h"
 #include "version.h"
 #include "civ3/game/biq/section_readers.h"
+#include "civ3/game/biq/writer.h"
 
 CIV3_HAND_WRITTEN(biq_building_init);
 CIV3_HAND_WRITTEN(biq_building_read);
@@ -171,3 +173,21 @@ void civ3::biq::read_buildings(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 }
 
 CIV3_ADAPTER(scenario_read_buildings, civ3::biq::read_buildings);
+
+// write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
+// in the reader's order, the resources as one as it reads them. Returns
+// fseek's result.
+int32_t civ3::biq::building::write(rc::Cpu& c, Building b, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	w.fields(b.description(), b.name(), b.civilopedia(), b.doubles_happiness_of(), b.gain_in_every_city(),
+	         b.gain_on_continent(), b.required_building(), b.cost(), b.culture(), b.bombard_defence(),
+	         b.naval_bombard_defence(), b.defence_bonus(), b.naval_defence_bonus(), b.maintenance(),
+	         b.happy_all_cities(), b.happy(), b.unhappy_all_cities(), b.unhappy(), b.required_building_count(),
+	         b.air_power(), b.naval_power(), b.pollution(), b.production(), b.required_government(),
+	         b.spaceship_part(), b.required_tech(), b.obsolete_by(), b.required_resources(), b.flags(),
+	         b.characteristics(), b.small_wonder_flags(), b.wonder_flags(), b.armies_required(), b.flavours(),
+	         b.format(), b.unit_produced(), b.unit_frequency());
+	return w.finish();
+}
+
+CIV3_ADAPTER(biq_building_write, civ3::biq::building::write);

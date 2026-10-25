@@ -1,6 +1,7 @@
 // The scenario's GAME and RULE objects (docs/re/bic.md, "The other
-// sections"): their constructors, resets, destructors, record readers and
-// the GAME object's setter of its playable civilizations. The code is the
+// sections"): their constructors, resets, destructors, record readers, the
+// RULE record's write and the GAME object's setter of its playable
+// civilizations. The code is the
 // same in both releases but for GOG's reset of the GAME object, whose
 // compiler calls the clamp once for equal values and copies "Unknown" a byte
 // at a time, and the GAME reader's test of the version, which differs only
@@ -12,6 +13,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/reader.h"
+#include "civ3/game/biq/writer.h"
 #include "civ3/override.h"
 #include "version.h"
 
@@ -357,6 +359,35 @@ CIV3_THISCALL(biq_rules_read, 1) {
 	          {r.flag_unit().addr, 4}, {r.upgrade_cost().addr, 4}});
 	return in.finish();
 }
+
+// write(file): the RULE record (civ3/include/civ3/game/biq/writer.h), its
+// fields in the reader's order, each array as one after its count where the
+// record has both a count and the array. The counts are written as they are:
+// the reader clamps the parts' to 0 to 100 and allocates for the names'.
+// Returns fseek's result.
+int32_t civ3::biq::rules::write(rc::Cpu& c, Rules r, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	w.fields(r.city_level_names(), r.spaceship_part_count());
+	if (const uint32_t n = static_cast<uint32_t>(r.spaceship_part_count().get()); n && r.spaceship_parts())
+		w.field(r.spaceship_parts().get(), n << 2);
+	w.fields(r.advanced_barbarian(), r.basic_barbarian(), r.barbarian_sea_unit(), r.cities_per_army(),
+	         r.hurry_turn_penalty(), r.draft_turn_penalty(), r.shield_cost_in_gold(), r.fortress_defence_bonus(),
+	         r.citizens_per_happy_face(), r.unknown_90(), r.unknown_94(), r.forest_shields(),
+	         r.shield_value_in_gold(), r.citizen_value_in_shields(), r.default_difficulty(),
+	         r.battle_created_unit(), r.build_army_unit(), r.building_defence_bonus(), r.citizen_defence_bonus(),
+	         r.default_money_resource(), r.air_intercept_chance(), r.stealth_intercept_chance(),
+	         r.starting_treasury(), r.unknown_cc(), r.food_per_citizen(), r.river_defence_bonus(), r.riot_chance(),
+	         r.scout_unit(), r.captured_unit(), r.road_movement_rate(), r.start_unit_1(), r.start_unit_2(),
+	         r.love_king_min_population(), r.city_level_defence_bonus(), r.city_level_max_size(),
+	         r.fortification_defence_bonus(), r.culture_level_count());
+	if (const uint32_t n = static_cast<uint32_t>(r.culture_level_count().get()); n && r.culture_level_names())
+		w.field(r.culture_level_names().get(), n << 6);
+	w.fields(r.border_expansion_multiplier(), r.border_factor(), r.future_tech_cost(), r.golden_age_turns(),
+	         r.max_research_turns(), r.min_research_turns(), r.flag_unit(), r.upgrade_cost());
+	return w.finish();
+}
+
+CIV3_ADAPTER(biq_rules_write, civ3::biq::rules::write);
 
 namespace civ3::biq::game_setup {
 

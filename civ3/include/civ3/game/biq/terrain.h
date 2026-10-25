@@ -1,10 +1,12 @@
 // The scenario's terrains, its TERR section (docs/re/bic.md, "PRTO, TERR and
 // GOOD"): always 14 records, by the terrain types of the tiles (Tile's
 // desert to ocean), whose fields are the file's from the record's length on
-// and the same in both releases. The readers and the constructor are in
-// civ3/game/biq/terrain.cpp.
+// and the same in both releases. The readers, the write and the constructor
+// are in civ3/game/biq/terrain.cpp.
 #pragma once
 
+#include "civ3/crt/runtime.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3::biq {
@@ -118,4 +120,14 @@ struct Terrain : View<Terrain, TerrainLayout> {
 	static constexpr int32_t default_disease_strength = 50;
 };
 
+namespace terrain {
+
+// write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
+int32_t write(rc::Cpu& c, Terrain t, gaddr<CrtFile> file);
+
+} // namespace terrain
+
 } // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::terrain::write, terrain_write);

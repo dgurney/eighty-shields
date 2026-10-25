@@ -8,6 +8,8 @@
 // civ3/game/biq/civilization.cpp.
 #pragma once
 
+#include "civ3/crt/runtime.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3::biq {
@@ -150,4 +152,14 @@ struct Civilization : View<Civilization, CivilizationLayout> {
 	static constexpr int32_t most = 32;
 };
 
+namespace civilization {
+
+// write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
+int32_t write(rc::Cpu& c, Civilization r, gaddr<CrtFile> file);
+
+} // namespace civilization
+
 } // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::civilization::write, biq_civilization_write);

@@ -37,7 +37,9 @@ Kinds (README.md, "overrides"):
   the count of every section's records small, 0 or negative (the same for
   each in the edge states), the arrays of as many records of random bytes
   where the records' writes are hand-written (those that stay recompiled
-  are stubs), and the first human player among the LEAD records or -1;
+  are stubs), with the arrays and lists of their own that GOVT, PRTO, RACE,
+  TERR and the RULE object have, and the first human player among the LEAD
+  records or -1;
 - biqfile-mask: the request mask, five words: all, none, the default
   rules', a group's, and words of random bits;
 - biqfile-title and biqfile-description (globals): the game's scenario's
@@ -109,12 +111,25 @@ NAMES = [b"s.biq", b"d\\s.biq", b"s", b".biq", b"a.b.biq", b"S.BIQ"]
 # with the size of a record where the record's write is hand-written and
 # reads it, else 0: a stub reads none, and the data region has no room for
 # every record of all; the counts that biqfile-written's edge states give
-# them all.
+# them all. The records of GOVT, PRTO, RACE and TERR are those of their
+# writes' own tests (WRITTEN_RECORDS), with their arrays and lists.
 WRITTEN_BY_HAND = {"culture", "difficulty", "era", "espionage", "experience", "worker_job", "world_size"}
-WRITTEN = {0x878: (0xBA4, 0), 0x880: (0xBA8, 0x80), 0x89C: (0x3CCC, 0x5C), 0x8A0: (0x3CD0, 0),
-           0x8A8: (0x3CD8, 0), 0x8AC: (0x3CC8, 0), 0x8B4: (0x3E18, 0x74), 0x8BC: (0x3E20, 0)} | {
+WRITTEN = {0x878: (0xBA4, 0x110), 0x880: (0xBA8, 0x80), 0x89C: (0x3CCC, 0x5C), 0x8A0: (0x3CD0, 0x1E8),
+           0x8A8: (0x3CD8, 0x138), 0x8AC: (0x3CC8, 0x974), 0x8B4: (0x3E18, 0x74), 0x8BC: (0x3E20, 0xF0)} | {
     sections.SCENARIO.offset(count): (sections.SCENARIO.offset(field), size if name in WRITTEN_BY_HAND else 0)
     for name, (count, field, size, _) in sections.SECTIONS.items()}
+WRITTEN_RECORDS = {0x8A0: lambda rng, lay, st: biq.government_bytes(rng, lay, st, None),
+                   0x8A8: lambda rng, lay, st: rules.unit_type(rng, lay, st, None),
+                   0x8AC: lambda rng, lay, st: biq.civilization_bytes(rng, lay, st, None),
+                   0x8BC: lambda rng, lay, st: rules.terrain(rng, lay, st, None)}
+# The most records of a section whose write is hand-written: two, and one
+# of RACE (0x974 bytes each) and GOVT (0x1e8), so that the data region holds
+# all the sections' records with their lists beside the writer's stream
+# and path.
+WRITTEN_MOST = {0x8AC: 1, 0x8A0: 1}
+WRITTEN_MOST_OTHERS = 2
+# The RULE object, which the writer writes from the scenario.
+RULES_OBJECT = 0x3CDC
 WRITTEN_COUNTS = [0, 1, 3, M32, 0x80000000]
 
 KINDS = {"biqfile-scenario": len(sections.VERSIONS), "biqfile-mask": len(MASKS), "biqfile-path": len(PATHS),
@@ -377,9 +392,14 @@ def written(rng: random.Random, lay, st, edge: int | None) -> int:
     """The scenario that the writer writes: every section's count small, 0
     or negative (each WRITTEN_COUNTS[edge] in the edge states), its arrays
     as many records of random bytes where the records' writes are
-    hand-written (WRITTEN), and the first human player one of the LEAD
-    records, or -1."""
+    hand-written (WRITTEN), with their own arrays and lists where they have
+    them, the RULE object's arrays of a few elements or none, and the first
+    human player one of the LEAD records, or -1."""
+    # The arrays that sections.py's scenario places are replaced below: their
+    # room is given back.
+    mark = len(lay.used)
     obj = sections.scenario_object(rng, lay, st, edge)
+    del lay.used[mark + 1:]
 
     def count() -> int:
         return WRITTEN_COUNTS[edge] if edge is not None else rng.randrange(4) if rng.random() < 0.85 else \
@@ -387,9 +407,23 @@ def written(rng: random.Random, lay, st, edge: int | None) -> int:
 
     for at, (array, size) in WRITTEN.items():
         n = count()
+        if size and n < 0x80000000:
+            n = min(n, WRITTEN_MOST.get(at, WRITTEN_MOST_OTHERS))
         st.write(obj + at, d(n))
         records = n if size and n < 0x80000000 else 0
-        st.write(obj + array, d(sections.array(rng, lay, st, records, size)))
+        if at in WRITTEN_RECORDS and records:
+            data = b"".join(WRITTEN_RECORDS[at](rng, lay, st) for _ in range(records))
+            a = lay.place(len(data), 0)
+            st.write(a, data)
+        else:
+            a = sections.array(rng, lay, st, records, size)
+        st.write(obj + array, d(a))
+    # The RULE object's arrays, as section-object:rules has them.
+    for ptr, cnt, elem in sections.OBJECTS["rules"][1]:
+        n = rng.randrange(4)
+        a = sections.array(rng, lay, st, n, elem) if n and rng.random() < 0.9 else 0
+        st.write(obj + RULES_OBJECT + ptr, d(a))
+        st.write(obj + RULES_OBJECT + cnt, d(n))
     st.write(obj + FIRST_HUMAN_PLAYER, d(rng.choice((-1, 0, 1, 2, 0x80000000))))
     return obj
 

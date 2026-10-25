@@ -1,12 +1,13 @@
 // The scenario's governments, its GOVT section (docs/re/bic.md, "BLDG, TECH,
-// GOVT, RACE and CTZN"): a record's constructor, destructor, relations and
-// reader, the array's resize and the section's reader. The code is the same
-// in both releases.
+// GOVT, RACE and CTZN"): a record's constructor, destructor, relations,
+// reader and write, the array's resize and the section's reader. The code is
+// the same in both releases.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
 #include "records.h"
 #include "civ3/game/biq/section_readers.h"
+#include "civ3/game/biq/writer.h"
 
 CIV3_HAND_WRITTEN(biq_government_construct);
 CIV3_HAND_WRITTEN(biq_government_destruct);
@@ -197,3 +198,24 @@ void civ3::biq::read_governments(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 }
 
 CIV3_ADAPTER(scenario_read_governments, civ3::biq::read_governments);
+
+// write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
+// in the reader's order: the relations' count, then the relations as one
+// where the record has both a count and an array, whatever their count. A
+// count without an array is written without relations, which the reader
+// would then read from the fields after it. Returns fseek's result.
+int32_t civ3::biq::government::write(rc::Cpu& c, Government g, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	w.fields(g.is_default(), g.is_transition(), g.requires_maintenance(), g.unknown_18(), g.tile_penalty(),
+	         g.trade_bonus(), g.name(), g.civilopedia(), g.ruler_titles(), g.corruption(), g.immune_to(),
+	         g.diplomat_level(), g.spy_level(), g.relation_count());
+	if (const uint32_t n = static_cast<uint32_t>(g.relation_count().get()); n && g.relations())
+		w.field(g.relations().get(), n * relation_size);
+	w.fields(g.hurrying(), g.assimilation(), g.draft_limit(), g.military_police_limit(), g.ruler_title_pairs(),
+	         g.required_tech(), g.rate_cap(), g.worker_rate(), g.unknown_1c4());
+	w.field(g.free_units().addr, 0x14);
+	w.fields(g.war_weariness(), g.xenophobic(), g.force_resettlement());
+	return w.finish();
+}
+
+CIV3_ADAPTER(biq_government_write, civ3::biq::government::write);

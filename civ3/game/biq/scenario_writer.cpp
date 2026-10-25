@@ -30,17 +30,11 @@
 
 #include <type_traits>
 
-CIV3_RECOMPILED(biq_building_write);
 CIV3_RECOMPILED(flavors_write);
-CIV3_RECOMPILED(biq_government_write);
-CIV3_RECOMPILED(biq_rules_write);
-CIV3_RECOMPILED(unit_type_write);
 CIV3_RECOMPILED(biq_city_write);
 CIV3_RECOMPILED(biq_colony_write);
 CIV3_RECOMPILED(biq_leader_write);
-CIV3_RECOMPILED(biq_civilization_write);
 CIV3_RECOMPILED(biq_start_location_write);
-CIV3_RECOMPILED(terrain_write);
 CIV3_RECOMPILED(biq_unit_write);
 CIV3_RECOMPILED(biq_game_setup_write);
 CIV3_RECOMPILED(world_characteristics_write);
@@ -149,7 +143,7 @@ void civ3::biq::write_leaders(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 
 void civ3::biq::write_civilizations(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	section(c, file.addr, Civilization::tag, s.civilization_count(), s.civilizations().addr,
-	        elem_size<Civilization>, write_record<civ3_biq_civilization_write>);
+	        elem_size<Civilization>, write_record<civilization::write>);
 }
 
 void civ3::biq::write_start_locations(Cpu& c, Scenario s, gaddr<CrtFile> file) {
@@ -163,7 +157,7 @@ void civ3::biq::write_techs(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 
 void civ3::biq::write_terrains(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	section(c, file.addr, Terrain::tag, s.terrain_count(), s.terrains().addr, elem_size<Terrain>,
-	        write_record<civ3_terrain_write>);
+	        write_record<terrain::write>);
 }
 
 void civ3::biq::write_worker_jobs(Cpu& c, Scenario s, gaddr<CrtFile> file) {
@@ -257,7 +251,7 @@ int32_t civ3::biq::write_file(Cpu& c, Scenario s, gaddr<const char> path, gaddr<
 		records(c, depth, f, count, array, size, write);
 	};
 	inline_section(0, 1, Building::tag, s.building_count(), s.buildings().addr, elem_size<Building>,
-	               write_record<civ3_biq_building_write>);
+	               write_record<building::write>);
 	inline_section(0, 2, Citizen::tag, s.citizen_count(), s.citizens().addr, elem_size<Citizen>,
 	               write_record<citizen::write>);
 	inline_section(0, 4, Culture::tag, s.culture_count(), s.cultures().addr, elem_size<Culture>,
@@ -277,14 +271,14 @@ int32_t civ3::biq::write_file(Cpu& c, Scenario s, gaddr<const char> path, gaddr<
 	inline_section(0, 0x80, Resource::tag, s.resource_count(), s.resources().addr, elem_size<Resource>,
 	               write_record<resource::write>);
 	inline_section(0, 0x100, Government::tag, s.government_count(), s.governments().addr, elem_size<Government>,
-	               write_record<civ3_biq_government_write>);
+	               write_record<government::write>);
 	if (wanted(0, 0x200)) {
 		put(c, depth, f, high, Rules::tag);
 		put(c, depth, f, low, 1);
-		method_at(c, depth, civ3_biq_rules_write, s.rules().addr, {f});
+		write_record<rules::write>(c, depth, f, s.rules().addr);
 	}
 	inline_section(0, 0x400, UnitType::tag, s.unit_type_count(), s.unit_types().addr, elem_size<UnitType>,
-	               write_record<civ3_unit_type_write>);
+	               write_record<unit_type::write>);
 	// The others by their writers, in this order.
 	const gaddr<CrtFile> file(f);
 	if (wanted(0, 0x800)) direct_at<write_civilizations>(c, depth, s, file);

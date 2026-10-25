@@ -1,7 +1,7 @@
 // The unit types' records (docs/re/bic.md, "PRTO, TERR and GOOD"): their
 // constructor, reset and destructor, the scenario's resize of their array,
-// the reader of a record and of its lists, and the PRTO section's reader,
-// which sets up what files of older versions lack. The code is the same in
+// the reader of a record and of its lists, the record's write, and the PRTO
+// section's reader, which sets up what files of older versions lack. The code is the same in
 // both releases but for where the list's reader keeps its numbers.
 //
 // The lists are MSVC 6's std::vector<int>, whose methods stay recompiled
@@ -11,6 +11,7 @@
 #include "version.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/section_readers.h"
+#include "civ3/game/biq/writer.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 
@@ -294,6 +295,40 @@ CIV3_THISCALL(unit_type_read, 2) {
 	t.cost_format() = UnitType::current_cost_format;
 	return in.finish();
 }
+
+// write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
+// in the reader's order; of each list its own field, its count and then
+// `count` ints from the vector's first, whatever its size, each copied to a
+// local and written from there, but only while the length so far is at
+// least 4, as if it were the reader's test of what is left. Returns fseek's
+// result.
+int32_t civ3::biq::unit_type::write(rc::Cpu& c, UnitType t, gaddr<CrtFile> file) {
+	// The local, below the length in the file's slot; the calls are below it.
+	const uint32_t item = c.esp - 4;
+	RecordWriter w(c, file, c.esp + 4, 4);
+	const auto list = [&](const IntList& l) {
+		w.fields(l.unknown_0(), l.count());
+		for (int32_t i = 0; i < l.count(); ++i) {
+			if (w.written() < 4) continue;
+			rc::wr32(c.mem, item, static_cast<uint32_t>(l.items().first()[static_cast<uint32_t>(i)].get()));
+			w.field(item, 4);
+		}
+	};
+	w.fields(t.zone_of_control(), t.name(), t.civilopedia_entry(), t.bombard_strength(), t.bombard_range(),
+	         t.capacity(), t.shield_cost(), t.defence(), t.icon(), t.attack(), t.operational_range(),
+	         t.population_cost(), t.rate_of_fire(), t.movement(), t.required_tech(), t.upgrade_to(),
+	         t.required_resources(), t.abilities(), t.ai_strategies(), t.available_to(), t.old_orders(),
+	         t.old_air_missions(), t.unit_class(), t.base_type(), t.hit_point_bonus(), t.actions(),
+	         t.bombard_effects(), t.ignore_movement_cost(), t.requires_support(), t.cost_format(), t.unknown_d8());
+	list(t.unit_telepads());
+	w.fields(t.enslave_results_in());
+	list(t.stealth_targets());
+	list(t.building_telepads());
+	w.fields(t.creates_craters(), t.worker_strength(), t.more_abilities(), t.air_defence());
+	return w.finish();
+}
+
+CIV3_ADAPTER(unit_type_write, civ3::biq::unit_type::write);
 
 // resize(count), the scenario's (records.h).
 CIV3_THISCALL(unit_types_resize, 1) {

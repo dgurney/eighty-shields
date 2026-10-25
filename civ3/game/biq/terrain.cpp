@@ -1,14 +1,15 @@
 // The terrains' records (docs/re/bic.md, "PRTO, TERR and GOOD"): their
 // constructor and destructor, the bits of the resources they can have, the
 // methods of their flags that the TERR section's reader calls, the
-// scenario's resize of their array, the reader of a record and the TERR
-// section's reader, which converts a file of 12 terrains to 14 and sets up
+// scenario's resize of their array, the reader and write of a record and the
+// TERR section's reader, which converts a file of 12 terrains to 14 and sets up
 // what files of older versions lack. The code is the same in both releases.
 
 #include "records.h"
 #include "version.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/section_readers.h"
+#include "civ3/game/biq/writer.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 
@@ -184,6 +185,37 @@ CIV3_THISCALL(terrain_set_disease_strength, 1) {
 	t.disease_strength() = static_cast<int32_t>(A(0));
 	return A(0);
 }
+
+// write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
+// in the reader's order: the resources' count, then their bits where the
+// record has both a count and bits; unknown_80 set to 3 first, as the
+// constructor has it; and in the place of the dword that the reader drops,
+// landmark_mining_bonus again, copied to a local and written from there.
+// Returns fseek's result.
+int32_t civ3::biq::terrain::write(rc::Cpu& c, Terrain t, gaddr<CrtFile> file) {
+	// The local, below the length in the file's slot; the calls are below it.
+	const uint32_t again = c.esp - 4;
+	RecordWriter w(c, file, c.esp + 4, 4);
+	w.fields(t.resource_count());
+	if (const int32_t n = t.resource_count(); n && t.resource_bits()) w.field(t.resource_bits().get(), bit_bytes(n));
+	w.fields(t.name(), t.civilopedia_entry(), t.irrigation_bonus(), t.mining_bonus(), t.road_bonus(),
+	         t.defence_bonus(), t.movement_cost());
+	w.field(t.food().addr, 0xc);
+	w.fields(t.worker_job(), t.pollution_effect(), t.allow_cities(), t.allow_colonies(), t.impassable(),
+	         t.impassable_by_wheeled(), t.allow_airfields(), t.allow_forts(), t.allow_outposts(),
+	         t.allow_radar_towers());
+	t.unknown_80() = 3;
+	w.fields(t.unknown_80(), t.landmark_enabled(), t.landmark_food(), t.landmark_shields(), t.landmark_commerce(),
+	         t.landmark_irrigation_bonus(), t.landmark_mining_bonus(), t.landmark_road_bonus(),
+	         t.landmark_movement_cost(), t.landmark_defence_bonus(), t.landmark_name(),
+	         t.landmark_civilopedia_entry());
+	rc::wr32(c.mem, again, static_cast<uint32_t>(t.landmark_mining_bonus().get()));
+	w.field(again, 4);
+	w.fields(t.flags(), t.disease_strength());
+	return w.finish();
+}
+
+CIV3_ADAPTER(terrain_write, civ3::biq::terrain::write);
 
 // read(stream): the record from its length on (docs/re/bic.md), with new
 // bits for the resources when the record has their count; the flags of a

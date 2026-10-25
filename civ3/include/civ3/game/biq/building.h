@@ -1,9 +1,11 @@
 // A scenario's BLDG record, a building type (docs/re/bic.md, "BLDG, TECH,
 // GOVT, RACE and CTZN"): its fields as in the BIQ file, which the record's
-// reader (civ3/game/biq/building.cpp) reads from the length on. The same in
-// both releases.
+// reader and write (civ3/game/biq/building.cpp) take from the length on. The
+// same in both releases.
 #pragma once
 
+#include "civ3/crt/runtime.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3::biq {
@@ -168,4 +170,14 @@ struct Building : View<Building, BuildingLayout> {
 	static constexpr uint32_t treasury_interest = 1u << 3;
 };
 
+namespace building {
+
+// write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
+int32_t write(rc::Cpu& c, Building b, gaddr<CrtFile> file);
+
+} // namespace building
+
 } // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::building::write, biq_building_write);

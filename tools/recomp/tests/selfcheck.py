@@ -1129,6 +1129,14 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "biq", "tech.cpp"), ("t.flags(),\n\t         t.flavours()", "t.flavours(),\n\t         t.flags()", 1))),
     ("biq_world_size_write", "leaves out the unknown bytes", planted_source(
         os.path.join("game", "biq", "world_size.cpp"), ("r.tech_rate(), r.unknown_0c(), r.name()", "r.tech_rate(), r.name()", 1))),
+    ("biq_government_write", "writes the relations without their array's test", planted_source(
+        os.path.join("game", "biq", "government.cpp"), ("n && g.relations())", "n)", 1))),
+    ("unit_type_write", "writes the lists' ints whatever the length", planted_source(
+        os.path.join("game", "biq", "unit_type.cpp"), ("if (w.written() < 4) continue;", "", 1))),
+    ("terrain_write", "leaves unknown_80 as it was", planted_source(
+        os.path.join("game", "biq", "terrain.cpp"), ("\tt.unknown_80() = 3;\n\tw.fields(", "\tw.fields(", 1))),
+    ("biq_civilization_write", "writes the scientific leaders before the diplomacy text", planted_source(
+        os.path.join("game", "biq", "civilization.cpp"), ("r.format(), r.diplomacy_text());\n\twrite_list(w, c, r.addr, scientific_leaders);", "r.format());\n\twrite_list(w, c, r.addr, scientific_leaders);\n\tw.fields(r.diplomacy_text());", 1))),
     # The PCX decoders' (the pcx test, with the edge cases and the lines),
     # each in Steam's code and in GOG's.
     ("pcx_decode8", "and pcx_decode16 take a run one pixel longer", planted_pcx(

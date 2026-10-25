@@ -35,6 +35,10 @@ public:
 	// Fields of a view, one after the other, each as many bytes as its type.
 	template <class... F> void fields(const F&... f) { (field(f.addr, elem_size<F>), ...); }
 
+	// What the fields' fwrites gave so far, which PRTO's write tests before
+	// each int of its lists.
+	uint32_t written() const { return written_; }
+
 	// The length written at its place, and the file left where the record
 	// ends. Returns the last fseek's result.
 	int32_t finish() {

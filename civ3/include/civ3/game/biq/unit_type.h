@@ -1,10 +1,11 @@
 // The scenario's unit types, its PRTO section (docs/re/bic.md, "PRTO, TERR
 // and GOOD"): one record per unit type, whose fields are the file's from the
 // record's length on, the same in both releases. A unit's type is its index
-// in the scenario's array. The readers and the constructor are in
+// in the scenario's array. The readers, the write and the constructor are in
 // civ3/game/biq/unit_type.cpp.
 #pragma once
 
+#include "civ3/crt/runtime.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
 
@@ -170,8 +171,13 @@ namespace unit_type {
 // `more_abilities`, the shift's count taken modulo 32.
 bool has_ability(rc::Cpu& c, UnitType t, int32_t ability);
 
+// write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
+int32_t write(rc::Cpu& c, UnitType t, gaddr<CrtFile> file);
+
 } // namespace unit_type
 
 } // namespace civ3::biq
 
 CIV3_NATIVE(thiscall, civ3::biq::unit_type::has_ability, unit_type_has_ability);
+CIV3_NATIVE(thiscall, civ3::biq::unit_type::write, unit_type_write);

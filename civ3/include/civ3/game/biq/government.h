@@ -7,6 +7,8 @@
 // civ3/game/biq/government.cpp.
 #pragma once
 
+#include "civ3/crt/runtime.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3::biq {
@@ -118,4 +120,14 @@ struct Government : View<Government, GovernmentLayout> {
 	static constexpr uint32_t delete_array = 3;
 };
 
+namespace government {
+
+// write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
+int32_t write(rc::Cpu& c, Government g, gaddr<CrtFile> file);
+
+} // namespace government
+
 } // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::government::write, biq_government_write);

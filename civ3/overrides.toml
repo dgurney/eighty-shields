@@ -7446,7 +7446,8 @@ level = "native"
 
 # The records' writes that are hand-written (civ3/include/civ3/game/biq/writer.h,
 # each beside its reader): the record's length, its fields and the length
-# again at its place, of a record of random bytes to a stream of the stdio
+# again at its place, of a record of random bytes (with its arrays and
+# lists, of the records' kinds, where it has them) to a stream of the stdio
 # world, which may take fewer bytes than it is given or fail.
 
 [biq_citizen_write]
@@ -7519,34 +7520,56 @@ args = ["ecx=pointer:0x54", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
-# What they call that is recompiled, which the tester stubs: the records'
-# writes (file), of the rules' records, FLAV's object (which writes its
-# count and records itself), RULE's and GAME's objects, the map's world
-# settings and the map, a tile's BIQ record and a landmass.
-
 [biq_building_write]
 steam = 0x005ef330
 gog = 0x005dfae0
-recompiled = true
-
-[flavors_write]
-steam = 0x005379c0
-gog = 0x0052d530
-recompiled = true
+args = ["ecx=pointer:0x110", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
 
 [biq_government_write]
 steam = 0x005f3380
 gog = 0x005e3b20
-recompiled = true
+args = ["ecx=biq-government", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
 
 [biq_rules_write]
 steam = 0x005f6b70
 gog = 0x005e7320
-recompiled = true
+args = ["ecx=section-object:rules", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
 
 [unit_type_write]
 steam = 0x005f4790
 gog = 0x005e4f20
+args = ["ecx=unit-type", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[biq_civilization_write]
+steam = 0x005f5740
+gog = 0x005e5ee0
+args = ["ecx=biq-civilization", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+[terrain_write]
+steam = 0x005f8740
+gog = 0x005e8ef0
+args = ["ecx=terrain", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
+
+# What they call that is recompiled, which the tester stubs: the records'
+# writes (file) of FLAV's object (which writes its count and records
+# itself), GAME's object, the LEAD, CITY, CLNY, SLOC and UNIT records, the
+# map's world settings and the map, a tile's BIQ record and a landmass.
+
+[flavors_write]
+steam = 0x005379c0
+gog = 0x0052d530
 recompiled = true
 
 [biq_city_write]
@@ -7574,19 +7597,9 @@ steam = 0x005f4010
 gog = 0x005e47b0
 recompiled = true
 
-[biq_civilization_write]
-steam = 0x005f5740
-gog = 0x005e5ee0
-recompiled = true
-
 [biq_start_location_write]
 steam = 0x005f7b80
 gog = 0x005e8330
-recompiled = true
-
-[terrain_write]
-steam = 0x005f8740
-gog = 0x005e8ef0
 recompiled = true
 
 [tile_write_biq]

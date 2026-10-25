@@ -1,14 +1,16 @@
 // The scenario's civilizations, its RACE section (docs/re/bic.md, "BLDG,
 // TECH, GOVT, RACE and CTZN"): the record's constructors (its base's and the
-// scenario's class), destructor, lists of names, reader and assignment, the
-// array's resize and the section's reader, which reads each record into a
-// local one and assigns it to the scenario's at the index it names. The code
-// is the same in both releases but for the base constructor's scheduling.
+// scenario's class), destructor, lists of names, reader, assignment and
+// write, the array's resize and the section's reader, which reads each
+// record into a local one and assigns it to the scenario's at the index it
+// names. The code is the same in both releases but for the base
+// constructor's scheduling.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
 #include "records.h"
 #include "civ3/game/biq/section_readers.h"
+#include "civ3/game/biq/writer.h"
 
 CIV3_HAND_WRITTEN(biq_civilization_base_construct);
 CIV3_HAND_WRITTEN(biq_civilization_construct);
@@ -90,6 +92,16 @@ void read_list_count(Cpu& c, civ3::biq::RecordReader& r, uint32_t self, const Li
 void read_list(civ3::biq::RecordReader& r, const Cpu& c, uint32_t self, const List& l) {
 	const uint32_t count = rd(c, self, l.count), names = rd(c, self, l.names), bytes = count * l.name_size;
 	if (count && names && r.left() >= bytes) r.read(names, bytes);
+}
+
+// The write's list: its count, then its names as one where the record has
+// both a count and names, whatever the count. A count without names is
+// written without them, which the reader would then read from the fields
+// after it.
+void write_list(civ3::biq::RecordWriter& w, const Cpu& c, uint32_t self, const List& l) {
+	w.field(self + l.count, 4);
+	const uint32_t count = rd(c, self, l.count), names = rd(c, self, l.names);
+	if (count && names) w.field(names, count * l.name_size);
 }
 
 // The assignment's list: the source's shared if the source borrows it,
@@ -349,3 +361,21 @@ void civ3::biq::read_civilizations(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) 
 }
 
 CIV3_ADAPTER(scenario_read_civilizations, civ3::biq::read_civilizations);
+
+// write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
+// in the reader's order, each list's names after its count. Returns fseek's
+// result.
+int32_t civ3::biq::civilization::write(rc::Cpu& c, Civilization r, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	write_list(w, c, r.addr, city_names);
+	write_list(w, c, r.addr, military_leaders);
+	w.fields(r.leader_name(), r.leader_title(), r.civilopedia(), r.adjective(), r.name(), r.noun(),
+	         r.forward_animations(), r.reverse_animations(), r.culture_group(), r.leader_gender(), r.gender(),
+	         r.aggression(), r.id(), r.shunned_government(), r.favourite_government(), r.default_colour(),
+	         r.unique_colour(), r.free_techs(), r.traits(), r.governor_settings(), r.build_never(), r.build_often(),
+	         r.plurality(), r.king_unit(), r.flavours(), r.format(), r.diplomacy_text());
+	write_list(w, c, r.addr, scientific_leaders);
+	return w.finish();
+}
+
+CIV3_ADAPTER(biq_civilization_write, civ3::biq::civilization::write);

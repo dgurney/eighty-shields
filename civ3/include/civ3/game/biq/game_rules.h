@@ -1,10 +1,11 @@
 // The scenario's GAME and RULE sections (docs/re/bic.md, "The other
 // sections"): one record each, which the loader reads into two objects of
 // the scenario rather than into an array. GAME is the scenario's setup and
-// victory conditions, RULE the general rules. Their readers and resets are in
-// civ3/game/biq/game_rules.cpp.
+// victory conditions, RULE the general rules. Their readers and resets, and
+// RULE's write, are in civ3/game/biq/game_rules.cpp.
 #pragma once
 
+#include "civ3/crt/runtime.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
 
@@ -310,6 +311,15 @@ struct Rules : View<Rules, RulesLayout> {
 	static constexpr int32_t max_spaceship_part_count = 100;
 };
 
+namespace rules {
+
+// write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
+int32_t write(rc::Cpu& c, Rules r, gaddr<CrtFile> file);
+
+} // namespace rules
+
 } // namespace civ3::biq
 
 CIV3_NATIVE(thiscall, civ3::biq::game_setup::civ_alliance, biq_game_setup_civ_alliance);
+CIV3_NATIVE(thiscall, civ3::biq::rules::write, biq_rules_write);
