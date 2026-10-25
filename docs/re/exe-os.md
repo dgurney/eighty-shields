@@ -471,12 +471,27 @@ on the HLE's Win32 functions (`docs/re/crt.md`, "Files and streams").
 - **File** `.\conquests.ini` (0074a124, pointed to by `PTR_s___conquests_ini_0074a110`).
   **Section** `[Conquests]` (0074a118). Nothing else is read with the profile API.
   `Civ3.opt` in the install dir is **not referenced** by the exe.
-- Integer read `FUN_00592d50(key, default, useDefaultOnly)`: `itoa(default)`, then
-  GetPrivateProfileStringA(..., 256-byte buffer `DAT_00cd0034`), then `atoi`.
-  Integer write `FUN_00594410(key, value, asBits)`: either itoa, or a 32-character
-  `"1"/"0"` bit string when asBits is set. String read `FUN_00592c60(key, default, ...)`
-  (if `Prefs Format`!=2 the default is used). String write `FUN_005943f0(key, str)`.
-  `FUN_0047e760(key, default)` = read then write back.
+- The functions, hand-written on the platform's INI files (`civ3/game/prefs.cpp`,
+  `platform/ini.h`, #155), all cdecl:
+
+  | Steam | GOG | Name | What |
+  |---|---|---|---|
+  | 0x00592d50 | 0x00585b00 | `prefs_read_int(key, default, flag)` | `_itoa(default)` into `temp_str`, then GetPrivateProfileStringA(..., the buffer `prefs_value` points to, 0x100) or with `flag` a copy of the default; returns `atoi` of the global text reader's line |
+  | 0x00592c60 | 0x00585a30 | `prefs_read_string(key, default, flag)` | the key's text where `Prefs Format` (default "0") is 2 and `flag` is 0, else the default, into the same buffer; returns the reader's line |
+  | 0x00594410 | 0x00586fd0 | `prefs_write_int(key, value, bits)` | `_itoa(value)`, or with `bits` its 32 bits as "1"/"0" from the highest, into `temp_str`, then WritePrivateProfileStringA; returns its result |
+  | 0x005943f0 | 0x00586fb0 | `prefs_write_string(key, value)` | WritePrivateProfileStringA |
+  | 0x0047e760 | 0x0047b3e0 | `prefs_read_and_write_int(key, default)` | read, then write back what it read |
+
+  The buffer pointer `prefs_value` (Steam 0x00cd0034, GOG 0x00cad74c) follows the global
+  text reader, and in the game points to the reader's line, whose `next` the readers
+  reset to it: what callers read after a read is that line. The readers parse the line
+  with the C runtime's `atoi` (white space, a sign, digits, wrapping at 32 bits:
+  "12abc" is 12, "4294967296" is 0), which the hand-written ones do the same way on the
+  line in guest memory, so a key's text gives what it gave; the default goes through
+  `_itoa` and back, which gives it unchanged. A value is cut to 0xff bytes and a default
+  loses the spaces at its end, as GetPrivateProfileStringA's are. The remaster answers
+  `KeepRes`, `Video Mode` and `Refresh` itself (`ForceKeepRes`, `hle/src/config.cpp`,
+  through `platform::ini::answer`), whatever the file holds.
 - A bulk loader `FUN_00592e10(resetToDefaults)` (call sites @004d09d4, @00473b1a,
   @0048b5b7, main menu) and a bulk saver `FUN_005944e0` handle the game-setup keys.
 

@@ -185,8 +185,8 @@ endif()
 target_compile_options(rcruntime PRIVATE ${CIV3_WARNINGS})
 
 # The platform under the HLE and the hand-written code: the file system on
-# the host's files (platform/include/platform/file.h).
-add_library(platform STATIC platform/src/cp1252.cpp platform/src/file.cpp platform/src/vfs.cpp)
+# the host's files and the INI files on it (platform/include/platform/).
+add_library(platform STATIC platform/src/cp1252.cpp platform/src/file.cpp platform/src/ini.cpp platform/src/vfs.cpp)
 target_include_directories(platform PUBLIC platform/include)
 target_link_libraries(platform PUBLIC rcruntime SDL3::SDL3)
 target_compile_options(platform PRIVATE ${CIV3_WARNINGS})
@@ -326,6 +326,10 @@ if(WIN32)
 	target_sources(platform_file_test PRIVATE src/win32/civ3remaster.manifest)
 endif()
 add_test(NAME platform_file COMMAND platform_file_test)
+add_executable(ini_test platform/test/ini_test.cpp)
+target_include_directories(ini_test PRIVATE hle/test)
+target_link_libraries(ini_test PRIVATE platform)
+add_test(NAME ini COMMAND ini_test)
 # Link all of the HLE: the kernel32 APIs need its kernel objects, threads and clock.
 add_executable(sync_test hle/test/sync_test.cpp)
 target_link_libraries(sync_test PRIVATE hle rcruntime)

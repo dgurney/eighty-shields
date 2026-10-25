@@ -29,7 +29,11 @@ that cannot be opened or deleted, reads at and past the end, writes past
 the end that fill the gap with zeros, negative seeks refused, and the last
 error of each failure; but every file is a disk file, a new file is never
 read-only, a file can be deleted or renamed while it is open or read-only,
-and SetFileAttributesA does nothing.
+and SetFileAttributesA does nothing. The INI file is a table of keys and
+their values (FS_PROFILE), whatever the file and the section, which the
+stubs of GetPrivateProfileStringA and WritePrivateProfileStringA and the
+tester's definitions of the platform's INI files (tests/platform/ini.cpp)
+work on alike.
 
 Hand-written code reaches the file system through the platform's file API,
 whose definitions in the tester (tests/platform/file.cpp) work on the same
@@ -80,7 +84,13 @@ FS_NOW_LOCAL = FS_NOW + 0x10
 # Whether a file mapping, and a view of one, fails (ERROR_NOT_ENOUGH_MEMORY).
 FS_MAP_FAIL = FS_NOW_LOCAL + 0x10
 FS_VIEW_FAIL = FS_MAP_FAIL + 4
-FS_SIZE = FS_VIEW_FAIL + 4
+# The INI file's keys and their values, the profile functions' (whatever the
+# file and section): NPROFILE entries of a key (a NUL-terminated string of
+# PROFILE_KEY bytes at most, empty for no entry) and its value.
+FS_PROFILE = FS_VIEW_FAIL + 4
+NPROFILE, PROFILE_KEY, PROFILE_VALUE = 6, 0x20, 0x40
+PROFILE_ENTRY = PROFILE_KEY + PROFILE_VALUE
+FS_SIZE = FS_PROFILE + NPROFILE * PROFILE_ENTRY
 HANDLE_BASE = 0x100
 
 # Win32's attributes, access rights, dispositions, file types and errors.
@@ -114,7 +124,7 @@ PLATFORM_STUBS = {"CreateFileA", "ReadFile", "WriteFile", "SetFilePointer", "Clo
                   "FlushFileBuffers", "SetEndOfFile", "DeleteFileA", "GetFileAttributesA", "SetFileAttributesA",
                   "CreateDirectoryA", "MoveFileA", "FindFirstFileA", "FindNextFileA", "FindClose",
                   "FileTimeToLocalFileTime", "FileTimeToSystemTime", "CreateFileMappingA", "MapViewOfFile",
-                  "UnmapViewOfFile", "GetFileSize"}
+                  "UnmapViewOfFile", "GetFileSize", "GetPrivateProfileStringA", "WritePrivateProfileStringA"}
 
 
 def header(last: int) -> str:
@@ -127,7 +137,9 @@ def header(last: int) -> str:
               "NAME_MAX": NAME_MAX, "FS_HANDLES": FS_HANDLES, "NHANDLES": NHANDLES, "HANDLE_SIZE": HANDLE_SIZE,
               "H_FILE": H_FILE, "H_POS": H_POS, "H_ACCESS": H_ACCESS, "H_KIND": H_KIND, "H_NEXT": H_NEXT,
               "H_PATTERN": H_PATTERN, "FS_FAIL": FS_FAIL, "FS_FAIL_ERROR": FS_FAIL_ERROR, "HANDLE_BASE": HANDLE_BASE,
-              "FS_MAP_FAIL": FS_MAP_FAIL, "FS_VIEW_FAIL": FS_VIEW_FAIL,
+              "FS_MAP_FAIL": FS_MAP_FAIL, "FS_VIEW_FAIL": FS_VIEW_FAIL, "FS_PROFILE": FS_PROFILE,
+              "NPROFILE": NPROFILE, "PROFILE_KEY": PROFILE_KEY, "PROFILE_VALUE": PROFILE_VALUE,
+              "PROFILE_ENTRY": PROFILE_ENTRY,
               "ATTR_READONLY": ATTR_READONLY, "ATTR_DIRECTORY": ATTR_DIRECTORY, "ATTR_NORMAL": ATTR_NORMAL,
               "GENERIC_READ": GENERIC_READ, "GENERIC_WRITE": GENERIC_WRITE, "TYPE_DISK": TYPE_DISK} | \
         {name.lower(): value for name, value in globals().items() if name.startswith("ERROR_")}
@@ -176,6 +188,27 @@ def mapping_handle(other: str) -> list[str]:
             "test eax, eax", f"jz {other}", f"mov ecx, {NFILES}",
             "53:", f"cmp eax, dword ptr [edx+{F_DATA}]", "je 54f", f"add edx, {FILE_SIZE}", "dec ecx", "jnz 53b",
             f"jmp {other}", "54:"]
+
+
+def string_length(reg: str) -> list[str]:
+    """Code that leaves in ecx the length of the string at `reg`; keeps all
+    but ecx, edi, eax and the flags."""
+    return [f"mov edi, {reg}", "or ecx, -1", "xor eax, eax", "repne scasb", "not ecx", "dec ecx"]
+
+
+def profile_entry(key: str) -> list[str]:
+    """Code that leaves in edx the profile table's entry whose key is the
+    string at the dword `key` (an esp-relative operand, read before it pushes
+    nothing), compared without ASCII case, or 0. Keeps all but eax, ecx, edx,
+    ebx, edi and the flags."""
+    def fold(r: str, done: int) -> list[str]:
+        return [f"cmp {r}, 0x41", f"jb {done}f", f"cmp {r}, 0x5a", f"ja {done}f", f"add {r}, 0x20", f"{done}:"]
+    return [f"mov edi, dword ptr {key}", f"mov edx, dword ptr [{FS_PTR:#x}]", f"add edx, {FS_PROFILE}",
+            f"mov ebx, {NPROFILE}",
+            "55:", "cmp byte ptr [edx], 0", "je 57f", "xor ecx, ecx",
+            "56:", "mov al, byte ptr [edi+ecx]", "mov ah, byte ptr [edx+ecx]", *fold("al", 58), *fold("ah", 59),
+            "cmp al, ah", "jne 57f", "test al, al", "je 54f", "inc ecx", f"cmp ecx, {PROFILE_KEY}", "jb 56b",
+            "57:", f"add edx, {PROFILE_ENTRY}", "dec ebx", "jnz 55b", "xor edx, edx", "54:"]
 
 
 def free_handle() -> list[str]:
@@ -356,6 +389,33 @@ def stub_bodies(last: int, result: tuple[str, ...]) -> dict[str, tuple[tuple[str
         "mov eax, dword ptr [esp+4]", "ret 20",
         "20:", err(str(ERROR_NOT_ENOUGH_MEMORY)), "ret 20"), 5)
     out["UnmapViewOfFile"] = (("mov eax, 1", "ret 4"), 1)
+    # GetPrivateProfileStringA(section, key, default, buffer, size, file): the
+    # key's value in the table, its key compared without ASCII case, or the
+    # default without the spaces at its end, cut to the buffer's size less
+    # one with a NUL after; the bytes copied. From esp+16 after the pushes.
+    out["GetPrivateProfileStringA"] = ((
+        "push ebx", "push esi", "push edi", *profile_entry("[esp+20]"), "test edx, edx", "jz 30f",
+        f"lea esi, [edx+{PROFILE_KEY}]", *string_length("esi"), "jmp 31f",
+        "30:", "mov esi, dword ptr [esp+24]", *string_length("esi"),
+        "32:", "test ecx, ecx", "jz 31f", "cmp byte ptr [esi+ecx-1], 0x20", "jne 31f", "dec ecx", "jmp 32b",
+        "31:", "mov edx, dword ptr [esp+32]", "xor eax, eax", "test edx, edx", "jz 34f", "dec edx", "cmp ecx, edx",
+        "jbe 33f", "mov ecx, edx", "33:", "mov eax, ecx", "mov edi, dword ptr [esp+28]", "rep movsb",
+        "mov byte ptr [edi], 0",
+        "34:", "pop edi", "pop esi", "pop ebx", "ret 24"), 6)
+    # WritePrivateProfileStringA(section, key, value, file): the key's entry,
+    # or a free one, given the value; 0 for a key or a value too long for an
+    # entry, or no entry free.
+    out["WritePrivateProfileStringA"] = ((
+        "push ebx", "push esi", "push edi", "mov esi, dword ptr [esp+20]", *string_length("esi"),
+        f"cmp ecx, {PROFILE_KEY}", "jae 39f", "mov esi, dword ptr [esp+24]", *string_length("esi"),
+        f"cmp ecx, {PROFILE_VALUE}", "jae 39f", *profile_entry("[esp+20]"), "test edx, edx", "jnz 36f",
+        f"mov edx, dword ptr [{FS_PTR:#x}]", f"add edx, {FS_PROFILE}", f"mov ebx, {NPROFILE}",
+        "35:", "cmp byte ptr [edx], 0", "je 37f", f"add edx, {PROFILE_ENTRY}", "dec ebx", "jnz 35b", "jmp 39f",
+        "37:", "mov esi, dword ptr [esp+20]", *string_length("esi"), "inc ecx", "mov edi, edx", "rep movsb",
+        "36:", "mov esi, dword ptr [esp+24]", *string_length("esi"), "inc ecx", f"lea edi, [edx+{PROFILE_KEY}]",
+        "rep movsb", "mov eax, 1", "jmp 38f",
+        "39:", "xor eax, eax",
+        "38:", "pop edi", "pop esi", "pop ebx", "ret 16"), 4)
     # GetFileSize(handle, &high): the size's low dword, as the seeks have it.
     out["GetFileSize"] = ((
         "mov eax, dword ptr [esp+4]", *handle_record(), "test eax, eax", "jnz 20f",
@@ -502,10 +562,20 @@ BUFSIZ = 0x1000
 BIG_FILE = 0x1400
 
 
+# The profile table's keys, and values that the preferences' atoi reads
+# otherwise than a plain parse would (white space, signs, letters after the
+# digits, numbers past 32 bits) or not at all.
+PROFILE_KEYS = [b"KeepRes", b"Prefs Format", b"Video Mode", b"Speed", b"Last Name", b"Bits"]
+PROFILE_VALUES = [b"1", b"2", b"0", b"12abc", b"  -7", b"\t+5", b"4294967296", b"2147483648", b"-2147483649", b"abc",
+                  b"", b"-", b"x" * (PROFILE_VALUE - 1)]
+
+
 class World:
     """One state's stdio world, as the argument kinds pick from it."""
 
     def __init__(self):
+        self.profile: list[bytes] = []  # the profile table's keys
+        self.prefs_text = 0  # the preferences' value buffer
         self.fs = 0
         self.files: list[tuple[bytes, int, int]] = []  # name, attributes, size
         self.open_fhs: list[int] = []
@@ -630,6 +700,15 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
         return HANDLE_BASE + handles - 1
 
     w.now = time_zone(rng, fs)
+    for i, key in enumerate(rng.sample(PROFILE_KEYS, NPROFILE)):
+        if rng.random() < 0.3:
+            continue
+        at = FS_PROFILE + i * PROFILE_ENTRY
+        # The format that has the string reader ask the file, mostly.
+        value = b"2" if key == b"Prefs Format" and rng.random() < 0.6 else rng.choice(PROFILE_VALUES)
+        fs[at:at + len(key)] = key
+        fs[at + PROFILE_KEY:at + PROFILE_KEY + len(value)] = value
+        w.profile.append(key)
     w.times = [int.from_bytes(fs[i * FILE_SIZE + off:i * FILE_SIZE + off + 8], "little")
                for i in range(NFILES) for off in (F_CTIME, F_ATIME, F_MTIME)]
     # Directory searches under way, as _findfirst leaves them.

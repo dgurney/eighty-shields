@@ -1026,6 +1026,17 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         ("file::Disposition::create_always", "file::Disposition::open_always", 1))),
     ("mapped_file_close", "leaves the file open", planted_files(
         ("const uint32_t r = file::close(c, handle) == file::Error::none;", "const uint32_t r = 1;", 1))),
+    # The preferences', on the platform's INI files (tests/platform/ini.cpp).
+    ("prefs_read_int", "parses the value without its white space", planted_source(
+        os.path.join("game", "prefs.cpp"), ("\twhile (*p == ' ' || (*p >= '\\t' && *p <= '\\r')) ++p;\n", "", 1))),
+    ("prefs_write_int", "writes the bits from the lowest", planted_source(
+        os.path.join("game", "prefs.cpp"), ("for (int i = 31; i >= 0; --i)", "for (int i = 0; i < 32; ++i)", 1))),
+    ("prefs_read_string", "keeps the spaces at a default's end", planted_source(
+        os.path.join("game", "prefs.cpp"), ("\t\tdef.erase(def.find_last_not_of(' ') + 1);\n", "", 1))),
+    ("prefs_read_string", "takes a value of 0x100 bytes", planted_source(
+        os.path.join("game", "prefs.cpp"), (".substr(0, 0xff)", ".substr(0, 0x100)", 1))),
+    ("prefs_read_string", "asks the file whatever its format", planted_source(
+        os.path.join("game", "prefs.cpp"), ("ask = number(c, value_buffer(c)) == 2;", "ask = true;", 1))),
     # The PCX decoders' (the pcx test, with the edge cases and the lines),
     # each in Steam's code and in GOG's.
     ("pcx_decode8", "and pcx_decode16 take a run one pixel longer", planted_pcx(

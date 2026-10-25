@@ -3,20 +3,17 @@
 // rules of Windows that the platform leaves to its callers, the access
 // rights, the dispositions' and calls' last errors, and the find data.
 
-#include "hle/config.h"
 #include "hle/hle.h"
 #include "hle/objects.h"
-#include "platform/cp1252.h"
 #include "platform/file.h"
+#include "platform/ini.h"
 #include "platform/vfs.h"
 
-#include <fstream>
 #include <map>
 #include <mutex>
 
 namespace hle {
 
-namespace fs = std::filesystem;
 namespace file = platform::file;
 using file::Error;
 
@@ -324,10 +321,11 @@ HLE_API("kernel32", UnmapViewOfFile, 1) {
 }
 
 // ------------------------------------------------------------- INI files
+//
+// The platform's (platform/ini.h); the remaster's display settings, which it
+// answers for, are hle/src/config.cpp's.
 
 namespace {
-
-std::mutex g_ini_lock;
 
 // A bare file name means "the Windows directory" on Windows; the game's INI
 // files live next to the exe, so look there instead.
@@ -337,74 +335,14 @@ std::string ini_guest_name(uint32_t name_ptr) {
 	return n;
 }
 
-fs::path ini_path(uint32_t name_ptr) { return platform::vfs::to_host(ini_guest_name(name_ptr)).value_or(fs::path()); }
-
-std::string trim(std::string s) {
-	const auto ws = " \t\r\n";
-	s.erase(0, s.find_first_not_of(ws));
-	s.erase(s.find_last_not_of(ws) + 1);
-	return s;
-}
-
-bool ieq(std::string_view a, std::string_view b) {
-	return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](char x, char y) {
-		return platform::cp1252::to_lower(static_cast<uint8_t>(x)) == platform::cp1252::to_lower(static_cast<uint8_t>(y));
-	});
-}
-
-std::vector<std::string> read_lines(const fs::path& p) {
-	std::vector<std::string> lines;
-	std::ifstream in(p, std::ios::binary);
-	std::string l;
-	while (std::getline(in, l)) {
-		if (!l.empty() && l.back() == '\r') l.pop_back();
-		lines.push_back(l);
-	}
-	return lines;
-}
-
 } // namespace
 
 HLE_API("kernel32", GetPrivateProfileStringA, 6) {
 	const uint32_t sec_p = A(0), key_p = A(1), def_p = A(2), buf = A(3), size = A(4);
-	std::lock_guard lk(g_ini_lock);
-	const auto lines = read_lines(ini_path(A(5)));
-	const std::string sec = sec_p ? cstr(sec_p) : "", key = key_p ? cstr(key_p) : "";
-	// Display settings belong to the remaster: the game always runs at the
-	// "desktop" resolution our display layer reports.
-	if (config().force_keep_res && sec_p && key_p && ieq(sec, "Conquests")) {
-		if (ieq(key, "KeepRes")) return copy_out(buf, size, "1");
-		if (ieq(key, "Video Mode") || ieq(key, "Refresh")) return copy_out(buf, size, "0");
-	}
-	std::string def = def_p ? cstr(def_p) : "";
-	while (!def.empty() && def.back() == ' ') def.pop_back();
-	std::vector<std::string> list; // for NULL section/key enumeration
-	bool in_sec = false;
-	for (const auto& raw : lines) {
-		const std::string l = trim(raw);
-		if (l.empty() || l[0] == ';') continue;
-		if (l[0] == '[') {
-			const std::string name = l.substr(1, l.find(']') - 1);
-			in_sec = sec_p && ieq(name, sec);
-			if (!sec_p) list.push_back(name);
-			continue;
-		}
-		if (!in_sec) continue;
-		const size_t eq = l.find('=');
-		const std::string k = trim(l.substr(0, eq));
-		if (!key_p) {
-			list.push_back(k);
-			continue;
-		}
-		if (eq != std::string::npos && ieq(k, key)) {
-			std::string v = trim(l.substr(eq + 1));
-			if (v.size() >= 2 && ((v.front() == '"' && v.back() == '"') || (v.front() == '\'' && v.back() == '\'')))
-				v = v.substr(1, v.size() - 2);
-			return copy_out(buf, size, v);
-		}
-	}
+	const std::string file = ini_guest_name(A(5));
 	if (!sec_p || !key_p) {
-		// Double-NUL-terminated list.
+		// The sections' or the section's keys' names, a double-NUL-terminated list.
+		const auto list = sec_p ? platform::ini::keys(file, cstr(sec_p)) : platform::ini::sections(file);
 		uint32_t n = 0;
 		for (auto& s : list) {
 			if (n + s.size() + 2 > size) break;
@@ -415,69 +353,21 @@ HLE_API("kernel32", GetPrivateProfileStringA, 6) {
 		if (size) wr8(buf + n, 0);
 		return n;
 	}
+	if (const auto v = platform::ini::get(c, file, cstr(sec_p), cstr(key_p))) return copy_out(buf, size, *v);
+	// The default without the spaces at its end.
+	std::string def = def_p ? cstr(def_p) : "";
+	while (!def.empty() && def.back() == ' ') def.pop_back();
 	return copy_out(buf, size, def);
 }
 
 HLE_API("kernel32", WritePrivateProfileStringA, 4) {
 	const uint32_t sec_p = A(0), key_p = A(1), val_p = A(2);
 	if (!sec_p) return 1;
-	std::lock_guard lk(g_ini_lock);
-	auto lines = read_lines(ini_path(A(3)));
-	const std::string ini_name = ini_guest_name(A(3));
-	const auto path = platform::vfs::to_host_write(ini_name, true);
-	if (!path) {
-		set_last_error(ERROR_PATH_NOT_FOUND);
-		return 0;
-	}
-	const std::string sec = cstr(sec_p);
-	const std::string key = key_p ? cstr(key_p) : "";
-	const std::string val = val_p ? cstr(val_p) : "";
-	int sec_start = -1, sec_end = static_cast<int>(lines.size());
-	for (int i = 0; i < static_cast<int>(lines.size()); ++i) {
-		const std::string l = trim(lines[i]);
-		if (!l.empty() && l[0] == '[') {
-			if (sec_start >= 0) {
-				sec_end = i;
-				break;
-			}
-			if (ieq(l.substr(1, l.find(']') - 1), sec)) sec_start = i;
-		}
-	}
-	if (sec_start < 0) {
-		if (!key_p) return 1;
-		lines.push_back("[" + sec + "]");
-		sec_start = static_cast<int>(lines.size()) - 1;
-		sec_end = static_cast<int>(lines.size());
-	}
-	if (!key_p) {
-		lines.erase(lines.begin() + sec_start, lines.begin() + sec_end);
-	} else {
-		bool done = false;
-		for (int i = sec_start + 1; i < sec_end; ++i) {
-			const size_t eq = lines[i].find('=');
-			if (eq != std::string::npos && ieq(trim(lines[i].substr(0, eq)), key)) {
-				if (val_p) lines[i] = key + "=" + val;
-				else lines.erase(lines.begin() + i);
-				done = true;
-				break;
-			}
-		}
-		if (!done && val_p) {
-			int at = sec_end;
-			while (at > sec_start + 1 && trim(lines[at - 1]).empty()) --at;
-			lines.insert(lines.begin() + at, key + "=" + val);
-		}
-	}
-	std::ofstream out(*path, std::ios::binary | std::ios::trunc);
-	for (auto& l : lines) out << l << "\r\n";
-	out.close();
-	if (!out) {
-		RC_WARN("WritePrivateProfileStringA: cannot write %s", path->string().c_str());
-		set_last_error(ERROR_ACCESS_DENIED);
-		return 0;
-	}
-	platform::vfs::written(ini_name);
-	return 1;
+	const std::string file = ini_guest_name(A(3)), sec = cstr(sec_p);
+	const bool ok = key_p && val_p ? platform::ini::set(c, file, sec, cstr(key_p), cstr(val_p))
+	                               : platform::ini::remove(file, sec, key_p ? std::optional(cstr(key_p)) : std::nullopt);
+	if (!ok) set_last_error(ERROR_ACCESS_DENIED);
+	return ok;
 }
 
 } // namespace hle

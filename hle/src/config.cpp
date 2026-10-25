@@ -1,5 +1,7 @@
 #include "hle/config.h"
 
+#include "platform/ini.h"
+
 #include "rc/runtime.h"
 
 #include <algorithm>
@@ -89,7 +91,18 @@ UpdateRate=60
 
 const Config& config() { return g_config; }
 
-void load_config(const std::string& path) {
+namespace {
+
+// Display settings belong to the remaster: the game always runs at the
+// "desktop" resolution the display layer reports, whatever conquests.ini says.
+void answer_game_settings() {
+	if (!g_config.force_keep_res) return;
+	platform::ini::answer("Conquests", "KeepRes", "1");
+	platform::ini::answer("Conquests", "Video Mode", "0");
+	platform::ini::answer("Conquests", "Refresh", "0");
+}
+
+void load_settings(const std::string& path) {
 	std::ifstream in(path);
 	if (!in) {
 		std::ofstream out(path);
@@ -194,6 +207,13 @@ void load_config(const std::string& path) {
 		std::exit(1);
 	}
 	RC_INFO("loaded settings from %s", path.c_str());
+}
+
+} // namespace
+
+void load_config(const std::string& path) {
+	load_settings(path);
+	answer_game_settings();
 }
 
 } // namespace hle

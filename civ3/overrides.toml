@@ -697,6 +697,17 @@ palette_node_vtable = { gog = 0x006653e0 }
 # C runtime's tables or the import table's.
 text_reader = { steam = 0x00ccfe18, gog = 0x00cad530, size = 0x21c, apart = true }
 text_reader_vtable = { steam = 0x00683270, gog = 0x00666218 }
+# The preferences (civ3/include/civ3/game/prefs.h): pointers to the INI
+# file's name, ".\conquests.ini", and its section's, "Conquests"; the key
+# of its format; and the pointer to the buffer a value is read into, which
+# follows the global text reader.
+prefs_file = { steam = 0x0074a110, gog = 0x0072d0b4 }
+prefs_section = { steam = 0x0074a114, gog = 0x0072d0b8 }
+prefs_format_key = { steam = 0x0074a134, gog = 0x0072d0d8, size = 13 }
+prefs_value = { steam = 0x00cd0034, gog = 0x00cad74c }
+# The strings "0" and "1", a written bit's (and the format's default).
+str_zero = { steam = 0x0069d5ac, gog = 0x0068059c, size = 2 }
+str_one = { steam = 0x006a27a4, gog = 0x0072d0e8, size = 2 }
 # The mapped file's vtable (civ3/include/civ3/engine/files.h).
 mapped_file_vtable = { steam = 0x0068f848, gog = 0x006724ac }
 text_indexes = { steam = 0x00cd0040, gog = 0x00cad758, size = 0x490, apart = true }
@@ -6694,3 +6705,42 @@ level = "native"
 [palette_list_template_add]
 gog = 0x004017e0
 recompiled = true
+
+# The game's preferences in conquests.ini (civ3/game/prefs.cpp,
+# docs/re/exe-os.md, 4), on the platform's INI files. The value buffer is
+# the text reader's line in the game, and mostly in the states.
+
+[prefs_read_int]
+steam = 0x00592d50
+gog = 0x00585b00
+args = ["prefs-key", "int32", "bool"]
+globals = { _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line" }
+level = "native"
+
+[prefs_read_string]
+steam = 0x00592c60
+gog = 0x00585a30
+args = ["prefs-key", "prefs-default", "bool"]
+globals = { _pctype = "image:-2:0x202", str_zero = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_format_key = "image", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line" }
+level = "native"
+
+[prefs_write_int]
+steam = 0x00594410
+gog = 0x00586fd0
+args = ["prefs-key", "int32", "bool"]
+globals = { str_zero = "image", str_one = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line" }
+level = "native"
+
+[prefs_write_string]
+steam = 0x005943f0
+gog = 0x00586fb0
+args = ["prefs-key", "string"]
+globals = { prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line" }
+level = "native"
+
+[prefs_read_and_write_int]
+steam = 0x0047e760
+gog = 0x0047b3e0
+args = ["prefs-key", "int32"]
+globals = { _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line" }
+level = "native"

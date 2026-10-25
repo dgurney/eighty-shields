@@ -555,6 +555,15 @@ zone makes the same), with `remove` and `_access` of `stdio.cpp`. The tester run
 over the same in-memory file system, with the deterministic mode's time
 zone.
 
+The game's preferences in `conquests.ini` (`civ3/game/prefs.cpp`,
+`docs/re/exe-os.md`, 4, #155) read and write a key at a time on the
+platform's INI files (`platform/ini.h`), which the HLE's profile functions
+are adapters on too. They keep the original's buffers: a value goes into the
+buffer the game's pointer gives, the global text reader's line, which the
+readers return or parse as the originals' `atoi` does in the C locale, the
+only one the game has (`setlocale` is not linked). The
+tester's INI file is a table of its file system's.
+
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that
 work through typed views (below): the map's width, height, wrap flags and

@@ -323,8 +323,9 @@ order and register arguments as "<register>=<kind>":
   float versions; section-labels (a global), the text labels' table;
 - the C runtime's file functions' (files.py): fh, fh-in-table, stream,
   stream-or-null, stream-index, path, fopen-mode, find-pattern,
-  find-handle, find-data and filetime from the state's stdio world
-  (world_value), which any of them sets up;
+  find-handle, find-data, filetime and the preferences' prefs-key,
+  prefs-text and prefs-line from the state's stdio world (world_value),
+  which any of them sets up;
   oflag, shflag, pmode, access-mode, seek-origin, dos-error, file-mode,
   io-size, io-elements, io-count and file-offset, numbers around their
   limits (FILE_NUMERIC); io-buffer, a buffer of text as large as the
@@ -620,7 +621,8 @@ LEAD_BYTES = {932: b"\x81\x9f\xe0\xfc", 20932: b"\x8e\x8e\xa1\xfe", 936: b"\x81\
 # The kinds that need the stdio world (files.make_world): handles, streams
 # and file names.
 WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "stream-index": 6, "path": 6,
-               "fopen-mode": len(FOPEN_MODES), "find-pattern": 7, "find-handle": 4, "find-data": 1, "filetime": 4}
+               "fopen-mode": len(FOPEN_MODES), "find-pattern": 7, "find-handle": 4, "find-data": 1, "filetime": 4,
+               "prefs-key": 5, "prefs-text": 1, "prefs-line": 2, "prefs-default": 6}
 # Edge cases of the other kinds, gone through in turn.
 EDGES = {"string": 32, "similar-string": 16, "substring": 32, "number": len(NUMBER_EDGES), "byte": 4, "count": 8,
          "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2, "callback": 1,
@@ -2909,7 +2911,15 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
     - find-data: a _finddata_t of random bytes;
     - filetime: a FILETIME of a file's, 0, one of 2^63 or more, which
       FileTimeToSystemTime refuses, or one at the ends of a time_t's
-      (files.EDGE_TIMES)."""
+      (files.EDGE_TIMES);
+    - prefs-key: a key of the profile table, in other case, one it has not,
+      "Prefs Format" or one too long for it;
+    - prefs-text: the preferences' value buffer, 0x100 bytes of text;
+    - prefs-line: the text reader's line, mostly that buffer, as the game
+      has it, or another;
+    - prefs-default: a string reader's default: short, with spaces at its
+      end, all spaces, or of 0xff bytes or more, around what the value
+      buffer takes."""
     if w is None:
         raise RuntimeError(f"a {base} argument needs the stdio world")
     if base == "fh-in-table":
@@ -2964,6 +2974,21 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
     elif base == "find-data":
         a = lay.place(files.FIND_T, rng.randrange(4))
         st.write(a, rng.randbytes(files.FIND_T))
+        return a
+    elif base == "prefs-key":
+        e = edge if edge is not None else rng.randrange(5)
+        key = rng.choice(w.profile) if w.profile else b"KeepRes"
+        name = [key, key.swapcase(), b"Missing", b"Prefs Format", b"k" * files.PROFILE_KEY][e]
+    elif base == "prefs-default":
+        e = edge if edge is not None else rng.randrange(6)
+        name = [b"def", b"def  ", b"   ", b"d" * 0xff, b"d" * 0xfe + b" ", b"d" * 0x140 + b"  "][e]
+    elif base in ("prefs-text", "prefs-line"):
+        if base == "prefs-line" and w.prefs_text and (edge == 0 or edge is None and rng.random() < 0.8):
+            return w.prefs_text
+        a = lay.place(0x100, rng.randrange(4))
+        st.write(a, files.text_bytes(rng, 0xff) + b"\0")
+        if base == "prefs-text":
+            w.prefs_text = a
         return a
     elif base == "filetime":
         e = edge if edge is not None else rng.choices(range(4), (10, 1, 1, 4))[0]

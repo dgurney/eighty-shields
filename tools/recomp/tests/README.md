@@ -711,7 +711,11 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   past the capacity that fail as a full disk, negative seeks, and the last
   error of each failure; but files are disk files only, new files are never
   read-only, open or read-only files can be deleted and renamed, and
-  SetFileAttributesA does nothing; and now and then a ReadFile or WriteFile
+  SetFileAttributesA does nothing; the INI file is a table of keys and
+  their values, which the stubs of the profile functions and the tester's
+  definitions of the platform's INI files (`tests/platform/ini.cpp`) share,
+  with values that the preferences' `atoi` reads otherwise than a plain
+  parse; and now and then a ReadFile or WriteFile
   fails, with an error the platform has, so that the error paths run. A
   test whose arguments name a handle, a stream or a file
   (or whose globals say `stdio-world`) gets a whole "stdio world" in each
