@@ -712,6 +712,17 @@ prefs_value = { steam = 0x00cd0034, gog = 0x00cad74c }
 # The strings "0" and "1", a written bit's (and the format's default).
 str_zero = { steam = 0x0069d5ac, gog = 0x0068059c, size = 2 }
 str_one = { steam = 0x006a27a4, gog = 0x0072d0e8, size = 2 }
+# The new-game setup (civ3/include/civ3/game/game.h), which follows the game
+# object, and its keys in conquests.ini, the strings from "Seafaring" to
+# "Difficulty" and the two volumes' of the sound settings: the hand-written
+# reader and writer have the keys as text of their own, and the tester's
+# copies of the originals read them here. The tester keeps the setup and the
+# keys apart: their places would overlap the saved game's GUID and version,
+# and GOG's C runtime's table of errors.
+new_game = { steam = 0x00a75368, gog = 0x00a52b70, size = 0x264, apart = true }
+new_game_keys = { steam = 0x0074a144, gog = 0x0072d0ec, size = 0x33b, apart = true }
+str_main_volume = { steam = 0x00749390, gog = 0x0072c40c, size = 12 }
+str_music_volume = { steam = 0x00749380, gog = 0x0072c3fc, size = 13 }
 # Where the game's files are (civ3/include/civ3/game/paths.h): the keys of
 # the error boxes of a missing install and of a file that is not there, the
 # mode the finder reads a scenario with, and the scenario's GAME section's
@@ -6411,6 +6422,26 @@ gog = 0x0060e6d0
 test = "text"
 level = "readable"
 
+# The global reader's field (up to a comma, trimmed), and the field as a
+# number (atoi's, or after "0x", "0b" or "0d" in hex, bits or decimal) and as
+# bits ("0" and "1" from the highest), which the preferences of the new-game
+# setup read their values with.
+
+[text_read_field]
+steam = 0x00629d90
+gog = 0x0060e6f0
+recompiled = true
+
+[text_read_number]
+steam = 0x00629dd0
+gog = 0x0060e710
+recompiled = true
+
+[text_read_bits]
+steam = 0x00629df0
+gog = 0x0060e720
+recompiled = true
+
 [search_path_find]
 steam = 0x006521a0
 gog = 0x0062e6f0
@@ -6856,6 +6887,32 @@ steam = 0x0047e760
 gog = 0x0047b3e0
 args = ["prefs-key", "int32"]
 globals = { _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line" }
+level = "native"
+
+# The new-game setup's keys (civ3/game/prefs.cpp, docs/re/exe-os.md, 4): its
+# reader, which reads them all or with `reset` takes their defaults, and its
+# writer. The INI file's table holds a few of the setup's keys among others,
+# with values that the text reader's field reads otherwise than atoi (a
+# comma, a prefix, bits past 32, spaces); the reader's field buffer is one
+# of 0x100 bytes, as large as a value; the map's world size, a default of
+# two keys, is random. The writer's setup has names that fill their
+# fields without a NUL, the seed's running into the dwords after it
+# (prefs-setup); the INI file's table has room for few of its keys, so
+# that most of its writes fail.
+
+[prefs_read_setup]
+steam = 0x00592e10
+gog = 0x00585bc0
+args = ["bool"]
+globals = { _pctype = "image:-2:0x202", __lc_handle = "image", str_zero = "image", str_one = "image", ansi_empty = "image", new_game_keys = "image", str_main_volume = "image", str_music_volume = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_format_key = "image", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x218" = "pointer:0x100", map_world_size = "int32", "game+0x20" = "int32" }
+returns = "none"
+level = "native"
+
+[prefs_write_setup]
+steam = 0x005944e0
+gog = 0x00587090
+globals = { str_zero = "image", str_one = "image", new_game_keys = "image", str_main_volume = "image", str_music_volume = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_format_key = "image", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", new_game = "prefs-setup", "game+0x20" = "int32" }
+returns = "none"
 level = "native"
 
 # Where the game's files are (civ3/game/paths.cpp, docs/re/exe-os.md, 3.1

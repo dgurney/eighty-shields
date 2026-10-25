@@ -367,8 +367,9 @@ order and register arguments as "<register>=<kind>":
 - the C runtime's file functions' (files.py): fh, fh-in-table, stream,
   stream-or-null, stream-index, path, fopen-mode, find-pattern,
   find-handle, find-data, filetime and the preferences' prefs-key,
-  prefs-text and prefs-line from the state's stdio world (world_value),
-  which any of them sets up;
+  prefs-text, prefs-line, prefs-default and prefs-setup (the new-game
+  setup, a global) from the state's stdio world (world_value), which any
+  of them sets up;
   oflag, shflag, pmode, access-mode, seek-origin, dos-error, file-mode,
   io-size, io-elements, io-count and file-offset, numbers around their
   limits (FILE_NUMERIC); io-buffer, a buffer of text as large as the
@@ -665,7 +666,7 @@ LEAD_BYTES = {932: b"\x81\x9f\xe0\xfc", 20932: b"\x8e\x8e\xa1\xfe", 936: b"\x81\
 # and file names.
 WORLD_KINDS = {"fh": 6, "fh-in-table": 2, "stream": 4, "stream-or-null": 5, "stream-index": 6, "path": 6,
                "fopen-mode": len(FOPEN_MODES), "find-pattern": 7, "find-handle": 4, "find-data": 1, "filetime": 4,
-               "prefs-key": 5, "prefs-text": 1, "prefs-line": 2, "prefs-default": 6}
+               "prefs-key": 5, "prefs-text": 1, "prefs-line": 2, "prefs-default": 6, "prefs-setup": 4}
 # Edge cases of the other kinds, gone through in turn.
 EDGES = {"string": 32, "similar-string": 16, "substring": 32, "number": len(NUMBER_EDGES), "byte": 4, "count": 8,
          "buffer": 8, "array": 1, "element": 5, "pointer": 1, "pointer-or-null": 2, "callback": 1,
@@ -3229,7 +3230,11 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
       has it, or another;
     - prefs-default: a string reader's default: short, with spaces at its
       end, all spaces, or of 0xff bytes or more, around what the value
-      buffer takes."""
+      buffer takes;
+    - prefs-setup: the new-game setup's bytes in place (a list of its
+      dwords), random but for its texts: short, filling their fields
+      without a NUL (the seed's name running into the dwords after it), with
+      a comma and spaces, or empty."""
     if w is None:
         raise RuntimeError(f"a {base} argument needs the stdio world")
     if base == "fh-in-table":
@@ -3292,6 +3297,16 @@ def world_value(rng: random.Random, lay: Layout, st, w: files.World | None, base
     elif base == "prefs-default":
         e = edge if edge is not None else rng.randrange(6)
         name = [b"def", b"def  ", b"   ", b"d" * 0xff, b"d" * 0xfe + b" ", b"d" * 0x140 + b"  "][e]
+    elif base == "prefs-setup":
+        e = edge if edge is not None else rng.randrange(4)
+        b = bytearray(rng.randbytes(files.NEW_GAME_SIZE))
+        for at, n in files.NEW_GAME_TEXTS:
+            short = files.text_bytes(rng, rng.randrange(1, 8)).replace(b"\0", b".")[:n - 1]
+            s = [short, b"n" * n, b" a, b ", b""][e]
+            b[at:at + len(s)] = s
+            if len(s) < n:
+                b[at + len(s)] = 0
+        return [int.from_bytes(b[k:k + 4], "little") for k in range(0, len(b), 4)]
     elif base in ("prefs-text", "prefs-line"):
         if base == "prefs-line" and w.prefs_text and (edge == 0 or edge is None and rng.random() < 0.8):
             return w.prefs_text

@@ -1037,6 +1037,19 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "prefs.cpp"), (".substr(0, 0xff)", ".substr(0, 0x100)", 1))),
     ("prefs_read_string", "asks the file whatever its format", planted_source(
         os.path.join("game", "prefs.cpp"), ("ask = number(c, value_buffer(c)) == 2;", "ask = true;", 1))),
+    ("prefs_read_setup", "reads a number's field as bits", planted_source(
+        os.path.join("game", "prefs.cpp"), ("dword(c, setup, k, i) = civ3::call(c, civ3_text_read_number);",
+                                            "dword(c, setup, k, i) = civ3::call(c, civ3_text_read_bits);", 1))),
+    ("prefs_read_setup", "leaves the game's preferences as they were", planted_source(
+        os.path.join("game", "prefs.cpp"), ("\tthe_game(c).preferences() |= setup.preferences();\n", "", 1))),
+    ("prefs_write_setup", "writes the setup's preferences, not the game's", planted_source(
+        os.path.join("game", "prefs.cpp"), ("\tsetup.preferences() = the_game(c).preferences();\n", "", 1))),
+    ("prefs_write_setup", "writes the format after the keys", planted_source(
+        os.path.join("game", "prefs.cpp"),
+        ("\twrite_number(c, format_key(c), 2, 0);\n\tfor (const Key& k : head) write_key(c, setup, k);\n"
+         "\tfor (const Key& k : keys) write_key(c, setup, k);\n",
+         "\tfor (const Key& k : head) write_key(c, setup, k);\n\tfor (const Key& k : keys) write_key(c, setup, k);\n"
+         "\twrite_number(c, format_key(c), 2, 0);\n", 1))),
     # Where the game's files are (paths.py).
     ("scenario_resolve", "looks in Civilization III's folder before Play the World's", planted_source(
         os.path.join("game", "paths.cpp"), ("direct<scenario_ptw_folder>(c, scenario).addr))) return found;\n"

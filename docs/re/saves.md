@@ -400,12 +400,12 @@ the names that only C3X gives (`docs/research/community-re.md`) are below.
 |---|---|---|---|
 | `io` | 0x000 | DataIO | "GAME"; its record is `set_block(+0x1c, +0x368, 4)`, 0x350 bytes (major 0x15 on; before, `(+0x1c, +0x339, 1)`, and before 0x12 a short record is padded with zeros) |
 | `save_nonce` | 0x01c | int32 | `rand() % 1024`, set as each save starts and by nothing else; 299 in the benchmark |
-| `flags` | 0x024 | uint32 | bit 8: loading keeps the saved `random` state, where otherwise the generator is seeded from `timeGetTime()` (`docs/re/rand.md`); from 0x00a75374 at a new game (0x0055923e) |
+| `flags` | 0x024 | uint32 | bit 8: loading keeps the saved `random` state, where otherwise the generator is seeded from `timeGetTime()` (`docs/re/rand.md`); from the new-game setup's rules (0x00a75374) at a new game (0x0055923e) |
 | `unit_count` | 0x034 | int32 | the UNIT records ("Reading %d units"; 1107 in the benchmark) |
 | `city_count` | 0x038 | int32 | the CITY records (280) |
 | `colony_count` | 0x03c | int32 | the CLNY records |
 | `random` | 0x05c | Random | the game's random number generator, a dword of state (`docs/re/rand.md`, `civ3/include/civ3/game/random.h`), in the record; 0 from the constructor |
-| `preferences`, `debug_bits`, `difficulty` | 0x020, 0x028, 0x02c | uint32, uint32, int32 | C3X's names; 0x020 and 0x02c from 0x00a75370 at a new game |
+| `preferences`, `debug_bits`, `difficulty` | 0x020, 0x028, 0x02c | uint32, uint32, int32 | C3X's names; 0x02c from the new-game setup's difficulty (0x00a75370) at a new game, and the setup's preferences or'ed into 0x020 as the setup is read (`docs/re/exe-os.md`, 4) |
 | `turn` | 0x054 | int32 | the turn, from 0 (C3X's `p_current_turn_no`) |
 | `human_players` | 0x064 | uint32 | a bit per player whom a person plays: 2 (Persia) in the benchmark, in both releases. The enemy scan (`docs/re/players.md`) limits such a player to the tiles it has explored and what it sees on them |
 | `player_bits` | 0x068 | uint32 | a bit per player in the game (C3X) |
@@ -421,11 +421,11 @@ the names that only C3X gives (`docs/research/community-re.md`) are below.
 
 Declared but not known: 0x030, 0x040 to 0x053, 0x058, 0x060, 0x06c to
 0x13f, 0x144, 0x158, 0x15d to 0x263; at 0x268 a value the constructor sets
-to 50000 **[guess: the victory point limit]**; 0x274 (-1); per-player
+to 50000, the new-game setup's victory point limit at a new game; 0x274 (-1); per-player
 arrays at 0x278 (uint8[32]), 0x298 (int32[32]) and 0x318 (uint8[32]);
-0x338; eleven int32 at 0x340 to 0x368 from 0x00a753fc at a new game (1,
-20000, 100000, 66, 66, 10, 10, 5, 100, 25 and 1000 from the constructor
-**[guess: the scenario's victory conditions]**); 0x36c; the PLGI record at
+0x338; eleven int32 at 0x340 to 0x368, the new-game setup's victory conditions
+at a new game, in its order (1, 20000, 100000, 66, 66, 10, 10, 5, 100, 25 and 1000
+from the constructor, the keys' defaults: `docs/re/exe-os.md`, 4); 0x36c; the PLGI record at
 0x3e0 (`PlayerInfo`, 0x108 bytes: dwords at 0x1c, 0x20 and 0x24, and dates
 at 0x28 and 0x98; vtable 0x00689be0 / 0x0066caf0); 0x4e8 (2 from the
 constructor); the arrays at 0x4f0 to 0x510 (per continent, tech,
@@ -546,8 +546,9 @@ handle (-1 when closed), the mapping and the size, at 0x00 to 0x10.
 ## Open questions
 
 - The fields not declared, above, and what CNSL's object is.
-- Whether the game ends at 0x518, and whether the new game's setup at
-  Steam 0x00a75370 (`Game+0x520`) is an object of its own.
+- Whether the game ends at 0x518. The new-game setup after it (Steam
+  0x00a75368, `Game+0x518`), which the code reaches only by its fields'
+  addresses, is an object of its own (`docs/re/exe-os.md`, 4).
 - Which of a DATE record's bytes nothing sets, which code copies the GAME's
   date with them, and what the RPLE records' last bytes are ("What varies").
 - "Handling compatible save version 7" looks unreachable, as `load_game`

@@ -574,12 +574,21 @@ BIG_FILE = 0x1400
 
 # The profile table's keys, and values that the preferences' atoi reads
 # otherwise than a plain parse would (white space, signs, letters after the
-# digits, numbers past 32 bits) or not at all. The autosave reads Max
-# Autosaves.
+# digits, numbers past 32 bits) or not at all, and that the text reader's
+# field reads otherwise than atoi (a comma, its prefixes, bits past 32). The
+# autosave reads Max Autosaves, the new-game setup's reader and writer the
+# keys from Difficulty on (an array's first and last among them).
 PROFILE_KEYS = [b"KeepRes", b"Prefs Format", b"Video Mode", b"Speed", b"Last Name", b"Bits",
-                b"Max Autosaves"]
+                b"Max Autosaves", b"Difficulty", b"Top Menu", b"Faction0", b"Preferences", b"CustomLeaderName",
+                b"WorldSeedName", b"ActualCiv30"]
 PROFILE_VALUES = [b"1", b"2", b"0", b"12abc", b"  -7", b"\t+5", b"4294967296", b"2147483648", b"-2147483649", b"abc",
-                  b"", b"-", b"x" * (PROFILE_VALUE - 1)]
+                  b"", b"-", b"x" * (PROFILE_VALUE - 1), b"0x1F", b"0b1011", b"0d42", b"12,34", b"1" * 33,
+                  b" 5 ", b"0101,1"]
+
+# The new-game setup (civ3/include/civ3/game/game.h): its size, and its
+# texts' offsets and sizes, the custom names' and the seed's name's.
+NEW_GAME_SIZE = 0x264
+NEW_GAME_TEXTS = [(0xe4, 0x20), (0x104, 0x18), (0x11c, 0x28), (0x144, 0x28), (0x16c, 0x28), (0x1bc, 10)]
 
 
 class World:
@@ -717,12 +726,19 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
         return HANDLE_BASE + handles - 1
 
     w.now = time_zone(rng, fs)
-    for i, key in enumerate(rng.sample(PROFILE_KEYS, NPROFILE)):
+    keys = rng.sample(PROFILE_KEYS, NPROFILE)
+    # The format mostly among them, which the string reader asks for, as
+    # the table has fewer entries than keys.
+    if b"Prefs Format" not in keys and rng.random() < 0.6:
+        keys[rng.randrange(NPROFILE)] = b"Prefs Format"
+    for i, key in enumerate(keys):
         if rng.random() < 0.3:
             continue
         at = FS_PROFILE + i * PROFILE_ENTRY
-        # The format that has the string reader ask the file, mostly.
-        value = b"2" if key == b"Prefs Format" and rng.random() < 0.6 else rng.choice(PROFILE_VALUES)
+        # The format that has the string reader ask the file, mostly, and
+        # the one after which the setup's top menu is one more.
+        r = rng.random()
+        value = rng.choice(PROFILE_VALUES) if key != b"Prefs Format" or r >= 0.8 else b"2" if r < 0.6 else b"1"
         fs[at:at + len(key)] = key
         fs[at + PROFILE_KEY:at + PROFILE_KEY + len(value)] = value
         w.profile.append(key)

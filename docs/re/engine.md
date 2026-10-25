@@ -390,7 +390,10 @@ their release (0x00629f50); the field reader (0x0062a3c0, GOG 0x0060eb70),
 which copies the line from `next` up to a comma into the field buffer and
 trims it, and the methods that pass a line or a field on (0x0062a390,
 0x0062a480, 0x0062a4b0, 0x0062a4e0), with their thunks of the global reader
-(Steam 0x00629d70 to 0x00629df0, GOG 0x0060e6e0 to 0x0060e720);
+(Steam 0x00629d70 to 0x00629df0, GOG 0x0060e6e0 to 0x0060e720, of which
+`civ3/overrides.toml` names those of the field, the number and the bits,
+`text_read_field`, `text_read_number` and `text_read_bits`, which the
+new-game setup's reader calls: `docs/re/exe-os.md`, 4);
 `text_index_find` (0x0062a700, GOG 0x0060ed70, below); and the mapped file's
 constructor (0x0064dd70) and its open for writing (0x0064df40).
 

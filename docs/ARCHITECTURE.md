@@ -562,7 +562,12 @@ are adapters on too. They keep the original's buffers: a value goes into the
 buffer the game's pointer gives, the global text reader's line, which the
 readers return or parse as the originals' `atoi` does in the C locale, the
 only one the game has (`setlocale` is not linked). The
-tester's INI file is a table of its file system's.
+tester's INI file is a table of its file system's. The new-game setup's
+reader and writer (#164) go through one table of its keys (name, field,
+default, number, bits or text), in the originals' order, which is the same
+for both but for the format's key; the key names are host strings, the
+values go through the same buffers and the recompiled text reader's field
+functions, and the setup is a typed view (`NewGame` in `game.h`).
 
 Where the game's files are (`civ3/game/paths.cpp`, `docs/re/exe-os.md`, 3.1 and 3.2,
 #156): the resolver that nearly every file name goes through, the scenario's folder

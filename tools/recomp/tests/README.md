@@ -766,8 +766,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   SetFileAttributesA does nothing; the INI file is a table of keys and
   their values, which the stubs of the profile functions and the tester's
   definitions of the platform's INI files (`tests/platform/ini.cpp`) share,
-  with values that the preferences' `atoi` reads otherwise than a plain
-  parse, and Max Autosaves among its keys; the files of the tests of where the game's files are take the
+  with values that the preferences' `atoi` and the text reader's field
+  read otherwise than a plain parse, and Max Autosaves and a few of the
+  new-game setup's keys among its keys (whose writer's setup,
+  `prefs-setup`, has texts that fill their fields without a NUL); the files of the tests of where the game's files are take the
   names of the candidates of their scenario (`paths.py`), and copies of
   a file its bytes; a saved game's tests make some of the files saved
   games (`saves.py`), and an entry with a `heap` larger than the suite's

@@ -546,8 +546,92 @@ on the HLE's Win32 functions (`docs/re/crt.md`, "Files and streams").
   loses the spaces at its end, as GetPrivateProfileStringA's are. The remaster answers
   `KeepRes`, `Video Mode` and `Refresh` itself (`ForceKeepRes`, `hle/src/config.cpp`,
   through `platform::ini::answer`), whatever the file holds.
-- A bulk loader `FUN_00592e10(resetToDefaults)` (call sites @004d09d4, @00473b1a,
-  @0048b5b7, main menu) and a bulk saver `FUN_005944e0` handle the game-setup keys.
+- The new-game setup's keys (the setup is Steam 0x00a75368, GOG 0x00a52b70, right after the
+  game object: `NewGame` in `civ3/include/civ3/game/game.h`), hand-written on the functions
+  above (`civ3/game/prefs.cpp`, #164), both cdecl:
+
+  | Steam | GOG | Name | What |
+  |---|---|---|---|
+  | 0x00592e10 | 0x00585bc0 | `prefs_read_setup(reset)` | every key below in order, each its default with `reset`; then the game's `preferences` \|= the setup's. Called at 0x004d09d4, 0x00473b1a, 0x0048b5b7 and the main menu's 0x0055a65b and 0x0055a77c |
+  | 0x005944e0 | 0x00587090 | `prefs_write_setup()` | the setup's `preferences` = the game's, "Prefs Format" 2, then every key below in order. Ten call sites |
+
+  Both go through the keys in the same order, which `prefs.cpp` has as one table (split where the format goes), but for
+  "Prefs Format": the reader reads it after the first three (always from the file, whatever
+  `reset`, default 2) and a value of 1 makes `top_menu` one more; the writer writes it first.
+  A number is read with `prefs_read_int`, a text or a dword of bits with `prefs_read_string`
+  (so from the file only where "Prefs Format" is 2), and the value is then the global text
+  reader's field of the line (up to a comma, trimmed: `text_read_field`, Steam 0x00629d90,
+  GOG 0x0060e6f0): a number by `text_read_number` (0x00629dd0 / 0x0060e710: after "0x",
+  "0b" or "0d" in hex, bits or decimal, otherwise `atoi`), bits by `text_read_bits`
+  (0x00629df0 / 0x0060e720: "0" and "1" from the highest, up to another byte), a text
+  `strncpy`'d. A dword of bits' default is its 32 bits as "1" and "0" in `temp_str`; a
+  number written goes in decimal, bits as 32 "1"/"0", a text as it is. The originals inline
+  many of the reads and writes (in the reader the numbers up to the turn limit, the volumes
+  and CustomLeaderName's, in the writer the numbers up to "holding vp locations"), which do
+  what the functions do; the code is the same in both releases.
+
+  | Key | Field (offset) | Kind | Default |
+  |---|---|---|---|
+  | Difficulty | `difficulty` (0x008) | number | 0 |
+  | Aggression | `aggression` (0x0c4) | number | 2 |
+  | Top Menu | `top_menu` (0x000) | number | 1 |
+  | Prefs Format | (none) | number | 2, written as 2 |
+  | Faction0 to Faction30 | `factions` (0x010, 31 dwords) | number | -1 |
+  | num cities to eliminate | `cities_to_eliminate` (0x094) | number | 1 |
+  | one city culture to win | `one_city_culture` (0x098) | number | 20000 |
+  | all cities culture to win | `all_cities_culture` (0x09c) | number | 100000 |
+  | domination pct terrain | `domination_terrain` (0x0a0) | number | 66 |
+  | domination % pop | `domination_population` (0x0a4) | number | 66 |
+  | building wonders | `points_wonders` (0x0a8) | number | 10 |
+  | killing units | `points_kills` (0x0ac) | number | 10 |
+  | researching advances | `points_advances` (0x0b0) | number | 5 |
+  | capture cities | `points_cities` (0x0b4) | number | 100 |
+  | holding vp locations | `points_locations` (0x0b8) | number | 25 |
+  | capturing princess | `points_princess` (0x0bc) | number | 1000 |
+  | Victory Point Limit | `victory_point_limit` (0x090) | number | 50000 |
+  | Turn Limit | `turn_limit` (0x08c) | number | 540 |
+  | Preferences | `preferences` (0x004) | bits | 0x0198a7fe |
+  | Rules | `rules` (0x00c) | bits | 0x000481df |
+  | Main Volume | `main_volume` (0x0c8) | number | 127 |
+  | Sound Volume | `sound_volume` (0x0cc) | number | 127 |
+  | Music Volume | `music_volume` (0x0d0) | number | 127 |
+  | CleanMap | `clean_map` (0x0d4) | bits | 0x0001ae80 |
+  | Governor | `governor` (0x0d8) | bits | 0 |
+  | Gov Prod Never | `governor_never` (0x0dc) | bits | 0x00000018 |
+  | Gov Prod Often | `governor_often` (0x0e0) | bits | 0 |
+  | CustomLeaderName | `leader_name` (0x0e4, 0x20 bytes) | text | "" |
+  | CustomLeaderTitle | `leader_title` (0x104, 0x18 bytes) | text | "" |
+  | CustomFormalName | `formal_name` (0x11c, 0x28 bytes) | text | "" |
+  | CustomNoun | `noun` (0x144, 0x28 bytes) | text | "" |
+  | CustomAdjective | `adjective` (0x16c, 0x28 bytes) | text | "" |
+  | CustomGender | `gender` (0x194) | number | 0 |
+  | WorldAridity | `aridity` (0x19c) | number | the map's `aridity` |
+  | BarbarianActivity | `barbarian_activity` (0x1a0) | number | the map's `chosen_barbarian_activity` |
+  | WorldLandmass | `landmass` (0x1a4) | number | the map's `landmass` |
+  | WorldOceanCoverage | `ocean_coverage` (0x1a8) | number | the map's `ocean_coverage` |
+  | WorldTemperature | `temperature` (0x1ac) | number | the map's `temperature` |
+  | WorldAge | `age` (0x1b0) | number | the map's `age` |
+  | WorldSize | `world_size` (0x1b4) | number | the map's `world_size` |
+  | WorldSeed | `seed` (0x1b8) | number | 0 |
+  | WorldSeedName | `seed_name` (0x1bc, 10 bytes) | text | "0" |
+  | ActualWorldAridity | `final_aridity` (0x1c8) | number | the map's `final_aridity` |
+  | ActualBarbarianActivity | `final_barbarian_activity` (0x1cc) | number | the map's `barbarian_activity` |
+  | ActualWorldLandmass | `final_landmass` (0x1d0) | number | the map's `final_landmass` |
+  | ActualWorldOceanCoverage | `final_ocean_coverage` (0x1d4) | number | the map's `final_ocean_coverage` |
+  | ActualWorldTemperature | `final_temperature` (0x1d8) | number | the map's `final_temperature` |
+  | ActualWorldAge | `final_age` (0x1dc) | number | the map's `final_age` |
+  | ActualWorldSize | `final_world_size` (0x1e0) | number | the map's `world_size` (the chosen one, as for WorldSize) |
+  | ActualCiv0 to ActualCiv30 | `final_civs` (0x1e4, 31 dwords) | number | -1 |
+  | Seafaring | `seafaring` (0x260) | number | 0 |
+
+  The map's settings are its WCHR record's (`docs/re/map.md`), read as each key is. A text
+  is cut to its field's size less one with a NUL after, but the seed's name, a plain
+  `strncpy` of 10 bytes: one of 10 bytes or more has no NUL, and the writer's value then
+  runs on into the padding and `final_aridity` after it, as the original's does. The
+  setup's dwords at 0x0c0 and 0x198 are not keys. At a new game, 0x005590c0 / 0x0054e140
+  copies `rules` to the game's `flags`, `difficulty`, the victory point limit (to 0x268),
+  the turn limit (between 1 and 1000, to `turn_limit`) and the eleven victory conditions
+  from `cities_to_eliminate` on (to 0x340).
 
 | key | default | read @ | write @ | controls |
 |---|---|---|---|---|
@@ -575,8 +659,8 @@ on the HLE's Win32 functions (`docs/re/crt.md`, "Files and streams").
 | Max Autosaves | 5 | 5a1421 | | autosave rotation |
 | FDTPrefs | 0 | 5ee499 | | advisor prefs bitmask |
 | Net Name, Password, DirectIP, Location, Mpquick, TypeFilters, PlayerFilters, RulesFilters, StateFilters, PingFilters(2) | | 48278f, 482665, 487cbe, 482222, 55b0b6, 482603.. | 4828c7, 485402, 487d76, 48501e.. | multiplayer lobby UI |
-| Prefs Format | "0" | 592e10, 592c60 | 5944e0 | prefs version |
-| Difficulty, Aggression, Top Menu, Faction<N>, num cities to eliminate, one city culture to win, all cities culture to win, domination pct terrain, domination % pop, building wonders, killing units, researching advances, capture cities, holding vp locations, capturing princess, Victory Point Limit, Turn Limit, Preferences(bits), Rules(bits), Main Volume, Sound Volume, Music Volume, CleanMap(bits), Governor(bits), Gov Prod Never(bits), Gov Prod Often(bits), CustomLeaderName/Title, CustomFormalName, CustomNoun, CustomAdjective, CustomGender, World{Aridity,Landmass,OceanCoverage,Temperature,Age,Size,Seed,SeedName}, BarbarianActivity, Actual{World*,BarbarianActivity}, ActualCiv<N>, Seafaring | | `FUN_00592e10` | `FUN_005944e0` | new-game setup screen state |
+| Prefs Format | "0" (2 in the setup's reader) | 592c60, 592e10 | 5944e0 | prefs version: the strings are read only where it is 2 |
+| the new-game setup's keys, above | | 592e10 | 5944e0 | the new-game setup |
 
 The shipped `conquests.ini` contains only `Voice Quality=0`, so every other key falls back
 to its default. Missing file means defaults for everything. Emulation needs

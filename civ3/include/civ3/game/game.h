@@ -63,10 +63,10 @@ struct PlayerInfo : View<PlayerInfo, PlayerInfoLayout> {
 struct GameLayout {
 	embed<DataIO> io;                  // 0x000, "GAME"
 	int32_t save_nonce;                // 0x01c, rand() % 1024, set as each save starts
-	uint32_t preferences;              // 0x020, from 0x00a75370 at a new game, as 0x2c is
-	uint32_t flags;                    // 0x024, Game::keep_random_state; from 0x00a75374 at a new game
+	uint32_t preferences;              // 0x020, the new-game setup's are or'ed into it as the setup is read
+	uint32_t flags;                    // 0x024, Game::keep_random_state; the setup's rules at a new game
 	uint32_t debug_bits;               // 0x028
-	int32_t difficulty;                // 0x02c, a DIFF record [likely]
+	int32_t difficulty;                // 0x02c, a DIFF record [likely]; the setup's at a new game
 	int32_t unknown_030;               // 0x030
 	int32_t unit_count;                // 0x034, UNIT records in a saved game
 	int32_t city_count;                // 0x038, CITY
@@ -89,7 +89,7 @@ struct GameLayout {
 	uint8_t is_pbem;                   // 0x15c, a play-by-email game
 	uint8_t unknown_15d[0x264 - 0x15d]; // 0x15d
 	int32_t unknown_264;               // 0x264, 0 from the constructor
-	int32_t unknown_268;               // 0x268, 50000 from the constructor [guess: the victory point limit]
+	int32_t unknown_268;               // 0x268, the victory point limit, 50000 from the constructor
 	int32_t turn_limit;                // 0x26c, 540 from the constructor
 	uint32_t play_time;                // 0x270, in ms, added to as each save starts
 	int32_t unknown_274;               // 0x274, -1 from the constructor
@@ -100,7 +100,7 @@ struct GameLayout {
 	uint8_t is_offline_mp;             // 0x339, an offline (hotseat) multiplayer game
 	uint8_t unknown_33a[2];            // 0x33a, in the record, which nothing else writes
 	int32_t record_version;            // 0x33c, of the GAME record: 5 as written
-	int32_t unknown_340[11];           // 0x340, from 0x00a753fc at a new game [guess: the victory conditions]
+	int32_t unknown_340[11];           // 0x340, the setup's victory conditions at a new game, in its order
 	int32_t unknown_36c;               // 0x36c, a record of its own from record version 4
 	embed<Date> date;                  // 0x370
 	embed<PlayerInfo> player_info;     // 0x3e0, a record of its own from record version 3
@@ -196,6 +196,139 @@ struct Game : View<Game, GameLayout> {
 };
 
 inline Game the_game(const rc::Cpu& c) { return {c, globals::game}; }
+
+// The new-game setup: the choices of the setup's screens, which the game
+// keeps in conquests.ini between games (civ3/game/prefs.cpp,
+// docs/re/exe-os.md, 4) and a new game starts from (0x005590c0 / 0x0054e140
+// copies the rules, the difficulty, the limits and the victory conditions
+// into the game object). A static object right after the game object, which
+// the code reaches by its fields' addresses only; declared up to the last
+// field the preferences read. The names after "Actual" are the map's
+// settings as they were made, as WorldCharacteristics has them.
+struct NewGameLayout {
+	int32_t top_menu;                  // 0x000, "Top Menu"
+	uint32_t preferences;              // 0x004, "Preferences": bits of Game::preferences
+	int32_t difficulty;                // 0x008, "Difficulty"
+	uint32_t rules;                    // 0x00c, "Rules": bits of Game::flags
+	int32_t factions[31];              // 0x010, "Faction0" to "Faction30", each player's choice; -1 by default
+	int32_t turn_limit;                // 0x08c, "Turn Limit"
+	int32_t victory_point_limit;       // 0x090, "Victory Point Limit"
+	int32_t cities_to_eliminate;       // 0x094, "num cities to eliminate"
+	int32_t one_city_culture;          // 0x098, "one city culture to win"
+	int32_t all_cities_culture;        // 0x09c, "all cities culture to win"
+	int32_t domination_terrain;        // 0x0a0, "domination pct terrain", in percent
+	int32_t domination_population;     // 0x0a4, "domination % pop", in percent
+	int32_t points_wonders;            // 0x0a8, "building wonders": victory points
+	int32_t points_kills;              // 0x0ac, "killing units"
+	int32_t points_advances;           // 0x0b0, "researching advances"
+	int32_t points_cities;             // 0x0b4, "capture cities"
+	int32_t points_locations;          // 0x0b8, "holding vp locations"
+	int32_t points_princess;           // 0x0bc, "capturing princess"
+	int32_t unknown_0c0;               // 0x0c0
+	int32_t aggression;                // 0x0c4, "Aggression"
+	int32_t main_volume;               // 0x0c8, "Main Volume"
+	int32_t sound_volume;              // 0x0cc, "Sound Volume"
+	int32_t music_volume;              // 0x0d0, "Music Volume"
+	uint32_t clean_map;                // 0x0d4, "CleanMap": bits
+	uint32_t governor;                 // 0x0d8, "Governor": bits
+	uint32_t governor_never;           // 0x0dc, "Gov Prod Never": bits
+	uint32_t governor_often;           // 0x0e0, "Gov Prod Often": bits
+	char leader_name[0x20];            // 0x0e4, "CustomLeaderName"
+	char leader_title[0x18];           // 0x104, "CustomLeaderTitle"
+	char formal_name[0x28];            // 0x11c, "CustomFormalName"
+	char noun[0x28];                   // 0x144, "CustomNoun"
+	char adjective[0x28];              // 0x16c, "CustomAdjective"
+	int32_t gender;                    // 0x194, "CustomGender"
+	int32_t unknown_198;               // 0x198
+	int32_t aridity;                   // 0x19c, "WorldAridity"
+	int32_t barbarian_activity;        // 0x1a0, "BarbarianActivity"
+	int32_t landmass;                  // 0x1a4, "WorldLandmass"
+	int32_t ocean_coverage;            // 0x1a8, "WorldOceanCoverage"
+	int32_t temperature;               // 0x1ac, "WorldTemperature"
+	int32_t age;                       // 0x1b0, "WorldAge"
+	int32_t world_size;                // 0x1b4, "WorldSize"
+	int32_t seed;                      // 0x1b8, "WorldSeed"
+	char seed_name[10];                // 0x1bc, "WorldSeedName", without a NUL when it fills it
+	uint8_t pad0[0x1c8 - 0x1c6];
+	int32_t final_aridity;             // 0x1c8, "ActualWorldAridity"
+	int32_t final_barbarian_activity;  // 0x1cc, "ActualBarbarianActivity"
+	int32_t final_landmass;            // 0x1d0, "ActualWorldLandmass"
+	int32_t final_ocean_coverage;      // 0x1d4, "ActualWorldOceanCoverage"
+	int32_t final_temperature;         // 0x1d8, "ActualWorldTemperature"
+	int32_t final_age;                 // 0x1dc, "ActualWorldAge"
+	int32_t final_world_size;          // 0x1e0, "ActualWorldSize"
+	int32_t final_civs[31];            // 0x1e4, "ActualCiv0" to "ActualCiv30"; -1 by default
+	int32_t seafaring;                 // 0x260, "Seafaring"
+
+	static constexpr bool partial = true;
+};
+static_assert(offsetof(NewGameLayout, preferences) == 0x004);
+static_assert(offsetof(NewGameLayout, difficulty) == 0x008);
+static_assert(offsetof(NewGameLayout, rules) == 0x00c);
+static_assert(offsetof(NewGameLayout, factions) == 0x010);
+static_assert(offsetof(NewGameLayout, turn_limit) == 0x08c);
+static_assert(offsetof(NewGameLayout, victory_point_limit) == 0x090);
+static_assert(offsetof(NewGameLayout, cities_to_eliminate) == 0x094);
+static_assert(offsetof(NewGameLayout, one_city_culture) == 0x098);
+static_assert(offsetof(NewGameLayout, all_cities_culture) == 0x09c);
+static_assert(offsetof(NewGameLayout, domination_terrain) == 0x0a0);
+static_assert(offsetof(NewGameLayout, domination_population) == 0x0a4);
+static_assert(offsetof(NewGameLayout, points_wonders) == 0x0a8);
+static_assert(offsetof(NewGameLayout, points_kills) == 0x0ac);
+static_assert(offsetof(NewGameLayout, points_advances) == 0x0b0);
+static_assert(offsetof(NewGameLayout, points_cities) == 0x0b4);
+static_assert(offsetof(NewGameLayout, points_locations) == 0x0b8);
+static_assert(offsetof(NewGameLayout, points_princess) == 0x0bc);
+static_assert(offsetof(NewGameLayout, unknown_0c0) == 0x0c0);
+static_assert(offsetof(NewGameLayout, aggression) == 0x0c4);
+static_assert(offsetof(NewGameLayout, main_volume) == 0x0c8);
+static_assert(offsetof(NewGameLayout, sound_volume) == 0x0cc);
+static_assert(offsetof(NewGameLayout, music_volume) == 0x0d0);
+static_assert(offsetof(NewGameLayout, clean_map) == 0x0d4);
+static_assert(offsetof(NewGameLayout, governor) == 0x0d8);
+static_assert(offsetof(NewGameLayout, governor_never) == 0x0dc);
+static_assert(offsetof(NewGameLayout, governor_often) == 0x0e0);
+static_assert(offsetof(NewGameLayout, leader_name) == 0x0e4);
+static_assert(offsetof(NewGameLayout, leader_title) == 0x104);
+static_assert(offsetof(NewGameLayout, formal_name) == 0x11c);
+static_assert(offsetof(NewGameLayout, noun) == 0x144);
+static_assert(offsetof(NewGameLayout, adjective) == 0x16c);
+static_assert(offsetof(NewGameLayout, gender) == 0x194);
+static_assert(offsetof(NewGameLayout, unknown_198) == 0x198);
+static_assert(offsetof(NewGameLayout, aridity) == 0x19c);
+static_assert(offsetof(NewGameLayout, barbarian_activity) == 0x1a0);
+static_assert(offsetof(NewGameLayout, landmass) == 0x1a4);
+static_assert(offsetof(NewGameLayout, ocean_coverage) == 0x1a8);
+static_assert(offsetof(NewGameLayout, temperature) == 0x1ac);
+static_assert(offsetof(NewGameLayout, age) == 0x1b0);
+static_assert(offsetof(NewGameLayout, world_size) == 0x1b4);
+static_assert(offsetof(NewGameLayout, seed) == 0x1b8);
+static_assert(offsetof(NewGameLayout, seed_name) == 0x1bc);
+static_assert(offsetof(NewGameLayout, final_aridity) == 0x1c8);
+static_assert(offsetof(NewGameLayout, final_barbarian_activity) == 0x1cc);
+static_assert(offsetof(NewGameLayout, final_landmass) == 0x1d0);
+static_assert(offsetof(NewGameLayout, final_ocean_coverage) == 0x1d4);
+static_assert(offsetof(NewGameLayout, final_temperature) == 0x1d8);
+static_assert(offsetof(NewGameLayout, final_age) == 0x1dc);
+static_assert(offsetof(NewGameLayout, final_world_size) == 0x1e0);
+static_assert(offsetof(NewGameLayout, final_civs) == 0x1e4);
+static_assert(offsetof(NewGameLayout, seafaring) == 0x260);
+static_assert(sizeof(NewGameLayout) == 0x264);
+
+struct NewGame : View<NewGame, NewGameLayout> {
+	using View::View;
+	CIV3_FIELDS(top_menu, preferences, difficulty, rules, factions, turn_limit, victory_point_limit,
+	            cities_to_eliminate, one_city_culture, all_cities_culture, domination_terrain,
+	            domination_population, points_wonders, points_kills, points_advances, points_cities,
+	            points_locations, points_princess, unknown_0c0, aggression, main_volume, sound_volume,
+	            music_volume, clean_map, governor, governor_never, governor_often, leader_name, leader_title,
+	            formal_name, noun, adjective, gender, unknown_198, aridity, barbarian_activity, landmass,
+	            ocean_coverage, temperature, age, world_size, seed, seed_name, final_aridity,
+	            final_barbarian_activity, final_landmass, final_ocean_coverage, final_temperature, final_age,
+	            final_world_size, final_civs, seafaring)
+};
+
+inline NewGame the_new_game(const rc::Cpu& c) { return {c, globals::new_game}; }
 
 namespace game {
 
