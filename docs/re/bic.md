@@ -928,7 +928,10 @@ The VER# record (0x2d4 bytes in the scenario, 0x2d0 of them from the file):
 
 The VER# reader (0x005f79d0 / 0x005e8180) reads a field only while what is
 left of the length holds it, and then seeks past the rest: with exactly 4
-bytes left after 0x04, it skips 0x08 and reads 0x0c.
+bytes left after 0x04, it skips 0x08 and reads 0x0c. The reset before it (0x005a9080 /
+0x0059b540) clears 0x00 and 0x08, sets the version 12.8 and empties the
+description and the title (`strncpy` of "" and a NUL at their ends), and
+leaves 0x04.
 
 ## Loading and writing
 
@@ -944,10 +947,11 @@ bytes left after 0x04, it skips 0x08 and reads 0x0c.
 | the "BIC " record's write, read, size | 0x005a7ec0, 0x005a7d90, 0x005a7d60 | 0x0059a3c0, 0x0059a2a0, 0x0059a270 | thiscall |
 | the scenario in a saved game: load ("Scenario::loadFromFileStream"), save ("Scenario::saveToFileStream") | 0x005a7f40, 0x005a80e0 | 0x0059a440, 0x0059a5e0 | thiscall, `ret 4` |
 
-The load sequence, the loader, VER#'s reader and the Adler-32 are hand-written
-(`civ3/game/biq/scenario_file.cpp`, `native`); the section readers they call
-are #160's, the swap and VER#'s reset stay recompiled, and the mask's helpers,
-which only the loader and the sequence call, are inlined in them.
+The load sequence, the loader, VER#'s reset and reader and the Adler-32 are
+hand-written (`civ3/game/biq/scenario_file.cpp`, `native`), and so are the
+section readers they call (below) but FLAV's; the swap stays recompiled, and
+the mask's helpers, which only the loader and the sequence call, are inlined
+in them.
 
 **The loader** clears `old_format`, copies the path to `load_path`
 (`lstrcpynA`, 0x104), opens the file (6 where it cannot) and takes its size
@@ -1043,3 +1047,47 @@ ESPN 0x005a3120, GOVT 0x005a3310, LEAD 0x005a33b0, PRTO 0x005a3470, RACE
 0x005961f0, RULE 0x005963a0, TERR 0x00596490, TFRM 0x00596990, TILE
 0x00596ce0, UNIT 0x00596de0, WCHR 0x00596ef0, WMAP 0x00596f80, WSIZ
 0x00596fd0.
+
+The section readers are native (`civ3/include/civ3/game/biq/section_readers.h`),
+thiscall `(file)` on the scenario, `ret 4`; the loader calls them directly, and
+nothing reads what they leave in eax. Those of the rules and the players are
+in "PRTO, TERR and GOOD", "BLDG, TECH, GOVT, RACE and CTZN" and "The other
+sections"; the map's four (`civ3/game/biq/map_sections.cpp`) read into the
+game's map (0x009e9b6c / 0x009c736c), whatever scenario `this` is, with the
+map's, a tile's and a landmass's readers, which stay recompiled:
+
+| Function | Steam | GOG | Convention |
+|---|---|---|---|
+| WCHR's record reader, on the map's world settings (map+4) | 0x005faa30 | 0x005eb1e0 | thiscall, `ret 4` |
+| WMAP's reset of the map's fields (width and height 100, wrap flags 5, the 32 dwords at 0x16c -1), its record reader | 0x006038a0, 0x00604030 | 0x005f3a30, 0x005f41b0 | thiscall |
+| the map's allocation of its tiles `(count)` | 0x00603b40 | 0x005f3cc0 | thiscall, `ret 4` |
+| a tile's BIQ record reader `(file, old_format, below_12)`, which reads the flags as bytes | 0x005f9a40 | 0x005ea1f0 | thiscall, `ret 0xc` |
+| a landmass's constructor, reset `(flag)` (0x20 = flag is 0, 0x24 = 0), record reader | 0x005f06e0, 0x005f0770, 0x005f0820 | 0x005e0e90, 0x005e0f30, 0x005e0fe0 | thiscall |
+| the map's clear of its landmasses (which sets 0x150 to -1), addition of one `(&landmass)`, completion | 0x005e8140, 0x005e8160, 0x005e8260 | 0x005d8cb0, 0x005d8cd0, 0x005d8dc0 | thiscall |
+
+- **WCHR** reads the tag into its argument's slot and the count into its
+  frame, sets the map's twelve world settings at 0x04 to 0x30 to 1 and its
+  world size (0x34) to 2, and gives the file to the record's reader. The
+  count is not used.
+- **WMAP** reads the tag and count as WCHR's, resets the map's fields and
+  reads the record.
+- **TILE** reads the tag into its frame and the count into its argument's
+  slot, has the map allocate that many tiles, and then for each of the map's
+  `tile_count` (read again each time) takes the tile by index, calls its
+  `set_stage(0)`, its record reader with the file, the scenario's
+  `old_format` and whether the version (as the other readers compute it) is
+  below 12.00, then `set_city(-1)`, `set_building(-1)`, `set_unit(-1)` and
+  `set_territory(0)`. Steam pushes the version's flag as 0 or 1 and
+  `old_format` zero-extended; GOG's dwords have the status word's high byte
+  in bits 8 to 15, which the reader, reading bytes, ignores.
+- **CONT** constructs a local landmass 0x34 bytes below its entry (the tag
+  and count below it), reads the tag and count, clears the map's landmasses
+  but keeps the map's 0x150 (`unknown_150`, a WMAP field, which the clear
+  sets to -1), and for each of the count (signed, read again each time)
+  resets the local one (with 0), reads its record and adds it to the map;
+  then tells the map they are all there, and destroys the local one (its
+  list-item vtable at 0x1c put back, then the DataIO's destructor).
+
+The shipped Conquests scenarios (`Conquests/Conquests/*.biq`) have the map's
+sections; the golden master's scenario session starts `1 Mesopotamia.biq`,
+whose load is the only one in the sessions that runs these four.

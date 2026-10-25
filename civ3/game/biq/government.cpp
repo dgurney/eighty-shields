@@ -6,6 +6,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
 #include "records.h"
+#include "civ3/game/biq/section_readers.h"
 
 CIV3_HAND_WRITTEN(biq_government_construct);
 CIV3_HAND_WRITTEN(biq_government_destruct);
@@ -174,28 +175,25 @@ CIV3_THISCALL(scenario_resize_governments, 1) {
 	return result;
 }
 
-// The section's reader(file): the tag and count, the array resized, each
-// record read, and the last default and transition governments noted (-1
-// for no transition one). Returns the array, or the count where there are
-// no records.
-CIV3_THISCALL(scenario_read_governments, 1) {
-	const Scenario s(c, c.ecx);
+// The section's reader: the tag and count, the array resized, each record
+// read, and the last default and transition governments noted (-1 for no
+// transition one).
+void civ3::biq::read_governments(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	// The tag is read into the frame, and the calls are below it; the count
 	// goes to the argument's slot.
 	constexpr uint32_t depth = 4;
-	const uint32_t file = A(0), tag = c.esp - depth, count = c.esp + 4;
-	civ3::direct_at<civ3::crt::fread>(c, depth, tag, 4, 1, file);
-	civ3::direct_at<civ3::crt::fread>(c, depth, count, 4, 1, file);
-	civ3::method_at(c, depth, civ3_scenario_resize_governments, s.addr, {rc::rd32(c.mem, count)});
+	const uint32_t tag = c.esp - depth, count = c.esp + 4;
+	direct_at<crt::fread>(c, depth, tag, 4u, 1u, file);
+	direct_at<crt::fread>(c, depth, count, 4u, 1u, file);
+	method_at(c, depth, civ3_scenario_resize_governments, s.addr, {rc::rd32(c.mem, count)});
 	s.default_government() = 0;
 	s.transition_government() = -1;
-	uint32_t result = static_cast<uint32_t>(s.government_count().get());
 	for (int32_t k = 0; k < s.government_count(); ++k) {
 		const Government g = s.governments()[static_cast<uint32_t>(k)];
-		civ3::method_at(c, depth, civ3_biq_government_read, g.addr, {file});
+		method_at(c, depth, civ3_biq_government_read, g.addr, {file.addr});
 		if (g.is_default()) s.default_government() = k;
 		if (g.is_transition()) s.transition_government() = k;
-		result = s.governments().get();
 	}
-	return result;
 }
+
+CIV3_ADAPTER(scenario_read_governments, civ3::biq::read_governments);

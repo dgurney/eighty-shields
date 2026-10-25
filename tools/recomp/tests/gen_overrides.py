@@ -79,6 +79,10 @@ order and register arguments as "<register>=<kind>":
   either way, both or neither, without tiles, odd, empty, and with widths
   whose index arithmetic overflows; an argument points to one, a global is
   one;
+- map-tiles:<callback>@<offset>,...: a map (a global: map_tiles_object) as
+  map's, whose tiles, MAP_TILES_EDGES of them and a few at random, are a
+  few of world.method_tile's with one vtable of those callbacks at those
+  offsets, which the map's reader of its TILE section calls;
 - map-world: a world's map (a global: map_world_object), small, wrapping
   either way, both or neither, whose tiles are a few of world.world_tile's,
   with a vtable of copies of the game's tile methods (world.TILE_WORLD_SLOTS)
@@ -699,7 +703,10 @@ MAP_EDGES = [(20, 10, 100, True, 1), (20, 10, 100, True, 2), (20, 10, 100, True,
 # A world's map (map-world): width, height and wrap flags, as many tiles as
 # they give, each one of a pool of tiles of world.TILE.
 WORLD_MAP_EDGES = [(10, 10, 0), (10, 10, 1), (10, 10, 2), (10, 10, 3), (8, 6, 3), (4, 4, 3), (24, 12, 1)]
-MAP_KINDS = {"map": len(MAP_EDGES), "map-world": len(WORLD_MAP_EDGES), "map-x": 12, "map-y": 12, "tile-index": 10}
+# A map of tiles with a vtable of callbacks (map-tiles): its tile counts.
+MAP_TILES_EDGES = [0, 1, 2, 5]
+MAP_KINDS = {"map": len(MAP_EDGES), "map-world": len(WORLD_MAP_EDGES), "map-tiles": len(MAP_TILES_EDGES), "map-x": 12,
+             "map-y": 12, "tile-index": 10}
 # The engine's arena (civ3/include/civ3/engine/arena.h): its flags, buffer,
 # next free byte, size and free bytes, and what a growth adds.
 ARENA_SIZE = 0x18
@@ -1196,6 +1203,10 @@ CALLBACKS = {
     "thiscall3": Guest(3, RESULT + ("ret 12",), this=True),
     "thiscall4": Guest(4, RESULT + ("ret 16",), this=True),
     "thiscall6": Guest(6, RESULT + ("ret 24",), this=True),
+    # The tile methods that the TILE section's reader calls on each tile
+    # (map-tiles): one each, so that the call log tells them apart.
+    **{name: Guest(1, RESULT + ("ret 4",), this=True)
+       for name in ("tile_set_stage", "tile_set_city", "tile_set_building", "tile_set_unit", "tile_set_territory")},
     # A hash table's key_index(key) (player.h's PlayerHash): the key masked
     # with the table's mask, the bucket count less one in the cities'
     # worlds (city_queries.py).
@@ -1678,6 +1689,26 @@ GAME_STUBS = {
         "scenario_read_tiles", "scenario_read_units", "scenario_read_world_characteristics",
         "scenario_read_world_map", "scenario_read_world_sizes", "flavors_read")},
     "scenario_swap_players": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    # What the readers of the map's sections call (civ3/game/biq/map_sections.cpp),
+    # which work on the game's map, its tiles and landmasses: the records'
+    # readers, the map's reset of WMAP's fields, its allocation of its tiles,
+    # a tile's reader of its BIQ record, whose flags (old_format and an old
+    # version) it reads as bytes, and a landmass's constructor, reset and
+    # reader and the map's clear, addition and completion of its landmasses.
+    # The clear sets the map's unknown_150 to -1, as the game's does, which
+    # the CONT reader puts back. The call log has them with their objects and
+    # arguments.
+    "world_characteristics_read": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "world_map_reset": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "world_map_read": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "map_allocate_tiles": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "tile_read_biq": Guest(3, RESULT + ("ret 12",), this=True, game=True, bytes=(1, 2)),
+    "continent_construct": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "continent_reset": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "continent_read": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "map_clear_continents": Guest(0, ("mov dword ptr [ecx+0x150], -1",) + RESULT + ("ret",), this=True, game=True),
+    "map_add_continent": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "map_finish_continents": Guest(0, RESULT + ("ret",), this=True, game=True),
     # What a player's production phase calls (civ3/game/player_production.cpp):
     # the direction toward the sea, which it writes (0 to 7, from the
     # result's second byte) through its fourth argument, and the others, which
@@ -1790,7 +1821,11 @@ STUBS = {
               0x005a4500: "scenario_read_tiles", 0x005a4610: "scenario_read_units",
               0x005a4720: "scenario_read_world_characteristics", 0x005a47b0: "scenario_read_world_map",
               0x005a4800: "scenario_read_world_sizes", 0x00537750: "flavors_read",
-              0x005a77b0: "scenario_swap_players"},
+              0x005a77b0: "scenario_swap_players", 0x005faa30: "world_characteristics_read",
+              0x006038a0: "world_map_reset", 0x00604030: "world_map_read", 0x00603b40: "map_allocate_tiles",
+              0x005f9a40: "tile_read_biq", 0x005f06e0: "continent_construct", 0x005f0770: "continent_reset",
+              0x005f0820: "continent_read", 0x005e8140: "map_clear_continents", 0x005e8160: "map_add_continent",
+              0x005e8260: "map_finish_continents"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -1861,7 +1896,11 @@ STUBS = {
             0x00596ce0: "scenario_read_tiles", 0x00596de0: "scenario_read_units",
             0x00596ef0: "scenario_read_world_characteristics", 0x00596f80: "scenario_read_world_map",
             0x00596fd0: "scenario_read_world_sizes", 0x0052d2c0: "flavors_read",
-            0x00599cf0: "scenario_swap_players"},
+            0x00599cf0: "scenario_swap_players", 0x005eb1e0: "world_characteristics_read",
+            0x005f3a30: "world_map_reset", 0x005f41b0: "world_map_read", 0x005f3cc0: "map_allocate_tiles",
+            0x005ea1f0: "tile_read_biq", 0x005e0e90: "continent_construct", 0x005e0f30: "continent_reset",
+            0x005e0fe0: "continent_read", 0x005d8cb0: "map_clear_continents", 0x005d8cd0: "map_add_continent",
+            0x005d8dc0: "map_finish_continents"},
 }
 
 
@@ -2015,7 +2054,9 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, ((param, None),))
     if base == "tile" and not param:
         return Kind(text, base)
-    if base in ("object", "vtable", "id-slots", "tile"):
+    if base == "map-tiles" and not param:
+        raise ValueError(text)
+    if base in ("object", "vtable", "id-slots", "tile", "map-tiles"):
         guests = []
         n = 0
         size, colon, rest = param.partition(":")
@@ -2102,7 +2143,7 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
         raise ValueError(f"{path}: [{ov.name}] has elements, which need one element-size argument")
     if sum(where in X87_ARGS for where, _ in parsed) != len({where for where, _ in parsed if where in X87_ARGS}):
         raise ValueError(f"{path}: [{ov.name}] has an x87 argument twice")
-    maps = bases.count("map") + bases.count("map-world")
+    maps = bases.count("map") + bases.count("map-world") + bases.count("map-tiles")
     if maps > 1 or set(bases) & set(MAP_KINDS) and not maps:
         raise ValueError(f"{path}: [{ov.name}] has coordinates or maps, which need one map")
     moves = [bases.count(b) for b in MOVE_KINDS]
@@ -2775,9 +2816,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             if k.base in rules.KINDS:
                 vals[j] = rules.value(rng, lay, st, world, k.base, picks[j], ctx)
         for j, (dest, k) in enumerate(args):
-            if k.base not in ("map", "map-world"):
+            if k.base not in ("map", "map-world", "map-tiles"):
                 continue
             data, width, height, tiles = map_object(rng, lay, st, picks[j]) if k.base == "map" else \
+                map_tiles_object(rng, lay, st, picks[j], k, guests) if k.base == "map-tiles" else \
                 map_world_object(rng, lay, st, picks[j], guests, places, ctx)
             # A global is the map itself, an argument points to one.
             if isinstance(dest, int):
@@ -3430,6 +3472,32 @@ def trade_city_object(rng: random.Random, lay: Layout, st) -> int:
     a = lay.place(TRADE_CITY_SIZE, 0)
     st.write(a, bytes(data))
     return a
+
+
+def map_tiles_object(rng: random.Random, lay: Layout, st, edge: int | None, k: Kind,
+                     guests: dict[str, Snippet]) -> tuple[bytes, int, int, int]:
+    """A map whose tiles' vtable holds the callbacks of `k` (map-tiles), as
+    map_object's: MAP_TILES_EDGES[edge] tiles, or a few, each one of a pool
+    of world.method_tile's, and random bytes but for its tile count and
+    tiles."""
+    count = MAP_TILES_EDGES[edge] if edge is not None else rng.randrange(9)
+    table = vtable_words(rng, k, guests)
+    vtable = lay.place(4 * len(table), 0)
+    st.write(vtable, b"".join(w.to_bytes(4, "little") for w in table))
+    pool = []
+    for _ in range(min(max(count, 1), 4)):
+        tile = objects.method_tile(rng)
+        objects.TILE.set(tile, "vtable", vtable)
+        pool.append(lay.place(objects.TILE.size, 0))
+        st.write(pool[-1], bytes(tile))
+    tiles = lay.place(4 * max(count, 1), 0)
+    st.write(tiles, b"".join(rng.choice(pool).to_bytes(4, "little") for _ in range(max(count, 1))))
+    data = bytearray(rng.randbytes(MAP_SIZE))
+    data[MAP_TILE_COUNT:MAP_TILE_COUNT + 2] = count.to_bytes(2, "little")
+    data[MAP_TILES:MAP_TILES + 4] = tiles.to_bytes(4, "little")
+    width = int.from_bytes(data[MAP_WIDTH:MAP_WIDTH + 4], "little", signed=True)
+    height = int.from_bytes(data[MAP_HEIGHT:MAP_HEIGHT + 4], "little", signed=True)
+    return bytes(data), width, height, count
 
 
 def map_world_object(rng: random.Random, lay: Layout, st, edge: int | None, guests: dict[str, Snippet],
@@ -4161,7 +4229,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                 init[where] = img.read(a, named_places[a])
             elif k.base == "onexit":
                 refs[a] = max(refs[a], 8)
-            elif k.base in ("map", "map-world"):
+            elif k.base in ("map", "map-world", "map-tiles"):
                 refs[a] = max(refs[a], MAP_SIZE)
             elif k.base == "image":
                 # The global points into the image's data, which the test

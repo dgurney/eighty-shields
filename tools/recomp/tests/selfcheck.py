@@ -1097,6 +1097,15 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "biq", "scenario_file.cpp"), ("if (left > 4) read(", "if (left >= 4) read(", 1))),
     ("scenario_file_adler32", "gives the sum less one", planted_source(
         os.path.join("game", "biq", "scenario_file.cpp"), ("return paths::file_adler32(c, path, 0);", "return paths::file_adler32(c, path, 0) - 1;", 1))),
+    ("biq_version_reset", "gives the minor version 7", planted_source(
+        os.path.join("game", "biq", "scenario_file.cpp"), ("version.minor() = 8;", "version.minor() = 7;", 1))),
+    # The readers of the map's sections.
+    ("scenario_read_world_characteristics", "resets the world size to 1", planted_source(
+        os.path.join("game", "biq", "map_sections.cpp"), ("map.world_size() = 2;", "map.world_size() = 1;", 1))),
+    ("scenario_read_tiles", "gives the tiles' units 0", planted_source(
+        os.path.join("game", "biq", "map_sections.cpp"), ("Tile::set_unit, {0xffffffff}", "Tile::set_unit, {0}", 1))),
+    ("scenario_read_continents", "leaves the clear's -1 in unknown_150", planted_source(
+        os.path.join("game", "biq", "map_sections.cpp"), ("\tmap.unknown_150() = kept;\n", "", 1))),
     # The PCX decoders' (the pcx test, with the edge cases and the lines),
     # each in Steam's code and in GOG's.
     ("pcx_decode8", "and pcx_decode16 take a run one pixel longer", planted_pcx(

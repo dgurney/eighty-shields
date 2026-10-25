@@ -9,8 +9,8 @@
 // the array resized to it, each record by its reader; the others go to their
 // section's reader, which reads the tag and count again. Where the stream has
 // not moved, as for a section the mask does not have, it skips the section by
-// its records' lengths. The section readers are #160's, called through their
-// guest ABI.
+// its records' lengths. The section readers are native
+// (section_readers.h), called directly, but FLAV's, which stays recompiled.
 //
 // The tags, counts and lengths that fread reads go to locals of the
 // original's frame in guest memory, at their places: a file that ends inside
@@ -41,6 +41,7 @@
 
 #include "version.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/game/biq/section_readers.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/save.h"
 #include "civ3/override.h"
@@ -83,24 +84,7 @@ CIV3_HAND_WRITTEN(resource_read);
 CIV3_HAND_WRITTEN(biq_game_setup_reset);
 CIV3_HAND_WRITTEN(biq_game_setup_read);
 CIV3_HAND_WRITTEN(scenario_find_lowest_culture_ratio);
-CIV3_HAND_WRITTEN(scenario_read_buildings);
-CIV3_HAND_WRITTEN(scenario_read_difficulties);
-CIV3_HAND_WRITTEN(scenario_read_espionage);
-CIV3_HAND_WRITTEN(scenario_read_governments);
-CIV3_HAND_WRITTEN(scenario_read_leaders);
-CIV3_HAND_WRITTEN(unit_types_read);
-CIV3_HAND_WRITTEN(scenario_read_civilizations);
-CIV3_HAND_WRITTEN(scenario_read_rules);
-CIV3_HAND_WRITTEN(terrains_read);
-CIV3_HAND_WRITTEN(scenario_read_worker_jobs);
-CIV3_HAND_WRITTEN(scenario_read_units);
-CIV3_HAND_WRITTEN(scenario_read_world_sizes);
-CIV3_RECOMPILED(scenario_read_continents);
-CIV3_RECOMPILED(scenario_read_tiles);
-CIV3_RECOMPILED(scenario_read_world_characteristics);
-CIV3_RECOMPILED(scenario_read_world_map);
 CIV3_RECOMPILED(flavors_read);
-CIV3_RECOMPILED(biq_version_reset);
 CIV3_RECOMPILED(scenario_swap_players);
 CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(text_param_string);
@@ -151,6 +135,15 @@ constexpr uint32_t max_path = 0x104;
 } // namespace
 
 // ------------------------------------------------------------ VER#
+
+void civ3::biq::reset_version(Cpu& c, BiqVersion version) {
+	version.unread() = 0;
+	version.unknown_8() = 0;
+	version.major() = 12;
+	version.minor() = 8;
+	version.description() = ptr(c, globals::ansi_empty);
+	version.title() = ptr(c, globals::ansi_empty);
+}
 
 void civ3::biq::read_version(Cpu& c, BiqVersion version, gaddr<CrtFile> file) {
 	Field<uint32_t> left = version.unread();
@@ -247,10 +240,10 @@ private:
 	bool wanted(uint32_t word, uint32_t bits) const { return rd32(c_, mask_ + 4 * word) & bits; }
 	void done(uint32_t word, uint32_t bits) const { s_.sections_loaded()[word] |= bits; }
 
-	// A section reader's (thiscall (file)), where the mask has its bits.
-	void reader(uint32_t word, uint32_t bits, rc::HostFn read) const {
+	// A section's reader (section_readers.h), where the mask has its bits.
+	template <auto Read> void reader(uint32_t word, uint32_t bits) const {
 		if (!wanted(word, bits)) return;
-		civ3::method_at(c_, depth, read, s_.addr, {f_});
+		direct_at<Read>(c_, depth, s_, gaddr<civ3::CrtFile>(f_));
 		done(word, bits);
 	}
 
@@ -301,7 +294,7 @@ void Loader::dispatch(uint32_t tag, Load& r) const {
 	case version_tag: {
 		header(version_header);
 		const civ3::BiqVersion v = s.version();
-		civ3::method_at(c_, depth, civ3_biq_version_reset, v.addr);
+		direct_at<biq::reset_version>(c_, depth, v);
 		direct_at<biq::read_version>(c_, depth, v, f_);
 		if (biq::Version(c_, s).unrounded_below(eax, old_format_below)) s.old_format() = 1;
 		done(4, 1);
@@ -323,22 +316,22 @@ void Loader::dispatch(uint32_t tag, Load& r) const {
 		done(2, 1);
 		return;
 	}
-	case biq::Leader::tag: return reader(2, 2, civ3_scenario_read_leaders);
-	case biq::Building::tag: return reader(0, 1, civ3_scenario_read_buildings);
-	case biq::Difficulty::tag: return reader(0, 8, civ3_scenario_read_difficulties);
-	case biq::Espionage::tag: return reader(0, 0x20, civ3_scenario_read_espionage);
-	case biq::Government::tag: return reader(0, 0x100, civ3_scenario_read_governments);
-	case biq::Rules::tag: return reader(0, 0x200, civ3_scenario_read_rules);
-	case biq::UnitType::tag: return reader(0, 0x400, civ3_unit_types_read);
-	case biq::Civilization::tag: return reader(0, 0x800, civ3_scenario_read_civilizations);
-	case biq::Terrain::tag: return reader(0, 0x2000, civ3_terrains_read);
-	case biq::WorkerJob::tag: return reader(0, 0x4000, civ3_scenario_read_worker_jobs);
-	case biq::WorldSize::tag: return reader(0, 0x8000, civ3_scenario_read_world_sizes);
-	case biq::Unit::tag: return reader(1, 8, civ3_scenario_read_units);
-	case world_map_tag: return reader(1, 0x10, civ3_scenario_read_world_map);
-	case continents_tag: return reader(1, 0x20, civ3_scenario_read_continents);
-	case tiles_tag: return reader(1, 0x40, civ3_scenario_read_tiles);
-	case world_characteristics_tag: return reader(1, 0x80, civ3_scenario_read_world_characteristics);
+	case biq::Leader::tag: return reader<biq::read_leaders>(2, 2);
+	case biq::Building::tag: return reader<biq::read_buildings>(0, 1);
+	case biq::Difficulty::tag: return reader<biq::read_difficulties>(0, 8);
+	case biq::Espionage::tag: return reader<biq::read_espionage>(0, 0x20);
+	case biq::Government::tag: return reader<biq::read_governments>(0, 0x100);
+	case biq::Rules::tag: return reader<biq::read_rules>(0, 0x200);
+	case biq::UnitType::tag: return reader<biq::read_unit_types>(0, 0x400);
+	case biq::Civilization::tag: return reader<biq::read_civilizations>(0, 0x800);
+	case biq::Terrain::tag: return reader<biq::read_terrains>(0, 0x2000);
+	case biq::WorkerJob::tag: return reader<biq::read_worker_jobs>(0, 0x4000);
+	case biq::WorldSize::tag: return reader<biq::read_world_sizes>(0, 0x8000);
+	case biq::Unit::tag: return reader<biq::read_units>(1, 8);
+	case world_map_tag: return reader<biq::read_world_map>(1, 0x10);
+	case continents_tag: return reader<biq::read_continents>(1, 0x20);
+	case tiles_tag: return reader<biq::read_tiles>(1, 0x40);
+	case world_characteristics_tag: return reader<biq::read_world_characteristics>(1, 0x80);
 	case flavors_tag:
 		// FLAV's reader takes the section after its tag, which the loader reads.
 		if (!wanted(0, 0x10000)) return;
@@ -654,5 +647,6 @@ int32_t civ3::biq::load_sequence(Cpu& c, Scenario s, gaddr<const char> path, gad
 
 CIV3_ADAPTER(scenario_load_sequence, civ3::biq::load_sequence);
 CIV3_ADAPTER(scenario_load_file, civ3::biq::load_file);
+CIV3_ADAPTER(biq_version_reset, civ3::biq::reset_version);
 CIV3_ADAPTER(biq_version_read, civ3::biq::read_version);
 CIV3_ADAPTER(scenario_file_adler32, civ3::biq::file_adler32);

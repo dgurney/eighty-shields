@@ -82,6 +82,11 @@
 #   upgrade, whose screen the session closes). Six turns of anarchy later,
 #   during which Egypt takes Neapolis, the player chooses Republic (the end
 #   of anarchy).
+# - scenario: the "1 Mesopotamia" scenario of Conquests!, started from the
+#   main menu as Egypt: its file has a map (WCHR, WMAP, TILE, CONT), its
+#   start locations, cities and units and its players, so that every reader
+#   of the scenario's sections runs (#160). A turn ends, autosaving at the
+#   start of each.
 # - rotation: saves/idle_workers_gog.SAV (1345 AD) again, with the overlay
 #   starting with the autosaves of the five turns up to it, 1325 to 1345 AD,
 #   copies of the save. A turn ends, and the game autosaves 1350 AD and
@@ -332,6 +337,12 @@ for _ in {1..7}; do government+=";key shift+RETURN;wait idle"; done
 government+=";key RETURN;wait idle;move 500 300;wait idle;wait 20000;move 510 310;wait idle"
 government+=";click 408 250;wait idle;click 644 305;wait idle;move 500 300;wait idle;hash;quit"
 
+# Conquests!, OK on the list's first scenario (Mesopotamia), Egypt and OK on
+# the player's set-up, close the scenario's introduction, end the turn.
+scenario="wait idle;click 290 467;wait idle;click 290 467;wait idle;click 972 744;wait idle"
+scenario+=";click 219 129;wait idle;click 968 740;wait idle;click 964 723;wait idle;hash"
+scenario+=";key shift+RETURN;wait idle;hash;quit"
+
 # The autosaves of the five turns up to the idleworkers save's, which the
 # rotation session starts with, and the newgame session too.
 seeded="1325 1330 1335 1340 1345"
@@ -347,6 +358,7 @@ play skirmish saves/doomstacked_gog.SAV "$skirmish"
 play battles saves/huns_fall_of_rome_battles.SAV "$battles"
 play amphibious saves/huns_amphibious_marauder.SAV "$amphibious"
 play government saves/iroquois_democracy_war_weary.SAV "$government"
+play scenario "" "$scenario"
 play rotation saves/idle_workers_gog.SAV "$rotation" "$seeded"
 wait
 report benchmark 5
@@ -359,6 +371,7 @@ report skirmish 1
 report battles 2 2
 report amphibious 2
 report government 3 5
+report scenario 2 2
 report rotation 1 5
 removed rotation "Conquests Autosave 1325 AD.SAV"
 exit $failed

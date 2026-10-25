@@ -2,8 +2,9 @@
 // file" and "Loading and writing"): the load sequence, which explodes the
 // file into a temporary one, loads it, and takes the default rules where it
 // has none; the loader, which reads the sections in any order and skips
-// those the request mask does not have; VER#'s reader; and the sum of a
-// file that tells conquests.biq's rules apart.
+// those the request mask does not have; VER#'s reset and reader; and the sum of a
+// file that tells conquests.biq's rules apart. The other sections' readers
+// are section_readers.h's.
 //
 // A request mask is five words of bits, as the scenario's sections_loaded
 // has them (docs/re/bic.md, "Sections"): word 0 the rules' sections, 1 the
@@ -35,6 +36,10 @@ int32_t load_sequence(rc::Cpu& c, Scenario s, gaddr<const char> path, gaddr<cons
 // opened and 7 for a major version outside 2 to 12, which ends the reading.
 int32_t load_file(rc::Cpu& c, Scenario s, gaddr<const char> path, gaddr<const uint32_t> mask);
 
+// VER#'s record reset: none of it read, the version 12.8, an empty
+// description and title (unknown_4 is left as it is).
+void reset_version(rc::Cpu& c, BiqVersion version);
+
 // VER#'s record from `file`: its length, then each field while what is left
 // of it holds the field (after the first, with exactly 4 left, the major
 // version rather than the next field), and a seek past the rest.
@@ -48,5 +53,6 @@ uint32_t file_adler32(rc::Cpu& c, Scenario s, gaddr<const char> path);
 
 CIV3_NATIVE(thiscall, civ3::biq::load_sequence, scenario_load_sequence);
 CIV3_NATIVE(thiscall, civ3::biq::load_file, scenario_load_file);
+CIV3_NATIVE(thiscall, civ3::biq::reset_version, biq_version_reset);
 CIV3_NATIVE(thiscall, civ3::biq::read_version, biq_version_read);
 CIV3_NATIVE(thiscall, civ3::biq::file_adler32, scenario_file_adler32);

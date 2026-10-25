@@ -8,6 +8,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/scenario.h"
 #include "records.h"
+#include "civ3/game/biq/section_readers.h"
 
 CIV3_HAND_WRITTEN(biq_civilization_base_construct);
 CIV3_HAND_WRITTEN(biq_civilization_construct);
@@ -295,57 +296,56 @@ CIV3_THISCALL(scenario_resize_civilizations, 1) {
 	                               civ3::entries::biq_civilization_destruct);
 }
 
-// The section's reader(file): a local record of the base class, the tag and
+// The section's reader: a local record of the base class, the tag and
 // count, the array resized to at most 32 records (inline, as the resize
-// does), and each of the file's records read into the local one, which
-// keeps what a record lacks from the one before. Each of the first 32 is
-// assigned to the scenario's record at its id, or 0 for an id above the
-// count (one equal to it is past the array, as in the original). Then the
-// local one's lists freed. Returns the last setter's result.
-CIV3_THISCALL(scenario_read_civilizations, 1) {
-	const Scenario s(c, c.ecx);
+// does), and each of the file's records read into the local one, which keeps
+// what a record lacks from the one before. Each of the first 32 is assigned
+// to the scenario's record at its id, or 0 for an id above the count (one
+// equal to it is past the array, as in the original). Then the local one's
+// lists freed.
+void civ3::biq::read_civilizations(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	// The local record, the tag and the count, which fread fills, are in the
 	// frame, and the calls are below them.
 	constexpr uint32_t depth = 0x98c;
-	const uint32_t file = A(0), local = c.esp - 0x980, tag = c.esp - 0x988, count_at = c.esp - depth;
+	const uint32_t local = c.esp - 0x980, tag = c.esp - 0x988, count_at = c.esp - depth;
 	const Civilization temp(c, local);
-	civ3::method_at(c, depth, civ3_biq_civilization_base_construct, local);
-	civ3::direct_at<civ3::crt::fread>(c, depth, tag, 4, 1, file);
-	civ3::direct_at<civ3::crt::fread>(c, depth, count_at, 4, 1, file);
+	method_at(c, depth, civ3_biq_civilization_base_construct, local);
+	direct_at<crt::fread>(c, depth, tag, 4u, 1u, file);
+	direct_at<crt::fread>(c, depth, count_at, 4u, 1u, file);
 	const int32_t count = static_cast<int32_t>(rc::rd32(c.mem, count_at));
 	const int32_t n = count < Civilization::most ? count : Civilization::most;
 	// The resize, inline.
 	if (const uint32_t array = s.civilizations().get()) {
-		civ3::direct_at<civ3::crt::eh_vector_destructor_iterator>(c, depth, array, record_size,
-		                                                          rc::rd32(c.mem, array - 4),
-		                                                          civ3::entries::biq_civilization_destruct);
-		civ3::direct_at<civ3::crt::operator_delete>(c, depth, array - 4);
+		direct_at<crt::eh_vector_destructor_iterator>(c, depth, array, record_size, rc::rd32(c.mem, array - 4),
+		                                              entries::biq_civilization_destruct);
+		direct_at<crt::operator_delete>(c, depth, array - 4);
 	}
 	s.civilizations() = nullptr;
 	if (n > 0) {
 		const uint32_t size = static_cast<uint32_t>(n) * record_size + 4;
-		const uint32_t block = civ3::direct_at<civ3::crt::operator_new>(c, depth, size).addr;
+		const uint32_t block = direct_at<crt::operator_new>(c, depth, size).addr;
 		uint32_t array = 0;
 		if (block) {
 			rc::wr32(c.mem, block, static_cast<uint32_t>(n));
 			array = block + 4;
-			civ3::direct_at<civ3::crt::eh_vector_constructor_iterator>(c, depth, array, record_size,
-			                                                           static_cast<uint32_t>(n),
-			                                                           civ3::entries::biq_civilization_construct,
-			                                                           civ3::entries::biq_civilization_destruct);
+			direct_at<crt::eh_vector_constructor_iterator>(c, depth, array, record_size, static_cast<uint32_t>(n),
+			                                               entries::biq_civilization_construct,
+			                                               entries::biq_civilization_destruct);
 		}
 		s.civilizations().set(array);
 	}
 	s.civilization_count() = n;
 	for (int32_t k = 0; k < count; ++k) {
-		civ3::method_at(c, depth, civ3_biq_civilization_read, local, {file});
+		method_at(c, depth, civ3_biq_civilization_read, local, {file.addr});
 		if (k >= Civilization::most) continue;
 		const int32_t id = temp.id();
 		const uint32_t index = id > s.civilization_count() ? 0 : static_cast<uint32_t>(id);
-		civ3::method_at(c, depth, civ3_biq_civilization_assign, s.civilizations()[index].addr, {local});
+		method_at(c, depth, civ3_biq_civilization_assign, s.civilizations()[index].addr, {local});
 	}
-	temp.vtable() = civ3::globals::civilization_base_vtable;
-	civ3::method_at(c, depth, civ3_biq_civilization_set_city_names, local, {0, 1});
-	civ3::method_at(c, depth, civ3_biq_civilization_set_military_leaders, local, {0, 1});
-	return civ3::method_at(c, depth, civ3_biq_civilization_set_scientific_leaders, local, {0, 1});
+	temp.vtable() = globals::civilization_base_vtable;
+	method_at(c, depth, civ3_biq_civilization_set_city_names, local, {0, 1});
+	method_at(c, depth, civ3_biq_civilization_set_military_leaders, local, {0, 1});
+	method_at(c, depth, civ3_biq_civilization_set_scientific_leaders, local, {0, 1});
 }
+
+CIV3_ADAPTER(scenario_read_civilizations, civ3::biq::read_civilizations);

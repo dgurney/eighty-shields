@@ -470,7 +470,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   shorter, longer, empty or of another FOURCC, objects of a given size and
   vtables in globals whose slots are callbacks, for the virtual calls of the
   code under test, small worlds (a map whose tiles call copies of the
-  game's tile methods, and players), flags and choices among a few values
+  game's tile methods, and players), a map of a few tiles whose methods
+  are callbacks (`map-tiles`, for the TILE section's reader), flags and choices among a few values
   whose edge cases meet every other argument's, players (`players.py`) with
   their lists, arrays and records, the buffer their write writes and the
   record their read reads, made for each save format and with each part
@@ -545,7 +546,12 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   two to the path by the date's year or the queue's result, the readers of
   the scenario's sections that its loader does not read itself, which read
   nothing, so that the loader skips their sections, and the swap of two
-  players, which works on the game's scenario, the removal of a tile's animated effect, which works on a
+  players, which works on the game's scenario, what the readers of the
+  map's sections call of the map, its tiles and its landmasses (the
+  records' readers, the map's reset of its WMAP fields and allocation of
+  its tiles, and the landmasses' constructor, reset, clear, addition and
+  completion, the clear setting the map's 0x150 to -1 as the game's does),
+  the removal of a tile's animated effect, which works on a
   list of the game's, the queries of who holds a tile and how many units
   are on it, which search the game's lists and answer from the queue (-1 or
   a small player index, small counts), the units'

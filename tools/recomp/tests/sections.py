@@ -60,13 +60,17 @@ FORMATS = {
     "rules": [("b", 0x60), ("n", "p"), ("a", "p", 4)] + [I] * 33 + [("b", 12), ("b", 12), I, ("n", "c"),
                                                                    ("a", "c", 0x40)] + [I] * 8,
     "version": [I, I, I, I, ("b", 0x280), ("b", 0x40)],
+    # The map's sections (WCHR, WMAP, TILE, CONT), whose readers give the
+    # records on to the map's readers, which the tests stub.
+    "map": [("b", 0x10)],
     "game": [I, I, ("n", "c"), ("a", "c", 4)] + [I] * 12 + [("b", 28), ("b", 28), ("b", 0x1450), ("a", "c", 4)]
             + [I] * 13 + [("b", 1), ("b", 0x500), ("b", 0x64), I, ("b", 0x104), ("b", 1)] + [I] * 7
             + [("b", 0x104), I, ("b", 1), I, ("b", 1), ("b", 1), I, I, I, I, I],
 }
 TAGS = {"culture": b"CULT", "difficulty": b"DIFF", "era": b"ERAS", "espionage": b"ESPN", "experience": b"EXPR",
         "worker_job": b"TFRM", "world_size": b"WSIZ", "leader": b"LEAD", "city": b"CITY", "colony": b"CLNY",
-        "start_location": b"SLOC", "unit": b"UNIT", "rules": b"RULE", "game": b"GAME", "version": b"VER#"}
+        "start_location": b"SLOC", "unit": b"UNIT", "rules": b"RULE", "game": b"GAME", "version": b"VER#",
+        "map": b"TILE"}
 # The counts the edge states give the arrays: none, one, a few, more than
 # RULE's reader allocates, and negative.
 COUNT_EDGES = [0, 1, 3, 101, M32, 0x40000001]
@@ -80,7 +84,7 @@ LENGTH_EDGES = ["full", 1, 0x10, "empty", 3, "eof"]
 # negative.
 SECTION_COUNT_EDGES = ["expected", 0, 1, "more", "too-many", M32]
 EXPECTED = {"difficulty": 8, "espionage": 9, "worker_job": 10, "world_size": 5, "leader": 3, "unit": 3,
-            "experience": 4, "era": 4, "culture": 6, "rules": 1, "version": 1}
+            "experience": 4, "era": 4, "culture": 6, "rules": 1, "version": 1, "map": 3}
 TOO_MANY = {"worker_job": 14}
 
 # The scenario object's fields that the code here uses (scenario.h).

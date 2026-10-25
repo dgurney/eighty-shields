@@ -8,6 +8,7 @@
 #include "records.h"
 #include "version.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/game/biq/section_readers.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 
@@ -256,61 +257,58 @@ CIV3_THISCALL(terrains_resize, 1) {
 	                               record_size, civ3::entries::terrain_construct, civ3::entries::terrain_destruct);
 }
 
-// read(stream), the TERR section: its tag again and count, the array of 14
-// made, and the records read. A file of 12 lacks the marsh and the volcano,
-// whose records are left as constructed, and is of the old format; one of
-// another count is an error, after which its records are read into the 14
-// all the same, as many as it has. Then what files of older versions lack,
-// version by version. Returns what the original leaves in eax: what its last
-// step leaves, or the status word of its last comparison of the version.
-CIV3_THISCALL(terrains_read, 1) {
-	const civ3::Scenario s(c, c.ecx);
-	const uint32_t stream = A(0);
+// The TERR section's reader: its tag again and count, the array of 14 made,
+// and the records read. A file of 12 lacks the marsh and the volcano, whose
+// records are left as constructed, and is of the old format; one of another
+// count is an error, after which its records are read into the 14 all the
+// same, as many as it has. Then what files of older versions lack, version
+// by version.
+void civ3::biq::read_terrains(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 	// The tag and the count, which fread fills, are in the frame, and the
 	// calls below them.
 	constexpr uint32_t depth = 0x10;
 	const uint32_t tag = c.esp - 0xc, count_at = c.esp - depth;
-	civ3::direct_at<civ3::crt::fread>(c, depth, tag, 4, 1, stream);
+	direct_at<crt::fread>(c, depth, tag, 4u, 1u, stream);
 	s.old_format() = 0;
-	civ3::direct_at<civ3::crt::fread>(c, depth, count_at, 4, 1, stream);
+	direct_at<crt::fread>(c, depth, count_at, 4u, 1u, stream);
 	const int32_t count = static_cast<int32_t>(rc::rd32(c.mem, count_at));
 	const auto terrain = [&](uint32_t index) { return s.terrains()[index]; };
-	const auto read = [&](uint32_t index) { civ3::method_at(c, depth, civ3_terrain_read, terrain(index).addr, {stream}); };
-	uint32_t eax;
+	const auto read = [&](uint32_t index) {
+		method_at(c, depth, civ3_terrain_read, terrain(index).addr, {stream.addr});
+	};
 	if (count == 12) {
-		civ3::method_at(c, depth, civ3_terrains_resize, s.addr, {Terrain::count});
+		method_at(c, depth, civ3_terrains_resize, s.addr, {Terrain::count});
 		s.old_format() = 1;
 		for (uint32_t i = 0; i < 12; ++i) read(i < Terrain::marsh ? i : i + 2);
-		eax = 12;
 	} else {
 		if (count != Terrain::count) {
-			civ3::call_at(c, depth, civ3_text_param_int, {0, Terrain::count});
-			civ3::call_at(c, depth, civ3_text_param_string, {0, s.load_path().addr, 0xFFFFFFFFu, 0xFFFFFFFFu});
-			civ3::call_at(c, depth, civ3_error_message, {civ3::globals::str_bic_error_terr, 1});
+			call_at(c, depth, civ3_text_param_int, {0, Terrain::count});
+			call_at(c, depth, civ3_text_param_string, {0, s.load_path().addr, 0xFFFFFFFFu, 0xFFFFFFFFu});
+			call_at(c, depth, civ3_error_message, {globals::str_bic_error_terr, 1});
 		}
-		civ3::method_at(c, depth, civ3_terrains_resize, s.addr, {Terrain::count});
+		method_at(c, depth, civ3_terrains_resize, s.addr, {Terrain::count});
 		// A count above 14 runs past the array, as the original's does.
 		for (int32_t i = 0; i < count; ++i) read(static_cast<uint32_t>(i));
-		eax = static_cast<uint32_t>(count);
 	}
 	// The version, as a float in the stream's argument slot.
-	civ3::biq::Version version(c, s);
+	Version version(c, s);
 	version.keep(c.esp + 4);
+	uint32_t eax = 0;
 	if (version.unrounded_at_most(eax, 12.03f)) {
 		const auto disease = [&](uint32_t index, bool cured) {
-			civ3::method_at(c, depth, civ3_terrain_set_causes_disease, terrain(index).addr, {1});
-			civ3::method_at(c, depth, civ3_terrain_set_disease_strength, terrain(index).addr,
-			                {static_cast<uint32_t>(Terrain::default_disease_strength)});
-			return civ3::method_at(c, depth, civ3_terrain_set_disease_cured, terrain(index).addr, {cured});
+			method_at(c, depth, civ3_terrain_set_causes_disease, terrain(index).addr, {1});
+			method_at(c, depth, civ3_terrain_set_disease_strength, terrain(index).addr,
+			          {static_cast<uint32_t>(Terrain::default_disease_strength)});
+			method_at(c, depth, civ3_terrain_set_disease_cured, terrain(index).addr, {cured});
 		};
 		disease(Terrain::marsh, false);
 		disease(Terrain::jungle, false);
-		eax = disease(Terrain::flood_plain, true);
+		disease(Terrain::flood_plain, true);
 	}
 	if (version.below(eax, 12.0f)) {
 		const Terrain first = terrain(0);
-		civ3::method_at(c, depth, civ3_terrain_share_resource_count, terrain(Terrain::marsh).addr, {first.addr});
-		civ3::method_at(c, depth, civ3_terrain_share_resource_count, terrain(Terrain::volcano).addr, {first.addr});
+		method_at(c, depth, civ3_terrain_share_resource_count, terrain(Terrain::marsh).addr, {first.addr});
+		method_at(c, depth, civ3_terrain_share_resource_count, terrain(Terrain::volcano).addr, {first.addr});
 		const Terrain marsh = terrain(Terrain::marsh), volcano = terrain(Terrain::volcano);
 		volcano.allow_cities() = 0;
 		volcano.allow_colonies() = 0;
@@ -330,34 +328,30 @@ CIV3_THISCALL(terrains_read, 1) {
 		marsh.allow_radar_towers() = 0;
 		volcano.movement_cost() = 9;
 		marsh.movement_cost() = 2;
-		volcano.name() = civ3::ptr(c, civ3::globals::str_volcano);
-		marsh.name() = civ3::ptr(c, civ3::globals::str_marsh);
-		eax = marsh.name().addr;
+		volcano.name() = ptr(c, globals::str_volcano);
+		marsh.name() = ptr(c, globals::str_marsh);
 	}
 	if (version.below(eax, 12.02f)) {
 		for (uint32_t i = 0; i < Terrain::count; ++i)
-			eax = civ3::method_at(c, depth, civ3_terrain_default_landmark, terrain(i).addr, {i});
+			method_at(c, depth, civ3_terrain_default_landmark, terrain(i).addr, {i});
 	}
-	const auto note = [&](uint32_t text) { civ3::import_at(c, depth, civ3::imports::OutputDebugStringA, {text}); };
+	const auto note = [&](uint32_t text) { import_at(c, depth, imports::OutputDebugStringA, {text}); };
 	if (version.below(eax, 3.09f)) {
-		note(civ3::globals::str_terr_v3_09);
+		note(globals::str_terr_v3_09);
 		for (const uint32_t i : {Terrain::mountains, Terrain::coast, Terrain::sea, Terrain::ocean})
 			terrain(i).allow_cities() = 0;
-		eax = s.terrains().get();
 	}
 	if (version.below(eax, 3.13f)) {
-		note(civ3::globals::str_terr_v3_13);
+		note(globals::str_terr_v3_13);
 		for (const uint32_t i : {Terrain::coast, Terrain::sea, Terrain::ocean}) terrain(i).allow_colonies() = 0;
-		eax = s.terrains().get();
 	}
 	if (version.below(eax, 11.10f)) {
-		note(civ3::globals::str_terr_v11_10);
+		note(globals::str_terr_v11_10);
 		terrain(Terrain::mountains).impassable_by_wheeled() = 1;
 		terrain(Terrain::jungle).impassable_by_wheeled() = 1;
-		eax = s.terrains().get();
 	}
 	if (version.below(eax, 11.12f)) {
-		note(civ3::globals::str_terr_v11_12);
+		note(globals::str_terr_v11_12);
 		for (const uint32_t i : {Terrain::coast, Terrain::sea, Terrain::ocean}) {
 			const Terrain t = terrain(i);
 			t.allow_airfields() = 0;
@@ -365,7 +359,7 @@ CIV3_THISCALL(terrains_read, 1) {
 			t.allow_outposts() = 0;
 			t.allow_radar_towers() = 0;
 		}
-		eax = s.terrains().get();
 	}
-	return eax;
 }
+
+CIV3_ADAPTER(terrains_read, civ3::biq::read_terrains);

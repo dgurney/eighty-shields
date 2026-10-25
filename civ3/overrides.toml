@@ -4894,7 +4894,8 @@ recompiled = true
 steam = 0x005a3470
 gog = 0x00595c40
 args = ["ecx=rules-scenario", "unit-types-stream"]
-level = "readable"
+returns = "none"
+level = "native"
 
 [unit_type_read]
 steam = 0x005f4d20
@@ -4955,7 +4956,8 @@ level = "readable"
 steam = 0x005a3cb0
 gog = 0x00596490
 args = ["ecx=rules-scenario", "terrains-stream"]
-level = "readable"
+returns = "none"
+level = "native"
 
 [terrain_read]
 steam = 0x005f8b50
@@ -5117,7 +5119,8 @@ level = "readable"
 steam = 0x005a2820
 gog = 0x00594ff0
 args = ["ecx=biq-scenario:BLDG", "biq-stream:BLDG-section"]
-level = "readable"
+returns = "none"
+level = "native"
 
 [biq_tech_init]
 steam = 0x005f7c30
@@ -5189,7 +5192,8 @@ level = "readable"
 steam = 0x005a3310
 gog = 0x00595ae0
 args = ["ecx=biq-scenario:GOVT", "biq-stream:GOVT-section"]
-level = "readable"
+returns = "none"
+level = "native"
 
 [biq_civilization_base_construct]
 steam = 0x005f5420
@@ -5250,7 +5254,8 @@ steam = 0x005a3a10
 gog = 0x005961f0
 args = ["ecx=biq-scenario:RACE", "biq-stream:RACE-section"]
 globals = { civilization_base_vtable = "vtable:getter@0x8,getter@0xc,getter@0x10,getter@0x14,getter@0x18,thiscall1@0x1c" }
-level = "readable"
+returns = "none"
+level = "native"
 
 # The scenario's other sections (civ3/game/biq/, docs/re/bic.md, "The other
 # sections"): their records' constructors, resets and setters, the resize
@@ -5589,28 +5594,32 @@ steam = 0x005a2af0
 gog = 0x005952c0
 args = ["ecx=section-scenario", "section-file:difficulty:section"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+returns = "none"
+level = "native"
 
 [scenario_read_espionage]
 steam = 0x005a3120
 gog = 0x005958f0
 args = ["ecx=section-scenario", "section-file:espionage:section"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+returns = "none"
+level = "native"
 
 [scenario_read_leaders]
 steam = 0x005a33b0
 gog = 0x00595b80
 args = ["ecx=section-scenario", "section-file:leader:section"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+returns = "none"
+level = "native"
 
 [scenario_read_rules]
 steam = 0x005a3bc0
 gog = 0x005963a0
 args = ["ecx=section-scenario", "section-file:rules:section"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+returns = "none"
+level = "native"
 
 [scenario_read_worker_jobs]
 steam = 0x005a41b0
@@ -5618,21 +5627,24 @@ gog = 0x00596990
 args = ["ecx=section-scenario", "section-file:worker_job:section"]
 globals = { text_labels = "section-labels", str_tfrm_airfield = "image", str_tfrm_radar_tower = "image", str_tfrm_outpost = "image" }
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+returns = "none"
+level = "native"
 
 [scenario_read_units]
 steam = 0x005a4610
 gog = 0x00596de0
 args = ["ecx=section-scenario", "section-file:unit:section"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+returns = "none"
+level = "native"
 
 [scenario_read_world_sizes]
 steam = 0x005a4800
 gog = 0x00596fd0
 args = ["ecx=section-scenario", "section-file:world_size:section"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+returns = "none"
+level = "native"
 
 # What they call: the empty destructor that CLNY's, SLOC's and UNIT's
 # resizes pass the array iterators, and the text labels' check of TFRM's
@@ -7164,34 +7176,117 @@ args = ["path"]
 globals = { str_rb = "image" }
 level = "native"
 
-# What they call that is recompiled: VER#'s reset, the readers of the map's
-# sections and of FLAV, and the swap of two players' places, which moves the
-# first human player to the first.
-
 [biq_version_reset]
 steam = 0x005a9080
 gog = 0x0059b540
-recompiled = true
+args = ["ecx=section-object:version"]
+returns = "none"
+level = "native"
 
-[scenario_read_continents]
-steam = 0x005a29f0
-gog = 0x005951c0
-recompiled = true
-
-[scenario_read_tiles]
-steam = 0x005a4500
-gog = 0x00596ce0
-recompiled = true
+# The readers of the map's sections (civ3/game/biq/map_sections.cpp), which
+# read into the game's map: the scenario is sections.py's, the file a
+# section of the map's (sections.py's "map" format, whose records the
+# readers give on), and for TILE's a map whose tiles' vtables have the five
+# methods it calls (map-tiles); the others' map is the state's bytes. What
+# they call of the map's, a tile's and a landmass's is a stub (below).
 
 [scenario_read_world_characteristics]
 steam = 0x005a4720
 gog = 0x00596ef0
-recompiled = true
+args = ["ecx=section-scenario", "section-file:map:section"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
 
 [scenario_read_world_map]
 steam = 0x005a47b0
 gog = 0x00596f80
+args = ["ecx=section-scenario", "section-file:map:section"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_read_tiles]
+steam = 0x005a4500
+gog = 0x00596ce0
+args = ["ecx=section-scenario", "section-file:map:section"]
+globals = { map = "map-tiles:tile_set_stage@0x2c,tile_set_city@0xe4,tile_set_building@0xf8,tile_set_unit@0x104,tile_set_territory@0x108" }
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+[scenario_read_continents]
+steam = 0x005a29f0
+gog = 0x005951c0
+args = ["ecx=section-scenario", "section-file:map:section"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+level = "native"
+
+# What the map's readers call that is recompiled, which the tester stubs:
+# WCHR's and WMAP's records' readers and WMAP's reset of the map, the map's
+# allocation of its tiles and a tile's reader of its BIQ record (file,
+# old_format, version below 12.00), and a landmass's constructor, reset
+# (water) and reader and the map's clear, addition and completion of its
+# landmasses.
+
+[world_characteristics_read]
+steam = 0x005faa30
+gog = 0x005eb1e0
 recompiled = true
+
+[world_map_reset]
+steam = 0x006038a0
+gog = 0x005f3a30
+recompiled = true
+
+[world_map_read]
+steam = 0x00604030
+gog = 0x005f41b0
+recompiled = true
+
+[map_allocate_tiles]
+steam = 0x00603b40
+gog = 0x005f3cc0
+recompiled = true
+
+[tile_read_biq]
+steam = 0x005f9a40
+gog = 0x005ea1f0
+recompiled = true
+
+[continent_construct]
+steam = 0x005f06e0
+gog = 0x005e0e90
+recompiled = true
+
+[continent_reset]
+steam = 0x005f0770
+gog = 0x005e0f30
+recompiled = true
+
+[continent_read]
+steam = 0x005f0820
+gog = 0x005e0fe0
+recompiled = true
+
+[map_clear_continents]
+steam = 0x005e8140
+gog = 0x005d8cb0
+recompiled = true
+
+[map_add_continent]
+steam = 0x005e8160
+gog = 0x005d8cd0
+recompiled = true
+
+[map_finish_continents]
+steam = 0x005e8260
+gog = 0x005d8dc0
+recompiled = true
+
+# What the loader calls that stays recompiled: FLAV's reader, and the swap of
+# two players' places, which moves the first human player to the first.
 
 [flavors_read]
 steam = 0x00537750

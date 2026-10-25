@@ -7,6 +7,7 @@
 #include "civ3/game/scenario.h"
 #include "records.h"
 #include "version.h"
+#include "civ3/game/biq/section_readers.h"
 
 CIV3_HAND_WRITTEN(biq_building_init);
 CIV3_HAND_WRITTEN(biq_building_read);
@@ -126,54 +127,47 @@ CIV3_THISCALL(scenario_resize_buildings, 1) {
 	                                 civ3::elem_size<Building>, civ3_biq_building_init);
 }
 
-// The section's reader(file): the tag and count, the array resized, each
-// record read; only the first building keeps center_of_empire, and a
-// spaceship part below -1 is -1. Then what a scenario before 2.08 lacks and
-// one before 11.18 has, with the debugger told. The version is a float the
-// x87 makes, compared as the original's (unrounded with 2.08, rounded to a
-// float with 11.18). Returns what the original leaves in eax: the count
-// after the second conversion, else the status word over the first's.
-CIV3_THISCALL(scenario_read_buildings, 1) {
-	const Scenario s(c, c.ecx);
+// The section's reader: the tag and count, the array resized, each record
+// read; only the first building keeps center_of_empire, and a spaceship part
+// below -1 is -1. Then what a scenario before 2.08 lacks and one before 11.18
+// has, with the debugger told. The version is a float the x87 makes,
+// compared as the original's (unrounded with 2.08, rounded to a float with
+// 11.18).
+void civ3::biq::read_buildings(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	// The tag and the count are read into the frame, and the calls are below
-	// them.
+	// them; the version's float goes to the argument's slot.
 	constexpr uint32_t depth = 0x10;
-	const uint32_t file = A(0), arg = c.esp + 4, tag = c.esp - 0xc, count = c.esp - depth;
-	civ3::direct_at<civ3::crt::fread>(c, depth, tag, 4, 1, file);
-	civ3::direct_at<civ3::crt::fread>(c, depth, count, 4, 1, file);
-	civ3::method_at(c, depth, civ3_scenario_resize_buildings, s.addr, {rc::rd32(c.mem, count)});
-	// Whether a building has kept center_of_empire: a byte of the argument's
-	// slot.
-	rc::wr8(c.mem, arg, 0);
+	const uint32_t tag = c.esp - 0xc, count = c.esp - depth;
+	direct_at<crt::fread>(c, depth, tag, 4u, 1u, file);
+	direct_at<crt::fread>(c, depth, count, 4u, 1u, file);
+	method_at(c, depth, civ3_scenario_resize_buildings, s.addr, {rc::rd32(c.mem, count)});
+	bool center_kept = false;
 	for (int32_t k = 0; k < s.building_count(); ++k) {
 		const Building b = s.buildings()[static_cast<uint32_t>(k)];
-		civ3::method_at(c, depth, civ3_biq_building_read, b.addr, {file});
+		method_at(c, depth, civ3_biq_building_read, b.addr, {file.addr});
 		if (b.flags() & Building::center_of_empire) {
-			if (rc::rd8(c.mem, arg)) b.flags() &= ~Building::center_of_empire;
-			else rc::wr8(c.mem, arg, 1);
+			if (center_kept) b.flags() &= ~Building::center_of_empire;
+			center_kept = true;
 		}
 		if (b.spaceship_part() < -1) b.spaceship_part() = -1;
 	}
-	civ3::biq::Version version(c, s);
-	version.keep(arg);
+	Version version(c, s);
+	version.keep(c.esp + 4);
 	uint32_t eax = 0;
 	if (version.unrounded_below(eax, added_in)) {
-		civ3::import_at(c, depth, civ3::imports::OutputDebugStringA, {civ3::globals::str_buildings_added_2_08});
-		const int32_t n = s.building_count();
-		eax = static_cast<uint32_t>(n);
-		for (int32_t k = 0; k < n; ++k) {
+		import_at(c, depth, imports::OutputDebugStringA, {globals::str_buildings_added_2_08});
+		for (int32_t k = 0; k < s.building_count(); ++k) {
 			const Building b = s.buildings()[static_cast<uint32_t>(k)];
 			if (b.small_wonder_flags() & 1) b.small_wonder_flags() |= Building::requires_victorious_army;
 			if (b.small_wonder_flags() & 2) b.small_wonder_flags() |= Building::requires_victorious_army;
 			if (b.small_wonder_flags() & Building::builds_larger_armies) b.armies_required() = 3;
-			eax = static_cast<uint32_t>(k + 1) * civ3::elem_size<Building>;
 		}
 	}
 	if (version.below(eax, removed_in)) {
-		civ3::import_at(c, depth, civ3::imports::OutputDebugStringA, {civ3::globals::str_buildings_removed_11_18});
-		eax = static_cast<uint32_t>(s.building_count().get());
+		import_at(c, depth, imports::OutputDebugStringA, {globals::str_buildings_removed_11_18});
 		for (int32_t k = 0; k < s.building_count(); ++k)
 			s.buildings()[static_cast<uint32_t>(k)].flags() &= ~Building::removed_in_11_18;
 	}
-	return eax;
 }
+
+CIV3_ADAPTER(scenario_read_buildings, civ3::biq::read_buildings);

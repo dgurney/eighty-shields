@@ -10,6 +10,7 @@
 #include "records.h"
 #include "version.h"
 #include "civ3/crt/runtime.h"
+#include "civ3/game/biq/section_readers.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 
@@ -302,45 +303,40 @@ CIV3_THISCALL(unit_types_resize, 1) {
 	                               civ3::entries::unit_type_destruct);
 }
 
-// read(stream), the PRTO section: its tag again and count, the array made
-// for them and each record read, counting the types of their own; then what
+// The PRTO section's reader: its tag again and count, the array made for
+// them and each record read, counting the types of their own; then what
 // files of older versions lack, version by version, as the original's notes
-// say. Returns what the original leaves in eax: the count, or the status
-// word of its last comparison of the version.
-CIV3_THISCALL(unit_types_read, 1) {
-	const civ3::Scenario s(c, c.ecx);
-	const uint32_t stream = A(0);
+// say.
+void civ3::biq::read_unit_types(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 	// The tag and the count, which fread fills, are in the frame, and the
 	// calls below them.
 	constexpr uint32_t depth = 0x10;
 	const uint32_t tag = c.esp - 0xc, count = c.esp - depth;
-	civ3::direct_at<civ3::crt::fread>(c, depth, tag, 4, 1, stream);
-	civ3::direct_at<civ3::crt::fread>(c, depth, count, 4, 1, stream);
-	civ3::method_at(c, depth, civ3_unit_types_resize, s.addr, {rc::rd32(c.mem, count)});
+	direct_at<crt::fread>(c, depth, tag, 4u, 1u, stream);
+	direct_at<crt::fread>(c, depth, count, 4u, 1u, stream);
+	method_at(c, depth, civ3_unit_types_resize, s.addr, {rc::rd32(c.mem, count)});
 	// The version, as a float in the stream's argument slot.
-	civ3::biq::Version version(c, s);
+	Version version(c, s);
 	version.store(c.esp + 4);
 	s.base_unit_type_count() = 0;
-	uint32_t eax = s.unit_type_count();
 	for (int32_t i = 0; i < s.unit_type_count(); ++i) {
 		const UnitType t = s.unit_types()[static_cast<uint32_t>(i)];
-		civ3::method_at(c, depth, civ3_unit_type_read, t.addr, {stream, version.bits()});
-		eax = s.unit_types().get();
+		method_at(c, depth, civ3_unit_type_read, t.addr, {stream.addr, version.bits()});
 		if (s.unit_types()[static_cast<uint32_t>(i)].base_type() == -1) ++s.base_unit_type_count();
 	}
+	uint32_t eax = 0;
 	const auto each = [&](auto&& fn) {
-		eax = s.unit_type_count();
 		for (int32_t i = 0; i < s.unit_type_count(); ++i) fn(s.unit_types()[static_cast<uint32_t>(i)]);
 	};
 	const auto note = [&](uint32_t text) {
-		civ3::import_at(c, depth, civ3::imports::OutputDebugStringA, {text});
+		import_at(c, depth, imports::OutputDebugStringA, {text});
 	};
 	if (version.below(eax, 10.0f)) {
-		note(civ3::globals::str_prto_translating);
-		each([&](const UnitType& t) { civ3::method_at(c, depth, civ3_unit_type_upgrade_actions, t.addr); });
+		note(globals::str_prto_translating);
+		each([&](const UnitType& t) { method_at(c, depth, civ3_unit_type_upgrade_actions, t.addr); });
 	}
 	if (version.below(eax, 2.11f)) {
-		note(civ3::globals::str_prto_v2_11);
+		note(globals::str_prto_v2_11);
 		each([&](const UnitType& t) {
 			const ActionWords a = t.actions();
 			const uint32_t special = a[UnitType::special_actions], worker = a[UnitType::worker_actions],
@@ -362,13 +358,12 @@ CIV3_THISCALL(unit_types_read, 1) {
 			add(air & 1, 0x1000);
 			add(air >> 4 & 1, 0x2000);
 		});
-		if (s.unit_type_count() > 0) eax = static_cast<uint32_t>(s.unit_type_count()) * record_size;
 	}
 	const auto immobile = [&](const UnitType& t) {
-		return civ3::direct_at<civ3::biq::unit_type::has_ability>(c, depth, t, int32_t{UnitType::immobile});
+		return direct_at<unit_type::has_ability>(c, depth, t, int32_t{UnitType::immobile});
 	};
 	if (version.below(eax, 11.0f)) {
-		note(civ3::globals::str_prto_v11_00);
+		note(globals::str_prto_v11_00);
 		each([&](const UnitType& t) {
 			const ActionWords a = t.actions();
 			if (a[UnitType::orders] >> 2 & 1) a[UnitType::orders] |= 0x40;
@@ -384,20 +379,21 @@ CIV3_THISCALL(unit_types_read, 1) {
 		});
 	}
 	if (version.below(eax, 11.01f)) {
-		note(civ3::globals::str_prto_v11_01);
+		note(globals::str_prto_v11_01);
 		each([&](const UnitType& t) {
 			if (!immobile(t)) t.actions()[UnitType::orders] |= 0x20;
 		});
 	}
 	if (version.below(eax, 11.03f)) {
-		note(civ3::globals::str_prto_v11_03);
+		note(globals::str_prto_v11_03);
 		each([&](const UnitType& t) { t.actions()[UnitType::actions_mix] |= 0x10000; });
 	}
 	if (version.below(eax, 11.05f)) {
-		note(civ3::globals::str_prto_v11_05);
+		note(globals::str_prto_v11_05);
 		each([&](const UnitType& t) {
 			if (t.bombard_strength() > 0) t.bombard_effects() = 1;
 		});
 	}
-	return eax;
 }
+
+CIV3_ADAPTER(unit_types_read, civ3::biq::read_unit_types);

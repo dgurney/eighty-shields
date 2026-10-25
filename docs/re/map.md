@@ -33,23 +33,29 @@ scenario's padding, if any. The layout declares it up to the landmasses
 | Field | Offset | Type | What |
 |---|---|---|---|
 | `vtable` | 0x000 | ptr | |
+| `aridity` to `final_age` | 0x004 to 0x030 | int32 x12 | the WCHR record: six world settings, each as chosen and as the map was made (aridity, barbarian activity, landmass, ocean coverage, temperature, age) **[community: C3X's names and order]**; the WCHR section's reader sets each to 1 before it reads the record. `barbarian_activity` (0x010, the final one) is what the barbarians' turn reads |
+| `world_size` | 0x034 | int32 | a WSIZ index, in the WCHR record; its reader sets 2 first |
 | `tile_count` | 0x040 | uint16 | the tiles in `tiles`. The allocator and the base constructor write it as a word, and it is read zero-extended (`movzx`, or a dword masked with 0xffff) or compared as a word (`cmp r16`, `jbe`); tile by index compares the zero-extended count signed, which is the same. Nothing reads or writes 0x042 |
 | `tiles` | 0x148 | `Tile**` | `tile_count` tile pointers, `new`ed by the allocator, or null; tile by index tests it |
+| `unknown_150` | 0x150 | int32 | WMAP's first field after the resources' counts; the clear of the landmasses (0x005e8140 / 0x005d8cb0) sets -1, which the CONT section's reader puts back |
 | `height` | 0x154 | int32 | signed compares (in bounds, wrap y) |
 | `width` | 0x168 | int32 | signed compares (wrap x); tile at (x, y) shifts it arithmetically |
 | `wrap_flags` | 0x1f0 | uint32 | bit 0 wraps x, bit 1 wraps y (`test byte [ecx+0x1f0], 1` and `2`); WMAP reads the whole dword. The constructor sets 5, so bit 2 is set too: what it means is not known |
 | `continents` | 0x214 | `Continent*` | one CONT record of 0x28 bytes per landmass, by a tile's `landmass`: the cities' queries compare its dword at 0x24 with 20, and the lake test of the map's 0x00603750 does the same with the record its virtual 0x84 gives for a landmass **[likely: its tile count]** (`docs/re/cities.md`, "The queries") |
 
 What else the constructor and WMAP's reader touch, not declared yet:
-13 dwords at 0x04 to 0x34 (set to 1, and 0x34 to 2; the WCHR section
-resets and reads them **[guess: the world's settings]**); 13 objects of
+13 objects of
 0x14 bytes at 0x44; an array of int32 at 0x14c whose length WMAP reads
 first; dwords at 0x150, 0x158 to 0x164 and 0x1ec from WMAP; 32 dwords at
 0x16c, set to -1 **[guess: start locations]**; at 0x1f4 an object with the
 FOURCC `wrld` (vtable 0x0068d1bc / 0x0067010c), the record "WRLD" of a
 saved game (`docs/re/saves.md`); objects at 0x218 and 0x234, the last at
 least 0x20ed0 bytes. WMAP reads 0x14c, 0x150 to 0x168, 0x16c (0x80 bytes),
-0x1ec and 0x1f0, in that order. The default width and height are
+0x1ec and 0x1f0, in that order. The readers of the scenario's map sections (WCHR,
+WMAP, TILE, CONT) are hand-written (`docs/re/bic.md`, "Loading and writing");
+the CONT records are landmasses of 0x28 bytes: a DataIO, the list-item
+base's vtable at 0x1c (`item_vtable`), 0x20 (1 after the reader's reset
+and from the record) and 0x24. The default width and height are
 `clamp(100, 16, 362) & ~1`.
 
 Tiles exist where `x + y` is even **[guess: Civ3's diamond map]**: a row has

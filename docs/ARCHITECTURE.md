@@ -606,17 +606,24 @@ master's rotation session starts with five autosaves in its overlay and removes 
 oldest, and the newgame session removes the same five.
 
 The scenario file read (`civ3/game/biq/scenario_file.cpp`, `docs/re/bic.md`, "Loading and
-writing", #159): the load sequence, the loader, VER#'s reader and the sum of a file, on the C
-runtime's streams (`ftell` is native now too). The loader reads the sections it inlines itself
-and gives the others to their readers through their guest ABI (#160's), and skips a section its
-reader leaves where it was. The locals that `fread` fills stay where the original's frame has
+writing", #159): the load sequence, the loader, VER#'s reset and reader and the sum of a file, on
+the C runtime's streams (`ftell` is native now too). The loader reads the sections it inlines
+itself and gives the others to their readers (#160, `civ3/include/civ3/game/biq/section_readers.h`),
+native functions of the scenario and the stream that it calls directly, and skips a section its
+reader leaves where it was. The map's readers (WCHR, WMAP, TILE, CONT,
+`civ3/game/biq/map_sections.cpp`) read into the game's map, as the originals do, through its
+records' readers, which stay recompiled; CONT's keeps its local landmass in the frame, for the
+methods it passes it to. The locals that `fread` fills stay where the original's frame has
 them, as a file that ends inside a count leaves the bytes that were there for the count; so do
 the sequence's copies of the title, the path, the name and the description, one after another
 below the temporary file, which a string without its NUL runs on into. The sequence calls
 decompress, the loader and itself from where each release's original does, which differ by a
 dword. In the tester the scenario is the section readers' and the files are BIQ files of the
 stdio world with the default rules' and conquests.mb (`tools/recomp/tests/scenario_file.py`);
-the section readers that the loader calls and the swap of two players are stubs.
+the section readers that the loader calls and the swap of two players are stubs, and so is what
+the map's readers call of the map, its tiles and landmasses, whose tiles' methods are callbacks
+(`map-tiles`). The golden master's scenario session starts a scenario with a map, units and
+players, the only one whose load runs the map's readers.
 
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that
@@ -1423,8 +1430,8 @@ functions and sites of both releases.
   see `docs/ROADMAP.md`): an AI turn of the benchmark and of a war of large
   stacks, a new game from Quick Start with the city screen, the path search
   of idle automated workers, a win and a defeat with the end-of-game screens,
-  human combat and diplomacy, and a revolution, a palace's upgrade and the
-  end of anarchy. It hashes the game's autosaves too; `tools/tests/savediff.py` shows
+  human combat and diplomacy, a revolution, a palace's upgrade and the
+  end of anarchy, and the start of a scenario with a map. It hashes the game's autosaves too; `tools/tests/savediff.py` shows
   where two such saves differ, by record (`docs/re/saves.md`, "What varies"),
   and leaves out the bytes the game saves without having set them with
   `--unset`, as `golden.sh` hashes the saves with `GOLDEN_UNSET=ignore`.
