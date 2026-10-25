@@ -968,7 +968,7 @@ which the loader skips whether it reads the section or not.
 
 | File offset | Size | What |
 |---|---|---|
-| 0x00 | 4 | the magic: "BIC ", "BICX" or "BICQ", which the loader takes alike (else 4); `conquests.biq` has BICX, the writer writes BICQ. The scenario list (0x005aba10, 0x005aaee0, 0x005ad490) tells them apart **[what each means: not known]** |
+| 0x00 | 4 | the magic: "BIC ", "BICX" or "BICQ", which the loader takes alike (else 4); `conquests.biq` has BICX, the writer writes BICQ. The scenario list reads no file's magic: its tags of the same names are the game whose folder had the file ("BIC " Civilization III's, "BICX" Play the World's, "BICQ" the current folder's, `docs/re/exe-os.md`, 3.5) |
 | 0x04 | 4 | "VER#", the first section |
 | 0x08 | 4 | its count, 1 |
 | 0x0c | 4 | the record's length, 0x2d0 |

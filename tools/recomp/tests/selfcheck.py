@@ -1165,6 +1165,25 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "hall_of_fame.cpp"), ("\t\tif (ch == ' ') ch = '_';\n", "\t\t(void)ch;\n", 1))),
     ("high_scores_read", "keeps the names' underscores", planted_source(
         os.path.join("game", "hall_of_fame.cpp"), ("\t\t\tif (ch == '_') ch = ' ';\n", "\t\t\t(void)ch;\n", 1))),
+    # The scenario list.
+    ("scenario_lists_fill", "lists Civilization III's BIQ files before Play the World's", planted_source(
+        os.path.join("game", "scenario_list.cpp"),
+        ("\t\tsearch(tag_ptw, Extension::biq, bix);\n\t\tsearch(tag_civ3, Extension::biq, bix);\n",
+         "\t\tsearch(tag_civ3, Extension::biq, bix);\n\t\tsearch(tag_ptw, Extension::biq, bix);\n", 1))),
+    ("scenario_lists_fill", "lists directories too", planted_source(
+        os.path.join("game", "scenario_list.cpp"), ("\t\tif (found.directory) continue;\n", "", 1))),
+    ("conquests_scenario_find", "keeps the list when nothing is found", planted_source(
+        os.path.join("game", "scenario_list.cpp"), ("\t\tlist.first() = 0;\n\t\tlist.count() = 0;\n", "", 1))),
+    ("conquests_scenario_find", "makes its list each time", planted_source(
+        os.path.join("game", "scenario_list.cpp"), ("\tif (!(made & 1)) {", "\tif (true) {", 1))),
+    ("scenario_screen_list", "compares Latest Scenario with its case", planted_source(
+        os.path.join("game", "scenario_list.cpp"),
+        ("if (strcasecmp(path.c_str(), latest.c_str()) == 0)", "if (path == latest)", 1))),
+    ("scenario_screen_list", "selects the first file of no rows", planted_source(
+        os.path.join("game", "scenario_list.cpp"), ("else if (box.base().count() > 0)", "else", 1))),
+    ("scenario_screen_choose", "gives the path no folder of its game", planted_source(
+        os.path.join("game", "scenario_list.cpp"),
+        ("root(c, depth, item.tag()) + folder(c, screen)", "folder(c, screen)", 1))),
     # The records' writes.
     ("biq_citizen_write", "writes the rates as one dword", planted_source(
         os.path.join("game", "biq", "citizen.cpp"), ("w.field(z.luxury().addr, 0xc);", "w.field(z.luxury().addr, 4);", 1))),

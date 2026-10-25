@@ -461,13 +461,101 @@ directory.
 
 ### 3.5 Directory enumeration (FindFirstFileA patterns)
 
-- Scenario list `FUN_005aba10` @005abad7..005ac4e1 (10 FindFirstFileA calls).
-  Patterns are `<base><sub>*.<ext>` where base is in {CWD, `..\Civ3PTW\`, `..\`}, sub is
-  `Conquests\` (`FUN_005a1750`) or `Scenarios\` (`FUN_005a1740`), and ext is `BIQ`, `BIX`
-  or `BIC`. Each file is tagged with magic `BICQ`/`BICX`. Directories are skipped
-  (`dwFileAttributes & 0x10`). Note the upper-case `*.BIQ` versus on-disk `.biq`:
-  **wildcard matching must be case-insensitive.**
-- `FUN_005ac570` @005ac666: the same pattern family (single call).
+- **The scenario list**, the screen that Civ-Content's Load Scenario and Conquests!
+  open, and the search of Conquests!' folder for the Campaigns screen's Next button:
+  hand-written on the platform's directory search (`civ3/game/scenario_list.cpp`,
+  `civ3/include/civ3/game/scenario_list.h`, #166), all `native`.
+
+  | Function | Steam | GOG | Convention | What |
+  |---|---|---|---|---|
+  | `scenario_lists_fill` | 0x005aba10 | 0x0059dd50 | thiscall | the screen's three lists made from the folders (its 10 FindFirstFileA calls) |
+  | `conquests_scenario_find(name)` | 0x005ac570 | 0x0059e840 | thiscall, `ret 4`, `al` | the first of Conquests!' BIQ files whose name has `name` in it (one call) |
+  | `scenario_screen_list` | 0x005aaee0 | 0x0059d220 | thiscall | the list box set up and given the lists' files, Latest Scenario selected |
+  | `scenario_screen_choose(id)` | 0x005ad490 | 0x0059f6a0 | thiscall, `ret 4` | the list box's choice of a file: its path, and the scenario loaded for its description |
+
+  The two releases' code is the same, but for GOG's compiler inlining the copies of
+  `"*."` as a three-byte move.
+
+  **The screen** (constructor 0x005aa950 / 0x0059cc90, on the stack of whoever opens
+  it) is what the scenario loader (0x005a8b60, `docs/re/bic.md`) runs when its path
+  is null or empty (0x005ac9a0 / 0x0059ec50: the screen's texts
+  0x005ac8c0, its art 0x005ab770, the fill, the list box's set-up, then the screen
+  until it closes), with the loader's second argument as the screen's folders' flag
+  (+0x2908): Conquests! passes 0, Civ-Content's Load Scenario another; the loader then saves the chosen file's path (+0x854) as
+  `Latest Scenario` (`prefs_write_string`) and loads it. Its files are three static
+  name lists (0x00cb0b28, 0x00cb0b60, 0x00cb0b90 / 0x00c8e2fc, 0x00c8e330,
+  0x00c8e360): a list template's instance, 0x30 bytes with a cursor, whose add
+  (0x00401210 / 0x00401130) makes a node of an id and an item that the list's vtable
+  (0x0068327c / 0x00666224) fills with a copy of the list's name and its tag; the
+  screen's destructor (0x005aaa10 / 0x0059cd50) empties them.
+
+  - **The fill** builds each pattern in the game's temporary string: a root, the
+    folder (`Conquests\` for a flag of 0, 0x005a1750 / 0x00593f30's, else
+    `Scenarios\`, 0x005a1740 / 0x00593f20's), `*.` and an extension (the pointers
+    0x0074b5c8 / 0x0072e57c to "BIC", "BIX", "BIQ"). With a flag of 0 it lists
+    `Conquests\*.BIQ` into the first list; otherwise, in this order: the current
+    folder's, Play the World's and Civilization III's BIQs, their BIXs (Play the
+    World's, Civilization III's, the current folder's) and BICs (Civilization III's,
+    Play the World's, the current folder's), the roots being the scenario's folders
+    (3.1, asked for before each listing). The current folder's BIQs go to the first
+    list, every BIC to the third and the rest to the second. Each file that is not a
+    directory is added with the id of its place in the order of all the listings (from
+    0, across them) and the tag of the game whose folder had it: "BICQ" for the
+    current folder's, "BICX" for Play the World's, "BIC " for Civilization III's, the
+    magic of each game's own scenario files, which the file's own magic need not be
+    (`docs/re/bic.md`). Then the lists are sorted by name (0x0063d500 / 0x0061b990
+    with 1: `_stricmp`; 0 sorts with `strcmp`), the third first: a selection sort
+    that swaps nodes' ids and items, so not stable.
+  - **The order of the listings.** The HLE's listing (`platform::file::find_first`,
+    which its FindFirstFileA is) gives a folder's entries in the order of their names
+    in upper case (cp1252's, compared as Unicode code points), as NTFS's directory
+    index orders them; for the installs' files, whose names are ASCII, that is
+    Windows' order on NTFS (FAT's would be the order the files were made in). The
+    list box shows each list sorted, which for distinct names does not depend on the
+    listings' order: the installs have no name in two folders of a list, the sort's
+    only ties. The order shows only in the ids: the list box selects the file of id
+    0, the first that the first listing finds, where Latest Scenario finds none, which
+    is `1 MP Mesopotamia.biq` in Load Scenario and `1 Mesopotamia.biq` in Conquests!,
+    each also its list's first by name.
+  - **The set-up** gives the list box its frame (the nine sprites of
+    `Art\Scenario Mgmt\SCENARIO_POP_UP.pcx`, 0x005ab770's, at +0x574), its bounds
+    (0x49, 0x73, 400 by 540), its rows' draw (0x005ad870 / 0x0059fa80, which picks the
+    BIQ, BIX or BIC icon of `Art\file.pcx` by the list a row's id is in), a row
+    height of 1.5 times the wider of the BIC and BIX icons (24), its font (0x00557980
+    / 0x0054cad0, size 0x12) and colours by jgl's pixel format (`jgl+0xb4`, 1 for
+    RGB565). It adds the files list by list, in their order, each with its id, then
+    compares `Latest Scenario` (at most 0x103 bytes, lstrcpynA's) without case
+    (`_stricmp`) with each file's path as the choice makes it, list by list, until
+    one matches (the cursors of all three back at their first); the list box selects
+    that file, else the file of id 0 where it has rows. A Latest Scenario is the
+    release's: Steam's roots are relative (`..\Scenarios\Earth (Standard).bic`), GOG's
+    absolute (`C:\Civ3\Scenarios\Earth (Standard).bic`, the HLE's install root), so one
+    written by the other release matches nothing.
+  - **The choice** (the list box's callback, the screen's vtable slot 0x104,
+    0x0068bc80 / 0x0066ebb4) looks for the id in the three lists, its cursor
+    left on it, and makes the screen's path (+0x854) of the root of its tag
+    (Civilization III's for "BIC ", Play the World's for "BICX", none for "BICQ"), the
+    folder and the name, or an empty one for an id none has. It then clears the
+    scenario and loads that file (0x005a8fc0 / 0x0059b480: 0x005a1910 and the load
+    sequence, `docs/re/bic.md`) with a request mask of five -1 dwords, for its
+    description; where that succeeds (0), it sets +0x1484, redraws the screen (its
+    vtable's 0x124 and 0x128) and shows the description (0x005aca70 / 0x0059ed20).
+  - **The search** (`conquests_scenario_find`) has a static name list of its own
+    (0x00cb0af0 / 0x00c8e2c8, made at its first call, the flag's bit 0 at 0x00cb0b20
+    / 0x00c8e2f8, and destroyed at exit by 0x005ac8a0 / 0x0059eb50). It clears the
+    screen's path, lists `Conquests\*.BIQ` (the folder by the screen's flag) into
+    the list (ids from 0) and takes the first file whose name has `name` in it
+    (`strstr`): its path, the folder and the name, into the temporary string and then
+    the screen's path (strcpy's), and true; else the list is emptied (each item's
+    name freed by the list's vtable's slot 4, the item and its node deleted through
+    their virtual bases) and false. A list that found its file keeps it, and the next
+    search appends to it, so that it finds an earlier listing's file first, even one
+    removed since. The Campaigns screen's draw [guess] (0x004b1140 / 0x004aa390)
+    asks 0x004b1880 / 0x004aaa70 for the first campaign not won yet (its weighed
+    score below 1): a screen of flag 0 on its stack, and the search for the
+    campaign's name, whose path the Campaigns screen keeps for its Next button (+0x1aa8),
+    which the main menu then loads (0x0055b5af).
+
 - Load/Save game: `FUN_005a0490` (load) builds `saves\*.` + ext. If INI
   `WindowsFileBox`(0) is nonzero, it uses comdlg32 (3.6). Otherwise it uses the
   **jackal file browser** (`FUN_0064c160`, `FUN_0064c420`, `FUN_0064c9a0`, `FUN_0064cef0`,

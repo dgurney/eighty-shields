@@ -375,6 +375,18 @@ order and register arguments as "<register>=<kind>":
   hof-players (players) and hof-player (screen_player), the players'
   fields and the screen player; none of them with an allocation or
   TlsSetValue failing, which the game would crash on;
+- the scenario list (scenario_list.py): slist-screen and
+  slist-campaign-screen, the scenario screen with its list box, whose
+  folders' scenario files the world has; slist-empty, slist-lists and
+  slist-filled (globals, in place), the screen's name lists, empty or as
+  the fill leaves them; slist-made and slist-conquests (globals),
+  Conquests!' search's list, made or not, with the files earlier searches
+  kept; slist-vtable (a global), the name lists' vtable of copies;
+  slist-civ3-root and slist-ptw-root (globals, in place), the scenario's
+  folders; slist-name and slist-id, the search's name and the list box's
+  choice; slist-latest (a global, in place), Latest Scenario's key, and
+  its value in the preferences' table; none of them with an allocation or
+  TlsSetValue failing, which leaves a null name that the code then reads;
 - the autosaves (autosaves.py), all globals: autosaves-folder and
   autosaves-prefix, the strings their paths start with, and
   autosaves-labels, the text labels' table with the autosaves' label,
@@ -524,7 +536,8 @@ from ..cfg import RecompileError
 from . import templates as T
 from . import (autosaves, biq, bombard, cities, city_queries, city_turn, dcl, files, flc, formats, hall_of_fame, heap,
                 path_search,
-               paths, pcx, player_queries, players, rules, saves, scenario_file, sections, unit_queries)
+               paths, pcx, player_queries, players, rules, saves, scenario_file, scenario_list, sections,
+               unit_queries)
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -898,7 +911,7 @@ CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RE
 COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
     biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS | unit_queries.KINDS | city_queries.KINDS | \
     city_turn.KINDS | path_search.KINDS | bombard.KINDS | paths.KINDS | saves.KINDS | autosaves.KINDS | \
-    scenario_file.KINDS | hall_of_fame.KINDS
+    scenario_file.KINDS | hall_of_fame.KINDS | scenario_list.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1285,7 +1298,8 @@ TEST_IMPORT_STUBS |= {test: find_either() for test in ("campaign_record_construc
 TEST_IMPORT_STUBS |= {test: {n: (lambda places, n=n: registry(places)[n])
                              for n in ("RegOpenKeyExA", "RegQueryValueExA", "RegCloseKey")}
                       for test in ("civ3_folder", "ptw_folder", "scenario_civ3_folder", "scenario_ptw_folder",
-                                   "scenario_find_folder", "scenario_resolve")}
+                                   "scenario_find_folder", "scenario_resolve", "scenario_lists_fill",
+                                   "scenario_screen_list", "scenario_screen_choose")}
 # Guest functions that arguments and globals point to (callback:<name>), by
 # calling convention: they return the next result. compare(a, b) is a
 # comparator (qsort's) that orders elements by their first byte, unsigned,
@@ -1907,6 +1921,20 @@ GAME_STUBS = {
     "button_set_tooltip": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "player_leader_name": Guest(0, (f"mov eax, dword ptr [{hall_of_fame.HOF_LEADER:#x}]", "ret"), this=True,
                                 game=True),
+    # What the scenario list calls (civ3/game/scenario_list.cpp): the list
+    # box's clear, add of a row and selection, its window's bounds, font and
+    # text colour, the font of a size, the scenario's load for a
+    # description and the screen's description of it. The call log has
+    # them with their objects and arguments.
+    "list_box_clear": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "list_box_add": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    "list_box_select": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "window_set_bounds": Guest(5, RESULT + ("ret 20",), this=True, game=True),
+    "window_set_font": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    "window_set_text_color": Guest(4, RESULT + ("ret 16",), this=True, game=True),
+    "font_get": Guest(3, RESULT + ("ret",), game=True),
+    "scenario_reload": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "scenario_screen_describe": Guest(0, RESULT + ("ret",), this=True, game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -1997,7 +2025,10 @@ STUBS = {
               0x005a5e30: "scenario_resolve", 0x006101f0: "surface_init", 0x0060ff60: "surface_release",
               0x00610360: "pcx_read", 0x00608500: "sprite_copy_surface", 0x006083d0: "sprite_from_surface",
               0x006186d0: "window_set_rect", 0x00623410: "window_draw", 0x0061f640: "window_show",
-              0x00625450: "button_create", 0x00625850: "button_set_tooltip", 0x00566180: "player_leader_name"},
+              0x00625450: "button_create", 0x00625850: "button_set_tooltip", 0x00566180: "player_leader_name",
+              0x006348a0: "list_box_clear", 0x00638bf0: "list_box_add", 0x006349d0: "list_box_select",
+              0x00626e60: "window_set_bounds", 0x00627160: "window_set_font", 0x006271c0: "window_set_text_color",
+              0x00557980: "font_get", 0x005a8fc0: "scenario_reload", 0x005aca70: "scenario_screen_describe"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -2085,7 +2116,10 @@ STUBS = {
             0x00598580: "scenario_resolve", 0x005fc710: "surface_init", 0x005fc5f0: "surface_release",
             0x005fc820: "pcx_read", 0x005f8080: "sprite_copy_surface", 0x005f7f90: "sprite_from_surface",
             0x006021e0: "window_set_rect", 0x00609d90: "window_draw", 0x00607260: "window_show",
-            0x0060b050: "button_create", 0x0060b370: "button_set_tooltip", 0x0055a270: "player_leader_name"},
+            0x0060b050: "button_create", 0x0060b370: "button_set_tooltip", 0x0055a270: "player_leader_name",
+            0x00615e80: "list_box_clear", 0x00618a10: "list_box_add", 0x00615f20: "list_box_select",
+            0x0060c4b0: "window_set_bounds", 0x0060ca60: "window_set_font", 0x0060ca90: "window_set_text_color",
+            0x0054cad0: "font_get", 0x0059b480: "scenario_reload", 0x0059ed20: "scenario_screen_describe"},
 }
 
 
@@ -2230,6 +2264,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base)
     if base in hall_of_fame.KINDS and not param:
         return Kind(text, base, hall_of_fame.GUESTS.get(base, ()))
+    if base in scenario_list.KINDS and not param:
+        return Kind(text, base, scenario_list.GUESTS.get(base, ()))
     if base in (*COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object", "id-slots", "tile"):
@@ -3168,6 +3204,14 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 if k.base == base:
                     vals[j] = hall_of_fame.value(rng, lay, st, world, base, picks[j], ctx, places,
                                                  {g: guests[g].entry for g, _ in k.guests})
+        # The scenario list: the screen, which names the world's files,
+        # before the lists, whose files the rest take.
+        for base in scenario_list.ORDER:
+            for j, (_, k) in enumerate(args):
+                if k.base == base:
+                    vals[j] = scenario_list.value(rng, lay, st, world, base, picks[j], ctx, places,
+                                                  {g: guests[g].entry for g, _ in k.guests}
+                                                  | {g: s.entry for g, s in guests.items() if g.startswith("copy:")})
         for j, (_, k) in enumerate(args):
             if k.base == "function-table-end":
                 table, n = ctx["function-table"]
@@ -4471,8 +4515,12 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         # A world's tiles hold copies of the game's methods in their vtable.
         tile_methods = [all_names[n] for n in objects.TILE_WORLD_SLOTS.values()] \
             if any(k.base == "map-world" for _, k in args_) else []
+        # And the scenario list's name lists their item's fill and the free
+        # of its name.
+        list_methods = [all_names[n] for n in scenario_list.COPIED] \
+            if any(k.base in scenario_list.COPYING for _, k in args_) else []
         closure, copied, infos, imports, stub_of = prepare(
-            [va] + [f for f in dict.fromkeys(table + tile_methods) if f != va], ov)
+            [va] + [f for f in dict.fromkeys(table + tile_methods + list_methods) if f != va], ov)
         stubs_ = import_stubs(ov, globals_at)
         callbacks = {g: guest(f"C_{g}", CALLBACKS[g])
                      for g in sorted({g for _, k in args_ for g in k.callbacks()}
@@ -4545,10 +4593,11 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             ({"files"} if any(k.base in WORLD_KINDS or k.base in rules.STREAM_KINDS or
                               k.base in ("stdio-world", "biq-stream", "section-file") or k.base in paths.WORLD or
                               k.base in saves.WORLD or k.base in autosaves.WORLD or k.base in scenario_file.WORLD or
-                              k.base in hall_of_fame.WORLD
+                              k.base in hall_of_fame.WORLD or k.base in scenario_list.WORLD
                               for _, k in args_) else set())
         copied_guests = {f"copy:{n}": copies[f] for n, f in zip(CFLTCVT_TABLE, table)} | \
-            {f"copy:{n}": copies[f] for n, f in zip(objects.TILE_WORLD_SLOTS.values(), tile_methods)}
+            {f"copy:{n}": copies[f] for n, f in zip(objects.TILE_WORLD_SLOTS.values(), tile_methods)} | \
+            {f"copy:{n}": copies[f] for n, f in zip(scenario_list.COPIED, list_methods)}
         pushed = tuple((t, copies[t]) for t in sorted({t for f in copied for t in pointed(prog.functions[f])}))
         wide = any(k.base in WIDE_KINDS for _, k in args_)
         args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks | copied_guests,

@@ -572,6 +572,16 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   would crash on (`hall_of_fame.py`; the record's tests' FindFirstFileA and
   FindClose are the text test's for a name without a wildcard, the search
   path's, and `files.py`'s for a pattern with them, the create's listing),
+  the scenario screen with its folders' flag and its list box, the
+  screen's name lists empty or as the fill leaves them (sorted names of
+  the world's scenario files, ids of the listings' order, the tags of
+  their folders' games), Conquests!' search's list made or not and keeping
+  earlier searches' files, the scenario's folders set or empty, a
+  campaign's name and the list box's choice, and Latest Scenario in the
+  preferences' table, a listed file's path in either case, another or none
+  (`scenario_list.py`; the name lists' vtable holds copies of the game's
+  item fill and name free, and nothing fails that would leave an item
+  without a name),
   doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
   infinities and NaNs, but no signalling NaNs on the stack, which QEMU's
@@ -660,7 +670,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   scores call of the rest of the game (the resolver, which finds a file as
   it is named, the Campaigns screen's surface, sprites, window and
   buttons, whose PCX read gives the surface the image of a slot of the
-  world's, and a player's leader's name, a slot's), and `exit`, `_exit` and
+  world's, and a player's leader's name, a slot's), what the scenario
+  list calls of the screen (the list box's clear, rows and selection, its
+  window's bounds, font and colour, a font, the scenario's load for a
+  description and the screen's description), and `exit`, `_exit` and
   `fast_error_exit`, which end the process: their stubs load from an
   unmapped address, and the driver compares the states of runs that both
   stop there as those of a return, but for the registers, esp among them,

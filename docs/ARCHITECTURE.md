@@ -697,6 +697,25 @@ a campaign, and every session starts with an empty record, which the
 constructor makes anew, and an empty Hall of Fame; `golden.sh` hashes both files
 where a session leaves them.
 
+The scenario list (`civ3/game/scenario_list.cpp`, `docs/re/exe-os.md`, 3.5,
+#166): the fill of the scenario screen's three name lists from the folders, the
+list box's set-up from them with Latest Scenario selected, its choice of a file,
+and the search of Conquests!' folder for the Campaigns screen's Next button,
+`native`, on the platform's directory search, as the originals list the folders
+with FindFirstFileA. Of the find data the lists' add reads the name, through the
+list's own field, which points where the originals' frames have the data's
+cFileName; the attributes tell the directories, which are left out. The lists'
+add, sort and constructor, the list box's and its window's methods and the
+scenario's load for a file's description stay recompiled; the cursor's moves,
+which the originals inline or call, are the view's. In the tester the lists are
+empty, or filled as the fill leaves them with the world's names, their vtable of
+copies of the game's item fill and free, the files the listings find the stdio
+world's, whose listing matches a pattern's last component only, Latest Scenario
+the preferences' table's, and the list box's methods stubs
+(`tools/recomp/tests/scenario_list.py`). The golden master's scenariolist session
+opens Load Scenario, chooses a file of each of the three games' folders, and
+starts Earth (Standard).bic from Latest Scenario.
+
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that
 work through typed views (below): the map's width, height, wrap flags and
@@ -1503,8 +1522,8 @@ functions and sites of both releases.
   stacks, a new game from Quick Start with the city screen, the path search
   of idle automated workers, a win and a defeat with the end-of-game screens,
   human combat and diplomacy, a revolution, a palace's upgrade and the
-  end of anarchy, the start of a scenario with a map, and a campaign's win with the
-  Campaigns screen. It hashes the game's autosaves too, and the Hall of Fame's high
+  end of anarchy, the start of a scenario with a map, a campaign's win with the
+  Campaigns screen, and the start of a scenario from Load Scenario's list. It hashes the game's autosaves too, and the Hall of Fame's high
   scores and the campaigns' record that a session leaves, from empty files that hide
   the install's. The sessions are defined in `tools/tests/golden-sessions.sh`;
   `golden.sh --sessions=<session>,...` plays only those, and `--list` prints each

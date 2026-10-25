@@ -766,6 +766,43 @@ str_append = { steam = 0x00748d90, gog = 0x0072bdfc, size = 2 }
 str_read = { steam = 0x00748600, gog = 0x0072b608, size = 2 }
 str_high_score_format = { steam = 0x00748d7c, gog = 0x0072bde8, size = 19 }
 high_score_vtable = { steam = 0x0068a44c, gog = 0x0066d364 }
+# The scenario list (civ3/include/civ3/game/scenario_list.h, docs/re/exe-os.md,
+# 3.5): the screen's three name lists, Conquests!' search's static one and
+# the byte whose bit 0 says it is made; the name lists' vtable (an item's
+# fill and the free of its name) and vbtable, and those of their nodes and
+# items, which the search's emptying deletes through; the pointers to the
+# extensions "BIC", "BIX" and "BIQ"; Latest Scenario's key and its default,
+# an empty string; the nine sprites of Art\Scenario Mgmt\SCENARIO_POP_UP.pcx
+# that frame the list box, and Art\file.pcx's icons of a BIC and a BIX
+# file; and the scenario's folders of Civilization III and Play the World
+# (+0x333 and +0x437), which the tester keeps in place.
+scenario_list_biq = { steam = 0x00cb0b28, gog = 0x00c8e2fc, size = 0x30 }
+scenario_list_bix = { steam = 0x00cb0b60, gog = 0x00c8e330, size = 0x30 }
+scenario_list_bic = { steam = 0x00cb0b90, gog = 0x00c8e360, size = 0x30 }
+conquests_scenario_list = { steam = 0x00cb0af0, gog = 0x00c8e2c8, size = 0x30 }
+conquests_scenario_list_made = { steam = 0x00cb0b20, gog = 0x00c8e2f8, size = 1 }
+name_list_vtable = { steam = 0x0068327c, gog = 0x00666224, size = 8 }
+name_list_vbtable = { steam = 0x00688650, gog = 0x0066b550, size = 8 }
+name_node_vbtable = { steam = 0x00682444, gog = 0x006653e4, size = 8 }
+name_node_vtable = { steam = 0x00682440, gog = 0x006653e0, size = 4 }
+name_item_vbtable = { steam = 0x00682438, gog = 0x006653d8, size = 8 }
+name_item_vtable = { steam = 0x00682434, gog = 0x006653d4, size = 4 }
+scenario_extensions = { steam = 0x0074b5c8, gog = 0x0072e57c, size = 12 }
+str_latest_scenario = { steam = 0x0074b5b8, gog = 0x0072e56c, size = 16 }
+str_none = { steam = 0x00757de0, gog = 0x0073da38, size = 1 }
+scenario_pane_top_left = { steam = 0x00cb0c80, gog = 0x00c8e444, size = 0x2c }
+scenario_pane_top_right = { steam = 0x00cb0c50, gog = 0x00c8e414, size = 0x2c }
+scenario_pane_bottom_left = { steam = 0x00cb0d70, gog = 0x00c8e520, size = 0x2c }
+scenario_pane_bottom_right = { steam = 0x00cb0d40, gog = 0x00c8e4f4, size = 0x2c }
+scenario_pane_top = { steam = 0x00cb0cb0, gog = 0x00c8e470, size = 0x2c }
+scenario_pane_bottom = { steam = 0x00cb0da0, gog = 0x00c8e54c, size = 0x2c }
+scenario_pane_left = { steam = 0x00cb0d10, gog = 0x00c8e4c8, size = 0x2c }
+scenario_pane_right = { steam = 0x00cb0ce0, gog = 0x00c8e49c, size = 0x2c }
+scenario_pane_middle = { steam = 0x00cb0e00, gog = 0x00c8e5a8, size = 0x2c }
+scenario_icon_bic = { steam = 0x00cb0c20, gog = 0x00c8e3e8, size = 0x2c }
+scenario_icon_bix = { steam = 0x00cb0bf0, gog = 0x00c8e3bc, size = 0x2c }
+scenario_civ3_root = { steam = 0x009e603b, gog = 0x009c383b, size = 0x104 }
+scenario_ptw_root = { steam = 0x009e613f, gog = 0x009c393f, size = 0x104 }
 # Where the game's files are (civ3/include/civ3/game/paths.h): the keys of
 # the error boxes of a missing install and of a file that is not there, the
 # mode the finder reads a scenario with, and the scenario's GAME section's
@@ -8047,4 +8084,207 @@ recompiled = true
 [fscanf]
 steam = 0x0066a5ab
 gog = 0x0064bedb
+recompiled = true
+
+# The scenario list (civ3/game/scenario_list.cpp, docs/re/exe-os.md, 3.5):
+# the screen's lists made from the folders, the search of Conquests!'
+# folder for a campaign's file, the list box's set-up from the lists and
+# its choice of a file. The screen (slist-screen, slist-campaign-screen)
+# has its folders' flag, its list box's vbtable and virtual base, whose
+# slot 4 is a callback, and its own vtable's slots that the choice calls;
+# the world has scenario files of the three extensions. The lists are
+# empty for the fill (slist-empty), as the screen's destructor leaves them,
+# and as the fill leaves them for the set-up and the choice (slist-lists,
+# slist-filled); Conquests!' search's list is made or not (slist-made) and
+# keeps the files earlier searches found (slist-conquests); the name lists'
+# vtable holds copies of the item's fill and the free of its name
+# (slist-vtable), and their nodes' and items' bases callbacks; the
+# scenario's folders are set or empty (slist-civ3-root, slist-ptw-root).
+# The list box's and its window's methods, the font's getter, the
+# scenario's load and the screen's description are stubs; Latest Scenario
+# is the preferences' table's (slist-latest). The heap holds the nodes, the
+# items and their names that the adds make.
+
+[scenario_lists_fill]
+steam = 0x005aba10
+gog = 0x0059dd50
+args = ["ecx=slist-screen"]
+globals.name_list_vtable = "slist-vtable"
+globals.name_list_vbtable = "image"
+globals.scenario_list_biq = "slist-empty"
+globals.scenario_list_bix = "slist-empty"
+globals.scenario_list_bic = "slist-empty"
+globals.scenario_civ3_root = "slist-civ3-root"
+globals.scenario_ptw_root = "slist-ptw-root"
+globals.str_conquests_folder = "image"
+globals.str_scenarios = "image"
+globals.str_any_extension = "image"
+globals.scenario_extensions = "image:strings"
+globals.name_node_vbtable = "image"
+globals.name_item_vbtable = "image"
+globals.str_backslash = "image"
+globals.steam = { str_civ3_folder = "image", str_ptw_folder = "image" }
+heap = 0x3000
+returns = "none"
+level = "native"
+
+[conquests_scenario_find]
+steam = 0x005ac570
+gog = 0x0059e840
+args = ["ecx=slist-campaign-screen", "slist-name"]
+globals.name_list_vtable = "slist-vtable"
+globals.name_list_vbtable = "image"
+globals.conquests_scenario_list_made = "slist-made"
+globals.conquests_scenario_list = "slist-conquests"
+globals.str_conquests_folder = "image"
+globals.str_scenarios = "image"
+globals.str_any_extension = "image"
+globals.scenario_extensions = "image:strings"
+globals.name_node_vbtable = "image"
+globals.name_node_vtable = "vtable:thiscall1@0"
+globals.name_item_vbtable = "image"
+globals.name_item_vtable = "vtable:thiscall1@0"
+globals.__onexitend = "onexit"
+globals._locktable = "table:0x30:pointer-or-null"
+globals."_locktable+0x44" = "pointer"
+heap = 0x3000
+returns = "al"
+level = "native"
+
+[scenario_screen_list]
+steam = 0x005aaee0
+gog = 0x0059d220
+args = ["ecx=slist-screen"]
+globals.scenario_list_biq = "slist-lists"
+globals.scenario_list_bix = "slist-lists"
+globals.scenario_list_bic = "slist-lists"
+globals.name_node_vbtable = "image"
+globals.name_item_vbtable = "image"
+globals.scenario_civ3_root = "slist-civ3-root"
+globals.scenario_ptw_root = "slist-ptw-root"
+globals.str_conquests_folder = "image"
+globals.str_scenarios = "image"
+globals.jgl = "object:thiscall0@0xb4"
+globals."scenario_icon_bic+0x18" = "int32"
+globals."scenario_icon_bix+0x18" = "int32"
+globals.str_none = "image"
+globals.str_latest_scenario = "slist-latest"
+globals._pctype = "image:-2:0x202"
+globals.str_zero = "image"
+globals.prefs_file = "image:strings"
+globals.prefs_section = "image:strings"
+globals.prefs_format_key = "image"
+globals.prefs_value = "prefs-text"
+globals."text_reader+0x214" = "prefs-line"
+globals.str_backslash = "image"
+globals.steam = { str_civ3_folder = "image", str_ptw_folder = "image" }
+returns = "none"
+level = "native"
+
+[scenario_screen_choose]
+steam = 0x005ad490
+gog = 0x0059f6a0
+args = ["ecx=slist-screen", "slist-id"]
+globals.scenario_list_biq = "slist-filled"
+globals.scenario_list_bix = "slist-filled"
+globals.scenario_list_bic = "slist-filled"
+globals.name_node_vbtable = "image"
+globals.name_item_vbtable = "image"
+globals.scenario_civ3_root = "slist-civ3-root"
+globals.scenario_ptw_root = "slist-ptw-root"
+globals.str_conquests_folder = "image"
+globals.str_scenarios = "image"
+globals.str_backslash = "image"
+globals.steam = { str_civ3_folder = "image", str_ptw_folder = "image" }
+returns = "none"
+level = "native"
+
+# What they call that stays recompiled: the name lists' constructor, add
+# (a node of the id and an item that the list's slot 0 fills), sort (by
+# name, 1 without case) and the item's fill and the free of its name (the
+# vtable's slots 0 and 4); the destructor of Conquests!' search's list,
+# which atexit gets; the list box's draw of a row, which the set-up gives
+# it; the list box's clear, add of a row (name, id, 0) and selection by id
+# [guess]; its window's bounds, font and text colour [guess]; the font of a
+# size (cdecl); the scenario cleared and loaded with a request mask; and
+# the screen's description of the chosen scenario [guess].
+
+[name_list_construct]
+steam = 0x005aa820
+gog = 0x0059cb60
+recompiled = true
+
+[name_list_add]
+steam = 0x00401210
+gog = 0x00401130
+recompiled = true
+
+[name_list_sort]
+steam = 0x0063d500
+gog = 0x0061b990
+recompiled = true
+
+[name_list_fill_item]
+steam = 0x0063d370
+gog = 0x0061b790
+recompiled = true
+
+[name_list_free_item]
+steam = 0x0063d440
+gog = 0x0061b820
+recompiled = true
+
+[conquests_scenario_list_destruct]
+steam = 0x005ac8a0
+gog = 0x0059eb50
+recompiled = true
+
+[scenario_row_draw]
+steam = 0x005ad870
+gog = 0x0059fa80
+recompiled = true
+
+[list_box_clear]
+steam = 0x006348a0
+gog = 0x00615e80
+recompiled = true
+
+[list_box_add]
+steam = 0x00638bf0
+gog = 0x00618a10
+recompiled = true
+
+[list_box_select]
+steam = 0x006349d0
+gog = 0x00615f20
+recompiled = true
+
+[window_set_bounds]
+steam = 0x00626e60
+gog = 0x0060c4b0
+recompiled = true
+
+[window_set_font]
+steam = 0x00627160
+gog = 0x0060ca60
+recompiled = true
+
+[window_set_text_color]
+steam = 0x006271c0
+gog = 0x0060ca90
+recompiled = true
+
+[font_get]
+steam = 0x00557980
+gog = 0x0054cad0
+recompiled = true
+
+[scenario_reload]
+steam = 0x005a8fc0
+gog = 0x0059b480
+recompiled = true
+
+[scenario_screen_describe]
+steam = 0x005aca70
+gog = 0x0059ed20
 recompiled = true

@@ -86,6 +86,12 @@
 #   campaign of Conquests! (Fall of Rome), whose win the campaigns' record
 #   keeps and the Campaigns screen shows (#165). The session goes through the
 #   end-of-game screens and back to the main menu.
+# - scenariolist: Civ-Content's Load Scenario list, of the Scenarios folders
+#   of Conquests, Play the World and Civilization III (#166): the choice of a
+#   file of each of the three games, then Earth (Standard).bic, which becomes
+#   Latest Scenario; the player's set-up is cancelled, and the list opened
+#   again finds Latest Scenario, whose OK starts it as Egypt. A turn ends,
+#   autosaving at the start of each.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -185,6 +191,17 @@ campaign+=";key shift+RETURN;wait idle;key shift+RETURN;wait idle$(returns 2);cl
 campaign+=";click 628 407;wait idle"
 for _ in {1..3}; do campaign+=";click 988 742;wait idle;wait 10000"; done
 campaign+=";click 995 740;wait idle;wait 5000;key RETURN;wait idle;hash;quit"
+# Civ-Content's list opens on its first file, 1 MP Mesopotamia.biq: choose
+# age of bronze.bix (Play the World's), the last file, UK.bic, then a page
+# up and two up, Earth (Huge).bic (Civilization III's), and Earth
+# (Standard).bic, and OK; cancel the player's set-up, open the list again
+# on Latest Scenario, OK, Egypt and OK, close the scenario's introduction,
+# end the turn.
+scenariolist="wait idle;click 290 509;wait idle;click 290 509;wait idle;click 177 637;wait idle"
+scenariolist+=";key END;wait idle;key PAGEUP;wait idle;key UP;wait idle;key UP;wait idle;click 186 157;wait idle"
+scenariolist+=";click 972 744;wait idle;click 995 740;wait idle;click 290 509;wait idle;click 972 744;wait idle"
+scenariolist+=";click 357 129;wait idle;click 968 740;wait idle;click 964 723;wait idle;hash"
+scenariolist+=";key shift+RETURN;wait idle;hash;quit"
 
 session benchmark 5 save=saves/benchmark_civ3complete.SAV script="$benchmark"
 session doomstacked 2 save=saves/doomstacked_gog.SAV script="$doomstacked"
@@ -200,3 +217,4 @@ session scenario 2 autosaves=2 script="$scenario"
 session rotation 1 autosaves=5 save=saves/idle_workers_gog.SAV seed=saves/idle_workers_gog.SAV seeded="$seeded" \
 	removes="Conquests Autosave 1325 AD.SAV" script="$rotation"
 session campaign 2 autosaves=0 save=saves/huns_victory_point_limit.SAV script="$campaign"
+session scenariolist 2 autosaves=2 script="$scenariolist"
