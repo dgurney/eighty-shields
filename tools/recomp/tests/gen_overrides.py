@@ -1731,15 +1731,14 @@ GAME_STUBS = {
     "map_add_continent": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "map_finish_continents": Guest(0, RESULT + ("ret",), this=True, game=True),
     # What the scenario's writer calls (civ3/game/biq/scenario_writer.cpp):
-    # its section writers, which have tests of their own, and the records'
-    # writes that stay recompiled, which write to the file (thiscall (file)).
-    # The call log has them with their objects and the file.
+    # its section writers, which have tests of their own (thiscall (file)).
+    # The call log has them with the scenario and the file.
     **{name: Guest(1, RESULT + ("ret 4",), this=True, game=True) for name in (
         "scenario_write_cities", "scenario_write_colonies", "scenario_write_continents", "scenario_write_game_setup",
         "scenario_write_leaders", "scenario_write_civilizations", "scenario_write_start_locations",
         "scenario_write_techs", "scenario_write_terrains", "scenario_write_worker_jobs", "scenario_write_tiles",
         "scenario_write_units", "scenario_write_world_characteristics", "scenario_write_world_map",
-        "scenario_write_world_sizes", "biq_game_setup_write", "biq_leader_write")},
+        "scenario_write_world_sizes")},
     # What a player's production phase calls (civ3/game/player_production.cpp):
     # the direction toward the sea, which it writes (0 to 7, from the
     # result's second byte) through its fourth argument, and the others, which
@@ -1864,8 +1863,7 @@ STUBS = {
               0x005a53c0: "scenario_write_terrains", 0x005a5440: "scenario_write_worker_jobs",
               0x005a54c0: "scenario_write_tiles", 0x005a5540: "scenario_write_units",
               0x005a55c0: "scenario_write_world_characteristics", 0x005a5610: "scenario_write_world_map",
-              0x005a5660: "scenario_write_world_sizes",
-              0x005f27f0: "biq_game_setup_write", 0x005f4010: "biq_leader_write"},
+              0x005a5660: "scenario_write_world_sizes"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -1948,8 +1946,7 @@ STUBS = {
             0x00597b30: "scenario_write_terrains", 0x00597bb0: "scenario_write_worker_jobs",
             0x00597c20: "scenario_write_tiles", 0x00597ca0: "scenario_write_units",
             0x00597d10: "scenario_write_world_characteristics", 0x00597d60: "scenario_write_world_map",
-            0x00597db0: "scenario_write_world_sizes",
-            0x005e2f90: "biq_game_setup_write", 0x005e47b0: "biq_leader_write"},
+            0x00597db0: "scenario_write_world_sizes"},
 }
 
 

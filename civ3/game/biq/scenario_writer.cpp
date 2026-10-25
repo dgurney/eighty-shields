@@ -6,10 +6,9 @@
 // (the rules, FLAV among them), the map's WCHR, WMAP, TILE and CONT, then
 // SLOC, CITY, UNIT and CLNY, then GAME and LEAD. A section is its tag and
 // its count, `fwrite(&x, 4, 1, file)` each, then each record by the
-// record's write, with the count and the array read again before each
-// record: those that are hand-written (writer.h) directly, the others
-// (#162's) through their guest ABI. The writer writes the sections of BLDG
-// to PRTO, FLAV and RULE itself, as the original inlines them, and has the
+// record's write (writer.h), called directly, with the count and the array
+// read again before each record. The writer writes the sections of BLDG to
+// PRTO, FLAV and RULE itself, as the original inlines them, and has the
 // section writers write the others; then it flushes the file, takes its
 // length for biq_size and closes it.
 //
@@ -29,11 +28,6 @@
 #include "civ3/game/biq/writer.h"
 #include "civ3/game/map.h"
 #include "civ3/override.h"
-
-#include <type_traits>
-
-CIV3_RECOMPILED(biq_leader_write);
-CIV3_RECOMPILED(biq_game_setup_write);
 
 namespace {
 
@@ -75,16 +69,12 @@ template <class R, class V> struct record_of<R (*)(Cpu&, V, civ3::gaddr<civ3::Cr
 	using type = V;
 };
 
-// A record's write (thiscall (file)) of the record at `record`, called
-// `depth` below the entry: a native one directly, a recompiled one through
-// its guest ABI.
+// A record's native write (thiscall (file)) of the record at `record`,
+// called `depth` below the entry.
 using RecordWrite = void (*)(Cpu& c, uint32_t depth, uint32_t f, uint32_t record);
 template <auto write> void write_record(Cpu& c, uint32_t depth, uint32_t f, uint32_t record) {
-	if constexpr (std::is_same_v<decltype(write), rc::HostFn>)
-		civ3::method_at(c, depth, write, record, {f});
-	else
-		civ3::direct_at<write>(c, depth, typename record_of<decltype(write)>::type(c, record),
-		                       civ3::gaddr<civ3::CrtFile>(f));
+	civ3::direct_at<write>(c, depth, typename record_of<decltype(write)>::type(c, record),
+	                       civ3::gaddr<civ3::CrtFile>(f));
 }
 
 // The records of a section, each by `write`, `count` of `size` bytes from
@@ -131,7 +121,7 @@ void civ3::biq::write_colonies(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 
 void civ3::biq::write_leaders(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	section(c, file.addr, Leader::tag, s.leader_count(), s.leaders().addr, elem_size<Leader>,
-	        write_record<civ3_biq_leader_write>);
+	        write_record<leader::write>);
 }
 
 void civ3::biq::write_civilizations(Cpu& c, Scenario s, gaddr<CrtFile> file) {
@@ -169,7 +159,7 @@ void civ3::biq::write_world_sizes(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 }
 
 void civ3::biq::write_game_setup(Cpu& c, Scenario s, gaddr<CrtFile> file) {
-	single(c, file.addr, GameSetup::tag, s.game_setup().addr, write_record<civ3_biq_game_setup_write>);
+	single(c, file.addr, GameSetup::tag, s.game_setup().addr, write_record<game_setup::write>);
 }
 
 void civ3::biq::write_world_characteristics(Cpu& c, Scenario, gaddr<CrtFile> file) {

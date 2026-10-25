@@ -1,8 +1,11 @@
 // The scenario's LEAD records, its players as the scenario sets them up
 // (docs/re/bic.md, "The other sections"). The game's players are another
-// structure (civ3::Player), which the scenario's start from.
+// structure (civ3::Player), which the scenario's start from. The record's
+// functions are in civ3/game/biq/leader.cpp.
 #pragma once
 
+#include "civ3/crt/runtime.h"
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3::biq {
@@ -76,4 +79,14 @@ struct Leader : View<Leader, LeaderLayout> {
 	static constexpr int32_t old_default_difficulty = 6;
 };
 
+namespace leader {
+
+// write(file): the record's length and fields (writer.h), as its reader
+// reads them. Returns fseek's result.
+int32_t write(rc::Cpu& c, Leader r, gaddr<CrtFile> file);
+
+} // namespace leader
+
 } // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::leader::write, biq_leader_write);

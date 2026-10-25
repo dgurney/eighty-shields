@@ -1,11 +1,12 @@
 // The scenario's LEAD records (docs/re/bic.md, "The other sections"): their
-// constructor, reset, destructor, reader and the setters of their starting
-// units and techs. The code is the same in both releases but for the
-// destructor's scheduling.
+// constructor, reset, destructor, reader, write and the setters of their
+// starting units and techs. The code is the same in both releases but for
+// the destructor's and the write's scheduling.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/biq/reader.h"
+#include "civ3/game/biq/writer.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(biq_leader_reset);
@@ -148,3 +149,23 @@ CIV3_THISCALL(biq_leader_read, 1) {
 		r.difficulty() = Leader::default_difficulty;
 	return in.finish();
 }
+
+// write(file): the record (civ3/include/civ3/game/biq/writer.h), its fields
+// in the reader's order, each array as one after its count where the record
+// has both a count that is not 0 and the array, whatever the count. unread
+// is not written: the length goes from the file's slot. Returns fseek's
+// result.
+int32_t civ3::biq::leader::write(rc::Cpu& c, Leader r, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	w.fields(r.custom_civ_data(), r.human(), r.name(), r.start_unit_count());
+	if (const uint32_t n = static_cast<uint32_t>(r.start_unit_count().get()); n && r.start_units())
+		w.field(r.start_units().get(), n << 3);
+	w.fields(r.gender(), r.start_tech_count());
+	if (const uint32_t n = static_cast<uint32_t>(r.start_tech_count().get()); n && r.start_techs())
+		w.field(r.start_techs().get(), n << 2);
+	w.fields(r.difficulty(), r.initial_era(), r.start_cash(), r.government(), r.civ(), r.color(),
+	         r.skip_first_turn(), r.unknown_64(), r.start_embassies());
+	return w.finish();
+}
+
+CIV3_ADAPTER(biq_leader_write, civ3::biq::leader::write);

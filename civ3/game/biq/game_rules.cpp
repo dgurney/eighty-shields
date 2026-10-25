@@ -1,11 +1,10 @@
 // The scenario's GAME and RULE objects (docs/re/bic.md, "The other
-// sections"): their constructors, resets, destructors, record readers, the
-// RULE record's write and the GAME object's setter of its playable
-// civilizations. The code is the
-// same in both releases but for GOG's reset of the GAME object, whose
-// compiler calls the clamp once for equal values and copies "Unknown" a byte
-// at a time, and the GAME reader's test of the version, which differs only
-// for a NaN.
+// sections"): their constructors, resets, destructors, record readers and
+// writes, and the GAME object's setter of its playable civilizations. The
+// code is the same in both releases but for GOG's reset of the GAME object,
+// whose compiler calls the clamp once for equal values and copies "Unknown"
+// a byte at a time, and the GAME reader's test of the version, which differs
+// only for a NaN.
 //
 // The resets clamp constants to the fields' ranges, as the editor's setters
 // do [guess], so the results are constants; they still make the calls.
@@ -388,6 +387,39 @@ int32_t civ3::biq::rules::write(rc::Cpu& c, Rules r, gaddr<CrtFile> file) {
 }
 
 CIV3_ADAPTER(biq_rules_write, civ3::biq::rules::write);
+
+// write(file): the GAME record (civ3/include/civ3/game/biq/writer.h), always
+// of the newer format: the reader's fields in its order, those it reads out
+// of order where it reads them, and map_visible as its byte rather than the
+// older format's dword. Each array goes as one after the count where the
+// object has both a count that is not 0 and the array, whatever the count.
+// The strings and the alliances' names go whole, past their NULs, as the
+// object holds them (docs/re/bic.md, "Loading and writing"). Returns fseek's
+// result.
+int32_t civ3::biq::game_setup::write(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file) {
+	RecordWriter w(c, file);
+	w.fields(g.use_default_rules(), g.default_victory_conditions(), g.playable_civ_count());
+	if (const uint32_t n = static_cast<uint32_t>(g.playable_civ_count().get()); n && g.playable_civs())
+		w.field(g.playable_civs().get(), n << 2);
+	w.fields(g.rules(), g.place_captured_units(), g.auto_place_kings(), g.auto_place_victory_locations(),
+	         g.debug_mode(), g.use_time_limit(), g.base_time_unit(), g.start_month(), g.start_week(),
+	         g.start_year(), g.minute_time_limit(), g.turn_limit(), g.turns_per_timescale_part(),
+	         g.time_units_per_turn(), g.search_folders());
+	if (const uint32_t n = static_cast<uint32_t>(g.playable_civ_count().get()); n && g.civ_alliances())
+		w.field(g.civ_alliances().get(), n << 2);
+	w.fields(g.victory_point_limit(), g.city_elimination_count(), g.one_city_culture_win_limit(),
+	         g.all_cities_culture_win_limit(), g.domination_terrain_percent(), g.domination_population_percent(),
+	         g.wonder_vp(), g.defeating_unit_vp(), g.advancement_vp(), g.city_conquest_vp(), g.victory_location_vp(),
+	         g.capture_special_unit_vp(), g.unknown_b0(), g.unknown_1a72(), g.alliance_names(), g.alliance_wars(),
+	         g.alliance_victory_type(), g.plague_name(), g.permit_plagues(), g.plague_earliest_start(),
+	         g.plague_variation(), g.plague_duration(), g.plague_strength(), g.plague_grace_period(),
+	         g.plague_max_occurrences(), g.unknown_1b94(), g.unknown_name(), g.respawn_flag_units(),
+	         g.capture_any_flag(), g.gold_for_capture(), g.map_visible(), g.retain_culture(), g.unknown_1b90(),
+	         g.eruption_period(), g.mp_base_time(), g.mp_city_time(), g.mp_unit_time());
+	return w.finish();
+}
+
+CIV3_ADAPTER(biq_game_setup_write, civ3::biq::game_setup::write);
 
 namespace civ3::biq::game_setup {
 

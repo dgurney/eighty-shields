@@ -35,12 +35,11 @@ Kinds (README.md, "overrides"):
   LEAD records;
 - biqfile-written: the scenario that the writer writes, sections.py's with
   the count of every section's records small, 0 or negative (the same for
-  each in the edge states), the arrays of as many records of random bytes
-  where the records' writes are hand-written (those that stay recompiled
-  are stubs), with the arrays and lists of their own that GOVT, PRTO, RACE,
-  TERR, CITY and the RULE object have, FLAV's object (biq.py's biq-flavors, as
-  many flavours as its count), and the first human player among the LEAD
-  records or -1;
+  each in the edge states), the arrays of as many records of random bytes,
+  with the arrays and lists of their own that GOVT, PRTO, RACE, TERR, CITY,
+  LEAD and the RULE and GAME objects have, FLAV's object (biq.py's
+  biq-flavors, as many flavours as its count), and the first human player
+  among the LEAD records or -1;
 - biqfile-mask: the request mask, five words: all, none, the default
   rules', a group's, and words of random bits;
 - biqfile-title and biqfile-description (globals): the game's scenario's
@@ -109,35 +108,33 @@ NAMES = [b"s.biq", b"d\\s.biq", b"s", b".biq", b"a.b.biq", b"S.BIQ"]
 # The count and array of each section of an array of records that the
 # writer writes, those whose counts sections.py's scenario leaves as random
 # bytes (BLDG, CTZN, GOOD, GOVT, PRTO, RACE, TECH, TERR) and sections.py's,
-# with the size of a record where the record's write is hand-written and
-# reads it, else 0: a stub reads none, and the data region has no room for
-# every record of all; the counts that biqfile-written's edge states give
-# them all. The records of GOVT, PRTO, RACE, TERR and CITY are those of
-# their writes' own tests (WRITTEN_RECORDS), with their arrays and lists.
-WRITTEN_BY_HAND = {"city", "colony", "culture", "difficulty", "era", "espionage", "experience", "start_location",
-                   "unit", "worker_job", "world_size"}
+# with the size of a record; the counts that biqfile-written's edge states
+# give them all. The records of GOVT, PRTO, RACE, TERR, CITY and LEAD are
+# those of their writes' own tests (WRITTEN_RECORDS), with their arrays and
+# lists.
 WRITTEN = {0x878: (0xBA4, 0x110), 0x880: (0xBA8, 0x80), 0x89C: (0x3CCC, 0x5C), 0x8A0: (0x3CD0, 0x1E8),
            0x8A8: (0x3CD8, 0x138), 0x8AC: (0x3CC8, 0x974), 0x8B4: (0x3E18, 0x74), 0x8BC: (0x3E20, 0xF0)} | {
-    sections.SCENARIO.offset(count): (sections.SCENARIO.offset(field), size if name in WRITTEN_BY_HAND else 0)
-    for name, (count, field, size, _) in sections.SECTIONS.items()}
+    sections.SCENARIO.offset(count): (sections.SCENARIO.offset(field), size)
+    for count, field, size, _ in sections.SECTIONS.values()}
 WRITTEN_RECORDS = {0x8A0: lambda rng, lay, st: biq.government_bytes(rng, lay, st, None),
                    0x8A8: lambda rng, lay, st: rules.unit_type(rng, lay, st, None),
                    0x8AC: lambda rng, lay, st: biq.civilization_bytes(rng, lay, st, None),
                    0x8BC: lambda rng, lay, st: rules.terrain(rng, lay, st, None),
                    sections.SCENARIO.offset("city_count"):
-                       lambda rng, lay, st: sections.record_object_bytes(rng, lay, st, "city", None)}
-# The most records of a section whose write is hand-written: two, and one
-# of RACE (0x974 bytes each), GOVT (0x1e8), PRTO (0x138 and its lists) and
-# the map's objects (CITY with its buildings, CLNY, SLOC and UNIT), so that
-# the data region holds all the sections' records with their lists beside
-# the writer's stream and path, and the TILE section writer's map with its
-# tiles.
-WRITTEN_MOST = {0x8AC: 1, 0x8A0: 1, 0x8A8: 1} | {sections.SCENARIO.offset(f"{name}_count"): 1
-                                       for name in ("city", "colony", "start_location", "unit")}
-WRITTEN_MOST_OTHERS = 2
-# The RULE object, which the writer writes from the scenario, and the
-# pointer to FLAV's.
-RULES_OBJECT, FLAVORS = 0x3CDC, 0x3E2C
+                       lambda rng, lay, st: sections.record_object_bytes(rng, lay, st, "city", None),
+                   LEADER_COUNT: lambda rng, lay, st: sections.record_object_bytes(rng, lay, st, "leader", None)}
+# The most records of a section: two of the small ones (CULT, EXPR, GOOD,
+# WSIZ, 0x60 bytes or fewer each), one of the others (BLDG, CTZN, DIFF, ERAS,
+# ESPN, GOVT, LEAD, PRTO, RACE, TECH, TERR and TFRM, with their arrays and
+# lists, and the map's objects: CITY with its buildings, CLNY, SLOC and
+# UNIT), so that the data region holds all the sections' records, and the
+# GAME object's arrays, beside the writer's stream and path, and the TILE
+# section writer's map with its tiles.
+WRITTEN_MOST = {at: 2 if size <= 0x60 and at not in WRITTEN_RECORDS else 1 for at, (_, size) in WRITTEN.items()} | {
+    sections.SCENARIO.offset(f"{name}_count"): 1 for name in ("colony", "start_location", "unit")}
+# The GAME and RULE objects, which the writer writes from the scenario, and
+# the pointer to FLAV's.
+GAME_OBJECT, RULES_OBJECT, FLAVORS = 0xBC8, 0x3CDC, 0x3E2C
 WRITTEN_COUNTS = [0, 1, 3, M32, 0x80000000]
 
 KINDS = {"biqfile-scenario": len(sections.VERSIONS), "biqfile-mask": len(MASKS), "biqfile-path": len(PATHS),
@@ -399,10 +396,9 @@ def scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
 def written(rng: random.Random, lay, st, edge: int | None) -> int:
     """The scenario that the writer writes: every section's count small, 0
     or negative (each WRITTEN_COUNTS[edge] in the edge states), its arrays
-    as many records of random bytes where the records' writes are
-    hand-written (WRITTEN), with their own arrays and lists where they have
-    them, the RULE object's arrays of a few elements or none, FLAV's object,
-    and the first human player one of the LEAD records, or -1."""
+    as many records of random bytes (WRITTEN, at most WRITTEN_MOST), with
+    their own arrays and lists where they have them, the RULE and GAME objects' arrays of a few elements or none, FLAV's
+    object, and the first human player one of the LEAD records, or -1."""
     # The arrays that sections.py's scenario places are replaced below: their
     # room is given back.
     mark = len(lay.used)
@@ -415,10 +411,10 @@ def written(rng: random.Random, lay, st, edge: int | None) -> int:
 
     for at, (array, size) in WRITTEN.items():
         n = count()
-        if size and n < 0x80000000:
-            n = min(n, WRITTEN_MOST.get(at, WRITTEN_MOST_OTHERS))
+        if n < 0x80000000:
+            n = min(n, WRITTEN_MOST[at])
         st.write(obj + at, d(n))
-        records = n if size and n < 0x80000000 else 0
+        records = n if n < 0x80000000 else 0
         if at in WRITTEN_RECORDS and records:
             data = b"".join(WRITTEN_RECORDS[at](rng, lay, st) for _ in range(records))
             a = lay.place(len(data), 0)
@@ -432,6 +428,9 @@ def written(rng: random.Random, lay, st, edge: int | None) -> int:
         a = sections.array(rng, lay, st, n, elem) if n and rng.random() < 0.9 else 0
         st.write(obj + RULES_OBJECT + ptr, d(a))
         st.write(obj + RULES_OBJECT + cnt, d(n))
+    # The GAME object's two arrays of its one count, as section-object:game
+    # has them.
+    st.write(obj + GAME_OBJECT, sections.record_object_bytes(rng, lay, st, "game", None)[:0x14])
     # FLAV's vector as many as its count, as the game's always is: the
     # write's insert copies an allocator byte from below the writer's frame,
     # which differs from the original's, and which nothing reads.

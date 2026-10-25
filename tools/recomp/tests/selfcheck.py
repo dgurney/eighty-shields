@@ -1151,6 +1151,12 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
         os.path.join("game", "biq", "map_objects.cpp"), ("\tw.field(r.x().addr, 8);\n\treturn w.finish();", "\treturn w.finish();", 1))),
     ("biq_unit_write", "leaves out the civilization's king", planted_source(
         os.path.join("game", "biq", "map_objects.cpp"), ("r.custom_name(), r.use_civ_king()", "r.custom_name()", 1))),
+    ("biq_game_setup_write", "writes the alliances before the search folders", planted_source(
+        os.path.join("game", "biq", "game_rules.cpp"),
+        ("g.time_units_per_turn(), g.search_folders());", "g.time_units_per_turn());", 1),
+        ("\tw.fields(g.victory_point_limit(),", "\tw.fields(g.search_folders());\n\tw.fields(g.victory_point_limit(),", 1))),
+    ("biq_leader_write", "writes the start techs without their count", planted_source(
+        os.path.join("game", "biq", "leader.cpp"), ("w.fields(r.gender(), r.start_tech_count());", "w.fields(r.gender());", 1))),
     ("flavors_write", "keeps one flavour more than the count", planted_source(
         os.path.join("game", "biq", "flavor.cpp"), ("v.first() && count < size", "v.first() && count + 1 < size", 1))),
     ("biq_civilization_write", "writes the scientific leaders before the diplomacy text", planted_source(

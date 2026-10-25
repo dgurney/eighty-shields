@@ -645,16 +645,15 @@ the original does. The map's WCHR, WMAP, TILE and CONT (#250,
 `civ3/game/biq/map_records.cpp`) have the shared shape, WMAP's count of the resources asked of
 the map's vtable as the original asks it, and so do the map's objects' SLOC, CITY, UNIT and CLNY
 (#251, `civ3/game/biq/map_objects.cpp`, beside their readers), CITY's buildings after their
-count; no session runs these eight, as no caller in the game writes the map's sections. The
-writer calls them directly,
-the others through their guest ABI (`write_record` in `scenario_writer.cpp`). In the tester the
-scenario has every section's count small or negative, with as many records of random bytes
-where their write is hand-written (`biqfile-written`, those with arrays and lists of their own
-as their writes' tests make them, a city's buildings among them, and FLAV's object), the map
-a few landmasses, a lookup of the
-GOOD count and resources' counts (`map-tiles`),
-and the records' writes that stay recompiled are stubs, as are the section writers in the
-writer's tests.
+count; no session runs these eight, as no caller in the game writes the map's sections. GAME's
+object and LEAD's records (#252, beside their readers) close the set, GAME's always in the newer
+format. The writer and the section writers call every record's write directly (`write_record`
+in `scenario_writer.cpp`). In the tester the scenario has every section's count small or
+negative, with as many records of random bytes (`biqfile-written`, those with arrays and lists
+of their own as their writes' tests make them, a city's buildings and a leader's start units
+and techs among them, the GAME and RULE objects' arrays, and FLAV's object), the map a few
+landmasses, a lookup of the GOOD count and resources' counts (`map-tiles`), and the section
+writers are stubs in the writer's tests.
 
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that

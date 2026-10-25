@@ -7305,8 +7305,8 @@ recompiled = true
 # (biqfile-written, tools/recomp/tests/scenario_file.py), the file a stream
 # of the stdio world (the writer's a path of it, which it opens), and the
 # map, for the map's sections, a map of a few tiles and landmasses
-# (map-tiles). The records' writes that stay recompiled (#162's) are stubs,
-# and in the writer's tests the section writers too, which have their own.
+# (map-tiles). In the writer's tests the section writers are stubs, which
+# have tests of their own.
 
 [scenario_write_file]
 steam = 0x005a48a0
@@ -7658,15 +7658,23 @@ args = ["ecx=pointer:0x7c", "stream"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
-# What they call that is recompiled, which the tester stubs: the records'
-# writes (file) of GAME's object and the LEAD records.
+# The writes of GAME's object and the LEAD records (civ3/game/biq/game_rules.cpp,
+# leader.cpp), in the same shape, which their section writers call: the
+# objects of their readers' tests (section-object:game, its two arrays of
+# one count, and section-object:leader, its start units and techs: a few,
+# none, or a count without them). Every save runs GAME's, and LEAD's where
+# the scenario has LEAD records and a human player.
 
 [biq_game_setup_write]
 steam = 0x005f27f0
 gog = 0x005e2f90
-recompiled = true
+args = ["ecx=section-object:game", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
 
 [biq_leader_write]
 steam = 0x005f4010
 gog = 0x005e47b0
-recompiled = true
+args = ["ecx=section-object:leader", "stream"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"

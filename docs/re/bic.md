@@ -668,7 +668,7 @@ index, without checking the count.
 | TFRM constructor, reader, section reader, write | 0x005f7fe0, 0x005f8140, 0x005a41b0, 0x005f8050 | 0x005e8790, 0x005e88f0, 0x00596990, 0x005e8800 | yes |
 | WSIZ reader, section reader, write | 0x00607130, 0x005a4800, 0x00607010 | 0x005f7390, 0x00596fd0, 0x005f7270 | yes |
 | resize: CULT, DIFF, ERAS, ESPN, EXPR, TFRM, WSIZ | the table above | | yes |
-| LEAD constructor, reset `(human)`, destructor, reader, section reader | 0x005a9bc0, 0x005f3c60, 0x00403a50, 0x005f3cf0, 0x005a33b0 | 0x0059bf90, 0x005e4400, 0x00403570, 0x005e4490, 0x00595b80 | yes |
+| LEAD constructor, reset `(human)`, destructor, reader, section reader, write | 0x005a9bc0, 0x005f3c60, 0x00403a50, 0x005f3cf0, 0x005a33b0, 0x005f4010 | 0x0059bf90, 0x005e4400, 0x00403570, 0x005e4490, 0x00595b80, 0x005e47b0 | yes |
 | LEAD set_start_tech_count, set_start_unit_count `(n)` | 0x005f4240, 0x005f4320 | 0x005e49e0, 0x005e4ac0 | yes |
 | CITY constructor, reset, destructor, set_building_count `(n)`, reader, write | 0x005a9380, 0x005f0040, 0x00403a30, 0x005f04b0, 0x005f00c0, 0x005f0300 | 0x0059b800, 0x005e07f0, 0x00403560, 0x005e0c60, 0x005e0870, 0x005e0ab0 | yes |
 | CLNY constructor, reset, reader, write | 0x005a9540, 0x005f0540, 0x005f0560, 0x005f0620 | 0x0059b980, 0x005e0cf0, 0x005e0d10, 0x005e0dd0 | yes |
@@ -676,7 +676,7 @@ index, without checking the count.
 | UNIT constructor, reset, reader, section reader, write | 0x005aa240, 0x005fa590, 0x005fa5f0, 0x005a4610, 0x005fa750 | 0x0059c580, 0x005ead40, 0x005eada0, 0x00596de0, 0x005eaf00 | yes |
 | resize: CITY, CLNY, LEAD, SLOC, UNIT | the table above | | yes (below) |
 | the records' destructor with nothing to free | 0x00403a40 | 0x005f9920 | no: an empty function |
-| GAME constructor, reset, destructor, set_playable_civ_count `(n)`, reader `(file, float version)` | 0x005f1b70, 0x005f1c60, 0x004d1100, 0x005f2e70, 0x005f1f40 | 0x005e2360, 0x005e2450, 0x004c94b0, 0x005e3610, 0x005e26e0 | yes |
+| GAME constructor, reset, destructor, set_playable_civ_count `(n)`, reader `(file, float version)`, write | 0x005f1b70, 0x005f1c60, 0x004d1100, 0x005f2e70, 0x005f1f40, 0x005f27f0 | 0x005e2360, 0x005e2450, 0x004c94b0, 0x005e3610, 0x005e26e0, 0x005e2f90 | yes |
 | RULE reset, destructor, scalar deleting destructor (its vtable's one slot), reader, section reader, write | 0x005f6870, 0x004d1050, 0x004d10a0, 0x005f7130, 0x005a3bc0, 0x005f6b70 | 0x005e7020, 0x004c9400, 0x004c9450, 0x005e78e0, 0x005963a0, 0x005e7320 | yes |
 
 All are thiscall; the readers pop their file (`ret 4`), GAME's its version
@@ -1186,9 +1186,9 @@ ERAS', ESPN's, EXPR's, GOOD's, TECH's, TFRM's and WSIZ's (#247), and
 BLDG's, GOVT's, RULE's, PRTO's, RACE's and TERR's (#248), FLAV's
 object's ("FLAV", #249), the map's WCHR, WMAP, TILE and CONT
 (`civ3/game/biq/map_records.cpp`, #250, below), and the map's objects'
-SLOC, CITY, UNIT and CLNY (`civ3/game/biq/map_objects.cpp`, #251, below);
-the writer and the section writers call them directly, and the others
-(#252) through their guest ABI.
+SLOC, CITY, UNIT and CLNY (`civ3/game/biq/map_objects.cpp`, #251, below),
+and GAME's object's and LEAD's (#252, below): every record's write, which
+the writer and the section writers call directly.
 
 **The map's records' writes** have the shape above, and write the fields
 their readers (which stay recompiled) read, in their order and sizes:
@@ -1252,6 +1252,40 @@ writes none of them either. **[likely: only the scenario editor,
 `Civ3ConquestsEdit.exe`, a separate program whose bytes hold the tags,
 writes a map's sections; it is not read]**. The tester's `overrides` suite is
 their only check.
+
+**GAME's and LEAD's writes** have the shape above, and write the fields
+their readers (hand-written, "The other sections") read, in their order and
+sizes, each array after its count where the record has both a count that is
+not 0 and the array (GAME's two arrays of its one `playable_civ_count`, the
+count read again for the second). The code is the same in both releases but
+for scheduling.
+
+| Record | Steam | GOG | Its fields |
+|---|---|---|---|
+| GAME (`biq_game_setup_write`) | 0x005f27f0 | 0x005e2f90 | `use_default_rules`, `default_victory_conditions`, `playable_civ_count`, `playable_civs` (`count * 4`), `rules` to `turn_limit` (twelve dwords), the timescale (two of 0x1c bytes), `search_folders` (0x1450), `civ_alliances` (`count * 4`), `victory_point_limit` to `capture_special_unit_vp` (twelve dwords), `unknown_b0`, `unknown_1a72` (a byte), `alliance_names` (0x500), `alliance_wars` (0x64), `alliance_victory_type`, `plague_name` (0x104), `permit_plagues` (a byte), `plague_earliest_start` to `plague_max_occurrences` (six dwords), `unknown_1b94`, `unknown_name` (0x104), `respawn_flag_units`, `capture_any_flag`, `gold_for_capture`, `map_visible`, `retain_culture` (the three flags a byte each), `unknown_1b90`, `eruption_period`, `mp_base_time`, `mp_city_time`, `mp_unit_time`: 59 `fwrite`s |
+| LEAD (`biq_leader_write`) | 0x005f4010 | 0x005e47b0 | `custom_civ_data`, `human`, `name` (0x28), `start_unit_count`, `start_units` (`count * 8`), `gender`, `start_tech_count`, `start_techs` (`count * 4`), `difficulty`, `initial_era`, `start_cash`, `government`, `civ`, `color`, `skip_first_turn`, `unknown_64`, `start_embassies` (a byte): 19 `fwrite`s |
+
+GAME's write always writes the newer format, whatever the version the
+object was read from: the fields that its reader reads only after 11.19
+(`civ_alliances` and the rest, from `victory_point_limit` on), and
+`map_visible` as its byte, which the older format's reader takes the truth
+of a dword for. The reader clears `unknown_1a72` and sets `eruption_period`
+to 5000 for the older format, so a scenario of that format writes those.
+The strings are written whole, past their NULs: `search_folders`' 0x1450
+bytes, `alliance_names`' 0x500, `plague_name`'s and `unknown_name`'s 0x104.
+Reset fills the folders with NULs to their end and the plague's name to
+all but its last byte (`strncpy`), and zeroes the alliances' names; the
+reader reads all four whole from a file of the newer format (the folders
+from any); past "Unknown" and the name the load sequence copies (`strcpy`),
+`unknown_name` holds what was there before. LEAD's records are new[] of the resize, whose
+constructor's reset sets every field the write writes, the name's 40 bytes
+among them, so a LEAD write writes no unset byte either (`docs/re/heap.md`):
+`unread` and the padding after `start_embassies` are not written.
+
+Every save runs GAME's write (the save's mask has GAME), and LEAD's where
+the scenario has LEAD records and a human player (above): of the golden
+master's 27 saves, all hold a GAME section and five a LEAD section (the
+sessions amphibious and battles with 10 records, scenario with 7).
 
 The magic, the tags, the counts and VER#'s length are written from the
 locals whose addresses `fwrite` gets: the writer's magic from its path's

@@ -1,8 +1,8 @@
 // The scenario's GAME and RULE sections (docs/re/bic.md, "The other
 // sections"): one record each, which the loader reads into two objects of
 // the scenario rather than into an array. GAME is the scenario's setup and
-// victory conditions, RULE the general rules. Their readers and resets, and
-// RULE's write, are in civ3/game/biq/game_rules.cpp.
+// victory conditions, RULE the general rules. Their readers, resets and
+// writes are in civ3/game/biq/game_rules.cpp.
 #pragma once
 
 #include "civ3/crt/runtime.h"
@@ -164,6 +164,10 @@ namespace game_setup {
 // entry in civ_alliances, 0 for one that is not playable.
 int32_t civ_alliance(rc::Cpu& c, GameSetup g, int32_t civ);
 
+// write(file): the record's length and fields (writer.h), as the reader
+// reads the newer format. Returns fseek's result.
+int32_t write(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file);
+
 } // namespace game_setup
 
 // A culture level's name in the RULE record, 64 bytes each.
@@ -322,4 +326,5 @@ int32_t write(rc::Cpu& c, Rules r, gaddr<CrtFile> file);
 } // namespace civ3::biq
 
 CIV3_NATIVE(thiscall, civ3::biq::game_setup::civ_alliance, biq_game_setup_civ_alliance);
+CIV3_NATIVE(thiscall, civ3::biq::game_setup::write, biq_game_setup_write);
 CIV3_NATIVE(thiscall, civ3::biq::rules::write, biq_rules_write);
