@@ -3707,14 +3707,14 @@ recompiled = true
 steam = 0x004b3510
 gog = 0x004ac590
 args = ["ecx=pointer:0x544"]
-globals = { scenario_building_count = "enum:0x60" }
+globals = { scenario_building_count = "records:0x60" }
 level = "readable"
 
 [city_construct]
 steam = 0x00578150
 gog = 0x0056bd20
 args = ["ecx=pointer:0x544"]
-globals = { scenario_building_count = "enum:0x60" }
+globals = { scenario_building_count = "records:0x60" }
 level = "readable"
 
 [city_record_size]
@@ -5287,7 +5287,7 @@ level = "readable"
 [biq_city_set_building_count]
 steam = 0x005f04b0
 gog = 0x005e0c60
-args = ["ecx=pointer:0x48", "enum:0x20"]
+args = ["ecx=section-object:city", "biq-length"]
 level = "readable"
 
 [biq_city_construct]
@@ -5347,13 +5347,13 @@ level = "readable"
 [biq_leader_set_start_tech_count]
 steam = 0x005f4240
 gog = 0x005e49e0
-args = ["ecx=pointer:0x6c", "enum:0x20"]
+args = ["ecx=section-object:leader", "biq-length"]
 level = "readable"
 
 [biq_leader_set_start_unit_count]
 steam = 0x005f4320
 gog = 0x005e4ac0
-args = ["ecx=pointer:0x6c", "enum:0x20"]
+args = ["ecx=section-object:leader", "biq-length"]
 level = "readable"
 
 [biq_leader_construct]
@@ -5416,7 +5416,7 @@ level = "readable"
 [biq_game_setup_set_playable_civ_count]
 steam = 0x005f2e70
 gog = 0x005e3610
-args = ["ecx=section-object:game", "enum:0x20"]
+args = ["ecx=section-object:game", "biq-length"]
 level = "readable"
 
 [biq_game_setup_destruct]
@@ -5477,7 +5477,7 @@ level = "readable"
 [biq_city_read]
 steam = 0x005f00c0
 gog = 0x005e0870
-args = ["ecx=pointer:0x48", "section-file:city"]
+args = ["ecx=section-object:city", "section-file:city"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "readable"
 

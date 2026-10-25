@@ -570,6 +570,9 @@ IOB_ENTRIES = 20
 BUFSIZ = 0x1000
 # The large files' capacity, beyond the C runtime's buffer.
 BIG_FILE = 0x1400
+# Every file's capacity in a roomy world (make_world), as a disk has room
+# for a whole scenario's sections (scenario_file.py's writer).
+ROOMY_CAP = 0x4000
 
 
 # The profile table's keys, and values that the preferences' atoi reads
@@ -672,12 +675,14 @@ def one_file(name: bytes, data: int, size: int, exists: bool, map_fails: bool = 
 
 
 def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: bool = True,
-               large: bool = True) -> World:
+               large: bool = True, roomy: bool = False) -> World:
     """A file system and the C runtime's handle table and streams over it,
     written to the state; `lay` places them in the data region, `places` are
     the named globals' places (_iob, __pioinfo, _nhandle, __piob and
     _nstream). Without `streams` the stream globals are left alone; without
-    `large` every file is small, for a test whose heap needs the room."""
+    `large` every file is small, for a test whose heap needs the room; with
+    `roomy` each has ROOMY_CAP bytes of room, in a block of its own (the
+    tests of WIDE_KINDS, gen_overrides.py)."""
     w = World()
     # Two files large enough for reads and writes across the C runtime's
     # buffer, the others small, so that writes fill some up. Their data is
@@ -685,7 +690,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
     caps = [BIG_FILE if large else rng.choice((0x100, 0x200)) for _ in range(2)] + \
         [rng.choice((0x10, 0x80, 0x100, 0x200)) for _ in range(NFILES - 2)]
     rng.shuffle(caps)
-    blob = lay.place(sum(caps), 0)
+    blob = 0 if roomy else lay.place(sum(caps), 0)
     w.fs = lay.place(FS_SIZE, 0)
     fs = bytearray(FS_SIZE)
     names = rng.sample(FILE_NAMES, NFILES)
@@ -693,11 +698,12 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
         r = rng.random()
         attr = 0 if r < 0.3 else ATTR_DIRECTORY if r < 0.37 else rng.choice((ATTR_NORMAL, ATTR_ARCHIVE | ATTR_READONLY))
         size = file_size(rng, caps[i]) if attr and not attr & ATTR_DIRECTORY else 0
-        data = blob + sum(caps[:i])
+        cap = ROOMY_CAP if roomy else caps[i]
+        data = lay.place(cap, 0) if roomy else blob + sum(caps[:i])
         st.write(data, text_bytes(rng, caps[i]))
         rec = bytearray(FILE_SIZE)
         rec[F_NAME:F_NAME + len(names[i]) + 1] = names[i] + b"\0"
-        for off, v in ((F_ATTR, attr), (F_SIZE, size), (F_DATA, data), (F_CAP, caps[i]), (F_TYPE, TYPE_DISK)):
+        for off, v in ((F_ATTR, attr), (F_SIZE, size), (F_DATA, data), (F_CAP, cap), (F_TYPE, TYPE_DISK)):
             rec[off:off + 4] = v.to_bytes(4, "little")
         for off in (F_CTIME, F_ATIME, F_MTIME):
             rec[off:off + 8] = filetime(rng).to_bytes(8, "little")
@@ -706,7 +712,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], streams: boo
             rec[F_SIZE_HIGH:F_SIZE_HIGH + 4] = rng.randrange(1, 4).to_bytes(4, "little")
         fs[i * FILE_SIZE:(i + 1) * FILE_SIZE] = rec
         w.files.append((names[i], attr, size))
-        w.records.append((data, size, caps[i]))
+        w.records.append((data, size, cap))
     # The handle records the handle table's open entries hold.
     handles = 0
 

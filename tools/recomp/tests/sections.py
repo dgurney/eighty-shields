@@ -71,18 +71,25 @@ TAGS = {"culture": b"CULT", "difficulty": b"DIFF", "era": b"ERAS", "espionage": 
         "worker_job": b"TFRM", "world_size": b"WSIZ", "leader": b"LEAD", "city": b"CITY", "colony": b"CLNY",
         "start_location": b"SLOC", "unit": b"UNIT", "rules": b"RULE", "game": b"GAME", "version": b"VER#",
         "map": b"TILE"}
-# The counts the edge states give the arrays: none, one, a few, more than
-# RULE's reader allocates, and negative.
-COUNT_EDGES = [0, 1, 3, 101, M32, 0x40000001]
+# The counts the edge states give the arrays: none, one, a few and more than
+# RULE's reader allocates, as the editor writes them (README.md, "Reachable
+# states"). RULE's reader clamps its counts to what it allocates, so its
+# records also have a negative count and one whose array's size overflows,
+# which the others' readers allocate for unchecked and write past (the
+# original crashes as they do, on a file no editor wrote).
+COUNT_EDGES = [0, 1, 3, 101]
+CLAMPED_COUNT_EDGES = COUNT_EDGES + [M32, 0x40000001]
 # A record's length as the edge states give it (before the cuts at each
 # field): its own, a byte or more longer, empty, odd, and the file ending a
 # few bytes into it.
 LENGTH_EDGES = ["full", 1, 0x10, "empty", 3, "eof"]
 # The counts of a section's records, by its expected count: that, none,
-# one, one more, too many (more than the array that TFRM's reader makes,
-# which it only shows an error for, apart from its fix-up's 10) and
-# negative.
-SECTION_COUNT_EDGES = ["expected", 0, 1, "more", "too-many", M32]
+# one, one more and too many (more than the array that TFRM's reader makes,
+# which it only shows an error for, apart from its fix-up's 10). Not a
+# negative one: the readers resize to it, which leaves no array, and then
+# write their first record or their fix-ups' through the null array, as the
+# original does (README.md, "Reachable states").
+SECTION_COUNT_EDGES = ["expected", 0, 1, "more", "too-many"]
 EXPECTED = {"difficulty": 8, "espionage": 9, "worker_job": 10, "world_size": 5, "leader": 3, "unit": 3,
             "experience": 4, "era": 4, "culture": 6, "rules": 1, "version": 1, "map": 3}
 TOO_MANY = {"worker_job": 14}
@@ -177,7 +184,9 @@ def record_object_bytes(rng: random.Random, lay, st, name: str, edge: int | None
     size, arrays = OBJECTS[name]
     data = world.random_object(rng, world.Struct(name, size, {}))
     for ptr, cnt, elem in arrays:
-        e = edge if edge is not None else rng.randrange(KINDS["section-object"])
+        # A count without its array (4) is a failed allocation's, now and
+        # then (README.md, "Reachable states").
+        e = edge if edge is not None else rng.choices(range(KINDS["section-object"]), (3, 3, 3, 3, 1, 6))[0]
         n = [0, 1, 3, 2, 0, rng.randrange(1, 4)][e]
         a = array(rng, lay, st, n, elem) if e not in (0, 4) else 0
         struct.pack_into("<I", data, ptr, a)
@@ -238,10 +247,12 @@ def record_file(rng: random.Random, name: str, edge: int | None, small: bool = F
     keys = list(dict.fromkeys(item[1] for item in fmt if item[0] == "n"))
     if small:
         counts = {k: rng.randrange(4) for k in keys}
-    elif edge is not None:
-        counts = {k: COUNT_EDGES[(edge // 2 + i) % len(COUNT_EDGES)] for i, k in enumerate(sorted(keys))}
     else:
-        counts = {k: rng.choice(COUNT_EDGES) if rng.random() < 0.2 else rng.randrange(4) for k in keys}
+        edges = CLAMPED_COUNT_EDGES if name == "rules" else COUNT_EDGES
+        if edge is not None:
+            counts = {k: edges[(edge // 2 + i) % len(edges)] for i, k in enumerate(sorted(keys))}
+        else:
+            counts = {k: rng.choice(edges) if rng.random() < 0.2 else rng.randrange(4) for k in keys}
     # The RULE reader allocates at most 100 parts, so 101 has 100 in it.
     if name == "rules" and counts.get("p") == 101:
         counts["p"] = 100
@@ -274,7 +285,7 @@ def section_file(rng: random.Random, name: str, edge: int | None) -> bytes:
     n = expected if v == "expected" else expected + 1 if v == "more" else \
         TOO_MANY.get(name, expected + 2) if v == "too-many" else v
     out = TAGS[name] + (n & M32).to_bytes(4, "little")
-    count = min(n, 16) if n != M32 else 0
+    count = min(n, 16)
     for i in range(count):
         rec, have = record_file(rng, name, None if rng.random() < 0.8 else (edge or 0) + i, small=True)
         end = 4 + int.from_bytes(rec[:4], "little")

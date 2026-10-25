@@ -196,6 +196,10 @@ order and register arguments as "<register>=<kind>":
 - enum:<n>: a value from 0 to n - 1 (n up to 256), or now and then one
   outside (n, -1 and each value with the high word set among the edge
   cases, which catch a dword read as a byte or a word);
+- records:<n>: a count from 0 to n (n up to 256), each of them among the edge
+  cases, as the game keeps the count of records it allocates for (an
+  enum's values outside its range would be counts it never has, whose
+  allocations the stubs' heap cannot give: README.md, "Reachable states");
 - char: an argument of the C runtime's character functions, an int: like
   enum:256, and among the edge cases also values above 255 and negative
   ones whose low byte is a letter, a digit or a space, which a function
@@ -452,8 +456,11 @@ civ3_tested_<name> (civ3/include/civ3/override.h), while the stub takes
 civ3_<name>'s place for its callers. Their state is one thread's (TLS
 below), its TLS slot either empty, so that the C runtime allocates the
 thread's data block, or holding a block of random bytes, with edge values of
-rand's state among them. In some states an allocation or TlsSetValue fails, so that the C
-runtime's error paths run.
+rand's state among them. In some states an allocation or TlsSetValue fails,
+so that the C runtime's error paths run: in a third of the edge states and
+15% of the others of the C runtime's functions, which handle both, and in
+the thread's own edge states and 3% of the others of the game's, which
+meets them only when memory runs out (README.md, "Reachable states").
 
 The copies' globals are relocated into the ABS region, as in gen_funcs, and
 so are their other references to the game's data (indexed tables and
@@ -498,7 +505,7 @@ from dataclasses import dataclass
 
 import iced_x86 as ix
 
-from .. import frame
+from .. import frame, libraries
 from .. import overrides as overrides_toml
 from .. import registers
 from ..cfg import RecompileError
@@ -510,7 +517,7 @@ from . import text as text_files
 from .assumptions import Checker
 from .gen_forms import game_programs, game_release
 from .gen_funcs import copy_snippet, function_info, globals_init, label, targets
-from .harness import (ABS, ABS_SIZE, DATA, DATA_SIZE, EAX, ECX, EDX, ESP0, M32, OPT_FP_FILL, OPT_FUNC, OPT_NAN_ANY,
+from .harness import (ABS, ABS_SIZE, BIG, DATA, DATA_SIZE, EAX, ECX, EDX, ESP0, M32, OPT_FP_FILL, OPT_FUNC, OPT_NAN_ANY,
                       OPT_NO_DEMAND, OPT_X87, STACK, Snippet, StateGen, Test)
 from .values import dbits, rand_double, x87_state
 
@@ -532,6 +539,46 @@ COPY_MAX = 0x10000
 # Where the tester keeps the game's import table, and the named globals that
 # have places of their own (Relocation).
 IAT_PLACE, OWN_PLACE = ABS + 0x10000, ABS + 0x11000
+
+# The kinds whose records do not fit in the data region beside the rest of
+# a state as the game would have them (the scenario of the writer with every
+# section's records, the stdio world it writes to): their tests' states are
+# placed in the BIG region too, its first WIDE_ROOM bytes (Layout, Test.big).
+WIDE_KINDS = {"biqfile-written"}
+WIDE_ROOM = 0x40000
+# The tests whose states may trap or be inconclusive more often than
+# report.TRAP_SHARE, and why (README.md, "Reachable states"): kinds of
+# states that the game does not reach, which no one has yet made reachable.
+_TILE_RULES = ("the tile's callbacks answer its terrain from the queue of results, which indexes the "
+               "scenario's {} (random bytes) past their records")
+_RANDOM_FIGHTER = "the fighter (ecx) is random bytes, whose units and tiles the code follows anywhere"
+TRAP_SHARE_REASONS = {
+    "tile_terrain_rule_70": _TILE_RULES.format("terrains of the map's random object"),
+    "tile_has_road": "the worker jobs (random bytes) give a required tech, which indexes the players' techs anywhere",
+    "tile_has_railroad": "the worker jobs (random bytes) give a required tech, which indexes the players' techs "
+                         "anywhere",
+    "tile_defence_bonus": _TILE_RULES.format("terrains"),
+    "tile_movement_cost": _TILE_RULES.format("terrains"),
+    "tile_irrigation_bonus": _TILE_RULES.format("terrains"),
+    "tile_base_set_flags": "the flags' index is any int32, which indexes the tile's fields anywhere",
+    "tile_base_clear_flags": "the flags' index is any int32, which indexes the tile's fields anywhere",
+    "city_add_or_remove_improvement": "the order's building indexes the scenario's buildings past their count, and "
+                                      "a city without citizens divides by 0 in its happiness",
+    "city_net_commerce": "the yield's index is an enum:3, whose values outside 0 to 2 (-1, the high word set) index "
+                         "the city anywhere",
+    "city_improvement_obsolete": "the building's record (random bytes) gives an obsoleting tech, which indexes the "
+                                 "players' techs anywhere",
+    "fighter_bombard_tile": _RANDOM_FIGHTER,
+    "fighter_collateral_damage": _RANDOM_FIGHTER,
+    "unit_army_fighter": "the army's units are seldom among the world's, and an army of none divides by 0",
+    "string_append": "the first string ends at the data region's last dword in a fifth of the states (the string "
+                     "kinds' edge cases), past which the append writes",
+    "rewind": "the stdio world's odd streams have any _file, which indexes the handle table anywhere",
+    "__initstdio": "the C runtime's allocations fail in a third of the thread's edge states (make_args), which "
+                   "the start-up does not check",
+    "WinMainCRTStartup": "the start-up's allocations fail in the edge states (STARTUP_ALLOCS), which _setenvp and "
+                         "_ioinit do not check",
+}
 
 INT32_EDGES = [0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF]
 INDEX_EDGES = [0, 1, 31, 32, 0x7FF]
@@ -751,8 +798,8 @@ CAT_LENGTH_EDGES = [0, 1, 2, 3, 4, 5, 8, 33]
 CAT_COUNT_EDGES = 8
 # Kinds of one dword that need no other argument: what a table's entries
 # can be, and with strings, a field of the thread's data block.
-DWORD_KINDS = {"int32", "index", "enum", "char", "one-of", "pointer", "pointer-or-null", "callback", "callback-or-null",
-               "object", "id-slots", "tile", "command-line", "environment"} | set(FILE_NUMERIC)
+DWORD_KINDS = {"int32", "index", "enum", "records", "char", "one-of", "pointer", "pointer-or-null", "callback",
+               "callback-or-null", "object", "id-slots", "tile", "command-line", "environment"} | set(FILE_NUMERIC)
 THREAD_KINDS = DWORD_KINDS | {"string"}
 ENUM_MAX, TABLE_MAX, IMAGE_MAX, VTABLE_MAX, BUFFER_MAX = 0x100, 0x400, 0x1000, 0x1000, 0x1000
 # The most bytes of an array (elements times element-size), and of what
@@ -2032,6 +2079,8 @@ class Kind:
             # Each value again with the high word set: code that reads a
             # dword enum as a byte or a word sees a value in range there.
             return list(range(self.n)) + [self.n, M32] + [v | 0x10000 for v in range(self.n)]
+        if self.base == "records":
+            return list(range(self.n + 1))
         return NUMERIC.get(self.base)
 
     def edge_count(self) -> int:
@@ -2110,7 +2159,7 @@ def parse_kind(text: str) -> Kind:
         if param:
             raise ValueError(text)
         return Kind(text, base)
-    if base == "enum":
+    if base in ("enum", "records"):
         n = int(param, 0)
         if not 1 <= n <= ENUM_MAX:
             raise ValueError(text)
@@ -2254,14 +2303,25 @@ def parse_args(ov, path: str, globals_at: dict[str, int]) -> list[tuple[str | in
 
 
 class Layout:
-    """Disjoint placements in the data region."""
+    """Disjoint placements in the data region, and with `wide` (a test of
+    WIDE_KINDS, Test.big) in the first WIDE_ROOM bytes of the BIG region
+    once the data region is full."""
 
-    def __init__(self, rng: random.Random, compact: bool = False):
+    def __init__(self, rng: random.Random, compact: bool = False, wide: bool = False):
         self.rng = rng
         self.used: list[tuple[int, int]] = []
         # Placed one after another (first fit) rather than at random: the
         # stdio world's states fill most of the region.
         self.compact = compact
+        self.wide = wide
+
+    def first_fit(self, base: int, end: int, size: int, align: int) -> int | None:
+        lo = base + 0x100 | align
+        for a, b in sorted(u for u in self.used if base <= u[0] < end):
+            if self.free(lo, lo + size):
+                break
+            lo = b + 4 + 3 & ~3 | align
+        return lo if self.free(lo, lo + size) and lo + size <= end - 0x100 else None
 
     def free(self, lo: int, hi: int) -> bool:
         return all(hi + 4 <= a or b + 4 <= lo for a, b in self.used)
@@ -2276,12 +2336,10 @@ class Layout:
                 if self.free(lo, lo + size):
                     break
             else:
-                lo = DATA + 0x100 | align
-                for a, b in sorted(self.used):
-                    if self.free(lo, lo + size):
-                        break
-                    lo = b + 4 + 3 & ~3 | align
-                if not self.free(lo, lo + size) or lo + size > DATA + DATA_SIZE - 0x100:
+                lo = self.first_fit(DATA, DATA_END, size, align)
+                if lo is None and self.wide:
+                    lo = self.first_fit(BIG, BIG + WIDE_ROOM, size, align)
+                if lo is None:
                     raise RuntimeError(f"no room in the data region for {size:#x} bytes: "
                                        + ", ".join(f"{a:#x}+{b - a:#x}" for a, b in sorted(self.used)))
         self.used.append((lo, lo + size))
@@ -2374,6 +2432,8 @@ def numeric(rng: random.Random, k: Kind) -> int:
         return rng.randrange(0x800) if rng.random() < 0.9 else rng.getrandbits(31) | 0x80000000
     if k.base == "list-id":
         return rng.randrange(-2, ID_LIST_SLOTS + 2) & M32 if rng.random() < 0.9 else rng.getrandbits(32)
+    if k.base == "records":
+        return rng.randrange(k.n + 1)
     if k.base == "enum":
         r = rng.random()
         if r < 0.75:
@@ -2668,7 +2728,7 @@ def overlap_args(rng: random.Random, lay: Layout, st, bases: list[str], edge: in
 def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = False, recorded: bool = False,
               guests: dict[str, Snippet] | None = None, process: frozenset[str] = frozenset(),
               places: dict[str, int] | None = None, heap_size: int = HEAP_SIZE, then=None,
-              pushed: tuple[tuple[int, Snippet], ...] = ()):
+              pushed: tuple[tuple[int, Snippet], ...] = (), wide: bool = False, failures: bool = True):
     """The indexed state constraint that sets up the arguments, globals and
     thread fields `args` (parse_args), with `thread` the stubs' thread, with
     `recorded` the call log and the queue of results, and the parts of the
@@ -2715,14 +2775,15 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
 
     def f(rng: random.Random, st, index: int):
         edge = index < enumerated
-        lay = Layout(rng, compact="files" in process)
+        lay = Layout(rng, compact="files" in process, wide=wide)
         ctx: dict[str, object] = {}  # what one kind tells those after it
         # The heap first, while the region has room for it in one piece,
         # and a parent's handles, which can take a fifth of the region.
         heap = lay.place(heap_size, 0) if thread else 0
         # A heap larger than the suite's takes the room of the world's large
         # files (the DCL's work buffers).
-        world = files.make_world(rng, lay, st, places, large=heap_size <= HEAP_SIZE) if "files" in process else None
+        world = files.make_world(rng, lay, st, places, large=heap_size <= HEAP_SIZE, roomy=wide) \
+            if "files" in process else None
         if thread and not world:
             st.write(files.FS_PTR, bytes(4))
         # The edge states go through each number of a parent's handles with
@@ -3144,7 +3205,16 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             # the first allocation failing and with TlsSetValue failing.
             e = index % THREAD_EDGES
             r = rng.random()
-            fails = index // THREAD_EDGES % 3 if edge else 1 if r < 0.1 else 2 if r < 0.15 else 0
+            # The game's code (not `failures`) meets a failed allocation only
+            # when memory runs out, which few of its callers check (the
+            # engine's arenas do; the others crash): only the thread's own
+            # edge states and a few others have one, and the many edge
+            # states of the other kinds after them none.
+            if failures:
+                fails = index // THREAD_EDGES % 3 if edge else 1 if r < 0.1 else 2 if r < 0.15 else 0
+            else:
+                fails = (index // THREAD_EDGES % 3 if index < THREAD_STATES else 0) if edge else \
+                    1 if r < 0.02 else 2 if r < 0.03 else 0
             ptd = 0
             has_block = e != 0 if edge else rng.random() < 0.75
             if has_block:
@@ -3155,7 +3225,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                 for off, v in fields.items():
                     block[off:off + 4] = v.to_bytes(4, "little")
                 st.write(ptd, bytes(block))
-            left = (0 if edge else rng.randrange(2)) if fails == 1 else M32
+            # The number drawn where the C runtime's states would fail too, so
+            # that the rest of a state is the same either way.
+            left = rng.randrange(2) if not edge and r < 0.1 else 0
+            left = left if fails == 1 else M32
             for a, v in ((TLS, ptd), (LAST_ERROR, rng.getrandbits(32)), (THREAD_ID, rng.getrandbits(32)),
                          (HEAP, heap), (HEAP_START, heap), (HEAP_END, heap + heap_size), (ALLOC_LEFT, left),
                          (TLS_FAILS, fails == 2)):
@@ -4110,6 +4183,10 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
     if data_dir is not None:
         bombard.keep_zeros(os.path.join(data_dir, "bombard"))
     stubs = STUBS[release]
+    # The C runtime's code, whose tests fail allocations and TlsSetValue now
+    # and then (make_args): it handles both, and the game's code reaches
+    # neither (README.md, "Reachable states").
+    crt = tuple(libraries.load_areas()["crt"][release])
     copies: dict[int, Snippet] = {}
     guests: dict[str, Snippet] = {}  # label -> snippet of an import stub or callback
     tests: list[Test] = []
@@ -4120,6 +4197,10 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         all_kept = json.load(f)
     kept = all_kept[release]
     check_test_only(game, test_only)
+    # Of either release: a function that the other's compiler inlined has one.
+    named_anywhere = {ov.name for r in ("steam", "gog") for ov in overrides_toml.load(TOML, r).values()}
+    if stale := set(TRAP_SHARE_REASONS) - named_anywhere:
+        raise ValueError(f"TRAP_SHARE_REASONS names functions {TOML} does not have: {', '.join(sorted(stale))}")
     # An entry of a dropped library keeps nothing of the library's frames.
     for ov in game.values():
         if not ov.recompiled and not ov.frame and not ov.dropped:
@@ -4368,9 +4449,10 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         copied_guests = {f"copy:{n}": copies[f] for n, f in zip(CFLTCVT_TABLE, table)} | \
             {f"copy:{n}": copies[f] for n, f in zip(objects.TILE_WORLD_SLOTS.values(), tile_methods)}
         pushed = tuple((t, copies[t]) for t in sorted({t for f in copied for t in pointed(prog.functions[f])}))
+        wide = any(k.base in WIDE_KINDS for _, k in args_)
         args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks | copied_guests,
                                      process=process, places=globals_at, heap_size=ov.heap or HEAP_SIZE,
-                                     pushed=pushed)
+                                     pushed=pushed, wide=wide, failures=crt[0] <= va < crt[1])
         # The hand-written function's test calls a copy of its own, whose
         # entry the lifted side replaces with the hand-written function.
         own = copy_snippet(EXE, va, infos[va], prefix=f"H_{ov.name}", callees="O")
@@ -4420,7 +4502,7 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                                                                   else RANDOM_STATES)),
                               ret_label=ret,
                               functions=tuple((EXE, f) for f in copied), state_key=f"overrides:{ov.name}",
-                              dead=dead, keeps=keeps,
+                              dead=dead, keeps=keeps, big=wide, trap_share=TRAP_SHARE_REASONS.get(ov.name, ""),
                               sw_mask=(X87_CONDITIONS | (X87_EXCEPTIONS if clears else 0)) if has_x87 else 0))
     if names is None or "sequence" in names:
         tests += sequence_tests(game, prepare, data_places, copies, relocated, globals_at, hand_written, guest)

@@ -227,13 +227,19 @@ def random_list_state(rng: random.Random):
 
 
 def list_bytes(rng: random.Random, lay, st, state) -> bytes:
+    """A list as its reader leaves it: the count its vector's size (none
+    for no block), or now and then another of a block's (README.md,
+    "Reachable states": the record's write goes by the count, and reads
+    past a vector that holds fewer)."""
     first, last, end = vector(rng, lay, st, state)
     data = bytearray(rng.randbytes(world.INT_LIST.size))
     s = world.INT_LIST
     s.set(data, "first", first)
     s.set(data, "last", last)
     s.set(data, "end", end)
-    s.set(data, "count", rng.choice((0, 1, 3, small(rng))))
+    size = state[1] if state else 0
+    count = size if state is None or rng.random() < 0.85 else rng.choice((0, 1, 3, size + 1, size + 2))
+    s.set(data, "count", count)
     return bytes(data)
 
 

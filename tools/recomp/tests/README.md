@@ -125,7 +125,9 @@ Each state ends one of three ways, counted separately in the summary:
 
 A test whose states were all trapped or inconclusive fails ("compared no
 state"), unless it expects every state to trap (`Test.traps`, the `#DE`
-cases), where trapped states count as compared.
+cases), where trapped states count as compared; an `overrides` test fails
+too where more than a fifth of them were, unless it says why ("Reachable
+states", below).
 
 Every state runs under two limits, so that code that does not end cannot
 hang the run: Unicorn stops after 2 million translation blocks, and the
@@ -169,6 +171,56 @@ two whose loops no random state ends (`gen_funcs.NEEDS_RELATED_INPUTS`), have
 no test of their own. They are tested only if they are in the call tree of a
 tested function, which few are: the summary counts those that are not tested
 at all, and the report lists them.
+
+## Reachable states
+
+The `overrides` suite tests hand-written functions on the states the game
+can reach, not on random bytes: a state that no game makes mostly crashes
+both sides the same way (trapped) and compares only the kind of the trap,
+and the states that would have found a difference are not made. Keeping
+the original's crashes is no goal, and hardening code against input the
+game never gives it is for much later. So:
+
+- by default the generators make what the game's own code leaves: counts
+  that match their arrays (a section's records, a list's ints, a record's
+  own arrays), pointers that are null or point to what they should, and
+  fields in the ranges that the readers or a reset give, random bytes only
+  where the code under test reads no decision from them;
+- an edge case that the game reaches, at a modest rate, with a comment that
+  says how: a count without its array (a borrowed RACE list or GOVT
+  relations, a failed allocation), RULE's spaceship count above 100 and
+  negative (its reader clamps it), a PRTO list whose count differs from
+  its vector, old files' shorter records, a section of an unexpected
+  count, which the readers show an error for, and failed allocations,
+  which the C runtime handles and the game's code meets only when memory
+  runs out;
+- no draws that exist only to crash: the counts that the readers and
+  setters allocate for unchecked (negative ones, those whose size
+  overflows, those the tester's heap cannot hold), RACE ids that assign
+  past their array, a list's count without its vector, an enumeration's
+  values outside its range used as a count (`records:<n>`, `biq-length`).
+
+Where a state does not fit in the data region, its records go elsewhere
+rather than being left random or capped: the tests of
+`gen_overrides.WIDE_KINDS` (the scenario that the writer writes, with up
+to three records of every section) also place into the first
+`WIDE_ROOM` bytes of the BIG region (`Test.big`, `gen_overrides.Layout`),
+and their world's files have room for what is written to them
+(`files.ROOMY_CAP`).
+
+The report lists every `overrides` test by its share of states that
+trapped or were inconclusive, and a test whose share is above
+`report.TRAP_SHARE`, 20%, fails the run (with 48 states or more per
+test), unless it says why (`Test.trap_share`, from
+`gen_overrides.TRAP_SHARE_REASONS`, which lists tests whose kinds are not
+yet reachable, each with what makes its states crash). The scenario's
+tests trap in at most 12% of their states, with the reachable edge cases
+among them, while every test that was above 20% had generators of states
+that no game makes; an opt-in that is no longer needed is noted in the
+summary. The guard sees only crashes: a generator that misses reachable
+cases without crashing passes it, and what covers that is the planted
+bugs of the self-check (below), each of which a reachable state must
+catch.
 
 ## Known differences
 
@@ -452,7 +504,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   apart, at every alignment, radices also invalid,
   64-bit edge values, divisors including 0, ±1 and INT64_MIN, shift counts
   from 0 to 255, enumerations through all their values and again with the
-  high word set, characters also above 255 and negative with a letter,
+  high word set, counts of records from none to their most, characters also above 255 and negative with a letter,
   digit or space in the low byte, arrays of elements of any size, sorted,
   reversed, all equal or laid out for qsort's pivot, and pointers to their
   elements, constructors and destructors for them that log `this`, the
@@ -498,7 +550,8 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   order, cut at a section's end or in a record, with the files of the
   default rules and conquests.mb, the scenario they load into, the
   scenario that the writer writes, with every section's count small or
-  negative, and the request masks, and for the scenario in a saved game
+  negative and as many records, in the BIG region too, with a world whose
+  files have room for them, and the request masks, and for the scenario in a saved game
   the temporary files' names with the world's files of them, there or
   not, read-only or directories, a scenario's BIQ data of sizes around
   its file's capacity, and a scenario and its "BIC " record, whole,
@@ -631,7 +684,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   allocates the thread's data block on the first call, or holds a block,
   whose fields an entry's `thread` can set like arguments. In some states
   an allocation or `TlsSetValue` fails, so that the runtime's error paths
-  run.
+  run: in the C runtime's tests a third of the edge states and 15% of the
+  others, in the game's, which meets them only when memory runs out, the
+  thread's own edge states and 3% of the others ("Reachable states").
 
   The copies' references to game data are relocated into the ABS region,
   a global at A to ABS + (A & 0xFFFF): absolute memory operands, tables

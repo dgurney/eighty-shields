@@ -38,6 +38,29 @@ def compared_nothing(t: Test, r: tuple[int, ...]) -> bool:
     return p + f + k + (z if t.traps else 0) == 0
 
 
+# The most of an overrides test's states that may trap on both sides or be
+# inconclusive, unless the test says why (Test.trap_share). Its states are
+# meant to be ones the game can reach, which seldom crash (README.md,
+# "Reachable states"): the scenario's tests, whose generators make such
+# states with the reachable edge cases among them, trap in at most 12% of
+# theirs, while every test above 20% traps on states that no game makes,
+# which crowd out the ones that compare something.
+TRAP_SHARE = 0.20
+# The states per test the share is judged at: fewer are mostly edge states.
+TRAP_SHARE_STATES = 48
+TRAP_SHARE_POLICY = ("the policy (tools/recomp/tests/README.md, \"Reachable states\"): states the game can reach "
+                     "by default, an edge case only with a stated way the game reaches it, otherwise an opt-in with "
+                     "a reason (gen_overrides.TRAP_SHARE_REASONS)")
+
+
+def trap_share(t: Test, r: tuple[int, ...]) -> float:
+    """The share of the test's states that compared nothing but the kind of
+    a trap, or nothing at all."""
+    p, f, z, i, _, k = r
+    n = p + f + z + i + k
+    return (i + (0 if t.traps else z)) / n if n else 0.0
+
+
 def parse(out: list[str]):
     """Driver output: failing-state, known-difference-state and
     not-compared-state lines by test, and per test (passed, failed, trapped
@@ -103,6 +126,16 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
             groups_none[key].append(t)
         elif k:
             groups_known[key].append(t)
+
+    # The overrides tests whose states crash or compare nothing too often
+    # (TRAP_SHARE), and every test's share in the report.
+    shares = sorted(((trap_share(t, res[t.tid]), t) for t in tests if t.tid in res and t.suite == "overrides"),
+                    key=lambda x: (-x[0], x[1].group, x[1].desc))
+    judged = args.states >= TRAP_SHARE_STATES
+    over_share = [(sh, t) for sh, t in shares if judged and sh > TRAP_SHARE and not t.trap_share]
+    # Opt-ins that no longer need their reason, which the summary notes.
+    needless = sorted({t.group for sh, t in shares if judged and t.trap_share and sh <= TRAP_SHARE} -
+                      {t.group for sh, t in shares if sh > TRAP_SHARE})
 
     # In the default run, a known difference that shows up in more states
     # than recorded is a regression, and one that no longer shows up is a
@@ -176,6 +209,17 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
                        f"[{t.suite}] {t.group} | {t.desc}")
     if len(misjudged_uc) > 20:
         summary.append(f"  ... {len(misjudged_uc) - 20} more")
+    for sh, t in over_share[:20]:
+        p, f, z, i, _, k = res[t.tid]
+        summary.append(f"{sh:.0%} of the states trapped or were inconclusive ({z} trapped, {i} inconclusive of "
+                       f"{p + f + z + i + k}), more than {TRAP_SHARE:.0%}: [{t.suite}] {t.group} | {t.desc}")
+    if len(over_share) > 20:
+        summary.append(f"  ... {len(over_share) - 20} more")
+    if over_share:
+        summary.append(f"  {TRAP_SHARE_POLICY}")
+    if needless:
+        summary.append(f"at most {TRAP_SHARE:.0%} of the states trapped or were inconclusive, but the tests have a "
+                       "reason for more (gen_overrides.TRAP_SHARE_REASONS): " + ", ".join(needless))
     summary.append(f"failing groups: {len(groups_fail)}, groups with known differences: {len(groups_known)} "
                    f"({sum(known_states.values())} states), groups that compared no state: {len(groups_none)}")
 
@@ -185,6 +229,16 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
         n = sum(res[t.tid][5] for t in ts)
         w(f"known: [{suite}] {g}: {len(ts)}/{groups_all[(suite, g)]} tests, {n} states -- {ts[0].known.reason}")
     w("")
+    if shares and shares[0][0] > 0:
+        w(f"## overrides tests by their share of trapped and inconclusive states (more than {TRAP_SHARE:.0%} fails "
+          "without a reason)")
+        for sh, t in shares:
+            if sh == 0:
+                break
+            p, f, z, i, _, k = res[t.tid]
+            w(f"  {sh:6.1%} {z:5} trapped {i:5} inconcl. of {p + f + z + i + k:5}  {t.group} | {t.desc}"
+              + (f"  (allowed: {t.trap_share})" if t.trap_share else ""))
+        w("")
     if unexpected_warnings:
         w("## unexpected lifter warnings")
         for wl, users in unexpected_warnings:
@@ -249,4 +303,5 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
     if len(shown) > 40:
         print(f"  ... {len(shown) - 40} more")
     print(f"report: {path}")
-    return 1 if groups_fail or groups_none or missing or miscounted or unexpected_warnings or misjudged_uc else 0
+    return 1 if groups_fail or groups_none or over_share or missing or miscounted or unexpected_warnings or \
+        misjudged_uc else 0

@@ -255,6 +255,9 @@ class Test:
     native: bytes | None = None  # x87 instruction bytes for the native oracle (OPT_NATIVE)
     sw_mask: int = 0  # x87 status word bits compared
     traps: bool = False  # every state traps (#DE): states that trap the same way on both sides count as compared
+    # Why more of the test's states than report.TRAP_SHARE may trap or be
+    # inconclusive (README.md, "Reachable states"): empty for none.
+    trap_share: str = ""
     reserve: int = 0  # further states, run only while no state has been compared
     reserve_gen: StateGen | None = None  # makes the reserve states instead of `gen`
     known: "Known | None" = None  # the known difference this test may show (known.match)

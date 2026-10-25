@@ -5,6 +5,12 @@ scenario's arrays of them, and records in memory with lists of their own.
 gen_overrides.py's docstring lists the kinds:
 
 - biq-count: an array's or list's count;
+- biq-length: the count of a record's own array, for the setters that
+  allocate it, as their readers pass them a count of a file the editor
+  wrote: none to a few, mostly, and up to 0x100 (README.md, "Reachable
+  states": the setters allocate for any count unchecked and fill as many
+  elements, which a negative count, or one whose size overflows, writes
+  past, as the original does);
 - biq-government, biq-civilization: a record whose relations or lists are
   null, the record's own or borrowed, with their counts; the source of an
   assignment (biq-civilization-source) also has a vtable of callbacks for
@@ -47,6 +53,9 @@ VERSIONS = [(12, 8), (2, 7), (2, 8), (2, 9), (11, 17), (11, 18), (11, 19), (0, 0
 
 COUNT_EDGES = [0, 1, 2, 3, 5, 8, M32, 0x80000000, 0xFFFFFFF0]
 RECORD_EDGES = 3
+LENGTH_EDGES = [0, 1, 2, 3, 5, 8, 0x20, 0x100]
+# The index of a RACE record's id among its fields (fields()).
+RACE_ID = 16
 SCENARIO_EDGES = len(VERSIONS)
 # The record's length (whole, at a field, inside one, longer, past the
 # file's end) by the format's edge cases.
@@ -58,9 +67,9 @@ STREAM_EDGES = len(LENGTHS) * 3
 FLAVOR_EDGES = [(7, (7, 7)), (0, None), (0, (0, 0)), (1, (1, 1)), (2, (3, 3)), (3, (2, 2)), (3, (4, 1)),
                 (2, None)]
 FLAVOR_SIZE, FLAVOR_RELATIONS = 0x118, 0x108
-KINDS = {"biq-count": len(COUNT_EDGES), "biq-government": RECORD_EDGES, "biq-civilization": RECORD_EDGES,
-         "biq-civilization-source": RECORD_EDGES, "biq-flavors": len(FLAVOR_EDGES), "biq-scenario": SCENARIO_EDGES,
-         "biq-stream": STREAM_EDGES}
+KINDS = {"biq-count": len(COUNT_EDGES), "biq-length": len(LENGTH_EDGES), "biq-government": RECORD_EDGES,
+         "biq-civilization": RECORD_EDGES, "biq-civilization-source": RECORD_EDGES, "biq-flavors": len(FLAVOR_EDGES),
+         "biq-scenario": SCENARIO_EDGES, "biq-stream": STREAM_EDGES}
 # The getters of a civilization that an assignment calls: texts, which the
 # callback answers with the record itself, and the free techs.
 SOURCE_GUESTS = (("getter", 0x08), ("getter", 0x0C), ("getter", 0x10),
@@ -237,9 +246,10 @@ def record_bytes(rng: random.Random, lay, st) -> bytes:
     return bytes(data)
 
 
-def fields(rng: random.Random, tag: str, case: int) -> list[bytes]:
+def fields(rng: random.Random, tag: str, case: int, assigned: bool = False) -> list[bytes]:
     """The record's fields as the file has them, `case` (0 to 2) choosing
-    the format: the current one, 0 (older, converted), or another."""
+    the format: the current one, 0 (older, converted), or another; RACE's
+    `assigned` by its section's reader."""
     dw = [d(dword(rng)) for _ in range(40)]
     if tag == "BLDG":
         out = [text(rng, 0x40), text(rng, 0x20), text(rng, 0x20)]
@@ -263,10 +273,13 @@ def fields(rng: random.Random, tag: str, case: int) -> list[bytes]:
         relations = rng.randbytes(12 * n) if n < 0x100 else b""
         return (dw[:6] + [text(rng, 0x40), text(rng, 0x20), rng.randbytes(0x100)] + dw[6:10] + [d(n), relations]
                 + dw[10:18] + [dw[18] + dw[19] + dw[20], b"".join(dw[21:26]), dw[26], dw[27], dw[28]])
-    # RACE: the lists, each of a count and its names.
+    # RACE: the lists, each of a count and its names (a negative count's
+    # allocation fails, which the reader skips, but not in a record that the
+    # section's reader assigns, which copies from the null names, as the
+    # original does).
     lists = []
     for size in (24, 32, 32):
-        n = [rng.randrange(0, 4), 0, rng.choice((1, 5, M32))][case]
+        n = [rng.randrange(0, 4), 0, rng.choice((1, 5) if assigned else (1, 5, M32))][case]
         lists.append((d(n), b"".join(text(rng, size) for _ in range(n if n < 0x100 else 0))))
     out = [lists[0][0], lists[0][1], lists[1][0], lists[1][1], text(rng, 0x20), text(rng, 0x18), text(rng, 0x20),
            text(rng, 0x28), text(rng, 0x28), text(rng, 0x28), rng.randbytes(0x410), rng.randbytes(0x410)]
@@ -280,49 +293,52 @@ def fields(rng: random.Random, tag: str, case: int) -> list[bytes]:
 def record(rng: random.Random, tag: str, edge: int | None, rid: int | None = None) -> bytes:
     """A record of the section, its length and its fields, cut or extended
     as edge (STREAM_EDGES) says; the file may end inside it ("past-end"),
-    which the caller sees in the length being larger than what follows."""
+    which the caller sees in the length being larger than what follows. A
+    RACE record of a section (`rid`) has its id, which the section's reader
+    assigns the record by: it is cut only after it, as a file of an older
+    version is (README.md, "Reachable states": an id left unread is what the
+    reader's frame held, through which it assigns anywhere)."""
     case = edge % 3 if edge is not None else rng.choices(range(3), (6, 2, 1))[0]
     how = LENGTHS[edge // 3] if edge is not None else rng.choices(LENGTHS, (6, 2, 2, 1, 1))[0]
-    out = fields(rng, tag, case)
+    out = fields(rng, tag, case, rid is not None)
+    first = 0
     if tag == "RACE" and rid is not None:
         # The id, the fifth dword after the animations.
-        out[16] = d(rid)
+        out[RACE_ID] = d(rid)
+        first = RACE_ID + 1
     body = b"".join(out)
     length = len(body)
     if how == "at-field":
-        k = rng.randrange(len(out))
+        k = rng.randrange(first, len(out))
         length = sum(len(f) for f in out[:k])
     elif how == "in-field":
-        k = rng.randrange(len(out))
+        k = rng.randrange(first, len(out))
         length = sum(len(f) for f in out[:k]) + (rng.randrange(1, len(out[k])) if len(out[k]) > 1 else 0)
     elif how == "longer":
         body += rng.randbytes(rng.randrange(1, 9))
         length = len(body)
     data = d(length) + body[:length]
     if how == "past-end":
-        data = data[:rng.randrange(4, len(data) + 1)]
+        data = data[:rng.randrange(min(4 + sum(len(f) for f in out[:first]), len(data)), len(data) + 1)]
     return data
 
 
 def section(rng: random.Random, tag: str, edge: int | None) -> bytes:
     """The section: its tag (or another), its count and its records; each
-    record of RACE names an id, mostly its own, or the count is above 32 with
-    empty records (whose array of 32 the tester's heap does not hold)."""
+    record of RACE names an id, mostly its own. Not made: more than RACE's 32
+    records, whose array the tester's heap does not hold, and ids that the
+    reader assigns past its array (the count, or negative), which the
+    original writes through unchecked, on a file no editor wrote (README.md,
+    "Reachable states")."""
     e = edge if edge is not None else None
     n = [0, 1, 2, 3, M32][e % 5] if e is not None else rng.choices((0, 1, 2, 3, M32), (1, 4, 3, 2, 1))[0]
-    big = tag == "RACE" and (e == 5 if e is not None else rng.random() < 0.03)
-    if big:
-        n = rng.choice((33, 34))
     out = (tag.encode() if rng.random() < 0.9 else rng.randbytes(4)) + d(n)
     count_ = n if n < 0x100 else 0
     for k in range(count_):
-        if big:
-            out += d(0)
-            continue
         # Mostly its own id, so that most states assign each record; now and
-        # then one past the array (the count), beyond it or negative, which
-        # the reader writes through as the original does.
-        rid = rng.choices((k, 0, count_, count_ + 1, -1, 40), (12, 2, 1, 1, 1, 1))[0] if tag == "RACE" else None
+        # then another's, or one above the count, which the reader assigns
+        # to the first record.
+        rid = rng.choices((k, 0, count_ + 1, 40), (12, 2, 1, 1))[0] if tag == "RACE" else None
         data = record(rng, tag, edge if k == 0 else None, rid)
         # Only the last record ends before its length: the next starts where
         # the length says.
@@ -340,6 +356,9 @@ def value(rng: random.Random, lay, st, text_: str, edge: int | None, w: files.Wo
     base, _, param = text_.partition(":")
     if base == "biq-count":
         return count(rng, edge)
+    if base == "biq-length":
+        return LENGTH_EDGES[edge] if edge is not None else rng.randrange(9) if rng.random() < 0.85 else \
+            rng.choice(LENGTH_EDGES)
     if base == "biq-government":
         return government(rng, lay, st, edge)
     if base == "biq-civilization":

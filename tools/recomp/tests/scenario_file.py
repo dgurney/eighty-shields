@@ -145,27 +145,22 @@ WRITTEN_RECORDS = {0x8A0: lambda rng, lay, st: biq.government_bytes(rng, lay, st
                    sections.SCENARIO.offset("city_count"):
                        lambda rng, lay, st: sections.record_object_bytes(rng, lay, st, "city", None),
                    LEADER_COUNT: lambda rng, lay, st: sections.record_object_bytes(rng, lay, st, "leader", None)}
-# The most records of a section: two of the small ones (CULT, EXPR, GOOD,
-# WSIZ, 0x60 bytes or fewer each), one of the others (BLDG, CTZN, DIFF, ERAS,
-# ESPN, GOVT, LEAD, PRTO, RACE, TECH, TERR and TFRM, with their arrays and
-# lists, and the map's objects: CITY with its buildings, CLNY, SLOC and
-# UNIT), so that the data region holds all the sections' records, and the
-# GAME object's arrays, beside the writer's stream and path, and the TILE
-# section writer's map with its tiles.
-WRITTEN_MOST = {at: 2 if size <= 0x60 and at not in WRITTEN_RECORDS else 1 for at, (_, size) in WRITTEN.items()} | {
-    sections.SCENARIO.offset(f"{name}_count"): 1 for name in ("colony", "start_location", "unit")}
 # The GAME and RULE objects, which the writer writes from the scenario, and
 # the pointer to FLAV's.
 GAME_OBJECT, RULES_OBJECT, FLAVORS = 0xBC8, 0x3CDC, 0x3E2C
+# The counts of biqfile-written's edge states: none, one and a few records
+# of every section (its tests' states are wide, gen_overrides.WIDE_KINDS),
+# and negative ones without an array, which the resizes store of a file's
+# count (resize.cpp) and the writers write without records.
 WRITTEN_COUNTS = [0, 1, 3, M32, 0x80000000]
 
 # The temporary files of a saved game's scenario, and what the world has of
 # each in the edge states: none, a file, a read-only one, a directory.
 TEMP_NAMES = {"biqfile-in-name": b"bic__in_.tmp", "biqfile-out-name": b"bic__out.tmp"}
 TEMP_FILES = [None, files.ATTR_ARCHIVE, files.ATTR_ARCHIVE | files.ATTR_READONLY, files.ATTR_DIRECTORY]
-# The capacity of bic__out.tmp's record at most: the writer's scenario, the
-# world and the copy share the data region.
-OUT_CAP = 0x800
+# The capacity of bic__out.tmp's record at most: a roomy world's, which
+# the copy has room for beside the writer's scenario.
+OUT_CAP = files.ROOMY_CAP
 # The scenario's biq_size in biqfile-embedded's edge states: of the capacity
 # of the file it goes to, which "cap" and "over" stand for.
 EMBEDDED_SIZES = [0, 1, "cap", "over", 0x80000000, M32]
@@ -443,7 +438,7 @@ def scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
 def written(rng: random.Random, lay, st, edge: int | None) -> int:
     """The scenario that the writer writes: every section's count small, 0
     or negative (each WRITTEN_COUNTS[edge] in the edge states), its arrays
-    as many records of random bytes (WRITTEN, at most WRITTEN_MOST), with
+    as many records of random bytes (WRITTEN), with
     their own arrays and lists where they have them, the RULE and GAME objects' arrays of a few elements or none, FLAV's
     object, and the first human player one of the LEAD records, or -1."""
     # The arrays that sections.py's scenario places are replaced below: their
@@ -458,8 +453,6 @@ def written(rng: random.Random, lay, st, edge: int | None) -> int:
 
     for at, (array, size) in WRITTEN.items():
         n = count()
-        if n < 0x80000000:
-            n = min(n, WRITTEN_MOST[at])
         st.write(obj + at, d(n))
         records = n if n < 0x80000000 else 0
         if at in WRITTEN_RECORDS and records:
