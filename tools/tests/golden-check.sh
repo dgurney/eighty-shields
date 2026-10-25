@@ -23,8 +23,8 @@
 # Their results are kept in ~/.cache/civ3-remaster/golden (in
 # $XDG_CACHE_HOME if set), by a hash of what they depend on
 # (tools/tests/golden_key.py: the executable without its debug information,
-# the install, saves/, golden.sh, the unset-bytes mode, the system libraries
-# and the CPU), and a build whose key is there takes them instead of
+# the install, saves/, golden.sh and its sessions, the unset-bytes mode, the
+# system libraries and the CPU), and a build whose key is there takes them instead of
 # playing: a build without overrides, which compiles none of civ3/'s
 # hand-written code, after a change to that code alone. The check says
 # which builds it took results for.

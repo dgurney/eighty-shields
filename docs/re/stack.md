@@ -37,8 +37,7 @@ over the sessions below, both releases, with the static candidates beside it.
 `-DCIV3_STACK_AUDIT=ON -DCIV3_OVERRIDES=OFF`, so that the original's code alone
 writes and reads:
 
-- `tools/tests/golden.sh`'s sessions (`benchmark`, `doomstacked`, `newgame`,
-  `idleworkers`, `victory`, `defeat`, `skirmish`);
+- `tools/tests/golden.sh`'s sessions (`tools/tests/golden-sessions.sh`);
 - `menus`: a new game on a tiny map through the setup screens, a few turns with
   the city screen, the advisors and the Civilopedia, a save, the preferences,
   retiring through the end-of-game screens, and the Hall of Fame
@@ -57,11 +56,24 @@ cd tools && .venv/bin/python -m recomp audit --release ../game_steam/Conquests/C
 
 writes the tables. The runs take about 8 minutes per release, most of it
 `golden.sh`'s doomstacked and skirmish sessions. `stack-audit.sh` keeps
-each run's logs in `~/.cache/civ3-remaster/stack-audit`, by a hash of what
-they depend on (`tools/tests/golden_key.py`: the audit build's executable
-without its debug information, the install, `saves/`, the scripts that
-play the sessions, the poison options, the system libraries and the CPU),
-and gives the kept ones where that is unchanged instead of playing.
+each session's logs, saves and golden-master hashes in
+`~/.cache/civ3-remaster/audit`, by a hash of what that session depends on
+(`tools/tests/golden_key.py --sessions`), and gives the kept ones of a
+session whose key is unchanged instead of playing it. Every key has the
+audit build's executable without its debug information, the install, the
+poison options (and `GOLDEN_UNSET`), the system libraries, the CPU and
+`stack-audit.sh`; then a session's own definition and the files it names:
+for `golden.sh`'s, the line that `golden.sh --list` prints of it (its
+arguments in `golden-sessions.sh`: its script, save, autosaves and the
+rest, expanded) with `golden.sh` itself, which sets up the overlays and
+plays and hashes the sessions, `savediff.py` and the saves it plays; for
+`menus`, `menus.txt`; for `load-<save>`, the save. A session or a save
+added plays that one alone; a change to `golden.sh` or `stack-audit.sh`
+plays all of them, which keeps every key covering the code that sets a
+session up, whereas `golden-sessions.sh` holds nothing but the sessions'
+definitions, each of which only its own key covers. An entry is written
+whole or not at all, and those used by the last 8 runs stay (each run
+lists its keys in `runs/`).
 
 `tools/recomp/data/kept.json` is written by `tools/tests/kept.sh`, never by
 hand: it brings both audit builds up to date, runs `stack-audit.sh` on each

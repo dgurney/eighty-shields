@@ -2,9 +2,10 @@
 # Writes tools/recomp/data/kept.json, what each hand-written function keeps
 # of the original's frame and registers, from the stack audit's runs
 # (docs/re/stack.md): brings both releases' audit builds up to date, runs
-# stack-audit.sh on each (which gives the logs it kept where the build and
-# the rest the runs depend on are unchanged, as after a new hand-written
-# function, the audit builds having no overrides) and then
+# stack-audit.sh on each (which gives the logs it kept of each session
+# whose build, definition and the rest it depends on are unchanged: all of
+# them after a new hand-written function, the audit builds having no
+# overrides, all but the new one after a session or a save added) and then
 # `python -m recomp audit --kept` over the logs.
 #
 #   tools/tests/kept.sh [<Steam audit build> <GOG audit build>]

@@ -1,0 +1,202 @@
+# The golden master's sessions, which tools/tests/golden.sh sources and
+# plays. Each is a call
+#
+#   session <name> <hashes> [save=<save>] [autosaves=<n>] [seed=<save> seeded=<years>]
+#           [removes=<autosave>] script=<script>
+#
+# which plays `script` over `save` (none: the main menu) and expects
+# `hashes` state and value hashes and `autosaves` autosaves (one by
+# default), from an overlay that starts with copies of `seed` as the
+# autosaves of the years AD `seeded`, and fails where the autosave
+# `removes` is still there at the end. golden.sh prints the sessions in
+# this order.
+#
+# A session's arguments, expanded, are all of this file that its results
+# depend on: the stack audit keeps each session's logs by them, the files
+# they name and golden.sh (tools/tests/stack-audit.sh), and a session
+# added here leaves the others' as they were. So nothing else here may
+# change what a session does: the rest only builds the scripts.
+#
+# The sessions:
+# - benchmark: saves/benchmark_civ3complete.SAV, a late game (Steam). The
+#   player ends the turn, the AI moves, and the player answers the advisors'
+#   10 questions at the start of the next turn, after which the game
+#   autosaves.
+# - doomstacked: saves/doomstacked_gog.SAV (GOG, and Steam loads it too), a
+#   late game with the AI winning a war with large stacks, whose AI turn runs
+#   far more combat and AI code. The game autosaves when it ends.
+# - newgame: Quick Start from the main menu, which generates a map. The
+#   player founds a city, changes its production and citizens on the city
+#   screen, automates the worker and plays on to 3750 BC, autosaving at the
+#   start of each turn. The overlay starts with the rotation session's five
+#   autosaves of another game, which the new game's start removes (#158).
+# - idleworkers: saves/idle_workers_gog.SAV, whose end-of-turn wait runs the
+#   path search of two idle automated workers on every pass of the turn loop
+#   (#63), then the AI's turn.
+# - victory: saves/hiewatha_close_to_score_win.SAV. The last turn ends in a
+#   win on score; the session goes through the end-of-game screens (the
+#   replay, demographics, victory status, Historical Ranking, Hall of Fame),
+#   plays on and autosaves.
+# - defeat: saves/doomstack_almost_dead.sav. The AI asks for an audience and
+#   offers peace, which the player accepts, and on the next AI turn takes the
+#   player's last city.
+# - skirmish: saves/doomstacked_gog.SAV again. The player attacks with a
+#   knight and moves into German territory, and ends the turn: Germany
+#   demands the troops leave, the player asks for a right of passage, is
+#   refused and apologises, and the AI plays its turn.
+# - battles: saves/huns_fall_of_rome_battles.SAV, the "3 Fall of Rome"
+#   scenario's Huns with Catapults and Marauders (collateral damage, which no
+#   unit of the standard rules has) placed in debug mode next to Sassanid
+#   Arbela and Byzantine Nisibis (#122). A Catapult is ordered to bombard
+#   Arbela automatically (declaring war), another bombards an irrigated tile
+#   with no units, a Marauder takes Arbela, whose governor the player keeps,
+#   and another takes Nisibis, which, of size 1, is destroyed. Two turns end:
+#   the automatic bombardment runs at the end of the second, when the
+#   Catapult has moves again and, Arbela being the player's, no enemy next to
+#   it cancels its orders.
+# - amphibious: saves/huns_amphibious_marauder.SAV, the battles save with its
+#   Marauders made amphibious with blitz in the save's own rules, one placed
+#   in debug mode on the lake west of Singara and a Sassanid Spearman on land
+#   next to it. The Marauder attacks the Spearman (declaring war): with
+#   blitz, it gets the attack bonus of an amphibious attack from water in
+#   the battle's odds, which no unit of a standard ruleset reaches (#123).
+#   A turn ends.
+# - government: saves/iroquois_democracy_war_weary.SAV, the idleworkers save
+#   with the player made a Democracy at war with Egypt at a war weariness of
+#   2000 and its palace's culture achievement cleared. At the end of the
+#   turn the war weariness overthrows the Democracy (the production phase's
+#   revolution) and the people offer to expand the palace (the palace's
+#   upgrade, whose screen the session closes). Six turns of anarchy later,
+#   during which Egypt takes Neapolis, the player chooses Republic (the end
+#   of anarchy).
+# - scenario: the "1 Mesopotamia" scenario of Conquests!, started from the
+#   main menu as Egypt: its file has a map (WCHR, WMAP, TILE, CONT), its
+#   start locations, cities and units and its players, so that every reader
+#   of the scenario's sections runs (#160). A turn ends, autosaving at the
+#   start of each.
+# - rotation: saves/idle_workers_gog.SAV (1345 AD) again, with the overlay
+#   starting with the autosaves of the five turns up to it, 1325 to 1345 AD,
+#   copies of the save. A turn ends, and the game autosaves 1350 AD and
+#   removes the autosave of five turns before, 1325 AD, by its name (#158):
+#   the five that are left are hashed, and the session fails where 1325 AD
+#   is still there.
+# - campaign: saves/huns_victory_point_limit.SAV, the battles save with the
+#   game's victory point limit lowered to 1. A Marauder takes Arbela and the
+#   turn ends: the next starts with the Huns' Victory Point Victory, in a
+#   campaign of Conquests! (Fall of Rome), whose win the campaigns' record
+#   keeps and the Campaigns screen shows (#165). The session goes through the
+#   end-of-game screens and back to the main menu.
+
+# Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
+# summary, then end the turn and sample the state while the AI moves. The
+# timed steps are the session's first version, whose hashes stay comparable;
+# the steps after them wait for the game instead of guessing delays. The
+# benchmark's autosave comes after the advisors' questions (Return answers each
+# with its default). Coordinates are for the 1024x768 headless screen.
+benchmark="2000 click 287 425;2500 click 287 425;4500 click 622 557"
+benchmark+=";9000 hash;9000 click 726 232;11000 key shift+RETURN"
+benchmark+=";12000 hash;20000 hash;30000 hash"
+for _ in {1..10}; do benchmark+=";key RETURN;wait idle"; done
+benchmark+=";hash;quit"
+doomstacked="wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle"
+doomstacked+=";click 726 232;wait idle;hash;key shift+RETURN;wait idle;hash;quit"
+
+# The sessions after these two wait for the game at every step. `load` opens
+# the save and dismisses its summary, as doomstacked does; `returns n` presses
+# Return n times, which ends the turn, answers the advisors and dialogs with
+# their defaults and dismisses the map's messages.
+load="wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle"
+load+=";click 726 232;wait idle"
+returns() {
+	local steps= k
+	for ((k = 0; k < $1; k++)); do steps+=";key RETURN;wait idle"; done
+	echo "$steps"
+}
+# Quick Start, found the city (b, then Return takes the offered name), open
+# it: choose Worker from the production menu, make the citizen an entertainer
+# (clicking its tile), a tax collector (clicking its face) and put it on
+# another tile, close the city, automate the worker (a).
+newgame="wait idle;click 287 383;wait idle;click 287 383;wait idle;click 785 256;wait idle"
+newgame+=";key b;wait idle;key RETURN;wait idle;click 512 372;wait idle"
+newgame+=";click 963 560;wait idle;click 875 255;wait idle;click 640 318;wait idle"
+newgame+=";click 486 460;wait idle;click 600 345;wait idle;key ESCAPE;wait idle;hash"
+newgame+=";key a;wait idle$(returns 8);hash;quit"
+# Mouse moves make the turn loop handle messages, each pass with the workers'
+# path searches.
+idleworkers="$load;hash;move 500 300;wait idle;move 510 310;wait idle$(returns 3);hash;quit"
+# After the win: close the leaders' screen, skip to the end of the replay,
+# close the next four screens (the Historical Ranking ignores clicks until its
+# animation is over) and the Hall of Fame, and play on.
+victory="$load;hash$(returns 7);click 1010 18;wait idle;wait 10000;click 628 407;wait idle"
+for _ in {1..4}; do victory+=";click 988 742;wait idle;wait 10000"; done
+victory+=";click 995 740;wait idle;click 360 224;wait idle;key RETURN;wait idle;hash;quit"
+# Ends on the screen of the defeat.
+defeat="$load;hash$(returns 11);wait 10000;hash;quit"
+# Select the knight north of Cologne, attack the enemy horseman south-west of
+# it with go-to (g), end the turn, ask for a right of passage, apologise.
+skirmish="$load;click 258 168;wait idle;key g;wait idle;click 447 392;wait idle"
+skirmish+=";key shift+RETURN;wait idle;click 465 508;wait idle$(returns 12);hash;quit"
+# The units are picked from the menu of the tile's right-click (Activate ...).
+# Catapult: automatic bombardment (shift+b) of Arbela, declare war (pick "I
+# said DO IT", Return). Catapult: bombard (b) the irrigation south. Marauder:
+# attack Arbela (g), keep it, close its city screen. Then the Marauder west
+# of Nisibis attacks it, declaring war.
+battles="$load;hash;click 510 373 right;wait idle;click 600 416;wait idle;key shift+b;wait idle"
+battles+=";move 575 405;wait idle;click 575 405;wait idle;click 660 244;wait idle;key RETURN;wait idle"
+battles+=";click 510 373 right;wait idle;click 600 433;wait idle;key b;wait idle"
+battles+=";move 510 437;wait idle;click 510 437;wait idle"
+battles+=";click 510 373 right;wait idle;click 600 450;wait idle;key g;wait idle"
+battles+=";move 575 405;wait idle;click 575 405;wait idle$(returns 2);key ESCAPE;wait idle"
+battles+=";click 125 300 right;wait idle;click 280 377;wait idle;key g;wait idle"
+battles+=";move 575 345;wait idle;click 575 345;wait idle;click 660 244;wait idle$(returns 3)"
+battles+=";key shift+RETURN;wait idle$(returns 6);key shift+RETURN;wait idle;hash;quit"
+# The Marauder on the lake is the active unit: go to (g) the Spearman, declare
+# war ("I said DO IT", Return), end the turn.
+amphibious="$load;hash;key g;wait idle;move 574 341;wait idle;click 574 341;wait idle"
+amphibious+=";click 660 244;wait idle;key RETURN;wait idle;key shift+RETURN;wait idle;hash;quit"
+
+# End the turn: dismiss the revolution's message, accept the palace's
+# expansion and close the palace. Six more turns of anarchy, the military
+# advisor's news of Neapolis, and the wait while the turn shows the city's
+# capture; then pick Republic and OK.
+government="$load;hash;key RETURN;wait idle;key RETURN;wait idle;click 645 214;wait idle;click 992 36;wait idle;hash"
+for _ in {1..7}; do government+=";key shift+RETURN;wait idle"; done
+government+=";key RETURN;wait idle;move 500 300;wait idle;wait 20000;move 510 310;wait idle"
+government+=";click 408 250;wait idle;click 644 305;wait idle;move 500 300;wait idle;hash;quit"
+
+# Conquests!, OK on the list's first scenario (Mesopotamia), Egypt and OK on
+# the player's set-up, close the scenario's introduction, end the turn.
+scenario="wait idle;click 290 467;wait idle;click 290 467;wait idle;click 972 744;wait idle"
+scenario+=";click 219 129;wait idle;click 968 740;wait idle;click 964 723;wait idle;hash"
+scenario+=";key shift+RETURN;wait idle;hash;quit"
+
+# The autosaves of the five turns up to the idleworkers save's, which the
+# rotation session starts with, and the newgame session too.
+seeded="1325 1330 1335 1340 1345"
+rotation="$load$(returns 3);hash;quit"
+# The Marauder that the battles session sends first takes Arbela (declaring
+# war: "I said DO IT", Return; then keep the city and close it), the turn
+# ends; close the win's messages and the leaders' screen, skip to the end of
+# the replay, close the next three screens and the Campaigns screen, and
+# leave for the main menu ("Good! I'm done!").
+campaign="$load;hash;click 510 373 right;wait idle;click 600 450;wait idle;key g;wait idle"
+campaign+=";move 575 405;wait idle;click 575 405;wait idle;click 660 244;wait idle$(returns 2);key ESCAPE;wait idle"
+campaign+=";key shift+RETURN;wait idle;key shift+RETURN;wait idle$(returns 2);click 988 32;wait idle;wait 10000"
+campaign+=";click 628 407;wait idle"
+for _ in {1..3}; do campaign+=";click 988 742;wait idle;wait 10000"; done
+campaign+=";click 995 740;wait idle;wait 5000;key RETURN;wait idle;hash;quit"
+
+session benchmark 5 save=saves/benchmark_civ3complete.SAV script="$benchmark"
+session doomstacked 2 save=saves/doomstacked_gog.SAV script="$doomstacked"
+session newgame 2 autosaves=6 seed=saves/idle_workers_gog.SAV seeded="$seeded" script="$newgame"
+session idleworkers 2 save=saves/idle_workers_gog.SAV script="$idleworkers"
+session victory 2 save=saves/hiewatha_close_to_score_win.SAV script="$victory"
+session defeat 2 save=saves/doomstack_almost_dead.sav script="$defeat"
+session skirmish 1 save=saves/doomstacked_gog.SAV script="$skirmish"
+session battles 2 autosaves=2 save=saves/huns_fall_of_rome_battles.SAV script="$battles"
+session amphibious 2 save=saves/huns_amphibious_marauder.SAV script="$amphibious"
+session government 3 autosaves=5 save=saves/iroquois_democracy_war_weary.SAV script="$government"
+session scenario 2 autosaves=2 script="$scenario"
+session rotation 1 autosaves=5 save=saves/idle_workers_gog.SAV seed=saves/idle_workers_gog.SAV seeded="$seeded" \
+	removes="Conquests Autosave 1325 AD.SAV" script="$rotation"
+session campaign 2 autosaves=0 save=saves/huns_victory_point_limit.SAV script="$campaign"

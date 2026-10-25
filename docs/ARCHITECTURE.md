@@ -1506,7 +1506,9 @@ functions and sites of both releases.
   end of anarchy, the start of a scenario with a map, and a campaign's win with the
   Campaigns screen. It hashes the game's autosaves too, and the Hall of Fame's high
   scores and the campaigns' record that a session leaves, from empty files that hide
-  the install's; `tools/tests/savediff.py` shows
+  the install's. The sessions are defined in `tools/tests/golden-sessions.sh`;
+  `golden.sh --sessions=<session>,...` plays only those, and `--list` prints each
+  one's definition and the files it depends on. `tools/tests/savediff.py` shows
   where two such saves differ, by record (`docs/re/saves.md`, "What varies"),
   and leaves out the bytes the game saves without having set them with
   `--unset`, as `golden.sh` hashes the saves with `GOLDEN_UNSET=ignore`.
@@ -1594,7 +1596,9 @@ functions and sites of both releases.
   runs the audit's sessions with and without poison and compares their
   hashes and saved games. `tools/tests/stack-audit.sh`
   runs its sessions and `python -m recomp audit` makes the tables of
-  `docs/re/stack-sites.md`. The audit only watches: the golden master gives
+  `docs/re/stack-sites.md`; it keeps each session's logs in a cache by a key
+  of what that session depends on (`docs/re/stack.md`, "The runs"), so that a
+  session or a save added plays only that one again. The audit only watches: the golden master gives
   the same hashes with it. The HLE writes guest memory past `rc/guest.h` too
   (`ReadFile` reads into it), so around each call of host code the dead bytes
   of the calling frame and of the 0x40 bytes above it are compared, and those
