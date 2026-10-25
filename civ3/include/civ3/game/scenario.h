@@ -87,12 +87,17 @@ struct ScenarioLayout {
 	static constexpr bool partial = true;
 
 	embed<DataIO> io;                  // 0x0000, "BIC ": the saved game's record of 0x124 to 0x32f
-	uint8_t pad0[0x124 - 0x01c];
+	uint8_t rules_kind;                // 0x001c, the default rules it has: 1 conquests.biq's, 2 civ3F.bix's, 0 others
+	uint8_t default_rules_kind;        // 0x001d, the rules_kind of the default rules the load sequence loaded last
+	uint8_t loaded;                    // 0x001e, the last load sequence's load succeeded
+	char rules_file[0x104];            // 0x001f, the default rules' file instead of rules_kind's, or empty
+	uint8_t pad0[0x124 - 0x123];
 	uint32_t biq_size;                 // 0x0124, the BIQ data's bytes
 	char path[0x104];                  // 0x0128, the scenario's folder: its file without the extension
 	char file[0x104];                  // 0x022c, the scenario's file, which set_folder sets the folder from
 	uint8_t path_changed;              // 0x0330, set_folder (or a saved game's record) changed the folder
-	uint8_t pad2[0x333 - 0x331];
+	uint8_t unknown_331;               // 0x0331, set while a saved game's scenario loads, cleared after default rules
+	uint8_t pad2[0x333 - 0x332];
 	char civ3_folder[0x104];           // 0x0333, Civilization III's, with a '\' at its end: empty until it is asked for
 	char ptw_folder[0x104];            // 0x0437, Play the World's, the same
 	uint8_t pad3[0x63f - 0x53b];
@@ -105,7 +110,7 @@ struct ScenarioLayout {
 	int32_t lowest_culture_ratio_index; // 0x0864, its record's index, -1 before
 	int32_t default_government;        // 0x0868, the last GOVT record that is_default, else 0
 	int32_t first_human_player;        // 0x086c, the first LEAD record that is human, or -1 without records
-	uint8_t pad5[0x874 - 0x870];
+	int32_t dated_tech_count;          // 0x0870, the TECH records whose era is not -1
 	int32_t base_unit_type_count;      // 0x0874, the PRTO records that are no other's strategy
 	int32_t building_count;            // 0x0878, BLDG
 	int32_t city_count;                // 0x087c, CITY
@@ -153,13 +158,19 @@ struct ScenarioLayout {
 	gaddr<biq::Terrain> terrains;      // 0x3e20
 	gaddr<biq::Unit> units;            // 0x3e24
 	gaddr<biq::WorldSize> world_sizes; // 0x3e28
-	uint8_t pad7[0x3e64 - 0x3e2c];     // 0x3e2c: the FLAV section's pointer
+	uint32_t flavors;                  // 0x3e2c, the FLAV section's object (docs/re/bic.md, "FLAV")
+	uint8_t pad7[0x3e64 - 0x3e30];
 	embed<Map> map;                    // 0x3e64
 };
+static_assert(offsetof(ScenarioLayout, rules_kind) == 0x001c);
+static_assert(offsetof(ScenarioLayout, default_rules_kind) == 0x001d);
+static_assert(offsetof(ScenarioLayout, loaded) == 0x001e);
+static_assert(offsetof(ScenarioLayout, rules_file) == 0x001f);
 static_assert(offsetof(ScenarioLayout, biq_size) == 0x0124);
 static_assert(offsetof(ScenarioLayout, path) == 0x0128);
 static_assert(offsetof(ScenarioLayout, file) == 0x022c);
 static_assert(offsetof(ScenarioLayout, path_changed) == 0x0330);
+static_assert(offsetof(ScenarioLayout, unknown_331) == 0x0331);
 static_assert(offsetof(ScenarioLayout, civ3_folder) == 0x0333);
 static_assert(offsetof(ScenarioLayout, ptw_folder) == 0x0437);
 static_assert(offsetof(ScenarioLayout, load_path) == 0x063f);
@@ -170,6 +181,7 @@ static_assert(offsetof(ScenarioLayout, lowest_culture_ratio) == 0x0860);
 static_assert(offsetof(ScenarioLayout, lowest_culture_ratio_index) == 0x0864);
 static_assert(offsetof(ScenarioLayout, default_government) == 0x0868);
 static_assert(offsetof(ScenarioLayout, first_human_player) == 0x086c);
+static_assert(offsetof(ScenarioLayout, dated_tech_count) == 0x0870);
 static_assert(offsetof(ScenarioLayout, base_unit_type_count) == 0x0874);
 static_assert(offsetof(ScenarioLayout, building_count) == 0x0878);
 static_assert(offsetof(ScenarioLayout, city_count) == 0x087c);
@@ -216,20 +228,22 @@ static_assert(offsetof(ScenarioLayout, worker_jobs) == 0x3e1c);
 static_assert(offsetof(ScenarioLayout, terrains) == 0x3e20);
 static_assert(offsetof(ScenarioLayout, units) == 0x3e24);
 static_assert(offsetof(ScenarioLayout, world_sizes) == 0x3e28);
+static_assert(offsetof(ScenarioLayout, flavors) == 0x3e2c);
 static_assert(offsetof(ScenarioLayout, map) == 0x3e64);
 static_assert(sizeof(ScenarioLayout) <= 0x24f68);
 
 struct Scenario : View<Scenario, ScenarioLayout> {
 	using View::View;
-	CIV3_FIELDS(io, biq_size, path, file, path_changed, civ3_folder, ptw_folder, load_path, found, sections_loaded,
-	            default_citizen, lowest_culture_ratio, lowest_culture_ratio_index, default_government,
-	            first_human_player, base_unit_type_count, building_count, city_count, citizen_count, colony_count,
+	CIV3_FIELDS(io, rules_kind, default_rules_kind, loaded, rules_file, biq_size, path, file, path_changed,
+	            unknown_331, civ3_folder, ptw_folder, load_path, found, sections_loaded, default_citizen,
+	            lowest_culture_ratio, lowest_culture_ratio_index, default_government, first_human_player,
+	            dated_tech_count, base_unit_type_count, building_count, city_count, citizen_count, colony_count,
 	            culture_count, difficulty_count, era_count, espionage_count, experience_count, resource_count,
 	            government_count, leader_count, unit_type_count, civilization_count, start_location_count, tech_count,
 	            worker_job_count, terrain_count, unit_count, world_size_count, transition_government, version,
 	            old_format, buildings, citizens, cities, colonies, cultures, difficulties, eras, espionage, experience,
 	            game_setup, civilizations, resources, governments, leaders, unit_types, rules, start_locations, techs,
-	            worker_jobs, terrains, units, world_sizes, map)
+	            worker_jobs, terrains, units, world_sizes, flavors, map)
 
 	// The magics a BIQ file can start with: the loader takes all three, and
 	// the writer writes BICQ.

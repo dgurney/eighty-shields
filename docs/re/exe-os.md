@@ -438,7 +438,9 @@ via `FindFirstFileA` (existence test). `FUN_00652130` sets `DAT_00cee930`.
    `LSANS.fot` (deleted), `LSANS.TTF`.
 6. `Sounds\menu\menu1.mp3`, `sounds\Credit Music mix.mp3` (through sound.dll).
 7. `Art\Movies\CivComplete.bik` (resolver, non-fatal; only if `PlayIntro`).
-8. Main menu: `conquests.biq` (BIQ load via CRT `fopen/fread/fseek`, `FUN_005a1ab0`),
+8. Main menu: `conquests.biq` (the scenario's load sequence, 0x005a8660, exploded into
+   `save0.tmp` and read by the loader, 0x005a1ab0, with CRT `fopen/fread/fseek`;
+   `docs/re/bic.md`, "Loading and writing"), `conquests.mb` (the sum of its data),
    `text\Civilopedia.txt`, `text\PediaIcons.txt`, many `Art\*.pcx`, `Art\Animations\*\*.ini`.
 
 ### 3.4 Writes
@@ -874,8 +876,8 @@ The only BinkBuffer fields the exe reads are +0x04 (Height), +0x10 (SurfaceType)
     - `FUN_0049f170` (`_Xlen`, from string ops 00427710/00427920/00427ac0/005c0f80).
     - `FUN_004a2670` (CreateEventA failed).
     - `FUN_004a2830` (CreateEventA or CreateThread failed).
-    - `FUN_00537150`/`FUN_00537750` (save-game chunk version mismatch while loading,
-      called from `FUN_005a1ab0`).
+    - `FUN_00537150`/`FUN_00537750` (a FLAV section's version other than 1, its flavours'
+      and its own reader, called from the scenario loader `FUN_005a1ab0`).
   - None of these are caught. They reach the CRT unhandled filter (0066e680, installed by
     the static init `SetUnhandledExceptionFilter` @0066e6cb) and end in `terminate()`.
     `docs/ARCHITECTURE.md`, "Exceptions", lists every throw site of both releases (Steam's

@@ -68,7 +68,7 @@ struct GameSetupLayout {
 	int32_t plague_max_occurrences;    // 0x1b8c, 1 from reset
 	int32_t unknown_1b90;              // 0x1b90, -1 from reset
 	int32_t unknown_1b94;              // 0x1b94
-	char unknown_name[260];            // 0x1b98, "Unknown" from reset; "conquests" in conquests.biq
+	char unknown_name[260];            // 0x1b98, the scenario's name: "Unknown" from reset, its file's from the load sequence
 	uint8_t retain_culture;            // 0x1c9c
 	uint8_t pad0[0x1ca0 - 0x1c9d];
 	int32_t eruption_period;           // 0x1ca0, 5000 for the older format and where the record ends before it

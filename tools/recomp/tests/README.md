@@ -491,7 +491,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   compressed or not, among the files, the temporary file that compress and
   decompress write through and the DCL callbacks' streams (`saves.py`),
   the autosaves' folder, names and labels with files at the paths they
-  make and in the folder (`autosaves.py`),
+  make and in the folder (`autosaves.py`), BIQ files of sections in any
+  order, cut at a section's end or in a record, with the files of the
+  default rules and conquests.mb, the scenario they load into and the
+  request masks (`scenario_file.py`),
   doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
   infinities and NaNs, but no signalling NaNs on the stack, which QEMU's
@@ -539,7 +542,10 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   calls of the screen, the sound and the main screen, the Save dialog and
   save_game for the dialog's saver and the autosave, whose popup is a
   saves-popup's, the autosaves' formatters of a date, which add a letter of
-  two to the path by the date's year or the queue's result, the removal of a tile's animated effect, which works on a
+  two to the path by the date's year or the queue's result, the readers of
+  the scenario's sections that its loader does not read itself, which read
+  nothing, so that the loader skips their sections, and the swap of two
+  players, which works on the game's scenario, the removal of a tile's animated effect, which works on a
   list of the game's, the queries of who holds a tile and how many units
   are on it, which search the game's lists and answer from the queue (-1 or
   a small player index, small counts), the units'
@@ -751,7 +757,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   games (`saves.py`), and an entry with a `heap` larger than the suite's
   (compress's, for implode's work buffer) gets small files only, whose
   room the heap takes; the autosaves' tests name files at the paths of
-  their autosaves and in their folder (`autosaves.py`); a file's name is its bytes and NULs to the record's
+  their autosaves and in their folder (`autosaves.py`); the scenario file's
+  make some BIQ files, in their records' room or in blocks of their own
+  (`scenario_file.py`); a file's name is its bytes and NULs to the record's
   end, as Windows keeps it, whatever the string it was made from holds
   past its NUL (`files.copy_name`); and now and then a ReadFile or WriteFile
   fails, with an error the platform has, so that the error paths run. A

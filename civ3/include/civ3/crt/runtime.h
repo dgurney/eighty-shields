@@ -55,6 +55,7 @@ int32_t fclose(rc::Cpu& c, gaddr<CrtFile> stream);
 uint32_t fread(rc::Cpu& c, gaddr<void> buffer, uint32_t size, uint32_t count, gaddr<CrtFile> stream);
 uint32_t fwrite(rc::Cpu& c, gaddr<const void> buffer, uint32_t size, uint32_t count, gaddr<CrtFile> stream);
 int32_t fseek(rc::Cpu& c, gaddr<CrtFile> stream, int32_t offset, int32_t origin);
+int32_t ftell(rc::Cpu& c, gaddr<CrtFile> stream);
 void rewind(rc::Cpu& c, gaddr<CrtFile> stream);
 gaddr<char> fgets(rc::Cpu& c, gaddr<char> buffer, int32_t n, gaddr<CrtFile> stream);
 
@@ -99,6 +100,7 @@ CIV3_NATIVE(cdecl, civ3::crt::fclose, fclose);
 CIV3_NATIVE(cdecl, civ3::crt::fread, fread);
 CIV3_NATIVE(cdecl, civ3::crt::fwrite, fwrite);
 CIV3_NATIVE(cdecl, civ3::crt::fseek, fseek);
+CIV3_NATIVE(cdecl, civ3::crt::ftell, ftell);
 CIV3_NATIVE(cdecl, civ3::crt::rewind, rewind);
 CIV3_NATIVE(cdecl, civ3::crt::fgets, fgets);
 CIV3_NATIVE(cdecl, civ3::crt::remove, remove);

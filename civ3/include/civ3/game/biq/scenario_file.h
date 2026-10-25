@@ -1,0 +1,52 @@
+// The scenario file read (civ3/game/biq/scenario_file.cpp, docs/re/bic.md, "The
+// file" and "Loading and writing"): the load sequence, which explodes the
+// file into a temporary one, loads it, and takes the default rules where it
+// has none; the loader, which reads the sections in any order and skips
+// those the request mask does not have; VER#'s reader; and the sum of a
+// file that tells conquests.biq's rules apart.
+//
+// A request mask is five words of bits, as the scenario's sections_loaded
+// has them (docs/re/bic.md, "Sections"): word 0 the rules' sections, 1 the
+// map's, 2 GAME and LEAD, 4 VER#, which the loader reads whatever the mask.
+#pragma once
+
+#include "civ3/crt/runtime.h"
+#include "civ3/game/scenario.h"
+#include "civ3/native.h"
+#include "civ3/view.h"
+
+namespace civ3::biq {
+
+// The load sequence (path, mask): the words of sections_loaded that the mask
+// has cleared, and with word 2 the players and the GAME section reset, with
+// word 1 the map's records; the file exploded, as a BIQ file is, and loaded;
+// then, for a scenario without rules, the default rules loaded (but where
+// the scenario is their file), or its file's sum compared with
+// conquests.mb's, and the first human player moved to the first place. An
+// error box for each result but 0 and 1; the scenario's GAME name from the
+// file's name for those. The loader's result, or 5 where a file of default
+// rules has none.
+int32_t load_sequence(rc::Cpu& c, Scenario s, gaddr<const char> path, gaddr<const uint32_t> mask);
+
+// The loader (path, mask): the file at `path` read into the scenario, the
+// sections that the mask has (and VER#) by their readers, each other one
+// skipped by its records' lengths. 0, or 2 for a file shorter than its
+// magic, 3 for one too large, 4 for a bad magic, 6 where it cannot be
+// opened and 7 for a major version outside 2 to 12, which ends the reading.
+int32_t load_file(rc::Cpu& c, Scenario s, gaddr<const char> path, gaddr<const uint32_t> mask);
+
+// VER#'s record from `file`: its length, then each field while what is left
+// of it holds the field (after the first, with exactly 4 left, the major
+// version rather than the next field), and a seek past the rest.
+void read_version(rc::Cpu& c, BiqVersion version, gaddr<CrtFile> file);
+
+// The Adler-32 of the file at `path` (paths::file_adler32), which the load
+// sequence compares with conquests.mb's.
+uint32_t file_adler32(rc::Cpu& c, Scenario s, gaddr<const char> path);
+
+} // namespace civ3::biq
+
+CIV3_NATIVE(thiscall, civ3::biq::load_sequence, scenario_load_sequence);
+CIV3_NATIVE(thiscall, civ3::biq::load_file, scenario_load_file);
+CIV3_NATIVE(thiscall, civ3::biq::read_version, biq_version_read);
+CIV3_NATIVE(thiscall, civ3::biq::file_adler32, scenario_file_adler32);

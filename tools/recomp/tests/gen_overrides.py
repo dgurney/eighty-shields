@@ -335,6 +335,13 @@ order and register arguments as "<register>=<kind>":
   callback's &size and streams; and saves-vtable and saves-popup
   (globals), the vtable of an object the global starts, and the popup that
   get_popup_form's stub gives;
+- the scenario file (scenario_file.py): biqfile-scenario, the scenario
+  that the loader and the load sequence read into (sections.py's, with the
+  default rules' kind and file and the first human player); biqfile-mask,
+  the request mask; biqfile-path, a BIQ file of the stdio world, with the
+  default rules' files and conquests.mb; and biqfile-title and
+  biqfile-description (globals), the game's scenario's title and
+  description;
 - the autosaves (autosaves.py), all globals: autosaves-folder and
   autosaves-prefix, the strings their paths start with, and
   autosaves-labels, the text labels' table with the autosaves' label,
@@ -479,7 +486,7 @@ from .. import registers
 from ..cfg import RecompileError
 from . import templates as T
 from . import (autosaves, biq, bombard, cities, city_queries, city_turn, dcl, files, flc, formats, heap, path_search,
-               paths, pcx, player_queries, players, rules, saves, sections, unit_queries)
+               paths, pcx, player_queries, players, rules, saves, scenario_file, sections, unit_queries)
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -801,7 +808,8 @@ CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RE
 # sections.py) with what is around it.
 COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
     biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS | unit_queries.KINDS | city_queries.KINDS | \
-    city_turn.KINDS | path_search.KINDS | bombard.KINDS | paths.KINDS | saves.KINDS | autosaves.KINDS
+    city_turn.KINDS | path_search.KINDS | bombard.KINDS | paths.KINDS | saves.KINDS | autosaves.KINDS | \
+    scenario_file.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1658,6 +1666,18 @@ GAME_STUBS = {
     "date_format": Guest(2, RESULT + date_format(("mov eax, dword ptr [esp+16]", "mov eax, dword ptr [eax+0x68]",
                                                   "test al, al", "setnp al")), game=True),
     "date_format_current": Guest(1, RESULT + date_format(("test al, al", "setnp al")), game=True),
+    # What the scenario's loader and load sequence call (civ3/game/biq/scenario_file.cpp):
+    # the readers of the sections that the loader does not read itself
+    # (#160's), which read nothing, so that the loader skips their sections,
+    # and the swap of two players, which works on the game's scenario. The
+    # call log has them with their objects and arguments.
+    **{name: Guest(1, RESULT + ("ret 4",), this=True, game=True) for name in (
+        "scenario_read_buildings", "scenario_read_continents", "scenario_read_difficulties",
+        "scenario_read_espionage", "scenario_read_governments", "scenario_read_leaders", "unit_types_read",
+        "scenario_read_civilizations", "scenario_read_rules", "terrains_read", "scenario_read_worker_jobs",
+        "scenario_read_tiles", "scenario_read_units", "scenario_read_world_characteristics",
+        "scenario_read_world_map", "scenario_read_world_sizes", "flavors_read")},
+    "scenario_swap_players": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     # What a player's production phase calls (civ3/game/player_production.cpp):
     # the direction toward the sea, which it writes (0 to 7, from the
     # result's second byte) through its fourth argument, and the others, which
@@ -1761,7 +1781,16 @@ STUBS = {
               0x004e8390: "main_screen_center_on", 0x004e80e0: "main_screen_center_on_tile",
               0x00564590: "message_log_progress", 0x0059d5b0: "units_set_animations",
               0x0064b4e0: "flush_paint_messages", 0x0059f9d0: "save_file_dialog", 0x0059f1d0: "save_game",
-              0x005ee9c0: "date_format", 0x005eee00: "date_format_current"},
+              0x005ee9c0: "date_format", 0x005eee00: "date_format_current",
+              0x005a2820: "scenario_read_buildings", 0x005a29f0: "scenario_read_continents",
+              0x005a2af0: "scenario_read_difficulties", 0x005a3120: "scenario_read_espionage",
+              0x005a3310: "scenario_read_governments", 0x005a33b0: "scenario_read_leaders",
+              0x005a3470: "unit_types_read", 0x005a3a10: "scenario_read_civilizations",
+              0x005a3bc0: "scenario_read_rules", 0x005a3cb0: "terrains_read", 0x005a41b0: "scenario_read_worker_jobs",
+              0x005a4500: "scenario_read_tiles", 0x005a4610: "scenario_read_units",
+              0x005a4720: "scenario_read_world_characteristics", 0x005a47b0: "scenario_read_world_map",
+              0x005a4800: "scenario_read_world_sizes", 0x00537750: "flavors_read",
+              0x005a77b0: "scenario_swap_players"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -1823,7 +1852,16 @@ STUBS = {
             0x004df9e0: "main_screen_center_on", 0x004df700: "main_screen_center_on_tile",
             0x00558700: "message_log_progress", 0x0058ff50: "units_set_animations",
             0x00626920: "flush_paint_messages", 0x00592380: "save_file_dialog", 0x00591bb0: "save_game",
-            0x005df2b0: "date_format", 0x005df5d0: "date_format_current"},
+            0x005df2b0: "date_format", 0x005df5d0: "date_format_current",
+            0x00594ff0: "scenario_read_buildings", 0x005951c0: "scenario_read_continents",
+            0x005952c0: "scenario_read_difficulties", 0x005958f0: "scenario_read_espionage",
+            0x00595ae0: "scenario_read_governments", 0x00595b80: "scenario_read_leaders",
+            0x00595c40: "unit_types_read", 0x005961f0: "scenario_read_civilizations",
+            0x005963a0: "scenario_read_rules", 0x00596490: "terrains_read", 0x00596990: "scenario_read_worker_jobs",
+            0x00596ce0: "scenario_read_tiles", 0x00596de0: "scenario_read_units",
+            0x00596ef0: "scenario_read_world_characteristics", 0x00596f80: "scenario_read_world_map",
+            0x00596fd0: "scenario_read_world_sizes", 0x0052d2c0: "flavors_read",
+            0x00599cf0: "scenario_swap_players"},
 }
 
 
@@ -1957,6 +1995,8 @@ def parse_kind(text: str) -> Kind:
     if base in saves.KINDS and not param:
         return Kind(text, base, saves.GUESTS.get(base, ()))
     if base in autosaves.KINDS and not param:
+        return Kind(text, base)
+    if base in scenario_file.KINDS and not param:
         return Kind(text, base)
     if base in (*COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
@@ -2865,6 +2905,12 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             for j, (_, k) in enumerate(args):
                 if k.base == base:
                     vals[j] = autosaves.value(rng, lay, st, world, base, picks[j], ctx)
+        # The scenario file: the scenario's version and the mask before the
+        # file, whose sections depend on them.
+        for base in scenario_file.ORDER:
+            for j, (_, k) in enumerate(args):
+                if k.base == base:
+                    vals[j] = scenario_file.value(rng, lay, st, world, base, picks[j], ctx)
         for j, (_, k) in enumerate(args):
             if k.base == "function-table-end":
                 table, n = ctx["function-table"]
@@ -4139,7 +4185,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         process = frozenset(part for part, users in PROCESS.items() if users & set(stub_of)) | \
             ({"files"} if any(k.base in WORLD_KINDS or k.base in rules.STREAM_KINDS or
                               k.base in ("stdio-world", "biq-stream", "section-file") or k.base in paths.WORLD or
-                              k.base in saves.WORLD or k.base in autosaves.WORLD for _, k in args_) else set())
+                              k.base in saves.WORLD or k.base in autosaves.WORLD or k.base in scenario_file.WORLD
+                              for _, k in args_) else set())
         copied_guests = {f"copy:{n}": copies[f] for n, f in zip(CFLTCVT_TABLE, table)} | \
             {f"copy:{n}": copies[f] for n, f in zip(objects.TILE_WORLD_SLOTS.values(), tile_methods)}
         pushed = tuple((t, copies[t]) for t in sorted({t for f in copied for t in pointed(prog.functions[f])}))

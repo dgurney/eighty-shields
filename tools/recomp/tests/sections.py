@@ -1,7 +1,7 @@
 """The scenario's records for the overrides suite's states (gen_overrides.py):
-the records of the other sections and the GAME and RULE objects in memory
-(world.py), the scenario object that the sections' resize functions and
-readers work on, and BIQ files of records and sections on a stream of the
+the records of the other sections, VER#'s and the GAME and RULE objects in
+memory (world.py), the scenario object that the sections' resize functions
+and readers work on, and BIQ files of records and sections on a stream of the
 stdio world (files.py), for their readers (civ3/game/biq/,
 docs/re/bic.md, "The other sections").
 
@@ -59,13 +59,14 @@ FORMATS = {
     "unit": [("b", 0x20)] + [I] * 5 + [("b", 8), ("b", 0x39), I],
     "rules": [("b", 0x60), ("n", "p"), ("a", "p", 4)] + [I] * 33 + [("b", 12), ("b", 12), I, ("n", "c"),
                                                                    ("a", "c", 0x40)] + [I] * 8,
+    "version": [I, I, I, I, ("b", 0x280), ("b", 0x40)],
     "game": [I, I, ("n", "c"), ("a", "c", 4)] + [I] * 12 + [("b", 28), ("b", 28), ("b", 0x1450), ("a", "c", 4)]
             + [I] * 13 + [("b", 1), ("b", 0x500), ("b", 0x64), I, ("b", 0x104), ("b", 1)] + [I] * 7
             + [("b", 0x104), I, ("b", 1), I, ("b", 1), ("b", 1), I, I, I, I, I],
 }
 TAGS = {"culture": b"CULT", "difficulty": b"DIFF", "era": b"ERAS", "espionage": b"ESPN", "experience": b"EXPR",
         "worker_job": b"TFRM", "world_size": b"WSIZ", "leader": b"LEAD", "city": b"CITY", "colony": b"CLNY",
-        "start_location": b"SLOC", "unit": b"UNIT", "rules": b"RULE", "game": b"GAME"}
+        "start_location": b"SLOC", "unit": b"UNIT", "rules": b"RULE", "game": b"GAME", "version": b"VER#"}
 # The counts the edge states give the arrays: none, one, a few, more than
 # RULE's reader allocates, and negative.
 COUNT_EDGES = [0, 1, 3, 101, M32, 0x40000001]
@@ -79,7 +80,7 @@ LENGTH_EDGES = ["full", 1, 0x10, "empty", 3, "eof"]
 # negative.
 SECTION_COUNT_EDGES = ["expected", 0, 1, "more", "too-many", M32]
 EXPECTED = {"difficulty": 8, "espionage": 9, "worker_job": 10, "world_size": 5, "leader": 3, "unit": 3,
-            "experience": 4, "era": 4, "culture": 6, "rules": 1}
+            "experience": 4, "era": 4, "culture": 6, "rules": 1, "version": 1}
 TOO_MANY = {"worker_job": 14}
 
 # The scenario object's fields that the code here uses (scenario.h).
@@ -132,6 +133,7 @@ OBJECTS = {
     "leader": (0x6C, [(0x34, 0x54, 8), (0x3C, 0x50, 4)]),
     "rules": (0x138, [(0x68, 0xC4, 4), (0x110, 0x118, 0x40)]),
     "game": (0x3100, [(0x08, 0x10, 4), (0x0C, 0x10, 4)]),
+    "version": (0x2D4, []),
 } | {k: (v[2], []) for k, v in SECTIONS.items() if k not in ("city", "leader")}
 
 KINDS = {"section-object": 6, "section-scenario": len(VERSIONS), "section-file": 64, "section-version": len(FLOAT_VERSIONS),

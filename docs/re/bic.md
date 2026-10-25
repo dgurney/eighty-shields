@@ -31,10 +31,15 @@ Its size is 0x24f68 to 0x24f88 bytes, to the next global (0x00a0ac90 /
 | Field | Offset | Type | What |
 |---|---|---|---|
 | `io` | 0x000 | DataIO | FOURCC "BIC " |
+| `rules_kind` | 0x01c | uint8 | the default rules that the scenario's are: 1 conquests.biq's (the load sequence sets it where the file's Adler-32 is the one conquests.mb holds, and it was 0), 2 civ3F.bix's, which a network game's set-up chooses by a popup (0x0055a5e0: `(choice != 0) + 1`), 0 its own; reading the "BIC " record sets it |
+| `default_rules_kind` | 0x01d | uint8 | the `rules_kind` of the default rules that the load sequence loaded last |
+| `loaded` | 0x01e | uint8 | whether the last load sequence's load gave 0 |
+| `rules_file` | 0x01f | char[0x104] | a file to take the default rules from instead (a network game's `MPRules.tmp`), cleared at each load sequence's end |
 | `biq_size` | 0x124 | uint32 | the BIQ data's bytes: `ftell` at the end of the file in the loader (3, too large, from 0xfffffffe on), what the writer wrote, and in a saved game the bytes that follow its "BIC " record |
 | `path` | 0x128 | char[0x104] | the scenario's folder, its file's path without the extension and with a `\` (`scenario_set_folder`, `docs/re/exe-os.md`, 3.1), in the saved game's record |
 | `file` | 0x22c | char[0x104] | the scenario's file, which `scenario_set_folder` sets the folder from, in the record |
 | `path_changed` | 0x330 | uint8 | `scenario_set_folder` and reading the record set it if `path` differs from the one before |
+| `unknown_331` | 0x331 | uint8 | set while a saved game's scenario loads (0x005a7f40), cleared by the load sequence after the default rules; no read of it found |
 | `civ3_folder`, `ptw_folder` | 0x333, 0x437 | char[0x104] | the folders of Civilization III and Play the World, with a `\` at the end, empty until the resolver or their getters ask for them |
 | `load_path` | 0x63f | char[0x104] | the file the loader reads (`lstrcpynA`); `save0.tmp` after a saved game's load |
 | `found` | 0x743 | char[0x104] | the resolver's result (`scenario_resolve`, `docs/re/exe-os.md`, 3.2) |
@@ -42,7 +47,8 @@ Its size is 0x24f68 to 0x24f88 bytes, to the next global (0x00a0ac90 /
 | `default_citizen` | 0x85c | int32 | the last CTZN record whose first field is set |
 | `lowest_culture_ratio`, `lowest_culture_ratio_index` | 0x860, 0x864 | int32 | the lowest CULT `ratio_percent` and its record (the first of equal ones), which CULT's load sets to 0 and -1 and then finds (0x005a7000 / 0x00599550); 33 and 5 in the benchmark |
 | `default_government` | 0x868 | int32 | the last GOVT record whose `is_default` is set, else 0: Despotism, 1, in the benchmark |
-| `first_human_player` | 0x86c | int32 | the first LEAD record whose `human` is set; -1 without LEAD records (the benchmark's); with records but none human, record 0 is made human and it is 0 |
+| `first_human_player` | 0x86c | int32 | the first LEAD record whose `human` is set; -1 without LEAD records (the benchmark's); with records but none human, record 0 is made human and it is 0. The load sequence moves that player to the first place, outside a network game, and sets it to 0 |
+| `dated_tech_count` | 0x870 | int32 | the TECH records whose era is not -1, which the loader counts |
 | `base_unit_type_count` | 0x874 | int32 | the PRTO records whose `base_type` is -1, which the PRTO reader counts ("PRTO, TERR and GOOD"); a saved game's GAME record of a format before 0x11 sizes an array by it; 124 in the benchmark |
 | counts | 0x878 to 0x8c4 | int32 | one per section (below), compared signed |
 | `transition_government` | 0x8c8 | int32 | the last GOVT record whose `is_transition` is set, else -1: Anarchy, 0 |
@@ -51,10 +57,7 @@ Its size is 0x24f68 to 0x24f88 bytes, to the next global (0x00a0ac90 /
 | arrays | 0xba4 to 0x3e28 | pointers | one per section (below) |
 | `game_setup` | 0xbc8 | 0x3100 bytes | the GAME section's object ("The other sections") |
 | `rules` | 0x3cdc | 0x138 bytes | the RULE section's object ("The other sections") |
-
-Not declared: a byte at 0x1c that reading the "BIC " record sets; at 0x870 the TECH records whose era is not -1;
-and at 0x3e2c the pointer to the FLAV section's records, which are
-nested ("The other sections").
+| `flavors` | 0x3e2c | pointer | the FLAV section's object, whose records are nested ("The other sections") |
 
 ## Sections
 
@@ -361,8 +364,8 @@ The functions are thiscall. Those marked * are hand-written
 (`civ3/game/biq/`, `readable`); the section readers of TECH and CTZN are
 inline in the loader (0x005a1ab0 / 0x00594290: TECH at 0x005a1f59 to
 0x005a1ff4 / 0x00594742 to 0x005947d2, CTZN at 0x005a207b to 0x005a2118 /
-0x00594864 to 0x005948f6), which stays recompiled, as do the records'
-writers and the functions that only call them.
+0x00594864 to 0x005948f6), which is hand-written ("Loading and writing"); the
+records' writers and the functions that only call them stay recompiled.
 
 | Function | Steam | GOG | Convention |
 |---|---|---|---|
@@ -732,7 +735,7 @@ arrays and `unknown_b0` and resets.
 | `plague_earliest_start` to `plague_max_occurrences` | 0x1b78 to 0x1b8c | int32 ×6 | 0, 0, 0, 0, 1, 1 | -700, 5, 100, 80, 1000, 3 | earliest start, variation, duration, strength, grace period and most occurrences **[community]**, which 0x004fe5c0 reads |
 | `unknown_1b90` | 0x1b90 | int32 | -1 | -1 | read with `eruption_period` |
 | `unknown_1b94` | 0x1b94 | int32 | 0 | 0 | |
-| `unknown_name` | 0x1b98 | char[260] | "Unknown" | "conquests" | |
+| `unknown_name` | 0x1b98 | char[260] | "Unknown" | "conquests" | the scenario's name: the load sequence sets it to its file's name, without the folder and the extension, for all but a saved game's |
 | `retain_culture` | 0x1c9c | uint8 | 0 | 0 | **[community]** |
 | `eruption_period` | 0x1ca0 | int32 | 5000 | 5000 | **[community]** |
 | `search_path` | 0x1ca4 | char[0x1450] | | "" | not in the file: the resolver's fantasy folder, which it clears and sets to `Fantasy` for a fantasy scenario |
@@ -892,10 +895,10 @@ A `.biq` file is PKWARE DCL imploded (`conquests.biq` is). The load sequence
 (0x00607470 / 0x005f76c0), which the loader reads with `fread`. After the
 magic, a file is sections, in any order (the loader dispatches on the tag):
 `tag, int32 count`, and count records of `uint32 length` and that many
-bytes. A section whose bit the request mask (uint32[3], the loader's second
-argument) does not have is skipped. Before version 4.00 a CULT section has
-8 bytes more between its tag and its count, which the loader skips whether
-it reads the section or not.
+bytes. A section whose bit the request mask (five words, the loader's second
+argument, as `sections_loaded` has them) does not have is skipped. Before
+version 4.00 a CULT section has 8 bytes more between its tag and its count,
+which the loader skips whether it reads the section or not.
 
 | File offset | Size | What |
 |---|---|---|
@@ -931,12 +934,96 @@ bytes left after 0x04, it skips 0x08 and reads 0x0c.
 
 | Function | Steam | GOG | Convention |
 |---|---|---|---|
-| the loader `(path, uint32 mask[3])`: 0 ok, 2 truncated, 3 too large, 4 bad magic, 6 `fopen` failed, 7 bad version | 0x005a1ab0 | 0x00594290 | thiscall, `ret 8` |
+| the load sequence `(path, uint32 mask[5])`: the loader's result, or 5 where a file of default rules has no rules | 0x005a8660 | 0x0059ab50 | thiscall, `ret 8` |
+| the loader `(path, uint32 mask[5])`: 0 ok, 2 truncated, 3 too large, 4 bad magic, 6 `fopen` failed, 7 bad version | 0x005a1ab0 | 0x00594290 | thiscall, `ret 8` |
+| the Adler-32 of a file `(path)`, read 0x1000 bytes at a time | 0x005a8490 | 0x0059a980 | thiscall (`this` unused), `ret 4` |
 | the writer `(path, uint32 mask[3])` | 0x005a48a0 | 0x00597070 | thiscall, `ret 8` |
-| the load sequence (explode, then load) | 0x005a8660 | 0x0059ab50 | thiscall, `ret 8` |
 | VER#'s reader, writer, reset | 0x005f79d0, 0x005f78d0, 0x005a9080 | 0x005e8180, 0x005e8080, 0x0059b540 | thiscall |
+| the swap of two players' places `(a, b)`: their LEAD records, and the owners of the SLOC, CITY, UNIT and CLNY records that name them | 0x005a77b0 | 0x00599cf0 | thiscall, `ret 8` |
+| a mask's test and set `(word, bits)`, clear, fill (-1), the default rules' file `(by_file)`, whether the default rules are loaded | 0x005a9110, 0x005a9130, 0x005a9150, 0x005a9170, 0x005a9190, 0x005a91c0 | 0x0059b5d0, 0x0059b5f0, 0x0059b610, 0x0059b630, 0x0059b650, 0x0059b680 | thiscall |
 | the "BIC " record's write, read, size | 0x005a7ec0, 0x005a7d90, 0x005a7d60 | 0x0059a3c0, 0x0059a2a0, 0x0059a270 | thiscall |
 | the scenario in a saved game: load ("Scenario::loadFromFileStream"), save ("Scenario::saveToFileStream") | 0x005a7f40, 0x005a80e0 | 0x0059a440, 0x0059a5e0 | thiscall, `ret 4` |
+
+The load sequence, the loader, VER#'s reader and the Adler-32 are hand-written
+(`civ3/game/biq/scenario_file.cpp`, `native`); the section readers they call
+are #160's, the swap and VER#'s reset stay recompiled, and the mask's helpers,
+which only the loader and the sequence call, are inlined in them.
+
+**The loader** clears `old_format`, copies the path to `load_path`
+(`lstrcpynA`, 0x104), opens the file (6 where it cannot) and takes its size
+from `ftell` at its end (3 from 0xfffffffe on). It reads the magic with
+`fread(&x, 1, 4)` (2 where it gets fewer than 4 bytes; 4 for another magic),
+then section after section: it notes `ftell`, reads the tag (the end of the
+file where it gets fewer than 4 bytes, which gives 0), seeks back and
+dispatches. Where the mask has the section's bit (VER# whatever the mask),
+the section's reader reads it and the loader sets the bit in
+`sections_loaded`; VER#, GAME, GOOD, TECH, CTZN, EXPR, ERAS, CULT, SLOC,
+CLNY and CITY it reads itself, `fread(&x, 4, 1)` of the tag and the count,
+the resize to the count and each record's read, the count and the array read
+again before each. TECH's counts `dated_tech_count`; CTZN's sets
+`default_citizen`; EXPR's and ERAS's show the error box of a count other
+than 4 (`BIC_ERROR_EXPR`, `BIC_ERROR_ERAS`) and use the count; CULT's resets
+the lowest culture ratio and finds it after the records; FLAV's reads the
+tag and gives the stream to its object's reader. VER# resets the version
+(12.8), reads its one record, sets `old_format` below 12.03 and the bit
+(4, 0), and ends the load with 7 for a major outside 2 to 12 (unsigned);
+GAME resets its object, reads one record with the version as a float and
+below 12.08 sets 0x40000 in its `rules`, with a debug message. A section
+whose reader leaves the stream where it started (one the mask does not
+have, of an unknown tag, or one its reader does not read) is skipped: the
+tag, CULT's 8 bytes before 4.00, the count, and each record by its length.
+Each tag, count and length that `fread` reads goes to a local of its own in
+the frame, so a file that ends inside one leaves what that local held
+before, which the loader takes for the count or the length (the stack
+audit's static candidates, `docs/re/stack-sites.md`). The loader's debug
+output (the version, its errors) goes to an empty function (0x00403a40 /
+0x005f9920).
+
+**The load sequence** sets the wait cursor, clears the words of
+`sections_loaded` that the mask has set, and with word 2 resizes the LEAD
+records to none, sets `first_human_player` to -1 and resets GAME, with word
+1 resizes SLOC, CITY, UNIT and CLNY to none. It explodes the file into a
+temporary file and loads what decompress gives (the temporary file, or the
+file itself where it cannot be exploded); `loaded` is whether that gave 0.
+Then, after a load of 0:
+
+- without rules (word 0 of `sections_loaded` 0): where the file is that of
+  the default rules (`rules_file`, else civ3F.bix for a `rules_kind` of 2,
+  else conquests.biq; `_stricmp`), 5 and the error box
+  `LOAD_SCENARIO_ERROR_NO_DEFAULT_RULES`, `loaded` cleared; else, unless the
+  default rules are loaded already (`loaded`, a `rules_kind` and
+  `default_rules_kind` equal to it) and there is no `rules_file`, it loads
+  them by itself with the mask `{-1, 0, 0, 0, 0}`, `default_rules_kind` set
+  to `rules_kind` before and after, keeping the game's scenario's title and
+  description (by their addresses, 0x009e6868 and 0x009e65e8 / 0x009c4068
+  and 0x009c3de8), and clears `unknown_331`;
+- with rules: `rules_kind` 0, or 1 where it was 0, by whether the file's
+  Adler-32 is the dword in conquests.mb (0 where it cannot be read). The
+  file is the exploded one: conquests.mb holds the sum of conquests.biq's
+  data, 0xc7248b7a, in both releases;
+- with LEAD or GAME loaded (word 2), LEAD records and a human player after
+  the first, outside a network game: that player swapped one place towards
+  the first at a time, and `first_human_player` 0.
+
+It clears `rules_file`, gives the cursor back, and shows `LOAD_SCENARIO_ERROR`
+for a result below 0 or above 1 but 7, or `LOAD_SCENARIO_ERROR_VERSION` for
+7 (the version as `%d.%02d` in the text parameter); for 0 or 1, unless the
+path is `bic__in_.tmp` (a saved game's scenario), GAME's `unknown_name` gets
+the file's name without its folder and extension. Its copies of the title,
+the path, the name and the description are 0x40, 0x104, 0x104 and 0x280
+bytes of its frame one after the other, below the temporary file, each made
+with `strcpy`: a title without a NUL in its 0x40 bytes goes on with the
+scenario's bytes after it into the path's copy, which then names the
+scenario, and a description without one into the temporary file's name,
+which is then left behind; longer still, the copy runs over the frame's
+exception registration and return address. The hand-written sequence keeps
+those buffers where they are.
+
+The loader's checks of the version are x87 compares, which Steam tests with
+`test ah, 1; je` and GOG with `test ah, 5; jp`: they differ only for a NaN,
+which a version cannot be. The two releases' sequences differ in their
+frames, by a dword: decompress, the loader and the recursion are called 0x900
+bytes below the entry esp in Steam, 0x904 in GOG.
 
 The writer writes "BICQ" with the version 12.8, then the sections that the
 mask has, in this order: BLDG, CTZN, CULT, DIFF, ERAS, ESPN, EXPR, FLAV,
@@ -956,7 +1043,3 @@ ESPN 0x005a3120, GOVT 0x005a3310, LEAD 0x005a33b0, PRTO 0x005a3470, RACE
 0x005961f0, RULE 0x005963a0, TERR 0x00596490, TFRM 0x00596990, TILE
 0x00596ce0, UNIT 0x00596de0, WCHR 0x00596ef0, WMAP 0x00596f80, WSIZ
 0x00596fd0.
-
-The loader's checks of the version are x87 compares, which Steam tests with
-`test ah, 1; je` and GOG with `test ah, 5; jp`: they differ only for a NaN,
-which a version cannot be.

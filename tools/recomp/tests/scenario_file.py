@@ -1,0 +1,408 @@
+"""The scenario file for the overrides suite's states (gen_overrides.py):
+the scenario object that the loader and the load sequence read a file into,
+their request masks, and BIQ files of the stdio world (files.py) with the
+files of the default rules and conquests.mb (civ3/game/biq/scenario_file.cpp,
+docs/re/bic.md, "The file" and "Loading and writing").
+
+A file is the magic and sections in any order: those the loader reads
+itself (VER#, GAME, GOOD, TECH, CTZN, EXPR, ERAS, CULT, SLOC, CLNY and CITY)
+of records of their readers' formats (sections.py, biq.py, rules.py), and
+those of other readers, which are stubs in these tests and read nothing, so
+that the loader skips them by their records' lengths, with records of
+random bytes, and sections of unknown tags. Each record ends where its
+length says, as the loader finds the next section after the last record
+its reader reads (the readers seek past what they do not read). VER# and
+GAME have one record, which is all the loader reads of them (GAME's count
+is 1 where the mask does not have it, which the loader skips by its count),
+and a FLAV
+section is there only where the mask does not have it: the loader reads
+FLAV's tag before its reader, whose stub then leaves the stream inside it.
+A CULT section of a file of a version before 4.00 has its 8 bytes more,
+the version the file's last VER# leaves, or the scenario's.
+
+A file ends after its last section, or inside a record or its length, but
+never inside a section's tag and count: the loader would take what its
+frame held before for the count, which the tester's two sides hold alike,
+but which could make it loop for a long time.
+
+Kinds (README.md, "overrides"):
+
+- biqfile-scenario: the scenario (ecx), sections.py's with a version of
+  sections.VERSIONS, the default rules' kind, the kind it loaded last and
+  whether its last load worked, the file of the default rules (none
+  mostly, or a file of the world), and its first human player around its
+  LEAD records;
+- biqfile-mask: the request mask, five words: all, none, the default
+  rules', a group's, and words of random bits;
+- biqfile-title and biqfile-description (globals): the game's scenario's
+  title and description, which the load sequence keeps across a load of
+  the default rules, with a NUL or without one;
+- biqfile-path: a BIQ file's name: of a few sections, of every kind of
+  section, cut at a section's end or inside a record, of a major version
+  the loader refuses, of a version before 4.00 with CULT sections, of its
+  magic only, shorter than its magic, of a bad magic, without rules (named
+  conquests.biq or not), named bic__in_.tmp, and a name no file has. The world's other files are
+  mostly conquests.biq, civ3F.bix and the scenario's file of default rules,
+  each a file of rules sections, and conquests.mb, with the sum of the
+  file's data or another, or cut short.
+"""
+
+from __future__ import annotations
+
+import random
+import struct
+import zlib
+
+from . import biq, files, rules, sections
+
+M32 = 0xFFFFFFFF
+
+# The scenario's fields that the code here uses (civ3/include/civ3/game/scenario.h).
+RULES_KIND, DEFAULT_RULES_KIND, LOADED, RULES_FILE = 0x1C, 0x1D, 0x1E, 0x1F
+FIRST_HUMAN_PLAYER, LEADER_COUNT, SECTIONS_LOADED = 0x86C, 0x8A4, 0x848
+VERSION = 0x8CC
+MAJOR, MINOR = VERSION + 0xC, VERSION + 0x10
+
+MAGICS = [b"BIC ", b"BICX", b"BICQ"]
+# The sections the loader reads itself, by their tags, with the format of
+# their records; the mask's word and bit of every section.
+INLINE = {b"GOOD": "resource", b"TECH": "TECH", b"CTZN": "CTZN", b"EXPR": "experience", b"ERAS": "era",
+          b"CULT": "culture", b"SLOC": "start_location", b"CLNY": "colony", b"CITY": "city"}
+BITS = {b"BLDG": (0, 0), b"CTZN": (0, 1), b"CULT": (0, 2), b"DIFF": (0, 3), b"ERAS": (0, 4), b"ESPN": (0, 5),
+        b"EXPR": (0, 6), b"GOOD": (0, 7), b"GOVT": (0, 8), b"RULE": (0, 9), b"PRTO": (0, 10), b"RACE": (0, 11),
+        b"TECH": (0, 12), b"TERR": (0, 13), b"TFRM": (0, 14), b"WSIZ": (0, 15), b"FLAV": (0, 16),
+        b"CITY": (1, 0), b"CLNY": (1, 1), b"SLOC": (1, 2), b"UNIT": (1, 3), b"WMAP": (1, 4), b"CONT": (1, 5),
+        b"TILE": (1, 6), b"WCHR": (1, 7), b"GAME": (2, 0), b"LEAD": (2, 1)}
+# The rules' sections, at least one of which a file of default rules has,
+# so that the sequence's load of them does not load the default rules
+# again.
+RULES = [t for t, (w, _) in BITS.items() if w == 0 and t != b"FLAV"]
+STUBBED = [t for t in BITS if t not in INLINE and t not in (b"GAME", b"FLAV")]
+
+# The masks of biqfile-mask's edge states.
+MASKS = [[M32] * 5, [0] * 5, [M32, 0, 0, 0, 0], [M32, M32, M32, 0, 0], [0, M32, 0, 0, 0], [0, 0, M32, 0, 0],
+         [0, 0, 0, 0, M32], [0x10000, 0, 0, 0, 0], None]
+# The files of biqfile-path's edge states.
+PATHS = ["few", "all", "cut-at-section", "cut-in-record", "bad-major", "old", "magic-only", "short", "bad-magic",
+         "no-rules-default", "no-rules", "bic-in-tmp", "none"]
+DEFAULT_FILES = [b"conquests.biq", b"civ3F.bix"]
+# The bytes of a file past which no section is added.
+BUDGET = 0x900
+MB = b"conquests.mb"
+NO_FILE = b"z.biq"
+BIC_IN_TMP = b"bic__in_.tmp"
+# The scenario's file of default rules: none, mostly, or one of the world.
+RULES_FILES = [b"", b"", b"", b"r.bic", b"conquests.biq"]
+# The scenario's own names of the main file, which the sequence takes the
+# scenario's name from.
+NAMES = [b"s.biq", b"d\\s.biq", b"s", b".biq", b"a.b.biq", b"S.BIQ"]
+
+KINDS = {"biqfile-scenario": len(sections.VERSIONS), "biqfile-mask": len(MASKS), "biqfile-path": len(PATHS),
+         "biqfile-title": 2, "biqfile-description": 2}
+# The order the kinds are made in: the scenario's version and the mask
+# before the file, whose CULT and FLAV sections depend on them.
+ORDER = ["biqfile-scenario", "biqfile-mask", "biqfile-path", "biqfile-title", "biqfile-description"]
+# The kinds whose files are the stdio world's.
+WORLD = {"biqfile-path"}
+
+
+def d(v: int) -> bytes:
+    return (v & M32).to_bytes(4, "little")
+
+
+def f32(x: float) -> float:
+    return struct.unpack("<f", struct.pack("<f", x))[0]
+
+
+def version_value(major: int, minor: int) -> float:
+    """The version as the loader computes it on the x87, with 53 bits:
+    `minor` unsigned, times 0.01f, plus `major` signed."""
+    signed = major - (1 << 32) if major & 0x80000000 else major
+    return float(minor) * f32(0.01) + signed
+
+
+def text(rng: random.Random, n: int, nul: bool = True) -> bytes:
+    """A field of n bytes: a name and NULs, or without a NUL."""
+    if not nul:
+        return bytes(rng.choice(b"abcXYZ ") for _ in range(n))
+    return biq.text(rng, n)
+
+
+def record(rng: random.Random, fields: list[bytes], length: str = "whole") -> bytes:
+    """A record of the fields: its length and as many bytes, its fields'
+    (whole), cut at a field, or with bytes after them (longer)."""
+    body = b"".join(fields)
+    if length == "at-field":
+        k = rng.randrange(len(fields) + 1)
+        body = b"".join(fields[:k])
+    elif length == "in-field" and fields:
+        k = rng.randrange(len(fields))
+        cut = sum(len(f) for f in fields[:k]) + (rng.randrange(len(fields[k])) if fields[k] else 0)
+        body = body[:cut]
+    elif length == "longer":
+        body += rng.randbytes(rng.randrange(1, 9))
+    return d(len(body)) + body
+
+
+def length_kind(rng: random.Random) -> str:
+    return rng.choices(("whole", "at-field", "in-field", "longer"), (6, 1, 1, 1))[0]
+
+
+def inline_fields(rng: random.Random, fmt: str) -> list[bytes]:
+    if fmt in ("TECH", "CTZN"):
+        return biq.fields(rng, fmt, rng.choices(range(3), (6, 2, 1))[0])
+    if fmt == "resource":
+        return rules.resource_fields(rng)
+    f = sections.FORMATS[fmt]
+    keys = list(dict.fromkeys(item[1] for item in f if item[0] == "n"))
+    return sections.record_bytes(rng, f, {k: rng.randrange(4) for k in keys})
+
+
+class File:
+    """A BIQ file being made: its bytes, where a cut may go, and the version
+    its VER# sections leave, starting from the scenario's."""
+
+    def __init__(self, rng: random.Random, version: tuple[int, int], mask: list[int]):
+        self.rng = rng
+        self.version = version
+        self.mask = mask
+        self.data = bytearray()
+        self.sections: list[int] = []  # the ends of the sections
+        self.records: list[tuple[int, int]] = []  # each record's span, length and all
+        self.has_rules = False
+
+    def section(self, tag: bytes, count: int, records: list[bytes], padded: bool = False):
+        rng = self.rng
+        self.data += tag
+        if padded:
+            self.data += rng.randbytes(8)
+        self.data += d(count)
+        for r in records:
+            self.records.append((len(self.data), len(self.data) + len(r)))
+            self.data += r
+        self.sections.append(len(self.data))
+        if tag in RULES:
+            self.has_rules = True
+
+    def add(self, tag: bytes):
+        rng = self.rng
+        # The data region holds the scenario and the world too.
+        if len(self.data) > BUDGET:
+            return
+        if tag == b"VER#":
+            self.add_version(rng.choice((12, 12, 11, 4, 3, 2)), rng.choice((8, 3, 2, 0, 99)))
+            return
+        if tag == b"GAME":
+            # Cut before the search folders: whole, the record is 7 KiB,
+            # which the data region has no room for beside the scenario (its
+            # reader's tests have whole ones).
+            fmt = sections.FORMATS["game"]
+            fields = sections.record_bytes(rng, fmt, {"c": rng.randrange(4)})
+            rec = record(rng, fields[:rng.randrange(18)], length_kind(rng))
+            # A skipped GAME section's count is its one record's, as the loader
+            # walks it by the count.
+            count = rng.choice((1, 1, 0, 2)) if self.mask[2] & 1 else 1
+            self.section(tag, count, [rec])
+            return
+        n = rng.choices((0, 1, 2, 3, 4, M32), (1, 3, 3, 2, 2, 1))[0]
+        if tag in (b"EXPR", b"ERAS") and rng.random() < 0.5:
+            n = 4
+        count = n if n != M32 else 0
+        if tag in INLINE:
+            recs = [record(rng, inline_fields(rng, INLINE[tag]), length_kind(rng)) for _ in range(count)]
+        else:
+            recs = [d(k) + rng.randbytes(k) for k in (rng.randrange(0x20) for _ in range(count))]
+        padded = tag == b"CULT" and version_value(*self.version) < 4.0
+        self.section(tag, n, recs, padded)
+
+    def add_version(self, major: int, minor: int):
+        rng = self.rng
+        fields = [rng.randbytes(4), d(0), d(major), d(minor), text(rng, 0x280), text(rng, 0x40)]
+        rec = record(rng, fields, rng.choices(("whole", "at-field", "longer"), (6, 2, 1))[0])
+        # The fields its reader reads (biq::read_version), after its reset
+        # to 12.8.
+        left = int.from_bytes(rec[:4], "little")
+        got = [12, 8]
+        if left >= 4:
+            left -= 4
+            if left > 4:
+                left -= 4
+            if left >= 4:
+                got[0] = major
+                left -= 4
+                if left >= 4:
+                    got[1] = minor
+        self.version = (got[0], got[1])
+        self.section(b"VER#", rng.choice((1, 1, 1, 0, 2)), [rec])
+
+    def cut(self, where: str):
+        """The file cut after a section, or inside a record (or its
+        length)."""
+        rng = self.rng
+        if where == "section" and self.sections:
+            del self.data[rng.choice(self.sections):]
+        elif where == "record" and self.records:
+            lo, hi = rng.choice(self.records)
+            del self.data[rng.randrange(lo, hi):]
+
+
+def tags(rng: random.Random, mask: list[int], n: int) -> list[bytes]:
+    """n sections' tags in any order: known ones mostly, now and then an
+    unknown one; FLAV only where the mask does not have it."""
+    known = [t for t in BITS if t != b"FLAV" or not mask[0] & 0x10000]
+    out = []
+    for _ in range(n):
+        out.append(rng.choice(known) if rng.random() < 0.92 else bytes(rng.choice(b"QZXJ") for _ in range(4)))
+    return out
+
+
+def biq_file(rng: random.Random, version: tuple[int, int], mask: list[int], kind: str) -> bytes:
+    f = File(rng, version, mask)
+    magic = rng.choice(MAGICS)
+    if kind == "bad-magic":
+        magic = rng.choice((b"BICY", b"bic ", b"CIV3", rng.randbytes(4)))
+    f.data += magic
+    if kind in ("magic-only", "bad-magic"):
+        return bytes(f.data) + (rng.randbytes(rng.randrange(8)) if kind == "bad-magic" else b"")
+    if kind == "short":
+        return bytes(f.data[:rng.randrange(4)])
+    if kind in ("no-rules-default", "no-rules"):
+        if rng.random() < 0.5:
+            f.add_version(rng.choice((12, 11)), 8)
+        for t in tags(rng, mask, rng.randrange(4)):
+            if t not in RULES:
+                f.add(t)
+        return bytes(f.data)
+    if kind == "bad-major":
+        f.add_version(rng.choice((13, 1, 0, M32, 0x80000000)), 8)
+    elif kind == "old":
+        f.add_version(rng.choice((3, 2)), rng.choice((99, 5, 0)))
+        f.add(b"CULT")
+    elif rng.random() < 0.7:
+        f.add(b"VER#")
+    if kind == "all":
+        order = list(BITS) + [b"QQQQ"]
+        rng.shuffle(order)
+        for t in order:
+            if t != b"FLAV" or not mask[0] & 0x10000:
+                f.add(t)
+    else:
+        for t in tags(rng, mask, rng.randrange(1, 7) if kind != "few" else rng.randrange(1, 4)):
+            f.add(t)
+    if kind in ("bad-major", "old") and rng.random() < 0.5:
+        f.add(b"CULT")
+    if kind == "cut-at-section":
+        f.cut("section")
+    elif kind == "cut-in-record":
+        f.cut("record")
+    elif kind not in ("few", "all") and rng.random() < 0.2:
+        f.cut(rng.choice(("section", "record")))
+    return bytes(f.data)
+
+
+def rules_file(rng: random.Random, mask: list[int]) -> bytes:
+    """A file of default rules: a few sections, a rules one among them."""
+    f = File(rng, (12, 8), mask)
+    f.data += rng.choice(MAGICS)
+    if rng.random() < 0.5:
+        f.add(b"VER#")
+    for t in [rng.choice(RULES)] + tags(rng, mask, rng.randrange(3)):
+        f.add(t)
+    return bytes(f.data)
+
+
+def put_file(rng: random.Random, lay, st, w: files.World, i: int, name: bytes, data: bytes):
+    """The world's record i a disk file of `name` holding `data`: in the
+    record's room where it fits, else in a block of its own, with bytes
+    after it that a read must not reach."""
+    at, _, cap = w.records[i]
+    if len(data) > cap or not at:
+        cap = len(data) + rng.choice((0, 0x10))
+        at = lay.place(len(data) + 0x10, 0)
+    st.write(at, data + rng.randbytes(min(0x10, cap - len(data)) if cap > len(data) else 0))
+    rec = bytearray(files.FILE_SIZE)
+    rec[files.F_NAME:files.F_NAME + files.NAME_MAX] = name.ljust(files.NAME_MAX, b"\0")
+    for off, v in ((files.F_ATTR, files.ATTR_ARCHIVE), (files.F_SIZE, len(data)), (files.F_DATA, at),
+                   (files.F_CAP, cap), (files.F_TYPE, files.TYPE_DISK)):
+        rec[off:off + 4] = v.to_bytes(4, "little")
+    st.write(w.fs + i * files.FILE_SIZE, bytes(rec))
+    w.files[i] = (name, files.ATTR_ARCHIVE, len(data))
+    w.records[i] = (at, len(data), cap)
+
+
+def string(rng: random.Random, lay, st, s: bytes) -> int:
+    a = lay.place(len(s) + 1, rng.randrange(4))
+    st.write(a, s + b"\0")
+    return a
+
+
+def scenario(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
+    obj = sections.scenario_object(rng, lay, st, edge)
+    major, minor = sections.VERSIONS[edge] if edge is not None else \
+        rng.choice(sections.VERSIONS) if rng.random() < 0.8 else (rng.randrange(2, 13), rng.randrange(100))
+    st.write(obj + MAJOR, d(major) + d(minor))
+    kind = rng.choice((0, 1, 1, 2, rng.getrandbits(8)))
+    loaded_kind = kind if rng.random() < 0.5 else rng.choice((0, 1, 2))
+    st.write(obj + RULES_KIND, bytes([kind, loaded_kind, rng.choice((0, 1, 1))]))
+    rules_name = rng.choice(RULES_FILES)
+    st.write(obj + RULES_FILE, rules_name + b"\0" + rng.randbytes(3))
+    st.write(obj + FIRST_HUMAN_PLAYER, d(rng.choice((-1, 0, 1, 2, 3))))
+    st.write(obj + SECTIONS_LOADED, b"".join(d(rng.choice((0, M32, rng.getrandbits(32)))) for _ in range(5)))
+    ctx["biqfile"] = {"version": (major, minor), "rules-file": rules_name}
+    return obj
+
+
+def mask(rng: random.Random, lay, st, edge: int | None, ctx: dict) -> int:
+    m = MASKS[edge] if edge is not None else rng.choice(MASKS)
+    if m is None or edge is None and rng.random() < 0.4:
+        m = [rng.choice((0, M32, rng.getrandbits(32), 1 << rng.randrange(17))) for _ in range(5)]
+    ctx.setdefault("biqfile", {})["mask"] = m
+    a = lay.place(20, 0)
+    st.write(a, b"".join(d(x) for x in m))
+    return a
+
+
+def path(rng: random.Random, lay, st, w: files.World, edge: int | None, ctx: dict) -> int:
+    c = ctx.get("biqfile", {})
+    version = c.get("version", (12, 8))
+    m = c.get("mask", [M32] * 5)
+    kind = PATHS[edge] if edge is not None else rng.choices(PATHS, (4, 2, 2, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1))[0]
+    data = biq_file(rng, version, m, kind)
+    slots = list(range(files.NFILES))
+    rng.shuffle(slots)
+    name = BIC_IN_TMP if kind == "bic-in-tmp" else b"conquests.biq" if kind == "no-rules-default" else \
+        rng.choice(NAMES)
+    if kind != "none":
+        put_file(rng, lay, st, w, slots.pop(), name, data)
+    else:
+        name = NO_FILE
+    # The files of the default rules, conquests.mb, and now and then another
+    # name the main file's in another case.
+    for other in DEFAULT_FILES + [c.get("rules-file", b"")]:
+        if other and other != name and other not in (n for n, _, _ in w.files) and rng.random() < 0.7:
+            put_file(rng, lay, st, w, slots.pop(), other, rules_file(rng, m))
+    r = rng.random()
+    if r < 0.8:
+        target = data if r < 0.5 else rng.randbytes(8)
+        mb = d(zlib.adler32(target))
+        put_file(rng, lay, st, w, slots.pop(), MB, mb if rng.random() < 0.9 else mb[:rng.randrange(4)])
+    return string(rng, lay, st, name)
+
+
+def words(data: bytes) -> list[int]:
+    return [int.from_bytes(data[o:o + 4], "little") for o in range(0, len(data), 4)]
+
+
+def value(rng: random.Random, lay, st, w: files.World | None, base: str, edge: int | None, ctx: dict):
+    """A value of one of KINDS; a global's is its words."""
+    if base in ("biqfile-title", "biqfile-description"):
+        n = 0x40 if base == "biqfile-title" else 0x280
+        nul = edge == 0 if edge is not None else rng.random() < 0.8
+        return words(text(rng, n, nul))
+    if base == "biqfile-scenario":
+        return scenario(rng, lay, st, edge, ctx)
+    if base == "biqfile-mask":
+        return mask(rng, lay, st, edge, ctx)
+    if w is None:
+        raise RuntimeError(f"a {base} argument needs the stdio world")
+    return path(rng, lay, st, w, edge, ctx)

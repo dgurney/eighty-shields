@@ -782,6 +782,30 @@ autosave_folder = { steam = 0x0074a8a0, gog = 0x0072d848 }
 autosave_prefix = { steam = 0x0074a8a4, gog = 0x0072d84c }
 str_all_files = { steam = 0x0074aa08, gog = 0x0072d9b0, size = 4 }
 str_max_autosaves = { steam = 0x0074aa0c, gog = 0x0072d9b4, size = 14 }
+# The scenario file read (civ3/game/biq/scenario_file.cpp, docs/re/bic.md, "Loading
+# and writing"): the loader's messages of the set-ups for older files of
+# GAME and CULT and the error keys of EXPR's and ERAS's counts; the load
+# sequence's files of default rules, the pointers to the names of
+# conquests.mb (which holds the sum of conquests.biq's data) and of a saved
+# game's scenario file, the error keys of its popups and the format of a
+# version in one.
+str_game_12_08 = { steam = 0x0074abfc, gog = 0x0072dba4, size = 57 }
+str_cult_4_00 = { steam = 0x0074aba0, gog = 0x0072db48, size = 58 }
+str_bic_error_expr = { steam = 0x0074abec, gog = 0x0072db94, size = 15 }
+str_bic_error_eras = { steam = 0x0074abdc, gog = 0x0072db84, size = 15 }
+str_civ3f_bix = { steam = 0x006a25a8, gog = 0x006855d8, size = 10 }
+str_conquests_biq = { steam = 0x006a226c, gog = 0x0068529c, size = 14 }
+conquests_mb_name = { steam = 0x0074aa1c, gog = 0x0072d9c4 }
+bic_in_tmp_name = { steam = 0x0074aa20, gog = 0x0072d9c8 }
+str_load_scenario_error = { steam = 0x0074b528, gog = 0x0072e4b0, size = 20 }
+str_load_scenario_error_version = { steam = 0x0074b53c, gog = 0x0072e4f0, size = 28 }
+str_load_scenario_error_no_default_rules = { steam = 0x0074b560, gog = 0x0072e514, size = 37 }
+str_version_format = { steam = 0x0074b558, gog = 0x0072e50c, size = 8 }
+# The game's scenario's description and title (VER#'s), which the load
+# sequence keeps across the default rules' load by their addresses. The
+# tester keeps them apart: their places would overlap the C runtime's.
+scenario_description = { steam = 0x009e65e8, gog = 0x009c3de8, size = 0x280, apart = true }
+scenario_title = { steam = 0x009e6868, gog = 0x009c4068, size = 0x40, apart = true }
 # The mapped file's vtable (civ3/include/civ3/engine/files.h).
 mapped_file_vtable = { steam = 0x0068f848, gog = 0x006724ac }
 text_indexes = { steam = 0x00cd0040, gog = 0x00cad758, size = 0x490, apart = true }
@@ -1561,7 +1585,7 @@ steam = 0x0066a9c8
 gog = 0x0064c2f8
 args = ["stream"]
 thread = { 8 = "int32", 0xc = "int32" }
-level = "readable"
+level = "native"
 
 [_ftell_lk]
 steam = 0x0066a9ea
@@ -7099,4 +7123,82 @@ recompiled = true
 [date_format_current]
 steam = 0x005eee00
 gog = 0x005df5d0
+recompiled = true
+
+# The scenario file read (civ3/game/biq/scenario_file.cpp, docs/re/bic.md, "The file"
+# and "Loading and writing"): the load sequence, the loader, VER#'s reader
+# and the sum of a file, on the C runtime's streams. The scenario is the
+# sections' readers' (tools/recomp/tests/sections.py) and the files are the
+# stdio world's, among them BIQ files of sections in any order, with the
+# files of the default rules and conquests.mb (tools/recomp/tests/scenario_file.py).
+# The section readers that the loader calls (#160's) and the swap of two
+# players are stubs: a section that its reader does not read the loader
+# skips. decompress's work buffer does not fit in the suite's heap, so the
+# sequence reads the files as they are (the DCL is the saved games' tests').
+
+[scenario_load_sequence]
+steam = 0x005a8660
+gog = 0x0059ab50
+args = ["ecx=biqfile-scenario", "biqfile-path", "biqfile-mask"]
+globals = { str_rb = "image", str_wb = "image", str_temp_format = "image", temp_name_prefix = "image:strings", temp_name_suffix = "image:strings", __lc_handle = "image", str_civ3f_bix = "image", str_conquests_biq = "image", conquests_mb_name = "image:strings", bic_in_tmp_name = "image:strings", str_version_format = "image", multiplayer_state = "enum:7", script_path = "saves-popup", scenario_title = "biqfile-title", scenario_description = "biqfile-description" }
+level = "native"
+
+[scenario_load_file]
+steam = 0x005a1ab0
+gog = 0x00594290
+args = ["ecx=biqfile-scenario", "biqfile-path", "biqfile-mask"]
+globals = { str_rb = "image" }
+level = "native"
+
+[biq_version_read]
+steam = 0x005f79d0
+gog = 0x005e8180
+args = ["ecx=section-object:version", "section-file:version"]
+returns = "none"
+level = "native"
+
+[scenario_file_adler32]
+steam = 0x005a8490
+gog = 0x0059a980
+args = ["path"]
+globals = { str_rb = "image" }
+level = "native"
+
+# What they call that is recompiled: VER#'s reset, the readers of the map's
+# sections and of FLAV, and the swap of two players' places, which moves the
+# first human player to the first.
+
+[biq_version_reset]
+steam = 0x005a9080
+gog = 0x0059b540
+recompiled = true
+
+[scenario_read_continents]
+steam = 0x005a29f0
+gog = 0x005951c0
+recompiled = true
+
+[scenario_read_tiles]
+steam = 0x005a4500
+gog = 0x00596ce0
+recompiled = true
+
+[scenario_read_world_characteristics]
+steam = 0x005a4720
+gog = 0x00596ef0
+recompiled = true
+
+[scenario_read_world_map]
+steam = 0x005a47b0
+gog = 0x00596f80
+recompiled = true
+
+[flavors_read]
+steam = 0x00537750
+gog = 0x0052d2c0
+recompiled = true
+
+[scenario_swap_players]
+steam = 0x005a77b0
+gog = 0x00599cf0
 recompiled = true

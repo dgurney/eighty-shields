@@ -1048,7 +1048,8 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("scenario_set_folder", "keeps the extension's dot", planted_source(
         os.path.join("game", "paths.cpp"), ("dir.resize(dot);", "dir.resize(dot + 1);", 1))),
     ("scenario_find_folder", "takes a file of the name whatever its bytes", planted_source(
-        os.path.join("game", "paths.cpp"), ("&& adler32(c, local) == sum;", "&& (adler32(c, local), true);", 1))),
+        os.path.join("game", "paths.cpp"), ("&& file_adler32(c, local, depth) == sum;",
+                                            "&& (file_adler32(c, local, depth), true);", 1))),
     # Saved games and the files compressed through the DCL (saves.py).
     ("dcl_read_file", "and dcl_write_file keep the count in the size's slot", planted_source(
         os.path.join("game", "save.cpp"), ("count_slot = c.esp + 0xc;", "count_slot = c.esp + 8;", 2))),
@@ -1081,6 +1082,21 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("remove_autosaves", "removes the names it finds outside the folder", planted_source(
         os.path.join("game", "save.cpp"), ("folder + std::string(data.name().get())",
                                            "std::string(data.name().get())", 1))),
+    # The scenario file (scenario_file.py).
+    ("scenario_load_file", "skips a CULT section of an old file without its 8 bytes more", planted_source(
+        os.path.join("game", "biq", "scenario_file.cpp"), ("if (tag == biq::Culture::tag && biq::Version", "if (tag == biq::Era::tag && biq::Version", 1))),
+    ("scenario_load_file", "takes the major version 13", planted_source(
+        os.path.join("game", "biq", "scenario_file.cpp"), ("major > newest_major) r = bad_version;", "major > newest_major + 1) r = bad_version;", 1))),
+    ("scenario_load_file", "counts the techs of no era", planted_source(
+        os.path.join("game", "biq", "scenario_file.cpp"), ("era() != -1) ++s.dated_tech_count();", "era() != 0) ++s.dated_tech_count();", 1))),
+    ("scenario_load_sequence", "keeps the rules' kind where the sum differs", planted_source(
+        os.path.join("game", "biq", "scenario_file.cpp"), ("\t\t\t\ts.rules_kind() = 0;\n", "\t\t\t\ts.rules_kind() = s.rules_kind();\n", 1))),
+    ("scenario_load_sequence", "keeps the temporary file's name from the description's copy", planted_source(
+        os.path.join("game", "biq", "scenario_file.cpp"), ("text(c, description.addr), c.esp - locals_end_at)", "text(c, description.addr), c.esp - temp_at)", 1))),
+    ("biq_version_read", "reads the field after the first with 4 left", planted_source(
+        os.path.join("game", "biq", "scenario_file.cpp"), ("if (left > 4) read(", "if (left >= 4) read(", 1))),
+    ("scenario_file_adler32", "gives the sum less one", planted_source(
+        os.path.join("game", "biq", "scenario_file.cpp"), ("return paths::file_adler32(c, path, 0);", "return paths::file_adler32(c, path, 0) - 1;", 1))),
     # The PCX decoders' (the pcx test, with the edge cases and the lines),
     # each in Steam's code and in GOG's.
     ("pcx_decode8", "and pcx_decode16 take a run one pixel longer", planted_pcx(

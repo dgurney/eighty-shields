@@ -303,13 +303,14 @@ CIV3_CDECL(_fseek_lk) {
 }
 
 // ftell(stream).
-CIV3_CDECL(ftell) {
-	const uint32_t stream = A(0);
-	civ3::call(c, civ3__lock_file, {stream});
-	const uint32_t r = civ3::call(c, civ3__ftell_lk, {stream});
-	civ3::call(c, civ3__unlock_file, {stream});
-	return r;
+int32_t civ3::crt::ftell(rc::Cpu& c, gaddr<CrtFile> stream) {
+	civ3::call(c, civ3__lock_file, {stream.addr});
+	const uint32_t r = civ3::call(c, civ3__ftell_lk, {stream.addr});
+	civ3::call(c, civ3__unlock_file, {stream.addr});
+	return static_cast<int32_t>(r);
 }
+
+CIV3_ADAPTER(ftell, civ3::crt::ftell);
 
 // The handle's position less what the buffer holds unread, or plus what it
 // holds unwritten. In text mode each LF in the buffer counts twice (its

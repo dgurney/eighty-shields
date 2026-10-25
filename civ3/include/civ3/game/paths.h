@@ -31,6 +31,11 @@ gaddr<char> scenario_ptw_folder(rc::Cpu& c, Scenario scenario);
 // folder (without ASCII case), the folder becomes it and the file `path`;
 // path_changed says whether it did.
 void scenario_set_folder(rc::Cpu& c, Scenario scenario, gaddr<const char> path);
+// The Adler-32 of the file at `path`, read 0x1000 bytes at a time into a
+// block of the heap, with the calls `depth` bytes below c.esp: 1 for a file
+// that cannot be opened or is empty, and where the block cannot be
+// allocated.
+uint32_t file_adler32(rc::Cpu& c, gaddr<const char> path, uint32_t depth);
 // The scenario's folder from where a copy of the scenario file `path` is:
 // the first of `path` itself, Scenarios\, Play the World's Scenarios\ and
 // Civilization III's with a file of its name whose Adler-32 is that of

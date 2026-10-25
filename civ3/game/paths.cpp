@@ -144,19 +144,14 @@ void civ3::paths::scenario_set_folder(rc::Cpu& c, Scenario scenario, gaddr<const
 	lstrcpyn(c, scenario.file().addr, path.addr, max_path);
 }
 
-namespace {
+// ------------------------------------------------------------ the scenario file's sum
 
-// The finder's buffer, where the original's frame has it.
-constexpr uint32_t depth = 0x104;
-
-// Adler-32 of the file at `path`, read 0x1000 bytes at a time into a block of
-// the heap: 1 for a file that cannot be opened, or without a block.
-uint32_t adler32(rc::Cpu& c, uint32_t path) {
+uint32_t civ3::paths::file_adler32(rc::Cpu& c, gaddr<const char> path, uint32_t depth) {
 	constexpr uint32_t block_size = 0x1000, base = 65521;
-	const uint32_t block = civ3::direct_at<crt::operator_new>(c, depth, block_size).addr;
+	const uint32_t block = direct_at<crt::operator_new>(c, depth, block_size).addr;
 	uint32_t sum = 1;
-	if (const uint32_t stream = civ3::direct_at<crt::fopen>(c, depth, path, civ3::globals::str_rb).addr) {
-		while (const uint32_t n = civ3::direct_at<crt::fread>(c, depth, block, 1u, block_size, stream)) {
+	if (const uint32_t stream = direct_at<crt::fopen>(c, depth, path, globals::str_rb).addr) {
+		while (const uint32_t n = direct_at<crt::fread>(c, depth, block, 1u, block_size, stream)) {
 			if (!block) {
 				sum = 1;
 				continue;
@@ -168,22 +163,27 @@ uint32_t adler32(rc::Cpu& c, uint32_t path) {
 			}
 			sum = b << 16 | a;
 		}
-		civ3::direct_at<crt::fclose>(c, depth, stream);
+		direct_at<crt::fclose>(c, depth, stream);
 	}
-	if (block) civ3::direct_at<crt::operator_delete>(c, depth, block);
+	if (block) direct_at<crt::operator_delete>(c, depth, block);
 	return sum;
 }
+
+namespace {
+
+// The finder's buffer, where the original's frame has it.
+constexpr uint32_t depth = 0x104;
 
 } // namespace
 
 void civ3::paths::scenario_find_folder(rc::Cpu& c, Scenario scenario, gaddr<const char> path) {
 	const uint32_t local = c.esp - depth;
-	const uint32_t sum = adler32(c, path.addr);
+	const uint32_t sum = file_adler32(c, path, depth);
 	const std::string name = text(c, path.addr);
 	const std::string base = name.substr(name.rfind('\\') + 1);
 	const auto same_file = [&](std::string_view candidate) {
 		put(c, local, candidate);
-		return exists(c, local, depth) && adler32(c, local) == sum;
+		return exists(c, local, depth) && file_adler32(c, local, depth) == sum;
 	};
 	const auto in = [&](gaddr<char> folder) { return text(c, folder.addr) + std::string(scenarios) + base; };
 	const bool found = same_file(name) || same_file(std::string(scenarios) + base) ||
