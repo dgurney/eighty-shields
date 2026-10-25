@@ -33,15 +33,18 @@
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #undef __argc
 #undef __argv
 #undef __mb_cur_max
 #undef _acmdln
 #undef _commode
+#undef _daylight
 #undef _environ
 #undef _fmode
 #undef _pctype
 #undef _pgmptr
+#undef _timezone
 #endif
 
 #include "civ3_names.h"
