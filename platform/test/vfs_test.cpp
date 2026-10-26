@@ -106,6 +106,28 @@ int main() {
 	const auto empty = vfs::to_host("Saves\\EMPTY");
 	CHECK(empty && *empty == saves / "Empty");
 
+	// Outside the install, the host's files are the guest's at their own
+	// path, or below Z:\ for the host's root, without the overlay, and the
+	// guest's names match them without regard to case.
+	const fs::path away = root / "Away";
+	fs::create_directories(away);
+	std::ofstream(away / "Mine.SAV") << "x";
+	const std::string away_guest = vfs::to_guest(away / "Mine.SAV");
+#ifndef _WIN32
+	CHECK(away_guest.starts_with("Z:\\") && away_guest.ends_with("\\Away\\Mine.SAV"));
+#endif
+	const auto mine = vfs::to_host(away_guest.substr(0, away_guest.size() - 8) + "MINE.sav");
+	CHECK(mine && fs::equivalent(*mine, away / "Mine.SAV"));
+	const auto written = vfs::to_host_write(away_guest.substr(0, away_guest.size() - 8) + "New.SAV", false);
+	CHECK(written && written->parent_path() == mine->parent_path() && written->filename() == "New.SAV");
+	CHECK(vfs::list(away_guest.substr(0, away_guest.size() - 9)).size() == 1);
+	CHECK(vfs::remove(away_guest));
+	CHECK(!fs::exists(away / "Mine.SAV"));
+	// A path the guest's code page or MAX_PATH cannot hold has no guest path.
+	CHECK(vfs::guest_path(away / "Mine.SAV"));
+	CHECK(!vfs::guest_path(away / "\xe6\x97\xa5.SAV"));
+	CHECK(!vfs::guest_path(away / std::string(100, 'a') / std::string(100, 'b') / std::string(60, 'c')));
+
 	fs::remove_all(root);
 	if (g_fail) std::printf("%d check(s) failed\n", g_fail);
 	else std::printf("all vfs checks passed\n");

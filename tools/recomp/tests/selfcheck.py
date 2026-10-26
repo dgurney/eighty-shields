@@ -1050,6 +1050,12 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
          "\tfor (const Key& k : keys) write_key(c, setup, k);\n",
          "\tfor (const Key& k : head) write_key(c, setup, k);\n\tfor (const Key& k : keys) write_key(c, setup, k);\n"
          "\twrite_number(c, format_key(c), 2, 0);\n", 1))),
+    # The engine's Windows file box (file_dialog.py).
+    ("file_dialog_open", "gives the path where the name is asked for", planted_source(
+        os.path.join("engine", "file_dialog.cpp"), ("name ? d.title().addr : d.file().addr", "d.file().addr", 1))),
+    ("file_dialog_save", "keeps the folder in the file's name", planted_source(
+        os.path.join("engine", "file_dialog.cpp"),
+        ("slash == std::string::npos ? *chosen : chosen->substr(slash + 1)", "*chosen", 1))),
     # The engine's INI file (ini_file.py).
     ("ini_file_path", "takes a folder and name of 0x200 bytes for too long", planted_source(
         os.path.join("engine", "ini_file.cpp"), ("name.size() + 1 > sizeof", "name.size() + 1 >= sizeof", 1))),

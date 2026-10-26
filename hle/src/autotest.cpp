@@ -18,6 +18,9 @@
 //   wait stable [ms [timeout]]  until the screen has not changed for ms (500;
 //                               60000 ms)
 //   state                       report what the game is doing
+//   dialog /tmp/x/Save.SAV      answer the next file dialog with a host path
+//                               (the rest of the line), or `dialog cancel`
+//                               (platform/dialog.h)
 //   quit                        exit
 //   cancel                      CIV3R_CONTROL only: end the running wait now
 // Steps run one after another from the main thread's message pump. One with a
@@ -43,6 +46,7 @@
 #include "hle/display.h"
 #include "hle/hle.h"
 #include "hle/user.h"
+#include "platform/dialog.h"
 
 #include <SDL3/SDL.h>
 
@@ -210,6 +214,9 @@ std::string parse(const std::vector<std::string>& words, Step& st) {
 		} else {
 			return usage;
 		}
+	} else if (st.cmd == "dialog") {
+		if (a.empty()) return "usage: dialog <host path> | cancel";
+		for (const std::string& w : a) st.text += (st.text.empty() ? "" : " ") + w;
 	} else if (st.cmd == "hash" || st.cmd == "state" || st.cmd == "quit" || st.cmd == "cancel") {
 		if (!a.empty()) return st.cmd + " takes no arguments";
 	} else {
@@ -684,6 +691,9 @@ void start(Step st) {
 			result += hex;
 		}
 		finish(st, now, true, result);
+	} else if (st.cmd == "dialog") {
+		platform::dialog::answer(st.text == "cancel" ? std::nullopt : std::optional<std::string>(st.text));
+		finish(st, now, true, {});
 	} else if (st.cmd == "state") {
 		finish(st, now, true, report());
 	} else if (st.cmd == "quit") {

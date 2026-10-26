@@ -586,6 +586,11 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   without a name), the engine's INI files, their folder, name and section
   null, empty or set, and folders and names around the 0x200 bytes of the
   path (`ini_file.py`; GetCurrentDirectoryA gives the game's folder),
+  the engine's Windows file box, its file to start at, filter, extension
+  and folder, and the dialog's answer, cancelled, a path or a name
+  (`file_dialog.py`; GetSaveFileNameA and GetOpenFileNameA, and the
+  tester's definition of the platform's dialog, `platform/dialog.cpp`,
+  give it),
   doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
   infinities and NaNs, but no signalling NaNs on the stack, which QEMU's

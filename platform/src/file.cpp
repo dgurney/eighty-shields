@@ -390,7 +390,14 @@ Error rename(rc::Cpu& c, uint32_t from_path, uint32_t to_path) {
 		if (!vfs::remove(from_name)) rc::fatal("overlay: cannot hide %s after copying it", from_name.c_str());
 		return Error::none;
 	}
-	if (sys_rename(*from, *to) != 0) return errno == ENOENT ? missing(to_name) : from_errno(errno);
+	if (sys_rename(*from, *to) != 0) {
+		// Onto another file system (a folder outside the install that a file
+		// dialog chose), which MoveFileA does by a copy.
+		if (errno != EXDEV) return errno == ENOENT ? missing(to_name) : from_errno(errno);
+		std::error_code ec;
+		if (!fs::copy_file(*from, *to, ec)) return Error::access_denied;
+		fs::remove(*from, ec);
+	}
 	vfs::invalidate(from->parent_path());
 	vfs::written(to_name);
 	return Error::none;

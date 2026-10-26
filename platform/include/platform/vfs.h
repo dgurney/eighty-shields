@@ -1,8 +1,10 @@
 // Mapping between the guest's Windows paths and host paths.
 //
 // The Civ3 install is presented to the guest as C:\Civ3 (short on purpose:
-// the game keeps paths in small fixed buffers); nothing outside it is
-// visible. Host lookups are case-insensitive, like Windows. Guest paths are
+// the game keeps paths in small fixed buffers). The rest of the host's files
+// are where Wine has them, below Z:\ for the host's root, or on Windows at
+// their own paths; the game reaches them only through the file dialogs
+// (docs/re/exe-os.md, 3.6). The overlay applies only to the install. Host lookups are case-insensitive, like Windows. Guest paths are
 // in code page 1252 and host paths in UTF-8; the conversion happens here.
 #pragma once
 
@@ -29,7 +31,8 @@ std::string absolute(std::string_view guest);
 
 // Host path to read a guest path from. Existing components are matched
 // without regard to case; components that don't exist are kept as written.
-// Empty for paths outside the install.
+// Empty for a path that names no host file (a drive other than C: and Z:,
+// or C: outside the install, but on Windows).
 std::optional<fs::path> to_host(std::string_view guest);
 
 // Host path to write a guest path to. Normally the same as to_host; with an
@@ -57,8 +60,13 @@ void set_overlay(const fs::path& dir);
 bool overlay_active();
 fs::path overlay_dir();
 
-// Guest path for a host path.
+// Guest path for a host path. Characters that code page 1252 lacks become
+// '?'.
 std::string to_guest(const fs::path& host);
+// The same, but none for a path the guest cannot name as it is: with a
+// character that code page 1252 lacks, or of MAX_PATH (260) bytes or more
+// with its NUL, which the ANSI file dialogs refuse.
+std::optional<std::string> guest_path(const fs::path& host);
 
 std::string cwd();
 bool set_cwd(std::string_view guest);

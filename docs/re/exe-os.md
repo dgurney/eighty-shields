@@ -600,12 +600,38 @@ directory.
 
 ### 3.6 Common dialogs (comdlg32)
 
-`GetSaveFileNameA` @00651d6f (`FUN_00651c60`, called @0059fdc7 from the save dialog
-`FUN_0059f9d0`) and `GetOpenFileNameA` @00651ebf (`FUN_00651db0`, called @005a077a from
-the load dialog `FUN_005a0490`). They are used **only when
-INI `WindowsFileBox` != 0** (default 0). Flags 0x180e (OFN_OVERWRITEPROMPT |
-HIDEREADONLY | NOCHANGEDIR | PATHMUSTEXIST | FILEMUSTEXIST), hwndOwner NULL. They can be
-stubbed to "cancel" (return FALSE), or replaced by an SDL file dialog.
+The engine's Windows file box: `file_dialog_save` (Steam 0x00651c60, GOG 0x0062e250,
+`GetSaveFileNameA` @00651d6f, called @0059fdc7 from the save dialog `FUN_0059f9d0`) and
+`file_dialog_open` (Steam 0x00651db0, GOG 0x0062e360, `GetOpenFileNameA` @00651ebf, called
+@005a077a from the load dialog `FUN_005a0490`), thiscall, `ret 8`, the second argument
+unread. They are used **only when INI `WindowsFileBox` != 0** (default 0). The save
+dialog's flags are 0xe
+(OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_NOCHANGEDIR), the load dialog's 0x180e
+(also OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST); hwndOwner NULL. The object
+(`civ3/include/civ3/engine/file_dialog.h`): +0x004 lpstrFile (0x104 bytes), +0x108
+lpstrFileTitle (0x104), +0x310 lpstrFilter, +0x418 lpstrDefExt and +0x41c
+lpstrInitialDir, the last two null where empty. A file title to start at is copied
+into the file first. The result is the file (`al` of the first argument 0) or its
+title, or null for a dialog cancelled. The load dialog gives the dialog `Latest Save`
+to start at, and the dialogs' choice becomes `Latest Save`; the game never opens that
+path itself, and a file that cannot be opened makes `load_game` return 1 and the
+dialog show its error.
+
+Both are hand-written on the host's dialogs (`civ3/engine/file_dialog.cpp`,
+`platform/dialog.h`, #170, `native`): SDL3's, which ask before replacing a file and
+choose only files that are there, as the flags ask, and give a name without an
+extension the default one, as Windows' do. Any folder works, as on Windows: the
+guest names the host's files outside the install as Wine does, below `Z:\` for the
+host's root (on Windows, at their own paths; `platform/vfs.h`), and writes there go to
+the host's file itself, the overlay applying only to the install. A file whose path
+has a character that code page 1252 lacks, or is MAX_PATH bytes or more with its NUL,
+is refused with a message, as the ANSI dialog cannot return it, and the dialog is
+shown again. A rename onto another file system (the save's temporary file onto the
+chosen one) copies, as MoveFileA does. For scripted sessions the script command
+`dialog <host path>` or `dialog cancel` answers the next dialog (`hle/src/autotest.cpp`);
+without an answer and without a display, a dialog is cancelled. The HLE's
+GetSaveFileNameA and GetOpenFileNameA still answer cancel, for the build without
+hand-written code.
 
 ### 3.7 File mapping summary
 

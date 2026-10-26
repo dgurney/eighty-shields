@@ -8456,3 +8456,21 @@ args = ["ecx=ini-file"]
 globals.str_backslash = "image"
 returns = "al"
 level = "native"
+
+# The engine's Windows file box (civ3/engine/file_dialog.cpp,
+# docs/re/exe-os.md, 3.6): the Save and Load screens' dialogs where
+# conquests.ini has WindowsFileBox, on the host's dialogs. The tester's
+# GetSaveFileNameA and GetOpenFileNameA answer as its platform's dialog does
+# (tools/recomp/tests/file_dialog.py): cancelled, a path or a name.
+
+[file_dialog_save]
+steam = 0x00651c60
+gog = 0x0062e250
+args = ["ecx=file-dialog", "bool", "int32"]
+level = "native"
+
+[file_dialog_open]
+steam = 0x00651db0
+gog = 0x0062e360
+args = ["ecx=file-dialog", "bool", "int32"]
+level = "native"

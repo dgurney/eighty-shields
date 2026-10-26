@@ -141,7 +141,8 @@ def header(last: int) -> str:
               "NPROFILE": NPROFILE, "PROFILE_KEY": PROFILE_KEY, "PROFILE_VALUE": PROFILE_VALUE,
               "PROFILE_ENTRY": PROFILE_ENTRY,
               "ATTR_READONLY": ATTR_READONLY, "ATTR_DIRECTORY": ATTR_DIRECTORY, "ATTR_NORMAL": ATTR_NORMAL,
-              "GENERIC_READ": GENERIC_READ, "GENERIC_WRITE": GENERIC_WRITE, "TYPE_DISK": TYPE_DISK} | \
+              "GENERIC_READ": GENERIC_READ, "GENERIC_WRITE": GENERIC_WRITE, "TYPE_DISK": TYPE_DISK,
+              "DIALOG_ANSWER": DATA + 0x88} | \
         {name.lower(): value for name, value in globals().items() if name.startswith("ERROR_")}
     return "// Written by tools/recomp/tests/files.py.\n#pragma once\n#include <cstdint>\n\nnamespace tester_files {\n" + \
         "".join(f"inline constexpr uint32_t {k} = {v:#x};\n" for k, v in consts.items()) + "}\n"

@@ -728,6 +728,16 @@ folders and the font file are files of the stdio world, or not, the labels' tabl
 OK and Cancel at both releases' offsets, and the rest are stubs
 (`tools/recomp/tests/startup.py`).
 
+The engine's Windows file box (`civ3/engine/file_dialog.cpp`, `docs/re/exe-os.md`, 3.6,
+#170), which the Save and Load screens show where conquests.ini has WindowsFileBox, is
+`native` on the platform's file dialogs (`platform/dialog.h`), SDL3's, in the place of
+Windows' common dialogs. A dialog may choose a file anywhere: the guest names the host's
+files outside the install below `Z:\` for the host's root, as Wine does (on Windows, at
+their own paths), and writes there go to the host's files, the overlay applying only to
+the install (`platform/vfs.h`). Scripted sessions answer the dialogs with the `dialog`
+command. In the tester GetSaveFileNameA, GetOpenFileNameA and the tester's definition
+of the platform's dialog give the same answer (`tools/recomp/tests/file_dialog.py`).
+
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that
 work through typed views (below): the map's width, height, wrap flags and

@@ -114,6 +114,38 @@ std::optional<std::vector<std::string>> components(const std::string& a) {
 	return out;
 }
 
+// The host path of an absolute guest path outside the install: on Windows
+// the path itself, and elsewhere, as Wine has it, below the host's root,
+// which is the guest's Z:\. A component without an exact match on the host
+// takes the name of an entry that matches it without regard to case, as
+// Windows' names do; one that matches none is kept as written.
+std::optional<fs::path> outside(const std::string& a) {
+#ifdef _WIN32
+	return fs::path(platform::cp1252::to_utf8(a));
+#else
+	if (a.size() < 3 || to_lower(a.substr(0, 3)) != "z:\\") return std::nullopt;
+	fs::path p = "/";
+	size_t i = 3;
+	while (i < a.size()) {
+		size_t j = a.find('\\', i);
+		if (j == std::string::npos) j = a.size();
+		const std::string comp = a.substr(i, j - i);
+		i = j + 1;
+		if (comp.empty()) continue;
+		std::error_code ec;
+		std::string name = platform::cp1252::to_utf8(comp);
+		if (!fs::exists(p / name, ec))
+			for (auto& e : fs::directory_iterator(p, ec))
+				if (to_lower(guest_name(e.path())) == to_lower(comp)) {
+					name = e.path().filename().string();
+					break;
+				}
+		p /= name;
+	}
+	return p;
+#endif
+}
+
 struct Resolved {
 	fs::path install, overlay; // overlay is empty without an overlay
 	std::string key;           // lower-cased relative path, the whiteout key
@@ -189,15 +221,19 @@ fs::path overlay_dir() {
 }
 
 std::optional<fs::path> to_host(std::string_view guest) {
-	const auto comps = components(absolute(guest));
-	if (!comps) return std::nullopt;
+	const std::string a = absolute(guest);
+	const auto comps = components(a);
+	if (!comps) return outside(a);
 	std::lock_guard lk(g_lock);
 	return visible(resolve(*comps));
 }
 
 std::optional<fs::path> to_host_write(std::string_view guest, bool preserve) {
-	const auto comps = components(absolute(guest));
-	if (!comps) return std::nullopt;
+	const std::string a = absolute(guest);
+	const auto comps = components(a);
+	// Outside the install the overlay has no part: a write goes to the host's
+	// file itself.
+	if (!comps) return outside(a);
 	std::lock_guard lk(g_lock);
 	const Resolved r = resolve(*comps);
 	if (g_overlay.empty()) return r.install;
@@ -222,6 +258,7 @@ std::optional<fs::path> to_host_write(std::string_view guest, bool preserve) {
 
 void written(std::string_view guest) {
 	const auto comps = components(absolute(guest));
+	// Outside the install nothing is cached.
 	if (!comps) return;
 	std::lock_guard lk(g_lock);
 	const Resolved r = resolve(*comps);
@@ -230,8 +267,13 @@ void written(std::string_view guest) {
 }
 
 bool remove(std::string_view guest) {
-	const auto comps = components(absolute(guest));
-	if (!comps) return false;
+	const std::string a = absolute(guest);
+	const auto comps = components(a);
+	if (!comps) {
+		const auto h = outside(a);
+		std::error_code ec;
+		return h && !fs::is_directory(*h, ec) && fs::remove(*h, ec);
+	}
 	std::lock_guard lk(g_lock);
 	const Resolved r = resolve(*comps);
 	std::error_code ec;
@@ -250,11 +292,14 @@ bool remove(std::string_view guest) {
 }
 
 std::vector<Entry> list(std::string_view guest_dir) {
-	const auto comps = components(absolute(guest_dir));
-	if (!comps) return {};
+	const std::string a = absolute(guest_dir);
+	const auto comps = components(a);
 	std::map<std::string, Entry> merged;
 	std::error_code ec;
-	{
+	if (!comps) {
+		if (const auto h = outside(a))
+			for (auto& e : fs::directory_iterator(*h, ec)) merged[to_lower(guest_name(e.path()))] = {guest_name(e.path()), e.path()};
+	} else {
 		std::lock_guard lk(g_lock);
 		const Resolved r = resolve(*comps);
 		for (auto& e : fs::directory_iterator(r.install, ec)) {
@@ -274,17 +319,36 @@ std::vector<Entry> list(std::string_view guest_dir) {
 
 std::string to_guest(const fs::path& host) {
 	std::error_code ec;
-	const fs::path h = fs::weakly_canonical(host, ec);
+	fs::path h = fs::weakly_canonical(host, ec);
+	if (ec) h = host;
 	fs::path inst;
 	{
 		std::lock_guard lk(g_lock);
 		inst = fs::weakly_canonical(g_install, ec);
 	}
 	const std::string hs = h.generic_string(), is = inst.generic_string();
-	if (hs != is && !hs.starts_with(is + "/")) rc::fatal("%s is outside the game install", hs.c_str());
-	std::string out = std::string(kInstallRoot) + platform::cp1252::from_utf8(hs.substr(is.size()));
+	std::string out;
+	if (hs == is || hs.starts_with(is + "/")) {
+		out = std::string(kInstallRoot) + platform::cp1252::from_utf8(hs.substr(is.size()));
+	} else {
+#ifdef _WIN32
+		out = platform::cp1252::from_utf8(hs);
+#else
+		out = "Z:" + platform::cp1252::from_utf8(hs);
+#endif
+	}
 	std::replace(out.begin(), out.end(), '/', '\\');
 	return out;
+}
+
+std::optional<std::string> guest_path(const fs::path& host) {
+	// Every character has a byte of code page 1252, and the path fits in
+	// MAX_PATH with its NUL, as the ANSI file dialogs require.
+	const std::string utf8 = host.generic_string();
+	if (platform::cp1252::to_utf8(platform::cp1252::from_utf8(utf8)) != utf8) return std::nullopt;
+	std::string g = to_guest(host);
+	if (g.size() >= 260) return std::nullopt;
+	return g;
 }
 
 std::string cwd() {

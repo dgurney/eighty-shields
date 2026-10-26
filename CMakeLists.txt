@@ -186,7 +186,7 @@ target_compile_options(rcruntime PRIVATE ${CIV3_WARNINGS})
 
 # The platform under the HLE and the hand-written code: the file system on
 # the host's files and the INI files on it (platform/include/platform/).
-add_library(platform STATIC platform/src/cp1252.cpp platform/src/file.cpp platform/src/ini.cpp platform/src/vfs.cpp)
+add_library(platform STATIC platform/src/cp1252.cpp platform/src/dialog.cpp platform/src/file.cpp platform/src/ini.cpp platform/src/vfs.cpp)
 target_include_directories(platform PUBLIC platform/include)
 target_link_libraries(platform PUBLIC rcruntime SDL3::SDL3)
 target_compile_options(platform PRIVATE ${CIV3_WARNINGS})
