@@ -813,7 +813,11 @@ void common_init(SDL_Window* window, const char* description) {
 	io.LogFilename = nullptr;
 	io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
 	ImGui::StyleColorsDark();
-	const float scale = std::max(1.0f, SDL_GetWindowDisplayScale(window));
+	// ImGui works in window coordinates and the backend already renders them
+	// at the pixel density (2 on a Retina Mac), so only the part of the display
+	// scale that isn't pixel density (Windows' 150%) enlarges the overlay.
+	const float density = SDL_GetWindowPixelDensity(window);
+	const float scale = std::max(1.0f, SDL_GetWindowDisplayScale(window) / (density > 0 ? density : 1.0f));
 	ImGuiStyle& style = ImGui::GetStyle();
 	style.ScaleAllSizes(scale);
 	style.FontScaleDpi = scale;
