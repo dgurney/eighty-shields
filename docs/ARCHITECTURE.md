@@ -1559,8 +1559,9 @@ functions and sites of both releases.
   human combat and diplomacy, a revolution, a palace's upgrade and the
   end of anarchy, the start of a scenario with a map, a campaign's win with the
   Campaigns screen, the start of a scenario from Load Scenario's list, borders
-  that take buildings, and the air missions, transports, great leaders and
-  armies. It hashes the game's autosaves too, and the Hall of Fame's high
+  that take buildings, the air missions, transports, great leaders and
+  armies, and cities raided, flipped, razed, sold from and erupted on with
+  the ends of players. It hashes the game's autosaves too, and the Hall of Fame's high
   scores and the campaigns' record that a session leaves, from empty files that hide
   the install's. The sessions are defined in `tools/tests/golden-sessions.sh`;
   `golden.sh --sessions=<session>,...` plays only those, and `--list` prints each

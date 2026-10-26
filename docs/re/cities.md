@@ -1057,6 +1057,92 @@ timers' allocator, from code below `create_city`'s that is the original's
 on one side and hand-written on the other), and the stub of
 `city_add_citizen` gives the index.
 
+## Capture, culture flip and a player's end
+
+Read from Steam's code (`re/exports/Civ3Conquests.exe.c` and the
+disassembly); the counts are of the golden master's sessions on Steam's
+`build`, from gdb breakpoints on the blocks named below (by the address of
+their first instruction), and agree with the coverage build's call counts.
+The `fate`, `rebuff` and `regicide` sessions (#185) were added to reach
+them.
+
+**`Leader_capture_city(city, unit, by_force, flip)`** (0x0056f6c0 / GOG
+0x00563410, thiscall on the capturing player) decides what happens to a city
+another player enters or wins over; its callers are a unit's move into the
+city (0x005c7a40, 0x005d3180, and the network's 0x00479910: `by_force` 1),
+the culture flip (0x004b9850: `(city, 0, 1, 1)`), the Propaganda mission of
+espionage (0x00532290: `(city, 0, 1, 1)`), a city traded in diplomacy
+(0x0050ca20: `(city, 0, 0, 0)`) and the network's 0x0046c1c0. Its branches:
+
+| Branch | Block | Taken by |
+|---|---|---|
+| the barbarians (player 0): no unit, nothing | 0x0056fb87 | |
+| barbarians: a town (not above the rules' town size) with a building of defence loses it (`BARBARIAN_DESTROY_WALLS`) | 0x0056f758 | fate, rebuff (Neapolis, City Walls) |
+| barbarians: under 11 shields and two citizens or more of the owner's race: one dies (`_POPULATION`) | 0x0056f8ce | fate, rebuff (Pisae) |
+| barbarians: under 11 shields, under two of the owner's race and gold in the treasury: they take the treasury over the owner's city count (`_GOLD`) | 0x0056f94e | fate, rebuff (9 each), borders (10), unitactions (1) |
+| barbarians: 11 shields or more, or no gold: the shields are lost (`_PRODUCTION`) | 0x0056fa79 | fate, rebuff (Ravenna) |
+| flip to the human: `WE_CONVERT_CITY` (`_WITH_WONDER`) asks; the first choice takes the city | 0x0056fd72 | fate, rebuff (Antium) |
+| flip to the human, rebuffed: the city stays, and the owner's player+0x1ec + 0x4c × capturer counts it | 0x0056fe25 | rebuff |
+| flip to an AI that refuses (vtable slot 0x14 false): `THEY_REFUSED_TO_CONVERT_CITY` to a human owner, and the same count | 0x0056fecc | fate (Caesaraugusta) |
+| flip to an AI that accepts, `THEY_CONVERT_CITY` (`_WITH_WONDER`) to a human owner | 0x00570043, 0x00570077 | fate, rebuff (Veii to America) |
+| flip or Propaganda to a human in a network game: the deal is stored (0x00767364) for the network and nothing else | 0x0056fe63, 0x0057005f | multiplayer only |
+| by force: a city of size 1 with one citizen of its owner's race, where the capturer has no culture in it, is destroyed (`WE_DESTROY_CITY_GOLD`, `THEY_DESTROY_CITY_GOLD` to a human owner), `City_raze`, then the owner's end | 0x00570477, 0x0057055b, 0x00570584 | battles (Nisibis, `WE_`); `THEY_` not reached |
+| by force, by the human: `WE_CAPTURE_CITY_GOLD` (`SEIZE_CITY_WITH_WONDER`) asks; the second choice razes (0x0056f620), then the owner's end | 0x00570838, 0x00570881 | battles, campaign (kept); fate, rebuff (Cuzco kept, Madrid razed) |
+| by force, by an AI that razes (vtable slot 0x18 true): `THEY_RAZE_CITY_GOLD` (`CITY_RAZED_WITH_WONDER`) to a human owner, 0x0056f620, the owner's end | 0x005709d4, 0x00570a1b | not reached |
+| by force, by an AI that keeps it: `THEY_CAPTURE_CITY_GOLD` (`CITY_LOST_WITH_WONDER`) to a human owner | 0x00570b42 | defeat, campaign, government; AI from AI in government, idleworkers, rotation, victory |
+| neither: a city traded | 0x0057017f to 0x00570b82 | not reached |
+
+Every branch but the barbarians', the refusals, the razes and the
+network's ends in `Leader_do_capture_city` (0x00570bb0), which for the
+owner's capital loses its spaceship (0x0056f4c0) and makes a new capital
+(0x0044a1a0), as `City_raze` (0x004b5c80) does for a capital it razes:
+fate's Cuzco, the Incas' only city, defeat's last city, and regicide's Rome,
+which the player's end razes. Game::flags 0x400 (elimination) makes the end
+that follows a raze or a destroyed city forced once the owner has lost
+`Game+0x340` cities (its player+0x15b4 counts them); the sessions' games
+are without it. The
+`_WITH_WONDER` texts need a wonder in the city, which none of the captured
+cities has.
+
+**The culture flip** (0x004b9850, a city's each turn, `Game::flags`
+0x8000): a city whose countdown (`unknown_58`) is 0 and which is not its
+owner's capital is tested against each other living player p: its
+citizens of p's race, those of them that resist, and the tiles of the 20
+around it in p's territory less 2, at most 10 in all; doubled with status
+bit 0, doubled where the city's culture of p (`culture[p]`) is above that of
+its owner, times (p's total culture + 1) over (the owner's + 1), 4 at most,
+halved with status bit 1, less the units on its tile times the owner's
+difficulty's `quelled_citizens`. It then flips where the game's random
+number below a distance factor (2000, or from the distances to both
+capitals, 500 to 8000) is below that. A capture sets the countdown to 1 by
+force and 10 for a flip or a trade, and at least that in the other players'
+cities around it. The AI's slot 0x14 (0x00445870) accepts a city where it
+is at war with its owner, the city has a wonder (BLDG flag 4) that the
+slot's tests of techs and governments let count, it has citizens of the
+AI's race, or the AI has fewer than twice its optimal
+number of cities (`player_optimal_city_count`): in a game of a few cities
+only a byte-edited city count makes it refuse (`saves/README.md`,
+`rome_city_fate.SAV`).
+
+**`player_landmass_changed(landmass, killer, forced)`** (0x00574d60, GOG
+0x00568950 to confirm) is the player's end; the name is the guess of
+`civ3/overrides.toml`. Its branches:
+
+| Branch | Block | Taken by |
+|---|---|---|
+| the barbarians: returns 0 | 0x00574d72 | (not told apart by its breakpoint, which shares its line) |
+| a player already out: only the network's clean-up | 0x0057584f | |
+| not forced, Game::flags without 0x1800 and a city left: returns 0 | 0x00574db9 | every session (the 161 calls of #184) |
+| no city left (or 0x1800): a unit with PRTO `worker_actions` bit 1 (a Settler) keeps the player in | 0x00574e28, 0x00575601 | campaign, fate, rebuff |
+| with 0x1800 (regicide, mass regicide): only a unit of ability 0x1d (a king) keeps it in, whatever its cities | 0x00574e06 | regicide (22 units, no king) |
+| the end: diplomacy and contacts cleared, its cities razed (`City_raze(killer, 1)`), its colonies, airfields, radar towers and outposts removed, its units killed but for some | 0x00574e55 | defeat, fate, rebuff, regicide |
+| an AI's respawn (Game::flags 0x80, a landmass, player flag 2 clear): a city on the landmass's best free tile (`Leader_create_city`) with units, the kings with 0x1800, flag 2 set, the player back | 0x00575181 | fate, rebuff (Spain at Barcelona) |
+| the human's end: the game ends (0x004f9fb0) | 0x0057582d | defeat, regicide |
+| an AI's end: `CIV_DESTROYED_BY_PLAYER` (0x004e5870) | 0x00575839 | fate, rebuff (the Incas, whose flag 2 the save sets) |
+
+The respawn's kings (0x1800 with a respawn) are not reached: the regicide
+session's end is the human's, which never respawns.
+
 ## Hand-written
 
 `civ3/game/city.cpp` has the base's constructor and the city's, and the

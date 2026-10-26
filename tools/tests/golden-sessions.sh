@@ -124,6 +124,23 @@
 #   colony, and the borders take two airfields. In the next turn a
 #   Paratrooper boards the Helicopter, which airdrops it, the other Stealth
 #   Bomber bombs Washington, and the turn ends.
+# - fate: saves/rome_city_fate.SAV, the borders save set up in debug mode
+#   with Roman cities, Modern Armor by Madrid and Cuzco, barbarian Horsemen
+#   by four Roman cities, and edited for culture flips, the Incas' end and
+#   an eruption (#185). Veii sells its Temple; the Modern Armor takes Madrid,
+#   Spain's only city, which the player razes, and Cuzco, the Incas', which
+#   the player keeps: Spain comes back with a new city (Game::flags 0x80)
+#   and the Incas, already come back once, are destroyed. In the turns that
+#   follow, the barbarians raid Neapolis (its walls), Pisae (a citizen),
+#   Ravenna (its production) and other cities (their gold), the volcano by
+#   Lugdunum erupts and destroys Byzantium, Veii goes over to America by its
+#   culture, Antium comes over to Rome, which takes it, and Caesaraugusta
+#   goes over to America, which refuses it.
+# - rebuff: fate's save and turns up to Antium's flip, which the player
+#   rebuffs; the AI plays its turn.
+# - regicide: saves/rome_regicide.SAV, fate's save with Game::flags 0x800
+#   (regicide) set. The turn ends: Rome has no king, so the first check of
+#   its end ends it, razing its cities, and the game ends.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -303,6 +320,32 @@ unitactions+=";key z;wait idle;key b;wait idle;move 512 766;wait 1500;move 512 5
 unitactions+=";move 505 340;wait idle;click 505 340;wait idle;wait 2000;key z;wait idle;key h;wait idle"
 unitactions+=";key shift+RETURN;wait idle$(returns 6);hash;quit"
 
+# Veii's city screen (its menu's Zoom): sell the Temple (the improvement's
+# menu, Return confirms). On the zoomed-out map, the Modern Armor by Madrid
+# takes it (declaring war: "I said DO IT", Return) and razes it ("We don't
+# want it"); the one by Cuzco takes it (declaring war) and keeps it, its city
+# screen closes and the Incas' end is shown.
+fate="$load;hash;click 512 390 right;wait idle;click 565 519;wait idle;click 50 538 right;wait idle;click 75 548;wait idle"
+fate+=";key RETURN;wait idle;click 975 40;wait idle"
+fate+=";key z;wait idle;key z;wait idle;click 97 707;wait idle;click 448 465 right;wait idle;click 520 508;wait idle;key g;wait idle"
+fate+=";move 512 445;wait idle;click 512 445;wait idle;click 660 244;wait idle;key RETURN;wait idle;click 795 290;wait idle"
+fate+=";key RETURN;wait idle;click 196 729;wait idle;click 445 525 right;wait idle;click 520 568;wait idle;key g;wait idle"
+fate+=";move 512 505;wait idle;click 512 505;wait idle;click 660 244;wait idle$(returns 4);hash"
+# The turns end on the main screen (shift+Return) and Return answers the
+# rest: the raids, America's and Spain's complaints about the troops in
+# their territory (once "Our mistake"), Veii's flip to America, the
+# eruption, and Antium's to Rome, which fate takes (Return: "Great! Install
+# a new governor") and rebuff rebuffs; fate plays on to Caesaraugusta's flip,
+# which America refuses.
+flips=";key shift+RETURN;wait idle$(returns 16);key shift+RETURN;wait idle$(returns 10)"
+flips+=";key shift+RETURN;wait idle;key shift+RETURN;wait idle"
+rebuff="$fate$flips;click 800 290;wait idle;key RETURN;wait idle;hash;quit"
+fate+="$flips$(returns 2);key shift+RETURN;wait idle$(returns 2);click 470 508;wait idle$(returns 8)"
+for _ in 1 2 3; do fate+=";key shift+RETURN;wait idle"; done
+fate+=";key RETURN;wait idle;hash;quit"
+# The turn ends and the player's end follows: the end-of-game screens.
+regicide="$load;hash;key shift+RETURN;wait idle$(returns 7);wait 10000;hash;quit"
+
 session benchmark 5 save=saves/benchmark_civ3complete.SAV script="$benchmark"
 session doomstacked 2 save=saves/doomstacked_gog.SAV script="$doomstacked"
 session newgame 2 autosaves=6 seed=saves/idle_workers_gog.SAV seeded="$seeded" script="$newgame"
@@ -321,3 +364,6 @@ session scenariolist 2 autosaves=2 script="$scenariolist"
 session withdrawal 2 save=saves/doomstacked_gog.SAV script="$withdrawal"
 session borders 3 save=saves/rome_borders_buildings.SAV script="$borders"
 session unitactions 2 autosaves=2 save=saves/rome_unit_actions.SAV script="$unitactions"
+session fate 3 autosaves=5 save=saves/rome_city_fate.SAV script="$fate"
+session rebuff 3 autosaves=4 save=saves/rome_city_fate.SAV script="$rebuff"
+session regicide 2 autosaves=0 save=saves/rome_regicide.SAV script="$regicide"
