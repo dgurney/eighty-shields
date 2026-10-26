@@ -49,7 +49,9 @@ session too: for them the menu calls hosting at once, and sets the game
 type at 0x009b2a80 / 0x00990390 to 3 or 4 **[which of the two is hot seat:
 guess, from the per-player type 3 that `MP_HOTSEAT_PLAYER_IN_NORMAL_GAME`
 checks]**. Closing is also called from 0x004e8ad0, 0x004fad70, 0x004ff550
-and 0x00574d60 (Steam), when a game ends or the program quits **[guess]**.
+and 0x00574d60 (Steam, a player's end: the person's player destroyed in a
+network game, `docs/re/players.md`), when a game ends or the program quits
+**[guess]**.
 
 So while a game runs, the state is 0 in a single-player game, 4 on the
 machine that hosts a multiplayer game, which a hot seat or PBEM game always

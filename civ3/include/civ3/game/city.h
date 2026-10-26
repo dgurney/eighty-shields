@@ -47,16 +47,16 @@ struct CityBuildings : View<CityBuildings, CityBuildingsLayout> {
 // major 0x0b have them as two bytes.
 struct CityPopulationLayout {
 	embed<DataIO> io;                  // 0x00, "POPD"
-	int32_t unknown_1c;                // 0x1c, 0 to 10 in the benchmark
+	int32_t specialists;               // 0x1c, its citizens of another worker type than the scenario's default [likely]
 	int32_t size;                      // 0x20, the number of citizens
 };
-static_assert(offsetof(CityPopulationLayout, unknown_1c) == 0x1c);
+static_assert(offsetof(CityPopulationLayout, specialists) == 0x1c);
 static_assert(offsetof(CityPopulationLayout, size) == 0x20);
 static_assert(sizeof(CityPopulationLayout) == 0x24);
 
 struct CityPopulation : View<CityPopulation, CityPopulationLayout> {
 	using View::View;
-	CIV3_FIELDS(io, unknown_1c, size)
+	CIV3_FIELDS(io, specialists, size)
 };
 
 // A set of up to 256 bits ("BITM"), one per improvement in a city's: its
@@ -545,6 +545,30 @@ void release_animation(rc::Cpu& c, City city, bool force);
 // went over.
 bool culture_flip(rc::Cpu& c, City city);
 
+// Its razing and losses (civ3/game/city_raze.cpp, docs/re/cities.md,
+// "Razing and losses"). Razed by `player` (C3X's City_raze): its citizens
+// and its owner's orders of it, its ships and aircraft on its tile, its
+// place in the players' cities by landmass and the units' cities, its
+// owner's capital and spaceship, its buildings, area and counts, its slot
+// and trade routes, its tile's road and railroad without their techs, the
+// borders, the replay, its unhappiness to the nearest of its owner's
+// cities where the owner razes it, and unless `ending` (a player's end, which
+// razes its cities) its owner's end checked.
+void raze(rc::Cpu& c, City city, int32_t player, bool ending);
+// Takes `count` of its citizens, each drawn at random among those of a race
+// (any for -1), with its tiles' yields, food and happiness anew; with
+// `count_nationals` each counted against its city's owner by its nation's
+// player (relations' 17th). The number taken.
+int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bool count_nationals);
+// Sells an improvement: its owner gets its cost over the RULE's shield cost
+// in gold, and with a tech of flag 0x40 a quarter of its cost goes into an
+// order that is not an improvement other than a plain one (with
+// `set_status`'s byte, status bit 4 set). `set_status`'s whole dword is the
+// cost of an order of no known type.
+void sell_improvement(rc::Cpu& c, City city, int32_t building, uint32_t set_status);
+// Its ships and aircraft on its tile despawned, for `player`.
+void despawn_sea_and_air_units(rc::Cpu& c, City city, int32_t player);
+
 } // namespace cities
 
 // A citizen under a player: owner_race and
@@ -602,3 +626,7 @@ CIV3_NATIVE(thiscall, civ3::cities::release_animation, city_release_animation);
 CIV3_NATIVE(thiscall, civ3::cities::culture_flip, city_culture_flip);
 CIV3_NATIVE(thiscall, civ3::citizens::set_owner, citizen_set_owner);
 CIV3_NATIVE(thiscall, civ3::citizens::set_resisting, citizen_set_resisting);
+CIV3_NATIVE(thiscall, civ3::cities::raze, city_raze);
+CIV3_NATIVE(thiscall, civ3::cities::remove_population, city_remove_population);
+CIV3_NATIVE(thiscall, civ3::cities::sell_improvement, city_sell_improvement);
+CIV3_NATIVE(thiscall, civ3::cities::despawn_sea_and_air_units, city_despawn_sea_and_air_units);

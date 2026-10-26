@@ -46,7 +46,6 @@ CIV3_RECOMPILED(city_count_improvements_with_flag);
 CIV3_RECOMPILED(player_unit_cost);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(player_spawn_at_capital);
-CIV3_RECOMPILED(player_landmass_changed);
 CIV3_RECOMPILED(player_unit_type_lost);
 CIV3_RECOMPILED(player_start_golden_age);
 CIV3_RECOMPILED(race_player);
@@ -668,7 +667,7 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 		method_at(c, depth, civ3_main_screen_select_unit, globals::main_screen, {0, 0});
 	if (!keep_landmass && !keep_landmass_too && !quiet) {
 		const bool regicide = is_king && (game.flags() & regicide_landmass);
-		method_at(c, depth, civ3_player_landmass_changed, p.addr, {u32(int32_t{landmass}), u32(killer), regicide});
+		direct_at<players::check_elimination>(c, depth, p, int32_t{landmass}, killer, regicide);
 	}
 }
 

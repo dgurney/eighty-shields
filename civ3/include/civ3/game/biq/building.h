@@ -112,6 +112,7 @@ struct Building : View<Building, BuildingLayout> {
 		removes_population_pollution = 1u << 5, // mass transit [likely]
 		reduces_buildings_pollution = 1u << 6,
 		reduces_city_corruption = 1u << 8, // a courthouse
+		doubles_city_growth = 1u << 9, // a granary [likely]: a city that changes level keeps some food
 		increases_luxury_trade = 1u << 10, // a marketplace's luxuries make more faces happy
 		allows_city_level_2 = 1u << 11, // a city grows past the town's size with it (an aqueduct)
 		allows_city_level_3 = 1u << 12, // and past the city's (a hospital)

@@ -211,7 +211,7 @@ struct PlayerLayout {
 	int32_t custom_gender;             // 0x11ac, the leader's gender where custom_leader_name is set
 	int32_t custom_198;                // 0x11b0, NewGame's unknown_198
 	uint8_t arrays_allocated;         // 0x11b4, whether the arrays at 0x15dc to 0x15fc, 0x1614 and 0x1618 are
-	int8_t unknown_11b5;               // 0x11b5, -1 from the constructor
+	int8_t destroyed_by;               // 0x11b5, the player that ended it (players::check_elimination); -1 from the constructor
 	uint8_t pad1[2];
 	float unknown_11b8[4];             // 0x11b8
 	int32_t airbase_count;             // 0x11c8, as players_airbase_count
@@ -327,7 +327,7 @@ static_assert(offsetof(PlayerLayout, custom_adjective) == 0x1184);
 static_assert(offsetof(PlayerLayout, custom_gender) == 0x11ac);
 static_assert(offsetof(PlayerLayout, custom_198) == 0x11b0);
 static_assert(offsetof(PlayerLayout, arrays_allocated) == 0x11b4);
-static_assert(offsetof(PlayerLayout, unknown_11b5) == 0x11b5);
+static_assert(offsetof(PlayerLayout, destroyed_by) == 0x11b5);
 static_assert(offsetof(PlayerLayout, unknown_11b8) == 0x11b8);
 static_assert(offsetof(PlayerLayout, airbase_count) == 0x11c8);
 static_assert(offsetof(PlayerLayout, unknown_11cc) == 0x11cc);
@@ -389,7 +389,7 @@ struct Player : View<Player, PlayerLayout> {
 	            science_rate, tax_rate, relations, unknown_b30, unknown_bb0, unknown_c30, unknown_cb0, at_war,
 	            unknown_d50, unknown_d70, unknown_d90, unknown_db0, unknown_e30, contact, treaties, unknown_fb0,
 	            unknown_1030, unknown_10b0, unknown_10f8, custom_leader_name, custom_leader_title,
-	            custom_formal_name, custom_noun, custom_adjective, custom_gender, custom_198, arrays_allocated, unknown_11b5,
+	            custom_formal_name, custom_noun, custom_adjective, custom_gender, custom_198, arrays_allocated, destroyed_by,
 	            unknown_11b8, airbase_count, unknown_11cc, radar_tower_count, outpost_count, unknown_11e4, password,
 	            next_city_name, unknown_130c, unknown_130d, unknown_1330, unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0,
 	            unknown_14f0, unknown_1510, unknown_1530,
@@ -581,6 +581,16 @@ void lose_spaceship(rc::Cpu& c, Player p, int32_t taker);
 // "The culture flip"); 0 toward itself.
 int32_t capital_loss_turns(rc::Cpu& c, Player p, int32_t other);
 
+// Its end (civ3/game/player_end.cpp, docs/re/players.md, "A player's end"),
+// checked once it lost a city or a unit on `landmass` to `killer`: none for
+// the barbarians; unless `forced`, a player of a city or of a unit that
+// founds cities stays, in regicide one of a king. Else its contacts, cities,
+// buildings and units go, an AI starts anew on the landmass once where the
+// game's flags say so, its deals end, and the game ends for the person
+// playing, won by the killer, or for the barbarians by the best score;
+// another's end is a message. Whether it is out of the game.
+bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, bool forced);
+
 } // namespace players
 
 } // namespace civ3
@@ -594,6 +604,8 @@ CIV3_NATIVE(thiscall, civ3::players::raze_captured_city, player_raze_captured_ci
 CIV3_NATIVE(thiscall, civ3::players::choose_capital, player_choose_capital);
 CIV3_NATIVE(thiscall, civ3::players::lose_spaceship, player_lose_spaceship);
 CIV3_NATIVE(thiscall, civ3::players::capital_loss_turns, player_capital_loss_turns);
+
+CIV3_NATIVE(thiscall, civ3::players::check_elimination, player_check_elimination);
 CIV3_NATIVE(thiscall, civ3::players::knows_tech_with_flags, player_knows_tech_with_flags);
 CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_flag, player_count_wonders_with_flag);
 CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_small_flag, player_count_wonders_with_small_flag);

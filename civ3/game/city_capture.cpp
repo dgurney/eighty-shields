@@ -48,10 +48,8 @@ CIV3_RECOMPILED(city_size_level);
 CIV3_RECOMPILED(city_bombard_defence);
 CIV3_RECOMPILED(city_bombard_building);
 CIV3_RECOMPILED(city_count_citizens_of_race);
-CIV3_RECOMPILED(city_remove_population);
 CIV3_RECOMPILED(city_order_cost);
 CIV3_RECOMPILED(city_get_order);
-CIV3_RECOMPILED(city_raze);
 CIV3_RECOMPILED(city_reset_specialists);
 CIV3_RECOMPILED(city_stop_working_tile);
 CIV3_RECOMPILED(city_resisting_citizens);
@@ -64,7 +62,6 @@ CIV3_RECOMPILED(city_ctpg_construct);
 CIV3_RECOMPILED(dataio_assign);
 CIV3_RECOMPILED(citizen_update_resistance);
 CIV3_RECOMPILED(unit_animation_release);
-CIV3_RECOMPILED(player_landmass_changed);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(player_set_capital);
 CIV3_RECOMPILED(player_set_relation);
@@ -290,16 +287,12 @@ bool wonders_param(Cpu& c, uint32_t depth, const City& city) {
 }
 
 // The loser's count of cities lost, and its end checked: in the game of
-// elimination it is out with as many as the game's count. The flag is the
-// low byte of an argument slot that the original reuses (`high` the rest
-// of it, as Steam leaves it; GOG reuses another slot), which the callee
-// reads as a byte.
-void count_loss(Cpu& c, uint32_t depth, const Player& loser, int32_t landmass, int32_t taker, uint32_t high) {
+// elimination it is out with as many as the game's count.
+void count_loss(Cpu& c, uint32_t depth, const Player& loser, int32_t landmass, int32_t taker) {
 	loser.cities_lost() += 1;
 	const Game game = civ3::the_game(c);
 	const bool out = (game.flags() & elimination_games) && loser.cities_lost() >= game.unknown_340()[cities_to_eliminate];
-	civ3::method_at(c, depth, civ3_player_landmass_changed, loser.addr,
-	                {u32(landmass), u32(taker), (high & ~0xffu) | (out ? 1u : 0u)});
+	civ3::direct_at<civ3::players::check_elimination>(c, depth, loser, landmass, taker, out);
 }
 
 } // namespace
@@ -347,8 +340,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 			production = true;
 		} else if (count_owners() > 1) {
 			// A citizen.
-			method_at(c, depth, civ3_city_remove_population, city.addr,
-			          {1, u32(of_player<int32_t>(c, globals::players_race, owner)), 0});
+			direct_at<cities::remove_population>(c, depth, city, 1, of_player<int32_t>(c, globals::players_race, owner), false);
 			if (owner == screen_player(c)) {
 				text_param(c, depth, 0, city.name().addr);
 				text_param(c, depth, 1, tribe_name(c, u));
@@ -501,8 +493,8 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 					popup_text(c, depth, popup, globals::str_they_destroy_city_gold);
 					show(c, depth, popup);
 				}
-				method_at(c, depth, civ3_city_raze, city.addr, {u32(p.id()), 0});
-				count_loss(c, depth, loser, landmass, p.id(), city.addr);
+				direct_at<cities::raze>(c, depth, city, p.id(), false);
+				count_loss(c, depth, loser, landmass, p.id());
 				return false;
 			}
 		} else {
@@ -510,7 +502,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 				relation(loser, p.id(), taken_13) += 1;
 				relation(loser, p.id(), taken_14) += 1;
 			}
-			method_at(c, depth, civ3_city_remove_population, city.addr, {1, none, 0});
+			direct_at<cities::remove_population>(c, depth, city, 1, -1, false);
 		}
 	}
 
@@ -523,7 +515,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 		popup_text(c, depth, popup, wonders ? globals::str_seize_city_with_wonder : globals::str_we_capture_city_gold);
 		if (show(c, depth, popup) != 1) return direct_at<do_capture_city>(c, depth, p, city, involuntary, converted);
 		direct_at<raze_captured_city>(c, depth, p, city);
-		count_loss(c, depth, loser, landmass, p.id(), city.addr);
+		count_loss(c, depth, loser, landmass, p.id());
 		return false;
 	}
 	if (!human(c, p.id()) && static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::slot_18, {city.addr}))) {
@@ -536,7 +528,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 			show(c, depth, popup);
 		}
 		direct_at<raze_captured_city>(c, depth, p, city);
-		count_loss(c, depth, loser, landmass, p.id(), city.addr);
+		count_loss(c, depth, loser, landmass, p.id());
 		return false;
 	}
 	if (owner == screen_player(c)) {
@@ -764,7 +756,7 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	method_at(c, depth, civ3_map_view_refresh, globals::map_view, {u32(int32_t{city.x()}), u32(int32_t{city.y()}), u32(level)});
 	Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 
-	count_loss(c, depth, loser, landmass, p.id(), 0);
+	count_loss(c, depth, loser, landmass, p.id());
 	for (uint32_t k = 1; k < Player::count; ++k) {
 		const Player q = player(c, k);
 		if (game.player_bits() & bit(q.id())) method_at(c, depth, civ3_player_recompute_landmasses, q.addr, {1});
@@ -782,7 +774,7 @@ void raze_captured_city(rc::Cpu& c, Player p, City city) {
 		          {Field<uint32_t>(c.mem, globals::scenario_captured_unit), u32(int32_t{city.x()}), u32(int32_t{city.y()}),
 		           none, none, 0, 0, u32(of_player<int32_t>(c, globals::players_race, city.owner()))});
 	}
-	method_at(c, depth, civ3_city_raze, city.addr, {u32(p.id()), 0});
+	direct_at<cities::raze>(c, depth, city, p.id(), false);
 }
 
 // neighbor_offset's offsets are at -8 and -4.

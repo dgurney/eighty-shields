@@ -719,6 +719,27 @@ game_setup_retain_culture = { steam = 0x009e856c, gog = 0x009c5d6c, size = 1 }
 str_link_open = { steam = 0x00745d38, gog = 0x00728d40, size = 7, apart = true }
 str_link_equals = { steam = 0x00745d34, gog = 0x00728d2c, size = 2, apart = true }
 str_link_close = { steam = 0x00745d20, gog = 0x00728d28, size = 2, apart = true }
+# The razing of cities and a player's end (#188, civ3/game/city_raze.cpp,
+# player_end.cpp): the first player's 17th relation with player 0 and its
+# 0xd50 by other player, from which the citizens' loss and a player's end
+# index the others' (as players_at_war); the RULE's shield cost in gold
+# (0xa0) and starting treasury (0xe4); the GAME section's rules of placing
+# captured units and kings (GameSetup's 0x18 and 0x1c), outside the part of
+# game_setup the tester places; the score below every other (-1.0) that
+# the barbarians' win compares with; the main loop's flags of going back to
+# the menu and of quitting the game (docs/re/exe-os.md), which a person's
+# end sets; and the network game's players, whose ids it compares (eight of
+# 0x644 bytes in Steam, 0x63c in GOG).
+players_relations_17 = { steam = 0x00a7588c, gog = 0x00a5308c }
+players_unknown_d50 = { steam = 0x00a763e8, gog = 0x00a53be8, size = 0x20 }
+scenario_shield_cost_in_gold = { steam = 0x009e9a68, gog = 0x009c7268 }
+scenario_start_gold = { steam = 0x009e9aac, gog = 0x009c72ac }
+game_setup_place_captured_units = { steam = 0x009e68e8, gog = 0x009c40e8, size = 4 }
+game_setup_auto_place_kings = { steam = 0x009e68ec, gog = 0x009c40ec, size = 4 }
+float_minus_1 = { steam = 0x0068864c, gog = 0x0066b54c, size = 4 }
+back_to_menu = { steam = 0x00a4abe0, gog = 0x00a283dc, size = 1 }
+quit_game = { steam = 0x00ce60f4, gog = 0x00cc37bc, size = 4 }
+mp_player_ids = { steam = 0x0093283c, gog = 0x00910274, size = 0x2be0, apart = true }
 str_bomb_succeeded = { steam = 0x0074bf00, gog = 0x0072eeb8, size = 14 }
 str_their_bomb_succeeded = { steam = 0x0074beec, gog = 0x0072eea4, size = 19 }
 str_bombard_succeeded = { steam = 0x0074bed8, gog = 0x0072ee90, size = 17 }
@@ -3898,11 +3919,6 @@ steam = 0x004c8b40
 gog = 0x004c1590
 recompiled = true
 
-[city_remove_population]
-steam = 0x004c18a0
-gog = 0x004ba230
-recompiled = true
-
 [city_bombard_defence]
 steam = 0x004c8270
 gog = 0x004c0c70
@@ -5399,6 +5415,100 @@ steam = 0x00472260
 gog = 0x0046f7e0
 recompiled = true
 
+# The razing of cities, their losses and a player's end (#188,
+# civ3/game/city_raze.cpp, player_end.cpp, docs/re/cities.md, "Razing and
+# losses", docs/re/players.md, "A player's end"): a city razed (C3X's
+# City_raze), its ships and aircraft despawned with it, the trade network's
+# routes without it, its citizens taken (C3X's City_remove_population), a
+# building sold (C3X's City_sell_improvement), and a player's end, which
+# overrides.toml named player_landmass_changed before.
+[city_raze]
+steam = 0x004b5c80
+gog = 0x004aecc0
+args = ["ecx=capture-city", "capture-player", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5" }
+returns = "none"
+level = "native"
+
+[city_despawn_sea_and_air_units]
+steam = 0x004c4390
+gog = 0x004bcd20
+args = ["ecx=capture-city", "capture-player"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5" }
+returns = "none"
+level = "native"
+
+[trade_net_remove_city]
+steam = 0x0058b120
+gog = 0x0057e3d0
+args = ["ecx=trade-net", "int32", "one-of:1,2,3,0,31"]
+returns = "none"
+level = "native"
+
+[city_remove_population]
+steam = 0x004c18a0
+gog = 0x004ba230
+args = ["ecx=turn-city", "one-of:1,1,2,3,0,-1,5", "one-of:0xffffffff,0,1,2", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5", screen_player = "one-of:0,1,2,3" }
+level = "native"
+
+[city_sell_improvement]
+steam = 0x004ba3a0
+gog = 0x004b3400
+args = ["ecx=turn-city", "turn-order-id", "one-of:0,1,0x101,0x7fffff00"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[player_check_elimination]
+steam = 0x00574d60
+gog = 0x00568950
+args = ["ecx=capture-loser", "one-of:0,0,1,-1", "capture-player", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5" }
+level = "native"
+
+# What they call: a player's factor of the food its cities need to grow
+# (C3X's Leader_get_food_cost_factor), the end of its deals with another
+# [guess] and of another's deals of a kind against a player [guess: a
+# military alliance and a trade embargo], the end of a game
+# (docs/re/exe-os.md, "The end of a game"), the network layer's close
+# (docs/re/multiplayer.md), the main screen's message of a player destroyed
+# (CIV_DESTROYED), and the network object's drop of a player [guess].
+[player_food_cost_factor]
+steam = 0x00572460
+gog = 0x005660e0
+recompiled = true
+
+[player_cancel_deals]
+steam = 0x0050a440
+gog = 0x00500830
+recompiled = true
+
+[player_cancel_pact]
+steam = 0x0050d6b0
+gog = 0x00503a10
+recompiled = true
+
+[game_end]
+steam = 0x004f9fb0
+gog = 0x004f0e60
+recompiled = true
+
+[mp_close]
+steam = 0x0049f3e0
+gog = 0x00499940
+recompiled = true
+
+[main_screen_civ_destroyed]
+steam = 0x004e5870
+gog = 0x004dce90
+recompiled = true
+
+[mp_drop_player]
+steam = 0x00472300
+gog = 0x0046f880
+recompiled = true
+
 [unit_type_has_action]
 steam = 0x00439310
 gog = 0x00437730
@@ -5982,18 +6092,6 @@ recompiled = true
 [city_unit_experience]
 steam = 0x004b7120
 gog = 0x004b0160
-recompiled = true
-
-# its razing (C3X's City_raze).
-[city_raze]
-steam = 0x004b5c80
-gog = 0x004aecc0
-recompiled = true
-
-# a player's update of a landmass [guess].
-[player_landmass_changed]
-steam = 0x00574d60
-gog = 0x00568950
 recompiled = true
 
 

@@ -212,7 +212,7 @@ CIV3_THISCALL(player_base_construct, 0) {
 	p.unknown_160c() = nullptr;
 	p.cities_on_landmass() = nullptr;
 	p.arrays_allocated() = 0;
-	p.unknown_11b5() = -1;
+	p.destroyed_by() = -1;
 	for (uint32_t k = 0; k < 4; ++k) p.unknown_11b8()[k] = 0.0f;
 	p.unknown_130c() = 0;
 	p.password().bytes()[0] = 0;

@@ -418,10 +418,11 @@ the names that only C3X gives (`docs/research/community-re.md`) are below.
 | `record_version` | 0x33c | int32 | the GAME record's format: 5 as written, zeroed before a read. Its dates are from 2 on, PLGI from 3, `+0x36c` from 4 and `+0x4e8` from 5 |
 | `date` | 0x370 | Date | a DATE record |
 | `ticks_at_save` | 0x4ec | uint32 | `GetTickCount()` at the last load or save; not saved |
+| `end_kind` | 0x048 | int32 | the kind of the game's end, -1 before it: 6 for retiring, 1 for the person's player destroyed (`docs/re/players.md`, "A player's end") |
+| `winner` | 0x04c | int32 | a player's index that the end compares with the screen player's [likely: the winner's], `docs/re/exe-os.md`, 3.9; a player's end sets it to its killer, or the best score's |
+| `races` | 0x06c | uint32 | a bit per RACE record of a player in the game, which a player's end clears and a new start sets |
 
-Declared but not known: 0x030, 0x040 to 0x053 (0x048 the kind of the game's end, 6 for
-retiring, and 0x04c a player's index that the end compares with the screen player's
-[likely: the winner's], `docs/re/exe-os.md`, 3.9), 0x058, 0x060, 0x06c to
+Declared but not known: 0x030, 0x040 to 0x047, 0x050 to 0x053, 0x058, 0x060, 0x070 to
 0x13f, 0x144, 0x158, 0x15d to 0x263; at 0x268 a value the constructor sets
 to 50000, the game's victory point limit, the new-game setup's at a new game (a save with
 it lowered to 1, `saves/huns_victory_point_limit.SAV`, wins on victory points at the next turn); 0x274 (-1); per-player

@@ -53,7 +53,7 @@ their vtables); the ring (vtable, start, count and `changed` 0); the lists
 at 0x1cd0 and 0x1ed0; the hash table (0, 0, 0, its vtable, 0x1f); the
 base's vtable and the FOURCC "LEAD" (from "lead", `MMIO_TOUPPER`); the ring
 again with `changed` 1; bit 0 of `unknown_15d0` cleared, all its other
-bits kept; the 16 array pointers 0; `arrays_allocated` 0, `unknown_11b5`
+bits kept; the 16 array pointers 0; `arrays_allocated` 0, `destroyed_by`
 -1, `unknown_11b8` 0, `unknown_130c` and `password[0]` 0, `capital_loss_turns` 0,
 `capital_taker` -1; and for each other player the bytes of the byte arrays
 0, the int arrays -1 and the two later lists emptied (their nodes deleted
@@ -279,7 +279,9 @@ A player's capture of a city (C3X's `Leader_capture_city`), the change of
 owner (C3X's `Leader_do_capture_city`), the razing of a city it takes, its
 new capital and the loss of its spaceship are hand-written with the taking
 of cities, at `native` (`civ3/game/city_capture.cpp`, `docs/re/cities.md`,
-"Taking a city").
+"Taking a city"). Its end is
+hand-written at `native` (`civ3/game/player_end.cpp`, "A player's end"
+below).
 
 ## The capital and the spaceship
 
@@ -309,6 +311,123 @@ new capital:
   where one was, a message to the loser on the screen (LOSTSPACESHIP,
   the taker's noun) or to the taker on the screen (DESTROYEDSPACESHIP, the
   loser's adjective), through the popup form's slot 0x170.
+
+## A player's end
+
+`players::check_elimination(landmass, killer, forced)`
+(`player_check_elimination`, Steam 0x00574d60 / GOG 0x00568950, thiscall,
+`ret 0xc`, `civ3/game/player_end.cpp`, at `native`) checks whether a player
+that lost a city or a unit on `landmass` to `killer` is out of the game,
+and ends it if so; eax is 1 where it is out (or was), else 0. `civ3/overrides.toml`
+named it `player_landmass_changed` before #188. Its callers are the capture
+and the change of owner (`docs/re/cities.md`, "Taking a city"), the razing
+(`City_raze`, "Razing and losses"), a unit's despawn (`units::despawn`,
+`docs/re/units.md`), a unit of a city's last citizens
+(`cities::spawn_unit_if_done`) and the rest of its 161 calls of #184's
+count. `forced` is a byte; GOG's partner is its `City_raze`'s call
+(0x004af4b6, where Steam's is at 0x004b6478), with the same code but for
+where the frame keeps two flags and the network's players' size (below).
+The table of its branches and the sessions that take them is in
+`docs/re/cities.md`, "Capture, culture flip and a player's end".
+
+1. The barbarians (id 0) are never out (0). A player not in the game
+   (`Game::player_bits`) goes to the network's clean-up (step 9).
+2. Unless `forced`: outside regicide (`Game::flags` 0x1800) a player of a
+   city (`city_count` above 0) stays (0); else a unit of its whose type's
+   `worker_actions` has bit 1 (founds cities) keeps it, or in regicide one
+   of ability 0x1d (a king, `unit_has_ability`), whatever its cities.
+3. Its contacts: for each other player in the game (by `players_id`),
+   its `unknown_d50` and `unknown_d70` of the other and the other's of it
+   are 0 (`players_unknown_d50`, `players_unknown_d70`) **[guess: what they
+   are]**. Its bits in `Game::human_players` and `player_bits` and its
+   race's in `Game::races` (0x6c, a bit per RACE of a player in the game)
+   are cleared.
+4. Its cities of any citizens are razed (`City_raze(killer, 1)`); its
+   colonies and airbases removed (`colony_remove(0)`, `airfield_remove(0)`),
+   then the trade network's resources recomputed where there was one
+   (`trade_net_recompute_resources(0)`); its radar towers and outposts
+   removed. Its units despawn (`unit_despawn(killer, 0, 0, 1, 0, 0, 0)`,
+   keeping their landmass), but those of ability 0xd **[guess: which]**, and
+   those without hit points (`clamp_int(max_hit_points - damage, 0, 9999)`
+   0) that have no ability 0x12.
+5. **A new start**: an AI's (it was not a person's), on a landmass (not
+   -1), once (its flags' bit 1 clear), in a game whose flags have 0x80.
+   Each tile of the map by index (`tile_count`, the index's row and column
+   by the half width, `idiv`) of the landmass that no one holds
+   (`holder_at(x, y, -1, 1)` -1), with none of the 121 tiles around it
+   (`neighbor_offset` 0 to 0x78, wrapped) in anyone's territory nor
+   occupied by another player's units (`occupier_at(x, y, -1, 1)`), is
+   scored by `Match_ai_eval_city_location` (`game_city_site_ok(x, y,
+   player, 0, 0)`); the best above 0, the first of equals, gets its new city
+   (`Leader_create_city(x, y, -1, -1, 0, 1)`). There it gets three units of
+   the city's defensive type (its `method_20(0, 1)`), one of its
+   `best_unit_type`, the RULE's two start units, its civilization's king
+   (`king_unit`) with regicide where the GAME section places kings (seven
+   with mass regicide, 0x1000), and with the flag games (0x24000) where it
+   places captured units, the RULE's flag unit unless a unit is its flag
+   already: a captive whose race's player (`race_player`, its byte) it is,
+   or one of its race whose type has the AI strategy bit 18. Each through
+   `player_spawn_unit(type, x, y, -1, -1, 0, 0, -1)`. Its treasury is its
+   gold plus ten times the RULE's start (`scenario_start_gold`), set as the
+   treasury's setter sets it; its flag of a new start set, and its bits in
+   the game back; 0. Without a place or a city, the end goes on.
+6. Its deals: with each other player in the game
+   (`player_cancel_deals(other, 0)`, 0x0050a440 / 0x00500830), and each such
+   other's of kinds 1 and 2 with a third against it
+   (`player_cancel_pact(third, kind, player, 0)`, 0x0050d6b0 / 0x00503a10)
+   **[guess: a military alliance and a trade embargo]**. Each other player
+   in the game at war with it (`players_at_war`) and mobilized
+   (`players_mobilized` 1) is no longer, and its cities recompute their
+   yields and happiness.
+7. Its `destroyed_by` (0x11b5, a byte, -1 from the constructor) is the
+   killer. **The person playing** (the screen player): the winner is the
+   killer, but for the barbarians the player of the best score
+   (`score`, a float compared on the x87 from -1.0, strictly above, from
+   player 31 down, of those up to `Game::unknown_144`, not itself) or none
+   (-1). Outside a hotseat game (`Game::is_offline_mp`), the game's
+   `end_kind` is 1 and its `winner` the winner, and the main loop's flags of
+   going back to the menu and of quitting are set (`docs/re/exe-os.md`);
+   where no end was under way (`end_kind` was -1), the network layer
+   closes in a network game (0x0049f3e0 / 0x00499940) and the game ends
+   (`game_end(1, winner)`, 0x004f9fb0 / 0x004f0e60, "The end of a game" in
+   `docs/re/exe-os.md`).
+8. **Another player**: the main screen's message of it
+   (0x004e5870 / 0x004dce90, `CIV_DESTROYED`, `(player, killer)`), which
+   belongs to the interface and stays a call.
+9. In a network game, each of the network's eight players (0x0093283c /
+   0x00910274, entries of 0x644 bytes in Steam and 0x63c in GOG) whose id
+   is the player's is dropped (`mp_object`'s 0x00472300 / 0x0046f880, of
+   its index from 1) **[guess: what the call does]**; 1.
+
+The function keeps no frame bytes (`kept.json`), and keeps
+`neighbor_offset`'s offsets where its frame has them (-8 and -4).
+
+In the golden master's sessions (markers on each block, Steam's build,
+#188), the end's test runs in every session; a Settler keeps a player
+without cities in campaign, the king's test in regicide; the end in
+defeat, fate, rebuff, regicide and wonders, with the cities razed in
+regicide, the contacts and deals (defeat, fate, rebuff, regicide); the new
+start's search in fate, rebuff and wonders,
+which find a place and start anew (Spain), with units of its defensive
+and best types and the start units; the person's end in defeat and
+regicide (the barbarians' best score in regicide), and another's message
+in fate and rebuff. Not reached there: the kings and flag units of a new
+start, a unit of ability 0xd kept, a unit without hit points, a colony or
+airbase removed, a mobilized enemy's demobilization, and the network
+game's parts.
+
+The `overrides` suite's tests make the taking of cities' world
+(`unit_move.py`'s `capture-` kinds), with what the end reads beyond it:
+the game's flags of regicide and a new start, its end's kind, hotseat
+byte and last player, the GAME section's rules of kings and flag units,
+the players' scores, flags, mobilization and wars, the loser now and then
+without cities, unit types that found cities or are flag units, the units'
+races and captives' races, and now and then a map of no one's territory
+whose occupiers' stub gives none (`city_turn.NO_OCCUPIERS`); the razing,
+the deals, the game's end, the network's close and drop and the message
+are stubs. With markers on each block, a run of the tests (Steam) reached
+every branch but a captive's race of its own player (`race_player` is a
+stub).
 
 ## The enemy scan
 

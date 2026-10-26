@@ -146,7 +146,7 @@ CIV3_THISCALL(city_base_construct, 0) {
 	const civ3::CityPopulation population = city.population();
 	civ3::call_method(c, civ3_dataio_construct, population.addr);
 	population.io().vtable() = civ3::globals::city_population_vtable;
-	population.unknown_1c() = 0;
+	population.specialists() = 0;
 	population.size() = 0;
 	population.io().fourcc() =
 		civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_popd, DataIO::mmio_toupper});

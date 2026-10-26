@@ -71,14 +71,18 @@ struct GameLayout {
 	int32_t unit_count;                // 0x034, UNIT records in a saved game
 	int32_t city_count;                // 0x038, CITY
 	int32_t colony_count;              // 0x03c, CLNY
-	int32_t unknown_040[5];            // 0x040
+	int32_t unknown_040[2];            // 0x040
+	int32_t end_kind;                  // 0x048, the kind of the game's end, -1 before it; 1 a player destroyed, 6 retiring
+	int32_t winner;                    // 0x04c, the player the end compares with the screen player's [likely: the winner]
+	int32_t unknown_050;               // 0x050
 	int32_t turn;                      // 0x054, from 0
 	int32_t unknown_058;               // 0x058
 	embed<Random> random;              // 0x05c, the game's random number generator
 	int32_t unknown_060;               // 0x060
 	uint32_t human_players;            // 0x064, a bit per player played by a person
 	uint32_t player_bits;              // 0x068, a bit per player in the game
-	uint8_t unknown_06c[0x140 - 0x06c]; // 0x06c
+	uint32_t races;                    // 0x06c, a bit per RACE record of a player in the game
+	uint8_t unknown_070[0x140 - 0x070]; // 0x070
 	int32_t continent_count;           // 0x140, of the array at 0x4f0 (as many as the CONT records)
 	int32_t unknown_144;               // 0x144
 	int32_t airbase_count;             // 0x148, AIBS
@@ -128,13 +132,17 @@ static_assert(offsetof(GameLayout, unit_count) == 0x034);
 static_assert(offsetof(GameLayout, city_count) == 0x038);
 static_assert(offsetof(GameLayout, colony_count) == 0x03c);
 static_assert(offsetof(GameLayout, unknown_040) == 0x040);
+static_assert(offsetof(GameLayout, end_kind) == 0x048);
+static_assert(offsetof(GameLayout, winner) == 0x04c);
+static_assert(offsetof(GameLayout, unknown_050) == 0x050);
 static_assert(offsetof(GameLayout, turn) == 0x054);
 static_assert(offsetof(GameLayout, unknown_058) == 0x058);
 static_assert(offsetof(GameLayout, random) == 0x05c);
 static_assert(offsetof(GameLayout, unknown_060) == 0x060);
 static_assert(offsetof(GameLayout, human_players) == 0x064);
 static_assert(offsetof(GameLayout, player_bits) == 0x068);
-static_assert(offsetof(GameLayout, unknown_06c) == 0x06c);
+static_assert(offsetof(GameLayout, races) == 0x06c);
+static_assert(offsetof(GameLayout, unknown_070) == 0x070);
 static_assert(offsetof(GameLayout, continent_count) == 0x140);
 static_assert(offsetof(GameLayout, unknown_144) == 0x144);
 static_assert(offsetof(GameLayout, airbase_count) == 0x148);
@@ -177,8 +185,8 @@ static_assert(sizeof(GameLayout) == 0x518);
 struct Game : View<Game, GameLayout> {
 	using View::View;
 	CIV3_FIELDS(io, save_nonce, preferences, flags, debug_bits, difficulty, unknown_030, unit_count, city_count,
-	            colony_count, unknown_040, turn, unknown_058, random, unknown_060, human_players, player_bits,
-	            unknown_06c, continent_count, unknown_144, airbase_count, victory_location_count,
+	            colony_count, unknown_040, end_kind, winner, unknown_050, turn, unknown_058, random, unknown_060,
+	            human_players, player_bits, races, unknown_070, continent_count, unknown_144, airbase_count, victory_location_count,
 	            radar_tower_count, outpost_count, unknown_158, is_pbem, unknown_15d, unknown_264, unknown_268,
 	            turn_limit, play_time, unknown_274, unknown_278, unknown_298, unknown_318, unknown_338,
 	            is_offline_mp, unknown_33a, record_version, unknown_340, unknown_36c, date, player_info,

@@ -460,7 +460,7 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	city.unknown_d8() = 0;
 	city.unknown_6c() = 0;
 	city.draft_unhappy_turns() = 0;
-	method_at(c, depth, civ3_city_reset_specialists, city.addr, {u32(city.population().unknown_1c()), none});
+	method_at(c, depth, civ3_city_reset_specialists, city.addr, {u32(city.population().specialists()), none});
 	for (uint32_t k = 0; k < 32; ++k) city.improvements().bits()[k] = 0;
 	for (uint32_t k = 0; k < 32; ++k) city.improvements_too().bits()[k] = 0;
 	for (uint32_t k = 0; k < 12; ++k) city.yields()[k] = 0;

@@ -43,10 +43,7 @@ CIV3_RECOMPILED(city_order_extra_shields);
 CIV3_RECOMPILED(main_screen_confirm_population_unit);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(city_unit_experience);
-CIV3_RECOMPILED(city_remove_population);
-CIV3_RECOMPILED(city_raze);
 CIV3_RECOMPILED(main_screen_tile_on_screen);
-CIV3_RECOMPILED(player_landmass_changed);
 CIV3_RECOMPILED(unit_check_rebase_target);
 CIV3_HAND_WRITTEN(unit_rebase);
 CIV3_HAND_WRITTEN(unit_set_state);
@@ -479,7 +476,7 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 			const int32_t pop_cost = unit_type(c, id).population_cost(), size = city.population().size();
 			const int32_t n = pop_cost < size ? pop_cost : size;
 			const auto remove = [&](int32_t count, uint32_t race) {
-				return static_cast<int32_t>(method_at(c, depth, civ3_city_remove_population, city.addr, {u32(count), race, 0}));
+				return direct_at<remove_population>(c, depth, city, count, static_cast<int32_t>(race), false);
 			};
 			int32_t removed = remove(n, u32(owner_field<int32_t>(c, city, globals::players_race)));
 			if (removed < n) {
@@ -497,7 +494,7 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 			}
 			if (city.population().size() == 0) {
 				const uint8_t was = city.owner();
-				method_at(c, depth, civ3_city_raze, city.addr, {was, 0});
+				direct_at<raze>(c, depth, city, int32_t{was}, false);
 				if (on_screen_player(c, city) && tile_on_screen(c, depth, city)) {
 					const int32_t x = city.x(), y = city.y();
 					uint32_t seen = tile_there(c, depth, x, y).visible()[0];
@@ -507,7 +504,7 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 					if (screen_player_sees(c, seen)) Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 				}
 				const auto landmass = static_cast<int16_t>(tile_there(c, depth, city.x(), city.y()).call_virtual(c, Tile::get_landmass));
-				method_at(c, depth, civ3_player_landmass_changed, player(c, was).addr, {u32(int32_t{landmass}), 0, 0});
+				direct_at<players::check_elimination>(c, depth, player(c, was), int32_t{landmass}, 0, false);
 				return;
 			}
 		}

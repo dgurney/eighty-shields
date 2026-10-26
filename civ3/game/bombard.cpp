@@ -31,7 +31,6 @@ CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_RECOMPILED(unit_check_bombard_target);
 CIV3_RECOMPILED(unit_bombard_tile);
 CIV3_RECOMPILED(city_destroy_building);
-CIV3_RECOMPILED(city_remove_population);
 CIV3_RECOMPILED(city_bombard_defence);
 CIV3_RECOMPILED(city_naval_bombard_defence);
 CIV3_RECOMPILED(city_bombard_building);
@@ -201,7 +200,7 @@ bool bombard_city(rc::Cpu& c, Fighter, Unit u, City city, int32_t kind, int32_t 
 				chance_of(c, t.bombard_strength(), defence_of(c, city.x(), city.y(), base), "fighter_bombard_city");
 			if (wins_one(c, chance, rounds)) {
 				aggression(c, u.owner(), city.owner());
-				call_method(c, civ3_city_remove_population, city.addr, {1, ~0u, 0});
+				civ3::direct<civ3::cities::remove_population>(c, city, 1, -1, false);
 				if (!multiplayer(c)) animate(c, u, city.x(), city.y(), true);
 				const int32_t screen = screen_player(c);
 				if (u.owner() == screen || city.owner() == screen) {

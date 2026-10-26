@@ -76,8 +76,16 @@ registers the kinds among its combined ones, whose edge cases combine:
   culture by player, animation, name and citizens (at least one, mostly
   of the taker's or the loser's race, mostly of the city), the other
   cities' citizens, now and then the loser's; the units on the city's
-  tile, mostly the loser's, and the units' cities of the AI. The value
-  is the taker's player (capture-owner), the loser's (capture-loser),
+  tile, mostly the loser's, their races and captives' races, and the
+  units' cities of the AI. For the razing and a player's end
+  (city_raze.cpp, player_end.cpp) also the city's order and the owners'
+  counts of orders, the nearest city (city_turn.NEAREST_CITY), the game's
+  flags of regicide and a new start, its end's kind, hotseat byte and last
+  player, the GAME section's rules of kings and flag units, the players'
+  scores, flags, mobilization and wars, unit types that found cities or
+  are flag units, and now and then a map of no one's territory and
+  occupiers (city_turn.NO_OCCUPIERS). The value is the taker's player
+  (capture-owner), the loser's (capture-loser: now and then of no cities),
   the city (capture-city: now and then another) or a citizen of it;
 - capture-unit: the unit that takes the city: the world's moving unit,
   none (a culture flip's) or another;
@@ -255,11 +263,22 @@ ALL_PLAYERS = 32
 CIV_VTABLE_SLOTS, CIV_ADJECTIVE_SLOT, CIV_NOUN_SLOT = 8, 0x08, 0x18
 BUILDING_NAME, BUILDING_CIVILOPEDIA, BUILDING_CULTURE = 0x44, 0x64, 0x98
 CITY_LEVEL, CITY_CULTURE, CITY_ANIMATION, CITY_CTPG_28, CITY_SHIELDS = 0x5C, 0x140, 0xA4, 0x3B0, 0x44
-CITY_OWNER, CITY_ID, CITY_X, CITY_SIZE = 0x28, 0x20, 0x24, 0x138
+CITY_OWNER, CITY_ID, CITY_X, CITY_SIZE, CITY_ORDER = 0x28, 0x20, 0x24, 0x138, 0x4C
+ORDERED = {"players_improvements_ordered": 0x15E0, "players_units_ordered": 0x15F4}
+# A player's end (player_end.cpp): the game's flags of regicide, mass
+# regicide and a new start, and those it is mostly given; the game's end's
+# kind, hotseat byte and last player (unknown_144); a player's score, flags
+# and its flag of a new start had, mobilization and wars; a unit type's
+# worker actions and their bit of founding cities.
+END_GAMES = 0x1880
+END_FLAGS = (0, 0, 0x80, 0x80, 0x880, 0x1880, 0x800)
+GAME_END_KIND, GAME_OFFLINE_MP, GAME_LAST_PLAYER = 0x48, 0x339, 0x144
+PLAYER_SCORE_FLOAT, PLAYER_FLAGS, PLAYER_RESPAWNED, PLAYER_MOBILIZED, PLAYER_AT_WAR = 0x4C, 0x40, 2, 0xA4, 0xD30
+TYPE_WORKER_ACTIONS, FOUNDS_CITIES, TYPE_STRATEGIES, FLAG_STRATEGY = 0xB0, 2, 0x8C, 1 << 18
 CITIZEN = {"status": (0x20, "B"), "tile": (0x21, "B"), "mood": (0x128, "<i"), "race_turn": (0x130, "<i"),
            "city_id": (0x134, "<i"), "index": (0x138, "<i"), "worker_type": (0x13C, "<i"), "race": (0x140, "<i"),
            "owner_race": (0x144, "<i"), "owner_turn": (0x148, "<i")}
-UNIT_AI_CITY = 0x1C8
+UNIT_AI_CITY, UNIT_RACE, UNIT_CAPTIVE_RACE = 0x1C8, 0x38, 0x1EC
 GAME_LOST_CITIES, GAME_CITY_POINTS, SCORE_GAMES, ELIMINATION_GAMES = 0x340, 0x360, 0x26000, 0x400
 SCENARIO_DEFAULT_CITIZEN, GOVERNMENT_RESETTLES = 0x85C, 0x28
 CONTINENTS, CONTINENT_TILES = 8, 0x24
@@ -898,9 +917,32 @@ def capture(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: di
     if "screen_player" in places:
         w32(st, places["screen_player"], screen)
     w32(st, game + GAME_PLAYERS, 0xF if rng.random() < 0.9 else rng.choice((0x7, 0xB, 0xD)))
-    flags = unit_queries.read32(st, game + unit_commands.GAME_FLAGS) & ~(SCORE_GAMES | ELIMINATION_GAMES)
+    flags = unit_queries.read32(st, game + unit_commands.GAME_FLAGS) & ~(SCORE_GAMES | ELIMINATION_GAMES | END_GAMES)
     w32(st, game + unit_commands.GAME_FLAGS, flags | rng.choice((0, 0, 0x2000, 0x20000, 0x4000)) |
-        (ELIMINATION_GAMES if rng.random() < 0.4 else 0))
+        (ELIMINATION_GAMES if rng.random() < 0.4 else 0) | rng.choice(END_FLAGS))
+    # A player's end (player_end.cpp): the game's end not yet (-1) mostly, a
+    # game not of hotseat mostly, the last player of the others' scores, the
+    # rules of placing kings and flag units; the players' scores, flags of a
+    # new start, mobilization and wars.
+    w32(st, game + GAME_END_KIND, M32 if rng.random() < 0.8 else 6)
+    st.write(game + GAME_OFFLINE_MP, bytes([0 if rng.random() < 0.9 else 1]))
+    w32(st, game + GAME_LAST_PLAYER, rng.choice((PLAYERS - 1, PLAYERS - 1, 1, 31)))
+    for name in ("game_setup_auto_place_kings", "game_setup_place_captured_units"):
+        if name in places:
+            w32(st, places[name], rng.choice((0, 1, 1)))
+    wars = [[rng.choice((0, 1)) for _ in range(ALL_PLAYERS)] for _ in range(ALL_PLAYERS)]
+    for k in range(PLAYERS):
+        at = players + PLAYER_SIZE * k
+        st.write(at + PLAYER_SCORE_FLOAT, struct.pack("<f", rng.choice((0.0, 10.0, 25.5, 100.0, -1.0, -2.0))))
+        flags = rng.getrandbits(32)
+        w32(st, at + PLAYER_FLAGS, flags & ~PLAYER_RESPAWNED | (PLAYER_RESPAWNED if rng.random() < 0.2 else 0))
+        mobilized = rng.choice((0, 1, 1, 2))
+        w32(st, at + PLAYER_MOBILIZED, mobilized)
+        st.write(at + PLAYER_AT_WAR, bytes(wars[k]))
+        if "players_mobilized" in places:
+            w32(st, places["players_mobilized"] + PLAYER_SIZE * k, mobilized)
+        if "players_at_war" in places:
+            st.write(places["players_at_war"] + PLAYER_SIZE * k, bytes(wars[k]))
     w32(st, game + GAME_LOST_CITIES, rng.choice((1, 2, 5)))
     w32(st, game + GAME_CITY_POINTS, rng.choice((0, 1, 3)))
     if "game_setup_retain_culture" in places:
@@ -938,6 +980,10 @@ def capture(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: di
     for t in range(r["n"]):
         at = r["types"] + unit_queries.TYPE_SIZE * t + TYPE_SPECIAL_ACTIONS
         w32(st, at, unit_queries.read32(st, at) & ~PLUNDERS | (PLUNDERS if rng.random() < 0.3 else 0))
+        at = r["types"] + unit_queries.TYPE_SIZE * t + TYPE_WORKER_ACTIONS
+        w32(st, at, unit_queries.read32(st, at) & ~FOUNDS_CITIES | (FOUNDS_CITIES if rng.random() < 0.2 else 0))
+        at = r["types"] + unit_queries.TYPE_SIZE * t + TYPE_STRATEGIES
+        w32(st, at, unit_queries.read32(st, at) & ~FLAG_STRATEGY | (FLAG_STRATEGY if rng.random() < 0.3 else 0))
 
     # The city: its level, size around the first, shields around the raid's
     # ten, culture mostly none of the taker's, animation and CTPG's byte,
@@ -949,6 +995,29 @@ def capture(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: di
     w32(st, city + CITY_ANIMATION, rng.choice((0, 0, 0xB, 3)))
     st.write(city + CITY_CTPG_28, bytes([rng.choice((0, 1))]))
     st.write(city + CITY_NAME, name_field(rng.choice(CITY_NAMES)))
+    # Its order, and its owner's counts of the improvements and units its
+    # cities order, which a razing lowers (city_raze.cpp), at `players` and
+    # at their named globals.
+    kind = rng.choice((0, 1, 1, 2, 2)) if rng.random() < 0.95 else 3
+    st.write(city + CITY_ORDER, struct.pack("<ii", rng.randrange(max(cq["n"] if kind == 1 else r["n"], 1)), kind))
+    for name, off in ORDERED.items():
+        for k in range(PLAYERS):
+            counts = place(lay, st, b"".join(struct.pack("<h", rng.choice((0, 1, 2, 7)))
+                                             for _ in range(max(cq["n"], r["n"], 1))))
+            w32(st, players + PLAYER_SIZE * k + off, counts)
+            if name in places:
+                w32(st, places[name] + PLAYER_SIZE * k, counts)
+    # The loser's nearest city, which takes a city's unhappiness where its
+    # owner razes it: another of the world's.
+    w32(st, city_turn.NEAREST_CITY, rng.choice([c for c in cities if c != city] or cities))
+    # Now and then no one's units or territory on the map, where a player's
+    # end may start an AI anew.
+    if rng.random() < 0.3:
+        w32(st, city_turn.NO_OCCUPIERS, 1)
+        for t in ctx["world-map"]["pool"] + [ctx["world-map"]["dummy"]]:
+            st.write(t + TILE_TERRITORY, b"\0")
+    else:
+        w32(st, city_turn.NO_OCCUPIERS, 0)
     citizens = capture_citizens(rng, lay, st, city, [races[taker], races[loser], races[rng.randrange(PLAYERS)]], 1)
     for other in cities:
         if other != city:
@@ -964,6 +1033,10 @@ def capture(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: di
             st.write(v + unit_queries.UNIT["x"], struct.pack("<ii", x, y))
             w32(st, v + unit_queries.UNIT["owner"], loser if rng.random() < 0.8 else rng.randrange(PLAYERS))
         w32(st, v + UNIT_AI_CITY, cid if rng.random() < 0.3 else rng.choice(landmass_cities))
+        # Its race, mostly the owner's (a new start's flag unit counts the
+        # loser's), and its captive's race, mostly none.
+        w32(st, v + UNIT_RACE, races[loser] if rng.random() < 0.5 else rng.choice(races))
+        st.write(v + UNIT_CAPTIVE_RACE, bytes([0xFF if rng.random() < 0.7 else rng.choice(races) & 0xFF]))
     ctx["capture"] = {"taker": taker, "loser": loser, "city": city, "citizens": citizens, "players": 0}
 
 
@@ -982,6 +1055,9 @@ def capture_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx:
                                         rng.randrange(PLAYERS))
     if base == "capture-loser":
         e = edge if edge is not None else rng.choices(range(2), (9, 1))[0]
+        # Now and then it lost its last city, which a player's end asks.
+        if rng.random() < 0.3:
+            capture_player(st, places, cap["loser"], "city_count", 0)
         return players + PLAYER_SIZE * [cap["loser"], rng.randrange(PLAYERS)][e]
     if base == "capture-city":
         e = edge if edge is not None else rng.choices(range(3), (8, 1, 1))[0]

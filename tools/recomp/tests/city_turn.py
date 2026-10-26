@@ -16,7 +16,9 @@ happiness"). gen_overrides registers the kinds among its combined ones:
   causes of unhappiness, pollution, buildings' entries, unhappy turns, founding date and citizens (in its
   list, of each mood, kind of worker and status), and a vtable whose methods
   that the turn calls are callbacks; and the map's tiles
-  mostly in the area of the world's cities. The edge states go through
+  mostly in the area of the world's cities; for a building's sale
+  (city_raze.cpp) the RULE's shield cost in gold and a few TECH records'
+  flags, as many as the tech count is then. The edge states go through
   TURN_WORLDS: the owner's government's kind of corruption, its capital,
   and the RULE's divisors (0 for #DE);
 - turn-player: such a world's city's owner;
@@ -63,6 +65,7 @@ CIV_SIZE, CIVS = 0x974, 1
 CTZN_SIZE, CTZN_LUXURY, CTZN_CORRUPTION, CTZN_CONSTRUCTION = 0x80, 0x6C, 0x78, 0x7C
 CTZNS = 3
 GOOD_SIZE, GOOD_TYPE = 0x5C, 0x3C
+TECH_SIZE, TECH_FLAGS = 0x74, 0x68
 # A player's fields (player.h) that the turn reads, and the named globals the
 # original reads them at (city_queries.PLAYER's way).
 PLAYER = {"race": (0x20, None), "difficulty": (0x30, "players_difficulty"),
@@ -106,6 +109,12 @@ CITY_METHODS = {0x38: "thiscall1", 0x50: "thiscall0", 0x54: "thiscall0", 0x58: "
 UNIT_SIZE, UNIT_TYPE, UNIT_SLOTS, UNIT_TAKE_TURN = 0x1E0, 0x40, 0x1C, 0x54
 POPUP_SIZE, POPUP_SLOTS, POPUP_TEXT = 0x10, 0x5E, 0x170
 SPAWNED_UNIT, POPUP_FORM = DATA + 0x78, DATA + 0x7C
+# The city that the stub of the nearest city gives where its result's bit 0
+# is clear (a razing's, unit_move.py).
+NEAREST_CITY = DATA + 0x90
+# 1 where the stub of a tile's occupier gives none (-1) whatever its result
+# (a new start's tiles with no one around, unit_move.py).
+NO_OCCUPIERS = DATA + 0x94
 # A player's fields that the production phase reads (player.h), its vtable
 # and the methods the phase calls (slots 0x24 to 0x30); the map's barbarian
 # activity, the game's city count, and the scenario's transition government,
@@ -235,6 +244,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         v = 0 if zero and name != "scenario_food_per_citizen" else edge_value if edge is not None else \
             rng.choice((1, 2, 3, 20)) if rng.random() < 0.97 else rng.choice((0, -1))
         w32(st, places[name], v)
+    # The RULE's shield cost in gold, which a building's sale divides its cost
+    # by (city_raze.cpp), 0 with the other divisors.
+    if "scenario_shield_cost_in_gold" in places:
+        w32(st, places["scenario_shield_cost_in_gold"],
+            0 if zero else rng.choice((1, 2, 3, 4)) if rng.random() < 0.97 else -1)
 
     # The players' fields, at `players` and at their named globals; their
     # arrays of words in one block.
@@ -291,6 +305,19 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     m = ctx["world-map"]
     for t in m["pool"] + [m["dummy"]]:
         st.write(t + TILE_CITY_AREA, struct.pack("<h", q["own"] if rng.random() < 0.6 else rng.randrange(-1, 6)))
+    # The TECH records' flags, of which a sale asks for 0x40: a few records,
+    # last, as the data region has no room for the cities' world's count of
+    # them, which is the count then (none where even those find no room).
+    if "scenario_techs" in places:
+        techs = rng.choice((0, 1, 2, 2))
+        flags = bytearray(rng.randbytes(TECH_SIZE * max(techs, 1)))
+        for i in range(techs):
+            struct.pack_into("<I", flags, TECH_SIZE * i + TECH_FLAGS, rng.choice((0, 0, 1, 0x40, 0x41)))
+        try:
+            w32(st, places["scenario_techs"], place(lay, st, bytes(flags)))
+        except RuntimeError:
+            techs = 0
+        w32(st, places["scenario_tech_count"], techs)
     return city
 
 
