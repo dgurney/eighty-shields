@@ -92,6 +92,21 @@
 #   Latest Scenario; the player's set-up is cancelled, and the list opened
 #   again finds Latest Scenario, whose OK starts it as Egypt. A turn ends,
 #   autosaving at the start of each.
+# - withdrawal: saves/doomstacked_gog.SAV, as skirmish until Germany demands
+#   the troops leave: the player agrees to withdraw them, then demands that
+#   Germany's leave the player's territory, which Germany agrees to, so that
+#   each side's units that the other sees in its territory are moved out
+#   (Leader_bounce_trespassing_units, #172). The AI plays its turn.
+# - borders: saves/rome_borders_buildings.SAV, a Quick Start game set up in
+#   debug mode (Rome with every tech, America given them all, Roman
+#   buildings and units around Washington and Madrid). A Worker builds a
+#   radar tower by Rome; three Settlers found cities beside a barbarian
+#   camp, Rome's colony and a goody hut, whose borders take them; Veii is
+#   abandoned, and Washington's claim takes its radar tower. At the end of
+#   the turn Washington's borders grow over Rome's outpost and its airfield
+#   with two Fighters, which America, knowing the airfield's tech, keeps
+#   (the Fighters go to Antium), and Madrid's over Rome's airfield, which
+#   Spain, without it, removes (#172).
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -203,6 +218,22 @@ scenariolist+=";click 972 744;wait idle;click 995 740;wait idle;click 290 509;wa
 scenariolist+=";click 357 129;wait idle;click 968 740;wait idle;click 964 723;wait idle;hash"
 scenariolist+=";key shift+RETURN;wait idle;hash;quit"
 
+# As skirmish, then agree to withdraw, demand that Germany withdraws (which
+# it accepts) and say goodbye; the AI's turn.
+withdrawal="$load;hash;click 258 168;wait idle;key g;wait idle;click 447 392;wait idle"
+withdrawal+=";key shift+RETURN;wait idle;click 465 476;wait idle;click 488 508;wait idle;click 400 541;wait idle"
+withdrawal+="$(returns 12);hash;quit"
+# A Worker by Rome builds a radar tower (its order's button). On the
+# zoomed-out map, the Settler by the camp founds Antium, then the next two
+# selected found Cumae by the colony and Neapolis by the goody hut (each
+# city's screen closed once its animation is over); Veii is abandoned from
+# its menu ("Yes"), and the turn ends.
+borders="$load;hash;click 143 688;wait idle;click 576 402;wait idle;click 596 703;wait idle"
+borders+=";key z;wait idle;click 120 712;wait idle;click 547 432;wait idle"
+for _ in {1..3}; do borders+=";key b;wait idle;key RETURN;wait idle;wait 5000;click 975 40;wait idle"; done
+borders+=";click 142 710;wait idle;click 577 420 right;wait idle;click 634 668;wait idle;click 795 207;wait idle"
+borders+=";key RETURN;wait idle;hash;key shift+RETURN;wait idle$(returns 12);hash;quit"
+
 session benchmark 5 save=saves/benchmark_civ3complete.SAV script="$benchmark"
 session doomstacked 2 save=saves/doomstacked_gog.SAV script="$doomstacked"
 session newgame 2 autosaves=6 seed=saves/idle_workers_gog.SAV seeded="$seeded" script="$newgame"
@@ -218,3 +249,5 @@ session rotation 1 autosaves=5 save=saves/idle_workers_gog.SAV seed=saves/idle_w
 	removes="Conquests Autosave 1325 AD.SAV" script="$rotation"
 session campaign 2 autosaves=0 save=saves/huns_victory_point_limit.SAV script="$campaign"
 session scenariolist 2 autosaves=2 script="$scenariolist"
+session withdrawal 2 save=saves/doomstacked_gog.SAV script="$withdrawal"
+session borders 3 save=saves/rome_borders_buildings.SAV script="$borders"
