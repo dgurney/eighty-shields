@@ -191,6 +191,9 @@ struct Game : View<Game, GameLayout> {
 	// preferences: the game autosaves at the start of the player's turn, and
 	// removes the autosaves at a new game's start.
 	static constexpr uint32_t autosaves = 1u << 1;
+	// preferences: a person's new city takes its capital's governor settings
+	// (cities::set_default_governor) [likely].
+	static constexpr uint32_t capital_governor = 1u << 20;
 	// The GAME record's version that the game writes.
 	static constexpr int32_t current_record_version = 5;
 };

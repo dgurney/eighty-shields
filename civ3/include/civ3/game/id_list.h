@@ -8,6 +8,8 @@
 #include "civ3/native.h"
 #include "civ3/view.h"
 
+#include <functional>
+
 namespace civ3 {
 
 // A slot: in use with next_free -1, else the next free slot or -1.
@@ -60,6 +62,16 @@ namespace id_list {
 
 // The game's lookup (Steam 0x0047d8f0, GOG 0x00437870): IdList::object.
 uint32_t object(rc::Cpu& c, IdList list, int32_t id);
+
+// An object put in the list as the game's makers inline the list's insert
+// (the airbases', radar towers' and outposts' and a player's new city): at
+// `id`, or for -1 in the first free slot or a new one, which `id` then is.
+// None where `id` names an object already or where `make`, which
+// allocates and constructs it, gives none (no memory). A slot at or below
+// `last` that holds the base's address alone (an object at 0) has it
+// handed to the deferred deletion. The list's calls are `depth` below
+// c.esp.
+uint32_t insert(rc::Cpu& c, uint32_t depth, IdList list, int32_t& id, const std::function<uint32_t()>& make);
 
 } // namespace id_list
 

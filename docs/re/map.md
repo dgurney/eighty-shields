@@ -45,6 +45,7 @@ scenario's padding, if any. The layout declares it up to the landmasses
 | `start_locations` | 0x16c | int32 x32 | -1 from WMAP's reset **[community: C3X's name]** |
 | `seed` | 0x1ec | int32 | **[community: the map's random seed, C3X's name]** |
 | `wrap_flags` | 0x1f0 | uint32 | bit 0 wraps x, bit 1 wraps y (`test byte [ecx+0x1f0], 1` and `2`); WMAP reads the whole dword. The constructor sets 5, so bit 2 is set too: what it means is not known |
+| `unknown_210` | 0x210 | uint8 | a new city's replay entry is of kind 0 where it is set, else 1 (`docs/re/cities.md`, "Founding a city") |
 | `continents` | 0x214 | `Continent*` | one CONT record of 0x28 bytes per landmass, by a tile's `landmass`: the cities' queries compare its dword at 0x24 with 20, and the lake test of the map's 0x00603750 does the same with the record its virtual 0x84 gives for a landmass **[likely: its tile count]** (`docs/re/cities.md`, "The queries") |
 | `unknown_224`, `unknown_228` | 0x224, 0x228 | int32 | the clear of the landmasses sets 0 and -1 **[guess: the lowest and highest index of the landmasses in use]** |
 | `unknown_230` | 0x230 | uint16 | where it is not 0, the count of the landmasses; else it is `unknown_228 - unknown_224 + 1` (`continent_count` in `map.h`, which the original inlines at some 40 places, the CONT section's writer among them) |

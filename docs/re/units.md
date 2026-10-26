@@ -878,7 +878,8 @@ civilization's culture group (`culture_group` * 15), from one drawn, or
   the game's cities over the other players in it (a game of one player
   divides by 0), the dword at 0x009e5ce4 (set by `find_nearest_city`) at
   least 4, a site the game allows (0x00444250), and no flag 0x400; the
-  player's new city there (0x00572730, `Leader_create_city`), sent in a
+  player's new city there (0x00572730, `Leader_create_city`,
+  `docs/re/cities.md`, "Founding a city"), sent in a
   network game; from the 51st turn a draw of 4 people more; sound 3;
 - **nothing**: the message alone;
 - **settler**: for a player without units of AI strategy 13 (both of its

@@ -669,6 +669,21 @@ scenario_default_money_resource = { steam = 0x009e9a9c, gog = 0x009c729c }
 scenario_start_unit_1 = { steam = 0x009e9acc, gog = 0x009c72cc }
 scenario_basic_barbarian = { steam = 0x009e9a54, gog = 0x009c7254 }
 scenario_captured_unit = { steam = 0x009e9ac4, gog = 0x009c72c4 }
+# The founding of cities (#186, civ3/game/city_founding.cpp): the message of
+# too many cities, the names that a player's next name treats apart and
+# what it makes of them, the RULE section's second start unit and its flag
+# unit, and the map view [guess: the main screen's map], whose flags
+# map_view_flags are.
+str_toomanycities = { steam = 0x0074be50, gog = 0x0072ee08, size = 14, apart = true }
+str_tokyo = { steam = 0x00749c48, gog = 0x0072ccd4, size = 6, apart = true }
+str_neo = { steam = 0x00749c40, gog = 0x0072cccc, size = 5, apart = true }
+str_istanbul = { steam = 0x00749c34, gog = 0x0072ccc0, size = 9, apart = true }
+str_not_constantinople = { steam = 0x00749c20, gog = 0x0072ccac, size = 19, apart = true }
+str_tenochtitlan = { steam = 0x00749c10, gog = 0x0072cc9c, size = 13, apart = true }
+str_mingapulco = { steam = 0x00749c04, gog = 0x0072cc90, size = 11, apart = true }
+scenario_start_unit_2 = { steam = 0x009e9ad0, gog = 0x009c72d0 }
+scenario_flag_unit = { steam = 0x009e9b14, gog = 0x009c7314 }
+map_view = { steam = 0x00a30a70, gog = 0x00a0e270 }
 str_capture_barbarian = { steam = 0x00749bf0, gog = 0x0072cc7c, size = 18, apart = true }
 str_bomb_succeeded = { steam = 0x0074bf00, gog = 0x0072eeb8, size = 14 }
 str_their_bomb_succeeded = { steam = 0x0074beec, gog = 0x0072eea4, size = 19 }
@@ -4488,11 +4503,6 @@ steam = 0x00444250
 gog = 0x00442480
 recompiled = true
 
-[player_create_city]
-steam = 0x00572730
-gog = 0x005663c0
-recompiled = true
-
 [player_hut_unit_type]
 steam = 0x0056b840
 gog = 0x0055f7b0
@@ -5113,6 +5123,83 @@ recompiled = true
 [player_start_golden_age]
 steam = 0x005688b0
 gog = 0x0055c830
+recompiled = true
+
+# The founding of cities (#186, civ3/game/city_founding.cpp,
+# docs/re/cities.md, "Founding a city"): a unit's founding, a player's new
+# city (C3X's Leader_create_city), the new city's set-up, the name of a
+# player's next city, a city's grace from the culture flip and its
+# governor's settings.
+[unit_found_city]
+steam = 0x005c1e10
+gog = 0x005b34c0
+args = ["ecx=found-unit", "found-name", "found-id"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5", str_toomanycities = "image" }
+level = "native"
+
+[player_create_city]
+steam = 0x00572730
+gog = 0x005663c0
+args = ["ecx=found-owner", "move-x", "move-y", "found-race", "found-id", "found-name", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5" }
+level = "native"
+
+[city_set_up]
+steam = 0x004b5280
+gog = 0x004ae2a0
+args = ["ecx=found-city", "found-own-id", "move-x", "move-y", "found-player", "found-race", "found-name", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5", language = "one-of:0,0,0,1", str_tokyo = "image", str_neo = "image", str_istanbul = "image", str_not_constantinople = "image", str_tenochtitlan = "image", str_mingapulco = "image", str_space = "image" }
+returns = "none"
+level = "native"
+
+[player_next_city_name]
+steam = 0x00571f80
+gog = 0x00565bd0
+args = ["ecx=found-owner", "buffer:24", "move-city"]
+globals = { map = "map-world", language = "one-of:0,0,0,1", str_tokyo = "image", str_neo = "image", str_istanbul = "image", str_not_constantinople = "image", str_tenochtitlan = "image", str_mingapulco = "image", str_space = "image" }
+returns = "none"
+level = "native"
+
+[city_set_flip_grace]
+steam = 0x004c4450
+gog = 0x004bcde0
+args = ["ecx=found-city", "found-turns"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_set_default_governor]
+steam = 0x004c4510
+gog = 0x004bcea0
+args = ["ecx=found-city"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5" }
+returns = "none"
+level = "native"
+
+# What they call: the game's test of its debug bits (which a network game
+# clears), a city's specialists put back to work [guess], the map view's
+# refresh of the tiles around a place [guess] and the trade net's news of a
+# new city: the connections of the players in the game and not at war with its
+# owner, the owner among them, and the
+# resources recomputed.
+[game_has_debug_bit]
+steam = 0x00428a70
+gog = 0x00427310
+recompiled = true
+
+[city_reset_specialists]
+steam = 0x004c2150
+gog = 0x004baaf0
+recompiled = true
+
+[map_view_refresh]
+steam = 0x00585fb0
+gog = 0x00578e90
+recompiled = true
+
+[trade_net_add_city]
+steam = 0x0058b070
+gog = 0x0057e320
 recompiled = true
 
 [unit_type_has_action]

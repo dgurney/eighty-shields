@@ -210,7 +210,8 @@ struct PlayerLayout {
 	int32_t radar_tower_count;         // 0x11dc, as players_radar_tower_count
 	int32_t outpost_count;             // 0x11e0, as players_outpost_count
 	uint8_t unknown_11e4[32];          // 0x11e4
-	char password[0x108];              // 0x1204, a multiplayer game's [guess: its length]
+	char password[0x104];              // 0x1204, a multiplayer game's [guess: its length]
+	int32_t next_city_name;            // 0x1308, the index in its civilization's list of city names the next name starts from
 	uint8_t unknown_130c;              // 0x130c
 	uint8_t unknown_130d[32];          // 0x130d
 	uint8_t pad2[3];
@@ -319,6 +320,7 @@ static_assert(offsetof(PlayerLayout, radar_tower_count) == 0x11dc);
 static_assert(offsetof(PlayerLayout, outpost_count) == 0x11e0);
 static_assert(offsetof(PlayerLayout, unknown_11e4) == 0x11e4);
 static_assert(offsetof(PlayerLayout, password) == 0x1204);
+static_assert(offsetof(PlayerLayout, next_city_name) == 0x1308);
 static_assert(offsetof(PlayerLayout, unknown_130c) == 0x130c);
 static_assert(offsetof(PlayerLayout, unknown_130d) == 0x130d);
 static_assert(offsetof(PlayerLayout, unknown_1330) == 0x1330);
@@ -373,7 +375,7 @@ struct Player : View<Player, PlayerLayout> {
 	            unknown_d50, unknown_d70, unknown_d90, unknown_db0, unknown_e30, contact, treaties, unknown_fb0,
 	            unknown_1030, unknown_10b0, unknown_10f8, customisation, arrays_allocated, unknown_11b5,
 	            unknown_11b8, airbase_count, unknown_11cc, radar_tower_count, outpost_count, unknown_11e4, password,
-	            unknown_130c, unknown_130d, unknown_1330, unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0,
+	            next_city_name, unknown_130c, unknown_130d, unknown_1330, unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0,
 	            unknown_14f0, unknown_1510, unknown_1530,
 	            record_version, unknown_15b4, unknown_15b8, unknown_15c8, unknown_15cc, unknown_15d0, unknown_15d4,
 	            unknown_15d8, building_counts, unknown_15e0, unknown_15e4, unknown_15e8, unknown_15ec,
@@ -515,11 +517,28 @@ void spawn_at_capital(rc::Cpu& c, Player p, int32_t type);
 bool can_do_worker_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t y, bool ask);
 bool has_resources_for_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t y);
 
+// Its cities' founding (civ3/game/city_founding.cpp, docs/re/cities.md,
+// "Founding a city"). Its new city at (x, y) (C3X's Leader_create_city), at
+// `id` in the city list or for -1 at a free slot: none past 512 cities, on
+// a city or at an id in use; the units of others there despawned, the
+// tile's terrain cleared of what a city clears and its improvements of
+// what a city does not keep, the counts one more, the tile taken from the
+// area of the city whose area it was in, and the city set up
+// (cities::set_up). The name of its next city into `name`, 24 bytes: from
+// its civilization's list, round after round of it with "New" and a
+// number, or a number for a list of none, the first that no city but
+// `city` has.
+City create_city(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t race, int32_t id, gaddr<const char> name,
+                 bool recompute_borders);
+void next_city_name(rc::Cpu& c, Player p, gaddr<char> name, City city);
+
 } // namespace players
 
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::players::has_tech, player_has_tech);
+CIV3_NATIVE(thiscall, civ3::players::create_city, player_create_city);
+CIV3_NATIVE(thiscall, civ3::players::next_city_name, player_next_city_name);
 CIV3_NATIVE(thiscall, civ3::players::knows_tech_with_flags, player_knows_tech_with_flags);
 CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_flag, player_count_wonders_with_flag);
 CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_small_flag, player_count_wonders_with_small_flag);

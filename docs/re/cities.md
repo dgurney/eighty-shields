@@ -37,8 +37,8 @@ A city is three classes deep, laid out flat:
 | the base's destructor, scalar deleting destructor, thunk | 0x004b37d0, 0x004b37b0, 0x004c9b20 | 0x004ac840, 0x004ac820, 0x004c2330 |
 | the record's write, read (thiscall, `ret 4`), size (`ret`): vtable slots 2, 3 and 4 | 0x004c3cc0, 0x004c3530, 0x004c3fa0 | 0x004bc650, 0x004bbed0, 0x004bc930 |
 | the read's exception handler | 0x0067840e | 0x0065a07e |
-| the new-city set-up (id, x, y, owner, ?, name, ...; thiscall, `ret 0x1c`) | 0x004b5280 | 0x004ae2a0 |
-| a player's create-city (`new 0x544`, the city's constructor inlined, the set-up, the list) | 0x00572730 | 0x005663c0 |
+| the new-city set-up (`cities::set_up`, "Founding a city") | 0x004b5280 | 0x004ae2a0 |
+| a player's new city (`players::create_city`, C3X's `Leader_create_city`: `new 0x544`, the constructor, the list, the set-up) | 0x00572730 | 0x005663c0 |
 | the animation's set-up from `animation_id` (thiscall `(id, 1, 5)`, `ret 0xc`) | 0x004c8090 | 0x004c0ac0 |
 
 Every city is constructed through the base's constructor: the three
@@ -111,8 +111,9 @@ citizens' lists, and the game inlines it at about 500 more. `city_at(x, y)`
 Both are hand-written (`docs/re/map.md`, "Distances, neighbours and
 lookups").
 
-Putting an object at an id is inlined (`serialize_game_data`, create-city,
-the CITY read's citizens): without slots, `reset(100)` (0x004d0e40 /
+Putting an object at an id is inlined (`serialize_game_data`, a player's new
+city, the makers of airbases, radar towers and outposts, the CITY read's
+citizens; `id_list::insert` is the makers' and the new city's): without slots, `reset(100)` (0x004d0e40 /
 0x0056bc60, `ret 4`); an object already there is handed to the deferred
 deletion (0x005bec70 / 0x005b0380, thiscall on the item, `ret`), which puts
 it on a static id list of its own (0x00cbec88 / 0x00c9c428) instead of
@@ -125,8 +126,8 @@ at 0x00686080 / 0x00668f64, 8.
 
 ## Fields
 
-"New city" is what the new-city set-up (0x004b5280) writes; the
-constructor's are above. Values are the benchmark's (Steam and GOG alike).
+"New city" is what the new-city set-up (0x004b5280, "Founding a city")
+writes; the constructor's are above. Values are the benchmark's (Steam and GOG alike).
 
 | Field | Offset | Type | What |
 |---|---|---|---|
@@ -138,14 +139,15 @@ constructor's are above. Values are the benchmark's (Steam and GOG alike).
 | `unknown_29` | 0x029 | uint8[3] | saved; nothing of the city's writes it |
 | `upkeep` | 0x02c | int32 | the improvements' maintenance: adding one adds 0x004b3dd0's result (0x004b41a5); 0 in a new city |
 | `status` | 0x030 | uint32 | 0 in a new city; set_production (0x004b6a70) changes it **[guess: flags]** |
-| `governor` | 0x034 | uint32 | getter 0x004c92f0 / 0x004c1d30; 0x00546520 shows bits 0 to 6 as the governor's settings **[likely]** |
-| `unknown_38`, `unknown_3c` | 0x038, 0x03c | uint32 | getters 0x004c9310 / 0x004c1d50 and 0x004c9330 / 0x004c1d70, setter of 0x3c 0x004c9320 / 0x004c1d60 |
+| `governor` | 0x034 | uint32 | getter 0x004c92f0 / 0x004c1d30; 0x00546520 shows bits 0 to 6 as the governor's settings **[likely]**; a new city's is its capital's, the preferences' `governor` or its civilization's `governor_settings` (`cities::set_default_governor`) |
+| `build_never`, `build_often` | 0x038, 0x03c | uint32 | getters 0x004c9310 / 0x004c1d50 and 0x004c9330 / 0x004c1d70, setter of 0x3c 0x004c9320 / 0x004c1d60; a new city's come with `governor` from the preferences' "Gov Prod Never" and "Gov Prod Often" or the civilization's `build_never` and `build_often` **[likely: the governor's kinds of builds]** |
 | `food` | 0x040 | int32 | 0 in a new city; the growth code (0x004b8fb0) adds to it and empties it **[likely: stored]**; 23 in city 0 |
 | `shields` | 0x044 | int32 | toward the order: get_order_progress (0x004b3ce0 / 0x004acd40) returns it, at least 0, with `extra_shields` for an improvement |
 | `pollution` | 0x048 | int32 | adding an improvement adds the BLDG record's 0xcc (0x004b41ba) **[likely]** |
 | `order` | 0x04c | CityOrder | what it builds: `id`, `type` (0 nothing, 1 an improvement, whose cost is 0x00576480's, 2 a unit, 0x005766b0's; get_order_cost 0x004b3d30 / 0x004acd70) |
 | `old_founding_year` | 0x054 | int32 | from saved games before minor 4, the read makes the founding date from it (`year_to_turn`, 0x005eef60 / 0x005df710, cdecl) **[likely]**; 0 in the benchmark |
-| `unknown_58`, `unknown_5c` | 0x058, 0x05c | int32 | 0x5c is 1 in a new city |
+| `flip_grace` | 0x058 | int32 | the turns before its people may go over to another player by culture: the culture flip's test (0x004b9850 / 0x004b28d0) counts it down while it is above 0 and tests nothing else; 10 in a new city, and at least as much in other players' cities around it (`cities::set_flip_grace`) |
+| `unknown_5c` | 0x05c | int32 | 1 in a new city; the cultural level, 1 to 6, by which its borders reach (`docs/re/map.md`, "The borders' recomputation") |
 | `unknown_60`, `unknown_68`, `unknown_69`, `unknown_6c` | 0x060 to 0x06f | | 0x68 (a byte) and 0x6c are 0 in a new city; 0x6c is C3X's DraftCount |
 | `draft_unhappy_turns` | 0x070 | int32 | 0 in a new city; the happiness makes `(n - 1) / draft_turn_penalty + 1` faces unhappy ("Yields, corruption and happiness") |
 | `variants`, `variants_too` | 0x074, 0x08c | int32[6], int32[4] | a new city gets distinct `rand() % 8` in each, the second a copy of the first four (0x004b5c26 on) **[guess: art]** |
@@ -163,7 +165,7 @@ constructor's are above. Values are the benchmark's (Steam and GOG alike).
 | `tile_yields` | 0x1c8 | int32[3] | the food, shields and commerce of the tiles it works, which the recomputation sums |
 | `unknown_1d4` | 0x1d4 | int32 | 0 from the constructor; 0 to 3 in the benchmark |
 | `rally_x`, `rally_y` | 0x1d8, 0x1dc | int32 | -1 in a new city and for none: where its new units go (C3X's rally point), read as words; ordering an improvement clears it |
-| `name` | 0x1e0 | char[24] | `lstrcpynA(name, 0x18)` in the set-up, or a name the player's list gives (0x00571f80) |
+| `name` | 0x1e0 | char[24] | `lstrcpynA(name, 0x18)` in the set-up, or the owner's next name (0x00571f80, "Founding a city") |
 | `queue_count`, `queue` | 0x1f8, 0x1fc | int32, CityOrder[9] | the production queue: contains (0x004ba160 / 0x004b31e0, `ret 8`) and its pop (0x004b7050) keep the count in 0 to 9 |
 | `yields` | 0x244 | int32[12] | recomputed each turn (`City::Yield`, "Yields, corruption and happiness"); city 0's first is 22 at size 11, the food it eats |
 | `improvements` | 0x274 | Bitmap | "BITM", a bit per improvement it has: has_improvement (0x004b3af0 / 0x004acb50) ends by testing it; 83 bits, 11 bytes |
@@ -846,6 +848,215 @@ production, commerce and happiness are recomputed as
 `recompute_yields_and_happiness` does but through `map_in_bounds` and the
 citizens' query of who resists; then the city's virtual 0x38(0).
 
+## Founding a city
+
+A unit founds a city, a goody hut gives one (`docs/re/units.md`, "Huts,
+camps and captures"), a player's end respawns one (0x00574d60, #188) and a
+scenario places them (0x005e1df0, `Placed city %s for %d`, from 0x005e18f0,
+which no session runs): all through a player's new city, which sets it up.
+Six functions, hand-written at `native` in both releases
+(`civ3/game/city_founding.cpp`):
+
+| Function | Steam | GOG | `ret` | What |
+|---|---|---|---|---|
+| `units::found_city(name, id)` (`unit_found_city`) | 0x005c1e10 | 0x005b34c0 | 8 | a unit founds a city at its place; the city or 0 |
+| `players::create_city(x, y, race, id, name, recompute_borders)` (`player_create_city`, C3X's `Leader_create_city`) | 0x00572730 | 0x005663c0 | 0x18 | a player's new city; the city or 0 |
+| `cities::set_up(id, x, y, owner, race, name, recompute_borders)` (`city_set_up`) | 0x004b5280 | 0x004ae2a0 | 0x1c | the new city's set-up |
+| `players::next_city_name(name, city)` (`player_next_city_name`) | 0x00571f80 | 0x00565bd0 | 8 | the name of the player's next city |
+| `cities::set_flip_grace(turns)` (`city_set_flip_grace`) | 0x004c4450 | 0x004bcde0 | 4 | the city's grace from the culture flip |
+| `cities::set_default_governor()` (`city_set_default_governor`) | 0x004c4510 | 0x004bcea0 | | its governor's settings |
+
+All are thiscall. `recompute_borders` is read as a byte. The GOG partner of
+the set-up is the function that GOG's `create_city` calls where Steam's
+calls 0x004b5280 (0x00566975, with the same seven arguments), and that of
+the next name the one GOG's set-up calls where Steam's calls 0x00571f80
+(0x004ae310): the same code, but for GOG's strcats of constant strings
+inlined and the label's offset in the labels' table (below). The two
+releases' code is otherwise the same but for the order of a few writes.
+
+**The unit's founding** (callers: the AI's settlers 0x004619a0, the main
+screen's command 0x004e2610, `NEWCITY` and `SETTLEMENT_FOUNDED`, and the
+network game's 0x00479060). It takes the game's popup form first. Where the
+screen player sees everything (`Game::has_debug_bit(8)`, 0x00428a70 /
+0x00427310, which clears 4 and 8 in a network game), sees the tile
+(`player_sees_tile`) or the unit is in contact with it
+(`unit_in_contact_with`), the main screen shows the tile, and where the
+unit's byte at 0x38d is set outside a network game, its animation 0xc plays
+(`animator_play_unit`, with `battle_animating` and the unit's `unknown_1dc`
+set around it). The territory's owner of its tile (the tile's
+`get_territory`, a byte) may go to war with it (`unit_may_declare_war(owner,
+1)`). Then its owner's new city at its place, of its race (unit 0x38), at
+`id` (-1 for any, which the callers pass) and named `name` (none, for the
+owner's next). Without one, the unit's owner, if it is the screen player,
+is told `TOOMANYCITIES` (the popup's text, slot 0x170, flag 0x4000 in a
+network game, then `popup_show`), and the founding returns 0. Else, where
+the screen player sees everything, sees the tile or has the owner's
+military map (contact bit 6), the unit's byte at 0x400 is cleared; the
+unit despawns (`unit_despawn(0, 1, 0, 0, 0, 0, 0)`), and outside a network
+game the city's `method_58(1)`.
+
+**A player's new city.** None where the city list holds 512 cities (`last
+- free_count + 1`; C3X's `ADDR_CITY_LIM_CMP_IN_CREATE_CITY` patches the
+compare) or the tile has a city (`tile_has_city`). The tile's landmass
+(`tile_at`, slot 0xb8) is read before the city is made: `new 0x544` and
+the city's constructor, put in the city list as the makers of airbases,
+radar towers and outposts put theirs (`id_list::insert`, "The city list"):
+for -1 in the first free slot or a new one; at an id, none where one is
+there, the base's constructor and the two vptrs inlined (for -1 the
+constructor 0x00578150 is called), the list grown and its slots between
+freed. Then:
+
+- each unit of another player on the tile despawns: in a network game
+  through the network object (`mp_despawn(id, player, 0, 0, 0, 1)`), else
+  `unit_despawn(player, 0, 0, 0, 1, 0, 0)`;
+- where the tile is not a landmark (slot 0x78) and its terrain has a
+  worker job that changes it (`terrain_rule_70`, TERR 0x70, not -1), the
+  map changes it to its base terrain (`map_change_tile_terrain(base, x,
+  y)`): a forest, jungle or marsh goes; the overlays 0x5c (mine,
+  irrigation, fortress, pollution) are cleared (`clear_flags(0, 0x5c, x,
+  y)`);
+- the game's `city_count` and its count of cities on the landmass
+  (`Game+0x4f0`), the player's `city_count` and `cities_on_landmass` one
+  more;
+- the city whose area the tile was in (the tile's `city_area`) stops
+  working it (`city_stop_working_tile` of `map_neighbor_index(its x, its y,
+  x, y, 21)`), the tile gets the city (`set_city(id)` and `city_area = id`)
+  and that city's `method_38(0)`;
+- the set-up (below), with the player's id;
+- the map is redrawn where the screen player sees everything or has
+  explored the city's tile, and the tile is on the screen.
+
+**The set-up** writes the fields below; the constructor's are in "The base's
+constructor", and the rest stay as `new` left them. It sets `id`, `x`, `y`,
+`owner` (a byte), the rally point to -1, and the name: `lstrcpynA(name,
+0x18)` of a name that is not empty, else the owner's next. It empties the
+citizens' list as the CITY record's read does (its citizens to the deferred
+deletion, `clear(1)`, the slots freed and made anew with the starting
+capacity, 0x00686080 / 0x00668f64), and clears `resources`,
+`culture_income`, `culture`, `propaganda_unhappy`, `rush_unhappy_turns`,
+`status`, `upkeep`, `food`, `shields`, `pollution`, `animation_id`, the
+order's type, `queue_count` (`clamp_int(0, 0, 9)`) and the queue's types,
+`unknown_68`, `unknown_d8`, `unknown_6c`, `draft_unhappy_turns`,
+`improvements` and `improvements_too`'s bits, `yields`, `unknown_a0`,
+`extra_shields` and `tile_yields`; it sets `unknown_f4` to -1,
+`unknown_5c` to 1 and `founded` to the game's turn (`date_set_turn`). Its
+governor's settings (`set_default_governor`) and grace (`set_flip_grace(10)`)
+come in between, and `city_reset_specialists(population.unknown_1c, -1)`
+(0x004c2150 / 0x004baaf0 **[guess: the specialists put back to work]**),
+which an empty list leaves alone. Then:
+
+- the 21 tiles of its area on the map get bit 0x20000 of their features
+  (`set_flags(2, 0x20000, -1, -1)`) **[guess: a city's area]**;
+- where the owner has one city (`players_city_count`), it is the owner's
+  capital (`player_set_capital`) and gets the first building that is the
+  centre of an empire (BLDG flag 1: `city_add_or_remove_improvement(b, 1,
+  0)`, the palace); in a flag game (`Game::flags` 0x24000), where the
+  owner is owed a flag unit (`unknown_11cc[1]`, which a flag sent home to a
+  player without cities counts, `players::spawn_at_capital`), the RULE's
+  flag unit there (`player_spawn_unit`), without the debt paid;
+- with `recompute_borders`, the borders (`territory_recompute_borders`);
+- the map view's refresh of the tiles around it by its cultural level
+  (0x00585fb0 / 0x00578e90 on 0x00a30a70 / 0x00a0e270, the object whose
+  flags `map_view_flags` are **[guess: the main screen's map]**);
+- the replay's entry of a new city (`replay_add(kind, owner, x, y, name,
+  0)`, kind 0 where the map's byte at 0x210 is set, else 1);
+- where its tile has a road bonus (`tile_road_bonus`, C3X's
+  `Tile_get_road_bonus`: its terrain's, a landmark's own), the road
+  (`set_flags(0, 1, x, y)`), with the railroad where the owner knows its
+  worker job's tech (TFRM 4, `set_flags(0, 3, x, y)`);
+- the trade net's news of a city (0x0058b070 / 0x0057e320: for each player
+  from 1 to 31 in the game and not at war with the owner, the owner among
+  them, its connections
+  recomputed through the tile's `connected_city`, then the resources);
+- the timers: `timer_count` the building count, the vector grown to it by
+  inserts of 0 at its end (`int_vector_insert(last, n, &zero)`, the zero a
+  local of the frame) or cut by an erase, and each 0;
+- the yields of its tile and of the tiles of its area whose `city_area` is
+  its id (`city_add_or_remove_tile_yield(k, 1)`), then
+  `city_recompute_food_and_yields`;
+- below 255 citizens, a citizen: `city_add_citizen(&index)` and
+  `citizen_init(index, id, race)` (the owner's race for -1), the size one
+  more (up to `INT32_MAX`), `city_recompute_yields_and_happiness` and
+  `method_38(0)`;
+- an AI's first city gets the free units of the game's difficulty (DIFF
+  0x4c to 0x58): `ai_defensive_start_units` of `method_20(0, 1)`'s type,
+  `ai_offensive_start_units` of `best_unit_type`'s, and of the RULE's start
+  units 1 and 2 (0x009e9acc, 0x009e9ad0 / 0x009c72cc, 0x009c72d0) as many
+  as `extra_start_unit_1` and `_2`, each count read again each time; and an
+  AI's city a unit of `method_20(0, 1)`'s type where the game's flags have
+  one of 0x25c00 and its difficulty is above 2 **[guess: which modes]**;
+- `method_58(1)` and `method_38(1)`;
+- a colony on its tile is removed (`colony_remove(1)`, by the tile's
+  building in the colonies' list), an airbase (`airfield_remove(1)`), a
+  radar tower and an outpost (`map_remove_radar_tower`,
+  `map_remove_outpost`);
+- bit 1 of `map_view_flags`;
+- `variants`, six distinct values of the C runtime's `rand() % 8`, drawn
+  until six differ, and the first four in `variants_too` (both -1 first).
+
+**The next name** (callers: the set-up, the main screen's founding command
+0x004e2610 twice, for the name it offers, with no city, and the scenario's
+placement 0x005e1df0).
+From the player's `next_city_name` (0x1308), each turn of a loop builds a
+name in the game's temporary string, `name` gets it (`lstrcpynA(name,
+temp, 0x18)`), and it is taken where another city than `city` has it
+(`_stricmp`) or where it is empty and any other city exists; the index goes
+on by one each turn. With a civilization's list of `count` names
+(`city_name_count`, the RACE record's 0x928), the index's name is the list's
+`index % count` and its round `index / count`:
+
+- an odd round's names are new: "Neo-Tokyo" for Tokyo in the English game
+  (`language` 0), else the label 0x350 / 0x34c of the labels' table ("New",
+  through `text_buffer_check_ptr`) and a space before the name, but for a
+  name that starts with the label (`_strnicmp` over the label's length);
+- the second round's Istanbul is "Not Constantinople" and Tenochtitlan
+  "Mingapulco" in the English game; rounds from the third have a space and
+  `round / 2 + 1` after the name ("Rome 2", "New Rome 2").
+
+A list of none gives `index / 2 + 1` as the name. At the end the player's
+index is the one after the name's, modulo the count: a list of none
+divides by 0 there, as `idiv` traps. The strings are 0x00749c04 to
+0x00749c48 / 0x0072cc90 to 0x0072ccd4.
+
+**The grace** sets the city's `flip_grace` and raises that of every city of
+another player on the 76 tiles around it (neighbor_offset's 1 to 0x4c,
+wrapped inline once, `city_at`) to at least as much (callers: the set-up
+with 10, and the change of owner, `Leader_do_capture_city` 0x00570bb0,
+#187).
+
+**The governor's settings** (callers: the set-up, and the change of
+owner): for a person's city outside a network game, those of the
+owner's capital (`governor`, `build_never` and `build_often`) where the
+game's preferences have bit 20 and the capital is in the list, else the
+preferences' (`governor`, `governor_never` and `governor_often` of the new
+game's setup, `docs/re/exe-os.md`); for an AI's, its civilization's
+(`governor_settings`, `build_never` and `build_often`, RACE 0x94c to
+0x954).
+
+The functions keep no frame bytes (`kept.json`), and keep the locals whose
+addresses the original passes on in its frame: the grace's and the set-up's
+neighbor_offset offsets (in the set-up, both rings at the first ring's
+places: Steam's second ring has them in other argument slots, GOG's in
+others still, which nothing reads after it) and the set-up's local of the
+citizen's index, which is the timers' zero before it. The original's next
+name formats its numbers into buffers of its frame, which the hand-written
+one formats on the host.
+
+The `overrides` suite's tests make the moves' world (`unit_move.py`'s
+`found-` kinds) with the civilizations' lists of names (of none now and
+then, which traps), the players' next names and city counts, the city list
+with free slots, the cities' names (some that the lists give), grace,
+timers and vtables, the label of "New", the DIFF records' free units and
+the game's preference, modes and difficulty; and the ids, names, races
+and grace's turns of the edge cases above (the list full, an id in use, a
+free slot, past the last and past the capacity). The new city's set-up,
+the addition of an improvement, the borders' recomputation, the map view's
+refresh, the trade net's news and the base's constructor are stubbed (the
+last because it copies a byte of its frame, which nothing reads, into the
+timers' allocator, from code below `create_city`'s that is the original's
+on one side and hand-written on the other), and the stub of
+`city_add_citizen` gives the index.
+
 ## Hand-written
 
 `civ3/game/city.cpp` has the base's constructor and the city's, and the
@@ -853,7 +1064,9 @@ record's write, read and size, at `readable`; `civ3/game/city_queries.cpp`
 the queries above and the bitmaps' bits, and `civ3/game/city_yields.cpp`
 the yields, corruption and happiness and the player's optimal number of
 cities, `city_pollution.cpp` and `city_culture.cpp` the pollution and
-culture, and `city_production.cpp` the production and growth, at `native` (the tile's methods that recompute a city are in
+culture, `city_production.cpp` the production and growth, and
+`city_founding.cpp` the founding ("Founding a city"), at `native` (the
+tile's methods that recompute a city are in
 `civ3/game/tile_methods.cpp`). The citizens' constructor is
 inlined in the read, and their record functions and the parts' are DataIO's
 or not hand-written yet. The functions keep no frame bytes (`kept.json`
@@ -896,3 +1109,8 @@ recomputation.
   of a player adds 25 to the defence bonus there, is; whether the citizens
   whose status byte is set are those that resist; what the GOOD entries of
   a player's `unknown_1614` that the functions `has_resource` calls read are.
+- What the founding's guesses are: the features' bit 0x20000 of a city's
+  area, the unit's bytes at 0x38d and 0x400, the map's byte at 0x210 (the
+  replay's kind 0 of a new city), the modes 0x25c00 that give the AI a
+  defender, 0x004c2150 (`city_reset_specialists`) and the map view's
+  refresh.

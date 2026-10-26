@@ -23,8 +23,6 @@
 
 CIV3_RECOMPILED(deferred_delete);
 CIV3_RECOMPILED(trade_net_recompute_resources);
-CIV3_RECOMPILED(id_list_reset);
-CIV3_RECOMPILED(id_list_grow);
 CIV3_RECOMPILED(airfield_construct);
 CIV3_RECOMPILED(airfield_place);
 CIV3_RECOMPILED(radar_tower_construct);
@@ -120,79 +118,13 @@ void airbase_gone(Cpu& c, uint32_t depth, uint32_t dx, const MapBuilding& b, boo
 	Field<uint8_t>(c.mem, civ3::globals::map_redraw) = 1;
 }
 
-// The makers' new object in its list, at `id`, or for -1 in the first free
-// slot or a new one, as the original inlines the list's insert: none where
-// `id` names an object already or without memory. A slot below `last` that
-// holds the base's address alone (an object at 0) has it handed to the
-// deferred deletion.
-constexpr int32_t list_capacity = 100;
+// The makers' new object in its list (id_list::insert), constructed by
+// `construct`.
 uint32_t insert(Cpu& c, uint32_t depth, const IdList& list, int32_t& id, uint32_t size, rc::HostFn construct) {
-	const auto make = [&]() -> uint32_t {
+	return civ3::id_list::insert(c, depth, list, id, [&]() -> uint32_t {
 		const uint32_t mem = civ3::call_at(c, depth, civ3_operator_new, {size});
 		return mem ? civ3::method_at(c, depth, construct, mem) : 0;
-	};
-	const auto reset = [&] {
-		if (!list.slots().get()) civ3::method_at(c, depth, civ3_id_list_reset, list.addr, {list_capacity});
-	};
-	if (id < 0) {
-		reset();
-		if (list.last() == list.capacity() - 1 && list.free_count() == 0)
-			civ3::method_at(c, depth, civ3_id_list_grow, list.addr);
-		if (list.free_count() > 0) {
-			id = list.free_head();
-			list.free_head() = list.slots()[u32(id)].next_free();
-			list.free_count() -= 1;
-		} else {
-			id = list.last() += 1;
-		}
-		const uint32_t obj = make();
-		list.slots()[u32(id)].item() = obj ? obj + IdList::item_base : 0;
-		list.slots()[u32(id)].next_free() = -1;
-		const uint32_t item = list.slots()[u32(id)].item();
-		return item ? item - IdList::item_base : 0;
-	}
-	if (list.object(id)) return 0;
-	const uint32_t obj = make();
-	if (!obj) return 0;
-	reset();
-	const uint32_t item = obj + IdList::item_base;
-	if (id <= list.last() && list.slots()[u32(id)].item()) {
-		civ3::method_at(c, depth, civ3_deferred_delete, list.slots()[u32(id)].item());
-		list.slots()[u32(id)].item() = item;
-		return obj;
-	}
-	while (id > list.capacity() - 1) civ3::method_at(c, depth, civ3_id_list_grow, list.addr);
-	// The slots between the last and this one become free.
-	if (id > list.last()) {
-		for (int32_t free = list.last() + 1; free != id; ++free) {
-			list.last() = free;
-			list.slots()[u32(free)].next_free() = list.free_head();
-			list.free_count() += 1;
-			list.free_head() = free;
-		}
-		list.last() = id;
-	}
-	const civ3::IdSlot slot = list.slots()[u32(id)];
-	slot.item() = item;
-	// Taken off the free list if it is on it.
-	if (list.free_head() != -1) {
-		if (list.free_head() == id) {
-			list.free_head() = slot.next_free();
-			list.free_count() -= 1;
-		} else {
-			for (int32_t at = list.free_head(); at != -1;) {
-				const civ3::IdSlot before = list.slots()[u32(at)];
-				if (before.next_free() == id) {
-					before.next_free() = slot.next_free();
-					list.free_count() -= 1;
-					break;
-				}
-				at = before.next_free();
-			}
-		}
-	}
-	slot.next_free() = -1;
-	return obj;
+	});
 }
 
 // The tile's building id of the new one.

@@ -173,14 +173,14 @@ struct CityLayout {
 	int32_t upkeep;                    // 0x02c, the improvements' maintenance, added to as they are
 	uint32_t status;                   // 0x030, flags [guess]
 	uint32_t governor;                 // 0x034, the governor's settings, a bit each [likely]
-	uint32_t unknown_38;               // 0x038
-	uint32_t unknown_3c;               // 0x03c
+	uint32_t build_never;              // 0x038, the governor's kinds of builds it never makes, a bit each [likely]
+	uint32_t build_often;              // 0x03c, and those it makes often [likely]
 	int32_t food;                      // 0x040, stored [likely]
 	int32_t shields;                   // 0x044, stored toward the order
 	int32_t pollution;                 // 0x048, the improvements' [likely]
 	embed<CityOrder> order;            // 0x04c, what it builds
 	int32_t old_founding_year;         // 0x054, the founding date's year in saved games before minor 4 [likely]
-	int32_t unknown_58;                // 0x058
+	int32_t flip_grace;                // 0x058, the turns before its people may go over to another player by culture
 	int32_t unknown_5c;                // 0x05c, 1 in a new city
 	uint8_t unknown_60[8];             // 0x060
 	uint8_t unknown_68;                // 0x068, 0 in a new city
@@ -236,14 +236,14 @@ static_assert(offsetof(CityLayout, unknown_29) == 0x029);
 static_assert(offsetof(CityLayout, upkeep) == 0x02c);
 static_assert(offsetof(CityLayout, status) == 0x030);
 static_assert(offsetof(CityLayout, governor) == 0x034);
-static_assert(offsetof(CityLayout, unknown_38) == 0x038);
-static_assert(offsetof(CityLayout, unknown_3c) == 0x03c);
+static_assert(offsetof(CityLayout, build_never) == 0x038);
+static_assert(offsetof(CityLayout, build_often) == 0x03c);
 static_assert(offsetof(CityLayout, food) == 0x040);
 static_assert(offsetof(CityLayout, shields) == 0x044);
 static_assert(offsetof(CityLayout, pollution) == 0x048);
 static_assert(offsetof(CityLayout, order) == 0x04c);
 static_assert(offsetof(CityLayout, old_founding_year) == 0x054);
-static_assert(offsetof(CityLayout, unknown_58) == 0x058);
+static_assert(offsetof(CityLayout, flip_grace) == 0x058);
 static_assert(offsetof(CityLayout, unknown_5c) == 0x05c);
 static_assert(offsetof(CityLayout, unknown_60) == 0x060);
 static_assert(offsetof(CityLayout, unknown_68) == 0x068);
@@ -292,8 +292,8 @@ static_assert(sizeof(CityLayout) == 0x544);
 
 struct City : View<City, CityLayout> {
 	using View::View;
-	CIV3_FIELDS(io, item_vtable, id, x, y, owner, unknown_29, upkeep, status, governor, unknown_38, unknown_3c,
-	            food, shields, pollution, order, old_founding_year, unknown_58, unknown_5c, unknown_60, unknown_68,
+	CIV3_FIELDS(io, item_vtable, id, x, y, owner, unknown_29, upkeep, status, governor, build_never, build_often,
+	            food, shields, pollution, order, old_founding_year, flip_grace, unknown_5c, unknown_60, unknown_68,
 	            unknown_69, unknown_6c, draft_unhappy_turns, variants, variants_too, resources, unknown_a0, unknown_a1,
 	            animation_id, buildings, unhappiness, unknown_d5, unknown_d8, citizens, unknown_f4, population, culture_income,
 	            culture, propaganda_unhappy, rush_unhappy_turns, tile_yields, unknown_1d4, rally_x, rally_y, name,
@@ -494,6 +494,28 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t building, uint32_t
 // Grows by `count` citizens of a race (the owner's for -1).
 void add_population(rc::Cpu& c, City city, int32_t count, int32_t race);
 
+// Its founding (civ3/game/city_founding.cpp, docs/re/cities.md, "Founding a
+// city"). A new city's set-up, at its id and place, of its owner: its name
+// (`name`, or for none or an empty one the owner's next), its fields, its
+// governor and grace from the culture flip, its area's tiles marked, a
+// first city its owner's capital with the palace (and an AI's its free
+// units), the borders recomputed with `recompute_borders`, a citizen of
+// `race` (the owner's for -1), a colony, airbase, radar tower or outpost
+// off its tile, and its variants drawn.
+void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t owner, int32_t race,
+            gaddr<const char> name, bool recompute_borders);
+// Its turns of grace from the culture flip, and at least as many for the
+// cities of other players among the 76 tiles around it.
+void set_flip_grace(rc::Cpu& c, City city, int32_t turns);
+// Its governor's settings and kinds of builds: for a person's city outside
+// a network game, its owner's capital's with the preference, else the
+// preferences'; else its owner's civilization's.
+void set_default_governor(rc::Cpu& c, City city);
+// Its citizens' list emptied, its citizens handed to the deferred deletion,
+// and given its starting slots, as the CITY record's read and the set-up do
+// it; the calls `depth` below c.esp.
+void renew_citizens(rc::Cpu& c, uint32_t depth, City city);
+
 } // namespace cities
 
 } // namespace civ3
@@ -531,3 +553,6 @@ CIV3_NATIVE(thiscall, civ3::cities::spawn_unit_if_done, city_spawn_unit_if_done)
 CIV3_NATIVE(thiscall, civ3::cities::add_building_if_done, city_add_building_if_done);
 CIV3_NATIVE(thiscall, civ3::cities::add_or_remove_improvement, city_add_or_remove_improvement);
 CIV3_NATIVE(thiscall, civ3::cities::add_population, city_add_population);
+CIV3_NATIVE(thiscall, civ3::cities::set_up, city_set_up);
+CIV3_NATIVE(thiscall, civ3::cities::set_flip_grace, city_set_flip_grace);
+CIV3_NATIVE(thiscall, civ3::cities::set_default_governor, city_set_default_governor);

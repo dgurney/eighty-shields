@@ -40,7 +40,6 @@ CIV3_RECOMPILED(map_resource_count);
 CIV3_RECOMPILED(map_set_resource_count);
 CIV3_RECOMPILED(count_bits);
 CIV3_RECOMPILED(game_city_site_ok);
-CIV3_RECOMPILED(player_create_city);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(player_hut_unit_type);
 CIV3_RECOMPILED(player_tech_depth);
@@ -351,7 +350,7 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 				again();
 				break;
 			}
-			const City made{c.mem, method_at(c, depth, civ3_player_create_city, p.addr, {at, up, none, none, 0, 1})};
+			const City made = direct_at<create_city>(c, depth, p, x, y, -1, -1, gaddr<const char>(0), true);
 			if (multiplayer(c, depth)) {
 				method_at(c, depth, civ3_mp_send_city, globals::mp_object, {u32(made.id()), 0});
 				if (int32_t{made.owner()} == screen_player(c)) {

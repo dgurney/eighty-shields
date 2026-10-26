@@ -572,6 +572,13 @@ void wake(rc::Cpu& c, Unit u);
 void start_turn(rc::Cpu& c, Unit u);
 void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_aircraft_passengers, bool keep_landmass,
              bool keep_landmass_too, bool quiet, bool flag_home);
+// Its founding of a city at its place (civ3/game/city_founding.cpp,
+// docs/re/cities.md, "Founding a city"), named `name` (none for its
+// owner's next name), at `id` (-1 for any): shown where the screen player
+// sees it, a war with the territory's owner where it may bring one, its
+// owner's new city, which it leaves the game for; for none, the message of
+// too many cities to its owner on the screen.
+City found_city(rc::Cpu& c, Unit u, gaddr<const char> name, int32_t id);
 
 } // namespace units
 
@@ -676,6 +683,7 @@ CIV3_NATIVE(thiscall, civ3::units::heal, unit_heal);
 CIV3_NATIVE(thiscall, civ3::units::wake, unit_wake);
 CIV3_NATIVE(thiscall, civ3::units::start_turn, unit_start_turn);
 CIV3_NATIVE(thiscall, civ3::units::despawn, unit_despawn);
+CIV3_NATIVE(thiscall, civ3::units::found_city, unit_found_city);
 CIV3_NATIVE(stdcall, civ3::cities::not_capped_or_starving, city_not_capped_or_starving);
 
 namespace civ3::units {

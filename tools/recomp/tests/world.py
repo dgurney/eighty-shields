@@ -182,11 +182,11 @@ TILE_HAS_BUILDING_SLOT, TILE_CITY_OWNER_SLOT, TILE_BUILDING_OWNER_SLOT = 0x68, 0
 # terrain_type's, which is_water calls: gen_overrides' guest tile_terrain_type.
 TILE_TERRAIN_TYPE_SLOT = 0xC8
 # set_flags and clear_flags: gen_overrides' callback thiscall4; the setters
-# of the building, the camp's tribe, the resource, the landmark and
-# unknown_24: thiscall1; the terrain a job changes it to: thiscall0; and
+# of the building, the camp's tribe, the resource, the landmark, unknown_24
+# and the city: thiscall1; the terrain a job changes it to: thiscall0; and
 # set_terrain_at: gen_overrides' guest tile_set_terrain.
 TILE_SET_FLAGS_SLOT, TILE_CLEAR_FLAGS_SLOT = 0xE0, 0xCC
-TILE_SETTER_SLOTS = (0xF8, 0xDC, 0xEC, 0x7C, 0xF0)
+TILE_SETTER_SLOTS = (0xF8, 0xDC, 0xEC, 0x7C, 0xF0, 0xE4)
 TILE_TERRAIN_RULE_SLOT, TILE_SET_TERRAIN_SLOT = 0x11C, 0x128
 # The vtable's slots (map.h's Tile::slot_count), and the most distinct tiles
 # of a world's map, which its tiles point to.

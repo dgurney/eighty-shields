@@ -35,6 +35,26 @@ registers the kinds among its combined ones, whose edge cases combine:
 - move-other: another unit of the world, of the unit's stack or near it,
   now and then the unit itself.
 - move-city: a city of the world, which makes the world as move-unit does.
+- found-unit, found-owner, found-city: a move-unit, move-owner or
+  move-city whose world has what the founding of a city reads beyond the
+  moves' (found()): the BLDG records of the cities' world, the
+  civilizations' lists of city names (Tokyo, Istanbul and Tenochtitlan
+  among them, and a list of none now and then) and governors' settings,
+  the players' races, next names, city counts and flag units owed, the
+  city list with room and free slots, the cities' names (some that the
+  lists give), grace from the culture flip, timers and vtable (with the AI's
+  unit types), the label of "New", the DIFF records' free units, the
+  citizens' lists' starting capacity, the game's preference of the
+  capital's governor, its difficulty and the modes of a defender, and the
+  map's byte of the replay's kind;
+- found-name: a city's name: mostly none, else an empty one, a new one, a
+  city's of the world or one too long;
+- found-id: a city's id: mostly -1, else a free slot, one or three past the
+  last, one in use, one past the capacity, or -1 with the list full;
+- found-race, found-player, found-own-id: a race (-1 or a civilization), a
+  player of the world (mostly the unit's owner), and the city's id (mostly
+  its own);
+- found-turns: a city's grace from the culture flip.
 
 For the workers' jobs the world has the terrains' and the jobs' records
 whole, the map's records of the jobs and a vtable of its lookups and redraw,
@@ -56,7 +76,7 @@ from __future__ import annotations
 import random
 import struct
 
-from . import city_turn, unit_commands, unit_queries
+from . import city_queries, city_turn, unit_commands, unit_queries
 
 M32 = 0xFFFFFFFF
 
@@ -141,17 +161,51 @@ TYPE_POPULATION_COST, PLAYER_UNIT_TYPE_COUNTS = 0x68, 0x15F0
 # king's game, and the terrains of sea, ocean and jungle.
 KING, SINKS_AT_SEA, SINKS_IN_OCEAN, KING_GAMES = 0x1D, 0xB, 0xC, 0x1800
 SEA_TERRAIN, OCEAN, JUNGLE = 0xC, 0xD, 8
+# The founding (city_founding.cpp): the civilizations' lists of city names
+# (24 bytes each), their counts and the governors' settings; the players'
+# races, next names, city counts and flag units owed; the cities' grace,
+# names, timers' vector, citizens and population; their vtable's AI's unit
+# types (best_unit_type, method_20); the labels' table's "New" (Steam's,
+# GOG's) and the room's label before it (unit_queries'); the DIFF records'
+# free units (four counts), of five difficulties (a defender comes above
+# the third); the game's preferences and the capital's
+# governor's bit, and the modes of a defender and of the flags; the map's
+# byte of the replay's kind.
+CIV_CITY_NAMES, CIV_CITY_NAME_COUNT, CIV_GOVERNOR, CITY_NAME_SIZE = 0x14, 0x928, 0x94C, 24
+PLAYER_RACE, PLAYER_NEXT_NAME, PLAYER_CITY_COUNT = 0x20, 0x1308, 0x194
+CITY_GRACE, CITY_NAME, CITY_TIMERS, CITY_POPULATION = 0x58, 0x1E0, 0x37C, 0x134
+BEST_UNIT_SLOT, DEFENDER_SLOT = 0x1C, 0x20
+LABELS_FIRST, LABELS_NEW, LABELS_END = 0x314, (0x34C, 0x350), 0x354
+DIFF_FREE_UNITS, FOUND_DIFFS = 0x4C, 5
+GAME_PREFERENCES, CAPITAL_GOVERNOR, DEFENDED_GAMES, FLAG_GAMES = 0x20, 1 << 20, 0x25C00, 0x24000
+MAP_REPLAY_BYTE = 0x210
+# The tiles' landmass (map.h), the game's few, and the game's and the
+# players' counts of cities on each.
+TILE_LANDMASS, LANDMASSES, GAME_PER_CONTINENT, PLAYER_CITIES_ON_LANDMASS = 0x1E, 4, 0x4F0, 0x1610
+# The names of the lists and of the cities: those the names' code treats
+# apart, one that starts with the label, one that fills the field, and
+# what rounds of the lists give.
+LIST_NAMES = (b"Tokyo", b"Istanbul", b"Tenochtitlan", b"Rome", b"New York", b"nUEVA Vista", b"", b"TOKYO",
+              b"Twenty-three letters!!x")
+CITY_NAMES = LIST_NAMES + (b"New Rome", b"Rome 2", b"Neo-Tokyo", b"Not Constantinople", b"Mingapulco", b"1", b"2",
+                           b"New Rome 2", b"Babylon")
+NEW_LABELS = (b"New", b"New", b"", b"Nueva")
 JOBS = 13
 JOB_BITS = (1, 2, 4, 8, 0x10, 0x40, 0x100, 0x10000000, AIRFIELD, RADAR, OUTPOST)
 BASES = (0, 1, 2, 3, 11, 12, 13)
 BUILDINGS = {"move-colony": "colony_list", "move-airbase": "airbase_list", "move-radar-tower": "radar_tower_list",
              "move-outpost": "outpost_list"}
+# The founding of cities (city_founding.cpp): the kinds that make a world as
+# the moves' kinds do, with what found() adds.
+FOUND_WORLDS = {"found-unit": "move-unit", "found-owner": "move-owner", "found-city": "move-city"}
 KINDS = {"move-unit": 4, "move-x": 5, "move-y": 1, "move-direction": 3, "move-player": 4, "move-state": len(STATES),
          "move-owner": 2, "move-map": 1, "move-hut-kind": 8, "move-done": 2, "move-finder": 2, "move-type": 3,
          "move-job": 3, "move-tile": 2, "move-flags-kind": 3, "move-flags": 2, "move-terrain": 2,
-         "move-building-id": 4, "move-other": 2, "move-city": 2} | {k: 2 for k in BUILDINGS}
+         "move-building-id": 4, "move-other": 2, "move-city": 2, "found-unit": 4, "found-owner": 2, "found-city": 2,
+         "found-name": 5, "found-id": 7, "found-race": 2, "found-player": 2, "found-own-id": 2,
+         "found-turns": 5} | {k: 2 for k in BUILDINGS}
 # The kinds that make the world, which a world's first argument is.
-FIRST = ("move-unit", "move-owner", "move-map", "move-tile", "move-city") + tuple(BUILDINGS)
+FIRST = ("move-unit", "move-owner", "move-map", "move-tile", "move-city") + tuple(BUILDINGS) + tuple(FOUND_WORLDS)
 GUESTS = {k: unit_commands.GUESTS["command-unit"] + (("thiscall2", None), ("thiscall6", None), ("thiscall0", None))
           for k in FIRST}
 
@@ -514,6 +568,146 @@ def air(rng: random.Random, lay, st, places: dict[str, int], ctx: dict):
         st.write(places["flak_units"] + 4, struct.pack("<III", first, first + 4 * n, first + 4 * FLAK_UNITS))
 
 
+def name_field(name: bytes) -> bytes:
+    """A name in its 24 bytes, NUL-padded."""
+    return name[:CITY_NAME_SIZE - 1].ljust(CITY_NAME_SIZE, b"\0")
+
+
+def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict):
+    """What the founding of a city reads beyond the moves' world (the
+    module's doc)."""
+    cq = ctx["city-query"]
+    n, cities, players = cq["n"], cq["cities"], places["players"]
+    w32(st, places["scenario_building_count"], n)
+    w32(st, places["scenario_buildings"], place(lay, st, city_queries.buildings(
+        rng, n, city_queries.KNOWN, cq["goods"], False)))
+
+    # The civilizations' lists of names, a list of none now and then, which
+    # a name of the list divides by.
+    civs = unit_queries.read32(st, places["scenario_civilizations"])
+    for k in range(unit_queries.CIVS):
+        at = civs + CIV_SIZE * k
+        count = rng.choice((1, 2, 3, 3, 5)) if rng.random() < 0.97 else 0
+        names = b"".join(name_field(rng.choice(LIST_NAMES)) for _ in range(count))
+        w32(st, at + CIV_CITY_NAMES, place(lay, st, names) if count else 0)
+        w32(st, at + CIV_CITY_NAME_COUNT, count)
+        st.write(at + CIV_GOVERNOR, rng.randbytes(12))
+    for k in range(PLAYERS):
+        at = players + PLAYER_SIZE * k
+        race = rng.randrange(unit_queries.CIVS)
+        w32(st, at + PLAYER_RACE, race)
+        w32(st, places["players_race"] + PLAYER_SIZE * k, race)
+        w32(st, at + PLAYER_NEXT_NAME, rng.choice((0, 0, 1, 2, 3, 4, 6, 7, 11)) if rng.random() < 0.97 else
+            rng.choice((-1, -4)))
+        count = rng.choice((0, 1, 1, 1, 2, 6))
+        w32(st, at + PLAYER_CITY_COUNT, count)
+        w32(st, places["players_city_count"] + PLAYER_SIZE * k, count)
+        w32(st, places["players_unknown_11cc"] + 4 + PLAYER_SIZE * k, rng.choice((0, 0, 1)))
+
+    # The city list with room, its free slots on its free list; the cities'
+    # names, grace, timers (the vector of none, of fewer than the buildings,
+    # as many or more) and population; the cities' vtable with the AI's
+    # unit types, which the stub's new city (HUT_CITY) has too.
+    list_of(rng, lay, st, places["city_list"], [0 if rng.random() < 0.1 else a + ITEM for a in cities])
+    slots = [rng.getrandbits(32) for _ in range(CITY_SLOTS)]
+    for slot, guest in city_turn.CITY_METHODS.items():
+        slots[slot // 4] = guests[guest].entry
+    slots[BEST_UNIT_SLOT // 4] = guests["thiscall0"].entry
+    slots[DEFENDER_SLOT // 4] = guests["thiscall2"].entry
+    vtable = place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots))
+    for a in cities + [unit_queries.read32(st, HUT_CITY)]:
+        w32(st, a, vtable)
+    for a in cities:
+        st.write(a + CITY_NAME, name_field(rng.choice(CITY_NAMES)))
+        w32(st, a + CITY_GRACE, rng.choice((0, 0, 1, 5, 10, 20, -1)))
+        m = rng.choice((n - 1, n, n, n + 2)) if n and rng.random() < 0.9 else 0
+        first = place(lay, st, bytes(4 * (m + 2))) if m or rng.random() < 0.5 else 0
+        st.write(a + CITY_TIMERS, struct.pack("<III", first, first + 4 * m if first else 0,
+                                              first + 4 * (m + rng.choice((0, 2))) if first else 0))
+        w32(st, a + CITY_POPULATION, rng.choice((0, 0, 1, 3)))
+    w32(st, places["citizen_list_capacity"], rng.choice((8, 8, 1, 3)))
+
+    # The labels' table: the room's (unit_queries') and "New".
+    labels = unit_queries.read32(st, places["text_labels"])
+    table = bytearray(rng.randbytes(LABELS_END - LABELS_FIRST))
+    for o in (LABELS_FIRST, LABELS_FIRST + 4):
+        struct.pack_into("<I", table, o - LABELS_FIRST, unit_queries.read32(st, labels + o))
+    label = place(lay, st, rng.choice(NEW_LABELS) + b"\0")
+    for o in LABELS_NEW:
+        struct.pack_into("<I", table, o - LABELS_FIRST, label)
+    w32(st, places["text_labels"], place(lay, st, bytes(table)) - LABELS_FIRST)
+
+    # The DIFF records, their free units few, two of them above the third
+    # difficulty, where a defender comes; the game's difficulty one of them,
+    # its preference of the capital's governor and its modes.
+    diffs = bytearray(rng.randbytes(unit_queries.DIFF_SIZE * FOUND_DIFFS))
+    for i in range(FOUND_DIFFS):
+        at = unit_queries.DIFF_SIZE * i
+        struct.pack_into("<i", diffs, at + unit_queries.DIFF_BARBARIAN, rng.choice((0, 25, 50, -20)))
+        struct.pack_into("<4i", diffs, at + DIFF_FREE_UNITS, *(rng.choice((0, 0, 1, 2)) for _ in range(4)))
+    w32(st, places["scenario_difficulties"], place(lay, st, bytes(diffs)))
+    game = places["game"]
+    w32(st, game + unit_commands.GAME_DIFFICULTY, rng.randrange(FOUND_DIFFS))
+    preferences = rng.getrandbits(32) & ~CAPITAL_GOVERNOR
+    w32(st, game + GAME_PREFERENCES, preferences | (CAPITAL_GOVERNOR if rng.random() < 0.5 else 0))
+    flags = unit_queries.read32(st, game + unit_commands.GAME_FLAGS) & ~(DEFENDED_GAMES | FLAG_GAMES)
+    w32(st, game + unit_commands.GAME_FLAGS, flags | rng.choice((0, 0, 0x400, 0x4000, 0x20000, DEFENDED_GAMES)))
+    st.write(places["map"] + MAP_REPLAY_BYTE, bytes([rng.choice((0, 0, 1))]))
+    # The tiles' landmasses, of the game's few, and the game's and the
+    # players' counts of cities on each.
+    m = ctx["world-map"]
+    for t in m["pool"] + [m["dummy"]]:
+        w16(st, t + TILE_LANDMASS, rng.randrange(LANDMASSES))
+    counts = lambda: place(lay, st, b"".join(struct.pack("<i", rng.choice((0, 0, 1, 3))) for _ in range(LANDMASSES)))
+    w32(st, game + GAME_PER_CONTINENT, counts())
+    for k in range(PLAYERS):
+        w32(st, players + PLAYER_SIZE * k + PLAYER_CITIES_ON_LANDMASS, counts())
+    # The unit's byte of an animation, now and then none.
+    st.write(ctx["query"]["unit"] + 0x38D, bytes([rng.choice((0, 1, 1))]))
+
+
+def found_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int]) -> int:
+    """A value of the founding's kinds that take from a world."""
+    if "found" not in ctx:
+        raise RuntimeError(f"a {base} argument needs a found- world before it")
+    q, cq = ctx["query"], ctx["city-query"]
+    if base == "found-name":
+        e = edge if edge is not None else rng.choices(range(5), (4, 1, 3, 1, 1))[0]
+        if e == 0:
+            return 0
+        name = [b"", b"Babylon", read_bytes(st, rng.choice(cq["cities"]) + CITY_NAME, CITY_NAME_SIZE).split(b"\0")[0]
+                .swapcase(), b"A name far too long for the field of 24"][e - 1]
+        return place(lay, st, name + b"\0")
+    if base == "found-id":
+        lst = places["city_list"]
+        last, capacity = unit_queries.read32(st, lst + 0x10), unit_queries.read32(st, lst + 0x14)
+        last = -1 if last == M32 else last
+        slots = unit_queries.read32(st, lst + 4)
+        items = [unit_queries.read32(st, slots + 8 * i + 4) for i in range(last + 1)] if slots else []
+        e = edge if edge is not None else rng.choices(range(7), (8, 2, 2, 1, 1, 1, 1))[0]
+        free = [i for i, item in enumerate(items) if item == 0]
+        used = [i for i, item in enumerate(items) if item]
+        if e == 6:
+            # The list holds 512 cities: none is made, nothing reads the
+            # slots past its own.
+            w32(st, lst + 0x10, 0x1FF + unit_queries.read32(st, lst + 0x0C))
+            return M32
+        return [M32, rng.choice(free) if free else last + 1, last + 1, last + 3,
+                rng.choice(used) if used else 0, capacity + 1][e] & M32
+    if base == "found-race":
+        e = edge if edge is not None else rng.choices(range(2), (1, 2))[0]
+        return [M32, rng.randrange(unit_queries.CIVS)][e]
+    if base == "found-player":
+        e = edge if edge is not None else rng.choices(range(2), (3, 1))[0]
+        return [q["owner"], rng.randrange(PLAYERS)][e]
+    if base == "found-own-id":
+        e = edge if edge is not None else rng.choices(range(2), (6, 1))[0]
+        return [unit_queries.read32(st, ctx["found"] + 0x20), rng.randrange(8)][e]
+    # found-turns
+    e = edge if edge is not None else rng.choices(range(5), (1, 1, 1, 1, 6))[0]
+    return [10, 0, M32, 0x7FFFFFFF, rng.randrange(30)][e]
+
+
 def jobs(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict):
     """What the workers' jobs read beyond the moves' world."""
     q, r, m = ctx["query"], ctx["unit-rules"], ctx["world-map"]
@@ -639,6 +833,13 @@ def checkerboard(rng: random.Random, st, ctx: dict):
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
           guests) -> int:
     """A value of one of KINDS, with the edge'th case in edge states."""
+    if base in FOUND_WORLDS:
+        v = value(rng, lay, st, FOUND_WORLDS[base], edge, ctx, places, guests)
+        found(rng, lay, st, places, guests, ctx)
+        ctx["found"] = v if base == "found-city" else ctx["city-query"]["cities"][0]
+        return v
+    if base.startswith("found-"):
+        return found_value(rng, lay, st, base, edge, ctx, places)
     if base == "move-unit":
         return make_world(rng, lay, st, places, guests, ctx, edge)
     if base == "move-direction":

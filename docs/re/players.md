@@ -99,7 +99,7 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `unknown_148` | 0x0148 | int16[32] | the same kind of array (accessor 0x004397b0 / 0x00437c00) **[guess: in production]**; 18 in old saves |
 | `unit_count` | 0x018c | int32 | 211 (= the sum of `unit_type_counts`); decremented as a unit goes (0x005cac30). The save's load adds a negative one's magnitude to `Game+0x34` and clears it |
 | `military_unit_count` | 0x0190 | int32 | 188 |
-| `city_count` | 0x0194 | int32 | 59 (= the sum of `cities_on_landmass`) |
+| `city_count` | 0x0194 | int32 | 59 (= the sum of `cities_on_landmass`); a new city adds one to it and to `cities_on_landmass` of its landmass (`docs/re/cities.md`, "Founding a city") |
 | `landmass_count` | 0x019c | int32 | the arrays at 0x1600 to 0x1610 have as many; 26 (the map's) |
 | `luxury_rate`, `science_rate`, `tax_rate` | 0x01a4, 0x01a8, 0x01ac | int32 | in tenths: 1, 4, 5 |
 | `relations` | 0x01b0 | int32[32][19] | by other: slot 0x98 reads `relations[other][0]` and the other's `relations[id][0]` |
@@ -116,7 +116,8 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `customisation` | 0x10fc | 0xb8 bytes | copied as 0x2e dwords from the new game's screen (0x005ae026); 0x004fed49 formats it as a name |
 | `arrays_allocated` | 0x11b4 | uint8 | the arrays at 0x15dc to 0x15fc, 0x1614 and 0x1618 are allocated: their allocation sets it, their release clears it, and the record has them only with it set |
 | `unknown_11b8` | 0x11b8 | float[4] | `fld` at 0x00551ba8 to 0x00551f55 |
-| `password` | 0x1204 | char | compared with an entered text (0x004fe9da), "MP_RETRIEVE_PASSWORD" **[guess: its length, to 0x130b]** |
+| `password` | 0x1204 | char | compared with an entered text (0x004fe9da), "MP_RETRIEVE_PASSWORD" **[guess: its length, to 0x1307]** |
+| `next_city_name` | 0x1308 | int32 | the index in its civilization's list of city names that its next city's name starts from: the next name (0x00571f80) reads it and leaves it after the name it gave, modulo the list's count (`docs/re/cities.md`, "Founding a city") |
 | `unknown_1330`, `unknown_13b0`, `unknown_1430`, `unknown_1530` | | int32[32] each | -1 from the constructor |
 | `unknown_11e4`, `unknown_130d`, `unknown_14b0` to `unknown_1510` | | uint8[32] each | 0 from the constructor |
 | `record_version` | 0x15b0 | int32 | the record's: the write sets 4; the read sets 0 and then reads it with the block (only the current format's has it) |
@@ -268,6 +269,10 @@ base's constructor passes the list constructor (the stub zeroes the lists).
 
 Not hand-written: the destructors, the static initialiser, the embedded
 classes' methods and the array functions the read calls.
+
+A player's new city (C3X's `Leader_create_city`) and the name of its next
+city are hand-written with the founding of cities, at `native`
+(`civ3/game/city_founding.cpp`, `docs/re/cities.md`, "Founding a city").
 
 ## The enemy scan
 

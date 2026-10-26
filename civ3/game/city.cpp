@@ -86,6 +86,29 @@ void set_head_block(Cpu& c, uint32_t depth, const City& city, int k) {
 
 } // namespace
 
+namespace civ3::cities {
+
+void renew_citizens(rc::Cpu& c, uint32_t depth, City city) {
+	const IdList list = city.citizens();
+	const int32_t capacity = Field<int32_t>(c.mem, globals::citizen_list_capacity);
+	if (list.slots().get()) {
+		method_at(c, depth, civ3_id_list_clear, list.addr, {deferred});
+		direct_at<crt::operator_delete>(c, depth, list.slots().get());
+		list.slots().set(0);
+	}
+	list.capacity() = capacity;
+	list.slots().set(direct_at<crt::operator_new>(c, depth, static_cast<uint32_t>(capacity) * 8).addr);
+	list.free_head() = -1;
+	list.free_count() = 0;
+	list.last() = -1;
+	for (int32_t k = 0; k < list.capacity(); ++k) {
+		list.slots()[static_cast<uint32_t>(k)].next_free() = -1;
+		list.slots()[static_cast<uint32_t>(k)].item() = 0;
+	}
+}
+
+} // namespace civ3::cities
+
 // The base's constructor: the DataIO, the parts' DataIOs, vtables and
 // FOURCCs, the parts' set-up by the scenario's building count (the
 // buildings' entries, the bitmaps' size, the timers), the animation, and the
@@ -294,21 +317,7 @@ bool read_citizens(Cpu& c, const City& city, uint32_t bytes, uint32_t& read) {
 			list.slots()[static_cast<uint32_t>(k)].item() = 0;
 		}
 	}
-	const int32_t capacity = civ3::Field<int32_t>(c.mem, civ3::globals::citizen_list_capacity);
-	if (list.slots().get()) {
-		civ3::call_method(c, civ3_id_list_clear, list.addr, {deferred});
-		civ3::direct<civ3::crt::operator_delete>(c, list.slots().get());
-		list.slots().set(0);
-	}
-	list.capacity() = capacity;
-	list.slots().set(civ3::direct<civ3::crt::operator_new>(c, static_cast<uint32_t>(capacity) * 8).addr);
-	list.free_head() = -1;
-	list.free_count() = 0;
-	list.last() = -1;
-	for (int32_t k = 0; k < list.capacity(); ++k) {
-		list.slots()[static_cast<uint32_t>(k)].next_free() = -1;
-		list.slots()[static_cast<uint32_t>(k)].item() = 0;
-	}
+	civ3::cities::renew_citizens(c, 0, city);
 	for (int32_t k = 0; k < city.population().size(); ++k) {
 		const Citizen citizen(c, civ3::direct<civ3::crt::operator_new>(c, citizen_size).addr);
 		// Without memory, the original reads through the null object's
