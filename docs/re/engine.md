@@ -548,6 +548,31 @@ installs' 121 different text files (of `Text`, `Conquests`, `civ3PTW` and
 their scenarios) read whole and searched for their keys, and generated
 files for the cases above (`tools/recomp/tests/README.md`).
 
+## INI files
+
+The engine reads files of `[section]` and `key=value` lines, such as the units'
+animations (`Art\Units\<unit>\<unit>.ini`), through an object of its own and the
+text reader, by a full path (`civ3/include/civ3/engine/ini_file.h`):
+
+| Steam | GOG | Name | What |
+|---|---|---|---|
+| 0x00428ce0 | | (recompiled) | sets the file: with a `\` in the name, the folder before it (+0x04) and the name after it (+0x08), else the name, each a copy on the heap |
+| 0x00428dc0 | | (recompiled) | sets the section (+0x20c) to a name of up to 0x40 characters, else leaves it |
+| 0x00428e10, 0x00428e70, 0x00428f90 | | (recompiled) | read an int, a float and a string of a key of the section, with a default, through 0x00429380 and 0x004295d0 (the text reader, `CINIError` for none) |
+| 0x004290f0 | 0x004278b0 | `ini_file_path` | the path the reads take, in +0x0c (0x200 bytes) |
+
+`ini_file_path` (#169, `native`, `civ3/engine/ini_file.cpp`) fails (al 0) where the
+file has no name or no section; where it has no folder, it first takes a copy of the
+process's current directory on the heap, which the original reads with
+GetCurrentDirectoryA and the hand-written one takes as the platform names it
+(`platform::vfs::kGameFolder`, `C:\Civ3\Conquests`): the game relies on that
+directory (`docs/re/exe-os.md`, 3.1), and only the file browser changes it, which
+sets it back before anything reads a file again. It then copies the folder into the
+path and, where the folder and the name with the `\` between them are at most 0x200
+bytes, adds `\` and the name and succeeds: a path of 0x200 bytes puts its NUL in the
+section's first byte, as the original's does. The golden master's sessions call it
+15,936 times, for the units' animations.
+
 ## PCX images
 
 Most of the game's art is 8-bit PCX files, ZSoft's run-length coded format,

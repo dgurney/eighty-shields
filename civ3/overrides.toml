@@ -8442,3 +8442,17 @@ recompiled = true
 steam = 0x00557ae0
 gog = 0x0054cc30
 recompiled = true
+
+# The engine's INI file (civ3/engine/ini_file.cpp, docs/re/engine.md, "INI
+# files"): the path its reads take, of its folder, or a copy of the current
+# directory, the game's folder, which the tester's GetCurrentDirectoryA
+# answers as the platform names it; the file's folder, name and section are
+# null, empty, short or long (tools/recomp/tests/ini_file.py).
+
+[ini_file_path]
+steam = 0x004290f0
+gog = 0x004278b0
+args = ["ecx=ini-file"]
+globals.str_backslash = "image"
+returns = "al"
+level = "native"

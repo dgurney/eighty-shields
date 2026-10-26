@@ -1050,6 +1050,9 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
          "\tfor (const Key& k : keys) write_key(c, setup, k);\n",
          "\tfor (const Key& k : head) write_key(c, setup, k);\n\tfor (const Key& k : keys) write_key(c, setup, k);\n"
          "\twrite_number(c, format_key(c), 2, 0);\n", 1))),
+    # The engine's INI file (ini_file.py).
+    ("ini_file_path", "takes a folder and name of 0x200 bytes for too long", planted_source(
+        os.path.join("engine", "ini_file.cpp"), ("name.size() + 1 > sizeof", "name.size() + 1 >= sizeof", 1))),
     # What the game asks of its install.
     ("min_install", "says the install is a minimal one", planted_source(
         os.path.join("game", "install.cpp"), ("{ return false; }", "{ return true; }", 1))),

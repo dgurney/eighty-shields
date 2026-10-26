@@ -146,7 +146,7 @@ int main(int argc, char** argv) {
 	rc::memory_init();
 	rc::install_fault_handler();
 	hle::set_paths({root.string(), conquests.string()});
-	platform::vfs::init(root, std::string(platform::vfs::kInstallRoot) + "\\Conquests");
+	platform::vfs::init(root, platform::vfs::kGameFolder);
 	if (overlay) platform::vfs::set_overlay(*overlay);
 
 	rc::register_module(&civ3_module);

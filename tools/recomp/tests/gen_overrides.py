@@ -542,7 +542,7 @@ from . import templates as T
 from . import (autosaves, biq, bombard, cities, city_queries, city_turn, dcl, files, flc, formats, hall_of_fame, heap,
                 path_search,
                paths, pcx, player_queries, players, rules, saves, scenario_file, scenario_list, sections,
-               startup, unit_queries)
+               ini_file, startup, unit_queries)
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -916,7 +916,7 @@ CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RE
 COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
     biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS | unit_queries.KINDS | city_queries.KINDS | \
     city_turn.KINDS | path_search.KINDS | bombard.KINDS | paths.KINDS | saves.KINDS | autosaves.KINDS | \
-    scenario_file.KINDS | hall_of_fame.KINDS | scenario_list.KINDS | startup.KINDS
+    scenario_file.KINDS | hall_of_fame.KINDS | scenario_list.KINDS | startup.KINDS | ini_file.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1218,6 +1218,14 @@ IMPORT_STUBS = {
     # memory shows.
     # CharUpperA(s): s's ASCII letters in upper case, in place; s. Both sides
     # call it, so its case mapping need not be the HLE's code page 1252.
+    # GetCurrentDirectoryA(size, buffer): the game's folder, as the platform
+    # names it (ini_file.GAME_FOLDER), where it fits, and its length, else
+    # the size it needs. Not logged: hand-written code takes the platform's
+    # name for it.
+    "GetCurrentDirectoryA": Guest(2, (f"mov eax, {len(ini_file.GAME_FOLDER) + 1}", "cmp dword ptr [esp+4], eax",
+                                      "jb 9f", "push edi", "mov edi, dword ptr [esp+12]") +
+                                  tuple(f"mov byte ptr [edi+{i}], {b:#x}" for i, b in enumerate(ini_file.GAME_FOLDER + b"\0")) +
+                                  (f"mov eax, {len(ini_file.GAME_FOLDER)}", "pop edi", "9:", "ret 8"), recorded=False),
     "CharUpperA": Guest(1, ("mov eax, dword ptr [esp+4]", "push eax", "3:", "mov cl, byte ptr [eax]", "test cl, cl",
                             "jz 4f", "cmp cl, 0x61", "jb 5f", "cmp cl, 0x7a", "ja 5f", "sub cl, 0x20",
                             "mov byte ptr [eax], cl", "5:", "inc eax", "jmp 3b", "4:", "pop eax", "ret 4")),
@@ -2329,6 +2337,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, scenario_list.GUESTS.get(base, ()))
     if base in startup.KINDS and not param:
         return Kind(text, base)
+    if base in ini_file.KINDS and not param:
+        return Kind(text, base)
     if base in (*COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object", "id-slots", "tile"):
@@ -3281,6 +3291,9 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
             for j, (_, k) in enumerate(args):
                 if k.base == base:
                     vals[j] = startup.value(rng, lay, st, world, base, picks[j], ctx)
+        for j, (_, k) in enumerate(args):
+            if k.base == "ini-file":
+                vals[j] = ini_file.value(rng, lay, st, picks[j])
         for j, (_, k) in enumerate(args):
             if k.base == "function-table-end":
                 table, n = ctx["function-table"]

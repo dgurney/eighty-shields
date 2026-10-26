@@ -17,6 +17,10 @@ namespace platform::vfs {
 namespace fs = std::filesystem;
 
 inline constexpr std::string_view kInstallRoot = "C:\\Civ3";
+// The game's folder, the process's current directory, which the game relies
+// on (docs/re/exe-os.md, 3.1): only the file browser changes it, while it is
+// open, and sets it back.
+inline constexpr std::string_view kGameFolder = "C:\\Civ3\\Conquests";
 
 void init(const fs::path& install_root, std::string_view guest_cwd);
 

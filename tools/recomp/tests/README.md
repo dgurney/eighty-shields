@@ -583,7 +583,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   preferences' table, a listed file's path in either case, another or none
   (`scenario_list.py`; the name lists' vtable holds copies of the game's
   item fill and name free, and nothing fails that would leave an item
-  without a name),
+  without a name), the engine's INI files, their folder, name and section
+  null, empty or set, and folders and names around the 0x200 bytes of the
+  path (`ini_file.py`; GetCurrentDirectoryA gives the game's folder),
   doubles on the stack or in ST(0) (`st0=double`: zeros, halves,
   values at and next to integers and the integer limits, denormals,
   infinities and NaNs, but no signalling NaNs on the stack, which QEMU's

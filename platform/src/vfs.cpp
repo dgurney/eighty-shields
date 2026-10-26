@@ -16,7 +16,7 @@ namespace {
 
 std::mutex g_lock;
 fs::path g_install;
-std::string g_cwd = "C:\\Civ3\\Conquests";
+std::string g_cwd(kGameFolder);
 // Guest names are code page 1252, host names UTF-8.
 using platform::cp1252::to_lower;
 std::string guest_name(const fs::path& host) { return platform::cp1252::from_utf8(host.filename().string()); }
