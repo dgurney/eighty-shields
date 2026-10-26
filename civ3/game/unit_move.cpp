@@ -41,7 +41,7 @@ CIV3_RECOMPILED(unit_choose_stealth_target);
 CIV3_RECOMPILED(unit_after_win);
 CIV3_HAND_WRITTEN(unit_disembark);
 CIV3_HAND_WRITTEN(unit_disembark_passengers);
-CIV3_RECOMPILED(unit_add_to_army);
+CIV3_HAND_WRITTEN(unit_add_to_army);
 CIV3_RECOMPILED(unit_animate_move);
 CIV3_RECOMPILED(unit_in_contact_with);
 CIV3_RECOMPILED(mp_send_leave_group);

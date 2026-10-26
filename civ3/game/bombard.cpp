@@ -27,7 +27,7 @@ CIV3_RECOMPILED(unit_can_pillage);
 CIV3_RECOMPILED(unit_destroy_tile_improvements);
 CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_RECOMPILED(unit_score_kill);
-CIV3_RECOMPILED(unit_despawn);
+CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_RECOMPILED(unit_check_bombard_target);
 CIV3_RECOMPILED(unit_bombard_tile);
 CIV3_RECOMPILED(city_destroy_building);

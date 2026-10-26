@@ -62,7 +62,7 @@ CIV3_RECOMPILED(animator_play_unit);
 CIV3_RECOMPILED(animation_info_has);
 CIV3_RECOMPILED(game_preferences_for);
 CIV3_RECOMPILED(player_can_build_unit);
-CIV3_RECOMPILED(unit_despawn);
+CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_RECOMPILED(main_screen_show_tile);
 CIV3_RECOMPILED(mp_send_capture);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
@@ -629,12 +629,16 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 	constexpr uint32_t depth = off(0x38, 0x3c);
 	const uint32_t next = c.esp - 0x20;
 	const Game game = the_game(c);
+	// The player of a race, the whole of eax but in a flag's return, which
+	// takes its low byte.
 	const auto race_player = [&](int32_t race) {
 		const uint32_t civ = Field<uint32_t>(c.mem, globals::scenario_civilizations) +
 		                     u32(race) * u32(sizeof(biq::CivilizationLayout));
-		return int32_t{static_cast<int8_t>(method_at(c, depth, civ3_race_player, civ))};
+		return static_cast<int32_t>(method_at(c, depth, civ3_race_player, civ));
 	};
-	const auto captive_player = [&](const Unit& v) { return v.captive_race() == -1 ? -1 : race_player(v.captive_race()); };
+	const auto captive_player = [&](const Unit& v) {
+		return v.captive_race() == -1 ? -1 : int32_t{static_cast<int8_t>(race_player(v.captive_race()))};
+	};
 	const auto flag = [&](const Unit& v) { return direct_at<has_ability>(c, depth, v, flag_ability); };
 	const auto spawn = [&](int32_t owner, int32_t type, int32_t race) {
 		return method_at(c, depth, civ3_player_spawn_unit, player_of(c, owner).addr,

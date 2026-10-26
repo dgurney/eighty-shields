@@ -549,7 +549,40 @@ void clear_air_recon(rc::Cpu& c, Unit u);
 void precision_strike(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 
+// Its life beyond its moves (civ3/game/unit_life.cpp, docs/re/units.md,
+// "Upgrades, disbanding and the unit's turn"): its upgrade (paid but for a
+// free one), the new unit or none; disbanding, joining a city, a great
+// leader's hurry, golden age and army (the new unit); a unit put into an
+// army; whether it heals at (x, y), its healing and its waking; the start of
+// its turn; and its despawn, which takes it out of the game: by `killer`
+// (0 for none), counting the loss against its race's player, with an
+// aircraft's passengers, and without a landmass update (`keep_landmass`,
+// `keep_landmass_too`) or that and a king's replay (`quiet`); a flag taken
+// home.
+Unit upgrade(rc::Cpu& c, Unit u, bool free);
+void disband(rc::Cpu& c, Unit u);
+void join_city(rc::Cpu& c, Unit u, City city);
+void hurry_production(rc::Cpu& c, Unit u);
+void start_science_age(rc::Cpu& c, Unit u);
+Unit form_army(rc::Cpu& c, Unit u);
+void load_into_army(rc::Cpu& c, Unit army, Unit u);
+bool can_heal_at(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+void heal(rc::Cpu& c, Unit u);
+void wake(rc::Cpu& c, Unit u);
+void start_turn(rc::Cpu& c, Unit u);
+void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_aircraft_passengers, bool keep_landmass,
+             bool keep_landmass_too, bool quiet, bool flag_home);
+
 } // namespace units
+
+namespace cities {
+
+// Whether a city grows: it needs no improvement to (C3X's
+// is_not_pop_capped_or_starving), and its field at 0x250 is not below 0
+// [guess: its food].
+bool not_capped_or_starving(rc::Cpu& c, City city);
+
+} // namespace cities
 
 namespace biq::unit_type {
 
@@ -631,6 +664,19 @@ CIV3_NATIVE(thiscall, civ3::units::air_recon, unit_air_recon);
 CIV3_NATIVE(thiscall, civ3::units::clear_air_recon, unit_clear_air_recon);
 CIV3_NATIVE(thiscall, civ3::units::precision_strike, unit_precision_strike);
 CIV3_NATIVE(thiscall, civ3::units::try_flying_over_tile, unit_try_flying_over_tile);
+CIV3_NATIVE(thiscall, civ3::units::upgrade, unit_upgrade);
+CIV3_NATIVE(thiscall, civ3::units::disband, unit_disband);
+CIV3_NATIVE(thiscall, civ3::units::join_city, unit_join_city);
+CIV3_NATIVE(thiscall, civ3::units::hurry_production, unit_hurry_production);
+CIV3_NATIVE(thiscall, civ3::units::start_science_age, unit_start_science_age);
+CIV3_NATIVE(thiscall, civ3::units::form_army, unit_form_army);
+CIV3_NATIVE(thiscall, civ3::units::load_into_army, unit_add_to_army);
+CIV3_NATIVE(thiscall, civ3::units::can_heal_at, unit_can_heal_at);
+CIV3_NATIVE(thiscall, civ3::units::heal, unit_heal);
+CIV3_NATIVE(thiscall, civ3::units::wake, unit_wake);
+CIV3_NATIVE(thiscall, civ3::units::start_turn, unit_start_turn);
+CIV3_NATIVE(thiscall, civ3::units::despawn, unit_despawn);
+CIV3_NATIVE(stdcall, civ3::cities::not_capped_or_starving, city_not_capped_or_starving);
 
 namespace civ3::units {
 

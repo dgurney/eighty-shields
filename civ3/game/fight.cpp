@@ -24,7 +24,7 @@
 CIV3_RECOMPILED(player_count_aggression);
 CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_RECOMPILED(unit_score_kill);
-CIV3_RECOMPILED(unit_despawn);
+CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_RECOMPILED(unit_play_attack_animation);
 CIV3_RECOMPILED(unit_animate_battle_move);
 CIV3_RECOMPILED(unit_send_animation);

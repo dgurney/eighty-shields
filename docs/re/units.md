@@ -1168,6 +1168,120 @@ the air combat, the animations and the network game's messages) is
 stubbed, and the stub of `Unit_disembark` takes the unit off its transport,
 as the game's does, so that a set-down ends.
 
+## Upgrades, disbanding and the unit's turn
+
+The rest of a unit's life (#183) is `native` in both releases
+(`civ3/game/unit_life.cpp`, `civ3::units`, and `civ3::cities` for the city's
+check), thiscall on the unit, the same code in both but for GOG's
+`load_into_army`, which asks the unit's strength before its best
+defender's (queries both, and the order changes nothing). Where a function
+ends with the unit's despawn, its arguments are those of `despawn` below.
+
+| Function | Steam / GOG | What |
+|---|---|---|
+| `upgrade(free)` (`Unit_upgrade`) | 0x005cf2e0 / 0x005c0740 | (`ret 4`, eax) below |
+| `disband()` (`Unit_disband`) | 0x005cae50 / 0x005bc300 | below |
+| `join_city(city)` (`Unit_join_city`) | 0x005c2320 / 0x005b39d0 | (`ret 4`) for each of its type's `population_cost`, a citizen of its race where the city needs no improvement to grow (`city_requires_improvement_to_grow` -1, then `city_add_population(1, race)`); the map redrawn where it is on the screen and the screen player has explored its tile; despawn (all 0) |
+| `cities::not_capped_or_starving(city)` (C3X's `is_not_pop_capped_or_starving`) | 0x005c22f0 / 0x005b39a0 | (stdcall, `ret 4`, al) the city needs no improvement to grow and its dword at 0x250 is not below 0 |
+| `start_turn()` | 0x005d65b0 / 0x005c7700 | below |
+| `can_heal_at(x, y)` (`Unit_can_heal_at`) | 0x005cd780 / 0x005beb60 | (`ret 8`, eax 0 or 1) below |
+| `heal()` (`Unit_heal_at_start_of_turn`) | 0x005cd900 / 0x005bece0 | below |
+| `hurry_production()` (`Unit_hurry_production`) | 0x005cefc0 / 0x005c0420 | in a city: status bit 4 (shields from outside), its shields the lesser of two asks of its order's cost (`city_order_cost`) or a third, the map redrawn for the screen player's city; despawn (0, 1, ...) |
+| `start_science_age()` (`Unit_start_science_age`) | 0x005cef50 / 0x005c03b0 | in a city, the owner's golden age (0x005688b0 with 1: player 0x15d0 bit 0, 0x15d4 the turn plus 20) and SUMMARY_GOLDEN_AGE where the unit's id equals the screen player's number, as the original compares them; despawn (0, 1, ...) |
+| `form_army()` (`Unit_form_army`) | 0x005cb5b0 / 0x005bca20 | (eax) RULE's army unit (0x009e9a90) at its place (`player_spawn_unit`), of its race; despawn (all 0) |
+| `load_into_army(unit)` (`Unit_load_into_army`, `unit_add_to_army`) | 0x005cb840 / 0x005bcc90 | (`ret 4`) below |
+| `despawn(killer, count_loss, lose_aircraft_passengers, keep_landmass, keep_landmass_too, quiet, flag_home)` (`Unit_despawn`) | 0x005ca720 / 0x005bbbc0 | (`ret 0x1c`) below |
+| `wake()` | 0x005cd730 / 0x005beb10 | its orders cleared (vtable slot 0x68), and a ship fortified (1) or on air superiority (0xf) sees anew (`unit_update_sight(0, 0, 1)`) |
+
+**`upgrade`**: unless free, the cost (`unit_upgrade_cost`) comes off the
+owner's treasury, split anew by `timeGetTime` as `player_set_treasury`
+does. The new unit is of the type a city at its place upgrades it to
+(`city_upgrade_type`, -1 without a city), spawned there; a fortified unit
+leaves it fortified (with the animation's direction 3 and kind 7 for a unit
+whose byte 0x38d is set), and it takes the name, the experience (0 to 2) and
+the race, and spends its moves. Each passenger disembarks, and boards the
+new unit where it can (`unit_can_load`, as a unit of an army for an army).
+The old one is despawned quietly; the new one is returned.
+
+**`disband`**: in a network game a unit without hit points stays. In a city
+that takes shields from outside, a quarter of the unit's cost
+(`player_unit_cost(type, 0)`), where above 0, goes to the city (status bit
+4, up to its order's cost), told to the owner at the screen
+(DISBANDSHIELDS with the name and shields). Its death is shown where the
+owner prefers it (`game_preferences_for` of its class, bit 0x10) or in a
+network game: queued for a person's unit, played outside a network game. In
+a network game a person's unit keeps no hit points and stays; otherwise it
+is despawned, the loss counted.
+
+**`start_turn`**: byte 0x1ed cleared. A unit outside a transport is lost at
+sea where its type sinks in the sea (ability 0xb) and its owner has no tech
+of flag 0x2000 and no wonder of flag 1, on sea (0xc), or sinks in the ocean
+(0xc) without a tech of flag 0x4000, on ocean (0xd): a draw of 2, of 4 for a
+civilization of trait 7, of 0 sinks it (SHIPSUNK, the screen centred on it
+first); a fortified unit without a population cost on jungle (8) catches
+the disease on a draw of 0 in 1000 (UNITJUNGLEDISEASE). The owner at the
+screen hears it and sees the death, or a network game queues it, and
+outside a network game the unit is despawned. Otherwise a damaged unit that
+has not moved (or has status bit 0) heals where it can, and a person's
+fortified unit outside a network game, healed fully and in no transport,
+wakes, but a land unit on water, a city or a colony. A ship fortified or on
+air superiority sees anew, an air recon out ends, and the moves used are 0
+and status bits 0, 1, 2 and 6 cleared.
+
+**`can_heal_at`**: never for a ship on water or a unit on a tile another
+holds (`holder_at`); in its own or no one's territory; elsewhere with
+ability 0x12 of its type or of the army it is in, a right of passage
+(`treaties` bit 1), or a small wonder of flag 0x100 of the owner's.
+
+**`heal`**: nothing for a unit the network game is moving. Of all its hit
+points with ability 0x12, else of the elite level's (the fourth EXPR record),
+less one: all in a city with its class's healing building
+(`city_count_improvements_with_flag` 2 for land, 0x20000 for sea, 0x40000
+for air), else a half in a city; without ability 0x12 a quarter outside
+one; with it a third in its own, no one's or a friend's territory and a
+quarter elsewhere; with a small wonder of flag 0x100 and the ability, a step
+more (two thirds, a half, a third). The damage does not go below 0.
+
+**`load_into_army`**: the army's moves used are the larger of the two, the
+unit's damage moves to the army's and its moves are 0; its attack (status
+bit 2) the army's; the army's size one more. Its best defender
+(`army_top_defender`) is the unit where it has none, or where the fighter
+prefers the unit (`fighter_prefer_defender(.., 1)`) by defence times the
+fortification bonus plus 100 times hit points (to 9999) over 100: the
+army's or the unit's own bonus (`unit_fortification_bonus`), or for a
+fortified land unit off water with moves left RULE's fortification bonus.
+
+**`despawn`** takes a unit out of the game. A network game forgets it.
+Unless `quiet`, a king (ability 0x1d) in a king's game (`Game::flags`
+0x1800) enters the replay (7). The animator drops it, its group lets go of
+it, and with `count_loss` the player of its race counts it lost to its owner
+(their `relations[owner][17]`). In a flag game a flag it carries goes home
+(replay 10 and `player_spawn_at_capital` of its race's player), on water
+unless another player killed it with the GAME section's any-flag rule, or
+on land with `flag_home` or for the barbarians, and otherwise stays as a
+unit of the flag's type for its owner; a flag unit with `flag_home` goes
+home the same way, but by its race as a player's index. Its damage is its
+hit points, its escortee none; a kill in the games that score them
+(0x26000) gives the killer a tenth of its cost times the game's rate (0x358)
+in both of its counts (player 0x11cc and 0x15bc). Its escorters let go;
+its passengers go down with it (with ability 0x12, an aircraft's with
+`lose_aircraft_passengers`, a ship's at sea) or disembark. It moves off the
+map (`Unit_move(-1, -1)`), the game's and the owner's unit counts are one
+less, and its military count for a unit with an attack, a defence or a
+bombard (without ability 3, or with it), or ability 0x10. The owner loses
+one of its type (0x00565f30 and the count by type, and the army count for
+an army), the animations forget it, its slot of the unit list is freed,
+the main screen selects another where it was selected, and but with
+`keep_landmass`, `keep_landmass_too` or `quiet` the owner's landmass is
+updated (with a king in regicide, 0x800).
+
+The tester runs them in the moves' worlds (`tools/recomp/tests/unit_move.py`),
+with `move-city` for a city of the world; the game's code they call outside
+the hand-written (the animator, the network game, the player's counts and
+golden age, the city's growth and buildings) is stubbed; the fortification
+bonus runs as the game's, so that GOG's order of the army's queries reads
+the same.
+
 ## Hand-written
 
 The base's constructor, the unit's and the record's size, write and read

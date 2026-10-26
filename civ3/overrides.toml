@@ -709,6 +709,17 @@ str_air_flak_intercepted = { steam = 0x006a1b0c, gog = 0x00684b18, size = 19 }
 scenario_air_intercept_chance = { steam = 0x009e9aa0, gog = 0x009c72a0 }
 scenario_stealth_intercept_chance = { steam = 0x009e9aa4, gog = 0x009c72a4 }
 flak_units = { steam = 0x00cc88a8, gog = 0x00ca6044, size = 0x10 }
+# Upgrades, disbanding and the unit's turn's (#183): the messages of a
+# disbanded unit's shields, a ship lost at sea, jungle disease and a golden
+# age, and the players' units, military units and second score of kills
+# [guess] by player.
+str_disband_shields = { steam = 0x0074c004, gog = 0x0072efbc, size = 15 }
+str_ship_sunk = { steam = 0x0074c174, gog = 0x0072f12c, size = 9 }
+str_jungle_disease = { steam = 0x0074c160, gog = 0x0072f118, size = 18 }
+str_summary_golden_age = { steam = 0x007498f0, gog = 0x0072c97c, size = 19 }
+players_unit_count = { steam = 0x00a75824, gog = 0x00a53024 }
+players_military_unit_count = { steam = 0x00a75828, gog = 0x00a53028 }
+players_unknown_15bc = { steam = 0x00a76c54, gog = 0x00a54454 }
 str_space = { steam = 0x006a0fd0, gog = 0x00683fd0, size = 2 }
 str_close_paren = { steam = 0x006a0fd4, gog = 0x00683fd4, size = 2 }
 str_open_paren = { steam = 0x006a0fd8, gog = 0x00683fd8, size = 2 }
@@ -3823,11 +3834,6 @@ steam = 0x005cdb10
 gog = 0x005bef00
 recompiled = true
 
-[unit_despawn]
-steam = 0x005ca720
-gog = 0x005bbbc0
-recompiled = true
-
 [unit_check_bombard_target]
 steam = 0x005d2140
 gog = 0x005c3510
@@ -4291,11 +4297,6 @@ recompiled = true
 [unit_after_win]
 steam = 0x005c75a0
 gog = 0x005b8b50
-recompiled = true
-
-[unit_add_to_army]
-steam = 0x005cb840
-gog = 0x005bcc90
 recompiled = true
 
 [tile_has_units]
@@ -4971,6 +4972,147 @@ recompiled = true
 [mp_unit_busy]
 steam = 0x0046bd40
 gog = 0x00469590
+recompiled = true
+
+# Upgrades, disbanding and the unit's turn (#183, civ3/game/unit_life.cpp,
+# docs/re/units.md, "Upgrades, disbanding and the unit's turn"): C3X's
+# Unit_upgrade, Unit_disband, Unit_join_city, is_not_pop_capped_or_starving,
+# the start of a unit's turn, Unit_can_heal_at, Unit_heal_at_start_of_turn,
+# Unit_hurry_production, Unit_start_science_age, Unit_form_army,
+# Unit_load_into_army and Unit_despawn, and the unit's waking.
+[unit_upgrade]
+steam = 0x005cf2e0
+gog = 0x005c0740
+args = ["ecx=move-unit", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_disband]
+steam = 0x005cae50
+gog = 0x005bc300
+args = ["ecx=move-unit"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5", "mp_object+0x3a268" = "mp-queue", str_disband_shields = "image" }
+returns = "none"
+level = "native"
+
+[unit_join_city]
+steam = 0x005c2320
+gog = 0x005b39d0
+args = ["ecx=move-unit", "move-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_not_capped_or_starving]
+steam = 0x005c22f0
+gog = 0x005b39a0
+args = ["move-city"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_start_turn]
+steam = 0x005d65b0
+gog = 0x005c7700
+args = ["ecx=move-unit"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5", "mp_object+0x3a268" = "mp-queue", str_ship_sunk = "image", str_jungle_disease = "image" }
+returns = "none"
+level = "native"
+
+[unit_can_heal_at]
+steam = 0x005cd780
+gog = 0x005beb60
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_heal]
+steam = 0x005cd900
+gog = 0x005bece0
+args = ["ecx=move-unit"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5" }
+returns = "none"
+level = "native"
+
+[unit_hurry_production]
+steam = 0x005cefc0
+gog = 0x005c0420
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_start_science_age]
+steam = 0x005cef50
+gog = 0x005c03b0
+args = ["ecx=move-unit"]
+globals = { map = "map-world", str_summary_golden_age = "image" }
+returns = "none"
+level = "native"
+
+[unit_form_army]
+steam = 0x005cb5b0
+gog = 0x005bca20
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_add_to_army]
+steam = 0x005cb840
+gog = 0x005bcc90
+args = ["ecx=move-unit", "move-other"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_despawn]
+steam = 0x005ca720
+gog = 0x005bbbc0
+args = ["ecx=move-unit", "move-player", "bool", "bool", "bool", "bool", "bool", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5" }
+returns = "none"
+level = "native"
+
+[unit_wake]
+steam = 0x005cd730
+gog = 0x005beb10
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+# What they call: the animator's drop of a unit from its queue and its
+# forgetting of the unit, the animation's release of its art, the network
+# game's check and forgetting of a unit it holds, the player's loss of a unit
+# of a type and its golden age.
+[animator_drop_unit]
+steam = 0x004f92f0
+gog = 0x004f02c0
+recompiled = true
+
+[animator_forget_unit]
+steam = 0x004f8710
+gog = 0x004ef740
+recompiled = true
+
+[unit_animation_release]
+steam = 0x004070a0
+gog = 0x00406200
+recompiled = true
+
+[mp_holds_unit]
+steam = 0x0046e660
+gog = 0x0046be30
+recompiled = true
+
+[player_unit_type_lost]
+steam = 0x00565f30
+gog = 0x0055a020
+recompiled = true
+
+[player_start_golden_age]
+steam = 0x005688b0
+gog = 0x0055c830
 recompiled = true
 
 [unit_type_has_action]
