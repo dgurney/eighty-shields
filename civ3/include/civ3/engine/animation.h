@@ -15,22 +15,36 @@ struct AnimationLayout {
 	uint32_t summary_vtable;           // 0x004, of an object of its own (C3X's AnimationSummary)
 	int32_t direction;                 // 0x008, neighbor_offset's 1 to 8, where it faces [C3X's name]
 	int32_t queued_kind;               // 0x00c, the next Animation::Kind to play [C3X's name]
-	uint8_t pad0[0x0e4 - 0x010];
+	uint8_t pad0[0x018 - 0x010];
+	int32_t x;                         // 0x018, where it is drawn, in the map's pixels: the tile's x * 64 + 64
+	int32_t y;                         // 0x01c, the tile's y * 32 + 32
+	int32_t unknown_20;                // 0x020, a direction the camp's capture faces it in [guess]
+	int32_t unknown_24;                // 0x024, 1 from set_state's end of orders [guess: a redraw]
+	int32_t to_x;                      // 0x028, the same as x and y where a move puts it [guess: where it goes]
+	int32_t to_y;                      // 0x02c
+	uint8_t pad3[0x0e4 - 0x030];
 	gaddr<void> info;                  // 0x0e4, the unit's art (C3X's Animation_Info): its 0x13c, a table of its kinds' animations
 	uint8_t pad1[0x111 - 0x0e8];
 	uint8_t unknown_111;               // 0x111, the zone of control animates only a unit with it set
-	uint8_t pad2[0x188 - 0x112];
+	uint8_t pad2[0x186 - 0x112];
+	uint8_t unknown_186;               // 0x186, set while the step animates [guess]
+	uint8_t pad4[0x188 - 0x187];
 };
 static_assert(offsetof(AnimationLayout, summary_vtable) == 0x004);
 static_assert(offsetof(AnimationLayout, direction) == 0x008);
 static_assert(offsetof(AnimationLayout, queued_kind) == 0x00c);
+static_assert(offsetof(AnimationLayout, x) == 0x018);
+static_assert(offsetof(AnimationLayout, to_x) == 0x028);
+static_assert(offsetof(AnimationLayout, to_y) == 0x02c);
 static_assert(offsetof(AnimationLayout, info) == 0x0e4);
+static_assert(offsetof(AnimationLayout, unknown_186) == 0x186);
 static_assert(offsetof(AnimationLayout, unknown_111) == 0x111);
 static_assert(sizeof(AnimationLayout) == 0x188);
 
 struct Animation : View<Animation, AnimationLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, summary_vtable, direction, queued_kind, info, unknown_111)
+	CIV3_FIELDS(vtable, summary_vtable, direction, queued_kind, x, y, unknown_20, unknown_24, to_x, to_y, info,
+	            unknown_111, unknown_186)
 
 	// The kinds of animation, by C3X's AnimationType, of those the code plays.
 	enum Kind : int32_t {

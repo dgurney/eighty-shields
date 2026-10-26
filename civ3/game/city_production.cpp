@@ -49,7 +49,7 @@ CIV3_RECOMPILED(main_screen_tile_on_screen);
 CIV3_RECOMPILED(player_landmass_changed);
 CIV3_RECOMPILED(unit_check_rebase_target);
 CIV3_RECOMPILED(unit_rebase);
-CIV3_RECOMPILED(unit_set_state);
+CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_RECOMPILED(mp_send_unit);
 CIV3_RECOMPILED(city_next_in_queue);
 CIV3_RECOMPILED(advisor_close);

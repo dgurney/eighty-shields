@@ -22,5 +22,8 @@ void queue_animation(rc::Cpu& c, int32_t unit, int32_t kind, int32_t player, uin
 // the next free one moving up, else after the last with a time. Marks the
 // queue as changed.
 void queue_move(rc::Cpu& c, int32_t unit, int32_t x, int32_t y, int32_t step, uint8_t direction, uint32_t time);
+// Whether the queue of moves holds an entry of the unit of an id, as the
+// unit's move asks: all of its 0x2000 entries, used or not.
+bool move_queued(const rc::Cpu& c, int32_t unit);
 
 } // namespace civ3::mp

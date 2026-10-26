@@ -300,6 +300,14 @@ players_city_count = { steam = 0x00a7582c, gog = 0x00a5302c }
 # The first player's unknown_188, from which the commands index the
 # owner's (as players_at_war): its armies [likely], as a word.
 players_unknown_188 = { steam = 0x00a75820, gog = 0x00a53020, size = 2 }
+# The first player's bytes of the barbarian tribes whose attack it has
+# heard of, its two scores that a flag brought home adds to (0x11cc as
+# above, 0x11d8), and the fifth field of its relations with player 0, from
+# which the attack indexes the others' (as players_at_war): the
+# aggressions counted against it [guess].
+players_unknown_50 = { steam = 0x00a756e8, gog = 0x00a52ee8, size = 0x4c }
+players_unknown_11d8 = { steam = 0x00a76870, gog = 0x00a54070 }
+players_relations_5 = { steam = 0x00a7585c, gog = 0x00a5305c }
 players_building_counts = { steam = 0x00a76c74, gog = 0x00a54474 }
 players_small_wonder_cities = { steam = 0x00a76c80, gog = 0x00a54480 }
 players_culture = { steam = 0x00a76eb4, gog = 0x00a546b4 }
@@ -620,6 +628,30 @@ telepad_popup_choices = { steam = 0x00cc4f68, gog = 0x00ca2708 }
 str_select_telepad = { steam = 0x0074c108, gog = 0x0072f0c0, size = 15 }
 teleport_x = { steam = 0x00cc61b8, gog = 0x00ca3958 }
 teleport_y = { steam = 0x00cc61b4, gog = 0x00ca3954 }
+# The moves' (civ3/game/unit_move.cpp, docs/re/units.md, "Moving"): the
+# texts of a war refused and declared, of a barbarian tribe's first attack,
+# of a stealth attack's target (a debug message), of colonies taken and of
+# flags brought home; the object of the governments' leader titles
+# (government_leader_title's `this`, which it does not read); the network
+# game's queue of attacks and its interface, whose is_multiplayer_host the
+# attack asks; the byte that marks the screen player's sight as changed.
+str_noalliance_aggression = { steam = 0x0074bf1c, gog = 0x0072eed4, size = 22 }
+str_declare_war = { steam = 0x0074bf10, gog = 0x0072eec8, size = 12 }
+str_barbarian_attack = { steam = 0x0074bf64, gog = 0x0072ef1c, size = 17 }
+str_assassin_target = { steam = 0x0074bf34, gog = 0x0072eeec, size = 47 }
+str_colony_barbs = { steam = 0x0074c06c, gog = 0x0072f024, size = 13 }
+str_colony_civ = { steam = 0x0074c060, gog = 0x0072f018, size = 11 }
+str_we_capture_flag = { steam = 0x0074c050, gog = 0x0072f008, size = 16 }
+str_they_capture_flag = { steam = 0x0074c03c, gog = 0x0072eff4, size = 18 }
+str_we_returned_flag = { steam = 0x0074c028, gog = 0x0072efe0, size = 17 }
+str_they_returned_flag = { steam = 0x0074c014, gog = 0x0072efcc, size = 19 }
+leader_titles = { steam = 0x00ab810c, gog = 0x00a9590c }
+mp_attacks = { steam = 0x00767490, gog = 0x0074d0f0 }
+mp_host = { steam = 0x007e1fc8, gog = 0x007c7c28 }
+sight_redraw = { steam = 0x00a4a9c5, gog = 0x00a281c5, size = 1 }
+# The setup's rule that a flag brought home spawns its unit again at its
+# civilization's capital [guess: the name], just before capture_any_flag.
+game_setup_respawn_flag = { steam = 0x009e833c, gog = 0x009c5b3c }
 str_space = { steam = 0x006a0fd0, gog = 0x00683fd0, size = 2 }
 str_close_paren = { steam = 0x006a0fd4, gog = 0x00683fd4, size = 2 }
 str_open_paren = { steam = 0x006a0fd8, gog = 0x00683fd8, size = 2 }
@@ -1054,7 +1086,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",
             "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
             "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount"]
-user32 = ["MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA"]
+user32 = ["MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime"]
 ole32 = ["CoCreateGuid"]
 
@@ -3148,10 +3180,6 @@ steam = 0x004e6bf0
 gog = 0x004de210
 recompiled = true
 
-[unit_update_sight]
-steam = 0x005c8cb0
-gog = 0x005ba1d0
-recompiled = true
 
 [message_log_refresh]
 steam = 0x00618e20
@@ -3768,10 +3796,6 @@ steam = 0x005c3710
 gog = 0x005b4dc0
 recompiled = true
 
-[unit_set_state]
-steam = 0x005c1970
-gog = 0x005b3040
-recompiled = true
 
 [unit_score_kill]
 steam = 0x005cdb10
@@ -3984,10 +4008,6 @@ steam = 0x005c9990
 gog = 0x005bae60
 recompiled = true
 
-[unit_move]
-steam = 0x005cbde0
-gog = 0x005bd220
-recompiled = true
 
 # Moving between tiles and transport (civ3/game/unit_moves.cpp,
 # docs/re/units.md, "Moving and transport"), the same code in both releases
@@ -4164,6 +4184,204 @@ args = ["ecx=command-unit", "command-target"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
+
+# The moves (#179, civ3/game/unit_move.cpp, docs/re/units.md, "Moving"):
+# a unit's orders, the next step of its path, its war on another player's
+# units, its sight, its attack, its move onto a tile (C3X's Unit_move) and
+# its step to a neighbouring one (C3X's Unit_move_to_adjacent_tile).
+[unit_set_state]
+steam = 0x005c1970
+gog = 0x005b3040
+args = ["ecx=move-unit", "move-state"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5" }
+returns = "none"
+level = "native"
+
+[unit_pop_next_move]
+steam = 0x005c1be0
+gog = 0x005b3290
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_may_declare_war]
+steam = 0x005c3f50
+gog = 0x005b5600
+args = ["ecx=move-unit", "move-player", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5" }
+returns = "none"
+level = "native"
+
+[unit_confirm_war]
+steam = 0x005c40e0
+gog = 0x005b5790
+args = ["ecx=move-unit", "move-player", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5" }
+returns = "al"
+level = "native"
+
+[unit_update_sight]
+steam = 0x005c8cb0
+gog = 0x005ba1d0
+args = ["ecx=move-unit", "bool", "bool", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_attack]
+steam = 0x005c4b40
+gog = 0x005b61e0
+args = ["ecx=move-unit", "move-x", "move-y", "move-player", "move-direction"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5" }
+level = "native"
+
+[unit_move]
+steam = 0x005cbde0
+gog = 0x005bd220
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x6a268" = "mp-move-queue", "game+0x24" = "one-of:0,0x4000,0x20000,0x24000" }
+returns = "none"
+level = "native"
+
+[unit_step]
+steam = 0x005c7a40
+gog = 0x005b8fc0
+args = ["ecx=move-unit", "move-direction", "bool", "int32", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x6a268" = "mp-move-queue", "game+0x28" = "one-of:0,0,4,8,0xc" }
+level = "native"
+
+# What the moves call: the escorters' walk (index, first), a stealth
+# attack's choice of its target (C3X's Unit_select_stealth_attack_target),
+# what follows a won battle (the defender's capture or the attacker's move
+# in, by what is left there [guess]), a transport left for (x, y) (-1 for
+# none; C3X's Unit_disembark), a sea unit's passengers set down on land,
+# a unit added to an army, and the tile's test that it holds units.
+[unit_escorters_next]
+steam = 0x005c0af0
+gog = 0x005b21e0
+recompiled = true
+
+[unit_choose_stealth_target]
+steam = 0x005c5180
+gog = 0x005b6820
+recompiled = true
+
+[unit_after_win]
+steam = 0x005c75a0
+gog = 0x005b8b50
+recompiled = true
+
+[unit_disembark]
+steam = 0x005d4740
+gog = 0x005c59b0
+recompiled = true
+
+[unit_disembark_passengers]
+steam = 0x005d4120
+gog = 0x005c5420
+recompiled = true
+
+[unit_add_to_army]
+steam = 0x005cb840
+gog = 0x005bcc90
+recompiled = true
+
+[tile_has_units]
+steam = 0x005fa240
+gog = 0x005ea9f0
+recompiled = true
+
+# The network game's messages that the moves send: a unit leaving its
+# group, a war declared, an attack queued and sent [guess], and its battle
+# (docs/re/combat.md, "The battle").
+[mp_send_leave_group]
+steam = 0x004764e0
+gog = 0x004736b0
+recompiled = true
+
+[mp_send_war]
+steam = 0x00476b30
+gog = 0x00473d00
+recompiled = true
+
+[mp_queue_attack]
+steam = 0x0047d960
+gog = 0x0047a780
+recompiled = true
+
+[mp_send_attack]
+steam = 0x00478aa0
+gog = 0x00475c20
+recompiled = true
+
+[mp_fight]
+steam = 0x0046c360
+gog = 0x00469b70
+recompiled = true
+
+# The players', a race's, a government's and the map's: a declaration of
+# war (C3X's Leader_declare_war), its leader's gender, a city taken (C3X's
+# Leader_capture_city), a unit of a type at its capital (the flag's unit),
+# the player of a civilization, a leader's title (a random one of the
+# government's for a gender, through rand), a palace's upgrade earned (a
+# flag of what earned it, up to 32), the radar tower's and the outpost's
+# removal, the main screen's redraw of a tile its player has explored, and
+# a list member's destructor of the popup.
+[player_declare_war]
+steam = 0x0050bbb0
+gog = 0x00501f20
+recompiled = true
+
+[player_leader_gender]
+steam = 0x00566280
+gog = 0x0055a370
+recompiled = true
+
+[player_capture_city]
+steam = 0x0056f6c0
+gog = 0x00563410
+recompiled = true
+
+[player_spawn_at_capital]
+steam = 0x00577460
+gog = 0x0056afb0
+recompiled = true
+
+[race_player]
+steam = 0x005443a0
+gog = 0x00539d60
+recompiled = true
+
+[government_leader_title]
+steam = 0x00544d70
+gog = 0x0053aa50
+recompiled = true
+
+[palace_earn_upgrade]
+steam = 0x00589a10
+gog = 0x0057ccd0
+recompiled = true
+
+[map_remove_radar_tower]
+steam = 0x005e57e0
+gog = 0x005d6360
+recompiled = true
+
+[map_remove_outpost]
+steam = 0x005e58b0
+gog = 0x005d6430
+recompiled = true
+
+[main_screen_redraw_explored_tile]
+steam = 0x004ef6a0
+gog = 0x004e6c30
+recompiled = true
+
+[popup_list_destruct]
+steam = 0x00424990
+gog = 0x004233d0
+recompiled = true
 
 [unit_type_has_action]
 steam = 0x00439310

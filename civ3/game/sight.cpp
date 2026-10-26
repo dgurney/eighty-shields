@@ -17,7 +17,7 @@
 CIV3_RECOMPILED(main_screen_redraw_tile);
 CIV3_RECOMPILED(main_screen_extend_dirty);
 CIV3_RECOMPILED(advisor_close);
-CIV3_RECOMPILED(unit_update_sight);
+CIV3_HAND_WRITTEN(unit_update_sight);
 CIV3_RECOMPILED(message_log_refresh);
 
 namespace {

@@ -28,8 +28,8 @@ CIV3_RECOMPILED(neighbor_direction);
 CIV3_RECOMPILED(path_finder_find);
 CIV3_RECOMPILED(unit_in_contact_with);
 CIV3_RECOMPILED(unit_animate_move);
-CIV3_RECOMPILED(unit_set_state);
-CIV3_RECOMPILED(unit_move);
+CIV3_HAND_WRITTEN(unit_set_state);
+CIV3_HAND_WRITTEN(unit_move);
 CIV3_RECOMPILED(map_neighbor_index);
 CIV3_HAND_WRITTEN(is_multiplayer);
 

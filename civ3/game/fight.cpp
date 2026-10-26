@@ -22,7 +22,7 @@
 #include <cstdint>
 
 CIV3_RECOMPILED(player_count_aggression);
-CIV3_RECOMPILED(unit_set_state);
+CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_RECOMPILED(unit_score_kill);
 CIV3_RECOMPILED(unit_despawn);
 CIV3_RECOMPILED(unit_play_attack_animation);

@@ -25,7 +25,7 @@ CIV3_RECOMPILED(player_count_aggression);
 CIV3_RECOMPILED(unit_bombard_animation);
 CIV3_RECOMPILED(unit_can_pillage);
 CIV3_RECOMPILED(unit_destroy_tile_improvements);
-CIV3_RECOMPILED(unit_set_state);
+CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_RECOMPILED(unit_score_kill);
 CIV3_RECOMPILED(unit_despawn);
 CIV3_RECOMPILED(unit_check_bombard_target);

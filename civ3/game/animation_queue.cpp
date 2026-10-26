@@ -88,4 +88,10 @@ void queue_move(rc::Cpu& c, int32_t unit, int32_t x, int32_t y, int32_t step, ui
 	rc::wr8(c.mem, civ3::globals::mp_object + move_changed, 1);
 }
 
+bool move_queued(const rc::Cpu& c, int32_t unit) {
+	for (uint32_t i = 0; i < entries; ++i)
+		if (rc::rd32(c.mem, at(moves[0].offset, i, 4)) == static_cast<uint32_t>(unit)) return true;
+	return false;
+}
+
 } // namespace civ3::mp

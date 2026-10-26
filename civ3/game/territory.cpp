@@ -33,8 +33,8 @@ CIV3_RECOMPILED(radar_tower_remove);
 CIV3_RECOMPILED(outpost_remove);
 CIV3_RECOMPILED(trade_net_recompute_player_connections);
 CIV3_RECOMPILED(trade_net_recompute_resources);
-CIV3_RECOMPILED(unit_move);
-CIV3_RECOMPILED(unit_set_state);
+CIV3_HAND_WRITTEN(unit_move);
+CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_RECOMPILED(mp_despawn);
 CIV3_RECOMPILED(is_multiplayer);
 

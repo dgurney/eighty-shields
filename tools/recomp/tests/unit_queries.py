@@ -94,6 +94,8 @@ M32 = 0xFFFFFFFF
 # its fields and its list item at 0x1c, and the rest random bytes; in the
 # zone of control's worlds (zoc()) as far as its animation's byte at 0x111.
 UNIT_SIZE, ZOC_UNIT_SIZE, UNIT_ITEM = 0x230, 0x390, 0x1C
+# The game's size of a unit, which the moves' worlds have (full()).
+FULL_UNIT_SIZE = 0x404
 UNIT = {"id": 0x20, "x": 0x24, "y": 0x28, "owner": 0x34, "type": 0x40, "experience": 0x44, "status": 0x48,
         "damage": 0x4C, "moves_used": 0x50, "container": 0x60, "state": 0x64, "escortee": 0x1C4,
         "opponent": 0x248, "unknown_254": 0x254}
@@ -200,10 +202,17 @@ def place_strided(rng: random.Random, lay, st, words: list[int], stride: int) ->
     """An array of records `stride` bytes apart of which the code reads only
     the first dword: the dwords, at places of their own; what lies between
     them is other objects'. Its address."""
-    for _ in range(1000):
-        a = harness.DATA + rng.randrange(0x100, harness.DATA_SIZE - 0x100 - stride * len(words)) & ~3
-        if all(lay.free(a + stride * i, a + stride * i + 4) for i in range(len(words))):
-            break
+    regions = [(harness.DATA, harness.DATA + harness.DATA_SIZE)]
+    if getattr(lay, "wide_end", None):
+        regions.append((harness.BIG, lay.wide_end))
+    for lo, hi in regions:
+        for _ in range(1000):
+            a = lo + rng.randrange(0x100, hi - lo - 0x100 - stride * len(words)) & ~3
+            if all(lay.free(a + stride * i, a + stride * i + 4) for i in range(len(words))):
+                break
+        else:
+            continue
+        break
     else:
         raise RuntimeError(f"no room in the data region for {len(words)} records {stride:#x} bytes apart")
     for i, v in enumerate(words):
@@ -242,14 +251,19 @@ def owner(rng: random.Random) -> int:
 
 
 def zoc(ctx: dict) -> bool:
-    """Whether the world is the zone of control's or a battle's, whose units
-    have their animation's fields and mostly small damage."""
-    return bool({"query-pass-x", "battle-unit"} & set(ctx.get("unit-kinds", ())))
+    """Whether the world is the zone of control's, a battle's or a move's,
+    whose units have their animation's fields and mostly small damage."""
+    return bool({"query-pass-x", "battle-unit", "move-unit"} & set(ctx.get("unit-kinds", ())))
+
+
+def full(ctx: dict) -> bool:
+    """Whether the world is a move's, whose units are as large as the game's."""
+    return "move-unit" in ctx.get("unit-kinds", ())
 
 
 def unit_object(rng: random.Random, uid: int, x: int, y: int, owner_: int, ntypes: int, container: int,
-                animated: bool = False) -> bytearray:
-    data = bytearray(rng.randbytes(ZOC_UNIT_SIZE if animated else UNIT_SIZE))
+                animated: bool = False, size: int | None = None) -> bytearray:
+    data = bytearray(rng.randbytes(size or (ZOC_UNIT_SIZE if animated else UNIT_SIZE)))
     values = {"id": uid, "x": x, "y": y, "owner": owner_, "type": rng.randrange(ntypes),
               "experience": rng.randrange(LEVELS), "container": container,
               "status": rng.getrandbits(32) & ~4 | rng.choice((0, 4)), "moves_used": rng.choice((0, 0, 1, 3, 6, 9)),
@@ -413,7 +427,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     # whose container is no army or none, and units around it.
     ids = rng.sample(range(UNIT_IDS), UNIT_IDS)
     uid, rest = ids[0], ids[1:]
-    new = lambda i, x, y, container: unit_object(rng, i, x, y, owner(rng), r["n"], container, zoc(ctx))
+    new = lambda i, x, y, container: unit_object(rng, i, x, y, owner(rng), r["n"], container, zoc(ctx),
+                                                    FULL_UNIT_SIZE if full(ctx) else None)
     units = {uid: new(uid, ux, uy, -1 if rng.random() < 0.9 else rest[-1])}
     type_of = lambda i: struct.unpack_from("<I", units[i], UNIT["type"])[0]
     stack, member_type, army_of = [uid], rng.randrange(r["n"]), {type_of(uid): is_army}

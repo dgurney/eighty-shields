@@ -451,6 +451,60 @@ bool can_carry_by_telepad(rc::Cpu& c, Unit telepad, Unit traveller);
 // type's stealth targets, attacked from land or by an amphibious unit.
 bool can_stealth_attack(rc::Cpu& c, Unit u, Unit target);
 
+// Its moves (civ3/game/unit_move.cpp, docs/re/units.md, "Moving").
+//
+// Its orders (Unit::State), the go-to's destination and path, and its job
+// cleared; without moves left outside a transport, orders other than none
+// and 0x1f to 0x21 become 0x22, which leaves the rest. Ending a go-to the
+// screen player watches ends its group's, and runs the effects' animation.
+void set_state(rc::Cpu& c, Unit u, int32_t state);
+// The direction of its path's next step (neighbor_offset's), taken off the
+// end of `path`, or 0 for none, and for a person's unit none where the step
+// costs -1 (trade_net::movement_cost's terrain alone).
+uint8_t pop_next_move(rc::Cpu& c, Unit u);
+// What an attack on, or a step into, the units of another player (above
+// 0) brings: its owner's declaration of war on the player, unless it has
+// hidden nationality or is a person's in a network game, and in the
+// player's territory the declarations of the player's allies of treaty
+// bits 1 or 4 on its owner; and the player's count of its owner's
+// aggressions (relations' fifth field) one more but for hidden nationality.
+void may_declare_war(rc::Cpu& c, Unit u, int32_t player, bool in_territory);
+// Whether its owner may make war on a player: never against a treaty of bit
+// 4 (an alliance [guess]; with `tell`, the screen player hears of it,
+// NOALLIANCE_AGGRESSION), without asking for hidden nationality, no player,
+// its own, a war already or an owner not at the screen, else as the screen
+// player answers DECLARE_WAR (and a network game hears of it).
+bool confirm_war(rc::Cpu& c, Unit u, int32_t player, bool tell);
+// Its owner's sight of the 49 tiles within 3 of it, by what it sees
+// (can_see_tile): added around it, outside a transport, and for each tile
+// its owner sees but it does not, around it or with `from_previous` around
+// where it came from, taken away where no other unit of the owner's within
+// 3 sees it. `hiding` takes away instead what it sees around it. `redraw`
+// marks the screen player's sight as changed.
+void update_sight(rc::Cpu& c, Unit u, bool hiding, bool from_previous, bool redraw);
+// Its attack on (x, y), of the player holding it, in a direction: may_declare_war,
+// a barbarian tribe's first attack reported to the screen player, then the
+// battle (fighter::fight) against the target its stealth attack picks. 1 for
+// a network game's battle, which it sends; what unit_after_win gives a won
+// battle; 3 for a lost one it lives through and 0 for its death.
+int32_t attack(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player, int32_t direction);
+// Its move onto (x, y) (C3X's Unit_move): its tile's units' list, its place
+// and previous place, the units it carries, its transport left, the cities
+// whose areas it leaves and enters, and what it takes there: an enemy's
+// colony, airfield, radar tower or outpost, a barbarian camp, a goody hut,
+// a flag brought home; then its sight.
+void move(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+// Its step to the neighbouring tile in a direction (C3X's
+// Unit_move_to_adjacent_tile, slot 0x4c): 0 if it moved, 1 if not, 10
+// against an ally of the scenario's alliances or while a network game
+// holds it. Onto another's units an attack; a land unit onto water boards a
+// transport (asked of the screen player unless `no_ask`), a sea unit onto
+// land without a city sets down what it carries; the zone of control, the
+// step's cost, the screen player's animation of it and a city taken. With
+// `fast`, the step costs at least a move point, and needs the game's
+// unknown_514.
+int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, bool no_ask);
+
 } // namespace units
 
 namespace biq::unit_type {
@@ -504,6 +558,14 @@ CIV3_NATIVE(thiscall, civ3::units::find_telepad, unit_find_telepad);
 CIV3_NATIVE(thiscall, civ3::units::find_teleport_target, unit_find_teleport_target);
 CIV3_NATIVE(thiscall, civ3::units::can_carry_by_telepad, unit_can_carry_by_telepad);
 CIV3_NATIVE(thiscall, civ3::units::can_stealth_attack, unit_can_stealth_attack);
+CIV3_NATIVE(thiscall, civ3::units::set_state, unit_set_state);
+CIV3_NATIVE(thiscall, civ3::units::pop_next_move, unit_pop_next_move);
+CIV3_NATIVE(thiscall, civ3::units::may_declare_war, unit_may_declare_war);
+CIV3_NATIVE(thiscall, civ3::units::confirm_war, unit_confirm_war);
+CIV3_NATIVE(thiscall, civ3::units::update_sight, unit_update_sight);
+CIV3_NATIVE(thiscall, civ3::units::attack, unit_attack);
+CIV3_NATIVE(thiscall, civ3::units::move, unit_move);
+CIV3_NATIVE(thiscall, civ3::units::step, unit_step);
 
 namespace civ3::units {
 

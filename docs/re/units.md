@@ -43,8 +43,8 @@ below).
 | `set_escortee(id)` (`ret 4`): takes the unit out of its escortee's escorters, sets `escortee` | 0x005c1840 | 0x005b2f10 |
 | `add_escorter(id)` (`ret 4`): adds an escorter, the farthest one out when there are `escorts_needed` already | 0x005c15f0 | 0x005b2cd0 |
 | `set_state(state)` (`ret 4`), `escortee()` (`mov eax, [ecx+0x1c4]`), `set_leader_kind(k)` (`ret 4`) | 0x005c1970, 0x005c1960, 0x005c4f80 | 0x005b3040, 0x005b3030, 0x005b6620 |
-| `pop_next_move_from_path()`, `max_move_points()`, `max_hit_points()`, `containing_army()` ("The queries") | 0x005c1be0, 0x005cd030, 0x005cd180, 0x005cb620 | 0x005b3290, 0x005be470, 0x005be5b0, 0x005bca90 |
-| `add_to_army(Unit*)` (`ret 4`, `this` the army), `move(x, y)` (`ret 8`, C3X's name) | 0x005cb840, 0x005cbde0 | 0x005bcc90, 0x005bd220 |
+| `pop_next_move_from_path()` ("Moving"), `max_move_points()`, `max_hit_points()`, `containing_army()` ("The queries") | 0x005c1be0, 0x005cd030, 0x005cd180, 0x005cb620 | 0x005b3290, 0x005be470, 0x005be5b0, 0x005bca90 |
+| `add_to_army(Unit*)` (`ret 4`, `this` the army), `move(x, y)` (`ret 8`, C3X's name, "Moving") | 0x005cb840, 0x005cbde0 | 0x005bcc90, 0x005bd220 |
 | the go-to (#63) | 0x00464110 | 0x00461c90 |
 | the animation's constructor, destructor | 0x00402720, 0x00402850 | 0x00402270, 0x004023a0 |
 
@@ -628,6 +628,190 @@ the unload's walk and the teleport's result. The tile search, the worker
 jobs and their resources, the map's tests, the upgrade's type and a city's
 telepad stay recompiled; the `overrides` suite stubs them, with the unit
 costs, the improvement costs, the nearest city and the popups.
+
+## Moving
+
+A unit's orders, its path's next step, its step to a neighbouring tile and
+its move onto a tile, and what an attack on another player's units brings
+(#179), `native` in both releases (`civ3/game/unit_move.cpp`, `civ3::units`
+in `civ3/include/civ3/game/unit.h`). The code is the same in both but for
+frames and, in `move`, GOG's two copies of the colony message's tail where
+Steam has one. All are thiscall on the unit.
+
+| Function | Steam / GOG | What |
+|---|---|---|
+| `set_state(state)` | 0x005c1970 / 0x005b3040 | (`ret 4`) below |
+| `pop_next_move()` (`Unit_pop_next_move_from_path`) | 0x005c1be0 / 0x005b3290 | (al) the direction of `path[path_length - 1]`, `path_length` one less; 0 for an empty path, and for a person's unit (`human_players` by `players_id`'s bit) where the step's `trade_net_movement_cost` (flags 0x80000000, the terrain alone) is -1, which leaves the path |
+| `may_declare_war(player, in_territory)` | 0x005c3f50 / 0x005b5600 | (`ret 8`) below |
+| `confirm_war(player, tell)` (`Unit_confirm_war`) | 0x005c40e0 / 0x005b5790 | (`ret 8`, al) below |
+| `update_sight(hiding, from_previous, redraw)` | 0x005c8cb0 / 0x005ba1d0 | (`ret 0xc`) below |
+| `attack(x, y, player, direction)` | 0x005c4b40 / 0x005b61e0 | (`ret 0x10`, eax) below |
+| `move(x, y)` (`Unit_move`) | 0x005cbde0 / 0x005bd220 | (`ret 8`) below |
+| `step(direction, fast, unused, no_ask)` (`Unit_move_to_adjacent_tile`, slot 0x4c) | 0x005c7a40 / 0x005b8fc0 | (`ret 0x10`, eax) below |
+
+**`set_state`** does nothing for the state it has. Outside a network game,
+any state but 0 for a unit without moves left (`max_move_points` less
+`moves_used`, clamped to 0 to 9999, asked twice) that is in no transport
+(`container` -1) and is not 0x1f, 0x20 or 0x21 becomes 0x22, which writes
+nothing else (0x005c19f0). Otherwise `goto_x`, `goto_y` are -1 and
+`path_length` 0; for state 0, a go-to (0x10) of the screen player's unit
+ends its group's go-to when the unit moves with its group (`group_move`):
+from the end of its `escortee` chain, each unit of the group by the
+escorters' walk (0x005c0af0, whose index is the frame's top local) leaves
+it (`unit_leave_group`, or in a network game the message 0x004764e0); then
+`battle_animating` is set around `main_screen_show_tile` (not in a network
+game) and `animator_run` of the tile effects, and the state is 0. For
+state 0 otherwise the animation's `queued_kind` is 1 where `unknown_24d` is
+set, else 0 with the animation's 0x24 set to 1. `job_progress` is 0 and
+`job` -1 after either, and the state is written.
+
+**`may_declare_war`** does nothing for a player below 1 or the unit's own.
+A unit whose type or army has hidden nationality (ability 0x11) declares
+nothing; else its owner declares war on the player (`player_declare_war`,
+0x0050bbb0, recompiled, `(player, 0)`) unless the game is a network one and
+the owner a person, and with `in_territory` each other player in the game
+(`player_bits`) whose treaty with the player (the player's `treaties`, bit 4
+or 1) is an alliance [guess] declares war on the owner, `(owner, player +
+2)`. Either way the player's fifth field of its relations with the owner
+(`players_relations_5`) counts one more (0x005c40cd).
+
+**`confirm_war`** refuses (false) a war on a player whose treaty with the
+owner has bit 4, and with `tell` the screen player, if either of the two,
+hears of it at the unit's tile (NOALLIANCE_AGGRESSION, after the main
+screen's redraw of the tile, 0x004ef6a0). It allows (true) without asking a
+unit of hidden nationality, no player (below 1), its own owner, a war
+already (`players_at_war`), and an owner other than the screen player.
+Else the screen player answers DECLARE_WAR, a popup on the stack (at the
+frame's top, 0x26c0 below the entry), of the player's adjective and the
+owner's leader's title (0x00544d70 by the owner's government and leader's
+gender, 0x00566280; the title is one of the government's at random,
+through `rand`); a refusal is false, an acceptance true, sent to the other
+players in a network game (0x00476b30). The popup's destructor is inlined
+as the palace's (`civ3/game/player_production.cpp`) but for one list's
+member destructor, which it calls (0x00424990).
+
+**`update_sight`** works on the 49 tiles within 3 of a place
+(`neighbor_offset` 0 to 0x30, wrapped). Without `hiding`, a unit in no
+transport adds its owner's sight (`sight_see_by_units`) of the tiles around
+it that it sees (`can_see_tile`); then, for each tile around it, or with
+`from_previous` around `previous_x`, `previous_y`, that its owner sees (the
+tile's visible bits of `players_id`) but it does not, the owner loses its
+sight (`sight_unsee_by_units`) unless another of its units on a tile within
+3 of it sees it. With `hiding` the same check takes the tiles around it
+that it does see. `redraw` sets the byte at Steam 0x00a4a9c5 (GOG
+0x00a281c5) for the screen player's unit. `move` calls it with (1, 0, 1)
+for a move off the map, before the move, and (0, 1, 1) at its end.
+
+**`attack`** first lets `may_declare_war` judge the player, in its
+territory where the tile's territory is the player. A barbarian unit
+(owner 0) attacking the screen player tells it once per tribe
+(BARBARIAN_ATTACK, the tribe's name from the first RACE record's names,
+the screen player's byte of `players_unknown_50` set). In a network game
+it stores the direction, place and player at 0x230 to 0x238 and 0x254,
+sends its animation and queues the attack (a person's, 0x0047d960, which
+then fights it, 0x0046c360) or sends it (a computer's on the host,
+0x00478aa0), and returns 1. Otherwise its stealth attack picks a target
+(0x005c5180, into the y argument's slot in Steam, a local in GOG; a debug
+string where it does) and `fighter_fight` fights; a win returns what
+0x005c75a0 gives (the defender's capture or the attacker's advance, 2 or
+3 [guess]), a loss 0 where the attacker died (its hit points left at most
+0), with the palace's upgrade 0x10000000 for the defender where the tile
+has a city, and 3 where it lived, with the upgrade 0x4000000 for the
+attacker's owner, not the barbarians, at difficulty 0 or 1.
+
+**`move`** does nothing for the unit's own place. It writes `previous_x`,
+`previous_y`, `x`, `y`, `job_progress` 0 and `job` -1. The animation's
+place (0x18 and 0x28, x * 64 + 64 and y * 32 + 32) follows, unless the
+network game's queue of moves holds the unit (`mp::move_queued`), or for
+a unit without the animation's byte 0x111 outside a network game. An army
+idles its top defender's animation. On the map, the unit leaves its old
+tile's list of units (the tile units' slots: a unit missing from it leaves
+the tile with no units); a city whose area that tile is in and that sees
+the unit as an enemy (`player_is_enemy_unit`) is told (its vtable's 0x38);
+an army or transport (its type's `capacity`, one more for an army whose
+owner has a small wonder of flag 4) takes the units whose `container` is it
+along (`set_state(1)` but for a sentry, then `move`); a unit whose
+transport is elsewhere leaves it (`unit_disembark(-1, -1)`); a military
+unit (attack or defence) under a government with military police
+(`military_police_limit` above 0) has the city it leaves recompute its
+happiness. On the new tile the unit goes first in the list (in a free slot,
+or after the last, the list grown where full), an enemy city whose area it
+is in stops working the tile and is told, the city there recomputes its
+happiness as above, and then:
+
+- a colony of another owner is taken: the aggression counted
+  (`player_count_aggression(owner, 2)`), the colony's owner told if at the
+  screen (COLONY_BARBS of a barbarian's tribe, COLONY_CIV with the nearest
+  city of the colony's owner on the landmass, or the label 0x7f0's text, and
+  the taker's noun), the colony removed;
+- an airfield, radar tower or outpost of another owner at (x, y): the
+  aggression counted; the airbase passes to the owner where it knows the
+  airfield job's tech (TFRM 9), else is removed; the radar tower and the
+  outpost are removed (0x005e57e0, 0x005e58b0, the map's);
+- a camp, for a player's unit: `player_capture_camp`, the palace's upgrade
+  0x4000000 at difficulty up to 4, and the screen player's unit with the
+  animation's byte 0x111 plays kind 9 facing its 0x20;
+- a goody hut, for a player's unit: `player_take_goody_hut`;
+- a flag (`captive_race` not -1) brought to its owner's capital where the
+  game's flags have 0x4000, or to a victory location where they have
+  0x20000: the replay's entry 8, WE_CAPTURE_FLAG or WE_RETURNED_FLAG for
+  the owner at the screen, THEY_CAPTURE_FLAG (unless the GAME section's
+  `capture_any_flag`) or THEY_RETURNED_FLAG for the flag's civilization's
+  player at the screen; the game's gold for a flag (`unknown_36c`) added to
+  the treasury, split anew by `timeGetTime` as the treasury always is, the
+  score `unknown_340[10]` added to the owner's 0x11cc and 0x11d8, and with
+  the setup's rule at Steam 0x009e833c the flag's unit spawned at its
+  civilization's capital (0x00577460); then no captive.
+
+Last, the sight (`update_sight(0, 1, 1)`).
+
+**`step`** returns 0 for a step made, 1 for none, 10 against an ally. With
+`fast` it needs the game's `unknown_514`, and a step costs at least 1. A
+network game's unit with its 0x22c set, a unit of ability 0xa (type or
+army), no direction and a tile off the map give no step. It looks at the
+neighbour: who occupies it (`occupier_at`), holds it (`holder_at`) and its
+city. A sea unit onto land without a city sets down what it carries
+(0x005d4120) and returns that; a land unit onto water boards a transport
+(`select_transport`, asked of the screen player outside a network game
+unless `no_ask`), or makes no step. Against another's units: the scenario's
+alliances (`civ_alliance` of the owners' races) of an ally return 10, else
+it attacks (`attack(x, y, holder, direction)`), and a network game's
+counts as a step; 3 costs a road's move (`scenario_road_movement_rate`)
+and leaves the unit, 2 goes on to the step, any other ends it. Onto a
+holder that is another's: the alliances again, then `may_declare_war`. The
+step: the zone of control between tiles of the same kind
+(`fighter_apply_zone_of_control`); the cost (`trade_net_movement_cost`,
+flags 0x80000080), where -1 the unit's reason not to step
+(`can_move_to_adjacent_tile`) ends it, else all its moves; after an attack
+at least a road's move. A land unit coming ashore uses all its moves. The
+screen player watches it where the unit is visible to it
+(`unit_is_visible_to`), the debug bits show all (a network game clears
+0xc), it sees the unit's tile, the unit is in contact with it, or it sees
+the neighbour; then the game's preferences for the unit's class
+(`game_preferences_for`) give whether it animates and follows: bits 8 and 4
+for its own unit with no orders not fast, 9 and 5 for its own otherwise,
+0x18 and 7 for an enemy's, 0x17 and 6 for another's. Caps lock
+(`GetKeyState`) against shift (`GetAsyncKeyState`) turns following off; a
+unit moving with its group of escorters does not animate. The animation:
+`queued_kind` 0, the animation's 0x186 set, the main screen at the old
+tile, the bytes 0x24f (it comes into sight) and 0x250 (it goes out of
+sight), the effects' battle start, the move's animation (`unit_animate_move`,
+the follow flag in the holder's dword) or in a network game the queue of
+moves (`mp::queue_move`), then idle. A city of another's at the neighbour
+is taken there (`player_capture_city(city, unit, 1, 0)`, which may end it
+with 0), else the unit moves (`move`). After an animated step the screen
+follows: a person's own unit at the screen with a step that cost nothing
+and no go-to or automation, or a computer's whose moves are spent, a
+tile with units or one the screen player does not see, runs the effects.
+The unit's vtable 0x28 gets the neighbour, and a unit that can do command
+0x20000002 on the main screen's view redraws the map. A transport boarded
+holds the unit (`container`, `set_state(1)`, an army's `add_to_army`).
+
+The tester's worlds (`tools/recomp/tests/unit_move.py`) are the commands'
+with units as large as the game's and what the moves read beyond them;
+the code that the moves call outside them (the declaration of war, the
+network game's messages, the popups, the camps, huts, colonies and
+airbases, the leader's title) is stubbed.
 
 ## Hand-written
 
