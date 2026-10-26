@@ -696,6 +696,19 @@ float_1_5 = { steam = 0x00683b3c, gog = 0x00666ae4, size = 4 }
 scenario_forest_shields = { steam = 0x009e9a7c, gog = 0x009c727c }
 str_mimimi = { steam = 0x00749928, gog = 0x0072c9b4, size = 7 }
 str_harvest_forest = { steam = 0x006a1ab8, gog = 0x00684ac4, size = 15 }
+# Transport and air missions' (#182): the DISEMBARK popup and its labels'
+# slash, the airdrop's and interceptions' messages, the RULE's chances of
+# an interception, of a stealth aircraft's apart, and the vector of the four
+# units whose flak an aircraft meets.
+str_disembark = { steam = 0x0074c118, gog = 0x0072f0d0, size = 10 }
+str_slash = { steam = 0x00746534, gog = 0x0072953c, size = 2 }
+str_airdrop_failed = { steam = 0x0074c0e4, gog = 0x0072f09c, size = 14 }
+str_made_airdrop = { steam = 0x0074c0d8, gog = 0x0072f090, size = 12 }
+str_air_sam_intercepted = { steam = 0x006a1b20, gog = 0x00684b2c, size = 18 }
+str_air_flak_intercepted = { steam = 0x006a1b0c, gog = 0x00684b18, size = 19 }
+scenario_air_intercept_chance = { steam = 0x009e9aa0, gog = 0x009c72a0 }
+scenario_stealth_intercept_chance = { steam = 0x009e9aa4, gog = 0x009c72a4 }
+flak_units = { steam = 0x00cc88a8, gog = 0x00ca6044, size = 0x10 }
 str_space = { steam = 0x006a0fd0, gog = 0x00683fd0, size = 2 }
 str_close_paren = { steam = 0x006a0fd4, gog = 0x00683fd4, size = 2 }
 str_open_paren = { steam = 0x006a0fd8, gog = 0x00683fd8, size = 2 }
@@ -4280,16 +4293,6 @@ steam = 0x005c75a0
 gog = 0x005b8b50
 recompiled = true
 
-[unit_disembark]
-steam = 0x005d4740
-gog = 0x005c59b0
-recompiled = true
-
-[unit_disembark_passengers]
-steam = 0x005d4120
-gog = 0x005c5420
-recompiled = true
-
 [unit_add_to_army]
 steam = 0x005cb840
 gog = 0x005bcc90
@@ -4761,6 +4764,213 @@ recompiled = true
 [outpost_place]
 steam = 0x005ea800
 gog = 0x005db2b0
+recompiled = true
+
+# Transport and air missions (#182, civ3/game/unit_air.cpp,
+# docs/re/units.md, "Transport and air missions"): boarding (C3X's
+# Unit_load) and leaving a transport (Unit_disembark), a transport's
+# passengers set down (Unit_disembark_passengers), an airdrop
+# (Unit_airdrop), its passengers' and its landing, an airlift
+# (Unit_airlift), a rebase (Unit_rebase), an air recon and its end
+# (Unit_perform_air_recon, Unit_clear_air_recon_visibility), a precision
+# strike (Unit_do_precision_strike) and an aircraft's flight over a tile
+# (Unit_try_flying_over_tile).
+[unit_load]
+steam = 0x005d3df0
+gog = 0x005c5110
+args = ["ecx=move-unit", "move-other"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_disembark]
+steam = 0x005d4740
+gog = 0x005c59b0
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_disembark_passengers]
+steam = 0x005d4120
+gog = 0x005c5420
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5", str_disembark = "image", str_space = "image", str_open_paren = "image", str_close_paren = "image", str_slash = "image", str_dot = "image" }
+level = "native"
+
+[unit_airdrop]
+steam = 0x005d04b0
+gog = 0x005c1920
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5", str_airdrop_failed = "image", str_made_airdrop = "image", str_air_sam_intercepted = "image", str_air_flak_intercepted = "image" }
+returns = "none"
+level = "native"
+
+[unit_airdrop_passengers]
+steam = 0x005d01a0
+gog = 0x005c1610
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5", str_airdrop_failed = "image", str_made_airdrop = "image", str_air_sam_intercepted = "image", str_air_flak_intercepted = "image" }
+returns = "none"
+level = "native"
+
+[unit_land_airdrop]
+steam = 0x005d0270
+gog = 0x005c16e0
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5", "game+0x28" = "one-of:0,0,4,8,0xc", str_airdrop_failed = "image", str_made_airdrop = "image" }
+returns = "none"
+level = "native"
+
+[unit_airlift]
+steam = 0x005d3d20
+gog = 0x005c5040
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_rebase]
+steam = 0x005d6060
+gog = 0x005c71c0
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5" }
+returns = "none"
+level = "native"
+
+[unit_air_recon]
+steam = 0x005d6330
+gog = 0x005c74a0
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_clear_air_recon]
+steam = 0x005d6400
+gog = 0x005c7570
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_precision_strike]
+steam = 0x005d61f0
+gog = 0x005c7350
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5", "game+0x28" = "one-of:0,0,4,8,0xc", str_air_sam_intercepted = "image", str_air_flak_intercepted = "image" }
+returns = "none"
+level = "native"
+
+[unit_try_flying_over_tile]
+steam = 0x005d5700
+gog = 0x005c68a0
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5", "game+0x28" = "one-of:0,0,4,8,0xc", str_air_sam_intercepted = "image", str_air_flak_intercepted = "image" }
+returns = "al"
+level = "native"
+
+# What they call: the unit's place, its terrain's impassability and its
+# attack from a transport onto a held tile; the main screen's watch of a
+# unit's action at a tile [guess: whether it animates it]; whether a city
+# has improvements and its air defence; the path finder's reach of a tile;
+# the fighter's air combat of an interceptor; the animations of an
+# interception, a strike and the drops; a vector's element and its range
+# error; and the network game's messages (a unit's action, a rebase, an
+# interception, a unit's move) and its check of a unit it is moving.
+[unit_is_at]
+steam = 0x005dc800
+gog = 0x005cd830
+recompiled = true
+
+[unit_can_attack_ashore]
+steam = 0x005dc830
+gog = 0x005cd860
+recompiled = true
+
+[unit_terrain_impassable]
+steam = 0x005dc940
+gog = 0x005cd960
+recompiled = true
+
+[main_screen_watches_unit_at]
+steam = 0x004f6040
+gog = 0x004ed120
+recompiled = true
+
+[city_has_improvements]
+steam = 0x004ba1a0
+gog = 0x004b3220
+recompiled = true
+
+[city_air_defence]
+steam = 0x004c87d0
+gog = 0x004c11e0
+recompiled = true
+
+[path_finder_in_range]
+steam = 0x00536c00
+gog = 0x0052c7a0
+recompiled = true
+
+[fighter_air_combat]
+steam = 0x004ab1c0
+gog = 0x004a4520
+recompiled = true
+
+[unit_animate_interception]
+steam = 0x005da1d0
+gog = 0x005cb2a0
+recompiled = true
+
+[unit_animate_strike]
+steam = 0x005d97a0
+gog = 0x005ca860
+recompiled = true
+
+[unit_animate_air_drop]
+steam = 0x005d7160
+gog = 0x005c8280
+recompiled = true
+
+[unit_animate_paradrop]
+steam = 0x005d7850
+gog = 0x005c8930
+recompiled = true
+
+[int_vector_at]
+steam = 0x005837f0
+gog = 0x00576960
+recompiled = true
+
+[vector_out_of_range]
+steam = 0x00583ba0
+gog = 0x00576cd0
+recompiled = true
+
+[mp_send_unit_action]
+steam = 0x00476db0
+gog = 0x00473f80
+recompiled = true
+
+[mp_send_rebase]
+steam = 0x00478f90
+gog = 0x00476110
+recompiled = true
+
+[mp_send_interception]
+steam = 0x00477a80
+gog = 0x00474c30
+recompiled = true
+
+[mp_send_unit_moved]
+steam = 0x004731e0
+gog = 0x00470700
+recompiled = true
+
+[mp_unit_busy]
+steam = 0x0046bd40
+gog = 0x00469590
 recompiled = true
 
 [unit_type_has_action]
@@ -5361,12 +5571,6 @@ gog = 0x00568950
 recompiled = true
 
 
-
-# its rebasing (C3X's Unit_rebase).
-[unit_rebase]
-steam = 0x005d6060
-gog = 0x005c71c0
-recompiled = true
 
 # a network game's message of a unit [guess].
 [mp_send_unit]

@@ -4,8 +4,9 @@ registers the kinds among its combined ones, whose edge cases combine:
 
 - move-unit: a unit of the commands' world (unit_commands.py's command-unit),
   its world's units as large as the game's (unit_queries.py's, with their
-  animations), and what the moves read beyond it: its vtable's step's end
-  a callback (thiscall2) beside the commands' (thiscall3); the units'
+  animations), and what the moves read beyond it: its vtable's step's end,
+  step and set_target callbacks (thiscall2) beside the commands'
+  (thiscall3); the units'
   escorters' vectors, a few ids or none, its chain of escortees, its group
   move and its orders, its path and its place before; its flag's captive,
   mostly none; the tiles' airfields, radar towers, outposts, camps, huts,
@@ -14,8 +15,8 @@ registers the kinds among its combined ones, whose edge cases combine:
   treaties, wars, reported barbarian attacks and races, the game's players,
   flags' rewards and unknown_514, the setup's flag rule, and the
   governments' military police;
-- move-x, move-y: a place: mostly a neighbour of the unit, else its own, one
-  off the map or any;
+- move-x, move-y: a place: mostly a neighbour of the unit, else its own, a
+  city's, one off the map or any;
 - move-direction: a direction (neighbor_offset's): mostly 1 to 8, else 0, 9
   or any;
 - move-player: a player: mostly one of the world's, else -1, 0, the unit's
@@ -30,7 +31,9 @@ registers the kinds among its combined ones, whose edge cases combine:
   and outpost's now and then;
 - move-terrain: a terrain type, mostly one of the 14, more often a base;
 - move-building-id: a building's id: mostly -1, else one of its list's, one
-  past its last or any small one.
+  past its last or any small one;
+- move-other: another unit of the world, of the unit's stack or near it,
+  now and then the unit itself.
 
 For the workers' jobs the world has the terrains' and the jobs' records
 whole, the map's records of the jobs and a vtable of its lookups and redraw,
@@ -38,7 +41,11 @@ the units on the tile at work on jobs, base terrains that TERR records have
 and tiles of few overlays, the unit's tile mostly without a city and its
 owner mostly a person's, and the buildings' lists of a few shapes: without
 slots, full, or with room and free slots. Now and then a move-map's tiles
-are four of its pool laid as a checkerboard of base terrains.
+are four of its pool laid as a checkerboard of base terrains. For the air
+missions, its types are aircraft now and then, with air defence and range,
+its units on air superiority now and then and with air recons out, the
+RULE's chances of an interception, and the game's vector of flak units of
+up to four.
 
 The kinds but the first need it first among the arguments (ecx), but for
 move-direction and move-state, which need none."""
@@ -60,6 +67,7 @@ UNIT_PREVIOUS, UNIT_STATE, UNIT_PATH, UNIT_PATH_LENGTH = 0x2C, 0x64, 0xC0, 0x1C0
 UNIT_ESCORTEE, UNIT_CAPTIVE_TYPE, UNIT_CAPTIVE_RACE, UNIT_GROUP_MOVE = 0x1C4, 0x1EA, 0x1EC, 0x1E8
 UNIT_ESCORTERS_FIRST, UNIT_24D, UNIT_22C, UNIT_AUTOMATED = 0x220, 0x24D, 0x22C, 0x68
 UNIT_VTABLE, UNIT_SLOTS, STEP_END_SLOT, AI_LIKES_SLOT = 0x00, 0x70 // 4, 0x28, 0x2C
+STEP_SLOT, SET_TARGET_SLOT = 0x4C, 0x60
 UNIT_IDS = unit_queries.UNIT_IDS
 # A tile's (map.h): its overlays and their bits of a goody hut, a camp, an
 # airfield, a radar tower and an outpost; its building's id, its territory
@@ -119,15 +127,21 @@ TFRM_SIZE, TFRM_TURNS = 0x74, 0x44
 MAP_JOBS, MAP_JOB_SIZE, MAP_TILE_XY, MAP_TILE_UNCHECKED, MAP_REDRAW, MAP_SLOTS = 0x44, 0x14, 0x30, 0x34, 0x80, 0x24
 GOVERNMENT_WORKER_RATE, TYPE_WORKER_STRENGTH, TILE_TERRAIN, TILE_FEATURES = 0x1C0, 0x12C, 0x2C, 0x30
 FOREST, HARVESTED = 7, 0x10000000
+# The air missions (unit_air.cpp): the air class, the types' air defence
+# and operational range, the units' status bit of a recon out, the recon's
+# place and the orders of air superiority, and the game's vector of flak.
+AIR_CLASS, TYPE_AIR_DEFENCE, TYPE_RANGE = 2, 0x134, 0x64
+UNIT_STATUS, RECON_OUT, UNIT_RECON, AIR_SUPERIORITY = 0x48, 8, 0x6C, 0xF
+FLAK_UNITS = 4
 JOBS = 13
 JOB_BITS = (1, 2, 4, 8, 0x10, 0x40, 0x100, 0x10000000, AIRFIELD, RADAR, OUTPOST)
 BASES = (0, 1, 2, 3, 11, 12, 13)
 BUILDINGS = {"move-colony": "colony_list", "move-airbase": "airbase_list", "move-radar-tower": "radar_tower_list",
              "move-outpost": "outpost_list"}
-KINDS = {"move-unit": 4, "move-x": 4, "move-y": 1, "move-direction": 3, "move-player": 4, "move-state": len(STATES),
+KINDS = {"move-unit": 4, "move-x": 5, "move-y": 1, "move-direction": 3, "move-player": 4, "move-state": len(STATES),
          "move-owner": 2, "move-map": 1, "move-hut-kind": 8, "move-done": 2, "move-finder": 2, "move-type": 3,
          "move-job": 3, "move-tile": 2, "move-flags-kind": 3, "move-flags": 2, "move-terrain": 2,
-         "move-building-id": 4} | {k: 2 for k in BUILDINGS}
+         "move-building-id": 4, "move-other": 2} | {k: 2 for k in BUILDINGS}
 # The kinds that make the world, which a world's first argument is.
 FIRST = ("move-unit", "move-owner", "move-map", "move-tile") + tuple(BUILDINGS)
 GUESTS = {k: unit_commands.GUESTS["command-unit"] + (("thiscall2", None), ("thiscall6", None), ("thiscall0", None))
@@ -298,10 +312,13 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     ux, uy = q["x"], q["y"]
     units = [u] + q["stack"] + q["near"]
 
-    # The unit's vtable: the step's end and the commands' callback.
+    # The unit's vtable: the step's end, the commands' callback, and the
+    # step and set_target a disembarking unit calls.
     slots = [rng.getrandbits(32) for _ in range(UNIT_SLOTS)]
     slots[STEP_END_SLOT // 4] = guests["thiscall2"].entry
     slots[AI_LIKES_SLOT // 4] = guests["thiscall3"].entry
+    slots[STEP_SLOT // 4] = guests["thiscall2"].entry
+    slots[SET_TARGET_SLOT // 4] = guests["thiscall2"].entry
     w32(st, u + UNIT_VTABLE, place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots)))
 
     # The units' escorters' vectors, escortees and group moves: chains end,
@@ -433,8 +450,34 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     if "mp_object" in places and rng.random() < 0.3:
         w32(st, places["mp_object"] + MOVE_IDS + 4 * rng.randrange(4), unit_queries.read32(st, u + 0x20))
     jobs(rng, lay, st, places, guests, ctx)
+    air(rng, lay, st, places, ctx)
     ctx["move"] = {"unit": u}
     return u
+
+
+def air(rng: random.Random, lay, st, places: dict[str, int], ctx: dict):
+    """What the air missions read beyond the moves' world."""
+    q, r = ctx["query"], ctx["unit-rules"]
+    for t in range(r["n"]):
+        at = r["types"] + unit_queries.TYPE_SIZE * t
+        if rng.random() < 0.3:
+            w32(st, at + unit_queries.TYPE["unit_class"], AIR_CLASS)
+        w32(st, at + TYPE_AIR_DEFENCE, rng.choice((0, 0, 1, 4)) if rng.random() < 0.95 else rng.getrandbits(32))
+        w32(st, at + TYPE_RANGE, rng.choice((0, 1, 4, 8)) if rng.random() < 0.95 else rng.getrandbits(32))
+    for v in [q["unit"]] + q["stack"] + q["near"]:
+        status = unit_queries.read32(st, v + UNIT_STATUS) & ~RECON_OUT
+        w32(st, v + UNIT_STATUS, status | (RECON_OUT if rng.random() < 0.3 else 0))
+        if rng.random() < 0.3:
+            w32(st, v + UNIT_STATE, AIR_SUPERIORITY)
+        x, y = rng.choice(neighbours(q["x"], q["y"]) + [(q["x"], q["y"]), (-1, -1)])
+        st.write(v + UNIT_RECON, struct.pack("<ii", x, y))
+    for name in ("scenario_air_intercept_chance", "scenario_stealth_intercept_chance"):
+        if name in places:
+            w32(st, places[name], rng.choice((0, 50, 100, 100)) if rng.random() < 0.95 else rng.getrandbits(32))
+    if "flak_units" in places:
+        first = place(lay, st, rng.randbytes(4 * FLAK_UNITS))
+        n = rng.randrange(FLAK_UNITS + 1)
+        st.write(places["flak_units"] + 4, struct.pack("<III", first, first + 4 * n, first + 4 * FLAK_UNITS))
 
 
 def jobs(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict):
@@ -610,10 +653,11 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         raise RuntimeError(f"a {base} argument needs a move-unit before it")
     q, m = ctx["query"], ctx["world-map"]
     if base == "move-x":
-        e = edge if edge is not None else rng.choices(range(4), (12, 3, 1, 1))[0]
+        e = edge if edge is not None else rng.choices(range(5), (12, 3, 1, 1, 3))[0]
+        cq = ctx["city-query"]
         ctx["move-to"] = [rng.choice(neighbours(q["x"], q["y"])), (q["x"], q["y"]),
                           (rng.choice((-1, m["width"])), rng.randrange(m["height"])),
-                          (rng.getrandbits(32), rng.getrandbits(32))][e]
+                          (rng.getrandbits(32), rng.getrandbits(32)), (cq["x"], cq["y"])][e]
         x, y = ctx["move-to"]
         if ctx.get("job-tile") and on_map(m, x, y) and rng.random() < 0.8:
             t = unit_queries.tile_of(m, x, y)
@@ -633,6 +677,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "move-building-id":
         e = edge if edge is not None else rng.choices(range(4), (8, 3, 2, 1))[0]
         return [M32, rng.randrange(COLONIES), COLONIES, rng.randrange(COLONIES + 8)][e]
+    if base == "move-other":
+        e = edge if edge is not None else rng.choices(range(2), (6, 1))[0]
+        return [rng.choice(q["stack"] + q["near"] or [q["unit"]]), q["unit"]][e]
     if base == "move-finder":
         e = edge if edge is not None else rng.choices(range(2), (4, 1))[0]
         return [q["unit"], 0][e]

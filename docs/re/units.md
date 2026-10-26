@@ -1060,6 +1060,114 @@ bonuses, the trade net's link, the makers and the buildings' constructors
 and placements) are stubbed. Now and then the map's tiles are laid as a
 checkerboard of four base terrains, where a change of terrain stays.
 
+## Transport and air missions
+
+A unit's transport and air missions (#182) are `native` in both releases
+(`civ3/game/unit_air.cpp`, `civ3::units`), thiscall on the unit, the same
+code in both but for frames (GOG's `rebase` and `precision_strike` save one
+register fewer, `clear_air_recon`'s locals are 4 higher, and
+`try_flying_over_tile`'s walk has its next slot at 8 below the entry esp
+for Steam's 0xc). A network game sends most of their results instead
+(`mp_send_unit_action`, 0x00476db0, with a kind), where the message is this
+machine's: the unit's owner at the screen, or the host for a computer's.
+
+| Function | Steam / GOG | What |
+|---|---|---|
+| `load(transport)` (`Unit_load`) | 0x005d3df0 / 0x005c5110 | (`ret 4`) `container` the transport's id, `set_state(1)`, and into a transport of the army ability (0x12) as one of its units (`unit_add_to_army`) |
+| `disembark(x, y)` (`Unit_disembark`) | 0x005d4740 / 0x005c59b0 | (`ret 8`) below |
+| `disembark_passengers(x, y)` (`Unit_disembark_passengers`) | 0x005d4120 / 0x005c5420 | (`ret 8`, eax 0) below |
+| `airdrop(x, y)` (`Unit_airdrop`) | 0x005d04b0 / 0x005c1920 | (`ret 8`) below |
+| `airdrop_passengers(x, y)` | 0x005d01a0 / 0x005c1610 | (`ret 8`) the `airdrop` of each unit in the unit list whose `container` is the unit, then a pause of 500 (`animator_wait`) outside a network game where the main screen watches the unit at (x, y) (0x004f6040), and a road move's cost (RULE's `road_movement_rate`) |
+| `land_airdrop(x, y)` | 0x005d0270 / 0x005c16e0 | (`ret 8`) below |
+| `airlift(x, y)` (`Unit_airlift`) | 0x005d3d20 / 0x005c5040 | (`ret 8`) the city it leaves marked airlifted (`status` bit 2), or the airbase on its tile (its byte 0x30); then `Unit_move` and its moves spent |
+| `rebase(x, y)` (`Unit_rebase`) | 0x005d6060 / 0x005c71c0 | (`ret 8`) below |
+| `air_recon(x, y)` (`Unit_perform_air_recon`) | 0x005d6330 / 0x005c74a0 | (`ret 8`) `status` bit 3, `recon_x` and `recon_y`; the owner sees neighbor_offset's 0 to 24 around (x, y) (`sight_see_by_air_recon`, wrapped, on the map); its moves spent. The offsets' dx is y's argument slot |
+| `clear_air_recon()` (`Unit_clear_air_recon_visibility`) | 0x005d6400 / 0x005c7570 | `status` bit 3 cleared; of the same 25 tiles around `recon_x` and `recon_y` (`map_wrap_x`, `map_wrap_y`), those where no other unit of the owner's has a recon out are unseen (`sight_unsee_by_air_recon`); `recon_x` and `recon_y` -1 |
+| `precision_strike(x, y)` (`Unit_do_precision_strike`) | 0x005d61f0 / 0x005c7350 | (`ret 8`) below |
+| `try_flying_over_tile(x, y)` (`Unit_try_flying_over_tile`) | 0x005d5700 / 0x005c68a0 | (`ret 8`, al) below |
+
+**`disembark`**: where (x, y) is on the map, not the unit's tile, and its
+terrain impassable to it (0x005dc940: TERR 0x7a, or 0x7b for a wheeled
+unit), without moves left (`unit_moves_left`), or held by another player
+(`holder_at(x, y, -1, 1)`) that it cannot attack from the transport
+(0x005dc830: amphibious, with an attack, not after an attack without
+blitz), it stays. Otherwise onto a neighbouring tile it steps (vtable slot
+0x4c, with the direction of `map_neighbor_index(.., 9)` and 0), or for its
+own tile or off the map it leaves the transport there (`container` -1,
+`set_state(0)`, `set_target` of its place). Either way a unit with hit
+points left queues its animation's kind 1.
+
+**`disembark_passengers`**: for the transport's owner at the screen outside
+a network game, a DISEMBARK popup lists each passenger that could go to
+(x, y) (as above, but with `unit_is_at`, 0x005dc800, for the place): a
+fighting unit's experience level, and outside an army its hit points as
+"(left/max) ", then its name or its type's and ".", the choice its id plus
+2. None ends it, a unit disembarks alone, and all (1, or below) or any
+other player sets down every passenger: while the transport can disembark
+anything (`unit_can_disembark_anything`), each of its passengers
+disembarks, or in a network game one the game is moving stops it, and its
+move is sent. The labels' numbers are buffers of the frame, at 0xa0 and
+0x50 below the entry esp.
+
+**`airdrop`**: an aircraft flies over the tile first (`try_flying_over_tile`,
+none on an interception) and drops its passengers (`airdrop_passengers`),
+with its animation (0x005d7160) where the main screen watches it. Another
+unit lands (`land_airdrop`), with its animation (0x005d7850) where its type
+has the airdrop action (`actions[1]` bit 5), it is in no transport and the
+screen watches. **`land_airdrop`** fails onto water or a tile held by
+another (AIRDROPFAILED to its owner at the screen, and the unit despawned);
+otherwise the screen player hears MADEAIRDROP of another player's drop,
+with the owner's adjective, where it sees the tile now (or the game's debug bit 8, which a network game
+clears with bit 2 first), and the unit moves there (`Unit_move`), its moves
+spent.
+
+**`rebase`**: the move and a road move's cost; outside a city and its
+owner's airbase, the carrier at (x, y) it lands on (`select_transport(x, y,
+1)`) takes it as a passenger (or a unit of its army), or a network game
+sends the rebase (0x00478f90), unless the owner is a person at another
+machine or this one is not the host.
+
+**`precision_strike`**: on a city only, with the war on its owner confirmed
+(`confirm_war(owner, 1)`) outside a network game, or declared on a
+computer's player in one (`player_declare_war`), then `may_declare_war`.
+After a flight over the tile without an interception, its animation where
+the screen watches, and a bombard of the city (`fighter_bombard_city`) of
+its buildings where it has any (0x004ba1a0), else of its people, and a
+second one on a draw of 0 in 32; the unit has attacked (`status` bit 2) and
+spent a road move.
+
+**`try_flying_over_tile`** returns whether the aircraft's mission ends:
+
+- a city of an enemy of the unit (`player_is_enemy_unit` of its owner) with
+  air defence (0x004c87d0) draws 100 against RULE's interception chance
+  (0xbc, or 0xc0 for a stealth unit: ability 0x15 of its type or army); on
+  an interception the aircraft spends a road move and draws its defence
+  plus the air defence, and below its defence escapes (true), else is shot
+  down;
+- the four enemy units on the tile with the best air defence (type 0x134),
+  kept in a vector of the game's (0x00cc88a8): each draws its air defence
+  plus five times the aircraft's defence times its experience level plus
+  one, and at least the latter shoots it down;
+- an enemy aircraft on air superiority (orders 0xf) with moves left, within
+  half its operational range (at least 1, 0 for none; the path finder's
+  0x00536c00) of (x, y), on RULE's chance, intercepts: the aircraft spends a
+  road move, the interceptor its moves and its orders, and they fight
+  (0x004ab1c0), or a network game sends the interception (0x00477a80).
+
+Shot down, it is shown (0x005da1d0) where the screen player sees the tile
+and the unit (`unit_is_visible_to`), or with the debug bit, its owner at
+the screen hears AIRSAMINTERCEPTED or AIRFLAKINTERCEPTED, and it is
+despawned (or a network game sends the action, 5 or 9).
+
+The tester runs them in the moves' worlds (`tools/recomp/tests/unit_move.py`)
+with aircraft among the types, air defence and range, units on air
+superiority and with air recons out, the RULE's chances and the game's
+flak vector; the game's code they call outside the hand-written (the main
+screen's watch, the city's improvements and air defence, the path finder,
+the air combat, the animations and the network game's messages) is
+stubbed, and the stub of `Unit_disembark` takes the unit off its transport,
+as the game's does, so that a set-down ends.
+
 ## Hand-written
 
 The base's constructor, the unit's and the record's size, write and read

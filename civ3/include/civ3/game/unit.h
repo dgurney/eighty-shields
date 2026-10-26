@@ -529,6 +529,26 @@ void build_airfield(rc::Cpu& c, Unit u);
 void build_radar_tower(rc::Cpu& c, Unit u);
 void build_outpost(rc::Cpu& c, Unit u);
 
+// Its transport and air missions (civ3/game/unit_air.cpp, docs/re/units.md,
+// "Transport and air missions"): boarding a transport (or an army that
+// carries it), leaving it for (x, y), a transport's passengers set down
+// there, chosen by the screen player (always 0); an airdrop, the drop of an
+// aircraft's passengers and a dropped unit's landing; an airlift, a rebase,
+// an air recon and its end, a precision strike on a city; and whether an
+// aircraft flying over (x, y) is intercepted, by SAMs, flak or fighters.
+void load(rc::Cpu& c, Unit u, Unit transport);
+void disembark(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+int32_t disembark_passengers(rc::Cpu& c, Unit t, int32_t x, int32_t y);
+void airdrop(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+void airdrop_passengers(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+void land_airdrop(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+void airlift(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+void rebase(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+void air_recon(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+void clear_air_recon(rc::Cpu& c, Unit u);
+void precision_strike(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+
 } // namespace units
 
 namespace biq::unit_type {
@@ -599,6 +619,18 @@ CIV3_NATIVE(thiscall, civ3::units::work_simple_job, unit_work_simple_job);
 CIV3_NATIVE(thiscall, civ3::units::build_airfield, unit_build_airfield);
 CIV3_NATIVE(thiscall, civ3::units::build_radar_tower, unit_build_radar_tower);
 CIV3_NATIVE(thiscall, civ3::units::build_outpost, unit_build_outpost);
+CIV3_NATIVE(thiscall, civ3::units::load, unit_load);
+CIV3_NATIVE(thiscall, civ3::units::disembark, unit_disembark);
+CIV3_NATIVE(thiscall, civ3::units::disembark_passengers, unit_disembark_passengers);
+CIV3_NATIVE(thiscall, civ3::units::airdrop, unit_airdrop);
+CIV3_NATIVE(thiscall, civ3::units::airdrop_passengers, unit_airdrop_passengers);
+CIV3_NATIVE(thiscall, civ3::units::land_airdrop, unit_land_airdrop);
+CIV3_NATIVE(thiscall, civ3::units::airlift, unit_airlift);
+CIV3_NATIVE(thiscall, civ3::units::rebase, unit_rebase);
+CIV3_NATIVE(thiscall, civ3::units::air_recon, unit_air_recon);
+CIV3_NATIVE(thiscall, civ3::units::clear_air_recon, unit_clear_air_recon);
+CIV3_NATIVE(thiscall, civ3::units::precision_strike, unit_precision_strike);
+CIV3_NATIVE(thiscall, civ3::units::try_flying_over_tile, unit_try_flying_over_tile);
 
 namespace civ3::units {
 
