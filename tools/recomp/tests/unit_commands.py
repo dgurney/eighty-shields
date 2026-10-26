@@ -1,0 +1,248 @@
+"""The commands for the overrides suite (gen_overrides.py;
+civ3/game/unit_commands.cpp, docs/re/units.md, "Commands"). gen_overrides
+registers the kinds among its combined ones, whose edge cases combine:
+
+- command-unit: a unit of a world of units and cities (city_queries.py's
+  city-world-units, around unit_queries.py's query-unit), with what the
+  commands read made as the game makes it: its types' telepad and stealth
+  lists (a few types each, or none), the types they are strategies of and
+  their ranges; its moves used mostly few, its great leader's kind, its
+  captive's race mostly none, its vtable a callback's (its AI's liking of a
+  telepad, thiscall3); the players' cities, armies and gold, the game's
+  flags, difficulty and human players, the techs the players know with
+  their flags, the worker jobs' techs, the rules' cities per army and
+  upgrade cost, the GAME section's capture-any-flag flag, and the airbases'
+  list whose objects the tiles' buildings name, their airlift byte set now
+  and then. The unit's tile now and then has an airfield and a city of the
+  world, and the units on it are mostly its owner's;
+- command: an action: mostly one of those the check knows (COMMANDS), else
+  an action of a word past them, another bit of a word, 0 or any;
+- command-x, command-y: a target: mostly the unit's place, a unit's around
+  it or the city's, else one off the map or any;
+- command-target: another unit of the world, mostly one on its tile or
+  around it, else none or the unit itself;
+- command-city: the world's city near the unit, the city on its tile, or
+  none (the check's own look-up);
+- command-list, command-list-int: a unit type's list of ints (IntList), a
+  few or none, and an int, mostly one in it.
+
+The kinds but the first need it first among the arguments (ecx, or x),
+but for command and the lists, which need none."""
+
+from __future__ import annotations
+
+import random
+import struct
+
+from . import city_queries, unit_queries
+
+M32 = 0xFFFFFFFF
+
+# The unit types' fields that the commands read (biq/unit_type.h).
+TYPE_SIZE = 0x138
+TYPE_RANGE, TYPE_ACTIONS, TYPE_BASE, TYPE_D8 = 0x64, 0xA8, 0xA0, 0xD8
+TYPE_TELEPADS, TYPE_STEALTH = 0xDC, 0xF8
+# An IntList: its first field, count, and the vector's first, last and end.
+LIST_COUNT, LIST_FIRST, LIST_LAST, LIST_END = 0x04, 0x0C, 0x10, 0x14
+# The unit's (unit.h): its vtable, moves used, leader kind, captive's race
+# and container.
+UNIT_VTABLE, UNIT_MOVES, UNIT_KIND, UNIT_CAPTIVE_RACE, UNIT_CONTAINER = 0x00, 0x50, 0x1F4, 0x1EC, 0x60
+UNIT_SLOTS = 0x70 // 4
+AI_LIKES_SLOT = 0x2C
+# The players' fields the commands read, by their named globals.
+PLAYER_SIZE = 0x20E4
+PLAYERS = 4
+# The game's flags, difficulty, human players and techs' masks (game.h).
+GAME_FLAGS, GAME_DIFFICULTY, GAME_HUMANS, GAME_KNOWN = 0x24, 0x2C, 0x64, 0x4F4
+TECHS, TECH_SIZE, TECH_FLAGS = 8, 0x74, 0x68
+# The worker jobs (TFRM, 0x74 bytes) and their techs.
+JOBS, JOB_SIZE, JOB_TECH = 13, 0x74, 0x48
+# The airbases' list (id_list.h) and its objects, whose byte at 0x30 is the
+# airlift's of the turn.
+AIRBASES, AIRBASE_SIZE, AIRBASE_AIRLIFTED = 8, 0x34, 0x30
+ITEM = 0x1C
+# A tile's overlays (map.h), its airfield's bit, and its building's id.
+TILE_OVERLAYS, AIRFIELD, TILE_BUILDING, TILE_CITY = 0x28, 1 << 29, 0x1C, 0x1A
+# The actions the check knows, by word (UnitType::Actions).
+COMMANDS = ([1 << b for b in range(7)] +
+            [0x10000000 | b for b in (1, 2, 4, 8, 0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x8000, 0x100000, 0x200000)] +
+            [0x20000000 | 1 << b for b in range(17)] +
+            [0x30000000 | 1 << b for b in range(5)] +
+            [0x40000000 | 1 << b for b in range(17)])
+COMMAND_EDGES = 6
+KINDS = {"command-unit": 4, "command": COMMAND_EDGES, "command-x": 5, "command-y": 1, "command-target": 4,
+         "command-city": 3, "command-list": 3, "command-list-int": 3}
+FIRST = ("command-unit", "command-list")
+GUESTS = {"command-unit": city_queries.GUESTS["city-world-units"] + (("thiscall3", None),)}
+
+
+def w32(st, a: int, v: int):
+    st.write(a, (v & M32).to_bytes(4, "little"))
+
+
+def place(lay, st, data: bytes) -> int:
+    a = lay.place(len(data), 0)
+    st.write(a, data)
+    return a
+
+
+def int_list(rng: random.Random, lay, st, at: int, ints: list[int]):
+    """An IntList at `at` holding `ints` in a vector of its own."""
+    first = place(lay, st, b"".join((v & M32).to_bytes(4, "little") for v in ints) or bytes(4))
+    w32(st, at, 1)
+    w32(st, at + LIST_COUNT, len(ints))
+    w32(st, at + LIST_FIRST, first)
+    w32(st, at + LIST_LAST, first + 4 * len(ints))
+    w32(st, at + LIST_END, first + 4 * len(ints))
+
+
+def types(rng: random.Random, lay, st, r: dict):
+    """The world's unit types' lists, strategies and ranges."""
+    n = r["n"]
+    for t in range(n):
+        at = r["types"] + TYPE_SIZE * t
+        pick = lambda: [rng.randrange(n) for _ in range(rng.choice((0, 0, 1, 2, 3)))]
+        int_list(rng, lay, st, at + TYPE_TELEPADS, pick())
+        int_list(rng, lay, st, at + TYPE_STEALTH, pick())
+        w32(st, at + TYPE_BASE, M32 if rng.random() < 0.7 else rng.randrange(n))
+        w32(st, at + TYPE_D8, rng.choice((0, 1, 2, 5, M32)))
+        w32(st, at + TYPE_RANGE, rng.choice((0, 0, 1, 3, 8, M32)) if rng.random() < 0.95 else rng.getrandbits(32))
+
+
+def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None) -> int:
+    city = city_queries.make_world(rng, lay, st, places, guests, ctx, None, True)
+    q, r, cq = ctx["query"], ctx["unit-rules"], ctx["city-query"]
+    e = edge if edge is not None else rng.choices(range(4), (1, 1, 1, 9))[0]
+    types(rng, lay, st, r)
+    owner = q["owner"]
+    m = ctx["world-map"]
+
+    # The unit: its vtable's liking of a telepad a callback, its moves used
+    # mostly none or few, its leader kind and captive's race.
+    vtable = place(lay, st, b"".join(
+        (guests["thiscall3"].entry if k == AI_LIKES_SLOT // 4 else rng.getrandbits(32)).to_bytes(4, "little")
+        for k in range(UNIT_SLOTS)))
+    u = q["unit"]
+    w32(st, u + UNIT_VTABLE, vtable)
+    w32(st, u + UNIT_MOVES, [0, 0, 1, rng.choice((0, 0, 1, 2, 3, 9, 30))][e])
+    w32(st, u + UNIT_KIND, rng.choice((0, 0, 1, 2, 3)) if rng.random() < 0.9 else rng.getrandbits(32))
+    st.write(u + UNIT_CAPTIVE_RACE, bytes([0xFF if rng.random() < 0.8 else rng.randrange(256)]))
+    # The units on its tile mostly its owner's, so that its telepads and
+    # captives are there; those around it now and then of another player.
+    for v in q["stack"]:
+        if rng.random() < 0.7:
+            w32(st, v + 0x34, owner)
+
+    # The unit's tile now and then has an airfield, and the world's city.
+    ux, uy = q["x"], q["y"]
+    if 0 <= ux < m["width"] and 0 <= uy < m["height"]:
+        tile = unit_queries.tile_of(m, ux, uy)
+        if rng.random() < 0.4:
+            flags = unit_queries.read32(st, tile + TILE_OVERLAYS)
+            w32(st, tile + TILE_OVERLAYS, flags | AIRFIELD)
+            st.write(tile + TILE_BUILDING, rng.randrange(AIRBASES).to_bytes(2, "little"))
+        if rng.random() < 0.4:
+            st.write(tile + TILE_CITY, cq["own"].to_bytes(2, "little"))
+            # The city's place is the unit's then.
+            st.write(city + 0x24, struct.pack("<HH", ux & 0xFFFF, uy & 0xFFFF))
+            cq["x"], cq["y"] = ux, uy
+
+    # The airbases' list.
+    items = []
+    for _ in range(AIRBASES):
+        obj = bytearray(rng.randbytes(AIRBASE_SIZE))
+        obj[AIRBASE_AIRLIFTED] = 0 if rng.random() < 0.7 else rng.randrange(1, 256)
+        items.append(0 if rng.random() < 0.1 else place(lay, st, bytes(obj)) + ITEM)
+    w32(st, places["airbase_list"] + 4, place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)))
+    w32(st, places["airbase_list"] + 0x10, AIRBASES - 1 if rng.random() < 0.9 else rng.randrange(-1, AIRBASES))
+
+    # The players.
+    for k in range(PLAYERS):
+        off = PLAYER_SIZE * k
+        w32(st, places["players_id"] + off, k)
+        w32(st, places["players_city_count"] + off, rng.choice((0, 1, 2, 5, 9)))
+        st.write(places["players_unknown_188"] + off, struct.pack("<h", rng.choice((0, 0, 1, 2, -1))))
+        gold = rng.choice((0, 10, 100, 1000, 0x7FFFFFFF)) if rng.random() < 0.95 else rng.getrandbits(32)
+        key = rng.getrandbits(16) - 0x8000
+        w32(st, places["players_gold_key"] + off, key)
+        w32(st, places["players_gold_rest"] + off, gold - key)
+    # The players' governments and tables of the improvements they have
+    # without building them, which a city's count of its improvements reads
+    # (city_queries.py's, as its own worlds have them).
+    slots = [guests["hash_key_index"].entry if k == 6 else rng.getrandbits(32) for k in range(7)]
+    table_vtable = place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots))
+    for k in range(PLAYERS):
+        city_queries.set_player(st, places, k, "government", rng.randrange(4))
+        data = city_queries.hash_table(rng, lay, st, rng.choice(("none", "empty", "keys")), cq["n"], table_vtable)
+        st.write(places["players"] + PLAYER_SIZE * k + city_queries.PLAYER_HASH, data)
+        st.write(places["players_hash"] + PLAYER_SIZE * k, data)
+    # The game's flags, difficulty and human players, and the techs.
+    game = places["game"]
+    w32(st, game + GAME_FLAGS, rng.choice((0, 0, 0x20000, 0x24000, rng.getrandbits(32))))
+    w32(st, game + GAME_DIFFICULTY, rng.randrange(7))
+    w32(st, game + GAME_HUMANS, rng.getrandbits(PLAYERS) if rng.random() < 0.9 else rng.getrandbits(32))
+    w32(st, places["scenario_tech_count"], TECHS)
+    w32(st, game + GAME_KNOWN, place(lay, st, rng.randbytes(4 * (TECHS + 1))))
+    # The techs' and the jobs' records as far as the code reads them (their
+    # flags and techs), the rest other objects'.
+    flags = [unit_queries.few(rng, (1, 7, 20), 0.3) for _ in range(TECHS)]
+    w32(st, places["scenario_techs"], unit_queries.place_strided(rng, lay, st, flags, TECH_SIZE) - TECH_FLAGS)
+    job_techs = [M32 if rng.random() < 0.3 else rng.randrange(TECHS + 1) for _ in range(JOBS)]
+    w32(st, places["scenario_worker_jobs"],
+        unit_queries.place_strided(rng, lay, st, job_techs, JOB_SIZE) - JOB_TECH)
+    # The rules.
+    w32(st, places["scenario_cities_per_army"], rng.choice((0, 1, 4, 4, M32)))
+    w32(st, places["scenario_upgrade_cost"], rng.choice((0, 1, 3, 3, M32)))
+    w32(st, places["scenario_build_army_unit"], rng.randrange(r["n"]))
+    st.write(places["game_setup_capture_any_flag"], bytes([0 if rng.random() < 0.8 else rng.randrange(1, 256)]))
+    ctx["command"] = {"city": city}
+    return u
+
+
+def target(rng: random.Random, ctx: dict, edge: int | None) -> tuple[int, int]:
+    q, cq, m = ctx["query"], ctx["city-query"], ctx["world-map"]
+    e = edge if edge is not None else rng.choices(range(5), (6, 5, 4, 1, 1))[0]
+    near = [(x, y) for _, x, y, _ in q["near_units"]]
+    return [(q["x"], q["y"]), rng.choice(near) if near else (q["x"] + 1, q["y"] + 1), (cq["x"], cq["y"]),
+            (-1, rng.randrange(m["height"])), (rng.getrandbits(32), rng.getrandbits(32))][e]
+
+
+def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
+          guests) -> int:
+    """A value of one of KINDS, with the edge'th case in edge states."""
+    if base == "command-unit":
+        return make_world(rng, lay, st, places, guests, ctx, edge)
+    if base == "command":
+        e = edge if edge is not None else rng.choices(range(COMMAND_EDGES), (1, 1, 1, 1, 1, 20))[0]
+        return [0, M32, 0x50000001, 0x10000003, 0x20020000, rng.choice(COMMANDS)][e] if rng.random() < 0.97 or \
+            edge is not None else rng.getrandbits(32)
+    if base == "command-list":
+        n = [0, 1, 4][edge] if edge is not None else rng.choice((0, 1, 2, 3, 6))
+        ints = [rng.randrange(8) for _ in range(n)]
+        at = place(lay, st, rng.randbytes(0x18))
+        int_list(rng, lay, st, at, ints)
+        ctx["list"] = ints
+        return at
+    if base == "command-list-int":
+        ints = ctx.get("list")
+        if ints is None:
+            raise RuntimeError("a command-list-int needs a command-list before it")
+        e = edge if edge is not None else rng.choices(range(3), (6, 3, 1))[0]
+        return [rng.choice(ints) if ints else 0, rng.randrange(8), rng.getrandbits(32)][e] & M32
+    if "command" not in ctx:
+        raise RuntimeError(f"a {base} argument needs a command-unit before it")
+    q = ctx["query"]
+    if base == "command-x":
+        ctx["command-target"] = target(rng, ctx, edge)
+        return ctx["command-target"][0] & M32
+    if base == "command-y":
+        if "command-target" not in ctx:
+            raise RuntimeError("a command-y needs a command-x before it")
+        return ctx["command-target"][1] & M32
+    if base == "command-target":
+        e = edge if edge is not None else rng.choices(range(4), (1, 1, 6, 4))[0]
+        return [0, q["unit"], rng.choice(q["stack"] or [q["unit"]]), rng.choice(q["near"] or [q["unit"]])][e]
+    if base == "command-city":
+        e = edge if edge is not None else rng.choices(range(3), (3, 2, 2))[0]
+        return [0, ctx["command"]["city"], rng.choice(ctx["city-query"]["cities"])][e]
+    raise RuntimeError(f"unknown kind {base}")

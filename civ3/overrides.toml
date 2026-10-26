@@ -297,6 +297,9 @@ players_hash = { steam = 0x00a77768, gog = 0x00a54f68, size = 0x14 }
 players_luxury_rate = { steam = 0x00a7583c, gog = 0x00a5303c }
 players_science_rate = { steam = 0x00a75840, gog = 0x00a53040 }
 players_city_count = { steam = 0x00a7582c, gog = 0x00a5302c }
+# The first player's unknown_188, from which the commands index the
+# owner's (as players_at_war): its armies [likely], as a word.
+players_unknown_188 = { steam = 0x00a75820, gog = 0x00a53020, size = 2 }
 players_building_counts = { steam = 0x00a76c74, gog = 0x00a54474 }
 players_small_wonder_cities = { steam = 0x00a76c80, gog = 0x00a54480 }
 players_culture = { steam = 0x00a76eb4, gog = 0x00a546b4 }
@@ -419,6 +422,9 @@ direction_next = { steam = 0x0068d668, gog = 0x006705c4, size = 0x24 }
 direction_previous = { steam = 0x0068d644, gog = 0x006705a0, size = 0x24 }
 # The path finder's object that the retreat asks of a tile [guess: the AI's].
 path_finder = { steam = 0x00a69158, gog = 0x00a46958 }
+# The path finder's building flags, which the airlift's search of a target
+# sets [likely: the improvement flags a city must have].
+path_finder_building_flags = { steam = 0x00a69174, gog = 0x00a46974 }
 # The player whose screen the game shows (the main screen's Player_CivID,
 # C3X's p_main_screen_form + 0x4dbc), whom select_transport asks.
 screen_player = { steam = 0x00a1fcbc, gog = 0x009fd4bc }
@@ -451,6 +457,15 @@ scenario_unit_types = { steam = 0x009e99e0, gog = 0x009c71e0 }
 scenario_experience = { steam = 0x009e68cc, gog = 0x009c40cc }
 scenario_civilizations = { steam = 0x009e99d0, gog = 0x009c71d0 }
 scenario_road_movement_rate = { steam = 0x009e9ac8, gog = 0x009c72c8 }
+# The rules the commands read (civ3/game/unit_commands.cpp): the cities a
+# player needs for each army, the unit type a great leader's army is, and
+# the gold an upgrade costs per shield.
+scenario_cities_per_army = { steam = 0x009e9a5c, gog = 0x009c725c }
+scenario_build_army_unit = { steam = 0x009e9a90, gog = 0x009c7290 }
+scenario_upgrade_cost = { steam = 0x009e9b18, gog = 0x009c7318 }
+# The GAME section's flag that any flag unit may be captured (GameSetup's
+# capture_any_flag), outside the part of game_setup the tester places.
+game_setup_capture_any_flag = { steam = 0x009e8340, gog = 0x009c5b40, size = 1 }
 game_setup = { steam = 0x009e68d0, gog = 0x009c40d0, size = 0x14 }
 # The scenario's DIFF records (0xbb8), whose bonus against barbarians the
 # battle's odds read (civ3/game/combat.cpp).
@@ -597,6 +612,14 @@ popup = { steam = 0x00cc1448, gog = 0x00c9ebe8 }
 popup_choices = { steam = 0x00cc28b0, gog = 0x00ca0050 }
 script_path = { steam = 0x00cd0510, gog = 0x00cadc18 }
 str_select_transport = { steam = 0x0074c124, gog = 0x0072f0dc, size = 17 }
+# The popup of the telepads' choice (another popup form, its choices at
+# 0x1468 in it as the other's), its text, and the place of the telepad the
+# command check tries.
+telepad_popup = { steam = 0x00cc3b00, gog = 0x00ca12a0 }
+telepad_popup_choices = { steam = 0x00cc4f68, gog = 0x00ca2708 }
+str_select_telepad = { steam = 0x0074c108, gog = 0x0072f0c0, size = 15 }
+teleport_x = { steam = 0x00cc61b8, gog = 0x00ca3958 }
+teleport_y = { steam = 0x00cc61b4, gog = 0x00ca3954 }
 str_space = { steam = 0x006a0fd0, gog = 0x00683fd0, size = 2 }
 str_close_paren = { steam = 0x006a0fd4, gog = 0x00683fd4, size = 2 }
 str_open_paren = { steam = 0x006a0fd8, gog = 0x00683fd8, size = 2 }
@@ -4007,6 +4030,200 @@ globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
+# The commands (#178, civ3/game/unit_commands.cpp, docs/re/units.md,
+# "Commands"): whether a unit can carry one out (C3X's
+# Unit_can_perform_command), and the queries under it, C3X's but for the
+# captive's rescue, the telepad's carrying, the teleport's target, a unit
+# type's action and a list's int.
+[unit_can_perform_command]
+steam = 0x005d0670
+gog = 0x005c1ad0
+args = ["ecx=command-unit", "command"]
+globals = { map = "map-world" }
+returns = "al"
+states = 2048
+level = "native"
+
+[unit_can_upgrade]
+steam = 0x005cf1c0
+gog = 0x005c0620
+args = ["ecx=command-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_upgrade_cost]
+steam = 0x005cf070
+gog = 0x005c04d0
+args = ["ecx=command-unit"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_can_rescue_captive]
+steam = 0x005cf500
+gog = 0x005c0960
+args = ["ecx=command-unit"]
+globals = { map = "map-world", "game+0x24" = "one-of:0,0x20000,0x26000" }
+returns = "al"
+states = 512
+level = "native"
+
+[unit_can_hurry_production]
+steam = 0x005cec20
+gog = 0x005c00a0
+args = ["ecx=command-unit", "command-city", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+states = 512
+level = "native"
+
+[unit_can_airlift]
+steam = 0x005d3c40
+gog = 0x005c4f60
+args = ["ecx=command-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_can_airdrop]
+steam = 0x005d0040
+gog = 0x005c14b0
+args = ["ecx=command-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_check_airdrop_target]
+steam = 0x005d1fd0
+gog = 0x005c33a0
+args = ["ecx=command-unit", "command-x", "command-y"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_check_airlift_target]
+steam = 0x005d2090
+gog = 0x005c3460
+args = ["ecx=command-unit", "command-x", "command-y"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_check_precision_strike_target]
+steam = 0x005d23f0
+gog = 0x005c37b0
+args = ["ecx=command-unit", "command-x", "command-y"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_in_rebase_range]
+steam = 0x005d24a0
+gog = 0x005c3860
+args = ["ecx=command-unit", "command-x", "command-y"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_check_rebase_target]
+steam = 0x005d2540
+gog = 0x005c3900
+args = ["ecx=command-unit", "command-x", "command-y"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_find_telepad]
+steam = 0x005d28b0
+gog = 0x005c3c80
+args = ["ecx=command-unit", "command-x", "command-y", "bool", "pointer"]
+globals = { map = "map-world" }
+returns = "al"
+states = 512
+level = "native"
+
+[unit_find_teleport_target]
+steam = 0x005d26e0
+gog = 0x005c3aa0
+args = ["ecx=command-unit", "pointer", "pointer"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_can_carry_by_telepad]
+steam = 0x005d3b50
+gog = 0x005c4e70
+args = ["ecx=command-unit", "command-target"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_can_stealth_attack]
+steam = 0x005c4e20
+gog = 0x005b64c0
+args = ["ecx=command-unit", "command-target"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_type_has_action]
+steam = 0x00439310
+gog = 0x00437730
+args = ["ecx=query-unit-type", "command"]
+level = "native"
+
+[int_list_contains]
+steam = 0x005f4530
+gog = 0x005e4cd0
+args = ["ecx=command-list", "command-list-int"]
+returns = "al"
+level = "native"
+
+# What they call: the type a city upgrades a unit type to, or -1 [likely],
+# whether a city's telepad can carry a unit, the player's worker job and
+# its resources at a tile (C3X's Leader_can_do_worker_job and
+# Leader_has_resources_for_job_at, #181), a unit's road to a tile, whether
+# the map refuses a colony or a city at a tile (0 where not), and whether a
+# tile has fresh water near it [likely].
+[city_upgrade_type]
+steam = 0x004c7c50
+gog = 0x004c0690
+recompiled = true
+
+[city_can_teleport]
+steam = 0x004c8510
+gog = 0x004c0f00
+recompiled = true
+
+[player_can_do_worker_job]
+steam = 0x0056b030
+gog = 0x0055efa0
+recompiled = true
+
+[player_has_resources_for_job]
+steam = 0x0056af50
+gog = 0x0055eeb0
+recompiled = true
+
+[unit_can_build_road_to_tile]
+steam = 0x0046a320
+gog = 0x00467c70
+recompiled = true
+
+[map_colony_blocked]
+steam = 0x005e64e0
+gog = 0x005d7080
+recompiled = true
+
+[map_city_site_blocked]
+steam = 0x00603000
+gog = 0x005f3160
+recompiled = true
+
+[map_near_fresh_water]
+steam = 0x005e7890
+gog = 0x005d8400
+recompiled = true
+
 # What they call: a unit's capacity (one more for an army with the small
 # wonder), the units it carries and what those carry, the first unit on a
 # tile (cdecl (x, y, &next)), and what is at a tile a unit looks at (a record
@@ -4557,11 +4774,6 @@ steam = 0x00574d60
 gog = 0x00568950
 recompiled = true
 
-# whether a unit can rebase to a place (C3X's).
-[unit_check_rebase_target]
-steam = 0x005d2540
-gog = 0x005c3900
-recompiled = true
 
 
 # its rebasing (C3X's Unit_rebase).

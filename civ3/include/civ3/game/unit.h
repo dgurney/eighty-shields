@@ -412,6 +412,45 @@ Unit army_fighter(rc::Cpu& c, Unit u, int32_t damage, uint32_t attacking);
 // found one.
 bool retreat(rc::Cpu& c, Unit u, int32_t direction);
 
+// The commands (civ3/game/unit_commands.cpp, docs/re/units.md, "Commands").
+//
+// Whether it can carry out a command now (UnitType::Actions: the word in the
+// top 4 bits, the action's bit below): moves left, its type's bit of the
+// action, on the map, and the action's own test.
+bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command);
+// Whether it can upgrade in the city it is in (not in an army; the type it
+// upgrades to buildable there, with gold enough and the improvement its
+// class needs), and what it costs: none outside such a city.
+bool can_upgrade(rc::Cpu& c, Unit u);
+int32_t upgrade_cost(rc::Cpu& c, Unit u);
+// Whether it can free a captive on its tile (a unit of ability 0xd), being
+// none itself.
+bool can_rescue_captive(rc::Cpu& c, Unit u);
+// Whether a great leader can hurry what `city` builds (none for the city it
+// is in); a strict hurry also refuses an ordinary improvement that costs
+// less than the leader's least.
+bool can_hurry_production(rc::Cpu& c, Unit u, City city, bool strict);
+// Whether it can be airlifted, and can airdrop, from where it is.
+bool can_airlift(rc::Cpu& c, Unit u);
+bool can_airdrop(rc::Cpu& c, Unit u);
+// Whether (x, y) is a target of its airdrop, its airlift, its precision
+// strike or its rebase, and whether it is in its rebase's range.
+bool check_airdrop_target(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+bool check_airlift_target(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+bool check_precision_strike_target(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+bool in_rebase_range(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+bool check_rebase_target(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+// The telepads (docs/re/units.md, "Teleporting"): one on (x, y) that it can
+// use (the unit telepad in `out`, none for a city's), with `ask` the one the
+// player at the screen picks; the place of the telepad its AI likes best
+// and whether it can use it; and whether `telepad` can carry `traveller`.
+bool find_telepad(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask, gaddr<uint32_t> out);
+bool find_teleport_target(rc::Cpu& c, Unit u, gaddr<int32_t> out_x, gaddr<int32_t> out_y);
+bool can_carry_by_telepad(rc::Cpu& c, Unit telepad, Unit traveller);
+// Whether its attack may pick `target` among the defenders: one of its
+// type's stealth targets, attacked from land or by an amphibious unit.
+bool can_stealth_attack(rc::Cpu& c, Unit u, Unit target);
+
 } // namespace units
 
 namespace biq::unit_type {
@@ -449,6 +488,22 @@ CIV3_NATIVE(thiscall, civ3::units::add_path_step, unit_add_path_step);
 CIV3_NATIVE(thiscall, civ3::units::auto_bombard, unit_auto_bombard);
 CIV3_NATIVE(thiscall, civ3::units::army_fighter, unit_army_fighter);
 CIV3_NATIVE(thiscall, civ3::units::retreat, unit_retreat);
+CIV3_NATIVE(thiscall, civ3::units::can_perform_command, unit_can_perform_command);
+CIV3_NATIVE(thiscall, civ3::units::can_upgrade, unit_can_upgrade);
+CIV3_NATIVE(thiscall, civ3::units::upgrade_cost, unit_upgrade_cost);
+CIV3_NATIVE(thiscall, civ3::units::can_rescue_captive, unit_can_rescue_captive);
+CIV3_NATIVE(thiscall, civ3::units::can_hurry_production, unit_can_hurry_production);
+CIV3_NATIVE(thiscall, civ3::units::can_airlift, unit_can_airlift);
+CIV3_NATIVE(thiscall, civ3::units::can_airdrop, unit_can_airdrop);
+CIV3_NATIVE(thiscall, civ3::units::check_airdrop_target, unit_check_airdrop_target);
+CIV3_NATIVE(thiscall, civ3::units::check_airlift_target, unit_check_airlift_target);
+CIV3_NATIVE(thiscall, civ3::units::check_precision_strike_target, unit_check_precision_strike_target);
+CIV3_NATIVE(thiscall, civ3::units::in_rebase_range, unit_in_rebase_range);
+CIV3_NATIVE(thiscall, civ3::units::check_rebase_target, unit_check_rebase_target);
+CIV3_NATIVE(thiscall, civ3::units::find_telepad, unit_find_telepad);
+CIV3_NATIVE(thiscall, civ3::units::find_teleport_target, unit_find_teleport_target);
+CIV3_NATIVE(thiscall, civ3::units::can_carry_by_telepad, unit_can_carry_by_telepad);
+CIV3_NATIVE(thiscall, civ3::units::can_stealth_attack, unit_can_stealth_attack);
 
 namespace civ3::units {
 

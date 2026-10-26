@@ -287,6 +287,20 @@ building's):
   are used up, and the use is counted: the city's (0x004c85f0) or the unit
   telepad's `damage` plus one.
 
+The three are hand-written ("Commands"): `find_telepad` writes 0 to `out`,
+and for a city telepad on (x, y) that can take the unit
+(`city_can_teleport`) gives true with `out` 0; else of the units there, its
+owner's that `can_carry_by_telepad` lets carry it, the first without
+`ask`, or with it the only one, or for the player at the screen the one it
+picks in the `SELECT_TELEPAD` popup (a popup form of its own, 0x00cc3b00 /
+0x00ca12a0, whose choices name each unit as a transport's are named, its
+hit points less one for the room). Its walk's next slot is y's argument slot
+in Steam, x's in GOG. `find_teleport_target` gives the telepad the unit's
+AI likes best (its slot 0x2c, `(x, y, city or 0)`, above 0), units first,
+then cities, and whether `find_telepad` finds one there, its result in
+out_y's argument slot. `can_carry_by_telepad` is the check above, of a
+telepad with more than a hit point left.
+
 No PRTO record of conquests.biq or of the Conquests scenarios has either
 action bit or a telepad in either list (all of them empty, `unknown_d8` 0),
 and the game's own editor does not set them **[likely, from the community's
@@ -530,6 +544,90 @@ flag's), the hand-written walk keeps it there; the other values the
 original keeps in its argument slots (a corner's y, the army's type, the
 room's class, the first transport) are in the frame its `ret` pops, which
 nothing reads.
+
+## Commands
+
+Whether a unit can carry out a command, and the queries under it (#178),
+`native` in both releases (`civ3/game/unit_commands.cpp`, `civ3::units` and
+`civ3::biq` in `civ3/include/civ3/game/unit.h` and `biq/unit_type.h`), the
+same code in both but for frames. A command is an action of the unit
+types' `actions` (`UnitType::Actions`): its word in the top 4 bits, its bit
+below (C3X's `Unit_Command_Values` name them). All are thiscall on the
+unit; names with `Unit_` are C3X's.
+
+| Function | Steam / GOG | What |
+|---|---|---|
+| `can_perform_command(command)` (`Unit_can_perform_command`) | 0x005d0670 / 0x005c1ad0 | (`ret 4`, al) below |
+| `can_upgrade()` (`Unit_can_upgrade`) | 0x005cf1c0 / 0x005c0620 | (al) not in an army (its `container`'s army ability); in a city (`city_at`) where `city_upgrade_type(type)` (0x004c7c50 / 0x004c0690, recompiled) is not -1; `upgrade_cost` no more than the treasury (`gold_rest` plus `gold_key`); and a city again whose improvements count one with the flag of its class (`city_count_improvements_with_flag`: 2 land, 0x20000 sea, 0x40000 air, none of another class) |
+| `upgrade_cost()` (`Unit_get_upgrade_cost`) | 0x005cf070 / 0x005c04d0 | (eax) 0 outside such a city; else RULE's `upgrade_cost` times the cost of the type it upgrades to less its own (`player_unit_cost(type, 0)`, the upgrade's first), halved (`/ 2`, toward 0) where its owner has a wonder of flag 0x40 (`count_wonders_with_flag`), and for an owner not among the game's `human_players` (by `players_id`'s bit) divided by 8, 6 or 4 at a difficulty above 4, 3 or 2; never below 0 |
+| `can_rescue_captive()` | 0x005cf500 / 0x005c0960 | (al) the Rescue Princess action (0x10000200): a unit without a captive (`captive_race` -1) on a tile with a unit of ability 0xd, which it rescues where the GAME section's `capture_any_flag` is set; else, with the game's flag 0x20000, where that unit's civilization's alliance (`civ_alliance`) is the unit's, or of no alliance where the races are the same; else where the races differ |
+| `can_hurry_production(city, strict)` (`Unit_can_hurry_production`) | 0x005cec20 / 0x005c00a0 | (`ret 8`, al) of `city`, or the city it is in for none: an improvement order (`city_get_order`); a great leader (ability 0x13) of no kind hurries a wonder, small wonder or spaceship part, a military one anything but a great wonder, one of the type or army's ability 0x13 that is scientific anything; `strict` refuses an ordinary improvement whose cost (`player_improvement_cost`) is below 100 (military) or 200 (scientific) |
+| `can_airlift()` (`Unit_can_airlift`) | 0x005d3c40 / 0x005c4f60 | (al) from a city with an airport (flag 0x40000) that has not airlifted this turn (`status` bit 2), or a tile with an airfield whose airbase (the airbases' list by the tile's building id) has not (its byte at 0x30) |
+| `can_airdrop()` (`Unit_can_airdrop`) | 0x005d0040 / 0x005c14b0 | (al) an aircraft that carries something (the units on its tile whose `container` is its id and what they carry), or another unit that has not moved (`moves_used` 0) in a city with an airport or on an airfield with its airbase |
+| `check_airdrop_target(x, y)` | 0x005d1fd0 / 0x005c33a0 | (`ret 8`, eax 0 or 1) not water its owner has explored, nor a tile that the tile search (`path_finder_find(1, x, y, owner, id, 0, 0xfffe, 0, 0)`) finds |
+| `check_airlift_target(x, y)` | 0x005d2090 / 0x005c3460 | (al) an airfield its owner owns, or with the path finder's building flags 0x40000 a tile the search 0x1002 finds |
+| `check_precision_strike_target(x, y)` | 0x005d23f0 / 0x005c37b0 | (al) a tile the search 2 finds; the search's argument is 0xfffe whether the unit has ability 3 or not (`neg al; sbb; and 0xfffffe00; add 0x200; or 0xfffe`) |
+| `in_rebase_range(x, y)` (`Unit_is_in_rebase_range`) | 0x005d24a0 / 0x005c3860 | (al) the distances in x and y (the short way round where the map wraps), summed and halved, no more than six times its type's `operational_range` (500 for one below 1) |
+| `check_rebase_target(x, y)` | 0x005d2540 / 0x005c3900 | (al) in that range by the map's `distance_x` and `distance_y`; then an airfield its owner owns, or a tile the search 0x403 finds |
+| `find_telepad(x, y, ask, out)` (`Unit_find_telepad_on_tile`) | 0x005d28b0 / 0x005c3c80 | (`ret 0x10`, al) "Teleporting" below |
+| `find_teleport_target(out_x, out_y)` | 0x005d26e0 / 0x005c3aa0 | (`ret 8`, al) "Teleporting" |
+| `can_carry_by_telepad(traveller)` | 0x005d3b50 / 0x005c4e70 | (`ret 4`, al) "Teleporting" |
+| `can_stealth_attack(target)` (`Unit_can_stealth_attack`) | 0x005c4e20 / 0x005b64c0 | (`ret 4`, al) of a target unit: a land unit not against water, and from water only an amphibious one with an attack that has not attacked (`status` bit 2) or has blitz; then the target's type, or the type it is a strategy of (`base_type`), among its type's `stealth_targets` |
+| `unit_type::has_action(action)` | 0x00439310 / 0x00437730 | (eax 0 or 1) the action's bit in the type's word of `actions`, read at the word's index unchecked |
+| `int_list::contains(v)` | 0x005f4530 / 0x005e4cd0 | (al) one of an `IntList`'s ints is `v` |
+
+`can_perform_command` asks, in order: the moves left (`max_move_points`
+less `moves_used`, clamped to 0 to 9999) above 0; the action's bit in its
+type's word (read unchecked for a word past the five); the unit on the
+map (`in_bounds`). Then, by word:
+
+- **orders** (0): the seven bits from 1 to 0x40 are true;
+- **special actions** (1): load (1) a transport there for it
+  (`select_transport(x, y, 0)`); unload (2) something it carries, off the
+  water, not an army; airlift (4) `can_airlift`; pillage (8) and bombard
+  (0x10) not after an attack without blitz, pillage of a tile without a
+  city or colony whose overlays (`get_overlays(0)`) have 0x1000001f, bombard
+  from land, by a ship or by a tactical missile (ability 0x17, the type's or
+  its army's); airdrop (0x20) `can_airdrop`; build army (0x40) a great
+  leader of no kind or a military one in a city, whose owner's cities are at
+  least RULE's `cities_per_army` times its `unknown_188` (a word, its
+  armies **[likely]**) plus one; hurry (0x80) `can_hurry_production(none,
+  0)`; upgrade (0x100) `can_upgrade`; rescue (0x200) `can_rescue_captive`;
+  teleport (0x8000) below; sacrifice (0x100000) of a player's unit, without
+  ability 0xd and with hit points left, whose owner knows a tech of flag
+  0x100000 and is not of its race, in a city; science age (0x200000) of a
+  scientific leader in a city whose owner is not in a scientific age
+  (`player_in_science_age`, `docs/re/players.md`);
+- **worker actions** (2): a colony (1) and a city (2) where the map's
+  tests (0x005e64e0 and 0x00603000, recompiled) give 0; the jobs
+  (`player_can_do_worker_job(job, x, y, 0)`, #181): road 3, railroad 4,
+  fortress 2, mine 0, irrigation 1 (with the job's tech first), clear forest
+  6, clear jungle 7, plant forest 5, clear pollution 8, airfield 9, radar
+  tower 0xa, outpost 0xb, barricade 0xc; automate (0x800) for an owner with
+  cities; join a city (0x1000) that needs no improvement to grow
+  (`requires_improvement_to_grow` -1) and whose `yields[3]` is not below 0;
+- **air missions** (3): bombing (1) not after an attack without blitz;
+  recon, intercept and rebase (2, 4, 8) true; precision bombing (0x10) not
+  after an attack without blitz, for an owner that knows a tech of flag 0x80;
+- **the mix** (4): the automatic orders, mostly a worker job's tech and its
+  resources (`player_has_resources_for_job`) or another command again: 1
+  sentry (0x40); 2 auto-bombard (0x10000010), 0x1000 and 0x2000 automatic
+  bombing (0x30000001, 0x30000010), each for a unit whose type or army has
+  neither ability 0x10 nor 3; 4 the road's or else `unit_can_build_road_to_tile`
+  (0x0046a320); 8 and 0x10 the road's and the railroad's; 0x20 either, for
+  an owner with cities; 0x40 the nearest city of its owner on its landmass
+  (`find_nearest_city`) that needs no improvement to grow, near fresh water
+  (0x005e7890) or its owner's tech of flag 2, and irrigation's tech; 0x80,
+  0x100 and 0x200 automate and clear forest's, jungle's or pollution's
+  tech; 0x400 and 0x4000 automate and a nearest city; 0x800 automate; 0x8000
+  for an owner with cities, a go-to (0x10) or a rebase (0x30000008); 0x10000
+  true.
+
+Any other command, or word, is false. The command's argument slot holds
+the unload's walk and the teleport's result. The tile search, the worker
+jobs and their resources, the map's tests, the upgrade's type and a city's
+telepad stay recompiled; the `overrides` suite stubs them, with the unit
+costs, the improvement costs, the nearest city and the popups.
 
 ## Hand-written
 

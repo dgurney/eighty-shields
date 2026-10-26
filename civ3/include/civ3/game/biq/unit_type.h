@@ -174,10 +174,22 @@ bool has_ability(rc::Cpu& c, UnitType t, int32_t ability);
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
 int32_t write(rc::Cpu& c, UnitType t, gaddr<CrtFile> file);
+// Whether it has an action (civ3/game/unit_commands.cpp): its bit in the
+// word of `actions` that the top 4 bits give, read at that index unchecked.
+bool has_action(rc::Cpu& c, UnitType t, uint32_t action);
 
 } // namespace unit_type
+
+namespace int_list {
+
+// Whether one of the list's ints is `v` (civ3/game/unit_commands.cpp).
+bool contains(rc::Cpu& c, IntList l, int32_t v);
+
+} // namespace int_list
 
 } // namespace civ3::biq
 
 CIV3_NATIVE(thiscall, civ3::biq::unit_type::has_ability, unit_type_has_ability);
 CIV3_NATIVE(thiscall, civ3::biq::unit_type::write, unit_type_write);
+CIV3_NATIVE(thiscall, civ3::biq::unit_type::has_action, unit_type_has_action);
+CIV3_NATIVE(thiscall, civ3::biq::int_list::contains, int_list_contains);
