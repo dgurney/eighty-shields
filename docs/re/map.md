@@ -731,6 +731,109 @@ the four the pairs read. The recomputation passes 0 for both, and the
 preview's own call of `map_claimant_at` is the only one with an index.
 The offsets are locals 0xc and 8 below the entry esp.
 
+### A tile changes hands
+
+`map_give_tile(x, y, player)` (0x005e2e50 / 0x005d3ab0, thiscall on the map,
+`ret 0xc`; 63,035 calls) gives a tile to a player, 0 for none, and is
+hand-written at `native` (`territory::give_tile`, #175). For a tile already
+the player's it does nothing. Otherwise, looking the tile up through the
+map's slot 0x30 each time:
+
+1. `set_territory(player)` (slot 0x108), and the replay's entry of kind 6
+   (`replay_add(6, player, x, y, 0, old)`, on `replay`);
+2. for an old owner (above 0), each of the 9 tiles around (x, y) that none
+   of the 9 tiles around it is the old owner's (a tile off the map counting
+   as none) loses the old owner's `visible[2]` (`unsee_by_territory`,
+   `docs/re/players.md`, "Sight"); the offsets are locals 0x10 and 0xc below
+   the entry esp, which the inner loop reuses;
+3. for a new owner (above 0), the 9 tiles around get its `visible[2]`
+   (`see_by_territory`), then what is on the tile:
+   - a colony (`tile_has_colony`): the colony of the tile's building id
+     in the colony list is removed (0x005ea000 / 0x005daa90, `(1)`),
+     whoever's it is;
+   - `has_camp(0)`: the new owner takes the camp (0x00571db0 /
+     0x00565a00, `(x, y)`: 25 gold, "CAPTURE_BARBARIAN" for the main
+     screen's player, the camp's overlay and tribe cleared);
+   - `has_goody_hut(0)`: the new owner takes the hut (0x00568730 /
+     0x0055c6b0, `(x, y, 0)`);
+   - `has_airfield(0)` of another player (`building_owner`, asked twice):
+     that player's nearest city (`find_nearest_city(x, y, owner, -1, -1,
+     -1, 0)`), then each unit at (x, y) of an air type (PRTO `unit_class`
+     2) is rebased there (`unit_rebase(city x, city y)`) or, without one,
+     despawned (`unit_despawn`, seven zeros); the original traces
+     "setTerritory" first, through a function that returns at once (Steam
+     0x004a2040, GOG `debug_trace`), which the hand-written code leaves
+     out. Then the airfield of the tile's building id in the airbases' list
+     is the new owner's (0x005ea630 / 0x005db0d0, `(player)`) where it knows
+     the tech of the worker job TFRM 9 (its `required_tech`, 0x48), the
+     airfield's, else removed (0x005ea420 / 0x005daec0, `(1)`);
+   - `has_radar(0)` of another player, asked again: the radar tower is
+     removed (0x005eaed0 / 0x005db990);
+   - `has_outpost(0)` of another player, asked again: the outpost is
+     removed (0x005eaa30 / 0x005db4e0).
+
+The seven functions of what is on the tile are units' #180 and stay
+recompiled. The golden master's borders session (#172) reaches each.
+
+### The borders' recomputation
+
+`map_recompute_borders()` (0x005e3bb0 / 0x005d4830, thiscall on the map; 37
+calls) gives every tile its territory from the cities' claims, hand-written
+at `native` (`territory::recompute_borders`). Its callers are direct calls:
+the city's creation (0x004b5280), `City_raze`, `City_recompute_cultural_level`
+when the level changes and the placing of a scenario's cities (0x005e18f0).
+It goes over the tiles by index, (x, y) from an index `k` being `y = k / (width
+/ 2)` and `x = (y & 1) + 2 * (k % (width / 2))` (a signed division: a map
+narrower than 2 would trap as `idiv` does), the count read again each time:
+
+1. **The claims.** For each tile, the cities (`city_at`) on neighbor_offset's
+   0 to 0xa8 around it, wrapped once, and for an ocean (terrain 13, through
+   slot 0x30) only those below 0x15, the 21 of a city's area. A city claims
+   the tile where `dx² + dy²` of the offset is at most `claim_radii[level]`,
+   the table at 0x0068d5e4 / 0x00670540 (0, 4, 10, 20, 36, 52, 82) indexed by
+   the city's cultural level (`unknown_5c`, 1 to 6) unchecked. The first city
+   found holds the claim; a later one takes it only where its claim wins
+   (`map_stronger_claim`) and its own offset is within the smallest
+   of the table's first six reaches that holds the first one's (the
+   seventh, 82, where none does). A claimed tile goes to the city's owner
+   (`map_give_tile`); an unclaimed tile with a territory gets the mark,
+   `set_flags(2, 0x40000, -1, -1)` (slot 0xe0).
+2. **The holes**, again and again while a tile changes: each tile without a
+   territory or with the mark takes the owner `map_hole_owner(x, y,
+   0, 0)` gives it, where that is not 0, and loses the mark
+   (`clear_flags(2, 0x40000, -1, -1)`, slot 0xcc), whether or not the
+   owner is a new one; a new one gets the tile (`map_give_tile`).
+3. **The tiles still marked** lose the mark and their territory
+   (`map_give_tile` with 0).
+
+The offsets are locals 0x28 and 0x24 below the entry esp. Meanwhile it
+keeps three masks of players (bits 1 to 31, of the players in the game:
+`player_bits` has their `id`'s bit) and a flag (the hand-written code's
+names):
+
+- `lost`: the old owner of a tile that the claims or the holes gave to
+  another player (not the third pass);
+- `roads`: for a tile that changed hands with a road on it (`has_road(0)`),
+  the players at war with the new owner (`at_war[new]`), where the tile had
+  none, or those at war with exactly one of the old and the new owner
+  (`at_war[old] != at_war[new]`), where it had one; in the third pass, the
+  players at war with the old owner;
+- `waters`: the same for a water tile (`is_water`, slot 0x8c) without a
+  road;
+- `resources`: set where a road's tile that changed hands has a city
+  (`tile_has_city`) or a resource (`resource`, 0x08) whose GOOD
+  `required_tech` the owner knows (`has_tech`), the old owner's asked
+  first where there was one, then the new one's, the resource read again
+  after each yes.
+
+At the end, for each player of 1 to 31 in the game: in `lost`, its units'
+sight again (`refresh_unit_sight`, `docs/re/players.md`, "Sight"); in
+`roads`, `Trade_Net_recompute_city_connections(player, 1, 0, -1)`
+(0x0058a680 / 0x0057d980 on `trade_net`), else in `waters`, the same with
+0, either setting the flag; then, with the flag,
+`Trade_Net_recompute_resources(0)` (0x0058b1a0 / 0x0057e450). The two stay
+recompiled with the trade network.
+
 ## The path search
 
 The trade network (`civ3/include/civ3/game/trade_net.h`, C3X's `Trade_Net`)

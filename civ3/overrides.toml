@@ -221,6 +221,11 @@ map_redraw = { steam = 0x00a4a9c4, gog = 0x00a281c4, size = 1 }
 # Bits of the main screen's map view [guess: what needs redrawing]: a
 # player's newly explored tile sets bit 0, debug mode's toggle bit 1.
 map_view_flags = { steam = 0x00a31588, gog = 0x00a0ed88 }
+# The squared distance a city's claim on a tile reaches, by its cultural
+# level (0 to 6), and a value the bounce of trespassers adds a quarter of
+# near a city [what: not known].
+claim_radii = { steam = 0x0068d5e4, gog = 0x00670540, size = 0x1c }
+unknown_009e5ce4 = { steam = 0x009e5ce4, gog = 0x009c34ec }
 battle_animating = { steam = 0x00a4a9d0, gog = 0x00a281d0, size = 1 }
 # A bit set while a battle's set-up has the screen show it [guess].
 battle_shown = { steam = 0x00a4a9cc, gog = 0x00a281cc }
@@ -479,10 +484,12 @@ unit_list = { steam = 0x00a75680, gog = 0x00a52e80, size = 0x18 }
 # (civ3/state/value_hash.cpp): the units on each tile
 # (civ3/include/civ3/game/unit.h), the trade network
 # (civ3/include/civ3/game/trade_net.h) and the replay log
-# (civ3/include/civ3/game/replay.h). The trade network has no size, as the
-# tester has no room for its 0x100038 bytes.
+# (civ3/include/civ3/game/replay.h). The tester has no room for the trade
+# network's 0x100038 bytes: it keeps the size of the search's key, apart
+# from the other globals, as the bounce of trespassers writes the key at
+# addresses whose places would be the game object's.
 tile_units = { steam = 0x00a755d0, gog = 0x00a52dd4, size = 0x1c }
-trade_net = { steam = 0x00b950a8, gog = 0x00b72888 }
+trade_net = { steam = 0x00b950a8, gog = 0x00b72888, size = 0x1c, apart = true }
 replay = { steam = 0x00caada8, gog = 0x00c88588, size = 0x2c }
 # The cities' (civ3/game/city.cpp, docs/re/cities.md): the vtables of the
 # city and of its base, each with its list item's at 0x1c, of a city's
@@ -2144,6 +2151,84 @@ gog = 0x005d4370
 args = ["ecx=claim-map", "claim-x", "claim-y", "claim-neighbor", "claim-owner"]
 globals = { map = "map-world" }
 level = "native"
+
+# A tile's change of hands and the borders' recomputation (#175), and the
+# bounce of a player's trespassing units (C3X's
+# Leader_bounce_trespassing_units).
+[map_give_tile]
+steam = 0x005e2e50
+gog = 0x005d3ab0
+args = ["ecx=claim-map", "claim-x", "claim-y", "claim-owner"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[map_recompute_borders]
+steam = 0x005e3bb0
+gog = 0x005d4830
+args = ["ecx=claim-map"]
+globals = { map = "map-world", claim_radii = "image" }
+returns = "none"
+level = "native"
+
+[player_bounce_trespassers]
+steam = 0x00571790
+gog = 0x00565400
+args = ["ecx=bounce-player", "bounce-other"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4" }
+returns = "none"
+level = "native"
+
+# What a tile that changes hands calls of what is on it: a colony's
+# removal, a camp's capture and a goody hut's taking by a player, an
+# airfield's transfer and removal, a radar tower's and an outpost's
+# removal (#180); and the trade network's recomputation of a player's
+# connections (C3X's Trade_Net_recompute_city_connections) and of the
+# resources.
+[colony_remove]
+steam = 0x005ea000
+gog = 0x005daa90
+recompiled = true
+
+[player_capture_camp]
+steam = 0x00571db0
+gog = 0x00565a00
+recompiled = true
+
+[player_take_goody_hut]
+steam = 0x00568730
+gog = 0x0055c6b0
+recompiled = true
+
+[airfield_transfer]
+steam = 0x005ea630
+gog = 0x005db0d0
+recompiled = true
+
+[airfield_remove]
+steam = 0x005ea420
+gog = 0x005daec0
+recompiled = true
+
+[radar_tower_remove]
+steam = 0x005eaed0
+gog = 0x005db990
+recompiled = true
+
+[outpost_remove]
+steam = 0x005eaa30
+gog = 0x005db4e0
+recompiled = true
+
+[trade_net_recompute_player_connections]
+steam = 0x0058a680
+gog = 0x0057d980
+recompiled = true
+
+[trade_net_recompute_resources]
+steam = 0x0058b1a0
+gog = 0x0057e450
+recompiled = true
 
 # The tiles (civ3/game/tile.cpp, docs/re/map.md, "Tiles"), the same code in
 # both releases but for the constructor's scheduling. The base's reset calls

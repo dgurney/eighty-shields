@@ -5,6 +5,7 @@
 
 #include "civ3/game/city.h"
 #include "civ3/game/map.h"
+#include "civ3/game/player.h"
 #include "civ3/native.h"
 
 namespace civ3 {
@@ -32,11 +33,36 @@ int32_t claimant_at(rc::Cpu& c, Map map, int32_t x, int32_t y);
 // index counts as `owner`'s where claimant_at finds no city around it or one
 // of `owner`'s.
 int32_t hole_owner(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t index, int32_t owner);
+// Gives (x, y) to `player` (0 for none), and what is on it: the old owner no
+// longer sees the 9 tiles around it that none of its territory is next to,
+// the new one sees them, and a colony goes, a camp and a goody hut are the
+// new owner's to take, and another player's airfield (whose air units go to
+// that player's nearest city), radar tower and outpost go, but the airfield
+// is the new owner's where it knows the airfield's tech.
+void give_tile(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t player);
+// Every tile's territory again from the cities' claims, the holes between
+// them filled, then the trade network told of the players whose roads or
+// waters changed hands and their units' sight refreshed where they lost a
+// tile.
+void recompute_borders(rc::Cpu& c, Map map);
 
 } // namespace territory
+
+namespace players {
+
+// Each of the player's units in `other`'s territory that `other` sees, out
+// of armies and of a nationality it shows, moves to the nearest tile it may
+// stand on in no one's territory or its owner's, which no one else holds,
+// or is despawned without one.
+void bounce_trespassers(rc::Cpu& c, Player p, int32_t other);
+
+} // namespace players
 
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::territory::stronger_claim, map_stronger_claim);
 CIV3_NATIVE(thiscall, civ3::territory::claimant_at, map_claimant_at);
 CIV3_NATIVE(thiscall, civ3::territory::hole_owner, map_hole_owner);
+CIV3_NATIVE(thiscall, civ3::territory::give_tile, map_give_tile);
+CIV3_NATIVE(thiscall, civ3::territory::recompute_borders, map_recompute_borders);
+CIV3_NATIVE(thiscall, civ3::players::bounce_trespassers, player_bounce_trespassers);

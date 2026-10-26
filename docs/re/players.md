@@ -491,6 +491,46 @@ is the player now and then, and the game's `player_bits` of a few masks.
 The main screen's methods, the advisor's close, the unit's sight and the
 message log's refresh are stubs whose calls the call log has.
 
+## Trespassers
+
+`Leader_bounce_trespassing_units(other)` (C3X's name; 0x00571790 /
+0x00565400, thiscall on the player whose units move, `ret 4`) is hand-written
+at `native` (`players::bounce_trespassers`, #175). It is called where a
+player agrees to withdraw its troops from another's territory or the AI
+agrees to (the diplomacy's handler 0x00511470, cases 0x4b and 0x47 of its
+answers, the golden master's withdrawal session) and by a network game's
+message (0x00472360). For each unit of the unit list (slots and last read
+again each time) that is the player's, stands in `other`'s territory, is
+visible to `other` (`unit_is_visible_to(other, 0)`), is in no army or
+transport (`container`, 0x60, is -1) and lacks hidden nationality (ability
+0x11):
+
+1. the trade network's search key is reset (`key_x`, `key_y`, `key_player`
+   -1, `key_unit` and `key_flags` 0);
+2. every tile of the map is a candidate that is no one's or the player's,
+   that `holder_at(x, y, -1, true)` gives no one (-1) or the player, whose
+   terrain is not impassable (TERR 0x7a), nor impassable by wheeled (0x7b)
+   for a wheeled unit (ability 0); not sea (12) for a unit that cannot leave
+   the coast (ability 0xb) whose owner knows no tech of flag 0x2000 and has
+   no wonder of flag 1, nor ocean (13) for one that cannot leave the sea
+   (ability 0xc) without a tech of flag 0x4000 (the terrain asked again for
+   each); and land for a land unit, water for a sea unit, a city for an air
+   unit (PRTO `unit_class` 0, 1, 2), any for another class;
+3. its cost is the trade network's path from the unit (`set_unit_path(ux,
+   uy, x, y, none, 0, 1, &cost)`, the cost a local 0x30 below the entry
+   esp in Steam, 0x2c in GOG), or without a path 100 times the map's distance (`distance_x` and
+   `distance_y`, as `map_distance` computes it); a quarter of the value at
+   0x009e5ce4 / 0x009c34ec (`unknown_009e5ce4` **[what: not known]**, signed,
+   towards zero) more where `find_nearest_city(x, y, player, landmass, -1, -1,
+   0)` finds a city of the tile's landmass, or else of any; and 100 times
+   that on another landmass than the unit's. The cheapest, the first of
+   equals, wins;
+4. on a candidate the unit moves there (`unit_move(x, y)`) and its state is
+   cleared (`unit_set_state(0)`); without one it is despawned, in a network
+   game through `mp_despawn(id, 0, 0, 0, 0, 0)` on the network object, else
+   `unit_despawn` with seven zeros. A map without tiles despawns every
+   such unit.
+
 ## The optimal number of cities
 
 `player_optimal_city_count` (C3X's `Leader_get_optimal_city_number`,

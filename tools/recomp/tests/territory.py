@@ -11,11 +11,12 @@ combined ones, whose edge cases combine:
   another unit), of a few years and months; the tiles' territory, mostly
   none or a city's owner, now and then another of the first 32 players,
   their terrain now and then ocean, and the mark of tiles no city claims
-  any more (bit 18 of the features) now and then; and the players' culture
-  totals, small. In the edge states the first two cities tie: not at all,
-  on their owners' culture, on that and their founding (of each unit), on
-  those and their owners' totals, or with the same owner; and the map
-  wraps as map-world's edge state has it;
+  any more (bit 18 of the features) now and then, the cities' cultural
+  levels 1 to 6; and the players' culture totals, small. In the edge
+  states the first two cities tie: not at all, on their owners' culture,
+  on that and their founding (of each unit), on those and their owners'
+  totals, or with the same owner; and the map wraps as map-world's edge
+  state has it;
 - claim-city: a city of the claim-map, the first, then the second, then any
   (the same now and then);
 - claim-x, claim-y: a place, mostly a city's or one around it, else on the
@@ -26,7 +27,21 @@ combined ones, whose edge cases combine:
   mostly (the borders' recomputation's), else one of the four the
   hole-filling pass looks at, another, 9 or -1;
 - claim-owner: a player: 0, one of the cities' owners, or another of the
-  first 32.
+  first 32;
+- claim-map also makes what a tile's change of hands and the borders'
+  recomputation read: the tiles' vtable with copies of the game's
+  set_flags, clear_flags and set_territory (TILE_COPIED), their camps,
+  goody huts, airfields, radar towers, outposts, colonies' ids and
+  resources now and then; the lists of colonies, airbases, radar towers and
+  outposts, a few objects each; a few units on the tiles, some of an air
+  type; the scenario's worker jobs (the airfield's, 9, of a tech of a few or
+  none), resources and their techs, and the techs the players know; the
+  players' ids and wars, the game's players and the main screen's player;
+- bounce-player, bounce-other: the player of a unit of a world of units
+  (unit_queries.py's query-unit), which stands in the territory of a
+  player, mostly bounce-other, the tiles' territory mostly none, the
+  player's or that one's; and that player, else another of the first or
+  any.
 
 The kinds but the first need it first among the arguments (ecx)."""
 
@@ -35,17 +50,23 @@ from __future__ import annotations
 import random
 import struct
 
+from . import unit_queries
+
 M32 = 0xFFFFFFFF
 
-# The game's tile lookups that the map's vtable holds, by slot, whose copies
-# the tests that make a claim-map need.
-COPIED = {0x30: "map_tile_xy", 0x34: "map_tile_unchecked"}
+# The game's tile lookups that the map's vtable holds, and the tile methods
+# a claim-map's tiles hold, by slot, whose copies the tests that make a
+# claim-map need.
+MAP_COPIED = {0x30: "map_tile_xy", 0x34: "map_tile_unchecked"}
+TILE_COPIED = {0xCC: "tile_clear_flags", 0xE0: "tile_set_flags", 0x108: "tile_set_territory"}
+COPIED = tuple(MAP_COPIED.values()) + tuple(TILE_COPIED.values())
 COPYING = ("claim-map",)
 MAP_VTABLE_SLOTS = 0x38 // 4
 
 # A city (civ3/include/civ3/game/city.h): what the claims read.
 CITY_SIZE, CITY_ITEM = 0x544, 0x1C
 CITY_ID, CITY_X, CITY_Y, CITY_OWNER, CITY_CULTURE, CITY_FOUNDED = 0x20, 0x24, 0x26, 0x28, 0x140, 0x2FC
+CITY_LEVEL = 0x5C
 # The founding date's unit, month, week and year (game.h's Date).
 DATE_UNIT, DATE_MONTH, DATE_WEEK, DATE_YEAR = 0x5C, 0x60, 0x64, 0x68
 # The players' culture totals (player.h's Culture at 0x181c, its total at 0x20).
@@ -65,8 +86,31 @@ TIES = [("none", 0), ("culture", 0), ("founded", 0), ("founded", 1), ("founded",
         ("owner", 0)]
 TILE_INDEX_EDGES, NEIGHBOR_EDGES, OWNER_EDGES, PLACE_EDGES = 4, 9, 4, 6
 KINDS = {"claim-map": len(TIES), "claim-city": 3, "claim-x": PLACE_EDGES, "claim-y": 2,
-         "claim-tile-index": TILE_INDEX_EDGES, "claim-neighbor": NEIGHBOR_EDGES, "claim-owner": OWNER_EDGES}
-FIRST = ("claim-map",)
+         "claim-tile-index": TILE_INDEX_EDGES, "claim-neighbor": NEIGHBOR_EDGES, "claim-owner": OWNER_EDGES,
+         "bounce-player": 4, "bounce-other": 3}
+FIRST = ("claim-map", "bounce-player")
+GUESTS = {"bounce-player": (("thiscall1", None),)}
+
+# The overlays' bits of what goes with a tile that changes hands, and the
+# tile's building, resource and unknown_22, whose low bits the world's
+# building_owner answers (gen_overrides' tile_building_owner_guest).
+TILE_OVERLAYS, TILE_RESOURCE, TILE_BUILDING, TILE_UNKNOWN_22 = 0x28, 0x08, 0x1C, 0x22
+CAMP, HUT, AIRFIELD, RADAR, OUTPOST = 1 << 7, 1 << 5, 1 << 29, 1 << 30, 1 << 31
+# The building lists by their globals, their slots and last (id_list.h),
+# and a building's size.
+LISTS = ("colony_list", "airbase_list", "radar_tower_list", "outpost_list")
+BUILDINGS, BUILDING_SIZE = 4, 0x40
+# The units: their id, place, owner and type (unit.h), and the unit types'
+# class (biq/unit_type.h).
+UNIT_SIZE, UNIT_ID, UNIT_X, UNIT_Y, UNIT_OWNER, UNIT_TYPE = 0x404, 0x20, 0x24, 0x28, 0x34, 0x40
+UNITS, TYPE_SIZE, TYPE_CLASS, TYPES = 6, 0x138, 0x9C, 4
+# The worker jobs (13 of 0x74, the airfield's the 9th, its tech at 0x48),
+# the resources (0x5c each, their tech at 0x4c), the techs, and the game's
+# mask of who knows each.
+JOB_SIZE, JOBS, JOB_TECH, AIRFIELD_JOB = 0x74, 13, 0x48, 9
+GOOD_SIZE, GOODS, GOOD_TECH = 0x5C, 4, 0x4C
+TECHS, GAME_KNOWN, GAME_PLAYER_BITS = 8, 0x4F4, 0x68
+PLAYER_ID, PLAYER_AT_WAR = 0x1C, 0xD30
 
 
 def w32(st, a: int, v: int):
@@ -93,6 +137,8 @@ def city_object(rng: random.Random, cid: int, x: int, y: int, owner: int) -> byt
     player and founding date."""
     data = bytearray(rng.randbytes(CITY_SIZE))
     struct.pack_into("<iHHB", data, CITY_ID, cid, x & 0xFFFF, y & 0xFFFF, owner)
+    # Its cultural level, which indexes the claims' reach: 1 to 6.
+    struct.pack_into("<i", data, CITY_LEVEL, rng.randrange(1, 7))
     for p in range(32):
         v = rng.choice((0, 0, 1, 5, 10)) if rng.random() < 0.9 else rng.randrange(-0x80000000, 0x80000000)
         struct.pack_into("<i", data, CITY_CULTURE + 4 * p, v)
@@ -107,8 +153,10 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         raise RuntimeError("a claim-map needs a map-world for its map")
     w, h = m["width"], m["height"]
     words = [rng.getrandbits(32) for _ in range(MAP_VTABLE_SLOTS)]
-    for slot, name in COPIED.items():
+    for slot, name in MAP_COPIED.items():
         words[slot // 4] = guests[f"copy:{name}"].entry
+    for slot, name in TILE_COPIED.items():
+        w32(st, m["vtable"] + slot, guests[f"copy:{name}"].entry)
     vtable = place(lay, st, b"".join(v.to_bytes(4, "little") for v in words))
 
     # The cities, at places of their own, but now and then two at one.
@@ -165,9 +213,80 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         total = rng.choice((0, 5))
         for p in (owners[0], owners[1]):
             w32(st, places["players"] + PLAYER_SIZE * p + PLAYER_CULTURE_TOTAL, total)
+    extras(rng, lay, st, places, m)
     ctx["claim"] = {"vtable": vtable, "cities": cities, "owners": known, "places": [spots[k % len(spots)] for k in range(count)],
                     "picked": 0}
     return places["map"]
+
+
+def id_slots(rng: random.Random, lay, st, places: dict[str, int], name: str, objects: list[int]):
+    """A list by id of `objects` (none now and then a slot), its last mostly
+    theirs."""
+    items = [0 if rng.random() < 0.05 else o + 0x1C for o in objects]
+    w32(st, places[name] + LIST_SLOTS, place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)))
+    w32(st, places[name] + LIST_LAST, len(objects) - 1 if rng.random() < 0.95 else rng.randrange(-1, len(objects)))
+
+
+def extras(rng: random.Random, lay, st, places: dict[str, int], m: dict):
+    """What a tile's change of hands and the borders' recomputation read
+    beyond the claims (the module's doc)."""
+    w, h = m["width"], m["height"]
+    for t in m["pool"] + [m["dummy"]]:
+        bits = sum(b for b in (CAMP, HUT, AIRFIELD, RADAR, OUTPOST) if rng.random() < 0.25)
+        w32(st, t + TILE_OVERLAYS, rng.getrandbits(32) & ~(CAMP | HUT | AIRFIELD | RADAR | OUTPOST) | bits)
+        st.write(t + TILE_BUILDING, struct.pack("<h", -1 if rng.random() < 0.4 else rng.randrange(BUILDINGS + 1)))
+        st.write(t + TILE_UNKNOWN_22, bytes([rng.getrandbits(8)]))
+        w32(st, t + TILE_RESOURCE, M32 if rng.random() < 0.5 else rng.randrange(GOODS))
+    for name in LISTS:
+        id_slots(rng, lay, st, places, name, [place(lay, st, rng.randbytes(BUILDING_SIZE)) for _ in range(BUILDINGS)])
+    # The units, some of an air type, mostly on the tiles of buildings.
+    types = bytearray(rng.randbytes(TYPE_SIZE * TYPES))
+    for k in range(TYPES):
+        struct.pack_into("<i", types, TYPE_SIZE * k + TYPE_CLASS, (0, 1, 2, 2)[k])
+    w32(st, places["scenario_unit_types"], place(lay, st, bytes(types)))
+    units = []
+    for uid in range(rng.randrange(1, UNITS + 1)):
+        data = bytearray(rng.randbytes(UNIT_SIZE))
+        x, y = rng.randrange(w), rng.randrange(h)
+        struct.pack_into("<iii", data, UNIT_ID, uid, x - (x + y) % 2, y)
+        struct.pack_into("<i", data, UNIT_OWNER, rng.randrange(PLAYERS))
+        struct.pack_into("<i", data, UNIT_TYPE, rng.randrange(TYPES))
+        units.append(place(lay, st, bytes(data)))
+    id_slots(rng, lay, st, places, "unit_list", units)
+    # The rules: the worker jobs, the resources and the techs.
+    jobs = bytearray(rng.randbytes(JOB_SIZE * JOBS))
+    struct.pack_into("<i", jobs, JOB_SIZE * AIRFIELD_JOB + JOB_TECH, rng.choice((-1, TECHS)) if rng.random() < 0.2 else
+                     rng.randrange(TECHS))
+    w32(st, places["scenario_worker_jobs"], place(lay, st, bytes(jobs)))
+    goods = bytearray(rng.randbytes(GOOD_SIZE * GOODS))
+    for k in range(GOODS):
+        struct.pack_into("<i", goods, GOOD_SIZE * k + GOOD_TECH, -1 if rng.random() < 0.2 else rng.randrange(TECHS))
+    w32(st, places["scenario_goods"], place(lay, st, bytes(goods)))
+    w32(st, places["scenario_tech_count"], TECHS)
+    w32(st, places["game"] + GAME_KNOWN, place(lay, st, rng.randbytes(4 * TECHS)))
+    # The players: their ids, wars, the game's players and the main screen's.
+    for p in range(32):
+        base = places["players"] + PLAYER_SIZE * p
+        w32(st, base + PLAYER_ID, p)
+        st.write(base + PLAYER_AT_WAR, bytes(rng.choice((0, 0, 1)) for _ in range(32)))
+    w32(st, places["game"] + GAME_PLAYER_BITS, rng.getrandbits(32) if rng.random() < 0.8 else M32)
+    w32(st, places["screen_player"], rng.choice((0, 1, 2, 31)))
+
+
+def bounce_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None) -> int:
+    """The bounce's player and its world (the module's doc)."""
+    unit_queries.make_world(rng, lay, st, places, guests, ctx, None)
+    q = ctx["query"]
+    m = ctx["world-map"]
+    owner = q["owner"] & 31
+    e = edge if edge is not None else rng.choices(range(4), (6, 1, 1, 1))[0]
+    other = [rng.choice([p for p in range(4) if p != owner] or [0]), 0, owner, rng.randrange(32)][e]
+    for t in m["pool"] + [m["dummy"]]:
+        st.write(t + TILE_TERRITORY, bytes([rng.choice((0, 0, owner, other, other))]))
+    if 0 <= q["x"] < m["width"] and 0 <= q["y"] < m["height"]:
+        st.write(m["tiles"][(m["width"] >> 1) * q["y"] + (q["x"] >> 1)] + TILE_TERRITORY, bytes([other]))
+    ctx["bounce"] = other
+    return places["players"] + PLAYER_SIZE * owner
 
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
@@ -175,6 +294,13 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     """A value of one of KINDS, with the edge'th case in edge states."""
     if base == "claim-map":
         return make_world(rng, lay, st, places, guests, ctx, edge)
+    if base == "bounce-player":
+        return bounce_world(rng, lay, st, places, guests, ctx, edge)
+    if base == "bounce-other":
+        if "bounce" not in ctx:
+            raise RuntimeError("a bounce-other argument needs a bounce-player before it")
+        e = edge if edge is not None else rng.choices(range(3), (8, 1, 1))[0]
+        return [ctx["bounce"], rng.randrange(4), rng.getrandbits(32)][e]
     q = ctx.get("claim")
     if q is None:
         raise RuntimeError(f"a {base} argument needs a claim-map before it")
