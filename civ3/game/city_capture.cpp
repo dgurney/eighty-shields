@@ -581,7 +581,7 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	if (city.id() == of_player<int32_t>(c, globals::players_capital, owner)) {
 		direct_at<lose_spaceship>(c, depth, loser, p.id());
 		loser.capital_taker() = p.id();
-		loser.capital_lost() = 1;
+		loser.capital_loss_turns() = 1;
 		direct_at<choose_capital>(c, depth, loser, city);
 		for (int32_t b = 0; b < building_count(c); ++b)
 			if (has(b) && (building(c, b).flags() & palace)) remove(b);

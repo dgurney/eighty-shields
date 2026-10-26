@@ -138,7 +138,7 @@ writes; the constructor's are above. Values are the benchmark's (Steam and GOG a
 | `owner` | 0x028 | uint8 | a player, zero-extended to index the players at 0x00a75698 (0x20e4 bytes apart); all below 32 |
 | `unknown_29` | 0x029 | uint8[3] | saved; nothing of the city's writes it |
 | `upkeep` | 0x02c | int32 | the improvements' maintenance: adding one adds 0x004b3dd0's result (0x004b41a5); 0 in a new city |
-| `status` | 0x030 | uint32 | 0 in a new city; set_production (0x004b6a70) changes it **[guess: flags]** |
+| `status` | 0x030 | uint32 | flags: bit 0 civil disorder (`City::civil_disorder`), bit 1 We Love the King Day (`City::celebrating`), as their messages show ("The culture flip"); 0 in a new city; set_production (0x004b6a70) changes it; the other bits **[guess]** |
 | `governor` | 0x034 | uint32 | getter 0x004c92f0 / 0x004c1d30; 0x00546520 shows bits 0 to 6 as the governor's settings **[likely]**; a new city's is its capital's, the preferences' `governor` or its civilization's `governor_settings` (`cities::set_default_governor`) |
 | `build_never`, `build_often` | 0x038, 0x03c | uint32 | getters 0x004c9310 / 0x004c1d50 and 0x004c9330 / 0x004c1d70, setter of 0x3c 0x004c9320 / 0x004c1d60; a new city's come with `governor` from the preferences' "Gov Prod Never" and "Gov Prod Often" or the civilization's `build_never` and `build_often` **[likely: the governor's kinds of builds]** |
 | `food` | 0x040 | int32 | 0 in a new city; the growth code (0x004b8fb0) adds to it and empties it **[likely: stored]**; 23 in city 0 |
@@ -1117,17 +1117,9 @@ a wonder it built or one not obsolete to it, so the Aztecs of
 `rome_city_wonders.SAV` are given Metallurgy, which makes Caesarea's Great
 Wall obsolete, and keep Jerusalem for Sun Tzu's Art of War.
 
-**The culture flip** (0x004b9850, a city's each turn, `Game::flags`
-0x8000): a city whose countdown (`unknown_58`) is 0 and which is not its
-owner's capital is tested against each other living player p: its
-citizens of p's race, those of them that resist, and the tiles of the 20
-around it in p's territory less 2, at most 10 in all; doubled with status
-bit 0, doubled where the city's culture of p (`culture[p]`) is above that of
-its owner, times (p's total culture + 1) over (the owner's + 1), 4 at most,
-halved with status bit 1, less the units on its tile times the owner's
-difficulty's `quelled_citizens`. It then flips where the game's random
-number below a distance factor (2000, or from the distances to both
-capitals, 500 to 8000) is below that. A capture sets the countdown to 1 by
+**The culture flip** (0x004b9850, a city's each turn, "The culture flip"
+below) offers a city to another player whose claim on it wins a draw. A
+capture sets its countdown (`flip_grace`) to 1 by
 force and 10 for a flip or a trade, and at least that in the other players'
 cities around it. The AI's slot 0x14 (0x00445870) accepts a city where it
 is at war with its owner, the city has a wonder (BLDG flag 4) that the
@@ -1285,7 +1277,7 @@ network game's message, the call at 0x0047d75e) keeps the city's CTPG in a local
 puts it back after: 0x4 to 0x24 and 0x2c as dwords, 0x28 as a byte.
 
 1. Its capital: where the city is the loser's, its spaceship
-   (`lose_spaceship`), `capital_taker` and `capital_lost`, its new capital
+   (`lose_spaceship`), `capital_taker` and `capital_loss_turns`, its new capital
    (`choose_capital`), and the palace (BLDG flag bit 0) removed from the city
    (`city_add_or_remove_improvement(b, 0, 0)`, as all removals).
 2. The buildings: each improvement of culture above 0 that is no wonder,
@@ -1407,6 +1399,120 @@ AI) and left to the network, the cities destroyed, razed by a person and
 by an AI and kept, the capital lost, the units sent home and to the sea,
 and the citizens' resistance begun and ended.
 
+## The culture flip
+
+`cities::culture_flip` (`city_culture_flip`, Steam 0x004b9850 / GOG
+0x004b28d0, thiscall on the city, no arguments, a bool in al) is the test of
+whether a city's people go over to another player by their culture; its one
+caller is the city's turn (0x004c5f60 / GOG 0x004be970), once for each city
+each turn. Read from both releases' disassembly, which is the same code but
+for the frame (0x24 bytes of locals in Steam, 0x28 in GOG, whose
+neighbor_offset locals are 4 bytes lower) and GOG's test of the game's flag
+(`test ah, ah; jns` for Steam's `test ah, 0x80; je`). The steps, with
+Steam's addresses:
+
+1. **Grace** (0x004b985b): where `flip_grace` is above 0 it takes 1 off and
+   returns 0, testing nothing.
+2. **The rule** (0x004b9870): nothing without `Game::flags` bit 15 (0x8000,
+   `Game::cultural_conversions`, the GAME section's "Allow Cultural
+   Conversions" **[community]**), nor for the owner's capital (the owner's
+   `capital`, read through `players_capital` indexed by the owner, equal to
+   the city's id). The owner's capital city is found once (the city list's
+   look-up inlined, none for -1 or a free slot).
+3. **Each other player** p from 1 to 31 (0x004b98e6; the barbarians, 0,
+   never), whose bit (by its `id`) is in `Game::player_bits` and which is
+   not the city's owner (`owner` read again each time, as a refused offer
+   leaves it):
+   - **its claim** (0x004b990e to 0x004b9a62): the city's citizens of p's
+     `race` (each citizen by `id_list_object` over 0 to the citizens'
+     `last`, `city_count_citizens_of_race` inlined), those of them whose
+     `status` byte is set (the resisters, 0x004bb2a0 inlined with race -1
+     meaning any), and of the tiles 1 to 20 around it (`neighbor_offset`,
+     `map_wrap_x`, `map_wrap_y`, `map_in_bounds`, `map_tile`), those whose
+     territory (the tile's slot 0x98, `get_territory`) is p, less 2 and at
+     least 0. The sum is at most 10; 0 or less ends p's test.
+   - **its multipliers** (0x004b9a68 to 0x004b9ae1): twice that with status
+     bit 0 (`City::civil_disorder`: 0x004c5600 / GOG 0x004bdff0 sets it
+     with CIVIL_DISORDER and clears it with CIVIL_DISORDER_OVER; C3X's
+     CSF_Civil_Disorder), twice again where the city's `culture[p]` is above
+     its `culture[owner]`; then with p's culture total (`culture.total`,
+     player+0x183c) plus 1 above 4 times the owner's (`players_culture`'s
+     `total` indexed by the owner) plus 1, times 4, else times p's over the
+     owner's (an `idiv`: a divide error where the owner's total is -1);
+     halved (toward 0) with status bit 1 (`City::celebrating`: 0x004c5a40 /
+     GOG 0x004be440 sets it with WELOVEKING and clears it with
+     WELOVEKINGOVER). The status is read once, before the first.
+   - **the garrison** (0x004b9ae5 to 0x004b9b83): less
+     `count_units_at(x, y, 4, -1, 0, -1)` times the owner's difficulty's
+     `quelled_citizens` (DIFF+0x78, the difficulty through
+     `players_difficulty`). Both releases count the units twice, once to
+     test the difference's sign (`js`) and once to take it; 0 or less ends
+     p's test.
+   - **the draw's limit** (0x004b9b89 to 0x004b9cc7): 2000, or where both
+     the owner's capital and p's (`capital`, through p's address) are
+     cities, 2000 times the city's distance from p's capital over its
+     distance from the owner's (an `idiv`), 500 to 8000. A distance is the
+     larger of `|map_distance_x(city x, capital x)|` and
+     `|map_distance_y(city y, capital y)|` less ((their sum / 2 - the
+     smaller) + 1) / 2, the divisions toward 0; p's capital's first.
+   - **the loss of a capital** (0x004b9ccc): where
+     `player_capital_loss_turns(owner, p)` is not 0, the claim is `fild`ed,
+     multiplied by the float 1.4 (`float_1_4`) and truncated by `_ftol`.
+   - **the draw** (0x004b9d13): `random_int(game random, limit)`, its low
+     word, against the claim; below it, `Leader_capture_city(p, city, 0, 1,
+     1)` (`players::capture_city`: no unit, `involuntary`, `converted`), and
+     where the city is then p's the test returns 1. Otherwise (the draw
+     lost, or the offer refused by a person or by the AI's slot 0x14) the
+     next player is tested.
+4. Past player 31 it returns 0.
+
+**`player_capital_loss_turns(other)`** (Steam 0x00564e10 / GOG 0x00558f50,
+thiscall, `ret 4`) gives 0 where `other` is the player itself (its `id`),
+else its `capital_loss_turns` (player+0x15c8). The change of owner of a
+player's capital sets that to 1, and `player_update_cities_and_units`
+(0x0056c120 / GOG 0x00560050) takes 1 off it where it is above 0 after its
+cities' turns (`docs/re/players.md`), so that the flips are 1.4 times as
+likely in the cities of a player during its first turn after it lost its
+capital. The flip is its only caller.
+
+So the draws of `random_int` are one for each player whose claim is left
+after the garrison, in player order, until one wins and its offer is taken.
+
+**The sessions.** With markers on each branch of the hand-written test,
+the golden master's sessions on Steam's `build` reached:
+
+| Branch | Sessions |
+|---|---|
+| grace counted down | every session (battles 135 times, fate 133, wonders 87) |
+| the owner's capital | every session that tests a city (battles' one call) |
+| a player's claim 0 or less | benchmark, defeat, government and the other sessions of the benchmark's save |
+| a claim capped at 10 | defeat, doomstacked, fate, rebuff, wonders and others |
+| the garrison's difference negative (`js`), and 0 (`jle`) | defeat, doomstacked, government, skirmish and others |
+| both capitals: the limit by the distances; at 500 and at 8000 | every session that draws; 500 in defeat, fate, rebuff and wonders; 8000 once in benchmark |
+| the draw lost | benchmark, defeat, fate, government, rebuff, wonders and others |
+| the draw won and the city taken: the return of 1 | fate (Veii, Antium), rebuff (Veii), wonders (Veii, Brundisium) |
+| the draw won and the offer refused, the next player tested | fate (Caesaraugusta, by the AI), rebuff (Antium, by the player) |
+
+Not reached: a game without cultural conversions (every session's has the
+rule), a limit of 2000 for want of a capital (every claim that came to a
+draw had both), the factor of a lost capital (no flip was tested in an
+owner's first turn after it lost its capital), and a player of race -1. The
+`overrides` suite's tests reach those.
+
+**The tests.** The `overrides` suite's `flip-city` kind
+(`tools/recomp/tests/unit_move.py`) is a capture's world with what the
+flip reads beyond it: the game's flag of cultural conversions (off in an
+edge case), the city's grace (above 0 in an edge case), its status bits,
+culture by player and citizens of the players' races, the players'
+capitals (the city itself, the owner's, in an edge case), difficulties,
+culture totals (now and then -1, whose divide error both sides trap) and
+turns of a lost capital, the DIFF records' `quelled_citizens`, the tiles'
+territory, and now and then a player of race -1; and, in two of five of the
+other states, the strongest claims, so that the factor of a lost capital
+shows in the draws (without it, 5 of 512 states fail). `count_units_at`
+and `player_capture_city` are stubs, so the city never changes hands
+there, and the return of 1 is reached only in the game.
+
 ## Hand-written
 
 `civ3/game/city.cpp` has the base's constructor and the city's, and the
@@ -1414,9 +1520,10 @@ record's write, read and size, at `readable`; `civ3/game/city_queries.cpp`
 the queries above and the bitmaps' bits, and `civ3/game/city_yields.cpp`
 the yields, corruption and happiness and the player's optimal number of
 cities, `city_pollution.cpp` and `city_culture.cpp` the pollution and
-culture, `city_production.cpp` the production and growth, and
-`city_founding.cpp` the founding ("Founding a city") and
-`city_capture.cpp` the taking of cities ("Taking a city"), at `native` (the
+culture, `city_production.cpp` the production and growth,
+`city_founding.cpp` the founding ("Founding a city"),
+`city_capture.cpp` the taking of cities ("Taking a city") and `city_flip.cpp`
+the culture flip ("The culture flip"), at `native` (the
 tile's methods that recompute a city are in
 `civ3/game/tile_methods.cpp`). The citizens' constructor is
 inlined in the read, and their record functions and the parts' are DataIO's

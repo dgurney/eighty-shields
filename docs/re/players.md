@@ -54,7 +54,7 @@ at 0x1cd0 and 0x1ed0; the hash table (0, 0, 0, its vtable, 0x1f); the
 base's vtable and the FOURCC "LEAD" (from "lead", `MMIO_TOUPPER`); the ring
 again with `changed` 1; bit 0 of `unknown_15d0` cleared, all its other
 bits kept; the 16 array pointers 0; `arrays_allocated` 0, `unknown_11b5`
--1, `unknown_11b8` 0, `unknown_130c` and `password[0]` 0, `capital_lost` 0,
+-1, `unknown_11b8` 0, `unknown_130c` and `password[0]` 0, `capital_loss_turns` 0,
 `capital_taker` -1; and for each other player the bytes of the byte arrays
 0, the int arrays -1 and the two later lists emptied (their nodes deleted
 through their vtables, though there are none yet). Everything else it
@@ -123,7 +123,7 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `record_version` | 0x15b0 | int32 | the record's: the write sets 4; the read sets 0 and then reads it with the block (only the current format's has it) |
 | `cities_lost` | 0x15b4 | int32 | the cities others took from it, razed or destroyed: a capture adds one before it checks the player's end (`docs/re/cities.md`, "Taking a city"), which in a game of elimination (`Game::flags` 0x400) comes at the game's `unknown_340[0]` of them; the block's last field |
 | `unknown_15b8` to `unknown_15d8` | 0x15b8 | int32 ×9 | after the block in the record, by version; `unknown_15b8[3]` (0x15c4) adds a score's points as `unknown_11cc[0]` does for each city taken (the capture's `unknown_340[8]` times its citizens, where `Game::flags` has 0x26000) |
-| `capital_lost`, `capital_taker` | 0x15c8, 0x15cc | int32 | the change of owner of its capital sets them to 1 and to the taker's id (0 and -1 from the constructor; saved from version 2) |
+| `capital_loss_turns`, `capital_taker` | 0x15c8, 0x15cc | int32 | the change of owner of its capital sets them to 1 and to the taker's id (0 and -1 from the constructor; saved from version 2); `player_update_cities_and_units` (Steam 0x0056c120 / GOG 0x00560050) takes 1 off the first where it is above 0, after its cities' turns, so its cities' culture flips are 1.4 times as likely in its first turn after the loss (`player_capital_loss_turns`, `docs/re/cities.md`, "The culture flip") |
 | `building_counts` | 0x15dc | int16* | by BLDG record: Palace 1, Barracks 13, ... |
 | `unknown_15e0`, `unknown_15e4` | 0x15e0 | int16* | by BLDG record |
 | `unknown_15e8` | 0x15e8 | int32* | by BLDG record, -1 from the initialisation: the id of the city that has the small wonder ("Techs, wonders and sight") |
@@ -285,7 +285,9 @@ of cities, at `native` (`civ3/game/city_capture.cpp`, `docs/re/cities.md`,
 
 A player whose capital another takes (the change of owner, Steam
 0x00570bb0 / GOG 0x00564800) loses its spaceship first, then records the
-loss: `capital_taker` the taker's id, `capital_lost` 1. Then its new capital:
+loss: `capital_taker` the taker's id, `capital_loss_turns` 1 (its turns of
+likelier culture flips, `docs/re/cities.md`, "The culture flip"). Then its
+new capital:
 
 - **The new capital** (`player_choose_capital`, Steam 0x0044a1a0 / GOG
   0x004482b0, `(city lost)`; also City_raze's, 0x004b5e9a / 0x004aeebc,

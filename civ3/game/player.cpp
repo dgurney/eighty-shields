@@ -216,7 +216,7 @@ CIV3_THISCALL(player_base_construct, 0) {
 	for (uint32_t k = 0; k < 4; ++k) p.unknown_11b8()[k] = 0.0f;
 	p.unknown_130c() = 0;
 	p.password().bytes()[0] = 0;
-	p.capital_lost() = 0;
+	p.capital_loss_turns() = 0;
 	p.capital_taker() = -1;
 	for (uint32_t k = 0; k < list_count; ++k) {
 		p.unknown_1510()[k] = 0;
@@ -348,8 +348,8 @@ CIV3_THISCALL(player_write, 1) {
 	write_lists(c, p.lists_1cd0(), bytes, offset);
 	write_lists(c, p.lists_1ed0(), bytes, offset);
 	for (uint32_t k = 0; k < 4; ++k, offset += 4) wr(c, bytes + offset, static_cast<uint32_t>(p.unknown_15b8()[k].get()));
-	for (const uint32_t v : {static_cast<uint32_t>(p.capital_lost().get()), static_cast<uint32_t>(p.capital_taker().get()),
-	                         p.unknown_15d0().get(), static_cast<uint32_t>(p.unknown_15d4().get()),
+	for (const uint32_t v : {static_cast<uint32_t>(p.capital_loss_turns().get()),
+	                         static_cast<uint32_t>(p.capital_taker().get()), p.unknown_15d0().get(), static_cast<uint32_t>(p.unknown_15d4().get()),
 	                         static_cast<uint32_t>(p.unknown_15d8().get())}) {
 		wr(c, bytes + offset, v);
 		offset += 4;
@@ -501,7 +501,7 @@ CIV3_THISCALL(player_read, 1) {
 	if (version >= 1)
 		for (uint32_t k = 0; k < 4; ++k) field(p.unknown_15b8()[k]);
 	if (version >= 2) {
-		field(p.capital_lost());
+		field(p.capital_loss_turns());
 		field(p.capital_taker());
 	}
 	if (version >= 3) {

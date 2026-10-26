@@ -235,7 +235,7 @@ struct PlayerLayout {
 	int32_t record_version;            // 0x15b0, Player::current_record_version as written
 	int32_t cities_lost;               // 0x15b4, the cities others took from it or razed (a capture counts them); the block's last field
 	int32_t unknown_15b8[4];           // 0x15b8, saved after the block from record version 1
-	int32_t capital_lost;              // 0x15c8, 1 once another player took its capital; from version 2
+	int32_t capital_loss_turns;        // 0x15c8, 1 once another takes its capital, less 1 after its cities' turns; from version 2
 	int32_t capital_taker;             // 0x15cc, the player that took its capital last; -1 from the constructor; from version 2
 	uint32_t unknown_15d0;             // 0x15d0, the constructor clears bit 0; from version 3
 	int32_t unknown_15d4;              // 0x15d4, from version 3
@@ -349,7 +349,7 @@ static_assert(offsetof(PlayerLayout, unknown_1530) == 0x1530);
 static_assert(offsetof(PlayerLayout, record_version) == 0x15b0);
 static_assert(offsetof(PlayerLayout, cities_lost) == 0x15b4);
 static_assert(offsetof(PlayerLayout, unknown_15b8) == 0x15b8);
-static_assert(offsetof(PlayerLayout, capital_lost) == 0x15c8);
+static_assert(offsetof(PlayerLayout, capital_loss_turns) == 0x15c8);
 static_assert(offsetof(PlayerLayout, capital_taker) == 0x15cc);
 static_assert(offsetof(PlayerLayout, unknown_15d0) == 0x15d0);
 static_assert(offsetof(PlayerLayout, unknown_15d4) == 0x15d4);
@@ -393,7 +393,7 @@ struct Player : View<Player, PlayerLayout> {
 	            unknown_11b8, airbase_count, unknown_11cc, radar_tower_count, outpost_count, unknown_11e4, password,
 	            next_city_name, unknown_130c, unknown_130d, unknown_1330, unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0,
 	            unknown_14f0, unknown_1510, unknown_1530,
-	            record_version, cities_lost, unknown_15b8, capital_lost, capital_taker, unknown_15d0, unknown_15d4,
+	            record_version, cities_lost, unknown_15b8, capital_loss_turns, capital_taker, unknown_15d0, unknown_15d4,
 	            unknown_15d8, building_counts, unknown_15e0, unknown_15e4, unknown_15e8, unknown_15ec,
 	            unit_type_counts, unknown_15f4, unknown_15f8, spaceship_parts, unknown_1600, unknown_1604,
 	            unknown_1608, unknown_160c, cities_on_landmass, unknown_1614, unknown_1618, lists, culture,
@@ -576,6 +576,11 @@ void choose_capital(rc::Cpu& c, Player p, City lost);
 // them on the screen.
 void lose_spaceship(rc::Cpu& c, Player p, int32_t taker);
 
+// Its turns of the loss of its capital, which make its cities' culture
+// flips toward `other` likelier (civ3/game/city_flip.cpp, docs/re/cities.md,
+// "The culture flip"); 0 toward itself.
+int32_t capital_loss_turns(rc::Cpu& c, Player p, int32_t other);
+
 } // namespace players
 
 } // namespace civ3
@@ -588,6 +593,7 @@ CIV3_NATIVE(thiscall, civ3::players::do_capture_city, player_do_capture_city);
 CIV3_NATIVE(thiscall, civ3::players::raze_captured_city, player_raze_captured_city);
 CIV3_NATIVE(thiscall, civ3::players::choose_capital, player_choose_capital);
 CIV3_NATIVE(thiscall, civ3::players::lose_spaceship, player_lose_spaceship);
+CIV3_NATIVE(thiscall, civ3::players::capital_loss_turns, player_capital_loss_turns);
 CIV3_NATIVE(thiscall, civ3::players::knows_tech_with_flags, player_knows_tech_with_flags);
 CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_flag, player_count_wonders_with_flag);
 CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_small_flag, player_count_wonders_with_small_flag);

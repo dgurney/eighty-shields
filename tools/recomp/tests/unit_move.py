@@ -83,6 +83,14 @@ registers the kinds among its combined ones, whose edge cases combine:
   none (a culture flip's) or another;
 - capture-player: a player's id: the taker for the first argument of the
   kind, the loser for the second, now and then the other or any.
+- flip-city: the city of a capture's world (flip()) with what the culture
+  flip reads beyond it: the game's flag of cultural conversions, the city's
+  grace, status bits, culture by player and citizens of the players' races,
+  the players' capitals, difficulties, culture totals and turns of a lost
+  capital, the DIFF records' citizens quelled per unit and the tiles'
+  territory; its edge cases a city in its grace, a game without
+  conversions, the owner's capital and a flip tested, and now and then the
+  strongest claims, whose draws the multipliers' least change shows in.
 
 For the workers' jobs the world has the terrains' and the jobs' records
 whole, the map's records of the jobs and a vtable of its lookups and redraw,
@@ -260,16 +268,23 @@ TYPE_SPECIAL_ACTIONS, PLUNDERS = 0xAC, 0x10080000
 # their edge cases: a raid of the barbarians, a person's capture on its
 # screen, an AI's of the screen player's city and an AI's of another's.
 CAPTURE_FIRST = ("capture-owner", "capture-loser", "capture-city", "capture-citizen")
+# The culture flip (city_flip.cpp): the game's flag of cultural conversions,
+# the city's status bits of disorder and celebration, the players'
+# difficulty, culture total and turns of a lost capital, the DIFF records'
+# citizens quelled per unit; the kind's edge cases: a city in its grace,
+# a game without conversions, the owner's capital, and a flip tested.
+FLIP_GAMES, CITY_STATUS, PLAYER_DIFFICULTY, PLAYER_CULTURE_TOTAL, PLAYER_CAPITAL_LOSS = 0x8000, 0x30, 0x30, 0x183C, 0x15C8
+DIFF_QUELLED = 0x78
 KINDS = {"move-unit": 4, "move-x": 5, "move-y": 1, "move-direction": 3, "move-player": 4, "move-state": len(STATES),
          "move-owner": 2, "move-map": 1, "move-hut-kind": 8, "move-done": 2, "move-finder": 2, "move-type": 3,
          "move-job": 3, "move-tile": 2, "move-flags-kind": 3, "move-flags": 2, "move-terrain": 2,
          "move-building-id": 4, "move-other": 2, "move-city": 2, "found-unit": 4, "found-owner": 2, "found-city": 2,
          "found-name": 5, "found-id": 7, "found-race": 2, "found-player": 2, "found-own-id": 2,
          "found-turns": 5, "capture-owner": 4, "capture-loser": 2, "capture-city": 3, "capture-unit": 3,
-         "capture-player": 3, "capture-citizen": 2} | {k: 2 for k in BUILDINGS}
+         "capture-player": 3, "capture-citizen": 2, "flip-city": 4} | {k: 2 for k in BUILDINGS}
 # The kinds that make the world, which a world's first argument is.
 FIRST = ("move-unit", "move-owner", "move-map", "move-tile", "move-city") + tuple(BUILDINGS) + tuple(FOUND_WORLDS) + \
-    CAPTURE_FIRST
+    CAPTURE_FIRST + ("flip-city",)
 GUESTS = {k: unit_commands.GUESTS["command-unit"] + (("thiscall2", None), ("thiscall6", None), ("thiscall0", None))
           for k in FIRST}
 
@@ -986,6 +1001,71 @@ def capture_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx:
     return [cap["citizens"][0], rng.choice(cap["citizens"])][e]
 
 
+def flip(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None) -> int:
+    """A city of a capture's world with what the culture flip reads beyond
+    it (FLIP_GAMES's comment), as the edge's case has it; the city."""
+    value(rng, lay, st, "found-owner", None, ctx, places, guests)
+    capture(rng, lay, st, places, guests, ctx, None)
+    cap, cities, players, game = ctx["capture"], ctx["city-query"]["cities"], places["players"], places["game"]
+    city, loser = cap["city"], cap["loser"]
+    e = edge if edge is not None else rng.choices(range(4), (1, 1, 1, 9))[0]
+    # Now and then the strongest claims, whose draws the multipliers' least
+    # change shows in: the owner in disorder, of no culture and without
+    # its capital last turn, no units quelling.
+    strong = e == 3 and rng.random() < 0.4
+    w32(st, city + CITY_GRACE, rng.choice((1, 3, 0x7FFFFFFF)) if e == 0 else
+        (0 if rng.random() < 0.9 else rng.choice((-1, -5))))
+    flags = unit_queries.read32(st, game + unit_commands.GAME_FLAGS) & ~FLIP_GAMES
+    w32(st, game + unit_commands.GAME_FLAGS, flags | (0 if e == 1 else FLIP_GAMES))
+    # The capitals: the owner's another city of the world, mostly, or none
+    # (the city itself for its edge case); the others' a city or none.
+    ids = [unit_queries.read32(st, c + CITY_ID) for c in cities]
+    cid = unit_queries.read32(st, city + CITY_ID)
+    others = [i for i in ids if i != cid] or [M32]
+    for k in range(PLAYERS):
+        if k == loser:
+            capital = cid if e == 2 else rng.choice(others) if rng.random() < 0.85 else rng.choice((M32, 0x40))
+        else:
+            capital = rng.choice(ids) if rng.random() < 0.85 else M32
+        capture_player(st, places, k, "capital", capital)
+        # Their difficulty, culture (mostly the owner's less than the
+        # others', which makes flips likelier; now and then -1, which the
+        # owner's divides by plus one) and turns of a lost capital.
+        at = players + PLAYER_SIZE * k
+        level = rng.randrange(FOUND_DIFFS)
+        culture = rng.choice((0, 0, 5, 40) if k == loser else (40, 100, 1000)) if rng.random() < 0.8 else \
+            rng.choice((0, 5, 40, 100, 1000)) if rng.random() < 0.8 else rng.choice((M32, 0x7FFFFFFF))
+        if strong:
+            culture = 0 if k == loser else 1000
+        w32(st, at + PLAYER_DIFFICULTY, level)
+        w32(st, at + PLAYER_CULTURE_TOTAL, culture)
+        for name, v in (("players_difficulty", level), ("players_culture", culture)):
+            if name in places:
+                w32(st, places[name] + PLAYER_SIZE * k + (0x20 if name == "players_culture" else 0), v)
+        w32(st, at + PLAYER_CAPITAL_LOSS, 1 if strong else rng.choice((0, 0, 0, 1)))
+    diffs = unit_queries.read32(st, places["scenario_difficulties"])
+    for i in range(FOUND_DIFFS):
+        w32(st, diffs + unit_queries.DIFF_SIZE * i + DIFF_QUELLED, 0 if strong else rng.choice((0, 0, 1, 2)))
+    # Its disorder and celebration now and then, its culture by player
+    # mostly small, the players' others' above the owner's now and then.
+    status = unit_queries.read32(st, city + CITY_STATUS) & ~3
+    w32(st, city + CITY_STATUS, status | (1 if strong else rng.getrandbits(2) if rng.random() < 0.5 else 0))
+    st.write(city + CITY_CULTURE, b"".join(struct.pack("<i", (0 if k == loser else 10) if strong else
+                                                       rng.choice((0, 0, 1, 3, 10))) for k in range(32)))
+    # Its citizens mostly of the other players' races, some resisting, and
+    # the tiles around mostly theirs.
+    races = [unit_queries.read32(st, players + PLAYER_SIZE * k + PLAYER_RACE) for k in range(PLAYERS)]
+    capture_citizens(rng, lay, st, city, races + [M32], 0)
+    # A player of race -1 now and then, whose resisters the inlined count
+    # takes of any race.
+    if rng.random() < 0.1:
+        capture_player(st, places, rng.choice([k for k in range(1, PLAYERS) if k != loser]), "race", M32)
+    m = ctx["world-map"]
+    for t in m["pool"] + [m["dummy"]]:
+        st.write(t + TILE_TERRITORY, bytes([rng.randrange(PLAYERS) if rng.random() < 0.95 else rng.randrange(256)]))
+    return city
+
+
 def jobs(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict):
     """What the workers' jobs read beyond the moves' world."""
     q, r, m = ctx["query"], ctx["unit-rules"], ctx["world-map"]
@@ -1120,6 +1200,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return found_value(rng, lay, st, base, edge, ctx, places)
     if base.startswith("capture-"):
         return capture_value(rng, lay, st, base, edge, ctx, places, guests)
+    if base == "flip-city":
+        return flip(rng, lay, st, places, guests, ctx, edge)
     if base == "move-unit":
         return make_world(rng, lay, st, places, guests, ctx, edge)
     if base == "move-direction":

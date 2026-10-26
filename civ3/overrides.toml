@@ -5313,6 +5313,26 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
+# The culture flip (#189, civ3/game/city_flip.cpp, docs/re/cities.md, "The
+# culture flip"): a city's test each turn of whether its people go over to
+# another player, and the owner's turns of the loss of its capital, which
+# make it likelier.
+[city_culture_flip]
+steam = 0x004b9850
+gog = 0x004b28d0
+args = ["ecx=flip-city"]
+globals = { map = "map-world" }
+returns = "al"
+states = 512
+level = "native"
+
+[player_capital_loss_turns]
+steam = 0x00564e10
+gog = 0x00558f50
+args = ["ecx=capture-loser", "capture-player"]
+globals = { map = "map-world" }
+level = "native"
+
 # What they call: a city's level (0 to 2 by its size, as
 # scenario_city_level_max_size has them), whether it has an improvement that
 # is no wonder, small wonder, palace or of BLDG flags 0x1800 (C3X's

@@ -188,6 +188,10 @@ struct Game : View<Game, GameLayout> {
 	// flags: loading a saved game keeps its random state, where otherwise the
 	// generator is seeded from timeGetTime.
 	static constexpr uint32_t keep_random_state = 1u << 8;
+	// flags: cities may go over to another player by their culture (the
+	// culture flip, docs/re/cities.md) [community: the GAME section's rule
+	// "Allow Cultural Conversions"].
+	static constexpr uint32_t cultural_conversions = 1u << 15;
 	// preferences: the game autosaves at the start of the player's turn, and
 	// removes the autosaves at a new game's start.
 	static constexpr uint32_t autosaves = 1u << 1;

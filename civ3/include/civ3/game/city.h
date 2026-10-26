@@ -174,7 +174,7 @@ struct CityLayout {
 	uint8_t owner;                     // 0x028, a player
 	uint8_t unknown_29[3];             // 0x029, saved; nothing of the city's writes it
 	int32_t upkeep;                    // 0x02c, the improvements' maintenance, added to as they are
-	uint32_t status;                   // 0x030, flags [guess]
+	uint32_t status;                   // 0x030, flags: City::Status's, and others [guess]
 	uint32_t governor;                 // 0x034, the governor's settings, a bit each [likely]
 	uint32_t build_never;              // 0x038, the governor's kinds of builds it never makes, a bit each [likely]
 	uint32_t build_often;              // 0x03c, and those it makes often [likely]
@@ -307,6 +307,12 @@ struct City : View<City, CityLayout> {
 	// version 2 (and give one per improvement, 0), set CTPG up before 3 and
 	// clear extra_shields before 4.
 	static constexpr int32_t current_record_version = 4;
+
+	// Bits of `status`: civil disorder (set by 0x004c5600 / GOG 0x004bdff0
+	// with CIVIL_DISORDER, cleared with CIVIL_DISORDER_OVER; C3X's
+	// CSF_Civil_Disorder) and We Love the King Day (set by 0x004c5a40 / GOG
+	// 0x004be440 with WELOVEKING, cleared with WELOVEKINGOVER).
+	enum Status : uint32_t { civil_disorder = 1, celebrating = 2 };
 
 	// What `order` and the queue's entries are.
 	enum OrderType : int32_t { nothing = 0, improvement = 1, unit = 2 };
@@ -528,6 +534,17 @@ void renew_citizens(rc::Cpu& c, uint32_t depth, City city);
 void capture_citizens(rc::Cpu& c, City city, int32_t taker, int32_t loser, bool involuntary, bool converted);
 void release_animation(rc::Cpu& c, City city, bool force);
 
+// The culture flip (civ3/game/city_flip.cpp, docs/re/cities.md, "The
+// culture flip"), its test each turn: its grace counted down, or with the
+// game's cultural conversions, for a city that is not its owner's capital,
+// each other player's claim on it (its citizens and resisters of the
+// player's race and the player's territory around it, by its disorder or
+// celebration, the two players' culture and the units that quell it)
+// against a draw by the distances from the two capitals, and the city
+// offered to the first that wins it (players::capture_city). Whether it
+// went over.
+bool culture_flip(rc::Cpu& c, City city);
+
 } // namespace cities
 
 // A citizen under a player: owner_race and
@@ -582,5 +599,6 @@ CIV3_NATIVE(thiscall, civ3::cities::set_flip_grace, city_set_flip_grace);
 CIV3_NATIVE(thiscall, civ3::cities::set_default_governor, city_set_default_governor);
 CIV3_NATIVE(thiscall, civ3::cities::capture_citizens, city_capture_citizens);
 CIV3_NATIVE(thiscall, civ3::cities::release_animation, city_release_animation);
+CIV3_NATIVE(thiscall, civ3::cities::culture_flip, city_culture_flip);
 CIV3_NATIVE(thiscall, civ3::citizens::set_owner, citizen_set_owner);
 CIV3_NATIVE(thiscall, civ3::citizens::set_resisting, citizen_set_resisting);

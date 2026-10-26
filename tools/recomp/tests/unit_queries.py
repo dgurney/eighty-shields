@@ -259,7 +259,7 @@ def zoc(ctx: dict) -> bool:
 # The kinds of unit_move.py whose worlds are a move's.
 MOVE_WORLDS = {"move-unit", "move-owner", "move-map", "move-tile", "move-city", "move-colony", "move-airbase",
                "move-radar-tower", "move-outpost", "found-unit", "found-owner", "found-city", "capture-owner",
-               "capture-loser", "capture-city", "capture-citizen"}
+               "capture-loser", "capture-city", "capture-citizen", "flip-city"}
 
 
 def full(ctx: dict) -> bool:

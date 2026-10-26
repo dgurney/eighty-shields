@@ -205,6 +205,8 @@ order and register arguments as "<register>=<kind>":
   capture-unit, capture-player: a taker of a city of a founding's world
   with what the taking of a city reads beyond it, its loser, the city or
   a citizen of it, the unit that takes it and a player (unit_move.py);
+- flip-city: a city of a capture's world with what the culture flip reads
+  beyond it (unit_move.py);
 - bool: a byte's flag, 0 or 1, now and then with random high bytes;
 - one-of:<value>,...: one of the values (mostly, in random states); the
   edge states take bools' and one-of's edge cases from a hash of their
