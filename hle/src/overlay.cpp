@@ -818,9 +818,8 @@ void main_window() {
 		ImGui::End();
 		return;
 	}
-	ImGui::Text("%u fps", g_perf.last.game_frames);
-	help_marker("Frames a second that showed something new from the game. The game draws only when its screen "
-	            "changes, so this drops to 0 on a still screen; the overlay's own redraws don't count.");
+	// Not "fps": the game draws only what changes, so a still screen is 0.
+	ImGui::Text("%u screen updates/s", g_perf.last.game_frames);
 	if (clock::deterministic()) {
 		ImGui::SameLine();
 		ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), clock::watching() ? "watching: input stays here" : "deterministic: input stays here");
