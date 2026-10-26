@@ -184,3 +184,14 @@ steam = [0x004ab470, 0x004ac060, 0x004a7e80, 0x004a7a90, 0x004a8140, 0x004a86e0,
          0x004a9190, 0x004a9290, 0x004aa6f0, 0x004ae370, 0x004aef20, 0x00468fd0]
 gog = [0x004a47c0, 0x004a53a0, 0x004a12d0, 0x004a0ed0, 0x004a1590, 0x004a1ae0, 0x004a1cd0, 0x004a2460,
        0x004a2550, 0x004a2650, 0x004a3a70, 0x004a76b0, 0x004a8240, 0x004669a0]
+
+# Territory and visibility (#171, docs/re/map.md, "Territory", and
+# docs/re/players.md, "Sight" and "Trespassers"): the borders'
+# recomputation, a tile's change of hands, the bounce of trespassing units,
+# and what several areas call: the cities' claims (which the map view's
+# preview of a settler's borders calls too) and the player's sight bits in
+# the tiles.
+[subsystems.territory]
+title = "territory and visibility"
+issue = 171
+entries = ["territory_*", "sight_*"]

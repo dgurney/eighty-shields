@@ -2131,21 +2131,21 @@ args = ["ecx=claim-map", "claim-x", "claim-y"]
 globals = { map = "map-world" }
 level = "native"
 
-[map_stronger_claim]
+[territory_stronger_claim]
 steam = 0x005e2bf0
 gog = 0x005d3850
 args = ["ecx=claim-map", "claim-city", "claim-city"]
 globals = { map = "map-world" }
 level = "native"
 
-[map_claimant_at]
+[territory_claimant_at]
 steam = 0x005e3610
 gog = 0x005d4290
 args = ["ecx=claim-map", "claim-x", "claim-y"]
 globals = { map = "map-world" }
 level = "native"
 
-[map_hole_owner]
+[territory_hole_owner]
 steam = 0x005e36f0
 gog = 0x005d4370
 args = ["ecx=claim-map", "claim-x", "claim-y", "claim-neighbor", "claim-owner"]
@@ -2155,7 +2155,7 @@ level = "native"
 # A tile's change of hands and the borders' recomputation (#175), and the
 # bounce of a player's trespassing units (C3X's
 # Leader_bounce_trespassing_units).
-[map_give_tile]
+[territory_give_tile]
 steam = 0x005e2e50
 gog = 0x005d3ab0
 args = ["ecx=claim-map", "claim-x", "claim-y", "claim-owner"]
@@ -2163,7 +2163,7 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
-[map_recompute_borders]
+[territory_recompute_borders]
 steam = 0x005e3bb0
 gog = 0x005d4830
 args = ["ecx=claim-map"]
@@ -2171,7 +2171,7 @@ globals = { map = "map-world", claim_radii = "image" }
 returns = "none"
 level = "native"
 
-[player_bounce_trespassers]
+[territory_bounce_trespassers]
 steam = 0x00571790
 gog = 0x00565400
 args = ["ecx=bounce-player", "bounce-other"]
@@ -3018,84 +3018,84 @@ level = "native"
 # What a player knows and sees of the map (civ3/game/sight.cpp,
 # docs/re/players.md, "Sight"): the player's bits of a world's tiles, with
 # the main screen's player among the edge cases.
-[player_reveal_tile]
+[sight_reveal_tile]
 steam = 0x00567100
 gog = 0x0055b1a0
 args = ["ecx=world-player", "map-x", "map-y"]
 globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
 level = "native"
 
-[player_see_by_units]
+[sight_see_by_units]
 steam = 0x00566cf0
 gog = 0x0055ad90
 args = ["ecx=world-player", "map-x", "map-y"]
 globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
 level = "native"
 
-[player_unsee_by_units]
+[sight_unsee_by_units]
 steam = 0x00566ac0
 gog = 0x0055ab70
 args = ["ecx=world-player", "map-x", "map-y"]
 globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
 level = "native"
 
-[player_see_by_buildings]
+[sight_see_by_buildings]
 steam = 0x00566df0
 gog = 0x0055ae90
 args = ["ecx=world-player", "map-x", "map-y"]
 globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
 level = "native"
 
-[player_unsee_by_buildings]
+[sight_unsee_by_buildings]
 steam = 0x00566d50
 gog = 0x0055adf0
 args = ["ecx=world-player", "map-x", "map-y"]
 globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
 level = "native"
 
-[player_see_by_territory]
+[sight_see_by_territory]
 steam = 0x00566f90
 gog = 0x0055b030
 args = ["ecx=world-player", "map-x", "map-y"]
 globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
 level = "native"
 
-[player_unsee_by_territory]
+[sight_unsee_by_territory]
 steam = 0x00566ef0
 gog = 0x0055af90
 args = ["ecx=world-player", "map-x", "map-y"]
 globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
 level = "native"
 
-[player_see_by_air_recon]
+[sight_see_by_air_recon]
 steam = 0x005670a0
 gog = 0x0055b140
 args = ["ecx=world-player", "map-x", "map-y"]
 globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
 level = "native"
 
-[player_unsee_by_air_recon]
+[sight_unsee_by_air_recon]
 steam = 0x00566ff0
 gog = 0x0055b090
 args = ["ecx=world-player", "map-x", "map-y"]
 globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
 level = "native"
 
-[player_set_radar_cover]
+[sight_set_radar_cover]
 steam = 0x00566e50
 gog = 0x0055aef0
 args = ["ecx=world-player", "map-x", "map-y"]
 globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
 level = "native"
 
-[player_clear_radar_cover]
+[sight_clear_radar_cover]
 steam = 0x00566ea0
 gog = 0x0055af40
 args = ["ecx=world-player", "map-x", "map-y"]
 globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
 level = "native"
 
-[player_building_sees_tile]
+[sight_building_sees_tile]
 steam = 0x00566b60
 gog = 0x0055ac10
 args = ["ecx=world-player", "map-x", "map-y", "bool"]
@@ -3103,7 +3103,7 @@ globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
 returns = "al"
 level = "native"
 
-[player_refresh_unit_sight]
+[sight_refresh_unit_sight]
 steam = 0x00567430
 gog = 0x0055b4b0
 args = ["ecx=world-player"]

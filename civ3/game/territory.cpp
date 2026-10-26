@@ -564,9 +564,9 @@ void bounce_trespassers(Cpu& c, Player p, int32_t other) {
 
 } // namespace civ3::players
 
-CIV3_ADAPTER(map_stronger_claim, civ3::territory::stronger_claim);
-CIV3_ADAPTER(map_claimant_at, civ3::territory::claimant_at);
-CIV3_ADAPTER(map_hole_owner, civ3::territory::hole_owner);
-CIV3_ADAPTER(map_give_tile, civ3::territory::give_tile);
-CIV3_ADAPTER(map_recompute_borders, civ3::territory::recompute_borders);
-CIV3_ADAPTER(player_bounce_trespassers, civ3::players::bounce_trespassers);
+CIV3_ADAPTER(territory_stronger_claim, civ3::territory::stronger_claim);
+CIV3_ADAPTER(territory_claimant_at, civ3::territory::claimant_at);
+CIV3_ADAPTER(territory_hole_owner, civ3::territory::hole_owner);
+CIV3_ADAPTER(territory_give_tile, civ3::territory::give_tile);
+CIV3_ADAPTER(territory_recompute_borders, civ3::territory::recompute_borders);
+CIV3_ADAPTER(territory_bounce_trespassers, civ3::players::bounce_trespassers);

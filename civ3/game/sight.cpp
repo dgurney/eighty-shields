@@ -180,16 +180,16 @@ void refresh_unit_sight(Cpu& c, Player p) {
 
 } // namespace civ3::players
 
-CIV3_ADAPTER(player_reveal_tile, civ3::players::reveal_tile);
-CIV3_ADAPTER(player_see_by_units, civ3::players::see_by_units);
-CIV3_ADAPTER(player_unsee_by_units, civ3::players::unsee_by_units);
-CIV3_ADAPTER(player_see_by_buildings, civ3::players::see_by_buildings);
-CIV3_ADAPTER(player_unsee_by_buildings, civ3::players::unsee_by_buildings);
-CIV3_ADAPTER(player_see_by_territory, civ3::players::see_by_territory);
-CIV3_ADAPTER(player_unsee_by_territory, civ3::players::unsee_by_territory);
-CIV3_ADAPTER(player_see_by_air_recon, civ3::players::see_by_air_recon);
-CIV3_ADAPTER(player_unsee_by_air_recon, civ3::players::unsee_by_air_recon);
-CIV3_ADAPTER(player_set_radar_cover, civ3::players::set_radar_cover);
-CIV3_ADAPTER(player_clear_radar_cover, civ3::players::clear_radar_cover);
-CIV3_ADAPTER(player_building_sees_tile, civ3::players::building_sees_tile);
-CIV3_ADAPTER(player_refresh_unit_sight, civ3::players::refresh_unit_sight);
+CIV3_ADAPTER(sight_reveal_tile, civ3::players::reveal_tile);
+CIV3_ADAPTER(sight_see_by_units, civ3::players::see_by_units);
+CIV3_ADAPTER(sight_unsee_by_units, civ3::players::unsee_by_units);
+CIV3_ADAPTER(sight_see_by_buildings, civ3::players::see_by_buildings);
+CIV3_ADAPTER(sight_unsee_by_buildings, civ3::players::unsee_by_buildings);
+CIV3_ADAPTER(sight_see_by_territory, civ3::players::see_by_territory);
+CIV3_ADAPTER(sight_unsee_by_territory, civ3::players::unsee_by_territory);
+CIV3_ADAPTER(sight_see_by_air_recon, civ3::players::see_by_air_recon);
+CIV3_ADAPTER(sight_unsee_by_air_recon, civ3::players::unsee_by_air_recon);
+CIV3_ADAPTER(sight_set_radar_cover, civ3::players::set_radar_cover);
+CIV3_ADAPTER(sight_clear_radar_cover, civ3::players::clear_radar_cover);
+CIV3_ADAPTER(sight_building_sees_tile, civ3::players::building_sees_tile);
+CIV3_ADAPTER(sight_refresh_unit_sight, civ3::players::refresh_unit_sight);

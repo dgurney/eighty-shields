@@ -665,16 +665,16 @@ order of a few loads.
 |---|---|---|---|
 | `map_tile_unchecked(index)`: the map's slot 0x34, `tiles[index]` without a check | 0x005eb710 | 0x005dc1b0 | |
 | `map_tile_xy(x, y)`: the map's slot 0x30, `tile_at`'s index (`(width >> 1) * y + ((uint16)x >> 1)`, its low word) through slot 0x34 | 0x005eb720 | 0x005dc1c0 | |
-| `map_stronger_claim(a, b)`: of two cities, the one whose claim on a tile wins | 0x005e2bf0 | 0x005d3850 | 32,712 |
-| `map_claimant_at(x, y)`: the owner of the city at (x, y), or of the strongest claim among the 9 tiles around | 0x005e3610 | 0x005d4290 | 81 |
-| `map_hole_owner(x, y, index, owner)`: the hole-filling pass's owner for a tile, or 0 | 0x005e36f0 | 0x005d4370 | 618,957 |
+| `territory_stronger_claim(a, b)`: of two cities, the one whose claim on a tile wins | 0x005e2bf0 | 0x005d3850 | 32,712 |
+| `territory_claimant_at(x, y)`: the owner of the city at (x, y), or of the strongest claim among the 9 tiles around | 0x005e3610 | 0x005d4290 | 81 |
+| `territory_hole_owner(x, y, index, owner)`: the hole-filling pass's owner for a tile, or 0 | 0x005e36f0 | 0x005d4370 | 618,957 |
 
 All are thiscall on the map (0x009e9b6c / 0x009c736c); the stronger claim
 pops 8 bytes, the claimant 8, the hole's owner 0x10. The calls are the
 coverage build's over `golden.sh`'s sessions at 7c7ce0b; the lookups, which
 recompiled code calls through the vtable, have no count of their own there.
 
-**The stronger claim** (`map_stronger_claim`) compares, in order:
+**The stronger claim** (`territory_stronger_claim`) compares, in order:
 
 1. each city's culture of its own owner (`culture[owner]`, City+0x140 +
    4 * owner): the larger wins;
@@ -696,7 +696,7 @@ recompiled code calls through the vtable, have no count of their own there.
 A city is `a` or `b` as the caller passes them; the result is one of the
 two.
 
-**The claimant** (`map_claimant_at`) is `city_at(x, y)`'s owner where a
+**The claimant** (`territory_claimant_at`) is `city_at(x, y)`'s owner where a
 city is there. Otherwise it walks neighbor_offset's 0 to 8 (the tile and
 the 8 around it), wrapping the coordinates once where the map wraps and
 skipping a place off the map, and keeps the stronger claim of each city it
@@ -705,7 +705,7 @@ it returns the owner byte of the best (City+0x28), or 0 for none. The
 original keeps the offsets in y's argument slot (dx) and a local 4 below
 its entry esp (dy).
 
-**The hole's owner** (`map_hole_owner`) is what the borders'
+**The hole's owner** (`territory_hole_owner`) is what the borders'
 recomputation's second pass (#175) gives a tile without a territory or with
 the mark that the first pass leaves on a tile no city claims any more, bit
 18 of the features (`territory::unclaimed`, 0x40000):
@@ -725,15 +725,15 @@ The neighbours are looked up through the map's slot 0x30 (`map_tile_xy`).
 `index` and `owner` are the map view's preview of a settler's new borders
 (0x004e61e0, which passes the neighbour of the settler's city-to-be): with
 `index` above 0, the neighbour of that index (wrapped y first, then x)
-counts as `owner`'s, in place of its territory, where `map_claimant_at`
+counts as `owner`'s, in place of its territory, where `territory_claimant_at`
 finds no city around it or one of `owner`'s, if that neighbour is one of
 the four the pairs read. The recomputation passes 0 for both, and the
-preview's own call of `map_claimant_at` is the only one with an index.
+preview's own call of `territory_claimant_at` is the only one with an index.
 The offsets are locals 0xc and 8 below the entry esp.
 
 ### A tile changes hands
 
-`map_give_tile(x, y, player)` (0x005e2e50 / 0x005d3ab0, thiscall on the map,
+`territory_give_tile(x, y, player)` (0x005e2e50 / 0x005d3ab0, thiscall on the map,
 `ret 0xc`; 63,035 calls) gives a tile to a player, 0 for none, and is
 hand-written at `native` (`territory::give_tile`, #175). For a tile already
 the player's it does nothing. Otherwise, looking the tile up through the
@@ -777,7 +777,7 @@ recompiled. The golden master's borders session (#172) reaches each.
 
 ### The borders' recomputation
 
-`map_recompute_borders()` (0x005e3bb0 / 0x005d4830, thiscall on the map; 37
+`territory_recompute_borders()` (0x005e3bb0 / 0x005d4830, thiscall on the map; 37
 calls) gives every tile its territory from the cities' claims, hand-written
 at `native` (`territory::recompute_borders`). Its callers are direct calls:
 the city's creation (0x004b5280), `City_raze`, `City_recompute_cultural_level`
@@ -793,18 +793,18 @@ narrower than 2 would trap as `idiv` does), the count read again each time:
    the table at 0x0068d5e4 / 0x00670540 (0, 4, 10, 20, 36, 52, 82) indexed by
    the city's cultural level (`unknown_5c`, 1 to 6) unchecked. The first city
    found holds the claim; a later one takes it only where its claim wins
-   (`map_stronger_claim`) and its own offset is within the smallest
+   (`territory_stronger_claim`) and its own offset is within the smallest
    of the table's first six reaches that holds the first one's (the
    seventh, 82, where none does). A claimed tile goes to the city's owner
-   (`map_give_tile`); an unclaimed tile with a territory gets the mark,
+   (`territory_give_tile`); an unclaimed tile with a territory gets the mark,
    `set_flags(2, 0x40000, -1, -1)` (slot 0xe0).
 2. **The holes**, again and again while a tile changes: each tile without a
-   territory or with the mark takes the owner `map_hole_owner(x, y,
+   territory or with the mark takes the owner `territory_hole_owner(x, y,
    0, 0)` gives it, where that is not 0, and loses the mark
    (`clear_flags(2, 0x40000, -1, -1)`, slot 0xcc), whether or not the
-   owner is a new one; a new one gets the tile (`map_give_tile`).
+   owner is a new one; a new one gets the tile (`territory_give_tile`).
 3. **The tiles still marked** lose the mark and their territory
-   (`map_give_tile` with 0).
+   (`territory_give_tile` with 0).
 
 The offsets are locals 0x28 and 0x24 below the entry esp. Meanwhile it
 keeps three masks of players (bits 1 to 31, of the players in the game:

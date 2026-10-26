@@ -44,16 +44,16 @@ void refresh_unit_sight(rc::Cpu& c, Player p);
 
 } // namespace civ3::players
 
-CIV3_NATIVE(thiscall, civ3::players::reveal_tile, player_reveal_tile);
-CIV3_NATIVE(thiscall, civ3::players::see_by_units, player_see_by_units);
-CIV3_NATIVE(thiscall, civ3::players::unsee_by_units, player_unsee_by_units);
-CIV3_NATIVE(thiscall, civ3::players::see_by_buildings, player_see_by_buildings);
-CIV3_NATIVE(thiscall, civ3::players::unsee_by_buildings, player_unsee_by_buildings);
-CIV3_NATIVE(thiscall, civ3::players::see_by_territory, player_see_by_territory);
-CIV3_NATIVE(thiscall, civ3::players::unsee_by_territory, player_unsee_by_territory);
-CIV3_NATIVE(thiscall, civ3::players::see_by_air_recon, player_see_by_air_recon);
-CIV3_NATIVE(thiscall, civ3::players::unsee_by_air_recon, player_unsee_by_air_recon);
-CIV3_NATIVE(thiscall, civ3::players::set_radar_cover, player_set_radar_cover);
-CIV3_NATIVE(thiscall, civ3::players::clear_radar_cover, player_clear_radar_cover);
-CIV3_NATIVE(thiscall, civ3::players::building_sees_tile, player_building_sees_tile);
-CIV3_NATIVE(thiscall, civ3::players::refresh_unit_sight, player_refresh_unit_sight);
+CIV3_NATIVE(thiscall, civ3::players::reveal_tile, sight_reveal_tile);
+CIV3_NATIVE(thiscall, civ3::players::see_by_units, sight_see_by_units);
+CIV3_NATIVE(thiscall, civ3::players::unsee_by_units, sight_unsee_by_units);
+CIV3_NATIVE(thiscall, civ3::players::see_by_buildings, sight_see_by_buildings);
+CIV3_NATIVE(thiscall, civ3::players::unsee_by_buildings, sight_unsee_by_buildings);
+CIV3_NATIVE(thiscall, civ3::players::see_by_territory, sight_see_by_territory);
+CIV3_NATIVE(thiscall, civ3::players::unsee_by_territory, sight_unsee_by_territory);
+CIV3_NATIVE(thiscall, civ3::players::see_by_air_recon, sight_see_by_air_recon);
+CIV3_NATIVE(thiscall, civ3::players::unsee_by_air_recon, sight_unsee_by_air_recon);
+CIV3_NATIVE(thiscall, civ3::players::set_radar_cover, sight_set_radar_cover);
+CIV3_NATIVE(thiscall, civ3::players::clear_radar_cover, sight_clear_radar_cover);
+CIV3_NATIVE(thiscall, civ3::players::building_sees_tile, sight_building_sees_tile);
+CIV3_NATIVE(thiscall, civ3::players::refresh_unit_sight, sight_refresh_unit_sight);
