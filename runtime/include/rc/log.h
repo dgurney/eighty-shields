@@ -15,6 +15,12 @@ void log(LogLevel lvl, const char* fmt, ...) __attribute__((format(printf, 2, 3)
 #define RC_ERROR(...) ::rc::log(::rc::LogLevel::error, __VA_ARGS__)
 void set_log_level(LogLevel lvl);
 bool log_enabled(LogLevel lvl);
+LogLevel log_level();
+// Also hands each line that is logged, at its seconds since start, to `sink`
+// (the debug overlay's log window); called with the log's lock held, from any
+// thread. Null removes it.
+using LogSink = void (*)(LogLevel lvl, double t, const char* text);
+void set_log_sink(LogSink sink);
 [[noreturn]] void fatal(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 } // namespace rc

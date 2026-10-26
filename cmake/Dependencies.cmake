@@ -59,3 +59,28 @@ if(WIN32)
 else()
 	include(cmake/FFmpeg.cmake)
 endif()
+
+# Dear ImGui: the debug overlay (hle/include/hle/overlay.h), with its SDL3
+# platform backend and the SDL_GPU and SDL_Renderer backends the presenters
+# draw it with.
+option(CIV3_DEBUG_OVERLAY "Build the debug overlay (Dear ImGui), opened with the key left of 1" ON)
+if(CIV3_DEBUG_OVERLAY)
+	FetchContent_Declare(imgui
+		GIT_REPOSITORY https://github.com/ocornut/imgui.git
+		GIT_TAG v1.92.8
+		GIT_SHALLOW TRUE
+		# No CMake project of its own; the sources are listed below.
+		SOURCE_SUBDIR do-not-build)
+	FetchContent_MakeAvailable(imgui)
+	add_library(imgui STATIC
+		${imgui_SOURCE_DIR}/imgui.cpp
+		${imgui_SOURCE_DIR}/imgui_draw.cpp
+		${imgui_SOURCE_DIR}/imgui_tables.cpp
+		${imgui_SOURCE_DIR}/imgui_widgets.cpp
+		${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
+		${imgui_SOURCE_DIR}/backends/imgui_impl_sdlgpu3.cpp
+		${imgui_SOURCE_DIR}/backends/imgui_impl_sdlrenderer3.cpp)
+	target_include_directories(imgui SYSTEM PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+	target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
+	target_link_libraries(imgui PUBLIC SDL3::SDL3)
+endif()

@@ -13,10 +13,17 @@ std::mutex g_log_lock;
 LogLevel g_level = LogLevel::info;
 const auto g_start = std::chrono::steady_clock::now();
 const char* const kNames[] = {"trace", "debug", "info", "warn", "error"};
+LogSink g_sink = nullptr;
 } // namespace
 
 void set_log_level(LogLevel lvl) { g_level = lvl; }
 bool log_enabled(LogLevel lvl) { return lvl >= g_level; }
+LogLevel log_level() { return g_level; }
+
+void set_log_sink(LogSink sink) {
+	std::lock_guard lk(g_log_lock);
+	g_sink = sink;
+}
 
 void log(LogLevel lvl, const char* fmt, ...) {
 	if (lvl < g_level) return;
@@ -28,6 +35,7 @@ void log(LogLevel lvl, const char* fmt, ...) {
 	va_end(ap);
 	std::lock_guard lk(g_log_lock);
 	std::fprintf(stderr, "[%9.3f] %-5s %s\n", t, kNames[static_cast<int>(lvl)], buf);
+	if (g_sink) g_sink(lvl, t, buf);
 }
 
 void fatal(const char* fmt, ...) {

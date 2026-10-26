@@ -18,6 +18,7 @@
 #include "hle/display.h"
 #include "hle/gdi.h"
 #include "hle/hle.h"
+#include "hle/overlay.h"
 #include "hle/sound.h"
 #include "hle/timers.h"
 #include "platform/vfs.h"
@@ -513,6 +514,7 @@ bool host_input(const SDL_Event& ev) {
 
 void handle_event(const SDL_Event& ev) {
 	if (display::handle_event(ev)) return; // Alt+Enter
+	if (overlay::handle_event(ev)) return;
 	if (clock::watching() && host_input(ev)) return;
 	switch (ev.type) {
 	case SDL_EVENT_KEY_DOWN:

@@ -20,6 +20,7 @@
 #include "hle/display.h"
 
 #include "hle/config.h"
+#include "hle/overlay.h"
 #include "rc/runtime.h"
 
 #include "present_shaders.h"
@@ -29,6 +30,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
@@ -196,6 +198,7 @@ public:
 
 	~GpuPresenter() override {
 		if (!dev_) return;
+		overlay::shutdown();
 		if (screen_) SDL_ReleaseGPUTexture(dev_, screen_);
 		if (upload_) SDL_ReleaseGPUTransferBuffer(dev_, upload_);
 		if (sampler_) SDL_ReleaseGPUSampler(dev_, sampler_);
@@ -245,8 +248,12 @@ public:
 		}
 		const auto t1 = Clock::now();
 		if (damage) upload(cmd, *damage);
+		const int damage_xywh[4] = {damage ? damage->x : 0, damage ? damage->y : 0, damage ? damage->w : 0,
+		                            damage ? damage->h : 0};
+		const bool with_overlay = overlay::build(damage ? damage_xywh : nullptr);
+		if (with_overlay) overlay::prepare_gpu(cmd);
 		const auto t2 = Clock::now();
-		draw(cmd, target, static_cast<int>(tw), static_cast<int>(th));
+		draw(cmd, target, static_cast<int>(tw), static_cast<int>(th), with_overlay);
 		if (!SDL_SubmitGPUCommandBuffer(cmd)) return fail("SDL_SubmitGPUCommandBuffer");
 		const auto t3 = Clock::now();
 		// Where a slow present spent its time. The acquire can still stall
@@ -415,11 +422,14 @@ private:
 		}
 
 		const SDL_PropertiesID info = SDL_GetGPUDeviceProperties(dev_);
-		RC_INFO("presentation: SDL_GPU %s on %s (%s %s), present mode %s, %d frames in flight",
-		        SDL_GetGPUDeviceDriver(dev_), SDL_GetStringProperty(info, SDL_PROP_GPU_DEVICE_NAME_STRING, "?"),
-		        SDL_GetStringProperty(info, SDL_PROP_GPU_DEVICE_DRIVER_NAME_STRING, "?"),
-		        SDL_GetStringProperty(info, SDL_PROP_GPU_DEVICE_DRIVER_VERSION_STRING, ""), present_mode_name(mode_),
-		        cfg.frames_in_flight);
+		char desc[512];
+		std::snprintf(desc, sizeof desc, "SDL_GPU %s on %s (%s %s), present mode %s, %d frames in flight",
+		              SDL_GetGPUDeviceDriver(dev_), SDL_GetStringProperty(info, SDL_PROP_GPU_DEVICE_NAME_STRING, "?"),
+		              SDL_GetStringProperty(info, SDL_PROP_GPU_DEVICE_DRIVER_NAME_STRING, "?"),
+		              SDL_GetStringProperty(info, SDL_PROP_GPU_DEVICE_DRIVER_VERSION_STRING, ""),
+		              present_mode_name(mode_), cfg.frames_in_flight);
+		RC_INFO("presentation: %s", desc);
+		overlay::init_gpu(window, dev_, format_, desc);
 		return true;
 	}
 
@@ -475,8 +485,9 @@ private:
 		SDL_EndGPUCopyPass(copy);
 	}
 
-	// Clears `target` (w x h pixels) to black and draws the screen into it.
-	void draw(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, int w, int h) {
+	// Clears `target` (w x h pixels) to black and draws the screen into it,
+	// and the overlay over it if it has a frame.
+	void draw(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, int w, int h, bool with_overlay = false) {
 		SDL_GPUColorTargetInfo ct{};
 		ct.texture = target;
 		ct.clear_color = {0, 0, 0, 1};
@@ -504,6 +515,7 @@ private:
 			SDL_PushGPUFragmentUniformData(cmd, 0, &params, sizeof params);
 			SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
 		}
+		if (with_overlay) overlay::render_gpu(cmd, pass);
 		SDL_EndGPURenderPass(pass);
 	}
 
@@ -540,14 +552,18 @@ public:
 		// Waiting for vblank in SDL_RenderPresent would block the game thread;
 		// with VSync presents are paced to the refresh rate instead.
 		SDL_SetRenderVSync(r, SDL_RENDERER_VSYNC_DISABLED);
-		RC_INFO("presentation: SDL_Renderer %s, vsync %s", SDL_GetRendererName(r),
-		        config().vsync ? "paced (no waiting for vblank)" : "off");
+		char desc[160];
+		std::snprintf(desc, sizeof desc, "SDL_Renderer %s, vsync %s", SDL_GetRendererName(r),
+		              config().vsync ? "paced (no waiting for vblank)" : "off");
+		RC_INFO("presentation: %s", desc);
 		auto p = std::make_unique<RendererPresenter>();
 		p->renderer_ = r;
+		overlay::init_renderer(window, r, desc);
 		return p;
 	}
 
 	~RendererPresenter() override {
+		overlay::shutdown();
 		if (texture_) SDL_DestroyTexture(texture_);
 		if (renderer_) SDL_DestroyRenderer(renderer_);
 	}
@@ -572,6 +588,9 @@ public:
 		int w = 0, h = 0;
 		SDL_GetCurrentRenderOutputSize(renderer_, &w, &h);
 		draw(w, h);
+		const int damage_xywh[4] = {damage ? damage->x : 0, damage ? damage->y : 0, damage ? damage->w : 0,
+		                            damage ? damage->h : 0};
+		if (overlay::build(damage ? damage_xywh : nullptr)) overlay::render_renderer(renderer_);
 		SDL_RenderPresent(renderer_);
 		return Result::presented;
 	}
@@ -757,7 +776,8 @@ void damage(int x, int y, int w, int h) {
 
 void present(bool force) {
 	std::lock_guard lk(g_lock);
-	if (force) g_redraw = true;
+	overlay::note_call();
+	if (force || overlay::wants_frame()) g_redraw = true;
 	if (!g_ready || !g_shown || (!g_dirty && !g_redraw)) return;
 	// Swapchains and renderers belong to the window's thread.
 	if (!SDL_IsMainThread()) return;
@@ -771,12 +791,16 @@ void present(bool force) {
 	const auto start = Clock::now();
 	if (start - g_last_present < g_min_interval) return;
 	const Rect r = damage_rect();
-	const Result res = g_presenter->present(g_dirty ? &r : nullptr);
+	const bool had_damage = g_dirty;
+	const Result res = g_presenter->present(had_damage ? &r : nullptr);
 	if (res == Result::presented) {
 		g_dirty = g_redraw = false;
 		g_last_present = start;
 	}
 	note_present(start, res);
+	if (res != Result::failed)
+		overlay::note_present(res == Result::presented, std::chrono::duration<double>(Clock::now() - start).count(),
+		                      had_damage ? static_cast<uint64_t>(r.w) * r.h : 0);
 }
 
 bool handle_event(const SDL_Event& ev) {

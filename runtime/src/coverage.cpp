@@ -61,6 +61,14 @@ void attach(const ModuleDesc* desc) {
 		if (m.desc == desc) std::call_once(once, [] { at_process_exit(write_log); });
 }
 
+void snapshot(std::vector<Count>& out) {
+	out.clear();
+	for (const Counted& m : modules())
+		for (uint32_t i = 0; i < m.desc->function_count; ++i)
+			out.push_back({m.desc->name, m.desc->functions[i].addr, m.names[i],
+			               std::atomic_ref<uint64_t>(m.counts[i]).load(std::memory_order_relaxed)});
+}
+
 uint64_t& counter(HostFn fn) {
 	for (const Counted& m : modules())
 		for (uint32_t i = 0; i < m.desc->function_count; ++i)

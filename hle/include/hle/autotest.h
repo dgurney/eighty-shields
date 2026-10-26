@@ -32,6 +32,11 @@ inline constexpr uint32_t kScriptDevice = 0x43495633;
 // there; it counts the pointers it could only hash as not null.
 using ValueHash = uint64_t (*)(std::FILE* dump, uint64_t& elsewhere);
 void set_value_hash(ValueHash fn);
+ValueHash value_hash(); // null until registered
+// The memory's state hash, as `hash` logs it (without its dump).
+uint64_t memory_hash();
+// What `state` answers: the game time, idle or busy and where it waits, the cursor.
+std::string state_report();
 // With CIV3R_VALUE_COVERAGE, the guest memory the HLE has handed out (its own
 // blocks, HeapAlloc's, GlobalAlloc's and VirtualAlloc's commits), a line
 // each of `address size caller kind`, the caller the guest call's return

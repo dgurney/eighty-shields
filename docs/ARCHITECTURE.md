@@ -1477,6 +1477,14 @@ functions and sites of both releases.
   `./run.sh [--steam|--gog]` builds and runs against the checkout's `game_steam/`
   link (in `build/`) or `game_gog/` (in `build-gog/`).
 - `CIV3R_LOG=debug|trace` for more logging.
+- The debug overlay (`hle/include/hle/overlay.h`, Dear ImGui; the build option
+  `CIV3_DEBUG_OVERLAY`, on by default) opens with the key left of 1 (` or §):
+  presentation and runtime figures, the guest heaps, the random generators'
+  draws, the state hashes, the game's own debug mode, the value walk as a tree
+  to browse and search, the log, and with `CIV3_COVERAGE` the calls per second.
+  It only reads, but for the debug mode, which it leaves alone in deterministic
+  mode; there it keeps the host's input while open, and the script's input is
+  always the game's, so a session plays the same game with it open.
 - `CIV3R_SCRIPT="5000 shot /tmp/a.png; 6000 click 300 400; 7000 key RETURN; 9000 quit"`
   for scripted input and screenshots (game-screen coordinates, ms since
   start), or `CIV3R_SCRIPT=@<file>` with one step per line. The commands are

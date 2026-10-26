@@ -9,6 +9,7 @@
 
 #include <tlsf.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
@@ -163,6 +164,34 @@ void gfree(uint32_t a) {
 	internal_heap()->free(a);
 }
 uint32_t gsize(uint32_t a) { return internal_heap()->size_of(a); }
+
+std::vector<HeapStats> heap_stats() {
+	std::vector<HeapStats> out;
+	std::lock_guard lk(g_heaps_lock);
+	for (const auto& [handle, h] : g_heaps) {
+		HeapStats st{handle, h.get() == g_internal, 0, 0, 0, 0, 0, 0};
+		std::lock_guard hk(h->lock);
+		if (!h->tlsf) continue;
+		for (size_t i = 0; i < h->regions.size(); ++i) {
+			st.reserved += h->regions[i].second;
+			// The first pool follows the allocator's control structure.
+			void* pool = i == 0 ? tlsf_get_pool(h->tlsf) : rc::mem() + h->regions[i].first;
+			tlsf_walk_pool(pool, [](void*, size_t size, int used, void* user) {
+				auto& s = *static_cast<HeapStats*>(user);
+				if (used) {
+					s.used += size;
+					++s.used_blocks;
+				} else {
+					s.free += size;
+					++s.free_blocks;
+					s.largest_free = std::max<uint64_t>(s.largest_free, size);
+				}
+			}, &st);
+		}
+		out.push_back(st);
+	}
+	return out;
+}
 
 // ----------------------------------------------------------------- heaps
 

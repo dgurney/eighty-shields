@@ -15,6 +15,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <vector>
 
 namespace rc::coverage {
 
@@ -30,6 +31,16 @@ struct Module {
 // The counter of the function whose host code is `fn`; it exits if no module
 // has it.
 uint64_t& counter(HostFn fn);
+
+// Every function's count so far, of every module with counters (none without
+// the option), in the modules' order and their function tables'.
+struct Count {
+	const char* module;
+	uint32_t addr;
+	const char* name;
+	uint64_t calls;
+};
+void snapshot(std::vector<Count>& out);
 
 // Called as a module is registered (rc::register_module): the first one
 // with counters has them written at exit.

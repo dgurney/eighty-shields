@@ -882,6 +882,9 @@ void polled(const rc::Cpu& c) { looked(c); }
 void charged(uint64_t us) { g_idle.last_us += us; }
 
 void set_value_hash(ValueHash fn) { g_value_hash = fn; }
+ValueHash value_hash() { return g_value_hash; }
+uint64_t memory_hash() { return state_hash(nullptr, 0); }
+std::string state_report() { return report(); }
 
 bool save_screenshot(const std::string& path) {
 	const auto mode = display::current_mode();

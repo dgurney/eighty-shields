@@ -12,6 +12,7 @@
 #include <initializer_list>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace hle {
 
@@ -154,6 +155,16 @@ uint32_t galloc(uint32_t size, bool zero = true);
 void gfree(uint32_t addr);
 uint32_t gsize(uint32_t addr); // the size passed to galloc
 uint32_t gstrdup(std::string_view s);
+
+// The guest heaps' use, for the debug overlay: a walk of each heap's blocks
+// under its lock.
+struct HeapStats {
+	uint32_t handle;
+	bool internal; // galloc's
+	uint64_t reserved, used, free, largest_free;
+	uint32_t used_blocks, free_blocks;
+};
+std::vector<HeapStats> heap_stats();
 
 // ------------------------------------------------------- environment
 

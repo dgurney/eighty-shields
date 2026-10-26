@@ -192,12 +192,19 @@ target_link_libraries(platform PUBLIC rcruntime SDL3::SDL3)
 target_compile_options(platform PRIVATE ${CIV3_WARNINGS})
 
 file(GLOB HLE_SOURCES CONFIGURE_DEPENDS hle/src/*.cpp)
+if(NOT CIV3_DEBUG_OVERLAY)
+	list(REMOVE_ITEM HLE_SOURCES ${CMAKE_SOURCE_DIR}/hle/src/overlay.cpp)
+endif()
 # An OBJECT library so the self-registering API implementations are never
 # dropped by the linker.
 add_library(hle OBJECT ${HLE_SOURCES})
 target_include_directories(hle PUBLIC hle/include)
 target_link_libraries(hle PUBLIC platform rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype Threads::Threads)
 target_compile_options(hle PRIVATE ${CIV3_WARNINGS} -Wno-unused-parameter)
+if(CIV3_DEBUG_OVERLAY)
+	target_link_libraries(hle PUBLIC imgui)
+	target_compile_definitions(hle PUBLIC CIV3R_DEBUG_OVERLAY)
+endif()
 include(cmake/Shaders.cmake)
 
 add_executable(Civ3Remaster src/main.cpp)
@@ -235,8 +242,13 @@ endif()
 # The golden master's state hash by value (civ3/state/value_hash.cpp), a
 # testing aid that builds without overrides too: it walks the typed views,
 # with the release's globals.
-add_library(valuehash OBJECT civ3/state/value_hash.cpp)
+# The debug overlay's view of the game (civ3/state/debug_probe.cpp) builds
+# with it, for the same reasons.
+add_library(valuehash OBJECT civ3/state/value_hash.cpp civ3/state/debug_probe.cpp)
 target_include_directories(valuehash PRIVATE civ3/include hle/include ${RECOMP_OUT}/civ3)
+if(CIV3_DEBUG_OVERLAY)
+	target_compile_definitions(valuehash PRIVATE CIV3R_DEBUG_OVERLAY)
+endif()
 target_link_libraries(valuehash PRIVATE rcruntime)
 target_compile_definitions(valuehash PRIVATE CIV3_RELEASE_${release_upper})
 target_compile_options(valuehash PRIVATE ${CIV3_WARNINGS})
