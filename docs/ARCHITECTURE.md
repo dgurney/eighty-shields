@@ -1561,7 +1561,10 @@ functions and sites of both releases.
   It reads the saves the game compresses too, which it explodes.
   `tools/tests/savedebug.py [--off] save.SAV` turns the game's debug mode on
   or off in a save (the game object's `debug_bits`), keeping the file it
-  replaces as `save.SAV.bak`.
+  replaces as `save.SAV.bak`. What debug mode can do (create units, give
+  gold and techs, add buildings to any city and work a foreign city's
+  screen) is in `docs/re/debug.md`; its see-everything bit changes the AI's
+  choices too, so a save set up in it is saved again with `--off`.
 - `CIV3R_WATCH=1`, with `CIV3R_DETERMINISTIC=1` in a window, is for watching
   a scripted session: the virtual clock sleeps rather than run ahead of the
   host's (time it fell behind is not made up), the sound it renders plays,
