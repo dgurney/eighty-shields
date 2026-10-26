@@ -589,7 +589,7 @@ str_unknown = { steam = 0x0074cb3c, gog = 0x0072fb00, size = 8 }
 # The constants of Steam's CULT constructor, which GOG's compiler folded,
 # and 100.0 of the happiness's percentages, which GOG has too.
 float_100 = { steam = 0x006861a0, gog = 0x00669088, size = 4 }
-float_half = { steam = 0x00682414, size = 4 }
+float_half = { steam = 0x00682414, gog = 0x006653b4, size = 4 }
 # The section readers' messages of the data they set up for older files,
 # the error keys of counts they do not expect, the text labels' table and
 # buffer, and the civilopedia entries of the jobs TFRM's reader adds.
@@ -683,11 +683,19 @@ str_unit_destroyed = { steam = 0x0074bfb0, gog = 0x0072ef68, size = 14 }
 str_their_units_captured = { steam = 0x0074bf9c, gog = 0x0072ef54, size = 19 }
 str_their_unit_captured = { steam = 0x0074bf88, gog = 0x0072ef40, size = 18 }
 # The object of the map's directions between places (map_direction's
-# `this`, which it does not read), and the network game's bytes by city
+# `this`, which it does not read, and the workers' animations'), and the
+# network game's bytes by city
 # that a capture on a city's tile clears on the host [guess: a city's
 # pending change].
 map_directions = { steam = 0x00757de8, gog = 0x0073da40 }
 mp_city_flags = { steam = 0x007e10d4, gog = 0x007c6d34, size = 0x200 }
+# The workers' jobs' (#181): 1.5, the rate of a civilization of fast workers,
+# the forest's shields of the RULE section, the key of the warning of a job
+# that replaces an improvement, and the message of a forest's shields.
+float_1_5 = { steam = 0x00683b3c, gog = 0x00666ae4, size = 4 }
+scenario_forest_shields = { steam = 0x009e9a7c, gog = 0x009c727c }
+str_mimimi = { steam = 0x00749928, gog = 0x0072c9b4, size = 7 }
+str_harvest_forest = { steam = 0x006a1ab8, gog = 0x00684ac4, size = 15 }
 str_space = { steam = 0x006a0fd0, gog = 0x00683fd0, size = 2 }
 str_close_paren = { steam = 0x006a0fd4, gog = 0x00683fd4, size = 2 }
 str_open_paren = { steam = 0x006a0fd8, gog = 0x00683fd8, size = 2 }
@@ -4576,6 +4584,185 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
+# The workers' jobs (#181, civ3/game/worker_jobs.cpp, docs/re/units.md,
+# "Workers' jobs", docs/re/map.md, "The terrain's change"): a worker's rate
+# and the turns left of its job, a turn of its work (C3X's
+# Unit_work_simple_job), the jobs' ends that make an airfield, a radar
+# tower or an outpost, whether a player can do a job at a tile and has its
+# resources (C3X's Leader_can_do_worker_job and
+# Leader_has_resources_for_job_at), the overlays a job adds, a tile's change
+# of terrain (C3X's Map_change_tile_terrain) and the base terrains around a
+# corner; and the makers of the airbase, radar tower and outpost
+# (civ3/game/map_buildings.cpp, docs/re/map.md, "The buildings' makers").
+[unit_job_rate]
+steam = 0x005c1d10
+gog = 0x005b33c0
+args = ["ecx=move-unit", "move-job"]
+globals = { map = "map-world", float_1_5 = "image", float_half = "image" }
+level = "native"
+
+[unit_job_turns_left]
+steam = 0x005d5520
+gog = 0x005c66d0
+args = ["ecx=move-unit", "move-job"]
+globals = { map = "map-world", float_1_5 = "image", float_half = "image" }
+level = "native"
+
+[unit_work_simple_job]
+steam = 0x004638c0
+gog = 0x00461470
+args = ["ecx=move-unit", "move-job"]
+globals = { map = "map-world", float_1_5 = "image", float_half = "image", str_harvest_forest = "image" }
+returns = "none"
+level = "native"
+
+[unit_build_airfield]
+steam = 0x005c20e0
+gog = 0x005b3790
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_build_radar_tower]
+steam = 0x005c2190
+gog = 0x005b3840
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_build_outpost]
+steam = 0x005c2240
+gog = 0x005b38f0
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[player_can_do_worker_job]
+steam = 0x0056b030
+gog = 0x0055efa0
+args = ["ecx=move-owner", "move-job", "move-x", "move-y", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5", str_mimimi = "image" }
+returns = "al"
+level = "native"
+
+[player_has_resources_for_job]
+steam = 0x0056af50
+gog = 0x0055eeb0
+args = ["ecx=move-owner", "move-job", "move-x", "move-y"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[tile_set_flags_by]
+steam = 0x005e97b0
+gog = 0x005da240
+args = ["ecx=move-tile", "move-flags-kind", "move-flags", "move-x", "move-y", "move-finder"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[map_change_tile_terrain]
+steam = 0x005e4e20
+gog = 0x005d59e0
+args = ["ecx=move-map", "move-terrain", "move-x", "move-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[map_corner_base_terrains]
+steam = 0x005fb630
+gog = 0x005ebdc0
+args = ["ecx=move-map", "move-x", "move-y"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_add_airbase]
+steam = 0x00573110
+gog = 0x00566d50
+args = ["ecx=move-owner", "move-x", "move-y", "move-building-id", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_add_radar_tower]
+steam = 0x00573450
+gog = 0x00567080
+args = ["ecx=move-owner", "move-x", "move-y", "move-building-id"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[player_add_outpost]
+steam = 0x00573780
+gog = 0x005673a0
+args = ["ecx=move-owner", "move-x", "move-y", "move-building-id"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+# What they call: the worker's animation of its job and its idle one, the
+# tile's bonuses of a mine and a road (C3X's Tile_get_mining_bonus and
+# Tile_get_road_bonus), the trade net's link of a tile to a city (C3X's
+# Trade_Net_is_tile_connected_to_city), and the airbase's, radar tower's and
+# outpost's constructors and placements: the fields, the overlay bit, the
+# owner's sight and, for an airbase that asks, the trade net's resources.
+[unit_set_worker_animation]
+steam = 0x00406e40
+gog = 0x004068e0
+recompiled = true
+
+[unit_clear_worker_animation]
+steam = 0x00406f20
+gog = 0x004069c0
+recompiled = true
+
+[tile_mining_bonus]
+steam = 0x005eb410
+gog = 0x005dbec0
+recompiled = true
+
+[tile_road_bonus]
+steam = 0x005eb460
+gog = 0x005dbf10
+recompiled = true
+
+[trade_net_tile_connected]
+steam = 0x0058be40
+gog = 0x0057f130
+recompiled = true
+
+[airfield_construct]
+steam = 0x005ea260
+gog = 0x005dad00
+recompiled = true
+
+[airfield_place]
+steam = 0x005ea2e0
+gog = 0x005dad80
+recompiled = true
+
+[radar_tower_construct]
+steam = 0x005ead10
+gog = 0x005db7d0
+recompiled = true
+
+[radar_tower_place]
+steam = 0x005ead90
+gog = 0x005db850
+recompiled = true
+
+[outpost_construct]
+steam = 0x005ea780
+gog = 0x005db230
+recompiled = true
+
+[outpost_place]
+steam = 0x005ea800
+gog = 0x005db2b0
+recompiled = true
+
 [unit_type_has_action]
 steam = 0x00439310
 gog = 0x00437730
@@ -4590,9 +4777,7 @@ returns = "al"
 level = "native"
 
 # What they call: the type a city upgrades a unit type to, or -1 [likely],
-# whether a city's telepad can carry a unit, the player's worker job and
-# its resources at a tile (C3X's Leader_can_do_worker_job and
-# Leader_has_resources_for_job_at, #181), a unit's road to a tile, whether
+# whether a city's telepad can carry a unit, a unit's road to a tile, whether
 # the map refuses a colony or a city at a tile (0 where not), and whether a
 # tile has fresh water near it [likely].
 [city_upgrade_type]
@@ -4603,16 +4788,6 @@ recompiled = true
 [city_can_teleport]
 steam = 0x004c8510
 gog = 0x004c0f00
-recompiled = true
-
-[player_can_do_worker_job]
-steam = 0x0056b030
-gog = 0x0055efa0
-recompiled = true
-
-[player_has_resources_for_job]
-steam = 0x0056af50
-gog = 0x0055eeb0
 recompiled = true
 
 [unit_can_build_road_to_tile]

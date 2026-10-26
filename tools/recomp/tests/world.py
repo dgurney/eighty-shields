@@ -173,7 +173,8 @@ TILE_WORLD_SLOTS = {0xB8: "tile_get_landmass", 0x1C: "tile_has_camp", 0xB4: "til
                     0x94: "tile_get_rivers", 0x78: "tile_is_landmark", 0xAC: "tile_get_features",
                     0x3C: "tile_has_goody_hut", 0x84: "tile_has_radar", 0x18: "tile_has_airfield",
                     0x4C: "tile_has_outpost", 0xBC: "tile_get_building", 0x9C: "tile_get_resource",
-                    0xB0: "tile_get_barbarian_tribe"}
+                    0xB0: "tile_get_barbarian_tribe", 0xC4: "tile_base_terrain", 0x50: "tile_has_pollution",
+                    0x54: "tile_has_craters", 0x58: "tile_has_pollution_or_craters", 0x00: "tile_terrain_flags"}
 TILE_OVERLAYS_SLOT = 0xA8
 # has_building, city_owner and building_owner: gen_overrides' guests
 # tile_has_building_guest, tile_city_owner_guest and tile_building_owner_guest.
@@ -181,9 +182,12 @@ TILE_HAS_BUILDING_SLOT, TILE_CITY_OWNER_SLOT, TILE_BUILDING_OWNER_SLOT = 0x68, 0
 # terrain_type's, which is_water calls: gen_overrides' guest tile_terrain_type.
 TILE_TERRAIN_TYPE_SLOT = 0xC8
 # set_flags and clear_flags: gen_overrides' callback thiscall4; the setters
-# of the building, the camp's tribe and the resource: thiscall1.
+# of the building, the camp's tribe, the resource, the landmark and
+# unknown_24: thiscall1; the terrain a job changes it to: thiscall0; and
+# set_terrain_at: gen_overrides' guest tile_set_terrain.
 TILE_SET_FLAGS_SLOT, TILE_CLEAR_FLAGS_SLOT = 0xE0, 0xCC
-TILE_SETTER_SLOTS = (0xF8, 0xDC, 0xEC)
+TILE_SETTER_SLOTS = (0xF8, 0xDC, 0xEC, 0x7C, 0xF0)
+TILE_TERRAIN_RULE_SLOT, TILE_SET_TERRAIN_SLOT = 0x11C, 0x128
 # The vtable's slots (map.h's Tile::slot_count), and the most distinct tiles
 # of a world's map, which its tiles point to.
 TILE_SLOTS = 0x134 // 4

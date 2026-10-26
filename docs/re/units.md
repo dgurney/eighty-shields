@@ -952,6 +952,114 @@ and unit; the game's code they call outside the hand-written (the new city
 and unit, the main screen, the network game, the tech's unlocking) is
 stubbed.
 
+## Workers' jobs
+
+A worker's jobs (#181) are `native` in both releases
+(`civ3/game/worker_jobs.cpp`, `civ3::units`, `civ3::players`, `civ3::tile`),
+the same code in both but for frames; the terrain's change and the makers
+of the buildings are the map's (`docs/re/map.md`, "The terrain's change"
+and "The buildings' makers"). The jobs are TFRM's indices
+(`biq::WorkerJob::Job`): 0 a mine, 1 irrigation, 2 a fortress, 3 a road, 4
+a railroad, 5 planting a forest, 6 clearing a forest, 7 clearing wetlands,
+8 clearing pollution or craters, 9 an airfield, 10 a radar tower, 11 an
+outpost, 12 a barricade. The map holds a record of 0x14 bytes for each from
+0x44 (`MapJob`): the overlay bits it adds and takes off, those the tile
+must have, its TFRM record, and -1 or not for whether it changes the
+terrain.
+
+| Function | Steam / GOG | What |
+|---|---|---|
+| `job_rate(job)` | 0x005c1d10 / 0x005b33c0 | (`ret 4`, eax) below; `job` is not read |
+| `job_turns_left(job)` (C3X's `get_worker_remaining_turns_to_complete`) | 0x005d5520 / 0x005c66d0 | (`ret 4`, eax) below |
+| `work_simple_job(job)` (`Unit_work_simple_job`) | 0x004638c0 / 0x00461470 | (`ret 4`) below |
+| `build_airfield()`, `build_radar_tower()`, `build_outpost()` | 0x005c20e0, 0x005c2190, 0x005c2240 / 0x005b3790, 0x005b3840, 0x005b38f0 | the owner's new building at the worker's place (`add_airbase(x, y, -1, 1)`, `add_radar_tower(x, y, -1)`, `add_outpost(x, y, -1)`), the map redrawn where the worker is on the screen (`main_screen_unit_on_screen`) and the screen player has explored the tile, and the worker despawned (`unit_despawn(0, 1, 0, 0, 0, 0, 0)`) |
+| player's `can_do_worker_job(job, x, y, ask)` (`Leader_can_do_worker_job`) | 0x0056b030 / 0x0055efa0 | (`ret 0x10`, al) below |
+| player's `has_resources_for_job(job, x, y)` (`Leader_has_resources_for_job_at`) | 0x0056af50 / 0x0055eeb0 | (`ret 0xc`, al) for a road always; else for each of the job's two resources (TFRM 0x4c) that is not -1, a city of the player's (by `owner`) linked to (x, y) (`trade_net_tile_connected`, 0x0058be40) that has it (`city_has_resource`) |
+| tile's `set_flags_by(kind, mask, x, y, unit)` | 0x005e97b0 / 0x005da240 | (`ret 0x14`) for kind 0, the unit's job's end for the airfield's, outpost's and radar tower's bits of the mask, in that order; then the tile's `set_flags(kind, mask, x, y)` |
+
+**`job_rate`** is the owner's government's worker rate (GOVT 0x1c0), as a
+float, half again (1.5) for a civilization of trait 5 (its `has_trait`,
+vtable slot 0), stored as a float; then doubled where the owner knows a
+tech of flag 0x40000 (`player_knows_tech_with_flags`), halved for a unit
+of another race than its owner's, times its type's `worker_strength`, and
+truncated (`_ftol`): at least 1.
+
+**`job_turns_left`**: the cost is the job's TFRM `turns` (by the map's
+record of the job) times the tile's `tile_movement_cost`; less the unit's
+rate where it has moves left (`max_move_points` above `moves_used`); less,
+for each unit on the tile on the job, its `job_progress`, and for each
+other one its rate where it has moves left, whose rate adds to the rates.
+The turns are the rest over the rates, plus 1, plus 2 where the division
+leaves a remainder (`idiv`, which faults for rates of 0).
+
+**`work_simple_job`**: on a city's tile the worker stops (`unit_set_state(0)`).
+A computer's worker, or an automated one (`automated`), stops for enemies
+near (`player_find_enemy_near(x, y, 1, !has_ability(0x11), 0, 1, 0, 0x31,
+0)`, the flag a `sete cl` above what ecx held). Otherwise the turn's work:
+`job_progress` plus its rate, `job` the job, `moves_used` its moves, and
+the job's animation (0x00406e40) where the screen player is in the game.
+Once the `job_progress` of the units on the tile on the job reaches the
+cost (TFRM `turns` times `tile_movement_cost`), the job is done: those
+units' progress is 0 and job -1, and units whose orders are the job's (job
++ 2) stop. Then, of the tile:
+
+- a job its TERR record names (`worker_job`) changes the terrain
+  (`change_tile_terrain` with the tile's slot 0x11c), a forest planted on
+  tundra (base terrain 3) first a pine forest (features bit 21);
+- a fortress or barricade on a building's tile removes its airbase
+  (`airfield_remove(1)`), radar tower and outpost;
+- planting or clearing a forest or wetlands takes the landmark off;
+- the jobs but clearing a forest, wetlands or pollution set `unknown_24` 0;
+- the job's bits to take off are cleared (`clear_flags(0, removes, x, y)`),
+  clearing pollution taking the craters (0x100) where the tile has them and
+  no pollution, and its bits to add are set (`set_flags_by(0, adds, x, y,
+  unit)`), which ends the jobs of the buildings;
+- a forest cleared for the first time (features bit 28 unset) gives RULE's
+  forest shields to the first city of the owner's among neighbor_offset's 1
+  to 20 that takes them (`city_can_take_outside_shields(0)`), up to its
+  order's cost (`city_order_cost`, asked twice where the sum is not
+  below), with status bit 0x10, and tells the screen player
+  (HARVEST_FOREST, with the city's name and the shields); the tile gets
+  bit 28 either way.
+
+The map is redrawn where the worker is on the screen and the tile
+explored, as the airfield's job, and the worker's animation idle
+(0x00406f20).
+
+**`can_do_worker_job`** first looks up the popup form (`get_popup_form`).
+The job's own conditions: an airfield or outpost not in another player's
+territory and allowed by the terrain (TERR 0x7c, 0x7e); a radar tower in
+the player's own territory and allowed (0x7f); a mine where the tile's
+mining bonus (0x005eb410, C3X's `Tile_get_mining_bonus`) is not 0;
+irrigation where its irrigation bonus is not 0 and fresh water is near
+(`map_near_fresh_water(x, y, 1)`) or the player knows a tech of flag 2; a
+road or railroad where its road bonus (0x005eb460) is not 0; clearing
+damage where the tile has pollution or craters; a fortress where the
+terrain allows forts (0x7d); a barricade where it does and the tile has a
+fortress and no barricade. Then for every job: no city on the tile; its
+tech (TFRM 0x48) -1, or known, the tech count itself counting as not
+known; none of the bits it adds on the tile already, all it needs there; a
+job that changes the terrain in the player's or no one's territory and
+named by the terrain's record; and the resources
+(`has_resources_for_job`). Outside a network game, with `ask` and the
+player at the screen, the player confirms (MIMIMI, `popup_show(0, 0)` not
+0) each job's improvement that the job takes off (a job whose adds have
+bits the tile has of the job's removes, its TFRM name as the text), or
+else, building an airfield, radar tower or outpost by a colony
+(`tile_has_colony`), the colony's warning (the text label 0xad0 / GOG
+0xacc).
+
+The tester runs them in the moves' worlds (`tools/recomp/tests/unit_move.py`)
+with the TERR and TFRM records whole, the map's records of the jobs, the
+units on the tile at work on a few jobs, base terrains that TERR records
+have, and the buildings' lists of a few shapes; the world's tiles' slots
+of the terrain's change (`set_terrain_at` a guest that sets the type, and
+the base terrain for a land base or water, as the game's does) and the
+game's code they call outside the hand-written (the animations, the
+bonuses, the trade net's link, the makers and the buildings' constructors
+and placements) are stubbed. Now and then the map's tiles are laid as a
+checkerboard of four base terrains, where a change of terrain stays.
+
 ## Hand-written
 
 The base's constructor, the unit's and the record's size, write and read

@@ -22,6 +22,9 @@
 
 namespace civ3 {
 
+struct Player;
+struct Unit;
+
 // The objects of the lists of the colonies, airbases, radar towers and
 // outposts, by the tile's `building` (docs/re/map.md, "The tile's other
 // methods"), as far as the tile reads them: the same in both releases.
@@ -238,6 +241,16 @@ void remove_airbase(rc::Cpu& c, MapBuilding b, bool recompute);
 void transfer_airbase(rc::Cpu& c, MapBuilding b, int32_t player);
 void remove_radar_tower(rc::Cpu& c, MapBuilding b);
 void remove_outpost(rc::Cpu& c, MapBuilding b);
+// The player's new airbase, radar tower or outpost at (x, y) (docs/re/map.md,
+// "The buildings' makers"): none where the tile has one already or where
+// `id` names one of its list; else put in its list at `id`, or in a new
+// slot for -1, the tile's building, the owner's and the game's counts one
+// more, and the object placed (its own method: the overlay bit, the
+// owner's sight and, for an airbase with `recompute`, the trade net's
+// resources). The airbase's maker returns it.
+MapBuilding add_airbase(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id, bool recompute);
+void add_radar_tower(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id);
+void add_outpost(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id);
 
 } // namespace civ3::buildings
 
@@ -247,8 +260,28 @@ namespace civ3::map {
 // and its list the building its id names.
 void remove_radar_tower(rc::Cpu& c, Map m, int32_t x, int32_t y);
 void remove_outpost(rc::Cpu& c, Map m, int32_t x, int32_t y);
+// The terrain of (x, y) changed (civ3/game/worker_jobs.cpp, docs/re/map.md,
+// "The terrain's change"): set (the tile's set_terrain_at), and where its
+// base terrain changes, set back unless each of the four groups of tiles
+// whose corner it is has four base terrains; else its neighbours drawn
+// anew.
+void change_tile_terrain(rc::Cpu& c, Map m, int32_t terrain, int32_t x, int32_t y);
+// How many base terrains the four tiles around the corner at (x, y) have:
+// those at (x, y - 1), (x - 1, y), (x + 1, y) and (x, y + 1), a coast's
+// (11) where off the map, unwrapped.
+int32_t corner_base_terrains(rc::Cpu& c, Map m, int32_t x, int32_t y);
 
 } // namespace civ3::map
+
+namespace civ3::tile {
+
+// The overlay bits a worker's job adds (civ3/game/worker_jobs.cpp): for kind
+// 0, an airfield's, outpost's or radar tower's makes its object (the unit's
+// job's end, units::build_airfield and the others), then the tile's
+// set_flags.
+void set_flags_by(rc::Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y, Unit u);
+
+} // namespace civ3::tile
 
 CIV3_NATIVE(thiscall, civ3::buildings::remove_colony, colony_remove);
 CIV3_NATIVE(thiscall, civ3::buildings::remove_airbase, airfield_remove);
@@ -257,6 +290,12 @@ CIV3_NATIVE(thiscall, civ3::buildings::remove_radar_tower, radar_tower_remove);
 CIV3_NATIVE(thiscall, civ3::buildings::remove_outpost, outpost_remove);
 CIV3_NATIVE(thiscall, civ3::map::remove_radar_tower, map_remove_radar_tower);
 CIV3_NATIVE(thiscall, civ3::map::remove_outpost, map_remove_outpost);
+CIV3_NATIVE(thiscall, civ3::buildings::add_airbase, player_add_airbase);
+CIV3_NATIVE(thiscall, civ3::buildings::add_radar_tower, player_add_radar_tower);
+CIV3_NATIVE(thiscall, civ3::buildings::add_outpost, player_add_outpost);
+CIV3_NATIVE(thiscall, civ3::map::change_tile_terrain, map_change_tile_terrain);
+CIV3_NATIVE(thiscall, civ3::map::corner_base_terrains, map_corner_base_terrains);
+CIV3_NATIVE(thiscall, civ3::tile::set_flags_by, tile_set_flags_by);
 CIV3_NATIVE(thiscall, civ3::tile::terrain_flags, tile_terrain_flags);
 CIV3_NATIVE(thiscall, civ3::tile::set_land_base, tile_set_land_base);
 CIV3_NATIVE(thiscall, civ3::tile::set_water_base, tile_set_water_base);

@@ -20,7 +20,25 @@ registers the kinds among its combined ones, whose edge cases combine:
   or any;
 - move-player: a player: mostly one of the world's, else -1, 0, the unit's
   owner or any;
-- move-state: an order (Unit::State): mostly one set_state treats apart.
+- move-state: an order (Unit::State): mostly one set_state treats apart;
+- move-job: a worker job (biq::WorkerJob::Job), mostly one of the units on
+  the unit's tile;
+- move-tile: the tile of the unit's place or a neighbour's, which makes the
+  world as move-unit does;
+- move-flags-kind, move-flags: the kind of a tile's flags (mostly 0, the
+  overlays) and a mask of a few overlay bits, the airfield's, radar tower's
+  and outpost's now and then;
+- move-terrain: a terrain type, mostly one of the 14, more often a base;
+- move-building-id: a building's id: mostly -1, else one of its list's, one
+  past its last or any small one.
+
+For the workers' jobs the world has the terrains' and the jobs' records
+whole, the map's records of the jobs and a vtable of its lookups and redraw,
+the units on the tile at work on jobs, base terrains that TERR records have
+and tiles of few overlays, the unit's tile mostly without a city and its
+owner mostly a person's, and the buildings' lists of a few shapes: without
+slots, full, or with room and free slots. Now and then a move-map's tiles
+are four of its pool laid as a checkerboard of base terrains.
 
 The kinds but the first need it first among the arguments (ecx), but for
 move-direction and move-state, which need none."""
@@ -83,15 +101,37 @@ MOVE_IDS = 0x44268
 # The governments (GOVT, 0x1e8 bytes) and their military police limit.
 GOVERNMENTS, GOVERNMENT_SIZE, GOVERNMENT_POLICE = 4, 0x1E8, 0x1AC
 STATES = (0, 1, 0x0F, 0x10, 0x1F, 0x20, 0x21, 0x22)
+# The workers' jobs (worker_jobs.cpp): the units' moves used, work and job;
+# the TERR records whole (0xf0 bytes: the movement costs, small, the job
+# that changes the terrain, the
+# dword of the cities', colonies' and impassable bytes, the bytes that allow
+# an airfield, a fort, an outpost and a radar tower); the TFRM records whole
+# (0x74 bytes: turns, tech and resources); the map's records of the jobs
+# (0x14 bytes from 0x44: adds, removes, needs, TFRM, changes_terrain) and
+# its vtable's tile lookups and redraw; the governments' worker rate; the
+# unit types' worker strength; the tiles' terrain dword, whose bits 8 to 11
+# are the base terrain, one a TERR record has, and their features, whose bit
+# 28 is a forest's harvest.
+UNIT_MOVES_USED, UNIT_JOB_PROGRESS, UNIT_JOB = 0x50, 0x54, 0x58
+TERR_SIZE, TERRS, TERR_JOB, TERR_CITIES, TERR_ALLOW = 0xF0, 16, 0x70, 0x78, 0x7C
+TERR_MOVEMENT, TERR_LANDMARK_MOVEMENT = 0x5C, 0xA0
+TFRM_SIZE, TFRM_TURNS = 0x74, 0x44
+MAP_JOBS, MAP_JOB_SIZE, MAP_TILE_XY, MAP_TILE_UNCHECKED, MAP_REDRAW, MAP_SLOTS = 0x44, 0x14, 0x30, 0x34, 0x80, 0x24
+GOVERNMENT_WORKER_RATE, TYPE_WORKER_STRENGTH, TILE_TERRAIN, TILE_FEATURES = 0x1C0, 0x12C, 0x2C, 0x30
+FOREST, HARVESTED = 7, 0x10000000
+JOBS = 13
+JOB_BITS = (1, 2, 4, 8, 0x10, 0x40, 0x100, 0x10000000, AIRFIELD, RADAR, OUTPOST)
+BASES = (0, 1, 2, 3, 11, 12, 13)
 BUILDINGS = {"move-colony": "colony_list", "move-airbase": "airbase_list", "move-radar-tower": "radar_tower_list",
              "move-outpost": "outpost_list"}
 KINDS = {"move-unit": 4, "move-x": 4, "move-y": 1, "move-direction": 3, "move-player": 4, "move-state": len(STATES),
-         "move-owner": 2, "move-map": 1, "move-hut-kind": 8, "move-done": 2, "move-finder": 2, "move-type": 3} | \
-    {k: 2 for k in BUILDINGS}
+         "move-owner": 2, "move-map": 1, "move-hut-kind": 8, "move-done": 2, "move-finder": 2, "move-type": 3,
+         "move-job": 3, "move-tile": 2, "move-flags-kind": 3, "move-flags": 2, "move-terrain": 2,
+         "move-building-id": 4} | {k: 2 for k in BUILDINGS}
 # The kinds that make the world, which a world's first argument is.
-FIRST = ("move-unit", "move-owner", "move-map") + tuple(BUILDINGS)
+FIRST = ("move-unit", "move-owner", "move-map", "move-tile") + tuple(BUILDINGS)
 GUESTS = {k: unit_commands.GUESTS["command-unit"] + (("thiscall2", None), ("thiscall6", None), ("thiscall0", None))
-          for k in ("move-unit", "move-owner", "move-map") + tuple(BUILDINGS)}
+          for k in FIRST}
 
 
 def w32(st, a: int, v: int):
@@ -176,11 +216,24 @@ def buildings(rng: random.Random, lay, st, places: dict[str, int], ctx: dict, ux
                 w16(st, t + TILE_BUILDING, k)
                 if flag:
                     w32(st, t + TILE_OVERLAYS, unit_queries.read32(st, t + TILE_OVERLAYS) | flag)
-        w32(st, places[name] + 4, place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)))
-        w32(st, places[name] + 0x08, M32)
-        w32(st, places[name] + 0x0C, 0)
-        w32(st, places[name] + 0x10, COLONIES - 1)
+        list_of(rng, lay, st, places[name], items)
         ctx["buildings"][name] = objects
+
+
+def list_of(rng: random.Random, lay, st, at: int, items: list[int]):
+    """The list at `at` of the items (id_list.h), as the game has one: now
+    and then without slots, else with room for a few more now and then, its
+    empty slots free now and then."""
+    if rng.random() < 0.1:
+        st.write(at + 4, struct.pack("<IIiii", 0, M32, 0, -1, 0))
+        return
+    spare = rng.choice((0, 0, 2, 5))
+    free = [k for k, i in enumerate(items) if i == 0 and rng.random() < 0.6]
+    entries = bytearray(b"".join(struct.pack("<iI", -1, i) for i in items + [0] * spare))
+    for k, slot in enumerate(free):
+        struct.pack_into("<i", entries, 8 * slot, free[k + 1] if k + 1 < len(free) else -1)
+    st.write(at + 4, struct.pack("<Iiiii", place(lay, st, bytes(entries)), free[0] if free else -1, len(free),
+                                 len(items) - 1, len(items) + spare))
 
 
 def finds(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict):
@@ -355,6 +408,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         govs = bytearray(rng.randbytes(GOVERNMENT_SIZE * GOVERNMENTS))
         for g in range(GOVERNMENTS):
             struct.pack_into("<i", govs, GOVERNMENT_SIZE * g + GOVERNMENT_POLICE, rng.choice((0, 0, 1, 3)))
+            struct.pack_into("<I", govs, GOVERNMENT_SIZE * g + GOVERNMENT_WORKER_RATE,
+                             rng.choice((1, 1, 2, 3, 0)) if rng.random() < 0.95 else rng.getrandbits(32))
         w32(st, places["scenario_governments"], place(lay, st, bytes(govs)))
     # What a city's happiness, which a military unit's police change,
     # reads as city_turn.py's worlds have it: the rules it divides by and
@@ -377,8 +432,131 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     # The network game's queue of moves holds the unit now and then.
     if "mp_object" in places and rng.random() < 0.3:
         w32(st, places["mp_object"] + MOVE_IDS + 4 * rng.randrange(4), unit_queries.read32(st, u + 0x20))
+    jobs(rng, lay, st, places, guests, ctx)
     ctx["move"] = {"unit": u}
     return u
+
+
+def jobs(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict):
+    """What the workers' jobs read beyond the moves' world."""
+    q, r, m = ctx["query"], ctx["unit-rules"], ctx["world-map"]
+    if "scenario_terrains" in places:
+        terrs = bytearray(rng.randbytes(TERR_SIZE * TERRS))
+        for k in range(TERRS):
+            at = TERR_SIZE * k
+            job = rng.choice((M32, M32, rng.randrange(JOBS))) if rng.random() < 0.95 else rng.getrandbits(32)
+            impassable = lambda: rng.choice((0, 0, 0, 1)) if rng.random() < 0.95 else rng.randrange(256)
+            struct.pack_into("<I", terrs, at + TERR_JOB, job)
+            for cost in (TERR_MOVEMENT, TERR_LANDMARK_MOVEMENT):
+                struct.pack_into("<I", terrs, at + cost,
+                                 rng.choice((1, 1, 2, 3)) if rng.random() < 0.95 else rng.getrandbits(32))
+            struct.pack_into("<I", terrs, at + TERR_CITIES,
+                             rng.getrandbits(16) | impassable() << 16 | impassable() << 24)
+            terrs[at + TERR_ALLOW:at + TERR_ALLOW + 4] = bytes(rng.choice((0, 1, 1)) for _ in range(4))
+        w32(st, places["scenario_terrains"], place(lay, st, bytes(terrs)))
+    if "scenario_worker_jobs" in places:
+        tfrm = bytearray(rng.randbytes(TFRM_SIZE * JOBS))
+        for j in range(JOBS):
+            turns = rng.choice((1, 1, 2, 4, 10)) if rng.random() < 0.95 else rng.getrandbits(32)
+            tech = M32 if rng.random() < 0.3 else rng.randrange(unit_commands.TECHS + 1)
+            resources = [M32 if rng.random() < 0.7 else rng.randrange(4) for _ in range(2)]
+            struct.pack_into("<4I", tfrm, TFRM_SIZE * j + TFRM_TURNS, turns, tech, *resources)
+        w32(st, places["scenario_worker_jobs"], place(lay, st, bytes(tfrm)))
+    # The map's words, which gen_overrides writes over the map global's.
+    bits = lambda share: sum(b for b in JOB_BITS if rng.random() < share)
+    map_words = {}
+    for j in range(JOBS):
+        record = (bits(0.2), bits(0.2), bits(0.05) if rng.random() < 0.5 else 0,
+                  j if rng.random() < 0.9 else rng.randrange(JOBS), M32 if rng.random() < 0.6 else j)
+        for k, v in enumerate(record):
+            map_words[(MAP_JOBS + MAP_JOB_SIZE * j) // 4 + k] = v
+    words = [rng.getrandbits(32) for _ in range(MAP_SLOTS)]
+    words[MAP_TILE_XY // 4] = guests["copy:map_tile_xy"].entry
+    words[MAP_TILE_UNCHECKED // 4] = guests["copy:map_tile_unchecked"].entry
+    words[MAP_REDRAW // 4] = guests["thiscall0"].entry
+    map_words[0] = place(lay, st, b"".join(w.to_bytes(4, "little") for w in words))
+    ctx["map-words"] = map_words
+    # Base terrains that TERR records have, the land's and the water's, and
+    # few overlays but the buildings', huts and camps tiles() gave.
+    kept = HUT | CAMP | AIRFIELD | RADAR | OUTPOST
+    for t in m["pool"] + [m["dummy"]]:
+        terrain = unit_queries.read32(st, t + TILE_TERRAIN) & ~0xF00
+        w32(st, t + TILE_TERRAIN, terrain | rng.choice(BASES) << 8)
+        if rng.random() < 0.9:
+            overlays = unit_queries.read32(st, t + TILE_OVERLAYS) & kept
+            w32(st, t + TILE_OVERLAYS, overlays | sum(b for b in JOB_BITS if b & ~kept and rng.random() < 0.1))
+    # The unit's tile mostly without a city, its owner mostly a person's
+    # and the screen player's now and then.
+    if on_map(m, q["x"], q["y"]) and rng.random() < 0.85:
+        w16(st, unit_queries.tile_of(m, q["x"], q["y"]) + unit_commands.TILE_CITY, -1)
+    if rng.random() < 0.7:
+        game = places["game"] + unit_commands.GAME_HUMANS
+        w32(st, game, unit_queries.read32(st, game) | 1 << q["owner"])
+    if "screen_player" in places and rng.random() < 0.5:
+        w32(st, places["screen_player"], q["owner"])
+    for t in range(r["n"]):
+        v = rng.choice((1.0, 1.0, 2.0, 0.5, 1.5)) if rng.random() < 0.95 else None
+        st.write(r["types"] + unit_queries.TYPE_SIZE * t + TYPE_WORKER_STRENGTH,
+                 struct.pack("<f", v) if v is not None else rng.randbytes(4))
+    # The units at work: on a few jobs, some with their orders; the unit's
+    # tile now and then a forest, and its terrain's record mostly naming
+    # one of them, as a job that changes the terrain.
+    work = [rng.randrange(JOBS) for _ in range(2)]
+    if on_map(m, q["x"], q["y"]):
+        t = unit_queries.tile_of(m, q["x"], q["y"])
+        terrain = unit_queries.read32(st, t + TILE_TERRAIN)
+        if rng.random() < 0.5:
+            terrain = terrain & ~0xF000 | FOREST << 12
+            w32(st, t + TILE_TERRAIN, terrain)
+            w32(st, t + TILE_FEATURES, unit_queries.read32(st, t + TILE_FEATURES) & ~HARVESTED
+                if rng.random() < 0.7 else unit_queries.read32(st, t + TILE_FEATURES))
+        if "scenario_terrains" in places and rng.random() < 0.7:
+            records = unit_queries.read32(st, places["scenario_terrains"])
+            w32(st, records + TERR_SIZE * (terrain >> 12 & 15) + TERR_JOB, work[0])
+    for v in [q["unit"]] + q["stack"] + q["near"]:
+        job = rng.choice(work + [M32]) if rng.random() < 0.95 else rng.getrandbits(32)
+        w32(st, v + UNIT_JOB, job)
+        w32(st, v + UNIT_JOB_PROGRESS, rng.choice((0, 1, 3, 10, 30)) if rng.random() < 0.95 else rng.getrandbits(32))
+        w32(st, v + UNIT_MOVES_USED, rng.choice((0, 0, 3, 6, 9)))
+        if job != M32 and rng.random() < 0.3:
+            w32(st, v + UNIT_STATE, job + 2)
+    if "scenario_forest_shields" in places:
+        w32(st, places["scenario_forest_shields"], rng.choice((0, 10, 20, M32)))
+    ctx["jobs"] = work
+
+
+def job_world(rng: random.Random, st, ctx: dict, places: dict[str, int]):
+    """What a job's checks ask of a world a job is asked of, as a worker's
+    world mostly has it: the owner's techs known, the screen player the
+    owner, and (by move-x) the job's tile without a city."""
+    q = ctx["query"]
+    ctx["job-tile"] = True
+    if rng.random() < 0.7:
+        known = unit_queries.read32(st, places["game"] + unit_commands.GAME_KNOWN)
+        for t in range(unit_commands.TECHS + 1):
+            w32(st, known + 4 * t, unit_queries.read32(st, known + 4 * t) | 1 << q["owner"])
+    if "screen_player" in places and rng.random() < 0.7:
+        w32(st, places["screen_player"], q["owner"])
+
+
+def checkerboard(rng: random.Random, st, ctx: dict):
+    """The map's tiles four of the pool, each of its own base terrain, laid
+    so that the four tiles around each corner are one of each: the case
+    where a change of terrain keeps a new base terrain."""
+    m = ctx["world-map"]
+    if len(m["pool"]) < 4:
+        return
+    four = rng.sample(m["pool"], 4)
+    # Not coast, which the corners off the map count as.
+    for t, base in zip(four, rng.sample([b for b in BASES if b != 0xB], 4)):
+        w32(st, t + TILE_TERRAIN, unit_queries.read32(st, t + TILE_TERRAIN) & ~0xF00 | base << 8)
+    half = m["width"] >> 1
+    for i in range(len(m["tiles"])):
+        y = i // half
+        x = 2 * (i % half) + (y & 1)
+        t = four[((x + y) >> 1 & 1) * 2 + ((x - y) >> 1 & 1)]
+        m["tiles"][i] = t
+        w32(st, m["array"] + 4 * i, t)
 
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
@@ -394,12 +572,33 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "move-type":
         e = edge if edge is not None else rng.choices(range(3), (8, 1, 1))[0]
         return [rng.randrange(4), 0, M32][e]
-    if base in ("move-owner", "move-map") + tuple(BUILDINGS) and "move" not in ctx:
+    if base == "move-job":
+        e = edge if edge is not None else rng.choices(range(3), (6, 3, 1))[0]
+        if "jobs" in ctx:
+            job_world(rng, st, ctx, places)
+        return [ctx["jobs"][0] if "jobs" in ctx else 0, rng.randrange(JOBS), JOBS - 1][e]
+    if base == "move-flags-kind":
+        e = edge if edge is not None else rng.choices(range(3), (8, 1, 1))[0]
+        return [0, 1, 2][e]
+    if base == "move-flags":
+        e = edge if edge is not None else rng.choices(range(2), (4, 1))[0]
+        return sum(b for b in JOB_BITS if rng.random() < 0.2) | (rng.choice((AIRFIELD, RADAR, OUTPOST)) if e else 0)
+    if base == "move-terrain":
+        e = edge if edge is not None else rng.choices(range(2), (9, 1))[0]
+        return [rng.choice(BASES) if rng.random() < 0.6 else rng.randrange(14), rng.randrange(16)][e]
+    if base in ("move-owner", "move-map", "move-tile") + tuple(BUILDINGS) and "move" not in ctx:
         make_world(rng, lay, st, places, guests, ctx, None)
+    if base == "move-tile":
+        q, m = ctx["query"], ctx["world-map"]
+        e = edge if edge is not None else rng.choices(range(2), (3, 1))[0]
+        x, y = (q["x"], q["y"]) if e == 0 else rng.choice(neighbours(q["x"], q["y"]))
+        return unit_queries.tile_of(m, x, y) if on_map(m, x, y) else m["dummy"]
     if base == "move-owner":
         e = edge if edge is not None else rng.choices(range(2), (3, 1))[0]
         return places["players"] + PLAYER_SIZE * (ctx["query"]["owner"] if e == 0 else rng.randrange(PLAYERS))
     if base == "move-map":
+        if rng.random() < 0.6:
+            checkerboard(rng, st, ctx)
         return places["map"]
     if base in BUILDINGS:
         objects = ctx["buildings"][BUILDINGS[base]]
@@ -415,6 +614,11 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         ctx["move-to"] = [rng.choice(neighbours(q["x"], q["y"])), (q["x"], q["y"]),
                           (rng.choice((-1, m["width"])), rng.randrange(m["height"])),
                           (rng.getrandbits(32), rng.getrandbits(32))][e]
+        x, y = ctx["move-to"]
+        if ctx.get("job-tile") and on_map(m, x, y) and rng.random() < 0.8:
+            t = unit_queries.tile_of(m, x, y)
+            w16(st, t + unit_commands.TILE_CITY, -1)
+            st.write(t + TILE_TERRITORY, bytes([rng.choice((0, q["owner"]))]))
         return ctx["move-to"][0] & M32
     if base == "move-y":
         if "move-to" not in ctx:
@@ -426,6 +630,9 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "move-done":
         e = edge if edge is not None else rng.choices(range(2), (9, 1))[0]
         return place(lay, st, bytes([e, rng.randrange(256), 0, 0]))
+    if base == "move-building-id":
+        e = edge if edge is not None else rng.choices(range(4), (8, 3, 2, 1))[0]
+        return [M32, rng.randrange(COLONIES), COLONIES, rng.randrange(COLONIES + 8)][e]
     if base == "move-finder":
         e = edge if edge is not None else rng.choices(range(2), (4, 1))[0]
         return [q["unit"], 0][e]

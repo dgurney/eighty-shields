@@ -205,7 +205,10 @@ struct PlayerLayout {
 	int8_t unknown_11b5;               // 0x11b5, -1 from the constructor
 	uint8_t pad1[2];
 	float unknown_11b8[4];             // 0x11b8
-	int32_t unknown_11c8[7];           // 0x11c8, [1] the score where Game::flags has 0x26000 (the Hall of Fame's)
+	int32_t airbase_count;             // 0x11c8, as players_airbase_count
+	int32_t unknown_11cc[4];           // 0x11cc, [0] the score where Game::flags has 0x26000 (the Hall of Fame's)
+	int32_t radar_tower_count;         // 0x11dc, as players_radar_tower_count
+	int32_t outpost_count;             // 0x11e0, as players_outpost_count
 	uint8_t unknown_11e4[32];          // 0x11e4
 	char password[0x108];              // 0x1204, a multiplayer game's [guess: its length]
 	uint8_t unknown_130c;              // 0x130c
@@ -310,7 +313,10 @@ static_assert(offsetof(PlayerLayout, customisation) == 0x10fc);
 static_assert(offsetof(PlayerLayout, arrays_allocated) == 0x11b4);
 static_assert(offsetof(PlayerLayout, unknown_11b5) == 0x11b5);
 static_assert(offsetof(PlayerLayout, unknown_11b8) == 0x11b8);
-static_assert(offsetof(PlayerLayout, unknown_11c8) == 0x11c8);
+static_assert(offsetof(PlayerLayout, airbase_count) == 0x11c8);
+static_assert(offsetof(PlayerLayout, unknown_11cc) == 0x11cc);
+static_assert(offsetof(PlayerLayout, radar_tower_count) == 0x11dc);
+static_assert(offsetof(PlayerLayout, outpost_count) == 0x11e0);
 static_assert(offsetof(PlayerLayout, unknown_11e4) == 0x11e4);
 static_assert(offsetof(PlayerLayout, password) == 0x1204);
 static_assert(offsetof(PlayerLayout, unknown_130c) == 0x130c);
@@ -366,8 +372,9 @@ struct Player : View<Player, PlayerLayout> {
 	            science_rate, tax_rate, relations, unknown_b30, unknown_bb0, unknown_c30, unknown_cb0, at_war,
 	            unknown_d50, unknown_d70, unknown_d90, unknown_db0, unknown_e30, contact, treaties, unknown_fb0,
 	            unknown_1030, unknown_10b0, unknown_10f8, customisation, arrays_allocated, unknown_11b5,
-	            unknown_11b8, unknown_11c8, unknown_11e4, password, unknown_130c, unknown_130d, unknown_1330,
-	            unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0, unknown_14f0, unknown_1510, unknown_1530,
+	            unknown_11b8, airbase_count, unknown_11cc, radar_tower_count, outpost_count, unknown_11e4, password,
+	            unknown_130c, unknown_130d, unknown_1330, unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0,
+	            unknown_14f0, unknown_1510, unknown_1530,
 	            record_version, unknown_15b4, unknown_15b8, unknown_15c8, unknown_15cc, unknown_15d0, unknown_15d4,
 	            unknown_15d8, building_counts, unknown_15e0, unknown_15e4, unknown_15e8, unknown_15ec,
 	            unit_type_counts, unknown_15f4, unknown_15f8, unknown_15fc, unknown_1600, unknown_1604,
@@ -498,6 +505,16 @@ void take_goody_hut(rc::Cpu& c, Player p, int32_t x, int32_t y, Unit u);
 void capture_camp(rc::Cpu& c, Player p, int32_t x, int32_t y);
 void spawn_at_capital(rc::Cpu& c, Player p, int32_t type);
 
+// Its workers' jobs (civ3/game/worker_jobs.cpp, docs/re/units.md, "Workers'
+// jobs"): whether it can do a job at (x, y), by the job's own conditions,
+// the tech, the overlays the job needs and conflicts with, the territory
+// and terrain of a job that changes it, and its resources; with `ask`, the
+// screen player outside a network game confirms a job that replaces an
+// improvement or builds by a colony. Whether a city of its connected to
+// (x, y) has each resource the job needs.
+bool can_do_worker_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t y, bool ask);
+bool has_resources_for_job(rc::Cpu& c, Player p, int32_t job, int32_t x, int32_t y);
+
 } // namespace players
 
 } // namespace civ3
@@ -515,3 +532,5 @@ CIV3_NATIVE(thiscall, civ3::players::hut_outcome, player_hut_outcome);
 CIV3_NATIVE(thiscall, civ3::players::take_goody_hut, player_take_goody_hut);
 CIV3_NATIVE(thiscall, civ3::players::capture_camp, player_capture_camp);
 CIV3_NATIVE(thiscall, civ3::players::spawn_at_capital, player_spawn_at_capital);
+CIV3_NATIVE(thiscall, civ3::players::can_do_worker_job, player_can_do_worker_job);
+CIV3_NATIVE(thiscall, civ3::players::has_resources_for_job, player_has_resources_for_job);

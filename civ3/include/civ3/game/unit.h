@@ -516,6 +516,19 @@ bool can_pillage(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 void destroy_tile_improvements(rc::Cpu& c, Unit u, bool bombard, int32_t x, int32_t y, int32_t player);
 uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player);
 
+// A worker's jobs (civ3/game/worker_jobs.cpp, docs/re/units.md, "Workers'
+// jobs"): its rate of work, at least 1, the same for every job; the turns
+// left of a job at its tile, with the work of the units there on it; a
+// turn of work, which once the units' work reaches the job's cost carries
+// the job out; and the end of the airfield's, radar tower's and outpost's
+// jobs, the building made and the worker gone.
+int32_t job_rate(rc::Cpu& c, Unit u, int32_t job);
+int32_t job_turns_left(rc::Cpu& c, Unit u, int32_t job);
+void work_simple_job(rc::Cpu& c, Unit u, int32_t job);
+void build_airfield(rc::Cpu& c, Unit u);
+void build_radar_tower(rc::Cpu& c, Unit u);
+void build_outpost(rc::Cpu& c, Unit u);
+
 } // namespace units
 
 namespace biq::unit_type {
@@ -580,6 +593,12 @@ CIV3_NATIVE(thiscall, civ3::units::step, unit_step);
 CIV3_NATIVE(thiscall, civ3::units::can_pillage, unit_can_pillage);
 CIV3_NATIVE(thiscall, civ3::units::destroy_tile_improvements, unit_destroy_tile_improvements);
 CIV3_NATIVE(thiscall, civ3::units::capture_units, unit_capture_units);
+CIV3_NATIVE(thiscall, civ3::units::job_rate, unit_job_rate);
+CIV3_NATIVE(thiscall, civ3::units::job_turns_left, unit_job_turns_left);
+CIV3_NATIVE(thiscall, civ3::units::work_simple_job, unit_work_simple_job);
+CIV3_NATIVE(thiscall, civ3::units::build_airfield, unit_build_airfield);
+CIV3_NATIVE(thiscall, civ3::units::build_radar_tower, unit_build_radar_tower);
+CIV3_NATIVE(thiscall, civ3::units::build_outpost, unit_build_outpost);
 
 namespace civ3::units {
 

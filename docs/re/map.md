@@ -508,6 +508,71 @@ of another owner; a pillage (`docs/re/units.md`, "Huts, camps and
 captures") removes them with the overlay; a
 player's end and the workers' jobs (#181) make and remove them too.
 
+## The buildings' makers
+
+An airbase, a radar tower and an outpost are made by thiscall methods of
+the player, `native` in both releases (#181, `civ3/game/map_buildings.cpp`,
+`civ3::buildings`), the same code in both but for the order of a few
+instructions. Their callers are the workers' jobs' ends (`docs/re/units.md`,
+"Workers' jobs"), with id -1, and 0x005e17b0, which reads a scenario's
+buildings with their ids.
+
+| Function | Steam / GOG | What |
+|---|---|---|
+| `add_airbase(x, y, id, recompute)` (`player_add_airbase`) | 0x00573110 / 0x00566d50 | (`ret 0x10`, eax) the airbase or 0 |
+| `add_radar_tower(x, y, id)` (`player_add_radar_tower`) | 0x00573450 / 0x00567080 | (`ret 0xc`) |
+| `add_outpost(x, y, id)` (`player_add_outpost`) | 0x00573780 / 0x005673a0 | (`ret 0xc`) |
+
+Each makes none where the tile has its kind already (`has_airfield(0)`,
+`has_radar(0)`, `has_outpost(0)`). Its object (0x34 bytes for an airbase,
+0x30 for the others: `operator new` and the constructors 0x005ea260,
+0x005ead10, 0x005ea780 / GOG 0x005dad00, 0x005db7d0, 0x005db230) goes into
+its list by the list's insert, inlined: at `id`, none where the slot holds
+an object already, the list given its first 100 slots where it has none
+(`id_list_reset`), grown (`id_list_grow`) until `id` fits, the slots
+between the last and `id` made free, and the slot taken off the free list;
+or for -1, the first free slot or one past the last (grown where the list
+is full and none is free), filled even where the memory is short. A slot
+below `last` that holds the base's address alone (an object at 0) has it
+handed to the deferred deletion and takes the new one. Then the player's
+count (player 0x11c8, 0x11dc or 0x11e0, by the player's address) and the
+game's are one more, the tile's building is the id (`set_building`), and
+the object is placed (0x005ea2e0, 0x005ead90, 0x005ea800 / GOG 0x005dad80,
+0x005db850, 0x005db2b0: its id, place and owner, the overlay bit, the
+owner's sight of the tiles around, and for an airbase whose `recompute` is
+set, the trade net's resources). An airbase's maker returns it, or 0; the
+others return what eax last held, which their callers do not read.
+
+## The terrain's change
+
+`change_tile_terrain(terrain, x, y)` (C3X's `Map_change_tile_terrain`,
+0x005e4e20 / 0x005d59e0, `ret 0xc`, thiscall on the map) is `native` in
+both releases (#181, `civ3/game/worker_jobs.cpp`), the same code in both.
+It notes the tile's base terrain and terrain type, sets the new terrain
+(the tile's `set_terrain_at(terrain, x, y)`, slot 0x128), and where the
+base terrain is still the same returns. Otherwise it looks at the four
+groups of tiles that meet at the tile's corners, by
+`corner_base_terrains` (0x005fb630 / 0x005ebdc0, `ret 8`), at (x + i / 2 -
+i % 2, y + (i + 1) / 2 - 1) for i of 0 to 3; unless each of the four has
+four base terrains it sets the old terrain type back. Where each has, it
+marks the 8 neighbours (`set_flags(2, 0x400000, -1, -1)` on those on the
+map, wrapped as the map wraps), calls the map's vtable slot 0x80 [guess: a
+redraw], and clears the mark again. As read, the change of a base terrain
+stays only where all four groups have four base terrains each [guess:
+whether that was meant]; the hand-written code keeps it.
+
+`corner_base_terrains(x, y)` counts the distinct base terrains (the tiles'
+`base_terrain()`) of the tiles at (x, y - 1), (x - 1, y), (x + 1, y) and
+(x, y + 1), through the map's vtable lookup (slot 0x30), unwrapped; a tile
+off the map counts as coast (0xb). It counts them in an array of 14 dwords
+on its frame: a base terrain of 14 or 15, which no TERR record has, would
+write past it (14 into its return address), which the hand-written code
+does not do.
+
+The workers' jobs change the terrain where the tile's TERR record names
+the job (`worker_job`, 0x70) to the terrain its `terrain_rule_70` slot
+(0x11c) gives.
+
 ## The coordinate helpers
 
 All are the same instructions in both releases (`recomp.match`).

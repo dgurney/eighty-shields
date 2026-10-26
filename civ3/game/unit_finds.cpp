@@ -537,7 +537,7 @@ void spawn_at_capital(rc::Cpu& c, Player p, int32_t type) {
 	const Game game = the_game(c);
 	if (!(game.player_bits() & bit(p.id())) || !(game.flags() & flag_games)) return;
 	if (p.city_count() <= 0) {
-		p.unknown_11c8()[2] += 1;
+		p.unknown_11cc()[1] += 1;
 		return;
 	}
 	const City capital{c.mem, IdList(c, globals::city_list).object(p.capital())};

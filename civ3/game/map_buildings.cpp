@@ -1,11 +1,14 @@
-// The removals of the colonies, airbases, radar towers and outposts and an
-// airbase's change of owner (civ3/include/civ3/game/tile.h, docs/re/map.md,
-// "The buildings' removals"). The code is the same in both releases but for
-// the frames below.
+// The removals of the colonies, airbases, radar towers and outposts, an
+// airbase's change of owner and the makers of the last three
+// (civ3/include/civ3/game/tile.h, docs/re/map.md, "The buildings' removals"
+// and "The buildings' makers"). The code is the same in both releases but
+// for the frames below.
 //
 // The original reads the owners' counts through the players_ globals,
-// indexed by the owner, and the owner's sight through its address; the
-// hand-written code does the same, as the tester keeps the two apart.
+// indexed by the owner, where it removes a building, and through the
+// player's address where it makes one, and the owner's sight through its
+// address; the hand-written code does the same, as the tester keeps the two
+// apart.
 // neighbor_offset's offsets stay where the original's frame has them, and
 // the calls are below them.
 
@@ -20,6 +23,15 @@
 
 CIV3_RECOMPILED(deferred_delete);
 CIV3_RECOMPILED(trade_net_recompute_resources);
+CIV3_RECOMPILED(id_list_reset);
+CIV3_RECOMPILED(id_list_grow);
+CIV3_RECOMPILED(airfield_construct);
+CIV3_RECOMPILED(airfield_place);
+CIV3_RECOMPILED(radar_tower_construct);
+CIV3_RECOMPILED(radar_tower_place);
+CIV3_RECOMPILED(outpost_construct);
+CIV3_RECOMPILED(outpost_place);
+CIV3_HAND_WRITTEN(operator_new);
 CIV3_HAND_WRITTEN(airfield_remove);
 CIV3_HAND_WRITTEN(radar_tower_remove);
 CIV3_HAND_WRITTEN(outpost_remove);
@@ -108,9 +120,135 @@ void airbase_gone(Cpu& c, uint32_t depth, uint32_t dx, const MapBuilding& b, boo
 	Field<uint8_t>(c.mem, civ3::globals::map_redraw) = 1;
 }
 
+// The makers' new object in its list, at `id`, or for -1 in the first free
+// slot or a new one, as the original inlines the list's insert: none where
+// `id` names an object already or without memory. A slot below `last` that
+// holds the base's address alone (an object at 0) has it handed to the
+// deferred deletion.
+constexpr int32_t list_capacity = 100;
+uint32_t insert(Cpu& c, uint32_t depth, const IdList& list, int32_t& id, uint32_t size, rc::HostFn construct) {
+	const auto make = [&]() -> uint32_t {
+		const uint32_t mem = civ3::call_at(c, depth, civ3_operator_new, {size});
+		return mem ? civ3::method_at(c, depth, construct, mem) : 0;
+	};
+	const auto reset = [&] {
+		if (!list.slots().get()) civ3::method_at(c, depth, civ3_id_list_reset, list.addr, {list_capacity});
+	};
+	if (id < 0) {
+		reset();
+		if (list.last() == list.capacity() - 1 && list.free_count() == 0)
+			civ3::method_at(c, depth, civ3_id_list_grow, list.addr);
+		if (list.free_count() > 0) {
+			id = list.free_head();
+			list.free_head() = list.slots()[u32(id)].next_free();
+			list.free_count() -= 1;
+		} else {
+			id = list.last() += 1;
+		}
+		const uint32_t obj = make();
+		list.slots()[u32(id)].item() = obj ? obj + IdList::item_base : 0;
+		list.slots()[u32(id)].next_free() = -1;
+		const uint32_t item = list.slots()[u32(id)].item();
+		return item ? item - IdList::item_base : 0;
+	}
+	if (list.object(id)) return 0;
+	const uint32_t obj = make();
+	if (!obj) return 0;
+	reset();
+	const uint32_t item = obj + IdList::item_base;
+	if (id <= list.last() && list.slots()[u32(id)].item()) {
+		civ3::method_at(c, depth, civ3_deferred_delete, list.slots()[u32(id)].item());
+		list.slots()[u32(id)].item() = item;
+		return obj;
+	}
+	while (id > list.capacity() - 1) civ3::method_at(c, depth, civ3_id_list_grow, list.addr);
+	// The slots between the last and this one become free.
+	if (id > list.last()) {
+		for (int32_t free = list.last() + 1; free != id; ++free) {
+			list.last() = free;
+			list.slots()[u32(free)].next_free() = list.free_head();
+			list.free_count() += 1;
+			list.free_head() = free;
+		}
+		list.last() = id;
+	}
+	const civ3::IdSlot slot = list.slots()[u32(id)];
+	slot.item() = item;
+	// Taken off the free list if it is on it.
+	if (list.free_head() != -1) {
+		if (list.free_head() == id) {
+			list.free_head() = slot.next_free();
+			list.free_count() -= 1;
+		} else {
+			for (int32_t at = list.free_head(); at != -1;) {
+				const civ3::IdSlot before = list.slots()[u32(at)];
+				if (before.next_free() == id) {
+					before.next_free() = slot.next_free();
+					list.free_count() -= 1;
+					break;
+				}
+				at = before.next_free();
+			}
+		}
+	}
+	slot.next_free() = -1;
+	return obj;
+}
+
+// The tile's building id of the new one.
+void set_building(Cpu& c, uint32_t depth, int32_t x, int32_t y, int32_t id) {
+	const Map map = civ3::the_map(c);
+	const auto index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
+	civ3::virtual_at(c, depth, civ3::direct_at<civ3::map::tile>(c, depth, map, index).addr, Tile::set_building, {u32(id)});
+}
+bool tile_has(Cpu& c, uint32_t depth, int32_t x, int32_t y, uint32_t slot) {
+	const Map map = civ3::the_map(c);
+	const auto index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
+	return static_cast<uint8_t>(
+		civ3::virtual_at(c, depth, civ3::direct_at<civ3::map::tile>(c, depth, map, index).addr, slot, {0})) != 0;
+}
+
+// The makers' frames: their calls are 0x1c below the entry esp in both
+// releases.
+constexpr uint32_t maker_depth = 0x1c;
+
 } // namespace
 
 namespace civ3::buildings {
+
+MapBuilding add_airbase(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id, bool recompute) {
+	constexpr uint32_t depth = maker_depth;
+	if (tile_has(c, depth, x, y, Tile::has_airfield)) return {c.mem, 0};
+	const uint32_t obj = insert(c, depth, IdList(c, globals::airbase_list), id, 0x34, civ3_airfield_construct);
+	if (!obj) return {c.mem, 0};
+	p.airbase_count() += 1;
+	the_game(c).airbase_count() += 1;
+	set_building(c, depth, x, y, id);
+	method_at(c, depth, civ3_airfield_place, obj, {u32(id), u32(x), u32(y), u32(p.id()), recompute});
+	return {c.mem, obj};
+}
+
+void add_radar_tower(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id) {
+	constexpr uint32_t depth = maker_depth;
+	if (tile_has(c, depth, x, y, Tile::has_radar)) return;
+	const uint32_t obj = insert(c, depth, IdList(c, globals::radar_tower_list), id, 0x30, civ3_radar_tower_construct);
+	if (!obj) return;
+	p.radar_tower_count() += 1;
+	the_game(c).radar_tower_count() += 1;
+	set_building(c, depth, x, y, id);
+	method_at(c, depth, civ3_radar_tower_place, obj, {u32(id), u32(x), u32(y), u32(p.id())});
+}
+
+void add_outpost(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id) {
+	constexpr uint32_t depth = maker_depth;
+	if (tile_has(c, depth, x, y, Tile::has_outpost)) return;
+	const uint32_t obj = insert(c, depth, IdList(c, globals::outpost_list), id, 0x30, civ3_outpost_construct);
+	if (!obj) return;
+	p.outpost_count() += 1;
+	the_game(c).outpost_count() += 1;
+	set_building(c, depth, x, y, id);
+	method_at(c, depth, civ3_outpost_place, obj, {u32(id), u32(x), u32(y), u32(p.id())});
+}
 
 // The offsets are the frame's top locals in both releases.
 void remove_colony(rc::Cpu& c, MapBuilding b, bool recompute) {
@@ -268,3 +406,6 @@ CIV3_ADAPTER(radar_tower_remove, civ3::buildings::remove_radar_tower);
 CIV3_ADAPTER(outpost_remove, civ3::buildings::remove_outpost);
 CIV3_ADAPTER(map_remove_radar_tower, civ3::map::remove_radar_tower);
 CIV3_ADAPTER(map_remove_outpost, civ3::map::remove_outpost);
+CIV3_ADAPTER(player_add_airbase, civ3::buildings::add_airbase);
+CIV3_ADAPTER(player_add_radar_tower, civ3::buildings::add_radar_tower);
+CIV3_ADAPTER(player_add_outpost, civ3::buildings::add_outpost);

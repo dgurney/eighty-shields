@@ -274,6 +274,28 @@ struct WorldCharacteristics : View<WorldCharacteristics, WorldCharacteristicsLay
 	            ocean_coverage, final_ocean_coverage, temperature, final_temperature, age, final_age, world_size)
 };
 
+// The map's record of a worker job, by the job's index (biq::WorkerJob::Job):
+// the overlay bits it adds and those it takes off, the bits the tile must
+// have for it, its TFRM record, and where not -1, that it changes the
+// terrain (the tile's TERR record's worker_job names it).
+struct MapJobLayout {
+	uint32_t adds;                     // 0x00
+	uint32_t removes;                  // 0x04
+	uint32_t needs;                    // 0x08
+	int32_t worker_job;                // 0x0c, a TFRM index
+	int32_t changes_terrain;           // 0x10, -1 for none [guess: what the other values are]
+};
+static_assert(offsetof(MapJobLayout, removes) == 0x04);
+static_assert(offsetof(MapJobLayout, needs) == 0x08);
+static_assert(offsetof(MapJobLayout, worker_job) == 0x0c);
+static_assert(offsetof(MapJobLayout, changes_terrain) == 0x10);
+static_assert(sizeof(MapJobLayout) == 0x14);
+
+struct MapJob : View<MapJob, MapJobLayout> {
+	using View::View;
+	CIV3_FIELDS(adds, removes, needs, worker_job, changes_terrain)
+};
+
 // A row holds width / 2 tiles (tiles exist where x + y is even, most
 // likely: Civ3's diamond map). The map is the scenario's from 0x3e64 to its end,
 // 0x21104 to 0x21124 bytes; the fields are declared up to the landmasses.
@@ -285,7 +307,8 @@ struct MapLayout {
 	embed<WorldCharacteristics> world; // 0x004, the WCHR record
 	uint8_t pad1[0x040 - 0x038];
 	uint16_t tile_count;               // 0x040, unsigned in every compare
-	uint8_t pad2[0x148 - 0x042];
+	uint8_t pad2[0x044 - 0x042];
+	embed<MapJob> jobs[13];            // 0x044, one per worker job
 	gaddr<gaddr<Tile>> tiles;          // 0x148, tile_count of them, or null
 	gaddr<int32_t> resource_counts;    // 0x14c, one per GOOD record [community: C3X's name], or null
 	int32_t unknown_150;               // 0x150, WMAP's; the landmasses' clear sets -1, which CONT's reader undoes
@@ -312,6 +335,7 @@ struct MapLayout {
 };
 static_assert(offsetof(MapLayout, world) == 0x004);
 static_assert(offsetof(MapLayout, tile_count) == 0x040);
+static_assert(offsetof(MapLayout, jobs) == 0x044);
 static_assert(offsetof(MapLayout, tiles) == 0x148);
 static_assert(offsetof(MapLayout, resource_counts) == 0x14c);
 static_assert(offsetof(MapLayout, unknown_150) == 0x150);
@@ -332,7 +356,7 @@ static_assert(sizeof(MapLayout) <= 0x21104);
 
 struct Map : View<Map, MapLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, world, tile_count, tiles, resource_counts, unknown_150, height, civ_distance, civ_count,
+	CIV3_FIELDS(vtable, world, tile_count, jobs, tiles, resource_counts, unknown_150, height, civ_distance, civ_count,
 	            unknown_160, unknown_164, width, start_locations, seed, wrap_flags, continents, unknown_224,
 	            unknown_228, unknown_230)
 
