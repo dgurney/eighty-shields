@@ -326,7 +326,7 @@ bool read_citizens(Cpu& c, const City& city, uint32_t bytes, uint32_t& read) {
 		civ3::call_method(c, civ3_dataio_construct, citizen.addr);
 		citizen.item_vtable() = civ3::globals::list_item_vtable;
 		citizen.unknown_12c() = 0;
-		citizen.unknown_130() = 0;
+		citizen.race_turn() = 0;
 		citizen.worker_type() = 0;
 		citizen.race() = 0;
 		citizen.io().vtable() = civ3::globals::citizen_vtable;
@@ -334,13 +334,13 @@ bool read_citizens(Cpu& c, const City& city, uint32_t bytes, uint32_t& read) {
 		citizen.status() = 0;
 		for (uint32_t b = 0; b < 2; ++b) citizen.unknown_21()[b] = 0;
 		citizen.mood() = 1;
-		citizen.unknown_134() = -1;
+		citizen.city_id() = -1;
 		citizen.index() = -1;
-		citizen.unknown_144() = -1;
-		citizen.unknown_148() = -1;
+		citizen.owner_race() = -1;
+		citizen.owner_turn() = -1;
 		citizen.io().fourcc() =
 			civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_ctzn, DataIO::mmio_toupper});
-		citizen.io().set_block(c, citizen.status().addr, citizen.unknown_148().addr, 4);
+		citizen.io().set_block(c, citizen.status().addr, citizen.owner_turn().addr, 4);
 		const uint32_t n = civ3::call_virtual(c, citizen.addr, DataIO::read, {bytes + read});
 		if (!n) return false;
 		const int32_t index = citizen.index();

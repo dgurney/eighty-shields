@@ -187,13 +187,19 @@ A **citizen** (`Citizen`) is a `new 0x14c` object: DataIO "CTZN" (vtable
 0x0068618c / 0x00669074, the DataIO's write and read, `record_size`), the
 list-item base at 0x1c (0x00686188 / 0x00669070), and one record of 0x20 to
 0x14b, in which `index` (0x138) is its slot in its city's list. The city's
-turn reads its `status` (0x20, a byte: not 0 for one that neither works nor
-eats, C3X's Status **[likely: resisting]**), `mood` (0x128, 0 happy, 1
-content, 2 unhappy), `worker_type` (0x13c, its CTZN record) and `race`
-(0x140, its nationality **[likely]**). The read's inlined constructor sets
-0x20 to 0x22 (bytes), 0x12c, 0x130, 0x13c and 0x140 to 0, 0x128 to 1, and
-0x134, 0x138, 0x144 and 0x148 to -1. The citizens' own code (0x004c97d0 /
-0x004c2040, the list's add) is not looked at here.
+turn reads its `status` (0x20, a byte: not 0 for one that resists its
+city's owner and neither works nor eats, C3X's Status; the resistance sets
+it, "Taking a city"), `mood` (0x128, 0 happy, 1 content, 2 unhappy; 3 a
+resister's and 4 a specialist's, as the end of resistance leaves it),
+`worker_type` (0x13c, its CTZN record) and `race` (0x140, its nationality
+**[likely]**). The capture reads and writes `race_turn` (0x130, the turn it
+took its city's owner's race as its own), `city_id` (0x134, its city's id),
+`owner_race` (0x144, its city's owner's race where it is not its own, else
+-1) and `owner_turn` (0x148, the turn that owner took the city, else -1).
+The read's inlined constructor sets 0x20 to 0x22 (bytes), 0x12c, 0x130,
+0x13c and 0x140 to 0, 0x128 to 1, and 0x134, 0x138, 0x144 and 0x148 to -1.
+The citizens' own code (0x004c97d0 / 0x004c2040, the list's add) is not
+looked at here.
 
 ## The CITY record
 
@@ -1099,7 +1105,7 @@ owner's capital loses its spaceship (0x0056f4c0) and makes a new capital
 fate's Cuzco, the Incas' only city, defeat's last city, and regicide's Rome,
 which the player's end razes. Game::flags 0x400 (elimination) makes the end
 that follows a raze or a destroyed city forced once the owner has lost
-`Game+0x340` cities (its player+0x15b4 counts them); the sessions' games
+`Game+0x340` cities (its `cities_lost`, player+0x15b4, counts them); the sessions' games
 are without it. The
 `_WITH_WONDER` texts need a wonder (BLDG flag 4) in the city, which the
 `wonders` session's cities have: the text is chosen past a branch of one
@@ -1150,6 +1156,257 @@ only a byte-edited city count makes it refuse (`saves/README.md`,
 The respawn's kings (0x1800 with a respawn) are not reached: the regicide
 session's end is the human's, which never respawns.
 
+## Taking a city
+
+A player takes a city by moving a unit into it (the step to a neighbouring
+tile, `units::step`, `docs/re/units.md`), by its people's choice (the
+culture flip, 0x004b9850, #189), by a propaganda mission (0x00532290,
+`ESPIONAGE_MISSION_INITIATE_PROPA...`), by a treaty (0x0050ca20, with
+`MILITARYALLIANCE` and `TRADEEMBARGO`), 0x005d3180 and the network game's
+messages (0x0046c1c0, 0x00479910): all through `Leader_capture_city`. The
+barbarians raid a city instead. Nine functions, hand-written at `native` in
+both releases (`civ3/game/city_capture.cpp`); `unit_wake` (0x005cd730 /
+0x005beb10), which the issue lists too, is #183's (`docs/re/units.md`):
+
+| Function | Steam | GOG | `ret` | What |
+|---|---|---|---|---|
+| `players::capture_city(city, unit, involuntary, converted)` (`player_capture_city`, C3X's `Leader_capture_city`) | 0x0056f6c0 | 0x00563410 | 0x10 | the capture, or the barbarians' raid; whether the barbarians raided it (al) |
+| `players::do_capture_city(city, involuntary, converted)` (`player_do_capture_city`, C3X's `Leader_do_capture_city`) | 0x00570bb0 | 0x00564800 | 0xc | the change of owner; 0 (al) |
+| `players::raze_captured_city(city)` (`player_raze_captured_city`) | 0x0056f620 | 0x00563370 | 4 | a city its taker razes |
+| `players::choose_capital(lost)` (`player_choose_capital`) | 0x0044a1a0 | 0x004482b0 | 4 | the loser's new capital (`docs/re/players.md`, "The capital and the spaceship") |
+| `players::lose_spaceship(taker)` (`player_lose_spaceship`) | 0x0056f4c0 | 0x00563220 | 4 | the loser's spaceship lost |
+| `cities::capture_citizens(taker, loser, involuntary, converted)` (`city_capture_citizens`) | 0x004c26e0 | 0x004bb090 | 0x10 | the citizens under the new owner, and those who resist (`RESISTERS`) |
+| `cities::release_animation(force)` (`city_release_animation`) | 0x004c8180 | 0x004c0bb0 | 4 | the city's animation off the map |
+| `citizens::set_owner(player)` (`citizen_set_owner`) | 0x004b2da0 | 0x004abe10 | 4 | a citizen under a player |
+| `citizens::set_resisting(resisting)` (`citizen_set_resisting`) | 0x004b2f90 | 0x004ac000 | 4 | a citizen's resistance begun or ended (`RESISTANCEENDS`) |
+
+All are thiscall, of the taker for the first three, of the loser for the
+next two. The flags are bytes. `recomp.match` gave no GOG partner for
+0x0044a1a0: it is 0x004482b0, which GOG's `City_raze` (0x004aecc0) calls at
+0x004aeebc right after `player_lose_spaceship` (0x004aeeb4) where Steam's
+(0x004b5c80) calls 0x0044a1a0 at 0x004b5e9a right after 0x0056f4c0, with
+the same code (523 bytes, the same calls). The releases' code is the same
+but for the order of a few reads, the frames, and GOG's strcats of the
+wonder's link's constant strings, which it inlines as moves of their bytes
+(Steam's `strcat` of 0x00745d38, 0x00745d34 and 0x00745d20; GOG's 0x00728d40,
+0x00728d2c, 0x00728d28): it also reads some of the players' fields through
+the named globals of the first player's where Steam reads them through the
+player's address and the other way round (the loser's treasury in the gold
+taken), which the game keeps in one place.
+
+**The barbarians' raid** (`capture_city` with player 0). Without a unit it
+returns 1 at once. A town (`city_size_level` 0) with walls
+(`city_bombard_defence` above 0) loses them (`city_bombard_building(0)`:
+`BARBARIAN_DESTROY_WALLS` to its owner on the screen, with the owner's
+leader title, the city, the tribe's name, RACE 0's city names + 0x18 ×
+the unit's `barbarian_tribe`, and the building). Otherwise, a city of more
+than 10 shields, or of one citizen of its owner's race or none and an
+owner without gold, loses its production: its shields are 0, or for an
+order that costs nothing (`city_order_cost` 0 or less) that cost
+(`BARBARIAN_CAPTURE_CITY_PRODUCTION`, with what it builds, `city_get_order`).
+A city of more citizens of its owner's race loses one
+(`city_remove_population(1, race, 0)`, `BARBARIAN_CAPTURE_CITY_POPULATION`),
+and else its owner loses its gold divided by its city count (`idiv`; at
+least 1, or all of less than 2), the treasury set as `player_set_treasury`
+sets it, inlined (a key of `timeGetTime() % total - 0x3039`, or `% 0xd431 -
+0x8235` for none, and the rest; `BARBARIAN_CAPTURE_CITY_GOLD`). Each message
+plays the raid's sound (`play_city_sound(0)`). The unit leaves
+(`unit_despawn(0, 0, 0, 0, 0, 0, 0)`) and the capture returns 1.
+
+**A player's capture.** In a network game the city's id is marked in
+the network's flags of cities (0x007e10d4 / 0x007c6d34, for the city the
+list has) and the network forgets its messages (`mp_forget_city`).
+
+- `converted` (the culture flip): the wonders' link (below) for the text;
+  the taker on the screen is asked (`WE_CONVERT_CITY`, `..._WITH_WONDER`),
+  in a network game instead a pending message is left in the network
+  object (+0x2064: 0x1000 with a wonder, else 0x800, the city's id, the
+  taker, the loser, -1) and the capture returns 0; a choice of 1 refuses,
+  which adds one to the loser's relation 15 with the taker (+0x1b0 +
+  taker × 0x4c + 0x3c, **[guess: conversions refused]**). An AI taker asks
+  its slot_14 (the city), and refuses where it says no
+  (`THEY_REFUSED_TO_CONVERT_CITY` to the loser on the screen, and the same
+  count). A person taker in a network game returns 0. Otherwise the loser
+  on the screen hears it (`THEY_CONVERT_CITY`, `..._WITH_WONDER`), and the
+  change of owner follows.
+- Neither `converted` nor `involuntary`: the change of owner at once.
+- `involuntary` (by force): where neither is the barbarians and the loser
+  is another, its relation 13 with the taker goes up by 0x10 and 14 is
+  set to its own plus 0x10 (`player_set_relation`); in a game whose flags
+  have 0x26000 the taker's `unknown_11cc[0]` and `unknown_15b8[3]` add
+  the game's `unknown_340[8]` per citizen. The gold: all of the loser's
+  for its last city, else its gold divided by its city count, halved for a
+  town and three quarters for a city (rounded to 0, `city_size_level`
+  inlined), and for a unit whose type has the special actions 0x10080000
+  **[guess: which]** as much again (the bonus); the taker's treasury plus
+  both, the loser's less the share, each set as the treasury's setter
+  does. A city without the taker's race among its citizens and without its
+  culture (`culture[taker]`) loses a citizen
+  (`city_remove_population(1, -1, 0)`, with one more each in the loser's
+  relations 13 and 14 as above), but one of a single citizen of the
+  loser's race and of `unknown_5c` 1 is destroyed: `WE_DESTROY_CITY_GOLD`
+  (the taker on the screen, the gold with the bonus) or
+  `THEY_DESTROY_CITY_GOLD` (the loser, the share), `City_raze(taker, 0)`,
+  the loser's end checked (below), and the capture returns 0. Then the
+  wonders' link; the taker on the screen outside a network game chooses
+  (`SEIZE_CITY_WITH_WONDER` or `WE_CAPTURE_CITY_GOLD`, 1 razes), an AI asks
+  its slot_18 (`CITY_RAZED_WITH_WONDER` or `THEY_RAZE_CITY_GOLD` to the
+  loser on the screen); a razed city goes through `raze_captured_city` and
+  the loser's end, and the capture returns 0. A kept one tells the loser
+  on the screen (`CITY_LOST_WITH_WONDER` or `THEY_CAPTURE_CITY_GOLD`) and
+  changes owner.
+
+The texts' players are the leader's title (`government_leader_title` of
+the government and the gender, `player_leader_gender` inlined), the city's
+name, the taker's noun and adjective (`player_civ_noun` and
+`player_civ_adjective` inlined: the custom ones where set, else the RACE
+record's slots 0x18 and 0x08) and the gold; the texts go through the popup
+form's slot 0x170 (or `popup_form_set_text`, `popup_set_text_key`) with the
+flag 0x4000 in a network game, and `popup_show(0, 0)`. **The wonders'
+link** is the last of the city's great wonders (BLDG characteristics bit 2,
+`city_has_improvement`) as `$LINK<name=civilopedia>` in the game's
+temporary string, each wonder starting it anew, which is the text's fourth
+parameter where there is one. **The loser's end**: its `cities_lost` goes
+up by one, and `player_landmass_changed(landmass, taker, out)` checks it,
+`out` (a byte) set in a game of elimination (`Game::flags` 0x400) once the
+count reaches the game's `unknown_340[0]`; the original builds the byte in
+the low byte of an argument slot it reuses (Steam's city argument, GOG's
+unit argument), and the callee reads only that byte (GOG 0x00568981).
+
+**Razing the city** (`raze_captured_city`): the loser's relation 16 with the
+taker (`players_relations_16`, **[guess: cities razed]**) up by one, half
+its citizens (rounded to 0) the taker's slaves (`player_spawn_unit` of
+RULE's captured unit at the city, -1, -1, 0, 0, of the loser's race), and
+`City_raze(taker, 0)`.
+
+**The change of owner** (`do_capture_city`; callers: the capture and the
+network game's message, the call at 0x0047d75e) keeps the city's CTPG in a local
+(`city_ctpg_construct`, DataIO's assignment, its fields 0x1c to 0x2c) and
+puts it back after: 0x4 to 0x24 and 0x2c as dwords, 0x28 as a byte.
+
+1. Its capital: where the city is the loser's, its spaceship
+   (`lose_spaceship`), `capital_taker` and `capital_lost`, its new capital
+   (`choose_capital`), and the palace (BLDG flag bit 0) removed from the city
+   (`city_add_or_remove_improvement(b, 0, 0)`, as all removals).
+2. The buildings: each improvement of culture above 0 that is no wonder,
+   small wonder, palace or of BLDG flags 0x1800
+   (`city_has_unprotected_improvement`, C3X's `City_has_unprotected_improv`)
+   goes; by force (not `converted`), without the taker's race among its
+   citizens, each other such improvement goes for a draw of 0 in 4
+   (`random_int(4)`, its low word); every small wonder (characteristics
+   bit 3) goes.
+3. The players in the game (`Game::player_bits`, from player 1) clear the
+   city's id in their `unknown_1608` and `unknown_160c` of its landmass;
+   the units whose AI's city it is (+0x1c8) wake (`unit_wake`); its order
+   is none (`city_set_production(0, -1, 0)`).
+4. The counts: the loser's `building_counts` down by one for each of its
+   improvements (not below 0) and the taker's up, the city counts and the
+   counts of cities on the landmass moved; the owner byte is the taker's.
+5. The roads: where its tile has a road bonus (`tile_road_bonus`), the tile
+   gets a road (`set_flags(0, 1, x, y)`, slot 0xe0), and the railroad too
+   (3) where the taker knows the tech of worker job 4's (TFRM
+   `required_tech`; `player_has_tech` inlined).
+6. The loser's units on its tile, but those in an army
+   (`unit_containing_army`): by force they despawn (`unit_despawn(taker,
+   0, ...)`); else, with the loser's capital in the list, their orders are
+   cleared (`unit_set_state(0)`) and they move to the capital
+   (`unit_move`), but ships (unit class 1) whose capital's largest adjacent
+   sea is none or of 20 tiles or fewer (`city_largest_adjacent_sea`, the
+   landmasses' +0x24) go a step towards the sea near the city instead
+   (`map_sea_direction(x, y, loser, &direction, 0)`, `neighbor_offset`,
+   `map_wrap_x`, `map_wrap_y`, on the map); those still on the tile
+   despawn (`unit_despawn(loser, 0, ...)`).
+7. A network game sends the city (`mp_send_city(id, 0)`). A taker of no
+   other city gets it as its capital, with the palace
+   (`player_set_capital`, the first improvement of BLDG flag bit 0 added).
+   Both players' automatic improvements are recomputed.
+8. Its fields anew: food 0, shields 0 or the cost of an order that costs
+   nothing, grace from the culture flip 1 by force and 10 otherwise
+   (`city_set_flip_grace`); by force, unless both players are persons,
+   `draft_unhappy_turns` and `rush_unhappy_turns` halved (rounded to 0);
+   `status` bits 0 to 4 cleared, `propaganda_unhappy` 0, the CTPG back, and
+   its animation off the map (`release_animation(0)`).
+9. Its governor: a person's in a network game is left to the network
+   (`mp_send_city_owner(id, screen player)`, for the taker on the screen),
+   others get the default settings (`city_set_default_governor`). Its
+   culture: with the GAME section's rule that a city keeps its culture
+   (`game_setup_retain_culture`, 0x009e856c / 0x009c5d6c) the taker's is
+   the loser's (at least 0), else its income is recomputed
+   (`city_recompute_culture_income`); then `city_recompute_cultural_level(1,
+   0, 0)`, and for a government that forces resettlement (GOVT +0x28)
+   `city_force_resettlement`.
+10. Its citizens (`capture_citizens`), yields and happiness, both players'
+    maintenance, the city's `method_38(0)` and `method_58(0)`, and the
+    replay (`replay_add(4, taker, x, y, name, 0)`).
+11. A defender for a converted city, or for one that changed hands between
+    two AIs without force (the city's `method_20(0, 1)`'s type,
+    `player_spawn_unit(type, x, y, -1, -1, 0, 0, -1)`), and the city on the
+    screen for the taker by force outside a network game
+    (`city_zoom_to(0)`).
+12. The map view refreshes the city's tiles (`map_view_refresh(x, y,
+    unknown_5c)`, and the redraw's byte): the original looks for a tile of
+    its 21 that the screen player has explored first, but leaves the loop
+    with its index as the test, which is not 0 past the last tile, so the
+    refresh always comes. The loser's end as in the capture (`out` a whole
+    0 or 1), and each player in the game's landmasses
+    (`player_recompute_landmasses(1)`).
+
+**The citizens under the new owner** (`capture_citizens`): each of the city's
+citizens is the taker's (`set_owner`); by force and not `converted`, each
+draws whether it resists (`citizen_update_resistance(1)`, 0x004b2e20 /
+0x004abe90, which sets its resistance); otherwise those of the loser's race
+take the taker's (`race` the `owner_race`, `race_turn` the turn,
+`owner_race` and `owner_turn` -1). The city's owner on the screen hears of
+those who resist (`RESISTERS`, the count and the owner's leader's title).
+
+**A citizen under a player** (`set_owner`): a citizen of another race has
+the player's in `owner_race` and the turn in `owner_turn`; one of the
+player's race stops resisting (`set_resisting(0)`) and has -1 in both.
+**Its resistance** (`set_resisting`): nothing where its `status` is the
+flag already, or its city (`city_id`) is not in the list; else the status
+is the flag and the city's `method_38(0)`. A resister stops working: a
+specialist (a `worker_type` other than the scenario's default citizen) is
+put back (`city_reset_specialists(1, index)`), a worker leaves its tile
+(`city_stop_working_tile(tile)`, its byte at 0x21), `method_38(0)` again,
+and its mood is 3. One that stops resisting is content (1), or 4 for a
+specialist; the city's owner on the screen, once no citizen of the city
+resists (`city_resisting_citizens(-1)` 0), gets `RESISTANCEENDS` on the
+main screen's map (`main_screen_map_message(x, y, text, 1)`).
+
+**The animation** (`release_animation`): a city with an animation
+(`animation_id`, 0xa4) lets it go (`unit_animation_release` of the map's
+animations, the city's animation at 0x3bc) and clears the id, but not
+for `force` 0 and kind 0xb with the CTPG's byte at 0x28 set **[guess: a
+city's own animation that the change of owner keeps]**.
+
+The functions keep no frame bytes (`kept.json`), and keep the locals whose
+addresses the original passes on where its frames have them: the
+capture's city order type and id, the change of owner's CTPG, sea
+direction and neighbor_offset's offsets, and the new capital's offsets.
+
+The `overrides` suite's tests make the founding's world with what the
+taking reads (`unit_move.py`'s `capture-` kinds): a city of it, its loser
+and its taker (the barbarians or a player), the players' ids, races,
+governments, treasuries, city counts, capitals, custom names, relations,
+scores, spaceships, cities by landmass and AI's choices, the human and
+screen players by the kind of capture (a raid, a person's capture, an AI's
+of the screen player's city or of another's), the game's flags and counts,
+the rules the capture reads, the buildings' names and culture, the
+civilizations' adjective and noun, the city's level, size, shields,
+culture, animation and citizens, and the loser's units on the city's tile.
+The tester keeps the players' array with the 0x160c bytes after it (the
+change of owner's loop over the players' `unknown_1608` ends at a 33rd's).
+A city's new order, a raid's sound, the order's query, its specialists put
+back, the resettlement, the zoom, the CTPG's constructor, a citizen's draw
+of resistance, the landmasses' recomputation and the network's forgetting
+are stubbed; the stub of `city_count_citizens_of_race` gives mostly 0 or 1,
+the counts the capture tells apart. With markers on each branch, a run of
+the tests (Steam, the default 48 states) reached every one of them: each
+raid's outcome, the conversions accepted, refused (by a person and by an
+AI) and left to the network, the cities destroyed, razed by a person and
+by an AI and kept, the capital lost, the units sent home and to the sea,
+and the citizens' resistance begun and ended.
+
 ## Hand-written
 
 `civ3/game/city.cpp` has the base's constructor and the city's, and the
@@ -1158,7 +1415,8 @@ the queries above and the bitmaps' bits, and `civ3/game/city_yields.cpp`
 the yields, corruption and happiness and the player's optimal number of
 cities, `city_pollution.cpp` and `city_culture.cpp` the pollution and
 culture, `city_production.cpp` the production and growth, and
-`city_founding.cpp` the founding ("Founding a city"), at `native` (the
+`city_founding.cpp` the founding ("Founding a city") and
+`city_capture.cpp` the taking of cities ("Taking a city"), at `native` (the
 tile's methods that recompute a city are in
 `civ3/game/tile_methods.cpp`). The citizens' constructor is
 inlined in the read, and their record functions and the parts' are DataIO's

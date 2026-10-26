@@ -203,7 +203,7 @@ CIV3_THISCALL(player_base_construct, 0) {
 	p.unit_type_counts() = nullptr;
 	p.unknown_15f4() = nullptr;
 	p.unknown_15f8() = nullptr;
-	p.unknown_15fc() = nullptr;
+	p.spaceship_parts() = nullptr;
 	p.unknown_1614() = nullptr;
 	p.unknown_1618() = nullptr;
 	p.unknown_1600() = nullptr;
@@ -216,8 +216,8 @@ CIV3_THISCALL(player_base_construct, 0) {
 	for (uint32_t k = 0; k < 4; ++k) p.unknown_11b8()[k] = 0.0f;
 	p.unknown_130c() = 0;
 	p.password().bytes()[0] = 0;
-	p.unknown_15c8() = 0;
-	p.unknown_15cc() = -1;
+	p.capital_lost() = 0;
+	p.capital_taker() = -1;
 	for (uint32_t k = 0; k < list_count; ++k) {
 		p.unknown_1510()[k] = 0;
 		p.unknown_1530()[k] = -1;
@@ -238,7 +238,7 @@ CIV3_THISCALL(player_base_construct, 0) {
 // The record's bytes: the DataIO's record and what follows it.
 CIV3_THISCALL(player_record_size, 0) {
 	const Player p(c, c.ecx);
-	p.io().set_block(c, p.id().addr, p.unknown_15b4().addr, 4);
+	p.io().set_block(c, p.id().addr, p.cities_lost().addr, 4);
 	uint32_t total = civ3::call_method(c, civ3_dataio_record_size, p.addr);
 	total = lists_size(p.lists(), total);
 	if (p.arrays_allocated()) {
@@ -254,7 +254,7 @@ CIV3_THISCALL(player_record_size, 0) {
 			if (p.unknown_15f4()) total += 2 * n;
 			if (p.unknown_15f8()) total += 2 * n;
 		}
-		if (const uint32_t n = static_cast<uint32_t>(spaceship_part_count(c)); n && p.unknown_15fc()) total += 2 * n;
+		if (const uint32_t n = static_cast<uint32_t>(spaceship_part_count(c)); n && p.spaceship_parts()) total += 2 * n;
 		if (const uint32_t n = static_cast<uint32_t>(good_count(c))) {
 			if (p.unknown_1614()) total += 0x60 * n;
 			if (p.unknown_1618()) total += n;
@@ -283,7 +283,7 @@ CIV3_THISCALL(player_write, 1) {
 	const Player p(c, c.ecx);
 	const uint32_t bytes = A(0);
 	p.record_version() = Player::current_record_version;
-	p.io().set_block(c, p.id().addr, p.unknown_15b4().addr, 4);
+	p.io().set_block(c, p.id().addr, p.cities_lost().addr, 4);
 	uint32_t offset = civ3::call_method(c, civ3_dataio_write, p.addr, {bytes});
 	if (!offset) return 0;
 	write_lists(c, p.lists(), bytes, offset);
@@ -312,7 +312,7 @@ CIV3_THISCALL(player_write, 1) {
 			copy(p.unknown_15f4().get(), 2 * static_cast<uint32_t>(unit_type_count(c)));
 			copy(p.unknown_15f8().get(), 2 * static_cast<uint32_t>(unit_type_count(c)));
 			if (p.arrays_allocated()) {
-				copy(p.unknown_15fc().get(), 2 * static_cast<uint32_t>(spaceship_part_count(c)));
+				copy(p.spaceship_parts().get(), 2 * static_cast<uint32_t>(spaceship_part_count(c)));
 				if (p.arrays_allocated()) {
 					copy(p.unknown_1614().get(), 0x60 * static_cast<uint32_t>(good_count(c)));
 					copy(p.unknown_1618().get(), static_cast<uint32_t>(good_count(c)));
@@ -348,7 +348,7 @@ CIV3_THISCALL(player_write, 1) {
 	write_lists(c, p.lists_1cd0(), bytes, offset);
 	write_lists(c, p.lists_1ed0(), bytes, offset);
 	for (uint32_t k = 0; k < 4; ++k, offset += 4) wr(c, bytes + offset, static_cast<uint32_t>(p.unknown_15b8()[k].get()));
-	for (const uint32_t v : {static_cast<uint32_t>(p.unknown_15c8().get()), static_cast<uint32_t>(p.unknown_15cc().get()),
+	for (const uint32_t v : {static_cast<uint32_t>(p.capital_lost().get()), static_cast<uint32_t>(p.capital_taker().get()),
 	                         p.unknown_15d0().get(), static_cast<uint32_t>(p.unknown_15d4().get()),
 	                         static_cast<uint32_t>(p.unknown_15d8().get())}) {
 		wr(c, bytes + offset, v);
@@ -380,7 +380,7 @@ CIV3_THISCALL(player_read, 1) {
 		}
 	} else {
 		const uint32_t last = civ3::save_major(c) < first_major_with_full_block ? p.unknown_1530().addr
-		                                                                          : p.unknown_15b4().addr;
+		                                                                          : p.cities_lost().addr;
 		const uint32_t last_size = civ3::save_major(c) < first_major_with_full_block ? 0x80u : 4u;
 		p.io().set_block(c, p.id().addr, last, last_size);
 		offset = civ3::call_method(c, civ3_dataio_read, p.addr, {bytes});
@@ -427,7 +427,7 @@ CIV3_THISCALL(player_read, 1) {
 			copy(p.unknown_15f4().get(), n);
 			copy(p.unknown_15f8().get(), n);
 		}
-		if (spaceship_part_count(c)) copy(p.unknown_15fc().get(), 2 * static_cast<uint32_t>(spaceship_part_count(c)));
+		if (spaceship_part_count(c)) copy(p.spaceship_parts().get(), 2 * static_cast<uint32_t>(spaceship_part_count(c)));
 		if (good_count(c)) {
 			copy(p.unknown_1614().get(), 0x60 * static_cast<uint32_t>(good_count(c)));
 			copy(p.unknown_1618().get(), static_cast<uint32_t>(good_count(c)));
@@ -501,8 +501,8 @@ CIV3_THISCALL(player_read, 1) {
 	if (version >= 1)
 		for (uint32_t k = 0; k < 4; ++k) field(p.unknown_15b8()[k]);
 	if (version >= 2) {
-		field(p.unknown_15c8());
-		field(p.unknown_15cc());
+		field(p.capital_lost());
+		field(p.capital_taker());
 	}
 	if (version >= 3) {
 		p.unknown_15d0() = rd(c, bytes + offset);

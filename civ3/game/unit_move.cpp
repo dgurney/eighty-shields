@@ -65,7 +65,6 @@ CIV3_RECOMPILED(player_is_enemy_unit);
 CIV3_RECOMPILED(player_count_aggression);
 CIV3_RECOMPILED(player_capture_camp);
 CIV3_RECOMPILED(player_take_goody_hut);
-CIV3_RECOMPILED(player_capture_city);
 CIV3_RECOMPILED(player_spawn_at_capital);
 CIV3_RECOMPILED(government_leader_title);
 CIV3_RECOMPILED(race_player);
@@ -1009,8 +1008,7 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 		}
 		const City taken = direct_at<map::city_at>(c, depth, nx, ny);
 		if (taken && int32_t{taken.owner()} != u.owner() &&
-		    static_cast<uint8_t>(method_at(c, depth, civ3_player_capture_city, player_of(c, u.owner()).addr,
-		                                   {taken.addr, u.addr, 1, 0})))
+		    direct_at<players::capture_city>(c, depth, player_of(c, u.owner()), taken, u, true, false))
 			return 0;
 		method_at(c, depth, civ3_unit_move, u.addr, {u32(nx), u32(ny)});
 		if (animate) {

@@ -265,7 +265,9 @@ colony_list = { steam = 0x00a75650, gog = 0x00a52e50, size = 0x18 }
 scenario_old_format = { steam = 0x009e68a8, gog = 0x009c40a8, size = 4 }
 # The players' (civ3/game/player.cpp, docs/re/players.md): the 32 players,
 # 0x20e4 bytes each, which the tester keeps in one piece, apart, with the
-# 0x48 bytes after them (the loops over them end at a field of a 33rd);
+# 0x160c bytes after them (the loops over them end at a field of a 33rd:
+# 0x48 at most, and 0x1608 in a city's change of owner; leader_titles is
+# among those bytes);
 # the vtables of the class, its base, the culture, the two kinds of
 # espionage, the ring and the hash table, which the code only stores (no
 # size: they would overlap the strings' places in the tester); the FOURCCs'
@@ -273,7 +275,7 @@ scenario_old_format = { steam = 0x009e68a8, gog = 0x009c40a8, size = 4 }
 # tester's names: the counts of base unit types (0x874), BLDG, GOOD and PRTO
 # records, the BIQ's version (0x8d8 and 0x8dc) and the RULE section's
 # spaceship_part_count (0x3da0, 10 in Conquests).
-players = { steam = 0x00a75698, gog = 0x00a52e98, size = 0x41cc8, apart = true }
+players = { steam = 0x00a75698, gog = 0x00a52e98, size = 0x4328c, apart = true }
 # The first player's at_war, from which the tile's has_road_for indexes the
 # players' (the tester relocates it apart from `players`).
 players_at_war = { steam = 0x00a763c8, gog = 0x00a53bc8, size = 0x20 }
@@ -685,6 +687,38 @@ scenario_start_unit_2 = { steam = 0x009e9ad0, gog = 0x009c72d0 }
 scenario_flag_unit = { steam = 0x009e9b14, gog = 0x009c7314 }
 map_view = { steam = 0x00a30a70, gog = 0x00a0e270 }
 str_capture_barbarian = { steam = 0x00749bf0, gog = 0x0072cc7c, size = 18, apart = true }
+# The taking of cities (#187, civ3/game/city_capture.cpp): the messages of a
+# barbarian raid, of a city taken, razed, destroyed or converted, of its
+# resisting citizens and a lost spaceship, and the GAME section's rule that
+# a city taken keeps its culture (GameSetup's retain_culture), outside the
+# part of game_setup the tester places.
+str_barbarian_destroy_walls = { steam = 0x00749bd8, gog = 0x0072cc64, size = 24, apart = true }
+str_barbarian_capture_city_gold = { steam = 0x00749b98, gog = 0x0072cc24, size = 28, apart = true }
+str_barbarian_capture_city_population = { steam = 0x00749bb4, gog = 0x0072cc40, size = 34, apart = true }
+str_barbarian_capture_city_production = { steam = 0x00749b74, gog = 0x0072cc00, size = 34, apart = true }
+str_we_destroy_city_gold = { steam = 0x00749b08, gog = 0x0072cb94, size = 21, apart = true }
+str_they_destroy_city_gold = { steam = 0x00749af0, gog = 0x0072cb7c, size = 23, apart = true }
+str_seize_city_with_wonder = { steam = 0x00749ad8, gog = 0x0072cb64, size = 23, apart = true }
+str_we_capture_city_gold = { steam = 0x00749ac0, gog = 0x0072cb4c, size = 21, apart = true }
+str_city_razed_with_wonder = { steam = 0x00749aa8, gog = 0x0072cb34, size = 23, apart = true }
+str_they_raze_city_gold = { steam = 0x00749a94, gog = 0x0072cb20, size = 20, apart = true }
+str_city_lost_with_wonder = { steam = 0x00749a7c, gog = 0x0072cb08, size = 22, apart = true }
+str_they_capture_city_gold = { steam = 0x00749a64, gog = 0x0072caf0, size = 23, apart = true }
+str_we_convert_city = { steam = 0x006a1b34, gog = 0x00684b40, size = 16, apart = true }
+str_we_convert_city_with_wonder = { steam = 0x006a1b44, gog = 0x00684b50, size = 28, apart = true }
+str_they_refused_to_convert_city = { steam = 0x00749b54, gog = 0x0072cbe0, size = 29, apart = true }
+str_they_convert_city = { steam = 0x00749b20, gog = 0x0072cbac, size = 18, apart = true }
+str_they_convert_city_with_wonder = { steam = 0x00749b34, gog = 0x0072cbc0, size = 30, apart = true }
+str_resisters = { steam = 0x006a3360, gog = 0x00686368, size = 10, apart = true }
+str_resistanceends = { steam = 0x006a3120, gog = 0x00686128, size = 15, apart = true }
+str_lostspaceship = { steam = 0x00749a54, gog = 0x0072cae0, size = 14, apart = true }
+str_destroyedspaceship = { steam = 0x00749a40, gog = 0x0072cacc, size = 19, apart = true }
+game_setup_retain_culture = { steam = 0x009e856c, gog = 0x009c5d6c, size = 1 }
+# The parts of a wonder's link that a city's capture writes into temp_str
+# around the wonder's name and Civilopedia entry.
+str_link_open = { steam = 0x00745d38, gog = 0x00728d40, size = 7, apart = true }
+str_link_equals = { steam = 0x00745d34, gog = 0x00728d2c, size = 2, apart = true }
+str_link_close = { steam = 0x00745d20, gog = 0x00728d28, size = 2, apart = true }
 str_bomb_succeeded = { steam = 0x0074bf00, gog = 0x0072eeb8, size = 14 }
 str_their_bomb_succeeded = { steam = 0x0074beec, gog = 0x0072eea4, size = 19 }
 str_bombard_succeeded = { steam = 0x0074bed8, gog = 0x0072ee90, size = 17 }
@@ -4365,11 +4399,6 @@ steam = 0x00566280
 gog = 0x0055a370
 recompiled = true
 
-[player_capture_city]
-steam = 0x0056f6c0
-gog = 0x00563410
-recompiled = true
-
 
 [race_player]
 steam = 0x005443a0
@@ -5200,6 +5229,154 @@ recompiled = true
 [trade_net_add_city]
 steam = 0x0058b070
 gog = 0x0057e320
+recompiled = true
+
+# The taking of cities (#187, civ3/game/city_capture.cpp, docs/re/cities.md,
+# "Taking a city"): a player's capture of a city (C3X's
+# Leader_capture_city) and the barbarians' raid, the change of owner
+# (C3X's Leader_do_capture_city), a city razed by its taker, the loser's
+# new capital and lost spaceship, the citizens under a new owner, a
+# citizen's owner and resistance, and the city's animation off the map.
+#
+# GOG's data at 0x0072d868, the string "SAV" of an autosave's name, holds
+# 0x00564153, one of player_capture_city's instructions.
+[player_capture_city]
+steam = 0x0056f6c0
+gog = 0x00563410
+args = ["ecx=capture-owner", "capture-city", "capture-unit", "bool", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5", str_link_open = "image", str_link_equals = "image", str_link_close = "image" }
+returns = "al"
+stray = { gog = [0x00564153] }
+level = "native"
+
+[player_do_capture_city]
+steam = 0x00570bb0
+gog = 0x00564800
+args = ["ecx=capture-owner", "capture-city", "bool", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5" }
+returns = "al"
+level = "native"
+
+[player_raze_captured_city]
+steam = 0x0056f620
+gog = 0x00563370
+args = ["ecx=capture-owner", "capture-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[player_choose_capital]
+steam = 0x0044a1a0
+gog = 0x004482b0
+args = ["ecx=capture-loser", "capture-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[player_lose_spaceship]
+steam = 0x0056f4c0
+gog = 0x00563220
+args = ["ecx=capture-loser", "capture-player"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5" }
+returns = "none"
+level = "native"
+
+[city_capture_citizens]
+steam = 0x004c26e0
+gog = 0x004bb090
+args = ["ecx=capture-city", "capture-player", "capture-player", "bool", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5" }
+returns = "none"
+level = "native"
+
+[city_release_animation]
+steam = 0x004c8180
+gog = 0x004c0bb0
+args = ["ecx=capture-city", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[citizen_set_owner]
+steam = 0x004b2da0
+gog = 0x004abe10
+args = ["ecx=capture-citizen", "capture-player"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[citizen_set_resisting]
+steam = 0x004b2f90
+gog = 0x004ac000
+args = ["ecx=capture-citizen", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+# What they call: a city's level (0 to 2 by its size, as
+# scenario_city_level_max_size has them), whether it has an improvement that
+# is no wonder, small wonder, palace or of BLDG flags 0x1800 (C3X's
+# City_has_unprotected_improv), its CTPG's constructor, DataIO's assignment
+# of its fields after the vtable, a citizen's draw of resistance against
+# its city's owner (citizen_set_resisting with it; its status after), the
+# loss of citizens of a government that forces resettlement [guess: its
+# purpose], a city shown on its screen (C3X's City_zoom_to), a player's
+# relation with another set, its landmasses' records recomputed [guess],
+# a city's sound (0, and 1 to 3 a riot's) [guess: what 0 is], and the
+# network object's forgetting of a city's messages [guess].
+[city_size_level]
+steam = 0x00428c90
+gog = 0x00427540
+recompiled = true
+
+[city_has_unprotected_improvement]
+steam = 0x004ba210
+gog = 0x004b3290
+recompiled = true
+
+[city_ctpg_construct]
+steam = 0x004b32a0
+gog = 0x004ac310
+recompiled = true
+
+[dataio_assign]
+steam = 0x004fdfd0
+gog = 0x004f4c80
+recompiled = true
+
+[citizen_update_resistance]
+steam = 0x004b2e20
+gog = 0x004abe90
+recompiled = true
+
+[city_force_resettlement]
+steam = 0x00568d70
+gog = 0x0055cd00
+recompiled = true
+
+[city_zoom_to]
+steam = 0x004b3cc0
+gog = 0x004acd20
+recompiled = true
+
+[player_set_relation]
+steam = 0x0047da50
+gog = 0x0047a850
+recompiled = true
+
+[player_recompute_landmasses]
+steam = 0x0044a3b0
+gog = 0x004484c0
+recompiled = true
+
+[play_city_sound]
+steam = 0x00540310
+gog = 0x00535d20
+recompiled = true
+
+[mp_forget_city]
+steam = 0x00472260
+gog = 0x0046f7e0
 recompiled = true
 
 [unit_type_has_action]

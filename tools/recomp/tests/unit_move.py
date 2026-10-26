@@ -55,6 +55,34 @@ registers the kinds among its combined ones, whose edge cases combine:
   player of the world (mostly the unit's owner), and the city's id (mostly
   its own);
 - found-turns: a city's grace from the culture flip.
+- capture-owner, capture-loser, capture-city, capture-citizen: a found-owner
+  world with what the taking of a city reads beyond the founding's
+  (capture()): a city of it, its owner (the loser) and its taker, the
+  barbarians (player 0) or another player; the players' ids, races,
+  governments, treasuries, counts of cities and capitals (the loser's
+  mostly the city), also at the named globals, which the releases read
+  apart where the game has one place; their custom names, relations,
+  scores, cities lost, spaceships, cities by landmass and their vtable's
+  AI's choices (slot_14, slot_18); the human players and the screen
+  player as the edge's kind of capture has them (a raid of the
+  barbarians, a person's capture on its screen, an AI's of the screen
+  player's city, an AI's of another's); the game's flags of the score
+  and of elimination, its count of cities lost and points of a citizen;
+  the GAME section's rule that a city keeps its culture; the RULE's city
+  levels and spaceship parts, the GOVT records' resettlement, the
+  default citizen and the landmasses; the buildings' names, Civilopedia
+  entries and culture, the civilizations' adjective and noun, unit
+  types that plunder now and then; the city's level, size, shields,
+  culture by player, animation, name and citizens (at least one, mostly
+  of the taker's or the loser's race, mostly of the city), the other
+  cities' citizens, now and then the loser's; the units on the city's
+  tile, mostly the loser's, and the units' cities of the AI. The value
+  is the taker's player (capture-owner), the loser's (capture-loser),
+  the city (capture-city: now and then another) or a citizen of it;
+- capture-unit: the unit that takes the city: the world's moving unit,
+  none (a culture flip's) or another;
+- capture-player: a player's id: the taker for the first argument of the
+  kind, the loser for the second, now and then the other or any.
 
 For the workers' jobs the world has the terrains' and the jobs' records
 whole, the map's records of the jobs and a vtable of its lookups and redraw,
@@ -198,14 +226,50 @@ BUILDINGS = {"move-colony": "colony_list", "move-airbase": "airbase_list", "move
 # The founding of cities (city_founding.cpp): the kinds that make a world as
 # the moves' kinds do, with what found() adds.
 FOUND_WORLDS = {"found-unit": "move-unit", "found-owner": "move-owner", "found-city": "move-city"}
+# The taking of cities (city_capture.cpp): the players' fields that it reads
+# beyond the founding's, at the named globals too where those have them
+# (the releases read some of them through either, which the game keeps in
+# one place); their vtable's AI's choices of keeping and of taking a city
+# that goes over (slot_18, slot_14); the civilizations' vtable's adjective
+# and noun; the BLDG records' names, Civilopedia entries and culture; a
+# city's level, culture by player, animation and its CTPG byte that keeps
+# one; the citizens' fields; the units' cities of the AI; the game's flags,
+# its unknown_340's count of cities lost and points of a citizen taken; the
+# RULE's spaceship parts and city levels, the GOVT's rule of resettlement,
+# the default citizen and the map's landmasses.
+CAPTURE_PLAYER = {"id": (0x1C, "players_id"), "race": (0x20, "players_race"), "capital": (0x2C, "players_capital"),
+                  "gold_key": (0x44, "players_gold_key"), "gold_rest": (0x48, "players_gold_rest"),
+                  "government": (0xA0, "players_government"), "city_count": (0x194, "players_city_count")}
+PLAYER_CUSTOM_NAME, PLAYER_CUSTOM_NOUN, PLAYER_CUSTOM_ADJECTIVE, PLAYER_CUSTOM_GENDER = 0x10FC, 0x115C, 0x1184, 0x11AC
+PLAYER_RELATIONS, PLAYER_SCORE, PLAYER_LOST, PLAYER_SCORE_3 = 0x1B0, 0x11CC, 0x15B4, 0x15C4
+PLAYER_SPACESHIP, PLAYER_1608, PLAYER_160C, KEEP_SLOT, CONVERT_SLOT = 0x15FC, 0x1608, 0x160C, 0x18, 0x14
+ALL_PLAYERS = 32
+CIV_VTABLE_SLOTS, CIV_ADJECTIVE_SLOT, CIV_NOUN_SLOT = 8, 0x08, 0x18
+BUILDING_NAME, BUILDING_CIVILOPEDIA, BUILDING_CULTURE = 0x44, 0x64, 0x98
+CITY_LEVEL, CITY_CULTURE, CITY_ANIMATION, CITY_CTPG_28, CITY_SHIELDS = 0x5C, 0x140, 0xA4, 0x3B0, 0x44
+CITY_OWNER, CITY_ID, CITY_X, CITY_SIZE = 0x28, 0x20, 0x24, 0x138
+CITIZEN = {"status": (0x20, "B"), "tile": (0x21, "B"), "mood": (0x128, "<i"), "race_turn": (0x130, "<i"),
+           "city_id": (0x134, "<i"), "index": (0x138, "<i"), "worker_type": (0x13C, "<i"), "race": (0x140, "<i"),
+           "owner_race": (0x144, "<i"), "owner_turn": (0x148, "<i")}
+UNIT_AI_CITY = 0x1C8
+GAME_LOST_CITIES, GAME_CITY_POINTS, SCORE_GAMES, ELIMINATION_GAMES = 0x340, 0x360, 0x26000, 0x400
+SCENARIO_DEFAULT_CITIZEN, GOVERNMENT_RESETTLES = 0x85C, 0x28
+CONTINENTS, CONTINENT_TILES = 8, 0x24
+TYPE_SPECIAL_ACTIONS, PLUNDERS = 0xAC, 0x10080000
+# The kinds that make the world (as found-owner does, with capture()), and
+# their edge cases: a raid of the barbarians, a person's capture on its
+# screen, an AI's of the screen player's city and an AI's of another's.
+CAPTURE_FIRST = ("capture-owner", "capture-loser", "capture-city", "capture-citizen")
 KINDS = {"move-unit": 4, "move-x": 5, "move-y": 1, "move-direction": 3, "move-player": 4, "move-state": len(STATES),
          "move-owner": 2, "move-map": 1, "move-hut-kind": 8, "move-done": 2, "move-finder": 2, "move-type": 3,
          "move-job": 3, "move-tile": 2, "move-flags-kind": 3, "move-flags": 2, "move-terrain": 2,
          "move-building-id": 4, "move-other": 2, "move-city": 2, "found-unit": 4, "found-owner": 2, "found-city": 2,
          "found-name": 5, "found-id": 7, "found-race": 2, "found-player": 2, "found-own-id": 2,
-         "found-turns": 5} | {k: 2 for k in BUILDINGS}
+         "found-turns": 5, "capture-owner": 4, "capture-loser": 2, "capture-city": 3, "capture-unit": 3,
+         "capture-player": 3, "capture-citizen": 2} | {k: 2 for k in BUILDINGS}
 # The kinds that make the world, which a world's first argument is.
-FIRST = ("move-unit", "move-owner", "move-map", "move-tile", "move-city") + tuple(BUILDINGS) + tuple(FOUND_WORLDS)
+FIRST = ("move-unit", "move-owner", "move-map", "move-tile", "move-city") + tuple(BUILDINGS) + tuple(FOUND_WORLDS) + \
+    CAPTURE_FIRST
 GUESTS = {k: unit_commands.GUESTS["command-unit"] + (("thiscall2", None), ("thiscall6", None), ("thiscall0", None))
           for k in FIRST}
 
@@ -708,6 +772,220 @@ def found_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: d
     return [10, 0, M32, 0x7FFFFFFF, rng.randrange(30)][e]
 
 
+def capture_player(st, places: dict[str, int], k: int, field: str, v: int):
+    """A player's field where `players` has it, and at its named global."""
+    off, named = CAPTURE_PLAYER[field]
+    w32(st, places["players"] + PLAYER_SIZE * k + off, v)
+    if named in places:
+        w32(st, places[named] + PLAYER_SIZE * k, v)
+
+
+def capture_citizens(rng: random.Random, lay, st, city: int, races: list[int], least: int) -> list[int]:
+    """The city's citizens (at least `least`), of the races mostly, with
+    the fields a change of owner and their resistance read; their
+    addresses."""
+    cid = unit_queries.read32(st, city + CITY_ID)
+    count = rng.randrange(least, city_turn.CITIZENS + 1)
+    block = lay.place(city_turn.CITIZEN_SIZE * count, 0) if count else 0
+    items = []
+    for i in range(count):
+        data = bytearray(rng.randbytes(city_turn.CITIZEN_SIZE))
+        race = rng.choice(races)
+        values = {"status": rng.choice((0, 0, 0, 1)) if rng.random() < 0.95 else rng.randrange(256),
+                  "tile": rng.randrange(21), "mood": rng.choice((0, 1, 1, 2, 3, 4)), "race_turn": rng.randrange(100),
+                  "city_id": cid if rng.random() < 0.9 else rng.choice((-1, cid + 1)), "index": i,
+                  "worker_type": rng.randrange(city_turn.CTZNS), "race": race,
+                  "owner_race": M32 if rng.random() < 0.6 else rng.choice(races),
+                  "owner_turn": M32 if rng.random() < 0.6 else rng.randrange(100)}
+        for field, v in values.items():
+            off, fmt = CITIZEN[field]
+            struct.pack_into(fmt, data, off, v & 0xFF if fmt == "B" else (v + 2 ** 31) % 2 ** 32 - 2 ** 31)
+        st.write(block + city_turn.CITIZEN_SIZE * i, bytes(data))
+        items.append(0 if least == 0 and rng.random() < 0.05 else block + city_turn.CITIZEN_SIZE * i + ITEM)
+    slots = place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items) or bytes(8))
+    st.write(city + city_turn.CITY_CITIZENS, struct.pack("<IIiiiI", rng.getrandbits(32), slots, -1, 0, count - 1,
+                                                         max(count, 1)))
+    return [i - ITEM for i in items if i]
+
+
+def capture(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None):
+    """What the taking of a city reads beyond the founding's world (the
+    module's doc): a city of the world, its owner and its taker, as the
+    edge's kind of capture has them (CAPTURE_FIRST's)."""
+    q, r, m, cq = ctx["query"], ctx["unit-rules"], ctx["world-map"], ctx["city-query"]
+    players, game = places["players"], places["game"]
+    kind = edge if edge is not None else rng.randrange(4)
+    taker = 0 if kind == 0 else rng.randrange(1, PLAYERS)
+    loser = rng.choice([k for k in range(1, PLAYERS) if k != taker])
+    cities = cq["cities"]
+    city = rng.choice(cities)
+    cid = unit_queries.read32(st, city + CITY_ID)
+    st.write(city + CITY_OWNER, bytes([loser]))
+    # More cities of the loser now and then, which a new capital is chosen
+    # among.
+    for other in cities:
+        if other != city and rng.random() < 0.4:
+            st.write(other + CITY_OWNER, bytes([loser]))
+
+    # The players: their ids, governments, treasuries, counts of cities, the
+    # loser's capital mostly the city, their custom names, relations, scores,
+    # spaceships and cities by landmass.
+    races = [unit_queries.read32(st, players + PLAYER_SIZE * k + PLAYER_RACE) for k in range(PLAYERS)]
+    for k in range(ALL_PLAYERS):
+        w32(st, players + PLAYER_SIZE * k + CAPTURE_PLAYER["id"][0], k)
+    parts = rng.choice((0, 2, 4, 10))
+    if "scenario_spaceship_part_count" in places:
+        w32(st, places["scenario_spaceship_part_count"], parts)
+    landmass_cities = [unit_queries.read32(st, c + CITY_ID) for c in cities] + [M32]
+    for k in range(PLAYERS):
+        at = players + PLAYER_SIZE * k
+        capture_player(st, places, k, "id", k)
+        capture_player(st, places, k, "race", races[k])
+        capture_player(st, places, k, "government", rng.randrange(GOVERNMENTS))
+        total = rng.choice((0, 0, 1, 7, 100, 1000)) if rng.random() < 0.95 else rng.getrandbits(31)
+        key = rng.randrange(-100, 100)
+        capture_player(st, places, k, "gold_key", key)
+        capture_player(st, places, k, "gold_rest", total - key)
+        count = rng.choice((1, 1, 2, 3, 6))
+        capture_player(st, places, k, "city_count", count)
+        if k == loser and rng.random() < 0.4:
+            capture_player(st, places, k, "capital", cid)
+        for off in (PLAYER_CUSTOM_NAME, PLAYER_CUSTOM_NOUN, PLAYER_CUSTOM_ADJECTIVE):
+            st.write(at + off, b"Custom\0" if rng.random() < 0.2 else b"\0")
+        w32(st, at + PLAYER_CUSTOM_GENDER, rng.randrange(2))
+        st.write(at + PLAYER_RELATIONS, b"".join(struct.pack("<i", rng.choice((0, 0, 1, 3, 0x10, -2)))
+                                                 for _ in range(32 * 19)))
+        for off in (PLAYER_SCORE, PLAYER_SCORE_3):
+            w32(st, at + off, rng.choice((0, 5, 100)))
+        w32(st, at + PLAYER_LOST, rng.choice((0, 0, 1, 2, 4)))
+        ship = b"".join(struct.pack("<h", rng.choice((0, 0, 1, 2, -1))) for _ in range(max(parts, 1)))
+        w32(st, at + PLAYER_SPACESHIP, place(lay, st, ship))
+        for off in (PLAYER_1608, PLAYER_160C):
+            w32(st, at + off, place(lay, st, b"".join(struct.pack("<I", rng.choice(landmass_cities))
+                                                      for _ in range(LANDMASSES))))
+    vtable = unit_queries.read32(st, players)
+    for slot in (KEEP_SLOT, CONVERT_SLOT):
+        w32(st, vtable + slot, guests["thiscall1"].entry)
+
+    # Who plays: the kind's person on the screen, the AI's capture of the
+    # screen player's city or of another's; the players in the game mostly
+    # the four.
+    humans = rng.getrandbits(PLAYERS) & ~1
+    screen = rng.choice((taker, loser, rng.randrange(PLAYERS)))
+    if kind == 1:
+        humans, screen = humans | 1 << taker, taker
+    elif kind == 2:
+        humans, screen = humans & ~(1 << taker) | 1 << loser, loser
+    elif kind == 3:
+        humans &= ~(1 << taker)
+        screen = rng.choice([k for k in range(PLAYERS) if k not in (taker, loser)])
+    w32(st, game + unit_commands.GAME_HUMANS, humans)
+    if "screen_player" in places:
+        w32(st, places["screen_player"], screen)
+    w32(st, game + GAME_PLAYERS, 0xF if rng.random() < 0.9 else rng.choice((0x7, 0xB, 0xD)))
+    flags = unit_queries.read32(st, game + unit_commands.GAME_FLAGS) & ~(SCORE_GAMES | ELIMINATION_GAMES)
+    w32(st, game + unit_commands.GAME_FLAGS, flags | rng.choice((0, 0, 0x2000, 0x20000, 0x4000)) |
+        (ELIMINATION_GAMES if rng.random() < 0.4 else 0))
+    w32(st, game + GAME_LOST_CITIES, rng.choice((1, 2, 5)))
+    w32(st, game + GAME_CITY_POINTS, rng.choice((0, 1, 3)))
+    if "game_setup_retain_culture" in places:
+        st.write(places["game_setup_retain_culture"], bytes([rng.choice((0, 1))]))
+
+    # The rules: the city levels, the governments' resettlement, the
+    # default citizen, the landmasses; the buildings' names, links and
+    # culture; the civilizations' adjective and noun; the unit types that
+    # plunder.
+    for k, v in enumerate((rng.choice((1, 4, 6)), rng.choice((8, 12)), 1000)):
+        w32(st, places["scenario_city_level_max_size"] + 4 * k, v)
+    if "scenario_governments" in places:
+        govs = unit_queries.read32(st, places["scenario_governments"])
+        for g in range(GOVERNMENTS):
+            w32(st, govs + GOVERNMENT_SIZE * g + GOVERNMENT_RESETTLES, rng.choice((0, 0, 0, 1)))
+    if "scenario" in places:
+        w32(st, places["scenario"] + SCENARIO_DEFAULT_CITIZEN, rng.randrange(city_turn.CTZNS))
+    if "map_continents" in places:
+        w32(st, places["map_continents"], place(lay, st, b"".join(
+            rng.randbytes(CONTINENT_TILES) + struct.pack("<i", rng.choice((1, 20, 21, 300))) for _ in range(CONTINENTS))))
+    buildings = unit_queries.read32(st, places["scenario_buildings"])
+    for b in range(cq["n"]):
+        at = buildings + city_queries.BUILDING_SIZE * b
+        st.write(at + BUILDING_NAME, name_field(b"Wonder %d" % b))
+        st.write(at + BUILDING_CIVILOPEDIA, name_field(b"BLDG_%d" % b))
+        w32(st, at + BUILDING_CULTURE, rng.choice((0, 0, 1, 3)))
+    civs = unit_queries.read32(st, places["scenario_civilizations"])
+    slots = [rng.getrandbits(32) for _ in range(CIV_VTABLE_SLOTS)]
+    slots[0] = unit_queries.read32(st, unit_queries.read32(st, civs))
+    slots[CIV_ADJECTIVE_SLOT // 4] = guests["thiscall0"].entry
+    slots[CIV_NOUN_SLOT // 4] = guests["thiscall0"].entry
+    vtable = place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots))
+    for k in range(unit_queries.CIVS):
+        w32(st, civs + CIV_SIZE * k, vtable)
+    for t in range(r["n"]):
+        at = r["types"] + unit_queries.TYPE_SIZE * t + TYPE_SPECIAL_ACTIONS
+        w32(st, at, unit_queries.read32(st, at) & ~PLUNDERS | (PLUNDERS if rng.random() < 0.3 else 0))
+
+    # The city: its level, size around the first, shields around the raid's
+    # ten, culture mostly none of the taker's, animation and CTPG's byte,
+    # name and citizens.
+    st.write(city + CITY_LEVEL, struct.pack("<i", rng.choice((1, 1, 0, 2))))
+    w32(st, city + CITY_SIZE, rng.choice((1, 1, 2, 5)))
+    w32(st, city + CITY_SHIELDS, rng.choice((0, 5, 10, 11, 30)))
+    st.write(city + CITY_CULTURE, b"".join(struct.pack("<i", rng.choice((0, 0, 0, 3, -2))) for _ in range(32)))
+    w32(st, city + CITY_ANIMATION, rng.choice((0, 0, 0xB, 3)))
+    st.write(city + CITY_CTPG_28, bytes([rng.choice((0, 1))]))
+    st.write(city + CITY_NAME, name_field(rng.choice(CITY_NAMES)))
+    citizens = capture_citizens(rng, lay, st, city, [races[taker], races[loser], races[rng.randrange(PLAYERS)]], 1)
+    for other in cities:
+        if other != city:
+            capture_citizens(rng, lay, st, other, races, 0)
+
+    # The units on its tile, mostly the loser's, some of them its city's,
+    # all with the unit's vtable.
+    x, y = struct.unpack_from("<hh", read_bytes(st, city + CITY_X, 4))
+    vtable = unit_queries.read32(st, q["unit"] + UNIT_VTABLE)
+    for v in q["stack"] + q["near"] + [q["unit"]]:
+        w32(st, v + UNIT_VTABLE, vtable)
+        if rng.random() < 0.5:
+            st.write(v + unit_queries.UNIT["x"], struct.pack("<ii", x, y))
+            w32(st, v + unit_queries.UNIT["owner"], loser if rng.random() < 0.8 else rng.randrange(PLAYERS))
+        w32(st, v + UNIT_AI_CITY, cid if rng.random() < 0.3 else rng.choice(landmass_cities))
+    ctx["capture"] = {"taker": taker, "loser": loser, "city": city, "citizens": citizens, "players": 0}
+
+
+def capture_value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
+                  guests) -> int:
+    """A value of the taking's kinds: a world's first, which makes it."""
+    if base in CAPTURE_FIRST and "capture" not in ctx:
+        value(rng, lay, st, "found-owner", None, ctx, places, guests)
+        capture(rng, lay, st, places, guests, ctx, edge if base == "capture-owner" else None)
+    if "capture" not in ctx:
+        raise RuntimeError(f"a {base} argument needs a capture world before it")
+    cap, q = ctx["capture"], ctx["query"]
+    players = places["players"]
+    if base == "capture-owner":
+        return players + PLAYER_SIZE * (cap["taker"] if edge is not None or rng.random() < 0.95 else
+                                        rng.randrange(PLAYERS))
+    if base == "capture-loser":
+        e = edge if edge is not None else rng.choices(range(2), (9, 1))[0]
+        return players + PLAYER_SIZE * [cap["loser"], rng.randrange(PLAYERS)][e]
+    if base == "capture-city":
+        e = edge if edge is not None else rng.choices(range(3), (8, 1, 1))[0]
+        others = [c for c in ctx["city-query"]["cities"] if c != cap["city"]] or [cap["city"]]
+        return [cap["city"], rng.choice(others), cap["city"]][e]
+    if base == "capture-unit":
+        e = edge if edge is not None else rng.choices(range(3), (6, 2, 1))[0]
+        return [q["unit"], 0, rng.choice(q["stack"] + q["near"] or [q["unit"]])][e]
+    if base == "capture-player":
+        first = cap["players"] == 0
+        cap["players"] += 1
+        e = edge if edge is not None else rng.choices(range(3), (8, 1, 1))[0]
+        mine, theirs = (cap["taker"], cap["loser"]) if first else (cap["loser"], cap["taker"])
+        return [mine, theirs, rng.randrange(PLAYERS)][e]
+    # capture-citizen
+    e = edge if edge is not None else rng.choices(range(2), (1, 2))[0]
+    return [cap["citizens"][0], rng.choice(cap["citizens"])][e]
+
+
 def jobs(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict):
     """What the workers' jobs read beyond the moves' world."""
     q, r, m = ctx["query"], ctx["unit-rules"], ctx["world-map"]
@@ -840,6 +1118,8 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return v
     if base.startswith("found-"):
         return found_value(rng, lay, st, base, edge, ctx, places)
+    if base.startswith("capture-"):
+        return capture_value(rng, lay, st, base, edge, ctx, places, guests)
     if base == "move-unit":
         return make_world(rng, lay, st, places, guests, ctx, edge)
     if base == "move-direction":

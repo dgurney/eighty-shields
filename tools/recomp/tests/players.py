@@ -180,7 +180,7 @@ def array_sizes(g: dict[str, int], landmasses: int) -> dict[str, int]:
     b, u = g["scenario_building_count"], g["scenario_unit_type_count"]
     return ({"building_counts": 2 * b, "unknown_15e0": 2 * b, "unknown_15e4": 2 * b, "unknown_15e8": 4 * b,
              "unknown_15ec": b, "unit_type_counts": 2 * u, "unknown_15f4": 2 * u, "unknown_15f8": 2 * u,
-             "unknown_15fc": 2 * g["scenario_spaceship_part_count"], "unknown_1614": 0x60 * g["scenario_good_count"],
+             "spaceship_parts": 2 * g["scenario_spaceship_part_count"], "unknown_1614": 0x60 * g["scenario_good_count"],
              "unknown_1618": g["scenario_good_count"]}
             | dict.fromkeys(("unknown_1600", "unknown_1604", "unknown_1608", "unknown_160c", "cities_on_landmass"),
                             4 * landmasses))
@@ -228,7 +228,7 @@ def array_bytes(data: bytes, g: dict[str, int]) -> int:
         for name, size in (("building_counts", 2 * b), ("unknown_15e0", 2 * b), ("unknown_15e4", 2 * b),
                            ("unknown_15e8", 4 * b), ("unknown_15ec", b), ("unit_type_counts", 2 * u),
                            ("unknown_15f4", 2 * u), ("unknown_15f8", 2 * u),
-                           ("unknown_15fc", 2 * g["scenario_spaceship_part_count"]),
+                           ("spaceship_parts", 2 * g["scenario_spaceship_part_count"]),
                            ("unknown_1614", 0x60 * g["scenario_good_count"]),
                            ("unknown_1618", g["scenario_good_count"])):
             if P.get(data, name):

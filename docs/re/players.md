@@ -54,8 +54,8 @@ at 0x1cd0 and 0x1ed0; the hash table (0, 0, 0, its vtable, 0x1f); the
 base's vtable and the FOURCC "LEAD" (from "lead", `MMIO_TOUPPER`); the ring
 again with `changed` 1; bit 0 of `unknown_15d0` cleared, all its other
 bits kept; the 16 array pointers 0; `arrays_allocated` 0, `unknown_11b5`
--1, `unknown_11b8` 0, `unknown_130c` and `password[0]` 0, `unknown_15c8` 0,
-`unknown_15cc` -1; and for each other player the bytes of the byte arrays
+-1, `unknown_11b8` 0, `unknown_130c` and `password[0]` 0, `capital_lost` 0,
+`capital_taker` -1; and for each other player the bytes of the byte arrays
 0, the int arrays -1 and the two later lists emptied (their nodes deleted
 through their vtables, though there are none yet). Everything else it
 leaves: the array is static, so zero. Steam tests the FOURCCs' string
@@ -113,7 +113,7 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `contact` | 0x0eb0 | uint32[32] | by other, bits: 1 contact (slot 0x80 negotiates only with those), 2, 4 and 0x20 are tested too. 1 for players 2 to 8 |
 | `unknown_fb0`, `unknown_1030` | 0x0fb0, 0x1030 | uint32[32] each | bit masks (0x0044329f, 0x0044330c) |
 | `unknown_10b0` | 0x10b0 | int32[9][2] | copied from a dialog's list, the rest's second dwords zeroed (0x00420dfe) |
-| `customisation` | 0x10fc | 0xb8 bytes | copied as 0x2e dwords from the new game's screen (0x005ae026); 0x004fed49 formats it as a name |
+| `custom_leader_name` to `custom_198` | 0x10fc | 0xb8 bytes | the custom leader and civilization, copied as 0x2e dwords from the new game's screen (0x005ae026; NewGame's `leader_name` to `unknown_198`); 0x004fed49 formats it as a name. The leader's title of a player takes `custom_gender` (0x11ac) where `custom_leader_name` (0x10fc, 0x20 bytes) is set, else its civilization's `leader_gender` (`player_leader_gender`, 0x00566280); its noun and adjective are `custom_noun` (0x115c) and `custom_adjective` (0x1184, 0x28 bytes each) where set, else its civilization's (RACE vtable slots 0x18 and 0x08; `player_civ_noun` and `player_civ_adjective`, which the capture of a city inlines). `custom_leader_title` (0x111c, 0x18 bytes) and `custom_formal_name` (0x1134, 0x28 bytes) by their place in NewGame |
 | `arrays_allocated` | 0x11b4 | uint8 | the arrays at 0x15dc to 0x15fc, 0x1614 and 0x1618 are allocated: their allocation sets it, their release clears it, and the record has them only with it set |
 | `unknown_11b8` | 0x11b8 | float[4] | `fld` at 0x00551ba8 to 0x00551f55 |
 | `password` | 0x1204 | char | compared with an entered text (0x004fe9da), "MP_RETRIEVE_PASSWORD" **[guess: its length, to 0x1307]** |
@@ -121,15 +121,17 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `unknown_1330`, `unknown_13b0`, `unknown_1430`, `unknown_1530` | | int32[32] each | -1 from the constructor |
 | `unknown_11e4`, `unknown_130d`, `unknown_14b0` to `unknown_1510` | | uint8[32] each | 0 from the constructor |
 | `record_version` | 0x15b0 | int32 | the record's: the write sets 4; the read sets 0 and then reads it with the block (only the current format's has it) |
-| `unknown_15b8` to `unknown_15d8` | 0x15b8 | int32 ×9 | after the block in the record, by version |
+| `cities_lost` | 0x15b4 | int32 | the cities others took from it, razed or destroyed: a capture adds one before it checks the player's end (`docs/re/cities.md`, "Taking a city"), which in a game of elimination (`Game::flags` 0x400) comes at the game's `unknown_340[0]` of them; the block's last field |
+| `unknown_15b8` to `unknown_15d8` | 0x15b8 | int32 ×9 | after the block in the record, by version; `unknown_15b8[3]` (0x15c4) adds a score's points as `unknown_11cc[0]` does for each city taken (the capture's `unknown_340[8]` times its citizens, where `Game::flags` has 0x26000) |
+| `capital_lost`, `capital_taker` | 0x15c8, 0x15cc | int32 | the change of owner of its capital sets them to 1 and to the taker's id (0 and -1 from the constructor; saved from version 2) |
 | `building_counts` | 0x15dc | int16* | by BLDG record: Palace 1, Barracks 13, ... |
 | `unknown_15e0`, `unknown_15e4` | 0x15e0 | int16* | by BLDG record |
 | `unknown_15e8` | 0x15e8 | int32* | by BLDG record, -1 from the initialisation: the id of the city that has the small wonder ("Techs, wonders and sight") |
 | `unknown_15ec` | 0x15ec | uint8* | by BLDG record |
 | `unit_type_counts` | 0x15f0 | int16* | by PRTO record; the sum is 211 |
 | `unknown_15f4`, `unknown_15f8` | 0x15f4 | int16* | by PRTO record |
-| `unknown_15fc` | 0x15fc | int16* | one per spaceship part: `Rules::spaceship_part_count` (scenario+0x3cdc+0xc4, 0x3da0; 10 in Conquests; `docs/re/bic.md`) |
-| `unknown_1600` to `unknown_160c`, `cities_on_landmass` | 0x1600 | int32* ×5 | by landmass; the read sets 0, 0, -1, -1, 0 before reading them; `cities_on_landmass` is 58 and 1 in the benchmark |
+| `spaceship_parts` | 0x15fc | int16* | one per spaceship part: `Rules::spaceship_part_count` (scenario+0x3cdc+0xc4, 0x3da0; 10 in Conquests; `docs/re/bic.md`): how many of the part it has built (the city's turn reads it); the loss of its capital zeroes them ("The capital and the spaceship") |
+| `unknown_1600` to `unknown_160c`, `cities_on_landmass` | 0x1600 | int32* ×5 | by landmass; the read sets 0, 0, -1, -1, 0 before reading them; `cities_on_landmass` is 58 and 1 in the benchmark, and a city's change of owner moves one from the loser's to the taker's. `unknown_1608` and `unknown_160c` hold a city's id or -1: the change of owner clears the city's in every player's in the game, for its landmass **[guess: the AI's targets]** |
 | `unknown_1614`, `unknown_1618` | 0x1614 | uint8* | by GOOD record, 32 players by 3 bytes each in the first |
 | `lists` | 0x161c | TripleList[32] | by other **[guess: deals]**; nodes of three dwords |
 | `culture` | 0x181c | Culture | a DataIO of "CULT": its record is 0x1c to 0x2b; `total` (0x20) is 93789 **[guess: culture points]** |
@@ -273,6 +275,38 @@ classes' methods and the array functions the read calls.
 A player's new city (C3X's `Leader_create_city`) and the name of its next
 city are hand-written with the founding of cities, at `native`
 (`civ3/game/city_founding.cpp`, `docs/re/cities.md`, "Founding a city").
+A player's capture of a city (C3X's `Leader_capture_city`), the change of
+owner (C3X's `Leader_do_capture_city`), the razing of a city it takes, its
+new capital and the loss of its spaceship are hand-written with the taking
+of cities, at `native` (`civ3/game/city_capture.cpp`, `docs/re/cities.md`,
+"Taking a city").
+
+## The capital and the spaceship
+
+A player whose capital another takes (the change of owner, Steam
+0x00570bb0 / GOG 0x00564800) loses its spaceship first, then records the
+loss: `capital_taker` the taker's id, `capital_lost` 1. Then its new capital:
+
+- **The new capital** (`player_choose_capital`, Steam 0x0044a1a0 / GOG
+  0x004482b0, `(city lost)`; also City_raze's, 0x004b5e9a / 0x004aeebc,
+  for the same pair of calls after the spaceship's): of its other cities
+  (the city list's, not the lost one), the one with the highest score,
+  the first of equals, and none for a score of 0 or less: its citizens
+  (+0x138), plus `count_units_at(x, y, 4, -1, 0, -1)` of its tile, plus
+  twice `city_count_citizens_of_race` of the player's race, plus for each
+  of the 288 tiles around it (`neighbor_offset` 1 to 0x120, wrapped as the
+  map wraps, on the map) with a city of the player's but the lost one,
+  1 plus that city's level (`city_size_level` inlined: 0 to 2 by the RULE's
+  `scenario_city_level_max_size`). `player_set_capital` with it, and
+  `city_add_or_remove_improvement(b, 1, 0)` for the first BLDG record of
+  flag bit 0 (`center_of_empire`, the palace) if there is one; or
+  `player_set_capital(0)` without one. The change of owner then removes
+  the palace (each improvement of that flag) from the city lost.
+- **The spaceship** (`player_lose_spaceship`, Steam 0x0056f4c0 / GOG
+  0x00563220, `(taker)`): each of `spaceship_parts` above 0 set to 0;
+  where one was, a message to the loser on the screen (LOSTSPACESHIP,
+  the taker's noun) or to the taker on the screen (DESTROYEDSPACESHIP, the
+  loser's adjective), through the popup form's slot 0x170.
 
 ## The enemy scan
 

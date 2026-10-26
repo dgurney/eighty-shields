@@ -106,40 +106,43 @@ struct CityCtpg : View<CityCtpg, CityCtpgLayout> {
 struct CitizenLayout {
 	embed<DataIO> io;                  // 0x000, "CTZN"
 	uint32_t item_vtable;              // 0x01c, the list-item base's
-	uint8_t status;                    // 0x020, not 0 for one that does not work or eat [likely: resisting]; 0 when made
+	uint8_t status;                    // 0x020, not 0 for one that resists its city's owner, and neither works nor eats; 0 when made
 	uint8_t unknown_21[2];             // 0x021, 0 when made
 	uint8_t pad0[0x128 - 0x23];
 	int32_t mood;                      // 0x128, Citizen::Mood; 1 when made
 	int32_t unknown_12c;               // 0x12c, 0 when made
-	int32_t unknown_130;               // 0x130, 0 when made
-	int32_t unknown_134;               // 0x134, -1 when made
+	int32_t race_turn;                 // 0x130, the turn it took its city's owner's race as its own; 0 when made
+	int32_t city_id;                   // 0x134, its city's id; -1 when made
 	int32_t index;                     // 0x138, its slot in the city's citizens; -1 when made
 	int32_t worker_type;               // 0x13c, a CTZN record's index (biq::Citizen); 0 when made
 	int32_t race;                      // 0x140, the RACE record of its nationality [likely]; 0 when made
-	int32_t unknown_144;               // 0x144, -1 when made
-	int32_t unknown_148;               // 0x148, -1 when made
+	int32_t owner_race;                // 0x144, the race of its city's owner where it is not its own, else -1; -1 when made
+	int32_t owner_turn;                // 0x148, the turn that owner took the city, else -1; -1 when made
 };
 static_assert(offsetof(CitizenLayout, item_vtable) == IdList::item_base);
 static_assert(offsetof(CitizenLayout, status) == 0x020);
 static_assert(offsetof(CitizenLayout, unknown_21) == 0x021);
 static_assert(offsetof(CitizenLayout, mood) == 0x128);
 static_assert(offsetof(CitizenLayout, unknown_12c) == 0x12c);
-static_assert(offsetof(CitizenLayout, unknown_130) == 0x130);
-static_assert(offsetof(CitizenLayout, unknown_134) == 0x134);
+static_assert(offsetof(CitizenLayout, race_turn) == 0x130);
+static_assert(offsetof(CitizenLayout, city_id) == 0x134);
 static_assert(offsetof(CitizenLayout, index) == 0x138);
 static_assert(offsetof(CitizenLayout, worker_type) == 0x13c);
 static_assert(offsetof(CitizenLayout, race) == 0x140);
-static_assert(offsetof(CitizenLayout, unknown_144) == 0x144);
-static_assert(offsetof(CitizenLayout, unknown_148) == 0x148);
+static_assert(offsetof(CitizenLayout, owner_race) == 0x144);
+static_assert(offsetof(CitizenLayout, owner_turn) == 0x148);
 static_assert(sizeof(CitizenLayout) == 0x14c);
 
 struct Citizen : View<Citizen, CitizenLayout> {
 	using View::View;
-	CIV3_FIELDS(io, item_vtable, status, unknown_21, mood, unknown_12c, unknown_130, unknown_134, index, worker_type,
-	            race, unknown_144, unknown_148)
+	CIV3_FIELDS(io, item_vtable, status, unknown_21, mood, unknown_12c, race_turn, city_id, index, worker_type,
+	            race, owner_race, owner_turn)
 
-	// Its moods, as the happiness changes them (city_change_moods).
-	enum Mood : int32_t { happy = 0, content = 1, unhappy = 2 };
+	// Its moods, as the happiness changes them (city_change_moods), and as
+	// its resistance sets them: resisting, and once that ends content, or
+	// for one of another worker_type than the scenario's default citizen 4
+	// [likely: a specialist].
+	enum Mood : int32_t { happy = 0, content = 1, unhappy = 2, resisting = 3, specialist = 4 };
 };
 
 // What a city builds, or has queued.
@@ -516,7 +519,28 @@ void set_default_governor(rc::Cpu& c, City city);
 // it; the calls `depth` below c.esp.
 void renew_citizens(rc::Cpu& c, uint32_t depth, City city);
 
+// Its change of owner (civ3/game/city_capture.cpp, docs/re/cities.md,
+// "Taking a city"). Its citizens under `taker`, which took it from `loser`:
+// `involuntary` (and not `converted`) those that resist the taker, which
+// the screen player hears of as the owner (RESISTERS); else the loser's
+// nationals take the taker's race. Its animation off the map, and its id
+// cleared: with `force`, or for any but a kind 0xb with CTPG's byte set.
+void capture_citizens(rc::Cpu& c, City city, int32_t taker, int32_t loser, bool involuntary, bool converted);
+void release_animation(rc::Cpu& c, City city, bool force);
+
 } // namespace cities
+
+// A citizen under a player: owner_race and
+// owner_turn that player's race and the turn, or for its own nationality
+// -1 and its resistance ended; and its resistance begun or ended, with its
+// city's tiles and specialists, and RESISTANCEENDS to the city's owner on
+// the screen once none resists.
+namespace citizens {
+
+void set_owner(rc::Cpu& c, Citizen z, int32_t player);
+void set_resisting(rc::Cpu& c, Citizen z, bool resisting);
+
+} // namespace citizens
 
 } // namespace civ3
 
@@ -556,3 +580,7 @@ CIV3_NATIVE(thiscall, civ3::cities::add_population, city_add_population);
 CIV3_NATIVE(thiscall, civ3::cities::set_up, city_set_up);
 CIV3_NATIVE(thiscall, civ3::cities::set_flip_grace, city_set_flip_grace);
 CIV3_NATIVE(thiscall, civ3::cities::set_default_governor, city_set_default_governor);
+CIV3_NATIVE(thiscall, civ3::cities::capture_citizens, city_capture_citizens);
+CIV3_NATIVE(thiscall, civ3::cities::release_animation, city_release_animation);
+CIV3_NATIVE(thiscall, civ3::citizens::set_owner, citizen_set_owner);
+CIV3_NATIVE(thiscall, civ3::citizens::set_resisting, citizen_set_resisting);

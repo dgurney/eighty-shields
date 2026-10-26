@@ -146,7 +146,7 @@ PLAYER = Struct("Player", 0x20E4, {
     "arrays_allocated": (0x11B4, "B", 1), "record_version": (0x15B0, "i", 1),
     "building_counts": (0x15DC, "I", 1), "unknown_15e0": (0x15E0, "I", 1), "unknown_15e4": (0x15E4, "I", 1),
     "unknown_15e8": (0x15E8, "I", 1), "unknown_15ec": (0x15EC, "I", 1), "unit_type_counts": (0x15F0, "I", 1),
-    "unknown_15f4": (0x15F4, "I", 1), "unknown_15f8": (0x15F8, "I", 1), "unknown_15fc": (0x15FC, "I", 1),
+    "unknown_15f4": (0x15F4, "I", 1), "unknown_15f8": (0x15F8, "I", 1), "spaceship_parts": (0x15FC, "I", 1),
     "unknown_1600": (0x1600, "I", 1), "unknown_1604": (0x1604, "I", 1), "unknown_1608": (0x1608, "I", 1),
     "unknown_160c": (0x160C, "I", 1), "cities_on_landmass": (0x1610, "I", 1), "unknown_1614": (0x1614, "I", 1),
     "unknown_1618": (0x1618, "I", 1), "lists": (0x161C, "I", 4 * 32), "culture": (0x181C, "I", 0x2C // 4),

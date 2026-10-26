@@ -200,8 +200,17 @@ struct PlayerLayout {
 	uint32_t unknown_1030[32];         // 0x1030
 	int32_t unknown_10b0[9][2];        // 0x10b0
 	int32_t unknown_10f8;              // 0x10f8
-	uint8_t customisation[0xb8];       // 0x10fc, as the new game's screen sets it
-	uint8_t arrays_allocated;          // 0x11b4, whether the arrays at 0x15dc to 0x15fc, 0x1614 and 0x1618 are
+	// The new game's screen's custom leader and civilization (NewGame's
+	// leader_name to unknown_198, copied as one block); a player whose
+	// leader's name is set has them instead of its civilization's.
+	char custom_leader_name[0x20];     // 0x10fc
+	char custom_leader_title[0x18];    // 0x111c
+	char custom_formal_name[0x28];     // 0x1134
+	char custom_noun[0x28];            // 0x115c, the civilization's noun where it is set
+	char custom_adjective[0x28];       // 0x1184, and its adjective
+	int32_t custom_gender;             // 0x11ac, the leader's gender where custom_leader_name is set
+	int32_t custom_198;                // 0x11b0, NewGame's unknown_198
+	uint8_t arrays_allocated;         // 0x11b4, whether the arrays at 0x15dc to 0x15fc, 0x1614 and 0x1618 are
 	int8_t unknown_11b5;               // 0x11b5, -1 from the constructor
 	uint8_t pad1[2];
 	float unknown_11b8[4];             // 0x11b8
@@ -224,10 +233,10 @@ struct PlayerLayout {
 	uint8_t unknown_1510[32];          // 0x1510
 	int32_t unknown_1530[32];          // 0x1530, -1; the last field of saves before major 0x16
 	int32_t record_version;            // 0x15b0, Player::current_record_version as written
-	int32_t unknown_15b4;              // 0x15b4, the block's last field
+	int32_t cities_lost;               // 0x15b4, the cities others took from it or razed (a capture counts them); the block's last field
 	int32_t unknown_15b8[4];           // 0x15b8, saved after the block from record version 1
-	int32_t unknown_15c8;              // 0x15c8, from version 2
-	int32_t unknown_15cc;              // 0x15cc, -1 from the constructor; from version 2
+	int32_t capital_lost;              // 0x15c8, 1 once another player took its capital; from version 2
+	int32_t capital_taker;             // 0x15cc, the player that took its capital last; -1 from the constructor; from version 2
 	uint32_t unknown_15d0;             // 0x15d0, the constructor clears bit 0; from version 3
 	int32_t unknown_15d4;              // 0x15d4, from version 3
 	int32_t unknown_15d8;              // 0x15d8, from version 4
@@ -239,11 +248,11 @@ struct PlayerLayout {
 	gaddr<int16_t> unit_type_counts;   // 0x15f0, by PRTO record
 	gaddr<int16_t> unknown_15f4;       // 0x15f4, by PRTO record
 	gaddr<int16_t> unknown_15f8;       // 0x15f8, by PRTO record
-	gaddr<int16_t> unknown_15fc;       // 0x15fc, one per spaceship part (Rules::spaceship_part_count)
+	gaddr<int16_t> spaceship_parts;    // 0x15fc, its count of each spaceship part (Rules::spaceship_part_count), lost with its capital
 	gaddr<int32_t> unknown_1600;       // 0x1600, by landmass
 	gaddr<int32_t> unknown_1604;       // 0x1604, by landmass
-	gaddr<int32_t> unknown_1608;       // 0x1608, by landmass, -1 from the record's read
-	gaddr<int32_t> unknown_160c;       // 0x160c, by landmass, -1 from the record's read
+	gaddr<int32_t> unknown_1608;       // 0x1608, by landmass, a city's id or -1 (a city that changes hands is cleared); -1 from the record's read
+	gaddr<int32_t> unknown_160c;       // 0x160c, by landmass, as unknown_1608
 	gaddr<int32_t> cities_on_landmass; // 0x1610, by landmass
 	gaddr<uint8_t> unknown_1614;       // 0x1614, by GOOD record, 32 players and 3 bytes each
 	gaddr<uint8_t> unknown_1618;       // 0x1618, by GOOD record
@@ -310,7 +319,13 @@ static_assert(offsetof(PlayerLayout, unknown_fb0) == 0x0fb0);
 static_assert(offsetof(PlayerLayout, unknown_1030) == 0x1030);
 static_assert(offsetof(PlayerLayout, unknown_10b0) == 0x10b0);
 static_assert(offsetof(PlayerLayout, unknown_10f8) == 0x10f8);
-static_assert(offsetof(PlayerLayout, customisation) == 0x10fc);
+static_assert(offsetof(PlayerLayout, custom_leader_name) == 0x10fc);
+static_assert(offsetof(PlayerLayout, custom_leader_title) == 0x111c);
+static_assert(offsetof(PlayerLayout, custom_formal_name) == 0x1134);
+static_assert(offsetof(PlayerLayout, custom_noun) == 0x115c);
+static_assert(offsetof(PlayerLayout, custom_adjective) == 0x1184);
+static_assert(offsetof(PlayerLayout, custom_gender) == 0x11ac);
+static_assert(offsetof(PlayerLayout, custom_198) == 0x11b0);
 static_assert(offsetof(PlayerLayout, arrays_allocated) == 0x11b4);
 static_assert(offsetof(PlayerLayout, unknown_11b5) == 0x11b5);
 static_assert(offsetof(PlayerLayout, unknown_11b8) == 0x11b8);
@@ -332,10 +347,10 @@ static_assert(offsetof(PlayerLayout, unknown_14f0) == 0x14f0);
 static_assert(offsetof(PlayerLayout, unknown_1510) == 0x1510);
 static_assert(offsetof(PlayerLayout, unknown_1530) == 0x1530);
 static_assert(offsetof(PlayerLayout, record_version) == 0x15b0);
-static_assert(offsetof(PlayerLayout, unknown_15b4) == 0x15b4);
+static_assert(offsetof(PlayerLayout, cities_lost) == 0x15b4);
 static_assert(offsetof(PlayerLayout, unknown_15b8) == 0x15b8);
-static_assert(offsetof(PlayerLayout, unknown_15c8) == 0x15c8);
-static_assert(offsetof(PlayerLayout, unknown_15cc) == 0x15cc);
+static_assert(offsetof(PlayerLayout, capital_lost) == 0x15c8);
+static_assert(offsetof(PlayerLayout, capital_taker) == 0x15cc);
 static_assert(offsetof(PlayerLayout, unknown_15d0) == 0x15d0);
 static_assert(offsetof(PlayerLayout, unknown_15d4) == 0x15d4);
 static_assert(offsetof(PlayerLayout, unknown_15d8) == 0x15d8);
@@ -347,7 +362,7 @@ static_assert(offsetof(PlayerLayout, unknown_15ec) == 0x15ec);
 static_assert(offsetof(PlayerLayout, unit_type_counts) == 0x15f0);
 static_assert(offsetof(PlayerLayout, unknown_15f4) == 0x15f4);
 static_assert(offsetof(PlayerLayout, unknown_15f8) == 0x15f8);
-static_assert(offsetof(PlayerLayout, unknown_15fc) == 0x15fc);
+static_assert(offsetof(PlayerLayout, spaceship_parts) == 0x15fc);
 static_assert(offsetof(PlayerLayout, unknown_1600) == 0x1600);
 static_assert(offsetof(PlayerLayout, unknown_1604) == 0x1604);
 static_assert(offsetof(PlayerLayout, unknown_1608) == 0x1608);
@@ -373,13 +388,14 @@ struct Player : View<Player, PlayerLayout> {
 	            military_unit_count, city_count, unknown_198, landmass_count, unknown_1a0, luxury_rate,
 	            science_rate, tax_rate, relations, unknown_b30, unknown_bb0, unknown_c30, unknown_cb0, at_war,
 	            unknown_d50, unknown_d70, unknown_d90, unknown_db0, unknown_e30, contact, treaties, unknown_fb0,
-	            unknown_1030, unknown_10b0, unknown_10f8, customisation, arrays_allocated, unknown_11b5,
+	            unknown_1030, unknown_10b0, unknown_10f8, custom_leader_name, custom_leader_title,
+	            custom_formal_name, custom_noun, custom_adjective, custom_gender, custom_198, arrays_allocated, unknown_11b5,
 	            unknown_11b8, airbase_count, unknown_11cc, radar_tower_count, outpost_count, unknown_11e4, password,
 	            next_city_name, unknown_130c, unknown_130d, unknown_1330, unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0,
 	            unknown_14f0, unknown_1510, unknown_1530,
-	            record_version, unknown_15b4, unknown_15b8, unknown_15c8, unknown_15cc, unknown_15d0, unknown_15d4,
+	            record_version, cities_lost, unknown_15b8, capital_lost, capital_taker, unknown_15d0, unknown_15d4,
 	            unknown_15d8, building_counts, unknown_15e0, unknown_15e4, unknown_15e8, unknown_15ec,
-	            unit_type_counts, unknown_15f4, unknown_15f8, unknown_15fc, unknown_1600, unknown_1604,
+	            unit_type_counts, unknown_15f4, unknown_15f8, spaceship_parts, unknown_1600, unknown_1604,
 	            unknown_1608, unknown_160c, cities_on_landmass, unknown_1614, unknown_1618, lists, culture,
 	            espionage, ring, lists_1cd0, lists_1ed0, hash)
 
@@ -532,6 +548,34 @@ City create_city(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t race, int32
                  bool recompute_borders);
 void next_city_name(rc::Cpu& c, Player p, gaddr<char> name, City city);
 
+// Its taking of cities (civ3/game/city_capture.cpp, docs/re/cities.md,
+// "Taking a city"). A city taken by it (C3X's Leader_capture_city), by `u`
+// (none for a culture flip or a propaganda's): the barbarians (player 0)
+// raid it instead, its walls, gold, a citizen or its production, and their
+// unit leaves; else, `involuntary`, its gold shared out, the city destroyed
+// for a lone citizen of its owner's, or razed as the taker chooses (the AI
+// by its slot_18), else kept; `converted` (a culture flip), a person asked
+// whether to take it, the AI by its slot_14. True for the barbarians
+// (player 0), whether or not they raided it; false where it changed hands
+// or went.
+bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, bool converted);
+// The change of owner (C3X's Leader_do_capture_city): its capital's and
+// spaceship's loss, buildings, units, counts and roads, its fields anew,
+// its culture, its citizens' resistance, the replay, and the loser's end
+// checked. False.
+bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool converted);
+// A city it takes razed: a count of the owner's toward it, half the city's
+// citizens its slaves (RULE's captured unit of the owner's race), and the
+// city razed.
+void raze_captured_city(rc::Cpu& c, Player p, City city);
+// Its new capital once `lost` is gone: the city of its others with the
+// most citizens, units and citizens of its race, and cities of its among
+// the 288 tiles around, with the palace; none without a city.
+void choose_capital(rc::Cpu& c, Player p, City lost);
+// Its spaceship's parts lost to `taker`, and the message of it to either of
+// them on the screen.
+void lose_spaceship(rc::Cpu& c, Player p, int32_t taker);
+
 } // namespace players
 
 } // namespace civ3
@@ -539,6 +583,11 @@ void next_city_name(rc::Cpu& c, Player p, gaddr<char> name, City city);
 CIV3_NATIVE(thiscall, civ3::players::has_tech, player_has_tech);
 CIV3_NATIVE(thiscall, civ3::players::create_city, player_create_city);
 CIV3_NATIVE(thiscall, civ3::players::next_city_name, player_next_city_name);
+CIV3_NATIVE(thiscall, civ3::players::capture_city, player_capture_city);
+CIV3_NATIVE(thiscall, civ3::players::do_capture_city, player_do_capture_city);
+CIV3_NATIVE(thiscall, civ3::players::raze_captured_city, player_raze_captured_city);
+CIV3_NATIVE(thiscall, civ3::players::choose_capital, player_choose_capital);
+CIV3_NATIVE(thiscall, civ3::players::lose_spaceship, player_lose_spaceship);
 CIV3_NATIVE(thiscall, civ3::players::knows_tech_with_flags, player_knows_tech_with_flags);
 CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_flag, player_count_wonders_with_flag);
 CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_small_flag, player_count_wonders_with_small_flag);
