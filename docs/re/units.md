@@ -259,6 +259,40 @@ pops. C3X's names are guides where noted.
 | 0x68 | `clear_orders` | 0x005782a0 / 0x0056be70 | (): `set_state(0)`, `status` bits 7 and 8 cleared, not automated, the group let go, `target` and `ai_city` -1, `set_escortee(-1)` |
 | 0x6c | `unknown_6c` | 0x0044d420 / 0x0044b470 | (Unit*): compares the two units' types' PRTO values |
 
+### Teleporting
+
+Slot 0x50 and 0x005d3180 / 0x005c44e0 (thiscall, `(x, y, telepad)`, `ret
+0xc`, with a result) are the teleport, an unfinished feature of the rules
+that only a third-party editor can turn on. The teleport is the special
+action 0x10008000 (`actions[1]` bit 15, C3X's `UCV_Teleport`); a telepad is
+a unit of a type with bit 14 (`UCV_Telepad`), or a city's building, and a
+unit can use one only where the telepad's type lists the traveller's type,
+`unit_telepads` and `building_telepads` of PRTO (0x005f4530, the list's
+search), within the traveller's type's `unknown_d8` tiles (0x005d3b50, for
+a unit telepad) or once a turn (city+0x36c, 0x004c8510 and 0x004c85f0, for a
+building's):
+
+- `Unit_can_perform_command(0x10008000)` (0x005d0670) asks for a unit not
+  aboard anything (`container` -1) and a telepad from its tile
+  (`Unit_find_telepad_on_tile`, 0x005d28b0, or 0x005d26e0); the main screen
+  then sets its cursor action 0x16 (0x004e1110), whose click calls slot 0x50.
+- Slot 0x50 (0x00469360 / 0x00466d30) looks among the units on the
+  traveller's tile (0x005c1440) for a telepad it can use, and calls 0x005d3180
+  for it, which failing, for the traveller.
+- 0x005d3180 moves the unit to (x, y) as `Unit_move_to_adjacent_tile` steps:
+  the zone of control (`fighter::apply_zone_of_control`), the war that a
+  foreign city or units there make (`Unit_confirm_war`'s callee 0x005c3f50),
+  the passengers set down for a transport (`Unit_disembark_passengers`), the
+  capture of a city (0x0056f6c0) and the move (`Unit_move`); then its moves
+  are used up, and the use is counted: the city's (0x004c85f0) or the unit
+  telepad's `damage` plus one.
+
+No PRTO record of conquests.biq or of the Conquests scenarios has either
+action bit or a telepad in either list (all of them empty, `unknown_d8` 0),
+and the game's own editor does not set them **[likely, from the community's
+study of it]**, so no game of the shipped rules reaches it: the golden master
+has no session of it (#177).
+
 ## The unit list
 
 A static `civ3::IdList` (`civ3/include/civ3/game/id_list.h`) at 0x00a75680 /

@@ -107,6 +107,23 @@
 #   with two Fighters, which America, knowing the airfield's tech, keeps
 #   (the Fighters go to Antium), and Madrid's over Rome's airfield, which
 #   Spain, without it, removes (#172).
+# - unitactions: saves/rome_unit_actions.SAV, the borders save set up again
+#   in debug mode with the air units, transports, great leaders and
+#   workers that the other sessions never set to work, and America given
+#   Rome's colony, an airfield, the radar tower and an outpost (#177). A
+#   Fighter rebases from the airfield by Washington to Veii, a Stealth
+#   Bomber's precision strike on Washington declares war on America, and
+#   another Fighter flies a recon. From Rome a Paratrooper airdrops east of
+#   it, a Rifleman boards the Helicopter, which airdrops it, Trajan forms
+#   an army, which a Rifleman and the Knight load into, Maximus (a
+#   scientific leader) starts a scientific golden age, and Mech Infantry
+#   airlifts to the airfield. Workers build an airfield and an outpost, an
+#   Explorer enters a goody hut, a Submarine attacks America's Destroyer
+#   and Transport, Modern Armor walks into America's outpost and takes the
+#   barbarian camp, and the turn ends: an AI's unit walks into America's
+#   colony, and the borders take two airfields. In the next turn a
+#   Paratrooper boards the Helicopter, which airdrops it, the other Stealth
+#   Bomber bombs Washington, and the turn ends.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -233,6 +250,58 @@ borders+=";key z;wait idle;click 120 712;wait idle;click 547 432;wait idle"
 for _ in {1..3}; do borders+=";key b;wait idle;key RETURN;wait idle;wait 5000;click 975 40;wait idle"; done
 borders+=";click 142 710;wait idle;click 577 420 right;wait idle;click 634 668;wait idle;click 795 207;wait idle"
 borders+=";key RETURN;wait idle;hash;key shift+RETURN;wait idle$(returns 12);hash;quit"
+# The Fighter on the airfield rebases to Veii (its button, then Veii on the
+# zoomed-out map); the Stealth Bomber's precision strike (p) on Washington,
+# off the bottom of the screen, declares war ("I said DO IT", Return); the
+# Fighter in Rome recons (r) to the east.
+unitactions="$load;hash;click 565 700;wait idle;move 760 505;wait idle;click 760 505;wait idle"
+unitactions+=";key z;wait idle;click 565 700;wait idle;move 640 458;wait idle;click 640 458;wait idle"
+unitactions+=";key p;wait idle;move 512 766;wait 1500;move 512 500;wait idle;move 505 340;wait idle"
+unitactions+=";click 505 340;wait idle;click 660 226;wait idle;key RETURN;wait idle;wait 3000"
+unitactions+=";key r;wait idle;move 800 380;wait idle;click 800 380;wait idle;key SPACE;wait idle"
+# Back at Rome (z, h), the units are picked from the menu of its right-click:
+# the Paratrooper airdrops (a) east of Rome, a Rifleman boards (l) the
+# Helicopter, which airdrops it, Trajan builds an army (his button), which a
+# Rifleman boards (l, Return on the army), Maximus starts a scientific age
+# (his second button), and Mech Infantry airlifts (shift+t) to the airfield.
+unitactions+=";key z;wait idle;key h;wait idle;click 500 398 right;wait idle;click 600 282;wait idle"
+unitactions+=";key a;wait idle;move 880 440;wait idle;click 880 440;wait idle;wait 3000"
+unitactions+=";click 500 398 right;wait idle;click 600 316;wait idle;key l;wait idle"
+unitactions+=";key a;wait idle;move 700 470;wait idle;click 700 470;wait idle;wait 3000"
+unitactions+=";click 500 700;wait idle;wait 2000;click 500 398 right;wait idle;click 600 333;wait idle"
+unitactions+=";key l;wait idle;key RETURN;wait idle;click 500 398 right;wait idle;click 600 163;wait idle"
+unitactions+=";click 500 398 right;wait idle;click 600 180;wait idle;click 532 700;wait idle;key RETURN;wait idle"
+unitactions+=";click 500 398 right;wait idle;click 600 333;wait idle;key z;wait idle;key shift+t;wait idle"
+unitactions+=";move 512 766;wait 1500;move 512 500;wait idle;move 442 300;wait idle;click 442 300;wait idle"
+# Hadrian waits, the army fortifies and the Knight boards it; a Worker builds
+# an airfield, a Paratrooper goes into Rome, the Explorer enters the goody
+# hut north-west of it and another Worker builds an outpost.
+unitactions+=";wait 2000;key SPACE;wait idle;key z;wait idle;key f;wait idle;key l;wait idle"
+unitactions+=";click 564 700;wait idle;key SPACE;wait idle;key g;wait idle;click 510 380;wait idle"
+unitactions+=";key g;wait idle;click 440 220;wait idle;wait 2000;key SPACE;wait idle;key ctrl+o;wait idle"
+# The Submarine attacks the American ships (g); Modern Armor goes to
+# America's outpost and to the tile by its radar tower, and by the camp
+# attacks its barbarian, takes the camp and heads for America's colony.
+unitactions+=";key SPACE;wait idle;key g;wait idle;click 575 410;wait idle;key SPACE;wait idle"
+unitactions+=";key SPACE;wait idle;key f;wait idle;click 445 595;wait idle;click 575 412 right;wait idle"
+unitactions+=";click 685 380;wait idle;click 574 348 right;wait idle;key ESCAPE;wait idle;key g;wait idle"
+unitactions+=";click 574 348;wait idle;wait 2000;click 900 310;wait idle;key g;wait idle;click 772 310;wait idle"
+unitactions+=";wait 2000;click 384 370 right;wait idle;click 430 380;wait idle;click 492 348;wait idle"
+unitactions+=";key g;wait idle;click 384 370;wait idle;wait 2000;click 120 712;wait idle;click 512 500;wait idle"
+unitactions+=";key g;wait idle;click 448 468;wait idle;wait 3000;key g;wait idle;click 448 345;wait idle"
+unitactions+=";wait 3000;key g;wait idle;click 575 545;wait idle;wait 3000"
+# End the turn, declining the palace's expansion; close Veii's screen. The
+# Fighters fortify, a Paratrooper boards the Helicopter (its menu's second
+# choice), which airdrops it, the other Stealth Bomber bombs (b) Washington,
+# and the turn ends.
+unitactions+=";key shift+RETURN;wait idle;click 672 213;wait idle$(returns 6);click 975 40;wait idle"
+unitactions+=";key f;wait idle;key SPACE;wait idle;key f;wait idle;click 500 398 right;wait idle"
+unitactions+=";click 600 316;wait idle;key l;wait idle;click 365 224;wait idle;click 643 252;wait idle"
+unitactions+=";click 500 398 right;wait idle;click 600 214;wait idle"
+unitactions+=";key a;wait idle;move 700 470;wait idle;click 700 470;wait idle;wait 3000"
+unitactions+=";key z;wait idle;key b;wait idle;move 512 766;wait 1500;move 512 500;wait idle"
+unitactions+=";move 505 340;wait idle;click 505 340;wait idle;wait 2000;key z;wait idle;key h;wait idle"
+unitactions+=";key shift+RETURN;wait idle$(returns 6);hash;quit"
 
 session benchmark 5 save=saves/benchmark_civ3complete.SAV script="$benchmark"
 session doomstacked 2 save=saves/doomstacked_gog.SAV script="$doomstacked"
@@ -251,3 +320,4 @@ session campaign 2 autosaves=0 save=saves/huns_victory_point_limit.SAV script="$
 session scenariolist 2 autosaves=2 script="$scenariolist"
 session withdrawal 2 save=saves/doomstacked_gog.SAV script="$withdrawal"
 session borders 3 save=saves/rome_borders_buildings.SAV script="$borders"
+session unitactions 2 autosaves=2 save=saves/rome_unit_actions.SAV script="$unitactions"
