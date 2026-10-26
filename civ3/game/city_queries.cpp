@@ -67,8 +67,8 @@ constexpr uint32_t pays_trade_maintenance = Building::pays_trade_maintenance;
 constexpr uint32_t status_10 = 0x10;
 // What a city's citizens resist with: city_resisting_citizens's race, any.
 constexpr uint32_t any_race = 0xFFFFFFFFu;
-// The bonus the player's unknown_d4 bit of a tile adds.
-constexpr int32_t d4_bonus = 25;
+// The bonus a tile that one of the player's radar towers covers adds.
+constexpr int32_t radar_bonus = 25;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
@@ -418,7 +418,8 @@ int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t play
 		else if (tile_there(c, 0, x, y).overlay(c, Tile::has_barricade, 0)) bonus = plus(fortress, fortress);
 	}
 	if (player == -1) return bonus;
-	if (player >= 0 && player < 32 && (tile_there(c, 0, x, y).unknown_d4() & 1u << player)) bonus = plus(bonus, d4_bonus);
+	if (player >= 0 && player < 32 && (tile_there(c, 0, x, y).radar_cover() & 1u << player))
+		bonus = plus(bonus, radar_bonus);
 	return bonus;
 }
 

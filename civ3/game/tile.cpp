@@ -47,7 +47,7 @@ constexpr civ3::DataIO::Block blocks[4] = {
 	{offsetof(Tile::Layout, rivers), offsetof(Tile::Layout, unknown_24), 4},
 	{offsetof(Tile::Layout, flags), offsetof(Tile::Layout, flags), 0xc},
 	{offsetof(Tile::Layout, unknown_34), offsetof(Tile::Layout, unknown_34), 4},
-	{offsetof(Tile::Layout, explored), offsetof(Tile::Layout, unknown_d4), 4},
+	{offsetof(Tile::Layout, explored), offsetof(Tile::Layout, radar_cover), 4},
 };
 
 void set_block(Cpu& c, const Tile& t, int k) { t.io().set_block(c, t.addr, blocks[k]); }
@@ -112,8 +112,8 @@ void reset(Cpu& c, Tile t, int32_t type) {
 	t.explored() = 0;
 	for (uint32_t k = 0; k < 3; ++k) t.visible()[k] = 0;
 	t.unknown_68() = 0;
-	t.visible_too() = 0;
-	t.unknown_d4() = 0;
+	t.visible_by_recon() = 0;
+	t.radar_cover() = 0;
 	for (uint32_t k = 0; k < 32; ++k) t.seen_overlays()[k] = 0;
 	t.city_area() = -1;
 	for (uint32_t k = 0; k < 32; ++k) t.connected_city()[k] = -1;

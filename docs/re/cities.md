@@ -457,7 +457,7 @@ C3X's Citizen.Status **[guess: resisting]**), else
 `max[1]`, 1 above `max[0]`) plus its buildings' bonus; else, with no city
 or off the map, `Rules::fortress_defence_bonus` (+0x3d64) for a tile with a
 fortress (`has_fortress(0)`) or twice it with a barricade; and 25 more
-where `player`, 0 to 31, has its bit in the tile's `unknown_d4`. Steam looks
+where `player`, 0 to 31, has its bit in the tile's `radar_cover`. Steam looks
 the tile up for that after testing the player's range, GOG before: the
 only difference in calls.
 
@@ -892,7 +892,7 @@ recomputation.
 - The citizens' fields.
 - What the third argument of `can_build_unit` is, which it passes on to the
   owner's; what the status bit 4 that the strict rules of
-  `can_build_improvement` test means; what a tile's `unknown_d4`, whose bit
+  `can_build_improvement` test means; what a tile's `radar_cover`, whose bit
   of a player adds 25 to the defence bonus there, is; whether the citizens
   whose status byte is set are those that resist; what the GOOD entries of
   a player's `unknown_1614` that the functions `has_resource` calls read are.

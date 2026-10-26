@@ -120,7 +120,7 @@ bool explored(Cpu& c, const Map& map, int32_t player, int32_t x, int32_t y) {
 }
 bool in_sight(Cpu& c, const Map& map, int32_t player, int32_t x, int32_t y) {
 	const Tile t = tile_there(c, map, x, y), at = civ3::direct<civ3::map::tile_at>(c, x, y);
-	const uint32_t seen = t.visible()[0] | t.visible()[1] | at.visible()[2] | at.visible_too();
+	const uint32_t seen = t.visible()[0] | t.visible()[1] | at.visible()[2] | at.visible_by_recon();
 	return (seen & id_bit(c, player)) != 0;
 }
 

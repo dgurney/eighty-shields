@@ -117,7 +117,7 @@ Against a barbarian attacker (player 0) it adds the
 `barbarian_attack_bonus` of the defender's difficulty, and 100 more where
 its owner has a wonder with flag 4 (the Great Wall). The attack percentage
 is 25 where the defender's tile has the attacker's owner's bit in its
-`unknown_d4` (Steam 0x004af000, inlined; what the bit means is not known),
+`radar_cover` (Steam 0x004af000, inlined; what the bit means is not known),
 the same barbarian bonuses for an attack on a barbarian, and 25 more for an
 amphibious land unit with an attack that has not attacked this turn (status
 bit 4) or has blitz, attacking from water onto land.
@@ -213,7 +213,7 @@ game clears bits 2 and 3 first), the screen player sees the unit's tile, its
 owner has contact bit 6 with the screen player (C3X's
 `Unit_check_contact_bit_6`), or the screen player has its bit in the
 destination's `visible` (the first word by the tile's index, the others by
-`tile_at`, which gives the dummy tile off the map) or `visible_too`. Then the
+`tile_at`, which gives the dummy tile off the map) or `visible_by_recon`. Then the
 unit's animation (and that of its army's top defender, for an army) is set
 to its idle kind, and the move is animated (Steam 0x005c9990 with the
 neighbour's index from `map_neighbor_index(..., 9)` and the animation's byte
@@ -244,7 +244,7 @@ screen player sees one of them:
   others' (0x800000), and the player sees its tile or has contact bit 6
   with its owner;
 - else the defender, by the same preferences, if the player has its bit in
-  the tile's `visible` or `visible_too`, or contact bit 6 with its owner.
+  the tile's `visible` or `visible_by_recon`, or contact bit 6 with its owner.
 
 Then either way, a unit whose class's preferences lack bit 0x400 hides the
 battle. The original reads the screen player again before each unit, which

@@ -122,7 +122,7 @@ bool screen_sees(Cpu& c, const Unit& u, int32_t x, int32_t y) {
 	const uint32_t first = tile_there(c, x, y).visible()[0];
 	const civ3::Tile t = civ3::direct<civ3::map::tile_at>(c, x, y);
 	const uint32_t id = civ3::Field<uint32_t>(c.mem, civ3::globals::players_id + static_cast<uint32_t>(now) * player_size);
-	return ((first | t.visible()[1] | t.visible()[2] | t.visible_too()) & 1u << (id & 31)) != 0;
+	return ((first | t.visible()[1] | t.visible()[2] | t.visible_by_recon()) & 1u << (id & 31)) != 0;
 }
 
 } // namespace

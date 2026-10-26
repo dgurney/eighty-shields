@@ -80,7 +80,7 @@ CIV3_THISCALL(player_find_enemy_near, 9) {
 			const uint32_t v0 = tile(c, map, nx, ny).visible()[0];
 			const uint32_t v1 = civ3::direct<civ3::map::tile_at>(c, x_at, y_at).visible()[1];
 			const uint32_t v2 = civ3::direct<civ3::map::tile_at>(c, x_at, y_at).visible()[2];
-			in_sight = (v0 | v1 | v2 | civ3::direct<civ3::map::tile_at>(c, x_at, y_at).visible_too()) & bit;
+			in_sight = (v0 | v1 | v2 | civ3::direct<civ3::map::tile_at>(c, x_at, y_at).visible_by_recon()) & bit;
 		}
 		if (in_sight) {
 			const auto player = static_cast<int32_t>(id);

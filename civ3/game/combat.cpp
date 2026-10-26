@@ -266,7 +266,7 @@ int32_t odds(rc::Cpu& c, Fighter, Unit attacker, Unit defender, bool bombarding,
 
 	const uint32_t seen_by = static_cast<uint32_t>(attacker.owner().get());
 	const Tile there = tile_there(c, x, y);
-	int32_t attack_bonus = seen_by < 32 && (there.unknown_d4() >> seen_by & 1) ? 25 : 0;
+	int32_t attack_bonus = seen_by < 32 && (there.radar_cover() >> seen_by & 1) ? 25 : 0;
 	if (defender.owner() == barbarians) attack_bonus = plus(attack_bonus, barbarian_bonus(c, attacker.owner()));
 	if (has(c, attacker, amphibious) && direct<units::attack_strength>(c, attacker) > 0 &&
 	    (!(attacker.status() & attacked) || has(c, attacker, blitz))) {
@@ -346,7 +346,7 @@ bool shows_battle(rc::Cpu& c, Fighter, Unit attacker, Unit defender, bool always
 		if (!moves_shown(c, screen, defender)) return false;
 		if (reveals_all(c)) return true;
 		const Tile t = direct<map::tile_at>(c, defender.x(), defender.y());
-		const uint32_t sight = t.visible()[0] | t.visible()[1] | t.visible()[2] | t.visible_too();
+		const uint32_t sight = t.visible()[0] | t.visible()[1] | t.visible()[2] | t.visible_by_recon();
 		const uint32_t id = Field<uint8_t>(c.mem, globals::players_id + static_cast<uint32_t>(screen) * player_size);
 		return (sight & 1u << (id & 31)) != 0 || in_contact(c, screen, defender);
 	};

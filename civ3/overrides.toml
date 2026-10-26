@@ -218,6 +218,9 @@ mp_object = { steam = 0x00765300, gog = 0x0074af60, size = 0x7a270, apart = true
 main_screen = { steam = 0x00a1af00, gog = 0x009f8700 }
 message_log = { steam = 0x00a20350, gog = 0x009fdb50 }
 map_redraw = { steam = 0x00a4a9c4, gog = 0x00a281c4, size = 1 }
+# Bits of the main screen's map view [guess: what needs redrawing]: a
+# player's newly explored tile sets bit 0, debug mode's toggle bit 1.
+map_view_flags = { steam = 0x00a31588, gog = 0x00a0ed88 }
 battle_animating = { steam = 0x00a4a9d0, gog = 0x00a281d0, size = 1 }
 # A bit set while a battle's set-up has the screen show it [guess].
 battle_shown = { steam = 0x00a4a9cc, gog = 0x00a281cc }
@@ -2926,6 +2929,126 @@ gog = 0x004a8350
 args = ["ecx=world-player", "map-x", "map-y"]
 globals = { map = "map-world" }
 level = "native"
+
+# What a player knows and sees of the map (civ3/game/sight.cpp,
+# docs/re/players.md, "Sight"): the player's bits of a world's tiles, with
+# the main screen's player among the edge cases.
+[player_reveal_tile]
+steam = 0x00567100
+gog = 0x0055b1a0
+args = ["ecx=world-player", "map-x", "map-y"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
+level = "native"
+
+[player_see_by_units]
+steam = 0x00566cf0
+gog = 0x0055ad90
+args = ["ecx=world-player", "map-x", "map-y"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
+level = "native"
+
+[player_unsee_by_units]
+steam = 0x00566ac0
+gog = 0x0055ab70
+args = ["ecx=world-player", "map-x", "map-y"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
+level = "native"
+
+[player_see_by_buildings]
+steam = 0x00566df0
+gog = 0x0055ae90
+args = ["ecx=world-player", "map-x", "map-y"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
+level = "native"
+
+[player_unsee_by_buildings]
+steam = 0x00566d50
+gog = 0x0055adf0
+args = ["ecx=world-player", "map-x", "map-y"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
+level = "native"
+
+[player_see_by_territory]
+steam = 0x00566f90
+gog = 0x0055b030
+args = ["ecx=world-player", "map-x", "map-y"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
+level = "native"
+
+[player_unsee_by_territory]
+steam = 0x00566ef0
+gog = 0x0055af90
+args = ["ecx=world-player", "map-x", "map-y"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
+level = "native"
+
+[player_see_by_air_recon]
+steam = 0x005670a0
+gog = 0x0055b140
+args = ["ecx=world-player", "map-x", "map-y"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
+level = "native"
+
+[player_unsee_by_air_recon]
+steam = 0x00566ff0
+gog = 0x0055b090
+args = ["ecx=world-player", "map-x", "map-y"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
+level = "native"
+
+[player_set_radar_cover]
+steam = 0x00566e50
+gog = 0x0055aef0
+args = ["ecx=world-player", "map-x", "map-y"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
+level = "native"
+
+[player_clear_radar_cover]
+steam = 0x00566ea0
+gog = 0x0055af40
+args = ["ecx=world-player", "map-x", "map-y"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
+level = "native"
+
+[player_building_sees_tile]
+steam = 0x00566b60
+gog = 0x0055ac10
+args = ["ecx=world-player", "map-x", "map-y", "bool"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,31" }
+returns = "al"
+level = "native"
+
+[player_refresh_unit_sight]
+steam = 0x00567430
+gog = 0x0055b4b0
+args = ["ecx=world-player"]
+returns = "none"
+globals = { screen_player = "one-of:0,1,2,31", "game+0x68" = "one-of:0,0xffffffff,1,0x80000000", "unit_list+4" = "id-slots:0x40", "unit_list+0x10" = "one-of:0xffffffff,0,7" }
+level = "native"
+
+# The main screen's redraw of a tile and its widening of the part of the
+# map to redraw by one [guess], each (x, y); a unit's sight again, (0, 0,
+# 0) after the borders change; and the message log's refresh [guess], which
+# the main screen's player's sight calls.
+[main_screen_redraw_tile]
+steam = 0x004f5fe0
+gog = 0x004ed0c0
+recompiled = true
+
+[main_screen_extend_dirty]
+steam = 0x004e6bf0
+gog = 0x004de210
+recompiled = true
+
+[unit_update_sight]
+steam = 0x005c8cb0
+gog = 0x005ba1d0
+recompiled = true
+
+[message_log_refresh]
+steam = 0x00618e20
+gog = 0x006027c0
+recompiled = true
 
 # Who holds a tile (civ3/game/occupancy.cpp, docs/re/map.md, "Who holds a
 # tile"), the same code in both releases but for the registers and frames.

@@ -61,7 +61,7 @@ TILE = Struct("Tile", 0xDC, {
     "unknown_24": (0x24, "i", 1), "flags": (0x28, "I", 3), "unknown_34": (0x34, "i", 1), "unknown_38": (0x38, "i", 1),
     "io": (0x3C, "I", 7), "explored": (0x58, "I", 1), "visible": (0x5C, "I", 3), "unknown_68": (0x68, "I", 1),
     "city_area": (0x6C, "h", 1), "connected_city": (0x6E, "h", 32), "seen_overlays": (0xAE, "B", 32),
-    "visible_too": (0xD0, "I", 1), "unknown_d4": (0xD4, "I", 1), "effect": (0xD8, "I", 1),
+    "visible_by_recon": (0xD0, "I", 1), "radar_cover": (0xD4, "I", 1), "effect": (0xD8, "I", 1),
 })
 TILE_IO = TILE.offset("io")
 # The tile's records: the first field and the bytes of each block (map.h).
@@ -142,7 +142,7 @@ def random_object(rng: random.Random, s: Struct) -> bytearray:
 # lists are TRIPLE_LIST each, the culture and espionage DataIOs with fields
 # after them.
 PLAYER = Struct("Player", 0x20E4, {
-    "io": (0x0000, "I", 7), "id": (0x001C, "i", 1), "government": (0x00A0, "i", 1), "landmass_count": (0x019C, "i", 1),
+    "io": (0x0000, "I", 7), "id": (0x001C, "i", 1), "government": (0x00A0, "i", 1), "tiles_discovered": (0x00A8, "i", 1), "landmass_count": (0x019C, "i", 1),
     "arrays_allocated": (0x11B4, "B", 1), "record_version": (0x15B0, "i", 1),
     "building_counts": (0x15DC, "I", 1), "unknown_15e0": (0x15E0, "I", 1), "unknown_15e4": (0x15E4, "I", 1),
     "unknown_15e8": (0x15E8, "I", 1), "unknown_15ec": (0x15EC, "I", 1), "unit_type_counts": (0x15F0, "I", 1),
@@ -171,7 +171,8 @@ TILE_WORLD_SLOTS = {0xB8: "tile_get_landmass", 0x1C: "tile_has_camp", 0xB4: "til
                     0xA0: "dataio_size", 0x64: "tile_base_has_road", 0x98: "tile_get_territory",
                     0x34: "tile_has_fortress", 0x38: "tile_has_barricade", 0x5C: "tile_base_has_railroad",
                     0x94: "tile_get_rivers", 0x78: "tile_is_landmark", 0xAC: "tile_get_features",
-                    0x3C: "tile_has_goody_hut"}
+                    0x3C: "tile_has_goody_hut", 0x84: "tile_has_radar", 0x18: "tile_has_airfield",
+                    0x4C: "tile_has_outpost", 0xBC: "tile_get_building"}
 TILE_OVERLAYS_SLOT = 0xA8
 # has_building, city_owner and building_owner: gen_overrides' guests
 # tile_has_building_guest, tile_city_owner_guest and tile_building_owner_guest.
@@ -203,7 +204,7 @@ def world_tile(rng: random.Random, vtable: int) -> bytearray:
         rng.getrandbits(32)
     # Mostly explored, now and then in sight.
     t.set(data, "explored", players(0.7))
-    t.set(data, "visible_too", players(0.2))
+    t.set(data, "visible_by_recon", players(0.2))
     for k in range(3):
         t.set(data, "visible", players(0.2) if rng.random() < 0.5 else 0, k)
     overlays = rng.getrandbits(32) & ~0x80 | (0x80 if rng.random() < 0.5 else 0)
@@ -237,19 +238,22 @@ def method_tile(rng: random.Random) -> bytearray:
     players = lambda: sum(1 << p for p in range(8) if rng.random() < 0.3) if rng.random() < 0.8 else rng.getrandbits(32)
     for k in range(3):
         t.set(data, "visible", players() if rng.random() < 0.5 else 0, k)
-    t.set(data, "visible_too", players() if rng.random() < 0.5 else 0)
+    t.set(data, "visible_by_recon", players() if rng.random() < 0.5 else 0)
     return data
 
 
 def player_object(rng: random.Random, edge: int | None) -> bytearray:
     """A player: its index (0, 1 or 31 among the edge cases, mostly one of
-    the first four) and its wars, mostly 0 or 1."""
+    the first four), its tiles explored and its wars, mostly 0 or 1."""
     p = PLAYER
     data = random_object(rng, p)
     r = rng.random()
     index = [0, 1, 31][edge] if edge is not None else rng.randrange(4) if r < 0.6 else rng.randrange(32) \
         if r < 0.95 else rng.getrandbits(32)
     p.set(data, "id", index)
+    # The tiles explored, now and then one short of a count at which the
+    # main screen's player's advisor closes.
+    p.set(data, "tiles_discovered", rng.choice((34, 54, 74)) if rng.random() < 0.3 else rng.randrange(200))
     for k in range(32):
         p.set(data, "at_war", rng.choice((0, 1, 1)) if rng.random() < 0.9 else rng.getrandbits(8), k)
     return data

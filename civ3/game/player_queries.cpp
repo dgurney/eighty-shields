@@ -136,7 +136,7 @@ bool sees_tile(Cpu& c, Player p, int32_t x, int32_t y) {
 	const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) +
 	                        ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
 	const Tile t = direct<map::tile>(c, map, static_cast<int32_t>(index));
-	const uint32_t seen = t.visible()[0] | t.visible()[1] | t.visible()[2] | t.visible_too();
+	const uint32_t seen = t.visible()[0] | t.visible()[1] | t.visible()[2] | t.visible_by_recon();
 	return (seen & bit(p)) != 0;
 }
 

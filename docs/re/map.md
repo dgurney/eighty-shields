@@ -137,15 +137,15 @@ effect.
 | `unknown_34` | 0x34 | int32 | 0 from reset, and from the upgrade of a record before version 5 |
 | `unknown_38` | 0x38 | int32 | 0 from reset; not in the records |
 | `io` | 0x3c | DataIO | "TILE" |
-| `explored` | 0x58 | uint32 | a bit per player **[guess: who has seen it]**: 0x1ee, 0x1fe and 0x1ff on most tiles of the benchmark |
-| `visible` | 0x5c | uint32[3] | bits per player that `get_overlays` tests, with `visible_too`, for whether the player sees the tile now **[guess: by unit, by city and otherwise]** |
+| `explored` | 0x58 | uint32 | a bit per player who has explored it, which `players::reveal_tile` sets and counts (`docs/re/players.md`, "Sight"): 0x1ee, 0x1fe and 0x1ff on most tiles of the benchmark |
+| `visible` | 0x5c | uint32[3] | a bit per player who sees it now, which `get_overlays` tests with `visible_by_recon`: [0] through its units (a unit's sight, 0x005c8cb0), [1] through its colonies, airfields, radar towers and outposts (their creation and removal), [2] through its territory (a tile's change of hands, 0x005e2e50); each word has a setter and a clearer of the player's (`docs/re/players.md`, "Sight") |
 | `unknown_68` | 0x68 | uint32 | 0 from the tile's reset; 0x1ffffff on half the tiles of the benchmark; a unit's `can_see_tile` tests bit n of its tile's for the n-th of the 25 tiles around it (`docs/re/units.md`, "Sight") **[likely: the tile's line of sight]** |
 | `city_area` | 0x6c | int16 | the id of the city whose area it is in, or -1: `set_resource` and `set_terrain_at` update that city |
 | `connected_city` | 0x6e | int16[32] | per player, -1 from the tile's reset **[guess: the city it is connected to]** |
 | `seen_overlays` | 0xae | uint8[32] | per player, the overlays' low byte as the player last saw them, which `get_overlays` gives a player out of sight |
 | | 0xce | 2 bytes | padding, in the record (stale heap bytes in some tiles) |
-| `visible_too` | 0xd0 | uint32 | a bit per player, with `visible` |
-| `unknown_d4` | 0xd4 | uint32 | 0 from the tile's reset |
+| `visible_by_recon` | 0xd0 | uint32 | a bit per player who sees it now through air reconnaissance (`Unit_perform_air_recon`, `Unit_clear_air_recon_visibility`), with `visible` |
+| `radar_cover` | 0xd4 | uint32 | a bit per player one of whose radar towers covers it: only a radar tower's creation (0x005ead90) and removal (0x005eaed0) set and clear it, and the defence bonus of the buildings at a place adds 25 for it; `player_sees_tile` does not test it; 0 from the tile's reset |
 | `effect` | 0xd8 | ptr | an animated effect on the tile, or 0: the tile's reset, its read and its destructor remove it from `tile_effects`; not in the records |
 
 The overlays' bits, as their methods name them: 0 road, 1 railroad, 2 mine,
@@ -768,7 +768,7 @@ about a tile's sight, exploration or index again, it computes it as
 Then, unless `flags` has bit 31 (`terrain_only`, the other callers'), the
 rules (`trade_net.h`'s `PathFlag`; "explored" and "sees" are bits of the
 player's id in the tile's `explored`, and in `visible[0..2]` or
-`visible_too`):
+`visible_by_recon`):
 
 1. With a unit, the start: an AI's or an automated unit (`automated` at
    0x68) leaves a tile another player holds (`holder_at(x, y, player, 1)`)

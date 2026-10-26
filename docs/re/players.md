@@ -285,7 +285,7 @@ another landmass than (x, y) (`Tile::get_landmass`, slot 0xb8). Then:
 
 - for a player whose bit `Game::human_players` has, a tile it has not
   explored is skipped; on a tile it does not see now (`visible` and
-  `visible_too`, through three calls of tile at (x, y)), the holder is the
+  `visible_by_recon`, through three calls of tile at (x, y)), the holder is the
   owner of a city (0x0057a150 / 0x0056d770) or else of a building
   (0x0057a180 / 0x0056d7a0) on it, or else the barbarians where it has a
   camp (`has_camp(player)`, slot 0x1c), and the tile is skipped without one;
@@ -382,7 +382,7 @@ callers read al.
 **Sight.** `sees_tile` computes `tile_at`'s index inline, unchecked
 (`(width >> 1) * y + (x & 0xffff) / 2`, 16 bits of it), looks the tile up
 four times through `map_tile`, and tests the player's bit (modulo 32) in
-the OR of the tile's `visible[0..2]` and `visible_too`, which the enemy
+the OR of the tile's `visible[0..2]` and `visible_by_recon`, which the enemy
 scan tests the same way.
 
 The tester's `query-player` (`tools/recomp/tests/player_queries.py`)
@@ -391,6 +391,105 @@ counts, the game's masks and wonders' cities, the city list with cities
 mostly of the player's, and a player whose id among the edge cases is 0,
 31 and one with a high bit set. `sees_tile` runs over the enemy scan's
 world.
+
+## Sight
+
+What a player knows and sees of the map: its bits in the tiles
+(`docs/re/map.md`, "Tiles"), which these thiscall methods of the player set
+and clear (#173). They take the tile's (x, y) and pop 8 bytes (0xc with
+`building_sees_tile`'s flag); all look the tile up by `tile_at`'s index
+inline and unchecked, again for each read and write, and take the player's
+bit as `1 << (id & 31)`. They are hand-written at `native` in
+`civ3/game/sight.cpp`, as `civ3::players::*`, the same code in both releases
+but for the registers and one branch of Steam's (below).
+
+| Function | Steam | GOG | Calls | What |
+|---|---|---|---|---|
+| `reveal_tile` | 0x00567100 | 0x0055b1a0 | 240,296 | explored, and the overlays remembered (below); C3X's `Leader_reveal_tile` |
+| `see_by_units` | 0x00566cf0 | 0x0055ad90 | 80,671 | sets `visible[0]`, then `reveal_tile` |
+| `unsee_by_units` | 0x00566ac0 | 0x0055ab70 | 39,330 | clears `visible[0]` |
+| `see_by_buildings` | 0x00566df0 | 0x0055ae90 | 0 | sets `visible[1]`, then `reveal_tile` |
+| `unsee_by_buildings` | 0x00566d50 | 0x0055adf0 | 0 | clears `visible[1]` |
+| `see_by_territory` | 0x00566f90 | 0x0055b030 | 2,943 | sets `visible[2]`, then `reveal_tile` |
+| `unsee_by_territory` | 0x00566ef0 | 0x0055af90 | 273 | clears `visible[2]` |
+| `see_by_air_recon` | 0x005670a0 | 0x0055b140 | 0 | sets `visible_by_recon`, then `reveal_tile`; C3X's `Leader_reveal_tile_by_air_recon` |
+| `unsee_by_air_recon` | 0x00566ff0 | 0x0055b090 | 0 | clears `visible_by_recon`; C3X's `Leader_clear_tile_air_recon` |
+| `set_radar_cover` | 0x00566e50 | 0x0055aef0 | 0 | sets `radar_cover` |
+| `clear_radar_cover` | 0x00566ea0 | 0x0055af40 | 0 | clears `radar_cover` |
+| `building_sees_tile(x, y, radar_only)` | 0x00566b60 | 0x0055ac10 | 0 | whether one of its buildings sees the tile, in al |
+| `refresh_unit_sight()` | 0x00567430 | 0x0055b4b0 | 8 | its units' sight again, no arguments |
+
+The calls are those of `golden.sh`'s eleven sessions on a Steam coverage
+build at 7c7ce0b; the borders session (#172) reaches the zeros but the air
+reconnaissance's two, which no session does.
+
+**Who sets what.** The words are the player's sight through its units
+(`visible[0]`, a unit's sight 0x005c8cb0, which units' #179 hand-writes),
+through its colonies, airfields, radar towers and outposts (`visible[1]`,
+set and cleared as they are built and removed, units' #180 and #181),
+through its territory (`visible[2]`, a tile's change of hands 0x005e2e50,
+#175) and through air reconnaissance (`visible_by_recon`,
+`Unit_perform_air_recon` and `Unit_clear_air_recon_visibility`, #182). A
+radar tower's creation (0x005ead90) and removal (0x005eaed0) alone set and
+clear `radar_cover`, which the defence bonus of the buildings at a place
+reads (`docs/re/cities.md`, "The queries") and `sees_tile` does not.
+
+**The setters** set the player's bit of their word and reveal the tile.
+**The clearers**, for the main screen's player (`screen_player`), first
+redraw the tile (the main screen's 0x004f5fe0 / 0x004ed0c0, `(x, y)`), then
+clear the bit, and store what `get_overlays(0)` gives now in the tile's
+`seen_overlays[id & 0xff]`: what the player is shown of a tile out of sight
+is what it was when it went out of sight.
+
+**Revealing a tile.** For the main screen's player, the tile marks the map
+for a redraw (`map_redraw`, 0x00a4a9c4 / 0x00a281c4) where it has a city
+(`tile_has_city`), or `has_goody_hut(0)`, `has_camp(0)`, `has_road(0)` or
+`has_railroad(0)`, asked in that order until one is true; then the tile is
+redrawn and the main screen's part of the map to redraw widened to it
+(0x004e6bf0 / 0x004de210 **[guess: its dirty rectangle, whose bounds start
+at -1]**). Then, where the player's bit of `explored` is clear, it sets the
+bit and counts the tile in its `tiles_discovered` (0xa8); for the main
+screen's player that also sets bit 0 of `map_view_flags` (0x00a31588 /
+0x00a0ed88, whose bit 1 debug mode's toggle sets, `docs/re/debug.md`) and,
+at 35, 55 and 75 tiles explored, calls `advisor_close`. Last, the tile's
+`seen_overlays` of the player are its overlays now, as the clearers store
+them. Its callers read the upper half of edx, which the last call, the
+tile's `get_overlays`, leaves.
+
+**A building's sight.** `building_sees_tile` looks at neighbor_offset's 0
+to 80 around (x, y) (the offsets in locals 8 and 4 below its entry esp),
+each wrapped once where the map wraps and skipped off the map, and is true
+at the first that has, of the player's (the tile's `building_owner`):
+
+1. a radar tower (`has_radar(0)`) among the first 25;
+2. unless `radar_only`, a colony (`tile_has_colony`) or an airfield
+   (`has_airfield(0)`) among the first 9;
+3. unless `radar_only`, an outpost (`has_outpost(0)`): among the first 49
+   on mountains (terrain 6), else among the first 25. Off mountains both
+   releases ask the terrain once more; Steam then tests for hills (5) and,
+   either way, the first 25, as GOG does without the test.
+
+Its result is in al, the rest of eax what the last test left; its callers
+read al.
+
+**The units' sight again.** `refresh_unit_sight` calls the sight
+(0x005c8cb0, with `(0, 0, 0)`) of each unit in the unit list whose `owner`
+is the player, reading the list's slots and last again after each, as the
+sight can change them, then for the main screen's player, where its bit of
+the game's `player_bits` is set, refreshes the message log (0x00618e20 /
+0x006027c0 on `message_log`, a tail jump) **[guess: the main screen's
+view]**. The borders' recomputation calls it for each player that lost a
+tile (#175), and the multiplayer set-up (0x00499010). Its callers read the
+upper half of edx: the list's slots after the loop, the player's bit for
+the main screen's player, or what the refresh leaves.
+
+The tester's `world-player` (`tools/recomp/tests/world.py`) is a player of
+a world's map (`map-world`), its tiles explored now and then one short of
+35, 55 and 75, with the main screen's player among the first and 31; the
+units' refresh has a unit list of random objects (`id-slots`), whose owner
+is the player now and then, and the game's `player_bits` of a few masks.
+The main screen's methods, the advisor's close, the unit's sight and the
+message log's refresh are stubs whose calls the call log has.
 
 ## The optimal number of cities
 

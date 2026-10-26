@@ -503,7 +503,7 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 					uint32_t seen = tile_there(c, depth, x, y).visible()[0];
 					seen |= direct_at<map::tile_at>(c, depth, x, y).visible()[1];
 					seen |= direct_at<map::tile_at>(c, depth, x, y).visible()[2];
-					seen |= direct_at<map::tile_at>(c, depth, x, y).visible_too();
+					seen |= direct_at<map::tile_at>(c, depth, x, y).visible_by_recon();
 					if (screen_player_sees(c, seen)) Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 				}
 				const auto landmass = static_cast<int16_t>(tile_there(c, depth, city.x(), city.y()).call_virtual(c, Tile::get_landmass));
@@ -545,7 +545,7 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 	if (on_screen_player(c, city) && tile_on_screen(c, depth, city)) {
 		const int32_t x = city.x(), y = city.y();
 		const uint32_t a = tile_there(c, depth, x, y).visible()[0], b = tile_there(c, depth, x, y).visible()[1];
-		const uint32_t d = tile_there(c, depth, x, y).visible()[2], e = tile_there(c, depth, x, y).visible_too();
+		const uint32_t d = tile_there(c, depth, x, y).visible()[2], e = tile_there(c, depth, x, y).visible_by_recon();
 		if (screen_player_sees(c, a | b | d | e)) Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 	}
 }

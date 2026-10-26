@@ -39,15 +39,16 @@ struct TileLayout {
 	int32_t unknown_34;                // 0x34, 0 from reset and from the upgrade of a record before version 5
 	int32_t unknown_38;                // 0x38, 0 from reset; not saved
 	embed<DataIO> io;                  // 0x3c, "TILE": four records, 0x04 to 0x27, 0x28 to 0x33, 0x34 and 0x58 to 0xd7
-	uint32_t explored;                 // 0x58, a bit per player [guess: the players who have seen it]
-	uint32_t visible[3];               // 0x5c, a bit per player in each [guess: who sees it now, by what]
+	uint32_t explored;                 // 0x58, a bit per player: has explored it (players::reveal_tile)
+	uint32_t visible[3];               // 0x5c, a bit per player in each: sees it now through its units, its
+	                                   // colonies, airfields, radar towers and outposts, its territory
 	uint32_t unknown_68;               // 0x68, a bit per tile of the 25 around it that a unit on it sees [likely: its line of sight]
 	int16_t city_area;                 // 0x6c, the id of the city whose area it is in, or -1
 	int16_t connected_city[32];        // 0x6e, per player, -1 from reset [guess: the city it is connected to]
 	uint8_t seen_overlays[32];         // 0xae, per player, the low byte of the overlays they last saw
 	uint8_t pad0[0xd0 - 0xce];
-	uint32_t visible_too;              // 0xd0, a bit per player, with `visible`
-	uint32_t unknown_d4;               // 0xd4
+	uint32_t visible_by_recon;         // 0xd0, a bit per player: sees it now through air reconnaissance
+	uint32_t radar_cover;              // 0xd4, a bit per player: one of its radar towers covers it
 	uint32_t effect;                   // 0xd8, an animated effect on it, which reset releases, or 0; not saved
 };
 static_assert(offsetof(TileLayout, rivers) == 0x04);
@@ -75,8 +76,8 @@ static_assert(offsetof(TileLayout, unknown_68) == 0x68);
 static_assert(offsetof(TileLayout, city_area) == 0x6c);
 static_assert(offsetof(TileLayout, connected_city) == 0x6e);
 static_assert(offsetof(TileLayout, seen_overlays) == 0xae);
-static_assert(offsetof(TileLayout, visible_too) == 0xd0);
-static_assert(offsetof(TileLayout, unknown_d4) == 0xd4);
+static_assert(offsetof(TileLayout, visible_by_recon) == 0xd0);
+static_assert(offsetof(TileLayout, radar_cover) == 0xd4);
 static_assert(offsetof(TileLayout, effect) == 0xd8);
 static_assert(sizeof(TileLayout) == 0xdc);
 
@@ -84,8 +85,8 @@ struct Tile : View<Tile, TileLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, rivers, territory, unknown_06, resource, unit, art, old_flags, barbarian_tribe, city,
 	            building, landmass, version, unknown_21, unknown_22, unknown_24, flags, unknown_34, unknown_38, io,
-	            explored, visible, unknown_68, city_area, connected_city, seen_overlays, visible_too, unknown_d4,
-	            effect)
+	            explored, visible, unknown_68, city_area, connected_city, seen_overlays, visible_by_recon,
+	            radar_cover, effect)
 
 	// The record version the game writes, which reading a record and reset
 	// set. Reads skip the second record before version 3 and the third before
@@ -425,7 +426,7 @@ int32_t count_units_at(rc::Cpu& c, int32_t x, int32_t y, uint32_t filter, int32_
 // docs/re/cities.md, "The queries"): a city's, by its level and its
 // buildings, none where some of its citizens resist; else a fortress's, or
 // a barricade's twice that. 25 more where `player` (0 to 31) has the tile's
-// bit of unknown_d4.
+// bit of radar_cover.
 int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player);
 
 } // namespace map
