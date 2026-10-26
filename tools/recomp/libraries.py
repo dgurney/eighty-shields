@@ -192,6 +192,7 @@ def subsystems(prog: Program, table: dict, release: str, entries: dict[str, int]
     no subsystem's. `entries` are overrides.toml's functions by name."""
     specs = table.get("subsystems", {})
     seeds: dict[int, set[str]] = {}
+    named: dict[int, set[str]] = {}
     out = []
     for name, spec in specs.items():
         mine: set[int] = set()
@@ -201,6 +202,8 @@ def subsystems(prog: Program, table: dict, release: str, entries: dict[str, int]
                 raise RecompileError(f"{AREAS}: subsystem {name}'s entry {pattern} is no function of "
                                      f"overrides.toml in the {release} release")
             mine.update(found)
+            if not any(ch in pattern for ch in "*?["):
+                named.setdefault(found[0], set()).add(name)
         for va in spec.get(release, ()):
             if va not in prog.functions:
                 raise RecompileError(f"{AREAS}: subsystem {name} has {va:08x}, which is not a function of the "
@@ -216,8 +219,14 @@ def subsystems(prog: Program, table: dict, release: str, entries: dict[str, int]
         for va in mine - outside:
             seeds.setdefault(va, set()).add(name)
         out.append(Subsystem(name, spec["title"], spec.get("issue"), set()))
-    # A function that several subsystems list, such as DataIO's slots in
-    # every object's vtable, is none of theirs.
+    # A function that one subsystem's entries name, rather than match by a
+    # pattern, is that one's whatever else lists it, as `city_*` would
+    # otherwise take the cities' founding and capture from theirs. A
+    # function that several subsystems list otherwise, such as DataIO's
+    # slots in every object's vtable, or that two name, is none of theirs.
+    for va, names in named.items():
+        if va in seeds:
+            seeds[va] = names
     seed_of = {va: next(iter(names)) for va, names in seeds.items() if len(names) == 1}
     for s in out:
         s.seeds = {va for va, n in seed_of.items() if n == s.name}

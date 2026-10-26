@@ -95,9 +95,11 @@ unreachable.gog = [0x0054c950]
 # deciding (libraries.subsystems). A subsystem's seeds are the functions of
 # overrides.toml that its `entries` name (fnmatch patterns), its functions
 # by address in each release (`steam`, `gog`), and the slots of its
-# classes' vtables, as [address, slots] in each release (`vtables`); a
-# function that several subsystems list is none of theirs. Addresses are
-# those of docs/re/ and of the issues that hand-write them.
+# classes' vtables, as [address, slots] in each release (`vtables`). A
+# function that one subsystem's entries name, not by a pattern, is that
+# one's, whatever else lists it; otherwise a function that several
+# subsystems list is none of theirs. Addresses are those of docs/re/ and
+# of the issues that hand-write them.
 
 # The scenario's data (#81, docs/re/bic.md): the records of its rules (unit
 # types, terrains, buildings, techs and the rest) and their readers, not
@@ -188,6 +190,23 @@ gog = [0x005df8d0, 0x005df890, 0x004acb50, 0x004accc0, 0x004ade30, 0x004adf90, 0
        0x004b0e80, 0x004b0330, 0x004b05d0, 0x004b07c0, 0x004bcff0, 0x004b1190, 0x005676c0, 0x004bd420,
        0x004b1a50, 0x004b1b40, 0x004b1c10, 0x004b2f80, 0x004b2680, 0x004b0b70,
        0x004bfd40, 0x004afab0, 0x004b8ba0, 0x004b9270, 0x004acf40, 0x004b9f60, 0x005604b0]
+
+# How a city comes into the game, changes hands and goes (#184,
+# docs/re/cities.md, "Founding a city", "Taking a city", "The culture flip",
+# "Razing and losses", and docs/re/players.md, "A player's end"): the
+# unit's founding and the player's new city, the capture and the change of
+# owner, the culture flip, the razing, citizens and buildings lost, and the
+# player's end, and their helpers. They are named here, so the cities'
+# `city_*` and the players' `player_*` don't take them.
+[subsystems.city_fates]
+title = "cities' founding, capture and loss"
+issue = 184
+entries = ["unit_found_city", "player_create_city", "player_next_city_name", "city_set_up",
+           "city_set_flip_grace", "city_set_default_governor", "player_capture_city", "player_do_capture_city",
+           "player_raze_captured_city", "player_choose_capital", "player_lose_spaceship",
+           "city_capture_citizens", "city_release_animation", "citizen_set_owner", "citizen_set_resisting",
+           "city_culture_flip", "player_capital_loss_turns", "city_raze", "city_despawn_sea_and_air_units",
+           "city_remove_population", "city_sell_improvement", "player_check_elimination"]
 
 [subsystems.trade]
 title = "the trade network and the path search"

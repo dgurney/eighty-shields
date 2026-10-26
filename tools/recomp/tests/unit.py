@@ -1001,6 +1001,22 @@ class Report(unittest.TestCase):
         table["subsystems"]["one"]["steam"] = [b]
         self.assertEqual(subsystems(prog, table, "steam", {"f_a": a}, set())[1],
                          {a: "one", b: "one", e: "one", v: "three", f: "three"})
+        # But one that a subsystem names, rather than matches by a pattern,
+        # is that one's: b is two's again.
+        table["subsystems"]["one"] = {"title": "One", "entries": ["f_*"]}
+        table["subsystems"]["two"] = {"title": "Two", "entries": ["f_b"]}
+        self.assertEqual(subsystems(prog, table, "steam", {"f_a": a, "f_b": b}, set())[1],
+                         {a: "one", b: "two", e: "two", v: "three", f: "three"})
+        # Or another's address, and outside it is still no subsystem's.
+        table["subsystems"]["three"]["steam"] = [b]
+        self.assertEqual(subsystems(prog, table, "steam", {"f_a": a, "f_b": b}, set())[1],
+                         {a: "one", b: "two", e: "two", v: "three", f: "three"})
+        self.assertEqual(subsystems(prog, table, "steam", {"f_a": a, "f_b": b}, {b, e})[1],
+                         {a: "one", v: "three", f: "three"})
+        # One that two subsystems name is neither's.
+        table["subsystems"]["three"] = {"title": "Three", "entries": ["f_b"]}
+        self.assertEqual(subsystems(prog, table, "steam", {"f_a": a, "f_b": b}, set())[1],
+                         {a: "one", b: "one", e: "one"})
         with self.assertRaisesRegex(RecompileError, "subsystem one's entry g_\\* is no function"):
             subsystems(prog, {"subsystems": {"one": {"title": "One", "entries": ["g_*"]}}}, "steam", {"f_a": a},
                        set())
