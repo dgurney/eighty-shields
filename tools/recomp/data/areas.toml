@@ -124,7 +124,16 @@ gog = [0x00437970, 0x00441ed0, 0x004378d0, 0x00426c80, 0x0056d2c0, 0x005ea6c0, 0
 [subsystems.units]
 title = "units"
 issue = 108
-entries = ["unit_[!t]*"]
+# The unit object, its records and escorters, and its queries; what a unit
+# does is the unit actions' below.
+entries = ["unit_owner_seen_by", "unit_base_construct", "unit_construct", "unit_record_size", "unit_write",
+           "unit_read", "unit_escorters_*", "unit_set_escortee", "unit_add_escorter", "unit_escortee",
+           "unit_has_ability", "unit_ignores_movement_cost", "unit_army_type", "unit_containing_army",
+           "unit_max_move_points", "unit_max_hit_points", "unit_attack_strength", "unit_defence_strength",
+           "unit_can_see_tile", "unit_is_visible_to", "unit_fortification_bonus", "unit_moves_left",
+           "unit_army_bonus", "unit_can_pass_between", "unit_can_move_to_adjacent_tile", "unit_can_load",
+           "unit_select_transport", "unit_can_disembark_anything", "unit_capacity", "unit_carried_count",
+           "unit_holders_at", "unit_is_at", "unit_terrain_impassable", "unit_can_attack_ashore"]
 vtables.steam = [[0x0068add0, 28]]
 vtables.gog = [[0x0066dcf0, 28]]
 # The unit's queries (#116, #118), its attack on a tile.
@@ -134,6 +143,19 @@ steam = [0x005cb430, 0x005cb3b0, 0x005cb230, 0x005cb620, 0x005c1960, 0x005cd030,
 gog = [0x005bc8b0, 0x005bc830, 0x005bc6d0, 0x005bca90, 0x005b3030, 0x005be470, 0x005cddf0, 0x005be5b0,
        0x005be6e0, 0x005be820, 0x005ba010, 0x005bb650, 0x005e23c0, 0x005ccbb0, 0x005b5cd0, 0x005c5bd0,
        0x005c5f70, 0x005c5160, 0x005b5280]
+
+# What a unit does once it is chosen (#176, docs/re/units.md, "Commands",
+# "Moving", "Huts, camps and captures", "Workers' jobs", "Transport and air
+# missions" and "Upgrades, disbanding and the unit's turn"): the command
+# check, the move and the step, a worker's turn, boarding and unloading, an
+# airdrop, a rebase, an upgrade, disbanding, joining a city, the start of a
+# unit's turn and a pillage.
+[subsystems.unit_actions]
+title = "unit actions"
+issue = 176
+entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simple_job", "unit_load",
+           "unit_disembark_passengers", "unit_airdrop", "unit_rebase", "unit_upgrade", "unit_disband",
+           "unit_join_city", "unit_start_turn", "unit_destroy_tile_improvements"]
 
 [subsystems.players]
 title = "players"
