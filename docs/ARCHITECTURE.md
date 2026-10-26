@@ -1565,8 +1565,10 @@ functions and sites of both releases.
   Campaigns screen, the start of a scenario from Load Scenario's list, borders
   that take buildings, the air missions, transports, great leaders and
   armies, cities raided, flipped, razed, sold from and erupted on with
-  the ends of players, and cities with wonders captured, razed and flipped,
-  and traded. It hashes the game's autosaves too, and the Hall of Fame's high
+  the ends of players, cities with wonders captured, razed and flipped,
+  and traded, the plague, resources running out and the history book, three
+  players entering a new era, the revolutions a person starts, and golden
+  ages from a wonder and from a battle. It hashes the game's autosaves too, and the Hall of Fame's high
   scores and the campaigns' record that a session leaves, from empty files that hide
   the install's. The sessions are defined in `tools/tests/golden-sessions.sh`;
   `golden.sh --sessions=<session>,...` plays only those, and `--list` prints each

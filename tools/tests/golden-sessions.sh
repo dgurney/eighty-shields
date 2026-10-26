@@ -152,6 +152,29 @@
 #   ground and take Brundisium with the Great Library, Veii goes over to
 #   America with the Oracle, and Brundisium comes back to Rome by its
 #   culture, which the player takes.
+# - plague: saves/huns_plague_resources.SAV, the battles save with its
+#   scenario's plague made to start in 324 AD, its resources made to run out
+#   at every check and 1000 years a turn (#191). Two turns end: the plague
+#   strikes every city and ends, resources run out, and the history book
+#   (Great_Books.txt) comes once 1000 years have passed since the load.
+# - era: saves/iroquois_new_era.SAV, the idleworkers save with the
+#   Iroquois, the Byzantines and the Greeks (both scientific) given the
+#   Middle Ages' techs but Magnetism, which they research with its cost
+#   in hand (#191). The turn ends and all three enter the Industrial Ages:
+#   the player sees the era's splash, the scientific civilisations get a
+#   free tech, and the second to enter sets off the barbarians' uprising.
+# - revolution: saves/iroquois_democracy_research.SAV, the idleworkers save
+#   with the Iroquois researching Democracy with its cost in hand (#191).
+#   The turn ends, and the player takes the offer of a revolution that comes
+#   with the new government; asks for one again during the anarchy, chooses
+#   Democracy at its end and asks for a revolution once more, declining it.
+# - goldenwonder: saves/rome_golden_ages.SAV, the borders save set up in
+#   debug mode with the Colossus in Rome, Sun Tzu's Art of War about to be
+#   finished there, and a Legionary next to an American Warrior (#191). The
+#   turn ends: the wonder completes the Romans' traits and starts a golden
+#   age.
+# - goldenbattle: the same save; the Legionary, Rome's unique unit, defeats
+#   the Warrior, which starts a golden age, and the turn ends.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -371,6 +394,40 @@ wonders+=";click 1001 665;wait idle;click 300 225;wait idle;key RETURN;wait idle
 wonders+=";click 820 284;wait idle;click 834 506;wait idle;click 440 647;wait idle;click 420 543;wait idle;hash"
 wonders+=";key shift+RETURN;wait idle$(returns 20);key shift+RETURN;wait idle$(returns 17)"
 wonders+=";key shift+RETURN;wait idle$(returns 5);key shift+RETURN;wait idle$(returns 4);hash;quit"
+# Two turns end: the plague strikes every city at the first and ends at the
+# second, the resources run out at the first, and the 1000 years between
+# the two bring the history book at the second. Return answers the
+# Sassanids' complaint about the troops by Arbela and the book.
+plague="$load;hash;key shift+RETURN;wait idle;key shift+RETURN;wait idle$(returns 4);hash;quit"
+# The turn ends: the Iroquois, the Byzantines and the Greeks learn
+# Magnetism and enter the Industrial Ages. Return dismisses the era's
+# splash, the Science Advisor's choice of the next tech and its news, the
+# Domestic Advisor's two questions, the people's offer to expand the palace
+# and the palace's screen.
+era="$load;hash;key shift+RETURN;wait idle$(returns 7);hash;quit"
+# The turn ends: the Iroquois learn Democracy, and to the Domestic
+# Advisor's question the player answers "Yes, let the revolt begin!"; Return
+# dismisses the Science Advisor before it and the anarchy's messages after.
+# In the next turn Shift+G asks for a revolution, which the advisor says is
+# under way. Three turns of anarchy later the player chooses Democracy, and
+# Shift+G asks again, which the player declines ("No. You can count me out").
+revolution="$load;hash;key shift+RETURN;wait idle;key RETURN;wait idle;click 772 290;wait idle;key RETURN;wait idle"
+revolution+="$(returns 38);key shift+g;wait idle;key RETURN;wait idle;hash"
+for _ in 1 2 3 4; do revolution+=";key shift+RETURN;wait idle"; done
+revolution+=";click 418 276;wait idle;key RETURN;wait idle;key shift+g;wait idle;click 760 233;wait idle"
+revolution+=";key RETURN;wait idle;hash;quit"
+# The turn ends: Rome, which has the Colossus (commercial), builds Sun Tzu's
+# Art of War (militaristic), which completes the wonders of the Romans' two
+# traits and starts a golden age. Return dismisses the wonder's screen, the
+# advisors' and the map's messages and the golden age's.
+goldenwonder="$load;hash;key shift+RETURN;wait idle$(returns 7);hash;quit"
+# Zoomed out, the minimap centres the view on Rome, zoomed in again; the
+# Legionary south-east of it attacks the American Warrior next to it (declaring war: "I said DO
+# IT", Return) and wins, which starts a golden age; the turn ends as in
+# goldenwonder, whose wonder then starts none.
+goldenbattle="$load;hash;key z;wait idle;click 141 688;wait idle;key z;wait idle;click 704 471;wait idle;key g;wait idle"
+goldenbattle+=";move 448 343;wait idle;click 448 343;wait idle;click 660 226;wait idle;key RETURN;wait idle"
+goldenbattle+=";key RETURN;wait idle;hash;key shift+RETURN;wait idle$(returns 6);hash;quit"
 
 session benchmark 5 save=saves/benchmark_civ3complete.SAV script="$benchmark"
 session doomstacked 2 save=saves/doomstacked_gog.SAV script="$doomstacked"
@@ -394,3 +451,8 @@ session fate 3 autosaves=5 save=saves/rome_city_fate.SAV script="$fate"
 session rebuff 3 autosaves=4 save=saves/rome_city_fate.SAV script="$rebuff"
 session regicide 2 autosaves=0 save=saves/rome_regicide.SAV script="$regicide"
 session wonders 3 autosaves=4 save=saves/rome_city_wonders.SAV script="$wonders"
+session plague 2 autosaves=2 save=saves/huns_plague_resources.SAV script="$plague"
+session era 2 save=saves/iroquois_new_era.SAV script="$era"
+session revolution 3 autosaves=5 save=saves/iroquois_democracy_research.SAV script="$revolution"
+session goldenwonder 2 save=saves/rome_golden_ages.SAV script="$goldenwonder"
+session goldenbattle 3 save=saves/rome_golden_ages.SAV script="$goldenbattle"

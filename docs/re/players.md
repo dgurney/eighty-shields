@@ -813,6 +813,36 @@ palace's upgrade with its screen, and six turns later the end of anarchy,
 once each; the other sessions reach the barbarians' units and camps
 (0x0056ba60 runs 8 times) but none of those three.
 
+## The turn's rare events
+
+What reaches the events of a player's turn that the sessions before #191
+never ran, read from Steam's code (`re/exports/Civ3Conquests.exe.c`); the
+sessions named are `golden.sh`'s, which a coverage build shows reaching each
+function (`tools/tests/coverage.sh`).
+
+| Function (Steam / GOG) | Reached by | Session |
+|---|---|---|
+| 0x00568940 / 0x0055c8c0, a golden age | `player_wonder_built` (0x00568a20), and `unit_score_kill` (0x005cdb10) when the winner's type has ability 0xf (`UnitType::starts_golden_age`, the civilisations' unique units; an army is tested otherwise, not traced), the loser is not the barbarians' and the winner's `golden_age_end` is -1. It sets `golden_age_end` to the turn plus RULE+0x124 (where that is not 0), calls 0x004b7e30 on each of its cities, tells the human `SUMMARY_GOLDEN_AGE` and adds a replay entry of kind 0xe at its capital | goldenwonder, goldenbattle |
+| 0x00568a20 / 0x0055c9a0, `player_wonder_built` | `city_add_or_remove_improvement` adding a great wonder (BLDG `characteristics` bit 2). Where `golden_age_end` is -1, it counts the traits its race has (RACE slot 0, traits 0 to 7) and those for which it owns a great wonder whose `characteristics` has the trait's bit (militaristic 2, commercial 0x40, expansionist 0x80, scientific 0x20, religious 0x100, industrious 0x200, agricultural 0x400, seafaring 0x800), and starts a golden age where the two are equal | goldenwonder (golden age), goldenbattle (already in one) |
+| 0x005cef50 / 0x005c03b0 and 0x005688b0 / 0x0055c830, the scientific age | a scientific leader's age, in a city only; 0x005688b0(1) sets bit 0 of player+0x15d0 and player+0x15d4 to the turn + 20, and research reads them (0x00568910) | unitactions |
+| 0x0056a220 / 0x0055e190, `Leader_enter_new_era` | `Leader_unlock_technology(tech, ..., era_check)` with its fourth argument set (a tech researched, and the debug grants), for as long as 0x0056d7f0 lets the player into the next era: no tech of its era or before lacks it that is not optional (TECH flag 0x20000) and whose prerequisites it can reach | era |
+| 0x0052d140 / 0x00523080, the era's splash | the new era of the screen player, outside a network game, after turn 0 | era |
+| 0x0056a500 / 0x0055e470 | the new era of a race with trait 3 (scientific): a tech of the era it lacks, with its prerequisites known, which it is given | era (the Byzantines and the Greeks) |
+| 0x0056bda0 / 0x0055fd00 | the new era when exactly two players in the game (not the barbarians) are in it | era (the second of three) |
+| 0x00544b80 / 0x0053a860, 0x00568ed0 / 0x0055ce50 | a revolution: from war weariness in the production phase, from `NEW_GOVERNMENT_AVAILABLE` and from `CONFIRMREVOLUTION` | government, revolution |
+| 0x004e52c0 / 0x004dc8e0, `NEW_GOVERNMENT_AVAILABLE` | the grant of every tech to the human, outside a network game; it asks only for a tech that is a government's prerequisite (GOVT+0x1b8), and the second choice starts a revolution | era, revolution (the question) |
+| 0x004e4fb0 / 0x004dc5c0, `CONFIRMREVOLUTION` | Shift+G on the main screen (and on the network game's). During a revolution (the government is the transition government, scenario 0x009e65d0) it only says `ALREADYREVOLTING`; with fewer than two other governments known, `REVOLUTIONNOTAVAILABLE` | revolution (both, and a revolution declined) |
+| 0x00568c20 / 0x0055cbb0 | the end of anarchy | government, revolution |
+| 0x004bac00 / 0x004b3c30, 0x004bb070 / 0x004b4090, the plague | `sub_004fe5c0` at each turn's end, outside a network game, where the scenario's GAME `permit_plagues` is set and fewer than `plague_max_occurrences` have come: the first time, the start is moved by a draw within the variation; from the start year to the duration's end each city has its turn of the plague (0x004bac00), then each has its end (0x004bb070) and the next start is set a grace period later. The saves of the standard rules don't permit it | plague (the "Fall of Rome" scenario) |
+| 0x005e5130 / 0x005d5d00, a resource that runs out | `sub_004fe000` on every fifth turn: for each tile with a resource (GOOD) for which 0x005f2f60 holds **[guess: a city works it]**, whose owner knows the GOOD's tech (+0x4c) and whose GOOD has a chance (+0x44, 1 in that many) not 0, a draw of `rand_int(chance)` that comes out 0 | plague |
+| 0x00548d80 / 0x0053e900, the history book | `perform_interturn` outside a network game, for the screen player in the first two eras once 1000 years have passed since the year of the object at 0x00b4c4e8 (+0x2758), 500 from the third era: the game loop sets that year as it starts (0x00548ce0, so at a load as at a new game) and this sets it again. It draws the C runtime's `rand` for its title and topic (`docs/re/rand.md`), from `Great_Books.txt` | plague (1000 years a turn) |
+| 0x0056c370 / 0x00560280, `player_sell_improvement` | the production phase (0x0056c5a0, two calls) | borders, defeat, government, unitactions |
+
+The sessions reach every function of #191's list. Each reaches the
+branches named; others, such as an AI's golden age from a battle, the
+scientific civilisation's free tech for the screen player, or a revolution
+refused for want of governments, are not reached.
+
 ## Open questions
 
 - The meaning of most of the diplomacy arrays, the relation's 19 fields,
