@@ -336,6 +336,15 @@ namespace game {
 // callers look it up in the city list.
 int32_t wonder_city(rc::Cpu& c, Game g, int32_t building);
 
+// How a city's founding date compares with another's, as the original's
+// comparisons of them go (corruption's distance to the capital, the claims of
+// territory): by a's unit, then the year (0 counting as 1), month or week as
+// that unit has them. For weeks the original tests the years for equality
+// where it means less, so a date of the same year is earlier there, and any
+// unit but the three is later.
+enum class Order { earlier, same, later };
+Order compare_founding(const Date& a, const Date& b);
+
 } // namespace game
 
 } // namespace civ3

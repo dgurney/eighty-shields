@@ -652,6 +652,85 @@ the game's -1, and the player otherwise: the original's bits above the low
 byte for -1 (Steam's of the map's address, GOG's of the caller's ebx) are
 dropped, as the tile's `get_overlays` reads the low byte only.
 
+## Territory
+
+Which player's territory each tile is in (its `territory`, slot 0x098 and
+0x108), as the cities' claims give it (#171). The claims and the
+hole-filling pass's owner are hand-written at `native` in
+`civ3/game/territory.cpp` (#174), with the map's two vtable lookups they
+call; the code is the same in both releases but for the registers and the
+order of a few loads.
+
+| Function | Steam | GOG | Calls (golden master) |
+|---|---|---|---|
+| `map_tile_unchecked(index)`: the map's slot 0x34, `tiles[index]` without a check | 0x005eb710 | 0x005dc1b0 | |
+| `map_tile_xy(x, y)`: the map's slot 0x30, `tile_at`'s index (`(width >> 1) * y + ((uint16)x >> 1)`, its low word) through slot 0x34 | 0x005eb720 | 0x005dc1c0 | |
+| `map_stronger_claim(a, b)`: of two cities, the one whose claim on a tile wins | 0x005e2bf0 | 0x005d3850 | 32,712 |
+| `map_claimant_at(x, y)`: the owner of the city at (x, y), or of the strongest claim among the 9 tiles around | 0x005e3610 | 0x005d4290 | 81 |
+| `map_hole_owner(x, y, index, owner)`: the hole-filling pass's owner for a tile, or 0 | 0x005e36f0 | 0x005d4370 | 618,957 |
+
+All are thiscall on the map (0x009e9b6c / 0x009c736c); the stronger claim
+pops 8 bytes, the claimant 8, the hole's owner 0x10. The calls are the
+coverage build's over `golden.sh`'s sessions at 7c7ce0b; the lookups, which
+recompiled code calls through the vtable, have no count of their own there.
+
+**The stronger claim** (`map_stronger_claim`) compares, in order:
+
+1. each city's culture of its own owner (`culture[owner]`, City+0x140 +
+   4 * owner): the larger wins;
+2. the founding dates (City+0x2fc), as corruption's comparison of two
+   cities' distances to the capital compares them (`game::compare_founding`,
+   `civ3/game/game.cpp`): by the first city's `unit`, a year of 0 counting
+   as 1; in years the earlier year wins; in months the earlier year, or the
+   same year and the earlier month (compared one up, `month + 1`); in weeks
+   **the same year** makes the first city the winner, whatever the weeks
+   (the test is for equality where the comparison of months tests less),
+   and another year the second; a unit other than the three gives the
+   second. A tie (years: the same year; months: the same year and month)
+   goes on;
+3. the owners' culture in all, the player's `culture.total` (Player+0x181c +
+   0x20, which the original reads at 0x00a76ed4 / 0x00a546d4 + 0x20e4 *
+   owner): the larger wins;
+4. the lower owner wins; the same owner gives the second city.
+
+A city is `a` or `b` as the caller passes them; the result is one of the
+two.
+
+**The claimant** (`map_claimant_at`) is `city_at(x, y)`'s owner where a
+city is there. Otherwise it walks neighbor_offset's 0 to 8 (the tile and
+the 8 around it), wrapping the coordinates once where the map wraps and
+skipping a place off the map, and keeps the stronger claim of each city it
+finds against the best so far (the first found is the best until then);
+it returns the owner byte of the best (City+0x28), or 0 for none. The
+original keeps the offsets in y's argument slot (dx) and a local 4 below
+its entry esp (dy).
+
+**The hole's owner** (`map_hole_owner`) is what the borders'
+recomputation's second pass (#175) gives a tile without a territory or with
+the mark that the first pass leaves on a tile no city claims any more, bit
+18 of the features (`territory::unclaimed`, 0x40000):
+
+- it is 0 for an ocean (terrain type 13, slot 0x0c8) and for a tile that
+  has a territory and no mark;
+- otherwise it takes the territories of neighbor_offset's 7 and 3 (the
+  neighbours south-west and north-east of the first ring) and of 1 and 5
+  (south-east and north-west), each wrapped once, a neighbour off the map
+  or with the mark counting as none: a pair whose two territories are the
+  same gives that player, else none (a pair of two 0 gives 0);
+- with both pairs' players (above 0) and different, the one whose owner has
+  more culture in all (`culture.total`, as the stronger claim reads it)
+  wins, 7 and 3's on a tie; else the one there is, or 0.
+
+The neighbours are looked up through the map's slot 0x30 (`map_tile_xy`).
+`index` and `owner` are the map view's preview of a settler's new borders
+(0x004e61e0, which passes the neighbour of the settler's city-to-be): with
+`index` above 0, the neighbour of that index (wrapped y first, then x)
+counts as `owner`'s, in place of its territory, where `map_claimant_at`
+finds no city around it or one of `owner`'s, if that neighbour is one of
+the four the pairs read. The recomputation passes 0 for both, and the
+preview's own call of `map_claimant_at` is the only one with an index.
+The offsets are locals 0xc and 8 below the entry esp.
+
 ## The path search
 
 The trade network (`civ3/include/civ3/game/trade_net.h`, C3X's `Trade_Net`)

@@ -162,9 +162,8 @@ Citizen citizen_at(const Cpu& c, const City& city, int32_t i) { return {c.mem, c
 // The original's comparison of two cities' distances to the capital, inlined
 // in corrupted_yield's loop over the owner's cities: `other` is nearer by the
 // map's own measure (the larger of the axes' distances less a quarter of
-// the smaller's share), or as near and founded earlier or with a lower id.
-// A founding date compares by its unit, then the year (0 for 1), month or
-// week as its unit has them.
+// the smaller's share), or as near and founded earlier (game::compare_founding)
+// or with a lower id.
 bool nearer_capital(Cpu& c, const City& other, const City& city, const City& capital, int32_t distance) {
 	const Map map = civ3::the_map(c);
 	const int32_t dx = civ3::direct<civ3::map::distance_x>(c, map, capital.x(), other.x());
@@ -175,30 +174,11 @@ bool nearer_capital(Cpu& c, const City& other, const City& city, const City& cap
 	const int32_t d = minus(larger, plus(minus(plus(ay, ax) / 2, smaller), 1) / 2);
 	if (d < distance) return true;
 	if (d != distance) return false;
-	const civ3::Date mine = city.founded(), theirs = other.founded();
-	const auto year = [](const civ3::Date& date) { return date.year() ? date.year().get() : 1; };
-	const bool same_year = year(theirs) == year(mine);
-	switch (theirs.unit()) {
-	case civ3::Date::years:
-		if (year(theirs) < year(mine)) return true;
-		break;
-	case civ3::Date::months:
-		if (year(theirs) < year(mine) || (same_year && plus(theirs.month(), 1) < plus(mine.month(), 1))) return true;
-		break;
-	case civ3::Date::weeks:
-		// The original tests the years for equality where it means less.
-		if (same_year) return true;
-		break;
-	default: break;
+	switch (civ3::game::compare_founding(other.founded(), city.founded())) {
+	case civ3::game::Order::earlier: return true;
+	case civ3::game::Order::same: return other.id() < city.id();
+	default: return false;
 	}
-	bool tie;
-	switch (theirs.unit()) {
-	case civ3::Date::years: tie = same_year; break;
-	case civ3::Date::months: tie = same_year && plus(theirs.month(), 1) == plus(mine.month(), 1); break;
-	case civ3::Date::weeks: tie = same_year && plus(theirs.week(), 1) == plus(mine.week(), 1); break;
-	default: tie = false; break;
-	}
-	return tie && other.id() < city.id();
 }
 
 } // namespace

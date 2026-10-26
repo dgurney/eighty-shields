@@ -184,6 +184,11 @@ order and register arguments as "<register>=<kind>":
   it (or none), its city, another unit, a target, a direction and a least
   rate of fire, and the network game's queues of animations and of moves
   (bombard.py);
+- claim-map, claim-city, claim-x, claim-y, claim-tile-index,
+  claim-neighbor, claim-owner: the game's map with its vtable's tile
+  lookups, the cities that claim its tiles and the players' culture, and a
+  city, a place, a tile's index, a neighbour and a player of it
+  (territory.py);
 - bool: a byte's flag, 0 or 1, now and then with random high bytes;
 - one-of:<value>,...: one of the values (mostly, in random states); the
   edge states take bools' and one-of's edge cases from a hash of their
@@ -542,7 +547,7 @@ from . import templates as T
 from . import (autosaves, biq, bombard, cities, city_queries, city_turn, dcl, files, flc, formats, hall_of_fame, heap,
                 path_search,
                paths, pcx, player_queries, players, rules, saves, scenario_file, scenario_list, sections,
-               file_dialog, ini_file, startup, unit_queries)
+               file_dialog, ini_file, startup, territory, unit_queries)
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -916,7 +921,8 @@ CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RE
 COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
     biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS | unit_queries.KINDS | city_queries.KINDS | \
     city_turn.KINDS | path_search.KINDS | bombard.KINDS | paths.KINDS | saves.KINDS | autosaves.KINDS | \
-    scenario_file.KINDS | hall_of_fame.KINDS | scenario_list.KINDS | startup.KINDS | ini_file.KINDS | file_dialog.KINDS
+    scenario_file.KINDS | hall_of_fame.KINDS | scenario_list.KINDS | startup.KINDS | ini_file.KINDS | file_dialog.KINDS | \
+    territory.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -2310,6 +2316,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, path_search.GUESTS.get(base, ()))
     if base in bombard.KINDS and not param:
         return Kind(text, base, bombard.GUESTS.get(base, ()))
+    if base in territory.KINDS and not param:
+        return Kind(text, base)
     if base == "tile-io" and not param:
         return Kind(text, base, TILE_IO_GUESTS)
     if base == "player" and not param:
@@ -3244,6 +3252,15 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in bombard.FIRST):
             if k.base in bombard.KINDS:
                 vals[j] = bombard.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
+        # And of the territory's.
+        for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in territory.FIRST):
+            if k.base in territory.KINDS:
+                vals[j] = territory.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
+        # Whose map global, written after this, has the vtable of its lookups.
+        if "claim" in ctx:
+            for j, (dest, k) in enumerate(args):
+                if k.base == "map-world" and isinstance(dest, int):
+                    vals[j][0] = ctx["claim"]["vtable"]
         for j, (_, k) in enumerate(args):
             if k.base in sections.KINDS:
                 vals[j] = sections.value(rng, lay, st, world, k.text, picks[j])
@@ -4607,8 +4624,11 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         # of its name.
         list_methods = [all_names[n] for n in scenario_list.COPIED] \
             if any(k.base in scenario_list.COPYING for _, k in args_) else []
+        # And the territory's map its vtable's lookups.
+        map_methods = [all_names[n] for n in territory.COPIED.values()] \
+            if any(k.base in territory.COPYING for _, k in args_) else []
         closure, copied, infos, imports, stub_of = prepare(
-            [va] + [f for f in dict.fromkeys(table + tile_methods + list_methods) if f != va], ov)
+            [va] + [f for f in dict.fromkeys(table + tile_methods + list_methods + map_methods) if f != va], ov)
         stubs_ = import_stubs(ov, globals_at)
         callbacks = {g: guest(f"C_{g}", CALLBACKS[g])
                      for g in sorted({g for _, k in args_ for g in k.callbacks()}
@@ -4686,7 +4706,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
                               for _, k in args_) else set())
         copied_guests = {f"copy:{n}": copies[f] for n, f in zip(CFLTCVT_TABLE, table)} | \
             {f"copy:{n}": copies[f] for n, f in zip(objects.TILE_WORLD_SLOTS.values(), tile_methods)} | \
-            {f"copy:{n}": copies[f] for n, f in zip(scenario_list.COPIED, list_methods)}
+            {f"copy:{n}": copies[f] for n, f in zip(scenario_list.COPIED, list_methods)} | \
+            {f"copy:{n}": copies[f] for n, f in zip(territory.COPIED.values(), map_methods)}
         pushed = tuple((t, copies[t]) for t in sorted({t for f in copied for t in pointed(prog.functions[f])}))
         wide = any(k.base in WIDE_KINDS for _, k in args_)
         args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks | copied_guests,

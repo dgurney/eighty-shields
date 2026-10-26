@@ -342,6 +342,11 @@ struct Map : View<Map, MapLayout> {
 
 	// The vtable's slots (thiscall) that hand-written code calls.
 	enum Slot : uint32_t {
+		// (x, y) -> the tile at (x, y) by tile_unchecked, of tile_at's index
+		// but unchecked.
+		tile_xy_slot = 0x030,
+		// (index) -> tiles[index], unchecked.
+		tile_unchecked_slot = 0x034,
 		// (tag, index, void** out): the game's scenario's record accessor
 		// (docs/re/bic.md, "Sections"), whatever map it is called on; for an
 		// index of -1, the section's count, out left alone.
@@ -372,6 +377,10 @@ namespace map {
 Tile tile(rc::Cpu& c, Map map, int32_t index);
 // The tile at (x, y) on the game's map.
 Tile tile_at(rc::Cpu& c, int32_t x, int32_t y);
+// The map's vtable's lookups, which check nothing: the tile at an index of
+// the map's tiles, and at (x, y) by tile_at's index, through the vtable.
+Tile tile_unchecked(rc::Cpu& c, Map map, int32_t index);
+Tile tile_xy(rc::Cpu& c, Map map, int32_t x, int32_t y);
 // x wrapped around a map that wraps east to west, and y around one that wraps
 // north to south.
 int32_t wrap_x(rc::Cpu& c, Map map, int32_t x);
@@ -425,6 +434,8 @@ int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t play
 
 CIV3_NATIVE(thiscall, civ3::map::tile, map_tile);
 CIV3_NATIVE(cdecl, civ3::map::tile_at, tile_at);
+CIV3_NATIVE(thiscall, civ3::map::tile_unchecked, map_tile_unchecked);
+CIV3_NATIVE(thiscall, civ3::map::tile_xy, map_tile_xy);
 CIV3_NATIVE(thiscall, civ3::map::wrap_x, map_wrap_x);
 CIV3_NATIVE(thiscall, civ3::map::wrap_y, map_wrap_y);
 CIV3_NATIVE(thiscall, civ3::map::in_bounds, map_in_bounds);

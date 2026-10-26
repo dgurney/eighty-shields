@@ -2100,6 +2100,48 @@ args = ["map-x", "map-y"]
 globals = { map = "map-world", "city_list+4" = "pointer-or-null:0x80", "city_list+0x10" = "one-of:0xffffffff,0,7,15" }
 level = "native"
 
+# The map's vtable's lookups (slots 0x34 and 0x30), which check nothing,
+# and territory (civ3/game/territory.cpp, docs/re/map.md, "Territory"): the
+# claims of cities on tiles and the borders' hole-filling pass. claim-map is
+# a world's map (map-world) with the map's vtable of copies of the two
+# lookups, a few cities of a few players on its tiles, with their culture
+# and founding dates, the tiles' territories and marks, and the players'
+# culture totals (tools/recomp/tests/territory.py).
+[map_tile_unchecked]
+steam = 0x005eb710
+gog = 0x005dc1b0
+args = ["ecx=claim-map", "claim-tile-index"]
+globals = { map = "map-world" }
+level = "native"
+
+[map_tile_xy]
+steam = 0x005eb720
+gog = 0x005dc1c0
+args = ["ecx=claim-map", "claim-x", "claim-y"]
+globals = { map = "map-world" }
+level = "native"
+
+[map_stronger_claim]
+steam = 0x005e2bf0
+gog = 0x005d3850
+args = ["ecx=claim-map", "claim-city", "claim-city"]
+globals = { map = "map-world" }
+level = "native"
+
+[map_claimant_at]
+steam = 0x005e3610
+gog = 0x005d4290
+args = ["ecx=claim-map", "claim-x", "claim-y"]
+globals = { map = "map-world" }
+level = "native"
+
+[map_hole_owner]
+steam = 0x005e36f0
+gog = 0x005d4370
+args = ["ecx=claim-map", "claim-x", "claim-y", "claim-neighbor", "claim-owner"]
+globals = { map = "map-world" }
+level = "native"
+
 # The tiles (civ3/game/tile.cpp, docs/re/map.md, "Tiles"), the same code in
 # both releases but for the constructor's scheduling. The base's reset calls
 # the tile's methods through its vtable, and so does the base's
