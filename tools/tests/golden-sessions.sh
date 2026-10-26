@@ -141,6 +141,17 @@
 # - regicide: saves/rome_regicide.SAV, fate's save with Game::flags 0x800
 #   (regicide) set. The turn ends: Rome has no king, so the first check of
 #   its end ends it, razing its cities, and the game ends.
+# - wonders: saves/rome_city_wonders.SAV, the fate save's base set up again
+#   with wonders in Madrid, Cuzco, Veii, Brundisium and three new Roman
+#   cities by the Aztecs' Modern Armor, at war with Rome, and edited for
+#   Veii's flip (#185). The Modern Armor takes Madrid and its Pyramids,
+#   which the player razes, and Cuzco and its Colossus, which the player
+#   keeps, and the player gives Syracuse to America in diplomacy. In the
+#   turns that follow, the Aztecs take Jerusalem with Sun Tzu's Art of War,
+#   raze Caesarea with the Great Wall, burn Tarentum, Rome and others to the
+#   ground and take Brundisium with the Great Library, Veii goes over to
+#   America with the Oracle, and Brundisium comes back to Rome by its
+#   culture, which the player takes.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -345,6 +356,21 @@ for _ in 1 2 3; do fate+=";key shift+RETURN;wait idle"; done
 fate+=";key RETURN;wait idle;hash;quit"
 # The turn ends and the player's end follows: the end-of-game screens.
 regicide="$load;hash;key shift+RETURN;wait idle$(returns 7);wait 10000;hash;quit"
+# As fate: the Modern Armor by Madrid takes it (declaring war) and razes it
+# (the wonder's line makes the popup longer), the one by Cuzco takes it and
+# keeps it. Diplomacy with America (the second in the list): propose a deal,
+# put Syracuse on the table from the player's cities, give it, leave. Return
+# answers the turns' messages and takes Brundisium ("Wow! Install a new
+# governor").
+wonders="$load;hash;key z;wait idle;key z;wait idle;click 97 707;wait idle;click 448 465 right;wait idle"
+wonders+=";click 520 508;wait idle;key g;wait idle;move 512 445;wait idle;click 512 445;wait idle"
+wonders+=";click 660 244;wait idle;key RETURN;wait idle;click 795 328;wait idle;key RETURN;wait idle"
+wonders+=";click 196 729;wait idle;click 445 525 right;wait idle;click 520 568;wait idle;key g;wait idle"
+wonders+=";move 512 505;wait idle;click 512 505;wait idle;click 660 244;wait idle$(returns 3)"
+wonders+=";click 1001 665;wait idle;click 300 225;wait idle;key RETURN;wait idle;click 420 509;wait idle"
+wonders+=";click 820 284;wait idle;click 834 506;wait idle;click 440 647;wait idle;click 420 543;wait idle;hash"
+wonders+=";key shift+RETURN;wait idle$(returns 20);key shift+RETURN;wait idle$(returns 17)"
+wonders+=";key shift+RETURN;wait idle$(returns 5);key shift+RETURN;wait idle$(returns 4);hash;quit"
 
 session benchmark 5 save=saves/benchmark_civ3complete.SAV script="$benchmark"
 session doomstacked 2 save=saves/doomstacked_gog.SAV script="$doomstacked"
@@ -367,3 +393,4 @@ session unitactions 2 autosaves=2 save=saves/rome_unit_actions.SAV script="$unit
 session fate 3 autosaves=5 save=saves/rome_city_fate.SAV script="$fate"
 session rebuff 3 autosaves=4 save=saves/rome_city_fate.SAV script="$rebuff"
 session regicide 2 autosaves=0 save=saves/rome_regicide.SAV script="$regicide"
+session wonders 3 autosaves=4 save=saves/rome_city_wonders.SAV script="$wonders"

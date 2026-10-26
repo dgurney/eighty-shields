@@ -1063,8 +1063,8 @@ Read from Steam's code (`re/exports/Civ3Conquests.exe.c` and the
 disassembly); the counts are of the golden master's sessions on Steam's
 `build`, from gdb breakpoints on the blocks named below (by the address of
 their first instruction), and agree with the coverage build's call counts.
-The `fate`, `rebuff` and `regicide` sessions (#185) were added to reach
-them.
+The `fate`, `rebuff`, `regicide` and `wonders` sessions (#185) were added
+to reach them.
 
 **`Leader_capture_city(city, unit, by_force, flip)`** (0x0056f6c0 / GOG
 0x00563410, thiscall on the capturing player) decides what happens to a city
@@ -1081,16 +1081,16 @@ espionage (0x00532290: `(city, 0, 1, 1)`), a city traded in diplomacy
 | barbarians: under 11 shields and two citizens or more of the owner's race: one dies (`_POPULATION`) | 0x0056f8ce | fate, rebuff (Pisae) |
 | barbarians: under 11 shields, under two of the owner's race and gold in the treasury: they take the treasury over the owner's city count (`_GOLD`) | 0x0056f94e | fate, rebuff (9 each), borders (10), unitactions (1) |
 | barbarians: 11 shields or more, or no gold: the shields are lost (`_PRODUCTION`) | 0x0056fa79 | fate, rebuff (Ravenna) |
-| flip to the human: `WE_CONVERT_CITY` (`_WITH_WONDER`) asks; the first choice takes the city | 0x0056fd72 | fate, rebuff (Antium) |
+| flip to the human: `WE_CONVERT_CITY` (`_WITH_WONDER`) asks; the first choice takes the city | 0x0056fd72 | fate, rebuff (Antium); wonders (Brundisium, `_WITH_WONDER`) |
 | flip to the human, rebuffed: the city stays, and the owner's player+0x1ec + 0x4c × capturer counts it | 0x0056fe25 | rebuff |
 | flip to an AI that refuses (vtable slot 0x14 false): `THEY_REFUSED_TO_CONVERT_CITY` to a human owner, and the same count | 0x0056fecc | fate (Caesaraugusta) |
-| flip to an AI that accepts, `THEY_CONVERT_CITY` (`_WITH_WONDER`) to a human owner | 0x00570043, 0x00570077 | fate, rebuff (Veii to America) |
+| flip to an AI that accepts, `THEY_CONVERT_CITY` (`_WITH_WONDER`) to a human owner | 0x00570043, 0x00570077 | fate, rebuff (Veii to America); wonders (Veii, `_WITH_WONDER`) |
 | flip or Propaganda to a human in a network game: the deal is stored (0x00767364) for the network and nothing else | 0x0056fe63, 0x0057005f | multiplayer only |
-| by force: a city of size 1 with one citizen of its owner's race, where the capturer has no culture in it, is destroyed (`WE_DESTROY_CITY_GOLD`, `THEY_DESTROY_CITY_GOLD` to a human owner), `City_raze`, then the owner's end | 0x00570477, 0x0057055b, 0x00570584 | battles (Nisibis, `WE_`); `THEY_` not reached |
-| by force, by the human: `WE_CAPTURE_CITY_GOLD` (`SEIZE_CITY_WITH_WONDER`) asks; the second choice razes (0x0056f620), then the owner's end | 0x00570838, 0x00570881 | battles, campaign (kept); fate, rebuff (Cuzco kept, Madrid razed) |
-| by force, by an AI that razes (vtable slot 0x18 true): `THEY_RAZE_CITY_GOLD` (`CITY_RAZED_WITH_WONDER`) to a human owner, 0x0056f620, the owner's end | 0x005709d4, 0x00570a1b | not reached |
-| by force, by an AI that keeps it: `THEY_CAPTURE_CITY_GOLD` (`CITY_LOST_WITH_WONDER`) to a human owner | 0x00570b42 | defeat, campaign, government; AI from AI in government, idleworkers, rotation, victory |
-| neither: a city traded | 0x0057017f to 0x00570b82 | not reached |
+| by force: a city of size 1 with one citizen of its owner's race, where the capturer has no culture in it, is destroyed (`WE_DESTROY_CITY_GOLD`, `THEY_DESTROY_CITY_GOLD` to a human owner), `City_raze`, then the owner's end | 0x00570477, 0x0057055b, 0x00570584 | battles (Nisibis, `WE_`); wonders (`THEY_`: Tarentum, Rome, Neapolis) |
+| by force, by the human: `WE_CAPTURE_CITY_GOLD` (`SEIZE_CITY_WITH_WONDER`) asks; the second choice razes (0x0056f620), then the owner's end | 0x00570838, 0x00570881 | battles, campaign (kept); fate, rebuff (Cuzco kept, Madrid razed); wonders (both `_WITH_WONDER`) |
+| by force, by an AI that razes (vtable slot 0x18 true): `THEY_RAZE_CITY_GOLD` (`CITY_RAZED_WITH_WONDER`) to a human owner, 0x0056f620, the owner's end | 0x005709d4, 0x00570a1b | wonders (Caesarea, `_WITH_WONDER`); the text without a wonder not reached |
+| by force, by an AI that keeps it: `THEY_CAPTURE_CITY_GOLD` (`CITY_LOST_WITH_WONDER`) to a human owner | 0x00570b42 | defeat, campaign, government; AI from AI in government, idleworkers, rotation, victory; wonders (Jerusalem, Brundisium, `_WITH_WONDER`) |
+| neither: a city traded | 0x0057017f to 0x00570b82 | wonders (Syracuse given to America) |
 
 Every branch but the barbarians', the refusals, the razes and the
 network's ends in `Leader_do_capture_city` (0x00570bb0), which for the
@@ -1101,8 +1101,15 @@ which the player's end razes. Game::flags 0x400 (elimination) makes the end
 that follows a raze or a destroyed city forced once the owner has lost
 `Game+0x340` cities (its player+0x15b4 counts them); the sessions' games
 are without it. The
-`_WITH_WONDER` texts need a wonder in the city, which none of the captured
-cities has.
+`_WITH_WONDER` texts need a wonder (BLDG flag 4) in the city, which the
+`wonders` session's cities have: the text is chosen past a branch of one
+instruction that the optimised build's line table loses, so they were
+told apart by the messages on screen and the breakpoints on the blocks
+that find a wonder (0x0056fc17 for a flip, twice, and 0x0057066f by force,
+five times). The AI never razes (vtable slot 0x18, 0x00445960) a city with
+a wonder it built or one not obsolete to it, so the Aztecs of
+`rome_city_wonders.SAV` are given Metallurgy, which makes Caesarea's Great
+Wall obsolete, and keep Jerusalem for Sun Tzu's Art of War.
 
 **The culture flip** (0x004b9850, a city's each turn, `Game::flags`
 0x8000): a city whose countdown (`unknown_58`) is 0 and which is not its
