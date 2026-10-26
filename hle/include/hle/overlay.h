@@ -63,9 +63,9 @@ void render_renderer(SDL_Renderer* renderer);
 
 // For the performance window: display::present() was called, and a call that
 // reached the presenter took `seconds` and presented (or found no swapchain
-// image free) with `uploaded_pixels` of damage.
+// image free).
 void note_call();
-void note_present(bool presented, double seconds, uint64_t uploaded_pixels);
+void note_present(bool presented, double seconds);
 
 // The toggle key and the overlay's own input. Returns true if the event is
 // the overlay's and must not reach the game.

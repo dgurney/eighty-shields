@@ -33,6 +33,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace hle::overlay {
@@ -83,7 +84,6 @@ struct Perf {
 	struct Counts {
 		uint32_t calls = 0, presented = 0, busy = 0;
 		double present_s = 0, worst_s = 0;
-		uint64_t pixels = 0;
 	} cur, last;
 	Clock::time_point since = Clock::now();
 
@@ -439,25 +439,28 @@ void first_place(float fx, float fy, float fw, float fh) {
 
 void performance_section() {
 	const Perf::Counts& c = g_perf.last;
-	ImGui::Text("Frames presented: %u/s", c.presented);
 	ImGui::Text("present() calls: %u/s, no free image: %u/s", c.calls, c.busy);
 	help_marker("The game calls present() when it blits to its window and when it pumps messages. Only calls with "
 	            "something new to show reach the presenter; those that find every swapchain image busy leave the "
 	            "frame for a later call.");
 	const uint32_t reached = c.presented + c.busy;
 	ImGui::Text("Presenter time: avg %.3f ms, max %.3f ms", reached ? 1000.0 * c.present_s / reached : 0.0, 1000.0 * c.worst_s);
-	ImGui::Text("Uploaded: %.2f Mpx/s", c.pixels / 1e6);
-	// The history from oldest to newest.
-	float hist[Perf::kHistory];
+	// The game presents only when its screen changed, so the interval between
+	// frames jitters between multiples of the display's refresh whenever the
+	// game is idle; only the rare long one tells about performance.
+	constexpr float kHitchMs = 50.0f;
 	float worst = 0;
-	for (int i = 0; i < Perf::kHistory; ++i) {
-		hist[i] = g_perf.frame_ms[(g_perf.head + i) % Perf::kHistory];
-		worst = std::max(worst, hist[i]);
+	double span_ms = 0;
+	int hitches = 0;
+	for (float v : g_perf.frame_ms) {
+		worst = std::max(worst, v);
+		span_ms += v;
+		hitches += v > kHitchMs;
 	}
-	char overlay_text[48];
-	std::snprintf(overlay_text, sizeof overlay_text, "frame time, max %.1f ms", worst);
-	ImGui::PlotLines("##frames", hist, Perf::kHistory, 0, overlay_text, 0.0f, std::max(worst, 33.4f),
-	                 ImVec2(-1, ImGui::GetTextLineHeight() * 5));
+	ImGui::Text("Frame interval, last %.1f s: max %.1f ms, %d over %.0f ms", span_ms / 1000, worst, hitches, kHitchMs);
+	help_marker("The time between presented frames, over the last 240. The game presents only when its screen "
+	            "changed, so an idle screen shows long, uneven intervals that cost nothing; look for hitches while "
+	            "something moves (scrolling, a unit's animation).");
 	ImGui::SeparatorText("Display");
 	ImGui::TextWrapped("%s", g_description.c_str());
 	const Config& cfg = config();
@@ -526,6 +529,20 @@ void game_section() {
 	g_probe.read(info);
 	ImGui::Text("Turn %d", info.turn);
 	ImGui::Text("debug_bits %#x", info.debug_bits);
+	{
+		// The bits by name, so that 0x2 at a turn's end isn't taken for debug mode.
+		static const std::pair<uint32_t, const char*> names[] = {
+		    {1, "clean map"}, {2, "units moved"}, {4, "debug"}, {8, "see all"}};
+		std::string set;
+		for (const auto& [bit, name] : names)
+			if (info.debug_bits & bit) set += set.empty() ? name : std::string(", ") + name;
+		if (!set.empty()) {
+			ImGui::SameLine();
+			ImGui::TextDisabled("%s", set.c_str());
+		}
+	}
+	help_marker("Only bits 4 and 8 are debug mode. Bit 1 is Clean Map (Ctrl+Shift+M) and bit 2 is set when every unit "
+	            "has moved and the main screen waits for the turn's end; they share the word (docs/re/debug.md).");
 	bool debug = (info.debug_bits & 0xC) == 0xC;
 	ImGui::BeginDisabled(clock::deterministic() || !g_probe.set_debug_mode);
 	if (ImGui::Checkbox("Debug mode (changes the game)", &debug)) g_probe.set_debug_mode(debug);
@@ -891,7 +908,7 @@ void note_call() {
 	++g_perf.cur.calls;
 }
 
-void note_present(bool presented, double seconds, uint64_t uploaded_pixels) {
+void note_present(bool presented, double seconds) {
 	g_perf.roll();
 	Perf::Counts& c = g_perf.cur;
 	c.present_s += seconds;
@@ -901,7 +918,6 @@ void note_present(bool presented, double seconds, uint64_t uploaded_pixels) {
 		return;
 	}
 	++c.presented;
-	c.pixels += uploaded_pixels;
 	const auto now = Clock::now();
 	if (g_perf.last_presented != Clock::time_point{}) {
 		g_perf.frame_ms[g_perf.head] = static_cast<float>(std::chrono::duration<double, std::milli>(now - g_perf.last_presented).count());

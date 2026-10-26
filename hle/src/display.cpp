@@ -791,16 +791,14 @@ void present(bool force) {
 	const auto start = Clock::now();
 	if (start - g_last_present < g_min_interval) return;
 	const Rect r = damage_rect();
-	const bool had_damage = g_dirty;
-	const Result res = g_presenter->present(had_damage ? &r : nullptr);
+	const Result res = g_presenter->present(g_dirty ? &r : nullptr);
 	if (res == Result::presented) {
 		g_dirty = g_redraw = false;
 		g_last_present = start;
 	}
 	note_present(start, res);
 	if (res != Result::failed)
-		overlay::note_present(res == Result::presented, std::chrono::duration<double>(Clock::now() - start).count(),
-		                      had_damage ? static_cast<uint64_t>(r.w) * r.h : 0);
+		overlay::note_present(res == Result::presented, std::chrono::duration<double>(Clock::now() - start).count());
 }
 
 bool handle_event(const SDL_Event& ev) {
