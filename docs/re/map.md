@@ -453,6 +453,61 @@ territory index `at_war` unchecked (from the first player's, 0x00a763c8 /
 use roads in the territory of a civilization at war with them is its
 evidence.
 
+## The buildings' removals
+
+The colonies, airbases, radar towers and outposts (CLNY, AIBS, RADT, OUTP)
+are objects of the lists at 0x00a75650, 0x00a75638, 0x00a75620 and
+0x00a75608 (GOG 0x00a52e50, 0x00a52e38, 0x00a52e20, 0x00a52e08), their
+`id` at 0x20, their place at 0x24 and 0x28 (words) and their owner at
+0x2c (a byte; an airbase's 0x30 is its airlift of the turn). Their
+removals and an airbase's change of owner are thiscall on the object,
+`native` in both releases (#180, `civ3/game/map_buildings.cpp`,
+`civ3::buildings`), the same code in both but for frames.
+
+| Function | Steam / GOG | What |
+|---|---|---|
+| `remove_colony(recompute)` (`colony_remove`) | 0x005ea000 / 0x005daa90 | (`ret 4`) below |
+| `remove_airbase(recompute)` (`airfield_remove`) | 0x005ea420 / 0x005daec0 | (`ret 4`) below |
+| `transfer_airbase(player)` (`airfield_transfer`) | 0x005ea630 / 0x005db0d0 | (`ret 4`) below |
+| `remove_radar_tower()` (`radar_tower_remove`) | 0x005eaed0 / 0x005db990 | below |
+| `remove_outpost()` (`outpost_remove`) | 0x005eaa30 / 0x005db4e0 | below |
+| `map::remove_radar_tower(x, y)`, `map::remove_outpost(x, y)` | 0x005e57e0, 0x005e58b0 / 0x005d6360, 0x005d6430 | (`ret 8`, `this` the map, which they do not read) the tower or outpost of the tile at (x, y), where its `has_radar(0)` or `has_outpost(0)` is set, by its `get_building()` in the list |
+
+Each removal clears the tile's building (`set_building(-1)`), counts the
+building one less in the game (`colony_count`, `airbase_count`,
+`radar_tower_count`, `outpost_count`) and in the owner's count (player
+0x198, 0x11c8, 0x11dc and 0x11e0, through `players_colony_count` and the
+rest), frees its slot of the list (its item to the deferred deletion, the
+slot first on the free list) and clears its overlay bit (`clear_flags`:
+0x20000000 the airfield, 0x40000000 the radar tower, 0x80000000 the
+outpost). A colony's tile loses its road (bit 1) and its railroad (bit 2)
+where the owner lacks the techs of the road's and the railroad's worker
+jobs (TFRM 3 and 4). With `recompute`, a colony's and an airbase's removal
+recompute the trade net's resources (`trade_net_recompute_resources(0)`).
+Then the owner's sight from the building goes (`sight_unsee_by_buildings`)
+from each tile where none of its buildings sees it any longer
+(`sight_building_sees_tile(x, y, 0)`): the 9 tiles around a colony or an
+airfield, the 25 around a radar tower, and around an outpost 9, 25 on
+hills (terrain 5) or 49 on mountains and volcanoes (6 and 0xa), as
+`sight_building_sees_tile` counts an outpost's sight. A radar tower's tiles
+lose the owner's radar cover (`sight_clear_radar_cover`) where no other
+radar tower of the owner's is within 2; the check skips the tiles in the
+removed tower's own row and column (`nx != x && ny != y`, 0x005eb0f3),
+not only its own tile. All but the transfer set `map_redraw`.
+
+A transfer to player 0 removes the airbase (with `recompute`). Otherwise
+the old owner's count is one less and the new one's one more, the owner's
+byte is written as a dword (0x005ea6aa: the three bytes after it cleared),
+the trade net recomputes the resources, and on the 9 tiles around it the
+new owner sees (`sight_see_by_buildings`) and the old one loses its sight
+as above. The loop's count lives in the player argument's slot.
+
+`Unit_move` (#179) removes a colony it takes, an airbase whose airfield
+job's tech the taker lacks (or transfers it), a radar tower and an outpost
+of another owner; a pillage (`docs/re/units.md`, "Huts, camps and
+captures") removes them with the overlay; a
+player's end and the workers' jobs (#181) make and remove them too.
+
 ## The coordinate helpers
 
 All are the same instructions in both releases (`recomp.match`).

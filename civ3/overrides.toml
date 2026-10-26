@@ -308,6 +308,13 @@ players_unknown_188 = { steam = 0x00a75820, gog = 0x00a53020, size = 2 }
 players_unknown_50 = { steam = 0x00a756e8, gog = 0x00a52ee8, size = 0x4c }
 players_unknown_11d8 = { steam = 0x00a76870, gog = 0x00a54070 }
 players_relations_5 = { steam = 0x00a7585c, gog = 0x00a5305c }
+# The first player's counts of its colonies, airbases, radar towers and
+# outposts, from which the buildings' removals index the owner's (as
+# players_at_war).
+players_colony_count = { steam = 0x00a75830, gog = 0x00a53030 }
+players_airbase_count = { steam = 0x00a76860, gog = 0x00a54060 }
+players_radar_tower_count = { steam = 0x00a76874, gog = 0x00a54074 }
+players_outpost_count = { steam = 0x00a76878, gog = 0x00a54078 }
 players_building_counts = { steam = 0x00a76c74, gog = 0x00a54474 }
 players_small_wonder_cities = { steam = 0x00a76c80, gog = 0x00a54480 }
 players_culture = { steam = 0x00a76eb4, gog = 0x00a546b4 }
@@ -652,6 +659,35 @@ sight_redraw = { steam = 0x00a4a9c5, gog = 0x00a281c5, size = 1 }
 # The setup's rule that a flag brought home spawns its unit again at its
 # civilization's capital [guess: the name], just before capture_any_flag.
 game_setup_respawn_flag = { steam = 0x009e833c, gog = 0x009c5b3c }
+# What units find and take (civ3/game/unit_finds.cpp): the goody huts'
+# odds, seven tables of 9 levels, by which player_hut_kind picks its
+# outcome; the RULE section's money resource, first start unit, basic
+# barbarian and captured unit; the messages of a camp taken, of a bomb or
+# bombard that wins and of a city's improvement destroyed.
+hut_odds = { steam = 0x007497b8, gog = 0x0072c844, size = 0xfc }
+scenario_default_money_resource = { steam = 0x009e9a9c, gog = 0x009c729c }
+scenario_start_unit_1 = { steam = 0x009e9acc, gog = 0x009c72cc }
+scenario_basic_barbarian = { steam = 0x009e9a54, gog = 0x009c7254 }
+scenario_captured_unit = { steam = 0x009e9ac4, gog = 0x009c72c4 }
+str_capture_barbarian = { steam = 0x00749bf0, gog = 0x0072cc7c, size = 18, apart = true }
+str_bomb_succeeded = { steam = 0x0074bf00, gog = 0x0072eeb8, size = 14 }
+str_their_bomb_succeeded = { steam = 0x0074beec, gog = 0x0072eea4, size = 19 }
+str_bombard_succeeded = { steam = 0x0074bed8, gog = 0x0072ee90, size = 17 }
+str_their_bombard_succeeded = { steam = 0x0074bec0, gog = 0x0072ee78, size = 22 }
+str_have_arty_destroyed = { steam = 0x0074beac, gog = 0x0072ee64, size = 18 }
+str_have_destroyed = { steam = 0x0074be9c, gog = 0x0072ee54, size = 14 }
+str_units_captured = { steam = 0x0074bfe0, gog = 0x0072ef98, size = 14 }
+str_unit_captured = { steam = 0x0074bfd0, gog = 0x0072ef88, size = 13 }
+str_units_destroyed = { steam = 0x0074bfc0, gog = 0x0072ef78, size = 15 }
+str_unit_destroyed = { steam = 0x0074bfb0, gog = 0x0072ef68, size = 14 }
+str_their_units_captured = { steam = 0x0074bf9c, gog = 0x0072ef54, size = 19 }
+str_their_unit_captured = { steam = 0x0074bf88, gog = 0x0072ef40, size = 18 }
+# The object of the map's directions between places (map_direction's
+# `this`, which it does not read), and the network game's bytes by city
+# that a capture on a city's tile clears on the host [guess: a city's
+# pending change].
+map_directions = { steam = 0x00757de8, gog = 0x0073da40 }
+mp_city_flags = { steam = 0x007e10d4, gog = 0x007c6d34, size = 0x200 }
 str_space = { steam = 0x006a0fd0, gog = 0x00683fd0, size = 2 }
 str_close_paren = { steam = 0x006a0fd4, gog = 0x00683fd4, size = 2 }
 str_open_paren = { steam = 0x006a0fd8, gog = 0x00683fd8, size = 2 }
@@ -2240,40 +2276,12 @@ level = "native"
 # removal (#180); and the trade network's recomputation of a player's
 # connections (C3X's Trade_Net_recompute_city_connections) and of the
 # resources.
-[colony_remove]
-steam = 0x005ea000
-gog = 0x005daa90
-recompiled = true
 
-[player_capture_camp]
-steam = 0x00571db0
-gog = 0x00565a00
-recompiled = true
 
-[player_take_goody_hut]
-steam = 0x00568730
-gog = 0x0055c6b0
-recompiled = true
 
-[airfield_transfer]
-steam = 0x005ea630
-gog = 0x005db0d0
-recompiled = true
 
-[airfield_remove]
-steam = 0x005ea420
-gog = 0x005daec0
-recompiled = true
 
-[radar_tower_remove]
-steam = 0x005eaed0
-gog = 0x005db990
-recompiled = true
 
-[outpost_remove]
-steam = 0x005eaa30
-gog = 0x005db4e0
-recompiled = true
 
 [trade_net_recompute_player_connections]
 steam = 0x0058a680
@@ -3786,15 +3794,7 @@ steam = 0x005d9eb0
 gog = 0x005caf80
 recompiled = true
 
-[unit_can_pillage]
-steam = 0x005c2400
-gog = 0x005b3ab0
-recompiled = true
 
-[unit_destroy_tile_improvements]
-steam = 0x005c3710
-gog = 0x005b4dc0
-recompiled = true
 
 
 [unit_score_kill]
@@ -4343,10 +4343,6 @@ steam = 0x0056f6c0
 gog = 0x00563410
 recompiled = true
 
-[player_spawn_at_capital]
-steam = 0x00577460
-gog = 0x0056afb0
-recompiled = true
 
 [race_player]
 steam = 0x005443a0
@@ -4363,15 +4359,7 @@ steam = 0x00589a10
 gog = 0x0057ccd0
 recompiled = true
 
-[map_remove_radar_tower]
-steam = 0x005e57e0
-gog = 0x005d6360
-recompiled = true
 
-[map_remove_outpost]
-steam = 0x005e58b0
-gog = 0x005d6430
-recompiled = true
 
 [main_screen_redraw_explored_tile]
 steam = 0x004ef6a0
@@ -4382,6 +4370,211 @@ recompiled = true
 steam = 0x00424990
 gog = 0x004233d0
 recompiled = true
+
+# What units find and take (#180, civ3/game/unit_finds.cpp,
+# docs/re/units.md, "Huts, camps and captures"): a goody hut's kind, its
+# outcome and its taking, a barbarian camp's capture, a flag's unit at its
+# capital, a unit's pillage or bombard of a tile's improvements and its
+# test of a pillage.
+[player_hut_kind]
+steam = 0x00567740
+gog = 0x0055b7d0
+args = ["ecx=move-owner"]
+globals = { map = "map-world", "game+0x24" = "one-of:0,0x400", hut_odds = "image" }
+level = "native"
+
+[player_hut_outcome]
+steam = 0x00567820
+gog = 0x0055b8b0
+args = ["ecx=move-owner", "move-x", "move-y", "move-hut-kind", "move-done", "move-finder"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "game+0x24" = "one-of:0,0x400", hut_odds = "image" }
+returns = "none"
+level = "native"
+
+[player_take_goody_hut]
+steam = 0x00568730
+gog = 0x0055c6b0
+args = ["ecx=move-owner", "move-x", "move-y", "move-finder"]
+globals = { map = "map-world", hut_odds = "image" }
+returns = "none"
+level = "native"
+
+[player_capture_camp]
+steam = 0x00571db0
+gog = 0x00565a00
+args = ["ecx=move-owner", "move-x", "move-y"]
+globals = { map = "map-world", str_capture_barbarian = "image" }
+returns = "none"
+level = "native"
+
+[player_spawn_at_capital]
+steam = 0x00577460
+gog = 0x0056afb0
+args = ["ecx=move-owner", "move-type"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_can_pillage]
+steam = 0x005c2400
+gog = 0x005b3ab0
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_destroy_tile_improvements]
+steam = 0x005c3710
+gog = 0x005b4dc0
+args = ["ecx=move-unit", "bool", "move-x", "move-y", "move-player"]
+globals = { map = "map-world", str_bomb_failed = "image", str_their_bomb_failed = "image", str_bombard_failed = "image", str_their_bombard_failed = "image", str_bomb_succeeded = "image", str_their_bomb_succeeded = "image", str_bombard_succeeded = "image", str_their_bombard_succeeded = "image", str_have_arty_destroyed = "image", str_have_destroyed = "image" }
+returns = "none"
+level = "native"
+
+[unit_capture_units]
+steam = 0x005c5670
+gog = 0x005b6ce0
+args = ["ecx=move-unit", "move-x", "move-y", "move-player"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x3a268" = "mp-queue", str_units_captured = "image", str_unit_captured = "image", str_units_destroyed = "image", str_unit_destroyed = "image", str_their_units_captured = "image", str_their_unit_captured = "image" }
+returns = "al"
+level = "native"
+
+# What they call: the main screen's drawing of a tile (its kind 3 a city's
+# [guess]) and its message of a hut's outcome (cdecl, by the outcome's
+# arguments); the map's counts of the resources; the bits set in a dword
+# (cdecl); the game's test of a city's site; a player's new city (C3X's
+# Leader_create_city), the unit a hut gives it and the depth of a tech's
+# prerequisites [guess]; a network game's messages of a new city, its owner
+# and its name [guess].
+[main_screen_draw_tile]
+steam = 0x004ef5c0
+gog = 0x004e6b50
+recompiled = true
+
+[main_screen_hut_message]
+steam = 0x004e54d0
+gog = 0x004dcaf0
+recompiled = true
+
+[map_resource_count]
+steam = 0x00603cf0
+gog = 0x005f3e70
+recompiled = true
+
+[map_set_resource_count]
+steam = 0x00603d00
+gog = 0x005f3e80
+recompiled = true
+
+[count_bits]
+steam = 0x005ef150
+gog = 0x005df900
+recompiled = true
+
+[game_city_site_ok]
+steam = 0x00444250
+gog = 0x00442480
+recompiled = true
+
+[player_create_city]
+steam = 0x00572730
+gog = 0x005663c0
+recompiled = true
+
+[player_hut_unit_type]
+steam = 0x0056b840
+gog = 0x0055f7b0
+recompiled = true
+
+[player_tech_depth]
+steam = 0x0056d780
+gog = 0x00561620
+recompiled = true
+
+[mp_send_city]
+steam = 0x004736b0
+gog = 0x00470bd0
+recompiled = true
+
+[mp_send_city_owner]
+steam = 0x004780c0
+gog = 0x00475240
+recompiled = true
+
+[map_direction]
+steam = 0x00406c60
+gog = 0x004066e0
+recompiled = true
+
+[mp_send_capture]
+steam = 0x00473e70
+gog = 0x00471370
+recompiled = true
+
+[mp_send_city_name]
+steam = 0x00474bc0
+gog = 0x004720b0
+recompiled = true
+
+# The buildings' removals (#180, civ3/game/map_buildings.cpp,
+# docs/re/map.md, "The buildings' removals"): the colonies', airbases',
+# radar towers' and outposts', an airbase's change of owner, and the map's
+# removal of the radar tower or outpost at a place.
+[colony_remove]
+steam = 0x005ea000
+gog = 0x005daa90
+args = ["ecx=move-colony", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[airfield_remove]
+steam = 0x005ea420
+gog = 0x005daec0
+args = ["ecx=move-airbase", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[airfield_transfer]
+steam = 0x005ea630
+gog = 0x005db0d0
+args = ["ecx=move-airbase", "move-player"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[radar_tower_remove]
+steam = 0x005eaed0
+gog = 0x005db990
+args = ["ecx=move-radar-tower"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[outpost_remove]
+steam = 0x005eaa30
+gog = 0x005db4e0
+args = ["ecx=move-outpost"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[map_remove_radar_tower]
+steam = 0x005e57e0
+gog = 0x005d6360
+args = ["ecx=move-map", "move-x", "move-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[map_remove_outpost]
+steam = 0x005e58b0
+gog = 0x005d6430
+args = ["ecx=move-map", "move-x", "move-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [unit_type_has_action]
 steam = 0x00439310

@@ -253,12 +253,16 @@ def owner(rng: random.Random) -> int:
 def zoc(ctx: dict) -> bool:
     """Whether the world is the zone of control's, a battle's or a move's,
     whose units have their animation's fields and mostly small damage."""
-    return bool({"query-pass-x", "battle-unit", "move-unit"} & set(ctx.get("unit-kinds", ())))
+    return bool({"query-pass-x", "battle-unit"} & set(ctx.get("unit-kinds", ()))) or full(ctx)
+
+
+# The kinds of unit_move.py whose worlds are a move's.
+MOVE_WORLDS = {"move-unit", "move-owner", "move-map", "move-colony", "move-airbase", "move-radar-tower", "move-outpost"}
 
 
 def full(ctx: dict) -> bool:
     """Whether the world is a move's, whose units are as large as the game's."""
-    return "move-unit" in ctx.get("unit-kinds", ())
+    return bool(MOVE_WORLDS & set(ctx.get("unit-kinds", ())))
 
 
 def unit_object(rng: random.Random, uid: int, x: int, y: int, owner_: int, ntypes: int, container: int,

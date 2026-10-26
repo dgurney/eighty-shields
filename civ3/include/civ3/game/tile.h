@@ -30,15 +30,22 @@ struct MapBuildingLayout {
 
 	uint8_t pad0[0x1c];                // its record's DataIO [likely]
 	uint32_t item_vtable;              // 0x1c, the list-item base's, whose address its list holds
-	uint8_t pad1[0x2c - 0x20];
+	int32_t id;                        // 0x20, its slot in its list
+	int16_t x;                         // 0x24
+	uint8_t pad1[0x28 - 0x26];
+	int16_t y;                         // 0x28
+	uint8_t pad2[0x2c - 0x2a];
 	uint8_t owner;                     // 0x2c, a player
 };
 static_assert(offsetof(MapBuildingLayout, item_vtable) == 0x1c);
+static_assert(offsetof(MapBuildingLayout, id) == 0x20);
+static_assert(offsetof(MapBuildingLayout, x) == 0x24);
+static_assert(offsetof(MapBuildingLayout, y) == 0x28);
 static_assert(offsetof(MapBuildingLayout, owner) == 0x2c);
 
 struct MapBuilding : View<MapBuilding, MapBuildingLayout> {
 	using View::View;
-	CIV3_FIELDS(item_vtable, owner)
+	CIV3_FIELDS(item_vtable, id, x, y, owner)
 };
 
 namespace tile {
@@ -214,6 +221,42 @@ bool has_road_for(rc::Cpu& c, Tile t, uint8_t player);
 
 } // namespace civ3
 
+namespace civ3::buildings {
+
+// The removals of the colonies, airbases, radar towers and outposts
+// (civ3/game/map_buildings.cpp, docs/re/map.md, "The buildings' removals"):
+// the tile's building and the building's overlay bit off its tile, the
+// game's and the owner's counts one less, its slot of its list freed, and
+// the owner's sight from it taken away where no other building of its
+// sees the tile; a colony's tile its road and railroad where the owner
+// lacks their worker jobs' techs; a radar tower's tiles their radar cover
+// where no other tower of the owner's covers them. With `recompute`, the
+// trade net recomputes the resources. A transfer gives an airbase to
+// another owner, or for player 0 removes it.
+void remove_colony(rc::Cpu& c, MapBuilding b, bool recompute);
+void remove_airbase(rc::Cpu& c, MapBuilding b, bool recompute);
+void transfer_airbase(rc::Cpu& c, MapBuilding b, int32_t player);
+void remove_radar_tower(rc::Cpu& c, MapBuilding b);
+void remove_outpost(rc::Cpu& c, MapBuilding b);
+
+} // namespace civ3::buildings
+
+namespace civ3::map {
+
+// The radar tower's or outpost's removal at (x, y), where the tile has one
+// and its list the building its id names.
+void remove_radar_tower(rc::Cpu& c, Map m, int32_t x, int32_t y);
+void remove_outpost(rc::Cpu& c, Map m, int32_t x, int32_t y);
+
+} // namespace civ3::map
+
+CIV3_NATIVE(thiscall, civ3::buildings::remove_colony, colony_remove);
+CIV3_NATIVE(thiscall, civ3::buildings::remove_airbase, airfield_remove);
+CIV3_NATIVE(thiscall, civ3::buildings::transfer_airbase, airfield_transfer);
+CIV3_NATIVE(thiscall, civ3::buildings::remove_radar_tower, radar_tower_remove);
+CIV3_NATIVE(thiscall, civ3::buildings::remove_outpost, outpost_remove);
+CIV3_NATIVE(thiscall, civ3::map::remove_radar_tower, map_remove_radar_tower);
+CIV3_NATIVE(thiscall, civ3::map::remove_outpost, map_remove_outpost);
 CIV3_NATIVE(thiscall, civ3::tile::terrain_flags, tile_terrain_flags);
 CIV3_NATIVE(thiscall, civ3::tile::set_land_base, tile_set_land_base);
 CIV3_NATIVE(thiscall, civ3::tile::set_water_base, tile_set_water_base);

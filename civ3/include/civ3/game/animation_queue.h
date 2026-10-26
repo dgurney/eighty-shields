@@ -15,7 +15,11 @@ namespace civ3::mp {
 // last of those queued (one with a time). The arrays but one move up past it,
 // and it is written in all of them; a full queue's last entry moves into the
 // next array's first, as the original's does.
-void queue_animation(rc::Cpu& c, int32_t unit, int32_t kind, int32_t player, uint32_t time);
+// The capture's death of the last unit has the entry's dword apart, the
+// attacker's id and the direction it faces set (2, the id, the direction):
+// the others leave all three -1.
+void queue_animation(rc::Cpu& c, int32_t unit, int32_t kind, int32_t player, uint32_t time, uint32_t apart = ~0u,
+                     uint32_t by = ~0u, uint32_t facing = ~0u);
 // Queues a unit's move from (x, y) to the neighbour `step` (map_neighbor_index's)
 // facing `direction`, at a time, in the queue of moves, arrays of 0x2000 after
 // the animations': before the first entry with a later time, the entries up to

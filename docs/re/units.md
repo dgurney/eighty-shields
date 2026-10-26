@@ -813,6 +813,145 @@ the code that the moves call outside them (the declaration of war, the
 network game's messages, the popups, the camps, huts, colonies and
 airbases, the leader's title) is stubbed.
 
+## Huts, camps and captures
+
+What a unit finds on a tile it enters and what it takes off one (#180),
+`native` in both releases (`civ3/game/unit_finds.cpp`, `civ3::players` and
+`civ3::units`); the buildings' removals are the map's (`docs/re/map.md`,
+"The buildings' removals"). The code is the same in both but for frames
+and GOG's shared tails of the hut's outcomes. The players' are thiscall on
+the player, the rest on the unit.
+
+| Function | Steam / GOG | What |
+|---|---|---|
+| `hut_kind()` | 0x00567740 / 0x0055b7d0 | (eax) the kind of a hut's outcome, below |
+| `hut_outcome(x, y, kind, done, unit)` | 0x00567820 / 0x0055b8b0 | (`ret 0x14`) below |
+| `take_goody_hut(x, y, unit)` | 0x00568730 / 0x0055c6b0 | (`ret 0xc`) nothing for the barbarians; else the tile's hut off (`clear_flags(0, 0x20, -1, -1)`, the main screen's redraw of it where it is on the screen and explored), the outcome of `hut_kind()`, or of a city (2) for no unit, with `done` the x argument's slot cleared; the screen player's advisor closed after |
+| `capture_camp(x, y)` | 0x00571db0 / 0x00565a00 | (`ret 8`) 25 gold, split as the treasury always is; the screen player hears CAPTURE_BARBARIAN with the tribe's name (the first RACE record's names, 0x18 bytes each, by the tile's `get_barbarian_tribe()`) and sound 6; the camp off (`clear_flags(0, 0x80, -1, -1)`), the game's byte of the tribe (0x70 on) cleared, the tile's tribe -1, and the map redrawn where its tile is on the screen and explored |
+| `spawn_at_capital(type)` | 0x00577460 / 0x0056afb0 | (`ret 4`) in a flag game (`Game::flags` 0x24000) of a player in the game, a unit of the type at its capital (`player_spawn_unit(type, x, y, -1, -1, 0, 0, -1)`), or without cities player+0x11d0 one more |
+| `can_pillage(x, y)` (`Unit_can_pillage`) | 0x005c2400 / 0x005b3ab0 | (`ret 8`, al) not after an attack (`status` bit 2) without blitz (type or army); a tile without a city or colony whose overlays (`get_overlays(0)`) have 0x1000001f |
+| `destroy_tile_improvements(bombard, x, y, player)` (`Unit_destroy_tile_improvements`) | 0x005c3710 / 0x005b4dc0 | (`ret 0x10`) below |
+| `capture_units(x, y, player)` (`Unit_do_capture_units`) | 0x005c5670 / 0x005b6ce0 | (`ret 0xc`, al) below |
+
+**`hut_kind`** draws 20 (`random_int`), then takes the level of the
+player's difficulty, one more for a civilization without trait 2 (its
+`has_trait`, vtable slot 0); a level outside 0 to 8 gives nothing (3).
+Seven tables of nine levels (0x007497b8 / 0x0072c844, `hut_odds`) give the
+kind: below the first a city (2, unless the game's flags have 0x400),
+then a tech (6), gold (0), a settler (4), a map (1), a unit (5), and past
+the sixth the seventh table's kind itself (3 at level 0, else 7):
+
+| Level | city | tech | gold | settler | map | unit | else |
+|---|---|---|---|---|---|---|---|
+| 0 | 2 | 9 | 12 | 15 | 17 | 19 | 3 |
+| 1 | 2 | 8 | 11 | 14 | 16 | 18 | 7 |
+| 2 | 2 | 7 | 9 | 11 | 13 | 15 | 7 |
+| 3 | 1 | 5 | 7 | 9 | 11 | 13 | 7 |
+| 4 | 1 | 4 | 6 | 8 | 10 | 12 | 7 |
+| 5 | 1 | 3 | 4 | 5 | 6 | 7 | 7 |
+| 6 | 0 | 1 | 2 | 3 | 4 | 5 | 7 |
+| 7 | 0 | 0 | 1 | 1 | 2 | 3 | 7 |
+| 8 | 0 | 0 | 0 | 0 | 1 | 2 | 7 |
+
+The draw below each bound picks its kind; the bounds are cumulative.
+
+**`hut_outcome`**'s kinds are the hut's outcomes: 0 gold, 1 a map of the
+land, 2 a city, 3 nothing, 4 a settler, 5 a unit, 6 a tech and 7
+barbarians. It first asks the nearest city of the player on the tile's
+landmass (`find_nearest_city`, whose distance the barbarians' check
+reads) and, with the game's flag 0x400, draws another kind for a city.
+Then, as long as `done` is 0, it tries the kind; a kind whose conditions
+fail draws another (`hut_kind`), and one that succeeds tells the player
+(the main screen's hut message 0x004e54d0, of the player, the place, a
+tribe and the kind, with what it gave) and sets `done`. The tribe is the
+first not in use (the game's bytes from 0x70) of the 15 of the
+civilization's culture group (`culture_group` * 15), from one drawn, or
+0x4b. The kinds:
+
+- **gold**: not on a tile with a resource; 25 gold, 50 from the 50th turn;
+  the tile gets RULE's money resource where there is one (the map's count
+  of it one more); sound 6;
+- **map**: the tiles 1 to 0x4c around it of its landmass or of coast
+  (terrain 0xb), each revealed one time in four (`sight_reveal_tile`);
+  the sight redrawn; sound 3;
+- **city**: a civilization of trait 2 only, with cities, but no more than
+  the game's cities over the other players in it (a game of one player
+  divides by 0), the dword at 0x009e5ce4 (set by `find_nearest_city`) at
+  least 4, a site the game allows (0x00444250), and no flag 0x400; the
+  player's new city there (0x00572730, `Leader_create_city`), sent in a
+  network game; from the 51st turn a draw of 4 people more; sound 3;
+- **nothing**: the message alone;
+- **settler**: for a player without units of AI strategy 13 (both of its
+  counts), and no more cities than the city's bound, RULE's first start
+  unit there; sound 3;
+- **unit**: the type the player's 0x0056b840 picks, there, its experience
+  0; sound 3;
+- **tech**: in the first era only; of the techs the player does not know
+  of an era up to its own and at most 1, all of whose prerequisites it
+  knows, the one researched is kept aside; the others whose prerequisites
+  are at most 4 deep (0x0056d780) score a draw of 100 plus the player's
+  liking of it (vtable slot 0x54); the lowest, or else the one researched,
+  is unlocked (`player_unlock_technology(tech, 0, 1, 1)`, or the network
+  game's); sound 3;
+- **barbarians**: for a civilization without trait 2 whose nearest city is
+  at least 2 away, with cities and military units, a unit without ability
+  4; on each of the 8 neighbours from the turn's direction (`(turn + k) %
+  8 + 1`) that is land, held by no one, a basic barbarian of the tribe, the
+  barbarians' (player 0), one time in what is left of 4; any at all, with
+  sound 3.
+
+**`destroy_tile_improvements`**: with `bombard`, a bombard whose roll
+(`fighter_bombard_roll`) fails plays its animation (0x005d9eb0 with 0) and
+tells the owner and the player at the screen (BOMBFAILED, BOMBARDFAILED,
+and THEIR..., by the unit's class: air bombs). Otherwise the owner's
+aggression against the player is counted (1), and of the tile's
+improvements one kind goes: a barricade falls back to a fortress (the
+overlays cleared of 0xf000001f and set again without bit 28 and with
+0x10), else a railroad (bit 2), else the land improvements (bits 0 to 3),
+else everything (0xf000001f), with the airbase, outpost and radar tower
+removed. The owner sees the tile anew where it has explored it, the
+animation plays (with 1), the owner and the player at the screen hear of a
+bombard's success, and the player at the screen, if other than the owner,
+of an improvement destroyed near its nearest city (HAVEARTYDESTROYED for a
+bombard, HAVEDESTROYED). A bombard of a type that creates craters leaves
+them (0x100) on a tile left without improvements.
+
+**`capture_units`** returns whether no unit was captured. In a flag game
+(`Game::flags` 0x24000) the units of `player` on (x, y) that carry a flag
+(`captive_race`) give it up: on water to its civilization's capital (the
+replay's entry 10, `spawn_at_capital`), on land as a unit of the flag's
+type for `player` at the attacker's place, of the flag's race. Then each
+unit of `player` there, unless the attacker's owner is `player`, that has
+no defence or is an aircraft: for a player's attacker (not the
+barbarians), on water a flag unit (ability 0xd) of a flag game goes to its
+civilization's capital; in capture-the-flag (0x4000) a flag unit goes to
+the attacker's owner's capital where the races match and the GAME section
+does not let any flag be captured, else it is captured; in return-the-flag
+(0x20000) one of another alliance (or race, without alliances) goes to its
+owner's capital, else it is captured; a unit with no defence becomes as
+many of RULE's captured units as its population cost, or, where the
+attacker's owner can build its type and it is neither of ability 0x10,
+an army nor a great leader, a unit of its type. A capture is shown where
+the screen player sees the unit's tile and prefers to see captures (bit
+0x400 of the class's preferences) and its art has the kind 10 (but for
+the population's), as the network game's queued animation or played here
+facing the attacker. Every such unit is then destroyed: a barbarian
+attacker's flag goes home where the setup says so, its death is shown
+(kind 6) where nothing was captured and it is not of ability 0x10 or 0x17,
+the aggression is counted, and outside a network game it is despawned. A
+network game queues each death after the next, the last with the
+attacker's id and direction, or on the host without deaths sends the
+capture. The screen player hears UNITCAPTURED, UNITSCAPTURED, UNITDESTROYED
+or UNITSDESTROYED for its units, with the type's name for one, and
+THEIRUNITCAPTURED or THEIRUNITSCAPTURED of its attacker's captures.
+
+The tester runs them in the moves' worlds (`tools/recomp/tests/unit_move.py`)
+with the players' vtables and eras, whole civilizations and techs, the
+buildings' lists at the unit's place and around it, the stubs' new city
+and unit; the game's code they call outside the hand-written (the new city
+and unit, the main screen, the network game, the tech's unlocking) is
+stubbed.
+
 ## Hand-written
 
 The base's constructor, the unit's and the record's size, write and read

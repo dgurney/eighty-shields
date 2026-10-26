@@ -455,6 +455,8 @@ inline Player player(const rc::Cpu& c, uint32_t i) { return the_players(c)[i]; }
 
 // The player's queries (civ3/game/player_queries.cpp, docs/re/players.md,
 // "Techs, wonders and sight").
+struct Unit;
+
 namespace players {
 
 // Whether it knows a tech: -1, no tech, it does, and the tech count, none,
@@ -484,6 +486,18 @@ int32_t optimal_city_count(rc::Cpu& c, Player p);
 // maintenance, government and palace of a turn.
 void do_production_phase(rc::Cpu& c, Player p);
 
+// What its units find (civ3/game/unit_finds.cpp, docs/re/units.md, "Huts,
+// camps and captures"): a goody hut's kind of outcome, by a draw of 20
+// against the odds of its difficulty (less one for a civilization of trait
+// 2) [players::Outcome in unit_finds.cpp]; the outcome at (x, y), again as
+// long as `done` stays 0; a hut taken by `u` (none: a city's), off its tile;
+// a barbarian camp taken; a unit of a type at its capital, in a flag game.
+int32_t hut_kind(rc::Cpu& c, Player p);
+void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr<uint8_t> done, Unit u);
+void take_goody_hut(rc::Cpu& c, Player p, int32_t x, int32_t y, Unit u);
+void capture_camp(rc::Cpu& c, Player p, int32_t x, int32_t y);
+void spawn_at_capital(rc::Cpu& c, Player p, int32_t type);
+
 } // namespace players
 
 } // namespace civ3
@@ -496,3 +510,8 @@ CIV3_NATIVE(thiscall, civ3::players::has_wonder_doubling_happiness_of, player_ha
 CIV3_NATIVE(thiscall, civ3::players::sees_tile, player_sees_tile);
 CIV3_NATIVE(thiscall, civ3::players::optimal_city_count, player_optimal_city_count);
 CIV3_NATIVE(thiscall, civ3::players::do_production_phase, player_do_production_phase);
+CIV3_NATIVE(thiscall, civ3::players::hut_kind, player_hut_kind);
+CIV3_NATIVE(thiscall, civ3::players::hut_outcome, player_hut_outcome);
+CIV3_NATIVE(thiscall, civ3::players::take_goody_hut, player_take_goody_hut);
+CIV3_NATIVE(thiscall, civ3::players::capture_camp, player_capture_camp);
+CIV3_NATIVE(thiscall, civ3::players::spawn_at_capital, player_spawn_at_capital);

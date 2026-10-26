@@ -505,6 +505,17 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // unknown_514.
 int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, bool no_ask);
 
+// What it takes off a tile (civ3/game/unit_finds.cpp, docs/re/units.md,
+// "Huts, camps and captures"): whether it can pillage (x, y), having not
+// attacked or with blitz, of a tile without a city or colony that has an
+// improvement to take; its pillage of (x, y), or with `bombard` its bombard
+// where the roll wins, of the player's: one kind of improvement off it;
+// and the units of `player` on (x, y) its battle's win captures or
+// destroys, whether none were.
+bool can_pillage(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+void destroy_tile_improvements(rc::Cpu& c, Unit u, bool bombard, int32_t x, int32_t y, int32_t player);
+uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player);
+
 } // namespace units
 
 namespace biq::unit_type {
@@ -566,6 +577,9 @@ CIV3_NATIVE(thiscall, civ3::units::update_sight, unit_update_sight);
 CIV3_NATIVE(thiscall, civ3::units::attack, unit_attack);
 CIV3_NATIVE(thiscall, civ3::units::move, unit_move);
 CIV3_NATIVE(thiscall, civ3::units::step, unit_step);
+CIV3_NATIVE(thiscall, civ3::units::can_pillage, unit_can_pillage);
+CIV3_NATIVE(thiscall, civ3::units::destroy_tile_improvements, unit_destroy_tile_improvements);
+CIV3_NATIVE(thiscall, civ3::units::capture_units, unit_capture_units);
 
 namespace civ3::units {
 
