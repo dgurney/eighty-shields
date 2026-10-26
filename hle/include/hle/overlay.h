@@ -15,6 +15,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 struct SDL_Window;
 struct SDL_Renderer;
@@ -39,14 +40,21 @@ struct GameProbe {
 	void (*set_debug_mode)(bool on); // bits 4 and 8, as the game's toggle sets them
 };
 
+// What the presenter is, for the Display section; an empty field is unknown.
+struct PresenterInfo {
+	std::string api;    // "SDL_GPU metal", "SDL_Renderer opengl"
+	std::string device; // the GPU and its driver
+	std::string mode;   // how frames reach the screen
+};
+
 #ifdef CIV3R_DEBUG_OVERLAY
 
 void set_game_probe(const GameProbe& probe);
 
-// The presenters' calls. init_* after the backend is set up, with what it is
-// for the performance window; shutdown before it is torn down.
-void init_gpu(SDL_Window* window, SDL_GPUDevice* dev, int target_format, const char* description);
-void init_renderer(SDL_Window* window, SDL_Renderer* renderer, const char* description);
+// The presenters' calls. init_* after the backend is set up; shutdown before
+// it is torn down.
+void init_gpu(SDL_Window* window, SDL_GPUDevice* dev, int target_format, const PresenterInfo& info);
+void init_renderer(SDL_Window* window, SDL_Renderer* renderer, const PresenterInfo& info);
 void shutdown();
 bool visible();
 // Whether present() should draw although the screen did not change: the
@@ -61,10 +69,8 @@ void prepare_gpu(SDL_GPUCommandBuffer* cmd);
 void render_gpu(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass);
 void render_renderer(SDL_Renderer* renderer);
 
-// For the performance window: display::present() was called, and a call that
-// reached the presenter took `seconds` and presented (or found no swapchain
-// image free).
-void note_call();
+// For the performance window: a call to display::present() that reached the
+// presenter took `seconds` and presented (or found no swapchain image free).
 void note_present(bool presented, double seconds);
 
 // The toggle key and the overlay's own input. Returns true if the event is
@@ -74,8 +80,8 @@ bool handle_event(const SDL_Event& ev);
 #else
 
 inline void set_game_probe(const GameProbe&) {}
-inline void init_gpu(SDL_Window*, SDL_GPUDevice*, int, const char*) {}
-inline void init_renderer(SDL_Window*, SDL_Renderer*, const char*) {}
+inline void init_gpu(SDL_Window*, SDL_GPUDevice*, int, const PresenterInfo&) {}
+inline void init_renderer(SDL_Window*, SDL_Renderer*, const PresenterInfo&) {}
 inline void shutdown() {}
 inline bool visible() { return false; }
 inline bool wants_frame() { return false; }
@@ -83,8 +89,7 @@ inline bool build(const int*) { return false; }
 inline void prepare_gpu(SDL_GPUCommandBuffer*) {}
 inline void render_gpu(SDL_GPUCommandBuffer*, SDL_GPURenderPass*) {}
 inline void render_renderer(SDL_Renderer*) {}
-inline void note_call() {}
-inline void note_present(bool, double, uint64_t) {}
+inline void note_present(bool, double) {}
 inline bool handle_event(const SDL_Event&) { return false; }
 
 #endif

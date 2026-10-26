@@ -248,7 +248,7 @@ through `layout()`.
 
 - The startup log names the backend, driver, device, present mode, frames
   in flight and pacing, for example:
-  `presentation: SDL_GPU vulkan on AMD Radeon RX 7900 XTX (RADV NAVI31) (radv 26.2.4), present mode mailbox, 3 frames in flight`
+  `presentation: SDL_GPU vulkan on AMD Radeon RX 7900 XTX (RADV NAVI31) radv 26.2.4, mailbox, 3 frames in flight`
   and `presentation paced to 160.00 Hz`.
 - `CIV3R_LOG=debug`: every 5 s, frames presented, retries (no free image)
   and the average and maximum time of `present()`. Every present over 4 ms

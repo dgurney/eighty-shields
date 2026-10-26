@@ -27,6 +27,8 @@
 #include <chrono>
 #include <cctype>
 #include <cinttypes>
+#include <cmath>
+#include <cstdarg>
 #include <cstdio>
 #include <deque>
 #include <mutex>
@@ -52,7 +54,7 @@ GameProbe g_probe{};
 
 Backend g_backend = Backend::none;
 SDL_Window* g_window = nullptr;
-std::string g_description;
+PresenterInfo g_presenter;
 bool g_visible = false;
 bool g_erase = false; // closed, and the window still shows the overlay
 Clock::time_point g_last_frame;
@@ -82,7 +84,8 @@ struct Perf {
 	Clock::time_point last_presented;
 	// Counted over the current second, shown for the last one.
 	struct Counts {
-		uint32_t calls = 0, presented = 0, busy = 0;
+		uint32_t presented = 0, busy = 0;
+		uint32_t game_frames = 0; // presented with something new from the game
 		double present_s = 0, worst_s = 0;
 	} cur, last;
 	Clock::time_point since = Clock::now();
@@ -437,14 +440,28 @@ void first_place(float fx, float fy, float fw, float fh) {
 	ImGui::SetNextWindowSize(ImVec2(size.x * fw, size.y * fh), ImGuiCond_FirstUseEver);
 }
 
+// A row of a label/value table; the value is printf-formatted.
+void row(const char* label, const char* fmt, ...) IM_FMTARGS(2);
+void row(const char* label, const char* fmt, ...) {
+	ImGui::TableNextRow();
+	ImGui::TableNextColumn();
+	ImGui::TextDisabled("%s", label);
+	ImGui::TableNextColumn();
+	va_list args;
+	va_start(args, fmt);
+	ImGui::TextWrappedV(fmt, args);
+	va_end(args);
+}
+
+bool begin_facts(const char* id) {
+	if (!ImGui::BeginTable(id, 2, ImGuiTableFlags_SizingFixedFit)) return false;
+	ImGui::TableSetupColumn("label", ImGuiTableColumnFlags_WidthFixed);
+	ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch);
+	return true;
+}
+
 void performance_section() {
 	const Perf::Counts& c = g_perf.last;
-	ImGui::Text("present() calls: %u/s, no free image: %u/s", c.calls, c.busy);
-	help_marker("The game calls present() when it blits to its window and when it pumps messages. Only calls with "
-	            "something new to show reach the presenter; those that find every swapchain image busy leave the "
-	            "frame for a later call.");
-	const uint32_t reached = c.presented + c.busy;
-	ImGui::Text("Presenter time: avg %.3f ms, max %.3f ms", reached ? 1000.0 * c.present_s / reached : 0.0, 1000.0 * c.worst_s);
 	// The game presents only when its screen changed, so the interval between
 	// frames jitters between multiples of the display's refresh whenever the
 	// game is idle; only the rare long one tells about performance.
@@ -457,25 +474,42 @@ void performance_section() {
 		span_ms += v;
 		hitches += v > kHitchMs;
 	}
-	ImGui::Text("Frame interval, last %.1f s: max %.1f ms, %d over %.0f ms", span_ms / 1000, worst, hitches, kHitchMs);
-	help_marker("The time between presented frames, over the last 240. The game presents only when its screen "
-	            "changed, so an idle screen shows long, uneven intervals that cost nothing; look for hitches while "
-	            "something moves (scrolling, a unit's animation).");
-	ImGui::SeparatorText("Display");
-	ImGui::TextWrapped("%s", g_description.c_str());
 	const Config& cfg = config();
+	const uint32_t reached = c.presented + c.busy;
+	if (begin_facts("perf")) {
+		const double rate = display::paced_rate();
+		if (rate <= 0) row("Frame limit", "none");
+		else row("Frame limit", "%.0f/s (%s)", rate, cfg.fps_cap > 0 && std::lround(rate) == cfg.fps_cap ? "FpsCap" : "vsync");
+		row("Slowest frame", "%.1f ms in the last %.0f s%s", worst, span_ms / 1000,
+		    hitches ? (", " + std::to_string(hitches) + " over 50 ms").c_str() : "");
+		help_marker("The longest time between two frames shown. With the overlay open the window is redrawn at "
+		            "least 60 times a second while the game runs freely, so anything over 50 ms is a hitch.");
+		row("Present cost", "%.2f ms avg, %.2f ms max", reached ? 1000.0 * c.present_s / reached : 0.0,
+		    1000.0 * c.worst_s);
+		help_marker("Time the game's thread spends handing a frame to the GPU: uploading the changed part of the "
+		            "screen, drawing it and this overlay, submitting.");
+		row("GPU behind", "%u/s", c.busy);
+		help_marker("Frames that found the GPU still busy with every frame in flight, and were shown on a later "
+		            "call instead of making the game wait. Hitches with these mean the GPU or compositor fell "
+		            "behind; hitches without them, the game itself.");
+		ImGui::EndTable();
+	}
+
+	ImGui::SeparatorText("Display");
 	const display::Mode m = display::current_mode();
 	int pw = 0, ph = 0;
 	SDL_GetWindowSizeInPixels(g_window, &pw, &ph);
-	ImGui::Text("Game %ux%u, window %dx%d px, scale %.2f", m.width, m.height, pw, ph, SDL_GetWindowDisplayScale(g_window));
-	ImGui::Text("Filter %s%s%s, vsync %s, fps cap %s", filter_name(cfg.filter), cfg.keep_aspect ? ", keep aspect" : "",
-	            cfg.integer_scale ? ", integer" : "", cfg.vsync ? "on" : "off",
-	            cfg.fps_cap > 0 ? std::to_string(cfg.fps_cap).c_str() : "none");
-	ImGui::Text("Modelled blits: %d per second", cfg.update_rate);
-	help_marker("The game is charged for each blit to its window as if a full-window blit took 1/UpdateRate s, "
-	            "because some of its loops count passes rather than time (docs/presentation.md).");
-	ImGui::Checkbox("Show screen damage", &g_open.damage);
-	help_marker("Outlines the part of the game's screen that each presented frame uploaded, fading out.");
+	if (begin_facts("display")) {
+		if (g_presenter.device.empty()) row("Renderer", "%s", g_presenter.api.c_str());
+		else row("GPU", "%s (%s)", g_presenter.device.c_str(), g_presenter.api.c_str());
+		row("Present mode", "%s", g_presenter.mode.c_str());
+		row("Game", "%ux%u in a %dx%d px window", m.width, m.height, pw, ph);
+		row("Scaling", "%s%s%s", filter_name(cfg.filter), cfg.keep_aspect ? ", keep aspect" : "",
+		    cfg.integer_scale ? ", integer" : "");
+		ImGui::EndTable();
+	}
+	ImGui::Checkbox("Outline redrawn areas", &g_open.damage);
+	help_marker("Briefly outlines each part of the game's screen that changed and was sent to the GPU.");
 }
 
 void runtime_section() {
@@ -485,6 +519,10 @@ void runtime_section() {
 	ImGui::Text("Game time %.1f s, wall time %.1f s (x%.2f)", game, wall, wall > 0 ? game / wall : 0.0);
 	help_marker("The time the game sees since startup against the host's. In deterministic mode the game's clock is "
 	            "virtual: time queries, sleeps and waits for input move it, so it can run ahead of the host's.");
+	ImGui::Text("Blits paced to %d full screens a second", config().update_rate);
+	help_marker("Some of the game's animations count redraws rather than time, so after each blit to its window "
+	            "the game waits as if a full-window blit took 1/UpdateRate s (smaller ones in proportion). This "
+	            "sets how fast those animations run; vsync and the display's refresh rate don't change it.");
 	ImGui::TextWrapped("State: %s", autotest::state_report().c_str());
 	help_marker("What the control socket's `state` answers: game time in ms, whether the game waits for input and in "
 	            "which functions (innermost first, Steam or GOG addresses as this build's), and the cursor.");
@@ -494,12 +532,14 @@ void runtime_section() {
 		g_heaps_at = Clock::now();
 	}
 	if (ImGui::BeginTable("heaps", 6, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingFixedFit)) {
-		ImGui::TableSetupColumn("Heap");
-		ImGui::TableSetupColumn("Reserved");
-		ImGui::TableSetupColumn("Used");
-		ImGui::TableSetupColumn("Blocks");
-		ImGui::TableSetupColumn("Free");
-		ImGui::TableSetupColumn("Largest free");
+		// Widths for the widest values, so the columns stay put as they change.
+		const float bytes = ImGui::CalcTextSize("000.0 MiB").x;
+		ImGui::TableSetupColumn("Heap", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("00000000 HLE").x);
+		ImGui::TableSetupColumn("Reserved", ImGuiTableColumnFlags_WidthFixed, bytes);
+		ImGui::TableSetupColumn("Used", ImGuiTableColumnFlags_WidthFixed, bytes);
+		ImGui::TableSetupColumn("Blocks", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("0000000").x);
+		ImGui::TableSetupColumn("Free", ImGuiTableColumnFlags_WidthFixed, bytes);
+		ImGui::TableSetupColumn("Largest free", ImGuiTableColumnFlags_WidthFixed, ImGui::CalcTextSize("Largest free").x);
 		ImGui::TableHeadersRow();
 		for (const HeapStats& h : g_heaps) {
 			ImGui::TableNextRow();
@@ -767,12 +807,20 @@ void coverage_section() {
 // The main window: what is small enough to read at a glance, in sections
 // that open and close, and the switches for the large windows.
 void main_window() {
-	first_place(0.0f, 0.0f, 0.3f, 0.75f);
-	if (!ImGui::Begin("Debug")) {
+	// A fixed width that fits the widest section (the heaps table) without
+	// wrapping, so opening a section or a number growing a digit moves
+	// nothing sideways; the height follows what is open, up to the window's.
+	const ImVec2 work = ImGui::GetMainViewport()->WorkSize;
+	const float width = std::min(ImGui::GetFontSize() * 44, work.x);
+	ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, work.y));
+	if (!ImGui::Begin("Debug", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
 		ImGui::End();
 		return;
 	}
-	ImGui::Text("%u fps", g_perf.last.presented);
+	ImGui::Text("%u fps", g_perf.last.game_frames);
+	help_marker("Frames a second that showed something new from the game. The game draws only when its screen "
+	            "changes, so this drops to 0 on a still screen; the overlay's own redraws don't count.");
 	if (clock::deterministic()) {
 		ImGui::SameLine();
 		ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), clock::watching() ? "watching: input stays here" : "deterministic: input stays here");
@@ -804,7 +852,7 @@ void damage_marks(const int* damage) {
 	}
 }
 
-void common_init(SDL_Window* window, const char* description) {
+void common_init(SDL_Window* window, const PresenterInfo& presenter) {
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
 	ImGuiIO& io = ImGui::GetIO();
@@ -824,7 +872,7 @@ void common_init(SDL_Window* window, const char* description) {
 	style.FontSizeBase = 15.0f;
 	io.Fonts->AddFontDefaultVector();
 	g_window = window;
-	g_description = description ? description : "";
+	g_presenter = presenter;
 	rc::set_log_sink(log_sink);
 	std::vector<rc::coverage::Count> counts;
 	rc::coverage::snapshot(counts);
@@ -835,19 +883,19 @@ void common_init(SDL_Window* window, const char* description) {
 
 void set_game_probe(const GameProbe& probe) { g_probe = probe; }
 
-void init_gpu(SDL_Window* window, SDL_GPUDevice* dev, int target_format, const char* description) {
-	common_init(window, description);
+void init_gpu(SDL_Window* window, SDL_GPUDevice* dev, int target_format, const PresenterInfo& info) {
+	common_init(window, info);
 	ImGui_ImplSDL3_InitForSDLGPU(window);
-	ImGui_ImplSDLGPU3_InitInfo info{};
-	info.Device = dev;
-	info.ColorTargetFormat = static_cast<SDL_GPUTextureFormat>(target_format);
-	info.MSAASamples = SDL_GPU_SAMPLECOUNT_1;
-	ImGui_ImplSDLGPU3_Init(&info);
+	ImGui_ImplSDLGPU3_InitInfo gpu{};
+	gpu.Device = dev;
+	gpu.ColorTargetFormat = static_cast<SDL_GPUTextureFormat>(target_format);
+	gpu.MSAASamples = SDL_GPU_SAMPLECOUNT_1;
+	ImGui_ImplSDLGPU3_Init(&gpu);
 	g_backend = Backend::gpu;
 }
 
-void init_renderer(SDL_Window* window, SDL_Renderer* renderer, const char* description) {
-	common_init(window, description);
+void init_renderer(SDL_Window* window, SDL_Renderer* renderer, const PresenterInfo& info) {
+	common_init(window, info);
 	ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
 	ImGui_ImplSDLRenderer3_Init(renderer);
 	g_backend = Backend::renderer;
@@ -891,6 +939,10 @@ bool build(const int* damage_xywh) {
 	// The game hides the host's cursor where it draws its own (the map): the
 	// overlay draws one there.
 	ImGui::GetIO().MouseDrawCursor = !SDL_CursorVisible();
+	if (damage_xywh) {
+		g_perf.roll();
+		++g_perf.cur.game_frames;
+	}
 	main_window();
 	inspector_window();
 	log_window();
@@ -906,11 +958,6 @@ void render_gpu(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass) {
 }
 
 void render_renderer(SDL_Renderer* renderer) { ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer); }
-
-void note_call() {
-	g_perf.roll();
-	++g_perf.cur.calls;
-}
 
 void note_present(bool presented, double seconds) {
 	g_perf.roll();

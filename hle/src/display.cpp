@@ -36,6 +36,7 @@
 #include <initializer_list>
 #include <memory>
 #include <mutex>
+#include <string>
 
 namespace hle::display {
 
@@ -421,15 +422,20 @@ private:
 			return false;
 		}
 
-		const SDL_PropertiesID info = SDL_GetGPUDeviceProperties(dev_);
-		char desc[512];
-		std::snprintf(desc, sizeof desc, "SDL_GPU %s on %s (%s %s), present mode %s, %d frames in flight",
-		              SDL_GetGPUDeviceDriver(dev_), SDL_GetStringProperty(info, SDL_PROP_GPU_DEVICE_NAME_STRING, "?"),
-		              SDL_GetStringProperty(info, SDL_PROP_GPU_DEVICE_DRIVER_NAME_STRING, "?"),
-		              SDL_GetStringProperty(info, SDL_PROP_GPU_DEVICE_DRIVER_VERSION_STRING, ""),
-		              present_mode_name(mode_), cfg.frames_in_flight);
-		RC_INFO("presentation: %s", desc);
-		overlay::init_gpu(window, dev_, format_, desc);
+		// Metal reports neither driver name nor version.
+		const SDL_PropertiesID dev_props = SDL_GetGPUDeviceProperties(dev_);
+		overlay::PresenterInfo info;
+		info.api = std::string("SDL_GPU ") + SDL_GetGPUDeviceDriver(dev_);
+		for (const char* p : {SDL_PROP_GPU_DEVICE_NAME_STRING, SDL_PROP_GPU_DEVICE_DRIVER_NAME_STRING,
+		                      SDL_PROP_GPU_DEVICE_DRIVER_VERSION_STRING}) {
+			const char* v = SDL_GetStringProperty(dev_props, p, "");
+			if (*v) info.device += (info.device.empty() ? "" : " ") + std::string(v);
+		}
+		info.mode = std::string(present_mode_name(mode_)) + ", " + std::to_string(cfg.frames_in_flight) +
+		            (cfg.frames_in_flight == 1 ? " frame" : " frames") + " in flight";
+		RC_INFO("presentation: %s on %s, %s", info.api.c_str(), info.device.empty() ? "unknown GPU" : info.device.c_str(),
+		        info.mode.c_str());
+		overlay::init_gpu(window, dev_, format_, info);
 		return true;
 	}
 
@@ -552,13 +558,13 @@ public:
 		// Waiting for vblank in SDL_RenderPresent would block the game thread;
 		// with VSync presents are paced to the refresh rate instead.
 		SDL_SetRenderVSync(r, SDL_RENDERER_VSYNC_DISABLED);
-		char desc[160];
-		std::snprintf(desc, sizeof desc, "SDL_Renderer %s, vsync %s", SDL_GetRendererName(r),
-		              config().vsync ? "paced (no waiting for vblank)" : "off");
-		RC_INFO("presentation: %s", desc);
+		overlay::PresenterInfo info;
+		info.api = std::string("SDL_Renderer ") + SDL_GetRendererName(r);
+		info.mode = config().vsync ? "paced to the refresh rate, no waiting for vblank" : "unpaced";
+		RC_INFO("presentation: %s, %s", info.api.c_str(), info.mode.c_str());
 		auto p = std::make_unique<RendererPresenter>();
 		p->renderer_ = r;
-		overlay::init_renderer(window, r, desc);
+		overlay::init_renderer(window, r, info);
 		return p;
 	}
 
@@ -776,7 +782,6 @@ void damage(int x, int y, int w, int h) {
 
 void present(bool force) {
 	std::lock_guard lk(g_lock);
-	overlay::note_call();
 	if (force || overlay::wants_frame()) g_redraw = true;
 	if (!g_ready || !g_shown || (!g_dirty && !g_redraw)) return;
 	// Swapchains and renderers belong to the window's thread.
@@ -800,6 +805,8 @@ void present(bool force) {
 	if (res != Result::failed)
 		overlay::note_present(res == Result::presented, std::chrono::duration<double>(Clock::now() - start).count());
 }
+
+double paced_rate() { return g_min_interval.count() ? 1.0 / std::chrono::duration<double>(g_min_interval).count() : 0.0; }
 
 bool handle_event(const SDL_Event& ev) {
 	switch (ev.type) {
