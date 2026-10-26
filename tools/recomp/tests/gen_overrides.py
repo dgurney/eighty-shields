@@ -387,6 +387,11 @@ order and register arguments as "<register>=<kind>":
   choice; slist-latest (a global, in place), Latest Scenario's key, and
   its value in the preferences' table; none of them with an allocation or
   TlsSetValue failing, which leaves a null name that the code then reads;
+- the start-up's (startup.py), all globals: startup-folders, the
+  language, with files of the stdio world at the folders it makes;
+  startup-labels, the text labels' table with the popups' OK and Cancel;
+  and startup-font, the default font, with a file of the stdio world at
+  the stale font file it removes;
 - the autosaves (autosaves.py), all globals: autosaves-folder and
   autosaves-prefix, the strings their paths start with, and
   autosaves-labels, the text labels' table with the autosaves' label,
@@ -537,7 +542,7 @@ from . import templates as T
 from . import (autosaves, biq, bombard, cities, city_queries, city_turn, dcl, files, flc, formats, hall_of_fame, heap,
                 path_search,
                paths, pcx, player_queries, players, rules, saves, scenario_file, scenario_list, sections,
-               unit_queries)
+               startup, unit_queries)
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -911,7 +916,7 @@ CITY_KINDS = {"city": len(cities.CITY_EDGES), "city-records": len(cities.CITY_RE
 COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KINDS | UNIT_KINDS | CITY_KINDS | \
     biq.KINDS | rules.KINDS | sections.KINDS | player_queries.KINDS | unit_queries.KINDS | city_queries.KINDS | \
     city_turn.KINDS | path_search.KINDS | bombard.KINDS | paths.KINDS | saves.KINDS | autosaves.KINDS | \
-    scenario_file.KINDS | hall_of_fame.KINDS | scenario_list.KINDS
+    scenario_file.KINDS | hall_of_fame.KINDS | scenario_list.KINDS | startup.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1211,6 +1216,11 @@ IMPORT_STUBS = {
     # lstrcpynA(dst, src, n): at most n - 1 bytes and a NUL, as the HLE's;
     # dst. Not logged: hand-written code copies the string itself, which
     # memory shows.
+    # CharUpperA(s): s's ASCII letters in upper case, in place; s. Both sides
+    # call it, so its case mapping need not be the HLE's code page 1252.
+    "CharUpperA": Guest(1, ("mov eax, dword ptr [esp+4]", "push eax", "3:", "mov cl, byte ptr [eax]", "test cl, cl",
+                            "jz 4f", "cmp cl, 0x61", "jb 5f", "cmp cl, 0x7a", "ja 5f", "sub cl, 0x20",
+                            "mov byte ptr [eax], cl", "5:", "inc eax", "jmp 3b", "4:", "pop eax", "ret 4")),
     "lstrcpynA": Guest(3, ("push esi", "push edi", "mov edi, dword ptr [esp+12]", "mov esi, dword ptr [esp+16]",
                            "mov ecx, dword ptr [esp+20]", "mov eax, edi", "test ecx, ecx", "jz 5f",
                            "3:", "dec ecx", "jz 4f", "mov dl, byte ptr [esi]", "test dl, dl", "jz 4f",
@@ -1943,6 +1953,33 @@ GAME_STUBS = {
     "font_get": Guest(3, RESULT + ("ret",), game=True),
     "scenario_reload": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "scenario_screen_describe": Guest(0, RESULT + ("ret",), this=True, game=True),
+    # What the start-up calls (civ3/game/install.cpp): the global text
+    # reader's open, read of a line and close, the language's and the
+    # labels' set-up (whose al says whether the labels failed), the popups'
+    # OK and Cancel, the explosions' palette and the start-up's fonts; and
+    # what the fonts' set-up calls: the popups' script file, the controls'
+    # default fonts, the font table's make and its font of a size and
+    # style, the font for text without one, the text's colours and the rest
+    # of the controls' defaults. The call log has them with their arguments.
+    "text_open": Guest(2, RESULT + ("ret",), game=True),
+    "text_read_line": Guest(0, RESULT + ("ret",), game=True),
+    "text_close": Guest(0, RESULT + ("ret",), game=True),
+    "language_set": Guest(1, RESULT + ("ret",), game=True),
+    "labels_load": Guest(0, RESULT + ("ret",), game=True),
+    "popup_set_cancel_text": Guest(1, RESULT + ("ret",), game=True),
+    "popup_set_ok_text": Guest(1, RESULT + ("ret",), game=True),
+    "explosion_palette_load": Guest(0, RESULT + ("ret",), game=True),
+    "fonts_init": Guest(0, RESULT + ("ret",), game=True),
+    "script_set_path": Guest(1, RESULT + ("ret",), game=True),
+    "control_set_default_fonts": Guest(3, RESULT + ("ret",), game=True),
+    "popup_set_heading_fonts": Guest(3, RESULT + ("ret",), game=True),
+    "popup_set_default_fonts": Guest(4, RESULT + ("ret",), game=True),
+    "button_set_default_fonts": Guest(3, RESULT + ("ret",), game=True),
+    "font_table_create": Guest(5, RESULT + ("ret 20",), this=True, game=True),
+    "font_table_get": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "font_set_default": Guest(1, RESULT + ("ret",), game=True),
+    "text_colors_set": Guest(1, RESULT + ("ret",), game=True),
+    "ui_styles_init": Guest(0, RESULT + ("ret",), game=True),
 }
 # Their entries per release (variants.py).
 STUBS = {
@@ -2036,7 +2073,15 @@ STUBS = {
               0x00625450: "button_create", 0x00625850: "button_set_tooltip", 0x00566180: "player_leader_name",
               0x006348a0: "list_box_clear", 0x00638bf0: "list_box_add", 0x006349d0: "list_box_select",
               0x00626e60: "window_set_bounds", 0x00627160: "window_set_font", 0x006271c0: "window_set_text_color",
-              0x00557980: "font_get", 0x005a8fc0: "scenario_reload", 0x005aca70: "scenario_screen_describe"},
+              0x00557980: "font_get", 0x005a8fc0: "scenario_reload", 0x005aca70: "scenario_screen_describe",
+              0x00629d20: "text_open", 0x00629d50: "text_read_line", 0x00629d00: "text_close",
+              0x0064b6d0: "language_set", 0x0055b7c0: "labels_load", 0x0062cd70: "popup_set_cancel_text",
+              0x0062cce0: "popup_set_ok_text", 0x00556770: "explosion_palette_load", 0x00558290: "fonts_init",
+              0x006309f0: "script_set_path", 0x006272b0: "control_set_default_fonts",
+              0x00630f00: "popup_set_heading_fonts", 0x00630da0: "popup_set_default_fonts",
+              0x00625750: "button_set_default_fonts", 0x0064f050: "font_table_create",
+              0x0064f300: "font_table_get", 0x0064fef0: "font_set_default", 0x00619a00: "text_colors_set",
+              0x00557ae0: "ui_styles_init"},
     "gog": {0x00653832: "calloc", 0x00649fa7: "malloc", 0x0064b4fa: "realloc", 0x00649ebe: "free",
             0x00649a8b: "operator_new", 0x00649a80: "operator_delete",
             0x0064caf8: "_amsg_exit", 0x00655497: "setSBUpLow",
@@ -2127,7 +2172,15 @@ STUBS = {
             0x0060b050: "button_create", 0x0060b370: "button_set_tooltip", 0x0055a270: "player_leader_name",
             0x00615e80: "list_box_clear", 0x00618a10: "list_box_add", 0x00615f20: "list_box_select",
             0x0060c4b0: "window_set_bounds", 0x0060ca60: "window_set_font", 0x0060ca90: "window_set_text_color",
-            0x0054cad0: "font_get", 0x0059b480: "scenario_reload", 0x0059ed20: "scenario_screen_describe"},
+            0x0054cad0: "font_get", 0x0059b480: "scenario_reload", 0x0059ed20: "scenario_screen_describe",
+            0x0060e6b0: "text_open", 0x0060e6d0: "text_read_line", 0x0060e6a0: "text_close",
+            0x00628af0: "language_set", 0x005506a0: "labels_load", 0x00610aa0: "popup_set_cancel_text",
+            0x00610a10: "popup_set_ok_text", 0x0054b9a0: "explosion_palette_load", 0x0054d3e0: "fonts_init",
+            0x00613760: "script_set_path", 0x0060cb20: "control_set_default_fonts",
+            0x00613ae0: "popup_set_heading_fonts", 0x006139e0: "popup_set_default_fonts",
+            0x0060b2b0: "button_set_default_fonts", 0x0062bbb0: "font_table_create",
+            0x0062bd60: "font_table_get", 0x0062c7b0: "font_set_default", 0x006031b0: "text_colors_set",
+            0x0054cc30: "ui_styles_init"},
 }
 
 
@@ -2274,6 +2327,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, hall_of_fame.GUESTS.get(base, ()))
     if base in scenario_list.KINDS and not param:
         return Kind(text, base, scenario_list.GUESTS.get(base, ()))
+    if base in startup.KINDS and not param:
+        return Kind(text, base)
     if base in (*COMBINED_KINDS, *MOVE_KINDS, *CAT_KINDS) and not param:
         return Kind(text, base)
     if base in NUMERIC or base in EDGES and base not in ("callback", "callback-or-null", "object", "id-slots", "tile"):
@@ -3220,6 +3275,12 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
                     vals[j] = scenario_list.value(rng, lay, st, world, base, picks[j], ctx, places,
                                                   {g: guests[g].entry for g, _ in k.guests}
                                                   | {g: s.entry for g, s in guests.items() if g.startswith("copy:")})
+        # The start-up's: the language, which names the world's folders, the
+        # labels and the default font, which names its stale font file.
+        for base in startup.ORDER:
+            for j, (_, k) in enumerate(args):
+                if k.base == base:
+                    vals[j] = startup.value(rng, lay, st, world, base, picks[j], ctx)
         for j, (_, k) in enumerate(args):
             if k.base == "function-table-end":
                 table, n = ctx["function-table"]
@@ -4601,7 +4662,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             ({"files"} if any(k.base in WORLD_KINDS or k.base in rules.STREAM_KINDS or
                               k.base in ("stdio-world", "biq-stream", "section-file") or k.base in paths.WORLD or
                               k.base in saves.WORLD or k.base in autosaves.WORLD or k.base in scenario_file.WORLD or
-                              k.base in hall_of_fame.WORLD or k.base in scenario_list.WORLD
+                              k.base in hall_of_fame.WORLD or k.base in scenario_list.WORLD or
+                              k.base in startup.WORLD
                               for _, k in args_) else set())
         copied_guests = {f"copy:{n}": copies[f] for n, f in zip(CFLTCVT_TABLE, table)} | \
             {f"copy:{n}": copies[f] for n, f in zip(objects.TILE_WORLD_SLOTS.values(), tile_methods)} | \

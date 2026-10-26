@@ -716,6 +716,18 @@ the preferences' table's, and the list box's methods stubs
 opens Load Scenario, chooses a file of each of the three games' folders, and
 starts Earth (Standard).bic from Latest Scenario.
 
+What the game asks of its install and the files it sees to at its start
+(`civ3/game/install.cpp`, `docs/re/exe-os.md`, 1.4 and 2, #167 and #168): whether it is
+a minimal install, which the original reads from the registry and the hand-written
+one says it never is, and the start-up's folders, language, labels and fonts,
+`native`. The folders and the stale font file go through the C runtime's `_mkdir`,
+`_chmod` and `remove`, on the platform, which leave errno as the originals' do (the
+tester logs the thread data's imports that set it). The text reader, the labels, the
+popups' defaults, the palette and the font table stay recompiled. In the tester the
+folders and the font file are files of the stdio world, or not, the labels' table has
+OK and Cancel at both releases' offsets, and the rest are stubs
+(`tools/recomp/tests/startup.py`).
+
 The map's coordinate and tile helpers (`civ3/game/map.cpp`,
 `docs/re/map.md`), the game's most called functions, are the first that
 work through typed views (below): the map's width, height, wrap flags and

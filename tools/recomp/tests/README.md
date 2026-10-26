@@ -551,7 +551,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   compressed or not, among the files, the temporary file that compress and
   decompress write through and the DCL callbacks' streams (`saves.py`),
   the autosaves' folder, names and labels with files at the paths they
-  make and in the folder (`autosaves.py`), BIQ files of sections in any
+  make and in the folder (`autosaves.py`), the start-up's language, the
+  popups' labels and the default font with files at the folders it makes
+  and the stale font file it removes (`startup.py`), BIQ files of sections in any
   order, cut at a section's end or in a record, with the files of the
   default rules and conquests.mb, the scenario they load into, the
   scenario that the writer writes, with every section's count small or
@@ -866,7 +868,9 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   games (`saves.py`), and an entry with a `heap` larger than the suite's
   (compress's, for implode's work buffer) gets small files only, whose
   room the heap takes; the autosaves' tests name files at the paths of
-  their autosaves and in their folder (`autosaves.py`); the scenario file's
+  their autosaves and in their folder (`autosaves.py`), the start-up's at
+  its folders and its stale font file, as directories or files
+  (`startup.py`); the scenario file's
   make some BIQ files, in their records' room or in blocks of their own
   (`scenario_file.py`); a file's name is its bytes and NULs to the record's
   end, as Windows keeps it, whatever the string it was made from holds

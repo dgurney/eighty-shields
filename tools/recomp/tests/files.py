@@ -580,10 +580,11 @@ ROOMY_CAP = 0x4000
 # digits, numbers past 32 bits) or not at all, and that the text reader's
 # field reads otherwise than atoi (a comma, its prefixes, bits past 32). The
 # autosave reads Max Autosaves, the new-game setup's reader and writer the
-# keys from Difficulty on (an array's first and last among them).
+# keys from Difficulty on (an array's first and last among them), the
+# start-up Language.
 PROFILE_KEYS = [b"KeepRes", b"Prefs Format", b"Video Mode", b"Speed", b"Last Name", b"Bits",
                 b"Max Autosaves", b"Difficulty", b"Top Menu", b"Faction0", b"Preferences", b"CustomLeaderName",
-                b"WorldSeedName", b"ActualCiv30"]
+                b"WorldSeedName", b"ActualCiv30", b"Language"]
 PROFILE_VALUES = [b"1", b"2", b"0", b"12abc", b"  -7", b"\t+5", b"4294967296", b"2147483648", b"-2147483649", b"abc",
                   b"", b"-", b"x" * (PROFILE_VALUE - 1), b"0x1F", b"0b1011", b"0d42", b"12,34", b"1" * 33,
                   b" 5 ", b"0101,1"]

@@ -1053,6 +1053,13 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     # What the game asks of its install.
     ("min_install", "says the install is a minimal one", planted_source(
         os.path.join("game", "install.cpp"), ("{ return false; }", "{ return true; }", 1))),
+    ("startup_init", "keeps Cancel's case in every language", planted_source(
+        os.path.join("game", "install.cpp"), ("!= language_mixed_case", "== 0xffffffff", 1))),
+    ("fonts_init", "keeps the stale font file", planted_source(
+        os.path.join("game", "install.cpp"),
+        ("\tciv3::direct<crt::remove>(c, gaddr<const char>(globals::str_lsans_fot));\n", "", 1))),
+    ("fonts_init", "makes an 800-pixel screen's smaller italic font as large as the others", planted_source(
+        os.path.join("game", "install.cpp"), ("set_font(c, 7, size, 2);", "set_font(c, 7, 16, 2);", 1))),
     # Where the game's files are (paths.py).
     ("scenario_resolve", "looks in Civilization III's folder before Play the World's", planted_source(
         os.path.join("game", "paths.cpp"), ("direct<scenario_ptw_folder>(c, scenario).addr))) return found;\n"

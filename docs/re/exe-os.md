@@ -181,16 +181,35 @@ Found by scanning the `__xc_a` table at 0069d000.
 (the outer loop), then teardown.
 
 `FUN_004d09c0` @004d09c0:
-1. `FUN_0055b890` @004d09c3:
-   - `_mkdir("Saves")`, `_mkdir("Saves\\Auto")`, `_mkdir("Scenarios")` (CreateDirectoryA).
-   - resolver(`text\version.txt`, fatal), section `#LANGUAGE`; then INI `Language`
-     (the default comes from version.txt).
-   - `FUN_0055b7c0`: resolver(`Text\labels.txt`), `#labels`.
-   - CharUpperA on two labels unless language==2.
-   - `FUN_00556770`: `Art\ExplosionPalette.pcx`.
-   - `FUN_00558290`: resolver(`text\script.txt`); `_chmod("LSANS.fot")` + `remove("LSANS.fot")`
-     (deletes a stale font resource file); loads font file `LSANS.TTF` "Lucida Sans"
-     through the jgl font API (`FUN_0064f050`). Failure is the fatal `FONT_ERROR`.
+1. `startup_init` (Steam 0x0055b890, GOG 0x00550760) @004d09c3, with `fonts_init` (Steam
+   0x00558290, GOG 0x0054d3e0) at its end, both hand-written (`civ3/game/install.cpp`, #168,
+   `native`):
+   - `_mkdir("Saves")`, `_mkdir("Saves\\Auto")`, `_mkdir("Scenarios")` (the C runtime's, on
+     the platform's `make_directory`); the flag that no game runs (00749260) set.
+   - resolver(`text\version.txt`, fatal), section `#LANGUAGE`, its first line's number; then
+     INI `Language` with it as the default, which `language_set` (0x0064b6d0 / 0x00628af0)
+     keeps (00ce6144 / 00cc3e20).
+   - `labels_load` (0x0055b7c0 / 0x005506a0): resolver(`Text\labels.txt`), `#labels`;
+     `startup_init` returns true (al) where it fails, else false.
+   - The popups' Cancel and OK (labels 223 and 222: the labels' table's 0x37c and 0x378 in
+     Steam's, 0x378 and 0x374 in GOG's, which number them apart), in the game's temporary
+     string and in upper case through CharUpperA, Cancel only where the language is not 2,
+     given to 0x0062cd70 / 0x00610aa0 and 0x0062cce0 / 0x00610a10, which keep copies.
+   - `explosion_palette_load` (0x00556770 / 0x0054b9a0): `Art\ExplosionPalette.pcx`.
+   - `fonts_init`: resolver(`text\script.txt`), the popups' script file (0x006309f0 /
+     0x00613760); the default font (00ce6254) given as the default of three kinds of
+     control before it is made (where it is still 0, they refuse it); `_chmod("LSANS.fot",
+     0x180)` and `remove("LSANS.fot")` (deletes a stale font resource file, which jgl.dll
+     makes again); the font table (00b649e8 / 00b421d0) made from `LSANS.TTF` "Lucida
+     Sans", 6 to 42 pixels (`0x0064f050`, `docs/re/jgl.md`), whose failure is the fatal
+     `FONT_ERROR`. Then the interface's fonts by size and style (bit 1 bold, 2 italic, 4
+     underlined), from the table (0x0064f300 / 0x0062bd60): the default font and 25 slots
+     (00b64a04 / 00b421ec): four groups of 16 pixels in each style, three more of 16
+     pixels (12 on an 800-pixel screen), four of 12, one of 24 and a bold one of 20, and a
+     font of 14 (00cd08dc); the buttons' default fonts; colours by jgl's pixel format
+     (`jgl+0xb4`, 1 for RGB565); the text's colours (0x00619a00 / 0x006031b0, from a table
+     of 11 pointers at 00748e58 / 0072bec0); and 0x00557ae0 / 0x0054cc30, the rest of the
+     controls' defaults, which GOG's tail-jumps to.
 2. `FUN_00592e10(0)`: loads all game-setup preferences from the INI (section 4).
 3. INI `MapZoom`.
 4. **`GetAsyncKeyState(VK_SHIFT)` @004d09fd**: holding Shift at start-up skips sound
@@ -456,13 +475,13 @@ via `FindFirstFileA` (existence test). `FUN_00652130` sets `DAT_00cee930`.
 | file | where | API |
 |---|---|---|
 | `.\conquests.ini` | many | WritePrivateProfileStringA |
-| `Saves\`, `Saves\Auto\`, `Scenarios\` | `FUN_0055b890` | CreateDirectoryA |
+| `Saves\`, `Saves\Auto\`, `Scenarios\` | `startup_init` (1.4) | `_mkdir`, on the platform's `make_directory` |
 | `Saves\*.SAV`, `saves\auto\Conquests *.SAV` | save code (the mapped file), the autosave `FUN_005a13f0` | autosave rotation by INI `Max Autosaves` (5): the autosave of the turn that many turns back removed by its name with `remove()`/DeleteFileA (`docs/re/saves.md`, "Autosaves") |
 | `bic__in_.tmp`, `bic__out.tmp` | `FUN_005a7f40`/`FUN_005a80e0` | CreateFileA + SetEndOfFile + CreateFileMappingA/MapViewOfFile. Scenario (BIC) data is round-tripped through these temp files (embedding the scenario in a save). Left behind by a load and a save; deleted by the scenario's constructor (`FUN_005a1760`, inlined) and its destructors (`FUN_005a7d30`). Hand-written on the platform's files (`civ3/game/biq/saved_scenario.cpp`, `docs/re/bic.md`, "Loading and writing"). |
 | `.\CampaignRecord.hof` | `campaign_record_create`, `campaign_record_add` (3.9) | the mapped file's create (CREATE_ALWAYS, size, then memset 0), the whole record written into its view |
 | `HighScores.cv3` | `high_scores_write` (3.9) | CRT, `fopen("a")` and `fprintf`, a line per game ended |
 | `MPSave.tmp`, `MPScenario.tmp`, `MPRules.tmp`, `TempRulesResynch.sav`, `Saves\resynch.sav`, `IPLogfile.txt` ("a+"), `iskeuvha.tmp` | multiplayer | CRT |
-| `LSANS.fot` | removed at start | DeleteFileA |
+| `LSANS.fot` | removed at start, `fonts_init` (1.4) | `_chmod` and `remove`, on the platform's |
 
 For a Linux build, redirect writes (and reads of written files) to a per-user overlay
 directory.

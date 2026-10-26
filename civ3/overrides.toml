@@ -978,6 +978,39 @@ __sbh_pHeaderDefer = { steam = 0x00cf3138 }
 __sbh_indGroupDefer = { steam = 0x00cf3130 }
 __active_heap = { gog = 0x00cd0aec }
 
+# The start-up's folders, language, labels and fonts
+# (civ3/game/install.cpp, docs/re/exe-os.md, 1.4): the folders it makes, the
+# section and key of the language and its file, the language, the flag that
+# no game runs (which the 66 ms blink timer reads), the stale font file, the
+# font file and its face, the error box's key, and the pointer to the
+# popups' script file's name; the font table, its 25 fonts of the
+# interface by size and style, the font of 14 pixels, the popups' text flags
+# [guess], the text's background colour [guess], the table of the text's
+# colours, and the controls' defaults that fonts_init sets: a block of
+# fonts and colours, and two blocks of colours.
+str_saves = { steam = 0x00749454, gog = 0x0072c4e0, size = 6 }
+str_saves_auto = { steam = 0x00749448, gog = 0x0072c4d4, size = 11 }
+str_scenarios_folder = { steam = 0x0074943c, gog = 0x0072c4c8, size = 10 }
+str_language_key = { steam = 0x00749430, gog = 0x0072c4bc, size = 9 }
+str_version_txt = { steam = 0x007493e8, gog = 0x0072c474, size = 17 }
+str_language = { steam = 0x00749424, gog = 0x0072c4b0, size = 9 }
+str_lsans_fot = { steam = 0x007492f0, gog = 0x0072c36c, size = 10 }
+str_lsans_ttf = { steam = 0x007492d8, gog = 0x0072c354, size = 10 }
+str_lucida_sans = { steam = 0x007492e4, gog = 0x0072c360, size = 12 }
+str_font_error = { steam = 0x007492cc, gog = 0x0072c348, size = 11 }
+script_file = { steam = 0x00748c50, gog = 0x0072bc58 }
+language = { steam = 0x00ce6144, gog = 0x00cc3e20 }
+no_game_running = { steam = 0x00749260, gog = 0x0072c2c4 }
+font_table = { steam = 0x00b649e8, gog = 0x00b421d0, size = 0x1c }
+fonts = { steam = 0x00b64a04, gog = 0x00b421ec, size = 0x64 }
+font_14 = { steam = 0x00cd08dc, gog = 0x00cadfd4 }
+popup_text_flags = { steam = 0x0074cfec, gog = 0x00730150 }
+text_back_color = { steam = 0x0074ced4, gog = 0x0072ff60 }
+text_colors = { steam = 0x00748e58, gog = 0x0072bec0, size = 0x2c }
+ui_defaults = { steam = 0x00ccfc10, gog = 0x00cad338, size = 0xa4 }
+ui_colors_a = { steam = 0x0074d1b4, gog = 0x0073044c, size = 0x20 }
+ui_colors_b = { steam = 0x00ce612c, gog = 0x00cc37e8, size = 0xc }
+
 [imports]
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
             "GetEnvironmentStrings", "GetEnvironmentStringsW", "GetLastError", "GetModuleFileNameA",
@@ -988,7 +1021,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",
             "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
             "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount"]
-user32 = ["MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor"]
+user32 = ["MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime"]
 ole32 = ["CoCreateGuid"]
 
@@ -8299,3 +8332,113 @@ steam = 0x005577b0
 gog = 0x0054c8c0
 args = []
 level = "native"
+
+# The start-up's folders, language, labels and fonts (civ3/game/install.cpp,
+# docs/re/exe-os.md, 1.4 and 3.4), on the C runtime's _mkdir, _chmod and
+# remove, with files of the stdio world at the folders' and the stale font
+# file's names (tools/recomp/tests/startup.py). The preferences' Language is
+# among the INI file's keys, and the text reader's line holds a number for
+# the language; what they call of the text reader, the labels, the popups,
+# the palette and the fonts are stubs, which log their arguments.
+
+[startup_init]
+steam = 0x0055b890
+gog = 0x00550760
+globals = { language = "startup-folders", text_labels = "startup-labels", no_game_running = "int32", _pctype = "image:-2:0x202", prefs_file = "string", prefs_section = "string", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x20c" = "prefs-line", "text_reader+0x218" = "buffer:0x200", str_saves = "image", str_saves_auto = "image", str_scenarios_folder = "image", str_language_key = "image", str_version_txt = "image", str_language = "image" }
+returns = "al"
+level = "native"
+
+[fonts_init]
+steam = 0x00558290
+gog = 0x0054d3e0
+globals = { default_font = "startup-font", screen_width = "one-of:800,1024,640", jgl = "object:thiscall0@0xb4", script_file = "image:strings", str_lsans_fot = "image", str_lsans_ttf = "image", str_lucida_sans = "image", str_font_error = "image" }
+returns = "none"
+level = "native"
+
+# What they call: the global text reader's close; the language's and the
+# labels' set-up; the popups' OK and Cancel (labels 222 and 223 of
+# Labels.txt); the explosions' palette; the popups' script file; the
+# default fonts of the buttons, the popups, their headings [guess] and the
+# control that Steam's 0x00626880 constructs; the font table's make
+# and its font of a size and style (font_get's), the font for text without
+# one, the text's colours, and the rest of the controls' defaults.
+
+[text_close]
+steam = 0x00629d00
+gog = 0x0060e6a0
+recompiled = true
+
+[language_set]
+steam = 0x0064b6d0
+gog = 0x00628af0
+recompiled = true
+
+[labels_load]
+steam = 0x0055b7c0
+gog = 0x005506a0
+recompiled = true
+
+[popup_set_cancel_text]
+steam = 0x0062cd70
+gog = 0x00610aa0
+recompiled = true
+
+[popup_set_ok_text]
+steam = 0x0062cce0
+gog = 0x00610a10
+recompiled = true
+
+[explosion_palette_load]
+steam = 0x00556770
+gog = 0x0054b9a0
+recompiled = true
+
+[script_set_path]
+steam = 0x006309f0
+gog = 0x00613760
+recompiled = true
+
+[control_set_default_fonts]
+steam = 0x006272b0
+gog = 0x0060cb20
+recompiled = true
+
+[popup_set_heading_fonts]
+steam = 0x00630f00
+gog = 0x00613ae0
+recompiled = true
+
+[popup_set_default_fonts]
+steam = 0x00630da0
+gog = 0x006139e0
+recompiled = true
+
+[button_set_default_fonts]
+steam = 0x00625750
+gog = 0x0060b2b0
+recompiled = true
+
+[font_table_create]
+steam = 0x0064f050
+gog = 0x0062bbb0
+recompiled = true
+
+[font_table_get]
+steam = 0x0064f300
+gog = 0x0062bd60
+recompiled = true
+
+[font_set_default]
+steam = 0x0064fef0
+gog = 0x0062c7b0
+recompiled = true
+
+[text_colors_set]
+steam = 0x00619a00
+gog = 0x006031b0
+recompiled = true
+
+[ui_styles_init]
+steam = 0x00557ae0
+gog = 0x0054cc30
+recompiled = true
