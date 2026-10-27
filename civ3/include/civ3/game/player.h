@@ -451,9 +451,9 @@ struct Player : View<Player, PlayerLayout> {
 		best_tech_from = 0x64,             // (other) -> the tech of other's it values most and can research
 		slot_68 = 0x68,                    // (a)
 		slot_6c = 0x6c,                    // (a)
-		slot_70 = 0x70,                    // (): goes through `lists`
-		slot_74 = 0x74,                    // (other, a): sets unknown_b30[other] to 0x20
-		slot_78 = 0x78,                    // (other)
+		expire_deals = 0x70,               // (): the items of its deals whose turn has come end, and are offered again
+		hold_meeting = 0x74,               // (other, propose): the meeting its contact's bit 2 asks for
+		propose_treaties = 0x78,           // (other): its treaties with other
 		negotiate_with = 0x7c,             // (other)
 		negotiate_all = 0x80,              // (): negotiate_with each AI in contact
 		attitude_toward = 0x84,            // (other, alone) -> its hostility toward other (players::attitude_toward)
@@ -463,7 +463,7 @@ struct Player : View<Player, PlayerLayout> {
 		consider_trade = 0x94,             // (10 arguments) -> the AI's answer to a deal (players::consider_trade)
 		relation_score = 0x98,             // (other) -> 8 * the mean of relations' first fields both ways
 		eight = 0x9c,                      // () -> 8
-		slot_a0 = 0xa0,                    // (a)
+		make_alliance_peace = 0xa0,        // (other): in a scenario of alliances, peace between alliances at war
 		slot_a4 = 0xa4,                    // (tech, other)
 		compare_races = 0xa8,              // (other): compares the RACE records' 0x960
 	};

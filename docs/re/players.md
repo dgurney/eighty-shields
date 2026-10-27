@@ -244,10 +244,11 @@ the same four) and `_purecall` for the rest.
 | 0x5c | 0x0044b4b0 | 0x00449590 | 8 | |
 | 0x60 `run_unit_orders` | 0x0044ba90 | 0x00449b20 | 4 | its units' standing orders (#63) |
 | 0x64 `best_tech_from` | 0x0044c540 | 0x0044a5b0 | 4 | the tech of other's it values most and can research |
-| 0x68, 0x6c, 0x70 | 0x0044c5b0, 0x0044c780, 0x0043c340 | 0x0044a630, 0x0044a800, 0x0043a790 | 4, 4, 0 | 0x70 goes through `lists` |
-| 0x74 | 0x0043fd30 | 0x0043dfd0 | 8 | sets `unknown_b30[other]` to 0x20 |
-| 0x78 | 0x004401d0 | 0x0043e470 | 4 | (other) |
-| 0x7c `negotiate_with` | 0x004411a0 | 0x0043f3f0 | 4 | (other) |
+| 0x68, 0x6c | 0x0044c5b0, 0x0044c780 | 0x0044a630, 0x0044a800 | 4, 4 | |
+| 0x70 `expire_deals` | 0x0043c340 | 0x0043a790 | 0 | the deals whose turn has come end, and a person's are offered anew (`docs/re/diplomacy.md`, "The AI's negotiations") |
+| 0x74 `hold_meeting` | 0x0043fd30 | 0x0043dfd0 | 8 | (other, propose): the meeting its contact's bit 2 asks for |
+| 0x78 `propose_treaties` | 0x004401d0 | 0x0043e470 | 4 | (other): peace at war, else a right of passage, a pact, alliances and embargoes |
+| 0x7c `negotiate_with` | 0x004411a0 | 0x0043f3f0 | 4 | (other): its trades of resources, techs, communications, maps and gold |
 | 0x80 `negotiate_all` | 0x00441120 | 0x0043f370 | 0 | `negotiate_with` each live AI it has contact with |
 | 0x84 `attitude_toward` | 0x00441ed0 | 0x00440100 | 8 | its hostility toward other (`docs/re/diplomacy.md`, "The AI's attitude") |
 | 0x88 `mood_toward` | 0x004428b0 | 0x00440ad0 | 8 | 0 to 4 from `attitude_toward` and the map's size |
@@ -256,7 +257,8 @@ the same four) and `_purecall` for the rest.
 | 0x94 `consider_trade` | 0x00442cd0 | 0x00440ee0 | 0x28 | the AI's answer to a deal (`docs/re/diplomacy.md`, "The AI's value of a deal") |
 | 0x98 `relation_score` | 0x00544320 | 0x00539ce0 | 4 | `((relations[o][0] + players[o].relations[id][0] + 1) / 2) * 8` |
 | 0x9c `eight` | 0x00544370 | 0x00539d30 | 0 | 8 |
-| 0xa0, 0xa4 | 0x0043fec0, 0x00439b20 | 0x0043e160, 0x00437f80 | 4, 8 | |
+| 0xa0 `make_alliance_peace` | 0x0043fec0 | 0x0043e160 | 4 | (other): in a scenario of alliances, peace between alliances at war |
+| 0xa4 | 0x00439b20 | 0x00437f80 | 8 | |
 | 0xa8 `compare_races` | 0x00442850 | 0x00440a70 | 4 | the affinity of the RACE records' `flavours` (0x00537c00) |
 
 ## Hand-written

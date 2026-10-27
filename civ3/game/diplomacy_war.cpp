@@ -11,6 +11,7 @@
 // as the tester keeps the two apart. neighbor_offset's offsets stay where
 // the original's frame has them, and the calls are below them.
 
+#include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
@@ -25,7 +26,6 @@ CIV3_RECOMPILED(advisor_close);
 CIV3_RECOMPILED(mp_send_diplomacy);
 CIV3_RECOMPILED(player_recompute_landmasses);
 CIV3_RECOMPILED(player_cities_method_4c);
-CIV3_RECOMPILED(player_ai_expire_deals);
 CIV3_RECOMPILED(trade_net_recompute_player_connections);
 CIV3_RECOMPILED(trade_net_recompute_resources);
 CIV3_RECOMPILED(player_civ_formal_name);
@@ -477,8 +477,8 @@ void make_peace(Cpu& c, Player p, int32_t q) {
 	const Player other = player_at(c, q);
 	call_method(c, civ3_player_recompute_landmasses, other.addr, {1});
 	call_virtual(c, p.addr, Player::slot_44, {1});
-	if (!human(c, player_id(c, q))) call_method(c, civ3_player_ai_expire_deals, other.addr);
-	if (!human(c, p.id())) call_virtual(c, p.addr, Player::slot_70);
+	if (!human(c, player_id(c, q))) direct<expire_deals>(c, other);
+	if (!human(c, p.id())) call_virtual(c, p.addr, Player::expire_deals);
 }
 
 } // namespace civ3::players

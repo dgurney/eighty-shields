@@ -10,6 +10,7 @@
 // continents at theirs; the hand-written code does the same, as the tester
 // keeps them apart. Its calls are at the depths of the original's.
 
+#include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/attitude.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/game_rules.h"
@@ -36,11 +37,7 @@ CIV3_HAND_WRITTEN(rand);
 CIV3_RECOMPILED(find_nearest_city);
 CIV3_RECOMPILED(unit_has_military_ability);
 CIV3_RECOMPILED(diplomacy_form_do_diplomacy);
-CIV3_RECOMPILED(player_ai_warn_intruder);
-CIV3_RECOMPILED(player_ai_threaten_intruder);
-CIV3_RECOMPILED(player_ai_make_demand);
 CIV3_RECOMPILED(player_ai_offer_peace);
-CIV3_RECOMPILED(player_ai_offer_treaty);
 CIV3_RECOMPILED(player_ai_offer_trade);
 CIV3_RECOMPILED(player_ai_offer_demand);
 CIV3_RECOMPILED(player_ai_offer_gift);
@@ -146,9 +143,9 @@ constexpr int32_t rank_top = 0x20, grudge_by_city = 10, contact_wait = 0x20;
 // hotseat queue's.
 constexpr uint32_t meeting_kinds = 0xc;
 constexpr int32_t meeting_slot_74 = 0, meeting_threat = 1, meeting_new = 2;
-// The diplomacy's kinds of the AI's offers: peace, a treaty, a trade, a
-// demand and a gift [guess: from the functions that make them].
-constexpr uint32_t offer_peace = 0x18, offer_treaty = 2, offer_trade = 0x1a, offer_demand = 0x1d, offer_gift = 0x1e;
+// The diplomacy's kinds of the AI's offers: peace, a demand of tribute, a
+// trade, a demand and a gift [guess: from the functions that make them].
+constexpr uint32_t offer_peace = 0x18, offer_tribute = 2, offer_trade = 0x1a, offer_demand = 0x1d, offer_gift = 0x1e;
 // The network's pending deal (mp_pending_deal): its fields and two lists.
 constexpr uint32_t pending_kind = 4, pending_amount = 8, pending_from = 0xc, pending_flags = 0x10,
                    pending_list_a = 0x14, pending_list_b = 0x24;
@@ -380,9 +377,9 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 			if (kind == meeting_slot_74) p.unknown_b30()[u32(q)] = contact_wait;
 			continue;
 		}
-		if (kind == meeting_slot_74) virtual_at(c, depth, p.addr, Player::slot_74, {u32(q), 1});
-		else if (kind == meeting_threat) method_at(c, depth, civ3_player_ai_threaten_intruder, p.addr, {u32(q)});
-		else method_at(c, depth, civ3_player_ai_warn_intruder, p.addr, {u32(q)});
+		if (kind == meeting_slot_74) virtual_at(c, depth, p.addr, Player::hold_meeting, {u32(q), 1});
+		else if (kind == meeting_threat) direct_at<threaten_intruder>(c, depth, p, q);
+		else direct_at<warn_intruder>(c, depth, p, q);
 		acted |= bit(q);
 	}
 	// The war's choice: rarer the higher its rank, at a low difficulty, for a
@@ -435,7 +432,7 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 	choose_war();
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (q == id || !in_game(c, q) || human(c, player_id(c, q))) continue;
-		if ((p.contact()[u32(q)] & Player::has_contact) && draw(4)) virtual_at(c, depth, p.addr, Player::slot_78, {u32(q)});
+		if ((p.contact()[u32(q)] & Player::has_contact) && draw(4)) virtual_at(c, depth, p.addr, Player::propose_treaties, {u32(q)});
 	}
 	if (!draw(8)) return;
 
@@ -488,7 +485,7 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 				offer(offer_peace, 0, 0);
 			continue;
 		}
-		if (made(method_at(c, depth, civ3_player_ai_offer_treaty, p.addr, {b, a, u32(q)}))) {
+		if (direct_at<demand_tribute>(c, depth, p, deal_b, deal_a, q)) {
 			const int32_t their_rank = others<int32_t>(c, globals::players_unknown_24, q, 0);
 			if (rank_top - p.unknown_24() <= static_cast<int32_t>(u32(rank_top - their_rank) * 2) &&
 			    draw(u32(rank_top - p.unknown_24())) &&
@@ -498,13 +495,13 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 				if (draw(u32(limit))) {
 					const auto civ = civ3::Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(p.race())];
 					if (draw(u32(2 - static_cast<int32_t>(virtual_at(c, depth, civ.addr, biq::Civilization::effective_aggression))))) {
-						offer(offer_treaty, 0, 1);
+						offer(offer_tribute, 0, 1);
 						continue;
 					}
 				}
 			}
 		}
-		if (!draw(2) && static_cast<uint8_t>(method_at(c, depth, civ3_player_ai_make_demand, p.addr, {u32(q), 0}))) continue;
+		if (!draw(2) && direct_at<propose>(c, depth, p, q, 0)) continue;
 		const auto crt_rand = [&] { return static_cast<int32_t>(call_at(c, depth, civ3_rand)); };
 		if (made(method_at(c, depth, civ3_player_ai_offer_trade, p.addr, {b, a, u32(q), not_multiplayer(), 1})) &&
 		    static_cast<int16_t>(crt_rand() % 3) == 0) {
@@ -535,9 +532,10 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 // network or hotseat game the person's notes of it; now and then the war's
 // choice; the slot 0x78 toward a quarter of the AIs it has contact with;
 // and an eighth of the turns a meeting with each person it has contact
-// with: peace at war, else a treaty, a demand, a trade, a demand of the
-// offer's kind or a gift, which the person's diplomacy screen, the hotseat
-// queue or the network's pending deal takes. Last its slot 0x70.
+// with: peace at war, else a demand of tribute, a proposal, a trade, a
+// demand of the offer's kind or a gift, which the person's diplomacy
+// screen, the hotseat queue or the network's pending deal takes. Last its
+// slot 0x70.
 void begin_turn(Cpu& c, Player p) {
 	constexpr uint32_t depth = begin_turn_depth;
 	const uint32_t entry = c.esp;
@@ -629,7 +627,7 @@ void begin_turn(Cpu& c, Player p) {
 			}
 		}
 		if (!human_id(p.id())) ai_begin_turn(c, p, depth, deal_a, deal_b, draw, multiplayer, clear);
-		virtual_at(c, depth, p.addr, Player::slot_70);
+		virtual_at(c, depth, p.addr, Player::expire_deals);
 	}
 	for (const TripleList& deal : {deal_a, deal_b}) {
 		deal.vtable() = globals::triple_list_vtable;

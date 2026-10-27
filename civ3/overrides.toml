@@ -806,6 +806,12 @@ mp_meetings = { steam = 0x007df56c, gog = 0x007c51cc, size = 0x8c }
 mp_pending_deal = { steam = 0x007df6a0, gog = 0x007c5300, size = 0x34 }
 # The TripleList's vtable, which a list on the stack takes.
 triple_list_vtable = { steam = 0x00683b18, gog = 0x00666ac0, size = 4 }
+# The AI's negotiations' (civ3/game/ai_diplomacy.cpp; the first player's
+# waits toward others, war weariness and cities by landmass are with the
+# war's and the deal's value's): the affinity of a tech's flavours to the
+# AI's below which it does not offer it, and the trades' debug line.
+tech_trade_flavor_min = { steam = 0x006a19a4, gog = 0x006849ac }
+str_tech_traded = { steam = 0x006a19ac, gog = 0x006849b8, size = 65 }
 # The deals' (civ3/game/diplomacy_deals.cpp): a TripleList's node's vtable;
 # the first player's lists of deals, bytes of resource trades, embargoes
 # and relations[q][1], from which the deals index another's (as
@@ -4645,13 +4651,6 @@ steam = 0x0044a690
 gog = 0x00448790
 recompiled = true
 
-# The AI's end of its deals at their turn, its slot 0x70, which the peace
-# calls directly on an AI it makes peace with (#206).
-[player_ai_expire_deals]
-steam = 0x0043c340
-gog = 0x0043a790
-recompiled = true
-
 [player_declare_war]
 steam = 0x0050bbb0
 gog = 0x00501f20
@@ -7556,34 +7555,13 @@ level = "native"
 # would upgrade it to (or -1), and whether a city is connected to its
 # owner's capital [guess: by the trade network's path].
 # What the start of an AI's turn calls (docs/re/players.md, "The player's
-# start of turn"): the warning and the threat to a player whose units have
-# come into its territory [guess], a demand [guess], the offers that fill a meeting's two deals (by the diplomacy's kinds 0x18,
-# 2, 0x1a, 0x1d and 0x1e [guess: peace, a treaty, a trade, a demand and a
-# gift]), and the hotseat queue's contact and deal for the person, on the
-# person's player.
-[player_ai_warn_intruder]
-steam = 0x00439c90
-gog = 0x004380f0
-recompiled = true
-
-[player_ai_threaten_intruder]
-steam = 0x00439f00
-gog = 0x00438370
-recompiled = true
-
-[player_ai_make_demand]
-steam = 0x0043b5a0
-gog = 0x00439a10
-recompiled = true
-
+# start of turn"): the offers that fill a meeting's two deals (by the
+# diplomacy's kinds 0x18, 0x1a, 0x1d and 0x1e [guess: peace, a trade, a
+# demand and a gift]), and the hotseat queue's contact and deal for the
+# person, on the person's player.
 [player_ai_offer_peace]
 steam = 0x0043ee40
 gog = 0x0043d160
-recompiled = true
-
-[player_ai_offer_treaty]
-steam = 0x0043d4b0
-gog = 0x0043b880
 recompiled = true
 
 [player_ai_offer_trade]
@@ -11953,3 +11931,165 @@ steam = 0x00651db0
 gog = 0x0062e360
 args = ["ecx=file-dialog", "bool", "int32"]
 level = "native"
+
+# The AI's negotiations (civ3/game/ai_diplomacy.cpp, docs/re/diplomacy.md,
+# "The AI's negotiations"): the player's slots 0x70 to 0x80 and 0xa0, and
+# the proposals, demands and warnings they and the start of its turn make,
+# in a world of the deals (city_turn.py's phase-dealer) or of the start of a
+# player's turn (phase-negotiator, phase-reviewer), toward another of its
+# players (phase-other). The valuations of items and the deals' screen are
+# stubs.
+[player_expire_deals]
+steam = 0x0043c340
+gog = 0x0043a790
+args = ["ecx=phase-dealer"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[player_hold_meeting]
+steam = 0x0043fd30
+gog = 0x0043dfd0
+args = ["ecx=phase-trader", "phase-other", "bool"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[player_propose_treaties]
+steam = 0x004401d0
+gog = 0x0043e470
+args = ["ecx=phase-negotiator", "phase-other"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[player_negotiate_with]
+steam = 0x004411a0
+gog = 0x0043f3f0
+args = ["ecx=phase-trader", "phase-other"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[player_negotiate_all]
+steam = 0x00441120
+gog = 0x0043f370
+args = ["ecx=phase-negotiator"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[player_make_alliance_peace]
+steam = 0x0043fec0
+gog = 0x0043e160
+args = ["ecx=phase-negotiator", "phase-other"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[player_ai_propose_trade]
+steam = 0x0043b5a0
+gog = 0x00439a10
+args = ["ecx=phase-trader", "phase-other", "bool"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "al"
+level = "native"
+
+[player_ai_propose_luxury]
+steam = 0x0043e380
+gog = 0x0043c700
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_ai_propose_tech]
+steam = 0x0043e0f0
+gog = 0x0043c480
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_ai_propose_map_0]
+steam = 0x0043e7f0
+gog = 0x0043cb50
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_ai_propose_map_1]
+steam = 0x0043e9b0
+gog = 0x0043cd00
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_ai_propose_communications]
+steam = 0x0043eb70
+gog = 0x0043ceb0
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "bool", "buffer:4"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_ai_demand_tribute]
+steam = 0x0043d4b0
+gog = 0x0043b880
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_ai_warn_intruder]
+steam = 0x00439c90
+gog = 0x004380f0
+args = ["ecx=phase-reviewer", "phase-other"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[player_ai_threaten_intruder]
+steam = 0x00439f00
+gog = 0x00438370
+args = ["ecx=phase-negotiator", "phase-other"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+# What the AI's negotiations call beyond the value of a deal's (#205): the
+# network's messages of a relation, and of a deal's item ended; whether two
+# players trade a resource both ways [guess]; the difficulty's margin of
+# the AIs' trades (on the game: its DIFF record's +0x70); the scenario
+# setup's alliances; and the AI's makeweight of gold.
+[mp_send_relation]
+steam = 0x00476980
+gog = 0x00473b50
+recompiled = true
+
+[mp_send_end_deal_item]
+steam = 0x00478b80
+gog = 0x00475d00
+recompiled = true
+
+[player_exchanges_resource_with]
+steam = 0x0056a9f0
+gog = 0x0055e940
+recompiled = true
+
+[game_ai_trade_margin]
+steam = 0x00445850
+gog = 0x00443a40
+recompiled = true
+
+[game_setup_has_alliances]
+steam = 0x005f1c30
+gog = 0x005e2420
+recompiled = true
+
+[player_ai_add_gold]
+steam = 0x0043c180
+gog = 0x0043a5d0
+recompiled = true
