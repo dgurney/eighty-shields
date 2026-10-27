@@ -11,8 +11,8 @@ the docs.
 - Game logic must stay exactly the original's: the same rules, AI decisions,
   random draws, combat results and saves, bugs included. Never "fix" game
   behaviour in the HLE, the recompiler or hand-written code, not even an obvious
-  bug (the broken scientific golden age, the AI's poor handling of armies); only
-  the platform layer is new. Integration with Steam, GameSpy and DirectPlay is
+  bug (the broken scientific golden age, `docs/re/players.md`, "The scientific
+  age"; the AI's poor handling of armies); only the platform layer is new. Integration with Steam, GameSpy and DirectPlay is
   platform code (see the roadmap's first goal).
 - "Exactly the original's" is about the game, not its memory. The goal is a clean,
   modern codebase that plays the same game. The original's memory layout, stack
