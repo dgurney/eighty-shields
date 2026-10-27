@@ -94,10 +94,6 @@ constexpr int32_t game_type_2 = 2;
 constexpr int32_t interest_divisor = 20, interest_cap = 50;
 // A sea larger than this is no lake.
 constexpr int32_t lake_tiles = 20;
-// The splits of the treasury: of a positive treasury, by its own size, of
-// none, by this.
-constexpr uint32_t split_none = 0xd431;
-constexpr int32_t split_offset = 0x3039, split_none_offset = 0x8235;
 // Below this the screen's player hears of a falling treasury.
 constexpr int32_t low_treasury = 10;
 
@@ -130,14 +126,8 @@ civ3::biq::Government government(const Cpu& c, int32_t g) {
 }
 civ3::biq::Rules rules(const Cpu& c) { return civ3::the_scenario(c).rules(); }
 
-// The treasury anew: none for less than none.
 void set_gold(Cpu& c, const Player& p, int32_t total) {
-	if (total < 0) total = 0;
-	const uint32_t time = civ3::import_at(c, depth, civ3::imports::timeGetTime);
-	const int32_t key = total > 0 ? minus(static_cast<int32_t>(time % u32(total)), split_offset)
-	                              : minus(static_cast<int32_t>(time % split_none), split_none_offset);
-	p.gold_key() = key;
-	p.gold_rest() = minus(total, key);
+	civ3::players::split_treasury(c, depth, p.gold_key(), p.gold_rest(), total);
 }
 
 // What its units of a class number, as a word.

@@ -203,15 +203,8 @@ void add_shields(Cpu& c, uint32_t depth, const City& city, int32_t sum) {
 	const auto cost = [&] { return static_cast<int32_t>(civ3::method_at(c, depth, civ3_city_order_cost, city.addr)); };
 	city.shields() = sum < cost() ? sum : cost();
 }
-// The treasury of the player at its address anew, split by timeGetTime:
-// none for less than none.
 void set_gold(Cpu& c, uint32_t depth, const Player& p, int32_t total) {
-	if (total < 0) total = 0;
-	const uint32_t time = civ3::import_at(c, depth, civ3::imports::timeGetTime);
-	const int32_t key = total > 0 ? minus(static_cast<int32_t>(time % u32(total)), 0x3039)
-	                              : minus(static_cast<int32_t>(time % 0xd431u), 0x8235);
-	p.gold_key() = key;
-	p.gold_rest() = minus(total, key);
+	civ3::players::split_treasury(c, depth, p.gold_key(), p.gold_rest(), total);
 }
 
 } // namespace

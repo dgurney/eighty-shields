@@ -265,13 +265,7 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 						if (!has_flag) spawn(Field<uint32_t>(c.mem, globals::scenario_flag_unit));
 					}
 					const int32_t start = times(Field<int32_t>(c.mem, globals::scenario_start_gold), start_gold_times);
-					const int32_t total = plus(plus(p.gold_rest(), start), p.gold_key());
-					const int32_t kept = total < 0 ? 0 : total;
-					const uint32_t time = import_at(c, depth, imports::timeGetTime);
-					const int32_t key = kept > 0 ? minus(static_cast<int32_t>(time % u32(kept)), 0x3039)
-					                             : minus(static_cast<int32_t>(time % 0xd431u), 0x8235);
-					p.gold_key() = key;
-					p.gold_rest() = minus(kept, key);
+					split_treasury(c, depth, p.gold_key(), p.gold_rest(), plus(plus(p.gold_rest(), start), p.gold_key()));
 					p.flags() |= respawned;
 					game.player_bits() |= bit(p.id());
 					game.races() |= bit(p.race());

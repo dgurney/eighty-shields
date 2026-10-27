@@ -527,6 +527,11 @@ void do_production_phase(rc::Cpu& c, Player p);
 // collected; its cities' gold and yields[2] summed; the gold it pays the
 // players in the game a turn; and the net of its next turn.
 void set_treasury(rc::Cpu& c, Player p, int32_t amount);
+// The treasury's split, which every change of the original's makes inline:
+// `total` (none for less) into the two fields, timeGetTime called `depth`
+// bytes below the entry esp (civ3::import_at). The fields are a player's
+// own or another's at the players_ globals.
+void split_treasury(rc::Cpu& c, uint32_t depth, Field<int32_t> key, Field<int32_t> rest, int32_t total);
 void collect_income(rc::Cpu& c, Player p);
 int32_t cities_gold(rc::Cpu& c, Player p);
 int32_t cities_corruption(rc::Cpu& c, Player p);

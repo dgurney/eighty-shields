@@ -195,18 +195,8 @@ int32_t quotient(Cpu& c, int32_t a, int32_t b, const char* fn) {
 	return a / b;
 }
 
-// A treasury anew, split by timeGetTime as player_set_treasury splits it:
-// none for less than none.
-void set_gold(Cpu& c, uint32_t depth, Field<int32_t> key, Field<int32_t> rest, int32_t total) {
-	if (total < 0) total = 0;
-	const uint32_t time = civ3::import_at(c, depth, civ3::imports::timeGetTime);
-	const int32_t k = total > 0 ? minus(static_cast<int32_t>(time % u32(total)), 0x3039)
-	                            : minus(static_cast<int32_t>(time % 0xd431u), 0x8235);
-	key = k;
-	rest = minus(total, k);
-}
 void set_gold(Cpu& c, uint32_t depth, const Player& p, int32_t total) {
-	set_gold(c, depth, p.gold_key(), p.gold_rest(), total);
+	civ3::players::split_treasury(c, depth, p.gold_key(), p.gold_rest(), total);
 }
 int32_t gold(const Player& p) { return plus(p.gold_rest(), p.gold_key()); }
 
@@ -351,8 +341,8 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 			int32_t taken = quotient(c, owner_gold(), of_player<int32_t>(c, globals::players_city_count, owner),
 			                         "player_capture_city");
 			if (taken == 0) taken = owner_gold() > 1 ? 1 : owner_gold();
-			set_gold(c, depth, of_player<int32_t>(c, globals::players_gold_key, owner),
-			         of_player<int32_t>(c, globals::players_gold_rest, owner), minus(owner_gold(), taken));
+			civ3::players::split_treasury(c, depth, of_player<int32_t>(c, globals::players_gold_key, owner),
+			                              of_player<int32_t>(c, globals::players_gold_rest, owner), minus(owner_gold(), taken));
 			if (owner == screen_player(c)) {
 				text_param(c, depth, 0, city.name().addr);
 				text_param(c, depth, 1, tribe_name(c, u));

@@ -74,8 +74,6 @@ constexpr int32_t alliance_war = 0x22;
 // The popup's text method (its vtable's slot 0x170) and its flag in a
 // network game.
 constexpr uint32_t popup_text_slot = 0x170, popup_network = 0x4000;
-// The splits of a treasury: of a positive one by its own size, of none.
-constexpr uint32_t split_offset = 0x3039, split_none = 0xd431, split_none_offset = 0x8235;
 // A resource trade's bytes: 3 by player, 32 players by GOOD record; the
 // first is a trade with the player (or the player's own use of its own),
 // the second set where it is the one that receives it.
@@ -118,16 +116,6 @@ void show_popup(Cpu& c, uint32_t popup, uint32_t key) {
 	const uint32_t flag = multiplayer(c) ? popup_network : 0;
 	civ3::call_virtual(c, popup, popup_text_slot, {civ3::globals::script_path, key, none, 0, flag, 0});
 	civ3::call_method(c, civ3_popup_show, popup, {0, 0});
-}
-// The treasury anew, split by timeGetTime as the original's inline split:
-// none for less than none.
-void set_gold(Cpu& c, Field<int32_t> key, Field<int32_t> rest, int32_t total) {
-	if (total < 0) total = 0;
-	const uint32_t time = civ3::call_import(c, civ3::imports::timeGetTime);
-	const int32_t k = total > 0 ? minus(static_cast<int32_t>(time % u32(total)), split_offset)
-	                            : minus(static_cast<int32_t>(time % split_none), split_none_offset);
-	key = k;
-	rest = minus(total, k);
 }
 // The original's strcpy: the string's bytes and its NUL.
 void copy_string(Cpu& c, uint32_t to, uint32_t from) {
@@ -421,8 +409,8 @@ void apply_deal_item(Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub,
 		} else if (sub == gold_lump) {
 			const Field<int32_t> key = others<int32_t>(c, globals::players_gold_key, other, 0),
 			                     rest = others<int32_t>(c, globals::players_gold_rest, other, 0);
-			set_gold(c, key, rest, minus(plus(rest, key), amount));
-			set_gold(c, p.gold_key(), p.gold_rest(), plus(plus(p.gold_rest(), amount), p.gold_key()));
+			split_treasury(c, 0, key, rest, minus(plus(rest, key), amount));
+			split_treasury(c, 0, p.gold_key(), p.gold_rest(), plus(plus(p.gold_rest(), amount), p.gold_key()));
 		}
 		return;
 	case item_tech:

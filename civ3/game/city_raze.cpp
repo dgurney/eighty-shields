@@ -163,15 +163,8 @@ void free_slot(Cpu& c, uint32_t depth, const IdList& list, int32_t id) {
 	list.free_count() += 1;
 }
 
-// A treasury anew, split by timeGetTime as player_set_treasury splits it:
-// none for less than none.
 void set_gold(Cpu& c, uint32_t depth, const Player& p, int32_t total) {
-	if (total < 0) total = 0;
-	const uint32_t time = civ3::import_at(c, depth, civ3::imports::timeGetTime);
-	const int32_t k = total > 0 ? minus(static_cast<int32_t>(time % u32(total)), 0x3039)
-	                            : minus(static_cast<int32_t>(time % 0xd431u), 0x8235);
-	p.gold_key() = k;
-	p.gold_rest() = minus(total, k);
+	civ3::players::split_treasury(c, depth, p.gold_key(), p.gold_rest(), total);
 }
 
 // idiv's: a divide error for none and for the one quotient that does not fit.

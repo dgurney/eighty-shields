@@ -160,10 +160,6 @@ constexpr uint32_t replay_flag = 8;
 constexpr uint32_t city_ring = 0x15;
 // The tiles a unit's sight changes on: the 49 within 3 of it.
 constexpr int32_t sight_tiles = 0x31;
-// The splits of the treasury: of a positive treasury, by its own size, of
-// none, by this.
-constexpr uint32_t split_none = 0xd431;
-constexpr int32_t split_offset = 0x3039, split_none_offset = 0x8235;
 // The popup's part (Steam 0x0062b5a0's popup), and the vtable slot through
 // which it sets its text.
 constexpr uint32_t popup_part = 0x2138, popup_part_vtable = 0x274, popup_part_flag = 0x2134, popup_text_slot = 0x170;
@@ -279,15 +275,10 @@ int32_t flag_player(Cpu& c, const Unit& u) {
 	return static_cast<int8_t>(civ3::call_method(c, civ3_race_player, race));
 }
 
-// The treasury anew, split by timeGetTime as the original's inline split:
-// none for less than none.
+// The treasury of player p, at its fields' players_ globals, anew.
 void set_gold(Cpu& c, int32_t p, int32_t total) {
-	if (total < 0) total = 0;
-	const uint32_t time = civ3::call_import(c, civ3::imports::timeGetTime);
-	const int32_t key = total > 0 ? minus(static_cast<int32_t>(time % u32(total)), split_offset)
-	                              : minus(static_cast<int32_t>(time % split_none), split_none_offset);
-	of_player<int32_t>(c, civ3::globals::players_gold_key, p) = key;
-	of_player<int32_t>(c, civ3::globals::players_gold_rest, p) = minus(total, key);
+	civ3::players::split_treasury(c, 0, of_player<int32_t>(c, civ3::globals::players_gold_key, p),
+	                              of_player<int32_t>(c, civ3::globals::players_gold_rest, p), total);
 }
 
 // The flag's reward to the unit's owner and its end: the game's gold and

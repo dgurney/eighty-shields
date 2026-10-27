@@ -113,10 +113,6 @@ constexpr int32_t no_tribe = 0x4b;
 constexpr uint32_t tribes_used = 0x70;
 // The gold of a hut before and from the 50th turn, and a camp's.
 constexpr int32_t early_gold = 25, late_gold = 50, late_turn = 50, camp_gold = 25;
-// The splits of the treasury: of a positive treasury, by its own size, of
-// none, by this.
-constexpr uint32_t split_none = 0xd431;
-constexpr int32_t split_offset = 0x3039, split_none_offset = 0x8235;
 // The sounds of a hut's gold and of the rest (play_sound_effect).
 constexpr uint32_t sound_gold = 6, sound_hut = 3;
 // The tiles a map reveals: neighbor_offset's 1 to 0x4c; the terrain of the
@@ -229,15 +225,8 @@ bool screen_sees(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 	return ((first | t.visible()[1] | t.visible()[2] | t.visible_by_recon()) & bit(id)) != 0;
 }
 
-// The treasury of the player at its address anew, split by timeGetTime:
-// none for less than none.
 void set_gold(Cpu& c, uint32_t depth, const Player& p, int32_t total) {
-	if (total < 0) total = 0;
-	const uint32_t time = civ3::import_at(c, depth, civ3::imports::timeGetTime);
-	const int32_t key = total > 0 ? minus(static_cast<int32_t>(time % u32(total)), split_offset)
-	                              : minus(static_cast<int32_t>(time % split_none), split_none_offset);
-	p.gold_key() = key;
-	p.gold_rest() = minus(total, key);
+	civ3::players::split_treasury(c, depth, p.gold_key(), p.gold_rest(), total);
 }
 
 int32_t draw(Cpu& c, uint32_t depth, uint32_t limit) {

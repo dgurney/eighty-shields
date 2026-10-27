@@ -98,14 +98,8 @@ template <class F> int32_t sum_cities(const Cpu& c, const Player& p, F field) {
 	return sum;
 }
 
-// The treasury anew: none for less than none.
 void set_gold(Cpu& c, const Player& p, int32_t total) {
-	if (total < 0) total = 0;
-	const uint32_t time = civ3::call_import(c, civ3::imports::timeGetTime);
-	const int32_t key = total > 0 ? minus(static_cast<int32_t>(time % u32(total)), split_offset)
-	                              : minus(static_cast<int32_t>(time % split_none), split_none_offset);
-	p.gold_key() = key;
-	p.gold_rest() = minus(total, key);
+	civ3::players::split_treasury(c, 0, p.gold_key(), p.gold_rest(), total);
 }
 
 // A government's support of a player's units, as unit_support gives it.
@@ -170,6 +164,15 @@ int32_t unit_costs(const Cpu& c, const Player& p, int32_t gov) {
 namespace civ3::players {
 
 void set_treasury(rc::Cpu& c, Player p, int32_t amount) { set_gold(c, p, amount); }
+
+void split_treasury(rc::Cpu& c, uint32_t depth, Field<int32_t> key, Field<int32_t> rest, int32_t total) {
+	if (total < 0) total = 0;
+	const uint32_t time = civ3::import_at(c, depth, civ3::imports::timeGetTime);
+	const int32_t k = total > 0 ? minus(static_cast<int32_t>(time % u32(total)), split_offset)
+	                            : minus(static_cast<int32_t>(time % split_none), split_none_offset);
+	key = k;
+	rest = minus(total, k);
+}
 
 // While a city builds an improvement of BLDG flag 0x80000, its status bit 5
 // is set, else cleared; then its science goes to the research and its gold
