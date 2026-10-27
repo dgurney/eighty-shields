@@ -159,10 +159,10 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 		// Its contacts both ways, and its bits in the game's.
 		for (int32_t k = 1; k < static_cast<int32_t>(Player::count); ++k) {
 			if (k == p.id() || !(game.player_bits() & bit(of_player<int32_t>(c, globals::players_id, k)))) continue;
-			p.unknown_d50()[u32(k)] = 0;
-			Field<uint8_t>(c.mem, globals::players_unknown_d50 + u32(k) * player_size + u32(p.id())) = 0;
-			p.unknown_d70()[u32(k)] = 0;
-			Field<uint8_t>(c.mem, globals::players_unknown_d70 + u32(k) * player_size + u32(p.id())) = 0;
+			p.embassy()[u32(k)] = 0;
+			Field<uint8_t>(c.mem, globals::players_embassy + u32(k) * player_size + u32(p.id())) = 0;
+			p.spy()[u32(k)] = 0;
+			Field<uint8_t>(c.mem, globals::players_spy + u32(k) * player_size + u32(p.id())) = 0;
 		}
 		const bool was_human = (game.human_players() & bit(p.id())) != 0;
 		game.human_players() &= ~bit(p.id());

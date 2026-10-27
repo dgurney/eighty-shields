@@ -640,7 +640,7 @@ void add_building_if_done(rc::Cpu& c, City city) {
 		virtual_at(c, depth, popup, popup_text_slot, {globals::script_path, globals::str_wonderproduce, none, 0, network, 0});
 		method_at(c, depth, civ3_popup_show, popup, {0, 0});
 	} else if (building(c, b).spaceship_part() != -1 &&
-	           Field<uint8_t>(c.mem, globals::players_unknown_d70 +
+	           Field<uint8_t>(c.mem, globals::players_spy +
 	                                     u32(Field<int32_t>(c.mem, globals::screen_player)) * player_size + own)) {
 		const uint32_t noun = method_at(c, depth, civ3_player_civ_noun, player(c, own).addr, {none, none});
 		text_param(c, depth, 0, noun);

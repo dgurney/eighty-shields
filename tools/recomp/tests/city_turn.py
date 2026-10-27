@@ -40,6 +40,10 @@ happiness"). gen_overrides registers the kinds among its combined ones:
   with theirs, and a city to name in a message. Its edge
   states are the barbarians and the owner;
 - phase-id: such a player's id, which makes its world;
+- phase-diplomat: a phase-player whose world has the players' diplomacy
+  (diplomacy_world);
+- phase-other: another player of such a world, now and then the player
+  itself or the barbarians;
 - phase-main-screen: the main screen of such a world, whose player is the
   world's or another;
 - phase-government: a GOVT record of such a world: mostly the player's,
@@ -197,11 +201,22 @@ MAP_VTABLE_SLOTS, MAP_TILE_XY, MAP_TILE_UNCHECKED, MAP_RESOURCE_SITE = 0x12, 0x3
 TILE_RESOURCE, TILE_UNIT, GOOD_CHANCE, GOOD_TECH, MAP_RESOURCE_COUNTS = 0x08, 0x0C, 0x44, 0x4C, 0x14C
 SCENARIO_TRANSITION, SCENARIO_BARBARIANS, SCENARIO_1A72 = 0x8C8, 0x3D48, 0x263A
 KIND_EDGES, YIELD_EDGES, ORDER_EDGES, PHASE_EDGES, GOVERNMENT_EDGES, TECH_EDGES = 6, 7, 5, 2, 2, 3
+# The other players' edge cases: the player itself and the barbarians.
+OTHER_EDGES = 2
+# The diplomacy's fields (player.h; docs/re/diplomacy.md): embassies, spies,
+# alliances and embargoes by player, the cities by landmass and the
+# resources traded; the TECH flags that allow a treaty or a trade.
+PLAYER_EMBASSY, PLAYER_SPY, PLAYER_ALLIANCES, PLAYER_EMBARGOES = 0xD50, 0xD70, 0xFB0, 0x1030
+PLAYER_LANDMASSES, PLAYER_CITIES_ON_LANDMASS, PLAYER_TRADES = 0x19C, 0x1610, 0x1614
+TRADE_BY_GOOD = 0x60
+DIPLOMACY_FLAGS = (0x100, 0x200, 0x400, 0x800, 0x8000, 0x10000)
 KINDS = {"turn-city": len(TURN_WORLDS), "turn-player": len(TURN_WORLDS), "turn-kind": KIND_EDGES, "turn-x": 2,
          "turn-y": 2, "tile-x": 2, "tile-y": 1, "turn-yield": YIELD_EDGES, "turn-order-id": ORDER_EDGES, "phase-player": PHASE_EDGES,
          "phase-id": PHASE_EDGES, "phase-government": GOVERNMENT_EDGES, "phase-tech": TECH_EDGES,
-         "phase-main-screen": PHASE_EDGES, "phase-city": PHASE_EDGES, "phase-map": PHASE_EDGES}
-FIRST = ("turn-city", "turn-player", "phase-player", "phase-id", "phase-main-screen", "phase-city", "phase-map")
+         "phase-main-screen": PHASE_EDGES, "phase-city": PHASE_EDGES, "phase-map": PHASE_EDGES,
+         "phase-diplomat": PHASE_EDGES, "phase-other": OTHER_EDGES}
+FIRST = ("turn-city", "turn-player", "phase-player", "phase-id", "phase-main-screen", "phase-city", "phase-map",
+         "phase-diplomat")
 # The callbacks: the tables' key_index of a cities' world, and the
 # civilizations' has_trait.
 GUESTS = {"turn-city": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None)),
@@ -214,6 +229,7 @@ GUESTS = {"turn-city": (("hash_key_index", None), ("thiscall1", None), ("thiscal
                        ("player_unit_to_disband", None), ("player_choice_of_research", None))}
 GUESTS["phase-city"] = GUESTS["phase-id"]
 GUESTS["phase-map"] = GUESTS["phase-id"] + (("thiscall4", None),)
+GUESTS["phase-diplomat"] = GUESTS["phase-id"]
 
 
 def w32(st, a: int, v: int):
@@ -401,9 +417,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         for i in range(techs):
             struct.pack_into("<I", flags, TECH_SIZE * i + TECH_FLAGS, rng.choice((0, 0, 1, 0x40, 0x41)))
         try:
-            w32(st, places["scenario_techs"], place(lay, st, bytes(flags)))
+            q["tech_records"] = place(lay, st, bytes(flags))
+            w32(st, places["scenario_techs"], q["tech_records"])
         except RuntimeError:
             techs = 0
+        q["tech_records_count"] = techs
         w32(st, places["scenario_tech_count"], techs)
     return city
 
@@ -587,6 +605,59 @@ def money(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, 
                  b"".join(struct.pack("<I", rng.getrandbits(32) & rng.choice((0, 1, M32))) for _ in range(32)))
 
 
+def diplomacy_world(rng: random.Random, lay, st, places: dict[str, int], q: dict):
+    """What the diplomacy's queries read of a phase-diplomat's world (the
+    module's doc): each player's embassies, spies, wars, treaties, alliances
+    and embargoes by player, with the by-player copies the original reads
+    of another's, its cities on each of the map's landmasses (as many as the
+    map's count gives, which the landmass fields' globals hold) and its
+    resources traded; and the TECH records' flags among those that allow a
+    treaty or a trade."""
+    landmasses = rng.choice((0, 1, 2, 3))
+    if "map_landmass_count" in places:
+        by_count = rng.random() < 0.5
+        st.write(places["map_landmass_count"], struct.pack("<H", landmasses if by_count else 0))
+        low = rng.choice((0, 2))
+        w32(st, places["map_landmass_low"], low)
+        w32(st, places["map_landmass_high"], low + landmasses - 1)
+    goods = max(q["goods"], 1)
+    for j in range(cq.PLAYERS):
+        base = places["players"] + cq.PLAYER_SIZE * j
+        fields = {
+            PLAYER_EMBASSY: bytes(rng.choice((0, 0, 1)) for _ in range(32)),
+            PLAYER_SPY: bytes(rng.choice((0, 0, 0, 1)) for _ in range(32)),
+            PLAYER_AT_WAR: bytes(rng.choice((0, 0, 1)) for _ in range(32)),
+            PLAYER_TREATIES: b"".join(struct.pack("<I", rng.choice((0, 0, 1, 2, 4, 5, 7, rng.getrandbits(32))))
+                                      for _ in range(32)),
+            PLAYER_ALLIANCES: b"".join(struct.pack("<I", rng.choice((0, 0, 1 << rng.randrange(5), rng.getrandbits(32))))
+                                       for _ in range(32)),
+            PLAYER_EMBARGOES: b"".join(struct.pack("<I", rng.choice((0, 0, 1 << rng.randrange(5), rng.getrandbits(32))))
+                                       for _ in range(32)),
+        }
+        for off, data in fields.items():
+            st.write(base + off, data)
+        for name, off in (("players_at_war", PLAYER_AT_WAR), ("players_embassy", PLAYER_EMBASSY),
+                          ("players_spy", PLAYER_SPY), ("players_alliances", PLAYER_ALLIANCES)):
+            if name in places:
+                st.write(places[name] + cq.PLAYER_SIZE * j, fields[off])
+        w32(st, base + PLAYER_LANDMASSES, landmasses)
+        cities = place(lay, st, b"".join(struct.pack("<i", rng.choice((0, 0, 1, 2, -1)))
+                                         for _ in range(max(landmasses, 1))))
+        w32(st, base + PLAYER_CITIES_ON_LANDMASS, cities)
+        if "players_cities_on_landmass" in places:
+            w32(st, places["players_cities_on_landmass"] + cq.PLAYER_SIZE * j, cities)
+        trades = bytearray(TRADE_BY_GOOD * goods)
+        for i in range(goods):
+            for o in range(cq.PLAYERS):
+                if rng.random() < 0.15:
+                    trades[TRADE_BY_GOOD * i + 3 * o] = 1
+        w32(st, base + PLAYER_TRADES, place(lay, st, bytes(trades)))
+    if q.get("tech_records_count"):
+        for i in range(q["tech_records_count"]):
+            w32(st, q["tech_records"] + TECH_SIZE * i + TECH_FLAGS,
+                rng.choice((0,) + DIPLOMACY_FLAGS) | rng.choice((0, 0, 1, 0x40)))
+
+
 def government_world(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, player: int):
     """What a phase-player's government reads beyond its money (the
     module's doc)."""
@@ -723,6 +794,19 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "phase-id":
         phase_world(rng, lay, st, places, guests, ctx, edge)
         return ctx["phase-id"]
+    if base == "phase-diplomat":
+        player = phase_world(rng, lay, st, places, guests, ctx, edge)
+        diplomacy_world(rng, lay, st, places, ctx["city-query"])
+        return player
+    if base == "phase-other":
+        # Another player of the world, or among the edge cases the player
+        # itself or the barbarians.
+        if "phase-id" not in ctx:
+            raise RuntimeError("a phase-other argument needs a phase-player before it")
+        if edge is not None:
+            return (ctx["phase-id"], 0)[edge]
+        others = [j for j in range(cq.PLAYERS) if j != ctx["phase-id"]]
+        return rng.choice(others) if rng.random() < 0.85 else ctx["phase-id"]
     if base == "phase-city":
         # A city of the world, mostly its player's.
         phase_world(rng, lay, st, places, guests, ctx, edge)

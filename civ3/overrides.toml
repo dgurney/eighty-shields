@@ -236,6 +236,12 @@ battle_shown = { steam = 0x00a4a9cc, gog = 0x00a281cc }
 main_screen_redraw = { steam = 0x00a1fd94, gog = 0x009fd594, size = 1 }
 nearest_city_steps = { steam = 0x009e5ce0, gog = 0x009c34e8 }
 map = { steam = 0x009e9b6c, gog = 0x009c736c }
+# The map's landmass count's fields (map.h's unknown_224, unknown_228 and
+# unknown_230), which the diplomacy's shared landmass reads at their
+# addresses (the tester's map-world map is shorter than they are).
+map_landmass_low = { steam = 0x009e9d90, gog = 0x009c7590 }
+map_landmass_high = { steam = 0x009e9d94, gog = 0x009c7594 }
+map_landmass_count = { steam = 0x009e9d9c, gog = 0x009c759c, size = 2 }
 dummy_tile = { steam = 0x00cccb98, gog = 0x00caa330, size = 0xdc }
 game = { steam = 0x00a74e50, gog = 0x00a52658, size = 0x518 }
 # The tiles' (civ3/game/tile.cpp, docs/re/map.md, "Tiles"): the vtables of
@@ -283,6 +289,10 @@ players_at_war = { steam = 0x00a763c8, gog = 0x00a53bc8, size = 0x20 }
 # unit type's move points index the players' (as players_at_war).
 players_race = { steam = 0x00a756b8, gog = 0x00a52eb8 }
 players_contact = { steam = 0x00a76548, gog = 0x00a53d48, size = 0x80 }
+# The first player's alliances and cities by landmass, from which the
+# diplomacy's queries index the other's (as players_at_war).
+players_alliances = { steam = 0x00a76648, gog = 0x00a53e48, size = 0x80 }
+players_cities_on_landmass = { steam = 0x00a76ca8, gog = 0x00a544a8 }
 # The first player's id, capital, golden_age_end, government and table of
 # the improvements its cities have without building them (`hash`), from
 # which the cities' queries index the owner's (as players_at_war).
@@ -339,7 +349,7 @@ players_spaceship_parts = { steam = 0x00a76c94, gog = 0x00a54494 }
 players_unknown_11cc = { steam = 0x00a76864, gog = 0x00a54064 }
 players_score = { steam = 0x00a756e4, gog = 0x00a52ee4 }
 players_unknown_15b8 = { steam = 0x00a76c50, gog = 0x00a54450 }
-players_unknown_d70 = { steam = 0x00a76408, gog = 0x00a53c08, size = 0x20 }
+players_spy = { steam = 0x00a76408, gog = 0x00a53c08, size = 0x20 }
 # The scenario's fields that the city's turn reads: its GOVT, GOOD, CTZN and
 # WSIZ records, the map's world size (0x34, a WSIZ index), the RULE's
 # food_per_citizen (0xd0), draft_turn_penalty (0x80),
@@ -838,7 +848,7 @@ str_link_close = { steam = 0x00745d20, gog = 0x00728d28, size = 2, apart = true 
 # end sets; and the network game's players, whose ids it compares (eight of
 # 0x644 bytes in Steam, 0x63c in GOG).
 players_relations_17 = { steam = 0x00a7588c, gog = 0x00a5308c }
-players_unknown_d50 = { steam = 0x00a763e8, gog = 0x00a53be8, size = 0x20 }
+players_embassy = { steam = 0x00a763e8, gog = 0x00a53be8, size = 0x20 }
 scenario_shield_cost_in_gold = { steam = 0x009e9a68, gog = 0x009c7268 }
 scenario_start_gold = { steam = 0x009e9aac, gog = 0x009c72ac }
 game_setup_place_captured_units = { steam = 0x009e68e8, gog = 0x009c40e8, size = 4 }
@@ -6705,10 +6715,122 @@ steam = 0x004d3e50
 gog = 0x004cbe10
 recompiled = true
 
+# The diplomacy's queries (civ3/game/diplomacy.cpp, docs/re/diplomacy.md),
+# in a production phase's world with the players' diplomacy
+# (city_turn.py's phase-diplomat) toward another of its players
+# (phase-other).
 [player_contact_count]
 steam = 0x0050ab40
 gog = 0x00500f00
-recompiled = true
+args = ["ecx=phase-diplomat"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_war_count]
+steam = 0x0050ab90
+gog = 0x00500f50
+args = ["ecx=phase-diplomat", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_pact_count]
+steam = 0x0050ac10
+gog = 0x00500fd0
+args = ["ecx=phase-diplomat"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_alliances_with_count]
+steam = 0x0050ac60
+gog = 0x00501020
+args = ["ecx=phase-diplomat", "phase-other"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_allies_against_count]
+steam = 0x0050acb0
+gog = 0x00501070
+args = ["ecx=phase-diplomat", "phase-other"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_embassy_or_spy]
+steam = 0x0050b5a0
+gog = 0x00501910
+args = ["ecx=phase-diplomat", "phase-other"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_can_sign_pact]
+steam = 0x0050b5e0
+gog = 0x00501950
+args = ["ecx=phase-diplomat", "phase-other", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_can_sign_passage]
+steam = 0x0050b680
+gog = 0x005019f0
+args = ["ecx=phase-diplomat", "phase-other", "int32"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_can_sign_alliance]
+steam = 0x0050b6f0
+gog = 0x00501a60
+args = ["ecx=phase-diplomat", "phase-other", "phase-other", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_can_sign_embargo]
+steam = 0x0050b810
+gog = 0x00501b80
+args = ["ecx=phase-diplomat", "phase-other", "phase-other", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_can_trade_maps]
+steam = 0x0050b8c0
+gog = 0x00501c30
+args = ["ecx=phase-diplomat", "phase-other"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_can_trade_communications]
+steam = 0x0050b910
+gog = 0x00501c80
+args = ["ecx=phase-diplomat", "phase-other"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_shares_landmass]
+steam = 0x0050af60
+gog = 0x00501320
+args = ["ecx=phase-diplomat", "phase-other"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_trades_resource_with]
+steam = 0x0056a990
+gog = 0x0055e8e0
+args = ["ecx=phase-diplomat", "phase-other"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[diplomacy_item_lasts]
+steam = 0x0050c9d0
+gog = 0x00502d40
+args = ["one-of:0,1,2,3,4,5,6,7,8,9,10,11,-1", "one-of:0,1,2,-1", "int32"]
+returns = "al"
+level = "native"
 
 [diplomacy_screen_open]
 steam = 0x005355b0

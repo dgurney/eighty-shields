@@ -8,7 +8,9 @@ scenario's LEAD records (`docs/re/bic.md`), from which a game's players
 are set up. Addresses are Steam's, then GOG's (`docs/re/gog.md`).
 **[guess]** marks inference; everything else is read from the code of both
 releases, and the offsets were checked in the benchmark save
-(`saves/benchmark_civ3complete.SAV`), loaded, in both.
+(`saves/benchmark_civ3complete.SAV`), loaded, in both. Their diplomacy
+(embassies, treaties, alliances and the queries of them) is in
+`docs/re/diplomacy.md`.
 
 ## The object
 
@@ -107,11 +109,11 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `unknown_c30` | 0x0c30 | int32[32] | by other: slot 0x90 adds an amount where the sum stays above 0 |
 | `unknown_cb0` | 0x0cb0 | int32[32] | compared with 0x3c (0x004403f7) **[likely: the war weariness toward each player, which `player_war_weariness` averages and `player_update_war_weariness` updates]**; 44 against player 4 |
 | `at_war` | 0x0d30 | uint8[32] | by other, not 0 at war: the enemy scan tests it (0x0044b98f); declaring war sets it (0x0050bd2c). 1 for players 0 (the barbarians) and 4 |
-| `unknown_d50`, `unknown_d70`, `unknown_d90` | 0x0d50 | uint8[32] each | by other (0x00574e86, 0x00531bb4, 0x00531b70) |
+| `embassy`, `spy`, `unknown_d90` | 0x0d50, 0x0d70, 0x0d90 | uint8[32] each | by other: an embassy (set by 0x00577cd0, which the embassy mission calls), a spy planted (0x00531b10 sets it, 0x0050c950 clears it when the spy is caught) and 0x00531b70's (`docs/re/diplomacy.md`) |
 | `unknown_bb0`, `unknown_db0`, `unknown_e30` | | int32[32] each | by other |
 | `treaties` | 0x0f30 | uint32[32] | by other: bits, 2 a right of passage, which the path search's cost tests (`docs/re/map.md`, "The path search") **[community: C3X's `Relation_Treaties`]** |
 | `contact` | 0x0eb0 | uint32[32] | by other, bits: 1 contact (slot 0x80 negotiates only with those), 2, 4 and 0x20 are tested too. 1 for players 2 to 8 |
-| `unknown_fb0`, `unknown_1030` | 0x0fb0, 0x1030 | uint32[32] each | bit masks (0x0044329f, 0x0044330c) |
+| `alliances`, `embargoes` | 0x0fb0, 0x1030 | uint32[32] each | by the third player e: bit p of `alliances[e]` an alliance with p against e, of `embargoes[e]` an embargo with p against e (`docs/re/diplomacy.md`; 0x0044329f, 0x0044330c) |
 | `unknown_10b0` | 0x10b0 | int32[9][2] | copied from a dialog's list, the rest's second dwords zeroed (0x00420dfe) |
 | `custom_leader_name` to `custom_198` | 0x10fc | 0xb8 bytes | the custom leader and civilization, copied as 0x2e dwords from the new game's screen (0x005ae026; NewGame's `leader_name` to `unknown_198`); 0x004fed49 formats it as a name. The leader's title of a player takes `custom_gender` (0x11ac) where `custom_leader_name` (0x10fc, 0x20 bytes) is set, else its civilization's `leader_gender` (`player_leader_gender`, 0x00566280); its noun and adjective are `custom_noun` (0x115c) and `custom_adjective` (0x1184, 0x28 bytes each) where set, else its civilization's (RACE vtable slots 0x18 and 0x08; `player_civ_noun` and `player_civ_adjective`, which the capture of a city inlines). `custom_leader_title` (0x111c, 0x18 bytes) and `custom_formal_name` (0x1134, 0x28 bytes) by their place in NewGame |
 | `arrays_allocated` | 0x11b4 | uint8 | the arrays at 0x15dc to 0x15fc, 0x1614 and 0x1618 are allocated: their allocation sets it, their release clears it, and the record has them only with it set |
@@ -337,11 +339,12 @@ The table of its branches and the sessions that take them is in
    `worker_actions` has bit 1 (founds cities) keeps it, or in regicide one
    of ability 0x1d (a king, `unit_has_ability`), whatever its cities.
 3. Its contacts: for each other player in the game (by `players_id`),
-   its `unknown_d50` and `unknown_d70` of the other and the other's of it
-   are 0 (`players_unknown_d50`, `players_unknown_d70`) **[guess: what they
-   are]**. Its bits in `Game::human_players` and `player_bits` and its
-   race's in `Game::races` (0x6c, a bit per RACE of a player in the game)
-   are cleared.
+   its `embassy` and `spy` of the other and the other's of it
+   are 0 (`players_embassy`, `players_spy`: the embassies and the
+   planted spies, `docs/re/diplomacy.md`). Its bits in
+   `Game::human_players` and `player_bits` and its race's in
+   `Game::races` (0x6c, a bit per RACE of a player in the game) are
+   cleared.
 4. Its cities of any citizens are razed (`City_raze(killer, 1)`); its
    colonies and airbases removed (`colony_remove(0)`, `airfield_remove(0)`),
    then the trade network's resources recomputed where there was one

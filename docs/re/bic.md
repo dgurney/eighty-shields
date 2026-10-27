@@ -497,7 +497,7 @@ to 100, production 0 to 100), the flags 0, `unit_frequency` 1. It leaves
 | `icon` | 0x4c | int32 | 6 **[guess: the BIQ's advance icon]**; 0xcccccccc for Fascism |
 | `x`, `y` | 0x50 | int32 x2 | 82, 72: the tree's position |
 | `prerequisites` | 0x58 | int32[4] | techs, -1 for none; one field |
-| `flags` | 0x68 | uint32 | Espionage 0x20000 |
+| `flags` | 0x68 | uint32 | Espionage 0x20000. What the diplomacy reads (`docs/re/diplomacy.md`): 0x100 a mutual protection pact, 0x200 a right of passage, 0x400 a military alliance, 0x800 a trade embargo, 0x8000 the maps' trade and 0x10000 the communications' trade, each allowed where either player knows a tech of the flag (`player_knows_tech_with_flags`) |
 | `flavours` | 0x6c | uint32 | 0 if it or `flags` is not read |
 | `format` | 0x70 | int32 | 1; 0 if not read, which the reader converts (the flavours' bits 10 to 16 to 0 to 6) and makes 1 |
 

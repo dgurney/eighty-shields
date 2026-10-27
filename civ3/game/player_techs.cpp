@@ -56,7 +56,6 @@ CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_RECOMPILED(mp_send_research);
 CIV3_RECOMPILED(message_log_add_summary);
-CIV3_RECOMPILED(player_contact_count);
 CIV3_RECOMPILED(diplomacy_screen_open);
 CIV3_RECOMPILED(map_reveal);
 CIV3_RECOMPILED(city_upgrade_type);
@@ -343,7 +342,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 			summary(c, inner, globals::str_summary_wonder_obsolete);
 		}
 		if ((tech(c, t).flags() & tech_writing) &&
-		    static_cast<int32_t>(method_at(c, inner, civ3_player_contact_count, player_at(screen_player(c)))) > 0) {
+		    direct_at<players::contact_count>(c, inner, Player{c.mem, player_at(screen_player(c))}) > 0) {
 			if (multiplayer(c, inner)) {
 				const uint32_t pending = globals::mp_object + mp_pending;
 				rc::wr32(c.mem, pending, pending_writing);

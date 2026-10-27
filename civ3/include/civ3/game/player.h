@@ -189,15 +189,15 @@ struct PlayerLayout {
 	int32_t unknown_c30[32];           // 0x0c30
 	int32_t unknown_cb0[32];           // 0x0cb0, by other: the war weariness toward it [likely: players::war_weariness averages it]
 	uint8_t at_war[32];                // 0x0d30, by other: not 0 when at war
-	uint8_t unknown_d50[32];           // 0x0d50
-	uint8_t unknown_d70[32];           // 0x0d70
+	uint8_t embassy[32];               // 0x0d50, by other: an embassy with it (docs/re/diplomacy.md)
+	uint8_t spy[32];                   // 0x0d70, by other: a spy planted with it
 	uint8_t unknown_d90[32];           // 0x0d90
 	int32_t unknown_db0[32];           // 0x0db0
 	int32_t unknown_e30[32];           // 0x0e30, by other: the gold it pays the other a turn [likely: deals]
 	uint32_t contact[32];              // 0x0eb0, by other: Player::Contact bits
 	uint32_t treaties[32];             // 0x0f30, by other: bits, 2 a right of passage [community: C3X's]
-	uint32_t unknown_fb0[32];          // 0x0fb0
-	uint32_t unknown_1030[32];         // 0x1030
+	uint32_t alliances[32];            // 0x0fb0, by enemy: bit p, an alliance with p against it
+	uint32_t embargoes[32];            // 0x1030, by target: bit p, an embargo with p against it
 	int32_t unknown_10b0[9][2];        // 0x10b0
 	int32_t unknown_10f8;              // 0x10f8
 	// The new game's screen's custom leader and civilization (NewGame's
@@ -308,15 +308,15 @@ static_assert(offsetof(PlayerLayout, unknown_bb0) == 0x0bb0);
 static_assert(offsetof(PlayerLayout, unknown_c30) == 0x0c30);
 static_assert(offsetof(PlayerLayout, unknown_cb0) == 0x0cb0);
 static_assert(offsetof(PlayerLayout, at_war) == 0x0d30);
-static_assert(offsetof(PlayerLayout, unknown_d50) == 0x0d50);
-static_assert(offsetof(PlayerLayout, unknown_d70) == 0x0d70);
+static_assert(offsetof(PlayerLayout, embassy) == 0x0d50);
+static_assert(offsetof(PlayerLayout, spy) == 0x0d70);
 static_assert(offsetof(PlayerLayout, unknown_d90) == 0x0d90);
 static_assert(offsetof(PlayerLayout, unknown_db0) == 0x0db0);
 static_assert(offsetof(PlayerLayout, unknown_e30) == 0x0e30);
 static_assert(offsetof(PlayerLayout, contact) == 0x0eb0);
 static_assert(offsetof(PlayerLayout, treaties) == 0x0f30);
-static_assert(offsetof(PlayerLayout, unknown_fb0) == 0x0fb0);
-static_assert(offsetof(PlayerLayout, unknown_1030) == 0x1030);
+static_assert(offsetof(PlayerLayout, alliances) == 0x0fb0);
+static_assert(offsetof(PlayerLayout, embargoes) == 0x1030);
 static_assert(offsetof(PlayerLayout, unknown_10b0) == 0x10b0);
 static_assert(offsetof(PlayerLayout, unknown_10f8) == 0x10f8);
 static_assert(offsetof(PlayerLayout, custom_leader_name) == 0x10fc);
@@ -387,8 +387,8 @@ struct Player : View<Player, PlayerLayout> {
 	            research_turns, unknown_104, units_by_strategy, unknown_148, unknown_188, unit_count,
 	            military_unit_count, city_count, unknown_198, landmass_count, unknown_1a0, luxury_rate,
 	            science_rate, tax_rate, relations, unknown_b30, unknown_bb0, unknown_c30, unknown_cb0, at_war,
-	            unknown_d50, unknown_d70, unknown_d90, unknown_db0, unknown_e30, contact, treaties, unknown_fb0,
-	            unknown_1030, unknown_10b0, unknown_10f8, custom_leader_name, custom_leader_title,
+	            embassy, spy, unknown_d90, unknown_db0, unknown_e30, contact, treaties, alliances,
+	            embargoes, unknown_10b0, unknown_10f8, custom_leader_name, custom_leader_title,
 	            custom_formal_name, custom_noun, custom_adjective, custom_gender, custom_198, arrays_allocated, destroyed_by,
 	            unknown_11b8, airbase_count, unknown_11cc, radar_tower_count, outpost_count, unknown_11e4, password,
 	            next_city_name, unknown_130c, unknown_130d, unknown_1330, unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0,
@@ -605,6 +605,28 @@ void start_golden_age(rc::Cpu& c, Player p);
 void set_science_age(rc::Cpu& c, Player p, bool start);
 void update_cities_and_units(rc::Cpu& c, Player p);
 
+// The diplomacy's queries toward q (civ3/game/diplomacy.cpp,
+// docs/re/diplomacy.md): an embassy while at peace or a spy; whether a
+// mutual protection pact, a right of passage, an alliance or an embargo
+// against e may be signed, and whether maps or communications may be
+// traded; a landmass with cities of both, and a resource traded; the
+// players in the game it has contact with, is at war with, has a pact
+// with, is allied with `ally` against, and is allied with against e.
+bool embassy_or_spy(rc::Cpu& c, Player p, int32_t q);
+bool can_sign_pact(rc::Cpu& c, Player p, int32_t q, bool ignore_alliances);
+bool can_sign_passage(rc::Cpu& c, Player p, int32_t q, int32_t unread);
+bool can_sign_alliance(rc::Cpu& c, Player p, int32_t q, int32_t e, bool ignore_wars);
+bool can_sign_embargo(rc::Cpu& c, Player p, int32_t q, int32_t e, bool ignore_trade);
+bool can_trade_maps(rc::Cpu& c, Player p, int32_t q);
+bool can_trade_communications(rc::Cpu& c, Player p, int32_t q);
+bool shares_landmass(rc::Cpu& c, Player p, int32_t q);
+bool trades_resource_with(rc::Cpu& c, Player p, int32_t q);
+int32_t contact_count(rc::Cpu& c, Player p);
+int32_t war_count(rc::Cpu& c, Player p, bool with_contact_20);
+int32_t pact_count(rc::Cpu& c, Player p);
+int32_t alliances_with_count(rc::Cpu& c, Player p, int32_t ally);
+int32_t allies_against_count(rc::Cpu& c, Player p, int32_t e);
+
 // The barbarians' new camp on a random tile, on the barbarians
 // (civ3/game/world_turn.cpp, docs/re/map.md, "The world's turn").
 void place_barbarian_camp(rc::Cpu& c, Player p);
@@ -703,6 +725,12 @@ void new_government_available(rc::Cpu& c, gaddr<void> screen, int32_t tech);
 void confirm_revolution(rc::Cpu& c, gaddr<void> screen);
 } // namespace main_screen
 
+// Whether a deal's item of `kind` and `sub_kind` lasts over turns
+// (civ3/game/diplomacy.cpp); stdcall, its third argument unread.
+namespace diplomacy {
+bool item_lasts(rc::Cpu& c, int32_t kind, int32_t sub_kind, int32_t unread);
+} // namespace diplomacy
+
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::players::has_tech, player_has_tech);
@@ -776,3 +804,18 @@ CIV3_NATIVE(thiscall, civ3::players::capture_camp, player_capture_camp);
 CIV3_NATIVE(thiscall, civ3::players::spawn_at_capital, player_spawn_at_capital);
 CIV3_NATIVE(thiscall, civ3::players::can_do_worker_job, player_can_do_worker_job);
 CIV3_NATIVE(thiscall, civ3::players::has_resources_for_job, player_has_resources_for_job);
+CIV3_NATIVE(thiscall, civ3::players::embassy_or_spy, player_embassy_or_spy);
+CIV3_NATIVE(thiscall, civ3::players::can_sign_pact, player_can_sign_pact);
+CIV3_NATIVE(thiscall, civ3::players::can_sign_passage, player_can_sign_passage);
+CIV3_NATIVE(thiscall, civ3::players::can_sign_alliance, player_can_sign_alliance);
+CIV3_NATIVE(thiscall, civ3::players::can_sign_embargo, player_can_sign_embargo);
+CIV3_NATIVE(thiscall, civ3::players::can_trade_maps, player_can_trade_maps);
+CIV3_NATIVE(thiscall, civ3::players::can_trade_communications, player_can_trade_communications);
+CIV3_NATIVE(thiscall, civ3::players::shares_landmass, player_shares_landmass);
+CIV3_NATIVE(thiscall, civ3::players::trades_resource_with, player_trades_resource_with);
+CIV3_NATIVE(thiscall, civ3::players::contact_count, player_contact_count);
+CIV3_NATIVE(thiscall, civ3::players::war_count, player_war_count);
+CIV3_NATIVE(thiscall, civ3::players::pact_count, player_pact_count);
+CIV3_NATIVE(thiscall, civ3::players::alliances_with_count, player_alliances_with_count);
+CIV3_NATIVE(thiscall, civ3::players::allies_against_count, player_allies_against_count);
+CIV3_NATIVE(stdcall, civ3::diplomacy::item_lasts, diplomacy_item_lasts);
