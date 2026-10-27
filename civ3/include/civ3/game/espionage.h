@@ -1,4 +1,5 @@
-// Espionage (civ3/game/espionage_missions.cpp, docs/re/espionage.md): the missions of
+// Espionage (civ3/game/espionage_missions.cpp, espionage_outcomes.cpp,
+// docs/re/espionage.md): the missions of
 // the scenario's ESPN records, which a player's two espionage objects (the
 // diplomat's and the spy's, Espionage in player.h) run against another
 // player or a city of its.
@@ -26,6 +27,7 @@ struct EspionageChoice : View<EspionageChoice, EspionageChoiceLayout> {
 namespace espionage {
 
 // The missions, in the order of their ESPN records.
+namespace mission {
 enum Mission : int32_t {
 	establish_embassy = 0,
 	investigate_city = 1,
@@ -37,6 +39,7 @@ enum Mission : int32_t {
 	sabotage_production = 7,
 	expose_spy = 8,
 };
+} // namespace mission
 
 // The cost of a mission against a city: by its ESPN record's base cost and
 // the city or its owner, plus the distance from e's owner's nearest city by
@@ -70,6 +73,19 @@ bool start_propaganda(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageCh
 bool start_sabotage(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> choice);
 bool start_exposure(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> choice);
 
+// The missions' outcomes, which carry_out runs: each draws against the
+// mission's chance, then most draw for the result or for the spy being
+// exposed, and tell the two players.
+void establish_embassy(rc::Cpu& c, Espionage e);
+void investigate_city(rc::Cpu& c, Espionage e);
+void steal_tech(rc::Cpu& c, Espionage e);
+void steal_world_map(rc::Cpu& c, Espionage e);
+void plant_spy(rc::Cpu& c, Espionage e);
+void steal_plans(rc::Cpu& c, Espionage e);
+void spread_propaganda(rc::Cpu& c, Espionage e);
+void sabotage_production(rc::Cpu& c, Espionage e);
+void expose_spy(rc::Cpu& c, Espionage e);
+
 } // namespace espionage
 
 namespace players {
@@ -78,6 +94,13 @@ namespace players {
 // its mood toward q chooses one, which runs where e's kind may perform it
 // and q's government is not immune.
 void choose_espionage(rc::Cpu& c, Player p, Espionage e, int32_t q);
+// Its embassy with q (the embassy mission's, and the new game's set-up):
+// the tiles around q's capital revealed to it. False without the capital.
+bool establish_embassy(rc::Cpu& c, Player p, int32_t q);
+// A spy of `spy`'s caught by it: its count of spies caught, the spy's spy
+// in it lost (`by_spy`, a mission of the spy's kind), and an AI's war where
+// its roll says.
+void spy_caught(rc::Cpu& c, Player victim, int32_t spy, bool by_spy);
 
 } // namespace players
 
@@ -97,4 +120,15 @@ CIV3_NATIVE(thiscall, civ3::espionage::start_plans_theft, espionage_start_plans_
 CIV3_NATIVE(thiscall, civ3::espionage::start_propaganda, espionage_start_propaganda);
 CIV3_NATIVE(thiscall, civ3::espionage::start_sabotage, espionage_start_sabotage);
 CIV3_NATIVE(thiscall, civ3::espionage::start_exposure, espionage_start_exposure);
+CIV3_NATIVE(thiscall, civ3::espionage::establish_embassy, espionage_establish_embassy);
+CIV3_NATIVE(thiscall, civ3::espionage::investigate_city, espionage_investigate_city);
+CIV3_NATIVE(thiscall, civ3::espionage::steal_tech, espionage_steal_tech);
+CIV3_NATIVE(thiscall, civ3::espionage::steal_world_map, espionage_steal_world_map);
+CIV3_NATIVE(thiscall, civ3::espionage::plant_spy, espionage_plant_spy);
+CIV3_NATIVE(thiscall, civ3::espionage::steal_plans, espionage_steal_plans);
+CIV3_NATIVE(thiscall, civ3::espionage::spread_propaganda, espionage_spread_propaganda);
+CIV3_NATIVE(thiscall, civ3::espionage::sabotage_production, espionage_sabotage_production);
+CIV3_NATIVE(thiscall, civ3::espionage::expose_spy, espionage_expose_spy);
 CIV3_NATIVE(thiscall, civ3::players::choose_espionage, player_choose_espionage);
+CIV3_NATIVE(thiscall, civ3::players::establish_embassy, player_establish_embassy);
+CIV3_NATIVE(thiscall, civ3::players::spy_caught, player_spy_caught);

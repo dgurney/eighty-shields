@@ -84,6 +84,8 @@ happiness"). gen_overrides registers the kinds among its combined ones:
   people, the map's world size and the distance the nearest city leaves;
   the object is the player's, of either kind (its constructor's), set up
   against one of the world's cities at a chance and cost a start gives;
+- phase-spy-player: the player of such a world (a phase-spy's, the
+  object left unread);
 - spy-owner: the player of the phase-spy before it;
 - spy-target: another player of a phase-spy's world, which has a capital:
   never the player itself nor the barbarians, which no mission can target;
@@ -206,7 +208,9 @@ PLAYER_TURN_SLOTS = {0x44: "thiscall1", 0x48: "thiscall0", 0x70: "thiscall0", 0x
                      0x54: "thiscall3", 0x5C: "thiscall2", 0xA4: "thiscall2",
                      # and those that the AI's negotiations call (ai_diplomacy.cpp): whether a deal
                      # ends, negotiate_with, consider_trade and the alliances' peace.
-                     0x38: "thiscall3", 0x7C: "thiscall1", 0x94: "thiscall10", 0xA0: "thiscall1"}
+                     0x38: "thiscall3", 0x7C: "thiscall1", 0x94: "thiscall10", 0xA0: "thiscall1",
+                     # and roll_to_declare_war, which a spy caught calls (espionage_outcomes.cpp).
+                     0x8C: "thiscall1"}
 TYPE_SIZE, TYPE_REQUIRES_SUPPORT = 0x138, 0xD0
 UNIT_OWNER, UNIT_RACE, UNIT_ITEM, UNIT_READ, UNIT_X, UNIT_CONTAINER = 0x34, 0x38, 0x1C, 0x64, 0x24, 0x60
 LIST_SLOTS, LIST_LAST = 0x04, 0x10
@@ -307,7 +311,8 @@ SCENARIO_FLAVORS, GAME_BY_RANK, GAME_UNKNOWN_144 = 0x3E2C, 0xBC, 0x144
 # them at, the game's people, and the distance find_nearest_city leaves.
 SCENARIO_ESPIONAGE, ESPN_SIZE, ESPN_PERFORMED_BY, ESPN_BASE_COST = 0xBC0, 0xEC, 0xE4, 0xE8
 SCENARIO_CULTURES, CULT_SIZE, CULT_PROPAGANDA, CULTS = 0xBB4, 0x5C, 0x44, 4
-GOV_IMMUNE_TO, GOV_DIPLOMAT_LEVEL, GOV_SPY_LEVEL = 0x190, 0x194, 0x198
+GOV_IMMUNE_TO, GOV_DIPLOMAT_LEVEL, GOV_SPY_LEVEL, GOV_RELATIONS = 0x190, 0x194, 0x198, 0x19C
+RELATION_SIZE = 0xC
 PLAYER_ESPIONAGE, ESPIONAGE_SIZE = 0x1848, 0x3C
 SPY_FIELDS = {"unknown_1a0": (0x1A0, "players_unknown_1a0"), "unit_count": (0x18C, "players_unit_count"),
               "race": (0x20, "players_race"), "culture": (0x181C + 0x20, "players_culture+0x20")}
@@ -322,10 +327,10 @@ KINDS = {"turn-city": len(TURN_WORLDS), "turn-player": len(TURN_WORLDS), "turn-k
          "deal-good": DEAL_GOOD_EDGES, "triple-list": 1, "triple-node": 1, "phase-negotiator": PHASE_EDGES,
          "phase-valuer": PHASE_EDGES, "trade-list": TRADE_EDGES, "phase-good": 2, "phase-city-id": 2,
          "phase-unit-id": 2, "phase-trader": PHASE_EDGES, "phase-spy": PHASE_EDGES, "espionage-mission": SPY_EDGES,
-         "espionage-choice": 1, "spy-owner": 1, "spy-city-id": 2, "spy-target": 2}
+         "espionage-choice": 1, "spy-owner": 1, "spy-city-id": 2, "spy-target": 2, "phase-spy-player": PHASE_EDGES}
 FIRST = ("turn-city", "turn-player", "phase-player", "phase-id", "phase-main-screen", "phase-city", "phase-map",
          "phase-diplomat", "phase-reviewer", "phase-dealer", "triple-list", "phase-negotiator", "phase-valuer",
-         "phase-trader", "phase-spy")
+         "phase-trader", "phase-spy", "phase-spy-player")
 # The callbacks: the tables' key_index of a cities' world, and the
 # civilizations' has_trait.
 GUESTS = {"turn-city": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None)),
@@ -346,6 +351,7 @@ GUESTS["phase-negotiator"] = GUESTS["phase-id"]
 GUESTS["phase-valuer"] = GUESTS["phase-id"]
 GUESTS["phase-trader"] = GUESTS["phase-id"]
 GUESTS["phase-spy"] = GUESTS["phase-id"]
+GUESTS["phase-spy-player"] = GUESTS["phase-id"]
 # The player's slots of two arguments (PLAYER_TURN_SLOTS), in every phase
 # world.
 for _kind in [k for k in GUESTS if k.startswith("phase-")]:
@@ -547,6 +553,21 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     return city
 
 
+def player_vtable(rng: random.Random, lay, st, guests) -> int:
+    """A phase-player's vtable, whose methods that the phase and the start
+    of its turn call are callbacks."""
+    words = [rng.getrandbits(32) for _ in range(PLAYER_SLOTS)]
+    for slot in PLAYER_METHODS:
+        words[slot // 4] = guests["thiscall0"].entry
+    words[PLAYER_DISBAND // 4] = guests["player_unit_to_disband"].entry
+    words[PLAYER_CHOOSE_RESEARCH // 4] = guests["player_choice_of_research"].entry
+    words[PLAYER_BEST_GOVERNMENT // 4] = guests["thiscall0"].entry
+    # The slots that the start of its turn and the review of its units call.
+    for slot, guest in PLAYER_TURN_SLOTS.items():
+        words[slot // 4] = guests[guest].entry
+    return place(lay, st, b"".join(struct.pack("<I", w) for w in words))
+
+
 def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, edge: int | None) -> int:
     """A phase-player's world (the module's doc), and the player."""
     make_world(rng, lay, st, places, guests, ctx, None)
@@ -566,16 +587,7 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
         st.write(base + PLAYER_CONTACT, b"".join(struct.pack("<I", rng.getrandbits(32) & rng.choice((0, 1, 0x41, M32)))
                                                  for _ in range(32)))
         st.write(base + PLAYER_D90, bytes(rng.choice((0, 0, 1, 7)) for _ in range(32)))
-    words = [rng.getrandbits(32) for _ in range(PLAYER_SLOTS)]
-    for slot in PLAYER_METHODS:
-        words[slot // 4] = guests["thiscall0"].entry
-    words[PLAYER_DISBAND // 4] = guests["player_unit_to_disband"].entry
-    words[PLAYER_CHOOSE_RESEARCH // 4] = guests["player_choice_of_research"].entry
-    words[PLAYER_BEST_GOVERNMENT // 4] = guests["thiscall0"].entry
-    # The slots that the start of its turn and the review of its units call.
-    for slot, guest in PLAYER_TURN_SLOTS.items():
-        words[slot // 4] = guests[guest].entry
-    w32(st, player, place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
+    w32(st, player, player_vtable(rng, lay, st, guests))
     game = places["game"]
     turn = rng.randrange(100)
     w32(st, game + cq.GAME_TURN, turn)
@@ -994,7 +1006,7 @@ def place_fields(rng: random.Random, lay, st, fields: list[bytes], stride: int) 
     return a
 
 
-def espionage_world(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, player: int) -> int:
+def espionage_world(rng: random.Random, lay, st, places: dict[str, int], guests, q: dict, k: int, player: int) -> int:
     """What espionage reads of a phase-spy's world (the module's doc), and
     the espionage object."""
     scenario = places["scenario"]
@@ -1007,16 +1019,32 @@ def espionage_world(rng: random.Random, lay, st, places: dict[str, int], q: dict
         w32(st, g + GOV_IMMUNE_TO, rng.choice((-1, -1, -1, rng.randrange(9))))
         w32(st, g + GOV_DIPLOMAT_LEVEL, rng.randrange(4))
         w32(st, g + GOV_SPY_LEVEL, rng.randrange(4))
+        # Its relations to each government, whose bribery modifier
+        # propaganda reads.
+        w32(st, g + GOV_RELATIONS, place(lay, st, b"".join(
+            struct.pack("<Iii", 0xCDCDCDCD, rng.choice((-30, -10, 0, 10, 35)), rng.choice((-5, 0, 5)))
+            for _ in range(GOVS))))
     for j in range(cq.PLAYERS):
         base = places["players"] + cq.PLAYER_SIZE * j
         values = {"unknown_1a0": rng.choice((0, 3, 10, 40)), "unit_count": rng.choice((0, 1, 5, 40)),
-                  "race": rng.randrange(cq.PLAYERS),
+                  "race": 0,
                   "culture": rng.choice((1, 100, 2000, 30000)) if rng.random() < 0.97 else 0}
         for field, (off, named) in SPY_FIELDS.items():
             w32(st, base + off, values[field])
             name, _, extra = named.partition("+")
             if name in places:
                 w32(st, places[name] + int(extra or "0", 16) + cq.PLAYER_SIZE * j, values[field])
+    # Every player's vtable, as the victim of a spy caught calls its slot
+    # roll_to_declare_war, and the cities' citizens, whom propaganda courts,
+    # as many as their size.
+    for j in range(cq.PLAYERS):
+        if j != k:
+            w32(st, places["players"] + cq.PLAYER_SIZE * j, player_vtable(rng, lay, st, guests))
+    for a in q["cities"]:
+        data = citizens(rng, lay, st, 4)
+        st.write(a + CITY_CITIZENS, data)
+        last = struct.unpack_from("<i", data, 0x10)[0]
+        w32(st, a + cq.CITY["size"][0], max(last + 1, 1))
     # The others' capitals, which the starts set missions up against: a
     # player without one has no cities, and is out of the game.
     cities = len(q["cities"])
@@ -1412,11 +1440,12 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         diplomacy_world(rng, lay, st, places, q)
         value_world(rng, lay, st, places, q, ctx["phase-id"])
         return player
-    if base == "phase-spy":
+    if base in ("phase-spy", "phase-spy-player"):
         player = phase_world(rng, lay, st, places, guests, ctx, edge)
         q = ctx["city-query"]
         diplomacy_world(rng, lay, st, places, q)
-        return espionage_world(rng, lay, st, places, q, ctx["phase-id"], player)
+        e = espionage_world(rng, lay, st, places, guests, q, ctx["phase-id"], player)
+        return e if base == "phase-spy" else player
     if base == "spy-target":
         if "phase-id" not in ctx:
             raise RuntimeError("a spy-target argument needs a phase-spy before it")

@@ -1433,6 +1433,53 @@ espionage_level_cost = { steam = 0x00689684, gog = 0x0066c594, size = 0xc }
 espionage_government_chance = { steam = 0x00689690, gog = 0x0066c5a0, size = 0x10 }
 espionage_level_chance = { steam = 0x006896a0, gog = 0x0066c5b0, size = 0xc }
 
+# The missions' outcomes (civ3/game/espionage_outcomes.cpp, #210): their
+# script keys and the "_EXPOSED" a key ends with where the spy is exposed,
+# the scenario's names of the city levels, the embassy's picture, and the
+# spy, the victim and the city that the science advisor offers a stolen
+# tech from.
+str_espionage_embassy_success = { steam = 0x007477c8, gog = 0x0072a7d0, size = 44 }
+str_espionage_foreign_embassy = { steam = 0x007477a0, gog = 0x0072a7a8, size = 38 }
+str_espionage_investigation_success = { steam = 0x007477f4, gog = 0x0072a7fc, size = 43 }
+str_espionage_steal_tech_success = { steam = 0x007478b8, gog = 0x0072a8c0, size = 37 }
+str_espionage_steal_tech_unable = { steam = 0x00747894, gog = 0x0072a89c, size = 36 }
+str_espionage_steal_tech_failure = { steam = 0x0074786c, gog = 0x0072a874, size = 37 }
+str_espionage_steal_tech_caught = { steam = 0x00747840, gog = 0x0072a848, size = 44 }
+str_espionage_caught_stealing_tech = { steam = 0x00747820, gog = 0x0072a828, size = 31 }
+str_espionage_steal_map_success = { steam = 0x00747960, gog = 0x0072a968, size = 42 }
+str_espionage_steal_map_failure = { steam = 0x00747934, gog = 0x0072a93c, size = 42 }
+str_espionage_steal_map_caught = { steam = 0x00747900, gog = 0x0072a908, size = 49 }
+str_espionage_caught_stealing_map = { steam = 0x007478e0, gog = 0x0072a8e8, size = 30 }
+str_espionage_plant_spy_success = { steam = 0x007479cc, gog = 0x0072a9d4, size = 37 }
+str_espionage_plant_spy_failure = { steam = 0x007479a4, gog = 0x0072a9ac, size = 37 }
+str_espionage_caught_spy = { steam = 0x0074798c, gog = 0x0072a994, size = 22 }
+str_espionage_steal_plans_success = { steam = 0x00747a90, gog = 0x0072aa98, size = 38 }
+str_espionage_exposed = { steam = 0x00747a84, gog = 0x0072aa8c, size = 9 }
+str_espionage_caught_stealing_plans_success = { steam = 0x00747a5c, gog = 0x0072aa64, size = 40 }
+str_espionage_steal_plans_failure = { steam = 0x00747a34, gog = 0x0072aa3c, size = 38 }
+str_espionage_caught_stealing_plans = { steam = 0x00747a14, gog = 0x0072aa1c, size = 32 }
+str_espionage_missed_stealing_plans = { steam = 0x007479f4, gog = 0x0072a9fc, size = 32 }
+str_espionage_propaganda_success = { steam = 0x00747b2c, gog = 0x0072ab34, size = 46 }
+str_espionage_missed_propaganda_lost_city = { steam = 0x00747b04, gog = 0x0072ab0c, size = 38 }
+str_espionage_propaganda_failure = { steam = 0x00747ad4, gog = 0x0072aadc, size = 46 }
+str_espionage_missed_propaganda = { steam = 0x00747ab8, gog = 0x0072aac0, size = 28 }
+str_espionage_sabotage_success = { steam = 0x00747be8, gog = 0x0072abf0, size = 46 }
+str_espionage_sabotage_failure = { steam = 0x00747bb8, gog = 0x0072abc0, size = 46 }
+str_espionage_caught_sabotaging_success = { steam = 0x00747b94, gog = 0x0072ab9c, size = 36 }
+str_espionage_caught_sabotaging = { steam = 0x00747b78, gog = 0x0072ab80, size = 28 }
+str_espionage_missed_sabotaging = { steam = 0x00747b5c, gog = 0x0072ab64, size = 28 }
+str_espionage_expose_spy_success = { steam = 0x00747ca8, gog = 0x0072acb0, size = 38 }
+str_espionage_caught_exposing_spy_success = { steam = 0x00747c80, gog = 0x0072ac88, size = 39 }
+str_espionage_expose_spy_failure = { steam = 0x00747c58, gog = 0x0072ac60, size = 38 }
+str_espionage_caught_exposing_spy = { steam = 0x00747c38, gog = 0x0072ac40, size = 31 }
+str_espionage_missed_exposing_spy = { steam = 0x00747c18, gog = 0x0072ac20, size = 31 }
+scenario_city_level_names = { steam = 0x009e99ec, gog = 0x009c71ec, size = 0x60 }
+embassy_picture = { steam = 0x00b60f18, gog = 0x00b3e718 }
+advisor_spy = { steam = 0x00cb6cec, gog = 0x00c94494 }
+advisor_victim = { steam = 0x00cb6cc8, gog = 0x00c94470 }
+advisor_city = { steam = 0x00cb5828, gog = 0x00c92fd0 }
+players_unknown_d90 = { steam = 0x00a76428, gog = 0x00a53c28, size = 0x20 }
+
 [imports]
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
             "GetEnvironmentStrings", "GetEnvironmentStringsW", "GetLastError", "GetModuleFileNameA",
@@ -12248,7 +12295,7 @@ level = "native"
 # (on an object it does not read [guess]), the AI's cities to spread
 # propaganda in and to sabotage (the player's slots 0x68 and 0x6c, called
 # directly), the network's mission sent to the host, and the missions'
-# outcomes (#210).
+# outcomes (#210, at the end).
 [culture_opinion]
 steam = 0x005023c0
 gog = 0x004f8c50
@@ -12272,44 +12319,108 @@ recompiled = true
 [espionage_establish_embassy]
 steam = 0x00530b20
 gog = 0x00526870
-recompiled = true
+args = ["ecx=phase-spy"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [espionage_investigate_city]
 steam = 0x00530eb0
 gog = 0x00526c00
-recompiled = true
+args = ["ecx=phase-spy"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [espionage_steal_tech]
 steam = 0x00531050
 gog = 0x00526da0
-recompiled = true
+args = ["ecx=phase-spy"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [espionage_steal_world_map]
 steam = 0x00531710
 gog = 0x00527470
-recompiled = true
+args = ["ecx=phase-spy"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [espionage_plant_spy]
 steam = 0x00531b10
 gog = 0x00527870
-recompiled = true
+args = ["ecx=phase-spy"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
+# GOG's build copies the keys these append whole, past a null among random
+# bytes: the keys keep the image's strings.
 [espionage_steal_plans]
 steam = 0x00531e50
 gog = 0x00527bb0
-recompiled = true
+args = ["ecx=phase-spy"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_steal_plans_success = "image", str_espionage_steal_plans_failure = "image", str_espionage_exposed = "image" }
+returns = "none"
+level = "native"
 
 [espionage_spread_propaganda]
 steam = 0x00532290
 gog = 0x00527fc0
-recompiled = true
+args = ["ecx=phase-spy"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [espionage_sabotage_production]
 steam = 0x005326b0
 gog = 0x005283e0
-recompiled = true
+args = ["ecx=phase-spy"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_sabotage_success = "image", str_espionage_sabotage_failure = "image", str_espionage_exposed = "image" }
+returns = "none"
+level = "native"
 
 [espionage_expose_spy]
 steam = 0x00532b20
 gog = 0x00528800
+args = ["ecx=phase-spy"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", str_espionage_expose_spy_success = "image", str_espionage_expose_spy_failure = "image", str_espionage_exposed = "image" }
+returns = "none"
+level = "native"
+
+# An embassy opened, and the incident of a spy caught (#210).
+[player_establish_embassy]
+steam = 0x00577cd0
+gog = 0x0056b7d0
+args = ["ecx=phase-spy-player", "spy-target"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+
+[player_spy_caught]
+steam = 0x0050c950
+gog = 0x00502cc0
+args = ["ecx=phase-spy-player", "spy-target", "bool"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+# What the outcomes call: a player's leader's title and pronoun (into a
+# buffer of the size given), and the AI's tech of another's it values most
+# (slot 0x64, called directly).
+[player_leader_title]
+steam = 0x005661d0
+gog = 0x0055a2c0
+recompiled = true
+
+[player_leader_pronoun]
+steam = 0x005660b0
+gog = 0x0055a1a0
+recompiled = true
+
+[player_best_tech_from]
+steam = 0x0044c540
+gog = 0x0044a5b0
 recompiled = true

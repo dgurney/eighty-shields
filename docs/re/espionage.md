@@ -122,3 +122,37 @@ The tables of the levels (0x00689684 / 0x0066c594: 100, 150, 200; then
 -30, 0, 10, 25 by a government's level; then -20, 0, 10 by the level) are
 read where the original reads them, as an index out of range reads on
 past them.
+
+## The outcomes
+
+`espionage_carry_out` runs one of these after the payment, on the
+mission's record (`civ3/game/espionage_outcomes.cpp`, native in both
+releases; the code is the same but for the frames and GOG's string
+copies). Each first draws `rand_int(100)` against the record's chance
+(propaganda instead draws for each citizen). "Told" is the spy's person on
+the screen, on the game's popup; "the log" the victim's person on the
+screen, in the message log. A key the outcome builds in `temp_str` is the
+mission's key, with "_EXPOSED" appended where the spy is exposed.
+
+| Function | Steam / GOG | What |
+|---|---|---|
+| `espionage_establish_embassy` | 0x00530b20 / 0x00526870 | an embassy both ways (`player_establish_embassy`); the spy's person sees the city on a popup of its own with the embassy's picture (0x00b60f18) and its leader's title, the victim's adjective, the city's level and name, then the city (`city_zoom_to`); the victim's in the log ("ESPIONAGE_FOREIGN_EMBASSY_ESTABLISHED"). A failure is silent |
+| `espionage_investigate_city` | 0x00530eb0 / 0x00526c00 | the 21 tiles around the city revealed to the spy (`map_wrap_x`, `_y`, `sight_reveal_tile`); told, then the city. A failure is silent |
+| `espionage_steal_tech` | 0x00531050 / 0x00526da0 | failed: caught (below). Else at a second draw of 80 or more told it failed; else a tech the victim knows and the spy doesn't, of an era not -1, the first in the TECH records' order: none, told it was unable; one, told it succeeded, then an AI takes the tech of the victim's it values most (`player_best_tech_from`, slot 0x64 called directly; none for -1) by `player_unlock_technology` (or the network's), a person on the screen picks it on the science advisor (`advisors_open(5)`) with the victim's era set to its own meanwhile and the spy, victim and city in 0x00cb6cec, 0x00cb6cc8 and 0x00cb5828 |
+| `espionage_steal_world_map` | 0x00531710 / 0x00527470 | failed: caught. Else at a second draw under 80 the victim's map revealed to the spy (`player_reveal_map(spy, 0)`) and told; else told it failed |
+| `espionage_plant_spy` | 0x00531b10 / 0x00527870 | where no spy of its was caught there (`unknown_d90[victim]`) and the draw succeeds: `spy[victim]` set, the victim's capital's tile revealed to it, told. Else the incident (below), `unknown_d90[victim]` set, told or the log ("ESPIONAGE_CAUGHT_MOLE") |
+| `espionage_steal_plans` | 0x00531e50 / 0x00527bb0 | a success sets the spy's contact bit 0x40 toward the victim (in a network game where either is a person, sent through the network instead), and is exposed at a second draw under 10; a failure is always exposed. Exposed: the log ("..._CAUGHT_STEALING_PLANS", with "_SUCCESS" after a success), then the incident; else the log that the spy was missed. Told the key built, with the victim's leader's pronoun (`player_leader_pronoun`) after a success |
+| `espionage_spread_propaganda` | 0x00532290 / 0x00527fc0 | each citizen draws against the chance less 5 a unit in the city (`count_units_at(x, y, 4, -1, 0, -1)`), 40 in the capital, 20 for an improvement of flag 0x80, 10 for status bit 2, plus 10 for bit 1, the bribery modifier of the spy's government against the victim's and 20 for a citizen of the spy's race, between 0 and 95. Three in four won (100 × won / the city's size, which divides by 0 for none): the city captured (`player_capture_city(city, 0, 1, 1)`), and where it stayed the victim's, or lost, its `propaganda_unhappy` at least the citizens won and its happiness recomputed; told, or the log |
+| `espionage_sabotage_production` | 0x005326b0 / 0x005283e0 | a success halves the city's shields, but no lower than its order's cost (`city_order_cost`, asked twice where it is the lower), and is exposed at a second draw under 20; a failure is always exposed. Exposed: the log, then the incident; else the log that the spy was missed. Told with the order's name |
+| `espionage_expose_spy` | 0x00532b20 / 0x00528800 | nothing without the city or the spy's own capital. Where the victim has a spy in the spy's player and the draw succeeds, that spy is lost (the victim's `spy[spy]` cleared) and the mission exposed at a second draw under 10; else always exposed. As steal plans' after |
+| `player_establish_embassy(q)` | 0x00577cd0 / 0x0056b7d0 | `embassy[q]` set; the 21 tiles around q's capital revealed to it, with the map's wrap inlined. False without the capital. The new game's set-up calls it too (0x005ade30, 0x005afa50) |
+| `player_spy_caught(spy, by_spy)` | 0x0050c950 / 0x00502cc0 | the incident, on the victim: `relations[spy][4]` (spies caught) plus 1; for a mission of kind 2 the spy's `spy[victim]` cleared; an AI victim declares war (`player_declare_war(spy, 0)`) where its slot 0x8c (`roll_to_declare_war`) says |
+
+The incident and its messages are the same for the thefts of a tech and
+of the map: the incident, then told (the capital, the city, the victim's
+leader's title and name, "..._FAILURE_CAUGHT"), or the log (the spy's
+leader's title, name and noun, "ESPIONAGE_CAUGHT_STEALING_...").
+
+`unknown_d90[q]` marks a spy caught planting in q, after which no spy can
+be planted there; the player's turn clears it at one draw in 3
+(`docs/re/players.md`).

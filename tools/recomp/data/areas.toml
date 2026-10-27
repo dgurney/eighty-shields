@@ -273,6 +273,26 @@ entries = ["diplomacy_by_affinity", "diplomacy_item_lasts", "player_ai_choose_wa
            "player_trades_resource_with", "player_unit_value", "player_war_count", "player_war_target_value",
            "player_would_yield_to_demand"]
 
+# Espionage (#207, docs/re/espionage.md): the AI's choice of a mission,
+# the missions' starts, cost, level, set-up and payment, their outcomes, an
+# embassy opened and a spy caught: the functions of
+# civ3/game/espionage_missions.cpp and espionage_outcomes.cpp, seeded by
+# the start (0x00532ff0), the payment (0x00530930) and the AI's choice
+# (0x00446f60), and named here so that the espionage screen's calls of the
+# cost and the new game's of the embassy don't take them elsewhere.
+[subsystems.espionage]
+title = "espionage"
+issue = 207
+entries = ["espionage_start", "espionage_carry_out", "player_choose_espionage", "espionage_cost",
+           "espionage_choose_level", "espionage_set_up", "espionage_start_embassy",
+           "espionage_start_investigation", "espionage_start_tech_theft", "espionage_start_map_theft",
+           "espionage_start_planting", "espionage_start_plans_theft", "espionage_start_propaganda",
+           "espionage_start_sabotage", "espionage_start_exposure", "espionage_establish_embassy",
+           "espionage_investigate_city", "espionage_steal_tech", "espionage_steal_world_map",
+           "espionage_plant_spy", "espionage_steal_plans", "espionage_spread_propaganda",
+           "espionage_sabotage_production", "espionage_expose_spy", "player_establish_embassy",
+           "player_spy_caught"]
+
 # Territory and visibility (#171, docs/re/map.md, "Territory", and
 # docs/re/players.md, "Sight" and "Trespassers"): the borders'
 # recomputation, a tile's change of hands, the bounce of trespassing units,

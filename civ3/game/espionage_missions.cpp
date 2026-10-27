@@ -60,15 +60,6 @@ CIV3_RECOMPILED(player_ai_propaganda_target);
 CIV3_RECOMPILED(player_ai_sabotage_target);
 CIV3_RECOMPILED(mp_send_espionage);
 CIV3_RECOMPILED(message_log_refresh);
-CIV3_RECOMPILED(espionage_establish_embassy);
-CIV3_RECOMPILED(espionage_investigate_city);
-CIV3_RECOMPILED(espionage_steal_tech);
-CIV3_RECOMPILED(espionage_steal_world_map);
-CIV3_RECOMPILED(espionage_plant_spy);
-CIV3_RECOMPILED(espionage_steal_plans);
-CIV3_RECOMPILED(espionage_spread_propaganda);
-CIV3_RECOMPILED(espionage_sabotage_production);
-CIV3_RECOMPILED(espionage_expose_spy);
 
 namespace {
 
@@ -80,7 +71,6 @@ using civ3::Player;
 using civ3::gaddr;
 using rc::Cpu;
 namespace globals = civ3::globals;
-namespace mission = civ3::espionage;
 
 constexpr uint32_t none = 0xFFFFFFFFu;
 constexpr uint32_t player_size = sizeof(Player::Layout);
@@ -235,7 +225,7 @@ void choice_text(Cpu& c, uint32_t depth, const Espionage& e, uint32_t name, int3
 	append(c, globals::str_space);
 	append(c, globals::str_open_paren);
 	const uint32_t digits = c.esp - at;
-	civ3::call_at(c, depth, civ3__itoa, {u32(civ3::direct_at<mission::cost>(c, depth, e, m, city)), digits, 10});
+	civ3::call_at(c, depth, civ3__itoa, {u32(civ3::direct_at<civ3::espionage::cost>(c, depth, e, m, city)), digits, 10});
 	append(c, digits);
 	append(c, globals::str_space);
 	append(c, civ3::method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
@@ -251,8 +241,8 @@ bool go(Cpu& c, uint32_t depth, const Espionage& e, int32_t chance, int32_t city
 		                {u32(chance), u32(city), none, u32(cost), u32(m), u32(e.kind())});
 		return true;
 	}
-	civ3::direct_at<mission::set_up>(c, depth, e, chance, city, -1, cost, m);
-	civ3::direct_at<mission::carry_out>(c, depth, e);
+	civ3::direct_at<civ3::espionage::set_up>(c, depth, e, chance, city, -1, cost, m);
+	civ3::direct_at<civ3::espionage::carry_out>(c, depth, e);
 	return true;
 }
 
@@ -292,7 +282,7 @@ bool start_on_player(Cpu& c, Espionage e, int32_t target, int32_t m, int32_t cha
 	}
 	if (target < 0) return false;
 	const int32_t city = capital(c, target);
-	const int32_t cost = civ3::direct_at<mission::cost>(c, depth, e, m, city);
+	const int32_t cost = civ3::direct_at<civ3::espionage::cost>(c, depth, e, m, city);
 	return go(c, depth, e, chance, city, cost, m);
 }
 
@@ -309,7 +299,7 @@ bool start_theft(Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> cho
 	// GOG's are its argument slots of the target and the choice, which it has
 	// read by then.
 	const gaddr<int32_t> cost{c.esp + civ3::off(-8u, 4)}, chance{c.esp + civ3::off(-4u, 8)};
-	if (civ3::direct_at<mission::choose_level>(c, depth, e, m, capital(c, target), cost, chance, choice) < 0)
+	if (civ3::direct_at<civ3::espionage::choose_level>(c, depth, e, m, capital(c, target), cost, chance, choice) < 0)
 		return false;
 	return go(c, depth, e, Field<int32_t>(c.mem, chance.addr), capital(c, target), Field<int32_t>(c.mem, cost.addr), m);
 }
@@ -374,22 +364,22 @@ int32_t cost(rc::Cpu& c, Espionage e, int32_t m, int32_t id) {
 	const int32_t size = city.population().size();
 	int32_t base = 0;
 	switch (m) {
-	case establish_embassy: base = plus(record(c, m).base_cost(), size); break;
-	case investigate_city: base = times(record(c, m).base_cost(), size); break;
-	case steal_tech: {
+	case mission::establish_embassy: base = plus(record(c, m).base_cost(), size); break;
+	case mission::investigate_city: base = times(record(c, m).base_cost(), size); break;
+	case mission::steal_tech: {
 		const auto sizes = Ptr<biq::WorldSize>(c.mem, globals::scenario_world_sizes);
 		const int32_t rate = sizes[u32(Field<int32_t>(c.mem, globals::map_world_size))].tech_rate();
 		base = times(times(of<int32_t>(c, globals::players_unknown_1a0, city.owner()), rate), record(c, m).base_cost()) / 100;
 		break;
 	}
-	case steal_world_map: {
+	case mission::steal_world_map: {
 		const Map map = the_map(c);
 		base = times(plus(map.width(), map.height()) / 2, record(c, m).base_cost());
 		break;
 	}
-	case plant_spy: base = record(c, m).base_cost(); break;
-	case steal_plans: base = times(of<int32_t>(c, globals::players_unit_count, city.owner()), record(c, m).base_cost()); break;
-	case propaganda: {
+	case mission::plant_spy: base = record(c, m).base_cost(); break;
+	case mission::steal_plans: base = times(of<int32_t>(c, globals::players_unit_count, city.owner()), record(c, m).base_cost()); break;
+	case mission::propaganda: {
 		const int32_t v = times(record(c, m).base_cost(), size);
 		const auto culture = [&](int32_t q) { return int32_t{of<int32_t>(c, globals::players_culture + 0x20, q)}; };
 		const int32_t treasuries =
@@ -398,8 +388,8 @@ int32_t cost(rc::Cpu& c, Espionage e, int32_t m, int32_t id) {
 		base = plus(cultures, plus(v, treasuries));
 		break;
 	}
-	case sabotage_production: base = times(record(c, m).base_cost(), city.shields()); break;
-	case expose_spy: base = record(c, m).base_cost(); break;
+	case mission::sabotage_production: base = times(record(c, m).base_cost(), city.shields()); break;
+	case mission::expose_spy: base = record(c, m).base_cost(); break;
 	default: break;
 	}
 	call_at(c, cost_depth, civ3_find_nearest_city, {u32(int32_t{city.x()}), u32(int32_t{city.y()}), u32(e.owner()), none, none, none, 0});
@@ -478,33 +468,40 @@ void carry_out(rc::Cpu& c, Espionage e) {
 	                              : minus(static_cast<int32_t>(time % split_none), split_none_offset);
 	of<int32_t>(c, globals::players_gold_key, owner) = key;
 	of<int32_t>(c, globals::players_gold_rest, owner) = minus(total, key);
-	static constexpr rc::HostFn outcomes[9] = {
-		civ3_espionage_establish_embassy, civ3_espionage_investigate_city,   civ3_espionage_steal_tech,
-		civ3_espionage_steal_world_map,   civ3_espionage_plant_spy,          civ3_espionage_steal_plans,
-		civ3_espionage_spread_propaganda, civ3_espionage_sabotage_production, civ3_espionage_expose_spy};
-	if (u32(e.mission()) < 9) method_at(c, depth, outcomes[e.mission()], e.addr);
+	switch (e.mission()) {
+	case mission::establish_embassy: direct_at<espionage::establish_embassy>(c, depth, e); break;
+	case mission::investigate_city: direct_at<espionage::investigate_city>(c, depth, e); break;
+	case mission::steal_tech: direct_at<espionage::steal_tech>(c, depth, e); break;
+	case mission::steal_world_map: direct_at<espionage::steal_world_map>(c, depth, e); break;
+	case mission::plant_spy: direct_at<espionage::plant_spy>(c, depth, e); break;
+	case mission::steal_plans: direct_at<espionage::steal_plans>(c, depth, e); break;
+	case mission::propaganda: direct_at<espionage::spread_propaganda>(c, depth, e); break;
+	case mission::sabotage_production: direct_at<espionage::sabotage_production>(c, depth, e); break;
+	case mission::expose_spy: direct_at<espionage::expose_spy>(c, depth, e); break;
+	default: break;
+	}
 	// GOG's tail-jumps to it.
 	method_at(c, civ3::off(depth, 0), civ3_message_log_refresh, globals::message_log);
 }
 
 bool start(rc::Cpu& c, Espionage e, int32_t m, int32_t target, gaddr<EspionageChoice> choice) {
 	switch (m) {
-	case establish_embassy: return direct<start_embassy>(c, e, target, choice);
-	case investigate_city: return direct<start_investigation>(c, e, target, choice);
-	case steal_tech: return direct<start_tech_theft>(c, e, target, choice);
-	case steal_world_map: return direct<start_map_theft>(c, e, target, choice);
-	case plant_spy: return direct<start_planting>(c, e, target, choice);
-	case steal_plans: return direct<start_plans_theft>(c, e, target, choice);
-	case propaganda: return direct<start_propaganda>(c, e, target, choice);
-	case sabotage_production: return direct<start_sabotage>(c, e, target, choice);
-	case expose_spy: return direct<start_exposure>(c, e, target, choice);
+	case mission::establish_embassy: return direct<start_embassy>(c, e, target, choice);
+	case mission::investigate_city: return direct<start_investigation>(c, e, target, choice);
+	case mission::steal_tech: return direct<start_tech_theft>(c, e, target, choice);
+	case mission::steal_world_map: return direct<start_map_theft>(c, e, target, choice);
+	case mission::plant_spy: return direct<start_planting>(c, e, target, choice);
+	case mission::steal_plans: return direct<start_plans_theft>(c, e, target, choice);
+	case mission::propaganda: return direct<start_propaganda>(c, e, target, choice);
+	case mission::sabotage_production: return direct<start_sabotage>(c, e, target, choice);
+	case mission::expose_spy: return direct<start_exposure>(c, e, target, choice);
 	default: return false;
 	}
 }
 
 // Against a player at peace without an embassy.
 bool start_embassy(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice>) {
-	return start_on_player(c, e, target, establish_embassy, sure, globals::str_espionage_start_embassy,
+	return start_on_player(c, e, target, mission::establish_embassy, sure, globals::str_espionage_start_embassy,
 	                       globals::str_espionage_no_embassies, [&](int32_t j) {
 		                       return !of<uint8_t>(c, globals::players_at_war, e.owner(), u32(j)) &&
 		                              !of<uint8_t>(c, globals::players_embassy, e.owner(), u32(j));
@@ -521,32 +518,32 @@ bool start_investigation(rc::Cpu& c, Espionage e, int32_t target, gaddr<Espionag
 		if (choice.addr) {
 			id = EspionageChoice{c.mem, choice.addr}.city();
 		} else {
-			id = choose_city(c, popup_depth, e, target, investigate_city, true, false, globals::str_espionage_start_investigation,
+			id = choose_city(c, popup_depth, e, target, mission::investigate_city, true, false, globals::str_espionage_start_investigation,
 			                 globals::str_espionage_investigation_immune, Members::lists_1674, false, chose);
 		}
 	}
 	if (!chose || !human(c, e.owner()) || e.owner() != screen_player(c) || id < 0) return false;
-	const int32_t cost = direct_at<espionage::cost>(c, depth, e, investigate_city, id);
-	return go(c, depth, e, sure, id, cost, investigate_city);
+	const int32_t cost = direct_at<espionage::cost>(c, depth, e, mission::investigate_city, id);
+	return go(c, depth, e, sure, id, cost, mission::investigate_city);
 }
 
 bool start_tech_theft(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> choice) {
-	return start_theft(c, e, target, choice, steal_tech, globals::str_espionage_steal_tech_immune);
+	return start_theft(c, e, target, choice, mission::steal_tech, globals::str_espionage_steal_tech_immune);
 }
 
 bool start_map_theft(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> choice) {
-	return start_theft(c, e, target, choice, steal_world_map, globals::str_espionage_steal_map_immune);
+	return start_theft(c, e, target, choice, mission::steal_world_map, globals::str_espionage_steal_map_immune);
 }
 
 // Against a player it has no spy in.
 bool start_planting(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice>) {
-	return start_on_player(c, e, target, plant_spy, planting_chance, globals::str_espionage_start_planting,
+	return start_on_player(c, e, target, mission::plant_spy, planting_chance, globals::str_espionage_start_planting,
 	                       globals::str_espionage_no_civs_without_spies,
 	                       [&](int32_t j) { return !of<uint8_t>(c, globals::players_spy, e.owner(), u32(j)); });
 }
 
 bool start_plans_theft(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoice> choice) {
-	return start_theft(c, e, target, choice, steal_plans, globals::str_espionage_steal_plans_immune);
+	return start_theft(c, e, target, choice, mission::steal_plans, globals::str_espionage_steal_plans_immune);
 }
 
 // An AI's city is its own choice (player_ai_propaganda_target); a person on
@@ -563,18 +560,18 @@ bool start_propaganda(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageCh
 			id = EspionageChoice{c.mem, choice.addr}.city();
 		} else {
 			bool found;
-			id = choose_city(c, depth, e, target, propaganda, true, true, globals::str_espionage_start_propaganda,
+			id = choose_city(c, depth, e, target, mission::propaganda, true, true, globals::str_espionage_start_propaganda,
 			                 globals::str_espionage_propaganda_immune, Members::called, false, found);
 		}
 	}
 	if (id < 0) return false;
 	const int32_t owner = Field<uint8_t>(c.mem, the_city_list(c).object(id) + offsetof(City::Layout, owner));
-	const int32_t cost = direct_at<espionage::cost>(c, depth, e, propaganda, id);
+	const int32_t cost = direct_at<espionage::cost>(c, depth, e, mission::propaganda, id);
 	const auto culture = [&](int32_t q) { return u32(of<int32_t>(c, globals::players_culture + 0x20, q)); };
 	const int32_t opinion = static_cast<int32_t>(
 		method_at(c, depth, civ3_culture_opinion, globals::unknown_00a4cfe8, {culture(e.owner()), culture(owner)}));
 	const int32_t chance = the_scenario(c).cultures()[u32(opinion)].propaganda_chance();
-	return go(c, depth, e, chance, id, cost, propaganda);
+	return go(c, depth, e, chance, id, cost, mission::propaganda);
 }
 
 // An AI's city is its own choice (player_ai_sabotage_target); a person on
@@ -587,7 +584,7 @@ bool start_sabotage(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoi
 		if (choice.addr)
 			id = EspionageChoice{c.mem, choice.addr}.city();
 		else
-			id = choose_city(c, depth, e, target, sabotage_production, false, false, globals::str_espionage_start_sabotage,
+			id = choose_city(c, depth, e, target, mission::sabotage_production, false, false, globals::str_espionage_start_sabotage,
 			                 globals::str_espionage_sabotage_immune, Members::lists_1468, true, chose);
 		if (!chose) return false;
 	}
@@ -597,8 +594,8 @@ bool start_sabotage(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoi
 		return false;
 	if (id < 0) return false;
 	const gaddr<int32_t> cost{c.esp - civ3::off(0x26d8, 0x26d0)}, chance{c.esp - civ3::off(0x26dc, 0x26d4)};
-	if (direct_at<choose_level>(c, depth, e, sabotage_production, id, cost, chance, choice) < 0) return false;
-	return go(c, depth, e, Field<int32_t>(c.mem, chance.addr), id, Field<int32_t>(c.mem, cost.addr), sabotage_production);
+	if (direct_at<choose_level>(c, depth, e, mission::sabotage_production, id, cost, chance, choice) < 0) return false;
+	return go(c, depth, e, Field<int32_t>(c.mem, chance.addr), id, Field<int32_t>(c.mem, cost.addr), mission::sabotage_production);
 }
 
 // A person on the screen whose target is itself chooses among the players
@@ -616,7 +613,7 @@ bool start_exposure(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoi
 			const Player q = player_at(c, j);
 			if (j == e.owner() || !(the_game(c).player_bits() & bit(q.id()))) continue;
 			if (!(of<uint32_t>(c, globals::players_contact, e.owner(), u32(j) * 4) & 1)) continue;
-			if (government(c, q.government()).immune_to() == expose_spy) continue;
+			if (government(c, q.government()).immune_to() == mission::expose_spy) continue;
 			++count;
 			method_at(c, popup_depth, civ3_popup_add_choice, popup + popup_choices,
 			          {method_at(c, popup_depth, civ3_player_civ_formal_name, q.addr, {none, none}), u32(j)});
@@ -631,9 +628,9 @@ bool start_exposure(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoi
 	}
 	if (target < 0) return false;
 	const gaddr<int32_t> cost{c.esp - 0x26c4}, chance{c.esp - 0x26c8};
-	if (direct_at<choose_level>(c, depth, e, expose_spy, capital(c, target), cost, chance, choice) < 0) return false;
+	if (direct_at<choose_level>(c, depth, e, mission::expose_spy, capital(c, target), cost, chance, choice) < 0) return false;
 	return go(c, depth, e, Field<int32_t>(c.mem, chance.addr), capital(c, target), Field<int32_t>(c.mem, cost.addr),
-	          expose_spy);
+	          mission::expose_spy);
 }
 
 } // namespace civ3::espionage
@@ -651,28 +648,28 @@ void choose_espionage(rc::Cpu& c, Player p, Espionage e, int32_t q) {
 	switch (draw) {
 	case 0:
 	case 1:
-		if (may(steal_tech) && p.unknown_1a0() < of<int32_t>(c, globals::players_unknown_1a0, q))
-			direct_at<start>(c, depth, e, steal_tech, q, gaddr<EspionageChoice>{0});
+		if (may(mission::steal_tech) && p.unknown_1a0() < of<int32_t>(c, globals::players_unknown_1a0, q))
+			direct_at<start>(c, depth, e, mission::steal_tech, q, gaddr<EspionageChoice>{0});
 		break;
 	case 2:
-		if (may(steal_world_map) && static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::slot_5c, {u32(q), 0})) > 0)
-			direct_at<start>(c, depth, e, steal_world_map, q, gaddr<EspionageChoice>{0});
+		if (may(mission::steal_world_map) && static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::slot_5c, {u32(q), 0})) > 0)
+			direct_at<start>(c, depth, e, mission::steal_world_map, q, gaddr<EspionageChoice>{0});
 		break;
 	case 3:
-		if (may(steal_plans)) direct_at<start>(c, depth, e, steal_plans, q, gaddr<EspionageChoice>{0});
+		if (may(mission::steal_plans)) direct_at<start>(c, depth, e, mission::steal_plans, q, gaddr<EspionageChoice>{0});
 		break;
 	case 4:
 	case 5:
-		if (may(propaganda)) direct_at<start>(c, depth, e, propaganda, q, gaddr<EspionageChoice>{0});
+		if (may(mission::propaganda)) direct_at<start>(c, depth, e, mission::propaganda, q, gaddr<EspionageChoice>{0});
 		break;
 	case 6:
 	case 7:
-		if (may(sabotage_production)) direct_at<start>(c, depth, e, sabotage_production, q, gaddr<EspionageChoice>{0});
+		if (may(mission::sabotage_production)) direct_at<start>(c, depth, e, mission::sabotage_production, q, gaddr<EspionageChoice>{0});
 		break;
 	case 8:
 	case 9:
-		if (may(expose_spy) && of<uint8_t>(c, globals::players_spy, q, u32(p.id())))
-			direct_at<start>(c, depth, e, expose_spy, q, gaddr<EspionageChoice>{0});
+		if (may(mission::expose_spy) && of<uint8_t>(c, globals::players_spy, q, u32(p.id())))
+			direct_at<start>(c, depth, e, mission::expose_spy, q, gaddr<EspionageChoice>{0});
 		break;
 	default: break;
 	}

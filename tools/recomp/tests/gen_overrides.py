@@ -600,7 +600,7 @@ IAT_PLACE, OWN_PLACE = ABS + 0x10000, ABS + 0x11000
 # the commands' world of units, cities, techs and airbases, and the moves'
 # on it; and the production phase's world with the units that the review of
 # a player's units reads (city_turn's phase-reviewer).
-WIDE_KINDS = {"biqfile-written", "command-unit", "phase-reviewer", "phase-negotiator", "phase-trader", "phase-spy"} | set(unit_move.FIRST)
+WIDE_KINDS = {"biqfile-written", "command-unit", "phase-reviewer", "phase-negotiator", "phase-trader", "phase-spy", "phase-spy-player"} | set(unit_move.FIRST)
 WIDE_ROOM = 0x40000
 # The tests whose states may trap or be inconclusive more often than
 # report.TRAP_SHARE, and why (README.md, "Reachable states"): kinds of
@@ -2315,6 +2315,12 @@ GAME_STUBS = {
     "espionage_spread_propaganda": Guest(0, RESULT + ("ret",), this=True, game=True),
     "espionage_sabotage_production": Guest(0, RESULT + ("ret",), this=True, game=True),
     "espionage_expose_spy": Guest(0, RESULT + ("ret",), this=True, game=True),
+    # And what the outcomes call (#210): a player's map revealed to another,
+    # a city's happiness recomputed, and the AI's tech of another's it values
+    # most.
+    "player_reveal_map": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "city_recompute_happiness": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "player_best_tech_from": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "game_ai_trade_margin": Guest(0, RESULT + ("ret",), this=True, game=True),
     "game_setup_has_alliances": Guest(0, RESULT + ("ret",), this=True, game=True),
     "player_ai_add_gold": Guest(6, RESULT + ("ret 24",), this=True, game=True),
@@ -2681,14 +2687,16 @@ STUBS["steam"].update({0x00475a70: "mp_send_espionage", 0x005023c0: "culture_opi
                        0x00531050: "espionage_steal_tech", 0x00531710: "espionage_steal_world_map",
                        0x00531b10: "espionage_plant_spy", 0x00531e50: "espionage_steal_plans",
                        0x00532290: "espionage_spread_propaganda", 0x005326b0: "espionage_sabotage_production",
-                       0x00532b20: "espionage_expose_spy"})
+                       0x00532b20: "espionage_expose_spy", 0x00567300: "player_reveal_map",
+                       0x004c4660: "city_recompute_happiness", 0x0044c540: "player_best_tech_from"})
 STUBS["gog"].update({0x00472c90: "mp_send_espionage", 0x004f8c50: "culture_opinion",
                      0x0044a630: "player_ai_propaganda_target", 0x0044a800: "player_ai_sabotage_target",
                      0x00526870: "espionage_establish_embassy", 0x00526c00: "espionage_investigate_city",
                      0x00526da0: "espionage_steal_tech", 0x00527470: "espionage_steal_world_map",
                      0x00527870: "espionage_plant_spy", 0x00527bb0: "espionage_steal_plans",
                      0x00527fc0: "espionage_spread_propaganda", 0x005283e0: "espionage_sabotage_production",
-                     0x00528800: "espionage_expose_spy"})
+                     0x00528800: "espionage_expose_spy", 0x0055b3a0: "player_reveal_map",
+                     0x004bcff0: "city_recompute_happiness", 0x0044a5b0: "player_best_tech_from"})
 
 
 def check_keeps(path: str, ov, read: dict | None):
