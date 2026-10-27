@@ -62,7 +62,8 @@ happiness"). gen_overrides registers the kinds among its combined ones:
 - triple-list: a TripleList of a few nodes, on its own, whose nodes'
   deletion is a callback; triple-node: one of its nodes, or none;
 - phase-valuer: a phase-diplomat whose world has what the AI's value of a
-  deal reads (value_world);
+  deal reads (value_world), and the game's per-tech masks that a tech's
+  value reads (civ3/game/player_ai.cpp);
 - trade-list: a deal's list of items (player.h's TripleList) of such a
   world, now and then none or empty;
 - phase-good: a GOOD record of such a world, mostly in its range;
@@ -151,6 +152,8 @@ PLAYER = {"race": (0x20, None), "difficulty": (0x30, "players_difficulty"),
 WORD_ARRAYS = ("improvements_ordered", "improvement_weights", "units_ordered", "unit_weights", "spaceship_parts")
 # The game's human players and difficulty (game.h).
 GAME_HUMANS, GAME_DIFFICULTY = 0x64, 0x2C
+# The game's per-tech masks (Game+0x510, game.h's per_tech_2).
+GAME_TECH_MASKS = 0x510
 # A city's fields (city.h) beyond the queries', and a citizen's.
 CITY = {"status": (0x30, "<I"), "draft_unhappy_turns": (0x70, "<i"), "propaganda_unhappy": (0x1C0, "<i"),
         "rush_unhappy_turns": (0x1C4, "<i"), "date_unit": (0x358, "<i"), "date_month": (0x35C, "<i"),
@@ -1222,6 +1225,11 @@ def value_world(rng: random.Random, lay, st, places: dict[str, int], q: dict, k:
                 if "players_relations" in places:
                     w32(st, places["players_relations"] + cq.PLAYER_SIZE * j + RELATION_SIZE * o + 4 * f, v)
     w32(st, places["game"] + GAME_144, rng.choice((31, 31, 3, 1, 0)))
+    # The game's masks per tech (Game+0x510), which a tech's value tests
+    # against the civilization's build_often (player_ai.cpp), one past the
+    # techs for a tech of the count.
+    w32(st, places["game"] + GAME_TECH_MASKS, place(lay, st, b"".join(
+        struct.pack("<I", rng.getrandbits(32) & rng.choice((0, 0, 1, M32))) for _ in range(techs + 1))))
     if NEAREST_DISTANCE in places:
         w32(st, places[NEAREST_DISTANCE], rng.choice((1, 2, 3, 7)) if rng.random() < 0.97 else 0)
 

@@ -247,7 +247,7 @@ bool propose_map(Cpu& c, Player p, TripleList first, TripleList second, int32_t 
 	const uint32_t entry = c.esp;
 	Field<int32_t> have{c.mem, entry + other_slot}, need{c.mem, entry - map_need_at},
 		tech{c.mem, entry - map_tech_at}, gold{c.mem, entry - map_gold_at};
-	have = static_cast<int32_t>(civ3::virtual_at(c, depth, p.addr, Player::slot_5c, {u32(other), u32(sub_kind)}));
+	have = static_cast<int32_t>(civ3::virtual_at(c, depth, p.addr, Player::map_value, {u32(other), u32(sub_kind)}));
 	const int32_t theirs = static_cast<int32_t>(
 		civ3::method_at(c, depth, civ3_player_ai_map_value, player_at(c, other).addr, {u32(p.id()), u32(sub_kind)}));
 	need = theirs;
@@ -664,11 +664,11 @@ bool demand_tribute(Cpu& c, Player p, TripleList demands, TripleList cleared, in
 	add_tech(c, depth, p, q, tech.addr, sum.addr, need.addr);
 	bool map_0 = false, map_1 = false;
 	if (direct_at<can_trade_maps>(c, depth, p, q) && sum < need) {
-		int32_t v = static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::slot_5c, {u32(q), 1}));
+		int32_t v = static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::map_value, {u32(q), 1}));
 		if (v > 0) {
 			map_1 = true;
 		} else {
-			v = static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::slot_5c, {u32(q), 0}));
+			v = static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::map_value, {u32(q), 0}));
 			if (v > 0) map_0 = true;
 		}
 		if (map_0 || map_1) sum = static_cast<int32_t>(u32(sum) + u32(v));
@@ -845,7 +845,7 @@ void negotiate_with(Cpu& c, Player p, int32_t q) {
 				}
 			} else {
 				map_in = true;
-				const auto slot = [&] { return static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::slot_5c, {u32(q), 0})); };
+				const auto slot = [&] { return static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::map_value, {u32(q), 0})); };
 				if (plus(slot(), in) >= out) {
 					in = out;
 				} else {

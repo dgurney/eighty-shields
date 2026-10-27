@@ -642,11 +642,11 @@ int32_t consider_trade(Cpu& c, Player p, gaddr<TripleList> theirs, gaddr<TripleL
 		case item_map:
 			if (sub == map_world) {
 				world_map = true;
-				const int32_t without = territory_map ? static_cast<int32_t>(call_virtual(c, p.addr, Player::slot_5c, {u32(q), 1})) : 0;
-				v = minus(static_cast<int32_t>(call_virtual(c, p.addr, Player::slot_5c, {u32(q), 0})), without);
+				const int32_t without = territory_map ? static_cast<int32_t>(call_virtual(c, p.addr, Player::map_value, {u32(q), 1})) : 0;
+				v = minus(static_cast<int32_t>(call_virtual(c, p.addr, Player::map_value, {u32(q), 0})), without);
 			} else if (sub == map_territory) {
 				territory_map = true;
-				if (!world_map) v = static_cast<int32_t>(call_virtual(c, p.addr, Player::slot_5c, {u32(q), 1}));
+				if (!world_map) v = static_cast<int32_t>(call_virtual(c, p.addr, Player::map_value, {u32(q), 1}));
 			}
 			break;
 		case item_communications: v = direct<communications_value>(c, p, sub); break;

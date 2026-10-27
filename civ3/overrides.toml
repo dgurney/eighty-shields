@@ -938,6 +938,14 @@ mp_city_flags = { steam = 0x007e10d4, gog = 0x007c6d34, size = 0x200 }
 # the forest's shields of the RULE section, the key of the warning of a job
 # that replaces an improvement, and the message of a forest's shields.
 float_1_5 = { steam = 0x00683b3c, gog = 0x00666ae4, size = 4 }
+# The tech value's (civ3/game/player_ai.cpp): the factor of the affinity's
+# square, the base of the flavours' factor, the bonus of TECH flag
+# 0x80000, and the flag of the diplomacy screen under which a network
+# game's noise would come from rand (docs/re/rand.md).
+float_0_0001 = { steam = 0x00683b38, gog = 0x00666ae0, size = 4 }
+float_0_3 = { steam = 0x006a1a34, gog = 0x00684a40, size = 4 }
+float_1_5_b = { steam = 0x006a1a38, gog = 0x00684a44, size = 4 }
+online_rand_noise = { steam = 0x0076743b, gog = 0x0074d09b, size = 1 }
 scenario_forest_shields = { steam = 0x009e9a7c, gog = 0x009c727c }
 str_mimimi = { steam = 0x00749928, gog = 0x0072c9b4, size = 7 }
 str_harvest_forest = { steam = 0x006a1ab8, gog = 0x00684ac4, size = 15 }
@@ -6152,7 +6160,6 @@ gog = 0x004b0e80
 args = ["ecx=turn-city"]
 globals = { map = "map-world", float_100 = "image" }
 returns = "none"
-precision = [24, 53, 64]
 level = "native"
 
 [city_recompute_production]
@@ -6762,10 +6769,6 @@ level = "native"
 # popup's objects on its frame (a popup's, a picture's and the list of
 # techs [guess: names]), their texts and pictures, the civilopedia's tech
 # of a link, and the advisors' screens.
-[player_suggest_research]
-steam = 0x0044b450
-gog = 0x00449530
-recompiled = true
 
 [scenario_era_name]
 steam = 0x005a7060
@@ -7223,6 +7226,72 @@ globals = { map = "map-world", unknown_009e5ce4 = "one-of:1,2,3,7,64,-1" }
 returns = "none"
 level = "native"
 
+# The AI's evaluations of a player (civ3/game/player_ai.cpp,
+# docs/re/players.md, "The AI's evaluations"), in a production phase's
+# world with what they read (city_turn.py's phase-valuer): a government's
+# value and the best, the government's update, the turn's revolution and
+# mobilization, a tech's value, the suggested research and the value of
+# another's map.
+[player_ai_government_value]
+steam = 0x004464c0
+gog = 0x004446c0
+args = ["ecx=phase-valuer", "phase-government"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_best_government]
+steam = 0x004466f0
+gog = 0x004448f0
+args = ["ecx=phase-valuer"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_update_government]
+steam = 0x00446760
+gog = 0x00444970
+args = ["ecx=phase-valuer"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[player_consider_revolution]
+steam = 0x00446800
+gog = 0x00444a10
+args = ["ecx=phase-valuer"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[player_consider_mobilization]
+steam = 0x00446980
+gog = 0x00444b80
+args = ["ecx=phase-valuer"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[player_ai_tech_value]
+steam = 0x0044ab10
+gog = 0x00448bf0
+args = ["ecx=phase-trader", "phase-tech", "bool", "bool"]
+globals = { map = "map-world", float_1 = "image", float_1_5 = "image", float_0_0001 = "image", float_0_3 = "image", float_1_5_b = "image", online_rand_noise = "one-of:0,1" }
+precision = [24, 53, 64]
+level = "native"
+
+[player_suggest_research]
+steam = 0x0044b450
+gog = 0x00449530
+args = ["ecx=phase-valuer", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_ai_map_value]
+steam = 0x0044b4b0
+gog = 0x00449590
+args = ["ecx=phase-valuer", "phase-other", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
 # What the attitude calls: the affinity of two sets of flavours (docs/re/bic.md,
 # "FLAV").
 [flavors_affinity]
@@ -7374,15 +7443,7 @@ steam = 0x0043a000
 gog = 0x00438470
 recompiled = true
 
-[player_ai_map_value]
-steam = 0x0044b4b0
-gog = 0x00449590
-recompiled = true
 
-[player_ai_tech_value]
-steam = 0x0044ab10
-gog = 0x00448bf0
-recompiled = true
 
 [diplomacy_screen_open]
 steam = 0x005355b0

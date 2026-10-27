@@ -228,10 +228,10 @@ the same four) and `_purecall` for the rest.
 | 0x04 | 0x00506460 | 0x004fcab0 | 8 | DataIO's serialize |
 | 0x08, 0x0c, 0x10 | 0x00564f00, 0x005654b0, 0x00565d30 | 0x00559040, 0x005595e0, 0x00559e30 | 4, 4, 0 | the record's write, read, size |
 | 0x14, 0x18 | 0x00445870, 0x00445960 | 0x00443a60, 0x00443b60 | 4 | (city) |
-| 0x1c `best_government` | 0x004466f0 | 0x004448f0 | 0 | the GOVT of the best value (0x004464c0) of those whose tech it has, not the transition government |
+| 0x1c `best_government` | 0x004466f0 | 0x004448f0 | 0 | the GOVT of the best value (0x004464c0) of those whose tech it has, not the transition government ("The AI's evaluations") |
 | 0x20 `update_government` | 0x00446760 | 0x00444970 | 0 | `government_timer`, above |
-| 0x24 | 0x00446800 | 0x00444a10 | 0 | counts `government_timer` down, among more |
-| 0x28 | 0x00446980 | 0x00444b80 | 0 | may set `mobilized` |
+| 0x24 `consider_revolution` | 0x00446800 | 0x00444a10 | 0 | counts `government_timer` down, or a draw calls `update_government` ("The AI's evaluations") |
+| 0x28 `consider_mobilization` | 0x00446980 | 0x00444b80 | 0 | may set `mobilized` ("The AI's evaluations") |
 | 0x2c, 0x30 | 0x00446ac0, 0x00447290 | 0x00444cc0, 0x00445490 | 0 | |
 | 0x34 | 0x00447530 | 0x00445730 | 0 | returns a unit |
 | 0x38 | 0x0043b420 | 0x004398b0 | 0xc | |
@@ -239,9 +239,9 @@ the same four) and `_purecall` for the rest.
 | 0x44 | 0x0044a3b0 | 0x004484c0 | 4 | the landmass arrays and tiles |
 | 0x48 `cities_method_4c` | 0x0044a690 | 0x00448790 | 0 | each of its cities' virtual method 0x4c |
 | 0x4c, 0x50 | 0x0044a6f0, 0x0044aa20 | 0x004487f0, 0x00448b00 | 4, 0 | |
-| 0x54 `tech_value` **[guess]** | 0x0044ab10 | 0x00448bf0 | 0xc | (tech, a, b) |
-| 0x58 `choose_research` | 0x0044b450 | 0x00449530 | 4 | the researchable tech of the best `tech_value(tech, 1, a)` |
-| 0x5c | 0x0044b4b0 | 0x00449590 | 8 | |
+| 0x54 `tech_value` | 0x0044ab10 | 0x00448bf0 | 0xc | (tech, ai, noise): the AI's value of a tech ("The AI's evaluations") |
+| 0x58 `choose_research` | 0x0044b450 | 0x00449530 | 4 | (noise): the researchable tech of the best `tech_value(tech, 1, noise)` |
+| 0x5c `map_value` | 0x0044b4b0 | 0x00449590 | 8 | (other, own_territory): the value of other's map to it ("The AI's evaluations") |
 | 0x60 `run_unit_orders` | 0x0044ba90 | 0x00449b20 | 4 | its units' standing orders (#63) |
 | 0x64 `best_tech_from` | 0x0044c540 | 0x0044a5b0 | 4 | the tech of other's it values most and can research |
 | 0x68, 0x6c | 0x0044c5b0, 0x0044c780 | 0x0044a630, 0x0044a800 | 4, 4 | (other): the AI's city of other's to spread propaganda in and to sabotage, which the starts call directly (`docs/re/espionage.md`) |
@@ -260,6 +260,109 @@ the same four) and `_purecall` for the rest.
 | 0xa0 `make_alliance_peace` | 0x0043fec0 | 0x0043e160 | 4 | (other): in a scenario of alliances, peace between alliances at war |
 | 0xa4 | 0x00439b20 | 0x00437f80 | 8 | |
 | 0xa8 `compare_races` | 0x00442850 | 0x00440a70 | 4 | the affinity of the RACE records' `flavours` (0x00537c00) |
+
+## The AI's evaluations
+
+The values the AI's choices compare, and the government's and
+mobilization's decisions at the start of a turn
+(`civ3/game/player_ai.cpp`, `native`; Steam's addresses, then GOG's).
+They read the scenario's records, the player's fields and those of the
+other players through the `players_` globals, as written below.
+
+**A government's value** (`Leader_ai_eval_government`, 0x004464c0 /
+0x004446c0, `ret 4`): `INT32_MIN` for a GOVT of high war weariness
+(`war_weariness` 2) while the player's own (`player_war_weariness`) is 90
+or more. Otherwise, with n its cities (`city_count`): 8n without a tile
+penalty, 8n more with a trade bonus, by its corruption 12n (0, minimal),
+8n, 4n, 2n, nothing (4, communal [guess]) or 4n (5), plus its military
+police limit times n, less `player_units_maintenance(gov)` and
+`player_improvements_maintenance(gov)`; for a GOVT with war weariness,
+less 2n, 4n or 8n (twice that with high weariness) for each player in the
+game at war with it whose `unknown_cb0` toward it is above 30, 60 or 120.
+The civilization's favourite government (RACE 0x924) is worth 9/8 (7/8 of
+a value below 1), its shunned one (0x920) 7/8 (9/8), truncated toward
+zero. **The best government** (slot 0x1c) is the first of the highest of
+those not the transition government whose tech it has (`has_tech`), or
+-1.
+
+**The government's update** (slot 0x20): where `government_timer` is not
+above 0 and it is not in anarchy, a best government other than its own
+starts a revolution (`player_start_revolution`), and then, unless the
+civilization has trait 4 (short anarchy, as `anarchy_length`), the timer
+is 16 plus `unknown_9c`. The trait is asked again in that sum, where it is
+known to be false, so its 8 never apply. **The turn's revolution** (slot
+0x24, from the production phase): a timer above 0 counts down; else a
+draw of 1 in a chance (`random_int`) calls slot 0x20. The chance is 64,
+128 while its golden age lasts (`turn` before `golden_age_end`), halved
+at peace (`war_count(1)` 0, which counts the wars plotted, contact bit
+0x20) and with trait 4; under a GOVT of war weariness divided by 1, 2 or
+4 (2, 4 or 8 with high weariness) for each player at war with it whose
+`unknown_cb0` is above 30, 60 or 120, else multiplied by `war_count(0)`
+plus 1; at least 1. **Mobilization** (slot 0x28): outside anarchy, not
+mobilized already (`mobilized` 1) and knowing a tech of flag 0x20, with a
+capital: the aggression (`relations[q][13]`) it suffered from each player
+q in the game at war with it that has cities on its capital's landmass
+(`players_cities_on_landmass[q][landmass]`), less q's from it, summed; above
+32 it mobilizes (`mobilized` 1, `player_recompute_gains`).
+
+**A tech's value** (`Leader_ai_eval_technology`, slot 0x54, `ret 0xc`,
+`(tech, ai, noise)`): `ai` for its own research (`choose_research`, and
+the advisors' suggestion), clear for a trade (`docs/re/diplomacy.md`). It
+starts from 40, 48 (`ai`) or 42 for TECH flag 1, and adds by flags: 4
+(2), 2 (4), 4 (8), 1 each (0x10 to 0x80), 8 or 2 (`ai` or not) each for
+0x100 to 0x800, 2 (0x1000), 4 (0x2000), 8 (0x4000), 2 (0x8000), 2
+(0x10000), 1 without 0x20000, 8 (0x40000). Then 1 for each worker job and
+16 for each resource that needs it; 1 for each tech it leads to (a
+prerequisite of), and in a game of flag 2 [guess: the space race] 1 for
+each spaceship part those make buildable that is not a wonder built
+(`game_wonder_built`); for each unit type available to its civilization
+that needs it 2, and for an offence or defence one (strategy bits 0 or 1)
+4 more and, without required resources, 0x80 or 0x40 (trait 0, asked
+either way [guess: militaristic]), 4 for a trade; 0x40 or 4 for a defence
+type where it has no defensive units (`units_by_strategy[1]` and
+`unknown_148[1]`), 0x20 or 4 for a naval transport where it has none
+(`units_by_strategy[10]`); 1 for each government; for each building that
+is not a wonder built 2, 4 more for a wonder, 16 or 4 for BLDG flags
+0x1800, 1 for a spaceship part in a game of flag 2, and its flavours'
+affinity with the civilization's (`flavors_affinity`) less 50; 2 for each
+citizen kind. A positive value adds, for a trade, the tech's cost
+(`player_tech_cost(tech, 1)`), for its research 256 / its turns of
+research (`player_research_turns(tech, 1)`), and with `noise` outside a
+network game two draws of `random_int(32)` (the branch to `rand`, which
+the flag at 0x0076743b / 0x0074d09b chooses, follows a second test of
+`is_multiplayer` that the first rules out, so it never runs). Flags 0x10,
+0x20 or a government double it, and the spaceship parts double it again.
+For its research, outside a person's player, half again where the game's
+per-tech mask (`Game+0x510`) shares a bit with the civilization's
+`build_often`, divided among the players in contact that research it (at
+most 4); for a trade, doubled where at most one player in contact knows
+it, scaled by the research left where it is its own research, and taken
+2/3 of. Then times 0.3 plus 1.5 where the civilization's affinity with the
+tech's flavours is 100 or more, 1 where the tech has none, else the
+affinity squared times 0.0001 (x87, at the guest's precision, truncated);
+times 1.5 for TECH flag 0x80000; 2/3 of it for flag 0x20000 unless an
+offence or defence unit type cleared that or the affinity is 90 or more;
+at least 10. **The suggested research** (slot 0x58, `ret 4`) is the first
+tech of the best value above 0 (`tech_value(tech, 1, noise)`, through the
+vtable) that it can research (`player_can_research`), else the tech
+count.
+
+**A map's value** (slot 0x5c, `ret 8`, `(other, own_territory)`): over
+the map's tiles that other has explored (`explored`, by other's id), in
+other's territory alone with `own_territory` (the tile's
+`get_territory`): one it has not explored is worth 1 on water, else 4,
+and 8 more for a person's player where at most one player in the game
+has explored it; one it has explored, 2 where other's view of the
+overlays (`get_overlays(other)`) is the tile's own and its own view is
+not. The sum, where positive, is divided by 16, and at least 1. The
+deals' value of maps and the espionage's theft of one ask it.
+
+**The war target** (`Leader_begin_turn`'s choice, 0x0043b360, and its
+helpers) is in `docs/re/diplomacy.md`, "The AI's attitude"; the bit 0x20
+it sets in the target's `contact` counts as a war in `war_count(1)`, which
+the turn's revolution reads above. The resources' values
+(`Leader_ai_eval_strategic_resource` and `_luxury_resource`) are there too,
+"The AI's value of a deal".
 
 ## Hand-written
 

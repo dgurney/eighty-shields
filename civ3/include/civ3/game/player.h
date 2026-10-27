@@ -446,8 +446,8 @@ struct Player : View<Player, PlayerLayout> {
 		slot_18 = 0x18,                    // (city)
 		best_government = 0x1c,            // () -> the GOVT the AI would pick, of those it has the tech for
 		update_government = 0x20,          // (): picks one through best_government when government_timer is out
-		slot_24 = 0x24,                    // ()
-		slot_28 = 0x28,                    // (): may set mobilized
+		consider_revolution = 0x24,        // (): counts government_timer down, or a draw calls update_government
+		consider_mobilization = 0x28,      // (): mobilized where its foes on its capital's landmass are aggressive
 		slot_2c = 0x2c,                    // ()
 		slot_30 = 0x30,                    // ()
 		slot_34 = 0x34,                    // () -> a unit
@@ -458,9 +458,9 @@ struct Player : View<Player, PlayerLayout> {
 		cities_method_4c = 0x48,           // (): each of its cities' virtual method 0x4c
 		slot_4c = 0x4c,                    // (unit)
 		slot_50 = 0x50,                    // ()
-		tech_value = 0x54,                 // (tech, a, b) -> the AI's value of the tech [guess]
+		tech_value = 0x54,                 // (tech, ai, noise) -> the AI's value of the tech (players::tech_value)
 		choose_research = 0x58,            // (a) -> the tech of the highest tech_value(tech, 1, a) it can research
-		slot_5c = 0x5c,                    // (a, b)
+		map_value = 0x5c,                  // (other, own_territory) -> the value of other's map to it
 		run_unit_orders = 0x60,            // (a): its units' standing orders (#63)
 		best_tech_from = 0x64,             // (other) -> the tech of other's it values most and can research
 		slot_68 = 0x68,                    // (a)
@@ -810,6 +810,24 @@ void end_deal_item(rc::Cpu& c, Player p, int32_t other, int32_t kind, int32_t su
 void apply_trade(rc::Cpu& c, Player p, int32_t other, TripleList a, TripleList b);
 void cancel_pact(rc::Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub, bool count_broken);
 
+// The AI's evaluations (civ3/game/player_ai.cpp, docs/re/players.md, "The
+// AI's evaluations"): a government's value (INT32_MIN for one of high war
+// weariness while its own is 90 or more) and the best of those it has the
+// tech for (slot 0x1c), the new government when its timer has run out (slot
+// 0x20), the turn's countdown or draw of a revolution (slot 0x24) and its
+// mobilization (slot 0x28); a tech's value (slot 0x54: `ai` its own research's,
+// else a trade's, with a draw of `noise`), the research it suggests (slot
+// 0x58) and the value of other's map to it (slot 0x5c, of other's
+// territory alone with `own_territory`).
+int32_t government_value(rc::Cpu& c, Player p, int32_t gov);
+int32_t best_government(rc::Cpu& c, Player p);
+void update_government(rc::Cpu& c, Player p);
+void consider_revolution(rc::Cpu& c, Player p);
+void consider_mobilization(rc::Cpu& c, Player p);
+int32_t tech_value(rc::Cpu& c, Player p, int32_t tech, bool ai, bool noise);
+int32_t suggest_research(rc::Cpu& c, Player p, uint32_t noise);
+int32_t map_value(rc::Cpu& c, Player p, int32_t other, bool own_territory);
+
 } // namespace players
 
 // A TripleList's methods (civ3/game/diplomacy_deals.cpp): constructed
@@ -964,3 +982,11 @@ CIV3_NATIVE(thiscall, civ3::players::apply_deal_item, player_apply_deal_item);
 CIV3_NATIVE(thiscall, civ3::players::end_deal_item, player_end_deal_item);
 CIV3_NATIVE(thiscall, civ3::players::apply_trade, player_apply_trade);
 CIV3_NATIVE(thiscall, civ3::players::cancel_pact, player_cancel_pact);
+CIV3_NATIVE(thiscall, civ3::players::government_value, player_ai_government_value);
+CIV3_NATIVE(thiscall, civ3::players::best_government, player_best_government);
+CIV3_NATIVE(thiscall, civ3::players::update_government, player_update_government);
+CIV3_NATIVE(thiscall, civ3::players::consider_revolution, player_consider_revolution);
+CIV3_NATIVE(thiscall, civ3::players::consider_mobilization, player_consider_mobilization);
+CIV3_NATIVE(thiscall, civ3::players::tech_value, player_ai_tech_value);
+CIV3_NATIVE(thiscall, civ3::players::suggest_research, player_suggest_research);
+CIV3_NATIVE(thiscall, civ3::players::map_value, player_ai_map_value);

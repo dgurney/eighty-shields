@@ -652,7 +652,7 @@ void choose_espionage(rc::Cpu& c, Player p, Espionage e, int32_t q) {
 			direct_at<start>(c, depth, e, mission::steal_tech, q, gaddr<EspionageChoice>{0});
 		break;
 	case 2:
-		if (may(mission::steal_world_map) && static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::slot_5c, {u32(q), 0})) > 0)
+		if (may(mission::steal_world_map) && static_cast<int32_t>(virtual_at(c, depth, p.addr, Player::map_value, {u32(q), 0})) > 0)
 			direct_at<start>(c, depth, e, mission::steal_world_map, q, gaddr<EspionageChoice>{0});
 		break;
 	case 3:

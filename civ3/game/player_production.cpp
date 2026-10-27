@@ -403,8 +403,8 @@ void do_production_phase(rc::Cpu& c, Player p) {
 	}
 	if (!human(c, p.id())) virtual_at(c, depth, p.addr, Player::slot_30);
 	if (!human(c, p.id())) {
-		virtual_at(c, depth, p.addr, Player::slot_24);
-		virtual_at(c, depth, p.addr, Player::slot_28);
+		virtual_at(c, depth, p.addr, Player::consider_revolution);
+		virtual_at(c, depth, p.addr, Player::consider_mobilization);
 	}
 	direct_at<limit_rates>(c, depth, p);
 	method_at(c, depth, civ3_palace_add_levels, globals::palaces + u32(p.id()) * palace_size, {u32(p.id())});
