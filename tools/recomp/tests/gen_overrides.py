@@ -1375,6 +1375,11 @@ CALLBACKS = {
     "thiscall3": Guest(3, RESULT + ("ret 12",), this=True),
     "thiscall4": Guest(4, RESULT + ("ret 16",), this=True),
     "thiscall6": Guest(6, RESULT + ("ret 24",), this=True),
+    # A player's choice of a unit to disband (player.h's slot_34, which a
+    # player's maintenance asks): none or the world's unit (city_turn.py's
+    # SPAWNED_UNIT), as the queue's bit 0 says.
+    "player_unit_to_disband": Guest(0, RESULT + ("test al, 1", "mov eax, 0", "jnz 5f",
+                                                 f"mov eax, dword ptr [{SPAWNED_UNIT:#x}]", "5:", "ret"), this=True),
     # The tile methods that the TILE section's reader calls on each tile
     # (map-tiles): one each, so that the call log tells them apart.
     **{name: Guest(1, RESULT + ("ret 4",), this=True)

@@ -813,6 +813,46 @@ palace's upgrade with its screen, and six turns later the end of anarchy,
 once each; the other sessions reach the barbarians' units and camps
 (0x0056ba60 runs 8 times) but none of those three.
 
+## Income and maintenance
+
+The money of a player's turn, which the production phase calls
+(`civ3/game/player_economy.cpp`, native in both releases), read from
+Steam's disassembly; the code is the same in both releases but for the
+compilers' arrangement of blocks (`recomp.match` pairs each, the four
+helpers of the units' support as the same code). All are thiscall on the
+player but `government_unit_support`, a stdcall. "Its cities" are the city
+list's slots up to `last`, read anew after each, whose city's `owner` byte
+is the player's id; the players' loops go from 1 to 31, through the
+`players_` globals where they index another player.
+
+| Function (Steam / GOG) | What |
+|---|---|
+| `player_set_treasury(amount)` (0x004c9b30 / 0x004c2350, C3X's `Leader_set_treasury`) | the split of the treasury into `gold_key` and `gold_rest` ("Fields"); a negative amount is 0 |
+| `player_collect_income()` (0x0056c230 / 0x00560160) | for each of its cities: status bit 5 (0x20) set while its order is an improvement (type 1) whose BLDG `flags` has 0x80000, else cleared; `city_net_commerce(1, 0)` added to `research_bulbs`, then `city_net_commerce(2, 0)` to the treasury, split anew |
+| `player_cities_gold()` (0x005695e0 / 0x0055d550) | its cities' `city_specialist_commerce(2, 0)` (0x004b3980, recompiled), summed |
+| `player_cities_corruption()` (0x00569790 / 0x0055d6f0) | its cities' `yields[corruption]`, summed |
+| `player_gold_paid()` (0x00569690 / 0x0055d600) | its own `unknown_e30[q]` of each player q whose id's bit is in `Game::player_bits`: what it pays a turn |
+| `player_compute_income()` (0x00569df0 / 0x0055dd50, C3X's `Leader_compute_income`) | next turn's net: its cities' `commerce_net` + `corruption`, what each player q in `player_bits` pays it (q's `unknown_e30[id]`), its cities' gold, and the interest of the treasury (`player_count_wonders_with_small_flag(8, null)` × gold / 20, at most 50, truncated); less its cities' `science`, `luxury` and `corruption`, its units' and improvements' maintenance under its government, and its `unknown_e30[q]` for each player q that `player_in_game` (0x0047da70) says is in. The production phase's warning of a low treasury inlines another version of it (above) |
+| `government_unit_support(player, government, cost, free)` (0x00544c80 / 0x0053a960, C3X's `get_unit_support_info`) | the GOVT's `unit_cost` into `cost` and the units it keeps free into `free`, each unless null: `free_units` plus, for each city of the player's (its `owner` byte against the whole argument), `free_units_per_town`, `_per_city` or `_per_metropolis` by its size against the RULE's `city_level_max_size[0]` and `[1]`, at least 0. A government of `free_units` -1 gives a cost and support of 0 |
+| `player_free_unit_count(government)` (0x00569330 / 0x0055d2a0, C3X's `Leader_get_free_unit_count`) | that support, and for an AI (not in `Game::human_players`) the game difficulty's DIFF `bonus_per_city` × its `city_count` + `additional_free_support` |
+| `player_maintenance_free_units()` (0x005690c0 / 0x0055d030, C3X's `Leader_count_maintenance_free_units`) | its units in the unit list (`owner` its id) of another race than its own, or of a PRTO with `requires_support` 0 |
+| `player_spare_unit_support(government)` (0x00569140 / 0x0055d0b0) | those units + the free count − its `unit_count`, 0 where that is negative |
+| `player_units_maintenance(government)` (0x005693a0 / 0x0055d310, C3X's `Leader_sum_unit_maintenance`) | 0 without a city; else (`unit_count` − the free count − the free units) × `cost`, 0 where that is not above 0 |
+| `player_pay_unit_maintenance()` (0x0056a070 / 0x0055dfd0, C3X's `Leader_pay_unit_maintenance`) | that cost under its government from the treasury, with a city and a cost above 0. A cost above the treasury takes the treasury, and at a `difficulty` of 1 or more the unit its vtable slot 0x34 gives goes: `NOSUPPORT` with the unit's name (its own or its type's) for the screen's player, then `unit_despawn(0, ...)`, or in a network game the network's (0x00476f70, by its id). The popup is `get_popup_form`'s, asked for at the start whatever happens |
+| `player_improvements_maintenance(government)` (0x00569040 / 0x0055cfb0, C3X's `Leader_sum_improvements_maintenance`) | its cities' `upkeep` where the GOVT's `requires_maintenance` is not 0, else 0 |
+| `player_recompute_maintenance()` (0x00568f90 / 0x0055cf10, C3X's `Leader_recompute_buildings_maintenance`) | each city's `upkeep` anew: the maintenance of each building it has (`city_has_improvement(b, 0)`) that is not obsolete |
+| `player_sell_improvement()` (0x0056c370 / 0x00560280) | a draw of `last + 1` on the game's random number; from that slot on, round the list (modulo `last + 1`), the first of its cities whose `city_destroy_building(id)` (0x004c8b40) sells one; true where one did |
+| `player_limit_rates()` (0x0056c410 / 0x00560320) | each of the luxury, science and tax rates above the government's `rate_cap` is set to it, its cities recomputed (`player_recompute_economy`) after each; then while the three sum to less than 10, the tax rate, else science, else luxury, whichever is below the cap, rises by one, and its cities are recomputed (`city_recompute_food_and_yields`); with all at the cap it stops |
+| `player_recompute_economy()` (0x0056d420 / 0x005612f0) | its cities' `city_recompute_food_and_yields` (0x004b80a0, recompiled) |
+| `player_recompute_gains()` (0x0056d3c0 / 0x00561290) | its cities' `cities::recompute_yields_and_happiness` |
+
+The tester gives them the production phase's world (`phase-player`, and
+`phase-id` and `phase-government` for the stdcall's arguments,
+`tools/recomp/tests/city_turn.py`) with the governments' support,
+maintenance and caps, the difficulties' support of an AI's units, the
+unit types' need of support, a unit list of the player's units and
+others', and a vtable whose slot 0x34 gives none or the world's unit.
+
 ## The turn's rare events
 
 What reaches the events of a player's turn that the sessions before #191

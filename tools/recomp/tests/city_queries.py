@@ -263,7 +263,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         w32(st, places["scenario_buildings"], place(lay, st, buildings(rng, n, techs, goods, rng.random() < 0.3)))
         w32(st, places["scenario_tech_count"], techs)
         w32(st, places["scenario_good_count"], goods)
-        w32(st, places["scenario_unit_types"], place(lay, st, unit_types(rng, ntypes, goods)))
+        types_at = place(lay, st, unit_types(rng, ntypes, goods))
+        w32(st, places["scenario_unit_types"], types_at)
     # The cities, of the first players, on tiles of the map: the city near
     # the units' unit for a units' world.
     if units and "x" in ctx.get("query", {}):
@@ -295,7 +296,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         st.write(t + 0x05, bytes([city_owner if rng.random() < 0.6 else rng.randrange(256)]))
 
     ctx["city-query"] = {"n": n, "goods": goods, "types": ntypes, "x": cx, "y": cy, "owners": sorted(set(owners)),
-                         "cities": addresses, "own": own, "owner": city_owner}
+                         "cities": addresses, "own": own, "owner": city_owner,
+                         "types_at": None if units else types_at}
     if units:
         return addresses[own]
     sizes = [rng.choice((4, 6, 8)), rng.choice((8, 12, 16)), 1000]

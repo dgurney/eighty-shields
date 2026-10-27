@@ -82,9 +82,7 @@ CIV3_RECOMPILED(date_construct_turn);
 CIV3_RECOMPILED(game_set_wonder_city);
 CIV3_RECOMPILED(game_set_wonder_built);
 CIV3_RECOMPILED(replay_add);
-CIV3_RECOMPILED(player_recompute_maintenance);
 CIV3_RECOMPILED(city_improvement_gold);
-CIV3_RECOMPILED(player_set_treasury);
 CIV3_RECOMPILED(city_can_take_outside_shields);
 CIV3_RECOMPILED(city_improvement_shields);
 CIV3_RECOMPILED(wonder_movie_play);
@@ -95,8 +93,6 @@ CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_RECOMPILED(player_unlock_technology);
 CIV3_RECOMPILED(trade_net_recompute_city_connections);
 CIV3_RECOMPILED(player_recompute_auto_improvements);
-CIV3_RECOMPILED(player_recompute_gains);
-CIV3_RECOMPILED(player_recompute_economy);
 CIV3_RECOMPILED(culture_building_points);
 CIV3_HAND_WRITTEN(is_multiplayer);
 
@@ -712,7 +708,7 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t b, uint32_t add, u
 			method_at(c, depth, civ3_replay_add, globals::replay,
 			          {replay_wonder, city.owner(), u32(city.x()), u32(city.y()), building_name(c, b), 0});
 			if (building(c, b).wonder_flags() & Building::pays_trade_maintenance)
-				player_method(civ3_player_recompute_maintenance, {});
+				direct_at<players::recompute_maintenance>(c, depth, owner(c, city));
 		}
 		if (building(c, b).characteristics() & Building::small_wonder)
 			owner_array<int32_t>(c, city, globals::players_small_wonder_cities)[u32(b)] = city.id();
@@ -729,7 +725,7 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t b, uint32_t add, u
 				if (!replaced()) continue;
 				const Player p = owner(c, city);
 				const int32_t gold = static_cast<int32_t>(method_at(c, depth, civ3_city_improvement_gold, city.addr, {u32(other)}));
-				player_method(civ3_player_set_treasury, {u32(plus(plus(gold, p.gold_rest()), p.gold_key()))});
+				direct_at<players::set_treasury>(c, depth, owner(c, city), plus(plus(gold, p.gold_rest()), p.gold_key()));
 				if (static_cast<uint8_t>(method_at(c, depth, civ3_city_can_take_outside_shields, city.addr, {0}))) {
 					const int32_t s = static_cast<int32_t>(method_at(c, depth, civ3_city_improvement_shields, city.addr, {u32(other)}));
 					if (s > 0) {
@@ -798,7 +794,7 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t b, uint32_t add, u
 		if (building(c, b).characteristics() & Building::small_wonder)
 			owner_array<int32_t>(c, city, globals::players_small_wonder_cities)[u32(b)] = -1;
 		if (building(c, b).wonder_flags() & Building::pays_trade_maintenance)
-			player_method(civ3_player_recompute_maintenance, {});
+			direct_at<players::recompute_maintenance>(c, depth, owner(c, city));
 	}
 
 	const Building bldg = building(c, b);
@@ -807,12 +803,12 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t b, uint32_t add, u
 		method_at(c, depth, civ3_trade_net_recompute_city_connections, globals::trade_net, {0});
 	if (building(c, b).gain_in_every_city() != -1 || building(c, b).gain_on_continent() != -1) {
 		player_method(civ3_player_recompute_auto_improvements, {});
-		player_method(civ3_player_recompute_maintenance, {});
-		player_method(civ3_player_recompute_gains, {});
+		direct_at<players::recompute_maintenance>(c, depth, owner(c, city));
+		direct_at<players::recompute_gains>(c, depth, owner(c, city));
 	}
 	if ((building(c, b).flags() & Building::center_of_empire) ||
 	    (building(c, b).small_wonder_flags() & Building::reduces_corruption))
-		player_method(civ3_player_recompute_economy, {});
+		direct_at<players::recompute_economy>(c, depth, owner(c, city));
 	if ((building(c, b).flags() & Building::water_yields) || (building(c, b).wonder_flags() & Building::trade_in_tiles)) {
 		static constexpr uint32_t at[3][2] = {{0x56c, 0x55c}, {0x56c, 0x55c}, {0x558, 0x568}};
 		sum_tiles(c, depth, city, entry, at, true);

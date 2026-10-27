@@ -37,12 +37,6 @@ CIV3_RECOMPILED(map_sea_direction);
 CIV3_RECOMPILED(player_place_barbarian_camp);
 CIV3_RECOMPILED(message_log_add_summary);
 CIV3_RECOMPILED(player_check_contact);
-CIV3_RECOMPILED(player_collect_income);
-CIV3_RECOMPILED(player_pay_unit_maintenance);
-CIV3_RECOMPILED(player_improvements_maintenance);
-CIV3_RECOMPILED(player_units_maintenance);
-CIV3_RECOMPILED(player_sell_improvement);
-CIV3_RECOMPILED(player_set_treasury);
 CIV3_RECOMPILED(player_advance_research);
 CIV3_RECOMPILED(player_update_cities_and_units);
 CIV3_RECOMPILED(player_choose_government);
@@ -50,7 +44,6 @@ CIV3_RECOMPILED(player_war_weariness);
 CIV3_RECOMPILED(player_start_revolution);
 CIV3_RECOMPILED(culture_add_turn);
 CIV3_RECOMPILED(player_update_war_weariness);
-CIV3_RECOMPILED(player_limit_rates);
 CIV3_RECOMPILED(palace_add_levels);
 CIV3_RECOMPILED(palace_can_upgrade);
 CIV3_RECOMPILED(palace_upgrade);
@@ -69,9 +62,6 @@ CIV3_RECOMPILED(button_destruct);
 CIV3_RECOMPILED(popup_5a4_destruct);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(player_in_game);
-CIV3_RECOMPILED(player_cities_gold);
-CIV3_RECOMPILED(player_cities_corruption);
-CIV3_RECOMPILED(player_gold_paid);
 CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace {
@@ -247,13 +237,13 @@ void barbarians(Cpu& c, const Player& p) {
 // an improvement of a city at difficulties above the first.
 void pay_improvements(Cpu& c, const Player& p) {
 	const int32_t cost =
-		static_cast<int32_t>(civ3::method_at(c, depth, civ3_player_improvements_maintenance, p.addr, {u32(p.government())}));
+		civ3::direct_at<civ3::players::improvements_maintenance>(c, depth, p, p.government());
 	if (cost <= gold(p)) {
-		civ3::method_at(c, depth, civ3_player_set_treasury, p.addr, {u32(minus(gold(p), cost))});
+		civ3::direct_at<civ3::players::set_treasury>(c, depth, p, minus(gold(p), cost));
 		return;
 	}
 	set_gold(c, p, 0);
-	if (p.difficulty() >= 1) civ3::method_at(c, depth, civ3_player_sell_improvement, p.addr);
+	if (p.difficulty() >= 1) civ3::direct_at<civ3::players::sell_improvement>(c, depth, p);
 }
 
 // The popup's destructor as the original inlines it (Steam 0x00427180's,
@@ -316,20 +306,20 @@ bool treasury_falls(Cpu& c, const Player& p) {
 		if (static_cast<uint8_t>(civ3::method_at(c, depth, civ3_player_in_game, civ3::globals::players + u32(q) * player_size)))
 			paid_to_it = plus(paid_to_it, Field<int32_t>(c.mem, civ3::globals::players_unknown_e30 + u32(q) * player_size +
 			                                                         u32(p.id()) * 4));
-	int32_t income = plus(static_cast<int32_t>(civ3::method_at(c, depth, civ3_player_cities_gold, p.addr)), paid_to_it);
+	int32_t income = plus(civ3::direct_at<civ3::players::cities_gold>(c, depth, p), paid_to_it);
 	income = plus(income, commerce);
 	const int32_t wonders = civ3::direct_at<civ3::players::count_wonders_with_small_flag>(
 		c, depth, p, Building::treasury_interest, City{c, 0});
 	income = plus(income, std::min(times(wonders, gold(p)) / interest_divisor, interest_cap));
 	const int32_t science = sum_cities(c, p, [](const City& city) { return int32_t{city.yields()[City::science]}; });
 	const int32_t luxury = sum_cities(c, p, [](const City& city) { return int32_t{city.yields()[City::luxury]}; });
-	int32_t spent = static_cast<int32_t>(civ3::method_at(c, depth, civ3_player_cities_corruption, p.addr));
+	int32_t spent = civ3::direct_at<civ3::players::cities_corruption>(c, depth, p);
 	spent = plus(plus(spent, luxury), science);
 	const int32_t g = p.government();
-	const int32_t units = static_cast<int32_t>(civ3::method_at(c, depth, civ3_player_units_maintenance, p.addr, {u32(g)}));
+	const int32_t units = civ3::direct_at<civ3::players::units_maintenance>(c, depth, p, g);
 	const int32_t upkeep =
-		plus(units, static_cast<int32_t>(civ3::method_at(c, depth, civ3_player_improvements_maintenance, p.addr, {u32(g)})));
-	const int32_t paid = static_cast<int32_t>(civ3::method_at(c, depth, civ3_player_gold_paid, p.addr));
+		plus(units, civ3::direct_at<civ3::players::improvements_maintenance>(c, depth, p, g));
+	const int32_t paid = civ3::direct_at<civ3::players::gold_paid>(c, depth, p);
 	const int32_t net = minus(minus(minus(income, upkeep), spent), paid);
 	return net < 0 && plus(gold(p), net) < low_treasury;
 }
@@ -389,7 +379,7 @@ void do_production_phase(rc::Cpu& c, Player p) {
 		}
 		set_gold(c, p, plus(gold(p), v));
 	}
-	method_at(c, depth, civ3_player_collect_income, p.addr);
+	direct_at<collect_income>(c, depth, p);
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (q == p.id() || !(game.player_bits() & bit(nth<int32_t>(c, globals::players_id, q)))) continue;
 		int32_t v = p.unknown_e30()[u32(q)];
@@ -401,11 +391,11 @@ void do_production_phase(rc::Cpu& c, Player p) {
 		set_gold(c, p, plus(minus(p.gold_key(), v), p.gold_rest()));
 	}
 	if ((direct_at<random::draw>(c, depth, game.random(), 4) & 0xFFFF) == 0) {
-		method_at(c, depth, civ3_player_pay_unit_maintenance, p.addr);
+		direct_at<pay_unit_maintenance>(c, depth, p);
 		pay_improvements(c, p);
 	} else {
 		pay_improvements(c, p);
-		method_at(c, depth, civ3_player_pay_unit_maintenance, p.addr);
+		direct_at<pay_unit_maintenance>(c, depth, p);
 	}
 
 	method_at(c, depth, civ3_player_advance_research, p.addr);
@@ -433,7 +423,7 @@ void do_production_phase(rc::Cpu& c, Player p) {
 		virtual_at(c, depth, p.addr, Player::slot_24);
 		virtual_at(c, depth, p.addr, Player::slot_28);
 	}
-	method_at(c, depth, civ3_player_limit_rates, p.addr);
+	direct_at<limit_rates>(c, depth, p);
 	method_at(c, depth, civ3_palace_add_levels, globals::palaces + u32(p.id()) * palace_size, {u32(p.id())});
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_palace_can_upgrade, globals::palaces + u32(p.id()) * palace_size)) &&
 	    p.id() == screen_player(c) && !multiplayer(c) && the_scenario(c).game_setup().unknown_1a72() == 0) {

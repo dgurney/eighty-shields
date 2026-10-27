@@ -511,6 +511,44 @@ int32_t optimal_city_count(rc::Cpu& c, Player p);
 // maintenance, government and palace of a turn.
 void do_production_phase(rc::Cpu& c, Player p);
 
+// Its money (civ3/game/player_economy.cpp, docs/re/players.md, "Income and
+// maintenance"): the treasury set (none for less), as the sum of two fields
+// split by timeGetTime; its cities' science and gold of the turn
+// collected; its cities' gold and yields[2] summed; the gold it pays the
+// players in the game a turn; and the net of its next turn.
+void set_treasury(rc::Cpu& c, Player p, int32_t amount);
+void collect_income(rc::Cpu& c, Player p);
+int32_t cities_gold(rc::Cpu& c, Player p);
+int32_t cities_corruption(rc::Cpu& c, Player p);
+int32_t gold_paid(rc::Cpu& c, Player p);
+int32_t compute_income(rc::Cpu& c, Player p);
+// A government's support of `player`'s units: the gold a unit beyond it
+// costs a turn into `cost`, and the units it keeps for free (its own and
+// for each of the player's cities by its size, at least none) into `free`,
+// each unless null.
+void unit_support(rc::Cpu& c, int32_t player, int32_t gov, gaddr<int32_t> cost, gaddr<int32_t> free);
+// Its units a government keeps for free, with an AI's of its difficulty;
+// its units that pay no maintenance (of another race, or of a type needing
+// no support); the support it has to spare (none where it needs more); the
+// gold its units cost a turn beyond those; and that gold paid, a unit
+// disbanded where the treasury runs short at a difficulty above the first.
+int32_t free_unit_count(rc::Cpu& c, Player p, int32_t gov);
+int32_t maintenance_free_units(rc::Cpu& c, Player p);
+int32_t spare_unit_support(rc::Cpu& c, Player p, int32_t gov);
+int32_t units_maintenance(rc::Cpu& c, Player p, int32_t gov);
+void pay_unit_maintenance(rc::Cpu& c, Player p);
+// Its cities' upkeep under a government that charges it; their upkeep
+// recomputed; a building sold from a city the game's random number picks
+// first; its rates brought under its government's cap and to the whole;
+// and its cities' yields recomputed, by city_recompute_food_and_yields and
+// by cities::recompute_yields_and_happiness.
+int32_t improvements_maintenance(rc::Cpu& c, Player p, int32_t gov);
+void recompute_maintenance(rc::Cpu& c, Player p);
+bool sell_improvement(rc::Cpu& c, Player p);
+void limit_rates(rc::Cpu& c, Player p);
+void recompute_economy(rc::Cpu& c, Player p);
+void recompute_gains(rc::Cpu& c, Player p);
+
 // What its units find (civ3/game/unit_finds.cpp, docs/re/units.md, "Huts,
 // camps and captures"): a goody hut's kind of outcome, by a draw of 20
 // against the odds of its difficulty (less one for a civilization of trait
@@ -613,6 +651,24 @@ CIV3_NATIVE(thiscall, civ3::players::has_wonder_doubling_happiness_of, player_ha
 CIV3_NATIVE(thiscall, civ3::players::sees_tile, player_sees_tile);
 CIV3_NATIVE(thiscall, civ3::players::optimal_city_count, player_optimal_city_count);
 CIV3_NATIVE(thiscall, civ3::players::do_production_phase, player_do_production_phase);
+CIV3_NATIVE(thiscall, civ3::players::set_treasury, player_set_treasury);
+CIV3_NATIVE(thiscall, civ3::players::collect_income, player_collect_income);
+CIV3_NATIVE(thiscall, civ3::players::cities_gold, player_cities_gold);
+CIV3_NATIVE(thiscall, civ3::players::cities_corruption, player_cities_corruption);
+CIV3_NATIVE(thiscall, civ3::players::gold_paid, player_gold_paid);
+CIV3_NATIVE(thiscall, civ3::players::compute_income, player_compute_income);
+CIV3_NATIVE(stdcall, civ3::players::unit_support, government_unit_support);
+CIV3_NATIVE(thiscall, civ3::players::free_unit_count, player_free_unit_count);
+CIV3_NATIVE(thiscall, civ3::players::maintenance_free_units, player_maintenance_free_units);
+CIV3_NATIVE(thiscall, civ3::players::spare_unit_support, player_spare_unit_support);
+CIV3_NATIVE(thiscall, civ3::players::units_maintenance, player_units_maintenance);
+CIV3_NATIVE(thiscall, civ3::players::pay_unit_maintenance, player_pay_unit_maintenance);
+CIV3_NATIVE(thiscall, civ3::players::improvements_maintenance, player_improvements_maintenance);
+CIV3_NATIVE(thiscall, civ3::players::recompute_maintenance, player_recompute_maintenance);
+CIV3_NATIVE(thiscall, civ3::players::sell_improvement, player_sell_improvement);
+CIV3_NATIVE(thiscall, civ3::players::limit_rates, player_limit_rates);
+CIV3_NATIVE(thiscall, civ3::players::recompute_economy, player_recompute_economy);
+CIV3_NATIVE(thiscall, civ3::players::recompute_gains, player_recompute_gains);
 CIV3_NATIVE(thiscall, civ3::players::hut_kind, player_hut_kind);
 CIV3_NATIVE(thiscall, civ3::players::hut_outcome, player_hut_outcome);
 CIV3_NATIVE(thiscall, civ3::players::take_goody_hut, player_take_goody_hut);

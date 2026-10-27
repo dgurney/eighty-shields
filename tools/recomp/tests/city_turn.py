@@ -23,14 +23,22 @@ happiness"). gen_overrides registers the kinds among its combined ones:
   and the RULE's divisors (0 for #DE);
 - turn-player: such a world's city's owner;
 - phase-player: the barbarians or such a world's city's owner, with what
-  a player's production phase reads (civ3/game/player_production.cpp): the
+  a player's production phase and its money read
+  (civ3/game/player_production.cpp, civ3/game/player_economy.cpp): the
   players' treasuries, gold paid each other a turn, contacts and 0xd90, the
   player's vtable whose methods the phase calls are callbacks, its
   golden age, anarchy, unit counts and difficulty, the GOVT records' war
   weariness, the scenario's transition government, its RULE's barbarian
   units and GAME's 0x1a72, the map's barbarian activity and the game's
-  city count around the activity's thresholds. Its edge states are the
-  barbarians and the owner;
+  city count around the activity's thresholds; the GOVT records' support
+  of units, maintenance and cap of the rates, the DIFF records' support of
+  an AI's units, the PRTO records' need of support, the unit list with
+  units of the player's and others', its unit count and tax rate, and its
+  vtable's choice of a unit to disband (none or the world's unit). Its edge
+  states are the barbarians and the owner;
+- phase-id: such a player's id, which makes its world;
+- phase-government: a GOVT record of such a world: mostly the player's,
+  else any of the four;
 - turn-kind: a yield's kind for tile_yield_at, 0 to 2 mostly, else around;
 - turn-x, turn-y: a place around the city of a turn-city before it;
 - turn-yield: a yield for the corruption, mostly small and positive, else
@@ -56,8 +64,9 @@ cq = city_queries
 # DIFF (biq/difficulty.h), WSIZ (biq/world_size.h), RACE (0x974 bytes, a
 # vtable first; one, as the tester's data has no room for more), CTZN (biq/citizen.h) and GOOD (biq/resource.h).
 GOV_SIZE, GOV_CORRUPTION, GOV_POLICE, GOV_XENOPHOBIC, GOV_WAR_WEARINESS = 0x1E8, 0x18C, 0x1AC, 0x24, 0x1E4
+GOV_MAINTENANCE, GOV_RATE_CAP, GOV_FREE_UNITS, GOV_UNIT_COST = 0x14, 0x1BC, 0x1D0, 0x1E0
 GOVS = 4
-DIFF_SIZE, DIFF_OPTIMAL, DIFF_CORRUPTION = 0x7C, 0x6C, 0x74
+DIFF_SIZE, DIFF_OPTIMAL, DIFF_CORRUPTION, DIFF_FREE_SUPPORT, DIFF_PER_CITY = 0x7C, 0x6C, 0x74, 0x5C, 0x60
 DIFFS = 4
 WSIZE_SIZE, WSIZE_OPTIMAL = 0x54, 0x04
 WSIZES = 5
@@ -123,17 +132,28 @@ PHASE = {"golden_age_end": 0x3C, "gold_key": 0x44, "gold_rest": 0x48, "unknown_9
 PHASE_NAMED = {"gold_key": "players_gold_key", "gold_rest": "players_gold_rest"}
 PLAYER_E30, PLAYER_CONTACT, PLAYER_D90 = 0xE30, 0xEB0, 0xD90
 PLAYER_SLOTS, PLAYER_METHODS = 0x2B, (0x24, 0x28, 0x2C, 0x30)
+# What the money reads beyond that: the player's unit count and tax rate,
+# its vtable's choice of a unit to disband, the PRTO records' need of
+# support, and the units' owner, race and type (unit.h).
+PLAYER_UNIT_COUNT, PLAYER_TAX_RATE, PLAYER_DISBAND = 0x18C, 0x1AC, 0x34
+TYPE_SIZE, TYPE_REQUIRES_SUPPORT = 0x138, 0xD0
+UNIT_OWNER, UNIT_RACE, UNIT_ITEM = 0x34, 0x38, 0x1C
+LIST_SLOTS, LIST_LAST = 0x04, 0x10
 MAP_BARBARIANS, GAME_CITY_COUNT = 0x10, 0x38
 SCENARIO_TRANSITION, SCENARIO_BARBARIANS, SCENARIO_1A72 = 0x8C8, 0x3D48, 0x263A
-KIND_EDGES, YIELD_EDGES, ORDER_EDGES, PHASE_EDGES = 6, 7, 5, 2
+KIND_EDGES, YIELD_EDGES, ORDER_EDGES, PHASE_EDGES, GOVERNMENT_EDGES = 6, 7, 5, 2, 2
 KINDS = {"turn-city": len(TURN_WORLDS), "turn-player": len(TURN_WORLDS), "turn-kind": KIND_EDGES, "turn-x": 2,
-         "turn-y": 2, "turn-yield": YIELD_EDGES, "turn-order-id": ORDER_EDGES, "phase-player": PHASE_EDGES}
-FIRST = ("turn-city", "turn-player", "phase-player")
+         "turn-y": 2, "turn-yield": YIELD_EDGES, "turn-order-id": ORDER_EDGES, "phase-player": PHASE_EDGES,
+         "phase-id": PHASE_EDGES, "phase-government": GOVERNMENT_EDGES}
+FIRST = ("turn-city", "turn-player", "phase-player", "phase-id")
 # The callbacks: the tables' key_index of a cities' world, and the
 # civilizations' has_trait.
 GUESTS = {"turn-city": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None)),
           "turn-player": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None)),
-          "phase-player": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None))}
+          "phase-player": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None),
+                           ("player_unit_to_disband", None)),
+          "phase-id": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None),
+                       ("player_unit_to_disband", None))}
 
 
 def w32(st, a: int, v: int):
@@ -225,9 +245,10 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
                               (GOV_XENOPHOBIC, lambda i: rng.choice((0, 0, 1))))))
     w32(st, places["scenario_governments"], govs)
     q["governments"] = govs
-    w32(st, places["scenario_difficulties"], place(lay, st, records(
+    q["difficulties"] = place(lay, st, records(
         rng, DIFFS, DIFF_SIZE, ((DIFF_OPTIMAL, lambda i: rng.choice((0, 50, 100, 150))),
-                                (DIFF_CORRUPTION, lambda i: rng.choice((0, 50, 100, 200)))))))
+                                (DIFF_CORRUPTION, lambda i: rng.choice((0, 50, 100, 200))))))
+    w32(st, places["scenario_difficulties"], q["difficulties"])
     w32(st, places["scenario_world_sizes"], place(lay, st, records(
         rng, WSIZES, WSIZE_SIZE, ((WSIZE_OPTIMAL, lambda i: rng.choice((0, 1, 4, 9, 16, 32))),))))
     vtable = place(lay, st, guests["thiscall1"].entry.to_bytes(4, "little"))
@@ -343,6 +364,7 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
     words = [rng.getrandbits(32) for _ in range(PLAYER_SLOTS)]
     for slot in PLAYER_METHODS:
         words[slot // 4] = guests["thiscall0"].entry
+    words[PLAYER_DISBAND // 4] = guests["player_unit_to_disband"].entry
     w32(st, player, place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
     game = places["game"]
     turn = rng.randrange(100)
@@ -355,6 +377,7 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
         w32(st, q["governments"] + GOV_SIZE * i + GOV_WAR_WEARINESS, rng.choice((0, 1, 2, 2)))
     government = q["government"] if not barbarians else rng.randrange(GOVS)
     cq.set_player(st, places, k, "government", government)
+    ctx["phase-id"], q["phase-government"] = k, government
     w32(st, places["scenario"] + SCENARIO_TRANSITION, government if rng.random() < 0.4 else rng.choice((-1, 0, 1)))
     for i in range(3):
         w32(st, places["scenario"] + SCENARIO_BARBARIANS + 4 * i, rng.randrange(max(q["types"], 1)))
@@ -364,7 +387,43 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
     w32(st, game + cq.GAME_PLAYER_BITS, bits)
     n = bin(bits).count("1")
     w32(st, game + GAME_CITY_COUNT, rng.choice((0, 2 * n - 3, 2 * n - 2, 4 * n - 4, 4 * n - 3, 200)))
+    money(rng, lay, st, places, q, k, player)
     return player
+
+
+def money(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, player: int):
+    """What a phase-player's money reads beyond its production phase (the
+    module's doc)."""
+    for i in range(GOVS):
+        g = q["governments"] + GOV_SIZE * i
+        w32(st, g + GOV_MAINTENANCE, rng.choice((0, 1, 1)))
+        w32(st, g + GOV_RATE_CAP, rng.choice((4, 6, 8, 10)) if rng.random() < 0.95 else rng.choice((0, 11)))
+        w32(st, g + GOV_FREE_UNITS, rng.choice((M32, 0, 2, 4)))
+        for j in range(3):
+            w32(st, g + GOV_FREE_UNITS + 4 + 4 * j, rng.choice((0, 1, 2, 3)))
+        w32(st, g + GOV_UNIT_COST, rng.choice((0, 1, 2, 3)))
+    for i in range(DIFFS):
+        w32(st, q["difficulties"] + DIFF_SIZE * i + DIFF_FREE_SUPPORT, rng.choice((0, 1, 4, -1)))
+        w32(st, q["difficulties"] + DIFF_SIZE * i + DIFF_PER_CITY, rng.choice((0, 0, 1, 2)))
+    if q.get("types_at"):
+        for i in range(q["types"]):
+            w32(st, q["types_at"] + TYPE_SIZE * i + TYPE_REQUIRES_SUPPORT, rng.choice((0, 1, 1, 1)))
+    items = []
+    for _ in range(rng.randrange(8) if rng.random() < 0.9 else 0):
+        u = bytearray(rng.randbytes(UNIT_SIZE))
+        struct.pack_into("<iii", u, UNIT_OWNER, k if rng.random() < 0.6 else rng.randrange(cq.PLAYERS),
+                         0 if rng.random() < 0.8 else 1, 0)
+        struct.pack_into("<i", u, UNIT_TYPE, rng.randrange(max(q["types"], 1)))
+        a = place(lay, st, bytes(u))
+        items.append(0 if rng.random() < 0.05 else a + UNIT_ITEM)
+    w32(st, places["unit_list"] + LIST_SLOTS,
+        place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)) if items else 0)
+    w32(st, places["unit_list"] + LIST_LAST, len(items) - 1)
+    count = len(items) + rng.choice((0, 0, -1, 1, 5, -3))
+    w32(st, player + PLAYER_UNIT_COUNT, count)
+    if "players_unit_count" in places:
+        w32(st, places["players_unit_count"] + cq.PLAYER_SIZE * k, count)
+    w32(st, player + PLAYER_TAX_RATE, rng.randrange(11) if rng.random() < 0.95 else 12)
 
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
@@ -374,6 +433,15 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return make_world(rng, lay, st, places, guests, ctx, edge)
     if base == "phase-player":
         return phase_world(rng, lay, st, places, guests, ctx, edge)
+    if base == "phase-id":
+        phase_world(rng, lay, st, places, guests, ctx, edge)
+        return ctx["phase-id"]
+    if base == "phase-government":
+        if "phase-id" not in ctx:
+            raise RuntimeError("a phase-government argument needs a phase-player before it")
+        q = ctx["city-query"]
+        return q["phase-government"] if edge == 0 or edge is None and rng.random() < 0.6 else \
+            [GOVS - 1, rng.randrange(GOVS)][1 if edge is None else edge - 1]
     if base == "turn-player":
         make_world(rng, lay, st, places, guests, ctx, edge)
         return places["players"] + cq.PLAYER_SIZE * ctx["city-query"]["owner"]

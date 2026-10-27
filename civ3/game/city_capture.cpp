@@ -66,7 +66,6 @@ CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(player_set_capital);
 CIV3_RECOMPILED(player_set_relation);
 CIV3_RECOMPILED(player_recompute_auto_improvements);
-CIV3_RECOMPILED(player_recompute_maintenance);
 CIV3_RECOMPILED(player_recompute_landmasses);
 CIV3_RECOMPILED(map_sea_direction);
 CIV3_RECOMPILED(map_view_refresh);
@@ -722,8 +721,8 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	if (governments[u32(p.government())].force_resettlement()) call_at(c, depth, civ3_city_force_resettlement, {city.addr});
 	direct_at<cities::capture_citizens>(c, depth, city, p.id(), owner, involuntary, converted);
 	direct_at<cities::recompute_yields_and_happiness>(c, depth, city);
-	method_at(c, depth, civ3_player_recompute_maintenance, p.addr);
-	method_at(c, depth, civ3_player_recompute_maintenance, loser.addr);
+	direct_at<players::recompute_maintenance>(c, depth, p);
+	direct_at<players::recompute_maintenance>(c, depth, loser);
 	virtual_at(c, depth, city.addr, City::method_38, {0});
 	virtual_at(c, depth, city.addr, City::method_58, {0});
 	method_at(c, depth, civ3_replay_add, globals::replay,

@@ -394,6 +394,7 @@ palace_view = { steam = 0x00b90658, gog = 0x00b6de38 }
 str_summary_end_golden_age = { steam = 0x00749980, gog = 0x0072ca0c, size = 23 }
 str_palace_view_upgrade = { steam = 0x0074996c, gog = 0x0072c9f8, size = 20 }
 str_summary_low_treasury = { steam = 0x00749954, gog = 0x0072c9e0, size = 21 }
+str_nosupport = { steam = 0x00749910, gog = 0x0072c99c, size = 10 }
 # The vtables the popup's inlined destructor stores (Steam 0x00427180's):
 # the popup's base's and its part's base's, an arena object's base's (as
 # GOG's palette_node_base_vtable), and the member at 0x13a8's.
@@ -2222,6 +2223,7 @@ gog = 0x0060ba80
 args = ["ecx=random-state"]
 returns = "st0"
 precision = [24, 53, 64]
+keeps.steam.registers = ["ecx"]
 level = "native"
 
 [random_int]
@@ -6250,7 +6252,10 @@ recompiled = true
 [player_recompute_maintenance]
 steam = 0x00568f90
 gog = 0x0055cf10
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 # the gold and the shields an improvement sells for.
 [city_improvement_gold]
@@ -6262,7 +6267,10 @@ recompiled = true
 [player_set_treasury]
 steam = 0x004c9b30
 gog = 0x004c2350
-recompiled = true
+args = ["ecx=phase-player", "int32"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 # whether it takes shields from outside (C3X's).
 [city_can_take_outside_shields]
@@ -6325,12 +6333,60 @@ recompiled = true
 [player_recompute_gains]
 steam = 0x0056d3c0
 gog = 0x00561290
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+# What a player's money asks of it: the net of its next turn (C3X's
+# Leader_compute_income); a government's support of a player's units, its
+# cost a unit and the units it keeps free (C3X's get_unit_support_info, a
+# stdcall); the units free under a government, with an AI's (C3X's
+# Leader_get_free_unit_count); its units that pay no maintenance (C3X's
+# Leader_count_maintenance_free_units); and the support it has to spare.
+[player_compute_income]
+steam = 0x00569df0
+gog = 0x0055dd50
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+level = "native"
+
+[government_unit_support]
+steam = 0x00544c80
+gog = 0x0053a960
+args = ["phase-id", "phase-government", "pointer-or-null:4", "pointer-or-null:4"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[player_free_unit_count]
+steam = 0x00569330
+gog = 0x0055d2a0
+args = ["ecx=phase-player", "phase-government"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_maintenance_free_units]
+steam = 0x005690c0
+gog = 0x0055d030
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_spare_unit_support]
+steam = 0x00569140
+gog = 0x0055d0b0
+args = ["ecx=phase-player", "phase-government"]
+globals = { map = "map-world" }
+level = "native"
 
 [player_recompute_economy]
 steam = 0x0056d420
 gog = 0x005612f0
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 # A player's production phase (civ3/game/player_production.cpp,
 # docs/re/players.md, "The production phase"; C3X's
@@ -6366,7 +6422,10 @@ recompiled = true
 [player_collect_income]
 steam = 0x0056c230
 gog = 0x00560160
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 # its units' maintenance, and the sums of its improvements' and units'
 # maintenance under a government (C3X's Leader_pay_unit_maintenance,
@@ -6374,23 +6433,33 @@ recompiled = true
 [player_pay_unit_maintenance]
 steam = 0x0056a070
 gog = 0x0055dfd0
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [player_improvements_maintenance]
 steam = 0x00569040
 gog = 0x0055cfb0
-recompiled = true
+args = ["ecx=phase-player", "phase-government"]
+globals = { map = "map-world" }
+level = "native"
 
 [player_units_maintenance]
 steam = 0x005693a0
 gog = 0x0055d310
-recompiled = true
+args = ["ecx=phase-player", "phase-government"]
+globals = { map = "map-world" }
+level = "native"
 
 # the sale of an improvement of a random city of its own;
 [player_sell_improvement]
 steam = 0x0056c370
 gog = 0x00560280
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 # its research of the turn;
 [player_advance_research]
@@ -6435,7 +6504,10 @@ recompiled = true
 [player_limit_rates]
 steam = 0x0056c410
 gog = 0x00560320
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 # its palace's levels earned, whether it has one to build, the building
 # of it, and the palace's screen;
@@ -6469,17 +6541,24 @@ recompiled = true
 [player_cities_gold]
 steam = 0x005695e0
 gog = 0x0055d550
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+level = "native"
 
 [player_cities_corruption]
 steam = 0x00569790
 gog = 0x0055d6f0
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+keeps.gog.registers = ["ecx"]
+level = "native"
 
 [player_gold_paid]
 steam = 0x00569690
 gog = 0x0055d600
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+level = "native"
 
 # And the popup's destructor's, which it inlines: the popup's base's, its
 # members' at 0x1674, 0x1bec, 0x13a8 and 0x5a4 [their kinds not known], two
