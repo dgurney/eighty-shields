@@ -1283,6 +1283,52 @@ golden age, the city's growth and buildings) is stubbed; the fortification
 bonus runs as the game's, so that GOG's order of the army's queries reads
 the same.
 
+## The AI
+
+The unit's turn (`take_turn`, slot 0x54) calls the dispatcher
+(0x00463630 / 0x004611f0) for a unit of an AI, or a person's automated
+one. It lets an escort follow its escortee (0x00450980), asks
+`Unit_ai_can_sacrifice` (0x005d1f20) twice for an AI's unit, and then
+calls the barbarians' AI for a unit of player 0, or the move function of
+the lowest bit set in the type's `ai_strategies` (PRTO+0x8c, C3X's names):
+offence 0, defence 1, artillery 2, explore 3, army 4, cruise missile 5,
+air bombard 6, air defence 7, naval power 8, air transport 9, naval
+transport 10, naval carrier 11, terraform 12, settle 13, leader 14,
+tactical nuke 15, ICBM 16, naval missile transport 17, flag unit 18
+(inline: `set_escortee(-1)`, `set_state(1)`) and king 19. In
+`conquests.biq` the Helicopter is the only air transport, the Army the
+only army, the ICBM the only ICBM and the 36 civilizations' kings the
+kings, so the strategies run only where an AI has such a unit.
+
+What reaches the rarer ones (#212, `saves/rome_ai_units_*.SAV`):
+
+- The offence, defence and army AIs first send a unit carrying a captive
+  (`captive_race` not -1) home in a flag game: with `Game::flags` 0x4000
+  (Capture the Princess) through `Unit_ai_go_to_capital` (0x004510e0 /
+  0x0044f040), with 0x20000 (Reverse Capture the Flag) through
+  0x00451800 / 0x0044f760. A save of such a game holds a fifth array per
+  entry in its HIST record (flags 0x26000, the reader 0x0054cc40), so the
+  flags can't be set in a save without it.
+- The air transport looks for an airdrop's target
+  (`Unit_ai_eval_airdrop_target`, 0x0044d840 / 0x0044b870) only while it
+  carries a unit (0x005d0040, `can_airdrop`, counts what it carries).
+- The leader's AI (0x004622a0 / 0x0045fed0) in a city hurries its
+  production (0x005cefc0, which uses the leader up) where
+  `city_turns_to_build` (0x004c7300) gives more than 10, and only
+  otherwise asks `Unit_ai_can_form_army` (0x005cb510) and
+  `Unit_ai_can_start_science_age` (0x005cee90). It passes that the
+  address of a local it never set (0x00462336: `city_turns_to_build(local[1],
+  local[0], 1)` through 0x004c72e0), whose dwords are what
+  `Unit_ai_can_sacrifice` left: the unit's address, which `push esi` saved
+  there, as the order's id, and the dispatcher's return address 0x00463671
+  (GOG's own) as its type, which is none of nothing, improvement and unit.
+  So the cost is the unit's address, less the city's shields, and an AI's
+  leader in a city hurries unless the city's shields reach the address. The
+  rewrite has to keep that (#217).
+- A person's city whose wonder another city has built (the game's built
+  byte, `Game+0x4fc`) chooses again through its slot 0x50 (0x00438640) at
+  its turn ("A building done", `docs/re/cities.md`).
+
 ## Hand-written
 
 The base's constructor, the unit's and the record's size, write and read

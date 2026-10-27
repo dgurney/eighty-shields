@@ -224,6 +224,25 @@
 #   (which fails, as it does against any city of a late game), sabotage
 #   and exposing Greece's spy; propaganda against Japan, a Democracy and so
 #   immune, which the screen refuses to set up. The turn ends.
+# - aiprincess: saves/rome_ai_units_princess.SAV, the unit actions' save
+#   set up again with American units that no AI of the other sessions
+#   builds or keeps (#212): a Helicopter carrying a Paratrooper, another
+#   Paratrooper, a military and a scientific Leader, an Army, an ICBM and
+#   Lincoln, the king, all in Washington; and edited to play Capture the
+#   Princess, with two of America's units carrying a Roman princess, the
+#   Pyramids built once and lost, which Veii builds, and Washington's
+#   shields high enough for a Leader to pass the hurry (saves/README.md).
+#   Two turns end, into 3650 BC: the army, air transport, airdrop, ICBM,
+#   king, Leader's army and science age and go-to-capital AIs run, and
+#   Veii, whose wonder is gone, chooses again (the advisor's popup, whose
+#   Sounds Good the session clicks).
+# - aiprincess2: saves/rome_ai_units_princess_2.SAV, the same with another
+#   random state.
+# - aiflag: saves/rome_ai_units_flag.SAV, the same save playing Reverse
+#   Capture the Flag instead, whose units carrying a flag go home through
+#   0x00451800 rather than the go-to-capital.
+# - aiflag2: saves/rome_ai_units_flag_2.SAV, the same with another random
+#   state.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -565,6 +584,12 @@ spies+=";click 200 233;wait idle;click 413 119;wait idle$(spy 205 118);key RETUR
 spies+="$(spy 237 118);key RETURN;wait idle"
 for mission in 269 333 365 397 429; do spies+=";click 540 119;wait idle$(spy $mission 118);key RETURN;wait idle"; done
 spies+=";key ESCAPE;wait idle;hash$turn$turn;hash;quit"
+# Two turns: Sounds Good dismisses the domestic advisor's report of Veii's
+# new production (its Return would zoom to the city), two Returns its
+# treasury warning and the map's message, and the AIs' second turn, which
+# the intruders' threat opens, takes 20.
+aiunits="$load;hash;key shift+RETURN;wait idle;click 735 270;wait idle$(returns 2);hash"
+aiunits+=";key shift+RETURN;wait idle$(returns 20);hash;quit"
 
 session benchmark 5 save=saves/benchmark_civ3complete.SAV script="$benchmark"
 session doomstacked 2 save=saves/doomstacked_gog.SAV script="$doomstacked"
@@ -602,3 +627,7 @@ session intruders 2 save=saves/rome_city_wonders.SAV script="$intruders"
 session spyai 2 save=saves/xerxes_rich_rivals_spies.SAV script="$spyai"
 session spyexpose 2 autosaves=2 save=saves/xerxes_rich_rivals_spies_expose.SAV script="$spyexpose"
 session spies 3 save=saves/xerxes_espionage.SAV script="$spies"
+session aiprincess 3 autosaves=2 save=saves/rome_ai_units_princess.SAV script="$aiunits"
+session aiprincess2 3 autosaves=2 save=saves/rome_ai_units_princess_2.SAV script="$aiunits"
+session aiflag 3 autosaves=2 save=saves/rome_ai_units_flag.SAV script="$aiunits"
+session aiflag2 3 autosaves=2 save=saves/rome_ai_units_flag_2.SAV script="$aiunits"
