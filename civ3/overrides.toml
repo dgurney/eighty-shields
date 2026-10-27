@@ -788,6 +788,21 @@ mp_meetings = { steam = 0x007df56c, gog = 0x007c51cc, size = 0x8c }
 mp_pending_deal = { steam = 0x007df6a0, gog = 0x007c5300, size = 0x34 }
 # The TripleList's vtable, which a list on the stack takes.
 triple_list_vtable = { steam = 0x00683b18, gog = 0x00666ac0, size = 4 }
+# The deals' (civ3/game/diplomacy_deals.cpp): a TripleList's node's vtable;
+# the first player's lists of deals, bytes of resource trades, embargoes
+# and relations[q][1], from which the deals index another's (as
+# players_at_war); and the keys of their messages.
+triple_node_vtable = { steam = 0x00683b1c, gog = 0x00666ac4, size = 4 }
+players_lists = { steam = 0x00a76cb4, gog = 0x00a544b4, size = 0x200 }
+players_unknown_1614 = { steam = 0x00a76cac, gog = 0x00a544ac }
+players_embargoes = { steam = 0x00a766c8, gog = 0x00a53ec8, size = 0x80 }
+players_relations_1 = { steam = 0x00a7584c, gog = 0x00a5304c }
+str_mutualprotectionpact = { steam = 0x00746ab0, gog = 0x00729ab8, size = 21 }
+str_militaryallianceagainstus = { steam = 0x00746a94, gog = 0x00729a9c, size = 26 }
+str_militaryalliance = { steam = 0x00746a80, gog = 0x00729a88, size = 17 }
+str_tradeembargo = { steam = 0x00746a70, gog = 0x00729a78, size = 13 }
+str_tradeembargoends = { steam = 0x00746ac8, gog = 0x00729ad0, size = 17 }
+str_lostgood = { steam = 0x0074991c, gog = 0x0072c9a8, size = 9 }
 sight_redraw = { steam = 0x00a4a9c5, gog = 0x00a281c5, size = 1 }
 # The setup's rule that a flag brought home spawns its unit again at its
 # civilization's capital [guess: the name], just before capture_any_flag.
@@ -3531,20 +3546,46 @@ level = "readable"
 # espionage's constructor; the allocation, initialisation and release of
 # the arrays by type and by landmass; and the constructor's exception
 # handler.
+# A TripleList's methods (civ3/game/diplomacy_deals.cpp), on a list of a
+# few nodes whose deletion is a callback (city_turn.py's triple-list).
 [triple_list_construct]
 steam = 0x00526500
 gog = 0x0051c800
-recompiled = true
+args = ["ecx=buffer:16"]
+level = "native"
 
 [triple_list_destruct]
 steam = 0x00443a40
 gog = 0x00441c60
-recompiled = true
+args = ["ecx=triple-list"]
+returns = "none"
+level = "native"
+
+[triple_list_clear]
+steam = 0x00443a80
+gog = 0x00441ca0
+args = ["ecx=triple-list"]
+returns = "none"
+level = "native"
+
+[triple_node_construct]
+steam = 0x00443c90
+gog = 0x00441ea0
+args = ["ecx=buffer:24", "int32", "int32", "int32"]
+level = "native"
 
 [triple_list_append]
 steam = 0x00443b30
 gog = 0x00441d50
-recompiled = true
+args = ["ecx=triple-list", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
+
+[triple_list_remove]
+steam = 0x00443ba0
+gog = 0x00441dc0
+args = ["ecx=triple-list", "triple-node"]
+level = "native"
 
 [espionage_construct]
 steam = 0x005780d0
@@ -5622,11 +5663,6 @@ steam = 0x0050a440
 gog = 0x00500830
 recompiled = true
 
-[player_cancel_pact]
-steam = 0x0050d6b0
-gog = 0x00503a10
-recompiled = true
-
 [game_end]
 steam = 0x004f9fb0
 gog = 0x004f0e60
@@ -6845,6 +6881,101 @@ gog = 0x00502d40
 args = ["one-of:0,1,2,3,4,5,6,7,8,9,10,11,-1", "one-of:0,1,2,-1", "int32"]
 returns = "al"
 level = "native"
+
+# The deals (civ3/game/diplomacy_deals.cpp, docs/re/diplomacy.md, "Deals"),
+# in a production phase's world with the players' diplomacy and their
+# deals (city_turn.py's phase-dealer) toward another of its players.
+[player_deal_holds]
+steam = 0x0050a670
+gog = 0x00500a60
+args = ["ecx=phase-dealer", "phase-other", "deal-kind", "deal-sub"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "al"
+level = "native"
+
+[player_reveal_map]
+steam = 0x00567300
+gog = 0x0055b3a0
+args = ["ecx=phase-dealer", "phase-other", "bool"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[player_can_export]
+steam = 0x0056ab90
+gog = 0x0055eae0
+args = ["ecx=phase-dealer", "phase-other", "deal-good", "bool", "int32", "bool"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "al"
+level = "native"
+
+[player_record_export]
+steam = 0x0056ad30
+gog = 0x0055ec80
+args = ["ecx=phase-dealer", "phase-other", "deal-good"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "al"
+level = "native"
+
+[player_erase_export]
+steam = 0x0056ae10
+gog = 0x0055ed60
+args = ["ecx=phase-dealer", "phase-other", "deal-good"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "al"
+level = "native"
+
+[player_apply_deal_item]
+steam = 0x0050ca20
+gog = 0x00502d90
+args = ["ecx=phase-dealer", "phase-other", "deal-kind", "deal-sub", "int32"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[player_end_deal_item]
+steam = 0x0050d250
+gog = 0x005035b0
+args = ["ecx=phase-dealer", "phase-other", "deal-kind", "deal-sub", "int32"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[player_apply_trade]
+steam = 0x0050d4d0
+gog = 0x00503830
+args = ["ecx=phase-dealer", "phase-other", "deal-list", "deal-list"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[player_cancel_pact]
+steam = 0x0050d6b0
+gog = 0x00503a10
+args = ["ecx=phase-dealer", "phase-other", "deal-kind", "deal-sub", "bool"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[player_make_peace]
+steam = 0x0050c230
+gog = 0x005025b0
+recompiled = true
+
+[player_make_contact]
+steam = 0x0050b960
+gog = 0x00501cd0
+recompiled = true
+
+[player_trade_route_to]
+steam = 0x0056aa60
+gog = 0x0055e9b0
+recompiled = true
+
+[mp_send_diplomacy]
+steam = 0x004784f0
+gog = 0x00475670
+recompiled = true
 
 [diplomacy_screen_open]
 steam = 0x005355b0

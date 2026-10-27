@@ -30,7 +30,6 @@ CIV3_RECOMPILED(main_screen_civ_destroyed);
 CIV3_RECOMPILED(mp_close);
 CIV3_RECOMPILED(mp_drop_player);
 CIV3_RECOMPILED(player_cancel_deals);
-CIV3_RECOMPILED(player_cancel_pact);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(race_player);
 CIV3_RECOMPILED(trade_net_recompute_resources);
@@ -289,8 +288,8 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 			method_at(c, depth, civ3_player_cancel_deals, p.addr, {u32(j), 0});
 			for (int32_t k = 1; k < static_cast<int32_t>(Player::count); ++k) {
 				if (k == p.id() || k == j || !(game.player_bits() & bit(player(c, u32(k)).id()))) continue;
-				method_at(c, depth, civ3_player_cancel_pact, q.addr, {u32(k), pact_alliance, u32(p.id()), 0});
-				method_at(c, depth, civ3_player_cancel_pact, q.addr, {u32(k), pact_embargo, u32(p.id()), 0});
+				direct_at<cancel_pact>(c, depth, q, k, pact_alliance, p.id(), false);
+				direct_at<cancel_pact>(c, depth, q, k, pact_embargo, p.id(), false);
 			}
 		}
 		// The others at war with it and mobilized are no longer.

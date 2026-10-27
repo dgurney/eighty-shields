@@ -17,7 +17,6 @@ CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(dataio_size);
 CIV3_HAND_WRITTEN(player_base_construct);
 CIV3_RECOMPILED(espionage_construct);
-CIV3_RECOMPILED(triple_list_append);
 CIV3_RECOMPILED(player_free_arrays);
 CIV3_RECOMPILED(player_allocate_arrays);
 CIV3_RECOMPILED(player_clear_arrays);
@@ -126,8 +125,8 @@ void read_lists(Cpu& c, const civ3::Array<TripleList, list_count>& lists, uint32
 		uint32_t item = bytes + offset;
 		offset += 12 * static_cast<uint32_t>(count);
 		for (int32_t n = count; n; --n, item += 0xc)
-			civ3::call_method(c, civ3_triple_list_append, lists[k].addr,
-			                  {rd(c, item), rd(c, item + 4), rd(c, item + 8)});
+			civ3::direct<civ3::triple_list::append>(c, lists[k], static_cast<int32_t>(rd(c, item)),
+			                                        static_cast<int32_t>(rd(c, item + 4)), static_cast<int32_t>(rd(c, item + 8)));
 	}
 }
 

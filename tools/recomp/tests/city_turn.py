@@ -47,6 +47,15 @@ happiness"). gen_overrides registers the kinds among its combined ones:
   (reviewer_world);
 - phase-other: another player of such a world, now and then the player
   itself or the barbarians;
+- phase-dealer: a phase-diplomat whose world has the players' deals
+  (dealer_world);
+- deal-list: a list of a deal's items (a TripleList) of such a world;
+- deal-kind, deal-sub: an item's kind and sub-kind: mostly of those the
+  deals know, for a sub-kind a treaty's, a player, a resource, a tech, a
+  city's or a unit's id, else -1 or one past them;
+- deal-good: a GOOD record of such a world, now and then -1;
+- triple-list: a TripleList of a few nodes, on its own, whose nodes'
+  deletion is a callback; triple-node: one of its nodes, or none;
 - phase-main-screen: the main screen of such a world, whose player is the
   world's or another;
 - phase-government: a GOVT record of such a world: mostly the player's,
@@ -216,6 +225,15 @@ PLAYER_EMBASSY, PLAYER_SPY, PLAYER_ALLIANCES, PLAYER_EMBARGOES = 0xD50, 0xD70, 0
 PLAYER_LANDMASSES, PLAYER_CITIES_ON_LANDMASS, PLAYER_TRADES = 0x19C, 0x1610, 0x1614
 TRADE_BY_GOOD = 0x60
 DIPLOMACY_FLAGS = (0x100, 0x200, 0x400, 0x800, 0x8000, 0x10000)
+# The deals' (civ3/game/diplomacy_deals.cpp, docs/re/diplomacy.md, "Deals"):
+# a player's lists of deals by other player (TripleList, 0x10 bytes) and
+# its spare resources by GOOD record; relations' second field; the TripleList's
+# fields and its nodes' (0x18 bytes: a vtable, three dwords, the next and
+# the previous); the kinds of items, whose last is 10, and the edges of the
+# kinds and sub-kinds.
+PLAYER_LISTS, PLAYER_SPARE, RELATION_BROKEN = 0x161C, 0x1618, 0x04
+LIST_SIZE, NODE_SIZE = 0x10, 0x18
+DEAL_KINDS, DEAL_KIND_EDGES, DEAL_SUB_EDGES, DEAL_GOOD_EDGES = 11, 2, 2, 1
 # What the review of a player's units reads (player_turn.cpp): the units'
 # fields, their vtable's slots 0x44 (an upgrade) and 0x68 (clear_orders),
 # their types' AI strategies, the cities' slots 0x1c, 0x24 and 0x5c, the
@@ -234,9 +252,11 @@ KINDS = {"turn-city": len(TURN_WORLDS), "turn-player": len(TURN_WORLDS), "turn-k
          "turn-y": 2, "tile-x": 2, "tile-y": 1, "turn-yield": YIELD_EDGES, "turn-order-id": ORDER_EDGES, "phase-player": PHASE_EDGES,
          "phase-id": PHASE_EDGES, "phase-government": GOVERNMENT_EDGES, "phase-tech": TECH_EDGES,
          "phase-main-screen": PHASE_EDGES, "phase-city": PHASE_EDGES, "phase-map": PHASE_EDGES,
-         "phase-diplomat": PHASE_EDGES, "phase-other": OTHER_EDGES, "phase-reviewer": PHASE_EDGES}
+         "phase-diplomat": PHASE_EDGES, "phase-other": OTHER_EDGES, "phase-reviewer": PHASE_EDGES,
+         "phase-dealer": PHASE_EDGES, "deal-list": 1, "deal-kind": DEAL_KIND_EDGES, "deal-sub": DEAL_SUB_EDGES,
+         "deal-good": DEAL_GOOD_EDGES, "triple-list": 1, "triple-node": 1}
 FIRST = ("turn-city", "turn-player", "phase-player", "phase-id", "phase-main-screen", "phase-city", "phase-map",
-         "phase-diplomat", "phase-reviewer")
+         "phase-diplomat", "phase-reviewer", "phase-dealer", "triple-list")
 # The callbacks: the tables' key_index of a cities' world, and the
 # civilizations' has_trait.
 GUESTS = {"turn-city": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None)),
@@ -251,6 +271,8 @@ GUESTS["phase-city"] = GUESTS["phase-id"]
 GUESTS["phase-map"] = GUESTS["phase-id"] + (("thiscall4", None),)
 GUESTS["phase-diplomat"] = GUESTS["phase-id"]
 GUESTS["phase-reviewer"] = GUESTS["phase-id"]
+GUESTS["phase-dealer"] = GUESTS["phase-id"]
+GUESTS["triple-list"] = (("thiscall1", None),)
 # The player's slots of two arguments (PLAYER_TURN_SLOTS), in every phase
 # world.
 for _kind in [k for k in GUESTS if k.startswith("phase-")]:
@@ -744,7 +766,8 @@ def diplomacy_world(rng: random.Random, lay, st, places: dict[str, int], q: dict
         for off, data in fields.items():
             st.write(base + off, data)
         for name, off in (("players_at_war", PLAYER_AT_WAR), ("players_embassy", PLAYER_EMBASSY),
-                          ("players_spy", PLAYER_SPY), ("players_alliances", PLAYER_ALLIANCES)):
+                          ("players_spy", PLAYER_SPY), ("players_alliances", PLAYER_ALLIANCES),
+                          ("players_embargoes", PLAYER_EMBARGOES)):
             if name in places:
                 st.write(places[name] + cq.PLAYER_SIZE * j, fields[off])
         w32(st, base + PLAYER_LANDMASSES, landmasses)
@@ -763,6 +786,109 @@ def diplomacy_world(rng: random.Random, lay, st, places: dict[str, int], q: dict
         for i in range(q["tech_records_count"]):
             w32(st, q["tech_records"] + TECH_SIZE * i + TECH_FLAGS,
                 rng.choice((0,) + DIPLOMACY_FLAGS) | rng.choice((0, 0, 1, 0x40)))
+
+
+def deal_nodes(rng: random.Random, lay, st, vtable: int, items) -> tuple[int, int, list[int]]:
+    """Nodes of a TripleList of the items (three dwords each), linked both
+    ways, with the vtable: the first, the last and all of them."""
+    nodes = [lay.place(NODE_SIZE, 0) for _ in items]
+    for i, (a, item) in enumerate(zip(nodes, items)):
+        nxt = nodes[i + 1] if i + 1 < len(nodes) else 0
+        prev = nodes[i - 1] if i else 0
+        st.write(a, struct.pack("<I3iII", vtable, *(v - (1 << 32) if v > 0x7FFFFFFF else v for v in
+                                                    (x & M32 for x in item)), nxt, prev))
+    return (nodes[0] if nodes else 0), (nodes[-1] if nodes else 0), nodes
+
+
+def write_list(st, at: int, head: int, tail: int, count: int, vtable: int):
+    st.write(at, struct.pack("<IiII", vtable, count, head, tail))
+
+
+def deal_item(rng: random.Random, q: dict) -> tuple[int, int, int]:
+    """A deal's item: a kind of those the deals know and a sub-kind and an
+    amount that fit it, now and then others."""
+    kind = rng.randrange(DEAL_KINDS) if rng.random() < 0.95 else rng.choice((-1, DEAL_KINDS))
+    return kind, deal_sub(rng, q, kind), rng.choice((0, 1, 5, 100, -1, 0x7FFFFFFF))
+
+
+def deal_sub(rng: random.Random, q: dict, kind: int | None = None) -> int:
+    """A sub-kind for the kind (any where None): a treaty's or gold's, a
+    player, a resource, a tech, a city's or a unit's id."""
+    if kind is None:
+        kind = rng.randrange(DEAL_KINDS)
+    if kind in (0, 7, 3) or rng.random() < 0.1:
+        return rng.choice((0, 0, 1, 2, -1))
+    if kind in (1, 2, 4):
+        return rng.randrange(cq.PLAYERS) if rng.random() < 0.95 else 31
+    if kind in (5, 6):
+        return rng.randrange(max(q["goods"], 1)) if rng.random() < 0.95 else -1
+    if kind == 8:
+        return rng.randrange(q["techs"]) if rng.random() < 0.9 else rng.choice((-1, q["techs"]))
+    return rng.choice((0, 1, 2, 3, -1))
+
+
+def dealer_world(rng: random.Random, lay, st, places: dict[str, int], guests, q: dict, k: int):
+    """What the deals read of a phase-dealer's world (the module's doc):
+    each player's lists of deals with each other, now and then of the same
+    deals both ways, as a deal leaves them, with the by-player copies that
+    the original reads of another's; the resources traded and spare, the
+    second relation, the GOOD records' techs and the game's mask of who
+    knows them, and a TripleList's node vtable whose deletion is a
+    callback."""
+    vtable = place(lay, st, guests["thiscall1"].entry.to_bytes(4, "little"))
+    q["node_vtable"] = vtable
+    list_vtable = place(lay, st, rng.randbytes(4))
+    turn = q["turn"]
+    deals: dict[tuple[int, int], list[tuple[int, list]]] = {}
+    for j in range(cq.PLAYERS):
+        for o in range(cq.PLAYERS):
+            if o < j and rng.random() < 0.6:
+                # The same deals as o's with j, but for some items.
+                deals[j, o] = [(end, [deal_item(rng, q) if rng.random() < 0.2 else it for it in items])
+                               for end, items in deals[o, j]]
+            else:
+                deals[j, o] = [(turn + rng.choice((-5, 0, 1, 20)), [deal_item(rng, q) for _ in range(rng.choice((0, 1, 1, 2)))])
+                               for _ in range(rng.choice((0, 0, 0, 1, 1, 2)))]
+    q["deals"] = deals
+    for j in range(cq.PLAYERS):
+        base = places["players"] + cq.PLAYER_SIZE * j
+        for o in range(32):
+            items = []
+            for end, its in deals.get((j, o), []):
+                count = len(its) if rng.random() < 0.95 else rng.choice((0, -1, len(its) + 1))
+                items.append((-1, count, end))
+                items += its
+            head, tail, nodes = deal_nodes(rng, lay, st, vtable, items)
+            count = len(nodes)
+            for at in (base + PLAYER_LISTS + LIST_SIZE * o,) +                     ((places["players_lists"] + cq.PLAYER_SIZE * j + LIST_SIZE * o,) if "players_lists" in places else ()):
+                write_list(st, at, head, tail, count, list_vtable)
+        # The resources traded, by GOOD record and player: a trade, and
+        # whether it is the one that receives it; and its spare ones.
+        goods = max(q["goods"], 1)
+        trades = bytearray(TRADE_BY_GOOD * goods)
+        for i in range(goods):
+            for o in range(cq.PLAYERS):
+                if rng.random() < 0.35:
+                    trades[TRADE_BY_GOOD * i + 3 * o] = 1
+                    trades[TRADE_BY_GOOD * i + 3 * o + 1] = rng.choice((0, 1))
+        at = place(lay, st, bytes(trades))
+        w32(st, base + PLAYER_TRADES, at)
+        if "players_unknown_1614" in places:
+            w32(st, places["players_unknown_1614"] + cq.PLAYER_SIZE * j, at)
+        w32(st, base + PLAYER_SPARE, place(lay, st, bytes(rng.choice((0, 0, 1, 2)) for _ in range(goods))))
+        for o in range(cq.PLAYERS):
+            v = rng.choice((0, 0, 1, 3))
+            w32(st, base + PLAYER_RELATIONS + RELATION_SIZE * o + RELATION_BROKEN, v)
+            if "players_relations_1" in places:
+                w32(st, places["players_relations_1"] + cq.PLAYER_SIZE * j + RELATION_SIZE * o, v)
+        w32(st, base + PLAYER_RESEARCH, rng.randrange(q["techs"]) if rng.random() < 0.7 else M32)
+    for i in range(max(q["goods"], 1)):
+        w32(st, q["goods_at"] + GOOD_SIZE * i + GOOD_TECH,
+            M32 if rng.random() < 0.5 else rng.randrange(q["techs"]) if rng.random() < 0.9 else q["techs"])
+    known = place(lay, st, b"".join(struct.pack("<I", rng.getrandbits(cq.PLAYERS) if rng.random() < 0.8 else M32)
+                                    for _ in range(q["techs"] + 1)))
+    w32(st, places["game"] + cq.GAME_KNOWN, known)
+    w32(st, places["game"] + GAME_HUMANS, rng.getrandbits(cq.PLAYERS))
 
 
 def government_world(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, player: int):
@@ -905,6 +1031,26 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         player = phase_world(rng, lay, st, places, guests, ctx, edge)
         diplomacy_world(rng, lay, st, places, ctx["city-query"])
         return player
+    if base == "phase-dealer":
+        player = phase_world(rng, lay, st, places, guests, ctx, edge)
+        diplomacy_world(rng, lay, st, places, ctx["city-query"])
+        dealer_world(rng, lay, st, places, guests, ctx["city-query"], ctx["phase-id"])
+        return player
+    if base == "triple-list":
+        # A list of a few nodes (none among the edge cases), whose count is
+        # now and then not theirs.
+        vtable = place(lay, st, guests["thiscall1"].entry.to_bytes(4, "little"))
+        n = 0 if edge == 0 else rng.choice((0, 1, 1, 2, 3, 4))
+        head, tail, nodes = deal_nodes(rng, lay, st, vtable,
+                                       [tuple(rng.choice((0, 1, -1, rng.getrandbits(32))) for _ in range(3)) for _ in range(n)])
+        ctx["triple-nodes"] = nodes
+        count = n if rng.random() < 0.9 else rng.choice((0, n + 1, -1))
+        return place(lay, st, struct.pack("<IiII", rng.getrandbits(32), count, head, tail))
+    if base == "triple-node":
+        if "triple-nodes" not in ctx:
+            raise RuntimeError("a triple-node argument needs a triple-list before it")
+        nodes = ctx["triple-nodes"]
+        return 0 if edge == 0 or not nodes else rng.choice(nodes)
     if base == "phase-reviewer":
         player = phase_world(rng, lay, st, places, guests, ctx, edge)
         diplomacy_world(rng, lay, st, places, ctx["city-query"])
@@ -920,7 +1066,42 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         if edge is not None:
             return (ctx["phase-id"], 0)[edge]
         others = [j for j in range(cq.PLAYERS) if j != ctx["phase-id"]]
-        return rng.choice(others) if rng.random() < 0.85 else ctx["phase-id"]
+        ctx["phase-other"] = rng.choice(others) if rng.random() < 0.85 else ctx["phase-id"]
+        return ctx["phase-other"]
+    if base == "deal-list":
+        # Mostly a few items of the kinds the deals know, now and then none.
+        q = ctx["city-query"]
+        if "node_vtable" not in q:
+            raise RuntimeError("a deal-list argument needs a phase-dealer before it")
+        n = 0 if edge == 0 else rng.choice((0, 1, 2, 3, 4))
+        head, tail, nodes = deal_nodes(rng, lay, st, q["node_vtable"], [deal_item(rng, q) for _ in range(n)])
+        return place(lay, st, struct.pack("<IiII", rng.getrandbits(32), len(nodes), head, tail))
+    if base == "deal-kind":
+        if edge is not None:
+            return (-1, DEAL_KINDS)[edge] & M32
+        # Mostly an item of the player's deals with the other before it,
+        # whose sub-kind the next deal-sub takes.
+        q = ctx["city-query"]
+        held = [it for _, items in q.get("deals", {}).get((ctx.get("phase-id"), ctx.get("phase-other")), [])
+                for it in items]
+        ctx.pop("deal-held", None)
+        if held and rng.random() < 0.7:
+            kind, sub, _ = rng.choice(held)
+            ctx["deal-held"] = sub
+        else:
+            kind = rng.randrange(DEAL_KINDS)
+        ctx["deal-kind"] = kind
+        return kind & M32
+    if base == "deal-sub":
+        q = ctx["city-query"]
+        if edge is not None:
+            return (-1, 32)[edge] & M32
+        if "deal-held" in ctx:
+            return ctx.pop("deal-held") & M32
+        return deal_sub(rng, q, ctx.get("deal-kind")) & M32
+    if base == "deal-good":
+        q = ctx["city-query"]
+        return M32 if edge == 0 else rng.randrange(max(q["goods"], 1))
     if base == "phase-city":
         # A city of the world, mostly its player's.
         phase_world(rng, lay, st, places, guests, ctx, edge)

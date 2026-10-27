@@ -34,7 +34,6 @@ CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(rand);
 CIV3_RECOMPILED(find_nearest_city);
 CIV3_RECOMPILED(unit_has_military_ability);
-CIV3_RECOMPILED(triple_list_append);
 CIV3_RECOMPILED(diplomacy_form_do_diplomacy);
 CIV3_RECOMPILED(player_ai_warn_intruder);
 CIV3_RECOMPILED(player_ai_threaten_intruder);
@@ -472,8 +471,7 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 						for (const auto& [from, to] : {std::pair{deal_a, to_a}, std::pair{deal_b, to_b}})
 							for (uint32_t node = from.head().get(); node; node = TripleNode{c.mem, node}.next().get()) {
 								const TripleNode n{c.mem, node};
-								method_at(c, depth, civ3_triple_list_append, to.addr,
-								          {u32(n.item()[0]), u32(n.item()[1]), u32(n.item()[2])});
+								direct_at<triple_list::append>(c, depth, to, n.item()[0].get(), n.item()[1].get(), n.item()[2].get());
 							}
 					}
 				} else {

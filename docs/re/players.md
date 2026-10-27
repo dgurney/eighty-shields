@@ -134,8 +134,8 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `unknown_15f4`, `unknown_15f8` | 0x15f4 | int16* | by PRTO record |
 | `spaceship_parts` | 0x15fc | int16* | one per spaceship part: `Rules::spaceship_part_count` (scenario+0x3cdc+0xc4, 0x3da0; 10 in Conquests; `docs/re/bic.md`): how many of the part it has built (the city's turn reads it); the loss of its capital zeroes them ("The capital and the spaceship") |
 | `unknown_1600` to `unknown_160c`, `cities_on_landmass` | 0x1600 | int32* ×5 | by landmass; the read sets 0, 0, -1, -1, 0 before reading them; `cities_on_landmass` is 58 and 1 in the benchmark, and a city's change of owner moves one from the loser's to the taker's. `unknown_1608` and `unknown_160c` hold a city's id or -1: the change of owner clears the city's in every player's in the game, for its landmass **[guess: the AI's targets]** |
-| `unknown_1614`, `unknown_1618` | 0x1614 | uint8* | by GOOD record, 32 players by 3 bytes each in the first |
-| `lists` | 0x161c | TripleList[32] | by other **[guess: deals]**; nodes of three dwords |
+| `unknown_1614`, `unknown_1618` | 0x1614 | uint8* | by GOOD record, 32 players by 3 bytes each in the first: the resources traded; the second its spare copies of each (`docs/re/diplomacy.md`, "Deals") |
+| `lists` | 0x161c | TripleList[32] | by other: the deals with it, nodes of three dwords (`docs/re/diplomacy.md`, "Deals") |
 | `culture` | 0x181c | Culture | a DataIO of "CULT": its record is 0x1c to 0x2b; `total` (0x20) is 93789 **[guess: culture points]** |
 | `espionage` | 0x1848 | Espionage[2] | DataIOs of "ESPN" of 0x3c bytes, of kinds 1 and 2, records 0x1c to 0x3b |
 | `ring` | 0x18c0 | Ring | up to 256 dwords from `start`, `count` of them (the i'th at `(start + i) % 256`, C's remainder, so before the items for a negative start) **[guess: research goals: it holds 60, the tech researched]** |

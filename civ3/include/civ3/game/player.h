@@ -33,8 +33,7 @@ struct TripleNode : View<TripleNode, TripleNodeLayout> {
 };
 
 // A list of three-dword items, of which a player has three arrays of 32, one
-// list per other player. Its methods are not hand-written: the record
-// functions call its append (civ3/overrides.toml, triple_list_append).
+// list per other player; its methods are hand-written (triple_list below).
 struct TripleListLayout {
 	uint32_t vtable;                   // 0x00, 1 slot: its scalar deleting destructor
 	int32_t count;                     // 0x04
@@ -254,9 +253,9 @@ struct PlayerLayout {
 	gaddr<int32_t> unknown_1608;       // 0x1608, by landmass, a city's id or -1 (a city that changes hands is cleared); -1 from the record's read
 	gaddr<int32_t> unknown_160c;       // 0x160c, by landmass, as unknown_1608
 	gaddr<int32_t> cities_on_landmass; // 0x1610, by landmass
-	gaddr<uint8_t> unknown_1614;       // 0x1614, by GOOD record, 32 players and 3 bytes each
-	gaddr<uint8_t> unknown_1618;       // 0x1618, by GOOD record
-	embed<TripleList> lists[32];       // 0x161c, by other [guess: deals]
+	gaddr<uint8_t> unknown_1614;       // 0x1614, by GOOD record, 32 players and 3 bytes each: the resources traded
+	gaddr<uint8_t> unknown_1618;       // 0x1618, by GOOD record: its spare copies of the resource
+	embed<TripleList> lists[32];       // 0x161c, by other: the deals with it (docs/re/diplomacy.md, "Deals")
 	embed<Culture> culture;            // 0x181c
 	embed<Espionage> espionage[2];     // 0x1848, of kinds 1 and 2
 	embed<Ring> ring;                  // 0x18c0 [guess: research goals]
@@ -723,7 +722,40 @@ int32_t capital_loss_turns(rc::Cpu& c, Player p, int32_t other);
 // another's end is a message. Whether it is out of the game.
 bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, bool forced);
 
+// The deals (civ3/game/diplomacy_deals.cpp, docs/re/diplomacy.md, "Deals"):
+// whether a deal with `other` that still runs holds an item of the kind
+// and sub-kind; the tiles it explored revealed to `to`, or of those only
+// its territory's; whether it may export the resource to `other` (none
+// but a spare copy with `spare_only`; with `routed` along a trade route,
+// `route_war` passed on), its export recorded and its end; an item of a
+// deal from `other` applied, and one with other ended; a deal recorded
+// with its lasting items, of which `b` is what it gives to other and is
+// applied; and the deal with other that holds an item of the kind and
+// sub-kind broken (`count_broken`: counted in other's relations where it
+// still ran).
+bool deal_holds(rc::Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub);
+void reveal_map(rc::Cpu& c, Player p, int32_t to, bool territory);
+bool can_export(rc::Cpu& c, Player p, int32_t other, int32_t good, bool spare_only, int32_t route_war, bool routed);
+bool record_export(rc::Cpu& c, Player p, int32_t to, int32_t good);
+bool erase_export(rc::Cpu& c, Player p, int32_t other, int32_t good);
+void apply_deal_item(rc::Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub, int32_t amount);
+void end_deal_item(rc::Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub, int32_t amount);
+void apply_trade(rc::Cpu& c, Player p, int32_t other, TripleList a, TripleList b);
+void cancel_pact(rc::Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub, bool count_broken);
+
 } // namespace players
+
+// A TripleList's methods (civ3/game/diplomacy_deals.cpp): constructed
+// empty, destructed and emptied, a node constructed, an item appended,
+// and a node removed, which gives the one after it.
+namespace triple_list {
+TripleList construct(rc::Cpu& c, TripleList l);
+void destruct(rc::Cpu& c, TripleList l);
+void clear(rc::Cpu& c, TripleList l);
+TripleNode construct_node(rc::Cpu& c, TripleNode n, int32_t a, int32_t b, int32_t item);
+void append(rc::Cpu& c, TripleList l, int32_t a, int32_t b, int32_t item);
+TripleNode remove(rc::Cpu& c, TripleList l, TripleNode n);
+} // namespace triple_list
 
 // The person's offer of a revolution to each government a tech allows
 // (NEW_GOVERNMENT_AVAILABLE), on the main screen (civ3/game/player_techs.cpp).
@@ -830,3 +862,18 @@ CIV3_NATIVE(thiscall, civ3::players::allies_against_count, player_allies_against
 CIV3_NATIVE(stdcall, civ3::diplomacy::item_lasts, diplomacy_item_lasts);
 CIV3_NATIVE(thiscall, civ3::players::review_units, player_review_units);
 CIV3_NATIVE(thiscall, civ3::players::begin_turn, player_begin_turn);
+CIV3_NATIVE(thiscall, civ3::triple_list::construct, triple_list_construct);
+CIV3_NATIVE(thiscall, civ3::triple_list::destruct, triple_list_destruct);
+CIV3_NATIVE(thiscall, civ3::triple_list::clear, triple_list_clear);
+CIV3_NATIVE(thiscall, civ3::triple_list::construct_node, triple_node_construct);
+CIV3_NATIVE(thiscall, civ3::triple_list::append, triple_list_append);
+CIV3_NATIVE(thiscall, civ3::triple_list::remove, triple_list_remove);
+CIV3_NATIVE(thiscall, civ3::players::deal_holds, player_deal_holds);
+CIV3_NATIVE(thiscall, civ3::players::reveal_map, player_reveal_map);
+CIV3_NATIVE(thiscall, civ3::players::can_export, player_can_export);
+CIV3_NATIVE(thiscall, civ3::players::record_export, player_record_export);
+CIV3_NATIVE(thiscall, civ3::players::erase_export, player_erase_export);
+CIV3_NATIVE(thiscall, civ3::players::apply_deal_item, player_apply_deal_item);
+CIV3_NATIVE(thiscall, civ3::players::end_deal_item, player_end_deal_item);
+CIV3_NATIVE(thiscall, civ3::players::apply_trade, player_apply_trade);
+CIV3_NATIVE(thiscall, civ3::players::cancel_pact, player_cancel_pact);
