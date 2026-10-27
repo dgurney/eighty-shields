@@ -395,6 +395,22 @@ str_summary_end_golden_age = { steam = 0x00749980, gog = 0x0072ca0c, size = 23 }
 str_palace_view_upgrade = { steam = 0x0074996c, gog = 0x0072c9f8, size = 20 }
 str_summary_low_treasury = { steam = 0x00749954, gog = 0x0072c9e0, size = 21 }
 str_nosupport = { steam = 0x00749910, gog = 0x0072c99c, size = 10 }
+str_dash_dash = { steam = 0x00746530, gog = 0x00729538, size = 3 }
+str_tech_advanced = { steam = 0x00749a30, gog = 0x0072cabc, size = 14 }
+str_tech_acquired_one_source = { steam = 0x00749a14, gog = 0x0072caa0, size = 25 }
+str_tech_acquired_two_sources = { steam = 0x007499f8, gog = 0x0072ca84, size = 26 }
+str_tech_first = { steam = 0x007499ec, gog = 0x0072ca78, size = 11 }
+# A byte that, set, keeps the person's research and era popups away (a
+# player choosing as the AI does) [guess].
+popups_off = { steam = 0x00a588a7, gog = 0x00a360a7, size = 1 }
+# Set to 0 once a person has chosen a research [guess: the Science
+# Advisor's state].
+research_screen_state = { steam = 0x00ce5f68, gog = 0x00cc3658 }
+# The techs' pictures (tech_picture's object), and the advisors' screens
+# (advisors_open's).
+tech_pictures = { steam = 0x00cb4548, gog = 0x00c91cf0 }
+advisors = { steam = 0x009d2540, gog = 0x009afd98 }
+picker_vtable = { steam = 0x0068617c, gog = 0x00669064 }
 # The vtables the popup's inlined destructor stores (Steam 0x00427180's):
 # the popup's base's and its part's base's, an arena object's base's (as
 # GOG's palette_node_base_vtable), and the member at 0x13a8's.
@@ -6305,7 +6321,9 @@ recompiled = true
 [player_can_research]
 steam = 0x0056d6e0
 gog = 0x00561580
-recompiled = true
+args = ["ecx=phase-player", "phase-tech"]
+globals = { map = "map-world" }
+level = "native"
 
 # a tech given, in a network game and not (C3X's Leader_unlock_technology).
 [mp_unlock_technology]
@@ -6379,6 +6397,157 @@ gog = 0x0055d0b0
 args = ["ecx=phase-player", "phase-government"]
 globals = { map = "map-world" }
 level = "native"
+
+# Its research: its cities' science yields; a tech's cost (C3X's
+# Leader_get_tech_cost [community]); that cost between the least and most
+# turns of research at its science; the turns to a tech; the Great
+# Library's techs (C3X's Leader_update_great_library_unlocks); and the
+# next research, an AI's or a person's choice (recompiled).
+[player_cities_science]
+steam = 0x005697f0
+gog = 0x0055d750
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+keeps.gog.registers = ["ecx"]
+level = "native"
+
+[player_tech_cost]
+steam = 0x00576070
+gog = 0x00569c10
+args = ["ecx=phase-player", "phase-tech", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_research_cost]
+steam = 0x005762f0
+gog = 0x00569e80
+args = ["ecx=phase-player", "phase-tech", "bool"]
+globals = { map = "map-world" }
+precision = [24, 53, 64]
+level = "native"
+
+[player_research_turns]
+steam = 0x005724c0
+gog = 0x00566140
+args = ["ecx=phase-player", "phase-tech", "bool"]
+globals = { map = "map-world" }
+precision = [24, 53, 64]
+level = "native"
+
+[player_update_great_library]
+steam = 0x0056e4f0
+gog = 0x00562380
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[player_choose_research]
+steam = 0x0056e790
+gog = 0x005625d0
+args = ["ecx=phase-player", "bool"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", popups_off = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+level = "native"
+
+# What a person's choice calls: the AI's suggestion, the era's name, the
+# popup's objects on its frame (a popup's, a picture's and the list of
+# techs [guess: names]), their texts and pictures, the civilopedia's tech
+# of a link, and the advisors' screens.
+[player_suggest_research]
+steam = 0x0044b450
+gog = 0x00449530
+recompiled = true
+
+[scenario_era_name]
+steam = 0x005a7060
+gog = 0x005995a0
+recompiled = true
+
+[research_popup_construct]
+steam = 0x0063ac80
+gog = 0x00619c10
+recompiled = true
+
+[research_popup_clear]
+steam = 0x0063af60
+gog = 0x00619db0
+recompiled = true
+
+[research_popup_destruct]
+steam = 0x0063ae30
+gog = 0x00619d30
+recompiled = true
+
+[popup_13a8_construct]
+steam = 0x00608170
+gog = 0x005f7e50
+recompiled = true
+
+[picker_construct]
+steam = 0x006450d0
+gog = 0x006208a0
+recompiled = true
+
+[picker_set_parent]
+steam = 0x00645d20
+gog = 0x006214b0
+recompiled = true
+
+[picker_add]
+steam = 0x006466d0
+gog = 0x00621c50
+recompiled = true
+
+[picker_select]
+steam = 0x00645fa0
+gog = 0x00621610
+recompiled = true
+
+[picker_destruct]
+steam = 0x00645240
+gog = 0x00620a30
+recompiled = true
+
+[text_param_list]
+steam = 0x0063e4c0
+gog = 0x0061c690
+recompiled = true
+
+[popup_reset_list]
+steam = 0x00557a40
+gog = 0x0054cb90
+recompiled = true
+
+[popup_reset_text]
+steam = 0x005579a0
+gog = 0x0054caf0
+recompiled = true
+
+[tech_picture]
+steam = 0x005b4a60
+gog = 0x005a67f0
+recompiled = true
+
+[popup_picture_set]
+steam = 0x00632d50
+gog = 0x00614d90
+recompiled = true
+
+[civilopedia_tech_of_link]
+steam = 0x004d3c30
+gog = 0x004cbbf0
+recompiled = true
+
+[advisors_open]
+steam = 0x004a3af0
+gog = 0x0049d070
+recompiled = true
+
+# The network's message of a player's research [guess].
+[mp_send_research]
+steam = 0x00478210
+gog = 0x00475390
+recompiled = true
 
 [player_recompute_economy]
 steam = 0x0056d420
@@ -6465,7 +6634,11 @@ level = "native"
 [player_advance_research]
 steam = 0x0056e370
 gog = 0x00562200
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+precision = [24, 53, 64]
+returns = "none"
+level = "native"
 
 # its cities' and units' upkeep and the end of a scientific age [guess];
 [player_update_cities_and_units]
@@ -6724,7 +6897,9 @@ recompiled = true
 [player_in_science_age]
 steam = 0x00568910
 gog = 0x0055c890
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+level = "native"
 
 [player_is_enemy_unit]
 steam = 0x00564e30

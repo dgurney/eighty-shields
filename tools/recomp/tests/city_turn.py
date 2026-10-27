@@ -34,11 +34,16 @@ happiness"). gen_overrides registers the kinds among its combined ones:
   of units, maintenance and cap of the rates, the DIFF records' support of
   an AI's units, the PRTO records' need of support, the unit list with
   units of the player's and others', its unit count and tax rate, and its
-  vtable's choice of a unit to disband (none or the world's unit). Its edge
+  vtable's choice of a unit to disband (none or the world's unit) and of a
+  research (a tech of the world's, its count or -1). Its edge
   states are the barbarians and the owner;
 - phase-id: such a player's id, which makes its world;
 - phase-government: a GOVT record of such a world: mostly the player's,
   else any of the four;
+- phase-tech: a TECH record of such a world, whose research's fields
+  (the records' cost, era and prerequisites, the RULE's turns of research,
+  the player's era, research, bulbs, turns and goals) it has: mostly one of
+  them, else -1, the count or the first;
 - turn-kind: a yield's kind for tile_yield_at, 0 to 2 mostly, else around;
 - turn-x, turn-y: a place around the city of a turn-city before it;
 - turn-yield: a yield for the corruption, mostly small and positive, else
@@ -55,7 +60,7 @@ import random
 import struct
 
 from . import city_queries
-from .harness import DATA
+from .harness import DATA, DATA_SIZE
 
 M32 = 0xFFFFFFFF
 cq = city_queries
@@ -66,9 +71,10 @@ cq = city_queries
 GOV_SIZE, GOV_CORRUPTION, GOV_POLICE, GOV_XENOPHOBIC, GOV_WAR_WEARINESS = 0x1E8, 0x18C, 0x1AC, 0x24, 0x1E4
 GOV_MAINTENANCE, GOV_RATE_CAP, GOV_FREE_UNITS, GOV_UNIT_COST = 0x14, 0x1BC, 0x1D0, 0x1E0
 GOVS = 4
-DIFF_SIZE, DIFF_OPTIMAL, DIFF_CORRUPTION, DIFF_FREE_SUPPORT, DIFF_PER_CITY = 0x7C, 0x6C, 0x74, 0x5C, 0x60
+DIFF_SIZE, DIFF_OPTIMAL, DIFF_CORRUPTION, DIFF_FREE_SUPPORT, DIFF_PER_CITY, DIFF_COST_FACTOR = \
+    0x7C, 0x6C, 0x74, 0x5C, 0x60, 0x68
 DIFFS = 4
-WSIZE_SIZE, WSIZE_OPTIMAL = 0x54, 0x04
+WSIZE_SIZE, WSIZE_OPTIMAL, WSIZE_TECH_RATE = 0x54, 0x04, 0x08
 WSIZES = 5
 CIV_SIZE, CIVS = 0x974, 1
 CTZN_SIZE, CTZN_LUXURY, CTZN_CORRUPTION, CTZN_CONSTRUCTION = 0x80, 0x6C, 0x78, 0x7C
@@ -101,7 +107,7 @@ CITY_TILE_YIELDS, CITY_UNHAPPINESS, CITY_CITIZENS = 0x1C8, 0xCC, 0xDC
 CITY_POLLUTION, CITY_ENTRIES, ENTRY_SIZE = 0x48, 0xC4, 0xC
 CITIZEN_SIZE, CITIZEN_ITEM = 0x14C, 0x1C
 CITIZEN = {"status": (0x20, "B"), "mood": (0x128, "<I"), "worker_type": (0x13C, "<I"), "race": (0x140, "<I")}
-CITIZENS = 5
+CITIZENS = 4
 # A tile's city whose area it is in (map.h).
 TILE_CITY_AREA = 0x6C
 # The edge states' worlds: the owner's kind of corruption, its capital, and
@@ -116,7 +122,7 @@ CITY_METHODS = {0x38: "thiscall1", 0x50: "thiscall0", 0x54: "thiscall0", 0x58: "
 # production reads them, their vtables', and the slots it calls (Unit's
 # take_turn, the popup's text).
 UNIT_SIZE, UNIT_TYPE, UNIT_SLOTS, UNIT_TAKE_TURN = 0x1E0, 0x40, 0x1C, 0x54
-POPUP_SIZE, POPUP_SLOTS, POPUP_TEXT = 0x10, 0x5E, 0x170
+POPUP_SIZE, POPUP_SLOTS, POPUP_TEXT, POPUP_REACH = 0x10, 0x5E, 0x170, 0x1594
 SPAWNED_UNIT, POPUP_FORM = DATA + 0x78, DATA + 0x7C
 # The city that the stub of the nearest city gives where its result's bit 0
 # is clear (a razing's, unit_move.py).
@@ -135,25 +141,34 @@ PLAYER_SLOTS, PLAYER_METHODS = 0x2B, (0x24, 0x28, 0x2C, 0x30)
 # What the money reads beyond that: the player's unit count and tax rate,
 # its vtable's choice of a unit to disband, the PRTO records' need of
 # support, and the units' owner, race and type (unit.h).
-PLAYER_UNIT_COUNT, PLAYER_TAX_RATE, PLAYER_DISBAND = 0x18C, 0x1AC, 0x34
+PLAYER_UNIT_COUNT, PLAYER_TAX_RATE, PLAYER_DISBAND, PLAYER_CHOOSE_RESEARCH = 0x18C, 0x1AC, 0x34, 0x58
 TYPE_SIZE, TYPE_REQUIRES_SUPPORT = 0x138, 0xD0
-UNIT_OWNER, UNIT_RACE, UNIT_ITEM = 0x34, 0x38, 0x1C
+UNIT_OWNER, UNIT_RACE, UNIT_ITEM, UNIT_READ = 0x34, 0x38, 0x1C, 0x44
 LIST_SLOTS, LIST_LAST = 0x04, 0x10
+# What its research reads: the TECH records' cost, era and prerequisites,
+# the RULE's future tech's cost and turns of research (the scenario's
+# Rules at 0x3cdc), and the player's era, research, its bulbs and turns.
+TECH_NAME, TECH_COST, TECH_ERA, TECH_PREREQUISITES, PHASE_TECHS = 0x04, 0x44, 0x48, 0x58, 5
+PLAYER_LIBRARY, PLAYER_LIBRARY_TECH = 0xAC, 0xF0
+RULES_FUTURE_COST, RULES_MAX_TURNS, RULES_MIN_TURNS = 0x3CDC + 0x120, 0x3CDC + 0x128, 0x3CDC + 0x12C
+PLAYER_ERA, PLAYER_BULBS, PLAYER_RESEARCH, PLAYER_RESEARCH_TURNS = 0xF4, 0xF8, 0xFC, 0x100
+PLAYER_RING_START, PLAYER_RING_COUNT, PLAYER_RING_ITEMS = 0x18C8, 0x18CC, 0x18D0
+LABELS_FIRST, LABELS_AROUND = 0x360, 0x20
 MAP_BARBARIANS, GAME_CITY_COUNT = 0x10, 0x38
 SCENARIO_TRANSITION, SCENARIO_BARBARIANS, SCENARIO_1A72 = 0x8C8, 0x3D48, 0x263A
-KIND_EDGES, YIELD_EDGES, ORDER_EDGES, PHASE_EDGES, GOVERNMENT_EDGES = 6, 7, 5, 2, 2
+KIND_EDGES, YIELD_EDGES, ORDER_EDGES, PHASE_EDGES, GOVERNMENT_EDGES, TECH_EDGES = 6, 7, 5, 2, 2, 3
 KINDS = {"turn-city": len(TURN_WORLDS), "turn-player": len(TURN_WORLDS), "turn-kind": KIND_EDGES, "turn-x": 2,
          "turn-y": 2, "turn-yield": YIELD_EDGES, "turn-order-id": ORDER_EDGES, "phase-player": PHASE_EDGES,
-         "phase-id": PHASE_EDGES, "phase-government": GOVERNMENT_EDGES}
+         "phase-id": PHASE_EDGES, "phase-government": GOVERNMENT_EDGES, "phase-tech": TECH_EDGES}
 FIRST = ("turn-city", "turn-player", "phase-player", "phase-id")
 # The callbacks: the tables' key_index of a cities' world, and the
 # civilizations' has_trait.
 GUESTS = {"turn-city": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None)),
           "turn-player": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None)),
           "phase-player": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None),
-                           ("player_unit_to_disband", None)),
+                           ("player_unit_to_disband", None), ("player_choice_of_research", None)),
           "phase-id": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None),
-                       ("player_unit_to_disband", None))}
+                       ("player_unit_to_disband", None), ("player_choice_of_research", None))}
 
 
 def w32(st, a: int, v: int):
@@ -249,8 +264,9 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         rng, DIFFS, DIFF_SIZE, ((DIFF_OPTIMAL, lambda i: rng.choice((0, 50, 100, 150))),
                                 (DIFF_CORRUPTION, lambda i: rng.choice((0, 50, 100, 200))))))
     w32(st, places["scenario_difficulties"], q["difficulties"])
-    w32(st, places["scenario_world_sizes"], place(lay, st, records(
-        rng, WSIZES, WSIZE_SIZE, ((WSIZE_OPTIMAL, lambda i: rng.choice((0, 1, 4, 9, 16, 32))),))))
+    q["world_sizes"] = place(lay, st, records(
+        rng, WSIZES, WSIZE_SIZE, ((WSIZE_OPTIMAL, lambda i: rng.choice((0, 1, 4, 9, 16, 32))),)))
+    w32(st, places["scenario_world_sizes"], q["world_sizes"])
     vtable = place(lay, st, guests["thiscall1"].entry.to_bytes(4, "little"))
     # Only the vtable of the one record is read.
     w32(st, places["scenario_civilizations"], place(lay, st, vtable.to_bytes(4, "little")))
@@ -321,7 +337,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     popup = bytearray(rng.randbytes(POPUP_SIZE))
     words = [rng.getrandbits(32) for _ in range(POPUP_SLOTS)]
     words[POPUP_TEXT // 4] = guests["thiscall6"].entry
-    struct.pack_into("<I", popup, 0, place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
+    q["popup_vtable"] = place(lay, st, b"".join(struct.pack("<I", w) for w in words))
+    struct.pack_into("<I", popup, 0, q["popup_vtable"])
     w32(st, POPUP_FORM, place(lay, st, bytes(popup)))
     m = ctx["world-map"]
     for t in m["pool"] + [m["dummy"]]:
@@ -365,6 +382,7 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
     for slot in PLAYER_METHODS:
         words[slot // 4] = guests["thiscall0"].entry
     words[PLAYER_DISBAND // 4] = guests["player_unit_to_disband"].entry
+    words[PLAYER_CHOOSE_RESEARCH // 4] = guests["player_choice_of_research"].entry
     w32(st, player, place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
     game = places["game"]
     turn = rng.randrange(100)
@@ -409,8 +427,8 @@ def money(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, 
         for i in range(q["types"]):
             w32(st, q["types_at"] + TYPE_SIZE * i + TYPE_REQUIRES_SUPPORT, rng.choice((0, 1, 1, 1)))
     items = []
-    for _ in range(rng.randrange(8) if rng.random() < 0.9 else 0):
-        u = bytearray(rng.randbytes(UNIT_SIZE))
+    for _ in range(rng.randrange(5) if rng.random() < 0.9 else 0):
+        u = bytearray(rng.randbytes(UNIT_READ))
         struct.pack_into("<iii", u, UNIT_OWNER, k if rng.random() < 0.6 else rng.randrange(cq.PLAYERS),
                          0 if rng.random() < 0.8 else 1, 0)
         struct.pack_into("<i", u, UNIT_TYPE, rng.randrange(max(q["types"], 1)))
@@ -424,6 +442,70 @@ def money(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, 
     if "players_unit_count" in places:
         w32(st, places["players_unit_count"] + cq.PLAYER_SIZE * k, count)
     w32(st, player + PLAYER_TAX_RATE, rng.randrange(11) if rng.random() < 0.95 else 12)
+    # The research: a few TECH records of eras around the player's, whose
+    # prerequisites are earlier ones, none or the count, and the game's masks
+    # of who knows them (cq's, which have room for more).
+    techs = PHASE_TECHS
+    data = bytearray(rng.randbytes(TECH_SIZE * techs))
+    for i in range(techs):
+        struct.pack_into("<ii", data, TECH_SIZE * i + TECH_COST, rng.choice((1, 3, 10, 40)),
+                         rng.choice((0, 0, 1, 2, -1)))
+        data[TECH_SIZE * i + TECH_NAME:TECH_SIZE * i + TECH_NAME + 8] = b"Tech %d\0" % i
+        for j in range(4):
+            pre = M32 if rng.random() < 0.6 else rng.randrange(i) if i and rng.random() < 0.9 else techs
+            struct.pack_into("<I", data, TECH_SIZE * i + TECH_PREREQUISITES + 4 * j, pre & M32)
+    w32(st, places["scenario_techs"], place(lay, st, bytes(data)))
+    w32(st, places["scenario_tech_count"], techs)
+    q["techs"] = techs
+    for i in range(WSIZES):
+        w32(st, q["world_sizes"] + WSIZE_SIZE * i + WSIZE_TECH_RATE, rng.choice((100, 160, 1000, 0)))
+    for i in range(DIFFS):
+        w32(st, q["difficulties"] + DIFF_SIZE * i + DIFF_COST_FACTOR, rng.choice((1, 4, 6, 10, 12)) if rng.random() < 0.97 else 0)
+    scenario = places["scenario"]
+    w32(st, scenario + RULES_FUTURE_COST, rng.choice((40, 100)))
+    w32(st, scenario + RULES_MAX_TURNS, rng.choice((40, 20, 4)))
+    w32(st, scenario + RULES_MIN_TURNS, rng.choice((4, 1, 50)))
+    w32(st, player + PLAYER_ERA, rng.choice((0, 1, 2)))
+    w32(st, player + PLAYER_BULBS, rng.choice((0, 5, 100, 5000, -1)))
+    w32(st, player + PLAYER_RESEARCH, rng.randrange(techs) if rng.random() < 0.7 else rng.choice((M32, techs)))
+    w32(st, player + PLAYER_RESEARCH_TURNS, rng.choice((0, 3, 40, 100)))
+    # The Great Library's gift it noted: whether, the two players' names and
+    # the tech.
+    st.write(player + PLAYER_LIBRARY, bytes((rng.choice((0, 0, 1)),)) + b"First\0" + bytes(26) +
+             (b"Second\0" if rng.random() < 0.5 else b"\0"))
+    w32(st, player + PLAYER_LIBRARY_TECH, rng.randrange(techs))
+    # Its research goals (player.h's Ring): a start around 0, now and then
+    # negative or past 255, a few goals among the techs, -1 and the count.
+    start = rng.choice((0, 0, 1, 7, 255, 254, -1, -3))
+    count = rng.choice((0, 0, 1, 2, 3, 5))
+    items = player + PLAYER_RING_ITEMS
+    for i in range(-4, count + 1):
+        k = (start + i) % 256 if start + i >= 0 else -((-(start + i)) % 256)
+        t = rng.randrange(techs) if rng.random() < 0.7 else rng.choice((M32, techs))
+        w32(st, items + 4 * k, t)
+    # The items before the first are the ring's own fields, as for the game.
+    w32(st, player + PLAYER_RING_START, start)
+    w32(st, player + PLAYER_RING_COUNT, count)
+    # The labels "turn" and "turns" (the releases' table has them at 0x370
+    # and 0x374, or 0x36c and 0x370): every dword around them points to one.
+    if "text_labels" in places:
+        texts = place(lay, st, b"turns\0")
+        words = [texts + rng.choice((0, 0, 4, 5)) for _ in range(LABELS_AROUND // 4)]
+        w32(st, places["text_labels"], place(lay, st, b"".join(struct.pack("<I", w) for w in words)) - LABELS_FIRST)
+    # The game's popup, as its person's choice of research uses it: its
+    # picture's fields at 0x13d8 and 0x1590 and its image at 0x1508 are
+    # within the data region, over whatever is there.
+    vtable = q["popup_vtable"]
+    for end in range(DATA + 0x200 + POPUP_SIZE, DATA + DATA_SIZE - POPUP_REACH - 0x100, 0x40):
+        if lay.free(end - POPUP_SIZE, end):
+            popup = lay.place(POPUP_SIZE, 0, end=end)
+            st.write(popup, struct.pack("<I", vtable) + rng.randbytes(POPUP_SIZE - 4))
+            w32(st, POPUP_FORM, popup)
+            break
+    # The players' contacts where the original reads them by another player.
+    for j in range(cq.PLAYERS):
+        st.write(places["players_contact"] + cq.PLAYER_SIZE * j,
+                 b"".join(struct.pack("<I", rng.getrandbits(32) & rng.choice((0, 1, M32))) for _ in range(32)))
 
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
@@ -436,6 +518,12 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "phase-id":
         phase_world(rng, lay, st, places, guests, ctx, edge)
         return ctx["phase-id"]
+    if base == "phase-tech":
+        if "phase-id" not in ctx:
+            raise RuntimeError("a phase-tech argument needs a phase-player before it")
+        n = ctx["city-query"]["techs"]
+        e = edge if edge is not None else rng.choices(range(TECH_EDGES + 1), (1,) * TECH_EDGES + (12,))[0]
+        return [M32, n, 0, rng.randrange(n)][e]
     if base == "phase-government":
         if "phase-id" not in ctx:
             raise RuntimeError("a phase-government argument needs a phase-player before it")

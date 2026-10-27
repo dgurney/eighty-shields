@@ -853,6 +853,74 @@ maintenance and caps, the difficulties' support of an AI's units, the
 unit types' need of support, a unit list of the player's units and
 others', and a vtable whose slot 0x34 gives none or the world's unit.
 
+## Research
+
+A player's research (`civ3/game/player_research.cpp`, native in both
+releases), read from Steam's disassembly and GOG's for the person's
+popup; the code is the same in both releases but for the compilers'
+arrangement of blocks and registers, GOG's frame of the choice of research
+(4 bytes larger, with its objects in the same places), the text labels'
+offsets (below), and the 2-byte strings GOG copies inline. All are thiscall
+on the player. Its science of a turn is its cities'
+`city_specialist_commerce(1, 0)` (0x004b3980, recompiled) and their
+`yields[science]`; in a scientific age (bit 0 of player+0x15d0, while the
+turn is not past player+0x15d4) `__ftol` of that times 1.25f
+(`float_1_25`), as the x87 multiplies it at the guest's precision.
+
+| Function (Steam / GOG) | What |
+|---|---|
+| `player_cities_science()` (0x005697f0 / 0x0055d750) | its cities' `yields[science]` |
+| `player_in_science_age()` (0x00568910 / 0x0055c890) | bit 0 of player+0x15d0, and the turn not past player+0x15d4 (`Unit_start_science_age` sets them, `docs/re/units.md`) |
+| `player_tech_cost(tech, full)` (0x00576070 / 0x00569c10) | the cost factor: 10 for a person (`Game::human_players`) or with `full`, else the game difficulty's DIFF `cost_factor`, halved (truncated) under Game::flags 0x200 (accelerated production), held to 1..10. The future tech (the tech count) costs RULE `future_tech_cost` × the factor; another tech its TECH `cost` × the factor × (s − k) / s, where s is (7n − 7) / 4 of the n players in `player_bits` (`count_bits`) and k the players q of 1 to 31 in the game that it has contact with (its `contact[q]` bit 0) and that know the tech (or a tech of -1); a single player in the game divides by 0. Then the world size's WSIZ `tech_rate` × that, over 10 × the difficulty's `cost_factor` (at most 10, a 0 dividing by 0), at least 1 |
+| `player_research_cost(tech, full)` (0x005762f0 / 0x00569e80) | 0 for -1. For another tech than its research, that cost held between RULE `min_research_turns` and `max_research_turns` times its science (the turns themselves without science), the least where the two cross. For its research, its bulbs plus what is left of the cost, between the least and the most turns left (from `research_turns`, none where past) times its science, the least where they cross; without science its bulbs plus the most turns left |
+| `player_research_turns(tech, left)` (0x005724c0 / 0x00566140) | 0 for -1, 9999 without science; else the research cost (less its bulbs, with `left`, for its research) over its science, rounded up, at least 1 |
+| `player_can_research(tech)` (0x0056d6e0 / 0x00561580) | a tech it lacks below the tech count, of an era not past its own (and not -1), whose four prerequisites are each -1 or known (the tech count is never) |
+| `player_advance_research()` (0x0056e370 / 0x00562200) | with a city and a research: with science above 0, `research_turns` + 1, and with bulbs at the research cost the tech (an AI's slot 0x58 where the research is -1, which it is not by then): `Leader_unlock_technology(tech, 1, 1, 1)`, or in a network game the network's (0x004782e0). Then the Great Library's techs; and with bulbs not below 0 and no research, the next (`player_choose_research(0)`), its bulbs and turns 0 where it changes, and in a network game the screen player's research sent (0x00478210) |
+| `player_update_great_library()` (0x0056e4f0 / 0x00562380, C3X's `Leader_update_great_library_unlocks`) | with a wonder of `wonder_flags` 2 (`player_count_wonders_with_flag(2, null)`), each tech it lacks that `can_research` would allow (its era and prerequisites by `has_tech`) and that two or more players in the game with contact with it (players q's `contact[it]` bit 0, through `players_contact`) know. For its research it notes the first and the last of them (`unknown_ac` 1, their nouns into `unknown_ad` and +0xcd, the tech into `unknown_f0`), which the person's popup tells; then `Leader_unlock_technology(tech, 0, tech == research, 1)`, or the network's |
+| `player_choose_research(goal_reached)` (0x0056e790 / 0x005625d0) | below |
+
+**The choice of research.** Its frame holds three objects whose addresses
+it passes, at the same places below the entry esp in both releases: a
+popup's at 0x567c (constructed by 0x0063ac80, cleared by 0x0063af60,
+destroyed by 0x0063ae30), a picture's at 0x56f8 (0x00608170, destroyed
+with the vtable of `popup_13a8`), and the list of techs at 0x34c8
+(0x006450d0, vtable 0x0068617c, destroyed by 0x00645240); they are made
+and destroyed whatever the branch, and the result is the first goal of its
+`ring` (C's remainder of the start by 256).
+
+- An AI, or any player in a network game or while the byte 0x00a588a7 is
+  set: goals it can no longer research (by `has_tech`, the count and the
+  era) leave the front of the ring; with none left, its slot 0x58's choice
+  (`choose_research(1)`) becomes the goal.
+- A person: with `goal_reached`, the reached goal (the item at the raw
+  start, unmasked) leaves the ring and the advisor closes (0x00540370).
+  The leader's title and the era's name (0x005a7060) are the popup's
+  parameters 0 and 1; spent goals leave the ring; the tech offered is the
+  goal, else the AI's suggestion (0x0044b450, on the player through
+  `players`). Where that is none or the future tech, the future tech is the
+  goal. Else the list has that tech and every other it can research, each
+  "name (turns turn)" built in `temp_str` with `research_turns(t, 1)`
+  ("--" for 9999) and the label "turn" or "turns" (Labels.txt, at 0x370 and
+  0x374 in Steam's table of labels, 0x36c and 0x370 in GOG's), linked to
+  its civilopedia entry; the popup says `TECH_ADVANCED` with the reached
+  goal's name and picture, `TECH_ACQUIRED_ONE_SOURCE` or
+  `TECH_ACQUIRED_TWO_SOURCES` with the Great Library's noted gift (whose
+  note it then clears), or `TECH_FIRST`. The choice repeats while it is -1:
+  in a network game the list's selection; else the popup's first button
+  takes the selection, the second makes it the goal and opens the Science
+  Advisor (0x004a3af0(5)), whose goal is then taken. The goal is set from
+  it (alone, where the ring had another first), and 0x00ce5f68 cleared.
+
+The era and revolution sessions reach the person's branch, after the tech
+each researches, whose popup the Return of their scripts answers. The tester gives these functions the
+production phase's world (`phase-player`, `phase-tech`,
+`tools/recomp/tests/city_turn.py`) with a few TECH records, the RULE's
+turns of research, the player's era, research, bulbs, goals (whose items
+before the first are the ring's own fields, as in the game), the Great
+Library's note, the labels' table, a vtable whose slot 0x58 chooses among
+the techs and a popup whose picture's fields reach into the data region;
+the popup's functions are stubs.
+
 ## The turn's rare events
 
 What reaches the events of a player's turn that the sessions before #191

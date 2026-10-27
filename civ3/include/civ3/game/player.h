@@ -549,6 +549,26 @@ void limit_rates(rc::Cpu& c, Player p);
 void recompute_economy(rc::Cpu& c, Player p);
 void recompute_gains(rc::Cpu& c, Player p);
 
+// Its research (civ3/game/player_research.cpp, docs/re/players.md,
+// "Research"): its cities' science yields; whether its scientific age
+// lasts; a tech's cost (`full`: at a person's factor); that cost held
+// between the RULE's least and most turns of research at its science; the
+// turns to a tech (`left`: less the bulbs it has), 9999 without science;
+// whether it can research a tech; the research of a turn; and the Great
+// Library's techs.
+int32_t cities_science(rc::Cpu& c, Player p);
+bool in_science_age(rc::Cpu& c, Player p);
+int32_t tech_cost(rc::Cpu& c, Player p, int32_t tech, bool full);
+int32_t research_cost(rc::Cpu& c, Player p, int32_t tech, bool full);
+int32_t research_turns(rc::Cpu& c, Player p, int32_t tech, bool left);
+bool can_research(rc::Cpu& c, Player p, int32_t tech);
+void advance_research(rc::Cpu& c, Player p);
+void update_great_library(rc::Cpu& c, Player p);
+// Its next research: an AI's first goal it can still research or its
+// choice, a person's choice on the popup of the techs it can research
+// (`goal_reached`: after the goal it reached, which leaves the goals).
+int32_t choose_research(rc::Cpu& c, Player p, bool goal_reached);
+
 // What its units find (civ3/game/unit_finds.cpp, docs/re/units.md, "Huts,
 // camps and captures"): a goody hut's kind of outcome, by a draw of 20
 // against the odds of its difficulty (less one for a civilization of trait
@@ -669,6 +689,15 @@ CIV3_NATIVE(thiscall, civ3::players::sell_improvement, player_sell_improvement);
 CIV3_NATIVE(thiscall, civ3::players::limit_rates, player_limit_rates);
 CIV3_NATIVE(thiscall, civ3::players::recompute_economy, player_recompute_economy);
 CIV3_NATIVE(thiscall, civ3::players::recompute_gains, player_recompute_gains);
+CIV3_NATIVE(thiscall, civ3::players::cities_science, player_cities_science);
+CIV3_NATIVE(thiscall, civ3::players::in_science_age, player_in_science_age);
+CIV3_NATIVE(thiscall, civ3::players::tech_cost, player_tech_cost);
+CIV3_NATIVE(thiscall, civ3::players::research_cost, player_research_cost);
+CIV3_NATIVE(thiscall, civ3::players::research_turns, player_research_turns);
+CIV3_NATIVE(thiscall, civ3::players::can_research, player_can_research);
+CIV3_NATIVE(thiscall, civ3::players::advance_research, player_advance_research);
+CIV3_NATIVE(thiscall, civ3::players::update_great_library, player_update_great_library);
+CIV3_NATIVE(thiscall, civ3::players::choose_research, player_choose_research);
 CIV3_NATIVE(thiscall, civ3::players::hut_kind, player_hut_kind);
 CIV3_NATIVE(thiscall, civ3::players::hut_outcome, player_hut_outcome);
 CIV3_NATIVE(thiscall, civ3::players::take_goody_hut, player_take_goody_hut);
