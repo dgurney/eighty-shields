@@ -29,7 +29,6 @@ CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(date_construct);
-CIV3_RECOMPILED(date_set_turn);
 CIV3_RECOMPILED(city_size_level);
 CIV3_RECOMPILED(city_bombard_defence);
 CIV3_RECOMPILED(city_catch_plague);
@@ -306,7 +305,7 @@ void plague(rc::Cpu& c) {
 	method_at(c, depth, civ3_dataio_construct, now.addr);
 	now.io().vtable() = globals::date_vtable;
 	method_at(c, depth, civ3_date_construct, now.addr);
-	method_at(c, depth, civ3_date_set_turn, now.addr, {u32(turn)});
+	direct_at<date::set_turn>(c, depth, now, turn);
 	const auto spread = [&] {
 		const int32_t s =
 			times(plague_field<int32_t>(c, variation), plague_field<int32_t>(c, grace_period)) / 100;
@@ -319,13 +318,13 @@ void plague(rc::Cpu& c) {
 		if (start > year_of(now.year())) plague_field<int32_t>(c, earliest_start) = start;
 	}
 	const int32_t last = year_of(p.checked().year());
-	method_at(c, depth, civ3_date_set_turn, p.checked().addr, {u32(the_game(c).turn())});
+	direct_at<date::set_turn>(c, depth, p.checked(), the_game(c).turn());
 	const int32_t year = year_of(now.year()), start = plague_field<int32_t>(c, earliest_start);
 	const auto turns = [&] { each_city(c, [&](const City& city) { direct_at<cities::plague_turn>(c, depth, city); }); };
 	if (year < start) {
 		// Not yet.
 	} else if (year == start || last < start) {
-		method_at(c, depth, civ3_date_set_turn, p.start().addr, {u32(the_game(c).turn())});
+		direct_at<date::set_turn>(c, depth, p.start(), the_game(c).turn());
 		turns();
 	} else if (plus(year_of(p.start().year()), plague_field<int32_t>(c, duration)) > year) {
 		turns();
@@ -397,7 +396,7 @@ void climate(rc::Cpu& c) {
 		method_at(c, depth, civ3_dataio_construct, now.addr);
 		now.io().vtable() = globals::date_vtable;
 		method_at(c, depth, civ3_date_construct, now.addr);
-		method_at(c, depth, civ3_date_set_turn, now.addr, {u32(turn)});
+		direct_at<date::set_turn>(c, depth, now, turn);
 		const Date last = game.date();
 		if (last.unit() != now.unit()) method_at(c, depth, civ3_date_construct, last.addr);
 		int32_t years = minus(year_of(now.year()), year_of(last.year()));

@@ -608,6 +608,9 @@ void update_cities_and_units(rc::Cpu& c, Player p);
 // The barbarians' new camp on a random tile, on the barbarians
 // (civ3/game/world_turn.cpp, docs/re/map.md, "The world's turn").
 void place_barbarian_camp(rc::Cpu& c, Player p);
+// Each of its units' start of turn, but those the network holds in a
+// network game [guess] (civ3/game/turn_loop.cpp).
+void begin_unit_turns(rc::Cpu& c, Player p);
 
 // What its units find (civ3/game/unit_finds.cpp, docs/re/units.md, "Huts,
 // camps and captures"): a goody hut's kind of outcome, by a draw of 20
@@ -764,6 +767,7 @@ CIV3_NATIVE(thiscall, civ3::players::start_golden_age, player_start_golden_age);
 CIV3_NATIVE(thiscall, civ3::players::set_science_age, player_set_science_age);
 CIV3_NATIVE(thiscall, civ3::players::update_cities_and_units, player_update_cities_and_units);
 CIV3_NATIVE(thiscall, civ3::players::place_barbarian_camp, player_place_barbarian_camp);
+CIV3_NATIVE(thiscall, civ3::players::begin_unit_turns, player_begin_unit_turns);
 CIV3_NATIVE(thiscall, civ3::main_screen::confirm_revolution, main_screen_confirm_revolution);
 CIV3_NATIVE(thiscall, civ3::players::hut_kind, player_hut_kind);
 CIV3_NATIVE(thiscall, civ3::players::hut_outcome, player_hut_outcome);

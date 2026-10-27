@@ -54,7 +54,6 @@ CIV3_RECOMPILED(city_add_or_remove_tile_yield);
 CIV3_RECOMPILED(city_recompute_food_and_yields);
 CIV3_RECOMPILED(city_add_citizen);
 CIV3_RECOMPILED(citizen_init);
-CIV3_RECOMPILED(date_set_turn);
 CIV3_RECOMPILED(int_vector_insert);
 CIV3_RECOMPILED(int_vector_size);
 CIV3_RECOMPILED(int_vector_erase);
@@ -453,7 +452,7 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	city.order().type() = City::nothing;
 	city.queue_count() = static_cast<int32_t>(call_at(c, depth, civ3_clamp_int, {0, 0, queue_most}));
 	for (uint32_t k = 0; k < queue_most; ++k) city.queue()[k].type() = City::nothing;
-	method_at(c, depth, civ3_date_set_turn, city.founded().addr, {u32(the_game(c).turn())});
+	direct_at<date::set_turn>(c, depth, city.founded(), the_game(c).turn());
 	direct_at<set_flip_grace>(c, depth, city, new_city_grace);
 	city.unknown_5c() = new_city_5c;
 	city.unknown_68() = 0;

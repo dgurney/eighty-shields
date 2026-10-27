@@ -366,6 +366,18 @@ Order compare_founding(const Date& a, const Date& b);
 
 } // namespace game
 
+// A turn's date: its year, and its month or week, by the GAME section's
+// time scale (civ3/game/turn_loop.cpp, docs/re/saves.md, "Dates").
+namespace date {
+void set_turn(rc::Cpu& c, Date d, int32_t turn);
+} // namespace date
+
+// The history book's years since its last showing (thiscall on the book,
+// civ3/game/turn_loop.cpp).
+namespace history {
+int32_t years_since(rc::Cpu& c, gaddr<void> book);
+} // namespace history
+
 // The world's turn (civ3/game/world_turn.cpp, docs/re/map.md, "The world's
 // turn"), cdecl: the plague, the resources that run out every fifth turn,
 // and the volcanoes and global warming.
@@ -373,6 +385,18 @@ namespace world {
 void plague(rc::Cpu& c);
 void resource_upkeep(rc::Cpu& c);
 void climate(rc::Cpu& c);
+// The turn loop's (civ3/game/turn_loop.cpp, docs/re/players.md, "The turn
+// loop"): the turn between the players' (perform_interturn), and the two
+// most cultured cities marked.
+void interturn(rc::Cpu& c);
+void mark_culture_leaders(rc::Cpu& c);
+// The players' power ranking [guess: its use] (thiscall on the game).
+void power_ranking(rc::Cpu& c, Game game);
+// The people's turns (hotseat and play by email's too), and the game's loop
+// of starts and turns (`mode` 0 a new game, else a loaded one's, 0x521 for
+// none [guess]).
+void people_turns(rc::Cpu& c);
+void game_loop(rc::Cpu& c, int32_t mode);
 } // namespace world
 
 } // namespace civ3
@@ -381,3 +405,10 @@ CIV3_NATIVE(thiscall, civ3::game::wonder_city, game_wonder_city);
 CIV3_NATIVE(cdecl, civ3::world::plague, world_plague);
 CIV3_NATIVE(cdecl, civ3::world::resource_upkeep, world_resource_upkeep);
 CIV3_NATIVE(cdecl, civ3::world::climate, world_climate);
+CIV3_NATIVE(cdecl, civ3::world::interturn, perform_interturn);
+CIV3_NATIVE(cdecl, civ3::world::mark_culture_leaders, world_mark_culture_leaders);
+CIV3_NATIVE(thiscall, civ3::world::power_ranking, game_power_ranking);
+CIV3_NATIVE(thiscall, civ3::date::set_turn, date_set_turn);
+CIV3_NATIVE(thiscall, civ3::history::years_since, history_years_since);
+CIV3_NATIVE(cdecl, civ3::world::people_turns, game_people_turns);
+CIV3_NATIVE(cdecl, civ3::world::game_loop, game_loop);

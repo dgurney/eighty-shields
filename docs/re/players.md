@@ -1044,6 +1044,57 @@ reaches the confirmation both ways and the end of anarchy; the government
 session the war weariness's revolution; goldenwonder and goldenbattle the
 golden age; unitactions the scientific age (#191).
 
+## The turn loop
+
+The loop that orders a turn (`civ3/game/turn_loop.cpp`, native in both
+releases), read from Steam's disassembly; GOG's is the same code but for
+blocks and registers, `perform_interturn`'s frame (without ebp, its last
+message pump a tail jump) and the game loop's (8 bytes smaller, its popup
+and flag at the same places below the entry esp). Hotseat and play by email
+don't run (#89): their branches follow the original's code, checked by the
+tester only.
+
+| Function (Steam / GOG) | What |
+|---|---|
+| `game_loop(mode)` (0x004ff550 / 0x004f61b0, cdecl) | a new game's main screen (mode 0; 0x521 counts as a loaded game's 0 **[guess]**), the quit and back-to-menu flags cleared, the start's preparations and `game_start(loaded)` (0x0055a5e0, its flag a byte, `no_game_running` set around it), which ends it where it fails. Each start: outside a network game the main screen's and the sound's starts; the history's turn but after a cut person's turn (`human_turn`); the history book's start (0x00548ce0, the year it counts from); outside a network game the windows and the map centred on the main screen's unit or the screen player's start tile (map+0x16c). Then but after a cut turn: the map's turns where scenario+0x84c is set, the map revealed by the GAME's `map_visible`, the debug screen under `debug_mode`, the log's progress, the cursor, each land unit on water loaded into the transport `unit_select_transport` gives, and outside a network game in a hotseat game the master password (`MP_ENTER_ADMIN_PASSWORD` with a text field, on a popup 0x26c0 below the entry esp, into Game+0x15d, or none if cancelled), else the single game's start. The cursor again, the main screen's timer (30000, 5, its callback the recompiled 0x004f7720 / 0x004ee790, pushed by its address), the advisor closed; a network game runs on the network (0x0046bda0); else until the quit flag: the people's turns (again while `human_turn`), `perform_interturn`, and a game end that it brought (`Game::end_kind` from -1) quitting to the menu, else the victory's check (0x004fad70(0)), which ends the loop; then the interface. The windows closed, the sound stopped, the end's screens; back to the menu, it starts again |
+| `game_people_turns()` (0x004fe8c0 / 0x004f5550) | below |
+| `perform_interturn()` (0x004ff290 / 0x004f5ef0) | with the wait cursor (`IDC_WAIT`, the old one back at the end): from player 31 down, each in the game that is an AI, or a person in a play-by-email or network game: its units' animations reset first but for a person outside hotseat (0x004fe2e0), its start of turn (`Leader_begin_turn`, 0x00448650, #198) and 0x00447c80's; an AI's (or in hotseat a person's) units' turns (`player_begin_unit_turns`), around each of two runs of their orders (0x0044ba90 with 0 and 1) the main screen's units refreshed where it is a person to it, the units' animations fortified **[guess]** (0x004fe210) and the messages pumped. Then each player in the game's production phase but a hotseat game's people's (from `players_id`, as the original indexes them), the AIs' diplomacy of the turn (0x00443d00); the plague, the climate, the resources, the two most cultured cities; outside a network game the history book when 1000 years have passed in the first two eras, 500 from the third (`history_years_since`); "begin city net update...", the trade network, the power ranking, the scores' averages, the turn counted up, the history's turn, the map and units' art redrawn and the interface. The quit flag stops it between players, and before the world's turn |
+| `player_begin_unit_turns()` (0x0056d350 / 0x00561220) | each of its units' `unit_start_turn`, but in a network game those with +0x22c set **[guess: the network holds them]** |
+| `world_mark_culture_leaders()` (0x004fe3b0 / 0x004f5040) | the cities' status bit 8 cleared; then among those of a culture a turn (+0x13c) above 2, the city of most culture toward its own owner and the next of another owner (the second replaced only by a city of another owner than the first's, as the original keeps it) set it **[guess: what it marks]** |
+| `game_power_ranking()` (0x00443d70 / 0x00441f80, on the game, which it reads at its addresses) | the best bombard, attack and defence of the unit types some player in the game has, by land, sea and air (at least 1); each player in the game's points: its treasury / (its cities + 1), 200 a city and one, its culture's +0x24 (not below 0), its techs (+0x1a0) × its cities × 10, 20 for each strategic and 10 for each luxury resource of each of its cities, each unit type's 20 × bombard / the best + 40 × attack / the best + 40 × defence / the best of its kind × its units of it, 100 a unit of ability 0x10, and 200 an improvement but a great wonder that `player_has_wonder` (0x00566420) gives. Its rank (`unknown_24`, 31 the most, the first among equals ahead) and points (`unknown_28`); the game's players by rank (Game+0xbc) |
+| `history_years_since()` (0x00500a60 / 0x004f73e0, on the history book at 0x00b4c4e8) | now's year (0 is 1) less the book's at +0x2758, on a date that is a local 0x7c below the entry esp |
+| `date_set_turn(turn)` (0x005ee7e0 / 0x005df100, on a DATE) | the GAME's seven parts of the time scale: each part's turns count its time units a turn (compared unsigned), the turns past them one each; in years the year is the start year plus them, in months and weeks (from the start month or week, less one) the year and the month (+0x60) or week (+0x64) of them; another unit leaves it. The original reads the parts' turns at `game_setup`'s address, their units in the loop at `auto_place_kings`'s and after it at their own, and the starts at theirs; the tester keeps those places apart, so the hand-written code reads each where the original does |
+
+The people's turns: in a hotseat game from its player (Game+0x158) on,
+else only the screen player's (`human_players` becomes its bit). Each person
+in the game becomes the screen player, the original keeping the index in a
+local 4 below the entry esp. In a hotseat game, but for the barbarians'
+[sic]: the windows hidden (each after jgl's `IsRGB565`), the log reset and
+the tiles' effects cleared; on turn 0 with no password `MP_ENTER_PASSWORD`
+(its text field's text, or none if cancelled, becomes the password); with
+one, `MP_RETRIEVE_PASSWORD` until the text is the password (cancelled, the
+game quits to the menu), or the master password (Game+0x15d), which lets it
+set its own, `MP_INVALID_PASSWORD` between; then the hotseat player is it,
+`MOVEMENT_PHASE` with its leader's name and number, the map centred on its
+capital or first unit, the map view, panels and log anew, each AI in the
+game's greeting (`unknown_1510`) and proposal (`unknown_130d`) to it
+**[guess]** (0x00577ad0, 0x00577b70), and the diplomats' form between it
+and each player in the game whose trade's list toward the other has a head
+(`DiploForm_do_diplomacy`, 0x0050fd30). Then in a hotseat game its
+production phase (unless a cut turn outside play by email) and the victory's
+check and the United Nations' vote (0x004ffc10); its start of turn and
+units' turns and the autosave but after a cut turn; `human_turn` cleared
+and its turn on the main screen (0x004e8540); and in a play-by-email game
+the next person in the game, round to the first (`MP_PBEM_QUESTION`), whose
+first answer runs `perform_interturn` where it went round, saves the game
+and quits to the menu, the second redraws the map. The hotseat player is
+cleared at the end.
+
+The tester runs them on stubs in the production phase's world, with a
+hotseat or play-by-email game now and then, passwords and the text given.
+Every session reaches `perform_interturn`, `game_people_turns`,
+`game_power_ranking` and the date; `game_loop` runs once a session.
+
 ## The turn's rare events
 
 What reaches the events of a player's turn that the sessions before #191

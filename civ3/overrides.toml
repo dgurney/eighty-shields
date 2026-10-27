@@ -436,6 +436,49 @@ str_vlc_active = { steam = 0x007466d8, gog = 0x007296e0, size = 11 }
 str_vlc_erupts = { steam = 0x007466e4, gog = 0x007296ec, size = 11 }
 str_global_warming = { steam = 0x007466c8, gog = 0x007296d0, size = 14 }
 str_global_warming_forest_jungle = { steam = 0x007466ac, gog = 0x007296b4, size = 28 }
+# The turn loop's (#197, civ3/game/turn_loop.cpp): the history book, whose
+# 0x2758 is the year it last came, and the message of the trade network's
+# turn.
+history_book = { steam = 0x00b4c4e8, gog = 0x00b29ce8 }
+# The GAME section's start month, week and year and its time units a turn
+# by part of the time scale, which a turn's date reads at their own
+# addresses (and the units in its loop through auto_place_kings's).
+game_setup_start_month = { steam = 0x009e6900, gog = 0x009c4100 }
+game_setup_start_week = { steam = 0x009e6904, gog = 0x009c4104 }
+game_setup_start_year = { steam = 0x009e6908, gog = 0x009c4108 }
+game_setup_time_units = { steam = 0x009e6930, gog = 0x009c4130, size = 0x1c }
+# The people's turns' and the game loop's: the window beside the main
+# screen [guess: the advisors' bar], the text a popup's field gave, the
+# diplomats' form, three panels of the turn [guess], whether the message
+# log was shown, the passwords' messages and MOVEMENT_PHASE, the sound
+# player [guess], the map's start tiles by player (map+0x16c), the
+# cursor's flag, object and handle [guess], the main screen's timer, the
+# scenario's 0x84c, the GAME's map_visible and debug_mode, and the window
+# with the focus [guess].
+turn_window = { steam = 0x00a1fdd8, gog = 0x009fd5d8 }
+entered_text = { steam = 0x00cdb440, gog = 0x00cb8b38 }
+diplomacy_form = { steam = 0x00a57a00, gog = 0x00a35200 }
+turn_panel_1 = { steam = 0x00a29c28, gog = 0x00a07428, size = 4, apart = true }
+turn_panel_2 = { steam = 0x00a28e80, gog = 0x00a06680 }
+turn_panel_3 = { steam = 0x00a287ac, gog = 0x00a05fac }
+message_log_shown = { steam = 0x00a208d5, gog = 0x009fe0d5, size = 1 }
+str_mp_enter_password = { steam = 0x0074677c, gog = 0x00729784, size = 18 }
+str_mp_retrieve_password = { steam = 0x00746764, gog = 0x0072976c, size = 21 }
+str_mp_invalid_password = { steam = 0x00746750, gog = 0x00729758, size = 20 }
+str_movement_phase = { steam = 0x00746740, gog = 0x00729748, size = 15 }
+str_mp_pbem_question = { steam = 0x0074672c, gog = 0x00729734, size = 17 }
+str_mp_enter_admin_password = { steam = 0x00746790, gog = 0x00729798, size = 24 }
+sound_player = { steam = 0x009d6720, gog = 0x009b3f78 }
+map_start_tiles = { steam = 0x009e9cd8, gog = 0x009c74d8, size = 0x80 }
+cursor_busy_flag = { steam = 0x00a208d0, gog = 0x009fe0d0, size = 1 }
+cursor_object = { steam = 0x00a33c40, gog = 0x00a11440 }
+cursor_handle = { steam = 0x00a3097c, gog = 0x00a0e17c }
+turn_timer = { steam = 0x00a49064, gog = 0x00a26864 }
+scenario_unknown_84c = { steam = 0x009e6554, gog = 0x009c3d54 }
+game_setup_map_visible = { steam = 0x009e8341, gog = 0x009c5b41, size = 1 }
+game_setup_debug_mode = { steam = 0x009e68f4, gog = 0x009c40f4 }
+focus_window = { steam = 0x00a20050, gog = 0x009fd850 }
+str_city_net_update = { steam = 0x00746710, gog = 0x00729718, size = 26 }
 str_summary_barbarian_explosion_city = { steam = 0x00749930, gog = 0x0072c9bc, size = 33 }
 players_era = { steam = 0x00a7578c, gog = 0x00a52f8c }
 # A byte that, set, has the person's achievements announced [guess].
@@ -5739,10 +5782,6 @@ steam = 0x005ee960
 gog = 0x005df250
 recompiled = true
 
-[date_set_turn]
-steam = 0x005ee7e0
-gog = 0x005df100
-recompiled = true
 
 [year_to_turn]
 steam = 0x005eef60
@@ -6823,6 +6862,357 @@ globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "
 returns = "none"
 level = "native"
 
+# The turn loop (#197, civ3/game/turn_loop.cpp, docs/re/players.md, "The
+# turn loop"): the turn between the players' (with its callees' stubs, it
+# runs in the production phase's world), a player's units' start of turn,
+# the two most cultured cities marked, the history book's years and a
+# turn's date.
+[perform_interturn]
+steam = 0x004ff290
+gog = 0x004f5ef0
+args = []
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[player_begin_unit_turns]
+steam = 0x0056d350
+gog = 0x00561220
+args = ["ecx=phase-player"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[game_power_ranking]
+steam = 0x00443d70
+gog = 0x00441f80
+args = ["ecx=game"]
+globals = { map = "map-world", screen_player = "phase-id" }
+returns = "none"
+level = "native"
+
+[world_mark_culture_leaders]
+steam = 0x004fe3b0
+gog = 0x004f5040
+args = []
+globals = { map = "map-world", screen_player = "phase-id" }
+returns = "none"
+level = "native"
+
+[history_years_since]
+steam = 0x00500a60
+gog = 0x004f73e0
+args = ["ecx=pointer:0x2760"]
+level = "native"
+
+[date_set_turn]
+steam = 0x005ee7e0
+gog = 0x005df100
+args = ["ecx=pointer:0x70", "int32"]
+returns = "none"
+level = "native"
+
+# What the turn between the players' calls: a player's units' animations
+# reset and fortified [guess: what they show], its start of turn (C3X's
+# Leader_begin_turn, the vtable's slot 0x40, #198) and its slot 0x3c's,
+# whether a player is a person to the main screen and its units refreshed
+# there [guess], the units' orders run (with 0 and 1) [guess: the AI's
+# moves], the window's messages pumped, the AIs' diplomacy of the turn
+# [guess], the history book shown, a player's having a wonder (of the
+# game's wonder cities), the scores'
+# averages, the turn kept for the history [guess], the units' art and the
+# interface refreshed [guess].
+[player_reset_unit_animations]
+steam = 0x004fe2e0
+gog = 0x004f4f70
+recompiled = true
+
+[player_fortify_unit_animations]
+steam = 0x004fe210
+gog = 0x004f4ea0
+recompiled = true
+
+[player_begin_turn]
+steam = 0x00448650
+gog = 0x00446840
+recompiled = true
+
+[player_begin_turn_3c]
+steam = 0x00447c80
+gog = 0x00445ea0
+recompiled = true
+
+[main_screen_is_human]
+steam = 0x004e84c0
+gog = 0x004dfb10
+recompiled = true
+
+[main_screen_refresh_units]
+steam = 0x004e8460
+gog = 0x004dfab0
+recompiled = true
+
+[player_run_unit_orders]
+steam = 0x0044ba90
+gog = 0x00449b20
+recompiled = true
+
+[pump_messages]
+steam = 0x0064b450
+gog = 0x006268c0
+recompiled = true
+
+[game_ai_diplomacy]
+steam = 0x00443d00
+gog = 0x00441f10
+recompiled = true
+
+[history_book_show]
+steam = 0x00548d80
+gog = 0x0053e900
+recompiled = true
+
+[player_has_wonder]
+steam = 0x00566420
+gog = 0x0055a510
+recompiled = true
+
+[game_update_score_averages]
+steam = 0x00542ab0
+gog = 0x00538480
+recompiled = true
+
+[history_record_turn]
+steam = 0x0054ca10
+gog = 0x00542230
+recompiled = true
+
+[unit_art_refresh]
+steam = 0x00406730
+gog = 0x00406120
+recompiled = true
+
+[interface_update]
+steam = 0x005bedf0
+gog = 0x005b04f0
+recompiled = true
+
+# The people's turns and the game loop (#197): the persons' turns of a
+# hotseat or play-by-email game and the screen player's, and the game's
+# loop of starts and turns, which the tester runs on its stubs.
+[game_people_turns]
+steam = 0x004fe8c0
+gog = 0x004f5550
+args = []
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[game_loop]
+steam = 0x004ff550
+gog = 0x004f61b0
+args = ["one-of:0,1,0x521,2"]
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+# What they call [guess: what each does]: a window's state and its
+# opening, the message log's reset, the tiles' effects cleared, a player's
+# civilization's formal name, a popup's text and text field, the map view's update, an
+# AI's greeting and proposal to the person, the diplomats' form
+# (DiploForm_do_diplomacy), the victory's check and the United Nations'
+# vote, the person's turn on the main screen, a new game's main screen, the
+# start's preparations, the game's start, the main screen's, the sound's,
+# the history book's, the message log's and the map's starts, the debug
+# screen, the cursor's checks, the input's pause and resume, a single
+# game's start, a timer, the network's game and its host's end, the idle
+# message pump, a window closed, the sound stopped, the end's screens and
+# the game's cleanup.
+[window_set_state]
+steam = 0x00618740
+gog = 0x00602230
+recompiled = true
+
+[window_open]
+steam = 0x0061c6a0
+gog = 0x00605010
+recompiled = true
+
+[message_log_reset]
+steam = 0x00562120
+gog = 0x005564b0
+recompiled = true
+
+[tile_effects_clear]
+steam = 0x004f9620
+gog = 0x004f0550
+recompiled = true
+
+[player_civ_formal_name]
+steam = 0x00566250
+gog = 0x0055a340
+recompiled = true
+
+[popup_add_text]
+steam = 0x0062ce00
+gog = 0x00610b30
+recompiled = true
+
+[text_field_init]
+steam = 0x006438a0
+gog = 0x0061faa0
+recompiled = true
+
+[map_view_update]
+steam = 0x005858a0
+gog = 0x00578780
+recompiled = true
+
+[player_ai_greet]
+steam = 0x00577ad0
+gog = 0x0056b5e0
+recompiled = true
+
+[player_ai_propose]
+steam = 0x00577b70
+gog = 0x0056b680
+recompiled = true
+
+[diplomacy_form_do_diplomacy]
+steam = 0x0050fd30
+gog = 0x00505f40
+recompiled = true
+
+[game_check_victory]
+steam = 0x004fad70
+gog = 0x004f1b60
+recompiled = true
+
+[game_united_nations_vote]
+steam = 0x004ffc10
+gog = 0x004f6810
+recompiled = true
+
+[main_screen_end_human_turn]
+steam = 0x004e8540
+gog = 0x004dfb90
+recompiled = true
+
+[main_screen_new_game]
+steam = 0x004eae30
+gog = 0x004e26a0
+recompiled = true
+
+[game_prepare_start]
+steam = 0x0055b9f0
+gog = 0x005508c0
+recompiled = true
+
+[game_prepare_screens]
+steam = 0x0064b600
+gog = 0x00626a20
+recompiled = true
+
+[game_start]
+steam = 0x0055a5e0
+gog = 0x0054f5d0
+recompiled = true
+
+[main_screen_start_turns]
+steam = 0x004f4720
+gog = 0x004eb8a0
+recompiled = true
+
+[sound_start]
+steam = 0x005851f0
+gog = 0x005780e0
+recompiled = true
+
+[history_book_start]
+steam = 0x00548ce0
+gog = 0x0053e860
+recompiled = true
+
+[message_log_start]
+steam = 0x005632a0
+gog = 0x005574d0
+recompiled = true
+
+[map_start_turns]
+steam = 0x005e1140
+gog = 0x005d1ea0
+recompiled = true
+
+[main_screen_debug_start]
+steam = 0x004eba60
+gog = 0x004e3210
+recompiled = true
+
+[cursor_busy]
+steam = 0x006231a0
+gog = 0x00609ba0
+recompiled = true
+
+[cursor_refresh]
+steam = 0x00618320
+gog = 0x00601f80
+recompiled = true
+
+[input_pause]
+steam = 0x004e70c0
+gog = 0x004de6e0
+recompiled = true
+
+[input_resume]
+steam = 0x004e70a0
+gog = 0x004de6c0
+recompiled = true
+
+[game_start_single]
+steam = 0x00558700
+gog = 0x0054d840
+recompiled = true
+
+[timer_set]
+steam = 0x00644c50
+gog = 0x006205d0
+recompiled = true
+
+[mp_run_game]
+steam = 0x0046bda0
+gog = 0x004695f0
+recompiled = true
+
+[mp_host_end]
+steam = 0x0047e9a0
+gog = 0x0047b520
+recompiled = true
+
+[pump_messages_idle]
+steam = 0x0064b3d0
+gog = 0x00626860
+recompiled = true
+
+[window_close]
+steam = 0x0061c8a0
+gog = 0x006051c0
+recompiled = true
+
+[sound_stop]
+steam = 0x00540490
+gog = 0x00535ea0
+recompiled = true
+
+[game_end_screens]
+steam = 0x005adb60
+gog = 0x0059fd80
+recompiled = true
+
+[game_cleanup]
+steam = 0x005404f0
+gog = 0x00535f00
+recompiled = true
+
 [world_climate]
 steam = 0x004fd670
 gog = 0x004f4380
@@ -6858,7 +7248,7 @@ level = "native"
 [map_resource_runs_out]
 steam = 0x005e5130
 gog = 0x005d5d00
-args = ["ecx=phase-map", "turn-x", "turn-y", "bool"]
+args = ["ecx=phase-map", "tile-x", "tile-y", "bool"]
 globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7" }
 returns = "none"
 level = "native"

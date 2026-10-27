@@ -50,6 +50,9 @@ happiness"). gen_overrides registers the kinds among its combined ones:
   them, else -1, the count or the first;
 - turn-kind: a yield's kind for tile_yield_at, 0 to 2 mostly, else around;
 - turn-x, turn-y: a place around the city of a turn-city before it;
+- tile-x, tile-y: a tile of the world's map, as a loop over its tiles gives
+  one (world_resource_upkeep's), the first or the last among the edge cases;
+  tile-y is that of the tile-x before it;
 - turn-yield: a yield for the corruption, mostly small and positive, else
   0, -1, 1 or large;
 - turn-order-id: an improvement's or a unit type's index for an order,
@@ -186,6 +189,7 @@ TYPE_ABILITIES, ARMY_INVISIBLE = 0x88, 1 << 0x12 | 1 << 7
 SETUP_PERMIT, SETUP_FIELDS = 0x104, 0x105
 GAME_OCCURRENCES, GAME_START_YEAR, GAME_CHECKED_YEAR = 0x400, 0x408 + 0x68, 0x478 + 0x68
 CITY_INFECTED, CITY_LOSSES, CITY_ANIMATION = 0x3B0, 0x3B4, 0xA4
+GAME_OFFLINE_MP, GAME_PBEM, GAME_HOTSEAT_PLAYER, GAME_MASTER_PASSWORD, PLAYER_PASSWORD = 0x339, 0x15C, 0x158, 0x15D, 0x1204
 GAME_DATE_UNIT, GAME_DATE_YEAR, GAME_UNKNOWN_040, TILE_STAGE, TILE_TERRAIN_FLAGS = 0x370 + 0x5C, 0x370 + 0x68, 0x40, 0x34, 0x2C
 MAP_VTABLE_SLOTS, MAP_TILE_XY, MAP_TILE_UNCHECKED, MAP_RESOURCE_SITE = 0x12, 0x30, 0x34, 0x44
 # And the resources: a tile's resource and unit, the GOOD records' chance
@@ -194,7 +198,7 @@ TILE_RESOURCE, TILE_UNIT, GOOD_CHANCE, GOOD_TECH, MAP_RESOURCE_COUNTS = 0x08, 0x
 SCENARIO_TRANSITION, SCENARIO_BARBARIANS, SCENARIO_1A72 = 0x8C8, 0x3D48, 0x263A
 KIND_EDGES, YIELD_EDGES, ORDER_EDGES, PHASE_EDGES, GOVERNMENT_EDGES, TECH_EDGES = 6, 7, 5, 2, 2, 3
 KINDS = {"turn-city": len(TURN_WORLDS), "turn-player": len(TURN_WORLDS), "turn-kind": KIND_EDGES, "turn-x": 2,
-         "turn-y": 2, "turn-yield": YIELD_EDGES, "turn-order-id": ORDER_EDGES, "phase-player": PHASE_EDGES,
+         "turn-y": 2, "tile-x": 2, "tile-y": 1, "turn-yield": YIELD_EDGES, "turn-order-id": ORDER_EDGES, "phase-player": PHASE_EDGES,
          "phase-id": PHASE_EDGES, "phase-government": GOVERNMENT_EDGES, "phase-tech": TECH_EDGES,
          "phase-main-screen": PHASE_EDGES, "phase-city": PHASE_EDGES, "phase-map": PHASE_EDGES}
 FIRST = ("turn-city", "turn-player", "phase-player", "phase-id", "phase-main-screen", "phase-city", "phase-map")
@@ -646,6 +650,21 @@ def plague_world(rng: random.Random, lay, st, places: dict[str, int], q: dict, c
     w32(st, game + GAME_UNKNOWN_040, rng.choice((0, 0, 1, 5)))
     if "game_setup_eruption_period" in places:
         w32(st, places["game_setup_eruption_period"], rng.choice((1, 10, 5000, 0)))
+    # The people's turns' (#197): a hotseat or play-by-email game now and
+    # then, its player, the passwords (none, or one; the master's) and the
+    # text a popup's field gave, and whether a person's turn was cut short
+    # (human_turn).
+    st.write(game + GAME_OFFLINE_MP, bytes((rng.choice((0, 0, 0, 1)),)))
+    st.write(game + GAME_PBEM, bytes((rng.choice((0, 0, 0, 1)),)))
+    w32(st, game + GAME_HOTSEAT_PLAYER, rng.choice((0, 0, 1, 2, 3, 31)))
+    words = (b"\0", b"pw\0", b"other\0")
+    st.write(game + GAME_MASTER_PASSWORD, rng.choice(words))
+    for j in range(cq.PLAYERS):
+        st.write(places["players"] + cq.PLAYER_SIZE * j + PLAYER_PASSWORD, rng.choice(words))
+    if "entered_text" in places:
+        st.write(places["entered_text"], rng.choice(words))
+    if "human_turn" in places:
+        st.write(places["human_turn"], bytes((rng.choice((0, 0, 1)),)))
     # The colonies' list, which a resource gone asks for its tile's.
     if "colony_list" in places:
         items = [0 if rng.random() < 0.1 else place(lay, st, rng.randbytes(AIRBASE_SIZE)) + UNIT_ITEM
@@ -711,7 +730,10 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return q["cities"][q["own"]] if rng.random() < 0.7 else rng.choice(q["cities"])
     if base == "phase-map":
         # The game's map, with a vtable of the tile lookups (copies of the
-        # game's) and a resource's site check (a callback).
+        # game's) and a resource's site check (a callback). The tiles'
+        # shuffle is a block from operator new that the game never checks,
+        # so no allocation fails (gen_overrides.make_args).
+        ctx["allocations-hold"] = True
         phase_world(rng, lay, st, places, guests, ctx, edge)
         words = [rng.getrandbits(32) for _ in range(MAP_VTABLE_SLOTS)]
         words[MAP_TILE_XY // 4] = guests["copy:map_tile_xy"].entry
@@ -744,6 +766,18 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "turn-kind":
         e = edge if edge is not None else rng.choices(range(KIND_EDGES + 1), (1,) * KIND_EDGES + (12,))[0]
         return [0, 1, 2, 3, M32, 0x80000000, rng.randrange(3)][e]
+    if base == "tile-x":
+        m = ctx["world-map"]
+        half = m["width"] >> 1
+        count = half * m["height"]
+        t = (0, count - 1)[edge] if edge is not None else rng.randrange(count)
+        y = t // half
+        ctx["tile-y"] = y
+        return (t % half) * 2 + (y & 1)
+    if base == "tile-y":
+        if "tile-y" not in ctx:
+            raise RuntimeError("a tile-y argument needs a tile-x before it")
+        return ctx["tile-y"]
     if base in ("turn-x", "turn-y"):
         centre = q["x"] if base == "turn-x" else q["y"]
         if edge == 0 or edge is None and rng.random() < 0.3:

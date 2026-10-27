@@ -20,7 +20,6 @@ CIV3_HAND_WRITTEN(dataio_set_block);
 CIV3_RECOMPILED(city_buildings_resize);
 CIV3_RECOMPILED(bitmap_init);
 CIV3_RECOMPILED(date_construct);
-CIV3_RECOMPILED(date_set_turn);
 CIV3_RECOMPILED(year_to_turn);
 CIV3_RECOMPILED(city_ctpg_init);
 CIV3_RECOMPILED(animation_construct);
@@ -445,7 +444,7 @@ CIV3_THISCALL(city_read, 1) {
 	} else {
 		const uint32_t turn =
 			civ3::call_at(c, depth, civ3_year_to_turn, {static_cast<uint32_t>(city.old_founding_year().get())});
-		civ3::method_at(c, depth, civ3_date_set_turn, city.founded().addr, {turn});
+		civ3::direct_at<civ3::date::set_turn>(c, depth, city.founded(), static_cast<int32_t>(turn));
 	}
 	if (civ3::save_major(c) >= first_major_with_version) {
 		set_block(c, depth, city, city.unknown_36c().addr, city.record_version().addr, 4);

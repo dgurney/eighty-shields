@@ -193,6 +193,13 @@ def data_target(rng: random.Random, size: int, margin: int = 0x400) -> int:
     return t
 
 
+class NoRoom(RuntimeError):
+    """A state's placements fragmented its region past fitting one more."""
+
+
+MAKE_TRIES = 8
+
+
 class StateGen:
     """Random initial state plus constraints (callables applied in order).
     Indexed constraints also get the state's index in its test, so that the
@@ -205,6 +212,17 @@ class StateGen:
         self.indexed = list(indexed)
 
     def make(self, rng: random.Random, index: int = 0) -> State:
+        # A state whose random placements left no room for one of them is made
+        # again from the numbers drawn after it, so that the states that fit,
+        # and the tests whose states all do, stay what they were.
+        for _ in range(MAKE_TRIES - 1):
+            try:
+                return self.make_once(rng, index)
+            except NoRoom:
+                pass
+        return self.make_once(rng, index)
+
+    def make_once(self, rng: random.Random, index: int) -> State:
         st = State(seed=rng.getrandbits(64), regs=[rand32(rng) for _ in range(8)],
                    eflags=rand_eflags(rng, self.df))
         st.regs[ESP] = ESP0

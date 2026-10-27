@@ -86,7 +86,6 @@ CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_buffer_check_ptr);
 CIV3_RECOMPILED(date_construct);
-CIV3_RECOMPILED(date_set_turn);
 CIV3_RECOMPILED(date_format);
 CIV3_RECOMPILED(date_format_current);
 CIV3_HAND_WRITTEN(dataio_construct);
@@ -588,7 +587,7 @@ void civ3::save::autosave(rc::Cpu& c) {
 		method_at(c, depth, civ3_dataio_construct, date.addr);
 		date.io().vtable() = globals::date_vtable;
 		method_at(c, depth, civ3_date_construct, date.addr);
-		method_at(c, depth, civ3_date_set_turn, date.addr, {static_cast<uint32_t>(oldest)});
+		direct_at<date::set_turn>(c, depth, date, oldest);
 		call_at(c, depth, civ3_date_format, {globals::temp_str, date.addr});
 		add_extension(c);
 		direct_at<crt::remove>(c, depth, globals::temp_str);
