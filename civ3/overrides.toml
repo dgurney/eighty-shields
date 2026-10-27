@@ -407,6 +407,16 @@ str_summary_reveal_map = { steam = 0x007499a4, gog = 0x0072ca30, size = 19 }
 str_achieved = { steam = 0x00749998, gog = 0x0072ca24, size = 10 }
 str_writing = { steam = 0x006a1c30, gog = 0x00684c3c, size = 8 }
 str_new_government_available = { steam = 0x006a1bd8, gog = 0x00684be4, size = 25 }
+# The government's (#195): the choice of one, a revolution, its refusals
+# in anarchy and without another to go to, its confirmation, and the
+# summaries of a scientific age and its end.
+str_change_government = { steam = 0x006a1c1c, gog = 0x00684c28, size = 18 }
+str_revolution = { steam = 0x00749904, gog = 0x0072c990, size = 11 }
+str_already_revolting = { steam = 0x007462f0, gog = 0x007292f8, size = 17 }
+str_revolution_not_available = { steam = 0x007462c4, gog = 0x007292cc, size = 23 }
+str_confirm_revolution = { steam = 0x007462dc, gog = 0x007292e4, size = 18 }
+str_summary_science_age = { steam = 0x007498c4, gog = 0x0072c950, size = 20 }
+str_summary_end_science_age = { steam = 0x007498d8, gog = 0x0072c964, size = 24 }
 str_summary_barbarian_explosion_city = { steam = 0x00749930, gog = 0x0072c9bc, size = 33 }
 players_era = { steam = 0x00a7578c, gog = 0x00a52f8c }
 # A byte that, set, has the person's achievements announced [guess].
@@ -5175,7 +5185,7 @@ level = "native"
 # What they call: the animator's drop of a unit from its queue and its
 # forgetting of the unit, the animation's release of its art, the network
 # game's check and forgetting of a unit it holds, the player's loss of a unit
-# of a type and its golden age.
+# of a type and its scientific age (#195, civ3/game/player_government.cpp).
 [animator_drop_unit]
 steam = 0x004f92f0
 gog = 0x004f02c0
@@ -5201,10 +5211,13 @@ steam = 0x00565f30
 gog = 0x0055a020
 recompiled = true
 
-[player_start_golden_age]
+[player_set_science_age]
 steam = 0x005688b0
 gog = 0x0055c830
-recompiled = true
+args = ["ecx=phase-player", "bool"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7" }
+returns = "none"
+level = "native"
 
 # The founding of cities (#186, civ3/game/city_founding.cpp,
 # docs/re/cities.md, "Founding a city"): a unit's founding, a player's new
@@ -5424,7 +5437,10 @@ recompiled = true
 [city_force_resettlement]
 steam = 0x00568d70
 gog = 0x0055cd00
-recompiled = true
+args = ["turn-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [city_zoom_to]
 steam = 0x004b3cc0
@@ -6661,6 +6677,80 @@ steam = 0x0050b3e0
 gog = 0x00501760
 recompiled = true
 
+# A player's government (#195, civ3/game/player_government.cpp,
+# docs/re/players.md, "Government, anarchy and the ages"): the turns of
+# anarchy of a revolution (C3X's get_anarchy_length, stdcall), a government
+# set, a golden age started, and the person's revolution on the main
+# screen. The rest are with the production phase's callees and the units'.
+[player_anarchy_length]
+steam = 0x00544b80
+gog = 0x0053a860
+args = ["phase-id"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_set_government]
+steam = 0x00568de0
+gog = 0x0055cd60
+args = ["ecx=phase-player", "phase-government"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[player_start_golden_age]
+steam = 0x00568940
+gog = 0x0055c8c0
+args = ["ecx=phase-player"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7" }
+returns = "none"
+level = "native"
+
+[main_screen_confirm_revolution]
+steam = 0x004e4fb0
+gog = 0x004dc5c0
+args = ["ecx=phase-main-screen"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+# What they call: the destructor of a popup's member at 0x1468 (of those at
+# 0x1674 and 0x1bec), the network's message of a revolution [guess], the
+# rest of the test of a military unit (ability 0x10, or a bombard with
+# ability 3: units.md, "A unit's death"), the owner of the first military
+# unit at (x, y) that a player sees, other than the barbarians [guess: its
+# use], a city's upkeep of a turn (its improvements, pollution, culture and
+# yields) [guess: its extent], and an airbase's airlift of the turn
+# cleared (its byte at 0x30, unit_commands.py's).
+[popup_1468_destruct]
+steam = 0x00427150
+gog = 0x00425a30
+recompiled = true
+
+[mp_start_revolution]
+steam = 0x00476010
+gog = 0x004731e0
+recompiled = true
+
+[unit_has_military_ability]
+steam = 0x0044c8f0
+gog = 0x0044a950
+recompiled = true
+
+[map_military_owner_at]
+steam = 0x00579e20
+gog = 0x0056d480
+recompiled = true
+
+[city_do_upkeep]
+steam = 0x004c5f60
+gog = 0x004be970
+recompiled = true
+
+[airbase_reset_airlift]
+steam = 0x005ea410
+gog = 0x005daeb0
+recompiled = true
+
 # The network's message of a player's research [guess].
 [mp_send_research]
 steam = 0x00478210
@@ -6758,29 +6848,41 @@ precision = [24, 53, 64]
 returns = "none"
 level = "native"
 
-# its cities' and units' upkeep and the end of a scientific age [guess];
+# its cities' and airbases' turn and the end of a scientific age (#195,
+# civ3/game/player_government.cpp);
 [player_update_cities_and_units]
 steam = 0x0056c120
 gog = 0x00560050
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7" }
+returns = "none"
+level = "native"
 
 # the choice of a government after anarchy, the war weariness it suffers,
-# a revolution, the turn's culture and war weariness, and the limits of
-# its rates under its government;
+# a revolution (#195), the turn's culture, its war weariness (#195), and
+# the limits of its rates under its government;
 [player_choose_government]
 steam = 0x00568c20
 gog = 0x0055cbb0
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [player_war_weariness]
 steam = 0x0050a3b0
 gog = 0x005007b0
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+level = "native"
 
 [player_start_revolution]
 steam = 0x00568ed0
 gog = 0x0055ce50
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [culture_add_turn]
 steam = 0x00502590
@@ -6790,7 +6892,10 @@ recompiled = true
 [player_update_war_weariness]
 steam = 0x0050a6f0
 gog = 0x00500ad0
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [player_limit_rates]
 steam = 0x0056c410

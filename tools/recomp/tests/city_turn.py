@@ -147,7 +147,7 @@ PLAYER_SLOTS, PLAYER_METHODS = 0x2B, (0x24, 0x28, 0x2C, 0x30)
 # support, and the units' owner, race and type (unit.h).
 PLAYER_UNIT_COUNT, PLAYER_TAX_RATE, PLAYER_DISBAND, PLAYER_CHOOSE_RESEARCH = 0x18C, 0x1AC, 0x34, 0x58
 TYPE_SIZE, TYPE_REQUIRES_SUPPORT = 0x138, 0xD0
-UNIT_OWNER, UNIT_RACE, UNIT_ITEM, UNIT_READ = 0x34, 0x38, 0x1C, 0x44
+UNIT_OWNER, UNIT_RACE, UNIT_ITEM, UNIT_READ, UNIT_X, UNIT_CONTAINER = 0x34, 0x38, 0x1C, 0x64, 0x24, 0x60
 LIST_SLOTS, LIST_LAST = 0x04, 0x10
 # What its research reads: the TECH records' cost, era and prerequisites,
 # the RULE's future tech's cost and turns of research (the scenario's
@@ -163,6 +163,20 @@ TFRM_JOB_TECH, CIV_SLOTS, CIV_FREE_TECH = 0x218, 8, 0x1C
 SCENARIO_LEAD_COUNT, SCENARIO_FIRST_HUMAN, SCENARIO_LEADS = 0x8A4, 0x86C, 0x3CD4
 LEAD_SIZE, LEAD_CUSTOM, LEAD_TECHS, LEAD_TECH_COUNT = 0x6C, 0x04, 0x3C, 0x50
 MAP_BARBARIANS, GAME_CITY_COUNT = 0x10, 0x38
+# What its government reads (#195): the GOVT records' resettlement and tech,
+# the scenario's count of them and the RULE's golden age, the player's
+# mobilization, weariness by player, at_war, treaties, relations (the 14th
+# by player), scientific age and turns of a lost capital, its vtable's
+# best government, the airbases' list and its objects (unit_commands.py's).
+GOV_RESETTLE, GOV_TECH, SCENARIO_GOVERNMENTS, RULES_GOLDEN_AGE = 0x28, 0x1B8, 0x8A0, 0x3CDC + 0x124
+PLAYER_MOBILIZED, PLAYER_WEARINESS, PLAYER_AT_WAR, PLAYER_TREATIES = 0xA4, 0xCB0, 0xD30, 0xF30
+PLAYER_RELATIONS, RELATION_SIZE, RELATION_WEARINESS = 0x1B0, 0x4C, 0x38
+PLAYER_15D0, PLAYER_15D4, PLAYER_CAPITAL_LOSS, PLAYER_BEST_GOVERNMENT = 0x15D0, 0x15D4, 0x15C8, 0x1C
+AIRBASES, AIRBASE_SIZE, AIRBASE_OWNER = 4, 0x34, 0x2C
+# The PRTO abilities of an army and of invisibility, which have the war
+# weariness's queries of a unit walk the stacks of its tile and those around
+# (random in the map-world) without end: the world's types seldom have them.
+TYPE_ABILITIES, ARMY_INVISIBLE = 0x88, 1 << 0x12 | 1 << 7
 SCENARIO_TRANSITION, SCENARIO_BARBARIANS, SCENARIO_1A72 = 0x8C8, 0x3D48, 0x263A
 KIND_EDGES, YIELD_EDGES, ORDER_EDGES, PHASE_EDGES, GOVERNMENT_EDGES, TECH_EDGES = 6, 7, 5, 2, 2, 3
 KINDS = {"turn-city": len(TURN_WORLDS), "turn-player": len(TURN_WORLDS), "turn-kind": KIND_EDGES, "turn-x": 2,
@@ -397,10 +411,12 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
         words[slot // 4] = guests["thiscall0"].entry
     words[PLAYER_DISBAND // 4] = guests["player_unit_to_disband"].entry
     words[PLAYER_CHOOSE_RESEARCH // 4] = guests["player_choice_of_research"].entry
+    words[PLAYER_BEST_GOVERNMENT // 4] = guests["thiscall0"].entry
     w32(st, player, place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
     game = places["game"]
     turn = rng.randrange(100)
     w32(st, game + cq.GAME_TURN, turn)
+    q["turn"] = turn
     cq.set_player(st, places, k, "golden_age_end", turn if rng.random() < 0.4 else rng.choice((M32, turn + 1)))
     w32(st, player + PHASE["unknown_9c"], rng.choice((0, 1, 2, -1)))
     w32(st, player + PHASE["unit_type_counts"], place(lay, st, b"".join(
@@ -420,6 +436,7 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
     n = bin(bits).count("1")
     w32(st, game + GAME_CITY_COUNT, rng.choice((0, 2 * n - 3, 2 * n - 2, 4 * n - 4, 4 * n - 3, 200)))
     money(rng, lay, st, places, q, k, player)
+    government_world(rng, lay, st, places, q, k, player)
     return player
 
 
@@ -446,6 +463,8 @@ def money(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, 
         struct.pack_into("<iii", u, UNIT_OWNER, k if rng.random() < 0.6 else rng.randrange(cq.PLAYERS),
                          0 if rng.random() < 0.8 else 1, 0)
         struct.pack_into("<i", u, UNIT_TYPE, rng.randrange(max(q["types"], 1)))
+        struct.pack_into("<ii", u, UNIT_X, q["x"] + rng.randrange(-2, 3), q["y"] + rng.randrange(-2, 3))
+        struct.pack_into("<i", u, UNIT_CONTAINER, -1)
         a = place(lay, st, bytes(u))
         items.append(0 if rng.random() < 0.05 else a + UNIT_ITEM)
     w32(st, places["unit_list"] + LIST_SLOTS,
@@ -544,6 +563,49 @@ def money(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, 
     for j in range(cq.PLAYERS):
         st.write(places["players_contact"] + cq.PLAYER_SIZE * j,
                  b"".join(struct.pack("<I", rng.getrandbits(32) & rng.choice((0, 1, M32))) for _ in range(32)))
+
+
+def government_world(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, player: int):
+    """What a phase-player's government reads beyond its money (the
+    module's doc)."""
+    scenario = places["scenario"]
+    w32(st, scenario + SCENARIO_GOVERNMENTS, GOVS if rng.random() < 0.9 else rng.choice((0, 1)))
+    w32(st, scenario + RULES_GOLDEN_AGE, rng.choice((0, 20, 20, 1)))
+    techs = q["techs"]
+    for i in range(GOVS):
+        g = q["governments"] + GOV_SIZE * i
+        w32(st, g + GOV_RESETTLE, rng.choice((0, 0, 1)))
+        w32(st, g + GOV_TECH, rng.choice((M32, M32, techs, rng.randrange(techs))))
+    if q.get("types_at"):
+        for i in range(q["types"]):
+            a = q["types_at"] + TYPE_SIZE * i + TYPE_ABILITIES
+            v = rng.getrandbits(32) & ~(ARMY_INVISIBLE if rng.random() < 0.95 else 0)
+            w32(st, a, v)
+    if "players_race" in places:
+        for j in range(cq.PLAYERS):
+            w32(st, places["players_race"] + cq.PLAYER_SIZE * j, 0)
+    w32(st, player + PLAYER_MOBILIZED, rng.choice((0, 0, 1, 2)))
+    turn = q["turn"]
+    w32(st, player + PLAYER_15D0, rng.choice((0, 1, 1, 3, 2)))
+    w32(st, player + PLAYER_15D4, turn + rng.choice((-1, 0, 0, 1, 20)))
+    w32(st, player + PLAYER_CAPITAL_LOSS, rng.choice((0, 0, 1, 3, -1)))
+    st.write(player + PLAYER_WEARINESS, b"".join(
+        struct.pack("<i", rng.choice((0, 0, 1, 19, 30, 31, 100, -1, 0x7FFFFFFF))) for _ in range(32)))
+    st.write(player + PLAYER_TREATIES, b"".join(
+        struct.pack("<I", rng.getrandbits(32) & rng.choice((0, 1, 4, 5, M32))) for _ in range(32)))
+    for j in range(cq.PLAYERS):
+        base = places["players"] + cq.PLAYER_SIZE * j
+        st.write(base + PLAYER_AT_WAR, bytes(rng.choice((0, 0, 1)) for _ in range(32)))
+        for o in range(cq.PLAYERS):
+            w32(st, base + PLAYER_RELATIONS + RELATION_SIZE * o + RELATION_WEARINESS, rng.choice((0, 0, 1, 2, -1)))
+    items = []
+    for _ in range(rng.randrange(AIRBASES + 1)):
+        obj = bytearray(rng.randbytes(AIRBASE_SIZE))
+        obj[AIRBASE_OWNER] = k if rng.random() < 0.6 else rng.randrange(cq.PLAYERS)
+        items.append(0 if rng.random() < 0.1 else place(lay, st, bytes(obj)) + UNIT_ITEM)
+    w32(st, places["airbase_list"] + LIST_SLOTS,
+        place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)) if items else 0)
+    w32(st, places["airbase_list"] + LIST_LAST, len(items) - 1)
 
 
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],

@@ -38,12 +38,7 @@ CIV3_RECOMPILED(player_place_barbarian_camp);
 CIV3_RECOMPILED(message_log_add_summary);
 CIV3_RECOMPILED(player_check_contact);
 CIV3_RECOMPILED(player_advance_research);
-CIV3_RECOMPILED(player_update_cities_and_units);
-CIV3_RECOMPILED(player_choose_government);
-CIV3_RECOMPILED(player_war_weariness);
-CIV3_RECOMPILED(player_start_revolution);
 CIV3_RECOMPILED(culture_add_turn);
-CIV3_RECOMPILED(player_update_war_weariness);
 CIV3_RECOMPILED(palace_add_levels);
 CIV3_RECOMPILED(palace_can_upgrade);
 CIV3_RECOMPILED(palace_upgrade);
@@ -400,16 +395,16 @@ void do_production_phase(rc::Cpu& c, Player p) {
 
 	method_at(c, depth, civ3_player_advance_research, p.addr);
 	if (!(multiplayer(c) && Field<int32_t>(c.mem, globals::mp_game_type) == game_type_2))
-		method_at(c, depth, civ3_player_update_cities_and_units, p.addr);
+		direct_at<players::update_cities_and_units>(c, depth, p);
 	if (p.government() == the_scenario(c).transition_government()) {
 		if (p.unknown_9c() > 0) p.unknown_9c() = p.unknown_9c() - 1;
-		if (p.unknown_9c() == 0) method_at(c, depth, civ3_player_choose_government, p.addr);
+		if (p.unknown_9c() == 0) direct_at<players::choose_government>(c, depth, p);
 	} else if (government(c, p.government()).war_weariness() == war_weariness_revolts &&
-	           static_cast<int32_t>(method_at(c, depth, civ3_player_war_weariness, p.addr)) > revolt_weariness) {
-		method_at(c, depth, civ3_player_start_revolution, p.addr);
+	           direct_at<players::war_weariness>(c, depth, p) > revolt_weariness) {
+		direct_at<players::start_revolution>(c, depth, p);
 	}
 	method_at(c, depth, civ3_culture_add_turn, p.culture().addr);
-	method_at(c, depth, civ3_player_update_war_weariness, p.addr);
+	direct_at<players::update_war_weariness>(c, depth, p);
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (!(game.player_bits() & bit(nth<int32_t>(c, globals::players_id, q)))) continue;
 		Field<uint32_t> contact = p.contact()[u32(q)];

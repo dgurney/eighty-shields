@@ -56,7 +56,6 @@ CIV3_RECOMPILED(city_resisting_citizens);
 CIV3_RECOMPILED(city_has_unprotected_improvement);
 CIV3_RECOMPILED(city_largest_adjacent_sea);
 CIV3_RECOMPILED(city_recompute_cultural_level);
-CIV3_RECOMPILED(city_force_resettlement);
 CIV3_RECOMPILED(city_zoom_to);
 CIV3_RECOMPILED(city_ctpg_construct);
 CIV3_RECOMPILED(dataio_assign);
@@ -718,7 +717,7 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	}
 	method_at(c, depth, civ3_city_recompute_cultural_level, city.addr, {1, 0, 0});
 	const auto governments = Ptr<Government>(c.mem, globals::scenario_governments);
-	if (governments[u32(p.government())].force_resettlement()) call_at(c, depth, civ3_city_force_resettlement, {city.addr});
+	if (governments[u32(p.government())].force_resettlement()) direct_at<cities::force_resettlement>(c, depth, city);
 	direct_at<cities::capture_citizens>(c, depth, city, p.id(), owner, involuntary, converted);
 	direct_at<cities::recompute_yields_and_happiness>(c, depth, city);
 	direct_at<players::recompute_maintenance>(c, depth, p);

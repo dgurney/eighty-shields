@@ -47,7 +47,6 @@ CIV3_RECOMPILED(player_unit_cost);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(player_spawn_at_capital);
 CIV3_RECOMPILED(player_unit_type_lost);
-CIV3_RECOMPILED(player_start_golden_age);
 CIV3_RECOMPILED(race_player);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(deferred_delete);
@@ -343,13 +342,13 @@ void hurry_production(rc::Cpu& c, Unit u) {
 	despawn_unit(c, depth, u, {0, 1, 0, 0, 0, 0, 0});
 }
 
-// The scientific leader's age is the owner's golden age, in a city only; the
+// The scientific leader's age is the owner's scientific age, in a city only; the
 // summary is shown where the unit's id is the screen player's number, as
 // the original compares them.
 void start_science_age(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 4;
 	if (direct_at<map::city_at>(c, depth, u.x(), u.y())) {
-		method_at(c, depth, civ3_player_start_golden_age, player_of(c, u.owner()).addr, {1});
+		direct_at<players::set_science_age>(c, depth, player_of(c, u.owner()), true);
 		if (u.id() == screen_player(c))
 			method_at(c, depth, civ3_message_log_add_summary, globals::message_log, {globals::str_summary_golden_age, 0});
 	}

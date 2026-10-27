@@ -105,7 +105,7 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `relations` | 0x01b0 | int32[32][19] | by other: slot 0x98 reads `relations[other][0]` and the other's `relations[id][0]` |
 | `unknown_b30` | 0x0b30 | int32[32] | by other: slot 0x74 sets 0x20 |
 | `unknown_c30` | 0x0c30 | int32[32] | by other: slot 0x90 adds an amount where the sum stays above 0 |
-| `unknown_cb0` | 0x0cb0 | int32[32] | compared with 0x3c (0x004403f7) **[guess: war weariness]**; 44 against player 4 |
+| `unknown_cb0` | 0x0cb0 | int32[32] | compared with 0x3c (0x004403f7) **[likely: the war weariness toward each player, which `player_war_weariness` averages and `player_update_war_weariness` updates]**; 44 against player 4 |
 | `at_war` | 0x0d30 | uint8[32] | by other, not 0 at war: the enemy scan tests it (0x0044b98f); declaring war sets it (0x0050bd2c). 1 for players 0 (the barbarians) and 4 |
 | `unknown_d50`, `unknown_d70`, `unknown_d90` | 0x0d50 | uint8[32] each | by other (0x00574e86, 0x00531bb4, 0x00531b70) |
 | `unknown_bb0`, `unknown_db0`, `unknown_e30` | | int32[32] each | by other |
@@ -765,17 +765,17 @@ tribe. After the map, fewer camps than n - 1 place another
   or more, sells an improvement of a city of its own (0x0056c370 /
   0x00560280, a random city's through 0x004c8b40).
 - Research of the turn (0x0056e370 / 0x00562200), then the cities' and
-  units' upkeep and the end of a scientific age (0x0056c120 /
-  0x00560050), which a network game of game type 2 (0x009b2a80 /
-  0x00990390) leaves out.
+  airbases' turn and the end of a scientific age
+  (`player_update_cities_and_units`), which a network game of game type 2
+  (0x009b2a80 / 0x00990390) leaves out.
 - Government: under the scenario's transition government (anarchy)
-  `unknown_9c` counts down to 0, at which it chooses one (0x00568c20 /
-  0x0055cbb0); under a government whose `war_weariness` is 2, a war
-  weariness (0x0050a3b0 / 0x005007b0: `unknown_cb0` summed over the
-  players it is at war with, divided by the players it has contact with)
-  above 90 starts a revolution (0x00568ed0 / 0x0055ce50).
+  `unknown_9c` counts down to 0, at which it chooses one
+  (`player_choose_government`); under a government whose `war_weariness`
+  is 2, a war weariness (`player_war_weariness`) above 90 starts a
+  revolution (`player_start_revolution`; "Government, anarchy and the
+  ages").
 - Its culture's turn (0x00502590 / 0x004f8e20, on `culture`), its war
-  weariness's (0x0050a6f0 / 0x00500ad0); for each other player in the game
+  weariness's (`player_update_war_weariness`); for each other player in the game
   it has contact with, contact bit 6 (`military_map`) is cleared, and a
   `unknown_d90` that is not 0 becomes 0 at one draw in 3.
 - An AI runs vtable slots 0x30, 0x24 and 0x28. Its rates are cut to its
@@ -993,6 +993,58 @@ gives these the production phase's world (`phase-player`, `phase-tech`,
 free techs, the scenario's LEAD records and a city to name; the uprising's
 states run past Unicorn's limit where the map world has up to 0xffff tiles
 (`gen_overrides.TRAP_SHARE_REASONS`).
+
+## Government, anarchy and the ages
+
+A player's government and its ages (`civ3/game/player_government.cpp`,
+native in both releases), read from Steam's disassembly. GOG's is the same
+code in the same order but for blocks and registers: its
+`player_start_revolution` tail-jumps to the choice of a government that
+Steam's calls, and its frame of the revolution's confirmation is 4 bytes
+larger (the popup stays at 0x26c0 below the entry esp). All are thiscall
+on the player but those noted.
+
+| Function (Steam / GOG) | What |
+|---|---|
+| `player_anarchy_length(id)` (0x00544b80 / 0x0053a860, C3X's `get_anarchy_length`; `ret 4`, its callers' ecx the leader titles, unread) | 2 for a civilization of trait 4 (RACE slot 0, the players' `race` by id); else 2 + two game draws of 3 + its cities (`city_count`) × 3 / `player_optimal_city_count`, at most 3 (the original divides a second time where the quotient is at most 3, and a count of 0 traps); an AI's is at most its DIFF's `max_government_transition` (+0x48) where that is not 0 |
+| `player_start_revolution()` (0x00568ed0 / 0x0055ce50) | none where the scenario has no transition government (scenario+0x8c8, -1) or the player is in it already; else the transition government set, and `unknown_9c` the anarchy's length, but a length below 2 chooses a government at once. The screen's player hears `REVOLUTION` with its old government's name |
+| `player_choose_government()` (0x00568c20 / 0x0055cbb0) | an AI's is its vtable's slot 0x1c, set but for -1. The screen's person: in a network game a pending message of kind 2 (four -1s after it); else `CHANGE_GOVERNMENT` (flags 0x40) with a choice of each government but the transition one whose `required_tech` is -1 or a tech it knows (the tech count, which no one knows, never), the answer set unless it is negative; another person nothing |
+| `player_set_government(government)` (0x00568de0 / 0x0055cd60, `ret 4`) | sets `government`; where it changed to a government that forces resettlement (GOVT+0x28), `city_force_resettlement` on each of its cities; then `player_recompute_auto_improvements`, `player_recompute_maintenance` and each of its cities' yields and happiness |
+| `city_force_resettlement(city)` (0x00568d70 / 0x0055cd00, cdecl) | `city_remove_population(n, -1, 0)` with n 3 above the second level's largest size (`scenario_city_level_max_size[1]`), 2 above the first's, else 1, less where the city would keep none (a city of 3 above the second level loses 2) |
+| `main_screen_confirm_revolution()` (0x004e4fb0 / 0x004dc5c0, on the main screen) | the screen player's Shift+G: in anarchy `ALREADYREVOLTING` (with its civilization's noun, through `popup_form_set_text`); where at most one government but the transition one has a tech it knows (`player_has_tech`, which knows -1), `REVOLUTIONNOTAVAILABLE`; else `CONFIRMREVOLUTION` on a popup on the stack (the vtable's text slot read from the vtable it stores, as the palace's popup), whose first answer starts the revolution, through the network's message (0x00476010 / 0x004731e0, the player) in a network game. The popup's destructor is inlined but for its member at 0x1468's (0x00427150, which destroys those at 0x1674 and 0x1bec) |
+| `player_war_weariness()` (0x0050a3b0 / 0x005007b0) | the mean over the players 1 to 31 in the game (`player_bits`, by their `id`) it has contact with (bit 0) of `unknown_cb0` toward those it is at war with; 0 for none |
+| `player_update_war_weariness()` (0x0050a6f0 / 0x00500ad0) | below |
+| `player_start_golden_age()` (0x00568940 / 0x0055c8c0) | none for a RULE `golden_age_turns` (+0x124) of 0; else `golden_age_end` the turn plus that, each of its cities' yields and happiness, `SUMMARY_GOLDEN_AGE` to the screen's player and the replay's event 0xe at its capital |
+| `player_set_science_age(start)` (0x005688b0 / 0x0055c830, `ret 4`, the flag a byte) | starting, bit 0 of `unknown_15d0` and `unknown_15d4` the turn + 20, with `SUMMARY_SCIENCE_AGE` to the screen's player; else the bit cleared |
+| `player_update_cities_and_units()` (0x0056c120 / 0x00560050) | each of its cities' upkeep (0x004c5f60, the cities', recompiled); `capital_loss_turns` less 1 where it is above 0; past `unknown_15d4` the scientific age's end, `SUMMARY_END_SCIENCE_AGE` where it was on and the player is the screen's, and the bit cleared whether it was set or not; each of its airbases (the list at 0x00a75638, owner at +0x2c) has its airlift of the turn cleared (0x005ea410, its byte at 0x30) |
+
+The war weariness of a turn is `unknown_cb0`, by player: for each player 1
+to 31 in the game, at peace, unless mobilized (`mobilized` 1), it falls to
+19/20 of itself where it is above 0. At war it grows by both sides' 14th
+relation (`relations[q][14]` of each toward the other, **[guess: units
+lost]**), then by 1 where a military unit of its own stands in the other's
+territory, else falls by 1 above 30 unless it sees (`unit_is_visible_to(p,
+1)`) a military unit of the other's (by the owner its hidden nationality,
+ability 0x11, shows) in its own territory, and grows by 1 more mobilized.
+A military unit has an attack, a defence, a bombard without ability 3, or
+0x0044c8f0's (ability 0x10, or a bombard with ability 3), the test
+`Unit_despawn` makes for the military count. Then each tile of its
+territory where 0x00579e20 (x, y, it, 1) finds a military unit it sees of
+a player other than the barbarians at war with it has each player in the
+game other than both whose treaty with it has bit 4 or 1 **[guess: an
+alliance or a pact]** and that is at peace with the invader declare war
+on it (`player_declare_war(invader, its id + 2)`).
+
+The tester runs them in the production phase's world (`phase-player`,
+`phase-id`, `phase-government`, `phase-main-screen`) with the governments'
+resettlement and techs, their count, the RULE's golden age, the player's
+weariness, wars, treaties, relations and ages, its vtable's best government
+and an airbases' list; the world's unit types seldom have the army's and
+invisibility's abilities, whose queries walk the map world's random stacks
+without end. The revolution session (`saves/iroquois_democracy_research.SAV`)
+reaches the confirmation both ways and the end of anarchy; the government
+session the war weariness's revolution; goldenwonder and goldenbattle the
+golden age; unitactions the scientific age (#191).
 
 ## The turn's rare events
 

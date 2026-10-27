@@ -71,7 +71,6 @@ CIV3_RECOMPILED(unit_refresh_art);
 CIV3_RECOMPILED(player_place_barbarian_camp);
 CIV3_RECOMPILED(map_sea_direction);
 CIV3_RECOMPILED(player_city_for_message);
-CIV3_RECOMPILED(player_start_revolution);
 CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace {
@@ -605,7 +604,7 @@ void new_government_available(rc::Cpu& c, gaddr<void> screen, int32_t t) {
 		int32_t answer;
 		while ((answer = static_cast<int32_t>(method_at(c, depth, civ3_popup_show, popup, {0, 0}))) == 0)
 			method_at(c, depth, civ3_civilopedia_open, globals::civilopedia, {government(c, g).civilopedia().addr, 1});
-		if (answer == 1) method_at(c, depth, civ3_player_start_revolution, player_at(who()));
+		if (answer == 1) direct_at<players::start_revolution>(c, depth, Player{c.mem, player_at(who())});
 	}
 }
 

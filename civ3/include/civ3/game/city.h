@@ -560,6 +560,10 @@ void raze(rc::Cpu& c, City city, int32_t player, bool ending);
 // `count_nationals` each counted against its city's owner by its nation's
 // player (relations' 17th). The number taken.
 int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bool count_nationals);
+// The citizens a government that forces resettlement takes from a city of
+// its player's (cdecl, civ3/game/player_government.cpp): 3, 2 or 1 by its
+// size's level, but one at least that it keeps.
+void force_resettlement(rc::Cpu& c, City city);
 // Sells an improvement: its owner gets its cost over the RULE's shield cost
 // in gold, and with a tech of flag 0x40 a quarter of its cost goes into an
 // order that is not an improvement other than a plain one (with
@@ -628,5 +632,6 @@ CIV3_NATIVE(thiscall, civ3::citizens::set_owner, citizen_set_owner);
 CIV3_NATIVE(thiscall, civ3::citizens::set_resisting, citizen_set_resisting);
 CIV3_NATIVE(thiscall, civ3::cities::raze, city_raze);
 CIV3_NATIVE(thiscall, civ3::cities::remove_population, city_remove_population);
+CIV3_NATIVE(cdecl, civ3::cities::force_resettlement, city_force_resettlement);
 CIV3_NATIVE(thiscall, civ3::cities::sell_improvement, city_sell_improvement);
 CIV3_NATIVE(thiscall, civ3::cities::despawn_sea_and_air_units, city_despawn_sea_and_air_units);

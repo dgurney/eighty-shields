@@ -187,7 +187,7 @@ struct PlayerLayout {
 	int32_t unknown_b30[32];           // 0x0b30, by other
 	int32_t unknown_bb0[32];           // 0x0bb0
 	int32_t unknown_c30[32];           // 0x0c30
-	int32_t unknown_cb0[32];           // 0x0cb0 [guess: war weariness]
+	int32_t unknown_cb0[32];           // 0x0cb0, by other: the war weariness toward it [likely: players::war_weariness averages it]
 	uint8_t at_war[32];                // 0x0d30, by other: not 0 when at war
 	uint8_t unknown_d50[32];           // 0x0d50
 	uint8_t unknown_d70[32];           // 0x0d70
@@ -585,6 +585,26 @@ void enter_new_era(rc::Cpu& c, Player p, uint32_t silent, uint32_t local);
 int32_t era_free_tech(rc::Cpu& c, Player p, bool this_era);
 void barbarian_uprising(rc::Cpu& c, Player p);
 
+// Its government (civ3/game/player_government.cpp, docs/re/players.md,
+// "Government, anarchy and the ages"): the turns of anarchy of a player's
+// revolution, by its id (stdcall; the original's callers pass the
+// governments' leader titles in ecx, which it does not read); its government
+// set, with its cities' resettlement and its upkeep anew; the choice of one
+// after anarchy, the AI's or the person's; a revolution into anarchy; the
+// mean war weariness of its wars, and their weariness of a turn with the
+// wars its alliances join; a golden age started; a scientific age started
+// (`start`) or ended; and its cities' and airbases' turn with the ages'
+// ends.
+int32_t anarchy_length(rc::Cpu& c, int32_t id);
+void set_government(rc::Cpu& c, Player p, int32_t government);
+void choose_government(rc::Cpu& c, Player p);
+void start_revolution(rc::Cpu& c, Player p);
+int32_t war_weariness(rc::Cpu& c, Player p);
+void update_war_weariness(rc::Cpu& c, Player p);
+void start_golden_age(rc::Cpu& c, Player p);
+void set_science_age(rc::Cpu& c, Player p, bool start);
+void update_cities_and_units(rc::Cpu& c, Player p);
+
 // What its units find (civ3/game/unit_finds.cpp, docs/re/units.md, "Huts,
 // camps and captures"): a goody hut's kind of outcome, by a draw of 20
 // against the odds of its difficulty (less one for a civilization of trait
@@ -671,6 +691,9 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 // (NEW_GOVERNMENT_AVAILABLE), on the main screen (civ3/game/player_techs.cpp).
 namespace main_screen {
 void new_government_available(rc::Cpu& c, gaddr<void> screen, int32_t tech);
+// The person's request of a revolution, on the main screen
+// (civ3/game/player_government.cpp).
+void confirm_revolution(rc::Cpu& c, gaddr<void> screen);
 } // namespace main_screen
 
 } // namespace civ3
@@ -727,6 +750,16 @@ CIV3_NATIVE(thiscall, civ3::players::enter_new_era, player_enter_new_era);
 CIV3_NATIVE(thiscall, civ3::players::era_free_tech, player_era_free_tech);
 CIV3_NATIVE(thiscall, civ3::players::barbarian_uprising, player_barbarian_uprising);
 CIV3_NATIVE(thiscall, civ3::main_screen::new_government_available, main_screen_new_government_available);
+CIV3_NATIVE(stdcall, civ3::players::anarchy_length, player_anarchy_length);
+CIV3_NATIVE(thiscall, civ3::players::set_government, player_set_government);
+CIV3_NATIVE(thiscall, civ3::players::choose_government, player_choose_government);
+CIV3_NATIVE(thiscall, civ3::players::start_revolution, player_start_revolution);
+CIV3_NATIVE(thiscall, civ3::players::war_weariness, player_war_weariness);
+CIV3_NATIVE(thiscall, civ3::players::update_war_weariness, player_update_war_weariness);
+CIV3_NATIVE(thiscall, civ3::players::start_golden_age, player_start_golden_age);
+CIV3_NATIVE(thiscall, civ3::players::set_science_age, player_set_science_age);
+CIV3_NATIVE(thiscall, civ3::players::update_cities_and_units, player_update_cities_and_units);
+CIV3_NATIVE(thiscall, civ3::main_screen::confirm_revolution, main_screen_confirm_revolution);
 CIV3_NATIVE(thiscall, civ3::players::hut_kind, player_hut_kind);
 CIV3_NATIVE(thiscall, civ3::players::hut_outcome, player_hut_outcome);
 CIV3_NATIVE(thiscall, civ3::players::take_goody_hut, player_take_goody_hut);

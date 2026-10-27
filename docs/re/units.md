@@ -1188,7 +1188,7 @@ ends with the unit's despawn, its arguments are those of `despawn` below.
 | `can_heal_at(x, y)` (`Unit_can_heal_at`) | 0x005cd780 / 0x005beb60 | (`ret 8`, eax 0 or 1) below |
 | `heal()` (`Unit_heal_at_start_of_turn`) | 0x005cd900 / 0x005bece0 | below |
 | `hurry_production()` (`Unit_hurry_production`) | 0x005cefc0 / 0x005c0420 | in a city: status bit 4 (shields from outside), its shields the lesser of two asks of its order's cost (`city_order_cost`) or a third, the map redrawn for the screen player's city; despawn (0, 1, ...) |
-| `start_science_age()` (`Unit_start_science_age`) | 0x005cef50 / 0x005c03b0 | in a city, the owner's golden age (0x005688b0 with 1: player 0x15d0 bit 0, 0x15d4 the turn plus 20) and SUMMARY_GOLDEN_AGE where the unit's id equals the screen player's number, as the original compares them; despawn (0, 1, ...) |
+| `start_science_age()` (`Unit_start_science_age`) | 0x005cef50 / 0x005c03b0 | in a city, the owner's scientific age (`player_set_science_age(1)`, 0x005688b0: player 0x15d0 bit 0, 0x15d4 the turn plus 20) and SUMMARY_GOLDEN_AGE where the unit's id equals the screen player's number, as the original compares them; despawn (0, 1, ...) |
 | `form_army()` (`Unit_form_army`) | 0x005cb5b0 / 0x005bca20 | (eax) RULE's army unit (0x009e9a90) at its place (`player_spawn_unit`), of its race; despawn (all 0) |
 | `load_into_army(unit)` (`Unit_load_into_army`, `unit_add_to_army`) | 0x005cb840 / 0x005bcc90 | (`ret 4`) below |
 | `despawn(killer, count_loss, lose_aircraft_passengers, keep_landmass, keep_landmass_too, quiet, flag_home)` (`Unit_despawn`) | 0x005ca720 / 0x005bbbc0 | (`ret 0x1c`) below |
