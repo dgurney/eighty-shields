@@ -4189,6 +4189,24 @@ SEQUENCE_WEIGHTS = {"fopen": 6, "fclose": 2, "fread": 8, "fwrite": 8, "fseek": 6
 # index and its arguments), their number, and the results of those run.
 SEQ_OPS, SEQ_COUNT, SEQ_SLOTS = DATA + 0x60, DATA + 0x64, DATA + 0x68
 SEQ_ARGS, SEQ_MAX = 7, 32
+
+# The tester's own dwords in DATA, which the report names where a state
+# differs in them: a call log's count or a stub's queue of results tells a
+# different call where a raw address doesn't.
+TESTER_SLOTS = {
+    TLS: "tester.TLS", LAST_ERROR: "tester.LAST_ERROR", THREAD_ID: "tester.THREAD_ID", HEAP: "tester.HEAP",
+    LOG_COUNT: "tester.LOG_COUNT (calls logged)", LOG_HASH: "tester.LOG_HASH (the calls' hash)",
+    LOG_PTR: "tester.LOG_PTR", LOG_END: "tester.LOG_END", RESULTS: "tester.RESULTS (the stubs' next result)",
+    RESULTS_START: "tester.RESULTS_START", RESULTS_END: "tester.RESULTS_END", HEAP_END: "tester.HEAP_END",
+    ALLOC_LEFT: "tester.ALLOC_LEFT", TLS_FAILS: "tester.TLS_FAILS", ENV_A: "tester.ENV_A", ENV_W: "tester.ENV_W",
+    STARTUP: "tester.STARTUP", CMDLINE: "tester.CMDLINE", files.FS_PTR: "tester.FS_PTR",
+    HEAP_START: "tester.HEAP_START", SEQ_OPS: "tester.SEQ_OPS", SEQ_COUNT: "tester.SEQ_COUNT",
+    SEQ_SLOTS: "tester.SEQ_SLOTS", ACP: "tester.ACP", OEMCP: "tester.OEMCP", POINTED_TABLE: "tester.POINTED_TABLE",
+    city_turn.SPAWNED_UNIT: "tester.SPAWNED_UNIT", city_turn.POPUP_FORM: "tester.POPUP_FORM",
+    hall_of_fame.HOF_LEADER: "tester.HOF_LEADER", hall_of_fame.HOF_IMAGE: "tester.HOF_IMAGE",
+    file_dialog.DIALOG_ANSWER: "tester.DIALOG_ANSWER", city_turn.NEAREST_CITY: "tester.NEAREST_CITY",
+    city_turn.NO_OCCUPIERS: "tester.NO_OCCUPIERS",
+}
 SEQ_OP = 1 + SEQ_ARGS
 # An argument that is the result of operation k (TAG_RESULT | k), or the
 # _file of the stream it returned (TAG_FILE | k); an operation whose
@@ -4951,8 +4969,9 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
              data_dir: str | None = None):
     """The tests, the hand-written functions they need and the recompiled
     functions those call (copy label -> C++ name), which resolve() turns
-    into harness.Build.lift's, and the tester's civ3_names.h, with the
-    relocated addresses of the named globals and imports. `names` limits
+    into harness.Build.lift's, the tester's civ3_names.h, with the
+    relocated addresses of the named globals and imports, and the places
+    of those globals and the tester's dwords that the report names. `names` limits
     them to those overrides. The dcl test (dcl.py), the flc test (flc.py) and
     the text test (text.py) also run over the compressed files, the FLC files
     and the text files under the paths of `corpus`, and keep their larger
@@ -5339,7 +5358,12 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         tests += pcx.pcx_tests(game, gnames.entries, release, img, prog, prepare, data_places, check_places, copies,
                                relocated, gnames.globals, hand_written, guest, list(corpus),
                                os.path.join(data_dir, "pcx"), keeps=keeps)
-    return tests, hand_written, named, overrides_toml.header(header, f"the tester's addresses, {release} release")
+    # Where each named global and tester's dword is (start, size, name), for
+    # the report.
+    places = sorted([(a, gnames.sizes.get(n, 4), n) for n, a in globals_at.items()] +
+                    [(a, 4, n) for a, n in TESTER_SLOTS.items()])
+    return tests, hand_written, named, overrides_toml.header(header, f"the tester's addresses, {release} release"), \
+        places
 
 
 # The tests of generate() that make several overrides' (or other code's)

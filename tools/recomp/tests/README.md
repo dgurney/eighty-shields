@@ -78,7 +78,11 @@ tests' code. A change to the driver, Unicorn, the C library or the CPU
 makes a new set of results; the results used last are kept, of every set,
 up to 4 GiB.
 
-The detailed report is `report.txt` in the build directory. The exit
+The detailed report is `report.txt` in the build directory. A failing
+state's differences read the compiled code's value / Unicorn's, and an
+address in the overrides suite is followed by the named global or the
+tester's dword it is in (`temp_str+0x8`, `tester.LOG_COUNT`: a call
+made on one side only). The exit
 status is 1 if any test has a state that differs beyond its known
 difference (below), or compares no state, or if in the default run a known
 difference shows up in more states than recorded, or in none, or if the

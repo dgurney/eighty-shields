@@ -1358,9 +1358,9 @@ def check_override_bugs(b: Build, game: str) -> int:
     for name, bug, _ in PLANTED_OVERRIDES + HARMLESS_OVERRIDES:
         if name not in has:
             report(True, f"overrides suite, {name} {bug}", f"skipped: the {b.release} release has no {name}")
-    all_tests, hand_written, named, header = generate(game, random.Random(1),
-                                                      names=sorted({n for n, *_ in planted_bugs}),
-                                                      data_dir=b.dir)
+    all_tests, hand_written, named, header, _ = generate(game, random.Random(1),
+                                                         names=sorted({n for n, *_ in planted_bugs}),
+                                                         data_dir=b.dir)
 
     heap_names = {ov.name for ov in overrides_toml.load(TOML, b.release).values() if ov.test == "heap"}
 

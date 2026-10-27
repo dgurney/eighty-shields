@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import bisect
+import re
 import struct
 from collections import Counter, defaultdict
 
@@ -28,6 +30,26 @@ def state_str(st) -> str:
     if st.writes:
         s += "\n      mem " + " ".join(f"[{a:08x}]={d.hex()}" for a, d in st.writes)
     return s
+
+
+def namer(places: list[tuple[int, int, str]]):
+    """A failing state's line with each address in brackets followed by the
+    named global or tester's dword it is in (gen_overrides.generate's
+    places), and its offset there."""
+    starts = [p[0] for p in places]
+
+    def name(m: re.Match) -> str:
+        a = int(m.group(1), 16)
+        k = bisect.bisect_right(starts, a) - 1
+        # The nearest start below may be a dword inside a larger table.
+        while k >= 0 and starts[k] + places[k][1] <= a and a - starts[k] < 0x10000:
+            k -= 1
+        if k < 0 or a >= starts[k] + places[k][1]:
+            return m.group(0)
+        off = a - starts[k]
+        return f"[{m.group(1)} {places[k][2]}{f'+{off:#x}' if off else ''}]"
+
+    return lambda line: re.sub(r"\[([0-9a-f]{8})\]", name, line)
 
 
 def compared_nothing(t: Test, r: tuple[int, ...]) -> bool:
@@ -263,6 +285,11 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
             w("      " + line)
         w("")
 
+    named = namer(info.get("places", []))
+    if groups_fail or args.all_failures and groups_known:
+        w("Failing states: what differs, as the compiled code's value / Unicorn's run of the original's, "
+          "an address with the named global or tester's dword it is in")
+        w("")
     detail = [("fail", kv) for kv in sorted(groups_fail.items(), key=lambda kv: (-len(kv[1]), kv[0]))]
     if args.all_failures:
         detail += [("known", kv) for kv in sorted(groups_known.items())]
@@ -278,7 +305,7 @@ def write(tests: list[Test], out: list[str], funcs: dict[int, str], info: dict, 
             for fl in fails.get(t.tid, [])[:args.max_print] + diffs.get(t.tid, [])[:args.max_print]:
                 q = fl.split(" ", 3)
                 idx = int(q[2], 16)
-                w(f"    state {idx}{' (known)' if fl[0] == 'D' else ''}:{q[3]}")
+                w(f"    state {idx}{' (known)' if fl[0] == 'D' else ''}:{named(q[3])}")
                 w("      in: " + state_str(regenerate_state(t, idx, args.seed)))
         lifted(ts[0])
     none = sorted(groups_none.items(), key=lambda kv: (-len(kv[1]), kv[0]))

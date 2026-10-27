@@ -110,7 +110,7 @@ def main(argv=None) -> int:
         # A filtered run makes only the tests the filter can pick (and
         # generate() makes the same tests whichever others it makes).
         names = gen_overrides.matching(args.game, re.compile(args.filter)) if args.filter else None
-        ft, hand_written, named, names_header = gen_overrides.generate(
+        ft, hand_written, named, names_header, info["places"] = gen_overrides.generate(
             args.game, rng, names=names, corpus=args.corpus, data_dir=_mk(args.build_dir))
         tests += ft
     if args.filter:
