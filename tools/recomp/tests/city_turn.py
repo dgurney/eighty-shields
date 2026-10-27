@@ -177,13 +177,27 @@ AIRBASES, AIRBASE_SIZE, AIRBASE_OWNER = 4, 0x34, 0x2C
 # weariness's queries of a unit walk the stacks of its tile and those around
 # (random in the map-world) without end: the world's types seldom have them.
 TYPE_ABILITIES, ARMY_INVISIBLE = 0x88, 1 << 0x12 | 1 << 7
+# What the world's turn reads (#196): the GAME section's plague fields (by
+# their offsets in game_setup_plague: whether permitted, the earliest start,
+# the variation, duration, strength, grace period, most occurrences and the
+# variation drawn), the game's plague (its occurrences and its dates'
+# years), a city's plague (city.h's CityCtpg) and animation, and the map's
+# vtable of its tile lookups and a resource's site.
+SETUP_PERMIT, SETUP_FIELDS = 0x104, 0x105
+GAME_OCCURRENCES, GAME_START_YEAR, GAME_CHECKED_YEAR = 0x400, 0x408 + 0x68, 0x478 + 0x68
+CITY_INFECTED, CITY_LOSSES, CITY_ANIMATION = 0x3B0, 0x3B4, 0xA4
+GAME_DATE_UNIT, GAME_DATE_YEAR, GAME_UNKNOWN_040, TILE_STAGE, TILE_TERRAIN_FLAGS = 0x370 + 0x5C, 0x370 + 0x68, 0x40, 0x34, 0x2C
+MAP_VTABLE_SLOTS, MAP_TILE_XY, MAP_TILE_UNCHECKED, MAP_RESOURCE_SITE = 0x12, 0x30, 0x34, 0x44
+# And the resources: a tile's resource and unit, the GOOD records' chance
+# of running out and tech, and the map's count of each.
+TILE_RESOURCE, TILE_UNIT, GOOD_CHANCE, GOOD_TECH, MAP_RESOURCE_COUNTS = 0x08, 0x0C, 0x44, 0x4C, 0x14C
 SCENARIO_TRANSITION, SCENARIO_BARBARIANS, SCENARIO_1A72 = 0x8C8, 0x3D48, 0x263A
 KIND_EDGES, YIELD_EDGES, ORDER_EDGES, PHASE_EDGES, GOVERNMENT_EDGES, TECH_EDGES = 6, 7, 5, 2, 2, 3
 KINDS = {"turn-city": len(TURN_WORLDS), "turn-player": len(TURN_WORLDS), "turn-kind": KIND_EDGES, "turn-x": 2,
          "turn-y": 2, "turn-yield": YIELD_EDGES, "turn-order-id": ORDER_EDGES, "phase-player": PHASE_EDGES,
          "phase-id": PHASE_EDGES, "phase-government": GOVERNMENT_EDGES, "phase-tech": TECH_EDGES,
-         "phase-main-screen": PHASE_EDGES}
-FIRST = ("turn-city", "turn-player", "phase-player", "phase-id", "phase-main-screen")
+         "phase-main-screen": PHASE_EDGES, "phase-city": PHASE_EDGES, "phase-map": PHASE_EDGES}
+FIRST = ("turn-city", "turn-player", "phase-player", "phase-id", "phase-main-screen", "phase-city", "phase-map")
 # The callbacks: the tables' key_index of a cities' world, and the
 # civilizations' has_trait.
 GUESTS = {"turn-city": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None)),
@@ -194,6 +208,8 @@ GUESTS = {"turn-city": (("hash_key_index", None), ("thiscall1", None), ("thiscal
                                 ("player_unit_to_disband", None), ("player_choice_of_research", None)),
           "phase-id": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None),
                        ("player_unit_to_disband", None), ("player_choice_of_research", None))}
+GUESTS["phase-city"] = GUESTS["phase-id"]
+GUESTS["phase-map"] = GUESTS["phase-id"] + (("thiscall4", None),)
 
 
 def w32(st, a: int, v: int):
@@ -301,9 +317,10 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     w32(st, places["scenario_citizens"], place(lay, st, records(
         rng, CTZNS, CTZN_SIZE, [(CTZN_LUXURY + 4 * k, lambda i: rng.choice((0, 0, 1, 2, 3))) for k in range(3)]
         + [(CTZN_CORRUPTION, lambda i: rng.choice((0, 0, 1, 2))), (CTZN_CONSTRUCTION, lambda i: rng.choice((0, 1, -1)))])))
-    w32(st, places["scenario_goods"], place(lay, st, records(
+    q["goods_at"] = goods_at = place(lay, st, records(
         rng, max(goods, 1), GOOD_SIZE, ((GOOD_TYPE, lambda i: rng.choice((0, 1, 1, 2)) if rng.random() < 0.95 else
-                                         rng.getrandbits(32)),))))
+                                         rng.getrandbits(32)),)))
+    w32(st, places["scenario_goods"], goods_at)
     for name, edge_value in (("scenario_food_per_citizen", 2), ("scenario_draft_turn_penalty", 20),
                              ("scenario_citizens_per_happy_face", 2), ("scenario_riot_chance", 20)):
         v = 0 if zero and name != "scenario_food_per_citizen" else edge_value if edge is not None else \
@@ -437,6 +454,7 @@ def phase_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx
     w32(st, game + GAME_CITY_COUNT, rng.choice((0, 2 * n - 3, 2 * n - 2, 4 * n - 4, 4 * n - 3, 200)))
     money(rng, lay, st, places, q, k, player)
     government_world(rng, lay, st, places, q, k, player)
+    plague_world(rng, lay, st, places, q, ctx)
     return player
 
 
@@ -608,6 +626,68 @@ def government_world(rng: random.Random, lay, st, places: dict[str, int], q: dic
     w32(st, places["airbase_list"] + LIST_LAST, len(items) - 1)
 
 
+def plague_world(rng: random.Random, lay, st, places: dict[str, int], q: dict, ctx: dict):
+    """What a phase-player's world's plague reads (the module's doc)."""
+    if "game_setup_plague" in places:
+        setup = places["game_setup_plague"]
+        st.write(setup + SETUP_PERMIT, bytes((rng.choice((0, 1, 1, 1)),)))
+        years = (-4000, -3000, -1, 0, 1, 1000, 1900)
+        values = (rng.choice(years) + rng.choice((0, 0, 50)), rng.choice((0, 10, 100, 1000)), rng.choice((0, 1, 50, 500)),
+                  rng.choice((0, 20, 100)), rng.choice((0, 1, 10, 100)), rng.choice((0, 1, 2, 5)),
+                  M32 if rng.random() < 0.5 else rng.choice((0, 7)))
+        st.write(setup + SETUP_FIELDS, b"".join(struct.pack("<I", v & M32) for v in values))
+    game = places["game"]
+    w32(st, game + GAME_OCCURRENCES, rng.choice((0, 0, 1, 2, 5)))
+    # The climate's: the game's date (its unit and year), the GAME section's
+    # eruption period, the volcanoes' stages (Tile's unknown_34) and the
+    # vector of lava, at the size an eruption gives it (mostly).
+    w32(st, game + GAME_DATE_UNIT, rng.choice((0, 0, 0, 1)))
+    w32(st, game + GAME_DATE_YEAR, rng.choice((-4000, -3950, -10, 0, 1, 1000)))
+    w32(st, game + GAME_UNKNOWN_040, rng.choice((0, 0, 1, 5)))
+    if "game_setup_eruption_period" in places:
+        w32(st, places["game_setup_eruption_period"], rng.choice((1, 10, 5000, 0)))
+    # The colonies' list, which a resource gone asks for its tile's.
+    if "colony_list" in places:
+        items = [0 if rng.random() < 0.1 else place(lay, st, rng.randbytes(AIRBASE_SIZE)) + UNIT_ITEM
+                 for _ in range(rng.randrange(5))]
+        w32(st, places["colony_list"] + LIST_SLOTS,
+            place(lay, st, b"".join(struct.pack("<iI", -1, i) for i in items)) if items else 0)
+        w32(st, places["colony_list"] + LIST_LAST, len(items) - 1)
+    if "lava" in places:
+        n = 3 if rng.random() < 0.9 else 2
+        buf = place(lay, st, rng.randbytes(8 * n))
+        st.write(places["lava"], struct.pack("<IIII", 0, buf, buf + 8 * n, buf + 8 * n))
+    for off in (GAME_START_YEAR, GAME_CHECKED_YEAR):
+        w32(st, game + off, rng.choice((-4000, -3500, -1, 0, 1, 1000, 1900)) + rng.choice((0, 0, 50)))
+    goods = max(q["goods"], 1)
+    for i in range(goods):
+        g = q["goods_at"] + GOOD_SIZE * i
+        w32(st, g + GOOD_TYPE, rng.choice((0, 1, 2, 2)))
+        w32(st, g + GOOD_CHANCE, rng.choice((0, 1, 1, 2, 100)))
+        w32(st, g + GOOD_TECH, M32 if rng.random() < 0.4 else rng.randrange(q["techs"]))
+    # Each tile's stack of units (unit_queries' tile_units): a chain of up
+    # to three slots of the unit list's.
+    m = ctx["world-map"]
+    entries = []
+    for t in m["pool"] + [m["dummy"]]:
+        w32(st, t + TILE_RESOURCE, M32 if rng.random() < 0.4 else rng.randrange(goods))
+        w32(st, t + TILE_STAGE, rng.choice((0, 0, 1, 3, 4, 5, -1)))
+        head = -1
+        for _ in range(rng.choice((0, 0, 1, 2, 3))):
+            entries.append((head, rng.randrange(-1, 6)))
+            head = len(entries) - 1
+        w32(st, t + TILE_UNIT, head)
+    if "tile_units" in places:
+        data = b"".join(struct.pack("<iI", n, v & M32) for n, v in entries) or bytes(8)
+        w32(st, places["tile_units"] + LIST_SLOTS, place(lay, st, data))
+        w32(st, places["tile_units"] + LIST_LAST, len(entries) - 1)
+        w32(st, places["tile_units"] + 0x18, M32)
+    for a in q["cities"]:
+        st.write(a + CITY_INFECTED, bytes((rng.choice((0, 0, 1)),)))
+        w32(st, a + CITY_LOSSES, rng.choice((0, 1, 5, 25, -1)))
+        w32(st, a + CITY_ANIMATION, rng.choice((0, 0, 0xB, 3)))
+
+
 def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, places: dict[str, int],
           guests) -> int:
     """A value of one of KINDS, with the edge'th case in edge states."""
@@ -624,6 +704,25 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "phase-id":
         phase_world(rng, lay, st, places, guests, ctx, edge)
         return ctx["phase-id"]
+    if base == "phase-city":
+        # A city of the world, mostly its player's.
+        phase_world(rng, lay, st, places, guests, ctx, edge)
+        q = ctx["city-query"]
+        return q["cities"][q["own"]] if rng.random() < 0.7 else rng.choice(q["cities"])
+    if base == "phase-map":
+        # The game's map, with a vtable of the tile lookups (copies of the
+        # game's) and a resource's site check (a callback).
+        phase_world(rng, lay, st, places, guests, ctx, edge)
+        words = [rng.getrandbits(32) for _ in range(MAP_VTABLE_SLOTS)]
+        words[MAP_TILE_XY // 4] = guests["copy:map_tile_xy"].entry
+        words[MAP_TILE_UNCHECKED // 4] = guests["copy:map_tile_unchecked"].entry
+        words[MAP_RESOURCE_SITE // 4] = guests["thiscall4"].entry
+        mw = ctx.setdefault("map-words", {})
+        mw[0] = place(lay, st, b"".join(struct.pack("<I", w) for w in words))
+        q = ctx["city-query"]
+        mw[MAP_RESOURCE_COUNTS // 4] = place(lay, st, b"".join(
+            struct.pack("<i", rng.choice((0, 1, 2, 5))) for _ in range(max(q["goods"], 1))))
+        return places["map"]
     if base == "phase-tech":
         if "phase-id" not in ctx:
             raise RuntimeError("a phase-tech argument needs a phase-player before it")

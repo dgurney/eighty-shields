@@ -417,6 +417,25 @@ str_revolution_not_available = { steam = 0x007462c4, gog = 0x007292cc, size = 23
 str_confirm_revolution = { steam = 0x007462dc, gog = 0x007292e4, size = 18 }
 str_summary_science_age = { steam = 0x007498c4, gog = 0x0072c950, size = 20 }
 str_summary_end_science_age = { steam = 0x007498d8, gog = 0x0072c964, size = 24 }
+# The world's turn (#196, civ3/game/world_turn.cpp): the GAME section's
+# plague, from its name to the variation drawn (0x1a73 to 0x1b93 of
+# game_setup); the messages of the plague's deaths of units and citizens,
+# of the resources' upkeep, and of a resource gone and come.
+game_setup_plague = { steam = 0x009e8343, gog = 0x009c5b43, size = 0x121 }
+str_plague_kill = { steam = 0x006a3204, gog = 0x0068620c, size = 12 }
+str_summary_plague = { steam = 0x006a31f4, gog = 0x006861fc, size = 15 }
+str_resource_upkeep = { steam = 0x007466f0, gog = 0x007296f8, size = 31 }
+str_good_disappeared = { steam = 0x0074c658, gog = 0x0072f614, size = 16 }
+str_good_appeared = { steam = 0x0074c648, gog = 0x0072f604, size = 13 }
+# The volcanoes' and global warming's (#196): the GAME section's eruption
+# period, the lava's tiles of an eruption (a std::vector of {x, y}), and
+# the messages of a volcano smoking and erupting and of a tile warmed.
+game_setup_eruption_period = { steam = 0x009e8570, gog = 0x009c5d70 }
+lava = { steam = 0x00a4abd0, gog = 0x00a283cc, size = 0x10 }
+str_vlc_active = { steam = 0x007466d8, gog = 0x007296e0, size = 11 }
+str_vlc_erupts = { steam = 0x007466e4, gog = 0x007296ec, size = 11 }
+str_global_warming = { steam = 0x007466c8, gog = 0x007296d0, size = 14 }
+str_global_warming_forest_jungle = { steam = 0x007466ac, gog = 0x007296b4, size = 28 }
 str_summary_barbarian_explosion_city = { steam = 0x00749930, gog = 0x0072c9bc, size = 33 }
 players_era = { steam = 0x00a7578c, gog = 0x00a52f8c }
 # A byte that, set, has the person's achievements announced [guess].
@@ -6783,10 +6802,135 @@ steam = 0x005e79b0
 gog = 0x005d8520
 recompiled = true
 
-# a new barbarian camp on a random tile;
+# a new barbarian camp on a random tile (#196, civ3/game/world_turn.cpp);
 [player_place_barbarian_camp]
 steam = 0x0056ba60
 gog = 0x0055f9f0
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+# The world's turn (#196, civ3/game/world_turn.cpp, docs/re/map.md, "The
+# world's turn"): the plague, a city's turn of it and its end there, the
+# resources' upkeep every fifth turn and a resource's running out. The
+# arg-less ones build their world through the screen player's.
+[world_plague]
+steam = 0x004fe5c0
+gog = 0x004f5250
+args = []
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[world_climate]
+steam = 0x004fd670
+gog = 0x004f4380
+args = []
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[city_plague_turn]
+steam = 0x004bac00
+gog = 0x004b3c30
+args = ["ecx=phase-city"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7" }
+returns = "none"
+level = "native"
+
+[city_plague_end]
+steam = 0x004bb070
+gog = 0x004b4090
+args = ["ecx=phase-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[world_resource_upkeep]
+steam = 0x004fe000
+gog = 0x004f4cb0
+args = []
+globals = { map = "map-world", screen_player = "phase-id" }
+returns = "none"
+level = "native"
+
+[map_resource_runs_out]
+steam = 0x005e5130
+gog = 0x005d5d00
+args = ["ecx=phase-map", "turn-x", "turn-y", "bool"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7" }
+returns = "none"
+level = "native"
+
+# What they call: a city's catching the plague (its year, a citizen lost,
+# the person's popup) [guess: its extent], the city screen opened on a
+# city, and whether a strategic resource may go on a tile [guess: its
+# conditions].
+[city_catch_plague]
+steam = 0x004ba6e0
+gog = 0x004b3700
+recompiled = true
+
+[city_form_show]
+steam = 0x00422bf0
+gog = 0x004216a0
+recompiled = true
+
+[map_resource_site_ok]
+steam = 0x006031b0
+gog = 0x005f3320
+recompiled = true
+
+# And what a camp's place asks: whether (x, y) may have one [guess: its
+# terrain and overlays].
+[map_camp_site_ok]
+steam = 0x00602cb0
+gog = 0x005f2df0
+recompiled = true
+
+# And what the climate calls: a tile's animated effect started and
+# stopped, the lava vector's resize, size, range error and element, a lava
+# flow at (x, y) (its units and city) [guess: its extent], and a TERR
+# record's name.
+[tile_start_effect]
+steam = 0x005e9b50
+gog = 0x005da5e0
+recompiled = true
+
+[tile_stop_effect]
+steam = 0x005e9d10
+gog = 0x005da7a0
+recompiled = true
+
+[lava_resize]
+steam = 0x005006f0
+gog = 0x0058bf70
+recompiled = true
+
+[lava_size]
+steam = 0x004275a0
+gog = 0x004f7290
+recompiled = true
+
+[lava_out_of_range]
+steam = 0x00500930
+gog = 0x004f72e0
+recompiled = true
+
+[lava_at]
+steam = 0x00500900
+gog = 0x004f72b0
+recompiled = true
+
+[volcano_lava]
+steam = 0x004fd330
+gog = 0x004f4040
+recompiled = true
+
+[terrain_name]
+steam = 0x005f8550
+gog = 0x005e8d00
 recompiled = true
 
 # whether it meets another player [guess];

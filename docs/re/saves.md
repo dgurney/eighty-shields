@@ -430,7 +430,7 @@ arrays at 0x278 (uint8[32]), 0x298 (int32[32]) and 0x318 (uint8[32]);
 0x338; eleven int32 at 0x340 to 0x368, the new-game setup's victory conditions
 at a new game, in its order (1, 20000, 100000, 66, 66, 10, 10, 5, 100, 25 and 1000
 from the constructor, the keys' defaults: `docs/re/exe-os.md`, 4); 0x36c; the PLGI record at
-0x3e0 (`PlayerInfo`, 0x108 bytes: dwords at 0x1c, 0x20 and 0x24, and dates
+0x3e0 (`Plague`, 0x108 bytes: dwords at 0x1c, 0x20 and 0x24, and dates
 at 0x28 and 0x98; vtable 0x00689be0 / 0x0066caf0); 0x4e8 (2 from the
 constructor); the arrays at 0x4f0 to 0x510 (per continent, tech,
 improvement and unit type) and a byte at 0x514 (1).

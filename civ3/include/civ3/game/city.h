@@ -77,27 +77,28 @@ struct Bitmap : View<Bitmap, BitmapLayout> {
 	CIV3_FIELDS(io, bits, bit_count, byte_count)
 };
 
-// A part of the city of its own ("CTPG", two records: 0x1c, and 0x20 to
-// 0x2f). What it is is not known.
+// A city's plague ("CTPG", City PlaGue [likely], two records: 0x1c, and
+// 0x20 to 0x2f): whether it has it, since when and what it lost to it
+// (civ3/game/world_turn.cpp, docs/re/map.md, "The plague").
 struct CityCtpgLayout {
 	embed<DataIO> io;                  // 0x00, "CTPG"
 	int32_t unknown_1c;                // 0x1c, 1 when set up
 	int32_t unknown_20;                // 0x20, 0 when set up
-	int32_t year;                      // 0x24, a new DATE's year (1 for 0) when set up
-	uint8_t unknown_28;                // 0x28, 0 when set up
+	int32_t year;                      // 0x24, a new DATE's year (1 for 0) when set up; the year it caught the plague
+	uint8_t infected;                  // 0x28, 0 when set up: it has the plague (cities::plague_turn)
 	uint8_t pad0[0x2c - 0x29];
-	int32_t unknown_2c;                // 0x2c, 0 when set up
+	int32_t losses;                    // 0x2c, 0 when set up: its turns of the plague and the units it lost to it
 };
 static_assert(offsetof(CityCtpgLayout, unknown_1c) == 0x1c);
 static_assert(offsetof(CityCtpgLayout, unknown_20) == 0x20);
 static_assert(offsetof(CityCtpgLayout, year) == 0x24);
-static_assert(offsetof(CityCtpgLayout, unknown_28) == 0x28);
-static_assert(offsetof(CityCtpgLayout, unknown_2c) == 0x2c);
+static_assert(offsetof(CityCtpgLayout, infected) == 0x28);
+static_assert(offsetof(CityCtpgLayout, losses) == 0x2c);
 static_assert(sizeof(CityCtpgLayout) == 0x30);
 
 struct CityCtpg : View<CityCtpg, CityCtpgLayout> {
 	using View::View;
-	CIV3_FIELDS(io, unknown_1c, unknown_20, year, unknown_28, unknown_2c)
+	CIV3_FIELDS(io, unknown_1c, unknown_20, year, infected, losses)
 };
 
 // One of a city's citizens (`new 0x14c`, "CTZN"), in its city's citizens
@@ -564,6 +565,10 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 // its player's (cdecl, civ3/game/player_government.cpp): 3, 2 or 1 by its
 // size's level, but one at least that it keeps.
 void force_resettlement(rc::Cpu& c, City city);
+// Its turn of the plague, and the plague's end in it
+// (civ3/game/world_turn.cpp, docs/re/map.md, "The plague").
+void plague_turn(rc::Cpu& c, City city);
+void plague_end(rc::Cpu& c, City city);
 // Sells an improvement: its owner gets its cost over the RULE's shield cost
 // in gold, and with a tech of flag 0x40 a quarter of its cost goes into an
 // order that is not an improvement other than a plain one (with
@@ -633,5 +638,7 @@ CIV3_NATIVE(thiscall, civ3::citizens::set_resisting, citizen_set_resisting);
 CIV3_NATIVE(thiscall, civ3::cities::raze, city_raze);
 CIV3_NATIVE(thiscall, civ3::cities::remove_population, city_remove_population);
 CIV3_NATIVE(cdecl, civ3::cities::force_resettlement, city_force_resettlement);
+CIV3_NATIVE(thiscall, civ3::cities::plague_turn, city_plague_turn);
+CIV3_NATIVE(thiscall, civ3::cities::plague_end, city_plague_end);
 CIV3_NATIVE(thiscall, civ3::cities::sell_improvement, city_sell_improvement);
 CIV3_NATIVE(thiscall, civ3::cities::despawn_sea_and_air_units, city_despawn_sea_and_air_units);

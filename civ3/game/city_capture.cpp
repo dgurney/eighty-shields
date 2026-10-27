@@ -553,8 +553,8 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	saved.unknown_1c() = city.ctpg().unknown_1c();
 	saved.unknown_20() = city.ctpg().unknown_20();
 	saved.year() = city.ctpg().year();
-	saved.unknown_28() = city.ctpg().unknown_28();
-	saved.unknown_2c() = city.ctpg().unknown_2c();
+	saved.infected() = city.ctpg().infected();
+	saved.losses() = city.ctpg().losses();
 	const int32_t owner = city.owner();
 	const int32_t level = city.unknown_5c();
 	const Tile here = direct_at<map::tile_at>(c, depth, city.x(), city.y());
@@ -696,8 +696,8 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	city.status() &= ~status_cleared;
 	city.propaganda_unhappy() = 0;
 	for (uint32_t k = 4; k < 0x28; k += 4) rc::wr32(c.mem, city.ctpg().addr + k, rc::rd32(c.mem, copy + k));
-	city.ctpg().unknown_28() = saved.unknown_28();
-	city.ctpg().unknown_2c() = saved.unknown_2c();
+	city.ctpg().infected() = saved.infected();
+	city.ctpg().losses() = saved.losses();
 	direct_at<cities::release_animation>(c, depth, city, false);
 
 	// Its governor, a network game's person's left to the network.
@@ -878,7 +878,7 @@ void capture_citizens(rc::Cpu& c, City city, int32_t taker, int32_t loser, bool 
 void release_animation(rc::Cpu& c, City city, bool force) {
 	const int32_t kind = city.animation_id();
 	if (!kind) return;
-	if (!force && kind == kept_animation && city.ctpg().unknown_28()) return;
+	if (!force && kind == kept_animation && city.ctpg().infected()) return;
 	method_at(c, 0, civ3_unit_animation_release, globals::map_directions, {city.animation().addr});
 	city.animation_id() = 0;
 }

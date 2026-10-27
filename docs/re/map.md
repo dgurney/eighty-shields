@@ -1187,3 +1187,90 @@ from what the arrays hold. The direction tables keep the image's bytes
 (`image`). A net of width 0, whose search divides by it, is in random
 states only; a roads' search with no city at its start faults, as the
 original does.
+
+## The world's turn
+
+What `perform_interturn` runs after the players' production phases
+(`civ3/game/world_turn.cpp`, native in both releases), read from Steam's
+disassembly; GOG's is the same code but for blocks and registers and its
+frames (the climate's 12 bytes smaller, the resources' and a city's plague
+turn's 4 larger, with the locals passed on at offsets of their own). All
+are cdecl without arguments but those noted. The GAME section's fields that
+they read lie past the 0x14 bytes of `game_setup` that the tester keeps,
+and are read at globals of their own (`game_setup_plague`,
+`game_setup_eruption_period`).
+
+### The plague
+
+The game's PLGI record (`Game::plague`, 0x3e0, `PlagueLayout`) holds the
+plagues that have ended (`occurrences`, +0x20), the date one came
+(`start`, +0x28) and the date of the last turn that looked (`checked`,
++0x98); a city's CTPG (`City::ctpg`, 0x388) whether it has it (`infected`,
++0x28), the year it caught it (+0x24) and its losses (+0x2c). A year of 0
+counts as 1 throughout.
+
+| Function (Steam / GOG) | What |
+|---|---|
+| `world_plague()` (0x004fe5c0 / 0x004f5250) | outside a network game, with the GAME's `permit_plagues` and fewer than `plague_max_occurrences` ended: its date of now on the stack (0x7c below the entry esp). The first time (GAME +0x1b90, the variation drawn, -1), the variation is drawn and the earliest start moved by a draw of 100 of the variation × the grace period / 100 (centred), where that is later than now. The `checked` year read, `checked` set to now; at the start year, or past it where the last turn was before it, `start` is set and each city has its turn; within the duration after `start` each has its turn; after it, each city's plague ends, one more occurrence, and the next start is drawn as much around now plus the grace period |
+| `city_plague_turn()` (0x004bac00 / 0x004b3c30, thiscall on a city) | its chance at a draw of 0x400: its size (at most 12) × 5, × 10 where connected to its owner's capital (`trade_net_connected`), plus its third tile yield × 5, plus four of its size more for a small city (`city_size_level` 0) with a bombard defence; then × the strength / 100 + half, an eighth where the owner knows tech 8 **[guess: Medicine]**. A city free of it catches it below the chance (0x004ba6e0, which sets the year, one loss and a citizen, and tells its owner). Where it has it, each land unit on its tile not of ability 0x1d dies (`unit_despawn`) at a draw of 0x800 below the strength + 5 × its losses (at most 20), counted as a loss, with `PLAGUE_KILL` to its owner on the screen; a citizen (of a city above 1) at a draw of 0x6e8 below the same, with `SUMMARY_PLAGUE`. Then the city screen the plague asked for (`zoom_to_city`), and its animation of the plague (0xb) where the screen player has explored its tile, or its release where it is free. The tile's stack's next slot is a local 4 below the entry esp |
+| `city_plague_end()` (0x004bb070 / 0x004b4090, thiscall on a city) | `infected` and the losses cleared, the plague's animation released |
+
+### The resources
+
+| Function (Steam / GOG) | What |
+|---|---|
+| `world_resource_upkeep()` (0x004fe000 / 0x004f4cb0) | every fifth turn (`OutputDebugStringA` of "performing resource upkeep..."), each tile's luxury or strategic resource (GOOD `type` 1 or 2) whose owner (a colony's `building_owner`, else the territory's but the barbarians') knows its GOOD's tech and has the tile's `connected_city` word not -1 **[guess: works it]** runs out at a draw of 1 in its `disappearance_probability` |
+| `map_resource_runs_out(x, y, tell)` (0x005e5130 / 0x005d5d00, thiscall on the map) | the resource off the tile (`set_resource(-1)`) and the map's count, a colony there removed, and `GOODDISAPPEARED` where `tell`. A strategic one comes back: the tiles in an order shuffled by draws (a block from `operator new`, unchecked), a player in the game drawn of 32, then the first tile of its territory in a city's area that the map's vtable slot 0x44 allows, else the first of its territory so allowed, else the first that 0x006031b0 allows; its count up, and `GOODAPPEARED` to the person whose territory it is where it knows the tech. The trade network's resources are recomputed |
+
+### Volcanoes and global warming
+
+`world_climate()` (0x004fd670 / 0x004f4380). Outside a network game, with
+its date of now on the stack: where the game's date (`Game::date`) counts
+in another unit it is reset; the years since it (at most 50), where more
+than 1, give each volcano (terrain 10) its turn by its stage (Tile's
+`unknown_34`): a dormant one (0, or above 4) at a draw of the GAME's
+`eruption_period` below the years starts smoking at a stage drawn of 4 (1
+to 3 with the smoke's effect, 0x005e9b50, and `VLC_ACTIVE` where the
+screen player has explored it; the fourth silently), else stays dormant
+(0x005e9d10 stops its effect); a smoking one goes on to the next stage; the
+fourth erupts (`VLC_ERUPTS`, the lava's effect): the vector of lava at
+0x00a4abd0 is sized to three {-1, -1}, and each of the eight neighbours on
+the map, while fewer than three flowed, has lava at a draw of 100 below 15,
+25 beside a tile of the vector, which 0x004fd330 lays (its units and city
+**[guess: its extent]**), and the volcano itself last. Then the game's date
+becomes now (also where the years went back).
+
+The world's pollution is its cities' `city_total_pollution` and
+`Game::unknown_040` squared; `Game::warming_level` (0x44) becomes 3 above
+half the tiles, 2 above a quarter, else 1 for any. As many times as a tenth
+of it and one, at a draw of the tiles below it, a tile drawn at random that
+is not water turns to the terrain its `terrain_rule_74` gives (below the
+terrain count, `map_change_tile_terrain`), its flags 0xc cleared, and the
+person who sees it now is told: `GLOBALWARMING` with both terrains' names
+for a terrain below 4, else `GLOBALWARMING_FOREST_JUNGLE`. The draws' limit
+is the dword at the map's `tile_count`, the word after it with it.
+
+### Barbarian camps
+
+`player_place_barbarian_camp()` (0x0056ba60 / 0x0055f9f0, thiscall on the
+barbarians, which the production phase and the uprising call): none for
+another player or a map below 16 tiles. Up to a sixteenth of the tiles
+are drawn; the first that is on neither the first nor the last row, that
+0x00602cb0 allows, that has no unit on it or the 24 around
+(`combat_occupier_at(-1, 1)`) and that has a nearest city on its landmass
+gets the camp's overlay (0x80) and the tribe that is the first not in use
+of that city's owner's culture group, from one drawn of 15 (0x4b for
+none), with two of the RULE's `basic_barbarian` there at experience 0.
+
+The tester runs them in the production phase's world, built through the
+screen player for those without arguments (`phase-id`), a city of it
+(`phase-city`) and its map with a vtable of the tile lookups (`phase-map`):
+the plague's GAME fields and dates, the cities' plague and animations, the
+tiles' resources, stages and stacks, the GOOD records, the colonies' list
+and a vector of lava already at the size an eruption gives it (its resize
+copies an insert the tester cannot copy). The climate's states with the
+world's random pollution in the millions run past Unicorn's limit
+(`gen_overrides.TRAP_SHARE_REASONS`). The plague session
+(`saves/huns_plague_resources.SAV`) reaches the plague and a resource
+that runs out (`docs/re/players.md`, "The turn's rare events").
+

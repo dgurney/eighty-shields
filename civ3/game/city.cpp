@@ -500,8 +500,8 @@ CIV3_THISCALL(city_read, 1) {
 		const int32_t year = fresh.year();
 		ctpg.unknown_20() = 0;
 		ctpg.year() = year ? year : 1;
-		ctpg.unknown_28() = 0;
-		ctpg.unknown_2c() = 0;
+		ctpg.infected() = 0;
+		ctpg.losses() = 0;
 		ctpg.unknown_1c() = 1;
 		civ3::method_at(c, depth, civ3_dataio_destruct, fresh.addr);
 	}

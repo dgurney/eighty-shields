@@ -415,6 +415,10 @@ int32_t wrap_x(rc::Cpu& c, Map map, int32_t x);
 int32_t wrap_y(rc::Cpu& c, Map map, int32_t y);
 // Whether (x, y) is on the map, unwrapped.
 bool in_bounds(rc::Cpu& c, Map map, int32_t x, int32_t y);
+// The resource at (x, y) running out, told where `tell`, and a strategic
+// one put elsewhere (civ3/game/world_turn.cpp, docs/re/map.md, "The world's
+// turn").
+void resource_runs_out(rc::Cpu& c, Map map, int32_t x, int32_t y, bool tell);
 // The offset of the n-th tile around a tile (0 for the tile itself), ring by
 // ring: the 8 neighbours, then the 16 around them and so on, the ring of
 // distance r from n = (2r - 1)^2 on.
@@ -479,3 +483,4 @@ CIV3_NATIVE(cdecl, civ3::map::occupier_at, occupier_at);
 CIV3_NATIVE(cdecl, civ3::map::holder_at, holder_at);
 CIV3_NATIVE(cdecl, civ3::map::count_units_at, count_units_at);
 CIV3_NATIVE(cdecl, civ3::map::building_defence_bonus_at, building_defence_bonus_at);
+CIV3_NATIVE(thiscall, civ3::map::resource_runs_out, map_resource_runs_out);

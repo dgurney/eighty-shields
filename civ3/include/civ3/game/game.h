@@ -37,23 +37,25 @@ struct Date : View<Date, DateLayout> {
 	enum Unit : int32_t { years = 0, months = 1, weeks = 2 };
 };
 
-// A game's player data of the GAME record (PLGI), with two dates.
-struct PlayerInfoLayout {
+// The game's plague of the GAME record (PLGI, PLaGue Info [likely]), with
+// two dates (civ3/game/world_turn.cpp, docs/re/map.md, "The plague").
+struct PlagueLayout {
 	embed<DataIO> io;                  // 0x000, "PLGI": records of 0x1c to 0x1f and of 0x20 to 0x27
 	int32_t unknown_1c;                // 0x01c
-	int32_t unknown_20;                // 0x020, 0 from the constructor
+	int32_t occurrences;               // 0x020, 0 from the constructor: the plagues that have ended
 	int32_t unknown_24;                // 0x024, 0 from the constructor
-	embed<Date> date_1;                // 0x028
-	embed<Date> date_2;                // 0x098
+	embed<Date> start;                 // 0x028, the date the plague came
+	embed<Date> checked;               // 0x098, the date of the last turn that looked for it
 };
-static_assert(offsetof(PlayerInfoLayout, unknown_1c) == 0x01c);
-static_assert(offsetof(PlayerInfoLayout, date_1) == 0x028);
-static_assert(offsetof(PlayerInfoLayout, date_2) == 0x098);
-static_assert(sizeof(PlayerInfoLayout) == 0x108);
+static_assert(offsetof(PlagueLayout, unknown_1c) == 0x01c);
+static_assert(offsetof(PlagueLayout, occurrences) == 0x020);
+static_assert(offsetof(PlagueLayout, start) == 0x028);
+static_assert(offsetof(PlagueLayout, checked) == 0x098);
+static_assert(sizeof(PlagueLayout) == 0x108);
 
-struct PlayerInfo : View<PlayerInfo, PlayerInfoLayout> {
+struct Plague : View<Plague, PlagueLayout> {
 	using View::View;
-	CIV3_FIELDS(io, unknown_1c, unknown_20, unknown_24, date_1, date_2)
+	CIV3_FIELDS(io, unknown_1c, occurrences, unknown_24, start, checked)
 };
 
 // Most likely 0x518 bytes: nothing reads or writes it past 0x514. The GAME
@@ -71,7 +73,8 @@ struct GameLayout {
 	int32_t unit_count;                // 0x034, UNIT records in a saved game
 	int32_t city_count;                // 0x038, CITY
 	int32_t colony_count;              // 0x03c, CLNY
-	int32_t unknown_040[2];            // 0x040
+	int32_t unknown_040;               // 0x040, squared into the world's pollution [guess: nuclear attacks]
+	int32_t warming_level;             // 0x044, 0 to 3 by the world's pollution against its tiles (world::climate)
 	int32_t end_kind;                  // 0x048, the kind of the game's end, -1 before it; 1 a player destroyed, 6 retiring
 	int32_t winner;                    // 0x04c, the player the end compares with the screen player's [likely: the winner]
 	int32_t unknown_050;               // 0x050
@@ -107,7 +110,7 @@ struct GameLayout {
 	int32_t unknown_340[11];           // 0x340, the setup's victory conditions at a new game, in its order
 	int32_t unknown_36c;               // 0x36c, a record of its own from record version 4
 	embed<Date> date;                  // 0x370
-	embed<PlayerInfo> player_info;     // 0x3e0, a record of its own from record version 3
+	embed<Plague> plague;              // 0x3e0, a record of its own from record version 3
 	int32_t unknown_4e8;               // 0x4e8, 2 from the constructor; a record of its own from record version 5
 	uint32_t ticks_at_save;            // 0x4ec, GetTickCount at the last load or save; not saved
 	gaddr<int32_t> per_continent;      // 0x4f0, continent_count of them
@@ -132,6 +135,7 @@ static_assert(offsetof(GameLayout, unit_count) == 0x034);
 static_assert(offsetof(GameLayout, city_count) == 0x038);
 static_assert(offsetof(GameLayout, colony_count) == 0x03c);
 static_assert(offsetof(GameLayout, unknown_040) == 0x040);
+static_assert(offsetof(GameLayout, warming_level) == 0x044);
 static_assert(offsetof(GameLayout, end_kind) == 0x048);
 static_assert(offsetof(GameLayout, winner) == 0x04c);
 static_assert(offsetof(GameLayout, unknown_050) == 0x050);
@@ -167,7 +171,7 @@ static_assert(offsetof(GameLayout, record_version) == 0x33c);
 static_assert(offsetof(GameLayout, unknown_340) == 0x340);
 static_assert(offsetof(GameLayout, unknown_36c) == 0x36c);
 static_assert(offsetof(GameLayout, date) == 0x370);
-static_assert(offsetof(GameLayout, player_info) == 0x3e0);
+static_assert(offsetof(GameLayout, plague) == 0x3e0);
 static_assert(offsetof(GameLayout, unknown_4e8) == 0x4e8);
 static_assert(offsetof(GameLayout, ticks_at_save) == 0x4ec);
 static_assert(offsetof(GameLayout, per_continent) == 0x4f0);
@@ -185,11 +189,11 @@ static_assert(sizeof(GameLayout) == 0x518);
 struct Game : View<Game, GameLayout> {
 	using View::View;
 	CIV3_FIELDS(io, save_nonce, preferences, flags, debug_bits, difficulty, unknown_030, unit_count, city_count,
-	            colony_count, unknown_040, end_kind, winner, unknown_050, turn, unknown_058, random, unknown_060,
+	            colony_count, unknown_040, warming_level, end_kind, winner, unknown_050, turn, unknown_058, random, unknown_060,
 	            human_players, player_bits, races, unknown_070, continent_count, unknown_144, airbase_count, victory_location_count,
 	            radar_tower_count, outpost_count, unknown_158, is_pbem, unknown_15d, unknown_264, unknown_268,
 	            turn_limit, play_time, unknown_274, unknown_278, unknown_298, unknown_318, unknown_338,
-	            is_offline_mp, unknown_33a, record_version, unknown_340, unknown_36c, date, player_info,
+	            is_offline_mp, unknown_33a, record_version, unknown_340, unknown_36c, date, plague,
 	            unknown_4e8, ticks_at_save, per_continent, per_tech_1, per_building_1, per_building_2,
 	            per_building_3, per_building_4, per_unit_type_1, per_unit_type_2, per_tech_2, unknown_514)
 
@@ -362,6 +366,18 @@ Order compare_founding(const Date& a, const Date& b);
 
 } // namespace game
 
+// The world's turn (civ3/game/world_turn.cpp, docs/re/map.md, "The world's
+// turn"), cdecl: the plague, the resources that run out every fifth turn,
+// and the volcanoes and global warming.
+namespace world {
+void plague(rc::Cpu& c);
+void resource_upkeep(rc::Cpu& c);
+void climate(rc::Cpu& c);
+} // namespace world
+
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::game::wonder_city, game_wonder_city);
+CIV3_NATIVE(cdecl, civ3::world::plague, world_plague);
+CIV3_NATIVE(cdecl, civ3::world::resource_upkeep, world_resource_upkeep);
+CIV3_NATIVE(cdecl, civ3::world::climate, world_climate);

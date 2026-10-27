@@ -68,7 +68,6 @@ CIV3_RECOMPILED(advisor_close);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(era_splash_show);
 CIV3_RECOMPILED(unit_refresh_art);
-CIV3_RECOMPILED(player_place_barbarian_camp);
 CIV3_RECOMPILED(map_sea_direction);
 CIV3_RECOMPILED(player_city_for_message);
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -533,7 +532,7 @@ void barbarian_uprising(rc::Cpu& c, Player p) {
 		if (static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, map, i).addr, Tile::has_camp, {0})))
 			++camps;
 	const auto players = [&] { return std::popcount(uint32_t{the_game(c).player_bits()}); };
-	for (int32_t k = 0; k < players() - camps - 1; ++k) method_at(c, depth, civ3_player_place_barbarian_camp, p.addr);
+	for (int32_t k = 0; k < players() - camps - 1; ++k) direct_at<place_barbarian_camp>(c, depth, p);
 	int32_t erupted = 0;
 	const auto spawn = [&](int32_t type, int32_t x, int32_t y, const Tile& camp) {
 		const auto tribe = static_cast<int16_t>(virtual_at(c, inner, camp.addr, Tile::get_barbarian_tribe));

@@ -34,7 +34,6 @@
 
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(map_sea_direction);
-CIV3_RECOMPILED(player_place_barbarian_camp);
 CIV3_RECOMPILED(message_log_add_summary);
 CIV3_RECOMPILED(player_check_contact);
 CIV3_RECOMPILED(player_advance_research);
@@ -225,7 +224,7 @@ void barbarians(Cpu& c, const Player& p) {
 		const Tile camp = camp_tile(c, y, half_x);
 		spawn(c, p, rules(c).barbarian_sea_unit(), nx, ny, camp);
 	}
-	if (camps < players_in_game(c) - 1) civ3::method_at(c, depth, civ3_player_place_barbarian_camp, p.addr);
+	if (camps < players_in_game(c) - 1) civ3::direct_at<civ3::players::place_barbarian_camp>(c, depth, p);
 }
 
 // The improvements' maintenance, from the treasury; one it cannot pay sells

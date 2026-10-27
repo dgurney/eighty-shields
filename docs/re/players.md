@@ -990,9 +990,7 @@ The `era` session reaches the era's splash, the scientific civilizations'
 tech and the uprising; `revolution` the offer of a government. The tester
 gives these the production phase's world (`phase-player`, `phase-tech`,
 `phase-main-screen`) with the fifth worker job's tech, the civilization's
-free techs, the scenario's LEAD records and a city to name; the uprising's
-states run past Unicorn's limit where the map world has up to 0xffff tiles
-(`gen_overrides.TRAP_SHARE_REASONS`).
+free techs, the scenario's LEAD records and a city to name.
 
 ## Government, anarchy and the ages
 
