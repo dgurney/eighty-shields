@@ -1049,45 +1049,68 @@ golden age; unitactions the scientific age (#191).
 
 ### The scientific age
 
-A scientific leader in a city starts it (`Unit_start_science_age`,
-0x005cef50 / 0x005c03b0, `docs/re/units.md`): `player_set_science_age(1)`
-sets bit 0 of `unknown_15d0` and `unknown_15d4` the turn + 20, apart from
-the golden age's `golden_age_end`. `player_in_science_age` (0x00568910 /
-0x0055c890) is true while the bit is set and the turn is not past
-`unknown_15d4`; `player_update_cities_and_units` ends it past that turn.
-Besides the leader's own checks (0x005cee90 / 0x005c0300 and
-`unit_can_perform_command`, which refuse a second age), what reads it
-multiplies a science by 1.25f (`float_1_25`, `_ftol`):
+The scientific age is meant to give a player a quarter more science for 20
+turns. It doesn't: the bonus goes into the numbers the screens show and
+into the bounds of the tech's cost, but never into the beakers the player
+collects. The research gets no faster, and where a bound holds the cost,
+it gets slower.
+
+**Starting and ending.** A scientific leader in a city starts it
+(`Unit_start_science_age`, 0x005cef50 / 0x005c03b0, `docs/re/units.md`):
+`player_set_science_age(1)` sets bit 0 of `unknown_15d0` and sets
+`unknown_15d4` to the turn + 20 (separate from the golden age's
+`golden_age_end`). `player_in_science_age` (0x00568910 / 0x0055c890) is
+true while the bit is set and the turn is not past `unknown_15d4`, and
+`player_update_cities_and_units` clears it after that turn. The leader's
+own checks (0x005cee90 / 0x005c0300 and `unit_can_perform_command`) read
+it too, to refuse a second age.
+
+**Where the bonus goes.** Everything else that reads the age multiplies a
+science by 1.25f (`float_1_25`) and truncates it (`_ftol`). There are two
+such places:
 
 - `city_net_commerce`, `city_specialist_commerce` and `city_rate_commerce`
-  (0x004b39f0, 0x004b3980, 0x004b3a80 / 0x004aca50, 0x004ac9e0, 0x004acae0)
-  where their second argument is 1. Only screens pass 1: the city screen's
-  commerce (0x0041a5d0 / 0x004196f0, 12 calls) and the domestic advisor's
-  cities (0x00526960 / 0x0051cc50 once, 0x0052ba00 / 0x005219e0 four
-  times);
+  (0x004b39f0, 0x004b3980, 0x004b3a80 / 0x004aca50, 0x004ac9e0,
+  0x004acae0), but only when their second argument is 1. Only the screens
+  pass 1: the city screen's commerce (0x0041a5d0 / 0x004196f0, 12 calls)
+  and the domestic advisor's list of cities (0x00526960 / 0x0051cc50 once,
+  0x0052ba00 / 0x005219e0 four times).
 - `player_research_cost` and `player_research_turns` (above), through the
   player's science of a turn.
 
-The beakers are elsewhere: `player_collect_income` adds each city's
-`city_net_commerce(1, 0)` to `research_bulbs` (+0xf8), without the age, and
-`player_advance_research` gives the tech once those bulbs reach
-`player_research_cost`. So the age never adds a beaker. What it changes is
-the cost, held between the RULE's least and most turns of research times
-the science of a turn: a quarter more science raises both bounds by a
-quarter. A tech whose cost lies between them costs the same; one held at
-either bound costs a quarter more beakers, which the same beakers a turn
-take longer to collect. The turns shown divide that cost by the larger
-science, so they promise what the age does not deliver.
+**Where the bonus doesn't go.** The beakers themselves are collected by
+`player_collect_income`, which adds each city's `city_net_commerce(1, 0)`
+to `research_bulbs` (+0xf8). That second argument is 0, so the age is not
+applied. `player_advance_research` then gives the tech once those bulbs
+reach `player_research_cost`. The age never adds a beaker.
 
-Measured with `saves/rome_science_age.SAV`, Rome (player 1) and player 2 in
-an age, against `saves/rome_unit_actions.SAV` without it, one turn on
-Steam: Rome's bulbs go from 16 to 22 and player 2's from 12 to 15 in both,
-and both show Future Tech 1 in 46 turns. Rome's future tech is held at the
-most turns (`research_turns` 4, so 46 left), so its cost is 16 + 46 × its
-science: 6 a turn without the age (292 beakers, 46 turns at 6) and 7 with
-it (`_ftol` of 7.5: 338 beakers, 54 turns at 6), while the panel still
-shows 46. The age that should speed research slows it where a bound holds
-the cost, and is otherwise only shown.
+**What it does to the cost.** `player_research_cost` holds the cost
+between two bounds: the RULE's least and most turns of research, each
+times the science of a turn. The age raises that science by a quarter, so
+both bounds rise by a quarter, while the beakers collected stay the same:
+
+- a tech whose cost lies between the bounds costs the same, and takes as
+  long as without the age;
+- a tech whose cost is held at either bound costs a quarter more, and takes
+  a quarter longer, since the beakers a turn haven't changed.
+
+Meanwhile `player_research_turns` divides the cost by the boosted science,
+so the turns shown are fewer than it really takes.
+
+**Measured.** `saves/rome_science_age.SAV` (Rome, player 1, and player 2
+in an age) against `saves/rome_unit_actions.SAV` (the same game without
+it), one turn on Steam. In both saves, Rome's bulbs go from 16 to 22 and
+player 2's from 12 to 15, and both show Future Tech 1 in 46 turns. Rome's
+future tech is held at the most turns (`research_turns` is 4, so 46 are
+left), so its cost is its 16 bulbs + 46 × its science:
+
+| | Science used for the cost | Cost | Beakers a turn | Real turns | Turns shown |
+|---|---|---|---|---|---|
+| Without the age | 6 | 16 + 46 × 6 = 292 | 6 | 46 | 46 |
+| With the age | 7 (`_ftol` of 6 × 1.25 = 7.5) | 16 + 46 × 7 = 338 | 6 | 54 | 46 |
+
+The age that should speed research up slows it down where a bound holds
+the cost, and otherwise changes only what the screens show.
 
 ## The turn loop
 
