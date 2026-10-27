@@ -896,6 +896,11 @@ str_link_close = { steam = 0x00745d20, gog = 0x00728d28, size = 2, apart = true 
 # 0x644 bytes in Steam, 0x63c in GOG).
 players_relations_17 = { steam = 0x00a7588c, gog = 0x00a5308c }
 players_embassy = { steam = 0x00a763e8, gog = 0x00a53be8, size = 0x20 }
+# The players' fields that the AI's value of a deal reads at their addresses
+# (civ3/game/diplomacy_value.cpp): its count of techs [guess: unknown_1a0]
+# and its cities by landmass of unknown_1608.
+players_unknown_1a0 = { steam = 0x00a75838, gog = 0x00a53038 }
+players_unknown_1608 = { steam = 0x00a76ca0, gog = 0x00a544a0 }
 scenario_shield_cost_in_gold = { steam = 0x009e9a68, gog = 0x009c7268 }
 scenario_start_gold = { steam = 0x009e9aac, gog = 0x009c72ac }
 game_setup_place_captured_units = { steam = 0x009e68e8, gog = 0x009c40e8, size = 4 }
@@ -7150,6 +7155,161 @@ level = "native"
 [flavors_affinity]
 steam = 0x00537c00
 gog = 0x0052d770
+recompiled = true
+
+# The AI's value of a deal (civ3/game/diplomacy_value.cpp,
+# docs/re/diplomacy.md, "The AI's value of a deal"), in a production phase's
+# world with the players' diplomacy and what the values read
+# (city_turn.py's phase-valuer), with its deals' lists, resources, cities
+# and units (trade-list, phase-good, phase-city-id, phase-unit-id).
+[player_peace_value]
+steam = 0x0043ac30
+gog = 0x004390a0
+args = ["ecx=phase-valuer", "phase-other"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_pact_value]
+steam = 0x0043a1e0
+gog = 0x00438650
+args = ["ecx=phase-valuer", "phase-other"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_passage_value]
+steam = 0x0043a2e0
+gog = 0x00438740
+args = ["ecx=phase-valuer", "phase-other"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_alliance_value]
+steam = 0x0043a540
+gog = 0x004389a0
+args = ["ecx=phase-valuer", "phase-other", "phase-other"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_embargo_value]
+steam = 0x0043a840
+gog = 0x00438cb0
+args = ["ecx=phase-valuer", "phase-other", "phase-other"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_communications_value]
+steam = 0x0043a130
+gog = 0x004385a0
+args = ["ecx=phase-valuer", "phase-other"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_strategic_value]
+steam = 0x0043d150
+gog = 0x0043b540
+args = ["ecx=phase-valuer", "phase-good", "bool", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_luxury_value]
+steam = 0x0043d360
+gog = 0x0043b730
+args = ["ecx=phase-valuer", "phase-good", "bool", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_city_value]
+steam = 0x0043a940
+gog = 0x00438db0
+args = ["ecx=phase-valuer", "phase-city-id"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_unit_value]
+steam = 0x0043ab20
+gog = 0x00438f90
+args = ["ecx=phase-valuer", "phase-unit-id"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_tech_to_make_up]
+steam = 0x0043c070
+gog = 0x0043a4a0
+args = ["ecx=phase-valuer", "phase-other", "pointer-or-null:4", "pointer-or-null:4", "pointer-or-null:4", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[player_third_of_relation_1]
+steam = 0x0050ad20
+gog = 0x005010e0
+args = ["ecx=phase-valuer", "phase-other"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_third_of_relation_2]
+steam = 0x0050ade0
+gog = 0x005011a0
+args = ["ecx=phase-valuer", "phase-other"]
+globals = { map = "map-world" }
+keeps.registers = ["ecx"]
+level = "native"
+
+[player_third_of_relation_3]
+steam = 0x0050aea0
+gog = 0x00501260
+args = ["ecx=phase-valuer", "phase-other"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_consider_trade]
+steam = 0x00442cd0
+gog = 0x00440ee0
+args = ["ecx=phase-valuer", "trade-list", "trade-list", "phase-other", "bool", "bool", "bool", "bool", "pointer-or-null:4", "pointer-or-null:4", "pointer-or-null:4"]
+globals = { map = "map-world" }
+level = "native"
+
+# What the AI's value of a deal calls (docs/re/diplomacy.md): whether a
+# GOOD record is a luxury or a strategic resource (type 1 or 2), and a
+# strategic one (type 2); whether the player uses a copy of a resource it
+# receives (its two bytes of unknown_1614 at its own index); whether it can
+# get a resource from another player (the other's player_can_export); the
+# AI's adjustment of a value by a draw and its attitude, and its value of maps
+# (slot 0x5c) and of a tech (slot 0x54), which the answer to a deal calls
+# on the other player directly.
+[resource_is_tradable]
+steam = 0x005f2f60
+gog = 0x005e3700
+recompiled = true
+
+[resource_is_strategic]
+steam = 0x005f2f90
+gog = 0x005e3730
+recompiled = true
+
+[player_uses_received_resource]
+steam = 0x0056a7c0
+gog = 0x0055e700
+recompiled = true
+
+[player_can_import_from]
+steam = 0x0056acf0
+gog = 0x0055ec40
+recompiled = true
+
+[player_ai_adjust_value]
+steam = 0x0043a000
+gog = 0x00438470
+recompiled = true
+
+[player_ai_map_value]
+steam = 0x0044b4b0
+gog = 0x00449590
+recompiled = true
+
+[player_ai_tech_value]
+steam = 0x0044ab10
+gog = 0x00448bf0
 recompiled = true
 
 [diplomacy_screen_open]

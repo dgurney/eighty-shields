@@ -258,9 +258,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
 
     # The rules, the largest objects first; a units' world keeps its own,
     # as the tiles a city controls need no more.
+    buildings_at = None
     if not units:
         w32(st, places["scenario_building_count"], n)
-        w32(st, places["scenario_buildings"], place(lay, st, buildings(rng, n, techs, goods, rng.random() < 0.3)))
+        buildings_at = place(lay, st, buildings(rng, n, techs, goods, rng.random() < 0.3))
+        w32(st, places["scenario_buildings"], buildings_at)
         w32(st, places["scenario_tech_count"], techs)
         w32(st, places["scenario_good_count"], goods)
         types_at = place(lay, st, unit_types(rng, ntypes, goods))
@@ -297,7 +299,7 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
 
     ctx["city-query"] = {"n": n, "goods": goods, "types": ntypes, "x": cx, "y": cy, "owners": sorted(set(owners)),
                          "cities": addresses, "own": own, "owner": city_owner,
-                         "types_at": None if units else types_at}
+                         "types_at": None if units else types_at, "buildings_at": buildings_at}
     if units:
         return addresses[own]
     sizes = [rng.choice((4, 6, 8)), rng.choice((8, 12, 16)), 1000]

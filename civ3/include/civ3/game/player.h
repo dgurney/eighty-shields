@@ -460,7 +460,7 @@ struct Player : View<Player, PlayerLayout> {
 		mood_toward = 0x88,                // (other, alone) -> 0 to 4, from attitude_toward and the map's size
 		roll_to_declare_war = 0x8c,        // (other) -> whether other's provocation brings war
 		would_yield_to_demand = 0x90,      // (other, amount) -> bool: unknown_c30[other] += amount if it stays above 0
-		slot_94 = 0x94,                    // (10 arguments)
+		consider_trade = 0x94,             // (10 arguments) -> the AI's answer to a deal (players::consider_trade)
 		relation_score = 0x98,             // (other) -> 8 * the mean of relations' first fields both ways
 		eight = 0x9c,                      // () -> 8
 		slot_a0 = 0xa0,                    // (a)
@@ -648,6 +648,31 @@ void make_contact(rc::Cpu& c, Player p, int32_t q, bool local);
 void declare_war(rc::Cpu& c, Player p, int32_t q, int32_t reason);
 void cancel_deals(rc::Cpu& c, Player p, int32_t q, bool count);
 void make_peace(rc::Cpu& c, Player p, int32_t q);
+
+// The AI's value of a deal (civ3/game/diplomacy_value.cpp,
+// docs/re/diplomacy.md, "The AI's value of a deal"): of peace with q, a
+// mutual protection pact, a right of passage, an alliance or an embargo
+// against e, communications with q, a strategic resource and a luxury, a
+// city and a unit; the tech of q's that best makes up a difference of
+// value; the third player whose regard for p in trades, pacts or passage
+// a deal with other turns on; and its answer to a deal (slot 0x94).
+int32_t peace_value(rc::Cpu& c, Player p, int32_t q);
+int32_t pact_value(rc::Cpu& c, Player p, int32_t q);
+int32_t passage_value(rc::Cpu& c, Player p, int32_t q);
+int32_t alliance_value(rc::Cpu& c, Player p, int32_t q, int32_t e);
+int32_t embargo_value(rc::Cpu& c, Player p, int32_t q, int32_t e);
+int32_t communications_value(rc::Cpu& c, Player p, int32_t q);
+int32_t strategic_value(rc::Cpu& c, Player p, int32_t good, bool offered, bool received);
+int32_t luxury_value(rc::Cpu& c, Player p, int32_t good, bool offered, bool received);
+int32_t city_value(rc::Cpu& c, Player p, int32_t id);
+int32_t unit_value(rc::Cpu& c, Player p, int32_t id);
+void tech_to_make_up(rc::Cpu& c, Player p, int32_t q, gaddr<int32_t> tech, gaddr<int32_t> have, gaddr<int32_t> want, bool over);
+int32_t third_of_relation_1(rc::Cpu& c, Player p, int32_t other);
+int32_t third_of_relation_2(rc::Cpu& c, Player p, int32_t other);
+int32_t third_of_relation_3(rc::Cpu& c, Player p, int32_t other);
+int32_t consider_trade(rc::Cpu& c, Player p, gaddr<TripleList> theirs, gaddr<TripleList> ours, int32_t q,
+                       uint32_t random_adjust, uint32_t by_attitude, bool unchecked, bool no_city_gift, gaddr<int32_t> shortfall,
+                       gaddr<int32_t> lasting_shortfall, gaddr<int32_t> third);
 
 // The review of its units at the start of its turn, slot 0x3c
 // (civ3/game/player_turn.cpp, docs/re/players.md, "The player's start of
@@ -882,6 +907,21 @@ CIV3_NATIVE(thiscall, civ3::players::war_count, player_war_count);
 CIV3_NATIVE(thiscall, civ3::players::pact_count, player_pact_count);
 CIV3_NATIVE(thiscall, civ3::players::alliances_with_count, player_alliances_with_count);
 CIV3_NATIVE(thiscall, civ3::players::allies_against_count, player_allies_against_count);
+CIV3_NATIVE(thiscall, civ3::players::peace_value, player_peace_value);
+CIV3_NATIVE(thiscall, civ3::players::pact_value, player_pact_value);
+CIV3_NATIVE(thiscall, civ3::players::passage_value, player_passage_value);
+CIV3_NATIVE(thiscall, civ3::players::alliance_value, player_alliance_value);
+CIV3_NATIVE(thiscall, civ3::players::embargo_value, player_embargo_value);
+CIV3_NATIVE(thiscall, civ3::players::communications_value, player_communications_value);
+CIV3_NATIVE(thiscall, civ3::players::strategic_value, player_strategic_value);
+CIV3_NATIVE(thiscall, civ3::players::luxury_value, player_luxury_value);
+CIV3_NATIVE(thiscall, civ3::players::city_value, player_city_value);
+CIV3_NATIVE(thiscall, civ3::players::unit_value, player_unit_value);
+CIV3_NATIVE(thiscall, civ3::players::tech_to_make_up, player_tech_to_make_up);
+CIV3_NATIVE(thiscall, civ3::players::third_of_relation_1, player_third_of_relation_1);
+CIV3_NATIVE(thiscall, civ3::players::third_of_relation_2, player_third_of_relation_2);
+CIV3_NATIVE(thiscall, civ3::players::third_of_relation_3, player_third_of_relation_3);
+CIV3_NATIVE(thiscall, civ3::players::consider_trade, player_consider_trade);
 CIV3_NATIVE(stdcall, civ3::diplomacy::item_lasts, diplomacy_item_lasts);
 CIV3_NATIVE(thiscall, civ3::players::check_contact, player_check_contact);
 CIV3_NATIVE(thiscall, civ3::players::make_contact, player_make_contact);

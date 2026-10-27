@@ -264,3 +264,80 @@ each other, with their copies at `players_lists`), toward another player
 (`phase-other`), the reasons 0 to 4 and 0x22 to 0x24, and the screen's
 player one of the first four. A function that calls itself (the war, the
 check of contact) reaches its own stub there, as its direct call does.
+
+## The AI's value of a deal
+
+`civ3/game/diplomacy_value.cpp`, native in both releases: the AI's answer
+to a deal (the player's slot 0x94) and its values of each kind of item,
+which its own proposals (#206) use too. Every value is a count of points
+times 20; "for an AI" and "for a person" are by `Game::human_players`
+and the player's id. Divisions are the original's, toward zero, and a
+divisor of 0 traps as its `idiv` does.
+
+### The values
+
+| Function (Steam / GOG) | What |
+|---|---|
+| `player_peace_value(q)` (0x0043ac30 / 0x004390a0, `ret 4`) | at peace with q, `0x20 - unknown_24` (its distance from the top of the power ranking); at war, more: `relations[q][13] * 8` over both players' cities, q's cities per city of its own (at most 4), its wars (`war_count(0)`), its government's `war_weariness` (1 or 2 more); for each landmass on which q's `unknown_1608` names a city of its own, 1 for q's units (`combat_occupier_at(x, y, id, 1)`) on that landmass among the 24 tiles around the city, 2 where one is among the 8 next to it, and where none of its units defend the city (`count_units_at(x, y, 6, -1, 0, -1)`) the whole doubled (next to it) or by 3/2 (further), or else 1 where q has cities there; halved for an alliance against q (`alliances[q]` not 0) and again for any pact. The 24 tiles' offsets come from `neighbor_offset`, through locals at -8 and -4, wrapped once where the map wraps |
+| `player_pact_value(q)` (0x0043a1e0 / 0x00438650, `ret 4`) | q's rank plus the players in the game (`count_bits(player_bits)`) less 31, times `pact_count()² + 1` and `war_count(0)² + 1`, both its own (the original asks each twice); for an AI scaled by its attitude (`diplomacy_by_affinity(100 - compare_races(q), v, 1)`, "The AI's attitude"), for a person times `relations[id][2] * 4 + 1` of the third player of pacts (below), 16 times more where that is q |
+| `player_passage_value(q)` (0x0043a2e0 / 0x00438740, `ret 4`) | without a pact with q (treaty bit 4 or 1) or an enemy in common: `(q's rank + players in the game - 32) / 4 + 1`, plus q's cities × 4 over the distance between their capitals (the larger of the two axes' distances less half of (their half-sum less the smaller, plus 1), 1 without both capitals); with one, none, but a person computes it where it has a third player of passage. For an AI scaled by its attitude, for a person times `relations[id][3] * 4 + 1` of the third player of passage, 256 times more where that is q |
+| `player_alliance_value(q, e)` (0x0043a540 / 0x004389a0, `ret 8`) | `2 × (q's rank + players in the game) - 63`, plus 64 over the distance `find_nearest_city` leaves (`unknown_009e5ce4`) from its capital to e's nearest city on the capital's landmass, plus 1, 2, 4 or 8 for its mood toward e (`mood_toward(e, 0)` of 1 to 4); at war with e, plus the war's balance (`relations[e][13]` less e's toward it) per city where positive; at peace with e, halved, quartered with a resource trade with e, halved for each enemy in common with e, without a shared landmass, for e's pacts and its own pact with e, then divided by its alliances with e (`alliances_with_count(e) + 1`) and by the war's balance per city plus 1. For a person times the third player of pacts' regard, 16 times where it is q; no attitude for an AI |
+| `player_embargo_value(q, e)` (0x0043a840 / 0x00438cb0, `ret 8`) | at war with e while q is not: a quarter of the values to e (`strategic_value` or `luxury_value(good, 1, 0)` by the GOOD's type) of each tradable resource (type 1 or 2) that e could get from q (`player_can_import_from(q, good, 1, 0, 0)`, on e) and does not import |
+| `player_communications_value(q)` (0x0043a130 / 0x004385a0, `ret 4`) | 20 × (q's cities + 2) and 20 for each tech q has more (`unknown_1a0`, **[guess: its count of techs]**), divided by the players in the game that both it and q have contact with where more than one |
+| `player_strategic_value(good, offered, received)` (0x0043d150 / 0x0043b540, `ret 0xc`) | none where `offered` and it has the resource (with `received`, uses a copy it receives, 0x0056a7c0; else imports it); else a point for each of the 13 TFRM records (whatever the count) of a tech it knows that needs it, each improvement (`player_can_build_improvement(b, 1)`) and unit (`player_can_build_unit(u, 0, 0)`) it can build that needs it, plus their tech's era where it is its own era (and a land unit's 1 more); times its cities / 3 + 1, plus twice the players in the game less those that have it (`map_resource_count`) less 1 where positive |
+| `player_luxury_value(good, offered, received)` (0x0043d360 / 0x0043b730, `ret 0xc`) | none as above; else of its luxuries imported, counted to 11 (and the one offered without `received`), the happy faces one more brings (`marketplace_luxury_faces`, less 1) times its cities with a marketplace (BLDG flag 0x400), plus its cities, plus the players lacking it as above; halved, rounding up |
+| `player_city_value(id)` (0x0043a940 / 0x00438db0, `ret 4`) | none for no city; its citizens of the player's race squared (`city_count_citizens_of_race`, asked twice) plus its size squared, times 10; 100 for each tile of the 21 around it whose resource is a luxury or strategic; 200 for each of its improvements of BLDG flag 4 whose government is none or the player's and whose obsoleting tech it does not know; doubled while it has fewer than twice its optimal cities |
+| `player_unit_value(id)` (0x0043ab20 / 0x00438f90, `ret 4`) | none for no unit; its cost (`player_unit_cost(type, 1)`), by 2/3 for a unit of the player's race while it runs a deficit with no spare support, a research left, taxes above science and its research's turns above the RULE's minimum, else by 3/2 for another race's; 4 times that where the unit's owner is an AI |
+| `player_tech_to_make_up(q, tech, have, want, over)` (0x0043c070 / 0x0043a4a0, `ret 0x14`) | where all three pointers are set and `*have < *want`: of the techs q has (`players[q]`'s) and it can research and q would trade (slot 0xa4), the one whose value (`tech_value(t, 0, 0)`) is the largest within `*want - *have`, or with `over`, where none is within, the smallest above; it goes to `*tech` and its value is added to `*have` |
+| `player_third_of_relation_1/2/3(other)` (0x0050ad20, 0x0050ade0, 0x0050aea0 / 0x005010e0, 0x005011a0, 0x00501260, `ret 4`) | of the players 1 to 31 but itself, up to `Game::unknown_144`, that `other` has contact with (or is) and is not at war with or that are out of the game, the one whose `relations[id][k]` toward it is the largest and positive, for k = 1, 2, 3: in the first other's own wins a tie, in the other two other's own counts 4 times. -1 for none |
+
+The relations ("Contact, war and peace"): field 1 is
+`Player::deals_broken`, 2 the alliances' and pacts' deals that a peace
+broke while they ran (not named yet), and 3 `sneak_attacks`, so that the
+third player of passage is the one with the most sneak attacks on it.
+
+### The answer
+
+`player_consider_trade(theirs, ours, q, random_adjust, by_attitude,
+unchecked, no_city_gift, shortfall, lasting_shortfall, third)`
+(0x00442cd0 / 0x00440ee0, `ret 0x28`): the three out pointers are cleared
+where set; without both lists, 0x26. The items of `theirs` (what q gives)
+are valued by the AI's own values toward q, those of `ours` (what it
+gives) by q's values toward it (on `players[q]`; q's maps and techs by
+the AI's own functions of slots 0x5c and 0x54, 0x0044b4b0 and 0x0044ab10,
+called directly). A map's world map (0) is worth less the territory map
+(1) where both are in, gold a turn 18 a gold (`(gold × 180) / 10`), up to
+what the payer can spare (a person's income, an AI's above a gold a
+city) where not `unchecked`, a lump its amount, a tech nothing unless q
+would give it, a city and a unit their values to both. Each item that
+lasts (`diplomacy_item_lasts`) adds to the lasting sums too. Without
+peace in the deal, what it gives is adjusted (0x0043a000, with
+`random_adjust` and `by_attitude`: a draw and its attitude). An item
+either side cannot sign (the queries of a treaty, alliance or embargo,
+unless it holds one already), a resource of ours without a spare copy or
+gold a turn of ours beyond what it can spare (both unless `unchecked`)
+refuse it. Then:
+
+| Answer | When |
+|---|---|
+| 0x28 | refused (above); gold a turn or a lump both ways, unless in a single-player game q is the screen's player and it is not; a city in a deal of peace with more than one item each side or while not at war; a city without peace when what it gives is worth anything, or with `no_city_gift` |
+| 0x2a | without peace, with lasting items worth something and what it gives worth more than its lasting part: the third player of trades (by q), when that is itself (the value it gives multiplied by that player's `relations[q][1] * 4 + 1` first, whoever it is); and as the last check below |
+| 0x24 | its side worth what it gives or more |
+| 0x25 | worth more than 7/8 of it |
+| 0x26 | worth more than half |
+| 0x27 | less, unless the deal has a pact or an alliance and a third player of pacts (0x2c), a passage and a third player of passage (0x2b), or the case of 0x2a |
+
+The third player of an answer goes to `*third`. `*shortfall` takes its
+side's value less what it gives, and `*lasting_shortfall` the lasting
+parts' difference. The diplomacy screen's advisor reads the answer
+("DIPLOADVICETRADE_DEAL_ACCEPT" to "..._TOTALREJECT", 0x00521360).
+
+The tester runs them in a production phase's world with the players'
+diplomacy and what the values read (`tools/recomp/tests/city_turn.py`,
+`phase-valuer`): 13 TFRM records, the BLDG and PRTO records' techs, the
+players' cities by landmass, counts of techs, ranks, capitals, spare
+resources and relation fields 1 to 3 and 13 at their by-player copies
+(`players_relations`), and a deal's lists (`trade-list`); the AI's
+adjustment of values, its values of maps and techs and the resource tests are stubs
+(`gen_overrides.STUBS`). The answer is checked in the golden master's
+sessions by the shadow check too.

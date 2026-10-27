@@ -253,7 +253,7 @@ the same four) and `_purecall` for the rest.
 | 0x88 `mood_toward` | 0x004428b0 | 0x00440ad0 | 8 | 0 to 4 from `attitude_toward` and the map's size |
 | 0x8c `roll_to_declare_war` | 0x00442940 | 0x00440b60 | 4 | whether other's provocation brings war (`docs/re/diplomacy.md`) |
 | 0x90 `would_yield_to_demand` | 0x00442c80 | 0x00440e90 | 8 | `unknown_c30`, above, unless its mood toward other is 4 |
-| 0x94 | 0x00442cd0 | 0x00440ee0 | 0x28 | ten arguments |
+| 0x94 `consider_trade` | 0x00442cd0 | 0x00440ee0 | 0x28 | the AI's answer to a deal (`docs/re/diplomacy.md`, "The AI's value of a deal") |
 | 0x98 `relation_score` | 0x00544320 | 0x00539ce0 | 4 | `((relations[o][0] + players[o].relations[id][0] + 1) / 2) * 8` |
 | 0x9c `eight` | 0x00544370 | 0x00539d30 | 0 | 8 |
 | 0xa0, 0xa4 | 0x0043fec0, 0x00439b20 | 0x0043e160, 0x00437f80 | 4, 8 | |

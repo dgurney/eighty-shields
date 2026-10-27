@@ -1683,6 +1683,14 @@ GAME_STUBS = {
     "hash_table_look_up": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "trade_net_connected": Guest(3, RESULT + ("ret 12",), this=True, game=True),
     "player_imports_resource": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    # The AI's value of a deal's callees (#205): its adjustment of a value by
+    # a draw and its attitude, its values of maps and of a tech, and the
+    # tests of a resource's trade, which reach its whole view of the world.
+    "player_ai_adjust_value": Guest(4, RESULT + ("ret 16",), this=True, game=True),
+    "player_ai_map_value": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "player_ai_tech_value": Guest(3, RESULT + ("ret 12",), this=True, game=True),
+    "player_can_import_from": Guest(5, RESULT + ("ret 20",), this=True, game=True),
+    "player_uses_received_resource": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "player_count_resource_offers": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "player_is_enemy_unit": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "player_can_build_unit": Guest(3, RESULT + ("ret 12",), this=True, game=True),
@@ -2630,6 +2638,13 @@ STUBS = {
             0x0062bd60: "font_table_get", 0x0062c7b0: "font_set_default", 0x006031b0: "text_colors_set",
             0x0054cc30: "ui_styles_init"},
 }
+# The AI's value of a deal's (#205), by the AI's own code.
+STUBS["steam"].update({0x0043a000: "player_ai_adjust_value",
+                       0x0044b4b0: "player_ai_map_value", 0x0044ab10: "player_ai_tech_value",
+                       0x0056acf0: "player_can_import_from", 0x0056a7c0: "player_uses_received_resource"})
+STUBS["gog"].update({0x00438470: "player_ai_adjust_value",
+                     0x00449590: "player_ai_map_value", 0x00448bf0: "player_ai_tech_value",
+                     0x0055ec40: "player_can_import_from", 0x0055e700: "player_uses_received_resource"})
 
 
 def check_keeps(path: str, ov, read: dict | None):
