@@ -428,8 +428,8 @@ struct Player : View<Player, PlayerLayout> {
 		slot_30 = 0x30,                    // ()
 		slot_34 = 0x34,                    // () -> a unit
 		slot_38 = 0x38,                    // (a, b, other)
-		slot_3c = 0x3c,                    // ()
-		begin_turn = 0x40,                 // () [guess]
+		review_units = 0x3c,               // (): its units woken, disbanded and upgraded (players::review_units)
+		begin_turn = 0x40,                 // (): players::begin_turn
 		slot_44 = 0x44,                    // (a)
 		cities_method_4c = 0x48,           // (): each of its cities' virtual method 0x4c
 		slot_4c = 0x4c,                    // (unit)
@@ -627,6 +627,15 @@ int32_t pact_count(rc::Cpu& c, Player p);
 int32_t alliances_with_count(rc::Cpu& c, Player p, int32_t ally);
 int32_t allies_against_count(rc::Cpu& c, Player p, int32_t e);
 
+// The review of its units at the start of its turn, slot 0x3c
+// (civ3/game/player_turn.cpp, docs/re/players.md, "The player's start of
+// turn").
+void review_units(rc::Cpu& c, Player p);
+// The start of its turn, slot 0x40 (the same file and section): the
+// threat of intruders, its relations' decay, and an AI's grudges, wars and
+// meetings with the people.
+void begin_turn(rc::Cpu& c, Player p);
+
 // The barbarians' new camp on a random tile, on the barbarians
 // (civ3/game/world_turn.cpp, docs/re/map.md, "The world's turn").
 void place_barbarian_camp(rc::Cpu& c, Player p);
@@ -819,3 +828,5 @@ CIV3_NATIVE(thiscall, civ3::players::pact_count, player_pact_count);
 CIV3_NATIVE(thiscall, civ3::players::alliances_with_count, player_alliances_with_count);
 CIV3_NATIVE(thiscall, civ3::players::allies_against_count, player_allies_against_count);
 CIV3_NATIVE(stdcall, civ3::diplomacy::item_lasts, diplomacy_item_lasts);
+CIV3_NATIVE(thiscall, civ3::players::review_units, player_review_units);
+CIV3_NATIVE(thiscall, civ3::players::begin_turn, player_begin_turn);

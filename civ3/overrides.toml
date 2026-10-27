@@ -209,8 +209,9 @@ fighter = { steam = 0x009e9b48, gog = 0x009c7348 }
 # The network game's object (C3X's p_mp_object), whose despawn of a unit the
 # choice of defender asks for (docs/re/combat.md, "Who can defend"), as far
 # as the end of its queue of animations, which a bombard and the zone of
-# control write (civ3/game/animation_queue.cpp): the tester keeps it in one piece, apart.
-mp_object = { steam = 0x00765300, gog = 0x0074af60, size = 0x7a270, apart = true }
+# control write (civ3/game/animation_queue.cpp, its last array ends at
+# 0x7a26c, where the meetings begin): the tester keeps it in one piece, apart.
+mp_object = { steam = 0x00765300, gog = 0x0074af60, size = 0x7a26c, apart = true }
 # The main screen (C3X's p_main_screen_form) and the message log, which a
 # bombard's messages go to; the screen's flag that a tile needs redrawing
 # [guess], and a byte set while the screen shows a battle's animation
@@ -289,6 +290,10 @@ players_at_war = { steam = 0x00a763c8, gog = 0x00a53bc8, size = 0x20 }
 # unit type's move points index the players' (as players_at_war).
 players_race = { steam = 0x00a756b8, gog = 0x00a52eb8 }
 players_contact = { steam = 0x00a76548, gog = 0x00a53d48, size = 0x80 }
+# The first player's power rank and relations' 14th field, from which the
+# start of a player's turn indexes the other's (as players_at_war).
+players_unknown_24 = { steam = 0x00a756bc, gog = 0x00a52ebc }
+players_relations_13 = { steam = 0x00a7587c, gog = 0x00a5307c }
 # The first player's alliances and cities by landmass, from which the
 # diplomacy's queries index the other's (as players_at_war).
 players_alliances = { steam = 0x00a76648, gog = 0x00a53e48, size = 0x80 }
@@ -774,6 +779,15 @@ str_they_returned_flag = { steam = 0x0074c014, gog = 0x0072efcc, size = 19 }
 leader_titles = { steam = 0x00ab810c, gog = 0x00a9590c }
 mp_attacks = { steam = 0x00767490, gog = 0x0074d0f0 }
 mp_host = { steam = 0x007e1fc8, gog = 0x007c7c28 }
+# What the start of an AI's turn leaves for the network's screen player:
+# by the AI's id a flag of a contact (bytes) and from 0xc its kind (dwords,
+# which the flags past 12 players overlap), and the pending deal of a
+# meeting: a flag, the kind, the amount and the AI, three flags and the
+# deal's two lists (TripleList), at 0x14 and 0x24.
+mp_meetings = { steam = 0x007df56c, gog = 0x007c51cc, size = 0x8c }
+mp_pending_deal = { steam = 0x007df6a0, gog = 0x007c5300, size = 0x34 }
+# The TripleList's vtable, which a list on the stack takes.
+triple_list_vtable = { steam = 0x00683b18, gog = 0x00666ac0, size = 4 }
 sight_redraw = { steam = 0x00a4a9c5, gog = 0x00a281c5, size = 1 }
 # The setup's rule that a flag brought home spawns its unit again at its
 # civilization's capital [guess: the name], just before capture_any_flag.
@@ -7057,11 +7071,110 @@ recompiled = true
 [player_begin_turn]
 steam = 0x00448650
 gog = 0x00446840
-recompiled = true
+args = ["ecx=phase-reviewer"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7" }
+states = 2048
+returns = "none"
+level = "native"
 
-[player_begin_turn_3c]
+[player_review_units]
 steam = 0x00447c80
 gog = 0x00445ea0
+args = ["ecx=phase-reviewer"]
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+# What the review of a player's units calls: the network's change of a
+# unit's state and its wake (on the network object), the type a unit's city
+# would upgrade it to (or -1), and whether a city is connected to its
+# owner's capital [guess: by the trade network's path].
+# What the start of an AI's turn calls (docs/re/players.md, "The player's
+# start of turn"): the warning and the threat to a player whose units have
+# come into its territory [guess], the war's choice (#206), a demand
+# [guess], whether it would meet a person (C3X's Leader_ai_would_meet_with),
+# the offers that fill a meeting's two deals (by the diplomacy's kinds 0x18,
+# 2, 0x1a, 0x1d and 0x1e [guess: peace, a treaty, a trade, a demand and a
+# gift]), and the hotseat queue's contact and deal for the person, on the
+# person's player.
+[player_ai_warn_intruder]
+steam = 0x00439c90
+gog = 0x004380f0
+recompiled = true
+
+[player_ai_threaten_intruder]
+steam = 0x00439f00
+gog = 0x00438370
+recompiled = true
+
+[player_ai_choose_war]
+steam = 0x0043b360
+gog = 0x004397f0
+recompiled = true
+
+[player_ai_make_demand]
+steam = 0x0043b5a0
+gog = 0x00439a10
+recompiled = true
+
+[player_ai_would_meet_with]
+steam = 0x00442c00
+gog = 0x00440e10
+recompiled = true
+
+[player_ai_offer_peace]
+steam = 0x0043ee40
+gog = 0x0043d160
+recompiled = true
+
+[player_ai_offer_treaty]
+steam = 0x0043d4b0
+gog = 0x0043b880
+recompiled = true
+
+[player_ai_offer_trade]
+steam = 0x0043f5d0
+gog = 0x0043d8c0
+recompiled = true
+
+[player_ai_offer_demand]
+steam = 0x0043f900
+gog = 0x0043dbc0
+recompiled = true
+
+[player_ai_offer_gift]
+steam = 0x0043fb60
+gog = 0x0043de10
+recompiled = true
+
+[player_queue_ai_contact]
+steam = 0x00577930
+gog = 0x0056b450
+recompiled = true
+
+[player_queue_ai_deal]
+steam = 0x00577980
+gog = 0x0056b4a0
+recompiled = true
+
+[mp_unit_set_state]
+steam = 0x00474cc0
+gog = 0x00472190
+recompiled = true
+
+[mp_unit_wake]
+steam = 0x00474500
+gog = 0x00471a20
+recompiled = true
+
+[unit_upgrade_type]
+steam = 0x005cf040
+gog = 0x005c04a0
+recompiled = true
+
+[city_reaches_capital]
+steam = 0x004b4da0
+gog = 0x004addc0
 recompiled = true
 
 [main_screen_is_human]

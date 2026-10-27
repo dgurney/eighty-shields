@@ -654,7 +654,7 @@ lost, unseen. Neither runs the network game's paths (the tester keeps
 `multiplayer_state` at the image's 0, and the sessions are single-player
 games), so nothing but this reading checks the queue. The tester's whole
 network object
-(`mp_object` with a size and `apart`, 0x7a270 bytes) has a place of its
+(`mp_object` with a size and `apart`, 0x7a26c bytes) has a place of its
 own in its relocated data, which is why that region is 1 MiB: the
 original reaches the queue's arrays both from the object's address and
 from an array's.

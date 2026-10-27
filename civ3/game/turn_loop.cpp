@@ -34,8 +34,6 @@ CIV3_RECOMPILED(date_construct);
 CIV3_RECOMPILED(message_log_refresh);
 CIV3_RECOMPILED(player_reset_unit_animations);
 CIV3_RECOMPILED(player_fortify_unit_animations);
-CIV3_RECOMPILED(player_begin_turn);
-CIV3_RECOMPILED(player_begin_turn_3c);
 CIV3_RECOMPILED(main_screen_is_human);
 CIV3_RECOMPILED(main_screen_refresh_units);
 CIV3_RECOMPILED(player_run_unit_orders);
@@ -263,8 +261,8 @@ void interturn(rc::Cpu& c) {
 			if (!human(p.id()) || game.is_pbem() || multiplayer(c, depth)) {
 				if (game.player_bits() & bit(p.id())) {
 					if (offline_mp() || !human(p.id())) call_at(c, depth, civ3_player_reset_unit_animations, {u32(q)});
-					method_at(c, depth, civ3_player_begin_turn, p.addr);
-					method_at(c, depth, civ3_player_begin_turn_3c, p.addr);
+					direct_at<players::begin_turn>(c, depth, p);
+					direct_at<players::review_units>(c, depth, p);
 					if (offline_mp() || !human(p.id())) {
 						direct_at<players::begin_unit_turns>(c, depth, p);
 						for (uint32_t pass = 0; pass < 2; ++pass) {
@@ -581,8 +579,8 @@ void people_turns(rc::Cpu& c) {
 			}
 		}
 		if (!human_turn) {
-			method_at(c, depth, civ3_player_begin_turn, player(screen).addr);
-			method_at(c, depth, civ3_player_begin_turn_3c, player(screen).addr);
+			direct_at<players::begin_turn>(c, depth, player(screen));
+			direct_at<players::review_units>(c, depth, player(screen));
 			direct_at<players::begin_unit_turns>(c, depth, player(screen));
 			direct_at<save::autosave>(c, depth);
 		}

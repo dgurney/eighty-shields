@@ -235,7 +235,7 @@ the same four) and `_purecall` for the rest.
 | 0x2c, 0x30 | 0x00446ac0, 0x00447290 | 0x00444cc0, 0x00445490 | 0 | |
 | 0x34 | 0x00447530 | 0x00445730 | 0 | returns a unit |
 | 0x38 | 0x0043b420 | 0x004398b0 | 0xc | |
-| 0x3c, 0x40 `begin_turn` **[guess]** | 0x00447c80, 0x00448650 | 0x00445ea0, 0x00446840 | 0 | |
+| 0x3c `review_units`, 0x40 `begin_turn` | 0x00447c80, 0x00448650 | 0x00445ea0, 0x00446840 | 0 | the start of its turn ("The player's start of turn") |
 | 0x44 | 0x0044a3b0 | 0x004484c0 | 4 | the landmass arrays and tiles |
 | 0x48 `cities_method_4c` | 0x0044a690 | 0x00448790 | 0 | each of its cities' virtual method 0x4c |
 | 0x4c, 0x50 | 0x0044a6f0, 0x0044aa20 | 0x004487f0, 0x00448b00 | 4, 0 | |
@@ -1126,7 +1126,7 @@ tester only.
 |---|---|
 | `game_loop(mode)` (0x004ff550 / 0x004f61b0, cdecl) | a new game's main screen (mode 0; 0x521 counts as a loaded game's 0 **[guess]**), the quit and back-to-menu flags cleared, the start's preparations and `game_start(loaded)` (0x0055a5e0, its flag a byte, `no_game_running` set around it), which ends it where it fails. Each start: outside a network game the main screen's and the sound's starts; the history's turn but after a cut person's turn (`human_turn`); the history book's start (0x00548ce0, the year it counts from); outside a network game the windows and the map centred on the main screen's unit or the screen player's start tile (map+0x16c). Then but after a cut turn: the map's turns where scenario+0x84c is set, the map revealed by the GAME's `map_visible`, the debug screen under `debug_mode`, the log's progress, the cursor, each land unit on water loaded into the transport `unit_select_transport` gives, and outside a network game in a hotseat game the master password (`MP_ENTER_ADMIN_PASSWORD` with a text field, on a popup 0x26c0 below the entry esp, into Game+0x15d, or none if cancelled), else the single game's start. The cursor again, the main screen's timer (30000, 5, its callback the recompiled 0x004f7720 / 0x004ee790, pushed by its address), the advisor closed; a network game runs on the network (0x0046bda0); else until the quit flag: the people's turns (again while `human_turn`), `perform_interturn`, and a game end that it brought (`Game::end_kind` from -1) quitting to the menu, else the victory's check (0x004fad70(0)), which ends the loop; then the interface. The windows closed, the sound stopped, the end's screens; back to the menu, it starts again |
 | `game_people_turns()` (0x004fe8c0 / 0x004f5550) | below |
-| `perform_interturn()` (0x004ff290 / 0x004f5ef0) | with the wait cursor (`IDC_WAIT`, the old one back at the end): from player 31 down, each in the game that is an AI, or a person in a play-by-email or network game: its units' animations reset first but for a person outside hotseat (0x004fe2e0), its start of turn (`Leader_begin_turn`, 0x00448650, #198) and 0x00447c80's; an AI's (or in hotseat a person's) units' turns (`player_begin_unit_turns`), around each of two runs of their orders (0x0044ba90 with 0 and 1) the main screen's units refreshed where it is a person to it, the units' animations fortified **[guess]** (0x004fe210) and the messages pumped. Then each player in the game's production phase but a hotseat game's people's (from `players_id`, as the original indexes them), the AIs' diplomacy of the turn (0x00443d00); the plague, the climate, the resources, the two most cultured cities; outside a network game the history book when 1000 years have passed in the first two eras, 500 from the third (`history_years_since`); "begin city net update...", the trade network, the power ranking, the scores' averages, the turn counted up, the history's turn, the map and units' art redrawn and the interface. The quit flag stops it between players, and before the world's turn |
+| `perform_interturn()` (0x004ff290 / 0x004f5ef0) | with the wait cursor (`IDC_WAIT`, the old one back at the end): from player 31 down, each in the game that is an AI, or a person in a play-by-email or network game: its units' animations reset first but for a person outside hotseat (0x004fe2e0), its start of turn (`player_begin_turn`, 0x00448650) and the review of its units (`player_review_units`, 0x00447c80, "The player's start of turn"); an AI's (or in hotseat a person's) units' turns (`player_begin_unit_turns`), around each of two runs of their orders (0x0044ba90 with 0 and 1) the main screen's units refreshed where it is a person to it, the units' animations fortified **[guess]** (0x004fe210) and the messages pumped. Then each player in the game's production phase but a hotseat game's people's (from `players_id`, as the original indexes them), the AIs' diplomacy of the turn (0x00443d00); the plague, the climate, the resources, the two most cultured cities; outside a network game the history book when 1000 years have passed in the first two eras, 500 from the third (`history_years_since`); "begin city net update...", the trade network, the power ranking, the scores' averages, the turn counted up, the history's turn, the map and units' art redrawn and the interface. The quit flag stops it between players, and before the world's turn |
 | `player_begin_unit_turns()` (0x0056d350 / 0x00561220) | each of its units' `unit_start_turn`, but in a network game those with +0x22c set **[guess: the network holds them]** |
 | `world_mark_culture_leaders()` (0x004fe3b0 / 0x004f5040) | the cities' status bit 8 cleared; then among those of a culture a turn (+0x13c) above 2, the city of most culture toward its own owner and the next of another owner (the second replaced only by a city of another owner than the first's, as the original keeps it) set it **[guess: what it marks]** |
 | `game_power_ranking()` (0x00443d70 / 0x00441f80, on the game, which it reads at its addresses) | the best bombard, attack and defence of the unit types some player in the game has, by land, sea and air (at least 1); each player in the game's points: its treasury / (its cities + 1), 200 a city and one, its culture's +0x24 (not below 0), its techs (+0x1a0) × its cities × 10, 20 for each strategic and 10 for each luxury resource of each of its cities, each unit type's 20 × bombard / the best + 40 × attack / the best + 40 × defence / the best of its kind × its units of it, 100 a unit of ability 0x10, and 200 an improvement but a great wonder that `player_has_wonder` (0x00566420) gives. Its rank (`unknown_24`, 31 the most, the first among equals ahead) and points (`unknown_28`); the game's players by rank (Game+0xbc) |
@@ -1162,6 +1162,113 @@ The tester runs them on stubs in the production phase's world, with a
 hotseat or play-by-email game now and then, passwords and the text given.
 Every session reaches `perform_interturn`, `game_people_turns`,
 `game_power_ranking` and the date; `game_loop` runs once a session.
+
+## The player's start of turn
+
+The player's vtable slots 0x40 and 0x3c, which `perform_interturn` calls
+for each player before its units move (`civ3/game/player_turn.cpp`, native
+in both releases), read from Steam's disassembly; GOG's is the same code
+and frames but for the compilers' arrangement of registers. There is one
+player vtable (0x00689c24 / 0x0066cb38), so the AI's and the person's are
+the same functions, which test `Game::human_players` where they differ.
+Both do nothing for the barbarians.
+
+`player_review_units()` (slot 0x3c, 0x00447c80 / 0x00445ea0, depth 0x1c):
+
+1. For the screen's player, where the preferences (Game+0x20) have 0x4000
+   or 0x8000 **[guess: wake sentries on an enemy near, or in sight]**, each
+   of its units of a person's that is not automated, in a state of none of
+   0, 1, 0xf and 2 to 14, whose enemy scan (`player_find_enemy_near`, radius
+   9, its flags 1, 0, 1, 1, 0 for 0x4000 and 1, 1, 0, 1, 0 for 0x8000) finds
+   an enemy is stopped: `unit_set_state(0)`, or in a network game the
+   network's (0x00474cc0, `mp_unit_set_state`).
+2. Each of its fortified or sentried (states 1 and 0xf) units of status
+   0x180 whose scan (by status 0x100) finds one is woken (`unit_wake`; in a
+   network game a person's through the host's 0x00474500, `mp_unit_wake`).
+3. With fewer than 0x200 cities in use, flag 4 of the player is whether a
+   tile of the map, in their order, is a site for a city of its
+   (`game_city_site_ok` above 0).
+4. Its slot 0x44 with whether a game draw of 6 is 0 (a byte, which slot
+   0x44 reads as one).
+5. For an AI only: in debt (its income, `player_compute_income`, below 0,
+   and every fourth turn or more than its treasury), without spare support,
+   researching a tech at more turns than the RULE's least, at a tax rate
+   above science and at war with no one (`player_war_count(1)`), the unit
+   its slot 0x34 names is disbanded. At war with no one, while it has more
+   offensive units (`units_by_strategy[0]`) than a quarter of its cities and
+   one, each offensive unit in a city that is no army's, of none of
+   abilities 7, 0x11 and 0x16, that its city would not upgrade
+   (0x005cf040, `unit_upgrade_type`, -1), where the city has as many
+   defenders as its slot 0x5c asks (`count_units_at(3, 1)`) and the type of
+   its slot 0x1c attacks more than twice it, or as much with more moves
+   (`unit_type_max_move_points` for the player), is disbanded; the same of
+   its naval units (strategy 8) against the type that the slot 0x24 of the
+   first of its cities on a sea of more than 20 tiles connected to the
+   capital (0x004b4da0, `city_reaches_capital` **[guess]**) names, where a
+   quarter of that type's attack and defence is above its own and a ship
+   escorting another is in a city.
+6. Its units offered an upgrade (unit slot 0x44): those of the defensive
+   strategy, then the offensive, then those of strategies 8, 10, 11 and 17,
+   then all where its treasury is above 16 by city and 1000 over its count
+   of small wonders of flag 8 **[guess: Leonardo's Workshop]**.
+
+`player_begin_turn()` (slot 0x40, 0x00448650 / 0x00446840, depth 0xd4;
+its two deals' lists, TripleLists on the stack at 0xb0 and 0x9c below the
+entry esp, and an offer's amount at 0xa0 (GOG's at 0xb4), which the
+functions it calls take by address):
+
+1. The threat of each unit it sees (`unit_is_visible_to(id, 0)`) in its
+   territory (tile slot 0x98) toward the unit's owner (the barbarians for
+   one of hidden nationality), where it or the owner is a person, it is at
+   peace with the owner and has contact: on water 0x20 for a military unit
+   (an attack or defence above 0, a bombard without ability 3, or
+   `unit_has_military_ability`) else 4; on land, by the steps to its
+   nearest city on that landmass (`find_nearest_city`, which leaves them in
+   `nearest_city_steps`), next to it 0x100 or 0x20, else 0x80 or 0x10.
+2. Toward each player in the game, the contact's bits 8 and 0x10 cleared;
+   at peace, a threat adds to `unknown_db0` (bit 4 where it was 0, bit 8,
+   and 0x10 from 0x200 on, without a right of passage), and no threat
+   halves it.
+3. Toward each other player in the game, the 19 relations fall by one at
+   draws of 0x80, 0x100, 0x200, 0x200, 0x20, 4, 0x40, 0x20, 0x20, (the
+   tenth by ten above ten), 0x10, 0x400, 0x100, 2, (the fifteenth to 0),
+   0x400, 0x400, 0x80 and 0x20.
+4. For an AI: its grudge (`unknown_c30`) toward each player it has contact
+   with halves where its power rank (`unknown_24`) is above the other's,
+   they share no landmass or its relation 13 is below the other's toward
+   it, else grows by (32 − its rank) / (33 − the other's) while below ten
+   times the other's cities; `unknown_b30` and `unknown_bb0` fall by one.
+   The intruders (contact bits 2, 0x10 and 4) bring its slot 0x74, a
+   threat (0x00439f00) or a warning (0x00439c90) **[guess]**, or for a
+   person in a network game a note for the screen's person
+   (`mp_meetings`), in hotseat a queued contact (0x00577930). Then the
+   war's choice (0x0043b360, #206) behind draws by its rank, the
+   difficulty, its civilization's aggression (RACE slot 0x20), its wars,
+   anarchy, a site for a city on the capital's landmass, its government's
+   war weariness, its units by strategy and its gold; its slot 0x78 toward
+   a quarter of the AIs it has contact with; and at a draw of 8 a meeting
+   with each person it has contact with, has not acted toward and would
+   meet (0x00442c00): peace at war (0x0043ee40, kind 0x18); else a treaty
+   (0x0043d4b0, kind 2) behind draws by the ranks, the relation and its
+   attitude (slot 0x84) and aggression, a demand (0x0043b5a0), a trade
+   (0x0043f5d0, kind 0x1a, at the C runtime's `rand() % 3` 0), a demand of
+   an amount (0x0043f900, 0x1d, at `rand() % 2` 0) or a gift (0x0043fb60,
+   0x1e, after a `rand()`). The person gets it through the hotseat queue
+   (0x00577980), the network's pending deal (`mp_pending_deal`, the two
+   lists copied by `triple_list_append`, one deal at a time) or the
+   diplomacy screen (`diplomacy_form_do_diplomacy`); `unknown_b30` is then
+   0x20.
+5. Its slot 0x70, and the two lists destroyed.
+
+The tester runs them in a production phase's world with the players'
+diplomacy, a unit list of whole units with a vtable of callbacks, the
+cities' slots, the civilization's aggression, people among the others and
+a hotseat game now and then (`city_turn.py`, `phase-reviewer`), which the
+data region holds only with the BIG region's room (`WIDE_KINDS`). The
+offers' flags are bytes, which the original pushes from `sete` over
+`is_multiplayer`'s eax and its callees read as chars. Two paths are seldom
+reached: a threat's sum of exactly 0x200 and the network's pending deal
+of a treaty.
 
 ## The turn's rare events
 
