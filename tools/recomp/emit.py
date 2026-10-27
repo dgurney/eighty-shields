@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from collections import Counter, defaultdict
 
+from . import registers
 from .cfg import Program, RecompileError
 from .lift import FunctionLifter
 from .overrides import Override, check as check_overrides, load as load_overrides
@@ -200,10 +201,37 @@ def heap_functions(path: str, release: str) -> dict[int, str]:
     return out
 
 
+# The returns of overrides.toml as the shadow check's (rc::ShadowReturns).
+SHADOW_RETURNS = {"none": "none", "al": "al", "ax": "ax", "eax": "eax", "edx:eax": "edx_eax", "st0": "st0"}
+
+
+def write_originals(f, prefix: str, ovs: list) -> None:
+    """The table of the hand-written functions' originals (emit_module's
+    `originals`): each one's name, entry, original, where its result is,
+    the parts of eax, ecx and edx it keeps (registers.parse's bits) and the
+    bytes of its frame that later code reads, at offsets from its entry esp
+    (overrides.toml, kept.json)."""
+    for ov in ovs:
+        f.write(f"void {prefix}_orig_{ov.name}(rc::Cpu& c);\n")
+    f.write("\n")
+    for k, ov in enumerate(ovs):
+        frame = ", ".join(f"{{0x{off & 0xFFFFFFFF:x}u, {n}u}}" for off, n in ov.keeps_frame) or "{0u, 0u}"
+        f.write(f"static const rc::MemRange {prefix}_kept_{k}[] = {{{frame}}};\n")
+    f.write(f"\nextern const rc::ShadowDesc {prefix}_originals[] = {{\n")
+    for k, ov in enumerate(ovs):
+        regs = registers.parse(ov.keeps_registers)
+        f.write(f"    {{{cstr(ov.name)}, 0x{ov.entry:08x}u, {prefix}_orig_{ov.name}, "
+                f"rc::ShadowReturns::{SHADOW_RETURNS.get(ov.returns, 'eax')}, 0x{regs:x}u, {prefix}_kept_{k}, "
+                f"{len(ov.keeps_frame)}u}},\n")
+    f.write("};\n")
+    f.write(f"extern const uint32_t {prefix}_original_count = {len(ovs)}u;\n\n")
+
+
 def emit_module(prog: Program, prefix: str, out_dir: str, overrides: dict[int, Override] | None = None,
                 insns_per_file: int = 12000, audit: bool = False, coverage: bool = False,
                 dropped: set[int] = frozenset(), traps: set[int] = frozenset(),
-                unhashed: list[tuple[int, int]] = (), heap: dict[int, str] | None = None) -> dict:
+                unhashed: list[tuple[int, int]] = (), heap: dict[int, str] | None = None,
+                originals: bool = False) -> dict:
     """Overridden functions (overrides.py) get a declaration and a dispatch
     entry, but no body: the hand-written code defines them. The recompiled
     functions that overrides.py names keep theirs, under that name. The
@@ -213,7 +241,10 @@ def emit_module(prog: Program, prefix: str, out_dir: str, overrides: dict[int, O
     descriptor lists for the state hash to leave out. `audit` adds the stack
     audit's hooks, and the heap audit's to the functions of `heap` (entry ->
     role, heap_functions), and `coverage` a counter of each function's calls
-    (rc/coverage.h)."""
+    (rc/coverage.h). With `originals` each hand-written function's original
+    is recompiled too, as `<prefix>_orig_<name>`, which calls what the
+    original calls (the hand-written functions among it), and the module
+    has a table of them for the shadow check (civ3/state/shadow.cpp)."""
     os.makedirs(out_dir, exist_ok=True)
     overrides = overrides or {}
     hand_written = {va for va, ov in overrides.items() if not ov.recompiled}
@@ -246,6 +277,12 @@ def emit_module(prog: Program, prefix: str, out_dir: str, overrides: dict[int, O
         return (f"void {mod.fname(va)}(rc::Cpu& c);\n" if va in hand_written else "") + \
             f"void {mod.callee(va)}(rc::Cpu& c) {{ {mod.fname(va)}(c); }}\n"
 
+    # The originals the shadow check can run: those whose code calls or
+    # jumps to nothing of the dropped libraries, which is not recompiled.
+    def reaches_dropped(fn) -> bool:
+        return any(t in dropped for t in fn.calls) or any(
+            b.kind in ("tail", "tailcc") and b.target in dropped for b in fn.blocks.values())
+    shadowed = {fn.entry for fn in funcs if fn.entry in hand_written and not reaches_dropped(fn)} if originals else set()
     warnings = list(prog.warnings)
     for fn in funcs:
         warnings += [f"{fn.entry:08x}: {r}" for r in fn.trap_reasons]
@@ -277,6 +314,10 @@ def emit_module(prog: Program, prefix: str, out_dir: str, overrides: dict[int, O
         n = sum(len(b.insns) for b in fn.blocks.values())
         cur_n += n
         if fn.entry in hand_written:
+            if originals and fn.entry in shadowed:
+                fl = lifters[fn.entry]
+                cur.append(fl.lift(f"{prefix}_orig_{overrides[fn.entry].name}"))
+                warnings += fl.warnings
             cur.append(thunk(fn.entry))
         elif fn.entry in traps:
             cur.append(f"void {mod.fname(fn.entry)}(rc::Cpu& c) {{\n    rc::trap(c, 0x{fn.entry:08x}u, "
@@ -320,6 +361,8 @@ def emit_module(prog: Program, prefix: str, out_dir: str, overrides: dict[int, O
         if not unhashed:
             f.write("    {0, 0},\n")
         f.write("};\n\n")
+        if originals:
+            write_originals(f, prefix, [overrides[fn.entry] for fn in funcs if fn.entry in shadowed])
         f.write(f"const rc::ModuleDesc {prefix}_module = {{\n")
         f.write(f"    {cstr(os.path.basename(img.path))}, {cstr(img.md5)},\n")
         f.write(f"    {img.file_size}ull, 0x{img.fnv1a:016x}ull,\n")

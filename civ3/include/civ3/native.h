@@ -142,11 +142,12 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 		rc::wr32(c.mem, c.esp, rc::return_to_host);
 		for (uint32_t i = 0; i < stack_args; ++i) rc::wr32(c.mem, c.esp + 4 + 4 * i, guest[i + (this_in_ecx ? 1 : 0)]);
 		if (this_in_ecx) c.ecx = guest[0];
-#ifdef CIV3_TESTER
+#if defined(CIV3_TESTER) || defined(CIV3_SHADOW)
 		// Through the adapter, or what takes its place: the stub of a
 		// function that needs the rest of the process (the allocator), or a
-		// planted bug (tools/recomp/tests/gen_overrides.py). Its result is
-		// where the adapter leaves it, as a direct call leaves it.
+		// planted bug (tools/recomp/tests/gen_overrides.py), or in the
+		// shadow build the shadow check (civ3/state/shadow.cpp). Its result
+		// is where the adapter leaves it, as a direct call leaves it.
 		adapter_of<Fn>(c);
 		c.esp = esp;
 		if constexpr (in_st0) {

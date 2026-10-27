@@ -113,6 +113,12 @@ option(CIV3_STACK_AUDIT "Log reads of dead stack and of registers other function
 # calls, which CIV3R_COVERAGE=<file> writes at exit, for finding the code
 # the golden master's sessions run.
 option(CIV3_COVERAGE "Count the calls of each recompiled and hand-written function" OFF)
+# The shadow check (docs/ARCHITECTURE.md, "Testing aids"): the hand-written
+# functions' originals are recompiled too, and each call of those that
+# CIV3R_SHADOW names runs both from the same state and compares what they
+# leave (civ3/state/shadow.cpp). Slow where it shadows; for finding where a
+# hand-written function differs in the golden master's sessions.
+option(CIV3_SHADOW "Run the originals of chosen hand-written functions beside them and compare" OFF)
 # The warnings of the hand-written code, which fail the build: a warning
 # there has hidden a bug that only one host's build compiles (an is_dir
 # that called itself in the POSIX build). The generated code is built
@@ -264,6 +270,14 @@ if(CIV3_STACK_AUDIT)
 endif()
 if(CIV3_COVERAGE AND CIV3_OVERRIDES)
 	target_compile_definitions(handwritten PRIVATE CIV3_COVERAGE)
+endif()
+if(CIV3_SHADOW AND CIV3_OVERRIDES)
+	target_compile_definitions(handwritten PRIVATE CIV3_SHADOW)
+	add_library(shadow OBJECT civ3/state/shadow.cpp)
+	target_include_directories(shadow PRIVATE civ3/include hle/include ${RECOMP_OUT}/civ3)
+	target_link_libraries(shadow PRIVATE rcruntime)
+	target_compile_options(shadow PRIVATE ${CIV3_WARNINGS})
+	target_link_libraries(Civ3Remaster PRIVATE shadow)
 endif()
 # Exported symbols give trap backtraces the generated function names.
 set_target_properties(Civ3Remaster PROPERTIES ENABLE_EXPORTS ON)

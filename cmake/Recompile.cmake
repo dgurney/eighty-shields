@@ -49,12 +49,15 @@ function(recompile_module prefix input metadata)
 	if(CIV3_COVERAGE)
 		list(APPEND extra_args --coverage)
 	endif()
+	if(CIV3_SHADOW AND arg_OVERRIDES)
+		list(APPEND extra_args --shadow)
+	endif()
 	# The stamp holds the input's MD5, so switching installs regenerates even
 	# when the other install's files are older than the stamp, and the
-	# overrides list, the audit and coverage, so turning any of them on or off
-	# does too.
+	# overrides list, the audit, coverage and the shadow check, so turning any
+	# of them on or off does too.
 	file(MD5 "${input}" input_md5)
-	set(stamp_text "${input_md5} ${arg_OVERRIDES} ${arg_NAMES} ${CIV3_STACK_AUDIT} ${CIV3_COVERAGE}")
+	set(stamp_text "${input_md5} ${arg_OVERRIDES} ${arg_NAMES} ${CIV3_STACK_AUDIT} ${CIV3_COVERAGE} ${CIV3_SHADOW}")
 	set(stale FALSE)
 	if(NOT EXISTS "${stamp}")
 		set(stale TRUE)

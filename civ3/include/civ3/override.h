@@ -244,13 +244,25 @@ inline uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initia
 #define CIV3_COVERAGE_HIT(name)
 #endif
 
+// The shadow build (CIV3_SHADOW, civ3/state/shadow.cpp) runs `civ3_<name>`
+// through the shadow check, which runs the original beside it where
+// CIV3R_SHADOW names it.
+#ifdef CIV3_SHADOW
+namespace civ3::shadow {
+void run(::rc::Cpu& c, const char* name, ::rc::HostFn hand_written);
+}
+#define CIV3_SHADOW_RUN(name, c) ::civ3::shadow::run(c, #name, CIV3_CAT(wrap_, name))
+#else
+#define CIV3_SHADOW_RUN(name, c) CIV3_CAT(wrap_, name)(c)
+#endif
+
 // `civ3_<name>`, which runs the body that follows (the wrapper of a macro
 // below).
 #define CIV3_ENTRY(name)                                                                           \
 	static void CIV3_CAT(wrap_, name)(::rc::Cpu & c);                                               \
 	CIV3_DEFINE void CIV3_CAT(civ3_, name)(::rc::Cpu & c) {                                         \
 		CIV3_COVERAGE_HIT(name)                                                                     \
-		CIV3_CAT(wrap_, name)(c);                                                                   \
+		CIV3_SHADOW_RUN(name, c);                                                                   \
 	}                                                                                               \
 	CIV3_TESTER_ENTRY(name)                                                                         \
 	static void CIV3_CAT(wrap_, name)(::rc::Cpu & c)

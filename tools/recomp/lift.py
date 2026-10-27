@@ -423,9 +423,11 @@ class FunctionLifter:
 
     # ------------------------------------------------------------- emission
 
-    def lift(self) -> str:
+    def lift(self, name: str | None = None) -> str:
+        """The function's C++, named `name` rather than its own (the
+        original of a hand-written function, emit.py's `originals`)."""
         fn = self.fn
-        name = self.mod.fname(fn.entry)
+        name = name or self.mod.fname(fn.entry)
         framed = self.framed = bool(fn.resumes) or fn.entry in self.prog.return_frames
         if not framed:
             hdr = [f"// {fn.name}", f"void {name}(rc::Cpu& c) {{", "    RC_LOCALS;"]

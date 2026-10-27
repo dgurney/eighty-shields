@@ -850,6 +850,26 @@ struct ModuleDesc {
 	uint32_t unhashed_count;
 };
 
+// Where a hand-written function leaves its result (overrides.toml's
+// `returns`), as the shadow check compares it.
+enum class ShadowReturns : uint8_t { none, al, ax, eax, edx_eax, st0 };
+
+// A hand-written function's original, recompiled for the shadow check
+// (CIV3_SHADOW, civ3/state/shadow.cpp): its name, entry and code, where it
+// leaves its result, the parts of eax, ecx and edx that later code reads
+// (three bits each: the low byte, the high byte and the upper half) and the
+// bytes of its frame that later code reads, at offsets from its entry esp
+// (`frame` of them; the recompiler's table, tools/recomp/emit.py).
+struct ShadowDesc {
+	const char* name;
+	uint32_t entry;
+	HostFn original;
+	ShadowReturns returns;
+	uint32_t keeps_registers;
+	const MemRange* frame;
+	uint32_t frame_count;
+};
+
 } // namespace rc
 
 // Register file as C++ locals; synchronised with the context around calls.

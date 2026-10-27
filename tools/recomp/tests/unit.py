@@ -251,12 +251,12 @@ class SwitchCopy(unittest.TestCase):
         self.assertEqual(info[6], {3: CASES})
 
 
-def emitted(prog: Program, overrides: dict[int, Override] | None = None) -> str:
+def emitted(prog: Program, overrides: dict[int, Override] | None = None, originals: bool = False) -> str:
     """Discover and emit the program; its generated C++ (with the module's
     table, when there are overrides)."""
     prog.discover()
     with tempfile.TemporaryDirectory() as out:
-        emit_module(prog, "ut", out, overrides)
+        emit_module(prog, "ut", out, overrides, originals=originals)
         parts = []
         for name in sorted(os.listdir(out)):
             if "_part_" in name or overrides and name.endswith(("_module.cpp", "_funcs.h")):
@@ -493,6 +493,21 @@ class Overrides(unittest.TestCase):
         self.assertIn(f"void ut_helper(rc::Cpu& c);\nvoid ut_{HELPER:08x}(rc::Cpu& c) {{ ut_helper(c); }}", code)
         self.assertIn(f"{{0x{HELPER:08x}u, ut_helper}},", code)
         self.assertNotIn("void ut_helper(rc::Cpu& c) {", code)
+
+    def test_originals(self):
+        # The shadow build's: the hand-written function's original too, under
+        # a name of its own, and the table of them with where the result is,
+        # what later code reads of ecx and edx and of its frame.
+        prog = Program(image({TEXT: call(TEXT, HELPER) + b"\xc3", HELPER: b"\xc3"}), metadata())
+        ov = {HELPER: Override("helper", HELPER, (), "al", keeps_frame=((-8, 4),), keeps_registers=("edx",))}
+        code = emitted(prog, ov, originals=True)
+        self.assertIn("void ut_orig_helper(rc::Cpu& c) {", code)
+        self.assertIn(f"void ut_helper(rc::Cpu& c);\nvoid ut_{HELPER:08x}(rc::Cpu& c) {{ ut_helper(c); }}", code)
+        self.assertIn("static const rc::MemRange ut_kept_0[] = {{0xfffffff8u, 4u}};", code)
+        self.assertIn(f"{{\"helper\", 0x{HELPER:08x}u, ut_orig_helper, rc::ShadowReturns::al, 0x1c0u, ut_kept_0, 1u}},",
+                      code)
+        self.assertIn("extern const uint32_t ut_original_count = 1u;", code)
+        self.assertNotIn("ut_orig_helper", emitted(prog, ov))
 
     def test_other_files_unchanged(self):
         # call HELPER; call OTHER; ret, a file per function: hand-writing

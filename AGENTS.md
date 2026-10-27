@@ -114,6 +114,12 @@ configure a second build with `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=cla
 - Coverage of the golden master: `tools/tests/coverage.sh <build> <out>` on a
   `-DCIV3_COVERAGE=ON` build lists what its sessions run, and the hand-written
   functions they don't reach.
+- The shadow check: `tools/tests/shadow.sh <build> <out> <function>,...` on a
+  `-DCIV3_SHADOW=ON` build runs each named hand-written function beside its
+  original at every call in the golden master's sessions and compares what
+  they leave (docs/ARCHITECTURE.md, "Testing aids"). Use it for the functions
+  whose tester worlds are hard to make (those high in the call graph), beside
+  the `overrides` suite.
 - Recompiler instruction tests: `tools/recomp/tests/` (differential against Unicorn;
   `--game ../game_gog` for GOG).
 

@@ -53,6 +53,9 @@ def main(argv=None) -> int:
     ap.add_argument("--stack-audit", action="store_true",
                     help="tell the stack audit (rc/audit.h) what the code reads and writes")
     ap.add_argument("--coverage", action="store_true", help="count each function's calls (rc/coverage.h)")
+    ap.add_argument("--shadow", action="store_true",
+                    help="also recompile the hand-written functions' originals, for the shadow check "
+                         "(civ3/state/shadow.cpp)")
     ap.add_argument("--names", help="an overrides list (civ3/overrides.toml) whose functions are not overridden, "
                                      "for the names of its globals and imports, and the heap audit's functions")
     ap.add_argument("--cache", help="take the output from this directory if a run with the same inputs kept it "
@@ -64,7 +67,8 @@ def main(argv=None) -> int:
 
         key = cache.key({"input": args.input, "metadata": args.metadata, "overrides": args.overrides,
                          "names": args.names},
-                        [f"prefix={args.prefix}", f"stack-audit={args.stack_audit}", f"coverage={args.coverage}"])
+                        [f"prefix={args.prefix}", f"stack-audit={args.stack_audit}", f"coverage={args.coverage}",
+                         f"shadow={args.shadow}"])
         line = cache.restore(args.cache, key, args.out)
         if line is not None:
             print(f"{line} (kept in {args.cache})")
@@ -93,7 +97,8 @@ def main(argv=None) -> int:
         listed = args.overrides or args.names
         heap = heap_functions(listed, release) if args.stack_audit and listed else None
         stats = emit_module(prog, args.prefix, args.out, ovr, audit=args.stack_audit, coverage=args.coverage,
-                            dropped=dropped.gone, traps=dropped.traps, unhashed=unhashed, heap=heap)
+                            dropped=dropped.gone, traps=dropped.traps, unhashed=unhashed, heap=heap,
+                            originals=args.shadow)
         if listed:
             # The named globals and imports that hand-written code uses.
             names = overrides.names(listed, release, img)

@@ -1710,6 +1710,35 @@ functions and sites of both releases.
   they run, with each listed frontier function's calls, and the hand-written
   functions that no session reaches, which the golden master doesn't check.
   The `overrides` suite tests those all the same.
+- The shadow check: a build configured with `-DCIV3_SHADOW=ON` also
+  recompiles the hand-written functions' originals (the recompiler's
+  `--shadow`: `civ3_orig_<name>`, and a table of them with where each leaves
+  its result and what later code reads of its registers and frame,
+  `rc::ShadowDesc`), and each call of the functions that `CIV3R_SHADOW`
+  names (`all` for every one) runs both from the same state in the game
+  being played (`civ3/state/shadow.cpp`): the hand-written function first,
+  whose outcome the game goes on with, then from a snapshot of the memory
+  the game state lives in (the exe's data, the heaps, VirtualAlloc's memory
+  and the stack) the original, and what they leave is compared: that
+  memory but for the stack below the esp the function returns with and the
+  dropped libraries' bytes, and the callee-saved registers, the result and
+  what `kept.json` says later code reads. A call in which the hand-written
+  function calls a host function with effects outside guest memory
+  (`rc::host_calls`, which leaves out the heaps, critical sections,
+  thread-local slots and the last error) is not compared, so that nothing
+  outside happens twice; a call that grows the memory is not compared
+  either. A shadowed call in another's hand-written run is compared too; in
+  an original's run the callees run as they are. `CIV3R_SHADOW_LOG=<file>`
+  takes a line per call that differs, with its bytes and registers, and a
+  summary by function at exit; `CIV3R_SHADOW_LIMIT=<n>` compares n calls of
+  each at most (1000). With `SHADOW_DIR` set, `golden.sh` keeps each
+  session's report there as `<session>.txt`; `tools/tests/shadow.sh <build>
+  <out> <function>,... [--sessions=...]` does that, sums up the reports
+  and fails where a call differs. Where the `overrides` suite's states are
+  made up and so are the worlds of the functions high in the call graph
+  (the turn, a player's start of turn), these are the states of real games,
+  in which a function runs on the whole game it reads; a path that no
+  session reaches stays the suite's alone.
 - Guest traps print the guest address, registers, stack and a host
   backtrace. Generated function names (`civ3_00412345`) map directly to
   addresses in the Ghidra project.

@@ -222,6 +222,14 @@ cases without crashing passes it, and what covers that is the planted
 bugs of the self-check (below), each of which a reachable state must
 catch.
 
+A function high in the call graph (a turn, a player's start of turn)
+reads most of the game, and a world for it is mostly made-up state that
+fills the data region and reaches what no game reaches. Such a function is
+checked in the states of real games too, by the shadow check
+(`docs/ARCHITECTURE.md`, "Testing aids", `tools/tests/shadow.sh`), which
+runs it beside its original at each call in the golden master's sessions;
+its tests here are then for the paths that no session takes.
+
 ## Known differences
 
 Where the recompiled code differs from the CPU by design (x87 values as
