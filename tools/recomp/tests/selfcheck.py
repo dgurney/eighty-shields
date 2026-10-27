@@ -1109,8 +1109,8 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"""),
     ("autosave", "keeps the autosave of the turn after the last it removes", planted_source(
         os.path.join("game", "save.cpp"), ("if (oldest > 0) {", "if (oldest > 1) {", 1))),
     ("autosave", "removes the autosave of the turn after the oldest", planted_source(
-        os.path.join("game", "save.cpp"), ("{static_cast<uint32_t>(oldest)}", "{static_cast<uint32_t>(oldest + 1)}",
-                                           1))),
+        os.path.join("game", "save.cpp"), ("direct_at<date::set_turn>(c, depth, date, oldest)",
+                                           "direct_at<date::set_turn>(c, depth, date, oldest + 1)", 1))),
     ("remove_autosaves", "removes the names it finds outside the folder", planted_source(
         os.path.join("game", "save.cpp"), ("folder + std::string(data.name().get())",
                                            "std::string(data.name().get())", 1))),
