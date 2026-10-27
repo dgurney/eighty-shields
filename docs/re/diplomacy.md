@@ -168,7 +168,7 @@ writers name some (a scan of the stores into the array in the Steam exe;
 | 0 | | `Leader_declare_war` (every declaration: the victim's toward the aggressor) | 4 times; slot `relation_score` reads it both ways |
 | 1 | `deals_broken` **[guess]** | 0x0050a440 (a war's end of every deal, counting those still running in the other's `relations[it][1]`), 0x0050d6b0 (a deal broken) | 4 times, at most 8 |
 | 2 | | `Leader_make_peace` (0x0050c230) | 8 times, at most 16 |
-| 3 | `wars_declared` **[guess]** | `Leader_declare_war` (0x0050bbb0: only where one of the aggressor's units that the victim sees is in the victim's territory, under the victim's right of passage or a threat of 0x200; field 0 counts every declaration) | twice, at most 4 |
+| 3 | `sneak_attacks` **[guess: the game's sneak attacks]** | `Leader_declare_war` (0x0050bbb0: only where one of the aggressor's units that the victim sees is in the victim's territory, under the victim's right of passage or a threat of 0x200; field 0 counts every declaration) | twice, at most 4 |
 | 4 | | 0x0050c950 (a spy caught); `Leader_declare_war` reads it: 0 makes a declaration of reason 0 weigh on war weariness | 4 times |
 | 5 | | 0x005c3bf0, `unit_may_declare_war` (0x005c3f50) | at most 10 |
 | 6 | | `DiploForm_do_diplomacy` (0x0050fd30) | twice |
@@ -242,9 +242,8 @@ the reason of the pact's other member plus 2.
 The relation fields these change ("The relations"): 0, every war declared
 on the player; 1 (`deals_broken`), the deals with it that a war broke
 while they ran; 2, the alliances' and pacts' deals with it a peace broke
-while they ran; 3 (`wars_declared`), the wars it declared while its units
-were in the other's territory **[guess: incursions; 0 is the one that counts
-every declaration]**; 4, read here only: 0 makes a declaration of reason 0
+while they ran; 3 (`sneak_attacks`), the wars it declared while its units
+were in the other's territory (0 counts every declaration); 4, read here only: 0 makes a declaration of reason 0
 weigh on the war weariness **[guess: provocations]**; 13 (`aggression`) and
 14 (`aggression_now`), which the peace halves and clears. The war weariness toward a player is `unknown_cb0`;
 `unknown_bb0` is set to a grudge **[guess]** by both; `unknown_db0` is the

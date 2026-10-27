@@ -48,7 +48,7 @@ using rc::Cpu;
 constexpr uint32_t player_size = sizeof(Player::Layout);
 constexpr uint32_t relation_row = 19 * 4;
 // The relations' fields (Player::Relation) that these read by name.
-constexpr uint32_t r_deals_broken = Player::deals_broken, r_wars_declared = Player::wars_declared,
+constexpr uint32_t r_deals_broken = Player::deals_broken, r_sneak_attacks = Player::sneak_attacks,
                    r_aggression = Player::aggression, r_aggression_now = Player::aggression_now,
                    r_units_lost = Player::units_lost, r_threats = Player::threats;
 // The contact's bits of intruders: present, and a threat (player_turn.cpp).
@@ -168,7 +168,7 @@ int32_t attitude_toward(Cpu& c, Player p, int32_t other, bool alone) {
 	s = plus(s, times(r(0), 4));
 	s = plus(s, at_most(times(r(r_deals_broken), 4), 8));
 	s = plus(s, at_most(times(r(2), 8), 16));
-	s = plus(s, plus(at_most(times(r(r_wars_declared), 2), 4), times(r(4), 4)));
+	s = plus(s, plus(at_most(times(r(r_sneak_attacks), 2), 4), times(r(4), 4)));
 	const int32_t f5 = at_most(r(5), 10);
 	s = plus(s, plus(static_cast<int32_t>(u32(times(r(6), 2)) - u32(r(7)) + u32(r(8))), f5));
 	s = static_cast<int32_t>(u32(s) - u32(at_most(r(9) / 10, 10)));
@@ -232,7 +232,7 @@ int32_t attitude_toward(Cpu& c, Player p, int32_t other, bool alone) {
 		int32_t v = at_most(their_relation(c, q, other, 0), 2);
 		v = plus(v, at_most(their_relation(c, q, other, r_deals_broken), 2));
 		v = plus(v, at_most(their_relation(c, q, other, 2), 3));
-		v = plus(v, at_most(their_relation(c, q, other, r_wars_declared), 1));
+		v = plus(v, at_most(their_relation(c, q, other, r_sneak_attacks), 1));
 		v = plus(v, at_most(their_relation(c, q, other, 16), 8));
 		v = plus(at_most(their_relation(c, q, other, r_units_lost), 1), v);
 		const auto affinity = static_cast<int32_t>(call_virtual(c, p.addr, Player::compare_races, {u32(q)}));

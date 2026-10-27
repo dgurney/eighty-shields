@@ -407,7 +407,7 @@ struct Player : View<Player, PlayerLayout> {
 	// relations"), named where what writes them says what they count.
 	enum Relation : uint32_t {
 		deals_broken = 1,    // deals with it broken (0x0050a440, 0x0050d6b0) [guess]
-		wars_declared = 3,   // wars it declared (Leader_declare_war) [guess]
+		sneak_attacks = 3,   // wars it declared with units in the other's territory (Leader_declare_war) [guess]
 		aggression = 13,     // attacks and captures by it (player_count_aggression), halved at peace
 		aggression_now = 14, // the same this turn: cleared at peace and at each turn's start
 		units_lost = 17,     // units of this race lost to it (unit_despawn) [guess]
