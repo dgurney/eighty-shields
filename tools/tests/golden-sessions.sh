@@ -175,6 +175,37 @@
 #   age.
 # - goldenbattle: the same save; the Legionary, Rome's unique unit, defeats
 #   the Warrior, which starts a golden age, and the turn ends.
+# - table: saves/xerxes_war_few_turns_from_score_win.SAV, Persia at war with
+#   America and China, at peace with Greece and Japan (#200). The player sits
+#   at the diplomacy table: Japan refuses a mutual protection pact, counters
+#   an offer of luxuries with military alliances against America and China,
+#   which the player accepts (Japan declares both wars), refuses an alliance
+#   against the Greeks and a loan, trades maps, signs an embargo against
+#   China, sells Satellites for gold a turn and a lump of gold (refusing a
+#   city on top), refuses the player's demand of gold and takes a city as a
+#   gift. China won't meet; America makes peace for gold (breaking Japan's
+#   alliance against it) and refuses a demand, Greece refuses one of a tech,
+#   and the player declares war on America while their peace still runs.
+#   The turn ends, into 2047 AD.
+# - peace: the table's save again (#200). Japan accepts an alliance
+#   against America for Furs, Dyes and 800 gold (declaring war on it),
+#   swaps world maps and refuses the player's demand of gold; America makes
+#   peace for gold, which breaks Japan's alliance against it, and answers a
+#   proposal. The turn ends, into 2047 AD.
+# - tribute: saves/xerxes_rich_rivals_tribute.SAV, the table's save with
+#   Greece and Japan given the treasuries that put them at the top of the
+#   power ranking (#200). The turn ends, into 2047 AD: Greece demands
+#   tribute, which the player refuses (the answer's default), and rolls to
+#   declare war over it, and an AI proposes a deal.
+# - warplan: saves/xerxes_rich_rivals_war_plan.SAV, the same with another
+#   random state: the turn ends, into 2047 AD, and an AI at peace picks a
+#   player to plot war against (#200).
+# - plotwar: saves/idle_workers_war_plan.SAV, the idleworkers save with
+#   another random state: three turns end, to 1360 AD, and an AI at peace
+#   picks a player to plot war against (#200).
+# - intruders: saves/rome_city_wonders.SAV, played without a move: the turn
+#   ends, into 3650 BC, and an AI threatens the player's units that stand in
+#   its territory (#200); the session ends at Spain's warning about them.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -429,6 +460,73 @@ goldenbattle="$load;hash;key z;wait idle;click 141 688;wait idle;key z;wait idle
 goldenbattle+=";move 448 343;wait idle;click 448 343;wait idle;click 660 226;wait idle;key RETURN;wait idle"
 goldenbattle+=";key RETURN;wait idle;hash;key shift+RETURN;wait idle$(returns 6);hash;quit"
 
+# The table's clicks: Diplomacy (the advisors' bar), the leader from its
+# list, then the screen's lines and the items of its two lists (ours left,
+# theirs right), Clear Table (414 735) between deals, and the amount's box
+# for gold (Backspace, the digits, OK at 600 417). Japan: a mutual
+# protection pact (refused), its alliances for our luxuries (what they want
+# for it, then accept the counter; dismiss the two declarations of war), an
+# alliance against the Greeks swapped (refused), a loan (refused), maps,
+# an embargo against China, Satellites for 5 gold a turn and 20 gold, with
+# Osaka asked for too (refused, then taken off), 10 gold demanded
+# (refused), Dakyanus offered for something (refused) and given.
+table="$load;hash;click 1001 665;wait idle;click 300 251;wait idle;key RETURN;wait idle;click 420 474;wait idle"
+table+=";click 868 233;wait idle;click 846 250;wait idle;click 430 647;wait idle;click 414 735;wait idle"
+table+=";click 846 250;wait idle;click 414 735;wait idle;click 846 267;wait idle;click 846 284;wait idle"
+table+=";click 96 284;wait idle;click 480 647;wait idle;click 380 647;wait idle;click 950 204;wait idle"
+table+=";click 950 204;wait idle;click 420 508;wait idle;click 400 630;wait idle;click 400 508;wait idle"
+table+=";click 420 508;wait idle;click 846 284;wait idle;click 400 647;wait idle;click 414 735;wait idle"
+table+=";click 846 284;wait idle;click 414 735;wait idle;click 846 301;wait idle;click 850 318;wait idle"
+table+=";click 400 647;wait idle;click 420 508;wait idle;click 846 403;wait idle;click 846 420;wait idle"
+table+=";click 100 386;wait idle;click 90 403;wait idle;key BACKSPACE;key 5;wait idle;click 600 417;wait idle"
+table+=";click 90 420;wait idle;key BACKSPACE;key 2;key 0;wait idle;click 600 417;wait idle"
+table+=";click 90 403;wait idle;key BACKSPACE;key 2;key 0;wait idle;click 600 417;wait idle"
+table+=";click 75 420;wait idle;click 400 664;wait idle;click 337 499;wait idle;click 400 664;wait idle"
+table+=";click 420 508;wait idle;click 90 420;wait idle;key BACKSPACE;key 1;key 0;wait idle;click 600 417;wait idle"
+table+=";click 420 647;wait idle;click 414 735;wait idle;click 836 590;wait idle;click 450 647;wait idle"
+table+=";click 450 630;wait idle;click 420 542;wait idle"
+# China refuses the envoy. America: its offer of peace for 20 gold, taken;
+# 10 gold demanded (refused). Greece: Miniaturization demanded (refused),
+# and asked what it wants for it (nothing). America: war declared, which
+# the military advisor cheers ("You're right!").
+table+=";click 1001 665;wait idle;click 290 172;wait idle;click 783 285;wait idle;click 950 222;wait idle"
+table+=";click 1001 665;wait idle;click 290 198;wait idle;click 783 285;wait idle;click 450 516;wait idle"
+table+=";click 345 630;wait idle;click 420 491;wait idle;click 90 488;wait idle;key BACKSPACE;key 1;key 0;wait idle"
+table+=";click 600 417;wait idle;click 380 647;wait idle;click 330 681;wait idle;click 380 542;wait idle"
+table+=";click 1001 665;wait idle;click 290 224;wait idle;click 783 285;wait idle;click 420 491;wait idle"
+table+=";click 100 505;wait idle;click 420 647;wait idle;click 420 664;wait idle;click 330 681;wait idle"
+table+=";click 330 542;wait idle;click 1001 665;wait idle;click 290 198;wait idle;click 783 285;wait idle"
+table+=";click 450 525;wait idle;click 760 207;wait idle;click 950 262;wait idle;hash"
+# Shift+Return ends the turn from the main screen, and Return answers what
+# it brings with the answers' defaults: the AIs' audiences and the demand's
+# refusal among them. In the large late games, the questions at the start of
+# 2047 AD outlast the Returns, so the next Shift+Return lands on one of
+# them and those sessions stay in 2047 AD; in intruders, the AIs' long turn
+# outlasts them.
+turn=";key shift+RETURN;wait idle$(returns 8)"
+table+="$turn$turn;hash;quit"
+# Japan: the alliance against America, our luxuries (Furs and Dyes) and
+# 800 gold for it (dismiss its declaration of war); its offer of maps
+# taken, and 10 gold demanded. America: its peace for 20 gold taken, a
+# proposal and goodbye.
+peace="$load;hash;click 1001 665;wait idle;click 300 251;wait idle;key RETURN;wait idle;click 420 474;wait idle"
+peace+=";click 846 250;wait idle;click 860 284;wait idle;click 70 335;wait idle;click 840 352;wait idle"
+peace+=";click 400 647;wait idle;click 840 352;wait idle;click 400 647;wait idle;click 846 352;wait idle"
+peace+=";click 836 386;wait idle;key BACKSPACE;key 8;key 0;key 0;wait idle;click 600 417;wait idle"
+peace+=";click 400 664;wait idle;click 950 204;wait idle;click 420 508;wait idle;click 400 630;wait idle"
+peace+=";click 420 491;wait idle;click 85 403;wait idle;key BACKSPACE;key 1;key 0;wait idle;click 600 417;wait idle"
+peace+=";click 420 647;wait idle;click 330 681;wait idle;click 420 542;wait idle"
+peace+=";click 1001 665;wait idle;click 290 198;wait idle;click 783 285;wait idle;click 450 516;wait idle"
+peace+=";click 345 630;wait idle;click 420 491;wait idle;click 90 488;wait idle;key BACKSPACE;key 1;key 0;wait idle"
+peace+=";click 600 417;wait idle;click 380 647;wait idle;click 330 542;wait idle;click 330 681;wait idle"
+peace+=";click 330 542;wait idle;hash$turn$turn$turn;hash;quit"
+tribute="$load;hash$turn$turn$turn;hash;quit"
+warplan="$load;hash$turn$turn$turn;hash;quit"
+plotwar="$load;hash$turn$turn$turn$turn;hash;quit"
+intruders="$load;hash"
+for _ in {1..6}; do intruders+=";key shift+RETURN;wait idle$(returns 12)"; done
+intruders+=";hash;quit"
+
 session benchmark 5 save=saves/benchmark_civ3complete.SAV script="$benchmark"
 session doomstacked 2 save=saves/doomstacked_gog.SAV script="$doomstacked"
 session newgame 2 autosaves=6 seed=saves/idle_workers_gog.SAV seeded="$seeded" script="$newgame"
@@ -456,3 +554,9 @@ session era 2 save=saves/iroquois_new_era.SAV script="$era"
 session revolution 3 autosaves=5 save=saves/iroquois_democracy_research.SAV script="$revolution"
 session goldenwonder 2 save=saves/rome_golden_ages.SAV script="$goldenwonder"
 session goldenbattle 3 save=saves/rome_golden_ages.SAV script="$goldenbattle"
+session table 3 save=saves/xerxes_war_few_turns_from_score_win.SAV script="$table"
+session peace 3 save=saves/xerxes_war_few_turns_from_score_win.SAV script="$peace"
+session tribute 2 save=saves/xerxes_rich_rivals_tribute.SAV script="$tribute"
+session warplan 2 save=saves/xerxes_rich_rivals_war_plan.SAV script="$warplan"
+session plotwar 2 autosaves=3 save=saves/idle_workers_war_plan.SAV script="$plotwar"
+session intruders 2 save=saves/rome_city_wonders.SAV script="$intruders"
