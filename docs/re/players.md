@@ -110,7 +110,7 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `unknown_cb0` | 0x0cb0 | int32[32] | compared with 0x3c (0x004403f7) **[likely: the war weariness toward each player, which `player_war_weariness` averages and `player_update_war_weariness` updates]**; 44 against player 4 |
 | `at_war` | 0x0d30 | uint8[32] | by other, not 0 at war: the enemy scan tests it (0x0044b98f); declaring war sets it (0x0050bd2c). 1 for players 0 (the barbarians) and 4 |
 | `embassy`, `spy`, `unknown_d90` | 0x0d50, 0x0d70, 0x0d90 | uint8[32] each | by other: an embassy (set by 0x00577cd0, which the embassy mission calls), a spy planted (0x00531b10 sets it, 0x0050c950 clears it when the spy is caught) and 0x00531b70's (`docs/re/diplomacy.md`) |
-| `unknown_bb0`, `unknown_db0`, `unknown_e30` | | int32[32] each | by other |
+| `unknown_bb0`, `unknown_db0`, `unknown_e30` | | int32[32] each | by other: `unknown_db0` the threat of the other's units in its territory, `unknown_bb0` **[guess: a grudge]** that war and peace set (`docs/re/diplomacy.md`, "Contact, war and peace") |
 | `treaties` | 0x0f30 | uint32[32] | by other: bits, 2 a right of passage, which the path search's cost tests (`docs/re/map.md`, "The path search") **[community: C3X's `Relation_Treaties`]** |
 | `contact` | 0x0eb0 | uint32[32] | by other, bits: 1 contact (slot 0x80 negotiates only with those), 2, 4 and 0x20 are tested too. 1 for players 2 to 8 |
 | `alliances`, `embargoes` | 0x0fb0, 0x1030 | uint32[32] each | by the third player e: bit p of `alliances[e]` an alliance with p against e, of `embargoes[e]` an embargo with p against e (`docs/re/diplomacy.md`; 0x0044329f, 0x0044330c) |

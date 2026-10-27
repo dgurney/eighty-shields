@@ -30,9 +30,6 @@ CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(message_log_add_summary);
 CIV3_RECOMPILED(player_civ_formal_name);
 CIV3_RECOMPILED(player_civ_noun);
-CIV3_RECOMPILED(player_declare_war);
-CIV3_RECOMPILED(player_make_peace);
-CIV3_RECOMPILED(player_make_contact);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(player_trade_route_to);
 CIV3_RECOMPILED(mp_send_diplomacy);
@@ -360,7 +357,7 @@ void apply_deal_item(Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub,
 	switch (kind) {
 	case item_treaty:
 		if (sub == peace) {
-			call_method(c, civ3_player_make_peace, p.addr, {u32(other)});
+			direct<make_peace>(c, p, other);
 		} else if (sub == pact) {
 			p.treaties()[u32(other)] |= treaty_pact;
 			if (id == screen_player(c) || other == screen_player(c)) return;
@@ -395,9 +392,9 @@ void apply_deal_item(Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub,
 			call_method(c, civ3_message_log_add_summary, globals::message_log, {key, 0});
 		}
 		if (p.at_war()[u32(sub)])
-			call_method(c, civ3_player_declare_war, them.addr, {u32(sub), u32(plus(id, alliance_war))});
+			direct<declare_war>(c, them, sub, plus(id, alliance_war));
 		else if (others<uint8_t>(c, globals::players_at_war, other, sub))
-			call_method(c, civ3_player_declare_war, p.addr, {u32(sub), u32(plus(other, alliance_war))});
+			direct<declare_war>(c, p, sub, plus(other, alliance_war));
 		return;
 	}
 	case item_embargo:
@@ -412,7 +409,7 @@ void apply_deal_item(Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub,
 		if (sub == 0 || sub == 1) direct<reveal_map>(c, them, id, sub == 1);
 		return;
 	case item_communications:
-		call_method(c, civ3_player_make_contact, p.addr, {u32(sub), 0});
+		direct<make_contact>(c, p, sub, false);
 		return;
 	case item_resource:
 	case item_luxury:
@@ -470,7 +467,7 @@ void end_deal_item(Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub, i
 	switch (kind) {
 	case item_treaty:
 		if (sub == peace) {
-			if (in_game(c, id) && in_game(c, player_id(c, other))) call_method(c, civ3_player_declare_war, p.addr, {u32(other), 0});
+			if (in_game(c, id) && in_game(c, player_id(c, other))) direct<declare_war>(c, p, other, 0);
 		} else if (sub == pact) {
 			p.treaties()[u32(other)] &= ~treaty_pact;
 		} else if (sub == passage) {
@@ -558,7 +555,7 @@ void cancel_pact(Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub, boo
 			for (int32_t k = plus(their_items, 1); k > 0; --k) t = next_of(t);
 			for (int32_t k = plus(mine_items, 1); k > 0; --k) m = next_of(m);
 		} else if (has_peace) {
-			call_method(c, civ3_player_declare_war, p.addr, {u32(other), 0});
+			direct<declare_war>(c, p, other, 0);
 			return;
 		} else {
 			if (count_broken && mine_items > 0 && m.item()[2] > the_game(c).turn())

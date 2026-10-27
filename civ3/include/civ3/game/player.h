@@ -637,6 +637,18 @@ int32_t pact_count(rc::Cpu& c, Player p);
 int32_t alliances_with_count(rc::Cpu& c, Player p, int32_t ally);
 int32_t allies_against_count(rc::Cpu& c, Player p, int32_t e);
 
+// Contact, war and peace with q (civ3/game/diplomacy_war.cpp,
+// docs/re/diplomacy.md, "Contact, war and peace"): whether their units meet,
+// the contact that makes (unless `local`, through the network in a network
+// game), war for a reason (its own, or a pact's or an alliance's with a
+// third player), the end of their deals (`count`: in q's relation of deals
+// broken) and peace.
+void check_contact(rc::Cpu& c, Player p, int32_t q);
+void make_contact(rc::Cpu& c, Player p, int32_t q, bool local);
+void declare_war(rc::Cpu& c, Player p, int32_t q, int32_t reason);
+void cancel_deals(rc::Cpu& c, Player p, int32_t q, bool count);
+void make_peace(rc::Cpu& c, Player p, int32_t q);
+
 // The review of its units at the start of its turn, slot 0x3c
 // (civ3/game/player_turn.cpp, docs/re/players.md, "The player's start of
 // turn").
@@ -871,6 +883,11 @@ CIV3_NATIVE(thiscall, civ3::players::pact_count, player_pact_count);
 CIV3_NATIVE(thiscall, civ3::players::alliances_with_count, player_alliances_with_count);
 CIV3_NATIVE(thiscall, civ3::players::allies_against_count, player_allies_against_count);
 CIV3_NATIVE(stdcall, civ3::diplomacy::item_lasts, diplomacy_item_lasts);
+CIV3_NATIVE(thiscall, civ3::players::check_contact, player_check_contact);
+CIV3_NATIVE(thiscall, civ3::players::make_contact, player_make_contact);
+CIV3_NATIVE(thiscall, civ3::players::declare_war, player_declare_war);
+CIV3_NATIVE(thiscall, civ3::players::cancel_deals, player_cancel_deals);
+CIV3_NATIVE(thiscall, civ3::players::make_peace, player_make_peace);
 CIV3_NATIVE(thiscall, civ3::players::review_units, player_review_units);
 CIV3_NATIVE(thiscall, civ3::players::begin_turn, player_begin_turn);
 CIV3_NATIVE(thiscall, civ3::triple_list::construct, triple_list_construct);

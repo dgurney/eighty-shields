@@ -46,7 +46,6 @@ CIV3_RECOMPILED(button_destruct);
 CIV3_RECOMPILED(popup_5a4_destruct);
 CIV3_RECOMPILED(player_civ_noun);
 CIV3_RECOMPILED(player_recompute_auto_improvements);
-CIV3_RECOMPILED(player_declare_war);
 CIV3_RECOMPILED(mp_start_revolution);
 CIV3_RECOMPILED(message_log_add_summary);
 CIV3_RECOMPILED(replay_add);
@@ -359,7 +358,7 @@ void update_war_weariness(rc::Cpu& c, Player p) {
 			const uint32_t treaty = p.treaties()[u32(r)];
 			if (!(treaty & treaty_4) && !(treaty & treaty_1)) continue;
 			if (ally.at_war()[u32(invader)]) continue;
-			method_at(c, depth, civ3_player_declare_war, ally.addr, {u32(invader), u32(plus(p.id(), war_reason_offset))});
+			direct_at<declare_war>(c, depth, ally, invader, plus(p.id(), war_reason_offset));
 		}
 	}
 }

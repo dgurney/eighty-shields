@@ -35,7 +35,6 @@
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(map_sea_direction);
 CIV3_RECOMPILED(message_log_add_summary);
-CIV3_RECOMPILED(player_check_contact);
 CIV3_RECOMPILED(player_advance_research);
 CIV3_RECOMPILED(culture_add_turn);
 CIV3_RECOMPILED(palace_add_levels);
@@ -356,7 +355,7 @@ void do_production_phase(rc::Cpu& c, Player p) {
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q)
 		if (q != p.id() && (game.player_bits() & bit(nth<int32_t>(c, globals::players_id, q))) &&
 		    !(p.contact()[u32(q)] & Player::has_contact))
-			method_at(c, depth, civ3_player_check_contact, p.addr, {u32(q)});
+			direct_at<check_contact>(c, depth, p, q);
 	if (!human(c, p.id())) virtual_at(c, depth, p.addr, Player::slot_2c);
 
 	// The wonders' interest, then the deals' gold.

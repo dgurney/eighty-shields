@@ -56,7 +56,6 @@ CIV3_RECOMPILED(main_screen_unit_on_screen);
 CIV3_RECOMPILED(animator_run);
 CIV3_RECOMPILED(animator_start_battle);
 CIV3_RECOMPILED(game_preferences_for);
-CIV3_RECOMPILED(player_declare_war);
 CIV3_RECOMPILED(player_civ_adjective);
 CIV3_RECOMPILED(player_civ_noun);
 CIV3_RECOMPILED(player_leader_name);
@@ -501,14 +500,14 @@ void may_declare_war(rc::Cpu& c, Unit u, int32_t player, bool in_territory) {
 	if (player <= 0 || player == u.owner()) return;
 	if (!type_or_army_has(c, 0, u, hidden_nationality)) {
 		if (!multiplayer(c, 0) || !human(c, u.owner()))
-			call_method(c, civ3_player_declare_war, player_of(c, u.owner()).addr, {u32(player), 0});
+			direct<players::declare_war>(c, player_of(c, u.owner()), player, 0);
 		if (in_territory) {
 			for (int32_t p = 1; p < int32_t{Player::count}; ++p) {
 				if (p == u.owner() || p == player) continue;
 				if (!(the_game(c).player_bits() & bit(player_of(c, p).id()))) continue;
 				const uint32_t treaty = player_of(c, player).treaties()[u32(p)];
 				if (treaty & 4 || treaty & 1)
-					call_method(c, civ3_player_declare_war, player_of(c, p).addr, {u32(u.owner()), u32(plus(player, 2))});
+					direct<players::declare_war>(c, player_of(c, p), u.owner(), plus(player, 2));
 			}
 		}
 	}

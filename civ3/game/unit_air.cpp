@@ -44,7 +44,6 @@ CIV3_RECOMPILED(main_screen_watches_unit_at);
 CIV3_RECOMPILED(animator_wait);
 CIV3_RECOMPILED(player_is_enemy_unit);
 CIV3_RECOMPILED(player_civ_adjective);
-CIV3_RECOMPILED(player_declare_war);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(city_air_defence);
 CIV3_RECOMPILED(city_has_improvements);
@@ -530,7 +529,7 @@ void precision_strike(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	const int32_t owner = city.owner();
 	if (!multiplayer(c, depth) && !direct_at<confirm_war>(c, depth, u, owner, true)) return;
 	if (multiplayer(c, depth) && !human(c, u.owner()))
-		method_at(c, depth, civ3_player_declare_war, player_of(c, u.owner()).addr, {u32(int32_t{city.owner()}), 0});
+		direct_at<players::declare_war>(c, depth, player_of(c, u.owner()), int32_t{city.owner()}, 0);
 	direct_at<may_declare_war>(c, depth, u, int32_t{city.owner()}, true);
 	if (direct_at<try_flying_over_tile>(c, depth, u, x, y)) return;
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_main_screen_watches_unit_at, globals::main_screen,

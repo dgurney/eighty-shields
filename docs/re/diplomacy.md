@@ -2,7 +2,8 @@
 
 The rules between players, as far as the hand-written code goes: the
 player's diplomacy fields and the queries that read them
-(`civ3/game/diplomacy.cpp`, native in both releases). Addresses are
+(`civ3/game/diplomacy.cpp`), and contact, war and peace
+(`civ3/game/diplomacy_war.cpp`), native in both releases. Addresses are
 Steam's, then GOG's (`docs/re/gog.md`). **[guess]** marks inference;
 everything else is read from the code of both releases, which is the same
 in each of these functions but for the compilers' arrangement of
@@ -164,11 +165,11 @@ writers name some (a scan of the stores into the array in the Steam exe;
 
 | Field | Name | Written by | In the attitude |
 |---|---|---|---|
-| 0 | | | 4 times; slot `relation_score` reads it both ways |
+| 0 | | `Leader_declare_war` (every declaration: the victim's toward the aggressor) | 4 times; slot `relation_score` reads it both ways |
 | 1 | `deals_broken` **[guess]** | 0x0050a440 (a war's end of every deal, counting those still running in the other's `relations[it][1]`), 0x0050d6b0 (a deal broken) | 4 times, at most 8 |
 | 2 | | `Leader_make_peace` (0x0050c230) | 8 times, at most 16 |
-| 3 | `wars_declared` **[guess]** | `Leader_declare_war` (0x0050bbb0) | twice, at most 4 |
-| 4 | | 0x0050c950 (a spy caught) | 4 times |
+| 3 | `wars_declared` **[guess]** | `Leader_declare_war` (0x0050bbb0: only where one of the aggressor's units that the victim sees is in the victim's territory, under the victim's right of passage or a threat of 0x200; field 0 counts every declaration) | twice, at most 4 |
+| 4 | | 0x0050c950 (a spy caught); `Leader_declare_war` reads it: 0 makes a declaration of reason 0 weigh on war weariness | 4 times |
 | 5 | | 0x005c3bf0, `unit_may_declare_war` (0x005c3f50) | at most 10 |
 | 6 | | `DiploForm_do_diplomacy` (0x0050fd30) | twice |
 | 7, 8, 9 | | the screen's answer to a person's demand (0x00520e50), 0x00517970 | 7 taken off, 8 added, 9 / 10 at most 10 taken off |
@@ -212,3 +213,55 @@ players by rank, toward another of its players (`phase-other`); the
 player's slots they call are callbacks. The attitude's test leaves out
 64-bit precision, which the double model lacks (`tests/known.py`): there
 one state's sums truncate apart, as the recompiled original's do.
+
+## Contact, war and peace
+
+`civ3/game/diplomacy_war.cpp`, native in both releases, whose code is the
+same but for the compilers' arrangement of blocks and registers (GOG's
+peace tests the third player's place in the game before it loads the unit
+list's last index, Steam's after). All are thiscall on the player p, q
+another player's index. "Human" is a bit of `Game::human_players` (Game+0x64)
+by the player's `id`, "in the game" one of `Game::player_bits` (+0x68). The
+network's calls (`mp_send_diplomacy(from, to, kind, flag)`, 0x004784f0 /
+0x00475670, on the network object: kind 1 contact, 2 the AI's contact bit,
+0x3e war) take the place of a change in a network game
+(`is_multiplayer`) where either is a person; the network then makes it on
+every machine. `Unit_confirm_war` (0x005c40e0 / 0x005b5790), the sixth
+function of #202, was hand-written before as `units::confirm_war`
+(`civ3/game/unit_move.cpp`): it is where a pact's war is declared, with
+the reason of the pact's other member plus 2.
+
+| Function (Steam / GOG) | What |
+|---|---|
+| `player_check_contact(q)` (0x005674c0 / 0x0055b540, `ret 4`) | the production phase's check of a meeting (`docs/re/players.md`). Where p is an AI and q a person, q's check toward p instead. Else, over the unit list: a unit of q (as p sees its owner: none for one of hidden nationality, ability 0x11, of another) that p sees (`unit_is_visible_to(p, 0)`) on a tile p sees (a bit p in the tile's three `visible` words or `visible_by_recon`, read through `map_tile` and three `tile_at`), or a unit of p's (as q sees it) on a tile any of whose nine neighbours (`neighbor_offset` 0 to 8, x wrapped by `map_wrap_x`, y as `map_wrap_y` inlined, on the map) is q's territory. Any such unit (the loop goes on to the end) makes contact, `make_contact(q, 0)` |
+| `player_make_contact(q, local)` (0x0050b960 / 0x00501cd0, `ret 8`, `local` a byte) | closes the advisor where p is the screen's player; nothing for q of 0 or less, p itself or contact already. Contact (bit 1) both ways; on the side of each that is an AI, contact bit 2 **[guess: the AI's wish to meet the other, which `player_begin_turn` turns into an audience]**. Unless `local`, through the network as above. Between an AI and a person, the AI's `unknown_b30[person]` is set to 0x20, the wait before it meets the person |
+| `player_declare_war(q, reason)` (0x0050bbb0 / 0x00501f20, `ret 8`) | nothing for q of 0 or less, p itself, or at war already. `make_contact(q, 0)` first. Where p has q's right of passage or q's threat of p's units in its territory (`players[q].unknown_db0[p]`) is 0x200 or more: one unit of p's (as q sees it) that q sees (`unit_is_visible_to(q, 0)`) in q's territory adds 1 to q's `relations[p][3]`. Then q's `relations[p][0]` + 1; `at_war` both ways (or through the network, kind 0x3e, both ways); else contact bits 2 to 0x20 (`& ~0x3e`) cleared both ways; `unknown_db0` cleared both ways. For reason 0 where p's `relations[q][4]` is 0: by p's `mood_toward(q, 0)` (slot 0x88), 60 (mood 0) or 30 (mood 1) more of p's war weariness toward q (`unknown_cb0[q]`), and 30 less of q's toward p, whatever the mood. q, an AI, sets its `unknown_bb0[p]` to slot 0x98's `relation_score` inlined, `((players[p].relations[q][0] + q's relations[p][0] + 1) / 2) * 8` (the first read through q's `id`); p, an AI, to its slot 0x98. Their deals end (`cancel_deals(q, 1)`), the trade network is recomputed for both, the resources too. The screen's player is told: neither, but with an embassy at peace or a spy with either, `SUMMARY_DECLARE_WAR` (p's formal name, q's noun); else by the reason: 0 or 1, to q, `SUMMARY_THEY_DECLARE_WAR_ON_US` (p's noun); 2 to 0x21, `MUTUALPROTECTIONOURWAR` to p (q's and the ally's formal names) or `MUTUALPROTECTIONWARONUS` to q (the ally's noun, p's); 0x22 and above, `MILITARYALLIANCEOURWAR` to p (the ally's formal name, q's) or `MILITARYALLIANCEWARONUS` to q (the ally's noun, p's); the ally being player reason - 2 or reason - 0x22. Then each player k 1 to 31 in the game but p and q: k declares war on q with reason p + 0x22 where p is allied with k against q (bit k of p's `alliances[q]`), else on p with reason q + 0x22 where q is allied with k against p. Last q's landmasses recomputed (0x0044a3b0), p's slot 0x44(1), q's cities' method 0x4c (0x0044a690, the slot 0x48's code, called directly) where q is an AI, and p's slot 0x48 where p is one |
+| `player_cancel_deals(q, count)` (0x0050a440 / 0x00500830, `ret 8`, `count` a byte) | the end of the deals between p and q (`player_end`, the war): while q's list of deals with p (`players[q].lists[p]`) and p's with q (`lists[q]`) both have a node, each list's first deal (a header node of kind -1, its count of items and its last turn) is removed (0x00443ba0), then its items, each ended (0x0050d250: p's end of q's items with q, q's end of p's with p) and unlinked by hand and deleted. With `count`, a deal of p's with items whose turn is still to come adds 1 to q's `relations[p][1]` |
+| `player_make_peace(q)` (0x0050c230 / 0x005025b0, `ret 4`) | nothing for q of 0 or less, p itself or not at war. `aggression` (`relations[13]`) of each toward the other halved (rounded toward 0) and `aggression_now` (14) cleared; at war no more both ways; a side mobilized (`mobilized` 1) is so no more, with its gains recomputed (`player_recompute_gains`); q, an AI, sets its `unknown_bb0[p]` to 8, p, an AI, to its slot 0x9c (8); the trade network and resources recomputed; `MAKEPEACE` (p's formal name, q's) to a screen's player who is neither and has an embassy at peace or a spy with either. Then each player k 1 to 31 in the game but p and q: the deal of an alliance p has with k against q is broken (`player_cancel_pact(k, 1, q, 1)`, 0x0050d6b0), counting 1 in k's `relations[p][2]` where it still runs (0x0050a670(k, 1, q)), else that of one q has with k against p, the same way on q's side. And where p has a pact (treaty bit 1 or 4) with k and k is at war with q, a military unit of q's (as k sees it) that k sees (`unit_is_visible_to(k, 1)`) in k's territory breaks p's pact with k (`player_cancel_pact(k, 0, 1, 1)`, counting in k's `relations[p][2]` where it runs, 0x0050a670(k, 0, 1)); and the same with p and q's roles swapped. A military unit here: an attack or defence above 0, or a bombard (with or without ability 3), or ability 0x10. Last q's landmasses recomputed, p's slot 0x44(1), q's end of its deals (0x0043c340, the slot 0x70's code, called directly) where q is an AI, and p's slot 0x70 where p is one |
+
+The relation fields these change ("The relations"): 0, every war declared
+on the player; 1 (`deals_broken`), the deals with it that a war broke
+while they ran; 2, the alliances' and pacts' deals with it a peace broke
+while they ran; 3 (`wars_declared`), the wars it declared while its units
+were in the other's territory **[guess: incursions; 0 is the one that counts
+every declaration]**; 4, read here only: 0 makes a declaration of reason 0
+weigh on the war weariness **[guess: provocations]**; 13 (`aggression`) and
+14 (`aggression_now`), which the peace halves and clears. The war weariness toward a player is `unknown_cb0`;
+`unknown_bb0` is set to a grudge **[guess]** by both; `unknown_db0` is the
+threat of the other's units in its territory (`player_begin_turn`).
+
+The other's fields are read where the original indexes them by a player at
+the players_ globals of the first player's: `players_relations_0` to `_3`,
+`_13` and `_14`, `players_unknown_b30`, `_bb0`, `_cb0`, `_db0`,
+`players_lists`, `players_at_war`, `players_contact`, `players_alliances`,
+`players_mobilized` and `players_id`; the peace reaches the third player's
+`at_war[q]` and `relations[q][2]` through pointers from the players' array
+itself, as the hand-written code does through the third's address.
+
+The tester runs them in a production phase's world with the players'
+diplomacy, units and deals (`city_turn.py`'s `phase-reviewer` and
+`phase-diplomat`, whose deals' lists are those of the first four players to
+each other, with their copies at `players_lists`), toward another player
+(`phase-other`), the reasons 0 to 4 and 0x22 to 0x24, and the screen's
+player one of the first four. A function that calls itself (the war, the
+check of contact) reaches its own stub there, as its direct call does.

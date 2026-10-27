@@ -42,9 +42,9 @@ happiness"). gen_overrides registers the kinds among its combined ones:
 - phase-id: such a player's id, which makes its world;
 - phase-diplomat: a phase-player whose world has the players' diplomacy
   (diplomacy_world);
-- phase-reviewer: a phase-diplomat whose world has the units, cities and
-  fields that the review of its units and the start of its turn read
-  (reviewer_world);
+- phase-reviewer: a phase-diplomat whose world has a phase-dealer's deals
+  (dealer_world) and the units, cities and fields that the review of its
+  units and the start of its turn read (reviewer_world);
 - phase-negotiator: a phase-reviewer whose world has what the AI's
   attitude and war plans read (negotiator_world);
 - phase-other: another player of such a world, now and then the player
@@ -168,9 +168,11 @@ PLAYER_SLOTS, PLAYER_METHODS = 0x2B, (0x24, 0x28, 0x2C, 0x30)
 # support, and the units' owner, race and type (unit.h).
 PLAYER_UNIT_COUNT, PLAYER_TAX_RATE, PLAYER_DISBAND, PLAYER_CHOOSE_RESEARCH = 0x18C, 0x1AC, 0x34, 0x58
 # The slots 0x44 (of the review of its units), 0x70, 0x74, 0x78 and
-# attitude_toward (0x84, of the start of its turn), by their arguments.
-PLAYER_TURN_SLOTS = {0x44: "thiscall1", 0x70: "thiscall0", 0x74: "thiscall2", 0x78: "thiscall1", 0x84: "thiscall2",
-                     0x88: "thiscall2", 0xA8: "thiscall1"}
+# attitude_toward (0x84, of the start of its turn), 0xa8, and those war
+# and peace call, 0x48, mood_toward (0x88), relation_score (0x98) and 0x9c,
+# by their arguments.
+PLAYER_TURN_SLOTS = {0x44: "thiscall1", 0x48: "thiscall0", 0x70: "thiscall0", 0x74: "thiscall2", 0x78: "thiscall1",
+                     0x84: "thiscall2", 0x88: "thiscall2", 0x98: "thiscall1", 0x9C: "thiscall0", 0xA8: "thiscall1"}
 TYPE_SIZE, TYPE_REQUIRES_SUPPORT = 0x138, 0xD0
 UNIT_OWNER, UNIT_RACE, UNIT_ITEM, UNIT_READ, UNIT_X, UNIT_CONTAINER = 0x34, 0x38, 0x1C, 0x64, 0x24, 0x60
 LIST_SLOTS, LIST_LAST = 0x04, 0x10
@@ -1135,6 +1137,7 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
     if base == "phase-reviewer":
         player = phase_world(rng, lay, st, places, guests, ctx, edge)
         diplomacy_world(rng, lay, st, places, ctx["city-query"])
+        dealer_world(rng, lay, st, places, guests, ctx["city-query"], ctx["phase-id"])
         n = rng.randrange(1, 4)
         block = lay.place(reviewer_size(n), 0)
         reviewer_world(rng, lay, st, places, guests, ctx["city-query"], ctx["phase-id"], player, block, n)

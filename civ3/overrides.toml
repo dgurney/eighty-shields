@@ -411,6 +411,13 @@ str_palace_view_upgrade = { steam = 0x0074996c, gog = 0x0072c9f8, size = 20 }
 str_summary_low_treasury = { steam = 0x00749954, gog = 0x0072c9e0, size = 21 }
 str_nosupport = { steam = 0x00749910, gog = 0x0072c99c, size = 10 }
 str_dash_dash = { steam = 0x00746530, gog = 0x00729538, size = 3 }
+str_summary_they_declare_war_on_us = { steam = 0x007469d0, gog = 0x007299d8, size = 31 }
+str_militaryalliancewaronus = { steam = 0x007469f0, gog = 0x007299f8, size = 24 }
+str_militaryallianceourwar = { steam = 0x00746a08, gog = 0x00729a10, size = 23 }
+str_mutualprotectionwaronus = { steam = 0x00746a20, gog = 0x00729a28, size = 24 }
+str_mutualprotectionourwar = { steam = 0x00746a38, gog = 0x00729a40, size = 23 }
+str_summary_declare_war = { steam = 0x00746a50, gog = 0x00729a58, size = 20 }
+str_makepeace = { steam = 0x00746a64, gog = 0x00729a6c, size = 10 }
 str_tech_advanced = { steam = 0x00749a30, gog = 0x0072cabc, size = 14 }
 str_tech_acquired_one_source = { steam = 0x00749a14, gog = 0x0072caa0, size = 25 }
 str_tech_acquired_two_sources = { steam = 0x007499f8, gog = 0x0072ca84, size = 26 }
@@ -529,6 +536,17 @@ popup_13a8_vtable = { steam = 0x006824bc, gog = 0x0066544c }
 # player's would overlap the scenario's place in the tester).
 players_treaties = { steam = 0x00a765c8, gog = 0x00a53dc8, size = 0x80 }
 players_relations_18 = { steam = 0x00a75890, gog = 0x00a53090 }
+# The first player's relation fields, threats, war weariness, grudges,
+# waits and deals' lists, from which the war and the peace index the
+# other's (as players_at_war).
+players_relations_0 = { steam = 0x00a75848, gog = 0x00a53048 }
+players_relations_2 = { steam = 0x00a75850, gog = 0x00a53050 }
+players_relations_3 = { steam = 0x00a75854, gog = 0x00a53054 }
+players_relations_14 = { steam = 0x00a75880, gog = 0x00a53080 }
+players_unknown_b30 = { steam = 0x00a761c8, gog = 0x00a539c8, size = 0x80 }
+players_unknown_bb0 = { steam = 0x00a76248, gog = 0x00a53a48, size = 0x80 }
+players_unknown_cb0 = { steam = 0x00a76348, gog = 0x00a53b48, size = 0x80 }
+players_unknown_db0 = { steam = 0x00a76448, gog = 0x00a53c48, size = 0x80 }
 # The RULE's river_defence_bonus (0xd4), which the path search adds to the
 # destination's defence across a river.
 scenario_river_defence_bonus = { steam = 0x009e9ab8, gog = 0x009c72b8 }
@@ -4594,10 +4612,49 @@ recompiled = true
 # flag of what earned it, up to 32), the radar tower's and the outpost's
 # removal, the main screen's redraw of a tile its player has explored, and
 # a list member's destructor of the popup.
+# Contact, war and peace (civ3/game/diplomacy_war.cpp, docs/re/diplomacy.md),
+# in a production phase's world with the players' diplomacy, their deals
+# and units (city_turn.py's phase-diplomat, phase-dealer and
+# phase-reviewer) toward another of its players (phase-other).
+[player_make_contact]
+steam = 0x0050b960
+gog = 0x00501cd0
+args = ["ecx=phase-diplomat", "phase-other", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", screen_player = "one-of:0,1,2,3" }
+returns = "none"
+level = "native"
+
+[player_make_peace]
+steam = 0x0050c230
+gog = 0x005025b0
+args = ["ecx=phase-reviewer", "phase-other"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3" }
+states = 512
+returns = "none"
+level = "native"
+
+# Each of its cities' virtual method 0x4c: the player's slot 0x48, which
+# the declaration of war calls directly on an AI it declares war on.
+[player_cities_method_4c]
+steam = 0x0044a690
+gog = 0x00448790
+recompiled = true
+
+# The AI's end of its deals at their turn, its slot 0x70, which the peace
+# calls directly on an AI it makes peace with (#206).
+[player_ai_expire_deals]
+steam = 0x0043c340
+gog = 0x0043a790
+recompiled = true
+
 [player_declare_war]
 steam = 0x0050bbb0
 gog = 0x00501f20
-recompiled = true
+args = ["ecx=phase-reviewer", "phase-other", "one-of:0,1,2,3,4,0x22,0x23,0x24"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", screen_player = "one-of:0,1,2,3" }
+states = 512
+returns = "none"
+level = "native"
 
 [player_leader_gender]
 steam = 0x00566280
@@ -5677,7 +5734,10 @@ recompiled = true
 [player_cancel_deals]
 steam = 0x0050a440
 gog = 0x00500830
-recompiled = true
+args = ["ecx=phase-dealer", "phase-other", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [game_end]
 steam = 0x004f9fb0
@@ -6973,21 +7033,13 @@ globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_sta
 returns = "none"
 level = "native"
 
-[player_make_peace]
-steam = 0x0050c230
-gog = 0x005025b0
-recompiled = true
-
-[player_make_contact]
-steam = 0x0050b960
-gog = 0x00501cd0
-recompiled = true
-
 [player_trade_route_to]
 steam = 0x0056aa60
 gog = 0x0055e9b0
 recompiled = true
 
+# The network's message of a diplomatic change (from, to, kind, flag):
+# contact, the AI's contact bit, war.
 [mp_send_diplomacy]
 steam = 0x004784f0
 gog = 0x00475670
@@ -7804,7 +7856,10 @@ recompiled = true
 [player_check_contact]
 steam = 0x005674c0
 gog = 0x0055b540
-recompiled = true
+args = ["ecx=phase-reviewer", "phase-other"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 # its cities' science and gold of the turn;
 [player_collect_income]
