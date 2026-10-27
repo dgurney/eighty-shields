@@ -10,6 +10,7 @@
 // continents at theirs; the hand-written code does the same, as the tester
 // keeps them apart. Its calls are at the depths of the original's.
 
+#include "civ3/game/attitude.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/government.h"
@@ -37,9 +38,7 @@ CIV3_RECOMPILED(unit_has_military_ability);
 CIV3_RECOMPILED(diplomacy_form_do_diplomacy);
 CIV3_RECOMPILED(player_ai_warn_intruder);
 CIV3_RECOMPILED(player_ai_threaten_intruder);
-CIV3_RECOMPILED(player_ai_choose_war);
 CIV3_RECOMPILED(player_ai_make_demand);
-CIV3_RECOMPILED(player_ai_would_meet_with);
 CIV3_RECOMPILED(player_ai_offer_peace);
 CIV3_RECOMPILED(player_ai_offer_treaty);
 CIV3_RECOMPILED(player_ai_offer_trade);
@@ -431,7 +430,7 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 		if (const int32_t n = direct_at<count_wonders_with_small_flag>(c, depth, p, small_wonder_upgrades, City{c, 0}); n > 0)
 			needed = static_cast<int32_t>(u32(needed) + u32(upgrade_gold_share / n));
 		if (treasury(p) <= needed && !draw(2)) return;
-		method_at(c, depth, civ3_player_ai_choose_war, p.addr);
+		direct_at<civ3::players::choose_war>(c, depth, p);
 	};
 	choose_war();
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
@@ -446,7 +445,7 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (q == id || !in_game(c, q) || !human(c, player_id(c, q)) || !(p.contact()[u32(q)] & Player::has_contact)) continue;
 		if (!multiplayer() && p.unknown_b30()[u32(q)] > 0) continue;
-		if ((acted & bit(q)) || !static_cast<uint8_t>(method_at(c, depth, civ3_player_ai_would_meet_with, p.addr, {u32(q)})))
+		if ((acted & bit(q)) || !direct_at<civ3::players::would_meet_with>(c, depth, p, q))
 			continue;
 		// The offer's way to the person: the hotseat queue, the network's
 		// pending deal (one at a time) or the diplomacy screen for the

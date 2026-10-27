@@ -1359,6 +1359,22 @@ text_colors = { steam = 0x00748e58, gog = 0x0072bec0, size = 0x2c }
 ui_defaults = { steam = 0x00ccfc10, gog = 0x00cad338, size = 0xa4 }
 ui_colors_a = { steam = 0x0074d1b4, gog = 0x0073044c, size = 0x20 }
 ui_colors_b = { steam = 0x00ce612c, gog = 0x00cc37e8, size = 0xc }
+# The AI's attitude (civ3/game/attitude.cpp, docs/re/diplomacy.md, "The AI's
+# attitude"): conquests.ini's FlavorRelationType (0 to 4, 4 by default) and
+# FlavorRelationPortion (a float, its percent / 100, 0.9 by default), which
+# 0x004424b0 reads at the start; the floats that make an affinity of 50,
+# its square and its cube one, and 1; other players' relations, points
+# and units by strategy, which the attitude and the war plans read by
+# another player (as players_at_war).
+flavor_relation_type = { steam = 0x007652d0, gog = 0x0074af30 }
+flavor_relation_portion = { steam = 0x006a19a8, gog = 0x006849b0, size = 4 }
+flavor_linear = { steam = 0x00683b2c, gog = 0x00666ad4, size = 4 }
+flavor_square = { steam = 0x00683b28, gog = 0x00666ad0, size = 4 }
+flavor_cubic = { steam = 0x00683b24, gog = 0x00666acc, size = 4 }
+float_1 = { steam = 0x00682418, gog = 0x006653b8, size = 4 }
+players_relations = { steam = 0x00a75848, gog = 0x00a53048, size = 0x984 }
+players_unknown_28 = { steam = 0x00a756c0, gog = 0x00a52ec0 }
+players_units_by_strategy = { steam = 0x00a757a0, gog = 0x00a52fa0, size = 0x40 }
 
 [imports]
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
@@ -6977,6 +6993,113 @@ steam = 0x004784f0
 gog = 0x00475670
 recompiled = true
 
+# The AI's attitude and war plans (civ3/game/attitude.cpp, docs/re/diplomacy.md,
+# "The AI's attitude"), in a world of the start of a player's turn with the
+# relations, units of the players' races, cultures, governments and ranks
+# that they read (city_turn.py's phase-negotiator), toward another of its
+# players (phase-other). The player's slots that they call (attitude_toward,
+# mood_toward, compare_races and slot_44) are callbacks.
+[diplomacy_by_affinity]
+steam = 0x00442520
+gog = 0x00440750
+args = ["one-of:0,1,29,30,31,50,59,60,61,99,100,101,-1", "one-of:0,1,2,5,10,-1,-5,-30,100,-100,0x7fffffff", "bool"]
+globals = { flavor_relation_type = "one-of:0,1,2,3,4,5,-1", flavor_relation_portion = "one-of:0x3f666666,0x3f800000,0,0x3e99999a" }
+precision = [24, 53, 64]
+level = "native"
+
+[player_attitude_toward]
+steam = 0x00441ed0
+gog = 0x00440100
+args = ["ecx=phase-negotiator", "phase-other", "bool"]
+globals = { map = "map-world", flavor_relation_type = "one-of:0,1,2,3,4", flavor_relation_portion = "one-of:0x3f666666,0x3f800000,0x3e99999a" }
+# Not 64-bit precision, which the double model does not have and the game
+# never runs this at (tests/known.py): one state's sums truncate apart there,
+# as the recompiled original's do.
+precision = [24, 53]
+level = "native"
+
+[player_mood_toward]
+steam = 0x004428b0
+gog = 0x00440ad0
+args = ["ecx=phase-negotiator", "phase-other", "int32"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_compare_races]
+steam = 0x00442850
+gog = 0x00440a70
+args = ["ecx=phase-negotiator", "phase-other"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_relation_score]
+steam = 0x00544320
+gog = 0x00539ce0
+args = ["ecx=phase-negotiator", "phase-other"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_eight]
+steam = 0x00544370
+gog = 0x00539d30
+args = ["ecx=phase-negotiator"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_ai_would_meet_with]
+steam = 0x00442c00
+gog = 0x00440e10
+args = ["ecx=phase-negotiator", "phase-other"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_would_yield_to_demand]
+steam = 0x00442c80
+gog = 0x00440e90
+args = ["ecx=phase-negotiator", "phase-other", "one-of:0,1,5,-1,-5,0x7fffffff,-0x80000000"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_roll_to_declare_war]
+steam = 0x00442940
+gog = 0x00440b60
+args = ["ecx=phase-negotiator", "phase-other"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+returns = "al"
+level = "native"
+
+[player_cannot_plot_war_against]
+steam = 0x0043af90
+gog = 0x00439410
+args = ["ecx=phase-negotiator", "phase-other"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_war_target_value]
+steam = 0x0043b090
+gog = 0x00439510
+args = ["ecx=phase-negotiator", "phase-other"]
+globals = { map = "map-world", unknown_009e5ce4 = "one-of:1,2,3,7,64,-1,0" }
+level = "native"
+
+[player_ai_choose_war]
+steam = 0x0043b360
+gog = 0x004397f0
+args = ["ecx=phase-negotiator"]
+globals = { map = "map-world", unknown_009e5ce4 = "one-of:1,2,3,7,64,-1" }
+returns = "none"
+level = "native"
+
+# What the attitude calls: the affinity of two sets of flavours (docs/re/bic.md,
+# "FLAV").
+[flavors_affinity]
+steam = 0x00537c00
+gog = 0x0052d770
+recompiled = true
+
 [diplomacy_screen_open]
 steam = 0x005355b0
 gog = 0x0052b170
@@ -7222,9 +7345,7 @@ level = "native"
 # owner's capital [guess: by the trade network's path].
 # What the start of an AI's turn calls (docs/re/players.md, "The player's
 # start of turn"): the warning and the threat to a player whose units have
-# come into its territory [guess], the war's choice (#206), a demand
-# [guess], whether it would meet a person (C3X's Leader_ai_would_meet_with),
-# the offers that fill a meeting's two deals (by the diplomacy's kinds 0x18,
+# come into its territory [guess], a demand [guess], the offers that fill a meeting's two deals (by the diplomacy's kinds 0x18,
 # 2, 0x1a, 0x1d and 0x1e [guess: peace, a treaty, a trade, a demand and a
 # gift]), and the hotseat queue's contact and deal for the person, on the
 # person's player.
@@ -7238,19 +7359,9 @@ steam = 0x00439f00
 gog = 0x00438370
 recompiled = true
 
-[player_ai_choose_war]
-steam = 0x0043b360
-gog = 0x004397f0
-recompiled = true
-
 [player_ai_make_demand]
 steam = 0x0043b5a0
 gog = 0x00439a10
-recompiled = true
-
-[player_ai_would_meet_with]
-steam = 0x00442c00
-gog = 0x00440e10
 recompiled = true
 
 [player_ai_offer_peace]

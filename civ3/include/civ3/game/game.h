@@ -85,7 +85,9 @@ struct GameLayout {
 	uint32_t human_players;            // 0x064, a bit per player played by a person
 	uint32_t player_bits;              // 0x068, a bit per player in the game
 	uint32_t races;                    // 0x06c, a bit per RACE record of a player in the game
-	uint8_t unknown_070[0x140 - 0x070]; // 0x070
+	uint8_t unknown_070[0x0bc - 0x070]; // 0x070
+	int32_t players_by_rank[32];       // 0x0bc, by power rank, 31 the strongest (game_power_ranking)
+	uint8_t unknown_13c[0x140 - 0x13c]; // 0x13c
 	int32_t continent_count;           // 0x140, of the array at 0x4f0 (as many as the CONT records)
 	int32_t unknown_144;               // 0x144
 	int32_t airbase_count;             // 0x148, AIBS
@@ -147,6 +149,8 @@ static_assert(offsetof(GameLayout, human_players) == 0x064);
 static_assert(offsetof(GameLayout, player_bits) == 0x068);
 static_assert(offsetof(GameLayout, races) == 0x06c);
 static_assert(offsetof(GameLayout, unknown_070) == 0x070);
+static_assert(offsetof(GameLayout, players_by_rank) == 0x0bc);
+static_assert(offsetof(GameLayout, unknown_13c) == 0x13c);
 static_assert(offsetof(GameLayout, continent_count) == 0x140);
 static_assert(offsetof(GameLayout, unknown_144) == 0x144);
 static_assert(offsetof(GameLayout, airbase_count) == 0x148);
@@ -190,7 +194,8 @@ struct Game : View<Game, GameLayout> {
 	using View::View;
 	CIV3_FIELDS(io, save_nonce, preferences, flags, debug_bits, difficulty, unknown_030, unit_count, city_count,
 	            colony_count, unknown_040, warming_level, end_kind, winner, unknown_050, turn, unknown_058, random, unknown_060,
-	            human_players, player_bits, races, unknown_070, continent_count, unknown_144, airbase_count, victory_location_count,
+	            human_players, player_bits, races, unknown_070, players_by_rank, unknown_13c, continent_count, unknown_144,
+	            airbase_count, victory_location_count,
 	            radar_tower_count, outpost_count, unknown_158, is_pbem, unknown_15d, unknown_264, unknown_268,
 	            turn_limit, play_time, unknown_274, unknown_278, unknown_298, unknown_318, unknown_338,
 	            is_offline_mp, unknown_33a, record_version, unknown_340, unknown_36c, date, plague,

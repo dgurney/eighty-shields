@@ -45,6 +45,8 @@ happiness"). gen_overrides registers the kinds among its combined ones:
 - phase-reviewer: a phase-diplomat whose world has the units, cities and
   fields that the review of its units and the start of its turn read
   (reviewer_world);
+- phase-negotiator: a phase-reviewer whose world has what the AI's
+  attitude and war plans read (negotiator_world);
 - phase-other: another player of such a world, now and then the player
   itself or the barbarians;
 - phase-dealer: a phase-diplomat whose world has the players' deals
@@ -167,7 +169,8 @@ PLAYER_SLOTS, PLAYER_METHODS = 0x2B, (0x24, 0x28, 0x2C, 0x30)
 PLAYER_UNIT_COUNT, PLAYER_TAX_RATE, PLAYER_DISBAND, PLAYER_CHOOSE_RESEARCH = 0x18C, 0x1AC, 0x34, 0x58
 # The slots 0x44 (of the review of its units), 0x70, 0x74, 0x78 and
 # attitude_toward (0x84, of the start of its turn), by their arguments.
-PLAYER_TURN_SLOTS = {0x44: "thiscall1", 0x70: "thiscall0", 0x74: "thiscall2", 0x78: "thiscall1", 0x84: "thiscall2"}
+PLAYER_TURN_SLOTS = {0x44: "thiscall1", 0x70: "thiscall0", 0x74: "thiscall2", 0x78: "thiscall1", 0x84: "thiscall2",
+                     0x88: "thiscall2", 0xA8: "thiscall1"}
 TYPE_SIZE, TYPE_REQUIRES_SUPPORT = 0x138, 0xD0
 UNIT_OWNER, UNIT_RACE, UNIT_ITEM, UNIT_READ, UNIT_X, UNIT_CONTAINER = 0x34, 0x38, 0x1C, 0x64, 0x24, 0x60
 LIST_SLOTS, LIST_LAST = 0x04, 0x10
@@ -248,15 +251,26 @@ PLAYER_UNITS_BY_STRATEGY, PLAYER_CITY_COUNT, PLAYER_RESEARCH, PLAYER_SCIENCE_RAT
 GAME_PREFERENCES, CONTINENT_SIZE, CONTINENT_TILES, CONTINENTS = 0x20, 0x28, 0x24, 13
 CIV_FULL_SLOTS, CIV_AGGRESSION, PLAYER_RACE = 9, 0x20, 0x20
 PLAYER_B30, PLAYER_DB0 = 0xB30, 0xDB0
+# What the AI's attitude and war plans read beyond that (attitude.cpp): the
+# player's waits and grudges, its fields by name with the globals the
+# original reads them at, the RACE records' culture group, shunned and
+# favourite governments and flavours, the scenario's flavours, and the
+# game's players by power rank and its 0x144.
+PLAYER_BB0, PLAYER_C30 = 0xBB0, 0xC30
+NEGOTIATOR = {"race": (0x20, "players_race"), "unknown_24": (0x24, "players_unknown_24"),
+              "unknown_28": (0x28, "players_unknown_28"), "city_count": (0x194, "players_city_count"),
+              "government": (0xA0, "players_government"), "culture": (0x181C + 0x20, "players_culture+0x20")}
+CIV_CULTURE_GROUP, CIV_SHUNNED, CIV_FLAVOURS = 0x90C, 0x920, 0x960
+SCENARIO_FLAVORS, GAME_BY_RANK, GAME_UNKNOWN_144 = 0x3E2C, 0xBC, 0x144
 KINDS = {"turn-city": len(TURN_WORLDS), "turn-player": len(TURN_WORLDS), "turn-kind": KIND_EDGES, "turn-x": 2,
          "turn-y": 2, "tile-x": 2, "tile-y": 1, "turn-yield": YIELD_EDGES, "turn-order-id": ORDER_EDGES, "phase-player": PHASE_EDGES,
          "phase-id": PHASE_EDGES, "phase-government": GOVERNMENT_EDGES, "phase-tech": TECH_EDGES,
          "phase-main-screen": PHASE_EDGES, "phase-city": PHASE_EDGES, "phase-map": PHASE_EDGES,
          "phase-diplomat": PHASE_EDGES, "phase-other": OTHER_EDGES, "phase-reviewer": PHASE_EDGES,
          "phase-dealer": PHASE_EDGES, "deal-list": 1, "deal-kind": DEAL_KIND_EDGES, "deal-sub": DEAL_SUB_EDGES,
-         "deal-good": DEAL_GOOD_EDGES, "triple-list": 1, "triple-node": 1}
+         "deal-good": DEAL_GOOD_EDGES, "triple-list": 1, "triple-node": 1, "phase-negotiator": PHASE_EDGES}
 FIRST = ("turn-city", "turn-player", "phase-player", "phase-id", "phase-main-screen", "phase-city", "phase-map",
-         "phase-diplomat", "phase-reviewer", "phase-dealer", "triple-list")
+         "phase-diplomat", "phase-reviewer", "phase-dealer", "triple-list", "phase-negotiator")
 # The callbacks: the tables' key_index of a cities' world, and the
 # civilizations' has_trait.
 GUESTS = {"turn-city": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None)),
@@ -273,6 +287,7 @@ GUESTS["phase-diplomat"] = GUESTS["phase-id"]
 GUESTS["phase-reviewer"] = GUESTS["phase-id"]
 GUESTS["phase-dealer"] = GUESTS["phase-id"]
 GUESTS["triple-list"] = (("thiscall1", None),)
+GUESTS["phase-negotiator"] = GUESTS["phase-id"]
 # The player's slots of two arguments (PLAYER_TURN_SLOTS), in every phase
 # world.
 for _kind in [k for k in GUESTS if k.startswith("phase-")]:
@@ -734,6 +749,72 @@ def reviewer_world(rng: random.Random, lay, st, places: dict[str, int], guests, 
     w32(st, places["game"] + GAME_PREFERENCES, rng.getrandbits(32) & rng.choice((0, 0x4000, 0x8000, 0xC000, M32)))
 
 
+def negotiator_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict, q: dict, k: int,
+                     player: int, units: list[int]):
+    """What the AI's attitude and war plans read of a phase-negotiator's
+    world beyond a reviewer's (the module's doc): the players' relations
+    (small, now and then large or negative), waits, grudges, cultures, power
+    ranks and points, city counts, units by strategy and races, by player and
+    at their named globals; two RACE records with the aggression's callback,
+    culture groups, favourite and shunned governments and flavours; the
+    units' races; the game's players by rank and its 0x144; and the
+    scenario's flavours."""
+    def small_value():
+        return rng.choice((0, 0, 0, 1, 1, 2, 3, 5, 9, 10, 11, 17, 20, -1, -3)) if rng.random() < 0.97 else \
+            rng.choice((0x7FFFFFFF, -0x80000000, 0x40000000))
+    govs = GOVS
+    for j in range(cq.PLAYERS):
+        base = places["players"] + cq.PLAYER_SIZE * j
+        rows = b"".join(struct.pack("<i", small_value()) for _ in range(32 * 19))
+        st.write(base + PLAYER_RELATIONS, rows)
+        if "players_relations" in places:
+            st.write(places["players_relations"] + cq.PLAYER_SIZE * j, rows)
+        for off in (PLAYER_BB0, PLAYER_C30):
+            st.write(base + off, b"".join(struct.pack("<i", rng.choice((0, 0, 0, 1, 3, 4, 5, 6, -1, 20)))
+                                          for _ in range(32)))
+        values = {"race": rng.randrange(2), "unknown_24": rng.choice((0, 1, 27, 30, 31, 31, 32, -1)),
+                  "unknown_28": rng.choice((0, 10, 100, 1000, 30000)), "city_count": rng.choice((0, 1, 3, 8, -1)),
+                  "government": rng.randrange(govs), "culture": rng.choice((0, 1, 50, 100, 201, 5000, -1))}
+        for field, v in values.items():
+            off, named = NEGOTIATOR[field]
+            w32(st, base + off, v)
+            name, _, extra = named.partition("+")
+            if name in places:
+                w32(st, places[name] + int(extra or "0", 0) + cq.PLAYER_SIZE * j, v)
+        strength = b"".join(struct.pack("<h", rng.choice((0, 0, 1, 2, 5, 9, -1))) for _ in range(2))
+        st.write(base + PLAYER_UNITS_BY_STRATEGY, strength)
+        if "players_units_by_strategy" in places:
+            st.write(places["players_units_by_strategy"] + cq.PLAYER_SIZE * j, strength)
+        contact = b"".join(struct.pack("<I", rng.choice((1, 1, 0, 9, 0x11, 0x21, 0x31, 8))) for _ in range(32))
+        st.write(base + PLAYER_CONTACT, contact)
+        if "players_contact" in places:
+            st.write(places["players_contact"] + cq.PLAYER_SIZE * j, contact)
+        embargoes = b"".join(struct.pack("<I", rng.choice((0, 0, 0, 1 << rng.randrange(5), rng.getrandbits(32))))
+                             for _ in range(32))
+        st.write(base + PLAYER_EMBARGOES, embargoes)
+        if "players_embargoes" in places:
+            st.write(places["players_embargoes"] + cq.PLAYER_SIZE * j, embargoes)
+    # Two RACE records whose vtables answer the aggression (slot 0x20).
+    words = [guests["thiscall1"].entry] + [rng.getrandbits(32) for _ in range(CIV_FULL_SLOTS - 1)]
+    words[CIV_AGGRESSION // 4] = guests["thiscall0"].entry
+    vtable = place(lay, st, b"".join(struct.pack("<I", w) for w in words))
+    civs = bytearray(2 * CIV_SIZE)
+    for i in range(2):
+        struct.pack_into("<I", civs, CIV_SIZE * i, vtable)
+        struct.pack_into("<i", civs, CIV_SIZE * i + CIV_CULTURE_GROUP, rng.choice((0, 0, 1, -1)))
+        struct.pack_into("<ii", civs, CIV_SIZE * i + CIV_SHUNNED, rng.choice((-1, 0, 1, 2)), rng.choice((-1, 0, 1, 3)))
+        struct.pack_into("<I", civs, CIV_SIZE * i + CIV_FLAVOURS, rng.choice((0, 1, 2, 3, 0x41)))
+    w32(st, places["scenario_civilizations"], place(lay, st, bytes(civs)))
+    if "scenario" in places:
+        from . import biq
+        w32(st, places["scenario"] + SCENARIO_FLAVORS, biq.flavors(rng, lay, st, 0 if rng.random() < 0.8 else None))
+    for u in units:
+        w32(st, u + UNIT_RACE, rng.choice((0, 1, 1, 2, -1)))
+    game = places["game"]
+    st.write(game + GAME_BY_RANK, b"".join(struct.pack("<i", rng.randrange(cq.PLAYERS)) for _ in range(32)))
+    w32(st, game + GAME_UNKNOWN_144, rng.choice((3, 3, 7, 31, 0, 1)))
+
+
 def diplomacy_world(rng: random.Random, lay, st, places: dict[str, int], q: dict):
     """What the diplomacy's queries read of a phase-diplomat's world (the
     module's doc): each player's embassies, spies, wars, treaties, alliances
@@ -1057,6 +1138,15 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         n = rng.randrange(1, 4)
         block = lay.place(reviewer_size(n), 0)
         reviewer_world(rng, lay, st, places, guests, ctx["city-query"], ctx["phase-id"], player, block, n)
+        return player
+    if base == "phase-negotiator":
+        player = phase_world(rng, lay, st, places, guests, ctx, edge)
+        diplomacy_world(rng, lay, st, places, ctx["city-query"])
+        n = rng.randrange(1, 4)
+        block = lay.place(reviewer_size(n), 0)
+        reviewer_world(rng, lay, st, places, guests, ctx["city-query"], ctx["phase-id"], player, block, n)
+        units = [block + 4 * FULL_UNIT_SLOTS + FULL_UNIT_SIZE * i for i in range(n)]
+        negotiator_world(rng, lay, st, places, guests, ctx, ctx["city-query"], ctx["phase-id"], player, units)
         return player
     if base == "phase-other":
         # Another player of the world, or among the edge cases the player

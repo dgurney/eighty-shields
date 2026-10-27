@@ -104,7 +104,7 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `city_count` | 0x0194 | int32 | 59 (= the sum of `cities_on_landmass`); a new city adds one to it and to `cities_on_landmass` of its landmass (`docs/re/cities.md`, "Founding a city") |
 | `landmass_count` | 0x019c | int32 | the arrays at 0x1600 to 0x1610 have as many; 26 (the map's) |
 | `luxury_rate`, `science_rate`, `tax_rate` | 0x01a4, 0x01a8, 0x01ac | int32 | in tenths: 1, 4, 5 |
-| `relations` | 0x01b0 | int32[32][19] | by other: slot 0x98 reads `relations[other][0]` and the other's `relations[id][0]` |
+| `relations` | 0x01b0 | int32[32][19] | by other: what it did to this player (`docs/re/diplomacy.md`, "The relations"); slot 0x98 reads `relations[other][0]` and the other's `relations[id][0]` |
 | `unknown_b30` | 0x0b30 | int32[32] | by other: slot 0x74 sets 0x20 |
 | `unknown_c30` | 0x0c30 | int32[32] | by other: slot 0x90 adds an amount where the sum stays above 0 |
 | `unknown_cb0` | 0x0cb0 | int32[32] | compared with 0x3c (0x004403f7) **[likely: the war weariness toward each player, which `player_war_weariness` averages and `player_update_war_weariness` updates]**; 44 against player 4 |
@@ -249,15 +249,15 @@ the same four) and `_purecall` for the rest.
 | 0x78 | 0x004401d0 | 0x0043e470 | 4 | (other) |
 | 0x7c `negotiate_with` | 0x004411a0 | 0x0043f3f0 | 4 | (other) |
 | 0x80 `negotiate_all` | 0x00441120 | 0x0043f370 | 0 | `negotiate_with` each live AI it has contact with |
-| 0x84 `attitude_toward` **[guess]** | 0x00441ed0 | 0x00440100 | 8 | |
+| 0x84 `attitude_toward` | 0x00441ed0 | 0x00440100 | 8 | its hostility toward other (`docs/re/diplomacy.md`, "The AI's attitude") |
 | 0x88 `mood_toward` | 0x004428b0 | 0x00440ad0 | 8 | 0 to 4 from `attitude_toward` and the map's size |
-| 0x8c | 0x00442940 | 0x00440b60 | 4 | |
-| 0x90 `spend_concession` | 0x00442c80 | 0x00440e90 | 8 | `unknown_c30`, above |
+| 0x8c `roll_to_declare_war` | 0x00442940 | 0x00440b60 | 4 | whether other's provocation brings war (`docs/re/diplomacy.md`) |
+| 0x90 `would_yield_to_demand` | 0x00442c80 | 0x00440e90 | 8 | `unknown_c30`, above, unless its mood toward other is 4 |
 | 0x94 | 0x00442cd0 | 0x00440ee0 | 0x28 | ten arguments |
 | 0x98 `relation_score` | 0x00544320 | 0x00539ce0 | 4 | `((relations[o][0] + players[o].relations[id][0] + 1) / 2) * 8` |
 | 0x9c `eight` | 0x00544370 | 0x00539d30 | 0 | 8 |
 | 0xa0, 0xa4 | 0x0043fec0, 0x00439b20 | 0x0043e160, 0x00437f80 | 4, 8 | |
-| 0xa8 `compare_races` | 0x00442850 | 0x00440a70 | 4 | compares the RACE records' 0x960 (0x00537c00) |
+| 0xa8 `compare_races` | 0x00442850 | 0x00440a70 | 4 | the affinity of the RACE records' `flavours` (0x00537c00) |
 
 ## Hand-written
 

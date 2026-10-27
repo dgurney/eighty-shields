@@ -403,6 +403,17 @@ struct Player : View<Player, PlayerLayout> {
 	static constexpr int32_t current_record_version = 4;
 	static constexpr uint32_t count = 32;
 
+	// The relations' fields toward another player (docs/re/diplomacy.md, "The
+	// relations"), named where what writes them says what they count.
+	enum Relation : uint32_t {
+		deals_broken = 1,    // deals with it broken (0x0050a440, 0x0050d6b0) [guess]
+		wars_declared = 3,   // wars it declared (Leader_declare_war) [guess]
+		aggression = 13,     // attacks and captures by it (player_count_aggression), halved at peace
+		aggression_now = 14, // the same this turn: cleared at peace and at each turn's start
+		units_lost = 17,     // units of this race lost to it (unit_despawn) [guess]
+		threats = 18,        // the AI's threats over its units in this territory (0x00439f00)
+	};
+
 	// Bits of `contact`.
 	enum Contact : uint32_t {
 		has_contact = 1u << 0, // the AIs negotiate only with players they have it with
@@ -445,10 +456,10 @@ struct Player : View<Player, PlayerLayout> {
 		slot_78 = 0x78,                    // (other)
 		negotiate_with = 0x7c,             // (other)
 		negotiate_all = 0x80,              // (): negotiate_with each AI in contact
-		attitude_toward = 0x84,            // (other, a) [guess]
-		mood_toward = 0x88,                // (other, a) -> 0 to 4, from attitude_toward and the map's size
-		slot_8c = 0x8c,                    // (a)
-		spend_concession = 0x90,           // (other, amount) -> bool: unknown_c30[other] += amount if it stays above 0
+		attitude_toward = 0x84,            // (other, alone) -> its hostility toward other (players::attitude_toward)
+		mood_toward = 0x88,                // (other, alone) -> 0 to 4, from attitude_toward and the map's size
+		roll_to_declare_war = 0x8c,        // (other) -> whether other's provocation brings war
+		would_yield_to_demand = 0x90,      // (other, amount) -> bool: unknown_c30[other] += amount if it stays above 0
 		slot_94 = 0x94,                    // (10 arguments)
 		relation_score = 0x98,             // (other) -> 8 * the mean of relations' first fields both ways
 		eight = 0x9c,                      // () -> 8

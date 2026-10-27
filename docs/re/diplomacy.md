@@ -153,3 +153,62 @@ copies the original reads of another's (`players_lists`,
 `players_unknown_1614`, `players_embargoes`, `players_relations_1`),
 the resources traded and spare, and the GOOD records' techs; and the
 lists' methods on a list of a few nodes (`triple-list`).
+
+## The relations
+
+`relations[q]` (0x01b0, 19 int32 by other player q) count what q did to it.
+The start of a turn lets each fall by one at a draw, the tenth by ten, the
+fifteenth to 0 (`docs/re/players.md`, "The player's start of turn"). Their
+writers name some (a scan of the stores into the array in the Steam exe;
+`Player::Relation`):
+
+| Field | Name | Written by | In the attitude |
+|---|---|---|---|
+| 0 | | | 4 times; slot `relation_score` reads it both ways |
+| 1 | `deals_broken` **[guess]** | 0x0050a440 (a war's end of every deal, counting those still running in the other's `relations[it][1]`), 0x0050d6b0 (a deal broken) | 4 times, at most 8 |
+| 2 | | `Leader_make_peace` (0x0050c230) | 8 times, at most 16 |
+| 3 | `wars_declared` **[guess]** | `Leader_declare_war` (0x0050bbb0) | twice, at most 4 |
+| 4 | | 0x0050c950 (a spy caught) | 4 times |
+| 5 | | 0x005c3bf0, `unit_may_declare_war` (0x005c3f50) | at most 10 |
+| 6 | | `DiploForm_do_diplomacy` (0x0050fd30) | twice |
+| 7, 8, 9 | | the screen's answer to a person's demand (0x00520e50), 0x00517970 | 7 taken off, 8 added, 9 / 10 at most 10 taken off |
+| 10 | | `negotiate_with` (0x004411a0), 0x00520a10 | at most 1 taken off |
+| 11, 12 | | 0x005c2670 | (12 + 2 × 11) × 16 |
+| 13 | `aggression` | `player_count_aggression` (0x0056f450: the victim's toward the attacker, with 14), `player_capture_city`; `Leader_make_peace` halves it | at most 10 |
+| 14 | `aggression_now` | the same; cleared at peace and at the start of each turn | at most 10 |
+| 15 | | `player_capture_city` | at most 10 taken off |
+| 16 | | `city_spawn_unit_if_done`, 0x004f3710, `player_raze_captured_city` | 16 times |
+| 17 | `units_lost` **[guess]** | `unit_despawn` (the player of a lost unit's race, toward the owner), `city_remove_population` | added |
+| 18 | `threats` | 0x00439f00 (the AI's threat over a person's units in its territory, +1 to the person's toward it) | added |
+
+## The AI's attitude
+
+The player's vtable slots that weigh another player, its answer to a
+meeting and its war plans (`civ3/game/attitude.cpp`, native in both
+releases, whose code is the same but for the compilers' arrangement of
+registers). The higher an attitude, the more hostile.
+
+| Function (Steam / GOG) | What |
+|---|---|
+| `player_attitude_toward(other, alone)` (slot 0x84; 0x00441ed0 / 0x00440100, `ret 8`, `alone` a byte) | its race's `effective_aggression` (RACE slot 0x20), plus its relations toward other by the table above; one for each unit of its own of other's race (`unit+0x38`); 10 for an alliance of other's against it, an embargo 2 at war, else 10; 5 at war or with contact bit 0x10 (a threat of intruders), else 1 for bit 8 (intruders); other's government not its own: 5 for its race's `shunned_government`, else 1, its own: 5 off for its `favourite_government`; 1 where other's culture (`Culture::total`) is below half its own, 1 off above twice; an embassy 1 at war, else 2 off; 1 off for the same `culture_group`; 5 off for a resource traded, 10 for a pact's bits, 5 for a right of passage, twice `alliances_with_count(other)`; and for each player in the game it is at war with: where other is too, 3, its `relations[other][14]` to 1, `[4]` to 2, `[5]` to 4 and `[13]` to 5 off, else 2 off where other embargoes it. That sum goes through `diplomacy_by_affinity(compare_races(other), sum, 0)`; then for each player q but these up to `Game::unknown_144`, not at war with it while in the game, that it has contact with, `by_affinity(compare_races(q), v, 0)` of q's `relations[other]` 0 to 2, 1 to 2, 2 to 3, 3 to 1, 16 to 8 and 17 to 1 is added. At war a hostility below 0 is 0; unless `alone`, one below 0 is halved toward a stronger other (`unknown_24`). Clamped to ± half the map's height and width |
+| `player_mood_toward(other, alone)` (slot 0x88; 0x004428b0 / 0x00440ad0, `ret 8`) | the attitude against a tenth of half the map's height and width, h: 0 below −h, 4 above h, 1 below 0, 2 at 0, 3 above |
+| `player_compare_races(other)` (slot 0xa8; 0x00442850 / 0x00440a70, `ret 4`) | the affinity of the RACE records' `flavours` (`flavors_affinity`, 0x00537c00, on the scenario's `flavors`, `docs/re/bic.md`, "FLAV"): 0 to 100, 50 for none |
+| `diplomacy_by_affinity(affinity, value, toward)` (0x00442520 / 0x00440750, cdecl, `toward` a byte) | by conquests.ini's FlavorRelationType (0x007652d0 / 0x0074af30, `flavor_relation_type`, 0 to 4, 4 by default) and FlavorRelationPortion (0x006a19a8 / 0x006849b0, its percent / 100, 0.9 by default), which 0x004424b0 reads: the value as a float f, `(1 - portion) × f + portion × s`, truncated (`_ftol`), where s is the affinity a times the value × 0.02, a² × 0.0004 or a³ × 0.000008 (types 0 to 2, `flavor_linear`, `flavor_square`, `flavor_cubic`), or by a's steps (above 60, above 30, below) twice, once or half the value (type 3), or f (otherwise); where `toward` and the value's sign (above 0) disagree, 100 − aᵏ and the steps the other way round. The first three store their product of integers in the third argument's slot, as the original does |
+| `player_relation_score(other)` (slot 0x98; 0x00544320 / 0x00539ce0, `ret 4`) | `((relations[other][0] + other's relations[id][0] + 1) / 2) × 8` |
+| `player_eight()` (slot 0x9c; 0x00544370 / 0x00539d30) | 8 |
+| `player_ai_would_meet_with(other)` (0x00442c00 / 0x00440e10, `ret 4`, al) | yes at peace or with no wait (`unknown_bb0[other]` 0); no with a wait of 5 or more; else yes where its lead in aggression suffered (`relations[other][13]` less other's toward it) per city (at least 1) reaches the wait |
+| `player_would_yield_to_demand(other, amount)` (slot 0x90; 0x00442c80 / 0x00440e90, `ret 8`, al) | no at a mood of 4; else the amount added to `unknown_c30[other]` where the sum stays above 0 |
+| `player_roll_to_declare_war(other)` (slot 0x8c; 0x00442940 / 0x00440b60, `ret 4`, eax 0 or 1) | the race's aggression, 2 off for a government's `war_weariness` of 2, 1 for 1; by the mood: 0 the players in the game less 1 off, 1 one off, 3 one more, 4 the players less 1 more; its lead in aggression per city off where above 0; a draw of `0x20 - other.unknown_24` (outside a network game; in one half of that rank off 0x20); at least `0x20 - unknown_24` |
+| `player_cannot_plot_war_against(other)` (0x0043af90 / 0x00439410, `ret 4`, al) | yes with a wait or treaty bit 4; no where other is a person of rank 31 (the strongest); else a draw of 1 + 2 for each war in the game they share + 2 for a pact + twice `alliances_with_count(other)` other than 0. The original keeps the treaty, then its pact's bit, in its argument's slot |
+| `player_war_target_value(other)` (0x0043b090 / 0x00439510, `ret 4`) | twice the players in the game plus other's rank less 0x20; where it has a capital, 0x40 over `unknown_009e5ce4` after `find_nearest_city` of other's from it (on the capital's landmass); 1, 2, 4 or 8 for a mood of 1 to 4; 4, 2 or 1 where other's offensive and defensive units (`units_by_strategy[0]` and `[1]`) per city are 0, 1 or 2; 1 for other in the transition government (anarchy); doubled where other is a person of rank 31 with more than twice the points (`unknown_28`) of the second (`Game::players_by_rank[30]`); three quarters for a resource traded; two thirds for each war they share; halved without a shared landmass, for a pact of other's with anyone, and for a pact's bits between them; over 1 + `alliances_with_count(other)`, and over 1 + its lead in aggression per city where above 0 |
+| `player_ai_choose_war()` (0x0043b360 / 0x004397f0) | of the players in the game but itself that it has contact with and is at peace with and may plot war against, the best `war_target_value` above 0: contact bit 0x20 toward it (which `war_count(1)` counts with the wars) and its slot 0x44 with 1 |
+
+`Leader_begin_turn` calls the meeting's answer and the war's choice
+directly (`civ3/game/player_turn.cpp`). The tester runs these in the world
+of the start of a turn with the relations, waits, grudges, cultures, ranks,
+points, units by strategy, races and two RACE records they read
+(`city_turn.py`, `phase-negotiator`), the scenario's flavours and the game's
+players by rank, toward another of its players (`phase-other`); the
+player's slots they call are callbacks. The attitude's test leaves out
+64-bit precision, which the double model lacks (`tests/known.py`): there
+one state's sums truncate apart, as the recompiled original's do.

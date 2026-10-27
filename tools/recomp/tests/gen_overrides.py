@@ -600,7 +600,7 @@ IAT_PLACE, OWN_PLACE = ABS + 0x10000, ABS + 0x11000
 # the commands' world of units, cities, techs and airbases, and the moves'
 # on it; and the production phase's world with the units that the review of
 # a player's units reads (city_turn's phase-reviewer).
-WIDE_KINDS = {"biqfile-written", "command-unit", "phase-reviewer"} | set(unit_move.FIRST)
+WIDE_KINDS = {"biqfile-written", "command-unit", "phase-reviewer", "phase-negotiator"} | set(unit_move.FIRST)
 WIDE_ROOM = 0x40000
 # The tests whose states may trap or be inconclusive more often than
 # report.TRAP_SHARE, and why (README.md, "Reachable states"): kinds of
