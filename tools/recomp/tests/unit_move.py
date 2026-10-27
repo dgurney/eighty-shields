@@ -6,7 +6,8 @@ registers the kinds among its combined ones, whose edge cases combine:
   its world's units as large as the game's (unit_queries.py's, with their
   animations), and what the moves read beyond it: its vtable's step's end,
   step and set_target callbacks (thiscall2) and clear_orders (thiscall0)
-  beside the commands' (thiscall3); the units'
+  beside the commands' (thiscall3), and the AI's query (slot 0x24,
+  thiscall2) and its orders (slot 0x5c, thiscall0) that the settlers call; the units'
   escorters' vectors, a few ids or none, its chain of escortees, its group
   move and its orders, its path and its place before; its flag's captive,
   mostly none; the tiles' airfields, radar towers, outposts, camps, huts,
@@ -133,6 +134,7 @@ UNIT_ESCORTEE, UNIT_CAPTIVE_TYPE, UNIT_CAPTIVE_RACE, UNIT_GROUP_MOVE = 0x1C4, 0x
 UNIT_ESCORTERS_FIRST, UNIT_24D, UNIT_22C, UNIT_AUTOMATED = 0x220, 0x24D, 0x22C, 0x68
 UNIT_VTABLE, UNIT_SLOTS, STEP_END_SLOT, AI_LIKES_SLOT = 0x00, 0x70 // 4, 0x28, 0x2C
 STEP_SLOT, SET_TARGET_SLOT, CLEAR_ORDERS_SLOT = 0x4C, 0x60, 0x68
+AI_QUERY_SLOT, ORDERS_SLOT = 0x24, 0x5C
 UNIT_IDS = unit_queries.UNIT_IDS
 # A tile's (map.h): its overlays and their bits of a goody hut, a camp, an
 # airfield, a radar tower and an outpost; its building's id, its territory
@@ -475,8 +477,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     units = [u] + q["stack"] + q["near"]
 
     # The unit's vtable: the step's end, the commands' callback, the step
-    # and set_target a disembarking unit calls, and clear_orders.
+    # and set_target a disembarking unit calls, and clear_orders; and the
+    # AI's query and its orders that the settlers call (ai_city_sites.cpp).
     slots = [rng.getrandbits(32) for _ in range(UNIT_SLOTS)]
+    slots[AI_QUERY_SLOT // 4] = guests["thiscall2"].entry
+    slots[ORDERS_SLOT // 4] = guests["thiscall0"].entry
     slots[STEP_END_SLOT // 4] = guests["thiscall2"].entry
     slots[AI_LIKES_SLOT // 4] = guests["thiscall3"].entry
     slots[STEP_SLOT // 4] = guests["thiscall2"].entry

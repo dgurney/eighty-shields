@@ -2321,6 +2321,21 @@ GAME_STUBS = {
     "player_reveal_map": Guest(2, RESULT + ("ret 8",), this=True, game=True),
     "city_recompute_happiness": Guest(0, RESULT + ("ret",), this=True, game=True),
     "player_best_tech_from": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    # And what the settlers call (#214): an escort let go, a transport
+    # looked for, the wait for escorts, a city founded and joined, the unit
+    # disbanded and loaded.
+    "unit_set_escortee": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "unit_find_transport": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "unit_ai_wait_for_escorts": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_found_city": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    "unit_join_city": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "unit_disband": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "unit_load": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    # Whether a site is clear of another's claim, which walks the unit list
+    # on each of the map's tiles of the settlers' scan.
+    "unit_site_unclaimed": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    # The optimal number of cities, whose rules the moves' world lacks.
+    "player_optimal_city_count": Guest(0, RESULT + ("ret",), this=True, game=True),
     "game_ai_trade_margin": Guest(0, RESULT + ("ret",), this=True, game=True),
     "game_setup_has_alliances": Guest(0, RESULT + ("ret",), this=True, game=True),
     "player_ai_add_gold": Guest(6, RESULT + ("ret 24",), this=True, game=True),
@@ -2697,6 +2712,14 @@ STUBS["gog"].update({0x00472c90: "mp_send_espionage", 0x004f8c50: "culture_opini
                      0x00527fc0: "espionage_spread_propaganda", 0x005283e0: "espionage_sabotage_production",
                      0x00528800: "espionage_expose_spy", 0x0055b3a0: "player_reveal_map",
                      0x004bcff0: "city_recompute_happiness", 0x0044a5b0: "player_best_tech_from"})
+STUBS["steam"].update({0x005c1840: "unit_set_escortee", 0x0044ee40: "unit_find_transport",
+                       0x004506b0: "unit_ai_wait_for_escorts", 0x005c1e10: "unit_found_city",
+                       0x005c2320: "unit_join_city", 0x005cae50: "unit_disband", 0x005d3df0: "unit_load",
+                       0x00573ab0: "player_optimal_city_count", 0x0044f4a0: "unit_site_unclaimed"})
+STUBS["gog"].update({0x005b2f10: "unit_set_escortee", 0x0044ce50: "unit_find_transport",
+                     0x0044e610: "unit_ai_wait_for_escorts", 0x005b34c0: "unit_found_city",
+                     0x005b39d0: "unit_join_city", 0x005bc300: "unit_disband", 0x005c5110: "unit_load",
+                     0x005676c0: "player_optimal_city_count", 0x0044d450: "unit_site_unclaimed"})
 
 
 def check_keeps(path: str, ov, read: dict | None):

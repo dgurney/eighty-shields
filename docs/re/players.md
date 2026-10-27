@@ -364,6 +364,79 @@ the turn's revolution reads above. The resources' values
 (`Leader_ai_eval_strategic_resource` and `_luxury_resource`) are there too,
 "The AI's value of a deal".
 
+## The AI's city sites
+
+`civ3/game/ai_city_sites.cpp` (`native`, #214); Steam's addresses, then
+GOG's.
+
+**A site's value** (`Match_ai_eval_city_location`, 0x00444250 /
+0x00442480, `game_city_site_ok(x, y, player, fussy, details)`, a thiscall
+of the game that reads no `this`, `ret 0x14`): 0 where
+`map_city_site_blocked(x, y, player, 1)` holds, where the tile is another
+player's territory (`get_territory`), where a city stands within two
+tiles (`tile_has_city` on the 25 nearest, `neighbor_offset` 0 to 24,
+wrapped), or where of the city's 21 tiles 4 or more beyond the first ring
+are another's territory or 10 or more lie in a city's area (features bit
+17, which a city sets on its area, `docs/re/cities.md`). Otherwise
+1,000,000, plus 4 for the site's feature 23 and 8 for a sea beside it
+(`map_sea_direction`), neither where `fussy`, 4 for fresh water
+(`map_has_fresh_water`), and over its 21 tiles: 1 for a resource that is
+not tradable, 4 (2 beyond the first ring) for a tradable one, twice that
+where the player's capital lacks it (`city_has_resource`), 1 more for a
+luxury; 1 for a river; and by each tile's food, shields and commerce
+(the terrain's yield, mining and irrigation bonuses as the AI counts them,
+the resource's, food 2 on the site itself, 1 food on water and 1 shield
+on water of a landmass above 20 tiles or a plains tile of feature 16
+[guess: pine forest]): twice the tiles of food above 2 with shields, those
+of food above 2 with commerce, half those of food above 1 with shields or
+commerce, a third of those of food above 0 with either, less those of no
+food; less twice the tiles in cities' areas and those another player
+occupies (`combat_occupier_at`). The nearest city (`find_nearest_city`)
+takes 4 where it is another's, and 8 for each tile its distance
+(`unknown_009e5ce4`) is off 5. `fussy` (the start's and the new game's
+choices [guess]) then needs an irrigable site (`tile_irrigation_bonus`),
+divides by the 9 tiles' water, by 16 without a luxury within 45 tiles, by
+the coast within 20 tiles, by 64 with one good tile around it and 128 with
+fewer than two strong ones (none: 0), by 256 without fresh water but with
+a river within 45 tiles or a lake within 77 (`map_river_within`,
+`map_lake_within`), else 512, and by 1024, 2048 or 4096 on coast, desert
+or tundra. The result is at least 1; `details` takes the last tile's
+food, shields and commerce and the counts. Steam's data holds 0x00444e49
+("IND\0" at 0x0069ec34) and GOG's 0x0044314c ("L1D\0" at 0x00730a68),
+inside the function, which the recompiler's scan takes for entries
+(`stray`).
+
+**A landmass's site** (0x0044bc60 / 0x00449cf0, player's, `ret 4`):
+whether a tile of the landmass is a site for it (value above 0), the
+first by index. `City_ai_choose_production` asks it.
+
+**A site's claim** (0x0044f4a0 / 0x0044d450, unit's, `ret 8`): false
+where another unit of its owner of strategy bit 13, or bit 10 carrying
+one (`count_units_at(x, y, 0xb, 0xd, id, -1)`), has a target
+(`target_x`, `target_y`, unit+0xb8) within 5 tiles of (x, y), by the
+longer distance less half of what the shorter adds over half.
+
+**The settlers** (0x004619a0 / 0x0045f630, strategy bit 13): a player
+without cities founds one where its settler stands unless the spot is
+blocked (`unit_found_city(ansi_empty, -1)`). With twice the optimal
+number of cities, or without its flag 4 (player+0x40), the settler joins
+the city it stands in (where `city_not_capped_or_starving`) or
+disbands; outside a city it waits (state 0x1d) and disbands where that
+leaves it idle. Otherwise it takes the best site within 4 tiles (3
+outside its owner's territory) on its landmass, unclaimed, that the path
+search (flags 0x601) reaches within as many turns, and founds a city
+where it stands where that is the best and no enemy is near
+(`player_find_enemy_near(..., 0x51, 0)`). Near an enemy its slot 0x24
+answers two bytes: unless the second says go on, it fortifies, or waits
+for an escort (state 0x1c) where an enemy is near enough for flags 0x31
+and the first is clear. Then it follows its path (`unit_pop_next_move`),
+waits for its escorts (0x004506b0, #217), sets off for its site (0x701),
+boards a transport where it stands (`Unit_find_transport`, 0x0044ee40,
+#217), goes to the nearest transport in one of its owner's cities on its
+landmass (0x21, then 0x121), or sets off for the nearest site of its
+landmass, the best of the nearest (0x601, then 0x701). With nothing to
+do it waits (state 0x1d), and fortifies where that leaves it idle.
+
 ## Hand-written
 
 `player_construct`, `player_base_construct`, `player_write`,

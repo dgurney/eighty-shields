@@ -314,6 +314,7 @@ players_hash = { steam = 0x00a77768, gog = 0x00a54f68, size = 0x14 }
 players_luxury_rate = { steam = 0x00a7583c, gog = 0x00a5303c }
 players_science_rate = { steam = 0x00a75840, gog = 0x00a53040 }
 players_city_count = { steam = 0x00a7582c, gog = 0x00a5302c }
+players_flags = { steam = 0x00a756d8, gog = 0x00a52ed8 }
 # The first player's unknown_188, from which the commands index the
 # owner's (as players_at_war): its armies [likely], as a word.
 players_unknown_188 = { steam = 0x00a75820, gog = 0x00a53020, size = 2 }
@@ -4875,10 +4876,6 @@ steam = 0x005ef150
 gog = 0x005df900
 recompiled = true
 
-[game_city_site_ok]
-steam = 0x00444250
-gog = 0x00442480
-recompiled = true
 
 [player_hut_unit_type]
 steam = 0x0056b840
@@ -7291,6 +7288,64 @@ gog = 0x00449590
 args = ["ecx=phase-valuer", "phase-other", "bool"]
 globals = { map = "map-world" }
 level = "native"
+
+# The AI's city sites and its settlers (civ3/game/ai_city_sites.cpp,
+# docs/re/players.md, "The AI's city sites"), in the moves' world
+# (unit_move.py's move-unit), whose unit the site's value, which reads no
+# `this`, takes for the game. The data holds instructions of the site's
+# value among its words: Steam's "IND\0" at 0x0069ec34 and elsewhere,
+# GOG's "L1D\0" at 0x00730a68.
+[game_city_site_ok]
+steam = 0x00444250
+gog = 0x00442480
+args = ["ecx=move-unit", "move-x", "move-y", "move-player", "bool", "pointer-or-null"]
+globals = { map = "map-world" }
+stray = { steam = [0x00444e49], gog = [0x0044314c] }
+level = "native"
+
+[player_landmass_has_site]
+steam = 0x0044bc60
+gog = 0x00449cf0
+args = ["ecx=found-owner", "one-of:0,1,2,3,0xffffffff"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_site_unclaimed]
+steam = 0x0044f4a0
+gog = 0x0044d450
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_ai_move_settler]
+steam = 0x004619a0
+gog = 0x0045f630
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+# What the sites and the settlers call: the map's checks of a site, the
+# sea, fresh water, a river and a lake within reach, the resources' kinds,
+# a tile's shields before its improvements [guess: the landmark's or the
+# terrain's], and the unit's escort, its wait for its escorts and its
+# search for a transport (#217).
+[tile_base_shields]
+steam = 0x005eb320
+gog = 0x005dbdd0
+recompiled = true
+
+[unit_ai_wait_for_escorts]
+steam = 0x004506b0
+gog = 0x0044e610
+recompiled = true
+
+[unit_find_transport]
+steam = 0x0044ee40
+gog = 0x0044ce50
+recompiled = true
 
 # What the attitude calls: the affinity of two sets of flavours (docs/re/bic.md,
 # "FLAV").
