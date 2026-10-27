@@ -43,7 +43,6 @@ CIV3_RECOMPILED(game_city_site_ok);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(player_hut_unit_type);
 CIV3_RECOMPILED(player_tech_depth);
-CIV3_RECOMPILED(player_unlock_technology);
 CIV3_RECOMPILED(player_count_aggression);
 CIV3_RECOMPILED(player_civ_noun);
 CIV3_RECOMPILED(player_civ_adjective);
@@ -456,7 +455,7 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 			if (multiplayer(c, depth))
 				method_at(c, depth, civ3_mp_unlock_technology, globals::mp_object, {u32(p.id()), u32(best), 0, 1, 1});
 			else
-				method_at(c, depth, civ3_player_unlock_technology, p.addr, {u32(best), 0, 1, 1});
+				direct_at<players::unlock_technology>(c, depth, p, best, 0, 1, 1);
 			rc::wr8(c.mem, done.addr, 1);
 			break;
 		}

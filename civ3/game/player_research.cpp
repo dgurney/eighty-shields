@@ -24,7 +24,6 @@
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(city_specialist_commerce);
-CIV3_RECOMPILED(player_unlock_technology);
 CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_RECOMPILED(mp_send_research);
 CIV3_RECOMPILED(get_popup_form);
@@ -329,13 +328,13 @@ void advance_research(rc::Cpu& c, Player p) {
 				if (multiplayer(c))
 					call_method(c, civ3_mp_unlock_technology, globals::mp_object, {u32(p.id()), u32(t), 1, 1, 1});
 				else
-					call_method(c, civ3_player_unlock_technology, p.addr, {u32(t), 1, 1, 1});
+					direct<unlock_technology>(c, p, t, 1, 1, 1);
 			}
 		}
 	}
 	direct<update_great_library>(c, p);
 	if (p.research_bulbs() < 0 || p.research() != -1) return;
-	const int32_t next = direct<choose_research>(c, p, false);
+	const int32_t next = direct<choose_research>(c, p, 0);
 	if (next != p.research()) {
 		p.research() = next;
 		p.research_bulbs() = 0;
@@ -381,7 +380,7 @@ void update_great_library(rc::Cpu& c, Player p) {
 			call_method(c, civ3_mp_unlock_technology, globals::mp_object,
 			            {u32(p.id()), u32(t), 0, p.research() == t ? 1u : 0u, 1});
 		else
-			call_method(c, civ3_player_unlock_technology, p.addr, {u32(t), 0, p.research() == t ? 1u : 0u, 1});
+			direct<unlock_technology>(c, p, t, 0, p.research() == t ? 1u : 0u, 1);
 	}
 }
 
@@ -413,7 +412,8 @@ constexpr uint32_t label_turn = off(0x370, 0x36c), label_turns = off(0x374, 0x37
 // Library's gift; none to choose among makes the future tech the goal.
 // The objects of the frame are constructed and destroyed whatever the
 // branch.
-int32_t choose_research(rc::Cpu& c, Player p, bool goal_reached) {
+int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
+	const bool goal_reached = static_cast<uint8_t>(goal_reached_arg) != 0;
 	const uint32_t frame = c.esp, depth = frame_depth;
 	const uint32_t research_popup = frame - research_popup_at, picture = frame - picture_at, list = frame - list_at;
 	method_at(c, depth, civ3_research_popup_construct, research_popup);

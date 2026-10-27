@@ -90,7 +90,6 @@ CIV3_RECOMPILED(popup_form_set_text);
 CIV3_RECOMPILED(player_wonder_built);
 CIV3_RECOMPILED(player_can_research);
 CIV3_RECOMPILED(mp_unlock_technology);
-CIV3_RECOMPILED(player_unlock_technology);
 CIV3_RECOMPILED(trade_net_recompute_city_connections);
 CIV3_RECOMPILED(player_recompute_auto_improvements);
 CIV3_RECOMPILED(culture_building_points);
@@ -777,7 +776,7 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t b, uint32_t add, u
 					if (multiplayer(c))
 						method_at(c, depth, civ3_mp_unlock_technology, globals::mp_object, {city.owner(), u32(t), 0, quiet, 1});
 					else
-						player_method(civ3_player_unlock_technology, {u32(t), 0, quiet, 1});
+						direct_at<players::unlock_technology>(c, depth, owner(c, city), t, 0, quiet, 1);
 					break;
 				}
 			}

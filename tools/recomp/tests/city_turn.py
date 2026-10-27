@@ -35,9 +35,13 @@ happiness"). gen_overrides registers the kinds among its combined ones:
   an AI's units, the PRTO records' need of support, the unit list with
   units of the player's and others', its unit count and tax rate, and its
   vtable's choice of a unit to disband (none or the world's unit) and of a
-  research (a tech of the world's, its count or -1). Its edge
+  research (a tech of the world's, its count or -1); the fifth worker
+  job's tech, the civilization's free techs and the scenario's LEAD records
+  with theirs, and a city to name in a message. Its edge
   states are the barbarians and the owner;
 - phase-id: such a player's id, which makes its world;
+- phase-main-screen: the main screen of such a world, whose player is the
+  world's or another;
 - phase-government: a GOVT record of such a world: mostly the player's,
   else any of the four;
 - phase-tech: a TECH record of such a world, whose research's fields
@@ -154,19 +158,26 @@ RULES_FUTURE_COST, RULES_MAX_TURNS, RULES_MIN_TURNS = 0x3CDC + 0x120, 0x3CDC + 0
 PLAYER_ERA, PLAYER_BULBS, PLAYER_RESEARCH, PLAYER_RESEARCH_TURNS = 0xF4, 0xF8, 0xFC, 0x100
 PLAYER_RING_START, PLAYER_RING_COUNT, PLAYER_RING_ITEMS = 0x18C8, 0x18CC, 0x18D0
 LABELS_FIRST, LABELS_AROUND = 0x360, 0x20
+MAIN_SCREEN_PLAYER = 0x4DBC
+TFRM_JOB_TECH, CIV_SLOTS, CIV_FREE_TECH = 0x218, 8, 0x1C
+SCENARIO_LEAD_COUNT, SCENARIO_FIRST_HUMAN, SCENARIO_LEADS = 0x8A4, 0x86C, 0x3CD4
+LEAD_SIZE, LEAD_CUSTOM, LEAD_TECHS, LEAD_TECH_COUNT = 0x6C, 0x04, 0x3C, 0x50
 MAP_BARBARIANS, GAME_CITY_COUNT = 0x10, 0x38
 SCENARIO_TRANSITION, SCENARIO_BARBARIANS, SCENARIO_1A72 = 0x8C8, 0x3D48, 0x263A
 KIND_EDGES, YIELD_EDGES, ORDER_EDGES, PHASE_EDGES, GOVERNMENT_EDGES, TECH_EDGES = 6, 7, 5, 2, 2, 3
 KINDS = {"turn-city": len(TURN_WORLDS), "turn-player": len(TURN_WORLDS), "turn-kind": KIND_EDGES, "turn-x": 2,
          "turn-y": 2, "turn-yield": YIELD_EDGES, "turn-order-id": ORDER_EDGES, "phase-player": PHASE_EDGES,
-         "phase-id": PHASE_EDGES, "phase-government": GOVERNMENT_EDGES, "phase-tech": TECH_EDGES}
-FIRST = ("turn-city", "turn-player", "phase-player", "phase-id")
+         "phase-id": PHASE_EDGES, "phase-government": GOVERNMENT_EDGES, "phase-tech": TECH_EDGES,
+         "phase-main-screen": PHASE_EDGES}
+FIRST = ("turn-city", "turn-player", "phase-player", "phase-id", "phase-main-screen")
 # The callbacks: the tables' key_index of a cities' world, and the
 # civilizations' has_trait.
 GUESTS = {"turn-city": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None)),
           "turn-player": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None)),
           "phase-player": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None),
                            ("player_unit_to_disband", None), ("player_choice_of_research", None)),
+          "phase-main-screen": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None),
+                                ("player_unit_to_disband", None), ("player_choice_of_research", None)),
           "phase-id": (("hash_key_index", None), ("thiscall1", None), ("thiscall0", None), ("thiscall6", None),
                        ("player_unit_to_disband", None), ("player_choice_of_research", None))}
 
@@ -268,8 +279,11 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
         rng, WSIZES, WSIZE_SIZE, ((WSIZE_OPTIMAL, lambda i: rng.choice((0, 1, 4, 9, 16, 32))),)))
     w32(st, places["scenario_world_sizes"], q["world_sizes"])
     vtable = place(lay, st, guests["thiscall1"].entry.to_bytes(4, "little"))
+    q["civ_has_trait"] = guests["thiscall1"].entry
+    q["civ_free_tech"] = guests["player_choice_of_research"].entry if "player_choice_of_research" in guests else 0
     # Only the vtable of the one record is read.
-    w32(st, places["scenario_civilizations"], place(lay, st, vtable.to_bytes(4, "little")))
+    q["civ"] = place(lay, st, vtable.to_bytes(4, "little"))
+    w32(st, places["scenario_civilizations"], q["civ"])
     w32(st, places["scenario_citizens"], place(lay, st, records(
         rng, CTZNS, CTZN_SIZE, [(CTZN_LUXURY + 4 * k, lambda i: rng.choice((0, 0, 1, 2, 3))) for k in range(3)]
         + [(CTZN_CORRUPTION, lambda i: rng.choice((0, 0, 1, 2))), (CTZN_CONSTRUCTION, lambda i: rng.choice((0, 1, -1)))])))
@@ -452,7 +466,7 @@ def money(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, 
                          rng.choice((0, 0, 1, 2, -1)))
         data[TECH_SIZE * i + TECH_NAME:TECH_SIZE * i + TECH_NAME + 8] = b"Tech %d\0" % i
         for j in range(4):
-            pre = M32 if rng.random() < 0.6 else rng.randrange(i) if i and rng.random() < 0.9 else techs
+            pre = M32 if rng.random() < 0.6 else rng.randrange(i) if i and rng.random() < 0.97 else techs
             struct.pack_into("<I", data, TECH_SIZE * i + TECH_PREREQUISITES + 4 * j, pre & M32)
     w32(st, places["scenario_techs"], place(lay, st, bytes(data)))
     w32(st, places["scenario_tech_count"], techs)
@@ -502,6 +516,30 @@ def money(rng: random.Random, lay, st, places: dict[str, int], q: dict, k: int, 
             st.write(popup, struct.pack("<I", vtable) + rng.randbytes(POPUP_SIZE - 4))
             w32(st, POPUP_FORM, popup)
             break
+    # What a new tech reads: the tech of the fifth worker job (TFRM's
+    # +0x218, a word of its own here), the civilization's free techs (its
+    # vtable's slot 0x1c, which answers as the AI's choice of research), and
+    # the scenario's LEAD records, by a player's id less one: none, or one
+    # for each player and one before them, with a few free techs.
+    job = place(lay, st, struct.pack("<i", rng.randrange(techs) if rng.random() < 0.8 else rng.choice((-1, techs))))
+    w32(st, places["scenario_worker_jobs"], job - TFRM_JOB_TECH)
+    words = [q["civ_has_trait"]] + [rng.getrandbits(32) for _ in range(CIV_SLOTS - 1)]
+    words[CIV_FREE_TECH // 4] = q["civ_free_tech"]
+    w32(st, q["civ"], place(lay, st, b"".join(struct.pack("<I", w) for w in words)))
+    scenario = places["scenario"]
+    leads = rng.choice((0, 0, cq.PLAYERS))
+    w32(st, scenario + SCENARIO_LEAD_COUNT, leads)
+    w32(st, scenario + SCENARIO_FIRST_HUMAN, rng.choice((-1, 0, 0)))
+    if leads:
+        free = place(lay, st, b"".join(struct.pack("<i", rng.randrange(techs)) for _ in range(2)))
+        data = bytearray(LEAD_SIZE * (leads + 1))
+        for i in range(leads + 1):
+            struct.pack_into("<i", data, LEAD_SIZE * i + LEAD_CUSTOM, rng.choice((0, 1)))
+            struct.pack_into("<Ii", data, LEAD_SIZE * i + LEAD_TECHS, free, 0)
+            struct.pack_into("<i", data, LEAD_SIZE * i + LEAD_TECH_COUNT, rng.choice((0, 1, 2)))
+        w32(st, scenario + SCENARIO_LEADS, place(lay, st, bytes(data)) + LEAD_SIZE)
+    # The city a player names in a message (gen_overrides' stub of it).
+    w32(st, NEAREST_CITY, q["cities"][q["own"]])
     # The players' contacts where the original reads them by another player.
     for j in range(cq.PLAYERS):
         st.write(places["players_contact"] + cq.PLAYER_SIZE * j,
@@ -515,6 +553,12 @@ def value(rng: random.Random, lay, st, base: str, edge: int | None, ctx: dict, p
         return make_world(rng, lay, st, places, guests, ctx, edge)
     if base == "phase-player":
         return phase_world(rng, lay, st, places, guests, ctx, edge)
+    if base == "phase-main-screen":
+        # The main screen, of which only its player (+0x4dbc) is read: the
+        # world's player or the screen player.
+        phase_world(rng, lay, st, places, guests, ctx, edge)
+        who = ctx["phase-id"] if rng.random() < 0.7 else rng.choice((0, 1, 2, 3, 7))
+        return place(lay, st, struct.pack("<i", who)) - MAIN_SCREEN_PLAYER
     if base == "phase-id":
         phase_world(rng, lay, st, places, guests, ctx, edge)
         return ctx["phase-id"]

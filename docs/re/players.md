@@ -921,6 +921,79 @@ Library's note, the labels' table, a vtable whose slot 0x58 chooses among
 the techs and a popup whose picture's fields reach into the data region;
 the popup's functions are stubs.
 
+## New techs and eras
+
+What a new tech does (`civ3/game/player_techs.cpp`, native in both
+releases), read from Steam's disassembly; GOG's calls the same functions in
+the same order with the same frames. All are thiscall on the player but the
+offer of a government, on the main screen. Their flags are tested by their
+low bytes and passed on whole, as the original pushes them.
+
+**`player_unlock_technology(tech, researched, silent, era_check)`**
+(0x0056d9e0 / 0x00561860, C3X's `Leader_unlock_technology`; `ret 0x10`).
+Research gives a tech as `(t, 1, 1, 1)`, the Great Library as `(t, 0, t is
+the research, 1)`, an era's free techs as `(t, 0, silent, 0)`, debug mode
+as `(t, 0, 1, 1)`. Its frame keeps a picture popup (`popup_13a8`) at 0x38
+below the entry esp, constructed and destroyed whatever happens.
+
+- A negative tech does nothing; the future tech (the tech count) clears
+  `research_bulbs` and `research_turns` and adds one to player+0x104; a tech
+  it knows does nothing.
+- Its bit in the game's mask of the tech (`per_tech_1`), and player+0x1a0
+  (its techs) + 1.
+- To the screen's player, not researched and not silent: `TECH_FREE`, with
+  its leader's title, the era's name, the tech's civilopedia link and
+  picture.
+- `player_after_new_tech`, `player_recompute_auto_improvements`; under
+  Game::flags 0x26000 after turn 0, the tech's cost × the game's points of
+  an advance (`Game::unknown_340[7]`) added to `unknown_11cc[0]` and to
+  `unknown_15b8[2]`; TECH flags 0x2000 or 0x4000, the trade network's city
+  connections (0x0058abd0); the first GOOD whose `required_tech` it is, the
+  player's connections and resources (`silent` passed on) and its cities'
+  yields.
+- The first player to learn it (no other player of 1 to 31 knows it): TECH
+  flag 0x200000 notes a free tech; and researched, after turn 0, under
+  Game::flags 0x40000, at a draw of 100 below 3 (5 for a civilization of
+  trait 3) the RULE's `battle_created_unit` at its capital (a scientific
+  leader, `player_spawn_unit(type, x, y, -1, -1, 1, 2, -1)`): the screen's
+  player sees `NEWSCILEADER` on the map, and the replay has an event 0xd.
+- With `era_check`, while `player_advance_era` lets it into the next era,
+  `player_enter_new_era(silent, 0)`.
+- Its research: the next is chosen (`player_choose_research(researched)`),
+  as in the research of a turn.
+- A person (`human_players`) that is the screen's player, without
+  `popups_off` and where `researched` or not `silent`, outside a network
+  game, hears of each government the tech allows
+  (`main_screen_new_government_available`); an AI with a GOVT whose
+  `required_tech` it is runs slot 0x20 (`update_government`).
+- Where the screen's player is told so: each great wonder of its own that
+  the tech makes obsolete (`SUMMARY_WONDER_OBSOLETE`), and with TECH flag
+  1, where it has contact with another player (0x0050ab40), the diplomats'
+  offer (`WRITING`, which opens the diplomacy screen at the first answer;
+  in a network game a pending message of kind 1).
+- TECH flag 0x400000 reveals the map (0x005e2330(1)), told as
+  `SUMMARY_REVEAL_MAP`; with the byte 0x00cbecbc set and outside a network
+  game, the summary "ACHIEVED_" + the tech's civilopedia key.
+- The free tech: its research, or its slot 0x58's choice, given as
+  `(t, 1, 1, 1)`.
+
+| Function (Steam / GOG) | What |
+|---|---|
+| `player_after_new_tech()` (0x0056a680 / 0x0055e5e0) | where it knows the tech of the fifth worker job (TFRM +0x218, the record of index 4's `required_tech` **[guess: which job]**), each of its cities' tiles gets `set_flags(0, 3, x, y)`; each city building a unit (order type 2) builds the type `city_upgrade_type` gives, where there is one (`city_set_production(2, type, 0)`) |
+| `player_advance_era()` (0x0056d7f0 / 0x00561690) | false while some tech of its era or before that the era needs (not TECH flag 0x20000), that it lacks, is reachable: its four prerequisites `player_tech_reachable` (0x0056d640, recursive). Else, where no player in the game is in a later era, its palace earns the era's upgrade (0x00589a10 with 1, 2, 4 or 8); then the era is counted up and it returns true, or false at the last era. It asks `get_popup_form` first, for nothing |
+| `player_enter_new_era(silent, local)` (0x0056a220 / 0x0055e190) | to the screen's player the era's music (0x00540670), the advisor closed, and outside popups-off and a network game after turn 0 sound 0x36 and the era's splash (0x0052d140, `ERA_SPLASH_`). Then the era's free techs: of the LEAD record of its id less one, where the scenario has LEAD records, a human player (`first_human_player` not -1) and that record's `custom_civ_data`, its `start_techs` of this era, else its civilization's four free techs (RACE slot 0x1c) of this era, each given `(t, 0, silent, 0)` (by the network's in a network game but for `local`). A civilization of trait 3 gets `player_era_free_tech(1)`. After turn 0, where it is the second player of 1 to 31 in the game in the era, the barbarians' uprising; and each of its units' art anew (0x00407150 on 0x00757de8) |
+| `player_era_free_tech(this_era)` (0x0056a500 / 0x0055e470) | the techs it lacks below the count, of its era or before (with `this_era`, of its era), whose prerequisites it knows (or are -1), in a list from `operator new`; one at the game's random draw of their number; -1 for none or a failed allocation; the list freed |
+| `player_barbarian_uprising()` (0x0056bda0 / 0x0055fd00) | on the barbarians, with a barbarian activity above 0: new camps while the players in the game less the camps less one allow (0x0056ba60); then at each camp the activity × 8 units of the RULE's `advanced_barbarian` of the camp's tribe (`player_spawn_unit(type, x, y, tribe, -1, 0, 0, -1)`, experience 0), and where `map_sea_direction` finds a sea beside it whose landmass has more than 20 tiles, one `barbarian_sea_unit` there. Where there were camps, outside popups-off, the screen's player hears `SUMMARY_BARBARIAN_EXPLOSION_CITY` with a city of its own that 0x0050b3e0(-1, 0) gives. Its direction and offsets are locals below the entry esp, as in the production phase's barbarians |
+| `main_screen_new_government_available(tech)` (0x004e52c0 / 0x004dc8e0) | in a network game a pending message of kind 0x40 with the tech; else for each GOVT whose `required_tech` it is (the network asked again before each), `NEW_GOVERNMENT_AVAILABLE` with the screen player's leader's title and government, the government's link and the government's picture of the tech (0x00cb6cf4 + tech × 0x2c), until an answer other than the first (which opens its civilopedia entry); the second answer starts a revolution |
+
+The `era` session reaches the era's splash, the scientific civilizations'
+tech and the uprising; `revolution` the offer of a government. The tester
+gives these the production phase's world (`phase-player`, `phase-tech`,
+`phase-main-screen`) with the fifth worker job's tech, the civilization's
+free techs, the scenario's LEAD records and a city to name; the uprising's
+states run past Unicorn's limit where the map world has up to 0xffff tiles
+(`gen_overrides.TRAP_SHARE_REASONS`).
+
 ## The turn's rare events
 
 What reaches the events of a player's turn that the sessions before #191

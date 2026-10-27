@@ -567,7 +567,23 @@ void update_great_library(rc::Cpu& c, Player p);
 // Its next research: an AI's first goal it can still research or its
 // choice, a person's choice on the popup of the techs it can research
 // (`goal_reached`: after the goal it reached, which leaves the goals).
-int32_t choose_research(rc::Cpu& c, Player p, bool goal_reached);
+int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached);
+
+// What a new tech does (civ3/game/player_techs.cpp, docs/re/players.md,
+// "New techs and eras"), whose flags are tested by their low bytes and
+// passed on whole as the original does: the tech given (`researched`: by its research;
+// `silent`: told of only by research; `era_check`: then the eras it
+// opens), with what follows from it; its cities' tiles and builds after a
+// tech; whether it enters the next era, which it counts up; the new era's
+// techs and messages (`local`: given here in a network game too); a tech
+// it could research of its era or before (`this_era`: of its era), at
+// random; and the barbarians' uprising, on the barbarians.
+void unlock_technology(rc::Cpu& c, Player p, int32_t tech, uint32_t researched, uint32_t silent, uint32_t era_check);
+void after_new_tech(rc::Cpu& c, Player p);
+bool advance_era(rc::Cpu& c, Player p);
+void enter_new_era(rc::Cpu& c, Player p, uint32_t silent, uint32_t local);
+int32_t era_free_tech(rc::Cpu& c, Player p, bool this_era);
+void barbarian_uprising(rc::Cpu& c, Player p);
 
 // What its units find (civ3/game/unit_finds.cpp, docs/re/units.md, "Huts,
 // camps and captures"): a goody hut's kind of outcome, by a draw of 20
@@ -651,6 +667,12 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 
 } // namespace players
 
+// The person's offer of a revolution to each government a tech allows
+// (NEW_GOVERNMENT_AVAILABLE), on the main screen (civ3/game/player_techs.cpp).
+namespace main_screen {
+void new_government_available(rc::Cpu& c, gaddr<void> screen, int32_t tech);
+} // namespace main_screen
+
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::players::has_tech, player_has_tech);
@@ -698,6 +720,13 @@ CIV3_NATIVE(thiscall, civ3::players::can_research, player_can_research);
 CIV3_NATIVE(thiscall, civ3::players::advance_research, player_advance_research);
 CIV3_NATIVE(thiscall, civ3::players::update_great_library, player_update_great_library);
 CIV3_NATIVE(thiscall, civ3::players::choose_research, player_choose_research);
+CIV3_NATIVE(thiscall, civ3::players::unlock_technology, player_unlock_technology);
+CIV3_NATIVE(thiscall, civ3::players::after_new_tech, player_after_new_tech);
+CIV3_NATIVE(thiscall, civ3::players::advance_era, player_advance_era);
+CIV3_NATIVE(thiscall, civ3::players::enter_new_era, player_enter_new_era);
+CIV3_NATIVE(thiscall, civ3::players::era_free_tech, player_era_free_tech);
+CIV3_NATIVE(thiscall, civ3::players::barbarian_uprising, player_barbarian_uprising);
+CIV3_NATIVE(thiscall, civ3::main_screen::new_government_available, main_screen_new_government_available);
 CIV3_NATIVE(thiscall, civ3::players::hut_kind, player_hut_kind);
 CIV3_NATIVE(thiscall, civ3::players::hut_outcome, player_hut_outcome);
 CIV3_NATIVE(thiscall, civ3::players::take_goody_hut, player_take_goody_hut);

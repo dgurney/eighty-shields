@@ -400,6 +400,24 @@ str_tech_advanced = { steam = 0x00749a30, gog = 0x0072cabc, size = 14 }
 str_tech_acquired_one_source = { steam = 0x00749a14, gog = 0x0072caa0, size = 25 }
 str_tech_acquired_two_sources = { steam = 0x007499f8, gog = 0x0072ca84, size = 26 }
 str_tech_first = { steam = 0x007499ec, gog = 0x0072ca78, size = 11 }
+str_tech_free = { steam = 0x007499e0, gog = 0x0072ca6c, size = 10 }
+str_newscileader = { steam = 0x007499d0, gog = 0x0072ca5c, size = 13, apart = true }
+str_summary_wonder_obsolete = { steam = 0x007499b8, gog = 0x0072ca44, size = 24 }
+str_summary_reveal_map = { steam = 0x007499a4, gog = 0x0072ca30, size = 19 }
+str_achieved = { steam = 0x00749998, gog = 0x0072ca24, size = 10 }
+str_writing = { steam = 0x006a1c30, gog = 0x00684c3c, size = 8 }
+str_new_government_available = { steam = 0x006a1bd8, gog = 0x00684be4, size = 25 }
+str_summary_barbarian_explosion_city = { steam = 0x00749930, gog = 0x0072c9bc, size = 33 }
+players_era = { steam = 0x00a7578c, gog = 0x00a52f8c }
+# A byte that, set, has the person's achievements announced [guess].
+achievements_on = { steam = 0x00cbecbc, gog = 0x00c9c45c, size = 1 }
+# The diplomats' screen (diplomacy_screen_open's), the governments'
+# pictures (0x2c bytes by tech), the units' art (unit_refresh_art's) and
+# the era's splash (era_splash_show's).
+diplomacy_screen = { steam = 0x00a64af8, gog = 0x00a422f8 }
+government_pictures = { steam = 0x00cb6cf4, gog = 0x00c9449c }
+unit_art = { steam = 0x00757de8, gog = 0x0073da40 }
+era_splash = { steam = 0x00a63020, gog = 0x00a40820 }
 # A byte that, set, keeps the person's research and era popups away (a
 # player choosing as the AI does) [guess].
 popups_off = { steam = 0x00a588a7, gog = 0x00a360a7, size = 1 }
@@ -6334,7 +6352,10 @@ recompiled = true
 [player_unlock_technology]
 steam = 0x0056d9e0
 gog = 0x00561860
-recompiled = true
+args = ["ecx=phase-player", "phase-tech", "bool", "bool", "bool"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", popups_off = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 # the trade network's connections (C3X's Trade_Net_recompute_city_cons_and_res).
 [trade_net_recompute_city_connections]
@@ -6541,6 +6562,103 @@ recompiled = true
 [advisors_open]
 steam = 0x004a3af0
 gog = 0x0049d070
+recompiled = true
+
+# What a new tech does: the cities' tiles and builds it changes; whether
+# the player enters the next era (and counts it up); the new era's techs,
+# splash and uprising; a tech of its era it could research [guess: the
+# scientific civilizations' free tech]; the barbarians' uprising when a
+# second player enters an era (on the barbarians); and the person's offer
+# of a revolution to a new government (on the main screen).
+[player_after_new_tech]
+steam = 0x0056a680
+gog = 0x0055e5e0
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[player_advance_era]
+steam = 0x0056d7f0
+gog = 0x00561690
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_enter_new_era]
+steam = 0x0056a220
+gog = 0x0055e190
+args = ["ecx=phase-player", "bool", "bool"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", popups_off = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[player_era_free_tech]
+steam = 0x0056a500
+gog = 0x0055e470
+args = ["ecx=phase-player", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_barbarian_uprising]
+steam = 0x0056bda0
+gog = 0x0055fd00
+args = ["ecx=phase-player"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", popups_off = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[main_screen_new_government_available]
+steam = 0x004e52c0
+gog = 0x004dc8e0
+args = ["ecx=phase-main-screen", "phase-tech"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3,7", multiplayer_state = "enum:7", popups_off = "one-of:0,0,0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+# What they call: a tech's prerequisite reachable [guess], the
+# civilopedia's entry opened, the players a player has contact with, the
+# diplomats' screen, the map revealed, the era's splash, a unit's art anew,
+# and a city of a player's to name in a message [guess].
+[player_tech_reachable]
+steam = 0x0056d640
+gog = 0x005614e0
+recompiled = true
+
+[civilopedia_open]
+steam = 0x004d3e50
+gog = 0x004cbe10
+recompiled = true
+
+[player_contact_count]
+steam = 0x0050ab40
+gog = 0x00500f00
+recompiled = true
+
+[diplomacy_screen_open]
+steam = 0x005355b0
+gog = 0x0052b170
+recompiled = true
+
+[map_reveal]
+steam = 0x005e2330
+gog = 0x005d3030
+recompiled = true
+
+[era_splash_show]
+steam = 0x0052d140
+gog = 0x00523080
+recompiled = true
+
+[unit_refresh_art]
+steam = 0x00407150
+gog = 0x00406b40
+recompiled = true
+
+[player_city_for_message]
+steam = 0x0050b3e0
+gog = 0x00501760
 recompiled = true
 
 # The network's message of a player's research [guess].
