@@ -600,7 +600,7 @@ IAT_PLACE, OWN_PLACE = ABS + 0x10000, ABS + 0x11000
 # the commands' world of units, cities, techs and airbases, and the moves'
 # on it; and the production phase's world with the units that the review of
 # a player's units reads (city_turn's phase-reviewer).
-WIDE_KINDS = {"biqfile-written", "command-unit", "phase-reviewer", "phase-negotiator", "phase-trader"} | set(unit_move.FIRST)
+WIDE_KINDS = {"biqfile-written", "command-unit", "phase-reviewer", "phase-negotiator", "phase-trader", "phase-spy"} | set(unit_move.FIRST)
 WIDE_ROOM = 0x40000
 # The tests whose states may trap or be inconclusive more often than
 # report.TRAP_SHARE, and why (README.md, "Reachable states"): kinds of
@@ -2298,6 +2298,23 @@ GAME_STUBS = {
     "mp_send_relation": Guest(4, RESULT + ("ret 16",), this=True, game=True),
     "mp_send_end_deal_item": Guest(5, RESULT + ("ret 20",), this=True, game=True),
     "player_exchanges_resource_with": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    # What espionage calls (#209, civ3/game/espionage_missions.cpp): the network's
+    # mission sent to the host, the culture opinion of two players' cultures
+    # (one of the world's first four CULT records), the AI's cities to spread
+    # propaganda in and sabotage, and the nine missions' outcomes (#210).
+    "mp_send_espionage": Guest(6, RESULT + ("ret 24",), this=True, game=True),
+    "culture_opinion": Guest(2, RESULT + ("and eax, 3", "ret 8"), this=True, game=True),
+    "player_ai_propaganda_target": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "player_ai_sabotage_target": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "espionage_establish_embassy": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "espionage_investigate_city": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "espionage_steal_tech": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "espionage_steal_world_map": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "espionage_plant_spy": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "espionage_steal_plans": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "espionage_spread_propaganda": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "espionage_sabotage_production": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "espionage_expose_spy": Guest(0, RESULT + ("ret",), this=True, game=True),
     "game_ai_trade_margin": Guest(0, RESULT + ("ret",), this=True, game=True),
     "game_setup_has_alliances": Guest(0, RESULT + ("ret",), this=True, game=True),
     "player_ai_add_gold": Guest(6, RESULT + ("ret 24",), this=True, game=True),
@@ -2658,6 +2675,20 @@ STUBS["steam"].update({0x0043a000: "player_ai_adjust_value",
 STUBS["gog"].update({0x00438470: "player_ai_adjust_value",
                      0x00449590: "player_ai_map_value", 0x00448bf0: "player_ai_tech_value",
                      0x0055ec40: "player_can_import_from", 0x0055e700: "player_uses_received_resource"})
+STUBS["steam"].update({0x00475a70: "mp_send_espionage", 0x005023c0: "culture_opinion",
+                       0x0044c5b0: "player_ai_propaganda_target", 0x0044c780: "player_ai_sabotage_target",
+                       0x00530b20: "espionage_establish_embassy", 0x00530eb0: "espionage_investigate_city",
+                       0x00531050: "espionage_steal_tech", 0x00531710: "espionage_steal_world_map",
+                       0x00531b10: "espionage_plant_spy", 0x00531e50: "espionage_steal_plans",
+                       0x00532290: "espionage_spread_propaganda", 0x005326b0: "espionage_sabotage_production",
+                       0x00532b20: "espionage_expose_spy"})
+STUBS["gog"].update({0x00472c90: "mp_send_espionage", 0x004f8c50: "culture_opinion",
+                     0x0044a630: "player_ai_propaganda_target", 0x0044a800: "player_ai_sabotage_target",
+                     0x00526870: "espionage_establish_embassy", 0x00526c00: "espionage_investigate_city",
+                     0x00526da0: "espionage_steal_tech", 0x00527470: "espionage_steal_world_map",
+                     0x00527870: "espionage_plant_spy", 0x00527bb0: "espionage_steal_plans",
+                     0x00527fc0: "espionage_spread_propaganda", 0x005283e0: "espionage_sabotage_production",
+                     0x00528800: "espionage_expose_spy"})
 
 
 def check_keeps(path: str, ov, read: dict | None):

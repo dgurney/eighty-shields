@@ -244,7 +244,7 @@ the same four) and `_purecall` for the rest.
 | 0x5c | 0x0044b4b0 | 0x00449590 | 8 | |
 | 0x60 `run_unit_orders` | 0x0044ba90 | 0x00449b20 | 4 | its units' standing orders (#63) |
 | 0x64 `best_tech_from` | 0x0044c540 | 0x0044a5b0 | 4 | the tech of other's it values most and can research |
-| 0x68, 0x6c | 0x0044c5b0, 0x0044c780 | 0x0044a630, 0x0044a800 | 4, 4 | |
+| 0x68, 0x6c | 0x0044c5b0, 0x0044c780 | 0x0044a630, 0x0044a800 | 4, 4 | (other): the AI's city of other's to spread propaganda in and to sabotage, which the starts call directly (`docs/re/espionage.md`) |
 | 0x70 `expire_deals` | 0x0043c340 | 0x0043a790 | 0 | the deals whose turn has come end, and a person's are offered anew (`docs/re/diplomacy.md`, "The AI's negotiations") |
 | 0x74 `hold_meeting` | 0x0043fd30 | 0x0043dfd0 | 8 | (other, propose): the meeting its contact's bit 2 asks for |
 | 0x78 `propose_treaties` | 0x004401d0 | 0x0043e470 | 4 | (other): peace at war, else a right of passage, a pact, alliances and embargoes |

@@ -71,23 +71,37 @@ struct Culture : View<Culture, CultureLayout> {
 };
 
 // A player's espionage, of two kinds: a record of its own, "ESPN", of 0x1c
-// to 0x3b. Its constructor is not hand-written.
+// to 0x3b, the diplomat's (kind 1) and the spy's (2), with the mission it
+// runs (docs/re/espionage.md). Its constructor is not hand-written.
 struct EspionageLayout {
 	embed<DataIO> io;                  // 0x00
-	int32_t unknown_1c;                // 0x1c, -1 from the constructor
-	int32_t unknown_20;                // 0x20
-	int32_t unknown_24;                // 0x24
+	int32_t owner;                     // 0x1c, the player; -1 from the constructor
+	uint8_t chance;                    // 0x20, of the mission's success, in percent
+	uint8_t unknown_21[3];             // 0x21
+	int32_t mission;                   // 0x24, an ESPN record
 	int32_t kind;                      // 0x28, the constructor's argument: 1 or 2
-	int32_t unknown_2c[4];             // 0x2c
+	int32_t city;                      // 0x2c, the mission's target, an id
+	int32_t city_owner;                // 0x30, its owner as the mission is set up
+	int32_t unknown_34;                // 0x34, -1 from every start
+	int32_t cost;                      // 0x38, in gold
 };
-static_assert(offsetof(EspionageLayout, unknown_1c) == 0x1c);
+static_assert(offsetof(EspionageLayout, owner) == 0x1c);
+static_assert(offsetof(EspionageLayout, chance) == 0x20);
+static_assert(offsetof(EspionageLayout, mission) == 0x24);
 static_assert(offsetof(EspionageLayout, kind) == 0x28);
-static_assert(offsetof(EspionageLayout, unknown_2c) == 0x2c);
+static_assert(offsetof(EspionageLayout, city) == 0x2c);
+static_assert(offsetof(EspionageLayout, city_owner) == 0x30);
+static_assert(offsetof(EspionageLayout, unknown_34) == 0x34);
+static_assert(offsetof(EspionageLayout, cost) == 0x38);
 static_assert(sizeof(EspionageLayout) == 0x3c);
 
 struct Espionage : View<Espionage, EspionageLayout> {
 	using View::View;
-	CIV3_FIELDS(io, unknown_1c, unknown_20, unknown_24, kind, unknown_2c)
+	CIV3_FIELDS(io, owner, chance, unknown_21, mission, kind, city, city_owner, unknown_34, cost)
+
+	// The vtable's slot after DataIO's five: whether it can act (its
+	// owner's capital and diplomacy's tech, or its intelligence agency).
+	static constexpr uint32_t can_act = 0x14;
 };
 
 // A queue of up to 256 dwords in a ring; its methods are not identified.

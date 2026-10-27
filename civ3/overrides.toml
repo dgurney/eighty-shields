@@ -1405,6 +1405,34 @@ players_relations = { steam = 0x00a75848, gog = 0x00a53048, size = 0x984 }
 players_unknown_28 = { steam = 0x00a756c0, gog = 0x00a52ec0 }
 players_units_by_strategy = { steam = 0x00a757a0, gog = 0x00a52fa0, size = 0x40 }
 
+# Espionage (civ3/game/espionage_missions.cpp, docs/re/espionage.md): the starts' and
+# the payment's script keys, and the object the culture opinion is called on.
+str_notenoughgold = { steam = 0x00746d2c, gog = 0x00729d34, size = 14 }
+str_espionage_safety_level = { steam = 0x00747520, gog = 0x0072a528, size = 23 }
+str_espionage_start_embassy = { steam = 0x0074755c, gog = 0x0072a564, size = 42 }
+str_espionage_no_embassies = { steam = 0x00747538, gog = 0x0072a540, size = 36 }
+str_espionage_start_investigation = { steam = 0x007475b4, gog = 0x0072a5bc, size = 41 }
+str_espionage_investigation_immune = { steam = 0x00747588, gog = 0x0072a590, size = 42 }
+str_espionage_steal_tech_immune = { steam = 0x007475e0, gog = 0x0072a5e8, size = 36 }
+str_espionage_steal_map_immune = { steam = 0x00747604, gog = 0x0072a60c, size = 41 }
+str_espionage_start_planting = { steam = 0x00747650, gog = 0x0072a658, size = 35 }
+str_espionage_no_civs_without_spies = { steam = 0x00747630, gog = 0x0072a638, size = 32 }
+str_espionage_steal_plans_immune = { steam = 0x00747674, gog = 0x0072a67c, size = 37 }
+str_espionage_start_propaganda = { steam = 0x007476cc, gog = 0x0072a6d4, size = 44 }
+str_espionage_propaganda_immune = { steam = 0x0074769c, gog = 0x0072a6a4, size = 45 }
+str_espionage_start_sabotage = { steam = 0x00747728, gog = 0x0072a730, size = 44 }
+str_espionage_sabotage_immune = { steam = 0x007476f8, gog = 0x0072a700, size = 45 }
+str_espionage_start_exposure = { steam = 0x0074777c, gog = 0x0072a784, size = 36 }
+str_espionage_exposure_immune = { steam = 0x00747754, gog = 0x0072a75c, size = 37 }
+unknown_00a4cfe8 = { steam = 0x00a4cfe8, gog = 0x00a2a7e8 }
+# The levels of a mission's cost and safety: the percentages of its cost
+# (100, 150, 200) and what each adds to its chance (-20, 0, 10), and what a
+# government's level of diplomats or spies adds (-30, 0, 10, 25). An
+# out-of-range level reads past them, as the original does.
+espionage_level_cost = { steam = 0x00689684, gog = 0x0066c594, size = 0xc }
+espionage_government_chance = { steam = 0x00689690, gog = 0x0066c5a0, size = 0x10 }
+espionage_level_chance = { steam = 0x006896a0, gog = 0x0066c5b0, size = 0xc }
+
 [imports]
 kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentStringsW", "GetCurrentThreadId",
             "GetEnvironmentStrings", "GetEnvironmentStringsW", "GetLastError", "GetModuleFileNameA",
@@ -12090,4 +12118,198 @@ recompiled = true
 [player_ai_add_gold]
 steam = 0x0043c180
 gog = 0x0043a5d0
+recompiled = true
+
+# Espionage (civ3/game/espionage_missions.cpp, docs/re/espionage.md, #209): a
+# mission's cost, level of cost and safety, record and payment, the nine
+# starts and their dispatch, and the AI's choice of a mission, in a
+# production phase's world with the players' diplomacy and what espionage
+# reads (city_turn.py's phase-spy), against another of its players.
+[espionage_cost]
+steam = 0x0052df40
+gog = 0x00523e40
+args = ["ecx=phase-spy", "espionage-mission", "phase-city-id"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+level = "native"
+
+[espionage_choose_level]
+steam = 0x0052e1e0
+gog = 0x005240e0
+args = ["ecx=phase-spy", "espionage-mission", "phase-city-id", "pointer:4", "pointer:4", "espionage-choice"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+level = "native"
+
+[espionage_set_up]
+steam = 0x0052e510
+gog = 0x00524410
+args = ["ecx=phase-spy", "one-of:0,25,50,60,75,95,100", "spy-city-id", "one-of:0xffffffff", "one-of:0,10,100,30000", "espionage-mission"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+keeps.gog.registers = ["ecx"]
+level = "native"
+
+[espionage_carry_out]
+steam = 0x00530930
+gog = 0x005266a0
+args = ["ecx=phase-spy"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[espionage_start]
+steam = 0x00532ff0
+gog = 0x00528ca0
+args = ["ecx=phase-spy", "espionage-mission", "spy-target", "espionage-choice"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+
+[espionage_start_embassy]
+steam = 0x0052e600
+gog = 0x00524500
+args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+
+[espionage_start_investigation]
+steam = 0x0052eb00
+gog = 0x005249b0
+args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+
+[espionage_start_tech_theft]
+steam = 0x0052f160
+gog = 0x00524fb0
+args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+
+[espionage_start_map_theft]
+steam = 0x0052f310
+gog = 0x00525150
+args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+
+[espionage_start_planting]
+steam = 0x0052f4c0
+gog = 0x005252f0
+args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+
+[espionage_start_plans_theft]
+steam = 0x0052f9b0
+gog = 0x00525780
+args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+
+[espionage_start_propaganda]
+steam = 0x0052fb60
+gog = 0x00525920
+args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+
+[espionage_start_sabotage]
+steam = 0x00530130
+gog = 0x00525ea0
+args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+
+[espionage_start_exposure]
+steam = 0x00530630
+gog = 0x005263a0
+args = ["ecx=phase-spy", "spy-target", "espionage-choice"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+
+[player_choose_espionage]
+steam = 0x00446f60
+gog = 0x00445160
+args = ["phase-spy", "ecx=spy-owner", "spy-target"]
+globals = { map = "map-world", screen_player = "one-of:0,1,2,3", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+# What espionage calls: the culture opinion of two cultures, a CULT record
+# (on an object it does not read [guess]), the AI's cities to spread
+# propaganda in and to sabotage (the player's slots 0x68 and 0x6c, called
+# directly), the network's mission sent to the host, and the missions'
+# outcomes (#210).
+[culture_opinion]
+steam = 0x005023c0
+gog = 0x004f8c50
+recompiled = true
+
+[player_ai_propaganda_target]
+steam = 0x0044c5b0
+gog = 0x0044a630
+recompiled = true
+
+[player_ai_sabotage_target]
+steam = 0x0044c780
+gog = 0x0044a800
+recompiled = true
+
+[mp_send_espionage]
+steam = 0x00475a70
+gog = 0x00472c90
+recompiled = true
+
+[espionage_establish_embassy]
+steam = 0x00530b20
+gog = 0x00526870
+recompiled = true
+
+[espionage_investigate_city]
+steam = 0x00530eb0
+gog = 0x00526c00
+recompiled = true
+
+[espionage_steal_tech]
+steam = 0x00531050
+gog = 0x00526da0
+recompiled = true
+
+[espionage_steal_world_map]
+steam = 0x00531710
+gog = 0x00527470
+recompiled = true
+
+[espionage_plant_spy]
+steam = 0x00531b10
+gog = 0x00527870
+recompiled = true
+
+[espionage_steal_plans]
+steam = 0x00531e50
+gog = 0x00527bb0
+recompiled = true
+
+[espionage_spread_propaganda]
+steam = 0x00532290
+gog = 0x00527fc0
+recompiled = true
+
+[espionage_sabotage_production]
+steam = 0x005326b0
+gog = 0x005283e0
+recompiled = true
+
+[espionage_expose_spy]
+steam = 0x00532b20
+gog = 0x00528800
 recompiled = true

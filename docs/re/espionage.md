@@ -24,9 +24,10 @@ the object can act:
 | 1 | 0x0050e0a0 | has a capital (player+0x2c not -1), knows a tech of flag 1 (`knows_tech_with_flags(1)`) and is not in anarchy (its government not the scenario's transition government, 0x009e65d0) |
 | 2 | 0x005b42c0 | has a small wonder of flag 0x80 (`count_wonders_with_small_flag(0x80, 0)` above 0; the Intelligence Agency in conquests.biq) and is not in anarchy |
 
-A mission's record: the owner (0x1c), the chance (0x20, a byte), the
-mission (0x24), the kind (0x28), the target city (0x2c) and its owner
-(0x30), 0x34, and the cost (0x38).
+A mission's record (`Espionage` in `civ3/include/civ3/game/player.h`): the
+owner (0x1c), the chance (0x20, a byte), the mission (0x24), the kind
+(0x28), the target city (0x2c) and its owner as the mission is set up
+(0x30), 0x34 (-1 from every start), and the cost (0x38).
 
 ## Who spies
 
@@ -87,3 +88,37 @@ improvement of flag 0x80, plus 10 or less 10 by the city's flags and the
 bribery modifier of the spy's government against the target's (GOVT
 `relations`), with 20 more for a citizen of the spy's race, at most 95. In
 the late games of the golden master's saves it fails everywhere.
+
+## Starting a mission
+
+These are native in both releases (`civ3/game/espionage_missions.cpp`,
+`civ3/include/civ3/game/espionage.h`): the code is the same but for the
+frames, GOG's string copies, its percentages of the cost in the level's
+popup (in its code, where Steam reads them from the table) and its text
+labels' "Gold" (0x578 where Steam's is at 0x57c).
+
+| Function | Steam / GOG | What |
+|---|---|---|
+| `espionage_start(mission, target, choice)` | 0x00532ff0 / 0x00528ca0 | the start of missions 0 to 8; false for another |
+| `espionage_start_embassy`, `espionage_start_planting` | 0x0052e600, 0x0052f4c0 / 0x00524500, 0x005252f0 | against the target's capital at 100 or 50 percent. A person on the screen whose target is itself chooses from a popup among the players in the game with a capital and contact (bit 0) whose government is not immune: without an embassy and at peace, or without a spy in them, each "formal name (cost Gold)"; none gives "ESPIONAGE_NO_EMBASSIES_AT_THIS_TIME" or "ESPIONAGE_NO_CIVS_WITHOUT_MOLES" |
+| `espionage_start_investigation` | 0x0052eb00 / 0x005249b0 | only for a person on the screen, at 100 percent, against the screen's city (`choice`) or one chosen from a popup of the target's cities it has explored (the tile's `explored` bit of its id), whose government is not immune, "name (cost Gold)" priced by the city's id; none gives "..._INVESTIGATE_CITY_IMMUNE" |
+| `espionage_start_tech_theft`, `_map_theft`, `_plans_theft` | 0x0052f160, 0x0052f310, 0x0052f9b0 / 0x00524fb0, 0x00525150, 0x00525780 | against the target's capital at the chosen level; a person on the screen is told of a government immune to them ("..._IMMUNE", the capital's name and the target's adjective) |
+| `espionage_start_propaganda` | 0x0052fb60 / 0x00525920 | an AI's city is its slot 0x68's choice (0x0044c5b0, called directly, `player_ai_propaganda_target`); a person on the screen's, the screen's or a popup's (the cities as for an investigation, priced by their slot); at no level, the chance being the CULT record's `propaganda_chance` that the culture opinion of the two players' cultures (0x005023c0, `culture_opinion`) names |
+| `espionage_start_sabotage` | 0x00530130 / 0x00525ea0 | an AI's city is its slot 0x6c's (0x0044c780, `player_ai_sabotage_target`); a person on the screen's, the screen's or a popup's of names alone; at the chosen level |
+| `espionage_start_exposure` | 0x00530630 / 0x005263a0 | as the embassy's popup, of names alone and every player in the game with contact; against the target's capital at the chosen level |
+| `espionage_choose_level(mission, city, &cost, &chance, choice)` | 0x0052e1e0 / 0x005240e0 | the level: the screen's (`choice`'s second dword), an AI's 1, a person on the screen's from "ESPIONAGE_SAFETY_LEVEL" (the three costs as text parameters); -1 for a person who is not the screen's. Writes the cost at 100, 150 or 200 percent and the chance, 60 for a diplomat and 75 for a spy plus -20, 0 or 10 by the level, at most 95 |
+| `espionage_cost(mission, city)` | 0x0052df40 / 0x00523e40 | 0 without the city; else the ESPN record's `base_cost`: plus the city's size (embassy), times it (investigation, propaganda), times the city's owner's techs (player+0x1a0) and the world size's `tech_rate` over 100 (tech), times half the map's width and height (map), alone (spy, exposure), times the owner's units (plans), times the city's shields (sabotage); propaganda adds the base times the owner's treasury halved over the spy's treasury and times the owner's culture over the spy's (either 0 divides by 0). Then plus the distance from the spy's nearest city (`find_nearest_city`, which leaves it in 0x009e5ce4) times the city's level plus one (by `scenario_city_level_max_size`), and the sum scaled by (2 size - the city's citizens of the spy's race + 1) / (2 size + 1) |
+| `espionage_set_up(chance, city, unknown_34, cost, mission)` | 0x0052e510 / 0x00524410 | the record: the chance plus the government's level of diplomats or spies (-30, 0, 10, 25), at most 100 (another kind doubles the chance), the city and its owner, 0x34, the cost and the mission |
+| `espionage_carry_out()` | 0x00530930 / 0x005266a0 | nothing without the city; a treasury below the cost tells a person on the screen "NOTENOUGHGOLD"; else the cost paid (the treasury split anew, `players::split_treasury`), the mission's outcome run (below) and the message log refreshed |
+| `player_choose_espionage(e, q)` | 0x00446f60 / 0x00445160 | the AI's choice ("Who spies") |
+
+The starts other than the investigation's run a mission in a network game
+for a person through the network (0x00475a70, `mp_send_espionage`), else
+set it up and carry it out. The popups that a person's start with itself
+as the target shows are reached by no caller found: the screen passes the
+target it chose, and the AI chooses others.
+
+The tables of the levels (0x00689684 / 0x0066c594: 100, 150, 200; then
+-30, 0, 10, 25 by a government's level; then -20, 0, 10 by the level) are
+read where the original reads them, as an index out of range reads on
+past them.
