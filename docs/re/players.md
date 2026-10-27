@@ -758,7 +758,13 @@ tribe. After the map, fewer camps than n - 1 place another
   below 0 is 0; `gold_key` is `timeGetTime() % total - 0x3039` (unsigned)
   for a total above 0, else `timeGetTime() % 0xd431 - 0x8235`, and
   `gold_rest` the total less it. The key is an obfuscation of the
-  treasury in memory; its value changes nothing but the two fields.
+  treasury in memory; its value changes nothing but the two fields. It is
+  the only value split so: the split's constants are at 75 places in the
+  Steam exe, every one of them writing a player's `gold_key` (one setter,
+  inlined), and each read of the players' `gold_key` at its address sums
+  it with `gold_rest`, so nothing checks the pair. **[guess: to keep a
+  memory scanner from finding the treasury by its value]**; no developer's
+  or community account of it was found.
 - Maintenance: at one draw in 4, its units' first (C3X's
   `Leader_pay_unit_maintenance`) and its improvements' after, else the
   other way round. The improvements' (C3X's
