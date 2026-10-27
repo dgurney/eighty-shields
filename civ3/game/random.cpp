@@ -35,14 +35,7 @@ Random init(rc::Cpu&, Random rng) {
 	return rng;
 }
 
-// Steam's leaves the bits in ecx, which a caller reads.
-double step([[maybe_unused]] rc::Cpu& c, Random rng) {
-	const uint32_t bits = advance(rng);
-#ifdef CIV3_RELEASE_STEAM
-	c.ecx = bits;
-#endif
-	return fraction(bits);
-}
+double step(rc::Cpu&, Random rng) { return fraction(advance(rng)); }
 
 // 0 for a limit of 0 or a multiple of 0x10000. The product of the fraction
 // and the limit has up to 31 significant bits, so it is rounded to the

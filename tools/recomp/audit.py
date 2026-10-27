@@ -280,9 +280,10 @@ def load_logs(paths: list[str]) -> tuple[dict, dict, dict, set[int]]:
     stale arguments and eax reads they only count, and the instructions that
     wrote a register whose push a run read (as an argument or a local, while
     it was stale or after it died), with the register's number (eax, ecx,
-    edx)."""
+    edx), the function that read the slot and whether it was one of its
+    arguments (else a local of its)."""
     reads: dict[tuple[int, int], Read] = {}
-    stale: set[tuple[int, int]] = set()
+    stale: set[tuple[int, int, int, bool]] = set()
     regs: dict[tuple, RegRead] = {}
     counted: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for path in paths:
@@ -299,7 +300,7 @@ def load_logs(paths: list[str]) -> tuple[dict, dict, dict, set[int]]:
                     pushed = source >> SOURCE_REGISTER
                     source &= (1 << SOURCE_REGISTER) - 1
                     if pushed:
-                        stale.add((source, pushed - 1))
+                        stale.add((source, pushed - 1, fn, off >= 0))
                     if kind == "stale" and off >= 0:
                         counted[session]["stale arguments"] += n
                         continue
@@ -393,17 +394,55 @@ def release_report(exe: str, logs: str) -> dict:
             others[va] = max(4 + overrides.popped(prog.functions[va], noreturn), addressed or 4)
         return {f"{f:08x}": ranges for f, ranges in sorted(frame_keeps(places, names.function_of, others).items())}
 
+    def replaced(reader: int | None, producer: int | None) -> bool:
+        """Whether a read is one that hand-written code took the place of:
+        a native function's read after its own call of the producer. The
+        audit builds run the original, so their runs and the static
+        analysis see that read; a native caller calls the producer with
+        civ3::direct or civ3::call, takes its result as C++ and reads
+        nothing else of ecx and edx after the call (docs/ARCHITECTURE.md,
+        "Native functions"). A read of what a native function's own caller
+        left, on its entry, is still kept, and so is any read in code of
+        a lower level, which may read c.ecx or c.edx after a call (the C
+        runtime's 64-bit results)."""
+        return (reader in hand and ovr[reader].level == "native" and reader in prog.functions
+                and producer in prog.functions[reader].calls)
+
+
     def register_keeps() -> dict[str, list[str]]:
         """The parts of ecx and edx that each hand-written function leaves
-        and its callers read (KEEP), statically or in the runs."""
+        and its callers read (KEEP), statically or in the runs, but for the
+        reads that hand-written callers no longer make (replaced)."""
         found: dict[str, int] = defaultdict(int)
+        # Who can push what a function leaves: its direct callers, unless a
+        # tail jump or a pointer (an indirect call) reaches it too, which
+        # this does not follow.
+        callers: dict[int, set[int]] = defaultdict(set)
+        tailed: set[int] = set()
+        for g, fn in prog.functions.items():
+            for t in fn.calls:
+                callers[t].add(g)
+            for b in fn.blocks.values():
+                if b.kind in ("tail", "tailcc") and b.target is not None:
+                    tailed.add(b.target)
+
+        def only_native_callers(f: int) -> bool:
+            return (f in prog.functions and f not in tailed and f not in prog.code_pointers and bool(callers[f])
+                    and all(g in hand and ovr[g].level == "native" for g in callers[f]))
         for x in static_regs:
             if x["class"] in KEEP:
                 for f in x["producers"]:
-                    if f in hand:
+                    if f in hand and not replaced(x["function"], f):
                         found[ovr[f].name] |= registers.parse(x["parts"])
-        for w, reg in stale:
+        for w, reg, reader, argument in stale:
             f = names.function_of(w) if w != NEVER and not w & HOST else None
+            # Slots that hand-written code fills with values of its own: an
+            # argument of a function that only native callers call (a bool
+            # pushed as such, not `sete cl; push ecx` with what another
+            # callee left above it), or a native function's local, which is
+            # a C++ local.
+            if only_native_callers(reader) if argument else (reader in hand and ovr[reader].level == "native"):
+                continue
             if f in hand:
                 written = 0
                 for u in _INFO.info(prog.decode(w).i).used_registers():
@@ -419,7 +458,7 @@ def release_report(exe: str, logs: str) -> dict:
                     if r.kind == "through":
                         call = names.prog(w).decode(w).i
                         f = call.near_branch_target if call.op0_kind == registers.OK.NEAR_BRANCH32 else None
-                    if f in hand:
+                    if f in hand and not replaced(r.function, f):
                         found[ovr[f].name] |= r.parts
         return {n: registers.names(p) for n, p in sorted(found.items())}
 

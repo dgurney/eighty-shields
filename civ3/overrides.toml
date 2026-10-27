@@ -2413,7 +2413,6 @@ gog = 0x0060ba80
 args = ["ecx=random-state"]
 returns = "st0"
 precision = [24, 53, 64]
-keeps.steam.registers = ["ecx"]
 level = "native"
 
 [random_int]
@@ -7251,7 +7250,6 @@ steam = 0x0050ade0
 gog = 0x005011a0
 args = ["ecx=phase-valuer", "phase-other"]
 globals = { map = "map-world" }
-keeps.registers = ["ecx"]
 level = "native"
 
 [player_third_of_relation_3]

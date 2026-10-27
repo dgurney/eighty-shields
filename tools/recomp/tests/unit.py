@@ -1798,7 +1798,9 @@ class Audit(unittest.TestCase):
             with open(path, "w") as f:
                 f.write("# stack: ...\n" + "\n".join(lines) + "\n")
             reads, _, _, stale = load_logs([path])
-        self.assertEqual(stale, {(left, 1)})
+        # The pushed ecx, with the function that read its slot: TEXT's own
+        # local while stale, then OTHER's once dead.
+        self.assertEqual(stale, {(left, 1, TEXT, False), (left, 1, OTHER, False)})
         self.assertEqual(reads[(TEXT, TEXT + 8)].writers, {left})
         places = [p for r in reads.values() for p in r.places]
         function_of = {HELPER + k: HELPER for k in range(16)} | {push: TEXT, OTHER + 2: OTHER}

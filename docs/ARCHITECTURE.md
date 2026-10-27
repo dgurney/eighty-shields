@@ -1300,7 +1300,15 @@ in `docs/re/stack.md`, "Classes". Decisions:
   result or by convention, and what they push to a slot that a run reads
   (`kept.json`, from `registers.py`'s known reads and the runs'), as part of its
   convention. Merges, pushes that only reserve a slot, the CPU-info library's
-  `cpuid`, `or r, -1` and unreachable code need nothing. That merges change
+  `cpuid`, `or r, -1` and unreachable code need nothing. Nor do the reads
+  that native code took the place of, which the audit builds still run: a
+  native function's read after its own call of the function that left the
+  register (it takes the result as C++ and reads nothing else of ecx and
+  edx after a call), a slot of a native function's own, and an argument of
+  a function that only native callers call, whose pushes are values of their
+  own (`audit.py`'s `replaced`). A read of what a native function's caller
+  left, on its entry, still counts, as do reads in code of a lower level,
+  which may read `c.ecx` or `c.edx` after a call. That merges change
   nothing is known for those the runs reach; the others are merges by the
   same rule (`registers.py`).
 - **The evidence may be dynamic only.** A function may drop the frame bytes no run

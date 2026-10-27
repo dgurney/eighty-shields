@@ -174,8 +174,6 @@ int32_t third_of(Cpu& c, Player p, int32_t other, uint32_t k, int32_t own, bool 
 			found = j;
 		}
 	}
-	// The original pops its result's slot into ecx, which callers read.
-	c.ecx = u32(found);
 	return found;
 }
 // The gold a turn that p can pay: a person's income, an AI's above a gold a
