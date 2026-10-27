@@ -241,6 +241,38 @@ steam = [0x004ab470, 0x004ac060, 0x004a7e80, 0x004a7a90, 0x004a8140, 0x004a86e0,
 gog = [0x004a47c0, 0x004a53a0, 0x004a12d0, 0x004a0ed0, 0x004a1590, 0x004a1ae0, 0x004a1cd0, 0x004a2460,
        0x004a2550, 0x004a2650, 0x004a3a70, 0x004a76b0, 0x004a8240, 0x004669a0]
 
+# Diplomacy (#199, docs/re/diplomacy.md): contact, war and peace, the
+# deals and their items, the AI's attitude and war plans, its value of a
+# deal, and its negotiations, proposals and demands: the functions of
+# civ3/game/diplomacy*.cpp, attitude.cpp and ai_diplomacy.cpp. They are
+# named here, so the players' `player_*` and their vtable's slots don't
+# take them.
+[subsystems.diplomacy]
+title = "diplomacy"
+issue = 199
+entries = ["diplomacy_by_affinity", "diplomacy_item_lasts", "player_ai_choose_war",
+           "player_ai_demand_tribute", "player_ai_propose_communications", "player_ai_propose_luxury",
+           "player_ai_propose_map_0", "player_ai_propose_map_1", "player_ai_propose_tech",
+           "player_ai_propose_trade", "player_ai_threaten_intruder", "player_ai_warn_intruder",
+           "player_ai_would_meet_with", "player_alliance_value", "player_alliances_with_count",
+           "player_allies_against_count", "player_apply_deal_item", "player_apply_trade",
+           "player_attitude_toward", "player_can_export", "player_can_sign_alliance",
+           "player_can_sign_embargo", "player_can_sign_pact", "player_can_sign_passage",
+           "player_can_trade_communications", "player_can_trade_maps", "player_cancel_deals",
+           "player_cancel_pact", "player_cannot_plot_war_against", "player_check_contact",
+           "player_city_value", "player_communications_value", "player_compare_races",
+           "player_consider_trade", "player_contact_count", "player_deal_holds", "player_declare_war",
+           "player_eight", "player_embargo_value", "player_embassy_or_spy", "player_end_deal_item",
+           "player_erase_export", "player_expire_deals", "player_hold_meeting", "player_luxury_value",
+           "player_make_alliance_peace", "player_make_contact", "player_make_peace", "player_mood_toward",
+           "player_negotiate_all", "player_negotiate_with", "player_pact_count", "player_pact_value",
+           "player_passage_value", "player_peace_value", "player_propose_treaties", "player_record_export",
+           "player_relation_score", "player_reveal_map", "player_roll_to_declare_war",
+           "player_shares_landmass", "player_strategic_value", "player_tech_to_make_up",
+           "player_third_of_relation_1", "player_third_of_relation_2", "player_third_of_relation_3",
+           "player_trades_resource_with", "player_unit_value", "player_war_count", "player_war_target_value",
+           "player_would_yield_to_demand"]
+
 # Territory and visibility (#171, docs/re/map.md, "Territory", and
 # docs/re/players.md, "Sight" and "Trespassers"): the borders'
 # recomputation, a tile's change of hands, the bounce of trespassing units,
