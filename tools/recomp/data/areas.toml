@@ -208,6 +208,21 @@ entries = ["unit_found_city", "player_create_city", "player_next_city_name", "ci
            "city_culture_flip", "player_capital_loss_turns", "city_raze", "city_despawn_sea_and_air_units",
            "city_remove_population", "city_sell_improvement", "player_check_elimination"]
 
+# The player's turn (#190, docs/re/players.md, "Income and maintenance" to
+# "The player's start of turn", and docs/re/map.md, "The world's turn"):
+# the game loop, the people's turns and the turn between the players, a
+# player's start of turn, income, maintenance, research, new techs and
+# eras, government, anarchy and the golden age, and the world's plague and
+# climate, and their helpers. They are named here, so the players'
+# `player_*` don't take them.
+[subsystems.turn]
+title = "the player's turn"
+issue = 190
+entries = ["game_loop", "game_people_turns", "perform_interturn", "player_begin_turn", "player_review_units",
+           "player_compute_income", "player_pay_unit_maintenance", "player_advance_research",
+           "player_unlock_technology", "player_enter_new_era", "player_start_revolution",
+           "player_choose_government", "player_start_golden_age", "world_plague", "world_climate"]
+
 [subsystems.trade]
 title = "the trade network and the path search"
 issue = 109

@@ -1343,9 +1343,9 @@ both. The areas (`tools/recomp/data/areas.toml`):
   FuncInfo lists them.
 
 The game's code, the game and the game or engine, is also counted by subsystem (#112):
-the map, units, players, cities, the cities' founding, capture and loss, the trade
-network and the path search, combat, and the scenario data (the records of the rules
-and their readers). A subsystem is given by its seeds in `areas.toml`: names of
+the map, units, players, cities, the cities' founding, capture and loss, the player's
+turn, the trade network and the path search, combat, and the scenario data (the
+records of the rules and their readers). A subsystem is given by its seeds in `areas.toml`: names of
 `overrides.toml` (patterns), addresses in each release, and its classes' vtables. A
 function is in the subsystem of the nearest seed that dominates it, that is, that
 every path to it from the program's roots goes through, by calls, tail jumps and the
@@ -1356,8 +1356,8 @@ subsystem's even where another subsystem calls the seed: what the battle's funct
 call is combat's, though the AI's turn, which a player's vtable holds, calls them. A
 function that one subsystem's entries name, rather than match by a pattern, is that
 one's, whatever other subsystems' patterns, addresses or vtables list it (the cities'
-founding, capture and loss, which the cities' `city_*` and the players' `player_*`
-would take too). Otherwise a function that several subsystems list as a seed, such as
+founding, capture and loss and the player's turn, which the cities' `city_*` and the
+players' `player_*` would take too). Otherwise a function that several subsystems list as a seed, such as
 DataIO's slots in every object's vtable, or one that two name, is none of them, and
 funclets go with their function. The rest is in "none". The rows add up to the two
 areas' rows; with `--coverage` the report also gives what the sessions reach of each
