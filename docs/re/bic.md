@@ -842,7 +842,7 @@ does not fit.
   `name` char[64] 0x84; `civilopedia_entry` char[32] 0xc4; then
   `performed_by` 0xe4 (1 for the embassy, 3 for investigating a city and
   stealing a tech, 2 for the rest) **[guess: diplomats 1, spies 2]** and
-  `base_cost` 0xe8. Before 2.10 the section's reader sets the nine
+  `base_cost` 0xe8 (`docs/re/espionage.md`). Before 2.10 the section's reader sets the nine
   missions' costs, the benchmark's.
 - **EXPR** (0x2c): `unread`; `name` char[32]; `base_hit_points` 0x24 (1
   from the constructor) and `retreat_bonus` 0x28: Conscript 2/34 to Elite

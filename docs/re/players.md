@@ -137,7 +137,7 @@ human (Persia, `Game+0x64` = 2, the human players' bits).
 | `unknown_1614`, `unknown_1618` | 0x1614 | uint8* | by GOOD record, 32 players by 3 bytes each in the first: the resources traded; the second its spare copies of each (`docs/re/diplomacy.md`, "Deals") |
 | `lists` | 0x161c | TripleList[32] | by other: the deals with it, nodes of three dwords (`docs/re/diplomacy.md`, "Deals") |
 | `culture` | 0x181c | Culture | a DataIO of "CULT": its record is 0x1c to 0x2b; `total` (0x20) is 93789 **[guess: culture points]** |
-| `espionage` | 0x1848 | Espionage[2] | DataIOs of "ESPN" of 0x3c bytes, of kinds 1 and 2, records 0x1c to 0x3b |
+| `espionage` | 0x1848 | Espionage[2] | DataIOs of "ESPN" of 0x3c bytes, of kinds 1 and 2, records 0x1c to 0x3b: the diplomat's and the spy's (`docs/re/espionage.md`) |
 | `ring` | 0x18c0 | Ring | up to 256 dwords from `start`, `count` of them (the i'th at `(start + i) % 256`, C's remainder, so before the items for a negative start) **[guess: research goals: it holds 60, the tech researched]** |
 | `lists_1cd0`, `lists_1ed0` | 0x1cd0, 0x1ed0 | TripleList[32] each | by other |
 | `hash` | 0x20d0 | 0x14 bytes | a hash table: 2 items in 0x20 buckets, mask 0x1f; not saved |

@@ -206,6 +206,24 @@
 # - intruders: saves/rome_city_wonders.SAV, played without a move: the turn
 #   ends, into 3650 BC, and an AI threatens the player's units that stand in
 #   its territory (#200); the session ends at Spain's warning about them.
+# - spyai: saves/xerxes_rich_rivals_spies.SAV, the tribute save with Greece
+#   and Japan made hostile to Persia by spies of its caught in the past, and
+#   another random state (#208). The AI spies only on people, and the more
+#   hostile it is the more it does (docs/re/espionage.md, "Who spies"). In
+#   the three turns that end, into 2047 AD, an AI establishes an embassy,
+#   steals a tech, plants a spy, sabotages a city's production and has a
+#   spy caught.
+# - spyexpose: saves/xerxes_rich_rivals_spies_expose.SAV, the same with
+#   another random state: an AI plants a spy and exposes Persia's.
+# - spies: saves/xerxes_espionage.SAV, the table's save with Persia given
+#   1,000,000 gold, its embassy and spy with Japan taken away, a Greek spy
+#   in Persia and Greece made a Despotism (#208). From Persepolis' Conduct
+#   Espionage the player runs each of the nine missions: an embassy with
+#   Japan, a spy planted there (caught), investigating Athens, stealing a
+#   tech from Greece, its world map and its plans, propaganda in Athens
+#   (which fails, as it does against any city of a late game), sabotage
+#   and exposing Greece's spy; propaganda against Japan, a Democracy and so
+#   immune, which the screen refuses to set up. The turn ends.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -526,6 +544,27 @@ plotwar="$load;hash$turn$turn$turn$turn;hash;quit"
 intruders="$load;hash"
 for _ in {1..6}; do intruders+=";key shift+RETURN;wait idle$(returns 12)"; done
 intruders+=";hash;quit"
+# `spy m y` runs mission m (its button's y, 32 apart from the embassy's
+# 173) of the screen's mission type against the city at y in its list, at
+# the Safely level of cost, and Execute.
+spy() { echo ";click 413 $1;wait idle;click 840 $2;wait idle;click 740 602;wait idle;click 740 652;wait idle"; }
+spyai="$load;hash$turn$turn$turn;hash;quit"
+spyexpose="$load;hash$turn$turn$turn;hash;quit"
+# Right-click Persepolis, Conduct Espionage. The screen stays open behind
+# each mission's report (Return), and the city screen that an embassy or an
+# investigation opens (Escape). Japan (291 in the list of players):
+# Diplomatic's embassy, then the Spy type (540 119) and its spy planted, and
+# propaganda, whose city and cost the screen leaves unset, so Execute does
+# nothing. Greece (233): Diplomatic (413 119) for the investigation of
+# Athens and the theft of a tech, then the Spy type for the world map,
+# plans, propaganda, sabotage and the spy exposed, all in Athens.
+spies="$load;hash;click 378 186 right;wait idle;click 454 485;wait idle"
+spies+=";click 200 291;wait idle$(spy 173 118);key RETURN;wait idle;key ESCAPE;wait idle"
+spies+=";click 540 119;wait idle$(spy 301 118);key RETURN;wait idle;click 540 119;wait idle$(spy 365 118)"
+spies+=";click 200 233;wait idle;click 413 119;wait idle$(spy 205 118);key RETURN;wait idle;key ESCAPE;wait idle"
+spies+="$(spy 237 118);key RETURN;wait idle"
+for mission in 269 333 365 397 429; do spies+=";click 540 119;wait idle$(spy $mission 118);key RETURN;wait idle"; done
+spies+=";key ESCAPE;wait idle;hash$turn$turn;hash;quit"
 
 session benchmark 5 save=saves/benchmark_civ3complete.SAV script="$benchmark"
 session doomstacked 2 save=saves/doomstacked_gog.SAV script="$doomstacked"
@@ -560,3 +599,6 @@ session tribute 2 save=saves/xerxes_rich_rivals_tribute.SAV script="$tribute"
 session warplan 2 save=saves/xerxes_rich_rivals_war_plan.SAV script="$warplan"
 session plotwar 2 autosaves=3 save=saves/idle_workers_war_plan.SAV script="$plotwar"
 session intruders 2 save=saves/rome_city_wonders.SAV script="$intruders"
+session spyai 2 save=saves/xerxes_rich_rivals_spies.SAV script="$spyai"
+session spyexpose 2 autosaves=2 save=saves/xerxes_rich_rivals_spies_expose.SAV script="$spyexpose"
+session spies 3 save=saves/xerxes_espionage.SAV script="$spies"
