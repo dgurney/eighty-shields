@@ -114,9 +114,10 @@ title = "the map and its tiles"
 issue = 108
 entries = ["map_*", "tile_*", "neighbor_offset", "city_owner_at", "building_owner_at", "combat_occupier_at",
            "occupier_at", "holder_at", "count_units_at"]
-# The map's (docs/re/map.md, "The object"), the tile's and the tile base's.
-vtables.steam = [[0x0068d1d0, 36], [0x0068d274, 77], [0x0068d730, 77]]
-vtables.gog = [[0x00670120, 36], [0x006701c8, 77], [0x00670690, 77]]
+# The map's (docs/re/map.md, "The object"), but the generation's slots 0x74
+# to 0x80, the tile's and the tile base's.
+vtables.steam = [[0x0068d1d0, 29], [0x0068d254, 3], [0x0068d274, 77], [0x0068d730, 77]]
+vtables.gog = [[0x00670120, 29], [0x006701a4, 3], [0x006701c8, 77], [0x00670690, 77]]
 # The distances (#113) and the tile's other methods (#115).
 steam = [0x00439520, 0x00443cc0, 0x00439480, 0x004283c0, 0x00579c40, 0x005f9f10, 0x005f9f30, 0x005eb3c0,
          0x005eb4b0, 0x005eb500, 0x005e95c0]
@@ -318,3 +319,30 @@ entries = ["unit_ai_dispatch", "city_ai_choose_production", "game_city_site_ok",
            "player_ai_choose_war"]
 vtables.steam = [[0x0068ad98, 1], [0x0068adb4, 1], [0x00689c40, 1], [0x00689c78, 2]]
 vtables.gog = [[0x0066dcb4, 1], [0x0066dcd0, 1], [0x0066cb54, 1], [0x0066cb8c, 2]]
+
+# Map generation and the new game's setup (#219, docs/re/map.md,
+# "Generation" and "A scenario's map", docs/re/players.md, "A new game's
+# start"): the setup, a generated map and a scenario's, what a scenario
+# places, the start and the tiles revealed; the start locations, the
+# chokepoints and a player's start, which others call too; the generation's
+# steps and a scenario's placers, by name; and the map's slots 0x74 to 0x80
+# (the generation, the terrain's reset, the landmasses' search and the
+# terrain's fixes), which the map's span leaves out.
+[subsystems.new_game]
+title = "map generation and the new game's setup"
+issue = 219
+entries = ["game_set_up", "map_generate_world", "map_set_up_scenario", "map_place_scenario_things",
+           "game_start_players", "map_reveal", "map_place_start_locations", "map_mark_chokepoints", "player_start",
+           # The steps and their helpers and a scenario's placers, which the
+           # map's pattern would take.
+           "map_finalize_settings", "map_make_land", "map_separate_continents", "map_make_coasts", "map_make_hills",
+           "map_make_regions", "map_grow_region", "map_make_climate", "map_spread_terrain", "map_make_lakes",
+           "map_make_rivers", "map_river_course", "map_river_fork", "map_river_edge_appeal", "map_river_tile_appeal",
+           "map_add_river_edge", "map_clear_river_edge", "map_river_crosses", "map_place_resources",
+           "map_place_huts", "map_add_bonus_grassland", "map_fix_tundra_and_coasts", "map_choose_terrain_art",
+           "map_place_scenario_start_locations", "scenario_start_locations_from_tiles", "map_place_scenario_camps",
+           "player_place_camp_units", "map_place_scenario_colonies", "map_place_scenario_colony",
+           "map_place_scenario_cities", "map_place_scenario_city", "map_place_scenario_units",
+           "map_place_scenario_unit"]
+vtables.steam = [[0x0068d244, 4]]
+vtables.gog = [[0x00670194, 4]]
