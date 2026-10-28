@@ -5896,8 +5896,8 @@ level = "native"
 
 # What they call: the type a city upgrades a unit type to, or -1 [likely],
 # whether a city's telepad can carry a unit, a unit's road to a tile, whether
-# the map refuses a colony or a city at a tile (0 where not), and whether a
-# tile has fresh water near it [likely].
+# the map refuses a colony at a tile (0 where not), and whether a tile has
+# fresh water near it [likely].
 [city_upgrade_type]
 steam = 0x004c7c50
 gog = 0x004c0690
@@ -5916,11 +5916,6 @@ recompiled = true
 [map_colony_blocked]
 steam = 0x005e64e0
 gog = 0x005d7080
-recompiled = true
-
-[map_city_site_blocked]
-steam = 0x00603000
-gog = 0x005f3160
 recompiled = true
 
 [map_near_fresh_water]
@@ -9002,13 +8997,6 @@ recompiled = true
 [map_resource_site_ok]
 steam = 0x006031b0
 gog = 0x005f3320
-recompiled = true
-
-# And what a camp's place asks: whether (x, y) may have one [guess: its
-# terrain and overlays].
-[map_camp_site_ok]
-steam = 0x00602cb0
-gog = 0x005f2df0
 recompiled = true
 
 # And what the climate calls: a tile's animated effect started and
@@ -13491,3 +13479,58 @@ args = ["ecx=gen-map"]
 globals = { landmass_water_dx = "image", landmass_water_dy = "image" }
 returns = "none"
 level = "native"
+
+# What map generation places on the finished map, and the map's checks of a
+# site (civ3/game/map_placement.cpp, docs/re/map.md, "What is placed";
+# #224): a city's (the map's slot 0x64), a barbarian camp's (0x40) and a
+# goody hut's (0x48), the resources, the goody huts and the start locations,
+# in the placement's world (tools/recomp/tests/map_placement.py).
+[map_city_site_blocked]
+steam = 0x00603000
+gog = 0x005f3160
+args = ["ecx=site-map", "site-x", "site-y", "site-player", "bool"]
+level = "native"
+
+[map_camp_site_ok]
+steam = 0x00602cb0
+gog = 0x005f2df0
+args = ["ecx=site-map", "site-x", "site-y"]
+returns = "al"
+level = "native"
+
+[map_hut_site_ok]
+steam = 0x00602b30
+gog = 0x005f2c60
+args = ["ecx=site-map", "site-x", "site-y"]
+returns = "al"
+level = "native"
+
+[map_place_resources]
+steam = 0x006020d0
+gog = 0x005f22a0
+args = ["ecx=site-map", "site-multiplier"]
+returns = "none"
+level = "native"
+
+[map_place_huts]
+steam = 0x00601fd0
+gog = 0x005f21b0
+args = ["ecx=site-map", "site-multiplier"]
+returns = "none"
+level = "native"
+
+[map_place_start_locations]
+steam = 0x005fe9c0
+gog = 0x005eeee0
+args = ["ecx=site-map", "bool", "site-seed", "site-slot", "bool", "site-coastal"]
+returns = "none"
+level = "native"
+
+# What the start locations call: the sort of the tiles' indices by their
+# values (cdecl (count, indices, values, descending)): for each value from
+# the least (or the greatest), the entries of that value swapped to the end
+# of the part not yet sorted.
+[sort_by_values]
+steam = 0x005dcda0
+gog = 0x005cdcd0
+recompiled = true

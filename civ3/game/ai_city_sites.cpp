@@ -21,6 +21,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
+#include "civ3/game/map_placement.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
@@ -33,7 +34,6 @@
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(player_find_enemy_near);
 CIV3_RECOMPILED(find_nearest_city);
-CIV3_RECOMPILED(map_city_site_blocked);
 CIV3_RECOMPILED(map_sea_direction);
 CIV3_RECOMPILED(map_has_fresh_water);
 CIV3_RECOMPILED(map_river_within);
@@ -164,7 +164,7 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 	constexpr uint32_t depth = 0x4c;
 	const gaddr<int32_t> dx(c.esp - 0x4c), dy(c.esp - 0x48);
 	const Map map = the_map(c);
-	if (method_at(c, depth, civ3_map_city_site_blocked, globals::map, {u32(x), u32(y), u32(player), 1}) != 0) return 0;
+	if (direct_at<map::city_site_blocked>(c, depth, map, x, y, player, true) != 0) return 0;
 	if (player != -1) {
 		const uint32_t owner = static_cast<uint8_t>(direct_at<map::tile>(c, depth, map, index_of(map, x, y)).call_virtual(c, Tile::get_territory));
 		if (owner != 0 && owner != u32(player)) return 0;
@@ -459,7 +459,7 @@ void ai_move_settler(Cpu& c, Unit u) {
 		direct_at<set_state>(c, depth, u, state_fortify);
 	};
 	const int32_t cities = others<int32_t>(c, globals::players_city_count, owner);
-	if (cities == 0 && method_at(c, depth, civ3_map_city_site_blocked, globals::map, {u32(u.x()), u32(u.y()), u32(owner), 1}) == 0) {
+	if (cities == 0 && direct_at<map::city_site_blocked>(c, depth, the_map(c), int32_t{u.x()}, int32_t{u.y()}, owner, true) == 0) {
 		found();
 		return;
 	}

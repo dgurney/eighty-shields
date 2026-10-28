@@ -18,6 +18,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
+#include "civ3/game/map_placement.h"
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
@@ -36,7 +37,6 @@ CIV3_HAND_WRITTEN(player_can_do_worker_job);
 CIV3_HAND_WRITTEN(player_has_resources_for_job);
 CIV3_RECOMPILED(unit_can_build_road_to_tile);
 CIV3_RECOMPILED(map_colony_blocked);
-CIV3_RECOMPILED(map_city_site_blocked);
 CIV3_RECOMPILED(map_near_fresh_water);
 CIV3_RECOMPILED(find_nearest_city);
 CIV3_RECOMPILED(path_finder_find);
@@ -347,7 +347,7 @@ bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
 		case 0x20000001:
 			return call_method(c, civ3_map_colony_blocked, map.addr, {u32(x), u32(y), u32(owner)}) == 0;
 		case 0x20000002:
-			return call_method(c, civ3_map_city_site_blocked, map.addr, {u32(x), u32(y), u32(owner), 1}) == 0;
+			return direct<map::city_site_blocked>(c, map, x, y, owner, true) == 0;
 		case 0x20000004: return can_do_job(c, 0, u, road);
 		case 0x20000008: return can_do_job(c, 0, u, railroad);
 		case 0x20000010: return can_do_job(c, 0, u, fortress);

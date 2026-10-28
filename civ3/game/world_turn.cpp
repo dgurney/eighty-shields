@@ -17,6 +17,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
+#include "civ3/game/map_placement.h"
 #include "civ3/game/player.h"
 #include "civ3/game/random.h"
 #include "civ3/game/scenario.h"
@@ -51,7 +52,6 @@ CIV3_RECOMPILED(lava_out_of_range);
 CIV3_RECOMPILED(lava_at);
 CIV3_RECOMPILED(volcano_lava);
 CIV3_RECOMPILED(terrain_name);
-CIV3_RECOMPILED(map_camp_site_ok);
 CIV3_RECOMPILED(find_nearest_city);
 CIV3_RECOMPILED(player_spawn_unit);
 
@@ -647,7 +647,7 @@ void place_barbarian_camp(rc::Cpu& c, Player p) {
 		x = static_cast<int32_t>(u32(x) & 0xFFFF);
 		y = static_cast<int32_t>(u32(y) & 0xFFFF);
 		if (y == 0 || y >= map.height() - 1) continue;
-		if (!static_cast<uint8_t>(method_at(c, depth, civ3_map_camp_site_ok, globals::map, {u32(x), u32(y)}))) continue;
+		if (!direct_at<map::camp_site_ok>(c, depth, map, x, y)) continue;
 		bool clear = true;
 		for (uint32_t k = 0; k < camp_tiles_around; ++k) {
 			direct_at<map::neighbor_offset>(c, depth, static_cast<int32_t>(k), dx, dy);

@@ -188,5 +188,9 @@ seed; sums and products wrap):
 | Steam's 0x005fbb90, 0x005fdf10, 0x005ff400, 0x00600100 (per tile, called by the steps above) | `seed + 101 × index + 0x1d9d3`, `seed + 29 × index`, `seed + 666 × index`, `seed + 42 × index`, by the tile's index |
 
 The steps of #221 are hand-written with these seeds and draws
-(`civ3/game/map_generation.cpp`); the others are read from Steam's code at
-their reads of 0x1ec, and their purposes are #222 to #224's.
+(`civ3/game/map_generation.cpp`), and so are #224's, the resources, the
+goody huts and the start locations (`civ3/game/map_placement.cpp`,
+`docs/re/map.md`, "What is placed"), whose generators are seeded without a
+step but the start locations' (32 steps, or 4 where the scenario's are
+kept); the others are read from Steam's code at their reads of 0x1ec, and
+their purposes are #222 and #223's.

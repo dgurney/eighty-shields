@@ -1259,11 +1259,12 @@ is the dword at the map's `tile_count`, the word after it with it.
 barbarians, which the production phase and the uprising call): none for
 another player or a map below 16 tiles. Up to a sixteenth of the tiles
 are drawn; the first that is on neither the first nor the last row, that
-0x00602cb0 allows, that has no unit on it or the 24 around
-(`combat_occupier_at(-1, 1)`) and that has a nearest city on its landmass
-gets the camp's overlay (0x80) and the tribe that is the first not in use
-of that city's owner's culture group, from one drawn of 15 (0x4b for
-none), with two of the RULE's `basic_barbarian` there at experience 0.
+`map::camp_site_ok` (0x00602cb0, "What is placed" below) allows, that has
+no unit on it or the 24 around (`combat_occupier_at(-1, 1)`) and that has
+a nearest city on its landmass gets the camp's overlay (0x80) and the
+tribe that is the first not in use of that city's owner's culture group,
+from one drawn of 15 (0x4b for none), with two of the RULE's
+`basic_barbarian` there at experience 0.
 
 The tester runs them in the production phase's world, built through the
 screen player for those without arguments (`phase-id`), a city of it
@@ -1302,8 +1303,8 @@ slot 0xc, 0x005e0940):
 | 12 | | each desert tile (type 0) with a river (`has_river`) becomes a flood plain (`set_terrain_at(4)`) | #226 |
 | 13 | slot 0x80, 0x005fb6f0 / 0x005ebe80 | the terrain's fixes | #222 |
 | 14 | | bit 22 of every tile's features cleared (`clear_flags(2, 0x400000)`) | #226 |
-| 15 | 0x006020d0 / 0x005f22a0, 0x00601fd0 / 0x005f21b0, 0x00601ea0 / 0x005f2090, each `(1)` | **[guess: resources, goody huts and barbarian camps]**; the second does nothing for no barbarians (`barbarian_activity` -1) | #224 |
-| 16 | 0x005fe9c0 / 0x005eeee0 | the start locations, `(1, 0, a ? -1 : 1, !a, b)` of the low byte of `a` | #224 |
+| 15 | 0x006020d0 / 0x005f22a0, 0x00601fd0 / 0x005f21b0, 0x00601ea0 / 0x005f2090, each `(1)` | the resources (`map::place_resources`) and the goody huts (`map::place_huts`, none for no barbarians, `barbarian_activity` -1), "What is placed" below; then **[guess: barbarian camps]** | #224 |
+| 16 | 0x005fe9c0 / 0x005eeee0 | the start locations (`map::place_start_locations`), `(1, 0, a ? -1 : 1, !a, b)` of the low byte of `a` | #224 |
 
 The steps of #221 are hand-written in `civ3/game/map_generation.cpp`
 (`civ3/include/civ3/game/map_generation.h`), with the noise maps that they
@@ -1458,6 +1459,141 @@ reader does and sorts the records with `qsort`, the land's first and the
 largest first, renumbering the tiles), the queue freed and the local
 landmass destroyed as its DataIO.
 
+### What is placed
+
+The resources, the goody huts and the start locations, and the map's three
+checks of a site, which the rest of the game asks too, are hand-written in
+`civ3/game/map_placement.cpp` (`civ3/include/civ3/game/map_placement.h`),
+native in both releases, whose code is the same but for the compilers'
+arrangement of it. Each step seeds a generator on the stack (`docs/re/rand.md`,
+"The map generator's seeds"). A tile's place by its index is as the land
+step's (`index / (width / 2)`, its row, by `idiv`, so a width below 2 is a
+divide error); its neighbours are `neighbor_offset`'s, wrapped once as the
+map wraps and only those on the map, inline in each function; the tiles
+are looked up through the map's slots 0x30 and 0x34 and asked through the
+tile's vtable, but for `tile_has_city`, `tile_has_colony` and
+`tile_has_units` (`get_unit` not -1), which the original calls directly.
+The GOOD and TERR records come from the map's slot 0x8c, `(tag, index,
+&out)`, or their count for an index of -1.
+
+| Function (Steam / GOG) | What |
+|---|---|
+| `map::city_site_blocked(x, y, player, check_city)` (slot 0x64, 0x00603000 / 0x005f3160, `ret 0x10`) | whether a city of `player` may stand at (x, y), as a code (below): with `check_city` (a byte, which every caller passes as 1) a city there; a building there (`has_building`) whose `building_owner` is not `player`; a camp there (`has_camp(0)`); its terrain's TERR record's `allow_cities` (0x78) of 0, then 3 for water and 4 for land (`neg al; sbb eax, eax; add eax, 4` of `is_water`); a city on one of the eight tiles around (`neighbor_offset` 1 to 8). Steam keeps the TERR record in the y argument's slot and dx in x's, GOG the record in x's; both keep the loop's code in `check_city`'s |
+| `map::camp_site_ok(x, y)` (slot 0x40, 0x00602cb0 / 0x005f2df0, `ret 8`, al) | whether a barbarian camp may be there: not water, no hut, not a start location (`has_feature_19`), no city, colony or units; its landmass (slot 0x84) of 75 tiles or more (`cmp [eax+0x24], 0x4b`); and, `k = (width + height) / 2` (cdq, sub, sar) and each division towards zero (the `0x51eb851f` multiplier, by 100 with `sar 5`, by 25 with `sar 3`), no territory (`get_territory`'s al not 0) within the first `(2 min(k / 100, 4) + 3)^2` tiles of `neighbor_offset` (the tile itself first) and no camp within the first `(2 min(k / 25, 4) + 5)^2`. `player_place_barbarian_camp` calls it directly (`civ3/game/world_turn.cpp`) |
+| `map::hut_site_ok(x, y)` (slot 0x48, 0x00602b30 / 0x005f2c60, `ret 8`, al) | whether a goody hut may be there: not water, not a start location, no camp, city, colony, units or resource (`get_resource` -1), and no hut (`has_goody_hut(0)`) within the 49 tiles of `neighbor_offset` 0 to 48 |
+| `map::place_resources(multiplier)` (0x006020d0 / 0x005f22a0, `ret 4`) | below |
+| `map::place_huts(multiplier)` (0x00601fd0 / 0x005f21b0, `ret 4`) | its generator seeded `(seed + 0x8ace) × multiplier`; nothing where the barbarians are none (the map's 0x10, `barbarian_activity`, -1); else `tile_count >> 5` times (read again each time) a tile index drawn of `tile_count`, and where slot 0x48 accepts its place's low words, the tile's overlay bit 5 (`set_flags(0, 0x20, -1, -1)` of slot 0x34's tile) |
+| `map::place_start_locations(reset, seed_offset, middle_slot, group_landmasses, coastal)` (0x005fe9c0 / 0x005eeee0, `ret 0x14`) | below |
+
+The city site's codes (`map::SiteBlocked`), which the units' commands and
+the AI's site value (`docs/re/players.md`, "The AI's city sites") test for
+0:
+
+| Code | `SiteBlocked` | Where |
+|---|---|---|
+| 0 | `site_open` | a city may stand there |
+| 2 | `site_taken` | a city there (with `check_city`), another player's building, a barbarian camp |
+| 3 | `site_water` | a terrain whose TERR record allows no city, of water |
+| 4 | `site_terrain` | the same, of land |
+| 5 | `site_next_to_city` | a city on one of the eight tiles around |
+
+The resources: the tiles' indices in an order shuffled by a generator
+seeded `(seed + 0x180e3) × multiplier`: each index in turn swapped with
+one at a draw of `tile_count - i` past it, as the start locations shuffle
+theirs. The counts of the map's `resource_counts` are cleared, one per GOOD
+record (their count read once, from slot 0x8c). Each resource's share of
+the terrains is the TERR records whose resource bits (`[record + 8]`, a
+bit per GOOD index) have it, the water's (from index 11 on) five each; its
+count is its `appearance_ratio` (for 0, 50 plus two draws of 26) of the
+map's `civ_count` (`imul`, then by 100 towards zero), the x87's product
+with 0.5 for a share of 1 (`fild`, `fmul` of the floats at 0x00682414 and
+0x0068d868 / 0x006653b4 and 0x006707c8, `_ftol`), with 0.75 for 2 or 3,
+at least 1, or 2 for a share of 4 or more; none for a share of 0. The
+site's check is slot 0x44 (`map_resource_site_ok`, 0x006031b0 /
+0x005f3320, `(x, y, good, early)` of the place's low words, which reads its
+`early` as a byte), and a placed resource is the tile's `set_resource` and
+one more of its count. In GOOD order:
+
+- each luxury (`type` 1), in rounds until it has its count: a scan of the
+  order from its first for a tile on the luxury's landmass (any, for its
+  first tile, whose landmass it then keeps in a block of a dword per GOOD
+  record) that the check accepts, `early` for the tiles in the first two
+  thirds of the order (`(tile_count << 1) / 3`); then, while it has fewer
+  than its count and a draw of 2 gives 0, the first of the tile's eight
+  neighbours that has fewer than 3 of the luxury among its own eight (whose
+  y is wrapped by `map_wrap_y`, its x inline) and that the check accepts
+  (with the same `early`, of the neighbour's place unmasked) gets one. A
+  round counts one more besides the neighbours placed, and so does a scan
+  that finds no tile. Then a step of the progress dialog (slot 0xc);
+- each strategic resource (`type` 2): as many rounds as its count, each the
+  first tile of the order that the check accepts (`early` 1). Then a step
+  of the progress dialog;
+- the bonus resources (the others), in rounds while the round before
+  placed one and fewer than `tile_count >> 5` strategic and bonus
+  resources are placed (the luxuries' count is set back to 0): each where
+  a draw of 6 (a share of 1), 4 (2 or 3) or 2 gives 0 or 1, the first tile
+  of the order that the check accepts (`early` 1). Then a step of the
+  progress dialog, and the two blocks freed: the GOOD records' landmasses
+  even without GOOD records, where the original frees what its local holds.
+
+The start locations, the map's 32 dwords at 0x16c, by player slot (0 is the
+barbarians', which none gets): `map::place_start_locations(reset,
+seed_offset, middle_slot, group_landmasses, coastal)`. `Map_impl_generate`
+passes `(1, 0, a ? -1 : 1, !a, b)` of its own second and third arguments,
+and a scenario with too few start locations (0x005e0c40 / 0x005d1980,
+#225) `(0, random_int(0xffff) of the game's instance, -1, 0, 0)`:
+
+- `reset` (byte): all 32 set to -1, the generator stepped once for each;
+  else slot 0 set to -1, the scenario's others kept and counted (slots 1 to
+  `civ_count`), and four steps;
+- `seed_offset`: added to the generator's seed, `seed + 0x16062 +
+  seed_offset`, and with `reset` to its state again before the shuffle of
+  the players below;
+- `middle_slot`: with `reset`, the slot that gets the start placed at
+  `(2k - 2) / 3 + 1` of the k - 1 placed, rather than one drawn; -1 for none;
+- `group_landmasses` (byte): with `reset`, the players brought together by
+  landmass (below);
+- `coastal`: how many of the first starts placed, in the first four passes,
+  need a sea beside them (`map_largest_adjacent_sea` not -1, of more than
+  20 tiles).
+
+A block of a dword per landmass (slot 0x88) counts the luxuries whose first
+tile, in the tiles' order, is on it (one per luxury, `get_resource` of
+slot 0x34's tiles), another the starts placed on it. Each tile's place is
+valued by the map's slot 0x8 (0x005e2bd0 / 0x005d3830, which calls
+`Match_ai_eval_city_location(-1, 1, 0)` of the AI's, recompiled), the
+indices sorted by their values, the highest first (`sort_by_values(count,
+indices, values, 1)`, 0x005dcda0 / 0x005cdcd0, cdecl, recompiled: for each
+value from the least to the greatest, as its last argument 1 asks, else
+from the greatest down, the entries of that value swapped to the end of
+the part not yet sorted), and the starts given out in eight passes over
+the sorted tiles, each while slots are left (the count of starts, from 1,
+at most `civ_count`), into the first slot without one. A tile is refused
+on the first and last rows (its y's low word), with a start already
+(`has_feature_19`), water, a hut, a city, a colony, units or a camp; then
+by the pass:
+
+| Refused | Until pass |
+|---|---|
+| the luxuries' balance: its landmass has no more luxuries than starts, while the starts are fewer than the luxuries | 1 |
+| a landmass of fewer than 75 tiles | 2 |
+| the same, of fewer than 37 tiles | 5 |
+| a start of its landmass within the map's `civ_distance` (from pass 3 half of it, towards zero) | 6 |
+| no sea of more than 20 tiles beside it, for the first `coastal` placed | 4 |
+| its value 0 or below | 7 |
+
+The distance to another start is that of their places' low words: the
+larger of the distances across and down (the short way round where the map
+wraps, `abs` by the sign's mask), less half of half their sum less the
+smaller, plus one, each half towards zero; refused at the limit or below.
+A placed start gets the features' bit 19 (`set_flags(2, 0x80000, -1, -1)`),
+and its landmass one more. With `reset` then, the players' order among the
+k - 1 starts is shuffled, slot s from 1 swapped with one at a draw of
+`k - s` past it but `middle_slot`'s; and with `group_landmasses` too, for
+each slot s from 2, each later slot whose start is on another landmass than
+slot s - 1's swapped with the first after it that is on that one. The
+blocks are freed.
+
 ### Testing
 
 The golden master's World Setup sessions (#220) and
@@ -1465,7 +1601,10 @@ The golden master's World Setup sessions (#220) and
 hand-written steps and without, and compare them. The tester's `overrides`
 suite runs each on noise maps (`noise-map`) and on a small map whose tiles
 and vtable hold copies of the game's methods and logged guests for the
-slots the steps call (`gen-map`, `tools/recomp/tests/map_generation.py`);
+slots the steps call (`gen-map`, `tools/recomp/tests/map_generation.py`), and what is placed and
+the site checks on a small map with its GOOD and TERR records, whose wide
+edge map has a hut, a camp and territory at the ends of the checks' reaches
+(`site-map`, `tools/recomp/tests/map_placement.py`);
 the land step's world has landmasses that suit its landmass mostly, so
 that it makes one map, and its tests have limits of their own
 (`gen_overrides.LIMITS`), as each noise map takes some 10^5 of Unicorn's
