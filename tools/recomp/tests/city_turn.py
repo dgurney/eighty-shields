@@ -154,8 +154,6 @@ WORD_ARRAYS = ("improvements_ordered", "improvement_weights", "units_ordered", "
 GAME_HUMANS, GAME_DIFFICULTY = 0x64, 0x2C
 # The game's per-tech masks (Game+0x510, game.h's per_tech_2).
 GAME_TECH_MASKS = 0x510
-# The game's per-tech masks (Game+0x510, game.h's per_tech_2).
-GAME_TECH_MASKS = 0x510
 # A city's fields (city.h) beyond the queries', and a citizen's.
 CITY = {"status": (0x30, "<I"), "draft_unhappy_turns": (0x70, "<i"), "propaganda_unhappy": (0x1C0, "<i"),
         "rush_unhappy_turns": (0x1C4, "<i"), "date_unit": (0x358, "<i"), "date_month": (0x35C, "<i"),
