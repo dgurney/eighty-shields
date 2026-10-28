@@ -257,8 +257,8 @@ void review_units(Cpu& c, Player p) {
 				const City city = direct_at<map::city_at>(c, depth, u.x(), u.y());
 				if (!city) continue;
 				const int32_t defenders = direct_at<map::count_units_at>(c, depth, city.x(), city.y(), 3, 1, -1, -1);
-				if (defenders < static_cast<int32_t>(virtual_at(c, depth, city.addr, City::method_5c))) continue;
-				const int32_t best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_unit_type));
+				if (defenders < static_cast<int32_t>(virtual_at(c, depth, city.addr, City::defenders_wanted))) continue;
+				const int32_t best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_attacker));
 				if (best == -1) continue;
 				const int32_t attack = static_cast<int32_t>(u32(direct_at<units::attack_strength>(c, depth, u)) * 2);
 				bool obsolete = attack < type_of(c, best).attack();
@@ -280,7 +280,7 @@ void review_units(Cpu& c, Player p) {
 				const civ3::Ptr<civ3::Continent> continents{c.mem, Field<uint32_t>(c.mem, globals::map_continents)};
 				if (sea == -1 || continents[u32(sea)].tile_count() <= lake_tiles) continue;
 				if (!static_cast<uint8_t>(method_at(c, depth, civ3_city_reaches_capital, city.addr))) continue;
-				best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::method_24));
+				best = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_warship));
 				if (best == -1) goto upgrades;
 				break;
 			}

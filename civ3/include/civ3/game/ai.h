@@ -1,7 +1,7 @@
 // The AI's choices (docs/re/players.md, "The AI's city sites"; #211): the
-// value of a city's site, its settlers and the rest of the units' and
-// cities' AI as they are hand-written. The player's evaluations are in
-// player.h.
+// value of a city's site, its settlers, its workers, its production and the
+// rest of the units' and cities' AI as they are hand-written. The player's
+// evaluations are in player.h.
 #pragma once
 
 #include "civ3/game/city.h"
@@ -33,6 +33,30 @@ bool prefers_irrigation(rc::Cpu& c, City city, int32_t x, int32_t y, int32_t kin
 int32_t instruct_worker(rc::Cpu& c, City city, int32_t x, int32_t y, uint32_t exact, Unit unit);
 int32_t best_worker_tile(rc::Cpu& c, City city, Unit unit, uint32_t exact);
 
+// The production choice (civ3/game/ai_production.cpp): what it should
+// build, into `out` (C3X's City_ai_choose_production); its slot 0x58, which
+// sets it (the cheapest defender first where `ask`'s low byte is set and it
+// has none); the defenders of a unit type's kind it lacks (-1 for any); a
+// unit type's worth; its slots 0x1c, 0x20 and 0x24, the cheapest of the
+// best attackers, defenders (aircraft of ability 9 by `aircraft`'s low
+// byte, attackers too by `offence`'s) and ships of strategy 8 it can build,
+// or -1; slot 0x50, which sets its production to the costliest it can
+// build; and slot 0x5c, the defenders it wants.
+void choose_production(rc::Cpu& c, City city, gaddr<CityOrder> out);
+void ai_set_production(rc::Cpu& c, City city, uint32_t ask);
+int32_t defenders_short(rc::Cpu& c, City city, int32_t type);
+int32_t unit_value(rc::Cpu& c, City city, int32_t type);
+int32_t best_attacker(rc::Cpu& c, City city);
+int32_t best_defender(rc::Cpu& c, City city, uint32_t aircraft, uint32_t offence);
+int32_t best_warship(rc::Cpu& c, City city);
+void build_costliest(rc::Cpu& c, City city);
+int32_t defenders_wanted(rc::Cpu& c, City city);
+// An AI city's turn (civ3/game/ai_city_turn.cpp): its slot 0x14, which
+// sells the improvements a better one replaces, and slot 0x18, its
+// defence, drafts, rushes and upgrades.
+void sell_replaced(rc::Cpu& c, City city);
+void ai_manage(rc::Cpu& c, City city);
+
 } // namespace civ3::cities
 
 namespace civ3::players {
@@ -45,6 +69,13 @@ bool landmass_has_site(rc::Cpu& c, Player p, int32_t landmass);
 int32_t workers_at(rc::Cpu& c, Player p, int32_t x, int32_t y);
 int32_t route_workers_to(rc::Cpu& c, Player p, int32_t x, int32_t y);
 int32_t route_workers_to_city_on(rc::Cpu& c, Player p, uint32_t owner, int32_t landmass);
+// The enemies' bombers it sees whose range reaches its nearest city; its
+// units of a strategy on a landmass (in a network game a person's in their
+// own way); and the most ships of ability 0x10 a rival played by a person
+// has, of ability 0x14 or not by `armed`'s low byte.
+int32_t raiders_in_range(rc::Cpu& c, Player p);
+int32_t units_of_strategy_on(rc::Cpu& c, Player p, int32_t strategy, int32_t landmass);
+int32_t rivals_navy(rc::Cpu& c, Player p, uint32_t armed);
 
 } // namespace civ3::players
 
@@ -72,3 +103,17 @@ CIV3_NATIVE(thiscall, civ3::players::workers_at, player_workers_at);
 CIV3_NATIVE(thiscall, civ3::players::route_workers_to, player_route_workers_to);
 CIV3_NATIVE(thiscall, civ3::players::route_workers_to_city_on, player_route_workers_to_city_on);
 CIV3_NATIVE(thiscall, civ3::units::ai_move_terraformer, unit_ai_move_terraformer);
+CIV3_NATIVE(thiscall, civ3::cities::choose_production, city_ai_choose_production);
+CIV3_NATIVE(thiscall, civ3::cities::ai_set_production, city_ai_set_production);
+CIV3_NATIVE(thiscall, civ3::cities::defenders_short, city_ai_defenders_short);
+CIV3_NATIVE(thiscall, civ3::cities::unit_value, city_ai_unit_value);
+CIV3_NATIVE(thiscall, civ3::cities::best_attacker, city_best_attacker);
+CIV3_NATIVE(thiscall, civ3::cities::best_defender, city_best_defender);
+CIV3_NATIVE(thiscall, civ3::cities::best_warship, city_best_warship);
+CIV3_NATIVE(thiscall, civ3::cities::build_costliest, city_build_costliest);
+CIV3_NATIVE(thiscall, civ3::cities::defenders_wanted, city_defenders_wanted);
+CIV3_NATIVE(thiscall, civ3::cities::sell_replaced, city_sell_replaced);
+CIV3_NATIVE(thiscall, civ3::cities::ai_manage, city_ai_manage);
+CIV3_NATIVE(thiscall, civ3::players::raiders_in_range, player_ai_raiders_in_range);
+CIV3_NATIVE(thiscall, civ3::players::units_of_strategy_on, player_ai_units_of_strategy_on);
+CIV3_NATIVE(thiscall, civ3::players::rivals_navy, player_ai_rivals_navy);

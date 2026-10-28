@@ -1418,6 +1418,13 @@ flavor_linear = { steam = 0x00683b2c, gog = 0x00666ad4, size = 4 }
 flavor_square = { steam = 0x00683b28, gog = 0x00666ad0, size = 4 }
 flavor_cubic = { steam = 0x00683b24, gog = 0x00666acc, size = 4 }
 float_1 = { steam = 0x00682418, gog = 0x006653b8, size = 4 }
+# The production choice's (#216): the ratio of a unit's cost to the
+# treasury below which it adds the least, the armies' share of 16, 1.0
+# and the 4.0 that slot 0x68's ask multiplies by.
+float_0_3_b = { steam = 0x00683b04, gog = 0x00666aac, size = 4 }
+float_16 = { steam = 0x00683b08, gog = 0x00666ab0, size = 4 }
+float_1_b = { steam = 0x006a19a0, gog = 0x006849a8, size = 4 }
+float_4_b = { steam = 0x006a1804, gog = 0x00684804, size = 4 }
 players_relations = { steam = 0x00a75848, gog = 0x00a53048, size = 0x984 }
 players_unknown_28 = { steam = 0x00a756c0, gog = 0x00a52ec0 }
 players_units_by_strategy = { steam = 0x00a757a0, gog = 0x00a52fa0, size = 0x40 }
@@ -7442,6 +7449,244 @@ recompiled = true
 [unit_skip_turn]
 steam = 0x005cd700
 gog = 0x005beae0
+recompiled = true
+
+# The AI's production choice (civ3/game/ai_production.cpp, #216): C3X's
+# City_ai_choose_production and the city's slot 0x58 that sets what it
+# chooses, the defenders a city lacks, a unit type's worth, the city's
+# slots that pick the best attacker, defender and ship (0x1c, 0x20, 0x24),
+# the costliest build (0x50) and the defenders it wants (0x5c), and the
+# player's raiders in range, units of a strategy on a landmass and rivals'
+# navies. An AI city's turn (civ3/game/ai_city_turn.cpp): its slots 0x14
+# (the sale of replaced improvements) and 0x18 (its defence, drafts, rushes
+# and upgrades).
+[city_ai_choose_production]
+steam = 0x0042e430
+gog = 0x0042c8a0
+args = ["ecx=found-city", "pointer"]
+globals = { map = "map-world" }
+returns = "none"
+stray = { steam = [0x00434942] }
+precision = [24, 53, 64]
+level = "native"
+
+[city_ai_set_production]
+steam = 0x00438a90
+gog = 0x00436fe0
+args = ["ecx=found-city", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+precision = [24, 53, 64]
+level = "native"
+
+[city_ai_defenders_short]
+steam = 0x0042d8c0
+gog = 0x0042bd50
+args = ["ecx=move-city", "one-of:0,1,2,3,0xffffffff"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_ai_unit_value]
+steam = 0x0042dbb0
+gog = 0x0042c030
+args = ["ecx=move-city", "one-of:0,1,2,3"]
+globals = { map = "map-world", float_1 = "image", float_0_3_b = "image" }
+precision = [24, 53, 64]
+level = "native"
+
+[city_best_attacker]
+steam = 0x00436740
+gog = 0x00434c40
+args = ["ecx=move-city"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_best_defender]
+steam = 0x00436840
+gog = 0x00434d50
+args = ["ecx=move-city", "bool", "bool"]
+globals = { map = "map-world" }
+stray = { gog = [0x00434e41] }
+level = "native"
+
+[city_best_warship]
+steam = 0x00436a50
+gog = 0x00434f70
+args = ["ecx=move-city"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_build_costliest]
+steam = 0x00438640
+gog = 0x00436bb0
+args = ["ecx=move-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_defenders_wanted]
+steam = 0x00438d60
+gog = 0x004371d0
+args = ["ecx=move-city"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_sell_replaced]
+steam = 0x004357d0
+gog = 0x00433d40
+args = ["ecx=move-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_ai_manage]
+steam = 0x00435960
+gog = 0x00433ee0
+args = ["ecx=found-city"]
+globals = { map = "map-world" }
+returns = "none"
+stray = { gog = [0x00434942] }
+level = "native"
+
+[player_ai_raiders_in_range]
+steam = 0x0044bd40
+gog = 0x00449db0
+args = ["ecx=found-owner"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_ai_units_of_strategy_on]
+steam = 0x0044bf00
+gog = 0x00449f60
+args = ["ecx=found-owner", "one-of:0,1,2,10,11,13", "one-of:0,1,2,3,0xffffffff"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_ai_rivals_navy]
+steam = 0x0044c060
+gog = 0x0044a0c0
+args = ["ecx=found-owner", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+# What the production choice and the city's turn call: the player's units in
+# a state and of a strategy on a landmass, the landmass of its capital, its
+# rivals with cities on a landmass, the foreign cities on a sea, its
+# colonies, airbases and radar towers on a landmass; a city's touch of a sea,
+# its best specialist [likely: an entertainer], its specialists of a kind,
+# the faces its luxuries give, whether an improvement beats the best of
+# production, the order of the cheapest defender, whether it can draft, its
+# draft, its rush (by a reason), the turns an order takes, its shields
+# toward the order and its citizens in a state; a unit's escorters, and the
+# units on a unit's tile by a filter.
+[player_units_in_state_on]
+steam = 0x0044c490
+gog = 0x0044a500
+recompiled = true
+
+[player_strategy_units_on]
+steam = 0x0044be30
+gog = 0x00449ea0
+recompiled = true
+
+[player_capital_landmass]
+steam = 0x0050b0c0
+gog = 0x00501480
+recompiled = true
+
+[player_rivals_on_landmass]
+steam = 0x0050b130
+gog = 0x005014f0
+recompiled = true
+
+[player_foreign_cities_on]
+steam = 0x0050b190
+gog = 0x00501550
+recompiled = true
+
+[player_colonies_on_landmass]
+steam = 0x0050b200
+gog = 0x005015b0
+recompiled = true
+
+[player_airbases_on_landmass]
+steam = 0x0050b2a0
+gog = 0x00501640
+recompiled = true
+
+[player_radar_towers_on_landmass]
+steam = 0x0050b340
+gog = 0x005016d0
+recompiled = true
+
+[city_on_sea]
+steam = 0x004b5150
+gog = 0x004ae170
+recompiled = true
+
+[best_specialist]
+steam = 0x004c24f0
+gog = 0x004baea0
+recompiled = true
+
+[city_specialists_of]
+steam = 0x004c2ab0
+gog = 0x004bb460
+recompiled = true
+
+[city_luxury_faces]
+steam = 0x004c25d0
+gog = 0x004baf80
+recompiled = true
+
+[city_improvement_beats]
+steam = 0x00435760
+gog = 0x00433cd0
+recompiled = true
+
+[city_cheapest_defender_order]
+steam = 0x0042da80
+gog = 0x0042bee0
+recompiled = true
+
+[city_can_draft]
+steam = 0x004bbdb0
+gog = 0x004b4dd0
+recompiled = true
+
+[city_draft]
+steam = 0x004bbf50
+gog = 0x004b4f70
+recompiled = true
+
+[city_hurry]
+steam = 0x004bd0a0
+gog = 0x004b6010
+recompiled = true
+
+[city_order_turns]
+steam = 0x004c72e0
+gog = 0x004bfd20
+recompiled = true
+
+[city_shields_toward_order]
+steam = 0x004b3ce0
+gog = 0x004acd40
+recompiled = true
+
+[city_citizens_in_state]
+steam = 0x004c53c0
+gog = 0x004bdd90
+recompiled = true
+
+[unit_has_escorters]
+steam = 0x005c1800
+gog = 0x005b2ed0
+recompiled = true
+
+[count_units_at_unit]
+steam = 0x005b4320
+gog = 0x005a6030
 recompiled = true
 
 # What the attitude calls: the affinity of two sets of flavours (docs/re/bic.md,

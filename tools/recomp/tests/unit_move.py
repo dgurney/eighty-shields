@@ -168,10 +168,17 @@ HUT_CITY = city_turn.DATA + 0x8C
 # an airbase's byte of its airlift; their tiles' overlay bits.
 BUILDING_SIZE, BUILDING_ID, BUILDING_X, BUILDING_Y, BUILDING_OWNER = 0x34, 0x20, 0x24, 0x28, 0x2C
 BUILDING_BITS = {"colony_list": 0, "airbase_list": 1 << 29, "radar_tower_list": 1 << 30, "outpost_list": 1 << 31}
-# A city's vtable (city.h): its methods that the moves and the tiles'
-# recomputation of a city call are city_turn.py's callbacks.
+# A city's vtable (city.h), in dwords: its methods that the moves and the
+# tiles' recomputation of a city call are city_turn.py's callbacks.
 CITY_SLOTS = 0x40
 CITY_INSTRUCT_SLOT = 0x3C
+# The AI's other slots that the production choice and the city's turn call
+# (ai_production.cpp, ai_city_turn.cpp): the best attacker, defender and
+# ship (0x1c to 0x24), the best worker tile (0x40), the defenders wanted
+# (0x5c), the city's levels (0x60, 0x64) and slot 0x68's ask (0x68, 0x6c),
+# guests of their arguments.
+CITY_AI_SLOTS = {0x1C: "thiscall0_type", 0x20: "thiscall2_type", 0x24: "thiscall0_type", 0x40: "thiscall2", 0x5C: "thiscall0",
+                 0x60: "thiscall0", 0x64: "thiscall0", 0x68: "thiscall3", 0x6C: "thiscall2"}
 # The network object's queue of moves' units (animation_queue.cpp).
 MOVE_IDS = 0x44268
 # The governments (GOVT, 0x1e8 bytes) and their military police limit.
@@ -229,6 +236,7 @@ MAP_REPLAY_BYTE = 0x210
 # The tiles' landmass (map.h), the game's few, and the game's and the
 # players' counts of cities on each.
 TILE_LANDMASS, LANDMASSES, GAME_PER_CONTINENT, PLAYER_CITIES_ON_LANDMASS = 0x1E, 4, 0x4F0, 0x1610
+PLAYER_LANDMASS_FLAGS, MAP_CONTINENTS = 0x1600, 0x214
 # The names of the lists and of the cities: those the names' code treats
 # apart, one that starts with the label, one that fills the field, and
 # what rounds of the lists give.
@@ -307,7 +315,8 @@ KINDS = {"move-unit": 4, "move-x": 5, "move-y": 1, "move-direction": 3, "move-pl
 # The kinds that make the world, which a world's first argument is.
 FIRST = ("move-unit", "move-owner", "move-map", "move-tile", "move-city") + tuple(BUILDINGS) + tuple(FOUND_WORLDS) + \
     CAPTURE_FIRST + ("flip-city",)
-GUESTS = {k: unit_commands.GUESTS["command-unit"] + (("thiscall2", None), ("thiscall6", None), ("thiscall0", None))
+GUESTS = {k: unit_commands.GUESTS["command-unit"] + (("thiscall2", None), ("thiscall6", None), ("thiscall0", None),
+                                                    ("thiscall0_type", None), ("thiscall2_type", None))
           for k in FIRST}
 
 
@@ -550,6 +559,8 @@ def make_world(rng: random.Random, lay, st, places: dict[str, int], guests, ctx:
     for slot, guest in city_turn.CITY_METHODS.items():
         slots[slot // 4] = guests[guest].entry
     slots[CITY_INSTRUCT_SLOT // 4] = guests["thiscall4"].entry
+    for slot, guest in CITY_AI_SLOTS.items():
+        slots[slot // 4] = guests[guest].entry
     vtable = place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots))
     for city in ctx["city-query"]["cities"]:
         w32(st, city, vtable)
@@ -721,6 +732,8 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
         slots[slot // 4] = guests[guest].entry
     slots[BEST_UNIT_SLOT // 4] = guests["thiscall0"].entry
     slots[DEFENDER_SLOT // 4] = guests["thiscall2"].entry
+    for slot, guest in CITY_AI_SLOTS.items():
+        slots[slot // 4] = guests[guest].entry
     vtable = place(lay, st, b"".join(v.to_bytes(4, "little") for v in slots))
     for a in cities + [unit_queries.read32(st, HUT_CITY)]:
         w32(st, a, vtable)
@@ -769,6 +782,29 @@ def found(rng: random.Random, lay, st, places: dict[str, int], guests, ctx: dict
     w32(st, game + GAME_PER_CONTINENT, counts())
     for k in range(PLAYERS):
         w32(st, players + PLAYER_SIZE * k + PLAYER_CITIES_ON_LANDMASS, counts())
+    # What the AI's production choice reads of the players (#216): their
+    # landmasses' flags and counts (0x1600, 0x1604), the copy of their
+    # cities on each in the players_ global, and their counts by
+    # improvement and unit type (0x15dc to 0x15f8).
+    types = ctx["unit-rules"]["n"]
+    shorts = lambda count: place(lay, st, b"".join(struct.pack("<h", rng.choice((0, 0, 1, 2, 5))) for _ in range(max(count, 1))))
+    for k in range(PLAYERS):
+        at = players + PLAYER_SIZE * k
+        w32(st, at + PLAYER_LANDMASS_FLAGS, place(lay, st, b"".join(
+            struct.pack("<i", rng.choice((0, 0, 1, 2, 3))) for _ in range(LANDMASSES))))
+        w32(st, at + PLAYER_LANDMASS_FLAGS + 4, counts())
+        if "players_cities_on_landmass" in places:
+            w32(st, places["players_cities_on_landmass"] + PLAYER_SIZE * k,
+                unit_queries.read32(st, at + PLAYER_CITIES_ON_LANDMASS))
+        for off, count in ((0x15DC, n), (0x15E0, n), (0x15E4, n), (0x15F0, types), (0x15F4, types), (0x15F8, types)):
+            w32(st, at + off, shorts(count))
+    # The map's continents, by landmass, and the players_ global's copy of
+    # their address: some below 11 and 75 tiles, the choice's thresholds.
+    continents = place(lay, st, b"".join(rng.randbytes(CONTINENT_TILES) + struct.pack("<i", rng.choice((1, 10, 11, 74, 75, 300)))
+                                         for _ in range(CONTINENTS)))
+    w32(st, places["map"] + MAP_CONTINENTS, continents)
+    if "map_continents" in places:
+        w32(st, places["map_continents"], continents)
     # The unit's byte of an animation, now and then none.
     st.write(ctx["query"]["unit"] + 0x38D, bytes([rng.choice((0, 1, 1))]))
 

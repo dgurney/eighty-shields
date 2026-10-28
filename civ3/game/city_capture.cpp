@@ -713,14 +713,14 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	direct_at<players::recompute_maintenance>(c, depth, p);
 	direct_at<players::recompute_maintenance>(c, depth, loser);
 	virtual_at(c, depth, city.addr, City::method_38, {0});
-	virtual_at(c, depth, city.addr, City::method_58, {0});
+	virtual_at(c, depth, city.addr, City::ai_set_production, {0});
 	method_at(c, depth, civ3_replay_add, globals::replay,
 	          {replay_taken, u32(p.id()), u32(int32_t{city.x()}), u32(int32_t{city.y()}), city.name().addr, 0});
 
 	// A defender for a converted city, or one that changed hands between
 	// AIs; the taker on the screen sees a city taken by force.
 	if (converted || (!involuntary && !human(c, p.id()) && !human(c, of_player<int32_t>(c, globals::players_id, owner)))) {
-		const uint32_t type = virtual_at(c, depth, city.addr, City::method_20, {0, 1});
+		const uint32_t type = virtual_at(c, depth, city.addr, City::best_defender, {0, 1});
 		method_at(c, depth, civ3_player_spawn_unit, p.addr,
 		          {type, u32(int32_t{city.x()}), u32(int32_t{city.y()}), none, none, 0, 0, none});
 	}

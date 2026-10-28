@@ -452,7 +452,7 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 				return;
 			}
 		} else if (!human(c, city)) {
-			virtual_at(c, depth, city.addr, City::method_58, {0});
+			virtual_at(c, depth, city.addr, City::ai_set_production, {0});
 			return;
 		}
 	}
@@ -527,7 +527,7 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 		}
 	}
 	if (!static_cast<uint8_t>(method_at(c, depth, civ3_city_next_in_queue, city.addr)))
-		virtual_at(c, depth, city.addr, City::method_58, {1});
+		virtual_at(c, depth, city.addr, City::ai_set_production, {1});
 	if (!on_screen_player(c, city)) return;
 	call_at(c, depth, civ3_advisor_close);
 	if ((city.governor() & governor_10) == governor_10 || !(the_game(c).preferences() & preference_advisor) || multiplayer(c))
@@ -563,7 +563,7 @@ void add_building_if_done(rc::Cpu& c, City city) {
 				method_at(c, depth, civ3_city_wonder_lost, city.addr);
 			return;
 		}
-		virtual_at(c, depth, city.addr, City::method_50, {});
+		virtual_at(c, depth, city.addr, City::build_costliest, {});
 		if (!on_screen_player(c, city)) return;
 		if (multiplayer(c)) {
 			get_order(c, depth, city, entry - 0x26d4, entry - 0x26d8);
@@ -606,7 +606,7 @@ void add_building_if_done(rc::Cpu& c, City city) {
 	if (!((!direct_at<has_improvement>(c, depth, city, b, true) && can_build()) ||
 	      (human(c, city) && (city.governor() & governor_10) != governor_10 && can_build()) ||
 	      static_cast<uint8_t>(method_at(c, depth, civ3_city_next_in_queue, city.addr)))) {
-		virtual_at(c, depth, city.addr, City::method_58, {0});
+		virtual_at(c, depth, city.addr, City::ai_set_production, {0});
 		return;
 	}
 	const int32_t shields = city.shields();
@@ -620,7 +620,7 @@ void add_building_if_done(rc::Cpu& c, City city) {
 	if (human(c, city)) owner_array<int16_t>(c, city, globals::players_improvement_weights)[u32(b)] += done_weight;
 	direct_at<add_or_remove_improvement>(c, depth, city, b, 1u, 0u);
 	if (!static_cast<uint8_t>(method_at(c, depth, civ3_city_next_in_queue, city.addr)))
-		virtual_at(c, depth, city.addr, City::method_58, {1});
+		virtual_at(c, depth, city.addr, City::ai_set_production, {1});
 	const uint8_t own = city.owner();
 	if (int32_t{own} == Field<int32_t>(c.mem, globals::screen_player)) {
 		call_at(c, depth, civ3_advisor_close);

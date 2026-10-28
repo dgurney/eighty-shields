@@ -609,6 +609,15 @@ _TILE_RULES = ("the tile's callbacks answer its terrain from the queue of result
                "scenario's {} (random bytes) past their records")
 _RANDOM_FIGHTER = "the fighter (ecx) is random bytes, whose units and tiles the code follows anywhere"
 TRAP_SHARE_REASONS = {
+    "city_ai_choose_production": "most states fault in the original's copied callees (whether a city can build a "
+                                 "unit, a player's techs, the improvements a building gains), which read the found "
+                                 "world's unit types, techs and buildings beyond what it sets up; the shadow check "
+                                 "covers the choice in the golden master's sessions",
+    "city_ai_set_production": "it asks the production choice, whose share of faults it has, and the city's "
+                              "order gives it a unit type of random bytes",
+    "city_ai_manage": "about half of the states fault in the original's copied callees (the enemy scan's occupier, "
+                      "the turns of an order, the upgrade's chain of unit types of random bytes) beyond what the "
+                      "found world sets up",
     "city_best_worker_tile": "about half of the states fault on random addresses in the enemy scan, the count of "
                              "workers and the original's copied callees, which walk the moves' world's units and "
                              "read its cities' and tiles' fields beyond what the workers' choice of a tile sets up",
@@ -1385,6 +1394,11 @@ CALLBACKS = {
     "thiscall4": Guest(4, RESULT + ("ret 16",), this=True),
     "thiscall6": Guest(6, RESULT + ("ret 24",), this=True),
     "thiscall10": Guest(10, RESULT + ("ret 40",), this=True),
+    # A city's choice of a unit type (city.h's best_attacker, best_defender
+    # and best_warship): -1 or one of the world's first three types, by the
+    # queue's two low bits.
+    "thiscall0_type": Guest(0, RESULT + ("and eax, 3", "dec eax", "ret"), this=True),
+    "thiscall2_type": Guest(2, RESULT + ("and eax, 3", "dec eax", "ret 8"), this=True),
     # A player's choice of a unit to disband (player.h's slot_34, which a
     # player's maintenance asks): none or the world's unit (city_turn.py's
     # SPAWNED_UNIT), as the queue's bit 0 says.
@@ -2345,6 +2359,14 @@ GAME_STUBS = {
     "map_commerce_yield_at": Guest(6, RESULT + ("ret 24",), this=True, game=True),
     # The optimal number of cities, whose rules the moves' world lacks.
     "player_optimal_city_count": Guest(0, RESULT + ("ret",), this=True, game=True),
+    # The turns a player's research takes, whose techs' costs the moves'
+    # world leaves to chance (the AI's production choice, #216).
+    "player_research_turns": Guest(2, RESULT + ("ret 8",), this=True, game=True),
+    # A city's draft, whether it may draft and its rush of its order, which
+    # tell the player on screen and play sounds (the AI city's turn, #216).
+    "city_can_draft": Guest(1, RESULT + ("ret 4",), this=True, game=True),
+    "city_draft": Guest(0, RESULT + ("ret",), this=True, game=True),
+    "city_hurry": Guest(1, RESULT + ("ret 4",), this=True, game=True),
     "game_ai_trade_margin": Guest(0, RESULT + ("ret",), this=True, game=True),
     "game_setup_has_alliances": Guest(0, RESULT + ("ret",), this=True, game=True),
     "player_ai_add_gold": Guest(6, RESULT + ("ret 24",), this=True, game=True),
@@ -2726,13 +2748,17 @@ STUBS["steam"].update({0x005c1840: "unit_set_escortee", 0x0044ee40: "unit_find_t
                        0x005c2320: "unit_join_city", 0x005cae50: "unit_disband", 0x005d3df0: "unit_load",
                        0x00573ab0: "player_optimal_city_count", 0x0044f4a0: "unit_site_unclaimed",
                        0x005e65e0: "map_food_yield_at", 0x005e6a20: "map_shield_yield_at",
-                       0x005e6f30: "map_commerce_yield_at"})
+                       0x005e6f30: "map_commerce_yield_at",
+                       0x004bbdb0: "city_can_draft", 0x004bbf50: "city_draft", 0x004bd0a0: "city_hurry",
+                       0x005724c0: "player_research_turns"})
 STUBS["gog"].update({0x005b2f10: "unit_set_escortee", 0x0044ce50: "unit_find_transport",
                      0x0044e610: "unit_ai_wait_for_escorts", 0x005b34c0: "unit_found_city",
                      0x005b39d0: "unit_join_city", 0x005bc300: "unit_disband", 0x005c5110: "unit_load",
                      0x005676c0: "player_optimal_city_count", 0x0044d450: "unit_site_unclaimed",
                      0x005d7180: "map_food_yield_at", 0x005d75f0: "map_shield_yield_at",
-                     0x005d7ad0: "map_commerce_yield_at"})
+                     0x005d7ad0: "map_commerce_yield_at",
+                     0x004b4dd0: "city_can_draft", 0x004b4f70: "city_draft", 0x004b6010: "city_hurry",
+                     0x00566140: "player_research_turns"})
 
 
 def check_keeps(path: str, ov, read: dict | None):

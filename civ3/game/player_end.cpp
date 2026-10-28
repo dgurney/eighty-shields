@@ -241,8 +241,8 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 						method_at(c, depth, civ3_player_spawn_unit, p.addr,
 						          {type, u32(best_x), u32(best_y), none, none, 0, 0, none});
 					};
-					for (int32_t k = 0; k < 3; ++k) spawn(virtual_at(c, depth, city.addr, City::method_20, {0, 1}));
-					spawn(virtual_at(c, depth, city.addr, City::best_unit_type));
+					for (int32_t k = 0; k < 3; ++k) spawn(virtual_at(c, depth, city.addr, City::best_defender, {0, 1}));
+					spawn(virtual_at(c, depth, city.addr, City::best_attacker));
 					spawn(Field<uint32_t>(c.mem, globals::scenario_start_unit_1));
 					spawn(Field<uint32_t>(c.mem, globals::scenario_start_unit_2));
 					if ((game.flags() & regicide_games) && Field<int32_t>(c.mem, globals::game_setup_auto_place_kings)) {

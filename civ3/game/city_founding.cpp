@@ -122,7 +122,7 @@ constexpr int32_t new_city_grace = 10, new_city_5c = 1, queue_most = 9, citizens
 // difficulty [guess: which modes].
 constexpr uint32_t flag_games = 0x24000, defended_games = 0x25c00;
 constexpr int32_t defended_difficulty = 2;
-// The method_20 arguments of a defensive unit type [guess].
+// The best_defender arguments of a defensive unit type [guess].
 constexpr uint32_t defensive_0 = 0, defensive_1 = 1;
 // The replay's kinds of a new city.
 constexpr uint32_t replay_city_0 = 0, replay_city = 1;
@@ -267,7 +267,7 @@ City found_city(rc::Cpu& c, Unit u, gaddr<const char> name, int32_t id) {
 	    (of_player<uint32_t>(c, globals::players_contact + 4 * u32(u.owner()), now) & Player::military_map))
 		Field<uint8_t>(c.mem, u.addr + unit_byte_400) = 0;
 	direct_at<despawn>(c, depth, u, 0, true, false, false, false, false, false);
-	if (!multiplayer(c, depth)) virtual_at(c, depth, city.addr, City::method_58, {1});
+	if (!multiplayer(c, depth)) virtual_at(c, depth, city.addr, City::ai_set_production, {1});
 	return city;
 }
 
@@ -549,11 +549,11 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	const auto difficulty = [&] {
 		return Ptr<Difficulty>(c.mem, globals::scenario_difficulties)[u32(game.difficulty())];
 	};
-	const auto defender = [&] { return virtual_at(c, depth, city.addr, City::method_20, {defensive_0, defensive_1}); };
+	const auto defender = [&] { return virtual_at(c, depth, city.addr, City::best_defender, {defensive_0, defensive_1}); };
 	if (of_player<int32_t>(c, globals::players_city_count, owner) == 1 && !human(c, owner)) {
 		for (int32_t i = 0; i < difficulty().ai_defensive_start_units(); ++i) spawn(c, depth, p, defender(), x, y);
 		for (int32_t i = 0; i < difficulty().ai_offensive_start_units(); ++i)
-			spawn(c, depth, p, virtual_at(c, depth, city.addr, City::best_unit_type), x, y);
+			spawn(c, depth, p, virtual_at(c, depth, city.addr, City::best_attacker), x, y);
 		for (int32_t i = 0; i < difficulty().extra_start_unit_1(); ++i)
 			spawn(c, depth, p, Field<uint32_t>(c.mem, globals::scenario_start_unit_1), x, y);
 		for (int32_t i = 0; i < difficulty().extra_start_unit_2(); ++i)
@@ -561,7 +561,7 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	}
 	if (!human(c, owner) && (game.flags() & defended_games) && game.difficulty() > defended_difficulty)
 		spawn(c, depth, p, defender(), x, y);
-	virtual_at(c, depth, city.addr, City::method_58, {1});
+	virtual_at(c, depth, city.addr, City::ai_set_production, {1});
 	virtual_at(c, depth, city.addr, City::method_38, {1});
 
 	// The colony, airbase, radar tower or outpost that was there goes.

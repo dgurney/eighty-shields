@@ -278,17 +278,21 @@ sites. Their arguments are by their `ret`.
 | 0x08 | 0x004c3cc0 | 0x004bc650 | 4 | `write` | |
 | 0x0c | 0x004c3530 | 0x004bbed0 | 4 | `read` | |
 | 0x10 | 0x004c3fa0 | 0x004bc930 | | `record_size` | |
-| 0x14 | 0x004357d0 | 0x00433d40 | | `method_14` | over the improvements of BLDG flag 0x2000 it has only with auto: calls 0x004ba3a0(i, 1) **[guess: replaces obsolete ones]** |
-| 0x18 | 0x00435960 | 0x00433ee0 | | `method_18` | a large AI method |
-| 0x1c | 0x00436740 | 0x00434c40 | | `best_unit_type` | over the unit types it can build (0x004c7ab0) with PRTO 0x8c bit 0: of the best PRTO 0x60, the cheapest; -1 for none |
-| 0x20 | 0x00436840 | 0x00434d50 | 8 | `method_20` | like 0x1c, with two arguments |
-| 0x24 | 0x00436a50 | 0x00434f70 | | `method_24` | like 0x1c |
+| 0x14 | 0x004357d0 | 0x00433d40 | | `sell_replaced` | sells the improvements of flag 0x2000 that a better one replaces ("The production choice") |
+| 0x18 | 0x00435960 | 0x00433ee0 | | `ai_manage` | the AI's defence, drafts, rushes and upgrades ("The production choice") |
+| 0x1c | 0x00436740 | 0x00434c40 | | `best_attacker` | over the unit types it can build (0x004c7ab0) with PRTO 0x8c bit 0: of the best PRTO 0x60, the cheapest; -1 for none |
+| 0x20 | 0x00436840 | 0x00434d50 | 8 | `best_defender` | (aircraft, offence): the same of the best defence ("The production choice") |
+| 0x24 | 0x00436a50 | 0x00434f70 | | `best_warship` | the same of strategy 8 by attack and defence |
 | 0x28 to 0x38 | 0x00436b70 to 0x00437000 | 0x00435090 to 0x00435520 | 4, 0, 0, 0, 4 | `method_28` to `method_38` | AI methods; 0x30 and 0x34 look at the tiles around |
 | 0x3c | 0x00437630 | 0x00435ba0 | 0x10 | `instruct_worker` | (x, y, exact, unit): a worker's job on a tile of its area, as the unit's state ("The workers") |
 | 0x40 | 0x00437d60 | 0x004362d0 | 8 | `best_worker_tile` | (unit, exact): the tile of its area a worker should go to ("The workers") |
 | 0x44 | 0x004382a0 | 0x00436830 | 4 | `method_44` | (exact): a count the workers compare with its size [guess: the tiles it can work] |
 | 0x48 | 0x00438410 | 0x004369a0 | | `supported_units` | the units of the list at 0x00a75680 whose owner is the city's and whose home (unit 0x1c8) is this city **[likely]** |
-| 0x4c to 0x5c | 0x00438480 to 0x00438d60 | 0x00436a10 to 0x004371d0 | 0, 0, 0, 4, 0 | `method_4c` to `method_5c` | 0x50 compares costs and calls set_production (0x004b6a70) |
+| 0x4c | 0x00438480 | 0x00436a10 | | `method_4c` | |
+| 0x50 | 0x00438640 | 0x00436bb0 | | `build_costliest` | sets its production to the costliest it can build ("The production choice") |
+| 0x54 | 0x004387a0 | 0x00436d10 | | `method_54` | |
+| 0x58 | 0x00438a90 | 0x00436fe0 | 4 | `ai_set_production` | (ask): the AI's choice of its production ("The production choice") |
+| 0x5c | 0x00438d60 | 0x004371d0 | | `defenders_wanted` | the defenders the AI wants in it ("The production choice") |
 | 0x60 | 0x00578170 | 0x0056bd40 | | `is_metropolis` | the city's level, 2 for `size` above `Rules::city_level_max_size[1]` (scenario+0x3cdc+0x104, 0x009e9ae8), 1 above `[0]` (+0x100, 0x009e9ae4), else 0; 2 or more **[likely]** |
 | 0x64 | 0x005781b0 | 0x0056bd80 | | `is_city_or_larger` | the same level, 1 or more **[likely]** |
 | 0x68 | 0x0042df10 | 0x0042c3a0 | 0xc | `method_68` | |
@@ -903,7 +907,7 @@ network game, then `popup_show`), and the founding returns 0. Else, where
 the screen player sees everything, sees the tile or has the owner's
 military map (contact bit 6), the unit's byte at 0x400 is cleared; the
 unit despawns (`unit_despawn(0, 1, 0, 0, 0, 0, 0)`), and outside a network
-game the city's `method_58(1)`.
+game the city's `ai_set_production(1)`.
 
 **A player's new city.** None where the city list holds 512 cities (`last
 - free_count + 1`; C3X's `ADDR_CITY_LIM_CMP_IN_CREATE_CITY` patches the
@@ -989,8 +993,8 @@ which an empty list leaves alone. Then:
   more (up to `INT32_MAX`), `city_recompute_yields_and_happiness` and
   `method_38(0)`;
 - an AI's first city gets the free units of the game's difficulty (DIFF
-  0x4c to 0x58): `ai_defensive_start_units` of `method_20(0, 1)`'s type,
-  `ai_offensive_start_units` of `best_unit_type`'s, and of the RULE's start
+  0x4c to 0x58): `ai_defensive_start_units` of `best_defender(0, 1)`'s type,
+  `ai_offensive_start_units` of `best_attacker`'s, and of the RULE's start
   units 1 and 2 (0x009e9acc, 0x009e9ad0 / 0x009c72cc, 0x009c72d0) as many
   as `extra_start_unit_1` and `_2`, each count read again each time; and an
   AI's city a unit of `method_20(0, 1)`'s type where the game's flags have
@@ -1737,6 +1741,105 @@ irrigation and mining, and a plains' pine forest) against the tile's now;
 with `exact` more, or equal with more food and irrigation, else twice as
 much.
 
+## The production choice
+
+`civ3/game/ai_production.cpp` and `civ3/game/ai_city_turn.cpp` (`native`,
+#216); Steam's addresses, then GOG's.
+
+**The choice** (C3X's `City_ai_choose_production`, 0x0042e430 /
+0x0042c8a0, `ret 4`, `(order*)`): what an AI city should build, into the
+order: the improvement or unit type of the highest worth, the last of
+equal ones; the order's type stays 0 where it can build nothing, and its
+id then is the caller's. It counts first:
+
+- the city's landmass and largest adjacent sea (0x004b5260); the owner's
+  government, contacts, wars, income, spare unit support, research turns,
+  the best worker tile (slot 0x40 for no unit), the best defender
+  (slot 0x20(0, 0)), the defenders the city lacks of its kind
+  (0x0042d8c0), its want of defenders (slot 0x5c), twice the optimal
+  number of cities, a site on the landmass (0x0044bc60), whether the
+  owner's city for messages there is this one (0x0050b3e0), an enemy near
+  (`player_find_enemy_near(..., 0x31, 0)`), a unit type of strategy 8 it
+  can build, and slot 0x68's ask (a count and two bytes it writes);
+- the enemies' bombers in range (0x0044bd40), the owner's units of
+  strategies 13, 10 and 11 on the landmass and sea (0x0044bf00), the
+  rival people's navies (0x0044c060), the owner's units in state 0x1a on
+  the landmass (0x0044c490), the rivals with cities on it (0x0050b130),
+  the foreign cities on the sea (0x0050b190) and the owner's colonies,
+  airbases and radar towers on the landmass (0x0050b200, 0x0050b2a0,
+  0x0050b340); 0x0050b0c0's capital landmass it computes and drops;
+- the owner's armies (actions[1] 0x10004000, 0x10008000), its best
+  improvement of flag 0x2000 (production, then maintenance, pollution),
+  the foreign tiles of the city's 20, the land of its landmass among the
+  25 to 80 around it, its water tiles;
+- the owner's units and the unit orders of its cities, by each of the 20
+  AI strategies (PRTO `ai_strategies`): at the city, on its landmass, on
+  its sea and anywhere; units of strategies 1, 2 and 7 out of cities, and
+  what each city lacks of them (its order, less its slot 0x5c, 0x60 or
+  0x64, plus those at it); the spare capacity of strategy 4; the nearest
+  city; the cities on the landmass that trade by water or build
+  improvement flag 0x100000; the best attack, defence and bombard of what
+  it can build, in three groups (strategies 0 to 2; 8, 10, 11 and 17; 6,
+  7 and 9).
+
+From these it wants a number of units of each strategy (0x0042f95b to
+0x00430e95), clamped to the larger of the first two wants where that is
+above 1 (but for strategies 10, 12 and 13); where neither is 1 or more, a draw of `random_int(2)` wants one
+of either. Where the original takes the larger of two values it computes
+the one it keeps again, calls included.
+
+An improvement's worth (0x00430ebf to 0x00432a87; skipped where the
+governor forbids wonders or small wonders, a wonder's government or tech
+does not let it work, or the owner can research what makes it obsolete)
+adds the effects of its flags, wonder flags and small wonder flags (of the
+improvement it gains in every city or on the continent where it does),
+its defences, culture, production, and happiness against unhappiness
+(with two draws of `random_int(9)` where they are worth anything); a
+person's improvements' counts; it is multiplied by the cities it reaches,
+lessened by the turns its cost takes, raised by flavours of the owner's
+traits, and 0 where the city lacks defenders or food or the governor
+forbids it (`INT32_MIN`). A unit's produced by the improvement counts by
+`unit_value` (0x0042dbb0). A unit type's worth (0x00432ac0 to
+0x00435730) sums, for each strategy of the type with a want, its
+strengths against the best of its group, its moves, abilities and army
+actions times the want, by the original's weights (constant tables at
+0x006a1808 to 0x006a199c, the same values in both releases); then two
+draws of `random_int(9)`, the turns its cost takes, the defender it lacks,
+settlers and armies, population, money, the governor's wishes and slot
+0x68's ask (× 4.0).
+
+**Its slot 0x58** (`ai_set_production`, `ret 4`, `(ask)`): clears the
+queue and the order, then keeps building its unit where the screen's player
+(in a network game, a person with player 0x130c) builds on with preference
+0x20000 and the governor lets it; else, where `ask` and no defender of
+filter 6 is there (or one is, in a young city of a small peaceful empire)
+and the governor does not forbid units, the cheapest defender
+(0x0042da80); else the choice's.
+
+**Its slot 0x18** (`ai_manage`): where an enemy holds a tile of its
+landmass near it (80 tiles, 48 where it has a defender), it drafts while it
+lacks defenders, builds its best defender (or attacker where its landmass
+has few) unless it has twice its cost in shields and a defender, rushes the
+order as the government's hurrying and the unrest it left allow, and lets
+its units of strategies 19, 1 and 0 upgrade (unit slot 0x44). Then it
+rushes a unit slot 0x68 asks for, builds what its unit order upgrades to,
+and rushes an order that pays (0x004bd0a0 by a reason: 0 to 8).
+
+**Its slot 0x14** (`sell_replaced`): sells the improvements of flag 0x2000
+it has itself (0x004ba210) that do no better than the best it has from
+elsewhere. **Slot 0x5c** (`defenders_wanted`): 2 to 4 by the city's level,
+one more per working wonder, half as many again in a capital of three
+cities, the foreign tiles of its area, and doubled or more by the game's
+rules (flags 0x400 to 0x24000) with units of filters 0x12 and 0x13.
+**Slot 0x50** (`build_costliest`): the costliest it can build. **Slots
+0x1c, 0x20, 0x24**: the cheapest of the best attackers, defenders and
+ships of strategy 8.
+
+GOG's slots 0x58, 0x5c and 0x50 keep fewer registers at places; their
+calls go where GOG's do. Steam's choice and GOG's slot 0x18 hold 0x00434942,
+the scenario's extension "BIC\0" read as a code address, and GOG's slot
+0x20 0x00434e41, a data word: both are `stray`.
+
 ## Hand-written
 
 `civ3/game/city.cpp` has the base's constructor and the city's, and the
@@ -1747,8 +1850,10 @@ cities, `city_pollution.cpp` and `city_culture.cpp` the pollution and
 culture, `city_production.cpp` the production and growth,
 `city_founding.cpp` the founding ("Founding a city"),
 `city_capture.cpp` the taking of cities ("Taking a city"), `city_flip.cpp`
-the culture flip ("The culture flip") and `city_raze.cpp` the razing and
-losses ("Razing and losses"), at `native` (the
+the culture flip ("The culture flip"), `city_raze.cpp` the razing and
+losses ("Razing and losses"), `ai_workers.cpp` the workers ("The workers")
+and `ai_production.cpp` and `ai_city_turn.cpp` the AI's production choice
+and turn ("The production choice"), at `native` (the
 tile's methods that recompute a city are in
 `civ3/game/tile_methods.cpp`). The citizens' constructor is
 inlined in the read, and their record functions and the parts' are DataIO's
@@ -1778,6 +1883,17 @@ unhappiness, founding date and citizens, and the tiles' areas. The map's
 yields, the tourism, wealth, the moods' changes and the war's effects are
 stubs, whose calls the call log has; the tile's methods' tests stub the
 recomputation.
+
+The production choice's tests run in the moves' worlds
+(`tools/recomp/tests/unit_move.py`), whose cities' vtables have guests for
+the AI's slots (those that give a unit type return -1 or one of the
+world's first three), and whose found world has the players' arrays by
+landmass and by improvement and unit type and the map's continents. A
+unit's defence strength, a player's research turns and a city's draft and
+rush are stubs. Most states of the choice, its slot 0x58 and slot 0x18
+still fault in the original's copied callees (their reasons are in
+`TRAP_SHARE_REASONS`); the shadow check covers them in the golden master's
+sessions.
 
 ## Open questions
 
