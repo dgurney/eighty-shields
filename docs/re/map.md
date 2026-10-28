@@ -1521,15 +1521,16 @@ are the frame's last eight bytes, and only those of tiles on the map are
 written, so a tile at the map's edge reads what the last choice, of this
 call or an earlier one, left there, which the rewrite keeps at the same
 place. Before a map's first choice, the words are what the regions' shuffle
-left at that depth: its last draw, `random_int(1)`, whose frame in Steam
-holds the limit as a double (0x3ff00000, the upper half of 1.0) and as a
-dword (1) there, and whose `_ftol` in GOG its result's upper half (0) and
-the control word it sets (with 0xc00) and saves. A choice at the edge can
-take those for regions (0, 0x3ff0 or 1), so `map::make_regions` writes them
-there after its shuffle, as the original's callees would. Nothing else it
-calls reaches that deep, but for the draws of the branch that no map
-reaches (a landmass of 0xffff regions, above), whose leftovers it does not
-write. The landmass's count is one more where the region kept a tile.
+left at that depth, which differs by release (its last draw, `random_int(1)`:
+in Steam the limit as a double and as a dword, in GOG `_ftol`'s result's
+upper half and control words). The rewrite doesn't reproduce those: a
+generated map never wraps north to south, and its land's noise map has low
+poles (`map::make_land`), which keeps its land off the first and last rows
+**[likely]**, so that no tile of a region has a neighbour off the map. In 600 maps of `seed-check.sh` no
+choice skipped a neighbour, and with the words poisoned (0x7777, 0 and
+0xffff) every one of 600 maps per release came out as the original's; only
+the tester's maps, with land on their edges, read them (`known.py`).
+The landmass's count is one more where the region kept a tile.
 
 `map::make_climate` (0x006011a0 / 0x005f1480): the final temperature (the
 map's 0x28) and climate (0x08) set the bands of a tile's chill (its

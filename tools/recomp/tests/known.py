@@ -118,6 +118,12 @@ KNOWN: list[Known] = [
           "the same, for the move functions of the attackers, the defenders and the armies, which take a captive "
           "they carry home (bring_captive, in a game of Reverse Capture the Flag) through the captive's search",
           ANY, 14, 14),
+    Known(r"^override map_make_regions \| civ3_map_make_regions against ",
+          "a region's first choice at the map's edge reads the words its frame's end holds before any choice of "
+          "the map wrote them, what the shuffle's last draw left there, which differs by release; a generated map "
+          "has no land on its edge rows, and the hand-written one leaves what is there (docs/re/map.md, \"The "
+          "land's terrain\")",
+          Allow(MEM), 22, 23),
     Known(r"^override fighter_fight \| civ3_fighter_fight against ",
           "whether the attack's animation has started is a local the original tests before it first sets it, which "
           "GOG's build keeps in the slot of its copy of began and Steam's in a slot that holds what earlier code left "

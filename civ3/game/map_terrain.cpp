@@ -217,7 +217,6 @@ void make_regions(Cpu& c, Map map) {
 	// its frame's end (which it reads again, as the original does) are the
 	// last call's.
 	constexpr uint32_t depth = off(0x1c, 0x28), grow_depth = off(0x4c, 0x50);
-	const uint32_t around = c.esp - grow_depth - 0x10 - 8;
 	const Random rng(c, c.esp - depth);
 	const uint32_t dx_at = c.esp - 8, dy_at = c.esp - 4;
 	constexpr const char* fn = "map_make_regions";
@@ -231,23 +230,6 @@ void make_regions(Cpu& c, Map map) {
 		map.landmass_regions()[k & 0xffff] = 0;
 	rng.state() = u32(map.seed()) + 0xd431;
 	shuffle_words(c, depth, map, rng, order);
-	// Before grow_region's first choice of a region writes them, those words
-	// are what the shuffle's last draw, random_int(1), leaves at that depth
-	// in the original, which a first choice at the map's edge reads (and
-	// takes for regions): Steam's random_int's limit as a double (the upper
-	// half of 1.0) and as a dword, GOG's _ftol's result's upper half (0) and
-	// the control words it sets and saves. Nothing else that the regions
-	// call before it reaches that deep.
-	if (map.tile_count()) {
-		if constexpr (release_is_gog) {
-			rc::wr32(c.mem, around, 0);
-			rc::wr16(c.mem, around + 4, static_cast<uint16_t>(c.fpu.cw | 0xc00));
-			rc::wr16(c.mem, around + 6, c.fpu.cw);
-		} else {
-			rc::wr32(c.mem, around, 0x3ff00000);
-			rc::wr32(c.mem, around + 4, 1);
-		}
-	}
 
 	const auto at = [&](uint32_t j) { return uint32_t{rc::rd16(c.mem, order + (j & 0xffff) * 2)}; };
 	const auto region_of = [&](uint32_t index) { return uint16_t{map.tile_regions()[index & 0xffff]}; };
