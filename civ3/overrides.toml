@@ -580,6 +580,13 @@ path_opposite = { steam = 0x0068d68c, gog = 0x006705e8, size = 0x24 }
 # the original's.
 landmass_water_dx = { steam = 0x0068d600, gog = 0x0067055c, size = 0x10 }
 landmass_water_dy = { steam = 0x0068d610, gog = 0x0067056c, size = 0x10 }
+# The terrain's fixes' messages to the debugger and the Extras chore's files
+# of slot 0x80 (civ3/game/map_terrain.cpp).
+str_fixed_1st_try = { steam = 0x0074cd9c, gog = 0x0072fd60, size = 51 }
+str_fixed_2nd_try = { steam = 0x0074cd68, gog = 0x0072fd2c, size = 51 }
+str_fixed_3rd_try = { steam = 0x0074cd34, gog = 0x0072fcf8, size = 51 }
+str_jaimo_zip = { steam = 0x0074cd0c, gog = 0x0072fcd0, size = 17 }
+str_civ3xinf_dat = { steam = 0x0074cd20, gog = 0x0072fce4, size = 13 }
 # Each direction's next one round and the one before it, which a unit's
 # retreat tries in turn (civ3/game/combat_units.cpp).
 direction_next = { steam = 0x0068d668, gog = 0x006705c4, size = 0x24 }
@@ -1525,7 +1532,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "GetVersion", "GetCommandLineA", "SetStdHandle", "GetACP", "GetOEMCP", "GetCPInfo",
             "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",
             "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
-            "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount"]
+            "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount", "GetLocalTime", "MoveFileA"]
 user32 = ["MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime"]
 ole32 = ["CoCreateGuid"]
@@ -13534,3 +13541,77 @@ level = "native"
 steam = 0x005dcda0
 gog = 0x005cdcd0
 recompiled = true
+
+# Map generation's land terrain and its fixes (civ3/game/map_terrain.cpp,
+# docs/re/map.md, "The land's terrain"; #222): hills and mountains, the
+# regions, the climate's terrain, forests and snow, the bonus grassland, and
+# the map's slot 0x80 with its two fixes.
+[map_make_hills]
+steam = 0x005fd560
+gog = 0x005edb70
+args = ["ecx=terrain-map"]
+constants = [0x9a2112]
+precision = [24, 53]
+returns = "none"
+level = "native"
+
+[map_make_regions]
+steam = 0x005fd7e0
+gog = 0x005eddb0
+args = ["ecx=terrain-map"]
+globals = { landmass_water_dx = "image", landmass_water_dy = "image" }
+returns = "none"
+level = "native"
+
+[map_grow_region]
+steam = 0x005fdf10
+gog = 0x005ee470
+args = ["ecx=terrain-map", "terrain-x", "terrain-y", "terrain-region"]
+globals = { landmass_water_dx = "image", landmass_water_dy = "image" }
+returns = "none"
+level = "native"
+
+[map_make_climate]
+steam = 0x006011a0
+gog = 0x005f1480
+args = ["ecx=terrain-map"]
+precision = [24, 53]
+returns = "none"
+level = "native"
+
+[map_spread_terrain]
+steam = 0x00601ac0
+gog = 0x005f1ce0
+args = ["ecx=terrain-map", "terrain-x", "terrain-y", "terrain-type", "terrain-visited"]
+returns = "none"
+level = "native"
+
+[map_add_bonus_grassland]
+steam = 0x00601ea0
+gog = 0x005f2090
+args = ["ecx=terrain-map", "one-of:1,0,2,3,0xffffffff,0x10001"]
+returns = "none"
+level = "native"
+
+[map_fix_terrain]
+steam = 0x005fb6f0
+gog = 0x005ebe80
+args = ["ecx=terrain-map"]
+globals = { str_fixed_1st_try = "image", str_fixed_2nd_try = "image", str_fixed_3rd_try = "image" }
+returns = "none"
+level = "native"
+
+[map_fix_tundra_and_coasts]
+steam = 0x005fb7a0
+gog = 0x005ebf30
+args = ["ecx=terrain-map"]
+returns = "none"
+level = "native"
+
+[map_choose_terrain_art]
+steam = 0x005fbb90
+gog = 0x005ec2d0
+args = ["ecx=terrain-map"]
+globals = { str_fixed_1st_try = "image", str_fixed_2nd_try = "image", str_fixed_3rd_try = "image" }
+returns = "none"
+level = "native"

@@ -125,3 +125,68 @@ CIV3_NATIVE(thiscall, civ3::map::make_land, map_make_land);
 CIV3_NATIVE(thiscall, civ3::map::separate_continents, map_separate_continents);
 CIV3_NATIVE(thiscall, civ3::map::make_coasts, map_make_coasts);
 CIV3_NATIVE(thiscall, civ3::map::find_landmasses, map_find_landmasses);
+
+// The land's terrain and its fixes (#222, civ3/game/map_terrain.cpp,
+// docs/re/map.md, "The land's terrain"): the steps of Map_impl_generate that
+// turn the land, all grassland, into its terrain, the regions they group
+// it in, and the map's slot 0x80.
+namespace civ3::map {
+
+// Hills (5), mountains (6) and volcanoes (10) on grassland, where a noise
+// map is in bands whose shares of the cells the final age picks.
+void make_hills(rc::Cpu& c, Map map);
+// Each landmass's tiles grouped into regions of a few tiles each, in the
+// tiles' shuffled order (grow_region), in the map's tile_regions, and the
+// count of each landmass's regions in its landmass_regions.
+void make_regions(rc::Cpu& c, Map map);
+// Region `region` of the landmass at (x, y), grown from that tile: sixteen
+// walks of up to three steps to the next tile of the same landmass and the
+// same kind (hills and mountains or not) that is in no region, or in this
+// one. Where it took fewer than four tiles, the first neighbour and the tile
+// itself join the region most of the four tiles that share an edge with
+// them are in. The landmass's count of regions is one more where it kept a
+// tile.
+void grow_region(rc::Cpu& c, Map map, int32_t x, int32_t y, uint16_t region);
+// The terrain of each region by its climate: from its first tile's latitude,
+// a noise map and its nearness to water, desert (0), plains (1), grassland
+// (2), tundra (3), jungle (8) or marsh (9), spread over the region
+// (spread_terrain), with the features' pine forests (bit 21) where it is
+// cold; then forests (7) from a second noise map, and the snow-capped
+// mountains (bit 20) near tundra or other snow-capped mountains.
+void make_climate(rc::Cpu& c, Map map);
+// `terrain` set at (x, y), unless it is grassland (2) or the tile is hills,
+// mountains or a volcano, then at each neighbour of the same landmass and
+// region that `visited` (a byte per tile) has not, and so on. Hills,
+// mountains and volcanoes keep their terrain and stop the spread.
+void spread_terrain(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t terrain, gaddr<uint8_t> visited);
+// One grassland tile in three (by a draw of 3) without a resource gets the
+// bonus shield (bit 16 of the features), over the tiles in a shuffled order;
+// the generator is seeded with the seed plus 0x8cf78, times `factor` (1).
+void add_bonus_grassland(rc::Cpu& c, Map map, int32_t factor);
+// Slot 0x80: the terrain fixed where its art can't draw it
+// (fix_tundra_and_coasts, then choose_terrain_art), and the Extras chore of
+// docs/re/dcl.md.
+void fix_terrain(rc::Cpu& c, Map map);
+// Tundra next to land other than tundra or grassland becomes grassland (and
+// forest again where it was forest), and sea or ocean next to land becomes
+// coast; a tile marked as kept (bit 22 of the features) changes its
+// neighbour instead.
+void fix_tundra_and_coasts(rc::Cpu& c, Map map);
+// Each tile's art (set_art): the art set and the picture of the four base
+// terrains that meet at its north corner. Where four different ones meet,
+// the tile takes the base terrain of one of the tiles above it first (up to
+// three tries), then the art set 6 if that didn't help; the landmasses are
+// found again where the third try changed one.
+void choose_terrain_art(rc::Cpu& c, Map map);
+
+} // namespace civ3::map
+
+CIV3_NATIVE(thiscall, civ3::map::make_hills, map_make_hills);
+CIV3_NATIVE(thiscall, civ3::map::make_regions, map_make_regions);
+CIV3_NATIVE(thiscall, civ3::map::grow_region, map_grow_region);
+CIV3_NATIVE(thiscall, civ3::map::make_climate, map_make_climate);
+CIV3_NATIVE(thiscall, civ3::map::spread_terrain, map_spread_terrain);
+CIV3_NATIVE(thiscall, civ3::map::add_bonus_grassland, map_add_bonus_grassland);
+CIV3_NATIVE(thiscall, civ3::map::fix_terrain, map_fix_terrain);
+CIV3_NATIVE(thiscall, civ3::map::fix_tundra_and_coasts, map_fix_tundra_and_coasts);
+CIV3_NATIVE(thiscall, civ3::map::choose_terrain_art, map_choose_terrain_art);

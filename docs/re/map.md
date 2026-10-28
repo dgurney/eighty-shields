@@ -127,7 +127,7 @@ effect.
 | `unknown_06` | 0x06 | int16 | nothing of the tile's writes it; in the record |
 | `resource` | 0x08 | int32 | a GOOD record's index (26 values in the benchmark), or -1 |
 | `unit` | 0x0c | int32 | the id of a unit on it (412 values in the benchmark), or -1; the read sets -1 |
-| `art` | 0x10 | int32 | 0 from reset; 533 values in the benchmark, such as 0x51f **[guess: the terrain art, sheet << 8 \| sprite]** |
+| `art` | 0x10 | int32 | 0 from reset; 533 values in the benchmark, such as 0x51f: the terrain's art, the set << 8 \| the picture, which `map::choose_terrain_art` gives each tile ("The land's terrain") |
 | `old_flags` | 0x14 | uint32 | a record before version 4 holds the flags here, which `upgrade` splits into `flags` |
 | `barbarian_tribe` | 0x18 | int16 | -1, or 0x4b where `add_improvement` adds a camp **[guess: the camp's tribe]** |
 | `city` | 0x1a | int16 | the id of the city on it (280 values in the benchmark, its cities), or -1 |
@@ -137,7 +137,7 @@ effect.
 | `unknown_21` | 0x21 | uint8 | nothing of the tile's writes it; in the record |
 | `unknown_22` | 0x22 | int16 | -1 from reset |
 | `unknown_24` | 0x24 | int32 | 0 from reset and wherever a city, a building, a camp or a goody hut is added |
-| `flags` | 0x28 | uint32[3] | indexed by the flag methods' `kind`: the overlays (below), the terrain (the type in bits 12 to 15, the base in 8 to 11) and the features (bits 15 to 31: the rivers' are 24 to 27, a pine forest's 21, a snowcap's 20, a landmark's 29) |
+| `flags` | 0x28 | uint32[3] | indexed by the flag methods' `kind`: the overlays (below), the terrain (the type in bits 12 to 15, the base in 8 to 11) and the features (bits 15 to 31: the rivers' are 24 to 27, a pine forest's 21, a snowcap's 20, a landmark's 29, a grassland's bonus shield 16, and 22 a tile that the terrain's fixes keep; "The land's terrain") |
 | `unknown_34` | 0x34 | int32 | 0 from reset, and from the upgrade of a record before version 5 |
 | `unknown_38` | 0x38 | int32 | 0 from reset; not in the records |
 | `io` | 0x3c | DataIO | "TILE" |
@@ -560,8 +560,10 @@ groups of tiles that meet at the tile's corners, by
 i % 2, y + (i + 1) / 2 - 1) for i of 0 to 3; unless each of the four has
 four base terrains it sets the old terrain type back. Where each has, it
 marks the 8 neighbours (`set_flags(2, 0x400000, -1, -1)` on those on the
-map, wrapped as the map wraps), calls the map's vtable slot 0x80 [guess: a
-redraw], and clears the mark again. As read, the change of a base terrain
+map, wrapped as the map wraps), calls the map's vtable slot 0x80 (the
+terrain's fixes, `map::fix_terrain`, docs/re/map.md, "The land's terrain"),
+which change a marked tile's neighbour rather than the tile, and clears the
+mark again. As read, the change of a base terrain
 stays only where all four groups have four base terrains each [guess:
 whether that was meant]; the hand-written code keeps it.
 
@@ -1295,20 +1297,21 @@ slot 0xc, 0x005e0940):
 | 4 | 0x005fc7e0 / 0x005eceb0 | land and water (`map::make_land`) | #221 |
 | 5 | 0x005fcd90 / 0x005ed440 | for continents (`final_landmass` 1) only: the two largest kept apart (`map::separate_continents`) | #221 |
 | 6 | 0x005fe5d0 / 0x005eeb00 | coasts and seas (`map::make_coasts`) | #221 |
-| 7 | 0x005fd560 / 0x005edb70 | the land's terrain **[guess]** | #222 |
+| 7 | 0x005fd560 / 0x005edb70 | hills, mountains and volcanoes (`map::make_hills`) | #222 |
 | 8 | | where the landmasses' count (slot 0x88) is not 0, a word per landmass at the map's 0x38, zeroed; and where there are tiles, a word per tile at 0x3c, -1 | #226 |
-| 9 | 0x005fd7e0 / 0x005eddb0, 0x006011a0 / 0x005f1480 | **[guess: hills, mountains and the rivers]** | #222, #223 |
+| 9 | 0x005fd7e0 / 0x005eddb0, 0x006011a0 / 0x005f1480 | the regions (`map::make_regions`), then their terrain by the climate, forests and snow (`map::make_climate`) | #222 |
 | 10 | | the words at 0x38 and 0x3c freed, the pointers cleared | #226 |
 | 11 | 0x005fcf50 / 0x005ed5d0, 0x006003d0 / 0x005f07d0 | **[guess: lakes, and the terrain's types by the climate]** | #222, #223 |
 | 12 | | each desert tile (type 0) with a river (`has_river`) becomes a flood plain (`set_terrain_at(4)`) | #226 |
-| 13 | slot 0x80, 0x005fb6f0 / 0x005ebe80 | the terrain's fixes | #222 |
+| 13 | slot 0x80, 0x005fb6f0 / 0x005ebe80 | the terrain's fixes and art (`map::fix_terrain`) | #222 |
 | 14 | | bit 22 of every tile's features cleared (`clear_flags(2, 0x400000)`) | #226 |
-| 15 | 0x006020d0 / 0x005f22a0, 0x00601fd0 / 0x005f21b0, 0x00601ea0 / 0x005f2090, each `(1)` | the resources (`map::place_resources`) and the goody huts (`map::place_huts`, none for no barbarians, `barbarian_activity` -1), "What is placed" below; then **[guess: barbarian camps]** | #224 |
+| 15 | 0x006020d0 / 0x005f22a0, 0x00601fd0 / 0x005f21b0, 0x00601ea0 / 0x005f2090, each `(1)` | the resources (`map::place_resources`) and the goody huts (`map::place_huts`, none for no barbarians, `barbarian_activity` -1), "What is placed" below; then the bonus grassland (`map::add_bonus_grassland`), "The land's terrain" below | #224, #222 |
 | 16 | 0x005fe9c0 / 0x005eeee0 | the start locations (`map::place_start_locations`), `(1, 0, a ? -1 : 1, !a, b)` of the low byte of `a` | #224 |
 
 The steps of #221 are hand-written in `civ3/game/map_generation.cpp`
 (`civ3/include/civ3/game/map_generation.h`), with the noise maps that they
-and the later steps draw from. Each step that draws seeds a generator of
+and the later steps draw from, and those of #222 in
+`civ3/game/map_terrain.cpp` ("The land's terrain" below). Each step that draws seeds a generator of
 its own on the stack from the seed (`docs/re/rand.md`, "The map
 generator's seeds"), so the same seed and settings give the same map.
 
@@ -1380,7 +1383,7 @@ generator's (`state = 0`). The flags:
 0x005eb440, `ret 8`): clears the map's `unknown_164` and `seed`, and resets
 every tile (`Tile::reset`, through the map's `tile_unchecked`) to the
 terrain; 14 to 23 stand for a base terrain with more (a jump table): 14
-grassland with features bit 16 **[guess: the bonus shield]**, 15 snow-capped
+grassland with features bit 16 (the bonus shield, "The land's terrain"), 15 snow-capped
 mountains (bit 20), 16 a pine forest (bit 21), each set with `set_flags(2,
 bits)`, and 17 to 23 desert, plains, grassland, hills, mountains, forest
 and sea with `set_landmark(1)`. With `renumber` it then calls slots 0x7c
@@ -1439,8 +1442,8 @@ again.
 among its eight neighbours becomes coast (11), in the tiles' order, so that
 later tiles see the coast as water; then each ocean tile (13) with a coast
 among its neighbours becomes sea (12), unless its features have bit 22,
-which nothing in these steps sets and step 14 clears **[guess: a
-scenario's deep water]**.
+which nothing in these steps sets and step 14 clears: a tile that the
+terrain's fixes keep ("The land's terrain").
 
 `map::find_landmasses` (slot 0x7c, 0x005fb010 / 0x005eb7d0): the map's
 landmasses cleared (slot 0x1c), every tile's landmass set to -1, then from
@@ -1458,6 +1461,210 @@ list (slot 0x18, a copy); then the list is completed and sorted (slot
 reader does and sorts the records with `qsort`, the land's first and the
 largest first, renumbering the tiles), the queue freed and the local
 landmass destroyed as its DataIO.
+
+### The land's terrain
+
+The steps of #222 (`civ3/game/map_terrain.cpp`) turn the land, grassland
+after `map::make_coasts`, into its terrain, and slot 0x80 fixes what the
+terrain's art can't draw. Each keeps the original's frame only for the
+locals whose addresses it passes on: its generators, its noise map (at
+0x20e8 below the entry esp, as `map::make_land`'s third) and
+neighbor_offset's two dwords, at the original's places (some of which
+differ between the releases). Several shuffle the tiles first: from the
+first, each index in turn is swapped with one drawn at or after it
+(`random_int(count - i) + i`), in words (the regions, the climate) or
+dwords (the bonus grassland).
+
+`map::make_hills` (0x005fd560 / 0x005edb70): a noise map of frequency 2
+that wraps east to west (seeded with the seed plus 0x9a2112), then a
+shuffle's draws from a generator seeded with the seed plus 0xd431, whose
+order nothing reads. The final age (the map's 0x30) picks the thresholds
+of the noise map (`noise::threshold`) and a share: 18%, 28%, 55%, 65% and
+77% for 3 billion years, 20%, 25%, 63%, 70% and 77% for 4, 21%, 24%, 66%,
+70% and 74% for 5, and 94, 96 or 98. Each grassland tile (`terrain_type`,
+through the map's `tile_xy`) whose noise (`noise::at`) is at most the
+fifth threshold becomes mountains (6) from the fourth on, or a volcano
+(10) where a draw of 100 is at least the share; hills (5) from the third
+on, or between the first and the second. The older the world, the fewer
+hills, mountains and volcanoes.
+
+`map::make_regions` (0x005fd7e0 / 0x005eddb0), between step 8's
+allocation and step 10's free of the map's words at 0x38 and 0x3c, which
+it and the climate are the only readers of (`MapLayout::landmass_regions`
+and `tile_regions`): every tile's region none (0xffff) and every
+landmass's count of regions 0 (to slot 0x88's count), then the tiles
+shuffled (a generator seeded with the seed plus 0xd431). Each land tile
+(`is_water`) without a region in that order starts the next region of its
+landmass (`map::grow_region(x, y, count)`), but where the landmass's count
+is 0xffff, which no map reaches: then it takes the region of a neighbour of
+its landmass, first among the tiles after it in the order without one, of
+the four that share an edge with each (from one of them by a draw of 4,
+the table at 0x0068d600), else of the eight (from one by a draw of 8),
+until it has one. The coordinates' checks there are of their low words,
+as in several of these steps, which a map's sizes never tell apart.
+
+`map::grow_region(x, y, region)` (0x005fdf10 / 0x005ee470, `ret 0xc`; its
+408 calls in the golden master are 408 regions): a generator seeded with
+the seed plus 29 times the region and stepped four times. Sixteen walks
+each start at (x, y), wrapped: a tile without a region takes it at once;
+else a step goes to a tile that shares an edge with it (from one of the
+four by a draw of 4, trying them in turn), on the map, of the landmass and
+of the same kind as (x, y) (`is_hills_or_mountains`), in no region or this
+one, and the walk ends after three steps or at a tile without a region,
+which takes it. Where no tile will do, the walks end. A region of fewer
+than four tiles gives its tiles away again: (x, y)'s first neighbour
+(`neighbor_offset(1)`), then (x, y) itself, where they are in it, take the
+region that two or more of the four tiles that share an edge with them
+are in, else the last of them in one (of this landmass, but not this
+region), until the count stops changing; the four words of that choice
+are the frame's last eight bytes, and only those of tiles on the map are
+written, so a tile at the map's edge reads what the last choice, of this
+call or an earlier one, left there, which the rewrite keeps at the same
+place. Before a map's first choice, the words are what the regions' shuffle
+left at that depth: its last draw, `random_int(1)`, whose frame in Steam
+holds the limit as a double (0x3ff00000, the upper half of 1.0) and as a
+dword (1) there, and whose `_ftol` in GOG its result's upper half (0) and
+the control word it sets (with 0xc00) and saves. A choice at the edge can
+take those for regions (0, 0x3ff0 or 1), so `map::make_regions` writes them
+there after its shuffle, as the original's callees would. Nothing else it
+calls reaches that deep, but for the draws of the branch that no map
+reaches (a landmass of 0xffff regions, above), whose leftovers it does not
+write. The landmass's count is one more where the region kept a tile.
+
+`map::make_climate` (0x006011a0 / 0x005f1480): the final temperature (the
+map's 0x28) and climate (0x08) set the bands of a tile's chill (its
+latitude, made colder or warmer by a noise map and by water):
+
+| Temperature (cool, temperate, warm) | jungle below | cold above | tundra above latitude | marsh below | marsh per nearness |
+|---|---|---|---|---|---|
+| 0, 1, 2 | 3, 4, 5 | 35, 50, 55 | 45, 60, 65 | 10, 12, 16 | 3, 5, 7 |
+
+| Climate (arid, normal, wet) | jungle | plains between | desert between | marsh on jungle, grassland |
+|---|---|---|---|---|
+| 0, 1, 2 | 1 less, as is, 2 more | 12 and 44, 14 and 42, 16 and 40 | 13 and 34, 17 and 30, 20 and 27 | 7 and 2, 10 and 5, 15 and 8 |
+
+A noise map of frequency 3 (seeded with the seed plus 0x1e1735; wrapping
+north to south where the map does, else with `low_poles`), and the tiles
+shuffled (a generator seeded with the seed plus 0xf0ff3). For each land
+tile in that order, its latitude is `180 × |height / 2 - y| / height` (0 at
+the middle row, 90 at the edges) and its chill the latitude plus `(noise -
+128) × 30 / 256` (each division towards zero); its nearness is 2 where one
+of its 8 neighbours is water, 1 where one of the 24 within two is, else 0,
+and its chill is two more per nearness in the band from 23 to 47, else one
+less. Above the cold band the
+tile gets the pine forest's bit (21, `set_flags(2, 0x200000)`), and
+between the middle of the jungle and cold bands where a draw of 100 is
+under 50. Unless its region is done, its terrain is grassland, or plains,
+or desert between their bounds, and jungle (8) below the jungle band, else
+tundra (3) above the cold band at a latitude above the tundra's; below the
+marsh band, grassland and jungle become marsh (9) where a draw of 100 is
+under their share plus the nearness times the temperature's. Then
+`map::spread_terrain(x, y, terrain, visited)` (0x00601ac0 / 0x005f1ce0,
+`ret 0x10`) sets it over the region: it marks the tile in `visited` (a
+byte per tile from `operator new`), stops at hills, mountains and
+volcanoes, sets the terrain where it is not grassland (`set_terrain_at`,
+-1, -1), and goes on, depth first, to each of the 8 neighbours on the map
+of the same landmass and region that is not hilly and not visited. So a
+region takes its first tile's climate.
+
+Then a second noise map of frequency 5 (seeded with the seed plus
+0x34b59e) and its 70% and 100% thresholds: each land tile, but desert
+(by its base terrain), jungle, marsh, hills, mountains and volcanoes,
+becomes forest (7) where its noise (10 less on plains) is between them.
+And each mountain tile gets snow (bit 20, `set_flags(2, 0x100000)`) where,
+of the 49 tiles within three of it in `neighbor_offset`'s order (itself
+first), a tile on the map whose base terrain is tundra, or within two that
+is snow-capped (`is_snowcapped`), meets a draw of 100 under a chance of 50
+that halves at the 9th and the 25th tile (where those are on the map), the
+first of the next ring; the first such draw that passes ends the search.
+
+`map::add_bonus_grassland(factor)` (0x00601ea0 / 0x005f2090, `ret 4`, step
+15's third, `(1)`): a generator in the argument's slot, seeded with the
+seed plus 0x8cf78, times the argument; the tiles shuffled in dwords; then
+each tile in that order whose base terrain is grassland and that has no
+resource (`get_resource`, -1; the resources come before it) gets bit 16 of
+the features (`set_flags(2, 0x10000)`) where a draw of 3 is 0. Bit 16 is
+the bonus shield: `map_shield_yield_at` (0x005e6a20) adds one shield to
+grassland with it (`has_feature_16`), 0x006031b0 (#224's site check of a
+resource) asks it too, and the reset's terrain 14 sets it.
+
+`map::fix_terrain` (slot 0x80, 0x005fb6f0 / 0x005ebe80): the two fixes,
+then the Extras chore (`docs/re/dcl.md`, "The game's callers"): from the
+year 2003 on (`GetLocalTime`) and where `_access("Extras\Jaimo.zip", 4)`
+fails, `Civ3XInf.dat` decompressed into a temporary file (`decompress_file`,
+at 0x41c below the entry esp as in the original, with the temporary file
+at 0x40c and the time at 0x41c, whose explode work buffer the heap keeps)
+and moved there (`MoveFileA`), which fails in both installs, then the
+temporary file destroyed. The chore is a function of its own in the
+rewrite, which changes no game state; its fate is #148's. The map's
+vtable calls slot 0x80 from `map::reset_terrain` (with `renumber`), step
+13 and `change_tile_terrain`, which marks the changed tile's 8 neighbours
+with bit 22 around the call.
+
+`map::fix_tundra_and_coasts` (0x005fb7a0 / 0x005ebf30): for each tile in
+order, a tundra (by its base terrain) with a neighbour (of the 8, on the
+map) that is land other than tundra or grassland becomes grassland, and
+forest again where it was forest (`set_terrain_at(2, x, y)`, then 7); a
+sea or ocean with a land neighbour becomes coast (11). Each stops at the
+first such neighbour. Where the tile has bit 22, it stays as it is and
+each such neighbour changes instead: to grassland (forest again where it
+was) or to coast. So bit 22 is a tile that the fixes keep: change_tile_terrain
+marks the neighbours of the tile it changed, so that the fixes change that
+tile again rather than them, and step 14 clears it after the generation's.
+
+`map::choose_terrain_art` (0x005fbb90 / 0x005ec2d0): each tile's art
+(`set_art`, the set << 8 | the picture) shows the four tiles that meet at
+its north corner, (x, y - 2), (x - 1, y - 1), (x + 1, y - 1) and (x, y),
+wrapped, each off the map as coast. Its generator is seeded with the seed
+plus 101 times the tile's index plus 0x1d9d3, stepped five times. It
+counts their base terrains (an array of 14 on the frame, before the four
+terrains: a base terrain of 14 or 15, which no TERR record has, counts in
+the first two tiles' terrains, as the rewrite keeps). Where four meet, it
+tries to change the tile once, then counts again:
+
+1. to the base terrain of the tile up and to the side of its row's parity
+   (x + 1 in odd rows, x - 1 in even ones, y - 1), where that is water or
+   land as the tile is, "Fixed on 1st try!" to the debugger
+   (`OutputDebugStringA`);
+2. else of the other tile up (x ∓ 1, y - 1), the same, "Fixed on 2nd
+   try!";
+3. else of the tile two rows up (x, y - 2), water or not, and the tile two
+   rows down (x, y + 2) becomes coast where it is water; "Fixed on 3rd
+   try!", and the landmasses are found again (slot 0x7c) after all tiles,
+   as this one may have turned land into water.
+
+`set_terrain_at` tells the map's display at (x, y) here. Where four still
+meet, the art is set 6, picture 80. Otherwise a picture is, per tile of
+the four, a digit of 0 to 2 times 1, 3, 9 and 27, and the set:
+
+| Base terrains that meet | Set | Digits (0, 1, else 2) |
+|---|---|---|
+| four of water (coast, sea, ocean) | 6; 8 or 7 where all are ocean or all sea, with a picture of a draw of 81 | coast, sea, ocean |
+| tundra among them | 0 | tundra, grassland |
+| three, no water | 4 | desert, grassland |
+| three, no grassland | 3 | desert, plains |
+| three, desert | 2 | desert, grassland |
+| three, else | 1 | plains, grassland |
+| two, grassland and desert | 2 or 4, by a draw of 2 | |
+| two, grassland and plains | 1 or 4, by a draw of 2 | |
+| two, grassland and another (water) | a draw of 3, or 5 | (below) |
+| two, desert and plains, or desert and another | 3 or 4, 2 or 3, by a draw of 2 | |
+| two, plains and another | 1 or 3, by a draw of 2 | |
+| one, grassland | 5, a picture of four draws of 2 | |
+| one, desert; one, plains | 2 to 4; 1, 3 or 4, by a draw of 3 | |
+| none of these | -1 | desert, grassland |
+
+The sets that a draw picks take their digits by the set's row. For
+grassland and another, each of the four tiles is 2 where it is water, 1
+where it is hills, mountains or a volcano, else 1 where one of the 9
+tiles of its neighbourhood (itself first) is neither coast nor grassland
+of a non-hilly type, else 1 where a draw of 4 from a generator of that
+tile's own (its index, as the tile's) is 0, else 0; where one is 0 the
+set is 5 with those digits, else the draw of 3. The function returns 0
+in al, which slot 0x80 ignores.
+
+The art sets are the terrain's art files **[likely: the PCX sheets of
+`Art/Terrain`, 81 pictures each]**.
 
 ### What is placed
 
@@ -1608,4 +1815,8 @@ edge map has a hut, a camp and territory at the ends of the checks' reaches
 the land step's world has landmasses that suit its landmass mostly, so
 that it makes one map, and its tests have limits of their own
 (`gen_overrides.LIMITS`), as each noise map takes some 10^5 of Unicorn's
-blocks.
+blocks. The land terrain's steps run on a map of their own
+(`terrain-map`, `tools/recomp/tests/map_terrain.py`), with the regions'
+words and a few more of the tiles' methods; slot 0x80, whose chore needs
+the files, is checked by the shadow check (`tools/tests/shadow.sh`) and
+its two fixes by the suite.

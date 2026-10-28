@@ -314,7 +314,11 @@ struct MapLayout {
 
 	uint32_t vtable;                   // 0x000, the map's (0x0068d1d0 / 0x00670120) but while its base is built or destroyed
 	embed<WorldCharacteristics> world; // 0x004, the WCHR record
-	uint8_t pad1[0x040 - 0x038];
+	// The generation's regions (docs/re/map.md, "The land's terrain"), while
+	// Map_impl_generate has them allocated: per landmass, the count of its
+	// regions; per tile, its region of its landmass, 0xffff for none.
+	gaddr<uint16_t> landmass_regions;  // 0x038
+	gaddr<uint16_t> tile_regions;      // 0x03c
 	uint16_t tile_count;               // 0x040, unsigned in every compare
 	uint8_t pad2[0x044 - 0x042];
 	embed<MapJob> jobs[13];            // 0x044, one per worker job
@@ -345,6 +349,8 @@ struct MapLayout {
 	uint16_t unknown_230;              // 0x230
 };
 static_assert(offsetof(MapLayout, world) == 0x004);
+static_assert(offsetof(MapLayout, landmass_regions) == 0x038);
+static_assert(offsetof(MapLayout, tile_regions) == 0x03c);
 static_assert(offsetof(MapLayout, tile_count) == 0x040);
 static_assert(offsetof(MapLayout, jobs) == 0x044);
 static_assert(offsetof(MapLayout, tiles) == 0x148);
@@ -368,9 +374,9 @@ static_assert(sizeof(MapLayout) <= 0x21104);
 
 struct Map : View<Map, MapLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, world, tile_count, jobs, tiles, resource_counts, unknown_150, height, civ_distance, civ_count,
-	            unknown_160, unknown_164, width, start_locations, seed, wrap_flags, unknown_210, continents, unknown_224,
-	            unknown_228, unknown_230)
+	CIV3_FIELDS(vtable, world, landmass_regions, tile_regions, tile_count, jobs, tiles, resource_counts, unknown_150,
+	            height, civ_distance, civ_count, unknown_160, unknown_164, width, start_locations, seed, wrap_flags,
+	            unknown_210, continents, unknown_224, unknown_228, unknown_230)
 
 	// wrap_flags: the map wraps around east to west, and north to south. The
 	// constructor sets 5, so bit 2 is set too; what it means is not known.

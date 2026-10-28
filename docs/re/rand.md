@@ -178,19 +178,23 @@ seed; sums and products wrap):
 |---|---|
 | `map::finalize_settings` (0x00601d30 / 0x005f1f50) | `seed + 0xcc98`, stepped three times before its draws |
 | `map::make_land` (0x005fc7e0 / 0x005eceb0) | `seed + 0xcc98`, stepped twice; its k-th noise map (counting the retries) with `s = seed + 113k`: the land's `~s`, the seams' `s + 0x3039`, the continents' detail `s` |
-| 0x005fd560 / 0x005edb70 | a noise map `seed + 0x9a2112`; its generator `seed + 0xd431` |
-| 0x005fd7e0 / 0x005eddb0 | `seed + 0xd431` |
+| `map::make_hills` (0x005fd560 / 0x005edb70) | a noise map `seed + 0x9a2112`; its generator `seed + 0xd431`, which draws one shuffle's worth (of the tile count, then one less, and so on) before its volcanoes |
+| `map::make_regions` (0x005fd7e0 / 0x005eddb0) | `seed + 0xd431`, the tiles' shuffle first |
 | 0x005fcf50 / 0x005ed5d0 | `seed + 0x7c0` |
 | 0x006003d0 / 0x005f07d0 | `seed + 0x87b01` |
-| 0x006011a0 / 0x005f1480 | `seed + 0xf0ff3`; noise maps `seed + 0x1e1735` and `seed + 0x34b59e` |
+| `map::make_climate` (0x006011a0 / 0x005f1480) | `seed + 0xf0ff3`, the tiles' shuffle first; noise maps `seed + 0x1e1735` and `seed + 0x34b59e` |
 | 0x006020d0, 0x00601fd0, 0x00601ea0 (GOG 0x005f22a0, 0x005f21b0, 0x005f2090) | `(seed + 0x180e3) × n`, `(seed + 0x8ace) × n`, `(seed + 0x8cf78) × n` of their argument n, 1 from the generation |
 | 0x005fe9c0 / 0x005eeee0 (the start locations) | `seed + 0x16062 + ` its second argument, 0 from the generation |
-| Steam's 0x005fbb90, 0x005fdf10, 0x005ff400, 0x00600100 (per tile, called by the steps above) | `seed + 101 × index + 0x1d9d3`, `seed + 29 × index`, `seed + 666 × index`, `seed + 42 × index`, by the tile's index |
+| `map::choose_terrain_art` (0x005fbb90 / 0x005ec2d0, slot 0x80's), per tile | `seed + 101 × index + 0x1d9d3` of the tile's index, stepped five times; and of the index of each of the four tiles at its corner where it looks around them, the same |
+| `map::grow_region` (0x005fdf10 / 0x005ee470), per region | `seed + 29 × region` of the region's number (the landmass's count of regions so far), stepped four times |
+| Steam's 0x005ff400, 0x00600100 (per tile, called by the steps above) | `seed + 666 × index`, `seed + 42 × index`, by the tile's index |
 
-The steps of #221 are hand-written with these seeds and draws
-(`civ3/game/map_generation.cpp`), and so are #224's, the resources, the
-goody huts and the start locations (`civ3/game/map_placement.cpp`,
-`docs/re/map.md`, "What is placed"), whose generators are seeded without a
-step but the start locations' (32 steps, or 4 where the scenario's are
-kept); the others are read from Steam's code at their reads of 0x1ec, and
-their purposes are #222 and #223's.
+The steps of #221, #222 and #224 are hand-written with these seeds and draws
+(`civ3/game/map_generation.cpp`, `civ3/game/map_terrain.cpp`,
+`civ3/game/map_placement.cpp`; the bonus grassland, 0x00601ea0, is
+`map::add_bonus_grassland`, whose generator is its argument's slot; the
+resources, the goody huts and the start locations are in `docs/re/map.md`,
+"What is placed", whose generators are seeded without a step but the start
+locations' (32 steps, or 4 where the scenario's are kept)); the others are
+read from Steam's code at their reads of 0x1ec, and their purposes are
+#223's.

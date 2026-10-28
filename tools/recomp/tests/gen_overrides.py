@@ -200,6 +200,10 @@ order and register arguments as "<register>=<kind>":
   map's checks of a site, with its tiles' and its own vtables' methods and
   its GOOD and TERR records, a place and a player on it, and the steps'
   arguments (map_placement.py);
+- terrain-map, terrain-x, terrain-y, terrain-region, terrain-type,
+  terrain-visited: a map for the land terrain's steps with its regions'
+  words and its tiles' and its own vtables' methods, a place on it, a
+  region, a terrain and the spread's visited tiles (map_terrain.py);
 - command-unit, command, command-x, command-y, command-target,
   command-city, command-list, command-list-int: a unit of a units' world
   with cities around it and what the commands read beyond them, an action,
@@ -577,6 +581,7 @@ from . import (autosaves, biq, bombard, cities, city_queries, city_turn, dcl, fi
                hall_of_fame, heap, ini_file, map_generation, map_placement, path_search, paths, pcx, player_queries,
                players, rules, saves, scenario_file, scenario_list, sections, startup, territory, unit_commands,
                unit_move, unit_queries)
+from . import map_terrain
 from . import world as objects
 from . import text as text_files
 from .assumptions import Checker
@@ -977,7 +982,7 @@ COMBINED_KINDS = MAP_KINDS | ARENA_KINDS | DATAIO_KINDS | TILE_KINDS | PLAYER_KI
     city_turn.KINDS | path_search.KINDS | bombard.KINDS | paths.KINDS | saves.KINDS | autosaves.KINDS | \
     scenario_file.KINDS | hall_of_fame.KINDS | scenario_list.KINDS | startup.KINDS | ini_file.KINDS | file_dialog.KINDS | \
     territory.KINDS | unit_commands.KINDS | unit_move.KINDS | map_generation.KINDS | \
-    map_placement.KINDS
+    map_placement.KINDS | map_terrain.KINDS
 # The process's environment blocks, which GetEnvironmentStrings and
 # GetEnvironmentStringsW return: the same strings, in bytes and in UTF-16, or
 # 0 (environment()).
@@ -1392,6 +1397,12 @@ TEST_IMPORT_STUBS["min_install"] = {
                                "mov dword ptr [ecx], eax", "xor eax, eax", "ret 20"), recorded=False),
     "RegQueryValueExA": Guest(6, ("mov eax, 2", "ret 24"), recorded=False),
     "RegCloseKey": Guest(1, ("xor eax, eax", "ret 4"), recorded=False),
+}
+# The terrain's fixes' slot (map_terrain.py): a year before 2003, so that
+# its Extras chore, which needs the files, ends at once; the shadow check
+# runs the chore (docs/re/map.md, "The land's terrain").
+TEST_IMPORT_STUBS["map_fix_terrain"] = {
+    "GetLocalTime": Guest(1, ("mov eax, dword ptr [esp+4]", "mov word ptr [eax], 2002", "ret 4")),
 }
 # Guest functions that arguments and globals point to (callback:<name>), by
 # calling convention: they return the next result. compare(a, b) is a
@@ -2960,6 +2971,8 @@ def parse_kind(text: str) -> Kind:
         return Kind(text, base, map_generation.GUESTS.get(base, ()))
     if base in map_placement.KINDS and not param:
         return Kind(text, base, map_placement.GUESTS.get(base, ()))
+    if base in map_terrain.KINDS and not param:
+        return Kind(text, base, map_terrain.GUESTS.get(base, ()))
     if base in unit_commands.KINDS and not param:
         return Kind(text, base, unit_commands.GUESTS.get(base, ()))
     if base in unit_move.KINDS and not param:
@@ -3914,6 +3927,10 @@ def make_args(args: list[tuple[str | int | tuple | None, Kind]], thread: bool = 
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in map_placement.FIRST):
             if k.base in map_placement.KINDS:
                 vals[j] = map_placement.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
+        # And of the land terrain's.
+        for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in map_terrain.FIRST):
+            if k.base in map_terrain.KINDS:
+                vals[j] = map_terrain.value(rng, lay, st, k.base, picks[j], ctx, places, guests)
         # And of the commands'.
         for j, (_, k) in sorted(enumerate(args), key=lambda a: a[1][1].base not in unit_commands.FIRST):
             if k.base in unit_commands.KINDS:
@@ -5341,9 +5358,12 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
         # And the placement's map, its own and its tiles' methods.
         placement_methods = [all_names[n] for n in map_placement.COPIED] \
             if any(k.base in map_placement.COPYING for _, k in args_) else []
+        # And the land terrain's map, its own and its tiles' methods.
+        terrain_methods = [all_names[n] for n in map_terrain.COPIED] \
+            if any(k.base in map_terrain.COPYING for _, k in args_) else []
         closure, copied, infos, imports, stub_of = prepare(
             [va] + [f for f in dict.fromkeys(table + tile_methods + list_methods + map_methods + generation_methods
-                                             + placement_methods) if f != va], ov)
+                                             + placement_methods + terrain_methods) if f != va], ov)
         stubs_ = import_stubs(ov, globals_at)
         callbacks = {g: guest(f"C_{g}", CALLBACKS[g])
                      for g in sorted({g for _, k in args_ for g in k.callbacks()}
@@ -5429,7 +5449,8 @@ def generate(game_dir: str, rng: random.Random, names: list[str] | None = None, 
             {f"copy:{n}": copies[f] for n, f in zip(scenario_list.COPIED, list_methods)} | \
             {f"copy:{n}": copies[f] for n, f in zip(territory.COPIED, map_methods)} | \
             {f"copy:{n}": copies[f] for n, f in zip(map_generation.COPIED, generation_methods)} | \
-            {f"copy:{n}": copies[f] for n, f in zip(map_placement.COPIED, placement_methods)}
+            {f"copy:{n}": copies[f] for n, f in zip(map_placement.COPIED, placement_methods)} | \
+            {f"copy:{n}": copies[f] for n, f in zip(map_terrain.COPIED, terrain_methods)}
         pushed = tuple((t, copies[t]) for t in sorted({t for f in copied for t in pointed(prog.functions[f])}))
         wide = any(k.base in WIDE_KINDS for _, k in args_)
         args, enumerated = make_args(args_, thread=thread, recorded=recorded, guests=callbacks | copied_guests,
