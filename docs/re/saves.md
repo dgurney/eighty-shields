@@ -418,7 +418,7 @@ the names that only C3X gives (`docs/research/community-re.md`) are below.
 | `record_version` | 0x33c | int32 | the GAME record's format: 5 as written, zeroed before a read. Its dates are from 2 on, PLGI from 3, `+0x36c` from 4 and `+0x4e8` from 5 |
 | `date` | 0x370 | Date | a DATE record |
 | `ticks_at_save` | 0x4ec | uint32 | `GetTickCount()` at the last load or save; not saved |
-| `end_kind` | 0x048 | int32 | the kind of the game's end, -1 before it: 6 for retiring, 1 for the person's player destroyed (`docs/re/players.md`, "A player's end") |
+| `end_kind` | 0x048 | int32 | the kind of the game's end, -1 before it: 0 to 8, `docs/re/players.md`, "What ends a game" (6 for retiring, 1 for the person's player destroyed, "A player's end") |
 | `winner` | 0x04c | int32 | a player's index that the end compares with the screen player's [likely: the winner's], `docs/re/exe-os.md`, 3.9; a player's end sets it to its killer, or the best score's |
 | `races` | 0x06c | uint32 | a bit per RACE record of a player in the game, which a player's end clears and a new start sets |
 

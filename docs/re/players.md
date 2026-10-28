@@ -1831,6 +1831,64 @@ branches named; others, such as an AI's golden age from a battle, the
 scientific civilisation's free tech for the screen player, or a revolution
 refused for want of governments, are not reached.
 
+## What ends a game
+
+After each turn the game loop calls the victory check (`game_check_victory`,
+0x004fad70 / 0x004f1b60), which ends the game when it returns true. A game
+ends with a kind in `Game::end_kind` (`Game+0x48`, -1 while it goes on) and
+its winner in `Game::winner` (`+0x4c`); the rules that allow each kind are
+bits of `Game::flags`, and the check tries them in this order, each while no
+kind is set yet:
+
+| Kind | Rule | Set by | What |
+|---|---|---|---|
+| 8 | 0x26000 | the check | a player's victory points (`unknown_11cc[0]`, player+0x11cc), or an alliance's sum, at the victory point limit (`Game+0x268`) |
+| 1 | 0x8 | the check, and a player's end ("A player's end") | one player (`player_bits` of two, with the barbarians), or one alliance, left; the person's end |
+| 4 | 0x2 | the check | each of a player's `spaceship_parts` at the RULE's count |
+| 7 | 0x10000 | the check | every great wonder (BLDG `characteristics` bit 2) built (`game_wonder_built`, `Game+0x4fc`'s byte); the highest score, or an alliance's |
+| 0 | 0x1 | the check | a player's, or an alliance's, land tiles and population (city+0x11c) above the shares `Game+0x34c` and `+0x350` give of all of them |
+| 2 | 0x10 | the check | a city whose culture of its owner reaches `Game+0x344`; or a player's culture (player+0x183c), or an alliance's, at what 0x00542860 gives and above twice every other's |
+| 3 | 0x4 | the check, and the hotseat vote (0x004ffc10) | the United Nations' vote every 10 turns (`Game+0x50` counts down): more votes than half of the players in the game but one (0x005ef150, which counts the barbarians) |
+| 5 | | the check | the turn limit (`Game+0x26c`, with a warning 20 turns before) or a network game's time limit: with 0x26000 the most victory points (the highest score among those tied), else or where no one has any the highest score |
+| 6 | | retirement (0x004e8ad0) | the highest score |
+
+Where the scenario's GAME has alliances (`game_setup_has_alliances`) and an
+`alliance_victory_type` (`docs/re/bic.md`), the sums of kinds 8, 7, 0, 2 and
+5 and the test of kind 1 are by alliance, and the winner is the screen
+player if it is in the winning alliance, else the alliance's first player.
+Of Conquests' scenarios only "9 MP WWII in the Pacific" and "Intro3 New
+Alliances" have both; "3 Fall of Rome" (the campaign session's) has
+alliances without the victory type.
+
+What reaches each ending (#228), by the session's value hash taken at its
+Hall of Fame, `end_kind` and `winner`:
+
+| Kind | Session | Winner | How |
+|---|---|---|---|
+| 0 | domination | 1, the person | the shares lowered to 1% |
+| 1 | conquest | 1, the person | Rome takes the last cities of the two players left; the turn after, the check finds Rome alone |
+| 1 | defeat, regicide | an AI | the person's end (`players::check_elimination`) |
+| 2 | culturecity | 8, an AI | one city's culture to win lowered to 1 |
+| 2 | culture | 1, the person | the person's civilization's culture |
+| 3 | unvote | 5, an AI | the Netherlands' election (0x00443920 accepts it, 0x00443990 gives the AIs' votes, the person's from the popup) |
+| 4 | spacerace | 1, the person | the last part; the spaceship's screen (`spaceship_screen_update`) and the victory movie (0x004eafc0) |
+| 5 | victory | 1, the person | the turn limit, on score |
+| 5 | alliancelimit | 5, the person's alliance's first player | the turn limit, by alliance |
+| 6 | retire | 1, the person | Ctrl+Q's Retire |
+| 7 | wonderwin | 1, the person | every great wonder built |
+| 8 | campaign | 1, the person | the victory point limit lowered to 1 |
+| 8 | alliancevp | 1, the person | the victory point limit lowered to 1, by alliance |
+
+The unvote session's save has the turn limit's warning come in its first
+turn. The end-of-game screens (`game_end`, 0x004f9fb0) run in each; unvote's
+and conquest's play the replay's first events (0x0059ba30, `REPLAY_WIN`, the
+event's place on the replay's map, which the replay calls per event and
+which waits for the mouse), and retire shows the victory status's score
+(0x00551810, which reads the parts of the turn's score, 0x005428e0). The
+hotseat vote (0x004ffc10) is not reached, as a hotseat game can't start
+(#89), nor are the network game's endings (0x0047c3a0, 0x00470c20,
+0x00478d40).
+
 ## Open questions
 
 - The meaning of most of the diplomacy arrays, the relation's 19 fields,

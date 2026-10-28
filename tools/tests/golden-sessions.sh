@@ -270,6 +270,35 @@
 #   that places colonies and cities, which no other session's does (#220).
 #   China's turn ends, and the session stops at the first question of the
 #   AI's turns, an American offer of a trade.
+# - domination, culturecity, culture, wonderwin: saves/iroquois_*.SAV, the
+#   idleworkers save edited so that the victory check ends the game when
+#   the turn ends (#228, docs/re/players.md, "What ends a game"): the
+#   GAME's shares of the land and of the population for domination lowered
+#   to 1%, the culture of one city to win lowered to 1 (an AI's city has
+#   it first: the person's cultural defeat), the Iroquois' culture raised
+#   to 10,000,000, and the rule of a wonder victory set with every great
+#   wonder built once. The person wins (or loses), goes through the
+#   end-of-game screens, plays on and autosaves.
+# - spacerace: saves/celts_space_race.SAV, the Celts with their spaceship's
+#   last part a turn from done: two turns end, the spaceship screen opens,
+#   its Launch plays the victory movie and the Celts win the space race.
+# - unvote: saves/celts_un_vote.SAV, the same game with the Netherlands'
+#   United Nations a turn from its vote, and the turn limit moved so that
+#   the warning of the game's last 20 turns comes now. Two turns end: the
+#   Netherlands call the election, the person abstains, the AIs vote and the
+#   Netherlands win. The replay plays its first events, and the person goes
+#   back to the main menu.
+# - conquest: saves/rome_conquest.SAV, fate's save with Spain and the Incas
+#   the only players left beside Rome and no new starts: Rome takes Madrid,
+#   razes it, and Cuzco, which ends both, and the turn after starts with
+#   Rome's conquest. The replay plays its first events.
+# - retire: saves/idle_workers_gog.SAV: the person refuses Ctrl+Q's
+#   retirement, then retires, and looks at the victory status's score.
+# - alliancelimit, alliancevp: saves/pacific_*.SAV, the start of "9 MP WWII
+#   in the Pacific.biq", the scenario whose victories go to alliances, with
+#   the rule of a cultural victory added and the turn limit at the next
+#   turn, and with the victory point limit lowered to 1: the turn ends in
+#   the person's alliance's time limit loss and victory point win.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -693,3 +722,56 @@ session largeworld 2 autosaves=2 script="$(world 3 3 8 2 2 2 333);$played"
 session hugeworld 2 autosaves=2 script="$(world 4 4 r r r r 4444);$played"
 session randomworld 2 autosaves=2 script="$(world 5 5 2 0 2 1 55555);$played"
 session pacific 2 script="$pacific"
+
+# The end of the game's screens after its popup (#228): the leaders' screen,
+# the replay (skipped to its end), the demographics, the victory status, the
+# Historical Ranking (which ignores clicks until its animation is over) and
+# the Hall of Fame, where a hash takes the game's end. `played` plays the
+# replay's first events instead, each of which waits for the mouse to move,
+# and `scored` shows the victory status's score. After them the popup's
+# Wait, lemme just play 'couple more turns plays on, as victory does, and
+# the next turn autosaves the game that ended (`onward`: chosen with the
+# keys, as GOG's game shows the popup at the screen's left edge after the
+# space race); unvote's Good! I'm done goes back to the main menu.
+ending() {
+	local steps=";key RETURN;wait idle;click 1010 18;wait idle" k
+	if [[ ${1:-} == played ]]; then
+		steps+=";click 540 407;wait idle"
+		for k in {1..10}; do steps+=";move 500 500;wait 2000;move 510 510;wait 2000"; done
+	else
+		steps+=";wait 10000"
+	fi
+	steps+=";click 628 407;wait idle;click 988 742;wait idle;wait 10000;click 988 742;wait idle;wait 10000"
+	[[ ${1:-} == scored ]] && steps+=";click 255 680;wait idle;click 210 720;wait idle"
+	for k in {1..2}; do steps+=";click 988 742;wait idle;wait 10000"; done
+	echo "$steps;hash;click 995 740;wait idle"
+}
+onward=";key DOWN;wait idle;key RETURN;wait idle;key RETURN;wait idle;hash;quit"
+won="$load;hash;key shift+RETURN;wait idle$(returns 2)$(ending)$onward"
+spacerace="$load;hash;key shift+RETURN;wait idle$(returns 6);click 858 502;wait idle$(ending)$onward"
+unvote="$load;hash;key shift+RETURN;wait idle$(returns 15)$(ending played);key RETURN;wait idle;hash;quit"
+# fate's captures of Madrid, razed, and Cuzco, kept, with Spain's end
+# announced in between.
+conquest="$load;hash;click 512 390 right;wait idle;click 565 519;wait idle;click 50 538 right;wait idle"
+conquest+=";click 75 548;wait idle;key RETURN;wait idle;click 975 40;wait idle;key z;wait idle;key z;wait idle"
+conquest+=";click 97 707;wait idle;click 448 465 right;wait idle;click 520 508;wait idle;key g;wait idle"
+conquest+=";move 512 445;wait idle;click 512 445;wait idle;click 660 244;wait idle;key RETURN;wait idle"
+conquest+=";click 795 290;wait idle;key RETURN;wait idle;key RETURN;wait idle;click 196 729;wait idle"
+conquest+=";click 445 525 right;wait idle;click 520 568;wait idle;key g;wait idle;move 512 505;wait idle"
+conquest+=";click 512 505;wait idle;click 660 226;wait idle$(returns 4);hash;key shift+RETURN;wait idle$(returns 8)"
+conquest+="$(ending played)$onward"
+# Ctrl+Q's Retire, refused, then again, with its Yes.
+retire="$load;hash;key ctrl+q;wait idle;key RETURN;wait idle;key ctrl+q;wait idle;click 370 224;wait idle"
+retire+=";key RETURN;wait idle$(ending scored);hash;quit"
+alliance="$load;hash;key shift+RETURN;wait idle$(returns 36)$(ending)$onward"
+
+session domination 3 save=saves/iroquois_domination.SAV script="$won"
+session culturecity 3 save=saves/iroquois_culture_city.SAV script="$won"
+session culture 3 save=saves/iroquois_culture.SAV script="$won"
+session wonderwin 3 save=saves/iroquois_wonders.SAV script="$won"
+session spacerace 3 save=saves/celts_space_race.SAV script="$spacerace"
+session unvote 3 save=saves/celts_un_vote.SAV script="$unvote"
+session conquest 4 save=saves/rome_conquest.SAV script="$conquest"
+session retire 3 autosaves=0 save=saves/idle_workers_gog.SAV script="$retire"
+session alliancelimit 3 save=saves/pacific_turn_limit.SAV script="$alliance"
+session alliancevp 3 save=saves/pacific_victory_points.SAV script="$alliance"

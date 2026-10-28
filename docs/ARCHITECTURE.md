@@ -1593,8 +1593,9 @@ functions and sites of both releases.
   and traded, the plague, resources running out and the history book, three
   players entering a new era, the revolutions a person starts, and golden
   ages from a wonder and from a battle, maps generated from every world size
-  and value of the World Setup's settings, and the start of a scenario that
-  places cities and colonies. It hashes the game's autosaves too, and the Hall of Fame's high
+  and value of the World Setup's settings, the start of a scenario that
+  places cities and colonies, and the game's end in each of its kinds (by
+  alliance too), retirement among them. It hashes the game's autosaves too, and the Hall of Fame's high
   scores and the campaigns' record that a session leaves, from empty files that hide
   the install's. The sessions are defined in `tools/tests/golden-sessions.sh`;
   `golden.sh --sessions=<session>,...` plays only those, and `--list` prints each
